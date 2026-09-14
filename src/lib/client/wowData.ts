@@ -177,9 +177,10 @@ export const wowRankNames: Record<number, string> = {
     2: 'High Vanguard',
     3: 'Vanguard',
     4: 'Hall of Fame',
-    5: 'Guild Veteran',
-    6: 'Inactive',
-    7: 'New Crew'
+    5: 'Inactive',
+    6: 'Guild Veteran',
+    7: 'Orb Regular',
+    8: 'New Crew'
 };
 
 export const ROLE_COLOR: Record<string, string> = {
