@@ -30,7 +30,7 @@ const sql = postgres(DATABASE_URL, { max: 10 });
 const realmSlug = WOW_REALM_SLUG || 'stormreaver';
 const guildSlug = WOW_GUILD_SLUG || 'orb';
 
-const INACTIVE_RANKS = new Set([4, 6]);
+const INACTIVE_RANKS = new Set([4, 5]);
 const MIN_LEVEL_ACTIVE = 40;
 const MIN_LEVEL_MAIN = 80;
 const MIN_COLLECTION_COUNT = 5;
