@@ -97,3 +97,111 @@ export async function deleteCached(service: string, keyParts: string[]): Promise
         console.error('[cache] deleteCached failed:', err);
     }
 }
+
+export async function cacheGet<T>(
+    service: string,
+    keyParts: string[],
+    maxAgeMs?: number
+): Promise<T | null> {
+    try {
+        const key = buildKey(service, keyParts);
+        const rows = await sql<{ data: T; fetched_at: Date; ttl_ms: string }[]>`
+            SELECT data, fetched_at, ttl_ms
+            FROM json_cache
+            WHERE key = ${key}
+            LIMIT 1
+        `;
+
+        if (rows.length === 0) return null;
+
+        const { data, fetched_at, ttl_ms } = rows[0];
+        const ttl = maxAgeMs === undefined ? Number(ttl_ms) : Math.min(maxAgeMs, Number(ttl_ms));
+
+        return Date.now() - fetched_at.getTime() > ttl ? null : data;
+    } catch {
+        return null;
+    }
+}
+
+export async function cacheGetStale<T>(service: string, keyParts: string[]): Promise<T | null> {
+    try {
+        const key = buildKey(service, keyParts);
+        const rows = await sql<{ data: T }[]>`
+            SELECT data FROM json_cache WHERE key = ${key} LIMIT 1
+        `;
+        return rows.length ? rows[0].data : null;
+    } catch {
+        return null;
+    }
+}
+
+export async function cacheSet<T extends JsonValue>(
+    service: string,
+    keyParts: string[],
+    data: T,
+    ttlMs: number
+): Promise<void> {
+    try {
+        const key = buildKey(service, keyParts);
+        await sql`
+            INSERT INTO json_cache (key, data, fetched_at, ttl_ms)
+            VALUES (${key}, ${sql.json(data)}, now(), ${ttlMs})
+            ON CONFLICT (key) DO UPDATE
+            SET data       = EXCLUDED.data,
+                fetched_at = EXCLUDED.fetched_at,
+                ttl_ms     = EXCLUDED.ttl_ms
+        `;
+    } catch (err) {
+        console.error('[cache] cacheSet failed:', err);
+    }
+}
+
+export async function cacheDelete(service: string, keyParts: string[]): Promise<void> {
+    try {
+        const key = buildKey(service, keyParts);
+        await sql`DELETE FROM json_cache WHERE key = ${key}`;
+    } catch (err) {
+        console.error('[cache] cacheDelete failed:', err);
+    }
+}
+
+export async function cacheDeleteByPrefix(service: string, prefix: string[]): Promise<void> {
+    try {
+        const keyPrefix = buildKey(service, prefix);
+        await sql`DELETE FROM json_cache WHERE key LIKE ${keyPrefix + '%'}`;
+    } catch (err) {
+        console.error('[cache] cacheDeleteByPrefix failed:', err);
+    }
+}
+
+const inFlight = new Map<string, Promise<unknown>>();
+
+export async function cacheFetch<T extends JsonValue>(
+    service: string,
+    keyParts: string[],
+    ttlMs: number,
+    fetcher: () => Promise<T>
+): Promise<T> {
+    const cached = await cacheGet<T>(service, keyParts, ttlMs);
+    if (cached !== null) return cached;
+
+    const key = buildKey(service, keyParts);
+    let pending = inFlight.get(key) as Promise<T> | undefined;
+    if (!pending) {
+        pending = fetcher()
+            .then(async (data) => {
+                await cacheSet(service, keyParts, data, ttlMs);
+                return data;
+            })
+            .finally(() => inFlight.delete(key));
+        inFlight.set(key, pending);
+    }
+
+    try {
+        return await pending;
+    } catch (err) {
+        const stale = await cacheGetStale<T>(service, keyParts);
+        if (stale !== null) return stale;
+        throw err;
+    }
+}

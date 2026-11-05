@@ -1,21 +1,47 @@
-import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
+// routes/api/tribes/[ip]/+server.ts
+import { error, json } from '@sveltejs/kit';
+import type { RequestHandler } from './$types';
+import { cacheFetch } from '$lib/server/cacheHandler';
+import { queryServer, toLegacyDetail } from '$lib/server/tribes';
 
+const DEFAULT_PORT = 28001;
 
-export const GET: RequestHandler = async ({ params }: RequestEvent): Promise<Response> => {
-    const ipPattern = /^(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?::[0-9]{1,5})?$/;
+function parseAddress(param: string): string | null {
+    const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::(\d{1,5}))?$/.exec(param);
+    if (!match) return null;
 
-    if (!ipPattern.test(params.ip)) {
-        return new Response(JSON.stringify({ error: "Invalid IP address format" }), { status: 400, headers: { 'Content-Type': 'application/json' } });
-    }
+    const octets = match.slice(1, 5).map(Number);
+    if (octets.some((o) => o > 255)) return null;
+
+    const [a, b] = octets;
+    const isPrivate =
+        a === 0 ||
+        a === 10 ||
+        a === 127 ||
+        a >= 224 ||
+        (a === 100 && b >= 64 && b <= 127) ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168);
+    if (isPrivate) return null;
+
+    const port = match[5] ? Number(match[5]) : DEFAULT_PORT;
+    if (port < 1 || port > 65535) return null;
+
+    return `${octets.join('.')}:${port}`;
+}
+
+export const GET: RequestHandler = async ({ params }) => {
+    const address = parseAddress(params.ip);
+    if (!address) error(400, 'Invalid server address');
 
     try {
-        const response = await fetch(`http://new.clanorb.com/api/tribes/${params.ip}`);
-        if (!response.ok) {
-            throw new Error(`HTTP error! Status: ${response.status}`);
-        }
-        const data = await response.json();
-        return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    } catch (error) {
-        return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+        const server = await cacheFetch('tribes', ['server', address], 15_000, () => queryServer(address));
+        return json(toLegacyDetail(server));
+    } catch (err) {
+        return json(
+            { error: true, message: err instanceof Error ? err.message : 'Server query failed' },
+            { status: 502 }
+        );
     }
 };
