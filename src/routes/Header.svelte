@@ -48,6 +48,7 @@
 		href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Noto+Sans:wght@400;700&family=Ropa+Sans:ital@0;1&display=swap"
 		rel="stylesheet"
 	/>
+	<link rel="icon" href="/favicon.ico" sizes="any" />
 	<script>
 		window.goatcounter = {
 			no_onload: true,

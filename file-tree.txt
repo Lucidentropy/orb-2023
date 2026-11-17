@@ -317,7 +317,6 @@
 |   |   |-- Yoshi's Island - Athletic.mp3
 |   |   |-- [N64] The Legend of Zelda Ocarina of Time Original Soundtrack-57 Windmill Hut.mp3
 |   |-- favicon.ico
-|   |-- favicon.svg
 |   |-- images
 |   |   |-- calvinhobbesctf.jpg
 |   |   |-- cards
