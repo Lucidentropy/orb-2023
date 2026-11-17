@@ -38,19 +38,19 @@
 		}
 	}
 
-    onMount(async () => {
+	onMount(async () => {
 		if (typeof window === 'undefined' || window.__webampInstance) return;
 
-
-        const target = document.getElementById('webamp-container');
-        if (!target) {
-            console.warn('Webamp mount point not found');
-            return;
-        }
+		const target = document.getElementById('webamp-container');
+		if (!target) {
+			console.warn('Webamp mount point not found');
+			return;
+		}
 		const { default: Webamp } = await import('webamp');
 
 		window.__webampInstance = new Webamp({
 			initialTracks: trackData,
+			zIndex: 1000,
 			windowLayout: {
 				main: {
 					position: { top: 0, left: 0 },
@@ -71,14 +71,9 @@
 			}
 		});
 
-		window.__webampInstance.renderWhenReady(target);
-        setTimeout(() => {
-            const webampContainer = document.getElementById('webamp');
-            if (webampContainer) {
-                webampContainer.style.left = '15%';
-                webampContainer.style.zIndex = '1';
-            }
-        }, 10);
+		await window.__webampInstance.renderWhenReady(target);
+		const webampContainer = document.getElementById('webamp');
+		if (webampContainer) webampContainer.style.left = '15%';
 	});
 </script>
 
