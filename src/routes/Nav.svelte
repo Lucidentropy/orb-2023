@@ -6,19 +6,25 @@
 	import { arrowCircleOLeft, angleDown, bars, times } from 'svelte-awesome/icons';
 	import NavDiscord from '$lib/components/NavDiscord.svelte';
 
-    let subListEl = $state<HTMLUListElement | null>(null);
+	interface NavItem {
+		text: string;
+		url?: string;
+		icon?: string;
+		subItems?: NavItem[];
+		devOnly?: boolean;
+	}
+
+	const navText = 'font-display text-xs font-bold uppercase tracking-widest';
+	const desktopList =
+		'absolute inset-0 m-0 hidden list-none items-center justify-center p-0 will-change-[transform,opacity] backface-hidden transform-gpu md:flex motion-reduce:will-change-auto';
+	const pendingSpinner =
+		'after:ml-2 after:size-[0.7em] after:rounded-full after:border-2 after:border-orb-highlight/30 after:border-t-orb-highlight after:animate-[spin_0.6s_linear_infinite] motion-reduce:after:animate-none';
+
+	let subListEl = $state<HTMLUListElement | null>(null);
 	let caretLeft = $state(0);
 	let caretVisible = $state(false);
 	let caretAnimate = $state(false);
 	let prevGroup: NavItem | null = null;
-
-    interface NavItem {
-        text: string;
-        url?: string;
-        icon?: string;
-        subItems?: NavItem[];
-        devOnly?: boolean;
-    }
 
 	function measureCaretCenter(): number | null {
 		const el = subListEl;
@@ -134,68 +140,79 @@
 	function isPending(url: string | undefined) {
 		return !!url && pendingPath === url;
 	}
+
+	function linkState(active: boolean, url: string | undefined) {
+		if (isPending(url)) return `text-white ${pendingSpinner}`;
+		return active ? 'text-white' : 'text-orb-highlight hover:text-white';
+	}
 </script>
 
-<nav class="relative flex w-screen justify-center border-t border-t-transparent border-b border-b-black bg-black/40 shadow-[0_0_40px_#000]">
+<nav class="relative flex w-screen justify-center border-t border-b border-t-transparent border-b-black bg-black/40 shadow-[0_0_40px_#000]">
 	{#if navigating.to}
-		<div class="loading-bar" aria-hidden="true"></div>
+		<div
+			class="loading-bar pointer-events-none absolute top-0 left-0 h-0.5 w-full origin-left bg-linear-to-r from-transparent to-orb-highlight shadow-[0_0_8px_var(--orb-highlight)] will-change-transform"
+			aria-hidden="true"
+		></div>
 	{/if}
 
 	<button
 		type="button"
-		class="btn-icon absolute right-3 top-1/2 -translate-y-1/2 border-none bg-transparent p-2 text-orb-highlight hover:text-white md:hidden"
+		class="btn-icon absolute top-1/2 right-3 z-10 -translate-y-1/2 border-none bg-transparent p-2 text-orb-highlight hover:text-white md:hidden"
 		onclick={() => (mobileOpen = !mobileOpen)}
 		aria-label="Toggle menu"
+		aria-expanded={mobileOpen}
 	>
 		<Icon data={mobileOpen ? times : bars} scale={1.2} />
 	</button>
 
-	<div class="nav-swap relative h-12 w-full">
-        {#if activeItem !== null}
-			<ul bind:this={subListEl} in:fly={{ x: 24, duration: 220 }} out:fly={{ x: 24, duration: 180 }} class="nav-ul nav-list absolute inset-0 m-0 hidden items-center justify-center p-0 md:flex">
+	<div class="relative h-12 w-full">
+		{#if activeItem !== null}
+			<ul bind:this={subListEl} in:fly={{ x: 24, duration: 220 }} out:fly={{ x: 24, duration: 180 }} class={desktopList}>
 				<li class="relative h-full opacity-60 hover:opacity-100">
 					<button
 						type="button"
 						onclick={() => toggleSubMenu(null)}
-						class="btn-link nav-link flex h-full items-center gap-2 pl-1 pr-3 text-xs font-bold uppercase tracking-widest text-orb-highlight hover:text-white"
+						class="btn-link flex h-full items-center gap-2 pr-3 pl-1 {navText} text-orb-highlight hover:text-white"
 					>
 						<Icon data={arrowCircleOLeft} /> {activeItem.text}
 					</button>
 				</li>
 				{#each activeItem.subItems ?? [] as subItem (subItem.url)}
-					<li
-						class="relative h-full"
-						data-sub
-						aria-current={isActive(subItem.url) ? 'page' : undefined}
-					>
-						<a href={subItem.url} aria-busy={isPending(subItem.url)}
-							class="nav-link flex h-full items-center px-2 text-xs font-bold uppercase tracking-widest no-underline transition-colors duration-200 hover:text-white {isActive(subItem.url) ? 'text-white' : 'text-orb-highlight'} {isPending(subItem.url) ? 'is-pending' : ''}">
+					<li class="relative h-full" data-sub aria-current={isActive(subItem.url) ? 'page' : undefined}>
+						<a
+							href={subItem.url}
+							aria-busy={isPending(subItem.url)}
+							class="flex h-full items-center px-2 {navText} no-underline transition-colors duration-200 {linkState(isActive(subItem.url), subItem.url)}"
+						>
 							{subItem.text}
 						</a>
 					</li>
 				{/each}
 				<span
-					class="nav-caret {caretAnimate ? 'caret-animate' : ''} {caretVisible ? 'is-visible' : ''}"
+					class="pointer-events-none absolute top-0 left-0 -ml-1.5 size-0 border-6 border-transparent border-t-white will-change-transform motion-reduce:transition-none {caretAnimate ? 'transition-[transform,opacity] duration-280 ease-in-out' : ''} {caretVisible ? 'opacity-100' : 'opacity-0'}"
 					style="transform: translateX({caretLeft}px)"
 					aria-hidden="true"
 				></span>
 			</ul>
 		{:else}
-			<ul in:fly={{ x: -24, duration: 220 }} out:fly={{ x: -24, duration: 180 }} class="nav-ul nav-list absolute inset-0 m-0 hidden items-center justify-center p-0 md:flex">
+			<ul in:fly={{ x: -24, duration: 220 }} out:fly={{ x: -24, duration: 180 }} class={desktopList}>
 				{#each visibleItems as item (item.text)}
 					<li class="relative h-full">
 						{#if item.subItems}
 							<button
 								type="button"
 								onclick={() => toggleSubMenu(item)}
-								class="btn-link nav-link flex h-full items-center gap-1 px-2 text-xs font-bold uppercase tracking-widest text-orb-highlight hover:text-white"
+								class="btn-link flex h-full items-center gap-1 px-2 {navText} text-orb-highlight hover:text-white"
 							>
 								{item.text}
-								<Icon data={angleDown} class="caret opacity-60" />
+								<Icon data={angleDown} class="opacity-60" />
 							</button>
 						{:else if item.url}
-							<a href={item.url} aria-busy={isPending(item.url)}
-								class="nav-link flex h-full items-center px-2 text-xs font-bold uppercase tracking-widest no-underline transition-colors duration-200 hover:text-white {item.devOnly ? 'dev-item' : 'text-orb-highlight'} {page.url.pathname === item.url ? 'text-white' : ''} {isPending(item.url) ? 'is-pending' : ''}">
+							<a
+								href={item.url}
+								aria-busy={isPending(item.url)}
+								class="flex h-full items-center px-2 {navText} no-underline transition-colors duration-200 {linkState(page.url.pathname === item.url, item.url)}"
+							>
 								{item.text}
 							</a>
 						{/if}
@@ -206,9 +223,9 @@
 						type="button"
 						onclick={toggleDiscord}
 						aria-expanded={discordOpen}
-						class="btn-link nav-link flex h-full items-center gap-2 px-2 text-xs font-bold uppercase tracking-widest hover:text-white {discordOpen ? 'text-white' : 'text-orb-highlight'}"
+						class="btn-link flex h-full items-center gap-2 px-2 {navText} {discordOpen ? 'text-white' : 'text-orb-highlight hover:text-white'}"
 					>
-						<img src="/images/discord.svg" alt="" class="h-4 w-4" />
+						<img src="/images/discord.svg" alt="" class="size-4" />
 						Discord
 						<span class="inline-flex transition-transform duration-200 {discordOpen ? 'rotate-180' : ''}">
 							<Icon data={angleDown} class="opacity-60" />
@@ -223,43 +240,51 @@
 </nav>
 
 {#if mobileOpen}
-	<div in:fly={{ y: -8, duration: 200 }} out:fly={{ y: -8, duration: 200 }} class="z-40 w-screen border-b border-border-faint bg-black/90 md:hidden">
+	<div in:fly={{ y: -8, duration: 200 }} out:fly={{ y: -8, duration: 200 }} class="relative z-40 w-screen border-b border-border-faint bg-black/90 md:hidden">
 		{#if activeItem !== null}
-			<ul class="nav-ul m-0 flex flex-col p-0">
+			<ul class="m-0 flex list-none flex-col p-0">
 				<li class="border-b border-white/10 opacity-60 hover:opacity-100">
 					<button
 						type="button"
 						onclick={() => toggleSubMenu(null)}
-						class="btn-link nav-link flex w-full items-center gap-2 px-4 py-3 text-xs font-bold uppercase tracking-widest text-orb-highlight hover:text-white"
+						class="btn-link flex w-full items-center gap-2 px-4 py-3 {navText} text-orb-highlight hover:text-white"
 					>
 						<Icon data={arrowCircleOLeft} /> {activeItem.text}
 					</button>
 				</li>
 				{#each activeItem.subItems ?? [] as subItem (subItem.url)}
 					<li class="border-b border-white/10">
-						<a href={subItem.url} onclick={closeMobile} aria-busy={isPending(subItem.url)}
-							class="nav-link flex items-center px-4 py-3 text-xs font-bold uppercase tracking-widest no-underline hover:text-white {isActive(subItem.url) ? 'text-white' : 'text-orb-highlight'} {isPending(subItem.url) ? 'is-pending' : ''}">
+						<a
+							href={subItem.url}
+							onclick={closeMobile}
+							aria-busy={isPending(subItem.url)}
+							class="flex items-center px-4 py-3 {navText} no-underline {linkState(isActive(subItem.url), subItem.url)}"
+						>
 							{subItem.text}
 						</a>
 					</li>
 				{/each}
 			</ul>
 		{:else}
-			<ul class="nav-ul m-0 flex flex-col p-0">
+			<ul class="m-0 flex list-none flex-col p-0">
 				{#each visibleItems as item (item.text)}
 					<li class="border-b border-white/10">
 						{#if item.subItems}
 							<button
 								type="button"
 								onclick={() => toggleSubMenu(item)}
-								class="btn-link nav-link flex w-full items-center justify-between px-4 py-3 text-xs font-bold uppercase tracking-widest text-orb-highlight hover:text-white"
+								class="btn-link flex w-full items-center justify-between px-4 py-3 {navText} text-orb-highlight hover:text-white"
 							>
 								{item.text}
 								<Icon data={angleDown} class="opacity-50" />
 							</button>
 						{:else if item.url}
-							<a href={item.url} onclick={closeMobile} aria-busy={isPending(item.url)}
-								class="nav-link flex items-center px-4 py-3 text-xs font-bold uppercase tracking-widest no-underline hover:text-white {item.devOnly ? 'dev-item' : 'text-orb-highlight'} {isPending(item.url) ? 'is-pending' : ''}">
+							<a
+								href={item.url}
+								onclick={closeMobile}
+								aria-busy={isPending(item.url)}
+								class="flex items-center px-4 py-3 {navText} no-underline {linkState(false, item.url)}"
+							>
 								{item.text}
 							</a>
 						{/if}
@@ -270,9 +295,9 @@
 						type="button"
 						onclick={() => { toggleDiscord(); mobileOpen = false; }}
 						aria-expanded={discordOpen}
-						class="btn-link nav-link flex w-full items-center justify-between px-4 py-3 text-xs font-bold uppercase tracking-widest text-orb-highlight hover:text-white"
+						class="btn-link flex w-full items-center justify-between px-4 py-3 {navText} text-orb-highlight hover:text-white"
 					>
-						<span class="flex items-center gap-2"><img src="/images/discord.svg" alt="" class="h-4 w-4" /> Discord</span>
+						<span class="flex items-center gap-2"><img src="/images/discord.svg" alt="" class="size-4" /> Discord</span>
 						<span class="inline-flex transition-transform duration-200 {discordOpen ? 'rotate-180' : ''}"><Icon data={angleDown} class="opacity-50" /></span>
 					</button>
 				</li>
@@ -282,95 +307,13 @@
 {/if}
 
 <style>
-	.nav-link {
-		font-family: 'Ropa Sans', sans-serif;
-	}
-
-	.nav-ul {
-		list-style: none;
-		padding-left: 0;
-	}
-
-	.nav-list {
-		will-change: transform, opacity;
-		backface-visibility: hidden;
-		transform: translateZ(0);
-	}
-
-	.dev-item {
-		color: rgba(250, 204, 21, 0.7);
-	}
-	.dev-item:hover {
-		color: rgb(253, 224, 71);
-	}
-
-    .nav-caret {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 0;
-		height: 0;
-		margin-left: -6px;
-		border: 6px solid transparent;
-		border-top: 6px solid #fff;
-		pointer-events: none;
-		opacity: 0;
-		will-change: transform;
-	}
-
-	.nav-caret.is-visible {
-		opacity: 1;
-	}
-
-	.nav-caret.caret-animate {
-		transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
-	}
-
 	.loading-bar {
-		position: absolute;
-		top: 0;
-		left: 0;
-		height: 2px;
-		width: 100%;
-		transform-origin: left;
-		background: linear-gradient(to right, transparent, var(--orb-highlight));
-		box-shadow: 0 0 8px var(--orb-highlight);
 		animation: loadingBar 12s cubic-bezier(0.1, 0.7, 0.1, 1) forwards;
-		will-change: transform;
 	}
 
-	.is-pending {
-		color: #fff;
-	}
-
-	.is-pending::after {
-		content: '';
-		width: 0.7em;
-		height: 0.7em;
-		margin-left: 0.5rem;
-		border: 2px solid color-mix(in srgb, var(--orb-highlight) 30%, transparent);
-		border-top-color: var(--orb-highlight);
-		border-radius: 50%;
-		animation: navSpin 0.6s linear infinite;
-		will-change: transform;
-	}
-
-	@keyframes navSpin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
-    @media (prefers-reduced-motion: reduce) {
-		.nav-list {
-			will-change: auto;
-		}
-		.nav-caret.caret-animate {
-			transition: none;
-		}
-		.loading-bar,
-		.is-pending::after {
+	@media (prefers-reduced-motion: reduce) {
+		.loading-bar {
 			animation: none;
 		}
-	}   
+	}
 </style>
