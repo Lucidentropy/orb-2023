@@ -140,6 +140,8 @@
 		{ year: 2024, label: 'Palia' },
 		{ year: 2024, label: 'Helldivers 2' },
 		{ year: 2025, label: 'Monster Hunter Wilds' },
+		{ year: 2025, label: 'Valheim' },
+
 	];
 
 	const sortedTimeline = [...timeline].sort((a, b) => a.year - b.year);

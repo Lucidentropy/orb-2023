@@ -10,7 +10,9 @@ import type {
     TribesTeam,
     LegacyTribesListServer,
     LegacyTribesMasterResponse,
-    LegacyTribesServerDetail
+    LegacyTribesServerDetail,
+    TribesEmbedServer,
+    TribesLink
 } from '$lib/types/tribes';
 
 export const TRIBES_MASTERS = [
@@ -342,3 +344,25 @@ export function toLegacyDetail(s: TribesServer): LegacyTribesServerDetail {
         }))
     };
 }
+
+export const TRIBES_EMBEDS = {
+    pcrpg: { address: '3.137.189.137:28001', name: "Particle's Custom RPG" }
+} satisfies Record<string, TribesEmbedServer>;
+
+export const TRIBES_LINKS: TribesLink[] = [
+    { label: "Particle's Custom RPG", href: 'https://www.pcrpg.org/' },
+    { label: 'Annihilation Mod', href: 'https://www.annihilation.info/' },
+    { label: 'Starsiege: Tribes - TheExiled Library', href: 'https://library.theexiled.pwnageservers.com/category.php?id=167' },
+    { label: 'Tribes 1 Resource Thread - TribalWar', href: 'https://www.tribalwar.com/forums/showthread.php?t=607313' },
+    { label: 'Tribes 1 Links Thread - TribalWar', href: 'https://www.tribalwar.com/forums/showthread.php?t=225377' },
+    { label: 'Scripts for Tribes 1.40 - TribalWar', href: 'https://www.tribalwar.com/forums/showthread.php?t=607365' },
+    { label: 'playt1.com - How to Get Back In', href: 'https://playt1.com/' },
+    { label: 'Tribes 1 Demo Archive - twdemos', href: 'https://twdemos.iateyourbaby.com/' },
+    { label: 'Starsiege: Tribes - ModDB', href: 'https://www.moddb.com/games/tribes' },
+    { label: 'Starsiege: Tribes - PCGamingWiki', href: 'https://www.pcgamingwiki.com/wiki/Starsiege:_Tribes' },
+    { label: 'Starsiege: Tribes - Wikipedia', href: 'https://en.wikipedia.org/wiki/Starsiege:_Tribes' },
+    { label: 'tribes1game.com - Community Hub', href: 'http://www.tribes1game.com/', defunct: true },
+    { label: 'tribesmasterserver.com', href: 'https://www.tribesmasterserver.com/', defunct: true },
+    { label: 'Tribes 1 Master Server Query - maxogc.net', href: 'https://www.maxogc.net/tribes/master/index.php', defunct: true },
+    { label: 't1m1.pu.net', href: 'https://t1m1.pu.net/', defunct: true },
+];

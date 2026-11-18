@@ -180,7 +180,8 @@ export async function cacheFetch<T extends JsonValue>(
     service: string,
     keyParts: string[],
     ttlMs: number,
-    fetcher: () => Promise<T>
+    fetcher: () => Promise<T>,
+    allowStale = true
 ): Promise<T> {
     const cached = await cacheGet<T>(service, keyParts, ttlMs);
     if (cached !== null) return cached;
@@ -200,6 +201,7 @@ export async function cacheFetch<T extends JsonValue>(
     try {
         return await pending;
     } catch (err) {
+        if (!allowStale) throw err;
         const stale = await cacheGetStale<T>(service, keyParts);
         if (stale !== null) return stale;
         throw err;

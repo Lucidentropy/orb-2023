@@ -36,7 +36,7 @@ export const GET: RequestHandler = async ({ params }) => {
     if (!address) error(400, 'Invalid server address');
 
     try {
-        const server = await cacheFetch('tribes', ['server', address], 15_000, () => queryServer(address));
+        const server = await cacheFetch('tribes', ['server', address], 15_000, () => queryServer(address), false);
         return json(toLegacyDetail(server));
     } catch (err) {
         return json(

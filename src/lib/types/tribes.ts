@@ -109,3 +109,54 @@ export type LegacyTribesServerDetail = {
         packetLoss: number;
     }[];
 };
+
+export type TribesEmbedServer = {
+    address: string;
+    name: string;
+};
+
+export type TribesEmbedStatus = {
+    name: string;
+    players: number;
+    maxPlayers: number;
+};
+
+export type TribesEmbedConfig = {
+    origin: string;
+    framePath: string;
+    mountId: string;
+    name: string;
+    status: TribesEmbedStatus | null;
+};
+
+export type TribesEmbedMessage = {
+    source: 'orb-tribes';
+    type: 'ready' | 'close' | 'error';
+};
+
+export type TribesServerModalProps = {
+    server: LegacyTribesServerDetail;
+    onClose: () => void;
+};
+
+export type TribesLink = {
+    label: string;
+    href: string;
+    defunct?: boolean;
+};
+
+export type TribesPageData = {
+    links: TribesLink[];
+};
+
+export type TribesEmbedPageData = {
+    hideChrome: boolean;
+    server: LegacyTribesServerDetail | null;
+};
+
+export type TribesSortKey = 'name' | 'ping' | 'game' | 'map' | 'currentPlayers' | 'mods';
+
+export type TribesColumn = {
+    label: string;
+    key?: TribesSortKey;
+};
