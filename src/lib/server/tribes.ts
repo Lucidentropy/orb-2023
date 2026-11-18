@@ -161,7 +161,7 @@ export async function queryMaster(address: string, timeoutMs = 3000): Promise<Tr
     return { address, name, motd, ping, servers: [...servers] };
 }
 
-export async function queryServer(address: string, timeoutMs = 2000): Promise<TribesServer> {
+async function queryGameSpy(address: string, timeoutMs = 2000): Promise<TribesServer> {
     const key = randomInt(0, 0x10000);
     const packet = Buffer.from([0x62, key & 0xff, key >> 8]);
     let parsed = null as Omit<TribesServer, 'address' | 'ping'> | null;
@@ -223,6 +223,249 @@ export async function queryServer(address: string, timeoutMs = 2000): Promise<Tr
 
     if (!parsed) throw new Error(`No data: ${address}`);
     return { address, ping, ...parsed };
+}
+
+const HUFF_FREQS = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 329, 21, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    2809, 68, 0, 27, 0, 58, 3, 62, 4, 7, 0, 0, 15, 65, 554, 3,
+    394, 404, 189, 117, 30, 51, 27, 15, 34, 32, 80, 1, 142, 3, 142, 39,
+    0, 144, 125, 44, 122, 275, 70, 135, 61, 127, 8, 12, 113, 246, 122, 36,
+    185, 1, 149, 309, 335, 12, 11, 14, 54, 151, 0, 0, 2, 0, 0, 211,
+    0, 2090, 344, 736, 993, 2872, 701, 605, 646, 1552, 328, 305, 1240, 735, 1533, 1713,
+    562, 3, 1775, 1149, 1469, 979, 407, 553, 59, 279, 31, 0, 0, 0, 68, 0
+];
+
+let huffNodes: { pop: number; zero: number; one: number }[] | null = null;
+
+function getHuffNodes() {
+    if (huffNodes) return huffNodes;
+
+    const isAlnum = (c: number) => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+    const leafPop = Array.from({ length: 256 }, (_, i) => (HUFF_FREQS[i] ?? 0) + 1 + (isAlnum(i) ? 1 : 0));
+    const nodes = [{ pop: 0, zero: 0, one: 0 }];
+    const wraps = Array.from({ length: 256 }, (_, i) => ({ node: -1, leaf: i }));
+    const popOf = (w: { node: number; leaf: number }) => (w.node >= 0 ? nodes[w.node].pop : leafPop[w.leaf]);
+    const indexOf = (w: { node: number; leaf: number }) => (w.leaf >= 0 ? -(w.leaf + 1) : w.node);
+
+    for (let count = 256; count > 1; count--) {
+        let min1 = 0xfffffffe;
+        let min2 = 0xffffffff;
+        let idx1 = -1;
+        let idx2 = -1;
+        for (let i = 0; i < count; i++) {
+            const pop = popOf(wraps[i]);
+            if (pop < min1) {
+                min2 = min1;
+                idx2 = idx1;
+                min1 = pop;
+                idx1 = i;
+            } else if (pop < min2) {
+                min2 = pop;
+                idx2 = i;
+            }
+        }
+        nodes.push({ pop: popOf(wraps[idx1]) + popOf(wraps[idx2]), zero: indexOf(wraps[idx1]), one: indexOf(wraps[idx2]) });
+        const merge = Math.min(idx1, idx2);
+        const nuke = Math.max(idx1, idx2);
+        wraps[merge] = { node: nodes.length - 1, leaf: -1 };
+        if (nuke !== count - 1) wraps[nuke] = wraps[count - 1];
+    }
+
+    nodes[0] = nodes[wraps[0].node];
+    huffNodes = nodes;
+    return nodes;
+}
+
+class BitReader {
+    private buf: Buffer;
+    private pos = 0;
+
+    constructor(buf: Buffer) {
+        this.buf = buf;
+    }
+
+    get remaining(): number {
+        return this.buf.length * 8 - this.pos;
+    }
+
+    bits(n: number): number {
+        if (n > this.remaining) throw new Error('Unexpected end of packet');
+        let value = 0;
+        for (let i = 0; i < n; i++) {
+            if (this.buf[this.pos >> 3] & (1 << (this.pos & 7))) value += 2 ** i;
+            this.pos++;
+        }
+        return value;
+    }
+
+    huffString(): string {
+        const compressed = this.bits(1) === 1;
+        let length = this.bits(8);
+        if (length === 0) return '';
+
+        const out: number[] = [];
+        if (!compressed) {
+            for (let i = 0; i < length; i++) out.push(this.bits(8));
+            return String.fromCharCode(...out);
+        }
+
+        const nodes = getHuffNodes();
+        let skip32 = false;
+        for (let i = 0; i < length; i++) {
+            let index = 0;
+            while (index >= 0) index = this.bits(1) ? nodes[index].one : nodes[index].zero;
+            const symbol = -(index + 1);
+            out[i] = symbol;
+            if (i === 0 && symbol >= 128) {
+                i--;
+                length--;
+                skip32 = true;
+            }
+        }
+        if (skip32) this.bits(32);
+        return String.fromCharCode(...out.slice(0, length));
+    }
+}
+
+function matchHeaderCol(col: string, target: string): boolean {
+    const lower = col.toLowerCase();
+    return lower === target || (col.length > 1 && lower.slice(1) === target);
+}
+
+function parseScoreEntries(entries: string[]): { teams: TribesTeam[]; players: TribesPlayer[] } {
+    const teams: TribesTeam[] = [];
+    const players: TribesPlayer[] = [];
+    let teamCol = -1;
+    let pingCol = -1;
+    let plCol = -1;
+
+    for (const entry of entries) {
+        if (entry.length < 2) continue;
+        const section = entry[0];
+        const rowType = entry[1];
+        const data = entry.slice(2);
+        if (!data) continue;
+
+        if (rowType === '1') {
+            if (section === '1') {
+                const cols = data.split('\t').slice(1).map((c) => c.trim());
+                teamCol = cols.findIndex((c) => matchHeaderCol(c, 'team'));
+                pingCol = cols.findIndex((c) => matchHeaderCol(c, 'ping'));
+                plCol = cols.findIndex((c) => matchHeaderCol(c, 'pl'));
+            }
+            continue;
+        }
+
+        const tab = data.indexOf('\t');
+        const name = (tab === -1 ? data : data.slice(0, tab)).trim();
+        const rest = tab === -1 ? '' : data.slice(tab + 1);
+
+        if (section === '0' && teams.length < 255) {
+            teams.push({ name, score: `%t\t${rest}` });
+        } else if (section === '1') {
+            const fields = rest.split('\t');
+            const player: TribesPlayer = { name, team: 255, score: '', ping: 0, pl: 0 };
+            if (teamCol >= 0 && teamCol < fields.length) {
+                const idx = teams.findIndex((t) => t.name === fields[teamCol].trim());
+                if (idx >= 0) player.team = idx;
+            }
+            if (pingCol >= 0 && pingCol < fields.length) {
+                player.ping = Number.parseInt(fields[pingCol], 10) || 0;
+                fields[pingCol] = '%p';
+            }
+            if (plCol >= 0 && plCol < fields.length) {
+                player.pl = Number.parseInt(fields[plCol], 10) || 0;
+                fields[plCol] = '%l';
+            }
+            player.score = `%n\t${fields.join('\t')}`;
+            players.push(player);
+        }
+    }
+
+    return { teams, players };
+}
+
+async function queryNative(address: string, timeoutMs = 2000): Promise<TribesServer> {
+    const key = randomInt(0, 0x10000);
+    const packet = Buffer.from([0x10, 0x07, 0xff, 0x00, key & 0xff, key >> 8, 0x00, 0x00]);
+    let parsed = null as Omit<TribesServer, 'address' | 'ping'> | null;
+
+    const ping = await exchange(address, packet, timeoutMs, (msg) => {
+        if (msg.length < 8 || msg[0] !== 0x10 || msg[1] !== 0x08) throw new Error('Invalid server response');
+        if (msg.readUInt16LE(4) !== key) throw new Error('Key mismatch');
+
+        const r = new BitReader(msg.subarray(8));
+        r.bits(16);
+        const game = r.huffString();
+        const version = r.huffString();
+        const name = r.huffString();
+        const numPlayers = r.bits(8);
+        const maxPlayers = r.bits(8);
+        const mission = r.huffString();
+        const dedicated = r.bits(8) !== 0;
+        const password = r.bits(8) !== 0;
+        const cpuSpeed = r.bits(32);
+        const mod = r.huffString();
+        const serverType = r.huffString();
+        const info = r.huffString();
+        const teamScoreHeader = r.huffString();
+        const playerScoreHeader = r.huffString();
+
+        const entries: string[] = [];
+        while (r.remaining > 9 && entries.length < 256) {
+            const entry = r.huffString();
+            if (!entry) break;
+            entries.push(entry);
+        }
+
+        const { teams, players } = parseScoreEntries(entries);
+        parsed = {
+            game,
+            version,
+            name,
+            dedicated,
+            password,
+            numPlayers,
+            maxPlayers,
+            cpuSpeed,
+            mod,
+            serverType,
+            mission,
+            info,
+            teamScoreHeader,
+            playerScoreHeader,
+            teams,
+            players
+        };
+        return true;
+    });
+
+    if (!parsed) throw new Error(`No data: ${address}`);
+    return { address, ping, ...parsed };
+}
+
+export async function queryServer(address: string, timeoutMs = 2000): Promise<TribesServer> {
+    const [native, gamespy] = await Promise.allSettled([queryNative(address, timeoutMs), queryGameSpy(address, timeoutMs)]);
+
+    if (native.status === 'rejected') {
+        if (gamespy.status === 'fulfilled') return gamespy.value;
+        throw native.reason;
+    }
+    if (gamespy.status === 'rejected') return native.value;
+
+    const result = native.value;
+    const gsPlayers = new Map(gamespy.value.players.map((p) => [p.name, p]));
+    for (const player of result.players) {
+        const match = gsPlayers.get(player.name);
+        if (!match) continue;
+        player.ping = match.ping;
+        player.pl = match.pl;
+        player.team = match.team;
+    }
+    if (gamespy.value.teams.length > result.teams.length) result.teams = gamespy.value.teams;
+
+    return result;
 }
 
 export async function fetchTribesStatus(masters: string[] = TRIBES_MASTERS): Promise<TribesStatus> {
@@ -300,6 +543,77 @@ function extractScore(header: string, row: string, skip: string[]): string {
         .join(' / ');
 }
 
+function buildPlayerColumns(
+    s: TribesServer,
+    teamName: (id: number) => string
+): { headers: string[]; rows: string[][] } {
+    const header = splitColumns(s.playerScoreHeader);
+    const expanded = s.players.map((p) =>
+        splitColumns(p.score).map((v) => {
+            if (v === '%n') return p.name;
+            if (v === '%t') return teamName(p.team);
+            if (v === '%p') return String(p.ping * 4);
+            if (v === '%l') return String(p.pl);
+            return v;
+        })
+    );
+
+    if (!header.some(Boolean)) {
+        return {
+            headers: ['Name', 'Ping', 'PL'],
+            rows: s.players.map((p) => [p.name, String(p.ping * 4), String(p.pl)])
+        };
+    }
+
+    const statusIdx = header.findIndex((h) => /^.?status$/i.test(h));
+    const keep = header
+        .map((h, i) => ({ h, i }))
+        .filter(({ h, i }) => h && i !== statusIdx && !/^.?team$/i.test(h));
+    const statuses = expanded.map((row) =>
+        [...(statusIdx >= 0 ? [row[statusIdx] ?? ''] : []), ...row.slice(header.length)].filter(Boolean).join(' ')
+    );
+    const hasStatus = statuses.some(Boolean);
+    const status = hasStatus ? splitStatus(statuses) : { headers: [], rows: [] };
+
+    return {
+        headers: [...keep.map(({ h }) => h), ...status.headers],
+        rows: expanded.map((row, r) => [...keep.map(({ i }) => row[i] ?? ''), ...(status.rows[r] ?? [])])
+    };
+}
+
+function splitStatus(statuses: string[]): { headers: string[]; rows: string[][] } {
+    const parsed = statuses.map((text) => {
+        const parts = text.split(/\b([A-Za-z]+):\s*/);
+        const fields = new Map<string, string>();
+        let extra = '';
+        for (let i = 1; i < parts.length; i += 2) {
+            let value = parts[i + 1]?.trim() ?? '';
+            if (i + 2 >= parts.length) {
+                const [first = '', ...rest] = value.split(/\s+/);
+                value = first;
+                extra = rest.join(' ');
+            }
+            fields.set(parts[i], value.replace(/,$/, '').trim());
+        }
+        return { prefix: parts[0].replace(/,\s*$/, '').trim(), fields, extra };
+    });
+
+    const keys = [...new Set(parsed.flatMap((p) => [...p.fields.keys()]))];
+    if (keys.length === 0) return { headers: ['Status'], rows: statuses.map((s) => [s]) };
+
+    const hasPrefix = parsed.some((p) => p.prefix);
+    const hasExtra = parsed.some((p) => p.extra);
+
+    return {
+        headers: [...(hasPrefix ? ['Status'] : []), ...keys, ...(hasExtra ? [''] : [])],
+        rows: parsed.map((p) => [
+            ...(hasPrefix ? [p.prefix] : []),
+            ...keys.map((k) => p.fields.get(k) ?? ''),
+            ...(hasExtra ? [p.extra] : [])
+        ])
+    };
+}
+
 export function toLegacyDetail(s: TribesServer): LegacyTribesServerDetail {
     const teams = s.teams.map((t, id) => ({
         id,
@@ -318,6 +632,9 @@ export function toLegacyDetail(s: TribesServer): LegacyTribesServerDetail {
         });
     }
 
+    const teamName = (id: number) => teams.find((t) => t.id === id)?.name ?? '';
+    const playerColumns = buildPlayerColumns(s, teamName);
+
     return {
         server: {
             name: s.name,
@@ -335,12 +652,14 @@ export function toLegacyDetail(s: TribesServer): LegacyTribesServerDetail {
             needpass: s.password
         },
         teams,
-        players: s.players.map((p) => ({
+        playerColumns: playerColumns.headers,
+        players: s.players.map((p, i) => ({
             name: p.name,
             team: p.team,
-            score: extractScore(s.playerScoreHeader, p.score, [p.name, teams.find((t) => t.id === p.team)?.name ?? '']),
+            score: extractScore(s.playerScoreHeader, p.score, [p.name, teamName(p.team)]),
             ping: p.ping * 4,
-            packetLoss: p.pl
+            packetLoss: p.pl,
+            columns: playerColumns.rows[i]
         }))
     };
 }

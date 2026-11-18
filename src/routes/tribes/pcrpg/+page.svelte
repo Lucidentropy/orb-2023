@@ -22,7 +22,7 @@
 </svelte:head>
 
 {#if server}
-	<ServerModal bind:server onClose={() => post('close')} />
+	<ServerModal bind:server embedded onClose={() => post('close')} />
 {/if}
 
 <style>

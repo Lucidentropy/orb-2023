@@ -1,13 +1,17 @@
 <script lang="ts">
 	import type { TribesServerModalProps } from '$lib/types/tribes';
 
-	let { server = $bindable(), onClose }: TribesServerModalProps = $props();
+	let { server = $bindable(), onClose, embedded = false }: TribesServerModalProps = $props();
 
 	let clickSound: HTMLAudioElement | undefined = $state();
 	let lastRefreshed = 0;
 
-	const showTeams = $derived(
-		server.game.game !== 'RPGMOD' && server.game.mods.toLowerCase() !== 'rpg base'
+	const RPG_MARKERS = ['rpgmod', 'rpg base', 'worlds_rpg'];
+
+	const isRpg = $derived(
+		[server.game.game, server.game.mods].some((v) =>
+			RPG_MARKERS.some((marker) => v.toLowerCase().includes(marker))
+		)
 	);
 
 	function playClick() {
@@ -108,7 +112,7 @@
 		</div>
 
 		<div class="details green-border">
-			{#if showTeams}
+			{#if !isRpg}
 				<table>
 					<thead>
 						<tr>
@@ -128,36 +132,59 @@
 					</tbody>
 				</table>
 			{/if}
-			<table>
-				<thead>
-					<tr>
-						<th>Player Name</th>
-						<th>Team</th>
-						<th>Score</th>
-						<th>Ping</th>
-						<th>PL</th>
-						<th>Kills</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each server.players as player, i (`${i}-${player.name}`)}
+			{#if isRpg}
+				<table>
+					<thead>
 						<tr>
-							<td>{player.name}</td>
-							<td>{teamName(player.team)}</td>
-							<td>{player.score}</td>
-							<td>{player.ping}</td>
-							<td>{player.packetLoss}</td>
-							<td></td>
+							{#each server.playerColumns as column, i (`${i}-${column}`)}
+								<th class="pr-3">{column}</th>
+							{/each}
 						</tr>
-					{/each}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{#each server.players as player, i (`${i}-${player.name}`)}
+							<tr>
+								{#each player.columns as value, j (`${j}-${value}`)}
+									<td class="pr-3 align-top">{value}</td>
+								{/each}
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			{:else}
+				<table>
+					<thead>
+						<tr>
+							<th>Player Name</th>
+							<th>Team</th>
+							<th>Score</th>
+							<th>Ping</th>
+							<th>PL</th>
+							<th>Kills</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each server.players as player, i (`${i}-${player.name}`)}
+							<tr>
+								<td>{player.name}</td>
+								<td>{teamName(player.team)}</td>
+								<td>{player.score}</td>
+								<td>{player.ping}</td>
+								<td>{player.packetLoss}</td>
+								<td></td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			{/if}
 		</div>
-		<p class="note">Bookmark this URL to return directly to this server.</p>
+		{#if !embedded}
+			<p class="note">Bookmark this URL to return directly to this server.</p>
+		{/if}
 	</div>
 	<div class="buttons">
-		<button class="btn-link" type="button" onclick={refresh}>Refresh</button>
-		<button class="btn-link" type="button" onclick={close}>Done</button>
+		<button type="button" class="btn-link" onclick={refresh}>Refresh</button>
+		<button type="button" class="btn-link" onclick={close}>Done</button>
 	</div>
 </div>
 

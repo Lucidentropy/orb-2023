@@ -101,12 +101,14 @@ export type LegacyTribesServerDetail = {
         score: string;
         playercount: number;
     }[];
+    playerColumns: string[];
     players: {
         name: string;
         team: number;
         score: string;
         ping: number;
         packetLoss: number;
+        columns: string[];
     }[];
 };
 
@@ -137,6 +139,7 @@ export type TribesEmbedMessage = {
 export type TribesServerModalProps = {
     server: LegacyTribesServerDetail;
     onClose: () => void;
+    embedded?: boolean;
 };
 
 export type TribesLink = {
