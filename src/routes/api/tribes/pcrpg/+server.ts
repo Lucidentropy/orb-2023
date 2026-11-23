@@ -6,6 +6,10 @@ import type { TribesEmbedConfig, TribesEmbedStatus } from '$lib/types/tribes';
 
 const EMBED = TRIBES_EMBEDS.pcrpg;
 
+/**
+ * Runs on the host site: draws the server status button and opens the server modal in a full-screen iframe.
+ * Serialized with toString(), so it must not reference anything outside its own body.
+ */
 function embed(cfg: TribesEmbedConfig) {
     const script = document.currentScript as HTMLScriptElement | null;
     const origin = script?.src ? new URL(script.src).origin : cfg.origin;
@@ -17,20 +21,20 @@ function embed(cfg: TribesEmbedConfig) {
         else document.body.append(mount);
     }
 
+    const css = [
+        ':host{display:inline-block}',
+        'button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px;padding:8px 14px;',
+        'background:#000;color:#d88e00;border:1px solid #3cec07;box-shadow:0 0 8px #000;',
+        'font:bold 14px/1.3 Arial,Helvetica,sans-serif;cursor:pointer}',
+        'button:hover:not([disabled]),button:focus-visible{color:#fff;outline:1px dashed #ffd07b;outline-offset:2px}',
+        'button[disabled]{cursor:default;opacity:.75}',
+        '.dot{width:10px;height:10px;border-radius:50%;background:#3cec07;flex:none}',
+        '.dot.off{background:#c00}',
+        '.count{color:#ffd07b;font-weight:normal}'
+    ].join('');
+
     const root = mount.shadowRoot ?? mount.attachShadow({ mode: 'open' });
-    root.innerHTML =
-        '<style>' +
-        ':host{display:inline-block}' +
-        'button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px;padding:8px 14px;' +
-        'background:#000;color:#d88e00;border:1px solid #3cec07;box-shadow:0 0 8px #000;' +
-        'font:bold 14px/1.3 Arial,Helvetica,sans-serif;cursor:pointer}' +
-        'button:hover:not([disabled]),button:focus-visible{color:#fff;outline:1px dashed #ffd07b;outline-offset:2px}' +
-        'button[disabled]{cursor:default;opacity:.75}' +
-        '.dot{width:10px;height:10px;border-radius:50%;background:#3cec07;flex:none}' +
-        '.dot.off{background:#c00}' +
-        '.count{color:#ffd07b;font-weight:normal}' +
-        '</style>' +
-        '<button type="button"><span class="dot"></span><span class="name"></span><span class="count"></span></button>';
+    root.innerHTML = `<style>${css}</style><button type="button"><span class="dot"></span><span class="name"></span><span class="count"></span></button>`;
 
     const button = root.querySelector('button') as HTMLButtonElement;
     const dot = root.querySelector('.dot') as HTMLSpanElement;
@@ -42,7 +46,7 @@ function embed(cfg: TribesEmbedConfig) {
         nameEl.textContent = cfg.name;
         countEl.textContent = label;
         button.disabled = true;
-        button.setAttribute('aria-label', cfg.name + ' ' + label);
+        button.setAttribute('aria-label', `${cfg.name} ${label}`);
     }
 
     if (!cfg.status) {
@@ -50,10 +54,14 @@ function embed(cfg: TribesEmbedConfig) {
         return;
     }
 
-    nameEl.textContent = cfg.status.name || cfg.name;
-    countEl.textContent = cfg.status.players + ' online';
+    const serverName = cfg.status.name || cfg.name;
+    nameEl.textContent = serverName;
+    countEl.textContent = `${cfg.status.players} online`;
     button.setAttribute('aria-haspopup', 'dialog');
-    button.setAttribute('aria-label', (cfg.status.name || cfg.name) + ', ' + cfg.status.players + ' players online. Open server browser');
+    button.setAttribute(
+        'aria-label',
+        `${serverName}, ${cfg.status.players} players online. Open server browser`
+    );
 
     let overlay: HTMLDivElement | null = null;
     let frame: HTMLIFrameElement | null = null;
@@ -77,6 +85,7 @@ function embed(cfg: TribesEmbedConfig) {
         if (event.origin !== origin || !frame || event.source !== frame.contentWindow) return;
         const data = event.data as { source?: string; type?: string } | null;
         if (!data || data.source !== 'orb-tribes') return;
+
         if (data.type === 'ready') {
             clearTimeout(timer);
             if (overlay) overlay.style.background = 'transparent';
@@ -94,6 +103,7 @@ function embed(cfg: TribesEmbedConfig) {
 
     button.addEventListener('click', () => {
         if (overlay) return;
+
         overlay = document.createElement('div');
         overlay.style.cssText =
             'position:fixed!important;inset:0!important;z-index:2147483647!important;margin:0!important;padding:0!important;border:0!important;' +
@@ -102,7 +112,7 @@ function embed(cfg: TribesEmbedConfig) {
 
         frame = document.createElement('iframe');
         frame.src = origin + cfg.framePath;
-        frame.title = cfg.name + ' server browser';
+        frame.title = `${cfg.name} server browser`;
         frame.setAttribute('allowtransparency', 'true');
         frame.style.cssText =
             'display:block!important;width:100%!important;height:100%!important;border:0!important;margin:0!important;' +
@@ -118,7 +128,13 @@ function embed(cfg: TribesEmbedConfig) {
 export const GET: RequestHandler = async ({ url }) => {
     let status: TribesEmbedStatus | null = null;
     try {
-        const server = await cacheFetch('tribes', ['server', EMBED.address], 15_000, () => queryServer(EMBED.address), false);
+        const server = await cacheFetch(
+            'tribes',
+            ['server', EMBED.address],
+            15_000,
+            () => queryServer(EMBED.address),
+            false
+        );
         status = { name: server.name, players: server.numPlayers, maxPlayers: server.maxPlayers };
     } catch {
         status = null;
@@ -126,8 +142,8 @@ export const GET: RequestHandler = async ({ url }) => {
 
     const config: TribesEmbedConfig = {
         origin: url.origin,
-        framePath: '/tribes/pcrpg',
-        mountId: 'orb-tribes-pcrpg',
+        framePath: EMBED.framePath,
+        mountId: EMBED.mountId,
         name: EMBED.name,
         status
     };

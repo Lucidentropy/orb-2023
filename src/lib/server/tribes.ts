@@ -2,17 +2,20 @@
 import dgram from 'node:dgram';
 import { randomInt } from 'node:crypto';
 import type {
+    LegacyTribesMasterResponse,
+    LegacyTribesServerDetail,
+    LegacyTribesTeam,
+    TribesColumnTable,
+    TribesEmbedServer,
+    TribesHuffmanNode,
+    TribesLink,
     TribesMaster,
     TribesMasterQueryResult,
     TribesPlayer,
+    TribesScoreboard,
     TribesServer,
-    TribesStatus,
-    TribesTeam,
-    LegacyTribesListServer,
-    LegacyTribesMasterResponse,
-    LegacyTribesServerDetail,
-    TribesEmbedServer,
-    TribesLink
+    TribesServerInfo,
+    TribesStatus
 } from '$lib/types/tribes';
 
 export const TRIBES_MASTERS = [
@@ -24,16 +27,73 @@ export const TRIBES_MASTERS = [
     't1m3.pu.net:28000'
 ];
 
+export const TRIBES_EMBEDS = {
+    pcrpg: {
+        address: '3.137.189.137:28001',
+        name: "Particle's Custom RPG",
+        framePath: '/tribes/pcrpg',
+        mountId: 'orb-tribes-pcrpg'
+    }
+} satisfies Record<string, TribesEmbedServer>;
+
+export const TRIBES_LINKS: TribesLink[] = [
+    { label: "Particle's Custom RPG", href: 'https://www.pcrpg.org/' },
+    { label: 'Annihilation Mod', href: 'https://www.annihilation.info/' },
+    {
+        label: 'Starsiege: Tribes - TheExiled Library',
+        href: 'https://library.theexiled.pwnageservers.com/category.php?id=167'
+    },
+    {
+        label: 'Tribes 1 Resource Thread - TribalWar',
+        href: 'https://www.tribalwar.com/forums/showthread.php?t=607313'
+    },
+    {
+        label: 'Tribes 1 Links Thread - TribalWar',
+        href: 'https://www.tribalwar.com/forums/showthread.php?t=225377'
+    },
+    {
+        label: 'Scripts for Tribes 1.40 - TribalWar',
+        href: 'https://www.tribalwar.com/forums/showthread.php?t=607365'
+    },
+    { label: 'playt1.com - How to Get Back In', href: 'https://playt1.com/' },
+    { label: 'Tribes 1 Demo Archive - twdemos', href: 'https://twdemos.iateyourbaby.com/' },
+    { label: 'Starsiege: Tribes - ModDB', href: 'https://www.moddb.com/games/tribes' },
+    {
+        label: 'Starsiege: Tribes - PCGamingWiki',
+        href: 'https://www.pcgamingwiki.com/wiki/Starsiege:_Tribes'
+    },
+    {
+        label: 'Starsiege: Tribes - Wikipedia',
+        href: 'https://en.wikipedia.org/wiki/Starsiege:_Tribes'
+    },
+    { label: 'tribes1game.com - Community Hub', href: 'http://www.tribes1game.com/', defunct: true },
+    { label: 'tribesmasterserver.com', href: 'https://www.tribesmasterserver.com/', defunct: true },
+    {
+        label: 'Tribes 1 Master Server Query - maxogc.net',
+        href: 'https://www.maxogc.net/tribes/master/index.php',
+        defunct: true
+    },
+    { label: 't1m1.pu.net', href: 'https://t1m1.pu.net/', defunct: true }
+];
+
+const HUFF_FREQS = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 329, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    2809, 68, 0, 27, 0, 58, 3, 62, 4, 7, 0, 0, 15, 65, 554, 3, 394, 404, 189, 117, 30, 51, 27, 15, 34,
+    32, 80, 1, 142, 3, 142, 39, 0, 144, 125, 44, 122, 275, 70, 135, 61, 127, 8, 12, 113, 246, 122, 36,
+    185, 1, 149, 309, 335, 12, 11, 14, 54, 151, 0, 0, 2, 0, 0, 211, 0, 2090, 344, 736, 993, 2872, 701,
+    605, 646, 1552, 328, 305, 1240, 735, 1533, 1713, 562, 3, 1775, 1149, 1469, 979, 407, 553, 59, 279,
+    31, 0, 0, 0, 68, 0
+];
+
+const SCORE_PLACEHOLDERS = new Set(['%n', '%t', '%p', '%l']);
+
+/** Reads the byte-aligned fields used by master server and GameSpy replies. */
 class PacketReader {
     private buf: Buffer;
     private pos = 0;
 
     constructor(buf: Buffer) {
         this.buf = buf;
-    }
-
-    get remaining(): number {
-        return this.buf.length - this.pos;
     }
 
     private need(n: number): void {
@@ -47,24 +107,24 @@ class PacketReader {
 
     u16le(): number {
         this.need(2);
-        const v = this.buf.readUInt16LE(this.pos);
+        const value = this.buf.readUInt16LE(this.pos);
         this.pos += 2;
-        return v;
+        return value;
     }
 
     u16be(): number {
         this.need(2);
-        const v = this.buf.readUInt16BE(this.pos);
+        const value = this.buf.readUInt16BE(this.pos);
         this.pos += 2;
-        return v;
+        return value;
     }
 
     pascal(): string {
-        const len = this.byte();
-        this.need(len);
-        const s = this.buf.toString('latin1', this.pos, this.pos + len);
-        this.pos += len;
-        return s;
+        const length = this.byte();
+        this.need(length);
+        const value = this.buf.toString('latin1', this.pos, this.pos + length);
+        this.pos += length;
+        return value;
     }
 
     addressPort(): string {
@@ -74,179 +134,21 @@ class PacketReader {
     }
 }
 
-function splitAddress(address: string): { host: string; port: number } {
-    const idx = address.lastIndexOf(':');
-    const port = Number(address.slice(idx + 1));
-    if (idx < 1 || !Number.isInteger(port) || port < 1 || port > 65535) {
-        throw new Error(`Invalid address: ${address}`);
-    }
-    return { host: address.slice(0, idx), port };
-}
+let huffNodes: TribesHuffmanNode[] | null = null;
 
-function exchange(
-    address: string,
-    packet: Buffer,
-    timeoutMs: number,
-    onMessage: (msg: Buffer) => boolean
-): Promise<number> {
-    const { host, port } = splitAddress(address);
-    return new Promise((resolve, reject) => {
-        const socket = dgram.createSocket('udp4');
-        const started = performance.now();
-        let ping: number | null = null;
-        let done = false;
-
-        const finish = (err?: Error) => {
-            if (done) return;
-            done = true;
-            clearTimeout(timer);
-            socket.close();
-            if (err) reject(err);
-            else resolve(ping ?? 0);
-        };
-
-        const timer = setTimeout(() => {
-            if (ping === null) finish(new Error(`Timed out: ${address}`));
-            else finish();
-        }, timeoutMs);
-
-        socket.on('error', (err) => finish(err));
-        socket.on('message', (msg) => {
-            try {
-                const complete = onMessage(msg);
-                ping ??= Math.round(performance.now() - started);
-                if (complete) finish();
-            } catch (err) {
-                finish(err instanceof Error ? err : new Error(String(err)));
-            }
-        });
-        socket.connect(port, host, (err?: Error) => {
-            if (err) finish(err);
-            else socket.send(packet, (sendErr) => sendErr && finish(sendErr));
-        });
-    });
-}
-
-export async function queryMaster(address: string, timeoutMs = 3000): Promise<TribesMasterQueryResult> {
-    const key = randomInt(0, 0x10000);
-    const packet = Buffer.from([0x10, 0x03, 0xff, 0x00, key & 0xff, key >> 8, 0x00, 0x00]);
-    const received = new Set<number>();
-    const servers = new Set<string>();
-    let name = '';
-    let motd = '';
-
-    const ping = await exchange(address, packet, timeoutMs, (msg) => {
-        const r = new PacketReader(msg);
-        if (r.byte() !== 0x10 || r.byte() !== 0x06) throw new Error('Invalid master response');
-        const packetNumber = r.byte();
-        const packetTotal = r.byte();
-        if (!packetNumber || !packetTotal || packetNumber > packetTotal) throw new Error('Invalid packet sequence');
-        if (r.u16le() !== key) throw new Error('Key mismatch');
-        if (r.byte() !== 0x00 || r.byte() !== 0x66) throw new Error('Invalid master header');
-
-        const packetName = r.pascal();
-        const packetMotd = r.pascal();
-        if (received.size === 0) {
-            name = packetName;
-            motd = packetMotd;
-        }
-
-        const count = r.u16be();
-        for (let i = 0; i < count; i++) servers.add(r.addressPort());
-
-        received.add(packetNumber);
-        return received.size >= packetTotal;
-    });
-
-    return { address, name, motd, ping, servers: [...servers] };
-}
-
-async function queryGameSpy(address: string, timeoutMs = 2000): Promise<TribesServer> {
-    const key = randomInt(0, 0x10000);
-    const packet = Buffer.from([0x62, key & 0xff, key >> 8]);
-    let parsed = null as Omit<TribesServer, 'address' | 'ping'> | null;
-
-    const ping = await exchange(address, packet, timeoutMs, (msg) => {
-        const r = new PacketReader(msg);
-        if (r.byte() !== 0x63) throw new Error('Invalid server response');
-        if (r.u16le() !== key) throw new Error('Key mismatch');
-        if (r.byte() !== 0x62) throw new Error('Invalid server header');
-
-        const game = r.pascal();
-        const version = r.pascal();
-        const name = r.pascal();
-        const dedicated = r.byte() === 1;
-        const password = r.byte() === 1;
-        const numPlayers = r.byte();
-        const maxPlayers = r.byte();
-        const cpuSpeed = r.u16le();
-        const mod = r.pascal();
-        const serverType = r.pascal();
-        const mission = r.pascal();
-        const info = r.pascal();
-        const numTeams = r.byte();
-        const teamScoreHeader = r.pascal();
-        const playerScoreHeader = r.pascal();
-
-        const teams: TribesTeam[] = Array.from({ length: numTeams }, () => ({
-            name: r.pascal(),
-            score: r.pascal()
-        }));
-
-        const players: TribesPlayer[] = Array.from({ length: numPlayers }, () => {
-            const playerPing = r.byte();
-            const pl = r.byte();
-            const team = r.byte();
-            return { name: r.pascal(), score: r.pascal(), ping: playerPing, pl, team };
-        });
-
-        parsed = {
-            game,
-            version,
-            name,
-            dedicated,
-            password,
-            numPlayers,
-            maxPlayers,
-            cpuSpeed,
-            mod,
-            serverType,
-            mission,
-            info,
-            teamScoreHeader,
-            playerScoreHeader,
-            teams,
-            players
-        };
-        return true;
-    });
-
-    if (!parsed) throw new Error(`No data: ${address}`);
-    return { address, ping, ...parsed };
-}
-
-const HUFF_FREQS = [
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 329, 21, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    2809, 68, 0, 27, 0, 58, 3, 62, 4, 7, 0, 0, 15, 65, 554, 3,
-    394, 404, 189, 117, 30, 51, 27, 15, 34, 32, 80, 1, 142, 3, 142, 39,
-    0, 144, 125, 44, 122, 275, 70, 135, 61, 127, 8, 12, 113, 246, 122, 36,
-    185, 1, 149, 309, 335, 12, 11, 14, 54, 151, 0, 0, 2, 0, 0, 211,
-    0, 2090, 344, 736, 993, 2872, 701, 605, 646, 1552, 328, 305, 1240, 735, 1533, 1713,
-    562, 3, 1775, 1149, 1469, 979, 407, 553, 59, 279, 31, 0, 0, 0, 68, 0
-];
-
-let huffNodes: { pop: number; zero: number; one: number }[] | null = null;
-
-function getHuffNodes() {
+/** Builds (once) the Huffman tree Tribes uses to compress native query strings. */
+function getHuffNodes(): TribesHuffmanNode[] {
     if (huffNodes) return huffNodes;
 
-    const isAlnum = (c: number) => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
-    const leafPop = Array.from({ length: 256 }, (_, i) => (HUFF_FREQS[i] ?? 0) + 1 + (isAlnum(i) ? 1 : 0));
-    const nodes = [{ pop: 0, zero: 0, one: 0 }];
-    const wraps = Array.from({ length: 256 }, (_, i) => ({ node: -1, leaf: i }));
-    const popOf = (w: { node: number; leaf: number }) => (w.node >= 0 ? nodes[w.node].pop : leafPop[w.leaf]);
-    const indexOf = (w: { node: number; leaf: number }) => (w.leaf >= 0 ? -(w.leaf + 1) : w.node);
+    const isAlnum = (c: number) =>
+        (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+    const leafPop = Array.from(
+        { length: 256 },
+        (_, i) => (HUFF_FREQS[i] ?? 0) + 1 + (isAlnum(i) ? 1 : 0)
+    );
+    const nodes: TribesHuffmanNode[] = [{ pop: 0, zero: 0, one: 0 }];
+    const roots = Array.from({ length: 256 }, (_, i) => -(i + 1));
+    const popOf = (index: number) => (index < 0 ? leafPop[-(index + 1)] : nodes[index].pop);
 
     for (let count = 256; count > 1; count--) {
         let min1 = 0xfffffffe;
@@ -254,7 +156,7 @@ function getHuffNodes() {
         let idx1 = -1;
         let idx2 = -1;
         for (let i = 0; i < count; i++) {
-            const pop = popOf(wraps[i]);
+            const pop = popOf(roots[i]);
             if (pop < min1) {
                 min2 = min1;
                 idx2 = idx1;
@@ -265,18 +167,25 @@ function getHuffNodes() {
                 idx2 = i;
             }
         }
-        nodes.push({ pop: popOf(wraps[idx1]) + popOf(wraps[idx2]), zero: indexOf(wraps[idx1]), one: indexOf(wraps[idx2]) });
+
+        nodes.push({
+            pop: popOf(roots[idx1]) + popOf(roots[idx2]),
+            zero: roots[idx1],
+            one: roots[idx2]
+        });
+
         const merge = Math.min(idx1, idx2);
         const nuke = Math.max(idx1, idx2);
-        wraps[merge] = { node: nodes.length - 1, leaf: -1 };
-        if (nuke !== count - 1) wraps[nuke] = wraps[count - 1];
+        roots[merge] = nodes.length - 1;
+        if (nuke !== count - 1) roots[nuke] = roots[count - 1];
     }
 
-    nodes[0] = nodes[wraps[0].node];
+    nodes[0] = nodes[roots[0]];
     huffNodes = nodes;
     return nodes;
 }
 
+/** Reads the bit-packed, Huffman-compressed fields used by native query replies. */
 class BitReader {
     private buf: Buffer;
     private pos = 0;
@@ -328,14 +237,167 @@ class BitReader {
     }
 }
 
+/** Sends one UDP packet and feeds replies to `onMessage` until it returns true or the timeout passes; resolves with the round-trip ping. */
+function exchange(
+    address: string,
+    packet: Buffer,
+    timeoutMs: number,
+    onMessage: (msg: Buffer) => boolean
+): Promise<number> {
+    const separator = address.lastIndexOf(':');
+    const host = address.slice(0, separator);
+    const port = Number(address.slice(separator + 1));
+    if (separator < 1 || !Number.isInteger(port) || port < 1 || port > 65535) {
+        return Promise.reject(new Error(`Invalid address: ${address}`));
+    }
+
+    return new Promise((resolve, reject) => {
+        const socket = dgram.createSocket('udp4');
+        const started = performance.now();
+        let ping: number | null = null;
+        let done = false;
+
+        const finish = (err?: Error) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            socket.close();
+            if (err) reject(err);
+            else resolve(ping ?? 0);
+        };
+
+        const timer = setTimeout(() => {
+            if (ping === null) finish(new Error(`Timed out: ${address}`));
+            else finish();
+        }, timeoutMs);
+
+        socket.on('error', (err) => finish(err));
+        socket.on('message', (msg) => {
+            try {
+                const complete = onMessage(msg);
+                ping ??= Math.round(performance.now() - started);
+                if (complete) finish();
+            } catch (err) {
+                finish(err instanceof Error ? err : new Error(String(err)));
+            }
+        });
+        socket.connect(port, host, (err?: Error) => {
+            if (err) finish(err);
+            else socket.send(packet, (sendErr) => sendErr && finish(sendErr));
+        });
+    });
+}
+
+/** Asks a master server for its list of game servers, collecting every packet of a multi-packet reply. */
+export async function queryMaster(
+    address: string,
+    timeoutMs = 3000
+): Promise<TribesMasterQueryResult> {
+    const key = randomInt(0, 0x10000);
+    const packet = Buffer.from([0x10, 0x03, 0xff, 0x00, key & 0xff, key >> 8, 0x00, 0x00]);
+    const received = new Set<number>();
+    const servers = new Set<string>();
+    let name = '';
+    let motd = '';
+
+    const ping = await exchange(address, packet, timeoutMs, (msg) => {
+        const r = new PacketReader(msg);
+        if (r.byte() !== 0x10 || r.byte() !== 0x06) throw new Error('Invalid master response');
+        const packetNumber = r.byte();
+        const packetTotal = r.byte();
+        if (!packetNumber || !packetTotal || packetNumber > packetTotal)
+            throw new Error('Invalid packet sequence');
+        if (r.u16le() !== key) throw new Error('Key mismatch');
+        if (r.byte() !== 0x00 || r.byte() !== 0x66) throw new Error('Invalid master header');
+
+        const packetName = r.pascal();
+        const packetMotd = r.pascal();
+        if (received.size === 0) {
+            name = packetName;
+            motd = packetMotd;
+        }
+
+        const count = r.u16be();
+        for (let i = 0; i < count; i++) servers.add(r.addressPort());
+
+        received.add(packetNumber);
+        return received.size >= packetTotal;
+    });
+
+    return { address, name, motd, ping, servers: [...servers] };
+}
+
+/** Queries a game server with the GameSpy-style query, which reports per-player ping, packet loss and team. */
+async function queryGameSpy(address: string, timeoutMs = 2000): Promise<TribesServer> {
+    const key = randomInt(0, 0x10000);
+    const packet = Buffer.from([0x62, key & 0xff, key >> 8]);
+    let info = null as TribesServerInfo | null;
+
+    const ping = await exchange(address, packet, timeoutMs, (msg) => {
+        const r = new PacketReader(msg);
+        if (r.byte() !== 0x63) throw new Error('Invalid server response');
+        if (r.u16le() !== key) throw new Error('Key mismatch');
+        if (r.byte() !== 0x62) throw new Error('Invalid server header');
+
+        const game = r.pascal();
+        const version = r.pascal();
+        const name = r.pascal();
+        const dedicated = r.byte() === 1;
+        const password = r.byte() === 1;
+        const numPlayers = r.byte();
+        const maxPlayers = r.byte();
+        const cpuSpeed = r.u16le();
+        const mod = r.pascal();
+        const serverType = r.pascal();
+        const mission = r.pascal();
+        const serverInfo = r.pascal();
+        const numTeams = r.byte();
+        const teamScoreHeader = r.pascal();
+        const playerScoreHeader = r.pascal();
+
+        const teams = Array.from({ length: numTeams }, () => ({ name: r.pascal(), score: r.pascal() }));
+        const players = Array.from({ length: numPlayers }, () => {
+            const playerPing = r.byte();
+            const pl = r.byte();
+            const team = r.byte();
+            return { name: r.pascal(), score: r.pascal(), ping: playerPing, pl, team };
+        });
+
+        info = {
+            game,
+            version,
+            name,
+            dedicated,
+            password,
+            numPlayers,
+            maxPlayers,
+            cpuSpeed,
+            mod,
+            serverType,
+            mission,
+            info: serverInfo,
+            teamScoreHeader,
+            playerScoreHeader,
+            teams,
+            players
+        };
+        return true;
+    });
+
+    if (!info) throw new Error(`No data: ${address}`);
+    return { address, ping, ...info };
+}
+
+/** Matches a scoreboard header column, allowing for the leading column-width byte Tribes prefixes. */
 function matchHeaderCol(col: string, target: string): boolean {
     const lower = col.toLowerCase();
     return lower === target || (col.length > 1 && lower.slice(1) === target);
 }
 
-function parseScoreEntries(entries: string[]): { teams: TribesTeam[]; players: TribesPlayer[] } {
-    const teams: TribesTeam[] = [];
-    const players: TribesPlayer[] = [];
+/** Turns native scoreboard rows into teams and players, swapping ping and PL values for `%p` and `%l` placeholders. */
+function parseScoreEntries(entries: string[]): TribesScoreboard {
+    const teams: TribesScoreboard['teams'] = [];
+    const players: TribesScoreboard['players'] = [];
     let teamCol = -1;
     let pingCol = -1;
     let plCol = -1;
@@ -349,7 +411,10 @@ function parseScoreEntries(entries: string[]): { teams: TribesTeam[]; players: T
 
         if (rowType === '1') {
             if (section === '1') {
-                const cols = data.split('\t').slice(1).map((c) => c.trim());
+                const cols = data
+                    .split('\t')
+                    .slice(1)
+                    .map((c) => c.trim());
                 teamCol = cols.findIndex((c) => matchHeaderCol(c, 'team'));
                 pingCol = cols.findIndex((c) => matchHeaderCol(c, 'ping'));
                 plCol = cols.findIndex((c) => matchHeaderCol(c, 'pl'));
@@ -367,8 +432,8 @@ function parseScoreEntries(entries: string[]): { teams: TribesTeam[]; players: T
             const fields = rest.split('\t');
             const player: TribesPlayer = { name, team: 255, score: '', ping: 0, pl: 0 };
             if (teamCol >= 0 && teamCol < fields.length) {
-                const idx = teams.findIndex((t) => t.name === fields[teamCol].trim());
-                if (idx >= 0) player.team = idx;
+                const index = teams.findIndex((t) => t.name === fields[teamCol].trim());
+                if (index >= 0) player.team = index;
             }
             if (pingCol >= 0 && pingCol < fields.length) {
                 player.ping = Number.parseInt(fields[pingCol], 10) || 0;
@@ -386,13 +451,15 @@ function parseScoreEntries(entries: string[]): { teams: TribesTeam[]; players: T
     return { teams, players };
 }
 
+/** Queries a game server with the native Tribes query, which carries the full scoreboard rows. */
 async function queryNative(address: string, timeoutMs = 2000): Promise<TribesServer> {
     const key = randomInt(0, 0x10000);
     const packet = Buffer.from([0x10, 0x07, 0xff, 0x00, key & 0xff, key >> 8, 0x00, 0x00]);
-    let parsed = null as Omit<TribesServer, 'address' | 'ping'> | null;
+    let info = null as TribesServerInfo | null;
 
     const ping = await exchange(address, packet, timeoutMs, (msg) => {
-        if (msg.length < 8 || msg[0] !== 0x10 || msg[1] !== 0x08) throw new Error('Invalid server response');
+        if (msg.length < 8 || msg[0] !== 0x10 || msg[1] !== 0x08)
+            throw new Error('Invalid server response');
         if (msg.readUInt16LE(4) !== key) throw new Error('Key mismatch');
 
         const r = new BitReader(msg.subarray(8));
@@ -408,7 +475,7 @@ async function queryNative(address: string, timeoutMs = 2000): Promise<TribesSer
         const cpuSpeed = r.bits(32);
         const mod = r.huffString();
         const serverType = r.huffString();
-        const info = r.huffString();
+        const serverInfo = r.huffString();
         const teamScoreHeader = r.huffString();
         const playerScoreHeader = r.huffString();
 
@@ -419,8 +486,7 @@ async function queryNative(address: string, timeoutMs = 2000): Promise<TribesSer
             entries.push(entry);
         }
 
-        const { teams, players } = parseScoreEntries(entries);
-        parsed = {
+        info = {
             game,
             version,
             name,
@@ -432,21 +498,24 @@ async function queryNative(address: string, timeoutMs = 2000): Promise<TribesSer
             mod,
             serverType,
             mission,
-            info,
+            info: serverInfo,
             teamScoreHeader,
             playerScoreHeader,
-            teams,
-            players
+            ...parseScoreEntries(entries)
         };
         return true;
     });
 
-    if (!parsed) throw new Error(`No data: ${address}`);
-    return { address, ping, ...parsed };
+    if (!info) throw new Error(`No data: ${address}`);
+    return { address, ping, ...info };
 }
 
+/** Runs the native and GameSpy queries together, keeping the native scoreboard and taking ping, PL and team from GameSpy. */
 export async function queryServer(address: string, timeoutMs = 2000): Promise<TribesServer> {
-    const [native, gamespy] = await Promise.allSettled([queryNative(address, timeoutMs), queryGameSpy(address, timeoutMs)]);
+    const [native, gamespy] = await Promise.allSettled([
+        queryNative(address, timeoutMs),
+        queryGameSpy(address, timeoutMs)
+    ]);
 
     if (native.status === 'rejected') {
         if (gamespy.status === 'fulfilled') return gamespy.value;
@@ -455,9 +524,9 @@ export async function queryServer(address: string, timeoutMs = 2000): Promise<Tr
     if (gamespy.status === 'rejected') return native.value;
 
     const result = native.value;
-    const gsPlayers = new Map(gamespy.value.players.map((p) => [p.name, p]));
+    const gamespyPlayers = new Map(gamespy.value.players.map((p) => [p.name, p]));
     for (const player of result.players) {
-        const match = gsPlayers.get(player.name);
+        const match = gamespyPlayers.get(player.name);
         if (!match) continue;
         player.ping = match.ping;
         player.pl = match.pl;
@@ -468,6 +537,7 @@ export async function queryServer(address: string, timeoutMs = 2000): Promise<Tr
     return result;
 }
 
+/** Queries every master server, then every game server they list, into one combined status. */
 export async function fetchTribesStatus(masters: string[] = TRIBES_MASTERS): Promise<TribesStatus> {
     const masterResults = await Promise.allSettled(masters.map((m) => queryMaster(m)));
 
@@ -499,89 +569,54 @@ export async function fetchTribesStatus(masters: string[] = TRIBES_MASTERS): Pro
     };
 }
 
-export function toLegacyListServer(s: TribesServer): LegacyTribesListServer {
-    return {
-        address: s.address,
-        name: s.name,
-        ping: s.ping,
-        map: s.mission,
-        currentPlayers: s.numPlayers,
-        maxPlayers: s.maxPlayers,
-        server: {
-            game: s.game,
-            mods: s.mod,
-            needpass: s.password,
-            dedicated: s.dedicated
-        }
-    };
-}
-
+/** Shapes the combined status into the `/api/tribes/master` response. */
 export function toLegacyMaster(status: TribesStatus): LegacyTribesMasterResponse {
     return {
         masters: status.masters,
-        servers: status.servers.map(toLegacyListServer),
+        servers: status.servers.map((s) => ({
+            address: s.address,
+            name: s.name,
+            ping: s.ping,
+            map: s.mission,
+            currentPlayers: s.numPlayers,
+            maxPlayers: s.maxPlayers,
+            server: {
+                game: s.game,
+                mods: s.mod,
+                needpass: s.password,
+                dedicated: s.dedicated
+            }
+        })),
         totalPlayers: status.totalPlayers,
         fetchedAt: status.fetchedAt
     };
 }
 
-const PLACEHOLDERS = new Set(['%n', '%t', '%p', '%l']);
-
 function splitColumns(row: string): string[] {
     return row.split('\t').map((c) => c.replace(/[^\x20-\x7E]/g, '').trim());
 }
 
+/** Picks the score out of a score row using its header, or joins the leftover columns when there is no Score column. */
 function extractScore(header: string, row: string, skip: string[]): string {
     const columns = splitColumns(header);
     const values = splitColumns(row);
 
-    const scoreIdx = columns.findIndex((c) => /score/i.test(c));
-    if (scoreIdx >= 0) return values[scoreIdx] ?? '';
+    const scoreIndex = columns.findIndex((c) => /score/i.test(c));
+    if (scoreIndex >= 0) return values[scoreIndex] ?? '';
 
     return values
-        .filter((v, i) => v && !PLACEHOLDERS.has(v) && !skip.includes(v) && !/^(team|name|ping|pl)$/i.test(columns[i] ?? ''))
+        .filter(
+            (v, i) =>
+                v &&
+                !SCORE_PLACEHOLDERS.has(v) &&
+                !skip.includes(v) &&
+                !/^(team|name|ping|pl)$/i.test(columns[i] ?? '')
+        )
         .join(' / ');
 }
 
-function buildPlayerColumns(
-    s: TribesServer,
-    teamName: (id: number) => string
-): { headers: string[]; rows: string[][] } {
-    const header = splitColumns(s.playerScoreHeader);
-    const expanded = s.players.map((p) =>
-        splitColumns(p.score).map((v) => {
-            if (v === '%n') return p.name;
-            if (v === '%t') return teamName(p.team);
-            if (v === '%p') return String(p.ping * 4);
-            if (v === '%l') return String(p.pl);
-            return v;
-        })
-    );
-
-    if (!header.some(Boolean)) {
-        return {
-            headers: ['Name', 'Ping', 'PL'],
-            rows: s.players.map((p) => [p.name, String(p.ping * 4), String(p.pl)])
-        };
-    }
-
-    const statusIdx = header.findIndex((h) => /^.?status$/i.test(h));
-    const keep = header
-        .map((h, i) => ({ h, i }))
-        .filter(({ h, i }) => h && i !== statusIdx && !/^.?team$/i.test(h));
-    const statuses = expanded.map((row) =>
-        [...(statusIdx >= 0 ? [row[statusIdx] ?? ''] : []), ...row.slice(header.length)].filter(Boolean).join(' ')
-    );
-    const hasStatus = statuses.some(Boolean);
-    const status = hasStatus ? splitStatus(statuses) : { headers: [], rows: [] };
-
-    return {
-        headers: [...keep.map(({ h }) => h), ...status.headers],
-        rows: expanded.map((row, r) => [...keep.map(({ i }) => row[i] ?? ''), ...(status.rows[r] ?? [])])
-    };
-}
-
-function splitStatus(statuses: string[]): { headers: string[]; rows: string[][] } {
+/** Splits free-form status text into a Status column, one column per `Key:` pair, and an unlabeled column for anything after the last value. */
+function splitStatus(statuses: string[]): TribesColumnTable {
     const parsed = statuses.map((text) => {
         const parts = text.split(/\b([A-Za-z]+):\s*/);
         const fields = new Map<string, string>();
@@ -614,8 +649,49 @@ function splitStatus(statuses: string[]): { headers: string[]; rows: string[][] 
     };
 }
 
+/** Builds the RPG player table from the server's own header, dropping Team and expanding any status text into columns. */
+function buildPlayerColumns(s: TribesServer, teamName: (id: number) => string): TribesColumnTable {
+    const header = splitColumns(s.playerScoreHeader);
+    const expanded = s.players.map((p) =>
+        splitColumns(p.score).map((v) => {
+            if (v === '%n') return p.name;
+            if (v === '%t') return teamName(p.team);
+            if (v === '%p') return String(p.ping * 4);
+            if (v === '%l') return String(p.pl);
+            return v;
+        })
+    );
+
+    if (!header.some(Boolean)) {
+        return {
+            headers: ['Name', 'Ping', 'PL'],
+            rows: s.players.map((p) => [p.name, String(p.ping * 4), String(p.pl)])
+        };
+    }
+
+    const statusIndex = header.findIndex((h) => /^.?status$/i.test(h));
+    const keep = header
+        .map((h, i) => ({ h, i }))
+        .filter(({ h, i }) => h && i !== statusIndex && !/^.?team$/i.test(h));
+    const statuses = expanded.map((row) =>
+        [...(statusIndex >= 0 ? [row[statusIndex] ?? ''] : []), ...row.slice(header.length)]
+            .filter(Boolean)
+            .join(' ')
+    );
+    const status = statuses.some(Boolean) ? splitStatus(statuses) : { headers: [], rows: [] };
+
+    return {
+        headers: [...keep.map(({ h }) => h), ...status.headers],
+        rows: expanded.map((row, r) => [
+            ...keep.map(({ i }) => row[i] ?? ''),
+            ...(status.rows[r] ?? [])
+        ])
+    };
+}
+
+/** Shapes one game server into the `/api/tribes/[ip]` response shown in the server modal. */
 export function toLegacyDetail(s: TribesServer): LegacyTribesServerDetail {
-    const teams = s.teams.map((t, id) => ({
+    const teams: LegacyTribesTeam[] = s.teams.map((t, id) => ({
         id,
         name: t.name,
         score: extractScore(s.teamScoreHeader, t.score, [t.name]),
@@ -663,25 +739,3 @@ export function toLegacyDetail(s: TribesServer): LegacyTribesServerDetail {
         }))
     };
 }
-
-export const TRIBES_EMBEDS = {
-    pcrpg: { address: '3.137.189.137:28001', name: "Particle's Custom RPG" }
-} satisfies Record<string, TribesEmbedServer>;
-
-export const TRIBES_LINKS: TribesLink[] = [
-    { label: "Particle's Custom RPG", href: 'https://www.pcrpg.org/' },
-    { label: 'Annihilation Mod', href: 'https://www.annihilation.info/' },
-    { label: 'Starsiege: Tribes - TheExiled Library', href: 'https://library.theexiled.pwnageservers.com/category.php?id=167' },
-    { label: 'Tribes 1 Resource Thread - TribalWar', href: 'https://www.tribalwar.com/forums/showthread.php?t=607313' },
-    { label: 'Tribes 1 Links Thread - TribalWar', href: 'https://www.tribalwar.com/forums/showthread.php?t=225377' },
-    { label: 'Scripts for Tribes 1.40 - TribalWar', href: 'https://www.tribalwar.com/forums/showthread.php?t=607365' },
-    { label: 'playt1.com - How to Get Back In', href: 'https://playt1.com/' },
-    { label: 'Tribes 1 Demo Archive - twdemos', href: 'https://twdemos.iateyourbaby.com/' },
-    { label: 'Starsiege: Tribes - ModDB', href: 'https://www.moddb.com/games/tribes' },
-    { label: 'Starsiege: Tribes - PCGamingWiki', href: 'https://www.pcgamingwiki.com/wiki/Starsiege:_Tribes' },
-    { label: 'Starsiege: Tribes - Wikipedia', href: 'https://en.wikipedia.org/wiki/Starsiege:_Tribes' },
-    { label: 'tribes1game.com - Community Hub', href: 'http://www.tribes1game.com/', defunct: true },
-    { label: 'tribesmasterserver.com', href: 'https://www.tribesmasterserver.com/', defunct: true },
-    { label: 'Tribes 1 Master Server Query - maxogc.net', href: 'https://www.maxogc.net/tribes/master/index.php', defunct: true },
-    { label: 't1m1.pu.net', href: 'https://t1m1.pu.net/', defunct: true },
-];

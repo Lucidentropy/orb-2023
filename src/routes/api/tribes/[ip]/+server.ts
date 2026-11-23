@@ -6,6 +6,7 @@ import { queryServer, toLegacyDetail } from '$lib/server/tribes';
 
 const DEFAULT_PORT = 28001;
 
+/** Accepts `ip` or `ip:port` for a public IPv4 address, so the endpoint can't be aimed at private networks. */
 function parseAddress(param: string): string | null {
     const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::(\d{1,5}))?$/.exec(param);
     if (!match) return null;
@@ -36,7 +37,13 @@ export const GET: RequestHandler = async ({ params }) => {
     if (!address) error(400, 'Invalid server address');
 
     try {
-        const server = await cacheFetch('tribes', ['server', address], 15_000, () => queryServer(address), false);
+        const server = await cacheFetch(
+            'tribes',
+            ['server', address],
+            15_000,
+            () => queryServer(address),
+            false
+        );
         return json(toLegacyDetail(server));
     } catch (err) {
         return json(

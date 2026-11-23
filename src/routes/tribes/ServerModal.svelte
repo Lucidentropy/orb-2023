@@ -3,14 +3,21 @@
 
 	let { server = $bindable(), onClose, embedded = false }: TribesServerModalProps = $props();
 
+	const RPG_MARKERS = ['rpgmod', 'rpg base', 'worlds_rpg'];
+
+	const TEXT_TAGS: Record<string, [open: string, close: string]> = {
+		'<jc>': ['<div style="text-align:center">', '</div>'],
+		'<f0>': ['<span style="color:#D88E00;">', '</span>'],
+		'<f1>': ['<span style="color:#FFD07B;">', '</span>'],
+		'<f2>': ['<span style="color:#fff;">', '</span>']
+	};
+
 	let clickSound: HTMLAudioElement | undefined = $state();
 	let lastRefreshed = 0;
 
-	const RPG_MARKERS = ['rpgmod', 'rpg base', 'worlds_rpg'];
-
 	const isRpg = $derived(
-		[server.game.game, server.game.mods].some((v) =>
-			RPG_MARKERS.some((marker) => v.toLowerCase().includes(marker))
+		[server.game.game, server.game.mods].some((value) =>
+			RPG_MARKERS.some((marker) => value.toLowerCase().includes(marker))
 		)
 	);
 
@@ -20,6 +27,7 @@
 		clickSound.play().catch(() => {});
 	}
 
+	/** Re-queries the server, at most once every five seconds. */
 	async function refresh() {
 		playClick();
 		const now = Date.now();
@@ -38,42 +46,32 @@
 		onClose();
 	}
 
-	function teamName(id: number): string {
-		return server.teams.find((t) => t.id === id)?.name ?? '';
-	}
-
-	function transformText(text: string): string {
-		const tagMappings: Record<string, [string, string]> = {
-			'<jc>': ['<div style="text-align:center">', '</div>'],
-			'<f0>': ['<span style="color:#D88E00;">', '</span>'],
-			'<f1>': ['<span style="color:#FFD07B;">', '</span>'],
-			'<f2>': ['<span style="color:#fff;">', '</span>']
-		};
-
-		const stack: string[] = [];
-		let transformed = text.slice(1).replace(/[^\t\n\r -~]/g, '');
+	/** Converts a server's info text to safe HTML: trims it before the scoreboard, escapes it, and renders Tribes' font and centering tags. */
+	function formatDescription(text: string): string {
+		const openTags: string[] = [];
+		let formatted = text.slice(1).replace(/[^\t\n\r -~]/g, '');
 
 		const truncateIndex = [/Team Name/, /Name\t/, /\t/].reduce((index, pattern) => {
-			const found = transformed.search(pattern);
+			const found = formatted.search(pattern);
 			return found !== -1 && (index === -1 || found < index) ? found : index;
 		}, -1);
+		if (truncateIndex !== -1) formatted = formatted.slice(0, truncateIndex);
 
-		if (truncateIndex !== -1) transformed = transformed.slice(0, truncateIndex);
-
-		transformed = transformed
+		formatted = formatted
 			.split(/(<[a-z]{1,2}\d?>)/i)
 			.map((part, i) => {
-				if (i % 2 === 0) return part.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+				if (i % 2 === 0)
+					return part.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 				const tag = part.toLowerCase();
-				if (!tagMappings[tag]) return '';
-				stack.push(tag);
-				return tagMappings[tag][0];
+				if (!TEXT_TAGS[tag]) return '';
+				openTags.push(tag);
+				return TEXT_TAGS[tag][0];
 			})
 			.join('');
 
-		while (stack.length) transformed += tagMappings[stack.pop() as string][1];
+		while (openTags.length) formatted += TEXT_TAGS[openTags.pop() as string][1];
 
-		return transformed.trim();
+		return formatted.trim();
 	}
 </script>
 
@@ -108,30 +106,10 @@
 
 		<div class="desc green-border">
 			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-			<p>{@html transformText(server.server.description)}</p>
+			<p>{@html formatDescription(server.server.description)}</p>
 		</div>
 
 		<div class="details green-border">
-			{#if !isRpg}
-				<table>
-					<thead>
-						<tr>
-							<th>Team Name</th>
-							<th>Score</th>
-							<th>Players</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each server.teams as team (team.id)}
-							<tr>
-								<td>{team.name}</td>
-								<td>{team.score}</td>
-								<td>{team.playercount}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			{/if}
 			{#if isRpg}
 				<table>
 					<thead>
@@ -155,6 +133,24 @@
 				<table>
 					<thead>
 						<tr>
+							<th>Team Name</th>
+							<th>Score</th>
+							<th>Players</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each server.teams as team (team.id)}
+							<tr>
+								<td>{team.name}</td>
+								<td>{team.score}</td>
+								<td>{team.playercount}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+				<table>
+					<thead>
+						<tr>
 							<th>Player Name</th>
 							<th>Team</th>
 							<th>Score</th>
@@ -167,7 +163,7 @@
 						{#each server.players as player, i (`${i}-${player.name}`)}
 							<tr>
 								<td>{player.name}</td>
-								<td>{teamName(player.team)}</td>
+								<td>{server.teams.find((t) => t.id === player.team)?.name ?? ''}</td>
 								<td>{player.score}</td>
 								<td>{player.ping}</td>
 								<td>{player.packetLoss}</td>
@@ -197,8 +193,22 @@
 		--grid-size: 10px;
 		color: var(--dark-orange);
 		background:
-			linear-gradient(0deg, transparent calc(var(--grid-size) - 1px), green calc(var(--grid-size) - 1px), green var(--grid-size), transparent var(--grid-size)) repeat-y,
-			linear-gradient(90deg, transparent calc(var(--grid-size) - 1px), green calc(var(--grid-size) - 1px), green var(--grid-size), transparent var(--grid-size)) repeat-x,
+			linear-gradient(
+					0deg,
+					transparent calc(var(--grid-size) - 1px),
+					green calc(var(--grid-size) - 1px),
+					green var(--grid-size),
+					transparent var(--grid-size)
+				)
+				repeat-y,
+			linear-gradient(
+					90deg,
+					transparent calc(var(--grid-size) - 1px),
+					green calc(var(--grid-size) - 1px),
+					green var(--grid-size),
+					transparent var(--grid-size)
+				)
+				repeat-x,
 			#000;
 		background-size: var(--grid-size) var(--grid-size);
 		background-repeat: repeat;
