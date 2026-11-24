@@ -281,7 +281,7 @@
 		<div class="chat-log">
 			{#each chatLog.slice(-3) as entry (entry.id)}
 				<div class="chat-entry" in:fly={{ y: 4, duration: 200 }}>
-					<span class="chat-tag">&#123;-o-&#125;:</span>
+					<span class="chat-tag">DaJackal:</span>
 					{entry.text}
 				</div>
 			{/each}
