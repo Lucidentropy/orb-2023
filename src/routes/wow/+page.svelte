@@ -14,6 +14,10 @@ import Activity from './Activity.svelte';
 import Neighborhood from './Neighborhood.svelte';
 import GuildStats from './GuildStats.svelte';
 
+import type { PageData } from './$types';
+
+let { data: pageData }: { data: PageData } = $props();
+
 type PanelView = 'roster' | 'character' | 'cache' | 'neighborhood' | 'guildstats';
 type CharacterTab = 'gear' | 'alts';
 
@@ -196,7 +200,21 @@ async function refreshRoster() {
 
 <svelte:head>
 	<title>Orb - World of Warcraft</title>
-	<meta name="description" content="World of Warcraft guild page for Orb." />
+	{#if pageData.embed}
+		<meta name="description" content={pageData.embed.description} />
+		<meta property="og:site_name" content="Orb - World of Warcraft" />
+		<meta property="og:type" content="profile" />
+		<meta property="og:title" content={pageData.embed.title} />
+		<meta property="og:description" content={pageData.embed.description} />
+		<!-- "summary" keeps the image as a small square beside the text -->
+		<meta name="twitter:card" content="summary" />
+		<meta name="theme-color" content={pageData.embed.color} />
+		{#if pageData.embed.image}
+			<meta property="og:image" content={pageData.embed.image} />
+		{/if}
+	{:else}
+		<meta name="description" content="World of Warcraft guild page for Orb." />
+	{/if}
 	<style>
 	@keyframes spin {
 		from { transform: rotate(0deg); }
