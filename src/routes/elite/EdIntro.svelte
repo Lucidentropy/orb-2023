@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { browser } from '$app/environment';
 	import { gsap } from 'gsap';
 
 	const TRI = 10;
@@ -23,7 +22,7 @@
 
 	let overlay: HTMLDivElement | undefined = $state();
 	let canvas: HTMLCanvasElement | undefined = $state();
-	let visible = $state(browser ? sessionStorage.getItem(INTRO_SESSION_KEY) !== 'true' : false);
+	let visible = $state(false);
 
 	let { onDone }: { onDone?: () => void } = $props();
 
@@ -87,15 +86,19 @@
 	}
 
 	onMount(() => {
-		if (!visible) {
+		if (sessionStorage.getItem(INTRO_SESSION_KEY) === 'true') {
 			onDone?.();
 			return;
 		}
-
-		if (!canvas || !overlay) return;
-
 		sessionStorage.setItem(INTRO_SESSION_KEY, 'true');
+		visible = true;
+	});
 
+	$effect(() => {
+		if (canvas && overlay) return play(canvas, overlay);
+	});
+
+	function play(canvas: HTMLCanvasElement, overlay: HTMLDivElement) {
 		const w = window.innerWidth;
 		const h = window.innerHeight;
 		canvas.width  = w;
@@ -170,7 +173,7 @@
 			cancelAnimationFrame(rafId);
 			tl.kill();
 		};
-	});
+	}
 </script>
 
 {#if visible}

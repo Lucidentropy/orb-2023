@@ -59,3 +59,22 @@ function createGalleryFocusStore() {
 }
 
 export const galleryFocus = createGalleryFocusStore();
+
+const WHEEL_KEY = 'gallery:wheelScrolling';
+
+/** Whether this browser has turned on paging with the mouse wheel; off unless chosen. */
+export function readWheelScrolling(): boolean {
+    try {
+        return localStorage.getItem(WHEEL_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+export function saveWheelScrolling(enabled: boolean) {
+    try {
+        localStorage.setItem(WHEEL_KEY, enabled ? '1' : '0');
+    } catch {
+        // Storage can be blocked; the choice then lasts only for this page.
+    }
+}

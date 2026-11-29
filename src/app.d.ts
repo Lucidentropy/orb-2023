@@ -9,7 +9,9 @@ declare global {
 		}
 		// interface Locals {}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			viewer?: import('$lib/types/steam').ViewerData;
+		}
 		// interface Platform {}
 	}
 }

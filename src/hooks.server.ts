@@ -4,9 +4,12 @@ console.log('[hooks.server.ts] loaded');
 import { building, dev } from '$app/environment';
 import type { HandleServerError, ServerInit } from '@sveltejs/kit';
 import { startWowRefreshSchedule } from '$lib/server/wow/schedule';
+import { startScreenshotSyncSchedule } from '$lib/server/steamScreenshots';
 
 export const init: ServerInit = () => {
-    if (!building) startWowRefreshSchedule();
+    if (building) return;
+    startWowRefreshSchedule();
+    startScreenshotSyncSchedule();
 };
 
 export const handleError: HandleServerError = ({ error }) => {
