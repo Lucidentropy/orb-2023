@@ -4,9 +4,9 @@
 	import { steam } from 'svelte-awesome/icons';
 	import Container from '$lib/ThemeHandler.svelte';
 
-	let steamData: any = null;
-	let loading = true;
-	let error = false;
+	let steamData: any = $state(null);
+	let loading = $state(true);
+	let error = $state(false);
 
 	onMount(async () => {
 		try {

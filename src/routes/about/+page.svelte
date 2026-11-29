@@ -81,8 +81,8 @@
 		'Warframe'
 	];
 
-    let shuffledSlides: string[] = [];
-    let activeHistorySlide = 0;
+    let shuffledSlides = $state<string[]>([]);
+    let activeHistorySlide = $state(0);
 
     function unique(arr: string[]) {
         return [...new Set(arr)];
@@ -317,7 +317,7 @@
 
                     <button
                         class="hover:text-white btn-link uppercase text-xs opacity-50 disabled:opacity-30"
-                        on:click={prevSlide}
+                        onclick={prevSlide}
                         disabled={activeHistorySlide === 0}
                     >
                         prev
@@ -329,7 +329,7 @@
 
                     <button
                         class="hover:text-white btn-link uppercase text-xs opacity-50 disabled:opacity-30"
-                        on:click={nextSlide}
+                        onclick={nextSlide}
                         disabled={activeHistorySlide === shuffledSlides.length - 1}
                     >
                         next

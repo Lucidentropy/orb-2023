@@ -66,6 +66,11 @@ export const TRIBES_LINKS: TribesLink[] = [
         label: 'Starsiege: Tribes - Wikipedia',
         href: 'https://en.wikipedia.org/wiki/Starsiege:_Tribes'
     },
+    { label: 'LongShots Downloads', href: 'https://longshots.eu.org/htmly/downloads/starsiege-tribes/' },
+    { label: 'TribesRPG.org', href: 'https://www.tribesrpg.org/' },
+    { label: "AmishRabbit's Tribes Files", href: 'http://amishrabbit.com/tribes/' },
+    { label: 'Tribes Content Preservation - GitHub', href: 'https://github.com/shaykbake/Tribes' },
+    { label: 'Tribes Omni Repo - GitHub', href: 'https://github.com/iambob314/tribes-omni-repo' },
     { label: 'tribes1game.com - Community Hub', href: 'http://www.tribes1game.com/', defunct: true },
     { label: 'tribesmasterserver.com', href: 'https://www.tribesmasterserver.com/', defunct: true },
     {
@@ -73,7 +78,9 @@ export const TRIBES_LINKS: TribesLink[] = [
         href: 'https://www.maxogc.net/tribes/master/index.php',
         defunct: true
     },
-    { label: 't1m1.pu.net', href: 'https://t1m1.pu.net/', defunct: true }
+    { label: 't1m1.pu.net', href: 'https://t1m1.pu.net/', defunct: true },
+    { label: 'tribes0.com', href: 'https://www.tribes0.com/', defunct: true },
+    { label: 'havoctribes.com', href: 'https://havoctribes.com/', defunct: true }
 ];
 
 // ** Huffman frequencies and tree are based on the original Tribes 1.40 source code, used by Torque Engine's HuffmanProcessor. **

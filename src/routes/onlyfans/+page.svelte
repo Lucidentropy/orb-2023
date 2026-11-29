@@ -9,7 +9,7 @@
 		{ name: 'Laptop Fan', rpm: 4200, type: 'Radial / Blower', blades: 40, noise: '28 dB' }
 	];
 
-	let active = 0;
+	let active = $state(0);
 
 	const cycle = () => {
 		active = (active + 1) % fans.length;
@@ -43,7 +43,7 @@
 			<div class="text-sm text-orb-highlight/60">{fans[active].rpm} RPM</div>
 		</div>
 
-		<button class="btn-primary" on:click={cycle}>
+		<button class="btn-primary" onclick={cycle}>
 			Next Fan
 		</button>
 

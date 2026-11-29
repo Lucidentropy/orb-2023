@@ -1,0 +1,425 @@
+<script lang="ts">
+	// routes/tribes/Downloads.svelte
+	import { onMount } from 'svelte';
+	import Icon from 'svelte-awesome';
+	import { faGithub } from '@fortawesome/free-brands-svg-icons';
+	import {
+		faArrowLeft,
+		faArrowUpRightFromSquare,
+		faCode,
+		faCompactDisc,
+		faCube,
+		faFile,
+		faFileAudio,
+		faFileLines,
+		faFilePdf,
+		faFileVideo,
+		faFileZipper,
+		faFolder,
+		faGears,
+		faMap
+	} from '@fortawesome/free-solid-svg-icons';
+	import {
+		TRIBES_BLOCKED_DOMAINS,
+		TRIBES_BLOCKED_URLS,
+		TRIBES_DOWNLOAD_CATEGORIES,
+		TRIBES_GAME_DOWNLOADS,
+		TRIBES_SOURCES
+	} from '$lib/data/tribes/downloads';
+	import type { TribesCatalog, TribesDownloadLink } from '$lib/types/tribes';
+
+	const PAGE_SIZE = 15;
+
+	const TYPE_ICONS = {
+		ZIP: faFileZipper,
+		RAR: faFileZipper,
+		'7Z': faFileZipper,
+		EXE: faGears,
+		ISO: faCompactDisc,
+		VOL: faCube,
+		MIS: faMap,
+		CS: faCode,
+		SOURCE: faCode,
+		PDF: faFilePdf,
+		DOC: faFileLines,
+		TXT: faFileLines,
+		RTF: faFileLines,
+		MP3: faFileAudio,
+		AVI: faFileVideo
+	};
+
+	function isAllowed(href: string) {
+		const { hostname } = new URL(href);
+		return (
+			!TRIBES_BLOCKED_URLS.includes(href) &&
+			!TRIBES_BLOCKED_DOMAINS.some((d) => hostname === d || hostname.endsWith(`.${d}`))
+		);
+	}
+
+	const allowedLinks = (links: TribesDownloadLink[]) => links.filter(([, href]) => isAllowed(href));
+
+	const gameDownloads = TRIBES_GAME_DOWNLOADS.map((section) => ({
+		...section,
+		items: section.items
+			.map((item) => ({ ...item, links: allowedLinks(item.links) }))
+			.filter((item) => item.links.length > 0)
+	})).filter((section) => section.items.length > 0);
+	const [featured, ...otherDownloads] = gameDownloads;
+
+	let catalog = $state.raw<TribesCatalog | null>(null);
+	let failed = $state(false);
+	let activeTab = $state(TRIBES_DOWNLOAD_CATEGORIES[0].id);
+	let query = $state('');
+	let group = $state('');
+	let source = $state('');
+	let page = $state(1);
+
+	onMount(async () => {
+		try {
+			const response = await fetch('/data/tribes-downloads.json');
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			const index: TribesCatalog = await response.json();
+			catalog = Object.fromEntries(
+				Object.entries(index).map(([id, items]) => [
+					id,
+					items.flatMap(([name, itemGroup, detail, links]) => {
+						const allowed = allowedLinks(links);
+						return allowed.length ? [[name, itemGroup, detail, allowed]] : [];
+					})
+				])
+			) as TribesCatalog;
+		} catch {
+			failed = true;
+		}
+	});
+
+	const category = $derived(TRIBES_DOWNLOAD_CATEGORIES.find((c) => c.id === activeTab)!);
+	const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));
+
+	// Search and source apply to every tab, so the tab counts show where matches are.
+	const matches = $derived(
+		Object.fromEntries(
+			TRIBES_DOWNLOAD_CATEGORIES.map(({ id }) => [
+				id,
+				(catalog?.[id] ?? []).filter(([name, itemGroup, detail, links]) => {
+					if (source && !links.some(([key]) => key === source)) return false;
+					const text = `${name} ${itemGroup} ${detail}`.toLowerCase();
+					return words.every((word) => text.includes(word));
+				})
+			])
+		)
+	);
+
+	const groups = $derived.by(() => {
+		const counts: Record<string, number> = {};
+		for (const [, name] of matches[activeTab] ?? []) counts[name] = (counts[name] ?? 0) + 1;
+		return Object.entries(counts).sort(([a], [b]) => a.localeCompare(b));
+	});
+
+	const hasGroups = $derived(new Set((catalog?.[activeTab] ?? []).map((item) => item[1])).size > 1);
+	const showGroups = $derived(hasGroups && !group && words.length === 0);
+	const rows = $derived((matches[activeTab] ?? []).filter((item) => !group || item[1] === group));
+
+	const pageCount = $derived(Math.ceil(rows.length / PAGE_SIZE));
+	const pageStart = $derived((page - 1) * PAGE_SIZE);
+	const pageRows = $derived(rows.slice(pageStart, pageStart + PAGE_SIZE));
+
+	// First, last and the pages around the current one; 0 marks a gap.
+	const pageNumbers = $derived.by(() => {
+		const shown = [...new Set([1, page - 1, page, page + 1, pageCount])]
+			.filter((number) => number >= 1 && number <= pageCount)
+			.sort((a, b) => a - b);
+		return shown.flatMap((number, i) => (i && number - shown[i - 1] > 1 ? [0, number] : [number]));
+	});
+
+	const catalogSources = $derived(
+		[
+			...new Set(
+				Object.values(catalog ?? {})
+					.flat()
+					.flatMap((item) => item[3].map(([key]) => key))
+			)
+		].sort((a, b) => TRIBES_SOURCES[a].name.localeCompare(TRIBES_SOURCES[b].name))
+	);
+
+	function typeIcon(type: string) {
+		return TYPE_ICONS[type.toUpperCase() as keyof typeof TYPE_ICONS] ?? faFile;
+	}
+
+	/** Splits a catalog detail string into its file type, size and remaining notes. */
+	function parseDetail(detail: string) {
+		const parts = detail.split(' · ').filter(Boolean);
+		const type = parts.find((part) => part in TYPE_ICONS) ?? '';
+		const size = parts.find((part) => /^~?[\d.]+ [KMG]B$/.test(part)) ?? '';
+		return { type, size, notes: parts.filter((part) => part !== type && part !== size) };
+	}
+
+	function selectTab(id: string) {
+		activeTab = id;
+		selectGroup('');
+	}
+
+	function selectGroup(name: string) {
+		group = name;
+		resetPage();
+	}
+
+	function resetPage() {
+		page = 1;
+	}
+</script>
+
+{#snippet mirrors(links: TribesDownloadLink[])}
+	<div class="flex flex-wrap gap-2">
+		{#each links as [key, href, label] (href)}
+			<a
+				{href}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="btn-link inline-flex items-center gap-2 rounded border border-border-faint bg-bg-deep/60 px-3 py-1.5 text-sm no-underline hover:border-border hover:no-underline"
+			>
+				<Icon data={href.startsWith('https://github.com/') ? faGithub : faArrowUpRightFromSquare} />
+				{TRIBES_SOURCES[key].name}{label ? ` (${label})` : ''}
+			</a>
+		{/each}
+	</div>
+{/snippet}
+
+{#snippet card(
+	name: string,
+	type: string,
+	size: string,
+	notes: string,
+	links: TribesDownloadLink[]
+)}
+	<div class="flex gap-3 rounded border border-border-faint/60 bg-bg-deep/30 p-3">
+		<div class="flex w-20 shrink-0 flex-col items-center gap-1.5 pt-1 text-center">
+			<span class="text-orb-highlight/60" title={type || 'File'}>
+				<Icon data={typeIcon(type)} scale={1.5} />
+			</span>
+			{#if type}
+				<span class="badge-primary">{type}</span>
+			{/if}
+			{#if size}
+				<span class="text-xs text-orb-highlight/80">{size}</span>
+			{/if}
+		</div>
+		<div class="flex min-w-0 flex-1 flex-col gap-1.5">
+			<div class="text-base leading-snug font-semibold text-white [overflow-wrap:anywhere]">
+				{name}
+			</div>
+			{#if notes}
+				<div class="text-sm leading-relaxed text-orb-highlight/60">{notes}</div>
+			{/if}
+			<div class="mt-auto pt-1">{@render mirrors(links)}</div>
+		</div>
+	</div>
+{/snippet}
+
+<section class="space-y-4">
+	<h2>Download the Game</h2>
+
+	<div
+		class="relative overflow-hidden rounded border border-border-faint/60 bg-bg-deep/40 shadow-panel"
+	>
+		<div class="relative z-10 flex flex-col gap-3 p-3 lg:w-1/2">
+			<p class="mb-0 text-sm leading-relaxed text-orb-highlight/60">
+				These are old community uploads that we have not tested or virus checked. Scan anything you
+				download, especially installers.
+			</p>
+			{#each featured.items as item (item.name)}
+				{@render card(item.name, item.type ?? '', item.size, item.note, item.links)}
+			{/each}
+		</div>
+		<img
+			src="/images/tribes/titanshot6.jpg"
+			alt="Clan Orb Heavy Skin for Tribes"
+			class="aspect-[4/3] w-full object-cover lg:absolute lg:inset-y-0 lg:right-0 lg:aspect-auto lg:h-full lg:w-[55%] lg:[mask-image:linear-gradient(to_right,transparent,black_30%)]"
+		/>
+	</div>
+
+	{#each otherDownloads as section (section.title)}
+		<details class="rounded border border-border-faint/60 bg-bg-deep/20">
+			<summary class="cursor-pointer px-4 py-3 text-base font-semibold text-white">
+				{section.title}
+				<span class="ml-2 text-sm font-normal text-orb-highlight/50">{section.items.length}</span>
+			</summary>
+			<div class="grid grid-cols-1 gap-3 px-3 pb-3 lg:grid-cols-2">
+				{#each section.items as item (item.name)}
+					{@render card(item.name, item.type ?? '', item.size, item.note, item.links)}
+				{/each}
+			</div>
+		</details>
+	{/each}
+</section>
+
+<section class="space-y-4">
+	<h2>Mods, Maps, Tools &amp; More</h2>
+
+	<div
+		class="flex flex-wrap gap-x-1 border-b border-border-faint"
+		role="tablist"
+		aria-label="Download categories"
+	>
+		{#each TRIBES_DOWNLOAD_CATEGORIES as tab (tab.id)}
+			<button
+				type="button"
+				role="tab"
+				id="tribes-tab-{tab.id}"
+				aria-selected={activeTab === tab.id}
+				aria-controls="tribes-tabpanel"
+				class={[
+					'btn-link border-b-2 px-3 py-2.5 text-sm',
+					activeTab === tab.id
+						? 'border-orb-highlight bg-orb-highlight/10 text-white'
+						: 'border-transparent'
+				]}
+				onclick={() => selectTab(tab.id)}
+			>
+				{tab.label}
+				{#if catalog}
+					<span class="ml-1 text-xs opacity-60">{matches[tab.id].length}</span>
+				{/if}
+			</button>
+		{/each}
+	</div>
+
+	<div
+		id="tribes-tabpanel"
+		role="tabpanel"
+		aria-labelledby="tribes-tab-{activeTab}"
+		class="space-y-5"
+	>
+		<div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+			<input
+				type="search"
+				bind:value={query}
+				oninput={resetPage}
+				placeholder="Search all downloads, e.g. shifter, raindance, vol"
+				aria-label="Search downloads"
+				class="field-input"
+			/>
+			<select
+				bind:value={source}
+				onchange={resetPage}
+				aria-label="Filter by source"
+				class="field-input"
+			>
+				<option value="">All sources</option>
+				{#each catalogSources as key (key)}
+					<option value={key}>{TRIBES_SOURCES[key].name}</option>
+				{/each}
+			</select>
+		</div>
+
+		<div class="flex flex-col gap-4 lg:min-h-[800px]">
+			{#if group}
+				<div class="flex flex-wrap items-center gap-3 text-base">
+					<button
+						type="button"
+						class="btn-link inline-flex items-center gap-2 rounded border border-border-faint px-3 py-1.5 text-sm"
+						onclick={() => selectGroup('')}
+					>
+						<Icon data={faArrowLeft} />
+						All groups
+					</button>
+					<span class="font-semibold text-white">{group}</span>
+					<span class="text-sm text-orb-highlight/60">{rows.length} files</span>
+				</div>
+			{/if}
+
+			{#if failed}
+				<p>The file list could not be loaded. The collection links below still work.</p>
+			{:else if !catalog}
+				<p class="text-orb-highlight/60">Loading file list…</p>
+			{:else if rows.length === 0}
+				<p class="text-orb-highlight/60">
+					Nothing here matches. Check the counts on the other tabs.
+				</p>
+			{:else if showGroups}
+				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+					{#each groups as [name, count] (name)}
+						<button
+							type="button"
+							class="btn-link flex items-center gap-3 rounded border border-border-faint/60 bg-bg-deep/30 px-4 py-3 text-left text-sm hover:border-border"
+							onclick={() => selectGroup(name)}
+						>
+							<Icon data={faFolder} class="shrink-0 opacity-60" />
+							<span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{name}</span>
+							<span class="text-xs text-orb-highlight/50">{count}</span>
+						</button>
+					{/each}
+				</div>
+			{:else}
+				<div class="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
+					{#each pageRows as [name, itemGroup, detail, links] (links[0][1])}
+						{@const { type, size, notes } = parseDetail(detail)}
+						{@render card(
+							name,
+							type,
+							size,
+							[...(hasGroups && !group ? [itemGroup] : []), ...notes].join(' · '),
+							links
+						)}
+					{/each}
+				</div>
+
+				<div class="mt-auto flex flex-wrap items-center justify-between gap-3 text-sm">
+					<span class="text-orb-highlight/60">
+						{pageStart + 1}–{pageStart + pageRows.length} of {rows.length}
+					</span>
+					{#if pageCount > 1}
+						<nav class="flex flex-wrap items-center gap-1" aria-label="File pages">
+							<button
+								type="button"
+								class="btn-link rounded border border-border-faint px-3 py-1.5 text-sm"
+								disabled={page === 1}
+								onclick={() => page--}
+							>
+								Prev
+							</button>
+							{#each pageNumbers as number, index (index)}
+								{#if number}
+									<button
+										type="button"
+										class={[
+											'btn-link min-w-9 rounded border px-2 py-1.5 text-sm',
+											number === page
+												? 'border-orb-highlight bg-orb-highlight/10 text-white'
+												: 'border-border-faint'
+										]}
+										aria-current={number === page ? 'page' : undefined}
+										onclick={() => (page = number)}
+									>
+										{number}
+									</button>
+								{:else}
+									<span class="px-1 text-orb-highlight/50">…</span>
+								{/if}
+							{/each}
+							<button
+								type="button"
+								class="btn-link rounded border border-border-faint px-3 py-1.5 text-sm"
+								disabled={page === pageCount}
+								onclick={() => page++}
+							>
+								Next
+							</button>
+						</nav>
+					{/if}
+				</div>
+			{/if}
+		</div>
+
+		<div class="flex flex-wrap items-baseline gap-x-5 gap-y-2 text-sm leading-relaxed">
+			<span class="text-orb-highlight/60">Browse whole collections:</span>
+			{#each category.collections.filter(([, url]) => isAllowed(url)) as [label, href] (href)}
+				<a {href} target="_blank" rel="noopener noreferrer">{label} ↗</a>
+			{/each}
+		</div>
+
+		<p class="mb-0 text-xs text-orb-highlight/50">
+			Entries with several sources were matched by file name only, so the copies may differ.
+		</p>
+	</div>
+</section>

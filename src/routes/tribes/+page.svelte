@@ -2,6 +2,7 @@
 	// routes/tribes/+page.svelte
 	import Container from '$lib/ThemeHandler.svelte';
 	import VgsMenu from './vgsMenu.svelte';
+	import Downloads from './Downloads.svelte';
 	import ServerBrowser from './ServerBrowser.svelte';
 	import Icon from 'svelte-awesome';
 	import { faArrowUpRightFromSquare, faBan } from '@fortawesome/free-solid-svg-icons';
@@ -41,79 +42,7 @@
 		<ServerBrowser />
 	</section>
 
-	<section class="space-y-4">
-		<h2>Download</h2>
-		<p class="text-orb-highlight/75">
-			Note: Since tribes0.com has gone down, I am searching for updated archives of these files.
-		</p>
-
-		<div
-			class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_480px] xl:grid-cols-[minmax(0,1fr)_560px]"
-		>
-			<div class="space-y-4">
-				<div class="rounded border border-border-faint/60 bg-bg-deep/20 p-4">
-					<a
-						href="https://www.tribes0.com/FullTribes_1.41.zip"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="font-semibold text-orb-link hover:text-white"
-					>
-						Download Original Tribes ↗
-					</a>
-					<p class="mt-2 mb-0 text-sm text-orb-highlight/70">
-						114 MB — Bugs fixed and 1.41 patch by The Community<br />
-						Game set 1.40v by GarageGames
-					</p>
-				</div>
-
-				<div class="rounded border border-border-faint/60 bg-bg-deep/20 p-4">
-					<a
-						href="https://www.tribes0.com/Tribes_2015.zip"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="font-semibold text-orb-link hover:text-white"
-					>
-						Download Tribes 2015 Version ↗
-					</a>
-					<p class="mt-2 mb-0 text-sm text-orb-highlight/70">
-						349 MB — High Quality Textures and Interface.<br />
-						Game set released by FSB-SPY
-					</p>
-				</div>
-
-				<div class="rounded border border-border-faint/60 bg-bg-deep/20 p-4">
-					<a
-						href="https://www.pcrpg.org/main.php?action=viewpage&page=downloads&startdl=33"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="font-semibold text-orb-link hover:text-white"
-					>
-						Download Tribes RPG ↗
-					</a>
-					<p class="mt-2 mb-0 text-sm text-orb-highlight/70">
-						134 MB — Tribes RPG Starter pack<br />
-						For Particle's Custom RPG.
-						<a
-							href="https://www.pcrpg.org/main.php?action=viewpage&page=downloads&viewfile=33"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="ml-1 text-orb-link hover:text-white"
-						>
-							more info ↗
-						</a>
-					</p>
-				</div>
-			</div>
-
-			<div class="self-start rounded border border-border-faint/60 bg-bg-deep/20 p-2 shadow-panel">
-				<img
-					src="/images/tribes/titanshot6.jpg"
-					alt="Clan Orb Heavy Skin for Tribes"
-					class="w-full rounded object-cover"
-				/>
-			</div>
-		</div>
-	</section>
+	<Downloads />
 
 	<section class="space-y-4">
 		<h2>Links</h2>

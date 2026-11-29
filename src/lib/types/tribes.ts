@@ -195,6 +195,34 @@ export type TribesLink = {
     defunct?: boolean;
 };
 
+/** A site that hosts Tribes downloads. */
+export type TribesDownloadSource = {
+    name: string;
+    href: string;
+};
+
+/** One mirror of a download: source id, URL and an optional format note. */
+export type TribesDownloadLink = [source: string, href: string, label?: string];
+
+/** A titled set of hand-picked base game downloads. */
+export type TribesDownloadGroup = {
+    title: string;
+    items: { name: string; type?: string; size: string; note: string; links: TribesDownloadLink[] }[];
+};
+
+/** A catalog tab and the whole collections linked from it. */
+export type TribesDownloadCategory = {
+    id: string;
+    label: string;
+    collections: [label: string, href: string][];
+};
+
+/** The file index in `static/data/tribes-downloads.json`, keyed by category id. */
+export type TribesCatalog = Record<
+    string,
+    [name: string, group: string, detail: string, links: TribesDownloadLink[]][]
+>;
+
 /** Data for the `/tribes` page. */
 export type TribesPageData = {
     links: TribesLink[];

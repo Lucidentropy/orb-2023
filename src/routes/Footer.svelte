@@ -84,7 +84,7 @@
     import Webamp from '$lib/components/Webamp.svelte';
     import { activeTheme } from '$lib/stores/themeStore';
 
-    let isWebampLoaded = false;
+    let isWebampLoaded = $state(false);
 
     const loadWebamp = () => (isWebampLoaded = !isWebampLoaded);
 
@@ -112,7 +112,7 @@
         <div
             class="flex translate-y-full items-center justify-center gap-5 pb-4 text-orb-highlight/60 transition-transform duration-300 ease-out group-hover:translate-y-0 group-focus-within:translate-y-0"
         >
-            <a class="inline-flex items-center gap-1.5 transition-colors hover:text-orb-highlight" href="https://svelte.dev/" target="_blank" rel="noopener noreferrer">
+            <!-- <a class="inline-flex items-center gap-1.5 transition-colors hover:text-orb-highlight" href="https://svelte.dev/" target="_blank" rel="noopener noreferrer">
                 <img src="/images/layout/svelte-logo.svg" alt="" class="h-4 w-4 object-contain saturate-0" />
                 Powered by Svelte
             </a>
@@ -120,7 +120,7 @@
             <a class="inline-flex items-center gap-1.5 transition-colors hover:text-orb-highlight" href="https://github.com/Lucidentropy/orb-2023" target="_blank" rel="noopener noreferrer">
                 <img src="/images/layout/github.svg" alt="" class="h-4 w-4 object-contain invert" />
                 GitHub
-            </a>
+            </a> -->
 
             {#if !isWebampLoaded}
                 <button type="button" class="btn-row inline-flex items-center gap-[7px] transition-colors hover:text-orb-highlight" onclick={loadWebamp} title="A relic of an ancient time.">

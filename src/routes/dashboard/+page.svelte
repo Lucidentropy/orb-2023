@@ -2,7 +2,7 @@
 	// routes/dashboard/+page.svelte
 	import Container from '$lib/ThemeHandler.svelte';
 
-	let active = 'profile';
+	let active = $state('profile');
 
 	const sections = [
 		{ id: 'profile', label: 'Profile' },
@@ -34,7 +34,7 @@
 							class={`btn-link text-left px-2 py-1 ${
 								active === section.id ? 'text-white' : 'text-orb-highlight/50'
 							}`}
-							on:click={() => (active = section.id)}
+							onclick={() => (active = section.id)}
 						>
 							{section.label}
 						</button>
