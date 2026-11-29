@@ -1,5 +1,6 @@
 <script lang="ts">
     import { wowQualityColor } from "$lib/client/wowData";
+    import CharacterModel from './Character.model.svelte';
     import type { WowCharacterData, WowSlotItem, WowItemEnchantment, WowItemSocket, WowMediaAsset } from '$lib/types/wow';
 
     let {
@@ -156,14 +157,16 @@
 
                 <!-- Character model + weapons -->
                 <div class="relative flex-1 z-10" style="min-height: 480px;">
-                    <div
-                        class="absolute inset-x-0 top-0 bottom-0 z-10 pointer-events-none"
-                        style={charData?.media?.assets?.find((a: WowMediaAsset) => a.key === 'main-raw')?.value
-                            ? `background-image: url('${charData.media.assets.find((a: WowMediaAsset) => a.key === 'main-raw')?.value}'); background-size: 120%; background-repeat: no-repeat; background-position: center 60%;`
-                            : ''}
-                    ></div>
+                    <div class="absolute inset-0 z-10">
+                        <CharacterModel
+                            realm={charData.meta?.realm}
+                            name={charData.meta?.name}
+                            fallbackUrl={charData.media?.assets?.find((a: WowMediaAsset) => a.key === 'main-raw')?.value}
+                        />
+                    </div>
 
-                    <div class="absolute bottom-0 left-0 right-0 z-20 flex items-start justify-center gap-3 pb-1">
+                    <!-- The bar lets drags through to the model; only its contents take clicks -->
+                    <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-20 flex items-start justify-center gap-3 pb-1 [&>div>*]:pointer-events-auto">
                         <!-- Main hand label -->
                         <div class="w-[180px] text-right leading-tight">
                             {#if slotMap['MAIN_HAND']}

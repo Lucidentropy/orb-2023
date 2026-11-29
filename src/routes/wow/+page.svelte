@@ -455,7 +455,7 @@ async function refreshRoster() {
 									const realm = selectedMember?.character?.realm?.slug;
 									const name = selectedMember?.character?.name;
 									if (realm && name) {
-										replaceState(`/wow/char/${realm}/${name}/${tab}`, {});
+										window.history.replaceState({}, '', `/wow/char/${realm}/${name}/${tab}`);
 									}
 								}}
 								initialTab={currentCharTab}
