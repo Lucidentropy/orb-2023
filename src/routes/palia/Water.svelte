@@ -22,7 +22,7 @@
 		maxFps = 60,
 		gridWidth = 480,
         verticalAnchor = 1,
-        topOffset = 240,
+        topOffset = 0,
 	}: Props = $props();
 
 	let canvas: HTMLCanvasElement;

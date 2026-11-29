@@ -159,7 +159,7 @@
 		z-index: 0;
 		max-width: 68rem;
 		margin: 0 auto;
-		padding: 2.5rem 1.25rem 5rem;
+		padding: 2rem 1.25rem 0;
 		font-family: var(--sans);
 		color: #d7e3f2;
 	}
@@ -175,11 +175,17 @@
 
 	.hero {
 		text-align: center;
-		padding: 1rem 0 2rem;
+		max-width: 46rem;
+		margin: 0 auto 1rem;
+		padding: 0.9rem 1.6rem 1.1rem;
+		border-radius: 18px;
+		background: linear-gradient(180deg, rgba(26, 38, 62, 0.82), rgba(18, 28, 50, 0.86));
+		border: 1px solid rgba(140, 175, 215, 0.32);
+		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 	}
 
 	.hero .overline {
-		margin: 0 0 0.5rem;
+		margin: 0 0 0.25rem;
 		font-size: 0.8rem;
 		letter-spacing: 0.35em;
 		text-transform: uppercase;
@@ -188,7 +194,7 @@
 	}
 
 	.hero h1 {
-		font-size: clamp(2.6rem, 6vw, 4rem);
+		font-size: clamp(2.4rem, 5vw, 3.4rem);
 		line-height: 1;
 		color: #f5f9fd;
 		text-shadow: 0 3px 18px rgba(0, 0, 0, 0.65);
@@ -197,23 +203,23 @@
 	.hero .flourish {
 		width: 120px;
 		height: 2px;
-		margin: 1rem auto 1.25rem;
+		margin: 0.6rem auto 0.7rem;
 		background: linear-gradient(90deg, transparent, rgba(165, 198, 235, 0.85), transparent);
 	}
 
 	.hero .lede {
 		max-width: 44rem;
 		margin: 0 auto;
-		font-size: 1.05rem;
-		line-height: 1.65;
+		font-size: 0.98rem;
+		line-height: 1.55;
 		color: #dbe7f5;
 		text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
 	}
 
 	.presence {
 		max-width: 46rem;
-		margin: 0 auto 2.5rem;
-		padding: 1.3rem 1.6rem;
+		margin: 0 auto 1rem;
+		padding: 0.85rem 1.6rem;
 		border-radius: 18px;
 		background: linear-gradient(180deg, rgba(26, 38, 62, 0.82), rgba(18, 28, 50, 0.86));
 		border: 1px solid rgba(140, 175, 215, 0.32);
@@ -223,20 +229,20 @@
 	}
 
 	.presence h2 {
-		margin-bottom: 0.55rem;
-		font-size: 1.5rem;
+		margin-bottom: 0.3rem;
+		font-size: 1.35rem;
 	}
 
 	.presence p {
 		margin: 0;
-		line-height: 1.6;
+		line-height: 1.5;
 		color: #dbe7f5;
 	}
 
 	.roster {
 		display: flex;
 		flex-direction: column;
-		gap: 1.5rem;
+		gap: 1rem;
 	}
 
 	.panel {
@@ -246,7 +252,7 @@
 		box-shadow:
 			0 10px 30px rgba(0, 0, 0, 0.35),
 			inset 0 1px 0 rgba(255, 255, 255, 0.04);
-		padding-bottom: 1rem;
+		padding-bottom: 0.75rem;
 	}
 
 	.panel-head {
@@ -254,8 +260,8 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
-		margin: 0.9rem;
-		padding: 0.65rem 1.05rem;
+		margin: 0.6rem 0.9rem;
+		padding: 0.4rem 1.05rem;
 		border-radius: 12px;
 		background: linear-gradient(180deg, rgba(32, 48, 78, 0.92), rgba(22, 36, 62, 0.92));
 		border: 1px solid rgba(150, 185, 225, 0.4);
@@ -263,7 +269,7 @@
 	}
 
 	.panel-head h2 {
-		font-size: 1.35rem;
+		font-size: 1.2rem;
 		letter-spacing: 0.01em;
 	}
 
@@ -279,7 +285,7 @@
 	.roster-list {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-		gap: 0.6rem;
+		gap: 0.5rem;
 		padding: 0 0.9rem;
 	}
 
@@ -287,7 +293,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.85rem;
-		padding: 0.55rem 0.7rem;
+		padding: 0.4rem 0.7rem;
 		border-radius: 14px;
 		background: rgba(255, 255, 255, 0.03);
 		border: 1px solid rgba(140, 175, 215, 0.14);
@@ -304,8 +310,8 @@
 	.avatar {
 		position: relative;
 		flex: none;
-		width: 54px;
-		height: 54px;
+		width: 46px;
+		height: 46px;
 		border-radius: 50%;
 		display: flex;
 		align-items: center;
@@ -318,18 +324,18 @@
 	}
 
 	.avatar.sm {
-		width: 42px;
-		height: 42px;
+		width: 36px;
+		height: 36px;
 	}
 
 	.avatar .initials {
 		font-family: var(--serif);
-		font-size: 1.05rem;
+		font-size: 0.95rem;
 		color: #d3e2f4;
 	}
 
 	.avatar.sm .initials {
-		font-size: 0.85rem;
+		font-size: 0.8rem;
 	}
 
 	.rank {
@@ -365,7 +371,7 @@
 
 	.name {
 		font-family: var(--serif);
-		font-size: 1.05rem;
+		font-size: 0.98rem;
 		line-height: 1.2;
 		color: #f2f7fc;
 	}
@@ -389,7 +395,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.6rem;
-		padding: 0.45rem 0.55rem;
+		padding: 0.35rem 0.55rem;
 		border-radius: 12px;
 		background: rgba(255, 255, 255, 0.03);
 		border: 1px solid rgba(140, 175, 215, 0.12);
@@ -404,7 +410,7 @@
 	}
 
 	.member-chip .name {
-		font-size: 0.95rem;
+		font-size: 0.9rem;
 	}
 
     .get-palia {
@@ -434,11 +440,11 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.55rem;
-		padding: 0.7rem 1.4rem;
+		padding: 0.5rem 1.3rem;
 		border-radius: 999px;
 		cursor: pointer;
 		font-family: var(--serif);
-		font-size: 1rem;
+		font-size: 0.94rem;
 		font-weight: 700;
 		color: #2a1e05;
 		background: linear-gradient(180deg, #ffe6a8, #ffcf6e);
