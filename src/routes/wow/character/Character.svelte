@@ -1,73 +1,17 @@
 <script lang="ts">
-	import {
-		wowClassName,
-		wowRaceName,
-		wowClassColor,
-		wowRankName,
-		wowRankIcon
-	} from "$lib/client/wowData";
+	import { findAlts, findMain } from '$lib/wow/alts';
+	import { armoryUrl, editionForRealm, formatRealmSlug, realmSuffix } from '$lib/wow/characters';
+	import { wowClassName, wowRaceName, wowClassColor, wowRankName, wowRankIcon } from '$lib/wow/format';
+	import type { WowCharacterData, WowEnrichedMember } from '$lib/types/wow';
 
-    import CharacterAlts from './Character.alts.svelte';
-    import CharacterGear from './Character.gear.svelte';
-    import CharacterCache from './Character.cache.svelte';
+	import CharacterAlts from './Character.alts.svelte';
+	import CharacterGear from './Character.gear.svelte';
+	import CharacterCache from './Character.cache.svelte';
+	import CharacterModel from './Character.model.svelte';
 
 	type CharacterTab = 'gear' | 'alts' | 'cache';
 
-    const tabs: { id: CharacterTab; label: string; count?: () => number }[] = [
-        { id: 'gear',  label: 'Gear' },
-        { id: 'alts',  label: 'Alts', count: () => detectedAlts.length },
-        { id: 'cache', label: 'Cache' },
-    ];
-
-	type MemberAsset = {
-		key?: string;
-		value?: string;
-	};
-
-	type MemberRef = {
-		id?: number;
-		name?: string;
-		level?: number;
-		realm?: {
-			slug?: string;
-			name?: string;
-		};
-	};
-
-	type MemberRow = {
-		character?: MemberRef;
-		avatarUrl?: string | null;
-		mounts?: number | null;
-		pets?: number | null;
-		toys?: number | null;
-		_ilvl?: number | null;
-		details?: {
-			last_login_timestamp?: number;
-			active_title?: {
-				display_string?: string;
-			};
-		} | null;
-		[key: string]: unknown;
-	};
-
-	type CharacterResponse = {
-		media?: {
-			assets?: MemberAsset[];
-		};
-		collections?: {
-			mounts?: { mounts?: unknown[] };
-			pets?: { pets?: unknown[] };
-			toys?: { toys?: unknown[] };
-			decor?: { decor_collected?: unknown[] };
-		};
-		profile?: {
-			last_login_timestamp?: number;
-			active_title?: {
-				display_string?: string;
-			};
-			[key: string]: unknown;
-		} | null;
-	};
+	const SPIRIT_HEALER_DISPLAY_ID = 5233;
 
 	let {
 		member = null,
@@ -76,21 +20,31 @@
 		onSelectTab,
 		initialTab = 'gear'
 	}: {
-		member: MemberRow | null;
-		allMembers: MemberRow[];
-		onSelectMember?: (member: MemberRow) => void;
+		member: WowEnrichedMember | null;
+		allMembers: WowEnrichedMember[];
+		onSelectMember?: (member: WowEnrichedMember) => void;
 		onSelectTab?: (tab: CharacterTab) => void;
 		initialTab?: CharacterTab;
 	} = $props();
 
-	const MIN_COLLECTION_COUNT = 5;
+	const edition = $derived(editionForRealm(member?.character?.realm?.slug));
+	const features = $derived(edition.features);
 
-	let charData = $state<CharacterResponse | null>(null);
+	const tabs = $derived<{ id: CharacterTab; label: string; count?: () => number }[]>([
+		{ id: 'gear', label: 'Gear' },
+		...(features.altDetection
+			? [{ id: 'alts' as const, label: 'Alts', count: () => detectedAlts.length }]
+			: []),
+		{ id: 'cache', label: 'Cache' }
+	]);
+
+	let charData = $state<WowCharacterData | null>(null);
 	let loading = $state(false);
 	let error = $state('');
 	let notFound = $state(false);
+	let spiritHealerReady = $state(false);
 	let retryCount = $state(0);
-	let activeTab = $state<CharacterTab>(initialTab);
+	let activeTab = $state<CharacterTab>('gear');
 	let lastMemberKey = '';
 
 	$effect(() => {
@@ -108,7 +62,9 @@
 		loading = true;
 		error = '';
 		notFound = false;
-		if (memberChanged) activeTab = initialTab;
+		if (memberChanged) {
+			activeTab = initialTab === 'alts' && !features.altDetection ? 'gear' : initialTab;
+		}
 
 		const ctrl = new AbortController();
 
@@ -119,17 +75,21 @@
 					{ signal: ctrl.signal }
 				);
 
-				let data: CharacterResponse;
+				let data: WowCharacterData & {
+					notFound?: boolean;
+					error?: boolean;
+					message?: string;
+				};
 				try {
 					data = await res.json();
 				} catch {
 					throw new Error(`Server error (${res.status}) — response was not JSON`);
 				}
 
-				if ((data as { notFound?: boolean })?.notFound) {
+				if (data?.notFound) {
 					notFound = true;
-				} else if (!res.ok || (data as { error?: boolean; message?: string })?.error) {
-					throw new Error((data as { message?: string })?.message || 'Failed to load character');
+				} else if (!res.ok || data?.error) {
+					throw new Error(data?.message || 'Failed to load character');
 				} else {
 					charData = data;
 				}
@@ -145,14 +105,14 @@
 	});
 
 	const avatarUrl = $derived(
-		charData?.media?.assets?.find((a: MemberAsset) => a.key === 'avatar')?.value ??
+		charData?.media?.assets?.find((a) => a.key === 'avatar')?.value ??
 			member?.avatarUrl ??
 			null
 	);
 
-	const mountCount = $derived(charData?.collections?.mounts?.mounts?.length ?? member?.mounts ?? null);
-	const petCount = $derived(charData?.collections?.pets?.pets?.length ?? member?.pets ?? null);
-	const toyCount = $derived(charData?.collections?.toys?.toys?.length ?? member?.toys ?? null);
+	const mountCount = $derived(member?.mounts ?? null);
+	const petCount = $derived(member?.pets ?? null);
+	const toyCount = $derived(member?.toys ?? null);
 	const profile = $derived(charData?.profile ?? member?.details ?? null);
 
 	const titleString = $derived(
@@ -173,71 +133,28 @@
 		})()
 	);
 
-	const detectedAlts = $derived(
-		(() => {
-			const toys = member?.toys;
-			const pets = member?.pets;
-			if (toys == null || pets == null || toys < MIN_COLLECTION_COUNT || pets < MIN_COLLECTION_COUNT) {
-				return [];
-			}
-
-			return allMembers
-				.filter(
-					(m: MemberRow) =>
-						m.character?.id !== member?.character?.id && m.toys === toys && m.pets === pets
-				)
-				.sort((a: MemberRow, b: MemberRow) => {
-					const lvlDiff = (b.character?.level ?? 0) - (a.character?.level ?? 0);
-					if (lvlDiff !== 0) return lvlDiff;
-					return (a.character?.name ?? '').localeCompare(b.character?.name ?? '');
-				});
-		})()
-	);
-
-	const mainOf = $derived(
-		(() => {
-			const toys = member?.toys;
-			const pets = member?.pets;
-			if (toys == null || pets == null || toys < MIN_COLLECTION_COUNT || pets < MIN_COLLECTION_COUNT) {
-				return null;
-			}
-
-			const group = allMembers.filter(
-				(m: MemberRow) => m.toys === toys && m.pets === pets
-			);
-
-			group.sort((a: MemberRow, b: MemberRow) => {
-				const lvl = (b.character?.level ?? 0) - (a.character?.level ?? 0);
-				if (lvl) return lvl;
-				return (b._ilvl ?? -1) - (a._ilvl ?? -1);
-			});
-
-			const top = group[0];
-			return top?.character?.id !== member?.character?.id ? top : null;
-		})()
-	);
-
-	function armoryUrl(m: MemberRow | null) {
-		const realm =
-			m?.character?.realm?.slug ??
-			m?.character?.realm?.name?.toLowerCase().replace(/\s+/g, '-');
-		const name = m?.character?.name;
-		if (!realm || !name) return null;
-		return `https://worldofwarcraft.blizzard.com/en-us/character/us/${realm}/${name}`;
-	}
-
-	function formatRealmSlug(slug?: string) {
-		if (!slug) return '';
-		return slug
-			.toLowerCase()
-			.split('-')
-			.map((p: string) => p.charAt(0).toUpperCase() + p.slice(1))
-			.join(' ');
-	}
+	const detectedAlts = $derived(features.altDetection ? findAlts(member, allMembers) : []);
+	const mainOf = $derived(features.altDetection ? findMain(member, allMembers) : null);
 
 	const memberRealm = $derived(member?.character?.realm?.slug ?? '');
-	const isOffRealm = $derived(memberRealm.toLowerCase() !== 'stormreaver');
-	const memberArmoryUrl = $derived(armoryUrl(member));
+	const memberArmoryUrl = $derived(
+		memberRealm && member?.character?.name ? armoryUrl(memberRealm, member.character.name) : null
+	);
+
+	const stats = $derived([
+		...(features.achievementPoints
+			? [
+					{
+						label: 'Achievements',
+						value: (profile?.achievement_points ?? member?.achievementPoints)?.toLocaleString()
+					}
+				]
+			: []),
+		{ label: 'Mounts', value: mountCount },
+		{ label: 'Pets', value: petCount },
+		{ label: 'Toys', value: toyCount },
+		...(features.decor ? [{ label: 'Decor', value: decorCount }] : [])
+	]);
 </script>
 
 <section class="space-y-4 h-full flex flex-col">
@@ -263,12 +180,18 @@
 
         {:else if notFound}
             <div class="relative overflow-hidden flex flex-col items-center justify-center text-center flex-1 min-h-0 w-full h-full bg-black" style="min-height:700px;">
-                <img
-                    src="/images/wow/wow-spirit-healer-matthew-mckeown.jpg"
-                    alt=""
-                    class="absolute inset-0 w-full h-full object-cover object-center opacity-20"
-                    style="mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black 30%, transparent 100%); -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black 30%, transparent 100%);"
-                />
+                {#if !spiritHealerReady}
+                    <img
+                        src="/images/wow/wow-spirit-healer-matthew-mckeown.jpg"
+                        alt=""
+                        class="absolute inset-0 w-full h-full object-cover object-center opacity-20"
+                        style="mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black 30%, transparent 100%); -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black 30%, transparent 100%);"
+                    />
+                {/if}
+                <!-- Scenery only, so it never takes clicks or the scroll wheel -->
+                <div class="absolute -inset-[40%] pointer-events-none opacity-25" aria-hidden="true">
+                    <CharacterModel npcDisplayId={SPIRIT_HEALER_DISPLAY_ID} bind:ready={spiritHealerReady} />
+                </div>
                 <div class="absolute inset-0 bg-gradient-to-t from-bg-deep/90 via-transparent to-bg-deep/60"></div>
 
                 <div class="relative z-10 flex flex-col items-center gap-3 px-8 py-12 align-middle justify-center">
@@ -277,18 +200,18 @@
                     </p>
 
                     <p class="mb-0 text-base font-semibold text-white" style="color: {wowClassColor(member?.character?.playable_class?.id)}; text-shadow: 0 0 12px #000, 0 0 24px #000, 0 0 40px #000;">
-                        {member?.character?.name ?? ''}-{formatRealmSlug(memberRealm)}<br>
+                        {member?.character?.name ?? ''}{features.altDetection ? `-${formatRealmSlug(memberRealm)}` : ''}<br>
                         <span class="font-normal text-orb-highlight/50">
                             Level {member?.character?.level ?? '?'} {wowRaceName(member?.character?.playable_race?.id)} {wowClassName(member?.character?.playable_class?.id)}
                         </span>
                     </p>
 
                     <p class="mb-0 text-sm text-orb-highlight" style="text-shadow: 0 0 12px #000, 0 0 24px #000, 0 0 40px #000;">
-                        This character was not found on Battle.net API.
+                        We were unable to find this character on the Battle.net API.
                     </p>
 
                     <p class="mb-0 text-xs text-orb-highlight/80" style="text-shadow: 0 0 10px #000, 0 0 20px #000;">
-                        It probably no longer exists, or this character has not logged on in a very long time.
+                        It may no longer exist, there was an error fetching this character from battle.net,<br> or this character has not logged on in a very long time.
                     </p>
 
                     {#if memberArmoryUrl}
@@ -334,7 +257,7 @@
 						{/if}
 
 						<p class="mb-0 text-2xl font-bold leading-tight" style="color: {wowClassColor(member?.character?.playable_class?.id)}">
-							{member?.character?.name ?? '—'}{#if isOffRealm}<span class="text-base font-normal text-orb-highlight/40">-{formatRealmSlug(memberRealm)}</span>{/if}
+							{member?.character?.name ?? '—'}{#if realmSuffix(memberRealm)}<span class="text-base font-normal text-orb-highlight/40">{realmSuffix(memberRealm)}</span>{/if}
 						</p>
 
 						<p class="mb-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-orb-highlight/70">
@@ -352,12 +275,14 @@
 								<span class="text-lg font-bold leading-none" style="color: {classCol}; text-shadow: 0 0 12px {classCol}88;">{profile.equipped_item_level}<span class="text-xs font-normal text-orb-highlight/50 ml-0.5">ilvl</span></span>
 								<span class="text-orb-highlight/20">·</span>
 							{/if}
-							<span class="text-xs text-orb-highlight/40 flex items-center gap-1">{@html wowRankIcon(member?.rank, 13)}&nbsp;{wowRankName(member?.rank ?? '—')}</span>
+							<span class="text-xs text-orb-highlight/40 flex items-center gap-1">{@html wowRankIcon(member?.rank, 13, edition.rankIcons)}&nbsp;{wowRankName(member?.rank, edition.rankNames)}</span>
+							{#if features.altDetection}
 							<span class="text-orb-highlight/20">·</span>
 							{#if mainOf}
 								<span class="text-xs text-orb-highlight/40">Alt of <button type="button" class="btn-row font-medium hover:underline" style="color: {wowClassColor(mainOf.character?.playable_class?.id)}; text-shadow: none;" onclick={() => onSelectMember?.(mainOf)}>{mainOf.character?.name}</button></span>
 							{:else}
 								<span class="text-xs text-orb-highlight/40">Main</span>
+							{/if}
 							{/if}
 						</p>
 					</div>
@@ -381,27 +306,13 @@
 				</div>
 
 				<div class="relative z-10 px-5 pt-1 pb-2">
-					<div class="grid grid-cols-5 gap-2" style="text-shadow: 0 2px 6px rgba(0,0,0,1), 0 0 20px rgba(0,0,0,1);">
-						<div>
-							<p class="field-label mb-0.5 text-[9px] uppercase tracking-[0.18em] text-orb-highlight/70">Achievements</p>
-							<p class="mb-0 text-sm font-semibold leading-none text-orb-highlight">{(profile?.achievement_points ?? member?.achievementPoints)?.toLocaleString() ?? '—'}</p>
-						</div>
-						<div>
-							<p class="field-label mb-0.5 text-[9px] uppercase tracking-[0.18em] text-orb-highlight/70">Mounts</p>
-							<p class="mb-0 text-sm font-semibold leading-none text-orb-highlight">{mountCount ?? '—'}</p>
-						</div>
-						<div>
-							<p class="field-label mb-0.5 text-[9px] uppercase tracking-[0.18em] text-orb-highlight/70">Pets</p>
-							<p class="mb-0 text-sm font-semibold leading-none text-orb-highlight">{petCount ?? '—'}</p>
-						</div>
-						<div>
-							<p class="field-label mb-0.5 text-[9px] uppercase tracking-[0.18em] text-orb-highlight/70">Toys</p>
-							<p class="mb-0 text-sm font-semibold leading-none text-orb-highlight">{toyCount ?? '—'}</p>
-						</div>
-						<div>
-							<p class="field-label mb-0.5 text-[9px] uppercase tracking-[0.18em] text-orb-highlight/70">Decor</p>
-							<p class="mb-0 text-sm font-semibold leading-none text-orb-highlight">{decorCount ?? '—'}</p>
-						</div>
+					<div class="grid gap-2" style="grid-template-columns: repeat({stats.length}, minmax(0, 1fr)); text-shadow: 0 2px 6px rgba(0,0,0,1), 0 0 20px rgba(0,0,0,1);">
+						{#each stats as stat (stat.label)}
+							<div>
+								<p class="field-label mb-0.5 text-[9px] uppercase tracking-[0.18em] text-orb-highlight/70">{stat.label}</p>
+								<p class="mb-0 text-sm font-semibold leading-none text-orb-highlight">{stat.value ?? '—'}</p>
+							</div>
+						{/each}
 					</div>
 				</div>
 
@@ -418,7 +329,7 @@
 			</div>
 
             {#if activeTab === 'gear'}
-                <CharacterGear {charData} {classId} />
+                <CharacterGear {charData} {classId} {edition} />
             {/if}
 
             {#if activeTab === 'alts'}

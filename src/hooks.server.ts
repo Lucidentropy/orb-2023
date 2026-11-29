@@ -1,7 +1,13 @@
 // src/hooks.server.ts
 console.log('[hooks.server.ts] loaded');
 
-import type { HandleServerError } from '@sveltejs/kit';
+import { building } from '$app/environment';
+import type { HandleServerError, ServerInit } from '@sveltejs/kit';
+import { startWowRefreshSchedule } from '$lib/server/wow/schedule';
+
+export const init: ServerInit = () => {
+    if (!building) startWowRefreshSchedule();
+};
 
 export const handleError: HandleServerError = ({ error }) => {
     console.error('[handleError]', error);

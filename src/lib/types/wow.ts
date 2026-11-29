@@ -1,5 +1,40 @@
 export type WowRole = 'Tank' | 'Healer' | 'DPS';
 
+export type WowEdition = 'retail' | 'forever';
+
+export interface WowEditionConfig {
+    id: WowEdition;
+    realmSlug: string;
+    guildSlug: string;
+    /** Inserted into Blizzard namespaces, e.g. profile-{namespace}us. */
+    namespace: string;
+    wowheadPath: string;
+    rankNames: Record<number, string>;
+    rankIcons: Record<number, string>;
+    inactiveRanks: number[];
+    minActiveLevel: number;
+    /** Whether members with no known last login still count as active. */
+    showUnknownLogins: boolean;
+    features: {
+        itemLevel: boolean;
+        achievementPoints: boolean;
+        decor: boolean;
+        altDetection: boolean;
+        model3d: boolean;
+    };
+}
+
+export interface WowSpecializationsResponse {
+    specialization_groups?: {
+        is_active?: boolean;
+        specializations?: {
+            specialization?: { name?: string };
+            specialization_name?: string;
+            talents?: { talent_rank?: number }[];
+        }[];
+    }[];
+}
+
 export interface WowSpec {
     name: string;
     abbrev: string;
@@ -30,6 +65,9 @@ export interface WowFaction {
 export interface WowCharacter {
     id?: number;
     name: string;
+    /** WoW Forever only, as is slug. */
+    surname?: string;
+    slug?: string;
     level?: number;
     realm?: WowRealm;
     playable_class?: WowPlayableClass;
@@ -41,6 +79,7 @@ export interface WowCharacter {
     average_item_level?: number;
     equipped_item_level?: number;
     last_login_timestamp?: number;
+    active_title?: { display_string?: string };
 }
 
 export interface WowRosterMember {

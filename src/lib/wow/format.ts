@@ -1,0 +1,87 @@
+import { FOREVER_SPECS, WOW_CLASSES, wowRaceNames } from '$lib/data/wow/classes';
+import { wowRankIcons, wowRankNames } from '$lib/data/wow/ranks';
+import { characterPath } from '$lib/wow/characters';
+import type { WowCharacter, WowFaction, WowRealm } from '$lib/types/wow';
+
+const specs = [...Object.values(WOW_CLASSES).flatMap((c) => c.specs), ...FOREVER_SPECS];
+
+export const SPEC_ROLE = Object.fromEntries(specs.map((s) => [s.name, s.role]));
+const wowSpecAbbrev = Object.fromEntries(specs.map((s) => [s.name, s.abbrev]));
+
+export function wowClassColor(id?: number) {
+	return (id && WOW_CLASSES[id]?.color) || '#888888';
+}
+
+export function wowClassName(id?: number) {
+	return id ? WOW_CLASSES[id]?.name || `Class ${id}` : 'Unknown Class';
+}
+
+export function wowRaceName(id?: number) {
+	return id ? wowRaceNames[id] || `Race ${id}` : 'Unknown Race';
+}
+
+export function wowSpecName(name?: string | null, abbreviated = false): string | null {
+	if (!name) return null;
+	return abbreviated ? (wowSpecAbbrev[name] ?? name) : name;
+}
+
+export function wowRankName(rank?: number, names = wowRankNames) {
+	return typeof rank === 'number' ? names[rank] || `Rank ${rank}` : 'Unknown';
+}
+
+export function wowRankIcon(rank?: number, size = 30, icons = wowRankIcons): string {
+	const paths = rank != null ? icons[rank] : null;
+	if (!paths) return '';
+	return `<svg viewBox="0 0 60 48" width="${size}" height="${size}" style="display:inline-block;vertical-align:-0.2em;" xmlns="http://www.w3.org/2000/svg">${paths}</svg>`;
+}
+
+export function factionName(faction: WowFaction | null | undefined) {
+	if (!faction) return 'Unknown';
+	return faction.name || faction.type || 'Unknown';
+}
+
+export function realmName(
+	realm: WowRealm | null | undefined,
+	wowData?: { meta?: { realm?: string } }
+) {
+	if (!realm) return wowData?.meta?.realm || 'Unknown';
+	return realm.name || wowData?.meta?.realm || 'Unknown';
+}
+
+export function wowCharUrl(character: WowCharacter): string | null {
+	const realm = character?.realm?.slug;
+	const name = character?.name;
+	if (!realm || !name) return null;
+	return characterPath(realm, name);
+}
+
+export function wowCharLink(character: WowCharacter): string {
+	const url = wowCharUrl(character);
+	const name = character?.name ?? String(character ?? 'Unknown');
+	const color = wowClassColor(character?.playable_class?.id ?? undefined);
+	if (!url) return name;
+	return `<a href="${url}" style="color:${color};text-decoration:none;">${name}</a>`;
+}
+
+export function wowQualityColor(quality?: string): string {
+	switch (quality) {
+		case 'POOR':
+			return '#9d9d9d';
+		case 'COMMON':
+			return '#ffffff';
+		case 'UNCOMMON':
+			return '#1eff00';
+		case 'RARE':
+			return '#0070dd';
+		case 'EPIC':
+			return '#a335ee';
+		case 'LEGENDARY':
+			return '#ff8000';
+		case 'ARTIFACT':
+			return '#e6cc80';
+		case 'HEIRLOOM':
+			return '#00ccff';
+		default:
+			return '#9d9d9d';
+	}
+}

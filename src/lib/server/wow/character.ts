@@ -1,0 +1,217 @@
+// Single-character lookups for both retail and WoW Forever.
+import {
+	region,
+	TTL,
+	apiUrl,
+	apiQuery,
+	getAccessToken,
+	cachedFetch,
+	batchedMap,
+	charBaseUrl,
+	profileNs
+} from './blizzard';
+import { editionForRealm, isForeverRealm } from '$lib/wow/characters';
+import { wowClassColor } from '$lib/wow/format';
+import type {
+	WowCharacter,
+	WowCollectionResponse,
+	WowEquipmentItem,
+	WowEquipmentResponse,
+	WowMediaResponse,
+	WowSpecializationsResponse
+} from '$lib/types/wow';
+
+const ITEM_MEDIA_TTL = 30 * 24 * 60 * 60 * 1000;
+
+// A slow Battle.net shouldn't hold up the page; it just gets the guild's default tags.
+const EMBED_TIMEOUT = 4000;
+
+const SLOT_ORDER = [
+	'HEAD',
+	'NECK',
+	'SHOULDER',
+	'BACK',
+	'CHEST',
+	'SHIRT',
+	'TABARD',
+	'WRIST',
+	'HANDS',
+	'WAIST',
+	'LEGS',
+	'FEET',
+	'FINGER_1',
+	'FINGER_2',
+	'TRINKET_1',
+	'TRINKET_2',
+	'MAIN_HAND',
+	'OFF_HAND',
+	'RANGED'
+];
+
+/** The talent tree holding the most points in the active build. */
+function activeSpec(response: WowSpecializationsResponse | null) {
+	const group = response?.specialization_groups?.find((g) => g.is_active);
+	const points = (s: { talents?: { talent_rank?: number }[] }) =>
+		s.talents?.reduce((sum, t) => sum + (t.talent_rank ?? 0), 0) ?? 0;
+	const [top] = [...(group?.specializations ?? [])].sort((a, b) => points(b) - points(a));
+	const name = top?.specialization_name ?? top?.specialization?.name;
+	return name ? { name } : undefined;
+}
+
+/** Profile summary. WoW Forever keeps the spec elsewhere, so it is merged in here. */
+export async function fetchProfile<T extends object = WowCharacter>(
+	realm: string,
+	name: string,
+	accessToken: string,
+	bust = false
+): Promise<T & { active_spec?: { name: string } }> {
+	const key = ['char', region, realm, name];
+	const base = charBaseUrl(realm, name);
+	const ns = profileNs(realm);
+	const forever = isForeverRealm(realm);
+
+	const [profile, specializations] = await Promise.all([
+		cachedFetch<T>([...key, 'profile'], TTL.character, `${base}?${ns}`, accessToken, 1, bust),
+		forever
+			? cachedFetch<WowSpecializationsResponse>(
+					[...key, 'specializations'],
+					TTL.character,
+					`${base}/specializations?${ns}`,
+					accessToken,
+					1,
+					bust
+				).catch(() => null)
+			: null
+	]);
+
+	return forever ? { ...profile, active_spec: activeSpec(specializations) } : profile;
+}
+
+/** Everything the character panel shows. Throws if the profile can't be loaded. */
+export async function getCharacterDetails(realm: string, name: string) {
+	const edition = editionForRealm(realm);
+	const accessToken = await getAccessToken();
+	const base = charBaseUrl(realm, name);
+	const ns = profileNs(realm);
+	const key = ['char', region, realm, name];
+
+	const section = <T extends object>(id: string, ttl: number, path: string) =>
+		cachedFetch<T>([...key, id], ttl, `${base}/${path}?${ns}`, accessToken).catch(() => null);
+	const collection = (id: string) =>
+		section<WowCollectionResponse>(id, TTL.collections, `collections/${id}`);
+
+	const [profile, media, equipment, mounts, pets, toys, decor] = await Promise.all([
+		fetchProfile(realm, name, accessToken),
+		section<WowMediaResponse>('media', TTL.media, 'character-media'),
+		section<WowEquipmentResponse>('equipment', TTL.character, 'equipment'),
+		collection('mounts'),
+		collection('pets'),
+		collection('toys'),
+		edition.features.decor ? collection('decor') : null
+	]);
+
+	// Item ids differ between editions, so Forever's icons are cached apart.
+	const itemKey =
+		edition.id === 'forever' ? ['item-media', region, 'forever'] : ['item-media', region];
+
+	const slots: WowEquipmentItem[] = equipment?.equipped_items ?? [];
+	const enrichedSlots = await batchedMap(
+		slots,
+		async (item: WowEquipmentItem) => {
+			const itemId = item.item?.id;
+			if (!itemId) return item;
+
+			const itemMedia = await cachedFetch<WowMediaResponse>(
+				[...itemKey, String(itemId)],
+				ITEM_MEDIA_TTL,
+				`${apiUrl}/data/wow/media/item/${itemId}?${apiQuery('static', edition.id)}`,
+				accessToken
+			).catch(() => null);
+
+			const iconUrl = itemMedia?.assets?.find((a) => a.key === 'icon')?.value ?? null;
+			return { ...item, iconUrl };
+		},
+		10
+	);
+
+	const slotMap: Record<string, WowEquipmentItem> = {};
+	for (const item of enrichedSlots) {
+		const slotType = item.slot?.type;
+		if (slotType) slotMap[slotType] = item;
+	}
+
+	return {
+		profile,
+		media,
+		equipment: { slots: enrichedSlots, slotMap, slotOrder: SLOT_ORDER },
+		collections: {
+			mounts: { total: mounts?.mounts?.length ?? 0 },
+			pets: { total: pets?.pets?.length ?? 0 },
+			toys: { total: toys?.toys?.length ?? 0 },
+			decor: { total: decor?.decor_collected?.length ?? 0 }
+		},
+		meta: { realm, name, region, fetchedAt: new Date().toISOString() }
+	};
+}
+
+interface ProfileSummary {
+	name: string;
+	surname?: string;
+	level: number;
+	equipped_item_level?: number;
+	race?: { name: string };
+	character_class?: { id: number; name: string };
+	realm?: { name: string };
+	guild?: { name: string };
+}
+
+async function buildEmbed(realm: string, name: string) {
+	const accessToken = await getAccessToken();
+	const [profile, media] = await Promise.all([
+		fetchProfile<ProfileSummary>(realm, name, accessToken),
+		cachedFetch<WowMediaResponse>(
+			['char', region, realm, name, 'media'],
+			TTL.media,
+			`${charBaseUrl(realm, name)}/character-media?${profileNs(realm)}`,
+			accessToken
+		).catch(() => null)
+	]);
+
+	const join = (parts: unknown[], separator: string) => parts.filter(Boolean).join(separator);
+	const fullName = join([profile.name, profile.surname], ' ');
+
+	return {
+		title: join(
+			[
+				`${fullName} - Level ${profile.level}`,
+				profile.active_spec?.name,
+				profile.character_class?.name
+			],
+			' '
+		),
+		description: join(
+			[
+				profile.race?.name,
+				profile.equipped_item_level && `${profile.equipped_item_level} ilvl`,
+				join(
+					[
+						profile.guild && `<${profile.guild.name}>`,
+						isForeverRealm(realm) ? 'WoW Forever' : profile.realm?.name
+					],
+					' '
+				)
+			],
+			' · '
+		),
+		image: media?.assets?.find((a) => a.key === 'avatar')?.value ?? null,
+		color: wowClassColor(profile.character_class?.id)
+	};
+}
+
+/** Link preview tags for a character, or null if they can't be had quickly. */
+export function getCharacterEmbed(realm: string, name: string) {
+	return Promise.race([
+		buildEmbed(realm, name),
+		new Promise<null>((resolve) => setTimeout(resolve, EMBED_TIMEOUT, null))
+	]).catch(() => null);
+}

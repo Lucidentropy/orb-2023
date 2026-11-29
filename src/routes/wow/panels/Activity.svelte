@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { wowClassColor } from "$lib/client/wowData";
+	import { activityTimestamp } from '$lib/wow/activity';
+	import { wowClassColor } from '$lib/wow/format';
 	import type { WowActivityItem, WowApiResponse } from '$lib/types/wow';
 
 	const { wowData = null, rosterMap = {} }: {
@@ -12,7 +13,7 @@
 	const activityPageSize = 9;
 
 	function getTimestamp(item: WowActivityItem): number {
-		const raw = item?.timestamp ?? item?.completed_timestamp ?? item?.created_timestamp ?? 0;
+		const raw = activityTimestamp(item);
 		if (!raw) return 0;
 		const d = new Date(raw);
 		return isNaN(d.getTime()) ? 0 : d.getTime();
@@ -120,7 +121,7 @@
 
 	function activityMeta(item: WowActivityItem): string {
 		if (!item || typeof item !== 'object') return '';
-		const timestamp = item.timestamp || item.completed_timestamp || item.created_timestamp || '';
+		const timestamp = activityTimestamp(item);
 		if (!timestamp) return '';
 		const date = new Date(timestamp);
 		return isNaN(date.getTime()) ? '' : date.toLocaleString();

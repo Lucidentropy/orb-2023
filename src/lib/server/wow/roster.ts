@@ -1,0 +1,258 @@
+// lib/server/wow/roster.ts
+// Builds the enriched guild roster for each edition and keeps one snapshot per day.
+import { WOW_EDITIONS } from '$lib/data/wow/editions';
+import { wowCacheFetch } from '$lib/server/cacheHandler';
+import { detectMains } from '$lib/wow/alts';
+import { characterSlug } from '$lib/wow/characters';
+import {
+    region,
+    locale,
+    TTL,
+    apiQuery,
+    getAccessToken,
+    cachedFetch,
+    batchedMap,
+    charBaseUrl,
+    profileNs,
+    guildUrl
+} from './blizzard';
+import { fetchProfile } from './character';
+
+import type {
+    WowEdition,
+    WowRosterMember,
+    WowEnrichedMember,
+    WowMediaResponse,
+    WowCollectionResponse,
+    WowGuildResponse,
+    WowRosterResponse,
+    WowApiResponse
+} from '$lib/types/wow';
+
+const MIN_LEVEL_MAIN = 80;
+const CHARACTER_BATCH_SIZE = 10;
+const SNAPSHOT_TTL = 24 * 60 * 60 * 1000;
+
+/** Calendar date in the timezone the daily refresh follows. */
+export function dayStamp(date = new Date()): string {
+    return date.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+}
+
+// The highest member of each rank per realm, who also get their mounts counted.
+function detectCollectionCandidates(members: WowEnrichedMember[]): Set<number> {
+    const byRealm = new Map<string, WowEnrichedMember[]>();
+    for (const m of members) {
+        if ((m.character?.level ?? 0) < MIN_LEVEL_MAIN) continue;
+        const key = m.character?.realm?.slug ?? 'unknown';
+        if (!byRealm.has(key)) byRealm.set(key, []);
+        byRealm.get(key)!.push(m);
+    }
+    const candidateIds = new Set<number>();
+    for (const group of byRealm.values()) {
+        group.sort((a, b) => {
+            const rankDiff = (a.rank ?? 99) - (b.rank ?? 99);
+            if (rankDiff !== 0) return rankDiff;
+            const lvlDiff = (b.character?.level ?? 0) - (a.character?.level ?? 0);
+            if (lvlDiff !== 0) return lvlDiff;
+            return (b.details?.equipped_item_level ?? -1) - (a.details?.equipped_item_level ?? -1);
+        });
+        const seenRanks = new Set<number>();
+        for (const m of group) {
+            const rank = m.rank ?? 99;
+            if (!seenRanks.has(rank)) {
+                seenRanks.add(rank);
+                const id = m.character?.id;
+                if (id != null) candidateIds.add(id);
+            }
+        }
+    }
+    return candidateIds;
+}
+
+// Forever rosters carry no realm and give first and last names separately.
+function normalizeMember(edition: WowEdition, member: WowRosterMember): WowRosterMember {
+    if (edition !== 'forever') return member;
+    const { character } = member;
+    const name = [character.name, character.surname].filter(Boolean).join(' ');
+    return {
+        ...member,
+        character: {
+            ...character,
+            name,
+            slug: character.slug ?? characterSlug(name),
+            realm: { slug: WOW_EDITIONS.forever.realmSlug, name: 'Forever' }
+        }
+    };
+}
+
+async function fetchGuildBase(edition: WowEdition, bust: boolean) {
+    const accessToken = await getAccessToken();
+    const { realmSlug, guildSlug } = WOW_EDITIONS[edition];
+    const query = apiQuery('profile', edition);
+
+    const [guild, roster] = await Promise.all([
+        cachedFetch<WowGuildResponse>(
+            ['guild', region, realmSlug, guildSlug],
+            TTL.guild,
+            `${guildUrl(edition)}?${query}`,
+            accessToken,
+            1,
+            bust
+        ),
+        cachedFetch<WowRosterResponse>(
+            ['roster', region, realmSlug, guildSlug],
+            TTL.roster,
+            `${guildUrl(edition)}/roster?${query}`,
+            accessToken,
+            1,
+            bust
+        )
+    ]);
+
+    const members = (roster.members ?? []).map((m) => normalizeMember(edition, m));
+    return { accessToken, guild, members };
+}
+
+async function enrichRosterMembers(
+    edition: WowEdition,
+    allMembers: WowRosterMember[],
+    accessToken: string,
+    bust: boolean
+) {
+    const { features, inactiveRanks, minActiveLevel, realmSlug } = WOW_EDITIONS[edition];
+
+    const activeMembers = allMembers.filter(
+        (m) => (m.character?.level ?? 0) >= minActiveLevel && !inactiveRanks.includes(m.rank)
+    );
+
+    const enriched = new Map<number | undefined, WowEnrichedMember>(
+        activeMembers.map((m) => [
+            m.character?.id,
+            {
+                ...m,
+                active: true,
+                details: null,
+                achievementPoints: null,
+                avatarUrl: null,
+                insetUrl: null,
+                mounts: null,
+                pets: null,
+                toys: null,
+                decor: null,
+                houses: null
+            }
+        ])
+    );
+
+    function characterFetcher(member: WowRosterMember) {
+        const name = member.character.slug ?? member.character.name.toLowerCase();
+        const realm = member.character.realm?.slug ?? realmSlug;
+        const base = charBaseUrl(realm, name);
+        const ns = profileNs(realm);
+        const section = <T extends object>(id: string, ttl: number, path: string) =>
+            cachedFetch<T>(
+                ['char', region, realm, name, id],
+                ttl,
+                `${base}/${path}?${ns}`,
+                accessToken,
+                1,
+                bust
+            ).catch(() => null);
+        return { realm, name, section };
+    }
+
+    await batchedMap(
+        activeMembers,
+        async (member) => {
+            const { realm, name, section } = characterFetcher(member);
+            const collection = (id: string) =>
+                section<WowCollectionResponse>(id, TTL.collections, `collections/${id}`);
+
+            const [pets, toys, profile, media, decor, houses] = await Promise.all([
+                collection('pets'),
+                collection('toys'),
+                fetchProfile(realm, name, accessToken, bust).catch(() => null),
+                section<WowMediaResponse>('media', TTL.media, 'character-media'),
+                features.decor ? collection('decor') : null,
+                features.decor
+                    ? section<WowCollectionResponse>('houses', TTL.collections, 'house/house-1')
+                    : null
+            ]);
+
+            Object.assign(enriched.get(member.character?.id)!, {
+                pets: pets?.pets?.length ?? null,
+                toys: toys?.toys?.length ?? null,
+                decor: decor?.decor_collected?.length ?? null,
+                houses: houses?.houses ?? null,
+                details: profile,
+                achievementPoints: profile?.achievement_points ?? null,
+                _ilvl: profile?.equipped_item_level ?? -1,
+                avatarUrl: media?.assets?.find((a) => a.key === 'avatar')?.value ?? null,
+                insetUrl: media?.assets?.find((a) => a.key === 'inset')?.value ?? null
+            });
+        },
+        CHARACTER_BATCH_SIZE
+    );
+
+    // Mount lists are large, so retail only fetches them for likely mains.
+    let mountMembers = activeMembers;
+    if (features.altDetection) {
+        const processed = [...enriched.values()];
+        const ids = new Set([...detectCollectionCandidates(processed), ...detectMains(processed)]);
+        mountMembers = activeMembers.filter((m) => ids.has(m.character?.id ?? 0));
+    }
+
+    await batchedMap(
+        mountMembers,
+        async (member) => {
+            const mounts = await characterFetcher(member).section<WowCollectionResponse>(
+                'mounts',
+                TTL.collections,
+                'collections/mounts'
+            );
+            enriched.get(member.character?.id)!.mounts = mounts?.mounts?.length ?? null;
+        },
+        CHARACTER_BATCH_SIZE
+    );
+
+    return {
+        eligible: enriched.size,
+        members: allMembers.map(
+            (m) =>
+                enriched.get(m.character?.id) ?? ({ ...m, active: false } as WowEnrichedMember)
+        )
+    };
+}
+
+async function buildRoster(edition: WowEdition, bust: boolean): Promise<WowApiResponse> {
+    const { realmSlug, guildSlug } = WOW_EDITIONS[edition];
+    const { accessToken, guild, members: allMembers } = await fetchGuildBase(edition, bust);
+    const { eligible, members } = await enrichRosterMembers(edition, allMembers, accessToken, bust);
+
+    return {
+        guild,
+        activity: { activities: [] },
+        roster: { total: allMembers.length, eligible, members },
+        meta: {
+            region,
+            realm: realmSlug,
+            guild: guildSlug,
+            locale,
+            fetchedAt: new Date().toISOString()
+        }
+    };
+}
+
+/** Today's roster snapshot, built on the first request of the day. `force` rebuilds it. */
+export function getDailyRoster(edition: WowEdition, force = false): Promise<WowApiResponse> {
+    const { realmSlug, guildSlug } = WOW_EDITIONS[edition];
+    return wowCacheFetch(
+        ['daily-roster', region, realmSlug, guildSlug],
+        () => buildRoster(edition, force),
+        {
+            ttlMs: SNAPSHOT_TTL,
+            isFresh: (entry) => dayStamp(entry.fetchedAt) === dayStamp(),
+            force
+        }
+    );
+}

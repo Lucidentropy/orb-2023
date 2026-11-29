@@ -1,0 +1,110 @@
+export const wowNeighborhoodMap = {
+    src: '/images/wow/neighborhood-map.jpg',
+    referenceWidth: 1024,
+    referenceHeight: 768,
+    houseIconSize: 32,
+    flightIconSize: 22,
+    vendorIconSize: 22,
+    portalIconSize: 22
+};
+
+export const wowNeighborhoodHouses = [
+    { id: 16, x: 508, y: 461 },
+    { id: 10, x: 535, y: 507 },
+    { id: 34, x: 515, y: 491 },
+    { id: 48, x: 498, y: 510 },
+    { id: 27, x: 418, y: 516 },
+    { id: 47, x: 483, y: 481 },
+    { id: 29, x: 479, y: 525 },
+    { id: 25, x: 387, y: 399 },
+    { id: 2, x: 335, y: 391 },
+    { id: 33, x: 367, y: 522 },
+    { id: 0, x: 313, y: 500 },
+    { id: 41, x: 403, y: 489 },
+    { id: 36, x: 395, y: 418 },
+    { id: 9, x: 318, y: 435 },
+    { id: 18, x: 332, y: 452 },
+    { id: 28, x: 341, y: 433 },
+    { id: 44, x: 579, y: 389 },
+    { id: 45, x: 553, y: 399 },
+    { id: 31, x: 552, y: 359 },
+    { id: 4, x: 546, y: 451 },
+    { id: 46, x: 597, y: 329 },
+    { id: 15, x: 629, y: 360 },
+    { id: 39, x: 655, y: 335 },
+    { id: 52, x: 619, y: 441 },
+    { id: 8, x: 617, y: 490 },
+    { id: 14, x: 617, y: 516 },
+    { id: 20, x: 588, y: 407 },
+    { id: 23, x: 622, y: 385 },
+    { id: 35, x: 671, y: 414 },
+    { id: 38, x: 652, y: 397 },
+    { id: 53, x: 599, y: 446 },
+    { id: 42, x: 650, y: 425 },
+    { id: 11, x: 355, y: 537 },
+    { id: 43, x: 379, y: 615 },
+    { id: 49, x: 475, y: 649 },
+    { id: 22, x: 453, y: 630 },
+    { id: 51, x: 525, y: 616 },
+    { id: 7, x: 550, y: 622 },
+    { id: 50, x: 390, y: 542 },
+    { id: 17, x: 357, y: 563 },
+    { id: 12, x: 393, y: 632 },
+    { id: 32, x: 435, y: 605 },
+    { id: 19, x: 516, y: 658 },
+    { id: 54, x: 362, y: 598 },
+    { id: 40, x: 474, y: 551 },
+    { id: 6, x: 500, y: 612 },
+    { id: 13, x: 600, y: 567 },
+    { id: 5, x: 569, y: 596 },
+    { id: 3, x: 542, y: 588 },
+    { id: 24, x: 389, y: 685 },
+    { id: 1, x: 590, y: 588 },
+    { id: 26, x: 329, y: 543 },
+    { id: 37, x: 485, y: 672 },
+    { id: 30, x: 416, y: 559 },
+    { id: 21, x: 537, y: 431 }
+];
+
+export const wowNeighborhoodFlightPoints = [
+    { id: 0, x: 480, y: 376 },
+    { id: 1, x: 634, y: 565 },
+    { id: 2, x: 339, y: 412 },
+    { id: 3, x: 398, y: 522 },
+    { id: 4, x: 455, y: 613 },
+    { id: 5, x: 613, y: 417 },
+    { id: 6, x: 467, y: 442 },
+    { id: 7, x: 531, y: 536 }
+];
+
+export const wowNeighborhoodPortals = [{ id: 0, x: 470, y: 363 }];
+
+export const wowNeighborhoodVendors = [
+    { id: 0, x: 469, y: 426 },
+    { id: 1, x: 312, y: 546 }
+];
+
+export const wowNeighborhoodPlots = [
+    { id: 26, status: 'owned', owner: { name: 'Akinyele' } },
+    { id: 52, status: 'owned', owner: { name: 'Aleys' } },
+    { id: 1, status: 'owned', owner: { name: 'Bazzul' } },
+    { id: 24, status: 'owned', owner: { name: 'Beriks' } },
+    { id: 49, status: 'owned', owner: { name: 'Bingo' } },
+    { id: 37, status: 'owned', owner: { name: 'Ecks' } },
+    { id: 9, status: 'owned', owner: { name: 'Gaxie' } },
+    { id: 8, status: 'owned', owner: { name: 'Goonette' } },
+    { id: 48, status: 'owned', owner: { name: 'Grimkahuna' } },
+    { id: 12, status: 'owned', owner: { name: 'Hammeryou' } },
+    { id: 35, status: 'owned', owner: { name: 'Hyakkimaru' } },
+    { id: 42, status: 'owned', owner: { name: 'Imaretpally' } },
+    { id: 21, status: 'owned', owner: { name: 'Iotus' } },
+    { id: 27, status: 'owned', owner: { name: 'Lucid' } },
+    { id: 53, status: 'owned', owner: { name: 'Mathematik' } },
+    { id: 39, status: 'owned', owner: { name: 'Mentova' } },
+    { id: 30, status: 'owned', owner: { name: 'Murrdyn' } },
+    { id: 43, status: 'owned', owner: { name: 'Phalan' } },
+    { id: 19, status: 'owned', owner: { name: 'Rozco' } },
+    { id: 7, status: 'owned', owner: { name: 'Snarfy' } },
+    { id: 13, status: 'owned', owner: { name: 'Vulpixi' } },
+    { id: 46, status: 'owned', owner: { name: 'Zandivya' } }
+];

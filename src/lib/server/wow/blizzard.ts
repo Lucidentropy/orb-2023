@@ -1,14 +1,15 @@
-// lib/server/blizzard.ts
+// lib/server/wow/blizzard.ts
 import {
     BLIZZARD_CLIENT_ID,
     BLIZZARD_CLIENT_SECRET,
 } from '$env/static/private';
-import { getCachedJson, setCachedJson } from '$lib/server/cacheHandler';
+import { wowCacheEntry, wowCacheSet } from '$lib/server/cacheHandler';
+import { WOW_EDITIONS, WOW_LOCALE, WOW_REGION } from '$lib/data/wow/editions';
+import { editionForRealm, isForeverRealm } from '$lib/wow/characters';
+import type { WowEdition } from '$lib/types/wow';
 
-export const region = 'us';
-export const locale = 'en_US';
-export const realmSlug = 'stormreaver';
-export const guildSlug = 'orb';
+export const region = WOW_REGION;
+export const locale = WOW_LOCALE;
 
 export const NEGATIVE_CACHE_TTL = 5 * 60 * 1000;
 
@@ -76,7 +77,7 @@ export async function getAccessToken(): Promise<string> {
     return tokenCache.accessToken;
 }
 
-export async function cachedFetch<T = unknown>(
+export async function cachedFetch<T extends object = object>(
     keyParts: string[],
     ttlMs: number,
     url: string,
@@ -85,10 +86,10 @@ export async function cachedFetch<T = unknown>(
     bust = false
 ): Promise<T> {
     if (!bust) {
-        const cached = await getCachedJson<T>('wow', keyParts, ttlMs);
-        if (cached) {
-            if ((cached as Record<string, unknown>)?._negative) throw new Error((cached as Record<string, unknown>).reason as string ?? 'Cached failure');
-            return cached;
+        const entry = await wowCacheEntry<T & { _negative?: boolean; reason?: string }>(keyParts);
+        if (entry && Date.now() - entry.fetchedAt.getTime() <= Math.min(ttlMs, entry.ttlMs)) {
+            if (entry.data._negative) throw new Error(entry.data.reason ?? 'Cached failure');
+            return entry.data;
         }
     }
 
@@ -114,13 +115,13 @@ export async function cachedFetch<T = unknown>(
         const text = await response.text();
         const msg = `Blizzard API error: ${response.status} ${url} — ${text}`;
         if (response.status === 404) {
-            await setCachedJson('wow', keyParts, { _negative: true, reason: msg }, NEGATIVE_CACHE_TTL);
+            await wowCacheSet(keyParts, { _negative: true, reason: msg }, NEGATIVE_CACHE_TTL);
         }
         throw new Error(msg);
     }
 
     const data = await response.json();
-    await setCachedJson('wow', keyParts, data, ttlMs);
+    await wowCacheSet(keyParts, data, ttlMs);
     return data;
 }
 
@@ -138,10 +139,25 @@ export async function batchedMap<T, R>(
 
 export const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
-export function charBaseUrl(charRealm: string, charName: string): string {
-    return `https://${region}.api.blizzard.com/profile/wow/character/${charRealm}/${charName}`;
+export const apiUrl = `https://${region}.api.blizzard.com`;
+
+/** Query string for a profile or static request in the given edition. */
+export function apiQuery(kind: 'profile' | 'static', edition: WowEdition = 'retail'): string {
+    return `namespace=${kind}-${WOW_EDITIONS[edition].namespace}${region}&locale=${locale}`;
 }
 
-export function profileNs(): string {
-    return `namespace=profile-${region}&locale=${locale}`;
+export function charBaseUrl(realm: string, name: string): string {
+    // WoW Forever characters are addressed by name alone.
+    const path = isForeverRealm(realm) ? [name] : [realm, name];
+    return `${apiUrl}/profile/wow/character/${path.map(encodeURIComponent).join('/')}`;
+}
+
+export function profileNs(realm?: string): string {
+    return apiQuery('profile', editionForRealm(realm).id);
+}
+
+export function guildUrl(edition: WowEdition): string {
+    const { realmSlug, guildSlug } = WOW_EDITIONS[edition];
+    const path = edition === 'forever' ? guildSlug : `${realmSlug}/${guildSlug}`;
+    return `${apiUrl}/data/wow/guild/${path}`;
 }

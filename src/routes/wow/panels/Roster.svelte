@@ -1,26 +1,25 @@
 <script lang="ts" module>
-	let rosterPageMemory = 1;
+	const rosterPageMemory = { retail: 1, forever: 1 };
 </script>
 
 <script lang="ts">
-	import {
-		wowClassName,
-		wowRaceName,
-		wowClassColor,
-		wowSpecName,
-		wowRankIcon,
-	} from "$lib/client/wowData";
-	import type { WowEnrichedMember } from '$lib/types/wow';
+	import { untrack } from 'svelte';
+	import { WOW_EDITIONS } from '$lib/data/wow/editions';
+	import { altMainNames, compareAlts, groupByAccount } from '$lib/wow/alts';
+	import { isRecentlyActive, realmSuffix } from '$lib/wow/characters';
+	import { wowClassName, wowRaceName, wowClassColor, wowSpecName, wowRankIcon } from '$lib/wow/format';
+	import type { WowEdition, WowEnrichedMember } from '$lib/types/wow';
 
 	let {
 		members = [],
 		realm = '',
 		onSelectMember,
+		edition = 'retail',
 	}: {
+		edition?: WowEdition;
 		members: WowEnrichedMember[];
 		realm: string;
 		onSelectMember?: (member: WowEnrichedMember) => void;
-		onOpenCache?: () => void;
 	} = $props();
 
 	type SortKey = 'name' | 'rank' | 'achievementPoints' | 'mounts' | 'toys' | 'pets' | 'decor' | 'ilvl';
@@ -29,12 +28,13 @@
 		alts: WowEnrichedMember[];
 	}
 
-	const MIN_COLLECTION_COUNT = 5;
+	const config = $derived(WOW_EDITIONS[edition]);
+	const features = $derived(config.features);
 
-	let rosterPage   = $state(rosterPageMemory);
+	let rosterPage   = $state(untrack(() => rosterPageMemory[edition]));
 	const rosterPageSize = 10;
 	let showInactive = $state(false);
-	let groupAlts    = $state(true);
+	let groupAlts    = $state(untrack(() => WOW_EDITIONS[edition].features.altDetection));
 	let sortKey      = $state<SortKey>('ilvl');
 	let sortAsc      = $state(false);
 	let expandedIds  = $state<Set<number>>(new Set());
@@ -43,17 +43,9 @@
 
 	const isSearching   = $derived(searchQuery.trim().length > 0);
 	const baseMembers   = $derived(Array.isArray(members) ? members : []);
-	const SIX_MONTHS_MS = 6 * 30 * 24 * 60 * 60 * 1000;
 
 	const filteredMembers = $derived(
-		showInactive
-			? baseMembers
-			: baseMembers.filter((m) => {
-				if (m.active === false) return false;
-				const ts = m.details?.last_login_timestamp;
-				if (ts == null) return false;
-				return (Date.now() - ts) <= SIX_MONTHS_MS;
-			})
+		showInactive ? baseMembers : baseMembers.filter(isRecentlyActive)
 	);
 
 	const searchedMembers = $derived((() => {
@@ -64,48 +56,13 @@
 		);
 	})());
 
-	const altBuckets = $derived((() => {
-		const buckets = new Map<string, WowEnrichedMember[]>();
-		for (const m of filteredMembers) {
-			const toys = m.toys;
-			const pets = m.pets;
-			const canGroup = toys != null && pets != null && toys >= MIN_COLLECTION_COUNT && pets >= MIN_COLLECTION_COUNT;
-			const key = canGroup ? `${toys}-${pets}` : `solo-${m.character?.id}`;
-			if (!buckets.has(key)) buckets.set(key, []);
-			buckets.get(key)!.push(m);
-		}
-		for (const group of buckets.values()) {
-			group.sort((a, b) => {
-				const lvlA  = a.character?.level ?? -1;
-				const lvlB  = b.character?.level ?? -1;
-				if (lvlB !== lvlA) return lvlB - lvlA;
-				const ilvlA = a.details?.equipped_item_level ?? -1;
-				const ilvlB = b.details?.equipped_item_level ?? -1;
-				if (ilvlB !== ilvlA) return ilvlB - ilvlA;
-				return (b.achievementPoints ?? -1) - (a.achievementPoints ?? -1);
-			});
-		}
-		return buckets;
-	})());
-
-	const altMainMap = $derived((() => {
-		const map = new Map<number, string>();
-		for (const group of altBuckets.values()) {
-			if (group.length < 2) continue;
-			const mainName: string | undefined = group[0].character?.name;
-			if (!mainName) continue;
-			for (let i = 1; i < group.length; i++) {
-				const id = Number(group[i].character?.id);
-				if (!isNaN(id)) map.set(id, mainName);
-			}
-		}
-		return map;
-	})());
+	const altGroups = $derived(features.altDetection ? groupByAccount(filteredMembers) : []);
+	const altMainMap = $derived(altMainNames(altGroups));
 
 	const groupedMembers = $derived((() => {
 		if (!groupAlts || isSearching) return searchedMembers.map((m) => ({ ...m, alts: [] as WowEnrichedMember[] }));
 		const result: GroupedMember[] = [];
-		for (const group of altBuckets.values()) {
+		for (const group of altGroups) {
 			const inSearch = group.filter((m) => searchedMembers.includes(m));
 			if (inSearch.length === 0) continue;
 			if (inSearch.length === 1) {
@@ -113,11 +70,7 @@
 				continue;
 			}
 			const [main, ...alts] = inSearch;
-			alts.sort((a, b) => {
-				const lvlDiff = (b.character?.level ?? 0) - (a.character?.level ?? 0);
-				if (lvlDiff !== 0) return lvlDiff;
-				return (a.character?.name ?? '').localeCompare(b.character?.name ?? '');
-			});
+			alts.sort(compareAlts);
 			result.push({ ...main, alts });
 		}
 		return result;
@@ -155,33 +108,33 @@
 
 	function setPage(page: number) {
 		rosterPage = Math.min(Math.max(1, page), totalPages);
-		rosterPageMemory = rosterPage;
+		rosterPageMemory[edition] = rosterPage;
 	}
 
 	function toggleInactive() {
 		showInactive = !showInactive;
 		rosterPage = 1;
-		rosterPageMemory = 1;
+		rosterPageMemory[edition] = 1;
 	}
 
 	function toggleGroupAlts() {
 		groupAlts = !groupAlts;
 		expandedIds = new Set();
 		rosterPage = 1;
-		rosterPageMemory = 1;
+		rosterPageMemory[edition] = 1;
 	}
 
 	function onSearchInput(e: Event) {
 		searchQuery = (e.target as HTMLInputElement).value;
 		rosterPage = 1;
-		rosterPageMemory = 1;
+		rosterPageMemory[edition] = 1;
 		expandedIds = new Set();
 	}
 
 	function clearSearch() {
 		searchQuery = '';
 		rosterPage = 1;
-		rosterPageMemory = 1;
+		rosterPageMemory[edition] = 1;
 	}
 
 	function onWheel(e: WheelEvent) {
@@ -209,7 +162,7 @@
 			sortAsc = false;
 		}
 		rosterPage = 1;
-		rosterPageMemory = 1;
+		rosterPageMemory[edition] = 1;
 	}
 
 	function sortIndicator(key: SortKey) {
@@ -217,12 +170,12 @@
 		return sortAsc ? ' ↑' : ' ↓';
 	}
 
-	function formatRealmSlug(slug?: string) {
-		if (!slug) return '';
-		return slug.toLowerCase().split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
-	}
-
-	const grid    = 'grid-cols-[32px_minmax(0,1.6fr)_52px_64px_52px_48px_48px_48px_48px]';
+	const grid = $derived(
+		edition === 'forever'
+			? 'grid-cols-[32px_minmax(0,1.6fr)_52px_52px_48px_48px]'
+			: 'grid-cols-[32px_minmax(0,1.6fr)_52px_64px_52px_48px_48px_48px_48px]'
+	);
+	const columnCount = $derived(edition === 'forever' ? 6 : 9);
 	const thClass = 'cursor-pointer select-none hover:text-orb-highlight/80 transition-colors';
 </script>
 
@@ -264,20 +217,30 @@
         <div class="grid {grid} gap-2 border-b border-border-faint px-4 py-3 font-mono text-xs uppercase tracking-widest text-orb-highlight/40">
             <div></div>
             <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" onclick={() => toggleSort('name')}>Name{sortIndicator('name')}</button>
-            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Equipped Item Level" onclick={() => toggleSort('ilvl')}>iLvl{sortIndicator('ilvl')}</button>
-            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Achievement Points" onclick={() => toggleSort('achievementPoints')}>Achiev{sortIndicator('achievementPoints')}</button>
+            {#if features.itemLevel}
+                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Equipped Item Level" onclick={() => toggleSort('ilvl')}>iLvl{sortIndicator('ilvl')}</button>
+            {:else}
+                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Character level" onclick={() => toggleSort('ilvl')}>Level{sortIndicator('ilvl')}</button>
+            {/if}
+            {#if features.achievementPoints}
+                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Achievement Points" onclick={() => toggleSort('achievementPoints')}>Achiev{sortIndicator('achievementPoints')}</button>
+            {/if}
             <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Mounts collected" onclick={() => toggleSort('mounts')}>Mounts{sortIndicator('mounts')}</button>
             <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Toys collected" onclick={() => toggleSort('toys')}>Toys{sortIndicator('toys')}</button>
             <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Battle pets collected" onclick={() => toggleSort('pets')}>Pets{sortIndicator('pets')}</button>
-            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Housing decor collected" onclick={() => toggleSort('decor')}>Decor{sortIndicator('decor')}</button>
-            <div class="whitespace-nowrap" title="Detected alts">Alts</div>
+            {#if features.decor}
+                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Housing decor collected" onclick={() => toggleSort('decor')}>Decor{sortIndicator('decor')}</button>
+            {/if}
+            {#if features.altDetection}
+                <div class="whitespace-nowrap" title="Detected alts">Alts</div>
+            {/if}
         </div>
 
 		{#each pagedMembers as member, i (member?.character?.id ?? `empty-${i}`)}
 			{#if member === null}
 				<div class="grid {grid} gap-2 px-4 h-12" aria-hidden="true">
                     <!-- eslint-disable-next-line @typescript-eslint/no-unused-vars, svelte/require-each-key -->
-					{#each Array(8) as _}<div class="h-12"></div>{/each}
+					{#each Array(columnCount - 1) as _}<div class="h-12"></div>{/each}
 				</div>
 			{:else}
 				{@const id = member.character?.id}
@@ -308,13 +271,13 @@
 
 						<div class="flex flex-col justify-center min-w-0 h-12">
 							<p class="mb-0 font-semibold truncate flex items-center gap-1" style="color: {wowClassColor(member.character?.playable_class?.id)}">
-                                {member.character?.name || 'Unknown'}{#if (member.character?.realm?.slug || realm)?.toLowerCase() !== 'stormreaver'}-{formatRealmSlug(member.character?.realm?.slug || realm)}{/if}
+                                {member.character?.name || 'Unknown'}{realmSuffix(member.character?.realm?.slug || realm)}
                                 {#if mainName}
                                     &nbsp;<span class="font-normal text-orb-highlight/30">({mainName})</span>
                                 {/if}
                                 &nbsp;
                                 <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                                {@html wowRankIcon(member.rank, 16)}
+                                {@html wowRankIcon(member.rank, 16, config.rankIcons)}
                             </p>
 							<p class="mb-0 text-xs text-orb-highlight/50 truncate flex items-center gap-1">
 								<span class="text-white">{member.character?.level ?? '-'}</span> ·
@@ -324,24 +287,30 @@
 							</p>
 						</div>
 
-						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.details?.equipped_item_level ?? '—'}</div>
-						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.achievementPoints != null ? member.achievementPoints.toLocaleString() : '—'}</div>
+						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{(features.itemLevel ? member.details?.equipped_item_level : member.character?.level) ?? '—'}</div>
+						{#if features.achievementPoints}
+							<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.achievementPoints != null ? member.achievementPoints.toLocaleString() : '—'}</div>
+						{/if}
 						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.mounts ?? '—'}</div>
 						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.toys ?? '—'}</div>
 						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.pets ?? '—'}</div>
-						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.decor ?? '—'}</div>
-					<div class="flex items-center h-12">
-						{#if alts.length > 0}
-							<button
-								type="button"
-								class="btn-row flex items-center gap-1 text-xs text-orb-highlight/60 hover:text-white w-full h-full"
-								onclick={(e) => toggleExpand(id ?? 0, e)}
-							>
-								<span>{alts.length}</span>
-								<span class="transition-transform duration-200" class:rotate-180={expanded}>▾</span>
-							</button>
+						{#if features.decor}
+							<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.decor ?? '—'}</div>
 						{/if}
-					</div>
+						{#if features.altDetection}
+							<div class="flex items-center h-12">
+								{#if alts.length > 0}
+									<button
+										type="button"
+										class="btn-row flex items-center gap-1 text-xs text-orb-highlight/60 hover:text-white w-full h-full"
+										onclick={(e) => toggleExpand(id ?? 0, e)}
+									>
+										<span>{alts.length}</span>
+										<span class="transition-transform duration-200" class:rotate-180={expanded}>▾</span>
+									</button>
+								{/if}
+							</div>
+						{/if}
 				</div>
 
 				{#if expanded && alts.length > 0}
@@ -360,7 +329,7 @@
 
 								<div class="min-w-0">
 									<p class="mb-0 font-medium truncate" style="color: {wowClassColor(alt.character?.playable_class?.id)}">
-										{alt.character?.name || 'Unknown'}{#if (alt.character?.realm?.slug || realm)?.toLowerCase() !== 'stormreaver'}-{formatRealmSlug(alt.character?.realm?.slug || realm)}{/if}
+										{alt.character?.name || 'Unknown'}{realmSuffix(alt.character?.realm?.slug || realm)}
 									</p>
 									<p class="mb-0 flex items-center gap-1 text-orb-highlight/60 truncate">
 										<span class="text-white">{alt.character?.level ?? '-'}</span> ·
@@ -428,14 +397,16 @@
 						<div class="absolute top-[2px] left-[2px] h-4 w-4 rounded-full bg-white transition-transform peer-checked:translate-x-5"></div>
 					</div>
 				</label>
-				<label class="flex cursor-pointer items-center gap-3 text-xs uppercase tracking-wide text-orb-highlight/65">
-					<span>Group Alts</span>
-					<div class="relative">
-						<input type="checkbox" class="peer sr-only" checked={groupAlts} onchange={toggleGroupAlts} />
-						<div class="h-5 w-10 rounded-full bg-border-faint/60 transition-colors peer-checked:bg-orb-highlight"></div>
-						<div class="absolute top-[2px] left-[2px] h-4 w-4 rounded-full bg-white transition-transform peer-checked:translate-x-5"></div>
-					</div>
-				</label>
+				{#if features.altDetection}
+					<label class="flex cursor-pointer items-center gap-3 text-xs uppercase tracking-wide text-orb-highlight/65">
+						<span>Group Alts</span>
+						<div class="relative">
+							<input type="checkbox" class="peer sr-only" checked={groupAlts} onchange={toggleGroupAlts} />
+							<div class="h-5 w-10 rounded-full bg-border-faint/60 transition-colors peer-checked:bg-orb-highlight"></div>
+							<div class="absolute top-[2px] left-[2px] h-4 w-4 rounded-full bg-white transition-transform peer-checked:translate-x-5"></div>
+						</div>
+					</label>
+				{/if}
 			</div>
             <div class="flex items-center gap-3 text-xs uppercase tracking-wide text-orb-highlight/60 w-38 text-center">
                 <button type="button" class="btn-link uppercase px-2" disabled={safePage === 1}

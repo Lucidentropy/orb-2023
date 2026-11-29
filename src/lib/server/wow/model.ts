@@ -1,7 +1,7 @@
-// lib/server/wowModel.ts
+// lib/server/wow/model.ts
 // Turns a character's Blizzard appearance into the ids the Wowhead model viewer understands.
-import { region, locale, TTL, cachedFetch, charBaseUrl, profileNs } from '$lib/server/blizzard';
-import { getCachedJson, setCachedJson } from '$lib/server/cacheHandler';
+import { wowCacheEntry, wowCacheSet } from '$lib/server/cacheHandler';
+import { region, locale, TTL, cachedFetch, charBaseUrl, profileNs } from './blizzard';
 
 const STATIC_TTL = 30 * 24 * 60 * 60 * 1000;
 
@@ -39,7 +39,9 @@ export interface WowModelData {
 // heroic, mythic...), so that link comes from the ItemModifiedAppearance table on wago.tools.
 async function appearanceIdFor(itemId: number, modifierId: number): Promise<number | null> {
     const key = ['item-modified-appearance', String(itemId)];
-    let byModifier = await getCachedJson<Record<string, number>>('wow', key, STATIC_TTL);
+    const entry = await wowCacheEntry<Record<string, number>>(key);
+    let byModifier =
+        entry && Date.now() - entry.fetchedAt.getTime() <= STATIC_TTL ? entry.data : null;
 
     if (!byModifier) {
         const res = await fetch(
@@ -55,7 +57,7 @@ async function appearanceIdFor(itemId: number, modifierId: number): Promise<numb
 
         byModifier = {};
         for (const row of rows) byModifier[row[modifierCol]] = Number(row[appearanceCol]);
-        if (rows.length) await setCachedJson('wow', key, byModifier, STATIC_TTL);
+        if (rows.length) await wowCacheSet(key, byModifier, STATIC_TTL);
     }
 
     return byModifier[modifierId] ?? byModifier[0] ?? null;

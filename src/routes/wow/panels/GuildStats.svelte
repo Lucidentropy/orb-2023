@@ -1,5 +1,9 @@
 <script lang="ts">
-    import { wowClassColor, wowClassName, max_level, SPEC_ROLE, ROLE_COLOR } from '$lib/client/wowData';
+    import { ROLE_COLOR } from '$lib/data/wow/classes';
+    import { max_level } from '$lib/data/wow/editions';
+    import { altMainNames, detectMains, groupByAccount } from '$lib/wow/alts';
+    import { isRecentlyActive } from '$lib/wow/characters';
+    import { wowClassColor, wowClassName, SPEC_ROLE } from '$lib/wow/format';
     import type { WowEnrichedMember, WowGuildResponse } from '$lib/types/wow';
 
     let {
@@ -25,73 +29,20 @@
         return { years, months, days, hours, minutes, seconds };
     })());
 
-    const MIN_COLLECTION_COUNT = 5;
-
     // ── Filters ─────────────────────────────────────────────────────────────
     let showInactive  = $state(false);
     let maxLevelOnly  = $state(false);
     let includeAlts   = $state(false);
 
-    const SIX_MONTHS_MS = 6 * 30 * 24 * 60 * 60 * 1000;
-
-    // ── Alt detection (self-contained) ───────────────────────────────────────
-    const altBuckets = $derived((() => {
-        const buckets = new Map<string, WowEnrichedMember[]>();
-        for (const m of members) {
-            const toys = m.toys, pets = m.pets;
-            const canGroup = toys != null && pets != null
-                && toys >= MIN_COLLECTION_COUNT
-                && pets >= MIN_COLLECTION_COUNT;
-            const key = canGroup ? `${toys}-${pets}` : `solo-${m.character?.id}`;
-            if (!buckets.has(key)) buckets.set(key, []);
-            buckets.get(key)!.push(m);
-        }
-        for (const group of buckets.values()) {
-            group.sort((a, b) => {
-                const lvl = (b.character?.level ?? 0) - (a.character?.level ?? 0);
-                if (lvl) return lvl;
-                return (b._ilvl ?? b.details?.equipped_item_level ?? -1)
-                     - (a._ilvl ?? a.details?.equipped_item_level ?? -1);
-            });
-        }
-        return buckets;
-    })());
-
-    const mainIds = $derived((() => {
-        const ids = new Set<number>();
-        for (const group of altBuckets.values()) {
-            const id = group[0]?.character?.id;
-            if (id != null) ids.add(id);
-        }
-        return ids;
-    })());
-
-    const altMainMap = $derived((() => {
-        const map = new Map<number, string>();
-        for (const group of altBuckets.values()) {
-            if (group.length < 2) continue;
-            const mainName = group[0].character?.name;
-            if (!mainName) continue;
-            for (let i = 1; i < group.length; i++) {
-                const id = group[i].character?.id;
-                if (id != null) map.set(id, mainName);
-            }
-        }
-        return map;
-    })());
+    // ── Alt detection ───────────────────────────────────────────────────────
+    const mainIds = $derived(detectMains(members));
+    const altMainMap = $derived(altMainNames(groupByAccount(members)));
 
     // ── Filtered pool ────────────────────────────────────────────────────────
     const pool = $derived((() => {
         let list = [...members];
 
-        if (!showInactive) {
-            list = list.filter(m => {
-                if (m.active === false) return false;
-                const ts = m.details?.last_login_timestamp;
-                if (ts == null) return false;
-                return (Date.now() - ts) <= SIX_MONTHS_MS;
-            });
-        }
+        if (!showInactive) list = list.filter(isRecentlyActive);
 
         if (maxLevelOnly) {
             list = list.filter(m => (m.character?.level ?? 0) >= max_level);
@@ -250,12 +201,7 @@
     }    
 
     const totalMembers = $derived(members.length);
-    const activeMembers = $derived(members.filter(m => {
-        if (m.active === false) return false;
-        const ts = m.details?.last_login_timestamp;
-        if (ts == null) return false;
-        return (Date.now() - ts) <= SIX_MONTHS_MS;
-    }).length);
+    const activeMembers = $derived(members.filter(isRecentlyActive).length);
 </script>
 
 <section class="space-y-4 h-full flex flex-col">

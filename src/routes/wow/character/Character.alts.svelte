@@ -1,5 +1,7 @@
 <script lang="ts">
-    import { max_level, wowClassColor, wowSpecName } from "$lib/client/wowData";
+    import { max_level } from '$lib/data/wow/editions';
+    import { realmSuffix } from '$lib/wow/characters';
+    import { wowClassColor, wowSpecName } from '$lib/wow/format';
     import type { WowEnrichedMember } from '$lib/types/wow';
 
     let {
@@ -9,11 +11,6 @@
         detectedAlts: WowEnrichedMember[];
         onSelectMember?: (member: WowEnrichedMember) => void;
     } = $props();
-
-    function formatRealmSlug(slug?: string) {
-        if (!slug) return '';
-        return slug.toLowerCase().split('-').map((p: string) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
-    }
 
     const altGroups = $derived((() => {
         const maxAlts = detectedAlts.filter((a) => (a.character?.level ?? 0) >= max_level);
@@ -57,7 +54,7 @@
                             {/if}
                             <div class="min-w-0">
                                 <p class="mb-0 text-sm font-medium truncate" style="color: {wowClassColor(alt.character?.playable_class?.id)}">
-                                    {alt.character?.name || 'Unknown'}{#if (alt.character?.realm?.slug ?? '').toLowerCase() !== 'stormreaver'}-{formatRealmSlug(alt.character?.realm?.slug)}{/if}
+                                    {alt.character?.name || 'Unknown'}{realmSuffix(alt.character?.realm?.slug)}
                                 </p>
                                 <p class="mb-0 flex items-center gap-1 text-xs text-orb-highlight/60 truncate">
                                     <span class="text-white">{alt.character?.level ?? '-'}</span>

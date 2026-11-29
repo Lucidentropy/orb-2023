@@ -1,21 +1,17 @@
-// lib/server/wowActivity.ts
+// lib/server/wow/activity.ts
 import postgres from 'postgres';
 import { DATABASE_URL } from '$env/static/private';
-import { WOW_REALM_SLUG, WOW_GUILD_SLUG } from '$lib/client/wowData';
-import { region, locale, TTL, getAccessToken, cachedFetch } from '$lib/server/blizzard';
+import { WOW_EDITIONS } from '$lib/data/wow/editions';
+import { activityTimestamp } from '$lib/wow/activity';
+import { region, TTL, getAccessToken, cachedFetch, guildUrl, apiQuery } from './blizzard';
 import type { WowActivityItem, WowActivityResponse } from '$lib/types/wow';
 
 const sql = postgres(DATABASE_URL, { max: 10 });
 
-const realmSlug = WOW_REALM_SLUG || 'stormreaver';
-const guildSlug = WOW_GUILD_SLUG || 'orb';
-
-function eventTimestamp(item: WowActivityItem): number | null {
-    return item?.timestamp ?? item?.completed_timestamp ?? item?.created_timestamp ?? null;
-}
+const { realmSlug, guildSlug } = WOW_EDITIONS.retail;
 
 function eventKey(item: WowActivityItem): string {
-    const ts = eventTimestamp(item) ?? 0;
+    const ts = activityTimestamp(item) ?? 0;
     if (item.character_achievement) {
         const c = item.character_achievement.character;
         return `ach:${ts}:${c?.name ?? ''}:${c?.realm?.slug ?? ''}:${item.character_achievement.achievement?.id ?? ''}`;
@@ -40,7 +36,7 @@ function eventKey(item: WowActivityItem): string {
 async function persistActivity(activities: WowActivityItem[]): Promise<void> {
     for (const item of activities) {
         if (!item || typeof item !== 'object') continue;
-        const ts = eventTimestamp(item);
+        const ts = activityTimestamp(item);
         try {
             await sql`
                 INSERT INTO wow_activity (event_key, event_ts, data)
@@ -73,7 +69,7 @@ export async function refreshAndGetActivity(bust = false): Promise<WowActivityIt
         const data = await cachedFetch<WowActivityResponse>(
             ['activity', region, realmSlug, guildSlug],
             TTL.activity,
-            `https://${region}.api.blizzard.com/data/wow/guild/${realmSlug}/${guildSlug}/activity?namespace=profile-${region}&locale=${locale}`,
+            `${guildUrl('retail')}/activity?${apiQuery('profile')}`,
             accessToken, 1, bust
         );
         await persistActivity((data?.activities ?? []) as WowActivityItem[]);

@@ -1,68 +1,35 @@
 <script lang="ts">
-    import { wowQualityColor } from "$lib/client/wowData";
+    import { wowQualityColor } from '$lib/wow/format';
+    import { itemEnchant, itemGems, wowheadAttrs as itemLinkAttrs } from '$lib/wow/items';
     import CharacterModel from './Character.model.svelte';
-    import type { WowCharacterData, WowSlotItem, WowItemEnchantment, WowItemSocket, WowMediaAsset } from '$lib/types/wow';
+    import type { WowCharacterData, WowEditionConfig, WowSlotItem, WowMediaAsset } from '$lib/types/wow';
 
     let {
         charData,
         classId,
+        edition,
     }: {
-        charData: WowCharacterData;
+        charData: WowCharacterData | null;
+        edition: WowEditionConfig;
         classId: number | undefined;
     } = $props();
 
     const leftSlots  = ['HEAD','NECK','SHOULDER','BACK','CHEST','SHIRT','TABARD','WRIST'];
     const rightSlots = ['HANDS','WAIST','LEGS','FEET','FINGER_1','FINGER_2','TRINKET_1','TRINKET_2'];
-    const weaponSlots = ['MAIN_HAND','OFF_HAND'];
+    const weaponSlots = $derived(
+        edition.id === 'forever' ? ['MAIN_HAND','OFF_HAND','RANGED'] : ['MAIN_HAND','OFF_HAND']
+    );
 
     const slotMap = $derived(charData?.equipment?.slotMap ?? {} as Record<string, WowSlotItem>);
 
-    function itemEnchant(item: WowSlotItem): { text: string; id: number } | null {
-        const enchant = item?.enchantments?.find((e: WowItemEnchantment) => e.enchantment_slot?.type === 'PERMANENT');
-        if (!enchant?.display_string) return null;
-        const slotNames = ['Helm', 'Shoulders', 'Chest', 'Ring', 'Boots', 'Bracers', 'Cloak', 'Gloves', 'Legs', 'Weapon', 'Shield', '2H Weapon'];
-        const text = enchant.display_string
-            .replace(/^Enchanted:\s*/i, '')
-            .replace(new RegExp(`^Enchant (${slotNames.join('|')}) - `, 'i'), '')
-            .replace(/\|A:[^|]+\|a/g, '')
-            .trim();
-        return { text, id: enchant.enchantment_id ?? 0 };
+    function itemTitle(item: WowSlotItem) {
+        return edition.features.itemLevel
+            ? `${item.name} (ilvl ${item.level?.value ?? '?'})`
+            : (item.name ?? '');
     }
 
-    function itemGems(item: WowSlotItem): { name: string; iconUrl: string; displayString: string }[] {
-        return (item?.sockets ?? [])
-            .filter((s: WowItemSocket) => s.item?.id)
-            .map((s: WowItemSocket) => ({
-                name: s.item?.name ?? '',
-                iconUrl: s.iconUrl ?? '',
-                displayString: s.display_string ?? '',
-            }));
-    }
-
-    function wowheadAttrs(item: WowSlotItem): { href: string; dataWowhead: string } {
-        const id = item?.item?.id;
-        const qualityMap: Record<string, number> = {
-            POOR: 0, COMMON: 1, UNCOMMON: 2, RARE: 3,
-            EPIC: 4, LEGENDARY: 5, ARTIFACT: 6, HEIRLOOM: 7,
-        };
-        const params: Record<string, string | number> = { item: id ?? 0 };
-        const quality = item?.quality?.type;
-        if (quality && qualityMap[quality] !== undefined) params.quality = qualityMap[quality];
-        const ilvl = item?.level?.value;
-        if (ilvl) params.ilvl = ilvl;
-        const bonusList: number[] = (item?.bonus_list ?? []).filter(Boolean);
-        if (bonusList.length) params.bonus = bonusList.join(':');
-        const enchant = item?.enchantments?.find((e: WowItemEnchantment) => e.enchantment_slot?.type === 'PERMANENT');
-        if (enchant?.enchantment_id) params.ench = enchant.enchantment_id;
-        const gemIds: number[] = (item?.sockets ?? []).map((s: WowItemSocket) => s.item?.id).filter((id): id is number => id != null);
-        if (gemIds.length) params.gems = gemIds.join(':');
-        const pcs = Object.values(slotMap).map((s: WowSlotItem) => s?.item?.id).filter((id): id is number => id != null);
-        if (pcs.length) params.pcs = pcs.join(':');
-        const qs = Object.entries(params).map(([k, v]) => `${k}=${v}`).join('&');
-        return {
-            href: `https://www.wowhead.com/item=${id}`,
-            dataWowhead: qs,
-        };
+    function wowheadAttrs(item: WowSlotItem) {
+        return itemLinkAttrs(item, Object.values(slotMap), edition);
     }
 </script>
 
@@ -83,7 +50,7 @@
                         {@const wh = item ? wowheadAttrs(item) : null}
                         <div
                             class="flex min-h-[44px] items-center gap-2"
-                            title={item ? `${item.name} (ilvl ${item.level?.value ?? '?'})` : slotType.replace(/_/g,' ')}
+                            title={item ? itemTitle(item) : slotType.replace(/_/g,' ')}
                         >
                             <div class="relative z-20 shrink-0 group">
                                 {#if item?.iconUrl && wh}
@@ -141,12 +108,14 @@
                                             {enchant.text}
                                         </p>
                                     {/if}
-                                    <p
-                                        class="mb-0 text-[10px]"
-                                        style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
-                                    >
-                                        {item.level?.value ?? '—'}
-                                    </p>
+                                    {#if edition.features.itemLevel}
+                                        <p
+                                            class="mb-0 text-[10px]"
+                                            style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
+                                        >
+                                            {item.level?.value ?? '—'}
+                                        </p>
+                                    {/if}
                                 </div>
                             {:else}
                                 <div class="flex-1"></div>
@@ -159,8 +128,8 @@
                 <div class="relative flex-1 z-10" style="min-height: 480px;">
                     <div class="absolute inset-0 z-10">
                         <CharacterModel
-                            realm={charData.meta?.realm}
-                            name={charData.meta?.name}
+                            realm={edition.features.model3d ? charData.meta?.realm : undefined}
+                            name={edition.features.model3d ? charData.meta?.name : undefined}
                             fallbackUrl={charData.media?.assets?.find((a: WowMediaAsset) => a.key === 'main-raw')?.value}
                         />
                     </div>
@@ -184,7 +153,7 @@
                                 </a>
                                 {#if enchant}
                                     <a
-                                        data-wowhead="spell={enchant.id}"
+                                        data-wowhead="spell={enchant.id}{edition.wowheadPath ? `&domain=${edition.id}` : ''}"
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         class="mb-0 block truncate text-[9px]"
@@ -194,12 +163,14 @@
                                         {enchant.text}
                                     </a>
                                 {/if}
-                                <p
-                                    class="mb-0 text-[10px]"
-                                    style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
-                                >
-                                    {slotMap['MAIN_HAND']?.level?.value ?? '—'}
-                                </p>
+                                {#if edition.features.itemLevel}
+                                    <p
+                                        class="mb-0 text-[10px]"
+                                        style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
+                                    >
+                                        {slotMap['MAIN_HAND']?.level?.value ?? '—'}
+                                    </p>
+                                {/if}
                             {/if}
                         </div>
 
@@ -208,7 +179,7 @@
                             {#each weaponSlots as slotType (slotType)}
                                 {@const item = slotMap[slotType]}
                                 {@const wh = item ? wowheadAttrs(item) : null}
-                                <div class="relative" title={item ? `${item.name} (ilvl ${item.level?.value ?? '?'})` : slotType.replace(/_/g,' ')}>
+                                <div class="relative" title={item ? itemTitle(item) : slotType.replace(/_/g,' ')}>
                                     {#if item?.iconUrl && wh}
                                         <a href={wh.href} data-wowhead={wh.dataWowhead} target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
                                             <img
@@ -247,8 +218,8 @@
                                 </a>
                                 {#if enchant}
                                     <a
-                                        href="https://www.wowhead.com/spell={enchant.id}"
-                                        data-wowhead="spell={enchant.id}"
+                                        href="https://www.wowhead.com/{edition.wowheadPath}spell={enchant.id}"
+                                        data-wowhead="spell={enchant.id}{edition.wowheadPath ? `&domain=${edition.id}` : ''}"
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         class="mb-0 block truncate text-[9px]"
@@ -258,12 +229,14 @@
                                         {enchant.text}
                                     </a>
                                 {/if}
-                                <p
-                                    class="mb-0 text-[10px]"
-                                    style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
-                                >
-                                    {slotMap['OFF_HAND']?.level?.value ?? '—'}
-                                </p>
+                                {#if edition.features.itemLevel}
+                                    <p
+                                        class="mb-0 text-[10px]"
+                                        style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
+                                    >
+                                        {slotMap['OFF_HAND']?.level?.value ?? '—'}
+                                    </p>
+                                {/if}
                             {/if}
                         </div>
                     </div>
@@ -276,7 +249,7 @@
                         {@const wh = item ? wowheadAttrs(item) : null}
                         <div
                             class="flex min-h-[44px] items-center gap-2"
-                            title={item ? `${item.name} (ilvl ${item.level?.value ?? '?'})` : slotType.replace(/_/g,' ')}
+                            title={item ? itemTitle(item) : slotType.replace(/_/g,' ')}
                         >
                             {#if item && wh}
                                 {@const enchant = itemEnchant(item)}
@@ -315,12 +288,14 @@
                                             {enchant.text}
                                         </p>
                                     {/if}
-                                    <p
-                                        class="mb-0 text-[10px]"
-                                        style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
-                                    >
-                                        {item.level?.value ?? '—'}
-                                    </p>
+                                    {#if edition.features.itemLevel}
+                                        <p
+                                            class="mb-0 text-[10px]"
+                                            style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
+                                        >
+                                            {item.level?.value ?? '—'}
+                                        </p>
+                                    {/if}
                                 </div>
                             {:else}
                                 <div class="flex-1"></div>

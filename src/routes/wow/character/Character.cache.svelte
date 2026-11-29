@@ -1,17 +1,18 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-import type { WowEnrichedMember, WowCharData, WowSectionCache } from '$lib/types/wow';
+    import { formatRealmSlug } from '$lib/wow/characters';
+    import type { WowEnrichedMember, WowCharData, WowSectionCache } from '$lib/types/wow';
 
     let {
         charData,
         member,
     }: {
-        charData: WowCharData;
+        charData: WowCharData | null;
         member: WowEnrichedMember | null;
     } = $props();
 
     const LABELS: Record<string, string> = {
-        profile: 'Profile', equipment: 'Equipment', media: 'Media',
+        profile: 'Profile', specializations: 'Specs', equipment: 'Equipment', media: 'Media',
         mounts: 'Mounts', pets: 'Pets', toys: 'Toys',
         decor: 'Decor', achievements: 'Achievements',
     };
@@ -21,12 +22,7 @@ import type { WowEnrichedMember, WowCharData, WowSectionCache } from '$lib/types
     let error = $state('');
 
     const realmName = $derived(
-        member?.character?.realm?.name ??
-        charData?.meta?.realm
-            ?.split('-')
-            .map((p: string) => p.charAt(0).toUpperCase() + p.slice(1))
-            .join(' ') ??
-        '—'
+        member?.character?.realm?.name ?? (formatRealmSlug(charData?.meta?.realm) || '—')
     );
 
     onMount(async () => {

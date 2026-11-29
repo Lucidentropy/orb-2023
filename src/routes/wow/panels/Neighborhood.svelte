@@ -4,7 +4,7 @@
 		wowNeighborhoodHouses,
 		wowNeighborhoodFlightPoints,
 		wowNeighborhoodVendors
-	} from "$lib/client/wowData";
+	} from '$lib/data/wow/neighborhood';
 	import type { WowNeighborhoodPlot } from '$lib/types/wow';
 
 	let { 

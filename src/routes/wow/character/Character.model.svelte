@@ -42,17 +42,22 @@
     let {
         realm,
         name,
-        fallbackUrl = null
+        npcDisplayId,
+        fallbackUrl = null,
+        ready = $bindable(false)
     }: {
         realm?: string;
         name?: string;
+        /** Shows an NPC in place of a character. */
+        npcDisplayId?: number;
         fallbackUrl?: string | null;
+        ready?: boolean;
     } = $props();
 
     const LOAD_TIMEOUT = 30000;
+    const NPC_MODEL_TYPE = 8;
 
     let container: HTMLDivElement;
-    let ready = $state(false);
 
     async function getJson(url: string, signal: AbortSignal) {
         const res = await fetch(url, { signal });
@@ -60,9 +65,39 @@
         return res.json();
     }
 
+    async function characterOptions(query: string, signal: AbortSignal) {
+        const [model] = await Promise.all([
+            getJson(`/api/wow/character/model?${query}`, signal),
+            loadViewer()
+        ]);
+
+        // The viewer's id for a race and gender pair. Alliance (25) and Horde (26)
+        // Pandaren share the neutral race's model files.
+        const race = model.race === 25 || model.race === 26 ? 24 : model.race;
+        const modelId = race * 2 - 1 + model.gender;
+
+        // Blizzard also lists options for other forms and mounts; keep this body's only.
+        const meta = await getJson(`${CONTENT_PATH}meta/charactercustomization/${modelId}.json`, signal);
+        const known = new Set((meta.data ?? meta).Options.map((o: { Id: number }) => o.Id));
+
+        return {
+            models: { id: modelId, type: 16 },
+            charCustomization: {
+                options: model.customizations.filter((c: { optionId: number }) => known.has(c.optionId))
+            },
+            items: model.items
+        };
+    }
+
+    async function npcOptions(id: number) {
+        await loadViewer();
+        return { models: { id, type: NPC_MODEL_TYPE } };
+    }
+
     $effect(() => {
-        if (!realm || !name) return;
-        const query = `realm=${encodeURIComponent(realm)}&name=${encodeURIComponent(name)}`;
+        const npc = npcDisplayId;
+        if (!npc && (!realm || !name)) return;
+        const query = `realm=${encodeURIComponent(realm ?? '')}&name=${encodeURIComponent(name ?? '')}`;
 
         const ctrl = new AbortController();
         const host = document.createElement('div');
@@ -84,19 +119,7 @@
         (async () => {
             if (!document.createElement('canvas').getContext('webgl')) return;
 
-            const [model] = await Promise.all([
-                getJson(`/api/wow/character/model?${query}`, ctrl.signal),
-                loadViewer()
-            ]);
-
-            // The viewer's id for a race and gender pair. Alliance (25) and Horde (26)
-            // Pandaren share the neutral race's model files.
-            const race = model.race === 25 || model.race === 26 ? 24 : model.race;
-            const modelId = race * 2 - 1 + model.gender;
-
-            // Blizzard also lists options for other forms and mounts; keep this body's only.
-            const meta = await getJson(`${CONTENT_PATH}meta/charactercustomization/${modelId}.json`, ctrl.signal);
-            const known = new Set((meta.data ?? meta).Options.map((o: { Id: number }) => o.Id));
+            const options = await (npc ? npcOptions(npc) : characterOptions(query, ctrl.signal));
 
             const { clientWidth: width, clientHeight: height } = container;
             if (ctrl.signal.aborted || !width || !height) return;
@@ -111,11 +134,7 @@
                 container: (window as any).jQuery(host),
                 aspect: width / height,
                 hd: true,
-                models: { id: modelId, type: 16 },
-                charCustomization: {
-                    options: model.customizations.filter((c: { optionId: number }) => known.has(c.optionId))
-                },
-                items: model.items
+                ...options
             });
             if (ctrl.signal.aborted) return cleanup();
 

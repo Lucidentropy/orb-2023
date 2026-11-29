@@ -98,6 +98,106 @@ export async function deleteCached(service: string, keyParts: string[]): Promise
     }
 }
 
+// WoW data, stored in wow_cache.
+
+export interface WowCacheEntry<T> {
+    data: T;
+    fetchedAt: Date;
+    ttlMs: number;
+}
+
+// Keeps accented letters, so that names like "Zoë" and "Zoé" don't share a key.
+function wowKey(keyParts: string[]): string {
+    return `wow:${keyParts.map(v => v.toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-')).join('-')}`;
+}
+
+/** The stored entry however old it is, or null if there is none. */
+export async function wowCacheEntry<T>(keyParts: string[]): Promise<WowCacheEntry<T> | null> {
+    try {
+        const rows = await sql<{ data: T; fetched_at: Date; ttl_ms: string }[]>`
+            SELECT data, fetched_at, ttl_ms FROM wow_cache WHERE key = ${wowKey(keyParts)} LIMIT 1
+        `;
+        if (!rows.length) return null;
+        const { data, fetched_at, ttl_ms } = rows[0];
+        return { data, fetchedAt: fetched_at, ttlMs: Number(ttl_ms) };
+    } catch {
+        return null;
+    }
+}
+
+export async function wowCacheSet(keyParts: string[], data: object, ttlMs: number): Promise<void> {
+    try {
+        await sql`
+            INSERT INTO wow_cache (key, data, fetched_at, ttl_ms)
+            VALUES (${wowKey(keyParts)}, ${sql.json(data as JsonValue)}, now(), ${ttlMs})
+            ON CONFLICT (key) DO UPDATE
+            SET data       = EXCLUDED.data,
+                fetched_at = EXCLUDED.fetched_at,
+                ttl_ms     = EXCLUDED.ttl_ms
+        `;
+    } catch (err) {
+        console.error('[cache] wowCacheSet failed:', err);
+    }
+}
+
+const wowInFlight = new Map<string, Promise<unknown>>();
+
+/**
+ * Returns the cached value while isFresh allows, otherwise fetches and stores a new one.
+ * A failed fetch falls back to the old value unless force is set.
+ */
+export async function wowCacheFetch<T extends object>(
+    keyParts: string[],
+    fetcher: () => Promise<T>,
+    {
+        ttlMs,
+        isFresh = (entry: WowCacheEntry<T>) => Date.now() - entry.fetchedAt.getTime() <= entry.ttlMs,
+        force = false
+    }: { ttlMs: number; isFresh?: (entry: WowCacheEntry<T>) => boolean; force?: boolean }
+): Promise<T> {
+    const entry = await wowCacheEntry<T>(keyParts);
+    if (!force && entry && isFresh(entry)) return entry.data;
+
+    const flightKey = `${wowKey(keyParts)}:${force}`;
+    let pending = wowInFlight.get(flightKey) as Promise<T> | undefined;
+    if (!pending) {
+        pending = fetcher()
+            .then(async (data) => {
+                await wowCacheSet(keyParts, data, ttlMs);
+                return data;
+            })
+            .finally(() => wowInFlight.delete(flightKey));
+        wowInFlight.set(flightKey, pending);
+    }
+
+    try {
+        return await pending;
+    } catch (err) {
+        if (force || !entry) throw err;
+        console.error('[cache] fetch failed, serving stale data:', err);
+        return entry.data;
+    }
+}
+
+/** Age and size of several entries; null for the ones not cached. */
+export async function wowCacheInfo(keys: string[][]) {
+    const wanted = keys.map(wowKey);
+    const rows = await sql<{ key: string; fetched_at: Date; ttl_ms: string; size_bytes: number }[]>`
+        SELECT key, fetched_at, ttl_ms, pg_column_size(data) as size_bytes
+        FROM wow_cache
+        WHERE key = ANY(${wanted})
+    `;
+    const byKey = new Map(rows.map(r => [r.key, r]));
+    return wanted.map(key => {
+        const row = byKey.get(key);
+        return row
+            ? { fetchedAt: row.fetched_at, ttlMs: Number(row.ttl_ms), sizeBytes: row.size_bytes }
+            : null;
+    });
+}
+
+// Everything else, stored in json_cache.
+
 export async function cacheGet<T>(
     service: string,
     keyParts: string[],
