@@ -1,10 +1,7 @@
 // src/routes/gallery/+page.server.ts
-import postgres from 'postgres';
-import { DATABASE_URL } from '$env/static/private';
+import { sql } from '$lib/server/db';
 import { getCachedJson } from '$lib/server/cacheHandler';
 import type { PageServerLoad } from './$types';
-
-const sql = postgres(DATABASE_URL, { max: 10 });
 
 export const load: PageServerLoad = async () => {
     const [screenshots, steamData] = await Promise.all([

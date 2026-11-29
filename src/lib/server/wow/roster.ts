@@ -1,7 +1,8 @@
 // lib/server/wow/roster.ts
 // Builds the enriched guild roster for each edition and keeps one snapshot per day.
 import { WOW_EDITIONS } from '$lib/data/wow/editions';
-import { wowCacheFetch } from '$lib/server/cacheHandler';
+import { wowCacheEntry, wowCacheFetch } from '$lib/server/cacheHandler';
+import { sql } from '$lib/server/db';
 import { detectMains } from '$lib/wow/alts';
 import { characterSlug } from '$lib/wow/characters';
 import {
@@ -32,6 +33,7 @@ import type {
 const MIN_LEVEL_MAIN = 80;
 const CHARACTER_BATCH_SIZE = 10;
 const SNAPSHOT_TTL = 24 * 60 * 60 * 1000;
+const MIN_REBUILD_INTERVAL = 10 * 60 * 1000;
 
 /** Calendar date in the timezone the daily refresh follows. */
 export function dayStamp(date = new Date()): string {
@@ -96,7 +98,6 @@ async function fetchGuildBase(edition: WowEdition, bust: boolean) {
             TTL.guild,
             `${guildUrl(edition)}?${query}`,
             accessToken,
-            1,
             bust
         ),
         cachedFetch<WowRosterResponse>(
@@ -104,7 +105,6 @@ async function fetchGuildBase(edition: WowEdition, bust: boolean) {
             TTL.roster,
             `${guildUrl(edition)}/roster?${query}`,
             accessToken,
-            1,
             bust
         )
     ]);
@@ -116,8 +116,7 @@ async function fetchGuildBase(edition: WowEdition, bust: boolean) {
 async function enrichRosterMembers(
     edition: WowEdition,
     allMembers: WowRosterMember[],
-    accessToken: string,
-    bust: boolean
+    accessToken: string
 ) {
     const { features, inactiveRanks, minActiveLevel, realmSlug } = WOW_EDITIONS[edition];
 
@@ -154,9 +153,7 @@ async function enrichRosterMembers(
                 ['char', region, realm, name, id],
                 ttl,
                 `${base}/${path}?${ns}`,
-                accessToken,
-                1,
-                bust
+                accessToken
             ).catch(() => null);
         return { realm, name, section };
     }
@@ -171,7 +168,7 @@ async function enrichRosterMembers(
             const [pets, toys, profile, media, decor, houses] = await Promise.all([
                 collection('pets'),
                 collection('toys'),
-                fetchProfile(realm, name, accessToken, bust).catch(() => null),
+                fetchProfile(realm, name, accessToken).catch(() => null),
                 section<WowMediaResponse>('media', TTL.media, 'character-media'),
                 features.decor ? collection('decor') : null,
                 features.decor
@@ -224,10 +221,11 @@ async function enrichRosterMembers(
     };
 }
 
+// `bust` refetches the guild and member list; each character's data keeps its own TTL.
 async function buildRoster(edition: WowEdition, bust: boolean): Promise<WowApiResponse> {
     const { realmSlug, guildSlug } = WOW_EDITIONS[edition];
     const { accessToken, guild, members: allMembers } = await fetchGuildBase(edition, bust);
-    const { eligible, members } = await enrichRosterMembers(edition, allMembers, accessToken, bust);
+    const { eligible, members } = await enrichRosterMembers(edition, allMembers, accessToken);
 
     return {
         guild,
@@ -243,12 +241,43 @@ async function buildRoster(edition: WowEdition, bust: boolean): Promise<WowApiRe
     };
 }
 
-/** Today's roster snapshot, built on the first request of the day. `force` rebuilds it. */
-export function getDailyRoster(edition: WowEdition, force = false): Promise<WowApiResponse> {
+/** Saves the snapshot in wow_roster_daily, one row per edition per day, for long-term history. */
+async function recordHistory(edition: WowEdition, snapshot: WowApiResponse): Promise<void> {
+    try {
+        // Typed as text first: sent as jsonb, postgres.js would encode the string again.
+        await sql`
+            INSERT INTO wow_roster_daily (snapshot_date, edition, data)
+            VALUES (${dayStamp(new Date(snapshot.meta.fetchedAt))}, ${edition}, ${JSON.stringify(snapshot)}::text::jsonb)
+            ON CONFLICT (snapshot_date, edition)
+            DO UPDATE SET data = EXCLUDED.data, created_at = now()
+        `;
+    } catch (err) {
+        console.error(`[wowRoster] ${edition} history write failed:`, err);
+    }
+}
+
+/**
+ * Today's roster snapshot, built on the first request of the day. `force` rebuilds it,
+ * unless the current one is only a few minutes old and `immediate` isn't set.
+ */
+export async function getDailyRoster(
+    edition: WowEdition,
+    force = false,
+    immediate = false
+): Promise<WowApiResponse> {
     const { realmSlug, guildSlug } = WOW_EDITIONS[edition];
+    const key = ['daily-roster', region, realmSlug, guildSlug];
+    if (force && !immediate) {
+        const entry = await wowCacheEntry<WowApiResponse>(key);
+        if (entry && Date.now() - entry.fetchedAt.getTime() < MIN_REBUILD_INTERVAL) force = false;
+    }
     return wowCacheFetch(
-        ['daily-roster', region, realmSlug, guildSlug],
-        () => buildRoster(edition, force),
+        key,
+        async () => {
+            const snapshot = await buildRoster(edition, force);
+            await recordHistory(edition, snapshot);
+            return snapshot;
+        },
         {
             ttlMs: SNAPSHOT_TTL,
             isFresh: (entry) => dayStamp(entry.fetchedAt) === dayStamp(),

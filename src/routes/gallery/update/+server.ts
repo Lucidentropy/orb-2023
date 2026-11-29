@@ -1,13 +1,15 @@
 // src/routes/gallery/update/+server.ts
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import postgres from 'postgres';
-import { DATABASE_URL } from '$env/static/private';
+import { sql } from '$lib/server/db';
 
-const sql = postgres(DATABASE_URL, { max: 10 });
+const MAX_IDS = 50;
 
 export const POST: RequestHandler = async ({ request }) => {
     const { ids } = await request.json();
+    if (!Array.isArray(ids) || ids.length > MAX_IDS) {
+        return json({ error: `Send an array of up to ${MAX_IDS} ids` }, { status: 400 });
+    }
     const results = [];
 
     for (const id of ids) {

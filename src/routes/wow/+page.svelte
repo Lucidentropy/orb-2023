@@ -5,6 +5,7 @@ import { blur } from 'svelte/transition';
 import type { WowEnrichedMember, WowApiResponse } from '$lib/types/wow';
 
 import Container from '$lib/ThemeHandler.svelte';
+import { isAdmin } from '$lib/admin';
 import { characterPath, characterSlug, editionForRealm, isForeverRealm } from '$lib/wow/characters';
 
 import Roster from './panels/Roster.svelte';
@@ -46,6 +47,14 @@ let foreverRequest: Promise<void> | null = null;
 let neighborhoodData = $state<{ plots: unknown[] } | null>(null);
 let neighborhoodLoading = $state(false);
 let neighborhoodError = $state('');
+
+let admin = $state(false);
+let refreshing = $state(false);
+let refreshError = $state('');
+
+onMount(() => {
+	admin = isAdmin();
+});
 
 onMount(() => {
 	const handler = (e: PromiseRejectionEvent) => { e.preventDefault(); };
@@ -240,6 +249,23 @@ async function refreshRoster() {
 	if (!response.ok || data?.error) throw new Error(data?.message || 'Refresh failed');
 	wowData = data;
 }
+
+async function refreshAll() {
+	refreshing = true;
+	refreshError = '';
+	try {
+		const [retail, forever] = await Promise.all([
+			fetchGuild('/api/wow?bust=true'),
+			fetchGuild('/api/wow?edition=forever&bust=true')
+		]);
+		wowData = retail;
+		foreverData = forever;
+	} catch (err: unknown) {
+		refreshError = err instanceof Error ? err.message : 'Refresh failed';
+	} finally {
+		refreshing = false;
+	}
+}
 </script>
 
 <svelte:head>
@@ -333,6 +359,17 @@ async function refreshRoster() {
 						{panel.name}
 					</button>
 				{/each}
+				{#if admin}
+					<button
+						type="button"
+						class="btn-ghost ml-auto rounded border border-border-faint/60 bg-bg-deep/40 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-orb-highlight transition hover:border-orb-highlight/60 hover:bg-bg-deep/70 disabled:opacity-50"
+						title={refreshError || 'Rebuild the retail and Forever rosters now'}
+						disabled={refreshing}
+						onclick={refreshAll}
+					>
+						{refreshing ? 'Refreshing...' : refreshError ? 'Refresh failed' : 'Refresh'}
+					</button>
+				{/if}
 			</div>
 
 			<div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-stretch">
@@ -343,6 +380,7 @@ async function refreshRoster() {
 						>
 							{#if panelView === 'roster'}
 								<Roster
+									guild={wowData?.guild}
 									members={wowData?.roster?.members || []}
 									realm={wowData?.meta?.realm || ''}
 									onSelectMember={selectMember}
@@ -352,6 +390,7 @@ async function refreshRoster() {
 								{#if foreverData}
 									<Roster
 										edition="forever"
+										guild={foreverData.guild}
 										members={foreverData.roster?.members || []}
 										realm={foreverData.meta?.realm || ''}
 										onSelectMember={selectMember}

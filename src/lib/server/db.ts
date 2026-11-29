@@ -1,0 +1,7 @@
+import postgres from 'postgres';
+import { DATABASE_URL } from '$env/static/private';
+
+// One pool for the whole server, kept on globalThis so dev reloads don't open new ones.
+const store = globalThis as typeof globalThis & { orbSql?: postgres.Sql };
+
+export const sql = (store.orbSql ??= postgres(DATABASE_URL, { max: 10 }));

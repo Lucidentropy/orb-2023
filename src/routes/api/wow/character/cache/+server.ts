@@ -4,7 +4,7 @@ import { wowCacheInfo } from '$lib/server/cacheHandler';
 import { region } from '$lib/server/wow/blizzard';
 import { characterSlug, isForeverRealm } from '$lib/wow/characters';
 
-const SECTIONS = ['profile', 'equipment', 'media', 'mounts', 'pets', 'toys', 'decor', 'achievements'];
+const SECTIONS = ['profile', 'equipment', 'media', 'mounts', 'pets', 'toys', 'decor'];
 const FOREVER_SECTIONS = ['profile', 'specializations', 'equipment', 'media', 'mounts', 'pets', 'toys'];
 
 export const GET: RequestHandler = async ({ url }) => {
@@ -16,9 +16,13 @@ export const GET: RequestHandler = async ({ url }) => {
     }
 
     const ids = isForeverRealm(realm) ? FOREVER_SECTIONS : SECTIONS;
-    const entries = await wowCacheInfo(
-        ids.map(s => ['char', region, realm, characterSlug(name), s])
-    );
+    let entries: Awaited<ReturnType<typeof wowCacheInfo>>;
+    try {
+        entries = await wowCacheInfo(ids.map(s => ['char', region, realm, characterSlug(name), s]));
+    } catch (err) {
+        console.error('[wow cache]', err);
+        return json({ error: true, message: 'Cache unavailable' }, { status: 503 });
+    }
 
     const sections = ids.map((s, i) => {
         const entry = entries[i];

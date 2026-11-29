@@ -57,7 +57,7 @@ async function appearanceIdFor(itemId: number, modifierId: number): Promise<numb
 
         byModifier = {};
         for (const row of rows) byModifier[row[modifierCol]] = Number(row[appearanceCol]);
-        if (rows.length) await wowCacheSet(key, byModifier, STATIC_TTL);
+        await wowCacheSet(key, byModifier, STATIC_TTL);
     }
 
     return byModifier[modifierId] ?? byModifier[0] ?? null;
@@ -100,16 +100,19 @@ async function resolveItem(
     return appearance.item_display_info_id ? [slot, appearance.item_display_info_id] : null;
 }
 
+/** `bust` refetches the character's appearance; the item lookups stay cached. */
 export async function getModelData(
     realm: string,
     name: string,
-    accessToken: string
+    accessToken: string,
+    bust = false
 ): Promise<WowModelData> {
     const summary = await cachedFetch<AppearanceSummary>(
         ['char', region, realm, name, 'appearance'],
         TTL.character,
         `${charBaseUrl(realm, name)}/appearance?${profileNs()}`,
-        accessToken
+        accessToken,
+        bust
     );
 
     // The appearance summary already reports the transmogged item where there is one.

@@ -48,6 +48,16 @@ export function realmName(
 	return realm.name || wowData?.meta?.realm || 'Unknown';
 }
 
+/** "Nov 2004" from a guild's created_timestamp. */
+export function foundedDate(timestamp?: number): string {
+	if (!timestamp) return '';
+	return new Date(timestamp).toLocaleDateString('en-US', {
+		month: 'short',
+		year: 'numeric',
+		timeZone: 'America/Los_Angeles'
+	});
+}
+
 export function wowCharUrl(character: WowCharacter): string | null {
 	const realm = character?.realm?.slug;
 	const name = character?.name;

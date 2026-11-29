@@ -6,10 +6,37 @@
     let {
         charData,
         member,
+        onRefreshed,
     }: {
         charData: WowCharData | null;
         member: WowEnrichedMember | null;
+        onRefreshed?: () => void;
     } = $props();
+
+    let refreshing = $state(false);
+    let refreshError = $state('');
+
+    async function refreshCharacter() {
+        const realm = charData?.meta?.realm;
+        const name  = charData?.meta?.name;
+        if (!realm || !name) return;
+
+        refreshing = true;
+        refreshError = '';
+        try {
+            const res = await fetch(
+                `/api/wow/character/refresh?realm=${encodeURIComponent(realm)}&name=${encodeURIComponent(name)}`,
+                { method: 'POST' }
+            );
+            const data = await res.json();
+            if (!res.ok || data.error) throw new Error(data.message ?? 'Refresh failed');
+            onRefreshed?.();
+        } catch (err: unknown) {
+            refreshError = err instanceof Error ? err.message : 'Unknown error';
+        } finally {
+            refreshing = false;
+        }
+    }
 
     const LABELS: Record<string, string> = {
         profile: 'Profile', specializations: 'Specs', equipment: 'Equipment', media: 'Media',
@@ -127,4 +154,18 @@
             {/each}
         </div>
     {/if}
+
+    <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+        {#if refreshError}
+            <p class="mb-0 text-xs text-danger-muted">{refreshError}</p>
+        {/if}
+        <button
+            type="button"
+            class="btn-ghost rounded border border-border-faint/60 bg-bg-deep/40 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-orb-highlight transition hover:border-orb-highlight/60 hover:bg-bg-deep/70 disabled:opacity-50"
+            disabled={refreshing || !charData?.meta}
+            onclick={refreshCharacter}
+        >
+            {refreshing ? 'Refreshing...' : 'Refresh this character'}
+        </button>
+    </div>
 </div>

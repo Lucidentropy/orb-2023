@@ -7,16 +7,27 @@
 	import { WOW_EDITIONS } from '$lib/data/wow/editions';
 	import { altMainNames, compareAlts, groupByAccount } from '$lib/wow/alts';
 	import { isRecentlyActive, realmSuffix } from '$lib/wow/characters';
-	import { wowClassName, wowRaceName, wowClassColor, wowSpecName, wowRankIcon } from '$lib/wow/format';
-	import type { WowEdition, WowEnrichedMember } from '$lib/types/wow';
+	import {
+		factionName,
+		foundedDate,
+		realmName,
+		wowClassName,
+		wowRaceName,
+		wowClassColor,
+		wowSpecName,
+		wowRankIcon
+	} from '$lib/wow/format';
+	import type { WowEdition, WowEnrichedMember, WowGuildResponse } from '$lib/types/wow';
 
 	let {
+		guild,
 		members = [],
 		realm = '',
 		onSelectMember,
 		edition = 'retail',
 	}: {
 		edition?: WowEdition;
+		guild?: WowGuildResponse;
 		members: WowEnrichedMember[];
 		realm: string;
 		onSelectMember?: (member: WowEnrichedMember) => void;
@@ -180,8 +191,19 @@
 </script>
 
 <section class="space-y-4 h-full flex flex-col">
-	<div class="flex items-center justify-between">
-		<p class="section-label mb-0 flex-1">Roster</p>
+	<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+		<p class="section-label mb-0 min-w-32 flex-1">Roster</p>
+		{#if guild}
+			<p
+				class="mb-0 ml-auto flex flex-wrap justify-end gap-x-2 text-xs font-medium uppercase tracking-[0.16em] text-white/55"
+			>
+				<span>Founded {foundedDate(guild.created_timestamp)}</span>
+				<span class="text-orb-highlight/35">/</span>
+				<span>{factionName(guild.faction)}</span>
+				<span class="text-orb-highlight/35">/</span>
+				<span>{config.realmLabel ?? realmName(guild.realm)}</span>
+			</p>
+		{/if}
 	</div>
 
 	<div class="overflow-hidden rounded border border-border-faint/60 bg-bg-deep/20 flex-1 flex flex-col" >

@@ -1,11 +1,10 @@
 // src/routes/api/steam/screenshot/+server.ts
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import postgres from 'postgres';
-import { STEAM, DATABASE_URL } from '$env/static/private';
-import { getCachedJson, setCachedJson } from '$lib/server/cacheHandler';
+import { sql } from '$lib/server/db';
+import { STEAM } from '$env/static/private';
+import { getCachedJson, getStaleJson, setCachedJson } from '$lib/server/cacheHandler';
 
-const sql = postgres(DATABASE_URL, { max: 10 });
 const SCREENSHOT_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -52,14 +51,14 @@ export const POST: RequestHandler = async ({ request }) => {
     const app_name = detail.app_name ?? null;
     const steam_id = detail.creator ?? null;
 
-    let steam_name: string | null = null;
-    try {
-        const cached = await getCachedJson<{ members: { steamid: string; personaname: string }[] }>(
-            'steam', ['guild', 'orb'], 7 * 24 * 60 * 60 * 1000
-        );
-        const match = cached?.members?.find(m => m.steamid === String(steam_id));
-        if (match) steam_name = match.personaname;
-    } catch { /* non-critical */ }
+    // Only screenshots taken by Orb's Steam group members join the gallery.
+    const group = await getStaleJson<{ members: { steamid: string; personaname: string }[] }>(
+        'steam', ['guild', 'orb']
+    );
+    const match = group?.members?.find(m => m.steamid === String(steam_id));
+    // The row stays unfetched, which keeps it out of the gallery.
+    if (!match) return json({ error: 'Not taken by an Orb member' }, { status: 403 });
+    const steam_name = match.personaname;
 
         const file_created_at = detail.time_created
             ? new Date(detail.time_created * 1000).toISOString()

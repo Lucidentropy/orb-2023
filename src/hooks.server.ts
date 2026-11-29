@@ -1,7 +1,7 @@
 // src/hooks.server.ts
 console.log('[hooks.server.ts] loaded');
 
-import { building } from '$app/environment';
+import { building, dev } from '$app/environment';
 import type { HandleServerError, ServerInit } from '@sveltejs/kit';
 import { startWowRefreshSchedule } from '$lib/server/wow/schedule';
 
@@ -11,7 +11,9 @@ export const init: ServerInit = () => {
 
 export const handleError: HandleServerError = ({ error }) => {
     console.error('[handleError]', error);
-    const err = error as any;
+    // Stack traces show server paths and code, so visitors only get them in development.
+    if (!dev) return { message: 'Internal error' };
+    const err = error as Error | undefined;
     return {
         message: err?.message ?? 'Unknown error',
         stack: err?.stack ?? 'no stack',

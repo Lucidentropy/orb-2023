@@ -1,8 +1,5 @@
 // lib/server/cacheHandler.ts
-import postgres from 'postgres';
-import { DATABASE_URL } from '$env/static/private';
-
-const sql = postgres(DATABASE_URL, { max: 10 });
+import { sql } from '$lib/server/db';
 
 function buildKey(service: string, keyParts: string[]): string {
     const safe = (v: string) => v.toLowerCase().replace(/[^a-z0-9-_]/g, '-');
@@ -75,6 +72,11 @@ export async function setCachedJson<T extends JsonValue>(
     }
 }
 
+/** A LIKE pattern for keys starting with prefix, with "_" and "%" taken literally. */
+function likePrefix(prefix: string): string {
+    return prefix.replace(/[\\%_]/g, '\\$&') + '%';
+}
+
 export function cacheKeyFilename(keyParts: string[]): string {
     return `${keyParts.map(v => v.toLowerCase().replace(/[^a-z0-9-_]/g, '-')).join('-')}.json`;
 }
@@ -83,7 +85,7 @@ export async function deleteCachedByPrefix(service: string, prefix: string[]): P
     try {
         const safe = (v: string) => v.toLowerCase().replace(/[^a-z0-9-_]/g, '-');
         const keyPrefix = `${safe(service)}:${prefix.map(safe).join('-')}`;
-        await sql`DELETE FROM wow_cache WHERE key LIKE ${keyPrefix + '%'}`;
+        await sql`DELETE FROM wow_cache WHERE key LIKE ${likePrefix(keyPrefix)}`;
     } catch (err) {
         console.error('[cache] deleteCachedByPrefix failed:', err);
     }
@@ -106,9 +108,10 @@ export interface WowCacheEntry<T> {
     ttlMs: number;
 }
 
-// Keeps accented letters, so that names like "Zoë" and "Zoé" don't share a key.
+// Keeps accented letters, so that names like "Zoë" and "Zoé" don't share a key. Parts are
+// joined with ":", which never appears inside one, so "area-52" + "x" can't meet "area" + "52-x".
 function wowKey(keyParts: string[]): string {
-    return `wow:${keyParts.map(v => v.toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-')).join('-')}`;
+    return `wow:${keyParts.map(v => v.toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-')).join(':')}`;
 }
 
 /** The stored entry however old it is, or null if there is none. */
@@ -158,7 +161,7 @@ export async function wowCacheFetch<T extends object>(
     const entry = await wowCacheEntry<T>(keyParts);
     if (!force && entry && isFresh(entry)) return entry.data;
 
-    const flightKey = `${wowKey(keyParts)}:${force}`;
+    const flightKey = wowKey(keyParts);
     let pending = wowInFlight.get(flightKey) as Promise<T> | undefined;
     if (!pending) {
         pending = fetcher()
@@ -268,7 +271,7 @@ export async function cacheDelete(service: string, keyParts: string[]): Promise<
 export async function cacheDeleteByPrefix(service: string, prefix: string[]): Promise<void> {
     try {
         const keyPrefix = buildKey(service, prefix);
-        await sql`DELETE FROM json_cache WHERE key LIKE ${keyPrefix + '%'}`;
+        await sql`DELETE FROM json_cache WHERE key LIKE ${likePrefix(keyPrefix)}`;
     } catch (err) {
         console.error('[cache] cacheDeleteByPrefix failed:', err);
     }

@@ -46,6 +46,7 @@ export const WOW_EDITIONS: Record<WowEdition, WowEditionConfig> = {
 		minActiveLevel: 1,
 		// Blizzard has no profile, so no login date, for many low level characters.
 		showUnknownLogins: true,
+		realmLabel: 'PvE',
 		features: {
 			itemLevel: false,
 			achievementPoints: false,

@@ -1,9 +1,6 @@
 // src/routes/gallery/viewer/+page.server.ts
-import postgres from 'postgres';
-import { DATABASE_URL } from '$env/static/private';
+import { sql } from '$lib/server/db';
 import type { PageServerLoad } from './$types';
-
-const sql = postgres(DATABASE_URL, { max: 10 });
 
 type ScreenshotRow = {
     steam_file_id: string;

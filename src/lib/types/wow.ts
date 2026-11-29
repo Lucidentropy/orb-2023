@@ -15,6 +15,8 @@ export interface WowEditionConfig {
     minActiveLevel: number;
     /** Whether members with no known last login still count as active. */
     showUnknownLogins: boolean;
+    /** Shown where the realm name would be, for editions without realms. */
+    realmLabel?: string;
     features: {
         itemLevel: boolean;
         achievementPoints: boolean;

@@ -1,9 +1,6 @@
 // src/routes/gallery/download/+server.ts
-import postgres from 'postgres';
-import { DATABASE_URL } from '$env/static/private';
+import { sql } from '$lib/server/db';
 import type { RequestHandler } from './$types';
-
-const sql = postgres(DATABASE_URL, { max: 10 });
 
 type ScreenshotRow = {
     steam_file_id: string;
@@ -33,8 +30,8 @@ function extensionFromContentType(contentType: string | null): string {
 export const GET: RequestHandler = async ({ url, fetch }) => {
     const id = url.searchParams.get('id');
 
-    if (!id) {
-        return new Response('Missing image id', { status: 400 });
+    if (!id || !/^\d+$/.test(id)) {
+        return new Response('Missing or invalid image id', { status: 400 });
     }
 
     const rows = await sql<ScreenshotRow[]>`

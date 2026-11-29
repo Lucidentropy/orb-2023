@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { max_level } from '$lib/data/wow/editions';
-	import { factionName, realmName } from '$lib/wow/format';
 	import { guildHeaderStats } from '$lib/wow/stats';
 	import type { WowApiResponse } from '$lib/types/wow';
 
@@ -80,16 +79,6 @@
 				>
 					{data.guild?.name || 'Orb'}
 				</h2>
-			</div>
-
-			<div
-				class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm font-medium uppercase tracking-[0.16em] text-white/55 lg:justify-start"
-			>
-				<span>Founded Nov 2004</span>
-				<span class="text-orb-highlight/35">/</span>
-				<span>{factionName(data.guild?.faction)}</span>
-				<span class="text-orb-highlight/35">/</span>
-				<span>{realmName(data.guild?.realm)}</span>
 			</div>
 		</div>
 		<div

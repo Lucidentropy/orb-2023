@@ -1,9 +1,6 @@
 // src/routes/gallery/update/+page.server.ts
-import postgres from 'postgres';
-import { DATABASE_URL } from '$env/static/private';
+import { sql } from '$lib/server/db';
 import type { PageServerLoad } from './$types';
-
-const sql = postgres(DATABASE_URL, { max: 10 });
 
 export const load: PageServerLoad = async () => {
     const rows = await sql`

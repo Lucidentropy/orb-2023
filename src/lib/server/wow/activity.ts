@@ -1,14 +1,14 @@
 // lib/server/wow/activity.ts
-import postgres from 'postgres';
-import { DATABASE_URL } from '$env/static/private';
+import { sql } from '$lib/server/db';
+import { wowCacheEntry } from '$lib/server/cacheHandler';
 import { WOW_EDITIONS } from '$lib/data/wow/editions';
 import { activityTimestamp } from '$lib/wow/activity';
 import { region, TTL, getAccessToken, cachedFetch, guildUrl, apiQuery } from './blizzard';
 import type { WowActivityItem, WowActivityResponse } from '$lib/types/wow';
 
-const sql = postgres(DATABASE_URL, { max: 10 });
-
 const { realmSlug, guildSlug } = WOW_EDITIONS.retail;
+
+const MIN_BUST_AGE = 60 * 1000;
 
 function eventKey(item: WowActivityItem): string {
     const ts = activityTimestamp(item) ?? 0;
@@ -34,18 +34,25 @@ function eventKey(item: WowActivityItem): string {
 }
 
 async function persistActivity(activities: WowActivityItem[]): Promise<void> {
-    for (const item of activities) {
-        if (!item || typeof item !== 'object') continue;
+    const items = activities.filter((item) => item && typeof item === 'object');
+    if (!items.length) return;
+    const timestamp = (item: WowActivityItem) => {
         const ts = activityTimestamp(item);
-        try {
-            await sql`
-                INSERT INTO wow_activity (event_key, event_ts, data)
-                VALUES (${eventKey(item)}, ${ts ? new Date(ts) : null}, ${sql.json(item)})
-                ON CONFLICT (event_key) DO NOTHING
-            `;
-        } catch (err) {
-            console.error('[wowActivity] insert failed:', err);
-        }
+        return ts ? new Date(ts).toISOString() : null;
+    };
+    try {
+        // Typed as text first: sent as jsonb, postgres.js would encode each string again.
+        await sql`
+            INSERT INTO wow_activity (event_key, event_ts, data)
+            SELECT * FROM unnest(
+                ${items.map(eventKey)}::text[],
+                ${items.map(timestamp)}::timestamptz[],
+                ${items.map((item) => JSON.stringify(item))}::text[]::jsonb[]
+            )
+            ON CONFLICT (event_key) DO NOTHING
+        `;
+    } catch (err) {
+        console.error('[wowActivity] insert failed:', err);
     }
 }
 
@@ -63,14 +70,21 @@ export async function getStoredActivity(limit = 200): Promise<WowActivityItem[]>
     }
 }
 
+/** Stored guild news, after saving Blizzard's latest feed if the cached copy has expired. */
 export async function refreshAndGetActivity(bust = false): Promise<WowActivityItem[]> {
     try {
+        const key = ['activity', region, realmSlug, guildSlug];
+        const entry = await wowCacheEntry(key);
+        const age = entry ? Date.now() - entry.fetchedAt.getTime() : Infinity;
+        // A fresh feed has already been saved, so there is nothing new to insert.
+        if (age <= TTL.activity && !(bust && age >= MIN_BUST_AGE)) return getStoredActivity();
+
         const accessToken = await getAccessToken();
         const data = await cachedFetch<WowActivityResponse>(
-            ['activity', region, realmSlug, guildSlug],
+            key,
             TTL.activity,
             `${guildUrl('retail')}/activity?${apiQuery('profile')}`,
-            accessToken, 1, bust
+            accessToken, true
         );
         await persistActivity((data?.activities ?? []) as WowActivityItem[]);
     } catch (err) {

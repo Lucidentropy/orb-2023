@@ -71,14 +71,13 @@ export async function fetchProfile<T extends object = WowCharacter>(
 	const forever = isForeverRealm(realm);
 
 	const [profile, specializations] = await Promise.all([
-		cachedFetch<T>([...key, 'profile'], TTL.character, `${base}?${ns}`, accessToken, 1, bust),
+		cachedFetch<T>([...key, 'profile'], TTL.character, `${base}?${ns}`, accessToken, bust),
 		forever
 			? cachedFetch<WowSpecializationsResponse>(
 					[...key, 'specializations'],
 					TTL.character,
 					`${base}/specializations?${ns}`,
 					accessToken,
-					1,
 					bust
 				).catch(() => null)
 			: null
@@ -87,8 +86,11 @@ export async function fetchProfile<T extends object = WowCharacter>(
 	return forever ? { ...profile, active_spec: activeSpec(specializations) } : profile;
 }
 
-/** Everything the character panel shows. Throws if the profile can't be loaded. */
-export async function getCharacterDetails(realm: string, name: string) {
+/**
+ * Everything the character panel shows. Throws if the profile can't be loaded.
+ * `bust` refetches the character's own data; item icons stay cached.
+ */
+export async function getCharacterDetails(realm: string, name: string, bust = false) {
 	const edition = editionForRealm(realm);
 	const accessToken = await getAccessToken();
 	const base = charBaseUrl(realm, name);
@@ -96,12 +98,12 @@ export async function getCharacterDetails(realm: string, name: string) {
 	const key = ['char', region, realm, name];
 
 	const section = <T extends object>(id: string, ttl: number, path: string) =>
-		cachedFetch<T>([...key, id], ttl, `${base}/${path}?${ns}`, accessToken).catch(() => null);
+		cachedFetch<T>([...key, id], ttl, `${base}/${path}?${ns}`, accessToken, bust).catch(() => null);
 	const collection = (id: string) =>
 		section<WowCollectionResponse>(id, TTL.collections, `collections/${id}`);
 
 	const [profile, media, equipment, mounts, pets, toys, decor] = await Promise.all([
-		fetchProfile(realm, name, accessToken),
+		fetchProfile(realm, name, accessToken, bust),
 		section<WowMediaResponse>('media', TTL.media, 'character-media'),
 		section<WowEquipmentResponse>('equipment', TTL.character, 'equipment'),
 		collection('mounts'),

@@ -1,0 +1,32 @@
+import { json } from '@sveltejs/kit';
+import { dev } from '$app/environment';
+import type { RequestHandler } from './$types';
+import { getAccessToken } from '$lib/server/wow/blizzard';
+import { getCharacterDetails } from '$lib/server/wow/character';
+import { getModelData } from '$lib/server/wow/model';
+import { characterSlug, editionForRealm } from '$lib/wow/characters';
+
+/** Refetches one character from Blizzard. Only the local dev server allows it. */
+export const POST: RequestHandler = async ({ url }) => {
+	if (!dev) return json({ error: true, message: 'Not available' }, { status: 403 });
+
+	const realm = url.searchParams.get('realm')?.toLowerCase();
+	const name = url.searchParams.get('name');
+	if (!realm || !name) {
+		return json({ error: true, message: 'Missing realm or name' }, { status: 400 });
+	}
+
+	const slug = characterSlug(name);
+	try {
+		await getCharacterDetails(realm, slug, true);
+		if (editionForRealm(realm).features.model3d) {
+			await getModelData(realm, slug, await getAccessToken(), true).catch((err) =>
+				console.warn('[wow refresh] model:', err)
+			);
+		}
+		return json({ ok: true });
+	} catch (error: unknown) {
+		const message = error instanceof Error ? error.message : 'Unknown error';
+		return json({ error: true, message }, { status: message.includes('404') ? 404 : 502 });
+	}
+};

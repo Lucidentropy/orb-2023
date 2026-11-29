@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { isAdmin } from '$lib/admin';
 	import { findAlts, findMain } from '$lib/wow/alts';
 	import { armoryUrl, editionForRealm, formatRealmSlug, realmSuffix } from '$lib/wow/characters';
 	import { wowClassName, wowRaceName, wowClassColor, wowRankName, wowRankIcon } from '$lib/wow/format';
@@ -27,6 +29,9 @@
 		initialTab?: CharacterTab;
 	} = $props();
 
+	// The page only renders this panel in the browser, so this can be read once up front.
+	const admin = isAdmin();
+
 	const edition = $derived(editionForRealm(member?.character?.realm?.slug));
 	const features = $derived(edition.features);
 
@@ -35,8 +40,14 @@
 		...(features.altDetection
 			? [{ id: 'alts' as const, label: 'Alts', count: () => detectedAlts.length }]
 			: []),
-		{ id: 'cache', label: 'Cache' }
+		...(admin ? [{ id: 'cache' as const, label: 'Cache' }] : [])
 	]);
+
+	function startingTab(): CharacterTab {
+		if (initialTab === 'alts' && !features.altDetection) return 'gear';
+		if (initialTab === 'cache' && !admin) return 'gear';
+		return initialTab;
+	}
 
 	let charData = $state<WowCharacterData | null>(null);
 	let loading = $state(false);
@@ -62,8 +73,12 @@
 		loading = true;
 		error = '';
 		notFound = false;
+		// Untracked: a tab change mid-load would rerun this effect and abort the request.
 		if (memberChanged) {
-			activeTab = initialTab === 'alts' && !features.altDetection ? 'gear' : initialTab;
+			untrack(() => {
+				activeTab = startingTab();
+				if (activeTab !== initialTab) onSelectTab?.(activeTab);
+			});
 		}
 
 		const ctrl = new AbortController();
@@ -336,9 +351,9 @@
                 <CharacterAlts {detectedAlts} {onSelectMember} />
             {/if}
 
-            {#if activeTab === 'cache'}
-                <CharacterCache {charData} member={member} />
-            {/if}            
+            {#if activeTab === 'cache' && admin}
+                <CharacterCache {charData} member={member} onRefreshed={() => retryCount++} />
+            {/if}
 		{/if}
 	</div>
 </section>
