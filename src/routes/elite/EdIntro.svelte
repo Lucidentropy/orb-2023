@@ -21,8 +21,8 @@
 
 	interface Tri { x: number; y: number; up: boolean; dist: number; }
 
-	let overlay: HTMLDivElement;
-	let canvas: HTMLCanvasElement;
+	let overlay: HTMLDivElement | undefined = $state();
+	let canvas: HTMLCanvasElement | undefined = $state();
 	let visible = $state(browser ? sessionStorage.getItem(INTRO_SESSION_KEY) !== 'true' : false);
 
 	let { onDone }: { onDone?: () => void } = $props();
@@ -91,6 +91,8 @@
 			onDone?.();
 			return;
 		}
+
+		if (!canvas || !overlay) return;
 
 		sessionStorage.setItem(INTRO_SESSION_KEY, 'true');
 

@@ -169,19 +169,6 @@
 	flex-direction: column;
 }
 
-.orb-title {
-	font-family: 'Noto Sans', Arial, sans-serif;
-	font-size: clamp(2.2rem, 8vw, 5rem);
-	font-weight: 800;
-	letter-spacing: 0.25em;
-	line-height: 1;
-	color: #fff;
-	text-shadow:
-		0 0 60px rgba(102, 204, 255, 0.4),
-		0 0 120px rgba(102, 204, 255, 0.15),
-		0 2px 20px rgba(0, 0, 0, 0.9);
-}
-
 .cinema-toggle-button {
 	color: var(--orb-highlight);
 	border: 1px solid color-mix(in srgb, var(--orb-highlight) 85%, transparent);

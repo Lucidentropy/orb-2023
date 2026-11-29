@@ -263,7 +263,10 @@
                         class="h-full transition-all duration-500 cursor-pointer"
                         style="width: {r.count / total * 100}%; background: {r.color}; opacity: {selectedRole === r.role || selectedRole === null ? 1 : 0.3};"
                         title="{r.role}: {r.count}"
+                        role="button"
+                        tabindex="-1"
                         onclick={() => toggleRole(r.role)}
+                        onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleRole(r.role)}
                     ></div>
                 {/each}
             </div>

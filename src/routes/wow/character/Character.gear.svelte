@@ -153,6 +153,7 @@
                                 </a>
                                 {#if enchant}
                                     <a
+                                        href="https://www.wowhead.com/{edition.wowheadPath}spell={enchant.id}"
                                         data-wowhead="spell={enchant.id}{edition.wowheadPath ? `&domain=${edition.id}` : ''}"
                                         target="_blank"
                                         rel="noopener noreferrer"

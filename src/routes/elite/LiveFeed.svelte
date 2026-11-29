@@ -3,11 +3,8 @@
 
 	const { articles = [] }: { articles: GalNetArticle[] } = $props();
 
-	let activeArticle: GalNetArticle | null = $state(articles[0] ?? null);
-
-	$effect(() => {
-		if (!activeArticle && articles.length > 0) activeArticle = articles[0];
-	});
+	let selectedArticle: GalNetArticle | null = $state(null);
+	const activeArticle = $derived(selectedArticle ?? articles[0] ?? null);
 
 	const activeIndex = $derived(
 		activeArticle ? articles.findIndex(a => a.id === activeArticle!.id) : -1
@@ -15,10 +12,10 @@
 	const hasPrev = $derived(activeIndex > 0);
 	const hasNext = $derived(activeIndex >= 0 && activeIndex < articles.length - 1);
 
-	let scrollEl: HTMLDivElement;
+	let scrollEl: HTMLDivElement | undefined = $state();
 
-	function prev() { if (hasPrev) { activeArticle = articles[activeIndex - 1]; scrollEl?.scrollTo({ top: 0 }); } }
-	function next() { if (hasNext) { activeArticle = articles[activeIndex + 1]; scrollEl?.scrollTo({ top: 0 }); } }
+	function prev() { if (hasPrev) { selectedArticle = articles[activeIndex - 1]; scrollEl?.scrollTo({ top: 0 }); } }
+	function next() { if (hasNext) { selectedArticle = articles[activeIndex + 1]; scrollEl?.scrollTo({ top: 0 }); } }
 
 	function stripHtml(html: string) {
 		return html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
@@ -45,7 +42,7 @@
 				{#each articles as article (article.id)}
 					<button
 						class="ed-list-item {activeArticle?.id === article.id ? 'active' : ''}"
-						onclick={() => (activeArticle = article)}
+						onclick={() => (selectedArticle = article)}
 					>
 						<span class="ed-list-dot {activeArticle?.id === article.id ? 'active' : ''}"></span>
 						<div class="flex-1 min-w-0">

@@ -50,19 +50,19 @@
 
 						<div class="space-y-3">
 							<div>
-								<label class="field-label">Username</label>
-								<input class="field-input" value="orb_user" />
+								<label for="profile-username" class="field-label">Username</label>
+								<input id="profile-username" class="field-input" value="orb_user" />
 							</div>
 
 							<div>
-								<label class="field-label">Email</label>
-								<input class="field-input" value="user@orb.local" />
+								<label for="profile-email" class="field-label">Email</label>
+								<input id="profile-email" class="field-input" value="user@orb.local" />
 							</div>
 						</div>
 
 						<div class="space-y-2">
 							<h3 class="text-sm">Bio</h3>
-							<textarea class="field-input min-h-[100px]" placeholder="Tell Orb something about yourself..." />
+							<textarea class="field-input min-h-[100px]" placeholder="Tell Orb something about yourself..."></textarea>
 						</div>
 
 						<button class="btn-primary">Save Changes</button>
@@ -75,12 +75,12 @@
 						<div class="space-y-3">
 							<h3 class="text-sm">Password</h3>
 							<div>
-								<label class="field-label">New Password</label>
-								<input type="password" class="field-input" />
+								<label for="new-password" class="field-label">New Password</label>
+								<input id="new-password" type="password" class="field-input" />
 							</div>
 							<div>
-								<label class="field-label">Confirm Password</label>
-								<input type="password" class="field-input" />
+								<label for="confirm-password" class="field-label">Confirm Password</label>
+								<input id="confirm-password" type="password" class="field-input" />
 							</div>
 							<button class="btn-link">Update Password</button>
 						</div>

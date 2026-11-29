@@ -835,11 +835,6 @@
 		opacity: 1;
 	}
 
-	.filter-item.is-empty {
-		pointer-events: none;
-		opacity: 0.25;
-	}
-
 	.gallery-item {
 		background: var(--gallery-thumb-bg);
 		border-radius: var(--gallery-radius);

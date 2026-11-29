@@ -157,12 +157,4 @@
 
 		span:nth-child(2) { flex: 1; }
 	}
-
-	.footer-note {
-		font-family: var(--font-mono, monospace);
-		font-size: 0.6rem;
-		color: rgba(102, 204, 255, 0.2);
-		letter-spacing: 2px;
-		text-transform: uppercase;
-	}
 </style>
