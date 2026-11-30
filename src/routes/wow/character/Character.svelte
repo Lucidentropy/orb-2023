@@ -290,6 +290,7 @@
 								<span class="text-lg font-bold leading-none" style="color: {classCol}; text-shadow: 0 0 12px {classCol}88;">{profile.equipped_item_level}<span class="text-xs font-normal text-orb-highlight/50 ml-0.5">ilvl</span></span>
 								<span class="text-orb-highlight/20">·</span>
 							{/if}
+							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 							<span class="text-xs text-orb-highlight/40 flex items-center gap-1">{@html wowRankIcon(member?.rank, 13, edition.rankIcons)}&nbsp;{wowRankName(member?.rank, edition.rankNames)}</span>
 							{#if features.altDetection}
 							<span class="text-orb-highlight/20">·</span>

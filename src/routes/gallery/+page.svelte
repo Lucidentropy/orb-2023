@@ -1,5 +1,11 @@
+<PageMeta
+	title="Steam Screenshot Gallery"
+	description="Browse {data.totals.shots.toLocaleString()} Steam screenshots from Orb members across {games.length} games."
+/>
+
 <script lang="ts">
 	// src/routes/gallery/+page.svelte
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import Container from '$lib/ThemeHandler.svelte';
 	import SteamIcon from '$lib/components/SteamIcon.svelte';
@@ -70,20 +76,6 @@
 		return `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
 	}
 </script>
-
-<svelte:head>
-	<title>Steam Screenshot Gallery | Clan Orb</title>
-	<meta
-		name="description"
-		content="Browse {data.totals.shots.toLocaleString()} Steam screenshots from Orb members across {games.length} games."
-	/>
-	<meta property="og:title" content="Steam Screenshot Gallery | Clan Orb" />
-	<meta
-		property="og:description"
-		content="Pick a game and browse what Orb members have been up to in it."
-	/>
-	<meta property="og:type" content="website" />
-</svelte:head>
 
 <Container>
 	<orb-gallery-index-header class="mb-5 block">

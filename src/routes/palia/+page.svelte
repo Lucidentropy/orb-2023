@@ -1,5 +1,19 @@
+<PageMeta
+	title="Palia"
+	description="Clan Orb's home in Palia, the cozy free-to-play community sim. Come find us in Kilima Valley."
+/>
+<svelte:head>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+	<link
+		href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap"
+		rel="stylesheet"
+	/>
+</svelte:head>
+
 <script lang="ts">
 	// routes/palia/+page.svelte
+	import PageMeta from '$lib/components/PageMeta.svelte';
 
     import Water from './Water.svelte';
 
@@ -42,20 +56,6 @@
 {#snippet star()}
 	<svg viewBox="0 0 1664 1792" aria-hidden="true"><path d="M1664 647q0 22-26 48l-363 354 86 500q1 7 1 20 0 21-10.5 35.5t-30.5 14.5q-19 0-40-12l-449-236-449 236q-22 12-40 12-21 0-31.5-14.5t-10.5-35.5q0-6 2-20l86-500-364-354q-25-27-25-48 0-37 56-46l502-73 225-455q19-41 49-41t49 41l225 455 502 73q56 9 56 46z" /></svg>
 {/snippet}
-
-<svelte:head>
-	<title>Palia — Clan Orb</title>
-	<meta
-		name="description"
-		content="Clan Orb's home in Palia, the cozy free-to-play community sim. Come find us in Kilima Valley."
-	/>
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-	<link
-		href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap"
-		rel="stylesheet"
-	/>
-</svelte:head>
 
 <!-- <div class="palia-bg" aria-hidden="true"></div> -->
  <Water src="/images/palia/Palia_promobg1.png" />

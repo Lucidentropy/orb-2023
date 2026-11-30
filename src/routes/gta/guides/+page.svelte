@@ -1,5 +1,11 @@
+<PageMeta
+	title="GTA Online Guides"
+	description="Quick GTA Online reference: safe codes, stash locations, business payouts, phone contacts and garage space."
+/>
+
 <script lang="ts">
 	// routes/gta/guides/+page.svelte
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	const bombBayVehicles = ['Streamer216','RO-86 Alkonost','B-11 Strikeforce','Avenger','Volatol','Seabreeze','Mogul','RM-10 Bombushka','Tula','Rogue','LF-22 Starling'];
 	const boostVehicles = ['Scramjet','Oppressor Mk II','Vigilante','Rocket Voltic','Toreador'];
 	const stashCodes = ['73-27-38','24-10-81','01-23-45','72-68-83','77-79-73','28-03-98','02-12-87','28-11-97','44-23-37','05-02-91'];

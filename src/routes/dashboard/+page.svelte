@@ -1,5 +1,8 @@
+<PageMeta title="Dashboard" description="Settings and account management." noindex />
+
 <script lang="ts">
 	// routes/dashboard/+page.svelte
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 
 	let active = $state('profile');
@@ -12,10 +15,6 @@
 		{ id: 'admin', label: 'Admin' }
 	];
 </script>
-
-<svelte:head>
-	<title>Dashboard</title>
-</svelte:head>
 
 <Container>
 	<h1>

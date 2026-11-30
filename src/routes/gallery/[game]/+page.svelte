@@ -1,5 +1,8 @@
+<PageMeta title={shareTitle} description={shareDescription} image={shareImageUrl} largeImage />
+
 <script lang="ts">
 	// src/routes/gallery/[game]/+page.svelte
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto, preloadData, pushState, replaceState } from '$app/navigation';
 	import { browser } from '$app/environment';
@@ -178,7 +181,7 @@
 	});
 
 	const shareImageUrl = $derived(paged[0]?.preview_url ?? '');
-	const shareTitle = $derived(selectedGame ? `${selectedGame} Screenshots | Clan Orb` : 'Steam Image Gallery | Clan Orb');
+	const shareTitle = $derived(selectedGame ? `${selectedGame} Screenshots` : 'Steam Screenshot Gallery');
 	const shareDescription = $derived(
 		selectedGame
 			? `${filtered.length} ${selectedGame} screenshot${filtered.length === 1 ? '' : 's'} from Clan Orb.`
@@ -359,23 +362,6 @@
 		};
 	}
 </script>
-
-<svelte:head>
-	<title>{shareTitle}</title>
-	<meta name="description" content={shareDescription} />
-
-	<meta property="og:title" content={shareTitle} />
-	<meta property="og:description" content={shareDescription} />
-	<meta property="og:type" content="website" />
-
-	{#if shareImageUrl}
-		<meta property="og:image" content={shareImageUrl} />
-		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="twitter:image" content={shareImageUrl} />
-	{:else}
-		<meta name="twitter:card" content="summary" />
-	{/if}
-</svelte:head>
 
 {#snippet pagination()}
 	{#if totalPages > 1}

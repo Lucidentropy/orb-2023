@@ -1,136 +1,5 @@
-<script lang="ts">
-	import Container from '$lib/ThemeHandler.svelte';
-	import { goto } from '$app/navigation';
-	import Pogotron from '$lib/components/Pogotron.svelte';
-
-
-	type ManaType = 'white' | 'blue' | 'black' | 'red' | 'green';
-
-	const MANA_THEMES: Record<
-		ManaType,
-		{ pip: string; pipBg: string; pipBorder: string; glow: string; frame: string }
-	> = {
-		white: {
-			pip: 'W',
-			pipBg: '#f0e8c8',
-			pipBorder: '#c8b878',
-			glow: 'rgba(232,216,160,0.35)',
-			frame: '/images/cards/modernwhite.webp'
-		},
-		blue: {
-			pip: 'U',
-			pipBg: '#4080c0',
-			pipBorder: '#2060a0',
-			glow: 'rgba(64,128,192,0.35)',
-			frame: '/images/cards/modernblue.webp'
-		},
-		black: {
-			pip: 'B',
-			pipBg: '#2a1a3a',
-			pipBorder: '#6040a0',
-			glow: 'rgba(80,40,120,0.35)',
-			frame: '/images/cards/modernblack.webp'
-		},
-		red: {
-			pip: 'R',
-			pipBg: '#c04010',
-			pipBorder: '#e06020',
-			glow: 'rgba(192,64,16,0.35)',
-			frame: '/images/cards/modernred.webp'
-		},
-		green: {
-			pip: 'G',
-			pipBg: '#206020',
-			pipBorder: '#40a030',
-			glow: 'rgba(32,96,32,0.35)',
-			frame: '/images/cards/moderngreen.webp'
-		}
-	};
-
-	const GAME_CARDS = [
-		{
-			label: 'World of Warcraft',
-			href: '/wow',
-			desc: "Browse our guild roster, check activity, and see who's been putting in work.",
-			type: 'Fantasy · MMO',
-			mana: 'white' as ManaType,
-			symbol: '⚔',
-			image:'https://cdnb.artstation.com/p/assets/covers/images/029/942/443/large/matt-mocarski-matt-mocarski-80efcff5b7a3e1d36991f9d484eee12e.jpg?1599101410'
-		},
-		{
-			label: 'Warframe',
-			href: '/warframe',
-			desc: 'Live alerts, fissures, sorties and invasion status updated in real time.',
-			type: 'Sci-Fi · Action',
-			mana: 'blue' as ManaType,
-			symbol: '◈',
-			image: 'https://www-static.warframe.com/images/landing/warframe-metacard.png'
-		},
-		{
-			label: 'Tribes',
-			href: '/tribes',
-			desc: 'One of our oldest roots — ski, throw flags, go fast.',
-			type: 'Arena · FPS',
-			mana: 'black' as ManaType,
-			symbol: '⬡',
-			image: 'https://i.pinimg.com/originals/b4/17/e8/b417e8aeb2cf0d2001dddcea5e4d2030.png'
-		},
-		{
-			label: 'Elite Dangerous',
-			href: '/elite',
-			desc: 'Galnet news, faction influence tracking, and the latest from the galaxy.',
-			type: 'Space · Sim',
-			mana: 'red' as ManaType,
-			symbol: '✦',
-			image: 'https://cms-cdn.zaonce.net/2024-05/elite_key_art_refresh24_1920x1080_no_logo.jpg'
-		},
-		{
-			label: 'GTA Online',
-			href: '/gta',
-			desc: "Crew info, session coordination, and whatever chaos we're currently up to.",
-			type: 'Open World · Crime',
-			mana: 'green' as ManaType,
-			symbol: '★',
-			image: 'https://cdn.mobygames.com/covers/913791-grand-theft-auto-v-windows-front-cover.jpg'
-		}
-	];
-
-
-	type DeckState = 'stacked' | 'dealing' | 'dealt';
-
-	let deckState = $state<DeckState>('stacked');
-	let dealtCount = $state(0);
-	let tappedIndex = $state<number | null>(null);
-
-	function dealCards() {
-		if (deckState !== 'stacked') return;
-		deckState = 'dealing';
-		dealtCount = 0;
-		GAME_CARDS.forEach((_, i) => {
-			setTimeout(() => {
-				dealtCount = i + 1;
-				if (i === GAME_CARDS.length - 1) deckState = 'dealt';
-			}, i * 120);
-		});
-	}
-
-	function stackCards() {
-		deckState = 'stacked';
-		dealtCount = 0;
-		tappedIndex = null;
-	}
-
-	function tapCard(i: number, href: string) {
-		if (tappedIndex === i) return;
-		tappedIndex = i;
-		setTimeout(() => goto(href), 600);
-	}    
-</script>
-
+<PageMeta title="Misc" description="Miscellaneous stuff from around the Orb website." />
 <svelte:head>
-	<title>Orb - Misc</title>
-	<meta name="description" content="Miscellaneous stuff for the Orb Website" />
-
     <style>
 
 	.card-stage {
@@ -359,6 +228,136 @@
 
     </style>
 </svelte:head>
+
+<script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
+	import Container from '$lib/ThemeHandler.svelte';
+	import { goto } from '$app/navigation';
+	import Pogotron from '$lib/components/Pogotron.svelte';
+
+
+	type ManaType = 'white' | 'blue' | 'black' | 'red' | 'green';
+
+	const MANA_THEMES: Record<
+		ManaType,
+		{ pip: string; pipBg: string; pipBorder: string; glow: string; frame: string }
+	> = {
+		white: {
+			pip: 'W',
+			pipBg: '#f0e8c8',
+			pipBorder: '#c8b878',
+			glow: 'rgba(232,216,160,0.35)',
+			frame: '/images/cards/modernwhite.webp'
+		},
+		blue: {
+			pip: 'U',
+			pipBg: '#4080c0',
+			pipBorder: '#2060a0',
+			glow: 'rgba(64,128,192,0.35)',
+			frame: '/images/cards/modernblue.webp'
+		},
+		black: {
+			pip: 'B',
+			pipBg: '#2a1a3a',
+			pipBorder: '#6040a0',
+			glow: 'rgba(80,40,120,0.35)',
+			frame: '/images/cards/modernblack.webp'
+		},
+		red: {
+			pip: 'R',
+			pipBg: '#c04010',
+			pipBorder: '#e06020',
+			glow: 'rgba(192,64,16,0.35)',
+			frame: '/images/cards/modernred.webp'
+		},
+		green: {
+			pip: 'G',
+			pipBg: '#206020',
+			pipBorder: '#40a030',
+			glow: 'rgba(32,96,32,0.35)',
+			frame: '/images/cards/moderngreen.webp'
+		}
+	};
+
+	const GAME_CARDS = [
+		{
+			label: 'World of Warcraft',
+			href: '/wow',
+			desc: "Browse our guild roster, check activity, and see who's been putting in work.",
+			type: 'Fantasy · MMO',
+			mana: 'white' as ManaType,
+			symbol: '⚔',
+			image:'https://cdnb.artstation.com/p/assets/covers/images/029/942/443/large/matt-mocarski-matt-mocarski-80efcff5b7a3e1d36991f9d484eee12e.jpg?1599101410'
+		},
+		{
+			label: 'Warframe',
+			href: '/warframe',
+			desc: 'Live alerts, fissures, sorties and invasion status updated in real time.',
+			type: 'Sci-Fi · Action',
+			mana: 'blue' as ManaType,
+			symbol: '◈',
+			image: 'https://www-static.warframe.com/images/landing/warframe-metacard.png'
+		},
+		{
+			label: 'Tribes',
+			href: '/tribes',
+			desc: 'One of our oldest roots — ski, throw flags, go fast.',
+			type: 'Arena · FPS',
+			mana: 'black' as ManaType,
+			symbol: '⬡',
+			image: 'https://i.pinimg.com/originals/b4/17/e8/b417e8aeb2cf0d2001dddcea5e4d2030.png'
+		},
+		{
+			label: 'Elite Dangerous',
+			href: '/elite',
+			desc: 'Galnet news, faction influence tracking, and the latest from the galaxy.',
+			type: 'Space · Sim',
+			mana: 'red' as ManaType,
+			symbol: '✦',
+			image: 'https://cms-cdn.zaonce.net/2024-05/elite_key_art_refresh24_1920x1080_no_logo.jpg'
+		},
+		{
+			label: 'GTA Online',
+			href: '/gta',
+			desc: "Crew info, session coordination, and whatever chaos we're currently up to.",
+			type: 'Open World · Crime',
+			mana: 'green' as ManaType,
+			symbol: '★',
+			image: 'https://cdn.mobygames.com/covers/913791-grand-theft-auto-v-windows-front-cover.jpg'
+		}
+	];
+
+
+	type DeckState = 'stacked' | 'dealing' | 'dealt';
+
+	let deckState = $state<DeckState>('stacked');
+	let dealtCount = $state(0);
+	let tappedIndex = $state<number | null>(null);
+
+	function dealCards() {
+		if (deckState !== 'stacked') return;
+		deckState = 'dealing';
+		dealtCount = 0;
+		GAME_CARDS.forEach((_, i) => {
+			setTimeout(() => {
+				dealtCount = i + 1;
+				if (i === GAME_CARDS.length - 1) deckState = 'dealt';
+			}, i * 120);
+		});
+	}
+
+	function stackCards() {
+		deckState = 'stacked';
+		dealtCount = 0;
+		tappedIndex = null;
+	}
+
+	function tapCard(i: number, href: string) {
+		if (tappedIndex === i) return;
+		tappedIndex = i;
+		setTimeout(() => goto(href), 600);
+	}    
+</script>
 
 <Container>
     <h1>Misc</h1>

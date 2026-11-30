@@ -1,4 +1,7 @@
+<PageMeta />
+
 <script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { onMount } from 'svelte';
 	import Pogotron from '$lib/components/Pogotron.svelte';
 	import { featuredGames, otherGames } from '$lib/data/home/games';
@@ -103,14 +106,6 @@
 		document.body.classList.toggle('home-idle', idle);
 	});
 </script>
-
-<svelte:head>
-	<title>Clan Orb | Online gaming community since 2000</title>
-	<meta
-		name="description"
-		content="Orb is a multi-game online community founded in 2000. WoW guild roster, Tribes server browser, GTA Online crew info and thousands of member screenshots."
-	/>
-</svelte:head>
 
 <svelte:window onpointermove={onPointerMove} onpointerdown={onPointerDown} onkeydown={onKeyDown} />
 

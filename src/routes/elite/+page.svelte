@@ -1,4 +1,14 @@
+<PageMeta
+	title="Elite Dangerous"
+	description="Orb in Elite Dangerous: commanders, screenshots and squadron info."
+/>
+<svelte:head>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link href="https://fonts.googleapis.com/css2?family=Eurocaps&display=swap" rel="stylesheet">
+</svelte:head>
+
 <script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { gsap } from 'gsap';
 	import { tick } from 'svelte';
 	import Container from '$lib/ThemeHandler.svelte';
@@ -13,7 +23,7 @@
 
 	const { data }: { data: PageData } = $props();
 
-	let activePanel: 'galnet' | 'homebase' | 'links' = $state('galnet');
+	let activePanel: 'galnet' | 'homebase' | 'links' | 'gallery' = $state('galnet');
 	let panelWrap: HTMLDivElement;
 
 	async function switchPanel(next: 'galnet' | 'homebase' | 'links' | 'gallery') {
@@ -26,19 +36,13 @@
 		gsap.fromTo(panelWrap, { opacity: 0, scaleY: 1.02 }, { opacity: 1, scaleY: 1, duration: 0.2, ease: 'power2.out' });
 	}
 
-	const tabs: { id: 'galnet' | 'homebase' | 'links'; label: string }[] = [
+	const tabs: { id: 'galnet' | 'homebase' | 'links' | 'gallery'; label: string }[] = [
 		{ id: 'galnet',   label: 'GALNET LIVE FEED' },
 		{ id: 'homebase', label: 'ORB HOME SYSTEM'  },
 		{ id: 'links',    label: 'HELPFUL LINKS'    },
 		{ id: 'gallery', label: 'ORB SCREENSHOT GALLERY'}
 	];
 </script>
-
-<svelte:head>
-	<title>Orb - Elite:Dangerous</title>
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link href="https://fonts.googleapis.com/css2?family=Eurocaps&display=swap" rel="stylesheet">
-</svelte:head>
 
 <!-- <EdIntro /> -->
 

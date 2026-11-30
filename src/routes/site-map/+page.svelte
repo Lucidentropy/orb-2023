@@ -1,4 +1,11 @@
+<PageMeta
+	title="Site Map"
+	description="Every page route on the site, with nav and link usage."
+	noindex
+/>
+
 <script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 	import type { SiteMapNode, SiteMapStatus } from '$lib/types/siteMap';
 
@@ -23,12 +30,6 @@
 	const branch =
 		"relative before:absolute before:top-[0.85em] before:-left-4 before:w-3 before:border-t before:border-border-faint before:content-['']";
 </script>
-
-<svelte:head>
-	<title>Orb - Site Map</title>
-	<meta name="description" content="Every page route on the site, with nav and link usage." />
-	<meta name="robots" content="noindex" />
-</svelte:head>
 
 {#snippet treeNode(node: SiteMapNode, isRoot: boolean)}
 	{@const route = node.route}

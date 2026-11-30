@@ -1,3 +1,4 @@
+import { pageTitle } from '$lib/site';
 import type { SiteMapNode, SiteMapRoute, SiteMapStatus } from '$lib/types/siteMap';
 
 const routeFiles = import.meta.glob<string>('/src/routes/**/+page.{svelte,ts,server.ts}', {
@@ -53,7 +54,10 @@ export function buildSiteMap(): SiteMapRoute[] {
 		const path = dirToPath(dir);
 		const sources = files.map((f) => routeFiles[f]);
 		const svelte = files.find((f) => f.endsWith('.svelte'));
-		const title = svelte ? (routeFiles[svelte].match(/<title>([^<]*)<\/title>/)?.[1].trim() ?? null) : null;
+		const meta = svelte ? routeFiles[svelte].match(/<PageMeta\b[^>]*?\/>/)?.[0] : undefined;
+		const title = meta
+			? pageTitle(meta.match(/\btitle=(?:"([^"]*)"|(\{[^\n]*?\})\s)/)?.slice(1).find(Boolean))
+			: null;
 		const redirectTo = svelte
 			? null
 			: (sources

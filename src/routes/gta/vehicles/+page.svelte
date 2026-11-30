@@ -1,5 +1,11 @@
+<PageMeta
+	title="GTA Online Vehicles"
+	description="Searchable GTA Online vehicle reference: prices, storage, upgrade locations and removed vehicles."
+/>
+
 <script lang="ts">
 	// routes/gta/vehicles/+page.svelte
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import {
 		faCar, faParking, faBicycle, faUnlock,

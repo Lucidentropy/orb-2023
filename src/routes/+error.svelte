@@ -1,17 +1,8 @@
-<script>
-  import { page } from '$app/state';
-  const error_no = $derived(page.status);
-  const error_msg = $derived(page.error?.message);
-  $effect(() => console.error(page.error));
-</script>
-
+<PageMeta title="{error_no} {error_msg ?? 'Error'}" noindex />
 <svelte:head>
-  <title>{error_no} - {error_msg}</title>
-  <meta name="description" content="{String(error_no)}" />
   <style>
   footer { display:none !important; }
   </style>
-  
   <style lang="scss">
   // Source credit : https://codepen.io/ykadosh/pen/zYNxVKr
 
@@ -256,6 +247,14 @@
   }
   </style>
 </svelte:head>
+
+<script>
+  import PageMeta from '$lib/components/PageMeta.svelte';
+  import { page } from '$app/state';
+  const error_no = $derived(page.status);
+  const error_msg = $derived(page.error?.message);
+  $effect(() => console.error(page.error));
+</script>
 
 <main style="max-width:auto !important;">
   <div class="grid"></div>

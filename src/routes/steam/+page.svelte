@@ -1,4 +1,7 @@
+<PageMeta title="Steam Community" description="The Orb Steam community." />
+
 <script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { onMount } from 'svelte';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { steam } from 'svelte-awesome/icons';
@@ -59,11 +62,6 @@
         }
     }
 </script>
-
-<svelte:head>
-	<title>Orb - Steam Community</title>
-	<meta name="description" content="The Orb Steam community." />
-</svelte:head>
 
 <Container>
 	<h1>

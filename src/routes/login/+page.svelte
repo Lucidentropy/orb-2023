@@ -1,10 +1,9 @@
+<PageMeta title="Login" />
+
 <script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 </script>
-
-<svelte:head>
-	<title>Login — Clan Orb</title>
-</svelte:head>
 
 <Container>
 <div class="login-bg">

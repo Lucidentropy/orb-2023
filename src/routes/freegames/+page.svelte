@@ -1,12 +1,13 @@
+<PageMeta
+	title="Free Games"
+	description="Where to find free PC games: Prime Gaming, Epic Games Store, Steam and more."
+/>
+
 <script lang="ts">
     // routes/free-games/+page.svelte
+    import PageMeta from '$lib/components/PageMeta.svelte';
     import Container from '$lib/ThemeHandler.svelte';
 </script>
-
-<svelte:head>
-    <title>Free Games | Clan Orb</title>
-    <meta name="description" content="Where to find free PC games: Prime Gaming, Epic Games Store, Steam and more." />
-</svelte:head>
 
 <Container>
     <h1>

@@ -1,5 +1,8 @@
+<PageMeta title="Particle's Custom RPG Server Browser" noindex />
+
 <script lang="ts">
 	// routes/tribes/pcrpg/+page.svelte
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { onMount, untrack } from 'svelte';
 	import ServerModal from '../ServerModal.svelte';
 	import type {
@@ -20,11 +23,6 @@
 
 	onMount(() => post(server ? 'ready' : 'error'));
 </script>
-
-<svelte:head>
-	<title>Particle's Custom RPG - Server Browser</title>
-	<meta name="robots" content="noindex" />
-</svelte:head>
 
 {#if server}
 	<ServerModal bind:server embedded onClose={() => post('close')} />

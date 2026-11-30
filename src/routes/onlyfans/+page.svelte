@@ -1,4 +1,7 @@
+<PageMeta title="Only Fans" description="A page of only fans." />
+
 <script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 
 	const fans = [
@@ -15,11 +18,6 @@
 		active = (active + 1) % fans.length;
 	};
 </script>
-
-<svelte:head>
-	<title>Orb - Only Fans</title>
-	<meta name="description" content="A page of only fans." />
-</svelte:head>
 
 <Container>
 	<div class="orb-card max-w-3xl mx-auto text-center space-y-6">

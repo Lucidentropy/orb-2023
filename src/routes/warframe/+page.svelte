@@ -1,4 +1,10 @@
+<PageMeta
+	title="Warframe"
+	description="Orb in Warframe: world cycles, invasions, fissures and more."
+/>
+
 <script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 	import { onMount, onDestroy } from 'svelte';
 
@@ -128,10 +134,6 @@
 
 	const challengeOrder = (c: NightwaveChallenge) => c.isDaily ? 0 : c.isElite ? 2 : 1;
 </script>
-
-<svelte:head>
-	<title>Orb - Warframe</title>
-</svelte:head>
 
 <Container>
 	<h1>Warframe

@@ -1,9 +1,7 @@
-<svelte:head>
-	<title>Orb - Joining Orb</title>
-	<meta name="description" content="How to join our community and get in touch." />
-</svelte:head>
+<PageMeta title="Joining Orb" description="How to join our community and get in touch." />
 
 <script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 </script>
 

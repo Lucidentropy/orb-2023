@@ -1,9 +1,7 @@
-<svelte:head>
-	<title>Orb - Links</title>
-	<meta name="description" content="Links and Resources" />
-</svelte:head>
+<PageMeta title="Links" description="Links and resources from the Orb community." />
 
 <script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 
 	const sections = [

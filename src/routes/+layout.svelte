@@ -2,14 +2,18 @@
 	// src/routes/+layout.svelte
 	import '$lib/themes/ThemeSelector.css';
 	import { page } from '$app/state';
+	import { afterNavigate } from '$app/navigation';
+	import { hasPageMeta } from '$lib/components/PageMeta.svelte';
+	import { SITE_TITLE } from '$lib/site';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 	let { children } = $props();
-</script>
 
-<svelte:head>
-	<title>{page.data?.title ?? 'Clan Orb'}</title>
-</svelte:head>
+	// Svelte never resets document.title, so a page without PageMeta would keep the previous page's title.
+	afterNavigate(() => {
+		if (!hasPageMeta()) document.title = SITE_TITLE;
+	});
+</script>
 
 <!-- eslint-disable-next-line svelte/no-at-html-tags -->
 {@html `<!--

@@ -1,4 +1,7 @@
+<PageMeta title="About Orb" description="Learn about the Orb community and our origins." />
+
 <script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
     import { onMount } from 'svelte';
 
@@ -172,11 +175,6 @@
             (activeHistorySlide - 1 + shuffledSlides.length) % shuffledSlides.length;
     }    
 </script>
-
-<svelte:head>
-	<title>Orb - About Orb</title>
-	<meta name="description" content="Learn about the Orb community and our origins." />
-</svelte:head>
 
 <Container>
 	<h1>About the Orb Community

@@ -1,8 +1,32 @@
+<PageMeta
+	title={pageData.embed?.title ?? 'World of Warcraft'}
+	description={pageData.embed?.description ?? 'World of Warcraft guild page for Orb.'}
+	image={pageData.embed?.image}
+	color={pageData.embed?.color}
+	type={pageData.embed ? 'profile' : 'website'}
+/>
+<svelte:head>
+	<style>
+	@keyframes spin {
+		from { transform: rotate(0deg); }
+		to   { transform: rotate(360deg); }
+	}
+	</style>
+	<script>
+		window.whTooltips = window.whTooltips || {
+			colorLinks: true,
+			iconizeLinks: true,
+			renameLinks: false
+		};
+	</script>
+</svelte:head>
+
 <script lang="ts">
+import PageMeta from '$lib/components/PageMeta.svelte';
 import { onMount } from 'svelte';
 import { blur } from 'svelte/transition';
 
-import type { WowEnrichedMember, WowApiResponse } from '$lib/types/wow';
+import type { WowEnrichedMember, WowApiResponse, WowNeighborhoodPlot } from '$lib/types/wow';
 
 import Container from '$lib/ThemeHandler.svelte';
 import { isAdmin } from '$lib/admin';
@@ -44,7 +68,7 @@ let foreverData = $state<WowApiResponse | null>(null);
 let foreverError = $state('');
 let foreverRequest: Promise<void> | null = null;
 
-let neighborhoodData = $state<{ plots: unknown[] } | null>(null);
+let neighborhoodData = $state<{ plots: WowNeighborhoodPlot[] } | null>(null);
 let neighborhoodLoading = $state(false);
 let neighborhoodError = $state('');
 
@@ -268,38 +292,6 @@ async function refreshAll() {
 }
 </script>
 
-<svelte:head>
-	<title>Orb - World of Warcraft</title>
-	{#if pageData.embed}
-		<meta name="description" content={pageData.embed.description} />
-		<meta property="og:site_name" content="Orb - World of Warcraft" />
-		<meta property="og:type" content="profile" />
-		<meta property="og:title" content={pageData.embed.title} />
-		<meta property="og:description" content={pageData.embed.description} />
-		<!-- "summary" keeps the image as a small square beside the text -->
-		<meta name="twitter:card" content="summary" />
-		<meta name="theme-color" content={pageData.embed.color} />
-		{#if pageData.embed.image}
-			<meta property="og:image" content={pageData.embed.image} />
-		{/if}
-	{:else}
-		<meta name="description" content="World of Warcraft guild page for Orb." />
-	{/if}
-	<style>
-	@keyframes spin {
-		from { transform: rotate(0deg); }
-		to   { transform: rotate(360deg); }
-	}
-	</style>
-	<script>
-		window.whTooltips = window.whTooltips || {
-			colorLinks: true,
-			iconizeLinks: true,
-			renameLinks: false
-		};
-	</script>
-</svelte:head>
-
 <Container>
 	{#if loading}
 		<div class="space-y-8 animate-pulse">
@@ -438,7 +430,6 @@ async function refreshAll() {
 									plots={neighborhoodData?.plots || []}
 									loading={neighborhoodLoading}
 									error={neighborhoodError}
-									onBack={() => openPanel('roster')}
 								/>
 							{:else if panelView === 'guildstats'}
 								<GuildStats

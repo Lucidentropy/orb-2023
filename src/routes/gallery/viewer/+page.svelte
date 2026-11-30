@@ -1,5 +1,14 @@
+<PageMeta
+	title={pageTitle}
+	description={pageDescription}
+	image={shareImageUrl}
+	largeImage
+	type="article"
+/>
+
 <script lang="ts">
 	// src/routes/gallery/viewer/+page.svelte
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { goto } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import ScreenshotViewer from '$lib/components/gallery/ScreenshotViewer.svelte';
@@ -22,28 +31,13 @@
 
 	const author = $derived(shot?.steam_name ? ` by ${shot.steam_name}` : '');
 	const pageTitle = $derived(
-		shot ? `${shot.app_name ?? 'Steam'} Screenshot${author} | Clan Orb` : 'Screenshot | Clan Orb'
+		shot ? `${shot.app_name ?? 'Steam'} Screenshot${author}` : 'Screenshot'
 	);
 	const pageDescription = $derived(
 		`${shot?.app_name ? `${shot.app_name} screenshot` : 'Steam screenshot'}${author} from Clan Orb.`
 	);
 	const shareImageUrl = $derived(shot?.image_url ?? shot?.preview_url ?? '');
 </script>
-
-<svelte:head>
-	<title>{pageTitle}</title>
-	<meta name="description" content={pageDescription} />
-	<meta property="og:title" content={pageTitle} />
-	<meta property="og:description" content={pageDescription} />
-	<meta property="og:type" content="article" />
-	{#if shareImageUrl}
-		<meta property="og:image" content={shareImageUrl} />
-		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="twitter:image" content={shareImageUrl} />
-	{:else}
-		<meta name="twitter:card" content="summary" />
-	{/if}
-</svelte:head>
 
 {#if shot}
 	<ScreenshotViewer

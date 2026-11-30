@@ -1,4 +1,11 @@
+<PageMeta
+	title="Style Guide"
+	description="Shared components and styles used across the Orb website."
+	noindex
+/>
+
 <script lang="ts">
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 
 	let modalOpen = $state(false);

@@ -4,7 +4,7 @@ Website for Orb, a multi-game online community founded in 2000 (tag `{-o-}`).
 
 ## Audience
 
-Most visitors are players of **World of Warcraft**, **Starsiege: Tribes** or **GTA Online**. They usually arrive directly on that game's page rather than the home page, so the game pages matter most:
+Most visitors are players of **World of Warcraft**, **Starsiege: Tribes** or **GTA Online**.
 
 - **WoW (`/wow`):** guild members and other WoW players checking the guild roster, character pages (gear, alts, 3D model), guild stats and neighborhood. They know WoW terms (realms, item level, alts), so use them without explaining them.
 - **Tribes (`/tribes`):** mostly veterans of the 1998 game coming back to it, plus some newcomers. They want the live server browser, downloads and community links. Newcomers need to see clearly how to get the game running. Link to original hosts rather than rehosting files.
@@ -72,9 +72,18 @@ By default, use git only to read (`status`, `diff`, `log`, `show`, `blame`).
 Keep types, data and server logic out of components.
 
 - Wrap page content in `Container` (`$lib/ThemeHandler.svelte`).
-- Give each page a title and meta description in `<svelte:head>`.
 - New pages are linked from `navItems` in `src/routes/Nav.svelte`.
 - For cached server fetches, prefer `cacheFetch` in `src/lib/server/cacheHandler.ts`. The `getCachedJson`/`setCachedJson` functions are the older API.
+
+## Page head
+
+Everything in `<head>` must be consistent across the site, so every page handles it the same way:
+
+- Every `+page.svelte` and `+error.svelte` renders `<PageMeta>` (`$lib/components/PageMeta.svelte`). It is the only place that writes `<title>`, `description`, `robots`, `theme-color` and the Open Graph/Twitter tags (the Discord embed). Never write those tags by hand, and never put a `<title>` in a layout or shared component.
+- Pass `title` without the site name: PageMeta formats it as `Title | Clan Orb`. Leave it out only on the homepage. Always pass a `description`.
+- Embeds default to the orb image (`/images/orb-embed.png`) and the blue highlight color. Override `image`, `color` or `type` only when the page has something specific, such as a WoW character's avatar and class color. Use `largeImage` for screenshots. Pass `noindex` for admin, tool and embed-only pages.
+- Site-wide values (`SITE_NAME`, `SITE_TITLE`, the default description, image and color) live in `src/lib/site.ts`.
+- File order: `<PageMeta>` first, then a `<svelte:head>` only for page-specific extras (fonts, styles, scripts), then `<script>`, then the markup (usually `<Container>`). Keep the head at the top even when the page has snippets or other blocks.
 
 ## Stack and commands
 

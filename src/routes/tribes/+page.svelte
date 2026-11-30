@@ -1,5 +1,11 @@
+<PageMeta
+	title="Starsiege: Tribes"
+	description="Orb in Starsiege: Tribes, the original game we were founded in. Live server browser, downloads and community links."
+/>
+
 <script lang="ts">
 	// routes/tribes/+page.svelte
+	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 	import VgsMenu from './vgsMenu.svelte';
 	import Downloads from './Downloads.svelte';
@@ -10,14 +16,6 @@
 
 	let { data }: { data: TribesPageData } = $props();
 </script>
-
-<svelte:head>
-	<title>Orb - Tribes</title>
-	<meta
-		name="description"
-		content="Orb in Starseige:Tribes, the original game we were founded in."
-	/>
-</svelte:head>
 
 <Container>
 	<div class="relative">
