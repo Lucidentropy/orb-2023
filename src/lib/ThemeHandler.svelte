@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { activeTheme, activeLayout } from '$lib/stores/themeStore';
 	import type { Snippet } from 'svelte';
 
@@ -44,12 +44,12 @@
 		return val in layoutClasses;
 	}
 
-	const pageLayout = $derived($page.data?.layoutType ?? 'wide');
+	const pageLayout = $derived(page.data?.layoutType ?? 'wide');
 	const layoutType = $derived($activeLayout || pageLayout);
 	const layout = $derived(isLayoutKey(layoutType) ? layoutClasses[layoutType] : layoutClasses.wide);
-	const pageTheme = $derived($page.data?.theme ?? '');
+	const pageTheme = $derived(page.data?.theme ?? '');
 	const resolvedTheme = $derived($activeTheme || pageTheme);
-	const resetStyles = $derived($page.data?.reset ? 'all: revert;' : '');
+	const resetStyles = $derived(page.data?.reset ? 'all: revert;' : '');
 </script>
 
 <main

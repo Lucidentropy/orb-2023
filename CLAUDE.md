@@ -4,9 +4,18 @@ Website for Orb, a multi-game online community founded in 2000 (tag `{-o-}`).
 
 ## Audience
 
-- **Orb members:** rosters, gallery, game tools.
+Most visitors are players of **World of Warcraft**, **Starsiege: Tribes** or **GTA Online**. They usually arrive directly on that game's page rather than the home page, so the game pages matter most:
+
+- **WoW (`/wow`):** guild members and other WoW players checking the guild roster, character pages (gear, alts, 3D model), guild stats and neighborhood. They know WoW terms (realms, item level, alts), so use them without explaining them.
+- **Tribes (`/tribes`):** mostly veterans of the 1998 game coming back to it, plus some newcomers. They want the live server browser, downloads and community links. Newcomers need to see clearly how to get the game running. Link to original hosts rather than rehosting files.
+- **GTA Online (`/gta`):** crew members and GTA players looking for the crew roster, vehicle reference and quick-lookup guides (safe codes, locations, payouts). Keep these scannable, since people often read them mid-session on a second screen or phone.
+
+Each game page should make sense to someone who has never heard of Orb.
+
+Smaller groups:
+
+- **Orb members:** gallery, history, other game pages (Elite, Palia, Warframe).
 - **Prospective members:** learning who Orb is. Joining is referral-based, through Discord; there are no open applications.
-- **Players of a specific game:** outsiders arriving on the Tribes, WoW, Elite and other pages for the tools and info. Those pages should make sense without knowing Orb.
 - **The maintainer:** the site is also a place to tinker and show work.
 
 ## Goals
@@ -28,7 +37,10 @@ Casual, friendly, a bit of humor. Ethos: be a nice person, no politics, all skil
 
 ## Git
 
-Use git only to read (`status`, `diff`, `log`, `show`, `blame`). Never run a command that changes the repository, the working tree or a remote, including `add`, `commit`, `push`, `checkout`, `restore`, `stash`, `reset`, `merge` and `rebase`. The maintainer handles all of that.
+By default, use git only to read (`status`, `diff`, `log`, `show`, `blame`).
+
+- **Committing:** only when explicitly asked, for that request only. Stage just the files that belong to the change, using `git add <paths>` rather than `git add -A`.
+- **Everything else is off limits** unless the maintainer explicitly asks: no `push`, `checkout`, `restore`, `stash`, `reset`, `merge`, `rebase` or other commands that change the repository, the working tree or a remote.
 
 ## Comments and text
 

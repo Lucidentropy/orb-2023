@@ -2,7 +2,7 @@
 	// routes/gta/+layout.svelte
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import Container from '$lib/ThemeHandler.svelte';
 	import Rockstarlogo from './Rockstarlogo.svelte';
 
@@ -93,7 +93,7 @@
 			<nav class="gta-menu self-end" aria-label="GTA sections">
 				<div class="font-mono text-[0.72rem] font-bold tracking-[0.18em] uppercase px-3 py-1.5" style="background: rgba(240,195,0,0.92); color: #000;">CLAN ORB</div>
 				{#each navCards as card (card.href)}
-					{@const isActive = $page.url.pathname === card.href}
+					{@const isActive = page.url.pathname === card.href}
 					{#if card.available}
 						<a href={card.href} class="gta-menu-item" class:gta-menu-item--active={isActive}>
 							<span class="gta-menu-arrow">&#9654;</span>

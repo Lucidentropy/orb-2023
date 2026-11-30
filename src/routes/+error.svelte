@@ -1,8 +1,8 @@
 <script>
-  import { page } from '$app/stores';
-  const error_no = $page.status;
-  const error_msg = $page.error?.message;
-  console.error($page.error);
+  import { page } from '$app/state';
+  const error_no = $derived(page.status);
+  const error_msg = $derived(page.error?.message);
+  $effect(() => console.error(page.error));
 </script>
 
 <svelte:head>
@@ -268,9 +268,9 @@
     <span>ERROR {error_no}</span>
   </h1>
   <h2>Broken in style!</h2>
-  <p class="error_msg">{$page.error?.message}</p>
-  {#if $page.error?.stack}
-      <pre style="font-size:0.75rem; white-space:pre-wrap; text-align:left; max-width:900px; margin-top:1rem; background:#000; color:#00ff41; border:1px solid #00ff41; border-radius:4px; padding:1rem; box-shadow:0 0 10px #00ff4166; text-shadow:0 0 5px #00ff4166; font-family:monospace; opacity:0.85;">{$page.error.stack}</pre>
+  <p class="error_msg">{page.error?.message}</p>
+  {#if page.error?.stack}
+      <pre style="font-size:0.75rem; white-space:pre-wrap; text-align:left; max-width:900px; margin-top:1rem; background:#000; color:#00ff41; border:1px solid #00ff41; border-radius:4px; padding:1rem; box-shadow:0 0 10px #00ff4166; text-shadow:0 0 5px #00ff4166; font-family:monospace; opacity:0.85;">{page.error.stack}</pre>
   {/if}
   <p><a href="/">back</a></p>
 </main>
