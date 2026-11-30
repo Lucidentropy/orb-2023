@@ -48,12 +48,14 @@
 
 	type VideoEntry = MediaResolved;
 
+	let { dimmed = false, onwatch }: { dimmed?: boolean; onwatch?: () => void } = $props();
+
 	let videoEl = $state<HTMLVideoElement | null>(null);
 	let playing = $state(true);
 	let currentVideo = $state<VideoEntry | null>(null);
 	let errorCount = $state(0);
 	let videos = $state<VideoEntry[]>([]);
-	let videoIndex = 0;
+	let videoIndex = $state(0);
 	const ERROR_TOLERANCE = 10;
 
 	function shuffle<T>(arr: T[]): T[] {
@@ -200,31 +202,11 @@
     });
 </script>
 
+<div class="pogotron-root">
 <div class="pogotron">
 	<video bind:this={videoEl} muted playsinline class="video-bg" onclick={togglePlay}>
 		<track kind="captions" />
 	</video>
-
-	<div class="controls">
-		<button type="button" class="btn-icon ctrl-btn" onclick={prevVideo} title="Previous">
-			<Icon data={fastBackward} />
-		</button>
-		<button type="button" class="btn-icon ctrl-btn" onclick={togglePlay} title={playing ? 'Pause' : 'Play'}>
-			<Icon data={playing ? pause : play} />
-		</button>
-		<span class="channel-label">
-			<button
-				type="button"
-				class="btn-link z-20 text-xs uppercase tracking-widest text-white/70 hover:text-white"
-				onclick={() => (drawerOpen = !drawerOpen)}
-			>
-				{currentVideo?.game}
-			</button>
-		</span>
-		<button type="button" class="btn-icon ctrl-btn" onclick={nextVideo} title="Next">
-			<Icon data={fastForward} />
-		</button>
-	</div>
 
 	{#if errorCount >= ERROR_TOLERANCE}
 		<p class="error-notice">
@@ -234,8 +216,51 @@
 	{/if}
 </div>
 
+<div class="now-playing" class:dimmed data-home-ui>
+	<div class="np-label">
+		Now playing
+		{#if filteredVideos.length}
+			&middot; Ch {String(videoIndex + 1).padStart(2, '0')}
+		{/if}
+	</div>
+	<button
+		type="button"
+		class="btn-link np-game"
+		title="Browse clips by game"
+		onclick={() => (drawerOpen = !drawerOpen)}
+	>
+		{currentVideo?.game ?? 'Tuning in…'}
+	</button>
+	<div class="np-row">
+		<button type="button" class="btn-icon ctrl-btn" onclick={prevVideo} title="Previous clip" aria-label="Previous clip">
+			<Icon data={fastBackward} />
+		</button>
+		<button type="button" class="btn-icon ctrl-btn" onclick={togglePlay} title={playing ? 'Pause' : 'Play'} aria-label={playing ? 'Pause' : 'Play'}>
+			<Icon data={playing ? pause : play} />
+		</button>
+		<button type="button" class="btn-icon ctrl-btn" onclick={nextVideo} title="Next clip" aria-label="Next clip">
+			<Icon data={fastForward} />
+		</button>
+		<button type="button" class="btn-link np-btn np-guide" onclick={() => (drawerOpen = !drawerOpen)}>
+			Guide
+		</button>
+		{#if onwatch}
+			<button type="button" class="btn-link np-btn" title="Hide everything and just watch" onclick={onwatch}>
+				Watch
+			</button>
+		{/if}
+	</div>
+</div>
+</div>
+
 {#if drawerOpen}
-	<div class="fixed inset-x-0 bottom-0 z-30 bg-black/90 border-t border-border-faint p-4 max-h-[60vh] overflow-y-auto">
+	<div
+		style="bottom: var(--pogotron-controls-bottom, 0px)"
+		class="fixed inset-x-0 z-30 bg-black/90 border-t border-border-faint p-4 max-h-[60vh] overflow-y-auto transition-opacity duration-500"
+		class:opacity-0={dimmed}
+		class:pointer-events-none={dimmed}
+		data-home-ui
+	>
 		
 		{#if !selectedGame}
 			<!-- GAME LIST -->
@@ -336,23 +361,109 @@
         display: block;
     }
 
-	.controls {
-		display: flex;
-		align-items: center;
-		gap: 0.25rem;
-		padding: 0 0.5rem;
-		height: 32px;
-		flex-shrink: 0;
-		background: rgba(0, 0, 0, 0.5);
-		border-top: 1px solid rgba(102, 204, 255, 0.1);
-		/* opacity: 0.35; */
-		transition: opacity 0.2s;
-        position: relative; 
-        z-index: 1 
+	.pogotron-root {
+		position: relative;
+		width: 100%;
+		height: 100%;
 	}
 
-	.controls:hover {
-		opacity: 1;
+	.now-playing {
+		position: absolute;
+		right: 1.5rem;
+		bottom: calc(var(--pogotron-controls-bottom, 0px) + 1.5rem);
+		z-index: 20;
+		min-width: 15rem;
+		padding: 0.6rem 0.75rem 0.4rem;
+		background: rgba(0, 0, 0, 0.75);
+		border: 1px solid var(--orb-border-faint);
+		box-shadow: var(--orb-glow-panel);
+		transition: opacity 0.5s ease;
+	}
+
+	.now-playing.dimmed {
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.np-label {
+		font-family: var(--font-display);
+		font-size: 11px;
+		letter-spacing: 0.2em;
+		text-transform: uppercase;
+		color: var(--orb-highlight);
+	}
+
+	.np-game {
+		display: block;
+		max-width: 16rem;
+		font-family: var(--font-display);
+		font-size: 1.1rem;
+		color: #fff;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		text-align: left;
+	}
+
+	.np-row {
+		display: flex;
+		align-items: center;
+		margin-top: 0.2rem;
+		margin-left: -0.5rem;
+	}
+
+	.np-btn {
+		margin-left: 0.5rem;
+		padding: 0.15rem 0.45rem;
+		border: 1px solid var(--orb-border-faint);
+		font-family: var(--font-display);
+		font-size: 11px;
+		letter-spacing: 0.15em;
+		text-transform: uppercase;
+		color: var(--orb-link);
+	}
+
+	.np-row .ctrl-btn + .np-btn {
+		margin-left: auto;
+	}
+
+	.np-btn:hover {
+		border-color: var(--orb-border-strong);
+	}
+
+	@media (max-width: 767px) {
+		.now-playing {
+			left: 1rem;
+			right: 1rem;
+			bottom: calc(var(--pogotron-controls-bottom, 0px) + 1rem);
+			min-width: 0;
+			display: flex;
+			align-items: center;
+			gap: 0.5rem;
+			padding: 0.35rem 0.5rem;
+		}
+
+		.np-label {
+			display: none;
+		}
+
+		.np-game {
+			flex: 1;
+			min-width: 0;
+			font-size: 0.95rem;
+		}
+
+		.np-row {
+			display: contents;
+		}
+
+		.np-row .ctrl-btn {
+			order: -1;
+		}
+
+		.np-row .np-guide {
+			display: none;
+		}
 	}
 
 	.ctrl-btn {
@@ -378,17 +489,6 @@
 	.ctrl-btn:active {
 		transform: none;
 		box-shadow: none !important;
-	}
-
-	.channel-label {
-		flex: 1;
-		text-align: center;
-		font-family: var(--font-display);
-		font-size: 0.85rem;
-		color: rgba(102, 204, 255, 0.8);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 
 	.error-notice {
