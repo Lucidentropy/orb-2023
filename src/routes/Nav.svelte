@@ -12,6 +12,7 @@
 		icon?: string;
 		subItems?: NavItem[];
 		devOnly?: boolean;
+		divider?: boolean;
 	}
 
 	const navText = 'font-display text-xs font-bold uppercase tracking-widest';
@@ -86,7 +87,8 @@
 				{ text: 'Palia', url: '/palia' },
 				{ text: 'Tribes', url: '/tribes' },
 				{ text: 'WoW', url: '/wow' },
-				{ text: 'Warframe', url: '/warframe' }
+				{ text: 'Warframe', url: '/warframe' },
+				{ text: 'Free Games', url: '/freegames', divider: true }
 			]
 		},
 		// { text: 'Login', url: '/login' },
@@ -179,6 +181,9 @@
 					</button>
 				</li>
 				{#each activeItem.subItems ?? [] as subItem (subItem.url)}
+					{#if subItem.divider}
+						<li class="mx-2 h-4 w-px bg-white/20" aria-hidden="true"></li>
+					{/if}
 					<li class="relative h-full" data-sub aria-current={isActive(subItem.url) ? 'page' : undefined}>
 						<a
 							href={subItem.url}
@@ -254,7 +259,7 @@
 					</button>
 				</li>
 				{#each activeItem.subItems ?? [] as subItem (subItem.url)}
-					<li class="border-b border-white/10">
+					<li class="border-b border-white/10 {subItem.divider ? 'border-t-4 border-t-white/10' : ''}">
 						<a
 							href={subItem.url}
 							onclick={closeMobile}
