@@ -95,7 +95,8 @@
 			devOnly: true,
 			subItems: [
 				{ text: 'Style Guide', url: '/styleguide' },
-				{ text: 'Misc', url: '/misc' }
+				{ text: 'Misc', url: '/misc' },
+				{ text: 'Site Map', url: '/site-map' }
 			]
 		}
 	];
