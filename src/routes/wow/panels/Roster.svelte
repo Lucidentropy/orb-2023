@@ -411,22 +411,14 @@
 				{Math.min(safePage * rosterPageSize, sortedMembers.length)} of {sortedMembers.length}
 			</p>
 			<div class="flex flex-1 justify-center gap-6">
-				<label class="flex cursor-pointer items-center gap-3 text-xs uppercase tracking-wide text-orb-highlight/65">
+				<label class="check gap-3 text-xs uppercase tracking-wide">
 					<span>Show Inactive</span>
-					<div class="relative">
-						<input type="checkbox" class="peer sr-only" checked={showInactive} onchange={toggleInactive} />
-						<div class="h-5 w-10 rounded-full bg-border-faint/60 transition-colors peer-checked:bg-orb-highlight"></div>
-						<div class="absolute top-[2px] left-[2px] h-4 w-4 rounded-full bg-white transition-transform peer-checked:translate-x-5"></div>
-					</div>
+					<input type="checkbox" role="switch" class="switch-input" checked={showInactive} onchange={toggleInactive} />
 				</label>
 				{#if features.altDetection}
-					<label class="flex cursor-pointer items-center gap-3 text-xs uppercase tracking-wide text-orb-highlight/65">
+					<label class="check gap-3 text-xs uppercase tracking-wide">
 						<span>Group Alts</span>
-						<div class="relative">
-							<input type="checkbox" class="peer sr-only" checked={groupAlts} onchange={toggleGroupAlts} />
-							<div class="h-5 w-10 rounded-full bg-border-faint/60 transition-colors peer-checked:bg-orb-highlight"></div>
-							<div class="absolute top-[2px] left-[2px] h-4 w-4 rounded-full bg-white transition-transform peer-checked:translate-x-5"></div>
-						</div>
+						<input type="checkbox" role="switch" class="switch-input" checked={groupAlts} onchange={toggleGroupAlts} />
 					</label>
 				{/if}
 			</div>

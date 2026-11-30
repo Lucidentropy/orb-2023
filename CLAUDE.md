@@ -29,6 +29,12 @@ Smaller groups:
 
 Casual, friendly, a bit of humor. Ethos: be a nice person, no politics, all skill levels welcome, don't take it too seriously.
 
+**No advertising or marketing language.** The site isn't selling anything or trying to win anyone over, so copy should read like a friend describing something, not a pitch.
+
+- Avoid sales hooks and persuasive taglines ("Build your backlog without spending a cent"), calls to action ("Don't miss out!", "Join now!"), hype words ("ultimate", "epic", "unleash", "level up your…") and benefit-selling ("everything you need to…").
+- Headings and subtitles should say plainly what's there, such as "Free games currently being given away on Steam, Epic and GOG".
+- When unsure, leave the subtitle out rather than inventing a hook.
+
 ## How to work
 
 - **Keep diffs small.** Do what was asked. Ask before adding a dependency, refactoring nearby code or adding extra features. The one standing exception is older Svelte syntax (below).
@@ -52,8 +58,13 @@ By default, use git only to read (`status`, `diff`, `log`, `show`, `blame`).
 ## Styling
 
 - Use Tailwind 4 utilities with the theme tokens (`text-orb-highlight`, `bg-bg-deep`, `border-border-faint`, `shadow-panel`). Avoid hard-coded colors where a token exists.
-- Reuse the shared classes in `src/lib/themes/orb-default.css` (`orb-card`, `badge-*`, `alert-*`, `btn-*`, `field-*`) before writing new ones. `/styleguide` shows them.
+- `/styleguide` (`src/routes/styleguide/+page.svelte`) is the reference for every shared class and pattern, with its rules at the top. Read it before building UI, and add new shared patterns to it.
+- Reuse the shared classes in `src/lib/themes/orb-default.css` before writing new ones: `btn-*`, `tabs`/`tab`, `btn-filter`, `pager`/`pager-btn`, `check`/`check-input`/`switch-input`, `field-*`, `badge-*`, `alert-*`, `progress`, `orb-card`, `section-label`, `section-row` (two sections side by side).
+- Text colors: `text-white` for headings, `text-orb-highlight` for body, `text-orb-muted` for secondary text, `text-orb-subtle` for metadata. Don't fade `text-orb-highlight` below /70 for text or use `orb-accent` for text.
+- Controls are flat: no gradients on buttons, tabs, inputs or badges, and no corner larger than `rounded`. Badges are square tags, not pills. The `::` button marker is opt-in with `btn-marker`.
+- Give every button a `btn-*` (or `tab`, `pager-btn`) class rather than relying on the bare `<button>` look.
 - Bare elements (`h1`, `h2`, `section`, `button`, `a`, `ul`) are already styled globally. Check that before adding classes.
+- Game pages (WoW, Tribes, GTA and the rest) may match their game's look. Override the `--orb-*` variables on a wrapper first, since all token utilities and shared classes follow them, then add page-specific styles in that page's `<style>` block.
 - Use a scoped `<style>` block only for what Tailwind can't express well, such as keyframes and layered effects.
 - Layouts must work on mobile.
 

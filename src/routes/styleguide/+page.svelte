@@ -1,488 +1,378 @@
 <PageMeta
 	title="Style Guide"
-	description="Shared components and styles used across the Orb website."
+	description="Shared classes, color tokens and UI patterns used across the Orb website."
 	noindex
 />
 
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import { contrastRatio } from '$lib/client/contrast';
+	import { activeTheme, activeLayout } from '$lib/stores/themeStore';
+
+	type ToastType = 'success' | 'error' | 'info' | 'warning';
 
 	let modalOpen = $state(false);
 	let confirmOpen = $state(false);
 	let toastVisible = $state(false);
 	let toastMessage = $state('');
-	let toastType = $state<'success' | 'error' | 'info' | 'warning'>('success');
-	let checkboxChecked = $state(false);
-	let toggleOn = $state(false);
-	let radioValue = $state('option1');
+	let toastType = $state<ToastType>('success');
+	let checkA = $state(true);
+	let checkB = $state(false);
+	let switchOn = $state(true);
+	let radioValue = $state('eu');
 	let selectValue = $state('');
 	let rangeValue = $state(50);
 	let accordionOpen = $state<number | null>(null);
+	let activeTab = $state('gear');
+	let activeFilter = $state('all');
+	let page = $state(3);
 
-	function showToast(message: string, type: 'success' | 'error' | 'info' | 'warning') {
-		toastMessage = message;
-		toastType = type;
-		toastVisible = true;
-		setTimeout(() => (toastVisible = false), 3000);
+	const totalPages = 9;
+
+	const themes = [
+		{ value: '', label: 'Default' },
+		{ value: 'matrix', label: 'Matrix' },
+		{ value: 'halflife', label: 'Half-Life' },
+		{ value: 'crimson', label: 'Crimson' },
+		{ value: 'vapor', label: 'Vapor' }
+	];
+
+	const layouts = [
+		{ value: '', label: 'Page Default' },
+		{ value: 'classic', label: 'Classic' },
+		{ value: 'wide', label: 'Default' },
+		{ value: 'centeredNarrow', label: 'No-Panel Classic' },
+		{ value: 'centeredWide', label: 'No-Panel Default' },
+		{ value: 'fullWidth', label: 'No-Panel Full Width' }
+	];
+
+	const contents = [
+		['rules', 'Rules'],
+		['color', 'Color'],
+		['contrast', 'Contrast'],
+		['type', 'Type'],
+		['decoration', 'Decoration'],
+		['buttons', 'Buttons'],
+		['tabs', 'Tabs'],
+		['filters', 'Filters'],
+		['pagination', 'Pagination'],
+		['checks', 'Checkboxes'],
+		['fields', 'Fields'],
+		['badges', 'Badges'],
+		['feedback', 'Feedback'],
+		['loading', 'Loading'],
+		['cards', 'Cards'],
+		['tables', 'Tables'],
+		['accordion', 'Accordion'],
+		['empty', 'Empty state'],
+		['game-pages', 'Game pages']
+	];
+
+	const swatches = [
+		{ name: 'orb-highlight', css: '--orb-highlight', cls: 'bg-orb-highlight', use: 'Main text, active borders' },
+		{ name: 'orb-link', css: '--orb-link', cls: 'bg-orb-link', use: 'Links' },
+		{ name: 'orb-accent', css: '--orb-accent', cls: 'bg-orb-accent', use: 'Fills and active states, not text' },
+		{ name: 'orb-muted', css: 'derived', cls: 'bg-orb-muted', use: 'Secondary text, labels' },
+		{ name: 'orb-subtle', css: 'derived', cls: 'bg-orb-subtle', use: 'Metadata, hints' },
+		{ name: 'success', css: '--orb-success', cls: 'bg-success', use: 'Online, done' },
+		{ name: 'warning', css: '--orb-warning', cls: 'bg-warning', use: 'Stale, caution' },
+		{ name: 'danger', css: '--orb-danger', cls: 'bg-danger', use: 'Errors, offline' },
+		{ name: 'bg-base', css: '--orb-bg-base', cls: 'bg-bg-base', use: 'Page black' },
+		{ name: 'bg-deep', css: '--orb-bg-deep', cls: 'bg-bg-deep', use: 'Panels, sections' },
+		{ name: 'bg-mid', css: '--orb-bg-mid', cls: 'bg-bg-mid', use: 'Raised areas, h2 bar' },
+		{ name: 'bg-800', css: '--orb-bg-800', cls: 'bg-bg-800', use: 'Neutral wells' },
+		{ name: 'border-faint', css: '--orb-border-faint', cls: 'bg-bg-base border-2 border-border-faint', use: 'Default control and divider border' },
+		{ name: 'border-default', css: '--orb-border', cls: 'bg-bg-base border-2 border-border-default', use: 'Panels, hover' },
+		{ name: 'border-strong', css: '--orb-border-strong', cls: 'bg-bg-base border-2 border-border-strong', use: 'Selected, focus' }
+	];
+
+	const textSamples = [
+		{ cls: 'text-white', use: 'Headings, selected items' },
+		{ cls: 'text-orb-link', use: 'Links' },
+		{ cls: 'text-orb-highlight', use: 'Body text' },
+		{ cls: 'text-orb-muted', use: 'Secondary text, field labels' },
+		{ cls: 'text-orb-subtle', use: 'Metadata, hints, timestamps' },
+		{ cls: 'text-orb-highlight/50', use: 'Avoid for text: use orb-subtle' },
+		{ cls: 'text-orb-accent', use: 'Avoid for text' },
+		{ cls: 'text-success', use: 'Status' },
+		{ cls: 'text-warning', use: 'Status' },
+		{ cls: 'text-danger', use: 'Status, short errors' },
+		{ cls: 'text-danger-muted', use: 'Error copy' }
+	];
+
+	const contrastBgs = ['bg-bg-deep', 'bg-bg-mid', 'bg-bg-base'];
+
+	let sampleEls = $state<HTMLElement[][]>(textSamples.map(() => []));
+	let ratios = $state<number[][]>([]);
+
+	$effect(() => {
+		void $activeTheme;
+		const frame = requestAnimationFrame(() => {
+			ratios = sampleEls.map((row) =>
+				row.map((el) =>
+					el
+						? contrastRatio(
+								getComputedStyle(el).color,
+								getComputedStyle(el.parentElement ?? el).backgroundColor
+							)
+						: 0
+				)
+			);
+		});
+		return () => cancelAnimationFrame(frame);
+	});
+
+	function grade(ratio: number) {
+		if (ratio >= 7) return { label: 'AAA', cls: 'badge-success' };
+		if (ratio >= 4.5) return { label: 'AA', cls: 'badge-success' };
+		if (ratio >= 3) return { label: 'Large', cls: 'badge-warning' };
+		return { label: 'Fail', cls: 'badge-danger' };
 	}
 
-	const toastVariant: Record<string, string> = {
+	const tabs = [
+		{ id: 'gear', label: 'Gear' },
+		{ id: 'stats', label: 'Stats', count: 12 },
+		{ id: 'alts', label: 'Alts', count: 4 },
+		{ id: 'model', label: '3D Model' }
+	];
+
+	const filters = [
+		{ id: 'all', label: 'All' },
+		{ id: 'online', label: 'Online' },
+		{ id: 'recent', label: 'Recent' },
+		{ id: 'top', label: 'Top' }
+	];
+
+	const pageNumbers = $derived.by(() => {
+		const set = new Set([1, totalPages, page - 1, page, page + 1]);
+		const nums = [...set].filter((n) => n >= 1 && n <= totalPages).sort((a, b) => a - b);
+		const out: (number | '...')[] = [];
+		nums.forEach((n, i) => {
+			if (i && n - nums[i - 1] > 1) out.push('...');
+			out.push(n);
+		});
+		return out;
+	});
+
+	const toastVariant: Record<ToastType, string> = {
 		success: 'toast-success',
 		error: 'toast-error',
 		info: 'toast-info',
 		warning: 'toast-warning'
 	};
 
-	const toastIcons: Record<string, string> = {
+	const toastIcons: Record<ToastType, string> = {
 		success: '✓',
 		error: '✕',
 		info: 'ℹ',
 		warning: '⚠'
 	};
 
-	import { activeTheme, activeLayout } from '$lib/stores/themeStore';
+	function showToast(message: string, type: ToastType) {
+		toastMessage = message;
+		toastType = type;
+		toastVisible = true;
+		setTimeout(() => (toastVisible = false), 3000);
+	}
 
-    const themes = [
-        { value: '', label: 'Default' },
-        { value: 'matrix', label: 'Matrix' },
-        { value: 'halflife', label: 'Half-Life' },
-        { value: 'crimson', label: 'Crimson' },
-        { value: 'vapor', label: 'Vapor' }
-    ];
-
-    const layouts = [
-        { value: '', label: 'Page Default' },
-        { value: 'classic', label: 'Classic' },
-        { value: 'wide', label: 'Default' },
-        { value: 'centeredNarrow', label: 'No-Panel Classic' },
-        { value: 'centeredWide', label: 'No-Panel Default' },
-        { value: 'fullWidth', label: 'No-Panel Full Width' }
-    ];
+	const code = {
+		buttons: `<button class="btn-primary">Save</button>
+<button class="btn-ghost btn-sm">Edit</button>
+<button class="btn-primary btn-marker">Refresh roster</button>
+<a class="btn btn-primary" href="/tribes">Download</a>
+<button class="btn-link">Show more</button>
+<button class="btn-row">…whole row is clickable…</button>`,
+		tabs: `<div class="tabs" role="tablist">
+  {#each tabs as tab (tab.id)}
+    <button class="tab" role="tab" aria-selected={active === tab.id}
+      onclick={() => (active = tab.id)}>{tab.label}</button>
+  {/each}
+</div>`,
+		filters: `<div class="flex flex-wrap gap-1">
+  <button class="btn-filter" aria-pressed={filter === 'all'}>All</button>
+  <button class="btn-filter" aria-pressed={filter === 'online'}>Online</button>
+</div>`,
+		pagination: `<nav class="pager" aria-label="Pages">
+  <button class="pager-btn" disabled={page === 1}>←</button>
+  <button class="pager-btn" aria-current="page">3</button>
+  <span class="pager-gap">…</span>
+  <a class="pager-btn" href="?page=9">9</a>
+</nav>`,
+		checks: `<label class="check">
+  <input type="checkbox" class="check-input" bind:checked={showDlc} />
+  Include DLC
+</label>
+<label class="check">
+  <input type="radio" class="check-input" bind:group={region} value="eu" /> EU
+</label>
+<label class="check">
+  <input type="checkbox" role="switch" class="switch-input" bind:checked={on} />
+  Show offline
+</label>`,
+		fields: `<label class="field-label" for="name">Character</label>
+<input id="name" class="field-input" />
+<p class="field-hint">Name-realm, e.g. Lucid-Stormrage</p>`,
+		badges: `<span class="badge-primary">Map</span>
+<span class="badge-success">Online</span>
+<span class="badge-warning">Stale</span>
+<span class="badge-neutral">RPG</span>`,
+		decoration: `<h1>Page Title<p>Plain subtitle saying what is here</p></h1>
+<h2>Panel heading</h2>
+<p class="section-label">Section</p>
+<p class="subsection-label">Sub-section</p>`,
+		gamePage: `<div class="wow-page text-orb-highlight" style="--orb-highlight: #f8b700; --orb-border: rgba(248,183,0,.4);">
+  <!-- shared classes and token utilities follow these values -->
+</div>`
+	};
 </script>
 
+{#snippet snippet(source: string)}
+	<pre class="code-block !px-4 !py-3 text-xs">{source}</pre>
+{/snippet}
 
 <Container>
-    {#if toastVisible}
-        <div class="toast {toastVariant[toastType]}">
-            <span class="font-bold font-mono">{toastIcons[toastType]}</span>
-            <span class="text-sm">{toastMessage}</span>
-            <button onclick={() => (toastVisible = false)} class="btn-ghost ml-auto px-1 py-0 border-0">✕</button>
-        </div>
-    {/if}
-    
-    {#if modalOpen}
-        <div class="fixed inset-0 z-40 flex items-center justify-center">
-            <div class="overlay" role="presentation" onclick={() => (modalOpen = false)}></div>
-            <div class="orb-card relative z-10 w-full max-w-md">
-                <h3 class="mb-1 font-display text-xl font-bold text-white tracking-wide">Modal Title</h3>
-                <p class="mb-6 text-sm text-orb-highlight/70">This is a standard modal dialog. It can contain forms, confirmations, or detailed information.</p>
-                <div class="flex justify-end gap-3">
-                    <button class="btn-secondary" onclick={() => (modalOpen = false)}>Cancel</button>
-                    <button class="btn-primary" onclick={() => (modalOpen = false)}>Confirm</button>
-                </div>
-            </div>
-        </div>
-    {/if}
-        
-    {#if confirmOpen}
-        <div class="fixed inset-0 z-40 flex items-center justify-center">
-            <div class="overlay"></div>
-            <div class="orb-card panel-danger relative z-10 w-full max-w-sm">
-                <div class="mb-4 flex items-start gap-4">
-                    <div class="icon-well icon-well-danger">⚠</div>
-                    <div>
-                        <h3 class="font-display font-bold text-white tracking-wide">Delete item?</h3>
-                        <p class="mt-1 text-sm text-danger-muted/70">This action cannot be undone.</p>
-                    </div>
-                </div>
-                <div class="flex justify-end gap-3">
-                    <button class="btn-secondary" onclick={() => (confirmOpen = false)}>Cancel</button>
-                    <button class="btn-danger" onclick={() => { confirmOpen = false; showToast('Item deleted', 'success'); }}>Delete</button>
-                </div>
-            </div>
-        </div>
-    {/if}
-    
-	<div class="flex items-start justify-between gap-4">
-		<div>
-			<p class="font-display text-4xl font-bold tracking-widest text-white uppercase">Style Guide</p>
-			<p class="text-sm tracking-wide text-orb-highlight/60">UI component reference — Clan Orb design system</p>
+	{#if toastVisible}
+		<div class="toast {toastVariant[toastType]}">
+			<span class="font-mono font-bold">{toastIcons[toastType]}</span>
+			<span class="text-sm">{toastMessage}</span>
+			<button onclick={() => (toastVisible = false)} class="btn-link ml-auto" aria-label="Dismiss">✕</button>
 		</div>
+	{/if}
 
-        <div class="absolute top-6 right-6 z-20 flex w-full max-w-[460px] gap-4">
-            <div class="flex-1">
-                <label for="theme-select" class="field-label text-right">Theme</label>
-                <select id="theme-select" class="field-input" bind:value={$activeTheme}>
-                    {#each themes as option}
-                        <option value={option.value}>{option.label}</option>
-                    {/each}
-                </select>
-            </div>
-
-            <div class="flex-1">
-                <label for="layout-select" class="field-label text-right">Layout</label>
-                <select id="layout-select" class="field-input" bind:value={$activeLayout}>
-                    {#each layouts as option}
-                        <option value={option.value}>{option.label}</option>
-                    {/each}
-                </select>
-            </div>
-        </div>
-	</div>
-
-    <section>
-        <p class="section-label">Typography</p>
-        <div class="space-y-4">
-            <div class="space-y-2">
-                <h1>Heading 1 / Noto Sans @ text-[1.75rem]</h1>
-                <h1>Heading 1 / Noto Sans @ text-[1.75rem]<p>P tag within</p></h1>
-
-                <h2>Heading 2 / Noto Sans @ text-[1.2rem]</h2>
-                <h3>Heading 3 / Noto Sans @ text-2xl</h3>
-                <h4>Heading 4 / Noto Sans @ text-xl</h4>
-                <h5>Heading 5 / Noto Sans @ text-lg</h5>
-            </div>
-
-            <div class="space-y-2">
-                <p class="text-lg text-orb-highlight">Large body — lead paragraph or intro copy.</p>
-                <p class="text-base text-orb-highlight/80">Base body — default for most content areas.</p>
-                <p class="text-sm text-orb-highlight/60">Small — captions, helper text, metadata.</p>
-                <p class="section-label !mb-0 !pt-0">Overline / Section Label</p>
-                <code class="code-block inline-block px-3 py-1 text-xs">Monospace — ids, values, code</code>
-            </div>
-
-            <div class="space-y-2">
-                <p class="subsection-label">Link States</p>
-                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 text-sm">
-                    <a href="#default-link">Default link</a>
-                    <a href="#visited-link" class="visited:text-orb-accent">Visited link example</a>
-                    <a href="#hover-link" class="hover:text-orb-highlight/80 hover:underline">Hover link example</a>
-                    <a href="#active-link" class="active:text-orb-accent/80">Active link example</a>
-                    <a href="#subtle-link" class="text-orb-highlight/70 hover:text-orb-link underline underline-offset-2">Subtle inline link example</a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section>
-        <p class="section-label">Theme Tokens</p>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {#each [
-                { label: 'orb-highlight', bg: 'bg-orb-highlight' },
-                { label: 'orb-accent', bg: 'bg-orb-accent' },
-                { label: 'orb-link', bg: 'bg-orb-link' },
-                { label: 'bg-base', bg: 'bg-bg-base border border-border-faint' },
-                { label: 'bg-deep', bg: 'bg-bg-deep' },
-                { label: 'bg-mid', bg: 'bg-bg-mid' },
-                { label: 'border-default', bg: 'bg-bg-base border border-border-default' },
-                { label: 'border-strong', bg: 'bg-bg-base border border-border-strong' }
-            ] as swatch (swatch.label)}
-                <div class="overflow-hidden rounded border border-border-faint">
-                    <div class="h-12 {swatch.bg}"></div>
-                    <div class="bg-black/40 px-3 py-2">
-                        <p class="font-mono text-xs text-orb-highlight/60">{swatch.label}</p>
-                    </div>
-                </div>
-            {/each}
-        </div>
-    </section>
-
-	<section>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div class="space-y-6 rounded border border-border-faint p-4 bg-bg-deep/30">
-                <p class="section-label">Buttons</p>
-                <div>
-                    <p class="subsection-label">Variants</p>
-                    <div class="flex flex-wrap gap-3">
-                        <button>Default</button>
-                        <button class="btn-primary">Primary</button>
-                        <button class="btn-success">Success</button>
-                        <button class="btn-danger">Danger</button>
-                        <button class="btn-warning">Warning</button>
-                        <button class="btn-ghost">Ghost</button>
-                    </div>
-                </div>
-
-                <div>
-                    <p class="subsection-label">Sizes</p>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <button class="btn-primary px-2 py-1 text-xs">XS</button>
-                        <button class="btn-primary px-3 py-1.5 text-sm">SM</button>
-                        <button class="btn-primary">MD</button>
-                        <button class="btn-primary px-5 py-2.5 text-base">LG</button>
-                        <button class="btn-primary px-6 py-3 text-lg">XL</button>
-                    </div>
-                </div>
-
-                <div>
-                    <p class="subsection-label">States</p>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <button class="btn-primary">Default</button>
-                        <button class="btn-primary ring-2 ring-orb-highlight ring-offset-2 ring-offset-black">Focused</button>
-                        <button class="btn-primary brightness-75">Active</button>
-                        <button class="btn-primary cursor-not-allowed opacity-40" disabled>Disabled</button>
-                        <button class="btn-primary flex items-center gap-2">
-                            <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z" />
-                            </svg>
-                            Loading
-                        </button>
-                    </div>
-                </div>
-
-                <div>
-                    <p class="subsection-label">With Icons</p>
-                    <div class="flex flex-wrap gap-3">
-                        <button class="btn-primary flex items-center gap-2">
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                            </svg>
-                            Add Item
-                        </button>
-                        <button class="flex items-center gap-2">
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                            </svg>
-                            Export
-                        </button>
-                        <button class="btn-secondary flex items-center justify-center p-2 leading-none" aria-label="Delete">
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-            </div>
-            <div class="space-y-6 rounded border border-border-faint p-4 bg-bg-deep/30">
-                <p class="section-label">Modals & Dialogs</p>
-                <div class="flex flex-wrap gap-3">
-                    <button class="btn-primary" onclick={() => (modalOpen = true)}>Open Modal</button>
-                    <button class="btn-danger" onclick={() => (confirmOpen = true)}>Confirm / Destructive</button>
-                </div>
-
-                <div class="mt-4">
-                    <p class="subsection-label">Toast Notifications</p>
-                    <div class="flex flex-wrap gap-3">
-                        {#each (['success', 'error', 'info', 'warning'] as const) as type}
-                            <button onclick={() => showToast(`This is a ${type} notification`, type)} class="uppercase">{type}</button>
-                        {/each}
-                    </div>
-                </div>
-
-                <p class="section-label">Alerts & Notifications</p>
-                <div class="space-y-3">
-                    <div class="alert-info"><span class="font-mono">ℹ</span><div><p class="font-semibold">Info — Something you should know</p><p class="opacity-70">Additional context or guidance to help the user.</p></div></div>
-                    <div class="alert-success"><span class="font-mono">✓</span><div><p class="font-semibold text-success-muted">Success — Action completed</p><p class="opacity-70">Your changes have been saved successfully.</p></div></div>
-                    <div class="alert-warning"><span class="font-mono">⚠</span><div><p class="font-semibold text-warning-muted">Warning — Proceed with caution</p><p class="opacity-70">This action may have unintended side effects.</p></div></div>
-                    <div class="alert-danger"><span class="font-mono">✕</span><div><p class="font-semibold">Error — Something went wrong</p><p class="opacity-70">Please try again or contact support.</p></div></div>
-                </div>
-            </div>
-            <div class="space-y-6 rounded border border-border-faint p-4 bg-bg-deep/30">
-                <p class="section-label">Loading States</p>
-                <div class="flex flex-wrap items-start gap-10">
-                    <div class="flex flex-col items-center gap-2">
-                        <svg class="h-8 w-8 animate-spin text-orb-highlight" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                            <path class="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z" />
-                        </svg>
-                        <span class="font-mono text-xs text-orb-highlight">Spinner</span>
-                    </div>
-                    <div class="flex w-48 flex-col gap-2">
-                        <div class="h-2.5 animate-pulse rounded bg-orb-highlight/10"></div>
-                        <div class="h-2.5 w-3/4 animate-pulse rounded bg-orb-highlight/10"></div>
-                        <div class="h-2.5 w-1/2 animate-pulse rounded bg-orb-highlight/10"></div>
-                        <span class="mt-1 font-mono text-xs text-orb-highlight">Skeleton</span>
-                    </div>
-                    <div class="flex w-48 flex-col gap-2">
-                        <div class="h-1.5 w-full overflow-hidden rounded-full bg-orb-highlight/10">
-                            <div class="h-full w-2/3 animate-pulse rounded-full bg-orb-highlight/50"></div>
-                        </div>
-                        <span class="font-mono text-xs text-orb-highlight">Progress bar</span>
-                    </div>
-                </div>
-
-                <p class="section-label">Badges & Pills</p>
-                <div class="flex flex-wrap gap-3">
-                    <span class="badge-primary">Default</span>
-                    <span class="badge-success">Success</span>
-                    <span class="badge-warning">Warning</span>
-                    <span class="badge-danger">Danger</span>
-                    <span class="badge-neutral">Neutral</span>
-                    <span class="badge-success"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-success"></span>Online</span>
-                    <span class="badge-neutral"><span class="h-1.5 w-1.5 rounded-full bg-orb-highlight/30"></span>Offline</span>
-                    <span class="badge-solid-primary">ADMIN</span>
-                    <span class="badge-solid-danger">BANNED</span>
-                </div>
-
-                <p class="section-label">Dividers</p>
-                <div class="space-y-6">
-                    <hr class="border-border-faint" />
-                    <div class="flex items-center gap-4">
-                        <hr class="flex-1 border-border-faint" />
-                        <span class="font-mono text-xs uppercase tracking-widest text-orb-highlight/30">or</span>
-                        <hr class="flex-1 border-border-faint" />
-                    </div>
-                    <hr class="border-dashed border-border-faint" />
-                </div>
-            </div>
+	{#if modalOpen}
+		<div class="fixed inset-0 z-40 flex items-center justify-center p-4">
+			<div class="overlay" role="presentation" onclick={() => (modalOpen = false)}></div>
+			<div class="orb-card relative z-10 w-full max-w-md">
+				<h3 class="mb-1 text-xl">Modal title</h3>
+				<p class="body-secondary mb-6">A standard dialog for forms, confirmations or details.</p>
+				<div class="flex justify-end gap-3">
+					<button class="btn-secondary" onclick={() => (modalOpen = false)}>Cancel</button>
+					<button class="btn-primary" onclick={() => (modalOpen = false)}>Confirm</button>
+				</div>
+			</div>
 		</div>
-	</section>
+	{/if}
 
-	<section>
-		<p class="section-label">Form Elements</p>
-		<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-			<div>
-				<label class="field-label" for="sg-text">Text Input</label>
-				<input id="sg-text" type="text" placeholder="Placeholder text…" class="field-input" />
-				<p class="field-hint">Helper text below the input.</p>
+	{#if confirmOpen}
+		<div class="fixed inset-0 z-40 flex items-center justify-center p-4">
+			<div class="overlay"></div>
+			<div class="orb-card panel-danger relative z-10 w-full max-w-sm">
+				<div class="mb-4 flex items-start gap-4">
+					<div class="icon-well icon-well-danger">⚠</div>
+					<div>
+						<h3 class="text-xl">Delete item?</h3>
+						<p class="mt-1 text-sm text-danger-muted">This can't be undone.</p>
+					</div>
+				</div>
+				<div class="flex justify-end gap-3">
+					<button class="btn-secondary" onclick={() => (confirmOpen = false)}>Cancel</button>
+					<button
+						class="btn-danger"
+						onclick={() => {
+							confirmOpen = false;
+							showToast('Item deleted', 'success');
+						}}>Delete</button
+					>
+				</div>
 			</div>
+		</div>
+	{/if}
 
-			<div>
-				<label class="field-label text-danger-muted/70" for="sg-error">Error State</label>
-				<input id="sg-error" type="text" value="bad@value" class="field-input field-input-error" />
-				<p class="mt-1 text-xs text-danger">This field has a validation error.</p>
-			</div>
+	<h1>
+		Style Guide
+		<p>Shared classes, tokens and patterns used across the site</p>
+	</h1>
 
-			<div>
-				<label class="field-label opacity-40" for="sg-disabled">Disabled</label>
-				<input id="sg-disabled" type="text" value="Cannot edit this" disabled class="field-input cursor-not-allowed opacity-40" />
-			</div>
-
-			<div>
-				<label class="field-label" for="sg-select">Select</label>
-				<select id="sg-select" bind:value={selectValue} class="field-input">
-					<option value="">Choose an option…</option>
-					<option value="a">Option Alpha</option>
-					<option value="b">Option Beta</option>
-					<option value="c">Option Gamma</option>
+	<div class="mb-4 flex flex-col gap-4 rounded border border-border-faint bg-black/30 p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
+		<nav aria-label="Style guide sections" class="flex flex-wrap gap-x-4 gap-y-2 font-mono text-xs uppercase tracking-wider">
+			{#each contents as [id, label] (id)}
+				<a href="#{id}">{label}</a>
+			{/each}
+		</nav>
+		<div class="flex shrink-0 flex-wrap gap-4">
+			<div class="flex items-center gap-2">
+				<label for="theme-select" class="field-label mb-0">Theme</label>
+				<select id="theme-select" class="field-input w-36 py-1.5" bind:value={$activeTheme}>
+					{#each themes as option (option.value)}
+						<option value={option.value}>{option.label}</option>
+					{/each}
 				</select>
 			</div>
-
-			<div class="sm:col-span-2">
-				<label class="field-label" for="sg-textarea">Textarea</label>
-				<textarea id="sg-textarea" rows="3" placeholder="Enter a longer description…" class="field-input resize-none"></textarea>
-			</div>
-
-			<div class="space-y-2">
-				<p class="field-label">Checkboxes</p>
-				<label class="group flex cursor-pointer items-center gap-3">
-					<input type="checkbox" bind:checked={checkboxChecked} class="h-4 w-4 accent-orb-highlight" />
-					<span class="text-sm text-orb-highlight/70 group-hover:text-orb-highlight">I agree to the terms</span>
-				</label>
-				<label class="flex cursor-not-allowed items-center gap-3 opacity-35">
-					<input type="checkbox" disabled class="h-4 w-4" />
-					<span class="text-sm">Disabled option</span>
-				</label>
-			</div>
-
-			<div class="space-y-2">
-				<p class="field-label">Radio Group</p>
-				{#each [['option1', 'Option One'], ['option2', 'Option Two'], ['option3', 'Option Three']] as [val, label]}
-					<label class="group flex cursor-pointer items-center gap-3">
-						<input type="radio" bind:group={radioValue} value={val} class="h-4 w-4 accent-orb-highlight" />
-						<span class="text-sm text-orb-highlight/70 group-hover:text-orb-highlight">{label}</span>
-					</label>
-				{/each}
-			</div>
-
-			<div class="space-y-2">
-				<p class="field-label">Toggle Switch</p>
-				<label class="flex cursor-pointer items-center gap-4">
-					<button
-                        role="switch"
-                        aria-checked={toggleOn}
-                        aria-label="Toggle switch"
-                        onclick={() => (toggleOn = !toggleOn)}
-                        class="relative inline-flex h-6 w-11 items-center rounded-full border transition-all focus:outline-none {toggleOn ? 'bg-bg-mid border-orb-highlight shadow-glow-highlight' : 'bg-black border-border-faint'}"
-                    >
-                        <span
-                            class="absolute left-1 h-4 w-4 rounded-full shadow transition-all {toggleOn ? 'translate-x-5 bg-orb-highlight' : 'translate-x-0 bg-orb-highlight/25'}"
-                        ></span>
-                    </button>
-					<span class="text-sm transition-colors {toggleOn ? 'text-orb-highlight' : 'text-orb-highlight/35'}">{toggleOn ? 'Enabled' : 'Disabled'}</span>
-				</label>
-			</div>
-
-			<div class="space-y-2">
-				<p class="field-label">Range — {rangeValue}</p>
-				<input type="range" bind:value={rangeValue} min="0" max="100" class="w-full accent-orb-highlight" />
+			<div class="flex items-center gap-2">
+				<label for="layout-select" class="field-label mb-0">Layout</label>
+				<select id="layout-select" class="field-input w-44 py-1.5" bind:value={$activeLayout}>
+					{#each layouts as option (option.value)}
+						<option value={option.value}>{option.label}</option>
+					{/each}
+				</select>
 			</div>
 		</div>
+	</div>
+
+	<section id="rules">
+		<p class="section-label">Rules</p>
+		<ul class="grid gap-x-8 gap-y-2 text-sm md:grid-cols-2">
+			<li><strong class="text-white">Tokens, not hex.</strong> Use <code>text-orb-*</code>, <code>bg-bg-*</code>, <code>border-border-*</code> and <code>shadow-*</code>, or the <code>--orb-*</code> variables in a <code>&lt;style&gt;</code> block. Hard-coded colors belong only in game pages.</li>
+			<li><strong class="text-white">Controls are flat.</strong> No gradients on buttons, tabs, inputs or badges. Gradients are kept for decoration: the h1 banner, panel backgrounds and label rules.</li>
+			<li><strong class="text-white">Small corners.</strong> <code>rounded</code> (0.25rem) is the largest radius for controls and panels; <code>rounded-xs</code> for badges, checkboxes and switches. Circles are only for avatars, status dots and radios.</li>
+			<li><strong class="text-white">No pills.</strong> Badges are square tags: a colored border and colored text over a dark background, no colored fill.</li>
+			<li><strong class="text-white">Readable text.</strong> Secondary text is <code>text-orb-muted</code>, metadata is <code>text-orb-subtle</code>. Don't fade <code>text-orb-highlight</code> below /70 for text, and don't use <code>orb-accent</code> for text.</li>
+			<li><strong class="text-white">Decoration is opt-in.</strong> The <code>::</code> button marker comes from <code>btn-marker</code>. Pick a <code>btn-*</code> class for every button rather than relying on the bare <code>&lt;button&gt;</code> look.</li>
+			<li><strong class="text-white">Bare elements are styled.</strong> <code>h1</code>–<code>h5</code>, <code>section</code>, <code>a</code>, <code>ul</code> and <code>button</code> already have a look. Check before adding classes to them.</li>
+			<li><strong class="text-white">Game pages can differ.</strong> WoW, Tribes, GTA and the other game pages may match their game's look. Override the <code>--orb-*</code> variables on a wrapper first, then add page styles. See <a href="#game-pages">Game pages</a>.</li>
+		</ul>
 	</section>
 
-	<section>
-		<p class="section-label">Cards</p>
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-			<div class="orb-card">
-				<h3 class="mb-1">Basic Card</h3>
-				<p class="text-sm text-orb-highlight/60">Standard panel matching the site's content container.</p>
-			</div>
-			<div class="orb-card !p-0 overflow-hidden">
-				<div class="border-b border-border-faint bg-black/30 px-5 py-3">
-					<h3 class="text-sm uppercase tracking-widest text-orb-highlight">Card Header</h3>
-				</div>
-				<div class="p-5">
-					<p class="text-sm text-orb-highlight/60">Card with a distinct header section.</p>
-				</div>
-			</div>
-			<div class="orb-card cursor-pointer hover:border-orb-highlight hover:shadow-glow-highlight">
-				<h3 class="mb-1">Hoverable Card</h3>
-				<p class="text-sm text-orb-highlight/60">Glows on hover — for clickable items.</p>
-			</div>
-		</div>
-	</section>
-
-	<section>
-		<p class="section-label">Accordion</p>
-		<div class="divide-y divide-border-faint overflow-hidden rounded border border-border-default">
-			{#each [
-				['What is this styleguide for?', 'This page documents all UI patterns used across Clan Orb, providing a single reference for consistent styling.'],
-				['How are components organised?', 'Components are grouped by type: typography, buttons, forms, feedback, and layout. Each section shows variants and states.'],
-				['Can I add new components?', 'Yes — add new sections following the existing pattern. Keep examples interactive where possible.']
-			] as [q, a], i}
-				<div>
-					<button
-						onclick={() => (accordionOpen = accordionOpen === i ? null : i)}
-						class="rounded-none border-0 bg-transparent px-5 py-4 text-left text-sm font-medium text-orb-highlight transition-colors hover:bg-white/5 hover:text-white flex w-full items-center justify-between"
-					>
-						{q}
-						<svg class="h-4 w-4 shrink-0 transition-transform {accordionOpen === i ? 'rotate-180' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-						</svg>
-					</button>
-					{#if accordionOpen === i}
-						<div class="border-t border-border-faint px-5 py-4 text-sm text-orb-highlight/50">{a}</div>
-					{/if}
+	<section id="color">
+		<p class="section-label">Color tokens</p>
+		<p class="body-secondary">
+			Defined in <code>src/lib/themes/orb-default.css</code>; the themes in the same folder redefine the <code>--orb-*</code> values. Muted and subtle are mixed from the highlight color, so they follow the theme.
+		</p>
+		<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+			{#each swatches as swatch (swatch.name)}
+				<div class="overflow-hidden rounded border border-border-faint">
+					<div class="h-12 {swatch.cls}"></div>
+					<div class="space-y-0.5 bg-black/40 px-3 py-2">
+						<p class="mb-0 font-mono text-xs text-white">{swatch.name}</p>
+						<p class="mb-0 font-mono text-[0.68rem] text-orb-subtle">{swatch.css}</p>
+						<p class="mb-0 text-xs text-orb-muted">{swatch.use}</p>
+					</div>
 				</div>
 			{/each}
 		</div>
 	</section>
 
-	<section>
-		<p class="section-label">Table</p>
-		<div class="overflow-hidden rounded border border-border-default">
-			<table class="w-full text-sm">
+	<section id="contrast">
+		<p class="section-label">Text contrast</p>
+		<p class="body-secondary">
+			Measured live for the selected theme. Body text needs AA (4.5:1); AAA is 7:1. "Large" passes only for text 18px and up or bold 14px and up.
+		</p>
+		<div class="overflow-x-auto">
+			<table class="w-full min-w-[36rem] text-sm">
 				<thead>
-					<tr class="border-b border-border-faint bg-black/50">
-						{#each ['Name', 'Status', 'Role', 'Actions'] as col, i}
-							<th class="px-4 py-3 font-mono text-xs uppercase tracking-widest text-orb-highlight/40 {i === 3 ? 'text-right' : 'text-left'}">{col}</th>
+					<tr class="border-b border-border-faint">
+						<th class="px-3 py-2 text-left font-mono text-xs uppercase tracking-widest text-orb-muted">Class</th>
+						{#each contrastBgs as bg (bg)}
+							<th class="px-3 py-2 text-left font-mono text-xs uppercase tracking-widest text-orb-muted">on {bg}</th>
 						{/each}
+						<th class="px-3 py-2 text-left font-mono text-xs uppercase tracking-widest text-orb-muted">Use</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-border-faint">
-					{#each [['Alex Johnson', 'active', 'Admin'], ['Sam Rivera', 'inactive', 'Editor'], ['Jordan Lee', 'active', 'Viewer']] as [name, status, role]}
-						<tr class="transition-colors hover:bg-orb-highlight/[0.03]">
-							<td class="px-4 py-3 font-medium text-white">{name}</td>
-							<td class="px-4 py-3">
-								<span class={status === 'active' ? 'badge-success' : 'badge-neutral'}>
-									<span class="h-1.5 w-1.5 rounded-full {status === 'active' ? 'bg-success animate-pulse' : 'bg-orb-highlight/20'}"></span>
-									{status}
-								</span>
-							</td>
-							<td class="px-4 py-3 text-orb-highlight/50">{role}</td>
-							<td class="px-4 py-3 text-right"><button class="btn-ghost px-2 py-1 text-xs">Edit</button></td>
+					{#each textSamples as sample, i (sample.cls)}
+						<tr>
+							<td class="px-3 py-2 font-mono text-xs whitespace-nowrap text-white">{sample.cls}</td>
+							{#each contrastBgs as bg, j (bg)}
+								{@const ratio = ratios[i]?.[j] ?? 0}
+								<td class="{bg} px-3 py-2 whitespace-nowrap">
+									<span bind:this={sampleEls[i][j]} class={sample.cls}>Aa {ratio.toFixed(1)}</span>
+									{#if ratio}
+										<span class="{grade(ratio).cls} ml-2">{grade(ratio).label}</span>
+									{/if}
+								</td>
+							{/each}
+							<td class="px-3 py-2 text-xs text-orb-muted">{sample.use}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -490,17 +380,437 @@
 		</div>
 	</section>
 
-	<section>
-		<p class="section-label">Empty State</p>
-		<div class="rounded border border-dashed border-border-faint bg-black/30 px-6 py-16 text-center">
-			<div class="icon-well mx-auto mb-4 border-border-faint bg-bg-mid/30 text-orb-highlight/30">
-				<svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-				</svg>
+	<section id="type">
+		<p class="section-label">Typography</p>
+		<div class="grid gap-6 md:grid-cols-2">
+			<div class="space-y-2">
+				<h2>h2: panel heading bar</h2>
+				<h3>h3: Ropa Sans, 2xl</h3>
+				<h4>h4: Ropa Sans, xl</h4>
+				<h5>h5: Ropa Sans, lg</h5>
 			</div>
-			<h3>Nothing here yet</h3>
-			<p class="body-secondary mt-1">Get started by creating your first item.</p>
-			<button class="btn-primary mt-4">Create item</button>
+			<div class="space-y-2">
+				<p class="text-base text-orb-highlight">Body: text-orb-highlight, the default inside main.</p>
+				<p class="body-secondary">Secondary: body-secondary or text-orb-muted.</p>
+				<p class="text-xs text-orb-subtle">Metadata: text-orb-subtle. Updated 3 hours ago.</p>
+				<p class="text-sm">
+					<a href="#type">Link</a> inside text. Links are <code>orb-link</code>, white on hover.
+				</p>
+				<p class="text-sm">
+					Inline <code>code</code> and <kbd class="rounded-xs border border-border-default bg-black/60 px-1.5 py-0.5 font-mono text-xs text-white">F1</kbd> keys use Fira Mono.
+				</p>
+			</div>
 		</div>
+	</section>
+
+	<section id="decoration">
+		<p class="section-label">Decorative elements</p>
+		<p class="body-secondary">
+			These carry the site's look. They're applied automatically (h1, h2) or with one class, so pages don't rebuild them.
+		</p>
+		<div class="grid gap-6 lg:grid-cols-2">
+			<div class="space-y-4">
+				<p class="subsection-label">h1 banner</p>
+				<p class="text-sm text-orb-muted">
+					The first h1 in main becomes the banner: highlight-tinted footer art, inset shadow, white Ropa Sans. A nested <code>&lt;p&gt;</code> is the uppercase subtitle. Keep subtitles plain or leave them out.
+				</p>
+				<p class="subsection-label">Section and sub-section labels</p>
+				<p class="section-label">Section label</p>
+				<p class="subsection-label">Sub-section label</p>
+				<p class="text-sm text-orb-muted">
+					Mono uppercase with a fading rule. <code>section-label</code> opens a block, <code>subsection-label</code> splits one.
+				</p>
+				<p class="subsection-label">Button marker</p>
+				<div class="flex flex-wrap gap-3">
+					<button class="btn-primary btn-marker">Refresh roster</button>
+					<button class="btn-ghost btn-marker">Retry</button>
+				</div>
+			</div>
+			<div class="space-y-4">
+				<p class="subsection-label">Glows</p>
+				<div class="flex flex-wrap gap-5 p-2">
+					{#each ['shadow-glow-highlight', 'shadow-glow-success', 'shadow-glow-danger', 'shadow-panel'] as glow (glow)}
+						<div class="flex min-h-16 min-w-40 items-center justify-center rounded border border-border-faint bg-bg-deep px-4 py-3 text-center font-mono text-[0.68rem] whitespace-nowrap text-orb-muted {glow}">{glow}</div>
+					{/each}
+				</div>
+				<p class="subsection-label">Framed image</p>
+				<div class="flex items-center gap-4">
+					<div class="rounded border border-border-faint/60 bg-bg-deep/40 p-1 shadow-panel">
+						<img src="/images/orb-embed.png" alt="" class="h-16 w-16 rounded object-cover" />
+					</div>
+					<p class="mb-0 text-sm text-orb-muted">Avatars, box art and screenshots sit in a thin bordered frame with the panel glow.</p>
+				</div>
+				<p class="subsection-label">Dividers</p>
+				<hr class="border-border-faint" />
+				<div class="flex items-center gap-4">
+					<hr class="flex-1 border-border-faint" />
+					<span class="font-mono text-xs uppercase tracking-widest text-orb-subtle">or</span>
+					<hr class="flex-1 border-border-faint" />
+				</div>
+				<p class="subsection-label">Icon well</p>
+				<div class="flex gap-3">
+					<div class="icon-well border-border-default bg-bg-mid/40 text-orb-highlight">★</div>
+					<div class="icon-well icon-well-danger">⚠</div>
+				</div>
+			</div>
+		</div>
+		{@render snippet(code.decoration)}
+	</section>
+
+	<section id="buttons">
+		<p class="section-label">Buttons</p>
+		<p class="body-secondary">
+			Flat fill, 1px border, 0.25rem corners. Every button should name a variant. <code>.btn</code> gives a link the same look.
+		</p>
+		<div class="grid gap-6 lg:grid-cols-2">
+			<div class="space-y-4">
+				<p class="subsection-label">Variants</p>
+				<div class="flex flex-wrap gap-3">
+					<button class="btn-primary">Primary</button>
+					<button class="btn-secondary">Secondary</button>
+					<button class="btn-ghost">Ghost</button>
+					<button class="btn-success">Success</button>
+					<button class="btn-warning">Warning</button>
+					<button class="btn-danger">Danger</button>
+				</div>
+				<p class="subsection-label">Sizes</p>
+				<div class="flex flex-wrap items-center gap-3">
+					<button class="btn-primary btn-sm">btn-sm</button>
+					<button class="btn-primary">Default</button>
+					<button class="btn-primary btn-lg">btn-lg</button>
+				</div>
+				<p class="subsection-label">States</p>
+				<div class="flex flex-wrap items-center gap-3">
+					<button class="btn-primary">Default</button>
+					<button class="btn-primary" disabled>Disabled</button>
+					<button class="btn-primary items-center gap-2">
+						<svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+							<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+							<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z" />
+						</svg>
+						Loading
+					</button>
+				</div>
+			</div>
+			<div class="space-y-4">
+				<p class="subsection-label">With icons</p>
+				<div class="flex flex-wrap items-center gap-3">
+					<button class="btn-primary items-center gap-2">
+						<svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+						</svg>
+						Add
+					</button>
+					<button class="btn-secondary items-center justify-center p-2 leading-none" aria-label="Delete">
+						<svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+						</svg>
+					</button>
+					<a class="btn btn-primary" href="#buttons">Link as button</a>
+				</div>
+				<p class="subsection-label">Unstyled</p>
+				<div class="flex flex-wrap items-center gap-6 text-sm">
+					<button class="btn-link">btn-link</button>
+					<button class="btn-link uppercase tracking-wide" disabled>btn-link disabled</button>
+				</div>
+				<p class="text-sm text-orb-muted">
+					<code>btn-link</code> looks like a link. <code>btn-row</code> strips everything (<code>display: contents</code>) so a whole row or card can be the button.
+				</p>
+			</div>
+		</div>
+		{@render snippet(code.buttons)}
+	</section>
+
+	<div class="section-row">
+		<section id="tabs">
+			<p class="section-label">Tabs</p>
+			<p class="body-secondary">Switch views within one panel. Scrolls sideways on narrow screens.</p>
+			<div>
+				<div class="tabs" role="tablist">
+					{#each tabs as tab (tab.id)}
+						<button
+							class="tab"
+							role="tab"
+							aria-selected={activeTab === tab.id}
+							onclick={() => (activeTab = tab.id)}
+						>
+							{tab.label}
+							{#if tab.count}<span class="ml-1 text-orb-subtle">({tab.count})</span>{/if}
+						</button>
+					{/each}
+				</div>
+				<p class="pt-3 text-sm text-orb-muted">Showing {tabs.find((t) => t.id === activeTab)?.label}.</p>
+			</div>
+			{@render snippet(code.tabs)}
+		</section>
+
+		<section id="filters">
+			<p class="section-label">Filters</p>
+			<p class="body-secondary">Pick one option that narrows a list, such as sort order or status.</p>
+			<div class="flex flex-wrap gap-1">
+				{#each filters as f (f.id)}
+					<button class="btn-filter" aria-pressed={activeFilter === f.id} onclick={() => (activeFilter = f.id)}>{f.label}</button>
+				{/each}
+			</div>
+			{@render snippet(code.filters)}
+		</section>
+	</div>
+
+	<div class="section-row">
+		<section id="pagination">
+			<p class="section-label">Pagination</p>
+			<p class="body-secondary">Works on buttons or links. Mark the current page with <code>aria-current="page"</code>.</p>
+			<nav class="pager" aria-label="Example pages">
+				<button class="pager-btn" disabled={page === 1} onclick={() => page--} aria-label="Previous page">←</button>
+				{#each pageNumbers as p, i (i)}
+					{#if p === '...'}
+						<span class="pager-gap">…</span>
+					{:else}
+						<button class="pager-btn" aria-current={p === page ? 'page' : undefined} onclick={() => (page = p)}>{p}</button>
+					{/if}
+				{/each}
+				<button class="pager-btn" disabled={page === totalPages} onclick={() => page++} aria-label="Next page">→</button>
+			</nav>
+			{@render snippet(code.pagination)}
+		</section>
+
+		<section id="checks">
+			<p class="section-label">Checkboxes, radios, switches</p>
+			<p class="body-secondary">Wrap the input and its text in <code>label.check</code> so the whole line is clickable.</p>
+			<div class="grid gap-4 sm:grid-cols-3">
+				<div class="flex flex-col gap-2">
+					<p class="field-label">Checkbox</p>
+					<label class="check"><input type="checkbox" class="check-input" bind:checked={checkA} /> Include DLC</label>
+					<label class="check"><input type="checkbox" class="check-input" bind:checked={checkB} /> Hide alts</label>
+					<label class="check"><input type="checkbox" class="check-input" disabled /> Disabled</label>
+				</div>
+				<div class="flex flex-col gap-2">
+					<p class="field-label">Radio</p>
+					{#each [['us', 'US'], ['eu', 'EU'], ['oce', 'OCE']] as [val, label] (val)}
+						<label class="check"><input type="radio" class="check-input" bind:group={radioValue} value={val} /> {label}</label>
+					{/each}
+				</div>
+				<div class="flex flex-col gap-2">
+					<p class="field-label">Switch</p>
+					<label class="check"><input type="checkbox" role="switch" class="switch-input" bind:checked={switchOn} /> {switchOn ? 'On' : 'Off'}</label>
+					<label class="check"><input type="checkbox" role="switch" class="switch-input" disabled /> Disabled</label>
+				</div>
+			</div>
+			{@render snippet(code.checks)}
+		</section>
+	</div>
+
+	<section id="fields">
+		<p class="section-label">Form fields</p>
+		<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+			<div>
+				<label class="field-label" for="sg-text">Text input</label>
+				<input id="sg-text" type="text" placeholder="Placeholder…" class="field-input" />
+				<p class="field-hint">Helper text below the input.</p>
+			</div>
+			<div>
+				<label class="field-label" for="sg-error">Error state</label>
+				<input id="sg-error" type="text" value="bad@value" class="field-input field-input-error" />
+				<p class="mt-1 text-xs text-danger-muted">This field has a problem.</p>
+			</div>
+			<div>
+				<label class="field-label" for="sg-select">Select</label>
+				<select id="sg-select" bind:value={selectValue} class="field-input">
+					<option value="">Choose one…</option>
+					<option value="a">Alpha</option>
+					<option value="b">Beta</option>
+				</select>
+			</div>
+			<div>
+				<label class="field-label" for="sg-disabled">Disabled</label>
+				<input id="sg-disabled" type="text" value="Can't edit this" disabled class="field-input cursor-not-allowed opacity-40" />
+			</div>
+			<div>
+				<label class="field-label" for="sg-range">Range: {rangeValue}</label>
+				<input id="sg-range" type="range" bind:value={rangeValue} min="0" max="100" class="w-full accent-orb-highlight" />
+			</div>
+			<div>
+				<label class="field-label" for="sg-textarea">Textarea</label>
+				<textarea id="sg-textarea" rows="2" placeholder="Longer text…" class="field-input resize-none"></textarea>
+			</div>
+		</div>
+		{@render snippet(code.fields)}
+	</section>
+
+	<section id="badges">
+		<p class="section-label">Badges and status</p>
+		<p class="body-secondary">Short labels for type, state or role. Square, bordered, no colored fill.</p>
+		<div class="flex flex-wrap items-center gap-3">
+			<span class="badge-primary">Primary</span>
+			<span class="badge-success">Success</span>
+			<span class="badge-warning">Stale</span>
+			<span class="badge-danger">Error</span>
+			<span class="badge-neutral">Neutral</span>
+			<span class="badge-solid-primary">Officer</span>
+			<span class="badge-solid-danger">Banned</span>
+			<span class="badge-success"><span class="size-1.5 animate-pulse rounded-full bg-success"></span>Online</span>
+			<span class="badge-neutral"><span class="size-1.5 rounded-full bg-orb-subtle"></span>Offline</span>
+		</div>
+		<div class="flex flex-wrap items-center gap-4 text-sm text-orb-muted">
+			<span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-success"></span>online</span>
+			<span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-warning"></span>idle</span>
+			<span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-danger"></span>busy</span>
+		</div>
+		{@render snippet(code.badges)}
+	</section>
+
+	<section id="feedback">
+		<p class="section-label">Alerts, toasts and dialogs</p>
+		<div class="grid gap-6 lg:grid-cols-2">
+			<div class="space-y-3">
+				<div class="alert-info"><span class="font-mono">ℹ</span><div><p class="mb-0 font-semibold">Info</p><p class="mb-0 opacity-80">Something worth knowing.</p></div></div>
+				<div class="alert-success"><span class="font-mono">✓</span><div><p class="mb-0 font-semibold text-success-muted">Saved</p><p class="mb-0 opacity-80">Your changes are in.</p></div></div>
+				<div class="alert-warning"><span class="font-mono">⚠</span><div><p class="mb-0 font-semibold text-warning-muted">Heads up</p><p class="mb-0 opacity-80">This data is a few hours old.</p></div></div>
+				<div class="alert-danger"><span class="font-mono">✕</span><div><p class="mb-0 font-semibold">Couldn't load</p><p class="mb-0 opacity-80">The API didn't answer. Try again in a bit.</p></div></div>
+			</div>
+			<div class="space-y-4">
+				<p class="subsection-label">Toasts</p>
+				<div class="flex flex-wrap gap-3">
+					{#each ['success', 'error', 'info', 'warning'] as const as type (type)}
+						<button class="btn-secondary capitalize" onclick={() => showToast(`This is a ${type} toast`, type)}>{type}</button>
+					{/each}
+				</div>
+				<p class="subsection-label">Dialogs</p>
+				<div class="flex flex-wrap gap-3">
+					<button class="btn-primary" onclick={() => (modalOpen = true)}>Open modal</button>
+					<button class="btn-danger" onclick={() => (confirmOpen = true)}>Destructive confirm</button>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section id="loading">
+		<p class="section-label">Loading</p>
+		<div class="flex flex-wrap items-start gap-10">
+			<div class="flex flex-col items-center gap-2">
+				<svg class="h-8 w-8 animate-spin text-orb-highlight" fill="none" viewBox="0 0 24 24">
+					<circle class="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+					<path class="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z" />
+				</svg>
+				<span class="font-mono text-xs text-orb-muted">Spinner</span>
+			</div>
+			<div class="flex w-48 flex-col gap-2">
+				<div class="h-2.5 animate-pulse rounded-xs bg-orb-highlight/10"></div>
+				<div class="h-2.5 w-3/4 animate-pulse rounded-xs bg-orb-highlight/10"></div>
+				<div class="h-2.5 w-1/2 animate-pulse rounded-xs bg-orb-highlight/10"></div>
+				<span class="mt-1 font-mono text-xs text-orb-muted">Skeleton</span>
+			</div>
+			<div class="flex w-48 flex-col gap-2">
+				<div class="progress"><div class="progress-bar" style="width: {rangeValue}%"></div></div>
+				<span class="font-mono text-xs text-orb-muted">progress / progress-bar</span>
+			</div>
+		</div>
+	</section>
+
+	<section id="cards">
+		<p class="section-label">Cards</p>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+			<div class="orb-card">
+				<h3 class="mb-1 text-xl">orb-card</h3>
+				<p class="body-secondary mb-0">The main panel: gradient background, border and glow.</p>
+			</div>
+			<div class="orb-card overflow-hidden !p-0">
+				<div class="border-b border-border-faint bg-black/30 px-5 py-3">
+					<p class="mb-0 font-mono text-xs uppercase tracking-widest text-white">Card header</p>
+				</div>
+				<div class="p-5">
+					<p class="body-secondary mb-0">A card with a header strip.</p>
+				</div>
+			</div>
+			<a href="#cards" class="orb-card block no-underline hover:border-border-strong hover:no-underline hover:shadow-glow-highlight">
+				<h3 class="mb-1 text-xl">Linked card</h3>
+				<p class="body-secondary mb-0">Glows on hover. Make the whole card the link.</p>
+			</a>
+		</div>
+	</section>
+
+	<section id="tables">
+		<p class="section-label">Tables</p>
+		<div class="overflow-x-auto rounded border border-border-default">
+			<table class="w-full min-w-[28rem] text-sm">
+				<thead>
+					<tr class="border-b border-border-faint bg-black/50">
+						{#each ['Name', 'Status', 'Rank', ''] as col, i (i)}
+							<th class="px-4 py-3 font-mono text-xs uppercase tracking-widest text-orb-muted {i === 3 ? 'text-right' : 'text-left'}">{col}</th>
+						{/each}
+					</tr>
+				</thead>
+				<tbody class="divide-y divide-border-faint">
+					{#each [['Nyx', 'online', 'Officer'], ['Vex', 'offline', 'Member'], ['Kael', 'online', 'Alt']] as [name, status, rank] (name)}
+						<tr class="transition-colors hover:bg-orb-highlight/[0.04]">
+							<td class="px-4 py-3 font-medium text-white">{name}</td>
+							<td class="px-4 py-3">
+								<span class={status === 'online' ? 'badge-success' : 'badge-neutral'}>{status}</span>
+							</td>
+							<td class="px-4 py-3 text-orb-muted">{rank}</td>
+							<td class="px-4 py-3 text-right"><button class="btn-ghost btn-sm">Edit</button></td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section id="accordion">
+		<p class="section-label">Accordion</p>
+		<div class="divide-y divide-border-faint overflow-hidden rounded border border-border-default">
+			{#each [['Who is Orb?', 'A gaming community going since 2000. The about page has the history.'], ['How do I join?', 'Joining is by referral through Discord. Ask someone you know in Orb.'], ['Which games?', 'Mostly WoW, Tribes and GTA Online, plus whatever we are into this month.']] as [q, a], i (q)}
+				<div>
+					<button
+						onclick={() => (accordionOpen = accordionOpen === i ? null : i)}
+						aria-expanded={accordionOpen === i}
+						class="flex w-full items-center justify-between rounded-none border-0 bg-transparent px-5 py-4 text-left text-sm text-orb-highlight hover:bg-white/5"
+					>
+						{q}
+						<svg class="h-4 w-4 shrink-0 transition-transform {accordionOpen === i ? 'rotate-180' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+						</svg>
+					</button>
+					{#if accordionOpen === i}
+						<div class="border-t border-border-faint px-5 py-4 text-sm text-orb-muted">{a}</div>
+					{/if}
+				</div>
+			{/each}
+		</div>
+	</section>
+
+	<section id="empty">
+		<p class="section-label">Empty state</p>
+		<div class="rounded border border-dashed border-border-faint bg-black/30 px-6 py-12 text-center">
+			<div class="icon-well mx-auto mb-4 border-border-faint bg-bg-mid/30 text-orb-subtle">∅</div>
+			<h3 class="text-xl">Nothing here yet</h3>
+			<p class="body-secondary mt-1">Nobody has posted screenshots for this game.</p>
+		</div>
+	</section>
+
+	<section id="game-pages">
+		<p class="section-label">Game pages</p>
+		<p class="body-secondary">
+			Game pages can look like their game. Start by overriding the <code>--orb-*</code> variables on the page wrapper: every token utility and shared class above reads them where it's used, so buttons, tabs and badges pick up the new colors without new classes. Put anything game-specific (fonts, frames, textures) in that page's <code>&lt;style&gt;</code> block.
+		</p>
+		<div
+			class="space-y-4 rounded border border-border-default bg-bg-deep p-4 text-orb-highlight"
+			style="--orb-highlight: #ff9b2f; --orb-link: #ffd2a1; --orb-accent: #ff6a00; --orb-bg-deep: #120902; --orb-bg-mid: #2b1405; --orb-border: rgba(255, 155, 47, 0.4); --orb-border-faint: rgba(255, 155, 47, 0.15); --orb-border-strong: rgba(255, 155, 47, 0.8);"
+		>
+			<p class="subsection-label">Same markup, overridden tokens</p>
+			<div class="flex flex-wrap items-center gap-3">
+				<button class="btn-primary">Primary</button>
+				<button class="btn-ghost">Ghost</button>
+				<span class="badge-primary">Badge</span>
+				<label class="check"><input type="checkbox" class="check-input" checked /> Checkbox</label>
+				<label class="check"><input type="checkbox" role="switch" class="switch-input" checked /> Switch</label>
+			</div>
+			<div class="tabs" role="tablist">
+				<button class="tab" role="tab" aria-selected="true">Overview</button>
+				<button class="tab" role="tab" aria-selected="false">Servers</button>
+			</div>
+			<p class="mb-0 text-sm">Body text, <span class="text-orb-muted">muted text</span>, <a href="#game-pages">a link</a>.</p>
+		</div>
+		{@render snippet(code.gamePage)}
 	</section>
 </Container>

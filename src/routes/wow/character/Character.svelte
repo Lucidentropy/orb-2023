@@ -332,14 +332,15 @@
 					</div>
 				</div>
 
-                <div class="relative flex border-t border-b border-border-faint/30 px-5 gap-1">
+                <div class="tabs relative border-t border-border-faint/30 px-5" role="tablist">
                     {#each tabs as tab (tab.id)}
                         <button
                             type="button"
-                            class={`px-3 py-2.5 text-xs uppercase tracking-wide transition-colors border-b-2 -mb-px ${activeTab === tab.id ? 'border-orb-highlight text-white' : 'border-transparent text-orb-highlight/40'}`}
-                            style="background:none; box-shadow:none; text-shadow:none; border-left:none; border-right:none; border-top:none; border-radius:0;"
+                            class="tab"
+                            role="tab"
+                            aria-selected={activeTab === tab.id}
                             onclick={() => { activeTab = tab.id; onSelectTab?.(tab.id); }}
-                        >{tab.label}{#if tab.count?.()}&nbsp;<span class="text-orb-highlight/30">({tab.count()})</span>{/if}</button>
+                        >{tab.label}{#if tab.count?.()}&nbsp;<span class="text-orb-subtle">({tab.count()})</span>{/if}</button>
                     {/each}
                 </div>
 			</div>

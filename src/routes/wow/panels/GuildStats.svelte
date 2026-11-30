@@ -233,19 +233,9 @@
             { label: 'Max Level Only', state: maxLevelOnly, toggle: () => { maxLevelOnly = !maxLevelOnly; } },
             { label: 'Include Alts',  state: includeAlts,  toggle: () => { includeAlts  = !includeAlts;  } },
         ] as f (f.label)}
-            <label class="flex cursor-pointer items-center gap-3 text-xs uppercase tracking-wide" style="color: var(--orb-highlight)">
+            <label class="check gap-3 text-xs uppercase tracking-wide">
                 <span>{f.label}</span>
-                <div class="relative">
-                    <input type="checkbox" class="peer sr-only" checked={f.state} onchange={f.toggle} />
-                    <div
-                        class="h-5 w-10 rounded-full transition-colors"
-                        style="background: {f.state ? 'var(--orb-highlight)' : 'var(--orb-bg-800)'}"
-                    ></div>
-                    <div
-                        class="absolute top-[2px] left-[2px] h-4 w-4 rounded-full bg-white transition-transform"
-                        style="transform: translateX({f.state ? '20px' : '0px'})"
-                    ></div>
-                </div>
+                <input type="checkbox" role="switch" class="switch-input" checked={f.state} onchange={f.toggle} />
             </label>
         {/each}
     </div>

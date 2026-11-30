@@ -14,7 +14,7 @@
     --orb-border-strong: rgba(180, 140, 255, 0.6);
     --orb-border-faint: rgba(180, 140, 255, 0.1);
 
-    --orb-gradient-panel: linear-gradient(0deg, #06020a 0%, #140726 60%, #06020a 100%);
+    --orb-gradient-panel: linear-gradient(0deg, #08030d 0%, #10061e 50%, #08030d 100%);
 
     --orb-glow-highlight: 0 0 16px rgba(180, 140, 255, 0.28);
     --orb-glow-panel: 0 0 30px rgba(180, 140, 255, 0.14);

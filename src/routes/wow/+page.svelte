@@ -342,10 +342,8 @@ async function refreshAll() {
 				{#each PANELS.filter(p => !HIDDEN_PANELS.has(p.id)) as panel (panel.id)}
 					<button
 						type="button"
-						class={`btn-ghost rounded border px-3 py-2 text-xs font-semibold uppercase tracking-wider transition
-							${panelView === panel.id
-								? 'border-white/70 bg-bg-deep/70 text-white'
-								: 'border-border-faint/60 bg-bg-deep/40 text-orb-highlight hover:border-orb-highlight/60 hover:bg-bg-deep/70'}`}
+						class="wow-btn"
+						aria-pressed={panelView === panel.id}
 						onclick={() => openPanel(panel.id)}
 					>
 						{panel.name}
@@ -354,7 +352,7 @@ async function refreshAll() {
 				{#if admin}
 					<button
 						type="button"
-						class="btn-ghost ml-auto rounded border border-border-faint/60 bg-bg-deep/40 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-orb-highlight transition hover:border-orb-highlight/60 hover:bg-bg-deep/70 disabled:opacity-50"
+						class="wow-btn ml-auto"
 						title={refreshError || 'Rebuild the retail and Forever rosters now'}
 						disabled={refreshing}
 						onclick={refreshAll}
@@ -449,3 +447,62 @@ async function refreshAll() {
 		</div>
 	{/if}
 </Container>
+<style>
+	.wow-btn {
+		justify-content: center;
+		min-width: 7.5rem;
+		padding: 0.55rem 1.1rem;
+		border: 1px solid #000;
+		border-radius: 3px;
+		background:
+			linear-gradient(to bottom, rgba(255, 255, 255, 0.18), transparent 45%),
+			linear-gradient(to bottom, #2a64a8 0%, #163f72 50%, #0c2649 100%);
+		box-shadow:
+			inset 0 0 0 1px var(--orb-border),
+			inset 0 0 0 2px #04101f,
+			inset 0 -6px 10px rgba(0, 0, 0, 0.35),
+			0 1px 2px rgba(0, 0, 0, 0.8);
+		color: #fff;
+		font-size: 0.8rem;
+		font-weight: 600;
+		letter-spacing: 0.03em;
+		text-shadow:
+			1px 1px 0 #000,
+			0 0 2px #000;
+	}
+
+	.wow-btn:hover {
+		color: #fff;
+		border-color: #000;
+		background:
+			linear-gradient(to bottom, rgba(255, 255, 255, 0.28), transparent 45%),
+			linear-gradient(to bottom, #3576c2 0%, #1c4d88 50%, #0f2e57 100%);
+		box-shadow:
+			inset 0 0 0 1px var(--orb-border-strong),
+			inset 0 0 0 2px #04101f,
+			inset 0 -6px 10px rgba(0, 0, 0, 0.3),
+			0 0 8px rgba(102, 204, 255, 0.35);
+	}
+
+	.wow-btn:active {
+		background:
+			linear-gradient(to bottom, rgba(0, 0, 0, 0.25), transparent 50%),
+			linear-gradient(to bottom, #12365f 0%, #163f72 60%, #1c4d88 100%);
+	}
+
+	.wow-btn[aria-pressed='true'] {
+		color: #fff;
+		background:
+			linear-gradient(to bottom, rgba(255, 255, 255, 0.22), transparent 45%),
+			linear-gradient(to bottom, #1d4f8c 0%, #10325e 50%, #081c38 100%);
+		box-shadow:
+			inset 0 0 0 1px var(--orb-highlight),
+			inset 0 0 0 2px #04101f,
+			inset 0 0 12px rgba(102, 204, 255, 0.35),
+			var(--orb-glow-highlight);
+	}
+
+	.wow-btn:disabled {
+		opacity: 0.6;
+	}
+</style>

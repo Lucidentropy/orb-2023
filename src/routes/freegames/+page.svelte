@@ -77,8 +77,8 @@
         <p>All games on this page are free to own</p>
     </h1>
 
-    <label class="flex items-center justify-end gap-2 text-sm">
-        <input type="checkbox" bind:checked={showDlc} />
+    <label class="check ml-auto flex w-fit">
+        <input type="checkbox" class="check-input" bind:checked={showDlc} />
         Include DLC &amp; loot
     </label>
 

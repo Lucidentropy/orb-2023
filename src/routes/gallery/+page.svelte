@@ -108,7 +108,7 @@
 			{#each SORTS as option (option.id)}
 				<button
 					type="button"
-					class="sort-btn {sort === option.id ? 'active' : ''}"
+					class="btn-filter"
 					aria-pressed={sort === option.id}
 					onclick={() => chooseSort(option.id)}
 				>
@@ -209,29 +209,6 @@
 </Container>
 
 <style>
-	.sort-btn {
-		padding: 0.35rem 0.6rem;
-		border: 1px solid transparent;
-		border-radius: 0.2rem;
-		background: transparent;
-		box-shadow: none;
-		text-shadow: none;
-		color: color-mix(in srgb, var(--orb-highlight) 60%, transparent);
-	}
-
-	.sort-btn::before {
-		display: none;
-	}
-
-	.sort-btn:hover {
-		background: transparent;
-		color: #fff;
-	}
-
-	.sort-btn.active {
-		border-color: var(--orb-border-strong);
-		color: #fff;
-	}
 
 	.show-more {
 		display: block;

@@ -366,10 +366,10 @@
 {#snippet pagination()}
 	{#if totalPages > 1}
 		<orb-pagination class="block">
-			<nav class="flex flex-wrap items-center justify-center gap-1" aria-label="Gallery pages">
+			<nav class="pager" aria-label="Gallery pages">
 				{#if currentPage > 1}
 					<a href={buildUrl(selectedMember, currentPage - 1)}
-						class="pagination-btn"
+						class="pager-btn"
 						onclick={jump(currentPage - 1)}
 						aria-label="Previous page"
 					>
@@ -379,10 +379,10 @@
 
 				{#each pageNumbers as p, i (i)}
 					{#if p === '...'}
-						<span class="px-1 text-sm text-orb-highlight/30">…</span>
+						<span class="pager-gap">…</span>
 					{:else}
 						<a href={buildUrl(selectedMember, p)}
-							class="pagination-btn {p === currentPage ? 'active' : ''}"
+							class="pager-btn"
 							onclick={jump(p)}
 							aria-current={p === currentPage ? 'page' : undefined}
 						>
@@ -393,7 +393,7 @@
 
 				{#if currentPage < totalPages}
 					<a href={buildUrl(selectedMember, currentPage + 1)}
-						class="pagination-btn"
+						class="pager-btn"
 						onclick={jump(currentPage + 1)}
 						aria-label="Next page"
 					>
@@ -436,12 +436,12 @@
 			</orb-gallery-summary-text>
 
 			<orb-gallery-summary-pagination class="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-				<label class="gallery-check-label">
+				<label class="check font-mono text-xs uppercase tracking-wider">
 					<input
 						type="checkbox"
 						bind:checked={wheelEnabled}
 						onchange={() => saveWheelScrolling(wheelEnabled)}
-						class="gallery-check-input"
+						class="check-input"
 					/>
 					<span>wheel scrolling</span>
 				</label>
@@ -588,44 +588,6 @@
 		border-radius: var(--gallery-radius);
 	}
 
-	.pagination-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 2rem;
-		height: 2rem;
-		padding: 0 0.5rem;
-		border: 1px solid var(--orb-border-faint);
-		border-radius: var(--gallery-radius);
-		background: transparent;
-		box-shadow: none;
-		color: var(--orb-highlight);
-		font-size: 0.875rem;
-		line-height: 1.25rem;
-		text-decoration: none;
-		text-shadow: none;
-		transition:
-			border-color 0.15s ease,
-			color 0.15s ease;
-	}
-
-	.pagination-btn::before {
-		display: none;
-	}
-
-	.pagination-btn:hover {
-		border-color: var(--orb-border);
-		background: transparent;
-		box-shadow: none;
-		color: #fff;
-		text-decoration: none;
-	}
-
-	.pagination-btn.active {
-		border-color: var(--orb-border-strong);
-		color: #fff;
-	}
-
 	.gallery-item-focused {
 		position: relative;
 		z-index: 1;
@@ -653,78 +615,6 @@
 		opacity: 0;
 		animation: gallery-focus-sweep 1.25s ease-out 1;
 	}
-
-	.gallery-check-label {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.375rem;
-		cursor: pointer;
-		user-select: none;
-		font-family: var(--font-mono);
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		color: color-mix(in srgb, var(--orb-highlight) 70%, white);
-		transition: color 0.15s ease;
-	}
-
-	.gallery-check-label:hover {
-		color: #fff;
-	}
-
-	.gallery-check-input {
-		appearance: none;
-		width: 0.875rem;
-		height: 0.875rem;
-		display: inline-grid;
-		place-content: center;
-		cursor: pointer;
-		border: 1px solid color-mix(in srgb, var(--orb-highlight) 35%, var(--orb-border));
-		border-radius: 0.15rem;
-		background:
-			linear-gradient(
-				to bottom,
-				color-mix(in srgb, var(--orb-bg-deep) 75%, black),
-				color-mix(in srgb, var(--orb-bg-base) 88%, black)
-			);
-		box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
-		transition:
-			border-color 0.15s ease,
-			background 0.15s ease,
-			box-shadow 0.15s ease;
-	}
-
-	.gallery-check-input::before {
-		content: '';
-		width: 0.45rem;
-		height: 0.45rem;
-		transform: scale(0);
-		background: var(--orb-highlight);
-		box-shadow: 0 0 8px color-mix(in srgb, var(--orb-highlight) 60%, transparent);
-		transition: transform 0.12s ease;
-	}
-
-	.gallery-check-input:checked {
-		border-color: color-mix(in srgb, var(--orb-highlight) 80%, white);
-		background:
-			linear-gradient(
-				to bottom,
-				color-mix(in srgb, var(--orb-highlight) 24%, var(--orb-bg-deep)),
-				color-mix(in srgb, var(--orb-accent) 28%, var(--orb-bg-base))
-			);
-		box-shadow:
-			inset 0 0 0 1px rgba(0, 0, 0, 0.45),
-			0 0 10px color-mix(in srgb, var(--orb-highlight) 22%, transparent);
-	}
-
-	.gallery-check-input:checked::before {
-		transform: scale(1);
-	}
-
-	.gallery-check-input:focus-visible {
-		outline: 1px solid color-mix(in srgb, var(--orb-highlight) 85%, white);
-		outline-offset: 2px;
-	}	
 
 	@keyframes gallery-focus-sweep {
 		0% {
