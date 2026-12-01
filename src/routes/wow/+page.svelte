@@ -439,7 +439,7 @@ async function refreshAll() {
 						</div>
 					{/key}
 				</div>
-
+ 
 				<div class="h-full">
 					<Activity wowData={wowData} rosterMap={rosterMap} onSelectMember={selectMember}/>
 				</div>

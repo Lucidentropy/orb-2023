@@ -5,11 +5,13 @@ import { building, dev } from '$app/environment';
 import type { HandleServerError, ServerInit } from '@sveltejs/kit';
 import { startWowRefreshSchedule } from '$lib/server/wow/schedule';
 import { startScreenshotSyncSchedule } from '$lib/server/steamScreenshots';
+import { ensureAnalyticsTable } from '$lib/server/analytics';
 
 export const init: ServerInit = () => {
     if (building) return;
     startWowRefreshSchedule();
     startScreenshotSyncSchedule();
+    ensureAnalyticsTable().catch((err) => console.error('[analytics] table setup failed:', err));
 };
 
 export const handleError: HandleServerError = ({ error }) => {

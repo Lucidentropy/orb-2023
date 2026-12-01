@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { afterNavigate } from '$app/navigation';
 	import { browser } from '$app/environment';
+	import { isAdmin } from '$lib/admin';
 	import Nav from './Nav.svelte';
 
 	declare global {
@@ -32,11 +33,23 @@
 		}
 	}
 
-	afterNavigate(({ to }) => {
+	function recordPageview(path: string, firstLoad: boolean) {
+		if (isAdmin()) return;
+		const body = JSON.stringify({
+			path,
+			title: document.title,
+			referrer: firstLoad ? document.referrer : '',
+			width: window.screen.width
+		});
+		navigator.sendBeacon('/api/hit', new Blob([body], { type: 'application/json' }));
+	}
+
+	afterNavigate(({ from, to }) => {
 		if (!to?.url) return;
 
 		const path = `${to.url.pathname}${to.url.search}`;
 		countGoatCounterPageview(path);
+		recordPageview(path, !from);
 	});
 </script>
 

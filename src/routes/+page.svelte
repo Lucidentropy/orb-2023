@@ -1,5 +1,3 @@
-<PageMeta />
-
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { onMount } from 'svelte';
@@ -12,7 +10,7 @@
 	const VIDEO_KEYS = new Set([' ', 'ArrowLeft', 'ArrowRight']);
 
 	const cta =
-		'border border-border-default bg-black/40 px-4 py-2 font-display text-xs sm:text-sm uppercase tracking-widest text-orb-highlight transition hover:border-border-strong hover:text-white hover:no-underline hover:shadow-glow-highlight';
+		'intro-cta border border-border-default bg-black/40 px-4 py-2 font-display text-xs sm:text-sm uppercase tracking-widest text-orb-highlight transition hover:border-border-strong hover:text-white hover:no-underline hover:shadow-glow-highlight';
 
 	const ABOUT =
 		'A multi-game community built around good times and good people. Sense of humor required.';
@@ -107,6 +105,8 @@
 	});
 </script>
 
+<PageMeta />
+
 <svelte:window onpointermove={onPointerMove} onpointerdown={onPointerDown} onkeydown={onKeyDown} />
 
 <div
@@ -134,16 +134,20 @@
 		class:opacity-0={idle}
 	>
 		<div
-			class="flex w-full max-w-2xl flex-col gap-3"
+			class="intro flex w-full max-w-2xl flex-col gap-3"
 			class:pointer-events-auto={!idle}
 			data-home-ui
 		>
-			<div class="border-l-[3px] border-orb-highlight bg-black/75 px-6 py-5 shadow-panel">
+			<div
+				class="intro-panel border-l-[3px] border-orb-highlight bg-black/75 px-6 py-5 shadow-panel"
+			>
 				<p class="m-0 font-display text-xs uppercase tracking-[0.25em] text-orb-highlight">
 					Online since 2000
 				</p>
-				<h1 class="text-shadow-strong m-0 mt-1 text-5xl leading-none sm:text-6xl">Clan Orb</h1>
-				<p class="mt-3 mb-0 text-sm text-orb-link/90 sm:text-base">{ABOUT}</p>
+				<h1 class="intro-title text-shadow-strong m-0 mt-1 text-5xl leading-none sm:text-6xl">
+					Clan Orb
+				</h1>
+				<p class="intro-blurb mt-3 mb-0 text-sm text-orb-link/90 sm:text-base">{ABOUT}</p>
 
 				<div class="mt-5 flex flex-wrap gap-2">
 					<a
@@ -162,7 +166,7 @@
 						<li>
 							<a
 								href={game.url}
-								class="group relative flex h-24 flex-col justify-end overflow-hidden border border-border-faint bg-black p-2 text-white hover:border-border-strong hover:text-white hover:no-underline sm:h-28 sm:p-3"
+								class="intro-tile group relative flex h-24 flex-col justify-end overflow-hidden border border-border-faint bg-black p-2 text-white hover:border-border-strong hover:text-white hover:no-underline sm:h-28 sm:p-3"
 							>
 								<img
 									src={game.image}
@@ -173,11 +177,11 @@
 									class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent"
 								></span>
 								<span
-									class="text-shadow-strong relative font-display text-sm leading-tight sm:text-lg"
+									class="intro-tile-name text-shadow-strong relative font-display text-sm leading-tight sm:text-lg"
 								>
 									{game.name}
 								</span>
-								<span class="relative hidden text-[11px] text-orb-link/80 sm:block"
+								<span class="intro-tile-blurb relative hidden text-[11px] text-orb-link/80 sm:block"
 									>{game.blurb}</span
 								>
 							</a>
@@ -230,6 +234,45 @@
 			1px 1px 1px rgba(0, 0, 0, 1),
 			0 2px 6px rgba(0, 0, 0, 0.9),
 			0 0 12px rgba(0, 0, 0, 0.6);
+	}
+
+	/* --fluid is 14.4px at 1440x900 and shrinks with whichever of width or height is tighter. */
+	@media (min-width: 768px) {
+		.intro {
+			--fluid: min(1vw, 1.6vh);
+			max-width: clamp(22rem, calc(var(--fluid) * 46), 42rem);
+		}
+
+		.intro-panel {
+			padding: clamp(0.6rem, calc(var(--fluid) * 1.4), 1.25rem)
+				clamp(0.9rem, calc(var(--fluid) * 1.65), 1.5rem);
+		}
+
+		.intro-title {
+			font-size: clamp(2rem, calc(var(--fluid) * 4.2), 3.75rem);
+		}
+
+		.intro-blurb {
+			font-size: clamp(0.8rem, calc(var(--fluid) * 1.1), 1rem);
+		}
+
+		.intro :global(.intro-cta) {
+			font-size: clamp(0.7rem, calc(var(--fluid) * 0.97), 0.875rem);
+		}
+
+		.intro-tile {
+			height: clamp(4rem, calc(var(--fluid) * 7.8), 7rem);
+		}
+
+		.intro-tile-name {
+			font-size: clamp(0.875rem, calc(var(--fluid) * 1.25), 1.125rem);
+		}
+	}
+
+	@media (min-width: 768px) and (max-height: 760px) {
+		.intro-tile-blurb {
+			display: none;
+		}
 	}
 
 	:global(body.home-page .app) {
