@@ -44,6 +44,8 @@ export type SteamGameArt = {
 	hero: string | null;
 	logo: string | null;
 	small: string | null;
+	/** Steam release date as a Unix timestamp. */
+	released: number | null;
 };
 
 export type SteamGameInfo = {

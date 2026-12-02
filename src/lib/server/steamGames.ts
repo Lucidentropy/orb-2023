@@ -8,10 +8,12 @@ const PLAYERS_TTL_MS = 10 * 60 * 1000;
 const ART_BATCH_SIZE = 50;
 const ASSET_HOST = 'https://shared.akamai.steamstatic.com/store_item_assets/';
 const LEGACY_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
+const LOGO_TIMEOUT_MS = 4000;
 
 type StoreItem = {
 	id: number;
 	success: number;
+	release?: { steam_release_date?: number };
 	assets?: {
 		asset_url_format?: string;
 		library_capsule?: string;
@@ -26,7 +28,8 @@ function legacyArt(appId: number): SteamGameArt {
 		capsule: `${LEGACY_CDN}/${appId}/library_600x900.jpg`,
 		hero: `${LEGACY_CDN}/${appId}/library_hero.jpg`,
 		logo: `${LEGACY_CDN}/${appId}/logo.png`,
-		small: `${LEGACY_CDN}/${appId}/capsule_sm_120.jpg`
+		small: `${LEGACY_CDN}/${appId}/capsule_sm_120.jpg`,
+		released: null
 	};
 }
 
@@ -36,11 +39,14 @@ function artFromItem(appId: number, item: StoreItem | undefined): SteamGameArt {
 
 	// Newer games keep art under hashed folders, which asset_url_format fills in.
 	const url = (file?: string) => (file ? ASSET_HOST + format.replace('${FILENAME}', file) : null);
+	// Once a game's library art moves to hashed folders, its fixed-name logo stops being updated.
+	const heroIsHashed = Boolean(item.assets.library_hero?.includes('/'));
 	return {
 		capsule: url(item.assets.library_capsule),
 		hero: url(item.assets.library_hero),
-		logo: `${LEGACY_CDN}/${appId}/logo.png`,
-		small: url(item.assets.small_capsule)
+		logo: heroIsHashed ? null : `${LEGACY_CDN}/${appId}/logo.png`,
+		small: url(item.assets.small_capsule),
+		released: item.release?.steam_release_date ?? null
 	};
 }
 
@@ -48,7 +54,7 @@ async function fetchStoreItems(appIds: number[]): Promise<Map<number, StoreItem>
 	const input = {
 		ids: appIds.map((appid) => ({ appid })),
 		context: { language: 'english', country_code: 'US' },
-		data_request: { include_assets: true }
+		data_request: { include_assets: true, include_release: true }
 	};
 	const res = await fetch(
 		`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`
@@ -59,9 +65,9 @@ async function fetchStoreItems(appIds: number[]): Promise<Map<number, StoreItem>
 	return new Map(items.map((item) => [item.id, item]));
 }
 
-/** Art URLs for each game, looked up from the store once and cached; new games are added as they appear. */
+/** Art URLs and release dates for each game, looked up from the store once and cached; new games are added as they appear. */
 export async function getGameArt(appIds: number[]): Promise<Record<string, SteamGameArt>> {
-	const known = (await cacheGet<Record<string, SteamGameArt>>('steam', ['art'])) ?? {};
+	const known = (await cacheGet<Record<string, SteamGameArt>>('steam', ['store-items'])) ?? {};
 	const missing = appIds.filter((id) => !known[id]);
 
 	if (missing.length) {
@@ -71,13 +77,36 @@ export async function getGameArt(appIds: number[]): Promise<Record<string, Steam
 				const items = await fetchStoreItems(batch);
 				for (const id of batch) known[id] = artFromItem(id, items.get(id));
 			}
-			await cacheSet('steam', ['art'], known, ART_TTL_MS);
+			await cacheSet('steam', ['store-items'], known, ART_TTL_MS);
 		} catch (err) {
 			console.error('[steamGames] art lookup failed:', err);
 		}
 	}
 
 	return Object.fromEntries(appIds.map((id) => [id, known[id] ?? legacyArt(id)]));
+}
+
+/**
+ * The game's current library logo, or null when it can't be looked up.
+ * Steam's web APIs don't list this file; steamcmd.net mirrors the Steam client's app info, which does.
+ */
+export async function getGameLogo(appId: number): Promise<string | null> {
+	try {
+		const logo = await cacheFetch('steam', ['logo', String(appId)], ART_TTL_MS, async () => {
+			const res = await fetch(`https://api.steamcmd.net/v1/info/${appId}`, {
+				signal: AbortSignal.timeout(LOGO_TIMEOUT_MS)
+			});
+			if (!res.ok) throw new Error(`steamcmd.net ${res.status} for ${appId}`);
+			const body = await res.json();
+			const file = body?.data?.[appId]?.common?.library_assets_full?.library_logo?.image?.english;
+			// An empty string records that the game has no logo, so it isn't looked up again.
+			return typeof file === 'string' ? `${ASSET_HOST}steam/apps/${appId}/${file}` : '';
+		});
+		return logo || null;
+	} catch (err) {
+		console.error('[steamGames] logo lookup failed:', err);
+		return null;
+	}
 }
 
 const NOT_FOUND: SteamGameInfo = {

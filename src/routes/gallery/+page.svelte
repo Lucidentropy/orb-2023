@@ -1,8 +1,3 @@
-<PageMeta
-	title="Steam Screenshot Gallery"
-	description="Browse {data.totals.shots.toLocaleString()} Steam screenshots from Orb members across {games.length} games."
-/>
-
 <script lang="ts">
 	// src/routes/gallery/+page.svelte
 	import PageMeta from '$lib/components/PageMeta.svelte';
@@ -15,13 +10,14 @@
 
 	let { data } = $props();
 
-	type Sort = 'count' | 'recent' | 'name';
+	type Sort = 'count' | 'recent' | 'release' | 'name';
 
 	const START_ROWS = 3;
 	const LIST_STEP = 30;
 	const SORTS: { id: Sort; label: string; order: string }[] = [
 		{ id: 'recent', label: 'Recent', order: 'newest screenshot first' },
 		{ id: 'count', label: 'Most shots', order: 'most screenshots first' },
+		{ id: 'release', label: 'Release date', order: 'newest release first' },
 		{ id: 'name', label: 'A–Z', order: 'alphabetical' }
 	];
 
@@ -40,6 +36,7 @@
 
 		if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
 		if (sort === 'recent') list.sort((a, b) => (b.latest ?? '').localeCompare(a.latest ?? ''));
+		if (sort === 'release') list.sort((a, b) => (b.art.released ?? 0) - (a.art.released ?? 0));
 
 		return list;
 	});
@@ -76,6 +73,11 @@
 		return `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
 	}
 </script>
+
+<PageMeta
+	title="Steam Screenshot Gallery"
+	description="Browse {data.totals.shots.toLocaleString()} Steam screenshots from Orb members across {games.length} games."
+/>
 
 <Container>
 	<orb-gallery-index-header class="mb-5 block">
@@ -209,7 +211,6 @@
 </Container>
 
 <style>
-
 	.show-more {
 		display: block;
 		text-align: center;
