@@ -9,7 +9,10 @@ export type SteamMember = {
 	personastate?: number;
 	realname?: string;
 	loccountrycode?: string;
+	gameid?: string;
 	gameextrainfo?: string;
+	/** Account creation as a Unix timestamp; only present on public profiles. */
+	timecreated?: number;
 };
 
 export type SteamGroup = {

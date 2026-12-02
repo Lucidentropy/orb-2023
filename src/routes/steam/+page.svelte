@@ -1,67 +1,130 @@
-<PageMeta title="Steam Community" description="The Orb Steam community." />
+<PageMeta title="Steam Community" description="Orb's Steam group: who's online, who's playing what, and every member." />
 
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
-	import { onMount } from 'svelte';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
-	import { steam } from 'svelte-awesome/icons';
+	import { camera, square, steam, th, thLarge } from 'svelte-awesome/icons';
+	import { onMount } from 'svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import type { SteamMember } from '$lib/types/steam';
+	import type { PageData } from './$types';
 
-	let steamData: any = $state(null);
-	let loading = $state(true);
-	let error = $state(false);
+	let { data }: { data: PageData } = $props();
 
-	onMount(async () => {
-		try {
-			const response = await fetch('/api/steam');
+	const group = $derived(data.group);
 
-			if (!response.ok) {
-				throw new Error('Failed to fetch steam data');
-			}
-
-			steamData = await response.json();
-		} catch (err) {
-			console.error(err);
-			error = true;
-		} finally {
-			loading = false;
+	type AvatarSize = 'small' | 'medium' | 'large';
+	const SIZE_KEY = 'steam-avatar-size';
+	// Steam's full avatars are 184px; large scales them up past that.
+	const SIZES: { id: AvatarSize; label: string; icon: typeof th; grid: string }[] = [
+		{
+			id: 'small',
+			label: 'Small',
+			icon: th,
+			grid: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7'
+		},
+		{
+			id: 'medium',
+			label: 'Medium',
+			icon: thLarge,
+			grid: 'grid-cols-[repeat(auto-fill,minmax(min(194px,45%),1fr))]'
+		},
+		{
+			id: 'large',
+			label: 'Large',
+			icon: square,
+			grid: 'grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))]'
 		}
+	];
+
+	let avatarSize = $state<AvatarSize>('medium');
+
+	onMount(() => {
+		const saved = localStorage.getItem(SIZE_KEY);
+		if (SIZES.some((s) => s.id === saved)) avatarSize = saved as AvatarSize;
 	});
 
-    function countryFlag(code?: string) {
-        if (!code || code.length !== 2) return '';
-        return code
-            .toUpperCase()
-            .split('')
-            .map((char) => String.fromCodePoint(127397 + char.charCodeAt(0)))
-            .join('');
-    }
+	function setAvatarSize(size: AvatarSize) {
+		avatarSize = size;
+		localStorage.setItem(SIZE_KEY, size);
+	}
 
-    const countryNames: Record<string, string> = {
-        US: 'United States',
-        CA: 'Canada',
-        GB: 'United Kingdom',
-        AU: 'Australia',
-        DE: 'Germany'
-    };
+	const regionNames =new Intl.DisplayNames(['en'], { type: 'region' });
 
-    function countryName(code?: string) {
-        if (!code) return '';
-        return countryNames[code] ?? code;
-    }
+	const playing = $derived.by(() => {
+		const byGame = new Map<string, SteamMember[]>();
+		for (const m of group?.members ?? []) {
+			if (!m.gameextrainfo) continue;
+			byGame.set(m.gameextrainfo, [...(byGame.get(m.gameextrainfo) ?? []), m]);
+		}
+		return [...byGame.entries()].sort((a, b) => b[1].length - a[1].length);
+	});
 
-    function personaLabel(state?: number) {
-        switch (state) {
-            case 1: return 'Online';
-            case 2: return 'Busy';
-            case 3: return 'Away';
-            case 4: return 'Snooze';
-            case 5: return 'Looking to Trade';
-            case 6: return 'Looking to Play';
-            default: return 'Offline';
-        }
-    }
+	const playingCount = $derived(playing.reduce((n, [, members]) => n + members.length, 0));
+
+	function countryFlag(code: string) {
+		if (code.length !== 2) return '';
+		return code
+			.toUpperCase()
+			.split('')
+			.map((char) => String.fromCodePoint(127397 + char.charCodeAt(0)))
+			.join('');
+	}
+
+	function countryName(code: string) {
+		try {
+			return regionNames.of(code.toUpperCase()) ?? code;
+		} catch {
+			return code;
+		}
+	}
+
+	function personaLabel(state?: number) {
+		switch (state) {
+			case 1:
+				return 'Online';
+			case 2:
+				return 'Busy';
+			case 3:
+				return 'Away';
+			case 4:
+				return 'Snooze';
+			case 5:
+				return 'Looking to Trade';
+			case 6:
+				return 'Looking to Play';
+			default:
+				return 'Offline';
+		}
+	}
+
+	// Steam serves the same "?" image to everyone who hasn't set an avatar.
+	const DEFAULT_AVATAR = 'fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb';
+	const hasDefaultAvatar = (m: SteamMember) => m.avatarfull?.includes(DEFAULT_AVATAR);
+	const initial = (m: SteamMember) =>
+		m.personaname.replace(/^\{-o-\}\s*/, '').charAt(0).toUpperCase() || '?';
+
+	const isPublic =(m: SteamMember) => m.communityvisibilitystate === 3 && m.profilestate === 1;
+	const sinceYear = (m: SteamMember) => (m.timecreated ? new Date(m.timecreated * 1000).getFullYear() : null);
 </script>
+
+{#snippet avatar(player: SteamMember)}
+	{#if hasDefaultAvatar(player)}
+		<div
+			class="flex aspect-square w-full items-start justify-center rounded border border-border-faint bg-bg-mid pt-[18%] text-5xl text-orb-subtle"
+			role="img"
+			aria-label="{player.personaname} has no Steam avatar"
+		>
+			{initial(player)}
+		</div>
+	{:else}
+		<img
+			class="aspect-square w-full rounded object-cover"
+			src={player.avatarfull}
+			alt="{player.personaname}'s Steam avatar"
+		/>
+	{/if}
+{/snippet}
 
 <Container>
 	<h1>
@@ -69,139 +132,193 @@
 			<Icon data={steam} scale={3} />
 		</span>
 		Steam Community
-		<p>Orb Members</p>
 	</h1>
 
-	{#if steamData}
+	{#if group}
 		<div class="space-y-6">
-			<div class="orb-card border-[3px] border-bg-mid">
-				<div class="flex flex-col items-center gap-5 text-center md:flex-row md:items-center md:text-left">
-					<div class="flex min-w-[185px] items-center justify-center">
-						<img
-							class="rounded border border-border-faint/60 bg-bg-deep/40 p-1 shadow-panel"
-							src={steamData.avatarFull}
-							alt={`${steamData.groupURL} Avatar`}
-						/>
-					</div>
+			<div class="orb-card border-transparent shadow-none">
+				<div class="flex flex-col items-center gap-5 text-center md:flex-row md:text-left">
+					<img
+						class="w-[184px] shrink-0 rounded border border-border-faint bg-bg-deep p-1 shadow-panel"
+						src={group.avatarFull}
+						alt="{group.groupName} group avatar"
+					/>
 
 					<div class="min-w-0 flex-1 space-y-3">
-						<div class="text-center md:text-left">
-							<a
-								href={`https://steamcommunity.com/groups/${steamData.groupURL}`}
-								target="_blank"
-								rel="noopener noreferrer"
-								class="inline-block"
-							>
-								<h3 class="mb-0 break-all text-base md:text-lg">
-									{`${steamData.groupName}`}
-								</h3>
-							</a>
-						</div>
+						<a
+							href="https://steamcommunity.com/groups/{group.groupURL}"
+							target="_blank"
+							rel="noopener noreferrer"
+							class="inline-block break-all text-base text-white md:text-lg"
+						>
+							{group.groupName}
+						</a>
 
-						<p class="mx-auto max-w-4xl text-sm leading-relaxed text-orb-highlight/80 md:mx-0">
-							{steamData.summary}
+						<p class="mx-auto max-w-4xl text-sm leading-relaxed whitespace-pre-line text-orb-highlight md:mx-0">
+							{group.summary}
 						</p>
 
-						<ul class="list-none flex flex-wrap justify-center gap-2 text-xs uppercase tracking-wide md:justify-start">
-							<li class="rounded border border-border-faint/60 bg-bg-deep/30 px-2 py-1 text-orb-highlight/75">
-								{steamData.memberCount} Members
-							</li>
-							<li class="rounded border border-border-faint/60 bg-bg-deep/30 px-2 py-1 text-orb-link">
-								{steamData.status.membersOnline} Online
-							</li>
-							<li class="rounded border border-success/30 bg-bg-deep/30 px-2 py-1 text-success">
-								{steamData.status.membersInGame} In Game
-							</li>
-							<li class="rounded border border-border-faint/60 bg-bg-deep/30 px-2 py-1 text-orb-highlight/60">
-								{steamData.status.membersInChat} In Chat
-							</li>
-						</ul>
+						<p class="mb-0 flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm md:justify-start">
+							<span class="text-orb-muted"><strong class="text-white">{group.memberCount}</strong> members</span>
+							<span class="text-orb-muted"><strong class="text-orb-link">{group.status.membersOnline}</strong> online</span>
+							<span class="text-orb-muted"><strong class="text-success">{playingCount}</strong> in game</span>
+							<span class="text-orb-muted"><strong class="text-white">{group.status.membersInChat}</strong> in chat</span>
+						</p>
 					</div>
 				</div>
 			</div>
 
-			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
-            {#each steamData.members as player (player.steamid)}
-                <div class="group relative overflow-hidden rounded border border-border-faint/60 bg-bg-deep/20 p-1 shadow-panel">
-                    {#if player.communityvisibilitystate === 3 && player.profilestate === 1}
-                        <a href={player.profileurl} target="_blank" rel="noopener noreferrer" class="block">
-                            <img
-                                class="aspect-square w-full rounded object-cover"
-                                src={player.avatarfull}
-                                alt={`${player.personaname}'s Steam Avatar`}
-                            />
-                        </a>
-                    {:else}
-                        <img
-                            class="aspect-square w-full rounded object-cover"
-                            src={player.avatarfull}
-                            alt={`${player.personaname}'s Steam Avatar`}
-                        />
-                    {/if}
+			{#if playing.length}
+				<section>
+					<h2 class="section-label">Playing now</h2>
+					<ul class="grid list-none gap-4 sm:grid-cols-2 lg:grid-cols-3">
+						{#each playing as [game, members] (game)}
+							{@const art = data.art[members[0].gameid ?? '']}
+							{@const banner = art?.hero ?? art?.capsule}
+							<li class="now-playing relative h-28 overflow-hidden rounded bg-bg-deep">
+								{#if banner}
+									<img
+										class="absolute inset-0 size-full object-cover"
+										src={banner}
+										alt=""
+										onerror={(e) => e.currentTarget.remove()}
+									/>
+								{/if}
+								<div class="relative flex h-full flex-col justify-end gap-2 p-3">
+									<div class="flex flex-wrap gap-x-3 gap-y-1">
+										{#each members as m (m.steamid)}
+											<span class="flex min-w-0 items-center gap-1.5 text-xs text-white">
+												<img class="size-6 rounded" src={m.avatarfull} alt="" />
+												<span class="truncate">{m.personaname}</span>
+											</span>
+										{/each}
+									</div>
+									<p class="game-title mb-0 truncate text-lg font-semibold text-white">{game}</p>
+								</div>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
 
-                    <div class="absolute inset-x-1 bottom-1 rounded bg-black/80 px-2 pt-2 text-center shadow-[0_0_24px_rgba(0,0,0,0.8)]">
-                        <p class:text-orb-link={player.personastate === 1} class="mb-0 truncate text-sm text-orb-highlight/85">
-                            {player.personaname}
-                        </p>
+			<section>
+				<div class="section-label">
+					<span role="heading" aria-level="2">Members</span>
+					<div class="order-last flex gap-1" role="group" aria-label="Avatar size">
+						{#each SIZES as size (size.id)}
+							<button
+								class="btn-filter px-2 py-1"
+								aria-pressed={avatarSize === size.id}
+								aria-label="{size.label} avatars"
+								title="{size.label} avatars"
+								onclick={() => setAvatarSize(size.id)}
+							>
+								<Icon data={size.icon} scale={0.8} />
+							</button>
+						{/each}
+					</div>
+				</div>
+				<div class="grid gap-3 {SIZES.find((s) => s.id === avatarSize)?.grid}">
+					{#each group.members as player (player.steamid)}
+						{@const shots = data.shots[player.steamid] ?? 0}
+						{@const since = sinceYear(player)}
+						<div class="group relative overflow-hidden rounded border border-border-faint bg-bg-deep p-1 shadow-panel">
+							{#if isPublic(player)}
+								<a href={player.profileurl} target="_blank" rel="noopener noreferrer" class="block">
+									{@render avatar(player)}
+								</a>
+							{:else}
+								{@render avatar(player)}
+							{/if}
 
-                        {#if player.realname}
-                            <p class="mb-0 max-h-0 overflow-hidden text-[10px] uppercase italic tracking-wide text-orb-highlight/55 opacity-0 transition-all duration-200 group-hover:mt-1 group-hover:max-h-8 group-hover:opacity-100">
-                                {player.realname}
-                            </p>
-                        {/if}
+							{#if player.personastate}
+								<span
+									class="absolute top-2 left-2 size-3 rounded-full border-2 border-bg-deep {player.personastate === 1 || player.gameextrainfo ? 'bg-success' : 'bg-warning'}"
+									role="img"
+									aria-label={personaLabel(player.personastate)}
+									title={personaLabel(player.personastate)}
+								></span>
+							{/if}
 
-                        {#if player.loccountrycode}
-                            <p class="mb-0 text-[10px] uppercase tracking-wide text-orb-highlight/50">
-                                <span class="mr-1">{countryFlag(player.loccountrycode)}</span>
-                                {countryName(player.loccountrycode)}
-                            </p>
-                        {/if}
+							{#if shots}
+								<a
+									href="/gallery/all?member={player.steamid}"
+									class="absolute top-2 right-2 flex items-center gap-1 rounded bg-bg-deep/85 px-1.5 py-0.5 text-[11px] text-orb-highlight"
+									title="{shots} screenshot{shots === 1 ? '' : 's'} in the gallery"
+								>
+									<Icon data={camera} scale={0.65} />
+									{shots}
+								</a>
+							{/if}
 
-                        {#if player.gameextrainfo}
-                            <p class="mb-0 truncate text-[10px] uppercase tracking-wide text-success/80">
-                                Playing {player.gameextrainfo}
-                            </p>
-                        {:else}
-                            <p class="mb-0 text-[10px] uppercase tracking-wide text-orb-highlight/35">
-                                {personaLabel(player.personastate)}
-                            </p>
-                        {/if}
-                    </div>
-                </div>
-            {/each}
-			</div>
-		</div>
-	{:else if loading}
-		<div class="flex flex-col items-center justify-center gap-4 py-12 text-center">
-			<svg class="h-12 w-12 animate-spin text-orb-highlight" fill="none" viewBox="0 0 24 24">
-				<circle class="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-				<path class="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z" />
-			</svg>
+							<div class="nameplate absolute inset-x-1 bottom-1 rounded bg-bg-deep/90 px-2 pt-2 pb-1 text-center">
+								<p class="mb-0 truncate text-sm {player.personastate ? 'text-orb-link' : 'text-orb-highlight'}">
+									{player.personaname}
+								</p>
 
-			<div class="space-y-1">
-				<p class="mb-0 text-lg text-orb-highlight">Reticulating Splines...</p>
-				<p class="mb-0 text-sm text-orb-highlight/60">
-					Querying Steam community data and assembling member list.
-				</p>
-			</div>
+								<div class="max-h-0 overflow-hidden opacity-0 transition-all duration-200 group-hover:max-h-12 group-hover:opacity-100 group-focus-within:max-h-12 group-focus-within:opacity-100">
+									{#if player.realname}
+										<p class="mb-0 truncate text-[10px] tracking-wide text-orb-muted uppercase italic">
+											{player.realname}
+										</p>
+									{/if}
+									{#if since}
+										<p class="mb-0 text-[10px] tracking-wide text-orb-subtle uppercase">On Steam since {since}</p>
+									{/if}
+								</div>
 
-			<div class="h-1.5 w-full max-w-md overflow-hidden rounded-full bg-orb-highlight/10">
-				<div class="h-full w-1/3 animate-pulse rounded-full bg-orb-highlight/50"></div>
-			</div>
+								{#if player.loccountrycode}
+									<p class="mb-0 truncate text-[10px] tracking-wide text-orb-subtle uppercase">
+										<span class="mr-1">{countryFlag(player.loccountrycode)}</span>
+										{countryName(player.loccountrycode)}
+									</p>
+								{/if}
+
+								{#if player.gameextrainfo}
+									<p class="mb-0 truncate text-[10px] tracking-wide text-success uppercase">
+										Playing {player.gameextrainfo}
+									</p>
+								{/if}
+							</div>
+						</div>
+					{/each}
+				</div>
+			</section>
 		</div>
 	{:else}
 		<div class="space-y-4">
 			<h2 class="text-center">API Failure</h2>
 
-			<p class="mx-auto max-w-3xl text-center text-orb-highlight/75">
+			<p class="mx-auto max-w-3xl text-center text-orb-muted">
 				No Steam Data to work with. There was a local API error, a compiler error, or Steam made a breaking change to their API.
 			</p>
 
 			<img
 				src="/images/layout/troubleshooting.jpg"
 				alt="Various dudes trying to figure this computer out."
-				class="w-full rounded-md border border-border-faint/60 bg-bg-deep/40 p-1.5 shadow-panel"
+				class="w-full rounded border border-border-faint bg-bg-deep p-1.5 shadow-panel"
 			/>
 		</div>
 	{/if}
 </Container>
+
+<style>
+	.now-playing::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(to top, var(--orb-bg-deep) 15%, transparent 85%);
+	}
+
+	.now-playing > div {
+		z-index: 1;
+	}
+
+	.game-title {
+		text-shadow: 0 1px 3px var(--orb-bg-deep);
+	}
+
+	.nameplate {
+		box-shadow: 0 0 24px var(--orb-bg-deep);
+	}
+</style>

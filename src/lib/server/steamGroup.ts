@@ -1,19 +1,65 @@
-// Orb's Steam group and its members, cached for a day.
+// Orb's Steam group and its members.
 import { STEAM } from '$env/static/private';
 import { cacheFetch } from '$lib/server/cacheHandler';
 import type { JsonValue } from '$lib/types/generic';
-import type { SteamGroup } from '$lib/types/steam';
+import type { SteamGroup, SteamMember } from '$lib/types/steam';
 
 const GROUP_SLUG = 'orb';
-const STEAM_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const ROSTER_TTL_MS = 24 * 60 * 60 * 1000;
+const LIVE_TTL_MS = 10 * 60 * 1000;
+const SUMMARY_BATCH_SIZE = 100;
 
-/** The cached group, refreshed from Steam once it is a day old; falls back to the last copy if Steam fails. */
-export async function getSteamGroup(): Promise<SteamGroup> {
+/** The member list with names and avatars, refreshed daily; falls back to the last copy if Steam fails. */
+export function getSteamGroup(): Promise<SteamGroup> {
+	return cachedGroup(['guild', GROUP_SLUG], ROSTER_TTL_MS);
+}
+
+/** The same group with online and in-game status no more than a few minutes old. */
+export function getSteamGroupLive(): Promise<SteamGroup> {
+	return cachedGroup(['guild', GROUP_SLUG, 'live'], LIVE_TTL_MS);
+}
+
+async function cachedGroup(keyParts: string[], ttlMs: number): Promise<SteamGroup> {
 	// Steam leaves some member fields out, and those optional fields don't fit JsonValue.
-	const data = await cacheFetch('steam', ['guild', GROUP_SLUG], STEAM_CACHE_TTL_MS, () =>
+	const data = await cacheFetch('steam', keyParts, ttlMs, () =>
 		fetchSteamGroup().then((group) => group as unknown as JsonValue)
 	);
 	return data as unknown as SteamGroup;
+}
+
+async function fetchSummaries(ids: string[]): Promise<SteamMember[]> {
+	const members: SteamMember[] = [];
+	for (let i = 0; i < ids.length; i += SUMMARY_BATCH_SIZE) {
+		const batch = ids.slice(i, i + SUMMARY_BATCH_SIZE);
+		const res = await fetch(
+			`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/` +
+				`?key=${STEAM}&steamids=${batch.join(',')}&format=json`
+		);
+		if (!res.ok) throw new Error(`Failed to fetch Steam summaries: ${res.status}`);
+		const body = await res.json();
+		for (const p of body?.response?.players ?? []) {
+			members.push({
+				steamid: p.steamid,
+				personaname: p.personaname ?? '',
+				profileurl: p.profileurl,
+				avatarfull: p.avatarfull,
+				communityvisibilitystate: p.communityvisibilitystate,
+				profilestate: p.profilestate,
+				personastate: p.personastate,
+				realname: p.realname,
+				loccountrycode: p.loccountrycode,
+				gameid: p.gameid,
+				gameextrainfo: p.gameextrainfo,
+				timecreated: p.timecreated
+			});
+		}
+	}
+	return members;
+}
+
+// Members wearing the {-o-} tag sort first.
+function sortKey(member: SteamMember): string {
+	return member.personaname.toUpperCase().replace('} ', '}');
 }
 
 async function fetchSteamGroup(): Promise<SteamGroup> {
@@ -21,13 +67,12 @@ async function fetchSteamGroup(): Promise<SteamGroup> {
 		throw new Error('Missing STEAM environment variable');
 	}
 
-	const xmlUrl = `https://steamcommunity.com/groups/${GROUP_SLUG}/memberslistxml/?xml=1`;
-	const xmlResponse = await fetch(xmlUrl);
-
+	const xmlResponse = await fetch(
+		`https://steamcommunity.com/groups/${GROUP_SLUG}/memberslistxml/?xml=1`
+	);
 	if (!xmlResponse.ok) {
 		throw new Error(`Failed to fetch Steam XML: ${xmlResponse.status}`);
 	}
-
 	const xml = await xmlResponse.text();
 
 	const get = (tag: string) => {
@@ -35,61 +80,41 @@ async function fetchSteamGroup(): Promise<SteamGroup> {
 		return match?.[1]?.trim() ?? '';
 	};
 
-	const clean = (value: string) =>
-		value
-			.replace(/^<!\[CDATA\[/, '')
-			.replace(/\]\]>$/, '')
+	const unwrap = (value: string) =>
+		value.replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '').trim();
+
+	// The group summary is BBCode with HTML line breaks and repeats the group name in its banner.
+	const cleanText = (value: string) =>
+		unwrap(value)
 			.replace(/<br\s*\/?>/gi, '\n')
 			.replace(/<[^>]+>/g, '')
 			.replace(/\[.*?\]/g, '')
 			.replace(/Clan Orb/g, '')
 			.trim();
 
-	const ids: string[] = [];
-	const regex = /<steamID64>(.*?)<\/steamID64>/g;
-	let match: RegExpExecArray | null = null;
-
-	while ((match = regex.exec(xml)) !== null) {
-		ids.push(match[1].trim());
-	}
-
+	const ids = [...xml.matchAll(/<steamID64>(.*?)<\/steamID64>/g)].map((m) => m[1].trim());
 	if (!ids.length) {
 		throw new Error('No Steam IDs found');
 	}
 
-	const playerSummaryUrl =
-		`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/` +
-		`?key=${STEAM}&steamids=${ids.join(',')}&format=json`;
-
-	const summaryResponse = await fetch(playerSummaryUrl);
-
-	if (!summaryResponse.ok) {
-		throw new Error(`Failed to fetch Steam summaries: ${summaryResponse.status}`);
-	}
-
-	const summaryJson = await summaryResponse.json();
-	const players = summaryJson?.response?.players ?? [];
-
-	const members = [...players].sort((a, b) => {
-		const nameA = (a.personaname || '').toUpperCase().replace('} ', '}');
-		const nameB = (b.personaname || '').toUpperCase().replace('} ', '}');
-
+	const members = (await fetchSummaries(ids)).sort((a, b) => {
+		const nameA = sortKey(a);
+		const nameB = sortKey(b);
 		if (nameA.startsWith('{') !== nameB.startsWith('{')) {
 			return nameA.startsWith('{') ? -1 : 1;
 		}
-
 		return nameA.localeCompare(nameB);
 	});
 
 	return {
 		groupID: Number(get('groupID64') || 0),
-		groupName: clean(get('groupName')),
-		groupURL: clean(get('groupURL')),
-		headline: clean(get('headline')),
-		summary: clean(get('summary')),
-		avatarIcon: clean(get('avatarIcon')),
-		avatarMedium: clean(get('avatarMedium')),
-		avatarFull: clean(get('avatarFull')),
+		groupName: unwrap(get('groupName')),
+		groupURL: unwrap(get('groupURL')),
+		headline: cleanText(get('headline')),
+		summary: cleanText(get('summary')),
+		avatarIcon: unwrap(get('avatarIcon')),
+		avatarMedium: unwrap(get('avatarMedium')),
+		avatarFull: unwrap(get('avatarFull')),
 		memberCount: Number(get('memberCount') || 0),
 		status: {
 			membersInChat: Number(get('membersInChat') || 0),
