@@ -266,23 +266,40 @@ const plain = (rows: readonly AnalyticsCount[]) =>
 
 /**
  * Stats from the start of the UTC day days - 1 ago until now (days = 1 is today), compared with
- * the same stretch of time just before it.
+ * the same stretch of time just before it. 'all' covers everything since the first hit, with
+ * nothing to compare with.
  */
-export async function analyticsStats(days: number, table: HitsTable = 'page_hits'): Promise<AnalyticsStats> {
+export async function analyticsStats(
+	range: number | 'all',
+	table: HitsTable = 'page_hits'
+): Promise<AnalyticsStats> {
 	await ensureAnalyticsTable();
 	const now = new Date();
 	const today = new Date(utcDay(now));
+	const all = range === 'all';
+	let days = all ? 1 : range;
+	if (all) {
+		const [{ first }] = await sql<{ first: Date | null }[]>`SELECT min(created_at) AS first FROM ${sql(table)}`;
+		if (first) days = Math.round((today.getTime() - new Date(utcDay(first)).getTime()) / DAY_MS) + 1;
+	}
 	const length = days * DAY_MS;
 	const span = { from: new Date(today.getTime() - (days - 1) * DAY_MS), to: now };
-	const previous = { from: new Date(span.from.getTime() - length), to: new Date(now.getTime() - length) };
+	const previous = all
+		? { from: span.from, to: span.from }
+		: { from: new Date(span.from.getTime() - length), to: new Date(now.getTime() - length) };
 	const yearSpan = { from: new Date(today.getTime() - 364 * DAY_MS), to: now };
 
-	const hourly = days === 1;
-	const format = hourly ? 'HH24' : 'YYYY-MM-DD';
-	const keysFrom = (from: Date) =>
-		hourly
-			? Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'))
-			: Array.from({ length: days }, (_, i) => utcDay(new Date(from.getTime() + i * DAY_MS)));
+	const unit = days === 1 ? 'hour' : days > 400 ? 'month' : 'day';
+	const format = { hour: 'HH24', day: 'YYYY-MM-DD', month: 'YYYY-MM' }[unit];
+	const keysFrom = (from: Date) => {
+		if (unit === 'hour') return Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'));
+		if (unit === 'day') return Array.from({ length: days }, (_, i) => utcDay(new Date(from.getTime() + i * DAY_MS)));
+		const keys: string[] = [];
+		for (let m = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth())); m <= now; m.setUTCMonth(m.getUTCMonth() + 1)) {
+			keys.push(utcDay(m).slice(0, 7));
+		}
+		return keys;
+	};
 
 	const [
 		hits,
@@ -337,7 +354,7 @@ export async function analyticsStats(days: number, table: HitsTable = 'page_hits
 	const timeline: AnalyticsBucket[] = keysFrom(span.from).map((key, i) => {
 		const visitorRow = visitorMap.get(key);
 		return {
-			label: hourly ? `${key}:00` : key,
+			label: unit === 'hour' ? `${key}:00` : key,
 			views: hitMap.get(key)?.views ?? 0,
 			visitors: hitMap.get(key)?.visitors ?? 0,
 			previousViews: previousHitMap.get(previousKeys[i])?.views ?? 0,
@@ -356,6 +373,8 @@ export async function analyticsStats(days: number, table: HitsTable = 'page_hits
 
 	return {
 		days,
+		all,
+		unit,
 		current: totals([...visitorRows]),
 		previous: totals([...previousVisitorRows]),
 		timeline,

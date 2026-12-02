@@ -29,6 +29,14 @@ export function dayLabel(key: string, short = false): string {
 	return (short ? shortDayFormat : dayFormat).format(date);
 }
 
+const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** "2026-12" as "Dec 2026". */
+export function monthLabel(key: string): string {
+	const date = new Date(`${key}-01T00:00:00Z`);
+	return Number.isNaN(date.getTime()) ? key : monthFormat.format(date);
+}
+
 export function timeAgo(iso: string, now: number): string {
 	const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
 	if (seconds < 60) return `${seconds}s ago`;

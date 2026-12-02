@@ -21,7 +21,7 @@ export interface AnalyticsTotals {
 	known: number;
 }
 
-/** One bar of the main chart: a day, or an hour in the today view. */
+/** One bar of the main chart: an hour, a day or a month. */
 export interface AnalyticsBucket {
 	label: string;
 	views: number;
@@ -76,6 +76,10 @@ export interface AnalyticsRecords {
 
 export interface AnalyticsStats {
 	days: number;
+	/** Covers everything since the first hit, so there is no previous period. */
+	all: boolean;
+	/** What one bar of the timeline stands for. */
+	unit: 'hour' | 'day' | 'month';
 	current: AnalyticsTotals;
 	previous: AnalyticsTotals;
 	timeline: AnalyticsBucket[];

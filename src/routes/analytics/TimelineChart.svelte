@@ -1,8 +1,14 @@
 <script lang="ts">
 	import type { AnalyticsBucket } from '$lib/types/analytics';
-	import { dayLabel, fmt, percent } from './format';
+	import { dayLabel, fmt, monthLabel, percent } from './format';
 
-	let { buckets, hourly }: { buckets: AnalyticsBucket[]; hourly: boolean } = $props();
+	let {
+		buckets,
+		unit,
+		compare = true
+	}: { buckets: AnalyticsBucket[]; unit: 'hour' | 'day' | 'month'; compare?: boolean } = $props();
+
+	const hourly = $derived(unit === 'hour');
 
 	let hover = $state<number | null>(null);
 
@@ -19,7 +25,8 @@
 	const ticks = $derived(
 		[...new Set([0, 1, 2, 3, 4, 5].map((k) => Math.round((k * (buckets.length - 1)) / 5)))]
 	);
-	const label = (b: AnalyticsBucket, short: boolean) => (hourly ? b.label : dayLabel(b.label, short));
+	const label = (b: AnalyticsBucket, short: boolean) =>
+		unit === 'hour' ? b.label : unit === 'month' ? monthLabel(b.label) : dayLabel(b.label, short);
 	const active = $derived(hover === null ? null : buckets[hover]);
 	const align = $derived(
 		hover === null ? '' : hover < buckets.length * 0.2 ? 'left' : hover > buckets.length * 0.8 ? 'right' : 'center'
@@ -64,21 +71,23 @@
 				{/each}
 			</div>
 
-			<svg
-				class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-				viewBox="0 0 {buckets.length} 100"
-				preserveAspectRatio="none"
-				aria-hidden="true"
-			>
-				<polyline
-					points={previousLine}
-					fill="none"
-					class="stroke-orb-muted"
-					stroke-width="1.5"
-					stroke-dasharray="4 3"
-					vector-effect="non-scaling-stroke"
-				/>
-			</svg>
+			{#if compare}
+				<svg
+					class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+					viewBox="0 0 {buckets.length} 100"
+					preserveAspectRatio="none"
+					aria-hidden="true"
+				>
+					<polyline
+						points={previousLine}
+						fill="none"
+						class="stroke-orb-muted"
+						stroke-width="1.5"
+						stroke-dasharray="4 3"
+						vector-effect="non-scaling-stroke"
+					/>
+				</svg>
+			{/if}
 
 			{#if active && hover !== null}
 				<div
@@ -94,8 +103,10 @@
 						<dd class="m-0 text-right text-white">{fmt(active.visitors)}</dd>
 						<dt class="text-orb-muted">Bounce</dt>
 						<dd class="m-0 text-right text-orb-highlight">{percent(active.bounceRate)}</dd>
-						<dt class="text-orb-subtle">{hourly ? 'Yesterday' : 'Previous'}</dt>
-						<dd class="m-0 text-right text-orb-subtle">{fmt(active.previousViews)}</dd>
+						{#if compare}
+							<dt class="text-orb-subtle">{hourly ? 'Yesterday' : 'Previous'}</dt>
+							<dd class="m-0 text-right text-orb-subtle">{fmt(active.previousViews)}</dd>
+						{/if}
 					</dl>
 				</div>
 			{/if}
@@ -116,10 +127,12 @@
 		<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-orb-subtle">
 			<span><span class="mr-1 inline-block h-2 w-2 bg-orb-highlight"></span>Visitors</span>
 			<span><span class="mr-1 inline-block h-2 w-2 bg-orb-highlight/25"></span>Views</span>
-			<span>
-				<span class="mr-1 inline-block w-3 border-t-2 border-dashed border-orb-muted align-middle"></span>
-				{hourly ? 'Yesterday' : 'Previous period'}
-			</span>
+			{#if compare}
+				<span>
+					<span class="mr-1 inline-block w-3 border-t-2 border-dashed border-orb-muted align-middle"></span>
+					{hourly ? 'Yesterday' : 'Previous period'}
+				</span>
+			{/if}
 		</div>
 	</div>
 </div>
