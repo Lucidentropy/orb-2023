@@ -1,3 +1,4 @@
+import { navItems } from '$lib/data/nav/navItems';
 import { pageTitle } from '$lib/site';
 import type { SiteMapNode, SiteMapRoute, SiteMapStatus } from '$lib/types/siteMap';
 
@@ -45,19 +46,24 @@ export function buildSiteMap(): SiteMapRoute[] {
 		return routeDirs.find((r) => dir === r || dir.startsWith(r + '/')) ?? null;
 	};
 
-	const navSource = (sourceFiles[NAV_FILE] ?? '')
-		.split('\n')
-		.filter((line) => !line.trim().startsWith('//'))
-		.join('\n');
+	const navEntries = navItems.flatMap((item) =>
+		[item, ...(item.subItems ?? [])].map((entry) => ({ url: entry.url, devOnly: !!item.devOnly }))
+	);
 
 	const routes = [...dirs.entries()].map(([dir, files]): SiteMapRoute => {
 		const path = dirToPath(dir);
 		const sources = files.map((f) => routeFiles[f]);
 		const svelte = files.find((f) => f.endsWith('.svelte'));
 		const meta = svelte ? routeFiles[svelte].match(/<PageMeta\b[^>]*?\/>/)?.[0] : undefined;
-		const title = meta
-			? pageTitle(meta.match(/\btitle=(?:"([^"]*)"|(\{[^\n]*?\})\s)/)?.slice(1).find(Boolean))
-			: null;
+		const rawTitle = meta
+			?.match(/\btitle=(?:"([^"]*)"|(\{[^\n]*?\})\s)/)
+			?.slice(1)
+			.find(Boolean);
+		const title = meta ? pageTitle(rawTitle) : null;
+		const name = rawTitle?.startsWith('{')
+			? (rawTitle.match(/\?\?\s*'([^']+)'/)?.[1] ?? null)
+			: (rawTitle ?? null);
+		const noindex = !!meta && /\bnoindex\b/.test(meta);
 		const redirectTo = svelte
 			? null
 			: (sources
@@ -72,7 +78,9 @@ export function buildSiteMap(): SiteMapRoute[] {
 						.filter(([file, src]) => file !== NAV_FILE && ownerOf(file) !== dir && pattern.test(src))
 						.map(([file]) => file.slice(1));
 
-		const inNav = navSource.includes(`url: '${path}'`);
+		const navEntry = navEntries.find((entry) => entry.url === path);
+		const inNav = !!navEntry;
+		const devOnly = !!navEntry?.devOnly;
 		let status: SiteMapStatus = 'unlinked';
 		if (redirectTo) status = 'redirect';
 		else if (inNav || path === '/') status = 'nav';
@@ -83,6 +91,9 @@ export function buildSiteMap(): SiteMapRoute[] {
 			dynamic: path.includes('['),
 			status,
 			title,
+			name,
+			noindex,
+			devOnly,
 			redirectTo,
 			files: files.map((f) => f.slice(1)),
 			referencedBy

@@ -5,6 +5,9 @@ export interface SiteMapRoute {
 	dynamic: boolean;
 	status: SiteMapStatus;
 	title: string | null;
+	name: string | null;
+	noindex: boolean;
+	devOnly: boolean;
 	redirectTo: string | null;
 	files: string[];
 	referencedBy: string[];

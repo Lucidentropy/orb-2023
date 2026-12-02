@@ -5,15 +5,8 @@
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { arrowCircleOLeft, angleDown, bars, times } from 'svelte-awesome/icons';
 	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
-
-	interface NavItem {
-		text: string;
-		url?: string;
-		icon?: string;
-		subItems?: NavItem[];
-		devOnly?: boolean;
-		divider?: boolean;
-	}
+	import type { NavItem } from '$lib/types/nav';
+	import { navItems } from '$lib/data/nav/navItems';
 
 	const navText = 'font-display text-xs font-bold uppercase tracking-widest';
 	const desktopList =
@@ -66,43 +59,6 @@
 		}
 		caretVisible = true;
 	});
-
-	const navItems: NavItem[] = [
-		{ text: 'Home', url: '/' },
-		{
-			text: 'The Community',
-			subItems: [
-				{ text: 'About Orb', url: '/about' },
-				{ text: 'Image Gallery', url: '/gallery' },
-				{ text: 'Joining Orb', url: '/join' },
-				{ text: 'Links', url: '/links' },
-				{ text: 'Steam', url: '/steam' }
-			]
-		},
-		{
-			text: 'Games',
-			subItems: [
-				{ text: 'GTA Online', url: '/gta' },
-				{ text: 'Elite', url: '/elite' },
-				{ text: 'Palia', url: '/palia' },
-				{ text: 'Tribes', url: '/tribes' },
-				{ text: 'WoW', url: '/wow' },
-				{ text: 'Warframe', url: '/warframe' },
-				{ text: 'Free Games', url: '/freegames', divider: true }
-			]
-		},
-		// { text: 'Login', url: '/login' },
-		{
-			text: 'Admin',
-			devOnly: true,
-			subItems: [
-				{ text: 'Style Guide', url: '/styleguide' },
-				{ text: 'Misc', url: '/misc' },
-				{ text: 'Site Map', url: '/site-map' },
-				{ text: 'Analytics', url: '/analytics' }
-			]
-		}
-	];
 
 	let isDev = $state(false);
 	let mobileOpen = $state(false);
