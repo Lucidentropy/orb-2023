@@ -12,10 +12,46 @@
     import { faItchIo, faSteam } from '@fortawesome/free-brands-svg-icons';
     import { faEpicGames, faGog, PLATFORM_ICONS } from '$lib/data/freegames/stores';
     import type { StoreGame } from '$lib/types/freegames';
+    import { onMount } from 'svelte';
 
     let { data } = $props();
 
     let showDlc = $state(false);
+
+    const VISIT_KEY = 'freegames:visit';
+    const VISIT_LENGTH_MS = 5 * 60 * 1000;
+    let newIds = $state(new Set<string>());
+
+    interface Visit {
+        ids: string[];
+        previous: string[];
+        startedAt: number;
+    }
+
+    /**
+     * Marks games missing from the previous visit as new. Reloads within five minutes count as the
+     * same visit, so the tags stay until then.
+     */
+    onMount(() => {
+        const ids = [data.epic, data.gog, data.steam, data.itch, data.other].flat().map((g) => g.id);
+        try {
+            const stored = localStorage.getItem(VISIT_KEY);
+            const visit: Visit | null = stored ? JSON.parse(stored) : null;
+            if (!visit) {
+                localStorage.setItem(VISIT_KEY, JSON.stringify({ ids, previous: ids, startedAt: Date.now() }));
+                return;
+            }
+            const ongoing = Date.now() - visit.startedAt < VISIT_LENGTH_MS;
+            const previous = ongoing ? visit.previous : visit.ids;
+            const seen = new Set(previous);
+            newIds = new Set(ids.filter((id) => !seen.has(id)));
+            if (!ongoing) {
+                localStorage.setItem(VISIT_KEY, JSON.stringify({ ids, previous, startedAt: Date.now() }));
+            }
+        } catch {
+            // Storage blocked or corrupt: nothing is marked new.
+        }
+    });
 
     const sections = $derived(
         [
@@ -37,7 +73,10 @@
 </script>
 
 {#snippet card(game: StoreGame)}
-    <a class="orb-card flex w-full flex-col gap-1.5 p-2.5! no-underline sm:w-[25.5rem]" href={game.url} target="_blank" rel="noopener noreferrer">
+    <a class="orb-card relative flex w-full flex-col gap-1.5 p-2.5! no-underline sm:w-[25.5rem]" href={game.url} target="_blank" rel="noopener noreferrer">
+        {#if newIds.has(game.id)}
+            <span class="badge-solid-primary absolute top-4 left-4 z-10 bg-bg-deep! px-2.5! py-1! text-sm! shadow-lg" title="New since your last visit">New</span>
+        {/if}
         <img src={game.image} alt="" loading="lazy" class="aspect-video w-full rounded object-cover" />
 
         <div class="flex items-baseline justify-between gap-3">
@@ -77,10 +116,17 @@
         <p>All games on this page are free to own</p>
     </h1>
 
-    <label class="check ml-auto flex w-fit">
-        <input type="checkbox" class="check-input" bind:checked={showDlc} />
-        Include DLC &amp; loot
-    </label>
+    <div class="flex flex-wrap items-center gap-3">
+        {#if newIds.size}
+            <span class="flex items-center gap-2 text-sm">
+                <span class="badge-solid-primary">New</span> New since your last visit
+            </span>
+        {/if}
+        <label class="check ml-auto flex w-fit">
+            <input type="checkbox" class="check-input" bind:checked={showDlc} />
+            Include DLC &amp; loot
+        </label>
+    </div>
 
     <div class="flex flex-wrap gap-x-3">
         {#each sections as section (section.name)}
