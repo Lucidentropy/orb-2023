@@ -3,40 +3,41 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
 </script>
 
 <Container>
-	<h1>
-		Joining Orb
-	</h1>
+	<h1>Joining Orb</h1>
 
-	<div class="space-y-6">
-		<div class="orb-card space-y-4">
-			<p>
-				Joining Orb is generally done by referral of someone already in the community.
+	<div class="flex flex-col gap-8 py-2">
+		<div class="orb-card flex flex-col gap-4 leading-relaxed">
+			<p class="mb-0">
+				Joining Orb is generally done by referral from someone already in the community.
 			</p>
-			<p>
-				If you're interested in joining, the best way to get started is by jumping into Discord
-				and getting to know the group.
+			<p class="mb-0">
+				If you're interested, the best way to get started is to jump into our Discord and get to
+				know the group.
 			</p>
-			<p>
-				Join us on Discord here:
-				<a href="https://discord.gg/3ZHQfaR3ky" target="_blank" rel="noopener noreferrer">
-					https://discord.gg/3ZHQfaR3ky
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
+				<a
+					class="btn btn-primary"
+					href={DISCORD_INVITE}
+					onclick={openDiscordModal}
+				>
+					Orb Discord
 				</a>
-			</p>
-		</div>
-
-		<div class="alert-warning">
-			<span class="font-mono">⚠</span>
-			<div>
-				<p class="font-semibold text-warning">Open applications are not available at this time.</p>
-				<p class="text-warning-muted/80">
-					Orb membership is typically referral-based. If you're interested in joining,
-					get to know the community or connect with us on Discord.
-				</p>
+				<span class="font-mono text-sm text-orb-subtle">discord.gg/3ZHQfaR3ky</span>
 			</div>
 		</div>
 
+		<div class="alert-info">
+			<span class="font-mono">ℹ</span>
+			<div>
+				<p class="mb-0 font-semibold">No open applications</p>
+				<p class="mb-0 opacity-80">
+					Membership is referral-based, so there's no form to fill out.
+				</p>
+			</div>
+		</div>
 	</div>
 </Container>

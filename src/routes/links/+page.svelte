@@ -3,13 +3,14 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
 
 	const sections = [
 		{
 			title: 'Orb on Other Platforms',
 			links: [
 				{ label: 'Orb Steam Page', href: 'https://steamcommunity.com/groups/Orb' },
-				{ label: 'Orb Discord Invite Link', href: 'https://discord.gg/3ZHQfaR3ky' },
+				{ label: 'Orb Discord Invite Link', href: DISCORD_INVITE },
 				{ label: 'Orb GTA 5 Online Crew', href: 'https://socialclub.rockstargames.com/crew/clan_orb' }
 			]
 		},
@@ -62,6 +63,7 @@
 							href={link.href}
 							target="_blank"
 							rel="noopener noreferrer"
+							onclick={link.href === DISCORD_INVITE ? openDiscordModal : undefined}
 							class="group block rounded border border-border-faint/60 bg-bg-deep/20 px-4 py-3 no-underline transition hover:border-border hover:bg-bg-deep/35"
 						>
 							<div class="flex items-center justify-between gap-4">

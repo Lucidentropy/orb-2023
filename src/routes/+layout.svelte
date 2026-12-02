@@ -7,6 +7,7 @@
 	import { SITE_TITLE } from '$lib/site';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
+	import DiscordModal from '$lib/components/DiscordModal.svelte';
 	let { children } = $props();
 
 	// Svelte never resets document.title, so a page without PageMeta would keep the previous page's title.
@@ -51,4 +52,5 @@
     {#if !page.data?.hideChrome}
         <Footer />
     {/if}
+    <DiscordModal />
 </div>

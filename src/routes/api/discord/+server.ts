@@ -12,7 +12,7 @@ export async function GET() {
     if (cached) return json(cached);
 
     try {
-        const res = await fetch(`https://discord.com/api/guilds/${GUILD_ID}/widget.json`);
+        const res = await fetch(`https://discord.com/api/guilds/${GUILD_ID}/widget.json?t=${Date.now()}`);
         if (!res.ok) throw new Error(`widget ${res.status}`);
         const data = (await res.json()) as DiscordData;
         await setCachedJson('discord', ['widget'], data as unknown as JsonValue, TTL_MS, 'json_cache');

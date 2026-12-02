@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { onMount } from 'svelte';
+	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
 	import Pogotron from '$lib/components/Pogotron.svelte';
 	import { featuredGames, otherGames } from '$lib/data/home/games';
 	import { activeTheme } from '$lib/stores/themeStore';
@@ -152,9 +153,8 @@
 				<div class="mt-5 flex flex-wrap gap-2">
 					<a
 						class={cta}
-						href="https://discord.gg/3ZHQfaR3ky"
-						target="_blank"
-						rel="noopener noreferrer">Join our Discord</a
+						href={DISCORD_INVITE}
+						onclick={openDiscordModal}>Join our Discord</a
 					>
 					<a class={cta} href="/gallery">Member screenshots</a>
 				</div>

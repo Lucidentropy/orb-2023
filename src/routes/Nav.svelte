@@ -4,7 +4,7 @@
 	import { fly } from 'svelte/transition';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { arrowCircleOLeft, angleDown, bars, times } from 'svelte-awesome/icons';
-	import NavDiscord from '$lib/components/NavDiscord.svelte';
+	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
 
 	interface NavItem {
 		text: string;
@@ -106,7 +106,6 @@
 
 	let isDev = $state(false);
 	let mobileOpen = $state(false);
-	let discordOpen = $state(false);
 	let activeItem = $state<NavItem | null>(
 		navItems.find((item) =>
 			item.subItems?.some((sub) => page.url.pathname.startsWith(sub.url ?? ''))
@@ -128,9 +127,6 @@
 		mobileOpen = true;
 	}
 
-	function toggleDiscord() {
-		discordOpen = !discordOpen;
-	}
 
 	function closeMobile() {
 		mobileOpen = false;
@@ -226,24 +222,18 @@
 					</li>
 				{/each}
 				<li class="relative h-full">
-					<button
-						type="button"
-						onclick={toggleDiscord}
-						aria-expanded={discordOpen}
-						class="btn-link flex h-full items-center gap-2 px-2 {navText} {discordOpen ? 'text-white' : 'text-orb-highlight hover:text-white'}"
+					<a
+						href={DISCORD_INVITE}
+						onclick={openDiscordModal}
+						class="flex h-full items-center gap-2 px-2 {navText} text-orb-highlight no-underline hover:text-white"
 					>
 						<img src="/images/discord.svg" alt="" class="size-4" />
 						Discord
-						<span class="inline-flex transition-transform duration-200 {discordOpen ? 'rotate-180' : ''}">
-							<Icon data={angleDown} class="opacity-60" />
-						</span>
-					</button>
+					</a>
 				</li>
 			</ul>
 		{/if}
 	</div>
-
-	<NavDiscord open={discordOpen} />
 </nav>
 
 {#if mobileOpen}
@@ -298,15 +288,13 @@
 					</li>
 				{/each}
 				<li class="border-b border-white/10">
-					<button
-						type="button"
-						onclick={() => { toggleDiscord(); mobileOpen = false; }}
-						aria-expanded={discordOpen}
-						class="btn-link flex w-full items-center justify-between px-4 py-3 {navText} text-orb-highlight hover:text-white"
+					<a
+						href={DISCORD_INVITE}
+						onclick={(event) => { openDiscordModal(event); mobileOpen = false; }}
+						class="flex items-center gap-2 px-4 py-3 {navText} text-orb-highlight no-underline hover:text-white"
 					>
-						<span class="flex items-center gap-2"><img src="/images/discord.svg" alt="" class="size-4" /> Discord</span>
-						<span class="inline-flex transition-transform duration-200 {discordOpen ? 'rotate-180' : ''}"><Icon data={angleDown} class="opacity-50" /></span>
-					</button>
+						<img src="/images/discord.svg" alt="" class="size-4" /> Discord
+					</a>
 				</li>
 			</ul>
 		{/if}
