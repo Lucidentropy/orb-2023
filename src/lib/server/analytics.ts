@@ -1,20 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sql } from '$lib/server/db';
 import { cacheGetStale, cacheSet } from '$lib/server/cacheHandler';
-import type {
-	AnalyticsCount,
-	AnalyticsDay,
-	AnalyticsPage,
-	AnalyticsStats,
-	HitInput
-} from '$lib/types/analytics';
+import { countryOf } from '$lib/server/geoip';
+import type { HitInput } from '$lib/types/analytics';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BOT_UA = /bot|crawl|spider|slurp|headless|lighthouse|preview|monitor|curl|wget/i;
+const LANGUAGE_TAG = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
 
 let tableReady: Promise<void> | null = null;
 
-/** Creates the page_hits table on first use. */
+/** Creates the page_hits table on first use, and adds columns added since. */
 export function ensureAnalyticsTable(): Promise<void> {
 	tableReady ??= (async () => {
 		await sql`
@@ -30,6 +26,10 @@ export function ensureAnalyticsTable(): Promise<void> {
 				screen text NOT NULL
 			)
 		`;
+		await sql`ALTER TABLE page_hits ADD COLUMN IF NOT EXISTS language text`;
+		await sql`ALTER TABLE page_hits ADD COLUMN IF NOT EXISTS entry boolean NOT NULL DEFAULT false`;
+		await sql`ALTER TABLE page_hits ADD COLUMN IF NOT EXISTS is_returning boolean`;
+		await sql`ALTER TABLE page_hits ADD COLUMN IF NOT EXISTS country text`;
 		await sql`CREATE INDEX IF NOT EXISTS page_hits_created_at_idx ON page_hits (created_at)`;
 	})().catch((err) => {
 		tableReady = null;
@@ -94,8 +94,20 @@ function cleanReferrer(referrer: string, host: string): string | null {
 	}
 }
 
+const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
+
+/** "en-US" as "English (United States)". */
+export function languageName(tag: string): string {
+	try {
+		return languageNames.of(tag) ?? tag;
+	} catch {
+		return tag;
+	}
+}
+
 export async function recordHit(hit: HitInput): Promise<void> {
 	if (!hit.path.startsWith('/') || BOT_UA.test(hit.userAgent)) return;
+	const language = LANGUAGE_TAG.test(hit.language) ? hit.language.slice(0, 35) : null;
 	try {
 		await ensureAnalyticsTable();
 		const day = new Date().toISOString().slice(0, 10);
@@ -104,7 +116,7 @@ export async function recordHit(hit: HitInput): Promise<void> {
 			.digest('hex')
 			.slice(0, 32);
 		await sql`
-			INSERT INTO page_hits (path, title, referrer, visitor, browser, os, screen)
+			INSERT INTO page_hits (path, title, referrer, visitor, browser, os, screen, language, entry, is_returning, country)
 			VALUES (
 				${hit.path.slice(0, 500)},
 				${hit.title.slice(0, 200)},
@@ -112,72 +124,14 @@ export async function recordHit(hit: HitInput): Promise<void> {
 				${visitor},
 				${browserName(hit.userAgent)},
 				${osName(hit.userAgent)},
-				${screenSize(hit.width)}
+				${screenSize(hit.width)},
+				${language},
+				${hit.entry},
+				${hit.returning},
+				${await countryOf(hit.ip)}
 			)
 		`;
 	} catch (err) {
 		console.error('[analytics] recordHit failed:', err);
 	}
-}
-
-type CountColumn = 'referrer' | 'browser' | 'os' | 'screen';
-
-async function countBy(column: CountColumn, since: Date, limit: number): Promise<AnalyticsCount[]> {
-	return sql<AnalyticsCount[]>`
-		SELECT ${sql(column)} AS name, count(*)::int AS views, count(DISTINCT visitor)::int AS visitors
-		FROM page_hits
-		WHERE created_at >= ${since} AND ${sql(column)} IS NOT NULL
-		GROUP BY 1
-		ORDER BY visitors DESC, views DESC
-		LIMIT ${limit}
-	`;
-}
-
-export async function analyticsStats(days: number): Promise<AnalyticsStats> {
-	await ensureAnalyticsTable();
-	const today = new Date(new Date().toISOString().slice(0, 10));
-	const since = new Date(today.getTime() - (days - 1) * DAY_MS);
-
-	const [totals, dailyRows, pages, referrers, browsers, systems, screens] = await Promise.all([
-		sql<{ views: number; visitors: number }[]>`
-			SELECT count(*)::int AS views, count(DISTINCT visitor)::int AS visitors
-			FROM page_hits WHERE created_at >= ${since}
-		`,
-		sql<AnalyticsDay[]>`
-			SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
-				count(*)::int AS views, count(DISTINCT visitor)::int AS visitors
-			FROM page_hits WHERE created_at >= ${since}
-			GROUP BY 1
-		`,
-		sql<AnalyticsPage[]>`
-			SELECT path AS name, (array_agg(title ORDER BY created_at DESC))[1] AS title,
-				count(*)::int AS views, count(DISTINCT visitor)::int AS visitors
-			FROM page_hits WHERE created_at >= ${since}
-			GROUP BY path
-			ORDER BY views DESC
-			LIMIT 50
-		`,
-		countBy('referrer', since, 25),
-		countBy('browser', since, 10),
-		countBy('os', since, 10),
-		countBy('screen', since, 10)
-	]);
-
-	const byDay = new Map(dailyRows.map((row) => [row.day, row]));
-	const daily = Array.from({ length: days }, (_, i) => {
-		const day = new Date(since.getTime() + i * DAY_MS).toISOString().slice(0, 10);
-		return byDay.get(day) ?? { day, views: 0, visitors: 0 };
-	});
-
-	return {
-		days,
-		views: totals[0].views,
-		visitors: totals[0].visitors,
-		daily: daily.map(({ day, views, visitors }) => ({ day, views, visitors })),
-		pages: pages.map(({ name, title, views, visitors }) => ({ name, title, views, visitors })),
-		referrers: [...referrers],
-		browsers: [...browsers],
-		systems: [...systems],
-		screens: [...screens]
-	};
 }

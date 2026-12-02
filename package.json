@@ -52,6 +52,7 @@
 		"@fortawesome/free-regular-svg-icons": "^7.2.0",
 		"@fortawesome/free-solid-svg-icons": "^6.7.2",
 		"gsap": "^3.13.0",
+		"maxmind": "^5.1.1",
 		"postgres": "^3.4.9",
 		"svelte-awesome": "^3.3.5",
 		"webamp": "^2.1.2"

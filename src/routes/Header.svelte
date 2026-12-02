@@ -33,13 +33,30 @@
 		}
 	}
 
+	/** Whether this browser visited on an earlier day, or null when storage is blocked. */
+	function visitedBefore(): boolean | null {
+		try {
+			const today = new Date().toISOString().slice(0, 10);
+			const first = localStorage.getItem('orb-first-visit');
+			if (!first) localStorage.setItem('orb-first-visit', today);
+			return !!first && first !== today;
+		} catch {
+			return null;
+		}
+	}
+
+	const returning = browser ? visitedBefore() : null;
+
 	function recordPageview(path: string, firstLoad: boolean) {
 		if (isAdmin()) return;
 		const body = JSON.stringify({
 			path,
 			title: document.title,
 			referrer: firstLoad ? document.referrer : '',
-			width: window.screen.width
+			width: window.screen.width,
+			language: navigator.language,
+			entry: firstLoad,
+			returning
 		});
 		navigator.sendBeacon('/api/hit', new Blob([body], { type: 'application/json' }));
 	}

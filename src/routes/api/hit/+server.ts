@@ -17,6 +17,9 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 		title: String(body.title ?? ''),
 		referrer: String(body.referrer ?? ''),
 		width: Number(body.width) || 0,
+		language: String(body.language ?? ''),
+		entry: body.entry === true,
+		returning: typeof body.returning === 'boolean' ? body.returning : null,
 		host: url.host,
 		ip: forwarded || getClientAddress(),
 		userAgent: request.headers.get('user-agent') ?? ''
