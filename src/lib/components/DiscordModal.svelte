@@ -86,9 +86,15 @@
 						<p class="section-label mt-4 mb-2">Being played now</p>
 						<ul class="m-0 list-none space-y-1 p-0">
 							{#each games as [game, count] (game)}
-								<li class="flex items-baseline justify-between gap-3 text-sm text-orb-highlight">
+								{@const icon = discord.data.game_icons?.[game]}
+								<li class="flex items-center gap-2 text-sm text-orb-highlight">
+									{#if icon}
+										<img src={icon} alt="" loading="lazy" class="size-5 shrink-0 rounded-sm" />
+									{:else}
+										<span class="size-5 shrink-0"></span>
+									{/if}
 									<span class="truncate">{game}</span>
-									{#if count > 1}<span class="text-xs text-orb-subtle">{count}</span>{/if}
+									{#if count > 1}<span class="ml-auto text-xs text-orb-subtle">{count}</span>{/if}
 								</li>
 							{/each}
 						</ul>

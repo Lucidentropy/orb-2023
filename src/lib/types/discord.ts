@@ -26,4 +26,5 @@ export interface DiscordData {
     presence_count: number;
     channels: DiscordChannel[];
     members: DiscordMember[];
+    game_icons?: Record<string, string>;
 }
