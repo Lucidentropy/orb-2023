@@ -81,7 +81,12 @@
 
         <div class="flex items-baseline justify-between gap-3">
             <strong>{game.title}</strong>
-            {#if game.worth}<span class="shrink-0 text-sm body-secondary">{game.worth}</span>{/if}
+            {#if game.worth}
+                <span class="shrink-0 text-sm">
+                    <s class="body-secondary" title="Usual price">{game.worth}</s>
+                    <strong class="ml-1 text-white">Free</strong>
+                </span>
+            {/if}
         </div>
 
         {#if game.dlc}
@@ -100,7 +105,7 @@
             </span>
             <span class="flex shrink-0 items-center gap-3">
                 {#if game.endDate}
-                    <span title="Ends {new Date(game.endDate).toLocaleString()}"><Icon data={faClock} /> {shortDate(game.endDate)}</span>
+                    <span title="Ends {new Date(game.endDate).toLocaleString()}"><Icon data={faClock} /> Expires {shortDate(game.endDate)}</span>
                 {/if}
                 {#if game.users}
                     <span title="Claimed by {game.users.toLocaleString()} people"><Icon data={faUsers} /> {game.users.toLocaleString()}</span>
@@ -113,8 +118,11 @@
 <Container>
     <h1>
         Free Games
-        <p>All games on this page are free to own</p>
     </h1>
+
+    <p class="text-sm body-secondary">
+        All games on this page are free to own, prices are what each game normally costs. Claim it before it expires and it's yours to keep. <br>Look for the NEW tag for games have been added since your last visit.
+    </p>
 
     <div class="flex flex-wrap items-center gap-3">
         {#if newIds.size}

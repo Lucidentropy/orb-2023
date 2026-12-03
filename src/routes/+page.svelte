@@ -3,6 +3,9 @@
 	import { onMount } from 'svelte';
 	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
 	import Pogotron from '$lib/components/Pogotron.svelte';
+	import SteamIcon from '$lib/components/SteamIcon.svelte';
+	import Icon from 'svelte-awesome/components/Icon.svelte';
+	import { gift } from 'svelte-awesome/icons';
 	import { featuredGames, otherGames } from '$lib/data/home/games';
 	import { activeTheme } from '$lib/stores/themeStore';
 
@@ -11,7 +14,7 @@
 	const VIDEO_KEYS = new Set([' ', 'ArrowLeft', 'ArrowRight']);
 
 	const cta =
-		'intro-cta border border-border-default bg-black/40 px-4 py-2 font-display text-xs sm:text-sm uppercase tracking-widest text-orb-highlight transition hover:border-border-strong hover:text-white hover:no-underline hover:shadow-glow-highlight';
+		'intro-cta inline-flex items-center gap-2 border border-border-default bg-black/40 px-4 py-2 font-display text-xs sm:text-sm uppercase tracking-widest text-orb-highlight transition hover:border-border-strong hover:text-white hover:no-underline hover:shadow-glow-highlight';
 
 	const ABOUT =
 		'A multi-game community built around good times and good people. Sense of humor required.';
@@ -151,12 +154,18 @@
 				<p class="intro-blurb mt-3 mb-0 text-sm text-orb-link/90 sm:text-base">{ABOUT}</p>
 
 				<div class="mt-5 flex flex-wrap gap-2">
-					<a
-						class={cta}
-						href={DISCORD_INVITE}
-						onclick={openDiscordModal}>Join our Discord</a
-					>
-					<a class={cta} href="/gallery">Member screenshots</a>
+					<a class={cta} href={DISCORD_INVITE} onclick={openDiscordModal}>
+						<img src="/images/discord.svg" alt="" class="size-4" />
+						Join our Discord
+					</a>
+					<a class={cta} href="/gallery">
+						<SteamIcon class="size-4" />
+						Member screenshots
+					</a>
+					<a class={cta} href="/freegames">
+						<Icon data={gift} />
+						Free games
+					</a>
 				</div>
 			</div>
 
