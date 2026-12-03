@@ -3,6 +3,7 @@
     import { browser } from '$app/environment';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { play, pause, fastForward, fastBackward } from 'svelte-awesome/icons';
+	import { steamHeaderUrl } from '$lib/data/pogotron/steamApps';
 
 	type MediaSource = {
 		game: string;
@@ -88,7 +89,6 @@
 				videoEl.play();
 
 				currentVideo = entry;
-				activeToken = entry.token;
 				errorCount = 0;
 
 				return;
@@ -136,42 +136,31 @@
     };
 
 
-	let drawerOpen = $state(false);
+	let menuOpen = $state(false);
+	let nowPlayingEl = $state<HTMLDivElement | null>(null);
 	let selectedGame = $state<string | null>(null);
-	let activeToken = $state<string | null>(null);
-		
-	const uniqueGames = $derived(
-		[...new Set(videos.map(v => v.game))].sort((a, b) => a.localeCompare(b))
+
+	const gameCounts = $derived(
+		[...videos.reduce((m, v) => m.set(v.game, (m.get(v.game) ?? 0) + 1), new Map<string, number>())]
+			.sort(([a], [b]) => a.localeCompare(b))
 	);
 
-	const filteredVideos = $derived(
-		selectedGame ? videos.filter(v => v.game === selectedGame) : videos
-	);	
+	const filteredVideos = $derived(selectedGame ? videos.filter((v) => v.game === selectedGame) : videos);
 
+	function chooseGame(game: string | null) {
+		menuOpen = false;
+		if (game === selectedGame) return;
+		selectedGame = game;
 
-	function getThumbnail(item: MediaSource): string | null {
-		switch (item.domain) {
-			case 'reddit':
-				return `https://v.redd.it/${item.token}/DASH_96.jpg`;
-			case 'imgur':
-				return `https://i.imgur.com/${item.token}s.jpg`;
-			default:
-				return null;
+		const keepIndex = filteredVideos.findIndex((v) => v.token === currentVideo?.token);
+		if (keepIndex >= 0) {
+			videoIndex = keepIndex;
+		} else {
+			videoIndex = 0;
+			errorCount = 0;
+			loadVideo();
 		}
 	}
-
-	function handleThumbError(e: Event) {
-		const el = e.currentTarget as HTMLImageElement;
-		el.style.display = 'none';
-		const parent = el.parentElement;
-		if (!parent) return;
-
-		const fallback = document.createElement('div');
-		fallback.className = 'w-28 h-18 flex items-center justify-center text-[10px] text-white/30 bg-black/40 border border-border-faint';
-		fallback.textContent = 'Thumbnail Error';
-
-		parent.appendChild(fallback);
-	}	
 
 	onMount(async () => {
 		const mod = await import('$lib/data/videoPlayerDB.js');
@@ -183,6 +172,7 @@
 			.filter((v): v is MediaResolved => v !== null);
 
 		videos = shuffle(resolved);
+
 
 		if (videoEl) {
 			videoEl.addEventListener('play', () => (playing = true));
@@ -202,6 +192,12 @@
     });
 </script>
 
+<svelte:window
+	onpointerdown={(e) => {
+		if (menuOpen && !nowPlayingEl?.contains(e.target as Node)) menuOpen = false;
+	}}
+/>
+
 <div class="pogotron-root">
 <div class="pogotron">
 	<video bind:this={videoEl} muted playsinline class="video-bg" onclick={togglePlay}>
@@ -216,20 +212,50 @@
 	{/if}
 </div>
 
-<div class="now-playing" class:dimmed data-home-ui>
+<div class="now-playing" class:dimmed data-home-ui bind:this={nowPlayingEl}>
 	<div class="np-label">
 		Now playing
 		{#if filteredVideos.length}
 			&middot; Ch {String(videoIndex + 1).padStart(2, '0')}
 		{/if}
 	</div>
+	{#if menuOpen}
+		<div class="game-menu" role="menu">
+			<button
+				type="button"
+				role="menuitem"
+				class="btn-link game-item"
+				class:active={!selectedGame}
+				onclick={() => chooseGame(null)}
+			>
+				<span>All games</span>
+				<span class="text-orb-subtle">{videos.length}</span>
+			</button>
+			{#each gameCounts as [game, count] (game)}
+				{@const art = steamHeaderUrl(game)}
+				<button
+					type="button"
+					role="menuitem"
+					class="btn-link game-item"
+					class:active={selectedGame === game}
+					style:--art={art ? `url(${art})` : undefined}
+					onclick={() => chooseGame(game)}
+				>
+					<span>{game}</span>
+					<span class="text-orb-subtle">{count}</span>
+				</button>
+			{/each}
+		</div>
+	{/if}
 	<button
 		type="button"
 		class="btn-link np-game"
-		title="Browse clips by game"
-		onclick={() => (drawerOpen = !drawerOpen)}
+		title="Choose a game"
+		aria-haspopup="menu"
+		aria-expanded={menuOpen}
+		onclick={() => (menuOpen = !menuOpen)}
 	>
-		{currentVideo?.game ?? 'Tuning in…'}
+		{currentVideo?.game ?? 'Tuning in…'}<span class="np-caret">&#9652;</span>
 	</button>
 	<div class="np-row">
 		<button type="button" class="btn-icon ctrl-btn" onclick={prevVideo} title="Previous clip" aria-label="Previous clip">
@@ -241,104 +267,14 @@
 		<button type="button" class="btn-icon ctrl-btn" onclick={nextVideo} title="Next clip" aria-label="Next clip">
 			<Icon data={fastForward} />
 		</button>
-		<button type="button" class="btn-link np-btn np-guide" onclick={() => (drawerOpen = !drawerOpen)}>
-			Guide
-		</button>
 		{#if onwatch}
 			<button type="button" class="btn-link np-btn" title="Hide everything and just watch" onclick={onwatch}>
-				Watch
+				Full Screen
 			</button>
 		{/if}
 	</div>
 </div>
 </div>
-
-{#if drawerOpen}
-	<div
-		style="bottom: var(--pogotron-controls-bottom, 0px)"
-		class="fixed inset-x-0 z-30 bg-black/90 border-t border-border-faint p-4 max-h-[60vh] overflow-y-auto transition-opacity duration-500"
-		class:opacity-0={dimmed}
-		class:pointer-events-none={dimmed}
-		data-home-ui
-	>
-		
-		{#if !selectedGame}
-			<!-- GAME LIST -->
-			<div class="flex flex-wrap gap-4 justify-center">
-				{#each uniqueGames as game (game)}
-					<button
-						type="button"
-						class="btn-link text-xs uppercase tracking-wide px-2 py-1 border"
-						class:border-border-default={selectedGame === game}
-						class:text-white={selectedGame !== game}
-						onclick={() => (selectedGame = game)}
-					>
-						{game}
-					</button>
-				{/each}
-			</div>
-		{:else}
-			<!-- VIDEO THUMBNAILS -->
-			<div class="flex flex-wrap gap-3 justify-center">
-				{#each videos.filter(v => v.game === selectedGame) as v (v.token)}
-					<button
-						type="button"
-						class="btn-link block border"
-						class:border-border-default={activeToken === v.token}
-						class:border-border-faint={activeToken !== v.token}
-						onclick={() => {
-							videoIndex = filteredVideos.findIndex(x => x.token === v.token);
-							activeToken = v.token;
-							loadVideo();
-						}}
-					>
-						<img
-							src={getThumbnail(v)}
-							alt=""
-							class="w-28 h-18 object-cover"
-							onerror={handleThumbError}
-						/>
-					</button>
-				{/each}
-			</div>
-
-			<div class="mt-4 flex justify-center gap-4">
-				<button
-					type="button"
-					class="btn-link text-xs text-white/60 hover:text-white"
-					onclick={() => {
-						videoIndex = 0;
-						drawerOpen = false;
-						loadVideo();
-					}}
-				>
-					Play {selectedGame}
-				</button>
-
-				<button
-					type="button"
-					class="btn-link text-xs text-white/40 hover:text-white"
-					onclick={() => (selectedGame = null)}
-				>
-					Back
-				</button>
-			</div>
-		{/if}
-
-		<div class="mt-4 text-center">
-			<button
-				type="button"
-				class="btn-link text-xs text-white/40 hover:text-white"
-				onclick={() => {
-					selectedGame = null;
-					drawerOpen = false;
-				}}
-			>
-				Close
-			</button>
-		</div>
-	</div>
-{/if}
 
 <style>
 	.pogotron {
@@ -461,9 +397,6 @@
 			order: -1;
 		}
 
-		.np-row .np-guide {
-			display: none;
-		}
 	}
 
 	.ctrl-btn {
@@ -489,6 +422,63 @@
 	.ctrl-btn:active {
 		transform: none;
 		box-shadow: none !important;
+	}
+
+	.game-menu {
+		position: absolute;
+		right: -1px;
+		bottom: calc(100% + 0.4rem);
+		width: 16rem;
+		max-height: min(22rem, 60vh);
+		overflow-y: auto;
+		padding: 0.25rem;
+		background: rgba(0, 0, 0, 0.9);
+		border: 1px solid var(--orb-border-faint);
+		box-shadow: var(--orb-glow-panel);
+	}
+
+	.game-item {
+		position: relative;
+		isolation: isolate;
+		display: flex;
+		justify-content: space-between;
+		gap: 0.5rem;
+		width: 100%;
+		padding: 0.35rem 0.5rem;
+		font-size: 0.8rem;
+		text-align: left;
+		color: var(--orb-highlight);
+		border: 1px solid transparent;
+	}
+
+	.game-item::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background:
+			linear-gradient(to right, rgba(0, 0, 0, 0.9) 35%, rgba(0, 0, 0, 0.4)),
+			var(--art, none) right center / 60% auto no-repeat;
+		opacity: 0.6;
+		transition: opacity 0.2s ease;
+	}
+
+	.game-item:hover,
+	.game-item.active {
+		color: #fff;
+	}
+
+	.game-item:hover::after {
+		opacity: 1;
+	}
+
+	.game-item.active {
+		border-color: var(--orb-border-strong);
+	}
+
+	.np-caret {
+		font-size: 0.7em;
+		color: var(--orb-muted);
 	}
 
 	.error-notice {

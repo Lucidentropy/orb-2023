@@ -86,6 +86,15 @@ Keep types, data and server logic out of components.
 - New pages are linked from `navItems` in `src/routes/Nav.svelte`.
 - For cached server fetches, prefer `cacheFetch` in `src/lib/server/cacheHandler.ts`. The `getCachedJson`/`setCachedJson` functions are the older API.
 
+## Game art
+
+When a page lists games, try to show Steam art for them where it suits the layout: a small capsule as an icon in a list, the hero image as a card or section background, or the logo in place of a text title.
+
+- **Look it up on the server.** `src/lib/server/steamGames.ts` has `getGameArt` (capsule, hero, small, logo, release date; batched and cached), `getGameLogo` (current library logo) and `getGameInfo` (store details). Call them from the page's `+page.server.ts` and pass the URLs down.
+- **Store the app ID with the data.** Give each game in the data list a `steamAppId`, as the about page does with `communityGames` (see `src/routes/about/+page.server.ts`). Reuse IDs that already exist, such as the gallery's games or `src/lib/data/pogotron/steamApps.ts`, before looking new ones up.
+- **Handle games without art.** Games that aren't on Steam (such as WoW and Tribes) have no app ID or art. Leave them without art or use the site's own images, never an unrelated Steam game. Fall back cleanly when a lookup fails or an image 404s.
+- **Use judgement.** Skip art where it would clutter the page or slow it down, such as dense tables, long download catalogs or quick-reference guides.
+
 ## Page head
 
 Everything in `<head>` must be consistent across the site, so every page handles it the same way:
