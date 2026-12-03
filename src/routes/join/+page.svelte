@@ -20,13 +20,13 @@
 			</p>
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
 				<a
-					class="btn btn-primary"
+					class="btn btn-primary items-center gap-2"
 					href={DISCORD_INVITE}
 					onclick={openDiscordModal}
 				>
+					<img src="/images/discord.svg" alt="" class="size-4" />
 					Orb Discord
 				</a>
-				<span class="font-mono text-sm text-orb-subtle">discord.gg/3ZHQfaR3ky</span>
 			</div>
 		</div>
 
