@@ -11,7 +11,7 @@
 		faCar, faParking, faBicycle, faUnlock,
 		faArrowUp, faPersonWalking, faMotorcycle, faPlane, faHelicopter
 	} from '@fortawesome/free-solid-svg-icons';
-	import { vehicles } from '$lib/data/gta/gta-db.js';
+	import { vehicles } from '$lib/data/gta/gta-db';
 	import { removed_vehicles } from '$lib/data/gta/removed-vehicles.js';
 
 	type IconDef = typeof faCar;
@@ -125,7 +125,7 @@
 			const dlc = v.DLC?.toLowerCase() || '';
 			const label = lastAvailable.includes('arena levels') ? `[${cost}] ${baseName}` : baseName;
 
-			let cat = v.Class || 'Unknown';
+			let cat: string = v.Class;
 			if      (isHSW)                                                   cat = "Hao's Special Works";
 			else if (storage.includes('warehouse'))                           cat = 'Special Vehicle Warehouse';
 			else if (storage.includes('nightclub'))                           cat = 'Nightclub Vehicles';
@@ -217,8 +217,7 @@
 
 <div>
 	<h3>Vehicle Collection</h3>
-
-	<p class="my-3 text-muted">This collection is out of date, I'm working on making this an interactive checklist generator, when this releases, this page will be up to date again.</p>
+	<p class="text-sm text-orb-highlight/50 mb-6">An all-in-one-page reference for all vehicles that can be stored in GTA Online.</p>
 
 	<p class="body-secondary mb-1">
 		{counts.total} total &mdash;
@@ -233,7 +232,6 @@
 		${totalCost}
 	</p>
 
-	<p class="text-sm text-orb-highlight/50 mb-6">An all-in-one-page reference for all vehicles that can be stored in GTA Online.</p>
 
 	<div class="flex flex-wrap items-center gap-3 text-xs mb-6 text-orb-highlight/70">
 		<span class="flex items-center gap-1.5"><Icon data={faCar} class="text-pink-500" /> Arena</span>
