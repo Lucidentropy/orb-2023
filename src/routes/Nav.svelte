@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page, navigating } from '$app/state';
+	import { afterNavigate } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
@@ -8,7 +9,7 @@
 	import type { NavItem } from '$lib/types/nav';
 	import { navItems } from '$lib/data/nav/navItems';
 
-	const navText = 'font-display text-xs font-bold uppercase tracking-widest';
+	const navText = 'font-display text-sm font-bold uppercase tracking-widest';
 	const desktopList =
 		'absolute inset-0 m-0 hidden list-none items-center justify-center p-0 will-change-[transform,opacity] backface-hidden transform-gpu md:flex motion-reduce:will-change-auto';
 	const pendingSpinner =
@@ -62,11 +63,18 @@
 
 	let isDev = $state(false);
 	let mobileOpen = $state(false);
-	let activeItem = $state<NavItem | null>(
-		navItems.find((item) =>
-			item.subItems?.some((sub) => page.url.pathname.startsWith(sub.url ?? ''))
-		) ?? null
-	);
+	function groupFor(pathname: string) {
+		return (
+			navItems.find((item) => item.subItems?.some((sub) => pathname.startsWith(sub.url ?? ''))) ??
+			null
+		);
+	}
+
+	let activeItem = $state<NavItem | null>(groupFor(page.url.pathname));
+
+	afterNavigate(({ to }) => {
+		if (to) activeItem = groupFor(to.url.pathname);
+	});
 
 	const visibleItems = $derived(navItems.filter((item) => !item.devOnly || isDev));
 	const pendingPath = $derived(navigating.to?.url.pathname ?? null);
@@ -103,7 +111,7 @@
 	}
 </script>
 
-<nav class="relative flex w-screen justify-center border-t border-b border-t-transparent border-b-black bg-black/40 shadow-[0_0_40px_#000]">
+<nav class="relative flex w-screen justify-center border-t border-b border-t-transparent border-b-black bg-black/60 shadow-[0_0_40px_#000]">
 	{#if navigating.to}
 		<div
 			class="loading-bar pointer-events-none absolute top-0 left-0 h-0.5 w-full origin-left bg-linear-to-r from-transparent to-orb-highlight shadow-[0_0_8px_var(--orb-highlight)] will-change-transform"
@@ -133,6 +141,7 @@
 						<Icon data={arrowCircleOLeft} /> {activeItem.text}
 					</button>
 				</li>
+				<li class="mr-2 h-4 w-px bg-white/20" aria-hidden="true"></li>
 				{#each activeItem.subItems ?? [] as subItem (subItem.url)}
 					{#if subItem.divider}
 						<li class="mx-2 h-4 w-px bg-white/20" aria-hidden="true"></li>
@@ -196,7 +205,7 @@
 	<div in:fly={{ y: -8, duration: 200 }} out:fly={{ y: -8, duration: 200 }} class="relative z-40 w-screen border-b border-border-faint bg-black/90 md:hidden">
 		{#if activeItem !== null}
 			<ul class="m-0 flex list-none flex-col p-0">
-				<li class="border-b border-white/10 opacity-60 hover:opacity-100">
+				<li class="border-b-4 border-white/10 opacity-60 hover:opacity-100">
 					<button
 						type="button"
 						onclick={() => toggleSubMenu(null)}
