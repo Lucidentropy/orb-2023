@@ -9,7 +9,7 @@
 	let { data } = $props();
 
 	const intro = [
-		'Orb is a constantly growing community of long term online friends, founded in the summer of 2000, who all share an interest in gaming. We are a laid back multi-game community that groups together for a variety of games and caters to all skill and activity levels.',
+		'Orb is a constantly growing community of long term online friends, founded in the summer of 2000, who all share an interest in gaming. We are a laid back multi-game community that groups together for a variety of games and caters to all non-competitive skill and activity levels.',
 		"We have a strong focus on a culture of having fun, not taking things too seriously, and having no tolerance for toxicity. We believe that playing games with good people leads to good experiences and good stories. We feel that online friends should be held to the same standards as your real life friends."
 	];
 
