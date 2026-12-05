@@ -25,6 +25,9 @@ function withGiveaways(games: StoreGame[], giveaways: Giveaway[]): StoreGame[] {
 /** GamerPower lists its own app and browser extension as giveaways. */
 const isGamerPowerPromo = (g: Giveaway) => /gamerpower|giveaway alerts/i.test(g.title);
 
+/** Keys handed out through Alienware Arena, which need an account and reward points. */
+const isAlienware = (g: Giveaway) => /alienware/i.test(`${g.description} ${g.instructions}`);
+
 /** Without a listed price it's usually a playtest, beta or promo code rather than a game to keep. */
 const hasPrice = (g: StoreGame) => g.worth !== null;
 
@@ -38,7 +41,7 @@ export const load: PageServerLoad = async () => {
 		orEmpty('gamerpower', getGiveaways())
 	]);
 
-	const giveaways = all.filter((g) => !isGamerPowerPromo(g));
+	const giveaways = all.filter((g) => !isGamerPowerPromo(g) && !isAlienware(g));
 	const onStore = (name: string) => giveaways.filter((g) => g.platforms.includes(name));
 	const other = giveaways.filter((g) => !STORE_PLATFORMS.some((name) => g.platforms.includes(name)));
 
