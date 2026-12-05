@@ -45,7 +45,7 @@ import type { PageData } from './$types';
 let { data: pageData }: { data: PageData } = $props();
 
 type PanelView = 'roster' | 'forever' | 'character' | 'cache' | 'neighborhood' | 'guildstats';
-type CharacterTab = 'gear' | 'alts' | 'cache';
+type CharacterTab = 'gear' | 'achievements' | 'progress' | 'alts' | 'cache';
 
 const PANELS: { id: PanelView; name: string; url: string }[] = [
 	{ id: 'roster',       name: 'Roster',      url: '/wow' },
@@ -216,7 +216,7 @@ async function restoreFromUrl(data: WowApiResponse) {
 	if (path.startsWith('/wow/guildstats')) { panelView = 'guildstats'; return; }
 	if (path.startsWith('/wow/cache')) { panelView = 'cache'; return; }
 
-	const pathMatch = path.match(/^\/wow\/char\/([^/]+)\/([^/]+)\/(gear|alts|cache)$/i);
+	const pathMatch = path.match(/^\/wow\/char\/([^/]+)\/([^/]+)\/(gear|achievements|progress|alts|cache)$/i);
 	if (!pathMatch) return;
 
 	const realm = decodeURIComponent(pathMatch[1]);

@@ -41,7 +41,8 @@
     const LABELS: Record<string, string> = {
         profile: 'Profile', specializations: 'Specs', equipment: 'Equipment', media: 'Media',
         mounts: 'Mounts', pets: 'Pets', toys: 'Toys',
-        decor: 'Decor', achievements: 'Achievements',
+        decor: 'Decor', achievements: 'Achievements', raids: 'Raids', dungeons: 'Dungeons',
+        'mythic-keystone': 'Mythic+', 'mythic-keystone-season': 'Mythic+ Season',
     };
 
     let sections = $state<WowSectionCache[]>([]);

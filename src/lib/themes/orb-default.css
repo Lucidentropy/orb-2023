@@ -429,6 +429,26 @@
         background-color: color-mix(in srgb, var(--orb-highlight) 8%, transparent);
     }
 
+    /* Scroll panel */
+    .scroll-panel {
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--orb-border) transparent;
+    }
+
+    .scroll-panel::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .scroll-panel::-webkit-scrollbar-thumb {
+        background-color: var(--orb-border);
+        border-radius: 1px;
+    }
+
+    .scroll-panel::-webkit-scrollbar-track {
+        background-color: transparent;
+    }
+
     /* Tabs */
     .tabs {
         @apply flex gap-1 overflow-x-auto border-b border-border-faint;

@@ -4,6 +4,7 @@ import type { RequestHandler } from './$types';
 import { getAccessToken } from '$lib/server/wow/blizzard';
 import { getCharacterDetails } from '$lib/server/wow/character';
 import { getModelData } from '$lib/server/wow/model';
+import { getCharacterProgress } from '$lib/server/wow/progress';
 import { characterSlug, editionForRealm } from '$lib/wow/characters';
 
 /** Refetches one character from Blizzard. Only the local dev server allows it. */
@@ -19,6 +20,11 @@ export const POST: RequestHandler = async ({ url }) => {
 	const slug = characterSlug(name);
 	try {
 		await getCharacterDetails(realm, slug, true);
+		if (editionForRealm(realm).features.progress) {
+			await getCharacterProgress(realm, slug, true).catch((err) =>
+				console.warn('[wow refresh] progress:', err)
+			);
+		}
 		if (editionForRealm(realm).features.model3d) {
 			await getModelData(realm, slug, await getAccessToken(), true).catch((err) =>
 				console.warn('[wow refresh] model:', err)

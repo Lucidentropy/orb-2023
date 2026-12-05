@@ -23,6 +23,8 @@ export interface WowEditionConfig {
         decor: boolean;
         altDetection: boolean;
         model3d: boolean;
+        /** Achievement list and dungeon/raid progress. */
+        progress: boolean;
     };
 }
 
@@ -249,4 +251,131 @@ export interface WowNeighborhoodPlot {
     id: number;
     status: string;
     owner?: { name: string };
+}
+
+export interface WowAchievementsResponse {
+    total_quantity?: number;
+    total_points?: number;
+    achievements?: {
+        id: number;
+        achievement?: { id: number; name: string };
+        completed_timestamp?: number;
+        criteria?: { amount?: number; is_completed?: boolean };
+    }[];
+    category_progress?: {
+        category?: { id: number; name: string };
+        quantity?: number;
+        points?: number;
+    }[];
+}
+
+export interface WowEncounterMode {
+    difficulty?: { type: string; name: string };
+    status?: { type: string };
+    progress?: {
+        completed_count?: number;
+        total_count?: number;
+        encounters?: {
+            encounter?: { id: number; name: string };
+            completed_count?: number;
+            last_kill_timestamp?: number;
+        }[];
+    };
+}
+
+export interface WowEncountersResponse {
+    expansions?: {
+        expansion?: { id: number; name: string };
+        instances?: {
+            instance?: { id: number; name: string };
+            modes?: WowEncounterMode[];
+        }[];
+    }[];
+}
+
+export interface WowJournalExpansion {
+    id: number;
+    name: string;
+    dungeons?: { id: number; name: string }[];
+    raids?: { id: number; name: string }[];
+}
+
+export interface WowKeystoneSeasonResponse {
+    season?: { id: number };
+    mythic_rating?: { rating?: number; color?: { r: number; g: number; b: number } };
+    best_runs?: {
+        keystone_level: number;
+        is_completed_within_time?: boolean;
+        dungeon?: { id: number; name: string };
+    }[];
+}
+
+export interface WowAchievementCategory {
+    id: number;
+    name: string;
+    earned: number;
+    points: number;
+    /** Achievements in the category for the character's faction, or 0 if unknown. */
+    total: number;
+    children: WowAchievementCategory[];
+}
+
+export interface WowAchievementEntry {
+    id: number;
+    name: string;
+    description: string;
+    points: number;
+    icon: string | null;
+    completedAt: number | null;
+    /** Progress toward the goal on an unearned achievement that counts something. */
+    progress: { amount: number; goal: number } | null;
+}
+
+export interface WowAchievementSummary {
+    earned: number;
+    points: number;
+    /** Earned out of possible, leaving out categories that can't be completed. */
+    overall: { earned: number; total: number };
+    categories: WowAchievementCategory[];
+    recent: {
+        id: number;
+        name: string;
+        description: string;
+        points: number;
+        icon: string | null;
+        completedAt: number;
+    }[];
+}
+
+export interface WowInstanceDifficulty {
+    type: string;
+    name: string;
+    completed: number;
+    total: number;
+    bosses: { id: number; name: string; kills: number }[];
+}
+
+export interface WowInstanceProgress {
+    id: number;
+    name: string;
+    /** Difficulties with at least one kill, easiest first. */
+    difficulties: WowInstanceDifficulty[];
+    /** Highest Mythic+ key completed this season. */
+    bestKey?: { level: number; timed: boolean };
+}
+
+export interface WowExpansionProgress {
+    id: number;
+    name: string;
+    raids: WowInstanceProgress[];
+    dungeons: WowInstanceProgress[];
+    /** Difficulties any of the expansion's raids or dungeons come in, easiest first. */
+    raidModes: string[];
+    dungeonModes: string[];
+}
+
+export interface WowProgressData {
+    achievements: WowAchievementSummary | null;
+    expansions: WowExpansionProgress[];
+    mythicRating: { rating: number; color: string | null } | null;
 }

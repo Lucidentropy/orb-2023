@@ -4,14 +4,16 @@
 	import { findAlts, findMain } from '$lib/wow/alts';
 	import { armoryUrl, editionForRealm, formatRealmSlug, realmSuffix } from '$lib/wow/characters';
 	import { wowClassName, wowRaceName, wowClassColor, wowRankName, wowRankIcon } from '$lib/wow/format';
-	import type { WowCharacterData, WowEnrichedMember } from '$lib/types/wow';
+	import type { WowCharacterData, WowEnrichedMember, WowProgressData } from '$lib/types/wow';
 
+	import CharacterAchievements from './Character.achievements.svelte';
 	import CharacterAlts from './Character.alts.svelte';
 	import CharacterGear from './Character.gear.svelte';
 	import CharacterCache from './Character.cache.svelte';
 	import CharacterModel from './Character.model.svelte';
+	import CharacterProgress from './Character.progress.svelte';
 
-	type CharacterTab = 'gear' | 'alts' | 'cache';
+	type CharacterTab = 'gear' | 'achievements' | 'progress' | 'alts' | 'cache';
 
 	const SPIRIT_HEALER_DISPLAY_ID = 5233;
 
@@ -37,6 +39,12 @@
 
 	const tabs = $derived<{ id: CharacterTab; label: string; count?: () => number }[]>([
 		{ id: 'gear', label: 'Gear' },
+		...(features.progress
+			? [
+					{ id: 'achievements' as const, label: 'Achievements' },
+					{ id: 'progress' as const, label: 'Progress' }
+				]
+			: []),
 		...(features.altDetection
 			? [{ id: 'alts' as const, label: 'Alts', count: () => detectedAlts.length }]
 			: []),
@@ -46,6 +54,7 @@
 	function startingTab(): CharacterTab {
 		if (initialTab === 'alts' && !features.altDetection) return 'gear';
 		if (initialTab === 'cache' && !admin) return 'gear';
+		if ((initialTab === 'achievements' || initialTab === 'progress') && !features.progress) return 'gear';
 		return initialTab;
 	}
 
@@ -113,6 +122,49 @@
 				error = err instanceof Error ? err.message : 'Unknown error';
 			} finally {
 				loading = false;
+			}
+		})();
+
+		return () => ctrl.abort();
+	});
+
+	let progressData = $state<WowProgressData | null>(null);
+	let progressKey = $state('');
+	let progressLoading = $state(false);
+	let progressError = $state('');
+	let progressRetry = $state(0);
+
+	$effect(() => {
+		void progressRetry;
+		const realm = member?.character?.realm?.slug;
+		const name = member?.character?.name?.toLowerCase();
+		if (!realm || !name || (activeTab !== 'achievements' && activeTab !== 'progress')) return;
+
+		const key = `${realm}/${name}`;
+		if (untrack(() => progressKey) === key && !untrack(() => progressError)) return;
+		progressKey = key;
+		progressData = null;
+		progressLoading = true;
+		progressError = '';
+
+		const ctrl = new AbortController();
+		void (async () => {
+			try {
+				const res = await fetch(
+					`/api/wow/character/progress?realm=${encodeURIComponent(realm)}&name=${encodeURIComponent(name)}`,
+					{ signal: ctrl.signal }
+				);
+				const data = await res.json();
+				if (!res.ok || data?.error) throw new Error(data?.message || 'Failed to load progress');
+				progressData = data;
+			} catch (err: unknown) {
+				if (err instanceof Error && err.name === 'AbortError') {
+					progressKey = '';
+					return;
+				}
+				progressError = err instanceof Error ? err.message : 'Unknown error';
+			} finally {
+				progressLoading = false;
 			}
 		})();
 
@@ -347,6 +399,23 @@
 
             {#if activeTab === 'gear'}
                 <CharacterGear {charData} {classId} {edition} />
+            {/if}
+
+            {#if activeTab === 'achievements' || activeTab === 'progress'}
+                {#if progressLoading}
+                    <p class="p-5 mb-0 text-xs uppercase tracking-widest text-orb-subtle">Loading...</p>
+                {:else if progressError}
+                    <div class="flex flex-col items-start gap-3 p-5">
+                        <p class="mb-0 text-sm text-danger-muted">{progressError}</p>
+                        <button type="button" class="btn-primary text-xs" onclick={() => progressRetry++}>Retry</button>
+                    </div>
+                {:else if progressData}
+                    {#if activeTab === 'achievements'}
+                        <CharacterAchievements achievements={progressData.achievements} realm={memberRealm} name={member?.character?.name?.toLowerCase() ?? ''} />
+                    {:else}
+                        <CharacterProgress progress={progressData} />
+                    {/if}
+                {/if}
             {/if}
 
             {#if activeTab === 'alts'}

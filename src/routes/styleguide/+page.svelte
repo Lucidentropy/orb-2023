@@ -65,6 +65,7 @@
 		['cards', 'Cards'],
 		['tables', 'Tables'],
 		['accordion', 'Accordion'],
+		['scroll-panel', 'Scroll panel'],
 		['empty', 'Empty state'],
 		['game-pages', 'Game pages']
 	];
@@ -183,6 +184,7 @@
 <a class="btn btn-primary" href="/tribes">Download</a>
 <button class="btn-link">Show more</button>
 <button class="btn-row">…whole row is clickable…</button>`,
+		scrollPanel: `<ul class="scroll-panel max-h-96">…</ul>`,
 		tabs: `<div class="tabs" role="tablist">
   {#each tabs as tab (tab.id)}
     <button class="tab" role="tab" aria-selected={active === tab.id}
@@ -779,6 +781,17 @@
 				</div>
 			{/each}
 		</div>
+	</section>
+
+	<section id="scroll-panel">
+		<p class="section-label">Scroll panel</p>
+		<p class="body-secondary">A box with a height limit that scrolls inside itself, using the thin themed scrollbar.</p>
+		<ul class="scroll-panel max-h-32 list-none space-y-1 pl-0 pr-1 text-sm text-orb-muted">
+			{#each Array.from({ length: 12 }, (_, i) => i + 1) as n (n)}
+				<li>Row {n}</li>
+			{/each}
+		</ul>
+		{@render snippet(code.scrollPanel)}
 	</section>
 
 	<section id="empty">

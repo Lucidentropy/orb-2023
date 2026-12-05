@@ -23,7 +23,8 @@ export const WOW_EDITIONS: Record<WowEdition, WowEditionConfig> = {
 			achievementPoints: true,
 			decor: true,
 			altDetection: true,
-			model3d: true
+			model3d: true,
+			progress: true
 		}
 	},
 	forever: {
@@ -52,7 +53,8 @@ export const WOW_EDITIONS: Record<WowEdition, WowEditionConfig> = {
 			achievementPoints: false,
 			decor: false,
 			altDetection: false,
-			model3d: false
+			model3d: false,
+			progress: false
 		}
 	}
 };
