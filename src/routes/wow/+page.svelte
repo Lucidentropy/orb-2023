@@ -24,6 +24,7 @@
 <script lang="ts">
 import PageMeta from '$lib/components/PageMeta.svelte';
 import { onMount } from 'svelte';
+import { pushState, replaceState } from '$app/navigation';
 import { blur } from 'svelte/transition';
 
 import type { WowEnrichedMember, WowApiResponse, WowNeighborhoodPlot } from '$lib/types/wow';
@@ -81,12 +82,21 @@ onMount(() => {
 });
 
 onMount(() => {
+	const onPopState = () => {
+		if (wowData) restoreFromUrl(wowData);
+	};
+	window.addEventListener('popstate', onPopState);
+	return () => window.removeEventListener('popstate', onPopState);
+});
+
+onMount(() => {
 	const handler = (e: PromiseRejectionEvent) => { e.preventDefault(); };
 	window.addEventListener('unhandledrejection', handler);
 	return () => window.removeEventListener('unhandledrejection', handler);
 });
 
-onMount(async () => {
+/** Maps the legacy `?char=` / `?panel=` redirect targets back to their path URLs. */
+function canonicalPath(): string | null {
 	const url = new URL(window.location.href);
 	const panel = url.searchParams.get('panel');
 	const char = url.searchParams.get('char');
@@ -95,7 +105,7 @@ onMount(async () => {
 		const realm = parts[0] ?? '';
 		const name = parts[1] ?? '';
 		const tab = parts[2] ?? 'gear';
-		if (realm && name) window.history.replaceState({}, '', `/wow/char/${realm}/${name}/${tab}`);
+		if (realm && name) return `/wow/char/${realm}/${name}/${tab}`;
 	} else if (panel) {
 		const panelMap: Record<string, string> = {
 			roster: '/wow',
@@ -105,9 +115,12 @@ onMount(async () => {
 			cache: '/wow/cache',
 		};
 		const target = panelMap[panel];
-		if (target) window.history.replaceState({}, '', target);
+		if (target) return target;
 	}
+	return null;
+}
 
+onMount(async () => {
 	if (!document.getElementById('wowhead-tooltip-script')) {
 		const script = document.createElement('script');
 		script.id = 'wowhead-tooltip-script';
@@ -119,6 +132,8 @@ onMount(async () => {
 	try {
 		const data = await fetchGuild('/api/wow');
 		wowData = data;
+		const path = canonicalPath();
+		if (path) replaceState(path, {});
 		restoreFromUrl(data);
 	} catch (err: unknown) {
 		error = err instanceof Error ? err.message : 'Unknown error loading guild data';
@@ -175,17 +190,24 @@ function loadForever() {
 	return foreverRequest;
 }
 
-async function openPanel(view: PanelView) {
+/** Shows a URL without a page load, adding a history entry unless `push` is false. */
+function setUrl(url: string, push = true) {
+	if (url === window.location.pathname) return;
+	if (push) pushState(url, {});
+	else replaceState(url, {});
+}
+
+async function openPanel(view: PanelView, push = true) {
 	panelView = view;
 
 	if (view === 'roster') {
 		selectedMember = null;
-		window.history.replaceState({}, '', '/wow');
+		setUrl('/wow', push);
 		return;
 	}
 
 	const panel = PANELS.find(p => p.id === view);
-	if (panel) window.history.replaceState({}, '', panel.url);
+	if (panel) setUrl(panel.url, push);
 
 	if (view === 'forever') {
 		selectedMember = null;
@@ -211,8 +233,9 @@ async function openPanel(view: PanelView) {
 async function restoreFromUrl(data: WowApiResponse) {
 	const path = window.location.pathname;
 
-	if (path.startsWith('/wow/forever')) { openPanel('forever'); return; }
-	if (path.startsWith('/wow/neighborhood')) { openPanel('neighborhood'); return; }
+	if (path === '/wow' || path === '/wow/') { openPanel('roster', false); return; }
+	if (path.startsWith('/wow/forever')) { openPanel('forever', false); return; }
+	if (path.startsWith('/wow/neighborhood')) { openPanel('neighborhood', false); return; }
 	if (path.startsWith('/wow/guildstats')) { panelView = 'guildstats'; return; }
 	if (path.startsWith('/wow/cache')) { panelView = 'cache'; return; }
 
@@ -238,20 +261,20 @@ async function restoreFromUrl(data: WowApiResponse) {
 			characterSlug(m.character?.name ?? '') === slug
 	);
 
-	if (found) selectMember(found, tab);
+	if (found) selectMember(found, tab, false);
 }
 
-function showCharacterUrl(tab: CharacterTab) {
+function showCharacterUrl(tab: CharacterTab, push = true) {
 	const realm = selectedMember?.character?.realm?.slug;
 	const name = selectedMember?.character?.name;
-	if (realm && name) window.history.replaceState({}, '', characterPath(realm, name, tab));
+	if (realm && name) setUrl(characterPath(realm, name, tab), push);
 }
 
-function selectMember(member: WowEnrichedMember, tab: CharacterTab = 'gear') {
+function selectMember(member: WowEnrichedMember, tab: CharacterTab = 'gear', push = true) {
 	selectedMember = member;
 	panelView = 'character';
 	currentCharTab = tab;
-	showCharacterUrl(tab);
+	showCharacterUrl(tab, push);
 }
 
 const selectedEdition = $derived(editionForRealm(selectedMember?.character?.realm?.slug).id);
@@ -410,7 +433,7 @@ async function refreshAll() {
 									onSelectMember={selectMember}
 									onSelectTab={(tab) => {
 										currentCharTab = tab;
-										showCharacterUrl(tab);
+										showCharacterUrl(tab, false);
 									}}
 									initialTab={currentCharTab}
 								/>

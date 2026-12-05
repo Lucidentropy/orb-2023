@@ -7,7 +7,7 @@ export interface WowDifficultySlot {
 
 // Legacy 10/25-player modes count toward Normal and Heroic.
 const SLOTS: WowDifficultySlot[] = [
-	{ label: 'L', name: 'Raid Finder', types: ['LFR'] },
+	{ label: 'R', name: 'Raid Finder', types: ['LFR'] },
 	{ label: 'N', name: 'Normal', types: ['NORMAL', 'LEGACY_10_MAN', 'LEGACY_25_MAN'] },
 	{ label: 'H', name: 'Heroic', types: ['HEROIC', 'LEGACY_10_MAN_HEROIC', 'LEGACY_25_MAN_HEROIC'] },
 	{ label: 'M', name: 'Mythic', types: ['MYTHIC'] }

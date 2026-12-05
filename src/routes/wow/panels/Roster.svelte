@@ -183,10 +183,9 @@
 
 	const grid = $derived(
 		edition === 'forever'
-			? 'grid-cols-[32px_minmax(0,1.6fr)_52px_52px_48px_48px]'
-			: 'grid-cols-[32px_minmax(0,1.6fr)_52px_64px_52px_48px_48px_48px_48px]'
+			? 'grid-cols-[32px_minmax(0,1fr)_52px] sm:grid-cols-[32px_minmax(0,1.6fr)_52px_52px_48px_48px]'
+			: 'grid-cols-[32px_minmax(0,1fr)_52px_48px] sm:grid-cols-[32px_minmax(0,1.6fr)_52px_64px_52px_48px_48px_48px_48px]'
 	);
-	const columnCount = $derived(edition === 'forever' ? 6 : 9);
 	const thClass = 'cursor-pointer select-none hover:text-orb-highlight/80 transition-colors';
 </script>
 
@@ -245,13 +244,13 @@
                 <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Character level" onclick={() => toggleSort('ilvl')}>Level{sortIndicator('ilvl')}</button>
             {/if}
             {#if features.achievementPoints}
-                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Achievement Points" onclick={() => toggleSort('achievementPoints')}>Achiev{sortIndicator('achievementPoints')}</button>
+                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap max-sm:hidden" title="Achievement Points" onclick={() => toggleSort('achievementPoints')}>Achiev{sortIndicator('achievementPoints')}</button>
             {/if}
-            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Mounts collected" onclick={() => toggleSort('mounts')}>Mounts{sortIndicator('mounts')}</button>
-            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Toys collected" onclick={() => toggleSort('toys')}>Toys{sortIndicator('toys')}</button>
-            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Battle pets collected" onclick={() => toggleSort('pets')}>Pets{sortIndicator('pets')}</button>
+            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap max-sm:hidden" title="Mounts collected" onclick={() => toggleSort('mounts')}>Mounts{sortIndicator('mounts')}</button>
+            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap max-sm:hidden" title="Toys collected" onclick={() => toggleSort('toys')}>Toys{sortIndicator('toys')}</button>
+            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap max-sm:hidden" title="Battle pets collected" onclick={() => toggleSort('pets')}>Pets{sortIndicator('pets')}</button>
             {#if features.decor}
-                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Housing decor collected" onclick={() => toggleSort('decor')}>Decor{sortIndicator('decor')}</button>
+                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap max-sm:hidden" title="Housing decor collected" onclick={() => toggleSort('decor')}>Decor{sortIndicator('decor')}</button>
             {/if}
             {#if features.altDetection}
                 <div class="whitespace-nowrap" title="Detected alts">Alts</div>
@@ -261,8 +260,7 @@
 		{#each pagedMembers as member, i (member?.character?.id ?? `empty-${i}`)}
 			{#if member === null}
 				<div class="grid {grid} gap-2 px-4 h-12" aria-hidden="true">
-                    <!-- eslint-disable-next-line @typescript-eslint/no-unused-vars, svelte/require-each-key -->
-					{#each Array(columnCount - 1) as _}<div class="h-12"></div>{/each}
+					<div class="col-span-full h-12"></div>
 				</div>
 			{:else}
 				{@const id = member.character?.id}
@@ -311,13 +309,13 @@
 
 						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{(features.itemLevel ? member.details?.equipped_item_level : member.character?.level) ?? '—'}</div>
 						{#if features.achievementPoints}
-							<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.achievementPoints != null ? member.achievementPoints.toLocaleString() : '—'}</div>
+							<div class="flex items-center h-12 text-orb-highlight/75 text-xs max-sm:hidden">{member.achievementPoints != null ? member.achievementPoints.toLocaleString() : '—'}</div>
 						{/if}
-						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.mounts ?? '—'}</div>
-						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.toys ?? '—'}</div>
-						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.pets ?? '—'}</div>
+						<div class="flex items-center h-12 text-orb-highlight/75 text-xs max-sm:hidden">{member.mounts ?? '—'}</div>
+						<div class="flex items-center h-12 text-orb-highlight/75 text-xs max-sm:hidden">{member.toys ?? '—'}</div>
+						<div class="flex items-center h-12 text-orb-highlight/75 text-xs max-sm:hidden">{member.pets ?? '—'}</div>
 						{#if features.decor}
-							<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{member.decor ?? '—'}</div>
+							<div class="flex items-center h-12 text-orb-highlight/75 text-xs max-sm:hidden">{member.decor ?? '—'}</div>
 						{/if}
 						{#if features.altDetection}
 							<div class="flex items-center h-12">

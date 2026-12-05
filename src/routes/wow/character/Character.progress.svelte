@@ -5,26 +5,24 @@
 	type Kind = 'raids' | 'dungeons';
 
 	const TOOLTIP_WIDTH = 288;
+	const KINDS: Kind[] = ['raids', 'dungeons'];
 
 	let { progress }: { progress: WowProgressData } = $props();
 
 	let expansionId = $state<number | null>(null);
-	let kind = $state<Kind>('raids');
-	let hovered = $state<{ instance: WowInstanceProgress; x: number; top: number; bottom: number } | null>(null);
+	let hovered = $state<{ instance: WowInstanceProgress; kind: Kind; x: number; top: number; bottom: number } | null>(null);
 
 	const expansion = $derived(
 		progress.expansions.find((e) => e.id === expansionId) ?? progress.expansions[0]
 	);
-	const instances = $derived(expansion?.[kind] ?? []);
-	const slots = $derived(
-		expansion ? difficultySlots(kind === 'raids' ? expansion.raidModes : expansion.dungeonModes) : []
-	);
+
+	function slotsFor(kind: Kind) {
+		return expansion ? difficultySlots(kind === 'raids' ? expansion.raidModes : expansion.dungeonModes) : [];
+	}
 
 	function selectExpansion(id: number) {
 		expansionId = id;
 		hovered = null;
-		const exp = progress.expansions.find((e) => e.id === id);
-		if (exp && !exp[kind].length) kind = kind === 'raids' ? 'dungeons' : 'raids';
 	}
 
 	function stepExpansion(step: number) {
@@ -45,11 +43,11 @@
 		return d.total && d.completed >= d.total ? 'done' : 'partial';
 	}
 
-	function showTooltip(instance: WowInstanceProgress, el: HTMLElement) {
+	function showTooltip(instance: WowInstanceProgress, kind: Kind, el: HTMLElement) {
 		if (!instance.difficulties.length) return;
 		const rect = el.getBoundingClientRect();
 		const x = Math.max(8, Math.min(rect.right - TOOLTIP_WIDTH, window.innerWidth - TOOLTIP_WIDTH - 8));
-		hovered = { instance, x, top: rect.top, bottom: rect.bottom };
+		hovered = { instance, kind, x, top: rect.top, bottom: rect.bottom };
 	}
 
 	/** Below the row when it fits, otherwise above it. */
@@ -79,8 +77,7 @@
 		{#if !progress.expansions.length || !expansion}
 			<p class="text-sm text-orb-muted">No dungeon or raid data from Battle.net for this character.</p>
 		{:else}
-			<div class="flex flex-wrap items-center gap-2">
-				<div class="flex items-center gap-1">
+			<div class="flex items-center justify-center gap-1">
 				<button
 					type="button"
 					class="btn-ghost px-2 py-1.5 text-sm"
@@ -105,74 +102,67 @@
 					disabled={expansion.id === progress.expansions.at(-1)?.id}
 					onclick={() => stepExpansion(1)}
 				>&rarr;</button>
-				</div>
-				<div class="flex gap-1">
-					{#each ['raids', 'dungeons'] as const as k (k)}
-						<button
-							type="button"
-							class="btn-filter text-xs uppercase tracking-wide"
-							aria-pressed={kind === k}
-							disabled={!expansion[k].length}
-							onclick={() => { kind = k; hovered = null; }}
-						>{k === 'raids' ? 'Raids' : 'Dungeons'}</button>
-					{/each}
-				</div>
 			</div>
 
-			{#if !instances.length}
-				<p class="text-sm text-orb-muted">No {kind} in this expansion.</p>
-			{:else}
-				<div>
-					<div class="flex items-center gap-3 border-b border-border-faint/40 px-2 pb-1.5 text-[10px] uppercase tracking-wide text-orb-subtle">
-						<span class="flex-1">{kind === 'raids' ? 'Raid' : 'Dungeon'}</span>
-						<span class="flex">
-							{#each slots as slot (slot.label)}
-								<span class="w-5 text-center" title={slot.name}>{slot.label}</span>
+			{#each KINDS as kind (kind)}
+				{@const instances = expansion[kind]}
+				{@const slots = slotsFor(kind)}
+				{#if !instances.length}
+					<p class="text-sm text-orb-muted">No {kind} in this expansion.</p>
+				{:else}
+					<div class="pt-3">
+						<div class="flex items-center gap-3 border-b border-orb-highlight/40 px-2 pb-1.5 text-[10px] uppercase tracking-wide text-orb-subtle">
+							<span class="flex-1 text-xs font-bold tracking-widest text-white">{kind === 'raids' ? 'Raids' : 'Dungeons'}</span>
+							<span class="flex">
+								{#each slots as slot (slot.label)}
+									<span class="w-5 text-center" title={slot.name}>{slot.label}</span>
+								{/each}
+							</span>
+						</div>
+
+						<ul class="list-none pl-0 divide-y divide-border-faint/40 border-b border-border-faint/40">
+							{#each instances as instance (instance.id)}
+								{@const any = instance.difficulties.length > 0}
+								<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+								<li
+									class="flex items-center gap-3 px-2 py-2 outline-none hover:bg-orb-highlight/[0.05] focus:bg-orb-highlight/[0.05]"
+									tabindex={any ? 0 : undefined}
+									onmouseenter={(e) => showTooltip(instance, kind, e.currentTarget)}
+									onmouseleave={() => (hovered = null)}
+									onfocus={(e) => showTooltip(instance, kind, e.currentTarget)}
+									onblur={() => (hovered = null)}
+								>
+									<span class="min-w-0 flex-1 truncate text-sm {any ? 'text-orb-highlight' : 'text-orb-subtle'}">{instance.name}</span>
+									{#if instance.bestKey}
+										<span
+											class="shrink-0 text-sm font-semibold text-orb-highlight"
+											title={instance.bestKey.timed ? 'Best key this season (timed)' : 'Best key this season (over time)'}
+										>+{instance.bestKey.level}{instance.bestKey.timed ? '' : '*'}</span>
+									{/if}
+									<span class="flex shrink-0">
+										{#each slots as slot (slot.label)}
+											<span class="flex w-5 justify-center"><span class="dot dot-{slotState(bestIn(instance, slot))}"></span></span>
+										{/each}
+									</span>
+								</li>
 							{/each}
-						</span>
+						</ul>
 					</div>
+				{/if}
+			{/each}
 
-					<ul class="list-none pl-0 divide-y divide-border-faint/40 border-b border-border-faint/40">
-						{#each instances as instance (instance.id)}
-							{@const any = instance.difficulties.length > 0}
-							<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-							<li
-								class="flex items-center gap-3 px-2 py-2 outline-none hover:bg-orb-highlight/[0.05] focus:bg-orb-highlight/[0.05]"
-								tabindex={any ? 0 : undefined}
-								onmouseenter={(e) => showTooltip(instance, e.currentTarget)}
-								onmouseleave={() => (hovered = null)}
-								onfocus={(e) => showTooltip(instance, e.currentTarget)}
-								onblur={() => (hovered = null)}
-							>
-								<span class="min-w-0 flex-1 truncate text-sm {any ? 'text-orb-highlight' : 'text-orb-subtle'}">{instance.name}</span>
-								{#if instance.bestKey}
-									<span
-										class="shrink-0 text-sm font-semibold text-orb-highlight"
-										title={instance.bestKey.timed ? 'Best key this season (timed)' : 'Best key this season (over time)'}
-									>+{instance.bestKey.level}{instance.bestKey.timed ? '' : '*'}</span>
-								{/if}
-								<span class="flex shrink-0">
-									{#each slots as slot (slot.label)}
-										<span class="flex w-5 justify-center"><span class="dot dot-{slotState(bestIn(instance, slot))}"></span></span>
-									{/each}
-								</span>
-							</li>
-						{/each}
-					</ul>
-
-					<div class="flex flex-wrap justify-end gap-4 px-2 pt-2 text-[10px] uppercase tracking-wide text-orb-subtle">
-						<span class="flex items-center gap-1.5"><span class="dot dot-done"></span>Cleared</span>
-						<span class="flex items-center gap-1.5"><span class="dot dot-partial"></span>Partial</span>
-						<span class="flex items-center gap-1.5"><span class="dot dot-none"></span>Not done</span>
-					</div>
-				</div>
-			{/if}
+			<div class="flex flex-wrap justify-end gap-4 px-2 text-[10px] uppercase tracking-wide text-orb-subtle">
+				<span class="flex items-center gap-1.5"><span class="dot dot-done"></span>Cleared</span>
+				<span class="flex items-center gap-1.5"><span class="dot dot-partial"></span>Partial</span>
+				<span class="flex items-center gap-1.5"><span class="dot dot-none"></span>Not done</span>
+			</div>
 		{/if}
 	</div>
 </div>
 
 {#if hovered}
 	{@const instance = hovered.instance}
+	{@const slots = slotsFor(hovered.kind)}
 	<div
 		class="pointer-events-none fixed z-50 space-y-3 rounded border border-border-faint bg-bg-deep p-3 shadow-panel"
 		style="left: {hovered.x}px; width: {TOOLTIP_WIDTH}px;"
