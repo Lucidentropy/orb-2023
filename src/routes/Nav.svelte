@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page, navigating } from '$app/state';
 	import { afterNavigate } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { arrowCircleOLeft, angleDown, bars, times } from 'svelte-awesome/icons';
@@ -44,6 +44,7 @@
 		const group = activeItem;
 		void path;
 		const center = measureCaretCenter();
+		const wasVisible = untrack(() => caretVisible);
 		if (center === null) {
 			caretVisible = false;
 			prevGroup = group;
@@ -51,7 +52,7 @@
 		}
 		const sameGroup = group === prevGroup;
 		prevGroup = group;
-		if (sameGroup) {
+		if (sameGroup && wasVisible) {
 			caretLeft = center;
 		} else {
 			caretAnimate = false;
@@ -59,6 +60,15 @@
 			requestAnimationFrame(() => (caretAnimate = true));
 		}
 		caretVisible = true;
+	});
+
+	$effect(() => {
+		const el = subListEl;
+		if (!el) return;
+		const observer = new ResizeObserver(() => repositionCaret());
+		el.querySelectorAll('[data-sub]').forEach((li) => observer.observe(li));
+		document.fonts?.ready.then(() => repositionCaret());
+		return () => observer.disconnect();
 	});
 
 	let isDev = $state(false);
@@ -70,7 +80,7 @@
 		);
 	}
 
-	let activeItem = $state<NavItem | null>(groupFor(page.url.pathname));
+	let activeItem = $state.raw<NavItem | null>(groupFor(page.url.pathname));
 
 	afterNavigate(({ to }) => {
 		if (to) activeItem = groupFor(to.url.pathname);
