@@ -4,6 +4,7 @@ import type { RequestHandler } from './$types';
 import { getAccessToken } from '$lib/server/wow/blizzard';
 import { getModelData } from '$lib/server/wow/model';
 import { editionForRealm } from '$lib/wow/characters';
+import { refuseUnknownCharacter } from '$lib/server/wow/knownCharacters';
 
 export const GET: RequestHandler = async ({ url }) => {
     const realm = url.searchParams.get('realm')?.toLowerCase();
@@ -14,6 +15,9 @@ export const GET: RequestHandler = async ({ url }) => {
     if (!editionForRealm(realm).features.model3d) {
         return json({ error: true, message: 'No 3D model for this character' }, { status: 404 });
     }
+
+    const refused = await refuseUnknownCharacter(realm, name);
+    if (refused) return refused;
 
     try {
         const accessToken = await getAccessToken();

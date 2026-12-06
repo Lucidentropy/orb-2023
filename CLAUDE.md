@@ -61,6 +61,7 @@ By default, use git only to read (`status`, `diff`, `log`, `show`, `blame`).
 - `/styleguide` (`src/routes/styleguide/+page.svelte`) is the reference for every shared class and pattern, with its rules at the top. Read it before building UI, and add new shared patterns to it.
 - Reuse the shared classes in `src/lib/themes/orb-default.css` before writing new ones: `btn-*`, `tabs`/`tab`, `btn-filter`, `pager`/`pager-btn`, `check`/`check-input`/`switch-input`, `field-*`, `badge-*`, `alert-*`, `progress`, `orb-card`, `section-label`, `section-row` (two sections side by side).
 - Text colors: `text-white` for headings, `text-orb-highlight` for body, `text-orb-muted` for secondary text, `text-orb-subtle` for metadata. Don't fade `text-orb-highlight` below /70 for text or use `orb-accent` for text.
+- Text sizes: `text-xs` (12px) is the smallest, badges and labels included. Use the Tailwind scale rather than arbitrary sizes like `text-[10px]` or `text-[0.65rem]`, and don't shrink shared classes with size overrides.
 - Controls are flat: no gradients on buttons, tabs, inputs or badges, and no corner larger than `rounded`. Badges are square tags, not pills. The `::` button marker is opt-in with `btn-marker`.
 - Give every button a `btn-*` (or `tab`, `pager-btn`) class rather than relying on the bare `<button>` look.
 - Bare elements (`h1`, `h2`, `section`, `button`, `a`, `ul`) are already styled globally. Check that before adding classes.
@@ -84,7 +85,18 @@ Keep types, data and server logic out of components.
 
 - Wrap page content in `Container` (`$lib/ThemeHandler.svelte`).
 - New pages are linked from `navItems` in `src/routes/Nav.svelte`.
-- For cached server fetches, prefer `cacheFetch` in `src/lib/server/cacheHandler.ts`. The `getCachedJson`/`setCachedJson` functions are the older API.
+- For cached server fetches, use `cacheFetch` in `src/lib/server/cacheHandler.ts` (`json_cache`). WoW data uses `wowCacheFetch` or `cachedFetch` in `src/lib/server/wow/blizzard.ts` (`wow_cache`).
+
+## Third-party APIs
+
+Be kind to every outside API: call it as little as the feature needs, and lean on the cache.
+
+- Fetch on the server and go through `cacheFetch` (or the WoW helpers), so visitors share one cached copy and simultaneous requests share one fetch. Never call a third-party API straight from the browser on each page view or poll.
+- Pick the longest TTL the feature can live with: days for store art, game info and static game data; hours for rosters and feeds; seconds only for live status such as server lists, voice channels or who's online. Poll from the browser no faster than the server TTL.
+- Give every `fetch` a timeout (`signal: AbortSignal.timeout(...)`), check `res.ok`, and fall back to the last cached copy or an empty state when the source fails. An outside service being down or slow must never take a page down with it.
+- Don't add cache-busting query strings, and send a `User-Agent` where the API asks for one.
+- Don't let visitors' input decide which outside URLs, hosts or records get fetched and stored, unless the input is checked against a known list (the guild roster, the master server list). Otherwise one person can make the server hammer an API and fill the database.
+- Retry only network errors, 429s and 5xx, a few times with a growing delay. Don't retry 4xx, and remember 404s briefly so they aren't asked for again right away.
 
 ## Game art
 

@@ -9,6 +9,7 @@ const ART_BATCH_SIZE = 50;
 const ASSET_HOST = 'https://shared.akamai.steamstatic.com/store_item_assets/';
 const LEGACY_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
 const LOGO_TIMEOUT_MS = 4000;
+const TIMEOUT_MS = 8000;
 
 type StoreItem = {
 	id: number;
@@ -57,7 +58,8 @@ async function fetchStoreItems(appIds: number[]): Promise<Map<number, StoreItem>
 		data_request: { include_assets: true, include_release: true }
 	};
 	const res = await fetch(
-		`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`
+		`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`,
+		{ signal: AbortSignal.timeout(TIMEOUT_MS) }
 	);
 	if (!res.ok) throw new Error(`Steam GetItems ${res.status}`);
 	const body = await res.json();
@@ -124,7 +126,8 @@ export async function getGameInfo(appId: number): Promise<SteamGameInfo> {
 	try {
 		return await cacheFetch('steam', ['app', String(appId)], INFO_TTL_MS, async () => {
 			const res = await fetch(
-				`https://store.steampowered.com/api/appdetails?appids=${appId}&l=english`
+				`https://store.steampowered.com/api/appdetails?appids=${appId}&l=english`,
+				{ signal: AbortSignal.timeout(TIMEOUT_MS) }
 			);
 			if (!res.ok) throw new Error(`Steam appdetails ${res.status} for ${appId}`);
 			const body = await res.json();
@@ -152,7 +155,8 @@ export async function getPlayerCount(appId: number): Promise<number | null> {
 	try {
 		return await cacheFetch('steam', ['players', String(appId)], PLAYERS_TTL_MS, async () => {
 			const res = await fetch(
-				`https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=${appId}`
+				`https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=${appId}`,
+				{ signal: AbortSignal.timeout(TIMEOUT_MS) }
 			);
 			if (!res.ok) return null;
 			const body = await res.json();

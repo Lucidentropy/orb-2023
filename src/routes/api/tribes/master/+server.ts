@@ -1,12 +1,11 @@
 // routes/api/tribes/master/+server.ts
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { cacheFetch } from '$lib/server/cacheHandler';
-import { fetchTribesStatus, toLegacyMaster } from '$lib/server/tribes';
+import { getTribesStatus, toLegacyMaster } from '$lib/server/tribes';
 
 export const GET: RequestHandler = async () => {
     try {
-        const status = await cacheFetch('tribes', ['status'], 30_000, () => fetchTribesStatus());
+        const status = await getTribesStatus();
         return json(toLegacyMaster(status));
     } catch (err) {
         return json(

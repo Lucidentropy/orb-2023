@@ -8,6 +8,7 @@ const GROUP_SLUG = 'orb';
 const ROSTER_TTL_MS = 24 * 60 * 60 * 1000;
 const LIVE_TTL_MS = 10 * 60 * 1000;
 const SUMMARY_BATCH_SIZE = 100;
+const TIMEOUT_MS = 8000;
 
 /** The member list with names and avatars, refreshed daily; falls back to the last copy if Steam fails. */
 export function getSteamGroup(): Promise<SteamGroup> {
@@ -33,7 +34,8 @@ async function fetchSummaries(ids: string[]): Promise<SteamMember[]> {
 		const batch = ids.slice(i, i + SUMMARY_BATCH_SIZE);
 		const res = await fetch(
 			`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/` +
-				`?key=${STEAM}&steamids=${batch.join(',')}&format=json`
+				`?key=${STEAM}&steamids=${batch.join(',')}&format=json`,
+			{ signal: AbortSignal.timeout(TIMEOUT_MS) }
 		);
 		if (!res.ok) throw new Error(`Failed to fetch Steam summaries: ${res.status}`);
 		const body = await res.json();
@@ -68,7 +70,8 @@ async function fetchSteamGroup(): Promise<SteamGroup> {
 	}
 
 	const xmlResponse = await fetch(
-		`https://steamcommunity.com/groups/${GROUP_SLUG}/memberslistxml/?xml=1`
+		`https://steamcommunity.com/groups/${GROUP_SLUG}/memberslistxml/?xml=1`,
+		{ signal: AbortSignal.timeout(TIMEOUT_MS) }
 	);
 	if (!xmlResponse.ok) {
 		throw new Error(`Failed to fetch Steam XML: ${xmlResponse.status}`);

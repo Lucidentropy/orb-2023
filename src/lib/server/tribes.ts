@@ -1,6 +1,7 @@
 // lib/server/tribes.ts
 import dgram from 'node:dgram';
 import { randomInt } from 'node:crypto';
+import { cacheFetch, cacheGetStale } from '$lib/server/cacheHandler';
 import type {
     LegacyTribesMasterResponse,
     LegacyTribesServerDetail,
@@ -575,6 +576,23 @@ export async function fetchTribesStatus(masters: string[] = TRIBES_MASTERS): Pro
         totalPlayers: servers.reduce((sum, s) => sum + s.numPlayers, 0),
         fetchedAt: new Date().toISOString()
     };
+}
+
+const STATUS_TTL_MS = 30_000;
+
+/** The combined status, shared by every visitor for 30 seconds. */
+export function getTribesStatus(): Promise<TribesStatus> {
+    return cacheFetch('tribes', ['status'], STATUS_TTL_MS, () => fetchTribesStatus());
+}
+
+/**
+ * Whether the address is a server the browser lists or embeds, going by the last saved status.
+ * Only those can be queried, so the server can't be used to send packets anywhere else.
+ */
+export async function isKnownServer(address: string): Promise<boolean> {
+    if (Object.values(TRIBES_EMBEDS).some((embed) => embed.address === address)) return true;
+    const status = (await cacheGetStale<TribesStatus>('tribes', ['status'])) ?? (await getTribesStatus());
+    return status.servers.some((server) => server.address === address);
 }
 
 /** Shapes the combined status into the `/api/tribes/master` response. */

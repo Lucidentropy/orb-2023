@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getCategoryAchievements } from '$lib/server/wow/progress';
 import { characterSlug, editionForRealm } from '$lib/wow/characters';
+import { refuseUnknownCharacter } from '$lib/server/wow/knownCharacters';
 
 export const GET: RequestHandler = async ({ url }) => {
 	const realm = url.searchParams.get('realm')?.toLowerCase();
@@ -13,6 +14,9 @@ export const GET: RequestHandler = async ({ url }) => {
 	if (!editionForRealm(realm).features.progress) {
 		return json({ error: true, message: 'Not available for this character' }, { status: 404 });
 	}
+
+	const refused = await refuseUnknownCharacter(realm, name);
+	if (refused) return refused;
 
 	try {
 		return json(await getCategoryAchievements(realm, characterSlug(name), category));

@@ -256,6 +256,17 @@ async function recordHistory(edition: WowEdition, snapshot: WowApiResponse): Pro
     }
 }
 
+function dailyKey(edition: WowEdition): string[] {
+    const { realmSlug, guildSlug } = WOW_EDITIONS[edition];
+    return ['daily-roster', region, realmSlug, guildSlug];
+}
+
+/** The newest saved snapshot however old it is, building one only if there is none yet. */
+export async function getLatestRoster(edition: WowEdition): Promise<WowApiResponse> {
+    const entry = await wowCacheEntry<WowApiResponse>(dailyKey(edition));
+    return entry?.data ?? getDailyRoster(edition);
+}
+
 /**
  * Today's roster snapshot, built on the first request of the day. `force` rebuilds it,
  * unless the current one is only a few minutes old and `immediate` isn't set.
@@ -265,8 +276,7 @@ export async function getDailyRoster(
     force = false,
     immediate = false
 ): Promise<WowApiResponse> {
-    const { realmSlug, guildSlug } = WOW_EDITIONS[edition];
-    const key = ['daily-roster', region, realmSlug, guildSlug];
+    const key = dailyKey(edition);
     if (force && !immediate) {
         const entry = await wowCacheEntry<WowApiResponse>(key);
         if (entry && Date.now() - entry.fetchedAt.getTime() < MIN_REBUILD_INTERVAL) force = false;

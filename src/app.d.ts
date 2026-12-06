@@ -14,6 +14,18 @@ declare global {
 		}
 		// interface Platform {}
 	}
+
+	interface Window {
+		__webampInstance?: import('webamp').default;
+		goatcounter?: {
+			count?: (vars?: {
+				path?: string;
+				title?: string;
+				referrer?: string;
+				event?: boolean;
+			}) => void;
+		};
+	}
 }
 
 export {};

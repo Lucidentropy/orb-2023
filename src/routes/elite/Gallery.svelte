@@ -59,7 +59,7 @@
 	{:else}
 		<div class="flex-1 min-h-0 overflow-y-auto ed-scroll">
 		<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
-			{#each paged as img, i}
+			{#each paged as img, i (img.url)}
 				<button
 					type="button"
 					class="gallery-thumb group relative overflow-hidden" style="aspect-ratio:16/8"
@@ -93,7 +93,7 @@
 			>← PREV</button>
 
 			<div class="flex items-center gap-2">
-				{#each Array(totalPages) as _, i}
+				{#each Array.from({ length: totalPages }, (_, n) => n) as i (i)}
 					<button
 						type="button"
 						class="page-pip {i === page ? 'active' : ''}"

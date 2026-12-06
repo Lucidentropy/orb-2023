@@ -18,7 +18,7 @@ let memo: { map: IconMap; at: number } | null = null;
 async function getIconMap(): Promise<IconMap> {
 	if (memo && Date.now() - memo.at < TTL_MS) return memo.map;
 	const map = await cacheFetch<IconMap>('discord', ['game-icons'], TTL_MS, async () => {
-		const res = await fetch(DETECTABLE_URL);
+		const res = await fetch(DETECTABLE_URL, { signal: AbortSignal.timeout(10000) });
 		if (!res.ok) throw new Error(`detectable ${res.status}`);
 		const apps = (await res.json()) as DetectableApp[];
 		const out: IconMap = {};

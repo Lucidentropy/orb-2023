@@ -32,11 +32,6 @@
 	import { onMount } from 'svelte';
 
 	let app: HTMLDivElement;
-    declare global {
-		interface Window {
-			__webampInstance?: any;
-		}
-	}
 
 	onMount(async () => {
 		if (typeof window === 'undefined' || window.__webampInstance) return;

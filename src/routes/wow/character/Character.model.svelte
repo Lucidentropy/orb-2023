@@ -7,6 +7,17 @@
     ];
     const CONTENT_PATH = '/api/wow/modelviewer/';
 
+    interface ZamViewer {
+        destroy(): void;
+        renderer?: { actors?: { isLoaded?: () => boolean }[] };
+    }
+
+    type ViewerWindow = Window & {
+        WH?: { debug?: () => void; WebP?: { getImageExtension: () => string } };
+        ZamModelViewer?: new (options: object) => Promise<ZamViewer>;
+        jQuery?: (el: HTMLElement) => unknown;
+    };
+
     let scriptsReady: Promise<void> | null = null;
 
     function loadScript(src: string) {
@@ -25,7 +36,7 @@
     function loadViewer() {
         scriptsReady ??= (async () => {
             // Wowhead's tooltips script shares window.WH, so only fill in what's missing.
-            const w = window as any;
+            const w = window as ViewerWindow;
             w.WH ??= {};
             w.WH.debug ??= () => {};
             w.WH.WebP ??= { getImageExtension: () => '.webp' };
@@ -101,7 +112,7 @@
 
         const ctrl = new AbortController();
         const host = document.createElement('div');
-        let viewer: any = null;
+        let viewer: ZamViewer | null = null;
         let poll: ReturnType<typeof setInterval> | undefined;
         ready = false;
 
@@ -125,13 +136,17 @@
             if (ctrl.signal.aborted || !width || !height) return;
 
             host.style.width = '100%';
+            // The container is an empty div left to the viewer, so Svelte has nothing in it to lose track of.
+            // eslint-disable-next-line svelte/no-dom-manipulating
             container.appendChild(host);
 
-            const Viewer = (window as any).ZamModelViewer;
+            const w = window as ViewerWindow;
+            const Viewer = w.ZamModelViewer;
+            if (!Viewer || !w.jQuery) throw new Error('Model viewer script did not load');
             viewer = await new Viewer({
                 type: 2,
                 contentPath: CONTENT_PATH,
-                container: (window as any).jQuery(host),
+                container: w.jQuery(host),
                 aspect: width / height,
                 hd: true,
                 ...options

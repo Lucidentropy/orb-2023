@@ -2,7 +2,7 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { cacheFetch } from '$lib/server/cacheHandler';
-import { queryServer, toLegacyDetail } from '$lib/server/tribes';
+import { isKnownServer, queryServer, toLegacyDetail } from '$lib/server/tribes';
 
 const DEFAULT_PORT = 28001;
 
@@ -35,6 +35,7 @@ function parseAddress(param: string): string | null {
 export const GET: RequestHandler = async ({ params }) => {
     const address = parseAddress(params.ip);
     if (!address) error(400, 'Invalid server address');
+    if (!(await isKnownServer(address).catch(() => false))) error(404, 'Not a listed server');
 
     try {
         const server = await cacheFetch(

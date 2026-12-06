@@ -4,19 +4,6 @@
 	import { isAdmin } from '$lib/admin';
 	import Nav from './Nav.svelte';
 
-	declare global {
-		interface Window {
-			goatcounter?: {
-				count?: (vars?: {
-					path?: string;
-					title?: string;
-					referrer?: string;
-					event?: boolean;
-				}) => void;
-			};
-		}
-	}
-
 	function countGoatCounterPageview(path: string, attempt = 0) {
 		if (!browser) return;
 
@@ -72,7 +59,7 @@
 
 <svelte:head>
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
 	<link
 		href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Noto+Sans:wght@400;700&family=Ropa+Sans:ital@0;1&display=swap"
 		rel="stylesheet"

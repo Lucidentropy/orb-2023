@@ -57,15 +57,6 @@
 		activityPage = Math.min(Math.max(1, page), totalPages);
 	}
 
-	function onWheel(e: WheelEvent) {
-		e.preventDefault();
-		if (e.deltaY > 0) {
-			if (activityPage < totalPages) setPage(activityPage + 1);
-		} else {
-			if (activityPage > 1) setPage(activityPage - 1);
-		}
-	}
-
 	function activityParts(item: WowActivityItem) {
 		if (!item || typeof item !== 'object') {
 			return { type: 'text', text: 'Guild activity recorded' };

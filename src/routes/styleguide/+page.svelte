@@ -322,6 +322,7 @@
 			<li><strong class="text-white">Badges are for tags, not stats.</strong> Don't line up rows of small boxed labels for counts or summaries ("71 Members", "23 Online"). Write them as plain text, colored if useful, separated by spacing or a <code>·</code>. If a box is truly needed, give it generous padding and gaps.</li>
 			<li><strong class="text-white">No boxes in boxes.</strong> Inside a <code>section</code> or <code>orb-card</code>, lay items out with spacing, dividers or images rather than another bordered panel.</li>
 			<li><strong class="text-white">Readable text.</strong> Secondary text is <code>text-orb-muted</code>, metadata is <code>text-orb-subtle</code>. Don't fade <code>text-orb-highlight</code> below /70 for text, and don't use <code>orb-accent</code> for text.</li>
+			<li><strong class="text-white">Nothing below text-xs.</strong> 12px (<code>text-xs</code>) is the smallest text on the site, including badges, labels, table headers and chart axes. Use the Tailwind scale rather than arbitrary sizes like <code>text-[10px]</code> or <code>text-[0.65rem]</code>, and don't shrink a badge with a size override. Uppercase mono reads smaller than it measures, so give it <code>text-xs</code> or more. Body copy is <code>text-sm</code> or larger.</li>
 			<li><strong class="text-white">Decoration is opt-in.</strong> The <code>::</code> button marker comes from <code>btn-marker</code>. Pick a <code>btn-*</code> class for every button rather than relying on the bare <code>&lt;button&gt;</code> look.</li>
 			<li><strong class="text-white">Bare elements are styled.</strong> <code>h1</code>–<code>h5</code>, <code>section</code>, <code>a</code>, <code>ul</code> and <code>button</code> already have a look. Check before adding classes to them.</li>
 			<li><strong class="text-white">Game pages can differ.</strong> WoW, Tribes, GTA and the other game pages may match their game's look. Override the <code>--orb-*</code> variables on a wrapper first, then add page styles. See <a href="#game-pages">Game pages</a>.</li>
@@ -339,7 +340,7 @@
 					<div class="h-12 {swatch.cls}"></div>
 					<div class="space-y-0.5 bg-black/40 px-3 py-2">
 						<p class="mb-0 font-mono text-xs text-white">{swatch.name}</p>
-						<p class="mb-0 font-mono text-[0.68rem] text-orb-subtle">{swatch.css}</p>
+						<p class="mb-0 font-mono text-xs text-orb-subtle">{swatch.css}</p>
 						<p class="mb-0 text-xs text-orb-muted">{swatch.use}</p>
 					</div>
 				</div>
@@ -434,7 +435,7 @@
 				<p class="subsection-label">Glows</p>
 				<div class="flex flex-wrap gap-5 p-2">
 					{#each ['shadow-glow-highlight', 'shadow-glow-success', 'shadow-glow-danger', 'shadow-panel'] as glow (glow)}
-						<div class="flex min-h-16 min-w-40 items-center justify-center rounded border border-border-faint bg-bg-deep px-4 py-3 text-center font-mono text-[0.68rem] whitespace-nowrap text-orb-muted {glow}">{glow}</div>
+						<div class="flex min-h-16 min-w-40 items-center justify-center rounded border border-border-faint bg-bg-deep px-4 py-3 text-center font-mono text-xs whitespace-nowrap text-orb-muted {glow}">{glow}</div>
 					{/each}
 				</div>
 				<p class="subsection-label">Framed image</p>

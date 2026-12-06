@@ -12,6 +12,7 @@ export const region = WOW_REGION;
 export const locale = WOW_LOCALE;
 
 export const NEGATIVE_CACHE_TTL = 5 * 60 * 1000;
+const TIMEOUT_MS = 10_000;
 
 export const TTL = {
     guild: 24 * 60 * 60 * 1000,
@@ -48,7 +49,8 @@ async function requestToken(): Promise<string> {
                 Authorization: `Basic ${credentials}`,
                 'Content-Type': 'application/x-www-form-urlencoded'
             },
-            body: new URLSearchParams({ grant_type: 'client_credentials' })
+            body: new URLSearchParams({ grant_type: 'client_credentials' }),
+            signal: AbortSignal.timeout(TIMEOUT_MS)
         });
     } catch {
         // Retry once on network failure
@@ -59,7 +61,8 @@ async function requestToken(): Promise<string> {
                 Authorization: `Basic ${credentials}`,
                 'Content-Type': 'application/x-www-form-urlencoded'
             },
-            body: new URLSearchParams({ grant_type: 'client_credentials' })
+            body: new URLSearchParams({ grant_type: 'client_credentials' }),
+            signal: AbortSignal.timeout(TIMEOUT_MS)
         });
     }
     const response = tokenResponse;
@@ -99,7 +102,10 @@ interface NegativeEntry {
 async function fetchWithRetry(url: string, accessToken: string): Promise<Response> {
     for (let attempt = 1; ; attempt++) {
         try {
-            const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+            const response = await fetch(url, {
+                headers: { Authorization: `Bearer ${accessToken}` },
+                signal: AbortSignal.timeout(TIMEOUT_MS)
+            });
             if ((response.status === 429 || response.status >= 500) && attempt < 3) {
                 await sleep(1000 * attempt);
                 continue;

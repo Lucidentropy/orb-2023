@@ -42,7 +42,7 @@ async function fetchPublicScreenshots(steamId: string): Promise<SteamScreenshot[
 		url.searchParams.set('numperpage', String(PAGE_SIZE));
 		url.searchParams.set('page', String(page));
 
-		const res = await fetch(url);
+		const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
 		if (!res.ok) throw new Error(`Steam GetUserFiles ${res.status} for ${steamId}`);
 		const data = await res.json();
 		const files: SteamFile[] = data?.response?.publishedfiledetails ?? [];

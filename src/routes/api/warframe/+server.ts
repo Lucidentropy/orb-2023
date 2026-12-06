@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getCachedJson, setCachedJson, getStaleJson } from '$lib/server/cacheHandler';
+import { cacheFetch } from '$lib/server/cacheHandler';
+import type { JsonValue } from '$lib/types/generic';
 
 import type { Fissure,
     Alert,
@@ -14,20 +15,10 @@ const WARFRAME_CACHE_TTL_MS = 60 * 1000;
 
 export const GET: RequestHandler = async () => {
     try {
-        const cached = await getCachedJson<WarframeData>(
-            'warframe', ['worldstate', 'pc', 'v2'], WARFRAME_CACHE_TTL_MS
+        const data = await cacheFetch('warframe', ['worldstate', 'pc', 'v2'], WARFRAME_CACHE_TTL_MS, () =>
+            fetchWarframeData().then((d) => d as unknown as JsonValue)
         );
-        if (cached) return json(cached);
-
-        try {
-            const fresh = await fetchWarframeData();
-            await setCachedJson('warframe', ['worldstate', 'pc', 'v2'], fresh, WARFRAME_CACHE_TTL_MS);
-            return json(fresh);
-        } catch (fetchError) {
-            const stale = await getStaleJson<WarframeData>('warframe', ['worldstate', 'pc', 'v2']);
-            if (stale) return json(stale);
-            throw fetchError;
-        }
+        return json(data);
     } catch (error: unknown) {
         return json(
             { error: true, message: error instanceof Error ? error.message : 'Unknown error' },

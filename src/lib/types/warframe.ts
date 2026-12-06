@@ -25,14 +25,21 @@ export type Alert = {
     };
 };
 
+type InvasionReward = {
+    reward?: { asString?: string };
+    itemString?: string;
+    asString?: string;
+};
+
 export type Invasion = {
     id: string;
     node: string;
     desc: string;
     attackingFaction: string;
     defendingFaction: string;
-    attackerReward: { reward: { asString: string } };
-    defenderReward: { reward: { asString: string } };
+    // The worldstate API has used each of these shapes for invasion rewards.
+    attackerReward?: InvasionReward;
+    defenderReward?: InvasionReward;
     vsInfestation: boolean;
     completion: number;
     completed: boolean;

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount, onDestroy } from 'svelte';
-    import { browser } from '$app/environment';
+    import { browser, dev } from '$app/environment';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { play, pause, fastForward, fastBackward } from 'svelte-awesome/icons';
 	import { steamHeaderUrl } from '$lib/data/pogotron/steamApps';
@@ -85,6 +85,7 @@
 				const blob = await res.blob();
 				clearTimeout(timeout);
 
+				if (videoEl.src.startsWith('blob:')) URL.revokeObjectURL(videoEl.src);
 				videoEl.src = URL.createObjectURL(blob);
 				videoEl.play();
 
@@ -97,7 +98,7 @@
 			}
 		}
 
-		console.error(`bad video: ${entry.token} (${entry.domain})`);
+		if (dev) console.warn(`bad video: ${entry.token} (${entry.domain})`);
 
 		errorCount++;
 		if (errorCount < ERROR_TOLERANCE) nextVideo();

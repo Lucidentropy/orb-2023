@@ -449,7 +449,7 @@
 							{#if member.frames?.length}
 								<div class="mt-1.5 flex flex-wrap gap-1">
 									{#each member.frames as frame (frame)}
-										<span class="badge badge-neutral text-[0.6rem]">{frame}</span>
+										<span class="badge-neutral">{frame}</span>
 									{/each}
 								</div>
 							{/if}

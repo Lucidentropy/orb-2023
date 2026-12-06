@@ -87,16 +87,6 @@ const videoDB = [
     {
         "game": "Battlefield",
         "domain": "imgur",
-        "token": "SYqnJR7"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "sLMxlK2"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
         "token": "vMvk8Ci"
     },
     {
@@ -182,11 +172,6 @@ const videoDB = [
     {
         "game": "Battlefield",
         "domain": "imgur",
-        "token": "06R1wpE"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
         "token": "2YKU4iF"
     },
     {
@@ -228,101 +213,6 @@ const videoDB = [
         "game": "Battlefield",
         "domain": "imgur",
         "token": "d8Lw3Y2"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "i0S8vJf"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "NsGPqLE"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "h9F3JBy"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "Nf93jHe"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "ia7spnz"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "lfw7gmv"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "zvGkLfc"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "WWChDhg"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "xCLsYOi"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "hJRdcqM"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "sj7ydGF"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "oFg7ljT"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "iH4XEs2"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "8AJR1wA"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "2HRSzFO"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "jGbSdlV"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "WGwEHvO"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "8uJLRBu"
-    },
-    {
-        "game": "Battlefield",
-        "domain": "imgur",
-        "token": "dzm8C5X"
     },
     {
         "game": "Battlefield",
@@ -756,11 +646,6 @@ const videoDB = [
     },
     {
         "game": "Overwatch",
-        "domain": "imgur",
-        "token": "WOutVGu"
-    },
-    {
-        "game": "Overwatch",
         "domain": "reddit",
         "token": "0e0svs468zwa1"
     },
@@ -908,11 +793,6 @@ const videoDB = [
         "game": "Star Wars Battlefront",
         "domain": "imgur",
         "token": "kBmAcOb"
-    },
-    {
-        "game": "Star Wars Battlefront",
-        "domain": "imgur",
-        "token": "uew7nPZ"
     },
     {
         "game": "Star Wars Battlefront",

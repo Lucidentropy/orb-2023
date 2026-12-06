@@ -12,9 +12,17 @@ type ScreenshotRow = {
 
 function cleanFilename(value: string): string {
     return value
-        .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+        .replace(/[<>:"/\\|?*]/g, '')
         .replace(/\s+/g, '-')
+        .replace(/\p{Cc}/gu, '')
         .slice(0, 80);
+}
+
+/** Header values must be ASCII, so non-ASCII names go in filename* with a plain fallback. */
+function contentDisposition(filename: string): string {
+    const ascii = filename.replace(/[^\x20-\x7e]/g, '_');
+    const encoded = encodeURIComponent(filename).replace(/['()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+    return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
 function extensionFromContentType(contentType: string | null): string {
@@ -53,9 +61,11 @@ export const GET: RequestHandler = async ({ url, fetch }) => {
         return new Response('Image URL not found', { status: 404 });
     }
 
-    const imageResponse = await fetch(imageUrl);
+    const imageResponse = await fetch(imageUrl, { signal: AbortSignal.timeout(15000) }).catch(
+        () => null
+    );
 
-    if (!imageResponse.ok || !imageResponse.body) {
+    if (!imageResponse?.ok || !imageResponse.body) {
         return new Response('Could not fetch image', { status: 502 });
     }
 
@@ -68,7 +78,7 @@ export const GET: RequestHandler = async ({ url, fetch }) => {
         status: 200,
         headers: {
             'Content-Type': contentType,
-            'Content-Disposition': `attachment; filename="${filename}"`,
+            'Content-Disposition': contentDisposition(filename),
             'Cache-Control': 'private, max-age=3600'
         }
     });

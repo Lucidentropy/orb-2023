@@ -38,7 +38,8 @@ export const load: PageServerLoad = async ({ url, cookies }) => {
     const id = url.searchParams.get('id') ?? '';
     const appParam = url.searchParams.get('app') ?? '';
     const app = /^\d+$/.test(appParam) ? appParam : '';
-    const member = url.searchParams.get('member') ?? '';
+    const memberParam = url.searchParams.get('member') ?? '';
+    const member = /^\d+$/.test(memberParam) ? memberParam : '';
     const random = cookies.get('gallery_viewer_random') === '1';
 
     const empty = { shot: null, strip: [], stripStart: null, total: null, random, app, member, avatars: {} };

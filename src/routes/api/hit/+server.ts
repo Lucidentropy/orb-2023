@@ -1,16 +1,22 @@
 import type { RequestHandler } from './$types';
 import { recordHit } from '$lib/server/analytics';
+import { rateLimiter } from '$lib/server/rateLimit';
+
+// Well above anyone clicking through pages, so only scripted floods get turned away.
+const withinLimit = rateLimiter(30, 60 * 1000);
 
 export const POST: RequestHandler = async ({ request, url, getClientAddress }) => {
+	// Caddy forwards the visitor's address; without it every hit would come from the proxy.
+	const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0].trim();
+	const ip = forwarded || getClientAddress();
+	if (!withinLimit(ip)) return new Response(null, { status: 429 });
+
 	let body: Record<string, unknown>;
 	try {
 		body = await request.json();
 	} catch {
 		return new Response(null, { status: 400 });
 	}
-
-	// Caddy forwards the visitor's address; without it every hit would come from the proxy.
-	const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0].trim();
 
 	await recordHit({
 		path: String(body.path ?? ''),
@@ -21,7 +27,7 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 		entry: body.entry === true,
 		returning: typeof body.returning === 'boolean' ? body.returning : null,
 		host: url.host,
-		ip: forwarded || getClientAddress(),
+		ip,
 		userAgent: request.headers.get('user-agent') ?? ''
 	});
 

@@ -148,16 +148,6 @@
 		rosterPageMemory[edition] = 1;
 	}
 
-	function onWheel(e: WheelEvent) {
-		if (e.deltaY > 0 && safePage < totalPages) {
-			e.preventDefault();
-			setPage(safePage + 1);
-		} else if (e.deltaY < 0 && safePage > 1) {
-			e.preventDefault();
-			setPage(safePage - 1);
-		}
-	}
-
 	function toggleExpand(id: number, e: MouseEvent) {
 		e.stopPropagation();
 		const next = new Set(expandedIds);

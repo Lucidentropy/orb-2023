@@ -253,7 +253,6 @@
   import { page } from '$app/state';
   const error_no = $derived(page.status);
   const error_msg = $derived(page.error?.message);
-  $effect(() => console.error(page.error));
 </script>
 
 <main style="max-width:auto !important;">

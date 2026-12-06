@@ -1,15 +1,16 @@
 import { json } from '@sveltejs/kit';
-import { dev } from '$app/environment';
 import type { RequestHandler } from './$types';
 import { getAccessToken } from '$lib/server/wow/blizzard';
 import { getCharacterDetails } from '$lib/server/wow/character';
 import { getModelData } from '$lib/server/wow/model';
 import { getCharacterProgress } from '$lib/server/wow/progress';
 import { characterSlug, editionForRealm } from '$lib/wow/characters';
+import { isLocalRequest } from '$lib/server/adminAccess';
 
-/** Refetches one character from Blizzard. Only the local dev server allows it. */
-export const POST: RequestHandler = async ({ url }) => {
-	if (!dev) return json({ error: true, message: 'Not available' }, { status: 403 });
+/** Refetches one character from Blizzard. Only the maintainer's own machine can ask. */
+export const POST: RequestHandler = async (event) => {
+	const { url } = event;
+	if (!isLocalRequest(event)) return json({ error: true, message: 'Not available' }, { status: 403 });
 
 	const realm = url.searchParams.get('realm')?.toLowerCase();
 	const name = url.searchParams.get('name');

@@ -4,10 +4,12 @@
 import type { PageServerLoad } from './$types';
 import { getCharacterEmbed } from '$lib/server/wow/character';
 import { characterSlug } from '$lib/wow/characters';
+import { isKnownCharacter } from '$lib/server/wow/knownCharacters';
 
 export const load: PageServerLoad = async ({ url }) => {
     const [realm, name] = (url.searchParams.get('char') ?? '').toLowerCase().split('/');
     if (!realm || !name) return { embed: null };
+    if (!(await isKnownCharacter(realm, name).catch(() => false))) return { embed: null };
 
     return { embed: await getCharacterEmbed(realm, characterSlug(name)) };
 };
