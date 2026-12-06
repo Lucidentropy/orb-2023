@@ -24,7 +24,7 @@
 	function measureCaretCenter(): number | null {
 		const el = subListEl;
 		if (!el || activeItem === null) return null;
-		const active = el.querySelector('[data-sub][aria-current="page"]') as HTMLElement | null;
+		const active = el.querySelector('[data-sub][data-caret]') as HTMLElement | null;
 		if (!active) return null;
 		return active.offsetLeft + active.offsetWidth / 2;
 	}
@@ -40,7 +40,7 @@
 	}
 
 	$effect(() => {
-		const path = page.url.pathname;
+		const path = caretPath;
 		const group = activeItem;
 		void path;
 		const center = measureCaretCenter();
@@ -88,6 +88,7 @@
 
 	const visibleItems = $derived(navItems.filter((item) => !item.devOnly || isDev));
 	const pendingPath = $derived(navigating.to?.url.pathname ?? null);
+	const caretPath = $derived(pendingPath ?? page.url.pathname);
 
 	onMount(() => {
 		isDev = location.hostname === 'localhost';
@@ -156,7 +157,7 @@
 					{#if subItem.divider}
 						<li class="mx-2 h-4 w-px bg-white/20" aria-hidden="true"></li>
 					{/if}
-					<li class="relative h-full" data-sub aria-current={isActive(subItem.url) ? 'page' : undefined}>
+					<li class="relative h-full" data-sub data-caret={subItem.url && caretPath.startsWith(subItem.url) ? '' : undefined} aria-current={isActive(subItem.url) ? 'page' : undefined}>
 						<a
 							href={subItem.url}
 							aria-busy={isPending(subItem.url)}
