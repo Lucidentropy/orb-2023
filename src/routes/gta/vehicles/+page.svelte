@@ -5,14 +5,20 @@
 
 <script lang="ts">
 	// routes/gta/vehicles/+page.svelte
+	import { onMount } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import {
 		faCar, faParking, faBicycle, faUnlock,
-		faArrowUp, faPersonWalking, faMotorcycle, faPlane, faHelicopter
+		faArrowUp, faPersonWalking, faMotorcycle, faPlane, faHelicopter,
+		faTableList, faFileExcel
 	} from '@fortawesome/free-solid-svg-icons';
 	import { vehicles } from '$lib/data/gta/gta-db';
 	import { removed_vehicles } from '$lib/data/gta/removed-vehicles.js';
+	import { buildXlsx, type XlsxRow } from '$lib/client/xlsx';
+
+	let { data } = $props();
 
 	type IconDef = typeof faCar;
 	type VehicleIcon = { icon: IconDef; color: string };
@@ -29,6 +35,9 @@
 		removed: boolean;
 		cost: number;
 		source: string;
+		sourceName: string;
+		whereName: string;
+		storageName: string;
 		dlc: string;
 		hsw: boolean;
 		_isLowrider?: boolean;
@@ -144,7 +153,7 @@
 					cat = 'Planes, weaponized';
 			}
 
-			const entry: VehicleDisplay = { label, radar_icon: radar, manufacturer, upgradeLocation, removed, dlc, cost, source, lastAvailable, category: cat, icons: [], storage, hsw: isHSW };
+			const entry: VehicleDisplay = { label, radar_icon: radar, manufacturer, upgradeLocation, removed, dlc, cost, source, sourceName: v.Source?.trim() || '', whereName: v['Where/Last Available']?.trim() || '', storageName: v.storageLocation?.trim() || '', lastAvailable, category: cat, icons: [], storage, hsw: isHSW };
 			if (!baseMap.has(cat)) baseMap.set(cat, []);
 			baseMap.get(cat)!.push(entry);
 		}
@@ -188,6 +197,209 @@
 
 	const allVehicles = $derived(Object.values(vehiclesByCategory).flat());
 
+	const SOURCE_NAMES: Record<string, string> = {
+		SSASA: 'Southern San Andreas Super Autos',
+		legendary: 'Legendary Motorsport',
+		Warstock: 'Warstock Cache & Carry',
+		Elitas: 'Elitas Travel',
+		Traffic: 'Found in traffic',
+		DockTease: 'DockTease',
+		ArenaWar: 'Arena War website',
+		'P and M': 'Pedal and Metal Cycles',
+		MOC: 'Bought as a Mobile Operations Center cab',
+		Submarine: 'Bought through the Kosatka submarine',
+		Casino: 'Lucky Wheel prize at the Diamond Casino'
+	};
+
+	const UPGRADE_PLACES: Record<string, string> = {
+		"Benny's Workshop": "Benny's",
+		'LSCM Workshop': 'the LS Car Meet',
+		'Arena Workshop': 'the Arena Workshop',
+		'MOC Workshop': 'a Mobile Operations Center'
+	};
+
+	const UNLOCKS: Record<string, string> = {
+		'Career Progress': 'Career Progress reward',
+		'Casino Missions': 'Reward for the Diamond Casino story missions'
+	};
+
+	const OWNED_KEY = 'gta-owned-vehicles';
+	const COOKIE_KEY = 'gta-checklist';
+	const vehicleKey = (v: VehicleDisplay) => (v.hsw ? `${v.label} (HSW)` : v.label);
+
+	// The cookie is a render hint (mode flag + one bit per vehicle) so the server can draw ticks
+	// before hydration; localStorage, keyed by name, stays the source of truth.
+	function encodeHint(on: boolean): string {
+		const bytes = new Uint8Array(Math.ceil(allVehicles.length / 8));
+		allVehicles.forEach((v, i) => {
+			if (owned.has(vehicleKey(v))) bytes[i >> 3] |= 1 << (i & 7);
+		});
+		const bits = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+		return `${on ? 1 : 0}.${bits}`;
+	}
+
+	function decodeHint(hint: string): string[] {
+		try {
+			const bin = atob((hint.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/'));
+			return allVehicles
+				.filter((_, i) => (bin.charCodeAt(i >> 3) >> (i & 7)) & 1)
+				.map(vehicleKey);
+		} catch {
+			return [];
+		}
+	}
+
+	const hint = data.checklist;
+	const owned = new SvelteSet<string>(hint ? decodeHint(hint) : []);
+	let checklist = $state(hint?.startsWith('1') ?? false);
+	let loaded = false;
+
+	const ownedCount = $derived(allVehicles.filter(v => owned.has(vehicleKey(v))).length);
+
+	onMount(() => {
+		let saved: string[] = [];
+		try {
+			const parsed = JSON.parse(localStorage.getItem(OWNED_KEY) ?? '[]');
+			if (Array.isArray(parsed)) saved = parsed;
+		} catch {
+			localStorage.removeItem(OWNED_KEY);
+		}
+		const savedSet = new Set(saved);
+		for (const k of [...owned]) if (!savedSet.has(k)) owned.delete(k);
+		for (const k of saved) owned.add(k);
+		if (!hint && owned.size) checklist = true;
+		loaded = true;
+	});
+
+	$effect(() => {
+		const keys = [...owned];
+		const on = checklist;
+		if (!loaded) return;
+		if (keys.length) localStorage.setItem(OWNED_KEY, JSON.stringify(keys));
+		else localStorage.removeItem(OWNED_KEY);
+		document.cookie = on || keys.length
+			? `${COOKIE_KEY}=${encodeHint(on)}; path=/gta/vehicles; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`
+			: `${COOKIE_KEY}=; path=/gta/vehicles; max-age=0`;
+	});
+
+	function setOwned(v: VehicleDisplay, value: boolean) {
+		if (value) owned.add(vehicleKey(v));
+		else owned.delete(vehicleKey(v));
+	}
+
+	function setCategory(list: VehicleDisplay[], value: boolean) {
+		for (const v of list) setOwned(v, value);
+	}
+
+	let dragValue: boolean | null = $state(null);
+	let dragLast: { list: VehicleDisplay[]; index: number } | null = null;
+	let lastPointer = '';
+
+	// Mouse ticks on press and drags across rows; touch and keyboard toggle on click/change.
+	function rowPointerDown(e: PointerEvent, list: VehicleDisplay[], index: number) {
+		lastPointer = e.pointerType;
+		if (e.pointerType !== 'mouse' || e.button !== 0) return;
+		e.preventDefault();
+		dragValue = !owned.has(vehicleKey(list[index]));
+		dragLast = { list, index };
+		setOwned(list[index], dragValue);
+	}
+
+	// Fills in rows skipped between pointer events when the mouse moves fast.
+	function rowPointerEnter(list: VehicleDisplay[], index: number) {
+		if (dragValue === null) return;
+		const from = dragLast?.list === list ? dragLast.index : index;
+		for (let i = Math.min(from, index); i <= Math.max(from, index); i++) {
+			setOwned(list[i], dragValue);
+		}
+		dragLast = { list, index };
+	}
+
+	function rowClick(v: VehicleDisplay) {
+		if (lastPointer && lastPointer !== 'mouse') setOwned(v, !owned.has(vehicleKey(v)));
+		lastPointer = '';
+	}
+
+	function selectAllOwned() {
+		if (confirm('This will mark all vehicles as collected.')) setCategory(allVehicles, true);
+	}
+
+	function clearOwned() {
+		if (confirm('This will reset all vehicles to uncollected.')) owned.clear();
+	}
+
+	const UPGRADE_BASES: Record<string, string> = { 'Elegy Retro Custom': 'Elegy RH8' };
+
+	// "an" before vowels and before initialisms read as letters ("an FMJ", "an FR36").
+	const withArticle = (name: string) =>
+		`${/^[aeiou]/i.test(name) || /^[FHLMNRSX][A-Z0-9]/.test(name) ? 'an' : 'a'} ${name}`;
+
+	// Upgrades have no base-vehicle field, so the base is the longest other vehicle name the label starts with.
+	function describeSource(v: VehicleDisplay, names: string[]): string {
+		switch (v.sourceName) {
+			case 'Upgrade': {
+				if (v.hsw) return `Upgrade ${withArticle(v.label)} at the LS Car Meet (Hao's Special Works)`;
+				const place = UPGRADE_PLACES[v.whereName] ?? v.whereName;
+				const base = UPGRADE_BASES[v.label] ?? names.find(n => n !== v.label && v.label.startsWith(`${n} `));
+				return base ? `Upgrade ${withArticle(base)} at ${place}` : `Upgrade at ${place}`;
+			}
+			case 'Unlock':
+				return v.whereName === 'Arena Levels'
+					? `Unlock at Arena War level ${v.cost}`
+					: (UNLOCKS[v.whereName] ?? v.whereName);
+			case 'Property':
+				return `${v.cost > 0 ? 'Bought through' : 'Comes with'} the ${v.storageName}`;
+			default:
+				return SOURCE_NAMES[v.sourceName] ?? v.sourceName;
+		}
+	}
+
+	function exportChecklist() {
+		const baseNames = [...new Set(allVehicles.filter(v => !v.hsw).map(v => v.label))].sort(
+			(a, b) => b.length - a.length
+		);
+		const rows: XlsxRow[] = [
+			{ style: 'header', cells: ['Collected', 'Vehicle', 'Manufacturer', 'Price', 'Source', 'Removed', 'Notes'] }
+		];
+		for (const [category, list] of Object.entries(vehiclesByCategory)) {
+			const got = list.filter(v => owned.has(vehicleKey(v))).length;
+			rows.push({ cells: [] }, { style: 'group', cells: [`${category} (${got} / ${list.length})`] });
+			for (const v of list) {
+				rows.push({
+					cells: [
+						owned.has(vehicleKey(v)) ? 'Yes' : '',
+						vehicleKey(v),
+						v.manufacturer,
+						v.cost > 1000 ? v.cost : null,
+						describeSource(v, baseNames),
+						v.removed ? 'Removed' : '',
+						''
+					]
+				});
+			}
+		}
+		const blob = buildXlsx({
+			name: 'Vehicles',
+			freezeFirstRow: true,
+			columns: [
+				{ width: 11 },
+				{ width: 32 },
+				{ width: 16 },
+				{ width: 14, currency: true },
+				{ width: 32 },
+				{ width: 10 },
+				{ width: 40 }
+			],
+			rows
+		});
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = 'gta-online-vehicle-checklist.xlsx';
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+	}
+
 	const totalCost = $derived(
 		allVehicles
 			.filter(v => v.source && !v.source.includes('traffic') && v.cost > 1000)
@@ -215,8 +427,21 @@
 	});
 </script>
 
+<svelte:window onpointerup={() => (dragValue = null)} onpointercancel={() => (dragValue = null)} />
+
 <div>
-	<h3>Vehicle Collection</h3>
+	<div class="flex flex-wrap items-start justify-between gap-3">
+		<h3>Vehicle Collection</h3>
+		<button
+			type="button"
+			class="{checklist ? 'btn-secondary' : 'btn-primary'} inline-flex items-center gap-2 px-4 py-2.5 text-sm"
+			aria-pressed={checklist}
+			onclick={() => (checklist = !checklist)}
+		>
+			<Icon data={faTableList} />
+			{checklist ? 'Hide checklist' : 'Generate a vehicle collection spreadsheet'}
+		</button>
+	</div>
 	<p class="text-sm text-orb-highlight/50 mb-6">An all-in-one-page reference for all vehicles that can be stored in GTA Online.</p>
 
 	<p class="body-secondary mb-1">
@@ -232,6 +457,20 @@
 		${totalCost}
 	</p>
 
+
+	{#if checklist}
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-3 my-6 px-5 py-4 text-sm border border-orb-accent/40 bg-orb-accent/10 rounded">
+			<span class="text-white font-semibold">{ownedCount} / {allVehicles.length} owned</span>
+			<span class="text-orb-muted text-xs grow">
+				Click a vehicle to tick it, or click and drag to tick several. Ticks are saved in this browser.
+			</span>
+			<button type="button" class="btn-secondary inline-flex items-center gap-2 px-3 py-1.5 text-sm text-white border-transparent bg-transparent" onclick={exportChecklist}>
+				<Icon data={faFileExcel} /> Download .xlsx
+			</button>
+			<button type="button" class="btn-secondary px-3 py-1.5 text-sm text-white border-transparent bg-transparent" onclick={selectAllOwned}>Select all</button>
+			<button type="button" class="btn-secondary px-3 py-1.5 text-sm text-white border-transparent bg-transparent" onclick={clearOwned}>Clear</button>
+		</div>
+	{/if}
 
 	<div class="flex flex-wrap items-center gap-3 text-xs mb-6 text-orb-highlight/70">
 		<span class="flex items-center gap-1.5"><Icon data={faCar} class="text-pink-500" /> Arena</span>
@@ -250,16 +489,40 @@
 	<div class="space-y-10">
 		{#each Object.entries(vehiclesByCategory) as [category, list] (category)}
 			<section class="w-full">
-				<h2 class="flex justify-between items-baseline">
+				<h2 class="flex justify-between items-baseline gap-3">
 					<span>{category}</span>
-					<span class="body-secondary text-sm font-normal">({list.length})</span>
+					<span class="flex items-center gap-2 body-secondary text-sm font-normal">
+						{#if checklist}
+							{@const allOwned = list.every(v => owned.has(vehicleKey(v)))}
+							<button type="button" class="btn-secondary px-3 py-1.5 text-sm text-white border-transparent bg-transparent" onclick={() => setCategory(list, !allOwned)}>
+								{allOwned ? 'Select none' : 'Select all'}
+							</button>
+						{/if}
+						({list.length})
+					</span>
 				</h2>
 				<ul class="columns-1 sm:columns-2 md:columns-3 gap-4 list-none pl-0" style="column-fill: balance;">
-					{#each list as vehicle (vehicle.label)}
+					{#each list as vehicle, index (vehicle.label)}
 						<li
-							class="grid grid-cols-[5rem_1.5rem_minmax(0,1fr)] items-center gap-2 break-inside-avoid mb-1 text-sm whitespace-nowrap text-left"
+							class="grid items-center gap-2 break-inside-avoid mb-1 text-sm whitespace-nowrap text-left rounded"
+							class:grid-cols-[5rem_1.5rem_minmax(0,1fr)]={!checklist}
+							class:grid-cols-[1rem_5rem_1.5rem_minmax(0,1fr)]={checklist}
 							class:text-orange-400={vehicle.removed}
+							class:checklist-row={checklist}
+							class:owned={checklist && owned.has(vehicleKey(vehicle))}
+							onpointerdown={checklist ? (e) => rowPointerDown(e, list, index) : undefined}
+							onpointerenter={checklist ? () => rowPointerEnter(list, index) : undefined}
+							onclick={checklist ? () => rowClick(vehicle) : undefined}
 						>
+							{#if checklist}
+								<input
+									type="checkbox"
+									class="check-input pointer-events-none"
+									checked={owned.has(vehicleKey(vehicle))}
+									onchange={(e) => setOwned(vehicle, e.currentTarget.checked)}
+									aria-label={`Own ${vehicleKey(vehicle)}`}
+								/>
+							{/if}
 							<span class="w-20 text-right text-xs text-orb-highlight/30">
 								{vehicle.manufacturer ?? ''}
 							</span>
@@ -293,3 +556,19 @@
 		{/each}
 	</div>
 </div>
+<style>
+	.checklist-row {
+		cursor: pointer;
+		user-select: none;
+	}
+	.checklist-row:hover {
+		background: color-mix(in srgb, var(--orb-accent) 12%, transparent);
+	}
+	.checklist-row.owned {
+		background: color-mix(in srgb, var(--orb-accent) 25%, transparent);
+		color: white;
+	}
+	.checklist-row.owned:hover {
+		background: color-mix(in srgb, var(--orb-accent) 32%, transparent);
+	}
+</style>

@@ -86,7 +86,7 @@
 				<div class="flex flex-col gap-0.5">
 					<p class="font-mono text-[0.68rem] uppercase tracking-[0.2em] text-white/50 mb-0">Grand Theft Auto</p>
 					<p class="font-display text-[2rem] font-bold text-white leading-none mb-0" style="text-shadow: 0 2px 12px rgba(0,0,0,0.8);">GTA Online</p>
-					<p class="font-mono text-[0.72rem] uppercase tracking-[0.12em] text-orb-highlight mb-0">Clan ORB Crew Resources</p>
+					<p class="font-mono text-[0.72rem] uppercase tracking-[0.12em] text-orb-highlight mb-0">Online Resources</p>
 				</div>
 			</div>
 
