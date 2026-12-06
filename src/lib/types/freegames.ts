@@ -11,6 +11,8 @@ export interface StoreGame {
 	dlc: boolean;
 	platforms: string[];
 	users: number | null;
+	/** Steam's 460x215 header image rather than a 16:9 one. */
+	steamHeader?: boolean;
 }
 
 /** One giveaway from the GamerPower API. Dates are "YYYY-MM-DD HH:MM:SS" or "N/A". */

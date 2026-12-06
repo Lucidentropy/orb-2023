@@ -9,7 +9,7 @@
     import Container from '$lib/ThemeHandler.svelte';
     import Icon from 'svelte-awesome';
     import { faClock, faGift, faUsers } from '@fortawesome/free-solid-svg-icons';
-    import { faItchIo, faSteam } from '@fortawesome/free-brands-svg-icons';
+    import { faAmazon, faItchIo, faSteam } from '@fortawesome/free-brands-svg-icons';
     import { faEpicGames, faGog, PLATFORM_ICONS } from '$lib/data/freegames/stores';
     import type { StoreGame } from '$lib/types/freegames';
     import { onMount } from 'svelte';
@@ -18,6 +18,7 @@
 
     let showDlc = $state(false);
 
+    let brokenImages = $state(new Set<string>());
     const VISIT_KEY = 'freegames:visit';
     const VISIT_LENGTH_MS = 5 * 60 * 1000;
     let newIds = $state(new Set<string>());
@@ -33,7 +34,7 @@
      * same visit, so the tags stay until then.
      */
     onMount(() => {
-        const ids = [data.epic, data.gog, data.steam, data.itch, data.other].flat().map((g) => g.id);
+        const ids = [data.epic, data.gog, data.steam, data.itch, data.amazon, data.other].flat().map((g) => g.id);
         try {
             const stored = localStorage.getItem(VISIT_KEY);
             const visit: Visit | null = stored ? JSON.parse(stored) : null;
@@ -53,14 +54,29 @@
         }
     });
 
+    interface Section {
+        name: string;
+        icon: typeof faSteam;
+        games: StoreGame[];
+        url: string | null;
+        note?: string;
+        source?: { name: string; url: string };
+        hiddenDlc: number;
+    }
+
     const sections = $derived(
         [
             { name: 'Epic Games Store', icon: faEpicGames, games: data.epic, url: 'https://store.epicgames.com/en-US/free-games' },
             { name: 'GOG', icon: faGog, games: data.gog, url: 'https://www.gog.com/' },
             { name: 'Steam', icon: faSteam, games: data.steam, url: 'https://store.steampowered.com/search/?maxprice=free&specials=1' },
+            { name: 'Amazon Luna', icon: faAmazon, games: data.amazon, url: 'https://luna.amazon.com/claims/home', note: 'Available to anyone with Amazon Prime' },
             { name: 'itch.io', icon: faItchIo, games: data.itch, url: 'https://itch.io/games/on-sale' },
-            { name: 'Other', icon: faGift, games: data.other, url: null }
-        ].map((s) => ({ ...s, games: s.games.filter((g) => showDlc || !g.dlc) }))
+            { name: 'Other Games from', icon: faGift, games: data.other, url: null, source: { name: 'GamerPower', url: 'https://www.gamerpower.com' } }
+        ].map((s): Section => ({
+            ...s,
+            games: s.games.filter((g) => showDlc || !g.dlc),
+            hiddenDlc: showDlc ? 0 : s.games.filter((g) => g.dlc).length
+        }))
     );
 
     const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -73,11 +89,23 @@
 </script>
 
 {#snippet card(game: StoreGame)}
-    <a class="orb-card relative flex w-full flex-col gap-1.5 p-2.5! no-underline sm:w-[25.5rem]" href={game.url} target="_blank" rel="noopener noreferrer">
+    <a class="orb-card relative flex w-full flex-col gap-1.5 p-2.5! no-underline {game.steamHeader ? 'sm:max-w-[480px] sm:flex-[1_1_400px]' : 'sm:max-w-[320px] sm:flex-[1_1_310px]'}" href={game.url} target="_blank" rel="noopener noreferrer">
         {#if newIds.has(game.id)}
             <span class="badge-solid-primary absolute top-4 left-4 z-10 bg-bg-deep! px-2.5! py-1! text-sm! shadow-lg" title="New since your last visit">New</span>
         {/if}
-        <img src={game.image} alt="" loading="lazy" class="aspect-video w-full rounded object-cover" />
+        {#if game.image && !brokenImages.has(game.id)}
+            <img
+                src={game.image}
+                alt=""
+                loading="lazy"
+                class="{game.steamHeader ? 'aspect-[460/215]' : 'aspect-video'} w-full rounded object-cover"
+                onerror={() => (brokenImages = new Set(brokenImages).add(game.id))}
+            />
+        {:else}
+            <div class="flex {game.steamHeader ? 'aspect-[460/215]' : 'aspect-video'} w-full items-center justify-center rounded bg-bg-deep p-4 text-center font-display text-lg text-white opacity-40">
+                {game.title}
+            </div>
+        {/if}
 
         <div class="flex items-baseline justify-between gap-3">
             <strong>{game.title}</strong>
@@ -117,7 +145,7 @@
 
 <Container>
     <h1>
-        Free Games
+        Cosmic's Free Games
     </h1>
 
     <p class="text-sm body-secondary">
@@ -138,29 +166,44 @@
 
     <div class="flex flex-wrap gap-x-3">
         {#each sections as section (section.name)}
+            {#if !section.games.length}
+                <section class="flex min-w-0 flex-auto flex-col items-center justify-center gap-2 py-10 text-center opacity-50">
+                    <span class="flex items-center gap-3 font-display text-xl text-white">
+                        <Icon data={section.icon} scale={1.5} />
+                        {section.name}
+                    </span>
+                    <p class="body-secondary">No free games found right now, check back soon.</p>
+                    {#if section.hiddenDlc}
+                        <p class="text-sm body-secondary">
+                            {section.hiddenDlc} DLC {section.hiddenDlc === 1 ? 'item' : 'items'} hidden
+                        </p>
+                    {/if}
+                </section>
+            {:else}
             <section class="min-w-0 flex-auto space-y-3!">
                 <h2 class="flex items-center gap-3">
                     <Icon data={section.icon} scale={1.5} />
                     {#if section.url}
                         <a href={section.url} target="_blank" rel="noopener noreferrer">{section.name}</a>
                     {:else}
-                        {section.name}
+                        <span>
+                            {section.name}
+                            {#if section.source}
+                                <a href={section.source.url} target="_blank" rel="noopener noreferrer">{section.source.name}</a>
+                            {/if}
+                        </span>
+                    {/if}
+                    {#if section.note}
+                        <span class="ml-auto text-sm font-normal normal-case tracking-normal body-secondary">({section.note})</span>
                     {/if}
                 </h2>
-                {#if section.games.length}
-                    <div class="flex flex-wrap justify-center gap-3">
-                        {#each section.games as game (game.id)}
-                            {@render card(game)}
-                        {/each}
-                    </div>
-                {:else}
-                    <p class="body-secondary">Nothing free here right now. Check back soon.</p>
-                {/if}
+                <div class="flex flex-wrap justify-center gap-3">
+                    {#each section.games as game (game.id)}
+                        {@render card(game)}
+                    {/each}
+                </div>
             </section>
+            {/if}
         {/each}
     </div>
-
-    <p class="text-xs body-secondary">
-        Some listings from <a href="https://www.gamerpower.com" target="_blank" rel="noopener noreferrer">GamerPower</a>.
-    </p>
 </Container>

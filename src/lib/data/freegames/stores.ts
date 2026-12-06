@@ -1,5 +1,6 @@
 // src/lib/data/freegames/stores.ts
 import {
+	faAmazon,
 	faAndroid,
 	faApple,
 	faItchIo,
@@ -27,6 +28,7 @@ export const PLATFORM_ICONS: Record<string, IconDefinition> = {
 	'Itch.io': faItchIo,
 	'Epic Games Store': faEpicGames,
 	GOG: faGog,
+	'Amazon Luna': faAmazon,
 	'DRM-Free': faUnlock,
 	'Playstation 4': faPlaystation,
 	'Playstation 5': faPlaystation,

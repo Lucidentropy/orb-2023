@@ -15,7 +15,7 @@ export async function getGiveaways(): Promise<Giveaway[]> {
 }
 
 async function fetchGiveaways(): Promise<Giveaway[]> {
-	const res = await fetch(API_URL, { headers: { 'User-Agent': 'clanorb.com' } });
+	const res = await fetch(API_URL, { headers: { 'User-Agent': 'clanorb.com' }, signal: AbortSignal.timeout(8000) });
 	if (!res.ok) throw new Error(`GamerPower request failed: ${res.status}`);
 	const data = await res.json();
 	if (!Array.isArray(data)) throw new Error('GamerPower returned no giveaway list');
