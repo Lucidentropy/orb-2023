@@ -5,11 +5,15 @@ export interface WowDifficultySlot {
 	types: string[];
 }
 
-// Legacy 10/25-player modes count toward Normal and Heroic.
+// Wrath through Mists raids had separate 10 and 25-player lockouts, so each size gets its own slot.
 const SLOTS: WowDifficultySlot[] = [
 	{ label: 'R', name: 'Raid Finder', types: ['LFR'] },
-	{ label: 'N', name: 'Normal', types: ['NORMAL', 'LEGACY_10_MAN', 'LEGACY_25_MAN'] },
-	{ label: 'H', name: 'Heroic', types: ['HEROIC', 'LEGACY_10_MAN_HEROIC', 'LEGACY_25_MAN_HEROIC'] },
+	{ label: '10', name: '10 Player', types: ['LEGACY_10_MAN'] },
+	{ label: '25', name: '25 Player', types: ['LEGACY_25_MAN'] },
+	{ label: '10H', name: '10 Player Heroic', types: ['LEGACY_10_MAN_HEROIC'] },
+	{ label: '25H', name: '25 Player Heroic', types: ['LEGACY_25_MAN_HEROIC'] },
+	{ label: 'N', name: 'Normal', types: ['NORMAL'] },
+	{ label: 'H', name: 'Heroic', types: ['HEROIC'] },
 	{ label: 'M', name: 'Mythic', types: ['MYTHIC'] }
 ];
 

@@ -73,6 +73,14 @@ export function wowCharLink(character: WowCharacter): string {
 	return `<a href="${url}" style="color:${color};text-decoration:none;">${name}</a>`;
 }
 
+/** An item quality color for a Mythic+ key level, climbing from uncommon at +2 to legendary at +12. */
+export function wowKeyColor(level: number): string {
+	if (level >= 12) return wowQualityColor('LEGENDARY');
+	if (level >= 8) return wowQualityColor('EPIC');
+	if (level >= 5) return wowQualityColor('RARE');
+	return wowQualityColor('UNCOMMON');
+}
+
 export function wowQualityColor(quality?: string): string {
 	switch (quality) {
 		case 'POOR':

@@ -12,13 +12,17 @@ import {
 } from './blizzard';
 import { editionForRealm, isForeverRealm } from '$lib/wow/characters';
 import { wowClassColor } from '$lib/wow/format';
+import { HUNTER_CLASS_ID, WARLOCK_CLASS_ID, WARLOCK_DEMONS } from '$lib/data/wow/companions';
 import type {
 	WowCharacter,
 	WowCollectionResponse,
+	WowCompanion,
 	WowEquipmentItem,
 	WowEquipmentResponse,
+	WowHunterPetsResponse,
 	WowMediaResponse,
-	WowSpecializationsResponse
+	WowSpecializationsResponse,
+	WowStatistics
 } from '$lib/types/wow';
 
 const ITEM_MEDIA_TTL = 30 * 24 * 60 * 60 * 1000;
@@ -48,6 +52,22 @@ const SLOT_ORDER = [
 	'RANGED'
 ];
 
+interface HeroSpecResponse {
+	active_specialization?: { id: number };
+	specializations?: {
+		specialization?: { id: number };
+		loadouts?: { is_active?: boolean; selected_hero_talent_tree?: { name?: string } }[];
+	}[];
+}
+
+/** The hero talent tree chosen in the active loadout. */
+function activeHeroTree(response: HeroSpecResponse | null) {
+	const spec = response?.specializations?.find(
+		(s) => s.specialization?.id === response.active_specialization?.id
+	);
+	return spec?.loadouts?.find((l) => l.is_active)?.selected_hero_talent_tree?.name ?? null;
+}
+
 /** The talent tree holding the most points in the active build. */
 function activeSpec(response: WowSpecializationsResponse | null) {
 	const group = response?.specialization_groups?.find((g) => g.is_active);
@@ -56,6 +76,31 @@ function activeSpec(response: WowSpecializationsResponse | null) {
 	const [top] = [...(group?.specializations ?? [])].sort((a, b) => points(b) - points(a));
 	const name = top?.specialization_name ?? top?.specialization?.name;
 	return name ? { name } : undefined;
+}
+
+/** The pet to show beside a hunter or warlock: the hunter's summoned pet, or the warlock spec's demon. */
+async function getCompanion(
+	classId: number | undefined,
+	spec: string | undefined,
+	pets: () => Promise<WowHunterPetsResponse | null>
+): Promise<WowCompanion | null> {
+	if (classId === WARLOCK_CLASS_ID) {
+		const demon = spec ? WARLOCK_DEMONS[spec] : undefined;
+		return demon ? { name: null, ...demon, guessed: true } : null;
+	}
+	if (classId !== HUNTER_CLASS_ID) return null;
+
+	const list = (await pets())?.hunter_pets ?? [];
+	const pet = list.find((p) => p.is_summoned) ?? list.find((p) => p.is_active);
+	const displayId = pet?.creature_display?.id;
+	return displayId
+		? {
+				name: pet.name ?? null,
+				creature: pet.creature?.name ?? 'Pet',
+				displayId,
+				guessed: false
+			}
+		: null;
 }
 
 /** Profile summary. WoW Forever keeps the spec elsewhere, so it is merged in here. */
@@ -102,15 +147,36 @@ export async function getCharacterDetails(realm: string, name: string, bust = fa
 	const collection = (id: string) =>
 		section<WowCollectionResponse>(id, TTL.collections, `collections/${id}`);
 
-	const [profile, media, equipment, mounts, pets, toys, decor] = await Promise.all([
-		fetchProfile(realm, name, accessToken, bust),
-		section<WowMediaResponse>('media', TTL.media, 'character-media'),
-		section<WowEquipmentResponse>('equipment', TTL.character, 'equipment'),
-		collection('mounts'),
-		collection('pets'),
-		collection('toys'),
-		edition.features.decor ? collection('decor') : null
-	]);
+	const [profile, media, equipment, statistics, specializations, mounts, pets, toys, decor] =
+		await Promise.all([
+			fetchProfile<WowCharacter & { character_class?: { id: number } }>(
+				realm,
+				name,
+				accessToken,
+				bust
+			),
+			section<WowMediaResponse>('media', TTL.media, 'character-media'),
+			section<WowEquipmentResponse>('equipment', TTL.character, 'equipment'),
+			section<WowStatistics>('statistics', TTL.character, 'statistics'),
+			// Shares its cache entry with the talents tab.
+			edition.features.progress
+				? section<HeroSpecResponse>('specializations', TTL.character, 'specializations')
+				: null,
+			collection('mounts'),
+			collection('pets'),
+			collection('toys'),
+			edition.features.decor ? collection('decor') : null
+		]);
+
+	// Retail only: WoW Forever has no hunter pet endpoint and its specs differ.
+	const companion =
+		edition.id === 'retail'
+			? await getCompanion(
+					profile.character_class?.id ?? profile.playable_class?.id,
+					profile.active_spec?.name,
+					() => section<WowHunterPetsResponse>('hunter-pets', TTL.character, 'hunter-pets')
+				)
+			: null;
 
 	// Item ids differ between editions, so Forever's icons are cached apart.
 	const itemKey =
@@ -146,6 +212,9 @@ export async function getCharacterDetails(realm: string, name: string, bust = fa
 		profile,
 		media,
 		equipment: { slots: enrichedSlots, slotMap, slotOrder: SLOT_ORDER },
+		statistics,
+		heroSpec: activeHeroTree(specializations),
+		companion,
 		collections: {
 			mounts: { total: mounts?.mounts?.length ?? 0 },
 			pets: { total: pets?.pets?.length ?? 0 },

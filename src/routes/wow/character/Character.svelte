@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import { isAdmin } from '$lib/admin';
 	import { findAlts, findMain } from '$lib/wow/alts';
 	import { armoryUrl, editionForRealm, formatRealmSlug, realmSuffix } from '$lib/wow/characters';
@@ -12,8 +13,10 @@
 	import CharacterCache from './Character.cache.svelte';
 	import CharacterModel from './Character.model.svelte';
 	import CharacterProgress from './Character.progress.svelte';
+	import CharacterSheet from './Character.sheet.svelte';
+	import CharacterTalents from './Character.talents.svelte';
 
-	type CharacterTab = 'gear' | 'achievements' | 'progress' | 'alts' | 'cache';
+	type CharacterTab = 'gear' | 'talents' | 'achievements' | 'progress' | 'alts' | 'cache';
 
 	const SPIRIT_HEALER_DISPLAY_ID = 5233;
 
@@ -37,10 +40,16 @@
 	const edition = $derived(editionForRealm(member?.character?.realm?.slug));
 	const features = $derived(edition.features);
 
+	// These tabs take the whole viewer on wide screens, with the info panel out of the way.
+	const wideTab = $derived(
+		activeTab === 'talents' || activeTab === 'progress' || activeTab === 'achievements'
+	);
+
 	const tabs = $derived<{ id: CharacterTab; label: string; count?: () => number }[]>([
 		{ id: 'gear', label: 'Gear' },
 		...(features.progress
 			? [
+					{ id: 'talents' as const, label: 'Talents' },
 					{ id: 'achievements' as const, label: 'Achievements' },
 					{ id: 'progress' as const, label: 'Progress' }
 				]
@@ -54,7 +63,7 @@
 	function startingTab(): CharacterTab {
 		if (initialTab === 'alts' && !features.altDetection) return 'gear';
 		if (initialTab === 'cache' && !admin) return 'gear';
-		if ((initialTab === 'achievements' || initialTab === 'progress') && !features.progress) return 'gear';
+		if (['talents', 'achievements', 'progress'].includes(initialTab) && !features.progress) return 'gear';
 		return initialTab;
 	}
 
@@ -171,12 +180,6 @@
 		return () => ctrl.abort();
 	});
 
-	const avatarUrl = $derived(
-		charData?.media?.assets?.find((a) => a.key === 'avatar')?.value ??
-			member?.avatarUrl ??
-			null
-	);
-
 	const mountCount = $derived(member?.mounts ?? null);
 	const petCount = $derived(member?.pets ?? null);
 	const toyCount = $derived(member?.toys ?? null);
@@ -217,10 +220,10 @@
 					}
 				]
 			: []),
-		{ label: 'Mounts', value: mountCount },
-		{ label: 'Pets', value: petCount },
-		{ label: 'Toys', value: toyCount },
-		...(features.decor ? [{ label: 'Decor', value: decorCount }] : [])
+		{ label: 'Mounts', value: mountCount?.toLocaleString() },
+		{ label: 'Pets', value: petCount?.toLocaleString() },
+		{ label: 'Toys', value: toyCount?.toLocaleString() },
+		...(features.decor ? [{ label: 'Decor', value: decorCount?.toLocaleString() }] : [])
 	]);
 </script>
 
@@ -256,7 +259,7 @@
                     />
                 {/if}
                 <!-- Scenery only, so it never takes clicks or the scroll wheel -->
-                <div class="absolute -inset-[40%] pointer-events-none opacity-25" aria-hidden="true">
+                <div class="absolute -inset-[40%] translate-y-[7%] pointer-events-none opacity-25" aria-hidden="true">
                     <CharacterModel npcDisplayId={SPIRIT_HEALER_DISPLAY_ID} bind:ready={spiritHealerReady} />
                 </div>
                 <div class="absolute inset-0 bg-gradient-to-t from-bg-deep/90 via-transparent to-bg-deep/60"></div>
@@ -297,134 +300,223 @@
 		{:else}
 			{@const classId = member?.character?.playable_class?.id}
 			{@const classCol = wowClassColor(classId)}
-			<div class="relative overflow-hidden" style="background: #000;">
+			<div class="stage relative flex flex-1 flex-col overflow-hidden bg-black" style="--class-color: {classCol};">
 				{#if classId}
 					<img
 						src="/images/wow/character_bg_{classId}.webp"
 						alt=""
-						class="absolute inset-0 w-full h-full object-cover object-center opacity-40 pointer-events-none"
-						style="filter: blur(12px); transform: scale(1.08);"
+						class="stage-bg absolute inset-0 h-full w-full object-cover object-center pointer-events-none"
 					/>
 				{/if}
-				<div class="absolute inset-0" style="background: linear-gradient(135deg, {classCol}30 0%, transparent 55%), linear-gradient(to top, #000e 0%, transparent 65%), linear-gradient(to right, #000c 0%, transparent 75%);"></div>
+				<div class="stage-shade absolute inset-0 pointer-events-none"></div>
 
-				<div class="relative flex items-end gap-4 px-5 py-5" style="min-height: 120px; align-items: flex-end; text-shadow: 0 1px 4px rgba(0,0,0,0.9), 0 0 20px rgba(0,0,0,0.8);">
-					{#if avatarUrl}
-						<img
-							src={avatarUrl}
-							alt={member?.character?.name}
-							class="h-[88px] w-[88px] flex-shrink-0 rounded border-2 border-border-faint/50 object-cover shadow-lg"
-							onerror={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-						/>
-					{/if}
-
-					<div class="min-w-0 flex-1 space-y-1 pb-1">
-						{#if titleString}
-							<p class="mb-0 text-xs text-orb-highlight/50 italic truncate">{titleString}</p>
-						{/if}
-
-						<p class="mb-0 text-2xl font-bold leading-tight" style="color: {wowClassColor(member?.character?.playable_class?.id)}">
-							{member?.character?.name ?? '—'}{#if realmSuffix(memberRealm)}<span class="text-base font-normal text-orb-highlight/40">{realmSuffix(memberRealm)}</span>{/if}
-						</p>
-
-						<p class="mb-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-orb-highlight/70">
-							<span>Level {member?.character?.level ?? '—'}</span>
-							<span class="text-orb-highlight/30">·</span>
-							<span>{wowRaceName(member?.character?.playable_race?.id)}</span>
-							<span class="text-orb-highlight/30">·</span>
-							<img src={`/images/wow/icon_class_${member?.character?.playable_class?.id}.jpg`} alt="" class="h-4 w-4 rounded-sm" />
-							{#if profile?.active_spec?.name}<span>{profile.active_spec.name}</span>{/if}
-							<span>{wowClassName(member?.character?.playable_class?.id)}</span>
-						</p>
-
-						<p class="mb-0 flex items-center gap-2 flex-wrap">
-							{#if profile?.equipped_item_level}
-								<span class="text-lg font-bold leading-none" style="color: {classCol}; text-shadow: 0 0 12px {classCol}88;">{profile.equipped_item_level}<span class="text-xs font-normal text-orb-highlight/50 ml-0.5">ilvl</span></span>
-								<span class="text-orb-highlight/20">·</span>
-							{/if}
-							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-							<span class="text-xs text-orb-highlight/40 flex items-center gap-1">{@html wowRankIcon(member?.rank, 13, edition.rankIcons)}&nbsp;{wowRankName(member?.rank, edition.rankNames)}</span>
-							{#if features.altDetection}
-							<span class="text-orb-highlight/20">·</span>
-							{#if mainOf}
-								<span class="text-xs text-orb-highlight/40">Alt of <button type="button" class="btn-row font-medium hover:underline" style="color: {wowClassColor(mainOf.character?.playable_class?.id)}; text-shadow: none;" onclick={() => onSelectMember?.(mainOf)}>{mainOf.character?.name}</button></span>
-							{:else}
-								<span class="text-xs text-orb-highlight/40">Main</span>
-							{/if}
-							{/if}
-						</p>
-					</div>
-
-					<div class="absolute top-4 right-4 flex flex-col items-end gap-1.5">
-						{#if memberArmoryUrl}
-							<a
-								href={memberArmoryUrl}
-								target="_blank"
-								rel="noopener noreferrer"
-								class="flex items-center gap-1.5 rounded border border-border-faint/40 bg-black/50 px-2 py-1 text-xs text-orb-highlight/70 no-underline hover:text-white hover:border-orb-highlight/60 transition-colors"
-							>Armory ↗</a>
-						{/if}
-						{#if lastLogin}
-							<span class="text-[10px] text-orb-highlight/35 bg-black/40 rounded px-1.5 py-0.5 flex flex-col items-end leading-tight">
-								<span class="text-[9px] uppercase tracking-wide text-orb-highlight/25">Last Login</span>
-								{lastLogin}
-							</span>
-						{/if}
-					</div>
+				<div class="tabs relative z-20 items-center border-b border-border-faint/30 bg-black/50 px-5" role="tablist">
+					<span class="mr-3 shrink-0 border-r border-border-faint/40 pr-4 text-sm font-bold" style="color: {classCol};">{member?.character?.name ?? '—'}</span>
+					{#each tabs as tab (tab.id)}
+						<button
+							type="button"
+							class="tab"
+							role="tab"
+							aria-selected={activeTab === tab.id}
+							onclick={() => { activeTab = tab.id; onSelectTab?.(tab.id); }}
+						>{tab.label}{#if tab.count?.()}&nbsp;<span class="text-orb-subtle">({tab.count()})</span>{/if}</button>
+					{/each}
 				</div>
 
-				<div class="relative z-10 px-5 pt-1 pb-2">
-					<div class="grid gap-2" style="grid-template-columns: repeat({stats.length}, minmax(0, 1fr)); text-shadow: 0 2px 6px rgba(0,0,0,1), 0 0 20px rgba(0,0,0,1);">
-						{#each stats as stat (stat.label)}
-							<div>
-								<p class="field-label mb-0.5 text-[9px] uppercase tracking-[0.18em] text-orb-highlight/70">{stat.label}</p>
-								<p class="mb-0 text-sm font-semibold leading-none text-orb-highlight">{stat.value ?? '—'}</p>
+				<div class="relative grid flex-1 lg:grid-cols-[minmax(0,1fr)_var(--aside-w)]">
+					<div class="min-w-0">
+						<CharacterGear {charData} {edition} panel={activeTab === 'gear' ? undefined : tabPanel} panelWide={wideTab} />
+					</div>
+
+					<aside class="info relative z-10 order-first flex flex-col gap-5 border-border-faint/30 p-5 lg:order-none lg:border-l lg:p-6" class:tucked={wideTab}>
+						<div class="space-y-1">
+							{#if titleString}
+								<p class="mb-0 truncate text-sm italic text-orb-muted">{titleString}</p>
+							{/if}
+							<p class="char-name mb-0 text-4xl font-bold leading-tight break-words" style="color: {classCol};">
+								{member?.character?.name ?? '—'}{#if realmSuffix(memberRealm)}<span class="text-lg font-normal text-orb-subtle">{realmSuffix(memberRealm)}</span>{/if}
+							</p>
+							<p class="mb-0 flex flex-wrap items-center gap-x-1.5 text-sm text-orb-highlight">
+								<span>Level {member?.character?.level ?? '—'}</span>
+								<span class="text-orb-subtle">·</span>
+								<span>{wowRaceName(member?.character?.playable_race?.id)}</span>
+							</p>
+							<p class="mb-0 flex flex-wrap items-center gap-x-1.5 text-sm">
+								<img src={`/images/wow/icon_class_${classId}.jpg`} alt="" class="h-4 w-4 rounded-sm" />
+								{#if charData?.heroSpec && features.progress}
+									<button
+										type="button"
+										class="hero-spec btn-row hover:underline"
+										title="View talents"
+										onclick={() => { activeTab = 'talents'; onSelectTab?.('talents'); }}
+									>{charData.heroSpec}</button>
+								{/if}
+								<span style="color: {classCol};">
+									{#if profile?.active_spec?.name}{profile.active_spec.name}{/if}
+									{wowClassName(classId)}
+								</span>
+							</p>
+						</div>
+
+						<div class="flex items-center gap-4">
+							<div class="ilvl-hex shrink-0">
+								<span class="text-2xl font-bold leading-none text-white tabular-nums">
+									{features.itemLevel && profile?.equipped_item_level ? profile.equipped_item_level : (member?.character?.level ?? '—')}
+								</span>
 							</div>
-						{/each}
-					</div>
-				</div>
+							<div class="min-w-0 space-y-1">
+								<p class="field-label mb-0">{features.itemLevel && profile?.equipped_item_level ? 'Item Level' : 'Level'}</p>
+								<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+								<p class="mb-0 flex items-center gap-1.5 text-sm text-orb-highlight">{@html wowRankIcon(member?.rank, 14, edition.rankIcons)}{wowRankName(member?.rank, edition.rankNames)}</p>
+								{#if features.altDetection}
+									<p class="mb-0 text-xs text-orb-muted">
+										{#if mainOf}
+											Alt of <button type="button" class="btn-row font-medium hover:underline" style="color: {wowClassColor(mainOf.character?.playable_class?.id)};" onclick={() => onSelectMember?.(mainOf)}>{mainOf.character?.name}</button>
+										{:else}
+											Main{#if detectedAlts.length}&nbsp;· {detectedAlts.length} alt{detectedAlts.length === 1 ? '' : 's'}{/if}
+										{/if}
+									</p>
+								{/if}
+							</div>
+						</div>
 
-                <div class="tabs relative border-t border-border-faint/30 px-5" role="tablist">
-                    {#each tabs as tab (tab.id)}
-                        <button
-                            type="button"
-                            class="tab"
-                            role="tab"
-                            aria-selected={activeTab === tab.id}
-                            onclick={() => { activeTab = tab.id; onSelectTab?.(tab.id); }}
-                        >{tab.label}{#if tab.count?.()}&nbsp;<span class="text-orb-subtle">({tab.count()})</span>{/if}</button>
-                    {/each}
-                </div>
+						<CharacterSheet statistics={charData?.statistics} />
+
+						<dl class="mb-0 flex flex-wrap gap-x-5 gap-y-3 border-t border-border-faint/30 pt-4">
+							{#each stats as stat (stat.label)}
+								<div>
+									<dt class="text-xs uppercase tracking-wider text-orb-subtle">{stat.label}</dt>
+									<dd class="mb-0 text-sm font-semibold text-orb-highlight tabular-nums">{stat.value ?? '—'}</dd>
+								</div>
+							{/each}
+						</dl>
+
+						<div class="mt-auto flex items-end justify-between gap-3">
+							{#if lastLogin}
+								<p class="mb-0 text-xs text-orb-subtle leading-tight">
+									<span class="uppercase tracking-wide">Last login</span><br />
+									<span class="text-orb-muted">{lastLogin}</span>
+								</p>
+							{/if}
+							{#if memberArmoryUrl}
+								<a
+									href={memberArmoryUrl}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="btn-ghost btn-sm ml-auto no-underline"
+								>Armory ↗</a>
+							{/if}
+						</div>
+					</aside>
+				</div>
 			</div>
 
-            {#if activeTab === 'gear'}
-                <CharacterGear {charData} {classId} {edition} />
-            {/if}
-
-            {#if activeTab === 'achievements' || activeTab === 'progress'}
-                {#if progressLoading}
-                    <p class="p-5 mb-0 text-xs uppercase tracking-widest text-orb-subtle">Loading...</p>
-                {:else if progressError}
-                    <div class="flex flex-col items-start gap-3 p-5">
-                        <p class="mb-0 text-sm text-danger-muted">{progressError}</p>
-                        <button type="button" class="btn-primary text-xs" onclick={() => progressRetry++}>Retry</button>
-                    </div>
-                {:else if progressData}
-                    {#if activeTab === 'achievements'}
-                        <CharacterAchievements achievements={progressData.achievements} realm={memberRealm} name={member?.character?.name?.toLowerCase() ?? ''} />
-                    {:else}
-                        <CharacterProgress progress={progressData} />
-                    {/if}
-                {/if}
-            {/if}
-
-            {#if activeTab === 'alts'}
-                <CharacterAlts {detectedAlts} {onSelectMember} />
-            {/if}
-
-            {#if activeTab === 'cache' && admin}
-                <CharacterCache {charData} member={member} onRefreshed={() => retryCount++} />
-            {/if}
+			{#snippet tabPanel()}
+				{#key activeTab}
+				<div class="h-full" in:fade={{ duration: 250 }}>
+				{#if activeTab === 'achievements' || activeTab === 'progress'}
+					{#if progressLoading}
+						<p class="p-5 mb-0 text-xs uppercase tracking-widest text-orb-subtle">Loading...</p>
+					{:else if progressError}
+						<div class="flex flex-col items-start gap-3 p-5">
+							<p class="mb-0 text-sm text-danger-muted">{progressError}</p>
+							<button type="button" class="btn-primary text-xs" onclick={() => progressRetry++}>Retry</button>
+						</div>
+					{:else if progressData}
+						{#if activeTab === 'achievements'}
+							<CharacterAchievements achievements={progressData.achievements} realm={memberRealm} name={member?.character?.name?.toLowerCase() ?? ''} />
+						{:else}
+							<CharacterProgress progress={progressData} />
+						{/if}
+					{/if}
+				{:else if activeTab === 'talents'}
+					<CharacterTalents realm={memberRealm} name={member?.character?.name?.toLowerCase() ?? ''} />
+				{:else if activeTab === 'alts'}
+					<CharacterAlts {detectedAlts} {onSelectMember} />
+				{:else if activeTab === 'cache' && admin}
+					<CharacterCache {charData} member={member} onRefreshed={() => retryCount++} />
+				{/if}
+				</div>
+				{/key}
+			{/snippet}
 		{/if}
 	</div>
 </section>
+
+<style>
+	.stage {
+		--aside-w: 20rem;
+	}
+
+	@media (min-width: 80rem) {
+		.stage {
+			--aside-w: 23rem;
+		}
+	}
+
+	.stage-bg {
+		opacity: 0.45;
+		filter: blur(10px) saturate(1.1);
+		transform: scale(1.06);
+	}
+
+	.stage-shade {
+		background:
+			radial-gradient(ellipse 75% 75% at 50% 55%, transparent 0%, rgba(0, 0, 0, 0.55) 70%, rgba(0, 0, 0, 0.85) 100%),
+			linear-gradient(135deg, color-mix(in srgb, var(--class-color) 18%, transparent) 0%, transparent 45%),
+			linear-gradient(to top, rgba(0, 0, 0, 0.8) 0%, transparent 30%);
+	}
+
+	.info {
+		transition:
+			opacity 250ms ease,
+			visibility 0s;
+		background: linear-gradient(to right, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.55) 35%, rgba(0, 0, 0, 0.6) 100%);
+		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+	}
+
+	/* The talents panel spans the whole viewer on wide screens, so the info panel steps aside */
+	@media (min-width: 64rem) {
+		.info.tucked {
+			opacity: 0;
+			visibility: hidden;
+			transition:
+				opacity 250ms ease,
+				visibility 0s 250ms;
+		}
+	}
+
+	.hero-spec {
+		color: #f4c33f;
+	}
+
+	.char-name {
+		text-shadow:
+			0 2px 6px rgba(0, 0, 0, 0.9),
+			0 0 24px color-mix(in srgb, var(--class-color) 35%, transparent);
+	}
+
+	/* Item level badge: a hexagon edged in the class color */
+	.ilvl-hex {
+		display: grid;
+		place-items: center;
+		width: 4.75rem;
+		height: 5.25rem;
+		clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+		background: var(--class-color);
+		position: relative;
+	}
+
+	.ilvl-hex::before {
+		content: '';
+		position: absolute;
+		inset: 2px;
+		clip-path: inherit;
+		background:
+			radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--class-color) 45%, #000) 0%, #05070c 75%);
+	}
+
+	.ilvl-hex > span {
+		position: relative;
+	}
+</style>

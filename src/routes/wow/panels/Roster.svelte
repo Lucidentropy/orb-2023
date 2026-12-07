@@ -173,181 +173,307 @@
 
 	const grid = $derived(
 		edition === 'forever'
-			? 'grid-cols-[32px_minmax(0,1fr)_52px] sm:grid-cols-[32px_minmax(0,1.6fr)_52px_52px_48px_48px]'
-			: 'grid-cols-[32px_minmax(0,1fr)_52px_48px] sm:grid-cols-[32px_minmax(0,1.6fr)_52px_64px_52px_48px_48px_48px_48px]'
+			? 'grid-cols-[36px_minmax(0,1fr)_52px] sm:grid-cols-[36px_minmax(0,1.6fr)_52px_52px_48px_48px]'
+			: 'grid-cols-[36px_minmax(0,1fr)_52px_48px] sm:grid-cols-[36px_minmax(0,1.6fr)_52px_64px_52px_48px_48px_48px_48px]'
+	);
+
+	// The strip of portraits under the table, one per member on the page.
+	const portraits = $derived(
+		pagedMembers.filter(
+			(m): m is GroupedMember => m != null && m.character?.id != null && !!(m.insetUrl || m.avatarUrl)
+		)
 	);
 	const thClass = 'cursor-pointer select-none hover:text-orb-highlight/80 transition-colors';
 </script>
 
-<section class="space-y-4 h-full flex flex-col">
+{#snippet pager()}
+	<nav class="pager flex-nowrap" aria-label="Roster pages">
+		<button
+			type="button"
+			class="pager-btn"
+			aria-label="Previous page"
+			disabled={safePage === 1}
+			onclick={() => setPage(safePage - 1)}>←</button
+		>
+		<span class="px-2 text-xs whitespace-nowrap text-orb-muted tabular-nums"
+			>{safePage} / {totalPages}</span
+		>
+		<button
+			type="button"
+			class="pager-btn"
+			aria-label="Next page"
+			disabled={safePage === totalPages}
+			onclick={() => setPage(safePage + 1)}>→</button
+		>
+	</nav>
+{/snippet}
+
+{#snippet avatar(m: WowEnrichedMember, size: string)}
+	{#if m.avatarUrl}
+		<img
+			src={m.avatarUrl}
+			alt=""
+			class="avatar {size} shrink-0 rounded object-cover"
+			onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')}
+		/>
+	{:else}
+		<span class="avatar {size} block shrink-0 rounded bg-black/50"></span>
+	{/if}
+{/snippet}
+
+<section class="flex h-full flex-col space-y-4">
 	<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
 		<p class="section-label mb-0 min-w-32 flex-1">Roster</p>
 		{#if guild}
-			<p
-				class="mb-0 ml-auto flex flex-wrap justify-end gap-x-2 text-xs font-medium uppercase tracking-[0.16em] text-white/55"
-			>
-				<span>Founded {foundedDate(guild.created_timestamp)}</span>
-				<span class="text-orb-highlight/35">/</span>
-				<span>{factionName(guild.faction)}</span>
-				<span class="text-orb-highlight/35">/</span>
+			<p class="mb-0 ml-auto flex flex-wrap justify-end gap-x-2 text-xs text-orb-muted">
 				<span>{config.realmLabel ?? realmName(guild.realm)}</span>
+				<span class="text-orb-subtle">·</span>
+				<span>{factionName(guild.faction)}</span>
+				<span class="text-orb-subtle">·</span>
+				<span>Founded {foundedDate(guild.created_timestamp)}</span>
 			</p>
 		{/if}
 	</div>
 
-	<div class="overflow-hidden rounded border border-border-faint/60 bg-bg-deep/20 flex-1 flex flex-col" >
-
-		<div class="flex items-center justify-between gap-3 border-b border-border-faint px-4 py-3">
-			<div class="relative flex items-center">
+	<div class="roster-frame flex flex-1 flex-col overflow-hidden rounded border border-border-faint/60">
+		<div
+			class="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-border-faint/60 bg-black/30 px-4 py-2.5"
+		>
+			<div class="relative">
+				<label class="sr-only" for="roster-search-{edition}">Search the roster</label>
 				<input
-					type="text"
+					id="roster-search-{edition}"
+					type="search"
 					placeholder="Search..."
 					value={searchQuery}
 					oninput={onSearchInput}
-					class="w-36 rounded border border-border-faint/40 bg-transparent px-2 py-1 text-xs text-orb-highlight placeholder-orb-highlight/30 outline-none focus:border-orb-highlight/60 sm:w-48"
-					style="background: rgba(0,0,0,0.3);"
+					class="field-input w-40 py-1.5 text-xs sm:w-52"
 				/>
 				{#if isSearching}
 					<button
 						type="button"
-						class="btn-row absolute right-1.5 text-orb-highlight/40 hover:text-white leading-none"
-						onclick={clearSearch}
-					>✕</button>
+						class="btn-row absolute top-1/2 right-2 -translate-y-1/2 leading-none text-orb-subtle hover:text-white"
+						aria-label="Clear search"
+						onclick={clearSearch}>✕</button
+					>
 				{/if}
 			</div>
 
-            <div class="flex items-center gap-3 text-xs uppercase tracking-wide text-orb-highlight/60">
-                <button type="button" class="btn-link uppercase" disabled={safePage === 1}
-                    onclick={() => { if (safePage > 1) setPage(safePage - 1); }}>Prev</button>
-                <p class="mb-0 px-1">Page {safePage} / {totalPages}</p>
-                <button type="button" class="btn-link uppercase" disabled={safePage === totalPages}
-                    onclick={() => { if (safePage < totalPages) setPage(safePage + 1); }}>Next</button>
-            </div>
+			<div class="flex flex-wrap gap-x-5 gap-y-1">
+				<label class="check gap-2.5 text-xs tracking-wide uppercase">
+					<input
+						type="checkbox"
+						role="switch"
+						class="switch-input"
+						checked={showInactive}
+						onchange={toggleInactive}
+					/>
+					<span>Show inactive</span>
+				</label>
+				{#if features.altDetection}
+					<label class="check gap-2.5 text-xs tracking-wide uppercase">
+						<input
+							type="checkbox"
+							role="switch"
+							class="switch-input"
+							checked={groupAlts}
+							onchange={toggleGroupAlts}
+						/>
+						<span>Group alts</span>
+					</label>
+				{/if}
+			</div>
+
+			<div class="ml-auto">{@render pager()}</div>
 		</div>
 
-        <div class="grid {grid} gap-2 border-b border-border-faint px-4 py-3 font-mono text-xs uppercase tracking-widest text-orb-highlight/40">
-            <div></div>
-            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" onclick={() => toggleSort('name')}>Name{sortIndicator('name')}</button>
-            {#if features.itemLevel}
-                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Equipped Item Level" onclick={() => toggleSort('ilvl')}>iLvl{sortIndicator('ilvl')}</button>
-            {:else}
-                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap" title="Character level" onclick={() => toggleSort('ilvl')}>Level{sortIndicator('ilvl')}</button>
-            {/if}
-            {#if features.achievementPoints}
-                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap max-sm:hidden" title="Achievement Points" onclick={() => toggleSort('achievementPoints')}>Achiev{sortIndicator('achievementPoints')}</button>
-            {/if}
-            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap max-sm:hidden" title="Mounts collected" onclick={() => toggleSort('mounts')}>Mounts{sortIndicator('mounts')}</button>
-            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap max-sm:hidden" title="Toys collected" onclick={() => toggleSort('toys')}>Toys{sortIndicator('toys')}</button>
-            <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap max-sm:hidden" title="Battle pets collected" onclick={() => toggleSort('pets')}>Pets{sortIndicator('pets')}</button>
-            {#if features.decor}
-                <button type="button" class="btn-link uppercase text-xs {thClass} whitespace-nowrap max-sm:hidden" title="Housing decor collected" onclick={() => toggleSort('decor')}>Decor{sortIndicator('decor')}</button>
-            {/if}
-            {#if features.altDetection}
-                <div class="whitespace-nowrap" title="Detected alts">Alts</div>
-            {/if}
-        </div>
+		<div
+			class="grid {grid} items-center gap-2 border-b border-border-faint/40 px-4 py-2 font-mono text-xs tracking-widest text-orb-subtle uppercase"
+		>
+			<div></div>
+			<button
+				type="button"
+				class="btn-link text-left text-xs whitespace-nowrap uppercase {thClass}"
+				onclick={() => toggleSort('name')}>Name{sortIndicator('name')}</button
+			>
+			<button
+				type="button"
+				class="btn-link text-center text-xs whitespace-nowrap uppercase {thClass}"
+				title={features.itemLevel ? 'Equipped item level' : 'Character level'}
+				onclick={() => toggleSort('ilvl')}
+				>{features.itemLevel ? 'iLvl' : 'Level'}{sortIndicator('ilvl')}</button
+			>
+			{#if features.achievementPoints}
+				<button
+					type="button"
+					class="btn-link text-xs whitespace-nowrap uppercase max-sm:hidden {thClass}"
+					title="Achievement points"
+					onclick={() => toggleSort('achievementPoints')}
+					>Achiev{sortIndicator('achievementPoints')}</button
+				>
+			{/if}
+			<button
+				type="button"
+				class="btn-link text-xs whitespace-nowrap uppercase max-sm:hidden {thClass}"
+				title="Mounts collected"
+				onclick={() => toggleSort('mounts')}>Mounts{sortIndicator('mounts')}</button
+			>
+			<button
+				type="button"
+				class="btn-link text-xs whitespace-nowrap uppercase max-sm:hidden {thClass}"
+				title="Toys collected"
+				onclick={() => toggleSort('toys')}>Toys{sortIndicator('toys')}</button
+			>
+			<button
+				type="button"
+				class="btn-link text-xs whitespace-nowrap uppercase max-sm:hidden {thClass}"
+				title="Battle pets collected"
+				onclick={() => toggleSort('pets')}>Pets{sortIndicator('pets')}</button
+			>
+			{#if features.decor}
+				<button
+					type="button"
+					class="btn-link text-xs whitespace-nowrap uppercase max-sm:hidden {thClass}"
+					title="Housing decor collected"
+					onclick={() => toggleSort('decor')}>Decor{sortIndicator('decor')}</button
+				>
+			{/if}
+			{#if features.altDetection}
+				<div class="whitespace-nowrap" title="Detected alts">Alts</div>
+			{/if}
+		</div>
 
 		{#each pagedMembers as member, i (member?.character?.id ?? `empty-${i}`)}
 			{#if member === null}
-				<div class="grid {grid} gap-2 px-4 h-12" aria-hidden="true">
-					<div class="col-span-full h-12"></div>
-				</div>
+				<div class="h-14" aria-hidden="true"></div>
 			{:else}
 				{@const id = member.character?.id}
+				{@const classId = member.character?.playable_class?.id}
 				{@const alts = member.alts ?? []}
 				{@const expanded = expandedIds.has(id)}
 				{@const mainName = !groupAlts ? (altMainMap.get(Number(id)) ?? null) : null}
+				{@const level = features.itemLevel
+					? member.details?.equipped_item_level
+					: member.character?.level}
 
-                <div
-                    role="button"
-                    tabindex="0"
-                    class="grid w-full {grid} gap-2 text-left text-sm transition-colors focus-visible:outline-none cursor-pointer {hoveredId === id ? 'bg-bg-mid/60' : 'hover:bg-bg-mid/40'}"
-                    onclick={() => onSelectMember?.(member)}
-                    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelectMember?.(member); }}
-                    onmouseenter={() => hoveredId = id ?? null}
-                    onmouseleave={() => hoveredId = null}
-                >
-						<div class="flex items-center h-12">
-							{#if member.avatarUrl}
-								<img src={member.avatarUrl} alt={member.character?.name} class="h-8 w-8 rounded-sm object-cover" onerror={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-							{:else}
-								<div class="h-8 w-8 rounded-sm bg-border-faint/10 flex items-center justify-center">
-									<svg viewBox="0 0 24 24" class="h-5 w-5 text-orb-highlight/20" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-										<path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
-									</svg>
-								</div>
+				<div
+					role="button"
+					tabindex="0"
+					class="roster-row grid w-full {grid} h-14 cursor-pointer items-center gap-2 px-4 text-left text-sm"
+					class:hovered={hoveredId === id}
+					style="--class-color: {wowClassColor(classId)};"
+					onclick={() => onSelectMember?.(member)}
+					onkeydown={(e) => {
+						if (e.key === 'Enter' || e.key === ' ') onSelectMember?.(member);
+					}}
+					onmouseenter={() => (hoveredId = id ?? null)}
+					onmouseleave={() => (hoveredId = null)}
+				>
+					{@render avatar(member, 'h-9 w-9')}
+
+					<div class="min-w-0">
+						<p
+							class="mb-0 flex items-center gap-1.5 truncate leading-tight font-semibold"
+							style="color: var(--class-color);"
+						>
+							<span class="truncate"
+								>{member.character?.name || 'Unknown'}<span
+									class="text-xs font-normal text-orb-subtle"
+									>{realmSuffix(member.character?.realm?.slug || realm)}</span
+								></span
+							>
+							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+							{@html wowRankIcon(member.rank, 16, config.rankIcons)}
+							{#if mainName}
+								<span class="truncate text-xs font-normal text-orb-subtle">alt of {mainName}</span>
+							{/if}
+						</p>
+						<p class="mb-0 flex items-center gap-1.5 truncate text-xs text-orb-muted">
+							<span class="text-white tabular-nums">{member.character?.level ?? '-'}</span>
+							<span>{wowRaceName(member.character?.playable_race?.id)}</span>
+							<img
+								src={`/images/wow/icon_class_${classId}.jpg`}
+								alt=""
+								class="inline h-3.5 w-3.5 rounded-sm"
+							/>
+							<span class="truncate"
+								>{wowSpecName(member.details?.active_spec?.name ?? null) ??
+									wowClassName(classId)}</span
+							>
+						</p>
+					</div>
+
+					<div class="flex justify-center">
+						{#if level}
+							<span
+								class="ilvl relative grid place-items-center"
+								title={features.itemLevel ? 'Equipped item level' : 'Level'}
+							>
+								<span class="relative text-xs font-bold tabular-nums">{level}</span>
+							</span>
+						{:else}
+							<span class="text-orb-subtle">—</span>
+						{/if}
+					</div>
+					{#if features.achievementPoints}
+						<div class="num max-sm:hidden">
+							{member.achievementPoints != null ? member.achievementPoints.toLocaleString() : '—'}
+						</div>
+					{/if}
+					<div class="num max-sm:hidden">{member.mounts?.toLocaleString() ?? '—'}</div>
+					<div class="num max-sm:hidden">{member.toys?.toLocaleString() ?? '—'}</div>
+					<div class="num max-sm:hidden">{member.pets?.toLocaleString() ?? '—'}</div>
+					{#if features.decor}
+						<div class="num max-sm:hidden">{member.decor?.toLocaleString() ?? '—'}</div>
+					{/if}
+					{#if features.altDetection}
+						<div class="h-full">
+							{#if alts.length > 0}
+								<button
+									type="button"
+									class="btn-row flex h-full w-full items-center gap-1 text-xs text-orb-muted hover:text-white"
+									aria-expanded={expanded}
+									aria-label="{expanded ? 'Hide' : 'Show'} {alts.length} alts"
+									onclick={(e) => toggleExpand(id ?? 0, e)}
+								>
+									<span class="tabular-nums">{alts.length}</span>
+									<span class="transition-transform duration-200" class:rotate-180={expanded}
+										>▾</span
+									>
+								</button>
 							{/if}
 						</div>
-
-						<div class="flex flex-col justify-center min-w-0 h-12">
-							<p class="mb-0 font-semibold truncate flex items-center gap-1" style="color: {wowClassColor(member.character?.playable_class?.id)}">
-                                {member.character?.name || 'Unknown'}{realmSuffix(member.character?.realm?.slug || realm)}
-                                {#if mainName}
-                                    &nbsp;<span class="font-normal text-orb-highlight/30">({mainName})</span>
-                                {/if}
-                                &nbsp;
-                                <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                                {@html wowRankIcon(member.rank, 16, config.rankIcons)}
-                            </p>
-							<p class="mb-0 text-xs text-orb-highlight/50 truncate flex items-center gap-1">
-								<span class="text-white">{member.character?.level ?? '-'}</span> ·
-								{wowRaceName(member.character?.playable_race?.id)} ·
-								<img src={`/images/wow/icon_class_${member.character?.playable_class?.id}.jpg`} alt="" class="inline h-3.5 w-3.5 rounded-sm align-middle" />
-								{wowSpecName(member.details?.active_spec?.name ?? null) ?? wowClassName(member.character?.playable_class?.id)}
-							</p>
-						</div>
-
-						<div class="flex items-center h-12 text-orb-highlight/75 text-xs">{(features.itemLevel ? member.details?.equipped_item_level : member.character?.level) ?? '—'}</div>
-						{#if features.achievementPoints}
-							<div class="flex items-center h-12 text-orb-highlight/75 text-xs max-sm:hidden">{member.achievementPoints != null ? member.achievementPoints.toLocaleString() : '—'}</div>
-						{/if}
-						<div class="flex items-center h-12 text-orb-highlight/75 text-xs max-sm:hidden">{member.mounts ?? '—'}</div>
-						<div class="flex items-center h-12 text-orb-highlight/75 text-xs max-sm:hidden">{member.toys ?? '—'}</div>
-						<div class="flex items-center h-12 text-orb-highlight/75 text-xs max-sm:hidden">{member.pets ?? '—'}</div>
-						{#if features.decor}
-							<div class="flex items-center h-12 text-orb-highlight/75 text-xs max-sm:hidden">{member.decor ?? '—'}</div>
-						{/if}
-						{#if features.altDetection}
-							<div class="flex items-center h-12">
-								{#if alts.length > 0}
-									<button
-										type="button"
-										class="btn-row flex items-center gap-1 text-xs text-orb-highlight/60 hover:text-white w-full h-full"
-										onclick={(e) => toggleExpand(id ?? 0, e)}
-									>
-										<span>{alts.length}</span>
-										<span class="transition-transform duration-200" class:rotate-180={expanded}>▾</span>
-									</button>
-								{/if}
-							</div>
-						{/if}
+					{/if}
 				</div>
 
 				{#if expanded && alts.length > 0}
-					<div class="grid grid-cols-2 gap-px border-t border-border-faint/30 bg-border-faint/10 px-4 py-3 sm:grid-cols-3" style="padding-left: 3rem;" onwheel={(e) => e.stopPropagation()}>
+					<div
+						class="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-1.5 border-y border-border-faint/30 bg-black/40 py-2.5 pr-4 pl-16"
+						onwheel={(e) => e.stopPropagation()}
+					>
 						{#each alts as alt (alt.character?.id)}
+							{@const altClass = alt.character?.playable_class?.id}
 							<button
 								type="button"
-								class="btn-row flex items-center gap-2 rounded px-3 py-2.5 text-left text-xs transition-colors hover:bg-orb-highlight/[0.07]"
+								class="alt-chip btn-row flex items-center gap-2 rounded px-2 py-1.5 text-left text-xs"
+								style="--class-color: {wowClassColor(altClass)};"
 								onclick={() => onSelectMember?.(alt)}
 							>
-								{#if alt.avatarUrl}
-									<img src={alt.avatarUrl} alt={alt.character?.name} class="h-7 w-7 flex-shrink-0 rounded-sm object-cover" />
-								{:else}
-									<div class="h-7 w-7 flex-shrink-0 rounded-sm bg-border-faint/20"></div>
-								{/if}
-
-								<div class="min-w-0">
-									<p class="mb-0 font-medium truncate" style="color: {wowClassColor(alt.character?.playable_class?.id)}">
-										{alt.character?.name || 'Unknown'}{realmSuffix(alt.character?.realm?.slug || realm)}
-									</p>
-									<p class="mb-0 flex items-center gap-1 text-orb-highlight/60 truncate">
-										<span class="text-white">{alt.character?.level ?? '-'}</span> ·
-										<img src={`/images/wow/icon_class_${alt.character?.playable_class?.id}.jpg`} alt="" class="inline h-3 w-3 rounded-sm align-middle" />
-										{wowSpecName(alt.details?.active_spec?.name ?? null) ?? wowClassName(alt.character?.playable_class?.id)}
-										· <span class="text-orb-highlight/40">{alt.details?.equipped_item_level ?? '—'}</span>
-									</p>
-								</div>
+								{@render avatar(alt, 'h-7 w-7')}
+								<span class="min-w-0 leading-tight">
+									<span class="block truncate font-semibold" style="color: var(--class-color);"
+										>{alt.character?.name || 'Unknown'}{realmSuffix(
+											alt.character?.realm?.slug || realm
+										)}</span
+									>
+									<span class="block truncate text-orb-muted"
+										><span class="text-white">{alt.character?.level ?? '-'}</span>
+										{wowSpecName(alt.details?.active_spec?.name ?? null) ?? wowClassName(altClass)}
+										{#if alt.details?.equipped_item_level}
+											· <span class="tabular-nums">{alt.details.equipped_item_level}</span>
+										{/if}</span
+									>
+								</span>
 							</button>
 						{/each}
 					</div>
@@ -355,68 +481,170 @@
 			{/if}
 		{/each}
 
-		<!-- hero strip: one image per visible member -->
-        {#if pagedMembers.some((m) => m != null && m.character?.id != null && (m.avatarUrl || m.insetUrl))}
-            <div class="grid border-t border-border-faint/30 overflow-hidden" style="grid-template-columns: repeat({pagedMembers.filter((m) => m != null && m.character?.id != null && (m.avatarUrl || m.insetUrl)).length}, minmax(0, 1fr)); max-height: 260px;">
-                {#each pagedMembers.filter((m) => m != null && m.character?.id != null && (m.avatarUrl || m.insetUrl)) as m (m.character?.id)}
-                    {@const classId = m.character?.playable_class?.id}
-                    {@const inset = m.insetUrl ?? m.avatarUrl}
-                    <div
-                        role="button"
-                        tabindex="0"
-                        class="relative overflow-hidden cursor-pointer transition-all duration-150"
-                        style="height: 170px; background: {classId ? `url('/images/wow/character_bg_${classId}.webp') center/cover no-repeat` : '#000'}; {hoveredId === m.character?.id ? 'box-shadow: inset 0 0 0 2px rgba(102,204,255,0.5), 0 0 20px rgba(102,204,255,0.15); z-index: 20; position: relative;' : ''}"
-                        title={m.character?.name}
-                        onclick={() => onSelectMember?.(m)}
-                        onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelectMember?.(m); }}
-                        onmouseenter={() => hoveredId = m.character?.id ?? null}
-                        onmouseleave={() => hoveredId = null}
-                    >
-                        {#if inset}
-                            <img
-                                src={inset}
-                                alt={m.character?.name}
-                                class="absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-200"
-                                style={hoveredId === m.character?.id ? "opacity: 1;" : "opacity: 0.8;"}
-                                onerror={(e) => { (e.target as HTMLImageElement).style.display='none'; }}
-                            />
-                        {/if}
-                        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-1 pb-1 pt-4">
-                            <p class="mb-0 text-center text-[9px] font-semibold leading-tight truncate" style="color: {wowClassColor(classId)}; text-shadow: 0 1px 3px #000;">
-                                {m.character?.name}
-                            </p>
-                        </div>
-                    </div>
-                {/each}
-            </div>
-        {/if}
-
-		<div class="flex flex-wrap items-center justify-between gap-3 border-t border-border-faint px-4 py-3">
-			<p class="mb-0 text-xs uppercase tracking-wide text-orb-highlight/50 w-30 tabular-nums shrink-0">
-				Showing<br>
-				{sortedMembers.length ? (safePage - 1) * rosterPageSize + 1 : 0}
-				-
-				{Math.min(safePage * rosterPageSize, sortedMembers.length)} of {sortedMembers.length}
-			</p>
-			<div class="flex flex-1 justify-center gap-6">
-				<label class="check gap-3 text-xs uppercase tracking-wide">
-					<span>Show Inactive</span>
-					<input type="checkbox" role="switch" class="switch-input" checked={showInactive} onchange={toggleInactive} />
-				</label>
-				{#if features.altDetection}
-					<label class="check gap-3 text-xs uppercase tracking-wide">
-						<span>Group Alts</span>
-						<input type="checkbox" role="switch" class="switch-input" checked={groupAlts} onchange={toggleGroupAlts} />
-					</label>
-				{/if}
+		{#if portraits.length}
+			<div
+				class="portraits grid overflow-hidden border-t border-border-faint/40"
+				style="grid-template-columns: repeat({portraits.length}, minmax(0, 1fr));"
+			>
+				{#each portraits as m (m.character?.id)}
+					{@const classId = m.character?.playable_class?.id}
+					<div
+						role="button"
+						tabindex="0"
+						class="portrait relative h-44 cursor-pointer overflow-hidden"
+						class:hovered={hoveredId === m.character?.id}
+						style="--class-color: {wowClassColor(classId)}; background: {classId
+							? `url('/images/wow/character_bg_${classId}.webp') center/cover no-repeat`
+							: '#000'};"
+						title={m.character?.name}
+						onclick={() => onSelectMember?.(m)}
+						onkeydown={(e) => {
+							if (e.key === 'Enter' || e.key === ' ') onSelectMember?.(m);
+						}}
+						onmouseenter={() => (hoveredId = m.character?.id ?? null)}
+						onmouseleave={() => (hoveredId = null)}
+					>
+						<img
+							src={m.insetUrl ?? m.avatarUrl}
+							alt=""
+							class="absolute inset-0 h-full w-full object-cover object-top"
+							onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
+						/>
+						<span
+							class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent px-1 pt-5 pb-1.5"
+						>
+							<span
+								class="block truncate text-center text-xs leading-tight font-semibold"
+								style="color: var(--class-color);">{m.character?.name}</span
+							>
+						</span>
+					</div>
+				{/each}
 			</div>
-            <div class="flex items-center gap-3 text-xs uppercase tracking-wide text-orb-highlight/60 w-38 text-center">
-                <button type="button" class="btn-link uppercase px-2" disabled={safePage === 1}
-                    onclick={() => { if (safePage > 1) setPage(safePage - 1); }}>Prev</button>
-                <p class="mb-0 leading-tight text-center">Page<br>{safePage} / {totalPages}</p>
-                <button type="button" class="btn-link uppercase px-2" disabled={safePage === totalPages}
-                    onclick={() => { if (safePage < totalPages) setPage(safePage + 1); }}>Next</button>
-            </div>
+		{/if}
+
+		<div
+			class="flex items-center justify-between gap-3 border-t border-border-faint/60 bg-black/30 px-4 py-2.5"
+		>
+			<p class="mb-0 text-xs text-orb-muted tabular-nums">
+				{sortedMembers.length ? (safePage - 1) * rosterPageSize + 1 : 0}–{Math.min(
+					safePage * rosterPageSize,
+					sortedMembers.length
+				)} of {sortedMembers.length}
+				{showInactive ? 'members' : 'active members'}
+			</p>
+			{@render pager()}
 		</div>
 	</div>
 </section>
+
+<style>
+	.roster-frame {
+		background: linear-gradient(to bottom, rgba(2, 10, 20, 0.85), rgba(4, 20, 40, 0.55));
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+	}
+
+	/* Rows light up in the character's class color, like the alts and character panels */
+	.roster-row {
+		position: relative;
+		border-bottom: 1px solid color-mix(in srgb, var(--orb-highlight) 7%, transparent);
+		transition: background-color 150ms ease;
+	}
+
+	.roster-row::before {
+		content: '';
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: 2px;
+		background: var(--class-color);
+		opacity: 0;
+		transition: opacity 150ms ease;
+	}
+
+	.roster-row:hover,
+	.roster-row.hovered,
+	.roster-row:focus-visible {
+		outline: none;
+		background: linear-gradient(
+			to right,
+			color-mix(in srgb, var(--class-color) 14%, transparent),
+			transparent 60%
+		);
+	}
+
+	.roster-row:hover::before,
+	.roster-row.hovered::before,
+	.roster-row:focus-visible::before {
+		opacity: 1;
+	}
+
+	.avatar {
+		border: 1px solid color-mix(in srgb, var(--class-color) 70%, #000);
+		box-shadow: 0 0 6px color-mix(in srgb, var(--class-color) 25%, transparent);
+	}
+
+	.num {
+		color: var(--color-orb-muted);
+		font-size: 0.75rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Item level in a small hexagon edged in the class color, as on the character panel */
+	.ilvl {
+		width: 2.1rem;
+		height: 2.35rem;
+		clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+		background: color-mix(in srgb, var(--class-color) 85%, #000);
+		color: #fff;
+	}
+
+	.ilvl::before {
+		content: '';
+		position: absolute;
+		inset: 1.5px;
+		clip-path: inherit;
+		background: radial-gradient(
+			circle at 50% 30%,
+			color-mix(in srgb, var(--class-color) 35%, #000) 0%,
+			#05070c 80%
+		);
+	}
+
+	.alt-chip {
+		border: 1px solid color-mix(in srgb, var(--orb-highlight) 10%, transparent);
+		border-left: 2px solid var(--class-color);
+		background: rgba(0, 0, 0, 0.35);
+		transition: background-color 150ms ease;
+	}
+
+	.alt-chip:hover {
+		background: color-mix(in srgb, var(--class-color) 12%, rgba(0, 0, 0, 0.35));
+	}
+
+	.portrait {
+		transition: box-shadow 150ms ease;
+	}
+
+	.portrait img {
+		opacity: 0.8;
+		transition:
+			opacity 200ms ease,
+			transform 300ms ease;
+	}
+
+	.portrait:hover img,
+	.portrait.hovered img {
+		opacity: 1;
+		transform: scale(1.04);
+	}
+
+	.portrait:hover,
+	.portrait.hovered,
+	.portrait:focus-visible {
+		z-index: 1;
+		outline: none;
+		box-shadow:
+			inset 0 0 0 2px var(--class-color),
+			0 0 18px color-mix(in srgb, var(--class-color) 30%, transparent);
+	}
+</style>

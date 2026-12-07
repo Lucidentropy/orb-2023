@@ -13,6 +13,7 @@ import type {
 	WowJournalExpansion,
 	WowKeystoneSeasonResponse,
 	WowMediaResponse,
+	WowOwnCriterion,
 	WowProgressData
 } from '$lib/types/wow';
 
@@ -76,12 +77,54 @@ async function getAchievementCategories(accessToken: string) {
 	return { roots, byId };
 }
 
+interface StaticCriterion {
+	id: number;
+	amount?: number;
+	description?: string;
+	achievement?: { id: number; name?: string };
+	child_criteria?: StaticCriterion[];
+}
+
+/** The criteria the game lists under an achievement, skipping a lone wrapper such as Loremaster's. */
+function listedCriteria(criteria?: StaticCriterion) {
+	let children = criteria?.child_criteria ?? [];
+	while (children.length === 1 && children[0].child_criteria?.length) {
+		children = children[0].child_criteria;
+	}
+	return children
+		.map((c) => ({
+			id: c.id,
+			name: c.description || c.achievement?.name || '',
+			achievementId: c.achievement?.id ?? null
+		}))
+		.filter((c) => c.name);
+}
+
+/** The count an achievement tracks, which Blizzard sometimes nests in a lone child criterion. */
+function countedAmount(criteria?: { amount?: number; child_criteria?: { amount?: number }[] }) {
+	if (criteria?.amount) return criteria.amount;
+	const children = criteria?.child_criteria ?? [];
+	return children.length === 1 ? (children[0].amount ?? 0) : 0;
+}
+
+/** Ids of every criterion the character has finished, at any depth. */
+function doneCriteria(criteria: WowOwnCriterion[] = []): number[] {
+	return criteria.flatMap((c) => [
+		...(c.is_completed ? [c.id] : []),
+		...doneCriteria(c.child_criteria)
+	]);
+}
+
 interface StaticAchievement {
 	description?: string;
 	points?: number;
 	display_order?: number;
-	criteria?: { amount?: number };
+	criteria?: StaticCriterion & { amount?: number };
 	requirements?: { faction?: { type?: string } };
+	next_achievement?: { id: number };
+	prerequisite_achievement?: { id: number };
+	reward_description?: string;
+	reward_item?: { id: number };
 }
 
 async function getAchievementDetails(id: number, accessToken: string) {
@@ -104,9 +147,15 @@ async function getAchievementDetails(id: number, accessToken: string) {
 		description: achievement?.description ?? '',
 		points: achievement?.points ?? 0,
 		icon: media?.assets?.find((a) => a.key === 'icon')?.value ?? null,
-		goal: achievement?.criteria?.amount ?? 0,
+		goal: countedAmount(achievement?.criteria),
 		faction: achievement?.requirements?.faction?.type?.toLowerCase() ?? null,
-		order: achievement?.display_order ?? 0
+		order: achievement?.display_order ?? 0,
+		next: achievement?.next_achievement?.id ?? null,
+		previous: achievement?.prerequisite_achievement?.id ?? null,
+		criteria: listedCriteria(achievement?.criteria),
+		reward: achievement?.reward_description
+			? { text: achievement.reward_description, itemId: achievement.reward_item?.id ?? null }
+			: null
 	};
 }
 
@@ -125,8 +174,8 @@ async function summarizeAchievements(
 				.sort((a, b) => (b.completed_timestamp ?? 0) - (a.completed_timestamp ?? 0))
 				.slice(0, RECENT_COUNT),
 			async (a) => {
-				const { description, points, icon } = await getAchievementDetails(a.id, accessToken);
-				return { id: a.id, name: a.achievement!.name, completedAt: a.completed_timestamp!, description, points, icon };
+				const { description, points, icon, reward } = await getAchievementDetails(a.id, accessToken);
+				return { id: a.id, name: a.achievement!.name, completedAt: a.completed_timestamp!, description, points, icon, reward };
 			},
 			6
 		)
@@ -194,6 +243,7 @@ function killsByInstance(...responses: (WowEncountersResponse | null)[]) {
 interface JournalInstance {
 	id: number;
 	minimum_level?: number;
+	description?: string;
 	encounters?: { id: number; name: string }[];
 	modes?: { mode: { type: string } }[];
 }
@@ -213,6 +263,24 @@ async function getInstances(journal: WowJournalExpansion[], accessToken: string)
 		10
 	);
 	return new Map(instances.filter((i): i is JournalInstance => !!i).map((i) => [i.id, i]));
+}
+
+/** The wide banner image for each instance, as the in-game adventure guide shows. */
+async function getInstanceTiles(ids: number[], accessToken: string) {
+	const tiles = await batchedMap(
+		ids,
+		async (id) => {
+			const media = await cachedFetch<WowMediaResponse>(
+				['journal', region, 'instance-media', String(id)],
+				ACHIEVEMENT_TTL,
+				`${apiUrl}/data/wow/media/journal-instance/${id}?${apiQuery('static')}`,
+				accessToken
+			).catch(() => null);
+			return [id, media?.assets?.find((a) => a.key === 'tile')?.value ?? null] as const;
+		},
+		10
+	);
+	return new Map(tiles);
 }
 
 /**
@@ -319,6 +387,7 @@ export async function getCharacterProgress(realm: string, name: string, bust = f
 		summarizeAchievements(achievementData, faction, accessToken),
 		getInstances(journal, accessToken)
 	]);
+	const tiles = await getInstanceTiles([...instances.keys()], accessToken);
 	const kills = withMissingBosses(killsByInstance(raids, dungeons), instances);
 
 	// Keystone runs use their own dungeon ids, so they are matched to journal instances by name.
@@ -336,6 +405,10 @@ export async function getCharacterProgress(realm: string, name: string, bust = f
 	const instance = (i: { id: number; name: string }): WowInstanceProgress => ({
 		id: i.id,
 		name: i.name,
+		tile: tiles.get(i.id) ?? null,
+		description: instances.get(i.id)?.description ?? null,
+		bosses: (instances.get(i.id)?.encounters ?? []).map((e) => ({ id: e.id, name: e.name })),
+		modes: (instances.get(i.id)?.modes ?? []).map((m) => m.mode.type),
 		difficulties: kills.get(i.id) ?? [],
 		...(bestKeys.has(i.name.toLowerCase()) ? { bestKey: bestKeys.get(i.name.toLowerCase()) } : {})
 	});
@@ -416,8 +489,13 @@ export async function getCategoryAchievements(
 					completedAt: own?.completed_timestamp ?? null,
 					progress:
 						!own?.completed_timestamp && details.goal > 1
-							? { amount: own?.criteria?.amount ?? 0, goal: details.goal }
-							: null
+							? { amount: countedAmount(own?.criteria), goal: details.goal }
+							: null,
+					criteriaDone: doneCriteria(own?.criteria?.child_criteria),
+					criteria: details.criteria.length > 1 ? details.criteria : undefined,
+					next: details.next,
+					previous: details.previous,
+					reward: details.reward
 				},
 				order: details.order,
 				faction: details.faction

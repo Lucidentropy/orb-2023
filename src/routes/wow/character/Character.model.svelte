@@ -6,10 +6,27 @@
         'https://wow.zamimg.com/modelviewer/live/viewer/viewer.min.js'
     ];
     const CONTENT_PATH = '/api/wow/modelviewer/';
+    // Characters start turned slightly to one side; a pet beside them turns the same way.
+    export const START_TURN = -0.35;
+
+    interface ZamActor {
+        isLoaded?: () => boolean;
+        setAnimation?: (name: string) => void;
+        setAnimPaused?: (paused: boolean) => void;
+        getNumAnimations?: () => number;
+        getAnimation?: (index: number) => string;
+    }
+
+    interface ZamRenderer {
+        actors?: ZamActor[];
+        azimuth: number;
+        zenith: number;
+        zoom?: { target: number; current: number };
+    }
 
     interface ZamViewer {
         destroy(): void;
-        renderer?: { actors?: { isLoaded?: () => boolean }[] };
+        renderer?: ZamRenderer;
     }
 
     type ViewerWindow = Window & {
@@ -55,20 +72,74 @@
         name,
         npcDisplayId,
         fallbackUrl = null,
-        ready = $bindable(false)
+        animation = 'Stand',
+        paused = false,
+        animations = $bindable([]),
+        ready = $bindable(false),
+        startTurn,
+        startZoom
     }: {
         realm?: string;
         name?: string;
         /** Shows an NPC in place of a character. */
         npcDisplayId?: number;
         fallbackUrl?: string | null;
+        animation?: string;
+        paused?: boolean;
+        /** Every animation the loaded model has, filled in once it is ready. */
+        animations?: string[];
         ready?: boolean;
+        /** Overrides the starting camera; NPCs otherwise keep the viewer's own framing. */
+        startTurn?: number;
+        startZoom?: number;
     } = $props();
 
     const LOAD_TIMEOUT = 30000;
+    // Characters start a little closer than the viewer's default framing.
+    const START_ZOOM = 0.75;
     const NPC_MODEL_TYPE = 8;
 
     let container: HTMLDivElement;
+    let current: ZamViewer | null = null;
+    let home: { azimuth: number; zenith: number; zoom: number } | null = null;
+    let tween = 0;
+
+    const actor = () => current?.renderer?.actors?.[0];
+
+    /** Eases the camera to an angle and zoom over a short moment. */
+    function easeCamera(to: { azimuth?: number; zenith?: number; zoom?: number }, ms = 450) {
+        const r = current?.renderer;
+        if (!r) return;
+        cancelAnimationFrame(tween);
+        const from = { azimuth: r.azimuth, zenith: r.zenith, zoom: r.zoom?.target ?? 0 };
+        const start = performance.now();
+        const step = (now: number) => {
+            const t = Math.min(1, (now - start) / ms);
+            const k = 1 - (1 - t) ** 3;
+            if (to.azimuth !== undefined) r.azimuth = from.azimuth + (to.azimuth - from.azimuth) * k;
+            if (to.zenith !== undefined) r.zenith = from.zenith + (to.zenith - from.zenith) * k;
+            if (to.zoom !== undefined && r.zoom) r.zoom.target = from.zoom + (to.zoom - from.zoom) * k;
+            if (t < 1) tween = requestAnimationFrame(step);
+        };
+        tween = requestAnimationFrame(step);
+    }
+
+    export function turn(radians: number) {
+        const r = current?.renderer;
+        if (r) easeCamera({ azimuth: r.azimuth + radians });
+    }
+
+    export function resetView() {
+        if (home) easeCamera(home);
+    }
+
+    $effect(() => {
+        if (ready) actor()?.setAnimation?.(animation);
+    });
+
+    $effect(() => {
+        if (ready) actor()?.setAnimPaused?.(paused);
+    });
 
     async function getJson(url: string, signal: AbortSignal) {
         const res = await fetch(url, { signal });
@@ -115,6 +186,7 @@
         let viewer: ZamViewer | null = null;
         let poll: ReturnType<typeof setInterval> | undefined;
         ready = false;
+        animations = [];
 
         function cleanup() {
             clearInterval(poll);
@@ -123,6 +195,7 @@
             } catch {
                 // A half-built viewer can throw while being torn down.
             }
+            if (current === viewer) current = null;
             viewer = null;
             host.remove();
         }
@@ -153,12 +226,29 @@
             });
             if (ctrl.signal.aborted) return cleanup();
 
-            // Keep showing the static render until the model and its gear have arrived.
+            // Keep showing the static render until the model, its gear and textures have all
+            // arrived and stayed that way for a moment, so it fades in whole rather than in pieces.
             const started = Date.now();
+            let settled = 0;
             poll = setInterval(() => {
-                const actor = viewer?.renderer?.actors?.[0];
-                if (actor?.isLoaded?.()) {
+                const loaded = viewer?.renderer?.actors?.[0];
+                const done = !!loaded?.isLoaded?.();
+                settled = done ? settled + 1 : 0;
+                if (settled >= 4 && viewer?.renderer && loaded) {
                     clearInterval(poll);
+                    const r = viewer.renderer;
+                    const turnBy = startTurn ?? (npc ? 0 : START_TURN);
+                    const zoomBy = startZoom ?? (npc ? 0 : START_ZOOM);
+                    r.azimuth += turnBy;
+                    if (r.zoom) r.zoom.current = r.zoom.target += zoomBy;
+                    current = viewer;
+                    home = { azimuth: r.azimuth, zenith: r.zenith, zoom: r.zoom?.target ?? 0 };
+                    const names = new Set<string>();
+                    for (let i = 0; i < (loaded.getNumAnimations?.() ?? 0); i++) {
+                        const anim = loaded.getAnimation?.(i);
+                        if (anim) names.add(anim);
+                    }
+                    animations = [...names];
                     ready = true;
                 } else if (Date.now() - started > LOAD_TIMEOUT) {
                     cleanup();
@@ -172,21 +262,23 @@
 
         return () => {
             ctrl.abort();
+            cancelAnimationFrame(tween);
             cleanup();
         };
     });
 </script>
 
-<!-- Static render: shown while loading, and kept if the 3D model can't be shown -->
-{#if !ready && fallbackUrl}
+<!-- Static render: shown while loading, then faded out under the 3D model -->
+{#if fallbackUrl}
     <div
-        class="absolute inset-0 pointer-events-none"
-        style="background-image: url('{fallbackUrl}'); background-size: 120%; background-repeat: no-repeat; background-position: center 60%;"
+        class="absolute inset-0 pointer-events-none transition-opacity duration-700 ease-out"
+        class:opacity-0={ready}
+        style="background-image: url('{fallbackUrl}'); background-size: auto 110%; background-repeat: no-repeat; background-position: center 60%;"
     ></div>
 {/if}
 
 <div
     bind:this={container}
-    class="absolute inset-0 overflow-hidden cursor-grab active:cursor-grabbing"
-    class:invisible={!ready}
+    class="absolute inset-0 overflow-hidden cursor-grab active:cursor-grabbing transition-opacity duration-1000 ease-out"
+    class:opacity-0={!ready}
 ></div>

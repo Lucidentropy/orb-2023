@@ -6,6 +6,8 @@
 	type={pageData.embed ? 'profile' : 'website'}
 />
 <svelte:head>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&display=swap" rel="stylesheet">
 	<style>
 	@keyframes spin {
 		from { transform: rotate(0deg); }
@@ -46,7 +48,7 @@ import type { PageData } from './$types';
 let { data: pageData }: { data: PageData } = $props();
 
 type PanelView = 'roster' | 'forever' | 'character' | 'cache' | 'neighborhood' | 'guildstats';
-type CharacterTab = 'gear' | 'achievements' | 'progress' | 'alts' | 'cache';
+type CharacterTab = 'gear' | 'talents' | 'achievements' | 'progress' | 'alts' | 'cache';
 
 const PANELS: { id: PanelView; name: string; url: string }[] = [
 	{ id: 'roster',       name: 'Roster',      url: '/wow' },
@@ -239,7 +241,7 @@ async function restoreFromUrl(data: WowApiResponse) {
 	if (path.startsWith('/wow/guildstats')) { panelView = 'guildstats'; return; }
 	if (path.startsWith('/wow/cache')) { panelView = 'cache'; return; }
 
-	const pathMatch = path.match(/^\/wow\/char\/([^/]+)\/([^/]+)\/(gear|achievements|progress|alts|cache)$/i);
+	const pathMatch = path.match(/^\/wow\/char\/([^/]+)\/([^/]+)\/(gear|talents|achievements|progress|alts|cache)$/i);
 	if (!pathMatch) return;
 
 	const realm = decodeURIComponent(pathMatch[1]);
@@ -276,6 +278,8 @@ function selectMember(member: WowEnrichedMember, tab: CharacterTab = 'gear', pus
 	currentCharTab = tab;
 	showCharacterUrl(tab, push);
 }
+
+const showNews = $derived(panelView === 'roster' || panelView === 'forever');
 
 const selectedEdition = $derived(editionForRealm(selectedMember?.character?.realm?.slug).id);
 
@@ -315,7 +319,7 @@ async function refreshAll() {
 }
 </script>
 
-<Container>
+<Container className="wow-page">
 	{#if loading}
 		<div class="space-y-8 animate-pulse">
 			<div class="relative overflow-hidden rounded border border-border-faint/60 bg-bg-deep/30 h-40"></div>
@@ -385,10 +389,11 @@ async function refreshAll() {
 				{/if}
 			</div>
 
-			<div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-stretch">
-				<div class="h-full">
+			<div class="grid grid-cols-1 gap-6 {showNews ? 'xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : ''}">
+				<div class="h-full min-w-0">
 					{#key panelView}
 						<div
+							class="h-full"
 							in:blur={{ duration: 180, amount: 6, opacity: 0.2 }}
 						>
 							{#if panelView === 'roster'}
@@ -462,15 +467,39 @@ async function refreshAll() {
 						</div>
 					{/key}
 				</div>
- 
-				<div class="h-full">
-					<Activity wowData={wowData} rosterMap={rosterMap} onSelectMember={selectMember}/>
-				</div>
+
+				{#if showNews}
+					<!-- On wide screens the roster sets the row height and the news scrolls within it -->
+					<div class="relative min-h-[480px]">
+						<div class="xl:absolute xl:inset-0">
+							<Activity wowData={wowData} rosterMap={rosterMap} onSelectMember={selectMember}/>
+						</div>
+					</div>
+				{/if}
 			</div>
 		</div>
 	{/if}
 </Container>
 <style>
+	:global(.wow-page :not(.tabs)) {
+		scrollbar-width: auto;
+		scrollbar-color: color-mix(in srgb, var(--orb-highlight) 45%, transparent) rgba(0, 0, 0, 0.35);
+	}
+
+	:global(.wow-page :not(.tabs)::-webkit-scrollbar) {
+		width: 12px;
+		height: 12px;
+	}
+
+	:global(.wow-page :not(.tabs)::-webkit-scrollbar-thumb) {
+		background-color: color-mix(in srgb, var(--orb-highlight) 45%, transparent);
+		border-radius: 2px;
+	}
+
+	:global(.wow-page :not(.tabs)::-webkit-scrollbar-track) {
+		background-color: rgba(0, 0, 0, 0.35);
+	}
+
 	.wow-btn {
 		justify-content: center;
 		min-width: 7.5rem;

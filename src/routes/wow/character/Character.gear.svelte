@@ -1,333 +1,306 @@
 <script lang="ts">
-    import { wowQualityColor } from '$lib/wow/format';
-    import { itemEnchant, itemGems, wowheadAttrs as itemLinkAttrs } from '$lib/wow/items';
-    import CharacterModel from './Character.model.svelte';
-    import type { WowCharacterData, WowEditionConfig, WowSlotItem, WowMediaAsset } from '$lib/types/wow';
+	import type { Snippet } from 'svelte';
+	import { fade } from 'svelte/transition';
+	import { WOW_POSES, readyAnimations } from '$lib/data/wow/poses';
+	import CharacterModel, { START_TURN } from './Character.model.svelte';
+	import CharacterSlot from './Character.slot.svelte';
+	import type {
+		WowCharacterData,
+		WowEditionConfig,
+		WowSlotItem,
+		WowMediaAsset
+	} from '$lib/types/wow';
 
-    let {
-        charData,
-        classId,
-        edition,
-    }: {
-        charData: WowCharacterData | null;
-        edition: WowEditionConfig;
-        classId: number | undefined;
-    } = $props();
+	let {
+		charData,
+		edition,
+		panel,
+		panelWide = false
+	}: {
+		charData: WowCharacterData | null;
+		edition: WowEditionConfig;
+		/** Shown over the gear in place of the slots, with the model still behind it. */
+		panel?: Snippet;
+		/** Lets the panel run across the info panel too on wide screens. */
+		panelWide?: boolean;
+	} = $props();
 
-    const leftSlots  = ['HEAD','NECK','SHOULDER','BACK','CHEST','SHIRT','TABARD','WRIST'];
-    const rightSlots = ['HANDS','WAIST','LEGS','FEET','FINGER_1','FINGER_2','TRINKET_1','TRINKET_2'];
-    const weaponSlots = $derived(
-        edition.id === 'forever' ? ['MAIN_HAND','OFF_HAND','RANGED'] : ['MAIN_HAND','OFF_HAND']
-    );
+	const TURN = Math.PI / 4;
+	const PET_SIT = ['SitGround', 'SitGroundDown', 'Sit'];
 
-    const slotMap = $derived(charData?.equipment?.slotMap ?? {} as Record<string, WowSlotItem>);
+	const leftSlots = [
+		'HEAD',
+		'NECK',
+		'SHOULDER',
+		'BACK',
+		'CHEST',
+		'SHIRT',
+		'TABARD',
+		'WRIST',
+		'MAIN_HAND'
+	];
+	const rightSlots = $derived([
+		'HANDS',
+		'WAIST',
+		'LEGS',
+		'FEET',
+		'FINGER_1',
+		'FINGER_2',
+		'TRINKET_1',
+		'TRINKET_2',
+		'OFF_HAND',
+		...(edition.id === 'forever' ? ['RANGED'] : [])
+	]);
 
-    function itemTitle(item: WowSlotItem) {
-        return edition.features.itemLevel
-            ? `${item.name} (ilvl ${item.level?.value ?? '?'})`
-            : (item.name ?? '');
-    }
+	const slotMap = $derived(charData?.equipment?.slotMap ?? ({} as Record<string, WowSlotItem>));
+	const equipped = $derived(Object.values(slotMap));
 
-    function wowheadAttrs(item: WowSlotItem) {
-        return itemLinkAttrs(item, Object.values(slotMap), edition);
-    }
+	let model = $state<ReturnType<typeof CharacterModel>>();
+	let ready = $state(false);
+	let animations = $state<string[]>([]);
+	let animation = $state('Stand');
+	let paused = $state(false);
+	let showControls = $state(false);
+	let companionReady = $state(false);
+	let companionAnimations = $state<string[]>([]);
+
+	const companion = $derived(charData?.companion ?? null);
+	// Hunter pets sit at their owner's side when the model has a sit; demons stand ready.
+	const companionAnimation = $derived(
+		(!companion?.guessed && PET_SIT.find((a) => companionAnimations.includes(a))) || 'Stand'
+	);
+
+	const poses = $derived.by(() => {
+		const available = new Set(animations);
+		const stance = readyAnimations(slotMap['MAIN_HAND']?.inventory_type?.type);
+		return WOW_POSES.map((pose) => ({
+			label: pose.label,
+			animation: (pose.id === 'ready' ? stance : pose.animations).find((a) => available.has(a))
+		})).filter((pose): pose is { label: string; animation: string } => !!pose.animation);
+	});
+
+	const otherAnimations = $derived(
+		animations.filter((a) => !poses.some((p) => p.animation === a)).sort()
+	);
+
+	function pick(name: string) {
+		animation = name;
+		paused = false;
+	}
+
+	function reset() {
+		pick('Stand');
+		model?.resetView();
+	}
 </script>
 
-<div
-    class="relative w-full flex-1 min-h-0 overflow-hidden"
-    style={classId ? `background: url('/images/wow/character_bg_${classId}.webp') center center / 150% no-repeat; background-color: #000;` : 'background-color: #000;'}
->
-    <div class="absolute inset-0 z-0 pointer-events-none" style="background: radial-gradient(ellipse at center, transparent 20%, rgba(0,0,0,0.55) 60%, rgba(0,0,0,0.9) 100%);"></div>
+{#if charData?.equipment}
+	<div
+		class="relative grid h-full grid-cols-1 gap-x-3 gap-y-1 md:gap-y-5 p-4 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)_minmax(0,17rem)] md:p-6"
+	>
+		<div
+			class="relative mb-4 h-[26rem] md:mb-0 md:col-span-3 md:col-start-1 md:row-start-1 md:h-auto md:min-h-[44rem]"
+		>
+			<!-- Drawn first, so the character stands in front of it; it ignores the mouse to keep the slots usable -->
+			{#if companion && edition.features.model3d}
+				<div class="companion pointer-events-none absolute hidden md:block">
+					<CharacterModel
+						npcDisplayId={companion.displayId}
+						bind:ready={companionReady}
+						bind:animations={companionAnimations}
+						animation={companionAnimation}
+						startTurn={START_TURN}
+					/>
+					{#if companionReady && !companion.guessed}
+						<p
+							class="companion-label absolute inset-x-0 bottom-0 mb-0 text-center text-xs leading-tight"
+							transition:fade={{ duration: 400 }}
+						>
+							<span class="block font-semibold text-white"
+								>{companion.name ?? companion.creature}</span
+							>
+							{#if companion.name && companion.name !== companion.creature}
+								<span class="text-orb-muted">{companion.creature}</span>
+							{/if}
+						</p>
+					{/if}
+				</div>
+			{/if}
+			<!-- On wide screens the model reaches under the info panel, staying centred over the gear -->
+			<div class="model-reach absolute inset-0" class:pointer-events-none={panel}>
+				<CharacterModel
+					bind:this={model}
+					bind:ready
+					bind:animations
+					{animation}
+					{paused}
+					realm={edition.features.model3d ? charData.meta?.realm : undefined}
+					name={edition.features.model3d ? charData.meta?.name : undefined}
+					fallbackUrl={charData.media?.assets?.find((a: WowMediaAsset) => a.key === 'main-raw')
+						?.value}
+				/>
+			</div>
 
-    <div class="relative h-full p-6">
-        {#if charData?.equipment}
-            <div class="relative flex h-full items-stretch justify-center gap-4 mx-auto max-w-[920px]">
+			{#if ready && !panel}
+				<div
+					class="controls pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-1.5 px-2"
+					transition:fade={{ duration: 200 }}
+				>
+					{#if showControls}
+						<div
+							id="model-controls"
+							class="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded border border-border-faint/50 bg-black/60 p-1.5 backdrop-blur-sm"
+							transition:fade={{ duration: 150 }}
+						>
+							<button
+								type="button"
+								class="btn-ghost btn-sm"
+								title="Turn left"
+								aria-label="Turn left"
+								onclick={() => model?.turn(-TURN)}>⟲</button
+							>
+							<label class="sr-only" for="pose-select">Pose</label>
+							<select
+								id="pose-select"
+								class="field-input w-40 py-1 text-xs"
+								value={animation}
+								onchange={(e) => pick(e.currentTarget.value)}
+							>
+								<optgroup label="Poses">
+									{#each poses as pose (pose.label)}
+										<option value={pose.animation}>{pose.label}</option>
+									{/each}
+								</optgroup>
+								<optgroup label="All animations">
+									{#each otherAnimations as name (name)}
+										<option value={name}>{name.replace(/([a-z])([A-Z0-9])/g, '$1 $2')}</option>
+									{/each}
+								</optgroup>
+							</select>
+							<button
+								type="button"
+								class="btn-ghost btn-sm"
+								title="Turn right"
+								aria-label="Turn right"
+								onclick={() => model?.turn(TURN)}>⟳</button
+							>
+							<button
+								type="button"
+								class="btn-ghost btn-sm w-16"
+								aria-pressed={paused}
+								onclick={() => (paused = !paused)}>{paused ? 'Play' : 'Pause'}</button
+							>
+							<button type="button" class="btn-ghost btn-sm" onclick={reset}>Reset</button>
+						</div>
+					{/if}
+					<button
+						type="button"
+						class="btn-link pointer-events-auto text-xs uppercase tracking-wider text-orb-subtle hover:text-orb-highlight"
+						aria-expanded={showControls}
+						aria-controls="model-controls"
+						onclick={() => (showControls = !showControls)}
+						>{showControls ? 'Hide animation controls' : 'Animation controls'}</button
+					>
+				</div>
+			{/if}
+		</div>
 
-                <!-- Left slots -->
-                <div class="absolute left-6 top-6 z-20 flex w-[240px] flex-col gap-1 shrink-0">
-                    {#each [...leftSlots] as slotType (slotType)}
-                        {@const item = slotMap[slotType]}
-                        {@const wh = item ? wowheadAttrs(item) : null}
-                        <div
-                            class="flex min-h-[44px] items-center gap-2"
-                            title={item ? itemTitle(item) : slotType.replace(/_/g,' ')}
-                        >
-                            <div class="relative z-20 shrink-0 group">
-                                {#if item?.iconUrl && wh}
-                                    <a href={wh.href} data-wowhead={wh.dataWowhead} target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
-                                        <img
-                                            src={item.iconUrl}
-                                            alt={item.name}
-                                            class="h-11 w-11 rounded-sm border border-black/60 object-cover"
-                                            style="outline: 1px solid {wowQualityColor(item.quality?.type)}; box-shadow: 0 0 4px {wowQualityColor(item.quality?.type)}44;"
-                                            onerror={(e) => { (e.target as HTMLImageElement).style.display='none'; }}
-                                        />
-                                    </a>
-                                {:else}
-                                    <div class="flex h-11 w-11 items-center justify-center rounded-sm border border-border-faint/20 bg-black/30">
-                                        <span class="px-0.5 text-center text-[8px] uppercase leading-tight text-orb-highlight/20">
-                                            {slotType.replace(/_\d/,'').replace(/_/g,' ')}
-                                        </span>
-                                    </div>
-                                {/if}
-                            </div>
+		<!-- The columns sit over the model, so only the slots themselves take the mouse -->
+		<div
+			class="slots pointer-events-none z-10 flex flex-col gap-1 md:col-start-1 md:row-start-1"
+			class:hidden-slots={panel}
+		>
+			{#each leftSlots as slotType (slotType)}
+				<CharacterSlot {slotType} item={slotMap[slotType]} {equipped} {edition} />
+			{/each}
+		</div>
 
-                            {#if item && wh}
-                                {@const enchant = itemEnchant(item)}
-                                {@const gems = itemGems(item)}
-                                <div class="min-w-0 flex-1">
-                                    <a
-                                        href={wh.href}
-                                        data-wowhead={wh.dataWowhead}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="mb-0 block truncate text-[11px] font-medium"
-                                        style={`text-decoration:none;color: ${wowQualityColor(item.quality?.type)}; text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);`}
-                                    >
-                                        {item.name}
-                                    </a>
-                                    {#if gems.length}
-                                        <div class="flex items-center gap-0.5 mt-0.5">
-                                            {#each gems as gem (gem)}
-                                                <img
-                                                    src={gem.iconUrl}
-                                                    alt={gem.name}
-                                                    title="{gem.name}: {gem.displayString}"
-                                                    class="h-3 w-3 rounded-sm"
-                                                    onerror={(e) => { (e.target as HTMLImageElement).style.display='none'; }}
-                                                />
-                                            {/each}
-                                        </div>
-                                    {/if}
-                                    {#if enchant}
-                                        <p
-                                            class="mb-0 truncate text-[9px]"
-                                            style="color: rgba(30,255,0,0.85); text-shadow: 0 1px 2px rgba(0,0,0,0.95);"
-                                            title={enchant.text}
-                                        >
-                                            {enchant.text}
-                                        </p>
-                                    {/if}
-                                    {#if edition.features.itemLevel}
-                                        <p
-                                            class="mb-0 text-[10px]"
-                                            style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
-                                        >
-                                            {item.level?.value ?? '—'}
-                                        </p>
-                                    {/if}
-                                </div>
-                            {:else}
-                                <div class="flex-1"></div>
-                            {/if}
-                        </div>
-                    {/each}
-                </div>
+		<div
+			class="slots pointer-events-none z-10 flex flex-col gap-1 md:col-start-3 md:row-start-1"
+			class:hidden-slots={panel}
+		>
+			{#each rightSlots as slotType (slotType)}
+				<CharacterSlot {slotType} item={slotMap[slotType]} {equipped} {edition} align="right" />
+			{/each}
+		</div>
 
-                <!-- Character model + weapons -->
-                <div class="relative flex-1 z-10" style="min-height: 480px;">
-                    <div class="absolute inset-0 z-10">
-                        <CharacterModel
-                            realm={edition.features.model3d ? charData.meta?.realm : undefined}
-                            name={edition.features.model3d ? charData.meta?.name : undefined}
-                            fallbackUrl={charData.media?.assets?.find((a: WowMediaAsset) => a.key === 'main-raw')?.value}
-                        />
-                    </div>
+		{#if panel}
+			<!-- The blur sits on its own layer: on the panel itself it would trap fixed-position tooltips inside -->
+			<div
+				class="tab-panel-bg absolute inset-3 z-20 rounded border border-border-faint/50 md:inset-6"
+				class:panel-wide={panelWide}
+				transition:fade={{ duration: 250 }}
+			></div>
+			<div
+				class="tab-panel absolute inset-3 z-20 overflow-y-auto rounded md:inset-6"
+				class:panel-wide={panelWide}
+				transition:fade={{ duration: 250 }}
+			>
+				{@render panel()}
+			</div>
+		{/if}
+	</div>
+{:else}
+	<div class="py-8 text-center text-xs text-orb-subtle">Loading gear...</div>
+{/if}
 
-                    <!-- The bar lets drags through to the model; only its contents take clicks -->
-                    <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-20 flex items-start justify-center gap-3 pb-1 [&>div>*]:pointer-events-auto">
-                        <!-- Main hand label -->
-                        <div class="w-[180px] text-right leading-tight">
-                            {#if slotMap['MAIN_HAND']}
-                                {@const wh = wowheadAttrs(slotMap['MAIN_HAND'])}
-                                {@const enchant = itemEnchant(slotMap['MAIN_HAND'])}
-                                <a
-                                    href={wh.href}
-                                    data-wowhead={wh.dataWowhead}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    class="mb-0 block truncate text-[11px] font-medium"
-                                    style={`text-decoration:none;color: ${wowQualityColor(slotMap['MAIN_HAND']?.quality?.type)}; text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);`}
-                                >
-                                    {slotMap['MAIN_HAND']?.name}
-                                </a>
-                                {#if enchant}
-                                    <a
-                                        href="https://www.wowhead.com/{edition.wowheadPath}spell={enchant.id}"
-                                        data-wowhead="spell={enchant.id}{edition.wowheadPath ? `&domain=${edition.id}` : ''}"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="mb-0 block truncate text-[9px]"
-                                        style="text-decoration:none; color: rgba(30,255,0,0.85); text-shadow: 0 1px 2px rgba(0,0,0,0.95);"
-                                        title={enchant.text}
-                                    >
-                                        {enchant.text}
-                                    </a>
-                                {/if}
-                                {#if edition.features.itemLevel}
-                                    <p
-                                        class="mb-0 text-[10px]"
-                                        style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
-                                    >
-                                        {slotMap['MAIN_HAND']?.level?.value ?? '—'}
-                                    </p>
-                                {/if}
-                            {/if}
-                        </div>
+<style>
+	@media (min-width: 48rem) {
+		.model-reach {
+			top: -1.5rem;
+			bottom: -1.5rem;
+		}
+	}
 
-                        <!-- Weapon icons -->
-                        <div class="flex shrink-0 justify-center gap-2">
-                            {#each weaponSlots as slotType (slotType)}
-                                {@const item = slotMap[slotType]}
-                                {@const wh = item ? wowheadAttrs(item) : null}
-                                <div class="relative" title={item ? itemTitle(item) : slotType.replace(/_/g,' ')}>
-                                    {#if item?.iconUrl && wh}
-                                        <a href={wh.href} data-wowhead={wh.dataWowhead} target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
-                                            <img
-                                                src={item.iconUrl}
-                                                alt={item.name}
-                                                class="h-12 w-12 rounded-sm border border-black/60 object-cover"
-                                                style="outline: 1px solid {wowQualityColor(item.quality?.type)}; box-shadow: 0 0 4px {wowQualityColor(item.quality?.type)}44;"
-                                                onerror={(e) => { (e.target as HTMLImageElement).style.display='none'; }}
-                                            />
-                                        </a>
-                                    {:else}
-                                        <div class="flex h-12 w-12 items-center justify-center rounded-sm border border-border-faint/20 bg-black/30">
-                                            <span class="px-0.5 text-center text-[8px] uppercase leading-tight text-orb-highlight/20">
-                                                {slotType.replace(/_/g,' ')}
-                                            </span>
-                                        </div>
-                                    {/if}
-                                </div>
-                            {/each}
-                        </div>
+	@media (min-width: 64rem) {
+		.model-reach {
+			left: calc(-1 * (var(--aside-w, 0px) + 1.5rem));
+			right: calc(-1 * (var(--aside-w, 0px) + 1.5rem));
+		}
+	}
 
-                        <!-- Off hand label -->
-                        <div class="w-[180px] text-left leading-tight items-start">
-                            {#if slotMap['OFF_HAND']}
-                                {@const wh = wowheadAttrs(slotMap['OFF_HAND'])}
-                                {@const enchant = itemEnchant(slotMap['OFF_HAND'])}
-                                <a
-                                    href={wh.href}
-                                    data-wowhead={wh.dataWowhead}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    class="mb-0 block truncate text-[11px] font-medium"
-                                    style={`text-decoration:none;color: ${wowQualityColor(slotMap['OFF_HAND']?.quality?.type)}; text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);`}
-                                >
-                                    {slotMap['OFF_HAND']?.name}
-                                </a>
-                                {#if enchant}
-                                    <a
-                                        href="https://www.wowhead.com/{edition.wowheadPath}spell={enchant.id}"
-                                        data-wowhead="spell={enchant.id}{edition.wowheadPath ? `&domain=${edition.id}` : ''}"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="mb-0 block truncate text-[9px]"
-                                        style="text-decoration:none; color: rgba(30,255,0,0.85); text-shadow: 0 1px 2px rgba(0,0,0,0.95);"
-                                        title={enchant.text}
-                                    >
-                                        {enchant.text}
-                                    </a>
-                                {/if}
-                                {#if edition.features.itemLevel}
-                                    <p
-                                        class="mb-0 text-[10px]"
-                                        style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
-                                    >
-                                        {slotMap['OFF_HAND']?.level?.value ?? '—'}
-                                    </p>
-                                {/if}
-                            {/if}
-                        </div>
-                    </div>
-                </div>
+	/* Behind the character and off to its right, standing a little further back on the ground */
+	.companion {
+		left: calc(50% + 4rem);
+		bottom: 4%;
+		width: min(30rem, 50%);
+		height: 65%;
+	}
 
-                <!-- Right slots -->
-                <div class="absolute right-6 top-6 z-20 flex w-[240px] flex-col gap-1 shrink-0">
-                    {#each [...rightSlots] as slotType (slotType)}
-                        {@const item = slotMap[slotType]}
-                        {@const wh = item ? wowheadAttrs(item) : null}
-                        <div
-                            class="flex min-h-[44px] items-center gap-2"
-                            title={item ? itemTitle(item) : slotType.replace(/_/g,' ')}
-                        >
-                            {#if item && wh}
-                                {@const enchant = itemEnchant(item)}
-                                {@const gems = itemGems(item)}
-                                
-                                <div class="relative z-20 min-w-0 flex-1 text-right leading-tight">
-                                    <a
-                                        href={wh.href}
-                                        data-wowhead={wh.dataWowhead}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="mb-0 block truncate text-[11px] font-medium"
-                                        style={`text-decoration:none;color: ${wowQualityColor(item.quality?.type)}; text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);`}
-                                    >
-                                        {item.name}
-                                    </a>
-                                    {#if gems.length}
-                                        <div class="flex items-center justify-end gap-0.5 mt-0.5">
-                                            {#each gems as gem (gem)}
-                                                <img
-                                                    src={gem.iconUrl}
-                                                    alt={gem.name}
-                                                    title="{gem.name}: {gem.displayString}"
-                                                    class="h-3 w-3 rounded-sm"
-                                                    onerror={(e) => { (e.target as HTMLImageElement).style.display='none'; }}
-                                                />
-                                            {/each}
-                                        </div>
-                                    {/if}
-                                    {#if enchant}
-                                        <p
-                                            class="mb-0 truncate text-[9px]"
-                                            style="color: rgba(30,255,0,0.85); text-shadow: 0 1px 2px rgba(0,0,0,0.95);"
-                                            title={enchant.text}
-                                        >
-                                            {enchant.text}
-                                        </p>
-                                    {/if}
-                                    {#if edition.features.itemLevel}
-                                        <p
-                                            class="mb-0 text-[10px]"
-                                            style="color: rgba(255,255,255,0.78); text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9);"
-                                        >
-                                            {item.level?.value ?? '—'}
-                                        </p>
-                                    {/if}
-                                </div>
-                            {:else}
-                                <div class="flex-1"></div>
-                            {/if}
+	.companion-label {
+		text-shadow:
+			0 1px 3px #000,
+			0 0 10px #000;
+	}
 
-                            <div class="relative z-20 shrink-0 group">
-                                {#if item?.iconUrl && wh}
-                                    <a href={wh.href} data-wowhead={wh.dataWowhead} target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
-                                        <img
-                                            src={item.iconUrl}
-                                            alt={item.name}
-                                            class="h-11 w-11 rounded-sm border border-black/60 object-cover"
-                                            style="outline: 1px solid {wowQualityColor(item.quality?.type)}; box-shadow: 0 0 4px {wowQualityColor(item.quality?.type)}44;"
-                                            onerror={(e) => { (e.target as HTMLImageElement).style.display='none'; }}
-                                        />
-                                    </a>
-                                {:else}
-                                    <div class="flex h-11 w-11 items-center justify-center rounded-sm border border-border-faint/20 bg-black/30">
-                                        <span class="px-0.5 text-center text-[8px] uppercase leading-tight text-orb-highlight/20">
-                                            {slotType.replace(/_\d/,'').replace(/_/g,' ')}
-                                        </span>
-                                    </div>
-                                {/if}
-                            </div>
-                        </div>
-                    {/each}
-                </div>
+	.slots {
+		transition: opacity 250ms ease;
+	}
 
-            </div>
-        {:else}
-            <div class="py-8 text-center text-xs text-orb-highlight/30">Loading gear...</div>
-        {/if}
-    </div>
-</div>
+	.slots.hidden-slots {
+		opacity: 0;
+		visibility: hidden;
+		transition:
+			opacity 250ms ease,
+			visibility 0s 250ms;
+	}
+
+	@media (min-width: 64rem) {
+		.panel-wide {
+			right: calc(1.5rem - var(--aside-w, 0px));
+		}
+	}
+
+	.tab-panel {
+		container-type: size;
+	}
+
+	.tab-panel-bg {
+		background: color-mix(in srgb, var(--orb-bg-deep) 78%, transparent);
+		backdrop-filter: blur(3px);
+		box-shadow:
+			0 0 0 1px rgba(0, 0, 0, 0.6),
+			0 0 24px 10px rgba(0, 0, 0, 0.85),
+			0 0 60px 24px rgba(0, 0, 0, 0.6);
+	}
+</style>

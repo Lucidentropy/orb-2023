@@ -225,9 +225,65 @@ export interface WowSlotItem {
     name?: string;
     iconUrl?: string | null;
     slot?: { type: string; name: string };
+    inventory_type?: { type: string };
     enchantments?: WowItemEnchantment[];
     sockets?: WowItemSocket[];
     bonus_list?: number[];
+}
+
+export interface WowRatingStat {
+    rating_bonus?: number;
+    rating_normalized?: number;
+    value?: number;
+}
+
+export interface WowBaseStat {
+    base?: number;
+    effective?: number;
+}
+
+/** The character statistics endpoint, trimmed to what the character panel shows. */
+export interface WowStatistics {
+    health?: number;
+    power?: number;
+    power_type?: { name?: string };
+    strength?: WowBaseStat;
+    agility?: WowBaseStat;
+    intellect?: WowBaseStat;
+    stamina?: WowBaseStat;
+    armor?: WowBaseStat;
+    melee_crit?: WowRatingStat;
+    ranged_crit?: WowRatingStat;
+    spell_crit?: WowRatingStat;
+    melee_haste?: WowRatingStat;
+    ranged_haste?: WowRatingStat;
+    spell_haste?: WowRatingStat;
+    mastery?: WowRatingStat;
+    versatility?: number;
+    versatility_damage_done_bonus?: number;
+    lifesteal?: WowRatingStat;
+    avoidance?: WowRatingStat;
+    speed?: WowRatingStat;
+}
+
+export interface WowHunterPetsResponse {
+    hunter_pets?: {
+        name?: string;
+        is_active?: boolean;
+        is_summoned?: boolean;
+        creature?: { name?: string };
+        creature_display?: { id: number };
+    }[];
+}
+
+/** A pet shown beside the character: a hunter's summoned pet, or the demon a warlock's spec uses. */
+export interface WowCompanion {
+    /** The name the player gave it, for hunter pets. */
+    name: string | null;
+    creature: string;
+    displayId: number;
+    /** Picked from the spec rather than read from the character. */
+    guessed: boolean;
 }
 
 export interface WowCharacterData {
@@ -238,6 +294,10 @@ export interface WowCharacterData {
     };
     profile?: WowCharacter;
     media?: WowMediaResponse;
+    statistics?: WowStatistics | null;
+    /** The hero talent tree in the active loadout, such as Mountain Thane. */
+    heroSpec?: string | null;
+    companion?: WowCompanion | null;
     collections?: {
         mounts?: { total: number };
         pets?: { total: number };
@@ -260,7 +320,11 @@ export interface WowAchievementsResponse {
         id: number;
         achievement?: { id: number; name: string };
         completed_timestamp?: number;
-        criteria?: { amount?: number; is_completed?: boolean };
+        criteria?: {
+            amount?: number;
+            is_completed?: boolean;
+            child_criteria?: WowOwnCriterion[];
+        };
     }[];
     category_progress?: {
         category?: { id: number; name: string };
@@ -329,6 +393,34 @@ export interface WowAchievementEntry {
     completedAt: number | null;
     /** Progress toward the goal on an unearned achievement that counts something. */
     progress: { amount: number; goal: number } | null;
+    /** Criteria the character has done, so the Wowhead tooltip can tick them off. */
+    criteriaDone?: number[];
+    /** Neighbours in a series of the same achievement, such as 350 then 400 decor. */
+    next?: number | null;
+    previous?: number | null;
+    reward?: WowAchievementReward | null;
+    /** What the game lists under the achievement, when there is more than one thing to do. */
+    criteria?: WowAchievementCriterion[];
+}
+
+export interface WowOwnCriterion {
+    id: number;
+    amount?: number;
+    is_completed?: boolean;
+    child_criteria?: WowOwnCriterion[];
+}
+
+export interface WowAchievementCriterion {
+    id: number;
+    name: string;
+    /** Set when the criterion is itself an achievement. */
+    achievementId: number | null;
+}
+
+export interface WowAchievementReward {
+    /** Blizzard's wording, such as "Reward: Pureheart Courser Mount". */
+    text: string;
+    itemId: number | null;
 }
 
 export interface WowAchievementSummary {
@@ -344,6 +436,7 @@ export interface WowAchievementSummary {
         points: number;
         icon: string | null;
         completedAt: number;
+        reward?: WowAchievementReward | null;
     }[];
 }
 
@@ -358,6 +451,14 @@ export interface WowInstanceDifficulty {
 export interface WowInstanceProgress {
     id: number;
     name: string;
+    /** Wide banner image from the adventure guide. */
+    tile?: string | null;
+    /** The adventure guide's blurb about the place. */
+    description?: string | null;
+    /** Every boss in the instance, in the adventure guide's order. */
+    bosses?: { id: number; name: string }[];
+    /** Every difficulty the instance comes in, as Blizzard difficulty types. */
+    modes?: string[];
     /** Difficulties with at least one kill, easiest first. */
     difficulties: WowInstanceDifficulty[];
     /** Highest Mythic+ key completed this season. */
@@ -378,4 +479,44 @@ export interface WowProgressData {
     achievements: WowAchievementSummary | null;
     expansions: WowExpansionProgress[];
     mythicRating: { rating: number; color: string | null } | null;
+}
+
+export interface WowTalentChoice {
+    talentId: number;
+    spellId: number;
+    name: string;
+    icon: string | null;
+}
+
+export interface WowTalentNode {
+    id: number;
+    /** Position in the tree's own units, measured from its top left node. */
+    x: number;
+    y: number;
+    type: 'ACTIVE' | 'PASSIVE' | 'CHOICE';
+    maxRank: number;
+    /** Nodes that lead into this one. */
+    parents: number[];
+    /** One entry, or two for a choice node. */
+    choices: WowTalentChoice[];
+    rank: number;
+    /** The talent picked on a choice node. */
+    chosen: number | null;
+}
+
+export interface WowTalentTree {
+    name: string;
+    nodes: WowTalentNode[];
+    width: number;
+    height: number;
+    spent: number;
+}
+
+export interface WowTalentData {
+    className: string;
+    specName: string;
+    loadoutCode: string | null;
+    classTree: WowTalentTree;
+    specTree: WowTalentTree;
+    heroTree: WowTalentTree | null;
 }
