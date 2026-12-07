@@ -13,6 +13,7 @@ import {
 import { editionForRealm, isForeverRealm } from '$lib/wow/characters';
 import { wowClassColor } from '$lib/wow/format';
 import { HUNTER_CLASS_ID, WARLOCK_CLASS_ID, WARLOCK_DEMONS } from '$lib/data/wow/companions';
+import { MASTERY_FALLBACKS, MASTERY_SPELLS } from '$lib/data/wow/statPriorities';
 import type {
 	WowCharacter,
 	WowCollectionResponse,
@@ -20,12 +21,15 @@ import type {
 	WowEquipmentItem,
 	WowEquipmentResponse,
 	WowHunterPetsResponse,
+	WowItemLook,
 	WowMediaResponse,
 	WowSpecializationsResponse,
+	WowSpecMastery,
 	WowStatistics
 } from '$lib/types/wow';
 
 const ITEM_MEDIA_TTL = 30 * 24 * 60 * 60 * 1000;
+const MASTERY_TTL = 7 * 24 * 60 * 60 * 1000;
 
 // A slow Battle.net shouldn't hold up the page; it just gets the guild's default tags.
 const EMBED_TIMEOUT = 4000;
@@ -76,6 +80,56 @@ function activeSpec(response: WowSpecializationsResponse | null) {
 	const [top] = [...(group?.specializations ?? [])].sort((a, b) => points(b) - points(a));
 	const name = top?.specialization_name ?? top?.specialization?.name;
 	return name ? { name } : undefined;
+}
+
+/** The icon and quality of an item worn as a transmog, for showing it in place of the real one. */
+async function itemLook(
+	id: number,
+	name: string | undefined,
+	accessToken: string
+): Promise<WowItemLook> {
+	const [media, item] = await Promise.all([
+		cachedFetch<WowMediaResponse>(
+			['item-media', region, String(id)],
+			ITEM_MEDIA_TTL,
+			`${apiUrl}/data/wow/media/item/${id}?${apiQuery('static')}`,
+			accessToken
+		).catch(() => null),
+		cachedFetch<{ name?: string; quality?: { type?: string } }>(
+			['item', region, String(id)],
+			ITEM_MEDIA_TTL,
+			`${apiUrl}/data/wow/item/${id}?${apiQuery('static')}`,
+			accessToken
+		).catch(() => null)
+	]);
+	return {
+		id,
+		name: name ?? item?.name ?? 'Unknown item',
+		quality: item?.quality?.type ?? null,
+		iconUrl: media?.assets?.find((a) => a.key === 'icon')?.value ?? null
+	};
+}
+
+/** The spec's mastery name and description, fetched once a week since it only changes with a patch. */
+async function getSpecMastery(
+	specId: number | undefined,
+	accessToken: string
+): Promise<WowSpecMastery | null> {
+	const spellId = specId ? MASTERY_SPELLS[specId] : undefined;
+	if (!spellId) return null;
+	const spell = await cachedFetch<{ name?: string; description?: string }>(
+		['static', region, 'spell', String(spellId)],
+		MASTERY_TTL,
+		`${apiUrl}/data/wow/spell/${spellId}?${apiQuery('static')}`,
+		accessToken
+	).catch(() => null);
+	const fallback = MASTERY_FALLBACKS[spellId];
+	const name = spell?.name ?? fallback?.name;
+	if (!name) return null;
+	return {
+		name: name.replace(/^Mastery:\s*/, ''),
+		description: spell?.description ?? fallback?.description ?? null
+	};
 }
 
 /** The pet to show beside a hunter or warlock: the hunter's summoned pet, or the warlock spec's demon. */
@@ -178,6 +232,9 @@ export async function getCharacterDetails(realm: string, name: string, bust = fa
 				)
 			: null;
 
+	const mastery =
+		edition.id === 'retail' ? await getSpecMastery(profile.active_spec?.id, accessToken) : null;
+
 	// Item ids differ between editions, so Forever's icons are cached apart.
 	const itemKey =
 		edition.id === 'forever' ? ['item-media', region, 'forever'] : ['item-media', region];
@@ -197,7 +254,12 @@ export async function getCharacterDetails(realm: string, name: string, bust = fa
 			).catch(() => null);
 
 			const iconUrl = itemMedia?.assets?.find((a) => a.key === 'icon')?.value ?? null;
-			return { ...item, iconUrl };
+			const mog = item.transmog?.item;
+			const look =
+				edition.id === 'retail' && mog?.id && mog.id !== itemId
+					? await itemLook(mog.id, mog.name, accessToken)
+					: null;
+			return { ...item, iconUrl, look };
 		},
 		10
 	);
@@ -214,6 +276,7 @@ export async function getCharacterDetails(realm: string, name: string, bust = fa
 		equipment: { slots: enrichedSlots, slotMap, slotOrder: SLOT_ORDER },
 		statistics,
 		heroSpec: activeHeroTree(specializations),
+		mastery,
 		companion,
 		collections: {
 			mounts: { total: mounts?.mounts?.length ?? 0 },

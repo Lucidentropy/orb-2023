@@ -5,6 +5,10 @@ import { region, locale, TTL, cachedFetch, charBaseUrl, profileNs } from './bliz
 
 const STATIC_TTL = 30 * 24 * 60 * 60 * 1000;
 
+// Guild, Renowned and Illustrious Guild Tabards. The game paints the guild's emblem on these,
+// which the viewer can't, so they'd show as a blank white tabard; the model goes without instead.
+const GUILD_TABARDS = new Set([5976, 69209, 69210]);
+
 // Blizzard inventory type -> viewer slot. Jewelry and trinkets have no model.
 const INVENTORY_SLOT: Record<string, number> = {
     HEAD: 1, SHOULDER: 3, BODY: 4, CHEST: 5, WAIST: 6, LEGS: 7, FEET: 8, WRIST: 9, HAND: 10,
@@ -95,9 +99,37 @@ async function resolveItem(
         STATIC_TTL,
         `${base}/item-appearance/${appearanceId}?${ns}`,
         accessToken
-    );
+    ).catch(() => null);
 
-    return appearance.item_display_info_id ? [slot, appearance.item_display_info_id] : null;
+    // Blizzard has no entry for some newer appearances; the game's own table still does.
+    const displayId =
+        appearance?.item_display_info_id ??
+        (await displayIdFromWago(appearanceId).catch((e: Error) => {
+            console.warn(`[wowModel] appearance ${appearanceId}: ${e.message}`);
+            return null;
+        }));
+
+    return displayId ? [slot, displayId] : null;
+}
+
+/** An appearance's display id from the ItemAppearance table on wago.tools. */
+async function displayIdFromWago(appearanceId: number): Promise<number | null> {
+    const key = ['item-appearance-display', String(appearanceId)];
+    const entry = await wowCacheEntry<{ displayId: number | null }>(key);
+    if (entry && Date.now() - entry.fetchedAt.getTime() <= STATIC_TTL) return entry.data.displayId;
+
+    const res = await fetch(
+        `https://wago.tools/db2/ItemAppearance/csv?filter%5BID%5D=exact%3A${appearanceId}`,
+        { signal: AbortSignal.timeout(8000) }
+    );
+    if (!res.ok) throw new Error(`wago.tools error: ${res.status}`);
+
+    const [header, row] = (await res.text()).trim().split(/\r?\n/).map((l) => l.split(','));
+    const col = header.indexOf('ItemDisplayInfoID');
+    if (col < 0) throw new Error('Unexpected wago.tools response');
+    const displayId = row ? Number(row[col]) || null : null;
+    await wowCacheSet(key, { displayId }, STATIC_TTL);
+    return displayId;
 }
 
 /** `bust` refetches the character's appearance; the item lookups stay cached. */
@@ -117,7 +149,7 @@ export async function getModelData(
 
     // The appearance summary already reports the transmogged item where there is one.
     const items = await Promise.all(
-        (summary.items ?? []).map((i) =>
+        (summary.items ?? []).filter((i) => !GUILD_TABARDS.has(i.id)).map((i) =>
             resolveItem(i.id, i.item_appearance_modifier_id ?? 0, i.slot.type, accessToken)
                 // One unknown item shouldn't cost the whole model.
                 .catch(() => null)

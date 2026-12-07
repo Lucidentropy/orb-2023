@@ -17,6 +17,13 @@ const SLOTS: WowDifficultySlot[] = [
 	{ label: 'M', name: 'Mythic', types: ['MYTHIC'] }
 ];
 
+/** Stands in for Normal on raids that now only run at that difficulty through Timewalking. */
+export const TIMEWALKING: WowDifficultySlot = {
+	label: 'TW',
+	name: 'Timewalking',
+	types: ['NORMAL']
+};
+
 /** The difficulty slots that apply to a set of Blizzard difficulty types, easiest first. */
 export function difficultySlots(modes: string[]): WowDifficultySlot[] {
 	return SLOTS.filter((slot) => slot.types.some((t) => modes.includes(t)));

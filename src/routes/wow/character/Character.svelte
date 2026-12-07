@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { isAdmin } from '$lib/admin';
+	import { max_level } from '$lib/data/wow/editions';
 	import { findAlts, findMain } from '$lib/wow/alts';
 	import { armoryUrl, editionForRealm, formatRealmSlug, realmSuffix } from '$lib/wow/characters';
 	import { wowClassName, wowRaceName, wowClassColor, wowRankName, wowRankIcon } from '$lib/wow/format';
@@ -14,9 +15,10 @@
 	import CharacterModel from './Character.model.svelte';
 	import CharacterProgress from './Character.progress.svelte';
 	import CharacterSheet from './Character.sheet.svelte';
+	import CharacterBars from './Character.bars.svelte';
 	import CharacterTalents from './Character.talents.svelte';
 
-	type CharacterTab = 'gear' | 'talents' | 'achievements' | 'progress' | 'alts' | 'cache';
+	type CharacterTab = 'gear' | 'talents' | 'achievements' | 'dungeons' | 'alts' | 'cache';
 
 	const SPIRIT_HEALER_DISPLAY_ID = 5233;
 
@@ -42,7 +44,7 @@
 
 	// These tabs take the whole viewer on wide screens, with the info panel out of the way.
 	const wideTab = $derived(
-		activeTab === 'talents' || activeTab === 'progress' || activeTab === 'achievements'
+		activeTab === 'talents' || activeTab === 'dungeons' || activeTab === 'achievements'
 	);
 
 	const tabs = $derived<{ id: CharacterTab; label: string; count?: () => number }[]>([
@@ -51,7 +53,7 @@
 			? [
 					{ id: 'talents' as const, label: 'Talents' },
 					{ id: 'achievements' as const, label: 'Achievements' },
-					{ id: 'progress' as const, label: 'Progress' }
+					{ id: 'dungeons' as const, label: 'Dungeons & Raids' }
 				]
 			: []),
 		...(features.altDetection
@@ -63,7 +65,7 @@
 	function startingTab(): CharacterTab {
 		if (initialTab === 'alts' && !features.altDetection) return 'gear';
 		if (initialTab === 'cache' && !admin) return 'gear';
-		if (['talents', 'achievements', 'progress'].includes(initialTab) && !features.progress) return 'gear';
+		if (['talents', 'achievements', 'dungeons'].includes(initialTab) && !features.progress) return 'gear';
 		return initialTab;
 	}
 
@@ -147,7 +149,7 @@
 		void progressRetry;
 		const realm = member?.character?.realm?.slug;
 		const name = member?.character?.name?.toLowerCase();
-		if (!realm || !name || (activeTab !== 'achievements' && activeTab !== 'progress')) return;
+		if (!realm || !name || (activeTab !== 'achievements' && activeTab !== 'dungeons')) return;
 
 		const key = `${realm}/${name}`;
 		if (untrack(() => progressKey) === key && !untrack(() => progressError)) return;
@@ -180,7 +182,23 @@
 		return () => ctrl.abort();
 	});
 
-	const mountCount = $derived(member?.mounts ?? null);
+	let loadoutCode = $state<string | null>(null);
+	let copiedLoadout = $state(false);
+
+	async function copyLoadout() {
+		if (!loadoutCode) return;
+		await navigator.clipboard.writeText(loadoutCode);
+		copiedLoadout = true;
+		setTimeout(() => (copiedLoadout = false), 1500);
+	}
+
+	// Below max level the hex shows the character's level, since item level means little while levelling.
+	const showsLevel = $derived(
+		!(features.itemLevel && profile?.equipped_item_level) ||
+			(member?.character?.level ?? 0) < max_level
+	);
+
+	const mountCount = $derived(charData?.collections?.mounts?.total ?? member?.mounts ?? null);
 	const petCount = $derived(member?.pets ?? null);
 	const toyCount = $derived(member?.toys ?? null);
 	const profile = $derived(charData?.profile ?? member?.details ?? null);
@@ -223,7 +241,10 @@
 		{ label: 'Mounts', value: mountCount?.toLocaleString() },
 		{ label: 'Pets', value: petCount?.toLocaleString() },
 		{ label: 'Toys', value: toyCount?.toLocaleString() },
-		...(features.decor ? [{ label: 'Decor', value: decorCount?.toLocaleString() }] : [])
+		...(features.decor ? [{ label: 'Decor', value: decorCount?.toLocaleString() }] : []),
+		...(features.altDetection
+			? [{ label: 'Alts', value: detectedAlts.length.toLocaleString() }]
+			: [])
 	]);
 </script>
 
@@ -321,6 +342,17 @@
 							onclick={() => { activeTab = tab.id; onSelectTab?.(tab.id); }}
 						>{tab.label}{#if tab.count?.()}&nbsp;<span class="text-orb-subtle">({tab.count()})</span>{/if}</button>
 					{/each}
+					{#if activeTab === 'talents' && loadoutCode}
+						<div class="ml-auto flex shrink-0 items-center gap-2 pl-3">
+							<button type="button" class="btn-ghost btn-sm" onclick={copyLoadout}>{copiedLoadout ? 'Copied' : 'Copy loadout code'}</button>
+							<a
+								href="https://www.wowhead.com/talent-calc/blizzard/{loadoutCode}"
+								target="_blank"
+								rel="noopener noreferrer"
+								class="btn-ghost btn-sm no-underline">Wowhead ↗</a
+							>
+						</div>
+					{/if}
 				</div>
 
 				<div class="relative grid flex-1 lg:grid-cols-[minmax(0,1fr)_var(--aside-w)]">
@@ -337,50 +369,61 @@
 								{member?.character?.name ?? '—'}{#if realmSuffix(memberRealm)}<span class="text-lg font-normal text-orb-subtle">{realmSuffix(memberRealm)}</span>{/if}
 							</p>
 							<p class="mb-0 flex flex-wrap items-center gap-x-1.5 text-sm text-orb-highlight">
-								<span>Level {member?.character?.level ?? '—'}</span>
-								<span class="text-orb-subtle">·</span>
-								<span>{wowRaceName(member?.character?.playable_race?.id)}</span>
-							</p>
-							<p class="mb-0 flex flex-wrap items-center gap-x-1.5 text-sm">
-								<img src={`/images/wow/icon_class_${classId}.jpg`} alt="" class="h-4 w-4 rounded-sm" />
-								{#if charData?.heroSpec && features.progress}
-									<button
-										type="button"
-										class="hero-spec btn-row hover:underline"
-										title="View talents"
-										onclick={() => { activeTab = 'talents'; onSelectTab?.('talents'); }}
-									>{charData.heroSpec}</button>
+								{#if features.altDetection}
+									<span>
+										{#if mainOf}
+											Alt of <button type="button" class="btn-row font-medium hover:underline" style="color: {wowClassColor(mainOf.character?.playable_class?.id)};" onclick={() => onSelectMember?.(mainOf)}>{mainOf.character?.name}</button>
+										{:else}
+											Main
+										{/if}
+									</span>
+									<span class="text-orb-subtle">·</span>
 								{/if}
-								<span style="color: {classCol};">
-									{#if profile?.active_spec?.name}{profile.active_spec.name}{/if}
-									{wowClassName(classId)}
-								</span>
+								<span>{wowRaceName(member?.character?.playable_race?.id)}</span>
+								<span class="text-orb-subtle">·</span>
+								<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+								<span class="flex items-center gap-1">{@html wowRankIcon(member?.rank, 14, edition.rankIcons)}{wowRankName(member?.rank, edition.rankNames)}</span>
 							</p>
 						</div>
 
 						<div class="flex items-center gap-4">
-							<div class="ilvl-hex shrink-0">
-								<span class="text-2xl font-bold leading-none text-white tabular-nums">
-									{features.itemLevel && profile?.equipped_item_level ? profile.equipped_item_level : (member?.character?.level ?? '—')}
+							<div class="ilvl-hex shrink-0" title={showsLevel ? 'Level' : 'Item level'}>
+								<span class="flex flex-col items-center leading-none">
+									<span class="hex-number text-2xl font-bold text-white tabular-nums">
+										{showsLevel ? (member?.character?.level ?? '—') : profile?.equipped_item_level}
+									</span>
+									{#if showsLevel}
+										<span class="hex-caption uppercase tracking-wider text-orb-muted">Level</span>
+									{/if}
 								</span>
 							</div>
-							<div class="min-w-0 space-y-1">
-								<p class="field-label mb-0">{features.itemLevel && profile?.equipped_item_level ? 'Item Level' : 'Level'}</p>
-								<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-								<p class="mb-0 flex items-center gap-1.5 text-sm text-orb-highlight">{@html wowRankIcon(member?.rank, 14, edition.rankIcons)}{wowRankName(member?.rank, edition.rankNames)}</p>
-								{#if features.altDetection}
-									<p class="mb-0 text-xs text-orb-muted">
-										{#if mainOf}
-											Alt of <button type="button" class="btn-row font-medium hover:underline" style="color: {wowClassColor(mainOf.character?.playable_class?.id)};" onclick={() => onSelectMember?.(mainOf)}>{mainOf.character?.name}</button>
-										{:else}
-											Main{#if detectedAlts.length}&nbsp;· {detectedAlts.length} alt{detectedAlts.length === 1 ? '' : 's'}{/if}
-										{/if}
-									</p>
-								{/if}
+							<div class="min-w-0 flex-1">
+								<CharacterBars statistics={charData?.statistics} />
 							</div>
 						</div>
 
-						<CharacterSheet statistics={charData?.statistics} />
+						<p class="-mb-2 flex flex-wrap items-center gap-x-1.5 text-sm">
+							<img src={`/images/wow/icon_class_${classId}.jpg`} alt="" class="h-4 w-4 rounded-sm" />
+							{#if charData?.heroSpec && features.progress}
+								<button
+									type="button"
+									class="hero-spec btn-row hover:underline"
+									title="View talents"
+									onclick={() => { activeTab = 'talents'; onSelectTab?.('talents'); }}
+								>{charData.heroSpec}</button>
+							{/if}
+							<span style="color: {classCol};">
+								{#if profile?.active_spec?.name}{profile.active_spec.name}{/if}
+								{wowClassName(classId)}
+							</span>
+						</p>
+
+						<CharacterSheet
+							statistics={charData?.statistics}
+							profile={charData?.profile}
+							heroSpec={charData?.heroSpec}
+							mastery={charData?.mastery}
+						/>
 
 						<dl class="mb-0 flex flex-wrap gap-x-5 gap-y-3 border-t border-border-faint/30 pt-4">
 							{#each stats as stat (stat.label)}
@@ -414,7 +457,7 @@
 			{#snippet tabPanel()}
 				{#key activeTab}
 				<div class="h-full" in:fade={{ duration: 250 }}>
-				{#if activeTab === 'achievements' || activeTab === 'progress'}
+				{#if activeTab === 'achievements' || activeTab === 'dungeons'}
 					{#if progressLoading}
 						<p class="p-5 mb-0 text-xs uppercase tracking-widest text-orb-subtle">Loading...</p>
 					{:else if progressError}
@@ -430,7 +473,7 @@
 						{/if}
 					{/if}
 				{:else if activeTab === 'talents'}
-					<CharacterTalents realm={memberRealm} name={member?.character?.name?.toLowerCase() ?? ''} />
+					<CharacterTalents realm={memberRealm} name={member?.character?.name?.toLowerCase() ?? ''} bind:loadoutCode />
 				{:else if activeTab === 'alts'}
 					<CharacterAlts {detectedAlts} {onSelectMember} />
 				{:else if activeTab === 'cache' && admin}
@@ -518,5 +561,17 @@
 
 	.ilvl-hex > span {
 		position: relative;
+	}
+
+	.hex-number {
+		text-shadow:
+			0 2px 3px rgba(0, 0, 0, 0.9),
+			0 0 8px rgba(0, 0, 0, 0.6);
+	}
+
+	/* A step below text-xs, the smallest size the site uses, as the hex leaves little room */
+	.hex-caption {
+		margin-top: 1px;
+		font-size: 0.625rem;
 	}
 </style>

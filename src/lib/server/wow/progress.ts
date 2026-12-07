@@ -262,7 +262,31 @@ async function getInstances(journal: WowJournalExpansion[], accessToken: string)
 			).catch(() => null),
 		10
 	);
-	return new Map(instances.filter((i): i is JournalInstance => !!i).map((i) => [i.id, i]));
+	const found = instances.filter((i): i is JournalInstance => !!i);
+	await Promise.all(found.map((i) => labelFactionEncounters(i, accessToken)));
+	return new Map(found.map((i) => [i.id, i]));
+}
+
+/**
+ * Some fights have an Alliance and a Horde version under the same name (Icecrown's
+ * gunship battle). Only those get looked up, to add the faction to each name.
+ */
+async function labelFactionEncounters(instance: JournalInstance, accessToken: string) {
+	const encounters = instance.encounters ?? [];
+	const counts = new Map<string, number>();
+	for (const e of encounters) counts.set(e.name, (counts.get(e.name) ?? 0) + 1);
+	const twins = encounters.filter((e) => (counts.get(e.name) ?? 0) > 1);
+	await Promise.all(
+		twins.map(async (e) => {
+			const details = await cachedFetch<{ faction?: { name?: string } }>(
+				['journal', region, 'encounter', String(e.id)],
+				JOURNAL_TTL,
+				`${apiUrl}/data/wow/journal-encounter/${e.id}?${apiQuery('static')}`,
+				accessToken
+			).catch(() => null);
+			if (details?.faction?.name) e.name = `${e.name} (${details.faction.name})`;
+		})
+	);
 }
 
 /** The wide banner image for each instance, as the in-game adventure guide shows. */
@@ -455,14 +479,46 @@ export async function getCategoryAchievements(
 	categoryId: number
 ): Promise<WowAchievementEntry[]> {
 	const accessToken = await getAccessToken();
+	const category = await cachedFetch<{ achievements?: { id: number; name: string }[] }>(
+		['journal', region, 'achievement-category', String(categoryId)],
+		JOURNAL_TTL,
+		`${apiUrl}/data/wow/achievement-category/${categoryId}?${apiQuery('static')}`,
+		accessToken
+	);
+	return characterEntries(realm, name, category.achievements ?? [], accessToken);
+}
+
+const SEARCH_LIMIT = 40;
+
+/** Achievements whose name holds the query, from Blizzard's full list, with the character's progress. */
+export async function searchAchievements(
+	realm: string,
+	name: string,
+	query: string
+): Promise<WowAchievementEntry[]> {
+	const accessToken = await getAccessToken();
+	const index = await cachedFetch<{ achievements?: { id: number; name: string }[] }>(
+		['journal', region, 'achievement-index'],
+		JOURNAL_TTL,
+		`${apiUrl}/data/wow/achievement/index?${apiQuery('static')}`,
+		accessToken
+	);
+	const q = query.toLowerCase();
+	const matches = (index.achievements ?? [])
+		.filter((a) => a.name.toLowerCase().includes(q))
+		.slice(0, SEARCH_LIMIT);
+	return characterEntries(realm, name, matches, accessToken);
+}
+
+/** Turns achievement ids into list entries, with the character's progress on each. */
+async function characterEntries(
+	realm: string,
+	name: string,
+	achievements: { id: number; name: string }[],
+	accessToken: string
+): Promise<WowAchievementEntry[]> {
 	const key = ['char', region, realm, name];
-	const [category, data, profile] = await Promise.all([
-		cachedFetch<{ achievements?: { id: number; name: string }[] }>(
-			['journal', region, 'achievement-category', String(categoryId)],
-			JOURNAL_TTL,
-			`${apiUrl}/data/wow/achievement-category/${categoryId}?${apiQuery('static')}`,
-			accessToken
-		),
+	const [data, profile] = await Promise.all([
 		cachedFetch<WowAchievementsResponse>(
 			[...key, 'achievements'],
 			TTL.achievements,
@@ -475,7 +531,7 @@ export async function getCategoryAchievements(
 	const mine = new Map((data?.achievements ?? []).map((a) => [a.id, a]));
 
 	const entries = await batchedMap(
-		category.achievements ?? [],
+		achievements,
 		async (a) => {
 			const details = await getAchievementDetails(a.id, accessToken);
 			const own = mine.get(a.id);

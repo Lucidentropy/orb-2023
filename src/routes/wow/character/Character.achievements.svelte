@@ -31,7 +31,50 @@
 	let listError = $state('');
 	let filter = $state<Filter>('all');
 	let query = $state('');
+	let results = $state<WowAchievementEntry[]>([]);
+	let searchLoading = $state(false);
+	let searchError = $state('');
 	let expanded = $state<number[]>([]);
+
+	const MIN_QUERY = 3;
+	// Matches the server's cap on search results.
+	const SEARCH_LIMIT = 40;
+	const searching = $derived(query.trim().length >= MIN_QUERY);
+
+	// Searches every achievement by name, waiting for a pause in typing before asking the server.
+	$effect(() => {
+		const q = query.trim();
+		if (q.length < MIN_QUERY) {
+			results = [];
+			searchError = '';
+			return;
+		}
+		const ctrl = new AbortController();
+		const timer = setTimeout(async () => {
+			searchLoading = true;
+			searchError = '';
+			try {
+				const res = await fetch(
+					`/api/wow/character/achievements?realm=${encodeURIComponent(realm)}&name=${encodeURIComponent(name)}&q=${encodeURIComponent(q)}`,
+					{ signal: ctrl.signal }
+				);
+				const data = await res.json();
+				if (!res.ok || data?.error) throw new Error(data?.message || 'Search failed');
+				results = (data as WowAchievementEntry[]).toSorted(
+					(x, y) => Number(!!y.completedAt) - Number(!!x.completedAt)
+				);
+			} catch (err: unknown) {
+				if (err instanceof Error && err.name === 'AbortError') return;
+				searchError = err instanceof Error ? err.message : 'Unknown error';
+			} finally {
+				if (!ctrl.signal.aborted) searchLoading = false;
+			}
+		}, 350);
+		return () => {
+			clearTimeout(timer);
+			ctrl.abort();
+		};
+	});
 	let content = $state<HTMLDivElement>();
 
 	const percent = (earned: number, total: number) =>
@@ -92,15 +135,7 @@
 	}
 
 	const visible = $derived.by(() => {
-		const q = query.trim().toLowerCase();
 		const matches = series
-			.filter(
-				(steps) =>
-					!q ||
-					steps.some(
-						(a) => a.name.toLowerCase().includes(q) || a.description.toLowerCase().includes(q)
-					)
-			)
 			.map((steps) => ({ a: shownStep(steps), steps }))
 			.filter((row): row is { a: WowAchievementEntry; steps: WowAchievementEntry[] } => !!row.a);
 		// Closest to done first, so the to-do list reads as what to go after next.
@@ -117,6 +152,7 @@
 	async function select(category: WowAchievementCategory | null) {
 		const previous = selected?.id;
 		selected = category;
+		query = '';
 		listError = '';
 		listLoading = false;
 		content?.scrollTo({ top: 0 });
@@ -366,6 +402,17 @@
 					true
 				)}
 			</div>
+			<div class="w-full sm:w-56">
+				<label class="sr-only" for="achievement-search">Search all achievements</label>
+				<input
+					id="achievement-search"
+					type="search"
+					class="field-input w-full"
+					placeholder="Search achievements..."
+					maxlength="60"
+					bind:value={query}
+				/>
+			</div>
 		</div>
 
 		<div class="grid grid-cols-1 md:min-h-0 md:flex-1 md:grid-cols-[15rem_minmax(0,1fr)]">
@@ -393,106 +440,139 @@
 			</nav>
 
 			<div class="flex min-w-0 flex-col md:min-h-0">
-				{#if selected}
+				{#if searching}
 					<div
-						class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-faint/40 px-4 py-2.5"
+						class="flex items-center gap-3 border-b border-border-faint/40 px-4 py-2.5 text-xs uppercase tracking-wider"
 					>
-						<p
-							class="mb-0 flex min-w-0 flex-1 basis-full flex-wrap sm:basis-0 items-center gap-1.5 text-xs uppercase tracking-wider"
+						<p class="mb-0 min-w-0 flex-1 truncate">
+							<span class="text-orb-muted">Search ›</span>
+							<span class="text-white">{query.trim()}</span>
+							{#if !searchLoading && !searchError}
+								<span class="normal-case tracking-normal text-orb-subtle tabular-nums"
+									>({results.length}{results.length === SEARCH_LIMIT ? '+' : ''})</span
+								>
+							{/if}
+						</p>
+						<button
+							type="button"
+							class="btn-link uppercase tracking-wider"
+							onclick={() => (query = '')}>Clear</button
 						>
-							<button
-								type="button"
-								class="btn-link uppercase tracking-wider"
-								onclick={() => select(null)}>Overview</button
+					</div>
+					<div class="scroll-panel space-y-2 p-4 md:min-h-0 md:flex-1 md:overflow-y-auto">
+						{#if searchLoading && !results.length}
+							<p class="mb-0 text-xs uppercase tracking-widest text-orb-subtle">Searching...</p>
+						{:else if searchError}
+							<p class="mb-0 text-sm text-danger-muted">{searchError}</p>
+						{:else if results.length}
+							<ul class="list-none space-y-1.5 pl-0" class:opacity-60={searchLoading}>
+								{#each results as achievement (achievement.id)}
+									{@render achievementRow(achievement)}
+								{/each}
+							</ul>
+							{#if results.length === SEARCH_LIMIT}
+								<p class="mb-0 text-xs text-orb-subtle">
+									Showing the first {SEARCH_LIMIT}. Type more of the name to narrow it down.
+								</p>
+							{/if}
+						{:else}
+							<p class="mb-0 text-sm text-orb-muted">No achievement names match.</p>
+						{/if}
+					</div>
+				{:else}
+					{#if selected}
+						<div
+							class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-faint/40 px-4 py-2.5"
+						>
+							<p
+								class="mb-0 flex min-w-0 flex-1 basis-full flex-wrap sm:basis-0 items-center gap-1.5 text-xs uppercase tracking-wider"
 							>
-							{#if parentOf}
-								<span class="text-orb-subtle" aria-hidden="true">›</span>
 								<button
 									type="button"
 									class="btn-link uppercase tracking-wider"
-									onclick={() => select(parentOf)}>{parentOf.name}</button
+									onclick={() => select(null)}>Overview</button
 								>
-							{/if}
-							<span class="text-orb-subtle" aria-hidden="true">›</span>
-							<span class="truncate text-white">{selected.name}</span>
-							<span class="normal-case tracking-normal text-orb-subtle tabular-nums"
-								>({count(selected)})</span
-							>
-						</p>
-						{#if lists[selected.id]?.length}
-							<div class="flex items-center gap-1.5">
-								{#each FILTERS as f (f.id)}
+								{#if parentOf}
+									<span class="text-orb-subtle" aria-hidden="true">›</span>
 									<button
 										type="button"
-										class="btn-filter text-xs"
-										aria-pressed={filter === f.id}
-										onclick={() => (filter = f.id)}>{f.label}</button
+										class="btn-link uppercase tracking-wider"
+										onclick={() => select(parentOf)}>{parentOf.name}</button
 									>
-								{/each}
+								{/if}
+								<span class="text-orb-subtle" aria-hidden="true">›</span>
+								<span class="truncate text-white">{selected.name}</span>
+								<span class="normal-case tracking-normal text-orb-subtle tabular-nums"
+									>({count(selected)})</span
+								>
+							</p>
+							{#if lists[selected.id]?.length}
+								<div class="flex items-center gap-1.5">
+									{#each FILTERS as f (f.id)}
+										<button
+											type="button"
+											class="btn-filter text-xs"
+											aria-pressed={filter === f.id}
+											onclick={() => (filter = f.id)}>{f.label}</button
+										>
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{/if}
+
+					<div
+						bind:this={content}
+						class="scroll-panel space-y-5 p-4 md:min-h-0 md:flex-1 {selected
+							? 'md:overflow-y-auto'
+							: 'md:flex md:flex-col md:overflow-hidden'}"
+					>
+						{#if !selected}
+							<!-- Recent achievements scroll on their own so the overview below always shows in full -->
+							{#if achievements.recent.length}
+								<div class="space-y-2 md:flex md:min-h-0 md:flex-1 md:flex-col">
+									<p class="subsection-label shrink-0">Recent Achievements</p>
+									<ul
+										class="scroll-panel list-none space-y-1.5 pl-0 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1"
+									>
+										{#each achievements.recent as achievement (achievement.id)}
+											{@render achievementRow(achievement)}
+										{/each}
+									</ul>
+								</div>
+							{/if}
+
+							<div class="shrink-0">
+								{@render categoryCards(achievements.categories)}
 							</div>
-							<label class="sr-only" for="achievement-search">Search achievements</label>
-							<input
-								id="achievement-search"
-								type="search"
-								class="field-input w-44 py-1 text-xs"
-								placeholder="Search..."
-								bind:value={query}
-							/>
+						{:else}
+							{#if selected.children.length}
+								{@render categoryCards(selected.children)}
+							{/if}
+
+							{#if listLoading}
+								<p class="mb-0 text-xs uppercase tracking-widest text-orb-subtle">Loading...</p>
+							{:else if listError}
+								<div class="flex flex-col items-start gap-3">
+									<p class="mb-0 text-sm text-danger-muted">{listError}</p>
+									<button type="button" class="btn-primary text-xs" onclick={() => select(selected)}
+										>Retry</button
+									>
+								</div>
+							{:else if visible.length}
+								<ul class="list-none space-y-1.5 pl-0">
+									{#each visible as row (row.a.id)}
+										{@render achievementRow(row.a, row.steps)}
+									{/each}
+								</ul>
+							{:else if lists[selected.id]?.length}
+								<p class="mb-0 text-sm text-orb-muted">Nothing here matches.</p>
+							{:else if lists[selected.id] && !selected.children.length}
+								<p class="mb-0 text-sm text-orb-muted">No achievements in this category.</p>
+							{/if}
 						{/if}
 					</div>
 				{/if}
-
-				<div
-					bind:this={content}
-					class="scroll-panel space-y-5 p-4 md:min-h-0 md:flex-1 {selected
-						? 'md:overflow-y-auto'
-						: 'md:flex md:flex-col md:overflow-hidden'}"
-				>
-					{#if !selected}
-						<!-- Recent achievements scroll on their own so the overview below always shows in full -->
-						{#if achievements.recent.length}
-							<div class="space-y-2 md:flex md:min-h-0 md:flex-1 md:flex-col">
-								<p class="subsection-label shrink-0">Recent Achievements</p>
-								<ul
-									class="scroll-panel list-none space-y-1.5 pl-0 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1"
-								>
-									{#each achievements.recent as achievement (achievement.id)}
-										{@render achievementRow(achievement)}
-									{/each}
-								</ul>
-							</div>
-						{/if}
-
-						<div class="shrink-0">
-							{@render categoryCards(achievements.categories)}
-						</div>
-					{:else}
-						{#if selected.children.length}
-							{@render categoryCards(selected.children)}
-						{/if}
-
-						{#if listLoading}
-							<p class="mb-0 text-xs uppercase tracking-widest text-orb-subtle">Loading...</p>
-						{:else if listError}
-							<div class="flex flex-col items-start gap-3">
-								<p class="mb-0 text-sm text-danger-muted">{listError}</p>
-								<button type="button" class="btn-primary text-xs" onclick={() => select(selected)}
-									>Retry</button
-								>
-							</div>
-						{:else if visible.length}
-							<ul class="list-none space-y-1.5 pl-0">
-								{#each visible as row (row.a.id)}
-									{@render achievementRow(row.a, row.steps)}
-								{/each}
-							</ul>
-						{:else if lists[selected.id]?.length}
-							<p class="mb-0 text-sm text-orb-muted">Nothing here matches.</p>
-						{:else if lists[selected.id] && !selected.children.length}
-							<p class="mb-0 text-sm text-orb-muted">No achievements in this category.</p>
-						{/if}
-					{/if}
-				</div>
 			</div>
 		</div>
 	{/if}

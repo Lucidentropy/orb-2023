@@ -54,6 +54,8 @@
 
 	const slotMap = $derived(charData?.equipment?.slotMap ?? ({} as Record<string, WowSlotItem>));
 	const equipped = $derived(Object.values(slotMap));
+	const hasMog = $derived(equipped.some((item) => item.look));
+	let mogged = $state(false);
 
 	let model = $state<ReturnType<typeof CharacterModel>>();
 	let ready = $state(false);
@@ -141,7 +143,7 @@
 				/>
 			</div>
 
-			{#if ready && !panel}
+			{#if (ready || hasMog) && !panel}
 				<div
 					class="controls pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-1.5 px-2"
 					transition:fade={{ duration: 200 }}
@@ -193,14 +195,29 @@
 							<button type="button" class="btn-ghost btn-sm" onclick={reset}>Reset</button>
 						</div>
 					{/if}
-					<button
-						type="button"
-						class="btn-link pointer-events-auto text-xs uppercase tracking-wider text-orb-subtle hover:text-orb-highlight"
-						aria-expanded={showControls}
-						aria-controls="model-controls"
-						onclick={() => (showControls = !showControls)}
-						>{showControls ? 'Hide animation controls' : 'Animation controls'}</button
-					>
+					<div class="flex items-center gap-4">
+						{#if ready}
+							<button
+								type="button"
+								class="btn-link pointer-events-auto text-xs uppercase tracking-wider text-orb-subtle hover:text-orb-highlight"
+								aria-expanded={showControls}
+								aria-controls="model-controls"
+								onclick={() => (showControls = !showControls)}
+								>{showControls ? 'Hide animation controls' : 'Animation controls'}</button
+							>
+						{/if}
+						{#if hasMog}
+							<button
+								type="button"
+								class="btn-link pointer-events-auto text-xs uppercase tracking-wider hover:text-orb-highlight {mogged
+									? 'text-orb-highlight'
+									: 'text-orb-subtle'}"
+								aria-pressed={mogged}
+								onclick={() => (mogged = !mogged)}
+								>{mogged ? 'Show equipped gear' : 'Show transmog'}</button
+							>
+						{/if}
+					</div>
 				</div>
 			{/if}
 		</div>
@@ -211,7 +228,7 @@
 			class:hidden-slots={panel}
 		>
 			{#each leftSlots as slotType (slotType)}
-				<CharacterSlot {slotType} item={slotMap[slotType]} {equipped} {edition} />
+				<CharacterSlot {slotType} item={slotMap[slotType]} {equipped} {edition} {mogged} />
 			{/each}
 		</div>
 
@@ -220,7 +237,14 @@
 			class:hidden-slots={panel}
 		>
 			{#each rightSlots as slotType (slotType)}
-				<CharacterSlot {slotType} item={slotMap[slotType]} {equipped} {edition} align="right" />
+				<CharacterSlot
+					{slotType}
+					item={slotMap[slotType]}
+					{equipped}
+					{edition}
+					{mogged}
+					align="right"
+				/>
 			{/each}
 		</div>
 

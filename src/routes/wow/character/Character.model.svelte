@@ -6,6 +6,12 @@
         'https://wow.zamimg.com/modelviewer/live/viewer/viewer.min.js'
     ];
     const CONTENT_PATH = '/api/wow/modelviewer/';
+    // Viewer model ids by race as [male, female], for races added after the numbering stopped lining up.
+    const NEWER_RACE_MODELS: Record<number, [number, number]> = {
+        84: [195, 196], // Earthen
+        85: [195, 196],
+        91: [200, 201] // Haranir
+    };
     // Characters start turned slightly to one side; a pet beside them turns the same way.
     export const START_TURN = -0.35;
 
@@ -154,9 +160,9 @@
         ]);
 
         // The viewer's id for a race and gender pair. Alliance (25) and Horde (26)
-        // Pandaren share the neutral race's model files.
+        // Pandaren share the neutral race's model files; newer races break the pattern.
         const race = model.race === 25 || model.race === 26 ? 24 : model.race;
-        const modelId = race * 2 - 1 + model.gender;
+        const modelId = NEWER_RACE_MODELS[race]?.[model.gender] ?? race * 2 - 1 + model.gender;
 
         // Blizzard also lists options for other forms and mounts; keep this body's only.
         const meta = await getJson(`${CONTENT_PATH}meta/charactercustomization/${modelId}.json`, signal);
@@ -281,4 +287,5 @@
     bind:this={container}
     class="absolute inset-0 overflow-hidden cursor-grab active:cursor-grabbing transition-opacity duration-1000 ease-out"
     class:opacity-0={!ready}
+    class:pointer-events-none={!ready}
 ></div>

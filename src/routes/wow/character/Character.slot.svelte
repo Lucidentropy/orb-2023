@@ -8,7 +8,8 @@
 		item,
 		equipped,
 		edition,
-		align = 'left'
+		align = 'left',
+		mogged = false
 	}: {
 		slotType: string;
 		item: WowSlotItem | undefined;
@@ -16,12 +17,23 @@
 		edition: WowEditionConfig;
 		/** Which side the icon sits on; the text follows on the inside. */
 		align?: 'left' | 'right';
+		/** Shows the transmog in place of the equipped item, when the slot has one. */
+		mogged?: boolean;
 	} = $props();
 
-	const wh = $derived(item ? wowheadAttrs(item, equipped, edition) : null);
-	const enchant = $derived(item ? itemEnchant(item) : null);
-	const gems = $derived(item ? itemGems(item) : []);
-	const color = $derived(wowQualityColor(item?.quality?.type));
+	const look = $derived(mogged ? (item?.look ?? null) : null);
+	const wh = $derived(
+		look
+			? { href: `https://www.wowhead.com/item=${look.id}`, dataWowhead: `item=${look.id}` }
+			: item
+				? wowheadAttrs(item, equipped, edition)
+				: null
+	);
+	const enchant = $derived(item && !look ? itemEnchant(item) : null);
+	const gems = $derived(item && !look ? itemGems(item) : []);
+	const color = $derived(wowQualityColor(look ? (look.quality ?? undefined) : item?.quality?.type));
+	const iconUrl = $derived(look ? look.iconUrl : item?.iconUrl);
+	const shownName = $derived(look ? look.name : item?.name);
 	const slotLabel = $derived(slotType.replace(/_\d/, '').replace(/_/g, ' ').toLowerCase());
 </script>
 
@@ -29,9 +41,9 @@
 	class="slot pointer-events-auto flex min-h-12 items-center gap-2.5 {align === 'right'
 		? 'md:flex-row-reverse md:text-right'
 		: ''}"
-	title={item?.name ?? slotLabel}
+	title={shownName ?? slotLabel}
 >
-	{#if item?.iconUrl && wh}
+	{#if iconUrl && wh}
 		<a
 			href={wh.href}
 			data-wowhead={wh.dataWowhead}
@@ -41,8 +53,8 @@
 			style="--quality: {color};"
 		>
 			<img
-				src={item.iconUrl}
-				alt={item.name}
+				src={iconUrl}
+				alt={shownName}
 				class="h-11 w-11 rounded border border-black object-cover"
 				onerror={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
 			/>
@@ -61,14 +73,16 @@
 				class="slot-text block truncate text-sm font-medium no-underline"
 				style="color: {color};"
 			>
-				{item.name}
+				{shownName}
 			</a>
 			<p
 				class="slot-text mb-0 flex items-center gap-1.5 text-xs text-orb-muted {align === 'right'
 					? 'md:justify-end'
 					: ''}"
 			>
-				{#if edition.features.itemLevel}
+				{#if look}
+					<span class="truncate">Transmog</span>
+				{:else if edition.features.itemLevel}
 					<span class="font-semibold text-white/85 tabular-nums">{item.level?.value ?? '—'}</span>
 				{/if}
 				{#each gems as gem (gem)}

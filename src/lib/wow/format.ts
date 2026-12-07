@@ -32,7 +32,7 @@ export function wowRankName(rank?: number, names = wowRankNames) {
 export function wowRankIcon(rank?: number, size = 30, icons = wowRankIcons): string {
 	const paths = rank != null ? icons[rank] : null;
 	if (!paths) return '';
-	return `<svg viewBox="0 0 60 48" width="${size}" height="${size}" style="display:inline-block;vertical-align:-0.2em;" xmlns="http://www.w3.org/2000/svg">${paths}</svg>`;
+	return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" style="display:inline-block;vertical-align:-0.2em;filter:drop-shadow(0 1px 1px rgba(0,0,0,0.8));" xmlns="http://www.w3.org/2000/svg">${paths}</svg>`;
 }
 
 export function factionName(faction: WowFaction | null | undefined) {

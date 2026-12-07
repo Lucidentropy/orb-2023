@@ -22,6 +22,7 @@ import type {
 // Trees and spell icons only change with a patch.
 const LAYOUT_TTL = 7 * 24 * 60 * 60 * 1000;
 const SPELL_MEDIA_TTL = 30 * 24 * 60 * 60 * 1000;
+const BLURB_TTL = 30 * 24 * 60 * 60 * 1000;
 // Blizzard places neighbouring talent columns this far apart.
 const COLUMN = 600;
 
@@ -29,7 +30,7 @@ type NodeType = WowTalentNode['type'];
 
 interface TooltipRef {
 	talent?: { id: number; name: string };
-	spell_tooltip?: { spell?: { id: number; name: string } };
+	spell_tooltip?: { spell?: { id: number; name: string }; description?: string };
 }
 
 interface RawNode {
@@ -217,6 +218,75 @@ function withSelection(tree: LayoutTree, selected: SelectedTalent[] = []): WowTa
 	};
 }
 
+/** Splits one CSV line, keeping commas inside quoted fields. */
+function csvFields(line: string): string[] {
+	const fields: string[] = [];
+	let field = '';
+	let quoted = false;
+	for (let i = 0; i < line.length; i++) {
+		const ch = line[i];
+		if (quoted) {
+			if (ch === '"' && line[i + 1] === '"') {
+				field += '"';
+				i++;
+			} else if (ch === '"') quoted = false;
+			else field += ch;
+		} else if (ch === '"') quoted = true;
+		else if (ch === ',') {
+			fields.push(field);
+			field = '';
+		} else field += ch;
+	}
+	fields.push(field);
+	return fields;
+}
+
+/**
+ * The hero tree's blurb from the game's hero talent screen. Blizzard's API leaves it out,
+ * so it comes from the TraitSubTree table on wago.tools, which uses the same tree ids.
+ */
+async function heroBlurb(heroId: number): Promise<string | null> {
+	const { blurb } = await wowCacheFetch(
+		['hero-tree-blurb', String(heroId)],
+		async () => {
+			const res = await fetch(
+				`https://wago.tools/db2/TraitSubTree/csv?filter%5BID%5D=exact%3A${heroId}`,
+				{ signal: AbortSignal.timeout(8000) }
+			);
+			if (!res.ok) throw new Error(`wago.tools error: ${res.status}`);
+			const [header, row] = (await res.text()).trim().split(/\r?\n/).map(csvFields);
+			const col = header.indexOf('Description_lang');
+			return { blurb: (row && col >= 0 && row[col]) || null };
+		},
+		{ ttlMs: BLURB_TTL }
+	);
+	return blurb;
+}
+
+/** The top talent of a hero tree, read from the same cached tree the layout is built from. */
+async function heroKeystone(
+	treeId: number,
+	specId: number,
+	heroId: number,
+	accessToken: string
+): Promise<WowTalentData['heroKeystone']> {
+	const raw = await cachedFetch<RawTree>(
+		['talent-tree', region, String(treeId), String(specId)],
+		LAYOUT_TTL,
+		`${apiUrl}/data/wow/talent-tree/${treeId}/playable-specialization/${specId}?${apiQuery('static')}`,
+		accessToken
+	);
+	const nodes = raw.hero_talent_trees?.find((h) => h.id === heroId)?.hero_talent_nodes ?? [];
+	const top = nodes.reduce<RawNode | null>(
+		(best, n) => (!best || n.raw_position_y < best.raw_position_y ? n : best),
+		null
+	);
+	const tip = top ? tooltipsOf(top)[0] : null;
+	const name = tip?.talent?.name ?? tip?.spell_tooltip?.spell?.name;
+	const description = tip?.spell_tooltip?.description;
+	return name && description ? { name, description } : null;
+}
+
 /** The active loadout of the character's current spec, or null if Blizzard has none. */
 export async function getCharacterTalents(
 	realm: string,
@@ -245,8 +315,16 @@ export async function getCharacterTalents(
 		() => buildLayout(treeId, specId, heroId, accessToken),
 		{ ttlMs: LAYOUT_TTL }
 	);
+	const [blurb, keystone] = heroId
+		? await Promise.all([
+				heroBlurb(heroId).catch(() => null),
+				heroKeystone(treeId, specId, heroId, accessToken).catch(() => null)
+			])
+		: [null, null];
 
 	return {
+		heroBlurb: blurb,
+		heroKeystone: keystone,
 		className: layout.className,
 		specName: layout.specName,
 		loadoutCode: loadout.talent_loadout_code ?? null,

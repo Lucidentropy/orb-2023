@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { difficultySlots, type WowDifficultySlot } from '$lib/data/wow/difficulties';
+	import { TIMEWALKING, difficultySlots, type WowDifficultySlot } from '$lib/data/wow/difficulties';
 	import { wowKeyColor } from '$lib/wow/format';
 	import type { WowInstanceDifficulty, WowInstanceProgress, WowProgressData } from '$lib/types/wow';
 
@@ -34,28 +34,57 @@
 	);
 
 	/** The difficulties this instance comes in, so Naxxramas shows 10 and 25 but no heroic. */
+	// Optional bosses the journal lists after a raid's real end, on every difficulty.
+	const OPTIONAL_LAST = new Set(['Algalon the Observer']);
+
 	function slotsFor(instance: WowInstanceProgress, kind: Kind) {
+		// Siege of Orgrimmar's old 10 and 25-player kills were carried over to Heroic and Mythic, and
+		// Blizzard still reports them under both names. When the journal has moved a raid to Mythic
+		// and lists no old sizes, the old-size records are those copies, so they're left out.
+		const mirrored =
+			instance.modes?.includes('MYTHIC') && !instance.modes.some((m) => m.startsWith('LEGACY_'));
+		const kills = instance.difficulties
+			.map((d) => d.type)
+			.filter((t) => !(mirrored && t.startsWith('LEGACY_')));
 		const modes = instance.modes?.length
-			? [...instance.modes, ...instance.difficulties.map((d) => d.type)]
+			? [...instance.modes, ...kills]
 			: kind === 'raids'
 				? (expansion?.raidModes ?? [])
 				: (expansion?.dungeonModes ?? []);
-		const slots = difficultySlots(modes);
+		// Raids from before flexible sizes now only run as Normal through Timewalking,
+		// so the journal's Normal on them is the Timewalking version.
+		// Siege of Orgrimmar had both sizes and flexible ones, so a Mythic mode marks a real Normal.
+		const legacy =
+			kind === 'raids' &&
+			modes.some((m) => m.startsWith('LEGACY_')) &&
+			!modes.includes('MYTHIC');
+		const slots = difficultySlots(modes).map((s) => (legacy && s.label === 'N' ? TIMEWALKING : s));
 		// The season view is about Mythic+, so it only asks whether each dungeon was done on Mythic.
 		return expansion?.name === CURRENT_SEASON ? slots.filter((s) => s.label === 'M') : slots;
 	}
 
-	/** Every boss in the expansion's shown raids and dungeons, and how many were killed at least once. */
+	/** Every raid boss and dungeon in the expansion, and how many were killed or finished at least once. */
 	const bossTally = $derived.by(() => {
 		let killed = 0;
 		let total = 0;
 		for (const kind of kinds) {
 			for (const instance of expansion?.[kind] ?? []) {
 				const slots = slotsFor(instance, kind);
-				for (const boss of bossesOf(instance)) {
+				// Blizzard only records a dungeon's final boss, so a dungeon counts once, as finished or not.
+				if (kind === 'dungeons') {
 					total++;
-					if (slots.some((slot) => killedIn(instance, slot, boss.id))) killed++;
+					if (runCount(instance, slots)) killed++;
+					continue;
 				}
+				// A fight with an Alliance and a Horde version counts once, as a character only meets its own.
+				const fights = new Map<string, boolean>();
+				for (const boss of bossesOf(instance)) {
+					const fight = boss.name.replace(/ \((Alliance|Horde)\)$/, '');
+					const done = slots.some((slot) => killedIn(instance, slot, boss.id));
+					fights.set(fight, (fights.get(fight) ?? false) || done);
+				}
+				total += fights.size;
+				for (const done of fights.values()) if (done) killed++;
 			}
 		}
 		return { killed, total };
@@ -90,10 +119,17 @@
 		return [...seen].map(([id, name]) => ({ id, name }));
 	}
 
+	/** Times the boss was killed on that difficulty, when Blizzard says. */
+	function killCount(instance: WowInstanceProgress, slot: WowDifficultySlot, bossId: number) {
+		return bestIn(instance, slot)?.bosses.find((b) => b.id === bossId)?.kills ?? 0;
+	}
+
 	function killedIn(instance: WowInstanceProgress, slot: WowDifficultySlot, bossId: number) {
 		const d = bestIn(instance, slot);
 		if (!d) return false;
-		if (d.total && d.completed >= d.total) return true;
+		// A full clear with no boss list counts every boss; with one, only the bosses on it
+		// (a Horde clear of Icecrown leaves out the Alliance gunship battle).
+		if (!d.bosses.length) return !!d.total && d.completed >= d.total;
 		return (d.bosses.find((b) => b.id === bossId)?.kills ?? 0) > 0;
 	}
 
@@ -102,13 +138,34 @@
 		return d.total && d.completed >= d.total ? 'done' : 'partial';
 	}
 
-	/** The hardest slot with any kills, as the label on a raid card shows it. */
-	function bestClear(instance: WowInstanceProgress, slots: WowDifficultySlot[]) {
-		for (const slot of [...slots].reverse()) {
-			const d = bestIn(instance, slot);
-			if (d) return { slot, d };
+	/**
+	 * The boss that ends a run. The journal lists optional bosses last, so these are skipped: ones a
+	 * full clear can leave out (Throne of Thunder's Ra-den) and Ulduar's Algalon, who is on every size.
+	 */
+	function finalBossId(instance: WowInstanceProgress, slots: WowDifficultySlot[]) {
+		const fullClears = slots
+			.map((slot) => bestIn(instance, slot))
+			.filter((d) => d && d.total && d.completed >= d.total && d.bosses.length);
+		const bosses = bossesOf(instance);
+		const final = bosses.findLast(
+			(b) =>
+				!OPTIONAL_LAST.has(b.name) &&
+				fullClears.every((d) => d!.bosses.some((killed) => killed.id === b.id))
+		);
+		return (final ?? bosses.at(-1))?.id;
+	}
+
+	/** Times the instance's final boss died, added up over every shown difficulty. */
+	function runCount(instance: WowInstanceProgress, slots: WowDifficultySlot[]) {
+		const lastId = finalBossId(instance, slots);
+		let runs = 0;
+		for (const slot of slots) {
+			const bosses = bestIn(instance, slot)?.bosses ?? [];
+			// Blizzard only records a dungeon's final boss, so that one entry stands in for it.
+			const last = bosses.find((b) => b.id === lastId) ?? (bosses.length === 1 ? bosses[0] : null);
+			runs += last?.kills ?? 0;
 		}
-		return null;
+		return runs;
 	}
 
 	function showTooltip(instance: WowInstanceProgress, kind: Kind, el: HTMLElement) {
@@ -117,7 +174,8 @@
 		const width = Math.max(rect.width, MIN_TOOLTIP_WIDTH);
 		const x = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
 		const lore = el.querySelector<HTMLElement>('.lore');
-		const cut = !!lore && lore.scrollHeight > lore.clientHeight + 1;
+		// A few pixels over is just the last line's descenders, not a hidden line.
+		const cut = !!lore && lore.scrollHeight > lore.clientHeight + 6;
 		hovered = { instance, kind, x, width, top: rect.top, bottom: rect.bottom, cut };
 	}
 
@@ -220,9 +278,7 @@
 			{#if bossTally.total}
 				<div
 					class="tally relative h-8 w-full overflow-hidden lg:w-80"
-					title="Bosses killed at least once, on any difficulty, across the expansion's {kinds.join(
-						' and '
-					)}"
+					title="Raid bosses killed and dungeons finished at least once, on any difficulty"
 				>
 					<span
 						class="tally-fill absolute inset-y-0 left-0"
@@ -273,15 +329,13 @@
 						class="grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-2.5 pl-0"
 					>
 						{#each instances as instance (instance.id)}
-							{@const any = instance.difficulties.length > 0}
 							{@const slots = slotsFor(instance, kind)}
-							{@const clear = kind === 'raids' ? bestClear(instance, slots) : null}
+							{@const runs = runCount(instance, slots)}
 							<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 							<li
 								class="instance relative aspect-[2/1] overflow-hidden rounded border outline-none"
 								class:raid={kind === 'raids'}
 								class:mythic={expansion.name === CURRENT_SEASON}
-								class:untouched={!any}
 								tabindex="0"
 								onmouseenter={(e) => showTooltip(instance, kind, e.currentTarget)}
 								onmouseleave={() => (hovered = null)}
@@ -302,7 +356,7 @@
 
 								{#if instance.description}
 									<span
-										class="lore absolute inset-x-0 top-0 bottom-11 line-clamp-5 overflow-hidden px-3 pt-2.5 text-xs leading-tight text-orb-highlight italic sm:line-clamp-9"
+										class="lore absolute inset-x-0 top-0 bottom-10 line-clamp-5 overflow-hidden px-3 pt-2 text-xs leading-tight text-orb-highlight italic sm:line-clamp-10"
 										>{instance.description}</span
 									>
 								{/if}
@@ -322,20 +376,19 @@
 										></span
 									>
 								{/if}
-								{#if clear}
+								{#if runs}
 									<span
-										class="clear absolute top-2 right-2"
-										class:full={slotState(clear.d) === 'done'}
-										title="Best clear: {clear.d.name}"
-										>{clear.d.completed}/{clear.d.total} {clear.slot.label}</span
+										class="clear absolute top-2 right-2 tabular-nums"
+										title="Final boss killed {runs.toLocaleString()} {runs === 1
+											? 'time'
+											: 'times'}, across all difficulties"
+										>{runs.toLocaleString()} {runs === 1 ? 'run' : 'runs'}</span
 									>
 								{/if}
 
 								<span class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
 									<span
-										class="name min-w-0 text-base leading-tight font-semibold {any
-											? 'text-white'
-											: 'text-orb-muted'}"
+										class="name min-w-0 text-base leading-tight font-semibold text-white"
 										>{instance.name}<span class="sr-only">
 											({kind === 'raids' ? 'raid' : 'dungeon'})</span
 										></span
@@ -381,7 +434,22 @@
 				>
 			</p>
 		{/if}
-		{#if bosses.length && slots.length}
+		{#if hovered.kind === 'dungeons' && slots.length}
+			<!-- Blizzard only records a dungeon's final boss, so each difficulty just shows its runs -->
+			<dl class="mb-0 text-xs">
+				{#each slots as slot (slot.label)}
+					{@const runs = runCount(instance, [slot])}
+					<div
+						class="flex justify-between gap-3 border-t border-border-faint/30 py-1 first:border-t-0"
+					>
+						<dt class={runs ? 'text-orb-highlight' : 'text-orb-subtle'}>{slot.name}</dt>
+						<dd class="mb-0 tabular-nums {runs ? 'font-semibold text-success' : 'text-orb-subtle'}">
+							{runs ? `${runs.toLocaleString()} ${runs === 1 ? 'run' : 'runs'}` : '–'}
+						</dd>
+					</div>
+				{/each}
+			</dl>
+		{:else if bosses.length && slots.length}
 			<table class="w-full border-collapse text-xs">
 				<thead>
 					<tr>
@@ -408,9 +476,14 @@
 							>
 							{#each slots as slot (slot.label)}
 								{@const killed = killedIn(instance, slot, boss.id)}
+								{@const kills = killCount(instance, slot, boss.id)}
 								<td
-									class="text-center {killed ? 'text-success' : 'text-orb-subtle'}"
-									aria-label="{slot.name}: {killed ? 'done' : 'not done'}">{killed ? '✓' : '–'}</td
+									class="text-center tabular-nums {killed ? 'text-success' : 'text-orb-subtle'}"
+									aria-label="{slot.name}: {killed
+										? kills
+											? `${kills} ${kills === 1 ? 'kill' : 'kills'}`
+											: 'done'
+										: 'not done'}">{killed ? (kills ? kills.toLocaleString() : '✓') : '–'}</td
 								>
 							{/each}
 						</tr>
@@ -451,10 +524,6 @@
 		--portal: #a335ee;
 	}
 
-	.instance.untouched {
-		border-color: color-mix(in srgb, var(--portal) 25%, transparent);
-		box-shadow: none;
-	}
 
 	.instance:hover,
 	.instance:focus-visible {
@@ -476,15 +545,6 @@
 		transform: scale(1.04);
 	}
 
-	.untouched:hover .tile {
-		filter: grayscale(0.6);
-		opacity: 0.6;
-	}
-
-	.untouched .tile {
-		filter: grayscale(1);
-		opacity: 0.35;
-	}
 
 	.shade {
 		background: linear-gradient(
@@ -575,9 +635,6 @@
 		transition: opacity 200ms ease;
 	}
 
-	.untouched .portal-glow {
-		opacity: 0.35;
-	}
 
 	.instance:hover .portal-glow {
 		opacity: 0;
@@ -637,10 +694,6 @@
 		text-shadow:
 			0 1px 3px rgba(0, 0, 0, 0.95),
 			0 0 8px rgba(0, 0, 0, 0.8);
-	}
-
-	.clear.full {
-		color: #f4c33f;
 	}
 
 	.dot {

@@ -76,7 +76,7 @@ export interface WowCharacter {
     realm?: WowRealm;
     playable_class?: WowPlayableClass;
     playable_race?: { id: number };
-    active_spec?: { name: string };
+    active_spec?: { id?: number; name: string };
     faction?: WowFaction;
     gender?: { type: string };
     achievement_points?: number;
@@ -147,6 +147,17 @@ export interface WowEquipmentItem {
     name?: string;
     level?: { value: number; display_string: string };
     iconUrl?: string | null;
+    transmog?: { item?: { id: number; name?: string } };
+    /** The appearance shown in place of the item, filled in by the server. */
+    look?: WowItemLook | null;
+}
+
+/** An item whose appearance is worn over the equipped one. */
+export interface WowItemLook {
+    id: number;
+    name: string;
+    quality: string | null;
+    iconUrl: string | null;
 }
 
 export interface WowEquipmentResponse {
@@ -229,6 +240,7 @@ export interface WowSlotItem {
     enchantments?: WowItemEnchantment[];
     sockets?: WowItemSocket[];
     bonus_list?: number[];
+    look?: WowItemLook | null;
 }
 
 export interface WowRatingStat {
@@ -261,6 +273,12 @@ export interface WowStatistics {
     mastery?: WowRatingStat;
     versatility?: number;
     versatility_damage_done_bonus?: number;
+    versatility_damage_taken_bonus?: number;
+    attack_power?: number;
+    spell_power?: number;
+    dodge?: WowRatingStat;
+    parry?: WowRatingStat;
+    block?: WowRatingStat;
     lifesteal?: WowRatingStat;
     avoidance?: WowRatingStat;
     speed?: WowRatingStat;
@@ -297,6 +315,8 @@ export interface WowCharacterData {
     statistics?: WowStatistics | null;
     /** The hero talent tree in the active loadout, such as Mountain Thane. */
     heroSpec?: string | null;
+    /** The active spec's mastery, as Blizzard describes it. */
+    mastery?: WowSpecMastery | null;
     companion?: WowCompanion | null;
     collections?: {
         mounts?: { total: number };
@@ -512,6 +532,11 @@ export interface WowTalentTree {
     spent: number;
 }
 
+export interface WowSpecMastery {
+    name: string;
+    description: string | null;
+}
+
 export interface WowTalentData {
     className: string;
     specName: string;
@@ -519,4 +544,8 @@ export interface WowTalentData {
     classTree: WowTalentTree;
     specTree: WowTalentTree;
     heroTree: WowTalentTree | null;
+    /** The hero tree's description from the game's hero talent screen. */
+    heroBlurb?: string | null;
+    /** The hero tree's first talent, which sums up what the tree does. */
+    heroKeystone?: { name: string; description: string } | null;
 }

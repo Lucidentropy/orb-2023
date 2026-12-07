@@ -2,7 +2,16 @@
 	import { heroEmblemUrl, talentBackgroundUrl } from '$lib/wow/talentArt';
 	import type { WowTalentData, WowTalentNode, WowTalentTree } from '$lib/types/wow';
 
-	let { realm, name }: { realm: string; name: string } = $props();
+	let {
+		realm,
+		name,
+		loadoutCode = $bindable(null)
+	}: {
+		realm: string;
+		name: string;
+		/** The loaded loadout's import code, handed up for the buttons in the tab bar. */
+		loadoutCode?: string | null;
+	} = $props();
 
 	// Tree units: Blizzard places neighbouring nodes 600 apart.
 	const PAD = 280;
@@ -12,7 +21,6 @@
 	let loading = $state(true);
 	let error = $state('');
 	let retry = $state(0);
-	let copied = $state(false);
 
 	$effect(() => {
 		void retry;
@@ -57,12 +65,9 @@
 			: []
 	);
 
-	async function copyCode() {
-		if (!data?.loadoutCode) return;
-		await navigator.clipboard.writeText(data.loadoutCode);
-		copied = true;
-		setTimeout(() => (copied = false), 1500);
-	}
+	$effect(() => {
+		loadoutCode = data?.loadoutCode ?? null;
+	});
 
 	const shownChoices = (node: WowTalentNode) => {
 		const pick = node.choices.find((c) => c.talentId === node.chosen);
@@ -79,7 +84,7 @@
 		style="--grow: {w};"
 	>
 		<p
-			class="tree-head mb-0 border-b border-border-faint/40 px-2 pb-1 text-center text-sm leading-tight font-semibold {hero
+			class="tree-head mb-0 border-b border-border-faint/40 px-2 pt-2 pb-2.5 text-center text-sm leading-tight font-semibold {hero
 				? 'hero-name'
 				: 'text-white'}"
 		>
@@ -155,6 +160,16 @@
 				</a>
 			{/each}
 		</div>
+		{#if hero && data?.heroBlurb}
+			<p class="blurb mx-auto mb-0 max-w-64 px-2 text-center text-xs leading-relaxed italic">
+				{data.heroBlurb}
+			</p>
+		{:else if hero && data?.heroKeystone}
+			<div class="keystone mx-auto max-w-64 rounded px-3 py-2 text-center text-xs leading-snug">
+				<p class="mb-0.5 font-semibold text-white">{data.heroKeystone.name}</p>
+				<p class="mb-0 whitespace-pre-line text-orb-muted">{data.heroKeystone.description}</p>
+			</div>
+		{/if}
 	</div>
 {/snippet}
 
@@ -172,27 +187,6 @@
 	{:else if !data}
 		<p class="mb-0 text-sm text-orb-muted">No talent loadout from Battle.net for this character.</p>
 	{:else}
-		<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-			<p class="mb-0 flex-1 text-sm text-orb-highlight">
-				<span class="font-semibold text-white">{data.specName} {data.className}</span>
-				{#if data.heroTree}
-					<span class="text-orb-subtle">·</span>
-					<span class="hero-name">{data.heroTree.name}</span>
-				{/if}
-			</p>
-			{#if data.loadoutCode}
-				<button type="button" class="btn-ghost btn-sm" onclick={copyCode}
-					>{copied ? 'Copied' : 'Copy loadout code'}</button
-				>
-				<a
-					href="https://www.wowhead.com/talent-calc/blizzard/{data.loadoutCode}"
-					target="_blank"
-					rel="noopener noreferrer"
-					class="btn-ghost btn-sm no-underline">Wowhead ↗</a
-				>
-			{/if}
-		</div>
-
 		<div
 			class="tree-row mx-auto flex flex-col gap-6 md:flex-row md:items-start md:gap-4"
 			style="--ratio: {rowRatio};"
@@ -208,7 +202,7 @@
 	/* The panel is a size container, so the trees can shrink to fit its height */
 	@media (min-width: 48rem) {
 		.tree-row {
-			max-width: calc((100cqh - 5.5rem) * var(--ratio) + 2rem);
+			max-width: calc((100cqh - 5rem) * var(--ratio) + 2rem);
 		}
 	}
 
@@ -235,6 +229,27 @@
 
 	.tree {
 		container-type: inline-size;
+	}
+
+	/* The same carved serif as the Progress tab's instance names */
+	.tree-head {
+		font-family: 'Cinzel', serif;
+		font-size: 1rem;
+		letter-spacing: 0.03em;
+		text-shadow:
+			0 1px 3px rgba(0, 0, 0, 0.95),
+			0 0 8px rgba(0, 0, 0, 0.7);
+	}
+
+	/* Parchment-gold, like the hero talent screen's description */
+	.blurb {
+		color: #e8d5a6;
+		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+	}
+
+	.keystone {
+		background: rgba(0, 0, 0, 0.55);
+		border: 1px solid rgba(233, 185, 60, 0.35);
 	}
 
 	.hero-name {
