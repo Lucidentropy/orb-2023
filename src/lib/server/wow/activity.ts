@@ -1,5 +1,6 @@
 // lib/server/wow/activity.ts
 import { sql } from '$lib/server/db';
+import { INTERVAL } from '$lib/apiConfig';
 import { wowCacheEntry } from '$lib/server/cacheHandler';
 import { WOW_EDITIONS } from '$lib/data/wow/editions';
 import { activityTimestamp } from '$lib/wow/activity';
@@ -8,7 +9,7 @@ import type { WowActivityItem, WowActivityResponse } from '$lib/types/wow';
 
 const { realmSlug, guildSlug } = WOW_EDITIONS.retail;
 
-const MIN_BUST_AGE = 60 * 1000;
+const MIN_BUST_AGE = INTERVAL.wowMinActivityBust;
 
 function eventKey(item: WowActivityItem): string {
     const ts = activityTimestamp(item) ?? 0;

@@ -17,12 +17,12 @@ import type {
 	WowProgressData
 } from '$lib/types/wow';
 
-const JOURNAL_TTL = 7 * 24 * 60 * 60 * 1000;
+const JOURNAL_TTL = TTL.journal;
 const CURRENT_SEASON = 'Current Season';
 // A journal entry for the Mythic+ system itself, listed among the season's dungeons.
 const NOT_INSTANCES = new Set(['Keystone Dungeons']);
 const RECENT_COUNT = 8;
-const ACHIEVEMENT_TTL = 30 * 24 * 60 * 60 * 1000;
+const ACHIEVEMENT_TTL = TTL.achievementData;
 // Left out of the overall total, as the game does: neither can be completed.
 const UNCOUNTED_CATEGORIES = new Set([81, 15234]);
 

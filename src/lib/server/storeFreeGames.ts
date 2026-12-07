@@ -2,8 +2,9 @@
 import { cacheFetch } from '$lib/server/cacheHandler';
 import type { StoreGame } from '$lib/types/freegames';
 import type { JsonValue } from '$lib/types/generic';
+import { TTL, TIMEOUT, USER_AGENT } from '$lib/apiConfig';
 
-const CACHE_TTL_MS = 30 * 60 * 1000;
+const CACHE_TTL_MS = TTL.freeGames;
 
 const cached = (key: string, fetcher: () => Promise<StoreGame[]>) =>
 	cacheFetch('freegames', [key], CACHE_TTL_MS, () =>
@@ -11,7 +12,7 @@ const cached = (key: string, fetcher: () => Promise<StoreGame[]>) =>
 	) as unknown as Promise<StoreGame[]>;
 
 async function getJson<T>(url: string): Promise<T> {
-	const res = await fetch(url, { headers: { 'User-Agent': 'clanorb.com' }, signal: AbortSignal.timeout(8000) });
+	const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(TIMEOUT.freeGames) });
 	if (!res.ok) throw new Error(`${url} failed: ${res.status}`);
 	return res.json();
 }

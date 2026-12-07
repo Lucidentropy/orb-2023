@@ -10,8 +10,9 @@ import type { Fissure,
     Nightwave,
     WarframeData
 } from '$lib/types/warframe';
+import { TTL, TIMEOUT } from '$lib/apiConfig';
 
-const WARFRAME_CACHE_TTL_MS = 60 * 1000;
+const WARFRAME_CACHE_TTL_MS = TTL.warframe;
 
 export const GET: RequestHandler = async () => {
     try {
@@ -29,7 +30,7 @@ export const GET: RequestHandler = async () => {
 
 async function fetchWarframeData(): Promise<WarframeData> {
     const base = 'https://api.warframestat.us/pc';
-    const signal = AbortSignal.timeout(8000); // 8s timeout
+    const signal = AbortSignal.timeout(TIMEOUT.warframe);
 
     const [fissuresRes, alertsRes, invasionsRes, sortieRes, nightwaveRes] = await Promise.all([
         fetch(`${base}/fissures?language=en`, { signal }),

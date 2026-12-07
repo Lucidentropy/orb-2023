@@ -1,8 +1,9 @@
 import type { DiscordData } from '$lib/types/discord';
+import { POLL } from '$lib/apiConfig';
 
 export const DISCORD_INVITE = 'https://discord.gg/3ZHQfaR3ky';
 
-const REFRESH_MS = 15_000;
+const REFRESH_MS = POLL.discordWidget;
 
 export const discord = $state({
 	data: null as DiscordData | null,

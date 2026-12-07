@@ -18,6 +18,7 @@ import type {
     TribesServerInfo,
     TribesStatus
 } from '$lib/types/tribes';
+import { TTL, TIMEOUT } from '$lib/apiConfig';
 
 export const TRIBES_MASTERS = [
     't1m1.tribes1.co:28000',
@@ -300,7 +301,7 @@ function exchange(
 /** Asks a master server for its list of game servers, collecting every packet of a multi-packet reply. */
 export async function queryMaster(
     address: string,
-    timeoutMs = 3000
+    timeoutMs = TIMEOUT.tribes.master
 ): Promise<TribesMasterQueryResult> {
     const key = randomInt(0, 0x10000);
     const packet = Buffer.from([0x10, 0x03, 0xff, 0x00, key & 0xff, key >> 8, 0x00, 0x00]);
@@ -337,7 +338,7 @@ export async function queryMaster(
 }
 
 /** Queries a game server with the GameSpy-style query, which reports per-player ping, packet loss and team. */
-async function queryGameSpy(address: string, timeoutMs = 2000): Promise<TribesServer> {
+async function queryGameSpy(address: string, timeoutMs = TIMEOUT.tribes.server): Promise<TribesServer> {
     const key = randomInt(0, 0x10000);
     const packet = Buffer.from([0x62, key & 0xff, key >> 8]);
     let info = null as TribesServerInfo | null;
@@ -461,7 +462,7 @@ function parseScoreEntries(entries: string[]): TribesScoreboard {
 }
 
 /** Queries a game server with the native Tribes query, which carries the full scoreboard rows. */
-async function queryNative(address: string, timeoutMs = 2000): Promise<TribesServer> {
+async function queryNative(address: string, timeoutMs = TIMEOUT.tribes.server): Promise<TribesServer> {
     const key = randomInt(0, 0x10000);
     const packet = Buffer.from([0x10, 0x07, 0xff, 0x00, key & 0xff, key >> 8, 0x00, 0x00]);
     let info = null as TribesServerInfo | null;
@@ -520,7 +521,7 @@ async function queryNative(address: string, timeoutMs = 2000): Promise<TribesSer
 }
 
 /** Runs the native and GameSpy queries together, keeping the native scoreboard and taking ping, PL and team from GameSpy. */
-export async function queryServer(address: string, timeoutMs = 2000): Promise<TribesServer> {
+export async function queryServer(address: string, timeoutMs = TIMEOUT.tribes.server): Promise<TribesServer> {
     const [native, gamespy] = await Promise.allSettled([
         queryNative(address, timeoutMs),
         queryGameSpy(address, timeoutMs)
@@ -578,7 +579,7 @@ export async function fetchTribesStatus(masters: string[] = TRIBES_MASTERS): Pro
     };
 }
 
-const STATUS_TTL_MS = 30_000;
+const STATUS_TTL_MS = TTL.tribes.status;
 
 /** The combined status, shared by every visitor for 30 seconds. */
 export function getTribesStatus(): Promise<TribesStatus> {

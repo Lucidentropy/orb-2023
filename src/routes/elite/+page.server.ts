@@ -2,15 +2,16 @@ import type { PageServerLoad } from './$types';
 import { cacheFetch } from '$lib/server/cacheHandler';
 import type { JsonValue } from '$lib/types/generic';
 import type { GalNetArticle, StationData, FactionData } from '$lib/types/elite';
+import { TTL, TIMEOUT } from '$lib/apiConfig';
 
 const HOME_SYSTEM = 'Gende';
 const HOME_STATION = 'Baliunas Hub';
 
-const TTL_GALNET = 2 * 60 * 60 * 1000;
-const TTL_EDSM = 1 * 60 * 60 * 1000;
+const TTL_GALNET = TTL.elite.galnet;
+const TTL_EDSM = TTL.elite.edsm;
 
 async function getJson<T>(url: string): Promise<T> {
-	const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+	const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT.elite) });
 	if (!res.ok) throw new Error(`${url} failed: ${res.status}`);
 	return res.json();
 }

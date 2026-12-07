@@ -2,8 +2,9 @@
 import { refreshAndGetActivity } from './activity';
 import { dayStamp, getDailyRoster } from './roster';
 import type { WowEdition } from '$lib/types/wow';
+import { INTERVAL } from '$lib/apiConfig';
 
-const CHECK_INTERVAL = 60 * 1000;
+const CHECK_INTERVAL = INTERVAL.wowScheduleCheck;
 
 // Kept on globalThis so that a dev server reload replaces the timer instead of adding one.
 const store = globalThis as typeof globalThis & { wowRefreshTimer?: NodeJS.Timeout };

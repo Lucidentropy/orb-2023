@@ -1,15 +1,16 @@
 // Store details, artwork and live player counts for games in the gallery.
 import { cacheFetch, cacheGet, cacheSet } from '$lib/server/cacheHandler';
 import type { SteamGameArt, SteamGameInfo } from '$lib/types/steam';
+import { TTL, TIMEOUT } from '$lib/apiConfig';
 
-const INFO_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const ART_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const PLAYERS_TTL_MS = 10 * 60 * 1000;
+const INFO_TTL_MS = TTL.steam.info;
+const ART_TTL_MS = TTL.steam.art;
+const PLAYERS_TTL_MS = TTL.steam.players;
 const ART_BATCH_SIZE = 50;
 const ASSET_HOST = 'https://shared.akamai.steamstatic.com/store_item_assets/';
 const LEGACY_CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
-const LOGO_TIMEOUT_MS = 4000;
-const TIMEOUT_MS = 8000;
+const LOGO_TIMEOUT_MS = TIMEOUT.steamLogo;
+const TIMEOUT_MS = TIMEOUT.steam;
 
 type StoreItem = {
 	id: number;

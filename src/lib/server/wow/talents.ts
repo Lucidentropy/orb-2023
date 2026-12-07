@@ -18,11 +18,12 @@ import type {
 	WowTalentNode,
 	WowTalentTree
 } from '$lib/types/wow';
+import { TIMEOUT } from '$lib/apiConfig';
 
 // Trees and spell icons only change with a patch.
-const LAYOUT_TTL = 7 * 24 * 60 * 60 * 1000;
-const SPELL_MEDIA_TTL = 30 * 24 * 60 * 60 * 1000;
-const BLURB_TTL = 30 * 24 * 60 * 60 * 1000;
+const LAYOUT_TTL = TTL.talentLayout;
+const SPELL_MEDIA_TTL = TTL.spellMedia;
+const BLURB_TTL = TTL.talentBlurb;
 // Blizzard places neighbouring talent columns this far apart.
 const COLUMN = 600;
 
@@ -251,7 +252,7 @@ async function heroBlurb(heroId: number): Promise<string | null> {
 		async () => {
 			const res = await fetch(
 				`https://wago.tools/db2/TraitSubTree/csv?filter%5BID%5D=exact%3A${heroId}`,
-				{ signal: AbortSignal.timeout(8000) }
+				{ signal: AbortSignal.timeout(TIMEOUT.wow.wagoTools) }
 			);
 			if (!res.ok) throw new Error(`wago.tools error: ${res.status}`);
 			const [header, row] = (await res.text()).trim().split(/\r?\n/).map(csvFields);

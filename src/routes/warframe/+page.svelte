@@ -7,6 +7,7 @@
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 	import { onMount, onDestroy } from 'svelte';
+	import { POLL } from '$lib/apiConfig';
 
 	import type { Fissure,
 		Alert,
@@ -119,7 +120,7 @@
 
 	onMount(() => {
 		fetchData();
-		fetchInterval = setInterval(fetchData, 60_000);
+		fetchInterval = setInterval(fetchData, POLL.warframe);
 		tickInterval  = setInterval(() => { now = Date.now(); }, 1_000);
 	});
 	onDestroy(() => { clearInterval(fetchInterval); clearInterval(tickInterval); });

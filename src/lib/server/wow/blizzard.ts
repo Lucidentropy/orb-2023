@@ -4,6 +4,7 @@ import {
     BLIZZARD_CLIENT_SECRET,
 } from '$env/static/private';
 import { wowCacheEntry, wowCacheSet } from '$lib/server/cacheHandler';
+import { TTL as API_TTL, TIMEOUT } from '$lib/apiConfig';
 import { WOW_EDITIONS, WOW_LOCALE, WOW_REGION } from '$lib/data/wow/editions';
 import { editionForRealm, isForeverRealm } from '$lib/wow/characters';
 import type { WowEdition } from '$lib/types/wow';
@@ -11,18 +12,9 @@ import type { WowEdition } from '$lib/types/wow';
 export const region = WOW_REGION;
 export const locale = WOW_LOCALE;
 
-export const NEGATIVE_CACHE_TTL = 5 * 60 * 1000;
-const TIMEOUT_MS = 10_000;
-
-export const TTL = {
-    guild: 24 * 60 * 60 * 1000,
-    roster: 24 * 60 * 60 * 1000,
-    activity: 15 * 60 * 1000,
-    character: 6 * 60 * 60 * 1000,
-    media: 7 * 24 * 60 * 60 * 1000,
-    collections: 24 * 60 * 60 * 1000,
-    achievements: 24 * 60 * 60 * 1000,
-};
+export const TTL = API_TTL.wow;
+export const NEGATIVE_CACHE_TTL = TTL.negative;
+const TIMEOUT_MS = TIMEOUT.wow.blizzard;
 
 let tokenCache: { accessToken: string; expiresAt: number } | null = null;
 let tokenRequest: Promise<string> | null = null;

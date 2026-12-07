@@ -1,6 +1,7 @@
 // src/routes/gallery/download/+server.ts
 import { sql } from '$lib/server/db';
 import type { RequestHandler } from './$types';
+import { TIMEOUT } from '$lib/apiConfig';
 
 type ScreenshotRow = {
     steam_file_id: string;
@@ -61,7 +62,7 @@ export const GET: RequestHandler = async ({ url, fetch }) => {
         return new Response('Image URL not found', { status: 404 });
     }
 
-    const imageResponse = await fetch(imageUrl, { signal: AbortSignal.timeout(15000) }).catch(
+    const imageResponse = await fetch(imageUrl, { signal: AbortSignal.timeout(TIMEOUT.galleryDownload) }).catch(
         () => null
     );
 

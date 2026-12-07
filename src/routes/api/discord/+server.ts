@@ -4,14 +4,15 @@ import { cacheFetch } from '$lib/server/cacheHandler';
 import type { JsonValue } from '$lib/types/generic';
 import type { DiscordData } from '$lib/types/discord';
 import { getGameIcons } from '$lib/server/discordGameIcons';
+import { TTL, TIMEOUT } from '$lib/apiConfig';
 
 const GUILD_ID = '259097331046023168';
 // Matches how often the browser refreshes, so visitors share one request to Discord.
-const TTL_MS = 15_000;
+const TTL_MS = TTL.discordWidget;
 
 async function fetchWidget(): Promise<DiscordData> {
     const res = await fetch(`https://discord.com/api/guilds/${GUILD_ID}/widget.json`, {
-        signal: AbortSignal.timeout(5000)
+        signal: AbortSignal.timeout(TIMEOUT.discordWidget)
     });
     if (!res.ok) throw new Error(`widget ${res.status}`);
     const data = (await res.json()) as DiscordData;

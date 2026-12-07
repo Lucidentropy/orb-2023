@@ -4,10 +4,11 @@ import { sql } from '$lib/server/db';
 import { cacheFetch } from '$lib/server/cacheHandler';
 import { getSteamGroup } from '$lib/server/steamGroup';
 import type { SteamScreenshot } from '$lib/types/steam';
+import { TTL, TIMEOUT, INTERVAL, BATCH } from '$lib/apiConfig';
 
-const MEMBER_TTL_MS = 6 * 60 * 60 * 1000;
-const CHECK_INTERVAL = 60 * 60 * 1000;
-const PAGE_SIZE = 100;
+const MEMBER_TTL_MS = TTL.steam.memberScreenshots;
+const CHECK_INTERVAL = INTERVAL.steamScreenshotSync;
+const PAGE_SIZE = BATCH.steamScreenshotsPage;
 // EWorkshopFileType: 4 is a screenshot.
 const FILETYPE_SCREENSHOT = 4;
 // ERemoteStoragePublishedFileVisibility: 0 is public; friends-only and private are skipped.
@@ -42,7 +43,7 @@ async function fetchPublicScreenshots(steamId: string): Promise<SteamScreenshot[
 		url.searchParams.set('numperpage', String(PAGE_SIZE));
 		url.searchParams.set('page', String(page));
 
-		const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+		const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT.steamScreenshots) });
 		if (!res.ok) throw new Error(`Steam GetUserFiles ${res.status} for ${steamId}`);
 		const data = await res.json();
 		const files: SteamFile[] = data?.response?.publishedfiledetails ?? [];

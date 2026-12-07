@@ -3,6 +3,7 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { cacheFetch } from '$lib/server/cacheHandler';
 import { isKnownServer, queryServer, toLegacyDetail } from '$lib/server/tribes';
+import { TTL } from '$lib/apiConfig';
 
 const DEFAULT_PORT = 28001;
 
@@ -41,7 +42,7 @@ export const GET: RequestHandler = async ({ params }) => {
         const server = await cacheFetch(
             'tribes',
             ['server', address],
-            15_000,
+            TTL.tribes.server,
             () => queryServer(address),
             false
         );

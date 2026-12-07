@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { cacheFetch } from '$lib/server/cacheHandler';
 import { TRIBES_EMBEDS, queryServer } from '$lib/server/tribes';
 import type { TribesEmbedConfig, TribesEmbedStatus } from '$lib/types/tribes';
+import { TTL } from '$lib/apiConfig';
 
 const EMBED = TRIBES_EMBEDS.pcrpg;
 
@@ -131,7 +132,7 @@ export const GET: RequestHandler = async ({ url }) => {
         const server = await cacheFetch(
             'tribes',
             ['server', EMBED.address],
-            15_000,
+            TTL.tribes.server,
             () => queryServer(EMBED.address),
             false
         );

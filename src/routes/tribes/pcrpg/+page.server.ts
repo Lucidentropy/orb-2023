@@ -2,6 +2,7 @@
 import type { PageServerLoad } from './$types';
 import { cacheFetch } from '$lib/server/cacheHandler';
 import { TRIBES_EMBEDS, queryServer, toLegacyDetail } from '$lib/server/tribes';
+import { TTL } from '$lib/apiConfig';
 
 export const load: PageServerLoad = async () => {
     const { address } = TRIBES_EMBEDS.pcrpg;
@@ -9,7 +10,7 @@ export const load: PageServerLoad = async () => {
         const server = await cacheFetch(
             'tribes',
             ['server', address],
-            15_000,
+            TTL.tribes.server,
             () => queryServer(address),
             false
         );

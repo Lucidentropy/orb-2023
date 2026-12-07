@@ -3,6 +3,7 @@
 import { WOW_EDITIONS } from '$lib/data/wow/editions';
 import { wowCacheEntry, wowCacheFetch } from '$lib/server/cacheHandler';
 import { sql } from '$lib/server/db';
+import { INTERVAL, BATCH } from '$lib/apiConfig';
 import { detectMains } from '$lib/wow/alts';
 import { characterSlug } from '$lib/wow/characters';
 import {
@@ -31,9 +32,9 @@ import type {
 } from '$lib/types/wow';
 
 const MIN_LEVEL_MAIN = 80;
-const CHARACTER_BATCH_SIZE = 10;
-const SNAPSHOT_TTL = 24 * 60 * 60 * 1000;
-const MIN_REBUILD_INTERVAL = 10 * 60 * 1000;
+const CHARACTER_BATCH_SIZE = BATCH.wowCharacters;
+const SNAPSHOT_TTL = TTL.rosterSnapshot;
+const MIN_REBUILD_INTERVAL = INTERVAL.wowMinRosterRebuild;
 
 /** Calendar date in the timezone the daily refresh follows. */
 export function dayStamp(date = new Date()): string {

@@ -2,9 +2,10 @@
 import { cacheFetch } from '$lib/server/cacheHandler';
 import type { StoreGame } from '$lib/types/freegames';
 import type { JsonValue } from '$lib/types/generic';
+import { TTL, TIMEOUT, USER_AGENT } from '$lib/apiConfig';
 
 const FEED_URL = 'https://feed.eikowagenknecht.com/lootscraper_';
-const CACHE_TTL_MS = 30 * 60 * 1000;
+const CACHE_TTL_MS = TTL.lootScraper;
 
 /** Feed names, as in lootscraper_<name>.xml. */
 export type LootFeed = 'amazon_game' | 'amazon_loot' | 'epic_game' | 'gog_game' | 'steam_game' | 'steam_loot' | 'itch_game';
@@ -20,8 +21,8 @@ export async function getLootFeed(feed: LootFeed, platforms: string[]): Promise<
 
 async function fetchFeed(feed: LootFeed, platforms: string[]): Promise<StoreGame[]> {
 	const res = await fetch(`${FEED_URL}${feed}.xml`, {
-		headers: { 'User-Agent': 'clanorb.com' },
-		signal: AbortSignal.timeout(8000)
+		headers: { 'User-Agent': USER_AGENT },
+		signal: AbortSignal.timeout(TIMEOUT.lootScraper)
 	});
 	if (!res.ok) throw new Error(`LootScraper ${feed} failed: ${res.status}`);
 	const xml = await res.text();

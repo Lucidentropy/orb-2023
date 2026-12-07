@@ -27,12 +27,13 @@ import type {
 	WowSpecMastery,
 	WowStatistics
 } from '$lib/types/wow';
+import { TIMEOUT } from '$lib/apiConfig';
 
-const ITEM_MEDIA_TTL = 30 * 24 * 60 * 60 * 1000;
-const MASTERY_TTL = 7 * 24 * 60 * 60 * 1000;
+const ITEM_MEDIA_TTL = TTL.itemMedia;
+const MASTERY_TTL = TTL.mastery;
 
 // A slow Battle.net shouldn't hold up the page; it just gets the guild's default tags.
-const EMBED_TIMEOUT = 4000;
+const EMBED_TIMEOUT = TIMEOUT.wow.characterEmbed;
 
 const SLOT_ORDER = [
 	'HEAD',

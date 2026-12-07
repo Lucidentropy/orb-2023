@@ -2,6 +2,7 @@
 // Relays Wowhead's model files: their CDN refuses browser requests coming from other sites.
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { TIMEOUT } from '$lib/apiConfig';
 
 const UPSTREAM = 'https://wow.zamimg.com/modelviewer/live/';
 
@@ -12,7 +13,7 @@ const ASSET_PATH = /^(?:[a-z0-9_-]+\/)+[a-z0-9_-]+\.(json|mo3|m2|skin|skel|anim|
 export const GET: RequestHandler = async ({ params }) => {
     if (!ASSET_PATH.test(params.path)) error(404, 'Not found');
 
-    const res = await fetch(UPSTREAM + params.path, { signal: AbortSignal.timeout(15000) });
+    const res = await fetch(UPSTREAM + params.path, { signal: AbortSignal.timeout(TIMEOUT.wow.modelViewer) });
     if (!res.ok) error(res.status === 404 ? 404 : 502, 'Model file unavailable');
 
     return new Response(res.body, {

@@ -2,8 +2,9 @@
 // Turns a character's Blizzard appearance into the ids the Wowhead model viewer understands.
 import { wowCacheEntry, wowCacheSet } from '$lib/server/cacheHandler';
 import { region, locale, TTL, cachedFetch, charBaseUrl, profileNs } from './blizzard';
+import { TIMEOUT } from '$lib/apiConfig';
 
-const STATIC_TTL = 30 * 24 * 60 * 60 * 1000;
+const STATIC_TTL = TTL.model;
 
 // Guild, Renowned and Illustrious Guild Tabards. The game paints the guild's emblem on these,
 // which the viewer can't, so they'd show as a blank white tabard; the model goes without instead.
@@ -50,7 +51,7 @@ async function appearanceIdFor(itemId: number, modifierId: number): Promise<numb
     if (!byModifier) {
         const res = await fetch(
             `https://wago.tools/db2/ItemModifiedAppearance/csv?filter%5BItemID%5D=exact%3A${itemId}`,
-            { signal: AbortSignal.timeout(8000) }
+            { signal: AbortSignal.timeout(TIMEOUT.wow.wagoTools) }
         );
         if (!res.ok) throw new Error(`wago.tools error: ${res.status}`);
 
@@ -120,7 +121,7 @@ async function displayIdFromWago(appearanceId: number): Promise<number | null> {
 
     const res = await fetch(
         `https://wago.tools/db2/ItemAppearance/csv?filter%5BID%5D=exact%3A${appearanceId}`,
-        { signal: AbortSignal.timeout(8000) }
+        { signal: AbortSignal.timeout(TIMEOUT.wow.wagoTools) }
     );
     if (!res.ok) throw new Error(`wago.tools error: ${res.status}`);
 
