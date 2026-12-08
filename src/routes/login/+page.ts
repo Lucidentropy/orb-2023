@@ -1,1 +1,1 @@
-export const load = () => ({ layoutType: 'fullWidth' });
+export const load = ({ data }) => ({ ...data, layoutType: 'fullWidth' });

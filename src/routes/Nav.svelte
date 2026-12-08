@@ -108,6 +108,9 @@
 		activeItem = null;
 	}
 
+	const accountHref = $derived(page.data.user ? '/account' : '/login');
+	const accountLabel = $derived(page.data.user?.displayName ?? 'Login');
+
 	function isActive(url: string | undefined) {
 		return url ? page.url.pathname.startsWith(url) : false;
 	}
@@ -207,6 +210,14 @@
 						Discord
 					</a>
 				</li>
+				<li class="relative h-full">
+					<a
+						href={accountHref}
+						class="flex h-full items-center px-2 {navText} no-underline transition-colors duration-200 {linkState(page.url.pathname.startsWith(accountHref), accountHref)}"
+					>
+						{accountLabel}
+					</a>
+				</li>
 			</ul>
 		{/if}
 	</div>
@@ -270,6 +281,15 @@
 						class="flex items-center gap-2 px-4 py-3 {navText} text-orb-highlight no-underline hover:text-white"
 					>
 						<img src="/images/discord.svg" alt="" class="size-4" /> Discord
+					</a>
+				</li>
+				<li class="border-b border-white/10">
+					<a
+						href={accountHref}
+						onclick={closeMobile}
+						class="flex items-center px-4 py-3 {navText} no-underline {linkState(false, accountHref)}"
+					>
+						{accountLabel}
 					</a>
 				</li>
 			</ul>

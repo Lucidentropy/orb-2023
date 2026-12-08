@@ -7,8 +7,14 @@ declare global {
 			stack?: string;
 			cause?: string;
 		}
-		// interface Locals {}
-		// interface PageData {}
+		interface Locals {
+			user: import('$lib/types/auth').User | null;
+			session: import('$lib/types/auth').Session | null;
+		}
+		interface PageData {
+			user?: import('$lib/types/auth').PublicUser | null;
+			devMail?: import('$lib/types/auth').DevMail[];
+		}
 		interface PageState {
 			viewer?: import('$lib/types/steam').ViewerData;
 		}

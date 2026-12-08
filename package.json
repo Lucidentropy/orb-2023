@@ -51,6 +51,8 @@
 		"@fortawesome/free-brands-svg-icons": "^7.2.0",
 		"@fortawesome/free-regular-svg-icons": "^7.2.0",
 		"@fortawesome/free-solid-svg-icons": "^6.7.2",
+		"@node-rs/argon2": "^2.2.2",
+		"arctic": "^3.7.0",
 		"gsap": "^3.13.0",
 		"maxmind": "^5.1.1",
 		"postgres": "^3.4.9",
