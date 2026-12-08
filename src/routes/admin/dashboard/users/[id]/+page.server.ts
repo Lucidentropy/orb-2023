@@ -1,0 +1,151 @@
+import { error, fail, redirect } from '@sveltejs/kit';
+import { adminUpdateAccount, getAdminUserDetail, setAccountDisabled } from '$lib/server/admin/userDetail';
+import { invalidateSession, invalidateUserSessions, listUserSessions } from '$lib/server/auth/session';
+import { disableTwoFactor } from '$lib/server/auth/twoFactor';
+import { deleteUser, getUserById, setUserRole, unlinkBattleNet, unlinkProvider } from '$lib/server/auth/users';
+import { saveProfileSettings } from '$lib/server/members/profiles';
+import { ASSIGNABLE_ROLES, type Role } from '$lib/types/auth';
+import { audit, listAudit } from '$lib/server/audit';
+
+const UUID = /^[0-9a-f-]{36}$/i;
+
+export const load = async ({ params, locals }) => {
+	if (!UUID.test(params.id)) error(404, 'No such account');
+	const account = await getAdminUserDetail(params.id);
+	if (!account) error(404, 'No such account');
+	const { entries: activity } = await listAudit({ userId: params.id, pageSize: 15 });
+	return { account, activity, currentSessionId: locals.session?.id ?? null };
+};
+
+/** The account being acted on, refusing the owner (unless it's the owner acting) and the admin's own account where `guard` says so. */
+async function target(id: string, selfId: string | undefined, guard: { owner?: boolean; self?: boolean } = {}) {
+	const user = await getUserById(id);
+	if (!user) return { problem: fail(404, { message: 'That account no longer exists.' }) };
+	if (guard.owner && user.role === 'owner' && user.id !== selfId) return { problem: fail(403, { message: "The owner's account can't be changed this way." }) };
+	if (guard.self && user.id === selfId) return { problem: fail(403, { message: 'Use your own account settings for your account.' }) };
+	return { user };
+}
+
+/** The account an action is about, for the audit log. */
+async function who(id: string) {
+	const user = await getUserById(id);
+	return user ? { id: user.id, displayName: user.displayName } : null;
+}
+
+export const actions = {
+	account: async (event) => {
+		const { params, request, locals } = event;
+		const { problem: refused } = await target(params.id, locals.user?.id, { owner: true });
+		if (refused) return refused;
+		const form = await request.formData();
+		const before = await getUserById(params.id);
+		const problem = await adminUpdateAccount(params.id, { displayName: form.get('displayName'), email: form.get('email') });
+		if (problem) return fail(400, { message: problem });
+		const after = await getUserById(params.id);
+		await audit(event, {
+			action: 'admin_details_changed',
+			target: await who(params.id),
+			details: {
+				...(before?.displayName !== after?.displayName ? { name: [before?.displayName, after?.displayName] } : {}),
+				...(before?.email !== after?.email ? { email: [before?.email ?? null, after?.email ?? null] } : {})
+			}
+		});
+		return { done: 'Account details saved.' };
+	},
+
+	profile: async (event) => {
+		const { params, request, locals } = event;
+		const { user, problem } = await target(params.id, locals.user?.id, { owner: true });
+		if (problem) return problem;
+		if (user.anonymous) return fail(400, { message: "Guest accounts don't have a profile." });
+		const form = await request.formData();
+		await saveProfileSettings(params.id, {
+			games: form.getAll('games'),
+			tribesName: form.get('tribesName'),
+			gtaCrew: form.get('gtaCrew'),
+			visibility: form.get('visibility')
+		});
+		await audit(event, { action: 'admin_profile_changed', target: { id: user.id, displayName: user.displayName } });
+		return { done: 'Profile saved.' };
+	},
+
+	unlink: async (event) => {
+		const { params, request, locals } = event;
+		const { user, problem } = await target(params.id, locals.user?.id, { owner: true });
+		if (problem) return problem;
+		const provider = String((await request.formData()).get('provider') ?? '');
+		if (provider !== 'discord' && provider !== 'battlenet' && provider !== 'steam') return fail(400, { message: 'Unknown sign-in.' });
+		const unlinked = provider === 'battlenet' ? await unlinkBattleNet(params.id) : await unlinkProvider(params.id, provider);
+		if (!unlinked) return fail(400, { message: "That's their only way to sign in, so it can't be unlinked." });
+		await audit(event, { action: 'admin_provider_unlinked', target: { id: user.id, displayName: user.displayName }, details: { provider } });
+		return { done: provider === 'battlenet' ? 'Battle.net unlinked, and their characters removed.' : `${provider === 'steam' ? 'Steam' : 'Discord'} unlinked.` };
+	},
+
+	role: async (event) => {
+		const { params, request } = event;
+		const role = String((await request.formData()).get('role') ?? '') as Role;
+		if (!(ASSIGNABLE_ROLES as Role[]).includes(role)) return fail(400, { message: 'Unknown role.' });
+		const before = await getUserById(params.id);
+		if (!(await setUserRole(params.id, role))) return fail(403, { message: "The owner's role can't be changed." });
+		await audit(event, { action: 'admin_role_changed', target: await who(params.id), details: { role: [before?.role, role] } });
+		return { done: 'Role saved.' };
+	},
+
+	resetTwoFactor: async (event) => {
+		const { problem } = await target(event.params.id, event.locals.user?.id, { owner: true });
+		if (problem) return problem;
+		await disableTwoFactor(event.params.id);
+		await audit(event, { action: 'admin_two_step_reset', target: await who(event.params.id) });
+		return { done: 'Two-step sign-in is off. They can set it up again from their account.' };
+	},
+
+	revokeSession: async (event) => {
+		const { params, request, locals } = event;
+		const { problem } = await target(params.id, locals.user?.id, { owner: true });
+		if (problem) return problem;
+		const sessionId = String((await request.formData()).get('session') ?? '');
+		const owned = (await listUserSessions(params.id)).some((s) => s.id === sessionId);
+		if (owned) {
+			await invalidateSession(sessionId);
+			await audit(event, { action: 'admin_signed_out', target: await who(params.id), details: { devices: 1 } });
+		}
+		return { done: 'Signed out of that device.' };
+	},
+
+	revokeAll: async (event) => {
+		const { params, locals } = event;
+		const { problem } = await target(params.id, locals.user?.id, { owner: true });
+		if (problem) return problem;
+		await invalidateUserSessions(params.id, params.id === locals.user?.id ? locals.session?.id : undefined);
+		await audit(event, { action: 'admin_signed_out', target: await who(params.id), details: { devices: 'all' } });
+		return { done: 'Signed out everywhere.' };
+	},
+
+	disable: async (event) => {
+		const { params, request, locals } = event;
+		const { problem } = await target(params.id, locals.user?.id, { owner: true, self: true });
+		if (problem) return problem;
+		const reason = String((await request.formData()).get('reason') ?? '').trim().slice(0, 200) || null;
+		await setAccountDisabled(params.id, true, reason);
+		await audit(event, { action: 'admin_disabled', target: await who(params.id), details: reason ? { reason } : {} });
+		return { done: 'Account disabled and signed out everywhere.' };
+	},
+
+	enable: async (event) => {
+		await setAccountDisabled(event.params.id, false, null);
+		await audit(event, { action: 'admin_enabled', target: await who(event.params.id) });
+		return { done: 'Account enabled. They can sign in again.' };
+	},
+
+	delete: async (event) => {
+		const { params, request, locals } = event;
+		const { user, problem } = await target(params.id, locals.user?.id, { owner: true, self: true });
+		if (problem) return problem;
+		const confirm = String((await request.formData()).get('confirm') ?? '').trim();
+		if (confirm.toLowerCase() !== user.displayName.toLowerCase()) return fail(400, { message: 'Type the display name exactly to delete the account.' });
+		// Recorded before the delete so the entry keeps the name; the target link clears once the account is gone.
+		await audit(event, { action: 'admin_deleted', target: { id: user.id, displayName: user.displayName }, details: { email: user.email } });
+		await deleteUser(params.id);
+		redirect(303, '/admin/dashboard/users');
+	}
+};

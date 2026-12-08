@@ -114,3 +114,12 @@ export interface HitInput {
 	ip: string;
 	userAgent: string;
 }
+
+/** Everything the dashboard's Analytics tab shows for one date range. */
+export interface AnalyticsPanelData {
+	ranges: string[];
+	range: string;
+	demo: boolean;
+	stats: AnalyticsStats;
+	live: AnalyticsLive;
+}

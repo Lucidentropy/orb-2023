@@ -122,6 +122,8 @@
                 GitHub
             </a> -->
 
+            <a class="transition-colors hover:text-orb-highlight" href="/legal/privacy">Privacy</a>
+
             {#if !isWebampLoaded}
                 <button type="button" class="btn-row inline-flex items-center gap-[7px] transition-colors hover:text-orb-highlight" onclick={loadWebamp} title="A relic of an ancient time.">
                     <img src="/images/layout/winamp-icon.svg" alt="" class="h-4 w-4 object-contain saturate-50" />

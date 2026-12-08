@@ -1,4 +1,4 @@
-// Admin pages are only for the maintainer's own machine until the site has logins.
+// Admin pages are for the maintainer's own machine, and for signed-in admins (checked in hooks).
 import type { RequestEvent } from '@sveltejs/kit';
 import { navItems } from '$lib/data/nav/navItems';
 
@@ -8,11 +8,15 @@ const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 // connection also arrives from this machine, is never taken for a local request.
 const PROXY_HEADERS = ['x-forwarded-for', 'forwarded', 'x-real-ip', 'cf-connecting-ip'];
 
-// The nav's dev-only group lists the admin pages; their APIs live under /api/<page>.
-const ADMIN_PATHS = navItems
-	.filter((item) => item.devOnly)
-	.flatMap((item) => item.subItems ?? [])
-	.flatMap((item) => (item.url ? [item.url, `/api${item.url}`] : []));
+// Everything under /admin, plus the pages in the nav's dev-only group; their APIs live under /api/<page>.
+const ADMIN_PATHS = [
+	'/admin',
+	'/api/admin',
+	...navItems
+		.filter((item) => item.devOnly)
+		.flatMap((item) => item.subItems ?? [])
+		.flatMap((item) => (item.url ? [item.url, `/api${item.url}`] : []))
+];
 
 /** True when the request was made on the machine running the server, not through the proxy. */
 export function isLocalRequest(event: Pick<RequestEvent, 'request' | 'getClientAddress'>): boolean {

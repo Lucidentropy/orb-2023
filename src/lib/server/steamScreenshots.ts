@@ -1,6 +1,7 @@
 // Keeps the gallery in step with the public Steam screenshots of Orb's Steam group members.
 import { STEAM } from '$env/static/private';
 import { sql } from '$lib/server/db';
+import { runJob } from '$lib/server/jobs';
 import { cacheFetch } from '$lib/server/cacheHandler';
 import { getSteamGroup } from '$lib/server/steamGroup';
 import type { SteamScreenshot } from '$lib/types/steam';
@@ -106,15 +107,19 @@ async function saveScreenshots(shots: SteamScreenshot[], steamName: string) {
 }
 
 /** Adds new public screenshots from every group member, skipping members checked within the TTL. */
-export async function syncMemberScreenshots() {
-	if (store.steamScreenshotSyncing) return;
+export async function syncMemberScreenshots(): Promise<Record<string, unknown>> {
+	if (store.steamScreenshotSyncing) return { skipped: 'already running' };
+	let members = 0;
+	let failures = 0;
 	store.steamScreenshotSyncing = true;
 	try {
 		const group = await getSteamGroup().catch((err) => {
 			console.error('[steamScreenshots] Steam group unavailable:', err);
 			return null;
 		});
-		for (const member of group?.members ?? []) {
+		if (!group) throw new Error('Steam group unavailable');
+		for (const member of group.members ?? []) {
+			members++;
 			try {
 				await cacheFetch('steam', ['screenshots', member.steamid], MEMBER_TTL_MS, async () => {
 					const shots = await fetchPublicScreenshots(member.steamid);
@@ -122,17 +127,19 @@ export async function syncMemberScreenshots() {
 					return shots;
 				});
 			} catch (err) {
+				failures++;
 				console.error(`[steamScreenshots] ${member.personaname} failed:`, err);
 			}
 		}
 	} finally {
 		store.steamScreenshotSyncing = false;
 	}
+	return { members, failures };
 }
 
 export function startScreenshotSyncSchedule() {
 	clearInterval(store.steamScreenshotTimer);
-	void syncMemberScreenshots();
-	store.steamScreenshotTimer = setInterval(() => void syncMemberScreenshots(), CHECK_INTERVAL);
+	void runJob('screenshot-sync', syncMemberScreenshots);
+	store.steamScreenshotTimer = setInterval(() => void runJob('screenshot-sync', syncMemberScreenshots), CHECK_INTERVAL);
 	store.steamScreenshotTimer.unref();
 }

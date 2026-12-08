@@ -1,21 +1,21 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { clientMeta } from '$lib/server/auth/guards';
+import { completeSignIn } from '$lib/server/auth/challenge';
+import { accountUrl } from '$lib/server/auth/guards';
 import { hashPassword, passwordProblem } from '$lib/server/auth/password';
-import {
-	createSession,
-	invalidateUserSessions,
-	setSessionCookie
-} from '$lib/server/auth/session';
+import { invalidateUserSessions } from '$lib/server/auth/session';
 import { consumeEmailToken, peekEmailToken } from '$lib/server/auth/tokens';
-import { markEmailVerified, setPasswordHash } from '$lib/server/auth/users';
+import { audit } from '$lib/server/audit';
+import { getUserById, markEmailVerified, setPasswordHash } from '$lib/server/auth/users';
+import { emailEnabled } from '$lib/server/email/send';
 
-export const load = async ({ params }) => ({
-	layoutType: 'fullWidth',
-	valid: (await peekEmailToken(params.token, 'reset')) !== null
-});
+export const load = async ({ params }) => {
+	if (!emailEnabled()) redirect(303, '/login');
+	return { layoutType: 'fullWidth', valid: (await peekEmailToken(params.token, 'reset')) !== null };
+};
 
 export const actions = {
 	default: async (event) => {
+		if (!emailEnabled()) return fail(403, { message: 'Email sign-in is turned off. Use Discord or Battle.net.' });
 		const form = await event.request.formData();
 		const password = form.get('password');
 		const problem = passwordProblem(password);
@@ -30,8 +30,8 @@ export const actions = {
 		await markEmailVerified(token.userId, token.email);
 		await invalidateUserSessions(token.userId);
 
-		const { token: sessionToken, session } = await createSession(token.userId, clientMeta(event));
-		setSessionCookie(event.cookies, sessionToken, session.expiresAt);
-		redirect(303, '/account?reset=1');
+		const user = await getUserById(token.userId);
+		if (user) await audit(event, { action: 'password_reset', actor: { id: user.id, displayName: user.displayName } });
+		await completeSignIn(event, token.userId, accountUrl('/', 'account', 'reset'), 'reset');
 	}
 };

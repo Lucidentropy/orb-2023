@@ -9,6 +9,8 @@
 	import Container from '$lib/ThemeHandler.svelte';
 	import { contrastRatio } from '$lib/client/contrast';
 	import { activeTheme, activeLayout } from '$lib/stores/themeStore';
+	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
+	import { history, user } from 'svelte-awesome/icons';
 
 	type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -67,6 +69,7 @@
 		['accordion', 'Accordion'],
 		['scroll-panel', 'Scroll panel'],
 		['empty', 'Empty state'],
+		['admin', 'Admin pages'],
 		['game-pages', 'Game pages']
 	];
 
@@ -529,7 +532,11 @@
 	<div class="section-row">
 		<section id="tabs">
 			<p class="section-label">Tabs</p>
-			<p class="body-secondary">Switch views within one panel. Scrolls sideways on narrow screens.</p>
+			<p class="body-secondary">
+				Switch views within one panel. The active tab gets a highlight background as well as the underline, so it reads at a glance;
+				mark it with <code>aria-selected</code> on buttons or the <code>active</code> class on links. Keep the active tab's weight and
+				size the same as the others so the row doesn't shift. Scrolls sideways on narrow screens.
+			</p>
 			<div>
 				<div class="tabs" role="tablist">
 					{#each tabs as tab (tab.id)}
@@ -802,6 +809,58 @@
 			<h3 class="text-xl">Nothing here yet</h3>
 			<p class="body-secondary mt-1">Nobody has posted screenshots for this game.</p>
 		</div>
+	</section>
+
+	<section id="admin">
+		<p class="section-label">Admin pages</p>
+		<p class="body-secondary">
+			The admin dashboard uses open sections instead of boxes: a thin line between sections, the title on the left with an icon,
+			and the content on the right. Labels are grey, values are white, and colour only marks meaning (green on or confirmed,
+			yellow unconfirmed, red disabled or danger). Buttons use <code>btn-lg</code>. Use <code>AdminSectionTitle</code>
+			(<code>$lib/components/admin</code>) for the title; leave its description off when it would only restate the title.
+		</p>
+		<div>
+			<dl class="admin-facts admin-facts-small pb-6">
+				<div><dt>Role</dt><dd>Member</dd></div>
+				<div><dt>Status</dt><dd class="text-success">Active</dd></div>
+				<div><dt>Email</dt><dd class="text-warning">Unconfirmed</dd></div>
+			</dl>
+			<div class="admin-section">
+				<AdminSectionTitle icon={user} title="Account details" about="Name and email." />
+				<div class="flex max-w-xl flex-col gap-4">
+					<div>
+						<label for="sg-admin-name" class="admin-field-label">Display name</label>
+						<input id="sg-admin-name" class="field-input" value="Test Orbling" />
+					</div>
+					<dl class="admin-rows">
+						<div class="admin-row"><dt>Password</dt><dd>Set</dd></div>
+						<div class="admin-row"><dt>Two-step</dt><dd class="text-success">On</dd></div>
+					</dl>
+					<div><button type="button" class="btn-primary btn-lg">Save details</button></div>
+				</div>
+			</div>
+			<div class="admin-section-wide">
+				<AdminSectionTitle icon={history} title="Recent activity" />
+				<div class="overflow-x-auto">
+					<table class="admin-table min-w-[28rem]">
+						<thead><tr><th>When</th><th>Action</th><th>By</th></tr></thead>
+						<tbody>
+							<tr><td class="text-white">Dec 8, 10:14 AM</td><td class="text-white">Changed role</td><td class="text-orb-muted">Lucid</td></tr>
+							<tr><td class="text-white">Dec 8, 10:13 AM</td><td class="text-warning">Failed sign-in</td><td class="text-orb-muted">—</td></tr>
+						</tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+		<pre class="overflow-x-auto rounded bg-black/40 p-4 text-xs"><code>{`<div class="admin-section">
+  <AdminSectionTitle icon={user} title="Account details" about="Name and email." />
+  <dl class="admin-rows">
+    <div class="admin-row"><dt>Password</dt><dd>Set</dd></div>
+  </dl>
+</div>
+<div class="admin-section-wide">  <!-- full width, for tables -->
+  <table class="admin-table">…</table>
+</div>`}</code></pre>
 	</section>
 
 	<section id="game-pages">

@@ -1,13 +1,16 @@
 import { error, redirect } from '@sveltejs/kit';
-import { clientMeta, safeRedirectPath } from '$lib/server/auth/guards';
+import { audit } from '$lib/server/audit';
+import { completeSignIn } from '$lib/server/auth/challenge';
+import { accountUrl, safeRedirectPath } from '$lib/server/auth/guards';
 import { discordClient, fetchDiscordProfile } from '$lib/server/auth/providers';
-import { createSession, setSessionCookie } from '$lib/server/auth/session';
 import {
 	availableDisplayName,
 	createUser,
+	dropDiscordLink,
 	findUserIdByProvider,
 	getUserByEmail,
-	linkProvider
+	linkProvider,
+	upgradeGuestUser
 } from '$lib/server/auth/users';
 
 export const GET = async (event) => {
@@ -23,7 +26,7 @@ export const GET = async (event) => {
 
 	const code = url.searchParams.get('code');
 	const state = url.searchParams.get('state');
-	const failTo = locals.user ? '/account/connections?error=discord_failed' : '/login?error=discord_failed';
+	const failTo = locals.user ? accountUrl(next, 'connections', 'discord_failed') : '/login?error=discord_failed';
 	if (!code || !state || !expectedState || !verifier || state !== expectedState) redirect(303, failTo);
 
 	let profile;
@@ -40,9 +43,23 @@ export const GET = async (event) => {
 	// Signed in already: this is linking Discord to the current account.
 	if (locals.user) {
 		if (ownerId && ownerId !== locals.user.id)
-			redirect(303, '/account/connections?error=discord_linked_elsewhere');
-		if (!ownerId) await linkProvider(locals.user.id, 'discord', profile.id, profile.username);
-		redirect(303, '/account/connections?linked=discord');
+			redirect(303, accountUrl(next, 'connections', 'discord_linked_elsewhere'));
+		if (!ownerId) {
+			// Each account links one Discord account; a different one replaces it.
+			await dropDiscordLink(locals.user.id);
+			await linkProvider(locals.user.id, 'discord', profile.id, profile.username);
+			await audit(event, { action: 'provider_linked', details: { provider: 'discord', username: profile.username } });
+			if (locals.user.anonymous) {
+				const email = profile.email && profile.emailVerified ? profile.email.toLowerCase() : null;
+				await upgradeGuestUser(locals.user.id, {
+					displayName: await availableDisplayName(profile.globalName ?? profile.username),
+					email: email && !(await getUserByEmail(email)) ? email : null,
+					emailVerified: !!email,
+					avatarUrl: profile.avatarUrl
+				});
+			}
+		}
+		redirect(303, accountUrl(next, 'connections', 'discord_linked'));
 	}
 
 	let userId = ownerId;
@@ -58,10 +75,9 @@ export const GET = async (event) => {
 			avatarUrl: profile.avatarUrl
 		});
 		await linkProvider(user.id, 'discord', profile.id, profile.username);
+		await audit(event, { action: 'sign_up', actor: { id: user.id, displayName: user.displayName }, details: { via: 'discord' } });
 		userId = user.id;
 	}
 
-	const { token, session } = await createSession(userId, clientMeta(event));
-	setSessionCookie(cookies, token, session.expiresAt);
-	redirect(303, next);
+	return completeSignIn(event, userId, next, 'discord');
 };

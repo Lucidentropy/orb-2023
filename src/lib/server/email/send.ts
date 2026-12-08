@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { dev } from '$app/environment';
+import { env } from '$env/dynamic/private';
 import type { DevMail } from '$lib/types/auth';
 
 export interface MailMessage {
@@ -27,6 +28,15 @@ export async function sendMail(message: MailMessage): Promise<void> {
 		return;
 	}
 	console.warn(`[mail] no relay configured, not sent: "${message.subject}"`);
+}
+
+/**
+ * Whether the site can send email: once SMTP_URL is set, or in development with DEV_EMAIL=on
+ * (mail then goes to the dev outbox). Without it, email sign-in, sign-up, resets and adding an
+ * email are shown disabled.
+ */
+export function emailEnabled(): boolean {
+	return !!env.SMTP_URL || (dev && env.DEV_EMAIL === 'on');
 }
 
 export function devOutbox(): DevMail[] {

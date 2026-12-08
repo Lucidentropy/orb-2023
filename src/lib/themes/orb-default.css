@@ -478,6 +478,7 @@
     .tab[aria-selected='true'] {
         color: #fff;
         border-bottom-color: var(--orb-highlight);
+        background-color: color-mix(in srgb, var(--orb-highlight) 15%, transparent);
     }
 
     /* Pagination */
@@ -802,5 +803,78 @@
 
     .section-row > section {
         margin: 0;
+    }
+
+    /* Admin pages: open sections divided by a line, with the title on the left and content on the right. */
+    .admin-section {
+        @apply m-0 grid gap-6 space-y-0 rounded-none border-0 border-t border-border-faint bg-transparent px-0 py-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12;
+    }
+
+    .admin-section-wide {
+        @apply m-0 flex flex-col gap-5 space-y-0 rounded-none border-0 border-t border-border-faint bg-transparent px-0 py-8;
+    }
+
+    .admin-title {
+        @apply m-0 flex items-center gap-2.5 text-base font-semibold text-white;
+    }
+
+    .admin-title-icon {
+        @apply flex w-5 shrink-0 justify-center text-orb-highlight;
+    }
+
+    .admin-about {
+        @apply m-0 mt-1 pl-[1.875rem] text-sm text-orb-muted;
+    }
+
+    .admin-facts {
+        @apply m-0 flex flex-wrap gap-x-12 gap-y-4;
+    }
+
+    .admin-facts dt {
+        @apply text-xs uppercase tracking-wider text-orb-muted;
+    }
+
+    .admin-facts dd {
+        @apply m-0 mt-1 text-2xl font-semibold tabular-nums text-white;
+    }
+
+    .admin-facts-small dd {
+        @apply text-sm font-medium;
+    }
+
+    .admin-rows {
+        @apply m-0 max-w-xl divide-y divide-border-faint;
+    }
+
+    .admin-row {
+        @apply grid gap-1 py-3 sm:grid-cols-[10rem_1fr] sm:items-center sm:gap-4;
+    }
+
+    .admin-row > dt {
+        @apply text-sm text-orb-muted;
+    }
+
+    .admin-row > dd {
+        @apply m-0 text-sm text-white;
+    }
+
+    .admin-field-label {
+        @apply mb-1.5 block text-sm font-medium text-white;
+    }
+
+    .admin-table {
+        @apply w-full border-collapse text-sm;
+    }
+
+    .admin-table th {
+        @apply border-b border-border-default py-3 pr-6 text-left text-xs font-normal uppercase tracking-wider whitespace-nowrap text-orb-muted;
+    }
+
+    .admin-table td {
+        @apply border-b border-border-faint py-4 pr-6 align-middle;
+    }
+
+    .admin-table tbody tr:hover {
+        background-color: color-mix(in srgb, var(--orb-highlight) 3%, transparent);
     }
 }

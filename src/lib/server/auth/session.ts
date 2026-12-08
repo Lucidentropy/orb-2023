@@ -49,7 +49,7 @@ export async function validateSessionToken(
 	const rows = await sql<(Session & UserRow)[]>`
 		SELECT ${SESSION_COLUMNS}, ${USER_COLUMNS}
 		FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.id = ${hashToken(token)} AND s.expires_at > now()
+		WHERE s.id = ${hashToken(token)} AND s.expires_at > now() AND u.disabled_at IS NULL
 	`;
 	const row = rows[0];
 	if (!row) return null;
@@ -96,9 +96,10 @@ export async function listUserSessions(userId: string): Promise<Session[]> {
 	`;
 }
 
-export async function deleteExpiredSessions(): Promise<void> {
-	await sql`DELETE FROM sessions WHERE expires_at <= now()`;
-	await sql`DELETE FROM email_tokens WHERE expires_at <= now()`;
+export async function deleteExpiredSessions(): Promise<{ sessions: number; emailTokens: number }> {
+	const sessions = await sql`DELETE FROM sessions WHERE expires_at <= now()`;
+	const emailTokens = await sql`DELETE FROM email_tokens WHERE expires_at <= now()`;
+	return { sessions: sessions.count, emailTokens: emailTokens.count };
 }
 
 export function setSessionCookie(cookies: Cookies, token: string, expiresAt: Date): void {

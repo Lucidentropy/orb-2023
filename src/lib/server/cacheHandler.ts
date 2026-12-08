@@ -1,5 +1,6 @@
 // lib/server/cacheHandler.ts
 import { sql } from '$lib/server/db';
+import { runJob } from '$lib/server/jobs';
 import type { JsonValue } from '$lib/types/generic';
 
 function buildKey(service: string, keyParts: string[]): string {
@@ -231,7 +232,7 @@ const purgeStore = globalThis as typeof globalThis & { cachePurgeTimer?: NodeJS.
  * Deletes entries more than 30 days past their TTL, and remembered 404s after a day. Expired
  * entries are kept that long so a source that's down can still be covered by the old copy.
  */
-export async function purgeExpiredCache(): Promise<void> {
+export async function purgeExpiredCache(): Promise<{ wow: number; other: number }> {
     try {
         const [wow, other] = await Promise.all([
             sql`
@@ -247,14 +248,16 @@ export async function purgeExpiredCache(): Promise<void> {
         if (wow.count || other.count) {
             console.log(`[cache] purged ${wow.count} WoW and ${other.count} other expired entries`);
         }
+        return { wow: wow.count, other: other.count };
     } catch (err) {
         console.error('[cache] purge failed:', err);
+        throw err;
     }
 }
 
 export function startCachePurgeSchedule() {
     clearInterval(purgeStore.cachePurgeTimer);
-    void purgeExpiredCache();
-    purgeStore.cachePurgeTimer = setInterval(() => void purgeExpiredCache(), PURGE_INTERVAL);
+    void runJob('cache-purge', purgeExpiredCache);
+    purgeStore.cachePurgeTimer = setInterval(() => void runJob('cache-purge', purgeExpiredCache), PURGE_INTERVAL);
     purgeStore.cachePurgeTimer.unref();
 }

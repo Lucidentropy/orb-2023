@@ -14,6 +14,7 @@ declare global {
 		interface PageData {
 			user?: import('$lib/types/auth').PublicUser | null;
 			devMail?: import('$lib/types/auth').DevMail[];
+			emailEnabled?: boolean;
 		}
 		interface PageState {
 			viewer?: import('$lib/types/steam').ViewerData;

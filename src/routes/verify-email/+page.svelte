@@ -15,7 +15,7 @@
 		<div class="alert-success mb-4" role="status">
 			{data.email ?? 'Your email'} is confirmed. Thanks!
 		</div>
-		<p class="text-center text-sm"><a href={signedIn ? '/account' : '/login'}>{signedIn ? 'Go to your account' : 'Log in'}</a></p>
+		<p class="text-center text-sm"><a href={signedIn ? '/#account' : '/login'}>{signedIn ? 'Go to your account' : 'Log in'}</a></p>
 	{:else}
 		{#if data.status === 'invalid'}
 			<div class="alert-danger mb-4" role="alert">This link has expired or was already used.</div>

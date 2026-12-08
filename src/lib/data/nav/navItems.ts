@@ -7,6 +7,7 @@ export const navItems: NavItem[] = [
 		subItems: [
 			{ text: 'About Orb', url: '/about' },
 			{ text: 'Image Gallery', url: '/gallery' },
+			{ text: 'Members', url: '/members' },
 			{ text: 'Joining Orb', url: '/join' },
 			{ text: 'Links', url: '/links' },
 			{ text: 'Steam', url: '/steam' }
@@ -29,10 +30,9 @@ export const navItems: NavItem[] = [
 		text: 'Admin',
 		devOnly: true,
 		subItems: [
+			{ text: 'Dashboard', url: '/admin/dashboard' },
 			{ text: 'Style Guide', url: '/styleguide' },
-			{ text: 'Misc', url: '/misc' },
-			{ text: 'Site Map', url: '/site-map' },
-			{ text: 'Analytics', url: '/analytics' }
+			{ text: 'Misc', url: '/misc' }
 		]
 	}
 ];

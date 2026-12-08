@@ -6,6 +6,8 @@
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { arrowCircleOLeft, angleDown, bars, times } from 'svelte-awesome/icons';
 	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
+	import { openAccountModal } from '$lib/stores/account.svelte';
+	import { roleAtLeast } from '$lib/types/auth';
 	import type { NavItem } from '$lib/types/nav';
 	import { navItems } from '$lib/data/nav/navItems';
 
@@ -86,7 +88,7 @@
 		if (to) activeItem = groupFor(to.url.pathname);
 	});
 
-	const visibleItems = $derived(navItems.filter((item) => !item.devOnly || isDev));
+	const visibleItems = $derived(navItems.filter((item) => !item.devOnly || isDev || roleAtLeast(page.data.user?.role, 'admin')));
 	const pendingPath = $derived(navigating.to?.url.pathname ?? null);
 	const caretPath = $derived(pendingPath ?? page.url.pathname);
 
@@ -108,7 +110,7 @@
 		activeItem = null;
 	}
 
-	const accountHref = $derived(page.data.user ? '/account' : '/login');
+	const accountHref = $derived(page.data.user ? '#account' : '/login');
 	const accountLabel = $derived(page.data.user?.displayName ?? 'Login');
 
 	function isActive(url: string | undefined) {
@@ -213,7 +215,8 @@
 				<li class="relative h-full">
 					<a
 						href={accountHref}
-						class="flex h-full items-center px-2 {navText} no-underline transition-colors duration-200 {linkState(page.url.pathname.startsWith(accountHref), accountHref)}"
+						onclick={(event) => page.data.user && openAccountModal(event)}
+						class="flex h-full items-center px-2 {navText} no-underline transition-colors duration-200 {linkState(page.url.pathname === accountHref, accountHref)}"
 					>
 						{accountLabel}
 					</a>
@@ -286,7 +289,7 @@
 				<li class="border-b border-white/10">
 					<a
 						href={accountHref}
-						onclick={closeMobile}
+						onclick={(event) => { if (page.data.user) openAccountModal(event); closeMobile(); }}
 						class="flex items-center px-4 py-3 {navText} no-underline {linkState(false, accountHref)}"
 					>
 						{accountLabel}

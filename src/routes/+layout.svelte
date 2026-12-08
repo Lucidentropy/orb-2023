@@ -9,6 +9,7 @@
 	import Footer from './Footer.svelte';
 	import DiscordModal from '$lib/components/DiscordModal.svelte';
 	import DevMailModal from '$lib/components/DevMailModal.svelte';
+	import AccountModal from '$lib/components/AccountModal.svelte';
 	import { dev } from '$app/environment';
 	let { children } = $props();
 
@@ -55,6 +56,7 @@
         <Footer />
     {/if}
     <DiscordModal />
+    <AccountModal />
     {#if dev}
         <DevMailModal />
     {/if}

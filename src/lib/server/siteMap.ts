@@ -9,7 +9,7 @@ const routeFiles = import.meta.glob<string>('/src/routes/**/+page.{svelte,ts,ser
 });
 
 const sourceFiles = import.meta.glob<string>(
-	['/src/**/*.{svelte,ts,js}', '!/src/lib/data/**', '!/src/routes/site-map/**'],
+	['/src/**/*.{svelte,ts,js}', '!/src/lib/data/**', '!/src/routes/admin/dashboard/sitemap/SiteMap.svelte'],
 	{ query: '?raw', import: 'default', eager: true }
 );
 
