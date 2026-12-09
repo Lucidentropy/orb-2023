@@ -8,7 +8,7 @@
 	},
 	"postinstall": "npm run build",
 	"scripts": {
-		"start": "node build",
+		"start": "node --env-file=.env build",
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
