@@ -1,4 +1,4 @@
-import { barChart, car, cogs, database, film, history, sitemap, tasks, users } from 'svelte-awesome/icons';
+import { barChart, car, database, film, history, sitemap, tasks, users } from 'svelte-awesome/icons';
 
 export const DASHBOARD_TABS = [
 	{ href: '/admin/dashboard/analytics', label: 'Analytics', icon: barChart },
@@ -6,7 +6,6 @@ export const DASHBOARD_TABS = [
 	{ href: '/admin/dashboard/audit', label: 'Audit log', icon: history },
 	{ href: '/admin/dashboard/cache', label: 'Cache', icon: database },
 	{ href: '/admin/dashboard/jobs', label: 'Jobs', icon: tasks },
-	{ href: '/admin/dashboard/apis', label: 'API settings', icon: cogs },
 	{ href: '/admin/dashboard/gta', label: 'GTA crew', icon: car },
 	{ href: '/admin/dashboard/pogotron', label: 'Pogotron', icon: film },
 	{ href: '/admin/dashboard/sitemap', label: 'Site map', icon: sitemap }

@@ -1,10 +1,16 @@
 import { fail } from '@sveltejs/kit';
 import { audit } from '$lib/server/audit';
-import { cacheTotals, clearCacheFolder, clearCacheKey, isCacheTable } from '$lib/server/admin/cachePanel';
+import { apiSettings } from '$lib/server/admin/apiSettingsPanel';
+import { cacheSnapshot, cacheTotals, clearCacheFolder, clearCacheKey, isCacheTable } from '$lib/server/admin/cachePanel';
 
 export const load = async ({ url }) => {
 	const tableParam = url.searchParams.get('table') ?? '';
-	return { table: isCacheTable(tableParam) ? tableParam : 'wow_cache', totals: await cacheTotals() };
+	const table = isCacheTable(tableParam) ? tableParam : 'wow_cache';
+	if (url.searchParams.get('tab') === 'api-settings') {
+		return { table, rows: [], totals: [], settings: apiSettings() };
+	}
+	const [rows, totals] = await Promise.all([cacheSnapshot(table), cacheTotals()]);
+	return { table, rows, totals, settings: null };
 };
 
 export const actions = {

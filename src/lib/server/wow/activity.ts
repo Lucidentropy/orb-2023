@@ -72,13 +72,13 @@ export async function getStoredActivity(limit = 200): Promise<WowActivityItem[]>
 }
 
 /** Stored guild news, after saving Blizzard's latest feed if the cached copy has expired. */
-export async function refreshAndGetActivity(bust = false): Promise<WowActivityItem[]> {
+export async function refreshAndGetActivity(bust = false, immediate = false): Promise<WowActivityItem[]> {
     try {
         const key = ['activity', region, realmSlug, guildSlug];
         const entry = await wowCacheEntry(key);
         const age = entry ? Date.now() - entry.fetchedAt.getTime() : Infinity;
         // A fresh feed has already been saved, so there is nothing new to insert.
-        if (age <= TTL.activity && !(bust && age >= MIN_BUST_AGE)) return getStoredActivity();
+        if (!immediate && age <= TTL.activity && !(bust && age >= MIN_BUST_AGE)) return getStoredActivity();
 
         const accessToken = await getAccessToken();
         const data = await cachedFetch<WowActivityResponse>(
@@ -89,6 +89,7 @@ export async function refreshAndGetActivity(bust = false): Promise<WowActivityIt
         );
         await persistActivity((data?.activities ?? []) as WowActivityItem[]);
     } catch (err) {
+        if (immediate) throw err;
         console.error('[wowActivity] refresh failed:', err);
     }
     return getStoredActivity();

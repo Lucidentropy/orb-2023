@@ -1,5 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { cacheTreeLevel, isCacheTable } from '$lib/server/admin/cachePanel';
+import { CACHE_SORT_COLUMNS } from '$lib/types/admin';
 
 const PAGE_SIZE = 50;
 
@@ -15,6 +16,8 @@ export const GET = async ({ url }) => {
 	}
 	if (!Array.isArray(path) || path.length > 20 || !path.every((p) => typeof p === 'string')) error(400, 'Bad path');
 	const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') ?? '0', 10) || 0);
-	const level = await cacheTreeLevel(table, path, offset, PAGE_SIZE);
+	const column = CACHE_SORT_COLUMNS.find((value) => value === url.searchParams.get('sort')) ?? 'name';
+	const direction = url.searchParams.get('direction') === 'desc' ? 'desc' : 'asc';
+	const level = await cacheTreeLevel(table, path, offset, PAGE_SIZE, column, direction);
 	return json({ ...level, offset, pageSize: PAGE_SIZE }, { headers: { 'cache-control': 'no-store' } });
 };

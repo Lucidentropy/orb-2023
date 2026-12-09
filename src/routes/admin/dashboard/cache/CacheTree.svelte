@@ -1,56 +1,44 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { indexCache } from './indexCache';
 	import { enhance } from '$app/forms';
-	import type { CacheTable, CacheTreeNode } from '$lib/types/admin';
+	import type { CacheSnapshotRow, CacheSortColumn, CacheSortDirection, CacheTable, CacheTreeNode } from '$lib/types/admin';
 
-	let { table, label, onCleared }: { table: CacheTable; label: string; onCleared: () => void } = $props();
+	let { table, label, rows }: { table: CacheTable; label: string; rows: CacheSnapshotRow[] } = $props();
+	let open = $state<Record<string, boolean>>({});
+	let limits = $state<Record<string, number>>({});
+	let sortColumn = $state<CacheSortColumn>('name');
+	let sortDirection = $state<CacheSortDirection>('asc');
+	const rootPath = $derived(table === 'wow_cache' ? ['wow'] : []);
+	const levels = $derived(indexCache(rows, rootPath));
+	const id = (path: string[]) => JSON.stringify(path);
 
-	interface Folder {
-		children: CacheTreeNode[];
-		total: number;
-		loading: boolean;
-		error: boolean;
-	}
-
-	// Loaded folders and which are open, keyed by their path joined with "/".
-	let folders = $state<Record<string, Folder>>({});
-	let open = $state<Record<string, boolean>>({ '': true });
-
-	const id = (path: string[]) => path.join('/');
-
-	async function load(path: string[], append = false) {
-		const key = id(path);
-		const current = folders[key];
-		folders[key] = { children: append ? (current?.children ?? []) : [], total: current?.total ?? 0, loading: true, error: false };
-		try {
-			const params = new URLSearchParams({ table, path: JSON.stringify(path), offset: String(append ? (current?.children.length ?? 0) : 0) });
-			const res = await fetch(`/api/admin/cache/tree?${params}`);
-			if (!res.ok) throw new Error(String(res.status));
-			const level = (await res.json()) as { children: CacheTreeNode[]; total: number };
-			folders[key] = { children: [...folders[key].children, ...level.children], total: level.total, loading: false, error: false };
-		} catch {
-			folders[key] = { ...folders[key], loading: false, error: true };
+	function sorted(path: string[]) {
+		const name = (node: CacheTreeNode) => node.path.slice(path.length).join(':') || node.entry?.key || '';
+		function value(node: CacheTreeNode) {
+			switch (sortColumn) {
+				case 'size': return node.bytes;
+				case 'items': return node.entries > 1 ? node.entries : null;
+				case 'ttl': return node.entry?.ttlMs ?? null;
+				case 'expired': return node.entry ? Number(node.entry.expired) : null;
+				case 'fetched': return node.entry ? Date.parse(node.entry.fetchedAt) : null;
+				default: return 0;
+			}
 		}
+		return [...(levels.get(id(path)) ?? [])].sort((a, b) => {
+			const x = value(a), y = value(b);
+			if ((x === null) !== (y === null)) {
+				const nullOrder = sortColumn === 'items' ? 1 : -1;
+				return x === null ? nullOrder : -nullOrder;
+			}
+			const order = sortColumn === 'name' ? name(a).localeCompare(name(b)) : Number(x) - Number(y);
+			return order * (sortDirection === 'asc' ? 1 : -1) || name(a).localeCompare(name(b));
+		});
 	}
 
-	function toggle(path: string[]) {
-		const key = id(path);
-		open[key] = !open[key];
-		if (open[key] && !folders[key]) load(path);
+	function sortBy(column: CacheSortColumn) {
+		sortDirection = sortColumn === column && sortDirection === 'asc' ? 'desc' : 'asc';
+		sortColumn = column;
 	}
-
-	/** Reloads every open folder after a clear, so counts and sizes are current. */
-	async function reloadOpen() {
-		const paths = Object.keys(open).filter((k) => open[k]);
-		folders = {};
-		await Promise.all(paths.map((k) => load(k ? k.split('/') : [])));
-		onCleared();
-	}
-
-	// The page re-creates this component when the table changes, so the root loads once here.
-	onMount(() => {
-		load([]);
-	});
 
 	function size(bytes: number): string {
 		if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -77,14 +65,28 @@
 		return ({ cancel }: { cancel: () => void }) => {
 			if (!confirm(text)) cancel();
 			return async ({ update }: { update: (o?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void> }) => {
-				await update({ reset: false, invalidateAll: false });
-				await reloadOpen();
+				await update({ reset: false });
 			};
 		};
 	}
 </script>
 
+{#snippet sortButton(column: CacheSortColumn, title: string, classes: string)}
+	{@const sortLabel = column === 'name' ? 'Key' : title}
+	<button
+		type="button"
+		class="btn-link uppercase tracking-wider {classes}"
+		aria-label={sortColumn === column
+			? `${sortLabel}, sorted ${sortDirection === 'asc' ? 'ascending' : 'descending'}. Reverse sort order`
+			: `Sort by ${sortLabel}`}
+		onclick={() => sortBy(column)}
+	>
+		{title}{#if sortColumn === column}<span aria-hidden="true"> {sortDirection === 'asc' ? '↑' : '↓'}</span>{/if}
+	</button>
+{/snippet}
+
 {#snippet clearButton(path: string[], key: string | null, text: string)}
+	{@const label = key ? `Clear ${key}` : `Clear folder ${path.join(' › ')}`}
 	<form method="POST" action="?/clear" use:enhance={confirmClear(text)}>
 		<input type="hidden" name="table" value={table} />
 		{#if key}
@@ -92,86 +94,77 @@
 		{:else}
 			<input type="hidden" name="path" value={JSON.stringify(path)} />
 		{/if}
-		<button class="btn-link text-xs text-danger">Clear</button>
+		<button type="submit" class="btn-link size-6 text-lg leading-none text-danger" aria-label={label} title={label}>×</button>
 	</form>
 {/snippet}
 
-{#snippet stats(node: CacheTreeNode)}
-	<span class="w-20 shrink-0 text-right tabular-nums text-white">{node.key ? '' : node.entries.toLocaleString()}</span>
-	<span class="w-20 shrink-0 text-right tabular-nums text-orb-muted">{size(node.bytes)}</span>
-	<span class="hidden w-28 shrink-0 text-right whitespace-nowrap sm:block {node.expired ? 'text-warning' : 'text-orb-subtle'}">
-		{#if node.key && node.ttlMs !== null}
-			{ttl(node.ttlMs)}{node.expired ? ' · expired' : ''}
-		{:else}
-			{node.expired ? `${node.expired.toLocaleString()} expired` : ''}
-		{/if}
+{#snippet stats(entries: number, bytes: number, entry: CacheTreeNode['entry'])}
+	<span class="w-16 shrink-0 text-right tabular-nums text-orb-muted">{entries > 1 ? entries.toLocaleString() : ''}</span>
+	<span class="w-16 shrink-0 text-right tabular-nums text-orb-muted">{size(bytes)}</span>
+	<span class="w-16 shrink-0 text-right whitespace-nowrap tabular-nums {entry?.expired ? 'text-warning' : 'text-orb-subtle'}" title={entry?.expired ? 'Expired' : undefined}>
+		{entry ? ttl(entry.ttlMs) : ''}{#if entry?.expired}<span class="sr-only"> (expired)</span>{/if}
 	</span>
-	<span class="hidden w-24 shrink-0 text-right whitespace-nowrap text-orb-subtle md:block">{age(node.fetchedAt)}</span>
+	<span class="hidden w-20 shrink-0 text-right whitespace-nowrap text-orb-subtle md:block">{entry ? age(entry.fetchedAt) : ''}</span>
 {/snippet}
 
 {#snippet level(path: string[], depth: number)}
-	{@const folder = folders[id(path)]}
-	{#if folder}
-		<ul class="m-0 list-none p-0">
-			{#each folder.children as node (node.segment)}
-				{@const childPath = [...path, node.segment]}
-				{@const isOpen = open[id(childPath)]}
-				<li>
-					<div class="flex items-center gap-3 border-b border-border-faint py-2.5 pr-3 hover:bg-orb-highlight/[0.03]" style="padding-left: {depth * 1.25}rem">
-						{#if node.key}
-							<span class="w-4 shrink-0 text-center text-orb-subtle" aria-hidden="true">·</span>
-							<span class="min-w-0 flex-1 truncate font-mono text-sm text-orb-highlight" title={node.key}>{node.segment || '(this key)'}</span>
-						{:else}
-							<button
-								type="button"
-								class="btn-link flex min-w-0 flex-1 items-center gap-2 text-left no-underline"
-								aria-expanded={!!isOpen}
-								onclick={() => toggle(childPath)}
-							>
-								<span class="w-4 shrink-0 text-center text-orb-muted" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
-								<span class="truncate font-mono text-sm text-white">{node.segment || '(empty)'}</span>
-							</button>
-						{/if}
-						{@render stats(node)}
-						<span class="w-12 shrink-0 text-right">
-							{@render clearButton(
-								childPath,
-								node.key,
-								node.key ? `Clear ${node.key}?` : `Clear all ${node.entries.toLocaleString()} entries under ${childPath.join(' › ')}? They'll be fetched again as pages need them.`
-							)}
-						</span>
-					</div>
-					{#if !node.key && isOpen}
-						{@render level(childPath, depth + 1)}
+	{@const children = sorted(path)}
+	{@const limit = limits[id(path)] ?? 50}
+	<ul class="m-0 list-none p-0">
+		{#each children.slice(0, limit) as { path: childPath, entry, entries, bytes } (JSON.stringify(entry?.key ?? childPath))}
+			{@const name = childPath.slice(path.length).map((part) => part || '(empty)').join(':')}
+			{@const isOpen = open[id(childPath)]}
+			<li>
+				<div class="flex items-center gap-2 border-b border-border-faint py-2.5 pr-3 hover:bg-orb-highlight/[0.03]" style="padding-left: {depth * 1.25}rem">
+					{#if entry}
+						<span class="w-4 shrink-0 text-center text-orb-subtle" aria-hidden="true">·</span>
+						<span class="min-w-0 flex-1 truncate font-mono text-sm text-orb-highlight" title={entry.key}>{name || entry.key}</span>
+					{:else}
+						<button
+							type="button"
+							class="btn-link flex min-w-0 flex-1 items-center gap-2 text-left no-underline"
+							aria-expanded={!!isOpen}
+							onclick={() => (open[id(childPath)] = !isOpen)}
+						>
+							<span class="w-4 shrink-0 text-center text-orb-muted" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+							<span class="truncate font-mono text-sm text-white">{name}</span>
+						</button>
 					{/if}
-				</li>
-			{/each}
-		</ul>
-		{#if folder.loading}
-			<p class="m-0 border-b border-border-faint py-2 text-xs text-orb-subtle" style="padding-left: {depth * 1.25 + 1.5}rem">Loading…</p>
-		{:else if folder.error}
-			<p class="m-0 border-b border-border-faint py-2 text-xs text-danger" style="padding-left: {depth * 1.25 + 1.5}rem">
-				Couldn't load this folder. <button type="button" class="btn-link text-xs" onclick={() => load(path)}>Try again</button>
-			</p>
-		{:else if folder.children.length < folder.total}
-			<div class="flex items-center gap-3 border-b border-border-faint py-2 text-xs" style="padding-left: {depth * 1.25 + 1.5}rem">
-				<span class="text-orb-subtle">Showing {folder.children.length.toLocaleString()} of {folder.total.toLocaleString()}</span>
-				<button type="button" class="btn-link text-xs" onclick={() => load(path, true)}>Show 50 more</button>
-			</div>
-		{/if}
+					{@render stats(entries, bytes, entry)}
+					<span class="w-6 shrink-0 text-right">
+						{@render clearButton(
+							childPath,
+							entry?.key ?? null,
+							entry ? `Clear ${entry.key}?` : `Clear all ${entries.toLocaleString()} entries under ${childPath.join(' › ')}? They'll be fetched again as pages need them.`
+						)}
+					</span>
+				</div>
+				{#if !entry && isOpen}
+					{@render level(childPath, depth + 1)}
+				{/if}
+			</li>
+		{/each}
+	</ul>
+	{#if depth === 0 && children.length === 0}
+		<p class="m-0 border-b border-border-faint py-2 text-sm text-orb-subtle">No cached entries.</p>
+	{:else if limit < children.length}
+		<div class="flex items-center gap-2 border-b border-border-faint py-2 text-xs" style="padding-left: {depth * 1.25 + 1.5}rem">
+			<span class="text-orb-subtle">Showing {limit.toLocaleString()} of {children.length.toLocaleString()}</span>
+			<button type="button" class="btn-link text-xs" onclick={() => (limits[id(path)] = limit + 50)}>Show 50 more</button>
+		</div>
 	{/if}
 {/snippet}
 
 <div class="overflow-x-auto">
-	<div class="flex min-w-[40rem] items-center gap-3 border-b border-border-default py-3 pr-3 text-xs uppercase tracking-wider text-orb-muted">
-		<span class="flex-1">{label}</span>
-		<span class="w-20 shrink-0 text-right">Entries</span>
-		<span class="w-20 shrink-0 text-right">Size</span>
-		<span class="hidden w-28 shrink-0 text-right sm:block">TTL / expired</span>
-		<span class="hidden w-24 shrink-0 text-right md:block">Newest</span>
-		<span class="w-12 shrink-0"></span>
+	<div class="flex min-w-[33rem] items-center gap-2 border-b border-border-default py-3 pr-3 text-xs uppercase tracking-wider text-orb-muted md:min-w-[38rem]">
+		{@render sortButton('name', label, 'flex-1 text-left')}
+		{@render sortButton('items', 'Items', 'w-16 shrink-0 text-right')}
+		{@render sortButton('size', 'Size', 'w-16 shrink-0 text-right')}
+		{@render sortButton('ttl', 'TTL', 'w-16 shrink-0 text-right')}
+		{@render sortButton('fetched', 'Fetched', 'hidden w-20 shrink-0 text-right md:block')}
+		<span class="w-6 shrink-0"></span>
 	</div>
-	<div class="min-w-[40rem]">
-		{@render level([], 0)}
+	<div class="min-w-[33rem] md:min-w-[38rem]">
+		{@render level(rootPath, 0)}
 	</div>
 </div>

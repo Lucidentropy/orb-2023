@@ -1,3 +1,3 @@
-import { apiSettings } from '$lib/server/admin/apiSettingsPanel';
+import { redirect } from '@sveltejs/kit';
 
-export const load = () => apiSettings();
+export const load = () => redirect(308, '/admin/dashboard/cache?tab=api-settings');

@@ -71,13 +71,21 @@ export interface JobSummary {
 	runs: JobRun[];
 }
 
-/** One folder or file in the cache tree. Files carry the full `key` and their TTL. */
+/** One folder or stored row in the cache tree. */
 export interface CacheTreeNode {
-	segment: string;
+	path: string[];
 	entries: number;
 	bytes: number;
-	expired: number;
-	fetchedAt: Date;
-	key: string | null;
-	ttlMs: number | null;
+	entry: {
+		key: string;
+		expired: boolean;
+		fetchedAt: string;
+		ttlMs: number;
+	} | null;
 }
+
+export type CacheSnapshotRow = NonNullable<CacheTreeNode['entry']> & { path: string[]; bytes: number };
+
+export const CACHE_SORT_COLUMNS = ['name', 'items', 'size', 'ttl', 'expired', 'fetched'] as const;
+export type CacheSortColumn = (typeof CACHE_SORT_COLUMNS)[number];
+export type CacheSortDirection = 'asc' | 'desc';

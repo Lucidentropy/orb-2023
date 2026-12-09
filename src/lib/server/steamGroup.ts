@@ -1,11 +1,12 @@
 // Orb's Steam group and its members.
 import { STEAM } from '$env/static/private';
-import { cacheFetch } from '$lib/server/cacheHandler';
+import { cacheFetch, cacheSet } from '$lib/server/cacheHandler';
 import type { JsonValue } from '$lib/types/generic';
 import type { SteamGroup, SteamMember } from '$lib/types/steam';
 import { TTL, TIMEOUT } from '$lib/apiConfig';
 
 const GROUP_SLUG = 'orb';
+const ROSTER_KEY = ['guild', GROUP_SLUG];
 const ROSTER_TTL_MS = TTL.steam.groupRoster;
 const LIVE_TTL_MS = TTL.steam.groupLive;
 const SUMMARY_BATCH_SIZE = 100;
@@ -13,7 +14,13 @@ const TIMEOUT_MS = TIMEOUT.steam;
 
 /** The member list with names and avatars, refreshed daily; falls back to the last copy if Steam fails. */
 export function getSteamGroup(): Promise<SteamGroup> {
-	return cachedGroup(['guild', GROUP_SLUG], ROSTER_TTL_MS);
+	return cachedGroup(ROSTER_KEY, ROSTER_TTL_MS);
+}
+
+export async function refreshSteamGroup(): Promise<SteamGroup> {
+	const group = await fetchSteamGroup();
+	await cacheSet('steam', ROSTER_KEY, group as unknown as JsonValue, ROSTER_TTL_MS);
+	return group;
 }
 
 /** The same group with online and in-game status no more than a few minutes old. */

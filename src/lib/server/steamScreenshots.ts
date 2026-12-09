@@ -2,8 +2,8 @@
 import { STEAM } from '$env/static/private';
 import { sql } from '$lib/server/db';
 import { runJob } from '$lib/server/jobs';
-import { cacheFetch } from '$lib/server/cacheHandler';
-import { getSteamGroup } from '$lib/server/steamGroup';
+import { cacheFetch, cacheSet } from '$lib/server/cacheHandler';
+import { getSteamGroup, refreshSteamGroup } from '$lib/server/steamGroup';
 import type { SteamScreenshot } from '$lib/types/steam';
 import { TTL, TIMEOUT, INTERVAL, BATCH } from '$lib/apiConfig';
 
@@ -106,26 +106,25 @@ async function saveScreenshots(shots: SteamScreenshot[], steamName: string) {
 	`;
 }
 
-/** Adds new public screenshots from every group member, skipping members checked within the TTL. */
-export async function syncMemberScreenshots(): Promise<Record<string, unknown>> {
+/** Fetches the current Steam roster and updates its public screenshots. */
+export async function syncMemberScreenshots(force = false): Promise<Record<string, unknown>> {
 	if (store.steamScreenshotSyncing) return { skipped: 'already running' };
 	let members = 0;
 	let failures = 0;
 	store.steamScreenshotSyncing = true;
 	try {
-		const group = await getSteamGroup().catch((err) => {
-			console.error('[steamScreenshots] Steam group unavailable:', err);
-			return null;
-		});
-		if (!group) throw new Error('Steam group unavailable');
+		const group = await (force ? refreshSteamGroup() : getSteamGroup());
 		for (const member of group.members ?? []) {
 			members++;
 			try {
-				await cacheFetch('steam', ['screenshots', member.steamid], MEMBER_TTL_MS, async () => {
+				const key = ['screenshots', member.steamid];
+				const fetchAndSave = async () => {
 					const shots = await fetchPublicScreenshots(member.steamid);
 					await saveScreenshots(shots, member.personaname);
 					return shots;
-				});
+				};
+				if (force) await cacheSet('steam', key, await fetchAndSave(), MEMBER_TTL_MS);
+				else await cacheFetch('steam', key, MEMBER_TTL_MS, fetchAndSave);
 			} catch (err) {
 				failures++;
 				console.error(`[steamScreenshots] ${member.personaname} failed:`, err);

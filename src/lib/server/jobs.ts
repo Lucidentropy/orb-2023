@@ -2,8 +2,8 @@ import { sql } from '$lib/server/db';
 
 /** The site's scheduled jobs, as the admin Jobs page lists them. */
 export const JOBS = {
-	'wow-refresh': { label: 'WoW guild refresh', about: 'Rebuilds both guild rosters and the guild news after midnight Pacific.', schedule: 'Daily' },
-	'screenshot-sync': { label: 'Steam screenshot sync', about: "Adds new public screenshots from the Steam group's members.", schedule: 'Hourly' },
+	'wow-refresh': { label: 'WoW guild refresh', about: 'Checks at startup and after midnight Pacific. Refreshes missing or stale guild data once per day.', schedule: 'Daily' },
+	'screenshot-sync': { label: 'Steam screenshot sync', about: 'Checks for new public screenshots at startup and hourly, using fresh cached responses.', schedule: 'Hourly' },
 	'cache-purge': { label: 'Cache purge', about: 'Deletes cache entries 30 days past their TTL, and remembered 404s after a day.', schedule: 'Daily' },
 	'session-purge': { label: 'Session and guest cleanup', about: 'Deletes expired sessions, guest accounts unused for 30 days and audit entries over a year old.', schedule: 'Every 6 hours' }
 } as const;

@@ -17,7 +17,7 @@ export async function purgeSessionsAndGuests() {
 
 const RUNNERS: Record<JobId, () => Promise<Record<string, unknown> | void>> = {
 	'wow-refresh': refreshGuilds,
-	'screenshot-sync': syncMemberScreenshots,
+	'screenshot-sync': () => syncMemberScreenshots(true),
 	'cache-purge': purgeExpiredCache,
 	'session-purge': purgeSessionsAndGuests
 };
@@ -60,14 +60,19 @@ export async function startJobNow(id: JobId): Promise<string | null> {
 async function checkAndStart(id: JobId): Promise<string | null> {
 	const [last] = await sql<{ startedAt: Date; finishedAt: Date | null }[]>`
 		SELECT started_at AS "startedAt", finished_at AS "finishedAt" FROM job_runs
-		WHERE job = ${id} ORDER BY started_at DESC LIMIT 1
+		WHERE job = ${id}
+		ORDER BY started_at DESC LIMIT 1
 	`;
 	const refuse = (reason: string) => {
 		starting.delete(id);
 		return reason;
 	};
 	if (last && !last.finishedAt && Date.now() - last.startedAt.getTime() < 60 * 60 * 1000) return refuse('That job is already running.');
-	if (last && Date.now() - last.startedAt.getTime() < MIN_GAP_MS) {
+	const [lastManual] = await sql<{ startedAt: Date }[]>`
+		SELECT started_at AS "startedAt" FROM job_runs WHERE job = ${id} AND trigger = 'manual'
+		ORDER BY started_at DESC LIMIT 1
+	`;
+	if (lastManual && Date.now() - lastManual.startedAt.getTime() < MIN_GAP_MS) {
 		return refuse(`That job ran in the last ${Math.round(MIN_GAP_MS / 60000)} minutes. Try again a little later.`);
 	}
 	void runJob(id, RUNNERS[id], 'manual').finally(() => starting.delete(id));
