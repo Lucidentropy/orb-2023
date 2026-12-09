@@ -67,9 +67,10 @@
 	let companionAnimations = $state<string[]>([]);
 
 	const companion = $derived(charData?.companion ?? null);
+	const isHunterPet = $derived(companion?.guessed === false);
 	// Hunter pets sit at their owner's side when the model has a sit; demons stand ready.
 	const companionAnimation = $derived(
-		(!companion?.guessed && PET_SIT.find((a) => companionAnimations.includes(a))) || 'Stand'
+		(isHunterPet && PET_SIT.find((a) => companionAnimations.includes(a))) || 'Stand'
 	);
 
 	const poses = $derived.by(() => {
@@ -105,14 +106,19 @@
 		>
 			<!-- Drawn first, so the character stands in front of it; it ignores the mouse to keep the slots usable -->
 			{#if companion && edition.features.model3d}
-				<div class="companion pointer-events-none absolute hidden md:block">
-					<CharacterModel
-						npcDisplayId={companion.displayId}
-						bind:ready={companionReady}
-						bind:animations={companionAnimations}
-						animation={companionAnimation}
-						startTurn={START_TURN}
-					/>
+				<div
+					class="companion pointer-events-none absolute hidden md:block"
+					class:hunter-pet={isHunterPet}
+				>
+					<div class="companion-model absolute inset-0">
+						<CharacterModel
+							npcDisplayId={companion.displayId}
+							bind:ready={companionReady}
+							bind:animations={companionAnimations}
+							animation={companionAnimation}
+							startTurn={START_TURN}
+						/>
+					</div>
 					{#if companionReady && !companion.guessed}
 						<p
 							class="companion-label absolute inset-x-0 bottom-0 mb-0 text-center text-xs leading-tight"
@@ -289,6 +295,18 @@
 		bottom: 4%;
 		width: min(30rem, 50%);
 		height: 65%;
+	}
+
+	.hunter-pet {
+		bottom: 0;
+		height: 100%;
+	}
+
+	.hunter-pet .companion-model {
+		top: auto;
+		bottom: 4%;
+		height: 65%;
+		transform: translateY(100px) scale(1.3);
 	}
 
 	.companion-label {
