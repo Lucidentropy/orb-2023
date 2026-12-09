@@ -148,7 +148,7 @@
 			<dl class="admin-rows">
 				{@render row('Password', account.hasPassword ? 'Set' : 'None', !account.hasPassword)}
 				{#each account.linked as link (link.provider)}
-					<div class="admin-row">
+					<div class="admin-row py-2">
 						<dt>{providerName(link.provider)}</dt>
 						<dd class="flex flex-wrap items-center justify-between gap-3">
 							<span class="text-white">{link.username ?? 'Linked'} <span class="text-orb-muted">· linked {when(link.linkedAt)}</span></span>

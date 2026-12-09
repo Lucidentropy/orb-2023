@@ -6,6 +6,7 @@ import type {
 	WowAchievementEntry,
 	WowAchievementSummary,
 	WowAchievementsResponse,
+	WowBestKey,
 	WowEncountersResponse,
 	WowExpansionProgress,
 	WowInstanceDifficulty,
@@ -415,14 +416,27 @@ export async function getCharacterProgress(realm: string, name: string, bust = f
 	const kills = withMissingBosses(killsByInstance(raids, dungeons), instances);
 
 	// Keystone runs use their own dungeon ids, so they are matched to journal instances by name.
-	const bestKeys = new Map<string, { level: number; timed: boolean }>();
+	const bestKeys = new Map<string, WowBestKey>();
 	for (const run of keystone?.best_runs ?? []) {
 		const dungeonName = run.dungeon?.name?.toLowerCase();
 		if (!dungeonName) continue;
 		const timed = !!run.is_completed_within_time;
 		const prev = bestKeys.get(dungeonName);
 		if (!prev || run.keystone_level > prev.level || (run.keystone_level === prev.level && timed)) {
-			bestKeys.set(dungeonName, { level: run.keystone_level, timed });
+			bestKeys.set(dungeonName, {
+				level: run.keystone_level,
+				timed,
+				duration: run.duration ?? null,
+				completedAt: run.completed_timestamp ?? null,
+				rating: run.mythic_rating?.rating ?? null,
+				affixes: (run.keystone_affixes ?? []).map((a) => ({ id: a.id, name: a.name })),
+				party: (run.members ?? []).map((m) => ({
+					name: m.character?.name ?? 'Unknown',
+					realm: m.character?.realm?.slug ?? null,
+					spec: m.specialization?.name ?? null,
+					itemLevel: m.equipped_item_level ?? null
+				}))
+			});
 		}
 	}
 

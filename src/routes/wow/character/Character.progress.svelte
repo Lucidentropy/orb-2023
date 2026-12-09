@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { TIMEWALKING, difficultySlots, type WowDifficultySlot } from '$lib/data/wow/difficulties';
-	import { wowKeyColor } from '$lib/wow/format';
+	import { SPEC_ROLE, wowKeyColor } from '$lib/wow/format';
 	import type { WowInstanceDifficulty, WowInstanceProgress, WowProgressData } from '$lib/types/wow';
 
 	type Kind = 'raids' | 'dungeons';
@@ -34,6 +34,17 @@
 	);
 
 	/** The difficulties this instance comes in, so Naxxramas shows 10 and 25 but no heroic. */
+	const ROLE_GLYPH: Record<string, string> = { Tank: '🛡', Healer: '✚', DPS: '⚔' };
+
+	/** A run's length as the game shows it, 30:43 or 1:02:10. */
+	function runTime(ms: number) {
+		const total = Math.round(ms / 1000);
+		const h = Math.floor(total / 3600);
+		const m = Math.floor((total % 3600) / 60);
+		const s = String(total % 60).padStart(2, '0');
+		return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+	}
+
 	// Optional bosses the journal lists after a raid's real end, on every difficulty.
 	const OPTIONAL_LAST = new Set(['Algalon the Observer']);
 
@@ -55,9 +66,7 @@
 		// so the journal's Normal on them is the Timewalking version.
 		// Siege of Orgrimmar had both sizes and flexible ones, so a Mythic mode marks a real Normal.
 		const legacy =
-			kind === 'raids' &&
-			modes.some((m) => m.startsWith('LEGACY_')) &&
-			!modes.includes('MYTHIC');
+			kind === 'raids' && modes.some((m) => m.startsWith('LEGACY_')) && !modes.includes('MYTHIC');
 		const slots = difficultySlots(modes).map((s) => (legacy && s.label === 'N' ? TIMEWALKING : s));
 		// The season view is about Mythic+, so it only asks whether each dungeon was done on Mythic.
 		return expansion?.name === CURRENT_SEASON ? slots.filter((s) => s.label === 'M') : slots;
@@ -376,7 +385,7 @@
 										></span
 									>
 								{/if}
-								{#if runs}
+								{#if runs && expansion.name !== CURRENT_SEASON}
 									<span
 										class="clear absolute top-2 right-2 tabular-nums"
 										title="Final boss killed {runs.toLocaleString()} {runs === 1
@@ -387,8 +396,7 @@
 								{/if}
 
 								<span class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
-									<span
-										class="name min-w-0 text-base leading-tight font-semibold text-white"
+									<span class="name min-w-0 text-base leading-tight font-semibold text-white"
 										>{instance.name}<span class="sr-only">
 											({kind === 'raids' ? 'raid' : 'dungeon'})</span
 										></span
@@ -415,6 +423,7 @@
 	{@const instance = hovered.instance}
 	{@const slots = slotsFor(instance, hovered.kind)}
 	{@const bosses = bossesOf(instance)}
+	{@const season = expansion?.name === CURRENT_SEASON}
 	<div
 		class="pointer-events-none fixed z-50 space-y-3 rounded border border-border-faint bg-bg-deep p-3 shadow-panel"
 		style="left: {hovered.x}px; width: {hovered.width}px;"
@@ -423,18 +432,70 @@
 		{#if hovered.cut && instance.description}
 			<p class="mb-4 text-xs leading-snug text-orb-muted italic">{instance.description}</p>
 		{/if}
-		{#if instance.bestKey}
-			<p class="mb-3 flex justify-between gap-2 text-xs">
-				<span class="text-orb-highlight">Best key this season</span>
-				<span class="font-semibold" style="color: {wowKeyColor(instance.bestKey.level)};"
-					>+{instance.bestKey.level}
-					<span class="font-normal text-orb-subtle"
-						>{instance.bestKey.timed ? 'timed' : 'over time'}</span
-					></span
-				>
-			</p>
-		{/if}
-		{#if hovered.kind === 'dungeons' && slots.length}
+		{#if season && instance.bestKey}
+			{@const key = instance.bestKey}
+			<div class="space-y-2.5 text-xs">
+				<div class="flex items-start justify-between gap-3">
+					<div>
+						<p class="mb-0 text-orb-muted">Best run this season</p>
+						<p
+							class="mb-0 text-2xl leading-tight font-bold"
+							style="color: {wowKeyColor(key.level)};"
+						>
+							+{key.level}
+						</p>
+					</div>
+					<div class="text-right tabular-nums">
+						{#if key.duration}
+							<p class="mb-0 text-base font-semibold text-white">{runTime(key.duration)}</p>
+						{/if}
+						<p class="mb-0 {key.timed ? 'text-success' : 'text-danger-muted'}">
+							{key.timed ? 'Timed' : 'Over time'}
+						</p>
+						{#if key.rating}
+							<p class="mb-0" style="color: {wowKeyColor(key.level)};">
+								Rating {Math.round(key.rating).toLocaleString()}
+							</p>
+						{/if}
+					</div>
+				</div>
+				{#if key.affixes?.length}
+					<p class="mb-0 text-orb-highlight">
+						<span class="text-orb-subtle">Affixes:</span>
+						{key.affixes.map((a) => a.name).join(', ')}
+					</p>
+				{/if}
+				{#if key.party?.length}
+					<ul class="mb-0 list-none space-y-0.5 border-t border-border-faint/30 pt-2 pl-0">
+						{#each key.party as member (member.name + member.realm)}
+							<li class="flex justify-between gap-2">
+								<span class="min-w-0 truncate">
+									<span class="role" aria-hidden="true"
+										>{ROLE_GLYPH[SPEC_ROLE[member.spec ?? ''] ?? ''] ?? '•'}</span
+									>
+									<span class="font-semibold text-white">{member.name}</span>
+									{#if member.spec}<span class="text-orb-subtle"> {member.spec}</span>{/if}
+								</span>
+								{#if member.itemLevel}
+									<span class="shrink-0 text-orb-muted tabular-nums">{member.itemLevel}</span>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				{#if key.completedAt}
+					<p class="mb-0 text-orb-subtle">
+						{new Date(key.completedAt).toLocaleDateString('en-US', {
+							month: 'short',
+							day: 'numeric',
+							year: 'numeric'
+						})}
+					</p>
+				{/if}
+			</div>
+		{:else if season}
+			<p class="mb-0 text-xs text-orb-subtle">No keystone run this season.</p>
+		{:else if hovered.kind === 'dungeons' && slots.length}
 			<!-- Blizzard only records a dungeon's final boss, so each difficulty just shows its runs -->
 			<dl class="mb-0 text-xs">
 				{#each slots as slot (slot.label)}
@@ -524,7 +585,6 @@
 		--portal: #a335ee;
 	}
 
-
 	.instance:hover,
 	.instance:focus-visible {
 		border-color: var(--portal);
@@ -544,7 +604,6 @@
 		opacity: 1;
 		transform: scale(1.04);
 	}
-
 
 	.shade {
 		background: linear-gradient(
@@ -635,7 +694,6 @@
 		transition: opacity 200ms ease;
 	}
 
-
 	.instance:hover .portal-glow {
 		opacity: 0;
 	}
@@ -694,6 +752,12 @@
 		text-shadow:
 			0 1px 3px rgba(0, 0, 0, 0.95),
 			0 0 8px rgba(0, 0, 0, 0.8);
+	}
+
+	.role {
+		display: inline-block;
+		width: 1.1em;
+		color: var(--orb-muted);
 	}
 
 	.dot {

@@ -259,27 +259,24 @@
 							</form>
 							<form class="space-y-4" onsubmit={(e) => { e.preventDefault(); act('profile', { ...profileForm }); }}>
 								<fieldset class="border-0 p-0">
-									<legend class="field-label">Games you play</legend>
-									<div class="grid grid-cols-2 gap-x-4 gap-y-1">
-										{#each profileGames as game (game.id)}
-											<label class="check"><input type="checkbox" class="check-input" bind:group={profileForm.games} value={game.id} /> {game.name}</label>
-										{/each}
-									</div>
-								</fieldset>
-								<div class="grid gap-3 sm:grid-cols-2">
-									<div>
-										<label for="profile-tribes" class="field-label">Tribes name</label>
-										<input id="profile-tribes" class="field-input" maxlength="40" bind:value={profileForm.tribesName} />
-									</div>
-									<div>
-										<label for="profile-gta" class="field-label">GTA Online crew</label>
-										<input id="profile-gta" class="field-input" maxlength="40" bind:value={profileForm.gtaCrew} />
-									</div>
-								</div>
-								<fieldset class="border-0 p-0">
 									<legend class="field-label">Who can see your profile</legend>
 									<label class="check"><input type="radio" class="check-input" bind:group={profileForm.visibility} value="public" /> Anyone</label>
 									<label class="check"><input type="radio" class="check-input" bind:group={profileForm.visibility} value="members" /> Only people signed in to the site</label>
+								</fieldset>
+								<fieldset class="border-0 p-0">
+									<legend class="field-label">Games you play</legend>
+									<ul class="m-0 list-none divide-y divide-border-faint p-0">
+										{#each profileGames as game (game.id)}
+											<li class="grid min-h-11 grid-cols-[1fr_12rem] items-center gap-3 py-1">
+												<label class="check"><input type="checkbox" class="check-input" bind:group={profileForm.games} value={game.id} /> {game.name}</label>
+												{#if game.id === 'starsiege-tribes'}
+													<input class="field-input py-1.5" maxlength="40" placeholder="Tribes name" aria-label="Tribes name" bind:value={profileForm.tribesName} />
+												{:else if game.id === 'gta-5-online'}
+													<input class="field-input py-1.5" maxlength="40" placeholder="Crew" aria-label="GTA Online crew" bind:value={profileForm.gtaCrew} />
+												{/if}
+											</li>
+										{/each}
+									</ul>
 								</fieldset>
 								<div class="flex justify-end">
 									<button class="btn-primary" disabled={busy}>Save profile</button>

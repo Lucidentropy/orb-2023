@@ -391,7 +391,28 @@ export interface WowKeystoneSeasonResponse {
         keystone_level: number;
         is_completed_within_time?: boolean;
         dungeon?: { id: number; name: string };
+        duration?: number;
+        completed_timestamp?: number;
+        mythic_rating?: { rating?: number };
+        keystone_affixes?: { id: number; name: string }[];
+        members?: {
+            character?: { name?: string; realm?: { slug?: string } };
+            specialization?: { name?: string };
+            equipped_item_level?: number;
+        }[];
     }[];
+}
+
+/** A character's best keystone run of a dungeon this season. */
+export interface WowBestKey {
+    level: number;
+    timed: boolean;
+    /** Milliseconds. */
+    duration?: number | null;
+    completedAt?: number | null;
+    rating?: number | null;
+    affixes?: { id: number; name: string }[];
+    party?: { name: string; realm: string | null; spec: string | null; itemLevel: number | null }[];
 }
 
 export interface WowAchievementCategory {
@@ -482,7 +503,7 @@ export interface WowInstanceProgress {
     /** Difficulties with at least one kill, easiest first. */
     difficulties: WowInstanceDifficulty[];
     /** Highest Mythic+ key completed this season. */
-    bestKey?: { level: number; timed: boolean };
+    bestKey?: WowBestKey;
 }
 
 export interface WowExpansionProgress {
