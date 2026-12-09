@@ -442,7 +442,7 @@
 			{checklist ? 'Hide checklist' : 'Generate a vehicle collection spreadsheet'}
 		</button>
 	</div>
-	<p class="text-sm text-orb-highlight/50 mb-6">An all-in-one-page reference for all vehicles that can be stored in GTA Online.</p>
+	<p class="text-sm text-orb-muted mb-6">An all-in-one-page reference for all vehicles that can be stored in GTA Online.</p>
 
 	<p class="body-secondary mb-1">
 		{counts.total} total &mdash;
@@ -483,7 +483,7 @@
 		<span class="flex items-center gap-1.5"><Icon data={faCar} class="text-yellow-500" /> Southern SASA</span>
 		<span class="flex items-center gap-1.5"><Icon data={faPersonWalking} class="text-gray-500" /> Stealable</span>
 		<span class="flex items-center gap-1.5 text-orange-400">Removed</span>
-		<span class="flex items-center gap-1.5 text-orb-highlight/40">[Variant]</span>
+		<span class="flex items-center gap-1.5 text-orb-subtle">[Variant]</span>
 	</div>
 
 	<div class="space-y-10">
@@ -523,7 +523,7 @@
 									aria-label={`Own ${vehicleKey(vehicle)}`}
 								/>
 							{/if}
-							<span class="w-20 text-right text-xs text-orb-highlight/30">
+							<span class="w-20 text-right text-xs text-orb-subtle">
 								{vehicle.manufacturer ?? ''}
 							</span>
 

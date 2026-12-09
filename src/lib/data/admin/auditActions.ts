@@ -24,7 +24,8 @@ export const AUDIT_ACTIONS = {
 	admin_enabled: 'Enabled account',
 	admin_deleted: 'Deleted account',
 	admin_cache_cleared: 'Cleared cache',
-	admin_job_run: 'Ran a job'
+	admin_job_run: 'Ran a job',
+	admin_gta_crew_updated: 'Updated GTA crew'
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

@@ -164,3 +164,23 @@ export type Vehicle = {
 	'Model IDs': string;
 	radar_icon: string | null;
 };
+
+export type CrewMember = {
+	avatarUrl: string;
+	nickname: string;
+	rockstarId: number;
+	dateJoined: string;
+	rankOrder: number;
+	primaryClan: { id: number; name: string; tag: string; color: string; rankOrder: number };
+};
+
+export type CrewRank = {
+	name: string;
+	rankOrder: number;
+	memberCount: number;
+	rankMembers: CrewMember[];
+};
+
+export type CrewData = { crewId: number; crewRanks: CrewRank[] };
+
+export type StoredCrew = { crew: CrewData; updatedAt: string };

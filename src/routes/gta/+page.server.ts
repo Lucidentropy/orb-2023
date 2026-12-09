@@ -1,12 +1,4 @@
 // routes/gta/+page.server.ts
-import { statSync } from 'fs';
-import { resolve } from 'path';
+import { getCrew } from '$lib/server/gtaCrew';
 
-export const load = () => {
-    try {
-        const { mtime } = statSync(resolve('src/lib/data/gta/crew.json'));
-        return { crewUpdatedAt: mtime.toISOString() };
-    } catch {
-        return { crewUpdatedAt: null };
-    }
-};
+export const load = () => getCrew();

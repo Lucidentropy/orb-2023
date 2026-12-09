@@ -61,8 +61,8 @@
 			<table class="w-full text-sm">
 				<thead>
 					<tr class="border-b border-border-faint">
-						<th class="text-left p-2 font-mono text-[0.7rem] uppercase tracking-widest text-orb-highlight/50">Sting Location</th>
-						<th class="text-left p-2 font-mono text-[0.7rem] uppercase tracking-widest text-orb-highlight/50">Actual Drop Off</th>
+						<th class="text-left p-2 font-mono text-xs uppercase tracking-widest text-orb-muted">Sting Location</th>
+						<th class="text-left p-2 font-mono text-xs uppercase tracking-widest text-orb-muted">Actual Drop Off</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -79,7 +79,7 @@
 
 	<section>
 		<div class="section-label">Diamond Casino Helicopter Spawn Route</div>
-		<p class="text-sm text-orb-highlight/60 mb-3">Path in green shows the guaranteed helicopter spawn route.</p>
+		<p class="text-sm text-orb-muted mb-3">Path in green shows the guaranteed helicopter spawn route.</p>
 		<img src="https://i.redd.it/r2xuudyiheg51.jpg" class="w-full max-w-2xl rounded border border-border-faint" alt="Diamond Casino Helicopter Spawn Route" />
 	</section>
 
@@ -93,7 +93,7 @@
 	</section>
 
 	<section>
-		<div class="section-label">Vehicle Groups <span class="font-mono text-[0.65rem] text-warning/60 tracking-widest uppercase ml-2">WIP</span></div>
+		<div class="section-label">Vehicle Groups <span class="font-mono text-xs text-warning tracking-widest uppercase ml-2">WIP</span></div>
 		<div class="flex flex-col gap-4">
 			<div>
 				<p class="field-label mb-2">Vehicles with bomb bays</p>
@@ -115,14 +115,14 @@
 	</section>
 
 	<section>
-		<div class="section-label">Business Payouts <span class="font-mono text-[0.65rem] text-warning/60 tracking-widest uppercase ml-2">WIP</span></div>
-		<p class="text-sm text-orb-highlight/50 mb-3">Rough estimates of income from GTA Online business investments.</p>
+		<div class="section-label">Business Payouts <span class="font-mono text-xs text-warning tracking-widest uppercase ml-2">WIP</span></div>
+		<p class="text-sm text-orb-muted mb-3">Rough estimates of income from GTA Online business investments.</p>
 		<div class="overflow-x-auto">
 			<table class="w-full text-sm">
 				<thead>
 					<tr class="border-b border-border-faint">
 						{#each ['Business','Investment','Passive','Repeatable','Big Payout'] as h (h)}
-							<th class="text-left p-2 font-mono text-[0.7rem] uppercase tracking-widest text-orb-highlight/50">{h}</th>
+							<th class="text-left p-2 font-mono text-xs uppercase tracking-widest text-orb-muted">{h}</th>
 						{/each}
 					</tr>
 				</thead>
@@ -130,7 +130,7 @@
 					{#each businessPayouts as row (row.name)}
 						<tr class="border-b border-border-faint/40 hover:bg-orb-highlight/5 transition-colors align-top">
 							<td class="p-2 text-white font-display">{row.name}</td>
-							<td class="p-2 font-mono text-xs text-orb-highlight/60 whitespace-pre-line">{row.investment}</td>
+							<td class="p-2 font-mono text-xs text-orb-muted whitespace-pre-line">{row.investment}</td>
 							<td class="p-2 text-orb-highlight/70 text-xs">{row.passive}</td>
 							<td class="p-2 text-orb-highlight/70 text-xs">{row.repeatable}</td>
 							<td class="p-2 text-orb-highlight/70 text-xs">{row.big}</td>
@@ -142,13 +142,13 @@
 	</section>
 
 	<section>
-		<div class="section-label">Phone Contacts <span class="font-mono text-[0.65rem] text-warning/60 tracking-widest uppercase ml-2">WIP</span></div>
+		<div class="section-label">Phone Contacts <span class="font-mono text-xs text-warning tracking-widest uppercase ml-2">WIP</span></div>
 		<div class="overflow-x-auto">
 			<table class="w-full text-sm">
 				<thead>
 					<tr class="border-b border-border-faint">
-						<th class="text-left p-2 font-mono text-[0.7rem] uppercase tracking-widest text-orb-highlight/50">Contact</th>
-						<th class="text-left p-2 font-mono text-[0.7rem] uppercase tracking-widest text-orb-highlight/50">Features</th>
+						<th class="text-left p-2 font-mono text-xs uppercase tracking-widest text-orb-muted">Contact</th>
+						<th class="text-left p-2 font-mono text-xs uppercase tracking-widest text-orb-muted">Features</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -169,10 +169,10 @@
 			<table class="w-full text-sm">
 				<thead>
 					<tr class="border-b border-border-faint">
-						<th class="text-left p-2 font-mono text-[0.7rem] uppercase tracking-widest text-orb-highlight/50">Location</th>
-						<th class="text-right p-2 font-mono text-[0.7rem] uppercase tracking-widest text-orb-highlight/50">Garage</th>
-						<th class="text-right p-2 font-mono text-[0.7rem] uppercase tracking-widest text-orb-highlight/50">Dedicated</th>
-						<th class="text-left p-2 font-mono text-[0.7rem] uppercase tracking-widest text-orb-highlight/50">Notes</th>
+						<th class="text-left p-2 font-mono text-xs uppercase tracking-widest text-orb-muted">Location</th>
+						<th class="text-right p-2 font-mono text-xs uppercase tracking-widest text-orb-muted">Garage</th>
+						<th class="text-right p-2 font-mono text-xs uppercase tracking-widest text-orb-muted">Dedicated</th>
+						<th class="text-left p-2 font-mono text-xs uppercase tracking-widest text-orb-muted">Notes</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -181,7 +181,7 @@
 							<td class="p-2 text-white">{row.location}</td>
 							<td class="p-2 text-right font-mono text-orb-highlight/70">{row.garage || '—'}</td>
 							<td class="p-2 text-right font-mono text-orb-highlight/70">{row.dedicated || '—'}</td>
-							<td class="p-2 text-xs text-orb-highlight/50">{row.notes}</td>
+							<td class="p-2 text-xs text-orb-muted">{row.notes}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -190,7 +190,7 @@
 						<td class="p-2 text-white font-display">Totals</td>
 						<td class="p-2 text-right font-mono text-white">{garageSpaces.reduce((n, r) => n + r.garage, 0)}</td>
 						<td class="p-2 text-right font-mono text-white">{garageSpaces.reduce((n, r) => n + r.dedicated, 0)}</td>
-						<td class="p-2 text-xs text-orb-highlight/40">350 personal · 20 special</td>
+						<td class="p-2 text-xs text-orb-subtle">350 personal · 20 special</td>
 					</tr>
 				</tfoot>
 			</table>

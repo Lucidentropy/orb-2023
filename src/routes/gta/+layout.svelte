@@ -33,21 +33,30 @@
 		'/images/gta/EntryScreen-GTAO-TextureFiles-Tonya.webp',
 		'/images/gta/EntryScreen-GTAO-TextureFiles-TrevorONeils.webp',
 		'/images/gta/EntryScreen-GTAO-TextureFiles-TrevorPort.webp',
-		'/images/gta/EntryScreen-GTAO-TextureFiles-TrevorYellowJackInn.webp'
+		'/images/gta/EntryScreen-GTAO-TextureFiles-TrevorYellowJackInn.webp',
+		'/images/gta/GTAVI-JasonLucia.jpg',
+		'/images/gta/GTAVI-Lucia.jpg',
+		'/images/gta/GTAVI-ViceCity.jpg',
+		'/images/gta/GTAVI-Rooftop.jpg',
+		'/images/gta/GTAVI-LockAndLoad.jpg',
+		'/images/gta/GTA3-Hero.jpg',
+		'/images/gta/GTAVC-Hero.jpg',
+		'/images/gta/GTASA-Hero.jpg',
+		'/images/gta/GTA3DE-Hero.jpg',
+		'/images/gta/GTAVCDE-Hero.jpg',
+		'/images/gta/GTASADE-Hero.jpg'
 	];
 
 	const navCards: NavCard[] = [
 		{ href: '/gta',          label: 'Crew',              available: true },
 		{ href: '/gta/vehicles', label: 'Vehicle Collection', available: true },
 		{ href: '/gta/guides',   label: 'Reference Guides',   available: true },
-		{ href: '/gta/practice', label: 'Minigame Practice',  available: false },
-		{ href: '/gta/links',    label: 'Links',              available: false },
 	];
 
 	let currentIndex = $state(0);
 	let tx = $state('0%');
 	let ty = $state('0%');
-	let { children } = $props();
+	let { data, children } = $props();
 
 	function nextSlide() {
 		let next: number;
@@ -67,8 +76,14 @@
 	});
 </script>
 
-<Container>
-	<div class="relative w-full overflow-hidden rounded-t h-[340px] -mt-10 -mx-10 mb-6" style="width: calc(100% + 80px);">
+<svelte:head>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+	<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
+</svelte:head>
+
+<Container className="gta6">
+	<div class="gta-hero relative w-full overflow-hidden rounded-t h-[300px] md:h-[440px]">
 		{#key currentIndex}
 			<div
 				class="slide absolute inset-0 bg-cover"
@@ -78,43 +93,81 @@
 			></div>
 		{/key}
 
-		<div class="absolute inset-0 z-10" style="background: linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.25) 50%, rgba(4,20,40,0.97) 100%);"></div>
+		<div class="gta-hero-shade absolute inset-0 z-10"></div>
 
-		<div class="absolute inset-0 z-20 flex items-end justify-between px-8 pb-0">
-			<div class="flex items-end gap-5 pb-6">
-				<Rockstarlogo class="w-16 h-16 shrink-0 drop-shadow-[0_0_12px_rgba(255,255,255,0.2)]" />
-				<div class="flex flex-col gap-0.5">
-					<p class="font-mono text-[0.68rem] uppercase tracking-[0.2em] text-white/50 mb-0">Grand Theft Auto</p>
-					<p class="font-display text-[2rem] font-bold text-white leading-none mb-0" style="text-shadow: 0 2px 12px rgba(0,0,0,0.8);">GTA Online</p>
-					<p class="font-mono text-[0.72rem] uppercase tracking-[0.12em] text-orb-highlight mb-0">Online Resources</p>
-				</div>
-			</div>
-
-			<nav class="gta-menu self-end" aria-label="GTA sections">
-				<div class="font-mono text-[0.72rem] font-bold tracking-[0.18em] uppercase px-3 py-1.5" style="background: rgba(240,195,0,0.92); color: #000;">CLAN ORB</div>
-				{#each navCards as card (card.href)}
-					{@const isActive = page.url.pathname === card.href}
-					{#if card.available}
-						<a href={card.href} class="gta-menu-item" class:gta-menu-item--active={isActive}>
-							<span class="gta-menu-arrow">&#9654;</span>
-							<span class="flex-1">{card.label}</span>
-						</a>
-					{:else}
-						<div class="gta-menu-item gta-menu-item--locked" aria-disabled="true">
-							<span class="gta-menu-arrow">&#9654;</span>
-							<span class="flex-1">{card.label}</span>
-							<span class="font-mono text-[0.55rem] tracking-widest border border-white/15 text-white/25 px-1 py-0.5 rounded-sm">LOCKED</span>
-						</div>
-					{/if}
-				{/each}
-			</nav>
+		<div class="absolute inset-0 z-20 flex flex-col items-center justify-end text-center gap-2 px-4 pb-8 md:pb-12">
+			<Rockstarlogo class="w-12 h-12 md:w-14 md:h-14 drop-shadow-[0_0_12px_rgba(255,255,255,0.2)]" />
+			<p class="font-mono text-xs uppercase tracking-[0.3em] text-white/70 mb-0">Grand Theft Auto · Clan Orb</p>
+			<p class="gta-title text-6xl md:text-8xl leading-[0.9] mb-0">GTA Online</p>
+			<p class="font-mono text-xs uppercase tracking-[0.2em] text-orb-highlight mb-0">Crew, vehicles and guides</p>
 		</div>
 	</div>
+
+	<nav class="gta-tabs mb-8" aria-label="GTA sections">
+		{#each navCards as card (card.href)}
+			{#if card.available}
+				<a href={card.href} class="gta-tab inline-flex items-center gap-2" aria-current={page.url.pathname === card.href ? 'page' : undefined}>
+					{#if data.gtaVLogo}<span class="gta-v-mark" style="background-image: url('{data.gtaVLogo}');" role="img" aria-label="GTA V"></span>{/if}
+					{card.label}
+				</a>
+			{:else}
+				<span class="gta-tab gta-tab--soon" aria-disabled="true">{card.label} <span class="font-mono text-xs text-orb-subtle">soon</span></span>
+			{/if}
+		{/each}
+	</nav>
 
 	{@render children()}
 </Container>
 
 <style>
+	:global(.gta6) {
+		--orb-highlight: #ffb3d1;
+		--orb-accent: #c2306f;
+		--orb-link: #ffc48a;
+		--orb-warning: #ff9a3c;
+		--orb-bg-deep: #160a2a;
+		--orb-bg-mid: #2a1048;
+		--orb-border: rgba(255, 90, 160, 0.4);
+		--orb-border-strong: rgba(255, 90, 160, 0.8);
+		--orb-border-faint: rgba(255, 90, 160, 0.16);
+		--orb-gradient-panel: linear-gradient(170deg, #1d0b33 0%, #12081f 55%, #0a0614 100%);
+		--orb-glow-highlight: 0 0 16px rgba(255, 90, 160, 0.35);
+		--orb-glow-panel: 0 0 40px rgba(255, 90, 160, 0.18);
+		--font-display: 'Barlow Condensed', 'Ropa Sans', sans-serif;
+		--gta-pink: #ff4f9a;
+		--gta-orange: #ff8a3d;
+		--gta-violet: #7b3fe4;
+		--gta-sunset: linear-gradient(90deg, var(--gta-violet), var(--gta-pink), var(--gta-orange));
+	}
+	:global(.gta6 h1, .gta6 h2, .gta6 h3) {
+		font-family: var(--font-display);
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+	}
+	.gta-hero {
+		margin: -0.75rem -0.75rem 0;
+		width: calc(100% + 1.5rem);
+	}
+	@media (min-width: 640px) {
+		.gta-hero { margin: -1.5rem -1.5rem 0; width: calc(100% + 3rem); }
+	}
+	@media (min-width: 768px) {
+		.gta-hero { margin: -40px -40px 0; width: calc(100% + 80px); }
+	}
+	.gta-hero-shade {
+		background:
+			linear-gradient(to top, rgba(18, 8, 31, 0.98) 0%, rgba(40, 10, 60, 0.55) 45%, rgba(0, 0, 0, 0.05) 100%),
+			linear-gradient(100deg, rgba(123, 63, 228, 0.35) 0%, rgba(255, 79, 154, 0.15) 50%, rgba(255, 138, 61, 0.25) 100%);
+	}
+	.gta-title {
+		font-family: 'Anton', var(--font-display);
+		text-transform: uppercase;
+		background: linear-gradient(180deg, #ffd27a 0%, var(--gta-orange) 35%, var(--gta-pink) 70%, var(--gta-violet) 100%);
+		-webkit-background-clip: text;
+		background-clip: text;
+		color: transparent;
+		filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.8));
+	}
 	@keyframes zoom-pan {
 		from { transform: scale(1) translate(0, 0); }
 		to { transform: scale(1.15) translate(var(--tx), var(--ty)); }
@@ -123,55 +176,52 @@
 		animation: zoom-pan 15000ms ease-out forwards;
 		will-change: transform;
 	}
-	.gta-menu {
+	.gta-tabs {
 		display: flex;
-		flex-direction: column;
-		min-width: 230px;
+		overflow-x: auto;
+		white-space: nowrap;
+		margin-left: -0.75rem;
+		margin-right: -0.75rem;
+		border-top: 3px solid transparent;
+		border-image: var(--gta-sunset) 1;
+		background: rgba(10, 6, 20, 0.9);
 		font-family: var(--font-display);
-		letter-spacing: 0.04em;
-		filter: drop-shadow(0 4px 24px rgba(0,0,0,0.7));
-	}
-	.gta-menu-item {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		padding: 0.42rem 0.75rem;
-		background: rgba(0, 0, 0, 0.82);
-		color: #fff;
-		font-size: 0.9rem;
+		font-weight: 600;
+		letter-spacing: 0.08em;
 		text-transform: uppercase;
+	}
+	@media (min-width: 640px) {
+		.gta-tabs { margin-left: -1.5rem; margin-right: -1.5rem; }
+	}
+	@media (min-width: 768px) {
+		.gta-tabs { margin-left: -40px; margin-right: -40px; justify-content: center; }
+	}
+	.gta-tab {
+		padding: 0.75rem 1.1rem;
+		color: #fff;
+		font-size: 1.05rem;
 		text-decoration: none;
-		border-bottom: 1px solid rgba(255,255,255,0.06);
-		transition: background 0.1s ease, color 0.1s ease;
-		cursor: pointer;
-		user-select: none;
+		border-bottom: 3px solid transparent;
+		transition: color 0.1s ease, border-color 0.1s ease;
 	}
-	.gta-menu-item:not(.gta-menu-item--locked):not(.gta-menu-item--active):hover {
-		background: rgba(240, 195, 0, 0.88);
-		color: #000;
+	a.gta-tab:hover {
+		color: var(--gta-pink);
 	}
-	.gta-menu-item:not(.gta-menu-item--locked):not(.gta-menu-item--active):hover .gta-menu-arrow {
-		opacity: 1;
-		color: #000;
+	.gta-tab[aria-current='page'] {
+		color: var(--gta-orange);
+		border-bottom-color: var(--gta-pink);
 	}
-	.gta-menu-item--active {
-		background: rgba(240, 195, 0, 0.25);
-		color: #f0c300;
-		border-left: 2px solid rgba(240, 195, 0, 0.8);
-	}
-	.gta-menu-item--active .gta-menu-arrow {
-		opacity: 1;
-		color: #f0c300;
-	}
-	.gta-menu-item--locked {
-		color: rgba(255,255,255,0.3);
-		cursor: default;
-	}
-	.gta-menu-item--locked .gta-menu-arrow { opacity: 0.2; }
-	.gta-menu-arrow {
-		font-size: 0.55rem;
-		opacity: 0.5;
+	/* Crops the green V out of the full Grand Theft Auto V logo (640x360). */
+	.gta-v-mark {
+		width: 1.75rem;
+		aspect-ratio: 150 / 134;
+		background-repeat: no-repeat;
+		background-size: 426.7% auto;
+		background-position: 73.9% 86.7%;
 		flex-shrink: 0;
-		transition: opacity 0.1s ease, color 0.1s ease;
+	}
+	.gta-tab--soon {
+		color: rgba(255, 255, 255, 0.35);
+		cursor: default;
 	}
 </style>
