@@ -3,8 +3,8 @@
 	description="Orb in Elite Dangerous: commanders, screenshots and squadron info."
 />
 <svelte:head>
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link href="https://fonts.googleapis.com/css2?family=Eurocaps&display=swap" rel="stylesheet">
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link href="https://fonts.googleapis.com/css2?family=Electrolize&display=swap" rel="stylesheet" />
 </svelte:head>
 
 <script lang="ts">
@@ -15,79 +15,74 @@
 	import LiveFeed from './LiveFeed.svelte';
 	import OrbHomeSystem from './OrbHomeSystem.svelte';
 	import HelpfulLinks from './HelpfulLinks.svelte';
-	// import EdIntro from './EdIntro.svelte';
-	import type { PageData } from './$types';
 	import Gallery from './Gallery.svelte';
+	import ShipWireframe from './ShipWireframe.svelte';
+	import type { PageData } from './$types';
 
 	import './elite.css';
 
+	type PanelId = 'galnet' | 'homebase' | 'links' | 'gallery';
+
 	const { data }: { data: PageData } = $props();
 
-	let activePanel: 'galnet' | 'homebase' | 'links' | 'gallery' = $state('galnet');
+	let activePanel: PanelId = $state('galnet');
 	let panelWrap: HTMLDivElement;
 
-	async function switchPanel(next: 'galnet' | 'homebase' | 'links' | 'gallery') {
+	async function switchPanel(next: PanelId) {
 		if (next === activePanel) return;
-		await gsap.to(panelWrap, { opacity: 0, scaleY: 0.97, duration: 0.15, ease: 'power2.in' });
+		await gsap.to(panelWrap, { opacity: 0, x: -8, duration: 0.12, ease: 'power2.in' });
 		activePanel = next;
 		await tick();
-		panelWrap.scrollTop = 0;
-		panelWrap.querySelector('.ed-scroll')?.scrollTo({ top: 0 });
-		gsap.fromTo(panelWrap, { opacity: 0, scaleY: 1.02 }, { opacity: 1, scaleY: 1, duration: 0.2, ease: 'power2.out' });
+		gsap.fromTo(panelWrap, { opacity: 0, x: 8 }, { opacity: 1, x: 0, duration: 0.18, ease: 'power2.out' });
 	}
 
-	const tabs: { id: 'galnet' | 'homebase' | 'links' | 'gallery'; label: string }[] = [
-		{ id: 'galnet',   label: 'GALNET LIVE FEED' },
-		{ id: 'homebase', label: 'ORB HOME SYSTEM'  },
-		{ id: 'links',    label: 'HELPFUL LINKS'    },
-		{ id: 'gallery', label: 'ORB SCREENSHOT GALLERY'}
+	const tabs: { id: PanelId; label: string; icon: string }[] = [
+		{ id: 'galnet', label: 'GalNet', icon: 'M4 6h16M4 12h16M4 18h10' },
+		{ id: 'homebase', label: 'Home System', icon: 'M12 3l8 5v8l-8 5-8-5V8z M12 8v8 M8 10l8 4 M16 10l-8 4' },
+		{ id: 'links', label: 'Links', icon: 'M9 15l6-6 M10 6l2-2a4 4 0 016 6l-2 2 M14 18l-2 2a4 4 0 01-6-6l2-2' },
+		{ id: 'gallery', label: 'Gallery', icon: 'M4 5h16v14H4z M4 15l5-5 4 4 3-3 4 4' }
 	];
 </script>
 
-<!-- <EdIntro /> -->
-
 <Container>
-	<div class="ed-root relative w-full aspect-video  bg-black">
-
-		<div class="absolute inset-x-4 bottom-4 top-4 flex flex-col gap-3">
-
-			<!-- Squadron header -->
-			<div class="sq-header flex-shrink-0 flex items-stretch border border-[rgba(255,140,0,0.22)] border-b-[rgba(255,140,0,0.10)]" style="background:linear-gradient(to right,#120800 0%,#1a0e00 50%,#120800 100%)">
-				<!-- Icon box -->
-				<div class="flex items-center justify-center w-16 shrink-0 border-r border-[rgba(255,140,0,0.18)] bg-[rgba(255,100,0,0.04)]">
-					<svg viewBox="0 0 40 40" width="30" height="30" fill="none">
-						<polygon points="20,4 36,36 4,36" stroke="rgba(255,160,60,0.55)" stroke-width="1.5" fill="none"/>
-						<polygon points="20,11 30,30 10,30" stroke="rgba(255,140,0,0.28)" stroke-width="1" fill="none"/>
-					</svg>
-				</div>
-				<!-- Name + motto -->
-				<div class="flex flex-col justify-center gap-1 py-2.5 px-4 min-w-0">
-					<div class="flex items-baseline gap-3">
-						<span class="sq-name text-[1.1rem] tracking-[0.14em] text-[#ffd090] uppercase">ORB</span>
-						<span class="sq-tag text-[0.85rem] tracking-[0.12em] text-[rgba(255,160,60,0.45)] uppercase font-normal">| ORB0</span>
+	<div class="ed-root mx-auto mt-2 max-w-[1392px] border border-(--ed-accent-faint) p-3 sm:p-5">
+		<header class="flex flex-wrap items-end justify-between gap-3 border-b border-(--ed-accent) pb-3">
+			<div class="flex items-center gap-3 sm:gap-4">
+				<img src="/images/elite/squadron.svg" alt="" class="h-10 w-10 sm:h-12 sm:w-12" />
+				<div>
+					<div class="text-xl tracking-widest text-(--ed-accent) uppercase sm:text-2xl">
+						Orb <span class="text-(--ed-accent-dim)">| Squadron</span>
 					</div>
-					<div class="h-px w-full" style="background:linear-gradient(to right,rgba(255,140,0,0.4),transparent)"></div>
-					<div class="sq-motto text-[0.72rem] tracking-[0.16em] uppercase text-[rgba(255,160,60,0.5)]">"See you space cowboy ..."</div>
+					<div class="text-xs tracking-[0.2em] text-(--ed-accent-dim) uppercase">
+						"See you space cowboy..."
+					</div>
 				</div>
 			</div>
+			<div class="hidden text-right text-xs tracking-[0.15em] uppercase sm:block">
+				<div class="text-sm text-white">Squadron ORB0</div>
+				<div class="text-(--ed-accent-dim)">Clan Orb / Est. 2000</div>
+			</div>
+		</header>
 
-			<!-- Tab bar -->
-			<div class="flex items-stretch gap-0.5 h-9 flex-shrink-0">
+		<div class="mt-4 flex flex-col gap-3 lg:flex-row lg:gap-4">
+			<nav class="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:flex lg:w-56 lg:shrink-0 lg:flex-col">
 				{#each tabs as tab (tab.id)}
 					<button
-						class="ed-tab {activePanel === tab.id ? 'active' : ''}"
+						class="ed-btn nav-tile {activePanel === tab.id ? 'active' : ''}"
 						onclick={() => switchPanel(tab.id)}
 					>
-						<span class="ed-tab-pip {activePanel === tab.id ? 'active' : ''}"></span>
-						{tab.label}
+						<svg viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6">
+							<path d={tab.icon} />
+						</svg>
+						<span class="whitespace-nowrap">{tab.label}</span>
 					</button>
 				{/each}
-				<div class="flex-1"></div>
-				<span class="self-center pr-4 ed-font text-[0.72rem] tracking-[0.18em] uppercase text-orange-500/35">CLAN ORB // EST. 2000</span>
-			</div>
+				<div class="hidden min-h-0 flex-1 lg:block">
+					<ShipWireframe />
+				</div>
+			</nav>
 
-			<!-- Panel wrapper -->
-			<div bind:this={panelWrap} class="flex-1 min-h-0">
+			<div bind:this={panelWrap} class="min-w-0 flex-1 lg:h-[640px]">
 				{#if activePanel === 'galnet'}
 					<LiveFeed articles={data.articles ?? []} />
 				{:else if activePanel === 'homebase'}
@@ -102,7 +97,14 @@
 					<Gallery />
 				{/if}
 			</div>
-
 		</div>
 	</div>
 </Container>
+
+<style>
+	.ed-root :global(.nav-tile) {
+		justify-content: flex-start;
+		padding: 0.6rem 0.7rem;
+		letter-spacing: 0.06em;
+	}
+</style>

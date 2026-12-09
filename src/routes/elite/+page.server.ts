@@ -67,6 +67,7 @@ export const load: PageServerLoad = async () => {
 	]);
 
 	return {
+		layoutType: 'fullWidth',
 		articles: articles.status === 'fulfilled' ? articles.value : [],
 		stationData: stationData.status === 'fulfilled' ? stationData.value : null,
 		factions: factionsResult.status === 'fulfilled' ? factionsResult.value.factions : [],
