@@ -4,8 +4,8 @@ import { wowCacheInfo } from '$lib/server/cacheHandler';
 import { region } from '$lib/server/wow/blizzard';
 import { characterSlug, isForeverRealm } from '$lib/wow/characters';
 
-const SECTIONS = ['profile', 'equipment', 'media', 'mounts', 'pets', 'toys', 'decor', 'achievements', 'raids', 'dungeons', 'mythic-keystone', 'mythic-keystone-season'];
-const FOREVER_SECTIONS = ['profile', 'specializations', 'equipment', 'media', 'mounts', 'pets', 'toys'];
+const SECTIONS = ['profile', 'equipment', 'media', 'mounts', 'pets', 'toys', 'decor', 'achievements', 'raids', 'dungeons', 'mythic-keystone', 'mythic-keystone-season', 'reputations'];
+const FOREVER_SECTIONS = ['profile', 'specializations', 'equipment', 'media', 'mounts', 'pets', 'toys', 'reputations'];
 
 export const GET: RequestHandler = async ({ url }) => {
     const realm = url.searchParams.get('realm')?.toLowerCase();

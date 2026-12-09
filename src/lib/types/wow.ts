@@ -2,6 +2,19 @@ export type WowRole = 'Tank' | 'Healer' | 'DPS';
 
 export type WowEdition = 'retail' | 'forever';
 
+export type WowCharacterTab = 'gear' | 'talents' | 'achievements' | 'dungeons' | 'reputation' | 'alts' | 'cache';
+
+interface WowReputationProgress {
+    value: number;
+    max: number;
+}
+
+export interface WowReputation {
+    faction: { id: number; name: string };
+    standing: WowReputationProgress & { name: string };
+    paragon?: WowReputationProgress;
+}
+
 export interface WowEditionConfig {
     id: WowEdition;
     realmSlug: string;

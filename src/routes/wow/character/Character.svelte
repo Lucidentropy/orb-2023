@@ -6,7 +6,7 @@
 	import { findAlts, findMain } from '$lib/wow/alts';
 	import { armoryUrl, editionForRealm, formatRealmSlug, realmSuffix } from '$lib/wow/characters';
 	import { wowClassName, wowRaceName, wowClassColor, wowRankName, wowRankIcon } from '$lib/wow/format';
-	import type { WowCharacterData, WowEnrichedMember, WowProgressData } from '$lib/types/wow';
+	import type { WowCharacterData, WowEnrichedMember, WowProgressData, WowCharacterTab as CharacterTab } from '$lib/types/wow';
 
 	import CharacterAchievements from './Character.achievements.svelte';
 	import CharacterAlts from './Character.alts.svelte';
@@ -14,11 +14,10 @@
 	import CharacterCache from './Character.cache.svelte';
 	import CharacterModel from './Character.model.svelte';
 	import CharacterProgress from './Character.progress.svelte';
+	import CharacterReputation from './Character.reputation.svelte';
 	import CharacterSheet from './Character.sheet.svelte';
 	import CharacterBars from './Character.bars.svelte';
 	import CharacterTalents from './Character.talents.svelte';
-
-	type CharacterTab = 'gear' | 'talents' | 'achievements' | 'dungeons' | 'alts' | 'cache';
 
 	const SPIRIT_HEALER_DISPLAY_ID = 5233;
 
@@ -41,6 +40,7 @@
 
 	const edition = $derived(editionForRealm(member?.character?.realm?.slug));
 	const features = $derived(edition.features);
+	let activeTab = $state<CharacterTab>('gear');
 
 	// These tabs take the whole viewer on wide screens, with the info panel out of the way.
 	const wideTab = $derived(
@@ -56,6 +56,7 @@
 					{ id: 'dungeons' as const, label: 'Dungeons & Raids' }
 				]
 			: []),
+		{ id: 'reputation', label: 'Reputation' },
 		...(features.altDetection
 			? [{ id: 'alts' as const, label: 'Alts', count: () => detectedAlts.length }]
 			: []),
@@ -75,7 +76,6 @@
 	let notFound = $state(false);
 	let spiritHealerReady = $state(false);
 	let retryCount = $state(0);
-	let activeTab = $state<CharacterTab>('gear');
 	let lastMemberKey = '';
 
 	$effect(() => {
@@ -192,6 +192,7 @@
 		setTimeout(() => (copiedLoadout = false), 1500);
 	}
 
+	const profile = $derived(charData?.profile ?? member?.details ?? null);
 	// Below max level the hex shows the character's level, since item level means little while levelling.
 	const showsLevel = $derived(
 		!(features.itemLevel && profile?.equipped_item_level) ||
@@ -201,7 +202,6 @@
 	const mountCount = $derived(charData?.collections?.mounts?.total ?? member?.mounts ?? null);
 	const petCount = $derived(member?.pets ?? null);
 	const toyCount = $derived(member?.toys ?? null);
-	const profile = $derived(charData?.profile ?? member?.details ?? null);
 
 	const titleString = $derived(
 		profile?.active_title?.display_string?.replace('{name}', member?.character?.name ?? '') ?? null
@@ -474,6 +474,8 @@
 					{/if}
 				{:else if activeTab === 'talents'}
 					<CharacterTalents realm={memberRealm} name={member?.character?.name?.toLowerCase() ?? ''} bind:loadoutCode />
+				{:else if activeTab === 'reputation'}
+					<CharacterReputation realm={memberRealm} name={member?.character?.slug ?? member?.character?.name ?? ''} />
 				{:else if activeTab === 'alts'}
 					<CharacterAlts {detectedAlts} {onSelectMember} />
 				{:else if activeTab === 'cache' && admin}

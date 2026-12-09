@@ -4,6 +4,7 @@ import { getAccessToken } from '$lib/server/wow/blizzard';
 import { getCharacterDetails } from '$lib/server/wow/character';
 import { getModelData } from '$lib/server/wow/model';
 import { getCharacterProgress } from '$lib/server/wow/progress';
+import { getCharacterReputation } from '$lib/server/wow/reputation';
 import { characterSlug, editionForRealm } from '$lib/wow/characters';
 import { isLocalRequest } from '$lib/server/adminAccess';
 
@@ -21,6 +22,9 @@ export const POST: RequestHandler = async (event) => {
 	const slug = characterSlug(name);
 	try {
 		await getCharacterDetails(realm, slug, true);
+		const reputation = getCharacterReputation(realm, slug, true).catch((err) =>
+			console.warn('[wow refresh] reputation:', err)
+		);
 		if (editionForRealm(realm).features.progress) {
 			await getCharacterProgress(realm, slug, true).catch((err) =>
 				console.warn('[wow refresh] progress:', err)
@@ -31,6 +35,7 @@ export const POST: RequestHandler = async (event) => {
 				console.warn('[wow refresh] model:', err)
 			);
 		}
+		await reputation;
 		return json({ ok: true });
 	} catch (error: unknown) {
 		const message = error instanceof Error ? error.message : 'Unknown error';

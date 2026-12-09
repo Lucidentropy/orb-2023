@@ -173,7 +173,9 @@
 					<h2 class="section-label">Playing now</h2>
 					<ul class="grid list-none gap-4 sm:grid-cols-2 lg:grid-cols-3">
 						{#each playing as [game, members] (game)}
-							{@const art = data.art[members[0].gameid ?? '']}
+							{@const appId = Number(members[0].gameid)}
+							{@const hasStoreLink = Number.isInteger(appId) && appId > 0 && appId < 2 ** 32}
+							{@const art = data.art[appId]}
 							{@const banner = art?.hero ?? art?.capsule}
 							<li class="now-playing relative h-28 overflow-hidden rounded bg-bg-deep">
 								{#if banner}
@@ -193,8 +195,21 @@
 											</span>
 										{/each}
 									</div>
-									<p class="game-title mb-0 truncate text-lg font-semibold text-white">{game}</p>
+									<p class="game-title mb-0 truncate text-lg font-semibold text-white" class:pr-7={hasStoreLink}>
+										{game}
+									</p>
 								</div>
+								{#if hasStoreLink}
+									<a
+										href="https://store.steampowered.com/app/{appId}/"
+										target="_blank"
+										rel="noopener noreferrer"
+										aria-label="View {game} on Steam (opens in a new tab)"
+										class="absolute inset-0 z-10 flex items-end justify-end rounded p-3 text-white hover:text-orb-link focus-visible:ring-2 focus-visible:ring-orb-link focus-visible:ring-inset"
+									>
+										<span class="mb-1 inline-flex" aria-hidden="true"><Icon data={steam} /></span>
+									</a>
+								{/if}
 							</li>
 						{/each}
 					</ul>
