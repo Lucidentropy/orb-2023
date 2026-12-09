@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { activityTimestamp } from '$lib/wow/activity';
+	import { activityCharacter, activityTimestamp } from '$lib/wow/activity';
+	import { characterPath } from '$lib/wow/characters';
 	import { wowClassColor } from '$lib/wow/format';
 	import type { WowActivityItem, WowApiResponse } from '$lib/types/wow';
 
@@ -9,6 +10,7 @@
 		kind: Kind;
 		time: number;
 		character: string | null;
+		realm?: string;
 		classId: number | null;
 		/** What happened, after the character's name. */
 		verb: string;
@@ -19,11 +21,12 @@
 
 	const {
 		wowData = null,
-		rosterMap = {}
+		rosterMap = {},
+		onSelectCharacter
 	}: {
 		wowData?: WowApiResponse | null;
 		rosterMap?: Record<string, { classId?: number }>;
-		onSelectMember?: (member: never) => void;
+		onSelectCharacter: (realm: string, name: string) => void;
 	} = $props();
 
 	const PAGE_SIZE = 12;
@@ -37,25 +40,28 @@
 
 	let page = $state(1);
 
-	function classOf(character?: { name?: string; realm?: { slug?: string } }) {
-		if (!character?.name || !character.realm?.slug) return null;
-		return rosterMap[`${character.name.toLowerCase()}-${character.realm.slug}`]?.classId ?? null;
-	}
-
 	/** Turns one Blizzard activity into a line of news. */
 	function toEntry(item: WowActivityItem): NewsEntry {
 		const raw = activityTimestamp(item);
 		const time = raw && !isNaN(new Date(raw).getTime()) ? new Date(raw).getTime() : 0;
 		const base = { time, character: null, classId: null, subject: null, achievementId: null };
+		const who = activityCharacter(item);
+		const realm = who?.realm?.slug;
+		const actor = {
+			character: who?.name ?? 'Unknown',
+			realm: who?.name ? realm : undefined,
+			classId:
+				who?.name && realm
+					? (rosterMap[`${who.name.toLowerCase()}-${realm}`]?.classId ?? null)
+					: null
+		};
 
 		if (item.character_achievement) {
-			const who = item.character_achievement.character;
 			const name = item.character_achievement.achievement?.name ?? 'an achievement';
 			return {
 				...base,
+				...actor,
 				kind: /^Level \d+$/.test(name) ? 'level' : 'achievement',
-				character: who?.name ?? 'Unknown',
-				classId: classOf(who),
 				verb: 'earned',
 				subject: name,
 				achievementId: item.character_achievement.achievement?.id ?? null
@@ -72,23 +78,19 @@
 			};
 		}
 		if (item.character_level_up) {
-			const who = item.character_level_up.character;
 			return {
 				...base,
+				...actor,
 				kind: 'level',
-				character: who?.name ?? 'Unknown',
-				classId: classOf(who),
 				verb: 'reached',
 				subject: `Level ${item.character_level_up.level ?? '?'}`
 			};
 		}
 		if (item.item_looted) {
-			const who = item.item_looted.character;
 			return {
 				...base,
+				...actor,
 				kind: 'loot',
-				character: who?.name ?? 'Unknown',
-				classId: classOf(who),
 				verb: 'looted',
 				subject: item.item_looted.item?.name ?? 'an item'
 			};
@@ -148,6 +150,13 @@
 	function setPage(next: number) {
 		page = Math.min(Math.max(1, next), totalPages);
 	}
+
+	function openCharacter(event: MouseEvent, realm: string, name: string) {
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+			return;
+		event.preventDefault();
+		onSelectCharacter(realm, name);
+	}
 </script>
 
 {#snippet pager()}
@@ -184,18 +193,23 @@
 					<p class="subsection-label mt-3 mb-1.5">{day.label}</p>
 					<ol class="timeline mb-0 list-none space-y-0.5 pl-0">
 						{#each day.entries as entry, i (i)}
+							{@const { character, realm, classId } = entry}
+							{@const nameColor = classId ? wowClassColor(classId) : '#fff'}
 							<li class="entry flex items-start gap-3 rounded px-2 py-1.5" data-kind={entry.kind}>
 								<span
 									class="glyph mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs"
 									>{GLYPHS[entry.kind]}</span
 								>
 								<p class="mb-0 min-w-0 flex-1 text-sm leading-snug text-orb-muted">
-									{#if entry.character}
-										<span
-											class="font-semibold"
-											style="color: {entry.classId ? wowClassColor(entry.classId) : '#fff'};"
-											>{entry.character}</span
+									{#if character && realm}
+										<a
+											href={characterPath(realm, character)}
+											class="font-semibold no-underline hover:underline focus-visible:underline"
+											style:color={nameColor}
+											onclick={(event) => openCharacter(event, realm, character)}>{character}</a
 										>
+									{:else if character}
+										<span class="font-semibold" style:color={nameColor}>{character}</span>
 									{/if}
 									{entry.verb}
 									{#if entry.subject}

@@ -3,24 +3,16 @@
 import { json } from '@sveltejs/kit';
 import { WOW_EDITIONS } from '$lib/data/wow/editions';
 import { wowNeighborhoodPlots } from '$lib/data/wow/neighborhood';
+import { activityCharacter } from '$lib/wow/activity';
 import { characterSlug } from '$lib/wow/characters';
 import { getStoredActivity } from './activity';
 import { getLatestRoster } from './roster';
-import type { WowActivityItem } from '$lib/types/wow';
 
 const REFRESH_MS = 10 * 60 * 1000;
 
 let known: { at: number; keys: Promise<Set<string>> } | null = null;
 
 const keyOf = (realm: string, name: string) => `${realm.toLowerCase()}/${characterSlug(name)}`;
-
-function activityCharacter(item: WowActivityItem) {
-	return (
-		item.character_achievement?.character ??
-		item.character_level_up?.character ??
-		item.item_looted?.character
-	);
-}
 
 /** Both guild rosters, everyone in the stored guild news, and the neighborhood's house owners. */
 async function collectKeys(): Promise<Set<string>> {

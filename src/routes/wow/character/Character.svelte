@@ -193,10 +193,11 @@
 	}
 
 	const profile = $derived(charData?.profile ?? member?.details ?? null);
+	const level = $derived(member?.character?.level ?? profile?.level);
+	const hasGuildRank = $derived(member != null && member.rank >= 0);
 	// Below max level the hex shows the character's level, since item level means little while levelling.
 	const showsLevel = $derived(
-		!(features.itemLevel && profile?.equipped_item_level) ||
-			(member?.character?.level ?? 0) < max_level
+		!(features.itemLevel && profile?.equipped_item_level) || (level ?? 0) < max_level
 	);
 
 	const mountCount = $derived(charData?.collections?.mounts?.total ?? member?.mounts ?? null);
@@ -319,7 +320,7 @@
                 </div>
             </div>
 		{:else}
-			{@const classId = member?.character?.playable_class?.id}
+			{@const classId = member?.character?.playable_class?.id ?? profile?.playable_class?.id}
 			{@const classCol = wowClassColor(classId)}
 			<div class="stage relative flex flex-1 flex-col overflow-hidden bg-black" style="--class-color: {classCol};">
 				{#if classId}
@@ -369,7 +370,7 @@
 								{member?.character?.name ?? '—'}{#if realmSuffix(memberRealm)}<span class="text-lg font-normal text-orb-subtle">{realmSuffix(memberRealm)}</span>{/if}
 							</p>
 							<p class="mb-0 flex flex-wrap items-center gap-x-1.5 text-sm text-orb-highlight">
-								{#if features.altDetection}
+								{#if features.altDetection && hasGuildRank}
 									<span>
 										{#if mainOf}
 											Alt of <button type="button" class="btn-row font-medium hover:underline" style="color: {wowClassColor(mainOf.character?.playable_class?.id)};" onclick={() => onSelectMember?.(mainOf)}>{mainOf.character?.name}</button>
@@ -379,10 +380,12 @@
 									</span>
 									<span class="text-orb-subtle">·</span>
 								{/if}
-								<span>{wowRaceName(member?.character?.playable_race?.id)}</span>
-								<span class="text-orb-subtle">·</span>
-								<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-								<span class="flex items-center gap-1">{@html wowRankIcon(member?.rank, 14, edition.rankIcons)}{wowRankName(member?.rank, edition.rankNames)}</span>
+								<span>{wowRaceName(member?.character?.playable_race?.id ?? profile?.playable_race?.id)}</span>
+								{#if hasGuildRank}
+									<span class="text-orb-subtle">·</span>
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+									<span class="flex items-center gap-1">{@html wowRankIcon(member?.rank, 14, edition.rankIcons)}{wowRankName(member?.rank, edition.rankNames)}</span>
+								{/if}
 							</p>
 						</div>
 
@@ -390,7 +393,7 @@
 							<div class="ilvl-hex shrink-0" title={showsLevel ? 'Level' : 'Item level'}>
 								<span class="flex flex-col items-center leading-none">
 									<span class="hex-number text-2xl font-bold text-white tabular-nums">
-										{showsLevel ? (member?.character?.level ?? '—') : profile?.equipped_item_level}
+										{showsLevel ? (level ?? '—') : profile?.equipped_item_level}
 									</span>
 									{#if showsLevel}
 										<span class="hex-caption uppercase tracking-wider text-orb-muted">Level</span>

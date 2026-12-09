@@ -29,10 +29,11 @@ import { onMount } from 'svelte';
 import { pushState, replaceState } from '$app/navigation';
 import { blur } from 'svelte/transition';
 
-import type { WowEnrichedMember, WowApiResponse, WowNeighborhoodPlot, WowCharacterTab as CharacterTab } from '$lib/types/wow';
+import type { WowActivityItem, WowEnrichedMember, WowApiResponse, WowNeighborhoodPlot, WowCharacterTab as CharacterTab } from '$lib/types/wow';
 
 import Container from '$lib/ThemeHandler.svelte';
 import { isAdmin } from '$lib/admin';
+import { activityCharacter } from '$lib/wow/activity';
 import { characterPath, characterSlug, editionForRealm, isForeverRealm } from '$lib/wow/characters';
 
 import Roster from './panels/Roster.svelte';
@@ -244,7 +245,7 @@ async function restoreFromUrl(data: WowApiResponse) {
 	if (!pathMatch) return;
 
 	const realm = decodeURIComponent(pathMatch[1]);
-	const slug = characterSlug(decodeURIComponent(pathMatch[2]));
+	const name = decodeURIComponent(pathMatch[2]);
 	// The Dungeons & Raids tab used to be called Progress; old links land on it.
 	const requested = pathMatch[3].toLowerCase();
 	const tab = (requested === 'progress' ? 'dungeons' : requested) as CharacterTab;
@@ -258,13 +259,53 @@ async function restoreFromUrl(data: WowApiResponse) {
 		roster = foreverData;
 	}
 
-	const found = (roster?.roster?.members ?? []).find(
+	const found = findCharacterMember(roster, realm, name);
+	if (found) selectMember(found, tab, false);
+}
+
+function findCharacterMember(
+	data: WowApiResponse,
+	realm: string,
+	name: string
+): WowEnrichedMember | undefined {
+	const realmSlug = realm.toLowerCase();
+	const slug = characterSlug(name);
+	const member = (data.roster?.members ?? []).find(
 		(m: WowEnrichedMember) =>
-			m.character?.realm?.slug?.toLowerCase() === realm.toLowerCase() &&
+			m.character?.realm?.slug?.toLowerCase() === realmSlug &&
 			characterSlug(m.character?.name ?? '') === slug
 	);
+	if (member) return member;
 
-	if (found) selectMember(found, tab, false);
+	// Guild news can outlast a character's roster entry.
+	for (const item of (data.activity?.activities ?? []) as WowActivityItem[]) {
+		const actor = activityCharacter(item);
+		if (
+			!actor?.name ||
+			actor.realm?.slug?.toLowerCase() !== realmSlug ||
+			characterSlug(actor.name) !== slug
+		) continue;
+		return {
+			character: { name: actor.name, realm: { slug: realmSlug } },
+			rank: -1,
+			active: false,
+			details: null,
+			achievementPoints: null,
+			avatarUrl: null,
+			insetUrl: null,
+			mounts: null,
+			pets: null,
+			toys: null,
+			decor: null,
+			houses: null
+		};
+	}
+}
+
+function selectNewsCharacter(realm: string, name: string) {
+	if (!wowData) return;
+	const member = findCharacterMember(wowData, realm, name);
+	if (member) selectMember(member);
 }
 
 function showCharacterUrl(tab: CharacterTab, push = true) {
@@ -473,7 +514,7 @@ async function refreshAll() {
 					<!-- On wide screens the roster sets the row height and the news scrolls within it -->
 					<div class="relative min-h-[480px]">
 						<div class="xl:absolute xl:inset-0">
-							<Activity wowData={wowData} rosterMap={rosterMap} onSelectMember={selectMember}/>
+							<Activity {wowData} {rosterMap} onSelectCharacter={selectNewsCharacter} />
 						</div>
 					</div>
 				{/if}
