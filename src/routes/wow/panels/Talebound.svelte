@@ -135,13 +135,12 @@
 	</nav>
 {/snippet}
 
-{#snippet pip(difficulty: WowTaleboundDifficulty, text: string, detail: string)}
+{#snippet pip(difficulty: WowTaleboundDifficulty, boss: string)}
 	<span
 		class="pip d{difficulty}"
 		role="img"
-		aria-label="{text}: {detail}"
-		data-tip={text}
-		data-detail={detail}
+		aria-label="{boss}: {difficultyName(difficulty)}"
+		data-tip={boss}
 	></span>
 {/snippet}
 
@@ -151,7 +150,7 @@
 	<span class="flex items-center gap-0.5 sm:gap-1">
 		{#each story.bosses as boss, b (boss)}
 			{@const difficulty = progress?.bosses[b] ?? 0}
-			{@render pip(difficulty, boss, `${story.name} · ${difficultyName(difficulty)}`)}
+			{@render pip(difficulty, boss)}
 		{/each}
 		{#if story.finish}
 			{@const finished = progress?.finished ?? 0}
@@ -160,7 +159,6 @@
 				role="img"
 				aria-label="{story.finish}: {difficultyName(finished)}"
 				data-tip={story.finish}
-				data-detail="Story finished · {difficultyName(finished)}"
 			></span>
 		{/if}
 	</span>

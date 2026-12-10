@@ -20,7 +20,7 @@ const STORY_CATEGORY_ID = 15628;
 const TRAVELERS_FORTUNE_ID = 63818;
 const FINALE = 'Finale';
 // Bumped when the stored result changes shape, so an older row is rebuilt.
-const STORED_VERSION = 3;
+const STORED_VERSION = 4;
 const DEFAULT_DUCAT_GOAL = 500_000;
 const DIFFICULTY_PREFIXES: [string, WowTaleboundDifficulty][] = [
 	['Heroic: ', 3],
@@ -164,8 +164,18 @@ async function buildProgress(): Promise<WowTaleboundResponse> {
 	const stories = await findStories(tales, bosses);
 	// The bosses outside every story, finished off by the Levels achievement that isn't a story.
 	const inStory = new Set(stories.flatMap((s) => s.bosses));
-	const finaleBosses = bosses.names.map((_, i) => i).filter((i) => !inStory.has(i));
 	const finaleTale = tales.names.findIndex((_, i) => !stories.some((s) => s.tale === i));
+	// The boss that achievement names itself, The Final Confrontation, comes after the others.
+	const finaleKills = new Set(
+		(
+			(await journalEntry<CachedAchievement>('achievement', String(tales.normalIds[finaleTale])))
+				?.criteria?.child_criteria ?? []
+		).map((c) => bosses.byId.get(c.achievement?.id ?? -1)?.index)
+	);
+	const finaleBosses = bosses.names
+		.map((_, i) => i)
+		.filter((i) => !inStory.has(i))
+		.sort((a, b) => Number(finaleKills.has(a)) - Number(finaleKills.has(b)));
 	const layout: Layout = {
 		talebound,
 		bosses,
