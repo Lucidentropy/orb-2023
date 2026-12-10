@@ -173,10 +173,14 @@
 	}
 
 	.orb-link img {
-		transition: box-shadow 0.4s;
+		filter: hue-rotate(-20deg) saturate(0.85);
+		transition:
+			box-shadow 0.4s,
+			filter 0.4s;
 	}
 
 	.orb-link:hover img {
+		filter: none;
 		box-shadow:
 			0 0 30px 10px #000,
 			0 0 40px 6px rgb(60 170 255 / 0.45);
