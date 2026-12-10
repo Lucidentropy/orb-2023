@@ -2,7 +2,7 @@
 console.log('[hooks.server.ts] loaded');
 
 import { building, dev } from '$app/environment';
-import { error, type Handle, type HandleServerError, type ServerInit } from '@sveltejs/kit';
+import { error, redirect, type Handle, type HandleServerError, type ServerInit } from '@sveltejs/kit';
 import { startWowRefreshSchedule } from '$lib/server/wow/schedule';
 import { startScreenshotSyncSchedule } from '$lib/server/steamScreenshots';
 import { ensureAnalyticsTable } from '$lib/server/analytics';
@@ -33,6 +33,13 @@ export const init: ServerInit = async () => {
 };
 
 export const handle: Handle = async ({ event, resolve }) => {
+    // Old PHP-era links: /about.php -> /about, /index.php -> /, query string kept.
+    const { pathname, search } = event.url;
+    if (pathname.endsWith('.php')) {
+        const base = pathname.slice(0, -4).replace(/\/index$/, '') || '/';
+        redirect(301, base + search);
+    }
+
     event.locals.user = null;
     event.locals.session = null;
     const token = event.cookies.get(SESSION_COOKIE);
