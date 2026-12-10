@@ -11,7 +11,11 @@
 	import DevMailModal from '$lib/components/DevMailModal.svelte';
 	import AccountModal from '$lib/components/AccountModal.svelte';
 	import { dev } from '$app/environment';
+	import { activeTheme } from '$lib/stores/themeStore';
+	import { themeFilters } from '$lib/data/themes/themes';
 	let { children } = $props();
+
+	const bgFilter = $derived(themeFilters[$activeTheme]);
 
 	// Svelte never resets document.title, so a page without PageMeta would keep the previous page's title.
 	afterNavigate(() => {
@@ -32,7 +36,12 @@
     ░ ░     ░      ░      
                         ░ -->`}
 
-<div class="app flex min-h-screen flex-col">
+<div class="app relative flex min-h-screen flex-col">
+    {#if bgFilter}
+        <!-- Repaints the body's background art above it so a theme can filter it without filtering the page. -->
+        <div class="themed-bg-stars pointer-events-none absolute inset-0 -z-10" style:filter={bgFilter} aria-hidden="true"></div>
+        <div class="themed-bg-footer pointer-events-none fixed inset-0 -z-10" style:filter={bgFilter} aria-hidden="true"></div>
+    {/if}
     <div id="webamp-container" class="relative h-0 z-10"></div>
     {#if !page.data?.hideChrome}
         <Header />
@@ -61,3 +70,12 @@
         <DevMailModal />
     {/if}
 </div>
+<style>
+    .themed-bg-stars {
+        background: #000 url('/images/layout/star-bg.png') 50% 0 / 100% repeat-x;
+    }
+
+    .themed-bg-footer {
+        background: url('/images/layout/footer-bg.png') bottom / 100% repeat-x;
+    }
+</style>

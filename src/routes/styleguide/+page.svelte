@@ -9,6 +9,7 @@
 	import Container from '$lib/ThemeHandler.svelte';
 	import { contrastRatio } from '$lib/client/contrast';
 	import { activeTheme, activeLayout } from '$lib/stores/themeStore';
+	import { themes } from '$lib/data/themes/themes';
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import { history, user } from 'svelte-awesome/icons';
 
@@ -32,13 +33,6 @@
 
 	const totalPages = 9;
 
-	const themes = [
-		{ value: '', label: 'Default' },
-		{ value: 'matrix', label: 'Matrix' },
-		{ value: 'halflife', label: 'Half-Life' },
-		{ value: 'crimson', label: 'Crimson' },
-		{ value: 'vapor', label: 'Vapor' }
-	];
 
 	const layouts = [
 		{ value: '', label: 'Page Default' },

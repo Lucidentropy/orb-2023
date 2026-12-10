@@ -6,6 +6,8 @@
 	import { analyticsPath } from '$lib/analyticsPath';
 	import Nav from './Nav.svelte';
 	import HeaderFx from './HeaderFx.svelte';
+	import { activeTheme } from '$lib/stores/themeStore';
+	import { themeFilters } from '$lib/data/themes/themes';
 
 	function countGoatCounterPageview(path: string, attempt = 0) {
 		if (!browser || !analyticsPath(location.pathname)) return;
@@ -86,6 +88,7 @@
 <header class="relative z-20">
 	<div
 		class="header-art relative flex bg-[#02080f] h-36 w-screen items-center justify-center overflow-hidden md:h-48"
+		style:filter={themeFilters[$activeTheme] ?? null}
 	>
 		<div class="header-bg absolute top-0" aria-hidden="true"></div>
 		<div class="header-vignette absolute inset-0" aria-hidden="true"></div>
@@ -132,6 +135,10 @@
 		background: url('/images/layout/header.png') center / 100% 100% no-repeat;
 		mask: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
 		animation: bg-breathe 14s ease-in-out infinite alternate;
+	}
+
+	.header-art {
+		transition: filter 0.6s ease;
 	}
 
 	.header-vignette {

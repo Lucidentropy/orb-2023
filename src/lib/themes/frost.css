@@ -1,0 +1,39 @@
+[data-theme="frost"] {
+    --orb-highlight: #cdeeff;
+    --orb-accent: #8fd3ff;
+    --orb-link: #eef9ff;
+
+    --orb-bg-base: #03070a;
+    --orb-bg-deep: #060c11;
+    --orb-bg-mid: #0a131a;
+    --orb-bg-800: #0f1b24;
+    --orb-bg-750: #14232e;
+    --orb-bg-700: #1a2b38;
+
+    --orb-border: rgba(205, 238, 255, 0.25);
+    --orb-border-strong: rgba(205, 238, 255, 0.6);
+    --orb-border-faint: rgba(205, 238, 255, 0.1);
+
+    --orb-gradient-panel: linear-gradient(0deg, #03070a 0%, #08101a 50%, #03070a 100%);
+
+    --orb-glow-highlight: 0 0 16px rgba(205, 238, 255, 0.22);
+    --orb-glow-panel: 0 0 30px rgba(205, 238, 255, 0.1);
+
+    --color-orb-highlight: var(--orb-highlight);
+    --color-orb-accent: var(--orb-accent);
+    --color-orb-link: var(--orb-link);
+
+    --color-bg-base: var(--orb-bg-base);
+    --color-bg-deep: var(--orb-bg-deep);
+    --color-bg-mid: var(--orb-bg-mid);
+    --color-bg-800: var(--orb-bg-800);
+    --color-bg-750: var(--orb-bg-750);
+    --color-bg-700: var(--orb-bg-700);
+
+    --color-border-default: var(--orb-border);
+    --color-border-strong: var(--orb-border-strong);
+    --color-border-faint: var(--orb-border-faint);
+
+    --shadow-glow-highlight: var(--orb-glow-highlight);
+    --shadow-panel: var(--orb-glow-panel);
+}

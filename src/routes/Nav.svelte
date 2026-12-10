@@ -10,6 +10,12 @@
 	import { roleAtLeast } from '$lib/types/auth';
 	import type { NavItem } from '$lib/types/nav';
 	import { navItems } from '$lib/data/nav/navItems';
+	import Webamp from '$lib/components/Webamp.svelte';
+	import { activeTheme } from '$lib/stores/themeStore';
+	import { themes } from '$lib/data/themes/themes';
+
+	let extrasOpen = $state(false);
+	let isWebampLoaded = $state(false);
 
 	const navText = 'font-display text-sm font-bold uppercase tracking-widest';
 	const desktopList =
@@ -99,13 +105,20 @@
 
 	function toggleSubMenu(item: NavItem | null) {
 		activeItem = activeItem === item ? null : item;
+		extrasOpen = false;
 		mobileOpen = true;
 	}
 
+	function toggleExtras() {
+		extrasOpen = !extrasOpen;
+		activeItem = null;
+		mobileOpen = true;
+	}
 
 	function closeMobile() {
 		mobileOpen = false;
 		activeItem = null;
+		extrasOpen = false;
 	}
 
 	const accountHref = $derived(page.data.user ? '#account' : '/login');
@@ -124,6 +137,12 @@
 		return active ? 'text-white' : 'text-orb-highlight hover:text-white';
 	}
 </script>
+
+{#if isWebampLoaded}
+	<div class="pointer-events-none fixed top-0 left-0 z-50 h-screen w-screen">
+		<Webamp />
+	</div>
+{/if}
 
 <nav class="relative flex w-screen justify-center border-t border-b border-t-transparent border-b-black bg-black/60 shadow-[0_0_40px_#000]">
 	{#if navigating.to}
@@ -176,6 +195,38 @@
 					aria-hidden="true"
 				></span>
 			</ul>
+		{:else if extrasOpen}
+			<ul in:fly={{ x: 24, duration: 220 }} out:fly={{ x: 24, duration: 180 }} class={desktopList}>
+				<li class="relative h-full opacity-60 hover:opacity-100">
+					<button
+						type="button"
+						onclick={toggleExtras}
+						class="btn-link flex h-full items-center gap-2 pr-3 pl-1 {navText} text-orb-highlight hover:text-white"
+					>
+						<Icon data={arrowCircleOLeft} /> Extras
+					</button>
+				</li>
+				<li class="mr-2 h-4 w-px bg-white/20" aria-hidden="true"></li>
+				<li class="relative h-full">
+					<button
+						type="button"
+						onclick={() => (isWebampLoaded = !isWebampLoaded)}
+						title="A relic of an ancient time."
+						class="btn-link flex h-full items-center gap-2 px-2 {navText} {isWebampLoaded ? 'text-white' : 'text-orb-highlight hover:text-white'}"
+					>
+						<img src="/images/layout/winamp-icon.svg" alt="" class="size-4 object-contain saturate-50" />
+						Llama Time
+					</button>
+				</li>
+				<li class="relative flex h-full items-center gap-2 px-2">
+					<label for="nav-theme-select" class="field-label m-0 {navText}">Theme</label>
+					<select id="nav-theme-select" class="field-input min-w-28 px-2 py-1 text-xs" bind:value={$activeTheme}>
+						{#each themes as option (option.value)}
+							<option value={option.value}>{option.label}</option>
+						{/each}
+					</select>
+				</li>
+			</ul>
 		{:else}
 			<ul in:fly={{ x: -24, duration: 220 }} out:fly={{ x: -24, duration: 180 }} class={desktopList}>
 				{#each visibleItems as item (item.text)}
@@ -200,6 +251,16 @@
 						{/if}
 					</li>
 				{/each}
+				<li class="relative h-full">
+					<button
+						type="button"
+						onclick={toggleExtras}
+						class="btn-link flex h-full items-center gap-1 px-2 {navText} text-orb-highlight hover:text-white"
+					>
+						Extras
+						<Icon data={angleDown} class="opacity-60" />
+					</button>
+				</li>
 				<li class="relative h-full">
 					<a
 						href={DISCORD_INVITE}
@@ -250,6 +311,36 @@
 					</li>
 				{/each}
 			</ul>
+		{:else if extrasOpen}
+			<ul class="m-0 flex list-none flex-col p-0">
+				<li class="border-b-4 border-white/10 opacity-60 hover:opacity-100">
+					<button
+						type="button"
+						onclick={toggleExtras}
+						class="btn-link flex w-full items-center gap-2 px-4 py-3 {navText} text-orb-highlight hover:text-white"
+					>
+						<Icon data={arrowCircleOLeft} /> Extras
+					</button>
+				</li>
+				<li class="border-b border-white/10">
+					<button
+						type="button"
+						onclick={() => (isWebampLoaded = !isWebampLoaded)}
+						class="btn-link flex w-full items-center gap-2 px-4 py-3 {navText} {isWebampLoaded ? 'text-white' : 'text-orb-highlight hover:text-white'}"
+					>
+						<img src="/images/layout/winamp-icon.svg" alt="" class="size-4 object-contain saturate-50" />
+						Llama Time
+					</button>
+				</li>
+				<li class="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+					<label for="nav-theme-select-mobile" class="field-label m-0 {navText}">Theme</label>
+					<select id="nav-theme-select-mobile" class="field-input flex-1 px-2 py-1 text-xs" bind:value={$activeTheme}>
+						{#each themes as option (option.value)}
+							<option value={option.value}>{option.label}</option>
+						{/each}
+					</select>
+				</li>
+			</ul>
 		{:else}
 			<ul class="m-0 flex list-none flex-col p-0">
 				{#each visibleItems as item (item.text)}
@@ -275,6 +366,16 @@
 						{/if}
 					</li>
 				{/each}
+				<li class="border-b border-white/10">
+					<button
+						type="button"
+						onclick={toggleExtras}
+						class="btn-link flex w-full items-center justify-between px-4 py-3 {navText} text-orb-highlight hover:text-white"
+					>
+						Extras
+						<Icon data={angleDown} class="opacity-50" />
+					</button>
+				</li>
 				<li class="border-b border-white/10">
 					<a
 						href={DISCORD_INVITE}
