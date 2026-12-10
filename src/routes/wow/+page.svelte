@@ -188,6 +188,7 @@ function loadForever() {
 	foreverRequest ??= fetchGuild('/api/wow?edition=forever')
 		.then((data) => {
 			foreverData = data;
+			if (wowData) wowData = { ...wowData, activity: data.activity };
 		})
 		.catch((err: unknown) => {
 			foreverError = err instanceof Error ? err.message : 'Unknown error';
@@ -328,7 +329,9 @@ function findCharacterMember(
 
 function selectNewsCharacter(realm: string, name: string) {
 	if (!wowData) return;
-	const member = findCharacterMember(wowData, realm, name);
+	const roster = editionForRealm(realm).id === 'forever' ? foreverData : wowData;
+	const member = (roster && findCharacterMember(roster, realm, name)) ??
+		findCharacterMember(wowData, realm, name);
 	if (member) selectMember(member);
 }
 
@@ -355,7 +358,7 @@ const rosterMembers = $derived((wowData?.roster?.members ?? []) as WowEnrichedMe
 
 const rosterMap = $derived(
 	Object.fromEntries(
-		rosterMembers.map((m) => {
+		[...rosterMembers, ...(foreverData?.roster.members ?? [])].map((m) => {
 			const key = `${m.character?.name?.toLowerCase()}-${m.character?.realm?.slug}`;
 			return [key, { classId: m.character?.playable_class?.id }];
 		})
@@ -373,12 +376,8 @@ async function refreshAll() {
 	refreshing = true;
 	refreshError = '';
 	try {
-		const [retail, forever] = await Promise.all([
-			fetchGuild('/api/wow?bust=true'),
-			fetchGuild('/api/wow?edition=forever&bust=true')
-		]);
-		wowData = retail;
-		foreverData = forever;
+		foreverData = await fetchGuild('/api/wow?edition=forever&bust=true');
+		wowData = await fetchGuild('/api/wow?bust=true');
 	} catch (err: unknown) {
 		refreshError = err instanceof Error ? err.message : 'Refresh failed';
 	} finally {

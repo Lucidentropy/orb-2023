@@ -1,9 +1,10 @@
 // lib/server/wow/activity.ts
-import { sql } from '$lib/server/db';
+import { sql, type Query } from '$lib/server/db';
 import { INTERVAL } from '$lib/apiConfig';
 import { wowCacheEntry } from '$lib/server/cacheHandler';
 import { WOW_EDITIONS } from '$lib/data/wow/editions';
 import { activityTimestamp } from '$lib/wow/activity';
+import { characterSlug } from '$lib/wow/characters';
 import { region, TTL, getAccessToken, cachedFetch, guildUrl, apiQuery } from './blizzard';
 import type { WowActivityItem, WowActivityResponse } from '$lib/types/wow';
 
@@ -13,6 +14,11 @@ const MIN_BUST_AGE = INTERVAL.wowMinActivityBust;
 
 function eventKey(item: WowActivityItem): string {
     const ts = activityTimestamp(item) ?? 0;
+    if (item.character_joined_guild) {
+        const { edition, snapshot_date, character } = item.character_joined_guild;
+        const identity = character.id == null ? characterSlug(character.name) : `id:${character.id}`;
+        return `join:${edition}:${snapshot_date}:${character.realm.slug}:${identity}`;
+    }
     if (item.character_achievement) {
         const c = item.character_achievement.character;
         return `ach:${ts}:${c?.name ?? ''}:${c?.realm?.slug ?? ''}:${item.character_achievement.achievement?.id ?? ''}`;
@@ -34,35 +40,36 @@ function eventKey(item: WowActivityItem): string {
     return `misc:${ts}:${JSON.stringify(item).slice(0, 200)}`;
 }
 
-async function persistActivity(activities: WowActivityItem[]): Promise<void> {
+export async function persistActivity(activities: WowActivityItem[], query: Query = sql): Promise<number> {
     const items = activities.filter((item) => item && typeof item === 'object');
-    if (!items.length) return;
+    if (!items.length) return 0;
     const timestamp = (item: WowActivityItem) => {
         const ts = activityTimestamp(item);
         return ts ? new Date(ts).toISOString() : null;
     };
-    try {
-        // Typed as text first: sent as jsonb, postgres.js would encode each string again.
-        await sql`
-            INSERT INTO wow_activity (event_key, event_ts, data)
-            SELECT * FROM unnest(
-                ${items.map(eventKey)}::text[],
-                ${items.map(timestamp)}::timestamptz[],
-                ${items.map((item) => JSON.stringify(item))}::text[]::jsonb[]
-            )
-            ON CONFLICT (event_key) DO NOTHING
-        `;
-    } catch (err) {
-        console.error('[wowActivity] insert failed:', err);
-    }
+    // Typed as text first: sent as jsonb, postgres.js would encode each string again.
+    const result = await query`
+        INSERT INTO wow_activity (event_key, event_ts, data)
+        SELECT * FROM unnest(
+            ${items.map(eventKey)}::text[],
+            ${items.map(timestamp)}::timestamptz[],
+            ${items.map((item) => JSON.stringify(item))}::text[]::jsonb[]
+        )
+        ON CONFLICT (event_key) DO NOTHING
+    `;
+    return result.count;
 }
 
 export async function getStoredActivity(limit = 200): Promise<WowActivityItem[]> {
     try {
         const rows = await sql<{ data: WowActivityItem }[]>`
-            SELECT data FROM wow_activity
+            SELECT data FROM (
+                SELECT data, event_ts FROM wow_activity WHERE event_key LIKE 'join:%'
+                UNION ALL
+                (SELECT data, event_ts FROM wow_activity WHERE event_key NOT LIKE 'join:%'
+                 ORDER BY event_ts DESC NULLS LAST LIMIT ${limit})
+            ) AS news
             ORDER BY event_ts DESC NULLS LAST
-            LIMIT ${limit}
         `;
         return rows.map((r) => r.data);
     } catch (err) {
@@ -87,7 +94,8 @@ export async function refreshAndGetActivity(bust = false, immediate = false): Pr
             `${guildUrl('retail')}/activity?${apiQuery('profile')}`,
             accessToken, true
         );
-        await persistActivity((data?.activities ?? []) as WowActivityItem[]);
+        await persistActivity((data?.activities ?? []) as WowActivityItem[])
+            .catch((err) => console.error('[wowActivity] insert failed:', err));
     } catch (err) {
         if (immediate) throw err;
         console.error('[wowActivity] refresh failed:', err);

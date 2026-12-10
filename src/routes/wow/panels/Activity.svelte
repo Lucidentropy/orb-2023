@@ -40,7 +40,7 @@
 
 	let page = $state(1);
 
-	/** Turns one Blizzard activity into a line of news. */
+	/** Turns one activity into a line of news. */
 	function toEntry(item: WowActivityItem): NewsEntry {
 		const raw = activityTimestamp(item);
 		const time = raw && !isNaN(new Date(raw).getTime()) ? new Date(raw).getTime() : 0;
@@ -56,6 +56,9 @@
 					: null
 		};
 
+		if (item.character_joined_guild) {
+			return { ...base, ...actor, kind: 'other', verb: 'has joined the guild' };
+		}
 		if (item.character_achievement) {
 			const name = item.character_achievement.achievement?.name ?? 'an achievement';
 			return {

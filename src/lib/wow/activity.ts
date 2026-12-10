@@ -6,6 +6,7 @@ export function activityTimestamp(item: WowActivityItem): number | null {
 
 export function activityCharacter(item: WowActivityItem) {
 	return (
+		item?.character_joined_guild?.character ??
 		item?.character_achievement?.character ??
 		item?.character_level_up?.character ??
 		item?.item_looted?.character

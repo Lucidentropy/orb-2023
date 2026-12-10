@@ -198,6 +198,11 @@ export interface WowActivityItem {
     timestamp?: number;
     completed_timestamp?: number;
     created_timestamp?: number;
+    character_joined_guild?: {
+        edition: WowEdition;
+        snapshot_date: string;
+        character: { id?: number; name: string; realm: { slug: string } };
+    };
     character_achievement?: {
         character?: { name?: string; realm?: { slug?: string } };
         achievement?: { name?: string; id?: number };

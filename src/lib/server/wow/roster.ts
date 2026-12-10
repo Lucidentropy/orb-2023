@@ -2,7 +2,6 @@
 // Builds the enriched guild roster for each edition and keeps one snapshot per day.
 import { WOW_EDITIONS } from '$lib/data/wow/editions';
 import { wowCacheEntry, wowCacheFetch } from '$lib/server/cacheHandler';
-import { sql } from '$lib/server/db';
 import { INTERVAL, BATCH } from '$lib/apiConfig';
 import { detectMains } from '$lib/wow/alts';
 import { characterSlug } from '$lib/wow/characters';
@@ -19,6 +18,7 @@ import {
     guildUrl
 } from './blizzard';
 import { fetchProfile } from './character';
+import { backfillRosterJoins, recordRosterHistory } from './rosterHistory';
 
 import type {
     WowEdition,
@@ -110,7 +110,14 @@ async function fetchGuildBase(edition: WowEdition, bust: boolean) {
         )
     ]);
 
-    const members = (roster.members ?? []).map((m) => normalizeMember(edition, m));
+    if (
+        !Array.isArray(roster.members) ||
+        !roster.members.length ||
+        roster.members.some((m) => !m?.character?.name)
+    ) {
+        throw new Error(`Invalid ${edition} guild roster`);
+    }
+    const members = roster.members.map((m) => normalizeMember(edition, m));
     return { accessToken, guild, members };
 }
 
@@ -246,6 +253,7 @@ async function enrichRosterMembers(
 async function buildRoster(edition: WowEdition, bust: boolean): Promise<WowApiResponse> {
     const { realmSlug, guildSlug } = WOW_EDITIONS[edition];
     const { accessToken, guild, members: allMembers } = await fetchGuildBase(edition, bust);
+    const fetchedAt = new Date().toISOString();
     const { eligible, members } = await enrichRosterMembers(edition, allMembers, accessToken);
 
     return {
@@ -257,24 +265,9 @@ async function buildRoster(edition: WowEdition, bust: boolean): Promise<WowApiRe
             realm: realmSlug,
             guild: guildSlug,
             locale,
-            fetchedAt: new Date().toISOString()
+            fetchedAt
         }
     };
-}
-
-/** Saves the snapshot in wow_roster_daily, one row per edition per day, for long-term history. */
-async function recordHistory(edition: WowEdition, snapshot: WowApiResponse): Promise<void> {
-    try {
-        // Typed as text first: sent as jsonb, postgres.js would encode the string again.
-        await sql`
-            INSERT INTO wow_roster_daily (snapshot_date, edition, data)
-            VALUES (${dayStamp(new Date(snapshot.meta.fetchedAt))}, ${edition}, ${JSON.stringify(snapshot)}::text::jsonb)
-            ON CONFLICT (snapshot_date, edition)
-            DO UPDATE SET data = EXCLUDED.data, created_at = now()
-        `;
-    } catch (err) {
-        console.error(`[wowRoster] ${edition} history write failed:`, err);
-    }
 }
 
 function dailyKey(edition: WowEdition): string[] {
@@ -297,6 +290,7 @@ export async function getDailyRoster(
     force = false,
     immediate = false
 ): Promise<WowApiResponse> {
+    await backfillRosterJoins();
     const key = dailyKey(edition);
     if (force && !immediate) {
         const entry = await wowCacheEntry<WowApiResponse>(key);
@@ -306,7 +300,7 @@ export async function getDailyRoster(
         key,
         async () => {
             const snapshot = await buildRoster(edition, force);
-            await recordHistory(edition, snapshot);
+            await recordRosterHistory(edition, dayStamp(new Date(snapshot.meta.fetchedAt)), snapshot);
             return snapshot;
         },
         {
