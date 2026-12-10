@@ -1,60 +1,88 @@
 import { redirect, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import { dev } from '$app/environment';
+import { sql } from '$lib/server/db';
 import { audit } from '$lib/server/audit';
-import { clientMeta } from '$lib/server/auth/guards';
-import { createSession, setSessionCookie } from '$lib/server/auth/session';
-import { readSignedData, signData } from '$lib/server/auth/signing';
-import { getUserById } from '$lib/server/auth/users';
+import { clientMeta, safeRedirectPath } from './guards';
+import { createSession, generateToken, hashToken, setSessionCookie } from './session';
+import { readSignedData, signData } from './signing';
+import type { User } from '$lib/types/auth';
+import { UUID } from '$lib/server/inputs';
 
-const CHALLENGE_COOKIE = 'orb_2fa';
-const CHALLENGE_TTL_MS = 5 * 60 * 1000;
-
-export type SignInMethod = 'password' | 'discord' | 'battlenet' | 'steam' | 'reset';
-
+const COOKIE = 'orb_2fa';
+const METHODS = ['password', 'discord', 'battlenet', 'steam', 'reset'] as const;
+type SignInMethod = (typeof METHODS)[number];
 interface Challenge {
+	aud: 'two-step';
 	sub: string;
+	version: number;
+	nonce: string;
 	next: string;
 	exp: number;
-	method?: SignInMethod;
+	method: SignInMethod;
 }
 
-/** Signs the user in, or first sends them to the code page when two-step authentication is on. Always redirects. */
 export async function completeSignIn(
-	event: Pick<RequestEvent, 'cookies' | 'getClientAddress' | 'request' | 'locals'>,
-	userId: string,
+	event: RequestEvent,
+	user: User,
 	next: string,
 	method: SignInMethod
 ): Promise<never> {
-	const user = await getUserById(userId);
-	const who = user ? { id: user.id, displayName: user.displayName } : null;
-	if (user?.disabled) {
-		await audit(event, { action: 'sign_in_failed', actor: who, details: { method, reason: 'disabled' } });
+	const result = await sql.begin(async (tx) => {
+		const [current] =
+			await tx`SELECT id FROM users WHERE id = ${user.id} AND auth_version = ${user.authVersion}
+			AND disabled_at IS NULL FOR UPDATE`;
+		if (!current) return null;
+		if (!user.twoFactor) return createSession(user.id, clientMeta(event), tx);
+		const challenge: Challenge = {
+			aud: 'two-step',
+			sub: user.id,
+			version: user.authVersion,
+			nonce: generateToken(),
+			next: safeRedirectPath(next),
+			exp: Date.now() + 300000,
+			method
+		};
+		await tx`INSERT INTO auth_flows (id, purpose, expires_at) VALUES (${hashToken(challenge.nonce)}, 'two-step', ${new Date(challenge.exp)})`;
+		return { challenge };
+	});
+	if (!result) {
+		await audit(event, {
+			action: 'sign_in_failed',
+			actor: user,
+			details: { method, reason: 'account_changed' }
+		});
 		redirect(303, '/login?error=account_disabled');
 	}
-	if (user?.twoFactor) {
-		const exp = Date.now() + CHALLENGE_TTL_MS;
-		event.cookies.set(CHALLENGE_COOKIE, signData({ sub: userId, next, exp, method } satisfies Challenge), {
+	if ('challenge' in result) {
+		event.cookies.set(COOKIE, signData(result.challenge), {
 			path: '/',
 			httpOnly: true,
 			secure: !dev,
 			sameSite: 'lax',
-			maxAge: CHALLENGE_TTL_MS / 1000
+			maxAge: 300
 		});
 		redirect(303, '/login/two-step');
 	}
-	const { token, session } = await createSession(userId, clientMeta(event));
-	setSessionCookie(event.cookies, token, session.expiresAt);
-	await audit(event, { action: 'sign_in', actor: who, details: { method } });
-	redirect(303, next);
+	setSessionCookie(event.cookies, result.token, result.session.expiresAt);
+	await audit(event, { action: 'sign_in', actor: user, details: { method } });
+	redirect(303, safeRedirectPath(next));
 }
 
-/** The sign-in waiting on a code, or null when there's none or it has expired. */
 export function readChallenge(cookies: Cookies): Challenge | null {
-	const value = cookies.get(CHALLENGE_COOKIE);
-	const challenge = value ? readSignedData<Challenge>(value) : null;
-	return challenge && challenge.exp > Date.now() ? challenge : null;
+	const c = readSignedData<Challenge>(cookies.get(COOKIE) ?? '');
+	return c?.aud === 'two-step' &&
+		UUID.test(c.sub) &&
+		Number.isSafeInteger(c.version) &&
+		typeof c.nonce === 'string' &&
+		typeof c.next === 'string' &&
+		safeRedirectPath(c.next) === c.next &&
+		METHODS.includes(c.method) &&
+		Number.isSafeInteger(c.exp) &&
+		c.exp > Date.now()
+		? c
+		: null;
 }
 
 export function clearChallenge(cookies: Cookies): void {
-	cookies.delete(CHALLENGE_COOKIE, { path: '/' });
+	cookies.delete(COOKIE, { path: '/' });
 }

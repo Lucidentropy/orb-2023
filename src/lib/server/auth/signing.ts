@@ -23,7 +23,9 @@ export function signData(data: object): string {
 
 /** Returns the data from `signData`, or null when the string is malformed or was altered. */
 export function readSignedData<T>(token: string): T | null {
-	const [payload, signature] = token.split('.');
+	const parts = token.split('.');
+	if (parts.length !== 2) return null;
+	const [payload, signature] = parts;
 	if (!payload || !signature) return null;
 	const expected = Buffer.from(sign(payload));
 	const given = Buffer.from(signature);

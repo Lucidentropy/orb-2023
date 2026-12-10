@@ -18,6 +18,13 @@ export async function verifyPassword(passwordHash: string, password: string): Pr
 	}
 }
 
+/** Compare even when an account has no password, so failure timing does not disclose the account. */
+export async function verifyLoginPassword(hash: string | null, candidate: string, timingHash: () => Promise<string>): Promise<boolean> {
+	if (hash) return verifyPassword(hash, candidate);
+	await verifyPassword(await timingHash(), candidate);
+	return false;
+}
+
 /** Returns a reason the password can't be used, or null when it's fine. */
 export function passwordProblem(password: unknown): string | null {
 	if (typeof password !== 'string' || password.length < PASSWORD_MIN)

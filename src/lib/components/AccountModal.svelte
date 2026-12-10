@@ -2,7 +2,7 @@
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { caretDown, check, desktop, envelope, eye, gamepad, idCard, link, shield, signOut, trash, unlink, user } from 'svelte-awesome/icons';
 	import { fade, scale } from 'svelte/transition';
-	import { afterNavigate, goto, invalidateAll, replaceState } from '$app/navigation';
+	import { afterNavigate, goto, invalidate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ACCOUNT_TABS, accountModal, tabFromHash } from '$lib/stores/account.svelte';
 	import { profileGames } from '$lib/data/members/games';
@@ -11,6 +11,8 @@
 	import type { ProfileSettings } from '$lib/types/members';
 
 	const NOTICES: Record<string, { ok: boolean; text: string }> = {
+		sign_in_again: { ok: false, text: 'Sign out and sign in again before changing linked accounts.' },
+		verification_failed: { ok: false, text: 'Your account is ready. Email delivery failed. Use Resend verification to try again.' },
 		welcome: { ok: true, text: 'Your account is ready. Check your email for a link to confirm your address.' },
 		reset: { ok: true, text: 'Your password is changed, and every other device is signed out.' },
 		discord_linked: { ok: true, text: 'Discord is linked. You can sign in with it now.' },
@@ -56,15 +58,14 @@
 		data ? new Date(data.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : ''
 	);
 
-	/** Fetches the account. `keepProfileForm` leaves unsaved profile edits alone after a profile save. */
-	async function load(keepProfileForm = false) {
+	async function load() {
 		loadFailed = false;
 		try {
 			const res = await fetch('/api/account');
 			if (!res.ok) throw new Error(`status ${res.status}`);
 			data = (await res.json()) as AccountData;
 			displayName = data.displayName;
-			if (!keepProfileForm) profileForm = { ...data.profile, games: [...data.profile.games] };
+			profileForm = { ...data.profile, games: [...data.profile.games] };
 		} catch {
 			loadFailed = true;
 		}
@@ -110,7 +111,24 @@
 			}
 			if (result?.ok) {
 				if (action === 'password') passwords = { current: '', password: '', confirm: '' };
-				await Promise.all([load(action === 'profile'), invalidateAll()]);
+				if (data) {
+					Object.assign(data, result.updated);
+					if (action === 'displayName') displayName = data.displayName;
+					if (['password', 'revokeOthers', 'twoFactorConfirm'].includes(action)) data.sessions = data.sessions.filter(s => s.current);
+					if (action === 'revoke') data.sessions = data.sessions.filter(s => s.current || s.id !== fields.id);
+					if (action.startsWith('unlink')) {
+						const provider = action.slice('unlink'.length).toLowerCase();
+						data.linked = data.linked.filter(a => a.provider !== provider);
+						if (provider === 'battlenet') data.characterCount = 0;
+					}
+					if (Array.isArray(result.recoveryCodes)) {
+						data.twoFactor = true;
+						data.recoveryCodesLeft = result.recoveryCodes.length;
+					}
+					if (action === 'twoFactorDisable') { data.twoFactor = false; data.recoveryCodesLeft = 0; }
+				}
+				if (action === 'displayName') await invalidate('account:identity');
+				if (['displayName', 'profile', 'unlinkBattleNet'].includes(action)) await invalidate('members:profiles');
 			}
 			return result;
 		} finally {

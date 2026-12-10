@@ -21,8 +21,14 @@ export function requireRole(event: Pick<RequestEvent, 'locals' | 'url'>, role: R
 
 /** Only same-site paths are allowed after login, so the redirect can't send people elsewhere. */
 export function safeRedirectPath(value: string | null | undefined, fallback = '/'): string {
-	if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return fallback;
-	return value;
+	if (!value?.startsWith('/') || value.startsWith('//') || /[\\\p{Cc}]/u.test(value)) return fallback;
+	try {
+		const url = new URL(value, 'https://site.invalid');
+		return url.origin === 'https://site.invalid' && !url.pathname.startsWith('//')
+			? url.pathname + url.search + url.hash : fallback;
+	} catch {
+		return fallback;
+	}
 }
 
 /** A same-site URL that opens the account modal on `tab`, optionally showing a notice. */
@@ -31,6 +37,10 @@ export function accountUrl(path: string, tab: 'account' | 'profile' = 'account',
 	url.searchParams.delete('notice');
 	if (notice) url.searchParams.set('notice', notice);
 	return `${url.pathname}${url.search}#${tab === 'account' ? 'account' : `account-${tab}`}`;
+}
+
+export function recentSignIn(session: { createdAt: Date } | null): boolean {
+	return !!session && Date.now() - session.createdAt.getTime() < 10 * 60 * 1000;
 }
 
 export function clientMeta(event: Pick<RequestEvent, 'getClientAddress' | 'request'>): {

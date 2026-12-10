@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 import { dev } from '$app/environment';
-import { sql } from '$lib/server/db';
+import { sql, type Query } from '$lib/server/db';
 import { USER_COLUMNS, type UserRow, toUser } from '$lib/server/auth/users';
 import type { Session, User } from '$lib/types/auth';
 
@@ -27,11 +27,12 @@ const SESSION_COLUMNS = sql`
 
 export async function createSession(
 	userId: string,
-	meta: { ip: string | null; userAgent: string | null }
+	meta: { ip: string | null; userAgent: string | null },
+	db: Query = sql
 ): Promise<{ token: string; session: Session }> {
 	const token = generateToken();
 	const expiresAt = new Date(Date.now() + SESSION_DAYS * DAY_MS);
-	const [session] = await sql<Session[]>`
+	const [session] = await db<Session[]>`
 		INSERT INTO sessions AS s (id, user_id, expires_at, ip, user_agent)
 		VALUES (${hashToken(token)}, ${userId}, ${expiresAt}, ${meta.ip}, ${meta.userAgent?.slice(0, 300) ?? null})
 		RETURNING ${SESSION_COLUMNS}
@@ -80,6 +81,10 @@ export async function invalidateSession(sessionId: string): Promise<void> {
 	await sql`DELETE FROM sessions WHERE id = ${sessionId}`;
 }
 
+export async function revokeOwnedSession(userId: string, id: string, keep?: string): Promise<boolean> {
+	return (await sql`DELETE FROM sessions WHERE user_id = ${userId} AND id = ${id} AND id <> ${keep ?? ''}`).count > 0;
+}
+
 /** Signs a user out everywhere, optionally keeping the session they're using. */
 export async function invalidateUserSessions(userId: string, exceptSessionId?: string): Promise<void> {
 	await sql`
@@ -97,6 +102,7 @@ export async function listUserSessions(userId: string): Promise<Session[]> {
 }
 
 export async function deleteExpiredSessions(): Promise<{ sessions: number; emailTokens: number }> {
+	await sql`DELETE FROM auth_flows WHERE expires_at <= now()`;
 	const sessions = await sql`DELETE FROM sessions WHERE expires_at <= now()`;
 	const emailTokens = await sql`DELETE FROM email_tokens WHERE expires_at <= now()`;
 	return { sessions: sessions.count, emailTokens: emailTokens.count };

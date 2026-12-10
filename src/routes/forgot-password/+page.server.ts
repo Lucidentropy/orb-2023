@@ -20,7 +20,10 @@ export const actions = {
 		// The reply is the same whether or not the account exists, so this can't be used to look up emails.
 		if (emailByAddress(email)) {
 			const user = await getUserByEmail(email);
-			if (user) await sendPasswordResetEmail(user, event.url.origin);
+			if (user && !user.disabled) {
+				try { await sendPasswordResetEmail(user, event.url.origin); }
+				catch { console.error('[mail] password reset request could not be delivered'); }
+			}
 		}
 		return { sent: true, email };
 	}

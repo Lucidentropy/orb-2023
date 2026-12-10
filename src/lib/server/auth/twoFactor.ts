@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { sealSeed, openSeed } from './totpSeed';
 import QRCode from 'qrcode';
-import { sql } from '$lib/server/db';
+import { sql, type Query } from '$lib/server/db';
 
 const ISSUER = 'Clan Orb';
 const STEP_SECONDS = 30;
@@ -66,15 +67,12 @@ function hashRecoveryCode(code: string): string {
 	return createHash('sha256').update(code).digest('hex');
 }
 
-async function replaceRecoveryCodes(userId: string): Promise<string[]> {
+async function replaceRecoveryCodes(userId: string, tx: Query): Promise<string[]> {
 	const codes = Array.from({ length: RECOVERY_CODE_COUNT }, () =>
 		base32Encode(randomBytes(7)).slice(0, 10).toLowerCase()
 	);
-	await sql.begin(async (tx) => {
-		await tx`DELETE FROM recovery_codes WHERE user_id = ${userId}`;
-		for (const code of codes)
-			await tx`INSERT INTO recovery_codes (user_id, code_hash) VALUES (${userId}, ${hashRecoveryCode(code)})`;
-	});
+	await tx`DELETE FROM recovery_codes WHERE user_id = ${userId}`;
+	await tx`INSERT INTO recovery_codes ${tx(codes.map(code => ({ user_id: userId, code_hash: hashRecoveryCode(code) })))}`;
 	return codes.map((code) => `${code.slice(0, 5)}-${code.slice(5)}`);
 }
 
@@ -92,7 +90,7 @@ export async function startTwoFactorSetup(
 ): Promise<{ secret: string; qr: string } | null> {
 	const secret = base32Encode(randomBytes(20));
 	const rows = await sql`
-		UPDATE users SET totp_secret = ${secret}, totp_last_step = NULL, updated_at = now()
+		UPDATE users SET totp_secret = ${sealSeed(secret, userId)}, totp_last_step = NULL, updated_at = now()
 		WHERE id = ${userId} AND totp_enabled_at IS NULL
 		RETURNING id
 	`;
@@ -110,39 +108,39 @@ export async function startTwoFactorSetup(
 }
 
 /** Turns two-step authentication on once the first code checks out, returning fresh recovery codes. */
-export async function confirmTwoFactorSetup(userId: string, code: unknown): Promise<string[] | null> {
-	const [row] = await sql<{ secret: string | null }[]>`
-		SELECT totp_secret AS secret FROM users WHERE id = ${userId} AND totp_enabled_at IS NULL
-	`;
-	const step = row?.secret ? matchingStep(row.secret, cleanCode(code)) : null;
-	if (step === null) return null;
-	await sql`
-		UPDATE users SET totp_enabled_at = now(), totp_last_step = ${step}, updated_at = now() WHERE id = ${userId}
-	`;
-	return replaceRecoveryCodes(userId);
+export async function confirmTwoFactorSetup(userId: string, code: unknown, keepSession = ''): Promise<string[] | null> {
+	return sql.begin(async (tx) => {
+		const [row] = await tx<{ secret: string }[]>`SELECT totp_secret AS secret FROM users
+			WHERE id = ${userId} AND disabled_at IS NULL AND totp_enabled_at IS NULL FOR UPDATE`;
+		const step = row?.secret ? matchingStep(openSeed(row.secret, userId), cleanCode(code)) : null;
+		if (step === null) return null;
+		await tx`UPDATE users SET totp_enabled_at = now(), totp_last_step = ${step}, updated_at = now() WHERE id = ${userId}`;
+		await tx`DELETE FROM sessions WHERE user_id = ${userId} AND id <> ${keepSession}`;
+		return replaceRecoveryCodes(userId, tx);
+	});
 }
 
 /**
  * Checks a code from the authenticator app or an unused recovery code. Each app code and each
  * recovery code works only once.
  */
-export async function verifySecondFactor(userId: string, value: unknown): Promise<'totp' | 'recovery' | null> {
+export async function verifySecondFactor(userId: string, value: unknown, db: Query = sql): Promise<'totp' | 'recovery' | null> {
 	const code = cleanCode(value);
 	if (/^\d{6}$/.test(code)) {
-		const [row] = await sql<{ secret: string | null }[]>`
+		const [row] = await db<{ secret: string | null }[]>`
 			SELECT totp_secret AS secret FROM users WHERE id = ${userId} AND totp_enabled_at IS NOT NULL
 		`;
-		const step = row?.secret ? matchingStep(row.secret, code) : null;
+		const step = row?.secret ? matchingStep(openSeed(row.secret, userId), code) : null;
 		if (step === null) return null;
-		const used = await sql`
+		const used = await db`
 			UPDATE users SET totp_last_step = ${step}
-			WHERE id = ${userId} AND (totp_last_step IS NULL OR totp_last_step < ${step})
+			WHERE id = ${userId} AND totp_secret = ${row.secret} AND totp_enabled_at IS NOT NULL AND (totp_last_step IS NULL OR totp_last_step < ${step})
 			RETURNING id
 		`;
 		return used.length > 0 ? 'totp' : null;
 	}
 	if (code.length === 10) {
-		const used = await sql`
+		const used = await db`
 			UPDATE recovery_codes SET used_at = now()
 			WHERE user_id = ${userId} AND code_hash = ${hashRecoveryCode(code)} AND used_at IS NULL
 			RETURNING user_id
@@ -152,16 +150,21 @@ export async function verifySecondFactor(userId: string, value: unknown): Promis
 	return null;
 }
 
-export async function regenerateRecoveryCodes(userId: string): Promise<string[]> {
-	return replaceRecoveryCodes(userId);
+export async function changeSecondFactor(userId: string, proof: unknown, action: 'disable' | 'regenerate') {
+	return sql.begin(async (tx) => {
+		const [user] = await tx`SELECT id FROM users WHERE id = ${userId} AND totp_enabled_at IS NOT NULL AND disabled_at IS NULL FOR UPDATE`;
+		if (!user || !(await verifySecondFactor(userId, proof, tx))) return null;
+		if (action === 'regenerate') return replaceRecoveryCodes(userId, tx);
+		await clearSecondFactor(userId, tx);
+		return [];
+	});
+}
+
+async function clearSecondFactor(userId: string, tx: Query) {
+	await tx`UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now() WHERE id = ${userId}`;
+	await tx`DELETE FROM recovery_codes WHERE user_id = ${userId}`;
 }
 
 export async function disableTwoFactor(userId: string): Promise<void> {
-	await sql.begin(async (tx) => {
-		await tx`
-			UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now()
-			WHERE id = ${userId}
-		`;
-		await tx`DELETE FROM recovery_codes WHERE user_id = ${userId}`;
-	});
+	await sql.begin((tx) => clearSecondFactor(userId, tx));
 }

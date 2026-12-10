@@ -1,9 +1,10 @@
 import { error } from '@sveltejs/kit';
 import { profileGames } from '$lib/data/members/games';
-import { getMemberProfile, handleFor } from '$lib/server/members/profiles';
+import { getMemberProfile } from '$lib/server/members/profiles';
 import { getGameArt } from '$lib/server/steamGames';
 
-export const load = async ({ params, locals }) => {
+export const load = async ({ params, locals, depends }) => {
+	depends('members:profiles');
 	const profile = await getMemberProfile(params.handle.toLowerCase(), locals.user);
 	if (!profile) error(404, 'No member by that name');
 
@@ -18,6 +19,6 @@ export const load = async ({ params, locals }) => {
 			href: g.href ?? null,
 			icon: (g.steamAppId && art?.[g.steamAppId]?.small) || g.image || null
 		})),
-		isOwner: !!locals.user && profile.handle === handleFor(locals.user.displayName)
+		isOwner: !!locals.user && profile.handle === locals.user.handle
 	};
 };

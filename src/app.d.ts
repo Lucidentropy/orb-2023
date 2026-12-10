@@ -12,6 +12,7 @@ declare global {
 			session: import('$lib/types/auth').Session | null;
 		}
 		interface PageData {
+			localAdmin?: boolean;
 			user?: import('$lib/types/auth').PublicUser | null;
 			devMail?: import('$lib/types/auth').DevMail[];
 			emailEnabled?: boolean;

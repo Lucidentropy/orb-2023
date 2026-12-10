@@ -3,7 +3,8 @@ import { audit } from '$lib/server/audit';
 import { completeSignIn } from '$lib/server/auth/challenge';
 import { battleNetEnabled, discordEnabled, steamEnabled } from '$lib/server/auth/providers';
 import { clientMeta, safeRedirectPath } from '$lib/server/auth/guards';
-import { hashPassword, verifyPassword } from '$lib/server/auth/password';
+import { randomBytes } from 'node:crypto';
+import { hashPassword, verifyLoginPassword } from '$lib/server/auth/password';
 import { loginByEmail, loginByIp } from '$lib/server/auth/rateLimit';
 import { getUserByEmail, normalizeEmail } from '$lib/server/auth/users';
 
@@ -20,6 +21,9 @@ const ERRORS: Record<string, string> = {
 
 // Checked against when the email is unknown, so a miss takes as long as a wrong password.
 let dummyHash: Promise<string> | null = null;
+function timingHash() {
+	return dummyHash ??= hashPassword(randomBytes(32).toString('hex'));
+}
 
 export const load = ({ locals, url }) => {
 	if (locals.user && !locals.user.anonymous) redirect(303, safeRedirectPath(url.searchParams.get('redirectTo')));
@@ -44,9 +48,7 @@ export const actions = {
 			return fail(429, { email, message: 'Too many attempts. Wait a few minutes and try again.' });
 
 		const user = await getUserByEmail(email);
-		const valid = user?.passwordHash
-			? await verifyPassword(user.passwordHash, password)
-			: await verifyPassword(await (dummyHash ??= hashPassword('not a real password')), password);
+		const valid = await verifyLoginPassword(user?.passwordHash ?? null, password, timingHash);
 		if (!user || !valid) {
 			await audit(event, {
 				action: 'sign_in_failed',
@@ -56,6 +58,6 @@ export const actions = {
 			return fail(400, { email, message: "That email and password don't match." });
 		}
 
-		await completeSignIn(event, user.id, safeRedirectPath(event.url.searchParams.get('redirectTo')), 'password');
+		await completeSignIn(event, user, safeRedirectPath(event.url.searchParams.get('redirectTo')), 'password');
 	}
 };

@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { sql } from '$lib/server/db';
 import { audit } from '$lib/server/audit';
 import { sendVerificationEmail } from '$lib/server/auth/emails';
 import { accountUrl, clientMeta } from '$lib/server/auth/guards';
@@ -52,16 +53,22 @@ export const actions = {
 
 		const passwordHash = await hashPassword(password as string);
 		const guest = event.locals.user?.anonymous ? event.locals.user : null;
-		const user = guest
-			? await upgradeGuestUser(guest.id, { displayName, email, passwordHash })
-			: await createUser({ displayName, email, passwordHash });
-		await sendVerificationEmail(user, event.url.origin);
+		const result = await sql.begin(async (tx) => {
+			const user = guest
+				? await upgradeGuestUser(guest.id, { displayName, email, passwordHash }, tx)
+				: await createUser({ displayName, email, passwordHash }, tx);
+			return { user, ...await createSession(user.id, meta, tx) };
+		}).catch((err) => {
+			if (err.code === '23505') return null;
+			throw err;
+		});
+		if (!result) return fail(409, { ...values, message: 'That email or display name is already in use.' });
+		const { user, token, session } = result;
+		setSessionCookie(event.cookies, token, session.expiresAt);
 		await audit(event, { action: 'sign_up', actor: { id: user.id, displayName: user.displayName }, details: { via: 'email', ...(guest ? { fromGuest: true } : {}) } });
 
-		if (!guest) {
-			const { token, session } = await createSession(user.id, meta);
-			setSessionCookie(event.cookies, token, session.expiresAt);
-		}
+		try { await sendVerificationEmail(user, event.url.origin); }
+		catch { redirect(303, accountUrl('/', 'account', 'verification_failed')); }
 		redirect(303, accountUrl('/', 'account', 'welcome'));
 	}
 };

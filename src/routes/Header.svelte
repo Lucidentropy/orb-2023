@@ -1,16 +1,19 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { afterNavigate } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import { isAdmin } from '$lib/admin';
+	import { analyticsPath } from '$lib/analyticsPath';
 	import Nav from './Nav.svelte';
 
 	function countGoatCounterPageview(path: string, attempt = 0) {
-		if (!browser) return;
+		if (!browser || !analyticsPath(location.pathname)) return;
 
 		if (window.goatcounter?.count) {
 			window.goatcounter.count({
 				path,
-				title: document.title
+				title: document.title,
+				referrer: document.referrer ? new URL(document.referrer).origin : ''
 			});
 			return;
 		}
@@ -51,7 +54,8 @@
 	afterNavigate(({ from, to }) => {
 		if (!to?.url) return;
 
-		const path = `${to.url.pathname}${to.url.search}`;
+		const path = analyticsPath(to.url.pathname);
+		if (!path) return;
 		countGoatCounterPageview(path);
 		recordPageview(path, !from);
 	});
@@ -71,7 +75,11 @@
 			endpoint: 'https://clanorb.goatcounter.com/count'
 		};
 	</script>
-	<script async src="https://gc.zgo.at/count.js"></script>
+	{#if analyticsPath(page.url.pathname)}
+		<script async src="https://gc.zgo.at/count.js"></script>
+	{:else}
+		<meta name="referrer" content="no-referrer" />
+	{/if}
 </svelte:head>
 
 <header class="relative z-20">

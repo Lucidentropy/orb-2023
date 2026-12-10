@@ -1,3 +1,4 @@
+import { UUID } from '$lib/server/inputs';
 import { readSignedData, signData } from '$lib/server/auth/signing';
 
 const TOKEN_TTL_MS = 5 * 60 * 1000;
@@ -16,11 +17,11 @@ export interface GameTokenClaims {
 /** Mints a short-lived token a game connection (such as a WebSocket) can present instead of the session cookie. */
 export function mintGameToken(claims: Omit<GameTokenClaims, 'exp'>): { token: string; expiresAt: number } {
 	const exp = Date.now() + TOKEN_TTL_MS;
-	return { token: signData({ ...claims, exp }), expiresAt: exp };
+	return { token: signData({ ...claims, aud: 'game', exp }), expiresAt: exp };
 }
 
 /** Returns the token's claims, or null when it's malformed, tampered with, expired or for another game. */
 export function verifyGameToken(token: string, game: string): GameTokenClaims | null {
-	const claims = readSignedData<GameTokenClaims>(token);
-	return claims && claims.game === game && claims.exp > Date.now() ? claims : null;
+	const claims = readSignedData<GameTokenClaims & { aud: string }>(token);
+	return claims?.aud === 'game' && typeof claims.sub === 'string' && UUID.test(claims.sub) && typeof claims.name === 'string' && typeof claims.guest === 'boolean' && Number.isSafeInteger(claims.exp) && GAME_SLUG.test(game) && claims.game === game && claims.exp > Date.now() ? claims : null;
 }

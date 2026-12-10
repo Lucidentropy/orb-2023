@@ -1,7 +1,12 @@
-import { sql } from '$lib/server/db';
+import { discordEnabled, battleNetEnabled, steamEnabled } from './providers';
+import { error } from '@sveltejs/kit';
+import { sql, type Query } from '$lib/server/db';
 import type { LinkedAccount, OAuthProvider, AdminUserRow, PublicUser, Role, User, UserCounts, UserSort } from '$lib/types/auth';
 
 export interface UserRow {
+	handle: string;
+	authVersion: number;
+	hasPassword: boolean;
 	id: string;
 	displayName: string;
 	avatarUrl: string | null;
@@ -17,14 +22,14 @@ export interface UserRow {
 
 export const USER_COLUMNS = sql`
 	u.display_name AS "displayName", u.avatar_url AS "avatarUrl", u.email,
-	u.email_verified_at AS "emailVerifiedAt", u.password_hash AS "passwordHash", u.role,
+	u.email_verified_at AS "emailVerifiedAt", u.password_hash IS NOT NULL AS "hasPassword", u.handle, u.auth_version AS "authVersion", u.role,
 	u.anonymous, u.totp_enabled_at IS NOT NULL AS "twoFactor",
 	u.disabled_at IS NOT NULL AS disabled, u.created_at AS "userCreatedAt"
 `;
 
 export const DISPLAY_NAME_RULES = '3 to 24 letters, numbers, spaces, dashes, dots or underscores';
 const DISPLAY_NAME = /^[\p{L}\p{N}_.\- ]{3,24}$/u;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL = /^[^\s@,;:<>()"\\[\]]+@[^\s@,;:<>()"\\[\]]+\.[^\s@,;:<>()"\\[\]]+$/u;
 
 export function toUser(row: UserRow): User {
 	return {
@@ -33,7 +38,9 @@ export function toUser(row: UserRow): User {
 		avatarUrl: row.avatarUrl,
 		email: row.email,
 		emailVerified: row.emailVerifiedAt !== null,
-		hasPassword: row.passwordHash !== null,
+		handle: row.handle,
+		authVersion: row.authVersion,
+		hasPassword: row.hasPassword,
 		role: row.role,
 		anonymous: row.anonymous,
 		twoFactor: row.twoFactor,
@@ -65,7 +72,7 @@ export function validDisplayName(value: unknown): string | null {
 }
 
 export async function getUserById(id: string): Promise<(User & { passwordHash: string | null }) | null> {
-	const [row] = await sql<UserRow[]>`SELECT u.id, ${USER_COLUMNS} FROM users u WHERE u.id = ${id}`;
+	const [row] = await sql<UserRow[]>`SELECT u.password_hash AS "passwordHash", u.id, ${USER_COLUMNS} FROM users u WHERE u.id = ${id}`;
 	return row ? { ...toUser(row), passwordHash: row.passwordHash } : null;
 }
 
@@ -73,13 +80,13 @@ export async function getUserByEmail(
 	email: string
 ): Promise<(User & { passwordHash: string | null }) | null> {
 	const [row] = await sql<UserRow[]>`
-		SELECT u.id, ${USER_COLUMNS} FROM users u WHERE lower(u.email) = ${email.toLowerCase()}
+		SELECT u.password_hash AS "passwordHash", u.id, ${USER_COLUMNS} FROM users u WHERE lower(u.email) = ${email.toLowerCase()}
 	`;
 	return row ? { ...toUser(row), passwordHash: row.passwordHash } : null;
 }
 
-export async function isDisplayNameTaken(name: string, exceptUserId?: string): Promise<boolean> {
-	const rows = await sql`
+export async function isDisplayNameTaken(name: string, exceptUserId?: string, db: Query = sql): Promise<boolean> {
+	const rows = await db`
 		SELECT 1 FROM users WHERE lower(display_name) = ${name.toLowerCase()}
 		AND id <> ${exceptUserId ?? '00000000-0000-0000-0000-000000000000'}
 	`;
@@ -87,12 +94,12 @@ export async function isDisplayNameTaken(name: string, exceptUserId?: string): P
 }
 
 /** Picks a free display name based on `base`, adding a number when it's taken. */
-export async function availableDisplayName(base: string): Promise<string> {
+export async function availableDisplayName(base: string, db: Query = sql): Promise<string> {
 	let name = (validDisplayName(base) ?? 'Orbling').slice(0, 20);
 	if (name.length < 3) name = `${name}orb`;
 	for (let i = 0; i < 50; i++) {
 		const candidate = i === 0 ? name : `${name}${Math.floor(Math.random() * 9000) + 1000}`;
-		if (!(await isDisplayNameTaken(candidate))) return candidate;
+		if (!(await isDisplayNameTaken(candidate, undefined, db))) return candidate;
 	}
 	return `${name}${Date.now().toString(36)}`;
 }
@@ -103,8 +110,8 @@ export async function createUser(input: {
 	emailVerified?: boolean;
 	passwordHash?: string | null;
 	avatarUrl?: string | null;
-}): Promise<User> {
-	const [row] = await sql<UserRow[]>`
+}, db: Query = sql): Promise<User> {
+	const [row] = await db<UserRow[]>`
 		INSERT INTO users AS u (display_name, email, email_verified_at, password_hash, avatar_url)
 		VALUES (
 			${input.displayName}, ${input.email}, ${input.emailVerified ? new Date() : null},
@@ -115,8 +122,14 @@ export async function createUser(input: {
 	return toUser(row);
 }
 
-export async function setPasswordHash(userId: string, passwordHash: string): Promise<void> {
-	await sql`UPDATE users SET password_hash = ${passwordHash}, updated_at = now() WHERE id = ${userId}`;
+export async function changePassword(userId: string, previous: string, passwordHash: string, keep: string): Promise<boolean> {
+	return sql.begin(async (tx) => {
+		const rows = await tx`UPDATE users SET password_hash = ${passwordHash}, updated_at = now()
+			WHERE id = ${userId} AND password_hash = ${previous} AND disabled_at IS NULL RETURNING id`;
+		if (!rows.length) return false;
+		await tx`DELETE FROM sessions WHERE user_id = ${userId} AND id <> ${keep}`;
+		return true;
+	});
 }
 
 /**
@@ -146,8 +159,9 @@ export async function markEmailVerified(userId: string, email: string): Promise<
 	return rows.length > 0;
 }
 
-export async function updateDisplayName(userId: string, displayName: string): Promise<void> {
-	await sql`UPDATE users SET display_name = ${displayName}, updated_at = now() WHERE id = ${userId}`;
+export async function updateDisplayName(userId: string, displayName: string) {
+	const [updated] = await sql<{ displayName: string; handle: string }[]>`UPDATE users SET display_name = ${displayName}, updated_at = now() WHERE id = ${userId} RETURNING display_name AS "displayName", handle`;
+	return updated;
 }
 
 export async function getLinkedAccounts(userId: string): Promise<LinkedAccount[]> {
@@ -157,61 +171,25 @@ export async function getLinkedAccounts(userId: string): Promise<LinkedAccount[]
 	`;
 }
 
-export async function findUserIdByProvider(
-	provider: OAuthProvider,
-	providerUserId: string
-): Promise<string | null> {
-	const [row] = await sql<{ userId: string }[]>`
-		SELECT user_id AS "userId" FROM oauth_accounts
-		WHERE provider = ${provider} AND provider_user_id = ${providerUserId}
-	`;
-	return row?.userId ?? null;
-}
-
-export async function linkProvider(
-	userId: string,
-	provider: OAuthProvider,
-	providerUserId: string,
-	username: string | null
-): Promise<void> {
-	await sql`
-		INSERT INTO oauth_accounts (provider, provider_user_id, user_id, username)
-		VALUES (${provider}, ${providerUserId}, ${userId}, ${username})
-		ON CONFLICT (provider, provider_user_id) DO UPDATE SET username = EXCLUDED.username
-		WHERE oauth_accounts.user_id = EXCLUDED.user_id
-	`;
-}
-
-/** Removes a linked Battle.net account and the WoW characters it brought in, even if it's the only way to sign in. */
-export async function dropBattleNetLink(userId: string): Promise<void> {
-	await sql.begin(async (tx) => {
-		await tx`DELETE FROM oauth_accounts WHERE user_id = ${userId} AND provider = 'battlenet'`;
-		await tx`DELETE FROM member_characters WHERE user_id = ${userId}`;
-	});
-}
-
-/** Removes a linked Discord account so a different one can take its place. */
-export async function dropDiscordLink(userId: string): Promise<void> {
-	await sql`DELETE FROM oauth_accounts WHERE user_id = ${userId} AND provider = 'discord'`;
-}
-
 /** Unlinks Battle.net and its characters unless it's the user's only way to sign in. Returns false if refused. */
 export async function unlinkBattleNet(userId: string): Promise<boolean> {
-	if (!(await unlinkProvider(userId, 'battlenet'))) return false;
-	await sql`DELETE FROM member_characters WHERE user_id = ${userId}`;
-	return true;
+	return unlinkProvider(userId, 'battlenet');
 }
 
 /** Removes a linked provider unless it's the user's only way to sign in. Returns false if refused. */
 export async function unlinkProvider(userId: string, provider: OAuthProvider): Promise<boolean> {
 	return sql.begin(async (tx) => {
-		const [user] = await tx<{ hasPassword: boolean; providers: number }[]>`
-			SELECT u.password_hash IS NOT NULL AS "hasPassword",
-				(SELECT count(*)::int FROM oauth_accounts o WHERE o.user_id = u.id) AS providers
-			FROM users u WHERE u.id = ${userId} FOR UPDATE
-		`;
-		if (!user || (!user.hasPassword && user.providers <= 1)) return false;
+		const [user] = await tx<{ hasPassword: boolean }[]>`SELECT (password_hash IS NOT NULL AND email IS NOT NULL) AS "hasPassword"
+			FROM users WHERE id = ${userId} FOR UPDATE`;
+		if (!user) return false;
+		if (!user.hasPassword) {
+			const alternatives = [discordEnabled() && 'discord', steamEnabled() && 'steam', battleNetEnabled() && 'battlenet']
+				.filter((p): p is OAuthProvider => !!p && p !== provider);
+			const usable = await tx`SELECT 1 FROM oauth_accounts WHERE user_id = ${userId} AND provider = ANY(${alternatives}::text[]) LIMIT 1`;
+			if (!usable.length) return false;
+		}
 		await tx`DELETE FROM oauth_accounts WHERE user_id = ${userId} AND provider = ${provider}`;
+		if (provider === 'battlenet') await tx`DELETE FROM member_characters WHERE user_id = ${userId}`;
 		return true;
 	});
 }
@@ -280,7 +258,7 @@ export async function setUserRole(userId: string, role: Role): Promise<boolean> 
 
 /** Deletes the account; sessions, linked sign-ins and email tokens go with it. */
 export async function deleteUser(userId: string): Promise<void> {
-	await sql`DELETE FROM users WHERE id = ${userId}`;
+	await sql`DELETE FROM users WHERE id = ${userId} AND role <> 'owner'`;
 }
 
 /** Makes a guest account: no email, password or provider until it's upgraded. */
@@ -296,9 +274,10 @@ export async function createGuestUser(): Promise<User> {
 /** Turns a guest account into a full one in place, so anything it saved stays with it. */
 export async function upgradeGuestUser(
 	userId: string,
-	input: { displayName?: string; email?: string | null; emailVerified?: boolean; passwordHash?: string | null; avatarUrl?: string | null }
+	input: { displayName?: string; email?: string | null; emailVerified?: boolean; passwordHash?: string | null; avatarUrl?: string | null },
+	db: Query = sql
 ): Promise<User> {
-	const [row] = await sql<UserRow[]>`
+	const [row] = await db<UserRow[]>`
 		UPDATE users AS u SET
 			anonymous = false,
 			display_name = coalesce(${input.displayName ?? null}, u.display_name),
@@ -310,7 +289,7 @@ export async function upgradeGuestUser(
 		WHERE u.id = ${userId} AND u.anonymous
 		RETURNING u.id, ${USER_COLUMNS}
 	`;
-	if (!row) throw new Error('Not a guest account');
+	if (!row) error(409, 'Guest account already upgraded');
 	return toUser(row);
 }
 

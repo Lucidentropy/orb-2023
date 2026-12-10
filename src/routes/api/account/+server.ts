@@ -1,14 +1,15 @@
+import { jsonObject } from '$lib/server/inputs';
 import { error, json, type RequestEvent } from '@sveltejs/kit';
 import { audit } from '$lib/server/audit';
 import { sendPasswordResetEmail, sendVerificationEmail } from '$lib/server/auth/emails';
 import { emailEnabled } from '$lib/server/email/send';
-import { clientMeta } from '$lib/server/auth/guards';
+import { clientMeta, recentSignIn } from '$lib/server/auth/guards';
 import { battleNetEnabled, discordEnabled, steamEnabled } from '$lib/server/auth/providers';
 import { hashPassword, passwordProblem, verifyPassword } from '$lib/server/auth/password';
-import { emailByAddress, emailByIp, twoStepByUser } from '$lib/server/auth/rateLimit';
+import { emailByAddress, emailByIp, securityByUser, twoStepByUser } from '$lib/server/auth/rateLimit';
 import {
 	deleteSessionCookie,
-	invalidateSession,
+	revokeOwnedSession,
 	invalidateUserSessions,
 	listUserSessions
 } from '$lib/server/auth/session';
@@ -20,7 +21,7 @@ import {
 	isDisplayNameTaken,
 	normalizeEmail,
 	setUnconfirmedEmail,
-	setPasswordHash,
+	changePassword,
 	unlinkBattleNet,
 	unlinkProvider,
 	updateDisplayName,
@@ -28,16 +29,13 @@ import {
 } from '$lib/server/auth/users';
 import {
 	confirmTwoFactorSetup,
-	disableTwoFactor,
+	changeSecondFactor,
 	recoveryCodesLeft,
-	regenerateRecoveryCodes,
-	startTwoFactorSetup,
-	verifySecondFactor
+	startTwoFactorSetup
 } from '$lib/server/auth/twoFactor';
 import {
 	countMemberCharacters,
 	getProfileSettings,
-	handleFor,
 	saveProfileSettings
 } from '$lib/server/members/profiles';
 import type { AccountData } from '$lib/types/auth';
@@ -72,7 +70,7 @@ export const GET = async (event) => {
 		battleNetEnabled: battleNetEnabled(),
 		steamEnabled: steamEnabled(),
 		characterCount,
-		handle: handleFor(user.displayName),
+		handle: user.handle,
 		profile,
 		twoFactor: user.twoFactor,
 		recoveryCodesLeft: user.twoFactor ? await recoveryCodesLeft(user.id) : 0,
@@ -91,19 +89,30 @@ export const GET = async (event) => {
 
 export const POST = async (event) => {
 	const user = currentUser(event);
-	const body = (await event.request.json().catch(() => ({}))) as Record<string, unknown>;
+	event.setHeaders({ 'cache-control': 'no-store' });
+	const body = await jsonObject(event.request);
 
 	const EMAIL_ACTIONS = ['addEmail', 'resendVerification', 'password', 'setPassword'];
 	if (typeof body.action === 'string' && EMAIL_ACTIONS.includes(body.action) && !emailEnabled())
 		return reply(false, 'Email and password sign-in are turned off on this site for now.', 403);
+
+	if (['password', 'deleteAccount'].includes(String(body.action)) && !securityByUser(user.id)) return reply(false, 'Too many attempts. Try again later.', 429);
+	if (['deleteAccount', 'twoFactorStart', 'twoFactorConfirm', 'addEmail', 'unlinkDiscord', 'unlinkSteam', 'unlinkBattleNet'].includes(String(body.action)) &&
+		!recentSignIn(event.locals.session)) return reply(false, 'Sign out and sign in again before changing your account security.', 403);
 
 	switch (body.action) {
 		case 'displayName': {
 			const name = validDisplayName(body.displayName);
 			if (!name) return reply(false, `Display names are ${DISPLAY_NAME_RULES}.`);
 			if (await isDisplayNameTaken(name, user.id)) return reply(false, 'That display name is taken.');
-			await updateDisplayName(user.id, name);
-			return reply(true, 'Saved.');
+			try {
+				const updated = await updateDisplayName(user.id, name);
+				return json({ ok: true, message: 'Saved.', updated });
+			}
+			catch (err) {
+				if ((err as { code?: string }).code === '23505') return reply(false, 'That display name is taken.');
+				throw err;
+			}
 		}
 
 		case 'addEmail': {
@@ -118,7 +127,7 @@ export const POST = async (event) => {
 			if (!updated) return reply(false, 'Your account already has a confirmed email.');
 			await sendVerificationEmail(updated, event.url.origin);
 			await audit(event, { action: 'email_added', details: { email } });
-			return reply(true, `Check ${email} for a link to confirm it.`);
+			return json({ ok: true, message: `Check ${email} for a link to confirm it.`, updated: { email, emailVerified: false } });
 		}
 
 		case 'resendVerification': {
@@ -137,8 +146,8 @@ export const POST = async (event) => {
 			const problem = passwordProblem(body.password);
 			if (problem) return reply(false, problem);
 			if (body.password !== body.confirm) return reply(false, "The new passwords don't match.");
-			await setPasswordHash(user.id, await hashPassword(body.password as string));
-			await invalidateUserSessions(user.id, event.locals.session?.id);
+			if (!(await changePassword(user.id, full.passwordHash, await hashPassword(body.password as string), event.locals.session!.id)))
+				return reply(false, 'Account credentials changed. Sign in again.', 409);
 			await audit(event, { action: 'password_changed' });
 			return reply(true, 'Password changed. Your other devices are signed out.');
 		}
@@ -154,8 +163,7 @@ export const POST = async (event) => {
 
 		case 'revoke': {
 			const id = String(body.id ?? '');
-			const owned = (await listUserSessions(user.id)).some((s) => s.id === id);
-			if (owned && id !== event.locals.session?.id) await invalidateSession(id);
+			await revokeOwnedSession(user.id, id, event.locals.session?.id);
 			return reply(true, 'Signed out.');
 		}
 
@@ -195,7 +203,7 @@ export const POST = async (event) => {
 
 		case 'twoFactorConfirm': {
 			if (twoStepByUser.blocked(user.id)) return reply(false, 'Too many attempts. Wait a few minutes and try again.', 429);
-			const recoveryCodes = await confirmTwoFactorSetup(user.id, body.code);
+			const recoveryCodes = await confirmTwoFactorSetup(user.id, body.code, event.locals.session!.id);
 			if (!recoveryCodes) {
 				twoStepByUser.fail(user.id);
 				return reply(false, "That code didn't work. Check the time on your phone and try a fresh one.");
@@ -207,11 +215,11 @@ export const POST = async (event) => {
 		case 'recoveryCodes': {
 			if (!user.twoFactor) return reply(false, 'Two-step authentication is off.');
 			if (twoStepByUser.blocked(user.id)) return reply(false, 'Too many attempts. Wait a few minutes and try again.', 429);
-			if (!(await verifySecondFactor(user.id, body.code))) {
+			const recoveryCodes = await changeSecondFactor(user.id, body.code, 'regenerate');
+			if (!recoveryCodes) {
 				twoStepByUser.fail(user.id);
 				return reply(false, "That code didn't work.");
 			}
-			const recoveryCodes = await regenerateRecoveryCodes(user.id);
 			await audit(event, { action: 'recovery_codes_new' });
 			return json({ ok: true, message: 'New recovery codes are ready. The old ones no longer work.', recoveryCodes });
 		}
@@ -219,11 +227,10 @@ export const POST = async (event) => {
 		case 'twoFactorDisable': {
 			if (!user.twoFactor) return reply(true, 'Two-step authentication is already off.');
 			if (twoStepByUser.blocked(user.id)) return reply(false, 'Too many attempts. Wait a few minutes and try again.', 429);
-			if (!(await verifySecondFactor(user.id, body.code))) {
+			if (!(await changeSecondFactor(user.id, body.code, 'disable'))) {
 				twoStepByUser.fail(user.id);
 				return reply(false, "That code didn't work.");
 			}
-			await disableTwoFactor(user.id);
 			await audit(event, { action: 'two_step_off' });
 			return reply(true, 'Two-step authentication is off.');
 		}

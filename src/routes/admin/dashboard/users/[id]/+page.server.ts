@@ -1,13 +1,14 @@
+import { requireRole } from '$lib/server/auth/guards';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { adminUpdateAccount, getAdminUserDetail, setAccountDisabled } from '$lib/server/admin/userDetail';
-import { invalidateSession, invalidateUserSessions, listUserSessions } from '$lib/server/auth/session';
+import { revokeOwnedSession, invalidateUserSessions } from '$lib/server/auth/session';
 import { disableTwoFactor } from '$lib/server/auth/twoFactor';
 import { deleteUser, getUserById, setUserRole, unlinkBattleNet, unlinkProvider } from '$lib/server/auth/users';
 import { saveProfileSettings } from '$lib/server/members/profiles';
 import { ASSIGNABLE_ROLES, type Role } from '$lib/types/auth';
 import { audit, listAudit } from '$lib/server/audit';
 
-const UUID = /^[0-9a-f-]{36}$/i;
+import { UUID } from '$lib/server/inputs';
 
 export const load = async ({ params, locals }) => {
 	if (!UUID.test(params.id)) error(404, 'No such account');
@@ -34,17 +35,15 @@ async function who(id: string) {
 
 export const actions = {
 	account: async (event) => {
+		requireRole(event, 'admin');
 		const { params, request, locals } = event;
-		const { problem: refused } = await target(params.id, locals.user?.id, { owner: true });
-		if (refused) return refused;
 		const form = await request.formData();
-		const before = await getUserById(params.id);
-		const problem = await adminUpdateAccount(params.id, { displayName: form.get('displayName'), email: form.get('email') });
-		if (problem) return fail(400, { message: problem });
-		const after = await getUserById(params.id);
+		const result = await adminUpdateAccount(params.id, locals.user?.id, { displayName: form.get('displayName'), email: form.get('email') });
+		if (!('after' in result) || !result.after) return fail(400, { message: result.problem });
+		const { before, after } = result;
 		await audit(event, {
 			action: 'admin_details_changed',
-			target: await who(params.id),
+			target: after,
 			details: {
 				...(before?.displayName !== after?.displayName ? { name: [before?.displayName, after?.displayName] } : {}),
 				...(before?.email !== after?.email ? { email: [before?.email ?? null, after?.email ?? null] } : {})
@@ -54,6 +53,7 @@ export const actions = {
 	},
 
 	profile: async (event) => {
+		requireRole(event, 'admin');
 		const { params, request, locals } = event;
 		const { user, problem } = await target(params.id, locals.user?.id, { owner: true });
 		if (problem) return problem;
@@ -70,6 +70,7 @@ export const actions = {
 	},
 
 	unlink: async (event) => {
+		requireRole(event, 'admin');
 		const { params, request, locals } = event;
 		const { user, problem } = await target(params.id, locals.user?.id, { owner: true });
 		if (problem) return problem;
@@ -82,6 +83,7 @@ export const actions = {
 	},
 
 	role: async (event) => {
+		requireRole(event, 'admin');
 		const { params, request } = event;
 		const role = String((await request.formData()).get('role') ?? '') as Role;
 		if (!(ASSIGNABLE_ROLES as Role[]).includes(role)) return fail(400, { message: 'Unknown role.' });
@@ -92,6 +94,7 @@ export const actions = {
 	},
 
 	resetTwoFactor: async (event) => {
+		requireRole(event, 'admin');
 		const { problem } = await target(event.params.id, event.locals.user?.id, { owner: true });
 		if (problem) return problem;
 		await disableTwoFactor(event.params.id);
@@ -100,19 +103,19 @@ export const actions = {
 	},
 
 	revokeSession: async (event) => {
+		requireRole(event, 'admin');
 		const { params, request, locals } = event;
 		const { problem } = await target(params.id, locals.user?.id, { owner: true });
 		if (problem) return problem;
 		const sessionId = String((await request.formData()).get('session') ?? '');
-		const owned = (await listUserSessions(params.id)).some((s) => s.id === sessionId);
-		if (owned) {
-			await invalidateSession(sessionId);
+		if (await revokeOwnedSession(params.id, sessionId)) {
 			await audit(event, { action: 'admin_signed_out', target: await who(params.id), details: { devices: 1 } });
 		}
 		return { done: 'Signed out of that device.' };
 	},
 
 	revokeAll: async (event) => {
+		requireRole(event, 'admin');
 		const { params, locals } = event;
 		const { problem } = await target(params.id, locals.user?.id, { owner: true });
 		if (problem) return problem;
@@ -122,6 +125,7 @@ export const actions = {
 	},
 
 	disable: async (event) => {
+		requireRole(event, 'admin');
 		const { params, request, locals } = event;
 		const { problem } = await target(params.id, locals.user?.id, { owner: true, self: true });
 		if (problem) return problem;
@@ -132,12 +136,14 @@ export const actions = {
 	},
 
 	enable: async (event) => {
+		requireRole(event, 'admin');
 		await setAccountDisabled(event.params.id, false, null);
 		await audit(event, { action: 'admin_enabled', target: await who(event.params.id) });
 		return { done: 'Account enabled. They can sign in again.' };
 	},
 
 	delete: async (event) => {
+		requireRole(event, 'admin');
 		const { params, request, locals } = event;
 		const { user, problem } = await target(params.id, locals.user?.id, { owner: true, self: true });
 		if (problem) return problem;

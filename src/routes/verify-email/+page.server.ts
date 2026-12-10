@@ -1,3 +1,4 @@
+import { emailEnabled } from '$lib/server/email/send';
 import { fail } from '@sveltejs/kit';
 import { sendVerificationEmail } from '$lib/server/auth/emails';
 import { clientMeta, requireUser } from '$lib/server/auth/guards';
@@ -22,6 +23,7 @@ export const load = async ({ url, locals }) => {
 export const actions = {
 	resend: async (event) => {
 		const user = requireUser(event);
+		if (!emailEnabled()) return fail(403, { message: 'Email services are unavailable.' });
 		if (user.emailVerified || !user.email) return { resent: false };
 		if (!emailByIp(clientMeta(event).ip ?? 'unknown') || !emailByAddress(user.email))
 			return fail(429, { message: 'Too many emails sent. Try again in an hour.' });

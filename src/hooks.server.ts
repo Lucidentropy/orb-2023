@@ -8,6 +8,7 @@ import { startScreenshotSyncSchedule } from '$lib/server/steamScreenshots';
 import { ensureAnalyticsTable } from '$lib/server/analytics';
 import { startCachePurgeSchedule } from '$lib/server/cacheHandler';
 import { isAdminPath, isLocalRequest } from '$lib/server/adminAccess';
+import { UUID } from '$lib/server/inputs';
 import { roleAtLeast } from '$lib/types/auth';
 import { runMigrations } from '$lib/server/migrate';
 import { purgeSessionsAndGuests } from '$lib/server/admin/jobsPanel';
@@ -21,18 +22,14 @@ import {
 
 const SESSION_PURGE_MS = 6 * 60 * 60 * 1000;
 
-export const init: ServerInit = () => {
+export const init: ServerInit = async () => {
     if (building) return;
     ensureAnalyticsTable().catch((err) => console.error('[analytics] table setup failed:', err));
-    // Jobs record their runs in the database, so they start once its tables are in place.
-    runMigrations()
-        .catch((err) => console.error('[migrate] failed:', err))
-        .finally(() => {
-            startWowRefreshSchedule();
-            startScreenshotSyncSchedule();
-            startCachePurgeSchedule();
-            setInterval(() => void runJob('session-purge', purgeSessionsAndGuests), SESSION_PURGE_MS).unref();
-        });
+    await runMigrations();
+    startWowRefreshSchedule();
+    startScreenshotSyncSchedule();
+    startCachePurgeSchedule();
+    setInterval(() => void runJob('session-purge', purgeSessionsAndGuests), SESSION_PURGE_MS).unref();
 };
 
 export const handle: Handle = async ({ event, resolve }) => {
@@ -41,7 +38,6 @@ export const handle: Handle = async ({ event, resolve }) => {
     const token = event.cookies.get(SESSION_COOKIE);
     if (token) {
         try {
-            await runMigrations();
             const result = await validateSessionToken(token);
             if (result) {
                 event.locals.user = result.user;
@@ -55,10 +51,15 @@ export const handle: Handle = async ({ event, resolve }) => {
             console.error('[auth] session lookup failed:', err);
         }
     }
+    if (event.route.id === '/admin/dashboard/users/[id]' && !UUID.test(event.params.id ?? '')) error(404, 'Not Found');
     // Answered as missing rather than forbidden, so the admin pages don't show up to outsiders.
-    if (isAdminPath(event.url.pathname) && !isLocalRequest(event) && !roleAtLeast(event.locals.user?.role, 'admin'))
+    const localRead = (event.request.method === 'GET' || event.request.method === 'HEAD') && isLocalRequest(event);
+    if (isAdminPath(event.route.id ?? '') && !localRead && !roleAtLeast(event.locals.user?.role, 'admin'))
         error(404, 'Not Found');
 
+    if (/^\/(?:reset-password|verify-email|auth)(?:\/|$)/.test(event.route.id ?? '')) {
+        event.setHeaders({ 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' });
+    }
     return resolve(event);
 };
 

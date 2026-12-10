@@ -1,27 +1,24 @@
 import { sql } from '$lib/server/db';
-import { invalidateUserSessions, listUserSessions } from '$lib/server/auth/session';
+import { listUserSessions } from '$lib/server/auth/session';
 import { recoveryCodesLeft } from '$lib/server/auth/twoFactor';
 import {
 	getLinkedAccounts,
-	getUserById,
-	isDisplayNameTaken,
+	USER_COLUMNS, type UserRow, toUser,
 	normalizeEmail,
 	validDisplayName,
 	DISPLAY_NAME_RULES
 } from '$lib/server/auth/users';
-import { getProfileSettings, handleFor } from '$lib/server/members/profiles';
+import { getProfileSettings } from '$lib/server/members/profiles';
 import type { AdminUserDetail } from '$lib/types/admin';
 
 /** Everything the admin user page shows about one account, or null when there's no such account. */
 export async function getAdminUserDetail(id: string): Promise<AdminUserDetail | null> {
-	const user = await getUserById(id);
-	if (!user) return null;
-
-	const [[extra], linked, sessions, profile, characters, codesLeft] = await Promise.all([
-		sql<{ disabledAt: Date | null; disabledReason: string | null; updatedAt: Date }[]>`
-			SELECT disabled_at AS "disabledAt", disabled_reason AS "disabledReason", updated_at AS "updatedAt"
-			FROM users WHERE id = ${id}
-		`,
+	const [row] = await sql<(UserRow & { disabledAt: Date | null; disabledReason: string | null; updatedAt: Date })[]>`
+		SELECT u.id, ${USER_COLUMNS}, u.disabled_at AS "disabledAt", u.disabled_reason AS "disabledReason", u.updated_at AS "updatedAt"
+		FROM users u WHERE u.id = ${id}`;
+	if (!row) return null;
+	const user = toUser(row);
+	const [linked, sessions, profile, characters, codesLeft] = await Promise.all([
 		getLinkedAccounts(id),
 		listUserSessions(id),
 		getProfileSettings(id),
@@ -35,7 +32,7 @@ export async function getAdminUserDetail(id: string): Promise<AdminUserDetail | 
 	return {
 		id: user.id,
 		displayName: user.displayName,
-		handle: handleFor(user.displayName),
+		handle: user.handle,
 		email: user.email,
 		emailVerified: user.emailVerified,
 		hasPassword: user.hasPassword,
@@ -44,9 +41,9 @@ export async function getAdminUserDetail(id: string): Promise<AdminUserDetail | 
 		twoFactor: user.twoFactor,
 		recoveryCodesLeft: codesLeft,
 		createdAt: user.createdAt.toISOString(),
-		updatedAt: extra.updatedAt.toISOString(),
-		disabledAt: extra.disabledAt?.toISOString() ?? null,
-		disabledReason: extra.disabledReason,
+		updatedAt: row.updatedAt.toISOString(),
+		disabledAt: row.disabledAt?.toISOString() ?? null,
+		disabledReason: row.disabledReason,
 		linked: linked.map((a) => ({ provider: a.provider, username: a.username, linkedAt: a.createdAt.toISOString() })),
 		sessions: sessions.map((s) => ({
 			id: s.id,
@@ -60,33 +57,30 @@ export async function getAdminUserDetail(id: string): Promise<AdminUserDetail | 
 	};
 }
 
-/** Changes a display name and email for an admin. A changed email has to be confirmed again. Returns an error message, or null. */
-export async function adminUpdateAccount(id: string, input: { displayName: unknown; email: unknown }): Promise<string | null> {
-	const user = await getUserById(id);
-	if (!user) return 'That account no longer exists.';
-
+/** Changes a display name and email for an admin. A changed email has to be confirmed again. Returns the before and after values for the audit log. */
+export async function adminUpdateAccount(id: string, actorId: string | undefined, input: { displayName: unknown; email: unknown }) {
 	const displayName = validDisplayName(input.displayName);
-	if (!displayName) return `Display names are ${DISPLAY_NAME_RULES}.`;
-	if (await isDisplayNameTaken(displayName, id)) return 'That display name is taken.';
-
+	if (!displayName) return { problem: `Display names are ${DISPLAY_NAME_RULES}.` };
 	const rawEmail = typeof input.email === 'string' ? input.email.trim() : '';
 	const email = rawEmail ? normalizeEmail(rawEmail) : null;
-	if (rawEmail && !email) return "That doesn't look like an email address.";
-	if (!email && user.hasPassword) return 'This account signs in with a password, so it needs an email.';
-
-	const emailChanged = (email ?? null) !== (user.email?.toLowerCase() ?? null);
+	if (rawEmail && !email) return { problem: 'Invalid email address.' };
 	try {
-		await sql`
-			UPDATE users SET display_name = ${displayName}, email = ${email},
-				email_verified_at = CASE WHEN ${emailChanged} THEN NULL ELSE email_verified_at END,
-				updated_at = now()
-			WHERE id = ${id}
-		`;
+		return await sql.begin(async (tx) => {
+			const [before] = await tx<{ displayName: string; email: string | null; hasPassword: boolean }[]>`
+				SELECT display_name AS "displayName", email, password_hash IS NOT NULL AS "hasPassword"
+				FROM users WHERE id = ${id} AND (role <> 'owner' OR id = ${actorId ?? null}) FOR UPDATE`;
+			if (!before) return { problem: 'Account unavailable.' };
+			if (!email && before.hasPassword) return { problem: 'Password accounts need an email.' };
+			const [after] = await tx<{ id: string; displayName: string; email: string | null }[]>`
+				UPDATE users SET display_name = ${displayName}, email = ${email},
+				email_verified_at = CASE WHEN email IS DISTINCT FROM ${email} THEN NULL ELSE email_verified_at END,
+				updated_at = now() WHERE id = ${id} RETURNING id, display_name AS "displayName", email`;
+			return { before, after };
+		});
 	} catch (err) {
-		if ((err as { code?: string }).code === '23505') return 'Another account already uses that email.';
+		if ((err as { code?: string }).code === '23505') return { problem: 'That name or email is already used.' };
 		throw err;
 	}
-	return null;
 }
 
 /** Disables or re-enables an account. Disabling signs it out everywhere. The owner can't be disabled. */
@@ -99,6 +93,5 @@ export async function setAccountDisabled(id: string, disabled: boolean, reason: 
 		WHERE id = ${id} AND role <> 'owner'
 		RETURNING id
 	`;
-	if (rows.length && disabled) await invalidateUserSessions(id);
 	return rows.length > 0;
 }

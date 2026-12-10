@@ -1,5 +1,6 @@
+import { error } from '@sveltejs/kit';
 import { profileGameIds } from '$lib/data/members/games';
-import { sql } from '$lib/server/db';
+import { sql, type Query } from '$lib/server/db';
 import { getLatestRoster } from '$lib/server/wow/roster';
 import { characterSlug } from '$lib/wow/characters';
 import { roleAtLeast, type User } from '$lib/types/auth';
@@ -13,17 +14,6 @@ import type {
 
 const TEXT_MAX = 40;
 
-/** The URL handle for a display name: "Big Dave" becomes "big-dave". */
-export function handleFor(displayName: string): string {
-	return displayName
-		.toLowerCase()
-		.replace(/[^\p{L}\p{N}]+/gu, '-')
-		.replace(/^-|-$/g, '');
-}
-
-// Matches handleFor in SQL, so a handle can be looked up without storing it.
-const HANDLE_SQL = sql`trim(both '-' from regexp_replace(lower(u.display_name), '[^[:alnum:]]+', '-', 'g'))`;
-
 /** Whether `viewer` may see the profile of `ownerId`, given its visibility. */
 function canSee(visibility: ProfileVisibility, ownerId: string, viewer: User | null): boolean {
 	if (visibility === 'public') return true;
@@ -33,6 +23,7 @@ function canSee(visibility: ProfileVisibility, ownerId: string, viewer: User | n
 }
 
 interface SummaryRow {
+	handle: string;
 	id: string;
 	displayName: string;
 	avatarUrl: string | null;
@@ -44,7 +35,7 @@ interface SummaryRow {
 
 function toSummary(row: SummaryRow): MemberSummary {
 	return {
-		handle: handleFor(row.displayName),
+		handle: row.handle,
 		displayName: row.displayName,
 		avatarUrl: row.avatarUrl,
 		role: row.role,
@@ -54,17 +45,20 @@ function toSummary(row: SummaryRow): MemberSummary {
 }
 
 const SUMMARY_COLUMNS = sql`
-	u.id, u.display_name AS "displayName", u.avatar_url AS "avatarUrl", u.role, u.created_at AS "createdAt",
+	u.id, u.handle, u.display_name AS "displayName", u.avatar_url AS "avatarUrl", u.role, u.created_at AS "createdAt",
 	p.games, p.visibility
 `;
 
 /** Every account the viewer may see, oldest first. */
-export async function listMembers(viewer: User | null): Promise<MemberSummary[]> {
+export async function listMembers(viewer: User | null, page: number): Promise<MemberSummary[]> {
 	const rows = await sql<SummaryRow[]>`
 		SELECT ${SUMMARY_COLUMNS} FROM users u LEFT JOIN profiles p ON p.user_id = u.id
-		WHERE NOT u.anonymous AND u.disabled_at IS NULL ORDER BY u.created_at
+		WHERE NOT u.anonymous AND u.disabled_at IS NULL
+			AND (coalesce(p.visibility, 'public') = 'public' OR
+				(${!!viewer && !viewer.anonymous} AND (p.visibility = 'members' OR u.id = ${viewer?.id ?? null} OR ${roleAtLeast(viewer?.role, 'admin')})))
+		ORDER BY u.created_at, u.id LIMIT 51 OFFSET ${(page - 1) * 50}
 	`;
-	return rows.filter((r) => canSee(r.visibility ?? 'public', r.id, viewer)).map(toSummary);
+	return rows.map(toSummary);
 }
 
 /** Keys (`realm/slug`) of the guild roster's characters, which have pages on /wow. */
@@ -87,7 +81,7 @@ export async function getMemberProfile(handle: string, viewer: User | null): Pro
 		SELECT ${SUMMARY_COLUMNS}, p.tribes_name AS "tribesName", p.gta_crew AS "gtaCrew",
 			(SELECT o.username FROM oauth_accounts o WHERE o.user_id = u.id AND o.provider = 'battlenet') AS "battleTag"
 		FROM users u LEFT JOIN profiles p ON p.user_id = u.id
-		WHERE NOT u.anonymous AND u.disabled_at IS NULL AND ${HANDLE_SQL} = ${handle}
+		WHERE NOT u.anonymous AND u.disabled_at IS NULL AND u.handle = ${handle}
 		ORDER BY u.created_at LIMIT 1
 	`;
 	if (!row || !canSee(row.visibility ?? 'public', row.id, viewer)) return null;
@@ -126,12 +120,13 @@ function cleanText(value: unknown): string | null {
 	return text || null;
 }
 
-/** Saves the editable parts of a profile, dropping unknown games and trimming text fields. */
+/** Saves the editable parts of a profile, validating games and visibility before replacing the stored settings. */
 export async function saveProfileSettings(userId: string, input: Record<string, unknown>): Promise<void> {
-	const games = Array.isArray(input.games)
-		? [...new Set(input.games.filter((g): g is string => typeof g === 'string' && profileGameIds.has(g)))]
-		: [];
-	const visibility: ProfileVisibility = input.visibility === 'members' || input.visibility === 'private' ? input.visibility : 'public';
+	const visibility = input.visibility;
+	if (visibility !== 'public' && visibility !== 'private' && visibility !== 'members') error(400, 'Invalid profile visibility');
+	if (!Array.isArray(input.games) || !input.games.every((g) => typeof g === 'string' && profileGameIds.has(g))
+		|| ![input.tribesName, input.gtaCrew].every((v) => v === null || typeof v === 'string')) error(400, 'Invalid profile fields');
+	const games = [...new Set<string>(input.games)];
 	const tribesName = cleanText(input.tribesName);
 	const gtaCrew = cleanText(input.gtaCrew);
 	await sql`
@@ -153,20 +148,17 @@ export interface SyncedCharacter {
 }
 
 /** Replaces a member's characters with the ones on their Battle.net account. A character moves to whoever synced it last. */
-export async function replaceMemberCharacters(userId: string, characters: SyncedCharacter[]): Promise<void> {
-	await sql.begin(async (tx) => {
-		await tx`DELETE FROM member_characters WHERE user_id = ${userId}`;
-		for (const c of characters) {
-			await tx`
-				INSERT INTO member_characters (realm_slug, slug, user_id, name, realm_name, level, class_id, race_id, faction)
-				VALUES (${c.realmSlug}, ${characterSlug(c.name)}, ${userId}, ${c.name}, ${c.realmName}, ${c.level},
-					${c.classId}, ${c.raceId}, ${c.faction})
-				ON CONFLICT (realm_slug, slug) DO UPDATE SET user_id = EXCLUDED.user_id, name = EXCLUDED.name,
-					realm_name = EXCLUDED.realm_name, level = EXCLUDED.level, class_id = EXCLUDED.class_id,
-					race_id = EXCLUDED.race_id, faction = EXCLUDED.faction, synced_at = now()
-			`;
-		}
-	});
+export async function replaceMemberCharacters(userId: string, characters: SyncedCharacter[], tx: Query): Promise<void> {
+	await tx`DELETE FROM member_characters WHERE user_id = ${userId}`;
+	const rows = characters.map(c => ({
+		realm_slug: c.realmSlug, slug: characterSlug(c.name), user_id: userId, name: c.name,
+		realm_name: c.realmName, level: c.level, class_id: c.classId, race_id: c.raceId, faction: c.faction
+	}));
+	const unique = [...new Map(rows.map(row => [JSON.stringify([row.realm_slug, row.slug]), row])).values()];
+	if (unique.length) await tx`INSERT INTO member_characters ${tx(unique)}
+		ON CONFLICT (realm_slug, slug) DO UPDATE SET user_id = EXCLUDED.user_id, name = EXCLUDED.name,
+		realm_name = EXCLUDED.realm_name, level = EXCLUDED.level, class_id = EXCLUDED.class_id,
+		race_id = EXCLUDED.race_id, faction = EXCLUDED.faction, synced_at = now()`;
 }
 
 export async function countMemberCharacters(userId: string): Promise<number> {

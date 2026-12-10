@@ -66,6 +66,7 @@ export async function fetchBattleNetAccount(
 	if (!wowRes.ok && wowRes.status !== 404) throw new Error(`WoW profile request failed: ${wowRes.status}`);
 
 	const user = (await userRes.json()) as { id: number | string; battletag?: string };
+	if (!user || !/^[1-9]\d{0,19}$/.test(String(user.id)) || (typeof user.id === 'number' && !Number.isSafeInteger(user.id))) throw new Error('Invalid Battle.net identity');
 	const wow = wowRes.ok ? ((await wowRes.json()) as WowProfileResponse) : {};
 	const characters = (wow.wow_accounts ?? []).flatMap((account) =>
 		(account.characters ?? []).map((c) => ({
@@ -97,6 +98,7 @@ export async function fetchDiscordProfile(accessToken: string): Promise<DiscordP
 		email?: string | null;
 		verified?: boolean;
 	};
+	if (typeof data.id !== 'string' || !/^\d{1,20}$/.test(data.id) || typeof data.username !== 'string') throw new Error('Invalid Discord identity');
 	return {
 		id: data.id,
 		username: data.username,
@@ -134,11 +136,13 @@ export async function verifySteamLogin(url: URL, returnTo: string): Promise<stri
 	if (params.get('openid.mode') !== 'id_res' || params.get('openid.return_to') !== returnTo) return null;
 	if (params.get('openid.op_endpoint') !== STEAM_OPENID) return null;
 	const id = params.get('openid.claimed_id')?.match(/^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/)?.[1];
-	if (!id) return null;
+	const signed = new Set((params.get('openid.signed') ?? '').split(','));
+	if (!id || params.get('openid.identity') !== params.get('openid.claimed_id') ||
+		!['op_endpoint', 'return_to', 'response_nonce', 'assoc_handle', 'claimed_id', 'identity'].every(field => signed.has(field))) return null;
 	params.set('openid.mode', 'check_authentication');
 	const res = await fetch(STEAM_OPENID, { method: 'POST', body: params, signal: AbortSignal.timeout(8000) });
 	if (!res.ok) return null;
-	return /is_valid\s*:\s*true/.test(await res.text()) ? id : null;
+	return /^is_valid:true\s*$/m.test(await res.text()) ? id : null;
 }
 
 /** The Steam persona name, when the STEAM web API key is set. */

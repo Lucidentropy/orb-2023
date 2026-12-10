@@ -1,3 +1,4 @@
+import { analyticsPath } from '$lib/analyticsPath';
 import { createHash, randomBytes } from 'node:crypto';
 import { sql } from '$lib/server/db';
 import { cacheGetStale, cacheSet } from '$lib/server/cacheHandler';
@@ -87,7 +88,7 @@ function screenSize(width: number): string {
 function cleanReferrer(referrer: string, host: string): string | null {
 	try {
 		const url = new URL(referrer);
-		if (url.host === host) return null;
+		if (!analyticsPath(url.pathname) || url.host === host) return null;
 		return (url.hostname.replace(/^www\./, '') + url.pathname).replace(/\/$/, '').slice(0, 300);
 	} catch {
 		return null;
@@ -106,7 +107,8 @@ export function languageName(tag: string): string {
 }
 
 export async function recordHit(hit: HitInput): Promise<void> {
-	if (!hit.path.startsWith('/') || BOT_UA.test(hit.userAgent)) return;
+	const path = analyticsPath(hit.path);
+	if (!path || BOT_UA.test(hit.userAgent)) return;
 	const language = LANGUAGE_TAG.test(hit.language) ? hit.language.slice(0, 35) : null;
 	try {
 		await ensureAnalyticsTable();
@@ -118,7 +120,7 @@ export async function recordHit(hit: HitInput): Promise<void> {
 		await sql`
 			INSERT INTO page_hits (path, title, referrer, visitor, browser, os, screen, language, entry, is_returning, country)
 			VALUES (
-				${hit.path.slice(0, 500)},
+				${path.slice(0, 500)},
 				${hit.title.slice(0, 200)},
 				${cleanReferrer(hit.referrer, hit.host)},
 				${visitor},

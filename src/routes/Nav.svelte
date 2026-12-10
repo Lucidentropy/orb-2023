@@ -73,7 +73,6 @@
 		return () => observer.disconnect();
 	});
 
-	let isDev = $state(false);
 	let mobileOpen = $state(false);
 	function groupFor(pathname: string) {
 		return (
@@ -88,12 +87,11 @@
 		if (to) activeItem = groupFor(to.url.pathname);
 	});
 
-	const visibleItems = $derived(navItems.filter((item) => !item.devOnly || isDev || roleAtLeast(page.data.user?.role, 'admin')));
+	const visibleItems = $derived(navItems.filter((item) => !item.devOnly || page.data.localAdmin || roleAtLeast(page.data.user?.role, 'admin')));
 	const pendingPath = $derived(navigating.to?.url.pathname ?? null);
 	const caretPath = $derived(pendingPath ?? page.url.pathname);
 
 	onMount(() => {
-		isDev = location.hostname === 'localhost';
 		const onResize = () => repositionCaret();
 		window.addEventListener('resize', onResize);
 		return () => window.removeEventListener('resize', onResize);

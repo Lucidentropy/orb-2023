@@ -14,6 +14,8 @@ export function roleAtLeast(role: Role | null | undefined, min: Role): boolean {
 export type OAuthProvider = 'discord' | 'battlenet' | 'steam';
 
 export interface User {
+	handle: string;
+	authVersion: number;
 	id: string;
 	displayName: string;
 	avatarUrl: string | null;

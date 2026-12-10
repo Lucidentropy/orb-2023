@@ -1,4 +1,6 @@
-// Admin pages are for the maintainer's own machine, and for signed-in admins (checked in hooks).
+// Signed-in admins have access. Local read access can be enabled explicitly in development.
+import { dev } from '$app/environment';
+import { env } from '$env/dynamic/private';
 import type { RequestEvent } from '@sveltejs/kit';
 import { navItems } from '$lib/data/nav/navItems';
 
@@ -20,6 +22,7 @@ const ADMIN_PATHS = [
 
 /** True when the request was made on the machine running the server, not through the proxy. */
 export function isLocalRequest(event: Pick<RequestEvent, 'request' | 'getClientAddress'>): boolean {
+	if (!dev || env.LOCAL_ADMIN !== 'on') return false;
 	if (PROXY_HEADERS.some((header) => event.request.headers.has(header))) return false;
 	try {
 		return LOOPBACK.has(event.getClientAddress());

@@ -17,7 +17,7 @@
 	</h1>
 
 	{#if data.members.length === 0}
-		<p class="body-secondary">No one has made an account yet.</p>
+		<p class="body-secondary">No members on this page.</p>
 	{:else}
 		<ul class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
 			{#each data.members as member (member.handle)}
@@ -44,4 +44,8 @@
 			{/each}
 		</ul>
 	{/if}
+	<nav aria-label="Member pages">
+		{#if data.page > 1}<a href="?page={data.page - 1}">Previous page</a>{/if}
+		{#if data.hasMore}<a href="?page={data.page + 1}">Next page</a>{/if}
+	</nav>
 </Container>

@@ -1,3 +1,5 @@
+import { error } from '@sveltejs/kit';
+import nodemailer from 'nodemailer';
 import { randomUUID } from 'node:crypto';
 import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
@@ -16,27 +18,25 @@ const OUTBOX_SIZE = 20;
 const store = globalThis as typeof globalThis & { orbDevOutbox?: DevMail[] };
 const outbox = (store.orbDevOutbox ??= []);
 
-/**
- * Sends an email. There's no mail relay yet, so in development the message goes to an outbox
- * that the site shows in a modal, and in production it's only logged.
- */
+const smtp = env.SMTP_URL ? nodemailer.createTransport(env.SMTP_URL, { disableFileAccess: true, disableUrlAccess: true }) : null;
+
 export async function sendMail(message: MailMessage): Promise<void> {
-	if (dev) {
+	if (dev && env.DEV_EMAIL === 'on') {
 		outbox.unshift({ id: randomUUID(), sentAt: Date.now(), ...message });
 		outbox.length = Math.min(outbox.length, OUTBOX_SIZE);
-		console.log(`[mail] to ${message.to}: ${message.subject}\n${message.text}`);
 		return;
 	}
-	console.warn(`[mail] no relay configured, not sent: "${message.subject}"`);
+	if (!smtp || !env.MAIL_FROM) throw new Error('Email delivery is unavailable');
+	try {
+		await smtp.sendMail({ ...message, from: env.MAIL_FROM, to: { name: '', address: message.to } });
+	} catch (cause) {
+		console.error('[mail] delivery failed', (cause as { code?: string }).code ?? 'unknown');
+		error(503, 'Email delivery is temporarily unavailable.');
+	}
 }
 
-/**
- * Whether the site can send email: once SMTP_URL is set, or in development with DEV_EMAIL=on
- * (mail then goes to the dev outbox). Without it, email sign-in, sign-up, resets and adding an
- * email are shown disabled.
- */
 export function emailEnabled(): boolean {
-	return !!env.SMTP_URL || (dev && env.DEV_EMAIL === 'on');
+	return (dev && env.DEV_EMAIL === 'on') || (!!smtp && !!env.MAIL_FROM && !!env.ORIGIN);
 }
 
 export function devOutbox(): DevMail[] {

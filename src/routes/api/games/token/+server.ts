@@ -1,3 +1,4 @@
+import { jsonObject } from '$lib/server/inputs';
 import { json } from '@sveltejs/kit';
 import { GAME_SLUG, mintGameToken } from '$lib/server/auth/gameTokens';
 import { clientMeta } from '$lib/server/auth/guards';
@@ -10,7 +11,7 @@ import { createGuestUser } from '$lib/server/auth/users';
  * isn't signed in gets a guest account first, so they can play straight away.
  */
 export const POST = async (event) => {
-	const body = (await event.request.json().catch(() => ({}))) as { game?: unknown; guest?: unknown };
+	const body = await jsonObject(event.request);
 	const game = typeof body.game === 'string' ? body.game : '';
 	if (!GAME_SLUG.test(game)) return json({ message: 'Unknown game.' }, { status: 400 });
 
