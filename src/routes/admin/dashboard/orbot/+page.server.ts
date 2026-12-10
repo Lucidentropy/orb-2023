@@ -4,6 +4,7 @@ import { audit } from '$lib/server/audit';
 import { pageNumber } from '$lib/server/inputs';
 import {
 	leaveOrbotGuild,
+	orbotGuild,
 	orbotStatus,
 	restartOrbot,
 	setOrbotRecording,
@@ -11,6 +12,8 @@ import {
 	stopOrbot
 } from '$lib/server/orbot/client';
 import { orbotGuildSummary, orbotMembers } from '$lib/server/orbot/guild';
+import { otherHolder } from '$lib/server/orbot/lease';
+import { setRoomsHub } from '$lib/server/orbot/rooms';
 import { ORBOT_TABS, type OrbotTab } from '$lib/data/admin/orbot';
 
 const PAGE_SIZE = 25;
@@ -35,6 +38,7 @@ export const load = async ({ url, depends }) => {
 	return {
 		tab,
 		status: orbotStatus(),
+		elsewhere: await otherHolder().catch(() => null),
 		guild,
 		q,
 		page: requestedPage,
@@ -48,10 +52,18 @@ export const load = async ({ url, depends }) => {
 export const actions = {
 	start: async (event) => {
 		requireRole(event, 'admin');
-		const refused = await startOrbot('admin');
+		const takeOver = (await event.request.formData()).get('takeover') === 'on';
+		const refused = await startOrbot('admin', takeOver);
 		if (refused) return fail(409, { message: refused });
-		await audit(event, { action: 'admin_orbot_started', target: null });
-		return { done: 'Connecting to Discord.' };
+		await audit(event, {
+			action: takeOver ? 'admin_orbot_taken_over' : 'admin_orbot_started',
+			target: null
+		});
+		return {
+			done: takeOver
+				? 'Connecting to Discord. The other copy goes offline within 30 seconds.'
+				: 'Connecting to Discord.'
+		};
 	},
 
 	stop: async (event) => {
@@ -81,6 +93,22 @@ export const actions = {
 			details: { server: result.left, id }
 		});
 		return { done: `Orbot left ${result.left}.` };
+	},
+
+	roomsHub: async (event) => {
+		requireRole(event, 'admin');
+		const id = String((await event.request.formData()).get('hub') ?? '');
+		const guild = orbotGuild();
+		if (!guild) return fail(409, { message: "Orbot isn't online here." });
+		const refused = await setRoomsHub(guild, id || null);
+		if (refused) return fail(400, { message: refused });
+		const name = id ? guild.channels.cache.get(id)?.name : null;
+		await audit(event, {
+			action: 'admin_orbot_rooms_hub',
+			target: null,
+			details: { channel: name ?? null, id: id || null }
+		});
+		return { done: name ? `Joining ${name} now makes a room.` : 'Custom rooms are off.' };
 	},
 
 	record: async (event) => {

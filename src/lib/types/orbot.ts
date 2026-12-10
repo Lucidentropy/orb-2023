@@ -12,8 +12,23 @@ export interface OrbotLogEntry {
 	message: string;
 }
 
+/** A copy of the site: production or a development machine. */
+export interface OrbotCopy {
+	host: string;
+	dev: boolean;
+}
+
+/** Another copy of the site that is running Orbot. */
+export interface OrbotHolder extends OrbotCopy {
+	startedAt: string;
+	/** When it last renewed its claim. */
+	seenAt: string;
+}
+
 export interface OrbotStatus {
 	state: OrbotState;
+	/** The copy of the site serving this status. */
+	here: OrbotCopy;
 	/** A bot token is set in the environment. */
 	configured: boolean;
 	/** The bot starts with the site (ORBOT_AUTOSTART=on). */
@@ -47,6 +62,8 @@ export interface OrbotStatus {
 export interface OrbotPermissions {
 	administrator: boolean;
 	manageRoles: boolean;
+	manageChannels: boolean;
+	moveMembers: boolean;
 	viewChannels: boolean;
 	sendMessages: boolean;
 	/** Position of the bot's highest role; it can only assign roles below this. */
@@ -76,6 +93,17 @@ export interface OrbotVoiceChannel {
 		deafened: boolean;
 		streaming: boolean;
 	}[];
+}
+
+export interface OrbotRooms {
+	/** The voice channel that makes a room for whoever joins it. Null when custom rooms are off. */
+	hubId: string | null;
+	/** Voice channels that can be the hub. */
+	channels: { id: string; name: string }[];
+	/** Whether Orbot can make rooms beside the hub, and move members into them. */
+	canManage: boolean;
+	canMove: boolean;
+	active: { id: string; name: string; owner: string; members: number; createdAt: string }[];
 }
 
 export interface OrbotMember {
@@ -108,6 +136,7 @@ export interface OrbotGuild {
 	permissions: OrbotPermissions;
 	roles: OrbotRole[];
 	voice: OrbotVoiceChannel[];
+	rooms: OrbotRooms;
 	/** Every member is cached, not just those Discord sent with the server. */
 	membersComplete: boolean;
 }

@@ -12,6 +12,20 @@ import {
 } from 'discord.js';
 import { DISCORD_GUILD_ID } from '$lib/site';
 import type { DiscordNameStyle } from '$lib/types/discord';
+import {
+	claimLease,
+	copyName,
+	otherHolder,
+	releaseLease,
+	renewLease,
+	thisCopy
+} from '$lib/server/orbot/lease';
+import {
+	roomDeleted,
+	roomsVoiceUpdate,
+	syncRooms,
+	type RoomsContext
+} from '$lib/server/orbot/rooms';
 import type { OrbotLogEntry, OrbotState, OrbotStatus } from '$lib/types/orbot';
 
 const READY_TIMEOUT_MS = 60 * 1000;
@@ -27,6 +41,8 @@ const SNOWFLAKE = /^\d{17,20}$/;
 const IMAGE_HASH = /^(a_)?[0-9a-f]{32}$/;
 // After a failure that may be temporary (network, Discord outage), try again after these waits, then hourly.
 const RETRY_MINUTES = [1, 5, 15, 30, 60];
+// How often a running copy renews its claim on Orbot, and so how soon it notices another copy taking over.
+const LEASE_RENEW_MS = 30 * 1000;
 
 interface Runtime {
 	client: Client | null;
@@ -41,6 +57,7 @@ interface Runtime {
 	readyTimer: ReturnType<typeof setTimeout> | null;
 	retryTimer: ReturnType<typeof setTimeout> | null;
 	retries: number;
+	leaseTimer: ReturnType<typeof setInterval> | null;
 	recordingUntil: number | null;
 	recordTimer: ReturnType<typeof setTimeout> | null;
 	log: OrbotLogEntry[];
@@ -67,6 +84,7 @@ const bot = (store.orbot ??= {
 	readyTimer: null,
 	retryTimer: null,
 	retries: 0,
+	leaseTimer: null,
 	recordingUntil: null,
 	recordTimer: null,
 	log: [],
@@ -212,6 +230,48 @@ function scheduleRetry() {
 	bot.retryTimer.unref?.();
 }
 
+function stopRenewing() {
+	if (bot.leaseTimer) clearInterval(bot.leaseTimer);
+	bot.leaseTimer = null;
+}
+
+function release() {
+	stopRenewing();
+	releaseLease().catch((err) => log('warn', `Couldn't release Orbot's claim: ${errorText(err)}`));
+}
+
+/** Renews this copy's claim while Orbot runs here, and takes it offline once another copy takes over. */
+function keepClaim() {
+	stopRenewing();
+	bot.leaseTimer = setInterval(() => {
+		renewLease()
+			.then((held) => {
+				if (held) return;
+				return exclusive(async () => {
+					if (!bot.leaseTimer || (await renewLease())) return;
+					const other = await otherHolder().catch(() => null);
+					await halt(
+						other ? `Taken over by ${copyName(other)}` : 'Another copy of the site took over'
+					);
+				});
+			})
+			.catch((err) => log('warn', `Couldn't renew Orbot's claim: ${errorText(err)}`));
+	}, LEASE_RENEW_MS);
+	bot.leaseTimer.unref?.();
+}
+
+/** Claims Orbot for this copy of the site. Returns why not when another copy is running it. */
+async function claim(takeOver: boolean): Promise<string | null> {
+	try {
+		const holder = await claimLease(takeOver);
+		return holder
+			? `Orbot is running on ${copyName(holder)}. Take over to run it here instead.`
+			: null;
+	} catch (err) {
+		return `Couldn't check whether another copy of the site is running Orbot: ${errorText(err)}`;
+	}
+}
+
 /** Takes the bot offline with an error. `retry` is for failures that may clear up on their own. */
 async function fail(generation: number, message: string, retry = false) {
 	if (generation !== bot.generation) return;
@@ -220,6 +280,7 @@ async function fail(generation: number, message: string, retry = false) {
 	bot.lastError = { message, at: new Date() };
 	log('error', message);
 	if (retry) scheduleRetry();
+	else release();
 	await destroyClient(old);
 }
 
@@ -269,6 +330,7 @@ async function onReady(client: Client<true>, generation: number) {
 	}
 	log('info', `Connected to ${guild.name}`);
 	reconcileVoice(guild);
+	void syncRooms({ guild, live: () => generation === bot.generation, log });
 	if (guild.members.me?.permissions.has(PermissionFlagsBits.Administrator)) {
 		log(
 			'warn',
@@ -290,6 +352,7 @@ async function onReady(client: Client<true>, generation: number) {
 function wire(client: Client, generation: number) {
 	const live = () => generation === bot.generation;
 	const isOrb = (guild: Guild) => guild.id === orbotGuildId();
+	const rooms = (guild: Guild): RoomsContext => ({ guild, live, log });
 
 	// Without an error listener, an emitted error would crash the whole site process.
 	client.on(Events.Error, (err) =>
@@ -313,7 +376,9 @@ function wire(client: Client, generation: number) {
 		bot.state = 'online';
 		log('info', 'Reconnected');
 		const guild = client.guilds.cache.get(orbotGuildId());
-		if (guild) reconcileVoice(guild);
+		if (!guild) return;
+		reconcileVoice(guild);
+		void syncRooms(rooms(guild));
 	};
 	client.on(Events.ShardResume, reconnected);
 	client.on(Events.ShardReady, reconnected);
@@ -342,6 +407,11 @@ function wire(client: Client, generation: number) {
 			voiceSince.delete(before.channelId);
 		if (after.channelId && !voiceSince.has(after.channelId))
 			voiceSince.set(after.channelId, Date.now());
+		void roomsVoiceUpdate(before, after, rooms(after.guild));
+	});
+	client.on(Events.ChannelDelete, (channel) => {
+		if (live() && !channel.isDMBased() && isOrb(channel.guild))
+			void roomDeleted(channel.id, rooms(channel.guild));
 	});
 	// Voice channel fields discord.js doesn't expose: the call's start time and the channel's reaction GIF.
 	client.on(Events.Raw, (packet: { t?: string | null; d?: Record<string, unknown> }) => {
@@ -452,12 +522,14 @@ function begin(trigger: keyof typeof START_MESSAGES) {
 	bot.lastError = null;
 	bot.startedAt = new Date();
 	log('info', START_MESSAGES[trigger]);
+	keepClaim();
 	void connect(secret, true);
 }
 
 async function halt(reason: string) {
 	const old = retire();
 	clearRetry();
+	stopRenewing();
 	bot.retries = 0;
 	bot.state = 'stopped';
 	bot.startedAt = null;
@@ -465,12 +537,21 @@ async function halt(reason: string) {
 	await destroyClient(old);
 }
 
-/** Connects to Discord in the background. Returns a reason when it's refused. */
-export function startOrbot(trigger: 'autostart' | 'admin'): Promise<string | null> {
+/**
+ * Connects to Discord in the background. Returns a reason when it's refused, such as another copy of the site
+ * running Orbot, which `takeOver` overrides.
+ */
+export function startOrbot(
+	trigger: 'autostart' | 'admin',
+	takeOver = false
+): Promise<string | null> {
 	return exclusive(async () => {
 		if (running()) return 'Orbot is already running.';
-		const refused = startRefusal();
-		if (refused) return refused;
+		const refused = startRefusal() ?? (await claim(takeOver));
+		if (refused) {
+			if (trigger === 'autostart') log('warn', refused);
+			return refused;
+		}
 		begin(trigger);
 		return null;
 	});
@@ -480,13 +561,14 @@ export function stopOrbot(reason = 'Stopped'): Promise<string | null> {
 	return exclusive(async () => {
 		if (!running() && bot.state !== 'error') return "Orbot isn't running.";
 		await halt(reason);
+		release();
 		return null;
 	});
 }
 
 export function restartOrbot(): Promise<string | null> {
 	return exclusive(async () => {
-		const refused = startRefusal();
+		const refused = startRefusal() ?? (await claim(false));
 		if (refused) return refused;
 		if (running()) await halt('Restarting');
 		begin('admin');
@@ -571,6 +653,7 @@ export function orbotStatus(): OrbotStatus {
 	const ping = client?.isReady() ? client.ws.ping : -1;
 	return {
 		state: token() ? bot.state : 'unconfigured',
+		here: thisCopy,
 		configured: !!token(),
 		autostart: orbotAutostart(),
 		guildId: orbotGuildId(),

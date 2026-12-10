@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import {
 		android,
+		headphones,
 		history,
 		lock,
 		plug,
@@ -16,7 +17,13 @@
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import { ORBOT_STATES, ORBOT_TABS, type OrbotTab } from '$lib/data/admin/orbot';
 	import { openDiscordModal } from '$lib/stores/discord.svelte';
-	import type { OrbotGuild, OrbotMember, OrbotStatus } from '$lib/types/orbot';
+	import type {
+		OrbotCopy,
+		OrbotGuild,
+		OrbotHolder,
+		OrbotMember,
+		OrbotStatus
+	} from '$lib/types/orbot';
 
 	let {
 		data,
@@ -25,6 +32,7 @@
 		data: {
 			tab: OrbotTab;
 			status: OrbotStatus;
+			elsewhere: OrbotHolder | null;
 			guild: OrbotGuild | null;
 			q: string;
 			page: number;
@@ -56,6 +64,15 @@
 	const busy = $derived(status.state === 'starting' || status.state === 'reconnecting');
 	const running = $derived(busy || status.state === 'online');
 	const recording = $derived(!!status.recordingUntil);
+	const elsewhere = $derived(data.elsewhere);
+	const missingRoomPermissions = $derived(
+		guild
+			? [
+					!guild.rooms.canManage && 'Manage Channels',
+					!guild.rooms.canMove && 'Move Members'
+				].filter(Boolean)
+			: []
+	);
 	const fastPoll = $derived(busy || (recording && data.tab === 'activity'));
 
 	let refreshing = $state(false);
@@ -139,6 +156,15 @@
 		return hours < 48 ? `${hours} h ${minutes % 60} min` : `${Math.floor(hours / 24)} days`;
 	}
 
+	function ago(value: string): string {
+		const text = since(value);
+		return text === 'just now' ? text : `${text} ago`;
+	}
+
+	function copyLabel(copy: OrbotCopy): string {
+		return `${copy.dev ? 'Development' : 'Production'} on ${copy.host}`;
+	}
+
 	async function refresh() {
 		refreshing = true;
 		now = Date.now();
@@ -217,6 +243,21 @@
 									>{/if}
 							</dd>
 						</div>
+						<div class="admin-row">
+							<dt>This copy</dt>
+							<dd>{copyLabel(status.here)}</dd>
+						</div>
+						{#if elsewhere}
+							<div class="admin-row">
+								<dt>Running on</dt>
+								<dd class="text-warning">
+									{copyLabel(elsewhere)}
+									<span class="text-orb-muted"
+										>· started {when(elsewhere.startedAt)}, checked in {ago(elsewhere.seenAt)}</span
+									>
+								</dd>
+							</div>
+						{/if}
 						{#if status.bot}
 							<div class="admin-row">
 								<dt>Signed in as</dt>
@@ -290,11 +331,30 @@
 						{/if}
 					</dl>
 					<div class="flex flex-wrap gap-3">
-						<form method="POST" action="?/start" use:enhance={keepForm}>
-							<button class="btn-primary btn-lg" disabled={!status.configured || running}
-								>Start</button
+						{#if elsewhere && !running}
+							<form
+								method="POST"
+								action="?/start"
+								use:enhance={({ cancel }) => {
+									if (
+										!confirm(
+											`Orbot is running on ${copyLabel(elsewhere)}. Run it here instead? That copy goes offline within 30 seconds.`
+										)
+									)
+										cancel();
+									return keepForm();
+								}}
 							>
-						</form>
+								<input type="hidden" name="takeover" value="on" />
+								<button class="btn-primary btn-lg" disabled={!status.configured}>Take over</button>
+							</form>
+						{:else}
+							<form method="POST" action="?/start" use:enhance={keepForm}>
+								<button class="btn-primary btn-lg" disabled={!status.configured || running}
+									>Start</button
+								>
+							</form>
+						{/if}
 						<form method="POST" action="?/restart" use:enhance={keepForm}>
 							<button class="btn-secondary btn-lg" disabled={!status.configured}>Restart</button>
 						</form>
@@ -369,7 +429,7 @@
 					<AdminSectionTitle
 						icon={lock}
 						title="Permissions"
-						about="What Orbot can do in the server. Managing roles needs Manage Roles, and only roles below Orbot's own."
+						about="What Orbot can do in the server. Custom rooms need Manage Channels and Move Members. Managing roles needs Manage Roles, and only roles below Orbot's own."
 					/>
 					<dl class="admin-rows">
 						<div class="admin-row">
@@ -390,6 +450,18 @@
 							<dt>Send messages</dt>
 							<dd class={guild.permissions.sendMessages ? 'text-success' : 'text-orb-muted'}>
 								{guild.permissions.sendMessages ? 'Yes' : 'No'}
+							</dd>
+						</div>
+						<div class="admin-row">
+							<dt>Manage channels</dt>
+							<dd class={guild.permissions.manageChannels ? 'text-success' : 'text-orb-muted'}>
+								{guild.permissions.manageChannels ? 'Yes' : 'No'}
+							</dd>
+						</div>
+						<div class="admin-row">
+							<dt>Move members</dt>
+							<dd class={guild.permissions.moveMembers ? 'text-success' : 'text-orb-muted'}>
+								{guild.permissions.moveMembers ? 'Yes' : 'No'}
 							</dd>
 						</div>
 						<div class="admin-row">
@@ -468,6 +540,59 @@
 						.categories} categories · boost level {guild.boostTier} with {guild.boosts} boosts · created
 					{date(guild.createdAt)}
 				</p>
+			</section>
+			<section class="admin-section">
+				<AdminSectionTitle
+					icon={headphones}
+					title="Custom rooms"
+					about="Joining the hub channel makes a voice channel named after that person and moves them into it. Its owner can rename or limit it, and Orbot removes it once it's empty."
+				/>
+				<div class="flex flex-col gap-5">
+					{#if guild.rooms.hubId && missingRoomPermissions.length}
+						<div class="alert-warning max-w-xl">
+							<p class="m-0">
+								Orbot needs {missingRoomPermissions.join(' and ')} on the hub's category before it can
+								make rooms.
+							</p>
+						</div>
+					{/if}
+					<form
+						method="POST"
+						action="?/roomsHub"
+						class="flex flex-wrap items-end gap-3"
+						use:enhance={keepForm}
+					>
+						<div class="w-full sm:max-w-xs">
+							<label class="field-label" for="rooms-hub">Hub channel</label>
+							<select
+								id="rooms-hub"
+								name="hub"
+								class="field-input py-2.5"
+								value={guild.rooms.hubId ?? ''}
+							>
+								<option value="">Off</option>
+								{#each guild.rooms.channels as channel (channel.id)}
+									<option value={channel.id}>{channel.name}</option>
+								{/each}
+							</select>
+						</div>
+						<button class="btn-secondary btn-lg">Save</button>
+					</form>
+					{#if guild.rooms.active.length}
+						<ul class="m-0 list-none space-y-2 p-0 text-sm">
+							{#each guild.rooms.active as room (room.id)}
+								<li class="text-white">
+									{room.name}
+									<span class="text-orb-muted"
+										>· {room.owner} · {room.members} in it · opened {ago(room.createdAt)}</span
+									>
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="m-0 text-sm text-orb-muted">No rooms open.</p>
+					{/if}
+				</div>
 			</section>
 			<section class="admin-section">
 				<AdminSectionTitle icon={volumeUp} title="Voice" />

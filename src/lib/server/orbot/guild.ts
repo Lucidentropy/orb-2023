@@ -15,6 +15,7 @@ import {
 	orbotVoiceHangout,
 	orbotVoiceSince
 } from '$lib/server/orbot/client';
+import { roomsSummary } from '$lib/server/orbot/rooms';
 import type { DiscordData } from '$lib/types/discord';
 import type { OrbotGuild, OrbotMember } from '$lib/types/orbot';
 
@@ -88,6 +89,8 @@ export function orbotGuildSummary(): OrbotGuild | null {
 		permissions: {
 			administrator: !!me?.permissions.has(PermissionFlagsBits.Administrator),
 			manageRoles: !!me?.permissions.has(PermissionFlagsBits.ManageRoles),
+			manageChannels: !!me?.permissions.has(PermissionFlagsBits.ManageChannels),
+			moveMembers: !!me?.permissions.has(PermissionFlagsBits.MoveMembers),
 			viewChannels: !!me?.permissions.has(PermissionFlagsBits.ViewChannel),
 			sendMessages: !!me?.permissions.has(PermissionFlagsBits.SendMessages),
 			highestRolePosition: top
@@ -105,6 +108,7 @@ export function orbotGuildSummary(): OrbotGuild | null {
 				assignable: !role.managed && role.position < top
 			})),
 		voice,
+		rooms: roomsSummary(guild),
 		membersComplete: orbotMembersComplete()
 	};
 }
