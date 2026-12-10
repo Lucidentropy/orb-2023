@@ -1,5 +1,8 @@
 <PageMeta title="{error_no} {error_msg ?? 'Error'}" noindex />
 <svelte:head>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
   <style>
   footer { display:none !important; }
   </style>
@@ -81,13 +84,14 @@
   .lines {
     $color: #59c1fe;
     position: absolute;
-    width: 100vw;
+    width: 130%;
+    mask-image: linear-gradient(90deg, transparent, #000 11.5%, #000 88.5%, transparent);
     background: linear-gradient(rgba($color, 0.2) 20%, $color 40%, $color 60%, rgba($color, 0.2) 80%);
     background-size: 1px 10px;
-    box-shadow: 0 0 1em rgba($color, 0.4);
-    transform: translateY(-2.5em);
-    left: 0;
-    top:calc(43% - 15px);
+    box-shadow: 0 0 20px rgba($color, 0.4);
+    transform: translate(-50%, -50%);
+    left: 50%;
+    top: 47.5%;
     height:40px;
   }
 
@@ -99,6 +103,7 @@
     transform: skew(-15deg);
     letter-spacing: 0.03em;
     white-space:nowrap;
+    overflow: visible;
     border: none;
     background: none;
     box-shadow: none;
@@ -133,6 +138,10 @@
     }
     
 
+    span:not(:last-child) {
+      position: relative;
+    }
+
     span:first-child {
       display: block;
       text-shadow: 0 0 0.1em #8ba2d0, 0 0 0.2em black,  0 0 5em #165ff3;
@@ -160,23 +169,7 @@
     transform: rotate(-7deg);
     box-shadow:none !important;
     background:none !important;
-  }
-
-  .grid {
-    $main: #7d41e6;
-    $glow: rgba(#2e26ff, 0.4);
-    background: 
-      linear-gradient(transparent 65%, $glow 75%, $main 80%, $glow 85%, transparent 95%),
-      linear-gradient(90deg, transparent 65%, $glow 75%, $main 80%, $glow 85%, transparent 95%);
-    background-size: 30px 30px;
-    width: 200vw;
-    height: 300vh;
-    position: absolute;
-    bottom: -120vh;
-    transform: rotateX(-100deg);
-    mask-image: linear-gradient(rgba(0,0,0,1), rgba(0,0,0,0) 80%);
-    -webkit-mask-image: linear-gradient(rgba(0,0,0,1), rgba(0,0,0,0) 80%);
-    z-index:-1;
+    animation: neonFlicker 9s steps(1, end) infinite;
   }
 
   .text-line {
@@ -194,26 +187,103 @@
   }
 
   .error_msg {
-    background-color:rgba(221, 221, 221, 0.867);
-    display:block;
-    padding:20px;
-    margin:40px 0;
-    border-radius:5px;
-    color:#252525;
+    $pink: #ff61af;
+    $cyan: #59c1fe;
     position: relative;
-    max-width:840px;
+    margin: 40px 0;
+    max-width: min(840px, 90vw);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 1.15em;
+    line-height: 1.8;
+    text-transform: uppercase;
+    color: $cyan;
+    text-shadow: 0 0 2px #000, 0 2px 0 #0a0214, 0 0 6px rgba($cyan, 0.9), 0 0 14px rgba($cyan, 0.5);
+    animation: msgFlicker 6s infinite;
 
-    &::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    bottom: 0;
-    left: 15px;
-    height: 15%;
-    width: 70%;
-    box-shadow: -25px -4px 4px 0 rgba(0,0,0,0.85);
-    transform: skewX(60deg);
+    .prompt {
+      color: $pink;
+      text-shadow: 0 0 6px rgba($pink, 0.9);
+      margin-right: 0.6em;
+    }
+
+    .typed {
+      display: inline-block;
+      vertical-align: bottom;
+      white-space: nowrap;
+      overflow: hidden;
+      width: 0;
+      animation: msgType calc(var(--n) * 70ms) steps(var(--n), end) 0.8s forwards;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 0.8em;
+      height: 1em;
+      margin-left: 0.3em;
+      vertical-align: -0.1em;
+      background: $cyan;
+      box-shadow: 0 0 8px $cyan;
+      animation: msgBlink 1s steps(1) infinite;
+    }
   }
+
+  .back_link {
+    $pink: #ff61af;
+    $cyan: #59c1fe;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 0.85em;
+    text-transform: uppercase;
+    text-decoration: none;
+    letter-spacing: 0.1em;
+    color: $pink;
+    text-shadow: 0 0 2px #000, 0 2px 0 #0a0214, 0 0 8px rgba($pink, 0.8);
+    padding: 0.6em 0.8em;
+    animation: backPulse 2.4s ease-in-out infinite;
+    transition: color 0.15s, text-shadow 0.15s;
+
+    &:hover, &:focus-visible {
+      color: $cyan;
+      text-shadow: 0 0 2px #000, 0 0 10px $cyan, 0 0 20px rgba($cyan, 0.6);
+      animation: none;
+    }
+  }
+
+  @keyframes backPulse {
+    50% { opacity: 0.55; }
+  }
+
+  @keyframes msgType {
+    to { width: calc(var(--n) * 1ch); }
+  }
+
+  @keyframes msgBlink {
+    50% { opacity: 0; }
+  }
+
+  @keyframes msgFlicker {
+    0%, 92%, 100% { opacity: 1; }
+    93% { opacity: 0.6; }
+    94% { opacity: 1; }
+    96% { opacity: 0.75; }
+  }
+
+  @keyframes neonFlicker {
+    0%, 30%, 33.5%, 61%, 66%, 100% { opacity: 1; text-shadow: 0 0 0.05em #fff, 0 0 0.2em #fe05e1, 0 0 0.3em #fe05e1; }
+    30.5% { opacity: 0.35; text-shadow: 0 0 0.02em #fff, 0 0 0.06em rgba(254, 5, 225, 0.4); }
+    31.2% { opacity: 0.85; text-shadow: 0 0 0.04em #fff, 0 0 0.12em #fe05e1; }
+    32% { opacity: 0.2; text-shadow: none; }
+    32.6% { opacity: 1; text-shadow: 0 0 0.08em #fff, 0 0 0.3em #fe05e1, 0 0 0.6em #fe05e1; }
+    61.5% { opacity: 0.6; text-shadow: 0 0 0.03em #fff, 0 0 0.1em rgba(254, 5, 225, 0.6); }
+    62.2% { opacity: 0.1; text-shadow: none; }
+    63.5% { opacity: 0.45; text-shadow: 0 0 0.02em #fff, 0 0 0.08em rgba(254, 5, 225, 0.5); }
+    64% { opacity: 0.1; text-shadow: none; }
+    64.8% { opacity: 1; text-shadow: 0 0 0.1em #fff, 0 0 0.35em #fe05e1, 0 0 0.7em #fe05e1; }
+    65.4% { opacity: 1; text-shadow: 0 0 0.07em #fff, 0 0 0.25em #fe05e1, 0 0 0.45em #fe05e1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .error_msg, .error_msg .cursor, .back_link, h2 { animation: none; }
+    .error_msg .typed { animation: none; width: auto; }
   }
 
   @keyframes dash {
@@ -248,17 +318,19 @@
   </style>
 </svelte:head>
 
-<script>
+<script lang="ts">
   import PageMeta from '$lib/components/PageMeta.svelte';
+  import RetroRoad from './RetroRoad.svelte';
   import { page } from '$app/state';
   const error_no = $derived(page.status);
   const error_msg = $derived(page.error?.message);
+  let horizonLine = $state<HTMLElement>();
 </script>
 
 <main style="max-width:auto !important;">
-  <div class="grid"></div>
-  <div class="lines"></div>
+  <RetroRoad anchor={horizonLine} />
   <h1>
+    <div class="lines" bind:this={horizonLine}></div>
     <svg height="124" width="1000" stroke="#FFF" fill="none" stroke-width="7" class="text-line" style="top:30px;">
       <text x="0" y="100">ERROR {error_no}</text>
     </svg>
@@ -266,9 +338,13 @@
     <span>ERROR {error_no}</span>
   </h1>
   <h2>Broken in style!</h2>
-  <p class="error_msg">{page.error?.message}</p>
+  {#if error_msg}
+    <p class="error_msg">
+      <span class="prompt">&gt;</span>{#if error_msg.length <= 40}<span class="typed" style="--n: {error_msg.length}">{error_msg}</span>{:else}{error_msg}{/if}<span class="cursor"></span>
+    </p>
+  {/if}
   {#if page.error?.stack}
       <pre style="font-size:0.75rem; white-space:pre-wrap; text-align:left; max-width:900px; margin-top:1rem; background:#000; color:#00ff41; border:1px solid #00ff41; border-radius:4px; padding:1rem; box-shadow:0 0 10px #00ff4166; text-shadow:0 0 5px #00ff4166; font-family:monospace; opacity:0.85;">{page.error.stack}</pre>
   {/if}
-  <p><a href="/">back</a></p>
+  <a class="back_link" href="/">&lt; Back</a>
 </main>
