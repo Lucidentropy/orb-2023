@@ -17,7 +17,9 @@
 	let extrasOpen = $state(false);
 	let isWebampLoaded = $state(false);
 
-	const navText = 'font-display text-sm font-bold uppercase tracking-widest';
+	// Ropa Sans has no bold weight; a stroke fakes it the same way in every browser
+	const navText =
+		'font-display text-sm uppercase tracking-widest [-webkit-text-stroke:0.55px_currentColor]';
 	const desktopList =
 		'absolute inset-0 m-0 hidden list-none items-center justify-center p-0 will-change-[transform,opacity] backface-hidden transform-gpu md:flex motion-reduce:will-change-auto';
 	const pendingSpinner =
