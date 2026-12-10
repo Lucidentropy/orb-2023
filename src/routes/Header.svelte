@@ -5,6 +5,7 @@
 	import { isAdmin } from '$lib/admin';
 	import { analyticsPath } from '$lib/analyticsPath';
 	import Nav from './Nav.svelte';
+	import HeaderFx from './HeaderFx.svelte';
 
 	function countGoatCounterPageview(path: string, attempt = 0) {
 		if (!browser || !analyticsPath(location.pathname)) return;
@@ -84,9 +85,11 @@
 
 <header class="relative z-20">
 	<div
-		class="relative flex h-36 w-screen items-center justify-center bg-cover bg-center bg-no-repeat md:h-48"
-		style="background-image:url('/images/layout/header.png')"
+		class="header-art relative flex bg-[#02080f] h-36 w-screen items-center justify-center overflow-hidden md:h-48"
 	>
+		<div class="header-bg absolute top-0" aria-hidden="true"></div>
+		<div class="header-vignette absolute inset-0" aria-hidden="true"></div>
+		<HeaderFx />
 		<!-- <div class="absolute right-3 top-3 flex items-center gap-2 md:right-5 md:top-4 md:gap-3">
 			<div class="group relative">
 				<button
@@ -106,14 +109,107 @@
 			</div>
 		</div> -->
 
-		<a href="/">
+		<a href="/" class="orb-link relative z-10 mt-4 rounded-full md:mx-8">
+			<span class="orb-halo absolute -inset-3 rounded-full" aria-hidden="true"></span>
 			<img
 				src="/images/layout/neworbdemo.jpg"
 				alt="Clan Orb"
-				class="m-0 mt-4 max-h-[120px] rounded-full shadow-[0_0_30px_10px_#000] md:mx-8 md:max-h-[170px]"
+				class="relative m-0 max-h-[120px] rounded-full shadow-[0_0_30px_10px_#000] md:max-h-[170px]"
 			/>
+			<span class="orb-glint absolute inset-0 rounded-full" aria-hidden="true"></span>
 		</a>
 	</div>
 
 	<Nav />
 </header>
+
+<style>
+	.header-bg {
+		left: 50%;
+		height: 100%;
+		aspect-ratio: 1600 / 139;
+		translate: -50% 0;
+		background: url('/images/layout/header.png') center / 100% 100% no-repeat;
+		mask: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+		animation: bg-breathe 14s ease-in-out infinite alternate;
+	}
+
+	.header-vignette {
+		background:
+			radial-gradient(ellipse 18% 70% at 50% 55%, rgb(40 140 255 / 0.18), transparent 70%),
+			linear-gradient(to bottom, transparent 70%, rgb(0 0 0 / 0.55));
+	}
+
+	.orb-halo {
+		background: conic-gradient(
+			from 0deg,
+			transparent 0deg,
+			rgb(90 190 255 / 0.55) 40deg,
+			transparent 90deg,
+			transparent 180deg,
+			rgb(90 190 255 / 0.4) 220deg,
+			transparent 270deg
+		);
+		filter: blur(6px);
+		mask: radial-gradient(circle, transparent 62%, #000 66%, #000 70%, transparent 74%);
+		animation: halo-spin 12s linear infinite;
+	}
+
+	.orb-glint {
+		background: linear-gradient(
+			115deg,
+			transparent 35%,
+			rgb(255 255 255 / 0.22) 48%,
+			transparent 60%
+		);
+		background-size: 300% 100%;
+		background-position: 150% 0;
+		mix-blend-mode: screen;
+		pointer-events: none;
+	}
+
+	.orb-link:hover .orb-glint {
+		animation: glint 0.9s ease-out;
+	}
+
+	.orb-link img {
+		transition: box-shadow 0.4s;
+	}
+
+	.orb-link:hover img {
+		box-shadow:
+			0 0 30px 10px #000,
+			0 0 40px 6px rgb(60 170 255 / 0.45);
+	}
+
+	@keyframes halo-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	@keyframes glint {
+		from {
+			background-position: 150% 0;
+		}
+		to {
+			background-position: -50% 0;
+		}
+	}
+
+	@keyframes bg-breathe {
+		from {
+			filter: brightness(0.95) saturate(1);
+		}
+		to {
+			filter: brightness(1.1) saturate(1.15);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.header-bg,
+		.orb-halo {
+			animation: none;
+		}
+	}
+</style>
