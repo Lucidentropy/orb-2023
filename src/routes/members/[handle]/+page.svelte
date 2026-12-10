@@ -27,20 +27,27 @@
 </script>
 
 <Container>
-	<div class="flex flex-wrap items-center gap-4">
+	<h1>
+		{p.displayName}
+		<p>{#if p.role !== 'guest'}{p.role} · {/if}On the site since {memberSince}</p>
+	</h1>
+
+	<div class="mb-8 flex flex-wrap items-center gap-x-6 gap-y-4 border-b border-border-faint/50 px-1 pb-6">
 		{#if p.avatarUrl}
-			<img src={p.avatarUrl} alt="" class="size-16 rounded" />
+			<img src={p.avatarUrl} alt="" class="size-20 shrink-0 rounded" />
 		{:else}
-			<span class="flex size-16 items-center justify-center rounded bg-bg-deep text-2xl font-bold text-orb-highlight">
+			<span class="flex size-20 shrink-0 items-center justify-center rounded bg-bg-deep text-3xl font-bold text-orb-highlight">
 				{p.displayName[0]?.toUpperCase()}
 			</span>
 		{/if}
-		<h1 class="m-0">
-			{p.displayName}
-			<p>
-				{#if p.role !== 'guest'}<span class="capitalize">{p.role}</span> · {/if}On the site since {memberSince}
-			</p>
-		</h1>
+		<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+			<dt class="text-orb-muted">Tribes</dt>
+			<dd class="m-0 text-orb-highlight">{p.tribesName ?? '—'}</dd>
+			<dt class="text-orb-muted">GTA Online crew</dt>
+			<dd class="m-0 text-orb-highlight">{p.gtaCrew ?? '—'}</dd>
+			<dt class="text-orb-muted">Battle.net</dt>
+			<dd class="m-0 text-orb-highlight">{p.battleTag ?? '—'}</dd>
+		</dl>
 		{#if data.isOwner}
 			<a href="#account-profile" class="btn btn-secondary btn-sm ml-auto no-underline" onclick={(e) => openAccountModal(e, 'profile')}>
 				Edit profile
@@ -48,48 +55,34 @@
 		{/if}
 	</div>
 
-	<div class="section-row">
-		<section>
-			<h2>Games</h2>
-			{#if data.games.length}
-				<ul class="m-0 grid list-none gap-2 p-0">
-					{#each data.games as game (game.name)}
-						<li class="flex items-center gap-3">
-							{#if game.icon}
-								<img src={game.icon} alt="" class="h-6 w-12 rounded object-cover" loading="lazy" />
-							{:else}
-								<span class="h-6 w-12 rounded bg-bg-deep"></span>
-							{/if}
-							{#if game.href}<a href={game.href}>{game.name}</a>{:else}<span class="text-orb-highlight">{game.name}</span>{/if}
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="body-secondary">No games listed yet.</p>
-			{/if}
-		</section>
-
-		<section>
-			<h2>Names in game</h2>
-			<dl class="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
-				<dt class="text-orb-muted">Tribes</dt>
-				<dd class="text-orb-highlight">{p.tribesName ?? '—'}</dd>
-				<dt class="text-orb-muted">GTA Online crew</dt>
-				<dd class="text-orb-highlight">{p.gtaCrew ?? '—'}</dd>
-				<dt class="text-orb-muted">Battle.net</dt>
-				<dd class="text-orb-highlight">{p.battleTag ?? '—'}</dd>
-			</dl>
-		</section>
+	<div class="mb-10">
+		<p class="section-label">Games</p>
+		{#if data.games.length}
+			<ul class="m-0 grid list-none gap-x-6 gap-y-3 p-0 px-1 sm:grid-cols-2 lg:grid-cols-3">
+				{#each data.games as game (game.name)}
+					<li class="flex items-center gap-3">
+						{#if game.icon}
+							<img src={game.icon} alt="" class="h-6 w-12 rounded object-cover" loading="lazy" />
+						{:else}
+							<span class="h-6 w-12 rounded bg-bg-deep"></span>
+						{/if}
+						{#if game.href}<a href={game.href}>{game.name}</a>{:else}<span class="text-orb-highlight">{game.name}</span>{/if}
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="body-secondary">No games listed yet.</p>
+		{/if}
 	</div>
 
-	<section>
-		<h2>WoW characters <span class="text-sm text-orb-subtle">{p.characters.length}</span></h2>
+	<div>
+		<p class="section-label">WoW characters <span class="tracking-normal text-orb-subtle">{p.characters.length}</span></p>
 		{#if p.characters.length === 0}
 			<p class="body-secondary">
 				{data.isOwner ? 'Link Battle.net from your account to list your characters here.' : 'No Battle.net account linked.'}
 			</p>
 		{:else}
-			<ul class="m-0 grid list-none gap-x-6 gap-y-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
+			<ul class="m-0 grid list-none gap-x-6 gap-y-3 p-0 px-1 sm:grid-cols-2 lg:grid-cols-3">
 				{#each shownCharacters as c (`${c.realmSlug}/${c.slug}`)}
 					<li class="flex items-center gap-3">
 						{#if c.classId}
@@ -120,5 +113,5 @@
 				<button type="button" class="btn-ghost btn-sm mt-4" onclick={() => (showAll = false)}>Show level {MAIN_LEVEL}+ only</button>
 			{/if}
 		{/if}
-	</section>
+	</div>
 </Container>
