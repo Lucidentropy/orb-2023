@@ -106,6 +106,14 @@ export interface OrbotRooms {
 	active: { id: string; name: string; owner: string; members: number; createdAt: string }[];
 }
 
+export interface OrbotReactivate {
+	/** The Discord link of the message whose 👍 gives the role. Null when Reactivate is off. */
+	link: string | null;
+	roleId: string | null;
+	/** The name of the message's channel. */
+	channel: string | null;
+}
+
 export interface OrbotMember {
 	id: string;
 	username: string;
@@ -137,6 +145,7 @@ export interface OrbotGuild {
 	roles: OrbotRole[];
 	voice: OrbotVoiceChannel[];
 	rooms: OrbotRooms;
+	reactivate: OrbotReactivate;
 	/** Every member is cached, not just those Discord sent with the server. */
 	membersComplete: boolean;
 }

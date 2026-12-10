@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { enhance } from '$app/forms';
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -9,8 +10,10 @@
 		history,
 		lock,
 		plug,
+		puzzlePiece,
 		server,
 		tags,
+		thumbsUp,
 		users as usersIcon,
 		volumeUp
 	} from 'svelte-awesome/icons';
@@ -73,6 +76,8 @@
 				].filter(Boolean)
 			: []
 	);
+	const visibleTabs = $derived(ORBOT_TABS.filter((tab) => guild || !('needsServer' in tab)));
+	const assignableRoles = $derived(guild ? guild.roles.filter((role) => role.assignable) : []);
 	const fastPoll = $derived(busy || (recording && data.tab === 'activity'));
 
 	let refreshing = $state(false);
@@ -198,15 +203,23 @@
 	{/if}
 
 	<nav class="tabs mb-8" aria-label="Orbot sections">
-		{#each ORBOT_TABS as tab (tab.id)}
+		{#each visibleTabs as tab, i (tab.id)}
 			{@const count = tabCounts[tab.id]}
+			{@const plugin = 'plugin' in tab}
+			{#if plugin && !('plugin' in visibleTabs[i - 1])}
+				<span class="mx-1 my-2 w-px shrink-0 bg-border-faint" aria-hidden="true"></span>
+			{/if}
 			<a
 				href="?tab={tab.id}"
 				class="tab no-underline"
 				class:active={data.tab === tab.id}
 				aria-current={data.tab === tab.id ? 'page' : undefined}
+				title={plugin ? 'Plugin: a feature Orbot adds to the server' : undefined}
 				data-sveltekit-noscroll
 			>
+				{#if plugin}<span class="mr-1 inline-flex align-[-0.1em]" aria-hidden="true"
+						><Icon data={puzzlePiece} scale={0.75} /></span
+					>{/if}
 				{tab.label}
 				{#if count !== undefined}<span class="ml-1 text-orb-muted tabular-nums"
 						>{count.toLocaleString()}</span
@@ -429,7 +442,7 @@
 					<AdminSectionTitle
 						icon={lock}
 						title="Permissions"
-						about="What Orbot can do in the server. Custom rooms need Manage Channels and Move Members. Managing roles needs Manage Roles, and only roles below Orbot's own."
+						about="What Orbot can do in the server. Custom VC needs Manage Channels and Move Members. Reactivate and managing roles need Manage Roles, and only work for roles below Orbot's own."
 					/>
 					<dl class="admin-rows">
 						<div class="admin-row">
@@ -542,59 +555,6 @@
 				</p>
 			</section>
 			<section class="admin-section">
-				<AdminSectionTitle
-					icon={headphones}
-					title="Custom rooms"
-					about="Joining the hub channel makes a voice channel named after that person and moves them into it. Its owner can rename or limit it, and Orbot removes it once it's empty."
-				/>
-				<div class="flex flex-col gap-5">
-					{#if guild.rooms.hubId && missingRoomPermissions.length}
-						<div class="alert-warning max-w-xl">
-							<p class="m-0">
-								Orbot needs {missingRoomPermissions.join(' and ')} on the hub's category before it can
-								make rooms.
-							</p>
-						</div>
-					{/if}
-					<form
-						method="POST"
-						action="?/roomsHub"
-						class="flex flex-wrap items-end gap-3"
-						use:enhance={keepForm}
-					>
-						<div class="w-full sm:max-w-xs">
-							<label class="field-label" for="rooms-hub">Hub channel</label>
-							<select
-								id="rooms-hub"
-								name="hub"
-								class="field-input py-2.5"
-								value={guild.rooms.hubId ?? ''}
-							>
-								<option value="">Off</option>
-								{#each guild.rooms.channels as channel (channel.id)}
-									<option value={channel.id}>{channel.name}</option>
-								{/each}
-							</select>
-						</div>
-						<button class="btn-secondary btn-lg">Save</button>
-					</form>
-					{#if guild.rooms.active.length}
-						<ul class="m-0 list-none space-y-2 p-0 text-sm">
-							{#each guild.rooms.active as room (room.id)}
-								<li class="text-white">
-									{room.name}
-									<span class="text-orb-muted"
-										>· {room.owner} · {room.members} in it · opened {ago(room.createdAt)}</span
-									>
-								</li>
-							{/each}
-						</ul>
-					{:else}
-						<p class="m-0 text-sm text-orb-muted">No rooms open.</p>
-					{/if}
-				</div>
-			</section>
-			<section class="admin-section">
 				<AdminSectionTitle icon={volumeUp} title="Voice" />
 				{#if guild.voice.length}
 					<div class="flex flex-col gap-5">
@@ -671,6 +631,125 @@
 							{/each}
 						</tbody>
 					</table>
+				</div>
+			</section>
+		{:else if data.tab === 'custom-vc'}
+			<section class="admin-section">
+				<AdminSectionTitle
+					icon={headphones}
+					title="Custom VC"
+					about="Joining the hub channel makes a voice channel named after that person and moves them into it. Its owner can rename or limit it, and Orbot removes it once it's empty."
+				/>
+				<div class="flex flex-col gap-5">
+					{#if guild.rooms.hubId && missingRoomPermissions.length}
+						<div class="alert-warning max-w-xl">
+							<p class="m-0">
+								Orbot needs {missingRoomPermissions.join(' and ')} on the hub's category before it can
+								make rooms.
+							</p>
+						</div>
+					{/if}
+					<form
+						method="POST"
+						action="?/roomsHub"
+						class="flex flex-wrap items-end gap-3"
+						use:enhance={keepForm}
+					>
+						<div class="w-full sm:max-w-xs">
+							<label class="admin-field-label" for="rooms-hub">Hub channel</label>
+							<select
+								id="rooms-hub"
+								name="hub"
+								class="field-input py-2.5"
+								value={guild.rooms.hubId ?? ''}
+							>
+								<option value="">Off</option>
+								{#each guild.rooms.channels as channel (channel.id)}
+									<option value={channel.id}>{channel.name}</option>
+								{/each}
+							</select>
+						</div>
+						<button class="btn-secondary btn-lg">Save</button>
+					</form>
+				</div>
+			</section>
+			<section class="admin-section">
+				<AdminSectionTitle icon={volumeUp} title="Open rooms" />
+				{#if guild.rooms.active.length}
+					<ul class="m-0 list-none space-y-2 p-0 text-sm">
+						{#each guild.rooms.active as room (room.id)}
+							<li class="text-white">
+								{room.name}
+								<span class="text-orb-muted"
+									>· {room.owner} · {room.members} in it · opened {ago(room.createdAt)}</span
+								>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="m-0 text-sm text-orb-muted">No rooms open.</p>
+				{/if}
+			</section>
+		{:else if data.tab === 'reactivate'}
+			<section class="admin-section">
+				<AdminSectionTitle
+					icon={thumbsUp}
+					title="Reactivate"
+					about="Reacting 👍 to the message gives that member the role. Orbot then removes their reaction, so the message keeps a single 👍 to click. Roles with moderator permissions can't be used."
+				/>
+				<div class="flex flex-col gap-5">
+					{#if guild.reactivate.link && !guild.permissions.manageRoles}
+						<div class="alert-warning max-w-xl">
+							<p class="m-0">
+								Orbot needs Manage Roles to give the role, and its own role has to be above it.
+							</p>
+						</div>
+					{/if}
+					<form
+						method="POST"
+						action="?/reactivate"
+						class="flex flex-col gap-4"
+						use:enhance={keepForm}
+					>
+						<div class="w-full max-w-xl">
+							<label class="admin-field-label" for="reactivate-link">Message link</label>
+							<input
+								id="reactivate-link"
+								name="link"
+								type="url"
+								class="field-input py-2.5"
+								placeholder="https://discord.com/channels/…"
+								value={guild.reactivate.link ?? ''}
+							/>
+							<p class="field-hint">
+								In Discord, right-click the message and choose Copy Message Link. Leave it empty to
+								turn Reactivate off.
+							</p>
+						</div>
+						<div class="w-full sm:max-w-xs">
+							<label class="admin-field-label" for="reactivate-role">Role</label>
+							<select
+								id="reactivate-role"
+								name="role"
+								class="field-input py-2.5"
+								value={guild.reactivate.roleId ?? ''}
+							>
+								<option value="">Choose a role</option>
+								{#each assignableRoles as role (role.id)}
+									<option value={role.id}>{role.name}</option>
+								{/each}
+							</select>
+						</div>
+						<div><button class="btn-secondary btn-lg">Save</button></div>
+					</form>
+					{#if guild.reactivate.link}
+						<p class="m-0 text-sm text-orb-muted">
+							Watching a message in <span class="text-white"
+								>#{guild.reactivate.channel ?? 'unknown'}</span
+							>
+							· <a href={guild.reactivate.link} target="_blank" rel="noopener">Open in Discord</a>
+						</p>
+					{/if}
 				</div>
 			</section>
 		{:else}

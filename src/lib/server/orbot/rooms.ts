@@ -10,6 +10,7 @@ import {
 	type VoiceState
 } from 'discord.js';
 import { sql } from '$lib/server/db';
+import type { OrbotContext } from '$lib/server/orbot/context';
 import { holdsLease } from '$lib/server/orbot/lease';
 import type { OrbotRooms } from '$lib/types/orbot';
 
@@ -17,13 +18,6 @@ const SNOWFLAKE = /^\d{17,20}$/;
 // Joining the hub again this soon after a room was made waits, so hopping in and out can't spam Discord.
 const COOLDOWN_MS = 10 * 1000;
 const MAX_ROOMS = 50;
-
-export interface RoomsContext {
-	guild: Guild;
-	/** False once the client this came from has been replaced or stopped. */
-	live: () => boolean;
-	log: (level: 'info' | 'warn' | 'error', message: string) => void;
-}
 
 interface RoomsState {
 	hubId: string | null;
@@ -84,7 +78,7 @@ export async function setRoomsHub(guild: Guild, id: string | null): Promise<stri
 	return null;
 }
 
-async function remember(channelId: string, ownerId: string, ctx: RoomsContext) {
+async function remember(channelId: string, ownerId: string, ctx: OrbotContext) {
 	try {
 		await sql`INSERT INTO orbot_rooms (channel_id, owner_id) VALUES (${channelId}, ${ownerId}) ON CONFLICT DO NOTHING`;
 	} catch (err) {
@@ -95,7 +89,7 @@ async function remember(channelId: string, ownerId: string, ctx: RoomsContext) {
 	}
 }
 
-async function forget(channelId: string, ctx: RoomsContext) {
+async function forget(channelId: string, ctx: OrbotContext) {
 	try {
 		await sql`DELETE FROM orbot_rooms WHERE channel_id = ${channelId}`;
 	} catch (err) {
@@ -104,7 +98,7 @@ async function forget(channelId: string, ctx: RoomsContext) {
 }
 
 /** Removes a room once nobody is left in it. */
-async function closeIfEmpty(channelId: string, ctx: RoomsContext) {
+async function closeIfEmpty(channelId: string, ctx: OrbotContext) {
 	const owner = rooms.owners.get(channelId);
 	if (!owner || rooms.busy.has(channelId) || occupied(ctx.guild, channelId)) return;
 	rooms.owners.delete(channelId);
@@ -147,7 +141,7 @@ function roomOverwrites(hub: VoiceChannel, ownerId: string): OverwriteData[] {
 	return [...overwrites.values()];
 }
 
-async function createRoom(member: GuildMember, hub: VoiceChannel, ctx: RoomsContext) {
+async function createRoom(member: GuildMember, hub: VoiceChannel, ctx: OrbotContext) {
 	const options = {
 		name: `${member.displayName}'s Room`.slice(0, 100),
 		type: ChannelType.GuildVoice as const,
@@ -171,7 +165,7 @@ async function createRoom(member: GuildMember, hub: VoiceChannel, ctx: RoomsCont
 	}
 }
 
-async function moveInto(member: GuildMember, channel: VoiceChannel, ctx: RoomsContext) {
+async function moveInto(member: GuildMember, channel: VoiceChannel, ctx: OrbotContext) {
 	try {
 		await member.voice.setChannel(channel, 'Custom room');
 	} catch (err) {
@@ -181,7 +175,7 @@ async function moveInto(member: GuildMember, channel: VoiceChannel, ctx: RoomsCo
 }
 
 /** Makes a room for someone who joined the hub and moves them into it, or back to the room they already have. */
-async function openRoom(member: GuildMember, ctx: RoomsContext) {
+async function openRoom(member: GuildMember, ctx: OrbotContext) {
 	const { guild, live, log } = ctx;
 	if (rooms.busy.has(member.id)) return;
 	rooms.busy.add(member.id);
@@ -222,7 +216,7 @@ async function openRoom(member: GuildMember, ctx: RoomsContext) {
 }
 
 /** Handles someone joining, leaving or moving between voice channels. */
-export async function roomsVoiceUpdate(before: VoiceState, after: VoiceState, ctx: RoomsContext) {
+export async function roomsVoiceUpdate(before: VoiceState, after: VoiceState, ctx: OrbotContext) {
 	if (before.channelId && rooms.owners.has(before.channelId))
 		await closeIfEmpty(before.channelId, ctx);
 	const member = after.member;
@@ -231,7 +225,7 @@ export async function roomsVoiceUpdate(before: VoiceState, after: VoiceState, ct
 }
 
 /** Forgets a room someone deleted by hand. */
-export async function roomDeleted(channelId: string, ctx: RoomsContext) {
+export async function roomDeleted(channelId: string, ctx: OrbotContext) {
 	if (rooms.hubId === channelId) ctx.log('warn', 'The custom rooms hub channel was deleted.');
 	if (!rooms.owners.delete(channelId)) return;
 	await forget(channelId, ctx);
@@ -241,7 +235,7 @@ export async function roomDeleted(channelId: string, ctx: RoomsContext) {
  * After connecting or reconnecting: removes rooms that emptied while Orbot was away, and makes rooms for anyone
  * already waiting in the hub.
  */
-export async function syncRooms(ctx: RoomsContext) {
+export async function syncRooms(ctx: OrbotContext) {
 	try {
 		await loadHub();
 		const rows = await sql<{ channelId: string; ownerId: string }[]>`

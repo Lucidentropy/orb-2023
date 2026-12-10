@@ -32,7 +32,8 @@ export const AUDIT_ACTIONS = {
 	admin_orbot_recording: 'Recorded Orbot events',
 	admin_orbot_left_server: 'Removed Orbot from a server',
 	admin_orbot_taken_over: 'Moved Orbot to this copy of the site',
-	admin_orbot_rooms_hub: 'Changed the custom rooms channel'
+	admin_orbot_rooms_hub: 'Changed the custom rooms channel',
+	admin_orbot_reactivate: 'Changed the Reactivate message'
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

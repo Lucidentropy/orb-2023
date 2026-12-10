@@ -15,6 +15,7 @@ import {
 	orbotVoiceHangout,
 	orbotVoiceSince
 } from '$lib/server/orbot/client';
+import { reactivateSummary } from '$lib/server/orbot/reactivate';
 import { roomsSummary } from '$lib/server/orbot/rooms';
 import type { DiscordData } from '$lib/types/discord';
 import type { OrbotGuild, OrbotMember } from '$lib/types/orbot';
@@ -109,6 +110,7 @@ export function orbotGuildSummary(): OrbotGuild | null {
 			})),
 		voice,
 		rooms: roomsSummary(guild),
+		reactivate: reactivateSummary(guild),
 		membersComplete: orbotMembersComplete()
 	};
 }

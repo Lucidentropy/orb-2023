@@ -20,12 +20,9 @@ import {
 	renewLease,
 	thisCopy
 } from '$lib/server/orbot/lease';
-import {
-	roomDeleted,
-	roomsVoiceUpdate,
-	syncRooms,
-	type RoomsContext
-} from '$lib/server/orbot/rooms';
+import type { OrbotContext } from '$lib/server/orbot/context';
+import { reactivateReaction, syncReactivate } from '$lib/server/orbot/reactivate';
+import { roomDeleted, roomsVoiceUpdate, syncRooms } from '$lib/server/orbot/rooms';
 import type { OrbotLogEntry, OrbotState, OrbotStatus } from '$lib/types/orbot';
 
 const READY_TIMEOUT_MS = 60 * 1000;
@@ -330,7 +327,7 @@ async function onReady(client: Client<true>, generation: number) {
 	}
 	log('info', `Connected to ${guild.name}`);
 	reconcileVoice(guild);
-	void syncRooms({ guild, live: () => generation === bot.generation, log });
+	syncFeatures({ guild, live: () => generation === bot.generation, log });
 	if (guild.members.me?.permissions.has(PermissionFlagsBits.Administrator)) {
 		log(
 			'warn',
@@ -349,10 +346,16 @@ async function onReady(client: Client<true>, generation: number) {
 	}
 }
 
+/** Catches up each feature on what happened while Orbot was away. */
+function syncFeatures(ctx: OrbotContext) {
+	void syncRooms(ctx);
+	void syncReactivate(ctx);
+}
+
 function wire(client: Client, generation: number) {
 	const live = () => generation === bot.generation;
 	const isOrb = (guild: Guild) => guild.id === orbotGuildId();
-	const rooms = (guild: Guild): RoomsContext => ({ guild, live, log });
+	const context = (guild: Guild): OrbotContext => ({ guild, live, log });
 
 	// Without an error listener, an emitted error would crash the whole site process.
 	client.on(Events.Error, (err) =>
@@ -378,7 +381,7 @@ function wire(client: Client, generation: number) {
 		const guild = client.guilds.cache.get(orbotGuildId());
 		if (!guild) return;
 		reconcileVoice(guild);
-		void syncRooms(rooms(guild));
+		syncFeatures(context(guild));
 	};
 	client.on(Events.ShardResume, reconnected);
 	client.on(Events.ShardReady, reconnected);
@@ -407,11 +410,11 @@ function wire(client: Client, generation: number) {
 			voiceSince.delete(before.channelId);
 		if (after.channelId && !voiceSince.has(after.channelId))
 			voiceSince.set(after.channelId, Date.now());
-		void roomsVoiceUpdate(before, after, rooms(after.guild));
+		void roomsVoiceUpdate(before, after, context(after.guild));
 	});
 	client.on(Events.ChannelDelete, (channel) => {
 		if (live() && !channel.isDMBased() && isOrb(channel.guild))
-			void roomDeleted(channel.id, rooms(channel.guild));
+			void roomDeleted(channel.id, context(channel.guild));
 	});
 	// Voice channel fields discord.js doesn't expose: the call's start time and the channel's reaction GIF.
 	client.on(Events.Raw, (packet: { t?: string | null; d?: Record<string, unknown> }) => {
@@ -443,7 +446,10 @@ function wire(client: Client, generation: number) {
 		else if (packet.t === 'VOICE_STATE_UPDATE') users([data.member]).forEach(readNameStyle);
 		else if (packet.t === 'CHANNEL_CREATE' || packet.t === 'CHANNEL_UPDATE') readHangout(data);
 		else if (packet.t === 'CHANNEL_DELETE') hangouts.delete(String(data.id));
-		else if (packet.t === 'VOICE_CHANNEL_START_TIME_UPDATE') {
+		else if (packet.t === 'MESSAGE_REACTION_ADD') {
+			const guild = client.guilds.cache.get(orbotGuildId());
+			if (guild) void reactivateReaction(data, context(guild));
+		} else if (packet.t === 'VOICE_CHANNEL_START_TIME_UPDATE') {
 			const start = data.voice_start_time;
 			if (typeof start === 'number') voiceSince.set(String(data.id), start * 1000);
 			else voiceSince.delete(String(data.id));
@@ -461,7 +467,11 @@ async function connect(secret: string, privileged: boolean) {
 	const generation = ++bot.generation;
 	bot.privileged = privileged;
 	bot.state = 'starting';
-	const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates];
+	const intents = [
+		GatewayIntentBits.Guilds,
+		GatewayIntentBits.GuildVoiceStates,
+		GatewayIntentBits.GuildMessageReactions
+	];
 	if (privileged) intents.push(GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildPresences);
 
 	const client = new Client({

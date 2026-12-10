@@ -53,7 +53,7 @@
 			</ol>
 			<form method="POST" action="?/save" use:enhance class="flex flex-col gap-3">
 				<label class="flex flex-col gap-1">
-					<span class="field-label">rankMembership response</span>
+					<span class="admin-field-label mb-0">rankMembership response</span>
 					<textarea name="json" rows="10" class="field-input font-mono text-xs" required></textarea>
 				</label>
 				<div><button type="submit" class="btn-primary btn-lg">Save roster</button></div>

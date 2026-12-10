@@ -13,6 +13,7 @@ import {
 } from '$lib/server/orbot/client';
 import { orbotGuildSummary, orbotMembers } from '$lib/server/orbot/guild';
 import { otherHolder } from '$lib/server/orbot/lease';
+import { setReactivate } from '$lib/server/orbot/reactivate';
 import { setRoomsHub } from '$lib/server/orbot/rooms';
 import { ORBOT_TABS, type OrbotTab } from '$lib/data/admin/orbot';
 
@@ -21,10 +22,12 @@ const PAGE_SIZE = 25;
 export const load = async ({ url, depends }) => {
 	depends('orbot:status');
 	const tabParam = url.searchParams.get('tab');
-	const tab: OrbotTab = ORBOT_TABS.find((t) => t.id === tabParam)?.id ?? 'overview';
+	const guild = orbotGuildSummary();
+	const found = ORBOT_TABS.find((t) => t.id === tabParam);
+	// Tabs that need the server are hidden while Orbot isn't connected to it.
+	const tab: OrbotTab = found && (guild || !('needsServer' in found)) ? found.id : 'overview';
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
 	const requestedPage = pageNumber(url.searchParams.get('page'));
-	const guild = orbotGuildSummary();
 	const { members, total } =
 		tab === 'members'
 			? await orbotMembers({ search: q, page: requestedPage, pageSize: PAGE_SIZE })
@@ -109,6 +112,26 @@ export const actions = {
 			details: { channel: name ?? null, id: id || null }
 		});
 		return { done: name ? `Joining ${name} now makes a room.` : 'Custom rooms are off.' };
+	},
+
+	reactivate: async (event) => {
+		requireRole(event, 'admin');
+		const form = await event.request.formData();
+		const link = String(form.get('link') ?? '')
+			.trim()
+			.slice(0, 300);
+		const roleId = String(form.get('role') ?? '');
+		const guild = orbotGuild();
+		if (!guild) return fail(409, { message: "Orbot isn't online here." });
+		const refused = await setReactivate(guild, link || null, roleId);
+		if (refused) return fail(400, { message: refused });
+		const role = link ? (guild.roles.cache.get(roleId)?.name ?? null) : null;
+		await audit(event, {
+			action: 'admin_orbot_reactivate',
+			target: null,
+			details: { link: link || null, role }
+		});
+		return { done: role ? `Reacting 👍 to that message now gives ${role}.` : 'Reactivate is off.' };
 	},
 
 	record: async (event) => {
