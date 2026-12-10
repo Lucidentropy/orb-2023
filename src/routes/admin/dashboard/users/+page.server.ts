@@ -39,7 +39,7 @@ export const actions = {
 		if (!UUID.test(id)) return fail(400, { message: 'Unknown user.' });
 		const user = await getUserById(id);
 		if (user?.role === 'owner' && user.id !== event.locals.user?.id)
-			return fail(403, { message: "Only the owner can change the owner's two-step sign-in." });
+			return fail(403, { message: "Only the owner can change the owner's two-step authentication." });
 		await disableTwoFactor(id);
 		if (user) await audit(event, { action: 'admin_two_step_reset', target: { id, displayName: user.displayName } });
 		return { resetId: id };

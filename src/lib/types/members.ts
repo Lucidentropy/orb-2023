@@ -1,6 +1,6 @@
 import type { Role } from '$lib/types/auth';
 
-export type ProfileVisibility = 'public' | 'members';
+export type ProfileVisibility = 'public' | 'members' | 'private';
 
 export interface ProfileSettings {
 	games: string[];

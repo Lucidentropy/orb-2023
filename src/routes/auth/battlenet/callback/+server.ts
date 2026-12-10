@@ -22,7 +22,7 @@ export const GET = async (event) => {
 	const next = safeRedirectPath(cookies.get('battlenet_oauth_redirect'));
 	for (const name of ['battlenet_oauth_state', 'battlenet_oauth_redirect']) cookies.delete(name, { path: '/' });
 
-	const failTo = locals.user ? accountUrl(next, 'connections', 'battlenet_failed') : '/login?error=battlenet_failed';
+	const failTo = locals.user ? accountUrl(next, 'account', 'battlenet_failed') : '/login?error=battlenet_failed';
 	const code = url.searchParams.get('code');
 	const state = url.searchParams.get('state');
 	if (!code || !state || !expectedState || state !== expectedState) redirect(303, failTo);
@@ -43,14 +43,14 @@ export const GET = async (event) => {
 	// Signed in already: this links Battle.net to the current account, or refreshes its characters.
 	if (locals.user) {
 		if (ownerId && ownerId !== locals.user.id)
-			redirect(303, accountUrl(next, 'connections', 'battlenet_linked_elsewhere'));
+			redirect(303, accountUrl(next, 'account', 'battlenet_linked_elsewhere'));
 		// Linking a different Battle.net account replaces the old one.
 		if (!ownerId) await dropBattleNetLink(locals.user.id);
 		await linkProvider(locals.user.id, 'battlenet', account.id, account.battleTag);
 		if (!ownerId) await audit(event, { action: 'provider_linked', details: { provider: 'battlenet', username: account.battleTag } });
 		if (locals.user.anonymous) await upgradeGuestUser(locals.user.id, { displayName: await availableDisplayName(name) });
 		await replaceMemberCharacters(locals.user.id, account.characters);
-		redirect(303, accountUrl(next, 'connections', 'battlenet_linked'));
+		redirect(303, accountUrl(next, 'account', 'battlenet_linked'));
 	}
 
 	let userId = ownerId;

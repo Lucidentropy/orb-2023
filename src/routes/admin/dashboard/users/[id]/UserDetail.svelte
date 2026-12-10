@@ -144,7 +144,7 @@
 		</section>
 
 		<section class="admin-section">
-			<AdminSectionTitle icon={key} title="Sign-in" about="How this account signs in, and its two-step sign-in." />
+			<AdminSectionTitle icon={key} title="Sign-in" about="How this account signs in, and its two-step authentication." />
 			<dl class="admin-rows">
 				{@render row('Password', account.hasPassword ? 'Set' : 'None', !account.hasPassword)}
 				{#each account.linked as link (link.provider)}
@@ -181,7 +181,7 @@
 									method="POST"
 									action="?/resetTwoFactor"
 									use:enhance={({ cancel }) => {
-										if (!confirm(`Turn off two-step sign-in for ${account.displayName}?`)) cancel();
+										if (!confirm(`Turn off two-step authentication for ${account.displayName}?`)) cancel();
 										return keep();
 									}}
 								>
@@ -291,6 +291,7 @@
 							<div class="flex flex-wrap gap-x-6 gap-y-1.5">
 								<label class="check"><input type="radio" class="check-input" name="visibility" value="public" checked={account.profile.visibility === 'public'} /> Anyone</label>
 								<label class="check"><input type="radio" class="check-input" name="visibility" value="members" checked={account.profile.visibility === 'members'} /> Signed-in people only</label>
+								<label class="check"><input type="radio" class="check-input" name="visibility" value="private" checked={account.profile.visibility === 'private'} /> Invisible, only them and admins</label>
 							</div>
 						</fieldset>
 						<div><button class={BUTTON_PRIMARY}>Save profile</button></div>

@@ -10,11 +10,17 @@
 
 	let { data, form } = $props();
 	let pending = $state(false);
-	let showEmail = $state(false);
-	const emailOpen = $derived(showEmail || !!form?.message);
+	let launching = $state('');
+	let panel = $state<'email' | 'penguin' | 'help' | null>(null);
+	const open = $derived(form?.message && !panel ? 'email' : panel);
+	const emailOpen = $derived(open === 'email');
+
+	function toggle(name: 'email' | 'penguin' | 'help') {
+		panel = open === name ? null : name;
+	}
 
 	const TILE =
-		'btn-ghost flex w-full flex-col items-center justify-center gap-2 px-2 py-5 text-center text-sm normal-case no-underline';
+		'btn-ghost flex w-full border-0 flex-col items-center justify-center gap-2 px-2 py-5 text-center text-sm normal-case no-underline';
 
 	const redirectTo = $derived(page.url.searchParams.get('redirectTo'));
 	const discordHref = $derived(
@@ -28,6 +34,8 @@
 	);
 </script>
 
+<svelte:window onpageshow={() => (launching = '')} />
+
 <AuthShell heading="Sign in">
 	{#if form?.message ?? data.error}
 		<div class="alert-danger mb-4" role="alert">{form?.message ?? data.error}</div>
@@ -36,14 +44,14 @@
 	<p class="mb-4 text-center text-sm text-orb-muted">Choose how to log in or sign up</p>
 
 	<div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
-		<button type="button" class="{TILE} {emailOpen ? 'border-orb-highlight' : ''}" aria-expanded={emailOpen} aria-controls="email-login" onclick={() => (showEmail = !emailOpen)}>
+		<button type="button" class={TILE} aria-expanded={emailOpen} aria-controls="email-login" onclick={() => toggle('email')}>
 			<span class="text-orb-highlight" aria-hidden="true"><Icon data={envelope} scale={2.5} /></span>
 			<span>Email</span>
 		</button>
 
 		{#if data.discordEnabled}
-			<a class={TILE} href={discordHref} data-sveltekit-reload>
-				<img src="/images/discord-color.svg" alt="" class="size-10" />
+			<a class={TILE} href={discordHref} data-sveltekit-reload onclick={() => (launching = 'discord')}>
+				<img src="/images/discord-color.svg" alt="" class="launch-icon size-10" class:launched={launching === 'discord'} />
 				<span>Discord</span>
 			</a>
 		{:else}
@@ -54,8 +62,8 @@
 		{/if}
 
 		{#if data.battleNetEnabled}
-			<a class={TILE} href={battleNetHref} data-sveltekit-reload>
-				<img src="/images/battlenet.svg" alt="" class="size-10" />
+			<a class={TILE} href={battleNetHref} data-sveltekit-reload onclick={() => (launching = 'battlenet')}>
+				<img src="/images/battlenet.svg" alt="" class="launch-icon size-10" class:launched={launching === 'battlenet'} />
 				<span>Battle.net</span>
 			</a>
 		{:else}
@@ -66,8 +74,8 @@
 		{/if}
 
 		{#if data.steamEnabled}
-			<a class={TILE} href={steamHref} data-sveltekit-reload>
-				<img src="/images/steam.svg" alt="" class="size-10" />
+			<a class={TILE} href={steamHref} data-sveltekit-reload onclick={() => (launching = 'steam')}>
+				<img src="/images/steam.svg" alt="" class="launch-icon size-10" class:launched={launching === 'steam'} />
 				<span>Steam</span>
 			</a>
 		{:else}
@@ -77,7 +85,7 @@
 			</button>
 		{/if}
 
-		<a role="link" class="{TILE} cursor-not-allowed" aria-disabled="true" title="Club Penguin closed in 2017">
+		<button type="button" class={TILE} aria-expanded={open === 'penguin'} aria-controls="penguin-login" onclick={() => toggle('penguin')}>
 			<svg class="size-10" viewBox="0 0 100 100" fill="none" aria-hidden="true">
 				<ellipse cx="50" cy="62" rx="28" ry="32" fill="#111" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
 				<ellipse cx="50" cy="68" rx="16" ry="22" fill="#fff"/>
@@ -91,12 +99,15 @@
 				<ellipse cx="60" cy="93" rx="10" ry="5" fill="#f90" transform="rotate(15 60 93)"/>
 			</svg>
 			<span>Club Penguin</span>
-		</a>
+		</button>
 	</div>
 
-	{#if emailOpen}
+	{#if open === 'penguin'}
+		<p id="penguin-login" class="panel-in m-0 text-center text-sm text-orb-muted">The penguins are not ready.</p>
+	{:else if emailOpen}
 		<form
 			id="email-login"
+			class="panel-in"
 			method="POST"
 			use:enhance={() => {
 				pending = true;
@@ -120,7 +131,52 @@
 			</div>
 
 			<button class="btn-primary mb-4 w-full" disabled={pending}>{pending ? 'Signing in…' : 'Login'}</button>
-			<p class="m-0 text-center text-sm text-orb-muted">No account yet? <a href="/signup">Sign up with email</a></p>
+			{#if page.data.emailEnabled}
+				<p class="m-0 text-center text-sm text-orb-muted">No account yet? <a href="/signup">Sign up with email</a></p>
+			{:else}
+				<p class="m-0 text-center text-sm text-orb-muted">Note: Email service is disabled, sign up by mail not available currently.</p>
+			{/if}
 		</form>
+	{:else}
+		<div class="text-center text-sm">
+			<button type="button" class="btn-link" aria-expanded={open === 'help'} aria-controls="login-help" onclick={() => toggle('help')}>How it works</button>
+		</div>
+		{#if open === 'help'}
+			<div id="login-help" class="panel-in orb-card mt-3 space-y-2 text-sm text-orb-muted">
+				<p class="m-0">Pick Discord, Battle.net or Steam and you'll be sent to that site to sign in. We never see your password there; it just tells us who you are.</p>
+				<p class="m-0">If it's your first time, that creates a Clan Orb account for you, named after your name on that service. Next time the same button logs you straight back in, and you can link more sign-ins later from your user CP.</p>
+			</div>
+		{/if}
 	{/if}
 </AuthShell>
+
+<style>
+	.launch-icon {
+		transition: transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.launched {
+		transform: scale(1.6);
+	}
+
+	.panel-in {
+		animation: panel-in 0.2s ease-out;
+	}
+
+	@keyframes panel-in {
+		from {
+			opacity: 0;
+			transform: translateY(-6px);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.panel-in {
+			animation: none;
+		}
+
+		.launch-icon {
+			transition: none;
+		}
+	}
+</style>

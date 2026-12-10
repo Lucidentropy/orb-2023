@@ -195,7 +195,7 @@
 									action="?/resetTwoFactor"
 									class="flex items-center gap-2"
 									use:enhance={({ cancel }) => {
-										if (!confirm(`Turn off two-step sign-in for ${user.displayName}? They can sign in without a code until they set it up again.`)) cancel();
+										if (!confirm(`Turn off two-step authentication for ${user.displayName}? They can sign in without a code until they set it up again.`)) cancel();
 										return async ({ update }) => update({ reset: false });
 									}}
 								>

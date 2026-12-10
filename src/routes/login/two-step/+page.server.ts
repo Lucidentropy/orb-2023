@@ -35,6 +35,6 @@ export const actions = {
 		const { token, session } = await createSession(challenge.sub, meta);
 		setSessionCookie(event.cookies, token, session.expiresAt);
 		await audit(event, { action: 'sign_in', actor: who, details: { method: challenge.method ?? 'unknown', twoStep: method } });
-		redirect(303, method === 'recovery' ? accountUrl(challenge.next, 'security', 'recovery_used') : challenge.next);
+		redirect(303, method === 'recovery' ? accountUrl(challenge.next, 'account', 'recovery_used') : challenge.next);
 	}
 };

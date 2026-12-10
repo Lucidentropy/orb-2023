@@ -26,7 +26,7 @@ export function safeRedirectPath(value: string | null | undefined, fallback = '/
 }
 
 /** A same-site URL that opens the account modal on `tab`, optionally showing a notice. */
-export function accountUrl(path: string, tab: 'account' | 'profile' | 'security' | 'connections' = 'account', notice?: string): string {
+export function accountUrl(path: string, tab: 'account' | 'profile' = 'account', notice?: string): string {
 	const url = new URL(safeRedirectPath(path), 'http://x');
 	url.searchParams.delete('notice');
 	if (notice) url.searchParams.set('notice', notice);

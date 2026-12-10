@@ -1,8 +1,6 @@
 export const ACCOUNT_TABS = [
 	{ id: 'account', label: 'Account' },
-	{ id: 'profile', label: 'Profile' },
-	{ id: 'security', label: 'Security' },
-	{ id: 'connections', label: 'Login methods' }
+	{ id: 'profile', label: 'Profile' }
 ] as const;
 
 export type AccountTab = (typeof ACCOUNT_TABS)[number]['id'];
@@ -12,7 +10,7 @@ export const accountModal = $state({
 	tab: 'account' as AccountTab
 });
 
-/** The hash that opens the account modal on a tab, e.g. `#account-security`. */
+/** The hash that opens the account modal on a tab, e.g. `#account-profile`. */
 export function accountHash(tab: AccountTab = 'account'): string {
 	return tab === 'account' ? '#account' : `#account-${tab}`;
 }

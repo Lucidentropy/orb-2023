@@ -187,9 +187,9 @@ export const POST = async (event) => {
 			return reply(true, 'Battle.net is unlinked and your characters are off your profile.');
 
 		case 'twoFactorStart': {
-			if (user.anonymous) return reply(false, 'Sign up first, then you can turn on two-step sign-in.');
+			if (user.anonymous) return reply(false, 'Sign up first, then you can turn on two-step authentication.');
 			const setup = await startTwoFactorSetup(user.id, user.email ?? user.displayName);
-			if (!setup) return reply(false, 'Two-step sign-in is already on.');
+			if (!setup) return reply(false, 'Two-step authentication is already on.');
 			return json({ ok: true, message: '', ...setup });
 		}
 
@@ -201,11 +201,11 @@ export const POST = async (event) => {
 				return reply(false, "That code didn't work. Check the time on your phone and try a fresh one.");
 			}
 			await audit(event, { action: 'two_step_on' });
-			return json({ ok: true, message: 'Two-step sign-in is on.', recoveryCodes });
+			return json({ ok: true, message: 'Two-step authentication is on.', recoveryCodes });
 		}
 
 		case 'recoveryCodes': {
-			if (!user.twoFactor) return reply(false, 'Two-step sign-in is off.');
+			if (!user.twoFactor) return reply(false, 'Two-step authentication is off.');
 			if (twoStepByUser.blocked(user.id)) return reply(false, 'Too many attempts. Wait a few minutes and try again.', 429);
 			if (!(await verifySecondFactor(user.id, body.code))) {
 				twoStepByUser.fail(user.id);
@@ -217,7 +217,7 @@ export const POST = async (event) => {
 		}
 
 		case 'twoFactorDisable': {
-			if (!user.twoFactor) return reply(true, 'Two-step sign-in is already off.');
+			if (!user.twoFactor) return reply(true, 'Two-step authentication is already off.');
 			if (twoStepByUser.blocked(user.id)) return reply(false, 'Too many attempts. Wait a few minutes and try again.', 429);
 			if (!(await verifySecondFactor(user.id, body.code))) {
 				twoStepByUser.fail(user.id);
@@ -225,7 +225,7 @@ export const POST = async (event) => {
 			}
 			await disableTwoFactor(user.id);
 			await audit(event, { action: 'two_step_off' });
-			return reply(true, 'Two-step sign-in is off.');
+			return reply(true, 'Two-step authentication is off.');
 		}
 
 		case 'deleteAccount': {

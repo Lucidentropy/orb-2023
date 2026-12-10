@@ -96,7 +96,7 @@ export const actions = {
 		if (problem) return problem;
 		await disableTwoFactor(event.params.id);
 		await audit(event, { action: 'admin_two_step_reset', target: await who(event.params.id) });
-		return { done: 'Two-step sign-in is off. They can set it up again from their account.' };
+		return { done: 'Two-step authentication is off. They can set it up again from their account.' };
 	},
 
 	revokeSession: async (event) => {

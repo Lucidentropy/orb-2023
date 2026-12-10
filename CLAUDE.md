@@ -40,6 +40,7 @@ Casual, friendly, a bit of humor. Ethos: be a nice person, no politics, all skil
 - **Keep diffs small.** Do what was asked. Ask before adding a dependency, refactoring nearby code or adding extra features. The one standing exception is older Svelte syntax (below).
 - **Update older Svelte syntax.** When editing a file that has it (`export let`, `$:`, `on:click`, `<slot />` and the like), convert that file to current Svelte 5 syntax.
 - **Formatting:** follow `.prettierrc` (tabs, single quotes, no trailing commas, width 100). Many older files use 4 spaces: keep their style when editing them, and don't reformat unless asked. Don't run `npm run format`, which rewrites the whole project.
+- **Audits:** when asked to audit or review changes, also write the results to a new numbered file in `audits/` (`001-topic.md`, `002-topic.md`, …), using `audits/001-login-and-account-popup.md` as the template: scope and checks run, what was found and fixed, what was left and why, mistakes to avoid, and inconsistencies. Read the earlier audits' "Mistakes to avoid" before starting work that they cover.
 
 ## Git
 

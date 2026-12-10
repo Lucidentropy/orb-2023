@@ -17,7 +17,7 @@ export const GET = async (event) => {
 
 	const next = safeRedirectPath(cookies.get('steam_login_redirect'));
 	cookies.delete('steam_login_redirect', { path: '/' });
-	const failTo = locals.user ? accountUrl(next, 'connections', 'steam_failed') : '/login?error=steam_failed';
+	const failTo = locals.user ? accountUrl(next, 'account', 'steam_failed') : '/login?error=steam_failed';
 
 	let steamId: string | null = null;
 	try {
@@ -34,11 +34,11 @@ export const GET = async (event) => {
 	// Signed in already: this links Steam to the current account.
 	if (locals.user) {
 		if (ownerId && ownerId !== locals.user.id)
-			redirect(303, accountUrl(next, 'connections', 'steam_linked_elsewhere'));
+			redirect(303, accountUrl(next, 'account', 'steam_linked_elsewhere'));
 		await linkProvider(locals.user.id, 'steam', steamId, steamName);
 		if (!ownerId) await audit(event, { action: 'provider_linked', details: { provider: 'steam', username: steamName } });
 		if (locals.user.anonymous) await upgradeGuestUser(locals.user.id, { displayName: await availableDisplayName(name) });
-		redirect(303, accountUrl(next, 'connections', 'steam_linked'));
+		redirect(303, accountUrl(next, 'account', 'steam_linked'));
 	}
 
 	let userId = ownerId;

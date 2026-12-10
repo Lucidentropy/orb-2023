@@ -26,7 +26,7 @@ export const GET = async (event) => {
 
 	const code = url.searchParams.get('code');
 	const state = url.searchParams.get('state');
-	const failTo = locals.user ? accountUrl(next, 'connections', 'discord_failed') : '/login?error=discord_failed';
+	const failTo = locals.user ? accountUrl(next, 'account', 'discord_failed') : '/login?error=discord_failed';
 	if (!code || !state || !expectedState || !verifier || state !== expectedState) redirect(303, failTo);
 
 	let profile;
@@ -43,7 +43,7 @@ export const GET = async (event) => {
 	// Signed in already: this is linking Discord to the current account.
 	if (locals.user) {
 		if (ownerId && ownerId !== locals.user.id)
-			redirect(303, accountUrl(next, 'connections', 'discord_linked_elsewhere'));
+			redirect(303, accountUrl(next, 'account', 'discord_linked_elsewhere'));
 		if (!ownerId) {
 			// Each account links one Discord account; a different one replaces it.
 			await dropDiscordLink(locals.user.id);
@@ -59,7 +59,7 @@ export const GET = async (event) => {
 				});
 			}
 		}
-		redirect(303, accountUrl(next, 'connections', 'discord_linked'));
+		redirect(303, accountUrl(next, 'account', 'discord_linked'));
 	}
 
 	let userId = ownerId;

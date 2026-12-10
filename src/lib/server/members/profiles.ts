@@ -2,7 +2,7 @@ import { profileGameIds } from '$lib/data/members/games';
 import { sql } from '$lib/server/db';
 import { getLatestRoster } from '$lib/server/wow/roster';
 import { characterSlug } from '$lib/wow/characters';
-import type { User } from '$lib/types/auth';
+import { roleAtLeast, type User } from '$lib/types/auth';
 import type {
 	MemberCharacter,
 	MemberProfile,
@@ -24,12 +24,16 @@ export function handleFor(displayName: string): string {
 // Matches handleFor in SQL, so a handle can be looked up without storing it.
 const HANDLE_SQL = sql`trim(both '-' from regexp_replace(lower(u.display_name), '[^[:alnum:]]+', '-', 'g'))`;
 
-/** Whether `viewer` may see profiles with this visibility. */
-function canSee(visibility: ProfileVisibility, viewer: User | null): boolean {
-	return visibility === 'public' || (!!viewer && !viewer.anonymous);
+/** Whether `viewer` may see the profile of `ownerId`, given its visibility. */
+function canSee(visibility: ProfileVisibility, ownerId: string, viewer: User | null): boolean {
+	if (visibility === 'public') return true;
+	if (!viewer || viewer.anonymous) return false;
+	if (visibility === 'members') return true;
+	return viewer.id === ownerId || roleAtLeast(viewer.role, 'admin');
 }
 
 interface SummaryRow {
+	id: string;
 	displayName: string;
 	avatarUrl: string | null;
 	role: MemberSummary['role'];
@@ -50,7 +54,7 @@ function toSummary(row: SummaryRow): MemberSummary {
 }
 
 const SUMMARY_COLUMNS = sql`
-	u.display_name AS "displayName", u.avatar_url AS "avatarUrl", u.role, u.created_at AS "createdAt",
+	u.id, u.display_name AS "displayName", u.avatar_url AS "avatarUrl", u.role, u.created_at AS "createdAt",
 	p.games, p.visibility
 `;
 
@@ -60,7 +64,7 @@ export async function listMembers(viewer: User | null): Promise<MemberSummary[]>
 		SELECT ${SUMMARY_COLUMNS} FROM users u LEFT JOIN profiles p ON p.user_id = u.id
 		WHERE NOT u.anonymous AND u.disabled_at IS NULL ORDER BY u.created_at
 	`;
-	return rows.filter((r) => canSee(r.visibility ?? 'public', viewer)).map(toSummary);
+	return rows.filter((r) => canSee(r.visibility ?? 'public', r.id, viewer)).map(toSummary);
 }
 
 /** Keys (`realm/slug`) of the guild roster's characters, which have pages on /wow. */
@@ -79,14 +83,14 @@ async function guildCharacterKeys(): Promise<Set<string>> {
 
 /** A profile by handle, or null when there's none or the viewer can't see it. */
 export async function getMemberProfile(handle: string, viewer: User | null): Promise<MemberProfile | null> {
-	const [row] = await sql<(SummaryRow & { id: string; tribesName: string | null; gtaCrew: string | null; battleTag: string | null })[]>`
-		SELECT u.id, ${SUMMARY_COLUMNS}, p.tribes_name AS "tribesName", p.gta_crew AS "gtaCrew",
+	const [row] = await sql<(SummaryRow & { tribesName: string | null; gtaCrew: string | null; battleTag: string | null })[]>`
+		SELECT ${SUMMARY_COLUMNS}, p.tribes_name AS "tribesName", p.gta_crew AS "gtaCrew",
 			(SELECT o.username FROM oauth_accounts o WHERE o.user_id = u.id AND o.provider = 'battlenet') AS "battleTag"
 		FROM users u LEFT JOIN profiles p ON p.user_id = u.id
 		WHERE NOT u.anonymous AND u.disabled_at IS NULL AND ${HANDLE_SQL} = ${handle}
 		ORDER BY u.created_at LIMIT 1
 	`;
-	if (!row || !canSee(row.visibility ?? 'public', viewer)) return null;
+	if (!row || !canSee(row.visibility ?? 'public', row.id, viewer)) return null;
 
 	const [characters, guildKeys] = await Promise.all([
 		sql<Omit<MemberCharacter, 'inGuild'>[]>`
@@ -127,7 +131,7 @@ export async function saveProfileSettings(userId: string, input: Record<string, 
 	const games = Array.isArray(input.games)
 		? [...new Set(input.games.filter((g): g is string => typeof g === 'string' && profileGameIds.has(g)))]
 		: [];
-	const visibility: ProfileVisibility = input.visibility === 'members' ? 'members' : 'public';
+	const visibility: ProfileVisibility = input.visibility === 'members' || input.visibility === 'private' ? input.visibility : 'public';
 	const tribesName = cleanText(input.tribesName);
 	const gtaCrew = cleanText(input.gtaCrew);
 	await sql`

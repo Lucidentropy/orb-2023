@@ -30,11 +30,11 @@
 				<li><span class="text-white">Discord.</span> If you sign in with Discord, the site keeps your Discord ID, username and avatar, and your email if Discord shares a confirmed one.</li>
 				<li><span class="text-white">Profile.</span> The games you list, your Tribes name, GTA Online crew and who can see your profile.</li>
 				<li><span class="text-white">Battle.net.</span> If you sign in with it or link it, the site keeps your Battle.net ID and BattleTag and a list of your WoW characters (name, realm, level, race, class and faction), shown on your profile.</li>
-				<li><span class="text-white">Two-step sign-in.</span> If you turn it on, the key your authenticator app uses and hashed copies of your recovery codes.</li>
+				<li><span class="text-white">Two-step authentication.</span> If you turn it on, the key your authenticator app uses and hashed copies of your recovery codes.</li>
 				<li><span class="text-white">Signed-in devices.</span> For each session: when it started, when it was last used, the IP address and the browser's user agent. You can see and sign out of these from your account.</li>
 				<li>
 					<span class="text-white">Account activity.</span> Sign-ins, failed sign-in attempts and changes to your account
-					(password, two-step sign-in, linked accounts, and anything an admin changes) are logged with the time and IP address,
+					(password, two-step authentication, linked accounts, and anything an admin changes) are logged with the time and IP address,
 					so admins can spot misuse. A failed attempt with an email that has no account keeps that email. Entries are deleted
 					after a year.
 				</li>
@@ -83,7 +83,7 @@
 		<section>
 			<h2>Deleting your account</h2>
 			<p>
-				Open your account, go to Security and choose Delete my account. Your account, sign-ins and devices are removed
+				Open your account and choose Delete account at the bottom. Your account, sign-ins and devices are removed
 				straight away. Questions go to an admin in the <a href={DISCORD_INVITE} onclick={openDiscordModal}>Discord</a>.
 			</p>
 		</section>

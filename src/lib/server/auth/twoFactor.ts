@@ -100,11 +100,16 @@ export async function startTwoFactorSetup(
 
 	const label = encodeURIComponent(`${ISSUER}:${accountName}`);
 	const uri = `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(ISSUER)}&digits=${DIGITS}&period=${STEP_SECONDS}`;
-	const svg = await QRCode.toString(uri, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+	const svg = await QRCode.toString(uri, {
+		type: 'svg',
+		margin: 2,
+		errorCorrectionLevel: 'M',
+		color: { dark: '#06182cff', light: '#d6efffff' }
+	});
 	return { secret, qr: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` };
 }
 
-/** Turns two-step sign-in on once the first code checks out, returning fresh recovery codes. */
+/** Turns two-step authentication on once the first code checks out, returning fresh recovery codes. */
 export async function confirmTwoFactorSetup(userId: string, code: unknown): Promise<string[] | null> {
 	const [row] = await sql<{ secret: string | null }[]>`
 		SELECT totp_secret AS secret FROM users WHERE id = ${userId} AND totp_enabled_at IS NULL

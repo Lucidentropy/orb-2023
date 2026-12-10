@@ -18,7 +18,7 @@ interface Challenge {
 	method?: SignInMethod;
 }
 
-/** Signs the user in, or first sends them to the code page when two-step sign-in is on. Always redirects. */
+/** Signs the user in, or first sends them to the code page when two-step authentication is on. Always redirects. */
 export async function completeSignIn(
 	event: Pick<RequestEvent, 'cookies' | 'getClientAddress' | 'request' | 'locals'>,
 	userId: string,
