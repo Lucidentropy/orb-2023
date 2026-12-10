@@ -12,6 +12,7 @@
 	import { themes } from '$lib/data/themes/themes';
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import { history, user } from 'svelte-awesome/icons';
+	import Modal from '$lib/components/Modal.svelte';
 
 	type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -239,19 +240,14 @@
 		</div>
 	{/if}
 
-	{#if modalOpen}
-		<div class="fixed inset-0 z-40 flex items-center justify-center p-4">
-			<div class="overlay" role="presentation" onclick={() => (modalOpen = false)}></div>
-			<div class="orb-card relative z-10 w-full max-w-md">
-				<h3 class="mb-1 text-xl">Modal title</h3>
-				<p class="body-secondary mb-6">A standard dialog for forms, confirmations or details.</p>
-				<div class="flex justify-end gap-3">
-					<button class="btn-secondary" onclick={() => (modalOpen = false)}>Cancel</button>
-					<button class="btn-primary" onclick={() => (modalOpen = false)}>Confirm</button>
-				</div>
-			</div>
+	<Modal open={modalOpen} onclose={() => (modalOpen = false)} labelledby="styleguide-modal-title">
+		<h3 id="styleguide-modal-title" class="mb-1 text-xl">Modal title</h3>
+		<p class="body-secondary mb-6">A standard dialog for forms, confirmations or details.</p>
+		<div class="flex justify-end gap-3">
+			<button class="btn-secondary" onclick={() => (modalOpen = false)}>Cancel</button>
+			<button class="btn-primary" onclick={() => (modalOpen = false)}>Confirm</button>
 		</div>
-	{/if}
+	</Modal>
 
 	{#if confirmOpen}
 		<div class="fixed inset-0 z-40 flex items-center justify-center p-4">
@@ -682,6 +678,7 @@
 					{/each}
 				</div>
 				<p class="subsection-label">Dialogs</p>
+				<p class="body-secondary">Site-wide modals use <code>Modal</code> (<code>$lib/components/Modal.svelte</code>): pass <code>open</code>, <code>onclose</code> and the heading's id as <code>labelledby</code>. It brings the overlay, close button, Escape key and the pop-in and fold-out animation. Width defaults to <code>max-w-md</code>; pass <code>class</code> to change it.</p>
 				<div class="flex flex-wrap gap-3">
 					<button class="btn-primary" onclick={() => (modalOpen = true)}>Open modal</button>
 					<button class="btn-danger" onclick={() => (confirmOpen = true)}>Destructive confirm</button>

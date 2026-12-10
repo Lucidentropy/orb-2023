@@ -116,7 +116,9 @@
 		{/each}
 	</nav>
 
-	{@render children()}
+	<div class="flex flex-col" data-page-slot="/gta">
+		{@render children()}
+	</div>
 </Container>
 
 <style>

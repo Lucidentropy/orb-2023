@@ -30,5 +30,7 @@
 		{/each}
 	</nav>
 
-	{@render children()}
+	<div class="flex flex-col" data-page-slot="/admin/dashboard">
+		{@render children()}
+	</div>
 </Container>

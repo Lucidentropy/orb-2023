@@ -657,6 +657,79 @@
         @apply absolute inset-0 bg-black/70 backdrop-blur-sm;
     }
 
+    /* Modal pop-in, used by $lib/components/Modal.svelte */
+    .modal-panel::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(
+            105deg,
+            transparent 35%,
+            color-mix(in srgb, var(--orb-highlight) 22%, transparent) 50%,
+            transparent 65%
+        );
+        background-size: 250% 100%;
+        background-repeat: no-repeat;
+        animation: modal-sheen 0.5s 0.2s ease-out both;
+    }
+
+    .modal-panel > * {
+        animation: modal-rise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        animation-delay: calc(0.14s + var(--rise, 0) * 0.035s);
+    }
+
+    .modal-panel > :nth-child(2) { --rise: 1; }
+    .modal-panel > :nth-child(3) { --rise: 2; }
+    .modal-panel > :nth-child(4) { --rise: 3; }
+    .modal-panel > :nth-child(5) { --rise: 4; }
+    .modal-panel > :nth-child(n + 6) { --rise: 5; }
+
+    @keyframes modal-sheen {
+        from {
+            background-position: 120% 0;
+            opacity: 1;
+        }
+        to {
+            background-position: -20% 0;
+            opacity: 0;
+        }
+    }
+
+    @keyframes modal-rise {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .modal-panel::after,
+        .modal-panel > * {
+            animation: none;
+        }
+    }
+
+    /* Page transitions: $lib/pageTransition.ts animates the old and new page; everything else swaps at once */
+    ::view-transition-old(root) {
+        animation: none;
+        opacity: 0;
+    }
+
+    ::view-transition-new(root),
+    ::view-transition-group(page),
+    ::view-transition-old(page),
+    ::view-transition-new(page) {
+        animation: none;
+        mix-blend-mode: normal;
+    }
+
+    .page-swapping *,
+    .page-swapping *::before,
+    .page-swapping *::after {
+        transition: none !important;
+    }
+
     /* Badges */
     .badge-primary {
         @apply badge border-border-default text-orb-highlight;

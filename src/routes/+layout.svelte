@@ -2,9 +2,10 @@
 	// src/routes/+layout.svelte
 	import '$lib/themes/ThemeSelector.css';
 	import { page } from '$app/state';
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, onNavigate } from '$app/navigation';
 	import { hasPageMeta } from '$lib/components/PageMeta.svelte';
 	import { SITE_TITLE } from '$lib/site';
+	import { pageTransition } from '$lib/pageTransition';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 	import DiscordModal from '$lib/components/DiscordModal.svelte';
@@ -21,6 +22,8 @@
 	afterNavigate(() => {
 		if (!hasPageMeta()) document.title = SITE_TITLE;
 	});
+
+	onNavigate(pageTransition);
 </script>
 
 <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -46,7 +49,7 @@
     {#if !page.data?.hideChrome}
         <Header />
     {/if}
-    <div class="flex-1">
+    <div class="flex-1" data-page-slot="">
         <svelte:boundary>
             {@render children()}
             {#snippet failed(error: unknown)}

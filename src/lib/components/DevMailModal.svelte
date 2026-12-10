@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { fade, scale } from 'svelte/transition';
+	import { fade } from 'svelte/transition';
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import type { DevMail } from '$lib/types/auth';
+	import Modal from './Modal.svelte';
 
 	const SEEN_KEY = 'orb-dev-mail-seen';
 
@@ -12,6 +13,10 @@
 
 	const mails = $derived((page.data.devMail ?? []) as DevMail[]);
 	const open = $derived(mails.find((m) => m.id === openId) ?? null);
+
+	// Keeps the last email on screen while the dialog plays its closing animation.
+	let lastOpen: DevMail | null = null;
+	const shown = $derived(open ? (lastOpen = open) : lastOpen);
 
 	// A newly sent message pops open on its own, the way it would land in an inbox.
 	$effect(() => {
@@ -30,10 +35,7 @@
 	}
 
 	function onKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			openId = null;
-			listOpen = false;
-		}
+		if (event.key === 'Escape') listOpen = false;
 	}
 </script>
 
@@ -69,34 +71,23 @@
 	</div>
 {/if}
 
-{#if open}
-	<div class="fixed inset-0 z-50 flex items-center justify-center p-4" transition:fade={{ duration: 150 }}>
-		<div class="overlay" role="presentation" onclick={close}></div>
-		<div
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="dev-mail-subject"
-			class="orb-card relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto"
-			transition:scale={{ start: 0.96, duration: 150 }}
-		>
-			<button type="button" class="btn-link absolute top-3 right-3 text-orb-muted hover:text-white" aria-label="Close" onclick={close}>✕</button>
+<Modal open={!!open} onclose={close} labelledby="dev-mail-subject" class="max-w-lg">
+	{#if shown}
+		<div class="section-label">Email not sent · dev outbox</div>
+		<dl class="mb-4 grid grid-cols-[4rem_1fr] gap-y-1 text-sm">
+			<dt class="text-orb-subtle">To</dt>
+			<dd class="text-orb-highlight">{shown.to}</dd>
+			<dt class="text-orb-subtle">Subject</dt>
+			<dd id="dev-mail-subject" class="text-white">{shown.subject}</dd>
+		</dl>
 
-			<div class="section-label">Email not sent · dev outbox</div>
-			<dl class="mb-4 grid grid-cols-[4rem_1fr] gap-y-1 text-sm">
-				<dt class="text-orb-subtle">To</dt>
-				<dd class="text-orb-highlight">{open.to}</dd>
-				<dt class="text-orb-subtle">Subject</dt>
-				<dd id="dev-mail-subject" class="text-white">{open.subject}</dd>
-			</dl>
+		{#each shown.text.match(/https?:\/\/\S+/g) ?? [] as link (link)}
+			<a href={link} onclick={close} class="btn btn-primary mb-4 block w-full truncate text-center no-underline">
+				Open the link in this email
+			</a>
+		{/each}
 
-			{#each open.text.match(/https?:\/\/\S+/g) ?? [] as link (link)}
-				<a href={link} onclick={close} class="btn btn-primary mb-4 block w-full truncate text-center no-underline">
-					Open the link in this email
-				</a>
-			{/each}
-
-			<!-- Rendered in a sandboxed frame so the email's own styles stay out of the site. -->
-			<iframe title="Email body" srcdoc={`<base target="_top">${open.html}`} sandbox="allow-popups allow-top-navigation-by-user-activation" class="h-80 w-full rounded bg-white"></iframe>
-		</div>
-	</div>
-{/if}
+		<!-- Rendered in a sandboxed frame so the email's own styles stay out of the site. -->
+		<iframe title="Email body" srcdoc={`<base target="_top">${shown.html}`} sandbox="allow-popups allow-top-navigation-by-user-activation" class="h-80 w-full rounded bg-white"></iframe>
+	{/if}
+</Modal>
