@@ -29,5 +29,8 @@ vite.config.ts.timestamp-*
 # DB-IP country database (download, not committed)
 /data/geoip
 
+# Old phpBB export and its tools (kept outside the repo)
+/data/forums
+
 # npm logs
 npm-debug.log*
