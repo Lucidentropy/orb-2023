@@ -32,6 +32,7 @@ export const navItems: NavItem[] = [
 		subItems: [
 			{ text: 'Dashboard', url: '/admin/dashboard' },
 			{ text: 'Style Guide', url: '/styleguide' },
+			{ text: 'Legacy Forums', url: '/forums', publicPage: true },
 			{ text: 'Misc', url: '/misc' }
 		]
 	}

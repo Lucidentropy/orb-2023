@@ -35,7 +35,7 @@ export const init: ServerInit = async () => {
 export const handle: Handle = async ({ event, resolve }) => {
     // Old PHP-era links: /about.php -> /about, /index.php -> /, query string kept.
     const { pathname, search } = event.url;
-    if (pathname.endsWith('.php')) {
+    if (pathname.endsWith('.php') && !/^\/forums(?:\/|$)/.test(pathname)) {
         const base = pathname.slice(0, -4).replace(/\/index$/, '') || '/';
         redirect(301, base + search);
     }

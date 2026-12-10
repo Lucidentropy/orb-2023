@@ -47,7 +47,10 @@ export function buildSiteMap(): SiteMapRoute[] {
 	};
 
 	const navEntries = navItems.flatMap((item) =>
-		[item, ...(item.subItems ?? [])].map((entry) => ({ url: entry.url, devOnly: !!item.devOnly }))
+		[item, ...(item.subItems ?? [])].map((entry) => ({
+			url: entry.url,
+			devOnly: !!item.devOnly && !entry.publicPage
+		}))
 	);
 
 	const routes = [...dirs.entries()].map(([dir, files]): SiteMapRoute => {

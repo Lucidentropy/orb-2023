@@ -17,6 +17,7 @@ const ADMIN_PATHS = [
 	...navItems
 		.filter((item) => item.devOnly)
 		.flatMap((item) => item.subItems ?? [])
+		.filter((item) => !item.publicPage)
 		.flatMap((item) => (item.url ? [item.url, `/api${item.url}`] : []))
 ];
 
