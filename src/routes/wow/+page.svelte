@@ -29,7 +29,7 @@ import { onMount } from 'svelte';
 import { pushState, replaceState } from '$app/navigation';
 import { blur } from 'svelte/transition';
 
-import type { WowActivityItem, WowEnrichedMember, WowApiResponse, WowNeighborhoodPlot, WowCharacterTab as CharacterTab } from '$lib/types/wow';
+import type { WowActivityItem, WowEnrichedMember, WowApiResponse, WowNeighborhoodPlot, WowTaleboundResponse, WowCharacterTab as CharacterTab } from '$lib/types/wow';
 
 import Container from '$lib/ThemeHandler.svelte';
 import { isAdmin } from '$lib/admin';
@@ -41,6 +41,7 @@ import Cache from './panels/Cache.svelte';
 import Activity from './panels/Activity.svelte';
 import Neighborhood from './panels/Neighborhood.svelte';
 import GuildStats from './panels/GuildStats.svelte';
+import Talebound from './panels/Talebound.svelte';
 import GuildHeader from './panels/GuildHeader.svelte';
 import Character from './character/Character.svelte';
 
@@ -48,11 +49,12 @@ import type { PageData } from './$types';
 
 let { data: pageData }: { data: PageData } = $props();
 
-type PanelView = 'roster' | 'forever' | 'character' | 'cache' | 'neighborhood' | 'guildstats';
+type PanelView = 'roster' | 'forever' | 'talebound' | 'character' | 'cache' | 'neighborhood' | 'guildstats';
 
 const PANELS: { id: PanelView; name: string; url: string }[] = [
 	{ id: 'roster',       name: 'Roster',      url: '/wow' },
 	{ id: 'forever',      name: 'WoW: Forever', url: '/wow/forever' },
+	{ id: 'talebound',    name: 'Talebound',    url: '/wow/talebound' },
 	{ id: 'neighborhood', name: 'Neighborhood', url: '/wow/neighborhood' },
 	{ id: 'guildstats',   name: 'Guild Stats',  url: '/wow/guildstats' },
 	// { id: 'cache',        name: 'Cache',        url: '/wow/cache' },
@@ -70,6 +72,10 @@ let selectedMember = $state<WowEnrichedMember | null>(null);
 let foreverData = $state<WowApiResponse | null>(null);
 let foreverError = $state('');
 let foreverRequest: Promise<void> | null = null;
+
+let taleboundData = $state<WowTaleboundResponse | null>(null);
+let taleboundLoading = $state(false);
+let taleboundError = $state('');
 
 let neighborhoodData = $state<{ plots: WowNeighborhoodPlot[] } | null>(null);
 let neighborhoodLoading = $state(false);
@@ -112,6 +118,7 @@ function canonicalPath(): string | null {
 		const panelMap: Record<string, string> = {
 			roster: '/wow',
 			forever: '/wow/forever',
+			talebound: '/wow/talebound',
 			neighborhood: '/wow/neighborhood',
 			guildstats: '/wow/guildstats',
 			cache: '/wow/cache',
@@ -216,6 +223,22 @@ async function openPanel(view: PanelView, push = true) {
 		await loadForever();
 	}
 
+	if (view === 'talebound') {
+		if (taleboundData || taleboundLoading) return;
+		taleboundLoading = true;
+		taleboundError = '';
+		try {
+			const response = await fetch('/api/wow/talebound');
+			const data = await response.json();
+			if (!response.ok || data?.error) throw new Error(data?.message || 'Failed to load Talebound progress');
+			taleboundData = data;
+		} catch (err: unknown) {
+			taleboundError = err instanceof Error ? err.message : 'Unknown error';
+		} finally {
+			taleboundLoading = false;
+		}
+	}
+
 	if (view === 'neighborhood') {
 		if (neighborhoodData || neighborhoodLoading) return;
 		neighborhoodLoading = true;
@@ -237,6 +260,7 @@ async function restoreFromUrl(data: WowApiResponse) {
 
 	if (path === '/wow' || path === '/wow/') { openPanel('roster', false); return; }
 	if (path.startsWith('/wow/forever')) { openPanel('forever', false); return; }
+	if (path.startsWith('/wow/talebound')) { openPanel('talebound', false); return; }
 	if (path.startsWith('/wow/neighborhood')) { openPanel('neighborhood', false); return; }
 	if (path.startsWith('/wow/guildstats')) { panelView = 'guildstats'; return; }
 	if (path.startsWith('/wow/cache')) { panelView = 'cache'; return; }
@@ -321,7 +345,9 @@ function selectMember(member: WowEnrichedMember, tab: CharacterTab = 'gear', pus
 	showCharacterUrl(tab, push);
 }
 
-const showNews = $derived(panelView === 'roster' || panelView === 'forever');
+const showNews = $derived(
+	panelView === 'roster' || panelView === 'forever' || panelView === 'talebound'
+);
 
 const selectedEdition = $derived(editionForRealm(selectedMember?.character?.realm?.slug).id);
 
@@ -470,6 +496,13 @@ async function refreshAll() {
 										</p>
 									</div>
 								{/if}
+
+							{:else if panelView === 'talebound'}
+								<Talebound
+									data={taleboundData}
+									loading={taleboundLoading}
+									error={taleboundError}
+								/>
 
 							{:else if panelView === 'character'}
 								<Character

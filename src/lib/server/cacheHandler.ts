@@ -95,6 +95,23 @@ export async function wowCacheFetch<T extends object>(
     }
 }
 
+/**
+ * When the newest entry whose key starts with prefix (and ends with the suffix part, if given)
+ * was written, in ms since the epoch; 0 if there is none.
+ */
+export async function wowCacheLastWrite(prefix: string[], suffix?: string): Promise<number> {
+    const end = suffix ? `:${suffix.toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-')}` : '';
+    const pattern = likePrefix(wowKey(prefix)) + end.replace(/[\\%_]/g, '\\$&');
+    try {
+        const [row] = await sql<{ newest: Date | null }[]>`
+            SELECT max(fetched_at) AS newest FROM wow_cache WHERE key LIKE ${pattern}
+        `;
+        return row?.newest?.getTime() ?? 0;
+    } catch {
+        return 0;
+    }
+}
+
 /** Age and size of several entries; null for the ones not cached. */
 export async function wowCacheInfo(keys: string[][]) {
     const wanted = keys.map(wowKey);

@@ -583,3 +583,23 @@ export interface WowTalentData {
     /** The hero tree's first talent, which sums up what the tree does. */
     heroKeystone?: { name: string; description: string } | null;
 }
+
+/** Highest Talebound difficulty a boss was beaten on: 0 none, 1 Normal, 2 Veteran, 3 Heroic. */
+export type WowTaleboundDifficulty = 0 | 1 | 2 | 3;
+
+export interface WowTaleboundMember {
+    id: number;
+    name: string;
+    realm: string;
+    avatarUrl: string | null;
+    ducats: number;
+    earned: number;
+    /** One entry per boss, in the order of `WowTaleboundResponse.bosses`. */
+    bosses: WowTaleboundDifficulty[];
+}
+
+export interface WowTaleboundResponse {
+    bosses: string[];
+    ducatGoal: number;
+    members: WowTaleboundMember[];
+}
