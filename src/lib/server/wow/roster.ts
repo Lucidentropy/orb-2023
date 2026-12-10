@@ -121,16 +121,12 @@ async function enrichRosterMembers(
 ) {
     const { features, inactiveRanks, minActiveLevel, realmSlug } = WOW_EDITIONS[edition];
 
-    const activeMembers = allMembers.filter(
-        (m) => (m.character?.level ?? 0) >= minActiveLevel && !inactiveRanks.includes(m.rank)
-    );
-
-    const enriched = new Map<number | undefined, WowEnrichedMember>(
-        activeMembers.map((m) => [
-            m.character?.id,
+    const enriched = new Map<WowRosterMember, WowEnrichedMember>(
+        allMembers.map((m) => [
+            m,
             {
                 ...m,
-                active: true,
+                active: (m.character?.level ?? 0) >= minActiveLevel && !inactiveRanks.includes(m.rank),
                 details: null,
                 achievementPoints: null,
                 avatarUrl: null,
@@ -145,7 +141,7 @@ async function enrichRosterMembers(
     );
 
     function characterFetcher(member: WowRosterMember) {
-        const name = member.character.slug ?? member.character.name.toLowerCase();
+        const name = member.character.slug ?? characterSlug(member.character.name);
         const realm = member.character.realm?.slug ?? realmSlug;
         const base = charBaseUrl(realm, name);
         const ns = profileNs(realm);
@@ -160,8 +156,34 @@ async function enrichRosterMembers(
     }
 
     await batchedMap(
-        activeMembers,
+        allMembers,
         async (member) => {
+            const entry = enriched.get(member)!;
+            if (!entry.active) {
+                // Fetch only profile data for inactive characters with missing stats.
+                const { character } = entry;
+                if (
+                    !character.active_spec?.name ||
+                    !character.playable_race ||
+                    !character.playable_class
+                ) {
+                    const realm = character.realm?.slug ?? realmSlug;
+                    const name = character.slug ?? characterSlug(character.name);
+                    const profile = await fetchProfile(realm, name, accessToken).catch(() => null);
+                    if (profile) {
+                        entry.character = {
+                            ...character,
+                            active_spec: character.active_spec?.name
+                                ? character.active_spec
+                                : profile.active_spec,
+                            playable_race: character.playable_race ?? profile.playable_race,
+                            playable_class: character.playable_class ?? profile.playable_class
+                        };
+                    }
+                }
+                return;
+            }
+
             const { realm, name, section } = characterFetcher(member);
             const collection = (id: string) =>
                 section<WowCollectionResponse>(id, TTL.collections, `collections/${id}`);
@@ -177,7 +199,7 @@ async function enrichRosterMembers(
                     : null
             ]);
 
-            Object.assign(enriched.get(member.character?.id)!, {
+            Object.assign(entry, {
                 pets: pets?.pets?.length ?? null,
                 toys: toys?.toys?.length ?? null,
                 decor: decor?.decor_collected?.length ?? null,
@@ -193,9 +215,10 @@ async function enrichRosterMembers(
     );
 
     // Mount lists are large, so retail only fetches them for likely mains.
+    const activeMembers = allMembers.filter((member) => enriched.get(member)!.active);
     let mountMembers = activeMembers;
     if (features.altDetection) {
-        const processed = [...enriched.values()];
+        const processed = activeMembers.map((member) => enriched.get(member)!);
         const ids = new Set([...detectCollectionCandidates(processed), ...detectMains(processed)]);
         mountMembers = activeMembers.filter((m) => ids.has(m.character?.id ?? 0));
     }
@@ -208,17 +231,14 @@ async function enrichRosterMembers(
                 TTL.collections,
                 'collections/mounts'
             );
-            enriched.get(member.character?.id)!.mounts = mounts?.mounts?.length ?? null;
+            enriched.get(member)!.mounts = mounts?.mounts?.length ?? null;
         },
         CHARACTER_BATCH_SIZE
     );
 
     return {
-        eligible: enriched.size,
-        members: allMembers.map(
-            (m) =>
-                enriched.get(m.character?.id) ?? ({ ...m, active: false } as WowEnrichedMember)
-        )
+        eligible: activeMembers.length,
+        members: [...enriched.values()]
     };
 }
 
