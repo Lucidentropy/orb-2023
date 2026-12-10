@@ -20,6 +20,14 @@ import {
 	renewLease,
 	thisCopy
 } from '$lib/server/orbot/lease';
+import {
+	activityMessage,
+	activityReaction,
+	activityVoice,
+	flushActivity,
+	reactionCounts,
+	trackActivity
+} from '$lib/server/orbot/activity';
 import type { OrbotContext } from '$lib/server/orbot/context';
 import { reactivateReaction, syncReactivate } from '$lib/server/orbot/reactivate';
 import { roomDeleted, roomsVoiceUpdate, syncRooms } from '$lib/server/orbot/rooms';
@@ -410,6 +418,9 @@ function wire(client: Client, generation: number) {
 			voiceSince.delete(before.channelId);
 		if (after.channelId && !voiceSince.has(after.channelId))
 			voiceSince.set(after.channelId, Date.now());
+		for (const state of [before, after])
+			if (state.channelId)
+				activityVoice(state.id, state.channelId, state.guild, !!state.member?.user.bot);
 		void roomsVoiceUpdate(before, after, context(after.guild));
 	});
 	client.on(Events.ChannelDelete, (channel) => {
@@ -446,9 +457,14 @@ function wire(client: Client, generation: number) {
 		else if (packet.t === 'VOICE_STATE_UPDATE') users([data.member]).forEach(readNameStyle);
 		else if (packet.t === 'CHANNEL_CREATE' || packet.t === 'CHANNEL_UPDATE') readHangout(data);
 		else if (packet.t === 'CHANNEL_DELETE') hangouts.delete(String(data.id));
-		else if (packet.t === 'MESSAGE_REACTION_ADD') {
-			const guild = client.guilds.cache.get(orbotGuildId());
-			if (guild) void reactivateReaction(data, context(guild));
+		else if (packet.t === 'MESSAGE_CREATE') activityMessage(data);
+		else if (packet.t.startsWith('MESSAGE_REACTION_')) {
+			void reactionCounts(packet.t, data);
+			if (packet.t === 'MESSAGE_REACTION_ADD') {
+				activityReaction(data);
+				const guild = client.guilds.cache.get(orbotGuildId());
+				if (guild) void reactivateReaction(data, context(guild));
+			}
 		} else if (packet.t === 'VOICE_CHANNEL_START_TIME_UPDATE') {
 			const start = data.voice_start_time;
 			if (typeof start === 'number') voiceSince.set(String(data.id), start * 1000);
@@ -470,7 +486,8 @@ async function connect(secret: string, privileged: boolean) {
 	const intents = [
 		GatewayIntentBits.Guilds,
 		GatewayIntentBits.GuildVoiceStates,
-		GatewayIntentBits.GuildMessageReactions
+		GatewayIntentBits.GuildMessageReactions,
+		GatewayIntentBits.GuildMessages
 	];
 	if (privileged) intents.push(GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildPresences);
 
@@ -543,6 +560,7 @@ async function halt(reason: string) {
 	bot.retries = 0;
 	bot.state = 'stopped';
 	bot.startedAt = null;
+	void flushActivity();
 	log('info', reason);
 	await destroyClient(old);
 }
@@ -646,6 +664,16 @@ export function orbotGuild(): Guild | null {
 	if (bot.state !== 'online' && bot.state !== 'reconnecting') return null;
 	return bot.client?.guilds.cache.get(orbotGuildId()) ?? null;
 }
+
+/** A context for work started outside a Discord event, such as an admin action. Null while Orbot is offline. */
+export function orbotContext(): OrbotContext | null {
+	const guild = orbotGuild();
+	if (!guild) return null;
+	const generation = bot.generation;
+	return { guild, live: () => generation === bot.generation, log };
+}
+
+trackActivity(orbotContext);
 
 /** Whether every member is cached, rather than only those Discord sends with the server. */
 export function orbotMembersComplete(): boolean {

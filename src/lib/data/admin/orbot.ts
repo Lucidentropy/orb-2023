@@ -20,4 +20,20 @@ export const ORBOT_TABS = [
 	{ id: 'reactivate', label: 'Reactivate', plugin: true, needsServer: true }
 ] as const;
 
+/** Groups on the Reactivate tab by time since a member was last active, quietest first. Each runs until the next. */
+export const ACTIVITY_GROUPS = [
+	{ label: 'Inactive 1 year+', days: 365 },
+	{ label: 'Inactive 6 months', days: 180 },
+	{ label: 'Inactive 3 months', days: 90 },
+	{ label: 'Inactive 2 months', days: 60 },
+	{ label: 'Inactive 1 month', days: 30 },
+	{ label: 'Active this month', days: 0 }
+] as const;
+
+/** The ACTIVITY_GROUPS index for a member last active this many milliseconds ago. */
+export function activityGroup(idleMs: number): number {
+	const days = idleMs / (24 * 60 * 60 * 1000);
+	return ACTIVITY_GROUPS.findIndex((group) => days >= group.days);
+}
+
 export type OrbotTab = (typeof ORBOT_TABS)[number]['id'];

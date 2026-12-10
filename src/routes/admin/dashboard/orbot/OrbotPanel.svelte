@@ -6,6 +6,9 @@
 	import { page } from '$app/state';
 	import {
 		android,
+		clockO,
+		commentO,
+		smileO,
 		headphones,
 		history,
 		lock,
@@ -18,10 +21,12 @@
 		volumeUp
 	} from 'svelte-awesome/icons';
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
-	import { ORBOT_STATES, ORBOT_TABS, type OrbotTab } from '$lib/data/admin/orbot';
+	import { ACTIVITY_GROUPS, ORBOT_STATES, ORBOT_TABS, type OrbotTab } from '$lib/data/admin/orbot';
 	import { openDiscordModal } from '$lib/stores/discord.svelte';
 	import type {
+		OrbotActivityReport,
 		OrbotCopy,
+		OrbotEmojiUsage,
 		OrbotGuild,
 		OrbotHolder,
 		OrbotMember,
@@ -43,6 +48,8 @@
 			pageSize: number;
 			total: number;
 			members: OrbotMember[];
+			activity: OrbotActivityReport | null;
+			emoji: OrbotEmojiUsage[];
 		};
 		form: { message?: string; done?: string } | null;
 	} = $props();
@@ -78,7 +85,20 @@
 	);
 	const visibleTabs = $derived(ORBOT_TABS.filter((tab) => guild || !('needsServer' in tab)));
 	const assignableRoles = $derived(guild ? guild.roles.filter((role) => role.assignable) : []);
-	const fastPoll = $derived(busy || (recording && data.tab === 'activity'));
+	const activity = $derived(data.activity);
+	const SOURCES = {
+		message: { icon: commentO, label: 'Posted' },
+		reaction: { icon: smileO, label: 'Reacted' },
+		voice: { icon: volumeUp, label: 'In voice' }
+	};
+	const groupCounts = $derived(
+		ACTIVITY_GROUPS.map((_, g) => activity?.members.filter((m) => m.group === g).length ?? 0)
+	);
+	const fastPoll = $derived(
+		busy ||
+			(recording && data.tab === 'activity') ||
+			(data.tab === 'reactivate' && !!activity?.scanning)
+	);
 
 	let refreshing = $state(false);
 	let now = $state(Date.now());
@@ -186,13 +206,71 @@
 <div class="flex flex-col">
 	<div class="flex flex-wrap items-center justify-between gap-3 pb-6">
 		<AdminSectionTitle icon={android} title="Orbot" about="Orb's Discord bot." />
-		<div class="flex flex-wrap gap-3">
-			<button type="button" class="btn-secondary btn-lg" onclick={() => openDiscordModal()}
-				>Open Discord</button
-			>
-			<button type="button" class="btn-secondary btn-lg" onclick={refresh} disabled={refreshing}
-				>{refreshing ? 'Refreshing…' : 'Refresh'}</button
-			>
+		<div class="flex flex-wrap items-center gap-x-8 gap-y-3">
+			<p class="m-0 flex items-center gap-2 text-sm font-semibold {stateInfo.tone}" role="status">
+				<span
+					class="size-2 rounded-full bg-current {busy ? 'motion-safe:animate-pulse' : ''}"
+					aria-hidden="true"
+				></span>
+				{stateInfo.label}
+				{#if status.state === 'online' && status.readyAt}<span class="font-normal text-orb-muted"
+						>for {since(status.readyAt)}</span
+					>{/if}
+			</p>
+			<div class="flex flex-wrap gap-3">
+				{#if elsewhere && !running}
+					<form
+						method="POST"
+						action="?/start"
+						use:enhance={({ cancel }) => {
+							if (
+								!confirm(
+									`Orbot is running on ${copyLabel(elsewhere)}. Run it here instead? That copy goes offline within 30 seconds.`
+								)
+							)
+								cancel();
+							return keepForm();
+						}}
+					>
+						<input type="hidden" name="takeover" value="on" />
+						<button class="btn-primary btn-lg" disabled={!status.configured}>Take over</button>
+					</form>
+				{:else}
+					<form method="POST" action="?/start" use:enhance={keepForm}>
+						<button class="btn-primary btn-lg" disabled={!status.configured || running}
+							>Start</button
+						>
+					</form>
+				{/if}
+				<form method="POST" action="?/restart" use:enhance={keepForm}>
+					<button class="btn-secondary btn-lg" disabled={!status.configured}>Restart</button>
+				</form>
+				<form
+					method="POST"
+					action="?/stop"
+					use:enhance={({ cancel }) => {
+						if (
+							!confirm(
+								'Take Orbot offline? It stays offline until started again or the site restarts.'
+							)
+						)
+							cancel();
+						return keepForm();
+					}}
+				>
+					<button class="btn-danger btn-lg" disabled={!running && status.state !== 'error'}
+						>Stop</button
+					>
+				</form>
+			</div>
+			<div class="flex flex-wrap gap-3">
+				<button type="button" class="btn-secondary btn-lg" onclick={() => openDiscordModal()}
+					>Open Discord</button
+				>
+				<button type="button" class="btn-secondary btn-lg" onclick={refresh} disabled={refreshing}
+					>{refreshing ? 'Refreshing…' : 'Refresh'}</button
+				>
+			</div>
 		</div>
 	</div>
 
@@ -243,19 +321,6 @@
 						</div>
 					{/if}
 					<dl class="admin-rows">
-						<div class="admin-row">
-							<dt>Status</dt>
-							<dd class="flex items-center gap-2 font-semibold {stateInfo.tone}">
-								<span
-									class="size-2 rounded-full bg-current {busy ? 'motion-safe:animate-pulse' : ''}"
-									aria-hidden="true"
-								></span>
-								{stateInfo.label}
-								{#if status.state === 'online' && status.readyAt}<span
-										class="font-normal text-orb-muted">for {since(status.readyAt)}</span
-									>{/if}
-							</dd>
-						</div>
 						<div class="admin-row">
 							<dt>This copy</dt>
 							<dd>{copyLabel(status.here)}</dd>
@@ -343,52 +408,6 @@
 							</div>
 						{/if}
 					</dl>
-					<div class="flex flex-wrap gap-3">
-						{#if elsewhere && !running}
-							<form
-								method="POST"
-								action="?/start"
-								use:enhance={({ cancel }) => {
-									if (
-										!confirm(
-											`Orbot is running on ${copyLabel(elsewhere)}. Run it here instead? That copy goes offline within 30 seconds.`
-										)
-									)
-										cancel();
-									return keepForm();
-								}}
-							>
-								<input type="hidden" name="takeover" value="on" />
-								<button class="btn-primary btn-lg" disabled={!status.configured}>Take over</button>
-							</form>
-						{:else}
-							<form method="POST" action="?/start" use:enhance={keepForm}>
-								<button class="btn-primary btn-lg" disabled={!status.configured || running}
-									>Start</button
-								>
-							</form>
-						{/if}
-						<form method="POST" action="?/restart" use:enhance={keepForm}>
-							<button class="btn-secondary btn-lg" disabled={!status.configured}>Restart</button>
-						</form>
-						<form
-							method="POST"
-							action="?/stop"
-							use:enhance={({ cancel }) => {
-								if (
-									!confirm(
-										'Take Orbot offline? It stays offline until started again or the site restarts.'
-									)
-								)
-									cancel();
-								return keepForm();
-							}}
-						>
-							<button class="btn-danger btn-lg" disabled={!running && status.state !== 'error'}
-								>Stop</button
-							>
-						</form>
-					</div>
 				</div>
 			</section>
 
@@ -553,6 +572,41 @@
 						.categories} categories · boost level {guild.boostTier} with {guild.boosts} boosts · created
 					{date(guild.createdAt)}
 				</p>
+			</section>
+			<section class="admin-section-wide">
+				<AdminSectionTitle
+					icon={smileO}
+					title="Reactions"
+					about="The most used reaction emoji, from the history scan and since. Counts include bots."
+				/>
+				{#if data.emoji.length}
+					<ol class="m-0 grid list-none gap-x-10 p-0 sm:grid-cols-2 lg:grid-cols-3">
+						{#each data.emoji as item, i (item.emoji)}
+							<li class="flex items-center gap-3 border-b border-border-faint py-2 text-sm">
+								<span class="w-6 text-right text-orb-subtle tabular-nums">{i + 1}</span>
+								{#if item.imageUrl}<img
+										src={item.imageUrl}
+										alt=":{item.name}:"
+										title=":{item.name}:"
+										class="size-6 object-contain"
+										loading="lazy"
+									/>{:else}<span class="w-6 text-center text-xl leading-none">{item.emoji}</span
+									>{/if}
+								<span class="min-w-0 flex-1 truncate text-orb-muted"
+									>{item.imageUrl ? `:${item.name}:` : ''}</span
+								>
+								<span class="text-white tabular-nums">{item.uses.toLocaleString()}</span>
+								<span class="w-24 text-right text-orb-muted tabular-nums"
+									>{item.messages.toLocaleString()} msgs</span
+								>
+							</li>
+						{/each}
+					</ol>
+				{:else}
+					<p class="m-0 text-sm text-orb-muted">
+						No reactions stored yet. Scan the message history from the Reactivate tab.
+					</p>
+				{/if}
 			</section>
 			<section class="admin-section">
 				<AdminSectionTitle icon={volumeUp} title="Voice" />
@@ -752,6 +806,120 @@
 					{/if}
 				</div>
 			</section>
+			{#if guild.reactivate.roleId}
+				<section class="admin-section-wide">
+					<AdminSectionTitle
+						icon={clockO}
+						title="Activity"
+						about="When each member with the role was last active: their latest message, reaction or time in voice. Nothing is removed; this shows who would be."
+					/>
+					{#if activity}
+						<dl class="admin-facts">
+							{#each ACTIVITY_GROUPS as group, g (group.label)}
+								<div>
+									<dt>{group.label}</dt>
+									<dd
+										class={g < ACTIVITY_GROUPS.length - 1 && groupCounts[g] ? 'text-warning' : ''}
+									>
+										{groupCounts[g].toLocaleString()}
+									</dd>
+								</div>
+							{/each}
+						</dl>
+						<p class="m-0 text-sm text-orb-muted">
+							{activity.total.toLocaleString()} members have {activity.role}. Each group runs until
+							the next, so 3 months means 3 to 6 months. Members Orbot has never seen count from
+							when they joined.
+						</p>
+						{#if !activity.scanned && !activity.scanning}
+							<div class="alert-warning max-w-2xl">
+								<p class="m-0">
+									Orbot has only seen activity since {date(activity.trackingSince)}, so anyone quiet
+									since then looks inactive. Scanning the message history fills in the past year.
+								</p>
+							</div>
+						{/if}
+						<div class="flex flex-wrap items-center gap-3">
+							<form method="POST" action="?/scanHistory" use:enhance={keepForm}>
+								<button class="btn-secondary btn-lg" disabled={!!activity.scanning}
+									>{activity.scanned ? 'Scan again' : 'Scan message history'}</button
+								>
+							</form>
+							<p class="m-0 text-sm text-orb-muted">
+								{#if activity.scanning}
+									Scanning: {activity.scanning.channelsDone} of {activity.scanning.channelsTotal} channels,
+									{activity.scanning.messages.toLocaleString()} messages and
+									{activity.scanning.reactions.toLocaleString()} reactions read
+								{:else}
+									Reads the last year of messages and who reacted to them, in every channel Orbot
+									can see. It keeps who and when, and emoji totals, never what was said.
+									{#if activity.scanned}Last scanned {when(activity.scanned.at)}.{/if}
+								{/if}
+							</p>
+						</div>
+						<p class="m-0 text-sm text-orb-muted">
+							Time in voice is known from {date(activity.trackingSince)} on. A reaction found by the
+							scan counts from when its message was posted.
+						</p>
+						{#each ACTIVITY_GROUPS as group, g (group.label)}
+							{#if groupCounts[g]}
+								<div>
+									<p class="m-0 mb-2 font-semibold text-white">
+										{group.label}
+										<span class="font-normal text-orb-muted">· {groupCounts[g]}</span>
+									</p>
+									<ul class="m-0 grid list-none gap-x-10 p-0 lg:grid-cols-2">
+										{#each activity.members.filter((m) => m.group === g) as member (member.id)}
+											<li class="flex items-center gap-3 border-b border-border-faint py-2 text-sm">
+												<img
+													src={member.avatarUrl}
+													alt=""
+													class="size-7 shrink-0 rounded-full"
+													loading="lazy"
+												/>
+												<span class="min-w-0 flex-1 truncate font-medium text-white"
+													>{member.name}</span
+												>
+												{#if member.lastActive && member.lastSource}
+													{@const source = SOURCES[member.lastSource]}
+													<span
+														class="flex shrink-0 items-center gap-1.5 text-white"
+														title="{source.label} {when(member.lastActive)}"
+													>
+														<span class="text-orb-muted" aria-label={source.label}
+															><Icon data={source.icon} scale={0.85} /></span
+														>
+														{date(member.lastActive)}
+													</span>
+												{:else}
+													<span class="shrink-0 text-orb-subtle">Not seen</span>
+												{/if}
+												<span
+													class="w-28 shrink-0 text-right text-orb-muted"
+													title="Joined {date(member.joinedAt)}">{date(member.joinedAt)}</span
+												>
+											</li>
+										{/each}
+									</ul>
+								</div>
+							{/if}
+						{/each}
+						<p class="m-0 flex flex-wrap gap-x-4 gap-y-1 text-xs text-orb-muted">
+							{#each Object.values(SOURCES) as source (source.label)}
+								<span class="flex items-center gap-1.5"
+									><Icon data={source.icon} scale={0.75} /> {source.label}</span
+								>
+							{/each}
+							<span>· right-hand date is when they joined</span>
+						</p>
+						{#if !activity.total}
+							<p class="m-0 text-sm text-orb-muted">Nobody has {activity.role}.</p>
+						{/if}
+					{:else}
+						<p class="m-0 text-sm text-orb-muted">Couldn't load activity.</p>
+					{/if}
+				</section>
+			{/if}
 		{:else}
 			<section class="admin-section-wide">
 				<div class="flex flex-wrap items-center justify-between gap-3">

@@ -4,6 +4,7 @@ import { audit } from '$lib/server/audit';
 import { pageNumber } from '$lib/server/inputs';
 import {
 	leaveOrbotGuild,
+	orbotContext,
 	orbotGuild,
 	orbotStatus,
 	restartOrbot,
@@ -11,6 +12,7 @@ import {
 	startOrbot,
 	stopOrbot
 } from '$lib/server/orbot/client';
+import { activityReport, scanHistory, topReactions } from '$lib/server/orbot/activity';
 import { orbotGuildSummary, orbotMembers } from '$lib/server/orbot/guild';
 import { otherHolder } from '$lib/server/orbot/lease';
 import { setReactivate } from '$lib/server/orbot/reactivate';
@@ -38,8 +40,16 @@ export const load = async ({ url, depends }) => {
 		canonical.searchParams.set('page', String(pages));
 		redirect(303, canonical.pathname + canonical.search);
 	}
+	const discord = orbotGuild();
+	const activity =
+		tab === 'reactivate' && discord && guild?.reactivate.roleId
+			? await activityReport(discord, guild.reactivate.roleId).catch(() => null)
+			: null;
+	const emoji = tab === 'server' && guild ? await topReactions(30).catch(() => []) : [];
 	return {
 		tab,
+		activity,
+		emoji,
 		status: orbotStatus(),
 		elsewhere: await otherHolder().catch(() => null),
 		guild,
@@ -132,6 +142,16 @@ export const actions = {
 			details: { link: link || null, role }
 		});
 		return { done: role ? `Reacting 👍 to that message now gives ${role}.` : 'Reactivate is off.' };
+	},
+
+	scanHistory: async (event) => {
+		requireRole(event, 'admin');
+		const ctx = orbotContext();
+		if (!ctx) return fail(409, { message: "Orbot isn't online here." });
+		const refused = scanHistory(ctx);
+		if (refused) return fail(409, { message: refused });
+		await audit(event, { action: 'admin_orbot_history_scan', target: null });
+		return { done: 'Scanning message history. Progress shows below.' };
 	},
 
 	record: async (event) => {

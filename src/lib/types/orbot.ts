@@ -114,6 +114,47 @@ export interface OrbotReactivate {
 	channel: string | null;
 }
 
+export interface OrbotActivityMember {
+	id: string;
+	name: string;
+	avatarUrl: string;
+	/** The latest message, reaction or time in voice Orbot knows of. Null if it has never seen them. */
+	lastActive: string | null;
+	/** Which kind of activity lastActive is. */
+	lastSource: 'message' | 'reaction' | 'voice' | null;
+	joinedAt: string | null;
+	/** Index into ACTIVITY_GROUPS, counting from when they joined if never seen. */
+	group: number;
+}
+
+export interface OrbotEmojiUsage {
+	/** A custom emoji's ID, or the emoji itself. */
+	emoji: string;
+	name: string;
+	/** A custom emoji's image. */
+	imageUrl: string | null;
+	uses: number;
+	/** How many messages it was used on. */
+	messages: number;
+}
+
+export interface OrbotActivityReport {
+	/** The Reactivate role's name. */
+	role: string;
+	total: number;
+	/** When Orbot started recording activity as it happens. */
+	trackingSince: string | null;
+	/** The last finished history scan: when it ran, and how far back it read. */
+	scanned: { at: string; from: string } | null;
+	scanning: {
+		channelsDone: number;
+		channelsTotal: number;
+		messages: number;
+		reactions: number;
+	} | null;
+	members: OrbotActivityMember[];
+}
+
 export interface OrbotMember {
 	id: string;
 	username: string;
