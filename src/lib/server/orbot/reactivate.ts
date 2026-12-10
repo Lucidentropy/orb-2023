@@ -1,4 +1,11 @@
-import { PermissionFlagsBits, Routes, type Guild } from 'discord.js';
+import {
+	PermissionFlagsBits,
+	RESTJSONErrorCodes,
+	Routes,
+	type Guild,
+	type GuildMember,
+	type Role
+} from 'discord.js';
 import { sql } from '$lib/server/db';
 import type { OrbotContext } from '$lib/server/orbot/context';
 import type { OrbotReactivate } from '$lib/types/orbot';
@@ -39,6 +46,21 @@ const reactivate = (store.orbotReactivate ??= { setup: null });
 
 function errorText(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
+}
+
+/** Why Discord refused to give a member the role, and whether trying again later could work. */
+function refusalReason(member: GuildMember, role: Role): { text: string; retry: boolean } {
+	const me = member.guild.members.me;
+	if (!me?.permissions.has(PermissionFlagsBits.ManageRoles))
+		return { text: 'Orbot needs Manage Roles.', retry: true };
+	if (role.position >= me.roles.highest.position)
+		return { text: `${role.name} is above Orbot's own role.`, retry: true };
+	if (member.roles.highest.position >= me.roles.highest.position)
+		return {
+			text: `Their highest role (${member.roles.highest.name}) is above Orbot's, so Orbot can't change their roles.`,
+			retry: false
+		};
+	return { text: 'Discord refused without saying why.', retry: true };
 }
 
 function isThumbsUp(emoji: { id?: string | null; name?: string | null } | undefined): boolean {
@@ -112,19 +134,36 @@ export async function setReactivate(
 	return null;
 }
 
-/** Gives someone who reacted the role, then removes their reaction so the message keeps one 👍. */
+/**
+ * Gives someone who reacted the role, then removes their reaction so the message keeps one 👍. Every outcome
+ * goes to the activity log. A refusal that fixing Orbot's permissions would cure keeps the reaction, so the next
+ * reconnect tries again.
+ */
 async function reactivateMember(userId: string, emoji: string, ctx: OrbotContext) {
 	const setup = reactivate.setup;
 	const { guild, log } = ctx;
 	if (!setup || userId === guild.members.me?.id) return;
 	try {
 		const role = guild.roles.cache.get(setup.roleId);
-		if (!role) return log('warn', "The Reactivate role doesn't exist any more.");
+		if (!role) return log('warn', "Reactivate: the role doesn't exist any more.");
 		const member = await guild.members.fetch(userId).catch(() => null);
 		if (member?.user.bot) return;
-		if (member && !member.roles.cache.has(role.id)) {
-			await member.roles.add(role, 'Reacted to the Reactivate message');
-			log('info', `Gave ${role.name} to ${member.displayName}`);
+		if (!member) log('info', 'Reactivate: removed a 👍 from someone who has left the server');
+		else if (member.roles.cache.has(role.id))
+			log('info', `Reactivate: ${member.displayName} already has ${role.name}`);
+		else {
+			try {
+				await member.roles.add(role, 'Reacted to the Reactivate message');
+				log('info', `Reactivate: gave ${role.name} to ${member.displayName}`);
+			} catch (err) {
+				if ((err as { code?: unknown })?.code !== RESTJSONErrorCodes.MissingPermissions) throw err;
+				const reason = refusalReason(member, role);
+				log(
+					'warn',
+					`Reactivate: couldn't give ${role.name} to ${member.displayName}. ${reason.text}`
+				);
+				if (reason.retry) return;
+			}
 		}
 		await guild.client.rest.delete(
 			Routes.channelMessageUserReaction(
@@ -135,7 +174,7 @@ async function reactivateMember(userId: string, emoji: string, ctx: OrbotContext
 			)
 		);
 	} catch (err) {
-		log('warn', `Couldn't handle a Reactivate reaction: ${errorText(err)}`);
+		log('warn', `Reactivate: couldn't handle a 👍: ${errorText(err)}`);
 	}
 }
 
