@@ -6,6 +6,7 @@ const DAY = 24 * HOUR;
 /** How long each cached outbound response stays fresh, in ms. */
 export const TTL = {
 	discordWidget: 15 * SECOND,
+	discordLive: 3 * SECOND,
 	discordGameIcons: DAY,
 	elite: { galnet: 2 * HOUR, edsm: HOUR },
 	freeGames: 30 * MINUTE,
@@ -75,6 +76,7 @@ export const INTERVAL = {
 /** How often the browser polls the site's own API, in ms. Keep these at or above the matching TTL. */
 export const POLL = {
 	discordWidget: TTL.discordWidget,
+	discordLive: TTL.discordLive,
 	warframe: TTL.warframe
 };
 

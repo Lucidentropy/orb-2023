@@ -13,6 +13,7 @@ import { roleAtLeast } from '$lib/types/auth';
 import { runMigrations } from '$lib/server/migrate';
 import { purgeSessionsAndGuests } from '$lib/server/admin/jobsPanel';
 import { runJob } from '$lib/server/jobs';
+import { orbotAutostart, startOrbot, stopOrbot } from '$lib/server/orbot/client';
 import {
     SESSION_COOKIE,
     deleteSessionCookie,
@@ -30,6 +31,9 @@ export const init: ServerInit = async () => {
     startScreenshotSyncSchedule();
     startCachePurgeSchedule();
     setInterval(() => void runJob('session-purge', purgeSessionsAndGuests), SESSION_PURGE_MS).unref();
+    if (orbotAutostart()) void startOrbot('autostart');
+    // adapter-node emits this on SIGINT/SIGTERM, so Orbot leaves Discord cleanly when the site stops.
+    process.once('sveltekit:shutdown', () => void stopOrbot('Site shutting down'));
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

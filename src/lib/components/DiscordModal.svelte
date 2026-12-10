@@ -3,6 +3,7 @@
 	import Modal from './Modal.svelte';
 	import { discord, loadDiscord, DISCORD_INVITE } from '$lib/stores/discord.svelte';
 	import VoiceChannels from './VoiceChannels.svelte';
+	import { listRow } from '$lib/transitions';
 
 	const rules = ['Be a nice person', "Don't talk politics"];
 
@@ -36,6 +37,11 @@
 		if (!discord.modalOpen) return;
 		untrack(() => loadDiscord());
 		joinButton?.focus();
+		// Checks every second; loadDiscord only fetches once the data is older than its refresh time.
+		const timer = setInterval(() => {
+			if (document.visibilityState === 'visible') void loadDiscord();
+		}, 1000);
+		return () => clearInterval(timer);
 	});
 </script>
 
@@ -54,6 +60,9 @@
 					<span class="size-2 rounded-full bg-success"></span>
 					<span class="font-display text-lg text-white">{discord.data.presence_count}</span> online
 				</span>
+				{#if discord.data.member_count}
+					<span class="shrink-0"><span class="font-display text-lg text-white">{discord.data.member_count}</span> members</span>
+				{/if}
 				{#if faces.length}
 					<div class="flex min-w-0 -space-x-2 overflow-hidden">
 						{#each faces as member (member.id)}
@@ -72,7 +81,7 @@
 				<ul class="m-0 list-none space-y-1 p-0">
 					{#each games as [game, count] (game)}
 						{@const icon = discord.data.game_icons?.[game]}
-						<li class="flex items-center gap-2 text-sm text-orb-highlight">
+						<li class="flex items-center gap-2 text-sm text-orb-highlight" transition:listRow>
 							{#if icon}
 								<img src={icon} alt="" loading="lazy" class="size-5 shrink-0 rounded-sm" />
 							{:else}

@@ -4,7 +4,9 @@ import type { TransitionConfig } from 'svelte/transition';
 const GLOW_ROOM = 48;
 
 function reducedMotion() {
-	return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+	return (
+		typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+	);
 }
 
 function clamp01(n: number) {
@@ -30,6 +32,27 @@ function panel(duration: number, delay: number, unfold: (t: number) => number): 
 				transform: scale(${0.94 + 0.06 * grow}) translateY(${(1 - grow) * 8}px);
 				filter: brightness(${flash});
 				opacity: ${Math.min(1, t * 6)};
+			`;
+		}
+	};
+}
+
+/** Adds or removes a list row smoothly: the gap opens then the row fades in, or the reverse, so rows around it slide. */
+export function listRow(node: Element, { duration = 450 } = {}): TransitionConfig {
+	if (reducedMotion()) return { duration: 120, css: (t) => `opacity: ${t}` };
+	const style = getComputedStyle(node);
+	const height = parseFloat(style.height);
+	const before = parseFloat(style.marginBlockStart);
+	const after = parseFloat(style.marginBlockEnd);
+	return {
+		duration,
+		css: (t) => {
+			const size = cubicOut(clamp01(t / 0.4));
+			return `
+				opacity: ${clamp01((t - 0.4) / 0.6)};
+				height: ${size * height}px;
+				margin-block: ${size * before}px ${size * after}px;
+				overflow: hidden;
 			`;
 		}
 	};

@@ -1,0 +1,704 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { enhance } from '$app/forms';
+	import { invalidate } from '$app/navigation';
+	import { page } from '$app/state';
+	import {
+		android,
+		history,
+		lock,
+		plug,
+		server,
+		tags,
+		users as usersIcon,
+		volumeUp
+	} from 'svelte-awesome/icons';
+	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
+	import { ORBOT_STATES, ORBOT_TABS, type OrbotTab } from '$lib/data/admin/orbot';
+	import { openDiscordModal } from '$lib/stores/discord.svelte';
+	import type { OrbotGuild, OrbotMember, OrbotStatus } from '$lib/types/orbot';
+
+	let {
+		data,
+		form
+	}: {
+		data: {
+			tab: OrbotTab;
+			status: OrbotStatus;
+			guild: OrbotGuild | null;
+			q: string;
+			page: number;
+			pages: number;
+			pageSize: number;
+			total: number;
+			members: OrbotMember[];
+		};
+		form: { message?: string; done?: string } | null;
+	} = $props();
+
+	const PRESENCE: Record<NonNullable<OrbotMember['status']>, { label: string; tone: string }> = {
+		online: { label: 'Online', tone: 'text-success' },
+		idle: { label: 'Idle', tone: 'text-warning' },
+		dnd: { label: 'Busy', tone: 'text-danger' },
+		offline: { label: 'Offline', tone: 'text-orb-subtle' }
+	};
+
+	const LOG_TONES = {
+		info: 'text-white',
+		warn: 'text-warning',
+		error: 'text-danger',
+		event: 'font-mono text-xs break-all text-orb-muted'
+	};
+
+	const status = $derived(data.status);
+	const guild = $derived(data.guild);
+	const stateInfo = $derived(ORBOT_STATES[status.state]);
+	const busy = $derived(status.state === 'starting' || status.state === 'reconnecting');
+	const running = $derived(busy || status.state === 'online');
+	const recording = $derived(!!status.recordingUntil);
+	const fastPoll = $derived(busy || (recording && data.tab === 'activity'));
+
+	let refreshing = $state(false);
+	let now = $state(Date.now());
+
+	const facts = $derived(
+		guild
+			? [
+					{ label: 'Members', value: guild.memberCount.toLocaleString() },
+					{ label: 'Online', value: guild.online === null ? '—' : guild.online.toLocaleString() },
+					{ label: 'In voice', value: guild.inVoice.toLocaleString() },
+					{ label: 'Bots', value: guild.bots.toLocaleString() },
+					{ label: 'Roles', value: guild.roles.length.toLocaleString() }
+				]
+			: []
+	);
+
+	const tabCounts = $derived<Partial<Record<OrbotTab, number>>>(
+		guild ? { roles: guild.roles.length, members: guild.memberCount } : {}
+	);
+
+	const first = $derived(data.total === 0 ? 0 : (data.page - 1) * data.pageSize + 1);
+	const last = $derived(Math.min(data.page * data.pageSize, data.total));
+
+	/** Page numbers to show: the first, the last, and two either side of the current one. */
+	const pageList = $derived.by(() => {
+		const list: (number | null)[] = [];
+		for (let p = 1; p <= data.pages; p++) {
+			if (p === 1 || p === data.pages || Math.abs(p - data.page) <= 2) list.push(p);
+			else if (list.at(-1) !== null) list.push(null);
+		}
+		return list;
+	});
+
+	// Status lives in the site's memory, so polling it costs Discord nothing. Faster while a connection is settling.
+	onMount(() => {
+		let timer: ReturnType<typeof setTimeout>;
+		const tick = async () => {
+			now = Date.now();
+			if (document.visibilityState === 'visible') await invalidate('orbot:status');
+			timer = setTimeout(tick, fastPoll ? 3000 : 30000);
+		};
+		timer = setTimeout(tick, fastPoll ? 3000 : 30000);
+		return () => clearTimeout(timer);
+	});
+
+	function withParams(changes: Record<string, string | null>): string {
+		const params = new URLSearchParams(page.url.searchParams);
+		for (const [key, value] of Object.entries(changes)) {
+			if (value === null) params.delete(key);
+			else params.set(key, value);
+		}
+		const query = params.toString();
+		return query ? `?${query}` : '?';
+	}
+
+	function when(value: string | null): string {
+		return value
+			? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+			: '—';
+	}
+
+	function time(value: string): string {
+		return new Date(value).toLocaleTimeString(undefined, {
+			hour: 'numeric',
+			minute: '2-digit',
+			second: '2-digit'
+		});
+	}
+
+	function date(value: string | null): string {
+		return value ? new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—';
+	}
+
+	function since(value: string | null): string {
+		if (!value) return '';
+		const minutes = Math.max(0, Math.floor((now - new Date(value).getTime()) / 60000));
+		if (minutes < 1) return 'just now';
+		if (minutes < 60) return `${minutes} min`;
+		const hours = Math.floor(minutes / 60);
+		return hours < 48 ? `${hours} h ${minutes % 60} min` : `${Math.floor(hours / 24)} days`;
+	}
+
+	async function refresh() {
+		refreshing = true;
+		now = Date.now();
+		await invalidate('orbot:status');
+		refreshing = false;
+	}
+
+	const keepForm =
+		() =>
+		async ({ update }: { update: (options?: { reset?: boolean }) => Promise<void> }) =>
+			update({ reset: false });
+</script>
+
+<div class="flex flex-col">
+	<div class="flex flex-wrap items-center justify-between gap-3 pb-6">
+		<AdminSectionTitle icon={android} title="Orbot" about="Orb's Discord bot." />
+		<div class="flex flex-wrap gap-3">
+			<button type="button" class="btn-secondary btn-lg" onclick={() => openDiscordModal()}
+				>Open Discord</button
+			>
+			<button type="button" class="btn-secondary btn-lg" onclick={refresh} disabled={refreshing}
+				>{refreshing ? 'Refreshing…' : 'Refresh'}</button
+			>
+		</div>
+	</div>
+
+	{#if form?.message}
+		<div class="alert-danger mb-6" role="alert">{form.message}</div>
+	{:else if form?.done}
+		<div class="alert-success mb-6" role="status">{form.done}</div>
+	{/if}
+
+	<nav class="tabs mb-8" aria-label="Orbot sections">
+		{#each ORBOT_TABS as tab (tab.id)}
+			{@const count = tabCounts[tab.id]}
+			<a
+				href="?tab={tab.id}"
+				class="tab no-underline"
+				class:active={data.tab === tab.id}
+				aria-current={data.tab === tab.id ? 'page' : undefined}
+				data-sveltekit-noscroll
+			>
+				{tab.label}
+				{#if count !== undefined}<span class="ml-1 text-orb-muted tabular-nums"
+						>{count.toLocaleString()}</span
+					>{/if}
+			</a>
+		{/each}
+	</nav>
+
+	<div class="flex flex-col [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0">
+		{#if data.tab === 'overview'}
+			<section class="admin-section">
+				<AdminSectionTitle icon={plug} title="Connection" />
+				<div class="flex flex-col gap-6">
+					{#if !status.configured}
+						<div class="alert-info max-w-xl">
+							<p class="m-0">
+								Orbot needs its bot token. Copy it from the Bot page of the Orbot application in the
+								Discord developer portal into <code>ORBOT_TOKEN</code> in <code>.env</code>, then
+								restart the site.
+							</p>
+						</div>
+					{/if}
+					<dl class="admin-rows">
+						<div class="admin-row">
+							<dt>Status</dt>
+							<dd class="flex items-center gap-2 font-semibold {stateInfo.tone}">
+								<span
+									class="size-2 rounded-full bg-current {busy ? 'motion-safe:animate-pulse' : ''}"
+									aria-hidden="true"
+								></span>
+								{stateInfo.label}
+								{#if status.state === 'online' && status.readyAt}<span
+										class="font-normal text-orb-muted">for {since(status.readyAt)}</span
+									>{/if}
+							</dd>
+						</div>
+						{#if status.bot}
+							<div class="admin-row">
+								<dt>Signed in as</dt>
+								<dd class="flex items-center gap-2">
+									<img src={status.bot.avatarUrl} alt="" class="size-6 rounded-full" />
+									{status.bot.tag}
+								</dd>
+							</div>
+						{/if}
+						<div class="admin-row">
+							<dt>Server</dt>
+							<dd>
+								{#if guild}
+									<span class="flex items-center gap-2">
+										{#if guild.iconUrl}<img
+												src={guild.iconUrl}
+												alt=""
+												class="size-6 rounded-full"
+											/>{/if}
+										{guild.name}
+									</span>
+								{:else if status.state === 'online'}
+									<span class="text-danger">Not in the Orb server</span>
+								{:else}
+									<span class="font-mono text-orb-muted">{status.guildId}</span>
+								{/if}
+							</dd>
+						</div>
+						{#if status.ping !== null}
+							<div class="admin-row">
+								<dt>Ping</dt>
+								<dd class="tabular-nums">{status.ping} ms</dd>
+							</div>
+						{/if}
+						<div class="admin-row">
+							<dt>Member data</dt>
+							<dd>
+								{#if !running}
+									<span class="text-orb-muted">—</span>
+								{:else if status.intents.members}
+									<span class="text-success">Full</span>
+									<span class="text-orb-muted">· member list and online status</span>
+								{:else}
+									<span class="text-warning">Partial</span>
+									<span class="text-orb-muted"
+										>· turn on Server Members and Presence intents in the developer portal</span
+									>
+								{/if}
+							</dd>
+						</div>
+						<div class="admin-row">
+							<dt>Starts with the site</dt>
+							<dd>
+								{#if status.autostart}
+									<span class="text-success">Yes</span>
+								{:else}
+									No <span class="text-orb-muted"
+										>· set <code>ORBOT_AUTOSTART=on</code>; never in development</span
+									>
+								{/if}
+							</dd>
+						</div>
+						{#if status.lastError}
+							<div class="admin-row">
+								<dt>Last error</dt>
+								<dd class="text-danger">
+									{status.lastError.message}
+									<span class="text-orb-muted">· {when(status.lastError.at)}</span>
+								</dd>
+							</div>
+						{/if}
+					</dl>
+					<div class="flex flex-wrap gap-3">
+						<form method="POST" action="?/start" use:enhance={keepForm}>
+							<button class="btn-primary btn-lg" disabled={!status.configured || running}
+								>Start</button
+							>
+						</form>
+						<form method="POST" action="?/restart" use:enhance={keepForm}>
+							<button class="btn-secondary btn-lg" disabled={!status.configured}>Restart</button>
+						</form>
+						<form
+							method="POST"
+							action="?/stop"
+							use:enhance={({ cancel }) => {
+								if (
+									!confirm(
+										'Take Orbot offline? It stays offline until started again or the site restarts.'
+									)
+								)
+									cancel();
+								return keepForm();
+							}}
+						>
+							<button class="btn-danger btn-lg" disabled={!running && status.state !== 'error'}
+								>Stop</button
+							>
+						</form>
+					</div>
+				</div>
+			</section>
+
+			{#if status.otherGuilds.length}
+				<section class="admin-section">
+					<AdminSectionTitle
+						icon={server}
+						title="Other servers"
+						about="Orbot ignores these. Turn off Public Bot in the developer portal so nobody else can add it."
+						danger
+					/>
+					<ul class="m-0 list-none space-y-2 p-0 text-sm">
+						{#each status.otherGuilds as other (other.id)}
+							<li class="flex items-start justify-between gap-3 text-white">
+								<div class="min-w-0">
+									{other.name} <span class="font-mono text-orb-subtle">{other.id}</span>
+									<span class="block text-orb-muted">
+										Owner {other.owner ?? other.ownerId} · {other.members.toLocaleString()}
+										member{other.members === 1 ? '' : 's'} · created {date(other.createdAt)} · Orbot
+										added
+										{date(other.joinedAt)}
+									</span>
+								</div>
+								<form
+									method="POST"
+									action="?/leave"
+									class="shrink-0"
+									use:enhance={({ cancel }) => {
+										if (
+											!confirm(
+												`Remove Orbot from ${other.name}? Only someone there can add it back.`
+											)
+										)
+											cancel();
+										return keepForm();
+									}}
+								>
+									<input type="hidden" name="id" value={other.id} />
+									<button class="btn-danger btn-sm" disabled={status.state !== 'online'}
+										>Leave</button
+									>
+								</form>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+
+			{#if guild}
+				<section class="admin-section">
+					<AdminSectionTitle
+						icon={lock}
+						title="Permissions"
+						about="What Orbot can do in the server. Managing roles needs Manage Roles, and only roles below Orbot's own."
+					/>
+					<dl class="admin-rows">
+						<div class="admin-row">
+							<dt>Administrator</dt>
+							<dd class={guild.permissions.administrator ? 'text-warning' : 'text-success'}>
+								{guild.permissions.administrator
+									? 'Yes · more than Orbot needs; remove it from its role'
+									: 'No'}
+							</dd>
+						</div>
+						<div class="admin-row">
+							<dt>View channels</dt>
+							<dd class={guild.permissions.viewChannels ? 'text-success' : 'text-orb-muted'}>
+								{guild.permissions.viewChannels ? 'Yes' : 'No'}
+							</dd>
+						</div>
+						<div class="admin-row">
+							<dt>Send messages</dt>
+							<dd class={guild.permissions.sendMessages ? 'text-success' : 'text-orb-muted'}>
+								{guild.permissions.sendMessages ? 'Yes' : 'No'}
+							</dd>
+						</div>
+						<div class="admin-row">
+							<dt>Manage roles</dt>
+							<dd class={guild.permissions.manageRoles ? 'text-success' : 'text-orb-muted'}>
+								{guild.permissions.manageRoles ? 'Yes' : 'No'}
+							</dd>
+						</div>
+					</dl>
+				</section>
+			{/if}
+		{:else if data.tab === 'activity'}
+			<section class="admin-section-wide">
+				<AdminSectionTitle
+					icon={history}
+					title="Activity"
+					about="Since the site last started, newest first."
+				/>
+				<form method="POST" action="?/record" class="mb-4" use:enhance={keepForm}>
+					<label class="check">
+						<input
+							type="checkbox"
+							role="switch"
+							class="switch-input"
+							name="on"
+							checked={recording}
+							disabled={!running}
+							onchange={(e) => e.currentTarget.form?.requestSubmit()}
+						/>
+						Record every event
+					</label>
+					<p class="m-0 mt-1 text-sm text-orb-muted">
+						{recording
+							? `Recording the raw data Discord sends Orbot. Stops by itself at ${time(status.recordingUntil!)}.`
+							: 'Adds the raw data of everything Discord sends Orbot to this log, for up to 15 minutes.'}
+					</p>
+				</form>
+				{#if status.log.length}
+					<div class="overflow-x-auto">
+						<table class="admin-table min-w-[20rem] table-fixed">
+							<colgroup><col class="w-32" /><col /></colgroup>
+							<thead><tr><th>Time</th><th>Event</th></tr></thead>
+							<tbody>
+								{#each status.log as entry, i (`${entry.at}-${i}`)}
+									<tr>
+										<td class="whitespace-nowrap text-orb-muted tabular-nums" title={when(entry.at)}
+											>{time(entry.at)}</td
+										>
+										<td class="break-words {LOG_TONES[entry.level]}">{entry.message}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{:else}
+					<p class="m-0 text-sm text-orb-muted">Nothing yet.</p>
+				{/if}
+			</section>
+		{:else if !guild}
+			<p class="m-0 text-sm text-orb-muted">
+				{running ? 'Waiting for the server data from Discord.' : 'Start Orbot to see the server.'}
+			</p>
+		{:else if data.tab === 'server'}
+			<section class="admin-section-wide">
+				<AdminSectionTitle icon={server} title={guild.name} />
+				<dl class="admin-facts">
+					{#each facts as fact (fact.label)}
+						<div>
+							<dt>{fact.label}</dt>
+							<dd>{fact.value}</dd>
+						</div>
+					{/each}
+				</dl>
+				<p class="m-0 text-sm text-orb-muted">
+					{guild.channels.text} text and {guild.channels.voice} voice channels in {guild.channels
+						.categories} categories · boost level {guild.boostTier} with {guild.boosts} boosts · created
+					{date(guild.createdAt)}
+				</p>
+			</section>
+			<section class="admin-section">
+				<AdminSectionTitle icon={volumeUp} title="Voice" />
+				{#if guild.voice.length}
+					<div class="flex flex-col gap-5">
+						{#each guild.voice as channel (channel.id)}
+							<div>
+								<p class="m-0 mb-2 text-sm font-semibold text-white">{channel.name}</p>
+								<ul class="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
+									{#each channel.members as member (member.id)}
+										<li class="flex items-center gap-2 text-white">
+											{#if member.avatarUrl}<img
+													src={member.avatarUrl}
+													alt=""
+													class="size-5 rounded-full"
+												/>{:else}<span
+													class="size-5 rounded-full bg-orb-subtle/30"
+													aria-hidden="true"
+												></span>{/if}
+											{member.name}
+											{#if member.streaming}<span class="text-orb-muted">· streaming</span>{/if}
+											{#if member.deafened}<span class="text-orb-subtle">· deafened</span
+												>{:else if member.muted}<span class="text-orb-subtle">· muted</span>{/if}
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/each}
+					</div>
+				{:else}
+					<p class="m-0 text-sm text-orb-muted">Nobody is in voice.</p>
+				{/if}
+			</section>
+		{:else if data.tab === 'roles'}
+			<section class="admin-section-wide">
+				<AdminSectionTitle
+					icon={tags}
+					title="Roles"
+					about="Highest first. Roles below Orbot's own role can be assigned by it once it has Manage Roles."
+				/>
+				<div class="overflow-x-auto">
+					<table class="admin-table min-w-[32rem]">
+						<thead><tr><th>Role</th><th>Members</th><th>Orbot can assign</th></tr></thead>
+						<tbody>
+							{#each guild.roles as role (role.id)}
+								<tr>
+									<td class="text-white">
+										<span class="inline-flex items-center gap-2">
+											<span
+												class="size-2.5 rounded-full {role.color ? '' : 'bg-orb-subtle'}"
+												style:background-color={role.color}
+												aria-hidden="true"
+											></span>
+											{role.name}
+										</span>
+									</td>
+									<td class="tabular-nums text-white"
+										>{guild.membersComplete || role.members
+											? role.members.toLocaleString()
+											: '—'}</td
+									>
+									<td
+										class={role.assignable && guild.permissions.manageRoles
+											? 'text-success'
+											: 'text-orb-muted'}
+									>
+										{role.managed
+											? 'No · managed by an integration'
+											: role.assignable
+												? guild.permissions.manageRoles
+													? 'Yes'
+													: 'Needs Manage Roles'
+												: 'No · above Orbot'}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</section>
+		{:else}
+			<section class="admin-section-wide">
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<AdminSectionTitle
+						icon={usersIcon}
+						title="Members"
+						about={guild.membersComplete
+							? undefined
+							: 'Only members Discord sent with the server; the full list needs the Server Members intent.'}
+					/>
+					<form
+						method="GET"
+						class="flex w-full gap-2 sm:max-w-md"
+						data-sveltekit-keepfocus
+						data-sveltekit-noscroll
+						role="search"
+					>
+						<input type="hidden" name="tab" value="members" />
+						<input
+							name="q"
+							class="field-input py-2.5"
+							type="search"
+							placeholder="Search name"
+							aria-label="Search members"
+							value={data.q}
+						/>
+						<button class="btn-secondary btn-lg shrink-0">Search</button>
+					</form>
+				</div>
+				<p class="m-0 text-sm text-orb-muted">
+					{#if data.total}
+						Showing <span class="text-white tabular-nums">{first}–{last}</span> of
+						<span class="text-white tabular-nums">{data.total.toLocaleString()}</span>, newest first
+					{:else}
+						No members
+					{/if}
+					{#if data.q}matching "{data.q}" ·
+						<a href={withParams({ q: null, page: null })} data-sveltekit-noscroll>Clear</a>{/if}
+				</p>
+				<div class="overflow-x-auto">
+					<table class="admin-table min-w-[52rem]">
+						<thead
+							><tr
+								><th>Member</th><th>Status</th><th>Roles</th><th>Joined</th><th>Site account</th
+								></tr
+							></thead
+						>
+						<tbody>
+							{#each data.members as member (member.id)}
+								<tr>
+									<td>
+										<span class="flex items-center gap-3">
+											<img
+												src={member.avatarUrl}
+												alt=""
+												class="size-8 shrink-0 rounded-full"
+												loading="lazy"
+											/>
+											<span>
+												<span class="font-medium text-white">{member.displayName}</span>
+												{#if member.bot}<span class="badge-neutral ml-1">Bot</span>{/if}
+												<span class="block text-xs text-orb-muted">{member.username}</span>
+											</span>
+										</span>
+									</td>
+									<td class="whitespace-nowrap">
+										{#if member.status}
+											<span class={PRESENCE[member.status].tone}
+												>{PRESENCE[member.status].label}</span
+											>
+											{#if member.activity}<span class="block text-xs text-orb-muted"
+													>{member.activity}</span
+												>{/if}
+										{:else}
+											<span class="text-orb-subtle">—</span>
+										{/if}
+									</td>
+									<td>
+										{#if member.roles.length}
+											<ul class="m-0 flex max-w-72 list-none flex-wrap gap-x-3 gap-y-1 p-0 text-xs">
+												{#each member.roles as role (role.id)}
+													<li
+														class="inline-flex items-center gap-1.5 whitespace-nowrap text-orb-highlight"
+													>
+														<span
+															class="size-2 rounded-full {role.color ? '' : 'bg-orb-subtle'}"
+															style:background-color={role.color}
+															aria-hidden="true"
+														></span>
+														{role.name}
+													</li>
+												{/each}
+											</ul>
+										{:else}
+											<span class="text-xs text-orb-subtle">None</span>
+										{/if}
+									</td>
+									<td class="whitespace-nowrap text-white">{date(member.joinedAt)}</td>
+									<td>
+										{#if member.siteUser}
+											<a
+												href="/admin/dashboard/users/{member.siteUser.id}"
+												class="text-white no-underline hover:underline"
+												>{member.siteUser.displayName}</a
+											>
+										{:else}
+											<span class="text-orb-subtle">Not linked</span>
+										{/if}
+									</td>
+								</tr>
+							{:else}
+								<tr>
+									<td colspan="5" class="py-10 text-center text-orb-muted"
+										>{data.q ? 'No members match that search.' : 'No members cached.'}</td
+									>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+				{#if data.pages > 1}
+					<nav class="pager" aria-label="Member list pages">
+						<a
+							class="pager-btn"
+							href={withParams({ page: String(data.page - 1) })}
+							aria-disabled={data.page === 1}
+							aria-label="Previous page"
+							data-sveltekit-noscroll>←</a
+						>
+						{#each pageList as p, i (p ?? `gap-${i}`)}
+							{#if p === null}
+								<span class="pager-gap">…</span>
+							{:else}
+								<a
+									class="pager-btn"
+									href={withParams({ page: String(p) })}
+									aria-current={p === data.page ? 'page' : undefined}
+									data-sveltekit-noscroll>{p}</a
+								>
+							{/if}
+						{/each}
+						<a
+							class="pager-btn"
+							href={withParams({ page: String(data.page + 1) })}
+							aria-disabled={data.page === data.pages}
+							aria-label="Next page"
+							data-sveltekit-noscroll>→</a
+						>
+					</nav>
+				{/if}
+			</section>
+		{/if}
+	</div>
+</div>
