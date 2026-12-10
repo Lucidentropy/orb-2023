@@ -1045,6 +1045,7 @@
 			if (reduced) draw();
 		});
 		ro.observe(canvas);
+		if (canvas.parentElement) ro.observe(canvas.parentElement);
 		if (anchor) ro.observe(anchor);
 		document.fonts?.ready.then(() => {
 			resize();

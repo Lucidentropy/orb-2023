@@ -68,11 +68,13 @@
   main {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: safe center;
     flex-direction: column;
+    box-sizing: border-box;
+    padding-top: var(--header-h, 0px);
     background: radial-gradient(rgba(#7600bf, 0.5) 0%, transparent 70%), linear-gradient(#0b161e 40%, #202076 70%);
     perspective: 700px;
-    font-size: clamp(10px, 2vw, 20px);
+    font-size: clamp(9px, min(2vw, calc((100vh - var(--header-h, 0px)) / 28)), 20px);
     z-index:0;
     position:fixed;
     top:0;
@@ -134,6 +136,7 @@
       position:absolute;
       top:0;
       left:0;
+      overflow: visible;
       
     }
     
@@ -182,7 +185,6 @@
   .text-line text {
     stroke-dasharray: 500;
     stroke-dashoffset: 500;
-    alignment-baseline: text-before-edge;
     animation: dash 5s linear infinite alternate forwards;
   }
 
@@ -325,14 +327,23 @@
   const error_no = $derived(page.status);
   const error_msg = $derived(page.error?.message);
   let horizonLine = $state<HTMLElement>();
+  let headerHeight = $state(0);
+
+  $effect(() => {
+    const header = document.querySelector('header');
+    if (!header) return;
+    const ro = new ResizeObserver(() => (headerHeight = header.getBoundingClientRect().bottom + window.scrollY));
+    ro.observe(header);
+    return () => ro.disconnect();
+  });
 </script>
 
-<main style="max-width:auto !important;">
+<main style="max-width:auto !important; --header-h: {headerHeight}px;">
   <RetroRoad anchor={horizonLine} />
   <h1>
     <div class="lines" bind:this={horizonLine}></div>
-    <svg height="124" width="1000" stroke="#FFF" fill="none" stroke-width="7" class="text-line" style="top:30px;">
-      <text x="0" y="100">ERROR {error_no}</text>
+    <svg height="124" width="1000" stroke="#FFF" fill="none" stroke-width="0.058em" class="text-line">
+      <text x="0" y="1.0875em">ERROR {error_no}</text>
     </svg>
     <span>ERROR {error_no}</span>
     <span>ERROR {error_no}</span>
