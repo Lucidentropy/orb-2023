@@ -16,7 +16,11 @@ import type {
 // The Talebound category with its Bosses and Levels sub-categories, and the one under Expansion Features.
 const CATEGORY_IDS = [15625, 15627, 15628, 15631];
 const BOSS_CATEGORY_ID = 15627;
+const STORY_CATEGORY_ID = 15628;
 const TRAVELERS_FORTUNE_ID = 63818;
+const FINALE = 'Finale';
+// Bumped when the stored result changes shape, so an older row is rebuilt.
+const STORED_VERSION = 3;
 const DEFAULT_DUCAT_GOAL = 500_000;
 const DIFFICULTY_PREFIXES: [string, WowTaleboundDifficulty][] = [
 	['Heroic: ', 3],
@@ -28,24 +32,68 @@ interface CachedCategory {
 }
 
 interface CachedAchievement {
-	criteria?: { amount?: number; child_criteria?: { amount?: number }[] };
+	criteria?: {
+		amount?: number;
+		child_criteria?: { amount?: number; achievement?: { id: number } }[];
+	};
 }
 
 const journalEntry = <T>(...parts: string[]) =>
 	wowCacheEntry<T>(['journal', region, ...parts]).then((e) => e?.data ?? null);
 
-/** Boss names in the game's order, and the boss and difficulty each kill achievement stands for. */
-function bossAchievements(category: CachedCategory | null) {
+/**
+ * A category whose achievements come in Normal, "Veteran: " and "Heroic: " versions: the names
+ * in the game's order, the Normal achievement for each, and what each achievement stands for.
+ */
+function tieredAchievements(category: CachedCategory | null) {
 	const names: string[] = [];
-	const byId = new Map<number, { boss: number; difficulty: WowTaleboundDifficulty }>();
+	const normalIds: number[] = [];
+	const byId = new Map<number, { index: number; difficulty: WowTaleboundDifficulty }>();
 	for (const a of category?.achievements ?? []) {
 		const [prefix, difficulty] = DIFFICULTY_PREFIXES.find(([p]) => a.name.startsWith(p)) ?? ['', 1];
 		const name = a.name.slice(prefix.length);
-		let boss = names.indexOf(name);
-		if (boss === -1) boss = names.push(name) - 1;
-		byId.set(a.id, { boss, difficulty });
+		let index = names.indexOf(name);
+		if (index === -1) index = names.push(name) - 1;
+		if (difficulty === 1) normalIds[index] = a.id;
+		byId.set(a.id, { index, difficulty });
 	}
-	return { names, byId };
+	return { names, normalIds, byId };
+}
+
+type Tiered = ReturnType<typeof tieredAchievements>;
+
+/** "The Tale of the Court of Night" -> "The Court of Night". */
+function storyName(tale: string) {
+	const name = tale.replace(/^The Tale of /, '');
+	return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/**
+ * The stories, from the Levels achievements whose criteria are all boss kills (which leaves out
+ * the one for finishing every story), with the bosses each one holds.
+ */
+async function findStories(tales: Tiered, bosses: Tiered) {
+	const found = await Promise.all(
+		tales.normalIds.map(async (id, tale) => {
+			const achievement = await journalEntry<CachedAchievement>('achievement', String(id));
+			const kills = (achievement?.criteria?.child_criteria ?? []).map(
+				(c) => bosses.byId.get(c.achievement?.id ?? -1)?.index
+			);
+			if (!kills.length || kills.some((k) => k === undefined)) return null;
+			return { tale, name: storyName(tales.names[tale]), bosses: kills as number[] };
+		})
+	);
+	return found.filter((s) => !!s);
+}
+
+/** Highest difficulty reached for each entry of a tiered category. */
+function bestDifficulties(tiered: Tiered, done: { id: number }[]) {
+	const best = tiered.names.map(() => 0 as WowTaleboundDifficulty);
+	for (const a of done) {
+		const hit = tiered.byId.get(a.id);
+		if (hit && hit.difficulty > best[hit.index]) best[hit.index] = hit.difficulty;
+	}
+	return best;
 }
 
 /** Ducats a Traveler's Fortune entry has counted, which Blizzard nests in a lone child criterion. */
@@ -53,11 +101,18 @@ function ducatsEarned(criteria?: CachedAchievement['criteria']) {
 	return criteria?.child_criteria?.[0]?.amount ?? criteria?.amount ?? 0;
 }
 
+interface Layout {
+	talebound: Set<number>;
+	bosses: Tiered;
+	tales: Tiered;
+	/** Each story's bosses and Levels achievement; null when there is none. */
+	columns: { name: string; bosses: number[]; tale: number | null }[];
+	ducatGoal: number;
+}
+
 async function memberProgress(
 	member: WowEnrichedMember,
-	talebound: Set<number>,
-	bosses: ReturnType<typeof bossAchievements>,
-	ducatGoal: number
+	{ talebound, bosses, tales, columns, ducatGoal }: Layout
 ): Promise<WowTaleboundMember | null> {
 	const name = member.character?.name;
 	const realm = member.character?.realm?.slug;
@@ -74,11 +129,8 @@ async function memberProgress(
 	const done = achievements.filter((a) => a.completed_timestamp && talebound.has(a.id));
 	if (!done.length) return null;
 
-	const kills = bosses.names.map(() => 0 as WowTaleboundDifficulty);
-	for (const a of done) {
-		const kill = bosses.byId.get(a.id);
-		if (kill && kill.difficulty > kills[kill.boss]) kills[kill.boss] = kill.difficulty;
-	}
+	const kills = bestDifficulties(bosses, done);
+	const told = bestDifficulties(tales, done);
 
 	const fortune = achievements.find((a) => a.id === TRAVELERS_FORTUNE_ID);
 	const ducats = fortune?.completed_timestamp
@@ -92,7 +144,10 @@ async function memberProgress(
 		avatarUrl: member.avatarUrl ?? null,
 		ducats,
 		earned: done.length,
-		bosses: kills
+		stories: columns.map((c) => ({
+			bosses: c.bosses.map((b) => kills[b]),
+			finished: c.tale === null ? 0 : told[c.tale]
+		}))
 	};
 }
 
@@ -104,8 +159,25 @@ async function buildProgress(): Promise<WowTaleboundResponse> {
 	]);
 
 	const talebound = new Set(categories.flatMap((c) => (c?.achievements ?? []).map((a) => a.id)));
-	const bosses = bossAchievements(categories[CATEGORY_IDS.indexOf(BOSS_CATEGORY_ID)]);
-	const ducatGoal = ducatsEarned(fortune?.criteria) || DEFAULT_DUCAT_GOAL;
+	const bosses = tieredAchievements(categories[CATEGORY_IDS.indexOf(BOSS_CATEGORY_ID)]);
+	const tales = tieredAchievements(categories[CATEGORY_IDS.indexOf(STORY_CATEGORY_ID)]);
+	const stories = await findStories(tales, bosses);
+	// The bosses outside every story, finished off by the Levels achievement that isn't a story.
+	const inStory = new Set(stories.flatMap((s) => s.bosses));
+	const finaleBosses = bosses.names.map((_, i) => i).filter((i) => !inStory.has(i));
+	const finaleTale = tales.names.findIndex((_, i) => !stories.some((s) => s.tale === i));
+	const layout: Layout = {
+		talebound,
+		bosses,
+		tales,
+		columns: [
+			...stories.map((s) => ({ name: s.name, bosses: s.bosses, tale: s.tale })),
+			...(finaleBosses.length
+				? [{ name: FINALE, bosses: finaleBosses, tale: finaleTale === -1 ? null : finaleTale }]
+				: [])
+		],
+		ducatGoal: ducatsEarned(fortune?.criteria) || DEFAULT_DUCAT_GOAL
+	};
 
 	const members = ((roster.roster?.members ?? []) as WowEnrichedMember[]).filter(
 		(m) => m.active !== false
@@ -113,18 +185,21 @@ async function buildProgress(): Promise<WowTaleboundResponse> {
 	const mainIds = detectMains(members);
 	const mains = members.filter((m) => mainIds.has(m.character?.id ?? -1));
 
-	const progress = await Promise.all(
-		mains.map((m) => memberProgress(m, talebound, bosses, ducatGoal))
-	);
+	const progress = await Promise.all(mains.map((m) => memberProgress(m, layout)));
 
 	return {
-		bosses: bosses.names,
-		ducatGoal,
+		stories: layout.columns.map((c) => ({
+			name: c.name,
+			bosses: c.bosses.map((b) => bosses.names[b]),
+			finish: c.tale === null ? null : tales.names[c.tale]
+		})),
+		ducatGoal: layout.ducatGoal,
 		members: progress.filter((p): p is WowTaleboundMember => !!p)
 	};
 }
 
 interface StoredProgress {
+	version: number;
 	/** The newest roster or achievements write this was built from. */
 	asOf: number;
 	progress: WowTaleboundResponse;
@@ -148,8 +223,11 @@ export async function getTaleboundProgress(): Promise<WowTaleboundResponse> {
 	const asOf = await lastSourceWrite();
 	const stored = await wowCacheFetch<StoredProgress>(
 		['talebound', region],
-		async () => ({ asOf, progress: await buildProgress() }),
-		{ ttlMs: TTL.journal, isFresh: (entry) => entry.data.asOf >= asOf }
+		async () => ({ version: STORED_VERSION, asOf, progress: await buildProgress() }),
+		{
+			ttlMs: TTL.journal,
+			isFresh: (entry) => entry.data.version === STORED_VERSION && entry.data.asOf >= asOf
+		}
 	);
 	return stored.progress;
 }

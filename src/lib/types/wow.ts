@@ -584,7 +584,7 @@ export interface WowTalentData {
     heroKeystone?: { name: string; description: string } | null;
 }
 
-/** Highest Talebound difficulty a boss was beaten on: 0 none, 1 Normal, 2 Veteran, 3 Heroic. */
+/** Highest Talebound difficulty a boss or story was beaten on: 0 none, 1 Normal, 2 Veteran, 3 Heroic. */
 export type WowTaleboundDifficulty = 0 | 1 | 2 | 3;
 
 export interface WowTaleboundMember {
@@ -594,12 +594,20 @@ export interface WowTaleboundMember {
     avatarUrl: string | null;
     ducats: number;
     earned: number;
-    /** One entry per boss, in the order of `WowTaleboundResponse.bosses`. */
-    bosses: WowTaleboundDifficulty[];
+    /** Per story, in the order of `WowTaleboundResponse.stories`. */
+    stories: { bosses: WowTaleboundDifficulty[]; finished: WowTaleboundDifficulty }[];
+}
+
+export interface WowTaleboundStory {
+    name: string;
+    bosses: string[];
+    /** The achievement for finishing the story, if it has one. */
+    finish: string | null;
 }
 
 export interface WowTaleboundResponse {
-    bosses: string[];
+    /** Each story, then the bosses outside any story. */
+    stories: WowTaleboundStory[];
     ducatGoal: number;
     members: WowTaleboundMember[];
 }

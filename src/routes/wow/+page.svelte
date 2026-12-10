@@ -502,6 +502,10 @@ async function refreshAll() {
 									data={taleboundData}
 									loading={taleboundLoading}
 									error={taleboundError}
+									onSelectMember={(m) => {
+										const member = wowData && findCharacterMember(wowData, m.realm, m.name);
+										if (member) selectMember(member, 'achievements');
+									}}
 								/>
 
 							{:else if panelView === 'character'}
