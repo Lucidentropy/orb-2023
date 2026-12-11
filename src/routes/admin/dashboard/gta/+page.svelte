@@ -6,6 +6,7 @@
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
+	import { canManageAdmin } from '$lib/admin';
 
 	let { data, form } = $props();
 
@@ -14,6 +15,8 @@
 	function when(value: string): string {
 		return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 	}
+
+	const readOnly = $derived(!canManageAdmin());
 </script>
 
 <div class="flex flex-col gap-6">
@@ -52,11 +55,13 @@
 				<li>Paste it below and save.</li>
 			</ol>
 			<form method="POST" action="?/save" use:enhance class="flex flex-col gap-3">
-				<label class="flex flex-col gap-1">
-					<span class="admin-field-label mb-0">rankMembership response</span>
-					<textarea name="json" rows="10" class="field-input font-mono text-xs" required></textarea>
-				</label>
-				<div><button type="submit" class="btn-primary btn-lg">Save roster</button></div>
+				<fieldset disabled={readOnly} class="contents">
+					<label class="flex flex-col gap-1">
+						<span class="admin-field-label mb-0">rankMembership response</span>
+						<textarea name="json" rows="10" class="field-input font-mono text-xs" required></textarea>
+					</label>
+					<div><button type="submit" class="btn-primary btn-lg">Save roster</button></div>
+				</fieldset>
 			</form>
 		</div>
 	</section>

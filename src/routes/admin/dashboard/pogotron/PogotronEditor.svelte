@@ -2,6 +2,7 @@
 	import { film, list, plus } from 'svelte-awesome/icons';
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import type { PogotronClip } from '$lib/types/admin';
+	import { canManageAdmin } from '$lib/admin';
 
 	let {
 		clips,
@@ -52,7 +53,7 @@
 				<label class="admin-field-label" for="pogo-token">Video ID</label>
 				<input id="pogo-token" class="field-input font-mono" placeholder="lds7umgg8qte1" />
 			</div>
-			<div><button type="button" class="btn-primary btn-lg">Add clip</button></div>
+			<div><button type="button" class="btn-primary btn-lg" disabled={!canManageAdmin()}>Add clip</button></div>
 		</fieldset>
 	</section>
 

@@ -7,7 +7,7 @@
 	import { arrowCircleOLeft, angleDown, bars, times } from 'svelte-awesome/icons';
 	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
 	import { openAccountModal } from '$lib/stores/account.svelte';
-	import { roleAtLeast } from '$lib/types/auth';
+	import { can } from '$lib/types/auth';
 	import type { NavItem } from '$lib/types/nav';
 	import { navItems } from '$lib/data/nav/navItems';
 	import Webamp from '$lib/components/Webamp.svelte';
@@ -95,7 +95,7 @@
 		if (to) activeItem = groupFor(to.url.pathname);
 	});
 
-	const visibleItems = $derived(navItems.filter((item) => !item.devOnly || page.data.localAdmin || roleAtLeast(page.data.user?.role, 'admin')));
+	const visibleItems = $derived(navItems.filter((item) => !item.devOnly || page.data.localAdmin || can(page.data.user?.role, 'admin.view')));
 	const pendingPath = $derived(navigating.to?.url.pathname ?? null);
 	const caretPath = $derived(pendingPath ?? page.url.pathname);
 

@@ -6,6 +6,7 @@
 	import Container from '$lib/ThemeHandler.svelte';
 	import { DASHBOARD_TABS } from '$lib/data/admin/dashboard';
 	import { ORBOT_STATES } from '$lib/data/admin/orbot';
+	import { canManageAdmin } from '$lib/admin';
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
@@ -22,7 +23,12 @@
 <Container>
 	<h1>
 		Admin
-		<p>Dashboard</p>
+		<p>
+			Dashboard
+			{#if !canManageAdmin()}
+				<span class="badge-neutral ml-2 align-middle">Admin Viewer</span>
+			{/if}
+		</p>
 	</h1>
 
 	<nav class="tabs mb-8" aria-label="Dashboard sections">

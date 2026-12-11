@@ -8,6 +8,7 @@
 	import AuditTable from '$lib/components/admin/AuditTable.svelte';
 	import type { AdminUserDetail, AuditEntry } from '$lib/types/admin';
 	import { describeAgent } from '$lib/userAgent';
+	import { canManageAdmin } from '$lib/admin';
 
 	let {
 		account,
@@ -38,6 +39,8 @@
 	function providerName(provider: string): string {
 		return provider === 'battlenet' ? 'Battle.net' : provider[0].toUpperCase() + provider.slice(1);
 	}
+
+	const readOnly = $derived(!canManageAdmin());
 </script>
 
 
@@ -102,23 +105,25 @@
 			<AdminSectionTitle icon={user} title="Account details" about={locked ? "Only the owner can change the owner's details." : 'Name and email, and what this account can do.'} />
 			<div class="flex max-w-xl flex-col gap-6">
 				<form method="POST" action="?/account" use:enhance={keep}>
-					<fieldset class="m-0 flex flex-col gap-5 border-0 p-0 disabled:opacity-60" disabled={locked}>
-						<div>
-							{@render fieldLabel('detail-name', 'Display name')}
-							<input id="detail-name" name="displayName" class="field-input" required minlength="3" maxlength="24" value={account.displayName} />
-						</div>
-						<div>
-							{@render fieldLabel('detail-email', 'Email')}
-							<input id="detail-email" name="email" type="email" class="field-input" value={account.email ?? ''} />
-							<p class="m-0 mt-1.5 text-sm text-orb-muted">
-								{#if account.email}
-									Changing it means it has to be confirmed again.
-								{:else}
-									No email on this account.
-								{/if}
-							</p>
-						</div>
-						<div><button class={BUTTON_PRIMARY}>Save details</button></div>
+					<fieldset disabled={readOnly} class="contents">
+						<fieldset class="m-0 flex flex-col gap-5 border-0 p-0 disabled:opacity-60" disabled={locked}>
+							<div>
+								{@render fieldLabel('detail-name', 'Display name')}
+								<input id="detail-name" name="displayName" class="field-input" required minlength="3" maxlength="24" value={account.displayName} />
+							</div>
+							<div>
+								{@render fieldLabel('detail-email', 'Email')}
+								<input id="detail-email" name="email" type="email" class="field-input" value={account.email ?? ''} />
+								<p class="m-0 mt-1.5 text-sm text-orb-muted">
+									{#if account.email}
+										Changing it means it has to be confirmed again.
+									{:else}
+										No email on this account.
+									{/if}
+								</p>
+							</div>
+							<div><button class={BUTTON_PRIMARY}>Save details</button></div>
+						</fieldset>
 					</fieldset>
 				</form>
 
@@ -128,15 +133,17 @@
 						<p class="m-0 mt-1.5 text-sm text-white">Owner <span class="text-orb-muted">· can't be given or changed on the site</span></p>
 					{:else}
 						<form method="POST" action="?/role" use:enhance={keep}>
-							{@render fieldLabel('detail-role', 'Role')}
-							<div class="flex gap-2">
-								<select id="detail-role" name="role" class="field-input w-44 capitalize" value={account.role}>
-									{#each ASSIGNABLE_ROLES as role (role)}
-										<option value={role}>{role}</option>
-									{/each}
-								</select>
-								<button class="{BUTTON} shrink-0">Change role</button>
-							</div>
+							<fieldset disabled={readOnly} class="contents">
+								{@render fieldLabel('detail-role', 'Role')}
+								<div class="flex gap-2">
+									<select id="detail-role" name="role" class="field-input w-44 capitalize" value={account.role}>
+										{#each ASSIGNABLE_ROLES as role (role)}
+											<option value={role}>{role}</option>
+										{/each}
+									</select>
+									<button class="{BUTTON} shrink-0">Change role</button>
+								</div>
+							</fieldset>
 						</form>
 					{/if}
 				</div>
@@ -161,8 +168,10 @@
 										return keep();
 									}}
 								>
-									<input type="hidden" name="provider" value={link.provider} />
-									<button class={BUTTON}>Unlink</button>
+									<fieldset disabled={readOnly} class="contents">
+										<input type="hidden" name="provider" value={link.provider} />
+										<button class={BUTTON}>Unlink</button>
+									</fieldset>
 								</form>
 							{/if}
 						</dd>
@@ -185,7 +194,9 @@
 										return keep();
 									}}
 								>
-									<button class="{BUTTON} text-danger">Reset 2FA</button>
+									<fieldset disabled={readOnly} class="contents">
+										<button class="{BUTTON} text-danger">Reset 2FA</button>
+									</fieldset>
 								</form>
 							{/if}
 						{:else}
@@ -207,7 +218,9 @@
 			/>
 			{#if account.sessions.length && !locked}
 				<form method="POST" action="?/revokeAll" use:enhance={keep}>
-					<button class={BUTTON}>{isSelf ? 'Sign out other devices' : 'Sign out everywhere'}</button>
+					<fieldset disabled={readOnly} class="contents">
+						<button class={BUTTON}>{isSelf ? 'Sign out other devices' : 'Sign out everywhere'}</button>
+					</fieldset>
 				</form>
 			{/if}
 		</div>
@@ -237,8 +250,10 @@
 										<span class="text-sm text-orb-muted">This device</span>
 									{:else}
 										<form method="POST" action="?/revokeSession" use:enhance={keep}>
-											<input type="hidden" name="session" value={s.id} />
-											<button class={BUTTON}>Sign out</button>
+											<fieldset disabled={readOnly} class="contents">
+												<input type="hidden" name="session" value={s.id} />
+												<button class={BUTTON}>Sign out</button>
+											</fieldset>
 										</form>
 									{/if}
 								</td>
@@ -264,37 +279,39 @@
 				<p class="m-0 text-sm text-orb-muted">Guest accounts don't have a profile.</p>
 			{:else}
 				<form method="POST" action="?/profile" use:enhance={keep}>
-					<fieldset class="m-0 flex flex-col gap-5 border-0 p-0 disabled:opacity-60" disabled={locked}>
-						<fieldset class="m-0 border-0 p-0">
-							<legend class="mb-2 text-sm font-medium text-white">Games they play</legend>
-							<div class="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
-								{#each profileGames as game (game.id)}
-									<label class="check">
-										<input type="checkbox" class="check-input" name="games" value={game.id} checked={account.profile.games.includes(game.id)} />
-										{game.name}
-									</label>
-								{/each}
+					<fieldset disabled={readOnly} class="contents">
+						<fieldset class="m-0 flex flex-col gap-5 border-0 p-0 disabled:opacity-60" disabled={locked}>
+							<fieldset class="m-0 border-0 p-0">
+								<legend class="mb-2 text-sm font-medium text-white">Games they play</legend>
+								<div class="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
+									{#each profileGames as game (game.id)}
+										<label class="check">
+											<input type="checkbox" class="check-input" name="games" value={game.id} checked={account.profile.games.includes(game.id)} />
+											{game.name}
+										</label>
+									{/each}
+								</div>
+							</fieldset>
+							<div class="grid gap-4 sm:grid-cols-2">
+								<div>
+									{@render fieldLabel('detail-tribes', 'Tribes name')}
+									<input id="detail-tribes" name="tribesName" class="field-input" maxlength="40" value={account.profile.tribesName ?? ''} />
+								</div>
+								<div>
+									{@render fieldLabel('detail-gta', 'GTA Online crew')}
+									<input id="detail-gta" name="gtaCrew" class="field-input" maxlength="40" value={account.profile.gtaCrew ?? ''} />
+								</div>
 							</div>
+							<fieldset class="m-0 border-0 p-0">
+								<legend class="mb-2 text-sm font-medium text-white">Who can see it</legend>
+								<div class="flex flex-wrap gap-x-6 gap-y-1.5">
+									<label class="check"><input type="radio" class="check-input" name="visibility" value="public" checked={account.profile.visibility === 'public'} /> Anyone</label>
+									<label class="check"><input type="radio" class="check-input" name="visibility" value="members" checked={account.profile.visibility === 'members'} /> Signed-in people only</label>
+									<label class="check"><input type="radio" class="check-input" name="visibility" value="private" checked={account.profile.visibility === 'private'} /> Invisible, only them and admins</label>
+								</div>
+							</fieldset>
+							<div><button class={BUTTON_PRIMARY}>Save profile</button></div>
 						</fieldset>
-						<div class="grid gap-4 sm:grid-cols-2">
-							<div>
-								{@render fieldLabel('detail-tribes', 'Tribes name')}
-								<input id="detail-tribes" name="tribesName" class="field-input" maxlength="40" value={account.profile.tribesName ?? ''} />
-							</div>
-							<div>
-								{@render fieldLabel('detail-gta', 'GTA Online crew')}
-								<input id="detail-gta" name="gtaCrew" class="field-input" maxlength="40" value={account.profile.gtaCrew ?? ''} />
-							</div>
-						</div>
-						<fieldset class="m-0 border-0 p-0">
-							<legend class="mb-2 text-sm font-medium text-white">Who can see it</legend>
-							<div class="flex flex-wrap gap-x-6 gap-y-1.5">
-								<label class="check"><input type="radio" class="check-input" name="visibility" value="public" checked={account.profile.visibility === 'public'} /> Anyone</label>
-								<label class="check"><input type="radio" class="check-input" name="visibility" value="members" checked={account.profile.visibility === 'members'} /> Signed-in people only</label>
-								<label class="check"><input type="radio" class="check-input" name="visibility" value="private" checked={account.profile.visibility === 'private'} /> Invisible, only them and admins</label>
-							</div>
-						</fieldset>
-						<div><button class={BUTTON_PRIMARY}>Save profile</button></div>
 					</fieldset>
 				</form>
 			{/if}
@@ -324,11 +341,13 @@
 			<div class="flex max-w-xl flex-col gap-8 border-l-2 border-danger/60 pl-6">
 				{#if account.disabledAt}
 					<form method="POST" action="?/enable" class="flex flex-wrap items-center justify-between gap-4" use:enhance={keep}>
-						<div>
-							<p class="m-0 text-sm font-medium text-white">Enable account</p>
-							<p class="m-0 mt-1 text-sm text-orb-muted">Let this account sign in again.</p>
-						</div>
-						<button class={BUTTON}>Enable account</button>
+						<fieldset disabled={readOnly} class="contents">
+							<div>
+								<p class="m-0 text-sm font-medium text-white">Enable account</p>
+								<p class="m-0 mt-1 text-sm text-orb-muted">Let this account sign in again.</p>
+							</div>
+							<button class={BUTTON}>Enable account</button>
+						</fieldset>
 					</form>
 				{:else}
 					<form
@@ -340,31 +359,35 @@
 							return keep();
 						}}
 					>
-						<div>
-							<p class="m-0 text-sm font-medium text-white">Disable account</p>
-							<p class="m-0 mt-1 text-sm text-orb-muted">Signs them out everywhere and blocks sign-in. Nothing is deleted, and it can be undone.</p>
-						</div>
-						<div class="flex flex-wrap gap-2">
-							<label for="detail-reason" class="sr-only">Reason</label>
-							<input id="detail-reason" name="reason" class="field-input max-w-md" maxlength="200" placeholder="Reason (only admins see this)" />
-							<button class="{BUTTON_DANGER} shrink-0">Disable account</button>
-						</div>
+						<fieldset disabled={readOnly} class="contents">
+							<div>
+								<p class="m-0 text-sm font-medium text-white">Disable account</p>
+								<p class="m-0 mt-1 text-sm text-orb-muted">Signs them out everywhere and blocks sign-in. Nothing is deleted, and it can be undone.</p>
+							</div>
+							<div class="flex flex-wrap gap-2">
+								<label for="detail-reason" class="sr-only">Reason</label>
+								<input id="detail-reason" name="reason" class="field-input max-w-md" maxlength="200" placeholder="Reason (only admins see this)" />
+								<button class="{BUTTON_DANGER} shrink-0">Disable account</button>
+							</div>
+						</fieldset>
 					</form>
 				{/if}
 
 				<form method="POST" action="?/delete" class="flex flex-col gap-3" use:enhance>
-					<div>
-						<p class="m-0 text-sm font-medium text-white">Delete account</p>
-						<p class="m-0 mt-1 text-sm text-orb-muted">
-							Removes the account, its sign-ins, devices, profile and characters for good. Type
-							<span class="font-medium text-white">{account.displayName}</span> to confirm.
-						</p>
-					</div>
-					<div class="flex flex-wrap gap-2">
-						<label for="detail-confirm" class="sr-only">Type the display name to confirm</label>
-						<input id="detail-confirm" name="confirm" class="field-input max-w-md" autocomplete="off" bind:value={confirmDelete} />
-						<button class="{BUTTON_DANGER} shrink-0" disabled={confirmDelete.trim().toLowerCase() !== account.displayName.toLowerCase()}>Delete account</button>
-					</div>
+					<fieldset disabled={readOnly} class="contents">
+						<div>
+							<p class="m-0 text-sm font-medium text-white">Delete account</p>
+							<p class="m-0 mt-1 text-sm text-orb-muted">
+								Removes the account, its sign-ins, devices, profile and characters for good. Type
+								<span class="font-medium text-white">{account.displayName}</span> to confirm.
+							</p>
+						</div>
+						<div class="flex flex-wrap gap-2">
+							<label for="detail-confirm" class="sr-only">Type the display name to confirm</label>
+							<input id="detail-confirm" name="confirm" class="field-input max-w-md" autocomplete="off" bind:value={confirmDelete} />
+							<button class="{BUTTON_DANGER} shrink-0" disabled={confirmDelete.trim().toLowerCase() !== account.displayName.toLowerCase()}>Delete account</button>
+						</div>
+					</fieldset>
 				</form>
 			</div>
 		</section>

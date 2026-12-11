@@ -1,5 +1,5 @@
 import { error, redirect, type RequestEvent } from '@sveltejs/kit';
-import { roleAtLeast, type Role, type User } from '$lib/types/auth';
+import { can, type Permission, type User } from '$lib/types/auth';
 
 /** Returns the signed-in user, or sends the visitor to log in and come back. */
 export function requireUser(event: Pick<RequestEvent, 'locals' | 'url'>): User {
@@ -8,14 +8,13 @@ export function requireUser(event: Pick<RequestEvent, 'locals' | 'url'>): User {
 	return user;
 }
 
-export function hasRole(user: Pick<User, 'role'> | null, role: Role): boolean {
-	return roleAtLeast(user?.role, role);
-}
-
-/** Like requireUser, but also needs `role` or higher. */
-export function requireRole(event: Pick<RequestEvent, 'locals' | 'url'>, role: Role): User {
+/** Like requireUser, but also needs `permission`. */
+export function requirePermission(
+	event: Pick<RequestEvent, 'locals' | 'url'>,
+	permission: Permission
+): User {
 	const user = requireUser(event);
-	if (!hasRole(user, role)) error(403, 'Forbidden');
+	if (!can(user.role, permission)) error(403, 'Forbidden');
 	return user;
 }
 

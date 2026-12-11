@@ -198,7 +198,7 @@ export async function unlinkProvider(userId: string, provider: OAuthProvider): P
 const USER_SORT_SQL: Record<UserSort, ReturnType<typeof sql>> = {
 	name: sql`lower(u.display_name)`,
 	email: sql`lower(u.email)`,
-	role: sql`array_position(ARRAY['guest', 'member', 'officer', 'admin', 'owner'], u.role)`,
+	role: sql`array_position(ARRAY['guest', 'member', 'officer', 'viewer', 'admin', 'owner'], u.role)`,
 	joined: sql`u.created_at`,
 	seen: sql`"lastSeenAt"`
 };
@@ -210,10 +210,13 @@ export async function listUsers(options: {
 	dir: 'asc' | 'desc';
 	page: number;
 	pageSize: number;
+	/** Also match the search against emails. */
+	searchEmail?: boolean;
 }): Promise<{ users: AdminUserRow[]; total: number }> {
-	const { search, sort, dir, page, pageSize } = options;
+	const { search, sort, dir, page, pageSize, searchEmail = true } = options;
 	const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
-	const where = sql`WHERE ${search} = '' OR u.display_name ILIKE ${pattern} OR u.email ILIKE ${pattern}`;
+	const emailMatch = searchEmail ? sql`OR u.email ILIKE ${pattern}` : sql``;
+	const where = sql`WHERE ${search} = '' OR u.display_name ILIKE ${pattern} ${emailMatch}`;
 	const order = dir === 'asc' ? sql`ASC NULLS LAST` : sql`DESC NULLS LAST`;
 	const [users, [count]] = await Promise.all([
 		sql<AdminUserRow[]>`

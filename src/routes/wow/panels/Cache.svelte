@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { isAdminViewer } from '$lib/admin';
+
 	let {
 		fetchedAt = null,
 		memberCount = 0,
@@ -121,6 +123,7 @@
 				<button
 					type="button"
 					class="btn-primary flex items-center gap-2"
+					disabled={isAdminViewer()}
 					onclick={doRefresh}
 				>
 					<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">

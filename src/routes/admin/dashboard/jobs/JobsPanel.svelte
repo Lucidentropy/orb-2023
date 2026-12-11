@@ -4,6 +4,7 @@
 	import { database, film, refresh as refreshIcon, server, tasks } from 'svelte-awesome/icons';
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import type { JobRun, JobSummary } from '$lib/types/admin';
+	import { canManageAdmin } from '$lib/admin';
 
 	const JOB_ICONS: Record<string, typeof tasks> = {
 		'wow-refresh': refreshIcon,
@@ -44,6 +45,8 @@
 		await invalidateAll();
 		refreshing = false;
 	}
+
+	const readOnly = $derived(!canManageAdmin());
 </script>
 
 <div class="flex flex-col gap-6">
@@ -89,8 +92,10 @@
 					</dl>
 				</AdminSectionTitle>
 				<form method="POST" action="?/run" class="pl-[1.875rem]" use:enhance={() => async ({ update }) => update({ reset: false })}>
-					<input type="hidden" name="job" value={job.id} />
-					<button class="btn-secondary btn-lg">Run now</button>
+					<fieldset disabled={readOnly} class="contents">
+						<input type="hidden" name="job" value={job.id} />
+						<button class="btn-secondary btn-lg">Run now</button>
+					</fieldset>
 				</form>
 			</div>
 

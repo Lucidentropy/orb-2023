@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { requireRole } from '$lib/server/auth/guards';
+import { requirePermission } from '$lib/server/auth/guards';
 import { audit } from '$lib/server/audit';
 import { pageNumber } from '$lib/server/inputs';
 import {
@@ -64,7 +64,7 @@ export const load = async ({ url, depends }) => {
 
 export const actions = {
 	start: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const takeOver = (await event.request.formData()).get('takeover') === 'on';
 		const refused = await startOrbot('admin', takeOver);
 		if (refused) return fail(409, { message: refused });
@@ -80,7 +80,7 @@ export const actions = {
 	},
 
 	stop: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const refused = await stopOrbot();
 		if (refused) return fail(409, { message: refused });
 		await audit(event, { action: 'admin_orbot_stopped', target: null });
@@ -88,7 +88,7 @@ export const actions = {
 	},
 
 	restart: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const refused = await restartOrbot();
 		if (refused) return fail(409, { message: refused });
 		await audit(event, { action: 'admin_orbot_restarted', target: null });
@@ -96,7 +96,7 @@ export const actions = {
 	},
 
 	leave: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const id = String((await event.request.formData()).get('id') ?? '');
 		const result = await leaveOrbotGuild(id);
 		if ('refused' in result) return fail(409, { message: result.refused });
@@ -109,7 +109,7 @@ export const actions = {
 	},
 
 	roomsHub: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const id = String((await event.request.formData()).get('hub') ?? '');
 		const guild = orbotGuild();
 		if (!guild) return fail(409, { message: "Orbot isn't online here." });
@@ -125,7 +125,7 @@ export const actions = {
 	},
 
 	reactivate: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const form = await event.request.formData();
 		const link = String(form.get('link') ?? '')
 			.trim()
@@ -145,7 +145,7 @@ export const actions = {
 	},
 
 	scanHistory: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const ctx = orbotContext();
 		if (!ctx) return fail(409, { message: "Orbot isn't online here." });
 		const refused = scanHistory(ctx);
@@ -155,7 +155,7 @@ export const actions = {
 	},
 
 	record: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const on = (await event.request.formData()).get('on') === 'on';
 		setOrbotRecording(on);
 		if (on) await audit(event, { action: 'admin_orbot_recording', target: null });

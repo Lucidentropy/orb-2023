@@ -1,6 +1,6 @@
 import type { ProfileSettings } from '$lib/types/members';
 
-export const ROLES = ['guest', 'member', 'officer', 'admin', 'owner'] as const;
+export const ROLES = ['guest', 'member', 'officer', 'viewer', 'admin', 'owner'] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Roles the site can give out. Owner is held by one account and only ever set in the database. */
@@ -9,6 +9,25 @@ export const ASSIGNABLE_ROLES = ROLES.filter((r): r is Exclude<Role, 'owner'> =>
 /** Whether `role` is `min` or higher. */
 export function roleAtLeast(role: Role | null | undefined, min: Role): boolean {
 	return !!role && ROLES.indexOf(role) >= ROLES.indexOf(min);
+}
+
+/**
+ * `admin.view` opens the admin pages, `admin.manage` also runs their actions and `admin.personal`
+ * shows emails and IPs on them, which are masked otherwise.
+ */
+export type Permission = 'admin.view' | 'admin.manage' | 'admin.personal';
+
+const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+	guest: [],
+	member: [],
+	officer: [],
+	viewer: ['admin.view'],
+	admin: ['admin.view', 'admin.manage', 'admin.personal'],
+	owner: ['admin.view', 'admin.manage', 'admin.personal']
+};
+
+export function can(role: Role | null | undefined, permission: Permission): boolean {
+	return !!role && ROLE_PERMISSIONS[role].includes(permission);
 }
 
 export type OAuthProvider = 'discord' | 'battlenet' | 'steam';

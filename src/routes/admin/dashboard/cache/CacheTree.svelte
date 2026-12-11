@@ -2,6 +2,7 @@
 	import { indexCache } from './indexCache';
 	import { enhance } from '$app/forms';
 	import type { CacheSnapshotRow, CacheSortColumn, CacheSortDirection, CacheTable, CacheTreeNode } from '$lib/types/admin';
+	import { canManageAdmin } from '$lib/admin';
 
 	let { table, label, rows }: { table: CacheTable; label: string; rows: CacheSnapshotRow[] } = $props();
 	let open = $state<Record<string, boolean>>({});
@@ -69,6 +70,8 @@
 			};
 		};
 	}
+
+	const readOnly = $derived(!canManageAdmin());
 </script>
 
 {#snippet sortButton(column: CacheSortColumn, title: string, classes: string)}
@@ -88,13 +91,15 @@
 {#snippet clearButton(path: string[], key: string | null, text: string)}
 	{@const label = key ? `Clear ${key}` : `Clear folder ${path.join(' › ')}`}
 	<form method="POST" action="?/clear" use:enhance={confirmClear(text)}>
-		<input type="hidden" name="table" value={table} />
-		{#if key}
-			<input type="hidden" name="key" value={key} />
-		{:else}
-			<input type="hidden" name="path" value={JSON.stringify(path)} />
-		{/if}
-		<button type="submit" class="btn-link size-6 text-lg leading-none text-danger" aria-label={label} title={label}>×</button>
+		<fieldset disabled={readOnly} class="contents">
+			<input type="hidden" name="table" value={table} />
+			{#if key}
+				<input type="hidden" name="key" value={key} />
+			{:else}
+				<input type="hidden" name="path" value={JSON.stringify(path)} />
+			{/if}
+			<button type="submit" class="btn-link size-6 text-lg leading-none text-danger" aria-label={label} title={label}>×</button>
+		</fieldset>
 	</form>
 {/snippet}
 

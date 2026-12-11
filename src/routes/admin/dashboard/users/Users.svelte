@@ -5,6 +5,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { ASSIGNABLE_ROLES, type AdminUserRow, type UserCounts, type UserSort } from '$lib/types/auth';
+	import { canManageAdmin } from '$lib/admin';
 
 	let {
 		data,
@@ -89,6 +90,8 @@
 		const providers = user.providers.map((p) => (p === 'battlenet' ? 'Battle.net' : p[0].toUpperCase() + p.slice(1)));
 		return [...(user.hasPassword ? ['Password'] : []), ...providers];
 	}
+
+	const readOnly = $derived(!canManageAdmin());
 </script>
 
 <div class="flex flex-col gap-8">
@@ -199,9 +202,11 @@
 										return async ({ update }) => update({ reset: false });
 									}}
 								>
-									<input type="hidden" name="id" value={user.id} />
-									<span class="text-success">On</span>
-									<button class="btn-link text-sm text-danger">Reset</button>
+									<fieldset disabled={readOnly} class="contents">
+										<input type="hidden" name="id" value={user.id} />
+										<span class="text-success">On</span>
+										<button class="btn-link text-sm text-danger">Reset</button>
+									</fieldset>
 								</form>
 							{:else}
 								<span class="text-orb-subtle">{form?.resetId === user.id ? 'Reset' : 'Off'}</span>
@@ -212,19 +217,21 @@
 								<span class="font-medium text-white" title="The owner role can't be given or changed on the site">Owner</span>
 							{:else}
 								<form method="POST" action="?/role" class="flex items-center gap-2" use:enhance={() => async ({ update }) => update({ reset: false })}>
-									<input type="hidden" name="id" value={user.id} />
-									<select
-										name="role"
-										class="field-input w-32 py-1.5 capitalize"
-										aria-label="Role for {user.displayName}"
-										value={user.role}
-										onchange={(e) => e.currentTarget.form?.requestSubmit()}
-									>
-										{#each ASSIGNABLE_ROLES as role (role)}
-											<option value={role}>{role}</option>
-										{/each}
-									</select>
-									{#if form?.savedId === user.id}<span class="text-xs text-success" role="status">Saved</span>{/if}
+									<fieldset disabled={readOnly} class="contents">
+										<input type="hidden" name="id" value={user.id} />
+										<select
+											name="role"
+											class="field-input w-32 py-1.5 capitalize"
+											aria-label="Role for {user.displayName}"
+											value={user.role}
+											onchange={(e) => e.currentTarget.form?.requestSubmit()}
+										>
+											{#each ASSIGNABLE_ROLES as role (role)}
+												<option value={role}>{role}</option>
+											{/each}
+										</select>
+										{#if form?.savedId === user.id}<span class="text-xs text-success" role="status">Saved</span>{/if}
+									</fieldset>
 								</form>
 							{/if}
 						</td>

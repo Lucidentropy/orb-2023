@@ -1,22 +1,27 @@
-import { requireRole } from '$lib/server/auth/guards';
+import { requirePermission } from '$lib/server/auth/guards';
 import { fail, redirect } from '@sveltejs/kit';
 import { disableTwoFactor } from '$lib/server/auth/twoFactor';
 import { audit } from '$lib/server/audit';
+import { maskEmail, seesPersonalData } from '$lib/server/admin/personalData';
 import { getUserById, listUsers, setUserRole, userCounts } from '$lib/server/auth/users';
 import { ASSIGNABLE_ROLES, USER_SORTS, type Role, type UserSort } from '$lib/types/auth';
 
 import { UUID, pageNumber } from '$lib/server/inputs';
 const PAGE_SIZE = 25;
 
-export const load = async ({ url }) => {
+export const load = async (event) => {
+	const { url } = event;
+	const personal = seesPersonalData(event);
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
 	const sortParam = url.searchParams.get('sort');
-	const sort: UserSort = USER_SORTS.find((s) => s === sortParam) ?? 'joined';
+	const found: UserSort = USER_SORTS.find((s) => s === sortParam) ?? 'joined';
+	// Ordering by email would hint at hidden addresses, so it falls back to name.
+	const sort: UserSort = found === 'email' && !personal ? 'name' : found;
 	const dir: 'asc' | 'desc' = url.searchParams.get('dir') === 'asc' ? 'asc' : 'desc';
 	const requestedPage = pageNumber(url.searchParams.get('page'));
 
 	const [{ users, total }, counts] = await Promise.all([
-		listUsers({ search: q, sort, dir, page: requestedPage, pageSize: PAGE_SIZE }),
+		listUsers({ search: q, sort, dir, page: requestedPage, pageSize: PAGE_SIZE, searchEmail: personal }),
 		userCounts()
 	]);
 	const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -25,12 +30,13 @@ export const load = async ({ url }) => {
 		canonical.searchParams.set('page', String(pages));
 		redirect(303, canonical.pathname + canonical.search);
 	}
-	return { q, sort, dir, page: requestedPage, pages, pageSize: PAGE_SIZE, total, users, counts };
+	const shown = personal ? users : users.map((user) => ({ ...user, email: maskEmail(user.email) }));
+	return { q, sort, dir, page: requestedPage, pages, pageSize: PAGE_SIZE, total, users: shown, counts };
 };
 
 export const actions = {
 	role: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const form = await event.request.formData();
 		const id = String(form.get('id') ?? '');
 		const role = String(form.get('role') ?? '') as Role;
@@ -42,7 +48,7 @@ export const actions = {
 	},
 
 	resetTwoFactor: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const id = String((await event.request.formData()).get('id') ?? '');
 		if (!UUID.test(id)) return fail(400, { message: 'Unknown user.' });
 		const user = await getUserById(id);

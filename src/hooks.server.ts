@@ -9,7 +9,7 @@ import { ensureAnalyticsTable } from '$lib/server/analytics';
 import { startCachePurgeSchedule } from '$lib/server/cacheHandler';
 import { isAdminPath, isLocalRequest } from '$lib/server/adminAccess';
 import { UUID } from '$lib/server/inputs';
-import { roleAtLeast } from '$lib/types/auth';
+import { can } from '$lib/types/auth';
 import { runMigrations } from '$lib/server/migrate';
 import { purgeSessionsAndGuests } from '$lib/server/admin/jobsPanel';
 import { runJob } from '$lib/server/jobs';
@@ -64,9 +64,13 @@ export const handle: Handle = async ({ event, resolve }) => {
     }
     if (event.route.id === '/admin/dashboard/users/[id]' && !UUID.test(event.params.id ?? '')) error(404, 'Not Found');
     // Answered as missing rather than forbidden, so the admin pages don't show up to outsiders.
-    const localRead = (event.request.method === 'GET' || event.request.method === 'HEAD') && isLocalRequest(event);
-    if (isAdminPath(event.route.id ?? '') && !localRead && !roleAtLeast(event.locals.user?.role, 'admin'))
-        error(404, 'Not Found');
+    // Reading needs admin.view; anything else (form actions, API writes) needs admin.manage.
+    if (isAdminPath(event.route.id ?? '')) {
+        const read = event.request.method === 'GET' || event.request.method === 'HEAD';
+        const role = event.locals.user?.role;
+        const allowed = read ? isLocalRequest(event) || can(role, 'admin.view') : can(role, 'admin.manage');
+        if (!allowed) error(404, 'Not Found');
+    }
 
     if (/^\/(?:reset-password|verify-email|auth)(?:\/|$)/.test(event.route.id ?? '')) {
         event.setHeaders({ 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' });

@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { isAdminViewer } from '$lib/admin';
     import { formatRealmSlug } from '$lib/wow/characters';
     import type { WowEnrichedMember, WowCharData, WowSectionCache } from '$lib/types/wow';
 
@@ -163,7 +164,7 @@
         <button
             type="button"
             class="btn-ghost rounded border border-border-faint/60 bg-bg-deep/40 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-orb-highlight transition hover:border-orb-highlight/60 hover:bg-bg-deep/70 disabled:opacity-50"
-            disabled={refreshing || !charData?.meta}
+            disabled={refreshing || !charData?.meta || isAdminViewer()}
             onclick={refreshCharacter}
         >
             {refreshing ? 'Refreshing...' : 'Refresh this character'}

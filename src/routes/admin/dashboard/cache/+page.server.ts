@@ -1,4 +1,4 @@
-import { requireRole } from '$lib/server/auth/guards';
+import { requirePermission } from '$lib/server/auth/guards';
 import { fail } from '@sveltejs/kit';
 import { audit } from '$lib/server/audit';
 import { apiSettings } from '$lib/server/admin/apiSettingsPanel';
@@ -16,7 +16,7 @@ export const load = async ({ url }) => {
 
 export const actions = {
 	clear: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const form = await event.request.formData();
 		const table = String(form.get('table') ?? '');
 		if (!isCacheTable(table)) return fail(400, { message: 'Unknown cache table.' });

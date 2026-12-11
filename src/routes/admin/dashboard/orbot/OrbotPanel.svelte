@@ -32,6 +32,7 @@
 		OrbotMember,
 		OrbotStatus
 	} from '$lib/types/orbot';
+	import { canManageAdmin } from '$lib/admin';
 
 	let {
 		data,
@@ -201,6 +202,8 @@
 		() =>
 		async ({ update }: { update: (options?: { reset?: boolean }) => Promise<void> }) =>
 			update({ reset: false });
+
+	const readOnly = $derived(!canManageAdmin());
 </script>
 
 <div class="flex flex-col">
@@ -232,18 +235,24 @@
 							return keepForm();
 						}}
 					>
-						<input type="hidden" name="takeover" value="on" />
-						<button class="btn-primary btn-lg" disabled={!status.configured}>Take over</button>
+						<fieldset disabled={readOnly} class="contents">
+							<input type="hidden" name="takeover" value="on" />
+							<button class="btn-primary btn-lg" disabled={!status.configured}>Take over</button>
+						</fieldset>
 					</form>
 				{:else}
 					<form method="POST" action="?/start" use:enhance={keepForm}>
-						<button class="btn-primary btn-lg" disabled={!status.configured || running}
-							>Start</button
-						>
+						<fieldset disabled={readOnly} class="contents">
+							<button class="btn-primary btn-lg" disabled={!status.configured || running}
+								>Start</button
+							>
+						</fieldset>
 					</form>
 				{/if}
 				<form method="POST" action="?/restart" use:enhance={keepForm}>
-					<button class="btn-secondary btn-lg" disabled={!status.configured}>Restart</button>
+					<fieldset disabled={readOnly} class="contents">
+						<button class="btn-secondary btn-lg" disabled={!status.configured}>Restart</button>
+					</fieldset>
 				</form>
 				<form
 					method="POST"
@@ -258,9 +267,11 @@
 						return keepForm();
 					}}
 				>
-					<button class="btn-danger btn-lg" disabled={!running && status.state !== 'error'}
-						>Stop</button
-					>
+					<fieldset disabled={readOnly} class="contents">
+						<button class="btn-danger btn-lg" disabled={!running && status.state !== 'error'}
+							>Stop</button
+						>
+					</fieldset>
 				</form>
 			</div>
 			<div class="flex flex-wrap gap-3">
@@ -445,10 +456,12 @@
 										return keepForm();
 									}}
 								>
-									<input type="hidden" name="id" value={other.id} />
-									<button class="btn-danger btn-sm" disabled={status.state !== 'online'}
-										>Leave</button
-									>
+									<fieldset disabled={readOnly} class="contents">
+										<input type="hidden" name="id" value={other.id} />
+										<button class="btn-danger btn-sm" disabled={status.state !== 'online'}
+											>Leave</button
+										>
+									</fieldset>
 								</form>
 							</li>
 						{/each}
@@ -513,23 +526,25 @@
 					about="Since the site last started, newest first."
 				/>
 				<form method="POST" action="?/record" class="mb-4" use:enhance={keepForm}>
-					<label class="check">
-						<input
-							type="checkbox"
-							role="switch"
-							class="switch-input"
-							name="on"
-							checked={recording}
-							disabled={!running}
-							onchange={(e) => e.currentTarget.form?.requestSubmit()}
-						/>
-						Record every event
-					</label>
-					<p class="m-0 mt-1 text-sm text-orb-muted">
-						{recording
-							? `Recording the raw data Discord sends Orbot. Stops by itself at ${time(status.recordingUntil!)}.`
-							: 'Adds the raw data of everything Discord sends Orbot to this log, for up to 15 minutes.'}
-					</p>
+					<fieldset disabled={readOnly} class="contents">
+						<label class="check">
+							<input
+								type="checkbox"
+								role="switch"
+								class="switch-input"
+								name="on"
+								checked={recording}
+								disabled={!running}
+								onchange={(e) => e.currentTarget.form?.requestSubmit()}
+							/>
+							Record every event
+						</label>
+						<p class="m-0 mt-1 text-sm text-orb-muted">
+							{recording
+								? `Recording the raw data Discord sends Orbot. Stops by itself at ${time(status.recordingUntil!)}.`
+								: 'Adds the raw data of everything Discord sends Orbot to this log, for up to 15 minutes.'}
+						</p>
+					</fieldset>
 				</form>
 				{#if status.log.length}
 					<div class="overflow-x-auto">
@@ -709,21 +724,23 @@
 						class="flex flex-wrap items-end gap-3"
 						use:enhance={keepForm}
 					>
-						<div class="w-full sm:max-w-xs">
-							<label class="admin-field-label" for="rooms-hub">Hub channel</label>
-							<select
-								id="rooms-hub"
-								name="hub"
-								class="field-input py-2.5"
-								value={guild.rooms.hubId ?? ''}
-							>
-								<option value="">Off</option>
-								{#each guild.rooms.channels as channel (channel.id)}
-									<option value={channel.id}>{channel.name}</option>
-								{/each}
-							</select>
-						</div>
-						<button class="btn-secondary btn-lg">Save</button>
+						<fieldset disabled={readOnly} class="contents">
+							<div class="w-full sm:max-w-xs">
+								<label class="admin-field-label" for="rooms-hub">Hub channel</label>
+								<select
+									id="rooms-hub"
+									name="hub"
+									class="field-input py-2.5"
+									value={guild.rooms.hubId ?? ''}
+								>
+									<option value="">Off</option>
+									{#each guild.rooms.channels as channel (channel.id)}
+										<option value={channel.id}>{channel.name}</option>
+									{/each}
+								</select>
+							</div>
+							<button class="btn-secondary btn-lg">Save</button>
+						</fieldset>
 					</form>
 				</div>
 			</section>
@@ -765,36 +782,38 @@
 						class="flex flex-col gap-4"
 						use:enhance={keepForm}
 					>
-						<div class="w-full max-w-xl">
-							<label class="admin-field-label" for="reactivate-link">Message link</label>
-							<input
-								id="reactivate-link"
-								name="link"
-								type="url"
-								class="field-input py-2.5"
-								placeholder="https://discord.com/channels/…"
-								value={guild.reactivate.link ?? ''}
-							/>
-							<p class="field-hint">
-								In Discord, right-click the message and choose Copy Message Link. Leave it empty to
-								turn Reactivate off.
-							</p>
-						</div>
-						<div class="w-full sm:max-w-xs">
-							<label class="admin-field-label" for="reactivate-role">Role</label>
-							<select
-								id="reactivate-role"
-								name="role"
-								class="field-input py-2.5"
-								value={guild.reactivate.roleId ?? ''}
-							>
-								<option value="">Choose a role</option>
-								{#each assignableRoles as role (role.id)}
-									<option value={role.id}>{role.name}</option>
-								{/each}
-							</select>
-						</div>
-						<div><button class="btn-secondary btn-lg">Save</button></div>
+						<fieldset disabled={readOnly} class="contents">
+							<div class="w-full max-w-xl">
+								<label class="admin-field-label" for="reactivate-link">Message link</label>
+								<input
+									id="reactivate-link"
+									name="link"
+									type="url"
+									class="field-input py-2.5"
+									placeholder="https://discord.com/channels/…"
+									value={guild.reactivate.link ?? ''}
+								/>
+								<p class="field-hint">
+									In Discord, right-click the message and choose Copy Message Link. Leave it empty to
+									turn Reactivate off.
+								</p>
+							</div>
+							<div class="w-full sm:max-w-xs">
+								<label class="admin-field-label" for="reactivate-role">Role</label>
+								<select
+									id="reactivate-role"
+									name="role"
+									class="field-input py-2.5"
+									value={guild.reactivate.roleId ?? ''}
+								>
+									<option value="">Choose a role</option>
+									{#each assignableRoles as role (role.id)}
+										<option value={role.id}>{role.name}</option>
+									{/each}
+								</select>
+							</div>
+							<div><button class="btn-secondary btn-lg">Save</button></div>
+						</fieldset>
 					</form>
 					{#if guild.reactivate.link}
 						<p class="m-0 text-sm text-orb-muted">
@@ -841,9 +860,11 @@
 						{/if}
 						<div class="flex flex-wrap items-center gap-3">
 							<form method="POST" action="?/scanHistory" use:enhance={keepForm}>
-								<button class="btn-secondary btn-lg" disabled={!!activity.scanning}
-									>{activity.scanned ? 'Scan again' : 'Scan message history'}</button
-								>
+								<fieldset disabled={readOnly} class="contents">
+									<button class="btn-secondary btn-lg" disabled={!!activity.scanning}
+										>{activity.scanned ? 'Scan again' : 'Scan message history'}</button
+									>
+								</fieldset>
 							</form>
 							<p class="m-0 text-sm text-orb-muted">
 								{#if activity.scanning}

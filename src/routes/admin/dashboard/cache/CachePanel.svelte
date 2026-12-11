@@ -7,6 +7,7 @@
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import type { CacheTable } from '$lib/types/admin';
 	import CacheTree from './CacheTree.svelte';
+	import { canManageAdmin } from '$lib/admin';
 
 	let {
 		data,
@@ -37,6 +38,8 @@
 		if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
 		return `${bytes} B`;
 	}
+
+	const readOnly = $derived(!canManageAdmin());
 </script>
 
 <div class="flex flex-col gap-6">
@@ -72,9 +75,11 @@
 					return async ({ update }) => update({ reset: false });
 				}}
 			>
-				<input type="hidden" name="table" value={data.table} />
-				<input type="hidden" name="all" value="1" />
-				<button class="btn-secondary btn-lg text-danger">Clear all of {TABLE_LABELS[data.table]}</button>
+				<fieldset disabled={readOnly} class="contents">
+					<input type="hidden" name="table" value={data.table} />
+					<input type="hidden" name="all" value="1" />
+					<button class="btn-secondary btn-lg text-danger">Clear all of {TABLE_LABELS[data.table]}</button>
+				</fieldset>
 			</form>
 		</div>
 

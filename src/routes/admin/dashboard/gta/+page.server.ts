@@ -1,4 +1,4 @@
-import { requireRole } from '$lib/server/auth/guards';
+import { requirePermission } from '$lib/server/auth/guards';
 import { fail } from '@sveltejs/kit';
 import { audit } from '$lib/server/audit';
 import { getCrew, parseCrew, saveCrew } from '$lib/server/gtaCrew';
@@ -10,7 +10,7 @@ export const load = async () => {
 
 export const actions = {
 	save: async (event) => {
-		requireRole(event, 'admin');
+		requirePermission(event, 'admin.manage');
 		const text = String((await event.request.formData()).get('json') ?? '');
 		const crew = parseCrew(text);
 		if (typeof crew === 'string') return fail(400, { message: crew });

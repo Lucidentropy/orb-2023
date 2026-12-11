@@ -47,6 +47,8 @@ export async function listAudit(options: {
 	search?: string;
 	page?: number;
 	pageSize?: number;
+	/** Also match the search against IPs. */
+	searchIp?: boolean;
 }): Promise<{ entries: AuditEntry[]; total: number }> {
 	const pageSize = options.pageSize ?? PAGE_SIZE;
 	const page = Math.max(1, options.page ?? 1);
@@ -55,7 +57,7 @@ export async function listAudit(options: {
 	const where = sql`
 		WHERE (${options.action ?? null}::text IS NULL OR action = ${options.action ?? null})
 		AND (${options.userId ?? null}::uuid IS NULL OR actor_id = ${options.userId ?? null} OR target_id = ${options.userId ?? null})
-		AND (${search} = '' OR actor_name ILIKE ${pattern} OR target_name ILIKE ${pattern} OR ip ILIKE ${pattern})
+		AND (${search} = '' OR actor_name ILIKE ${pattern} OR target_name ILIKE ${pattern} ${options.searchIp === false ? sql`` : sql`OR ip ILIKE ${pattern}`})
 	`;
 	const [entries, [count]] = await Promise.all([
 		sql<AuditEntry[]>`

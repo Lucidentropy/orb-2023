@@ -32,7 +32,7 @@ import { blur } from 'svelte/transition';
 import type { WowActivityItem, WowEnrichedMember, WowApiResponse, WowNeighborhoodPlot, WowTaleboundResponse, WowCharacterTab as CharacterTab } from '$lib/types/wow';
 
 import Container from '$lib/ThemeHandler.svelte';
-import { isAdmin } from '$lib/admin';
+import { isAdmin, isAdminViewer } from '$lib/admin';
 import { activityCharacter } from '$lib/wow/activity';
 import { characterPath, characterSlug, editionForRealm, isForeverRealm } from '$lib/wow/characters';
 
@@ -448,7 +448,7 @@ async function refreshAll() {
 						type="button"
 						class="wow-btn ml-auto"
 						title={refreshError || 'Rebuild the retail and Forever rosters now'}
-						disabled={refreshing}
+						disabled={refreshing || isAdminViewer()}
 						onclick={refreshAll}
 					>
 						{refreshing ? 'Refreshing...' : refreshError ? 'Refresh failed' : 'Refresh'}
