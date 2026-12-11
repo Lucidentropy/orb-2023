@@ -274,14 +274,16 @@ export type TribesMap = {
     interiors: { data: string; textures: string; lightmaps: string };
     /** Haze start and end distance. */
     haze: [number, number];
+    /** The CD track the mission plays ($cdTrack in the .MIS); track 1 is the game data. */
+    cdTrack?: number;
     skyHeight: number;
     sun: { azimuth: number; incidence: number };
     /** Team bases: game x, y, height and rotation about up. */
     bases: [number, number, number, number][];
-    /** Orbits: name, game x, y, height, radius, rise and start angle. */
-    spots: [string, number, number, number, number, number, number][];
-    /** Fixed cameras: name, game x, y, height, tilt, heading, then optional aim tweaks. */
+    /** The mission's observer drop points: name, game x, y, height, tilt, heading, then optional lift and turn. */
     observers: [string, number, number, number, number, number, number?, number?][];
+    /** Added to every observer camera: metres up, and tilt in radians. */
+    cameraOffset?: [number, number];
 };
 
 /** A recording converted for the replay header. */
@@ -290,4 +292,10 @@ export type TribesReplay = {
     map: string;
     title: string;
     file: string;
+    /** The mod the match was played on, whose scripts (src/lib/data/tribes/mods/<mod>/scripts.vol) define its weapons, sounds and timings. */
+    mod: string;
+    /** Shown beside the scoreboard: when it was played, the mission type and whose recording it is. */
+    date?: string;
+    missionType?: string;
+    recordedBy?: string;
 };

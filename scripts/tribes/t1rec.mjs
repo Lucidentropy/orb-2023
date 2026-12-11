@@ -380,20 +380,32 @@ export function readEvents(b, on = {}) {
 			on.playerAdd?.({ id, name, skin, voice, team });
 		},
 		0x44c: () => {},
+		// A scoreboard line: a team's or a client's text, with its sort key.
 		0x44d: () => {
-			if (b.flag()) b.int(4);
-			else b.int(7);
-			b.int(32);
-			s();
+			const team = b.flag();
+			const id = team ? b.int(4) : b.int(7);
+			const sort = b.int(32);
+			const text = s();
+			on.scoreLine?.({ team, id, sort, text });
 		},
 		0x44f: () => {
 			b.burn(32);
 			const id = b.int(32);
-			on.teamAdd?.({ id, name: s(), skin: s() });
+			const name = s(),
+				skin = s();
+			on.teamAdd?.({ id, name, skin });
 		},
 		0x450: () => {},
-		0x452: () => on.teamChange?.({ id: b.int(7) + 0x800, team: b.int(4) - 1 }),
-		0x453: () => on.say?.({ id: b.int(12), type: b.int(5), text: s() }),
+		// Fields are read before the handler call: optional chaining would skip them with no handler.
+		0x452: () => {
+			const id = b.int(7) + 0x800;
+			const team = b.int(4) - 1;
+			on.teamChange?.({ id, team });
+		},
+		0x453: () => {
+			const message = { id: b.int(12), type: b.int(5), text: s() };
+			on.say?.(message);
+		},
 		0x455: () => {
 			b.int(10);
 			b.int(2);
@@ -432,13 +444,12 @@ export function readEvents(b, on = {}) {
 		0x45d: () => (b.int(7), s()),
 		0x45f: () => (b.int(7), s()),
 		0x460: () => (b.int(10), b.int(2), b.int(8)),
+		// Each client's ping and packet loss.
 		0x461: () => {
 			const n = b.int(7);
-			for (let i = 0; i < n; i++) {
-				b.int(7);
-				b.int(8);
-				b.float(6);
-			}
+			const clients = [];
+			for (let i = 0; i < n; i++) clients.push({ id: b.int(7), ping: b.int(8), loss: b.float(6) });
+			on.pings?.(clients);
 		},
 		0x462: () => (b.int(7), s())
 	};

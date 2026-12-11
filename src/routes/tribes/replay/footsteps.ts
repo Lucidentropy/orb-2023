@@ -12,7 +12,8 @@ const FOOT_RANGE: [number, number] = [2, 30];
 const NEAR_RANGE: [number, number] = [5, 40];
 /** Meters per footfall: half the heavy armor's run cycle. */
 const STEP = 3.5;
-const LANDING_SPEED = 6;
+// Hard landings only; the heavy armor takes damage from 25 m/s (ArmorData.cs).
+const LANDING_SPEED = 15;
 
 /**
  * Footfalls and landings along a recorded track of [ms, x, y, z] in game axes. `floor` gives the
@@ -47,7 +48,7 @@ export function footstepCues(
 		}
 		if (airborneSince !== null) {
 			const falling = ((pz - z) * 1000) / dt;
-			if (time - airborneSince > 300 && falling > LANDING_SPEED)
+			if (time - airborneSince > 500 && falling > LANDING_SPEED)
 				cues.push({ time, point, url: LAND, level: 0.7, range: NEAR_RANGE });
 			airborneSince = null;
 		}

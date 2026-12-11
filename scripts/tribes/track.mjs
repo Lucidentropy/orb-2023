@@ -1,7 +1,7 @@
 // Pulls the recording player's position and velocity (PSC section, plain floats at bit 90) and
 // follows the other player through the ghost section by continuity.
 import { readRecords, readPacketHead } from './t1rec.mjs';
-import { matchDiscImpacts, readDiscEvents } from './discs.mjs';
+import { matchDiscImpacts, readDiscEvents, uniqueBlasts } from './discs.mjs';
 
 const f32 = new Float32Array(1),
 	u32 = new Uint32Array(f32.buffer);
@@ -22,6 +22,7 @@ export function track(file, from, to) {
 		moves = [],
 		shots = [],
 		impacts = [],
+		blasts = [],
 		chat = [];
 	let last = null,
 		lastAt = 0;
@@ -35,7 +36,7 @@ export function track(file, from, to) {
 		if (!events.ok || !b.flag()) continue;
 		const s = b.bit + 90;
 		if (s + 192 > b.max) continue;
-		readDiscEvents(r.data, r.time, s + 192, shots, impacts);
+		readDiscEvents(r.data, r.time, s + 192, shots, impacts, blasts);
 		const pos = [0, 1, 2].map((k) => fl(b, s + k * 32));
 		const vel = [3, 4, 5].map((k) => fl(b, s + k * 32));
 		if (!inMap(pos)) continue;
@@ -57,5 +58,12 @@ export function track(file, from, to) {
 			lastAt = r.time;
 		} else if (r.time - lastAt > 3000) last = null;
 	}
-	return { me, them, moves, chat, ...matchDiscImpacts(shots, impacts) };
+	return {
+		me,
+		them,
+		moves,
+		chat,
+		grenades: uniqueBlasts(blasts),
+		...matchDiscImpacts(shots, impacts)
+	};
 }

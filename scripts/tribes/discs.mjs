@@ -32,7 +32,7 @@ const vectorAt = (data, bit) =>
 const inBroadside = ([x, y, z]) => x > -1100 && x < 700 && y > -900 && y < 700 && z > 60 && z < 500;
 
 // Scan after the PSC position and velocity while the intervening ghost layouts are unknown.
-export function readDiscEvents(data, time, firstBit, shots, impacts) {
+export function readDiscEvents(data, time, firstBit, shots, impacts, blasts) {
 	const end = data.length * 8;
 	for (let bit = firstBit; bit + EXPLOSION.length + 96 + ROCKET_EFFECT.length <= end; bit++) {
 		const word = bitsAt(data, bit);
@@ -51,7 +51,28 @@ export function readDiscEvents(data, time, firstBit, shots, impacts) {
 			const pos = vectorAt(data, explosion);
 			if (inBroadside(pos)) impacts.push({ time, pos });
 		}
+		// Grenade blasts (grenadeExp) share the explosion prefix with one set bit after it. They
+		// sit on the ground away from any disc, and line up with the shrapnel kills.
+		if (
+			blasts &&
+			(word & ((1 << EXPLOSION.length) - 1)) === explosionBits &&
+			bitsAt(data, explosion) & 1
+		) {
+			const pos = vectorAt(data, explosion + 1);
+			if (inBroadside(pos) && (pos[0] !== 0 || pos[1] !== 0)) blasts.push({ time, pos });
+		}
 	}
+}
+
+/** Drops repeats of the same blast, which later packets send again. */
+export function uniqueBlasts(blasts) {
+	const seen = new Map();
+	return blasts.filter(({ time, pos }) => {
+		const key = pos.join(',');
+		const previous = seen.get(key) ?? -Infinity;
+		seen.set(key, time);
+		return time - previous > 1000;
+	});
 }
 
 export function matchDiscImpacts(shots, impacts) {

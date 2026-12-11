@@ -12,6 +12,8 @@ export type ReplayAudioData = {
 	deathCues: { time: number; point: number[] }[];
 	/** Other positioned sounds: chaingun fire, ricochets, footsteps. */
 	cues?: ReplayCue[];
+	/** Sounds that run the whole match, such as a station's power hum. */
+	hums?: { url: string; level: number; point: number[]; range: [near: number, far: number] }[];
 };
 
 const launchUrl = '/audio/tribes/replay/rocket2.wav';
@@ -41,7 +43,8 @@ export function createReplayAudio({
 	explosions,
 	voices,
 	deathCues,
-	cues = []
+	cues = [],
+	hums = []
 }: ReplayAudioData) {
 	const ctx = new AudioContext();
 	const output = ctx.createGain();
@@ -76,7 +79,12 @@ export function createReplayAudio({
 		.filter(({ time }) => time >= 0 && time < length)
 		.sort((a, b) => a.time - b.time);
 	const buffers = new Map<string, AudioBuffer>();
-	for (const url of new Set([flightUrl, jetUrl, ...events.map((event) => event.url)])) {
+	for (const url of new Set([
+		flightUrl,
+		jetUrl,
+		...hums.map(({ url }) => url),
+		...events.map((event) => event.url)
+	])) {
 		void fetch(url)
 			.then(async (response) => {
 				if (response.ok) buffers.set(url, await ctx.decodeAudioData(await response.arrayBuffer()));
@@ -87,6 +95,10 @@ export function createReplayAudio({
 	const playing = new Set<AudioBufferSourceNode>();
 	const loops = new Map<ReplayFlight, { source: AudioBufferSourceNode; gain: GainNode }>();
 	const jets = new Map<string, { source: AudioBufferSourceNode; gain: GainNode }>();
+	const humming = new Map<
+		(typeof hums)[number],
+		{ source: AudioBufferSourceNode; gain: GainNode }
+	>();
 	let lastClock: number | null = null;
 	let next = 0;
 
@@ -119,6 +131,7 @@ export function createReplayAudio({
 		playing.clear();
 		loops.clear();
 		jets.clear();
+		humming.clear();
 	}
 
 	function reset() {
@@ -177,6 +190,19 @@ export function createReplayAudio({
 				playing.delete(source);
 				jets.delete(player);
 			}
+			for (const hum of hums) {
+				const level = hum.level * attenuation(eye, hum.point, ...hum.range);
+				const active = humming.get(hum);
+				if (active && level <= 0) {
+					active.source.stop();
+					playing.delete(active.source);
+					humming.delete(hum);
+				} else if (active) active.gain.gain.setTargetAtTime(level, ctx.currentTime, 0.1);
+				else if (level > 0) {
+					const loop = play(hum.url, level, 1, 0);
+					if (loop) humming.set(hum, loop);
+				}
+			}
 			for (const { player, point, strength } of thrust) {
 				const level = 0.35 * strength * attenuation(eye, point, 2, 100);
 				const active = jets.get(player);
@@ -186,6 +212,9 @@ export function createReplayAudio({
 					if (loop) jets.set(player, loop);
 				}
 			}
+		},
+		setVolume(volume: number) {
+			output.gain.value = 0.55 * volume;
 		},
 		dispose() {
 			reset();

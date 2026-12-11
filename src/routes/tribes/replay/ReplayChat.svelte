@@ -71,6 +71,13 @@
 			16px / 12px 'Tribes Replay HUD',
 			monospace;
 		overflow-wrap: anywhere;
+		animation: chat-in 0.25s ease-out;
+	}
+
+	@keyframes chat-in {
+		from {
+			opacity: 0;
+		}
 	}
 
 	.messages {

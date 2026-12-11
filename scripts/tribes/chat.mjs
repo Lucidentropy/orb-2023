@@ -1,11 +1,9 @@
-// Names used in the match. Panda identifies their alias with a chat message.
-const chatNames = { 2049: 'd(Beth L.)/dx', 2050: '|5150|FSB-SPY' };
 const localStatus =
 	/^(?:Station Access (?:On|Off)$|Resupply Complete$|You couldn't buy\b|You received\b)/i;
-const playerNames = { '|5150|FSB-SPY': 'FSB-SPY', 'd(Beth L.)/dx': 'DVCxPanda' };
-const players = /\|5150\|FSB-SPY|d\(Beth L\.\)\/dx/g;
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
-function deathFromMessage(text) {
+/** Reads a kill message into [victim, killer, death sequence, weapon], with names as shown. */
+function deathFromMessage(text, players, playerNames) {
 	const names = [...text.matchAll(players)];
 	if (names[0]?.index !== 0) return;
 	const first = names[0][0];
@@ -47,7 +45,18 @@ function deathFromMessage(text) {
 	}
 }
 
-export function exportReplayChat(events, start, end) {
+/**
+ * The chat, voice cues and kill messages from start to end. names maps each game name to the name
+ * shown; chatIds maps chat sender ids to game names.
+ */
+export function exportReplayChat(events, start, end, { names, chatIds }) {
+	const players = new RegExp(
+		Object.keys(names)
+			.sort((a, b) => b.length - a.length)
+			.map(escape)
+			.join('|'),
+		'g'
+	);
 	const chat = [];
 	const voices = [];
 	const deaths = [];
@@ -58,9 +67,9 @@ export function exportReplayChat(events, start, end) {
 		const at = time - start;
 		if (id && cue && at >= 0 && /^[a-z0-9_]+$/i.test(cue)) voices.push([at, cue.toLowerCase()]);
 		if (!visible || (!id && localStatus.test(visible))) continue;
-		chat.push(id ? [at, visible, chatNames[id] ?? `Player ${id}`] : [at, visible]);
+		chat.push(id ? [at, visible, chatIds[id] ?? `Player ${id}`] : [at, visible]);
 		if (!id && at >= 0) {
-			const death = deathFromMessage(visible);
+			const death = deathFromMessage(visible, players, names);
 			if (death) deaths.push([at, ...death]);
 		}
 	}

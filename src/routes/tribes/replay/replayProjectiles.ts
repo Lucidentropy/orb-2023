@@ -173,6 +173,8 @@ function createBlastDraw(
 	) => {
 		gl.useProgram(program);
 		gl.bindVertexArray(vao);
+		gl.activeTexture(gl.TEXTURE5);
+		gl.bindTexture(gl.TEXTURE_2D, texture);
 		gl.uniformMatrix4fv(viewProj, false, matrix);
 		gl.uniform3fv(viewForward, forward);
 		gl.uniform1i(atlas, 5);
@@ -215,7 +217,9 @@ export function createProjectileRenderer(
 	ground: (x: number, y: number) => number,
 	blastAsset: BlastAsset | null,
 	hasPlayers: boolean,
-	discModels: boolean
+	discModels: boolean,
+	grenades: RecordedExplosion[] = [],
+	grenadeAsset: BlastAsset | null = null
 ) {
 	if (!spawns.length && !explosions.length && !hasPlayers) return null;
 	const discs = spawns.map(([time, x, y, z, vx, vy, vz, impactMs]) => {
@@ -240,6 +244,10 @@ export function createProjectileRenderer(
 	const drawBlast =
 		blastAsset && explosions.length
 			? createBlastDraw(gl, makeProgram, explosions, blastAsset)
+			: null;
+	const drawGrenades =
+		grenadeAsset && grenades.length
+			? createBlastDraw(gl, makeProgram, grenades, grenadeAsset)
 			: null;
 	const drawQuad = (p: Vec3, x: Vec3, y: Vec3, kind: number, alpha = 1) => {
 		gl.uniform3fv(center, p);
@@ -300,10 +308,11 @@ export function createProjectileRenderer(
 				origin[1] + direction[1] * half,
 				origin[2] + direction[2] * half
 			];
-			const side = viewFacingSide(direction, center, eye, right, 0.13 + strength * 0.045);
+			const side = viewFacingSide(direction, center, eye, right, 0.26 + strength * 0.09);
 			drawQuad(center, scale(direction, half), side, 2, strength);
 		});
 		drawBlast?.(time, matrix, right, up, forward, metersPerPixel);
+		drawGrenades?.(time, matrix, right, up, forward, metersPerPixel);
 		gl.depthMask(true);
 		gl.disable(gl.BLEND);
 	}

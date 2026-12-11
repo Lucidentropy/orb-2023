@@ -23,8 +23,8 @@ import type { TribesMap, TribesReplay } from '$lib/types/tribes';
 export type ReplayScene = {
 	/**
 	 * Renders the view at `clock` ms along the camera's circuit and returns the canvas. Spot 0
-	 * circles both bases, 1 to 3 circle a roof or plasma turret, and the rest are the
-	 * mission's observer points. `zoom` scales the camera's distance.
+	 * circles both bases, then come the mission's observer points, the Duel Cam and a follow cam
+	 * per player. `zoom` scales the camera's distance.
 	 */
 	draw: (
 		clock: number,
@@ -40,13 +40,36 @@ export type ReplayScene = {
 	jetSounds: () => ReplayJetSound[];
 	spots: number;
 	views: string[];
-	replay: (ReplayAudioData & { chat?: ReplayMessage[]; kills: ReplayKill[] }) | null;
+	replay:
+		| (ReplayAudioData & {
+				chat?: ReplayMessage[];
+				kills: ReplayKill[];
+				scoreboard?: ReplayScoreboard;
+				/** When the recording lost sight of a player, so views of them should cut away. */
+				absent: { player: string; from: number; to: number }[];
+		  })
+		| null;
 	dispose: () => void;
 };
 
 /** A camera flown by hand in scene space. The draw call resolves collisions on its eye. */
 /** A death on the timeline: when, who went down and who (if anyone) got the kill. */
-export type ReplayKill = { time: number; victim: string; killer: string | null };
+/** The game's Tab scoreboard over the match; each list is [ms, ...], latest entry wins. */
+export type ReplayScoreboard = {
+	teamNames: string[];
+	teams: [time: number, player: string, team: number][];
+	teamScores: [time: number, team: number, score: number][];
+	scores: [time: number, player: string, score: number][];
+	pings: [time: number, player: string, ping: number, loss: number][];
+};
+
+export type ReplayKill = {
+	time: number;
+	victim: string;
+	killer: string | null;
+	/** The kill feed line the game printed for it. */
+	message?: string;
+};
 
 export type FreeCamera = { eye: number[]; yaw: number; pitch: number };
 
@@ -112,6 +135,9 @@ void main() {
 
 // Models are placed by offset and turn about up, lit by the mission's sun and ambient light.
 // Shape vertices (part 0 and up) are first moved by their node's pose; interiors have part -1.
+/** How many unshaded texture layers the model shader can take. */
+const GLOWS = 32;
+
 const modelVs = `#version 300 es
 in vec3 pos;
 in vec2 uv;
@@ -124,6 +150,7 @@ uniform float lightRow;
 uniform vec2 lightSize;
 uniform mat4 parts[40];
 uniform vec3 blinks;
+uniform float glows[${GLOWS}];
 uniform float blinkFrame;
 uniform float texShift;
 uniform vec3 offset;
@@ -148,7 +175,10 @@ void main() {
 	// Blinking lights glow, stepping through their blink frames.
 	vec3 off = abs(layer - blinks);
 	bool lamp = min(off.x, min(off.y, off.z)) < 0.5;
-	vLit = lamp ? 1.0 : ${AMBIENT} + ${SUN} * abs(dot(n, sun));
+	// So do the other surfaces the game draws unshaded, such as wall displays and lamps.
+	bool glow = lamp;
+	for (int i = 0; i < ${GLOWS}; i++) glow = glow || abs(layer - glows[i]) < 0.5;
+	vLit = glow ? 1.0 : ${AMBIENT} + ${SUN} * abs(dot(n, sun));
 	vUv = vec3(uv, lamp ? layer + blinkFrame : layer + texShift);
 	// Interior surfaces with a baked lightmap use it in place of the sun (pixel coordinates).
 	vLight = light.x < 0.0 ? vec2(-1.0) : (light + vec2(0.0, lightRow)) / lightSize;
@@ -383,6 +413,7 @@ type Interiors = {
 	lightmapSize: number[];
 	/** First of the five texture layers each blinking light (blue, red, green) steps through. */
 	blinks: number[];
+	glows?: number[];
 };
 
 function lerpRotation(a: number[], b: number[], f: number) {
@@ -519,6 +550,11 @@ type Duel = {
 	][];
 	equipment?: [time: number, player: string, weapon: string, evidence?: 'kill' | 'spawn'][];
 	bursts?: RecordedBurst[];
+	/** grenadeExp blasts from hand grenades and the grenade launcher. */
+	grenades?: RecordedExplosion[];
+	/** The recording player's station use: [on ms, off ms]. */
+	stations?: [number, number][];
+	scoreboard?: ReplayScoreboard;
 };
 type ReplayDeath = { time: number; end: number; move: string; duration: number };
 type Replay = {
@@ -531,6 +567,10 @@ type Replay = {
 	equipment: [number, string][];
 	/** When this player's chaingun fires a round. */
 	firing: number[];
+	/** Stretches the recording has no position for, outside deaths: [from, to] ms. */
+	gaps: [number, number][];
+	/** When the player hit the ground hard enough to play the landing sequence. */
+	landings: number[];
 	aim: { time: number; yaw: number; pitch: number }[];
 };
 
@@ -546,12 +586,13 @@ async function loadDuel(file: string): Promise<Duel | null> {
 	}
 }
 
-async function loadBlastAsset(): Promise<BlastAsset | null> {
+/** An explosion's cel mesh and frames, exported by scripts/tribes/export-blast.mjs. */
+async function loadBlastAsset(name: string): Promise<BlastAsset | null> {
 	try {
 		const dir = '/images/tribes/replay';
 		const [response, atlas] = await Promise.all([
-			fetch(`${dir}/bluex.json`, { signal: AbortSignal.timeout(15000) }),
-			loadImage(`${dir}/bluex.png`)
+			fetch(`${dir}/${name}.json`, { signal: AbortSignal.timeout(15000) }),
+			loadImage(`${dir}/${name}.png`)
 		]);
 		if (!response.ok) return null;
 		const meta: Omit<BlastAsset, 'atlas'> = await response.json();
@@ -616,6 +657,10 @@ function positionBreak(a: number[], b: number[]) {
 	return gap > 600 || distance > 12 + gap * 0.12;
 }
 
+/** A silence this long in a player's track means the recording lost sight of them. */
+const GAP_MS = 1000;
+const missingAt = (r: Replay, t: number) => r.gaps.some(([from, to]) => t > from && t < to);
+
 function respawnAt(samples: number[][], time: number, end: number, ghost: boolean) {
 	const travel = (a: number[], b: number[]) => Math.hypot(b[1] - a[1], b[2] - a[2], b[3] - a[3]);
 	let stillSince: number | undefined;
@@ -643,11 +688,155 @@ function respawnAt(samples: number[][], time: number, end: number, ghost: boolea
 }
 
 /** Fills in facing (from travel where the recording has none) and distance walked per sample. */
+// The opponent's ghost updates arrive with late-90s latency; averaging nearby updates takes out
+// the jitter at the cost of a few tens of milliseconds of exact timing.
+const SMOOTH_MS = 120;
+
+/** Weighted average of each position with its neighbours within SMOOTH_MS, never across a break. */
+function smoothTrack(samples: number[][]) {
+	return samples.map((sample, i) => {
+		let total = 1;
+		const sum = [sample[1], sample[2], sample[3]];
+		for (const step of [-1, 1]) {
+			for (let j = i + step, prev = sample; j >= 0 && j < samples.length; j += step) {
+				const other = samples[j];
+				const distance = Math.abs(other[0] - sample[0]);
+				if (
+					distance > SMOOTH_MS ||
+					positionBreak(...((step > 0 ? [prev, other] : [other, prev]) as [number[], number[]]))
+				)
+					break;
+				const weight = 1 - distance / SMOOTH_MS;
+				for (let k = 0; k < 3; k++) sum[k] += other[k + 1] * weight;
+				total += weight;
+				prev = other;
+			}
+		}
+		return [sample[0], ...sum.map((v) => v / total), ...sample.slice(4)];
+	});
+}
+
+/** The inventory station's open and working sounds, at the station nearest the player. */
+// Hand grenades (Mine.cs, item.cs) go off 2 s after the throw, which adds 9 m/s to the
+// thrower's own velocity, under the terrain's 20 m/s² gravity.
+const GRENADE_FUSE = 2000;
+const GRENADE_THROW = 9;
+const GRAVITY = 20;
+
+type GrenadeFlight = {
+	from: number;
+	land: number;
+	to: number;
+	origin: number[];
+	velocity: number[];
+	rest: number[];
+};
+
+/** Rebuilds each grenade's throw from its blast: the thrower and flight time whose arc needs a throw nearest 9 m/s. */
+function grenadeFlights(
+	blasts: RecordedExplosion[],
+	players: Replay[],
+	ground: (x: number, y: number) => number
+): GrenadeFlight[] {
+	return blasts.flatMap(([to, bx, by, bz]) => {
+		const from = to - GRENADE_FUSE;
+		let best: (GrenadeFlight & { miss: number }) | null = null;
+		for (const r of players) {
+			if (r.gaps.some(([a, b]) => from > a && from < b)) continue;
+			const a = r.samples[sampleIndex(r.samples, from - 100)];
+			const b = r.samples[sampleIndex(r.samples, from + 100)];
+			const p = r.samples[sampleIndex(r.samples, from)];
+			if (Math.abs(p[0] - from) > 300) continue;
+			const span = (b[0] - a[0]) / 1000;
+			const pv =
+				span > 0.05 && !positionBreak(a, b)
+					? [1, 2, 3].map((k) => (b[k] - a[k]) / span)
+					: [0, 0, 0];
+			const origin = [p[1], p[2], p[3] + 1.5];
+			for (let t = 0.2; t <= 1.95; t += 0.05) {
+				const velocity = [
+					(bx - origin[0]) / t,
+					(by - origin[1]) / t,
+					(bz - origin[2] + 0.5 * GRAVITY * t * t) / t
+				];
+				const miss = Math.abs(Math.hypot(...velocity.map((v, k) => v - pv[k])) - GRENADE_THROW);
+				const buried = [0.25, 0.5, 0.75, 0.9].some((part) => {
+					const u = t * part;
+					const z = origin[2] + velocity[2] * u - 0.5 * GRAVITY * u * u;
+					return z < ground(origin[0] + velocity[0] * u, origin[1] + velocity[1] * u) - 0.3;
+				});
+				if (buried) continue;
+				if (!best || miss < best.miss)
+					best = { from, land: from + t * 1000, to, origin, velocity, rest: [bx, by, bz], miss };
+			}
+		}
+		return best && best.miss < 12 ? [best] : [];
+	});
+}
+
+/** Where a thrown grenade is, in scene coordinates. */
+function grenadeAt(g: GrenadeFlight, time: number) {
+	const t = (Math.min(time, g.land) - g.from) / 1000;
+	const [x, y, z] =
+		time >= g.land
+			? g.rest
+			: g.origin.map((v, k) => v + g.velocity[k] * t - (k === 2 ? 0.5 * GRAVITY * t * t : 0));
+	return [x, z, -y];
+}
+
+type StationVisit = { on: number; off: number; placement: number };
+
+/** Each station visit, at the inventory station (placement index) nearest the player. */
+function stationVisits(
+	uses: [number, number][],
+	player: Replay | undefined,
+	placements: { model: string; pos: number[] }[]
+): StationVisit[] {
+	if (!player) return [];
+	return uses.flatMap(([on, off]) => {
+		const [, x, y, z] = player.samples[sampleIndex(player.samples, on)];
+		let placement = -1;
+		let best = Infinity;
+		placements.forEach(({ model, pos }, i) => {
+			const d = Math.hypot(pos[0] - x, pos[1] - y, pos[2] - z);
+			if (model === 'inventory_sta' && d < best) [placement, best] = [i, d];
+		});
+		return placement < 0 ? [] : [{ on, off, placement }];
+	});
+}
+
+/** How far a station's opening sequence has run (0 shut, 1 open): it opens on use and closes after. */
+function stationOpen(visits: StationVisit[], placement: number, time: number, duration: number) {
+	const visit = visits.find(
+		(v) => v.placement === placement && time >= v.on && time < v.off + duration
+	);
+	if (!visit) return 0;
+	const opened = clamp01((Math.min(time, visit.off) - visit.on) / duration);
+	return time < visit.off ? opened : Math.max(0, opened - (time - visit.off) / duration);
+}
+
+/** The station's open and working sounds. */
+function stationCues(
+	visits: StationVisit[],
+	placements: { pos: number[] }[],
+	sound: string
+): ReplayCue[] {
+	return visits.flatMap(({ on, off, placement }) => {
+		const { pos } = placements[placement];
+		const point = [pos[0], pos[2], -pos[1]];
+		return [
+			{ time: on, point, url: `${sound}/inv_activate.wav`, level: 0.8, range: [2, 40] },
+			{ time: off, point, url: `${sound}/inv_use.wav`, level: 0.8, range: [2, 40] }
+		];
+	});
+}
+
 function replays(duel: Duel, deathMoves: Record<string, ShapeAnim>): Replay[] {
 	return duel.players.flatMap(({ name, skin, samples: recorded }) => {
 		// A zero horizontal position is a placeholder in the opponent's ghost track.
-		const samples = recorded.filter((sample) => sample[1] !== 0 || sample[2] !== 0);
-		if (!samples.length) return [];
+		const kept = recorded.filter((sample) => sample[1] !== 0 || sample[2] !== 0);
+		if (!kept.length) return [];
+		const samples = kept[0].length < 5 ? smoothTrack(kept) : kept;
 		const facing: number[] = [];
 		const walked: number[] = [0];
 		const discTimes = new Set(
@@ -715,6 +904,13 @@ function replays(duel: Duel, deathMoves: Record<string, ShapeAnim>): Replay[] {
 			);
 			return { time, end, move, duration: 1000 * (deathMoves[move]?.duration ?? 2.5) };
 		});
+		const gaps: [number, number][] = [];
+		for (let i = 1; i < samples.length; i++) {
+			const [from, to] = [samples[i - 1][0], samples[i][0]];
+			if (to - from < GAP_MS) continue;
+			if (deaths.some(({ time, end }) => from < end && to > time)) continue;
+			gaps.push([from, to]);
+		}
 		const equipment: [number, string][] = (duel.equipment ?? [])
 			.filter(([, player]) => player === name)
 			.map(([time, , weapon]) => [time, weapon]);
@@ -728,6 +924,8 @@ function replays(duel: Duel, deathMoves: Record<string, ShapeAnim>): Replay[] {
 				deaths,
 				equipment,
 				firing: [] as number[],
+				gaps,
+				landings: [] as number[],
 				aim
 			}
 		];
@@ -772,7 +970,31 @@ function playerAt(r: Replay, t: number, ground: Ground) {
 			deathAge: t - death.time
 		};
 	}
-	return { ...playerMotionAt(r, t, ground), deathAge: undefined, deathMove: undefined };
+	return { ...easedMotionAt(r, t, ground), deathAge: undefined, deathMove: undefined };
+}
+
+// The heavy armor's landing sequence (harmor.DTS).
+const LANDING_MS = 1167;
+const LANDING_SOUND = 'land_on_ground.wav';
+// Blends between sequences ease over this long, as the game's do, rather than snapping.
+const BLEND_MS = 150;
+
+/** The motion at `t`, with sequence weights averaged over the last BLEND_MS and the landing sequence after a hard landing. */
+function easedMotionAt(r: Replay, t: number, ground: Ground) {
+	const now = playerMotionAt(r, t, ground);
+	const before = [BLEND_MS / 2, BLEND_MS].map((back) => playerMotionAt(r, t - back, ground).layers);
+	const layers = now.layers.map((layer, i) => ({
+		...layer,
+		weight: (layer.weight + before[0][i].weight + before[1][i].weight) / 3
+	}));
+	const landed = r.landings.findLast((time) => time <= t);
+	const age = landed === undefined ? Infinity : t - landed;
+	if (age < LANDING_MS) {
+		const hold = 1 - smooth(LANDING_MS * 0.45, LANDING_MS, age);
+		for (const layer of layers) layer.weight *= 1 - hold;
+		layers.push({ move: 'landing', weight: hold, t: age / LANDING_MS, loop: false });
+	}
+	return { ...now, layers };
 }
 
 function playerMotionAt(r: Replay, t: number, ground: Ground) {
@@ -951,9 +1173,9 @@ export async function createReplayScene(
 	mission: TribesMap,
 	recording?: TribesReplay
 ): Promise<ReplayScene | null> {
-	const { bases, spots: SPOTS, observers: OBSERVERS } = mission;
+	const { bases, observers: OBSERVERS, cameraOffset: [RAISE, TILT] = [0, 0] } = mission;
 	const CENTRE = [(bases[0][0] + bases[1][0]) / 2, (bases[0][1] + bases[1][1]) / 2];
-	const DUEL_VIEW = 1 + SPOTS.length + OBSERVERS.length;
+	const DUEL_VIEW = 1 + OBSERVERS.length;
 	const canvas = document.createElement('canvas');
 	const gl = canvas.getContext('webgl2', { antialias: true });
 	if (!gl) return null;
@@ -967,6 +1189,7 @@ export async function createReplayScene(
 			lightImg,
 			duel,
 			blast,
+			grenadeBlast,
 			armorImg,
 			deaths,
 			weapons
@@ -978,7 +1201,8 @@ export async function createReplayScene(
 			loadImage(mission.interiors.textures),
 			loadImage(mission.interiors.lightmaps),
 			recording ? loadDuel(recording.file) : null,
-			loadBlastAsset(),
+			loadBlastAsset('bluex'),
+			loadBlastAsset('fiery'),
 			loadImage('/images/tribes/replay/heavy-armor.png').catch(() => null),
 			loadDeathMoves(),
 			loadWeaponAssets()
@@ -998,7 +1222,9 @@ export async function createReplayScene(
 			groundAt,
 			blast,
 			players.length > 0,
-			!!weapons?.models['disc-shell']
+			!!weapons?.models['disc-shell'],
+			duel?.grenades,
+			grenadeBlast
 		);
 		const scenePoint = (p: number[], rise = 0): [number, number, number] => [
 			p[0],
@@ -1010,6 +1236,8 @@ export async function createReplayScene(
 			const at = r && playerAt(r, time, groundAt);
 			return at && at.deathAge === undefined ? at.pos : null;
 		};
+		const visits = stationVisits(duel?.stations ?? [], players[0], interiors?.placements ?? []);
+		const thrown = grenadeFlights(duel?.grenades ?? [], players, groundAt);
 		const shots = chaingunShots(
 			duel?.bursts ?? [],
 			(name, time) => {
@@ -1065,15 +1293,28 @@ export async function createReplayScene(
 						: [];
 				})
 			),
-			...players.flatMap((r) =>
-				footstepCues(r.samples, (x, y, height) =>
+			...(duel?.grenades ?? []).map(
+				([time, x, y, z]): ReplayCue => ({
+					time,
+					point: [x, z, -y],
+					url: `${sound}/bxplo3.wav`,
+					level: 0.85,
+					range: [8, 500]
+				})
+			),
+			...stationCues(visits, interiors?.placements ?? [], sound),
+			...players.flatMap((r) => {
+				const steps = footstepCues(r.samples, (x, y, height) =>
 					baseCollision.hasSupport(x, height, -y)
 						? { height, hard: true }
 						: { height: groundAt(x, y), hard: false }
-				)
-			)
+				);
+				r.landings = steps.filter(({ url }) => url.endsWith(LANDING_SOUND)).map(({ time }) => time);
+				return steps;
+			})
 		];
 		const effectPose = new Float32Array(40 * 16);
+		const stationPose = new Float32Array(40 * 16);
 
 		const terrainProg = program(gl, terrainVs, terrainFs(mission));
 		const modelProg = program(gl, modelVs, modelFs(mission));
@@ -1157,6 +1398,7 @@ export async function createReplayScene(
 			'haze',
 			'parts',
 			'blinks',
+			'glows',
 			'blinkFrame',
 			'texShift',
 			'lightmap',
@@ -1172,7 +1414,6 @@ export async function createReplayScene(
 		const baseHeight = (bases[0][2] + bases[1][2]) / 2;
 		const views = [
 			'Cinematic Cam',
-			...SPOTS.map(([name]) => name),
 			...OBSERVERS.map(([name]) => name),
 			...(players.length ? ['Duel Cam', ...players.map(({ name }) => `Follow ${name}`)] : [])
 		];
@@ -1190,7 +1431,16 @@ export async function createReplayScene(
 				? {
 						length: duel.length,
 						chat: duel.chat,
-						kills: (duel.deaths ?? []).map(([time, victim, killer]) => ({ time, victim, killer })),
+						absent: players.flatMap(({ name, gaps }) =>
+							gaps.map(([from, to]) => ({ player: name, from, to }))
+						),
+						scoreboard: duel.scoreboard,
+						kills: (duel.deaths ?? []).map(([time, victim, killer]) => ({
+							time,
+							victim,
+							killer,
+							message: duel.chat?.find(([at, , sender]) => at === time && !sender)?.[1]
+						})),
 						flights: projectiles?.flights ?? [],
 						explosions: duel.explosions ?? [],
 						voices: duel.voices ?? [],
@@ -1200,7 +1450,15 @@ export async function createReplayScene(
 								return { time, point: [x, z, -y] };
 							})
 						),
-						cues
+						cues,
+						hums: (interiors?.placements ?? [])
+							.filter(({ model }) => model === 'inventory_sta')
+							.map(({ pos }) => ({
+								url: `${sound}/inv_power.wav`,
+								level: 0.35,
+								point: [pos[0], pos[2] + 1, -pos[1]],
+								range: [1, 10] as [number, number]
+							}))
 					}
 				: null,
 			camera() {
@@ -1224,8 +1482,7 @@ export async function createReplayScene(
 
 				let eye: number[];
 				let target: number[];
-				const close = SPOTS[spot - 1];
-				const watch = OBSERVERS[spot - 1 - SPOTS.length];
+				const watch = OBSERVERS[spot - 1];
 				const followed = players[spot - DUEL_VIEW - 1];
 				const replayTime = duel ? replayClock % duel.length : 0;
 				if (free) {
@@ -1271,7 +1528,7 @@ export async function createReplayScene(
 				} else if (watch) {
 					// The game's own view, panning gently either side; zooming out backs away along it.
 					const [, gx, gy, gz, gameTilt, heading, lift = 0, right = 0] = watch;
-					const tilt = gameTilt + lift;
+					const tilt = gameTilt + lift + TILT;
 					const yaw = heading - right + Math.sin(clock * 0.00015) * 0.12;
 					const look = [
 						-Math.sin(yaw) * Math.cos(tilt),
@@ -1279,22 +1536,10 @@ export async function createReplayScene(
 						-Math.cos(yaw) * Math.cos(tilt)
 					];
 					const back = (zoom - 1) * 40;
-					eye = [gx - look[0] * back, gz - look[1] * back, -gy - look[2] * back];
+					eye = [gx - look[0] * back, gz + RAISE - look[1] * back, -gy - look[2] * back];
 					const [ex, ey] = toGrid(map, eye[0], eye[2]);
 					eye[1] = Math.max(eye[1], heightAt(map, ex, ey) + 2);
 					target = eye.map((x, k) => x + look[k] * 100);
-				} else if (close) {
-					const [, gx, gy, gz, orbitRadius, orbitRise, orbitStart] = close;
-					const radius = orbitRadius * zoom;
-					const rise = orbitRise * zoom;
-					const centre = [gx, gz, -gy];
-					const angle = clock * 0.00005 + orbitStart;
-					eye = [centre[0] + Math.cos(angle) * radius, 0, centre[2] + Math.sin(angle) * radius];
-					const [ex, ey] = toGrid(map, eye[0], eye[2]);
-					eye[1] = Math.max(heightAt(map, ex, ey) + 3, gz + rise);
-					// Aim a little left of the spot so it sits clear of the logo.
-					const aim = Math.atan2(centre[0] - eye[0], centre[2] - eye[2]) + 0.32;
-					target = [eye[0] + Math.sin(aim) * radius, gz, eye[2] + Math.cos(aim) * radius];
 				} else {
 					const angle = clock * 0.000018 + 0.6;
 					const radius = 380 * zoom;
@@ -1414,11 +1659,24 @@ export async function createReplayScene(
 				const step = lamp ? ((clock / 1000 / lamp.duration) * 4) % 1 : 0;
 				const blinks = [0, 1, 2].map((k) => interiors.blinks?.[k] ?? -10);
 				gl.uniform3fv(mu.blinks, blinks);
+				gl.uniform1fv(
+					mu.glows,
+					Array.from({ length: GLOWS }, (_, k) => interiors.glows?.[k] ?? -10)
+				);
 				gl.uniform1f(mu.blinkFrame, Math.floor(step * 5));
-				interiors.placements.forEach(({ model, pos, rot, light, spin }) => {
+				interiors.placements.forEach(({ model, pos, rot, light, spin }, index) => {
 					gl.uniform1f(mu.lightRow, light ?? 0);
 					const m = interiors.models[model];
-					if (poses[model]) gl.uniformMatrix4fv(mu.parts, false, poses[model]);
+					const opening = interiors.shapes[model]?.moves?.activate;
+					const open = opening
+						? stationOpen(visits, index, replayTime, opening.duration * 1000)
+						: 0;
+					if (opening && open > 0) {
+						posePartsAt(interiors.shapes[model], 0, stationPose, [
+							{ anim: opening, t: open, weight: 1, loop: false }
+						]);
+						gl.uniformMatrix4fv(mu.parts, false, stationPose);
+					} else if (poses[model]) gl.uniformMatrix4fv(mu.parts, false, poses[model]);
 					gl.uniform3f(mu.offset, pos[0], pos[2], -pos[1]);
 					gl.uniform1f(mu.turn, -rot - (spin ? clock * SPIN : 0));
 					const screen = interiors.shapes[model]?.frames;
@@ -1447,7 +1705,7 @@ export async function createReplayScene(
 				for (const r of players) {
 					const shape = interiors.shapes[r.model];
 					const model = interiors.models[r.model];
-					if (!shape?.moves || !model || !duel) continue;
+					if (!shape?.moves || !model || !duel || missingAt(r, replayTime)) continue;
 					const at = playerAt(r, replayTime, groundAt);
 					const death = at.deathMove ? deaths[at.deathMove] : null;
 					const pose =
@@ -1553,6 +1811,12 @@ export async function createReplayScene(
 							return { x, y, at };
 						});
 					for (const { x, y, at } of discPoses) place(x, y, [0, 1, 0], at, 'disc-shell');
+					for (const g of thrown) {
+						if (replayTime < g.from || replayTime >= g.to) continue;
+						const spin = (Math.min(replayTime, g.land) - g.from) * 0.012;
+						const [c, s] = [Math.cos(spin), Math.sin(spin)];
+						place([1, 0, 0], [0, c, s], [0, -s, c], grenadeAt(g, replayTime), 'grenade');
+					}
 					gl.enable(gl.BLEND);
 					gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
 					gl.depthMask(false);

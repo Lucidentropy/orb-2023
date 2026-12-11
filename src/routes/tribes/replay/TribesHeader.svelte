@@ -1,9 +1,29 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Icon from 'svelte-awesome';
+	import TribesMusic from './TribesMusic.svelte';
+	import ReplayScoreboard from './ReplayScoreboard.svelte';
+	import {
+		faBackwardStep,
+		faCaretLeft,
+		faCaretRight,
+		faChevronLeft,
+		faChevronRight,
+		faCompress,
+		faExpand,
+		faFilm,
+		faForwardStep,
+		faPause,
+		faPlay,
+		faShuffle,
+		faTableList,
+		faVideo,
+		faVolumeXmark
+	} from '@fortawesome/free-solid-svg-icons';
 	import ReplayChat from './ReplayChat.svelte';
 	import { chatEndAt } from './replayChat';
 	import { createReplayAudio } from './replayAudio';
-	import { createReplayScene, type FreeCamera, type ReplayScene } from './scene';
+	import { createReplayScene, type FreeCamera, type ReplayKill, type ReplayScene } from './scene';
 	import type { TribesMap, TribesReplay } from '$lib/types/tribes';
 
 	let {
@@ -35,12 +55,71 @@
 	let speed = $state(1);
 	let seekRevision = $state(0);
 	let chatEnd = $state(0);
+	let chatPlaced = $state(false);
+	let hoveredKill = $state<ReplayKill | null>(null);
 	let chatTop = $state(8);
 	let chatWidth = $state<number | undefined>();
 	let muted = $state(true);
+	const VOLUMES = [0.35, 0.65, 1];
+	const VOLUME_NAMES = ['Soft', 'Medium', 'Loud'];
+	let volume = $state(1);
+	// Sound comes on with the first expand, unless it has been switched off by hand since.
+	let soundChosen = false;
+	let autoCam = $state(false);
+	let showBoard = $state(false);
+	let music = $state<ReturnType<typeof TribesMusic>>();
+	let boardShown = false;
+	let boardTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/** The scoreboard opens by itself for the first 30 seconds of the first expand. */
+	let introducing = $state(false);
+	const boardInfo = $derived(
+		[
+			['Recording', recording?.title],
+			['Map', map.name],
+			['Mission', recording?.missionType],
+			['Played', recording?.date],
+			['Recorded by', recording?.recordedBy],
+			['Mod', recording?.mod],
+			['Length', replay?.length ? clockLabel(replay.length) : undefined]
+		].filter((entry): entry is [string, string] => !!entry[1])
+	);
+
+	/**
+	 * Each expand is a warm-up: Cinematic Cam with the scoreboard up for a minute, then the auto
+	 * camera takes over from the host's view.
+	 */
+	function introduceBoard() {
+		boardShown = true;
+		autoCam = true;
+		clearTimeout(boardTimer);
+		selectSpot(0, true);
+		if (!replay?.scoreboard) return;
+		showBoard = true;
+		introducing = true;
+		boardTimer = setTimeout(hideBoard, 60_000);
+	}
+
+	function hideBoard() {
+		clearTimeout(boardTimer);
+		showBoard = false;
+		if (!introducing) return;
+		introducing = false;
+		if (autoCam && hostView() >= 0) selectSpot(hostView(), true);
+	}
+
+	// The recording's host saw the match with no lag, so the auto camera watches the action through them.
+	const hostView = () =>
+		views.indexOf(`Follow ${recording?.recordedBy ?? replay?.absent[0]?.player}`);
+
+	function toggleBoard() {
+		if (showBoard) hideBoard();
+		else showBoard = true;
+	}
 	let replayAudio: ReturnType<typeof createReplayAudio> | undefined;
 	let spotAt = -Infinity;
-	let autoViewElapsed = 0;
+	// Cinematic Cam opens the page and gets a full rotation before the first change.
+	let autoViewElapsed = -9000;
 	let flying = $state(false);
 	let mouseLocked = $state(false);
 	let free: FreeCamera | null = null;
@@ -48,12 +127,96 @@
 	let refresh = () => {};
 
 	const length = $derived(replay?.length ?? 0);
+	// The view a cut away from a missing player left, to go back to once they reappear.
+	let cutFrom: number | null = null;
+	// Auto cameras hold a view at least this long, and change it at the latest after the longer.
+	const HOLD_MS = 6000;
+	const ROTATE_MS = 15_000;
+	// Around a kill, from the fight before it to the moment after.
+	const ACTION_BEFORE_MS = 15_000;
+	const ACTION_AFTER_MS = 4000;
+	// The shortest lull between fights that the auto camera cuts away for.
+	const QUIET_MS = 5000;
 
 	function stepSpot(by: number) {
 		if (views.length) selectSpot((spot + by + views.length) % views.length);
 	}
 
-	function selectSpot(next: number) {
+	/** The players a view watches: one for a follow view, both for the duel view. */
+	function subjectsOf(view: string | undefined) {
+		if (!view || !replay) return [];
+		if (view.startsWith('Follow ')) return [view.slice(7)];
+		return view === 'Duel Cam' ? [...new Set(replay.absent.map(({ player }) => player))] : [];
+	}
+
+	const missing = (player: string, time: number) =>
+		!!replay?.absent.some((gap) => gap.player === player && time > gap.from && time < gap.to);
+
+	/** Cuts away from a view whose player the recording lost, and back once they return. */
+	function followPresence() {
+		if (!replay) return;
+		if (cutFrom !== null) {
+			if (
+				subjectsOf(views[cutFrom]).every((player) =>
+					[0, 1000, 2000].every((ahead) => !missing(player, replayTime + ahead))
+				)
+			) {
+				const back = cutFrom;
+				cutFrom = null;
+				selectSpot(back, true);
+			}
+			return;
+		}
+		const subjects = subjectsOf(views[spot]);
+		if (!subjects.some((player) => missing(player, replayTime))) return;
+		const players = [...new Set(replay.absent.map(({ player }) => player))];
+		const present = players.find((player) => !missing(player, replayTime));
+		const target = present ? views.indexOf(`Follow ${present}`) : 0;
+		cutFrom = spot;
+		selectSpot(Math.max(0, target), true);
+	}
+
+	const nearAction = (time: number) =>
+		!!replay?.kills.some(
+			(kill) => time > kill.time - ACTION_BEFORE_MS && time < kill.time + ACTION_AFTER_MS
+		);
+
+	/**
+	 * Whether the auto camera should be on the host: inside a kill's window, or in a quiet stretch
+	 * between windows too short (under QUIET_MS) to be worth cutting away for.
+	 */
+	function onAction(time: number) {
+		if (nearAction(time)) return true;
+		const kills = replay?.kills ?? [];
+		const quietFrom = kills.findLast((k) => k.time + ACTION_AFTER_MS <= time)?.time ?? -Infinity;
+		const quietTo = kills.find((k) => k.time - ACTION_BEFORE_MS > time)?.time ?? Infinity;
+		return quietTo - ACTION_BEFORE_MS - (quietFrom + ACTION_AFTER_MS) < QUIET_MS;
+	}
+
+	/** The host's view through the action; a random base room in the lulls between. */
+	function autoCamera(elapsed: number) {
+		// Cinematic Cam, the opening view, gets its full hold before the first cut.
+		if (spot === 0 && elapsed < HOLD_MS) return;
+		const host = hostView();
+		if (host >= 0 && onAction(replayTime)) {
+			if (spot !== host) selectSpot(host, true);
+			return;
+		}
+		const rooms = new Set(map.observers.map(([name]) => name));
+		const choices = views.flatMap((view, index) =>
+			rooms.has(view) && index !== spot ? [index] : []
+		);
+		const inRoom = rooms.has(views[spot]);
+		if (!choices.length || (inRoom && elapsed < ROTATE_MS) || (!inRoom && elapsed < HOLD_MS / 3))
+			return;
+		selectSpot(choices[Math.floor(Math.random() * choices.length)], true);
+	}
+
+	function selectSpot(next: number, automatic = false) {
+		if (!automatic) {
+			cutFrom = null;
+			autoCam = false;
+		}
 		spot = next;
 		autoViewElapsed = 0;
 		spotAt = matchMedia('(prefers-reduced-motion: reduce)').matches ? -Infinity : performance.now();
@@ -93,18 +256,27 @@
 			replayAudio?.reset();
 			autoViewElapsed = 0;
 			expanded = false;
+			chatPlaced = false;
 			if (flying) toggleFlying();
 			else refresh();
 			expandHeight = restHeight;
 			return;
 		}
+		seek(0);
+		if (!soundChosen && muted) toggleReplayAudio();
+		if (!boardShown) music?.start();
+		introduceBoard();
 		restHeight = header.offsetHeight;
 		expandHeight = restHeight;
 		expanded = true;
 		placeReplayChat();
 		refresh();
-		// The logo shrinks into the corner as the header grows; place the chat again once it has.
-		setTimeout(placeReplayChat, 700);
+		// The logo shrinks into the corner as the header grows; show the chat once it has.
+		setTimeout(() => {
+			if (!expanded) return;
+			placeReplayChat();
+			chatPlaced = true;
+		}, 650);
 		requestAnimationFrame(() => requestAnimationFrame(() => (expandHeight = fullHeight())));
 	}
 
@@ -128,12 +300,18 @@
 
 	/** Seeks to the lead-in of the next or previous kill on the timeline. */
 	function skip(by: 1 | -1) {
-		const starts = (replay?.kills ?? []).map(({ time }) => Math.max(0, time - LEAD_MS));
-		const target =
+		const kills = replay?.kills ?? [];
+		const start = (time: number) => Math.max(0, time - LEAD_MS);
+		const kill =
 			by > 0
-				? starts.find((start) => start > replayTime + 500)
-				: starts.findLast((start) => start < replayTime - 1500);
-		seek(target ?? (by > 0 ? length - 1 : 0));
+				? kills.find(({ time }) => start(time) > replayTime + 500)
+				: kills.findLast(({ time }) => start(time) < replayTime - 1500);
+		seek(kill ? start(kill.time) : by > 0 ? length - 1 : 0);
+		if (!kill || flying) return;
+		// Watch the kill from one of the two players in it.
+		const people = [kill.victim, kill.killer].filter((name) => name !== null);
+		const view = views.indexOf(`Follow ${people[Math.floor(Math.random() * people.length)]}`);
+		if (view >= 0) selectSpot(view);
 	}
 
 	function togglePlayback() {
@@ -152,8 +330,18 @@
 		return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 	}
 
+	/** Steps the sound from off through soft, medium and loud. */
+	function stepVolume() {
+		if (!muted && volume === VOLUMES.length - 1) return toggleReplayAudio();
+		if (!muted) volume++;
+		else volume = 0;
+		replayAudio?.setVolume(VOLUMES[volume]);
+		if (muted) toggleReplayAudio();
+	}
+
 	function toggleReplayAudio() {
 		if (!replay) return;
+		soundChosen = true;
 		if (!muted) {
 			muted = true;
 			replayAudio?.reset();
@@ -161,13 +349,16 @@
 		}
 		if (typeof AudioContext === 'undefined') return;
 		replayAudio ??= createReplayAudio(replay);
+		replayAudio.setVolume(VOLUMES[volume]);
 		muted = false;
 		void replayAudio.enable().catch(() => (muted = true));
 	}
 
 	const isControl = (target: EventTarget | null) =>
 		target instanceof Element &&
-		!!target.closest('button, input, textarea, select, [contenteditable], [data-replay-chat]');
+		!!target.closest(
+			'button, input, textarea, select, [contenteditable], [data-replay-chat], .replay-bar'
+		);
 
 	onMount(() => {
 		if (!canvas) return;
@@ -245,13 +436,16 @@
 			fly(dt);
 			sceneClock += dt;
 			if (!paused && length) replayTime = (replayTime + dt * speed) % length;
-			if (!still && !expanded && !document.hidden && views.length > 1) {
+			if (!flying) followPresence();
+			if (
+				!still &&
+				(!expanded || (autoCam && !introducing)) &&
+				!document.hidden &&
+				views.length > 1 &&
+				cutFrom === null
+			) {
 				autoViewElapsed += dt;
-				if (autoViewElapsed >= 15_000) {
-					spot = (spot + 1 + Math.floor(Math.random() * (views.length - 1))) % views.length;
-					spotAt = now;
-					autoViewElapsed = 0;
-				}
+				autoCamera(autoViewElapsed);
 			}
 			draw();
 			if (expanded && !paused && !muted && !document.hidden && scene)
@@ -398,7 +592,10 @@
 			<img class="logo" src={logo} alt={title} />
 		</h1>
 	</div>
-	{#if expanded && replay?.chat}
+	{#if expanded && chatPlaced && showBoard && replay?.scoreboard}
+		<ReplayScoreboard board={replay.scoreboard} time={shownTime} info={boardInfo} />
+	{/if}
+	{#if expanded && chatPlaced && !showBoard && replay?.chat}
 		<ReplayChat
 			messages={replay.chat}
 			end={chatEnd}
@@ -409,7 +606,14 @@
 	{/if}
 	{#if views.length}
 		{#if expanded}
-			<div class="replay-bar">
+			<div
+				class="replay-bar"
+				role="group"
+				aria-label="Replay controls"
+				onpointerdown={(e) => {
+					if (showBoard && !(e.target as Element).closest('[data-board]')) hideBoard();
+				}}
+			>
 				{#if replay}
 					<div class="track">
 						<input
@@ -428,48 +632,73 @@
 								class="btn-ghost kill"
 								class:suicide={!kill.killer}
 								style:left={`${(kill.time / length) * 100}%`}
-								title={kill.killer
-									? `${clockLabel(kill.time)} ${kill.killer} killed ${kill.victim}`
-									: `${clockLabel(kill.time)} ${kill.victim} died`}
-								aria-label={`Jump to ${clockLabel(kill.time)}, ${kill.victim} down`}
+								aria-label={`${clockLabel(kill.time)} ${kill.message ?? `${kill.victim} down`}`}
+								onmouseenter={() => (hoveredKill = kill)}
+								onmouseleave={() => (hoveredKill = null)}
+								onfocus={() => (hoveredKill = kill)}
+								onblur={() => (hoveredKill = null)}
 								onclick={() => seek(kill.time - LEAD_MS)}
 							></button>
 						{/each}
+						{#if hoveredKill}
+							<div
+								class="kill-tip"
+								style:--at={`${(hoveredKill.time / length) * 100}%`}
+								aria-hidden="true"
+							>
+								{hoveredKill.message ??
+									(hoveredKill.killer
+										? `${hoveredKill.killer} killed ${hoveredKill.victim}`
+										: `${hoveredKill.victim} died`)}
+							</div>
+						{/if}
 					</div>
 				{/if}
 				<div class="controls">
 					{#if replay}
 						<div class="group">
-							<button class="btn-ghost hud-btn" aria-label="Previous kill" onclick={() => skip(-1)}
-								>«</button
-							>
-							<button
-								class="btn-ghost hud-btn play"
-								aria-label={paused ? 'Play' : 'Pause'}
-								onclick={togglePlayback}>{paused ? '▶' : '❚❚'}</button
-							>
-							{#if paused}
+							<div class="hud-panel transport">
 								<button
-									class="btn-ghost hud-btn"
+									class="btn-ghost hud-icon"
+									aria-label="Previous kill"
+									title="Previous kill"
+									onclick={() => skip(-1)}><Icon data={faBackwardStep} /></button
+								>
+								<button
+									class="btn-ghost hud-icon"
 									aria-label="Step back"
-									onclick={() => seek(replayTime - NUDGE_MS)}>‹</button
+									title="Step back"
+									disabled={!paused}
+									onclick={() => seek(replayTime - NUDGE_MS)}><Icon data={faCaretLeft} /></button
 								>
 								<button
-									class="btn-ghost hud-btn"
-									aria-label="Step forward"
-									onclick={() => seek(replayTime + NUDGE_MS)}>›</button
+									class="btn-ghost hud-icon play"
+									aria-label={paused ? 'Play' : 'Pause'}
+									title={paused ? 'Play' : 'Pause'}
+									onclick={togglePlayback}><Icon data={paused ? faPlay : faPause} /></button
 								>
-							{/if}
-							<button class="btn-ghost hud-btn" aria-label="Next kill" onclick={() => skip(1)}
-								>»</button
-							>
+								<button
+									class="btn-ghost hud-icon"
+									aria-label="Step forward"
+									title="Step forward"
+									disabled={!paused}
+									onclick={() => seek(replayTime + NUDGE_MS)}><Icon data={faCaretRight} /></button
+								>
+								<button
+									class="btn-ghost hud-icon"
+									aria-label="Next kill"
+									title="Next kill"
+									onclick={() => skip(1)}><Icon data={faForwardStep} /></button
+								>
+							</div>
 							<button
-								class="btn-ghost hud-btn speed"
+								class="btn-ghost hud-panel hud-text"
 								aria-label={`Playback speed ${speed}x`}
+								title="Playback speed"
 								onclick={cycleSpeed}>{speed}x</button
 							>
 							<span class="time" aria-hidden="true"
-								>{clockLabel(shownTime)} / {clockLabel(length)}</span
+								>{clockLabel(shownTime)}<span class="total"> / {clockLabel(length)}</span></span
 							>
 						</div>
 					{/if}
@@ -482,26 +711,43 @@
 							</span>
 						{:else}
 							<button
-								class="btn-ghost hud-btn"
-								aria-label="Previous camera"
-								onclick={() => stepSpot(-1)}>‹</button
+								class="btn-ghost hud-panel hud-icon"
+								aria-pressed={autoCam}
+								aria-label="Auto camera"
+								title="Auto camera"
+								onclick={() => {
+									autoCam = !autoCam;
+									autoViewElapsed = HOLD_MS;
+								}}><Icon data={faShuffle} /></button
 							>
-							<select
-								class="hud-select"
-								aria-label="Camera"
-								value={spot}
-								onchange={(e) => selectSpot(Number(e.currentTarget.value))}
-							>
-								{#each views as view, index (view)}
-									<option value={index}>{view}</option>
-								{/each}
-							</select>
-							<button class="btn-ghost hud-btn" aria-label="Next camera" onclick={() => stepSpot(1)}
-								>›</button
-							>
+							<div class="hud-panel camera-pick">
+								<button
+									class="btn-ghost hud-icon"
+									aria-label="Previous camera"
+									title="Previous camera"
+									onclick={() => stepSpot(-1)}><Icon data={faChevronLeft} /></button
+								>
+								<span class="camera-icon" aria-hidden="true"><Icon data={faVideo} /></span>
+								<select
+									class="hud-select"
+									aria-label="Camera"
+									value={spot}
+									onchange={(e) => selectSpot(Number(e.currentTarget.value))}
+								>
+									{#each views as view, index (view)}
+										<option value={index}>{view}</option>
+									{/each}
+								</select>
+								<button
+									class="btn-ghost hud-icon"
+									aria-label="Next camera"
+									title="Next camera"
+									onclick={() => stepSpot(1)}><Icon data={faChevronRight} /></button
+								>
+							</div>
 						{/if}
 						<button
-							class="btn-ghost hud-btn pointer-coarse:hidden"
+							class="btn-ghost hud-panel hud-text pointer-coarse:hidden"
 							aria-pressed={flying}
 							onclick={() => {
 								toggleFlying();
@@ -510,23 +756,67 @@
 						>
 					</div>
 					<div class="group">
-						{#if replay}
-							<button class="btn-ghost hud-btn" aria-pressed={!muted} onclick={toggleReplayAudio}
-								>{muted ? 'Sound off' : 'Sound on'}</button
+						{#if replay?.scoreboard}
+							<button
+								class="btn-ghost hud-panel hud-icon"
+								aria-pressed={showBoard}
+								aria-label="Scoreboard"
+								data-board
+								title="Scoreboard"
+								onclick={toggleBoard}><Icon data={faTableList} /></button
 							>
 						{/if}
-						<button class="btn-ghost hud-btn" aria-expanded="true" onclick={toggleExpanded}
-							>Collapse</button
+						{#if replay}
+							<button
+								class="btn-ghost hud-panel hud-icon"
+								aria-label={muted ? 'Sound off' : `Sound ${VOLUME_NAMES[volume].toLowerCase()}`}
+								title={muted ? 'Sound off' : VOLUME_NAMES[volume]}
+								onclick={stepVolume}
+							>
+								{#if muted}
+									<Icon data={faVolumeXmark} />
+								{:else}
+									<svg class="volume" viewBox="0 0 24 18" aria-hidden="true">
+										<path d="M1 6h4l5-4.5v15L5 12H1z" fill="currentColor" />
+										{#each [0, 1, 2] as wave (wave)}
+											<path
+												d={`M${13.5 + wave * 3.4} ${5.5 - wave * 2}a${4 + wave * 3.4} ${4 + wave * 3.4} 0 0 1 0 ${7 + wave * 4}`}
+												fill="none"
+												stroke="currentColor"
+												stroke-width="1.8"
+												stroke-linecap="round"
+												opacity={wave <= volume ? 1 : 0.18}
+											/>
+										{/each}
+									</svg>
+								{/if}
+							</button>
+						{/if}
+						<button
+							class="btn-ghost hud-panel hud-icon"
+							aria-expanded="true"
+							aria-label="Collapse"
+							title="Collapse"
+							onclick={toggleExpanded}><Icon data={faCompress} /></button
 						>
 					</div>
 				</div>
 			</div>
 		{:else}
-			<button class="btn-ghost expand-text" aria-expanded="false" onclick={toggleExpanded}
-				>{replay ? 'Watch replay' : 'Expand'}</button
+			<button
+				class="btn-ghost expand-text"
+				aria-expanded="false"
+				aria-label={replay ? 'Watch the replay' : 'Expand'}
+				title={replay ? 'Watch the replay' : 'Expand'}
+				onclick={toggleExpanded}><Icon data={replay ? faFilm : faExpand} scale={1.25} /></button
 			>
 		{/if}
 	{/if}
+	<TribesMusic
+		bind:this={music}
+		first={map.cdTrack ? map.cdTrack - 2 : 0}
+		volume={muted ? 0 : VOLUMES[volume]}
+	/>
 </header>
 
 <style>
@@ -692,37 +982,98 @@
 		gap: 0.4rem;
 	}
 
-	.hud-btn,
-	.hud-select {
-		min-height: 1.75rem;
-		padding: 0.3rem 0.7rem;
-		background: rgb(21 25 34 / 85%);
-		border: 1px solid rgb(53 255 36 / 35%);
-		border-radius: 2px;
-		color: #fff;
+	.hud-icon,
+	.hud-text {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2rem;
+		padding: 0 0.55rem;
+		background: transparent;
+		border: 0;
+		border-radius: 0;
+		color: #dfe7f2;
 		font: inherit;
 		line-height: 1;
+		transition:
+			color 120ms ease,
+			background 120ms ease;
 	}
 
-	.hud-btn:hover,
-	.hud-btn:focus-visible,
-	.hud-btn[aria-pressed='true'] {
+	.transport .hud-icon + .hud-icon {
+		border-left: 1px solid rgb(53 255 36 / 12%);
+	}
+
+	.hud-icon:hover:not(:disabled),
+	.hud-icon:focus-visible,
+	.hud-text:hover,
+	.hud-text:focus-visible,
+	.hud-panel[aria-pressed='true'] {
 		color: var(--hud-gold);
-		border-color: var(--hud-green);
-		background: #222a38;
+		background: rgb(53 255 36 / 8%);
+	}
+
+	.hud-icon:disabled {
+		color: rgb(223 231 242 / 25%);
+		cursor: default;
 	}
 
 	.play {
-		min-width: 2.4rem;
+		min-width: 2.75rem;
 		color: var(--hud-gold);
+		background: rgb(255 212 122 / 8%);
 	}
 
-	.speed {
-		min-width: 3.2rem;
+	.hud-text {
+		min-width: 3.25rem;
+	}
+
+	/* Controls sit in HUD panels: dark fill, faint green edge, green corner ticks. */
+	.hud-panel {
+		display: flex;
+		align-items: stretch;
+		height: 2rem;
+		background:
+			linear-gradient(var(--hud-green), var(--hud-green)) left top / 6px 1px no-repeat,
+			linear-gradient(var(--hud-green), var(--hud-green)) left top / 1px 6px no-repeat,
+			linear-gradient(var(--hud-green), var(--hud-green)) right bottom / 6px 1px no-repeat,
+			linear-gradient(var(--hud-green), var(--hud-green)) right bottom / 1px 6px no-repeat,
+			rgb(21 25 34 / 88%);
+		border: 1px solid rgb(53 255 36 / 22%);
+		border-radius: 2px;
+		color: #fff;
+	}
+
+	.volume {
+		width: 1.25rem;
+		height: 1rem;
+	}
+
+	.hud-panel.hud-icon,
+	.hud-panel.hud-text {
+		align-items: center;
+	}
+
+	.camera-icon {
+		display: inline-flex;
+		align-items: center;
+		padding-left: 0.35rem;
+		color: var(--hud-green);
+		opacity: 0.7;
 	}
 
 	.hud-select {
 		max-width: 13rem;
+		padding: 0 0.5rem;
+		background: transparent;
+		border: 0;
+		color: #fff;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.hud-select option {
+		background: var(--hud-panel);
 	}
 
 	.time,
@@ -733,9 +1084,32 @@
 		white-space: nowrap;
 	}
 
+	.total {
+		color: rgb(255 255 255 / 55%);
+	}
+
 	.hint {
 		color: #fff;
 		white-space: normal;
+	}
+
+	.kill-tip {
+		position: absolute;
+		bottom: calc(100% + 0.4rem);
+		left: var(--at);
+		/* Slides from left-aligned at the start of the bar to right-aligned at its end. */
+		transform: translateX(calc(-1 * var(--at)));
+		max-width: min(24rem, calc(100vw - 2rem));
+		padding: 0.35rem 0.6rem;
+		background:
+			linear-gradient(var(--hud-green), var(--hud-green)) left top / 5px 1px no-repeat,
+			linear-gradient(var(--hud-green), var(--hud-green)) right bottom / 5px 1px no-repeat,
+			var(--hud-panel);
+		border-inline: 1px solid var(--hud-green);
+		color: #fff;
+		width: max-content;
+		line-height: 1.1;
+		pointer-events: none;
 	}
 
 	.frame {
