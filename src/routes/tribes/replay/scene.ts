@@ -1,0 +1,1614 @@
+import {
+	createProjectileRenderer,
+	type BlastAsset,
+	type RecordedDisc,
+	type RecordedExplosion,
+	type ReplayJet
+} from './replayProjectiles';
+import type { ReplayMessage } from './replayChat';
+import type { ReplayAudioData, ReplayJetSound, ReplayVoice } from './replayAudio';
+import { createBaseCollision } from './baseCollision';
+import { chaingunShots, tracerAt, SPARK_MS, type RecordedBurst } from './chaingun';
+import { footstepCues } from './footsteps';
+import type { ReplayCue } from './replayAudio';
+import type { TribesMap, TribesReplay } from '$lib/types/tribes';
+
+/**
+ * A WebGL2 view of a Starsiege: Tribes mission, built from the game's own data:
+ * terrain heights, baked lightmap and per-square ground tiles from the .ted, the world's sky
+ * and palette, the haze distances and sun from the .MIS, and the interiors (bases, pads,
+ * cargo) and outdoor shapes (turrets, sensors, solar panels, flags) the mission places, with
+ * their game textures. World units are meters: x is game x, y is height, z is minus game y.
+ */
+export type ReplayScene = {
+	/**
+	 * Renders the view at `clock` ms along the camera's circuit and returns the canvas. Spot 0
+	 * circles both bases, 1 to 3 circle a roof or plasma turret, and the rest are the
+	 * mission's observer points. `zoom` scales the camera's distance.
+	 */
+	draw: (
+		clock: number,
+		w: number,
+		h: number,
+		spot: number,
+		zoom: number,
+		free?: FreeCamera,
+		replayClock?: number
+	) => HTMLCanvasElement;
+	/** Where the last frame was drawn from. */
+	camera: () => FreeCamera;
+	jetSounds: () => ReplayJetSound[];
+	spots: number;
+	views: string[];
+	replay: (ReplayAudioData & { chat?: ReplayMessage[]; kills: ReplayKill[] }) | null;
+	dispose: () => void;
+};
+
+/** A camera flown by hand in scene space. The draw call resolves collisions on its eye. */
+/** A death on the timeline: when, who went down and who (if anyone) got the kill. */
+export type ReplayKill = { time: number; victim: string; killer: string | null };
+
+export type FreeCamera = { eye: number[]; yaw: number; pitch: number };
+
+const N = 256;
+const SQUARE = 8;
+const SUN = 0.7;
+const AMBIENT = 0.3;
+// Squares either side of the mesh centre; past the haze limit, so the edge never shows.
+const REACH = 100;
+
+const armorSkins: Record<string, number> = { 'harmor-beagle': 0, 'harmor-dsword': 1 };
+/** How fast spinning items such as repair packs turn, in radians per millisecond. */
+const SPIN = 0.002;
+
+const terrainVs = `#version 300 es
+in vec2 grid;
+in vec3 pos;
+in float light;
+uniform mat4 viewProj;
+out vec2 vGrid;
+out vec3 vPos;
+out float vLight;
+void main() {
+	vGrid = grid;
+	vPos = pos;
+	vLight = light;
+	gl_Position = viewProj * vec4(pos, 1.0);
+}`;
+
+// Each square's tile is turned and flipped by its flags (bit 0 rotate, 1 flip x, 2 flip y) and
+// its rows run against game y. This table is the one under which neighbouring tiles' edges match.
+const terrainFs = ({ haze }: TribesMap) => `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+in vec2 vGrid;
+in vec3 vPos;
+in float vLight;
+uniform sampler2DArray tiles;
+uniform sampler2D squares;
+uniform vec3 cam;
+uniform vec3 look;
+uniform vec3 haze;
+out vec4 color;
+const mat2 ORIENT[8] = mat2[8](
+	mat2(1.0, 0.0, 0.0, -1.0),
+	mat2(0.0, -1.0, -1.0, 0.0),
+	mat2(-1.0, 0.0, 0.0, -1.0),
+	mat2(0.0, -1.0, 1.0, 0.0),
+	mat2(1.0, 0.0, 0.0, 1.0),
+	mat2(0.0, 1.0, -1.0, 0.0),
+	mat2(-1.0, 0.0, 0.0, 1.0),
+	mat2(0.0, 1.0, 1.0, 0.0)
+);
+void main() {
+	ivec2 sq = ivec2(mod(floor(vGrid), ${N}.0));
+	vec2 info = texelFetch(squares, sq, 0).rg * 255.0;
+	mat2 m = ORIENT[int(info.g + 0.5) & 7];
+	vec2 uv = m * (fract(vGrid) - 0.5) + 0.5;
+	vec3 tex = textureGrad(tiles, vec3(uv, info.r), m * dFdx(vGrid), m * dFdy(vGrid)).rgb;
+	float f = clamp((dot(vPos - cam, look) - ${haze[0]}.0) / ${haze[1] - haze[0]}.0, 0.0, 1.0);
+	color = vec4(mix(tex * vLight, haze, f), 1.0);
+}`;
+
+// Models are placed by offset and turn about up, lit by the mission's sun and ambient light.
+// Shape vertices (part 0 and up) are first moved by their node's pose; interiors have part -1.
+const modelVs = `#version 300 es
+in vec3 pos;
+in vec2 uv;
+in float layer;
+in vec3 normal;
+in float part;
+in vec2 light;
+uniform mat4 viewProj;
+uniform float lightRow;
+uniform vec2 lightSize;
+uniform mat4 parts[40];
+uniform vec3 blinks;
+uniform float blinkFrame;
+uniform float texShift;
+uniform vec3 offset;
+uniform float turn;
+uniform vec3 sun;
+out vec3 vPos;
+out vec3 vUv;
+out float vLit;
+out vec2 vLight;
+void main() {
+	vec3 q = pos;
+	vec3 m = normal;
+	if (part >= 0.0) {
+		mat4 node = parts[int(part)];
+		q = (node * vec4(pos, 1.0)).xyz;
+		m = mat3(node) * normal;
+	}
+	float c = cos(turn);
+	float s = sin(turn);
+	vec3 p = offset + vec3(q.x * c - q.z * s, q.y, q.x * s + q.z * c);
+	vec3 n = vec3(m.x * c - m.z * s, m.y, m.x * s + m.z * c);
+	// Blinking lights glow, stepping through their blink frames.
+	vec3 off = abs(layer - blinks);
+	bool lamp = min(off.x, min(off.y, off.z)) < 0.5;
+	vLit = lamp ? 1.0 : ${AMBIENT} + ${SUN} * abs(dot(n, sun));
+	vUv = vec3(uv, lamp ? layer + blinkFrame : layer + texShift);
+	// Interior surfaces with a baked lightmap use it in place of the sun (pixel coordinates).
+	vLight = light.x < 0.0 ? vec2(-1.0) : (light + vec2(0.0, lightRow)) / lightSize;
+	vPos = p;
+	gl_Position = viewProj * vec4(p, 1.0);
+}`;
+
+const modelFs = ({ haze }: TribesMap) => `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+in vec3 vPos;
+in vec3 vUv;
+in float vLit;
+in vec2 vLight;
+uniform sampler2DArray textures;
+uniform sampler2DArray armorTextures;
+uniform int armorSkin;
+uniform bool muzzleFlash;
+uniform sampler2D lightmap;
+uniform vec3 cam;
+uniform vec3 look;
+uniform vec3 haze;
+out vec4 color;
+void main() {
+	vec3 lit = vLight.x < 0.0 ? vec3(vLit) : texture(lightmap, vLight).rgb;
+	vec4 surface = armorSkin < 0 ? texture(textures, vUv)
+		: texture(armorTextures, vec3(vUv.xy, float(armorSkin)));
+	vec3 tex = muzzleFlash ? surface.rgb : surface.rgb * lit;
+	float f = clamp((dot(vPos - cam, look) - ${haze[0]}.0) / ${haze[1] - haze[0]}.0, 0.0, 1.0);
+	color = vec4(mix(tex, haze, f), muzzleFlash ? surface.a : 1.0);
+}`;
+
+// The sky is a band of panels around the horizon, repeated twice; below it is haze.
+const skyVs = `#version 300 es
+in vec2 corner;
+out vec2 ndc;
+void main() {
+	ndc = corner;
+	gl_Position = vec4(corner, 0.0, 1.0);
+}`;
+
+const skyFs = ({ skyHeight }: TribesMap) => `#version 300 es
+precision highp float;
+in vec2 ndc;
+uniform sampler2D sky;
+uniform vec3 forward;
+uniform vec3 right;
+uniform vec3 up;
+uniform vec2 spread;
+uniform vec3 haze;
+out vec4 color;
+void main() {
+	vec3 dir = normalize(forward + ndc.x * spread.x * right + ndc.y * spread.y * up);
+	float elevation = asin(clamp(dir.y, -1.0, 1.0));
+	if (elevation <= 0.0) {
+		color = vec4(haze, 1.0);
+		return;
+	}
+	float azimuth = atan(dir.x, -dir.z);
+	vec2 uv = vec2(azimuth / 3.14159265, 1.0 - min(elevation / ${skyHeight}, 1.0));
+	color = vec4(texture(sky, uv).rgb, 1.0);
+}`;
+
+type TerrainData = {
+	heights: Uint16Array;
+	light: Uint8Array;
+	slots: Uint8Array;
+	flags: Uint8Array;
+	origin: number;
+	low: number;
+	span: number;
+};
+
+const wrap = (v: number) => ((v % N) + N) % N;
+
+/** Height in meters at fractional square coordinates (game x, game y), bilinear between corners. */
+function heightAt(map: TerrainData, gx: number, gy: number) {
+	const x0 = Math.floor(gx);
+	const y0 = Math.floor(gy);
+	const tx = gx - x0;
+	const ty = gy - y0;
+	const at = (x: number, y: number) => map.heights[wrap(y) * N + wrap(x)];
+	const top = at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx;
+	const bot = at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx;
+	return map.low + ((top * (1 - ty) + bot * ty) / 65535) * map.span;
+}
+
+const toGrid = ({ origin }: TerrainData, x: number, z: number) => [
+	(x - origin) / SQUARE,
+	(-z - origin) / SQUARE
+];
+
+async function loadImage(src: string) {
+	const img = new Image();
+	img.src = src;
+	await img.decode();
+	const c = document.createElement('canvas');
+	c.width = img.width;
+	c.height = img.height;
+	const ctx = c.getContext('2d', { willReadFrequently: true })!;
+	ctx.drawImage(img, 0, 0);
+	return ctx.getImageData(0, 0, img.width, img.height);
+}
+
+async function loadTerrain({ terrain, origin, heightRange }: TribesMap): Promise<TerrainData> {
+	const res = await fetch(terrain, { signal: AbortSignal.timeout(15000) });
+	if (!res.ok) throw new Error(`${terrain} ${res.status}`);
+	const buf = await res.arrayBuffer();
+	return {
+		heights: new Uint16Array(buf, 0, N * N),
+		light: new Uint8Array(buf, N * N * 2, N * N),
+		slots: new Uint8Array(buf, N * N * 3, N * N),
+		flags: new Uint8Array(buf, N * N * 4, N * N),
+		origin,
+		low: heightRange[0],
+		span: heightRange[1]
+	};
+}
+
+function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
+	const p = gl.createProgram()!;
+	for (const [type, src] of [
+		[gl.VERTEX_SHADER, vs],
+		[gl.FRAGMENT_SHADER, fs]
+	] as const) {
+		const s = gl.createShader(type)!;
+		gl.shaderSource(s, src);
+		gl.compileShader(s);
+		if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? '');
+		gl.attachShader(p, s);
+	}
+	gl.linkProgram(p);
+	if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? '');
+	return p;
+}
+
+function attribute(
+	gl: WebGL2RenderingContext,
+	p: WebGLProgram,
+	name: string,
+	data: Float32Array,
+	size: number
+) {
+	const loc = gl.getAttribLocation(p, name);
+	gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+	gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+	gl.enableVertexAttribArray(loc);
+	gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+}
+
+/** Terrain mesh centred between the bases: one vertex per map corner, wrapping the 256 grid. */
+function terrainMesh(
+	gl: WebGL2RenderingContext,
+	p: WebGLProgram,
+	map: TerrainData,
+	centre: number[]
+) {
+	const [ci, cj] = toGrid(map, centre[0], -centre[1]).map(Math.round);
+	const side = REACH * 2 + 1;
+	const grid = new Float32Array(side * side * 2);
+	const pos = new Float32Array(side * side * 3);
+	const light = new Float32Array(side * side);
+	for (let b = 0; b < side; b++)
+		for (let a = 0; a < side; a++) {
+			const k = b * side + a;
+			const i = ci - REACH + a;
+			const j = cj - REACH + b;
+			const sq = wrap(j) * N + wrap(i);
+			grid.set([i, j], k * 2);
+			pos.set(
+				[
+					map.origin + i * SQUARE,
+					map.low + (map.heights[sq] / 65535) * map.span,
+					-(map.origin + j * SQUARE)
+				],
+				k * 3
+			);
+			light[k] = map.light[sq] / 255;
+		}
+	const index = new Uint16Array((side - 1) * (side - 1) * 6);
+	let n = 0;
+	for (let b = 0; b < side - 1; b++)
+		for (let a = 0; a < side - 1; a++) {
+			const k = b * side + a;
+			index.set([k, k + 1, k + side, k + 1, k + side + 1, k + side], n);
+			n += 6;
+		}
+	const vao = gl.createVertexArray()!;
+	gl.bindVertexArray(vao);
+	attribute(gl, p, 'grid', grid, 2);
+	attribute(gl, p, 'pos', pos, 3);
+	attribute(gl, p, 'light', light, 1);
+	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
+	gl.bindVertexArray(null);
+	return { vao, count: index.length };
+}
+
+type ShapeNode = { parent: number; rot: number[]; pos: number[] };
+/** A looping sequence: per animated node, keys of [time 0..1, quaternion x y z w, position]. */
+type ShapeAnim = { duration: number; tracks: Track[] };
+type Track = { node: number; keys: number[][] };
+/**
+ * Tracks and rest angles for the turret models stored in the mission assets.
+ */
+type Engage = {
+	power: { tracks: Track[] };
+	turn: Track[];
+	elevate: Track[];
+	yaw0: number;
+	sign: number;
+	restElev: number;
+};
+
+type Interiors = {
+	models: Record<string, { vertex: number; vertices: number; index: number; indices: number }>;
+	shapes: Record<
+		string,
+		{
+			nodes: ShapeNode[];
+			anim: ShapeAnim | null;
+			engage: Engage | null;
+			/** Screens: when (0 to 1 through the loop) each next texture layer shows. */
+			frames?: { duration: number; at: number[]; shift: number[] } | null;
+			cloth?: { duration: number; frames: number; at: number; count: number } | null;
+			/** A player armor's sequences, played by `playerAt`. */
+			moves?: Record<string, ShapeAnim>;
+		}
+	>;
+	/** `light`: the row where this instance's block starts in the lightmap sheet. */
+	placements: { model: string; pos: number[]; rot: number; light?: number; spin?: boolean }[];
+	lightmapSize: number[];
+	/** First of the five texture layers each blinking light (blue, red, green) steps through. */
+	blinks: number[];
+};
+
+function lerpRotation(a: number[], b: number[], f: number) {
+	const sign = a.reduce((sum, value, k) => sum + value * b[k], 0) < 0 ? -1 : 1;
+	const rot = a.map((x, k) => x * (1 - f) + b[k] * sign * f);
+	const len = Math.hypot(...rot) || 1;
+	return rot.map((x) => x / len);
+}
+
+function sampleKeys(keys: number[][], t: number, loop = true) {
+	let i = 0;
+	while (i < keys.length - 1 && keys[i + 1][0] <= t) i++;
+	const a = keys[i];
+	const b = keys[loop ? (i + 1) % keys.length : Math.min(i + 1, keys.length - 1)];
+	const span = (b[0] > a[0] ? b[0] : 1) - a[0];
+	const f = span > 0 ? Math.min(1, Math.max(0, (t - a[0]) / span)) : 0;
+	return {
+		rot: lerpRotation(a.slice(1, 5), b.slice(1, 5), f),
+		pos: [5, 6, 7].map((k) => a[k] + (b[k] - a[k]) * f)
+	};
+}
+
+type PoseLayer = { anim: ShapeAnim; t: number; weight: number; loop?: boolean };
+
+/**
+ * Writes each node's pose at `time` ms as a column-major matrix into `out`, turned from the
+ * shape's z-up axes into the scene's y-up ones.
+ */
+function posePartsAt(
+	shape: Interiors['shapes'][string],
+	time: number,
+	out: Float32Array,
+	play?: PoseLayer[]
+) {
+	const local = shape.nodes.map((n) => ({ rot: n.rot, pos: n.pos }));
+	let total = 0;
+	for (const { anim, t, weight, loop } of play ?? []) {
+		if (weight < 0.002) continue;
+		total += weight;
+		const f = weight / total;
+		const pose = shape.nodes.slice();
+		for (const track of anim.tracks) {
+			const node = pose[track.node];
+			pose[track.node] = { ...node, ...sampleKeys(track.keys, t, loop) };
+		}
+		for (let i = 0; i < local.length; i++) {
+			const a = local[i];
+			const b = pose[i];
+			local[i] =
+				f === 1
+					? b
+					: {
+							rot: lerpRotation(a.rot, b.rot, f),
+							pos: a.pos.map((x, k) => x + (b.pos[k] - x) * f)
+						};
+		}
+	}
+	if (shape.anim) {
+		const t = (time / 1000 / shape.anim.duration) % 1;
+		for (const track of shape.anim.tracks) local[track.node] = sampleKeys(track.keys, t);
+	}
+	// The decoded replay has no turret state. Use each turret's placed rest pose.
+	if (shape.engage) {
+		const e = shape.engage;
+		const turn = forwardTurn(e);
+		for (const [tracks, t] of [
+			[e.power.tracks, 0],
+			[e.turn, turn],
+			[e.elevate, e.restElev]
+		] as const)
+			for (const track of tracks) local[track.node] = sampleKeys(track.keys, t);
+	}
+	const world: { r: number[]; t: number[] }[] = [];
+	const solve = (i: number): { r: number[]; t: number[] } => {
+		if (world[i]) return world[i];
+		const [x, y, z, w] = local[i].rot;
+		const r = [
+			1 - 2 * (y * y + z * z),
+			2 * (x * y - z * w),
+			2 * (x * z + y * w),
+			2 * (x * y + z * w),
+			1 - 2 * (x * x + z * z),
+			2 * (y * z - x * w),
+			2 * (x * z - y * w),
+			2 * (y * z + x * w),
+			1 - 2 * (x * x + y * y)
+		];
+		const p = local[i].pos;
+		const parent = shape.nodes[i].parent;
+		if (parent < 0) return (world[i] = { r, t: p });
+		const up = solve(parent);
+		const mr = (row: number, col: number) =>
+			up.r[row * 3] * r[col] + up.r[row * 3 + 1] * r[3 + col] + up.r[row * 3 + 2] * r[6 + col];
+		const mt = (row: number) =>
+			up.t[row] + up.r[row * 3] * p[0] + up.r[row * 3 + 1] * p[1] + up.r[row * 3 + 2] * p[2];
+		return (world[i] = {
+			r: [0, 1, 2].flatMap((row) => [0, 1, 2].map((col) => mr(row, col))),
+			t: [mt(0), mt(1), mt(2)]
+		});
+	};
+	shape.nodes.forEach((_, i) => {
+		const { r, t } = solve(i);
+		// Scene x, y, z are shape x, z, -y.
+		const rows = [
+			[r[0], r[1], r[2], t[0]],
+			[r[6], r[7], r[8], t[2]],
+			[-r[3], -r[4], -r[5], -t[1]]
+		];
+		for (let col = 0; col < 4; col++) {
+			for (let row = 0; row < 3; row++) out[i * 16 + col * 4 + row] = rows[row][col];
+			out[i * 16 + col * 4 + 3] = col === 3 ? 1 : 0;
+		}
+	});
+	return out;
+}
+
+/**
+ * A stretch of a recorded duel: per player, samples of [ms, x, y, z (game axes), facing], the
+ * facing only where the recording has it.
+ */
+type Duel = {
+	length: number;
+	players: { name: string; skin: string; samples: number[][] }[];
+	discs?: RecordedDisc[];
+	explosions?: RecordedExplosion[];
+	chat?: ReplayMessage[];
+	voices?: ReplayVoice[];
+	deaths?: [
+		time: number,
+		victim: string,
+		killer: string | null,
+		move: string,
+		weapon?: string | null
+	][];
+	equipment?: [time: number, player: string, weapon: string, evidence?: 'kill' | 'spawn'][];
+	bursts?: RecordedBurst[];
+};
+type ReplayDeath = { time: number; end: number; move: string; duration: number };
+type Replay = {
+	name: string;
+	model: string;
+	samples: number[][];
+	facing: number[];
+	walked: number[];
+	deaths: ReplayDeath[];
+	equipment: [number, string][];
+	/** When this player's chaingun fires a round. */
+	firing: number[];
+	aim: { time: number; yaw: number; pitch: number }[];
+};
+
+/** Fetches the duel; the header works without it. */
+async function loadDuel(file: string): Promise<Duel | null> {
+	try {
+		const res = await fetch(file, {
+			signal: AbortSignal.timeout(15000)
+		});
+		return res.ok ? ((await res.json()) as Duel) : null;
+	} catch {
+		return null;
+	}
+}
+
+async function loadBlastAsset(): Promise<BlastAsset | null> {
+	try {
+		const dir = '/images/tribes/replay';
+		const [response, atlas] = await Promise.all([
+			fetch(`${dir}/bluex.json`, { signal: AbortSignal.timeout(15000) }),
+			loadImage(`${dir}/bluex.png`)
+		]);
+		if (!response.ok) return null;
+		const meta: Omit<BlastAsset, 'atlas'> = await response.json();
+		return { ...meta, atlas };
+	} catch {
+		return null;
+	}
+}
+
+async function loadDeathMoves(): Promise<Record<string, ShapeAnim>> {
+	try {
+		const res = await fetch('/images/tribes/replay/heavy-deaths.json', {
+			signal: AbortSignal.timeout(15000)
+		});
+		return res.ok ? await res.json() : {};
+	} catch {
+		return {};
+	}
+}
+
+async function loadWeaponAssets() {
+	try {
+		const dir = '/images/tribes/replay';
+		const [res, atlas] = await Promise.all([
+			fetch(`${dir}/weapons.bin`, { signal: AbortSignal.timeout(15000) }),
+			loadImage(`${dir}/weapons.png`)
+		]);
+		if (!res.ok) return null;
+		const buffer = await res.arrayBuffer();
+		const size = new DataView(buffer).getUint32(0, true);
+		const { models, layers } = JSON.parse(
+			new TextDecoder().decode(new Uint8Array(buffer, 4, size))
+		) as {
+			models: Record<string, { first: number; count: number }>;
+			layers: number;
+		};
+		return {
+			atlas,
+			models,
+			layers,
+			vertices: new Float32Array(buffer, Math.ceil((4 + size) / 4) * 4)
+		};
+	} catch {
+		return null;
+	}
+}
+
+function sampleIndex(samples: number[][], t: number) {
+	let lo = 0;
+	let hi = samples.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (samples[mid][0] <= t) lo = mid + 1;
+		else hi = mid;
+	}
+	return Math.max(0, lo - 1);
+}
+
+function positionBreak(a: number[], b: number[]) {
+	const gap = b[0] - a[0];
+	const distance = Math.hypot(b[1] - a[1], b[2] - a[2], b[3] - a[3]);
+	return gap > 600 || distance > 12 + gap * 0.12;
+}
+
+function respawnAt(samples: number[][], time: number, end: number, ghost: boolean) {
+	const travel = (a: number[], b: number[]) => Math.hypot(b[1] - a[1], b[2] - a[2], b[3] - a[3]);
+	let stillSince: number | undefined;
+	for (let i = sampleIndex(samples, time) + 1; i < samples.length && samples[i][0] < end; i++) {
+		const a = samples[i - 1];
+		const b = samples[i];
+		const gap = b[0] - a[0];
+		const distance = travel(a, b);
+		if (!ghost && gap > 1000) return b[0];
+		if (b[0] < time + 700) continue;
+		const far = distance > Math.max(24, gap * 0.09);
+		const startedMoving = stillSince !== undefined && b[0] - stillSince >= 1200 && distance > 0.15;
+		if (far || startedMoving || (gap > 1500 && distance > 8)) {
+			if (!ghost) return b[0];
+			// A ghost can snap to a static prop, so require sustained movement after reacquiring it.
+			const middle = samples[sampleIndex(samples, b[0] + 425)];
+			const later = samples[sampleIndex(samples, b[0] + 850)];
+			const first = travel(b, middle);
+			const second = travel(middle, later);
+			if (first > 0.6 && first < 45 && second > 0.6 && second < 45) return b[0];
+		}
+		stillSince = distance < 0.15 ? (stillSince ?? a[0]) : undefined;
+	}
+	return end;
+}
+
+/** Fills in facing (from travel where the recording has none) and distance walked per sample. */
+function replays(duel: Duel, deathMoves: Record<string, ShapeAnim>): Replay[] {
+	return duel.players.flatMap(({ name, skin, samples: recorded }) => {
+		// A zero horizontal position is a placeholder in the opponent's ghost track.
+		const samples = recorded.filter((sample) => sample[1] !== 0 || sample[2] !== 0);
+		if (!samples.length) return [];
+		const facing: number[] = [];
+		const walked: number[] = [0];
+		const discTimes = new Set(
+			(duel.equipment ?? [])
+				.filter(
+					([, player, weapon, evidence]) =>
+						player === name && weapon === 'disc' && evidence === 'spawn'
+				)
+				.map(([time]) => time)
+		);
+		const aim = (duel.discs ?? []).flatMap(([time, , , , vx, vy, vz]) => {
+			if (!discTimes.has(time) || Math.hypot(vx, vy) <= 5) return [];
+			const a = samples[sampleIndex(samples, time - 100)];
+			const b = samples[sampleIndex(samples, time + 100)];
+			const span = b[0] - a[0];
+			const inherit = span > 60 && !positionBreak(a, b) ? 500 / span : 0;
+			const x = vx - (b[1] - a[1]) * inherit;
+			const y = vy - (b[2] - a[2]) * inherit;
+			const z = vz - (b[3] - a[3]) * inherit;
+			return [{ time, yaw: Math.atan2(y, x), pitch: Math.atan2(z, Math.hypot(x, y)) }];
+		});
+		let aimed = 0;
+		samples.forEach((p, i) => {
+			const a = samples[Math.max(0, i - 4)];
+			const b = samples[Math.min(samples.length - 1, i + 4)];
+			const dx = b[1] - a[1],
+				dy = b[2] - a[2];
+			const speed = Math.hypot(dx, dy) / Math.max(0.001, (b[0] - a[0]) / 1000);
+			let heading = speed > 2 && speed < 120 ? Math.atan2(dy, dx) : (facing[i - 1] ?? 0);
+			while (
+				aimed + 1 < aim.length &&
+				Math.abs(aim[aimed + 1].time - p[0]) < Math.abs(aim[aimed].time - p[0])
+			)
+				aimed++;
+			const shot = aim[aimed];
+			if (shot && p[4] === undefined) {
+				// A nearby shot reveals the opponent's aim even when their rotation isn't available.
+				const recent = 1 - smooth(200, 1000, Math.abs(shot.time - p[0]));
+				heading += turnDelta(heading, shot.yaw) * recent;
+			}
+			facing.push(p[4] ?? heading);
+			if (i)
+				walked.push(
+					walked[i - 1] +
+						(positionBreak(samples[i - 1], p)
+							? 0
+							: Math.hypot(p[1] - samples[i - 1][1], p[2] - samples[i - 1][2]))
+				);
+		});
+		const victimEvents = (duel.deaths ?? []).filter(([, victim]) => victim === name);
+		const deaths = victimEvents.map(([time, , , move], i) => {
+			const nextDeath = victimEvents[i + 1]?.[0] ?? duel.length;
+			const nextKill = (duel.deaths ?? []).find(
+				([at, , killer]) => killer === name && at > time + 6500
+			)?.[0];
+			const nextShot = (duel.equipment ?? []).find(
+				([at, player, weapon, evidence]) =>
+					player === name && weapon === 'disc' && evidence === 'spawn' && at > time + 2500
+			)?.[0];
+			const end = respawnAt(
+				samples,
+				time,
+				Math.min(nextDeath, nextKill ?? nextDeath, nextShot ?? nextDeath),
+				samples[0].length < 5
+			);
+			return { time, end, move, duration: 1000 * (deathMoves[move]?.duration ?? 2.5) };
+		});
+		const equipment: [number, string][] = (duel.equipment ?? [])
+			.filter(([, player]) => player === name)
+			.map(([time, , weapon]) => [time, weapon]);
+		return [
+			{
+				name,
+				model: `harmor-${skin}`,
+				samples,
+				facing,
+				walked,
+				deaths,
+				equipment,
+				firing: [] as number[],
+				aim
+			}
+		];
+	});
+}
+
+const STRIDE: Record<string, number> = { run: 7, runback: 5, 'side left': 3.5 };
+type Ground = (x: number, y: number, height?: number) => number;
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+function smooth(from: number, to: number, value: number) {
+	const f = clamp01((value - from) / (to - from));
+	return f * f * (3 - 2 * f);
+}
+
+function turnDelta(a: number, b: number) {
+	const delta = b - a;
+	return delta - Math.round(delta / (2 * Math.PI)) * 2 * Math.PI;
+}
+
+function followAim(r: Replay, time: number, facing: number, pitch: number | undefined) {
+	const next = r.aim.findIndex((shot) => shot.time > time);
+	const last = next < 0 ? r.aim.at(-1) : (r.aim[next - 1] ?? r.aim[next]);
+	if (!last) return { yaw: facing, pitch: pitch ?? 0 };
+	const upcoming = r.aim[next] ?? last;
+	const blend =
+		upcoming === last ? 0 : smooth(Math.max(last.time, upcoming.time - 450), upcoming.time, time);
+	const shotYaw = last.yaw + turnDelta(last.yaw, upcoming.yaw) * blend;
+	const shotPitch = last.pitch + (upcoming.pitch - last.pitch) * blend;
+	return { yaw: r.samples[0].length >= 5 ? facing : shotYaw, pitch: pitch ?? shotPitch };
+}
+
+/** Where a replayed player is at `t` ms, which way it faces, and which sequence it plays. */
+function playerAt(r: Replay, t: number, ground: Ground) {
+	const death = r.deaths.findLast(({ time }) => time <= t);
+	if (death && t < death.end) {
+		const pose = playerMotionAt(r, Math.min(t, death.time + death.duration), ground);
+		return {
+			...pose,
+			facing: r.facing[sampleIndex(r.samples, death.time - 1)],
+			deathMove: death.move,
+			jet: 0,
+			deathAge: t - death.time
+		};
+	}
+	return { ...playerMotionAt(r, t, ground), deathAge: undefined, deathMove: undefined };
+}
+
+function playerMotionAt(r: Replay, t: number, ground: Ground) {
+	const s = r.samples;
+	const lo = sampleIndex(s, t);
+	const hi = Math.min(lo + 1, s.length - 1);
+	const a = s[lo],
+		b = s[hi];
+	const f = positionBreak(a, b)
+		? 0
+		: Math.min(1, Math.max(0, (t - a[0]) / Math.max(1, b[0] - a[0])));
+	const pos = [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * f);
+	const facing = r.facing[lo] + turnDelta(r.facing[lo], r.facing[hi]) * f;
+	const pitch = a[6] === undefined ? undefined : a[6] + ((b[6] ?? a[6]) - a[6]) * f;
+	const walked = r.walked[lo] + (r.walked[hi] - r.walked[lo]) * f;
+	const past = s[sampleIndex(s, t - 140)];
+	const future = s[Math.min(s.length - 1, sampleIndex(s, t + 140) + 1)];
+	const p = positionBreak(past, a) ? a : past;
+	const q = positionBreak(b, future) ? b : future;
+	const velocity = (from: number[], to: number[], axis: number) =>
+		to[0] - from[0] > 0 && !positionBreak(from, to)
+			? ((to[axis] - from[axis]) * 1000) / (to[0] - from[0])
+			: 0;
+	const [vx, vy, vz] = [1, 2, 3].map((axis) => velocity(p, q, axis));
+	const clearance = pos[2] - ground(pos[0], pos[1], pos[2]);
+	const air = smooth(0.25, 1.2, clearance);
+	const upBefore = velocity(p, a, 3);
+	const upAfter = velocity(b, q, 3);
+	const accel = ((upAfter - upBefore) * 2000) / Math.max(1, q[0] - p[0]);
+	const inputJet = (a[5] ?? 0) * (1 - f) + (b[5] ?? 0) * f;
+	// The network track has positions but no jet flag. Thrust counters the game's downward acceleration.
+	const inferredJet = air * smooth(-7, 9, accel) * smooth(1.5, 5, Math.hypot(vx, vy, vz));
+	const jet = a.length >= 6 ? inputJet : inferredJet;
+	const airborne = Math.max(air, 0.8 * jet);
+	const locomotion = (1 - airborne) * smooth(0.7, 3.6, Math.hypot(vx, vy));
+	const advance = vx * Math.cos(facing) + vy * Math.sin(facing);
+	const left = vy * Math.cos(facing) - vx * Math.sin(facing);
+	const direction = Math.abs(advance) + Math.abs(left) || 1;
+	const stride = (move: string) => (walked / STRIDE[move]) % 1;
+	const forward = advance >= 0 ? 'run' : 'runback';
+	const jump = (1 - jet) * smooth(1.5, 4, vz) * (1 - smooth(1.2, 3.2, clearance));
+	const layers = [
+		{ move: 'root', weight: 1 - airborne - locomotion, t: 0 },
+		{ move: forward, weight: (locomotion * Math.abs(advance)) / direction, t: stride(forward) },
+		{
+			move: 'side left',
+			weight: (locomotion * Math.abs(left)) / direction,
+			t: left < 0 ? 1 - stride('side left') : stride('side left')
+		},
+		{ move: 'jet', weight: airborne * jet, t: 0 },
+		{ move: 'jump run', weight: airborne * jump, t: clamp01(clearance / 3), loop: false },
+		{ move: 'fall', weight: airborne * (1 - jet - jump), t: 0 }
+	];
+	return { pos, facing, pitch, layers, jet };
+}
+
+/** Turn that points the barrel along the shape's forward axis, which the mission faces at the enemy. */
+function forwardTurn(e: Engage) {
+	return (((((Math.PI / 2 - e.yaw0) * e.sign) / (2 * Math.PI)) % 1) + 1) % 1;
+}
+
+/**
+ * Fetches the interiors file: a uint32 length, JSON (models and their mission placements),
+ * then vertices (position, uv, texture layer, normal, shape node, lightmap pixel as float32)
+ * and uint32 triangle indices.
+ */
+async function loadInteriors(file: string) {
+	const res = await fetch(file, { signal: AbortSignal.timeout(15000) });
+	if (!res.ok) throw new Error(`${file} ${res.status}`);
+	const buf = await res.arrayBuffer();
+	const len = new DataView(buf).getUint32(0, true);
+	const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as Interiors;
+	const start = Math.ceil((4 + len) / 4) * 4;
+	const vertexCount = Object.values(meta.models).reduce((n, m) => n + m.vertices, 0);
+	const vertices = new Float32Array(buf, start, vertexCount * 12);
+	const indices = new Uint32Array(buf, start + vertices.byteLength);
+	// Each model's indices count from its own first vertex.
+	for (const m of Object.values(meta.models))
+		for (let i = m.index; i < m.index + m.indices; i++) indices[i] += m.vertex;
+	return { ...meta, vertices, indices };
+}
+
+function interiorMesh(
+	gl: WebGL2RenderingContext,
+	p: WebGLProgram,
+	vertices: Float32Array,
+	indices?: Uint32Array
+) {
+	const vao = gl.createVertexArray()!;
+	gl.bindVertexArray(vao);
+	gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+	gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+	for (const [name, size, at] of [
+		['pos', 3, 0],
+		['uv', 2, 3],
+		['layer', 1, 5],
+		['normal', 3, 6],
+		['part', 1, 9],
+		['light', 2, 10]
+	] as const) {
+		const loc = gl.getAttribLocation(p, name);
+		gl.enableVertexAttribArray(loc);
+		gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 48, at * 4);
+	}
+	if (indices) {
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+	}
+	gl.bindVertexArray(null);
+	return vao;
+}
+
+/** Uploads a sheet of square tiles as a mipmapped texture array, one layer per tile. */
+function textureArray(
+	gl: WebGL2RenderingContext,
+	img: ImageData,
+	size: number,
+	layers: number,
+	wrap: number
+) {
+	const tex = gl.createTexture();
+	gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+	gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(size) + 1, gl.RGBA8, size, size, layers);
+	const cols = img.width / size;
+	const layer = new Uint8Array(size * size * 4);
+	for (let k = 0; k < layers; k++) {
+		const ox = (k % cols) * size;
+		const oy = Math.floor(k / cols) * size;
+		for (let y = 0; y < size; y++) {
+			const row = ((oy + y) * img.width + ox) * 4;
+			layer.set(img.data.subarray(row, row + size * 4), y * size * 4);
+		}
+		gl.texSubImage3D(
+			gl.TEXTURE_2D_ARRAY,
+			0,
+			0,
+			0,
+			k,
+			size,
+			size,
+			1,
+			gl.RGBA,
+			gl.UNSIGNED_BYTE,
+			layer
+		);
+	}
+	gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+	gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+	gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+	gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, wrap);
+	gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, wrap);
+	const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+	if (aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+	return tex;
+}
+
+function lookAt(eye: number[], target: number[]) {
+	const sub = (a: number[], b: number[]) => a.map((v, i) => v - b[i]);
+	const norm = (a: number[]) => {
+		const l = Math.hypot(...a);
+		return a.map((v) => v / l);
+	};
+	const cross = (a: number[], b: number[]) => [
+		a[1] * b[2] - a[2] * b[1],
+		a[2] * b[0] - a[0] * b[2],
+		a[0] * b[1] - a[1] * b[0]
+	];
+	const forward = norm(sub(target, eye));
+	const right = norm(cross(forward, [0, 1, 0]));
+	const up = cross(right, forward);
+	return { forward, right, up };
+}
+
+/** Loads a mission (and a recording, if given) and sets up WebGL2; null where either fails. */
+export async function createReplayScene(
+	mission: TribesMap,
+	recording?: TribesReplay
+): Promise<ReplayScene | null> {
+	const { bases, spots: SPOTS, observers: OBSERVERS } = mission;
+	const CENTRE = [(bases[0][0] + bases[1][0]) / 2, (bases[0][1] + bases[1][1]) / 2];
+	const DUEL_VIEW = 1 + SPOTS.length + OBSERVERS.length;
+	const canvas = document.createElement('canvas');
+	const gl = canvas.getContext('webgl2', { antialias: true });
+	if (!gl) return null;
+	try {
+		const [
+			map,
+			interiors,
+			tileImg,
+			skyImg,
+			interiorImg,
+			lightImg,
+			duel,
+			blast,
+			armorImg,
+			deaths,
+			weapons
+		] = await Promise.all([
+			loadTerrain(mission),
+			loadInteriors(mission.interiors.data),
+			loadImage(mission.world.tiles),
+			loadImage(mission.world.sky),
+			loadImage(mission.interiors.textures),
+			loadImage(mission.interiors.lightmaps),
+			recording ? loadDuel(recording.file) : null,
+			loadBlastAsset(),
+			loadImage('/images/tribes/replay/heavy-armor.png').catch(() => null),
+			loadDeathMoves(),
+			loadWeaponAssets()
+		]);
+		const players = duel ? replays(duel, deaths) : [];
+		const baseCollision = createBaseCollision(interiors);
+		const groundAt: Ground = (x, y, height) => {
+			if (height !== undefined && baseCollision.hasSupport(x, height, -y)) return height;
+			const [gx, gy] = toGrid(map, x, -y);
+			return heightAt(map, gx, gy);
+		};
+		const projectiles = createProjectileRenderer(
+			gl,
+			program,
+			duel?.discs ?? [],
+			duel?.explosions ?? [],
+			groundAt,
+			blast,
+			players.length > 0,
+			!!weapons?.models['disc-shell']
+		);
+		const scenePoint = (p: number[], rise = 0): [number, number, number] => [
+			p[0],
+			p[2] + rise,
+			-p[1]
+		];
+		const standing = (name: string, time: number, other: boolean) => {
+			const r = players.find((p) => (p.name === name) !== other);
+			const at = r && playerAt(r, time, groundAt);
+			return at && at.deathAge === undefined ? at.pos : null;
+		};
+		const shots = chaingunShots(
+			duel?.bursts ?? [],
+			(name, time) => {
+				const pos = standing(name, time, false);
+				return pos && scenePoint(pos, 1.4);
+			},
+			(name, time) => {
+				const pos = standing(name, time, true);
+				return pos && scenePoint(pos, 1.2);
+			},
+			(p) => {
+				const [gx, gy] = toGrid(map, p[0], p[2]);
+				return p[1] < heightAt(map, gx, gy) || baseCollision.touches(p);
+			}
+		);
+		for (const r of players) r.firing = shots.filter((s) => s.player === r.name).map((s) => s.time);
+		const sound = '/audio/tribes/replay';
+		const near: [number, number] = [5, 40];
+		const cues: ReplayCue[] = [
+			...shots.flatMap((shot): ReplayCue[] => [
+				{
+					time: shot.time,
+					point: shot.origin,
+					url: `${sound}/machinegun.wav`,
+					level: 0.45,
+					range: [10, 100],
+					duration: 0.2
+				},
+				{
+					time: shot.time + shot.flight,
+					point: shot.impact,
+					url: `${sound}/ricoche${shot.variant + 1}.wav`,
+					level: 0.5,
+					range: near
+				}
+			]),
+			...(duel?.bursts ?? []).flatMap(([from, to, name]) =>
+				[
+					[from, 'machgun3'],
+					[to, 'machgun2']
+				].flatMap(([time, file]): ReplayCue[] => {
+					const pos = standing(name, +time, false);
+					return pos
+						? [
+								{
+									time: +time,
+									point: scenePoint(pos),
+									url: `${sound}/${file}.wav`,
+									level: 0.5,
+									range: near
+								}
+							]
+						: [];
+				})
+			),
+			...players.flatMap((r) =>
+				footstepCues(r.samples, (x, y, height) =>
+					baseCollision.hasSupport(x, height, -y)
+						? { height, hard: true }
+						: { height: groundAt(x, y), hard: false }
+				)
+			)
+		];
+		const effectPose = new Float32Array(40 * 16);
+
+		const terrainProg = program(gl, terrainVs, terrainFs(mission));
+		const modelProg = program(gl, modelVs, modelFs(mission));
+		const skyProg = program(gl, skyVs, skyFs(mission));
+		const terrain = terrainMesh(gl, terrainProg, map, CENTRE);
+		const interiorVao = interiorMesh(gl, modelProg, interiors.vertices, interiors.indices);
+		const weaponVao = weapons ? interiorMesh(gl, modelProg, weapons.vertices) : null;
+
+		const skyVao = gl.createVertexArray()!;
+		gl.bindVertexArray(skyVao);
+		attribute(gl, skyProg, 'corner', new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
+		gl.bindVertexArray(null);
+
+		gl.activeTexture(gl.TEXTURE0);
+		textureArray(gl, tileImg, 64, Math.max(...map.slots) + 1, gl.CLAMP_TO_EDGE);
+		gl.activeTexture(gl.TEXTURE3);
+		let interiorLayers = 0;
+		for (let i = 5; i < interiors.vertices.length; i += 12)
+			interiorLayers = Math.max(interiorLayers, interiors.vertices[i] + 1);
+		textureArray(gl, interiorImg, 64, interiorLayers, gl.REPEAT);
+		if (armorImg) {
+			gl.activeTexture(gl.TEXTURE6);
+			textureArray(gl, armorImg, 256, 2, gl.REPEAT);
+		}
+		if (weapons) {
+			gl.activeTexture(gl.TEXTURE7);
+			textureArray(gl, weapons.atlas, 128, weapons.layers, gl.REPEAT);
+		}
+		gl.activeTexture(gl.TEXTURE4);
+		gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, lightImg);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+		const squares = new Uint8Array(N * N * 2);
+		for (let i = 0; i < N * N; i++) squares.set([map.slots[i], map.flags[i]], i * 2);
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, N, N, 0, gl.RG, gl.UNSIGNED_BYTE, squares);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+		gl.activeTexture(gl.TEXTURE2);
+		gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, skyImg);
+		gl.generateMipmap(gl.TEXTURE_2D);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+		// The sky's bottom row fades into the haze, so the haze matches it.
+		const haze = [0, 1, 2].map((c) => {
+			let sum = 0;
+			const y = skyImg.height - 1;
+			for (let x = 0; x < skyImg.width; x++) sum += skyImg.data[(y * skyImg.width + x) * 4 + c];
+			return sum / skyImg.width / 255;
+		});
+		const sun = [
+			Math.sin(mission.sun.azimuth) * Math.cos(mission.sun.incidence),
+			Math.sin(mission.sun.incidence),
+			-Math.cos(mission.sun.azimuth) * Math.cos(mission.sun.incidence)
+		];
+
+		const uniforms = (p: WebGLProgram, names: string[]) =>
+			Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
+		const tu = uniforms(terrainProg, ['viewProj', 'tiles', 'squares', 'cam', 'look', 'haze']);
+		const mu = uniforms(modelProg, [
+			'viewProj',
+			'offset',
+			'turn',
+			'sun',
+			'textures',
+			'armorTextures',
+			'armorSkin',
+			'muzzleFlash',
+			'cam',
+			'look',
+			'haze',
+			'parts',
+			'blinks',
+			'blinkFrame',
+			'texShift',
+			'lightmap',
+			'lightRow',
+			'lightSize'
+		]);
+		const poses = Object.fromEntries(
+			Object.keys(interiors.shapes).map((name) => [name, new Float32Array(40 * 16)])
+		);
+		for (const [name, shape] of Object.entries(interiors.shapes))
+			if (!shape.anim) posePartsAt(shape, 0, poses[name]);
+		const su = uniforms(skyProg, ['sky', 'forward', 'right', 'up', 'spread', 'haze']);
+		const baseHeight = (bases[0][2] + bases[1][2]) / 2;
+		const views = [
+			'Cinematic Cam',
+			...SPOTS.map(([name]) => name),
+			...OBSERVERS.map(([name]) => name),
+			...(players.length ? ['Duel Cam', ...players.map(({ name }) => `Follow ${name}`)] : [])
+		];
+
+		let seen = { eye: [0, 0, 0], target: [0, 0, 1] };
+		let previousFree: FreeCamera | undefined;
+		let previousEye: number[] = [];
+		let jetSounds: ReplayJetSound[] = [];
+
+		return {
+			spots: views.length,
+			views,
+			jetSounds: () => jetSounds,
+			replay: duel
+				? {
+						length: duel.length,
+						chat: duel.chat,
+						kills: (duel.deaths ?? []).map(([time, victim, killer]) => ({ time, victim, killer })),
+						flights: projectiles?.flights ?? [],
+						explosions: duel.explosions ?? [],
+						voices: duel.voices ?? [],
+						deathCues: players.flatMap((r) =>
+							r.deaths.map(({ time }) => {
+								const [x, y, z] = playerAt(r, time, groundAt).pos;
+								return { time, point: [x, z, -y] };
+							})
+						),
+						cues
+					}
+				: null,
+			camera() {
+				const d = seen.target.map((x, k) => x - seen.eye[k]);
+				const len = Math.hypot(d[0], d[1], d[2]) || 1;
+				return {
+					eye: seen.eye.slice(),
+					yaw: Math.atan2(d[0], d[2]),
+					pitch: Math.asin(d[1] / len)
+				};
+			},
+			draw(clock, w, h, spot, zoom, free, replayClock = clock) {
+				const dpr = Math.min(devicePixelRatio, 2);
+				const pw = Math.round(w * dpr);
+				const ph = Math.round(h * dpr);
+				if (canvas.width !== pw || canvas.height !== ph) {
+					canvas.width = pw;
+					canvas.height = ph;
+				}
+				gl.viewport(0, 0, pw, ph);
+
+				let eye: number[];
+				let target: number[];
+				const close = SPOTS[spot - 1];
+				const watch = OBSERVERS[spot - 1 - SPOTS.length];
+				const followed = players[spot - DUEL_VIEW - 1];
+				const replayTime = duel ? replayClock % duel.length : 0;
+				if (free) {
+					const from = free === previousFree ? previousEye : free.eye;
+					eye = baseCollision.slide(from, free.eye, (x, z) => groundAt(x, -z) + 1.5);
+					free.eye = eye.slice();
+					previousEye = eye;
+					const flat = Math.cos(free.pitch);
+					target = [
+						eye[0] + Math.sin(free.yaw) * flat,
+						eye[1] + Math.sin(free.pitch),
+						eye[2] + Math.cos(free.yaw) * flat
+					];
+				} else if (followed) {
+					const at = playerAt(followed, replayTime, groundAt);
+					const [x, y, z] = at.pos;
+					const aim = followAim(followed, replayTime, at.facing, at.pitch);
+					const c = Math.cos(aim.yaw);
+					const s = Math.sin(aim.yaw);
+					const flat = Math.cos(aim.pitch);
+					const anchor = [x, z + 1.65, -y];
+					eye = [x - 7.5 * c - 1.1 * s, z + 3.4, -y + 7.5 * s - 1.1 * c];
+					// Sample the short sightline so a ski slope does not hide the followed player.
+					for (const f of [0, 0.25, 0.5, 0.75]) {
+						const gx = eye[0] + (x - eye[0]) * f;
+						const gy = -eye[2] + (y + eye[2]) * f;
+						eye[1] = Math.max(eye[1], (groundAt(gx, gy) + 0.7 - f * anchor[1]) / (1 - f));
+					}
+					eye = baseCollision.shorten(anchor, eye);
+					target = [x + c * flat * 18, anchor[1] + Math.sin(aim.pitch) * 18, -y - s * flat * 18];
+				} else if (spot === DUEL_VIEW && players.length) {
+					// Circles slowly around the middle of the fight, a little above it.
+					const mid = [0, 1, 2].map(
+						(k) =>
+							players.reduce((sum, r) => sum + playerAt(r, replayTime, groundAt).pos[k], 0) /
+							players.length
+					);
+					const a = clock * 0.0001;
+					target = [mid[0], mid[2] + 1, -mid[1]];
+					eye = [target[0] + Math.cos(a) * 25, target[1] + 8, target[2] + Math.sin(a) * 25];
+					const [ex, ey] = toGrid(map, eye[0], eye[2]);
+					eye[1] = Math.max(eye[1], heightAt(map, ex, ey) + 3);
+				} else if (watch) {
+					// The game's own view, panning gently either side; zooming out backs away along it.
+					const [, gx, gy, gz, gameTilt, heading, lift = 0, right = 0] = watch;
+					const tilt = gameTilt + lift;
+					const yaw = heading - right + Math.sin(clock * 0.00015) * 0.12;
+					const look = [
+						-Math.sin(yaw) * Math.cos(tilt),
+						Math.sin(tilt),
+						-Math.cos(yaw) * Math.cos(tilt)
+					];
+					const back = (zoom - 1) * 40;
+					eye = [gx - look[0] * back, gz - look[1] * back, -gy - look[2] * back];
+					const [ex, ey] = toGrid(map, eye[0], eye[2]);
+					eye[1] = Math.max(eye[1], heightAt(map, ex, ey) + 2);
+					target = eye.map((x, k) => x + look[k] * 100);
+				} else if (close) {
+					const [, gx, gy, gz, orbitRadius, orbitRise, orbitStart] = close;
+					const radius = orbitRadius * zoom;
+					const rise = orbitRise * zoom;
+					const centre = [gx, gz, -gy];
+					const angle = clock * 0.00005 + orbitStart;
+					eye = [centre[0] + Math.cos(angle) * radius, 0, centre[2] + Math.sin(angle) * radius];
+					const [ex, ey] = toGrid(map, eye[0], eye[2]);
+					eye[1] = Math.max(heightAt(map, ex, ey) + 3, gz + rise);
+					// Aim a little left of the spot so it sits clear of the logo.
+					const aim = Math.atan2(centre[0] - eye[0], centre[2] - eye[2]) + 0.32;
+					target = [eye[0] + Math.sin(aim) * radius, gz, eye[2] + Math.cos(aim) * radius];
+				} else {
+					const angle = clock * 0.000018 + 0.6;
+					const radius = 380 * zoom;
+					const centre = [CENTRE[0], baseHeight, -CENTRE[1]];
+					eye = [centre[0] + Math.cos(angle) * radius, 0, centre[2] + Math.sin(angle) * radius];
+					let ground = 0;
+					for (let k = 0; k <= 12; k++) {
+						const [gx, gy] = toGrid(
+							map,
+							eye[0] + ((centre[0] - eye[0]) * k) / 12,
+							eye[2] + ((centre[2] - eye[2]) * k) / 12
+						);
+						ground = Math.max(ground, heightAt(map, gx, gy));
+					}
+					eye[1] = Math.max(ground + 15, baseHeight + 5);
+					// Aim a little left of the midpoint so the bases sit clear of the logo.
+					const aim = Math.atan2(centre[0] - eye[0], centre[2] - eye[2]) + 0.23;
+					const pitch = Math.atan2(centre[1] - 25 - eye[1], radius) + 0.09;
+					target = [
+						eye[0] + Math.sin(aim) * radius,
+						eye[1] + Math.tan(pitch) * radius,
+						eye[2] + Math.cos(aim) * radius
+					];
+				}
+				previousFree = free;
+				seen = { eye, target };
+				const { forward, right, up } = lookAt(eye, target);
+
+				const tanX = 1;
+				const tanY = (tanX * h) / w;
+				const near = free || followed ? 0.25 : 1;
+				const far = 2000;
+				const view = [
+					right[0],
+					up[0],
+					-forward[0],
+					0,
+					right[1],
+					up[1],
+					-forward[1],
+					0,
+					right[2],
+					up[2],
+					-forward[2],
+					0,
+					-(right[0] * eye[0] + right[1] * eye[1] + right[2] * eye[2]),
+					-(up[0] * eye[0] + up[1] * eye[1] + up[2] * eye[2]),
+					forward[0] * eye[0] + forward[1] * eye[1] + forward[2] * eye[2],
+					1
+				];
+				const proj = [
+					1 / tanX,
+					0,
+					0,
+					0,
+					0,
+					1 / tanY,
+					0,
+					0,
+					0,
+					0,
+					-(far + near) / (far - near),
+					-1,
+					0,
+					0,
+					(-2 * far * near) / (far - near),
+					0
+				];
+				const viewProj = new Float32Array(16);
+				for (let c = 0; c < 4; c++)
+					for (let r = 0; r < 4; r++) {
+						let s = 0;
+						for (let k = 0; k < 4; k++) s += proj[k * 4 + r] * view[c * 4 + k];
+						viewProj[c * 4 + r] = s;
+					}
+
+				gl.disable(gl.DEPTH_TEST);
+				gl.useProgram(skyProg);
+				gl.uniform1i(su.sky, 2);
+				gl.uniform3fv(su.forward, forward);
+				gl.uniform3fv(su.right, right);
+				gl.uniform3fv(su.up, up);
+				gl.uniform2f(su.spread, tanX, tanY);
+				gl.uniform3fv(su.haze, haze);
+				gl.bindVertexArray(skyVao);
+				gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+				gl.enable(gl.DEPTH_TEST);
+				gl.clear(gl.DEPTH_BUFFER_BIT);
+				gl.useProgram(terrainProg);
+				gl.uniformMatrix4fv(tu.viewProj, false, viewProj);
+				gl.uniform1i(tu.tiles, 0);
+				gl.uniform1i(tu.squares, 1);
+				gl.uniform3fv(tu.cam, eye);
+				gl.uniform3fv(tu.look, forward);
+				gl.uniform3fv(tu.haze, haze);
+				gl.bindVertexArray(terrain.vao);
+				gl.drawElements(gl.TRIANGLES, terrain.count, gl.UNSIGNED_SHORT, 0);
+
+				gl.useProgram(modelProg);
+				gl.uniformMatrix4fv(mu.viewProj, false, viewProj);
+				gl.uniform3fv(mu.sun, sun);
+				gl.uniform3fv(mu.cam, eye);
+				gl.uniform3fv(mu.look, forward);
+				gl.uniform3fv(mu.haze, haze);
+				gl.uniform1i(mu.textures, 3);
+				gl.uniform1i(mu.armorTextures, armorImg ? 6 : 3);
+				gl.uniform1i(mu.armorSkin, -1);
+				gl.uniform1i(mu.muzzleFlash, 0);
+				gl.uniform1i(mu.lightmap, 4);
+				gl.uniform2f(mu.lightSize, interiors.lightmapSize[0], interiors.lightmapSize[1]);
+				gl.bindVertexArray(interiorVao);
+				for (const [name, shape] of Object.entries(interiors.shapes))
+					if (shape.anim) posePartsAt(shape, clock, poses[name]);
+				// One fade-in for each of the four stops the light makes along the panel per loop.
+				const lamp = interiors.shapes.solar_med?.anim;
+				const step = lamp ? ((clock / 1000 / lamp.duration) * 4) % 1 : 0;
+				const blinks = [0, 1, 2].map((k) => interiors.blinks?.[k] ?? -10);
+				gl.uniform3fv(mu.blinks, blinks);
+				gl.uniform1f(mu.blinkFrame, Math.floor(step * 5));
+				interiors.placements.forEach(({ model, pos, rot, light, spin }) => {
+					gl.uniform1f(mu.lightRow, light ?? 0);
+					const m = interiors.models[model];
+					if (poses[model]) gl.uniformMatrix4fv(mu.parts, false, poses[model]);
+					gl.uniform3f(mu.offset, pos[0], pos[2], -pos[1]);
+					gl.uniform1f(mu.turn, -rot - (spin ? clock * SPIN : 0));
+					const screen = interiors.shapes[model]?.frames;
+					let shift = 0;
+					if (screen) {
+						const at = (clock / 1000 / screen.duration) % 1;
+						screen.at.forEach((t, k) => {
+							if (at >= t) shift = screen.shift[k];
+						});
+					}
+					gl.uniform1f(mu.texShift, shift);
+					const cloth = interiors.shapes[model]?.cloth;
+					if (!cloth) {
+						gl.drawElements(gl.TRIANGLES, m.indices, gl.UNSIGNED_INT, m.index * 4);
+						return;
+					}
+					// Cloth frames follow the solid parts, one block of indices per frame.
+					const frame = Math.floor(((clock / 1000 / cloth.duration) % 1) * cloth.frames);
+					gl.drawElements(gl.TRIANGLES, cloth.at, gl.UNSIGNED_INT, m.index * 4);
+					const at = m.index + cloth.at + frame * cloth.count;
+					gl.drawElements(gl.TRIANGLES, cloth.count, gl.UNSIGNED_INT, at * 4);
+				});
+				// The recorded duel loops; each player's legs follow the ground it covers.
+				const jets: ReplayJet[] = [];
+				jetSounds = [];
+				for (const r of players) {
+					const shape = interiors.shapes[r.model];
+					const model = interiors.models[r.model];
+					if (!shape?.moves || !model || !duel) continue;
+					const at = playerAt(r, replayTime, groundAt);
+					const death = at.deathMove ? deaths[at.deathMove] : null;
+					const pose =
+						death && at.deathAge !== undefined
+							? [
+									{
+										anim: death,
+										t: Math.min(1, at.deathAge / (death.duration * 1000)),
+										weight: 1,
+										loop: false
+									}
+								]
+							: at.layers.map(({ move, ...layer }) => ({
+									...layer,
+									anim: shape.moves?.[move] ?? shape.moves!.root
+								}));
+					posePartsAt(shape, 0, poses[r.model], pose);
+					gl.uniformMatrix4fv(mu.parts, false, poses[r.model]);
+					gl.uniform1i(mu.armorSkin, armorImg ? (armorSkins[r.model] ?? -1) : -1);
+					gl.uniform1f(mu.lightRow, 0);
+					gl.uniform1f(mu.texShift, 0);
+					gl.uniform3f(mu.offset, at.pos[0], at.pos[2], -at.pos[1]);
+					gl.uniform1f(mu.turn, Math.PI / 2 - at.facing);
+					gl.drawElements(gl.TRIANGLES, model.indices, gl.UNSIGNED_INT, model.index * 4);
+					if (at.jet > 0.07) {
+						const [x, y, z] = at.pos;
+						const turn = Math.PI / 2 - at.facing;
+						const [c, s] = [Math.cos(turn), Math.sin(turn)];
+						const matrices = poses[r.model];
+						// The full-detail heavy armor rig's right and left foot bones.
+						const feet = [27, 33].map((node): [number, number, number] => {
+							const i = node * 16 + 12;
+							const [px, py, pz] = matrices.subarray(i, i + 3);
+							return [x + px * c - pz * s, z + py - 0.12, -y + px * s + pz * c];
+						});
+						jetSounds.push({
+							player: r.name,
+							point: feet[0].map((v, k) => (v + feet[1][k]) / 2),
+							strength: at.jet
+						});
+						for (const origin of feet) {
+							jets.push({
+								origin,
+								direction: [-0.36 * s, -0.93, 0.36 * c],
+								strength: at.jet
+							});
+						}
+					}
+					if (!weapons || at.deathAge !== undefined) continue;
+					const equip = r.equipment.findLast(([time]) => time <= replayTime + 350);
+					const lastRespawn = r.deaths.findLast(({ end }) => end <= replayTime)?.end ?? -Infinity;
+					const chainFlash = r.firing.some((at) => replayTime >= at && replayTime - at < 60);
+					const spinning = r.firing.some((at) => Math.abs(at - replayTime) < 1500);
+					if (!spinning && (!equip || equip[0] < lastRespawn || replayTime - equip[0] > 6000))
+						continue;
+					const weapon = weapons.models[spinning ? 'chaingun' : (equip?.[1] ?? '')];
+					if (!weapon) continue;
+					gl.bindVertexArray(weaponVao);
+					gl.uniform1i(mu.textures, 7);
+					gl.uniform1i(mu.armorSkin, -1);
+					gl.drawArrays(gl.TRIANGLES, weapon.first, weapon.count);
+					if (chainFlash) {
+						const flash = weapons.models['chaingun-flash'];
+						gl.enable(gl.BLEND);
+						gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+						gl.depthMask(false);
+						gl.uniform1i(mu.muzzleFlash, 1);
+						gl.drawArrays(gl.TRIANGLES, flash.first, flash.count);
+						gl.uniform1i(mu.muzzleFlash, 0);
+						gl.depthMask(true);
+						gl.disable(gl.BLEND);
+					}
+					gl.uniform1i(mu.textures, 3);
+					gl.bindVertexArray(interiorVao);
+				}
+				if (weapons && players.length) {
+					// Discs, tracers and ricochet sparks use the game's shapes, placed through part 10.
+					const place = (x: number[], y: number[], z: number[], at: number[], name: string) => {
+						const model = weapons.models[name];
+						if (!model) return;
+						effectPose.set([...x, 0, ...y, 0, ...z, 0, 0, 0, 0, 1], 160);
+						gl.uniformMatrix4fv(mu.parts, false, effectPose);
+						gl.uniform3f(mu.offset, at[0], at[1], at[2]);
+						gl.drawArrays(gl.TRIANGLES, model.first, model.count);
+					};
+					gl.bindVertexArray(weaponVao);
+					gl.uniform1i(mu.textures, 7);
+					gl.uniform1i(mu.armorSkin, -1);
+					gl.uniform1f(mu.lightRow, 0);
+					gl.uniform1f(mu.turn, 0);
+					const discPoses = (projectiles?.flights ?? [])
+						.filter((d) => replayTime >= d.time && replayTime < d.time + d.duration)
+						.map((d) => {
+							const age = replayTime - d.time;
+							const at = d.origin.map((v, k) => v + d.velocity[k] * age);
+							const flat = Math.hypot(d.velocity[0], d.velocity[2]) || 1;
+							const ahead = [d.velocity[0] / flat, 0, d.velocity[2] / flat];
+							const spin = age * 0.03;
+							const [c, s] = [Math.cos(spin), Math.sin(spin)];
+							const side = [-ahead[2], 0, ahead[0]];
+							const x = side.map((v, k) => v * c + ahead[k] * s);
+							const y = ahead.map((v, k) => v * c - side[k] * s);
+							return { x, y, at };
+						});
+					for (const { x, y, at } of discPoses) place(x, y, [0, 1, 0], at, 'disc-shell');
+					gl.enable(gl.BLEND);
+					gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+					gl.depthMask(false);
+					gl.uniform1i(mu.muzzleFlash, 1);
+					for (const { x, y, at } of discPoses) place(x, y, [0, 1, 0], at, 'disc-glow');
+					const first = shots.findIndex((s) => s.time > replayTime - 2000);
+					for (let i = Math.max(0, first); i < shots.length && shots[i].time <= replayTime; i++) {
+						const shot = shots[i];
+						const age = replayTime - shot.time;
+						const d = shot.direction;
+						if (age < shot.flight) {
+							const head = tracerAt(shot, age);
+							const flat = Math.hypot(d[0], d[2]) || 1;
+							const side = [-d[2] / flat, 0, d[0] / flat];
+							const lift = [
+								side[1] * d[2] - side[2] * d[1],
+								side[2] * d[0] - side[0] * d[2],
+								side[0] * d[1] - side[1] * d[0]
+							];
+							place(
+								side,
+								d,
+								lift,
+								head.map((v, k) => v - d[k] * 2),
+								'tracer'
+							);
+						} else if (age < shot.flight + SPARK_MS) {
+							const spark = (age - shot.flight) / SPARK_MS;
+							const turn = shot.variant * 2.1 + shot.time;
+							const [c, s] = [Math.cos(turn), Math.sin(turn)];
+							gl.uniform1f(mu.texShift, Math.min(9, Math.floor(spark * 10)));
+							place(
+								right.map((v, k) => v * c + up[k] * s),
+								up.map((v, k) => v * c - right[k] * s),
+								forward,
+								shot.impact,
+								'chain-spark'
+							);
+							gl.uniform1f(mu.texShift, 0);
+						}
+					}
+					gl.uniform1i(mu.muzzleFlash, 0);
+					gl.depthMask(true);
+					gl.disable(gl.BLEND);
+					gl.uniform1i(mu.textures, 3);
+				}
+				projectiles?.draw(replayTime, viewProj, eye, right, up, forward, w / tanX, jets);
+				gl.bindVertexArray(null);
+				return canvas;
+			},
+			dispose() {
+				gl.getExtension('WEBGL_lose_context')?.loseContext();
+			}
+		};
+	} catch {
+		gl.getExtension('WEBGL_lose_context')?.loseContext();
+		return null;
+	}
+}

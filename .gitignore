@@ -34,3 +34,6 @@ vite.config.ts.timestamp-*
 
 # npm logs
 npm-debug.log*
+
+# Tribes source models and heightmaps (converted into static/data/tribes)
+/data/tribes

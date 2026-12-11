@@ -194,7 +194,7 @@
 )}
 	<div class="flex gap-3 rounded border border-border-faint/60 bg-bg-deep/30 p-3">
 		<div class="flex w-20 shrink-0 flex-col items-center gap-1.5 pt-1 text-center">
-			<span class="text-orb-highlight/60" title={type || 'File'}>
+			<span class="text-(--tribes-gold)" title={type || 'File'}>
 				<Icon data={typeIcon(type)} scale={1.5} />
 			</span>
 			{#if type}
@@ -216,7 +216,7 @@
 	</div>
 {/snippet}
 
-<section class="space-y-4">
+<section class="tribes-brackets space-y-4">
 	<h2>Download the Game</h2>
 
 	<div
@@ -242,7 +242,7 @@
 		<details class="rounded border border-border-faint/60 bg-bg-deep/20">
 			<summary class="cursor-pointer px-4 py-3 text-base font-semibold text-white">
 				{section.title}
-				<span class="ml-2 text-sm font-normal text-orb-highlight/50">{section.items.length}</span>
+				<span class="ml-2 text-sm font-normal text-(--tribes-gold)">{section.items.length}</span>
 			</summary>
 			<div class="grid grid-cols-1 gap-3 px-3 pb-3 lg:grid-cols-2">
 				{#each section.items as item (item.name)}
@@ -253,7 +253,7 @@
 	{/each}
 </section>
 
-<section class="space-y-4">
+<section class="tribes-brackets space-y-4">
 	<h2>Mods, Maps, Tools &amp; More</h2>
 
 	<div
@@ -271,7 +271,7 @@
 				class={[
 					'btn-link border-b-2 px-3 py-2.5 text-sm',
 					activeTab === tab.id
-						? 'border-orb-highlight bg-orb-highlight/10 text-white'
+						? 'border-(--tribes-gold) bg-(--tribes-gold)/10 text-(--tribes-gold-light)'
 						: 'border-transparent'
 				]}
 				onclick={() => selectTab(tab.id)}
@@ -344,7 +344,7 @@
 							class="btn-link flex items-center gap-3 rounded border border-border-faint/60 bg-bg-deep/30 px-4 py-3 text-left text-sm hover:border-border"
 							onclick={() => selectGroup(name)}
 						>
-							<Icon data={faFolder} class="shrink-0 opacity-60" />
+							<Icon data={faFolder} class="shrink-0 text-(--tribes-gold)" />
 							<span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{name}</span>
 							<span class="text-xs text-orb-highlight/50">{count}</span>
 						</button>
@@ -385,7 +385,7 @@
 										class={[
 											'btn-link min-w-9 rounded border px-2 py-1.5 text-sm',
 											number === page
-												? 'border-orb-highlight bg-orb-highlight/10 text-white'
+												? 'border-(--tribes-gold) bg-(--tribes-gold)/10 text-(--tribes-gold-light)'
 												: 'border-border-faint'
 										]}
 										aria-current={number === page ? 'page' : undefined}

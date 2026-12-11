@@ -1,6 +1,21 @@
 <script lang="ts">
+	import { tribesVoiceUrl } from '$lib/data/tribesVoice';
+	import { onDestroy } from 'svelte';
 	import { fly } from 'svelte/transition';
-	import type { TribesVgsItem, TribesVgsMenu } from '$lib/types/tribes';
+	import TribesHeader from './replay/TribesHeader.svelte';
+	import type {
+		TribesMap,
+		TribesReplay,
+		TribesVgsItem,
+		TribesVgsMenu
+	} from '$lib/types/tribes';
+
+	let {
+		title,
+		logo,
+		map,
+		recording
+	}: { title: string; logo: string; map: TribesMap; recording?: TribesReplay } = $props();
 
 	const menus: TribesVgsMenu[] = [
 		{
@@ -193,18 +208,53 @@
 	let isLoading = $state(false);
 	let isOpen = $state(false);
 	let currentMenuId = $state('root');
-	let chatLog = $state<{ text: string; id: number }[]>([]);
-	let chatIdCounter = 0;
+	let said = $state<string | null>(null);
+	let textShown = $state(true);
+	let timers: ReturnType<typeof setTimeout>[] = [];
+	let wrapper: HTMLDivElement | undefined = $state();
+	let keyButton: HTMLButtonElement | undefined = $state();
+	let panelPos = $state({ top: 0, left: 0 });
 
 	const currentMenu = $derived(menus.find((m) => m.id === currentMenuId) ?? menus[0]);
+
+	onDestroy(() => timers.forEach(clearTimeout));
 
 	function closeMenu() {
 		isOpen = false;
 		currentMenuId = 'root';
 	}
 
-	function addToChat(phrase: string) {
-		chatLog = [...chatLog, { text: phrase, id: ++chatIdCounter }];
+	/** Opens the root menu just below the V key. */
+	function openMenu() {
+		if (wrapper && keyButton) {
+			const box = wrapper.getBoundingClientRect();
+			const key = keyButton.getBoundingClientRect();
+			panelPos = { top: key.bottom - box.top + 6, left: key.left - box.left };
+		}
+		currentMenuId = 'root';
+		isOpen = true;
+	}
+
+	function toggleMenu() {
+		if (isOpen) closeMenu();
+		else openMenu();
+	}
+
+	/** Fades the subtitle to the last thing said, then back to the default after a few seconds. */
+	function say(text: string) {
+		timers.forEach(clearTimeout);
+		textShown = false;
+		timers = [
+			setTimeout(() => {
+				said = text;
+				textShown = true;
+			}, 250),
+			setTimeout(() => (textShown = false), 6000),
+			setTimeout(() => {
+				said = null;
+				textShown = true;
+			}, 6250)
+		];
 	}
 
 	/** Plays a voice clip, then calls onReady once it can play, fails to load, or three seconds pass. */
@@ -220,7 +270,7 @@
 		const timeout = setTimeout(done, 3000);
 
 		try {
-			const audio = new Audio(`/audio/male1.vol/male1.w${token}.wav`);
+			const audio = new Audio(tribesVoiceUrl(token));
 			isLoading = true;
 			if (audio.readyState >= 3) {
 				done();
@@ -234,7 +284,7 @@
 		}
 	}
 
-	/** Opens an item's submenu, or plays its clip and posts its phrase to the chat once the clip is ready. */
+	/** Opens an item's submenu, or plays its clip and shows its phrase once the clip is ready. */
 	function handleItem(item: TribesVgsItem) {
 		if (item.subMenu) {
 			currentMenuId = item.subMenu;
@@ -242,20 +292,20 @@
 		}
 
 		closeMenu();
-		const { phrase, sound } = item;
-		if (sound) playSound(sound, phrase ? () => addToChat(phrase) : undefined);
-		else if (phrase) addToChat(phrase);
+		const text = item.phrase ?? item.label;
+		if (item.sound) playSound(item.sound, () => say(text));
+		else say(text);
 	}
 
 	/** Mirrors the in-game VGS keys: V opens the menu, letters pick items, Escape closes. */
 	function onKeydown(e: KeyboardEvent) {
 		if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+		if (e.ctrlKey || e.metaKey || e.altKey) return;
 
 		if (!isOpen) {
 			if (e.key === 'v' || e.key === 'V') {
 				e.preventDefault();
-				isOpen = true;
-				currentMenuId = 'root';
+				openMenu();
 			}
 			return;
 		}
@@ -276,30 +326,31 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="vgs-wrapper">
-	<div class="chat-box">
-		<div class="chat-log">
-			{#each chatLog.slice(-3) as entry (entry.id)}
-				<div class="chat-entry" in:fly={{ y: 4, duration: 200 }}>
-					<span class="chat-tag">DaJackal:</span>
-					{entry.text}
-				</div>
-			{/each}
+<div class="vgs-wrapper" bind:this={wrapper}>
+	<div class="tribes-brackets">
+		<TribesHeader {title} {logo} {map} {recording} />
+		<div class="vgs-line">
+			<button
+				type="button"
+				class="vgs-key-btn"
+				class:active={isOpen}
+				class:loading={isLoading}
+				aria-label="Voice menu (V)"
+				aria-expanded={isOpen}
+				bind:this={keyButton}
+				onclick={toggleMenu}>V</button
+			>
+			<span class="vgs-said" class:hidden-text={!textShown} aria-live="polite">{said ?? ''}</span>
 		</div>
-		{#if !isOpen}
-			<div class="vgs-hint">
-				{#if isLoading}
-					loading...
-				{:else}
-					<kbd>V</kbd>
-				{/if}
-			</div>
-		{/if}
 	</div>
 
 	{#if isOpen}
-		<div class="vgs-panel" transition:fly={{ y: -4, duration: 150 }}>
-			<div class="vgs-title">{currentMenu.title}</div>
+		<div
+			class="vgs-panel"
+			style:top="{panelPos.top}px"
+			style:left="{panelPos.left}px"
+			transition:fly={{ y: -4, duration: 150 }}
+		>
 			<ul class="vgs-list">
 				{#each currentMenu.items as item (item.key)}
 					<li>
@@ -322,122 +373,101 @@
 <style>
 	.vgs-wrapper {
 		position: relative;
-		width: 500px;
 	}
 
-	.chat-box {
-		width: 500px;
-		height: 72px;
+	/* The lettering sits below the middle of the logo image, so lift it to center it in the header. */
+	.vgs-wrapper :global(.page-header .logo) {
+		transform: translateY(-6%);
+		margin-block: 3.25rem;
+
+		transform-origin: top left;
+		transition:
+			transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1),
+			margin 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+
+	/* With the header expanded, the logo tucks into the top left corner. */
+	.vgs-wrapper :global(.page-header.expanded .logo) {
+		transform: scale(0.6);
+		margin-block: -0.5rem 0;
+	}
+
+	.vgs-line {
+		position: absolute;
+		left: 0.5rem;
+		bottom: 0.4rem;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		font-size: 0.875rem;
+		letter-spacing: 0.025em;
+		color: color-mix(in srgb, #53d1f3 70%, #fff);
+		text-shadow:
+			0 1px 1px rgba(0, 0, 0, 0.9),
+			0 0 8px rgba(83, 209, 243, 0.35);
+	}
+
+	.vgs-key-btn {
+		all: unset;
 		box-sizing: border-box;
-		position: relative;
-		display: flex;
-		flex-direction: column;
-		justify-content: flex-end;
-		padding: 6px 18px;
-		background: rgba(0, 0, 0, 0.25);
-	}
-
-	/* Left bracket */
-	.chat-box::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 8px;
-		height: 100%;
-		border-top: 1px solid #0f0;
-		border-bottom: 1px solid #0f0;
-		border-left: 1px solid #0f0;
-	}
-
-	/* Right bracket */
-	.chat-box::after {
-		content: '';
-		position: absolute;
-		top: 0;
-		right: 0;
-		width: 8px;
-		height: 100%;
-		border-top: 1px solid #0f0;
-		border-bottom: 1px solid #0f0;
-		border-right: 1px solid #0f0;
-	}
-
-	.chat-log {
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-		overflow: hidden;
-	}
-
-	.chat-entry {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.5rem;
+		height: 1.5rem;
+		border: 1px solid #3cec07;
+		border-radius: 3px;
+		background: rgba(0, 0, 0, 0.45);
+		color: #3cec07;
 		font-family: 'Courier New', monospace;
-		font-size: 0.75rem;
-		line-height: 1.4;
-		color: #fff;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		animation: fadeout 8s forwards;
+		font-weight: bold;
+		font-size: 0.875rem;
+		cursor: pointer;
+		box-shadow: 0 0 6px rgba(60, 236, 7, 0.35);
+		opacity: 0.35;
+		transition:
+			opacity 0.2s,
+			background 0.15s,
+			box-shadow 0.15s;
 	}
 
-	@keyframes fadeout {
-		0% {
-			opacity: 1;
+	.vgs-key-btn:hover,
+	.vgs-key-btn:focus-visible,
+	.vgs-key-btn.active {
+		opacity: 1;
+		background: rgba(60, 236, 7, 0.2);
+		box-shadow: 0 0 10px rgba(60, 236, 7, 0.6);
+	}
+
+	.vgs-key-btn.loading {
+		animation: vgs-pulse 0.6s ease-in-out infinite alternate;
+	}
+
+	@keyframes vgs-pulse {
+		to {
+			box-shadow: 0 0 2px rgba(60, 236, 7, 0.1);
+			opacity: 0.6;
 		}
-		70% {
-			opacity: 1;
-		}
-		100% {
-			opacity: 0;
-		}
 	}
 
-	.chat-tag {
-		color: #4cf;
-		opacity: 0.65;
+	.vgs-said {
+		transition: opacity 0.25s ease;
 	}
 
-	.vgs-hint {
-		position: absolute;
-		bottom: 5px;
-		right: 14px;
-		font-family: 'Courier New', monospace;
-		font-size: 0.65rem;
-		color: rgba(102, 204, 255, 0.3);
-		pointer-events: none;
-	}
-
-	.vgs-hint kbd {
-		font-family: inherit;
-		border: 1px solid rgba(102, 204, 255, 0.3);
-		border-radius: 2px;
-		padding: 0 3px;
+	.vgs-said.hidden-text {
+		opacity: 0;
 	}
 
 	.vgs-panel {
 		position: absolute;
-		top: 100%;
-		left: 0;
-		margin-top: 4px;
-		background: rgba(0, 0, 0, 0.75);
-		border: none;
-		padding: 6px 0 8px 4px;
+		background: rgba(0, 0, 0, 0.85);
+		padding: 8px 20px 8px 4px;
 		min-width: 220px;
 		font-family: 'Courier New', monospace;
 		font-size: 0.78rem;
 		color: #3cec07;
 		z-index: 500;
-	}
-
-	.vgs-title {
-		font-family: 'Ropa Sans', sans-serif;
-		font-size: 0.65rem;
-		letter-spacing: 0.15em;
-		color: #3cec07;
-		opacity: 0.4;
-		margin-bottom: 4px;
-		padding: 10px 10px 0;
 	}
 
 	.vgs-list {
@@ -446,7 +476,6 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0;
 	}
 
 	.vgs-list li button {
@@ -458,11 +487,6 @@
 		padding: 1px 4px;
 		width: 100%;
 		box-sizing: border-box;
-	}
-
-	.vgs-list li button::before {
-		content: '';
-		padding-left: 0;
 	}
 
 	.vgs-key {

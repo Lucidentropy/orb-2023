@@ -259,3 +259,35 @@ export type TribesVgsMenu = {
     title: string;
     items: TribesVgsItem[];
 };
+/** A mission the replay header can draw, with the files built from its .MIS, .ted and volumes. */
+export type TribesMap = {
+    id: string;
+    name: string;
+    /** 256 x 256 squares: u16 heights, then light, tile slot and tile flags bytes. */
+    terrain: string;
+    /** Game x and y of the terrain grid's first corner, in meters. */
+    origin: number;
+    /** Heights the u16 range maps to, in meters. */
+    heightRange: [number, number];
+    /** The world's ground tiles and sky, shared by every mission on that world. */
+    world: { tiles: string; sky: string };
+    interiors: { data: string; textures: string; lightmaps: string };
+    /** Haze start and end distance. */
+    haze: [number, number];
+    skyHeight: number;
+    sun: { azimuth: number; incidence: number };
+    /** Team bases: game x, y, height and rotation about up. */
+    bases: [number, number, number, number][];
+    /** Orbits: name, game x, y, height, radius, rise and start angle. */
+    spots: [string, number, number, number, number, number, number][];
+    /** Fixed cameras: name, game x, y, height, tilt, heading, then optional aim tweaks. */
+    observers: [string, number, number, number, number, number, number?, number?][];
+};
+
+/** A recording converted for the replay header. */
+export type TribesReplay = {
+    id: string;
+    map: string;
+    title: string;
+    file: string;
+};
