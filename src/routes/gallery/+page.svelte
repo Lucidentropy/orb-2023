@@ -3,6 +3,7 @@
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SteamIcon from '$lib/components/SteamIcon.svelte';
 	import { brokenImage } from '$lib/client/brokenImage';
 	import { ALL_GAMES_SLUG } from '$lib/gallerySlug';
@@ -81,15 +82,16 @@
 
 <Container>
 	<orb-gallery-index-header class="mb-5 block">
-		<h1 class="flex items-center gap-3">
-			<SteamIcon class="h-6 w-6 shrink-0 sm:h-7 sm:w-7" />
-			<span>Steam Screenshot Gallery</span>
-		</h1>
-		<p class="body-secondary mb-0">
-			{plural(data.totals.shots, 'screenshot')} from {plural(data.totals.members, 'Orb member')} across
-			{plural(games.length, 'game')}. Pick a game, or
-			<a href="/gallery/{ALL_GAMES_SLUG}">browse everything</a>.
-		</p>
+		<PageHeader title="Steam Screenshot Gallery">
+			{#snippet icon()}
+				<SteamIcon class="h-6 w-6 shrink-0 sm:h-7 sm:w-7" />
+			{/snippet}
+			{#snippet subtitle()}
+				{plural(data.totals.shots, 'screenshot')} from {plural(data.totals.members, 'Orb member')} across
+				{plural(games.length, 'game')}. Pick a game, or
+				<a href="/gallery/{ALL_GAMES_SLUG}">browse everything</a>.
+			{/snippet}
+		</PageHeader>
 	</orb-gallery-index-header>
 
 	<orb-gallery-index-controls

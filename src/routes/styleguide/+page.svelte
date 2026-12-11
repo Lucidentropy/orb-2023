@@ -13,6 +13,61 @@
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import { history, user } from 'svelte-awesome/icons';
 	import Modal from '$lib/components/Modal.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import { HEADER_EFFECTS } from '$lib/data/pageHeader/effects';
+	import type { HeaderEffectName, PageHeaderEffect } from '$lib/types/pageHeader';
+	import { page as appPage } from '$app/state';
+	import { invalidate } from '$app/navigation';
+
+	let disabledEffects = $state<HeaderEffectName[]>([...(appPage.data.disabledHeaderEffects ?? [])]);
+	const rotation = $derived(HEADER_EFFECTS.filter((e) => !disabledEffects.includes(e)));
+	const benched = $derived(HEADER_EFFECTS.filter((e) => disabledEffects.includes(e)));
+	let headerEffect = $state<PageHeaderEffect>('random');
+	let headerRoll = $state(0);
+	const headerDefaults = { speed: 1, intensity: 1, density: 1, size: 1 };
+	let headerTuning = $state({ ...headerDefaults });
+	const headerSliders = [
+		{ key: 'speed', min: 0, max: 5 },
+		{ key: 'intensity', min: 0.2, max: 3 },
+		{ key: 'density', min: 0.25, max: 4 },
+		{ key: 'size', min: 0.3, max: 3 }
+	] as const;
+	const headerCode = $derived(
+		`<PageHeader ${[
+			`title="Style Guide"`,
+			headerEffect === 'random' ? '' : `effect="${headerEffect}"`,
+			...Object.entries(headerTuning)
+				.filter(([k, v]) => v !== headerDefaults[k as keyof typeof headerDefaults])
+				.map(([k, v]) => `${k}={${v}}`)
+		]
+			.filter(Boolean)
+			.join(' ')} />`
+	);
+
+	function previewEffect(e: PageHeaderEffect) {
+		headerEffect = e;
+		headerRoll++;
+	}
+
+	/** Moves an effect in or out of the site-wide random rotation. */
+	async function toggleRotation(e: HeaderEffectName) {
+		const previous = disabledEffects;
+		const next = previous.includes(e) ? previous.filter((d) => d !== e) : [...previous, e];
+		disabledEffects = next;
+		try {
+			const res = await fetch('/api/styleguide/header-effects', {
+				method: 'PUT',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ disabled: next })
+			});
+			if (!res.ok) throw new Error(String(res.status));
+			disabledEffects = (await res.json()).disabled;
+			await invalidate('site:header-effects');
+		} catch {
+			disabledEffects = previous;
+			showToast("Couldn't save the rotation", 'error');
+		}
+	}
 
 	type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -217,7 +272,7 @@
 <span class="badge-success">Online</span>
 <span class="badge-warning">Stale</span>
 <span class="badge-neutral">RPG</span>`,
-		decoration: `<h1>Page Title<p>Plain subtitle saying what is here</p></h1>
+		decoration: `<PageHeader title="Page Title" subtitle="Plain subtitle saying what is here" />
 <h2>Panel heading</h2>
 <p class="section-label">Section</p>
 <p class="subsection-label">Sub-section</p>`,
@@ -274,10 +329,77 @@
 		</div>
 	{/if}
 
-	<h1>
-		Style Guide
-		<p>Shared classes, tokens and patterns used across the site</p>
-	</h1>
+	{#key `${headerEffect}-${headerRoll}`}
+		<PageHeader
+			title="Style Guide"
+			subtitle="Shared classes, tokens and patterns used across the site"
+			effect={headerEffect}
+			{...headerTuning}
+		/>
+	{/key}
+
+	<div class="orb-card mb-4 flex flex-col gap-4">
+		<p class="section-label mb-0">Header effects</p>
+		<p class="mb-0 text-sm text-orb-muted">
+			Page headers pick one of the effects in rotation at random. Click a name to preview it, and the − or + beside it to move it between the lists. Double-click a header to step to the next effect.
+		</p>
+		{#snippet effectChip(e: HeaderEffectName, inRotation: boolean)}
+			<span class="inline-flex">
+				<button class="btn-filter" aria-pressed={headerEffect === e} onclick={() => previewEffect(e)}>
+					{e}
+				</button>
+				<button
+					class="btn-filter px-2"
+					title={inRotation ? 'Take out of the rotation' : 'Put back in the rotation'}
+					aria-label={inRotation ? `Take ${e} out of the rotation` : `Put ${e} back in the rotation`}
+					onclick={() => toggleRotation(e)}
+				>
+					{inRotation ? '−' : '+'}
+				</button>
+			</span>
+		{/snippet}
+		<p class="subsection-label mb-0">In rotation</p>
+		<div class="flex flex-wrap gap-2">
+			{#each rotation as e (e)}
+				{@render effectChip(e, true)}
+			{/each}
+		</div>
+		<p class="subsection-label mb-0">Not in rotation</p>
+		<div class="flex flex-wrap gap-2">
+			{#each benched as e (e)}
+				{@render effectChip(e, false)}
+			{:else}
+				<p class="mb-0 text-sm text-orb-subtle">Every effect is in the rotation.</p>
+			{/each}
+		</div>
+		<hr class="my-1 border-border-faint" />
+		<div class="flex flex-wrap items-center gap-2">
+			{#each ['random', 'none'] as const as e (e)}
+				<button class="btn-filter" aria-pressed={headerEffect === e} onclick={() => previewEffect(e)}>
+					{e}
+				</button>
+			{/each}
+			<button class="btn-secondary ml-auto" onclick={() => (headerTuning = { ...headerDefaults })}>
+				Reset
+			</button>
+		</div>
+		<div class="grid gap-3 sm:grid-cols-2">
+			{#each headerSliders as s (s.key)}
+				<label class="flex flex-col gap-1 text-sm text-orb-muted">
+					<span>{s.key}: <span class="text-orb-highlight">{headerTuning[s.key]}</span></span>
+					<input
+						type="range"
+						min={s.min}
+						max={s.max}
+						step="0.05"
+						bind:value={headerTuning[s.key]}
+						class="accent-orb-highlight"
+					/>
+				</label>
+			{/each}
+		</div>
+		<code class="text-xs break-all text-orb-subtle">{headerCode}</code>
+	</div>
 
 	<div class="mb-4 flex flex-col gap-4 rounded border border-border-faint bg-black/30 p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
 		<nav aria-label="Style guide sections" class="flex flex-wrap gap-x-4 gap-y-2 font-mono text-xs uppercase tracking-wider">
@@ -309,7 +431,7 @@
 		<p class="section-label">Rules</p>
 		<ul class="grid gap-x-8 gap-y-2 text-sm md:grid-cols-2">
 			<li><strong class="text-white">Tokens, not hex.</strong> Use <code>text-orb-*</code>, <code>bg-bg-*</code>, <code>border-border-*</code> and <code>shadow-*</code>, or the <code>--orb-*</code> variables in a <code>&lt;style&gt;</code> block. Hard-coded colors belong only in game pages.</li>
-			<li><strong class="text-white">Controls are flat.</strong> No gradients on buttons, tabs, inputs or badges. Gradients are kept for decoration: the h1 banner, panel backgrounds and label rules.</li>
+			<li><strong class="text-white">Controls are flat.</strong> No gradients on buttons, tabs, inputs or badges. Gradients are kept for decoration: the page header, panel backgrounds and label rules.</li>
 			<li><strong class="text-white">Small corners.</strong> <code>rounded</code> (0.25rem) is the largest radius for controls and panels; <code>rounded-xs</code> for badges, checkboxes and switches. Circles are only for avatars, status dots and radios.</li>
 			<li><strong class="text-white">No pills.</strong> Badges are square tags: a colored border and colored text over a dark background, no colored fill.</li>
 			<li><strong class="text-white">Badges are for tags, not stats.</strong> Don't line up rows of small boxed labels for counts or summaries ("71 Members", "23 Online"). Write them as plain text, colored if useful, separated by spacing or a <code>·</code>. If a box is truly needed, give it generous padding and gaps.</li>
@@ -404,13 +526,13 @@
 	<section id="decoration">
 		<p class="section-label">Decorative elements</p>
 		<p class="body-secondary">
-			These carry the site's look. They're applied automatically (h1, h2) or with one class, so pages don't rebuild them.
+			These carry the site's look. They're applied automatically (h2), by a component (PageHeader) or with one class, so pages don't rebuild them.
 		</p>
 		<div class="grid gap-6 lg:grid-cols-2">
 			<div class="space-y-4">
-				<p class="subsection-label">h1 banner</p>
+				<p class="subsection-label">Page header</p>
 				<p class="text-sm text-orb-muted">
-					The first h1 in main becomes the banner: highlight-tinted footer art, inset shadow, white Ropa Sans. A nested <code>&lt;p&gt;</code> is the uppercase subtitle. Keep subtitles plain or leave them out.
+					Every page opens with <code>PageHeader</code> rather than a bare h1: layered gradients, an animated canvas effect picked at random, and a glowing Ropa Sans title. Pass <code>effect</code> or <code>pool</code> to choose, <code>icon</code> for a leading icon, and keep <code>subtitle</code> plain or leave it out.
 				</p>
 				<p class="subsection-label">Section and sub-section labels</p>
 				<p class="section-label">Section label</p>

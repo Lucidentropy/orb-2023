@@ -154,28 +154,6 @@
         @apply text-white underline;
     }
 
-    main h1:first-of-type {
-        @apply font-display text-[1.75rem] leading-tight font-bold text-white p-5 rounded-t-[10px] shadow-[inset_0_0_10px_#000] border-b;
-        @apply -mx-3 -mt-3 mb-4 sm:-mx-4 sm:-mt-4 md:-mx-6 md:-mt-6;
-        text-shadow: 1px 1px 1px #000;
-        border-bottom-color: #111;
-        clear: both;
-        overflow: hidden;
-
-        background:
-            linear-gradient(0deg, var(--orb-highlight), var(--orb-highlight)),
-            url('/images/layout/footer-bg.png') 50% 50% / 100% auto no-repeat,
-            var(--orb-bg-deep);
-
-        background-blend-mode: color, luminosity, normal;
-    }
-
-    h1 p {
-        @apply text-[13px] uppercase font-normal;
-        margin: 0;
-        color: #ddd;
-    }
-
     h2 {
         @apply text-white text-[1.2rem] font-normal rounded px-[10px] py-[10px] m-0 mb-2;
         letter-spacing: 1px;
@@ -863,11 +841,6 @@
         /* background-image: var(--orb-gradient-panel); */
         @apply bg-black/60;
         border: 1px solid var(--orb-border-faint);
-    }
-
-    .orb-theme-panel > section,
-    .orb-theme-panel > .section-row {
-        margin:auto -20px 10px;
     }
 
     .section-row {

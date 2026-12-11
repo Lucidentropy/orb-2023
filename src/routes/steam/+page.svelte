@@ -6,6 +6,7 @@
 	import { camera, square, steam, th, thLarge } from 'svelte-awesome/icons';
 	import { onMount } from 'svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import type { SteamMember } from '$lib/types/steam';
 	import type { PageData } from './$types';
 
@@ -127,12 +128,11 @@
 {/snippet}
 
 <Container>
-	<h1>
-		<span class="mr-3 inline-flex align-middle">
+	<PageHeader title="Steam Community">
+		{#snippet icon()}
 			<Icon data={steam} scale={3} />
-		</span>
-		Steam Community
-	</h1>
+		{/snippet}
+	</PageHeader>
 
 	{#if group}
 		<div class="space-y-6">

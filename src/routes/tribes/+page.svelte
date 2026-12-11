@@ -7,6 +7,7 @@
 	// routes/tribes/+page.svelte
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import VgsMenu from './vgsMenu.svelte';
 	import Downloads from './Downloads.svelte';
 	import ServerBrowser from './ServerBrowser.svelte';
@@ -19,9 +20,7 @@
 
 <Container>
 	<div class="relative">
-		<h1>
-			Tribes <p>the original</p>
-		</h1>
+		<PageHeader title="Tribes" subtitle="the original" effect="terrain" />
 		<div
 			class="pointer-events-none absolute top-[10px] left-1/2 -translate-x-1/2 -translate-y-1/2 [&_*]:pointer-events-auto"
 		>

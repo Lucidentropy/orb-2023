@@ -6,6 +6,7 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
 	import { linkSections } from '$lib/data/links/links';
 
@@ -21,13 +22,12 @@
 </script>
 
 <Container>
-	<h1>Links</h1>
+	<PageHeader
+		title="Links"
+		subtitle="Orb-related links, member projects and communities we overlap with"
+	/>
 
 	<div class="space-y-8">
-		<p class="text-orb-muted">
-			Orb-related links, member projects and communities we overlap with.
-		</p>
-
 		{#each linkSections as section (section.title)}
 			<section class="space-y-3">
 				<h2>{section.title}</h2>

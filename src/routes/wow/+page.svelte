@@ -32,6 +32,7 @@ import { blur } from 'svelte/transition';
 import type { WowActivityItem, WowEnrichedMember, WowApiResponse, WowNeighborhoodPlot, WowTaleboundResponse, WowCharacterTab as CharacterTab } from '$lib/types/wow';
 
 import Container from '$lib/ThemeHandler.svelte';
+import PageHeader from '$lib/components/PageHeader.svelte';
 import { isAdmin, isAdminViewer } from '$lib/admin';
 import { activityCharacter } from '$lib/wow/activity';
 import { characterPath, characterSlug, editionForRealm, isForeverRealm } from '$lib/wow/characters';
@@ -409,7 +410,7 @@ async function refreshAll() {
 
 	{:else if error}
 		<div class="space-y-4">
-			<h1>World of Warcraft</h1>
+			<PageHeader title="World of Warcraft" />
 			<div class="rounded border border-red-500/40 bg-red-950/30 p-6 space-y-3">
 				<div class="flex items-center gap-3">
 					<span class="font-mono text-xl">⛔</span>

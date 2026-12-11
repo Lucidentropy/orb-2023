@@ -3,6 +3,7 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { profileGames } from '$lib/data/members/games';
 
 	let { data } = $props();
@@ -11,10 +12,7 @@
 </script>
 
 <Container>
-	<h1>
-		Members
-		<p>Everyone with an account on the site</p>
-	</h1>
+	<PageHeader title="Members" subtitle="Everyone with an account on the site" effect="constellation" />
 
 	{#if data.members.length === 0}
 		<p class="body-secondary">No members on this page.</p>

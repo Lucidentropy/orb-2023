@@ -4,6 +4,7 @@
 	// routes/dashboard/+page.svelte
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 
 	let active = $state('profile');
 
@@ -17,10 +18,7 @@
 </script>
 
 <Container>
-	<h1>
-		Dashboard
-		<p>Settings & account management</p>
-	</h1>
+	<PageHeader title="Dashboard" subtitle="Settings & account management" />
 
 	<div class="flex justify-center">
 		<div class="flex gap-10 max-w-5xl w-full">

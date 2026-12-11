@@ -3,11 +3,12 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
 </script>
 
 <Container>
-	<h1>Joining Orb</h1>
+	<PageHeader title="Joining Orb" subtitle="Membership is by referral, through our Discord" />
 
 	<div class="flex flex-col gap-8 py-2">
 		<div class="orb-card flex flex-col gap-4 leading-relaxed">
@@ -34,9 +35,7 @@
 			<span class="font-mono">ℹ</span>
 			<div>
 				<p class="mb-0 font-semibold">No open applications</p>
-				<p class="mb-0 opacity-80">
-					Membership is referral-based, so there's no form to fill out.
-				</p>
+				<p class="mb-0 opacity-80">Membership is referral-based, so there's no form to fill out.</p>
 			</div>
 		</div>
 	</div>

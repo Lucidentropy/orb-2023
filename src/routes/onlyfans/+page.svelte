@@ -3,6 +3,7 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 
 	const fans = [
 		{ name: 'Desk Fan', rpm: 1200, type: 'Axial', blades: 3, noise: '42 dB' },
@@ -20,12 +21,12 @@
 </script>
 
 <Container>
-	<div class="orb-card max-w-3xl mx-auto text-center space-y-6">
-		<h1 class="m-0 mb-4">Official Orb Only Fans Page</h1>
+	<PageHeader
+		title="Official Orb Only Fans Page"
+		subtitle="Advanced airflow analytics, enthusiast-grade ventilation, and deeply unnecessary fan data"
+	/>
 
-		<p class="body-secondary">
-			Advanced airflow analytics, enthusiast-grade ventilation, and deeply unnecessary fan data.
-		</p>
+	<div class="orb-card max-w-3xl mx-auto text-center space-y-6">
 
 		<div class="flex justify-center">
 			<img

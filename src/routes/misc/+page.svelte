@@ -232,6 +232,7 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { goto } from '$app/navigation';
 	import Pogotron from '$lib/components/Pogotron.svelte';
 
@@ -360,7 +361,7 @@
 </script>
 
 <Container>
-    <h1>Misc</h1>
+    <PageHeader title="Misc" effect="plasma" />
 
 	<section>
 		<h2>Pogotron standalone component</h2>

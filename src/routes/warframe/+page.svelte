@@ -6,6 +6,7 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { onMount, onDestroy } from 'svelte';
 	import { POLL } from '$lib/apiConfig';
 
@@ -137,9 +138,7 @@
 </script>
 
 <Container>
-	<h1>Warframe
-		<p>Clan Orb · Shadow Tier · Est. 2004</p>
-	</h1>
+	<PageHeader title="Warframe" subtitle="Clan Orb · Shadow Tier · Est. 2004" effect="squadron" />
 
 	<div class="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
 

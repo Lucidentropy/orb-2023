@@ -8,6 +8,7 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { openAccountModal } from '$lib/stores/account.svelte';
 	import { armoryUrl, characterPath } from '$lib/wow/characters';
 	import { wowClassColor, wowClassName, wowRaceName } from '$lib/wow/format';
@@ -27,10 +28,10 @@
 </script>
 
 <Container>
-	<h1>
-		{p.displayName}
-		<p>{#if p.role !== 'guest'}{p.role} · {/if}On the site since {memberSince}</p>
-	</h1>
+	<PageHeader
+		title={p.displayName}
+		subtitle="{p.role !== 'guest' ? `${p.role} · ` : ''}On the site since {memberSince}"
+	/>
 
 	<div class="mb-8 flex flex-wrap items-center gap-x-6 gap-y-4 border-b border-border-faint/50 px-1 pb-6">
 		{#if p.avatarUrl}

@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { DASHBOARD_TABS } from '$lib/data/admin/dashboard';
 	import { ORBOT_STATES } from '$lib/data/admin/orbot';
 	import { canManageAdmin } from '$lib/admin';
@@ -21,15 +22,14 @@
 </script>
 
 <Container>
-	<h1>
-		Admin
-		<p>
+	<PageHeader title="Admin" effect="radar">
+		{#snippet subtitle()}
 			Dashboard
 			{#if !canManageAdmin()}
 				<span class="badge-neutral ml-2 align-middle">Admin Viewer</span>
 			{/if}
-		</p>
-	</h1>
+		{/snippet}
+	</PageHeader>
 
 	<nav class="tabs mb-8" aria-label="Dashboard sections">
 		{#each DASHBOARD_TABS as tab (tab.href)}

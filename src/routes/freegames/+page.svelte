@@ -7,6 +7,7 @@
     // routes/free-games/+page.svelte
     import PageMeta from '$lib/components/PageMeta.svelte';
     import Container from '$lib/ThemeHandler.svelte';
+    import PageHeader from '$lib/components/PageHeader.svelte';
     import Icon from 'svelte-awesome';
     import { faClock, faGift, faUsers } from '@fortawesome/free-solid-svg-icons';
     import { faAmazon, faItchIo, faSteam } from '@fortawesome/free-brands-svg-icons';
@@ -144,9 +145,7 @@
 {/snippet}
 
 <Container>
-    <h1>
-        Cosmic's Free Games
-    </h1>
+    <PageHeader title="Cosmic's Free Games" effect="orbits" />
 
     <p class="text-sm body-secondary">
         All games on this page are free to own, prices are what each game normally costs. Claim it before it expires and it's yours to keep. <br>Look for the NEW tag for games have been added since your last visit.

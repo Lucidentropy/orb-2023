@@ -3,6 +3,7 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { onMount } from 'svelte';
 	import GameAccordion from './GameAccordion.svelte';
 
@@ -158,10 +159,7 @@
 <PageMeta title="About Orb" description="Learn about the Orb community and our origins." />
 
 <Container>
-	<h1>
-		About the Orb Community
-		<p>{yearsActive} years of good times</p>
-	</h1>
+	<PageHeader title="About the Orb Community" subtitle="{yearsActive} years of good times" />
 
 	<section>
 		<h2>Who we are</h2>

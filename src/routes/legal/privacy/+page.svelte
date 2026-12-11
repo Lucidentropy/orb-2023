@@ -3,14 +3,12 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
 </script>
 
 <Container>
-	<h1>
-		Privacy
-		<p>What this site keeps, and why</p>
-	</h1>
+	<PageHeader title="Privacy" subtitle="What this site keeps, and why" />
 
 	<div class="mx-auto max-w-2xl space-y-2 text-orb-highlight">
 		<section>
