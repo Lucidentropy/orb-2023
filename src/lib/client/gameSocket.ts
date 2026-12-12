@@ -1,0 +1,132 @@
+import {
+	GameCloseCode,
+	type GameRoomInfo,
+	type GameRoomSummary,
+	type HubClientMessage,
+	type HubServerMessage
+} from '$lib/types/games';
+
+export type GameSocketStatus = 'connecting' | 'open' | 'closed';
+
+export interface GameSocketHandlers<S> {
+	welcome?(you: { id: string; name: string; guest: boolean }): void;
+	/** The room the player is in, or null with the reason once they're out of it. */
+	room?(room: GameRoomInfo | null, reason?: string): void;
+	rooms?(rooms: GameRoomSummary[]): void;
+	game?(data: S): void;
+	error?(message: string): void;
+	/** 'closed' comes with the reason and means it won't reconnect. */
+	status?(status: GameSocketStatus, reason?: string): void;
+}
+
+export interface GameSocket<C> {
+	send(data: C): void;
+	create(isPublic?: boolean): void;
+	join(code: string): void;
+	leave(): void;
+	listRooms(): void;
+	close(): void;
+}
+
+const FINAL_CODES = new Set<number>([
+	GameCloseCode.AuthFailed,
+	GameCloseCode.Replaced,
+	GameCloseCode.TooManyMessages
+]);
+
+/**
+ * Connects to a game on the hub, signing in (as a guest when `guest` is set) and reconnecting after
+ * drops. Messages sent before `welcome` are ignored by the server.
+ */
+export function connectGame<C = unknown, S = unknown>(
+	game: string,
+	handlers: GameSocketHandlers<S>,
+	{ guest = false } = {}
+): GameSocket<C> {
+	let ws: WebSocket | null = null;
+	let stopped = false;
+	let attempt = 0;
+	let retry: ReturnType<typeof setTimeout> | null = null;
+
+	const stop = (reason: string) => {
+		stopped = true;
+		handlers.status?.('closed', reason);
+	};
+
+	const reconnect = () => {
+		if (stopped) return;
+		retry = setTimeout(open, Math.min(15_000, 1000 * 2 ** attempt++));
+	};
+
+	async function open() {
+		retry = null;
+		if (stopped) return;
+		handlers.status?.('connecting');
+		let token: string;
+		try {
+			const res = await fetch('/api/games/token', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ game, guest })
+			});
+			const body = await res.json().catch(() => ({}));
+			if (res.status === 400 || res.status === 401) return stop(body.message ?? 'Sign in to play.');
+			if (!res.ok || typeof body.token !== 'string') return reconnect();
+			token = body.token;
+		} catch {
+			return reconnect();
+		}
+		if (stopped) return;
+
+		const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
+		const socket = new WebSocket(`${protocol}://${location.host}/ws/games/${game}`);
+		ws = socket;
+		socket.onopen = () =>
+			socket.send(JSON.stringify({ type: 'auth', token } satisfies HubClientMessage));
+		socket.onmessage = (event) => {
+			let msg: HubServerMessage;
+			try {
+				msg = JSON.parse(event.data);
+			} catch {
+				return;
+			}
+			if (msg.type === 'welcome') {
+				attempt = 0;
+				handlers.status?.('open');
+				handlers.welcome?.(msg.you);
+			} else if (msg.type === 'room') handlers.room?.(msg.room);
+			else if (msg.type === 'left') handlers.room?.(null, msg.reason);
+			else if (msg.type === 'rooms') handlers.rooms?.(msg.rooms);
+			else if (msg.type === 'game') handlers.game?.(msg.data as S);
+			else if (msg.type === 'error') handlers.error?.(msg.message);
+		};
+		socket.onclose = (event) => {
+			if (ws !== socket) return;
+			ws = null;
+			if (FINAL_CODES.has(event.code)) stop(event.reason || 'Disconnected.');
+			else if (!stopped) {
+				handlers.status?.('connecting');
+				reconnect();
+			}
+		};
+	}
+
+	const sendHub = (msg: HubClientMessage) => {
+		if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+	};
+
+	void open();
+	return {
+		send: (data) => sendHub({ type: 'game', data }),
+		create: (isPublic = false) => sendHub({ type: 'create', public: isPublic }),
+		join: (code) => sendHub({ type: 'join', code }),
+		leave: () => sendHub({ type: 'leave' }),
+		listRooms: () => sendHub({ type: 'rooms' }),
+		close: () => {
+			stopped = true;
+			if (retry) clearTimeout(retry);
+			ws?.close(1000);
+			ws = null;
+		}
+	};
+}

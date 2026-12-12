@@ -14,6 +14,7 @@ import { runMigrations } from '$lib/server/migrate';
 import { purgeSessionsAndGuests } from '$lib/server/admin/jobsPanel';
 import { runJob } from '$lib/server/jobs';
 import { orbotAutostart, startOrbot, stopOrbot } from '$lib/server/orbot/client';
+import { attachGameHubOnListen, closeGameConnections } from '$lib/server/games/hub';
 import {
     SESSION_COOKIE,
     deleteSessionCookie,
@@ -25,6 +26,7 @@ const SESSION_PURGE_MS = 6 * 60 * 60 * 1000;
 
 export const init: ServerInit = async () => {
     if (building) return;
+    attachGameHubOnListen();
     ensureAnalyticsTable().catch((err) => console.error('[analytics] table setup failed:', err));
     await runMigrations();
     startWowRefreshSchedule();
@@ -34,6 +36,7 @@ export const init: ServerInit = async () => {
     if (orbotAutostart()) void startOrbot('autostart');
     // adapter-node emits this on SIGINT/SIGTERM, so Orbot leaves Discord cleanly when the site stops.
     process.once('sveltekit:shutdown', () => void stopOrbot('Site shutting down'));
+    process.once('sveltekit:shutdown', closeGameConnections);
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

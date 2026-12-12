@@ -26,14 +26,9 @@ vite.config.ts.timestamp-*
 .claude/settings.local.json
 .claude/launch.json
 
-# DB-IP country database (download, not committed)
-/data/geoip
-
-# Old phpBB export and its tools (kept outside the repo)
-/data/forums
+# Local reference data and downloads (DB-IP, phpBB export, Tribes sources, EV Bibles)
+/data
 
 # npm logs
 npm-debug.log*
 
-# Tribes source models and heightmaps (converted into static/data/tribes)
-/data/tribes
