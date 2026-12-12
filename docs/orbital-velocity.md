@@ -7,6 +7,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 ## Status
 
 - **Done:** game hub, home system with one port, flight, other players' ships shown live, reverse-thrust key.
+- **Hidden for now:** the nav link has `localOnly: true` (shown grey, only on localhost), and `hooks.server.ts` returns 404 for `/orbital-velocity` and `/api/games` unless the request is a local dev one (`isLocalhostRequest`). To go public, drop `localOnly` and remove `/api/games` from `LOCAL_PATHS` in `src/lib/server/adminAccess.ts`.
 - **Not started:** trading, outfits, ship choice, more systems, persistence, anything players can do to each other.
 
 ## Decisions

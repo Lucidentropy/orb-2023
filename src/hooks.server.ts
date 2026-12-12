@@ -7,7 +7,7 @@ import { startWowRefreshSchedule } from '$lib/server/wow/schedule';
 import { startScreenshotSyncSchedule } from '$lib/server/steamScreenshots';
 import { ensureAnalyticsTable } from '$lib/server/analytics';
 import { startCachePurgeSchedule } from '$lib/server/cacheHandler';
-import { isAdminPath, isLocalRequest } from '$lib/server/adminAccess';
+import { isAdminPath, isLocalOnlyPath, isLocalRequest, isLocalhostRequest } from '$lib/server/adminAccess';
 import { UUID } from '$lib/server/inputs';
 import { can } from '$lib/types/auth';
 import { runMigrations } from '$lib/server/migrate';
@@ -74,6 +74,8 @@ export const handle: Handle = async ({ event, resolve }) => {
         const allowed = read ? isLocalRequest(event) || can(role, 'admin.view') : can(role, 'admin.manage');
         if (!allowed) error(404, 'Not Found');
     }
+
+    if (isLocalOnlyPath(event.route.id ?? '') && !isLocalhostRequest(event)) error(404, 'Not Found');
 
     if (/^\/(?:reset-password|verify-email|auth)(?:\/|$)/.test(event.route.id ?? '')) {
         event.setHeaders({ 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' });

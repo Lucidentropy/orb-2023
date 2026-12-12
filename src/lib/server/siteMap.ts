@@ -49,7 +49,7 @@ export function buildSiteMap(): SiteMapRoute[] {
 	const navEntries = navItems.flatMap((item) =>
 		[item, ...(item.subItems ?? [])].map((entry) => ({
 			url: entry.url,
-			devOnly: !!item.devOnly && !entry.publicPage
+			devOnly: (!!item.devOnly && !entry.publicPage) || !!entry.localOnly
 		}))
 	);
 

@@ -23,7 +23,12 @@ const ADMIN_PATHS = [
 
 /** True when the request was made on the machine running the server, not through the proxy. */
 export function isLocalRequest(event: Pick<RequestEvent, 'request' | 'getClientAddress'>): boolean {
-	if (!dev || env.LOCAL_ADMIN !== 'on') return false;
+	return env.LOCAL_ADMIN === 'on' && isLocalhostRequest(event);
+}
+
+/** Like isLocalRequest, without needing LOCAL_ADMIN: for pages that are only unfinished, not private. */
+export function isLocalhostRequest(event: Pick<RequestEvent, 'request' | 'getClientAddress'>): boolean {
+	if (!dev) return false;
 	if (PROXY_HEADERS.some((header) => event.request.headers.has(header))) return false;
 	try {
 		return LOOPBACK.has(event.getClientAddress());
@@ -32,6 +37,22 @@ export function isLocalRequest(event: Pick<RequestEvent, 'request' | 'getClientA
 	}
 }
 
+// Nav links marked localOnly. /api/games hands out game tokens, and its only game is local-only for now.
+const LOCAL_PATHS = [
+	'/api/games',
+	...navItems
+		.flatMap((item) => item.subItems ?? [])
+		.filter((item) => item.localOnly)
+		.flatMap((item) => (item.url ? [item.url] : []))
+];
+
+const matchesPath = (paths: string[], pathname: string) =>
+	paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+
 export function isAdminPath(pathname: string): boolean {
-	return ADMIN_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+	return matchesPath(ADMIN_PATHS, pathname);
+}
+
+export function isLocalOnlyPath(pathname: string): boolean {
+	return matchesPath(LOCAL_PATHS, pathname);
 }
