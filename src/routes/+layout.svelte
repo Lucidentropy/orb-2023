@@ -1,8 +1,8 @@
 <script lang="ts">
 	// src/routes/+layout.svelte
 	import '$lib/themes/ThemeSelector.css';
-	import { page } from '$app/state';
-	import { afterNavigate, onNavigate } from '$app/navigation';
+	import { page, updated } from '$app/state';
+	import { afterNavigate, beforeNavigate, onNavigate } from '$app/navigation';
 	import { hasPageMeta } from '$lib/components/PageMeta.svelte';
 	import { SITE_TITLE } from '$lib/site';
 	import { pageTransition } from '$lib/pageTransition';
@@ -23,7 +23,20 @@
 		if (!hasPageMeta()) document.title = SITE_TITLE;
 	});
 
-	onNavigate(pageTransition);
+	// After a deploy the server hands back the new build's pages, which break when mixed with this tab's old code,
+	// so a tab on an old build loads the next page in full. The check runs while the page's data loads.
+	let versionCheck: Promise<boolean> | null = null;
+	beforeNavigate(({ willUnload, to }) => {
+		versionCheck = !willUnload && to?.url ? updated.check() : null;
+	});
+
+	onNavigate(async (navigation) => {
+		if (navigation.to && (await versionCheck)) {
+			location.href = navigation.to.url.href;
+			return new Promise<void>(() => {});
+		}
+		return pageTransition(navigation);
+	});
 </script>
 
 <!-- eslint-disable-next-line svelte/no-at-html-tags -->
