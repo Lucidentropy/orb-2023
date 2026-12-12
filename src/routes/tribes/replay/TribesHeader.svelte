@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { tribesMaps } from '$lib/data/tribes/maps';
 	import Icon from 'svelte-awesome';
 	import TribesMusic from './TribesMusic.svelte';
 	import ReplayScoreboard from './ReplayScoreboard.svelte';
@@ -23,15 +26,16 @@
 	import ReplayChat from './ReplayChat.svelte';
 	import { chatEndAt } from './replayChat';
 	import { createReplayAudio } from './replayAudio';
-	import { createReplayScene, type FreeCamera, type ReplayKill, type ReplayScene } from './scene';
+	import { createReplayScene, loadReplayMap, type FreeCamera, type ReplayKill, type ReplayScene } from './scene';
 	import type { TribesMap, TribesReplay } from '$lib/types/tribes';
 
 	let {
 		title,
 		logo,
 		map,
-		recording
-	}: { title: string; logo: string; map: TribesMap; recording?: TribesReplay } = $props();
+		recording,
+		expanded = $bindable(false)
+	}: { title: string; logo: string; map: TribesMap; recording?: TribesReplay; expanded?: boolean } = $props();
 
 	const SPEEDS = [0.25, 0.5, 1, 2, 4];
 	/** How long before a kill the skip buttons land. */
@@ -42,10 +46,10 @@
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let header: HTMLElement | undefined = $state();
 	let brand: HTMLHeadingElement | undefined = $state();
-	let expanded = $state(false);
 	let expandHeight: number | null = $state(null);
 	let restHeight = 0;
 	let scene: ReplayScene | null = null;
+	let loadRecording = () => {};
 	let spot = $state(0);
 	let views = $state.raw<string[]>([]);
 	let replay = $state.raw<ReplayScene['replay']>(null);
@@ -117,6 +121,7 @@
 		else showBoard = true;
 	}
 	let replayAudio: ReturnType<typeof createReplayAudio> | undefined;
+	let rainAudio: HTMLAudioElement | undefined;
 	let spotAt = -Infinity;
 	// Cinematic Cam opens the page and gets a full rotation before the first change.
 	let autoViewElapsed = -9000;
@@ -138,8 +143,16 @@
 	// The shortest lull between fights that the auto camera cuts away for.
 	const QUIET_MS = 5000;
 
+	// The compact header only shows the Cinematic Cam and the map's fixed cameras.
+	const fixedView = (index: number) =>
+		index === 0 || map.observers.some(([name]) => name === views[index]);
+
 	function stepSpot(by: number) {
-		if (views.length) selectSpot((spot + by + views.length) % views.length);
+		if (!views.length) return;
+		let next = spot;
+		do next = (next + by + views.length) % views.length;
+		while (!expanded && !fixedView(next) && next !== spot);
+		selectSpot(next);
 	}
 
 	/** The players a view watches: one for a follow view, both for the duel view. */
@@ -198,13 +211,13 @@
 		// Cinematic Cam, the opening view, gets its full hold before the first cut.
 		if (spot === 0 && elapsed < HOLD_MS) return;
 		const host = hostView();
-		if (host >= 0 && onAction(replayTime)) {
+		if (expanded && host >= 0 && onAction(replayTime)) {
 			if (spot !== host) selectSpot(host, true);
 			return;
 		}
 		const rooms = new Set(map.observers.map(([name]) => name));
 		const choices = views.flatMap((view, index) =>
-			rooms.has(view) && index !== spot ? [index] : []
+			(rooms.has(view) || (!expanded && index === 0)) && index !== spot ? [index] : []
 		);
 		const inRoom = rooms.has(views[spot]);
 		if (!choices.length || (inRoom && elapsed < ROTATE_MS) || (!inRoom && elapsed < HOLD_MS / 3))
@@ -227,6 +240,21 @@
 	function fullHeight() {
 		if (!header) return 0;
 		return Math.min((header.clientWidth * screen.height) / screen.width, innerHeight - 24);
+	}
+
+	async function selectMap(id: string, select?: HTMLSelectElement) {
+		const url = new URL(page.url);
+		url.searchParams.set('map', id);
+		try {
+			await goto(url, { noScroll: true, keepFocus: true });
+		} catch {
+			if (select) select.value = map.id;
+		}
+	}
+
+	function stepMap(by: number) {
+		const ids = Object.keys(tribesMaps);
+		void selectMap(ids[(ids.indexOf(map.id) + by + ids.length) % ids.length]);
 	}
 
 	function placeReplayChat() {
@@ -254,21 +282,25 @@
 		if (!header) return;
 		if (expanded) {
 			replayAudio?.reset();
+			rainAudio?.pause();
 			autoViewElapsed = 0;
 			expanded = false;
 			chatPlaced = false;
+			if (!fixedView(spot)) spot = 0;
 			if (flying) toggleFlying();
 			else refresh();
 			expandHeight = restHeight;
 			return;
 		}
 		seek(0);
-		if (!soundChosen && muted) toggleReplayAudio();
+		expanded = true;
+		if (!soundChosen && muted) toggleSound();
+		else updateRainAudio();
 		if (!boardShown) music?.start();
-		introduceBoard();
+		if (recording && !replay) loadRecording();
+		else if (!boardShown) introduceBoard();
 		restHeight = header.offsetHeight;
 		expandHeight = restHeight;
-		expanded = true;
 		placeReplayChat();
 		refresh();
 		// The logo shrinks into the corner as the header grows; show the chat once it has.
@@ -332,25 +364,48 @@
 
 	/** Steps the sound from off through soft, medium and loud. */
 	function stepVolume() {
-		if (!muted && volume === VOLUMES.length - 1) return toggleReplayAudio();
+		if (!muted && volume === VOLUMES.length - 1) return toggleSound();
 		if (!muted) volume++;
 		else volume = 0;
 		replayAudio?.setVolume(VOLUMES[volume]);
-		if (muted) toggleReplayAudio();
+		if (muted) toggleSound();
+		else updateRainAudio();
 	}
 
-	function toggleReplayAudio() {
-		if (!replay) return;
+	function updateRainAudio() {
+		if (!map.rain && !map.snow) return;
+		if (muted || !expanded || document.hidden || scene?.rainSheltered()) {
+			rainAudio?.pause();
+			return;
+		}
+		rainAudio ??= new Audio(map.rain ? '/audio/tribes/rain.wav' : '/audio/tribes/snow.wav');
+		rainAudio.loop = true;
+		rainAudio.volume = 0.35 * VOLUMES[volume];
+		if (rainAudio.paused) {
+			void rainAudio.play().catch((error) => {
+				if (error.name !== 'AbortError' && rainAudio?.paused) muted = true;
+			});
+		}
+	}
+
+	function toggleSound() {
 		soundChosen = true;
 		if (!muted) {
 			muted = true;
 			replayAudio?.reset();
+			updateRainAudio();
+			return;
+		}
+		if (!replay) {
+			muted = false;
+			updateRainAudio();
 			return;
 		}
 		if (typeof AudioContext === 'undefined') return;
 		replayAudio ??= createReplayAudio(replay);
 		replayAudio.setVolume(VOLUMES[volume]);
 		muted = false;
+		updateRainAudio();
 		void replayAudio.enable().catch(() => (muted = true));
 	}
 
@@ -372,14 +427,41 @@
 		let visible = true;
 		let last = 0;
 		let disposed = false;
+		if (expanded && header) {
+			restHeight = header.offsetHeight;
+			expandHeight = fullHeight();
+			chatPlaced = true;
+		}
 
-		createReplayScene(map, recording).then((v) => {
-			if (disposed) return v?.dispose();
-			scene = v;
-			views = v?.views ?? [];
-			replay = v?.replay ?? null;
+		const assets = loadReplayMap(map);
+		let sceneRequest = 0;
+		let recordingRequested = false;
+		const openScene = async (withRecording: boolean) => {
+			const request = ++sceneRequest;
+			const next = await createReplayScene(map, withRecording ? recording : undefined, assets);
+			if (disposed || request !== sceneRequest) return next?.dispose();
+			if (withRecording && !next?.replay) recordingRequested = false;
+			if (scene && (!next || (withRecording && !next.replay))) {
+				next?.dispose();
+				return;
+			}
+			scene?.dispose();
+			scene = next;
+			views = next?.views ?? [];
+			replay = next?.replay ?? null;
+			if (expanded && replay) {
+				if (!soundChosen && muted) toggleSound();
+				if (!boardShown) introduceBoard();
+			}
 			refresh();
-		});
+		};
+		loadRecording = () => {
+			if (!recording || recordingRequested) return;
+			recordingRequested = true;
+			void openScene(true);
+		};
+		if (expanded && recording) loadRecording();
+		else void openScene(false);
 
 		const draw = () => {
 			const w = el.clientWidth;
@@ -390,6 +472,7 @@
 				shownTime = Math.floor(replayTime / 250) * 250;
 				if (expanded && replay?.chat) chatEnd = chatEndAt(replay.chat, replayTime);
 			}
+			const wasSheltered = scene.rainSheltered();
 			ctx.drawImage(
 				scene.draw(sceneClock, w, h, spot, 1, free ?? undefined, replayTime),
 				0,
@@ -397,6 +480,7 @@
 				w,
 				h
 			);
+			if (wasSheltered !== scene.rainSheltered()) updateRainAudio();
 			const black = 1 - (performance.now() - spotAt) / 700;
 			if (black > 0) {
 				ctx.fillStyle = `rgba(0,0,0,${black})`;
@@ -516,6 +600,7 @@
 		};
 		const visibility = () => {
 			if (document.hidden) replayAudio?.reset();
+			updateRainAudio();
 		};
 		host.addEventListener('dblclick', next);
 		host.addEventListener('mousedown', noSelect);
@@ -563,6 +648,8 @@
 			if (document.pointerLockElement === host) document.exitPointerLock();
 			refresh = () => {};
 			replayAudio?.dispose();
+			rainAudio?.pause();
+			rainAudio = undefined;
 			scene?.dispose();
 			scene = null;
 		};
@@ -654,7 +741,7 @@
 						{/if}
 					</div>
 				{/if}
-				<div class="controls">
+				<div class="controls" class:solo={!replay}>
 					{#if replay}
 						<div class="group">
 							<div class="hud-panel transport">
@@ -766,32 +853,54 @@
 								onclick={toggleBoard}><Icon data={faTableList} /></button
 							>
 						{/if}
-						{#if replay}
+						<div class="hud-panel map-pick">
 							<button
-								class="btn-ghost hud-panel hud-icon"
-								aria-label={muted ? 'Sound off' : `Sound ${VOLUME_NAMES[volume].toLowerCase()}`}
-								title={muted ? 'Sound off' : VOLUME_NAMES[volume]}
-								onclick={stepVolume}
+								class="btn-ghost hud-icon"
+								aria-label="Previous map"
+								title="Previous map"
+								onclick={() => stepMap(-1)}><Icon data={faChevronLeft} /></button
 							>
-								{#if muted}
-									<Icon data={faVolumeXmark} />
-								{:else}
-									<svg class="volume" viewBox="0 0 24 18" aria-hidden="true">
-										<path d="M1 6h4l5-4.5v15L5 12H1z" fill="currentColor" />
-										{#each [0, 1, 2] as wave (wave)}
-											<path
-												d={`M${13.5 + wave * 3.4} ${5.5 - wave * 2}a${4 + wave * 3.4} ${4 + wave * 3.4} 0 0 1 0 ${7 + wave * 4}`}
-												fill="none"
-												stroke="currentColor"
-												stroke-width="1.8"
-												stroke-linecap="round"
-												opacity={wave <= volume ? 1 : 0.18}
-											/>
-										{/each}
-									</svg>
-								{/if}
-							</button>
-						{/if}
+							<select
+								class="hud-select"
+								aria-label="Map"
+								value={map.id}
+								onchange={(event) => void selectMap(event.currentTarget.value, event.currentTarget)}
+							>
+								{#each Object.values(tribesMaps) as entry (entry.id)}
+									<option value={entry.id}>{entry.name}</option>
+								{/each}
+							</select>
+							<button
+								class="btn-ghost hud-icon"
+								aria-label="Next map"
+								title="Next map"
+								onclick={() => stepMap(1)}><Icon data={faChevronRight} /></button
+							>
+						</div>
+						<button
+							class="btn-ghost hud-panel hud-icon"
+							aria-label={muted ? 'Sound off' : `Sound ${VOLUME_NAMES[volume].toLowerCase()}`}
+							title={muted ? 'Sound off' : VOLUME_NAMES[volume]}
+							onclick={stepVolume}
+						>
+							{#if muted}
+								<Icon data={faVolumeXmark} />
+							{:else}
+								<svg class="volume" viewBox="0 0 24 18" aria-hidden="true">
+									<path d="M1 6h4l5-4.5v15L5 12H1z" fill="currentColor" />
+									{#each [0, 1, 2] as wave (wave)}
+										<path
+											d={`M${13.5 + wave * 3.4} ${5.5 - wave * 2}a${4 + wave * 3.4} ${4 + wave * 3.4} 0 0 1 0 ${7 + wave * 4}`}
+											fill="none"
+											stroke="currentColor"
+											stroke-width="1.8"
+											stroke-linecap="round"
+											opacity={wave <= volume ? 1 : 0.18}
+										/>
+									{/each}
+								</svg>
+							{/if}
+						</button>
 						<button
 							class="btn-ghost hud-panel hud-icon"
 							aria-expanded="true"
@@ -806,9 +915,9 @@
 			<button
 				class="btn-ghost expand-text"
 				aria-expanded="false"
-				aria-label={replay ? 'Watch the replay' : 'Expand'}
-				title={replay ? 'Watch the replay' : 'Expand'}
-				onclick={toggleExpanded}><Icon data={replay ? faFilm : faExpand} scale={1.25} /></button
+				aria-label={recording ? 'Watch the replay' : 'Expand'}
+				title={recording ? 'Watch the replay' : 'Expand'}
+				onclick={toggleExpanded}><Icon data={recording ? faFilm : faExpand} scale={1.25} /></button
 			>
 		{/if}
 	{/if}
@@ -982,6 +1091,22 @@
 		gap: 0.4rem;
 	}
 
+	/* With no replay controls, the camera controls sit in the middle. */
+	@media (min-width: 900px) {
+		.controls.solo {
+			display: grid;
+			grid-template-columns: 1fr auto 1fr;
+		}
+
+		.controls.solo .camera {
+			grid-column: 2;
+		}
+
+		.controls.solo > .group:last-child {
+			justify-self: end;
+		}
+	}
+
 	.hud-icon,
 	.hud-text {
 		display: inline-flex;
@@ -1074,6 +1199,15 @@
 
 	.hud-select option {
 		background: var(--hud-panel);
+	}
+
+	.map-pick {
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.map-pick .hud-select option {
+		font-size: 0.75rem;
 	}
 
 	.time,

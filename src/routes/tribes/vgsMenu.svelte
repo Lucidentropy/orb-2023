@@ -16,6 +16,7 @@
 		map,
 		recording
 	}: { title: string; logo: string; map: TribesMap; recording?: TribesReplay } = $props();
+	let expanded = $state(false);
 
 	const menus: TribesVgsMenu[] = [
 		{
@@ -328,7 +329,9 @@
 
 <div class="vgs-wrapper" bind:this={wrapper}>
 	<div class="tribes-brackets">
-		<TribesHeader {title} {logo} {map} {recording} />
+		{#key map.id}
+			<TribesHeader {title} {logo} {map} {recording} bind:expanded />
+		{/key}
 		<div class="vgs-line">
 			<button
 				type="button"

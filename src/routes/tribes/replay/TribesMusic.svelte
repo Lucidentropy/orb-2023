@@ -1,5 +1,10 @@
+<script lang="ts" module>
+	// When a playing player last closed, so the next map's player can pick up the music.
+	let carryOn = -Infinity;
+</script>
+
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import Icon from 'svelte-awesome';
 	import { faChevronLeft, faChevronRight, faMusic } from '@fortawesome/free-solid-svg-icons';
 
@@ -26,7 +31,8 @@
 	}
 
 	$effect(() => {
-		if (audio) audio.volume = 0.35 * volume;
+		const level = 0.35 * volume;
+		if (audio) audio.volume = level;
 	});
 
 	/** Starts the music unless it is already playing. */
@@ -47,7 +53,13 @@
 		if (playing) play();
 	}
 
+	onMount(() => {
+		if (performance.now() - carryOn < 2000) start();
+		carryOn = -Infinity;
+	});
+
 	onDestroy(() => {
+		carryOn = playing ? performance.now() : -Infinity;
 		audio?.pause();
 		audio = null;
 	});

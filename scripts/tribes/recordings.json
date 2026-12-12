@@ -4,8 +4,14 @@
 		"start": 48000,
 		"length": 3130000,
 		"host": "|5150|FSB-SPY",
-		"names": { "|5150|FSB-SPY": "FSB-SPY", "d(Beth L.)/dx": "DVCxPanda" },
-		"chatIds": { "2049": "d(Beth L.)/dx", "2050": "|5150|FSB-SPY" },
+		"names": {
+			"|5150|FSB-SPY": "FSB-SPY",
+			"d(Beth L.)/dx": "DVCxPanda"
+		},
+		"chatIds": {
+			"2049": "d(Beth L.)/dx",
+			"2050": "|5150|FSB-SPY"
+		},
 		"facingOffset": -2.117
 	}
 }

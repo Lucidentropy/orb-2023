@@ -1,14 +1,10 @@
-<PageMeta
-	title="Starsiege: Tribes"
-	description="Orb in Starsiege: Tribes, the original game we were founded in. Live server browser, downloads and community links."
-/>
-
 <script lang="ts">
 	// routes/tribes/+page.svelte
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 	import VgsMenu from './vgsMenu.svelte';
-	import { broadside, tribesReplays } from '$lib/data/tribes/maps';
+	import { broadside, tribesMaps, tribesReplays } from '$lib/data/tribes/maps';
+	import { page } from '$app/state';
 	import Downloads from './Downloads.svelte';
 	import ServerBrowser from './ServerBrowser.svelte';
 	import Icon from 'svelte-awesome';
@@ -16,15 +12,23 @@
 	import type { TribesPageData } from '$lib/types/tribes';
 
 	let { data }: { data: TribesPageData } = $props();
+
+	// ?map=<id> shows another map in the header, with its recording if there is one; otherwise a random one.
+	const mapId = $derived(page.url.searchParams.get('map') ?? data.randomMap);
+	const map = $derived(Object.hasOwn(tribesMaps, mapId) ? tribesMaps[mapId] : broadside);
+	const recording = $derived.by(() => {
+		const choices = tribesReplays.filter((r) => r.map === map.id);
+		return choices[Math.floor(data.replayPick * choices.length)];
+	});
 </script>
 
+<PageMeta
+	title="Starsiege: Tribes"
+	description="Orb in Starsiege: Tribes, the original game we were founded in. Live server browser, downloads and community links."
+/>
+
 <Container className="tribes-page">
-	<VgsMenu
-		title="Tribes"
-		logo="/images/tribes/tribes-logo.png"
-		map={broadside}
-		recording={tribesReplays[0]}
-	/>
+	<VgsMenu title="Tribes" logo="/images/tribes/tribes-logo.png" {map} {recording} />
 
 	<p>
 		Orb was founded in Tribes as well as contributed to several of the game's several widely used

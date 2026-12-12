@@ -3,21 +3,32 @@
 //
 //   node scripts/tribes/interiors/export-interiors.mjs <source> <mission.MIS> <interiors.bin> <interiors.png>
 //
-// <source> holds the files pulled from the game's volumes: lush.day.ppl, ints/ (.dig, .dml, .dis),
+// <source> holds the mission's .ppl palette, ints/ (.dig, .dml, .dis),
 // itex/ and dtex/ (bitmaps) and bsvol/ (.dil). Broadside's are in data/tribes/interiors-source.
 // Shapes (.DTS) are read from the extracted install, TRIBES_EXTRACT (default T:/trorbs/extract).
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { readDig } from './dig.mjs';
 import { readDil } from './dil.mjs';
+import { readMission } from '../mission.mjs';
 import { EXTRACT } from './turretpose.mjs';
 const [, , S, misFile, outBin, outPng] = process.argv;
-const p = readFileSync(`${S}/lush.day.ppl`);
+const { root: mission } = readMission(misFile);
+function findPalette(node) {
+	if (node.kind === 'SimPalette') return node.fields.fileName;
+	for (const child of node.children) {
+		const file = findPalette(child);
+		if (file) return file;
+	}
+}
+const palette = findPalette(mission);
+if (!palette) throw new Error(`No SimPalette in ${misFile}`);
+const p = readFileSync(`${S}/${palette}`);
 const pals = {};
 for (let k = 0, o = 52; k < p.readUInt32LE(4); k++, o += 1032)
 	pals[p.readInt32LE(o + 1024)] = p.slice(o, o + 1024);
 import { readDts } from './dts.mjs';
-import { trackMap, worlds } from './turretpose.mjs';
+import { sample, trackMap, worlds } from './turretpose.mjs';
 const texFiles = Object.fromEntries(
 	['itex', 'dtex'].flatMap((d) =>
 		readdirSync(`${S}/${d}`).map((f) => [f.toLowerCase(), `${d}/${f}`])
@@ -33,6 +44,7 @@ const bmp = (name) => {
 	let i = 8,
 		w = 0,
 		h = 0,
+		flags = 0,
 		data = null;
 	while (i + 8 <= b.length) {
 		const id = b.slice(i, i + 4).toString('latin1'),
@@ -40,26 +52,46 @@ const bmp = (name) => {
 		if (id === 'head') {
 			w = b.readUInt32LE(i + 12);
 			h = b.readUInt32LE(i + 16);
+			flags = b.readUInt32LE(i + 24);
 		}
 		if (id === 'data') data = b.slice(i + 8, i + 8 + n);
 		i += 8 + n;
 	}
-	return { w, h, data, pal: pals[b.readUInt32LE(b.length - 4)] };
+	return { w, h, data, flags, pal: pals[b.readUInt32LE(b.length - 4)] };
 };
 
+/** The filenames of a serialized TS::MaterialList's first detail level (records are 48 bytes in v2, 60 in v3 and 64 in v4). */
+function materialNames(data) {
+	const classLength = data.readUInt16LE(8);
+	const header = 10 + classLength + (classLength & 1);
+	if (
+		data.toString('latin1', 10, 10 + classLength) !== 'TS::MaterialList' ||
+		![2, 3, 4].includes(data.readUInt32LE(header))
+	)
+		throw new Error('Unsupported interior material list');
+	const count = data.readUInt32LE(header + 8);
+	return Array.from({ length: count }, (_, index) => {
+		const offset = header + 12 + { 2: 48, 3: 60, 4: 64 }[data.readUInt32LE(header)] * index + 16;
+		// Bytes after the NUL may still hold part of a previous filename.
+		return data.toString('latin1', offset, offset + 32).split('\0', 1)[0];
+	});
+}
+
 const mis = readFileSync(misFile, 'latin1');
-const placements = [...mis.matchAll(/instant InteriorShape "[^"]*" \{([^{}]*)\}/g)].map((m) => {
-	const file = /fileName = "([^"]+)"/.exec(m[1])[1];
-	const pos = /position = "([^"]+)"/.exec(m[1])[1].split(' ').map(Number);
-	const rot = /rotation = "([^"]+)"/.exec(m[1])[1].split(' ').map(Number);
-	if (rot[0] || rot[1]) console.log('tilted!', file, rot);
-	return {
-		model: file.replace(/\.\d+\.dis$/i, ''),
-		pos,
-		rot: rot[2],
-		inst: +(/\.(\d+)\.dis$/i.exec(file)?.[1] ?? 0)
-	};
-});
+const placements = [...mis.matchAll(/instant InteriorShape(?: "[^"]*")? \{([^{}]*)\}/g)].map(
+	(m) => {
+		const file = /fileName = "([^"]+)"/.exec(m[1])[1];
+		const pos = /position = "([^"]+)"/.exec(m[1])[1].split(' ').map(Number);
+		const rot = /rotation = "([^"]+)"/.exec(m[1])[1].split(' ').map(Number);
+		return {
+			model: file.replace(/(?:\.\d+)?\.dis$/i, ''),
+			pos,
+			rot: rot[2],
+			...(rot[0] || rot[1] ? { tilt: [rot[0], rot[1]] } : {}),
+			inst: +(/\.(\d+)\.dis$/i.exec(file)?.[1] ?? 0)
+		};
+	}
+);
 const lods = {};
 const LM_W = 512;
 const lmBlocks = [];
@@ -79,11 +111,7 @@ for (const name of [...new Set(placements.map((x) => x.model))]) {
 	);
 	const dmlName = dir.find((f) => f.toLowerCase() === `${name}.dml`.toLowerCase());
 	const d = readDig(`${S}/ints/${digName}`);
-	const mats = [
-		...readFileSync(`${S}/ints/${dmlName}`)
-			.toString('latin1')
-			.matchAll(/[A-Za-z0-9_.#-]+\.bmp/gi)
-	].map((m) => m[0].toLowerCase());
+	const mats = materialNames(readFileSync(`${S}/ints/${dmlName}`)).map((m) => m.toLowerCase());
 	const lod = lods[name] ?? '00';
 	const insts = [...new Set(placements.filter((x) => x.model === name).map((x) => x.inst))];
 	const bsDir = readdirSync(`${S}/bsvol`);
@@ -171,9 +199,15 @@ const SHAPES = {
 	PlasmaTurret: 'hellfiregun',
 	MortarTurret: 'mortar_turret',
 	PulseSensor: 'radar',
+	MediumPulseSensor: 'sensor_pulse_med',
+	DeployablePulseSensor: 'radar_small',
+	FlagStand: 'flagstand',
+	DoorDiagonal: 'door_4x4_diagonal',
+	ELFTurret: 'chainturret',
 	SolarPanel: 'solar_med',
 	flag: 'flag',
 	Generator: 'generator',
+	PortGenerator: 'generator_p',
 	AmmoStation: 'ammounit',
 	InventoryStation: 'inventory_sta',
 	CommandStation: 'cmdpnl',
@@ -184,24 +218,112 @@ const SHAPES = {
 	HTwoPanel: 'dsply_h2',
 	BluePanel: 'panel_blue',
 	VerticalPanelB: 'panel_vertical',
+	VerticalPanel: 'teleport_vertical',
+	SquarePanel: 'teleport_square',
+	TowerSwitch: 'tower',
 	YellowPanel: 'panel_yellow',
 	RepairPack: 'armorpack',
+	RepairKit: 'armorkit',
+	RepairPatch: 'armorpatch',
+	EnergyPack: 'jetpack',
+	Grenade: 'grenade',
+	Cactus1: 'cactus1',
+	Cactus2: 'cactus2',
+	Cactus3: 'cactus3',
+	PlantTwo: 'plant2',
 	elevator6x5: 'elevator_6x5',
-	elevator8x4: 'elevator_8x4'
+	elevator8x4: 'elevator_8x4',
+	elevator6x6: 'elevator_6x6',
+	elevator9x9: 'elevator_9x9',
+	RocketTurret: 'missileturret',
+	VehicleStation: 'vehi_pur_pnl',
+	VehiclePad: 'vehi_pur_poles'
 };
-for (const m of mis.matchAll(
-	/instant (?:Turret|Sensor|StaticShape|Item|Moveable) "[^"]*" \{([^{}]*)\}/g
-)) {
-	const shape = SHAPES[/dataBlock = "([^"]+)"/.exec(m[1])[1]];
+const forceFields = ['3x4', '4x8', '4x14', '4x17', '5x5'];
+SHAPES.ForceField = SHAPES.DoorForceField = 'forcefield';
+for (const size of forceFields) SHAPES[`DoorForceField${size}`] = `forcefield_${size}`;
+const forceFieldModels = new Set([
+	'forcefield',
+	...forceFields.map((size) => `forcefield_${size}`)
+]);
+const shapeByDatablock = new Map(
+	Object.entries(SHAPES).map(([name, shape]) => [name.toLowerCase(), shape])
+);
+const triples = (value) => value.trim().split(/\s+/).map(Number);
+function* shapeObjects(group, team = 'beagle') {
+	if (group.kind === 'TeamGroup') team = group.name === 'team1' ? 'dsword' : 'beagle';
+	for (const node of group.children) {
+		if (/^(Turret|Sensor|StaticShape|Item|Moveable)$/.test(node.kind)) {
+			yield { node, group, team };
+		}
+		yield* shapeObjects(node, team);
+	}
+}
+const waypoints = (group) =>
+	group.children
+		.find(({ kind }) => kind === 'SimPath')
+		?.children.filter(({ fields }) => /^PathMarker$/i.test(fields.dataBlock))
+		.map(({ fields }) => [triples(fields.position), triples(fields.rotation)]);
+let moveableScript;
+function forceFieldDoor(group, fields) {
+	const path = waypoints(group);
+	if (!path || path.length < 2) {
+		console.warn(
+			`Force-field door ${fields.name || fields.dataBlock} has no sibling path; exporting it closed`
+		);
+		return;
+	}
+	moveableScript ??= readFileSync(`${EXTRACT}/scripts/moveable.cs`, 'latin1');
+	const definitions = [...moveableScript.matchAll(/MoveableData\s+(\w+)\s*\{([^}]+)\}/gi)];
+	const definition = definitions.find(
+		([, name]) => name.toLowerCase() === fields.dataBlock.toLowerCase()
+	)?.[2];
+	const speed = Number(/\bspeed\s*=\s*([\d.]+)/i.exec(definition)?.[1]);
+	const radius = Number(/\btriggerRadius\s*=\s*([\d.]+)/i.exec(definition)?.[1]);
+	if (!(speed > 0) || !Number.isFinite(radius)) {
+		throw new Error(`Missing speed or triggerRadius for ${fields.dataBlock} in moveable.cs`);
+	}
+	const triggers = group.children
+		.filter(({ kind, fields }) => kind === 'Trigger' && /^GroupTrigger$/i.test(fields.dataBlock))
+		.map(({ fields }) => ({
+			pos: triples(fields.position),
+			rot: triples(fields.rotation),
+			bounds: triples(fields.boundingBox),
+			sphere: /^true$/i.test(fields.isSphere)
+		}));
+	return {
+		path,
+		speed,
+		radius: fields.triggerOpen && !fields.triggerTrigger ? 0 : radius,
+		triggers
+	};
+}
+for (const { node, group, team } of shapeObjects(mission)) {
+	const { fields } = node;
+	const shape = shapeByDatablock.get(fields.dataBlock?.toLowerCase());
 	if (!shape) continue;
-	const pos = /position = "([^"]+)"/.exec(m[1])[1].split(' ').map(Number);
-	const rot = /rotation = "([^"]+)"/.exec(m[1])[1].split(' ').map(Number);
-	const team = m.index > mis.indexOf('instant TeamGroup "team1"') ? 'dsword' : 'beagle';
+	const door =
+		node.kind === 'Moveable' && forceFieldModels.has(shape)
+			? forceFieldDoor(group, fields)
+			: undefined;
+	// Stock elevators start at path point zero on mission load.
+	const start =
+		node.kind !== 'Moveable'
+			? undefined
+			: shape.startsWith('elevator_')
+				? waypoints(group)?.[0]
+				: shape === 'door_4x4_diagonal'
+					? waypoints(group)?.at(-1)
+					: undefined;
+	const [pos, rot] = door?.path.at(-1) ??
+		start ?? [triples(fields.position), triples(fields.rotation)];
 	placements.push({
 		model: shape === 'flag' ? `flag-${team}` : shape,
 		pos,
 		rot: rot[2],
-		...(/rotates = "True"/.test(m[1]) ? { spin: true } : {})
+		...(rot[0] || rot[1] ? { tilt: [rot[0], rot[1]] } : {}),
+		...(/^true$/i.test(fields.rotates) ? { spin: true } : {}),
+		...(door ? { door } : {})
 	});
 }
 // Turrets rest at the end of their power-up; the radar dish and solar light loop their power sequence.
@@ -214,6 +336,8 @@ const ANIM = {
 	dsply_v2: { frames: 'power' },
 	dsply_h2: { frames: 'power' },
 	radar: { loop: 'power' },
+	sensor_pulse_med: { loop: 'power' },
+	radar_small: { rest: 'deploy', loop: 'power' },
 	solar_med: { loop: 'power' },
 	inventory_sta: { moves: ['activate', 'use'] },
 	ammounit: { moves: ['activate', 'use'] },
@@ -308,21 +432,26 @@ const tracks = (d, seq) =>
 		})
 		.filter(Boolean);
 const shapeData = {};
+const animatedLayers = new Map();
+const placedModels = new Set(placements.map(({ model }) => model));
 for (const name of new Set([
-	...Object.values(SHAPES).filter((x) => x !== 'flag'),
-	'flag-beagle',
-	'flag-dsword',
+	...Object.values(SHAPES).filter((x) => placedModels.has(x)),
+	...['flag-beagle', 'flag-dsword'].filter((x) => placedModels.has(x)),
 	'harmor-beagle',
 	'harmor-dsword'
 ])) {
 	const [file, skin] = name.split('-');
 	const d = readDts(`${EXTRACT}/${file}.DTS`);
+	const forceField = forceFieldModels.has(file);
 	const seqIdx = (n) => d.sequences.findIndex((q) => d.names[q.name] === n);
 	const rest = d.nodes.map((n) => {
 		const t = d.transforms[n.transform] ?? { rot: [0, 0, 0, 1], pos: [0, 0, 0] };
 		return { rot: t.rot, pos: t.pos };
 	});
 	const cfg = ANIM[file] ?? {};
+	if (cfg.rest) {
+		for (const [node, keys] of trackMap(d, cfg.rest)) rest[node] = sample(keys, 1);
+	}
 	let anim = null;
 	if (cfg.loop) {
 		const q = d.sequences[seqIdx(cfg.loop)];
@@ -339,8 +468,28 @@ for (const name of new Set([
 		});
 	}
 	let frames = null;
-	if (cfg.frames) {
-		const sq = seqIdx(cfg.frames);
+	// Texture tracks no node or object owns swap a material through its frames, such as a
+	// generator's glow bar. Blinkers are left to the shared blink cycle.
+	const owned = new Set();
+	for (const x of [...d.nodes, ...d.objects])
+		for (let k = 0; k < x.nSub; k++) owned.add(x.firstSub + k);
+	const loops = new Set(['power', 'ambient'].map(seqIdx).filter((q) => q >= 0));
+	const lightTracks = new Map();
+	d.subs.forEach((sub, i) => {
+		if (cfg.frames || owned.has(i) || !loops.has(sub.seq)) return;
+		const ks = d.keys.slice(sub.first, sub.first + sub.n);
+		const mats = ks.map((k) => k.key);
+		const first = d.materials[mats[0]]?.file;
+		if (!first || mats.some((m) => !d.materials[m]?.file) || /_blink\d\.bmp$/i.test(first)) return;
+		lightTracks.set(mats[0], {
+			duration: d.sequences[sub.seq].duration,
+			at: ks.map((k) => +k.pos.toFixed(4)),
+			mats
+		});
+	});
+	const lights = [];
+	if (cfg.frames || forceField) {
+		const sq = seqIdx(forceField ? 'ambient' : cfg.frames);
 		const sub = d.subs.find((x) => x.seq === sq);
 		const ks = d.keys.slice(sub.first, sub.first + sub.n);
 		frames = {
@@ -382,7 +531,42 @@ for (const name of new Set([
 						? mat.file.toLowerCase().replace(/^base\./, skin + '.')
 						: mat.file.toLowerCase()
 					: 'rgb:' + mat.rgb.join(',');
-				if (!layerOf.has(tex)) {
+				let layer = layerOf.get(tex);
+				const track = forceField ? undefined : lightTracks.get(face.mat);
+				if (track) {
+					const run = [...new Set(track.mats)].map((m) => d.materials[m].file.toLowerCase());
+					const key = run.join('|');
+					layer = animatedLayers.get(key);
+					if (layer === undefined) {
+						layer = texList.length;
+						animatedLayers.set(key, layer);
+						texList.push(...run);
+					}
+					if (!lights.some((light) => light.first === layer))
+						lights.push({
+							first: layer,
+							last: layer + run.length - 1,
+							duration: track.duration,
+							at: track.at,
+							shift: track.mats.map((m) => run.indexOf(d.materials[m].file.toLowerCase()))
+						});
+					layer += run.indexOf(tex);
+				} else if (forceField) {
+					// A repeated key reuses the first frame. Keep the texture layers contiguous.
+					const run = Array.from({ length: 1 + Math.max(...frames.shift) }, (_, k) =>
+						d.materials[face.mat + k].file.toLowerCase()
+					);
+					const key = run.join('|');
+					layer = animatedLayers.get(key);
+					if (layer === undefined) {
+						for (const frame of run) {
+							if (!(bmp(frame).flags & 0x10)) throw new Error(`Expected additive bitmap: ${frame}`);
+						}
+						layer = texList.length;
+						animatedLayers.set(key, layer);
+						texList.push(...run);
+					}
+				} else if (layer === undefined) {
 					const run = /_blink0\.bmp$/.test(tex)
 						? [0, 1, 2, 3, 4].map((k) => tex.replace('0.bmp', k + '.bmp'))
 						: frames
@@ -392,8 +576,9 @@ for (const name of new Set([
 						layerOf.set(t, texList.length);
 						texList.push(t);
 					}
+					layer = layerOf.get(tex);
 				}
-				if (mat.file && (mat.flags & 0xf00) === 0x100) glows.add(layerOf.get(tex));
+				if (!forceField && mat.file && (mat.flags & 0xf00) === 0x100) glows.add(layer);
 				const P = [0, 2, 4].map((k) => verts[face.v[k]].map((x, c) => x + o.offset[c]));
 				const e1 = P[1].map((x, k) => x - P[0][k]),
 					e2 = P[2].map((x, k) => x - P[0][k]);
@@ -406,18 +591,7 @@ for (const name of new Set([
 				const base = floats.length / 12 - first;
 				[0, 2, 4].forEach((k, c) => {
 					const uv = m.tex[face.v[k + 1]] ?? [0, 0];
-					floats.push(
-						...P[c],
-						uv[0],
-						uv[1],
-						layerOf.get(tex),
-						n[0] / l,
-						n[1] / l,
-						n[2] / l,
-						o.node,
-						-1,
-						-1
-					);
+					floats.push(...P[c], uv[0], uv[1], layer, n[0] / l, n[1] / l, n[2] / l, o.node, -1, -1);
 				});
 				indices.push(base, base + 1, base + 2);
 			}
@@ -452,6 +626,8 @@ for (const name of new Set([
 		})),
 		anim,
 		engage: cfg.engage ? engageData(d, cfg.engage) : null,
+		...(forceField ? { additive: true, bounds: d.bounds } : {}),
+		...(lights.length ? { lights } : {}),
 		frames
 	};
 	console.log(name, models[name], 'nodes', d.nodes.length, 'anim tracks', anim?.tracks.length ?? 0);

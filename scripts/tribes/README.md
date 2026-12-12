@@ -1,37 +1,69 @@
 # Tribes replay exporters
 
-These scripts rebuild a Tribes map and a recorded match from the game's own files for the `/tribes` header replay. Only lush maps are supported so far.
+These scripts rebuild a Tribes map and a recorded match from the game's own files for the `/tribes` header replay. The included maps cover Lush, Desert, Ice, Mars, Alien and Mud.
 
 The game install (`T:/trorbs`) is read-only. Copy what a script needs out of it; never move or write files there. Inputs that aren't served to visitors go in the gitignored `data/tribes/`. What the site loads goes in `static/`, and `src/lib/data/tribes/maps.ts` holds each map's settings and each replay's details.
 
 ## Adding a map
 
-Use Broadside as the worked example. Run each step and paste what it prints into the map's entry in `maps.ts`.
+The map entries in `maps.ts` are worked examples. Keep source files in `data/tribes/` and export served assets to `static/data/tribes/maps/<map>/` and `static/images/tribes/maps/<map>/`. Broadside's interior sources sit directly in `data/tribes/interiors-source/`; later maps use a subfolder, such as `interiors-source/raindance/`.
 
-1. **Mission values.** Run `node scripts/tribes/mission.mjs T:/trorbs/base/missions/<Map>.MIS`. It prints the CD track, the two team bases and a camera for each observer drop point, named after the nearest base. Copy these into `cdTrack`, `bases` and `observers`.
-   - The sun, haze distances and sky height also come from the `.MIS`. Copy them by hand for now.
-   - If the observer cameras sit too low or aim wrong, set `cameraOffset: [metres up, tilt]` on the map rather than editing the generated rows. Broadside needs none.
-2. **Terrain and sky.** Copy the map's `.dtb` out of its volume and `lush.day.ppl` into `data/tribes/terrain-source/`. Then run:
+1. **Find the map's files.** The `.MIS` lists the volumes it loads. The mission's terrain is in `<Map>.ted` and its baked interior lighting in `<Map>.vol` (both in `base/missions/`). Interiors are in `human1DML.vol` (buildings) and `<world>DML.vol` (rocks). Copy files out of any volume with:
 
    ```
-   node scripts/tribes/terrain/export-terrain.mjs data/tribes/terrain-source/<map>.dtb data/tribes/terrain-source/lush.day.ppl T:/trorbs/extract/lush static/data/tribes/maps/<map>/terrain.bin static/images/tribes/worlds/lush/tiles.png static/images/tribes/worlds/lush/sky.png
+   node scripts/tribes/vol.mjs <volume> "<name regex>" <folder>
    ```
 
-   - The height range comes from the `.dtb` header, and the lighting block is found automatically.
-   - Copy the printed `heightRange` into `maps.ts`. The printed haze colour is a check against the renderer's.
-   - The tile sheet only holds the tiles the map uses. A second lush map will need its own sheet path (or a merged sheet) so it doesn't overwrite Broadside's.
+2. **Mission values.** Run `node scripts/tribes/mission.mjs T:/trorbs/base/missions/<Map>.MIS` and paste its output into the map's entry in `maps.ts`. It gives:
+   - the terrain origin and haze distances;
+   - the sky height, plus `skyShift` when the mission turns the sky panels;
+   - the sun, the CD track and the two team bases;
+   - a camera for each observer drop point, named after the nearest base.
 
-3. **Interiors and shapes.** Copy the interiors' `.dig`, `.dml` and `.dis` files, their bitmaps and the mission's `.dil` lightmaps into `data/tribes/interiors-source/`. Then run:
+   A team's base is its largest interior. Capture and Hold teams that own no interior (Peak Performance, Towers, Hexbreaker) use the middle of their spawn points instead, which only centres the terrain and names cameras.
+
+   It also exports the intensity and wind of an active `Snowfall` object in rain mode. Keep observer views sourced from the mission's drop points. Use Free cam to inspect areas those views do not show.
+
+3. **Terrain.** Lush maps read their terrain bitmaps from `data/tribes/world-source/lush`, a copy of `T:/trorbs/extract/lush`, so sky lists extracted for Lush never go into the game folder. Night missions name their own palette (`lush.night.ppl`, `ice.night.ppl`, `desert.night.ppl`) in `<world>World.vol` and reuse the day terrain list. Their dark look comes from the mission's sun, ambient and black haze, not the tiles.
+
+   Copy the `.dtb` and `.dtf` out of `<Map>.ted` into `data/tribes/terrain-source/<map>/`. Extract the palette named in the mission's `SimPalette` from its world volume. Keep each world's reusable material lists and bitmaps together under `data/tribes/world-source/<world>/`. For Desert, Ice and Mars, extract `<world>.dml` from `<world>Terrain.vol` and the terrain bitmaps from `<world>DML.vol`.
 
    ```
-   node scripts/tribes/interiors/export-interiors.mjs data/tribes/interiors-source T:/trorbs/base/missions/<Map>.MIS <interiors.bin> <interiors.png> <lightmaps.png>
+   node scripts/tribes/terrain/export-terrain.mjs <map.dtb> <palette.ppl> <world-source-dir> <terrain.bin> <tiles.png> --index <map.dtf>
+   ```
+
+   - The height range and block size come from the `.dtb` header, and the lighting block is found automatically. Copy the printed `heightRange` into `maps.ts`. Canyon Crusade repeats a 128×128 block and Sulfurious repeats a 64×64 block. Both still use eight-metre squares.
+   - `--index` reads the terrain material list named in the `.dtf`; the original command without this flag defaults to `lush.dml`. The tile sheet holds only the tiles the map uses. The exporter takes the original mip closest to the atlas size without going below it, or resamples the base image when the bitmap has no mips.
+   - To export a textured sky, extract the sky material list and bitmaps from the world volume into the world source directory. Add a sky PNG output path after the tile output and supply `--sky-list <name.dml>`. Rollercoaster uses the 16-panel `marsdaycloud.dml` from `marsWorld.vol`. Eight-panel lists repeat twice as they do for Lush.
+   - When two missions refer to the same terrain, point both map entries to the same terrain binary and tile sheet. Blastside uses Broadside's `.dtf` and terrain assets, with its own interior export.
+   - When the mission has a blank sky material list, use its exported `skyColor` and omit the sky image. Snowblind and Stonehenge use this path. The mission exporter uses 800 for a missing sky distance, matching the explicit distance in several stock missions.
+   - Re-export older terrain binaries to recover cutouts. The exporter preserves the tile orientation in bits 0–2 and the empty level in bits 3–5 of each `.dtb` material flag. The web mesh omits squares with a nonzero empty level. Check cutouts from inside both bases with Free cam.
+   - Preserve the material table order. The exporter reads the filename field of each `TS::MaterialList` record (48 bytes in v2, 60 in v3, 64 in v4) and stops at its NUL terminator. Older eight-panel skies such as `litesky.dml` and `icenitesky.dml` are v2, and `deserttansky.dml` is v3. Desert's 14-panel `nitesky.dml` has no known panel layout yet, so Temple of Doom uses its mission's plain `skyColor`. The interior exporter reads `.dml` lists the same way, since Ice rocks such as `srock1.dml` carry a stray `1b.BMP` after the real name. Searching the whole file for bitmap names picked up a stale `2.bmp` in padding and shifted indices 104 and up, creating seams on Raindance's hills. Rebuild `tiles.png` for exports made with the older filename scan.
+
+4. **Interiors and shapes.** Make `data/tribes/interiors-source/<map>/` with:
+   - the palette named in the mission's `SimPalette`, saved under its original filename;
+   - `ints/`: the `.dig`, `.dml` and `.dis` of every interior the `.MIS` places;
+   - `itex/`: the `.bmp` files from `human1DML.vol` and the other DML volumes listed in the mission. Scarabrae loads `savanaDML.vol` alongside `lushDML.vol`;
+   - `dtex/`: shape bitmaps (start from Broadside's);
+   - `bsvol/`: the `.dil` files from `<Map>.vol`.
+
+   Then run:
+
+   ```
+   node scripts/tribes/interiors/export-interiors.mjs data/tribes/interiors-source/<map> T:/trorbs/base/missions/<Map>.MIS static/data/tribes/maps/<map>/interiors.bin static/images/tribes/maps/<map>/interiors.png static/images/tribes/maps/<map>/lightmaps.png
    ```
 
    - Shapes (`.DTS`) are read from `TRIBES_EXTRACT` (default `T:/trorbs/extract`).
-   - The script stops on a missing bitmap. Copy that bitmap from the extract into `itex/` and run it again.
-   - Any shape the mission places that isn't in the script's `SHAPES` and `ANIM` tables yet needs adding there.
+   - The script stops on a missing bitmap. Copy that bitmap from the extract into `dtex/` and run it again; Raindance needed four.
+   - Later shapes may also need `turbase`, `jetpack` and `PULSE00` from the extract.
+   - Shapes with pulsing lights need every frame of the light in `dtex/`: `blite00`–`blite04` (generator), `light00`–`light04` (tower), `olite00`–`olite04` (grenade launcher). The exporter finds these texture tracks in the `power`/`ambient` sequence and saves them as `lights` on the shape, and the renderer steps only those layers. Blue blinkers use the shared blink cycle instead.
+   - A datablock the mission places that isn't in the script's `SHAPES` table is skipped. Look up its `shapeFile` in the base scripts (`node scripts/tribes/vol.mjs src/lib/data/tribes/mods/base/scripts.vol "\.cs$" <folder>`) and add it.
+   - Include unnamed `InteriorShape` objects when gathering source files. Raindance's Blood Eagle rocket turret stands on the unnamed `cube.0.dis`. Match datablock names case-insensitively. Raindance spells `VehiclePad` as `vehiclePad` and uses `vehi_pur_poles.dts` at both creation pads.
+   - For maps with `ForceField`, `DoorForceField`, or its stock size variants (3x4, 4x8, 4x14, 4x17, 5x5), copy `forcefield.bmp` and `forcefield1.bmp` through `forcefield5.bmp` from the game extract into `dtex/`. Keep the original PBMP files so their additive flag and palette ID survive. The exporter detects placements and reads frame order and timing from each DTS's `ambient` sequence.
+   - For moving force-field doors, retain the `Moveable`, its sibling `SimPath` with ordered `PathMarker` children, and any sibling `GroupTrigger`. The exporter uses point zero for open and the last point for closed, and reads speed and trigger radius from `scripts/moveable.cs` under `TRIBES_EXTRACT`. Re-export `interiors.bin` for maps built before door support.
 
-4. **Check** in the header with the Next camera button: every observer camera, both bases and the midfield, with sound and music turned off.
+5. **Add the map** (the header picks a random map from `tribesMaps` on each page load when the URL names none) to `tribesMaps` in `maps.ts`. Preview it at `/tribes?map=<id>` or choose it in the expanded header's Map selector. The collapsed header downloads only the selected map's assets. A matching recording and its replay assets load when the header is expanded.
+6. **Check** every camera with the Next camera button, with sound and music turned off. Check the other maps still load too, since the shaders are shared.
 
 ### What the exporters already handle
 
@@ -40,7 +72,19 @@ Check this list against a new map rather than assuming it's covered.
 - **Lightmaps.** Interior surfaces with baked light (surface flag `0x40`) use the `.dil` lightmaps, and Broadside's `.dil` layout is decoded. Interior materials are all `0x103` (unshaded texture), so lights and displays painted into interiors glow through their lightmaps.
 - **Glowing shape materials.** Shape materials with shading flag `0x100` and no other shading bit are drawn unlit. The exporter lists them as `glows` in `interiors.bin`, and they include lamps, wall displays, armor pack lights and blinkers. Bit `0x2000` marks the blinkers (`*_blink0-4`), which step through their five frames.
 - **Animated textures.** Displays and generator lights step through their frames. The station and ammo unit `activate`/`use` sequences play when the recording player uses a station.
-- **Not handled yet.** Nothing for translucent materials, interior light states other than state 0, or animated interior lights. Check a new map's `.dml` flags and the `lightParams` lines in its `.MIS` for these.
+- **Radar dishes.** The large and medium pulse sensors loop their DTS `power` tracks. A placed deployable pulse sensor uses its deployed pose and loops its own `power` track.
+- **Elevator placement.** The exporter uses waypoint zero from the sibling `SimPath`, as the stock game does when a mission loads. Elevators render at that position in the preview.
+- **Tilted objects.** Interiors and shapes with a full three-axis rotation, such as Raindance's rocks and the Diamond Sword vehicle pad, use the game's Z·X·Y order.
+- **Rain.** Maps with mission rain draw depth-tested streaks using the original wind and intensity. The expanded map's Sound control adjusts the `rain.wav` loop. A ray above the camera checks the exported architecture for shelter and pauses both effects when it hits a ceiling or roof. Check under cover and in open sky with Free cam. The normal interior export supplies the geometry for every map.
+- **Terrain reach.** The ground mesh is centred between the bases and reaches half their spacing plus the mission's visible distance and 100 m, at least 800 m. Widely spaced maps such as Acrophobia need this so the ground runs out into the fog, not before it.
+- **Snow.** A `Snowfall` with `rain = "False"` exports as `snow`. Flakes fall in the same camera-following box as rain, at the same scale of the mission wind (so snow's `-35` falls at under half rain's `-75`), with a small sway. They stop under cover like rain, and the Sound control loops `snow.wav`, which the base scripts register as `SoundSnow` with a 2D loop profile like `SoundRain`.
+- **Force fields.** The renderer blends the original palette colors additively after opaque geometry, with depth testing on and depth writes off. Preserve each placement's three-axis rotation. Raindance's two static fields have about 89.8° of pitch, which places them just below the generator-room ceilings. Use Free cam to inspect them and wait through the full 3.33-second loop to see the brief animated pulse.
+- **Force-field doors.** In Free cam, approach a movable field or enter its group trigger, then step away to see it close. The camera acts as an authorized player. Proximity keeps a door open, and leaving starts the three-second close delay. A group trigger closes the door on exit. The preview uses a 2.5-second fade and the stock movement speed along the mission path. Static fields, including both in Raindance, keep their placed position. The preview does not execute mission scripts or simulate power, combat, team checks, or replay door events.
+- **Not handled yet.** These need checking on each new map:
+  - other translucent materials;
+  - steam emitters and diagonal-door movement in Sulfurious;
+  - interior light states other than state 0, and animated interior lights (check the `.dml` flags and the `lightParams` lines in the `.MIS`);
+  - terrain layouts with multiple distinct blocks or square sizes other than eight metres.
 
 ## Adding a recording
 
@@ -51,10 +95,22 @@ Check this list against a new map rather than assuming it's covered.
    - `host`: the game name of the player who recorded it; their view is the smoothest.
    - `names` (optional): the names to show for players' game names.
    - `chatIds` (optional): chat sender ids to game names, only where they differ from the recording's player list.
-   - `facingOffset`: fitted per recording against the host's velocity while running forward. See `data/tribes/recording-notes.md`.
+   - `facingOffset` (optional): the host's facing correction. Left out, the exporter fits it from the host's velocity while running straight forward. The duel keeps its hand-fitted -2.117; the fit gives -2.271.
+   - For team matches, `bounds` (`[[min x, min y, min z], [max x, max y, max z]]` around the map's play area, within its terrain heights) and `bases` (each team's base `[x, y]` from `maps.ts`, team 0 first). With these, every player the game sent the recorder is exported instead of one opponent.
+   - Find each match's `start` from the "Match started." message and its end from the next mission change. One recording can hold several maps: the Malks file has Broadside, Snowblind and Towers.
 3. Run `node scripts/tribes/export.mjs <id>`. It writes `static/data/tribes/replays/<id>.json`.
    - Players, teams and skins come from the recording: team 0 wears Blood Eagle, team 1 Diamond Sword.
-   - Kill messages are matched against the players' game names.
-4. Add the replay to `maps.ts` with its `mod`, `date`, `missionType` and `recordedBy`.
+   - Kill messages are matched against the players' game names, using the base mod's full message table (`$deathMsg` in game.cs, copied into `chat.mjs`). The message names the weapon, which the killer is then shown holding; shrapnel kills name none, since they can be a thrown grenade.
+   - Only disc shots and their explosions, grenade blasts and chaingun fire are decoded. Mortar, plasma and blaster shots don't appear as plain floats in the ghost section, and their explosions aren't sent. In team matches `killShots.mjs` rebuilds one shot per kill instead, from the killer's figure to where the victim's figure stopped, timed to land at the kill. A kill is skipped when either figure is out of the recorder's view (about four in five on Broadside), so misses are never shown.
+4. Add the replay to `tribesReplays` in `maps.ts` with its `mod`, `date`, `missionType` and `recordedBy`. A map with several recordings plays a random one on each page load.
+
+### Team matches
+
+`scripts/tribes/ghosts.mjs` reads the ghost section, which the duel exporter only searched for one floating-point position:
+
+- A ghost update that carries a position has the ghost's index in the 9 bits that start 22 bits before its plain f32 x, y, z, then seven clear bits and a set one. Requiring that marker rejects nearly all noise.
+- A player's ghost is replaced when they die, so each index gives a life. Lives shorter than four seconds, covering under 15 m, or updated less than 1.5 times a second are dropped (discs, flags, fixed objects, noise).
+- A life goes to the team whose base it starts nearer to; players respawn in their own base. A team's lives that don't overlap share one figure, named after the team ("Blood Eagle 3"), since ghosts don't carry player names. The renderer hides a figure while it has no samples.
+- The game only sends what is near the recorder, so figure counts follow where they were: 1 to 16 on the Malks vs MX3 Broadside match. No team match is on the site yet: the figures' tracks are too patchy for the camera to follow smoothly.
 
 Only base-mod recordings are supported. Base scripts are in `src/lib/data/tribes/mods/base/scripts.vol`.

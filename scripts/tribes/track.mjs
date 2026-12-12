@@ -6,16 +6,15 @@ import { matchDiscImpacts, readDiscEvents, uniqueBlasts } from './discs.mjs';
 const f32 = new Float32Array(1),
 	u32 = new Uint32Array(f32.buffer);
 const fl = (b, at) => ((b.bit = at), (u32[0] = b.int(32) >>> 0), f32[0]);
-const inMap = (v) =>
-	v.every(Number.isFinite) &&
-	v[0] > -1100 &&
-	v[0] < 700 &&
-	v[1] > -900 &&
-	v[1] < 700 &&
-	v[2] > 60 &&
-	v[2] < 500;
+// Broadside's playable area, the default for recordings that don't give their map's.
+const BROADSIDE = [
+	[-1100, -900, 60],
+	[700, 700, 500]
+];
+const within = ([lo, hi], v) => v.every((x, k) => Number.isFinite(x) && x > lo[k] && x < hi[k]);
 
-export function track(file, from, to) {
+export function track(file, from, to, bounds = BROADSIDE) {
+	const inMap = (v) => within(bounds, v);
 	const recs = readRecords(file);
 	const me = [],
 		them = [],

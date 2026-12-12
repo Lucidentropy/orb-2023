@@ -10,6 +10,8 @@ import { estimateEquipment } from './equipment.mjs';
 import { DISC_LIFETIME_MS } from './discs.mjs';
 import { readPlayers, readScoreboard } from './scoreboard.mjs';
 import { track } from './track.mjs';
+import { ghostTeams } from './ghosts.mjs';
+import { killShots } from './killShots.mjs';
 
 const [, , id, outArg] = process.argv;
 const settings = JSON.parse(readFileSync(new URL('./recordings.json', import.meta.url), 'utf8'))[
@@ -20,19 +22,41 @@ const rec = settings.file;
 const out = outArg ?? `static/data/tribes/replays/${id}.json`;
 const start = settings.start,
 	end = start + settings.length;
-// The recording player's facing is the running sum of their yaw inputs plus this offset,
-// fitted against their velocity while running forward.
-const FACING_OFFSET = settings.facingOffset ?? 0;
+
 // The players as the game named them, shown under the recording's names for them where it has one.
 const shown = (name) => settings.names?.[name] ?? name;
 const roster = readPlayers(rec);
 const host = roster.find(({ name }) => name === settings.host) ?? roster[0];
 const opponent = roster.find((player) => player !== host);
+// Team matches give their map's playable area and team bases, and show everyone the game sent.
+const teamMatch = !!settings.bases;
 const HOST = shown(host.name);
 // Team 0 wears the Blood Eagle skin, team 1 the Diamond Sword.
 const skin = (team) => (team === 1 ? 'dsword' : 'beagle');
 
-const { me, them, moves, discs, explosions, grenades, chat } = track(rec, 0, end);
+const { me, them, moves, discs, explosions, grenades, chat } = track(rec, 0, end, settings.bounds);
+
+/** The offset between the running sum of yaw inputs and the direction the player runs straight ahead. */
+function fitFacing() {
+	let sum = 0,
+		x = 0,
+		y = 0,
+		mi = 0;
+	for (const sample of me) {
+		while (mi < moves.length && moves[mi].time <= sample.t) sum += moves[mi++].yaw;
+		const m = moves[mi - 1];
+		const [vx, vy] = sample.vel;
+		if (!m || m.forward <= 0 || m.backward || m.left || m.right || m.jet || Math.hypot(vx, vy) < 5)
+			continue;
+		const d = Math.atan2(vy, vx) - sum;
+		x += Math.cos(d);
+		y += Math.sin(d);
+	}
+	return +Math.atan2(y, x).toFixed(3);
+}
+// The recording player's facing is the running sum of their yaw inputs plus this offset,
+// fitted against their velocity while running forward unless the recording gives it.
+const FACING_OFFSET = settings.facingOffset ?? fitFacing();
 let cum = 0,
 	pitch = 0,
 	mi = 0;
@@ -100,10 +124,19 @@ const projectiles = discs
 const blasts = explosions
 	.filter(({ time }) => time >= start - 450 && time < end)
 	.map(({ time, pos }) => [+(time - start).toFixed(1), ...pos.map(r2)]);
-const players = [
-	{ name: HOST, skin: skin(host.team), samples: mine },
-	{ name: shown(opponent.name), skin: skin(opponent.team), samples: theirs }
-];
+const TEAM_NAMES = ['Blood Eagle', 'Diamond Sword'];
+let others = [{ name: shown(opponent.name), skin: skin(opponent.team), samples: theirs }];
+if (teamMatch) {
+	const { slots, lives, unsure } = ghostTeams(rec, start, end, settings.bounds, settings.bases, me);
+	const numbers = [0, 0];
+	others = slots.map(({ team, samples }) => ({
+		name: `${TEAM_NAMES[team]} ${++numbers[team]}`,
+		skin: skin(team),
+		samples: samples.map(([t, ...pos]) => [t - start, ...pos.map(r2)])
+	}));
+	console.log('lives', lives, 'figures', slots.length, 'first seen away from a base', unsure);
+}
+const players = [{ name: HOST, skin: skin(host.team), samples: mine }, ...others];
 const feed = exportReplayChat(chat, start, end, {
 	names: Object.fromEntries(roster.map(({ name }) => [name, shown(name)])),
 	chatIds: settings.chatIds ?? Object.fromEntries(roster.map(({ id, name }) => [id, name]))
@@ -116,6 +149,8 @@ for (const { time, text } of chat) {
 	else if (text === 'Station Access Off' && stations.length) stations.at(-1)[1] = time - start;
 }
 const equipment = estimateEquipment(players, projectiles, feed.deaths);
+const teams = Object.fromEntries(roster.map(({ name, team }) => [shown(name), team]));
+const shots = teamMatch ? killShots(players, feed.deaths, teams, skin) : [];
 writeFileSync(
 	out,
 	JSON.stringify({
@@ -132,7 +167,8 @@ writeFileSync(
 		scoreboard: readScoreboard(rec, start, end, shown),
 		grenades: grenades
 			.filter(({ time }) => time >= start && time < end)
-			.map(({ time, pos }) => [time - start, ...pos.map(r2)])
+			.map(({ time, pos }) => [time - start, ...pos.map(r2)]),
+		...(shots.length ? { shots } : {})
 	})
 );
 console.log(

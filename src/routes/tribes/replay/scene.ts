@@ -11,7 +11,9 @@ import { createBaseCollision } from './baseCollision';
 import { chaingunShots, tracerAt, SPARK_MS, type RecordedBurst } from './chaingun';
 import { footstepCues } from './footsteps';
 import type { ReplayCue } from './replayAudio';
+import { createForceFieldDoor, type DoorSettings } from './forceFieldDoor';
 import type { TribesMap, TribesReplay } from '$lib/types/tribes';
+import { shotAt, shotFlights, type KillShot } from './killShots';
 
 /**
  * A WebGL2 view of a Starsiege: Tribes mission, built from the game's own data:
@@ -38,6 +40,8 @@ export type ReplayScene = {
 	/** Where the last frame was drawn from. */
 	camera: () => FreeCamera;
 	jetSounds: () => ReplayJetSound[];
+	/** Whether the last frame was drawn from under a roof, out of the mission's rain or snow. */
+	rainSheltered: () => boolean;
 	spots: number;
 	views: string[];
 	replay:
@@ -73,12 +77,10 @@ export type ReplayKill = {
 
 export type FreeCamera = { eye: number[]; yaw: number; pitch: number };
 
-const N = 256;
 const SQUARE = 8;
 const SUN = 0.7;
 const AMBIENT = 0.3;
 // Squares either side of the mesh centre; past the haze limit, so the edge never shows.
-const REACH = 100;
 
 const armorSkins: Record<string, number> = { 'harmor-beagle': 0, 'harmor-dsword': 1 };
 /** How fast spinning items such as repair packs turn, in radians per millisecond. */
@@ -101,7 +103,7 @@ void main() {
 
 // Each square's tile is turned and flipped by its flags (bit 0 rotate, 1 flip x, 2 flip y) and
 // its rows run against game y. This table is the one under which neighbouring tiles' edges match.
-const terrainFs = ({ haze }: TribesMap) => `#version 300 es
+const terrainFs = ({ haze }: TribesMap, size: number) => `#version 300 es
 precision highp float;
 precision highp sampler2DArray;
 in vec2 vGrid;
@@ -124,9 +126,12 @@ const mat2 ORIENT[8] = mat2[8](
 	mat2(0.0, 1.0, 1.0, 0.0)
 );
 void main() {
-	ivec2 sq = ivec2(mod(floor(vGrid), ${N}.0));
+	ivec2 sq = ivec2(mod(floor(vGrid), ${size}.0));
 	vec2 info = texelFetch(squares, sq, 0).rg * 255.0;
-	mat2 m = ORIENT[int(info.g + 0.5) & 7];
+	int flags = int(info.g + 0.5);
+	// An empty square is a hole the mission opened in the terrain.
+	if ((flags & 0x38) != 0) discard;
+	mat2 m = ORIENT[flags & 7];
 	vec2 uv = m * (fract(vGrid) - 0.5) + 0.5;
 	vec3 tex = textureGrad(tiles, vec3(uv, info.r), m * dFdx(vGrid), m * dFdy(vGrid)).rgb;
 	float f = clamp((dot(vPos - cam, look) - ${haze[0]}.0) / ${haze[1] - haze[0]}.0, 0.0, 1.0);
@@ -153,13 +158,23 @@ uniform vec3 blinks;
 uniform float glows[${GLOWS}];
 uniform float blinkFrame;
 uniform float texShift;
+// A light track: its first and last texture layers and the frame it is on.
+uniform vec3 lightTrack;
 uniform vec3 offset;
 uniform float turn;
+uniform vec2 tilt;
 uniform vec3 sun;
 out vec3 vPos;
 out vec3 vUv;
 out float vLit;
 out vec2 vLight;
+// A mission object's turn about the game's y axis and then its x, before the turn about up.
+vec3 tip(vec3 v) {
+	vec3 g = vec3(v.x, -v.z, v.y);
+	g = vec3(cos(tilt.y) * g.x + sin(tilt.y) * g.z, g.y, cos(tilt.y) * g.z - sin(tilt.y) * g.x);
+	g = vec3(g.x, cos(tilt.x) * g.y - sin(tilt.x) * g.z, sin(tilt.x) * g.y + cos(tilt.x) * g.z);
+	return vec3(g.x, g.z, -g.y);
+}
 void main() {
 	vec3 q = pos;
 	vec3 m = normal;
@@ -168,6 +183,8 @@ void main() {
 		q = (node * vec4(pos, 1.0)).xyz;
 		m = mat3(node) * normal;
 	}
+	q = tip(q);
+	m = tip(m);
 	float c = cos(turn);
 	float s = sin(turn);
 	vec3 p = offset + vec3(q.x * c - q.z * s, q.y, q.x * s + q.z * c);
@@ -176,10 +193,11 @@ void main() {
 	vec3 off = abs(layer - blinks);
 	bool lamp = min(off.x, min(off.y, off.z)) < 0.5;
 	// So do the other surfaces the game draws unshaded, such as wall displays and lamps.
-	bool glow = lamp;
+	bool lit = layer > lightTrack.x - 0.5 && layer < lightTrack.y + 0.5;
+	bool glow = lamp || lit;
 	for (int i = 0; i < ${GLOWS}; i++) glow = glow || abs(layer - glows[i]) < 0.5;
 	vLit = glow ? 1.0 : ${AMBIENT} + ${SUN} * abs(dot(n, sun));
-	vUv = vec3(uv, lamp ? layer + blinkFrame : layer + texShift);
+	vUv = vec3(uv, lamp ? layer + blinkFrame : lit ? lightTrack.x + lightTrack.z : layer + texShift);
 	// Interior surfaces with a baked lightmap use it in place of the sun (pixel coordinates).
 	vLight = light.x < 0.0 ? vec2(-1.0) : (light + vec2(0.0, lightRow)) / lightSize;
 	vPos = p;
@@ -197,6 +215,7 @@ uniform sampler2DArray textures;
 uniform sampler2DArray armorTextures;
 uniform int armorSkin;
 uniform bool muzzleFlash;
+uniform float additive;
 uniform sampler2D lightmap;
 uniform vec3 cam;
 uniform vec3 look;
@@ -208,6 +227,11 @@ void main() {
 		: texture(armorTextures, vec3(vUv.xy, float(armorSkin)));
 	vec3 tex = muzzleFlash ? surface.rgb : surface.rgb * lit;
 	float f = clamp((dot(vPos - cam, look) - ${haze[0]}.0) / ${haze[1] - haze[0]}.0, 0.0, 1.0);
+	// Force fields add their glow, scaled by how far they have faded in.
+	if (additive > 0.0) {
+		color = vec4(surface.rgb * additive * (1.0 - f), 1.0);
+		return;
+	}
 	color = vec4(mix(tex, haze, f), muzzleFlash ? surface.a : 1.0);
 }`;
 
@@ -220,7 +244,7 @@ void main() {
 	gl_Position = vec4(corner, 0.0, 1.0);
 }`;
 
-const skyFs = ({ skyHeight }: TribesMap) => `#version 300 es
+const skyFs = ({ skyHeight, skyShift = 0 }: TribesMap, panels: number) => `#version 300 es
 precision highp float;
 in vec2 ndc;
 uniform sampler2D sky;
@@ -238,8 +262,36 @@ void main() {
 		return;
 	}
 	float azimuth = atan(dir.x, -dir.z);
-	vec2 uv = vec2(azimuth / 3.14159265, 1.0 - min(elevation / ${skyHeight}, 1.0));
-	color = vec4(texture(sky, uv).rgb, 1.0);
+	vec2 uv = vec2(azimuth / ${((Math.PI * panels) / 8).toFixed(6)} + ${(skyShift / panels).toFixed(4)}, 1.0 - min(elevation / ${skyHeight}, 1.0));
+	// The azimuth jumps where it wraps around; measure its change without that jump so the seam keeps its mip level.
+	vec2 dx = dFdx(uv), dy = dFdy(uv);
+	dx.x -= round(dx.x);
+	dy.x -= round(dy.x);
+	color = vec4(textureGrad(sky, uv, dx, dy).rgb, 1.0);
+}`;
+
+// Rain drops wrap in a box that follows the camera, falling along the mission's wind.
+const rainVs = `#version 300 es
+in vec4 seed;
+uniform mat4 viewProj;
+uniform vec3 cam;
+uniform vec3 fall;
+uniform float box;
+uniform vec3 streak;
+out float vFade;
+void main() {
+	vec3 p = mod(seed.xyz * box + fall - cam + box * 0.5, box) + cam - box * 0.5;
+	p -= streak * seed.w;
+	vFade = 1.0 - length(p - cam) / box;
+	gl_Position = viewProj * vec4(p, 1.0);
+}`;
+
+const rainFs = `#version 300 es
+precision highp float;
+in float vFade;
+out vec4 color;
+void main() {
+	color = vec4(0.75, 0.78, 0.82, 0.35 * clamp(vFade * 1.5, 0.0, 1.0));
 }`;
 
 type TerrainData = {
@@ -250,9 +302,14 @@ type TerrainData = {
 	origin: number;
 	low: number;
 	span: number;
+	/** Squares along each side of the block. */
+	size: number;
 };
 
-const wrap = (v: number) => ((v % N) + N) % N;
+const wrap = (v: number, n: number) => ((v % n) + n) % n;
+const squareIndex = (size: number, x: number, y: number) => wrap(y, size) * size + wrap(x, size);
+const hasTerrain = (map: TerrainData, x: number, y: number) =>
+	!(map.flags[squareIndex(map.size, Math.floor(x), Math.floor(y))] & 0x38);
 
 /** Height in meters at fractional square coordinates (game x, game y), bilinear between corners. */
 function heightAt(map: TerrainData, gx: number, gy: number) {
@@ -260,7 +317,8 @@ function heightAt(map: TerrainData, gx: number, gy: number) {
 	const y0 = Math.floor(gy);
 	const tx = gx - x0;
 	const ty = gy - y0;
-	const at = (x: number, y: number) => map.heights[wrap(y) * N + wrap(x)];
+	const at = (x: number, y: number) =>
+		map.heights[wrap(y, map.size) * map.size + wrap(x, map.size)];
 	const top = at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx;
 	const bot = at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx;
 	return map.low + ((top * (1 - ty) + bot * ty) / 65535) * map.span;
@@ -287,14 +345,18 @@ async function loadTerrain({ terrain, origin, heightRange }: TribesMap): Promise
 	const res = await fetch(terrain, { signal: AbortSignal.timeout(15000) });
 	if (!res.ok) throw new Error(`${terrain} ${res.status}`);
 	const buf = await res.arrayBuffer();
+	// The block is square: five bytes per square.
+	const size = Math.round(Math.sqrt(buf.byteLength / 5));
+	const area = size * size;
 	return {
-		heights: new Uint16Array(buf, 0, N * N),
-		light: new Uint8Array(buf, N * N * 2, N * N),
-		slots: new Uint8Array(buf, N * N * 3, N * N),
-		flags: new Uint8Array(buf, N * N * 4, N * N),
+		heights: new Uint16Array(buf, 0, area),
+		light: new Uint8Array(buf, area * 2, area),
+		slots: new Uint8Array(buf, area * 3, area),
+		flags: new Uint8Array(buf, area * 4, area),
 		origin,
 		low: heightRange[0],
-		span: heightRange[1]
+		span: heightRange[1],
+		size
 	};
 }
 
@@ -329,24 +391,25 @@ function attribute(
 	gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
 }
 
-/** Terrain mesh centred between the bases: one vertex per map corner, wrapping the 256 grid. */
+/** Terrain mesh centred between the bases: one vertex per map corner, wrapping the terrain block. */
 function terrainMesh(
 	gl: WebGL2RenderingContext,
 	p: WebGLProgram,
 	map: TerrainData,
-	centre: number[]
+	centre: number[],
+	reach: number
 ) {
 	const [ci, cj] = toGrid(map, centre[0], -centre[1]).map(Math.round);
-	const side = REACH * 2 + 1;
+	const side = reach * 2 + 1;
 	const grid = new Float32Array(side * side * 2);
 	const pos = new Float32Array(side * side * 3);
 	const light = new Float32Array(side * side);
 	for (let b = 0; b < side; b++)
 		for (let a = 0; a < side; a++) {
 			const k = b * side + a;
-			const i = ci - REACH + a;
-			const j = cj - REACH + b;
-			const sq = wrap(j) * N + wrap(i);
+			const i = ci - reach + a;
+			const j = cj - reach + b;
+			const sq = wrap(j, map.size) * map.size + wrap(i, map.size);
 			grid.set([i, j], k * 2);
 			pos.set(
 				[
@@ -358,7 +421,7 @@ function terrainMesh(
 			);
 			light[k] = map.light[sq] / 255;
 		}
-	const index = new Uint16Array((side - 1) * (side - 1) * 6);
+	const index = new Uint32Array((side - 1) * (side - 1) * 6);
 	let n = 0;
 	for (let b = 0; b < side - 1; b++)
 		for (let a = 0; a < side - 1; a++) {
@@ -403,13 +466,25 @@ type Interiors = {
 			engage: Engage | null;
 			/** Screens: when (0 to 1 through the loop) each next texture layer shows. */
 			frames?: { duration: number; at: number[]; shift: number[] } | null;
+			lights?: { first: number; last: number; duration: number; at: number[]; shift: number[] }[];
 			cloth?: { duration: number; frames: number; at: number; count: number } | null;
 			/** A player armor's sequences, played by `playerAt`. */
 			moves?: Record<string, ShapeAnim>;
+			/** Force fields: drawn additively; bounds are game-axis corners. */
+			additive?: boolean;
+			bounds?: [[number, number, number], [number, number, number]];
 		}
 	>;
 	/** `light`: the row where this instance's block starts in the lightmap sheet. */
-	placements: { model: string; pos: number[]; rot: number; light?: number; spin?: boolean }[];
+	placements: {
+		model: string;
+		pos: number[];
+		rot: number;
+		tilt?: [number, number];
+		light?: number;
+		spin?: boolean;
+		door?: DoorSettings;
+	}[];
 	lightmapSize: number[];
 	/** First of the five texture layers each blinking light (blue, red, green) steps through. */
 	blinks: number[];
@@ -552,6 +627,8 @@ type Duel = {
 	bursts?: RecordedBurst[];
 	/** grenadeExp blasts from hand grenades and the grenade launcher. */
 	grenades?: RecordedExplosion[];
+	/** Mortar, plasma and blaster shots rebuilt from kills. */
+	shots?: KillShot[];
 	/** The recording player's station use: [on ms, off ms]. */
 	stations?: [number, number][];
 	scoreboard?: ReplayScoreboard;
@@ -1169,11 +1246,73 @@ function lookAt(eye: number[], target: number[]) {
 }
 
 /** Loads a mission (and a recording, if given) and sets up WebGL2; null where either fails. */
+/** A one-pixel image of a solid colour (0 to 1 channels), for missions without a sky. */
+function solidImage([r, g, b]: number[]) {
+	return new ImageData(new Uint8ClampedArray([r * 255, g * 255, b * 255, 255]), 1, 1);
+}
+
+/** Fetches what a map's scene needs, so a recording can be added later without loading it twice. */
+export function loadReplayMap(mission: TribesMap) {
+	return Promise.all([
+		loadTerrain(mission),
+		loadInteriors(mission.interiors.data),
+		loadImage(mission.world.tiles),
+		mission.world.sky
+			? loadImage(mission.world.sky)
+			: Promise.resolve(solidImage(mission.skyColor ?? [0.6, 0.6, 0.6])),
+		loadImage(mission.interiors.textures),
+		loadImage(mission.interiors.lightmaps),
+		loadBlastAsset('bluex'),
+		loadBlastAsset('fiery'),
+		loadImage('/images/tribes/replay/heavy-armor.png').catch(() => null),
+		loadDeathMoves(),
+		loadWeaponAssets()
+	]);
+}
+
+// Snowflakes wrap in the same box, falling along the mission's wind with a little sway.
+const snowVs = `#version 300 es
+in vec4 seed;
+uniform mat4 viewProj;
+uniform vec3 cam;
+uniform vec3 fall;
+uniform float box;
+uniform float time;
+uniform float flake;
+out float vFade;
+void main() {
+	vec3 p = mod(seed.xyz * box + fall - cam + box * 0.5, box) + cam - box * 0.5;
+	float phase = seed.w * 6.2832;
+	p.xz += vec2(sin(time * 1.3 + phase), cos(time * 1.1 + phase * 1.7)) * 0.35;
+	float d = length(p - cam);
+	vFade = 1.0 - d / box;
+	gl_Position = viewProj * vec4(p, 1.0);
+	gl_PointSize = clamp(flake / max(d, 0.5), 1.5, 10.0);
+}`;
+
+const snowFs = `#version 300 es
+precision highp float;
+in float vFade;
+out vec4 color;
+void main() {
+	float r = length(gl_PointCoord - 0.5) * 2.0;
+	if (r > 1.0) discard;
+	color = vec4(0.95, 0.96, 1.0, 0.8 * clamp(vFade * 1.5, 0.0, 1.0) * (1.0 - r * r));
+}`;
+
+type MapAssets = Awaited<ReturnType<typeof loadReplayMap>>;
+
+/** Rain streaks around the camera. */
+const RAIN_DROPS = 1800;
+const RAIN_BOX = 30;
+const SNOW_FLAKES = 2500;
+
 export async function createReplayScene(
 	mission: TribesMap,
-	recording?: TribesReplay
+	recording?: TribesReplay,
+	assets?: Promise<MapAssets>
 ): Promise<ReplayScene | null> {
-	const { bases, observers: OBSERVERS, cameraOffset: [RAISE, TILT] = [0, 0] } = mission;
+	const { bases, observers: OBSERVERS } = mission;
 	const CENTRE = [(bases[0][0] + bases[1][0]) / 2, (bases[0][1] + bases[1][1]) / 2];
 	const DUEL_VIEW = 1 + OBSERVERS.length;
 	const canvas = document.createElement('canvas');
@@ -1181,33 +1320,36 @@ export async function createReplayScene(
 	if (!gl) return null;
 	try {
 		const [
-			map,
-			interiors,
-			tileImg,
-			skyImg,
-			interiorImg,
-			lightImg,
-			duel,
-			blast,
-			grenadeBlast,
-			armorImg,
-			deaths,
-			weapons
+			[
+				map,
+				interiors,
+				tileImg,
+				skyImg,
+				interiorImg,
+				lightImg,
+				blast,
+				grenadeBlast,
+				armorImg,
+				deaths,
+				weapons
+			],
+			duel
 		] = await Promise.all([
-			loadTerrain(mission),
-			loadInteriors(mission.interiors.data),
-			loadImage(mission.world.tiles),
-			loadImage(mission.world.sky),
-			loadImage(mission.interiors.textures),
-			loadImage(mission.interiors.lightmaps),
-			recording ? loadDuel(recording.file) : null,
-			loadBlastAsset('bluex'),
-			loadBlastAsset('fiery'),
-			loadImage('/images/tribes/replay/heavy-armor.png').catch(() => null),
-			loadDeathMoves(),
-			loadWeaponAssets()
+			assets ?? loadReplayMap(mission),
+			recording ? loadDuel(recording.file) : null
 		]);
 		const players = duel ? replays(duel, deaths) : [];
+		const killShots = shotFlights(duel?.shots ?? []);
+		const shotBlasts = await Promise.all(
+			(['mortar', 'plasma'] as const).map(async (weapon) => {
+				const events: RecordedExplosion[] = killShots
+					.filter((f) => f.weapon === weapon)
+					.map((f): RecordedExplosion => [f.time + f.flight, f.to[0], -f.to[2], f.to[1]])
+					.sort((a, b) => a[0] - b[0]);
+				const asset = events.length ? await loadBlastAsset(`${weapon}ex`) : null;
+				return { events, asset };
+			})
+		);
 		const baseCollision = createBaseCollision(interiors);
 		const groundAt: Ground = (x, y, height) => {
 			if (height !== undefined && baseCollision.hasSupport(x, height, -y)) return height;
@@ -1224,7 +1366,8 @@ export async function createReplayScene(
 			players.length > 0,
 			!!weapons?.models['disc-shell'],
 			duel?.grenades,
-			grenadeBlast
+			grenadeBlast,
+			shotBlasts
 		);
 		const scenePoint = (p: number[], rise = 0): [number, number, number] => [
 			p[0],
@@ -1302,6 +1445,37 @@ export async function createReplayScene(
 					range: [8, 500]
 				})
 			),
+			...killShots.flatMap((f): ReplayCue[] => {
+				const [fire, boom] = {
+					mortar: ['mortar_fire', 'shockexp'],
+					plasma: ['plasma2', 'explo4'],
+					blaster: [null, 'energyexp']
+				}[f.weapon] ?? [null, null];
+				return [
+					...(fire
+						? [
+								{
+									time: f.time,
+									point: f.from,
+									url: `${sound}/${fire}.wav`,
+									level: 0.5,
+									range: near
+								}
+							]
+						: []),
+					...(boom
+						? [
+								{
+									time: f.time + f.flight,
+									point: f.to,
+									url: `${sound}/${boom}.wav`,
+									level: f.weapon === 'mortar' ? 0.85 : 0.6,
+									range: [8, f.weapon === 'mortar' ? 500 : 200] as [number, number]
+								}
+							]
+						: [])
+				];
+			}),
 			...stationCues(visits, interiors?.placements ?? [], sound),
 			...players.flatMap((r) => {
 				const steps = footstepCues(r.samples, (x, y, height) =>
@@ -1316,10 +1490,70 @@ export async function createReplayScene(
 		const effectPose = new Float32Array(40 * 16);
 		const stationPose = new Float32Array(40 * 16);
 
-		const terrainProg = program(gl, terrainVs, terrainFs(mission));
+		const terrainProg = program(gl, terrainVs, terrainFs(mission, map.size));
 		const modelProg = program(gl, modelVs, modelFs(mission));
-		const skyProg = program(gl, skyVs, skyFs(mission));
-		const terrain = terrainMesh(gl, terrainProg, map, CENTRE);
+		// Sky sheets are eight panels shown twice around, or sixteen shown once.
+		const skyProg = program(gl, skyVs, skyFs(mission, skyImg.width >= 16 * 128 ? 16 : 8));
+		const rainProg = mission.rain ? program(gl, rainVs, rainFs) : null;
+		const rainVao = rainProg ? gl.createVertexArray() : null;
+		if (rainProg && rainVao) {
+			// Each drop is a line: a seed per end, both sharing the drop's random place in the box.
+			const seeds = new Float32Array(RAIN_DROPS * 2 * 4);
+			const count = Math.round(RAIN_DROPS * Math.min(1, mission.rain!.intensity));
+			for (let i = 0; i < count; i++) {
+				const seed = [Math.random(), Math.random(), Math.random()];
+				seeds.set([...seed, 0, ...seed, 1], i * 8);
+			}
+			gl.bindVertexArray(rainVao);
+			attribute(gl, rainProg, 'seed', seeds, 4);
+			gl.bindVertexArray(null);
+		}
+		const rainCount = mission.rain
+			? Math.round(RAIN_DROPS * Math.min(1, mission.rain.intensity)) * 2
+			: 0;
+		// Wind is in game axes; the game's fall speed is far faster than reads well here.
+		const rainVelocity = mission.rain
+			? [mission.rain.wind[0] * 0.3, mission.rain.wind[2] * 0.3, -mission.rain.wind[1] * 0.3]
+			: [0, 0, 0];
+		const ru = rainProg
+			? Object.fromEntries(
+					['viewProj', 'cam', 'fall', 'box', 'streak'].map((n) => [
+						n,
+						gl.getUniformLocation(rainProg, n)
+					])
+				)
+			: {};
+		const snowProg = mission.snow && !mission.rain ? program(gl, snowVs, snowFs) : null;
+		const snowVao = snowProg ? gl.createVertexArray() : null;
+		const snowCount = mission.snow
+			? Math.round(SNOW_FLAKES * Math.min(1, mission.snow.intensity))
+			: 0;
+		if (snowProg && snowVao) {
+			const seeds = new Float32Array(snowCount * 4).map(() => Math.random());
+			gl.bindVertexArray(snowVao);
+			attribute(gl, snowProg, 'seed', seeds, 4);
+			gl.bindVertexArray(null);
+		}
+		// The same scale as rain, so snow keeps the mission's slower fall next to it.
+		const snowVelocity = mission.snow
+			? [mission.snow.wind[0] * 0.3, mission.snow.wind[2] * 0.3, -mission.snow.wind[1] * 0.3]
+			: [0, 0, 0];
+		const snowU = snowProg
+			? Object.fromEntries(
+					['viewProj', 'cam', 'fall', 'box', 'time', 'flake'].map((n) => [
+						n,
+						gl.getUniformLocation(snowProg, n)
+					])
+				)
+			: {};
+		const doors = interiors.placements.map(({ model, door }) =>
+			door ? createForceFieldDoor(door, interiors.shapes[model]?.bounds ?? null) : null
+		);
+		let sheltered = false;
+		// Enough ground to reach the mission's visible distance from either base, at least 800 m.
+		const spread = Math.hypot(bases[0][0] - bases[1][0], bases[0][1] - bases[1][1]) / 2;
+		const reach = Math.max(100, Math.ceil((spread + mission.haze[1] + 100) / SQUARE));
+		const terrain = terrainMesh(gl, terrainProg, map, CENTRE, reach);
 		const interiorVao = interiorMesh(gl, modelProg, interiors.vertices, interiors.indices);
 		const weaponVao = weapons ? interiorMesh(gl, modelProg, weapons.vertices) : null;
 
@@ -1351,12 +1585,22 @@ export async function createReplayScene(
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-		const squares = new Uint8Array(N * N * 2);
-		for (let i = 0; i < N * N; i++) squares.set([map.slots[i], map.flags[i]], i * 2);
+		const squares = new Uint8Array(map.size * map.size * 2);
+		for (let i = 0; i < map.size * map.size; i++) squares.set([map.slots[i], map.flags[i]], i * 2);
 		gl.activeTexture(gl.TEXTURE1);
 		gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
 		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, N, N, 0, gl.RG, gl.UNSIGNED_BYTE, squares);
+		gl.texImage2D(
+			gl.TEXTURE_2D,
+			0,
+			gl.RG8,
+			map.size,
+			map.size,
+			0,
+			gl.RG,
+			gl.UNSIGNED_BYTE,
+			squares
+		);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 
@@ -1388,11 +1632,13 @@ export async function createReplayScene(
 			'viewProj',
 			'offset',
 			'turn',
+			'tilt',
 			'sun',
 			'textures',
 			'armorTextures',
 			'armorSkin',
 			'muzzleFlash',
+			'additive',
 			'cam',
 			'look',
 			'haze',
@@ -1401,10 +1647,24 @@ export async function createReplayScene(
 			'glows',
 			'blinkFrame',
 			'texShift',
+			'lightTrack',
 			'lightmap',
 			'lightRow',
 			'lightSize'
 		]);
+		// Points the shader at a shape's light track and the frame it is on, or at none.
+		const setLightTrack = (
+			light: NonNullable<Interiors['shapes'][string]['lights']>[number] | undefined,
+			clock: number
+		) => {
+			if (!light) return gl.uniform3f(mu.lightTrack, -9, -9, 0);
+			const t = (clock / 1000 / light.duration) % 1;
+			let shift = 0;
+			light.at.forEach((from, k) => {
+				if (t >= from) shift = light.shift[k];
+			});
+			gl.uniform3f(mu.lightTrack, light.first, light.last, shift);
+		};
 		const poses = Object.fromEntries(
 			Object.keys(interiors.shapes).map((name) => [name, new Float32Array(40 * 16)])
 		);
@@ -1415,7 +1675,9 @@ export async function createReplayScene(
 		const views = [
 			'Cinematic Cam',
 			...OBSERVERS.map(([name]) => name),
-			...(players.length ? ['Duel Cam', ...players.map(({ name }) => `Follow ${name}`)] : [])
+			// Only the recording player's track is smooth enough to follow; the others' are pieced together.
+			...(players.length === 2 ? ['Duel Cam'] : []),
+			...(players.length ? [`Follow ${players[0].name}`] : [])
 		];
 
 		let seen = { eye: [0, 0, 0], target: [0, 0, 1] };
@@ -1427,6 +1689,7 @@ export async function createReplayScene(
 			spots: views.length,
 			views,
 			jetSounds: () => jetSounds,
+			rainSheltered: () => sheltered,
 			replay: duel
 				? {
 						length: duel.length,
@@ -1487,7 +1750,11 @@ export async function createReplayScene(
 				const replayTime = duel ? replayClock % duel.length : 0;
 				if (free) {
 					const from = free === previousFree ? previousEye : free.eye;
-					eye = baseCollision.slide(from, free.eye, (x, z) => groundAt(x, -z) + 1.5);
+					// Squares the mission opened have no ground to stop the camera.
+					eye = baseCollision.slide(from, free.eye, (p) => {
+						const [gx, gy] = toGrid(map, p[0], p[2]);
+						return hasTerrain(map, gx, gy) ? groundAt(p[0], -p[2]) + 1.5 : -Infinity;
+					});
 					free.eye = eye.slice();
 					previousEye = eye;
 					const flat = Math.cos(free.pitch);
@@ -1527,16 +1794,15 @@ export async function createReplayScene(
 					eye[1] = Math.max(eye[1], heightAt(map, ex, ey) + 3);
 				} else if (watch) {
 					// The game's own view, panning gently either side; zooming out backs away along it.
-					const [, gx, gy, gz, gameTilt, heading, lift = 0, right = 0] = watch;
-					const tilt = gameTilt + lift + TILT;
-					const yaw = heading - right + Math.sin(clock * 0.00015) * 0.12;
+					const [, gx, gy, gz, tilt, heading] = watch;
+					const yaw = heading + Math.sin(clock * 0.00015) * 0.12;
 					const look = [
 						-Math.sin(yaw) * Math.cos(tilt),
 						Math.sin(tilt),
 						-Math.cos(yaw) * Math.cos(tilt)
 					];
 					const back = (zoom - 1) * 40;
-					eye = [gx - look[0] * back, gz + RAISE - look[1] * back, -gy - look[2] * back];
+					eye = [gx - look[0] * back, gz - look[1] * back, -gy - look[2] * back];
 					const [ex, ey] = toGrid(map, eye[0], eye[2]);
 					eye[1] = Math.max(eye[1], heightAt(map, ex, ey) + 2);
 					target = eye.map((x, k) => x + look[k] * 100);
@@ -1566,6 +1832,7 @@ export async function createReplayScene(
 				}
 				previousFree = free;
 				seen = { eye, target };
+				sheltered = !!(mission.rain || mission.snow) && baseCollision.hasCover(eye);
 				const { forward, right, up } = lookAt(eye, target);
 
 				const tanX = 1;
@@ -1637,9 +1904,10 @@ export async function createReplayScene(
 				gl.uniform3fv(tu.look, forward);
 				gl.uniform3fv(tu.haze, haze);
 				gl.bindVertexArray(terrain.vao);
-				gl.drawElements(gl.TRIANGLES, terrain.count, gl.UNSIGNED_SHORT, 0);
+				gl.drawElements(gl.TRIANGLES, terrain.count, gl.UNSIGNED_INT, 0);
 
 				gl.useProgram(modelProg);
+				setLightTrack(undefined, 0);
 				gl.uniformMatrix4fv(mu.viewProj, false, viewProj);
 				gl.uniform3fv(mu.sun, sun);
 				gl.uniform3fv(mu.cam, eye);
@@ -1649,6 +1917,7 @@ export async function createReplayScene(
 				gl.uniform1i(mu.armorTextures, armorImg ? 6 : 3);
 				gl.uniform1i(mu.armorSkin, -1);
 				gl.uniform1i(mu.muzzleFlash, 0);
+				gl.uniform1f(mu.additive, 0);
 				gl.uniform1i(mu.lightmap, 4);
 				gl.uniform2f(mu.lightSize, interiors.lightmapSize[0], interiors.lightmapSize[1]);
 				gl.bindVertexArray(interiorVao);
@@ -1656,7 +1925,8 @@ export async function createReplayScene(
 					if (shape.anim) posePartsAt(shape, clock, poses[name]);
 				// One fade-in for each of the four stops the light makes along the panel per loop.
 				const lamp = interiors.shapes.solar_med?.anim;
-				const step = lamp ? ((clock / 1000 / lamp.duration) * 4) % 1 : 0;
+				// Maps without a solar panel blink on its 2.9 s loop all the same.
+				const step = ((clock / 1000 / (lamp?.duration ?? 2.9)) * 4) % 1;
 				const blinks = [0, 1, 2].map((k) => interiors.blinks?.[k] ?? -10);
 				gl.uniform3fv(mu.blinks, blinks);
 				gl.uniform1fv(
@@ -1664,7 +1934,12 @@ export async function createReplayScene(
 					Array.from({ length: GLOWS }, (_, k) => interiors.glows?.[k] ?? -10)
 				);
 				gl.uniform1f(mu.blinkFrame, Math.floor(step * 5));
-				interiors.placements.forEach(({ model, pos, rot, light, spin }, index) => {
+				const fields: number[] = [];
+				interiors.placements.forEach(({ model, pos, rot, tilt, light, spin }, index) => {
+					if (interiors.shapes[model]?.additive) {
+						fields.push(index);
+						return;
+					}
 					gl.uniform1f(mu.lightRow, light ?? 0);
 					const m = interiors.models[model];
 					const opening = interiors.shapes[model]?.moves?.activate;
@@ -1679,6 +1954,7 @@ export async function createReplayScene(
 					} else if (poses[model]) gl.uniformMatrix4fv(mu.parts, false, poses[model]);
 					gl.uniform3f(mu.offset, pos[0], pos[2], -pos[1]);
 					gl.uniform1f(mu.turn, -rot - (spin ? clock * SPIN : 0));
+					gl.uniform2f(mu.tilt, tilt?.[0] ?? 0, tilt?.[1] ?? 0);
 					const screen = interiors.shapes[model]?.frames;
 					let shift = 0;
 					if (screen) {
@@ -1688,6 +1964,7 @@ export async function createReplayScene(
 						});
 					}
 					gl.uniform1f(mu.texShift, shift);
+					setLightTrack(interiors.shapes[model]?.lights?.[0], clock);
 					const cloth = interiors.shapes[model]?.cloth;
 					if (!cloth) {
 						gl.drawElements(gl.TRIANGLES, m.indices, gl.UNSIGNED_INT, m.index * 4);
@@ -1727,8 +2004,10 @@ export async function createReplayScene(
 					gl.uniform1i(mu.armorSkin, armorImg ? (armorSkins[r.model] ?? -1) : -1);
 					gl.uniform1f(mu.lightRow, 0);
 					gl.uniform1f(mu.texShift, 0);
+					setLightTrack(undefined, 0);
 					gl.uniform3f(mu.offset, at.pos[0], at.pos[2], -at.pos[1]);
 					gl.uniform1f(mu.turn, Math.PI / 2 - at.facing);
+					gl.uniform2f(mu.tilt, 0, 0);
 					gl.drawElements(gl.TRIANGLES, model.indices, gl.UNSIGNED_INT, model.index * 4);
 					if (at.jet > 0.07) {
 						const [x, y, z] = at.pos;
@@ -1796,6 +2075,7 @@ export async function createReplayScene(
 					gl.uniform1i(mu.armorSkin, -1);
 					gl.uniform1f(mu.lightRow, 0);
 					gl.uniform1f(mu.turn, 0);
+					gl.uniform2f(mu.tilt, 0, 0);
 					const discPoses = (projectiles?.flights ?? [])
 						.filter((d) => replayTime >= d.time && replayTime < d.time + d.duration)
 						.map((d) => {
@@ -1817,11 +2097,37 @@ export async function createReplayScene(
 						const [c, s] = [Math.cos(spin), Math.sin(spin)];
 						place([1, 0, 0], [0, c, s], [0, -s, c], grenadeAt(g, replayTime), 'grenade');
 					}
+					for (const f of killShots) {
+						const age = replayTime - f.time;
+						if (f.weapon !== 'mortar' || age < 0 || age >= f.flight) continue;
+						const { at, dir } = shotAt(f, age);
+						const flat = Math.hypot(dir[0], dir[2]) || 1;
+						const side = [-dir[2] / flat, 0, dir[0] / flat];
+						const lift = [
+							side[1] * dir[2] - side[2] * dir[1],
+							side[2] * dir[0] - side[0] * dir[2],
+							side[0] * dir[1] - side[1] * dir[0]
+						];
+						place(side, dir, lift, at, 'mortar-shell');
+					}
 					gl.enable(gl.BLEND);
 					gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
 					gl.depthMask(false);
 					gl.uniform1i(mu.muzzleFlash, 1);
 					for (const { x, y, at } of discPoses) place(x, y, [0, 1, 0], at, 'disc-glow');
+					for (const f of killShots) {
+						const age = replayTime - f.time;
+						if (age < 0 || age >= f.flight || f.weapon === 'mortar') continue;
+						const { at, dir } = shotAt(f, age);
+						const flat = Math.hypot(dir[0], dir[2]) || 1;
+						const side = [-dir[2] / flat, 0, dir[0] / flat];
+						const lift = [
+							side[1] * dir[2] - side[2] * dir[1],
+							side[2] * dir[0] - side[0] * dir[2],
+							side[0] * dir[1] - side[1] * dir[0]
+						];
+						place(side, dir, lift, at, f.weapon === 'plasma' ? 'plasma-bolt' : 'tracer');
+					}
 					const first = shots.findIndex((s) => s.time > replayTime - 2000);
 					for (let i = Math.max(0, first); i < shots.length && shots[i].time <= replayTime; i++) {
 						const shot = shots[i];
@@ -1856,6 +2162,7 @@ export async function createReplayScene(
 								'chain-spark'
 							);
 							gl.uniform1f(mu.texShift, 0);
+							setLightTrack(undefined, 0);
 						}
 					}
 					gl.uniform1i(mu.muzzleFlash, 0);
@@ -1864,6 +2171,87 @@ export async function createReplayScene(
 					gl.uniform1i(mu.textures, 3);
 				}
 				projectiles?.draw(replayTime, viewProj, eye, right, up, forward, w / tanX, jets);
+				if (fields.length) {
+					gl.useProgram(modelProg);
+					gl.bindVertexArray(interiorVao);
+					gl.uniform1i(mu.textures, 3);
+					gl.uniform1i(mu.armorSkin, -1);
+					gl.uniform1f(mu.lightRow, 0);
+					gl.enable(gl.BLEND);
+					gl.blendFunc(gl.ONE, gl.ONE);
+					gl.depthMask(false);
+					for (const index of fields) {
+						const { model, pos, rot, tilt } = interiors.placements[index];
+						const m = interiors.models[model];
+						const door = doors[index]?.(clock, free ? eye : undefined);
+						const at = door?.pos ?? pos;
+						const turn = door ? door.rot[2] : rot;
+						const [pitch, roll] = door ? door.rot : (tilt ?? [0, 0]);
+						const fade = door?.opacity ?? 1;
+						if (fade <= 0.01) continue;
+						if (poses[model]) gl.uniformMatrix4fv(mu.parts, false, poses[model]);
+						gl.uniform3f(mu.offset, at[0], at[2], -at[1]);
+						gl.uniform1f(mu.turn, -turn);
+						gl.uniform2f(mu.tilt, pitch, roll);
+						const screen = interiors.shapes[model]?.frames;
+						let shift = 0;
+						if (screen) {
+							const t = (clock / 1000 / screen.duration) % 1;
+							screen.at.forEach((from, k) => {
+								if (t >= from) shift = screen.shift[k];
+							});
+						}
+						gl.uniform1f(mu.texShift, shift);
+						gl.uniform1f(mu.additive, fade);
+						setLightTrack(undefined, 0);
+						gl.drawElements(gl.TRIANGLES, m.indices, gl.UNSIGNED_INT, m.index * 4);
+					}
+					gl.uniform1f(mu.additive, 0);
+					gl.uniform1f(mu.texShift, 0);
+					setLightTrack(undefined, 0);
+					gl.depthMask(true);
+					gl.disable(gl.BLEND);
+				}
+				if (rainProg && rainVao && !sheltered) {
+					gl.useProgram(rainProg);
+					gl.bindVertexArray(rainVao);
+					gl.uniformMatrix4fv(ru.viewProj, false, viewProj);
+					gl.uniform3fv(ru.cam, eye);
+					gl.uniform3fv(
+						ru.fall,
+						rainVelocity.map((v) => (v * clock) / 1000)
+					);
+					gl.uniform1f(ru.box, RAIN_BOX);
+					gl.uniform3fv(
+						ru.streak,
+						rainVelocity.map((v) => v * 0.025)
+					);
+					gl.enable(gl.BLEND);
+					gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+					gl.depthMask(false);
+					gl.drawArrays(gl.LINES, 0, rainCount);
+					gl.depthMask(true);
+					gl.disable(gl.BLEND);
+				}
+				if (snowProg && snowVao && !sheltered) {
+					gl.useProgram(snowProg);
+					gl.bindVertexArray(snowVao);
+					gl.uniformMatrix4fv(snowU.viewProj, false, viewProj);
+					gl.uniform3fv(snowU.cam, eye);
+					gl.uniform3fv(
+						snowU.fall,
+						snowVelocity.map((v) => (v * clock) / 1000)
+					);
+					gl.uniform1f(snowU.box, RAIN_BOX);
+					gl.uniform1f(snowU.time, clock / 1000);
+					gl.uniform1f(snowU.flake, canvas.height * 0.06);
+					gl.enable(gl.BLEND);
+					gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+					gl.depthMask(false);
+					gl.drawArrays(gl.POINTS, 0, snowCount);
+					gl.depthMask(true);
+					gl.disable(gl.BLEND);
+				}
 				gl.bindVertexArray(null);
 				return canvas;
 			},

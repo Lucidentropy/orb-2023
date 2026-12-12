@@ -13,10 +13,10 @@ export function readMission(file) {
 	const root = { kind: 'root', name: '', fields: {}, children: [] };
 	const stack = [root];
 	for (const line of text.split(/\r?\n/)) {
-		const open = /^\s*instant\s+(\w+)\s+"([^"]*)"\s*\{/.exec(line);
-		const field = /^\s*(\w+)\s*=\s*"([^"]*)";/.exec(line);
+		const open = /^\s*instant\s+(\w+)(?:\s+"([^"]*)")?\s*\{/.exec(line);
+		const field = /^\s*([\w[\]]+)\s*=\s*"([^"]*)";/.exec(line);
 		if (open) {
-			const node = { kind: open[1], name: open[2], fields: {}, children: [] };
+			const node = { kind: open[1], name: open[2] ?? '', fields: {}, children: [] };
 			stack.at(-1).children.push(node);
 			stack.push(node);
 		} else if (field && stack.length > 1) stack.at(-1).fields[field[1]] = field[2];
@@ -43,7 +43,7 @@ function* walk(node) {
 export function missionValues(file) {
 	const { root, globals } = readMission(file);
 	const groups = [...walk(root)];
-	// A team's base is its largest interior, the one with the most lighting states.
+	// A team's base is its largest interior, the one with the most lighting states, or else the middle of its spawn points.
 	const bases = groups
 		.filter((g) => g.kind === 'TeamGroup')
 		.map((team) => {
@@ -51,10 +51,18 @@ export function missionValues(file) {
 			const base = interiors.sort(
 				(a, b) => numbers(b.fields.lightParams ?? '0')[0] - numbers(a.fields.lightParams ?? '0')[0]
 			)[0];
-			const [x, y, z] = numbers(base.fields.position);
-			return [round(x), round(y), round(z), round(numbers(base.fields.rotation)[2], 5)];
+			if (base) {
+				const [x, y, z] = numbers(base.fields.position);
+				return [round(x), round(y), round(z), round(numbers(base.fields.rotation)[2], 5)];
+			}
+			// Capture and Hold teams may own no interior, only spawn points: use their middle.
+			const spots = [...walk(team)]
+				.filter((n) => n.kind === 'Marker')
+				.map((n) => numbers(n.fields.position));
+			const mid = [0, 1, 2].map((k) => spots.reduce((sum, p) => sum + p[k], 0) / spots.length);
+			return [round(mid[0]), round(mid[1]), round(mid[2]), 0];
 		});
-	const drops = groups.find((g) => g.name === 'ObserverDropPoints')?.children ?? [];
+	const drops = groups.find((g) => /^ObserverDropPoints$/i.test(g.name))?.children ?? [];
 	const count = {};
 	const observers = drops.map((marker) => {
 		const [x, y, z] = numbers(marker.fields.position);
@@ -66,7 +74,22 @@ export function missionValues(file) {
 		count[team] = (count[team] ?? 0) + 1;
 		return [`${team} Camera ${count[team]}`, round(x), round(y), round(z), tilt, heading];
 	});
+	const field = (kind, key) => groups.find((g) => g.kind === kind)?.fields[key];
+	const sky = groups.find((g) => g.kind === 'Sky');
+	const weather = groups.find(
+		({ kind, fields }) => kind === 'Snowfall' && !/^true$/i.test(fields.suspendRendering)
+	)?.fields;
+	const rain = weather && /^true$/i.test(weather.rain) ? weather : undefined;
+	const snow = weather && !rain ? weather : undefined;
 	return {
+		origin: numbers(field('SimTerrain', 'position') ?? '-3072')[0],
+		haze: [+field('SimTerrain', 'hazeDistance'), +field('SimTerrain', 'visibleDistance')],
+		skySize: [+sky?.fields.size, Number(sky?.fields.distance ?? 800)],
+		skyColor: sky && !sky.fields.dmlName ? numbers(sky.fields.skyColor) : undefined,
+		skyShift: +(sky?.fields['textures[0]'] ?? 0),
+		sun: [+field('Planet', 'azimuth'), +field('Planet', 'incidence')],
+		rain: rain && { intensity: +rain.intensity, wind: numbers(rain.wind) },
+		snow: snow && { intensity: +snow.intensity, wind: numbers(snow.wind) },
 		cdTrack: globals.cdTrack === undefined ? undefined : +globals.cdTrack,
 		missionType: globals['Game::missionType'],
 		bases,
@@ -75,10 +98,15 @@ export function missionValues(file) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-	const values = missionValues(process.argv[2]);
-	console.log(`cdTrack: ${values.cdTrack},  // mission type ${values.missionType}`);
-	console.log(`bases: ${JSON.stringify(values.bases)},`);
-	console.log('observers: [');
-	for (const camera of values.observers) console.log(`\t${JSON.stringify(camera)},`);
+	const v = missionValues(process.argv[2]);
+	console.log(`origin: ${v.origin},
+haze: ${JSON.stringify(v.haze)},
+cdTrack: ${v.cdTrack},
+skyHeight: Math.atan(${v.skySize[0]} / ${v.skySize[1]}),${v.skyShift ? `\nskyShift: ${v.skyShift},` : ''}${v.skyColor ? `\nskyColor: ${JSON.stringify(v.skyColor)},` : ''}
+sun: { azimuth: (${v.sun[0]} * Math.PI) / 180, incidence: (${v.sun[1]} * Math.PI) / 180 },
+${v.rain ? `rain: ${JSON.stringify(v.rain)},\n` : ''}${v.snow ? `snow: ${JSON.stringify(v.snow)},\n` : ''}bases: ${JSON.stringify(v.bases)},
+observers: [`);
+	for (const camera of v.observers) console.log(`\t${JSON.stringify(camera)},`);
 	console.log(']');
+	console.log(`// Mission type ${v.missionType ?? 'not set'}`);
 }

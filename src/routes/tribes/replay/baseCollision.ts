@@ -5,7 +5,7 @@ type Geometry = {
 	indices: Uint32Array;
 	models: Record<string, { index: number; indices: number }>;
 	shapes: Record<string, unknown>;
-	placements: { model: string; pos: number[]; rot: number }[];
+	placements: { model: string; pos: number[]; rot: number; tilt?: [number, number] }[];
 };
 
 const RADIUS = 0.4;
@@ -52,18 +52,28 @@ function closestOnTriangle(p: Vec3, triangle: Triangle) {
 
 export function createBaseCollision(data: Geometry) {
 	const grid = new Map<string, Triangle[]>();
-	for (const { model, pos, rot } of data.placements) {
+	const columnLevels = new Map<string, [number, number]>();
+	for (const { model, pos, rot, tilt: [pitch, roll] = [0, 0] } of data.placements) {
 		// The interior meshes describe the architecture. Articulated props are separate shapes.
 		if (data.shapes[model]) continue;
 		const { index, indices } = data.models[model];
 		const c = Math.cos(-rot);
 		const s = Math.sin(-rot);
+		const cp = Math.cos(pitch);
+		const sp = Math.sin(pitch);
+		const cr = Math.cos(roll);
+		const sr = Math.sin(roll);
 		const vertex = (i: number): Vec3 => {
 			const at = data.indices[i] * 12;
 			const x = data.vertices[at];
 			const y = data.vertices[at + 1];
 			const z = data.vertices[at + 2];
-			return [pos[0] + x * c - z * s, pos[2] + y, -pos[1] + x * s + z * c];
+			// Match the model shader's game-axis tilt, then turn around vertical.
+			const tx = x * cr + y * sr;
+			const height = y * cr - x * sr;
+			const ty = height * cp - z * sp;
+			const tz = z * cp + height * sp;
+			return [pos[0] + tx * c - tz * s, pos[2] + ty, -pos[1] + tx * s + tz * c];
 		};
 		for (let i = index; i + 2 < index + indices; i += 3) {
 			const a = vertex(i);
@@ -79,6 +89,14 @@ export function createBaseCollision(data: Geometry) {
 			const [x0, y0, z0] = a.map((v, k) => cell(Math.min(v, b[k], c[k]) - RADIUS));
 			const [x1, y1, z1] = a.map((v, k) => cell(Math.max(v, b[k], c[k]) + RADIUS));
 			for (let x = x0; x <= x1; x++) {
+				for (let z = z0; z <= z1; z++) {
+					const column = `${x},${z}`;
+					const levels = columnLevels.get(column);
+					if (levels) {
+						levels[0] = Math.min(levels[0], y0);
+						levels[1] = Math.max(levels[1], y1);
+					} else columnLevels.set(column, [y0, y1]);
+				}
 				for (let y = y0; y <= y1; y++) {
 					for (let z = z0; z <= z1; z++) {
 						const key = `${x},${y},${z}`;
@@ -109,6 +127,26 @@ export function createBaseCollision(data: Geometry) {
 	return {
 		/** Whether a point is inside a base wall or floor's collision radius. */
 		touches: (p: Vec3) => contact(p) !== undefined,
+		/** A vertical ray intersects architecture above the camera, including open-sided roofs. */
+		hasCover([x, y, z]: number[]) {
+			const gx = cell(x);
+			const gz = cell(z);
+			const levels = columnLevels.get(`${gx},${gz}`);
+			if (!levels) return false;
+			for (let level = Math.max(cell(y), levels[0]); level <= levels[1]; level++) {
+				for (const { a, ab, ac } of grid.get(`${gx},${level},${gz}`) ?? []) {
+					const determinant = ab[0] * ac[2] - ab[2] * ac[0];
+					if (Math.abs(determinant) < 0.00001) continue;
+					const dx = x - a[0];
+					const dz = z - a[2];
+					const u = (dx * ac[2] - dz * ac[0]) / determinant;
+					const v = (ab[0] * dz - ab[2] * dx) / determinant;
+					if (u < 0 || v < 0 || u + v > 1) continue;
+					if (a[1] + u * ab[1] + v * ac[1] > y + 0.02) return true;
+				}
+			}
+			return false;
+		},
 		hasSupport(x: number, y: number, z: number) {
 			const key = (level: number) => `${cell(x)},${level},${cell(z)}`;
 			for (let level = cell(y - 0.7); level <= cell(y + 0.2); level++) {
@@ -124,14 +162,14 @@ export function createBaseCollision(data: Geometry) {
 			}
 			return false;
 		},
-		slide(from: number[], to: number[], floor: (x: number, z: number) => number) {
+		slide(from: number[], to: number[], floor: (p: Vec3) => number) {
 			const delta = sub(to, from);
 			const steps = Math.max(1, Math.ceil(Math.hypot(...delta) / (RADIUS * 0.5)));
 			let p = plus(from, delta, 0);
 			for (let i = 0; i < steps; i++) {
 				let next = plus(p, delta, 1 / steps);
 				for (let attempt = 0; attempt < 4; attempt++) {
-					next[1] = Math.max(next[1], floor(next[0], next[2]));
+					next[1] = Math.max(next[1], floor(next));
 					const hit = contact(next);
 					if (!hit) break;
 					if (hit.distance > 0.0001) {
@@ -140,7 +178,7 @@ export function createBaseCollision(data: Geometry) {
 						next = plus(next, hit.normal, dot(delta, hit.normal) > 0 ? -RADIUS : RADIUS);
 					}
 				}
-				next[1] = Math.max(next[1], floor(next[0], next[2]));
+				next[1] = Math.max(next[1], floor(next));
 				if (!contact(next)) p = next;
 			}
 			return p;

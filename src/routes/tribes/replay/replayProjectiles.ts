@@ -219,9 +219,13 @@ export function createProjectileRenderer(
 	hasPlayers: boolean,
 	discModels: boolean,
 	grenades: RecordedExplosion[] = [],
-	grenadeAsset: BlastAsset | null = null
+	grenadeAsset: BlastAsset | null = null,
+	otherBlasts: { events: RecordedExplosion[]; asset: BlastAsset | null }[] = []
 ) {
 	if (!spawns.length && !explosions.length && !hasPlayers) return null;
+	const drawOthers = otherBlasts.flatMap(({ events, asset }) =>
+		asset && events.length ? [createBlastDraw(gl, makeProgram, events, asset)] : []
+	);
 	const discs = spawns.map(([time, x, y, z, vx, vy, vz, impactMs]) => {
 		const disc: Disc = {
 			time,
@@ -313,6 +317,8 @@ export function createProjectileRenderer(
 		});
 		drawBlast?.(time, matrix, right, up, forward, metersPerPixel);
 		drawGrenades?.(time, matrix, right, up, forward, metersPerPixel);
+		for (const drawBlasts of drawOthers)
+			drawBlasts(time, matrix, right, up, forward, metersPerPixel);
 		gl.depthMask(true);
 		gl.disable(gl.BLEND);
 	}

@@ -226,6 +226,10 @@ export type TribesCatalog = Record<
 /** Data for the `/tribes` page. */
 export type TribesPageData = {
     links: TribesLink[];
+    /** The header's map when the URL names none, picked on each page load. */
+    randomMap: string;
+    /** Picks one of the map's recordings when it has several, from 0 up to 1. */
+    replayPick: number;
 };
 
 /** A column the server list can be sorted by. */
@@ -263,27 +267,33 @@ export type TribesVgsMenu = {
 export type TribesMap = {
     id: string;
     name: string;
-    /** 256 x 256 squares: u16 heights, then light, tile slot and tile flags bytes. */
+    /** Square terrain block: u16 heights, then light, tile slot and tile flags bytes. */
     terrain: string;
     /** Game x and y of the terrain grid's first corner, in meters. */
     origin: number;
     /** Heights the u16 range maps to, in meters. */
     heightRange: [number, number];
     /** The world's ground tiles and sky, shared by every mission on that world. */
-    world: { tiles: string; sky: string };
+    world: { tiles: string; sky?: string };
     interiors: { data: string; textures: string; lightmaps: string };
     /** Haze start and end distance. */
     haze: [number, number];
     /** The CD track the mission plays ($cdTrack in the .MIS); track 1 is the game data. */
     cdTrack?: number;
     skyHeight: number;
+    /** Solid sky RGB from a mission without a sky material list. */
+    skyColor?: [number, number, number];
+    /** Sky panels the mission turns the band by (its first textures[] entry). */
+    skyShift?: number;
     sun: { azimuth: number; incidence: number };
+    /** Active mission rain. Wind is in game x, y, z order. */
+    rain?: { intensity: number; wind: [number, number, number] };
+    /** Active mission snow, the same Snowfall object with rain off. */
+    snow?: { intensity: number; wind: [number, number, number] };
     /** Team bases: game x, y, height and rotation about up. */
     bases: [number, number, number, number][];
-    /** The mission's observer drop points: name, game x, y, height, tilt, heading, then optional lift and turn. */
-    observers: [string, number, number, number, number, number, number?, number?][];
-    /** Added to every observer camera: metres up, and tilt in radians. */
-    cameraOffset?: [number, number];
+    /** The mission's observer drop points: name, game x, y, height, tilt and heading. */
+    observers: [string, number, number, number, number, number][];
 };
 
 /** A recording converted for the replay header. */
