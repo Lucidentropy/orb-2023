@@ -208,15 +208,6 @@
       margin-right: 0.6em;
     }
 
-    .typed {
-      display: inline-block;
-      vertical-align: bottom;
-      white-space: nowrap;
-      overflow: hidden;
-      width: 0;
-      animation: msgType calc(var(--n) * 70ms) steps(var(--n), end) 0.8s forwards;
-    }
-
     .cursor {
       display: inline-block;
       width: 0.8em;
@@ -254,10 +245,6 @@
     50% { opacity: 0.55; }
   }
 
-  @keyframes msgType {
-    to { width: calc(var(--n) * 1ch); }
-  }
-
   @keyframes msgBlink {
     50% { opacity: 0; }
   }
@@ -285,7 +272,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     .error_msg, .error_msg .cursor, .back_link, h2 { animation: none; }
-    .error_msg .typed { animation: none; width: auto; }
   }
 
   @keyframes dash {
@@ -328,6 +314,25 @@
   const error_msg = $derived(page.error?.message);
   let horizonLine = $state<HTMLElement>();
   let headerHeight = $state(0);
+  let typedCount = $state(0);
+  const typedMsg = $derived(
+    error_msg && error_msg.length <= 40 ? error_msg.slice(0, typedCount) : error_msg
+  );
+
+  $effect(() => {
+    const len = error_msg?.length ?? 0;
+    if (len > 40 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      typedCount = len;
+      return;
+    }
+    typedCount = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      if (++typedCount < len) timer = setTimeout(tick, 70);
+    };
+    timer = setTimeout(tick, 800);
+    return () => clearTimeout(timer);
+  });
 
   $effect(() => {
     const header = document.querySelector('header');
@@ -351,7 +356,7 @@
   <h2>Broken in style!</h2>
   {#if error_msg}
     <p class="error_msg">
-      <span class="prompt">&gt;</span>{#if error_msg.length <= 40}<span class="typed" style="--n: {error_msg.length}">{error_msg}</span>{:else}{error_msg}{/if}<span class="cursor"></span>
+      <span class="prompt">&gt;</span>{typedMsg}<span class="cursor"></span>
     </p>
   {/if}
   {#if page.error?.stack}
