@@ -5,38 +5,89 @@
 	import Container from '$lib/ThemeHandler.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
+
+	const rules = ['Be a nice person', "Don't talk politics"];
 </script>
 
 <Container>
-	<PageHeader title="Joining Orb" subtitle="Membership is by referral, through our Discord" />
+	<PageHeader title="Joining Orb" subtitle="Membership is by referral, through a game or our Discord" />
 
-	<div class="flex flex-col gap-8 py-2">
-		<div class="orb-card flex flex-col gap-4 leading-relaxed">
-			<p class="mb-0">
-				Joining Orb is generally done by referral from someone already in the community.
-			</p>
-			<p class="mb-0">
-				If you're interested, the best way to get started is to jump into our Discord and get to
-				know the group.
-			</p>
-			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
-				<a
-					class="btn btn-primary items-center gap-2"
-					href={DISCORD_INVITE}
-					onclick={openDiscordModal}
-				>
-					<img src="/images/discord.svg" alt="" class="size-4" />
-					Orb Discord
-				</a>
-			</div>
-		</div>
+	<div class="mx-auto flex max-w-4xl flex-col py-4">
+		<p class="lead m-0 font-display text-2xl leading-snug text-white sm:text-3xl">
+			Orb is a group of friends who've been gaming together since 2000. New people come in
+			through people already here.
+		</p>
 
-		<div class="alert-info">
-			<span class="font-mono">ℹ</span>
-			<div>
-				<p class="mb-0 font-semibold">No open applications</p>
-				<p class="mb-0 opacity-80">Membership is referral-based, so there's no form to fill out.</p>
+		<dl class="m-0 mt-10">
+			<div class="row">
+				<dt class="row-label">How it works</dt>
+				<dd class="m-0 leading-relaxed text-orb-highlight">
+					Joining Orb is done by referral. Most people get to know us by playing alongside us in a
+					game, like our WoW guild, or by being brought in by someone already in the community.
+					There are no open applications and no form to fill out.
+				</dd>
 			</div>
-		</div>
+
+			<div class="row">
+				<dt class="row-label">Getting started</dt>
+				<dd class="m-0 flex flex-col items-start gap-4 leading-relaxed text-orb-highlight">
+					<span
+						>Group up with us in one of the games we play, or come hang out in our Discord and get
+						to know everyone.</span
+					>
+					<a
+						class="btn btn-primary items-center gap-2"
+						href={DISCORD_INVITE}
+						onclick={openDiscordModal}
+					>
+						<img src="/images/discord.svg" alt="" class="size-4" />
+						Orb Discord
+					</a>
+				</dd>
+			</div>
+
+			<div class="row">
+				<dt class="row-label">House rules</dt>
+				<dd class="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 font-display text-lg text-white">
+					{#each rules as rule, i (rule)}
+						{#if i > 0}<span class="text-orb-subtle">{'{-o-}'}</span>{/if}
+						<span>{rule}</span>
+					{/each}
+				</dd>
+			</div>
+		</dl>
 	</div>
 </Container>
+
+<style>
+	.lead {
+		text-shadow: 0 0 24px color-mix(in srgb, var(--orb-highlight) 35%, transparent);
+	}
+
+	.row {
+		display: grid;
+		gap: 0.5rem;
+		padding: 1.5rem 0;
+		border-top: 1px solid var(--orb-border-faint);
+	}
+
+	.row:last-child {
+		border-bottom: 1px solid var(--orb-border-faint);
+	}
+
+	.row-label {
+		font-family: var(--font-mono);
+		font-size: 0.75rem;
+		text-transform: uppercase;
+		letter-spacing: 0.2em;
+		color: var(--color-orb-subtle);
+		padding-top: 0.3rem;
+	}
+
+	@media (min-width: 640px) {
+		.row {
+			grid-template-columns: 12rem minmax(0, 1fr);
+			gap: 2rem;
+		}
+	}
+</style>
