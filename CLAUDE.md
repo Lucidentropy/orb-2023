@@ -88,6 +88,7 @@ Keep types, data and server logic out of components.
 
 - Wrap page content in `Container` (`$lib/ThemeHandler.svelte`).
 - New pages are linked from `navItems` in `src/routes/Nav.svelte`.
+- To hide a page or endpoint from someone (admin, local-only, a disabled feature), `return notFound(event)` from `$lib/server/notFound.ts` in `hooks.server.ts` or a `+server.ts`, never `error(404)` or a 403/500. It answers exactly like an address with nothing there; `error()` from those files renders SvelteKit's plain fallback page instead of `+error.svelte`, which gives the page away.
 - For cached server fetches, use `cacheFetch` in `src/lib/server/cacheHandler.ts` (`json_cache`). WoW data uses `wowCacheFetch` or `cachedFetch` in `src/lib/server/wow/blizzard.ts` (`wow_cache`).
 
 ## Third-party APIs

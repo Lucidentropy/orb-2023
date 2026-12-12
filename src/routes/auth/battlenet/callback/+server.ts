@@ -1,10 +1,11 @@
-import { error, redirect } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
+import { notFound } from '$lib/server/notFound';
 import { consumeProvider, finishProvider } from '$lib/server/auth/providerFlow';
 import { battleNetClient, fetchBattleNetAccount } from '$lib/server/auth/providers';
 
 export const GET = async (event) => {
 	const client = battleNetClient(event.url.origin);
-	if (!client) error(404, 'Not Found');
+	if (!client) return notFound(event);
 	const { next, failTo } = await consumeProvider(event, 'battlenet');
 	const code = event.url.searchParams.get('code');
 	let identity;
@@ -23,3 +24,5 @@ export const GET = async (event) => {
 	}
 	return finishProvider(event, 'battlenet', identity, next, failTo);
 };
+
+export const fallback = notFound;

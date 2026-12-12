@@ -11,6 +11,8 @@ const config = {
 	preprocess: vitePreprocess(),
 	kit: {
 		adapter: adapter(),
+		// Pages are matched on the server, so the browser's code doesn't list hidden ones.
+		router: { resolution: 'server' },
 		alias: {
 			$lib: resolve(__dirname, 'src/lib/'),
 			$db: resolve(__dirname, 'src/db/'),

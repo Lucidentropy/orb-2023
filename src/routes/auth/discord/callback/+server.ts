@@ -1,11 +1,12 @@
-import { error, redirect } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
+import { notFound } from '$lib/server/notFound';
 import { consumeProvider, finishProvider } from '$lib/server/auth/providerFlow';
 import { discordClient, fetchDiscordProfile } from '$lib/server/auth/providers';
 import { normalizeEmail } from '$lib/server/auth/users';
 
 export const GET = async (event) => {
 	const client = discordClient(event.url.origin);
-	if (!client) error(404, 'Not Found');
+	if (!client) return notFound(event);
 	const { next, failTo } = await consumeProvider(event, 'discord');
 	const code = event.url.searchParams.get('code');
 	let identity;
@@ -27,3 +28,5 @@ export const GET = async (event) => {
 	}
 	return finishProvider(event, 'discord', identity, next, failTo);
 };
+
+export const fallback = notFound;

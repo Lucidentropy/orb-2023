@@ -7,11 +7,12 @@ import { getCharacterProgress } from '$lib/server/wow/progress';
 import { getCharacterReputation } from '$lib/server/wow/reputation';
 import { characterSlug, editionForRealm } from '$lib/wow/characters';
 import { isLocalRequest } from '$lib/server/adminAccess';
+import { notFound } from '$lib/server/notFound';
 
 /** Refetches one character from Blizzard. Only the maintainer's own machine can ask. */
 export const POST: RequestHandler = async (event) => {
 	const { url } = event;
-	if (!isLocalRequest(event)) return json({ error: true, message: 'Not available' }, { status: 403 });
+	if (!isLocalRequest(event)) return notFound(event);
 
 	const realm = url.searchParams.get('realm')?.toLowerCase();
 	const name = url.searchParams.get('name');

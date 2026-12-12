@@ -2,13 +2,14 @@
 console.log('[hooks.server.ts] loaded');
 
 import { building, dev } from '$app/environment';
-import { error, redirect, type Handle, type HandleServerError, type ServerInit } from '@sveltejs/kit';
+import { redirect, type Handle, type HandleServerError, type ServerInit } from '@sveltejs/kit';
 import { startWowRefreshSchedule } from '$lib/server/wow/schedule';
 import { startScreenshotSyncSchedule } from '$lib/server/steamScreenshots';
 import { ensureAnalyticsTable } from '$lib/server/analytics';
 import { startCachePurgeSchedule } from '$lib/server/cacheHandler';
 import { isAdminPath, isLocalOnlyPath, isLocalRequest, isLocalhostRequest } from '$lib/server/adminAccess';
 import { UUID } from '$lib/server/inputs';
+import { notFound } from '$lib/server/notFound';
 import { can } from '$lib/types/auth';
 import { runMigrations } from '$lib/server/migrate';
 import { purgeSessionsAndGuests } from '$lib/server/admin/jobsPanel';
@@ -65,17 +66,18 @@ export const handle: Handle = async ({ event, resolve }) => {
             console.error('[auth] session lookup failed:', err);
         }
     }
-    if (event.route.id === '/admin/dashboard/users/[id]' && !UUID.test(event.params.id ?? '')) error(404, 'Not Found');
+    if (event.route.id === '/admin/dashboard/users/[id]' && !UUID.test(event.params.id ?? '')) return notFound(event);
     // Answered as missing rather than forbidden, so the admin pages don't show up to outsiders.
     // Reading needs admin.view; anything else (form actions, API writes) needs admin.manage.
     if (isAdminPath(event.route.id ?? '')) {
         const read = event.request.method === 'GET' || event.request.method === 'HEAD';
         const role = event.locals.user?.role;
         const allowed = read ? isLocalRequest(event) || can(role, 'admin.view') : can(role, 'admin.manage');
-        if (!allowed) error(404, 'Not Found');
+        if (!allowed) return notFound(event);
     }
 
-    if (isLocalOnlyPath(event.route.id ?? '') && !isLocalhostRequest(event)) error(404, 'Not Found');
+    if (isLocalOnlyPath(event.route.id ?? '') && !isLocalhostRequest(event)) return notFound(event);
+    if (event.route.id === '/api/wow/character/refresh' && !isLocalRequest(event)) return notFound(event);
 
     if (/^\/(?:reset-password|verify-email|auth)(?:\/|$)/.test(event.route.id ?? '')) {
         event.setHeaders({ 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' });

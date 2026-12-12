@@ -1,9 +1,10 @@
-import { error, redirect } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
+import { notFound } from '$lib/server/notFound';
 import { consumeProvider, finishProvider } from '$lib/server/auth/providerFlow';
 import { steamEnabled, fetchSteamName, verifySteamLogin } from '$lib/server/auth/providers';
 
 export const GET = async (event) => {
-	if (!steamEnabled()) error(404, 'Not Found');
+	if (!steamEnabled()) return notFound(event);
 	const { state, next, failTo } = await consumeProvider(event, 'steam');
 	let identity;
 	try {
@@ -19,3 +20,5 @@ export const GET = async (event) => {
 	}
 	return finishProvider(event, 'steam', identity, next, failTo);
 };
+
+export const fallback = notFound;

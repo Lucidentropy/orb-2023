@@ -13,7 +13,7 @@ declare global {
 		}
 		interface PageData {
 			localAdmin?: boolean;
-			localhost?: boolean;
+			nav?: import('$lib/types/nav').NavItem[];
 			user?: import('$lib/types/auth').PublicUser | null;
 			devMail?: import('$lib/types/auth').DevMail[];
 			emailEnabled?: boolean;

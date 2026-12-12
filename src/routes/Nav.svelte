@@ -7,9 +7,7 @@
 	import { arrowCircleOLeft, angleDown, bars, times } from 'svelte-awesome/icons';
 	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
 	import { openAccountModal } from '$lib/stores/account.svelte';
-	import { can } from '$lib/types/auth';
 	import type { NavItem } from '$lib/types/nav';
-	import { navItems } from '$lib/data/nav/navItems';
 	import Webamp from '$lib/components/Webamp.svelte';
 	import { activeTheme } from '$lib/stores/themeStore';
 	import { themes } from '$lib/data/themes/themes';
@@ -82,9 +80,10 @@
 	});
 
 	let mobileOpen = $state(false);
+	const visibleItems = $derived(page.data.nav ?? []);
 	function groupFor(pathname: string) {
 		return (
-			navItems.find((item) => item.subItems?.some((sub) => pathname.startsWith(sub.url ?? ''))) ??
+			visibleItems.find((item) => item.subItems?.some((sub) => pathname.startsWith(sub.url ?? ''))) ??
 			null
 		);
 	}
@@ -95,8 +94,6 @@
 		if (to) activeItem = groupFor(to.url.pathname);
 	});
 
-	const visibleItems = $derived(navItems.filter((item) => !item.devOnly || page.data.localAdmin || can(page.data.user?.role, 'admin.view')));
-	const visibleSubItems = $derived((activeItem?.subItems ?? []).filter((sub) => !sub.localOnly || page.data.localhost));
 	const pendingPath = $derived(navigating.to?.url.pathname ?? null);
 	const caretPath = $derived(pendingPath ?? page.url.pathname);
 
@@ -183,7 +180,7 @@
 					</button>
 				</li>
 				<li class="mr-2 h-4 w-px bg-white/20" aria-hidden="true"></li>
-				{#each visibleSubItems as subItem (subItem.url)}
+				{#each activeItem.subItems ?? [] as subItem (subItem.url)}
 					{#if subItem.divider}
 						<li class="mx-2 h-4 w-px bg-white/20" aria-hidden="true"></li>
 					{/if}
@@ -306,7 +303,7 @@
 						<Icon data={arrowCircleOLeft} /> {activeItem.text}
 					</button>
 				</li>
-				{#each visibleSubItems as subItem (subItem.url)}
+				{#each activeItem.subItems ?? [] as subItem (subItem.url)}
 					<li class="border-b border-white/10 {subItem.divider ? 'border-t-4 border-t-white/10' : ''}">
 						<a
 							href={subItem.url}
