@@ -18,6 +18,7 @@ export const TTL = {
 		players: 10 * MINUTE,
 		groupRoster: DAY,
 		groupLive: 10 * MINUTE,
+		groupPlaying: MINUTE,
 		memberScreenshots: 6 * HOUR
 	},
 	tribes: { status: 30 * SECOND, server: 15 * SECOND },
@@ -77,6 +78,7 @@ export const INTERVAL = {
 export const POLL = {
 	discordWidget: TTL.discordWidget,
 	discordLive: TTL.discordLive,
+	nowPlaying: 10 * SECOND,
 	warframe: TTL.warframe
 };
 

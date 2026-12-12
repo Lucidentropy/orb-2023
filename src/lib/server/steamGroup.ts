@@ -28,6 +28,20 @@ export function getSteamGroupLive(): Promise<SteamGroup> {
 	return cachedGroup(['guild', GROUP_SLUG, 'live'], LIVE_TTL_MS);
 }
 
+/** Who in the group is in a game, by Steam ID, no more than a minute old. Only public profiles show a game. */
+export async function getSteamPlaying(): Promise<Record<string, { name: string; game: string }>> {
+	const key = ['guild', GROUP_SLUG, 'playing'];
+	const data = await cacheFetch('steam', key, TTL.steam.groupPlaying, async () => {
+		const { members } = await getSteamGroup();
+		const ids = members.filter((m) => m.communityvisibilitystate === 3).map((m) => m.steamid);
+		const playing: Record<string, { name: string; game: string }> = {};
+		for (const m of await fetchSummaries(ids))
+			if (m.gameextrainfo) playing[m.steamid] = { name: m.personaname, game: m.gameextrainfo };
+		return playing;
+	});
+	return data as Record<string, { name: string; game: string }>;
+}
+
 async function cachedGroup(keyParts: string[], ttlMs: number): Promise<SteamGroup> {
 	// Steam leaves some member fields out, and those optional fields don't fit JsonValue.
 	const data = await cacheFetch('steam', keyParts, ttlMs, () =>
