@@ -8,10 +8,11 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const REFRESH_MS = POLL.nowPlaying;
 // Events show this long after they're seen, so every browser polling has them by then.
-const LEAD_MS = REFRESH_MS + 3 * SECOND;
+const LEAD_MS = REFRESH_MS + 2 * SECOND;
 const GAP_MS = 3 * SECOND;
 const KEEP_MS = MINUTE;
-// The same person starting the same game, or joining voice, again within this is left out.
+// The same person starting the same game again within this is left out, which also keeps a game seen on both
+// Discord and Steam to one event. Voice joins always show.
 const REPEAT_MS = 20 * MINUTE;
 // A snapshot older than this can't tell what changed just now, and a game started longer ago than this isn't news.
 const STALE_MS = 3 * MINUTE;
@@ -121,9 +122,12 @@ async function steamPlayers(): Promise<Map<string, Player>> {
 function announce(found: Seen[], now: number) {
 	for (const seen of found) {
 		const name = displayName(seen.name);
-		const key = `${personKey(seen.name)}|${seen.kind}|${seen.game?.toLowerCase() ?? ''}`;
-		if (!name || (state.recent.get(key) ?? 0) > now - REPEAT_MS) continue;
-		state.recent.set(key, now);
+		if (!name) continue;
+		if (seen.kind === 'game') {
+			const key = `${personKey(seen.name)}|${(seen.game ?? '').toLowerCase()}`;
+			if ((state.recent.get(key) ?? 0) > now - REPEAT_MS) continue;
+			state.recent.set(key, now);
+		}
 		if (state.events.filter((e) => e.showAt > now).length >= MAX_QUEUED) continue;
 		const showAt = Math.max(now + LEAD_MS, state.lastShowAt + GAP_MS);
 		state.lastShowAt = showAt;

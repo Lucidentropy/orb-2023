@@ -78,7 +78,7 @@ export const INTERVAL = {
 export const POLL = {
 	discordWidget: TTL.discordWidget,
 	discordLive: TTL.discordLive,
-	nowPlaying: 10 * SECOND,
+	nowPlaying: 5 * SECOND,
 	warframe: TTL.warframe
 };
 
