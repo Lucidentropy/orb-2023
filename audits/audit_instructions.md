@@ -1,6 +1,6 @@
-# User control panel and authentication audit instructions
+# Audit instructions
 
-Use this file as the standing brief for account-system audits. Read the current request, this file and the latest relevant numbered report first. Add newly requested checks and recurring mistakes here when they will help the next audit. Keep individual findings, dates and closure evidence in the numbered reports.
+Use this file as the standing brief for every audit. The site-wide checks apply to all of them; the standing review questions cover account-system audits (user control panel, authentication, sessions and admin access). Read the current request, this file and the latest relevant numbered report first. Add newly requested checks and recurring mistakes here when they will help the next audit. Keep individual findings, dates and closure evidence in the numbered reports.
 
 ## Scope the run
 
@@ -21,6 +21,19 @@ Use this file as the standing brief for account-system audits. Read the current 
 | Query frequency | Trace a single user gesture end to end, including hook, SSR/layout, client effects, autosave, API, invalidation and audit writes. Identify repeated reads, full-list ownership checks, per-row loops, unbounded results and redundant writes. Separate intentional fresh authorization reads and memoized work from actual round trips. Give counts with assumptions, and distinguish static estimates from measured SQL or plans. |
 | Privacy and output | Trace credentials, profile fields, IPs and session metadata into HTML, JSON, logs, exception messages, analytics, referrers, email previews and caches. Check search/list results as well as detail views. Verify who can access a development feature when the process is shared. Review transport configuration and success feedback together. |
 | Availability and abuse | Verify throttling scope, trusted source IP through the actual proxy chain, behavior across processes, expensive password operations, expensive queries and provider timeouts. Check how mail, database and provider failures affect the action, user message and audit trail. |
+
+## Site-wide checks
+
+Run these on every audit, whatever its topic, for the files and features in scope.
+
+| Area | Questions to answer |
+| --- | --- |
+| Secrets in git | Are any sensitive files tracked or staged: `.env` variants, keys, certificates, tokens, database dumps, backups, logs, local config, exports of user data or internal game data? Check `git ls-files`, the working-tree changes and history by path, not just `.gitignore`. A file removed from the tree is still in history; note it rather than rewriting history. |
+| Secrets in served files | Is anything sensitive reachable by URL: files under `static/` (including `static/data/`), build output, source maps, debug or export folders, uploads and endpoints that return files? Check that internal data, credentials, raw dumps and tool output stay out of `static/` and that dev-only routes are hidden with `notFound`. |
+| Data leaked to the browser | Does page data, layout data, JSON, an inlined module or a client bundle tell a visitor something they are not allowed to know? Examples: admin menu entries, admin route names, permission lists, other users' fields, feature flags, internal IDs or config shipped to a non-admin. Filter on the server before the data is sent; hiding it in the UI is not enough. Inspect what a logged-out visitor and an ordinary member actually receive. |
+| Over-reliance on an API | Does any page or service break, hang or render empty when a single outside API is slow or down? Identify pages whose whole content depends on one live call, SSR loads that await an API without a timeout, and features with no cached or static fallback. |
+| Staleness | Can every API-backed feature keep working indefinitely on its last good copy if the source stops responding for good? Check that expired cache entries are served when a refresh fails rather than deleted or treated as a miss, that failures don't overwrite good data with empty data, that errors are cached briefly so they aren't retried on every request, and that the page shows stale data rather than an error. |
+| 3D scenes and assets | Does every 3D scene have a background color (on the container and the renderer clear color) that shows before load, on WebGL failure and while assets stream in? On mobile or low-power devices, does it drop to its lowest settings (pixel ratio, shadows, post-processing, particles, draw distance, texture size) and respect reduced motion? Are the delivered models, textures and data files a sensible size: compressed, no unused data, loaded on demand rather than up front? Report the total transfer size for each scene. |
 
 ## Evidence and deliverables
 
