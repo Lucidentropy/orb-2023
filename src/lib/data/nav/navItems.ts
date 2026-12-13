@@ -20,6 +20,7 @@ export const navItems: NavItem[] = [
 			{ text: 'Elite', url: '/elite' },
 			{ text: 'Palia', url: '/palia' },
 			{ text: 'Tribes', url: '/tribes' },
+			{ text: 'Valheim', url: '/valheim' },
 			{ text: 'WoW', url: '/wow' },
 			{ text: 'Warframe', url: '/warframe' },
 			{ text: 'Free Games', url: '/freegames', divider: true },
