@@ -96,8 +96,11 @@ export type LegacyTribesListServer = {
     map: string;
     currentPlayers: number;
     maxPlayers: number;
+    /** Names of the players on the server, matched against the buddy list. */
+    players: string[];
     server: {
         game: string;
+        version: string;
         mods: string;
         needpass: boolean;
         dedicated: boolean;
@@ -233,12 +236,22 @@ export type TribesPageData = {
 };
 
 /** A column the server list can be sorted by. */
-export type TribesSortKey = 'name' | 'ping' | 'game' | 'map' | 'currentPlayers' | 'mods';
+export type TribesSortKey =
+    | 'favorite'
+    | 'name'
+    | 'ping'
+    | 'game'
+    | 'map'
+    | 'currentPlayers'
+    | 'version'
+    | 'mods';
 
 /** A server list column header; only sortable columns have a key. */
 export type TribesColumn = {
     label: string;
     key?: TribesSortKey;
+    /** Width in the game's pixels, from its default `$pref::ServerColumnDisplay` values. */
+    width: number;
 };
 
 /** Props for the server detail modal. */

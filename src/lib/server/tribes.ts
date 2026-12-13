@@ -69,6 +69,7 @@ export const TRIBES_LINKS: TribesLink[] = [
         href: 'https://en.wikipedia.org/wiki/Starsiege:_Tribes'
     },
     { label: 'LongShots Downloads', href: 'https://longshots.eu.org/htmly/downloads/starsiege-tribes/' },
+    { label: 'Tribes Archive - Tribes 1', href: 'https://tribesarchive.org/t1/' },
     { label: 'TribesRPG.org', href: 'https://www.tribesrpg.org/' },
     { label: "AmishRabbit's Tribes Files", href: 'http://amishrabbit.com/tribes/' },
     { label: 'Tribes Content Preservation - GitHub', href: 'https://github.com/shaykbake/Tribes' },
@@ -607,8 +608,10 @@ export function toLegacyMaster(status: TribesStatus): LegacyTribesMasterResponse
             map: s.mission,
             currentPlayers: s.numPlayers,
             maxPlayers: s.maxPlayers,
+            players: s.players.map((p) => p.name),
             server: {
-                game: s.game,
+                game: s.serverType,
+                version: s.version,
                 mods: s.mod,
                 needpass: s.password,
                 dedicated: s.dedicated
@@ -748,7 +751,7 @@ export function toLegacyDetail(s: TribesServer): LegacyTribesServerDetail {
             description: ` ${s.info}`
         },
         game: {
-            game: s.game,
+            game: s.serverType,
             version: s.version,
             mods: s.mod,
             dedicated: s.dedicated,

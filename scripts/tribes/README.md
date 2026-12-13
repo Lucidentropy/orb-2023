@@ -114,3 +114,39 @@ Check this list against a new map rather than assuming it's covered.
 - The game only sends what is near the recorder, so figure counts follow where they were: 1 to 16 on the Malks vs MX3 Broadside match. No team match is on the site yet: the figures' tracks are too patchy for the camera to follow smoothly.
 
 Only base-mod recordings are supported. Base scripts are in `src/lib/data/tribes/mods/base/scripts.vol`.
+
+## Server browser icons
+
+The `/tribes` server browser uses the Join Game screen's own bitmaps: ping dots, lock, dedicated, favorite and timeout icons, sort arrows and the drop-down arrow. They are 8-bit PBMPs that use `Shell.ppl`, and palette index 0 is transparent. The game has no buddy icon file, so `static/images/tribes/browser/i-buddy.svg` was drawn to match.
+
+```
+node scripts/tribes/vol.mjs T:/trorbs/base/Shell.vol "^(I_.*|CH_Sort.*|POP_Arrow.*)\.bmp$|\.ppl$" data/tribes/shell
+node scripts/tribes/vol.mjs T:/trorbs/base/ShellCommon.vol "^I_Favorite\.bmp$" data/tribes/shell
+node scripts/tribes/export-browser-icons.mjs data/tribes/shell static/images/tribes/browser
+```
+
+The column widths come from the game's default `$pref::ServerColumnDisplay` values, and the buddy list follows `updateBuddyList()` and `JGBuddyCombo::select()` in the base scripts.
+
+## Orb armors
+
+The light and heavy clan skins are `orb.larmor.bmp` and `orb.harmor.bmp` in `base/skins/OrbSkins.vol`. They use palette 1136 from `lush.day.ppl`, like the stock team skins. The exporter writes each armor's full-detail mesh, node tree and `run` sequence to one model file, and every texture as a 256×256 layer of one sheet:
+
+```
+node scripts/tribes/vol.mjs T:/trorbs/base/skins/OrbSkins.vol "." data/tribes/orbskins
+node scripts/tribes/export-orb-armor.mjs data/tribes/orbskins static/data/tribes/orb-armors.json static/images/tribes/orb-armors.png
+```
+
+- Gear goes in an armor's `gear` list: a shape, the armor node it rides on, an optional sequence posed at its end, then a turn, scale and offset in that node's space. The hand node points +y along the barrel, and each armor faces +y with its right side on +x.
+- The light carries a `disc` launcher and a `jetpack` (the energy pack's shape) on its back. The heavy carries a `shieldpack` on its back, and at the gun hand two `sniper` rifles (the Annihilation railgun's shape) as rails at five and seven o'clock with an energy pack lying between them, its coils running into the rails, and a second pair of coils just behind.
+- Armors have no firing animation; the game only animates the weapon. Each armor fires at random, on its own timer: the renderer turns its shoulder (`fire.shoulder`, `rhumerus`) until the gun points straight ahead and level, holds it, fires, and lowers it. The heavy fires Annihilation's railgun round, its trail (trail type 1, the `rtrail1`–`rtrail6` frames exported as `trail`) running from the muzzle along the gun, with a green sparkle at the front of the energy pack and the railgun's red weapon-fire light. The light fires the stock `DiscShell`: the `discb` shape (exported as `disc`, its glow surfaces drawn as added light), flying at the round's speed with a blue-tinted trail and its blue light.
+- Other events, picked at random with shooting: the light jet-jumps (blending in its `jet` and `fall` moves, with the `lflame` jet flame exported as `flame` under its pack), fires a disc near the top and jets again to land. The heavy dodges a `FlierRocket` (the `rocket` shape, with its own flare and trail) by strafing right (its `side left` move played backwards) and back.
+- Now and then, on its own timer, a scout (`flyer`, exported as `scout`) flies up from behind the team and banks off to their right. A light armor in the Orb skin rides it, baked in at the `dummy pilot128` node in its held `flyer root` pose.
+- The light can also take a laser rifle shot to the head: a `laserpulse` beam (`sniperLaser`) from far off ahead, then its `die head` move while the ground carries the body back out of view, and it respawns running a few seconds later.
+- Or a mortar round (`mortar`) lying ahead comes towards the light with the ground, smoking (`mortartrail`, frames `mtrl00`–`mtrl06`), and goes off just after it passes behind the light: the explosion plays the `em00`–`em14` frames (`mortarExp`), the light dies with `die blown back` and respawns like the head shot, and the heavy flinches (a touch of `die back`) while its shield flares towards the blast (`shield`, frames `shield00`–`shield11`) and keeps running.
+- The heavy can also take a bullet to the head: a chaingun ricochet spark (`chainspk`, frames `chn00`–`chn10`, from `bulletExp0`) plays on its head and its shield flares towards the shot just after.
+- The texture sheet holds the layers in rows of eight, to stay inside browsers' image size limits.
+- On another timer the heavy transport (`hover_apc`, exported as `transport`) passes slowly in a straight line beside the team, on whichever side keeps it in the camera's view. A light armor in the Orb skin pilots it (`apc pilot` at `dummy pilot128`). The four `dummy passenger` seats are exported as `seats`, and `passengers` holds medium armors (chaingun, plasma or disc) and heavies (mortar, grenade launcher or chaingun) in the Blood Eagle and Diamond Sword skins (`apc root`), the gun on the highest-detail `dummy hand` node. Each pass fills every seat with a random one, facing a random way and slowly looking around. The muzzle and sparkle points (`fire`) are measured from the gear when exporting.
+- Each armor's `stride` is how fast its planted foot passes back in the run, measured when exporting. The floor grid scrolls at the average and each armor's run plays at the rate that matches it, so neither's feet slide.
+- A shape's numbered bitmaps (`PULSE00.BMP` to `PULSE08.BMP`) are frames of one animated texture. The exporter lists each set's layers in `cycles`, and the renderer steps through them.
+- Each move's node 0 carries its ground travel (`run` moves 4.7 m a cycle), so `src/routes/tribes/orbArmor.ts` leaves node 0 at rest to run in place.
+- The renderer poses the nodes on the CPU, since there are too many for vertex shader uniforms, and draws faces with clockwise winding.

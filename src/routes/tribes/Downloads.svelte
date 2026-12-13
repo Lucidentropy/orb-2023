@@ -27,6 +27,7 @@
 		TRIBES_SOURCES
 	} from '$lib/data/tribes/downloads';
 	import type { TribesCatalog, TribesDownloadLink } from '$lib/types/tribes';
+	import { showOrbArmors } from './orbArmor';
 
 	const PAGE_SIZE = 15;
 
@@ -73,6 +74,27 @@
 	let group = $state('');
 	let source = $state('');
 	let page = $state(1);
+	let armorCanvas: HTMLCanvasElement | undefined = $state();
+
+	onMount(() => {
+		let stop: (() => void) | undefined;
+		let gone = false;
+		// On wide screens the download boxes cover the canvas's left side.
+		const wide = matchMedia('(min-width: 1024px)');
+		if (armorCanvas)
+			showOrbArmors(
+				armorCanvas,
+				'/data/tribes/orb-armors.json',
+				'/images/tribes/orb-armors.png',
+				() => (wide.matches ? 0.25 : 0)
+			)
+				.then((s) => (gone ? s() : (stop = s)))
+				.catch(() => {});
+		return () => {
+			gone = true;
+			stop?.();
+		};
+	});
 
 	onMount(async () => {
 		try {
@@ -169,14 +191,19 @@
 	}
 </script>
 
-{#snippet mirrors(links: TribesDownloadLink[])}
+{#snippet mirrors(links: TribesDownloadLink[], plain = false)}
 	<div class="flex flex-wrap gap-2">
 		{#each links as [key, href, label] (href)}
 			<a
 				{href}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="btn-link inline-flex items-center gap-2 rounded border border-border-faint bg-bg-deep/60 px-3 py-1.5 text-sm no-underline hover:border-border hover:no-underline"
+				class={[
+					'btn-link inline-flex items-center gap-2 text-sm no-underline hover:no-underline',
+					plain
+						? 'py-1.5 pr-3'
+						: 'rounded border border-border-faint bg-bg-deep/60 px-3 py-1.5 hover:border-border'
+				]}
 			>
 				<Icon data={href.startsWith('https://github.com/') ? faGithub : faArrowUpRightFromSquare} />
 				{TRIBES_SOURCES[key].name}{label ? ` (${label})` : ''}
@@ -190,9 +217,17 @@
 	type: string,
 	size: string,
 	notes: string,
-	links: TribesDownloadLink[]
+	links: TribesDownloadLink[],
+	open = false
 )}
-	<div class="flex gap-3 rounded border border-border-faint/60 bg-bg-deep/30 p-3">
+	<div
+		class={[
+			'flex gap-3',
+			open
+				? 'border-t border-border-faint py-4 last:border-b'
+				: 'rounded border border-border-faint/60 bg-bg-deep/30 p-3'
+		]}
+	>
 		<div class="flex w-20 shrink-0 flex-col items-center gap-1.5 pt-1 text-center">
 			<span class="text-(--tribes-gold)" title={type || 'File'}>
 				<Icon data={typeIcon(type)} scale={1.5} />
@@ -211,7 +246,7 @@
 			{#if notes}
 				<div class="text-sm leading-relaxed text-orb-highlight/60">{notes}</div>
 			{/if}
-			<div class="mt-auto pt-1">{@render mirrors(links)}</div>
+			<div class="mt-auto pt-1">{@render mirrors(links, open)}</div>
 		</div>
 	</div>
 {/snippet}
@@ -219,23 +254,34 @@
 <section class="tribes-brackets space-y-4">
 	<h2>Download the Game</h2>
 
-	<div
-		class="relative overflow-hidden rounded border border-border-faint/60 bg-bg-deep/40 shadow-panel"
-	>
-		<div class="relative z-10 flex flex-col gap-3 p-3 lg:w-1/2">
-			<p class="mb-0 text-sm leading-relaxed text-orb-highlight/60">
+	<div class="relative">
+		<div class="relative z-10 flex flex-col lg:w-1/2">
+			<p class="mb-4 text-sm leading-relaxed text-orb-highlight/60">
 				These are old community uploads that we have not tested or virus checked. Scan anything you
 				download, especially installers.
 			</p>
-			{#each featured.items as item (item.name)}
-				{@render card(item.name, item.type ?? '', item.size, item.note, item.links)}
-			{/each}
+			<div>
+				{#each featured.items as item (item.name)}
+					{@render card(item.name, item.type ?? '', item.size, item.note, item.links, true)}
+				{/each}
+			</div>
 		</div>
-		<img
-			src="/images/tribes/titanshot6.jpg"
-			alt="Clan Orb Heavy Skin for Tribes"
-			class="aspect-[4/3] w-full object-cover lg:absolute lg:inset-y-0 lg:right-0 lg:aspect-auto lg:h-full lg:w-[55%] lg:[mask-image:linear-gradient(to_right,transparent,black_30%)]"
-		/>
+		<div
+			class="armor-glow pointer-events-none aspect-[4/3] w-full lg:absolute lg:-inset-x-6 lg:-top-16 lg:-bottom-10 lg:aspect-auto lg:w-auto"
+		>
+			<canvas
+				bind:this={armorCanvas}
+				class="pointer-events-auto block h-full w-full cursor-grab touch-pan-y active:cursor-grabbing"
+				role="img"
+				aria-label="Orb's light and heavy armors running together in the clan skin"
+			></canvas>
+		</div>
+		<a
+			href="/downloads/tribes/orbskins.vol"
+			download
+			class="absolute right-0 bottom-0 z-10 text-xs text-orb-subtle hover:text-orb-highlight"
+			>orbskins.vol</a
+		>
 	</div>
 
 	{#each otherDownloads as section (section.title)}
@@ -423,3 +469,15 @@
 		</p>
 	</div>
 </section>
+
+<style>
+	.armor-glow {
+		mask-image: linear-gradient(to bottom, black 70%, transparent);
+		background: radial-gradient(
+			ellipse 30% 50% at 75% 52%,
+			color-mix(in srgb, var(--orb-highlight) 40%, transparent),
+			color-mix(in srgb, var(--orb-highlight) 14%, transparent) 55%,
+			transparent 100%
+		);
+	}
+</style>

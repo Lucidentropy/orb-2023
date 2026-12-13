@@ -35,6 +35,14 @@ Casual, friendly, a bit of humor. Ethos: be a nice person, no politics, all skil
 - Headings and subtitles should say plainly what's there, such as "Free games currently being given away on Steam, Epic and GOG".
 - When unsure, leave the subtitle out rather than inventing a hook.
 
+## Authentic game recreations
+
+Some components are finished, faithful recreations of a game's own UI: the Tribes server browser and server modal (`src/routes/tribes/ServerBrowser.svelte`, `ServerModal.svelte`) and any others like them. They are complete and must stay exactly as the game shows them.
+
+- Never change their layout, columns, labels, wording, order, styling or the values shown in each field, including as part of a refactor, cleanup, audit, restyle or shared-component migration.
+- This covers the data feeding them too: a backend or API change must keep every field showing what the game shows (the Type column is the mission type such as CTF, not the game name).
+- Fix a real bug in one only when asked, and keep the result identical to the game. If a change elsewhere would alter what one displays, stop and ask first.
+
 ## How to work
 
 - **Keep diffs small.** Do what was asked. Ask before adding a dependency, refactoring nearby code or adding extra features. The one standing exception is older Svelte syntax (below).

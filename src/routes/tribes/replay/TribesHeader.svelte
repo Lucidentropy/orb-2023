@@ -912,6 +912,7 @@
 				</div>
 			</div>
 		{:else}
+			<span class="map-name">{map.name}</span>
 			<button
 				class="btn-ghost expand-text"
 				aria-expanded="false"
@@ -924,7 +925,7 @@
 	<TribesMusic
 		bind:this={music}
 		first={map.cdTrack ? map.cdTrack - 2 : 0}
-		volume={muted ? 0 : VOLUMES[volume]}
+		volume={muted && expanded ? 0 : VOLUMES[volume]}
 	/>
 </header>
 
@@ -979,6 +980,27 @@
 	.tribes-header:hover .expand-text,
 	.expand-text:focus-visible {
 		color: white;
+	}
+
+	.map-name {
+		position: absolute;
+		right: 2.75rem;
+		bottom: 0.75rem;
+		color: white;
+		opacity: 0.55;
+		mix-blend-mode: difference;
+		font-size: 0.875rem;
+		pointer-events: none;
+	}
+
+	@media (max-width: 639px) {
+		.expand-text {
+			display: none;
+		}
+
+		.map-name {
+			right: 0.75rem;
+		}
 	}
 
 	/* The replay bar copies the game's HUD panels: dark fill, green rails with corner ticks. */
