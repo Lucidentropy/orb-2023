@@ -1,4 +1,4 @@
-export type ValheimScreenshot = {
+export type GameScreenshot = {
 	steam_file_id: string;
 	preview_url: string;
 	image_url: string | null;

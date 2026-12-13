@@ -14,6 +14,7 @@
 	import { history, user } from 'svelte-awesome/icons';
 	import Modal from '$lib/components/Modal.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import Pagination from '$lib/components/Pagination.svelte';
 	import { HEADER_EFFECTS } from '$lib/data/pageHeader/effects';
 	import type { HeaderEffectName, PageHeaderEffect } from '$lib/types/pageHeader';
 	import { page as appPage } from '$app/state';
@@ -198,17 +199,6 @@
 		{ id: 'top', label: 'Top' }
 	];
 
-	const pageNumbers = $derived.by(() => {
-		const set = new Set([1, totalPages, page - 1, page, page + 1]);
-		const nums = [...set].filter((n) => n >= 1 && n <= totalPages).sort((a, b) => a - b);
-		const out: (number | '...')[] = [];
-		nums.forEach((n, i) => {
-			if (i && n - nums[i - 1] > 1) out.push('...');
-			out.push(n);
-		});
-		return out;
-	});
-
 	const toastVariant: Record<ToastType, string> = {
 		success: 'toast-success',
 		error: 'toast-error',
@@ -248,12 +238,8 @@
   <button class="btn-filter" aria-pressed={filter === 'all'}>All</button>
   <button class="btn-filter" aria-pressed={filter === 'online'}>Online</button>
 </div>`,
-		pagination: `<nav class="pager" aria-label="Pages">
-  <button class="pager-btn" disabled={page === 1}>←</button>
-  <button class="pager-btn" aria-current="page">3</button>
-  <span class="pager-gap">…</span>
-  <a class="pager-btn" href="?page=9">9</a>
-</nav>`,
+		pagination: `<Pagination bind:page {totalPages} />
+<Pagination page={current} {totalPages} href={(p) => \`?page=\${p}\`} />`,
 		checks: `<label class="check">
   <input type="checkbox" class="check-input" bind:checked={showDlc} />
   Include DLC
@@ -683,18 +669,8 @@
 	<div class="section-row">
 		<section id="pagination">
 			<p class="section-label">Pagination</p>
-			<p class="body-secondary">Works on buttons or links. Mark the current page with <code>aria-current="page"</code>.</p>
-			<nav class="pager" aria-label="Example pages">
-				<button class="pager-btn" disabled={page === 1} onclick={() => page--} aria-label="Previous page">←</button>
-				{#each pageNumbers as p, i (i)}
-					{#if p === '...'}
-						<span class="pager-gap">…</span>
-					{:else}
-						<button class="pager-btn" aria-current={p === page ? 'page' : undefined} onclick={() => (page = p)}>{p}</button>
-					{/if}
-				{/each}
-				<button class="pager-btn" disabled={page === totalPages} onclick={() => page++} aria-label="Next page">→</button>
-			</nav>
+			<p class="body-secondary">Use <code>Pagination</code> (<code>$lib/components/Pagination.svelte</code>) rather than building the pager by hand. Bind <code>page</code> for client-side paging, or pass <code>href</code> to render links. It hides itself when there is only one page.</p>
+			<Pagination bind:page {totalPages} label="Example pages" />
 			{@render snippet(code.pagination)}
 		</section>
 

@@ -47,8 +47,12 @@
 		'/images/gta/GTASADE-Hero.jpg'
 	];
 
+	const GTA_V_ICON =
+		'https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/271590/1e72f87eb927fa1485e68aefaff23c7fd7178251.jpg';
+
 	const navCards: NavCard[] = [
 		{ href: '/gta',          label: 'Crew',              available: true },
+		{ href: '/gta/screenshots', label: 'Screenshots',     available: true },
 		{ href: '/gta/vehicles', label: 'Vehicle Collection', available: true },
 		{ href: '/gta/guides',   label: 'Reference Guides',   available: true },
 	];
@@ -56,7 +60,7 @@
 	let currentIndex = $state(0);
 	let tx = $state('0%');
 	let ty = $state('0%');
-	let { data, children } = $props();
+	let { children } = $props();
 
 	function nextSlide() {
 		let next: number;
@@ -107,7 +111,8 @@
 		{#each navCards as card (card.href)}
 			{#if card.available}
 				<a href={card.href} class="gta-tab inline-flex items-center gap-2" aria-current={page.url.pathname === card.href ? 'page' : undefined}>
-					{#if data.gtaVLogo}<span class="gta-v-mark" style="background-image: url('{data.gtaVLogo}');" role="img" aria-label="GTA V"></span>{/if}
+					<img class="gta-v-mark" src={GTA_V_ICON} alt="" width="32" height="32" />
+
 					{card.label}
 				</a>
 			{:else}
@@ -213,13 +218,11 @@
 		color: var(--gta-orange);
 		border-bottom-color: var(--gta-pink);
 	}
-	/* Crops the green V out of the full Grand Theft Auto V logo (640x360). */
+	/* Screen blending drops the black background baked into Steam's app icon. */
 	.gta-v-mark {
-		width: 1.75rem;
-		aspect-ratio: 150 / 134;
-		background-repeat: no-repeat;
-		background-size: 426.7% auto;
-		background-position: 73.9% 86.7%;
+		width: 1.5rem;
+		height: 1.5rem;
+		mix-blend-mode: screen;
 		flex-shrink: 0;
 	}
 	.gta-tab--soon {

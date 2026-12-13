@@ -15,40 +15,14 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
-	import Modal from '$lib/components/Modal.svelte';
+	import Lightbox from '$lib/components/Lightbox.svelte';
 	import ValheimScene from './ValheimScene.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
-
 	let active = $state<number | null>(null);
-	const shot = $derived(active === null ? null : data.screenshots[active]);
-
-	function step(by: number) {
-		if (active === null) return;
-		const n = data.screenshots.length;
-		active = (active + by + n) % n;
-	}
-
-	function onKeydown(e: KeyboardEvent) {
-		if (active === null) return;
-		if (e.key === 'ArrowLeft') step(-1);
-		if (e.key === 'ArrowRight') step(1);
-	}
-
-	function shotDate(iso: string | null) {
-		return iso
-			? new Date(iso).toLocaleDateString('en-US', {
-					year: 'numeric',
-					month: 'short',
-					day: 'numeric'
-				})
-			: '';
-	}
 </script>
-
-<svelte:window onkeydown={onKeydown} />
 
 <ValheimScene />
 
@@ -83,35 +57,13 @@
 		{/if}
 	</section>
 
-	<Modal
-		open={shot !== null}
-		onclose={() => (active = null)}
-		class="vh-lightbox max-w-6xl"
-		closeButton={false}
-	>
-		{#if shot && active !== null}
-			<div class="lightbox-bar">
-				<span class="truncate"
-					>{shot.title || `${shot.steam_name ?? ''} · ${shotDate(shot.file_created_at)}`}</span
-				>
-				<button type="button" class="vh-button vh-button-sm" onclick={() => (active = null)}
-					>Close</button
-				>
-			</div>
-			<img
-				class="lightbox-image"
-				src={shot.image_url ?? shot.preview_url}
-				alt={shot.title || 'Valheim screenshot'}
-			/>
-			<div class="lightbox-bar">
-				<button type="button" class="vh-button vh-button-sm" onclick={() => step(-1)}>Prev</button>
-				<span class="lightbox-count">
-					{active + 1} / {data.screenshots.length}
-				</span>
-				<button type="button" class="vh-button vh-button-sm" onclick={() => step(1)}>Next</button>
-			</div>
-		{/if}
-	</Modal>
+	<Lightbox
+		shots={data.screenshots}
+		bind:index={active}
+		alt="Valheim screenshot"
+		class="vh-lightbox"
+		buttonClass="vh-button vh-button-sm"
+	/>
 
 	<footer class="credit">
 		The background scene uses models and textures from Valheim, which are the property of Iron Gate
@@ -190,7 +142,7 @@
 		right: 0;
 	}
 
-	.vh-button {
+	:global(.vh-button) {
 		display: inline-flex;
 		min-width: 9rem;
 		align-items: center;
@@ -205,13 +157,13 @@
 		text-shadow: 0 1px 2px #000;
 	}
 
-	.vh-button:hover,
-	.vh-button:focus-visible {
+	:global(.vh-button:hover),
+	:global(.vh-button:focus-visible) {
 		border-image-source: url('/images/valheim/ui/button_highlight.png');
 		color: #ffd58f;
 	}
 
-	.vh-button:active {
+	:global(.vh-button:active) {
 		border-image-source: url('/images/valheim/ui/button_pressed.png');
 	}
 
@@ -278,48 +230,24 @@
 		transform: scale(1.05);
 	}
 
-	.vh-button-sm {
+	:global(.vh-lightbox .vh-button-sm) {
 		min-width: 5.5rem;
 		padding: 0.25rem 0.75rem;
 		font-size: 0.875rem;
-	}
-
-	button.vh-button {
 		background: none;
 		box-shadow: none;
 	}
 
 	:global(.vh-lightbox) {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-		padding: 0.75rem;
 		border: 12px solid transparent;
 		border-image: url('/images/valheim/ui/panel_interior_bkg_128.png') 14 fill round;
 		background: rgb(16 12 8 / 0.92);
-		font-family: var(--vh-sans);
+		font-family: var(--vh-serif);
 		color: #e9dcc0;
 	}
 
-	.lightbox-bar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		font-family: var(--vh-serif);
-	}
-
-	.lightbox-image {
-		width: 100%;
-		max-height: 72vh;
-		object-fit: contain;
-		background: #000;
-	}
-
-	.lightbox-count {
-		font-size: 0.875rem;
+	:global(.vh-lightbox .lightbox-count) {
 		color: #cdbb98;
-		text-align: center;
 	}
 
 	.credit {
