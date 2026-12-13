@@ -16,7 +16,7 @@ from UnityPy.helpers.MeshHelper import MeshHandler
 
 BUNDLES = 'valheim_Data/StreamingAssets/SoftRef/Bundles'
 BUNDLE = 'c4210710'
-LAYER = 256
+LAYER = 512
 
 PREFABS = [
     'FirTree',
@@ -56,8 +56,6 @@ EXTRA = {
     'forestDark': ('terrain_d', (2, 1)),
     'moss': ('terrain_d', (0, 3)),
     'dirt': ('terrain_d', (3, 3)),
-    'flipbook': ('flameball_flipbook', None),
-    'spark': ('spark 1', None),
 }
 
 UI_BUNDLES = ['9fe0899c', 'b8689a71', 'c4210710', '8d5dbad8']
@@ -152,6 +150,8 @@ class Exporter:
         self.env = env
         self.textures = []
         self.texture_index = {}
+        self.filters = {}
+        self.mips = {}
         self.vertices = []
         self.indices = []
         self.models = {}
@@ -166,18 +166,28 @@ class Exporter:
 
     def extras(self):
         for key, (name, cell) in EXTRA.items():
-            image = self.find('Texture2D', name).read().image.convert('RGBA')
+            texture = self.find('Texture2D', name).read()
+            image = texture.image.convert('RGBA')
             if cell:
                 w, h = image.width // 4, image.height // 4
                 image = image.crop((cell[0] * w, cell[1] * h, cell[0] * w + w, cell[1] * h + h))
             self.extra[key] = len(self.textures)
-            self.textures.append(image.resize((LAYER, LAYER), Image.LANCZOS))
+            point = texture.m_TextureSettings.m_FilterMode == 0
+            self.filters[len(self.textures)] = texture.m_TextureSettings.m_FilterMode
+            self.textures.append(image.resize((LAYER, LAYER), Image.NEAREST if point else Image.LANCZOS))
 
     def layer(self, ptr):
         key = (ptr.file_id, ptr.path_id)
         if key not in self.texture_index:
-            image = ptr.read().image.convert('RGBA').resize((LAYER, LAYER), Image.LANCZOS)
+            texture = ptr.read()
+            image = texture.image.convert('RGBA')
+            # Point-filtered textures (most of Valheim's) keep exact texels when enlarged.
+            point = texture.m_TextureSettings.m_FilterMode == 0
+            grow = image.width < LAYER or image.height < LAYER
+            image = image.resize((LAYER, LAYER), Image.NEAREST if point and grow else Image.LANCZOS)
             self.texture_index[key] = len(self.textures)
+            self.filters[len(self.textures)] = texture.m_TextureSettings.m_FilterMode
+            self.mips[len(self.textures)] = texture.m_MipCount
             self.textures.append(image)
         return self.texture_index[key]
 
@@ -207,6 +217,17 @@ class Exporter:
             out['emissionColor'] = [round(e.r, 3), round(e.g, 3), round(e.b, 3)]
         if '_MossTex' in tex:
             out['moss'] = self.layer(tex['_MossTex'])
+            floats = dict(props.m_Floats)
+            mc = colors.get('_MossColor')
+            out['mossParams'] = {
+                'material': material.m_Name,
+                'scale': round(dict(props.m_TexEnvs)['_MossTex'].m_Scale.x, 3),
+                'blend': round(floats.get('_MossBlend', 0), 3),
+                'transition': round(floats.get('_MossTransition', 0), 3),
+                'alpha': round(floats.get('_MossAlpha', 0), 3),
+                'normal': round(floats.get('_MossNormal', 0), 3),
+                'color': [round(mc.r, 3), round(mc.g, 3), round(mc.b, 3)] if mc else [1, 1, 1],
+            }
         if 'fogplane' in material.m_Name:
             tint = colors.get('_TintColor') or c
             out['blend'] = 'fog'

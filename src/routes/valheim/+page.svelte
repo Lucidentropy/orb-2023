@@ -21,7 +21,6 @@
 
 	let { data }: { data: PageData } = $props();
 
-	const galleryHref = $derived(data.gallerySlug ? `/gallery/${data.gallerySlug}` : '/gallery');
 
 	let active = $state<number | null>(null);
 	const shot = $derived(active === null ? null : data.screenshots[active]);
@@ -63,41 +62,22 @@
 				height="762"
 			/>
 		</h1>
-		<nav class="menu" aria-label="Valheim links">
-			<a
-				href="https://store.steampowered.com/app/{data.appId}/Valheim/"
-				target="_blank"
-				rel="noopener noreferrer">Steam store</a
-			>
-			<a href="https://www.valheimgame.com/" target="_blank" rel="noopener noreferrer"
-				>Official site</a
-			>
-			<a href="https://valheim.fandom.com/" target="_blank" rel="noopener noreferrer">Wiki</a>
-		</nav>
-		<p class="lede">Orb has beaten every boss in Valheim, all the way through the Deep North.</p>
-		{#await data.players then players}
-			{#if players}
-				<p class="players">{players.toLocaleString('en-US')} playing on Steam right now</p>
-			{/if}
-		{/await}
 	</header>
 
 	<section class="vh-panel">
-		<h2>Screenshots</h2>
+		<h2 class="divided">
+			Orb has defeated the last boss of the Deep North, but here are some images from our voyages
+		</h2>
 		{#if data.screenshots.length}
-			<p class="note">Taken by Orb members on Steam.</p>
 			<ul class="shots">
 				{#each data.screenshots as item, i (item.steam_file_id)}
 					<li>
 						<button type="button" class="shot" onclick={() => (active = i)}>
 							<img src={item.preview_url} alt={item.title || 'Valheim screenshot'} loading="lazy" />
 						</button>
-						<span class="shot-meta">{item.steam_name ?? ''} · {shotDate(item.file_created_at)}</span
-						>
 					</li>
 				{/each}
 			</ul>
-			<a class="vh-button" href={galleryHref}>All {data.shotCount} in the gallery</a>
 		{:else}
 			<p class="note">No Valheim screenshots from members yet.</p>
 		{/if}
@@ -161,7 +141,7 @@
 
 	.hero {
 		display: flex;
-		min-height: calc(100vh - 9rem);
+		min-height: calc(100vh - 20rem);
 		flex-direction: column;
 		align-items: center;
 		justify-content: flex-start;
@@ -184,43 +164,30 @@
 		filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.6));
 	}
 
-	.menu {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.35rem;
-		margin-top: auto;
+	/* The braid graphic only points one way, so the left half is a mirrored copy. */
+	.divided {
+		position: relative;
 		padding-top: 1.1rem;
-		width: min(460px, 90vw);
-		background:
-			url('/images/valheim/ui/BraidLineHorisontalMediumHalfR.png') right top / 50% 0.6rem no-repeat,
-			url('/images/valheim/ui/BraidLineHorisontalMediumHalfR.png') left top / 50% 0.6rem no-repeat;
 	}
 
-	.menu a {
-		font-family: var(--vh-menu);
-		font-size: 1.75rem;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
-		color: #f1ead8;
-		text-decoration: none;
+	.divided::before,
+	.divided::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		width: 50%;
+		height: 0.6rem;
+		background: url('/images/valheim/ui/BraidLineHorisontalMediumHalfR.png') left top / 100% 100%
+			no-repeat;
 	}
 
-	.menu a:hover,
-	.menu a:focus-visible {
-		color: #ffb347;
+	.divided::before {
+		left: 0;
+		transform: scaleX(-1);
 	}
 
-	.lede {
-		max-width: 34rem;
-		font-family: var(--vh-serif);
-		font-size: 1.125rem;
-		line-height: 1.6;
-	}
-
-	.players {
-		font-size: 0.875rem;
-		color: #d8c7a4;
+	.divided::after {
+		right: 0;
 	}
 
 	.vh-button {
@@ -250,6 +217,7 @@
 
 	.vh-panel {
 		margin-bottom: 1.5rem;
+		text-align: center;
 		padding: 1.5rem;
 		border: 12px solid transparent;
 		border-image: url('/images/valheim/ui/panel_interior_bkg_128.png') 14 fill round;
@@ -258,11 +226,16 @@
 	}
 
 	.vh-panel h2 {
-		margin: 0 0 0.25rem;
-		padding-bottom: 0.6rem;
-		background: url('/images/valheim/ui/BraidLineHorisontalMediumHalfR.png') left bottom no-repeat;
-		font-family: var(--vh-serif);
-		font-size: 1.5rem;
+		width: min(560px, 100%);
+		padding-inline: 0;
+		padding-bottom: 0;
+		background: none;
+		margin: 0 auto 0.5rem;
+		font-family: var(--vh-menu);
+		font-size: 1.75rem;
+		line-height: 1.3;
+		letter-spacing: 0.02em;
+		text-transform: uppercase;
 		color: #f6e7c6;
 	}
 
@@ -303,13 +276,6 @@
 	.shot:hover img,
 	.shot:focus-visible img {
 		transform: scale(1.05);
-	}
-
-	.shot-meta {
-		display: block;
-		margin-top: 0.3rem;
-		font-size: 0.75rem;
-		color: #bfae8c;
 	}
 
 	.vh-button-sm {

@@ -1,3 +1,12 @@
+import { PARTICLE_FS, PARTICLE_VS, particleSettings, type ParticleSystemMeta } from './particles';
+import {
+	GRADING_GLSL,
+	bloomPrefilter,
+	gradingUniforms,
+	type BloomMeta,
+	type GradingMeta
+} from './grading';
+
 type Part = {
 	index: number;
 	indices: number;
@@ -6,6 +15,7 @@ type Part = {
 	emission?: number;
 	emissionColor?: number[];
 	moss?: number;
+	mossParams?: { scale: number; transition: number };
 	blend?: 'fog' | 'sky';
 };
 type Light = {
@@ -14,32 +24,51 @@ type Light = {
 	intensity: number;
 	range: number;
 	angle: number;
+	innerAngle?: number;
 	position: number[];
 	direction: number[];
+	shadow?: { strength: number; bias: number; normalBias: number };
 };
 type MenuMeta = {
 	layer: number;
 	layers: number;
-	extra: Record<'forest' | 'forestDark' | 'moss' | 'dirt' | 'flipbook' | 'spark', number>;
+	columns: number;
+	filters: number[];
+	mipmapped: boolean[];
+	extra: Record<'forest' | 'forestDark' | 'moss' | 'dirt', number>;
 	terrain: string[];
 	models: Record<string, Part[]>;
 	instances: Record<string, number[][]>;
 	lights: Light[];
-	glows: { kind: 'eye' | 'chest'; position: number[]; right: number[] }[];
-	camera: { matrix: number[]; fov: number };
+	particles: ParticleSystemMeta[];
+	camera: { matrix: number[]; fov: number; near: number; far: number };
+	bloom: BloomMeta;
+	grading: GradingMeta;
+	menuScene: { sunFogColor: number[]; fogColor: number[]; ambient: number[]; fogDensity: number };
+	sunShafts: {
+		position: number[];
+		maxRadius: number;
+		intensity: number;
+		color: number[];
+		threshold: number[];
+		blurRadius: number;
+		iterations: number;
+	};
+	fogPlaneDepthFade: number;
+	skySunDisk: { size: number; exposure: number };
 	settings: {
 		fog: number[];
+		fogEnabled: boolean;
+		fogMode: number;
 		fogDensity: number;
+		fogStart: number;
+		fogEnd: number;
 		ambientSky: number[];
 		ambientEquator: number[];
 		ambientGround: number[];
 	};
 };
 
-const FLAMES = 40;
-const SPARKS = 24;
-const SMOKE = 28;
-const FIRE_SCALE = 0.62;
 const MAX_LIGHTS = 6;
 // The game colours grass from a terrain colour map; this is its Black Forest tone.
 const TINT: Record<string, number[]> = { clutter_grass: [0.42, 0.52, 0.24] };
@@ -61,21 +90,39 @@ uniform int uLightCount;
 uniform vec4 uLightPos[${MAX_LIGHTS}];
 uniform vec4 uLightColor[${MAX_LIGHTS}];
 uniform vec4 uLightDir[${MAX_LIGHTS}];
+uniform float uInnerCone[${MAX_LIGHTS}];
 uniform vec3 uAmbientSky;
 uniform vec3 uAmbientEquator;
 uniform vec3 uAmbientGround;
 uniform vec3 uFog;
-uniform float uFogDensity;
-uniform float uSunShadow;
+uniform vec3 uSunFog;
 uniform vec3 uSunDir;
+uniform float uFlatLight;
+uniform float uFogDensity;
+uniform int uFogMode;
+uniform vec2 uFogRange;
+uniform highp sampler2DShadow uSunDepth;
+uniform mat4 uSunViewProj;
+uniform vec3 uShadowSettings;
 vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
+float sunVisibility(vec3 n, vec3 world) {
+	vec3 uv = (uSunViewProj * vec4(world + n * uShadowSettings.y, 1.0)).xyz * 0.5 + 0.5;
+	if (any(lessThan(uv, vec3(0.0))) || any(greaterThan(uv, vec3(1.0)))) return 1.0;
+	float visibility = 0.0;
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			visibility += texture(uSunDepth, vec3(uv.xy + vec2(x, y) * uShadowSettings.z, uv.z));
+		}
+	}
+	return mix(1.0, visibility / 9.0, uShadowSettings.x);
+}
 vec3 lights(vec3 n, vec3 world) {
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < ${MAX_LIGHTS}; i++) {
 		if (i >= uLightCount) break;
 		vec3 color = toLinear(uLightColor[i].rgb) * uLightColor[i].a;
 		if (uLightPos[i].w < 0.0) {
-			sum += color * max(dot(n, -uLightDir[i].xyz), 0.0) * uSunShadow;
+			sum += color * mix(max(dot(n, -uLightDir[i].xyz), 0.0), 1.0, uFlatLight) * sunVisibility(n, world);
 			continue;
 		}
 		vec3 to = uLightPos[i].xyz - world;
@@ -86,51 +133,63 @@ vec3 lights(vec3 n, vec3 world) {
 		atten = atten * atten / (1.0 + 25.0 * r * r);
 		if (uLightDir[i].w > 0.0) {
 			float cosAngle = dot(-l, uLightDir[i].xyz);
-			atten *= smoothstep(uLightDir[i].w, mix(uLightDir[i].w, 1.0, 0.3), cosAngle);
+			float outer = uLightDir[i].w;
+			float inner = uInnerCone[i];
+			atten *= inner > outer ? smoothstep(outer, inner, cosAngle) : step(outer, cosAngle);
 		}
 		if (distance(uLightPos[i].xyz, uFirePos) < 0.01) atten *= uFireGlow;
-		sum += color * atten * (max(dot(n, l), 0.0) * 0.85 + 0.15);
+		sum += color * atten * mix(max(dot(n, l), 0.0) * 0.85 + 0.15, 1.0, uFlatLight);
 	}
 	return sum;
+}
+// Valheim's fog (from its compiled shaders): MenuScene's sun fog colour when looking toward
+// the sun, its fog colour away from it.
+vec3 fogColorAt(vec3 world) {
+	float toSun = clamp(dot(normalize(world - uEye), uSunDir), 0.0, 1.0);
+	return mix(toLinear(uFog), toLinear(uSunFog), toSun);
 }
 vec3 shade(vec3 albedo, vec3 n, vec3 world, vec3 emission) {
 	vec3 ambient = n.y > 0.0
 		? mix(uAmbientEquator, uAmbientSky, n.y)
 		: mix(uAmbientEquator, uAmbientGround, -n.y);
 	vec3 c = toLinear(albedo) * (toLinear(ambient) + lights(n, world)) + emission;
-	float dist = length(world - uEye);
-	float fog = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
-	// Mist pools in low ground, as Valheim's height fog does.
-	float low = exp(-max(world.y - 46.0, 0.0) / 4.0) * smoothstep(4.0, 30.0, dist);
-	fog = max(fog, low * 0.55);
-	float nearFire = exp(-length(world - uFirePos) / 7.0) * uFireGlow;
-	vec3 view = normalize(world - uEye);
-	float toSun = max(dot(view, uSunDir), 0.0);
-	vec3 fogColor = toLinear(uFog) + vec3(0.55, 0.2, 0.06) * nearFire * 0.5
-		+ vec3(1.0, 0.5, 0.2) * (pow(toSun, 6.0) * 0.5 + pow(toSun, 40.0) * 0.8);
-	return mix(c, fogColor, fog);
+	// Unity's built-in fog uses clip-space depth on OpenGL.
+	float depth = max((2.0 * gl_FragCoord.z - 1.0) / gl_FragCoord.w, 0.0);
+	float opticalDepth = depth * uFogDensity;
+	float visibility = 1.0;
+	if (uFogMode == 1) {
+		visibility = clamp((uFogRange.y - depth) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
+	} else if (uFogMode == 2) {
+		visibility = exp(-opticalDepth);
+	} else if (uFogMode == 3) {
+		visibility = exp(-opticalDepth * opticalDepth);
+	}
+	return mix(fogColorAt(world), c, visibility);
 }
-vec4 finish(vec3 c) { return vec4(pow(c / (c + 0.6) * 1.6, vec3(1.0 / 2.2)), 1.0); }
+vec4 finish(vec3 c) { return vec4(c, 1.0); }
 `;
 
 const MODEL_VS = `${COMMON}
-in vec3 aPos;
-in vec3 aNormal;
-in vec2 aUv;
-in mat4 aModel;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec2 aUv;
+layout(location = 3) in mat4 aModel;
 uniform float uSway;
 out vec3 vWorld;
 out vec3 vNormal;
 out vec2 vUv;
 void main() {
 	vec4 world = aModel * vec4(aPos, 1.0);
-	// Wind bends plants away from a steady direction, more toward their tips, with passing gusts.
+	// A steady breeze: plants lean with the wind and rock on a slow wave, more toward their tips.
+	// Each plant has its own phase; grass rocks faster than trees.
 	vec3 base = aModel[3].xyz;
 	float bend = pow(max(aPos.y, 0.0), 1.5) * uSway;
-	float gust = 0.6 + 0.4 * sin(uTime * 0.7 + dot(base.xz, vec2(0.05, 0.03)));
-	float flutter = sin(uTime * 2.1 + base.x * 0.4 + base.z * 0.3 + aPos.y * 0.8);
-	vec2 wind = normalize(vec2(0.8, 0.6));
-	world.xz += wind * bend * gust * (0.6 + 0.4 * flutter);
+	float phase = dot(base.xz, vec2(0.37, 0.23));
+	float speed = uSway > 0.01 ? 1.8 : 0.6;
+	float wave = 0.55 + 0.45 * sin(uTime * speed + phase);
+	// MenuScene.m_windDir (0, 0, 1); x is mirrored, z is unchanged.
+	vec2 wind = vec2(0.0, 1.0);
+	world.xz += wind * bend * wave;
 	vWorld = world.xyz;
 	vNormal = mat3(aModel) * aNormal;
 	vUv = aUv;
@@ -149,8 +208,18 @@ uniform vec3 uEmission;
 uniform vec4 uGround;
 uniform float uFade;
 uniform float uMoss;
+uniform sampler2DArray uMossTex;
+uniform vec2 uMossParams;
 uniform int uMode;
+uniform highp sampler2D uSceneDepth;
+uniform vec2 uClipPlanes;
+uniform float uFogDepthFade;
+uniform float uFogAlpha;
 out vec4 outColor;
+float eyeDepth(float depth) {
+	float near = uClipPlanes.x, far = uClipPlanes.y;
+	return near * far / mix(far, near, depth);
+}
 float noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
@@ -161,7 +230,7 @@ float noise(vec2 p) {
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 void main() {
-	vec4 tex = texture(uTex, vec3(vUv, uLayer));
+	vec4 tex = uLayer < 0.0 ? vec4(1.0) : texture(uTex, vec3(vUv, uLayer));
 	if (uGround.x >= 0.0) {
 		vec2 uv = vWorld.xz / 5.0;
 		vec3 forest = texture(uTex, vec3(uv, uGround.x)).rgb;
@@ -183,24 +252,26 @@ void main() {
 		return;
 	}
 	if (uMode == 1) {
-		// The game scrolls its dust texture across the fog sheets with the wind.
-		vec2 drift = normalize(vec2(0.8, 0.6)) * uTime * 0.25;
-		float m1 = texture(uTex, vec3((vWorld.xz + drift) / 14.0, uLayer)).a;
-		float m2 = texture(uTex, vec3((vWorld.xz - drift * 0.6) / 9.0 + 0.37, uLayer)).a;
-		tex.a = (m1 * 0.6 + m2 * 0.4) * 1.4;
-		float nearFire = exp(-length(vWorld - uFirePos) / 18.0) * uFireGlow;
-		vec3 haze = toLinear(uFog) * 1.3 + vec3(0.7, 0.28, 0.08) * nearFire;
-		float fade = smoothstep(2.0, 10.0, length(vWorld - uEye));
-		outColor = vec4(finish(haze).rgb, tex.a * 0.22 * fade);
+		// Custom/LitParticles on the fog planes: _Color times the dust texture, its alpha from the
+		// texture, faded near the camera (0 to 2 m) and against geometry behind it.
+		vec3 haze = shade(uColor * tex.rgb, n, vWorld, vec3(0.0));
+		float fade = clamp(length(vWorld - uEye) / 2.0, 0.0, 1.0);
+		float background = texelFetch(uSceneDepth, ivec2(gl_FragCoord.xy), 0).r;
+		float separation = eyeDepth(background) - 1.0 / gl_FragCoord.w;
+		float soft = clamp(separation / uFogDepthFade, 0.0, 1.0);
+		outColor = vec4(finish(haze).rgb, tex.a * uFogAlpha * fade * soft);
 		return;
 	}
 	if (uMoss >= 0.0) {
 		// Valheim's rock shader keeps the painted rock on its own UVs and lays world-mapped moss
 		// over upward faces, with a broken edge.
 		vec3 rock = tex.rgb;
-		vec3 moss = texture(uTex, vec3(vWorld.xz / 3.0, uMoss)).rgb * vec3(0.8, 0.95, 0.7);
-		float edge = noise(vWorld.xz * 1.3) * 0.25 + noise(vWorld.xz * 4.0) * 0.1;
-		float cover = smoothstep(0.55, 0.75, n.y + edge - 0.15);
+		// The material's _MossTex tiling (x) sets the moss scale and _MossTransition (y) how far
+		// down the sides it reaches. The moss is sampled smoothly so its pixel art doesn't speckle.
+		vec3 moss = texture(uMossTex, vec3(vWorld.xz * uMossParams.x / 16.0, uMoss)).rgb;
+		float edge = noise(vWorld.xz * 1.3) * 0.12;
+		float lo = 0.95 - uMossParams.y;
+		float cover = smoothstep(lo, lo + 0.15, n.y + edge);
 		tex = vec4(mix(rock, moss, cover), 1.0);
 	}
 	if (tex.a < cut) discard;
@@ -210,167 +281,11 @@ void main() {
 	outColor = finish(shade(tex.rgb * uColor, n, vWorld, emission));
 }`;
 
-const FLAME_VS = `${COMMON}
-in vec2 aCorner;
-in vec4 aSeed;
-out vec2 vUv;
-out float vLife;
-out float vFrame;
-float rnd(float a, float b) { return fract(sin(a * 91.7 + b * 47.3) * 43758.5453); }
-void main() {
-	float life = mix(0.5, 0.75, aSeed.x);
-	float clock = uTime + aSeed.y * life;
-	float cycle = floor(clock / life);
-	float age = clock - cycle * life;
-	float k = age / life;
-	float ang = rnd(aSeed.z, cycle) * 6.2832;
-	float rad = sqrt(rnd(aSeed.w, cycle)) * 0.5 * ${FIRE_SCALE};
-	float speed = mix(1.0, 3.5, rnd(aSeed.z + 3.1, cycle)) * ${FIRE_SCALE};
-	float size = 1.5 * ${FIRE_SCALE} * mix(1.0, 0.277, k);
-	vec3 centre = uFirePos + vec3(cos(ang) * rad, -0.6 + speed * age * 0.55, sin(ang) * rad);
-	vec3 toEye = uEye - centre;
-	vec3 right = normalize(vec3(toEye.z, 0.0, -toEye.x));
-	float spin = rnd(aSeed.w + 7.0, cycle) * 6.2832;
-	vec2 c = vec2(cos(spin) * aCorner.x - sin(spin) * aCorner.y, sin(spin) * aCorner.x + cos(spin) * aCorner.y);
-	vec3 p = centre + right * c.x * size + vec3(0.0, 1.0, 0.0) * c.y * size;
-	vUv = aCorner + 0.5;
-	vLife = k;
-	vFrame = floor(k * 63.99);
-	gl_Position = uViewProj * vec4(p, 1.0);
-}`;
-
-// The game maps the grey flipbook through a fire gradient and fades it to black over its life.
-const FLAME_FS = `${COMMON}
+const SHADOW_FS = `${COMMON}
 in vec2 vUv;
-in float vLife;
-in float vFrame;
 uniform float uLayer;
-out vec4 outColor;
 void main() {
-	vec2 cell = vec2(mod(vFrame, 8.0), floor(vFrame / 8.0));
-	vec2 uv = (cell + clamp(vUv, 0.01, 0.99)) / 8.0;
-	float v = texture(uTex, vec3(uv, uLayer)).r;
-	float fadeIn = smoothstep(0.0, 0.12, vLife);
-	float heat = v * (1.0 - smoothstep(0.35, 1.0, vLife));
-	vec3 ramp = mix(vec3(0.35, 0.03, 0.0), vec3(1.0, 0.36, 0.04), smoothstep(0.05, 0.45, heat));
-	ramp = mix(ramp, vec3(1.0, 0.78, 0.35), smoothstep(0.45, 0.85, heat));
-	outColor = vec4(ramp * v * fadeIn * 1.7, 0.0);
-}`;
-
-// Smoke rising from the fire: soft puffs that grow, drift with the wind and fade.
-const SMOKE_VS = `${COMMON}
-in vec2 aCorner;
-in vec4 aSeed;
-out vec2 vUv;
-out float vLife;
-out float vHeat;
-void main() {
-	float life = mix(5.0, 8.0, aSeed.x);
-	float clock = uTime + aSeed.y * life;
-	float cycle = floor(clock / life);
-	float k = (clock - cycle * life) / life;
-	float r = fract(sin(aSeed.z * 91.7 + cycle * 47.3) * 43758.5);
-	float h = k * 9.0;
-	vec3 centre = uFirePos + vec3(0.0, 0.3 + h, 0.0);
-	centre.xz += normalize(vec2(0.8, 0.6)) * h * h * 0.05 + (r - 0.5) * vec2(0.6, 0.4) * (0.3 + k);
-	float size = mix(0.6, 3.2, k);
-	vec3 toEye = uEye - centre;
-	vec3 right = normalize(vec3(toEye.z, 0.0, -toEye.x));
-	vec3 p = centre + right * aCorner.x * size + vec3(0.0, 1.0, 0.0) * aCorner.y * size;
-	vUv = aCorner * 2.0;
-	vLife = k;
-	vHeat = exp(-h / 3.0);
-	gl_Position = uViewProj * vec4(p, 1.0);
-}`;
-
-const SMOKE_FS = `${COMMON}
-in vec2 vUv;
-in float vLife;
-in float vHeat;
-out vec4 outColor;
-void main() {
-	float d = length(vUv);
-	float a = (1.0 - smoothstep(0.2, 1.0, d)) * smoothstep(0.0, 0.15, vLife) * (1.0 - vLife) * 0.45;
-	vec3 color = mix(vec3(0.16, 0.17, 0.2), vec3(0.9, 0.38, 0.14), vHeat * uFireGlow);
-	outColor = vec4(color, a);
-}`;
-
-const GLOW_POINT_VS = `${COMMON}
-in vec4 aGlow;
-out float vKind;
-void main() {
-	vec4 clip = uViewProj * vec4(aGlow.xyz, 1.0);
-	gl_Position = clip;
-	float blink = step(0.04, fract(uTime * 0.13 + aGlow.x * 0.37));
-	vKind = aGlow.w;
-	gl_PointSize = (aGlow.w > 0.5 ? 2.2 : 0.09) * 900.0 / clip.w * (aGlow.w > 0.5 ? 1.0 : blink);
-	gl_PointSize = aGlow.w > 0.5 ? gl_PointSize : max(gl_PointSize, 1.5 * blink);
-}`;
-
-const GLOW_POINT_FS = `${COMMON}
-in float vKind;
-out vec4 outColor;
-void main() {
-	float d = length(gl_PointCoord - 0.5) * 2.0;
-	float a = exp(-d * d * (vKind > 0.5 ? 3.0 : 5.0));
-	vec3 c = vKind > 0.5 ? vec3(0.5, 0.15, 0.03) * 0.5 : vec3(1.0, 0.45, 0.1) * 1.5;
-	outColor = vec4(c * a, 0.0);
-}`;
-
-const SPARK_VS = `${COMMON}
-in vec4 aSeed;
-out float vLife;
-float rnd(float a, float b) { return fract(sin(a * 91.7 + b * 47.3) * 43758.5453); }
-void main() {
-	float life = mix(3.0, 5.0, aSeed.x);
-	float clock = uTime + aSeed.y * life;
-	float cycle = floor(clock / life);
-	float age = clock - cycle * life;
-	float ang = rnd(aSeed.z, cycle) * 6.2832;
-	float rad = sqrt(rnd(aSeed.w, cycle)) * 0.5 * ${FIRE_SCALE};
-	float rise = rnd(aSeed.z + 1.3, cycle) * 0.5;
-	float force = mix(0.2, 0.4, rnd(aSeed.w + 2.1, cycle));
-	vec3 p = uFirePos + vec3(cos(ang) * rad, -0.4 + rise * age + 0.5 * force * age * age, sin(ang) * rad);
-	p.x += sin(age * 1.7 + aSeed.z * 20.0) * age * 0.18;
-	p.z += cos(age * 1.3 + aSeed.w * 20.0) * age * 0.18;
-	vLife = age / life;
-	vec4 clip = uViewProj * vec4(p, 1.0);
-	gl_Position = clip;
-	float size = mix(0.01, 0.05, fract(aSeed.w)) * (1.0 - vLife);
-	gl_PointSize = max(1.5, size * 2600.0 / clip.w);
-}`;
-
-const SPARK_FS = `${COMMON}
-in float vLife;
-uniform float uLayer;
-out vec4 outColor;
-void main() {
-	float a = texture(uTex, vec3(gl_PointCoord, uLayer)).a;
-	float fade = smoothstep(0.0, 0.1, vLife) * (1.0 - smoothstep(0.75, 1.0, vLife));
-	vec3 color = mix(vec3(1.0, 0.8, 0.0), vec3(1.0, 0.19, 0.0), vLife);
-	outColor = vec4(color * vec3(4.0, 2.27, 0.6) * 0.35 * a * fade, 0.0);
-}`;
-
-const GLOW_VS = `${COMMON}
-in vec2 aCorner;
-out vec2 vUv;
-void main() {
-	vec3 centre = uFirePos + vec3(0.0, 0.2, 0.0);
-	vec3 toEye = normalize(uEye - centre);
-	vec3 right = normalize(vec3(toEye.z, 0.0, -toEye.x));
-	vec3 up = cross(toEye, right);
-	vec3 p = centre + toEye * 1.5 + (right * aCorner.x + up * aCorner.y) * 9.0;
-	vUv = aCorner;
-	gl_Position = uViewProj * vec4(p, 1.0);
-}`;
-
-const GLOW_FS = `${COMMON}
-in vec2 vUv;
-out vec4 outColor;
-void main() {
-	float d = length(vUv) * 2.0;
-	float g = exp(-d * d * 4.0) * 0.12 * uFireGlow;
-	outColor = vec4(vec3(1.0, 0.42, 0.14) * g, 0.0);
+	if (uLayer >= 0.0 && texture(uTex, vec3(vUv, uLayer)).a < 0.45) discard;
 }`;
 
 const FULL_VS = `#version 300 es
@@ -385,32 +300,48 @@ void main() {
 const SKY_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
-uniform mat4 uInvViewProj;
+uniform mat3 uCameraToWorld;
+uniform vec2 uHalfFrustum;
 uniform vec3 uSun;
+uniform vec3 uSunDiskColor;
+uniform float uSunDiskSize;
 uniform vec3 uFog;
+uniform vec3 uSunFog;
+uniform vec3 uSunDir;
+uniform float uFlatLight;
 out vec4 outColor;
 void main() {
 	vec2 ndc = vUv * 2.0 - 1.0;
-	vec4 far = uInvViewProj * vec4(ndc, 1.0, 1.0);
-	vec4 near = uInvViewProj * vec4(ndc, -1.0, 1.0);
-	vec3 dir = normalize(far.xyz / far.w - near.xyz / near.w);
+	vec3 dir = normalize(uCameraToWorld * vec3(ndc * uHalfFrustum, -1.0));
 	float up = clamp(dir.y, 0.0, 1.0);
-	vec3 sky = mix(vec3(0.3, 0.36, 0.5), vec3(0.06, 0.12, 0.32), pow(up, 0.5));
+	// Hand-painted: golden light on the left of the view, forest-blue haze on the right.
+	float side = smoothstep(-0.9, 0.7, ndc.x);
+	vec3 horizon = mix(vec3(1.0, 0.66, 0.34), vec3(0.22, 0.42, 0.52), side);
+	vec3 zenith = mix(vec3(0.45, 0.42, 0.4), vec3(0.08, 0.2, 0.36), side);
+	vec3 sky = mix(horizon, zenith, pow(up, 0.6));
 	float s = max(dot(dir, uSun), 0.0);
-	sky += vec3(1.0, 0.55, 0.25) * pow(s, 6.0) * 0.6 + vec3(1.0, 0.85, 0.6) * pow(s, 400.0) * 3.0;
-	sky = mix(sky, uFog * 1.6, (1.0 - smoothstep(0.0, 0.25, up)) * 0.6);
-	outColor = vec4(sky / (sky + 0.6) * 1.6, 1.0);
+	sky += vec3(1.0, 0.55, 0.25) * pow(s, 6.0) * 0.6;
+	float sunDistance = length(dir - uSun);
+	float edgeWidth = max(fwidth(sunDistance), 0.0001);
+	float disk = 1.0 - smoothstep(uSunDiskSize - edgeWidth, uSunDiskSize + edgeWidth, sunDistance);
+	sky += uSunDiskColor * disk;
+	outColor = vec4(pow(sky / (sky + 0.6) * 1.6, vec3(2.2)), 1.0);
 }`;
 
 const BRIGHT_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 uniform sampler2D uSrc;
+uniform float uThreshold;
+uniform vec3 uKnee;
 out vec4 outColor;
+// Post-processing v1's bloom prefilter: a soft-knee threshold on the brightest channel.
 void main() {
 	vec3 c = texture(uSrc, vUv).rgb;
-	float l = max(c.r, max(c.g, c.b));
-	outColor = vec4(c * smoothstep(0.8, 1.0, l), 1.0);
+	float br = max(c.r, max(c.g, c.b));
+	float rq = clamp(br - uKnee.x, 0.0, uKnee.y);
+	rq = uKnee.z * rq * rq;
+	outColor = vec4(c * max(rq, br - uThreshold) / max(br, 1e-5), 1.0);
 }`;
 
 const BLUR_FS = `#version 300 es
@@ -426,30 +357,64 @@ void main() {
 	outColor = vec4(c, 1.0);
 }`;
 
-// Bloom, light shafts from the low sun, and a grade toward the game's look.
+const SHAFT_MASK_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uSrc;
+uniform highp sampler2D uSceneDepth;
+uniform vec2 uSunUv;
+uniform float uRadius;
+uniform vec3 uThreshold;
+out vec4 outColor;
+void main() {
+	float sky = step(1.0, texture(uSceneDepth, vUv).r);
+	float radius = max(uRadius - distance(vUv, uSunUv), 0.0);
+	vec2 edge = step(fwidth(vUv), min(vUv, 1.0 - vUv));
+	vec3 highlights = max(texture(uSrc, vUv).rgb - uThreshold, vec3(0.0));
+	outColor = vec4(vec3(sky * radius * edge.x * edge.y * dot(highlights, vec3(1.0))), 1.0);
+}`;
+
+const SHAFT_BLUR_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uSrc;
+uniform vec2 uSunUv;
+uniform float uBlurStep;
+out vec4 outColor;
+void main() {
+	vec2 stride = (uSunUv - vUv) * uBlurStep;
+	float mask = 0.0;
+	for (int i = 0; i < 6; i++) {
+		mask += texture(uSrc, vUv + float(i) * stride).r;
+	}
+	outColor = vec4(vec3(mask / 6.0), 1.0);
+}`;
+
 const COMPOSITE_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 uniform sampler2D uSrc;
 uniform sampler2D uBloom;
-uniform vec2 uSunUv;
+uniform float uBloomStrength;
+uniform sampler2D uShafts;
+uniform vec3 uShaftColor;
+uniform bool uGrade;
 out vec4 outColor;
+${GRADING_GLSL}
 void main() {
-	vec3 c = texture(uSrc, vUv).rgb + texture(uBloom, vUv).rgb * 0.6;
-	vec2 step = (vUv - uSunUv) / 24.0;
-	vec3 shafts = vec3(0.0);
-	vec2 uv = vUv;
-	for (int i = 0; i < 24; i++) {
-		uv -= step;
-		shafts += texture(uBloom, uv).rgb;
-	}
-	c += shafts / 24.0 * vec3(1.0, 0.7, 0.45) * 0.35;
-	float l = dot(c, vec3(0.299, 0.587, 0.114));
-	c = mix(c, c * vec3(0.85, 1.0, 1.12), (1.0 - smoothstep(0.0, 0.4, l)) * 0.5);
-	c = mix(vec3(l), c, 1.3);
-	c = pow(c, vec3(1.15));
-	outColor = vec4(c, 1.0);
+	vec3 c = texture(uSrc, vUv).rgb;
+	vec3 shafts = clamp(texture(uShafts, vUv).r * uShaftColor, 0.0, 1.0);
+	c = 1.0 - (1.0 - c) * (1.0 - shafts);
+	c += texture(uBloom, vUv).rgb * uBloomStrength;
+	if (uGrade) c = grade(c);
+	outColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
+
+// Hand-tuned against an in-game screenshot: the game's own distance fog read far heavier here,
+// and the foreground too dark to make out.
+const FOG_SCALE = 0.4;
+const AMBIENT_SCALE = 1.8;
+const SUN_SCALE = 1.6;
 
 function normalize(v: number[]) {
 	const l = Math.hypot(v[0], v[1], v[2]) || 1;
@@ -484,10 +449,11 @@ function perspective(fov: number, aspect: number, near: number, far: number) {
 	];
 }
 
-function lookAt(eye: number[], target: number[]) {
-	const z = normalize([eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]]);
-	const x = normalize([z[2], 0, -z[0]]);
-	const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+function menuView(camera: number[], eye: number[]) {
+	// Exported Unity camera looks along +Z. OpenGL's camera looks along -Z.
+	const x = camera.slice(0, 3).map((v) => -v);
+	const y = camera.slice(4, 7);
+	const z = camera.slice(8, 11).map((v) => -v);
 	const dot = (a: number[]) => a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2];
 	return [
 		x[0],
@@ -515,66 +481,6 @@ function multiply(a: number[], b: number[]) {
 		for (let r = 0; r < 4; r++)
 			for (let k = 0; k < 4; k++) out[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
 	return out;
-}
-
-/** Inverse of a projection × view matrix, built from the camera instead of a general 4×4 inverse. */
-function inverseViewProj(fov: number, aspect: number, view: number[]) {
-	const f = 1 / Math.tan(fov / 2);
-	const near = 0.3;
-	const far = 2500;
-	const invProj = [
-		aspect / f,
-		0,
-		0,
-		0,
-		0,
-		1 / f,
-		0,
-		0,
-		0,
-		0,
-		0,
-		(near - far) / (2 * far * near),
-		0,
-		0,
-		-1,
-		(far + near) / (2 * far * near)
-	];
-	const r = [
-		view[0],
-		view[4],
-		view[8],
-		0,
-		view[1],
-		view[5],
-		view[9],
-		0,
-		view[2],
-		view[6],
-		view[10],
-		0
-	];
-	const t = [view[12], view[13], view[14]];
-	const pos = [0, 1, 2].map((i) => -(r[i * 4] * t[0] + r[i * 4 + 1] * t[1] + r[i * 4 + 2] * t[2]));
-	const invView = [
-		r[0],
-		r[4],
-		r[8],
-		0,
-		r[1],
-		r[5],
-		r[9],
-		0,
-		r[2],
-		r[6],
-		r[10],
-		0,
-		pos[0],
-		pos[1],
-		pos[2],
-		1
-	];
-	return multiply(invView, invProj);
 }
 
 function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
@@ -618,7 +524,7 @@ function buffer(
 }
 
 async function loadMeta() {
-	const res = await fetch('/data/valheim/menu.bin', { signal: AbortSignal.timeout(20000) });
+	const res = await fetch('/data/valheim/menu.bin?v=10', { signal: AbortSignal.timeout(20000) });
 	if (!res.ok) throw new Error(`menu.bin ${res.status}`);
 	const buf = await res.arrayBuffer();
 	const len = new DataView(buf).getUint32(0, true);
@@ -657,36 +563,61 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 
 	const [{ meta, vertices, indices }, sheet] = await Promise.all([
 		loadMeta(),
-		loadImage('/images/valheim/menu-textures.png')
+		loadImage('/images/valheim/menu-textures.png?v=10')
 	]);
 
 	const tex = gl.createTexture();
 	gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
-	gl.texImage3D(
+	gl.texStorage3D(
 		gl.TEXTURE_2D_ARRAY,
-		0,
-		gl.RGBA,
+		Math.log2(meta.layer) + 1,
+		gl.RGBA8,
 		meta.layer,
 		meta.layer,
-		meta.layers,
-		0,
-		gl.RGBA,
-		gl.UNSIGNED_BYTE,
-		sheet
+		meta.layers
 	);
+	gl.pixelStorei(gl.UNPACK_ROW_LENGTH, sheet.width);
+	for (let i = 0; i < meta.layers; i++) {
+		gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, (i % meta.columns) * meta.layer);
+		gl.pixelStorei(gl.UNPACK_SKIP_ROWS, Math.floor(i / meta.columns) * meta.layer);
+		gl.texSubImage3D(
+			gl.TEXTURE_2D_ARRAY,
+			0,
+			0,
+			0,
+			i,
+			meta.layer,
+			meta.layer,
+			1,
+			gl.RGBA,
+			gl.UNSIGNED_BYTE,
+			sheet
+		);
+	}
+	gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+	gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+	gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
 	gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
 	gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+	// Unity's Point filter mode, which nearly all of the scene's textures use, and its Bilinear.
+	const pointSampler = gl.createSampler()!;
+	gl.samplerParameteri(pointSampler, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+	gl.samplerParameteri(pointSampler, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST);
+	const linearSampler = gl.createSampler()!;
+	gl.samplerParameteri(linearSampler, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+	gl.samplerParameteri(linearSampler, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
+	const sampleLayer = (layer: number) =>
+		gl.bindSampler(0, meta.filters[layer] === 0 ? pointSampler : linearSampler);
 
 	const models = program(gl, MODEL_VS, MODEL_FS);
-	const flames = program(gl, FLAME_VS, FLAME_FS);
-	const sparks = program(gl, SPARK_VS, SPARK_FS);
-	const smoke = program(gl, SMOKE_VS, SMOKE_FS);
-	const glowPoints = program(gl, GLOW_POINT_VS, GLOW_POINT_FS);
-	const glow = program(gl, GLOW_VS, GLOW_FS);
+	const shadowProgram = program(gl, MODEL_VS, SHADOW_FS);
+	const particles = program(gl, PARTICLE_VS(COMMON), PARTICLE_FS(COMMON, LIGHT));
 	const sky = program(gl, FULL_VS, SKY_FS);
 	const bright = program(gl, FULL_VS, BRIGHT_FS);
 	const blur = program(gl, FULL_VS, BLUR_FS);
 	const composite = program(gl, FULL_VS, COMPOSITE_FS);
+	const shaftMask = program(gl, FULL_VS, SHAFT_MASK_FS);
+	const shaftBlur = program(gl, FULL_VS, SHAFT_BLUR_FS);
 
 	const uniforms = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
 	const u = (p: WebGLProgram, name: string) => {
@@ -733,52 +664,38 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 		meta.lights.find((l) => l.type === 'point' && l.color[1] > 0.5 && l.color[1] < 0.6) ??
 		meta.lights[0];
 	const firePos = fire.position;
-	const sun = meta.lights.find((l) => l.type === 'directional');
-	const sunDir = sun ? normalize(sun.direction.map((v) => -v)) : [0, 0.2, -1];
 	const lightList = meta.lights.slice(0, MAX_LIGHTS);
 	const lightPos = new Float32Array(MAX_LIGHTS * 4);
 	const lightColor = new Float32Array(MAX_LIGHTS * 4);
 	const lightDir = new Float32Array(MAX_LIGHTS * 4);
+	const innerCone = new Float32Array(MAX_LIGHTS);
 	lightList.forEach((l, i) => {
 		lightPos.set([...l.position, l.type === 'directional' ? -1 : l.range], i * 4);
-		lightColor.set([...l.color, l.intensity], i * 4);
+		lightColor.set(
+			[...l.color, l.type === 'directional' ? l.intensity * SUN_SCALE : l.intensity],
+			i * 4
+		);
 		const cone = l.type === 'spot' ? Math.cos(((l.angle / 2) * Math.PI) / 180) : 0;
 		lightDir.set([...normalize(l.direction), cone], i * 4);
+		if (l.innerAngle !== undefined) {
+			innerCone[i] = Math.cos((l.innerAngle * Math.PI) / 360);
+		}
 	});
 
 	const corners = new Float32Array([
 		-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5
 	]);
-	const seeds = (count: number, salt: number) => {
-		const s = new Float32Array(count * 4);
-		for (let i = 0; i < count; i++)
-			s.set([hash(i, salt), i / count, hash(i, salt + 1) * 10, hash(i, salt + 2) * 10], i * 4);
-		return s;
-	};
-	const flameVao = gl.createVertexArray();
-	gl.bindVertexArray(flameVao);
-	buffer(gl, flames, corners, [['aCorner', 2]]);
-	buffer(gl, flames, seeds(FLAMES, 50), [['aSeed', 4]], 1);
-	const glowData: number[] = [];
-	for (const g of meta.glows ?? []) {
-		if (g.kind === 'chest') glowData.push(...g.position, 1);
-		else
-			for (const side of [-0.07, 0.07])
-				glowData.push(...g.position.map((v, i) => v + g.right[i] * side), 0);
-	}
-	const glowPointVao = gl.createVertexArray();
-	gl.bindVertexArray(glowPointVao);
-	buffer(gl, glowPoints, new Float32Array(glowData), [['aGlow', 4]]);
-	const smokeVao = gl.createVertexArray();
-	gl.bindVertexArray(smokeVao);
-	buffer(gl, smoke, corners, [['aCorner', 2]]);
-	buffer(gl, smoke, seeds(SMOKE, 70), [['aSeed', 4]], 1);
-	const sparkVao = gl.createVertexArray();
-	gl.bindVertexArray(sparkVao);
-	buffer(gl, sparks, seeds(SPARKS, 60), [['aSeed', 4]]);
-	const glowVao = gl.createVertexArray();
-	gl.bindVertexArray(glowVao);
-	buffer(gl, glow, corners, [['aCorner', 2]]);
+	const particleSystems = meta.particles.map((system) => {
+		const settings = particleSettings(system);
+		const vao = gl.createVertexArray()!;
+		gl.bindVertexArray(vao);
+		buffer(gl, particles, corners, [['aCorner', 2]]);
+		const seeds = new Float32Array(settings.slots * 4);
+		for (let i = 0; i < settings.slots; i++)
+			seeds.set([i, hash(i, 11), hash(i, 12), hash(i, 13)], i * 4);
+		buffer(gl, particles, seeds, [['aSeed', 4]], 1);
+		return { settings, vao };
+	});
 	const fullVao = gl.createVertexArray();
 	gl.bindVertexArray(fullVao);
 	buffer(gl, sky, new Float32Array([-1, -1, 3, -1, -1, 3]), [['aCorner', 2]]);
@@ -787,7 +704,17 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 	const target = (w: number, h: number): Target => {
 		const t = gl.createTexture()!;
 		gl.bindTexture(gl.TEXTURE_2D, t);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+		gl.texImage2D(
+			gl.TEXTURE_2D,
+			0,
+			colorFormat,
+			w,
+			h,
+			0,
+			gl.RGBA,
+			hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+			null
+		);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -803,6 +730,9 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 	let sceneTarget: Target | null = null;
 	let bloomA: Target | null = null;
 	let bloomB: Target | null = null;
+	let shaftA: Target | null = null;
+	let shaftB: Target | null = null;
+	const sceneDepth = gl.createTexture()!;
 	const freeTarget = (t: Target | null) => {
 		if (!t) return;
 		gl.deleteFramebuffer(t.fb);
@@ -828,13 +758,80 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 		gl!.uniform1f(u(p, 'uFireGlow'), level);
 		gl!.uniform3fv(u(p, 'uFirePos'), firePos);
 		gl!.uniform1i(u(p, 'uTex'), 0);
+		gl!.uniform1i(u(p, 'uMossTex'), 6);
 	}
 
-	const cam = meta.camera.matrix;
-	const baseEye = [cam[12], cam[13], cam[14]];
-	const forward = normalize([cam[8], cam[9], cam[10]]);
+	const { matrix: camera, fov: verticalFov, near, far } = meta.camera;
+	const eye = camera.slice(12, 15);
+	const view = menuView(camera, eye);
+	const fov = (verticalFov * Math.PI) / 180;
+	const skyRotation = [
+		view[0],
+		view[4],
+		view[8],
+		view[1],
+		view[5],
+		view[9],
+		view[2],
+		view[6],
+		view[10]
+	];
+	const halfFrustumHeight = Math.tan(fov / 2);
+	const particleOrder = [...particleSystems].sort(
+		(a, b) =>
+			Math.hypot(...b.settings.emitter.slice(12, 15).map((v, i) => v - eye[i])) -
+			Math.hypot(...a.settings.emitter.slice(12, 15).map((v, i) => v - eye[i]))
+	);
+	const sunLight = meta.lights.find((light) => light.type === 'directional');
+	const sunDirection = normalize(
+		sunLight?.direction.map((component) => -component) ??
+			meta.sunShafts.position.map((component, i) => component - eye[i])
+	);
+	const shadowSize = 2048;
+	const shadowWidth = 240;
+	const shadowDepth = gl.createTexture();
+	gl.bindTexture(gl.TEXTURE_2D, shadowDepth);
+	gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, shadowSize, shadowSize);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+	const shadowFramebuffer = gl.createFramebuffer();
+	gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFramebuffer);
+	gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowDepth, 0);
+	gl.drawBuffers([gl.NONE]);
+	gl.readBuffer(gl.NONE);
+	const lightRight = normalize([sunDirection[2], 0, -sunDirection[0]]);
+	const lightUp = [
+		sunDirection[1] * lightRight[2] - sunDirection[2] * lightRight[1],
+		sunDirection[2] * lightRight[0] - sunDirection[0] * lightRight[2],
+		sunDirection[0] * lightRight[1] - sunDirection[1] * lightRight[0]
+	];
+	const sunViewProj = [0, 1, 2, 3].flatMap((column) => {
+		const component = (axis: number[]) =>
+			column === 3 ? -axis.reduce((sum, value, i) => sum + value * firePos[i], 0) : axis[column];
+		return [
+			(2 * component(lightRight)) / shadowWidth,
+			(2 * component(lightUp)) / shadowWidth,
+			-component(sunDirection) / shadowWidth,
+			column === 3 ? 1 : 0
+		];
+	});
+	const modeOf = (g: (typeof groups)[number]) => meta.models[g.model][0]?.blend;
+	const opaqueGroups = groups.filter((g) => !modeOf(g));
+	const sway = (model: string) => {
+		if (model.startsWith('clutter_')) return 0.36;
+		if (meta.terrain.includes(model)) return 0;
+		return meta.models[model].some((part) => part.moss !== undefined) ? 0 : 0.0055;
+	};
 	const s = meta.settings;
 	let aspect = 1;
+	const grading = gradingUniforms(meta.grading);
+	const prefilter = bloomPrefilter(meta.bloom);
+	// Unity renders the menu in linear HDR; fall back to 8-bit where float targets are missing.
+	const hdr = !!gl.getExtension('EXT_color_buffer_float');
+	const colorFormat = hdr ? gl.RGBA16F : gl.RGBA8;
 
 	return {
 		resize(width, height) {
@@ -842,7 +839,7 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 			canvas.height = height;
 			aspect = width / Math.max(height, 1);
 			gl.bindRenderbuffer(gl.RENDERBUFFER, msColor);
-			gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, width, height);
+			gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, colorFormat, width, height);
 			gl.bindRenderbuffer(gl.RENDERBUFFER, msDepth);
 			gl.renderbufferStorageMultisample(
 				gl.RENDERBUFFER,
@@ -854,33 +851,104 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 			gl.bindFramebuffer(gl.FRAMEBUFFER, msFb);
 			gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, msColor);
 			gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, msDepth);
-			for (const t of [sceneTarget, bloomA, bloomB]) freeTarget(t);
+			for (const t of [sceneTarget, bloomA, bloomB, shaftA, shaftB]) freeTarget(t);
 			sceneTarget = target(width, height);
+			gl.bindTexture(gl.TEXTURE_2D, sceneDepth);
+			gl.texImage2D(
+				gl.TEXTURE_2D,
+				0,
+				gl.DEPTH_COMPONENT24,
+				width,
+				height,
+				0,
+				gl.DEPTH_COMPONENT,
+				gl.UNSIGNED_INT,
+				null
+			);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sceneDepth, 0);
 			bloomA = target(Math.max(1, width >> 2), Math.max(1, height >> 2));
 			bloomB = target(Math.max(1, width >> 2), Math.max(1, height >> 2));
+			shaftA = target(Math.max(1, width >> 1), Math.max(1, height >> 1));
+			shaftB = target(shaftA.w, shaftA.h);
 		},
 		render(time) {
-			if (!sceneTarget || !bloomA || !bloomB) return;
+			const lighting = (p: WebGLProgram) => {
+				gl.uniform1i(u(p, 'uLightCount'), lightList.length);
+				gl.uniform4fv(u(p, 'uLightPos'), lightPos);
+				gl.uniform4fv(u(p, 'uLightColor'), lightColor);
+				gl.uniform4fv(u(p, 'uLightDir'), lightDir);
+				gl.uniform1fv(u(p, 'uInnerCone'), innerCone);
+				gl.uniform3fv(
+					u(p, 'uAmbientSky'),
+					s.ambientSky.map((c) => c * AMBIENT_SCALE)
+				);
+				gl.uniform3fv(
+					u(p, 'uAmbientEquator'),
+					s.ambientEquator.map((c) => c * AMBIENT_SCALE)
+				);
+				gl.uniform3fv(
+					u(p, 'uAmbientGround'),
+					s.ambientGround.map((c) => c * AMBIENT_SCALE)
+				);
+				gl.uniform3fv(u(p, 'uFog'), meta.menuScene.fogColor);
+				gl.uniform3fv(u(p, 'uSunFog'), meta.menuScene.sunFogColor);
+				gl.uniform3fv(u(p, 'uSunDir'), sunDirection);
+				gl.uniform1f(u(p, 'uFlatLight'), 0);
+				gl.uniform1f(u(p, 'uFogDensity'), meta.menuScene.fogDensity * FOG_SCALE);
+				gl.uniform1i(u(p, 'uFogMode'), s.fogEnabled ? s.fogMode : 0);
+				gl.uniform2f(u(p, 'uFogRange'), s.fogStart, s.fogEnd);
+				gl.activeTexture(gl.TEXTURE5);
+				gl.bindTexture(gl.TEXTURE_2D, shadowDepth);
+				gl.uniform1i(u(p, 'uSunDepth'), 5);
+				gl.uniformMatrix4fv(u(p, 'uSunViewProj'), false, sunViewProj);
+				gl.uniform3f(
+					u(p, 'uShadowSettings'),
+					sunLight?.shadow?.strength ?? 1,
+					((sunLight?.shadow?.normalBias ?? 0.4) * shadowWidth) / shadowSize,
+					1 / shadowSize
+				);
+			};
+			if (!sceneTarget || !bloomA || !bloomB || !shaftA || !shaftB) return;
 			const t = time / 1000;
-			const eye = [
-				baseEye[0] + Math.sin(t * 0.05) * 0.4,
-				baseEye[1] + Math.sin(t * 0.07) * 0.15,
-				baseEye[2] + Math.sin(t * 0.04) * 0.4
-			];
-			const look = [
-				eye[0] + forward[0],
-				eye[1] + forward[1] + Math.sin(t * 0.03) * 0.01,
-				eye[2] + forward[2] + Math.sin(t * 0.045) * 0.02
-			];
-			// Unity's 60° is vertical; narrow screens widen it so the fire stays in view.
-			const fov = ((meta.camera.fov * Math.PI) / 180) * Math.max(1, Math.min(1.6, 1.3 / aspect));
-			const view = lookAt(eye, look);
-			const viewProj = multiply(perspective(fov, aspect, 0.3, 2500), view);
+			const viewProj = multiply(perspective(fov, aspect, near, far), view);
 			const level =
 				0.88 + Math.sin(t * 9.3) * 0.05 + Math.sin(t * 13.7) * 0.04 + Math.sin(t * 3.1) * 0.04;
 
+			gl.activeTexture(gl.TEXTURE0);
+			gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFramebuffer);
+			gl.viewport(0, 0, shadowSize, shadowSize);
+			gl.disable(gl.BLEND);
+			gl.enable(gl.DEPTH_TEST);
+			gl.enable(gl.POLYGON_OFFSET_FILL);
+			gl.polygonOffset(1, (sunLight?.shadow?.bias ?? 0.05) * 100);
+			gl.clear(gl.DEPTH_BUFFER_BIT);
+			use(shadowProgram, sunViewProj, eye, t, level);
+			for (const group of opaqueGroups) {
+				gl.uniform1f(u(shadowProgram, 'uSway'), sway(group.model));
+				gl.bindVertexArray(group.vao);
+				for (const part of meta.models[group.model]) {
+					gl.uniform1f(
+						u(shadowProgram, 'uLayer'),
+						meta.terrain.includes(group.model) ? -1 : part.texture
+					);
+					gl.drawElementsInstanced(
+						gl.TRIANGLES,
+						part.indices,
+						gl.UNSIGNED_INT,
+						part.index * 4,
+						group.count
+					);
+				}
+			}
+			gl.disable(gl.POLYGON_OFFSET_FILL);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, msFb);
 			gl.viewport(0, 0, sceneTarget.w, sceneTarget.h);
+			gl.activeTexture(gl.TEXTURE6);
+			gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+			gl.bindSampler(6, linearSampler);
 			gl.activeTexture(gl.TEXTURE0);
 			gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -889,26 +957,27 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 
 			gl.disable(gl.DEPTH_TEST);
 			gl.useProgram(sky);
-			gl.uniformMatrix4fv(u(sky, 'uInvViewProj'), false, inverseViewProj(fov, aspect, view));
-			gl.uniform3fv(u(sky, 'uSun'), sunDir);
+			gl.uniformMatrix3fv(u(sky, 'uCameraToWorld'), false, skyRotation);
+			gl.uniform2f(u(sky, 'uHalfFrustum'), aspect * halfFrustumHeight, halfFrustumHeight);
+			const sunPosition = meta.sunShafts.position;
+			gl.uniform3fv(u(sky, 'uSun'), sunDirection);
+			gl.uniform1f(u(sky, 'uSunDiskSize'), meta.skySunDisk.size);
+			gl.uniform3fv(
+				u(sky, 'uSunDiskColor'),
+				meta.sunShafts.color.map((channel) => channel * meta.skySunDisk.exposure)
+			);
 			gl.uniform3fv(u(sky, 'uFog'), s.fog);
 			gl.bindVertexArray(fullVao);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 			gl.enable(gl.DEPTH_TEST);
 
 			use(models, viewProj, eye, t, level);
-			gl.uniform1i(u(models, 'uLightCount'), lightList.length);
-			gl.uniform4fv(u(models, 'uLightPos'), lightPos);
-			gl.uniform4fv(u(models, 'uLightColor'), lightColor);
-			gl.uniform4fv(u(models, 'uLightDir'), lightDir);
-			gl.uniform3fv(u(models, 'uAmbientSky'), s.ambientSky);
-			gl.uniform3fv(u(models, 'uAmbientEquator'), s.ambientEquator);
-			gl.uniform3fv(u(models, 'uAmbientGround'), s.ambientGround);
-			gl.uniform3fv(u(models, 'uFog'), s.fog);
-			gl.uniform1f(u(models, 'uFogDensity'), s.fogDensity * 0.55);
-			gl.uniform3fv(u(models, 'uSunDir'), sunDir);
-			gl.uniform1f(u(models, 'uSunShadow'), 0.5);
-			const modeOf = (g: (typeof groups)[number]) => meta.models[g.model][0]?.blend;
+			lighting(models);
+			gl.activeTexture(gl.TEXTURE3);
+			gl.bindTexture(gl.TEXTURE_2D, sceneDepth);
+			gl.uniform1i(u(models, 'uSceneDepth'), 3);
+			gl.uniform2f(u(models, 'uClipPlanes'), near, far);
+			gl.uniform1f(u(models, 'uFogDepthFade'), meta.fogPlaneDepthFade);
 			const drawGroups = (list: typeof groups) => {
 				for (const g of list) {
 					const mode = modeOf(g);
@@ -917,14 +986,21 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 					const clutter = g.model.startsWith('clutter_');
 					const x = meta.extra;
 					gl.uniform4f(u(models, 'uGround'), ground ? x.forest : -1, x.forestDark, x.moss, x.dirt);
-					const solid = ground || meta.models[g.model].some((p) => p.moss !== undefined);
-					gl.uniform1f(u(models, 'uSway'), clutter ? 0.08 : solid ? 0 : 0.0012);
+					gl.uniform1f(u(models, 'uSway'), sway(g.model));
 					gl.uniform1f(u(models, 'uFade'), clutter ? 70 : 0);
 					gl.bindVertexArray(g.vao);
 					for (const part of meta.models[g.model]) {
 						gl.uniform1f(u(models, 'uLayer'), part.texture);
+						sampleLayer(part.texture);
 						gl.uniform3fv(u(models, 'uColor'), TINT[g.model] ?? part.color.slice(0, 3));
+						gl.uniform1f(u(models, 'uFogAlpha'), part.color[3] ?? 1);
 						gl.uniform1f(u(models, 'uMoss'), part.moss ?? -1);
+						if (part.mossParams)
+							gl.uniform2f(
+								u(models, 'uMossParams'),
+								part.mossParams.scale,
+								part.mossParams.transition
+							);
 						gl.uniform1f(u(models, 'uEmissionLayer'), part.emission ?? -1);
 						gl.uniform3fv(u(models, 'uEmission'), part.emissionColor ?? [0, 0, 0]);
 						gl.drawElementsInstanced(
@@ -943,42 +1019,97 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 			drawGroups(groups.filter((g) => modeOf(g) === 'sky'));
 			gl.disable(gl.BLEND);
 			gl.depthMask(true);
-			drawGroups(groups.filter((g) => !modeOf(g)));
+			drawGroups(opaqueGroups);
+			const { w, h } = sceneTarget;
+			gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sceneTarget.fb);
+			gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+			gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, msFb);
 			gl.enable(gl.BLEND);
 			gl.depthMask(false);
 			drawGroups(groups.filter((g) => modeOf(g) === 'fog'));
 			gl.depthMask(true);
 
 			gl.enable(gl.BLEND);
-			gl.blendFunc(gl.ONE, gl.ONE);
 			gl.depthMask(false);
-			gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-			use(smoke, viewProj, eye, t, level);
-			gl.bindVertexArray(smokeVao);
-			gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, SMOKE);
-			gl.blendFunc(gl.ONE, gl.ONE);
-			use(glowPoints, viewProj, eye, t, level);
-			gl.bindVertexArray(glowPointVao);
-			gl.drawArrays(gl.POINTS, 0, glowData.length / 4);
-			use(glow, viewProj, eye, t, level);
-			gl.bindVertexArray(glowVao);
-			gl.drawArrays(gl.TRIANGLES, 0, 6);
-			use(flames, viewProj, eye, t, level);
-			gl.uniform1f(u(flames, 'uLayer'), meta.extra.flipbook);
-			gl.bindVertexArray(flameVao);
-			gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, FLAMES);
-			use(sparks, viewProj, eye, t, level);
-			gl.uniform1f(u(sparks, 'uLayer'), meta.extra.spark);
-			gl.bindVertexArray(sparkVao);
-			gl.drawArrays(gl.POINTS, 0, SPARKS);
+			use(particles, viewProj, eye, t, level);
+			lighting(particles);
+			gl.activeTexture(gl.TEXTURE3);
+			gl.bindTexture(gl.TEXTURE_2D, sceneDepth);
+			gl.uniform1i(u(particles, 'uSceneDepth'), 3);
+			gl.uniform2f(u(particles, 'uClipPlanes'), near, far);
+			gl.activeTexture(gl.TEXTURE0);
+			gl.uniform3f(u(particles, 'uCamRight'), view[0], view[4], view[8]);
+			gl.uniform3f(u(particles, 'uCamUp'), view[1], view[5], view[9]);
+			gl.uniform1f(u(particles, 'uTanHalfFov'), halfFrustumHeight);
+			for (const { settings: q, vao } of particleOrder) {
+				const pu = (name: string) => u(particles, name);
+				gl.blendFunc(q.blend[0], q.blend[1]);
+				gl.uniformMatrix4fv(pu('uEmitter'), false, q.emitter);
+				gl.uniform2fv(pu('uLife'), q.life);
+				gl.uniform2fv(pu('uSpeed'), q.speed);
+				gl.uniform2fv(pu('uSize'), q.size);
+				gl.uniform2fv(pu('uSizeY'), q.sizeY);
+				gl.uniform2fv(pu('uRot0'), q.rot0);
+				gl.uniform2fv(pu('uSpin'), q.spin);
+				gl.uniform2fv(pu('uGravity'), q.gravity);
+				gl.uniform4fv(pu('uColorA'), q.colorA);
+				gl.uniform4fv(pu('uColorB'), q.colorB);
+				gl.uniform1f(pu('uRate'), q.rate);
+				gl.uniform1f(pu('uSlots'), q.slots);
+				gl.uniform1i(pu('uShapeType'), q.shapeType);
+				gl.uniform3fv(pu('uShape'), q.shape);
+				gl.uniform3fv(pu('uShapeScale'), q.shapeScale);
+				gl.uniformMatrix4fv(pu('uShapeMatrix'), false, q.shapeMatrix);
+				gl.uniform3fv(pu('uVelMin'), q.velMin);
+				gl.uniform3fv(pu('uVelMax'), q.velMax);
+				gl.uniform3fv(pu('uForceMin'), q.forceMin);
+				gl.uniform3fv(pu('uForceMax'), q.forceMax);
+				gl.uniform2fv(pu('uWorldAxes'), q.worldAxes);
+				gl.uniform3fv(pu('uNoise'), q.noise);
+				gl.uniform2fv(pu('uSizeKeys'), q.sizeKeys.data);
+				gl.uniform1i(pu('uSizeCount'), q.sizeKeys.count);
+				gl.uniform4fv(pu('uColorKeys'), q.colorKeys.data);
+				gl.uniform1i(pu('uColorCount'), q.colorKeys.count);
+				gl.uniform2fv(pu('uAlphaKeys'), q.alphaKeys.data);
+				gl.uniform1i(pu('uAlphaCount'), q.alphaKeys.count);
+				gl.uniform4fv(pu('uCustomKeys'), q.customKeys.data);
+				gl.uniform1i(pu('uCustomCount'), q.customKeys.count);
+				gl.uniform4fv(pu('uCustom2Keys'), q.custom2Keys.data);
+				gl.uniform1i(pu('uCustom2Count'), q.custom2Keys.count);
+				gl.uniform3fv(pu('uSheet'), q.sheet);
+				gl.uniform2fv(pu('uFrameKeys'), q.frameKeys.data);
+				gl.uniform1i(pu('uFrameCount'), q.frameKeys.count);
+				gl.uniform1i(pu('uRenderMode'), q.renderMode);
+				gl.uniform1f(pu('uLengthScale'), q.lengthScale);
+				gl.uniform1f(pu('uMaxSize'), q.maxSize);
+				gl.uniform1f(pu('uLayer'), q.layer);
+				gl.uniform1i(pu('uMipmapped'), meta.mipmapped[q.layer] ? 1 : 0);
+				sampleLayer(q.layer);
+				// Hand-set: the flame flipbook is imported point-filtered, but its 32-pixel frames
+				// stretched over 1.5 to 3 m cards read as blocks, so gradient-mapped flames sample smoothly.
+				if (q.material === 2) gl.bindSampler(0, linearSampler);
+				gl.uniform1i(pu('uMaterial'), q.material);
+				gl.uniform4fv(pu('uTint'), q.tint);
+				gl.uniform4fv(pu('uChannels'), q.channels);
+				gl.uniform3fv(pu('uFade'), q.fade);
+				gl.uniform1f(pu('uSoftNear'), q.softNear);
+				gl.uniform2fv(pu('uWrap'), q.wrap);
+				gl.uniform1f(pu('uFlatLight'), q.flatLight);
+				gl.uniform1i(pu('uUseFog'), q.fog ? 1 : 0);
+				gl.bindVertexArray(vao);
+				gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, q.slots);
+			}
+			gl.bindSampler(0, null);
 			gl.depthMask(true);
 			gl.disable(gl.BLEND);
 			gl.disable(gl.DEPTH_TEST);
 
-			const { w, h } = sceneTarget;
 			gl.bindFramebuffer(gl.READ_FRAMEBUFFER, msFb);
 			gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sceneTarget.fb);
 			gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+			gl.useProgram(bright);
+			gl.uniform1f(u(bright, 'uThreshold'), prefilter.threshold);
+			gl.uniform3fv(u(bright, 'uKnee'), prefilter.curve);
 			pass(bright, bloomA, sceneTarget.tex, bloomA.w, bloomA.h);
 			for (let i = 0; i < 3; i++) {
 				gl.useProgram(blur);
@@ -988,23 +1119,53 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 				gl.uniform2f(u(blur, 'uStep'), 0, 1 / bloomA.h);
 				pass(blur, bloomA, bloomB.tex, bloomA.w, bloomA.h);
 			}
-			const far = [0, 1, 2].map((i) => eye[i] + sunDir[i] * 1000);
 			const clip = [0, 1, 3].map(
 				(r) =>
-					viewProj[r] * far[0] +
-					viewProj[4 + r] * far[1] +
-					viewProj[8 + r] * far[2] +
+					viewProj[r] * sunPosition[0] +
+					viewProj[4 + r] * sunPosition[1] +
+					viewProj[8 + r] * sunPosition[2] +
 					viewProj[12 + r]
 			);
+			const shafts = meta.sunShafts;
+			if (clip[2] > 0) {
+				const sunUv = [(clip[0] / clip[2]) * 0.5 + 0.5, (clip[1] / clip[2]) * 0.5 + 0.5];
+				gl.useProgram(shaftMask);
+				gl.uniform1i(u(shaftMask, 'uSceneDepth'), 3);
+				gl.uniform2fv(u(shaftMask, 'uSunUv'), sunUv);
+				gl.uniform1f(u(shaftMask, 'uRadius'), shafts.maxRadius);
+				gl.uniform3fv(u(shaftMask, 'uThreshold'), shafts.threshold);
+				pass(shaftMask, shaftA, sceneTarget.tex, shaftA.w, shaftA.h);
+				gl.useProgram(shaftBlur);
+				gl.uniform2fv(u(shaftBlur, 'uSunUv'), sunUv);
+				// Unity's radial blur uses a widening six-tap kernel on each pass.
+				for (let i = 0; i < shafts.iterations * 2; i++) {
+					const source = i % 2 === 0 ? shaftA : shaftB;
+					const destination = i % 2 === 0 ? shaftB : shaftA;
+					gl.uniform1f(u(shaftBlur, 'uBlurStep'), (shafts.blurRadius * Math.max(1, i * 6)) / 768);
+					pass(shaftBlur, destination, source.tex, destination.w, destination.h);
+				}
+			}
 			gl.useProgram(composite);
-			gl.uniform2f(
-				u(composite, 'uSunUv'),
-				(clip[0] / clip[2]) * 0.5 + 0.5,
-				(clip[1] / clip[2]) * 0.5 + 0.5
+			gl.uniform3fv(
+				u(composite, 'uShaftColor'),
+				shafts.color.map((channel) => (clip[2] > 0 ? channel * shafts.intensity : 0))
 			);
+			gl.activeTexture(gl.TEXTURE4);
+			gl.bindTexture(gl.TEXTURE_2D, shaftA.tex);
+			gl.uniform1i(u(composite, 'uShafts'), 4);
 			gl.activeTexture(gl.TEXTURE2);
 			gl.bindTexture(gl.TEXTURE_2D, bloomA.tex);
 			gl.uniform1i(u(composite, 'uBloom'), 2);
+			gl.uniform1f(u(composite, 'uBloomStrength'), meta.bloom.intensity);
+			gl.uniform1i(u(composite, 'uGrade'), meta.grading.enabled ? 1 : 0);
+			gl.uniform1f(u(composite, 'uExposure'), grading.exposure);
+			gl.uniform3fv(u(composite, 'uBalance'), grading.balance);
+			gl.uniform1f(u(composite, 'uContrast'), grading.contrast);
+			gl.uniform1f(u(composite, 'uSaturation'), grading.saturation);
+			gl.uniform1f(u(composite, 'uHueShift'), grading.hueShift);
+			gl.uniform1i(u(composite, 'uTonemapper'), grading.tonemapper);
+			gl.uniform4fv(u(composite, 'uCurves'), grading.curves);
+			gl.uniform1fv(u(composite, 'uLumSat'), grading.lumSat);
 			pass(composite, null, sceneTarget.tex, w, h);
 			gl.activeTexture(gl.TEXTURE0);
 		},
