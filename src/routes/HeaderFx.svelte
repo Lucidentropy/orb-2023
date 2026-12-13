@@ -13,11 +13,11 @@
 	type Line = { parts: Part[]; width: number };
 	type Label = Box & { sprite: HTMLCanvasElement; born: number };
 
-	const LABEL_LIFE = 4200;
+	const LABEL_LIFE = 5700;
 	// Room around a label's sprite for its glow.
 	const LABEL_PAD = 12;
 	const LABEL_FADE_IN = 450;
-	const LABEL_HOLD = 2300;
+	const LABEL_HOLD = 3800;
 	const LABEL_RISE = 20;
 	const NAME_COLOR = 'rgb(232 246 255)';
 	const TEXT_COLOR = 'rgb(140 186 228)';
