@@ -66,13 +66,20 @@
         <svelte:boundary>
             {@render children()}
             {#snippet failed(error: unknown)}
-                <div class="mx-auto max-w-2xl my-12 rounded border border-red-500/40 bg-red-950/30 p-6 space-y-3">
-                    <div class="flex items-center gap-3">
-                        <span class="font-mono text-xl">⛔</span>
-                        <p class="font-semibold text-red-300 mb-0">Something went wrong</p>
+                <div class="px-4">
+                <div class="orb-card panel-danger mx-auto my-12 max-w-2xl">
+                    <div class="mb-4 flex items-start gap-4">
+                        <div class="icon-well icon-well-danger" aria-hidden="true">⚠</div>
+                        <div>
+                            <h3 class="text-xl">Something went wrong</h3>
+                            <p class="mt-1 mb-0 text-sm text-orb-muted">This part of the page hit an error. Retrying usually sorts it out.</p>
+                        </div>
                     </div>
-                    <div class="rounded border border-red-500/20 bg-black/40 px-4 py-3 font-mono text-xs text-red-200/80 break-all whitespace-pre-wrap">{error instanceof Error ? error.message : String(error)}</div>
-                    <button type="button" class="btn-ghost rounded border border-border-faint/60 px-3 py-2 text-xs uppercase tracking-wider" onclick={() => location.reload()}>Retry</button>
+                    <div class="mb-4 rounded border border-danger/30 bg-black/50 px-4 py-3 font-mono text-xs text-danger-muted break-all whitespace-pre-wrap">{error instanceof Error ? error.message : String(error)}</div>
+                    <div class="flex justify-end">
+                        <button type="button" class="btn-danger" onclick={() => location.reload()}>Retry</button>
+                    </div>
+                </div>
                 </div>
             {/snippet}
         </svelte:boundary>
