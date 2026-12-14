@@ -53,7 +53,7 @@
 
 {#if totalPages > 1}
 	<nav class="pager" aria-label={label}>
-		{@render item(page - 1, '←', 'Previous page')}
+		{@render item(page - 1, '◀', 'Previous page')}
 		{#each pageNumbers as p, i (i)}
 			{#if p === '...'}
 				<span class="pager-gap inline-block min-w-10 text-center">…</span>
@@ -61,6 +61,6 @@
 				{@render item(p, String(p))}
 			{/if}
 		{/each}
-		{@render item(page + 1, '→', 'Next page')}
+		{@render item(page + 1, '▶', 'Next page')}
 	</nav>
 {/if}

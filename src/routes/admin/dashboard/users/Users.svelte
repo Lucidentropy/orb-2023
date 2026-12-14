@@ -251,7 +251,7 @@
 
 	{#if data.pages > 1}
 		<nav class="pager" aria-label="User list pages">
-			<a class="pager-btn" href={withParams({ page: String(data.page - 1) })} aria-disabled={data.page === 1} aria-label="Previous page" data-sveltekit-noscroll>←</a>
+			<a class="pager-btn" href={withParams({ page: String(data.page - 1) })} aria-disabled={data.page === 1} aria-label="Previous page" data-sveltekit-noscroll>◀</a>
 			{#each pageList as p, i (p ?? `gap-${i}`)}
 				{#if p === null}
 					<span class="pager-gap">…</span>
@@ -259,7 +259,7 @@
 					<a class="pager-btn" href={withParams({ page: String(p) })} aria-current={p === data.page ? 'page' : undefined} data-sveltekit-noscroll>{p}</a>
 				{/if}
 			{/each}
-			<a class="pager-btn" href={withParams({ page: String(data.page + 1) })} aria-disabled={data.page === data.pages} aria-label="Next page" data-sveltekit-noscroll>→</a>
+			<a class="pager-btn" href={withParams({ page: String(data.page + 1) })} aria-disabled={data.page === data.pages} aria-label="Next page" data-sveltekit-noscroll>▶</a>
 		</nav>
 	{/if}
 </div>

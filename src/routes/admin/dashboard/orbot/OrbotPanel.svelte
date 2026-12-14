@@ -1068,7 +1068,7 @@
 							href={withParams({ page: String(data.page - 1) })}
 							aria-disabled={data.page === 1}
 							aria-label="Previous page"
-							data-sveltekit-noscroll>←</a
+							data-sveltekit-noscroll>◀</a
 						>
 						{#each pageList as p, i (p ?? `gap-${i}`)}
 							{#if p === null}
@@ -1087,7 +1087,7 @@
 							href={withParams({ page: String(data.page + 1) })}
 							aria-disabled={data.page === data.pages}
 							aria-label="Next page"
-							data-sveltekit-noscroll>→</a
+							data-sveltekit-noscroll>▶</a
 						>
 					</nav>
 				{/if}

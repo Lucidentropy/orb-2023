@@ -169,7 +169,7 @@
 			class="pager-btn"
 			aria-label="Newer news"
 			disabled={page === 1}
-			onclick={() => setPage(page - 1)}>←</button
+			onclick={() => setPage(page - 1)}>◀</button
 		>
 		<span class="px-2 text-xs whitespace-nowrap text-orb-muted tabular-nums"
 			>{page} / {totalPages}</span
@@ -179,7 +179,7 @@
 			class="pager-btn"
 			aria-label="Older news"
 			disabled={page === totalPages}
-			onclick={() => setPage(page + 1)}>→</button
+			onclick={() => setPage(page + 1)}>▶</button
 		>
 	</nav>
 {/snippet}

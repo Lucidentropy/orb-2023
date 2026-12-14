@@ -53,9 +53,9 @@
 
 	{#if data.pages > 1}
 		<nav class="pager" aria-label="Audit log pages">
-			<a class="pager-btn" href={withPage(data.page - 1)} aria-disabled={data.page === 1} aria-label="Previous page" data-sveltekit-noscroll>←</a>
+			<a class="pager-btn" href={withPage(data.page - 1)} aria-disabled={data.page === 1} aria-label="Previous page" data-sveltekit-noscroll>◀</a>
 			<span class="px-2 text-sm text-orb-muted">Page {data.page} of {data.pages}</span>
-			<a class="pager-btn" href={withPage(data.page + 1)} aria-disabled={data.page === data.pages} aria-label="Next page" data-sveltekit-noscroll>→</a>
+			<a class="pager-btn" href={withPage(data.page + 1)} aria-disabled={data.page === data.pages} aria-label="Next page" data-sveltekit-noscroll>▶</a>
 		</nav>
 	{/if}
 </div>

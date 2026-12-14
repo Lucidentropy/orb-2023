@@ -3,47 +3,20 @@
     import { browser, dev } from '$app/environment';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { play, pause, fastForward, fastBackward, expand, caretUp, random } from 'svelte-awesome/icons';
+	import { clipPage, clipSources } from '$lib/data/pogotron/sources';
 
 	type MediaSource = {
 		game: string;
 		domain: string;
 		token: string;
+		confirmedUrl?: string | null;
 	};
 
-	type MediaResolved = {
-		game: string;
-		domain: string;
-		token: string;
-		uris: string[];
-		src: string;
-	};
-
-	const mediaResolvers: Record<string, (token: string) => { uris: string[]; src: string }> = {
-		reddit: (token) => ({
-			uris: [
-				`https://v.redd.it/${token}/DASH_720.mp4`,
-				`https://v.redd.it/${token}/CMAF_720.mp4`,
-				`https://v.redd.it/${token}/DASH_480.mp4`
-			],
-			src: `https://v.redd.it/${token}`
-		}),
-		imgur: (token) => ({
-			uris: [`https://i.imgur.com/${token}.mp4`],
-			src: `https://imgur.com/${token}`
-		})
-	};
+	type MediaResolved = MediaSource & { uris: string[]; src: string };
 
 	function resolveMedia(item: MediaSource): MediaResolved | null {
-		const resolver = mediaResolvers[item.domain];
-		if (!resolver) return null;
-
-		const { uris, src } = resolver(item.token);
-
-		return {
-			...item,
-			uris,
-			src
-		};
+		const uris = clipSources(item.domain, item.token, item.confirmedUrl);
+		return uris.length ? { ...item, uris, src: clipPage(item.domain, item.token) } : null;
 	}
 
 	type VideoEntry = MediaResolved;
@@ -72,8 +45,6 @@
 
 		const entry = filteredVideos[videoIndex];
 		currentVideo = null;
-		let missing = 0;
-		let lastStatus = 0;
 
 		for (const uri of entry.uris) {
 			const controller = new AbortController();
@@ -81,10 +52,6 @@
 
 			try {
 				const res = await fetch(uri, { signal: controller.signal });
-				if (res.status === 403 || res.status === 404) {
-					missing++;
-					lastStatus = res.status;
-				}
 				if (!res.ok) throw new Error('bad response');
 
 				const blob = await res.blob();
@@ -104,23 +71,9 @@
 		}
 
 		if (dev) console.warn(`bad video: ${entry.token} (${entry.domain})`);
-		if (missing === entry.uris.length) reportMissing(entry, lastStatus);
 
 		errorCount++;
 		if (errorCount < ERROR_TOLERANCE) nextVideo();
-	}
-
-	const reported = new Set<string>();
-
-	/** Tells the server every source for a clip is gone, once per clip per visit. */
-	function reportMissing(entry: VideoEntry, status: number) {
-		if (reported.has(entry.token)) return;
-		reported.add(entry.token);
-		fetch('/api/pogotron', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ domain: entry.domain, token: entry.token, status })
-		}).catch(() => {});
 	}
 
 	/** Shuffle on plays every game; turning it off stays on the game showing now. */

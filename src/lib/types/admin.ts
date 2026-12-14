@@ -39,8 +39,8 @@ export interface PogotronClip {
 	/** When the clip left the rotation; null while it plays. */
 	disabledDate: Date | null;
 	disabledReason: 'auto' | 'admin' | null;
-	/** Visitors who reported a 403 or 404 for it recently. */
-	failures: number;
+	/** The address its video last played from. */
+	confirmedUrl: string | null;
 }
 
 /** One game in the Pogotron, with its clips in rotation and out of it. */
