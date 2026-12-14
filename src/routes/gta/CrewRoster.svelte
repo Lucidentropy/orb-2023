@@ -38,7 +38,7 @@
 
 <section>
 	<div class="flex items-center justify-between gap-4 flex-wrap mb-4">
-		<div class="section-label flex-1">Crew Roster</div>
+		<div class="section-label flex-1">GTA 5 Online — Crew Roster</div>
 		<span class="font-mono text-xs uppercase tracking-widest text-orb-subtle">{totalMembers} members</span>
 	</div>
 

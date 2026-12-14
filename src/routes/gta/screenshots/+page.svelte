@@ -1,6 +1,6 @@
 <PageMeta
-	title="GTA V Screenshots"
-	description="Screenshots from Orb's crew in Grand Theft Auto V and GTA Online, from their Steam profiles."
+	title="GTA — Crew Screenshots"
+	description="Screenshots from Orb's crew in the Grand Theft Auto games, from their Steam profiles."
 />
 
 <script lang="ts">
@@ -26,8 +26,8 @@
 </script>
 
 <div class="flex flex-col gap-6">
-	<h3>GTA V — Crew Screenshots</h3>
-	<p class="body-secondary -mt-4">Taken by crew members in GTA V, Legacy and Enhanced.</p>
+	<h3>GTA — Crew Screenshots</h3>
+	<p class="body-secondary -mt-4">Taken by crew members across the GTA games.</p>
 	{#if data.screenshots.length}
 		<Pagination bind:page {totalPages} label="Screenshot pages" />
 		<ul
@@ -42,7 +42,7 @@
 					>
 						<img
 							src={item.preview_url}
-							alt={item.title || 'GTA V screenshot'}
+							alt={item.title || 'GTA screenshot'}
 							loading="lazy"
 							class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
 						/>

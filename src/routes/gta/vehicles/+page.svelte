@@ -1,5 +1,5 @@
 <PageMeta
-	title="GTA Online Vehicles"
+	title="GTA 5 Online — Vehicle Collection"
 	description="Searchable GTA Online vehicle reference: prices, storage, upgrade locations and removed vehicles."
 />
 
@@ -7,11 +7,13 @@
 	// routes/gta/vehicles/+page.svelte
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { slide } from 'svelte/transition';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import {
 		faCar, faParking, faBicycle, faUnlock,
-		faArrowUp, faPersonWalking, faMotorcycle, faPlane, faHelicopter,
+		faPersonWalking, faMotorcycle, faPlane, faHelicopter,
 		faTableList, faFileExcel
 	} from '@fortawesome/free-solid-svg-icons';
 	import { vehicles } from '$lib/data/gta/gta-db';
@@ -70,14 +72,9 @@
 		return (vehicles.find(v => v.Vehicle.replace(/\s\(hsw\)$/i, '').trim() === label)?.Source ?? '').toLowerCase();
 	}
 
-	function getUp(label: string): string {
-		return (vehicles.find(v => v.Vehicle.replace(/\s\(hsw\)$/i, '').trim() === label)?.['Upgrade Location'] ?? '').toLowerCase();
-	}
-
 	function buildIcons(d: VehicleDisplay): VehicleIcon[] {
 		const icons: VehicleIcon[] = [];
 		const srcLower = getSrc(d.label);
-		const upgradeLocation = d.upgradeLocation.toLowerCase();
 		const catLower = d.category.toLowerCase();
 		const lastAvailable = d.lastAvailable.toLowerCase();
 
@@ -92,16 +89,14 @@
 		} else if (d.storage.includes('garage')) {
 			if (srcLower.includes('p and m')) {
 				icons.push({ icon: faBicycle, color: 'text-lime-600' });
-			} else if (upgradeLocation.includes('lsc') || catLower.includes('benny')) {
-				const upLower = getUp(d.label);
-				if (upLower.includes('bennys')) icons.push({ icon: faCar, color: 'text-violet-600' }, { icon: faArrowUp, color: 'text-green-500' });
-				else icons.push({ icon: faCar, color: 'text-violet-600' });
+			} else if (lastAvailable.includes('arena levels')) {
+				icons.push({ icon: faUnlock, color: 'text-pink-500' });
+			} else if (catLower.includes('benny') || lastAvailable.includes('benny')) {
+				icons.push({ icon: faCar, color: 'text-violet-600' });
 			} else if (srcLower.includes('traffic') || (d.cost < 100000 && d.cost > 1000 && !d.removed)) {
 				icons.push({ icon: faPersonWalking, color: 'text-gray-500' });
 			} else if (lastAvailable.includes('arena workshop')) {
 				icons.push({ icon: faCar, color: 'text-pink-500' });
-			} else if (lastAvailable.includes('benny')) {
-				icons.push({ icon: faCar, color: 'text-purple-500' });
 			} else if (catLower.includes('motorcycles')) {
 				const match = SITE_COLORS.find(s => srcLower.includes(s.site));
 				icons.push({ icon: CLASS_ICON.Motorcycles, color: match?.color ?? 'text-white' });
@@ -254,7 +249,6 @@
 	let checklist = $state(hint?.startsWith('1') ?? false);
 	let loaded = false;
 
-	const ownedCount = $derived(allVehicles.filter(v => owned.has(vehicleKey(v))).length);
 
 	onMount(() => {
 		let saved: string[] = [];
@@ -400,38 +394,42 @@
 		setTimeout(() => URL.revokeObjectURL(url), 1000);
 	}
 
-	const totalCost = $derived(
-		allVehicles
+	function statsFor(list: VehicleDisplay[], first: string): [string, string][] {
+		const cat = (v: VehicleDisplay) => v.category.toLowerCase();
+		const cost = list
 			.filter(v => v.source && !v.source.includes('traffic') && v.cost > 1000)
-			.reduce((sum, v) => sum + v.cost, 0)
-			.toLocaleString()
-	);
+			.reduce((sum, v) => sum + v.cost, 0);
+		const n = (f: (v: VehicleDisplay) => boolean) => String(list.filter(f).length);
+		return [
+			[first, String(list.length)],
+			['Cars', n(v => v.storage.includes('garage') && !cat(v).includes('motorcycle') && !cat(v).includes('cycle'))],
+			['Planes', n(v => v.storage.includes('hangar'))],
+			['Helicopters', n(v => cat(v).includes('helicopter'))],
+			['Boats', n(v => cat(v).includes('boat'))],
+			['Bikes', n(v => v.source.toLowerCase().includes('p and m'))],
+			['Motorcycles', n(v => cat(v).includes('motorcycle'))],
+			['Special', n(v =>
+				!v.storage.includes('garage') &&
+				!cat(v).includes('motorcycle') &&
+				!cat(v).includes('cycle') &&
+				!cat(v).includes('helicopter') &&
+				!cat(v).includes('plane') &&
+				!v.storage.includes('pegasus')
+			)],
+			['Pegasus', n(v => v.storage.includes('pegasus'))],
+			['Total Cost', `$${cost.toLocaleString()}`]
+		];
+	}
 
-	const counts = $derived({
-		total:       allVehicles.length,
-		cars:        allVehicles.filter(v => v.storage.includes('garage') && !v.category.toLowerCase().includes('motorcycle') && !v.category.toLowerCase().includes('cycle')).length,
-		planes:      allVehicles.filter(v => v.storage.includes('hangar')).length,
-		helicopters: allVehicles.filter(v => v.category.toLowerCase().includes('helicopter')).length,
-		boats:       allVehicles.filter(v => v.category.toLowerCase().includes('boat')).length,
-		bikes:       allVehicles.filter(v => v.source.toLowerCase().includes('p and m')).length,
-		motorcycles: allVehicles.filter(v => v.category.toLowerCase().includes('motorcycle')).length,
-		pegasus:     allVehicles.filter(v => v.storage.includes('pegasus')).length,
-		special:     allVehicles.filter(v =>
-			!v.storage.includes('garage') &&
-			!v.category.toLowerCase().includes('motorcycle') &&
-			!v.category.toLowerCase().includes('cycle') &&
-			!v.category.toLowerCase().includes('helicopter') &&
-			!v.category.toLowerCase().includes('plane') &&
-			!v.storage.includes('pegasus')
-		).length,
-	});
+	const stats = $derived(statsFor(allVehicles, 'Total'));
+	const ownedStats = $derived(statsFor(allVehicles.filter(v => owned.has(vehicleKey(v))), 'Your Collection').map(([label, value], i): [string, string] => i === 0 ? [label, `${value} / ${allVehicles.length}`] : [label, value]));
 </script>
 
 <svelte:window onpointerup={() => (dragValue = null)} onpointercancel={() => (dragValue = null)} />
 
 <div>
 	<div class="flex flex-wrap items-start justify-between gap-3">
-		<h3>Vehicle Collection</h3>
+		<h3>GTA 5 Online — Vehicle Collection</h3>
 		<button
 			type="button"
 			class="{checklist ? 'btn-secondary' : 'btn-primary'} inline-flex items-center gap-2 px-4 py-2.5 text-sm"
@@ -444,31 +442,39 @@
 	</div>
 	<p class="text-sm text-orb-muted mb-6">An all-in-one-page reference for all vehicles that can be stored in GTA Online.</p>
 
-	<p class="body-secondary mb-1">
-		{counts.total} total &mdash;
-		{counts.cars} cars,
-		{counts.planes} planes,
-		{counts.helicopters} helicopters,
-		{counts.boats} boats,
-		{counts.bikes} bikes,
-		{counts.motorcycles} motorcycles,
-		{counts.special} special,
-		{counts.pegasus} pegasus &mdash;
-		${totalCost}
-	</p>
+	{#snippet statRow(row: [string, string][], mine = false)}
+		<div class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-[repeat(9,minmax(0,1fr))_9.5rem] gap-px {mine ? '' : 'bg-border-faint border border-border-faint'}">
+			{#each row as [label, value] (label)}
+				<div class="flex flex-col justify-center gap-1 px-3 py-2.5 {mine ? '' : 'bg-bg-deep'}">
+					<span class="field-label">{label}</span>
+					<span class="font-display text-xl font-bold uppercase text-white leading-none tabular-nums whitespace-nowrap">{value}</span>
+				</div>
+			{/each}
+		</div>
+	{/snippet}
+
+	<div class="mb-4">
+		{@render statRow(stats)}
+	</div>
 
 
 	{#if checklist}
-		<div class="flex flex-wrap items-center gap-x-4 gap-y-3 my-6 px-5 py-4 text-sm border border-orb-accent/40 bg-orb-accent/10 rounded">
-			<span class="text-white font-semibold">{ownedCount} / {allVehicles.length} owned</span>
-			<span class="text-orb-muted text-xs grow">
-				Click a vehicle to tick it, or click and drag to tick several. Ticks are saved in this browser.
-			</span>
-			<button type="button" class="btn-secondary inline-flex items-center gap-2 px-3 py-1.5 text-sm text-white border-transparent bg-transparent" onclick={exportChecklist}>
-				<Icon data={faFileExcel} /> Download .xlsx
-			</button>
-			<button type="button" class="btn-secondary px-3 py-1.5 text-sm text-white border-transparent bg-transparent" onclick={selectAllOwned}>Select all</button>
-			<button type="button" class="btn-secondary px-3 py-1.5 text-sm text-white border-transparent bg-transparent" onclick={clearOwned}>Clear</button>
+		<div
+			class="flex flex-col gap-2 my-6 py-3 text-sm border border-orb-accent/40 bg-orb-accent/10 rounded"
+			transition:slide={{ duration: prefersReducedMotion.current ? 0 : 250 }}
+		>
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-3 px-3">
+				<h2 class="grow m-0 flex flex-wrap items-baseline gap-x-4">
+					Collection Checklist
+					<span class="font-sans text-sm font-normal normal-case tracking-normal text-orb-muted">Select what you own. It's saved in this browser, or you can export it to a spreadsheet.</span>
+				</h2>
+				<button type="button" class="btn-secondary inline-flex items-center gap-2 px-3 py-1.5 text-sm text-white border-transparent bg-transparent" onclick={exportChecklist}>
+					<Icon data={faFileExcel} /> Download .xlsx
+				</button>
+				<button type="button" class="btn-secondary px-3 py-1.5 text-sm text-white border-transparent bg-transparent" onclick={selectAllOwned}>Select all</button>
+				<button type="button" class="btn-secondary px-3 py-1.5 text-sm text-white border-transparent bg-transparent" onclick={clearOwned}>Clear</button>
+			</div>
+			{@render statRow(ownedStats, true)}
 		</div>
 	{/if}
 
@@ -539,7 +545,7 @@
 									{#each vehicle.icons as ico, i (i)}
 										<Icon
 											data={ico.icon}
-											class={`text-xs absolute ${ico.color}`}
+											class={`text-xs absolute ${vehicle.removed ? 'text-orb-subtle' : ico.color}`}
 											style={`transform:translate(${i * 0.2}rem,${-i * 0.2}rem);z-index:${10 - i}`}
 										/>
 									{/each}

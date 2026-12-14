@@ -1,5 +1,5 @@
 <PageMeta
-	title="GTA Online Guides"
+	title="GTA 5 Online — Info &amp; References"
 	description="Quick GTA Online reference: safe codes, stash locations, business payouts, phone contacts and garage space."
 />
 
@@ -52,7 +52,7 @@
 </script>
 
 <div class="flex flex-col gap-6">
-	<h3>GTA Online — Info &amp; References</h3>
+	<h3>GTA 5 Online — Info &amp; References</h3>
 	<p class="body-secondary -mt-4">A collection of reference tables and lookup guides. Credit to the GTA community for the data.</p>
 
 	<section>

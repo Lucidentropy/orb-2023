@@ -1,5 +1,5 @@
 <PageMeta
-	title="GTA Online Crew"
+	title="GTA 5 Online — Crew Roster"
 	description="The Orb crew in GTA Online: roster, crew info and how to join."
 />
 

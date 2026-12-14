@@ -5,11 +5,14 @@
 	import { page } from '$app/state';
 	import Container from '$lib/ThemeHandler.svelte';
 	import Rockstarlogo from './Rockstarlogo.svelte';
+	import Icon from 'svelte-awesome/components/Icon.svelte';
+	import { faCamera } from '@fortawesome/free-solid-svg-icons';
 
 	type NavCard = {
 		href: string;
 		label: string;
 		available: boolean;
+		allGames?: boolean;
 	};
 
 	const images = [
@@ -52,7 +55,7 @@
 
 	const navCards: NavCard[] = [
 		{ href: '/gta',          label: 'Crew',              available: true },
-		{ href: '/gta/screenshots', label: 'Screenshots',     available: true },
+		{ href: '/gta/screenshots', label: 'Screenshots',     available: true, allGames: true },
 		{ href: '/gta/vehicles', label: 'Vehicle Collection', available: true },
 		{ href: '/gta/guides',   label: 'Reference Guides',   available: true },
 	];
@@ -111,7 +114,11 @@
 		{#each navCards as card (card.href)}
 			{#if card.available}
 				<a href={card.href} class="gta-tab inline-flex items-center gap-2" aria-current={page.url.pathname === card.href ? 'page' : undefined}>
-					<img class="gta-v-mark" src={GTA_V_ICON} alt="" width="32" height="32" />
+					{#if card.allGames}
+						<Icon data={faCamera} class="gta-tab-icon" />
+					{:else}
+						<img class="gta-v-mark" src={GTA_V_ICON} alt="" width="32" height="32" />
+					{/if}
 
 					{card.label}
 				</a>
@@ -223,6 +230,12 @@
 		width: 1.5rem;
 		height: 1.5rem;
 		mix-blend-mode: screen;
+		clip-path: inset(10%);
+		flex-shrink: 0;
+	}
+	.gta-tab :global(.gta-tab-icon) {
+		width: 1.25rem;
+		height: 1.25rem;
 		flex-shrink: 0;
 	}
 	.gta-tab--soon {
