@@ -5,7 +5,7 @@
 	import { fly } from 'svelte/transition';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { arrowCircleOLeft, angleDown, bars, times } from 'svelte-awesome/icons';
-	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
+	import { openDiscordModal } from '$lib/stores/discord.svelte';
 	import { openAccountModal } from '$lib/stores/account.svelte';
 	import type { NavItem } from '$lib/types/nav';
 	import Webamp from '$lib/components/Webamp.svelte';
@@ -267,14 +267,14 @@
 					</button>
 				</li>
 				<li class="relative h-full">
-					<a
-						href={DISCORD_INVITE}
+					<button
+						type="button"
 						onclick={openDiscordModal}
-						class="flex h-full items-center gap-2 px-2 {navText} text-orb-highlight no-underline hover:text-white"
+						class="btn-link flex h-full items-center gap-2 px-2 {navText} text-orb-highlight hover:text-white"
 					>
 						<img src="/images/discord.svg" alt="" class="size-4" />
 						Discord
-					</a>
+					</button>
 				</li>
 				<li class="relative h-full">
 					<a
@@ -382,13 +382,16 @@
 					</button>
 				</li>
 				<li class="border-b border-white/10">
-					<a
-						href={DISCORD_INVITE}
-						onclick={(event) => { openDiscordModal(event); mobileOpen = false; }}
-						class="flex items-center gap-2 px-4 py-3 {navText} text-orb-highlight no-underline hover:text-white"
+					<button
+						type="button"
+						onclick={() => {
+							openDiscordModal();
+							mobileOpen = false;
+						}}
+						class="btn-link flex w-full items-center gap-2 px-4 py-3 {navText} text-orb-highlight hover:text-white"
 					>
 						<img src="/images/discord.svg" alt="" class="size-4" /> Discord
-					</a>
+					</button>
 				</li>
 				<li class="border-b border-white/10">
 					<a

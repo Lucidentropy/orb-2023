@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { POLL } from '$lib/apiConfig';
-	import type { NowPlayingEvent, NowPlayingFeed } from '$lib/types/nowPlaying';
+	import type { NowPlayingEvent } from '$lib/types/nowPlaying';
 
 	let canvas: HTMLCanvasElement;
 
@@ -56,9 +55,7 @@
 		let frame = 0;
 		let visible = true;
 		const labels: Label[] = [];
-		const queued = new Set<number>();
-		const seen = new Set<string>();
-		let clockOffset = 0;
+		let source: EventSource | null = null;
 
 		/** Where the orb and its halo sit on the canvas. */
 		function orbCircle() {
@@ -177,38 +174,18 @@
 			return sprite;
 		}
 
-		/** Picks up new events and shows each at the server's chosen time, so every visitor sees it together. */
-		async function poll() {
-			if (document.hidden || !visible) return;
-			const sent = Date.now();
-			try {
-				const res = await fetch('/api/now-playing', { signal: AbortSignal.timeout(8000) });
-				if (!res.ok) return;
-				const feed: NowPlayingFeed = await res.json();
-				clockOffset = feed.now - (sent + Date.now()) / 2;
-				for (const event of feed.events) {
-					if (seen.has(event.id)) continue;
-					seen.add(event.id);
-					const delay = event.showAt - (Date.now() + clockOffset);
-					if (delay < -2000) continue;
-					const show = () => {
-						queued.delete(timer);
-						spawnLabel(event);
-					};
-					const timer = window.setTimeout(show, Math.max(0, delay));
-					queued.add(timer);
-				}
-				if (seen.size > 200) {
-					seen.clear();
-					for (const event of feed.events) seen.add(event.id);
-				}
-			} catch {
-				// Try again on the next poll.
+		/** Listens for new events while the page is showing. Each arrives for every visitor at once. */
+		function listen() {
+			if (document.hidden) {
+				source?.close();
+				source = null;
+				return;
 			}
-		}
-
-		function onVisibility() {
-			if (!document.hidden) void poll();
+			if (source) return;
+			source = new EventSource('/api/now-playing');
+			source.onmessage = (message) => {
+				if (visible) spawnLabel(JSON.parse(message.data) as NowPlayingEvent);
+			};
 		}
 
 		function resize() {
@@ -333,20 +310,17 @@
 		const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
 		io.observe(canvas);
 
-		let pollTimer = 0;
 		if (reduced) draw();
 		else {
 			loop();
-			void poll();
-			pollTimer = window.setInterval(poll, POLL.nowPlaying);
-			document.addEventListener('visibilitychange', onVisibility);
+			listen();
+			document.addEventListener('visibilitychange', listen);
 		}
 
 		return () => {
 			cancelAnimationFrame(frame);
-			clearInterval(pollTimer);
-			for (const timer of queued) clearTimeout(timer);
-			document.removeEventListener('visibilitychange', onVisibility);
+			source?.close();
+			document.removeEventListener('visibilitychange', listen);
 			ro.disconnect();
 			io.disconnect();
 		};

@@ -1,16 +1,13 @@
 import { discordData } from '$lib/server/discordWidget';
 import { getSteamPlaying } from '$lib/server/steamGroup';
-import { POLL } from '$lib/apiConfig';
+import { TTL } from '$lib/apiConfig';
 import type { DiscordData } from '$lib/types/discord';
-import type { NowPlayingEvent, NowPlayingFeed } from '$lib/types/nowPlaying';
+import type { NowPlayingEvent } from '$lib/types/nowPlaying';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
-const REFRESH_MS = POLL.nowPlaying;
-// Events show this long after they're seen, so every browser polling has them by then.
-const LEAD_MS = REFRESH_MS + 2 * SECOND;
+const REFRESH_MS = TTL.discordLive;
 const GAP_MS = 3 * SECOND;
-const KEEP_MS = MINUTE;
 // The same person starting the same game again within this is left out, which also keeps a game seen on both
 // Discord and Steam to one event. Voice joins always show.
 const REPEAT_MS = 20 * MINUTE;
@@ -19,7 +16,8 @@ const STALE_MS = 3 * MINUTE;
 // Most events queued ahead at once, so a burst doesn't keep the header busy for minutes.
 const MAX_QUEUED = 6;
 
-type Seen = Pick<NowPlayingEvent, 'kind' | 'name' | 'game'>;
+type Seen = Omit<NowPlayingEvent, 'id'>;
+type Listener = (event: NowPlayingEvent) => void;
 
 interface Player {
 	name: string;
@@ -37,24 +35,26 @@ interface State {
 	discord: Source;
 	voice: Source;
 	steam: Source;
-	events: NowPlayingEvent[];
+	listeners: Set<Listener>;
+	timer: ReturnType<typeof setInterval> | null;
+	queued: number;
 	recent: Map<string, number>;
 	lastShowAt: number;
-	refreshedAt: number;
-	pending: Promise<void> | null;
+	running: boolean;
 	count: number;
 }
 
-const store = globalThis as typeof globalThis & { nowPlaying?: State };
-const state: State = (store.nowPlaying ??= {
+const store = globalThis as typeof globalThis & { nowPlayingStream?: State };
+const state: State = (store.nowPlayingStream ??= {
 	discord: { seen: null, at: 0 },
 	voice: { seen: null, at: 0 },
 	steam: { seen: null, at: 0 },
-	events: [],
+	listeners: new Set(),
+	timer: null,
+	queued: 0,
 	recent: new Map(),
 	lastShowAt: 0,
-	refreshedAt: 0,
-	pending: null,
+	running: false,
 	count: 0
 });
 
@@ -128,11 +128,15 @@ function announce(found: Seen[], now: number) {
 			if ((state.recent.get(key) ?? 0) > now - REPEAT_MS) continue;
 			state.recent.set(key, now);
 		}
-		if (state.events.filter((e) => e.showAt > now).length >= MAX_QUEUED) continue;
-		const showAt = Math.max(now + LEAD_MS, state.lastShowAt + GAP_MS);
+		if (state.queued >= MAX_QUEUED) continue;
+		const showAt = Math.max(now, state.lastShowAt + GAP_MS);
 		state.lastShowAt = showAt;
-		const id = `${now.toString(36)}-${state.count++}`;
-		state.events.push({ id, kind: seen.kind, name, game: seen.game, showAt });
+		const event = { id: `${now.toString(36)}-${state.count++}`, kind: seen.kind, name, game: seen.game };
+		state.queued++;
+		setTimeout(() => {
+			state.queued--;
+			for (const listener of state.listeners) listener(event);
+		}, showAt - now);
 	}
 }
 
@@ -146,21 +150,35 @@ async function refresh() {
 	}
 	if (steam.status === 'fulfilled') found.push(...started(state.steam, steam.value, now));
 	announce(found, now);
-	state.events = state.events.filter((e) => e.showAt > now - KEEP_MS);
 	for (const [key, at] of state.recent) if (at < now - REPEAT_MS) state.recent.delete(key);
 }
 
-/**
- * Who started a game or joined voice lately, each with the time to show it. Discord and Steam are checked only while
- * someone is asking, at most every few seconds, through their shared caches.
- */
-export async function nowPlaying(): Promise<NowPlayingFeed> {
-	if (Date.now() - state.refreshedAt >= REFRESH_MS) {
-		state.refreshedAt = Date.now();
-		state.pending ??= refresh()
-			.catch((err) => console.error('[now-playing] refresh failed:', err))
-			.finally(() => (state.pending = null));
+async function tick() {
+	if (state.running) return;
+	state.running = true;
+	try {
+		await refresh();
+	} catch (err) {
+		console.error('[now-playing] refresh failed:', err);
+	} finally {
+		state.running = false;
 	}
-	if (state.pending) await state.pending;
-	return { now: Date.now(), events: state.events };
+}
+
+/**
+ * Calls `listener` with each new game start or voice join, spaced a few seconds apart. Discord and Steam are checked
+ * through their shared caches only while someone is listening. Returns the unsubscribe function.
+ */
+export function subscribe(listener: Listener): () => void {
+	state.listeners.add(listener);
+	if (!state.timer) {
+		void tick();
+		state.timer = setInterval(tick, REFRESH_MS);
+	}
+	return () => {
+		state.listeners.delete(listener);
+		if (state.listeners.size || !state.timer) return;
+		clearInterval(state.timer);
+		state.timer = null;
+	};
 }

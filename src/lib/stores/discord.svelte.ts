@@ -40,9 +40,6 @@ export function loadDiscord(force = false): Promise<void> {
 	return pending;
 }
 
-/** Click handler for Discord links: opens the modal instead of following the invite. */
-export function openDiscordModal(event?: MouseEvent) {
-	if (event && (event.ctrlKey || event.metaKey || event.shiftKey || event.button === 1)) return;
-	event?.preventDefault();
+export function openDiscordModal() {
 	discord.modalOpen = true;
 }

@@ -55,6 +55,7 @@ Some components are finished, faithful recreations of a game's own UI: the Tribe
 By default, use git only to read (`status`, `diff`, `log`, `show`, `blame`).
 
 - **Committing:** only when explicitly asked, for that request only. Stage just the files that belong to the change, using `git add <paths>` rather than `git add -A`.
+- **After committing:** quote the commit message, then under it a plain file tree of the files in the commit, grouped by folder, with each file marked `M` (modified), `A` (added) or `D` (deleted).
 - **Everything else is off limits** unless the maintainer explicitly asks: no `push`, `checkout`, `restore`, `stash`, `reset`, `merge`, `rebase` or other commands that change the repository, the working tree or a remote.
 
 ## Comments and text

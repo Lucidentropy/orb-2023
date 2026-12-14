@@ -1,7 +1,7 @@
 <script lang="ts">
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { onMount } from 'svelte';
-	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
+	import { openDiscordModal } from '$lib/stores/discord.svelte';
 	import Pogotron from '$lib/components/Pogotron.svelte';
 	import SteamIcon from '$lib/components/SteamIcon.svelte';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
@@ -154,10 +154,10 @@
 				<p class="intro-blurb mt-3 mb-0 text-sm text-orb-link/90 sm:text-base">{ABOUT}</p>
 
 				<div class="mt-5 flex flex-wrap gap-2">
-					<a class={cta} href={DISCORD_INVITE} onclick={openDiscordModal}>
+					<button type="button" class="btn-link {cta}" onclick={openDiscordModal}>
 						<img src="/images/discord.svg" alt="" class="size-4" />
 						Join our Discord
-					</a>
+					</button>
 					<a class={cta} href="/gallery">
 						<SteamIcon class="size-4" />
 						Member screenshots

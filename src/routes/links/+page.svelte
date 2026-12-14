@@ -31,13 +31,17 @@
 		return globe;
 	}
 
+	const isOrbDiscord = (link: LinkItem) => link.href === DISCORD_INVITE;
+
+	/** Orb's own Discord opens the Discord modal rather than linking to the invite. */
 	const linkProps = (link: LinkItem) => {
+		if (isOrbDiscord(link))
+			return { type: 'button', class: 'btn-link w-full text-left', onclick: openDiscordModal };
 		const external = isExternal(link.href);
 		return {
 			href: link.href,
 			target: external ? '_blank' : undefined,
-			rel: external ? 'noopener noreferrer' : undefined,
-			onclick: link.href === DISCORD_INVITE ? openDiscordModal : undefined
+			rel: external ? 'noopener noreferrer' : undefined
 		};
 	};
 </script>
@@ -67,21 +71,25 @@
 				{#if compact}
 					<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
 						{#each section.links as link (link.href)}
-							<a
+							<svelte:element
+								this={isOrbDiscord(link) ? 'button' : 'a'}
 								{...linkProps(link)}
-								class="group rounded flex items-center gap-3 px-3 py-2 no-underline"
+								class="group rounded flex items-center gap-3 px-3 py-2 no-underline {linkProps(link)
+									.class ?? ''}"
 							>
 								<span class="text-orb-subtle group-hover:text-orb-highlight">↗</span>
 								<span class="truncate text-orb-link group-hover:text-white">{link.label}</span>
-							</a>
+							</svelte:element>
 						{/each}
 					</div>
 				{:else}
 					<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 {i === 0 ? 'lg:grid-cols-3' : ''}">
 						{#each section.links as link (link.href)}
-							<a
+							<svelte:element
+								this={isOrbDiscord(link) ? 'button' : 'a'}
 								{...linkProps(link)}
-								class="group rounded flex items-start gap-4 p-4 no-underline"
+								class="group rounded flex items-start gap-4 p-4 no-underline {linkProps(link)
+									.class ?? ''}"
 							>
 								<span
 									class="flex size-10 shrink-0 items-center justify-center rounded border border-border-faint bg-bg-deep/50 text-orb-muted transition group-hover:border-border group-hover:text-orb-highlight"
@@ -94,17 +102,19 @@
 											>{link.label}</span
 										>
 										<span class="text-orb-subtle group-hover:text-orb-highlight">
-											{isExternal(link.href) ? '↗' : '→'}
+											{isExternal(link.href) && !isOrbDiscord(link) ? '↗' : '→'}
 										</span>
 									</span>
 									{#if link.note}
 										<span class="mt-0.5 block text-sm text-orb-muted">{link.note}</span>
 									{/if}
-									<span class="mt-0.5 block truncate text-xs text-orb-subtle">
-										{displayUrl(link.href)}
-									</span>
+									{#if !isOrbDiscord(link)}
+										<span class="mt-0.5 block truncate text-xs text-orb-subtle">
+											{displayUrl(link.href)}
+										</span>
+									{/if}
 								</span>
-							</a>
+							</svelte:element>
 						{/each}
 					</div>
 				{/if}

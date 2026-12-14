@@ -4,7 +4,7 @@
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
+	import { openDiscordModal } from '$lib/stores/discord.svelte';
 </script>
 
 <Container>
@@ -82,7 +82,9 @@
 			<h2>Deleting your account</h2>
 			<p>
 				Open your account and choose Delete account at the bottom. Your account, sign-ins and devices are removed
-				straight away. Questions go to an admin in the <a href={DISCORD_INVITE} onclick={openDiscordModal}>Discord</a>.
+				straight away. Questions go to an admin in the <button type="button" class="btn-link hover:underline" onclick={openDiscordModal}
+					>Discord</button
+				>.
 			</p>
 		</section>
 	</div>

@@ -4,7 +4,7 @@
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import Container from '$lib/ThemeHandler.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { DISCORD_INVITE, openDiscordModal } from '$lib/stores/discord.svelte';
+	import { openDiscordModal } from '$lib/stores/discord.svelte';
 
 	const rules = ['Be a nice person', "Don't talk politics"];
 </script>
@@ -35,14 +35,10 @@
 						>Group up with us in one of the games we play, or come hang out in our Discord and get
 						to know everyone.</span
 					>
-					<a
-						class="btn btn-primary items-center gap-2"
-						href={DISCORD_INVITE}
-						onclick={openDiscordModal}
-					>
+					<button type="button" class="btn btn-primary items-center gap-2" onclick={openDiscordModal}>
 						<img src="/images/discord.svg" alt="" class="size-4" />
 						Orb Discord
-					</a>
+					</button>
 				</dd>
 			</div>
 
