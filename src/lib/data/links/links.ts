@@ -22,9 +22,8 @@ export const linkSections: LinkSection[] = [
 		]
 	},
 	{
-		title: 'Tribes Community',
-		description:
-			'Official Discords for each game in the series, plus a few long-running fan sites.',
+		title: 'Tribes Discords',
+		description: 'Official Discords for each game in the series and its bigger mods.',
 		links: [
 			{ label: 'Starsiege', href: 'https://discord.gg/ZR7ZH7RBdU' },
 			{ label: 'Starsiege: Tribes', href: 'https://discord.gg/bf4RHMq' },
@@ -35,7 +34,12 @@ export const linkSections: LinkSection[] = [
 			{ label: 'Tribes: Annihilation', href: 'https://discord.gg/dmE526j' },
 			{ label: 'Legions', href: 'https://discord.gg/legions' },
 			{ label: 'Jetball', href: 'https://discord.gg/6PhQjng' },
-			{ label: 'Midair 2', href: 'https://discord.gg/GRErnjrGh3' },
+			{ label: 'Midair 2', href: 'https://discord.gg/GRErnjrGh3' }
+		]
+	},
+	{
+		title: 'Tribes Sites',
+		links: [
 			{ label: 'PlayT1', href: 'https://www.playt1.com/', note: 'Getting back into Tribes 1' },
 			{ label: 'TribesRPG.org', href: 'https://www.tribesrpg.org/' },
 			{ label: 'Tribes on ModDB', href: 'https://www.moddb.com/games/tribes' },
