@@ -9,8 +9,10 @@
 	import { activeTheme } from '$lib/stores/themeStore';
 	import { themeFilters } from '$lib/data/themes/themes';
 
+	const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(page.url.hostname);
+
 	function countGoatCounterPageview(path: string, attempt = 0) {
-		if (!browser || !analyticsPath(location.pathname)) return;
+		if (!browser || localHost || !analyticsPath(location.pathname)) return;
 
 		if (window.goatcounter?.count) {
 			window.goatcounter.count({
@@ -41,7 +43,7 @@
 	const returning = browser ? visitedBefore() : null;
 
 	function recordPageview(path: string, firstLoad: boolean) {
-		if (isAdmin()) return;
+		if (localHost || isAdmin()) return;
 		const body = JSON.stringify({
 			path,
 			title: document.title,
@@ -72,16 +74,18 @@
 		rel="stylesheet"
 	/>
 	<link rel="icon" href="/favicon.ico" sizes="any" />
-	<script>
-		window.goatcounter = {
-			no_onload: true,
-			endpoint: 'https://clanorb.goatcounter.com/count'
-		};
-	</script>
-	{#if analyticsPath(page.url.pathname)}
-		<script async src="https://gc.zgo.at/count.js"></script>
-	{:else}
+	{#if !localHost}
+		<script>
+			window.goatcounter = {
+				no_onload: true,
+				endpoint: 'https://clanorb.goatcounter.com/count'
+			};
+		</script>
+	{/if}
+	{#if !analyticsPath(page.url.pathname)}
 		<meta name="referrer" content="no-referrer" />
+	{:else if !localHost}
+		<script async src="https://gc.zgo.at/count.js"></script>
 	{/if}
 </svelte:head>
 
