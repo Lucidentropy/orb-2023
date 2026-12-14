@@ -10,6 +10,8 @@
 	import { activeTheme } from '$lib/stores/themeStore';
 
 	const IDLE_MS = 20000;
+	// After Full screen is clicked, mouse movement is ignored this long so it isn't undone straight away.
+	const WATCH_GRACE_MS = 3000;
 	const WATCH_WAKE_DISTANCE = 80;
 	const VIDEO_KEYS = new Set([' ', 'ArrowLeft', 'ArrowRight']);
 
@@ -20,10 +22,12 @@
 		'A multi-game community built around good times and good people. Sense of humor required.';
 
 	let idle = $state(false);
-	let footerHeight = $state(0);
+	// The footer's usual height, so the overlay starts in place before it can be measured.
+	let footerHeight = $state(50);
 
 	let watching = false;
 	let travelled = 0;
+	let watchStarted = 0;
 	let swallowClick = false;
 	let idleTimer: ReturnType<typeof setTimeout> | undefined;
 	let canHover = false;
@@ -54,6 +58,7 @@
 		idle = true;
 		watching = true;
 		travelled = 0;
+		watchStarted = performance.now();
 	}
 
 	function onPointerMove(e: PointerEvent) {
@@ -61,6 +66,7 @@
 		if (!idle) return scheduleIdle();
 		// The Watch click leaves the cursor resting near the button, so small drifts shouldn't undo it.
 		if (watching) {
+			if (performance.now() - watchStarted < WATCH_GRACE_MS) return;
 			travelled += Math.abs(e.movementX) + Math.abs(e.movementY);
 			if (travelled < WATCH_WAKE_DISTANCE) return;
 		}
@@ -199,7 +205,7 @@
 				</ul>
 
 				<ul
-					class="m-0 mt-2 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 font-display text-xs uppercase tracking-widest"
+					class="m-0 mt-2 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 font-display text-sm uppercase tracking-widest"
 				>
 					{#each otherGames as game (game.url)}
 						<li><a href={game.url} class="text-orb-link hover:text-white">{game.name}</a></li>

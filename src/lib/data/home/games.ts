@@ -29,5 +29,6 @@ export const featuredGames: HomeGame[] = [
 export const otherGames: HomeGame[] = [
 	{ name: 'Elite', url: '/elite' },
 	{ name: 'Palia', url: '/palia' },
+	{ name: 'Valheim', url: '/valheim' },
 	{ name: 'Warframe', url: '/warframe' }
 ];

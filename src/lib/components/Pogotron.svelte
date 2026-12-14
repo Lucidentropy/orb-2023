@@ -2,8 +2,7 @@
     import { onMount, onDestroy } from 'svelte';
     import { browser, dev } from '$app/environment';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
-	import { play, pause, fastForward, fastBackward } from 'svelte-awesome/icons';
-	import { steamHeaderUrl } from '$lib/data/pogotron/steamApps';
+	import { play, pause, fastForward, fastBackward, expand, caretUp, random } from 'svelte-awesome/icons';
 
 	type MediaSource = {
 		game: string;
@@ -124,6 +123,11 @@
 		}).catch(() => {});
 	}
 
+	/** Shuffle on plays every game; turning it off stays on the game showing now. */
+	function toggleShuffle() {
+		chooseGame(selectedGame ? null : (currentVideo?.game ?? null));
+	}
+
 	export function nextVideo() {
 		videoIndex = (videoIndex + 1) % filteredVideos.length;
 		loadVideo();
@@ -234,12 +238,6 @@
 </div>
 
 <div class="now-playing" class:dimmed data-home-ui bind:this={nowPlayingEl}>
-	<div class="np-label">
-		Now playing
-		{#if filteredVideos.length}
-			&middot; Ch {String(videoIndex + 1).padStart(2, '0')}
-		{/if}
-	</div>
 	{#if menuOpen}
 		<div class="game-menu" role="menu">
 			<button
@@ -253,13 +251,11 @@
 				<span class="text-orb-subtle">{videos.length}</span>
 			</button>
 			{#each gameCounts as [game, count] (game)}
-				{@const art = steamHeaderUrl(game)}
 				<button
 					type="button"
 					role="menuitem"
 					class="btn-link game-item"
 					class:active={selectedGame === game}
-					style:--art={art ? `url(${art})` : undefined}
 					onclick={() => chooseGame(game)}
 				>
 					<span>{game}</span>
@@ -276,7 +272,8 @@
 		aria-expanded={menuOpen}
 		onclick={() => (menuOpen = !menuOpen)}
 	>
-		{currentVideo?.game ?? 'Tuning in…'}<span class="np-caret">&#9652;</span>
+		<span class="np-title">{currentVideo?.game ?? 'Tuning in…'}</span>
+		<Icon data={caretUp} class="np-caret" />
 	</button>
 	<div class="np-row">
 		<button type="button" class="btn-icon ctrl-btn" onclick={prevVideo} title="Previous clip" aria-label="Previous clip">
@@ -288,9 +285,20 @@
 		<button type="button" class="btn-icon ctrl-btn" onclick={nextVideo} title="Next clip" aria-label="Next clip">
 			<Icon data={fastForward} />
 		</button>
+		<button
+			type="button"
+			class="btn-icon ctrl-btn shuffle-btn"
+			class:on={!selectedGame}
+			onclick={toggleShuffle}
+			title={selectedGame ? `Only ${selectedGame}: shuffle all games` : 'Shuffling all games: stay on this game'}
+			aria-label="Shuffle all games"
+			aria-pressed={!selectedGame}
+		>
+			<Icon data={random} />
+		</button>
 		{#if onwatch}
-			<button type="button" class="btn-link np-btn" title="Hide everything and just watch" onclick={onwatch}>
-				Full Screen
+			<button type="button" class="btn-icon ctrl-btn np-full" onclick={onwatch} title="Full screen" aria-label="Full screen">
+				<Icon data={expand} />
 			</button>
 		{/if}
 	</div>
@@ -329,11 +337,15 @@
 		right: 1.5rem;
 		bottom: calc(var(--pogotron-controls-bottom, 0px) + 1.5rem);
 		z-index: 20;
-		min-width: 15rem;
-		padding: 0.6rem 0.75rem 0.4rem;
-		background: rgba(0, 0, 0, 0.75);
-		border: 1px solid var(--orb-border-faint);
-		box-shadow: var(--orb-glow-panel);
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		max-width: min(44rem, calc(100% - 3rem));
+		padding: 4.5rem 2rem 1.5rem 8rem;
+		background:
+			linear-gradient(to left, var(--orb-highlight) 35%, transparent) bottom / 100% 1px no-repeat,
+			linear-gradient(to top, var(--orb-highlight) 35%, transparent) right / 1px 100% no-repeat,
+			radial-gradient(ellipse at 100% 100%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.55) 40%, transparent 72%);
 		transition: opacity 0.5s ease;
 	}
 
@@ -342,72 +354,63 @@
 		pointer-events: none;
 	}
 
-	.np-label {
+	.np-game {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		max-width: 100%;
 		font-family: var(--font-display);
-		font-size: 11px;
-		letter-spacing: 0.2em;
-		text-transform: uppercase;
-		color: var(--orb-highlight);
+		font-size: 1.875rem;
+		line-height: 1.2;
+		color: #fff;
+		text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+		text-align: right;
 	}
 
-	.np-game {
-		display: block;
-		max-width: 16rem;
-		font-family: var(--font-display);
-		font-size: 1.1rem;
-		color: #fff;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		text-align: left;
+	.np-title {
+		min-width: 0;
+		text-wrap: balance;
+	}
+
+	.np-game :global(.np-caret) {
+		flex-shrink: 0;
+		width: 0.75rem;
+		color: var(--orb-highlight);
 	}
 
 	.np-row {
 		display: flex;
 		align-items: center;
-		margin-top: 0.2rem;
-		margin-left: -0.5rem;
+		margin-top: 0.25rem;
+		margin-right: -0.5rem;
 	}
 
-	.np-btn {
+	.np-full {
 		margin-left: 0.5rem;
-		padding: 0.15rem 0.45rem;
-		border: 1px solid var(--orb-border-faint);
-		font-family: var(--font-display);
-		font-size: 11px;
-		letter-spacing: 0.15em;
-		text-transform: uppercase;
-		color: var(--orb-link);
-	}
-
-	.np-row .ctrl-btn + .np-btn {
-		margin-left: auto;
-	}
-
-	.np-btn:hover {
-		border-color: var(--orb-border-strong);
 	}
 
 	@media (max-width: 767px) {
 		.now-playing {
-			left: 1rem;
-			right: 1rem;
-			bottom: calc(var(--pogotron-controls-bottom, 0px) + 1rem);
-			min-width: 0;
-			display: flex;
+			left: 0;
+			right: 0;
+			bottom: var(--pogotron-controls-bottom, 0px);
+			max-width: none;
+			flex-direction: row;
 			align-items: center;
 			gap: 0.5rem;
-			padding: 0.35rem 0.5rem;
-		}
-
-		.np-label {
-			display: none;
+			padding: 2.5rem 1rem 1rem;
+			background: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent);
 		}
 
 		.np-game {
 			flex: 1;
 			min-width: 0;
-			font-size: 0.95rem;
+			font-size: 1.125rem;
+			justify-content: flex-end;
+		}
+
+		.np-row {
+			margin: 0;
 		}
 
 		.np-row {
@@ -440,6 +443,15 @@
 		color: #fff;
 	}
 
+	.shuffle-btn.on {
+		color: #fff;
+	}
+
+	.shuffle-btn.on :global(svg) {
+		stroke: currentColor;
+		stroke-width: 40;
+	}
+
 	.ctrl-btn:active {
 		transform: none;
 		box-shadow: none !important;
@@ -447,59 +459,43 @@
 
 	.game-menu {
 		position: absolute;
-		right: -1px;
-		bottom: calc(100% + 0.4rem);
-		width: 16rem;
-		max-height: min(22rem, 60vh);
+		right: 0;
+		bottom: calc(100% - 4rem);
+		width: 17rem;
+		max-height: min(24rem, 50vh);
 		overflow-y: auto;
-		padding: 0.25rem;
-		background: rgba(0, 0, 0, 0.9);
-		border: 1px solid var(--orb-border-faint);
-		box-shadow: var(--orb-glow-panel);
+		padding: 0.5rem 0;
+		background:
+			linear-gradient(to top, var(--orb-highlight) 35%, transparent) right / 1px 100% no-repeat,
+			linear-gradient(to left, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.8));
+		backdrop-filter: blur(6px);
+		scrollbar-width: thin;
+		scrollbar-color: var(--orb-border) transparent;
 	}
 
 	.game-item {
-		position: relative;
-		isolation: isolate;
 		display: flex;
 		justify-content: space-between;
-		gap: 0.5rem;
+		align-items: baseline;
+		gap: 0.75rem;
 		width: 100%;
-		padding: 0.35rem 0.5rem;
-		font-size: 0.8rem;
+		padding: 0.4rem 1rem;
+		font-size: 0.875rem;
 		text-align: left;
 		color: var(--orb-highlight);
-		border: 1px solid transparent;
+		border: 0;
+		border-right: 2px solid transparent;
 	}
 
-	.game-item::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		background:
-			linear-gradient(to right, rgba(0, 0, 0, 0.9) 35%, rgba(0, 0, 0, 0.4)),
-			var(--art, none) right center / 60% auto no-repeat;
-		opacity: 0.6;
-		transition: opacity 0.2s ease;
+	.game-item:hover {
+		color: #fff;
+		background: color-mix(in srgb, var(--orb-highlight) 8%, transparent);
 	}
 
-	.game-item:hover,
 	.game-item.active {
 		color: #fff;
-	}
-
-	.game-item:hover::after {
-		opacity: 1;
-	}
-
-	.game-item.active {
-		border-color: var(--orb-border-strong);
-	}
-
-	.np-caret {
-		font-size: 0.7em;
-		color: var(--orb-muted);
+		font-weight: 600;
+		border-right-color: #fff;
 	}
 
 	.error-notice {
