@@ -440,7 +440,7 @@
 			{checklist ? 'Hide checklist' : 'Generate a vehicle collection spreadsheet'}
 		</button>
 	</div>
-	<p class="text-sm text-orb-muted mb-6">An all-in-one-page reference for all vehicles that can be stored in GTA Online.</p>
+	<p class="text-sm text-orb-muted mb-6">An all-in-one-page reference for all vehicles that can be stored in GTA 5 Online. Removed cars can be purchased from other players through the LS Car Meet.</p>
 
 	{#snippet statRow(row: [string, string][], mine = false)}
 		<div class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-[repeat(9,minmax(0,1fr))_9.5rem] gap-px {mine ? '' : 'bg-border-faint border border-border-faint'}">
@@ -488,7 +488,7 @@
 		<span class="flex items-center gap-1.5"><Icon data={faCar} class="text-rose-500" /> Legendary</span>
 		<span class="flex items-center gap-1.5"><Icon data={faCar} class="text-yellow-500" /> Southern SASA</span>
 		<span class="flex items-center gap-1.5"><Icon data={faPersonWalking} class="text-gray-500" /> Stealable</span>
-		<span class="flex items-center gap-1.5 text-orange-400">Removed</span>
+		<span class="flex items-center gap-1.5 text-orange-400"><img src="/images/gta/blips/radar_car_meet.png" alt="" class="w-4 h-4" /> Removed</span>
 		<span class="flex items-center gap-1.5 text-orb-subtle">[Variant]</span>
 	</div>
 
@@ -540,12 +540,20 @@
 									class="w-6 h-6 inline-block shrink-0"
 									loading="lazy"
 								/>
+							{:else if vehicle.removed}
+								<img
+									src="/images/gta/blips/radar_car_meet.png"
+									alt=""
+									title="LS Car Meet"
+									class="w-6 h-6 inline-block shrink-0 p-0.5"
+									loading="lazy"
+								/>
 							{:else}
 								<span class="relative inline-flex w-6 h-6 items-center justify-center shrink-0">
 									{#each vehicle.icons as ico, i (i)}
 										<Icon
 											data={ico.icon}
-											class={`text-xs absolute ${vehicle.removed ? 'text-orb-subtle' : ico.color}`}
+											class={`text-xs absolute ${ico.color}`}
 											style={`transform:translate(${i * 0.2}rem,${-i * 0.2}rem);z-index:${10 - i}`}
 										/>
 									{/each}
