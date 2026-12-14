@@ -55,7 +55,20 @@ Some components are finished, faithful recreations of a game's own UI: the Tribe
 By default, use git only to read (`status`, `diff`, `log`, `show`, `blame`).
 
 - **Committing:** only when explicitly asked, for that request only. Stage just the files that belong to the change, using `git add <paths>` rather than `git add -A`.
-- **After committing:** quote the commit message, then under it a plain file tree of the files in the commit, grouped by folder, with each file marked `M` (modified), `A` (added) or `D` (deleted).
+- **No co-author line:** commit messages get no `Co-Authored-By` trailer. Don't mention leaving it out.
+- **After committing (and pushing):** end the reply with the commit message, then the file tree. Any notes or paragraphs go above them, never after. Quote the message as a `>` blockquote. Put the tree in a plain code block: folders on their own lines, files indented two spaces per level under their folder, with `M` (modified), `A` (added) or `D` (deleted) in one aligned column on the right. Don't use box-drawing characters. For example:
+
+  ```
+  CLAUDE.md                     M
+  src
+    lib
+      server
+        nowPlaying.ts           M
+    routes
+      api/now-playing
+        +server.ts              M
+      +page.svelte              M
+  ```
 - **Everything else is off limits** unless the maintainer explicitly asks: no `push`, `checkout`, `restore`, `stash`, `reset`, `merge`, `rebase` or other commands that change the repository, the working tree or a remote.
 
 ## Comments and text
