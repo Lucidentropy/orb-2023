@@ -428,8 +428,11 @@
 <svelte:window onpointerup={() => (dragValue = null)} onpointercancel={() => (dragValue = null)} />
 
 <div>
-	<div class="flex flex-wrap items-start justify-between gap-3">
-		<h3>GTA 5 Online — Vehicle Collection</h3>
+	<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 mb-6">
+		<div class="flex-1 min-w-64">
+			<h3>GTA 5 Online — Vehicle Collection</h3>
+			<p class="text-sm text-orb-muted m-0">An all-in-one-page reference for all vehicles that can be stored in GTA 5 Online.<br />Removed cars can be purchased from other players through the LS Car Meet.</p>
+		</div>
 		<button
 			type="button"
 			class="{checklist ? 'btn-secondary' : 'btn-primary'} inline-flex items-center gap-2 px-4 py-2.5 text-sm"
@@ -440,7 +443,6 @@
 			{checklist ? 'Hide checklist' : 'Generate a vehicle collection spreadsheet'}
 		</button>
 	</div>
-	<p class="text-sm text-orb-muted mb-6">An all-in-one-page reference for all vehicles that can be stored in GTA 5 Online. Removed cars can be purchased from other players through the LS Car Meet.</p>
 
 	{#snippet statRow(row: [string, string][], mine = false)}
 		<div class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-[repeat(9,minmax(0,1fr))_9.5rem] gap-px {mine ? '' : 'bg-border-faint border border-border-faint'}">
