@@ -34,6 +34,7 @@
 	let search = $state('');
 	let selected = $state('');
 	let playingId = $state<number | null>(null);
+	let slideshow = $state(true);
 
 	const active = $derived(clips.filter((c) => !c.disabledDate));
 	const disabled = $derived(clips.filter((c) => c.disabledDate));
@@ -62,6 +63,10 @@
 		selected = game;
 		playingId = null;
 		if (game && game !== DISABLED) newGame = game;
+	}
+
+	function skipDead(id: number) {
+		if (slideshow) setTimeout(() => playingId === id && slideshow && step(1), 1500);
 	}
 
 	function step(by: number) {
@@ -206,12 +211,18 @@
 						<a class="font-mono" href={sourceUrl(playing)} target="_blank" rel="noopener noreferrer">{playing.token}</a>
 						<span class="text-orb-muted">{playing.game} · {playing.domain} · added {day(playing.createdAt)}</span>
 					</div>
-					<ClipPlayer domain={playing.domain} token={playing.token} />
+					{#key playing.id}
+						<ClipPlayer domain={playing.domain} token={playing.token} loop={!slideshow} onended={() => slideshow && step(1)} onfailed={() => skipDead(playing.id)} />
+					{/key}
 					<nav class="pager justify-center" aria-label="Clips">
 						<button type="button" class="pager-btn" onclick={() => step(-1)} aria-label="Previous clip">◀</button>
 						<span class="px-2 text-sm text-orb-muted">{playingIndex + 1} of {shown.length}</span>
 						<button type="button" class="pager-btn" onclick={() => step(1)} aria-label="Next clip">▶</button>
 					</nav>
+					<label class="check self-center">
+						<input type="checkbox" class="check-input" bind:checked={slideshow} />
+						Auto slideshow
+					</label>
 				{:else}
 					<div class="flex aspect-video items-center justify-center rounded border border-border-faint text-orb-muted">Pick a clip to watch it.</div>
 				{/if}
@@ -275,7 +286,7 @@
 			</form>
 			<figure class="m-0 w-full shrink-0 md:w-72">
 				{#if added}
-					<ClipPlayer domain={added.domain} token={added.token} />
+					{#key added.token}<ClipPlayer domain={added.domain} token={added.token} />{/key}
 					<figcaption class="mt-2 text-sm text-orb-muted">Just added: {added.game} · <span class="font-mono">{added.token}</span></figcaption>
 				{:else}
 					<div class="flex aspect-video items-center justify-center rounded border border-border-faint text-sm text-orb-muted">The clip you add plays here.</div>
