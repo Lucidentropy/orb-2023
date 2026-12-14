@@ -26,6 +26,8 @@ Use this file as the standing brief for every audit. The site-wide checks apply 
 
 Run these on every audit, whatever its topic, for the files and features in scope.
 
+Admin pages (`/admin`) are used by the maintainer on a desktop almost all the time. Don't check or report their mobile layout or accessibility, unless a page is entirely unusable on a phone. Security checks such as admin access and untrusted input still apply in full.
+
 | Area | Questions to answer |
 | --- | --- |
 | Secrets in git | Are any sensitive files tracked or staged: `.env` variants, keys, certificates, tokens, database dumps, backups, logs, local config, exports of user data or internal game data? Check `git ls-files`, the working-tree changes and history by path, not just `.gitignore`. A file removed from the tree is still in history; note it rather than rewriting history. |

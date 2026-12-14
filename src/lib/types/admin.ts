@@ -35,6 +35,20 @@ export interface PogotronClip {
 	game: string;
 	domain: string;
 	token: string;
+	createdAt: Date;
+	/** When the clip left the rotation; null while it plays. */
+	disabledDate: Date | null;
+	disabledReason: 'auto' | 'admin' | null;
+	/** Visitors who reported a 403 or 404 for it recently. */
+	failures: number;
+}
+
+/** One game in the Pogotron, with its clips in rotation and out of it. */
+export interface PogotronGame {
+	name: string;
+	clips: number;
+	disabled: number;
+	steamAppId: number | null;
 }
 
 /** One row of the audit log. */

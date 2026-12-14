@@ -87,12 +87,15 @@ By default, use git only to read (`status`, `diff`, `log`, `show`, `blame`).
 - Text sizes: `text-xs` (12px) is the smallest, badges and labels included. Use the Tailwind scale rather than arbitrary sizes like `text-[10px]` or `text-[0.65rem]`, and don't shrink shared classes with size overrides.
 - Controls are flat: no gradients on buttons, tabs, inputs or badges, and no corner larger than `rounded`. Badges are square tags, not pills. The `::` button marker is opt-in with `btn-marker`.
 - Site-wide modals use `Modal` (`$lib/components/Modal.svelte`) rather than their own overlay and dialog markup, so they all share the same pop-in animation.
+- Fields that take a value from a known list but can also take a new one use `Combobox` (`$lib/components/Combobox.svelte`), not a `<datalist>` or a select next to a text input.
 - Give every button a `btn-*` (or `tab`, `pager-btn`) class rather than relying on the bare `<button>` look.
+- An icon next to text always gets a gap from it (`inline-flex items-center gap-2` on the parent); never let an icon touch its label.
 - Bare elements (`h1`, `h2`, `section`, `button`, `a`, `ul`) are already styled globally. Check that before adding classes.
 - Game pages (WoW, Tribes, GTA and the rest) may match their game's look. Override the `--orb-*` variables on a wrapper first, since all token utilities and shared classes follow them, then add page-specific styles in that page's `<style>` block.
 - The Tribes server browser and server modal (`src/routes/tribes/ServerBrowser.svelte`, `ServerModal.svelte`) copy the game's own in-game UI. Don't change how they look, and don't move them onto shared components such as `Modal`, unless the maintainer asks for that specifically.
 - Use a scoped `<style>` block only for what Tailwind can't express well, such as keyframes and layered effects.
 - Layouts must work on mobile.
+- Admin pages (`/admin`) are almost always used by the maintainer on a desktop, so they're exempt from accessibility and mobile checks. Working on a phone is nice to have, but don't audit or verify admin features against either.
 
 ## Code layout
 

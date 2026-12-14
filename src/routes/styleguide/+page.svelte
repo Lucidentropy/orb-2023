@@ -13,6 +13,7 @@
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import { history, user } from 'svelte-awesome/icons';
 	import Modal from '$lib/components/Modal.svelte';
+	import Combobox from '$lib/components/Combobox.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import { HEADER_EFFECTS } from '$lib/data/pageHeader/effects';
@@ -82,6 +83,14 @@
 	let switchOn = $state(true);
 	let radioValue = $state('eu');
 	let selectValue = $state('');
+	let comboValue = $state('');
+	const comboOptions = [
+		{ value: 'Rocket League', hint: 12 },
+		{ value: 'Satisfactory', hint: 5 },
+		{ value: 'Starsiege: Tribes', hint: 31 },
+		{ value: 'Warframe', hint: 4 },
+		{ value: 'World of Warcraft', hint: 8 }
+	];
 	let rangeValue = $state(50);
 	let accordionOpen = $state<number | null>(null);
 	let activeTab = $state('gear');
@@ -254,6 +263,9 @@
 		fields: `<label class="field-label" for="name">Character</label>
 <input id="name" class="field-input" />
 <p class="field-hint">Name-realm, e.g. Lucid-Stormrage</p>`,
+		combobox: `<label class="field-label" for="game">Game</label>
+<Combobox id="game" name="game" placeholder="Pick or type a game" newLabel="New game"
+	options={games.map((g) => ({ value: g.name, hint: g.clips }))} bind:value={game} />`,
 		badges: `<span class="badge-primary">Map</span>
 <span class="badge-success">Online</span>
 <span class="badge-warning">Stale</span>
@@ -424,6 +436,7 @@
 			<li><strong class="text-white">No boxes in boxes.</strong> Inside a <code>section</code> or <code>orb-card</code>, lay items out with spacing, dividers or images rather than another bordered panel.</li>
 			<li><strong class="text-white">Readable text.</strong> Secondary text is <code>text-orb-muted</code>, metadata is <code>text-orb-subtle</code>. Don't fade <code>text-orb-highlight</code> below /70 for text, and don't use <code>orb-accent</code> for text.</li>
 			<li><strong class="text-white">Nothing below text-xs.</strong> 12px (<code>text-xs</code>) is the smallest text on the site, including badges, labels, table headers and chart axes. Use the Tailwind scale rather than arbitrary sizes like <code>text-[10px]</code> or <code>text-[0.65rem]</code>, and don't shrink a badge with a size override. Uppercase mono reads smaller than it measures, so give it <code>text-xs</code> or more. Body copy is <code>text-sm</code> or larger.</li>
+			<li><strong class="text-white">Pick-or-type fields use Combobox.</strong> When a field takes a value from a known list but may take a new one, use <code>Combobox</code> rather than a <code>&lt;datalist&gt;</code> or a select next to a text input. See <a href="#fields">Form fields</a>.</li>
 			<li><strong class="text-white">Decoration is opt-in.</strong> The <code>::</code> button marker comes from <code>btn-marker</code>. Pick a <code>btn-*</code> class for every button rather than relying on the bare <code>&lt;button&gt;</code> look.</li>
 			<li><strong class="text-white">Bare elements are styled.</strong> <code>h1</code>–<code>h5</code>, <code>section</code>, <code>a</code>, <code>ul</code> and <code>button</code> already have a look. Check before adding classes to them.</li>
 			<li><strong class="text-white">Game pages can differ.</strong> WoW, Tribes, GTA and the other game pages may match their game's look. Override the <code>--orb-*</code> variables on a wrapper first, then add page styles. See <a href="#game-pages">Game pages</a>.</li>
@@ -735,6 +748,21 @@
 			</div>
 		</div>
 		{@render snippet(code.fields)}
+
+		<div class="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+			<div>
+				<label class="field-label" for="sg-combo">Combobox</label>
+				<Combobox id="sg-combo" placeholder="Pick or type a game" newLabel="New game" options={comboOptions} bind:value={comboValue} />
+				<p class="field-hint">Pick from the list or type a new value.</p>
+			</div>
+			<p class="m-0 self-center text-sm text-orb-muted">
+				Use <code>Combobox</code> when a value is usually picked from a known list but a new one can be typed, such as a game name.
+				The full list shows on click or ▼ even when a value is filled in, typing filters it, and arrow keys, Enter and Escape work.
+				Hints such as counts show faintly on the right. The list opens in the top layer, so modals and scrolling panels never clip it.
+				Pass <code>allowNew={false}</code> when only listed values are allowed.
+			</p>
+		</div>
+		{@render snippet(code.combobox)}
 	</section>
 
 	<section id="badges">

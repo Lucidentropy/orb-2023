@@ -73,6 +73,8 @@
 
 		const entry = filteredVideos[videoIndex];
 		currentVideo = null;
+		let missing = 0;
+		let lastStatus = 0;
 
 		for (const uri of entry.uris) {
 			const controller = new AbortController();
@@ -80,6 +82,10 @@
 
 			try {
 				const res = await fetch(uri, { signal: controller.signal });
+				if (res.status === 403 || res.status === 404) {
+					missing++;
+					lastStatus = res.status;
+				}
 				if (!res.ok) throw new Error('bad response');
 
 				const blob = await res.blob();
@@ -99,9 +105,23 @@
 		}
 
 		if (dev) console.warn(`bad video: ${entry.token} (${entry.domain})`);
+		if (missing === entry.uris.length) reportMissing(entry, lastStatus);
 
 		errorCount++;
 		if (errorCount < ERROR_TOLERANCE) nextVideo();
+	}
+
+	const reported = new Set<string>();
+
+	/** Tells the server every source for a clip is gone, once per clip per visit. */
+	function reportMissing(entry: VideoEntry, status: number) {
+		if (reported.has(entry.token)) return;
+		reported.add(entry.token);
+		fetch('/api/pogotron', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ domain: entry.domain, token: entry.token, status })
+		}).catch(() => {});
 	}
 
 	export function nextVideo() {
