@@ -3,7 +3,7 @@
 	import { createValheimScene } from './scene';
 
 	let canvas: HTMLCanvasElement | undefined = $state();
-	let ready = $state(false);
+	let { ready = $bindable(false) }: { ready?: boolean } = $props();
 
 	onMount(() => {
 		if (!canvas) return;

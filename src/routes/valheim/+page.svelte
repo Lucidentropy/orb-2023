@@ -22,20 +22,26 @@
 	let { data }: { data: PageData } = $props();
 
 	let active = $state<number | null>(null);
+	let sceneReady = $state(false);
 </script>
 
-<ValheimScene />
+<ValheimScene bind:ready={sceneReady} />
 
 <Container className="valheim-page">
 	<header class="hero">
 		<h1>
 			<img
-				src="/images/valheim/ui/Valheim_DeepNorth_Logo.png"
+				src="/images/valheim/ui/Valheim_DeepNorth_Logo.webp"
 				alt="Valheim: Deep North"
-				width="1968"
-				height="762"
+				width="1520"
+				height="587"
 			/>
 		</h1>
+		{#if !sceneReady}
+			<p class="vh-loading" role="status">
+				<span class="vh-spinner" aria-hidden="true"></span>Loading...
+			</p>
+		{/if}
 	</header>
 
 	<section class="vh-panel">
@@ -114,6 +120,37 @@
 		width: min(760px, 90vw);
 		height: auto;
 		filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.6));
+	}
+
+	.vh-loading {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		margin: 0.5rem 0 0;
+		font-family: var(--vh-serif);
+		font-weight: 700;
+		font-size: 1.5rem;
+		color: #f5a623;
+		text-shadow: 0 2px 6px rgb(0 0 0 / 0.8);
+	}
+
+	.vh-spinner {
+		width: 2.5rem;
+		height: 2.5rem;
+		background: url('/images/valheim/ui/loading.png') center / contain no-repeat;
+		animation: vh-spin 1.6s linear infinite;
+	}
+
+	@keyframes vh-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.vh-spinner {
+			animation: none;
+		}
 	}
 
 	/* The braid graphic only points one way, so the left half is a mirrored copy. */
