@@ -164,9 +164,9 @@
 	}
 
 	onMount(async () => {
-		const mod = await import('$lib/data/videoPlayerDB.js');
-		const data = mod as { videoDB?: MediaSource[]; default?: MediaSource[] };
-		const db: MediaSource[] = data.videoDB ?? data.default ?? [];
+		const db: MediaSource[] = await fetch('/api/pogotron')
+			.then((res) => (res.ok ? res.json() : []))
+			.catch(() => []);
 
 		const resolved = db
 			.map(resolveMedia)

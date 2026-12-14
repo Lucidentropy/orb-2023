@@ -31,6 +31,7 @@ export interface ApiSettingGroup {
 
 /** One clip in the Pogotron video player. */
 export interface PogotronClip {
+	id: number;
 	game: string;
 	domain: string;
 	token: string;

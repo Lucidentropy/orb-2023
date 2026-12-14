@@ -26,6 +26,8 @@ export const AUDIT_ACTIONS = {
 	admin_cache_cleared: 'Cleared cache',
 	admin_job_run: 'Ran a job',
 	admin_gta_crew_updated: 'Updated GTA crew',
+	admin_pogotron_clip_added: 'Added a Pogotron clip',
+	admin_pogotron_clip_removed: 'Removed a Pogotron clip',
 	admin_orbot_started: 'Started Orbot',
 	admin_orbot_stopped: 'Stopped Orbot',
 	admin_orbot_restarted: 'Restarted Orbot',

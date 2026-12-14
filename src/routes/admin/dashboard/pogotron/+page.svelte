@@ -4,7 +4,7 @@
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import PogotronEditor from './PogotronEditor.svelte';
 
-	let { data } = $props();
+	let { data, form } = $props();
 </script>
 
-<PogotronEditor clips={data.clips} games={data.games} />
+<PogotronEditor clips={data.clips} games={data.games} {form} />
