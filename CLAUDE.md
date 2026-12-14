@@ -99,6 +99,15 @@ Keep types, data and server logic out of components.
 - To hide a page or endpoint from someone (admin, local-only, a disabled feature), `return notFound(event)` from `$lib/server/notFound.ts` in `hooks.server.ts` or a `+server.ts`, never `error(404)` or a 403/500. It answers exactly like an address with nothing there; `error()` from those files renders SvelteKit's plain fallback page instead of `+error.svelte`, which gives the page away.
 - For cached server fetches, use `cacheFetch` in `src/lib/server/cacheHandler.ts` (`json_cache`). WoW data uses `wowCacheFetch` or `cachedFetch` in `src/lib/server/wow/blizzard.ts` (`wow_cache`).
 
+## WebGL scenes
+
+The 3D scenes (Valheim backdrop, Tribes replay header, Orb armors) must never block navigation or the page transition.
+
+- Start every scene with `await afterPaint()` (`$lib/client/afterPaint.ts`) before creating a WebGL context, fetching assets or building anything. It waits for the page transition (`pageSettled` in `$lib/pageTransition.ts`), a paint and an idle moment. Add more `await afterPaint()` between heavy steps (texture uploads, shader compiles).
+- Never pass an `<img>` to `texSubImage3D` or `texImage*` once per tile or layer: the browser re-converts the whole image on every call (2s for 97 layers). Read the pixels once with `imagePixels` (`$lib/client/imagePixels.ts`) and upload from that buffer with `UNPACK_ROW_LENGTH`.
+- Release the context on dispose after `afterPaint()`, not during the page switch.
+- Keep the canvas at `opacity-0` until the scene is ready, then fade it in (`transition-opacity`, with `motion-reduce:transition-none`).
+
 ## Third-party APIs
 
 Be kind to every outside API: call it as little as the feature needs, and lean on the cache.

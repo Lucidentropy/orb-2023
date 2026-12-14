@@ -1,3 +1,6 @@
+import { afterPaint } from '$lib/client/afterPaint';
+import { imagePixels } from '$lib/client/imagePixels';
+
 type Node = { parent: number; rot: number[]; pos: number[] };
 type Move = { duration: number; tracks: { node: number; keys: number[][] }[] };
 /**
@@ -475,6 +478,8 @@ export async function showOrbArmors(
 	/** How far right to draw the team, as a fraction of the canvas width, such as when its left side is covered. */
 	shift: () => number = () => 0
 ) {
+	await afterPaint();
+	if (!canvas.isConnected) return () => {};
 	const gl = canvas.getContext('webgl2', {
 		alpha: true,
 		antialias: true,
@@ -493,6 +498,7 @@ export async function showOrbArmors(
 			img.src = skinUrl;
 		})
 	]);
+	await afterPaint();
 
 	const program = compile(gl);
 	gl.useProgram(program);
@@ -594,6 +600,8 @@ export async function showOrbArmors(
 	const texture = gl.createTexture();
 	gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
 	gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(LAYER) + 1, gl.RGBA8, LAYER, LAYER, model.layers);
+	const pixels = imagePixels(skin);
+	gl.pixelStorei(gl.UNPACK_ROW_LENGTH, skin.width);
 	for (let i = 0; i < model.layers; i++) {
 		gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, (i % COLUMNS) * LAYER);
 		gl.pixelStorei(gl.UNPACK_SKIP_ROWS, Math.floor(i / COLUMNS) * LAYER);
@@ -608,9 +616,10 @@ export async function showOrbArmors(
 			1,
 			gl.RGBA,
 			gl.UNSIGNED_BYTE,
-			skin
+			pixels
 		);
 	}
+	gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
 	gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
 	gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
 	gl.generateMipmap(gl.TEXTURE_2D_ARRAY);

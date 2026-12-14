@@ -75,6 +75,7 @@
 	let source = $state('');
 	let page = $state(1);
 	let armorCanvas: HTMLCanvasElement | undefined = $state();
+	let armorShown = $state(false);
 
 	onMount(() => {
 		let stop: (() => void) | undefined;
@@ -88,7 +89,11 @@
 				'/images/tribes/orb-armors.png',
 				() => (wide.matches ? 0.25 : 0)
 			)
-				.then((s) => (gone ? s() : (stop = s)))
+				.then((s) => {
+					if (gone) return s();
+					stop = s;
+					armorShown = true;
+				})
 				.catch(() => {});
 		return () => {
 			gone = true;
@@ -271,7 +276,8 @@
 		>
 			<canvas
 				bind:this={armorCanvas}
-				class="pointer-events-auto block h-full w-full cursor-grab touch-pan-y active:cursor-grabbing"
+				class="pointer-events-auto block h-full w-full cursor-grab touch-pan-y transition-opacity duration-1000 active:cursor-grabbing motion-reduce:transition-none"
+				class:opacity-0={!armorShown}
 				role="img"
 				aria-label="Orb's light and heavy armors running together in the clan skin"
 			></canvas>

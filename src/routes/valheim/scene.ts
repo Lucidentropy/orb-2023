@@ -1,3 +1,5 @@
+import { afterPaint } from '$lib/client/afterPaint';
+import { imagePixels } from '$lib/client/imagePixels';
 import { PARTICLE_FS, PARTICLE_VS, particleSettings, type ParticleSystemMeta } from './particles';
 import {
 	GRADING_GLSL,
@@ -558,6 +560,8 @@ export type ValheimScene = {
 
 /** Draws Valheim's start-screen scene from the game's own camera, lights and fog. */
 export async function createValheimScene(canvas: HTMLCanvasElement): Promise<ValheimScene | null> {
+	await afterPaint();
+	if (!canvas.isConnected) return null;
 	const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
 	if (!gl) return null;
 
@@ -565,6 +569,8 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 		loadMeta(),
 		loadImage('/images/valheim/menu-textures.png?v=10')
 	]);
+	await afterPaint();
+	if (gl.isContextLost()) return null;
 
 	const tex = gl.createTexture();
 	gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
@@ -576,6 +582,7 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 		meta.layer,
 		meta.layers
 	);
+	const pixels = imagePixels(sheet);
 	gl.pixelStorei(gl.UNPACK_ROW_LENGTH, sheet.width);
 	for (let i = 0; i < meta.layers; i++) {
 		gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, (i % meta.columns) * meta.layer);
@@ -591,7 +598,7 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 			1,
 			gl.RGBA,
 			gl.UNSIGNED_BYTE,
-			sheet
+			pixels
 		);
 	}
 	gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
@@ -609,6 +616,8 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 	const sampleLayer = (layer: number) =>
 		gl.bindSampler(0, meta.filters[layer] === 0 ? pointSampler : linearSampler);
 
+	await afterPaint();
+	if (gl.isContextLost()) return null;
 	const models = program(gl, MODEL_VS, MODEL_FS);
 	const shadowProgram = program(gl, MODEL_VS, SHADOW_FS);
 	const particles = program(gl, PARTICLE_VS(COMMON), PARTICLE_FS(COMMON, LIGHT));
@@ -1170,7 +1179,7 @@ export async function createValheimScene(canvas: HTMLCanvasElement): Promise<Val
 			gl.activeTexture(gl.TEXTURE0);
 		},
 		dispose() {
-			gl.getExtension('WEBGL_lose_context')?.loseContext();
+			void afterPaint().then(() => gl.getExtension('WEBGL_lose_context')?.loseContext());
 		}
 	};
 }

@@ -34,6 +34,13 @@ function animateSwap(before: DOMRect, after: DOMRect) {
 	);
 }
 
+let settled: Promise<void> = Promise.resolve();
+
+/** Resolves once the current page transition, if any, has finished. */
+export function pageSettled(): Promise<void> {
+	return settled;
+}
+
 /** Fades the old page out and slides the new one up into place; for onNavigate in the root layout. */
 export function pageTransition(navigation: OnNavigate): Promise<void> | undefined {
 	if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -52,6 +59,7 @@ export function pageTransition(navigation: OnNavigate): Promise<void> | undefine
 			resolve();
 			await navigation.complete;
 		});
+		settled = transition.finished.catch(() => {});
 		transition.ready.then(() => animateSwap(before, slot.getBoundingClientRect())).catch(() => {});
 		transition.finished.finally(() => {
 			slot.style.removeProperty('view-transition-name');

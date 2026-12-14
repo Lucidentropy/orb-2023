@@ -702,6 +702,11 @@
         mix-blend-mode: normal;
     }
 
+    /* The page draws above the nav while it slides, so clip it at its own top edge. */
+    ::view-transition-group(page) {
+        clip-path: inset(0 -100vw -100vh -100vw);
+    }
+
     .page-swapping *,
     .page-swapping *::before,
     .page-swapping *::after {

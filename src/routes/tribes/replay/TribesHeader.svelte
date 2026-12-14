@@ -49,6 +49,7 @@
 	let expandHeight: number | null = $state(null);
 	let restHeight = 0;
 	let scene: ReplayScene | null = null;
+	let sceneShown = $state(false);
 	let loadRecording = () => {};
 	let spot = $state(0);
 	let views = $state.raw<string[]>([]);
@@ -447,6 +448,7 @@
 			}
 			scene?.dispose();
 			scene = next;
+			sceneShown = !!next;
 			views = next?.views ?? [];
 			replay = next?.replay ?? null;
 			if (expanded && replay) {
@@ -671,7 +673,8 @@
 	</svg>
 	<canvas
 		bind:this={canvas}
-		class="pointer-events-none absolute inset-0 size-full"
+		class="pointer-events-none absolute inset-0 size-full transition-opacity duration-1000 motion-reduce:transition-none"
+		class:opacity-0={!sceneShown}
 		aria-hidden="true"
 	></canvas>
 	<div class="relative px-5 py-6 sm:px-6">

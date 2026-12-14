@@ -1,3 +1,4 @@
+import { afterPaint } from '$lib/client/afterPaint';
 import {
 	createProjectileRenderer,
 	type BlastAsset,
@@ -1252,7 +1253,8 @@ function solidImage([r, g, b]: number[]) {
 }
 
 /** Fetches what a map's scene needs, so a recording can be added later without loading it twice. */
-export function loadReplayMap(mission: TribesMap) {
+export async function loadReplayMap(mission: TribesMap) {
+	await afterPaint();
 	return Promise.all([
 		loadTerrain(mission),
 		loadInteriors(mission.interiors.data),
@@ -1315,6 +1317,7 @@ export async function createReplayScene(
 	const { bases, observers: OBSERVERS } = mission;
 	const CENTRE = [(bases[0][0] + bases[1][0]) / 2, (bases[0][1] + bases[1][1]) / 2];
 	const DUEL_VIEW = 1 + OBSERVERS.length;
+	await afterPaint();
 	const canvas = document.createElement('canvas');
 	const gl = canvas.getContext('webgl2', { antialias: true });
 	if (!gl) return null;
@@ -1338,6 +1341,7 @@ export async function createReplayScene(
 			assets ?? loadReplayMap(mission),
 			recording ? loadDuel(recording.file) : null
 		]);
+		await afterPaint();
 		const players = duel ? replays(duel, deaths) : [];
 		const killShots = shotFlights(duel?.shots ?? []);
 		const shotBlasts = await Promise.all(
@@ -1490,6 +1494,7 @@ export async function createReplayScene(
 		const effectPose = new Float32Array(40 * 16);
 		const stationPose = new Float32Array(40 * 16);
 
+		await afterPaint();
 		const terrainProg = program(gl, terrainVs, terrainFs(mission, map.size));
 		const modelProg = program(gl, modelVs, modelFs(mission));
 		// Sky sheets are eight panels shown twice around, or sixteen shown once.
@@ -2256,7 +2261,7 @@ export async function createReplayScene(
 				return canvas;
 			},
 			dispose() {
-				gl.getExtension('WEBGL_lose_context')?.loseContext();
+				void afterPaint().then(() => gl.getExtension('WEBGL_lose_context')?.loseContext());
 			}
 		};
 	} catch {
