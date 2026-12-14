@@ -38,6 +38,8 @@
 	let selected = $state('');
 	let playingId = $state<number | null>(null);
 	let slideshow = $state(true);
+	/** The slideshow sits out the Disabled view, where most clips fail and it would skip through them forever. */
+	const advancing = $derived(slideshow && selected !== DISABLED);
 
 	const active = $derived(clips.filter((c) => !c.disabledDate));
 	const disabled = $derived(clips.filter((c) => c.disabledDate));
@@ -122,9 +124,9 @@
 						: `${clip.token} didn't load, and the server couldn't tell why. It's still in rotation.`
 			);
 		}
-		if (slideshow && playingId === clip.id) {
+		if (advancing && playingId === clip.id) {
 			if (result === 'disabled') step(1, true);
-			else setTimeout(() => playingId === clip.id && slideshow && step(1, true), 1500);
+			else setTimeout(() => playingId === clip.id && advancing && step(1, true), 1500);
 		}
 		if (result === 'disabled' || result === 'working') await invalidateAll();
 	}
@@ -314,8 +316,8 @@
 								token={playing.token}
 								confirmedUrl={playing.confirmedUrl}
 								onsource={(url) => playing && previewLoaded(playing, url)}
-								loop={!slideshow}
-								onended={() => slideshow && step(1, true)}
+								loop={!advancing}
+								onended={() => advancing && step(1, true)}
 								onfailed={() => playing && previewFailed(playing)}
 							/>
 						{/key}
@@ -330,8 +332,8 @@
 						<span class="px-2 text-sm text-orb-muted">{playingIndex + 1} of {shown.length}</span>
 						<button type="button" class="pager-btn" onclick={() => step(1)} aria-label="Next clip">▶</button>
 					</nav>
-					<label class="check self-center">
-						<input type="checkbox" class="check-input" bind:checked={slideshow} />
+					<label class="check self-center" title={selected === DISABLED ? "Off in the Disabled view" : undefined}>
+						<input type="checkbox" class="check-input" bind:checked={slideshow} disabled={selected === DISABLED} />
 						Auto slideshow
 					</label>
 				{:else}
