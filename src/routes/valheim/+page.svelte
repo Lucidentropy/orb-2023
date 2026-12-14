@@ -1,6 +1,6 @@
 <PageMeta
 	title="Valheim"
-	description="Orb has beaten every boss in Valheim through the Deep North. Screenshots from members, over the game's start screen rebuilt from its own files."
+	description="Orb has defeated the last boss of the Deep North, but here are some images from our voyages."
 	color="#d98a3a"
 />
 <svelte:head>
