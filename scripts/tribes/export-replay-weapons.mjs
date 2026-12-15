@@ -25,14 +25,16 @@ const weapons = {
 	'disc-glow': ['discb', /^(geosphere|box)/i],
 	tracer: 'tracer',
 	'mortar-shell': 'mortar',
-	'plasma-bolt': 'plasmabolt'
+	'plasma-bolt': 'plasmabolt',
+	'fusion-bolt': 'fusionbolt'
 };
 // Glow and effect bitmaps keep their palette alpha and are drawn additively.
 const translucent = new Set([
 	'discglow1.bmp',
 	'discglow2.bmp',
 	'chainflash1.bmp',
-	'plasmabolt.bmp'
+	'plasmabolt.bmp',
+	'fusion00.bmp'
 ]);
 const output = 'static/images/tribes/replay';
 

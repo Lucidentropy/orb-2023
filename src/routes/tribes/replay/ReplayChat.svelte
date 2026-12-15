@@ -68,8 +68,10 @@
 		border-inline: 1px solid #35ff24;
 		color: #fff;
 		font:
-			16px / 12px 'Tribes Replay HUD',
+			18px / 14px 'Tribes Replay HUD',
 			monospace;
+		font-weight: 400;
+		font-synthesis: none;
 		overflow-wrap: anywhere;
 		animation: chat-in 0.25s ease-out;
 	}

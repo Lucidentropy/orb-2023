@@ -74,6 +74,15 @@ export function missionValues(file) {
 		count[team] = (count[team] ?? 0) + 1;
 		return [`${team} Camera ${count[team]}`, round(x), round(y), round(z), tilt, heading];
 	});
+	// Each team's drop points, inside and outside its base; the scene picks the outdoor ones for bots.
+	const spawns = groups
+		.filter((g) => g.kind === 'TeamGroup')
+		.map((team) =>
+			[...walk(team)]
+				.filter((n) => n.kind === 'DropPointGroup')
+				.flatMap((g) => [...walk(g)].filter((n) => n.kind === 'Marker'))
+				.map((n) => numbers(n.fields.position).map((v) => round(v)))
+		);
 	const field = (kind, key) => groups.find((g) => g.kind === kind)?.fields[key];
 	const sky = groups.find((g) => g.kind === 'Sky');
 	const weather = groups.find(
@@ -93,7 +102,8 @@ export function missionValues(file) {
 		cdTrack: globals.cdTrack === undefined ? undefined : +globals.cdTrack,
 		missionType: globals['Game::missionType'],
 		bases,
-		observers
+		observers,
+		spawns
 	};
 }
 
@@ -108,5 +118,6 @@ ${v.rain ? `rain: ${JSON.stringify(v.rain)},\n` : ''}${v.snow ? `snow: ${JSON.st
 observers: [`);
 	for (const camera of v.observers) console.log(`\t${JSON.stringify(camera)},`);
 	console.log(']');
+	console.log(`spawns: [\n${v.spawns.map((team) => `\t${JSON.stringify(team)}`).join(',\n')}\n]`);
 	console.log(`// Mission type ${v.missionType ?? 'not set'}`);
 }

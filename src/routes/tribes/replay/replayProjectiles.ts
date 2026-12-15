@@ -128,7 +128,7 @@ function firstAfter<T>(entries: T[], time: number, timestamp: (entry: T) => numb
 
 type MakeProgram = (gl: WebGL2RenderingContext, vertex: string, fragment: string) => WebGLProgram;
 
-function createBlastDraw(
+export function createBlastDraw(
 	gl: WebGL2RenderingContext,
 	makeProgram: MakeProgram,
 	explosions: RecordedExplosion[],

@@ -4,6 +4,15 @@ These scripts rebuild a Tribes map and a recorded match from the game's own file
 
 The game install (`T:/trorbs`) is read-only. Copy what a script needs out of it; never move or write files there. Inputs that aren't served to visitors go in the gitignored `data/tribes/`. What the site loads goes in `static/`, and `src/lib/data/tribes/maps.ts` holds each map's settings and each replay's details.
 
+## Shared base data
+
+The base game's own things, which every map and feature uses, live in one place each instead of being copied per map:
+
+- **Shapes** (stations, turrets, generators, panels, flags, the three armors): `node scripts/tribes/export-shapes.mjs` builds them once into `static/data/tribes/base/shapes.bin`, with their textures in `static/images/tribes/base/shapes/<palette>.png`, one sheet per world palette (shapes are coloured by the world they stand in). A map's `interiors.bin` names its palette and places shapes by name, and the scene adds the shared shapes to every map when it loads. A change to a shape (a new sequence, texture track or anything else read from its `.DTS`) needs only this script, not a map re-export. The shape list, the datablock table (`SHAPES`) and the sequences each shape keeps (`ANIM`) are in `scripts/tribes/interiors/shapes.mjs`.
+- **Game data** (armor, weapon and turret values from the base scripts): TypeScript modules in `src/lib/data/tribes/base/`, such as `armors.ts` and `weapons.ts`, with the script each value comes from. Add new items there (one module per kind of thing) and import them from features rather than copying numbers.
+
+Re-run `export-shapes.mjs` after adding a map with a new world palette, so its sheet exists.
+
 ## Adding a map
 
 The map entries in `maps.ts` are worked examples. Keep source files in `data/tribes/` and export served assets to `static/data/tribes/maps/<map>/` and `static/images/tribes/maps/<map>/`. Broadside's interior sources sit directly in `data/tribes/interiors-source/`; later maps use a subfolder, such as `interiors-source/raindance/`.
@@ -18,7 +27,8 @@ The map entries in `maps.ts` are worked examples. Keep source files in `data/tri
    - the terrain origin and haze distances;
    - the sky height, plus `skyShift` when the mission turns the sky panels;
    - the sun, the CD track and the two team bases;
-   - a camera for each observer drop point, named after the nearest base.
+   - a camera for each observer drop point, named after the nearest base;
+   - each team's drop points (`spawns`). Only needed for a map that runs bots (`bots` in `maps.ts`); the scene spawns them on the outdoor ones.
 
    A team's base is its largest interior. Capture and Hold teams that own no interior (Peak Performance, Towers, Hexbreaker) use the middle of their spawn points instead, which only centres the terrain and names cameras.
 
@@ -40,11 +50,11 @@ The map entries in `maps.ts` are worked examples. Keep source files in `data/tri
    - Re-export older terrain binaries to recover cutouts. The exporter preserves the tile orientation in bits 0–2 and the empty level in bits 3–5 of each `.dtb` material flag. The web mesh omits squares with a nonzero empty level. Check cutouts from inside both bases with Free cam.
    - Preserve the material table order. The exporter reads the filename field of each `TS::MaterialList` record (48 bytes in v2, 60 in v3, 64 in v4) and stops at its NUL terminator. Older eight-panel skies such as `litesky.dml` and `icenitesky.dml` are v2, and `deserttansky.dml` is v3. Desert's 14-panel `nitesky.dml` has no known panel layout yet, so Temple of Doom uses its mission's plain `skyColor`. The interior exporter reads `.dml` lists the same way, since Ice rocks such as `srock1.dml` carry a stray `1b.BMP` after the real name. Searching the whole file for bitmap names picked up a stale `2.bmp` in padding and shifted indices 104 and up, creating seams on Raindance's hills. Rebuild `tiles.png` for exports made with the older filename scan.
 
-4. **Interiors and shapes.** Make `data/tribes/interiors-source/<map>/` with:
+4. **Interiors.** Make `data/tribes/interiors-source/<map>/` with:
    - the palette named in the mission's `SimPalette`, saved under its original filename;
    - `ints/`: the `.dig`, `.dml` and `.dis` of every interior the `.MIS` places;
    - `itex/`: the `.bmp` files from `human1DML.vol` and the other DML volumes listed in the mission. Scarabrae loads `savanaDML.vol` alongside `lushDML.vol`;
-   - `dtex/`: shape bitmaps (start from Broadside's);
+   - `dtex/`: any bitmaps the interiors use that aren't in `itex/`;
    - `bsvol/`: the `.dil` files from `<Map>.vol`.
 
    Then run:
@@ -53,13 +63,13 @@ The map entries in `maps.ts` are worked examples. Keep source files in `data/tri
    node scripts/tribes/interiors/export-interiors.mjs data/tribes/interiors-source/<map> T:/trorbs/base/missions/<Map>.MIS static/data/tribes/maps/<map>/interiors.bin static/images/tribes/maps/<map>/interiors.png static/images/tribes/maps/<map>/lightmaps.png
    ```
 
-   - Shapes (`.DTS`) are read from `TRIBES_EXTRACT` (default `T:/trorbs/extract`).
-   - The script stops on a missing bitmap. Copy that bitmap from the extract into `dtex/` and run it again; Raindance needed four.
-   - Later shapes may also need `turbase`, `jetpack` and `PULSE00` from the extract.
-   - Shapes with pulsing lights need every frame of the light in `dtex/`: `blite00`–`blite04` (generator), `light00`–`light04` (tower), `olite00`–`olite04` (grenade launcher). The exporter finds these texture tracks in the `power`/`ambient` sequence and saves them as `lights` on the shape, and the renderer steps only those layers. Blue blinkers use the shared blink cycle instead.
-   - A datablock the mission places that isn't in the script's `SHAPES` table is skipped. Look up its `shapeFile` in the base scripts (`node scripts/tribes/vol.mjs src/lib/data/tribes/mods/base/scripts.vol "\.cs$" <folder>`) and add it.
+   - It writes the map's buildings, lightmaps and shape placements. The shapes themselves come from the shared shapes file (see Shared base data).
+   - Textures are packed at their full size into 256-pixel cells, eight to a row, in `interiors.png`.
+   - The script stops on a missing bitmap. Copy that bitmap from the extract into `dtex/` and run it again.
+   - Shapes with pulsing lights use every frame of the light: `blite00`–`blite04` (generator), `light00`–`light04` (tower), `olite00`–`olite04` (grenade launcher). The exporter finds these texture tracks in the `power`/`ambient` sequence and saves them as `lights` on the shape, and the renderer steps only those layers. Blue blinkers use the shared blink cycle instead.
+   - A datablock the mission places that isn't in the `SHAPES` table (`interiors/shapes.mjs`) is skipped. Look up its `shapeFile` in the base scripts (`node scripts/tribes/vol.mjs src/lib/data/tribes/mods/base/scripts.vol "\.cs$" <folder>`) and add it, then re-run `export-shapes.mjs`.
    - Include unnamed `InteriorShape` objects when gathering source files. Raindance's Blood Eagle rocket turret stands on the unnamed `cube.0.dis`. Match datablock names case-insensitively. Raindance spells `VehiclePad` as `vehiclePad` and uses `vehi_pur_poles.dts` at both creation pads.
-   - For maps with `ForceField`, `DoorForceField`, or its stock size variants (3x4, 4x8, 4x14, 4x17, 5x5), copy `forcefield.bmp` and `forcefield1.bmp` through `forcefield5.bmp` from the game extract into `dtex/`. Keep the original PBMP files so their additive flag and palette ID survive. The exporter detects placements and reads frame order and timing from each DTS's `ambient` sequence.
+   - For maps with `ForceField`, `DoorForceField`, or its stock size variants (3x4, 4x8, 4x14, 4x17, 5x5), the shared shapes use `forcefield.bmp` and `forcefield1.bmp` through `forcefield5.bmp` from the extract (original PBMP files, so their additive flag and palette ID survive). The exporter detects placements and reads frame order and timing from each DTS's `ambient` sequence.
    - For moving force-field doors, retain the `Moveable`, its sibling `SimPath` with ordered `PathMarker` children, and any sibling `GroupTrigger`. The exporter uses point zero for open and the last point for closed, and reads speed and trigger radius from `scripts/moveable.cs` under `TRIBES_EXTRACT`. Re-export `interiors.bin` for maps built before door support.
 
 5. **Add the map** (the header picks a random map from `tribesMaps` on each page load when the URL names none) to `tribesMaps` in `maps.ts`. Preview it at `/tribes?map=<id>` or choose it in the expanded header's Map selector. The collapsed header downloads only the selected map's assets. A matching recording and its replay assets load when the header is expanded.

@@ -307,6 +307,12 @@ export type TribesMap = {
     bases: [number, number, number, number][];
     /** The mission's observer drop points: name, game x, y, height, tilt and heading. */
     observers: [string, number, number, number, number, number][];
+    /** Each team's drop points: game x, y and height. */
+    spawns?: [number, number, number][][];
+    /** Bots per team running around the map when no recording plays. Needs `spawns`. */
+    bots?: number;
+    /** Hand-placed bot route nodes (game x, y, height) and the pairs of nodes linked, for paths through interiors. */
+    botNav?: { nodes: [number, number, number][]; links: [number, number][] };
 };
 
 /** A recording converted for the replay header. */

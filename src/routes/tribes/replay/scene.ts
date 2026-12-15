@@ -1,5 +1,6 @@
 import { afterPaint } from '$lib/client/afterPaint';
 import {
+	createBlastDraw,
 	createProjectileRenderer,
 	type BlastAsset,
 	type RecordedDisc,
@@ -15,6 +16,9 @@ import type { ReplayCue } from './replayAudio';
 import { createForceFieldDoor, type DoorSettings } from './forceFieldDoor';
 import type { TribesMap, TribesReplay } from '$lib/types/tribes';
 import { shotAt, shotFlights, type KillShot } from './killShots';
+import { ARMORS } from '$lib/data/tribes/base/armors';
+import { BOT_DELAY, createBotMatch } from './bots/match';
+import type { Bot, Vec3 as GameVec } from './bots/types';
 
 /**
  * A WebGL2 view of a Starsiege: Tribes mission, built from the game's own data:
@@ -23,6 +27,13 @@ import { shotAt, shotFlights, type KillShot } from './killShots';
  * cargo) and outdoor shapes (turrets, sensors, solar panels, flags) the mission places, with
  * their game textures. World units are meters: x is game x, y is height, z is minus game y.
  */
+/** A bot match's HUD readings at the last frame. */
+export type BotHud = {
+	time: number;
+	/** The followed bot's health and energy (0 to 1), and whether an enemy can see it. */
+	followed: { health: number; energy: number; spotted: boolean } | null;
+};
+
 export type ReplayScene = {
 	/**
 	 * Renders the view at `clock` ms along the camera's circuit and returns the canvas. Spot 0
@@ -40,6 +51,12 @@ export type ReplayScene = {
 	) => HTMLCanvasElement;
 	/** Where the last frame was drawn from. */
 	camera: () => FreeCamera;
+	/** Terrain height at game x, y. */
+	ground: (x: number, y: number) => number;
+	/** The live bot match's kill messages and how far into them the last frame got, if bots play. */
+	botChat: () => { messages: ReplayMessage[]; time: number } | null;
+	/** What the game's HUD shows in a bot match: the clock and the followed bot's readings. */
+	botHud: () => BotHud | null;
 	jetSounds: () => ReplayJetSound[];
 	/** Whether the last frame was drawn from under a roof, out of the mission's rain or snow. */
 	rainSheltered: () => boolean;
@@ -83,7 +100,19 @@ const SUN = 0.7;
 const AMBIENT = 0.3;
 // Squares either side of the mesh centre; past the haze limit, so the edge never shows.
 
-const armorSkins: Record<string, number> = { 'harmor-beagle': 0, 'harmor-dsword': 1 };
+/** Each armor's layer in armors.png (scripts/tribes/export-replay-armors.mjs). */
+const armorSkins: Record<string, number> = Object.fromEntries(
+	['harmor', 'larmor', 'marmor'].flatMap((armor, i) => [
+		[`${armor}-beagle`, i * 2],
+		[`${armor}-dsword`, i * 2 + 1]
+	])
+);
+/** The full-detail rig's right and left foot nodes, where the jets fire from. */
+const ARMOR_FEET: Record<string, [number, number]> = {
+	harmor: [27, 33],
+	larmor: [26, 32],
+	marmor: [28, 35]
+};
 /** How fast spinning items such as repair packs turn, in radians per millisecond. */
 const SPIN = 0.002;
 
@@ -487,6 +516,8 @@ type Interiors = {
 		door?: DoorSettings;
 	}[];
 	lightmapSize: number[];
+	/** The world palette the shared shapes' textures are coloured with, such as lush.day. */
+	palette?: string;
 	/** First of the five texture layers each blinking light (blue, red, green) steps through. */
 	blinks: number[];
 	glows?: number[];
@@ -512,7 +543,8 @@ function sampleKeys(keys: number[][], t: number, loop = true) {
 	};
 }
 
-type PoseLayer = { anim: ShapeAnim; t: number; weight: number; loop?: boolean };
+/** `inPlace` drops the root's travel across the ground, which the player's own motion supplies. */
+type PoseLayer = { anim: ShapeAnim; t: number; weight: number; loop?: boolean; inPlace?: boolean };
 
 /**
  * Writes each node's pose at `time` ms as a column-major matrix into `out`, turned from the
@@ -522,18 +554,22 @@ function posePartsAt(
 	shape: Interiors['shapes'][string],
 	time: number,
 	out: Float32Array,
-	play?: PoseLayer[]
+	play?: PoseLayer[],
+	aim?: { yaw: number; pitch: number; deployed: number }
 ) {
 	const local = shape.nodes.map((n) => ({ rot: n.rot, pos: n.pos }));
 	let total = 0;
-	for (const { anim, t, weight, loop } of play ?? []) {
+	for (const { anim, t, weight, loop, inPlace } of play ?? []) {
 		if (weight < 0.002) continue;
 		total += weight;
 		const f = weight / total;
 		const pose = shape.nodes.slice();
 		for (const track of anim.tracks) {
 			const node = pose[track.node];
-			pose[track.node] = { ...node, ...sampleKeys(track.keys, t, loop) };
+			const sampled = sampleKeys(track.keys, t, loop);
+			// The run cycles carry the root a stride forward and loop it back, which snaps the body.
+			if (inPlace && node.parent < 0) sampled.pos = [node.pos[0], node.pos[1], sampled.pos[2]];
+			pose[track.node] = { ...node, ...sampled };
 		}
 		for (let i = 0; i < local.length; i++) {
 			const a = local[i];
@@ -551,14 +587,17 @@ function posePartsAt(
 		const t = (time / 1000 / shape.anim.duration) % 1;
 		for (const track of shape.anim.tracks) local[track.node] = sampleKeys(track.keys, t);
 	}
-	// The decoded replay has no turret state. Use each turret's placed rest pose.
+	// The decoded replay has no turret state, so a turret rests in its placed pose unless aimed.
 	if (shape.engage) {
 		const e = shape.engage;
-		const turn = forwardTurn(e);
+		const turn = aim ? aimTurn(e, aim.yaw) : forwardTurn(e);
+		const elevate = aim
+			? clamp01(e.restElev - (aim.pitch * 180) / Math.PI / ELEVATE_DEGREES)
+			: e.restElev;
 		for (const [tracks, t] of [
-			[e.power.tracks, 0],
+			[e.power.tracks, aim?.deployed ?? 0],
 			[e.turn, turn],
-			[e.elevate, e.restElev]
+			[e.elevate, elevate]
 		] as const)
 			for (const track of tracks) local[track.node] = sampleKeys(track.keys, t);
 	}
@@ -1116,11 +1155,17 @@ function playerMotionAt(r: Replay, t: number, ground: Ground) {
 	const jump = (1 - jet) * smooth(1.5, 4, vz) * (1 - smooth(1.2, 3.2, clearance));
 	const layers = [
 		{ move: 'root', weight: 1 - airborne - locomotion, t: 0 },
-		{ move: forward, weight: (locomotion * Math.abs(advance)) / direction, t: stride(forward) },
+		{
+			move: forward,
+			weight: (locomotion * Math.abs(advance)) / direction,
+			t: stride(forward),
+			inPlace: true
+		},
 		{
 			move: 'side left',
 			weight: (locomotion * Math.abs(left)) / direction,
-			t: left < 0 ? 1 - stride('side left') : stride('side left')
+			t: left < 0 ? 1 - stride('side left') : stride('side left'),
+			inPlace: true
 		},
 		{ move: 'jet', weight: airborne * jet, t: 0 },
 		{ move: 'jump run', weight: airborne * jump, t: clamp01(clearance / 3), loop: false },
@@ -1131,8 +1176,16 @@ function playerMotionAt(r: Replay, t: number, ground: Ground) {
 
 /** Turn that points the barrel along the shape's forward axis, which the mission faces at the enemy. */
 function forwardTurn(e: Engage) {
-	return (((((Math.PI / 2 - e.yaw0) * e.sign) / (2 * Math.PI)) % 1) + 1) % 1;
+	return aimTurn(e, Math.PI / 2);
 }
+
+/** Turn that points the barrel at `yaw`, an angle in the shape's own plane (its forward is π/2). */
+function aimTurn(e: Engage, yaw: number) {
+	return (((((yaw - e.yaw0) * e.sign) / (2 * Math.PI)) % 1) + 1) % 1;
+}
+
+/** Degrees of barrel pitch per unit of the plasma turret's (hellfiregun) elevate track; less is up. */
+const ELEVATE_DEGREES = 100;
 
 /**
  * Fetches the interiors file: a uint32 length, JSON (models and their mission placements),
@@ -1153,6 +1206,64 @@ async function loadInteriors(file: string) {
 	for (const m of Object.values(meta.models))
 		for (let i = m.index; i < m.index + m.indices; i++) indices[i] += m.vertex;
 	return { ...meta, vertices, indices };
+}
+
+/** The shapes every map shares (stations, turrets, flags, armors), fetched once. */
+let sharedShapes: ReturnType<typeof loadInteriors> | null = null;
+
+/**
+ * A map's interiors with the shared shapes added after its own models, and one texture sheet with
+ * the shapes' cells (in the map's palette) below the map's.
+ */
+async function loadMapInteriors({ interiors: files }: TribesMap) {
+	sharedShapes ??= loadInteriors('/data/tribes/base/shapes.bin');
+	sharedShapes.catch(() => (sharedShapes = null));
+	const [map, mapImg] = await Promise.all([loadInteriors(files.data), loadImage(files.textures)]);
+	const [shapes, shapeImg] = await Promise.all([
+		sharedShapes,
+		loadImage(`/images/tribes/base/shapes/${map.palette ?? 'lush.day'}.png`)
+	]);
+	const cell = mapImg.width / 8;
+	const offset = (mapImg.height / cell) * 8;
+	const vertices = new Float32Array(map.vertices.length + shapes.vertices.length);
+	vertices.set(map.vertices);
+	vertices.set(shapes.vertices, map.vertices.length);
+	const mapVertices = map.vertices.length / 12;
+	for (let i = map.vertices.length + 5; i < vertices.length; i += 12) vertices[i] += offset;
+	const indices = new Uint32Array(map.indices.length + shapes.indices.length);
+	indices.set(map.indices);
+	for (let i = 0; i < shapes.indices.length; i++)
+		indices[map.indices.length + i] = shapes.indices[i] + mapVertices;
+	const shapeModels = Object.fromEntries(
+		Object.entries(shapes.models).map(([name, m]) => [
+			name,
+			{ ...m, vertex: m.vertex + mapVertices, index: m.index + map.indices.length }
+		])
+	);
+	const shapeData = Object.fromEntries(
+		Object.entries(shapes.shapes).map(([name, shape]) => [
+			name,
+			{
+				...shape,
+				lights: shape.lights?.map((l) => ({ ...l, first: l.first + offset, last: l.last + offset }))
+			}
+		])
+	);
+	const image = new ImageData(mapImg.width, mapImg.height + shapeImg.height);
+	image.data.set(mapImg.data);
+	image.data.set(shapeImg.data, mapImg.data.length);
+	return {
+		interiors: {
+			...map,
+			models: { ...map.models, ...shapeModels },
+			shapes: shapeData,
+			blinks: shapes.blinks.map((layer) => layer + offset),
+			glows: shapes.glows?.map((layer) => layer + offset),
+			vertices,
+			indices
+		},
+		image
+	};
 }
 
 function interiorMesh(
@@ -1255,18 +1366,19 @@ function solidImage([r, g, b]: number[]) {
 /** Fetches what a map's scene needs, so a recording can be added later without loading it twice. */
 export async function loadReplayMap(mission: TribesMap) {
 	await afterPaint();
+	const withShapes = loadMapInteriors(mission);
 	return Promise.all([
 		loadTerrain(mission),
-		loadInteriors(mission.interiors.data),
+		withShapes.then(({ interiors }) => interiors),
 		loadImage(mission.world.tiles),
 		mission.world.sky
 			? loadImage(mission.world.sky)
 			: Promise.resolve(solidImage(mission.skyColor ?? [0.6, 0.6, 0.6])),
-		loadImage(mission.interiors.textures),
+		withShapes.then(({ image }) => image),
 		loadImage(mission.interiors.lightmaps),
 		loadBlastAsset('bluex'),
 		loadBlastAsset('fiery'),
-		loadImage('/images/tribes/replay/heavy-armor.png').catch(() => null),
+		loadImage('/images/tribes/replay/armors.png').catch(() => null),
 		loadDeathMoves(),
 		loadWeaponAssets()
 	]);
@@ -1303,6 +1415,61 @@ void main() {
 }`;
 
 type MapAssets = Awaited<ReturnType<typeof loadReplayMap>>;
+
+/** The live bot match for a mission that asks for bots, on its outdoor drop points. */
+function createBots(
+	mission: TribesMap,
+	map: TerrainData,
+	interiors: Interiors,
+	collision: ReturnType<typeof createBaseCollision>,
+	ground: Ground,
+	deathMoves: Record<string, ShapeAnim>
+) {
+	const flags = ['beagle', 'dsword'].map(
+		(skin) => interiors.placements.find(({ model }) => model === `flag-${skin}`)?.pos
+	);
+	if (!mission.bots || !mission.spawns || !flags.every(Boolean)) return null;
+	const sceneOf = (p: number[]): [number, number, number] => [p[0], p[2], -p[1]];
+	const terrainAt = (x: number, y: number) => {
+		const [gx, gy] = toGrid(map, x, -y);
+		return heightAt(map, gx, gy);
+	};
+	// Drop points inside a base are on its floors, high above the ground or under a roof.
+	const outdoors = mission.spawns.map((team) => {
+		const open = team.filter(
+			([x, y, h]) => h - terrainAt(x, y) < 3 && !collision.hasCover(sceneOf([x, y, h + 1]))
+		);
+		return open.length ? open : team;
+	});
+	return createBotMatch(
+		{
+			ground,
+			move: (from, to) => {
+				const [x, h, z] = collision.slide(sceneOf(from), sceneOf(to), (p) =>
+					terrainAt(p[0], -p[2])
+				);
+				return [x, -z, h];
+			},
+			solid: (p) => p[2] < terrainAt(p[0], p[1]) || collision.touches(sceneOf(p)),
+			flags: flags as GameVec[],
+			spawns: outdoors,
+			nav: mission.botNav,
+			// The export keeps no teams, so a turret belongs to the team whose flag is nearer.
+			turrets: interiors.placements.flatMap(({ model, pos, rot }, placement) => {
+				if (model !== 'hellfiregun') return [];
+				const reach = flags.map((f) => Math.hypot(f![0] - pos[0], f![1] - pos[1]));
+				const team = reach[0] <= reach[1] ? 0 : 1;
+				return [{ placement, team, pos: [pos[0], pos[1], pos[2]] as GameVec, rot }];
+			})
+		},
+		{
+			perTeam: mission.bots,
+			deathMoves: Object.fromEntries(
+				Object.entries(deathMoves).map(([name, move]) => [name, move.duration * 1000])
+			)
+		}
+	);
+}
 
 /** Rain streaks around the camera. */
 const RAIN_DROPS = 1800;
@@ -1360,6 +1527,9 @@ export async function createReplayScene(
 			const [gx, gy] = toGrid(map, x, -y);
 			return heightAt(map, gx, gy);
 		};
+		const bots = !duel
+			? createBots(mission, map, interiors, baseCollision, groundAt, deaths)
+			: null;
 		const projectiles = createProjectileRenderer(
 			gl,
 			program,
@@ -1367,7 +1537,7 @@ export async function createReplayScene(
 			duel?.explosions ?? [],
 			groundAt,
 			blast,
-			players.length > 0,
+			players.length > 0 || !!bots,
 			!!weapons?.models['disc-shell'],
 			duel?.grenades,
 			grenadeBlast,
@@ -1573,10 +1743,11 @@ export async function createReplayScene(
 		let interiorLayers = 0;
 		for (let i = 5; i < interiors.vertices.length; i += 12)
 			interiorLayers = Math.max(interiorLayers, interiors.vertices[i] + 1);
-		textureArray(gl, interiorImg, 64, interiorLayers, gl.REPEAT);
+		// Eight cells to a row.
+		textureArray(gl, interiorImg, interiorImg.width / 8, interiorLayers, gl.REPEAT);
 		if (armorImg) {
 			gl.activeTexture(gl.TEXTURE6);
-			textureArray(gl, armorImg, 256, 2, gl.REPEAT);
+			textureArray(gl, armorImg, 256, armorImg.width / 256, gl.REPEAT);
 		}
 		if (weapons) {
 			gl.activeTexture(gl.TEXTURE7);
@@ -1682,8 +1853,16 @@ export async function createReplayScene(
 			...OBSERVERS.map(([name]) => name),
 			// Only the recording player's track is smooth enough to follow; the others' are pieced together.
 			...(players.length === 2 ? ['Duel Cam'] : []),
-			...(players.length ? [`Follow ${players[0].name}`] : [])
+			...(players.length ? [`Follow ${players[0].name}`] : []),
+			...(bots?.bots.map(({ name }) => `Follow ${name}`) ?? [])
 		];
+		const botBlasts = bots && blast ? createBlastDraw(gl, program, bots.blasts, blast) : null;
+		const plasmaAsset = bots?.turrets.length ? await loadBlastAsset('plasmaex') : null;
+		const boltBlasts =
+			bots && plasmaAsset ? createBlastDraw(gl, program, bots.plasmaBlasts, plasmaAsset) : null;
+		let shownBotTime = 0;
+		let shownFollowed: Bot | null = null;
+		const turretAt = new Map(bots?.turrets.map((turret) => [turret.placement, turret]) ?? []);
 
 		let seen = { eye: [0, 0, 0], target: [0, 0, 1] };
 		let previousFree: FreeCamera | undefined;
@@ -1694,6 +1873,19 @@ export async function createReplayScene(
 			spots: views.length,
 			views,
 			jetSounds: () => jetSounds,
+			ground: (x, y) => groundAt(x, y),
+			botChat: () => (bots ? { messages: bots.chat, time: shownBotTime } : null),
+			botHud: () =>
+				bots && {
+					time: Math.max(0, shownBotTime),
+					followed: shownFollowed && {
+						health: shownFollowed.alive
+							? Math.max(0, shownFollowed.health) / ARMORS[shownFollowed.armor].maxDamage
+							: 0,
+						energy: shownFollowed.energy / ARMORS[shownFollowed.armor].maxEnergy,
+						spotted: bots.spotted(shownFollowed)
+					}
+				},
 			rainSheltered: () => sheltered,
 			replay: duel
 				? {
@@ -1753,6 +1945,18 @@ export async function createReplayScene(
 				const watch = OBSERVERS[spot - 1];
 				const followed = players[spot - DUEL_VIEW - 1];
 				const replayTime = duel ? replayClock % duel.length : 0;
+				bots?.step(clock);
+				const botTime = clock - BOT_DELAY;
+				shownBotTime = botTime;
+				const followedBot = bots?.bots[spot - DUEL_VIEW]?.spawned
+					? bots.bots[spot - DUEL_VIEW]
+					: undefined;
+				shownFollowed = followedBot ?? null;
+				const follow = followed
+					? { r: followed, time: replayTime }
+					: followedBot
+						? { r: followedBot.track, time: botTime }
+						: null;
 				if (free) {
 					const from = free === previousFree ? previousEye : free.eye;
 					// Squares the mission opened have no ground to stop the camera.
@@ -1768,10 +1972,10 @@ export async function createReplayScene(
 						eye[1] + Math.sin(free.pitch),
 						eye[2] + Math.cos(free.yaw) * flat
 					];
-				} else if (followed) {
-					const at = playerAt(followed, replayTime, groundAt);
+				} else if (follow) {
+					const at = playerAt(follow.r, follow.time, groundAt);
 					const [x, y, z] = at.pos;
-					const aim = followAim(followed, replayTime, at.facing, at.pitch);
+					const aim = followAim(follow.r, follow.time, at.facing, at.pitch);
 					const c = Math.cos(aim.yaw);
 					const s = Math.sin(aim.yaw);
 					const flat = Math.cos(aim.pitch);
@@ -1842,7 +2046,7 @@ export async function createReplayScene(
 
 				const tanX = 1;
 				const tanY = (tanX * h) / w;
-				const near = free || followed ? 0.25 : 1;
+				const near = free || follow ? 0.25 : 1;
 				const far = 2000;
 				const view = [
 					right[0],
@@ -1956,6 +2160,14 @@ export async function createReplayScene(
 							{ anim: opening, t: open, weight: 1, loop: false }
 						]);
 						gl.uniformMatrix4fv(mu.parts, false, stationPose);
+					} else if (turretAt.has(index)) {
+						const turret = turretAt.get(index)!;
+						posePartsAt(interiors.shapes[model], 0, stationPose, undefined, {
+							yaw: turret.yaw - turret.rot,
+							pitch: turret.pitch,
+							deployed: turret.deployed
+						});
+						gl.uniformMatrix4fv(mu.parts, false, stationPose);
 					} else if (poses[model]) gl.uniformMatrix4fv(mu.parts, false, poses[model]);
 					gl.uniform3f(mu.offset, pos[0], pos[2], -pos[1]);
 					gl.uniform1f(mu.turn, -rot - (spin ? clock * SPIN : 0));
@@ -1984,12 +2196,20 @@ export async function createReplayScene(
 				// The recorded duel loops; each player's legs follow the ground it covers.
 				const jets: ReplayJet[] = [];
 				jetSounds = [];
-				for (const r of players) {
+				const actors: { r: Replay; time: number; live: Bot | null }[] = [
+					...(duel ? players : [])
+						.filter((r) => !missingAt(r, replayTime))
+						.map((r) => ({ r, time: replayTime, live: null })),
+					...(bots?.bots ?? [])
+						.filter((live) => live.spawned)
+						.map((live) => ({ r: live.track, time: botTime, live }))
+				];
+				for (const { r, time, live } of actors) {
 					const shape = interiors.shapes[r.model];
 					const model = interiors.models[r.model];
-					if (!shape?.moves || !model || !duel || missingAt(r, replayTime)) continue;
-					const at = playerAt(r, replayTime, groundAt);
-					const death = at.deathMove ? deaths[at.deathMove] : null;
+					if (!shape?.moves || !model) continue;
+					const at = playerAt(r, time, groundAt);
+					const death = at.deathMove ? (shape.moves[at.deathMove] ?? deaths[at.deathMove]) : null;
 					const pose =
 						death && at.deathAge !== undefined
 							? [
@@ -2019,8 +2239,7 @@ export async function createReplayScene(
 						const turn = Math.PI / 2 - at.facing;
 						const [c, s] = [Math.cos(turn), Math.sin(turn)];
 						const matrices = poses[r.model];
-						// The full-detail heavy armor rig's right and left foot bones.
-						const feet = [27, 33].map((node): [number, number, number] => {
+						const feet = ARMOR_FEET[r.model.split('-')[0]].map((node): [number, number, number] => {
 							const i = node * 16 + 12;
 							const [px, py, pz] = matrices.subarray(i, i + 3);
 							return [x + px * c - pz * s, z + py - 0.12, -y + px * s + pz * c];
@@ -2039,13 +2258,17 @@ export async function createReplayScene(
 						}
 					}
 					if (!weapons || at.deathAge !== undefined) continue;
-					const equip = r.equipment.findLast(([time]) => time <= replayTime + 350);
-					const lastRespawn = r.deaths.findLast(({ end }) => end <= replayTime)?.end ?? -Infinity;
-					const chainFlash = r.firing.some((at) => replayTime >= at && replayTime - at < 60);
-					const spinning = r.firing.some((at) => Math.abs(at - replayTime) < 1500);
-					if (!spinning && (!equip || equip[0] < lastRespawn || replayTime - equip[0] > 6000))
+					const equip = r.equipment.findLast(([at]) => at <= time + 350);
+					const lastRespawn = r.deaths.findLast(({ end }) => end <= time)?.end ?? -Infinity;
+					const chainFlash = r.firing.some((at) => time >= at && time - at < 60);
+					const spinning = live
+						? live.weapon === 'chaingun'
+						: r.firing.some((at) => Math.abs(at - time) < 1500);
+					// Bots always hold their weapon; the recording only shows one around when it was used.
+					if (!live && !spinning && (!equip || equip[0] < lastRespawn || time - equip[0] > 6000))
 						continue;
-					const weapon = weapons.models[spinning ? 'chaingun' : (equip?.[1] ?? '')];
+					const weapon =
+						weapons.models[live?.weapon ?? (spinning ? 'chaingun' : (equip?.[1] ?? ''))];
 					if (!weapon) continue;
 					gl.bindVertexArray(weaponVao);
 					gl.uniform1i(mu.textures, 7);
@@ -2065,7 +2288,7 @@ export async function createReplayScene(
 					gl.uniform1i(mu.textures, 3);
 					gl.bindVertexArray(interiorVao);
 				}
-				if (weapons && players.length) {
+				if (weapons && (players.length || bots)) {
 					// Discs, tracers and ricochet sparks use the game's shapes, placed through part 10.
 					const place = (x: number[], y: number[], z: number[], at: number[], name: string) => {
 						const model = weapons.models[name];
@@ -2081,20 +2304,31 @@ export async function createReplayScene(
 					gl.uniform1f(mu.lightRow, 0);
 					gl.uniform1f(mu.turn, 0);
 					gl.uniform2f(mu.tilt, 0, 0);
-					const discPoses = (projectiles?.flights ?? [])
-						.filter((d) => replayTime >= d.time && replayTime < d.time + d.duration)
-						.map((d) => {
-							const age = replayTime - d.time;
-							const at = d.origin.map((v, k) => v + d.velocity[k] * age);
-							const flat = Math.hypot(d.velocity[0], d.velocity[2]) || 1;
-							const ahead = [d.velocity[0] / flat, 0, d.velocity[2] / flat];
-							const spin = age * 0.03;
-							const [c, s] = [Math.cos(spin), Math.sin(spin)];
-							const side = [-ahead[2], 0, ahead[0]];
-							const x = side.map((v, k) => v * c + ahead[k] * s);
-							const y = ahead.map((v, k) => v * c - side[k] * s);
-							return { x, y, at };
-						});
+					const discPoses = [
+						...(projectiles?.flights ?? [])
+							.filter((d) => replayTime >= d.time && replayTime < d.time + d.duration)
+							.map((d) => ({ ...d, age: replayTime - d.time })),
+						...(bots?.projectiles ?? [])
+							.filter(
+								(d) => d.kind === 'disc' && botTime >= d.time && botTime < (d.end ?? Infinity)
+							)
+							.map((d) => ({
+								origin: scenePoint(d.origin),
+								velocity: scenePoint(d.vel).map((v) => v / 1000),
+								age: botTime - d.time
+							}))
+					].map((d) => {
+						const age = d.age;
+						const at = d.origin.map((v, k) => v + d.velocity[k] * age);
+						const flat = Math.hypot(d.velocity[0], d.velocity[2]) || 1;
+						const ahead = [d.velocity[0] / flat, 0, d.velocity[2] / flat];
+						const spin = age * 0.03;
+						const [c, s] = [Math.cos(spin), Math.sin(spin)];
+						const side = [-ahead[2], 0, ahead[0]];
+						const x = side.map((v, k) => v * c + ahead[k] * s);
+						const y = ahead.map((v, k) => v * c - side[k] * s);
+						return { x, y, at };
+					});
 					for (const { x, y, at } of discPoses) place(x, y, [0, 1, 0], at, 'disc-shell');
 					for (const g of thrown) {
 						if (replayTime < g.from || replayTime >= g.to) continue;
@@ -2133,13 +2367,59 @@ export async function createReplayScene(
 						];
 						place(side, dir, lift, at, f.weapon === 'plasma' ? 'plasma-bolt' : 'tracer');
 					}
+					for (const bolt of bots?.projectiles ?? []) {
+						const age = botTime - bolt.time;
+						if (bolt.kind !== 'fusion' || age < 0 || botTime >= (bolt.end ?? Infinity)) continue;
+						const at = scenePoint(bolt.origin.map((v, k) => v + (bolt.vel[k] * age) / 1000));
+						const speed = Math.hypot(...bolt.vel) || 1;
+						const dir = scenePoint(bolt.vel).map((v) => v / speed);
+						const flat = Math.hypot(dir[0], dir[2]) || 1;
+						const side = [-dir[2] / flat, 0, dir[0] / flat];
+						const lift = [
+							side[1] * dir[2] - side[2] * dir[1],
+							side[2] * dir[0] - side[0] * dir[2],
+							side[0] * dir[1] - side[1] * dir[0]
+						];
+						place(side, dir, lift, at, 'fusion-bolt');
+					}
 					const first = shots.findIndex((s) => s.time > replayTime - 2000);
+					const rounds: {
+						time: number;
+						age: number;
+						direction: number[];
+						flight: number;
+						impact: number[];
+						variant: number;
+						head: number[];
+						spark: boolean;
+					}[] = [];
 					for (let i = Math.max(0, first); i < shots.length && shots[i].time <= replayTime; i++) {
 						const shot = shots[i];
 						const age = replayTime - shot.time;
+						rounds.push({ ...shot, age, head: tracerAt(shot, age), spark: true });
+					}
+					for (const shot of bots?.shots ?? []) {
+						const age = botTime - shot.time;
+						if (age < 0 || age > shot.flight + SPARK_MS) continue;
+						const origin = scenePoint(shot.origin);
+						const direction = scenePoint(shot.dir);
+						const along = (ms: number) =>
+							origin.map((v, k) => v + (direction[k] * shot.speed * ms) / 1000);
+						rounds.push({
+							time: shot.time,
+							age,
+							direction,
+							flight: shot.flight,
+							impact: along(shot.flight),
+							variant: shot.variant,
+							head: along(age),
+							spark: shot.weapon === 'chaingun'
+						});
+					}
+					for (const shot of rounds) {
+						const { age, head } = shot;
 						const d = shot.direction;
 						if (age < shot.flight) {
-							const head = tracerAt(shot, age);
 							const flat = Math.hypot(d[0], d[2]) || 1;
 							const side = [-d[2] / flat, 0, d[0] / flat];
 							const lift = [
@@ -2154,7 +2434,7 @@ export async function createReplayScene(
 								head.map((v, k) => v - d[k] * 2),
 								'tracer'
 							);
-						} else if (age < shot.flight + SPARK_MS) {
+						} else if (shot.spark && age < shot.flight + SPARK_MS) {
 							const spark = (age - shot.flight) / SPARK_MS;
 							const turn = shot.variant * 2.1 + shot.time;
 							const [c, s] = [Math.cos(turn), Math.sin(turn)];
@@ -2175,7 +2455,29 @@ export async function createReplayScene(
 					gl.disable(gl.BLEND);
 					gl.uniform1i(mu.textures, 3);
 				}
-				projectiles?.draw(replayTime, viewProj, eye, right, up, forward, w / tanX, jets);
+				projectiles?.draw(
+					duel ? replayTime : botTime,
+					viewProj,
+					eye,
+					right,
+					up,
+					forward,
+					w / tanX,
+					jets
+				);
+				if (botBlasts || boltBlasts) {
+					gl.enable(gl.BLEND);
+					gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+					gl.depthMask(false);
+					const scale = (p: number[]) => {
+						const depth = forward.reduce((sum, dir, k) => sum + dir * (p[k] - eye[k]), 0);
+						return (2 * Math.max(0, depth)) / (w / tanX);
+					};
+					botBlasts?.(botTime, viewProj, right, up, forward, scale);
+					boltBlasts?.(botTime, viewProj, right, up, forward, scale);
+					gl.depthMask(true);
+					gl.disable(gl.BLEND);
+				}
 				if (fields.length) {
 					gl.useProgram(modelProg);
 					gl.bindVertexArray(interiorVao);

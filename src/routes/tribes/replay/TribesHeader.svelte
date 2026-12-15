@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tribesMaps } from '$lib/data/tribes/maps';
@@ -24,9 +24,10 @@
 		faVolumeXmark
 	} from '@fortawesome/free-solid-svg-icons';
 	import ReplayChat from './ReplayChat.svelte';
-	import { chatEndAt } from './replayChat';
+	import ReplayHud from './ReplayHud.svelte';
+	import { chatEndAt, type ReplayMessage } from './replayChat';
 	import { createReplayAudio } from './replayAudio';
-	import { createReplayScene, loadReplayMap, type FreeCamera, type ReplayKill, type ReplayScene } from './scene';
+	import { createReplayScene, loadReplayMap, type BotHud, type FreeCamera, type ReplayKill, type ReplayScene } from './scene';
 	import type { TribesMap, TribesReplay } from '$lib/types/tribes';
 
 	let {
@@ -55,6 +56,9 @@
 	let views = $state.raw<string[]>([]);
 	let replay = $state.raw<ReplayScene['replay']>(null);
 	let replayTime = 0;
+	let botChat = $state.raw<ReplayMessage[] | null>(null);
+	let botHud = $state.raw<{ hud: BotHud; heading: number } | null>(null);
+	let hudShownAt = 0;
 	let shownTime = $state(0);
 	let paused = $state(false);
 	let speed = $state(1);
@@ -129,6 +133,23 @@
 	let flying = $state(false);
 	let mouseLocked = $state(false);
 	let free: FreeCamera | null = null;
+	const local = ['localhost', '127.0.0.1', '[::1]'].includes(page.url.hostname);
+	let cameraReadout = $state('');
+
+	/** The free camera in the mission's own terms: game x, y, height and a .MIS marker's rotation. */
+	function readCamera(cam: FreeCamera, ground: number) {
+		const [x, height, y] = [cam.eye[0], cam.eye[1], -cam.eye[2]];
+		// A mission's heading looks along (-sin, cos); the free camera's yaw is turned half a circle from it.
+		let heading = cam.yaw + Math.PI;
+		heading -= Math.round(heading / (2 * Math.PI)) * 2 * Math.PI;
+		const deg = (r: number) => ((r * 180) / Math.PI).toFixed(1);
+		const n = (v: number) => v.toFixed(2);
+		return [
+			`x ${n(x)}  y ${n(y)}  height ${n(height)}  (${n(height - ground)} m above ground)`,
+			`heading ${deg(heading)}°  pitch ${deg(cam.pitch)}°`,
+			`position = "${n(x)} ${n(y)} ${n(height)}"; rotation = "${cam.pitch.toFixed(3)} 0 ${heading.toFixed(3)}";`
+		].join('\n');
+	}
 	const held = new Set<string>();
 	let refresh = () => {};
 
@@ -259,27 +280,21 @@
 	}
 
 	function placeReplayChat() {
-		if (!header || !brand) return;
+		if (!header) return;
 		const frame = header.getBoundingClientRect();
-		const image = brand.querySelector('img');
-		const logoBox = (image ?? brand).getBoundingClientRect();
-		const aspect =
-			image?.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : 0;
-		const logoWidth = aspect ? Math.min(logoBox.width, logoBox.height * aspect) : logoBox.width;
-		const logoHeight = aspect ? logoWidth / aspect : logoBox.height;
-		const logoBottom = logoBox.top + (logoBox.height + logoHeight) / 2;
 		const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
 		const width = Math.min(33 * rem, frame.width - 16);
-		const centeredWidth = Math.min(
-			width,
-			frame.width - 2 * (logoBox.left + logoWidth - frame.left + 8)
-		);
+		// A bot match's HUD takes the top corners: health and energy on the left, clock and compass on the right.
+		const corners = [...header.querySelectorAll('.hud > *')].map((el) => el.getBoundingClientRect().width);
+		const side = botHud && corners.length ? Math.max(...corners) + 16 : 0;
+		const centeredWidth = Math.min(width, frame.width - 2 * side);
 		const canFitAtTop = centeredWidth >= Math.min(width, 16 * rem);
 		chatWidth = canFitAtTop ? centeredWidth : width;
-		chatTop = canFitAtTop ? 8 : Math.max(8, logoBottom - frame.top + 8);
+		chatTop = canFitAtTop ? 8 : 8 + 5.5 * rem;
 	}
 
-	function toggleExpanded() {
+	/** Opens or closes the full view. `quiet` opens it without starting the music or sound. */
+	function toggleExpanded(quiet = false) {
 		if (!header) return;
 		if (expanded) {
 			replayAudio?.reset();
@@ -295,16 +310,16 @@
 		}
 		seek(0);
 		expanded = true;
-		if (!soundChosen && muted) toggleSound();
+		if (!quiet && !soundChosen && muted) toggleSound();
 		else updateRainAudio();
-		if (!boardShown) music?.start();
+		if (!quiet && !boardShown) music?.start();
 		if (recording && !replay) loadRecording();
 		else if (!boardShown) introduceBoard();
 		restHeight = header.offsetHeight;
 		expandHeight = restHeight;
 		placeReplayChat();
 		refresh();
-		// The logo shrinks into the corner as the header grows; show the chat once it has.
+		// Show the chat once the header has grown.
 		setTimeout(() => {
 			if (!expanded) return;
 			placeReplayChat();
@@ -451,6 +466,7 @@
 			sceneShown = !!next;
 			views = next?.views ?? [];
 			replay = next?.replay ?? null;
+			botChat = null;
 			if (expanded && replay) {
 				if (!soundChosen && muted) toggleSound();
 				if (!boardShown) introduceBoard();
@@ -473,6 +489,25 @@
 			if (length) {
 				shownTime = Math.floor(replayTime / 250) * 250;
 				if (expanded && replay?.chat) chatEnd = chatEndAt(replay.chat, replayTime);
+			}
+			const hud = expanded ? scene.botHud() : null;
+			const now = performance.now();
+			if (!hud) botHud = null;
+			else if (now - hudShownAt > 100) {
+				hudShownAt = now;
+				const cam = scene.camera();
+				const first = !botHud;
+				// A mission heading h looks along (-sin h, cos h); the camera's yaw is half a turn from it.
+				botHud = {
+					hud,
+					heading: (-(cam.yaw + Math.PI) * 180) / Math.PI
+				};
+				if (first) void tick().then(placeReplayChat);
+			}
+			const live = expanded ? scene.botChat() : null;
+			if (live) {
+				botChat = live.messages;
+				chatEnd = chatEndAt(live.messages, live.time);
 			}
 			const wasSheltered = scene.rainSheltered();
 			ctx.drawImage(
@@ -525,6 +560,7 @@
 			if (!flying) followPresence();
 			if (
 				!still &&
+				!flying &&
 				(!expanded || (autoCam && !introducing)) &&
 				!document.hidden &&
 				views.length > 1 &&
@@ -534,6 +570,8 @@
 				autoCamera(autoViewElapsed);
 			}
 			draw();
+			if (flying && local && free && scene)
+				cameraReadout = readCamera(free, scene.ground(free.eye[0], -free.eye[2]));
 			if (expanded && !paused && !muted && !document.hidden && scene)
 				replayAudio?.update(replayTime, speed, scene.camera().eye, scene.jetSounds());
 			frame = requestAnimationFrame(loop);
@@ -555,8 +593,13 @@
 		};
 
 		const host = el.parentElement!;
+		let grabTimer: ReturnType<typeof setTimeout> | undefined;
 		const next = (e: MouseEvent) => {
-			if (!isControl(e.target) && !expanded) stepSpot(1);
+			if (isControl(e.target)) return;
+			if (!expanded) return stepSpot(1);
+			clearTimeout(grabTimer);
+			if (document.fullscreenElement) void document.exitFullscreen();
+			else void header?.requestFullscreen();
 		};
 		const noSelect = (e: MouseEvent) => {
 			if (e.detail > 1 && !isControl(e.target)) e.preventDefault();
@@ -564,8 +607,13 @@
 		const grab = (e: MouseEvent) => {
 			// Clicking the view steps into the free camera, and clicking again steps back out.
 			if (!expanded || isControl(e.target)) return;
-			toggleFlying();
-			if (flying) host.requestPointerLock();
+			clearTimeout(grabTimer);
+			if (e.detail > 1) return;
+			// Wait out a double click, which toggles full screen instead.
+			grabTimer = setTimeout(() => {
+				toggleFlying();
+				if (flying) host.requestPointerLock();
+			}, 250);
 		};
 		const locked = () => {
 			mouseLocked = document.pointerLockElement === host;
@@ -631,7 +679,11 @@
 		});
 		io.observe(el);
 
+		// A link to a map opens it full size, without starting the music.
+		if (page.url.searchParams.has('map')) toggleExpanded(true);
+
 		return () => {
+			clearTimeout(grabTimer);
 			disposed = true;
 			cancelAnimationFrame(frame);
 			ro.disconnect();
@@ -677,17 +729,20 @@
 		class:opacity-0={!sceneShown}
 		aria-hidden="true"
 	></canvas>
-	<div class="relative px-5 py-6 sm:px-6">
+	<div class="brand relative px-5 py-6 sm:px-6">
 		<h1 bind:this={brand}>
 			<img class="logo" src={logo} alt={title} />
 		</h1>
 	</div>
+	{#if expanded && chatPlaced && botHud && !replay}
+		<ReplayHud hud={botHud.hud} heading={botHud.heading} />
+	{/if}
 	{#if expanded && chatPlaced && showBoard && replay?.scoreboard}
 		<ReplayScoreboard board={replay.scoreboard} time={shownTime} info={boardInfo} />
 	{/if}
-	{#if expanded && chatPlaced && !showBoard && replay?.chat}
+	{#if expanded && chatPlaced && !showBoard && (replay?.chat ?? (botChat && chatEnd))}
 		<ReplayChat
-			messages={replay.chat}
+			messages={replay?.chat ?? botChat ?? []}
 			end={chatEnd}
 			seek={seekRevision}
 			top={chatTop}
@@ -909,10 +964,13 @@
 							aria-expanded="true"
 							aria-label="Collapse"
 							title="Collapse"
-							onclick={toggleExpanded}><Icon data={faCompress} /></button
+							onclick={() => toggleExpanded()}><Icon data={faCompress} /></button
 						>
 					</div>
 				</div>
+				{#if flying && local && cameraReadout}
+					<pre class="camera-readout">{cameraReadout}</pre>
+				{/if}
 			</div>
 		{:else}
 			<span class="map-name">{map.name}</span>
@@ -921,7 +979,7 @@
 				aria-expanded="false"
 				aria-label={recording ? 'Watch the replay' : 'Expand'}
 				title={recording ? 'Watch the replay' : 'Expand'}
-				onclick={toggleExpanded}><Icon data={recording ? faFilm : faExpand} scale={1.25} /></button
+				onclick={() => toggleExpanded()}><Icon data={recording ? faFilm : faExpand} scale={1.25} /></button
 			>
 		{/if}
 	{/if}
@@ -968,6 +1026,20 @@
 		object-position: left;
 	}
 
+	/* Expanded, the logo moves to the bottom corner, out of the way of the HUD along the top. */
+	.expanded .brand {
+		position: absolute;
+		left: 0;
+		bottom: 4.25rem;
+		z-index: 1;
+		padding: 0 0.75rem;
+		pointer-events: none;
+	}
+
+	.expanded .logo {
+		height: clamp(2.5rem, 1.5rem + 3vw, 4.5rem);
+	}
+
 	.expand-text {
 		position: absolute;
 		right: 0.5rem;
@@ -1004,6 +1076,17 @@
 		.map-name {
 			right: 0.75rem;
 		}
+	}
+
+	.camera-readout {
+		margin: 0;
+		align-self: flex-end;
+		font-family: monospace;
+		font-size: 0.75rem;
+		line-height: 1.4;
+		text-align: right;
+		white-space: pre;
+		user-select: text;
 	}
 
 	/* The replay bar copies the game's HUD panels: dark fill, green rails with corner ticks. */
