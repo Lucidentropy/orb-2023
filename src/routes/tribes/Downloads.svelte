@@ -121,6 +121,48 @@
 	});
 
 	const category = $derived(TRIBES_DOWNLOAD_CATEGORIES.find((c) => c.id === activeTab)!);
+
+	// Prefer the current folder's deep links, then credit remaining sites and repositories.
+	function provider(href: string) {
+		const { hostname, pathname } = new URL(href);
+		return hostname === 'github.com'
+			? hostname + pathname.split('/').slice(0, 3).join('/')
+			: hostname;
+	}
+
+	const resourceLinks = $derived.by(() => {
+		const links = category.collections.filter(([, href]) => isAllowed(href));
+		const seen = new Set(links.map(([, href]) => provider(href)));
+		function add(name: string, href: string) {
+			const id = provider(href);
+			if (seen.has(id) || !isAllowed(href)) return;
+			seen.add(id);
+			links.push([name, href]);
+		}
+
+		const downloads = gameDownloads.flatMap(({ items }) => items.flatMap(({ links }) => links));
+		const keys = new Set([...catalogSources, ...downloads.map(([key]) => key)]);
+		for (const key of keys) {
+			if (key === 'github') continue;
+			const { name, href } = TRIBES_SOURCES[key];
+			add(name, href);
+		}
+		for (const [, href] of [
+			...downloads,
+			...Object.values(catalog ?? {}).flatMap((items) =>
+				items.flatMap((item) => item[3].filter(([key]) => key === 'github'))
+			)
+		]) {
+			if (href.startsWith('https://github.com/')) {
+				const repo = provider(href);
+				add(repo.slice('github.com/'.length), `https://${repo}`);
+			}
+		}
+		for (const folder of TRIBES_DOWNLOAD_CATEGORIES) {
+			for (const [name, href] of folder.collections) add(name, href);
+		}
+		return links;
+	});
 	const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));
 
 	// Search and source apply to every tab, so the tab counts show where matches are.
@@ -464,8 +506,8 @@
 		</div>
 
 		<div class="flex flex-wrap items-baseline gap-x-5 gap-y-2 text-sm leading-relaxed">
-			<span class="text-orb-highlight/60">Browse whole collections:</span>
-			{#each category.collections.filter(([, url]) => isAllowed(url)) as [label, href] (href)}
+			<span class="text-orb-highlight/60">Resources provided by:</span>
+			{#each resourceLinks as [label, href] (href)}
 				<a {href} target="_blank" rel="noopener noreferrer">{label} ↗</a>
 			{/each}
 		</div>
