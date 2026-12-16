@@ -55,6 +55,7 @@
 
 	const navCards: NavCard[] = [
 		{ href: '/gta',          label: 'Crew',              available: true },
+		{ href: '/gta/weeklyupdates', label: 'Weekly Updates', available: true },
 		{ href: '/gta/screenshots', label: 'Screenshots',     available: true, allGames: true },
 		{ href: '/gta/vehicles', label: 'Vehicle Collection', available: true },
 		{ href: '/gta/guides',   label: 'Reference Guides',   available: true },
@@ -106,7 +107,7 @@
 			<Rockstarlogo class="w-12 h-12 md:w-14 md:h-14 drop-shadow-[0_0_12px_rgba(255,255,255,0.2)]" />
 			<p class="font-mono text-xs uppercase tracking-[0.3em] text-white/70 mb-0">Grand Theft Auto · Clan Orb</p>
 			<p class="gta-title text-6xl md:text-8xl leading-[0.9] mb-0">GTA Online</p>
-			<p class="font-mono text-xs uppercase tracking-[0.2em] text-orb-highlight mb-0">Crew, vehicles and guides</p>
+			<p class="font-mono text-xs uppercase tracking-[0.2em] text-orb-highlight mb-0">Crew, weekly updates, vehicles and guides</p>
 		</div>
 	</div>
 
@@ -208,7 +209,7 @@
 		.gta-tabs { margin-left: -1.5rem; margin-right: -1.5rem; }
 	}
 	@media (min-width: 768px) {
-		.gta-tabs { margin-left: -40px; margin-right: -40px; justify-content: center; }
+		.gta-tabs { margin-left: -40px; margin-right: -40px; justify-content: safe center; }
 	}
 	.gta-tab {
 		padding: 0.75rem 1.1rem;
