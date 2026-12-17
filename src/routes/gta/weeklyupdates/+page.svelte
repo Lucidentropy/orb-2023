@@ -34,11 +34,22 @@
 		year: 'numeric',
 		timeZone: 'UTC'
 	});
+	const shortDate = new Intl.DateTimeFormat('en-US', {
+		month: 'short',
+		day: 'numeric',
+		timeZone: 'UTC'
+	});
+	function dateRange(opening: number, reset: number) {
+		return shortDate.formatRange(opening, reset - 86400000);
+	}
 	import { onMount } from 'svelte';
 	import { invalidate } from '$app/navigation';
 	let clock = $state(0);
 	const now = $derived(Math.max(clock, data.now));
 	const remaining = $derived(Math.max(0, (data.week?.reset ?? now) - now));
+	const elapsed = $derived(
+		data.week ? Math.max(0, 1 - remaining / (data.week.reset - data.week.opening)) : 0
+	);
 	const mins = $derived(Math.ceil(remaining / 60000));
 	const today = $derived(new Date(now - 6 * 3600000).getUTCDay());
 	onMount(() => {
@@ -111,11 +122,29 @@
 			'2x',
 			'3x',
 			'4x',
+			'5x',
 			...(data.week?.bonuses.map((b) => b.cash) ?? []).filter(
 				(m) => m && /^[0-9.]+x$/.test(m) && m !== '1x'
 			)
 		])
 	]);
+
+	function groupMissions(missions: string[]) {
+		const groups = new Map<string, string[]>();
+		for (const mission of missions) {
+			const series = mission.split(/: | - /)[0].replace(/ [IVX]+$/, '');
+			const group = groups.get(series) ?? [];
+			group.push(mission);
+			groups.set(series, group);
+		}
+		const related = [...groups].filter(([, group]) => group.length > 1);
+		return {
+			titles: related.map(([series]) => series),
+			missions: related.flatMap(([, group]) => group),
+			standalone: [...groups.values()].filter((group) => group.length === 1).flat()
+		};
+	}
+
 	const gunVanAvailable = $derived(maps.some((group) => group.id === 'gun-van'));
 	const sourceCredits = $derived<[string, [string, string][], string, [string, string]?][]>([
 		[
@@ -179,15 +208,21 @@
 <div class="flex flex-col gap-6 text-orb-highlight">
 	<h3>GTA 5 Online — Weekly Updates</h3>
 	<p class="body-secondary -mt-4">
-		Weekly reset on Thursdays at 10:00 UTC{data.week && remaining
-			? ' · Next reset ' + date.format(data.week.reset)
-			: ''}
+		{#if data.report && data.week}
+			{data.report.title} · {dateRange(data.report.opening, data.report.reset)}
+			{#if remaining}
+				· Next rotation {date.format(data.week.reset)} at 10:00 UTC{/if}
+		{:else}
+			{data.week && remaining
+				? 'Next reset ' + date.format(data.week.reset) + ' at 10:00 UTC'
+				: 'Weekly reset is usually Thursday at 10:00 UTC'}
+		{/if}
 	</p>
 	{#if data.week}
 		{@const week = data.week}
 		<div class="space-y-1">
 			<div class="flex justify-between text-xs text-orb-muted tabular-nums">
-				<span>Week {data.weekNumber}</span>
+				<span>{dateRange(week.opening, week.reset)}</span>
 				<span
 					>{remaining
 						? Math.floor(mins / 1440) +
@@ -202,10 +237,10 @@
 			<div
 				class="progress"
 				role="progressbar"
-				aria-label="Week elapsed"
-				aria-valuenow={Math.round(100 * (1 - remaining / 604800000))}
+				aria-label="Rotation elapsed"
+				aria-valuenow={Math.round(100 * elapsed)}
 			>
-				<div class="progress-bar" style:width={100 * (1 - remaining / 604800000) + '%'}></div>
+				<div class="progress-bar" style:width={100 * elapsed + '%'}></div>
 			</div>
 		</div>
 		{#if !remaining}
@@ -218,9 +253,19 @@
 				The latest refresh failed. Showing the copy saved on {date.format(week.fetched)}.
 			</p>
 		{/if}
+		{#if data.report?.highlights.length}
+			<section>
+				<h2 class="mb-3 font-display text-2xl text-white">Event highlights</h2>
+				<ul class="grid list-none! gap-4 p-0! md:grid-cols-3">
+					{#each data.report.highlights as highlight (highlight)}
+						<li class="orb-card text-sm">{highlight}</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 		<section>
 			<h2 class="mb-3 font-display text-2xl text-white">GTA$ Bonuses</h2>
-			<div class="grid gap-4 md:grid-cols-3">
+			<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 				{#each multipliers as rate (rate)}
 					{@const rewards = week.bonuses.filter((b) => b.cash === rate)}
 					<div class="orb-card flex items-stretch p-0!">
@@ -229,24 +274,22 @@
 						>
 							{rate.replace('x', '×')}
 						</div>
-						<div class="min-w-0 flex-1 self-center p-3">
-							{#each rewards as bonus (bonus)}
-								{#if bonus.missions.length > 4}
+						<div class="min-w-0 flex-1 self-center space-y-2 p-3">
+							{#each rewards as bonus (bonus.cash)}
+								{@const groups = groupMissions(bonus.missions)}
+								{#if groups.standalone.length}
+									<div class="text-sm">{groups.standalone.join(' · ')}</div>
+								{/if}
+								{#if groups.missions.length}
 									<details>
-										<summary class="cursor-pointer text-sm"
-											>{[
-												...new Set(
-													bonus.missions.map((m) => m.split(': ')[0].replace(/ [IVX]+$/, ''))
-												)
-											]
-												.slice(0, 2)
-												.join(' · ')} · {bonus.missions.length} missions</summary
-										>
+										<summary class="cursor-pointer text-sm">
+											{groups.titles.slice(0, 2).join(' · ')} · {groups.missions.length} missions
+										</summary>
 										<ul class="text-sm space-y-1 pt-2">
-											{#each bonus.missions as mission (mission)}<li>{mission}</li>{/each}
+											{#each groups.missions as mission (mission)}<li>{mission}</li>{/each}
 										</ul>
 									</details>
-								{:else}<div class="text-sm">{bonus.missions.join(' · ')}</div>{/if}
+								{/if}
 							{:else}<div class="text-sm text-orb-muted">
 									No {rate.replace('x', '×')} bonuses listed this week.
 								</div>{/each}
@@ -255,8 +298,59 @@
 				{/each}
 			</div>
 		</section>
+		{#if data.report?.rotations.length}
+			<section>
+				<h2 class="mb-3 font-display text-2xl text-white">Rotation schedule</h2>
+				<div class="grid gap-3">
+					{#each data.report.rotations as rotation (rotation.opening)}
+						{@const active = rotation.opening === week.opening}
+						<details class="orb-card" open={active}>
+							<summary class="cursor-pointer font-semibold text-white">
+								{dateRange(rotation.opening, rotation.reset)}
+								{#if active && remaining}<span class="ml-2 text-xs text-emerald-300"
+										>Current rotation</span
+									>{/if}
+							</summary>
+							<dl class="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+								{@render rotationDetail('Weekly challenge', rotation.challenge, rotation.reward)}
+								{@render rotationDetail('FIB Priority File', rotation.fibFile)}
+								{@render rotationDetail(
+									'Kortz Center Heist primary targets',
+									rotation.kortzTargets.join(' · ')
+								)}
+								{@render rotationDetail('Premium race', rotation.premiumRace)}
+								{@render rotationDetail('Time trial', rotation.timeTrial)}
+								{@render rotationDetail('HSW time trial', rotation.hswTimeTrial)}
+							</dl>
+							{#if !active && rotation.salvage.length}
+								<h3 class="mt-4 text-sm font-semibold text-white">Salvage Yard robberies</h3>
+								<ul class="text-sm">
+									{#each rotation.salvage as job (job.mission)}
+										<li>
+											{job.mission} · {job.vehicle}{#if job.claimable}
+												· Claimable{/if}{#if job.plate}
+												· {job.plate} plate{/if}
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</details>
+					{/each}
+				</div>
+			</section>
+		{:else if week.challenge || data.fibFile}
+			<section>
+				<h2 class="mb-3 font-display text-2xl text-white">Weekly activities</h2>
+				<dl class="orb-card grid gap-3 text-sm sm:grid-cols-2">
+					{@render rotationDetail('Weekly challenge', week.challenge)}
+					{@render rotationDetail('FIB Priority File', data.fibFile ?? '')}
+				</dl>
+			</section>
+		{/if}
 		<section>
-			<h2 class="mb-3 font-display text-2xl text-white">Property &amp; business discounts</h2>
+			<h2 class="mb-3 font-display text-2xl text-white">
+				Property, business &amp; upgrade discounts
+			</h2>
 			<div class="orb-card">
 				<ul class="grid gap-3 m-0! pl-5! sm:grid-cols-2">
 					{#each week.business as sale (sale)}
@@ -328,7 +422,15 @@
 					{@render showroom(
 						'LS Car Meet prize ride',
 						week.prize
-							? [{ name: week.prize, image: week.prizeImage, price: null, removed: false }]
+							? [
+									{
+										name: week.prize,
+										image: week.prizeImage,
+										price: null,
+										removed: false,
+										livery: undefined
+									}
+								]
 							: [],
 						1,
 						week.objective
@@ -339,7 +441,15 @@
 					{@render showroom(
 						'Casino podium',
 						week.podium
-							? [{ name: week.podium, image: week.podiumImage, price: null, removed: false }]
+							? [
+									{
+										name: week.podium,
+										image: week.podiumImage,
+										price: null,
+										removed: false,
+										livery: undefined
+									}
+								]
 							: [],
 						1
 					)}
@@ -403,7 +513,9 @@
 											: ''}</span
 								>
 								{#if item.plusDiscount}<span class="text-xs text-sky-300"
-										>GTA+ {item.plusDiscount}% off</span
+										>{item.plusDiscount === 100
+											? 'Free with GTA+'
+											: 'GTA+ ' + item.plusDiscount + '% off'}</span
 									>{/if}
 							</li>
 						{/each}
@@ -420,25 +532,21 @@
 				{@render discounts(week.sales)}
 			</section>
 			<div>
-				<section>
-					<h2 class="mb-3 font-display text-2xl text-white">Daily objectives</h2>
-					<dl class="orb-card divide-y divide-border-faint text-sm">
-						<div class="flex gap-3 p-3">
-							<dt class="w-24 shrink-0 font-semibold text-white">Weekly challenge</dt>
-							<dd>{week.challenge}</dd>
-						</div>
-						{#each days as day (day)}
-							<div class="flex gap-3 p-3">
-								<dt class="w-24 shrink-0 text-white">
-									{day}{#if remaining && days[(today + 3) % 7] === day}<span
-											class="block text-xs text-emerald-300">Today</span
-										>{/if}
-								</dt>
-								<dd>{week.daily[day.slice(0, 3).toUpperCase()] || 'Not listed'}</dd>
-							</div>
-						{/each}
-					</dl>
-				</section>
+				{#if Object.keys(week.daily).length}<section>
+						<h2 class="mb-3 font-display text-2xl text-white">Daily objectives</h2>
+						<dl class="orb-card divide-y divide-border-faint text-sm">
+							{#each days as day (day)}
+								<div class="flex gap-3 p-3">
+									<dt class="w-24 shrink-0 text-white">
+										{day}{#if remaining && days[(today + 3) % 7] === day}<span
+												class="block text-xs text-emerald-300">Today</span
+											>{/if}
+									</dt>
+									<dd>{week.daily[day.slice(0, 3).toUpperCase()] || 'Not listed'}</dd>
+								</div>
+							{/each}
+						</dl>
+					</section>{/if}
 				{@render credits()}
 			</div>
 		</div>
@@ -457,6 +565,17 @@
 </div>
 {#snippet cashAmount(amount: number)}
 	<span class="text-emerald-300 tabular-nums">${amount.toLocaleString('en-US')}</span>
+{/snippet}
+{#snippet rotationDetail(label: string, value: string, reward?: number | null)}
+	{#if value}
+		<div>
+			<dt class="font-semibold text-white">{label}</dt>
+			<dd class="m-0">
+				{value}{#if reward}
+					· {@render cashAmount(reward)}{/if}
+			</dd>
+		</div>
+	{/if}
 {/snippet}
 {#snippet showroom(
 	title: string,
@@ -482,6 +601,7 @@
 							/>{/if}
 					</div>
 					<div class="font-semibold text-white">{car.name}</div>
+					{#if car.livery}<div class="text-xs text-orb-muted">{car.livery} livery</div>{/if}
 					{#if car.price !== null}
 						<div class="text-sm">
 							{@render cashAmount(car.price)}
@@ -556,6 +676,7 @@
 						&nbsp;· {@render cashAmount(job.listPrice)}
 					{/if}
 				{/if}
+				{#if job.plate}<div>{job.plate} plate</div>{/if}
 			</div>
 		</div>
 	</div>
@@ -564,6 +685,19 @@
 	<section class="mt-6">
 		<h2 class="mb-3 font-display text-2xl text-white">Credits and sources</h2>
 		<dl class="orb-card divide-y divide-border-faint text-sm">
+			{#if data.report || data.bulletinUrl}
+				<div class="grid grid-cols-[min(38%,7rem)_minmax(0,1fr)] items-start gap-3 p-3">
+					<dt class="text-white">Weekly reports</dt>
+					<dd class="m-0 flex flex-wrap gap-x-3 gap-y-1">
+						{#if data.report}<a class="underline underline-offset-2" href={data.report.url}
+								>GTABase</a
+							>{/if}
+						{#if data.bulletinUrl}<a class="underline underline-offset-2" href={data.bulletinUrl}
+								>RockstarINTEL</a
+							>{/if}
+					</dd>
+				</div>
+			{/if}
 			{#each sourceCredits as [key, links, detail, license] (key)}
 				<div class="grid grid-cols-[min(38%,7rem)_minmax(0,1fr)] items-start gap-3 p-3">
 					<dt class="grid min-w-0 gap-1 text-white wrap-anywhere">
