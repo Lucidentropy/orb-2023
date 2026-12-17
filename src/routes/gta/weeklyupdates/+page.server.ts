@@ -1,4 +1,4 @@
-import { weeklyExtras } from '$lib/server/gtaWeeklyExtras';
+import { hswTrial, weeklyExtras } from '$lib/server/gtaWeeklyExtras';
 import { removed_vehicles } from '$lib/data/gta/removed-vehicles.js';
 import { dailyLocations } from '$lib/server/gtaDaily';
 import { vehicles } from '$lib/data/gta/gta-db';
@@ -79,7 +79,10 @@ function normalize(data: Rotation, edition: string) {
 			items.map(({ key, label, discount, value, memberOnly }) => ({
 				business: !/^(VEHICLE|WEAPON)/.test(category),
 				category:
-					category.replaceAll('_', ' ') + (key.includes('TRADE_PRICE') ? ' · TRADE PRICE' : ''),
+					category.replaceAll('_', ' ') +
+					(key.includes('TRADE_PRICE') || key === 'VEHICLES_HEIST_LAMPADATI_CASCO'
+						? ' · TRADE PRICE'
+						: ''),
 				label,
 				discount,
 				value,
@@ -114,19 +117,24 @@ async function fetchRotation() {
 
 async function weekly() {
 	const reset = nextReset(Date.now());
-	const week = await cacheFetch('gta', ['weekly', 'pc-details', String(reset)], TTL, async () => {
-		if (Date.now() < retryAfter) throw new Error('GTA feed cooling down');
-		try {
-			return await fetchRotation();
-		} catch (error) {
-			// Keep the last good snapshot intact while limiting requests during outages.
-			retryAfter = Date.now() + HOUR / 4;
-			throw error;
+	const week = await cacheFetch(
+		'gta',
+		['weekly', 'pc-details-v2', String(reset)],
+		TTL,
+		async () => {
+			if (Date.now() < retryAfter) throw new Error('GTA feed cooling down');
+			try {
+				return await fetchRotation();
+			} catch (error) {
+				// Keep the last good snapshot intact while limiting requests during outages.
+				retryAfter = Date.now() + HOUR / 4;
+				throw error;
+			}
 		}
-	}).catch(() =>
+	).catch(() =>
 		cacheGetStale<ReturnType<typeof normalize>>('gta', [
 			'weekly',
-			'pc-details',
+			'pc-details-v2',
 			String(reset - 168 * HOUR)
 		])
 	);
@@ -174,11 +182,37 @@ export async function load() {
 	].flatMap(([title, name, kind]) =>
 		name ? [{ title, name, course: list.find((c) => c.kind === kind && c.name === name) }] : []
 	);
+	if (
+		week &&
+		!rotation.expired &&
+		!trials.some(
+			(trial) => trial.title === 'HSW' && trial.course?.x != null && trial.course?.y != null
+		)
+	) {
+		const start = await hswTrial(opening, week.trials?.hswTimeTrial);
+		if (start) {
+			const existing = trials.findIndex((trial) => trial.title === 'HSW');
+			const trial = {
+				title: 'HSW',
+				name: start.name,
+				course: { ...start, kind: 'hswTimeTrials', parTime: 0 }
+			};
+			if (existing === -1) trials.push(trial);
+			else trials[existing] = trial;
+		}
+	}
 	const sales =
 		week?.sales.map((s) => ({
 			...s,
 			image: s.category.startsWith('VEHICLE') ? thumbnail(s.label) : ''
 		})) ?? [];
+	const regularVehicleSales = sales.filter(
+		(sale) =>
+			sale.category.startsWith('VEHICLE') &&
+			!sale.category.includes('TRADE PRICE') &&
+			!sale.memberOnly &&
+			(sale.value > 0 || sale.discount === 100)
+	);
 	return {
 		...rotation,
 		daily,
@@ -198,17 +232,28 @@ export async function load() {
 				title: room.title,
 				cars: room.cars
 					.filter((name) => typeof name === 'string')
-					.map((name) => ({
-						name,
-						image: thumbnail(name),
-						removed: models.get(name.toLowerCase())?.removed
-					}))
+					.map((name) => {
+						const label = name.toLowerCase();
+						const venuePrice = supplement?.prices[label] ?? null;
+						const publicPrices = regularVehicleSales
+							.filter((sale) => sale.label.toLowerCase() === label)
+							.map((sale) => (sale.discount === 100 ? 0 : sale.value));
+						const publicPrice = publicPrices.length === 1 ? publicPrices[0] : null;
+						return {
+							name,
+							price: venuePrice ?? publicPrice,
+							priceLabel: venuePrice === null && publicPrice !== null ? 'Public offer' : '',
+							image: thumbnail(name),
+							removed: models.get(label)?.removed
+						};
+					})
 			})),
 
 			podiumImage: thumbnail(week.podium),
 			prizeImage: thumbnail(week.prize),
 			business: sales.filter((s) => s.business),
-			sales: sales.filter((s) => !s.business),
+			sales: sales.filter((s) => s.category.startsWith('VEHICLE')),
+			weaponSales: sales.filter((s) => s.category.startsWith('WEAPON')),
 			salvage: week.salvage.map((job) => ({ ...job, image: thumbnail(job.vehicle) }))
 		}
 	};

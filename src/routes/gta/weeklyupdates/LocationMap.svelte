@@ -41,11 +41,13 @@
 	};
 	let selected = $state('');
 	let index = $state(0);
-	let width = $state(400),
-		height = $state(410);
+	let width = $state(0),
+		height = $state(0);
 	let panel: HTMLElement;
 	let canvas: HTMLCanvasElement;
 	let bitmap = $state.raw<HTMLImageElement>();
+	let cayoBitmap = $state.raw<HTMLImageElement>();
+	const ready = $derived(Boolean(bitmap && width && height));
 	const group = $derived(groups.find((g) => g.id === selected));
 	const spot = $derived(group?.spots[index] ?? group?.spots[0]);
 	const pins = $derived(groups.flatMap((g) => g.spots.map((point, i) => ({ point, i, g }))));
@@ -67,8 +69,11 @@
 	const pointers = new Map<number, Point>();
 	const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-	// Draw only the visible source rectangle of the local 3500 × 4900 atlas.
-	// World bounds are X -3900 to 6100 and Y -6400 to 7600, north up.
+	// GTADB radar tiles at zoom 4 have one pixel per two world units.
+	// The local crop begins at world X -3900, Y 7600 (north up).
+	const atlasPixelsPerUnit = 0.5;
+	// Registration of the published Cayo artwork against FiveNet's coordinate grid.
+	const cayoBounds = { west: 3790.2, north: -4246.51, width: 1871.87, height: 1784 };
 	$effect(() => {
 		if (!bitmap || !width || !height) return;
 		const ctx = canvas.getContext('2d');
@@ -80,12 +85,12 @@
 			canvas.width = w;
 			canvas.height = h;
 		}
-		const units = 0.35 / scale;
+		const units = atlasPixelsPerUnit / scale;
 		ctx.clearRect(0, 0, w, h);
 		ctx.drawImage(
 			bitmap,
-			(view.x + 3900) * 0.35 - (width * units) / 2,
-			(7600 - view.y) * 0.35 - (height * units) / 2,
+			(view.x + 3900) * atlasPixelsPerUnit - (width * units) / 2,
+			(7600 - view.y) * atlasPixelsPerUnit - (height * units) / 2,
 			width * units,
 			height * units,
 			0,
@@ -93,6 +98,16 @@
 			w,
 			h
 		);
+		const island = cayoBitmap;
+		if (island) {
+			const x = width / 2 + (cayoBounds.west - view.x) * scale;
+			const y = height / 2 + (view.y - cayoBounds.north) * scale;
+			const islandWidth = cayoBounds.width * scale;
+			const islandHeight = cayoBounds.height * scale;
+			if (x < width && y < height && x + islandWidth > 0 && y + islandHeight > 0) {
+				ctx.drawImage(island, x * ratio, y * ratio, islandWidth * ratio, islandHeight * ratio);
+			}
+		}
 	});
 
 	function stop() {
@@ -125,6 +140,10 @@
 			frame = t < 1 ? requestAnimationFrame(approach) : 0;
 		}
 		approach(start);
+	}
+
+	export function focusLocation(id: string) {
+		if (groups.some((group) => group.id === id && group.spots.length)) focus(id);
 	}
 
 	// Keep the same world point under the cursor or the midpoint of a pinch.
@@ -206,12 +225,15 @@
 
 	onMount(() => {
 		const image = new Image();
+		const island = new Image();
 		const observer = new IntersectionObserver(
 			([entry]) => {
 				if (!entry.isIntersecting) return;
 				observer.disconnect();
 				image.onload = () => (bitmap = image);
-				image.src = '/images/gta/activity-map.webp?v=2';
+				image.src = '/images/gta/activity-map.webp?v=6';
+				island.onload = () => (cayoBitmap = island);
+				island.src = '/images/gta/cayo-radar.webp';
 			},
 			{ rootMargin: '300px' }
 		);
@@ -220,6 +242,7 @@
 		return () => {
 			observer.disconnect();
 			image.onload = null;
+			island.onload = null;
 			stop();
 			panel.removeEventListener('wheel', wheel);
 		};
@@ -249,7 +272,7 @@
 		>
 	{/if}
 {/snippet}
-<article class="orb-card p-0! overflow-hidden grid md:grid-cols-[1fr_17rem]">
+<article class="orb-card p-0! overflow-hidden grid md:grid-cols-[minmax(0,1fr)_17rem]">
 	<div
 		class="viewport relative isolate overflow-hidden min-w-0"
 		bind:this={panel}
@@ -270,7 +293,7 @@
 			}}
 			onkeydown={keyboard}
 		></canvas>
-		{#each pins as pin (pin.g.id + pin.i)}
+		{#each ready ? pins : [] as pin (pin.g.id + pin.i)}
 			{@const x = width / 2 + (pin.point.x - view.x) * scale}
 			{@const y = height / 2 - (pin.point.y - view.y) * scale}
 			<button
@@ -293,7 +316,7 @@
 			</div>
 		{/if}
 		<span class="absolute pointer-events-none top-3 left-3 text-white text-xs">↑ N</span>
-		<div class="absolute z-10 top-2 right-2 flex flex-col gap-1 controls">
+		<div class="absolute z-10 top-3 right-3 flex flex-col gap-2 controls">
 			<button aria-label="Zoom in" disabled={view.zoom >= maxZoom} onclick={() => centerZoom(1.6)}
 				>+</button
 			>
@@ -337,7 +360,7 @@
 <style>
 	.viewport {
 		height: clamp(380px, 42vw, 480px);
-		background: #374651;
+		background: #384950;
 	}
 	.choice {
 		display: flex;
@@ -378,12 +401,17 @@
 		transform: translate(-50%, -50%) scale(1.45);
 	}
 	.controls button {
-		width: 32px;
-		height: 32px;
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border-radius: 4px;
 		background: #111d;
 		color: white;
 		cursor: pointer;
 		font-size: 20px;
+		line-height: 1;
 	}
 	.controls button:disabled {
 		opacity: 0.5;

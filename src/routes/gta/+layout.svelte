@@ -85,9 +85,10 @@
 </script>
 
 <svelte:head>
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-	<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
+	<link rel="preload" href="/fonts/gta/anton-400.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+	<link rel="preload" href="/fonts/gta/barlow-condensed-500.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+	<link rel="preload" href="/fonts/gta/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+	<link rel="preload" href="/fonts/gta/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 </svelte:head>
 
 <Container className="gta6">
@@ -135,6 +136,35 @@
 </Container>
 
 <style>
+	@font-face {
+		font-family: 'Anton';
+		font-style: normal;
+		font-weight: 400;
+		font-display: optional;
+		src: url('/fonts/gta/anton-400.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'Barlow Condensed';
+		font-style: normal;
+		font-weight: 500;
+		font-display: optional;
+		src: url('/fonts/gta/barlow-condensed-500.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'Barlow Condensed';
+		font-style: normal;
+		font-weight: 600;
+		font-display: optional;
+		src: url('/fonts/gta/barlow-condensed-600.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'Barlow Condensed';
+		font-style: normal;
+		font-weight: 700;
+		font-display: optional;
+		src: url('/fonts/gta/barlow-condensed-700.woff2') format('woff2');
+	}
+
 	:global(.gta6) {
 		--orb-highlight: #ffb3d1;
 		--orb-accent: #c2306f;

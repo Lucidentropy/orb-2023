@@ -34,6 +34,12 @@
 		return () => clearInterval(timer);
 	});
 	import LocationMap from './LocationMap.svelte';
+	let activityMap = $state<LocationMap>();
+	let activitySection: HTMLElement;
+	function seeGunVan() {
+		activitySection.scrollIntoView({ block: 'start' });
+		activityMap?.focusLocation('gun-van');
+	}
 	const maps = $derived.by(() => {
 		const groups = now < data.daily.reset ? data.daily.groups.filter((g) => g.spots.length) : [];
 		const spots = data.trials.flatMap(({ name, course, title }) =>
@@ -70,6 +76,59 @@
 				(m) => m && /^[0-9.]+x$/.test(m) && m !== '1x'
 			)
 		])
+	]);
+	const gunVanAvailable = $derived(maps.some((group) => group.id === 'gun-van'));
+	const sourceCredits = $derived<[string, [string, string][], string, [string, string]?][]>([
+		[
+			'The GTA Page',
+			[['The GTA Page', 'https://thegta.page/gta/updates']],
+			'Main weekly feed and location catalog'
+		],
+		[
+			'Rockstar Actu',
+			[['Rockstar Actu', data.week?.extrasUrl ?? 'https://rockstaractu.com/']],
+			'Showroom prices, Simeon’s inventory and extra bonuses'
+		],
+		[
+			'GTADB',
+			[['GTADB', 'https://gtadb.net/gta-online-map/interactive/']],
+			'Daily activity locations'
+		],
+		[
+			'HSW',
+			[
+				['RDO.GG', 'https://tunables.rdo.gg/'],
+				['GTAMap', 'https://gtamap.io/gta-online/daily/time-trials/']
+			],
+			'Weekly trial rotation and start locations'
+		],
+		[
+			'Basemap',
+			[
+				[
+					'GTADB.ORG',
+					'https://github.com/rolux/gtadb.org/tree/4fc16ba57df849f5a1cd925a482d1b46dd8ea573/maps/tiles/5/radar'
+				]
+			],
+			'San Andreas radar tiles by GTADB.ORG and contributors, cropped and combined for this map',
+			['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/']
+		],
+		[
+			'Cayo basemap',
+			[
+				[
+					'Abdel',
+					'https://github.com/AbdeLhere/Cayo-Maps/tree/3a5b3d63c1d83bf66aabffaba767b4ca45425fb7'
+				]
+			],
+			'Cayo Perico artwork, color-adjusted and aligned to world coordinates',
+			['MIT', '/images/gta/cayo-radar-LICENSE.txt']
+		],
+		[
+			'FiveM',
+			[['FiveM', 'https://docs.fivem.net/docs/game-references/vehicle-references/vehicle-models/']],
+			'Vehicle images'
+		]
 	]);
 </script>
 
@@ -158,10 +217,10 @@
 			</div>
 		</section>
 		<div class="grid gap-4 md:grid-cols-3">
-			<div class="orb-card feature">
-				<h2 class="section-label mb-0!">Weekly challenge</h2>
+			<div class="orb-card vehicle-panel feature">
+				<h2 class="section-label vehicle-panel-title">Weekly challenge</h2>
 				<div
-					class="flex flex-1 items-center justify-center text-center font-display text-xl text-white"
+					class="flex flex-1 items-center justify-center p-3 text-center font-display text-xl text-white"
 				>
 					{week.challenge}
 				</div>
@@ -193,7 +252,7 @@
 				</ul>
 			</div>
 		</section>{/if}
-	<section>
+	<section bind:this={activitySection} class="scroll-mt-20">
 		<h2
 			class="mb-3 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 font-display text-2xl text-white"
 			aria-labelledby="activity-map-title"
@@ -204,19 +263,14 @@
 				id="activity-map-reset"
 				class="font-sans text-xs font-normal tracking-normal normal-case text-orb-muted"
 			>
-				Daily reset 06:00 UTC · Schematic map
+				Daily reset 06:00 UTC
 			</span>
 		</h2>
 		{#if maps.length}
 			{#key data.daily.reset}
-				<LocationMap groups={maps} />{/key}
+				<LocationMap bind:this={activityMap} groups={maps} />{/key}
 		{/if}
-		{#if data.week?.edition === 'PC Legacy' || data.trials.some((trial) => trial.title === 'HSW' && (!trial.course || trial.course.x === null || trial.course.y === null))}
-			<p class="mt-2 text-xs text-orb-muted">
-				HSW Time Trials are available on Enhanced. This rotation’s HSW location is unavailable on
-				this map.
-			</p>
-		{/if}
+
 		{#if now >= data.daily.reset || data.daily.groups.some((g) => !g.spots.length)}
 			<p class="text-sm text-orb-muted mt-2">
 				Awaiting updated locations for {data.daily.groups
@@ -242,43 +296,34 @@
 			</div>
 		</section>
 		{#if week.showrooms.length}
+			{@const meet = week.showrooms.find((room) => room.title === 'LS Car Meet test rides')}
+			{@const luxury = week.showrooms.find((room) => room.title === 'Luxury Autos')}
 			<section>
 				<h2 class="mb-3 font-display text-2xl text-white">Showrooms and test rides</h2>
 				<div class="grid gap-4">
-					{#each week.showrooms as room (room.title)}
-						<div class="orb-card p-4!">
-							<div class="section-label mb-2!">{room.title}</div>
-							<div class="car-grid">
-								{#each room.cars as car (car.name)}
-									<div class="text-center">
-										<div class="h-28 flex items-center justify-center">
-											{#if car.image}<img
-													src={car.image}
-													alt=""
-													class="h-full w-full object-contain"
-													loading="lazy"
-													referrerpolicy="no-referrer"
-													onerror={(e) =>
-														e.currentTarget.setAttribute('style', 'visibility:hidden')}
-												/>{/if}
-										</div>
-										<div class="font-semibold text-white">{car.name}</div>
-										{#if car.removed}<div class="text-xs text-orange-300">
-												Removed from in-game websites
-											</div>{/if}
-									</div>
-								{:else}<div class="text-sm text-orb-muted">
-										This week's lineup is unavailable.
-									</div>{/each}
-							</div>
+					{#if meet || luxury}
+						<div class="grid gap-4 lg:grid-cols-[3fr_2fr]">
+							{#if meet}{@render showroom(meet, 3)}{/if}
+							{#if luxury}{@render showroom(luxury, 2)}{/if}
 						</div>
+					{/if}
+					{#each week.showrooms.filter((room) => room !== meet && room !== luxury) as room (room.title)}
+						{@render showroom(room)}
 					{/each}
 				</div>
 			</section>
 		{/if}
 		{#if week.stock.length}
 			<section>
-				<h2 class="mb-3 font-display text-2xl text-white">Gun Van inventory</h2>
+				<h2
+					class="mb-3 flex flex-wrap items-center justify-between gap-2 font-display text-2xl text-white"
+				>
+					<span>Gun Van inventory</span>
+					{#if gunVanAvailable}<button
+							class="btn-secondary font-sans normal-case"
+							onclick={seeGunVan}>See location</button
+						>{/if}
+				</h2>
 				<div class="orb-card grid gap-5 lg:grid-cols-[1fr_3fr]">
 					<div class="relative aspect-video overflow-hidden rounded lg:aspect-auto">
 						<img
@@ -310,73 +355,126 @@
 		{/if}
 		<div class="grid items-start gap-6 lg:grid-cols-2">
 			<section>
-				<h2 class="mb-3 font-display text-2xl text-white">Vehicle &amp; weapon discounts</h2>
-				<p class="text-xs text-orb-muted mb-3">Prices include the discount.</p>
-				<ul class="orb-card divide-y divide-border-faint text-sm">
-					{#each week.sales as sale (sale)}
-						<li class="flex items-center gap-3 p-3">
-							{#if sale.image}<img
-									src={sale.image}
-									alt=""
-									loading="lazy"
-									class="hidden sm:block w-20 h-12 object-contain"
-									referrerpolicy="no-referrer"
-									onerror={(e) => e.currentTarget.setAttribute('style', 'display:none')}
-								/>{/if}
-							<div>
-								<span class="text-white">{sale.label}</span>
-								<div class="text-xs text-orb-muted">
-									{sale.category}{sale.memberOnly ? ' · GTA+ only' : ''}
-								</div>
-							</div>
-							<div class="ml-auto shrink-0 text-right tabular-nums">
-								<span class="text-emerald-300"
-									>{sale.discount === 100 ? 'Free' : sale.discount + '% off'}</span
-								>
-								{#if sale.value > 0 && sale.discount !== 100}<div>
-										${sale.value.toLocaleString('en-US')}
-									</div>{/if}
-							</div>
-						</li>
-					{:else}<li class="p-3">No discounts listed.</li>{/each}
-				</ul>
+				<h2 class="mb-3 font-display text-2xl text-white">Vehicle discounts</h2>
+				<p class="text-xs text-orb-muted mb-3">
+					Discounted purchase prices. Trade prices require an unlock.
+				</p>
+				{@render discounts(week.sales)}
 			</section>
-			<section>
-				<h2 class="mb-3 font-display text-2xl text-white">Daily objectives</h2>
-				<dl class="orb-card divide-y divide-border-faint text-sm">
-					{#each days as day (day)}
-						<div class="flex gap-3 p-3">
-							<dt class="w-24 shrink-0 text-white">
-								{day}{#if remaining && days[(today + 3) % 7] === day}<span
-										class="block text-xs text-emerald-300">Today</span
-									>{/if}
-							</dt>
-							<dd>{week.daily[day.slice(0, 3).toUpperCase()] || 'Not listed'}</dd>
-						</div>
-					{/each}
-				</dl>
+			<div>
+				<section>
+					<h2 class="mb-3 font-display text-2xl text-white">Daily objectives</h2>
+					<dl class="orb-card divide-y divide-border-faint text-sm">
+						{#each days as day (day)}
+							<div class="flex gap-3 p-3">
+								<dt class="w-24 shrink-0 text-white">
+									{day}{#if remaining && days[(today + 3) % 7] === day}<span
+											class="block text-xs text-emerald-300">Today</span
+										>{/if}
+								</dt>
+								<dd>{week.daily[day.slice(0, 3).toUpperCase()] || 'Not listed'}</dd>
+							</div>
+						{/each}
+					</dl>
+				</section>
 				{@render credits()}
-			</section>
+			</div>
 		</div>
+		{#if week.weaponSales.length}<section>
+				<h2 class="mb-3 font-display text-2xl text-white">Weapon discounts</h2>
+				{@render discounts(week.weaponSales)}
+			</section>{/if}
 	{:else}
 		<p class="orb-card p-3! text-center">
 			Weekly data is unavailable. Check <a class="underline" href="https://thegta.page/gta/updates"
 				>The GTA Page</a
 			> for the latest rotation.
 		</p>
-		{@render credits()}{/if}
+		{@render credits()}
+	{/if}
 </div>
+{#snippet showroom(
+	room: NonNullable<PageProps['data']['week']>['showrooms'][number],
+	columns = 0
+)}<div class="orb-card vehicle-panel">
+		<h2 class="section-label vehicle-panel-title">{room.title}</h2>
+		<div class="car-grid" class:meet={columns === 3} class:luxury={columns === 2}>
+			{#each room.cars as car (car.name)}
+				<div class="text-center">
+					<div class="h-28 flex items-center justify-center">
+						{#if car.image}<img
+								src={car.image}
+								alt=""
+								class="h-full w-full object-contain p-2"
+								loading="lazy"
+								referrerpolicy="no-referrer"
+								onerror={(e) => e.currentTarget.setAttribute('style', 'visibility:hidden')}
+							/>{/if}
+					</div>
+					<div class="font-semibold text-white">{car.name}</div>
+					{#if car.price !== null}
+						<div class="text-sm text-orb-muted">
+							{#if car.priceLabel}{car.priceLabel}
+							{/if}
+							${car.price.toLocaleString('en-US')}
+						</div>
+					{/if}
+					{#if car.removed}<div class="text-xs text-orange-300">
+							Removed from in-game websites
+						</div>{/if}
+				</div>
+			{:else}<div class="text-sm text-orb-muted">This week's lineup is unavailable.</div>{/each}
+		</div>
+	</div>
+{/snippet}
+{#snippet discounts(sales: NonNullable<PageProps['data']['week']>['sales'])}<ul
+		class="orb-card divide-y divide-border-faint text-sm"
+	>
+		{#each sales as sale (sale)}
+			<li class="flex items-center gap-3 p-3">
+				{#if sale.image}<img
+						src={sale.image}
+						alt=""
+						loading="lazy"
+						class="hidden sm:block w-20 h-12 object-contain"
+						referrerpolicy="no-referrer"
+						onerror={(e) => e.currentTarget.setAttribute('style', 'display:none')}
+					/>{/if}
+				<div>
+					<span class="text-white">{sale.label}</span>
+					{#if sale.category.includes('TRADE PRICE') || sale.memberOnly}<div
+							class="text-xs text-orb-muted"
+						>
+							{[
+								sale.category.includes('TRADE PRICE') && 'Trade price',
+								sale.memberOnly && 'GTA+ only'
+							]
+								.filter(Boolean)
+								.join(' · ')}
+						</div>{/if}
+				</div>
+				<div class="ml-auto shrink-0 text-right tabular-nums">
+					<span class="text-emerald-300"
+						>{sale.discount === 100 ? 'Free' : sale.discount + '% off'}</span
+					>
+					{#if sale.value > 0 && sale.discount !== 100}<div>
+							${sale.value.toLocaleString('en-US')}
+						</div>{/if}
+				</div>
+			</li>
+		{:else}<li class="p-3">No discounts listed.</li>{/each}
+	</ul>{/snippet}
 {#snippet vehicleCard(
 	title: string,
 	vehicle: string,
 	image: string,
 	objective: string,
 	claimable = false
-)}<div class="orb-card feature">
-		<h2 class="section-label mb-0!">{title}</h2>
-		<div class="relative flex-1 flex flex-col justify-end text-center">
+)}<div class="orb-card vehicle-panel feature">
+		<h2 class="section-label vehicle-panel-title">{title}</h2>
+		<div class="relative flex-1 flex flex-col justify-end px-3 pb-3 text-center">
 			{#if image}<img
-					class="absolute inset-0 h-full w-full object-contain"
+					class="absolute inset-0 h-full w-full object-contain p-3"
 					src={image}
 					alt=""
 					referrerpolicy="no-referrer"
@@ -399,12 +497,28 @@
 	<section class="mt-6">
 		<h2 class="mb-3 font-display text-2xl text-white">Credits and sources</h2>
 		<dl class="orb-card divide-y divide-border-faint text-sm">
-			{#each [['The GTA Page', 'https://thegta.page/gta/updates', 'Weekly events, sales and courses' + (data.week ? ' (' + data.week.edition + ')' : '')], ['Rockstar Actu', data.week?.extrasUrl ?? 'https://rockstaractu.com/', 'Simeon’s showroom and additional weekly bonuses'], ['GTADB', 'https://gtadb.net/gta-online-map/interactive/', 'Daily rotations and map markers'], ['GTA V world grid', 'https://github.com/Max1382/gta-v-world-grid', 'Land and water samples for the mainland shoreline'], ['VIRUXE', 'https://github.com/VIRUXE/gtav-coordinate-lookup', 'San Andreas road coordinates'], ['GTA Base', 'https://www.gtabase.com/grand-theft-auto-v/weapons/', 'Gun Van weapon availability'], ['FiveM', 'https://docs.fivem.net/docs/game-references/vehicle-references/vehicle-models/', 'Vehicle images'], ['FiveM Blips', 'https://docs.fivem.net/docs/game-references/blips/', 'Original activity blips'], ['GTA Wiki', 'https://thegta.wiki/wiki/haos-special-works/', 'HSW Time Trial blip']] as [title, href, detail] (title)}
-				<div class="flex gap-3 p-3">
-					<dt class="w-24 shrink-0 text-white">
-						<a class="underline underline-offset-2" {href}>{title}</a>
+			{#each sourceCredits as [key, links, detail, license] (key)}
+				<div class="grid grid-cols-[min(38%,7rem)_minmax(0,1fr)] items-start gap-3 p-3">
+					<dt class="grid min-w-0 gap-1 text-white wrap-anywhere">
+						{#each links as [label, href] (href)}
+							<a
+								class="justify-self-start underline underline-offset-2"
+								{href}
+								target="_blank"
+								rel="noopener noreferrer">{label}</a
+							>
+						{/each}
 					</dt>
-					<dd>{detail}</dd>
+					<dd class="min-w-0 wrap-anywhere">
+						{detail + (license ? ' ' : '')}{#if license}
+							(<a
+								class="underline underline-offset-2"
+								href={license[1]}
+								target="_blank"
+								rel="noopener noreferrer">{license[0]}</a
+							>)
+						{/if}
+					</dd>
 				</div>
 			{/each}
 		</dl>
@@ -412,11 +526,18 @@
 {/snippet}
 
 <style>
+	.vehicle-panel {
+		overflow: hidden;
+		padding: 0 !important;
+	}
+	.vehicle-panel-title {
+		margin: 0 !important;
+		border-radius: 0;
+	}
 	.feature {
 		display: flex;
 		flex-direction: column;
 		min-height: clamp(13.5rem, 17vw, 17rem);
-		padding: 0.75rem !important;
 		transition: none;
 	}
 	.caption {
@@ -428,6 +549,15 @@
 	.car-grid {
 		display: grid;
 		gap: 1rem;
+		padding: 0.75rem;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+	}
+	@media (min-width: 64rem) {
+		.car-grid.meet {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+		.car-grid.luxury {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
 	}
 </style>
