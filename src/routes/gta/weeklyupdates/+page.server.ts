@@ -4,6 +4,7 @@ import { dailyLocations } from '$lib/server/gtaDaily';
 import { vehicles } from '$lib/data/gta/gta-db';
 import { env } from '$env/dynamic/private';
 import { cacheFetch, cacheGetStale } from '$lib/server/cacheHandler';
+import type { PageServerLoad } from './$types';
 
 const HOUR = 3600000;
 const TTL = 4 * HOUR;
@@ -106,8 +107,12 @@ async function fetchRotation() {
 			signal: AbortSignal.timeout(5000)
 		}).catch(() => null);
 		if (response?.ok) {
-			const rotation = normalize(await response.json(), edition);
-			if (rotation.reset > Date.now()) return rotation;
+			try {
+				const rotation = normalize(await response.json(), edition);
+				if (rotation.reset > Date.now()) return rotation;
+			} catch {
+				// A malformed success response should still allow the other platform to be tried.
+			}
 		} else if (response && response.status < 500 && response.status !== 404) {
 			break;
 		}
@@ -127,7 +132,9 @@ async function weekly() {
 				return await fetchRotation();
 			} catch (error) {
 				// Keep the last good snapshot intact while limiting requests during outages.
-				retryAfter = Date.now() + HOUR / 4;
+				const now = Date.now();
+				const opening = reset - 168 * HOUR;
+				retryAfter = now + (now - opening < HOUR ? 2 * 60_000 : HOUR / 4);
 				throw error;
 			}
 		}
@@ -146,35 +153,76 @@ async function weekly() {
 	};
 }
 
+function vehicleKey(label: string) {
+	return label.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
 const models = new Map(
 	vehicles.map((v) => [
-		(v.Manufacturer + ' ' + v.Vehicle).toLowerCase(),
-		{ model: v['Model IDs']?.split(',')[0], removed: removed_vehicles.includes(v.Vehicle) }
+		vehicleKey(v.Manufacturer + ' ' + v.Vehicle),
+		{
+			model: v['Model IDs']?.split(',')[0],
+			removed: removed_vehicles.includes(v.Vehicle),
+			listPrice: Number(v.Cost?.replaceAll(',', '')) || null
+		}
 	])
 );
+// Rockstar's internal display name for the Benefactor Stirling GT.
+const vehicleAliases = new Map([['benefactor feltzer classic', 'benefactor stirling gt']]);
+
+function vehicleInfo(label: string) {
+	const key = label && vehicleKey(label);
+	return models.get(vehicleAliases.get(key) ?? key);
+}
+
 function thumbnail(label: string) {
-	const model = models.get(label?.toLowerCase())?.model;
+	const model = vehicleInfo(label)?.model;
 	return model && /^[a-z0-9_]+$/i.test(model)
 		? 'https://docs-backend.fivem.net/vehicles/' + model + '.webp'
 		: '';
 }
 
-export async function load() {
+export const load: PageServerLoad = async ({ depends, setHeaders }) => {
+	depends('gta:weeklyupdates');
+	setHeaders({ 'cache-control': 'no-store' });
+	const opening = new Date(nextReset(Date.now()) - 168 * HOUR);
 	const [rotation, { courses: list, ...daily }, extras] = await Promise.all([
 		weekly(),
 		dailyLocations(),
-		weeklyExtras(new Date(nextReset(Date.now()) - 168 * HOUR))
+		weeklyExtras(opening)
 	]);
 	const week = rotation.week;
-	const supplement = rotation.expired ? null : extras;
-	const rooms = [
-		...(week?.showrooms ?? []),
-		{ title: 'Premium Deluxe Motorsport · Simeon', cars: supplement?.cars ?? [] }
+	const supplement = week?.reset === opening.getTime() + 168 * HOUR ? extras : null;
+	const rooms = week?.showrooms.map((room) => ({ ...room })) ?? [];
+	const reportedRooms = [
+		{ title: 'Luxury Autos', cars: supplement?.luxury ?? [], capacity: 2 },
+		{ title: 'Premium Deluxe Motorsport · Simeon', cars: supplement?.simeon ?? [], capacity: 5 },
+		{
+			title: 'LS Car Meet test rides',
+			cars: supplement?.testRides.filter((car) => !car.hsw) ?? [],
+			capacity: 3
+		},
+		{
+			title: 'Premium test ride',
+			cars: supplement?.testRides.filter((car) => car.hsw) ?? [],
+			capacity: 1
+		}
 	];
+	for (const { title, cars, capacity } of reportedRooms) {
+		const room = rooms.find((candidate) => candidate.title === title);
+		if (!cars.length) continue;
+		if (!room) rooms.push({ title, cars: cars.map((car) => car.name) });
+		else if (room.cars.length < capacity && cars.length >= capacity)
+			room.cars = cars.map((car) => car.name);
+	}
 	// ISO week of the opening Thursday, even when the update continues into January.
-	const opening = new Date((week?.reset ?? nextReset(Date.now())) - 168 * HOUR);
+	const displayedOpening = new Date((week?.reset ?? nextReset(Date.now())) - 168 * HOUR);
 	const weekNumber =
-		1 + Math.floor((opening.getTime() - Date.UTC(opening.getUTCFullYear(), 0, 1)) / (168 * HOUR));
+		1 +
+		Math.floor(
+			(displayedOpening.getTime() - Date.UTC(displayedOpening.getUTCFullYear(), 0, 1)) /
+				(168 * HOUR)
+		);
 	const trials = [
 		['Time trial', week?.trials?.timeTrial, 'timeTrials'],
 		['RC Bandito', week?.trials?.rcTimeTrial, 'RCBanditoTimeTrials'],
@@ -206,13 +254,6 @@ export async function load() {
 			...s,
 			image: s.category.startsWith('VEHICLE') ? thumbnail(s.label) : ''
 		})) ?? [];
-	const regularVehicleSales = sales.filter(
-		(sale) =>
-			sale.category.startsWith('VEHICLE') &&
-			!sale.category.includes('TRADE PRICE') &&
-			!sale.memberOnly &&
-			(sale.value > 0 || sale.discount === 100)
-	);
 	return {
 		...rotation,
 		daily,
@@ -228,33 +269,36 @@ export async function load() {
 					.map((b) => ({ cash: b.cash, missions: b.missions })),
 				...(supplement?.bonuses ?? [])
 			],
-			showrooms: rooms.map((room) => ({
-				title: room.title,
-				cars: room.cars
-					.filter((name) => typeof name === 'string')
-					.map((name) => {
-						const label = name.toLowerCase();
-						const venuePrice = supplement?.prices[label] ?? null;
-						const publicPrices = regularVehicleSales
-							.filter((sale) => sale.label.toLowerCase() === label)
-							.map((sale) => (sale.discount === 100 ? 0 : sale.value));
-						const publicPrice = publicPrices.length === 1 ? publicPrices[0] : null;
-						return {
-							name,
-							price: venuePrice ?? publicPrice,
-							priceLabel: venuePrice === null && publicPrice !== null ? 'Public offer' : '',
-							image: thumbnail(name),
-							removed: models.get(label)?.removed
-						};
-					})
-			})),
+			showrooms: rooms
+				.filter((room) => room.cars.length)
+				.map((room) => ({
+					title: room.title,
+					cars: room.cars
+						.filter((name) => typeof name === 'string')
+						.map((name) => {
+							const label = vehicleKey(name);
+							const listing = reportedRooms
+								.find(({ title }) => title === room.title)
+								?.cars.find((car) => vehicleKey(car.name) === label);
+							return {
+								name,
+								price: listing?.price ?? null,
+								image: thumbnail(name),
+								removed: models.get(label)?.removed
+							};
+						})
+				})),
 
 			podiumImage: thumbnail(week.podium),
 			prizeImage: thumbnail(week.prize),
 			business: sales.filter((s) => s.business),
 			sales: sales.filter((s) => s.category.startsWith('VEHICLE')),
 			weaponSales: sales.filter((s) => s.category.startsWith('WEAPON')),
-			salvage: week.salvage.map((job) => ({ ...job, image: thumbnail(job.vehicle) }))
+			salvage: week.salvage.map((job) => ({
+				...job,
+				image: thumbnail(job.vehicle),
+				listPrice: job.claimable ? (vehicleInfo(job.vehicle)?.listPrice ?? null) : null
+			}))
 		}
 	};
-}
+};

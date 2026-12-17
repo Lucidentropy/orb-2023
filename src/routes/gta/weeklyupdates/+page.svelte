@@ -2,14 +2,31 @@
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
-	// Weapons with the Gun Van as their only regular GTA Online vendor.
+	// Regular purchase locations: https://www.gtaboss.gg/gta-5-online/gun-van#gun-van-exclusive-weapons
 	const gunVanExclusives = new Set([
 		'railgun',
 		'tactical smg',
 		'widowmaker',
+		'unholy hellbringer',
+		'up n atomizer',
 		'el strickler',
+		'el stricker',
 		'el strickler military rifle'
 	]);
+	const holidayGunVanItems = new Set(['candy cane', 'snowball launcher', 'firework launcher']);
+
+	function gunVanBadge(name: string, discount: number | null) {
+		const key = name
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, ' ')
+			.trim();
+		if (gunVanExclusives.has(key)) {
+			return { label: 'Exclusive', description: 'The Gun Van is its only regular vendor' };
+		}
+		if (discount === 100 && holidayGunVanItems.has(key)) {
+			return { label: 'Holiday item', description: 'Free at the Gun Van during the event' };
+		}
+	}
 	const days = ['Thursday', 'Friday', 'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'];
 	const date = new Intl.DateTimeFormat('en-US', {
 		month: 'short',
@@ -18,20 +35,42 @@
 		timeZone: 'UTC'
 	});
 	import { onMount } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { invalidate } from '$app/navigation';
 	let clock = $state(0);
-	const now = $derived(clock || data.now);
+	const now = $derived(Math.max(clock, data.now));
 	const remaining = $derived(Math.max(0, (data.week?.reset ?? now) - now));
 	const mins = $derived(Math.ceil(remaining / 60000));
 	const today = $derived(new Date(now - 6 * 3600000).getUTCDay());
 	onMount(() => {
-		const timer = setInterval(() => {
-			const prev = now;
+		let lastRefresh = data.now;
+		let refreshing = false;
+		async function refresh(force = false) {
 			clock = Date.now();
-			if ([data.daily.reset, data.week?.reset ?? 0].some((reset) => prev < reset && clock >= reset))
-				void invalidateAll();
-		}, 60000);
-		return () => clearInterval(timer);
+			if (document.hidden || refreshing) return;
+			const pending = !data.week || clock >= data.week.reset || clock >= data.daily.reset;
+			if (!force && clock - lastRefresh < (pending ? 60_000 : 15 * 60_000)) return;
+			lastRefresh = clock;
+			refreshing = true;
+			try {
+				await invalidate('gta:weeklyupdates');
+			} catch {
+				// Keep the displayed snapshot and retry on the next refresh.
+			} finally {
+				refreshing = false;
+			}
+		}
+		const timer = setInterval(() => void refresh(), 60_000);
+		const onVisible = () => void refresh();
+		const onRestore = (event: PageTransitionEvent) => {
+			if (event.persisted) void refresh(true);
+		};
+		document.addEventListener('visibilitychange', onVisible);
+		window.addEventListener('pageshow', onRestore);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', onVisible);
+			window.removeEventListener('pageshow', onRestore);
+		};
 	});
 	import LocationMap from './LocationMap.svelte';
 	let activityMap = $state<LocationMap>();
@@ -87,7 +126,7 @@
 		[
 			'Rockstar Actu',
 			[['Rockstar Actu', data.week?.extrasUrl ?? 'https://rockstaractu.com/']],
-			'Showroom prices, Simeon’s inventory and extra bonuses'
+			'Showroom and test ride lineups and prices, plus extra bonuses'
 		],
 		[
 			'GTADB',
@@ -171,8 +210,8 @@
 		</div>
 		{#if !remaining}
 			<p class="alert-warning">
-				Previous rotation. These offers ended on {date.format(week.reset)} at 10:00 UTC. The new update
-				is pending.
+				These offers ended on {date.format(week.reset)} at 10:00 UTC. This page will refresh when the
+				new rotation is available.
 			</p>
 		{:else if data.stale}
 			<p class="alert-warning">
@@ -216,34 +255,22 @@
 				{/each}
 			</div>
 		</section>
-		<div class="grid gap-4 md:grid-cols-3">
-			<div class="orb-card vehicle-panel feature">
-				<h2 class="section-label vehicle-panel-title">Weekly challenge</h2>
-				<div
-					class="flex flex-1 items-center justify-center p-3 text-center font-display text-xl text-white"
-				>
-					{week.challenge}
-				</div>
-			</div>
-			{#each [['Casino podium', week.podium, '', week.podiumImage], ['LS Car Meet prize ride', week.prize, week.objective, week.prizeImage]] as [title, vehicle, objective, image] (title)}
-				{@render vehicleCard(title, vehicle, image, objective)}{/each}
-		</div>
-
 		<section>
 			<h2 class="mb-3 font-display text-2xl text-white">Property &amp; business discounts</h2>
 			<div class="orb-card">
 				<ul class="grid gap-3 m-0! pl-5! sm:grid-cols-2">
 					{#each week.business as sale (sale)}
 						<li>
-							<span class="font-semibold text-emerald-300"
+							<span class="font-semibold text-sky-300"
 								>{sale.discount === 100 ? 'Free' : sale.discount + '% off'}</span
 							>
 							· {sale.label}
 							<div class="text-xs text-orb-muted">
-								{sale.category}{sale.memberOnly ? ' · GTA+ only' : ''}{sale.value > 0 &&
-								sale.discount !== 100
-									? ' · $' + sale.value.toLocaleString('en-US')
-									: ''}
+								{sale.category}{sale.memberOnly
+									? ' · GTA+ only'
+									: ''}{#if sale.value > 0 && sale.discount !== 100}
+									&nbsp;· {@render cashAmount(sale.value)}
+								{/if}
 							</div>
 						</li>
 					{:else}<li class="text-sm text-orb-muted col-span-full">
@@ -282,36 +309,61 @@
 	</section>
 	{#if data.week}
 		{@const week = data.week}
+		{@const rooms = new Map(week.showrooms.map((room) => [room.title, room]))}
 		<section>
-			<h2 class="mb-3 font-display text-2xl text-white">Salvage Yard robberies</h2>
-			<div class="grid gap-4 md:grid-cols-3">
-				{#each week.salvage as job (job.mission)}
-					{@render vehicleCard(
-						job.mission,
-						job.vehicle,
-						job.image,
-						job.claimable ? 'Claimable' : 'Not claimable',
-						job.claimable
-					)}{:else}<p class="text-sm text-orb-muted">No robberies listed.</p>{/each}
+			<h2 class="mb-3 font-display text-2xl text-white">Showrooms and test rides</h2>
+			<div class="grid gap-4">
+				{@render showroom(
+					'Premium Deluxe Motorsport · Simeon',
+					rooms.get('Premium Deluxe Motorsport · Simeon')?.cars ?? [],
+					5
+				)}
+				<div class="grid gap-4 lg:grid-cols-[minmax(0,3fr)_repeat(2,minmax(0,1fr))]">
+					{@render showroom(
+						'LS Car Meet test rides',
+						rooms.get('LS Car Meet test rides')?.cars ?? [],
+						3
+					)}
+					{@render showroom('Premium test ride', rooms.get('Premium test ride')?.cars ?? [], 1)}
+					{@render showroom(
+						'LS Car Meet prize ride',
+						week.prize
+							? [{ name: week.prize, image: week.prizeImage, price: null, removed: false }]
+							: [],
+						1,
+						week.objective
+					)}
+				</div>
+				<div class="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+					{@render showroom('Luxury Autos', rooms.get('Luxury Autos')?.cars ?? [], 2)}
+					{@render showroom(
+						'Casino podium',
+						week.podium
+							? [{ name: week.podium, image: week.podiumImage, price: null, removed: false }]
+							: [],
+						1
+					)}
+				</div>
 			</div>
 		</section>
-		{#if week.showrooms.length}
-			{@const meet = week.showrooms.find((room) => room.title === 'LS Car Meet test rides')}
-			{@const luxury = week.showrooms.find((room) => room.title === 'Luxury Autos')}
-			<section>
-				<h2 class="mb-3 font-display text-2xl text-white">Showrooms and test rides</h2>
-				<div class="grid gap-4">
-					{#if meet || luxury}
-						<div class="grid gap-4 lg:grid-cols-[3fr_2fr]">
-							{#if meet}{@render showroom(meet, 3)}{/if}
-							{#if luxury}{@render showroom(luxury, 2)}{/if}
-						</div>
-					{/if}
-					{#each week.showrooms.filter((room) => room !== meet && room !== luxury) as room (room.title)}
-						{@render showroom(room)}
-					{/each}
-				</div>
-			</section>
+		<section>
+			<h2 class="mb-3 font-display text-2xl text-white">Salvage Yard robberies</h2>
+			{#if week.salvage.some((job) => job.listPrice !== null)}
+				<p class="mb-3 text-xs text-orb-muted">Vehicle list prices shown.</p>
+			{/if}
+			<div class="grid gap-4 md:grid-cols-3">
+				{#each week.salvage as job (job.mission)}
+					{@render salvageCard(job)}
+				{:else}
+					<p class="text-sm text-orb-muted">No robberies listed.</p>
+				{/each}
+			</div>
+		</section>
+		{#if rooms.get('Vinewood Car Club · GTA+')?.cars.length}
+			{@render showroom(
+				'Vinewood Car Club · GTA+',
+				rooms.get('Vinewood Car Club · GTA+')?.cars ?? []
+			)}
 		{/if}
 		{#if week.stock.length}
 			<section>
@@ -337,15 +389,21 @@
 					</div>
 					<ul class="grid sm:grid-cols-2 gap-x-6 text-sm list-none! m-0! p-0!">
 						{#each week.stock as item (item)}
+							{@const badge = gunVanBadge(item.name, item.discount)}
 							<li class="flex flex-wrap items-center gap-2 border-b border-border-faint py-2">
 								<span class="text-white">{item.name}</span>
-								{#if gunVanExclusives.has(item.name.trim().toLowerCase())}
-									<span class="badge-warning" title="Sold only by the Gun Van">Exclusive</span>
+								{#if badge}
+									<span class="badge-warning" title={badge.description}>{badge.label}</span>
 								{/if}
-								<span class="ml-auto text-emerald-300"
-									>{item.discount ? item.discount + '% off' : ''}</span
+								<span class="ml-auto text-sky-300"
+									>{item.discount === 100
+										? 'Free'
+										: item.discount
+											? item.discount + '% off'
+											: ''}</span
 								>
-								{#if item.plusDiscount}<span class="text-xs">GTA+ {item.plusDiscount}% off</span
+								{#if item.plusDiscount}<span class="text-xs text-sky-300"
+										>GTA+ {item.plusDiscount}% off</span
 									>{/if}
 							</li>
 						{/each}
@@ -365,6 +423,10 @@
 				<section>
 					<h2 class="mb-3 font-display text-2xl text-white">Daily objectives</h2>
 					<dl class="orb-card divide-y divide-border-faint text-sm">
+						<div class="flex gap-3 p-3">
+							<dt class="w-24 shrink-0 font-semibold text-white">Weekly challenge</dt>
+							<dd>{week.challenge}</dd>
+						</div>
 						{#each days as day (day)}
 							<div class="flex gap-3 p-3">
 								<dt class="w-24 shrink-0 text-white">
@@ -393,13 +455,21 @@
 		{@render credits()}
 	{/if}
 </div>
+{#snippet cashAmount(amount: number)}
+	<span class="text-emerald-300 tabular-nums">${amount.toLocaleString('en-US')}</span>
+{/snippet}
 {#snippet showroom(
-	room: NonNullable<PageProps['data']['week']>['showrooms'][number],
-	columns = 0
+	title: string,
+	cars: NonNullable<PageProps['data']['week']>['showrooms'][number]['cars'],
+	columns = 0,
+	objective = ''
 )}<div class="orb-card vehicle-panel">
-		<h2 class="section-label vehicle-panel-title">{room.title}</h2>
-		<div class="car-grid" class:meet={columns === 3} class:luxury={columns === 2}>
-			{#each room.cars as car (car.name)}
+		<h2 class="section-label vehicle-panel-title">{title}</h2>
+		<div
+			class="car-grid"
+			style:--desktop-columns={columns ? `repeat(${columns}, minmax(0, 1fr))` : undefined}
+		>
+			{#each cars as car (car.name)}
 				<div class="text-center">
 					<div class="h-28 flex items-center justify-center">
 						{#if car.image}<img
@@ -413,17 +483,18 @@
 					</div>
 					<div class="font-semibold text-white">{car.name}</div>
 					{#if car.price !== null}
-						<div class="text-sm text-orb-muted">
-							{#if car.priceLabel}{car.priceLabel}
-							{/if}
-							${car.price.toLocaleString('en-US')}
+						<div class="text-sm">
+							{@render cashAmount(car.price)}
 						</div>
 					{/if}
+					{#if objective}<div class="text-sm text-orb-muted">{objective}</div>{/if}
 					{#if car.removed}<div class="text-xs text-orange-300">
 							Removed from in-game websites
 						</div>{/if}
 				</div>
-			{:else}<div class="text-sm text-orb-muted">This week's lineup is unavailable.</div>{/each}
+			{:else}<div class="col-span-full text-sm text-orb-muted">
+					This week's lineup is unavailable.
+				</div>{/each}
 		</div>
 	</div>
 {/snippet}
@@ -454,42 +525,38 @@
 						</div>{/if}
 				</div>
 				<div class="ml-auto shrink-0 text-right tabular-nums">
-					<span class="text-emerald-300"
+					<span class="text-sky-300"
 						>{sale.discount === 100 ? 'Free' : sale.discount + '% off'}</span
 					>
 					{#if sale.value > 0 && sale.discount !== 100}<div>
-							${sale.value.toLocaleString('en-US')}
+							{@render cashAmount(sale.value)}
 						</div>{/if}
 				</div>
 			</li>
 		{:else}<li class="p-3">No discounts listed.</li>{/each}
 	</ul>{/snippet}
-{#snippet vehicleCard(
-	title: string,
-	vehicle: string,
-	image: string,
-	objective: string,
-	claimable = false
-)}<div class="orb-card vehicle-panel feature">
-		<h2 class="section-label vehicle-panel-title">{title}</h2>
+{#snippet salvageCard(job: NonNullable<PageProps['data']['week']>['salvage'][number])}<div
+		class="orb-card vehicle-panel feature"
+	>
+		<h2 class="section-label vehicle-panel-title">{job.mission}</h2>
 		<div class="relative flex-1 flex flex-col justify-end px-3 pb-3 text-center">
-			{#if image}<img
+			{#if job.image}<img
 					class="absolute inset-0 h-full w-full object-contain p-3"
-					src={image}
+					src={job.image}
 					alt=""
 					referrerpolicy="no-referrer"
 					onerror={(e) => e.currentTarget.setAttribute('style', 'visibility:hidden')}
 				/>{/if}
 			<div class="caption relative text-lg font-semibold text-white">
-				{vehicle || 'Not listed'}
+				{job.vehicle || 'Not listed'}
 			</div>
-			{#if objective}<div
-					class="caption relative text-sm"
-					class:text-emerald-300={claimable}
-					class:text-white={!claimable}
-				>
-					{objective}
-				</div>{/if}
+			<div class="caption relative min-h-5 text-sm text-white">
+				{#if job.claimable}
+					Claimable{#if job.listPrice !== null}
+						&nbsp;· {@render cashAmount(job.listPrice)}
+					{/if}
+				{/if}
+			</div>
 		</div>
 	</div>
 {/snippet}
@@ -553,11 +620,11 @@
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
 	}
 	@media (min-width: 64rem) {
-		.car-grid.meet {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-		}
-		.car-grid.luxury {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+		.car-grid {
+			grid-template-columns: var(
+				--desktop-columns,
+				repeat(auto-fit, minmax(min(100%, 11rem), 1fr))
+			);
 		}
 	}
 </style>

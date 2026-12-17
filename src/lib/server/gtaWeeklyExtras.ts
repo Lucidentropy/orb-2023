@@ -59,18 +59,43 @@ function plain(html: string) {
 		.trim();
 }
 
-function showroomPrices(html: string) {
-	const start = html.search(/(?:Luxury Autos|Premium Deluxe Motorsport)\s*:\s*<\/strong>/i);
-	const finish = html.indexOf('Contrats disponibles dans la casse', start);
-	const section = start < 0 ? '' : html.slice(start, finish > start ? finish : start + 30_000);
-	const prices: Record<string, number> = {};
-	for (const row of section.matchAll(
-		/<li\b[^>]*>\s*<strong>((?:(?!<\/strong>)[\s\S])*)<\/strong>\s*(?:&#8211;|&ndash;|–)\s*([\d,\s\u00a0]+)\s*GTA\$/gi
-	)) {
-		const price = Number(row[2].replace(/\D/g, ''));
-		if (price > 0) prices[plain(row[1]).toLowerCase()] = price;
+function showroomListings(section: string) {
+	const rows: { name: string; price: number | null; hsw: boolean }[] = [];
+	let depth = 0;
+	let start = 0;
+	// Vehicle entries can contain their own lists of livery or platform notes.
+	for (const tag of section.matchAll(/<\/?(?:ul|li)\b[^>]*>/gi)) {
+		switch (tag[0].match(/^<\/?(?:ul|li)/i)?.[0].toLowerCase()) {
+			case '<ul':
+				depth++;
+				break;
+			case '</ul':
+				if (--depth === 0) return rows;
+				break;
+			case '<li':
+				if (depth === 1) start = tag.index + tag[0].length;
+				break;
+			case '</li': {
+				if (depth !== 1) break;
+				const row = section.slice(start, tag.index);
+				const heading = row.trimStart().match(/^<strong>([\s\S]*?)<\/strong>/i);
+				if (!heading) break;
+				const name = plain(heading[1]);
+				if (!name || name.length >= 100) break;
+				const price = row
+					.trimStart()
+					.slice(heading[0].length)
+					.match(/^\s*(?:&#8211;|&ndash;|–)\s*([\d,\s\u00a0]+)\s*GTA\$/i);
+				rows.push({
+					name,
+					price: price ? Number(price[1].replace(/\D/g, '')) : null,
+					hsw: /version améliorée PC/i.test(row)
+				});
+				break;
+			}
+		}
 	}
-	return prices;
+	return [];
 }
 
 // The main API lists mission payouts but misses some freemode and business events.
@@ -108,10 +133,9 @@ export function weeklyExtras(opening: Date) {
 		.normalize('NFD')
 		.replace(/[\u0300-\u036f]/g, '');
 	const date = [opening.getUTCDate(), month, opening.getUTCFullYear()].join('-');
-	// Older entries may contain the lineup without all of its parsed prices.
-	return cacheFetch('gta', ['weekly-extras', 'v4', day], 12 * HOUR, async () => {
+	return cacheFetch('gta', ['weekly-extras', 'v5', day], 12 * HOUR, async () => {
 		if (Date.now() < retryAfter) throw new Error('Weekly article cooling down');
-		retryAfter = Date.now() + HOUR / 2;
+		retryAfter = Date.now() + 5 * 60_000;
 		const rss = await read('https://rockstaractu.com/feed/');
 		// The order of "promos" and "bonus" changes. Only accept this reset's article.
 		const url = ['promos-bonus', 'bonus-promos']
@@ -119,14 +143,18 @@ export function weeklyExtras(opening: Date) {
 			.find((link) => rss.includes('<link>' + link + '</link>'));
 		if (!url) throw new Error('No matching weekly article');
 		const html = await read(url);
-		const list =
-			html.match(/Premium Deluxe Motorsport\s*:\s*<\/strong>\s*<ul[^>]*>([\s\S]*?)<\/ul>/i)?.[1] ??
-			'';
-		const cars = Array.from(list.matchAll(/<li[^>]*>\s*<strong>([\s\S]*?)<\/strong>/gi), (m) =>
-			plain(m[1])
-		).filter((name) => name.length > 0 && name.length < 100);
+		const luxury = showroomListings(
+			html.split(/Luxury Autos\s*:\s*<\/strong>\s*(?=<ul\b)/i)[1] ?? ''
+		);
+		const simeon = showroomListings(
+			html.split(/Premium Deluxe Motorsport\s*:\s*<\/strong>\s*(?=<ul\b)/i)[1] ?? ''
+		);
+		const testRides = showroomListings(
+			html.split(/Véhicules à tester au LS Car Meet/i)[1]?.split(/<h[23]\b/i)[0] ?? ''
+		);
 		const bonuses = activities(html);
-		if (!cars.length && !bonuses.length) throw new Error('Unrecognized weekly format');
-		return { url, cars, bonuses, prices: showroomPrices(html) };
+		if (!simeon.length && !luxury.length && !testRides.length && !bonuses.length)
+			throw new Error('Unrecognized weekly format');
+		return { url, simeon, luxury, testRides, bonuses };
 	}).catch(() => null);
 }
