@@ -680,7 +680,7 @@
 		io.observe(el);
 
 		// A link to a map opens it full size, without starting the music.
-		if (page.url.searchParams.has('map')) toggleExpanded(true);
+		if (!expanded && page.url.searchParams.has('map')) toggleExpanded(true);
 
 		return () => {
 			clearTimeout(grabTimer);
