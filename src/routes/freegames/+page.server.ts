@@ -59,7 +59,7 @@ const STORE_PLATFORMS = ['Epic Games Store', 'GOG', 'Steam', 'Itch.io'];
 const loot = (feed: LootFeed, store: string) => orEmpty(`lootscraper ${feed}`, getLootFeed(feed, ['PC', store]));
 
 export const load: PageServerLoad = async () => {
-	const [epic, gog, steam, all, lsEpic, lsGog, lsSteam, lsSteamLoot, lsItch, lsAmazon, lsAmazonLoot] =
+	const [epic, gog, steam, all, lsEpic, lsGog, lsItch, lsAmazon, lsAmazonLoot] =
 		await Promise.all([
 			orEmpty('epic', getEpicFreeGames()),
 			orEmpty('gog', getGogFreeGames()),
@@ -67,8 +67,6 @@ export const load: PageServerLoad = async () => {
 			orEmpty('gamerpower', getGiveaways()),
 			loot('epic_game', 'Epic Games Store'),
 			loot('gog_game', 'GOG'),
-			loot('steam_game', 'Steam'),
-			loot('steam_loot', 'Steam'),
 			loot('itch_game', 'Itch.io'),
 			loot('amazon_game', 'Amazon Luna'),
 			loot('amazon_loot', 'Amazon Luna')
@@ -81,7 +79,8 @@ export const load: PageServerLoad = async () => {
 	const stores = {
 		epic: merge(epic, onStore('Epic Games Store'), lsEpic).filter(hasPrice),
 		gog: merge(gog, onStore('GOG'), lsGog).filter(hasPrice),
-		steam: merge(steam, onStore('Steam'), lsSteam, lsSteamLoot).filter(hasPrice),
+		// Steam platform tags can also describe keys claimed on a different site.
+		steam,
 		itch: merge(onStore('Itch.io'), lsItch).filter(hasPrice)
 	};
 	const listed = Object.values(stores).flat();

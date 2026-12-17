@@ -6,9 +6,10 @@ import { TTL, TIMEOUT, USER_AGENT } from '$lib/apiConfig';
 
 const CACHE_TTL_MS = TTL.freeGames;
 
-const cached = (key: string, fetcher: () => Promise<StoreGame[]>) =>
+const cached = (key: string, fetcher: () => Promise<StoreGame[]>, allowStale = true) =>
 	cacheFetch('freegames', [key], CACHE_TTL_MS, () =>
-		fetcher().then((list) => list as unknown as JsonValue)
+		fetcher().then((list) => list as unknown as JsonValue),
+		allowStale
 	) as unknown as Promise<StoreGame[]>;
 
 async function getJson<T>(url: string): Promise<T> {
@@ -101,39 +102,54 @@ export const getGogFreeGames = () =>
 
 /** Steam's free-to-keep promotions: a single search for paid items discounted to free. */
 export const getSteamFreeGames = () =>
-	cached('steam', async () => {
+	cached('steam-offers', async () => {
 		const data = await getJson<{ results_html: string }>(
 			'https://store.steampowered.com/search/results/?query&start=0&count=50&maxprice=free&specials=1&infinite=1&cc=us&l=english'
 		);
 		const rows = data.results_html.split('<a href=').slice(1).flatMap((row) => {
-			const id = row.match(/data-ds-appid="(\d+)"/)?.[1];
+			const href = decodeEntities(row.match(/^"([^"]+)"/)?.[1] ?? '');
+			if (!URL.canParse(href, STEAM_STORE)) return [];
+			const offer = new URL(href, STEAM_STORE);
+			if (offer.origin !== STEAM_STORE || offer.username || offer.password) return [];
+			const [, kind, id] = offer.pathname.match(/^\/(app|sub|bundle)\/(\d+)(?:\/|$)/) ?? [];
 			const title = row.match(/<span class="title">([^<]*)/)?.[1];
-			return id && title ? [{ id, title, row }] : [];
+			const worth = row.match(/discount_original_price">([^<]*)/)?.[1]?.trim();
+			const finalPrice = row.match(/discount_final_price">([^<]*)/)?.[1]?.trim();
+			// Steam's "free" search can include paid apps that are part of a free package.
+			if (!id || !title || !worth || !/^(?:\$0\.00|free)$/i.test(finalPrice ?? '')) return [];
+			const capsule = row.match(/<img\s+src="([^"]+)"/)?.[1];
+			offer.searchParams.delete('snr');
+			return [{ id, kind, title, worth, url: offer.href, capsule }];
 		});
-		const items = rows.length ? await getSteamItems(rows.map((r) => Number(r.id))) : new Map();
-		return rows.map(({ id, title, row }) => {
-			const item = items.get(Number(id));
+		const appIds = rows.filter((row) => row.kind === 'app').map((row) => Number(row.id));
+		const items = appIds.length ? await getSteamItems(appIds) : new Map<number, SteamItem>();
+		return rows.map(({ id, kind, title, worth, url, capsule }) => {
+			const isApp = kind === 'app';
+			const item = isApp ? items.get(Number(id)) : undefined;
 			const format = item?.assets?.asset_url_format;
 			const header = item?.assets?.header;
 			return {
-				id,
+				id: isApp ? id : `steam-${kind}-${id}`,
 				title: decodeEntities(title),
 				image:
-					format && header
-						? STEAM_ASSETS + format.replace('${FILENAME}', header)
-						: `${STEAM_ASSETS}steam/apps/${id}/header.jpg`,
-				url: `https://store.steampowered.com/app/${id}/`,
-				worth: row.match(/discount_original_price">([^<]*)/)?.[1]?.trim() ?? null,
+					isApp
+						? format && header
+							? STEAM_ASSETS + format.replace('${FILENAME}', header)
+							: `${STEAM_ASSETS}steam/apps/${id}/header.jpg`
+						: decodeEntities(capsule ?? ''),
+				url,
+				worth,
 				endDate: null,
 				dlc: item?.type === STEAM_DLC_TYPE,
 				platforms: ['PC', 'Steam'],
 				users: null,
-				steamHeader: true
+				steamHeader: isApp
 			};
 		});
-	});
+	}, false);
 
 const STEAM_ASSETS = 'https://shared.akamai.steamstatic.com/store_item_assets/';
+const STEAM_STORE = 'https://store.steampowered.com';
 const STEAM_DLC_TYPE = 4;
 
 interface SteamItem {
