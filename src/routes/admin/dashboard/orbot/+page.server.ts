@@ -16,7 +16,7 @@ import { activityReport, scanHistory, topReactions } from '$lib/server/orbot/act
 import { orbotGuildSummary, orbotMembers } from '$lib/server/orbot/guild';
 import { otherHolder } from '$lib/server/orbot/lease';
 import { setReactivate } from '$lib/server/orbot/reactivate';
-import { setRoomsHub } from '$lib/server/orbot/rooms';
+import { addRoomWord, removeRoomWord, roomWords, setRoomsHub } from '$lib/server/orbot/rooms';
 import { ORBOT_TABS, type OrbotTab } from '$lib/data/admin/orbot';
 
 const PAGE_SIZE = 25;
@@ -45,11 +45,13 @@ export const load = async ({ url, depends }) => {
 		tab === 'reactivate' && discord && guild?.reactivate.roleId
 			? await activityReport(discord, guild.reactivate.roleId).catch(() => null)
 			: null;
+	const words = tab === 'custom-vc' ? await roomWords().catch(() => []) : [];
 	const emoji = tab === 'server' && guild ? await topReactions(30).catch(() => []) : [];
 	return {
 		tab,
 		activity,
 		emoji,
+		words,
 		status: orbotStatus(),
 		elsewhere: await otherHolder().catch(() => null),
 		guild,
@@ -122,6 +124,28 @@ export const actions = {
 			details: { channel: name ?? null, id: id || null }
 		});
 		return { done: name ? `Joining ${name} now makes a room.` : 'Custom rooms are off.' };
+	},
+
+	roomWordAdd: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const word = String((await event.request.formData()).get('word') ?? '').trim();
+		const refused = await addRoomWord(word);
+		if (refused) return fail(400, { message: refused });
+		await audit(event, { action: 'admin_orbot_room_word_added', target: null, details: { word } });
+		return { done: `Added ${word}.` };
+	},
+
+	roomWordRemove: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const word = String((await event.request.formData()).get('word') ?? '');
+		const refused = await removeRoomWord(word);
+		if (refused) return fail(400, { message: refused });
+		await audit(event, {
+			action: 'admin_orbot_room_word_removed',
+			target: null,
+			details: { word }
+		});
+		return { done: `Removed ${word}.` };
 	},
 
 	reactivate: async (event) => {

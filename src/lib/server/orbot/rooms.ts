@@ -18,9 +18,12 @@ const SNOWFLAKE = /^\d{17,20}$/;
 // Joining the hub again this soon after a room was made waits, so hopping in and out can't spam Discord.
 const COOLDOWN_MS = 10 * 1000;
 const MAX_ROOMS = 50;
+const MAX_WORDS = 500;
+const DEFAULT_WORDS = ['Room'];
 
 interface RoomsState {
 	hubId: string | null;
+	words: string[];
 	/** Owner's user ID by room channel ID. */
 	owners: Map<string, string>;
 	/** Members whose room is being made, and rooms someone is being moved into. */
@@ -31,6 +34,7 @@ interface RoomsState {
 const store = globalThis as typeof globalThis & { orbotRooms?: RoomsState };
 const rooms = (store.orbotRooms ??= {
 	hubId: null,
+	words: DEFAULT_WORDS,
 	owners: new Map(),
 	busy: new Set(),
 	lastOpened: new Map()
@@ -58,6 +62,59 @@ async function loadHub() {
 		SELECT value FROM orbot_settings WHERE key = 'rooms_hub'
 	`;
 	rooms.hubId = row && SNOWFLAKE.test(row.value) ? row.value : null;
+	await loadWords();
+}
+
+async function loadWords() {
+	const [row] = await sql<{ value: string }[]>`
+		SELECT value FROM orbot_settings WHERE key = 'room_words'
+	`;
+	try {
+		const words: unknown = row ? JSON.parse(row.value) : null;
+		rooms.words =
+			Array.isArray(words) && words.length && words.every((w) => typeof w === 'string')
+				? words
+				: DEFAULT_WORDS;
+	} catch {
+		rooms.words = DEFAULT_WORDS;
+	}
+}
+
+async function saveWords(words: string[]) {
+	await sql`
+		INSERT INTO orbot_settings (key, value) VALUES ('room_words', ${JSON.stringify(words)})
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+	`;
+	rooms.words = words;
+}
+
+/** The words custom rooms are named with, as in "Name's Tavern". */
+export async function roomWords(): Promise<string[]> {
+	await loadWords();
+	return rooms.words;
+}
+
+/** Adds a room word. Returns why not when refused. */
+export async function addRoomWord(word: string): Promise<string | null> {
+	word = word.replace(/\s+/g, ' ').trim().slice(0, 40);
+	if (!word) return 'Type a word first.';
+	const words = await roomWords();
+	if (words.some((w) => w.toLowerCase() === word.toLowerCase())) return `${word} is already there.`;
+	if (words.length >= MAX_WORDS) return `There are already ${MAX_WORDS} words.`;
+	await saveWords([...words, word]);
+	return null;
+}
+
+/** Removes a room word. Returns why not when refused. */
+export async function removeRoomWord(word: string): Promise<string | null> {
+	const words = await roomWords();
+	if (words.length <= 1) return 'Keep at least one word.';
+	await saveWords(words.filter((w) => w !== word));
+	return null;
+}
+
+function randomWord(): string {
+	return rooms.words[Math.floor(Math.random() * rooms.words.length)] ?? 'Room';
 }
 
 /** Sets the channel that makes rooms, or turns rooms off with null. Returns why not when refused. */
@@ -143,7 +200,7 @@ function roomOverwrites(hub: VoiceChannel, ownerId: string): OverwriteData[] {
 
 async function createRoom(member: GuildMember, hub: VoiceChannel, ctx: OrbotContext) {
 	const options = {
-		name: `${member.displayName}'s Room`.slice(0, 100),
+		name: `${member.displayName}'s ${randomWord()}`.slice(0, 100),
 		type: ChannelType.GuildVoice as const,
 		parent: hub.parentId,
 		bitrate: hub.bitrate,

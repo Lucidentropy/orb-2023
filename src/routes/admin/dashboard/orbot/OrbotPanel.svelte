@@ -51,6 +51,7 @@
 			members: OrbotMember[];
 			activity: OrbotActivityReport | null;
 			emoji: OrbotEmojiUsage[];
+			words: string[];
 		};
 		form: { message?: string; done?: string } | null;
 	} = $props();
@@ -707,7 +708,7 @@
 				<AdminSectionTitle
 					icon={headphones}
 					title="Custom VC"
-					about="Joining the hub channel makes a voice channel named after that person and moves them into it. Its owner can rename or limit it, and Orbot removes it once it's empty."
+					about="Joining the hub channel makes a voice channel named after that person, such as Name's Tavern, and moves them into it. Its owner can rename or limit it, and Orbot removes it once it's empty."
 				/>
 				<div class="flex flex-col gap-5">
 					{#if guild.rooms.hubId && missingRoomPermissions.length}
@@ -742,6 +743,45 @@
 							<button class="btn-secondary btn-lg">Save</button>
 						</fieldset>
 					</form>
+				</div>
+			</section>
+			<section class="admin-section">
+				<AdminSectionTitle
+					icon={tags}
+					title="Room words"
+					about="Each new room gets one of these at random after its owner's name."
+				/>
+				<div class="flex flex-col gap-4">
+					<form
+						method="POST"
+						action="?/roomWordAdd"
+						class="flex flex-wrap items-end gap-3"
+						use:enhance={keepForm}
+					>
+						<fieldset disabled={readOnly} class="contents">
+							<div class="w-full sm:max-w-xs">
+								<label class="admin-field-label" for="room-word">New word</label>
+								<input id="room-word" name="word" maxlength="40" class="field-input" required />
+							</div>
+							<button class="btn-secondary btn-lg">Add</button>
+						</fieldset>
+					</form>
+					<ul class="m-0 flex list-none flex-wrap gap-2 p-0">
+						{#each data.words as word (word)}
+							<li>
+								<form method="POST" action="?/roomWordRemove" use:enhance={keepForm}>
+									<input type="hidden" name="word" value={word} />
+									<button
+										class="btn-ghost btn-sm inline-flex items-center gap-2"
+										disabled={readOnly}
+										title="Remove {word}"
+									>
+										{word}<span aria-hidden="true">×</span>
+									</button>
+								</form>
+							</li>
+						{/each}
+					</ul>
 				</div>
 			</section>
 			<section class="admin-section">
@@ -794,8 +834,8 @@
 									value={guild.reactivate.link ?? ''}
 								/>
 								<p class="field-hint">
-									In Discord, right-click the message and choose Copy Message Link. Leave it empty to
-									turn Reactivate off.
+									In Discord, right-click the message and choose Copy Message Link. Leave it empty
+									to turn Reactivate off.
 								</p>
 							</div>
 							<div class="w-full sm:max-w-xs">
