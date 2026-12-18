@@ -13,7 +13,9 @@
 			.toSorted((a, b) => a.position - b.position)
 			.map((channel) => ({
 				...channel,
-				members: data.members.filter((m) => m.channel_id === channel.id)
+				members: data.members
+					.filter((m) => m.channel_id === channel.id)
+					.toSorted((a, b) => Number(!!b.streaming) - Number(!!a.streaming))
 			}))
 	);
 
