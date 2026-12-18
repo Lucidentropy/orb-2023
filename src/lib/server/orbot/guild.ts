@@ -222,7 +222,9 @@ export function orbotWidget(): DiscordData | null {
 		}),
 		members: online.map((m) => {
 			const voice = m.voice.channelId && channelIds.has(m.voice.channelId) ? m.voice : null;
-			const game = m.presence?.activities.find((a) => a.type === ActivityType.Playing);
+			const playing = m.presence?.activities.filter((a) => a.type === ActivityType.Playing) ?? [];
+			// A game can show up twice (detected and rich presence); only one may carry a start time.
+			const game = playing.find((a) => a.timestamps?.start) ?? playing[0];
 			return {
 				id: widgetId(m.id),
 				username: m.displayName,
