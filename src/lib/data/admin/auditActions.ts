@@ -41,7 +41,9 @@ export const AUDIT_ACTIONS = {
 	admin_orbot_reactivate: 'Changed the Reactivate message',
 	admin_orbot_history_scan: 'Scanned Discord message history',
 	admin_orbot_room_word_added: 'Added a custom room word',
-	admin_orbot_room_word_removed: 'Removed a custom room word'
+	admin_orbot_room_word_removed: 'Removed a custom room word',
+	admin_orbot_greeting: 'Changed the Discord greeting',
+	admin_orbot_greeting_test: 'Sent a test Discord greeting'
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

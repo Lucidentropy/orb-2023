@@ -17,8 +17,12 @@ export const ORBOT_TABS = [
 	{ id: 'activity', label: 'Activity' },
 	// Features Orbot adds to the server, rather than views of it.
 	{ id: 'custom-vc', label: 'Custom VC', plugin: true, needsServer: true },
-	{ id: 'reactivate', label: 'Reactivate', plugin: true, needsServer: true }
+	{ id: 'reactivate', label: 'Reactivate', plugin: true, needsServer: true },
+	{ id: 'greeting', label: 'Greeting', plugin: true }
 ] as const;
+
+/** The longest message Discord lets a bot send. */
+export const GREETING_LIMIT = 2000;
 
 /** Groups on the Reactivate tab by time since a member was last active, quietest first. Each runs until the next. */
 export const ACTIVITY_GROUPS = [

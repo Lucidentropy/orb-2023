@@ -1,0 +1,83 @@
+import { RESTJSONErrorCodes, type GuildMember } from 'discord.js';
+import { GREETING_LIMIT } from '$lib/data/admin/orbot';
+import { sql } from '$lib/server/db';
+import type { OrbotContext } from '$lib/server/orbot/context';
+import { holdsLease } from '$lib/server/orbot/lease';
+import type { OrbotGreeting } from '$lib/types/orbot';
+
+// Lucid's Discord user ID, the only person test greetings go to.
+const TEST_USER_ID = '155609596935798784';
+
+/** The message new members get, and whether it's on. Off until an admin sets it. */
+export async function greeting(): Promise<OrbotGreeting> {
+	const [row] = await sql<{ value: string }[]>`
+		SELECT value FROM orbot_settings WHERE key = 'greeting'
+	`;
+	const saved = row ? (JSON.parse(row.value) as Partial<OrbotGreeting>) : {};
+	return { on: saved.on === true, message: saved.message ?? '' };
+}
+
+function cleanMessage(text: string): string {
+	// Browsers send line breaks as \r\n, which would count twice against Discord's limit.
+	return text.replace(/\r\n?/g, '\n').trim();
+}
+
+function tooLong(message: string): string | null {
+	return message.length > GREETING_LIMIT
+		? `Discord messages can be ${GREETING_LIMIT.toLocaleString()} characters at most.`
+		: null;
+}
+
+function closedToMessages(err: unknown): boolean {
+	return (err as { code?: unknown })?.code === RESTJSONErrorCodes.CannotSendMessagesToThisUser;
+}
+
+/** Saves the greeting. Returns why not when refused. */
+export async function setGreeting(on: boolean, text: string): Promise<string | null> {
+	const message = cleanMessage(text);
+	if (on && !message) return 'Write a message before turning the greeting on.';
+	const refused = tooLong(message);
+	if (refused) return refused;
+	await sql`
+		INSERT INTO orbot_settings (key, value) VALUES ('greeting', ${JSON.stringify({ on, message })})
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+	`;
+	return null;
+}
+
+/** Sends a greeting to Lucid only, without saving it. Returns why not when it couldn't. */
+export async function testGreeting(text: string, ctx: OrbotContext): Promise<string | null> {
+	const message = cleanMessage(text);
+	if (!message) return 'Write a message first.';
+	const refused = tooLong(message);
+	if (refused) return refused;
+	try {
+		await ctx.guild.client.users.send(TEST_USER_ID, message);
+	} catch (err) {
+		if (closedToMessages(err)) return "Lucid's Discord account doesn't accept messages from Orbot.";
+		ctx.log(
+			'warn',
+			`Couldn't send the test greeting: ${err instanceof Error ? err.message : String(err)}`
+		);
+		return "Couldn't send the test message. The Activity tab has the reason.";
+	}
+	ctx.log('info', 'Sent Lucid a test greeting');
+	return null;
+}
+
+/** Sends the greeting to someone who just joined, as a direct message. */
+export async function greetMember(member: GuildMember, ctx: OrbotContext) {
+	if (member.user.bot) return;
+	const name = member.user.username;
+	try {
+		const { on, message } = await greeting();
+		// Another copy of the site may still be connected for a few seconds after taking over.
+		if (!on || !message || !(await holdsLease()) || !ctx.live()) return;
+		await member.send(message);
+		ctx.log('info', `Sent ${name} the greeting`);
+	} catch (err) {
+		if (closedToMessages(err))
+			return ctx.log('info', `Couldn't greet ${name}: they don't accept direct messages`);
+		ctx.log('warn', `Couldn't greet ${name}: ${err instanceof Error ? err.message : String(err)}`);
+	}
+}

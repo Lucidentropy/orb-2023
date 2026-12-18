@@ -29,6 +29,7 @@ import {
 	trackActivity
 } from '$lib/server/orbot/activity';
 import type { OrbotContext } from '$lib/server/orbot/context';
+import { greetMember } from '$lib/server/orbot/greeting';
 import { reactivateReaction, syncReactivate } from '$lib/server/orbot/reactivate';
 import { roomDeleted, roomsVoiceUpdate, syncRooms } from '$lib/server/orbot/rooms';
 import type { OrbotLogEntry, OrbotState, OrbotStatus } from '$lib/types/orbot';
@@ -472,7 +473,9 @@ function wire(client: Client, generation: number) {
 		}
 	});
 	client.on(Events.GuildMemberAdd, (member) => {
-		if (live() && isOrb(member.guild)) log('info', `${member.user.username} joined the server`);
+		if (!live() || !isOrb(member.guild)) return;
+		log('info', `${member.user.username} joined the server`);
+		void greetMember(member, context(member.guild));
 	});
 	client.on(Events.GuildMemberRemove, (member) => {
 		if (live() && isOrb(member.guild)) log('info', `${member.user.username} left the server`);

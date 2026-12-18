@@ -14,6 +14,7 @@ import {
 } from '$lib/server/orbot/client';
 import { activityReport, scanHistory, topReactions } from '$lib/server/orbot/activity';
 import { orbotGuildSummary, orbotMembers } from '$lib/server/orbot/guild';
+import { greeting, setGreeting, testGreeting } from '$lib/server/orbot/greeting';
 import { otherHolder } from '$lib/server/orbot/lease';
 import { setReactivate } from '$lib/server/orbot/reactivate';
 import { addRoomWord, removeRoomWord, roomWords, setRoomsHub } from '$lib/server/orbot/rooms';
@@ -46,12 +47,14 @@ export const load = async ({ url, depends }) => {
 			? await activityReport(discord, guild.reactivate.roleId).catch(() => null)
 			: null;
 	const words = tab === 'custom-vc' ? await roomWords().catch(() => []) : [];
+	const greetingSettings = tab === 'greeting' ? await greeting().catch(() => null) : null;
 	const emoji = tab === 'server' && guild ? await topReactions(30).catch(() => []) : [];
 	return {
 		tab,
 		activity,
 		emoji,
 		words,
+		greeting: greetingSettings,
 		status: orbotStatus(),
 		elsewhere: await otherHolder().catch(() => null),
 		guild,
@@ -166,6 +169,27 @@ export const actions = {
 			details: { link: link || null, role }
 		});
 		return { done: role ? `Reacting 👍 to that message now gives ${role}.` : 'Reactivate is off.' };
+	},
+
+	greeting: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const form = await event.request.formData();
+		const on = form.get('on') === 'on';
+		const refused = await setGreeting(on, String(form.get('message') ?? ''));
+		if (refused) return fail(400, { message: refused });
+		await audit(event, { action: 'admin_orbot_greeting', target: null, details: { on } });
+		return { done: on ? 'Saved. New members get this message.' : 'Saved. The greeting is off.' };
+	},
+
+	greetingTest: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const ctx = orbotContext();
+		if (!ctx) return fail(409, { message: "Orbot isn't online here." });
+		const text = String((await event.request.formData()).get('message') ?? '');
+		const refused = await testGreeting(text, ctx);
+		if (refused) return fail(400, { message: refused });
+		await audit(event, { action: 'admin_orbot_greeting_test', target: null });
+		return { done: 'Sent the test message to Lucid. Nothing was saved.' };
 	},
 
 	scanHistory: async (event) => {

@@ -114,6 +114,12 @@ export interface OrbotReactivate {
 	channel: string | null;
 }
 
+export interface OrbotGreeting {
+	on: boolean;
+	/** The direct message sent to new members, in Discord's markdown. */
+	message: string;
+}
+
 export interface OrbotActivityMember {
 	id: string;
 	name: string;

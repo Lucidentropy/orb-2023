@@ -8,6 +8,7 @@
 		android,
 		clockO,
 		commentO,
+		envelopeO,
 		smileO,
 		headphones,
 		history,
@@ -21,12 +22,19 @@
 		volumeUp
 	} from 'svelte-awesome/icons';
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
-	import { ACTIVITY_GROUPS, ORBOT_STATES, ORBOT_TABS, type OrbotTab } from '$lib/data/admin/orbot';
+	import {
+		ACTIVITY_GROUPS,
+		GREETING_LIMIT,
+		ORBOT_STATES,
+		ORBOT_TABS,
+		type OrbotTab
+	} from '$lib/data/admin/orbot';
 	import { openDiscordModal } from '$lib/stores/discord.svelte';
 	import type {
 		OrbotActivityReport,
 		OrbotCopy,
 		OrbotEmojiUsage,
+		OrbotGreeting,
 		OrbotGuild,
 		OrbotHolder,
 		OrbotMember,
@@ -52,6 +60,7 @@
 			activity: OrbotActivityReport | null;
 			emoji: OrbotEmojiUsage[];
 			words: string[];
+			greeting: OrbotGreeting | null;
 		};
 		form: { message?: string; done?: string } | null;
 	} = $props();
@@ -566,6 +575,76 @@
 					</div>
 				{:else}
 					<p class="m-0 text-sm text-orb-muted">Nothing yet.</p>
+				{/if}
+			</section>
+		{:else if data.tab === 'greeting'}
+			<section class="admin-section">
+				<AdminSectionTitle
+					icon={envelopeO}
+					title="Greeting"
+					about="Orbot sends this as a direct message to each person who joins the server. Anyone who joins while Orbot is offline, or who doesn't accept direct messages, won't get it."
+				/>
+				{#if data.greeting}
+					<div class="flex flex-col gap-5">
+						{#if running && !status.intents.members}
+							<div class="alert-warning max-w-xl">
+								<p class="m-0">
+									Orbot can't see people join until the Server Members intent is on in the Discord
+									developer portal.
+								</p>
+							</div>
+						{/if}
+						<form
+							method="POST"
+							action="?/greeting"
+							class="flex flex-col gap-4"
+							use:enhance={keepForm}
+						>
+							<fieldset disabled={readOnly} class="contents">
+								<label class="check">
+									<input
+										type="checkbox"
+										role="switch"
+										class="switch-input"
+										name="on"
+										checked={data.greeting.on}
+									/>
+									Greet new members
+								</label>
+								<div class="w-full max-w-xl">
+									<label class="admin-field-label" for="greeting-message">Message</label>
+									<textarea
+										id="greeting-message"
+										name="message"
+										rows="10"
+										maxlength={GREETING_LIMIT}
+										class="field-input"
+										value={data.greeting.message}
+									></textarea>
+									<p class="field-hint">
+										Up to {GREETING_LIMIT.toLocaleString()} characters. Discord formatting works, such
+										as **bold** and links.
+									</p>
+								</div>
+								<div>
+									<div class="flex flex-wrap gap-3">
+										<button class="btn-secondary btn-lg">Save</button>
+										<button
+											class="btn-ghost btn-lg"
+											formaction="?/greetingTest"
+											disabled={status.state !== 'online'}>Send test to Lucid</button
+										>
+									</div>
+									<p class="field-hint">
+										The test sends the message as written above, without saving it or turning the
+										greeting on.{status.state === 'online' ? '' : ' Orbot has to be online here.'}
+									</p>
+								</div>
+							</fieldset>
+						</form>
+					</div>
+				{:else}
+					<p class="m-0 text-sm text-orb-muted">Couldn't load the greeting.</p>
 				{/if}
 			</section>
 		{:else if !guild}
