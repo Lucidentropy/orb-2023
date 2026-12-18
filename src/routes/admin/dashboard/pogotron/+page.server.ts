@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { requirePermission } from '$lib/server/auth/guards';
 import { audit } from '$lib/server/audit';
 import { pogotronClips } from '$lib/server/admin/pogotronPanel';
-import { addClip, autoDisabled, checkClip, confirmSource, parseClipUrl, removeClip, setClipDisabled } from '$lib/server/pogotron';
+import { addClip, autoDisabled, checkClip, confirmSource, parseClipUrl, removeClip, renameGame, setClipDisabled } from '$lib/server/pogotron';
 
 export const load = () => pogotronClips();
 
@@ -24,6 +24,16 @@ export const actions = {
 		if ('error' in result) return fail(400, { message: result.error, game, url });
 		await audit(event, { action: 'admin_pogotron_clip_added', target: null, details: { game: game.trim(), ...clip } });
 		return { done: `Added ${clip.token}.`, ...clip, confirmedUrl: result.confirmedUrl };
+	},
+	rename: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const form = await event.request.formData();
+		const oldGame = String(form.get('oldGame') ?? '');
+		const result = await renameGame(oldGame, String(form.get('newGame') ?? ''));
+		if ('error' in result) return fail(result.status, { renameError: result.error });
+		const { game, count } = result;
+		await audit(event, { action: 'admin_pogotron_game_renamed', target: null, details: { oldGame, game, count } });
+		return { renamedGame: game, done: `Renamed ${count} ${count === 1 ? 'clip' : 'clips'} to ${game}.` };
 	},
 	remove: async (event) => {
 		requirePermission(event, 'admin.manage');

@@ -3,7 +3,7 @@
     import { browser, dev } from '$app/environment';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { play, pause, fastForward, fastBackward, expand, caretUp, random } from 'svelte-awesome/icons';
-	import { clipPage, clipSources } from '$lib/data/pogotron/sources';
+	import { clipPage, discoverClipSources, isClipSource, isVideoResponse } from '$lib/data/pogotron/sources';
 
 	type MediaSource = {
 		game: string;
@@ -12,14 +12,13 @@
 		confirmedUrl?: string | null;
 	};
 
-	type MediaResolved = MediaSource & { uris: string[]; src: string };
+	type VideoEntry = MediaSource & { src: string };
 
-	function resolveMedia(item: MediaSource): MediaResolved | null {
-		const uris = clipSources(item.domain, item.token, item.confirmedUrl);
-		return uris.length ? { ...item, uris, src: clipPage(item.domain, item.token) } : null;
+	function resolveMedia(item: MediaSource): VideoEntry | null {
+		return item.domain === 'reddit' || item.domain === 'imgur'
+			? { ...item, src: clipPage(item.domain, item.token) }
+			: null;
 	}
-
-	type VideoEntry = MediaResolved;
 
 	let { dimmed = false, onwatch }: { dimmed?: boolean; onwatch?: () => void } = $props();
 
@@ -29,6 +28,7 @@
 	let errorCount = $state(0);
 	let videos = $state<VideoEntry[]>([]);
 	let videoIndex = $state(0);
+	let pendingLoad: AbortController | undefined;
 	const ERROR_TOLERANCE = 10;
 
 	function shuffle<T>(arr: T[]): T[] {
@@ -41,37 +41,44 @@
 	}	
 
 	async function loadVideo() {
-		if (!videoEl || filteredVideos.length === 0) return;
-
+		pendingLoad?.abort();
+		const video = videoEl;
 		const entry = filteredVideos[videoIndex];
+		if (!video || !entry) return;
+		const load = new AbortController();
+		pendingLoad = load;
+		const deadline = AbortSignal.any([load.signal, AbortSignal.timeout(15000)]);
 		currentVideo = null;
 
-		for (const uri of entry.uris) {
-			const controller = new AbortController();
-			const timeout = setTimeout(() => controller.abort(), 6000);
-
+		const playSource = async (uri: string): Promise<boolean> => {
 			try {
-				const res = await fetch(uri, { signal: controller.signal });
-				if (!res.ok) throw new Error('bad response');
-
+				const res = await fetch(uri, { signal: AbortSignal.any([deadline, AbortSignal.timeout(6000)]) });
+				if (!isVideoResponse(entry.domain, res)) return false;
 				const blob = await res.blob();
-				clearTimeout(timeout);
-
-				if (videoEl.src.startsWith('blob:')) URL.revokeObjectURL(videoEl.src);
-				videoEl.src = URL.createObjectURL(blob);
-				videoEl.play();
+				if (deadline.aborted) return false;
+				if (video.src.startsWith('blob:')) URL.revokeObjectURL(video.src);
+				video.src = URL.createObjectURL(blob);
+				void video.play().catch(() => {});
 
 				currentVideo = entry;
 				errorCount = 0;
-
-				return;
+				return true;
 			} catch {
-				clearTimeout(timeout);
+				return false;
 			}
+		};
+
+		const confirmed = entry.confirmedUrl;
+		if (isClipSource(entry.domain, entry.token, confirmed) && await playSource(confirmed)) return;
+		if (load.signal.aborted) return;
+		const { sources } = await discoverClipSources(entry.domain, entry.token, deadline);
+		for (const uri of sources) {
+			if (deadline.aborted) break;
+			if (uri !== confirmed && await playSource(uri)) return;
 		}
+		if (load.signal.aborted) return;
 
-		if (dev) console.warn(`bad video: ${entry.token} (${entry.domain})`);
-
+		if (dev) console.warn('bad video: ' + entry.token + ' (' + entry.domain + ')');
 		errorCount++;
 		if (errorCount < ERROR_TOLERANCE) nextVideo();
 	}
@@ -147,7 +154,7 @@
 
 		const resolved = db
 			.map(resolveMedia)
-			.filter((v): v is MediaResolved => v !== null);
+			.filter((v): v is VideoEntry => v !== null);
 
 		videos = shuffle(resolved);
 
@@ -163,6 +170,7 @@
 	});
 
     onDestroy(() => {
+		pendingLoad?.abort();
         if (browser) {
             window.removeEventListener('keydown', handleKeydown);
             document.removeEventListener('visibilitychange', onVisibilityChange);

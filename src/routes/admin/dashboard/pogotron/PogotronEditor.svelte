@@ -32,6 +32,12 @@
 	let newGame = $state('');
 	let newUrl = $state('');
 	let added = $state<{ game: string; domain: string; token: string; confirmedUrl: string | null } | null>(null);
+	let renameFrom = $state('');
+	let renameTo = $state('');
+	let renameError = $state('');
+	let renaming = $state(false);
+	let renameInput = $state<HTMLInputElement | null>(null);
+	let renameButton = $state<HTMLButtonElement | null>(null);
 
 	let sort = $state<'fewest' | 'most' | 'name'>('name');
 	let search = $state('');
@@ -144,6 +150,21 @@
 		(newGame ? urlInput : document.getElementById('pogo-game'))?.focus();
 	}
 
+	async function openRename() {
+		renameFrom = selected;
+		renameTo = selected;
+		renameError = '';
+		await tick();
+		renameInput?.focus();
+		renameInput?.select();
+	}
+
+	function closeRename() {
+		if (renaming) return;
+		renameFrom = '';
+		renameButton?.focus();
+	}
+
 	async function pasteLink(event: ClipboardEvent) {
 		const text = event.clipboardData?.getData('text').trim();
 		if (!text) return;
@@ -253,7 +274,12 @@
 		</div>
 
 		<div class="mt-2 flex flex-wrap items-baseline justify-between gap-2">
-			<h3 class="m-0 text-white">{selected === DISABLED ? 'Disabled clips' : selected === UNCONFIRMED ? 'Clips with an unconfirmed URL' : selected || 'All clips in rotation'}</h3>
+			<div class="flex flex-wrap items-baseline gap-2">
+				<h3 class="m-0 text-white">{selected === DISABLED ? 'Disabled clips' : selected === UNCONFIRMED ? 'Clips with an unconfirmed URL' : selected || 'All clips in rotation'}</h3>
+				{#if !readOnly && selected && selected !== DISABLED && selected !== UNCONFIRMED}
+					<button type="button" class="btn-link text-xs text-orb-muted hover:text-white" aria-haspopup="dialog" aria-label={`Rename ${selected}`} onclick={openRename} bind:this={renameButton}>rename</button>
+				{/if}
+			</div>
 			<span class="text-sm text-orb-muted">{shown.length} {shown.length === 1 ? 'clip' : 'clips'}</span>
 		</div>
 
@@ -343,6 +369,53 @@
 		</div>
 	</section>
 </div>
+
+<Modal open={!!renameFrom} onclose={closeRename} labelledby="pogo-rename-title">
+	<form
+		method="POST"
+		action="?/rename"
+		class="flex flex-col gap-4 p-6"
+		use:enhance={() => {
+			const oldGame = renameFrom;
+			renameError = '';
+			renaming = true;
+			return async ({ result, update }) => {
+				try {
+					if (result.type === 'failure') {
+						renameError = String(result.data?.renameError ?? 'Could not rename the game.');
+						return;
+					}
+					if (result.type !== 'success' || typeof result.data?.renamedGame !== 'string') {
+						renameError = 'Could not rename the game.';
+						return;
+					}
+					const name = result.data.renamedGame;
+					await update({ reset: false });
+					if (selected === oldGame) selected = name;
+					if (newGame === oldGame) newGame = name;
+					if (added?.game === oldGame) added.game = name;
+					renameFrom = '';
+					await tick();
+					renameButton?.focus();
+				} finally {
+					renaming = false;
+				}
+			};
+		}}
+	>
+		<h2 id="pogo-rename-title" class="m-0 text-white">Rename game</h2>
+		{#if renameError}<div class="alert-danger" role="alert">{renameError}</div>{/if}
+		<input type="hidden" name="oldGame" value={renameFrom} />
+		<div>
+			<label class="admin-field-label" for="pogo-rename-game">Game name</label>
+			<input id="pogo-rename-game" name="newGame" class="field-input" required maxlength={100} bind:this={renameInput} bind:value={renameTo} disabled={renaming} />
+		</div>
+		<div class="flex justify-end gap-2">
+			<button type="button" class="btn-ghost" onclick={closeRename} disabled={renaming}>Cancel</button>
+			<button type="submit" class="btn-primary" disabled={renaming}>Rename</button>
+		</div>
+	</form>
+</Modal>
 
 <Modal open={addOpen} onclose={() => (addOpen = false)} labelledby="pogo-add-title" class="max-w-3xl">
 	<div class="flex flex-col gap-4 p-6">

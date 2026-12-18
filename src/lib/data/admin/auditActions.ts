@@ -27,6 +27,7 @@ export const AUDIT_ACTIONS = {
 	admin_job_run: 'Ran a job',
 	admin_gta_crew_updated: 'Updated GTA crew',
 	admin_pogotron_clip_added: 'Added a Pogotron clip',
+	admin_pogotron_game_renamed: 'Renamed a Pogotron game',
 	admin_pogotron_clip_removed: 'Removed a Pogotron clip',
 	admin_pogotron_clip_disabled: 'Disabled a Pogotron clip',
 	admin_pogotron_clip_enabled: 'Enabled a Pogotron clip',

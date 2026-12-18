@@ -1,5 +1,5 @@
 import { sql } from '$lib/server/db';
-import { clipSources } from '$lib/data/pogotron/sources';
+import { discoverClipSources, isClipSource, isVideoResponse } from '$lib/data/pogotron/sources';
 import type { PogotronClip } from '$lib/types/admin';
 
 export const POGOTRON_DOMAINS = ['reddit', 'imgur'] as const;
@@ -23,7 +23,7 @@ export async function activeClips(): Promise<{ game: string; domain: string; tok
 
 /** Remembers the address a clip played from; only the clip's own candidate addresses are accepted. */
 export async function confirmSource(domain: string, token: string, url: string): Promise<boolean> {
-	if (!clipSources(domain, token).includes(url)) return false;
+	if (!isClipSource(domain, token, url)) return false;
 	await sql`
 		UPDATE pogotron_clips SET confirmed_url = ${url}
 		WHERE domain = ${domain} AND token = ${token} AND confirmed_url IS DISTINCT FROM ${url}
@@ -31,24 +31,28 @@ export async function confirmSource(domain: string, token: string, url: string):
 	return true;
 }
 
-/** Asks each of a clip's addresses whether its video is there; dead only when every one answers 403 or 404. */
+/** Checks the advertised and fallback addresses. A failed lookup leaves the clip's status unknown. */
 async function checkSources(domain: string, token: string): Promise<{ working: string | null; dead: boolean }> {
+	const { sources, advertisedCount, manifestChecked } = await discoverClipSources(domain, token);
+	const signal = AbortSignal.timeout(5000);
 	let missing = 0;
-	const sources = clipSources(domain, token);
-	for (const url of sources) {
-		try {
-			const res = await fetch(url, {
+	for (let index = 0; index < sources.length && !signal.aborted;) {
+		const groupEnd = index < advertisedCount ? advertisedCount : sources.length;
+		const batch = sources.slice(index, Math.min(groupEnd, index + (index === 0 ? 1 : 4)));
+		index += batch.length;
+		const responses = await Promise.all(batch.map((url) =>
+			fetch(url, {
 				method: 'HEAD',
 				headers: { 'user-agent': 'ClanOrb/1.0 (+https://www.clanorb.com)' },
-				signal: AbortSignal.timeout(5000)
-			});
-			if (res.ok) return { working: url, dead: false };
-			if (res.status === 403 || res.status === 404) missing++;
-		} catch {
-			// A timeout or network error says nothing about the clip.
-		}
+				redirect: domain === 'reddit' ? 'error' : 'follow',
+				signal
+			}).catch(() => null)
+		));
+		const working = responses.findIndex((response) => response && isVideoResponse(domain, response));
+		if (working >= 0) return { working: batch[working], dead: false };
+		missing += responses.filter((response) => response?.status === 403 || response?.status === 404).length;
 	}
-	return { working: null, dead: missing === sources.length };
+	return { working: null, dead: manifestChecked && sources.length > 0 && missing === sources.length };
 }
 
 /** Checks a clip that failed in an admin preview: saves a working address, or disables it when every address is gone. */
@@ -104,20 +108,36 @@ export function parseClipUrl(input: string): { domain: (typeof POGOTRON_DOMAINS)
 	return null;
 }
 
+function cleanGameName(game: string): string | null {
+	const name = game.trim().replace(/\s+/g, ' ');
+	return name && name.length <= 100 && !name.includes('\0') ? name : null;
+}
+
+/** Renames all clips in the game, including disabled clips. */
+export async function renameGame(game: string, newGame: string): Promise<{ error: string; status: 400 | 404 } | { game: string; count: number }> {
+	const name = cleanGameName(newGame);
+	if (!name) return { error: 'Enter a game name between 1 and 100 characters.', status: 400 };
+	if (!game || game.includes('\0')) return { error: 'Pick a game to rename.', status: 400 };
+	if (name === game) return { error: 'Enter a different game name.', status: 400 };
+	const { count } = await sql`UPDATE pogotron_clips SET game = ${name} WHERE game = ${game}`;
+	if (!count) return { error: 'That game has no clips to rename.', status: 404 };
+	return { game: name, count };
+}
+
 /** Checks a clip, finds the address it plays from and adds it; returns an error message or the confirmed address. */
 export async function addClip(
 	game: string,
 	domain: string,
 	token: string
 ): Promise<{ error: string } | { confirmedUrl: string | null }> {
-	game = game.trim().replace(/\s+/g, ' ');
-	if (!game || game.length > 100) return { error: 'Enter a game name.' };
+	const name = cleanGameName(game);
+	if (!name) return { error: 'Enter a game name.' };
 	const [existing] = await sql`SELECT 1 FROM pogotron_clips WHERE domain = ${domain} AND token = ${token}`;
 	if (existing) return { error: 'That clip is already in the list.' };
 	const check = await checkSources(domain, token);
 	if (check.dead) return { error: "That video didn't load from any of its addresses. Check the link." };
 	const rows = await sql`
-		INSERT INTO pogotron_clips (game, domain, token, confirmed_url) VALUES (${game}, ${domain}, ${token}, ${check.working})
+		INSERT INTO pogotron_clips (game, domain, token, confirmed_url) VALUES (${name}, ${domain}, ${token}, ${check.working})
 		ON CONFLICT (domain, token) DO NOTHING RETURNING id
 	`;
 	return rows.length ? { confirmedUrl: check.working } : { error: 'That clip is already in the list.' };
