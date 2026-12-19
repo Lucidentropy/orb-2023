@@ -1,14 +1,17 @@
 import { afterPaint } from '$lib/client/afterPaint';
 import { sweptAreas } from '$lib/data/orbitalVelocity/orbits';
 import type { Asteroid, AsteroidField, StarSystem } from '$lib/types/orbitalVelocity';
-import { fieldClasses, generateAsteroid, scatterAsteroids } from './asteroids';
+import { fieldClasses, asteroidSteps, scatterAsteroids } from './asteroids';
 import { compileInBackground } from './compileProgram';
 import { graphics } from './graphics';
 import { SUN_GLSL, VIEW_TILT } from './view';
 import type { Pause } from './pause';
+import { breakRock, movePiece, type RockPiece } from './rockPieces';
 import { finishGpu, watchGpu } from './gpuMeter';
 
 const FADE_MS = 800;
+/** The oldest pieces of broken rocks go once there are more than this. */
+const MOST_PIECES = 250;
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 aPosition;
@@ -106,6 +109,8 @@ export class AsteroidRenderer {
 	private shapes: Shape[] = [];
 	private uniforms = {} as Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
 	private asteroids: Asteroid[];
+	private pieces: RockPiece[] = [];
+	private movedAt = performance.now();
 	private rotation = new Float32Array(9);
 	private readyAt: number | null = null;
 	private disposed = false;
@@ -140,7 +145,14 @@ export class AsteroidRenderer {
 			for (let i = 0; i < type.shapes; i++) {
 				await this.pause();
 				if (this.disposed) return;
-				const mesh = generateAsteroid(field.seed * 1000 + this.shapes.length, type);
+				const steps = asteroidSteps(field.seed * 1000 + this.shapes.length, type);
+				let step = steps.next();
+				while (!step.done) {
+					if (this.pause.gentle) await this.pause();
+					step = steps.next();
+				}
+				const mesh = step.value;
+				if (this.disposed) return;
 				const vao = gl.createVertexArray();
 				gl.bindVertexArray(vao);
 				gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -160,8 +172,9 @@ export class AsteroidRenderer {
 	/** Copies the asteroids around (`x`, `y`), the middle of the view, onto a 2D canvas `w` by `h` CSS pixels. Returns how many were in view. */
 	draw(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): number {
 		const { gl, canvas, uniforms } = this;
+		this.movePieces();
 		if (!graphics.asteroids || !gl || this.readyAt === null || gl.isContextLost()) return 0;
-		const visible = this.asteroids.filter(
+		const visible = [...this.asteroids, ...this.pieces].filter(
 			(a) => Math.abs(a.x - x) < w / 2 + a.radius && Math.abs(a.y - y) < h / 2 + a.radius
 		);
 		if (!visible.length) return 0;
@@ -191,6 +204,43 @@ export class AsteroidRenderer {
 		ctx.drawImage(canvas, 0, 0, w, h);
 		ctx.globalAlpha = 1;
 		return visible.length;
+	}
+
+	/** Breaks the rock at a place in the system, if there is one, and returns what it was. */
+	breakAt(x: number, y: number): Asteroid | null {
+		if (!graphics.asteroids || this.readyAt === null || !this.field) return null;
+		const rocks: Asteroid[] = [...this.asteroids, ...this.pieces];
+		const rock = rocks.findLast((a) => Math.hypot(a.x - x, a.y - y) < a.radius * 0.9);
+		if (!rock) return null;
+		this.asteroids = this.asteroids.filter((a) => a !== rock);
+		this.pieces = this.pieces.filter((a) => a !== rock);
+		this.pieces.push(...breakRock(rock, (radius) => this.shapeFor(radius)));
+		this.pieces.splice(0, this.pieces.length - MOST_PIECES);
+		return rock;
+	}
+
+	/** One of the shapes of the smallest size class that a radius fits in. */
+	private shapeFor(radius: number): number {
+		let first = 0;
+		let pick = 0;
+		for (const { shapes, radius: range } of fieldClasses(this.field!)) {
+			if (first === 0 || radius <= range[1]) pick = first + Math.floor(Math.random() * shapes);
+			first += shapes;
+		}
+		return pick;
+	}
+
+	private movePieces(): void {
+		const now = performance.now();
+		const dt = Math.min(0.1, (now - this.movedAt) / 1000);
+		this.movedAt = now;
+		this.pieces = this.pieces.filter((piece) => movePiece(piece, dt));
+	}
+
+	/** Draws some of the field, to get the graphics card going. */
+	rehearse(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+		const [rock] = this.asteroids;
+		if (rock) this.draw(ctx, rock.x, rock.y, w, h);
 	}
 
 	dispose(): void {

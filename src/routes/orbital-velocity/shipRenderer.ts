@@ -17,6 +17,7 @@ import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
 import { buildShipMesh, deleteModel, uploadModel, type ModelMesh } from './modelMesh';
 import { shortestTurn } from './shipPlayback';
+import type { StarLight } from './starLight';
 import { SUN_GLSL, supersample, VIEW_TILT } from './view';
 import { finishGpu, watchGpu } from './gpuMeter';
 
@@ -65,6 +66,9 @@ uniform float uPanelLines;
 uniform float uWear;
 uniform float uDamage;
 uniform vec3 uScar;
+/** Light from a star nearby, black where there is none. */
+uniform vec3 uStarFrom;
+uniform vec3 uStarLight;
 out vec4 color;
 
 ${SUN_GLSL}
@@ -111,6 +115,11 @@ void main() {
 	float shine = pow(max(dot(normal, normalize(SUN + vec3(0, 0, 1))), 0.0), 24.0);
 	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * sun + vec3(0.2, 0.24, 0.33) * (0.6 + 0.4 * normal.z));
 	lit += shine * mix(0.08, 0.9, vLook.z) * uShine * (1.0 - matte);
+	// A star is so big and close that its light wraps some way around the ship.
+	float starlit = max((dot(normal, uStarFrom) + 0.25) / 1.25, 0.0) * (1.0 - inside);
+	float starShine = pow(max(dot(normal, normalize(uStarFrom + vec3(0, 0, 1))), 0.0), 16.0);
+	lit += uStarLight * base * (2.4 * starlit + 0.12);
+	lit += uStarLight * starShine * mix(0.08, 0.7, vLook.z) * uShine * (1.0 - matte);
 	lit += vec3(1.0, 0.3, 0.06) * ember;
 
 	// The engines light up whatever is near them and facing back.
@@ -221,7 +230,9 @@ export class ShipRenderer {
 			'uPanelLines',
 			'uWear',
 			'uDamage',
-			'uScar'
+			'uScar',
+			'uStarFrom',
+			'uStarLight'
 		])
 			this.uniforms[`hull.${name}`] = gl.getUniformLocation(this.hull, name);
 		for (const name of ['uPlace', 'uRadius', 'uFlame', 'uStrength'])
@@ -351,7 +362,8 @@ export class ShipRenderer {
 		x: number,
 		y: number,
 		dpr: number,
-		accent: LinearColor
+		accent: LinearColor,
+		light: StarLight | null = null
 	): boolean {
 		const { gl, canvas } = this;
 		if (this.state === 'failed' || gl?.isContextLost()) return false;
@@ -385,6 +397,8 @@ export class ShipRenderer {
 		gl.uniform1f(this.uniforms['hull.uWear'], look.wear);
 		gl.uniform1f(this.uniforms['hull.uDamage'], look.damage);
 		gl.uniform3fv(this.uniforms['hull.uScar'], scarOffset(look.seed));
+		gl.uniform3fv(this.uniforms['hull.uStarFrom'], light?.from ?? [0, 0, 1]);
+		gl.uniform3fv(this.uniforms['hull.uStarLight'], light?.color ?? [0, 0, 0]);
 		gl.bindVertexArray(mesh.vertices);
 		gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
 

@@ -1,0 +1,48 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+
+	interface Props {
+		title: string;
+		/** A short line over the title. */
+		kicker?: string;
+		wide?: boolean;
+		/** A tool's sidebar is open, so the window moves over. */
+		aside?: boolean;
+		children: Snippet;
+		/** Buttons along the bottom. */
+		actions?: Snippet;
+	}
+
+	let { title, kicker, wide = false, aside = false, children, actions }: Props = $props();
+
+	const id = $props.id();
+</script>
+
+<div
+	class={[
+		'pointer-events-none! absolute inset-0 z-10 flex items-center justify-center p-3 sm:p-6',
+		aside && 'sm:pl-102'
+	]}
+>
+	<section
+		class={[
+			'game-frame pointer-events-auto m-0 max-h-full w-full rounded-none p-5 sm:p-6',
+			wide ? 'max-w-3xl' : 'max-w-xl'
+		]}
+		aria-labelledby={id}
+	>
+		{#if kicker}
+			<p class="game-kicker">{kicker}</p>
+		{/if}
+		<h2 {id} class="game-title">{title}</h2>
+		<div class="game-streak" aria-hidden="true"></div>
+		<div class="mt-4 flex min-h-0 flex-col gap-3 overflow-y-auto pr-1">
+			{@render children()}
+		</div>
+		{#if actions}
+			<div class="mt-5 flex flex-wrap items-center gap-2">
+				{@render actions()}
+			</div>
+		{/if}
+	</section>
+</div>

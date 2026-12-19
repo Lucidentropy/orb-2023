@@ -1,5 +1,5 @@
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
-import type { StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import type { Asteroid, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { AsteroidRenderer } from './asteroidRenderer';
 import type { Pause } from './pause';
 import { PlanetRenderer } from './planetRenderer';
@@ -20,15 +20,23 @@ export class SystemScene {
 
 	/**
 	 * `width` is the widest the view can get, in device pixels. `pause` is waited for between steps of
-	 * the work, so it decides how much loading gets in the way of everything else.
+	 * the work, so it decides how much loading gets in the way of everything else. Everything is drawn
+	 * once out of sight for `view`, so that the first real frame isn't slow.
 	 */
-	constructor(system: StarSystem, width: number, pause: Pause) {
+	constructor(
+		system: StarSystem,
+		width: number,
+		pause: Pause,
+		private view: HTMLCanvasElement | null = null
+	) {
 		this.backdrop = new SpaceBackdrop(system.sky);
 		this.asteroids = new AsteroidRenderer(system);
 		this.planets = new PlanetRenderer(system);
 		this.stations = new StationRenderer(system);
 		this.objects = system.objects;
-		void this.start(width, pause).then(() => (this.ready = true));
+		void this.start(width, pause)
+			.catch((err) => console.error('[orbital-velocity] scene failed:', err))
+			.finally(() => (this.ready = true));
 	}
 
 	private async start(width: number, pause: Pause): Promise<void> {
@@ -38,7 +46,8 @@ export class SystemScene {
 			stations: () => this.stations.start(pause),
 			asteroids: () => this.asteroids.start(pause)
 		};
-		const started = Object.entries(parts).map(async ([name, start]) => {
+		const run = async ([name, start]: [string, () => Promise<void>]) => {
+			if (this.disposed) return;
 			try {
 				await start();
 			} catch (err) {
@@ -46,8 +55,43 @@ export class SystemScene {
 				if (!this.disposed) console.error(`[orbital-velocity] ${name} failed:`, err);
 			}
 			this.finished.add(name);
-		});
-		await Promise.all(started);
+		};
+		await Promise.all(Object.entries(parts).map(run));
+		if (this.view) await this.rehearse(this.view, pause);
+	}
+
+	/** Draws each thing once on a spare canvas, as graphics cards leave some of their work until then. */
+	private async rehearse(view: HTMLCanvasElement, pause: Pause): Promise<void> {
+		const spare = document.createElement('canvas');
+		spare.width = view.width;
+		spare.height = view.height;
+		const ctx = spare.getContext('2d');
+		const [w, h] = [view.clientWidth, view.clientHeight];
+		if (!ctx || !spare.width || !w) return;
+		const still = { x: 0, y: 0 };
+		const steps = [
+			() => this.backdrop.draw(ctx, 0, 0, w, h, still),
+			() => this.asteroids.rehearse(ctx, w, h),
+			...this.objects.map((object) => () => this.drawObject(ctx, object, object.x, object.y, w, h))
+		];
+		for (const step of steps) {
+			await pause();
+			if (this.disposed) return;
+			step();
+		}
+		await pause();
+	}
+
+	private drawObject(
+		ctx: CanvasRenderingContext2D,
+		object: SystemObject,
+		x: number,
+		y: number,
+		w: number,
+		h: number
+	): void {
+		if (object.kind === 'planet') this.planets.draw(ctx, object, x, y, w, h);
+		else this.stations.draw(ctx, object, x, y, w, h);
 	}
 
 	/** How much has been generated, 0 to 1. Each planet counts as much as the whole sky. */
@@ -82,10 +126,13 @@ export class SystemScene {
 	): number {
 		this.backdrop.draw(ctx, x, y, w, h, velocity);
 		const rocks = this.asteroids.draw(ctx, x, y, w, h);
-		for (const object of this.backToFront())
-			if (object.kind === 'planet') this.planets.draw(ctx, object, x, y, w, h);
-			else this.stations.draw(ctx, object, x, y, w, h);
+		for (const object of this.backToFront()) this.drawObject(ctx, object, x, y, w, h);
 		return rocks;
+	}
+
+	/** Breaks the rock at a place in the system, if there is one, and returns what it was. */
+	breakRock(x: number, y: number): Asteroid | null {
+		return this.asteroids.breakAt(x, y);
 	}
 
 	/** Objects on leaning orbits pass behind and in front of others. At the same depth, stations are on top. */

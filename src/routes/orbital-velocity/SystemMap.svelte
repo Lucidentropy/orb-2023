@@ -63,15 +63,18 @@
 </script>
 
 <div
-	class="absolute inset-0 z-20 flex flex-col rounded border border-border-faint bg-black/95 text-sm"
+	class="game-frame absolute! inset-2 z-20 m-auto max-h-176 max-w-5xl outline-none sm:inset-6"
 	role="dialog"
 	aria-label="Map"
 	tabindex="-1"
 	{@attach (node) => node.focus({ preventScroll: true })}
 >
-	<div class="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-2">
-		<span class="text-lg font-bold text-white">Map</span>
-		<button class="btn-link text-orb-muted hover:text-white" onclick={onclose}>Close (M)</button>
+	<div class="px-5 pt-5">
+		<div class="flex items-center justify-between">
+			<h2 class="game-title">Map</h2>
+			<button class="btn-secondary" onclick={onclose}>Close</button>
+		</div>
+		<div class="game-streak" aria-hidden="true"></div>
 	</div>
 
 	<div
@@ -128,7 +131,7 @@
 				{/if}
 				<span
 					class={[
-						'absolute top-full left-1/2 -translate-x-1/2 text-sm whitespace-nowrap normal-case',
+						'game-text absolute top-full left-1/2 -translate-x-1/2 text-base whitespace-nowrap uppercase',
 						system === picked ? 'text-white' : 'text-orb-highlight'
 					]}
 				>
@@ -139,11 +142,11 @@
 	</div>
 
 	<div
-		class="flex flex-wrap items-end justify-between gap-3 border-t border-border-faint px-3 py-2"
+		class="flex flex-wrap items-end justify-between gap-3 border-t border-border-faint px-5 py-3"
 		aria-live="polite"
 	>
 		<div>
-			<p class="m-0 text-white">
+			<p class="game-text m-0 text-lg text-white">
 				{picked.name}
 				<span class="text-orb-subtle">
 					· {picked === current

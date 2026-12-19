@@ -1,0 +1,114 @@
+/* The look of everything that opens over the game. Applies inside .game-ui, with the site's own classes underneath. */
+
+.game-ui {
+	--orb-radius: 0;
+	--game-panel: rgb(2 7 14 / 0.88);
+}
+
+/* The bright corners are the same shape as the brackets around a target. */
+.game-frame {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	border: 1px solid var(--orb-border-faint);
+	background: var(--game-panel);
+	font-size: 0.875rem;
+	color-scheme: dark;
+	scrollbar-color: var(--orb-border) transparent;
+}
+
+.game-frame::before,
+.game-frame::after {
+	content: '';
+	position: absolute;
+	z-index: 20;
+	width: 1.25rem;
+	height: 1.25rem;
+	border: 2px solid var(--orb-highlight);
+	pointer-events: none;
+}
+
+.game-frame::before {
+	top: -1px;
+	left: -1px;
+	border-right: 0;
+	border-bottom: 0;
+}
+
+.game-frame::after {
+	right: -1px;
+	bottom: -1px;
+	border-top: 0;
+	border-left: 0;
+}
+
+.game-title {
+	width: fit-content;
+	margin: 0;
+	font-family: var(--font-display);
+	font-size: 2.25rem;
+	line-height: 1;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+	color: white;
+	text-shadow: 0 0 1.5rem color-mix(in srgb, var(--orb-highlight) 55%, transparent);
+	transform: skewX(-12deg);
+	transform-origin: 0 100%;
+}
+
+.game-title-small {
+	font-size: 1.5rem;
+}
+
+.game-kicker {
+	margin: 0 0 0.25rem;
+	font-family: var(--font-display);
+	font-size: 0.875rem;
+	letter-spacing: 0.3em;
+	text-transform: uppercase;
+	color: var(--orb-highlight);
+}
+
+.game-streak {
+	flex-shrink: 0;
+	height: 2px;
+	margin-top: 0.75rem;
+	background: linear-gradient(90deg, var(--orb-highlight), transparent);
+}
+
+.game-text {
+	font-family: var(--font-display);
+	letter-spacing: 0.04em;
+}
+
+.game-ui :is(.btn-primary, .btn-secondary, .btn-filter, .tab) {
+	font-family: var(--font-display);
+	font-size: 1rem;
+	line-height: 1.25rem;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	text-shadow: none;
+}
+
+.game-ui :is(.btn-primary, .btn-secondary) {
+	align-items: center;
+	border-color: var(--orb-border-faint);
+	border-left: 2px solid var(--orb-border);
+	background-color: rgb(0 0 0 / 0.5);
+	color: var(--orb-highlight);
+}
+
+.game-ui .btn-primary {
+	border-left-color: var(--orb-highlight);
+	background-color: color-mix(in srgb, var(--orb-highlight) 14%, transparent);
+	color: white;
+}
+
+.game-ui :is(.btn-primary, .btn-secondary):is(:hover, :focus-visible):not(:disabled) {
+	border-color: var(--orb-border-strong);
+	border-left-color: white;
+	outline: none;
+	background-color: color-mix(in srgb, var(--orb-highlight) 24%, transparent);
+	color: white;
+	text-shadow: 0 0 0.75rem var(--orb-highlight);
+}

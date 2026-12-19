@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 
 	interface Props {
+		title: string;
 		/** What's being picked between, such as "ship". */
 		noun: string;
 		options: { id: string; name: string }[];
@@ -20,6 +21,7 @@
 	}
 
 	let {
+		title,
 		noun,
 		options,
 		selected,
@@ -61,8 +63,12 @@
 </script>
 
 <div
-	class="absolute top-2 left-2 flex max-h-[calc(100%-1rem)] w-96 max-w-[calc(100%-1rem)] flex-col rounded border border-border-faint bg-black/80 p-3 text-sm scheme-dark"
+	class="game-frame absolute! inset-y-0 left-0 z-10 w-96 max-w-[85%] p-4"
+	role="region"
+	aria-label={title}
 >
+	<h2 class="game-title game-title-small">{title}</h2>
+	<div class="game-streak mb-3" aria-hidden="true"></div>
 	<div class="mb-3 flex gap-1">
 		<button
 			class="btn-secondary px-2 py-1"
@@ -83,10 +89,10 @@
 			>▶</button
 		>
 	</div>
-	<div class="flex min-h-0 flex-col gap-2 overflow-y-auto pr-1">
+	<div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
 		{@render children()}
 	</div>
-	<div class="mt-2 flex flex-wrap items-center gap-2">
+	<div class="mt-3 flex flex-wrap items-center gap-2">
 		<button class="btn-primary" disabled={saving || !changed || !!problem} onclick={save}
 			>Save</button
 		>

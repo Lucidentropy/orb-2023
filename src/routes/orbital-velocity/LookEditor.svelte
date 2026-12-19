@@ -7,6 +7,7 @@
 <script lang="ts">
 	import {
 		LOOK_CONTROLS,
+		STARTING_SHELL,
 		startingLook,
 		SURFACE_TYPES,
 		surfaceControls,
@@ -44,6 +45,10 @@
 		if (atmosphere?.clouds) setAir({ clouds: { ...atmosphere.clouds, ...changes } });
 	}
 
+	function setShell(changes: object) {
+		if (atmosphere?.shell) setAir({ shell: { ...atmosphere.shell, ...changes } });
+	}
+
 	/** Moving one edge pushes the other along, so the rings never turn inside out. */
 	function setRings(changes: Partial<NonNullable<PlanetLook['rings']>>) {
 		if (!rings) return;
@@ -65,6 +70,10 @@
 
 	function toggleClouds(on: boolean) {
 		setAir({ clouds: on ? copy(saved.atmosphere?.clouds ?? earthAir().clouds) : null });
+	}
+
+	function toggleShell(on: boolean) {
+		setAir({ shell: on ? copy(saved.atmosphere?.shell ?? STARTING_SHELL) : null });
 	}
 
 	function toggleRings(on: boolean) {
@@ -151,6 +160,11 @@
 		{#if atmosphere.clouds}
 			{@render colors('clouds', LOOK_CONTROLS.clouds, atmosphere.clouds, setClouds)}
 			{@render numbers('clouds', LOOK_CONTROLS.clouds, atmosphere.clouds, setClouds)}
+		{/if}
+		{@render toggle('Outer shell, above the clouds', !!atmosphere.shell, toggleShell)}
+		{#if atmosphere.shell}
+			{@render colors('shell', LOOK_CONTROLS.shell, atmosphere.shell, setShell)}
+			{@render numbers('shell', LOOK_CONTROLS.shell, atmosphere.shell, setShell)}
 		{/if}
 	{/if}
 

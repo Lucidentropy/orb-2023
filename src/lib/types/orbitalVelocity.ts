@@ -187,6 +187,21 @@ export interface ShipStats {
 	length: number;
 }
 
+/** A pilot's own ship. */
+export interface SavedShip {
+	shipClass: ShipClassId;
+	/** Only those that differ from the ship's class, so that retuning a class reaches everyone who flies it. */
+	stats: Partial<Pick<ShipStats, 'maxSpeed' | 'acceleration' | 'turnRate'>>;
+}
+
+/** What's kept on a member's account between visits. */
+export interface PilotSave {
+	system: string;
+	/** The ID of the object they're landed on or docked at. */
+	landed: string | null;
+	ship: SavedShip;
+}
+
 /** What comes out of a ship's engines. Widths are in engine radii and times in seconds. */
 export interface ShipExhaust {
 	color: LinearColor;
@@ -358,7 +373,21 @@ export interface StarSurface extends SurfaceBase {
 	type: 'star';
 	/** How far its flames reach, as a share of the radius. */
 	corona: number;
-	colors: Record<'hot' | 'primary' | 'secondary', LinearColor>;
+	/** How brightly it lights ships, where 1 is about as strong as normal sunlight. */
+	light: number;
+	/** How far from its surface the light reaches, in its radii. */
+	lightReach: number;
+	/** Solar flares a minute. 0 is none. */
+	flares: number;
+	/** How many plumes each flare throws up. */
+	flarePlumes: number;
+	/** The tallest a plume gets, in its radii. */
+	flareHeight: number;
+	/** About half a plume's width, in its radii. */
+	flareWidth: number;
+	/** Seconds a flare lasts, give or take. */
+	flareTime: number;
+	colors: Record<'hot' | 'primary' | 'secondary' | 'light', LinearColor>;
 }
 
 export type PlanetSurface =
@@ -410,6 +439,20 @@ export interface PlanetAtmosphere {
 		color: LinearColor;
 		/** Radians per second on top of the planet's own spin. */
 		drift: number;
+	} | null;
+	/** A see-through layer around everything else, the clouds included. */
+	shell: {
+		color: LinearColor;
+		/** How far above the ground it is, as a share of the radius. */
+		height: number;
+		/** How much it covers where the viewer looks straight through it, 0 to 1. */
+		opacity: number;
+		/** How much it covers along its edge, 0 to 1. */
+		edge: number;
+		/** How far the edge reaches in over the planet and fades out around it, 0 to 1. */
+		softness: number;
+		/** How much still shows on the night side, 0 to 1. */
+		glow: number;
 	} | null;
 }
 

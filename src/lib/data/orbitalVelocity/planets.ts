@@ -7,7 +7,12 @@ export function placePlanet(id: string, entry: unknown): Planet {
 		orbit = null,
 		...props
 	} = entry as ObjectProps & { look: PlanetLook; orbit?: ObjectOrbit };
-	return { id, kind: 'planet', ...props, orbit, ...look };
+	// Looks saved before there were shells don't mention one.
+	const atmosphere = look.atmosphere && {
+		...look.atmosphere,
+		shell: look.atmosphere.shell ?? null
+	};
+	return { id, kind: 'planet', ...props, orbit, ...look, atmosphere };
 }
 
 /** Ready-made looks for planets to start from. Each planet keeps its own copy with its other data. */
@@ -33,7 +38,8 @@ export const PLANET_LOOKS = {
 			color: [0.16, 0.42, 1],
 			thickness: 0.1,
 			haze: 0.8,
-			clouds: { seed: 4, cover: 0.48, color: [0.9, 0.92, 0.95], drift: 0.007 }
+			clouds: { seed: 4, cover: 0.48, color: [0.9, 0.92, 0.95], drift: 0.007 },
+			shell: null
 		},
 		rings: null
 	},
@@ -53,7 +59,7 @@ export const PLANET_LOOKS = {
 				storm: [0.38, 0.12, 0.055]
 			}
 		},
-		atmosphere: { color: [0.75, 0.5, 0.3], thickness: 0.05, haze: 0.45, clouds: null },
+		atmosphere: { color: [0.75, 0.5, 0.3], thickness: 0.05, haze: 0.45, clouds: null, shell: null },
 		rings: null
 	},
 	ringedGiant: {
@@ -72,7 +78,13 @@ export const PLANET_LOOKS = {
 				storm: [0.7, 0.6, 0.4]
 			}
 		},
-		atmosphere: { color: [0.85, 0.65, 0.35], thickness: 0.05, haze: 0.5, clouds: null },
+		atmosphere: {
+			color: [0.85, 0.65, 0.35],
+			thickness: 0.05,
+			haze: 0.5,
+			clouds: null,
+			shell: null
+		},
 		rings: {
 			seed: 3,
 			inner: 1.28,
@@ -90,9 +102,21 @@ export const PLANET_LOOKS = {
 		surface: {
 			type: 'star',
 			seed: 8,
-			scale: 1.6,
+			scale: 1.1,
 			corona: 0.75,
-			colors: { hot: [1, 0.8, 0.36], primary: [1, 0.27, 0.025], secondary: [0.3, 0.022, 0.002] }
+			light: 1.2,
+			lightReach: 3,
+			flares: 12,
+			flarePlumes: 3,
+			flareHeight: 0.6,
+			flareWidth: 0.1,
+			flareTime: 9,
+			colors: {
+				hot: [1, 0.8, 0.36],
+				primary: [1, 0.27, 0.025],
+				secondary: [0.3, 0.022, 0.002],
+				light: [1, 0.5, 0.18]
+			}
 		},
 		atmosphere: null,
 		rings: null
@@ -118,7 +142,8 @@ export const PLANET_LOOKS = {
 			color: [0.1, 0.5, 1],
 			thickness: 0.12,
 			haze: 0.9,
-			clouds: { seed: 17, cover: 0.42, color: [0.92, 0.95, 0.97], drift: 0.01 }
+			clouds: { seed: 17, cover: 0.42, color: [0.92, 0.95, 0.97], drift: 0.01 },
+			shell: null
 		},
 		rings: null
 	},
@@ -140,7 +165,8 @@ export const PLANET_LOOKS = {
 			color: [0.85, 0.48, 0.2],
 			thickness: 0.07,
 			haze: 0.55,
-			clouds: { seed: 9, cover: 0.12, color: [0.75, 0.52, 0.3], drift: 0.012 }
+			clouds: { seed: 9, cover: 0.12, color: [0.75, 0.52, 0.3], drift: 0.012 },
+			shell: null
 		},
 		rings: null
 	},
@@ -179,7 +205,8 @@ export const PLANET_LOOKS = {
 			color: [0.9, 0.25, 0.08],
 			thickness: 0.08,
 			haze: 0.45,
-			clouds: { seed: 23, cover: 0.16, color: [0.13, 0.11, 0.1], drift: 0.009 }
+			clouds: { seed: 23, cover: 0.16, color: [0.13, 0.11, 0.1], drift: 0.009 },
+			shell: null
 		},
 		rings: null
 	},
@@ -195,7 +222,7 @@ export const PLANET_LOOKS = {
 				crack: [0.26, 0.12, 0.07]
 			}
 		},
-		atmosphere: { color: [0.45, 0.75, 1], thickness: 0.05, haze: 0.4, clouds: null },
+		atmosphere: { color: [0.45, 0.75, 1], thickness: 0.05, haze: 0.4, clouds: null, shell: null },
 		rings: null
 	}
 } satisfies Record<string, PlanetLook>;

@@ -5,6 +5,18 @@ export function exhaustTrail(exhaust: ShipExhaust): TrailStyle {
 	return { life, width: [width, endWidth], falloff, brightness, heat, opacity: 0.7 };
 }
 
+/** Thrown up by a rock as it breaks. */
+export const ROCK_DUST: ParticleStyle = {
+	life: [0.5, 1.8],
+	speed: [0.15, 1],
+	spread: Math.PI,
+	size: [0.7, 1.9],
+	drag: 1.4,
+	brightness: 0.8,
+	heat: 0,
+	opacity: 0.6
+};
+
 /** Speeds here are a share of the exhaust's own. */
 export function exhaustSparks(exhaust: ShipExhaust): ParticleStyle {
 	const { sparkLife, sparkSize, sparkSpread, sparkBrightness } = exhaust;

@@ -8,6 +8,7 @@
 		type LevelKey
 	} from '$lib/data/orbitalVelocity/options';
 	import type { GameOptions } from '$lib/types/orbitalVelocity';
+	import GameWindow from './GameWindow.svelte';
 	import { deviceWantsCalm } from './graphics';
 	import type { PlayerOptions } from './playerOptions.svelte';
 	import TuneSlider from './TuneSlider.svelte';
@@ -72,39 +73,33 @@
 	</label>
 {/snippet}
 
-<section
-	class="absolute top-2 left-2 m-0 flex max-h-[calc(100%-1rem)] w-96 max-w-[calc(100%-1rem)] flex-col gap-3 rounded border border-border-faint bg-black/80 p-4 text-sm scheme-dark"
-	aria-labelledby="game-options-title"
->
-	<h2 id="game-options-title" class="m-0 text-2xl">Options</h2>
-	<div class="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1">
-		<div class="flex flex-wrap gap-2" role="group" aria-label="Graphics quality">
-			{#each PRESETS as { name, quality } (name)}
-				<button
-					class="btn-filter"
-					aria-pressed={isSet(quality)}
-					onclick={() => options.change(quality)}>{name}</button
-				>
-			{/each}
-		</div>
-		{@render level('resolution')}
-		{@render choice('smoothing', 'Edge smoothing', SMOOTHING)}
-		{@render choice('frameLimit', 'Frame rate limit', FRAME_LIMITS)}
-		{@render level('stars')}
-		{@render level('nebula')}
-		{@render level('fog')}
-		{@render level('sparks')}
-		{@render flag('twinkle', 'Twinkling stars')}
-		{@render flag('asteroids', 'Asteroids')}
-		{@render flag('metrics', 'Performance numbers')}
-		{@render flag('autoLoad', 'Load the game when the page opens')}
-		{@render flag('reducedMotion', 'Reduced motion')}
-		<p class="m-0 text-orb-muted">
-			With reduced motion, the stars and fog hold still and jumps fade instead of streaking past. It
-			matches your device's setting until you change it.
-		</p>
+<GameWindow title="Options">
+	<div class="flex flex-wrap gap-2" role="group" aria-label="Graphics quality">
+		{#each PRESETS as { name, quality } (name)}
+			<button
+				class="btn-filter"
+				aria-pressed={isSet(quality)}
+				onclick={() => options.change(quality)}>{name}</button
+			>
+		{/each}
 	</div>
-	<div class="flex flex-wrap items-center gap-2">
+	{@render level('resolution')}
+	{@render choice('smoothing', 'Edge smoothing', SMOOTHING)}
+	{@render choice('frameLimit', 'Frame rate limit', FRAME_LIMITS)}
+	{@render level('stars')}
+	{@render level('nebula')}
+	{@render level('fog')}
+	{@render level('sparks')}
+	{@render flag('twinkle', 'Twinkling stars')}
+	{@render flag('asteroids', 'Asteroids')}
+	{@render flag('metrics', 'Performance numbers')}
+	{@render flag('autoLoad', 'Load the game when the page opens')}
+	{@render flag('reducedMotion', 'Reduced motion')}
+	<p class="m-0 text-orb-muted">
+		With reduced motion, the stars and fog hold still and jumps fade instead of streaking past. It
+		matches your device's setting until you change it.
+	</p>
+	{#snippet actions()}
 		<button class="btn-secondary" onclick={onclose}>Close</button>
 		<button
 			class="btn-secondary"
@@ -120,5 +115,5 @@
 				Changes are saved in this browser. Sign in to keep them on your account
 			{/if}
 		</span>
-	</div>
-</section>
+	{/snippet}
+</GameWindow>

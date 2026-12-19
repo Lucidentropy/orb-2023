@@ -1,5 +1,6 @@
 import {
 	LOOK_CONTROLS,
+	STARTING_SHELL,
 	startingLook,
 	surfaceControls,
 	type LookControls
@@ -85,6 +86,11 @@ export function randomLook({ surface, atmosphere, rings }: PlanetLook): PlanetLo
 				...atmosphere.clouds,
 				...randomNumbers(LOOK_CONTROLS.clouds, clouds),
 				color: recolor(clouds.color)
+			},
+			shell: atmosphere.shell && {
+				...atmosphere.shell,
+				...randomNumbers(LOOK_CONTROLS.shell, STARTING_SHELL),
+				color: recolor(STARTING_SHELL.color)
 			}
 		},
 		rings: rings && {
@@ -148,7 +154,9 @@ export function randomShipLook({ look, model }: ShipClass): ShipLook {
 }
 
 /** Another size, spin and axis. Its name, description, flags and place are left alone. */
-export function randomProps({ kind }: SystemObject): Pick<ObjectProps, 'radius' | 'spin' | 'axis'> {
+export function randomProps({
+	kind
+}: Pick<SystemObject, 'kind'>): Pick<ObjectProps, 'radius' | 'spin' | 'axis'> {
 	const round = (value: number) => Number(value.toFixed(2));
 	const [radius, spin] =
 		kind === 'planet' ? [range(50, 240), range(0.005, 0.07)] : [range(35, 90), range(0.08, 0.4)];

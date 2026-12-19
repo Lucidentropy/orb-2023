@@ -88,21 +88,29 @@
 		"description": "A ball of burning plasma.",
 		"landable": false,
 		"shipyard": false,
-		"x": 1300,
-		"y": 1090,
-		"radius": 438,
+		"x": 1900,
+		"y": 2000,
+		"radius": 1200,
 		"spin": 0.01,
 		"axis": [0.1, 0.97, 0.15],
 		"look": {
 			"surface": {
 				"type": "star",
 				"seed": 8,
-				"scale": 1.6,
+				"scale": 1.1,
 				"corona": 0.75,
+				"light": 1.2,
+				"lightReach": 3,
+				"flares": 12,
+				"flarePlumes": 3,
+				"flareHeight": 0.6,
+				"flareWidth": 0.1,
+				"flareTime": 9,
 				"colors": {
 					"hot": [1, 0.8, 0.36],
 					"primary": [1, 0.27, 0.025],
-					"secondary": [0.3, 0.022, 0.002]
+					"secondary": [0.3, 0.022, 0.002],
+					"light": [1, 0.5, 0.18]
 				}
 			},
 			"atmosphere": null,

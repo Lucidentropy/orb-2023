@@ -146,6 +146,13 @@ uniform float uHaze;
 uniform vec3 uAir;
 uniform vec3 uCloudColor;
 uniform float uHasClouds;
+/** Height 0 is no shell. */
+uniform float uShellHeight;
+uniform vec3 uShellColor;
+/** How much it covers over the face and along the edge. */
+uniform vec2 uShellCover;
+uniform float uShellSoft;
+uniform float uShellGlow;
 out vec4 color;
 ${VIEW}
 ${CLOUDS}
@@ -179,6 +186,19 @@ void main() {
 	float alpha = clamp(uHaze * depth * day, 0.0, 1.0);
 	vec3 air = mix(vec3(0.75, 0.3, 0.14), uAir, smoothstep(-0.25, 0.3, facing));
 	color = vec4(pow(air, vec3(1.0 / 2.2)), 1.0) * alpha + color * (1.0 - alpha);
+
+	float outer = 1.0 + uShellHeight;
+	float sr = r / outer;
+	if (uShellHeight > 0.0 && sr < 1.0) {
+		float front = sqrt(1.0 - sr * sr);
+		float rim = pow(1.0 - front, mix(7.0, 1.4, uShellSoft));
+		// Fades to nothing on its way out, over more of its height the softer it is.
+		float fade = max(uShellHeight * uShellSoft, uPixel * 1.5);
+		float cover = mix(uShellCover.x, uShellCover.y, rim) * (1.0 - smoothstep(outer - fade, outer, r));
+		float lightness = mix(uShellGlow, 1.0, smoothstep(-0.3, 0.6, dot(vec3(p / outer, front), SUN)));
+		cover *= lightness;
+		color = vec4(pow(uShellColor, vec3(1.0 / 2.2)), 1.0) * cover + color * (1.0 - cover);
+	}
 }`;
 
 export const RING_FRAGMENT = `#version 300 es

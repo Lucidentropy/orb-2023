@@ -18,7 +18,7 @@ const FIELDS: Record<keyof ObjectProps, ObjectField> = {
 	shipyard: { kind: 'flag', label: 'Shipyard' },
 	x: { kind: 'number', label: 'Across', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },
 	y: { kind: 'number', label: 'Down', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },
-	radius: { kind: 'number', label: 'Radius (px)', min: 10, max: 600, step: 1 },
+	radius: { kind: 'number', label: 'Radius (px)', min: 10, max: 1200, step: 1 },
 	spin: { kind: 'number', label: 'Spin (°/s)', min: -180, max: 180, step: 0.1, degrees: true },
 	axis: { kind: 'direction', labels: ['Axis right', 'Axis up', 'Axis toward you'] }
 };

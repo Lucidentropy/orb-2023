@@ -88,6 +88,7 @@
 {/snippet}
 
 <TunePanel
+	title="Tune ship"
 	noun="ship"
 	options={Object.values(SHIPS)}
 	selected={shipClass}

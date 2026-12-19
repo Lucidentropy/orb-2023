@@ -5,10 +5,7 @@ import { shortestTurn } from './shipPlayback';
 
 /** Pixels per second that count as already stopped. */
 const STILL = 2;
-/** Charging takes at least this long, and otherwise as long as the next system takes to load. */
 const CHARGE_SECONDS = 1.4;
-/** Leaves anyway after this long. Whatever is still missing fades in over there. */
-const MAX_CHARGE_SECONDS = 30;
 const LAUNCH_SECONDS = 1.5;
 const TUNNEL_SECONDS = 2.2;
 const ARRIVE_SECONDS = 1.3;
@@ -45,8 +42,8 @@ export function jumpHint(to: StarSystem, ship: ShipState): string {
 
 /**
  * Flies a ship from one system to another. It turns against its momentum, brakes to a stop, faces
- * the other system and charges until that one has loaded. Then it rushes off into hyperspace, and
- * comes out on the near side of the next system heading for its middle.
+ * the other system and charges. Then it rushes off into hyperspace, and comes out on the near side of
+ * the next system heading for its middle.
  */
 export class Jump {
 	phase: JumpPhase = 'reverse';
@@ -107,15 +104,15 @@ export class Jump {
 		return { outer: 0, inner: 0 };
 	}
 
-	/** Moves the ship on. `loaded` is how much of the next system is ready to show, 0 to 1. */
-	step(dt: number, stats: ShipStats, loaded: number): void {
+	/** Moves the ship on. */
+	step(dt: number, stats: ShipStats): void {
 		this.elapsed += dt;
 		const { ship } = this;
 		if (this.phase === 'reverse') this.reverse(dt, stats);
 		else if (this.phase === 'brake') this.brake(dt, stats);
 		else if (this.phase === 'turn') {
 			if (this.face(this.bearing, dt, stats)) this.next('charge');
-		} else if (this.phase === 'charge') this.fill(dt, loaded);
+		} else if (this.phase === 'charge') this.fill(dt);
 		else if (this.phase === 'launch') this.launch();
 		else if (this.phase === 'tunnel' && this.elapsed > TUNNEL_SECONDS) this.next('arrive');
 		if (this.phase === 'arrive') this.arrive(stats);
@@ -157,11 +154,8 @@ export class Jump {
 		if (!kept) this.next('turn');
 	}
 
-	private fill(dt: number, loaded: number): void {
-		const limit = this.elapsed > MAX_CHARGE_SECONDS ? 1 : loaded;
-		// Loading goes in jumps, so this eases after it instead of jumping too.
-		const pace = Math.min(1 / CHARGE_SECONDS, Math.max(0.15, (limit - this.charge) * 4));
-		this.charge = Math.max(this.charge, Math.min(limit, this.charge + pace * dt));
+	private fill(dt: number): void {
+		this.charge = Math.min(1, this.charge + dt / CHARGE_SECONDS);
 		if (this.charge < 1) return;
 		this.origin = { x: this.ship.x, y: this.ship.y };
 		this.next('launch');

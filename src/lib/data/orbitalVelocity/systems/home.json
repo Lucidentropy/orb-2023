@@ -35,6 +35,14 @@
 					"seed": 4,
 					"cover": 0.48,
 					"drift": 0.007
+				},
+				"shell": {
+					"color": [0.3489, 0.7155, 0.9406],
+					"height": 0.19,
+					"opacity": 0.12,
+					"edge": 0.7,
+					"softness": 0.5,
+					"glow": 0.1
 				}
 			},
 			"rings": {

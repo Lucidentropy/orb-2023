@@ -135,7 +135,7 @@
 						<div class="progress-bar" style:width="{loading * 100}%"></div>
 					</div>
 				{:else}
-					<span>{note}</span>
+					<span class="game-text text-lg text-white">{note}</span>
 				{/if}
 			</div>
 		</header>
@@ -339,7 +339,7 @@
 		}
 	}
 
-	@container (width >= 48rem) {
+	@container (width >= 54rem) {
 		.layout {
 			--ring: 17;
 			--planet: 11.5;
@@ -356,7 +356,7 @@
 
 		.orbit {
 			flex: none;
-			width: 30rem;
+			width: 32.5rem;
 			height: 100%;
 		}
 	}
@@ -375,7 +375,7 @@
 		}
 
 		.orbit {
-			width: 40rem;
+			width: 43rem;
 		}
 
 		.planet {

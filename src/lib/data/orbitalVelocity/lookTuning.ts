@@ -11,6 +11,7 @@ import { isAllowed, type NumberControl } from './tuning';
 
 export type SurfaceType = PlanetSurface['type'];
 type Clouds = NonNullable<PlanetAtmosphere['clouds']>;
+type Shell = NonNullable<PlanetAtmosphere['shell']>;
 
 /** Controls for one part of a look. Keys are the same as in the part itself. */
 export interface LookControls {
@@ -21,7 +22,10 @@ export interface LookControls {
 
 /** Makes a part without a control for one of its settings or colors fail the type check. */
 interface ControlsFor<Part, Colors> {
-	numbers: Record<Exclude<keyof Part, 'type' | 'color' | 'colors' | 'clouds'>, NumberControl>;
+	numbers: Record<
+		Exclude<keyof Part, 'type' | 'color' | 'colors' | 'clouds' | 'shell'>,
+		NumberControl
+	>;
 	colors: Record<keyof Colors, string>;
 }
 
@@ -119,9 +123,21 @@ const SURFACES: SurfaceControls = {
 		numbers: {
 			seed: SEED,
 			scale: SCALE,
-			corona: { label: 'Flame reach', min: 0.1, max: 1.5, step: 0.05 }
+			corona: { label: 'Flame reach', min: 0.1, max: 1.5, step: 0.05 },
+			light: { label: 'Light on ships', min: 0, max: 3, step: 0.05 },
+			lightReach: { label: 'Light reach', min: 0.5, max: 8, step: 0.1 },
+			flares: { label: 'Flares a minute', min: 0, max: 60, step: 1 },
+			flarePlumes: { label: 'Plumes per flare', min: 1, max: 8, step: 1 },
+			flareHeight: { label: 'Plume height', min: 0.1, max: 1.5, step: 0.05 },
+			flareWidth: { label: 'Plume width', min: 0.02, max: 0.4, step: 0.01 },
+			flareTime: { label: 'Flare length (s)', min: 2, max: 30, step: 0.5 }
 		},
-		colors: { hot: 'Hottest', primary: 'Primary', secondary: 'Secondary' }
+		colors: {
+			hot: 'Hottest',
+			primary: 'Primary',
+			secondary: 'Secondary',
+			light: 'Light on ships'
+		}
 	}
 };
 
@@ -147,6 +163,27 @@ const CLOUDS: ControlsFor<Clouds, { color: LinearColor }> = {
 	colors: { color: 'Clouds' }
 };
 
+const SHELL: ControlsFor<Shell, { color: LinearColor }> = {
+	numbers: {
+		height: { label: 'Height', min: 0.02, max: 0.5, step: 0.01 },
+		opacity: share('Cover over the face'),
+		edge: share('Cover along the edge'),
+		softness: share('Edge softness'),
+		glow: share('Glow on the night side')
+	},
+	colors: { color: 'Shell' }
+};
+
+/** What a shell starts out as when it's switched on. */
+export const STARTING_SHELL: Shell = {
+	color: [0.1, 0.55, 0.9],
+	height: 0.06,
+	opacity: 0.12,
+	edge: 0.7,
+	softness: 0.5,
+	glow: 0.1
+};
+
 const RINGS: ControlsFor<PlanetRings, PlanetRings['colors']> = {
 	numbers: {
 		seed: SEED,
@@ -162,7 +199,12 @@ const RINGS: ControlsFor<PlanetRings, PlanetRings['colors']> = {
 	colors: { primary: 'Primary', secondary: 'Secondary' }
 };
 
-export const LOOK_CONTROLS = { atmosphere: ATMOSPHERE, clouds: CLOUDS, rings: RINGS };
+export const LOOK_CONTROLS = {
+	atmosphere: ATMOSPHERE,
+	clouds: CLOUDS,
+	shell: SHELL,
+	rings: RINGS
+};
 
 export function surfaceControls(type: SurfaceType): LookControls {
 	return SURFACES[type];
@@ -236,7 +278,10 @@ export function readPlanetLook(value: unknown): PlanetLook | null {
 		const given = (value.atmosphere as Values).clouds;
 		const clouds = given === null ? null : readTinted(CLOUDS, given);
 		if (given !== null && !clouds) return null;
-		atmosphere = { ...air, clouds };
+		const { shell: givenShell = null } = value.atmosphere as Values;
+		const shell = givenShell === null ? null : readTinted(SHELL, givenShell);
+		if (givenShell !== null && !shell) return null;
+		atmosphere = { ...air, clouds, shell };
 	}
 
 	let rings: Values | null = null;

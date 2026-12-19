@@ -128,6 +128,7 @@
 </script>
 
 <TunePanel
+	title="Edit objects"
 	noun="object"
 	{options}
 	selected={object.id}

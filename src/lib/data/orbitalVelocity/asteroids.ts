@@ -42,6 +42,24 @@ export const ASTEROID_CLASSES: Record<AsteroidSize, AsteroidClass> = {
 	}
 };
 
+/** What happens to a rock that breaks. Ranges are [min, max]. */
+export const ROCK_BREAKUP = {
+	pieces: [4, 7] as [number, number],
+	/** Share of the rock that ends up in its pieces. The rest is dust. */
+	volume: 0.75,
+	/** Pixels per second away from the rock's middle. */
+	speed: [35, 95] as [number, number],
+	/** Radians per second. */
+	spin: [0.6, 2.6] as [number, number],
+	/** Pieces with a smaller radius than this crumble away, after this many seconds. */
+	smallest: 9,
+	crumbleSeconds: [2, 5] as [number, number],
+	/** Share of their speed that pieces lose each second, roughly. */
+	drag: 0.3,
+	/** Specks of dust for each pixel of the rock's radius. */
+	dust: 2
+};
+
 export const ASTEROID_MATERIALS: Record<AsteroidMaterial, LinearColor> = {
 	stone: [0.2, 0.19, 0.175],
 	brown: [0.19, 0.145, 0.105],

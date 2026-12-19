@@ -24,12 +24,12 @@
 	}
 </script>
 
-<ul class="m-0 flex min-h-0 list-none flex-col gap-2 overflow-y-auto p-0 scheme-dark">
+<ul class="m-0 flex list-none flex-col gap-2 p-0">
 	{#each Object.values(SHIPS) as ship (ship.id)}
-		<li class="m-0 flex shrink-0 items-center gap-3 rounded border border-border-faint p-2">
+		<li class="m-0 flex shrink-0 items-center gap-3 border border-border-faint p-2">
 			<canvas class="size-18 shrink-0" aria-hidden="true" {@attach picture(ship)}></canvas>
 			<div class="min-w-0 flex-1 text-sm">
-				<div class="text-base text-white">
+				<div class="game-text text-xl text-white">
 					{ship.name} <span class="text-sm text-orb-subtle">Tier {ship.tier}</span>
 				</div>
 				<div class="text-orb-muted">{ship.description}</div>
@@ -39,7 +39,7 @@
 				</div>
 			</div>
 			{#if ship.id === current}
-				<span class="text-sm text-orb-subtle">Your ship</span>
+				<span class="game-text text-base text-orb-subtle">Your ship</span>
 			{:else}
 				<button
 					class="btn-secondary"

@@ -11,14 +11,21 @@ import {
 } from './planetShaders';
 import { planetRecipe, seedOffset, type PlanetRecipe, type Uniforms } from './planetTypes';
 import { clipCrop, cropToView, drawCrop, startCrop, type Crop } from './crop';
-import type { Pause } from './pause';
+import { isCalm } from './graphics';
+import { nextFrame, type Pause } from './pause';
+import { FLARE_FRAGMENT, FLARE_VERTEX, flareReach, plumesAt } from './solarFlares';
 import { axisBasis } from './view';
 import { finishGpu, watchGpu } from './gpuMeter';
 
-/** Cube map sizes for planets up to this radius, and for bigger ones. */
+/** Cube map sizes for planets up to this radius, for bigger ones, and for big stars. */
 const SMALL_PLANET = 130;
-const [SMALL_MAP, LARGE_MAP] = [256, 512];
+const BIG_STAR = 400;
+const [SMALL_MAP, LARGE_MAP, STAR_MAP] = [256, 512, 1024];
 const POINTS_WIDTH = 64;
+/** The most rows of a map made at once while something is moving on screen. */
+const GENTLE_ROWS = 512;
+/** How many shaders are compiled at once while something is moving on screen. */
+const GENTLE_COMPILES = 3;
 /** Seconds for a gas planet's bands, or a star's flames, to go through one cycle. */
 const FLOW_SECONDS = { gas: 80, star: 14 };
 const FADE_MS = 800;
@@ -46,7 +53,11 @@ interface Baked {
 	failed?: string;
 }
 
-const mapSize = ({ radius }: Planet) => (radius > SMALL_PLANET ? LARGE_MAP : SMALL_MAP);
+function mapSize({ radius, surface }: Planet): number {
+	if (surface.type === 'star' && radius > BIG_STAR) return STAR_MAP;
+	return radius > SMALL_PLANET ? LARGE_MAP : SMALL_MAP;
+}
+
 /** The direction square to a planet's rings, as seen by the viewer. */
 function ringAxis(basis: number[], { tilt, angle }: PlanetRings): number[] {
 	const [x, y, z] = [0, 1, 2].map(
@@ -60,7 +71,8 @@ const cloudSeed = ({ atmosphere }: Planet) => atmosphere?.clouds?.seed ?? null;
 
 /** How far a planet and everything around it reaches from its middle, in planet radii. */
 function reachOf({ surface, atmosphere, rings }: Planet): number {
-	const edge = surface.type === 'star' ? surface.corona : (atmosphere?.thickness ?? 0);
+	if (surface.type === 'star') return Math.max(1.03 + surface.corona, flareReach(surface));
+	const edge = Math.max(atmosphere?.thickness ?? 0, atmosphere?.shell?.height ?? 0);
 	return Math.max(1.03 + edge, rings ? rings.outer + 0.03 : 0);
 }
 
@@ -69,10 +81,13 @@ export class PlanetRenderer {
 	private canvas = document.createElement('canvas');
 	private gl: WebGL2RenderingContext | null = null;
 	private programs = new Map<string, Promise<Program>>();
+	/** The last shaders to be compiled, oldest first. Gentle loading waits for one before starting another. */
+	private compiling: Promise<unknown>[] = Array(GENTLE_COMPILES).fill(Promise.resolve());
 	private surface!: Program;
 	private atmosphere!: Program;
 	private rings!: Program;
 	private star!: Program;
+	private flare!: Program;
 	/** In the same order as the planets, filling up as each one is generated. */
 	private baked: Baked[] = [];
 	private flat = false;
@@ -112,16 +127,18 @@ export class PlanetRenderer {
 			const recipes = this.planets.map(({ surface }) => planetRecipe(surface));
 			const bakes = recipes.flatMap(({ height, color }) => (height ? [height, color] : [color]));
 			for (const fragment of bakes) void this.compile(fragment);
-			[this.surface, this.atmosphere, this.rings, this.star] = await Promise.all(
-				[SURFACE_FRAGMENT, ATMOSPHERE_FRAGMENT, RING_FRAGMENT, STAR_FRAGMENT].map((fragment) =>
+			[this.surface, this.atmosphere, this.rings, this.star, this.flare] = await Promise.all([
+				...[SURFACE_FRAGMENT, ATMOSPHERE_FRAGMENT, RING_FRAGMENT, STAR_FRAGMENT].map((fragment) =>
 					this.compile(fragment)
-				)
-			);
+				),
+				this.compile(FLARE_FRAGMENT, FLARE_VERTEX)
+			]);
 			for (const planet of this.planets) {
 				const baked = await this.generate(planet);
 				if (this.disposed) return;
 				this.baked.push(baked);
 			}
+			this.pause = nextFrame;
 		} catch (err) {
 			this.flat = true;
 			throw err;
@@ -214,10 +231,15 @@ export class PlanetRenderer {
 		return texture;
 	}
 
-	private compile(fragment: string): Promise<Program> {
+	private compile(fragment: string, vertex = QUAD_VERTEX): Promise<Program> {
 		let program = this.programs.get(fragment);
 		if (!program) {
-			program = compileInBackground(this.gl!, QUAD_VERTEX, fragment).then((program) => ({
+			const turn = this.pause.gentle
+				? this.compiling.shift()!.then(() => this.pause())
+				: Promise.resolve();
+			const compiled = turn.then(() => compileInBackground(this.gl!, vertex, fragment));
+			if (this.pause.gentle) this.compiling.push(compiled.catch(() => {}));
+			program = compiled.then((program) => ({
 				program,
 				locations: new Map()
 			}));
@@ -258,8 +280,11 @@ export class PlanetRenderer {
 		gl.texStorage2D(gl.TEXTURE_CUBE_MAP, levels, format, size, size);
 		gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
 		const target = gl.createFramebuffer();
-		for (let face = 0; face < 6; face++) {
-			if (face % 2 === 0) await this.pause();
+		const strips = this.pause.gentle ? Math.ceil(size / GENTLE_ROWS) : 1;
+		const tall = size / strips;
+		for (let step = 0; step < 6 * strips; step++) {
+			const face = Math.floor(step / strips);
+			if (this.pause.gentle || face % 2 === 0) await this.pause();
 			if (this.disposed) return texture;
 			gl.bindFramebuffer(gl.FRAMEBUFFER, target);
 			gl.framebufferTexture2D(
@@ -271,7 +296,8 @@ export class PlanetRenderer {
 			);
 			// Frames are drawn between faces, so everything is set again each time.
 			gl.disable(gl.BLEND);
-			gl.disable(gl.SCISSOR_TEST);
+			gl.enable(gl.SCISSOR_TEST);
+			gl.scissor(0, (step % strips) * tall, size, tall);
 			gl.activeTexture(gl.TEXTURE1);
 			gl.bindTexture(gl.TEXTURE_2D, sources.points ?? null);
 			gl.activeTexture(gl.TEXTURE0);
@@ -282,6 +308,8 @@ export class PlanetRenderer {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 		}
 		gl.deleteFramebuffer(target);
+		if (this.pause.gentle) await this.pause();
+		if (this.disposed) return texture;
 		gl.bindTexture(gl.TEXTURE_CUBE_MAP, texture);
 		gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
 		return texture;
@@ -339,6 +367,7 @@ export class PlanetRenderer {
 
 		gl.disable(gl.BLEND);
 		if (surface.type === 'star') {
+			clipCrop(gl, crop, (1.03 + surface.corona) / reach);
 			this.use(this.star, {
 				...view,
 				...baked.lighting,
@@ -347,6 +376,19 @@ export class PlanetRenderer {
 				uFlowPhase: cycle(FLOW_SECONDS.star)
 			});
 			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+			const plumes = isCalm() ? [] : plumesAt(surface, seconds);
+			if (!plumes.length) return;
+			clipCrop(gl, crop);
+			gl.enable(gl.BLEND);
+			gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+			const { hot, primary, secondary } = surface.colors;
+			const shared = { uColorMap: 0, uReach: reach };
+			const colors = { uHot: hot, uPrimary: primary, uSecondary: secondary };
+			for (const plume of plumes) {
+				this.use(this.flare, { ...shared, ...colors, ...plume });
+				gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+			}
 			return;
 		}
 
@@ -383,7 +425,8 @@ export class PlanetRenderer {
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 		if (air) {
-			clipCrop(gl, crop, (1.02 + air.thickness) / reach);
+			const { shell } = air;
+			clipCrop(gl, crop, (1.02 + Math.max(air.thickness, shell?.height ?? 0)) / reach);
 			this.use(this.atmosphere, {
 				...view,
 				...sky,
@@ -391,7 +434,12 @@ export class PlanetRenderer {
 				uHaze: air.haze,
 				uAir: air.color,
 				uHasClouds: clouds ? 1 : 0,
-				uCloudColor: clouds?.color ?? [0, 0, 0]
+				uCloudColor: clouds?.color ?? [0, 0, 0],
+				uShellHeight: shell?.height ?? 0,
+				uShellColor: shell?.color ?? [0, 0, 0],
+				uShellCover: [shell?.opacity ?? 0, shell?.edge ?? 0],
+				uShellSoft: shell?.softness ?? 0,
+				uShellGlow: shell?.glow ?? 0
 			});
 			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		}

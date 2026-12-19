@@ -8,12 +8,15 @@
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { SMALL_VIEW, VIEW_COOKIE } from '$lib/data/orbitalVelocity/viewSize';
+	import type { PilotSave } from '$lib/types/orbitalVelocity';
 	import GameCanvas from './GameCanvas.svelte';
 
 	let { data } = $props();
 
 	/** Goes up each time a player returns to the title screen, which starts over with a fresh game. */
 	let visit = $state(0);
+	/** Where the player was when they returned to the title screen, as `data` is from before that. */
+	let left = $state.raw<PilotSave | null>(null);
 
 	function resize() {
 		const view = data.fillPage ? SMALL_VIEW : 'full';
@@ -36,11 +39,14 @@
 		{/if}
 		{#key visit}
 			<GameCanvas
-				account={data.account}
+				account={data.account && { ...data.account, pilot: left ?? data.account.pilot }}
 				small={!data.fillPage}
 				returned={visit > 0}
 				onresize={resize}
-				onquit={() => visit++}
+				onquit={(pilot) => {
+					left = pilot;
+					visit++;
+				}}
 			/>
 		{/key}
 	</div>

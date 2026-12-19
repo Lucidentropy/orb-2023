@@ -22,6 +22,7 @@ export interface AsteroidMesh {
 }
 
 const SPACING = 30;
+const POINTS_PER_STEP = 900;
 
 const wholeBetween = (random: Random, [min, max]: [number, number]) =>
 	min + Math.floor(random() * (max - min + 1));
@@ -112,8 +113,11 @@ function softMin(a: number, b: number, k: number): number {
 	return Math.min(a, b) - h * h * k * 0.25;
 }
 
-/** Builds one random rock of a size class: a sphere that gets lumps, sheared faces, craters and a squash. */
-export function generateAsteroid(seed: number, type: AsteroidClass): AsteroidMesh {
+/**
+ * Builds one random rock of a size class: a sphere that gets lumps, sheared faces, craters and a squash.
+ * Yields between parts of the work, for whoever wants a break there.
+ */
+export function* asteroidSteps(seed: number, type: AsteroidClass): Generator<void, AsteroidMesh> {
 	const random = seededRandom(seed);
 	const noise = noise3(random);
 	const { points, indices } = icosphere(type.detail);
@@ -132,7 +136,7 @@ export function generateAsteroid(seed: number, type: AsteroidClass): AsteroidMes
 
 	const pits: number[] = [];
 	let longest = 0;
-	const shaped = points.map((p): Vec3 => {
+	const shape = (p: Vec3): Vec3 => {
 		let r = 1 + noise(p[0] * 1.2, p[1] * 1.2, p[2] * 1.2) * lumps;
 		r += noise(p[0] * 2.7 + 9, p[1] * 2.7, p[2] * 2.7) * lumps * 0.35;
 		r += (0.5 - Math.abs(noise(p[0] * 5 + 31, p[1] * 5, p[2] * 5))) * lumps * 0.12;
@@ -156,7 +160,13 @@ export function generateAsteroid(seed: number, type: AsteroidClass): AsteroidMes
 		const point: Vec3 = [p[0] * r * scale[0], p[1] * r * scale[1], p[2] * r * scale[2]];
 		longest = Math.max(longest, Math.hypot(...point));
 		return point;
-	});
+	};
+	const shaped: Vec3[] = [];
+	for (const point of points) {
+		if (shaped.length % POINTS_PER_STEP === 0) yield;
+		shaped.push(shape(point));
+	}
+	yield;
 
 	const normals = shaped.map((): Vec3 => [0, 0, 0]);
 	for (let i = 0; i < indices.length; i += 3) {
@@ -179,6 +189,14 @@ export function generateAsteroid(seed: number, type: AsteroidClass): AsteroidMes
 		vertices.set([...position, ...normal, pits[i]], i * 7);
 	});
 	return { vertices, indices: new Uint16Array(indices) };
+}
+
+/** Builds a rock in one go. */
+export function generateAsteroid(seed: number, type: AsteroidClass): AsteroidMesh {
+	const steps = asteroidSteps(seed, type);
+	let step = steps.next();
+	while (!step.done) step = steps.next();
+	return step.value;
 }
 
 /** The size classes a field uses, largest first. Their shapes are numbered end to end in this order. */
