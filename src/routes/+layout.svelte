@@ -52,7 +52,7 @@
     ░ ░     ░      ░      
                         ░ -->`}
 
-<div class="app relative flex min-h-screen flex-col">
+<div class={['app relative flex flex-col', page.data?.fillPage ? 'h-dvh' : 'min-h-screen']}>
     {#if bgFilter}
         <!-- Repaints the body's background art above it so a theme can filter it without filtering the page. -->
         <div class="themed-bg-stars pointer-events-none absolute inset-0 -z-10" style:filter={bgFilter} aria-hidden="true"></div>
@@ -62,7 +62,7 @@
     {#if !page.data?.hideChrome}
         <Header />
     {/if}
-    <div class="flex-1" data-page-slot="">
+    <div class={['flex-1', page.data?.fillPage && 'min-h-96']} data-page-slot="">
         <svelte:boundary>
             {@render children()}
             {#snippet failed(error: unknown)}
@@ -84,7 +84,7 @@
             {/snippet}
         </svelte:boundary>
     </div>
-    {#if !page.data?.hideChrome}
+    {#if !page.data?.hideChrome && !page.data?.fillPage}
         <Footer />
     {/if}
     <DiscordModal />

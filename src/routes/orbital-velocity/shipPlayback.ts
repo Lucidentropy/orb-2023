@@ -7,7 +7,8 @@ const KEEP_MS = 2000;
 
 type Sample = ShipState & { at: number };
 
-function shortestTurn(from: number, to: number): number {
+/** Radians from one heading to another the short way round, negative for a left turn. */
+export function shortestTurn(from: number, to: number): number {
 	return ((((to - from) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
 }
 
@@ -41,6 +42,10 @@ export class ShipPlayback {
 		for (const id of this.samples.keys()) if (!ids.has(id)) this.samples.delete(id);
 	}
 
+	clear(): void {
+		this.samples.clear();
+	}
+
 	/** Each ship's position at `localNow`, played back DELAY_MS behind. */
 	*positions(localNow: number): Generator<[string, ShipState]> {
 		if (this.offset === null) return;
@@ -70,12 +75,15 @@ function sampleAt(list: Sample[], t: number): ShipState | null {
 		const h01 = -2 * s3 + 3 * s2;
 		const h11 = s3 - s2;
 		return {
+			shipClass: b.shipClass,
 			x: h00 * a.x + h10 * span * a.vx + h01 * b.x + h11 * span * b.vx,
 			y: h00 * a.y + h10 * span * a.vy + h01 * b.y + h11 * span * b.vy,
 			vx: a.vx + (b.vx - a.vx) * s,
 			vy: a.vy + (b.vy - a.vy) * s,
 			angle: a.angle + shortestTurn(a.angle, b.angle) * s,
-			thrust: s < 0.5 ? a.thrust : b.thrust
+			thrust: s < 0.5 ? a.thrust : b.thrust,
+			landed: s < 0.5 ? a.landed : b.landed,
+			jumping: b.jumping
 		};
 	}
 

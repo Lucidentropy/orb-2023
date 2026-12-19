@@ -1,0 +1,101 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+
+	interface Props {
+		/** What's being picked between, such as "ship". */
+		noun: string;
+		options: { id: string; name: string }[];
+		selected: string;
+		onselect: (id: string) => void;
+		changed: boolean;
+		/** Whether Reset has anything to undo, where it covers less than Save does. */
+		resettable?: boolean;
+		/** Why it can't be saved, if it can't. */
+		problem?: string;
+		onsave: () => Promise<void>;
+		onreset: () => void;
+		/** Leave out for no Randomize button. */
+		onrandomize?: () => void;
+		children: Snippet;
+	}
+
+	let {
+		noun,
+		options,
+		selected,
+		onselect,
+		changed,
+		resettable = changed,
+		problem,
+		onsave,
+		onreset,
+		onrandomize,
+		children
+	}: Props = $props();
+
+	let saving = $state(false);
+	let failed = $state(false);
+
+	function selectBy(steps: number) {
+		const index = options.findIndex(({ id }) => id === selected);
+		select(options[(index + steps + options.length) % options.length].id);
+	}
+
+	function select(id: string) {
+		failed = false;
+		onselect(id);
+	}
+
+	async function save() {
+		saving = true;
+		failed = false;
+		try {
+			await onsave();
+		} catch (err) {
+			console.error(`[orbital-velocity] saving a ${noun} failed:`, err);
+			failed = true;
+		} finally {
+			saving = false;
+		}
+	}
+</script>
+
+<div
+	class="absolute top-8 left-2 flex max-h-[calc(100%-2.5rem)] w-96 max-w-[calc(100%-1rem)] flex-col rounded border border-border-faint bg-black/80 p-3 text-sm scheme-dark"
+>
+	<div class="mb-3 flex gap-1">
+		<button
+			class="btn-secondary px-2 py-1"
+			aria-label="Previous {noun}"
+			onclick={() => selectBy(-1)}>◀</button
+		>
+		<select
+			class="field-input min-w-0 flex-1 px-2 py-1"
+			aria-label="Pick the {noun}"
+			value={selected}
+			onchange={(e) => select(e.currentTarget.value)}
+		>
+			{#each options as { id, name } (id)}
+				<option value={id}>{name}</option>
+			{/each}
+		</select>
+		<button class="btn-secondary px-2 py-1" aria-label="Next {noun}" onclick={() => selectBy(1)}
+			>▶</button
+		>
+	</div>
+	<div class="flex min-h-0 flex-col gap-2 overflow-y-auto pr-1">
+		{@render children()}
+	</div>
+	<div class="mt-2 flex flex-wrap items-center gap-2">
+		<button class="btn-primary" disabled={saving || !changed || !!problem} onclick={save}
+			>Save</button
+		>
+		<button class="btn-secondary" disabled={saving || !resettable} onclick={onreset}>Reset</button>
+		{#if onrandomize}
+			<button class="btn-secondary" disabled={saving} onclick={onrandomize}>Randomize</button>
+		{/if}
+		<span class="w-full text-orb-muted" role="status">
+			{problem || (failed ? "Couldn't save" : changed ? 'Not saved' : 'Saved')}
+		</span>
+	</div>
+</div>

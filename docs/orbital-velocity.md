@@ -6,9 +6,9 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 
 ## Status
 
-- **Done:** game hub, home system with one port, flight, other players' ships shown live, reverse-thrust key.
+- **Done:** game hub, home system with one planet and a ring station, flight, other players' ships shown live, reverse-thrust key, 3D ships (Shuttle, Scout, Courier, Fighter and Light freighter), generated 3D asteroids and a planet (no collisions), targeting, and landing on planets and docking at stations, a shipyard at Orb Station for swapping ships, and a map with a second system (Ashfall, one placeholder planet and a row of ten test stations) to jump to and back.
 - **Hidden for now:** the nav link has `localOnly: true` (shown grey, only on localhost), and `hooks.server.ts` returns 404 for `/orbital-velocity` and `/api/games` unless the request is a local dev one (`isLocalhostRequest`). To go public, drop `localOnly` and remove `/api/games` from `LOCAL_PATHS` in `src/lib/server/adminAccess.ts`.
-- **Not started:** trading, outfits, ship choice, more systems, persistence, anything players can do to each other.
+- **Not started:** trading, outfits, buying ships, fuel, persistence, anything players can do to each other.
 
 ## Decisions
 
@@ -20,6 +20,14 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | Orbital Velocity is a relay for now | Clients fly their own ship and the server checks and passes on positions. No server physics until there's interaction (combat, collisions). |
 | Other ships drawn 150 ms in the past | Blending between real updates removes rubberbanding. Revisit when ships can interact, since everyone appears slightly behind. |
 | No database state yet | Positions live in memory; a restart just reconnects everyone. |
+| 3D models in raw WebGL 2, no library | Matches the site's other scenes and adds no dependency. |
+| Models lean 35°, positions stay flat | Gives an angled, EV-like view of models while one unit is still one pixel in every direction, so flight and the network code don't change. |
+| Sky and asteroids belong to a system | `StarSystem` holds both, and `SpaceBackdrop` and `AsteroidRenderer` are given them, so a new system only needs its own settings. Either the nebula or the asteroids can be `null`. |
+| Jumping follows EV Nova | Systems have a map position and links to others. Ships jump from at least 1000 px from the middle (`JUMP_DISTANCE`, the same as Nova's), slow down first, and leave in the direction the other system has on the map. |
+| One room, filtered by system | The hub room stays shared, and the server sends each player only the ships in their own system. Nothing about the hub changes as systems are added. |
+| One list of objects per system | `StarSystem.objects` holds everything in a system (usually 0 to 6), each with an `id`, a `kind`, a place and a size, like EV's stellar objects (`spöb`). New kinds join the `SystemObject` union and get their own renderer, which picks out its kind. The IDs are for saved data later, such as where a player is docked. |
+| Systems pick from shared asteroid types | Like EV Nova, where `sÿst` sets how many asteroids and which types (size and material) and `röid` describes each type once. Ours sets a count per size and a share per material. |
+| Asteroids come from a seed | Everyone sees the same field without sending any of it. Spin follows the wall clock, so it matches closely between players. |
 
 ## How it fits together
 
@@ -30,8 +38,45 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | Orbital Velocity server logic | `src/lib/server/games/orbitalVelocity.ts` |
 | Protocol and game-definition types | `src/lib/types/games.ts`, `src/lib/types/orbitalVelocity.ts` |
 | Browser helper for any game page | `src/lib/client/gameSocket.ts` |
-| System constants (radius, port, top speed) | `src/lib/data/orbitalVelocity/homeSystem.ts` |
 | Page, canvas and ship playback | `src/routes/orbital-velocity/` |
+| Every system, and finding one by ID | `src/lib/data/orbitalVelocity/systems/index.ts` |
+| One system (map position, links, objects, sky, asteroids) | `src/lib/data/orbitalVelocity/systems/<id>.ts` |
+| Map | `src/routes/orbital-velocity/SystemMap.svelte` |
+| Flying a jump: stop, turn, launch, hyperspace, arrive | `src/routes/orbital-velocity/jump.ts` |
+| Hyperspace effect and the light behind jumping ships | `src/routes/orbital-velocity/hyperspace.ts` |
+| Everything drawn for one system | `src/routes/orbital-velocity/systemScene.ts` |
+| System radius, jump distance, and the star layers and colors shared by every system | `src/lib/data/orbitalVelocity/space.ts` |
+| Nebula and star drawing | `src/routes/orbital-velocity/spaceBackdrop.ts` |
+| Ship classes (model, tier, description) and accent colors | `src/lib/data/orbitalVelocity/ships.ts` |
+| Ship stats, written by the tuning panel | `src/lib/data/orbitalVelocity/shipStats.json` |
+| Ship exhaust, written by the tuning panel | `src/lib/data/orbitalVelocity/shipExhaust.json` |
+| Ship colors and details, specs (health, shield, cargo) and flags, written by the tuning panel | `shipLooks.json`, `shipSpecs.json` and `shipFlags.json` in `src/lib/data/orbitalVelocity/` |
+| Everything that can be tuned about a ship, and its limits | `src/lib/data/orbitalVelocity/shipTuning.ts` |
+| A system's object properties, written by the system editor | `src/lib/data/orbitalVelocity/systems/<id>.json` |
+| Which object properties can be edited, and their limits | `src/lib/data/orbitalVelocity/objectTuning.ts` |
+| System editor and its save endpoint | `src/routes/orbital-velocity/SystemEditor.svelte`, `src/routes/api/orbital-velocity/objects/+server.ts` |
+| Panel and slider both editors use | `src/routes/orbital-velocity/TunePanel.svelte`, `TuneSlider.svelte` |
+| Tuning panel and its save endpoint | `src/routes/orbital-velocity/ShipTuner.svelte`, `src/routes/api/orbital-velocity/ships/+server.ts` |
+| Version shown in the game | `src/lib/data/orbitalVelocity/version.ts` |
+| Help panel with the controls | `src/routes/orbital-velocity/GameHelp.svelte` |
+| Ship drawing | `src/routes/orbital-velocity/shipRenderer.ts` |
+| Effects library: trails and particles | `src/routes/orbital-velocity/effects/` |
+| Effect styles, and how ship exhaust becomes them | `src/lib/data/orbitalVelocity/effects.ts` |
+| Station classes and `placeStation` | `src/lib/data/orbitalVelocity/stations.ts` |
+| Station models | `src/lib/data/orbitalVelocity/stationModels.ts` |
+| Station look controls and checks | `src/lib/data/orbitalVelocity/stationTuning.ts` |
+| Station mesh and drawing | `src/routes/orbital-velocity/stationMesh.ts`, `stationRenderer.ts` |
+| Building blocks shared by ships and stations | `src/routes/orbital-velocity/modelMesh.ts`, `src/routes/orbital-velocity/damage.ts` |
+| Ready-made planet looks to start from | `src/lib/data/orbitalVelocity/planets.ts` |
+| Which look settings can be edited, and their limits | `src/lib/data/orbitalVelocity/lookTuning.ts` |
+| Look controls in the Edit objects panel | `src/routes/orbital-velocity/LookEditor.svelte` |
+| Planet types: what each one generates from its settings | `src/routes/orbital-velocity/planetTypes.ts`, `planetBakes.ts` |
+| Planet drawing: surface, atmosphere, rings, star | `src/routes/orbital-velocity/planetRenderer.ts`, `planetShaders.ts` |
+| Targeting and landing rules, brackets | `src/routes/orbital-velocity/targeting.ts` |
+| Camera lean and sun direction for all models | `src/routes/orbital-velocity/view.ts` |
+| Asteroid sizes and materials shared by every system | `src/lib/data/orbitalVelocity/asteroids.ts` |
+| Asteroid shapes and placement | `src/routes/orbital-velocity/asteroids.ts` |
+| Asteroid WebGL drawing | `src/routes/orbital-velocity/asteroidRenderer.ts` |
 | Token endpoint | `src/routes/api/games/token/+server.ts` |
 | Production attach | `init` in `src/hooks.server.ts` |
 | Dev attach | `gameHub()` plugin in `vite.config.ts` |
@@ -55,23 +100,74 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 
 ## Orbital Velocity details
 
-- **Flight:** turn 3.2 rad/s, thrust 320 px/s², top speed 600 px/s, no drag. The system edge (radius 5000) stops ships.
-- **Controls:** arrows or WASD. Down/S turns to face against your momentum (EV's reverse). On phones: ◀, Reverse, Thrust, ▶.
+- **Flight:** turn rate, acceleration and top speed come from the ship's class, and there's no drag. The numbers are in `shipStats.json`. The system edge (radius 5000) stops ships.
+- **Controls:** arrows or WASD. Down/S turns to face against your momentum (EV's reverse). Tab cycles targets, then no target, and Shift+Tab leaves the game view. Clicking or tapping an object targets it too; clicking empty space changes nothing, since a double-click there is full screen. L lands, docks or takes off. M opens and closes the map, J jumps, and H opens and closes the help. A new control also goes in `GameHelp.svelte`. On phones: ◀, Reverse, Thrust, ▶, Target, Land, Jump, Map.
+- **Targeting and landing:** `targeting.ts` has the rules. The target gets corner brackets around its edges, with corners the same size for every object, on the radar too, and a line at the bottom shows its distance or what to do. L lands on the target when the ship is within 40 px of its edge and under 100 px/s; from farther away it targets the closest `landable` object instead. A landed ship stops, hides from everyone and sends the object's ID as `landed`, and the port card shows its name and description. The server checks that the ID can be landed on, but not how close the ship was, so trading must check that first.
+- **Map:** shows every system, with links as lines and each system's nebula color as a glow. Systems the player has been to are filled in and list their objects; the rest are hollow and say "Not explored yet". That's kept in the browser (`localStorage`) until there's saved player data. Clicking a system linked to this one sets the course. Courses are one jump long for now; EV plots routes over several. The Jump button closes the map and jumps, or leaves the course set if the ship is too close to the middle. While a course is set, the radar shows its direction and the circle to get out of, and the bottom line shows the distance left.
+- **Jumping:** J, again, calls it off until the ship launches. The distance is only checked when J is pressed, since a ship can drift back inside while it brakes. The phases are in `Jump`: it turns against its momentum, brakes to a stop with its own engines, turns toward the next system, charges, rushes off (1.5 s), spends 2.2 s in hyperspace, and comes in on the near side of the next system heading for its middle, 1250 px out. The next system's `SystemScene` starts generating once the ship has stopped and turned, so any stutter happens while nothing is moving. The charge is that loading progress (`SystemScene.progress`), shown as a ring around the ship and a percentage, and the ship leaves when it's full. It takes at least 1.4 s, and gives up waiting after 30 s. The system just left is kept, so jumping straight back generates nothing. Only those two are ever kept: each uses up to four WebGL canvases and browsers allow about 16 on a page. Anything a scene generates should do a few milliseconds of work between calls to its `pause`: `afterPaint` while the page loads, which waits for idle time, and `nextFrame` while charging, which is many times faster. The effect takes its colors from the two systems' nebulae. People who prefer reduced motion get a plain fade.
+- **Systems on the server:** each update carries the system's ID, or `null` in hyperspace, where nobody sees the ship. `jumping` lets a ship go past its top speed and the system edge, and the server only accepts it from at least about 1000 px out. A change of system needs a jumping ship and a link between the two. The first update after connecting can name any system. A page reload starts in Home again.
+- **Adding a system:** write `systems/<id>.ts` and `systems/<id>.json` like Ashfall's, add it to `SYSTEMS`, and list the link in both systems' `links`. Object IDs must be unique across all systems. The save endpoint and `quietGameTuning` find the files by the system's ID.
+- **Shipyard:** any object with `shipyard: true` gets a Shipyard button on its port card (`Shipyard.svelte`). It lists everything in `SHIPS` and swapping is free for now. The server only accepts a different ship class from a player who is landed at a shipyard, otherwise they keep the one they had. Their first update after connecting can still name any class, and a page reload goes back to the shuttle, since nothing is saved yet.
 - **Network:** clients send 15 updates a second while moving and one a second while idle. The server relays at 20 a second, stamping each update with the time it arrived. Clients draw other ships 150 ms behind, blending with velocity (Hermite).
-- **Look:** placeholder arrow ships, a parallax starfield, the port in the centre and a radar.
+- **Look:** 3D shuttles, a nebula and stars on black, a planet in the centre with a station beside it, and a radar.
+- **Asteroids:** about 715 across the home system in three size classes (6 to 115 px radius), none near the planet or station. Each class generates a few shapes: a sphere with noise lumps, sheared faces, craters and a squash. Every asteroid then gets its own size, spin and color. Change the system's `asteroids.seed` for a new field.
+- **Space backdrop:** the nebula is generated once in WebGL from the system's `sky` settings (seed, brightness, zoom, softness, three colors, star density) and kept as an image, with tiny distant stars baked in where the gas is brightest. Four layers of stars move in front of it at their own speeds; most are faint, and the far ones gather in clusters. Keep it dim enough that ships and asteroids stand out.
+- **Planets:** a `PlanetLook` is a surface, an atmosphere and rings, each with its own settings and draw pass. The last two can be `null`. The surface's `type` picks how it's generated and which settings it has: `terran` (land and sea, also the water world), `gas` (bands, turbulence, storms), `cratered`, `dunes`, `lava`, `ice` and `star`. All have a seed, a scale and their own named colors, usually `primary` and `secondary` first. `PLANET_LOOKS` has ready-made looks to start from, and each planet's own look is in its system's JSON file with its other data. The atmosphere (`PlanetAtmosphere`) has haze, an edge glow and optional clouds. Surfaces and clouds are generated from seeds into cube maps at load, one planet at a time in the system's order, then only turned. Gas bands also slide past each other, and stars boil and make their own light. Rings and planet shade each other. Rings follow the planet's equator until their `tilt` or `angle` is changed. Planets over 130 px in radius get maps twice as wide. Clouds drift over the ground, their detail at a slightly different speed from their shapes so they slowly change, and they shade the ground. Drawing one takes 1 to 2 ms.
+- **Adding a planet type:** add its settings to `PlanetSurface`, a height and a color bake to `planetBakes.ts`, a case in `planetRecipe` and controls in `lookTuning.ts`. The type check asks for the last two.
+- **Test planets:** eight planets with `test-` IDs sit in a row below Orb Prime to compare the looks. Remove their `placePlanet` lines from `systems/home.ts` and their entries from `systems/home.json` once they've served their purpose.
+- **Test stations:** ten stations with `test-` IDs sit in a row below Ashfall, one of each class but the ring. Remove them from `systems/ashfall.ts` and `systems/ashfall.json` the same way.
+- **Stations:** `STATIONS` is the collection: each `StationClass` has a model, description, size, tilt and spin. A system adds one with `placeStation('ring', { id, name, x, y })` and can override anything but the model, such as `radius`, `axis`, `spin` or parts of its `look`. Changing a class changes every station that uses it. To add one, add its ID to `StationClassId` and an entry to `STATIONS`. A `StationModel` has `colors`, `counts` (the parts a station can have more or fewer of, with their limits) and `parts`, a function from those counts to a list of parts, each a `lathe` (a round or many-sided profile), `block`, `truss` or `rock`. A part can be moved, turned, mirrored and repeated `around` the axis, and `spins` makes it turn while the rest stays still. Setting `windows` gives it panel seams and that share of lit windows, spaced by the model's `detail`: the bigger the station should look, the higher it goes. 1 unit is the station's radius, which is also its docking edge, though thin parts can stick out. A part's color is either fixed or one of the station's own: `hull`, `plating`, `frame`, `accent` or `lights`. Stations with the same class and counts share a mesh. The classes are ring, outpost, depot, market, shipyard, mine, habitat, fortress, observatory, spaceport and hulk.
+- **Ships:** `SHIPS` has a `ShipClass` for each kind of ship: its stats, how far it leans into turns, and its model. Every ship update carries the class ID, so the server limits each ship to its own top speed and everyone sees the right model. To add a ship, add its ID to `ShipClassId`, an entry to each `ship*.json` file (`{}` is enough in `shipLooks.json`) and a design to `SHIPS`. It then shows up in every shipyard. Once ships are bought, the server must remember which ones a player owns. A `ShipModel` is a list of boxes, wedges and cylinders plus engine positions, so a new ship is only data. Its `details` are the sliders for its shape, such as wingspan or rows of containers, and `build` makes the parts from them. Parts name a color from `ShipColors` rather than having their own. The accent color is blue on your own ship and orange on others. Ships roll into turns, worked out from how fast the heading changes. Engines always glow a little, and flare with flames that also light the hull when thrusting. The model's heading is corrected for the camera lean so the nose points exactly where the ship flies.
+- **Drawing order:** nebula, stars, asteroids, planets, stations, effects, ships, radar. Asteroids, planets, stations and ships each render on their own WebGL canvas, which is copied into the 2D one each frame. Only those in view are drawn.
+- **Effects:** `Effects` draws every glow, spark and trail on one canvas the size of the view, copied into the game's once a frame, and not at all when there's nothing to show. It has two building blocks, each drawn as one batch:
+  - **Particles** (`effects.burst(style, {...})`): thrown out once, then the graphics card works out their movement, so they cost no script while they fly. There can be 16,384 at once; past that, new ones replace the oldest. A steady stream is a small burst each frame with `over` set to the frame's length.
+  - **Trails** (`new Trail(style)`, `trail.push(...)` and `effects.trail(...)` every frame): a ribbon through where something came out, which bends when its source turns. Places are relative to whatever it's drawn around: a ship for exhaust, or (0, 0) for something that stays behind in the system, such as a missile's trail.
+- **Adding an effect:** put its `ParticleStyle` or `TrailStyle` in `effects.ts` and call it from whatever causes it. An `opacity` of 0 is pure light; smoke needs close to 1. Effects are drawn under the ships for now, so muzzle flashes and explosions will need a second layer on top. Beams would be a third building block beside trails and particles.
+- **Exhaust:** the first effect. `ShipRenderer.exhaust` adds a trail and a few sparks for each engine, and the light around the nozzles is still drawn with the ship. Each ship's `ShipExhaust` in `shipExhaust.json` sets its colors, trail and sparks. It drifts back from the ship rather than from where the ship was, so it looks the same at any speed and through jumps.
+- **What effects and ships cost** (measured December 2026 on the dev machine): 200 thrusting ships and 12,000 extra particles take about 1.7 ms a frame for the effects. Hulls cost more, as each is drawn alone and copied over: 10 take about 2.5 ms with the GPU's share, 50 about 10 ms and 200 about 42 ms. Drawing all the ships on one canvas is the next step when there are that many.
+- **Version:** `VERSION` in `version.ts` is shown at the bottom center of the game, such as "v0.004.4 prototype". It's mostly for show. Each commit that finishes a phase raises the last number, as part of that commit. The maintainer decides when the other numbers or the word at the end change.
+- **Page layout:** the game fills the window under the site header, with no footer and no text around it. `fillPage: true` in the page's `+page.ts` makes the site layout do that. The canvas covers the whole area, and the panels, the port card, the map and the buttons lie on top of it. The help panel has the page's name and controls, and opens by itself on a player's first visit.
+- **First load:** a loading bar covers the view until the starting system and the ships are ready, using `SystemScene.progress`, and the ship can't fly until then. It waits for the page transition and then loads with the shortest pauses (`nextFrame`), since nothing is moving behind it.
+- **Full screen:** double-click empty space or use the button. Where a page can't go full screen (iPhones), the view fills the browser window as a popover instead, and Esc or the button closes it. A bigger view shows more of the system, which will matter once there's combat.
+- **Tuning ships:** the Tune ship button (dev only) opens sliders for the ship you're flying, and its ship picker changes ships anywhere (the server allows that in dev only; elsewhere it takes a shipyard). It has five tabs. Ship has the speed, turning and size. Visual has the `ShipLook`: colors, the model's details, lights, shine, panel lines, wear and damage, with a Randomize button that leaves the lights, wear and damage alone. Stats has the `ShipSpecs` and Flags the `ShipFlags`; nothing in the game uses either yet, and the numbers are placeholders. Engines has the exhaust, where the engines look like they're burning so changes can be seen without flying (a checkbox turns that off). Changes apply to your ship at once. Reset only changes the open tab, while Save writes all of them to the `ship*.json` files. `shipLooks.json` only keeps what differs from how the model starts out. The files are the game's own data for every player, not a personal setting, and reaches the live site when it's committed and deployed. The maintainer tunes ships there by hand, so never overwrite those values when adding ships or testing; Reset goes back to the last save. Until a change is saved, the server still holds your speed to the old limit for other players, and their pages show the old size and lean until they reload. The endpoint only answers local dev requests. Keep the panel complete: every new ship number goes in `ShipStats`, and the type check then fails until it has a slider in `shipTuning.ts` and a value for every ship in the file. The same goes for `ShipExhaust`, `ShipLook`, `ShipSpecs` and `ShipFlags`. Replace a ship's `exhaust` or `look` rather than changing it in place, as that's how `ShipRenderer` notices. When something in the game starts using a spec or flag, update the note at the top of those tabs. `quietGameTuning` in `vite.config.ts` stops a save from reloading the game.
+- **Station looks:** a `StationLook` is whether the lights are on, the share of lit windows, damage, colors and part counts. Damage is done in the fragment shader from noise on the model's own coordinates: it burns the surface, puts out windows and lamps, and cuts holes with glowing edges that show the dark far side. Rock only burns. The seed moves where it falls. It's only a look so far: a wrecked station can still be docked at. Changing a count builds a new mesh while the old one stays on screen; everything else is a uniform and shows at once.
+- **Editing the system:** the Edit objects button (dev only) edits the object you have targeted, so clicking one on the map, Tab or the panel's picker all choose it. While the panel is open, objects can also be dragged on the map; where two overlap, the targeted one moves. It covers everything in `ObjectProps`: name, description, flags, place, size, spin and axis. Changes show at once; Save writes them to the system's own file (`systems/home.json`), the game's own data like `shipStats.json`, and those values are tuned by hand too, so don't overwrite them. A station's file entry leaves out whatever matches its class. A new shared property goes in `SystemObjectBase`, and the type check then fails until it has a control in `objectTuning.ts`. Planets also have a Look tab with the type, colors and settings of the surface, atmosphere, clouds and rings. Picking another type starts from that type's ready-made look. A station's Look tab has its `StationLook`, with the counts its class has and only the colors it uses, and its file entry keeps only what differs from the class. Reset and Randomize only change the open tab, while Save writes both. Randomizing a look (`randomize.ts`) keeps its type and its switches, strays from the type's ready-made settings and turns all its colors about the same way around the color wheel. Randomizing a station's look changes its colors and counts, not its lights or damage. Randomizing an object changes its size, spin and axis. The renderer notices when a planet's `surface` object is replaced and makes its maps again while the old ones stay on screen, so replace it rather than changing it in place. The sky and the asteroids are still edited in the system's `.ts` file. The panel always edits the system you're in. Asteroids only move out of an object's way on the next reload, and changing spin makes the object jump, since its angle comes from the clock.
+- **Frame stats:** top left of the game view (`frameStats.ts`), updated twice a second: FPS, the longest gap between frames, average script time per frame and asteroids in view. Script time leaves out the GPU, so low FPS with low script time means the GPU is the limit.
 
 ## Ideas and next steps
 
 Rough and unordered; move items up into Status when they're done.
 
-- Ship classes from a small data list (the Bible's `shïp` resource as a guide), with placeholder art.
-- Landing at the port: a port screen with a trade panel and an outfitter.
-- Commodities and prices per port; more systems and hyperspace jumps (the Bible's `sÿst` and `spöb`).
+- Routes of several jumps on the map, map zoom and dragging, and fuel (100 per jump in EV Nova).
+- **Nebulae on the map**, large ones that cover several systems. A system's position decides its sky: inside a nebula it takes that nebula's colors, stronger toward the middle, fading to plain black space outside, and blending where two overlap. The map would produce the `SystemSky` that `SpaceBackdrop` already takes, so neighbouring systems look related, and a system could still override parts of it. EV Nova's `nëbu` nebulae were only map pictures, with matching systems set by hand.
+- City lights on the night side, and moons.
+- Asteroid collisions or mining. The server would need the field too, so `scatterAsteroids` would move somewhere shared. EV Nova's `röid` is a good guide: strength, mass, what cargo it yields and how much, and which smaller types it breaks into.
+- More per-system settings from EV Nova's `sÿst`: background color, murk (haze over everything), sensor interference (static on the radar), owning government, traffic.
+- **Ship ladder**, modelled on how EV steps up: small all-rounders first, then a split between traders that get bigger and slower and fighters that get quicker and tougher, meeting again in big expensive ships. Each needs a reason to exist, so the traders wait for cargo and the fighters for combat. Use our own names and designs.
+
+  | Tier | Ships | What sets them apart |
+  | --- | --- | --- |
+  | 1 | Shuttle (done) | Where everyone starts; does a bit of everything badly |
+  | 2 | Scout (done) | Quick and nimble, hardly any cargo |
+  | 2 | Courier (done) | Some cargo, still fairly quick |
+  | 3 | Light freighter (done) | Lots of cargo, slow to turn |
+  | 3 | Fighter (done) | The most agile, guns, no cargo |
+  | 4 | Corvette | Guns, shields and some cargo |
+  | 4 | Heavy freighter | The most cargo, very slow |
+  | 5 | Cruiser | Turrets, carries fighters, costs a fortune |
+
+- More ship classes. EV Nova's `shïp` resource also has stock weapons and a tech level that decides where a ship is sold. Its shield, armor, cargo, fuel, mass, upgrade space, gun and turret limits and price are in `ShipSpecs`, waiting for something to use them.
+- Things to do in port: a trade panel and an outfitter on the port card, each a flag on the object like `shipyard`.
+- Ship prices, and choosing which ships each shipyard sells.
+- Targeting other ships.
+- Commodities and prices per planet (the Bible's `spöb`), and more systems.
 - Saving player state (credits, cargo, ship) per account. That needs a migration.
 - Name tags with account avatars; a chat line.
 - Lobby games on the hub: Gartic Phone style drawing, a shared Wordle, a Cards Against Humanity style game.
 
 ## Gotchas
+
+- **Shaders that repeat noise compile very slowly on Windows.** The planet's ground shader froze the page for 8 to 10 seconds when it worked out the height four times in one pass. Bake a value once and read it back instead, and use `compileInBackground` for anything heavy. The browser caches compiled shaders, so only the first load shows the problem.
 
 - **localhost and IPv6:** browsers may try `::1` first for `localhost`. The dev server uses `host: true` so both IPv4 and IPv6 work; with `0.0.0.0`, page loads worked but every WebSocket failed.
 - **One dev server at a time:** two Vite dev servers in this folder share `node_modules/.vite` and break each other ("504 Outdated Optimize Dep", 500s, the header popping). Test against the running one. If it breaks, restart with `npx vite dev --force`.

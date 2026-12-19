@@ -1,0 +1,37 @@
+{
+	"shuttle": {
+		"maxSpeed": 440,
+		"acceleration": 140,
+		"turnRate": 2.1118,
+		"lean": 0.1571,
+		"length": 29
+	},
+	"scout": {
+		"maxSpeed": 760,
+		"acceleration": 430,
+		"turnRate": 4,
+		"lean": 0.85,
+		"length": 58
+	},
+	"courier": {
+		"maxSpeed": 400,
+		"acceleration": 300,
+		"turnRate": 2.9,
+		"lean": 0.4189,
+		"length": 70
+	},
+	"fighter": {
+		"maxSpeed": 880,
+		"acceleration": 620,
+		"turnRate": 5.2,
+		"lean": 1.1,
+		"length": 50
+	},
+	"light-freighter": {
+		"maxSpeed": 420,
+		"acceleration": 170,
+		"turnRate": 1.5,
+		"lean": 0.25,
+		"length": 115
+	}
+}

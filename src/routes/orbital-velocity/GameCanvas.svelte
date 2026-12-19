@@ -1,37 +1,107 @@
 <script lang="ts">
+	import { dev } from '$app/environment';
 	import { onMount } from 'svelte';
+	import { fade } from 'svelte/transition';
+	import { afterPaint } from '$lib/client/afterPaint';
 	import { connectGame, type GameSocket, type GameSocketStatus } from '$lib/client/gameSocket';
-	import { MAX_SHIP_SPEED, PORT, SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/homeSystem';
+	import { SHIP_ACCENTS, SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
+	import { JUMP_DISTANCE, SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+	import { bearingTo, findSystem, STARTING_SYSTEM } from '$lib/data/orbitalVelocity/systems';
+	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
 		OrbitalVelocityClientMessage,
 		OrbitalVelocityServerMessage,
-		ShipState
+		ShipClass,
+		ShipClassId,
+		ShipState,
+		StarSystem,
+		SystemObject
 	} from '$lib/types/orbitalVelocity';
-	import { ShipPlayback } from './shipPlayback';
+	import { Effects } from './effects/effects';
+	import { FrameStats } from './frameStats';
+	import { nextFrame } from './pause';
+	import { drawCharge, drawWake, HyperspaceRenderer } from './hyperspace';
+	import { distanceToJumpRange, Jump, jumpHint } from './jump';
+	import Shipyard from './Shipyard.svelte';
+	import { shortestTurn, ShipPlayback } from './shipPlayback';
+	import { ShipRenderer } from './shipRenderer';
+	import GameHelp from './GameHelp.svelte';
+	import ShipTuner from './ShipTuner.svelte';
+	import SystemEditor from './SystemEditor.svelte';
+	import SystemMap from './SystemMap.svelte';
+	import { SystemScene } from './systemScene';
+	import {
+		approach,
+		closestLandable,
+		drawBrackets,
+		nextTarget,
+		objectAt,
+		targetHint
+	} from './targeting';
 
-	const TURN_RATE = 3.2;
-	const THRUST = 320;
 	const SEND_MS = 66;
 	const IDLE_SEND_MS = 1000;
 	const RADAR_SIZE = 110;
+	const LANDING_SECONDS = 0.4;
+	/** How far the pointer moves before a press becomes a drag, in pixels. */
+	const DRAG_START = 4;
+	const NOTICE_MS = 2500;
+	const EXPLORED_KEY = 'orbital-velocity:explored';
+	const HELPED_KEY = 'orbital-velocity-helped';
 
+	let view: HTMLDivElement;
 	let canvas: HTMLCanvasElement;
+	let full = $state(false);
 	let status = $state<GameSocketStatus>('connecting');
 	let statusReason = $state('');
 	let players = $state<GamePlayer[]>([]);
 	let myId = $state('');
+	let system = $state.raw<StarSystem>(STARTING_SYSTEM);
+	/** How many ships are in this system, the own one included. */
+	let pilots = $state(1);
+	let mapOpen = $state(false);
+	/** The system to jump to next. */
+	let course = $state.raw<StarSystem | null>(null);
+	let explored = $state<string[]>([STARTING_SYSTEM.id]);
+	let inHyperspace = $state(false);
+	let port = $state.raw<SystemObject | null>(null);
+	let shipClass = $state<ShipClassId>(STARTING_SHIP);
+	let shipyardOpen = $state(false);
+	let panel = $state<'help' | 'ship' | 'system' | null>(null);
+	let target = $state.raw<SystemObject | null>(null);
+	/** Counts changes to the system's objects, to redraw the editor and the port card. */
+	let edits = $state(0);
+	let ships: ShipRenderer;
+	let effects: Effects;
+	/** How much of the own ship shows, shrinking to 0 as it lands. */
+	let shipScale = 1;
+	/** Draws the own engines as if they were on, without moving the ship. */
+	let showBurning = false;
+	let jump: Jump | null = null;
+	let scene: SystemScene;
+	/** The system being jumped to, loading while the ship charges, or else the one it came from. */
+	let spare: { system: StarSystem; scene: SystemScene } | null = null;
+	/** How much of the first system has been generated, 0 to 1, or null once the game is ready. */
+	let loading = $state<number | null>(0);
+	/** How much of the bottom of the view the buttons take up. */
+	let barHeight = $state(0);
+	let notice = { text: '', until: 0 };
 
 	const keys = { left: false, right: false, thrust: false, reverse: false };
 	const others = new ShipPlayback();
+	const start = STARTING_SYSTEM.objects[0] ?? { x: 0, y: 0, radius: 0 };
 	const spawnAngle = Math.random() * Math.PI * 2;
 	const me: ShipState = {
-		x: Math.cos(spawnAngle) * (PORT.radius + 200),
-		y: Math.sin(spawnAngle) * (PORT.radius + 200),
+		shipClass: STARTING_SHIP,
+		x: start.x + Math.cos(spawnAngle) * (start.radius + 200),
+		y: start.y + Math.sin(spawnAngle) * (start.radius + 200),
 		vx: 0,
 		vy: 0,
 		angle: spawnAngle + Math.PI / 2,
-		thrust: false
+		thrust: false,
+		landed: null,
+		jumping: false
 	};
 
 	const KEYS: Record<string, keyof typeof keys> = {
@@ -45,7 +115,252 @@
 		s: 'reverse'
 	};
 
+	/** Fills the screen, or just the browser window where a page can't go full screen (iPhones). */
+	async function toggleFull() {
+		if (document.fullscreenElement) await document.exitFullscreen();
+		else if (view.popover) {
+			view.hidePopover();
+			view.popover = null;
+			full = false;
+		} else {
+			try {
+				await view.requestFullscreen();
+			} catch {
+				view.popover = 'manual';
+				view.showPopover();
+				full = true;
+			}
+		}
+		canvas.focus({ preventScroll: true });
+	}
+
+	function selectNext() {
+		if (!port && !inHyperspace) target = nextTarget(system.objects, target);
+	}
+
+	/** An object being moved with the system editor. `grab` is from the pointer to its middle, once it moves. */
+	let drag: {
+		object: SystemObject;
+		startX: number;
+		startY: number;
+		pointerX: number;
+		pointerY: number;
+		grab: { x: number; y: number } | null;
+	} | null = null;
+	let dragged = false;
+
+	function toSystem(offsetX: number, offsetY: number) {
+		return {
+			x: me.x + offsetX - canvas.clientWidth / 2,
+			y: me.y + offsetY - canvas.clientHeight / 2
+		};
+	}
+
+	function objectUnder(event: MouseEvent) {
+		const { x, y } = toSystem(event.offsetX, event.offsetY);
+		return objectAt(system.objects, x, y);
+	}
+
+	function startDrag(event: PointerEvent) {
+		dragged = false;
+		if (panel !== 'system' || port || jump || event.button !== 0) return;
+		const { offsetX, offsetY } = event;
+		const { x, y } = toSystem(offsetX, offsetY);
+		const object = (target && objectAt([target], x, y)) ?? objectUnder(event);
+		if (!object) return;
+		drag = {
+			object,
+			startX: offsetX,
+			startY: offsetY,
+			pointerX: offsetX,
+			pointerY: offsetY,
+			grab: null
+		};
+		canvas.setPointerCapture(event.pointerId);
+	}
+
+	function moveDrag({ offsetX, offsetY }: PointerEvent) {
+		if (!drag) return;
+		drag.pointerX = offsetX;
+		drag.pointerY = offsetY;
+		if (drag.grab || Math.hypot(offsetX - drag.startX, offsetY - drag.startY) < DRAG_START) return;
+		const { object } = drag;
+		const from = toSystem(drag.startX, drag.startY);
+		drag.grab = { x: object.x - from.x, y: object.y - from.y };
+		target = object;
+		dragged = true;
+	}
+
+	function endDrag(event: PointerEvent) {
+		moveDrag(event);
+		followPointer();
+		drag = null;
+	}
+
+	/** Keeps the dragged object under the pointer, even while the ship drifts. */
+	function followPointer() {
+		if (!drag?.grab) return;
+		const { object, grab, pointerX, pointerY } = drag;
+		const pointer = toSystem(pointerX, pointerY);
+		const within = (value: number) =>
+			Math.round(Math.min(SYSTEM_RADIUS, Math.max(-SYSTEM_RADIUS, value)));
+		const [x, y] = [within(pointer.x + grab.x), within(pointer.y + grab.y)];
+		if (x === object.x && y === object.y) return;
+		Object.assign(object, { x, y });
+		edits++;
+	}
+
+	function onClick(event: MouseEvent) {
+		if (!port && !dragged && !inHyperspace) target = objectUnder(event) ?? target;
+	}
+
+	/** Lands on the target if it's in reach, otherwise targets the closest place to land. Takes off when landed. */
+	function land() {
+		if (jump) return;
+		if (port) {
+			port = null;
+			shipyardOpen = false;
+			me.landed = null;
+		} else if (target?.landable && approach(target, me) !== 'far') {
+			if (approach(target, me) === 'fast') return;
+			port = target;
+			Object.assign(me, { vx: 0, vy: 0, thrust: false, landed: target.id });
+		} else target = closestLandable(system.objects, me);
+	}
+
+	function notify(text: string) {
+		notice = { text, until: performance.now() + NOTICE_MS };
+	}
+
+	function toggleMap() {
+		if (inHyperspace) return;
+		mapOpen = !mapOpen;
+		if (!mapOpen) focusGame();
+	}
+
+	function explore(id: string) {
+		if (explored.includes(id)) return;
+		explored.push(id);
+		try {
+			localStorage.setItem(EXPLORED_KEY, JSON.stringify(explored));
+		} catch {
+			// Only costs the player a reminder of where they've been.
+		}
+	}
+
+	/** Sets off on the course if the ship can jump from here. Otherwise the course stays set. Calls off a jump that's only just begun. */
+	function startJump() {
+		mapOpen = false;
+		focusGame();
+		if (jump) {
+			if (!jump.cancel()) return;
+			jump = null;
+			notify('Jump called off');
+			return;
+		}
+		if (!course) return notify('Pick a system on the map first (M)');
+		if (port) return notify(`Course set for ${course.name}. Take off to jump`);
+		if (distanceToJumpRange(me)) return;
+		const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		jump = new Jump(system, course, me, calm);
+		drag = null;
+		notice.until = 0;
+	}
+
+	/** Only two systems are ever kept, as browsers limit how many WebGL canvases a page can have. */
+	function prepare(next: StarSystem) {
+		if (spare?.system === next) return;
+		spare?.scene.dispose();
+		spare = { system: next, scene: new SystemScene(next, sceneWidth(), nextFrame) };
+	}
+
+	function sceneWidth() {
+		return Math.max(canvas.clientWidth, screen.width) * (window.devicePixelRatio || 1);
+	}
+
+	/** Moves a jump on, leaving one system and entering the next as it gets there. */
+	function followJump(dt: number) {
+		if (!jump) return;
+		const before = jump.phase;
+		jump.step(dt, SHIPS[me.shipClass].stats, spare?.scene.progress ?? 0);
+		if (jump.phase === before) return;
+		if (jump.phase === 'charge') prepare(jump.to);
+		else if (jump.phase === 'tunnel') {
+			inHyperspace = true;
+			mapOpen = false;
+			target = null;
+			others.clear();
+			effects.clear();
+		} else if (jump.phase === 'arrive') {
+			const left = { system: jump.from, scene };
+			scene = spare!.scene;
+			spare = left;
+			system = jump.to;
+			course = null;
+			inHyperspace = false;
+			pilots = 1;
+			explore(system.id);
+		} else if (jump.phase === 'done') {
+			notify(`Welcome to the ${system.name} system`);
+			jump = null;
+		}
+	}
+
+	function swapShip(id: ShipClassId) {
+		shipClass = me.shipClass = id;
+	}
+
+	function drawPreview(ctx: CanvasRenderingContext2D, ship: ShipClass, size: number) {
+		const state: ShipState = { ...me, shipClass: ship.id, angle: 0.6, thrust: false };
+		const zoom = (size * 0.8) / ship.stats.length;
+		ctx.translate(size / 2, size / 2);
+		ctx.scale(zoom, zoom);
+		const dpr = (window.devicePixelRatio || 1) * zoom;
+		if (!ships.draw(ctx, 'preview', state, 0, 0, dpr, SHIP_ACCENTS.own))
+			drawFlatShip(ctx, 0, 0, state, color('--orb-highlight', '#9cc8ff'));
+	}
+
+	function focusGame() {
+		canvas.focus({ preventScroll: true });
+	}
+
+	function togglePanel(which: 'help' | 'ship' | 'system') {
+		panel = panel === which ? null : which;
+		if (panel === 'system') target ??= system.objects[0] ?? null;
+	}
+
+	function press(action: () => void) {
+		action();
+		focusGame();
+	}
+
+	/** Tab, L, M, J and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	function onCommand(event: KeyboardEvent): boolean {
+		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
+		const commands: Record<string, () => void> = {
+			l: land,
+			m: toggleMap,
+			j: startJump,
+			h: () => togglePanel('help')
+		};
+		if (!port) commands.tab = selectNext;
+		const action = commands[event.key.toLowerCase()];
+		if (!action) return false;
+		event.preventDefault();
+		if (!event.repeat) action();
+		return true;
+	}
+
+	/** The map has the focus while it's open, so it takes the keys that close it. */
+	function onMapKey(event: KeyboardEvent) {
+		if (event.key === 'Escape') toggleMap();
+		else if (!/^[mj]$/i.test(event.key) || !onCommand(event)) return;
+		event.stopPropagation();
+	}
+
 	function onKey(event: KeyboardEvent, down: boolean) {
+		if (down && onCommand(event)) return;
+		if (down && event.key === 'Escape' && view.popover) void toggleFull();
 		const key = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
 		if (!key) return;
 		event.preventDefault();
@@ -73,21 +388,34 @@
 	}
 
 	function step(dt: number) {
-		if (keys.left) me.angle -= TURN_RATE * dt;
-		if (keys.right) me.angle += TURN_RATE * dt;
+		const shrink = dt / LANDING_SECONDS;
+		shipScale = Math.max(0, Math.min(1, shipScale + (port ? -shrink : shrink)));
+		if (port) {
+			const glide = Math.min(1, dt * 8);
+			me.x += (port.x - me.x) * glide;
+			me.y += (port.y - me.y) * glide;
+			return;
+		}
+		if (jump) {
+			followJump(dt);
+			return;
+		}
+		const { maxSpeed, acceleration, turnRate } = SHIPS[me.shipClass].stats;
+		if (keys.left) me.angle -= turnRate * dt;
+		if (keys.right) me.angle += turnRate * dt;
 		if (keys.reverse && !keys.left && !keys.right && Math.hypot(me.vx, me.vy) > 1) {
 			const retro = Math.atan2(-me.vx, me.vy);
-			const turn = ((((retro - me.angle) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-			me.angle += Math.sign(turn) * Math.min(Math.abs(turn), TURN_RATE * dt);
+			const turn = shortestTurn(me.angle, retro);
+			me.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
 		}
 		me.thrust = keys.thrust;
 		if (me.thrust) {
-			me.vx += Math.sin(me.angle) * THRUST * dt;
-			me.vy -= Math.cos(me.angle) * THRUST * dt;
+			me.vx += Math.sin(me.angle) * acceleration * dt;
+			me.vy -= Math.cos(me.angle) * acceleration * dt;
 			const speed = Math.hypot(me.vx, me.vy);
-			if (speed > MAX_SHIP_SPEED) {
-				me.vx = (me.vx / speed) * MAX_SHIP_SPEED;
-				me.vy = (me.vy / speed) * MAX_SHIP_SPEED;
+			if (speed > maxSpeed) {
+				me.vx = (me.vx / speed) * maxSpeed;
+				me.vy = (me.vy / speed) * maxSpeed;
 			}
 		}
 		me.x += me.vx * dt;
@@ -108,7 +436,8 @@
 		return getComputedStyle(canvas).getPropertyValue(name).trim() || fallback;
 	}
 
-	function drawShip(
+	/** The plain arrow for browsers without WebGL 2. */
+	function drawFlatShip(
 		ctx: CanvasRenderingContext2D,
 		x: number,
 		y: number,
@@ -137,20 +466,118 @@
 		ctx.restore();
 	}
 
+	/** Shows the direction of the course, and the circle ships must be outside of to jump. */
+	function drawRadar(
+		ctx: CanvasRenderingContext2D,
+		shown: [string, ShipState][],
+		palette: { highlight: string; muted: string },
+		w: number
+	) {
+		const rx = w - RADAR_SIZE / 2 - 10;
+		const ry = RADAR_SIZE / 2 + 10;
+		const scale = RADAR_SIZE / 2 / SYSTEM_RADIUS;
+		ctx.fillStyle = 'rgba(0,0,0,0.6)';
+		ctx.strokeStyle = palette.muted;
+		ctx.beginPath();
+		ctx.arc(rx, ry, RADAR_SIZE / 2, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+		if (course) {
+			ctx.strokeStyle = palette.highlight;
+			ctx.setLineDash([2, 3]);
+			ctx.beginPath();
+			ctx.arc(rx, ry, JUMP_DISTANCE * scale, 0, Math.PI * 2);
+			ctx.stroke();
+			ctx.setLineDash([]);
+			ctx.save();
+			ctx.translate(rx, ry);
+			ctx.rotate(bearingTo(system, course));
+			ctx.fillStyle = palette.highlight;
+			ctx.beginPath();
+			ctx.moveTo(0, -RADAR_SIZE / 2 - 5);
+			ctx.lineTo(5, -RADAR_SIZE / 2 + 5);
+			ctx.lineTo(-5, -RADAR_SIZE / 2 + 5);
+			ctx.fill();
+			ctx.restore();
+		}
+		ctx.fillStyle = '#6d8fb8';
+		for (const object of system.objects) {
+			const [ox, oy] = [rx + object.x * scale, ry + object.y * scale];
+			if (object.kind === 'station') ctx.fillRect(ox - 1.5, oy - 1.5, 3, 3);
+			else {
+				ctx.beginPath();
+				ctx.arc(ox, oy, 3, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		}
+		if (target) {
+			ctx.strokeStyle = palette.highlight;
+			drawBrackets(ctx, rx + target.x * scale, ry + target.y * scale, 6, 3);
+		}
+		ctx.fillStyle = palette.muted;
+		for (const [, ship] of shown)
+			if (Math.hypot(ship.x, ship.y) <= SYSTEM_RADIUS)
+				ctx.fillRect(rx + ship.x * scale - 1.5, ry + ship.y * scale - 1.5, 3, 3);
+		ctx.fillStyle = palette.highlight;
+		if (Math.hypot(me.x, me.y) <= SYSTEM_RADIUS)
+			ctx.fillRect(rx + me.x * scale - 2, ry + me.y * scale - 2, 4, 4);
+	}
+
+	/** The lines at the bottom of the view: the target, the course, and anything that just happened. */
+	function drawHints(ctx: CanvasRenderingContext2D, fill: string, w: number, h: number) {
+		const lines: string[] = [];
+		if (jump) {
+			if (jump.hint) lines.push(jump.hint);
+		} else if (!port) {
+			if (target) lines.push(targetHint(target, me));
+			if (course) lines.push(jumpHint(course, me));
+		}
+		if (performance.now() < notice.until) lines.push(notice.text);
+		ctx.save();
+		ctx.fillStyle = fill;
+		ctx.font = '14px sans-serif';
+		ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+		ctx.lineWidth = 4;
+		ctx.lineJoin = 'round';
+		lines.forEach((line, i) => {
+			const y = h - barHeight - 10 - i * 20;
+			ctx.strokeText(line, w / 2, y);
+			ctx.fillText(line, w / 2, y);
+		});
+		ctx.restore();
+	}
+
 	onMount(() => {
 		const ctx = canvas.getContext('2d')!;
-		const stars = [0.15, 0.35, 0.6].flatMap((depth) =>
-			Array.from({ length: 70 }, () => ({
-				x: Math.random() * 2000,
-				y: Math.random() * 2000,
-				depth
-			}))
-		);
 		const palette = {
 			highlight: color('--orb-highlight', '#9cc8ff'),
-			muted: color('--orb-border-strong', '#667'),
-			bg: color('--orb-bg-deep', '#05070d')
+			muted: color('--orb-border-strong', '#667')
 		};
+
+		try {
+			const known: unknown = JSON.parse(localStorage.getItem(EXPLORED_KEY) ?? '[]');
+			if (Array.isArray(known)) for (const id of known) if (findSystem(id)) explore(id);
+		} catch {
+			// Starts again from the first system.
+		}
+
+		try {
+			if (!localStorage.getItem(HELPED_KEY)) panel = 'help';
+			localStorage.setItem(HELPED_KEY, '1');
+		} catch {
+			// Without storage, help only opens when asked for.
+		}
+
+		// Nothing is moving behind the loading bar, so only the page transition has to be waited for.
+		const settled = afterPaint();
+		scene = new SystemScene(system, sceneWidth(), () => settled.then(nextFrame));
+		const hyperspace = new HyperspaceRenderer();
+		hyperspace.start().catch((err) => console.error('[orbital-velocity] hyperspace failed:', err));
+		ships = new ShipRenderer(SHIPS);
+		ships.start().catch((err) => console.error('[orbital-velocity] ships failed:', err));
+
+		effects = new Effects();
+		effects.start().catch((err) => console.error('[orbital-velocity] effects failed:', err));
 
 		const socket: GameSocket<OrbitalVelocityClientMessage> = connectGame<
 			OrbitalVelocityClientMessage,
@@ -165,9 +592,12 @@
 				welcome: (you) => (myId = you.id),
 				room: (room) => {
 					players = room?.players ?? [];
-					others.keep(new Set(players.map((p) => p.id).filter((id) => id !== myId)));
+					ships.keep(new Set(players.map((p) => p.id)));
 				},
 				game: (data) => {
+					if (data.system !== system.id || inHyperspace) return;
+					pilots = data.ships.length;
+					others.keep(new Set(data.ships.map((ship) => ship.id)));
 					others.receive(
 						data.now,
 						performance.now(),
@@ -178,81 +608,110 @@
 			{ guest: true }
 		);
 
+		const stats = new FrameStats();
 		let last = performance.now();
 		let lastSent = 0;
 		let sentThrust = false;
+		let sentLanded: string | null = null;
+		let sentClass = me.shipClass;
+		let sentJumping = false;
+		let sentSystem: string | null = null;
 		let frame = requestAnimationFrame(function loop(now) {
+			const started = performance.now();
 			const dt = Math.min(0.05, (now - last) / 1000);
 			last = now;
-			step(dt);
+			if (loading === null) step(dt);
+			else loading = scene.ready && ships.ready ? null : Math.round(scene.progress * 100) / 100;
+			followPointer();
 
+			const systemId = inHyperspace ? null : system.id;
 			const moving =
-				me.thrust || keys.left || keys.right || keys.reverse || me.thrust !== sentThrust;
+				me.landed !== sentLanded ||
+				me.jumping !== sentJumping ||
+				systemId !== sentSystem ||
+				(jump && !inHyperspace) ||
+				me.shipClass !== sentClass ||
+				me.thrust !== sentThrust ||
+				(!port && (me.thrust || keys.left || keys.right || keys.reverse));
 			if (status === 'open' && now - lastSent > (moving ? SEND_MS : IDLE_SEND_MS)) {
-				socket.send({ type: 'ship', ...me });
+				socket.send({ type: 'ship', system: systemId, ...me });
+				sentSystem = systemId;
+				sentJumping = me.jumping;
 				lastSent = now;
 				sentThrust = me.thrust;
+				sentLanded = me.landed;
+				sentClass = me.shipClass;
 			}
 
 			const dpr = window.devicePixelRatio || 1;
 			const w = canvas.clientWidth;
 			const h = canvas.clientHeight;
-			if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-				canvas.width = w * dpr;
-				canvas.height = h * dpr;
+			const [columns, rows] = [Math.round(w * dpr), Math.round(h * dpr)];
+			if (canvas.width !== columns || canvas.height !== rows) {
+				canvas.width = columns;
+				canvas.height = rows;
 			}
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-			ctx.fillStyle = palette.bg;
-			ctx.fillRect(0, 0, w, h);
-
-			for (const star of stars) {
-				const sx = (((star.x - me.x * star.depth) % w) + w) % w;
-				const sy = (((star.y - me.y * star.depth) % h) + h) % h;
-				ctx.fillStyle = `rgba(255,255,255,${0.25 + star.depth})`;
-				ctx.fillRect(sx, sy, star.depth * 2.5, star.depth * 2.5);
-			}
+			const rush = { x: jump?.rushing ? me.vx : 0, y: jump?.rushing ? me.vy : 0 };
+			const rocks = inHyperspace ? 0 : scene.draw(ctx, me.x, me.y, w, h, rush);
 
 			const cx = w / 2 - me.x;
 			const cy = h / 2 - me.y;
-			const glow = ctx.createRadialGradient(cx, cy, PORT.radius * 0.2, cx, cy, PORT.radius);
-			glow.addColorStop(0, '#6d8fb8');
-			glow.addColorStop(1, '#1d2a3d');
-			ctx.fillStyle = glow;
-			ctx.beginPath();
-			ctx.arc(cx, cy, PORT.radius, 0, Math.PI * 2);
-			ctx.fill();
 			ctx.fillStyle = palette.highlight;
 			ctx.font = '12px sans-serif';
 			ctx.textAlign = 'center';
-			ctx.fillText(PORT.name, cx, cy + PORT.radius + 18);
+			for (const object of inHyperspace ? [] : system.objects)
+				ctx.fillText(object.name, cx + object.x, cy + object.y + object.radius * 1.1 + 18);
+
+			if (target) {
+				ctx.strokeStyle = palette.highlight;
+				ctx.lineWidth = 2;
+				drawBrackets(ctx, cx + target.x, cy + target.y, target.radius * 1.1 + 8, 13);
+				ctx.lineWidth = 1;
+			}
 
 			const names = new Map(players.map((p) => [p.id, p.name]));
-			const shown = [...others.positions(now)];
+			const shown = [...others.positions(now)].filter(([, ship]) => !ship.landed);
+			effects.begin(me.x, me.y, w, h);
+			for (const [id, ship] of shown) ships.exhaust(effects, id, ship);
+			const mine = showBurning && !port ? { ...me, thrust: true } : me;
+			if (shipScale > 0.01) ships.exhaust(effects, myId, mine);
+			// Hyperspace covers whatever is under it, the own ship's exhaust included.
+			const covered = !!jump && jump.opening.outer > 0;
+			if (!covered) effects.draw(ctx);
 			for (const [id, ship] of shown) {
 				const x = cx + ship.x;
 				const y = cy + ship.y;
-				drawShip(ctx, x, y, ship, palette.muted);
+				const { maxSpeed, length } = SHIPS[ship.shipClass].stats;
+				drawWake(ctx, x, y, ship, maxSpeed, length * 0.5);
+				if (!ships.draw(ctx, id, ship, x, y, dpr, SHIP_ACCENTS.other))
+					drawFlatShip(ctx, x, y, ship, palette.muted);
 				ctx.fillStyle = palette.highlight;
-				ctx.fillText(names.get(id) ?? '', x, y - 22);
+				ctx.fillText(names.get(id) ?? '', x, y - Math.max(38, length * 0.6));
 			}
-			drawShip(ctx, w / 2, h / 2, me, palette.highlight);
+			if (jump) {
+				const { maxSpeed, length } = SHIPS[me.shipClass].stats;
+				hyperspace.draw(ctx, jump, dt, w, h);
+				if (covered) effects.draw(ctx);
+				drawCharge(ctx, w / 2, h / 2, jump, length);
+				drawWake(ctx, w / 2, h / 2, me, maxSpeed, length * 0.5);
+			}
+			if (shipScale > 0.01) {
+				ctx.save();
+				ctx.translate(w / 2, h / 2);
+				ctx.scale(shipScale, shipScale);
+				if (!ships.draw(ctx, myId, mine, 0, 0, dpr, SHIP_ACCENTS.own))
+					drawFlatShip(ctx, 0, 0, me, palette.highlight);
+				ctx.restore();
+			}
 
-			const rx = w - RADAR_SIZE / 2 - 10;
-			const ry = RADAR_SIZE / 2 + 10;
-			const scale = RADAR_SIZE / 2 / SYSTEM_RADIUS;
-			ctx.fillStyle = 'rgba(0,0,0,0.6)';
-			ctx.strokeStyle = palette.muted;
-			ctx.beginPath();
-			ctx.arc(rx, ry, RADAR_SIZE / 2, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.stroke();
-			ctx.fillStyle = '#6d8fb8';
-			ctx.fillRect(rx - 2, ry - 2, 4, 4);
-			ctx.fillStyle = palette.muted;
-			for (const [, ship] of shown)
-				ctx.fillRect(rx + ship.x * scale - 1.5, ry + ship.y * scale - 1.5, 3, 3);
+			if (!inHyperspace) drawRadar(ctx, shown, palette, w);
+
+			drawHints(ctx, palette.highlight, w, h);
+			ctx.textAlign = 'left';
 			ctx.fillStyle = palette.highlight;
-			ctx.fillRect(rx + me.x * scale - 2, ry + me.y * scale - 2, 4, 4);
+			ctx.fillText(stats.text, 10, 20);
+			stats.record(started, `asteroids ${rocks} · particles ${effects.count}`);
 
 			frame = requestAnimationFrame(loop);
 		});
@@ -261,25 +720,136 @@
 		return () => {
 			cancelAnimationFrame(frame);
 			socket.close();
+			scene.dispose();
+			spare?.scene.dispose();
+			hyperspace.dispose();
+			ships.dispose();
+			effects.dispose();
 		};
 	});
 </script>
 
-<div class="flex flex-col gap-2">
+<div
+	bind:this={view}
+	onfullscreenchange={() => (full = document.fullscreenElement === view)}
+	class={[
+		'flex flex-col overflow-hidden bg-black',
+		full ? 'fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 p-0' : 'relative h-full'
+	]}
+>
 	<canvas
 		bind:this={canvas}
 		tabindex="0"
 		aria-label="Orbital Velocity game view"
-		class="h-[65vh] min-h-80 w-full rounded border border-border-faint outline-none focus:border-orb-highlight"
+		class={[
+			'absolute inset-0 block h-full w-full touch-manipulation outline-none',
+			panel === 'system' && 'cursor-grab active:cursor-grabbing'
+		]}
+		onclick={onClick}
+		onpointerdown={startDrag}
+		onpointermove={moveDrag}
+		onpointerup={endDrag}
+		onpointercancel={() => (drag = null)}
+		ondblclick={(e) => !objectUnder(e) && toggleFull()}
 		onkeydown={(e) => onKey(e, true)}
 		onkeyup={(e) => onKey(e, false)}
 		onblur={() => Object.assign(keys, { left: false, right: false, thrust: false, reverse: false })}
 	></canvas>
+	{#if loading !== null}
+		<div
+			class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black px-4 text-sm"
+			out:fade={{ duration: 600 }}
+		>
+			<span class="text-orb-muted">Loading the {system.name} system</span>
+			<div
+				class="progress max-w-64"
+				role="progressbar"
+				aria-label="Loading the game"
+				aria-valuenow={Math.round(loading * 100)}
+			>
+				<div class="progress-bar" style:width="{loading * 100}%"></div>
+			</div>
+		</div>
+	{/if}
+	<div class="pointer-events-none relative min-h-0 flex-1 *:pointer-events-auto">
+		{#if panel === 'help'}
+			<GameHelp onclose={() => press(() => togglePanel('help'))} />
+		{:else if panel === 'ship'}
+			<ShipTuner
+				{shipClass}
+				onswap={swapShip}
+				onrelease={focusGame}
+				onburn={(on) => (showBurning = on)}
+			/>
+		{:else if panel === 'system' && system.objects.length}
+			<SystemEditor
+				{system}
+				object={target ?? system.objects[0]}
+				revision={edits}
+				onselect={(object) => (target = object)}
+				onedit={() => edits++}
+				onrelease={focusGame}
+			/>
+		{/if}
+		{#if mapOpen}
+			<div role="presentation" onkeydown={onMapKey}>
+				<SystemMap
+					current={system}
+					{course}
+					{explored}
+					oncourse={(system) => (course = system)}
+					onjump={startJump}
+					onclose={toggleMap}
+				/>
+			</div>
+		{/if}
+		<div aria-live="polite">
+			{#key edits}{#if port}
+					<div
+						class={[
+							'orb-card absolute inset-x-4 bottom-4 mx-auto flex max-h-[calc(100%-2rem)] max-w-md flex-col',
+							panel && 'sm:left-100'
+						]}
+					>
+						<h2>{port.name}{shipyardOpen ? ' shipyard' : ''}</h2>
+						{#if shipyardOpen}
+							<Shipyard
+								current={shipClass}
+								preview={drawPreview}
+								onswap={(id) => press(() => swapShip(id))}
+							/>
+						{:else}
+							<p class="text-orb-muted">{port.description}</p>
+						{/if}
+						<div class="mt-3 flex flex-wrap gap-2">
+							<button class="btn-primary" onclick={() => press(land)}>
+								{port.kind === 'station' ? 'Undock' : 'Take off'} (L)
+							</button>
+							{#if port.shipyard}
+								<button
+									class="btn-secondary"
+									onclick={() => press(() => (shipyardOpen = !shipyardOpen))}
+								>
+									{shipyardOpen ? 'Back' : 'Shipyard'}
+								</button>
+							{/if}
+						</div>
+					</div>
+				{/if}{/key}
+		</div>
+	</div>
 
-	<div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+	<div
+		bind:clientHeight={barHeight}
+		class="pointer-events-none relative flex flex-wrap items-center justify-between gap-2 bg-linear-to-t from-black/80 to-transparent px-3 pt-4 pb-2 text-sm *:pointer-events-auto"
+	>
 		<span class="text-orb-subtle">
 			{#if status === 'open'}
-				{players.length} {players.length === 1 ? 'pilot' : 'pilots'} in the system
+				{#if inHyperspace}
+					In hyperspace
+				{:else}
+					{pilots} {pilots === 1 ? 'pilot' : 'pilots'} in the {system.name} system
+				{/if}
 			{:else if status === 'connecting'}
 				Connecting…
 			{:else}
@@ -292,5 +862,38 @@
 			<button class="btn-secondary" {@attach hold('thrust')}>Thrust</button>
 			<button class="btn-secondary" {@attach hold('right')}>▶</button>
 		</div>
+		<div class="flex gap-2 sm:hidden">
+			<button class="btn-secondary" onclick={() => press(selectNext)}>Target</button>
+			<button class="btn-secondary" onclick={() => press(land)}>Land</button>
+			<button class="btn-secondary" onclick={startJump}>Jump</button>
+		</div>
+		<div class="flex flex-wrap gap-2">
+			<button
+				class="btn-secondary"
+				aria-expanded={panel === 'help'}
+				onclick={() => press(() => togglePanel('help'))}>Help</button
+			>
+			<button class="btn-secondary" aria-expanded={mapOpen} onclick={toggleMap}>Map</button>
+			{#if dev}
+				<button
+					class="btn-secondary"
+					aria-expanded={panel === 'system'}
+					onclick={() => press(() => togglePanel('system'))}>Edit objects</button
+				>
+				<button
+					class="btn-secondary"
+					aria-expanded={panel === 'ship'}
+					onclick={() => press(() => togglePanel('ship'))}>Tune ship</button
+				>
+			{/if}
+			<button class="btn-secondary" onclick={toggleFull}>
+				{full ? 'Exit full screen' : 'Full screen'}
+			</button>
+		</div>
+		<p
+			class="m-0 w-full text-center text-xs text-orb-subtle xl:absolute xl:inset-x-0 xl:bottom-5 xl:pointer-events-none"
+		>
+			Orbital Velocity v{VERSION}
+		</p>
 	</div>
 </div>

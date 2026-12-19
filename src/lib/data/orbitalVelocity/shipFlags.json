@@ -1,0 +1,22 @@
+{
+	"shuttle": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"scout": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"courier": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"fighter": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": true
+	},
+	"light-freighter": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	}
+}

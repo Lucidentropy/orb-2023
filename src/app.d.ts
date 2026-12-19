@@ -13,6 +13,8 @@ declare global {
 		}
 		interface PageData {
 			localAdmin?: boolean;
+			/** The page takes up the whole window under the header, with no footer. */
+			fillPage?: boolean;
 			nav?: import('$lib/types/nav').NavItem[];
 			user?: import('$lib/types/auth').PublicUser | null;
 			devMail?: import('$lib/types/auth').DevMail[];

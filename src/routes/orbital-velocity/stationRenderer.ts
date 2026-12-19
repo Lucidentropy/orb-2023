@@ -1,0 +1,331 @@
+import { afterPaint } from '$lib/client/afterPaint';
+import { STATIONS } from '$lib/data/orbitalVelocity/stations';
+import type { StarSystem, Station } from '$lib/types/orbitalVelocity';
+import { compileInBackground } from './compileProgram';
+import { DAMAGE_GLSL, scarOffset } from './damage';
+import { uploadModel, type ModelMesh } from './modelMesh';
+import { buildStationMesh, meshReach, PAINTS, STATION_LAYOUT } from './stationMesh';
+import { nextFrame, type Pause } from './pause';
+import { axisBasis, SUN_GLSL } from './view';
+
+const SUPERSAMPLE = 2;
+const FADE_MS = 800;
+
+const VERTEX = `#version 300 es
+layout(location = 0) in vec3 aPosition;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec3 aColor;
+layout(location = 3) in vec4 aLook;
+layout(location = 4) in vec4 aPanel;
+uniform mat3 uBasis;
+uniform float uTurn;
+uniform float uReach;
+out vec3 vPlace;
+out vec3 vNormal;
+out vec3 vColor;
+out vec4 vLook;
+out vec2 vCell;
+flat out vec2 vHalf;
+
+vec3 turn(vec3 p) {
+	float c = cos(uTurn);
+	float s = sin(uTurn);
+	return vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x);
+}
+
+void main() {
+	vec3 p = uBasis * turn(aPosition);
+	vPlace = aPosition;
+	vNormal = uBasis * turn(aNormal);
+	vColor = aColor;
+	vLook = aLook;
+	vCell = aPanel.xy;
+	vHalf = aPanel.zw;
+	gl_Position = vec4(p.xy, -p.z, uReach);
+}`;
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+in vec3 vPlace;
+in vec3 vNormal;
+in vec3 vColor;
+in vec4 vLook;
+in vec2 vCell;
+flat in vec2 vHalf;
+uniform vec3 uPaint[5];
+uniform vec3 uWindows;
+uniform float uBlink;
+uniform float uPower;
+uniform float uLitWindows;
+uniform float uDamage;
+uniform vec3 uScar;
+uniform float uSeconds;
+out vec4 color;
+
+${SUN_GLSL}
+
+${DAMAGE_GLSL}
+
+/** soft is how much the value changes in a pixel, measured before it wraps. */
+float band(float value, float middle, float halfWidth, float soft) {
+	return 1.0 - smoothstep(halfWidth - soft, halfWidth + soft, abs(value - middle));
+}
+
+/** Lit windows, darker seams between panels, and how light each panel is. */
+vec3 details(float share) {
+	vec2 soft = min(fwidth(vCell), 0.5);
+	vec2 cell = floor(vCell + 0.5);
+	vec2 off = vCell - cell;
+	vec2 panel = vCell / vec2(4.0, 3.0);
+	// Windows fade to an even glow before they get too small to tell apart.
+	float clear = 1.0 - smoothstep(0.3, 0.5, max(soft.x, soft.y));
+	float window = band(off.x, 0.0, 0.27, soft.x) * band(off.y, 0.0, 0.2, soft.y);
+	window = mix(0.2, window * step(hash(cell + 40.0), share), clear) * step(0.001, share);
+	if (abs(cell.x) + 0.4 > vHalf.x || abs(cell.y) + 0.4 > vHalf.y) window = 0.0;
+	float seam = band(abs(fract(panel.x) - 0.5), 0.5, 0.02, soft.x * 0.25);
+	if (vHalf.y > 2.0) seam = max(seam, band(abs(fract(panel.y) - 0.5), 0.5, 0.025, soft.y * 0.33));
+	return vec3(window, seam, 0.88 + 0.24 * hash(floor(panel) + 7.0));
+}
+
+void main() {
+	vec3 normal = normalize(vNormal);
+	int paint = int(vLook.x + 0.5);
+	vec3 base = paint > 0 ? uPaint[paint - 1] : vColor;
+	bool lamp = vLook.y > 0.5;
+	float share = vLook.w * uLitWindows * (1.0 - 0.6 * uDamage);
+	vec3 detail = vLook.w > -0.5 ? details(share) : vec3(0.0, 0.0, 1.0);
+	float power = uPower;
+	float ember = 0.0;
+	float inside = 0.0;
+	float burnt = 0.0;
+	if (uDamage > 0.0) {
+		bool solid = vLook.z < -0.5;
+		float left = strength(vPlace + uScar) - mix(0.2, 0.49, uDamage);
+		if (left < 0.0 && !solid) discard;
+		burnt = 1.0 - smoothstep(0.0, 0.05 + 0.12 * uDamage, left);
+		power *= 1.0 - smoothstep(0.35, 0.6, burnt);
+		if (!solid) {
+			// The far side, seen through a hole.
+			inside = smoothstep(0.05, 0.2, -normal.z);
+			float flicker = 0.55 + 0.45 * noise(vec3(vPlace.xy * 9.0, uSeconds * 1.5));
+			ember = (1.0 - smoothstep(0.0, 0.014, left)) * flicker * uPower;
+		}
+	}
+	vec3 glowing = base;
+	if (lamp) base *= 0.15;
+	base *= detail.z * (1.0 - 0.45 * detail.y);
+	base = mix(base, vec3(0.03), detail.x * 0.8);
+	base = mix(base, vec3(0.012, 0.011, 0.01), burnt * 0.88);
+	float sun = max(dot(normal, SUN), 0.0) * (1.0 - inside);
+	float shine = pow(max(dot(normal, normalize(SUN + vec3(0, 0, 1))), 0.0), 24.0) * (1.0 - burnt);
+	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * sun + vec3(0.16, 0.2, 0.29) * (0.6 + 0.4 * normal.z));
+	lit *= 1.0 - 0.6 * inside;
+	lit += shine * mix(0.06, 0.8, max(vLook.z, 0.0)) + uWindows * detail.x * power * (1.0 - inside);
+	float glow = vLook.y > 1.5 ? uBlink : 1.0;
+	if (lamp) lit = mix(lit, glowing * mix(0.15, 1.4, glow), power);
+	lit += vec3(1.0, 0.3, 0.06) * ember;
+	color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0);
+}`;
+
+const UNIFORMS = [
+	'uBasis',
+	'uTurn',
+	'uReach',
+	'uPaint',
+	'uWindows',
+	'uBlink',
+	'uPower',
+	'uLitWindows',
+	'uDamage',
+	'uScar',
+	'uSeconds'
+];
+
+/** Stations with the same key share their mesh. */
+const meshKey = ({ stationClass, counts }: Station) => stationClass + JSON.stringify(counts);
+
+interface StationMeshes {
+	fixed: ModelMesh;
+	spinning: ModelMesh;
+	/** Half the drawn square, as a share of the station's radius. */
+	reach: number;
+}
+
+/** Draws space stations in 3D, with some parts turning and the rest fixed. */
+export class StationRenderer {
+	private canvas = document.createElement('canvas');
+	private gl: WebGL2RenderingContext | null = null;
+	private uniforms: Record<string, WebGLUniformLocation | null> = {};
+	/** By `meshKey`. */
+	private meshes = new Map<string, StationMeshes>();
+	/** The mesh each station was last drawn with, by its ID. */
+	private shown = new Map<string, string>();
+	private rebuilding = false;
+	private readyAt: number | null = null;
+	private flat = false;
+	private disposed = false;
+	private pause: Pause = afterPaint;
+
+	private stations: Station[];
+
+	constructor({ objects }: StarSystem) {
+		this.stations = objects.filter((object) => object.kind === 'station');
+	}
+
+	/** How many models there are to make, as stations with the same parts share theirs. */
+	get count(): number {
+		return new Set(this.stations.map(meshKey)).size;
+	}
+
+	get made(): number {
+		return this.meshes.size;
+	}
+
+	/** Without WebGL 2 the stations are plain circles. */
+	async start(pause: Pause): Promise<void> {
+		this.pause = pause;
+		if (!this.stations.length) return;
+		await this.pause();
+		if (this.disposed) return;
+		const gl = this.canvas.getContext('webgl2', { antialias: true });
+		if (!gl) {
+			this.flat = true;
+			return;
+		}
+		this.gl = gl;
+		try {
+			const program = await compileInBackground(gl, VERTEX, FRAGMENT);
+			if (this.disposed) return;
+			gl.useProgram(program);
+			for (const name of UNIFORMS) this.uniforms[name] = gl.getUniformLocation(program, name);
+		} catch (err) {
+			this.flat = true;
+			throw err;
+		}
+		for (const station of this.stations) {
+			if (this.meshes.has(meshKey(station))) continue;
+			await this.pause();
+			if (this.disposed) return;
+			await this.build(station);
+			if (this.disposed) return;
+		}
+		gl.enable(gl.DEPTH_TEST);
+		this.readyAt = performance.now();
+	}
+
+	private async build(station: Station): Promise<void> {
+		const key = meshKey(station);
+		const { detail, parts } = STATIONS[station.stationClass].model;
+		const model = { detail, parts: parts(station.counts) };
+		const fixed = await buildStationMesh(model, false, this.pause);
+		const spinning = await buildStationMesh(model, true, this.pause);
+		if (this.disposed) return;
+		this.meshes.set(key, {
+			fixed: uploadModel(this.gl!, fixed, STATION_LAYOUT),
+			spinning: uploadModel(this.gl!, spinning, STATION_LAYOUT),
+			reach: Math.max(meshReach(fixed), meshReach(spinning)) + 0.03
+		});
+	}
+
+	/** The station's mesh, or after an edit, its last one until the new one is built. */
+	private meshesFor(station: Station): StationMeshes | undefined {
+		const key = meshKey(station);
+		const made = this.meshes.get(key);
+		if (made) {
+			this.shown.set(station.id, key);
+			return made;
+		}
+		if (!this.flat && !this.rebuilding) {
+			this.rebuilding = true;
+			this.pause = nextFrame;
+			void this.build(station)
+				.then(() => this.dropUnused())
+				.catch((err) => console.error('[orbital-velocity] station failed:', err))
+				.finally(() => (this.rebuilding = false));
+		}
+		return this.meshes.get(this.shown.get(station.id) ?? '');
+	}
+
+	private dropUnused(): void {
+		const used = new Set([...this.stations.map(meshKey), ...this.shown.values()]);
+		for (const [key, { fixed, spinning }] of this.meshes) {
+			if (used.has(key)) continue;
+			for (const { vertices, buffer } of [fixed, spinning]) {
+				this.gl!.deleteVertexArray(vertices);
+				this.gl!.deleteBuffer(buffer);
+			}
+			this.meshes.delete(key);
+		}
+	}
+
+	/** Draws the stations onto a 2D canvas `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
+	draw(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+		if (!this.flat && this.readyAt === null) return;
+		for (const station of this.stations) {
+			const meshes = this.meshesFor(station);
+			const size = station.radius * (meshes?.reach ?? 1);
+			const [cx, cy] = [w / 2 + station.x - x, h / 2 + station.y - y];
+			if (cx + size < 0 || cx - size > w || cy + size < 0 || cy - size > h) continue;
+			if (!meshes || this.flat || this.gl!.isContextLost()) {
+				ctx.strokeStyle = '#8b97a8';
+				ctx.lineWidth = station.radius * 0.17;
+				ctx.beginPath();
+				ctx.arc(cx, cy, station.radius * 0.9, 0, Math.PI * 2);
+				ctx.stroke();
+				ctx.lineWidth = 1;
+				continue;
+			}
+			const pixels = Math.ceil(size * 2 * (ctx.canvas.width / w) * SUPERSAMPLE);
+			this.render(station, meshes, pixels);
+			ctx.globalAlpha = Math.min(1, (performance.now() - this.readyAt!) / FADE_MS);
+			ctx.drawImage(this.canvas, 0, 0, pixels, pixels, cx - size, cy - size, size * 2, size * 2);
+			ctx.globalAlpha = 1;
+		}
+	}
+
+	/** Draws into the top left of the canvas, which only ever grows, as resizing it every time is slow. */
+	private render(
+		station: Station,
+		{ fixed, spinning, reach }: StationMeshes,
+		pixels: number
+	): void {
+		const { canvas, uniforms } = this;
+		const { colors, powered, litWindows, damage, seed } = station;
+		const gl = this.gl!;
+		if (canvas.height < pixels) canvas.width = canvas.height = pixels;
+		gl.viewport(0, canvas.height - pixels, pixels, pixels);
+		// A little more than is drawn, as scaling the copy blends in the pixels just outside it.
+		gl.enable(gl.SCISSOR_TEST);
+		gl.scissor(0, canvas.height - pixels - 2, pixels + 2, pixels + 2);
+		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+		// The wall clock, so everyone sees it at the same point.
+		const seconds = Date.now() / 1000;
+		gl.uniformMatrix3fv(uniforms.uBasis, false, axisBasis(station.axis));
+		gl.uniform1f(uniforms.uReach, reach);
+		gl.uniform3fv(
+			uniforms.uPaint,
+			PAINTS.flatMap((paint) => colors[paint])
+		);
+		gl.uniform3fv(uniforms.uWindows, colors.windows);
+		gl.uniform1f(uniforms.uPower, powered ? 1 : 0);
+		gl.uniform1f(uniforms.uLitWindows, litWindows);
+		gl.uniform1f(uniforms.uDamage, damage);
+		gl.uniform3fv(uniforms.uScar, scarOffset(seed));
+		gl.uniform1f(uniforms.uSeconds, seconds % 1000);
+		gl.uniform1f(uniforms.uBlink, seconds % 1.6 < 0.25 ? 1 : 0);
+		for (const [mesh, turn] of [
+			[fixed, 0],
+			[spinning, (station.spin * seconds) % (Math.PI * 2)]
+		] as const) {
+			gl.uniform1f(uniforms.uTurn, turn);
+			gl.bindVertexArray(mesh.vertices);
+			gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+		}
+	}
+
+	dispose(): void {
+		this.disposed = true;
+		void afterPaint().then(() => this.gl?.getExtension('WEBGL_lose_context')?.loseContext());
+	}
+}

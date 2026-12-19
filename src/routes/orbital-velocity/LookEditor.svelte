@@ -1,0 +1,165 @@
+<script module lang="ts">
+	import { PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
+
+	const startingRings = () => structuredClone(PLANET_LOOKS.ringedGiant.rings);
+</script>
+
+<script lang="ts">
+	import {
+		LOOK_CONTROLS,
+		startingLook,
+		SURFACE_TYPES,
+		surfaceControls,
+		type LookControls,
+		type SurfaceType
+	} from '$lib/data/orbitalVelocity/lookTuning';
+	import type { LinearColor, PlanetLook } from '$lib/types/orbitalVelocity';
+	import TuneColor from './TuneColor.svelte';
+	import TuneSlider from './TuneSlider.svelte';
+
+	interface Props {
+		look: PlanetLook;
+		/** The look in the file, which parts switched back on return to. */
+		saved: PlanetLook;
+		onchange: (look: PlanetLook) => void;
+		/** Called when a control is let go. */
+		onrelease: () => void;
+	}
+
+	let { look, saved, onchange, onrelease }: Props = $props();
+
+	const RING_WIDTH = 0.1;
+
+	let { surface, atmosphere, rings } = $derived(look);
+
+	function setSurface(changes: object) {
+		onchange({ ...look, surface: { ...surface, ...changes } });
+	}
+
+	function setAir(changes: object) {
+		if (atmosphere) onchange({ ...look, atmosphere: { ...atmosphere, ...changes } });
+	}
+
+	function setClouds(changes: object) {
+		if (atmosphere?.clouds) setAir({ clouds: { ...atmosphere.clouds, ...changes } });
+	}
+
+	/** Moving one edge pushes the other along, so the rings never turn inside out. */
+	function setRings(changes: Partial<NonNullable<PlanetLook['rings']>>) {
+		if (!rings) return;
+		const next = { ...rings, ...changes };
+		const round = (value: number) => Number(value.toFixed(2));
+		if (changes.inner !== undefined)
+			next.outer = Math.max(next.outer, round(next.inner + RING_WIDTH));
+		if (changes.outer !== undefined)
+			next.inner = Math.min(next.inner, round(next.outer - RING_WIDTH));
+		onchange({ ...look, rings: next });
+	}
+
+	const earthAir = () => startingLook('terran').atmosphere!;
+	const copy = <T,>(value: T): T => $state.snapshot(value) as T;
+
+	function toggleAir(on: boolean) {
+		onchange({ ...look, atmosphere: on ? copy(saved.atmosphere ?? earthAir()) : null });
+	}
+
+	function toggleClouds(on: boolean) {
+		setAir({ clouds: on ? copy(saved.atmosphere?.clouds ?? earthAir().clouds) : null });
+	}
+
+	function toggleRings(on: boolean) {
+		onchange({ ...look, rings: on ? copy(saved.rings ?? startingRings()) : null });
+	}
+</script>
+
+{#snippet numbers(
+	part: string,
+	controls: LookControls,
+	values: object,
+	set: (changes: object) => void
+)}
+	{#each Object.entries(controls.numbers) as [key, control] (key)}
+		<TuneSlider
+			id="look-{part}-{key}"
+			{control}
+			value={(values as Record<string, number>)[key]}
+			onchange={(value) => set({ [key]: value })}
+			{onrelease}
+		/>
+	{/each}
+{/snippet}
+
+{#snippet colors(
+	part: string,
+	controls: LookControls,
+	values: object,
+	set: (changes: object) => void
+)}
+	{#each Object.entries(controls.colors) as [key, label] (key)}
+		<TuneColor
+			id="look-{part}-{key}"
+			{label}
+			value={(values as Record<string, LinearColor>)[key]}
+			onchange={(color) => set({ [key]: color })}
+			{onrelease}
+		/>
+	{/each}
+{/snippet}
+
+{#snippet toggle(label: string, checked: boolean, set: (on: boolean) => void)}
+	<label class="check mt-2 border-t border-border-faint pt-3 text-white">
+		<input
+			type="checkbox"
+			class="check-input"
+			{checked}
+			onchange={(e) => set(e.currentTarget.checked)}
+		/>
+		{label}
+	</label>
+{/snippet}
+
+<label class="flex flex-col gap-1 text-orb-muted">
+	Type
+	<select
+		class="field-input px-2 py-1"
+		value={surface.type}
+		onchange={(e) => {
+			onchange(startingLook(e.currentTarget.value as SurfaceType));
+			onrelease();
+		}}
+	>
+		{#each SURFACE_TYPES as { type, name } (type)}
+			<option value={type}>{name}</option>
+		{/each}
+	</select>
+</label>
+
+{#key surface.type}
+	{@const controls = surfaceControls(surface.type)}
+	{@render colors('surface', controls, surface.colors, (changes) =>
+		setSurface({ colors: { ...surface.colors, ...changes } })
+	)}
+	{@render numbers('surface', controls, surface, setSurface)}
+{/key}
+
+{#if surface.type !== 'star'}
+	{@render toggle('Atmosphere', !!atmosphere, toggleAir)}
+	{#if atmosphere}
+		{@render colors('air', LOOK_CONTROLS.atmosphere, atmosphere, setAir)}
+		{@render numbers('air', LOOK_CONTROLS.atmosphere, atmosphere, setAir)}
+		{@render toggle('Clouds', !!atmosphere.clouds, toggleClouds)}
+		{#if atmosphere.clouds}
+			{@render colors('clouds', LOOK_CONTROLS.clouds, atmosphere.clouds, setClouds)}
+			{@render numbers('clouds', LOOK_CONTROLS.clouds, atmosphere.clouds, setClouds)}
+		{/if}
+	{/if}
+
+	{@render toggle('Rings', !!rings, toggleRings)}
+	{#if rings}
+		{@const ringColors = rings.colors}
+		{@render colors('rings', LOOK_CONTROLS.rings, ringColors, (changes) =>
+			setRings({ colors: { ...ringColors, ...changes } })
+		)}
+		{@render numbers('rings', LOOK_CONTROLS.rings, rings, setRings)}
+	{/if}
+{/if}

@@ -1,4 +1,8 @@
+/** Every kind of ship. Each has an entry in `SHIPS`. */
+export type ShipClassId = 'shuttle' | 'scout' | 'courier' | 'fighter' | 'light-freighter';
+
 export interface ShipState {
+	shipClass: ShipClassId;
 	x: number;
 	y: number;
 	vx: number;
@@ -6,13 +10,573 @@ export interface ShipState {
 	/** Radians, clockwise from up. */
 	angle: number;
 	thrust: boolean;
+	/** The ID of the object the ship is landed on or docked at. */
+	landed: string | null;
+	/** From starting to slow down for a jump until arriving, when it can go far past its top speed. */
+	jumping: boolean;
 }
 
-export type OrbitalVelocityClientMessage = { type: 'ship' } & ShipState;
+/** `system` is null in hyperspace, where nobody sees anyone. */
+export type OrbitalVelocityClientMessage = { type: 'ship'; system: string | null } & ShipState;
 
-/** `now` and each ship's `at` are server times in ms; `at` is when that update arrived. */
+/**
+ * Every ship in the player's own system. `now` and each ship's `at` are server times in ms; `at` is
+ * when that update arrived.
+ */
 export type OrbitalVelocityServerMessage = {
 	type: 'ships';
+	system: string;
 	now: number;
 	ships: (ShipState & { id: string; at: number })[];
 };
+
+export type AsteroidSize = 'large' | 'medium' | 'small';
+
+export type AsteroidMaterial = 'stone' | 'brown' | 'rust' | 'carbon' | 'ice';
+
+/** A system's asteroids. The same settings always give the same field. */
+export interface AsteroidField {
+	seed: number;
+	/** How many of each size to scatter over the system. */
+	counts: Record<AsteroidSize, number>;
+	/** Relative share of each material. Ones left out don't appear. */
+	materials: Partial<Record<AsteroidMaterial, number>>;
+}
+
+/** One size class of asteroid. Ranges are [min, max] and each asteroid or shape picks its own values from them. */
+export interface AsteroidClass {
+	/** Pixels. */
+	radius: [number, number];
+	/** Different shapes to generate. Asteroids of the class share them, each with its own size, spin and color. */
+	shapes: number;
+	/** Icosphere subdivisions. Each step has four times the triangles. */
+	detail: number;
+	/** Height of the large lumps, as a share of the radius. */
+	lumps: [number, number];
+	/** Number of flat faces sheared off the rock. */
+	cuts: [number, number];
+	craters: [number, number];
+	/** Shortest axis as a share of the longest. */
+	squash: [number, number];
+	/** Radians per second. */
+	spin: [number, number];
+}
+
+export interface Asteroid {
+	x: number;
+	y: number;
+	radius: number;
+	/** Index into the generated shapes. */
+	shape: number;
+	axis: [number, number, number];
+	spin: number;
+	phase: number;
+	color: [number, number, number];
+}
+
+/** Linear RGB. */
+export type LinearColor = [number, number, number];
+
+/** One solid piece of a ship. Coordinates are x right, y toward the nose, z up. */
+export interface ModelPart {
+	/** Middle of the piece. */
+	at: [number, number, number];
+	size: [number, number, number];
+	/** The accent tells your own ship from everyone else's. */
+	color: keyof ShipColors | 'accent';
+	/** Width and height of the front end as a share of the back, for wedges. */
+	front?: [number, number];
+	/** How far the front end sits below the back. */
+	drop?: number;
+	/** A cylinder along y rather than a box. */
+	round?: boolean;
+	/** Adds the same piece on the other side. */
+	mirror?: boolean;
+	/** Glows on its own, like a navigation light. */
+	light?: 'steady' | 'blink';
+	/** 0 is matte, 1 is glass. */
+	gloss?: number;
+}
+
+export interface ShipShape {
+	/** Drawn 2 units long, from -1 at the tail to 1 at the nose. */
+	parts: ModelPart[];
+	engines: { at: [number, number, number]; radius: number }[];
+}
+
+/** Something about a ship's shape that can be changed, such as its wingspan. */
+export interface ShipDetail {
+	label: string;
+	min: number;
+	max: number;
+	step: number;
+	start: number;
+}
+
+export interface ShipModel {
+	details: Record<string, ShipDetail>;
+	/** Called with a value for each of the details. */
+	build: (details: Record<string, number>) => ShipShape;
+}
+
+export interface ShipColors {
+	hull: LinearColor;
+	plating: LinearColor;
+	nozzles: LinearColor;
+	glass: LinearColor;
+	crates: LinearColor;
+	otherCrates: LinearColor;
+	leftLight: LinearColor;
+	rightLight: LinearColor;
+}
+
+export interface ShipLook {
+	/** Whether the navigation lights are on. */
+	powered: boolean;
+	/** Multiplies how shiny each part is. */
+	shine: number;
+	/** How clearly the seams between panels show, 0 to 1. */
+	panelLines: number;
+	/** Dirt and faded paint, 0 to 1. */
+	wear: number;
+	/** 0 is intact, 1 is full of holes. */
+	damage: number;
+	/** Where the wear and damage are. */
+	seed: number;
+	colors: ShipColors;
+	/** A value for each of its model's `details`. */
+	details: Record<string, number>;
+}
+
+/** What a ship can take and carry. */
+export interface ShipSpecs {
+	health: number;
+	/** Regained each second, like `shieldRecharge`. */
+	healthRepair: number;
+	shield: number;
+	shieldRecharge: number;
+	/** In tons, like `mass` and `upgradeSpace`. */
+	cargo: number;
+	/** In jumps. */
+	fuel: number;
+	mass: number;
+	upgradeSpace: number;
+	/** The most it can be fitted with. */
+	guns: number;
+	turrets: number;
+	/** In credits. */
+	price: number;
+}
+
+export interface ShipFlags {
+	canHaveHangarBay: boolean;
+	/** Small enough to be carried in another ship's hangar bay. */
+	fitsInHangarBay: boolean;
+}
+
+export interface ShipStats {
+	/** Pixels per second. */
+	maxSpeed: number;
+	/** Pixels per second, gained each second of thrust. */
+	acceleration: number;
+	/** Radians per second. */
+	turnRate: number;
+	/** How far it rolls in a full-speed turn, in radians. Only for looks. */
+	lean: number;
+	/** Nose to tail in pixels. */
+	length: number;
+}
+
+/** What comes out of a ship's engines. Widths are in engine radii and times in seconds. */
+export interface ShipExhaust {
+	color: LinearColor;
+	/** In model units, where the ship is 2 long. */
+	length: number;
+	/** How long the trail takes to fade. Longer bends it more in a turn, as it remembers further back. */
+	life: number;
+	/** Half the trail's width at the engine, and at the far end. */
+	width: number;
+	endWidth: number;
+	/** Higher fades sooner along the trail. */
+	falloff: number;
+	brightness: number;
+	/** How white the middle gets, 0 to 1. */
+	heat: number;
+	/** How much the strength varies from moment to moment, 0 to 1. */
+	flicker: number;
+	/** Strength of the light around the engines. */
+	glow: number;
+	/** How many sparks each engine gives off in a second. */
+	sparks: number;
+	sparkColor: LinearColor;
+	/** The longest a spark lasts. */
+	sparkLife: number;
+	sparkSize: number;
+	/** Radians to either side. */
+	sparkSpread: number;
+	sparkBrightness: number;
+}
+
+export interface ShipClass {
+	id: ShipClassId;
+	name: string;
+	/** Where it sits on the way up from the starting ship, which is 1. */
+	tier: number;
+	description: string;
+	stats: ShipStats;
+	exhaust: ShipExhaust;
+	look: ShipLook;
+	specs: ShipSpecs;
+	flags: ShipFlags;
+	model: ShipModel;
+}
+
+/** The parts of a ship that can be tuned in the game. */
+export type ShipTuning = Pick<ShipClass, 'stats' | 'exhaust' | 'look' | 'specs' | 'flags'>;
+
+/** What the space behind a system looks like. The same settings always give the same sky. */
+export interface SystemSky {
+	seed: number;
+	/** Null for black space with only stars. */
+	nebula: {
+		/** 0 is plain black space, 1 is the normal strength. */
+		brightness: number;
+		/** Higher makes the clouds larger. */
+		zoom: number;
+		/** 0 keeps every fine wisp, 1 leaves only smooth gradients. */
+		softness: number;
+		cloud: LinearColor;
+		accent: LinearColor;
+		/** Small hot spots. */
+		core: LinearColor;
+	} | null;
+	/** Multiplies the number of stars in every layer. 0 hides them. */
+	starDensity: number;
+}
+
+/** The solid layer of a planet. The same settings always give the same map. */
+interface SurfaceBase {
+	seed: number;
+	/** Higher makes smaller, more numerous features. */
+	scale: number;
+}
+
+/** Land and sea, from nearly dry to nearly all water. */
+export interface TerranSurface extends SurfaceBase {
+	type: 'terran';
+	/** Roughly the share covered by sea, 0 to 1. */
+	water: number;
+	/** 0 is no ice caps, 1 reaches far from the poles. */
+	iceCaps: number;
+	colors: Record<'deep' | 'shallow' | 'sand' | 'lush' | 'dry' | 'rock' | 'ice', LinearColor>;
+}
+
+/** Bands of swirling gas with storms. */
+export interface GasSurface extends SurfaceBase {
+	type: 'gas';
+	/** Higher makes more, thinner bands. */
+	bands: number;
+	/** 0 is smooth bands, 1 is heavily swirled. */
+	turbulence: number;
+	/** The first is the big one. */
+	storms: number;
+	/** How far the bands slide past each other, in radians. */
+	flow: number;
+	colors: Record<'primary' | 'secondary' | 'accent' | 'storm', LinearColor>;
+}
+
+/** Bare rock covered in impacts. */
+export interface CrateredSurface extends SurfaceBase {
+	type: 'cratered';
+	craters: number;
+	/** Radius of the biggest, as a share of the planet's. */
+	largest: number;
+	/** Extra young craters with bright rays. */
+	fresh: number;
+	roughness: number;
+	/** Highlands, the dark plains between them, and freshly thrown dust. */
+	colors: Record<'primary' | 'secondary' | 'dust', LinearColor>;
+}
+
+/** Sand seas with bare rock showing through. */
+export interface DuneSurface extends SurfaceBase {
+	type: 'dunes';
+	/** Higher makes more, closer dunes. */
+	dunes: number;
+	/** Roughly how much bare rock there is, 0 to 1. */
+	rock: number;
+	colors: Record<'primary' | 'secondary' | 'crest' | 'rock', LinearColor>;
+}
+
+/** Dark crust in plates, glowing where it has split. */
+export interface LavaSurface extends SurfaceBase {
+	type: 'lava';
+	plates: number;
+	/** Roughly how much of it is lava lakes, 0 to 1. */
+	molten: number;
+	colors: Record<'primary' | 'secondary' | 'glow', LinearColor>;
+}
+
+/** Smooth ice crossed by long cracks. */
+export interface IceSurface extends SurfaceBase {
+	type: 'ice';
+	cracks: number;
+	colors: Record<'primary' | 'secondary' | 'crack', LinearColor>;
+}
+
+/** Glowing plasma. It ignores the sunlight and the atmosphere settings. */
+export interface StarSurface extends SurfaceBase {
+	type: 'star';
+	/** How far its flames reach, as a share of the radius. */
+	corona: number;
+	colors: Record<'hot' | 'primary' | 'secondary', LinearColor>;
+}
+
+export type PlanetSurface =
+	| TerranSurface
+	| GasSurface
+	| CrateredSurface
+	| DuneSurface
+	| LavaSurface
+	| IceSurface
+	| StarSurface;
+
+/** Flat rings around the planet. Distances are in planet radii and angles in radians. */
+export interface PlanetRings {
+	seed: number;
+	inner: number;
+	outer: number;
+	/** Where the widest gap is, 0 at the inner edge and 1 at the outer. */
+	gap: number;
+	/** As a share of the rings' width. 0 is no gap. */
+	gapWidth: number;
+	/** Roughly how many broad bands the rings have, each made of finer ones. */
+	ringlets: number;
+	opacity: number;
+	/** Leans the rings toward the viewer, away from the planet's equator. */
+	tilt: number;
+	/** Turns them clockwise on screen. */
+	angle: number;
+	colors: Record<'primary' | 'secondary', LinearColor>;
+}
+
+/** Everything about how a planet looks. */
+export interface PlanetLook {
+	surface: PlanetSurface;
+	atmosphere: PlanetAtmosphere | null;
+	rings: PlanetRings | null;
+}
+
+/** The layer over the surface: haze around the edge, and clouds that turn on their own. */
+export interface PlanetAtmosphere {
+	color: LinearColor;
+	/** How far the glow reaches past the edge, as a share of the radius. */
+	thickness: number;
+	/** Strength of the haze, 0 to 1. */
+	haze: number;
+	clouds: {
+		seed: number;
+		/** 0 is nearly clear, 1 is overcast. */
+		cover: number;
+		color: LinearColor;
+		/** Radians per second on top of the planet's own spin. */
+		drift: number;
+	} | null;
+}
+
+/** What every object in a system has, whatever its kind. */
+interface SystemObjectBase {
+	/** Unique across all systems, so saved data can refer to it. Don't change it once it's in use. */
+	id: string;
+	name: string;
+	/** Shown to players who land there. */
+	description: string;
+	landable: boolean;
+	/** Players who land here can change ships. */
+	shipyard: boolean;
+	/** Pixels from the middle of the system, y down the screen. */
+	x: number;
+	y: number;
+	/** Pixels from its middle to its edge. */
+	radius: number;
+	/** Spin axis: x right, y up the screen, z toward the viewer. */
+	axis: [number, number, number];
+	/** Radians per second. */
+	spin: number;
+}
+
+/** The properties every kind of object shares, which can be edited in the game. */
+export type ObjectProps = Omit<SystemObjectBase, 'id'>;
+
+export interface Planet extends SystemObjectBase, PlanetLook {
+	kind: 'planet';
+}
+
+export type StationShape =
+	/** A profile swept around the y axis. */
+	| {
+			kind: 'lathe';
+			/** Distance from the axis and height, going up the outside so the surface faces out. */
+			profile: [number, number][];
+			/** Rounds the profile off too, for domes and tanks. */
+			smooth?: boolean;
+			/** This many flat sides instead of a circle. */
+			sides?: number;
+			/** Only part of the way around, as shares of a full turn. */
+			arc?: [number, number];
+	  }
+	/** A box, with `front` the width and depth of its top end as a share of the bottom. */
+	| { kind: 'block'; size: [number, number, number]; front?: [number, number] }
+	/** An open lattice girder along the y axis. */
+	| { kind: 'truss'; length: number; width: number; bays: number }
+	/** A whole asteroid, up to `size` from its middle. */
+	| { kind: 'rock'; seed: number; size: number };
+
+/** One piece of a station. Coordinates are x right, y along the station's axis, z toward the viewer. */
+export type StationPart = StationShape & {
+	/** A name takes the station's own color. */
+	color: LinearColor | StationPaint;
+	/** Glows on its own, like a navigation light. */
+	light?: 'steady' | 'blink';
+	/** 0 is matte, 1 is glass. */
+	gloss?: number;
+	/** Panel seams, with this share of the windows between them lit. 0 is only the panels. */
+	windows?: number;
+	at?: [number, number, number];
+	/** Radians turned around x, then y, then z, before it's moved into place. */
+	turn?: [number, number, number];
+	/** Adds the same piece on the other side. */
+	mirror?: boolean;
+	/** Repeats it this many times, evenly around the axis. */
+	around?: number;
+	/** Turns with the station's spin instead of staying still. */
+	spins?: boolean;
+};
+
+/** A station along the y axis. 1 is the station's radius, though thin pieces can reach further. */
+export interface StationModel {
+	colors: StationColors;
+	/** Windows per unit of length. Bigger stations need more to look their size. */
+	detail: number;
+	/** Parts that a station can have more or fewer of. */
+	counts: Record<string, StationCount>;
+	parts: (counts: Record<string, number>) => StationPart[];
+}
+
+export interface StationCount {
+	label: string;
+	min: number;
+	max: number;
+	/** How many there are unless a station says otherwise. */
+	start: number;
+}
+
+export type StationPaint = 'hull' | 'plating' | 'frame' | 'accent' | 'lights';
+
+export type StationColors = Record<StationPaint | 'windows', LinearColor>;
+
+/** Everything about how a station looks, apart from its model. */
+export interface StationLook {
+	/** Off leaves every window and light dark. */
+	powered: boolean;
+	/** Multiplies the share of windows that are lit. */
+	litWindows: number;
+	/** 0 is intact, 1 is a wreck full of holes. */
+	damage: number;
+	/** Where the damage is. */
+	seed: number;
+	colors: StationColors;
+	/** How many of each part in its model's `counts`. */
+	counts: Record<string, number>;
+}
+
+/** Every kind of station. Each has an entry in `STATIONS`. */
+export type StationClassId =
+	| 'ring'
+	| 'outpost'
+	| 'depot'
+	| 'market'
+	| 'shipyard'
+	| 'mine'
+	| 'habitat'
+	| 'fortress'
+	| 'observatory'
+	| 'spaceport'
+	| 'hulk';
+
+/** A kind of station, with the settings each one starts from. */
+export interface StationClass
+	extends Pick<
+		SystemObjectBase,
+		'description' | 'landable' | 'shipyard' | 'radius' | 'axis' | 'spin'
+	> {
+	model: StationModel;
+}
+
+/** A station placed in a system. The parts that spin turn around its axis, and the rest stays still. */
+export interface Station extends SystemObjectBase, StationLook {
+	kind: 'station';
+	stationClass: StationClassId;
+}
+
+export type SystemObject = Planet | Station;
+
+export interface StarSystem {
+	id: string;
+	name: string;
+	/** Where it is on the map, y down. Ships leave for another system in the direction it has here. */
+	map: { x: number; y: number };
+	/** IDs of the systems ships can jump to from here. */
+	links: string[];
+	/** Planets, stations and so on, usually 0 to 6, drawn in this order. Ships start near the first one. */
+	objects: SystemObject[];
+	sky: SystemSky;
+	/** Null for a system without any. */
+	asteroids: AsteroidField | null;
+}
+
+export interface StarLayer {
+	/** How far it moves for each pixel the ship does: near 0 is far away, 1 is level with the ship. */
+	depth: number;
+	count: number;
+	size: [number, number];
+	alpha: [number, number];
+	/** Share of stars that gather in clusters rather than anywhere. */
+	clustered: number;
+	/** Share of stars that are bright with a soft halo. */
+	glow: number;
+}
+
+/** What every effect has in common. */
+interface EffectStyle {
+	/** How much of what's behind it an effect hides: 0 is pure light, 1 is solid, as for smoke. */
+	opacity: number;
+	/** How much of the middle turns white, 0 to 1. */
+	heat: number;
+}
+
+/** A ribbon drawn through everywhere something came out, such as engine exhaust. */
+export interface TrailStyle extends EffectStyle {
+	/** Seconds until a point of it is gone. */
+	life: number;
+	/** Half its width when new and just before it's gone, as a share of the width it's drawn with. */
+	width: [number, number];
+	/** Higher fades sooner. 1 is even. */
+	falloff: number;
+	brightness: number;
+}
+
+/** Small glowing dots. Ranges are [min, max], and each particle picks its own. */
+export interface ParticleStyle extends EffectStyle {
+	/** Seconds. */
+	life: [number, number];
+	/** Pixels per second away from where it starts. */
+	speed: [number, number];
+	/** How far to either side of its heading a particle can leave, in radians. π is every direction. */
+	spread: number;
+	/** Radius in pixels, when new and when gone. */
+	size: [number, number];
+	/** Share of its speed lost each second, roughly. 0 keeps going. */
+	drag: number;
+	brightness: number;
+}

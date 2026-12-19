@@ -34,8 +34,18 @@ function gameHub(): Plugin {
 	};
 }
 
+/** Saving from the game's tuning panels writes these files, which would otherwise reload it mid-flight. */
+function quietGameTuning(): Plugin {
+	return {
+		name: 'clanorb-quiet-game-tuning',
+		apply: 'serve',
+		handleHotUpdate: ({ file }) => 
+			/\/orbitalVelocity\/(?:ship\w+|systems\/\w+)\.json$/.test(file) ? [] : undefined
+	};
+}
+
 export default defineConfig({
-	plugins: [tailwindcss(), sveltekit(), gameHub()],
+	plugins: [tailwindcss(), sveltekit(), gameHub(), quietGameTuning()],
 	// Found late otherwise: Vite re-bundles them on the first page load and reloads mid-hydration,
 	// which can leave two copies of Svelte in the browser (effect_orphan errors).
 	optimizeDeps: {

@@ -1,0 +1,159 @@
+<script module lang="ts">
+	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import type { ShipClassId, ShipTuning } from '$lib/types/orbitalVelocity';
+
+	function tuned(id: ShipClassId): ShipTuning {
+		const { stats, exhaust, look, specs, flags } = SHIPS[id];
+		return structuredClone({ stats, exhaust, look, specs, flags });
+	}
+
+	/** What's in the files, as `SHIPS` itself changes while tuning. */
+	const saved = $state(
+		Object.fromEntries(
+			(Object.keys(SHIPS) as ShipClassId[]).map((id) => [id, tuned(id)])
+		) as Record<ShipClassId, ShipTuning>
+	);
+</script>
+
+<script lang="ts">
+	import {
+		EXHAUST_COLORS,
+		EXHAUST_NUMBERS,
+		FLAGS,
+		SPEC_NUMBERS,
+		STAT_NUMBERS
+	} from '$lib/data/orbitalVelocity/shipTuning';
+	import type { NumberControl } from '$lib/data/orbitalVelocity/tuning';
+	import { randomShipLook } from './randomize';
+	import { saveTuning } from './saveTuning';
+	import ShipLookEditor from './ShipLookEditor.svelte';
+	import TuneColor from './TuneColor.svelte';
+	import TunePanel from './TunePanel.svelte';
+	import TuneSlider from './TuneSlider.svelte';
+	import TuneTabs from './TuneTabs.svelte';
+
+	interface Props {
+		shipClass: ShipClassId;
+		onswap: (id: ShipClassId) => void;
+		/** Called when a control is let go, so the keys fly the ship again. */
+		onrelease: () => void;
+		/** Called with whether the engines should look like they're on, to see them while tuning. */
+		onburn: (on: boolean) => void;
+	}
+
+	let { shipClass, onswap, onrelease, onburn }: Props = $props();
+
+	const keysOf = <T extends object>(record: T) => Object.keys(record) as (keyof T)[];
+
+	let tab = $state<keyof ShipTuning>('stats');
+	let burn = $state(true);
+	let current = $derived(tuned(shipClass));
+	let changed = $derived(JSON.stringify(current) !== JSON.stringify(saved[shipClass]));
+	/** Reset only changes the open tab. */
+	let resettable = $derived(JSON.stringify(current[tab]) !== JSON.stringify(saved[shipClass][tab]));
+
+	$effect(() => {
+		onburn(tab === 'exhaust' && burn);
+		return () => onburn(false);
+	});
+
+	/** Replaces the part rather than changing it in place, which is how the renderer notices. */
+	function set<Part extends keyof ShipTuning>(part: Part, changes: Partial<ShipTuning[Part]>) {
+		const ship: ShipTuning = SHIPS[shipClass];
+		ship[part] = { ...ship[part], ...changes };
+		current = tuned(shipClass);
+	}
+
+	async function save() {
+		const id = shipClass;
+		const sent = tuned(id);
+		await saveTuning('ships', { shipClass: id, ...sent });
+		saved[id] = sent;
+	}
+</script>
+
+{#snippet sliders<Part extends 'stats' | 'exhaust' | 'specs'>(
+	part: Part,
+	controls: Partial<Record<keyof ShipTuning[Part], NumberControl>>
+)}
+	{#each Object.entries(controls) as [key, control] (key)}
+		<TuneSlider
+			id="{part}-{key}"
+			control={control as NumberControl}
+			value={current[part][key as keyof ShipTuning[Part]] as number}
+			onchange={(value) => set(part, { [key]: value } as Partial<ShipTuning[Part]>)}
+			{onrelease}
+		/>
+	{/each}
+{/snippet}
+
+<TunePanel
+	noun="ship"
+	options={Object.values(SHIPS)}
+	selected={shipClass}
+	onselect={(id) => {
+		onswap(id as ShipClassId);
+		onrelease();
+	}}
+	{changed}
+	{resettable}
+	onsave={save}
+	onreset={() => set(tab, $state.snapshot(saved[shipClass][tab]) as ShipTuning[typeof tab])}
+	onrandomize={tab === 'look' ? () => set('look', randomShipLook(SHIPS[shipClass])) : undefined}
+>
+	<TuneTabs
+		tabs={[
+			['stats', 'Ship'],
+			['exhaust', 'Engines'],
+			['look', 'Visual'],
+			['specs', 'Stats'],
+			['flags', 'Flags']
+		]}
+		bind:tab
+	/>
+	{#if tab === 'stats'}
+		{@render sliders('stats', STAT_NUMBERS)}
+	{:else if tab === 'exhaust'}
+		<label class="check text-white">
+			<input type="checkbox" class="check-input" bind:checked={burn} onchange={onrelease} />
+			Keep the engines burning
+		</label>
+		{#each keysOf(EXHAUST_COLORS) as key (key)}
+			<TuneColor
+				id="exhaust-{key}"
+				label={EXHAUST_COLORS[key]}
+				value={current.exhaust[key]}
+				onchange={(color) => set('exhaust', { [key]: color })}
+				{onrelease}
+			/>
+		{/each}
+		{@render sliders('exhaust', EXHAUST_NUMBERS)}
+	{:else if tab === 'look'}
+		<ShipLookEditor
+			{shipClass}
+			look={current.look}
+			onchange={(changes) => set('look', changes)}
+			{onrelease}
+		/>
+	{:else}
+		<p class="m-0 text-orb-muted">Saved with the ship, but nothing in the game uses these yet.</p>
+		{#if tab === 'specs'}
+			{@render sliders('specs', SPEC_NUMBERS)}
+		{:else}
+			{#each keysOf(FLAGS) as key (key)}
+				<label class="check text-white">
+					<input
+						type="checkbox"
+						class="check-input"
+						checked={current.flags[key]}
+						onchange={(e) => {
+							set('flags', { [key]: e.currentTarget.checked });
+							onrelease();
+						}}
+					/>
+					{FLAGS[key]}
+				</label>
+			{/each}
+		{/if}
+	{/if}
+</TunePanel>

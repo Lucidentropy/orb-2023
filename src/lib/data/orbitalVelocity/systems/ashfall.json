@@ -1,0 +1,89 @@
+{
+	"ashfall": {
+		"name": "Ashfall",
+		"description": "A cooling lava world under an ash-brown sky.",
+		"landable": true,
+		"shipyard": false,
+		"x": 0,
+		"y": 0,
+		"radius": 230,
+		"spin": 0.016,
+		"axis": [-0.28, 0.9, 0.33],
+		"look": {
+			"surface": {
+				"type": "lava",
+				"seed": 186,
+				"scale": 1.45,
+				"plates": 32,
+				"molten": 1,
+				"colors": {
+					"primary": [0.0341, 0.0341, 0.0341],
+					"secondary": [0.0976, 0.0976, 0.0976],
+					"glow": [0.8627, 0.0195, 0.2689]
+				}
+			},
+			"atmosphere": {
+				"color": [0.8673, 0.1523, 0.7631],
+				"thickness": 0.07,
+				"haze": 0.38,
+				"clouds": {
+					"color": [0.0853, 0.0853, 0.0853],
+					"seed": 902,
+					"cover": 0.06,
+					"drift": 0.00524
+				}
+			},
+			"rings": null
+		}
+	},
+	"test-outpost": {
+		"name": "Outpost",
+		"x": -1160,
+		"y": 560
+	},
+	"test-depot": {
+		"name": "Fuel depot",
+		"x": -976,
+		"y": 560
+	},
+	"test-market": {
+		"name": "Trading hub",
+		"x": -749,
+		"y": 560
+	},
+	"test-shipyard": {
+		"name": "Shipyard",
+		"x": -484,
+		"y": 560
+	},
+	"test-mine": {
+		"name": "Mining colony",
+		"x": -226,
+		"y": 560
+	},
+	"test-habitat": {
+		"name": "Habitat",
+		"x": 42,
+		"y": 560
+	},
+	"test-fortress": {
+		"name": "Fortress",
+		"x": 317,
+		"y": 560
+	},
+	"test-observatory": {
+		"name": "Observatory",
+		"x": 542,
+		"y": 560
+	},
+	"test-spaceport": {
+		"name": "Spaceport",
+		"x": 807,
+		"y": 560
+	},
+	"test-hulk": {
+		"name": "Old freighter",
+		"x": 1107,
+		"y": 560
+	}
+}

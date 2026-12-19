@@ -1,0 +1,67 @@
+{
+	"shuttle": {
+		"health": 40,
+		"healthRepair": 0,
+		"shield": 30,
+		"shieldRecharge": 1,
+		"cargo": 10,
+		"fuel": 3,
+		"mass": 20,
+		"upgradeSpace": 5,
+		"guns": 1,
+		"turrets": 0,
+		"price": 10000
+	},
+	"scout": {
+		"health": 35,
+		"healthRepair": 0,
+		"shield": 50,
+		"shieldRecharge": 2,
+		"cargo": 5,
+		"fuel": 6,
+		"mass": 15,
+		"upgradeSpace": 8,
+		"guns": 2,
+		"turrets": 0,
+		"price": 35000
+	},
+	"courier": {
+		"health": 70,
+		"healthRepair": 0,
+		"shield": 70,
+		"shieldRecharge": 2,
+		"cargo": 40,
+		"fuel": 5,
+		"mass": 60,
+		"upgradeSpace": 15,
+		"guns": 2,
+		"turrets": 1,
+		"price": 60000
+	},
+	"fighter": {
+		"health": 80,
+		"healthRepair": 0,
+		"shield": 110,
+		"shieldRecharge": 4,
+		"cargo": 5,
+		"fuel": 3,
+		"mass": 30,
+		"upgradeSpace": 12,
+		"guns": 4,
+		"turrets": 0,
+		"price": 140000
+	},
+	"light-freighter": {
+		"health": 160,
+		"healthRepair": 0,
+		"shield": 90,
+		"shieldRecharge": 2,
+		"cargo": 150,
+		"fuel": 4,
+		"mass": 200,
+		"upgradeSpace": 30,
+		"guns": 1,
+		"turrets": 2,
+		"price": 180000
+	}
+}

@@ -1,0 +1,158 @@
+import type {
+	ObjectProps,
+	Station,
+	StationClass,
+	StationClassId,
+	StationLook
+} from '$lib/types/orbitalVelocity';
+import { STATION_MODELS } from './stationModels';
+
+export const STATIONS: Record<StationClassId, StationClass> = {
+	ring: {
+		description: 'A station with a turning ring, which gives the people living in it some gravity.',
+		landable: true,
+		shipyard: false,
+		radius: 52,
+		axis: [0.34, 0.72, 0.6],
+		spin: 0.22,
+		model: STATION_MODELS.ring
+	},
+	outpost: {
+		description: 'A few modules bolted to a girder, with a dish pointed at somewhere busier.',
+		landable: true,
+		shipyard: false,
+		radius: 42,
+		axis: [-0.45, 0.75, 0.48],
+		spin: 0,
+		model: STATION_MODELS.outpost
+	},
+	depot: {
+		description: 'Tanks of fuel around a pumping tower. No open flames, please.',
+		landable: true,
+		shipyard: false,
+		radius: 62,
+		axis: [0.3, 0.8, 0.5],
+		spin: 0,
+		model: STATION_MODELS.depot
+	},
+	market: {
+		description: 'A trading hub, with racks of containers waiting to go somewhere else.',
+		landable: true,
+		shipyard: false,
+		radius: 85,
+		axis: [-0.22, 0.72, 0.62],
+		spin: 0.03,
+		model: STATION_MODELS.market
+	},
+	shipyard: {
+		description: 'An open dock with a freighter half built inside it.',
+		landable: true,
+		shipyard: true,
+		radius: 100,
+		axis: [0.82, 0.36, 0.42],
+		spin: 0,
+		model: STATION_MODELS.shipyard
+	},
+	mine: {
+		description: 'An asteroid dug out from the inside, with people living in the empty part.',
+		landable: true,
+		shipyard: false,
+		radius: 78,
+		axis: [0.25, 0.8, 0.5],
+		spin: 0.04,
+		model: STATION_MODELS.mine
+	},
+	habitat: {
+		description:
+			'Towns and farmland on the inside of a turning cylinder, lit by three long mirrors.',
+		landable: true,
+		shipyard: false,
+		radius: 110,
+		axis: [-0.62, 0.62, 0.4],
+		spin: 0.12,
+		model: STATION_MODELS.habitat
+	},
+	fortress: {
+		description: 'Thick armor and a lot of guns. They would like to know why you are here.',
+		landable: true,
+		shipyard: false,
+		radius: 85,
+		axis: [0.2, 0.68, 0.7],
+		spin: 0.02,
+		model: STATION_MODELS.fortress
+	},
+	observatory: {
+		description: 'A science station with a very large dish, kept steady by the rings around it.',
+		landable: true,
+		shipyard: false,
+		radius: 60,
+		axis: [0.42, 0.66, 0.62],
+		spin: 0.35,
+		model: STATION_MODELS.observatory
+	},
+	spaceport: {
+		description: 'A whole city on a plate, with landing pads around the edge.',
+		landable: true,
+		shipyard: false,
+		radius: 125,
+		axis: [-0.12, 0.74, 0.66],
+		spin: 0.015,
+		model: STATION_MODELS.spaceport
+	},
+	hulk: {
+		description: 'A freighter that stopped flying years ago. Now it has a bar and cheap rooms.',
+		landable: true,
+		shipyard: false,
+		radius: 95,
+		axis: [0.8, 0.5, 0.34],
+		spin: 0,
+		model: STATION_MODELS.hulk
+	}
+};
+
+/** A station's own settings. Those left out come from its class. */
+export type StationPlace = Pick<ObjectProps, 'name' | 'x' | 'y'> &
+	Partial<ObjectProps> & { look?: SavedStationLook };
+
+/** Only what differs from the station's class. */
+export type SavedStationLook = Partial<Omit<StationLook, 'colors' | 'counts'>> & {
+	colors?: Partial<StationLook['colors']>;
+	counts?: Partial<StationLook['counts']>;
+};
+
+/** A fresh copy of the look a station has unless it's changed. */
+export function startingStationLook(stationClass: StationClassId): StationLook {
+	const { colors, counts } = STATIONS[stationClass].model;
+	return {
+		powered: true,
+		litWindows: 1,
+		damage: 0,
+		seed: 1,
+		colors: structuredClone(colors),
+		counts: Object.fromEntries(Object.entries(counts).map(([key, { start }]) => [key, start]))
+	};
+}
+
+/** Puts a station in a system. Anything left out, such as its size or spin, comes from its class. */
+export function placeStation(
+	stationClass: StationClassId,
+	{ look = {}, ...place }: { id: string } & StationPlace
+): Station {
+	const { description, landable, shipyard, radius, axis, spin } = STATIONS[stationClass];
+	const start = startingStationLook(stationClass);
+	return {
+		...start,
+		...look,
+		colors: { ...start.colors, ...look.colors },
+		counts: { ...start.counts, ...look.counts } as StationLook['counts'],
+		kind: 'station',
+		stationClass,
+		description,
+		landable,
+		shipyard,
+		radius,
+		axis,
+		spin,
+		...place
+	};
+}
