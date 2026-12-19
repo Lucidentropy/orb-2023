@@ -52,7 +52,8 @@ export type ParticleSystemMeta = {
 
 const KEYS = 8;
 
-export const PARTICLE_VS = (common: string) => `${common}
+export const PARTICLE_VS = (common: string, light: string) => `${common}
+${light}
 in vec2 aCorner;
 in vec4 aSeed;
 uniform mat4 uEmitter;
@@ -87,6 +88,10 @@ out vec4 vColor;
 out vec3 vCustom;
 out vec3 vCustom2;
 out vec3 vWorld;
+out vec3 vLocalLight;
+out vec3 vSunLight;
+uniform int uMaterial;
+uniform vec2 uWrap;
 float h(float cycle, float n) {
 	return fract(sin(dot(vec3(aSeed.x, cycle, n), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
@@ -204,6 +209,18 @@ void main() {
 	vColor = vec4(start.rgb * ramp(uColorKeys, uColorCount, k), start.a * curve(uAlphaKeys, uAlphaCount, k));
 	vCustom = ramp(uCustomKeys, uCustomCount, k);
 	vCustom2 = uCustom2Count > 0 ? ramp(uCustom2Keys, uCustom2Count, k) : vCustom;
+	vLocalLight = vSunLight = vec3(0.0);
+	if (uMaterial == 1) {
+		// Lit particles on a camera-facing card. Custom/LitParticles lights the card by
+		// mix(N·L, 1, 1 - _LightNormalFactor); the Lux shader uses wrapped diffuse and translucency.
+		vec3 n = normalize(uEye - vWorld);
+		vec3 front = localLights(n, vWorld);
+		vec3 back = localLights(-n, vWorld);
+		float facing = dot(n, uSunDir);
+		float sunFront = max(facing, 0.0), sunBack = max(-facing, 0.0);
+		vLocalLight = toLinear(uAmbientSky) + mix(front, 0.5 * (front + back), uWrap.x) + back * uWrap.y;
+		vSunLight = uSunColor * (mix(sunFront, 0.5 * (sunFront + sunBack), uWrap.x) + sunBack * uWrap.y);
+	}
 	gl_Position = uViewProj * vec4(vWorld, 1.0);
 }`;
 
@@ -214,6 +231,8 @@ in vec4 vColor;
 in vec3 vCustom;
 in vec3 vCustom2;
 in vec3 vWorld;
+in vec3 vLocalLight;
+in vec3 vSunLight;
 uniform float uLayer;
 uniform bool uMipmapped;
 uniform int uMaterial;
@@ -221,9 +240,9 @@ uniform vec4 uTint;
 uniform vec4 uChannels;
 uniform vec3 uFade;
 uniform float uSoftNear;
-uniform vec2 uWrap;
 uniform bool uUseFog;
 uniform highp sampler2D uSceneDepth;
+uniform int uDepthScale;
 uniform vec2 uClipPlanes;
 out vec4 outColor;
 float fogVisibility() {
@@ -236,12 +255,12 @@ void main() {
 	// Textures imported without mipmaps (the fire's flipbook) are always sampled at full size.
 	vec4 tex = uMipmapped ? texture(uTex, vec3(vUv, uLayer)) : textureLod(uTex, vec3(vUv, uLayer), 0.0);
 	float near = uClipPlanes.x, far = uClipPlanes.y;
-	float background = near * far / mix(far, near, texelFetch(uSceneDepth, ivec2(gl_FragCoord.xy), 0).r);
+	float background = near * far / mix(far, near, texelFetch(uSceneDepth, ivec2(gl_FragCoord.xy) * uDepthScale, 0).r);
 	float eye = 1.0 / gl_FragCoord.w;
 	// The game's soft particles: fully faded within _SoftNearFade of the geometry behind them.
 	float soft = uFade.x > 0.0 ? clamp((background - eye - uSoftNear) / uFade.x, 0.0, 1.0) : 1.0;
 	float camera = uFade.z > uFade.y ? clamp((eye - uFade.y) / (uFade.z - uFade.y), 0.0, 1.0) : 1.0;
-	float fade = soft * camera;
+	float fade = eye > background ? 0.0 : soft * camera;
 	if (uMaterial == 2) {
 		// Custom/Gradient Mapped Particle: the flipbook value scales the custom-data colour.
 		float g = tex[int(uChannels.x)];
@@ -263,13 +282,9 @@ void main() {
 	c.rgb *= tex.rgb;
 	c.a *= alpha * fade;
 	if (uMaterial == 1) {
-		// Lit particles on a camera-facing card. Custom/LitParticles lights the card by
-		// mix(N·L, 1, 1 - _LightNormalFactor); the Lux shader uses wrapped diffuse and translucency.
-		vec3 n = normalize(uEye - vWorld);
-		vec3 front = lights(n, vWorld);
-		vec3 back = lights(-n, vWorld);
-		vec3 lit = mix(front, 0.5 * (front + back), uWrap.x) + back * uWrap.y;
-		vec3 radiance = toLinear(c.rgb) * (toLinear(uAmbientSky) + lit);
+		if (c.a < 0.001) discard;
+		vec3 lit = vLocalLight + vSunLight * sunVisibility(vec3(0.0), vWorld);
+		vec3 radiance = toLinear(c.rgb) * lit;
 		outColor = finish(mix(fogColorAt(vWorld), radiance, fogVisibility()));
 		outColor.a = c.a;
 		return;
@@ -379,7 +394,6 @@ export function particleSettings(p: ParticleSystemMeta) {
 				? (f._SoftNearFade ?? 0.5)
 				: 0,
 		wrap: [f._WrappedDiffuse ?? 0, f._Translucency ?? 0],
-		flatLight: 0,
 		fog: material !== 2 && (f._FejdFog ?? 1) > 0,
 		emitter: p.matrix,
 		life: p.life,

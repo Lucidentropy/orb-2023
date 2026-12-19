@@ -121,7 +121,7 @@ Keep types, data and server logic out of components.
 The 3D scenes (Valheim backdrop, Tribes replay header, Orb armors) must never block navigation or the page transition.
 
 - Start every scene with `await afterPaint()` (`$lib/client/afterPaint.ts`) before creating a WebGL context, fetching assets or building anything. It waits for the page transition (`pageSettled` in `$lib/pageTransition.ts`), a paint and an idle moment. Add more `await afterPaint()` between heavy steps (texture uploads, shader compiles).
-- Never pass an `<img>` to `texSubImage3D` or `texImage*` once per tile or layer: the browser re-converts the whole image on every call (2s for 97 layers). Read the pixels once with `imagePixels` (`$lib/client/imagePixels.ts`) and upload from that buffer with `UNPACK_ROW_LENGTH`.
+- Never pass an `<img>` to `texSubImage3D` or `texImage*` once per tile or layer: the browser re-converts the whole image on every call (2s for 97 layers). Read the pixels once with `imagePixels` (`$lib/client/imagePixels.ts`) and upload from that buffer with `UNPACK_ROW_LENGTH` and `UNPACK_IMAGE_HEIGHT` set to the image's width and height. Without the height, WebGL rejects every layer below the first row of tiles and only logs a console warning.
 - Release the context on dispose after `afterPaint()`, not during the page switch.
 - Keep the canvas at `opacity-0` until the scene is ready, then fade it in (`transition-opacity`, with `motion-reduce:transition-none`).
 

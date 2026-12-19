@@ -602,6 +602,7 @@ export async function showOrbArmors(
 	gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(LAYER) + 1, gl.RGBA8, LAYER, LAYER, model.layers);
 	const pixels = imagePixels(skin);
 	gl.pixelStorei(gl.UNPACK_ROW_LENGTH, skin.width);
+	gl.pixelStorei(gl.UNPACK_IMAGE_HEIGHT, skin.height);
 	for (let i = 0; i < model.layers; i++) {
 		gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, (i % COLUMNS) * LAYER);
 		gl.pixelStorei(gl.UNPACK_SKIP_ROWS, Math.floor(i / COLUMNS) * LAYER);
@@ -620,6 +621,7 @@ export async function showOrbArmors(
 		);
 	}
 	gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+	gl.pixelStorei(gl.UNPACK_IMAGE_HEIGHT, 0);
 	gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
 	gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
 	gl.generateMipmap(gl.TEXTURE_2D_ARRAY);

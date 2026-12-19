@@ -83,7 +83,7 @@ The start-scene bundle `10ba9da1` contains the original settings below. These ar
 
 Use the referenced materials, textures, and profile alongside an in-game frame from this build when validating a port.
 
-Draw order: sky (blended, no depth write), opaque, fog sheets (blended), then particles. The frame is drawn to an MSAA framebuffer, then bloom, sun shafts and a colour grade.
+Draw order: shadow map, depth only, sky and clouds, opaque, then mist (fog sheets and particles) in a half-size buffer, specks (dust and sparks), then bloom, sun shafts and a colour grade. The scene is drawn to an MSAA framebuffer and the mist is blended over it once resolved. See [Performance](#performance).
 
 - **Lighting:** up to six lights. The spotlights use the inner and outer cone angles from the bundle with the renderer's existing smooth falloff. The fire light flickers. The directional light uses a filtered WebGL shadow map 240 m wide (2048²) centred on the fire, so the forest in view is in the trees' shade; at 96 m everything beyond the camp counted as sunlit and the forest looked washed out. It also uses with the scene light's serialized shadow strength and bias settings. Opaque meshes use the same wind deformation in the depth and color passes. The shadow map covers a single region. Unity's cascades and the spotlight and campfire shadow maps are still absent.
 - **Fog:** the opaque pass uses the scene's fog enable flag, mode, density, and colour. It evaluates Unity's built-in OpenGL fog formula with clip-space depth. The browser tone curve is applied to surface lighting before the fog blend so it preserves the authored fog color at full opacity. The separately drawn fog planes still use their existing material approximation.
@@ -109,6 +109,21 @@ Draw order: sky (blended, no depth write), opaque, fog sheets (blended), then pa
 - **Bloom prefilter:** Post-processing v1's soft-knee threshold with the profile's threshold 0.7 (converted to linear) and soft knee 0.7, added at intensity 0.3 before exposure. The blur is still the renderer's three Gaussian passes, not v1's pyramid with radius 5.
 - **Colour grading (`grading.ts`):** the `ingame` profile's settings in Post-processing v1's order: post-exposure (+1 EV, ×2), white balance in LMS space (temperature −8, tint 0), contrast 1.2 around ACEScc mid grey in LogC, saturation times the luminance-vs-saturation curve, ACES tonemapping (tonemapper 1), then the master and red curves. Curves are evaluated as Unity's AnimationCurve (Hermite with the exported tangents) and baked into 64-step tables. Assumptions: the saturation curve is indexed by LogC-encoded luminance (the v1 LUT is built over LogC colour; indexing by linear luminance turned the whole scene grey), the curves run after tonemapping, and ACES is a fitted approximation of the full reference transforms.
 
+## Performance
+
+The scene is heavy on fill rate: dense alpha-tested foliage plus about 250 large mist cards stacked near the camera. These keep it affordable, and all but the quality steps leave the picture practically unchanged (mean difference about 0.1 of 255):
+
+- **Depth first:** `DEPTH_FS` does the alpha test and lays down depth, then the lit pass draws with `depthFunc(EQUAL)` and no `discard`, so each visible pixel is lit once. Both use `MODEL_VS` with `invariant gl_Position`. The alpha cutoff lives only in `DEPTH_FS`, which must bind the same sampler as the lit pass.
+- **Half-size mist:** fog sheets and every particle system except the specks (size under 0.1 m) draw into `mist`, without MSAA. Its alpha holds how much of the scene shows through (`blendFuncSeparate`), which keeps the result the same as blending straight onto the scene. `MIST_FS` scales it up by depth so it doesn't bleed over edges. With no depth buffer there, the shaders compare against `uSceneDepth` themselves.
+- **Mist lighting per vertex:** the lit cards are split 6×6, with point and spot lights worked out per vertex. Only the sun's shadow is looked up per pixel, once.
+- **Shadow filter:** the 3×3 filter takes four lookups, placed between texels to give the same weights as nine. Surfaces facing away from the sun skip it.
+- **Shadow map:** redrawn every 100 ms rather than every frame.
+- **Frame rate:** capped at 30 fps, since the camera never moves. Uncapped, a 144 Hz screen drew it 144 times a second.
+- **Quality steps:** `ValheimScene.svelte` caps the canvas at 1920×1080 pixels' worth and lowers resolution and MSAA (`QUALITY`) when frames keep arriving late. If the lowest step still can't reach 10 fps, the scene stops on a still frame. Touch devices start one step down.
+- **Phone address bar:** the backdrop is `100lvh` tall, so the bar sliding in and out doesn't rebuild the render targets while scrolling.
+
+GPU time per frame on an RTX 3080 Ti, before and after: 1.8 to 0.5 ms at 1440×810, 10.2 to 3.1 ms at 3840×2160.
+
 ## Historical humanoid exporter notes
 
 The game's figure at the fire is the player's own save character, spawned at runtime. `pose.py` samples a humanoid clip and converts muscles to bone rotations:
@@ -133,6 +148,8 @@ The scene holds more that isn't rebuilt yet:
 
 ## Mistakes to avoid
 
+- Set `UNPACK_IMAGE_HEIGHT` as well as `UNPACK_ROW_LENGTH` when uploading texture layers from the sheet. Without it, WebGL rejects every layer below the sheet's first row (`invalid unpack params combination`), leaving black rocks and no fire, grass or mist.
+- Don't light mist cards per pixel or draw them at full size.
 - Don't add anything the scene files don't contain. Check that an object is active in the hierarchy (every parent too) before drawing it: the Charred and their glows are in the scene but switched off.
 - Don't blur point-filtered textures with bilinear or mipmap-linear sampling.
 - Don't read material floats the material's shader doesn't declare.
