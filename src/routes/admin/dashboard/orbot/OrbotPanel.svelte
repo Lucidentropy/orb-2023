@@ -41,7 +41,9 @@
 		OrbotMember,
 		OrbotStatus
 	} from '$lib/types/orbot';
+	import type { LfgSummary } from '$lib/types/orbotLfg';
 	import { canManageAdmin } from '$lib/admin';
+	import LfgPanel from './LfgPanel.svelte';
 
 	let {
 		data,
@@ -62,6 +64,7 @@
 			emoji: OrbotEmojiUsage[];
 			words: string[];
 			greeting: OrbotGreeting | null;
+			lfg: LfgSummary | null;
 		};
 		form: { message?: string; done?: string } | null;
 	} = $props();
@@ -663,6 +666,8 @@
 					<p class="m-0 text-sm text-orb-muted">Couldn't load the greeting.</p>
 				{/if}
 			</section>
+		{:else if data.tab === 'lfg'}
+			<LfgPanel lfg={data.lfg} />
 		{:else if !guild}
 			<p class="m-0 text-sm text-orb-muted">
 				{running ? 'Waiting for the server data from Discord.' : 'Start Orbot to see the server.'}

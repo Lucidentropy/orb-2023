@@ -20,6 +20,7 @@ import {
 	switchGreeting,
 	testGreeting
 } from '$lib/server/orbot/greeting';
+import { lfgSummary, setLfgChannel } from '$lib/server/orbot/lfg';
 import { otherHolder } from '$lib/server/orbot/lease';
 import { setReactivate } from '$lib/server/orbot/reactivate';
 import { addRoomWord, removeRoomWord, roomWords, setRoomsHub } from '$lib/server/orbot/rooms';
@@ -53,6 +54,7 @@ export const load = async ({ url, depends }) => {
 			: null;
 	const words = tab === 'custom-vc' ? await roomWords().catch(() => []) : [];
 	const greetingSettings = tab === 'greeting' ? await greeting().catch(() => null) : null;
+	const lfg = tab === 'lfg' ? await lfgSummary(discord).catch(() => null) : null;
 	const emoji = tab === 'server' && guild ? await topReactions(30).catch(() => []) : [];
 	return {
 		tab,
@@ -60,6 +62,7 @@ export const load = async ({ url, depends }) => {
 		emoji,
 		words,
 		greeting: greetingSettings,
+		lfg,
 		status: orbotStatus(),
 		elsewhere: await otherHolder().catch(() => null),
 		guild,
@@ -174,6 +177,22 @@ export const actions = {
 			details: { link: link || null, role }
 		});
 		return { done: role ? `Reacting 👍 to that message now gives ${role}.` : 'Reactivate is off.' };
+	},
+
+	lfgChannel: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const id = String((await event.request.formData()).get('channel') ?? '');
+		const ctx = orbotContext();
+		if (!ctx) return fail(409, { message: "Orbot isn't online here." });
+		const refused = await setLfgChannel(id || null, ctx);
+		if (refused) return fail(400, { message: refused });
+		const name = id ? (ctx.guild.channels.cache.get(id)?.name ?? null) : null;
+		await audit(event, {
+			action: 'admin_orbot_lfg_channel',
+			target: null,
+			details: { channel: name, id: id || null }
+		});
+		return { done: name ? `LFG is on in #${name}.` : 'LFG is off.' };
 	},
 
 	greetingSwitch: async (event) => {

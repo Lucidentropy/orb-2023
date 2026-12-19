@@ -30,6 +30,14 @@ import {
 } from '$lib/server/orbot/activity';
 import type { OrbotContext } from '$lib/server/orbot/context';
 import { greetMember } from '$lib/server/orbot/greeting';
+import {
+	lfgChannelDeleted,
+	lfgInteraction,
+	lfgMemberLeft,
+	lfgMessageDeleted,
+	lfgVoiceUpdate,
+	syncLfg
+} from '$lib/server/orbot/lfg';
 import { reactivateReaction, syncReactivate } from '$lib/server/orbot/reactivate';
 import { roomDeleted, roomsVoiceUpdate, syncRooms } from '$lib/server/orbot/rooms';
 import type { OrbotLogEntry, OrbotState, OrbotStatus } from '$lib/types/orbot';
@@ -359,6 +367,7 @@ async function onReady(client: Client<true>, generation: number) {
 function syncFeatures(ctx: OrbotContext) {
 	void syncRooms(ctx);
 	void syncReactivate(ctx);
+	void syncLfg(ctx);
 }
 
 function wire(client: Client, generation: number) {
@@ -423,10 +432,12 @@ function wire(client: Client, generation: number) {
 			if (state.channelId)
 				activityVoice(state.id, state.channelId, state.guild, !!state.member?.user.bot);
 		void roomsVoiceUpdate(before, after, context(after.guild));
+		void lfgVoiceUpdate(before, context(after.guild));
 	});
 	client.on(Events.ChannelDelete, (channel) => {
-		if (live() && !channel.isDMBased() && isOrb(channel.guild))
-			void roomDeleted(channel.id, context(channel.guild));
+		if (!live() || channel.isDMBased() || !isOrb(channel.guild)) return;
+		void roomDeleted(channel.id, context(channel.guild));
+		void lfgChannelDeleted(channel.id, context(channel.guild));
 	});
 	// Voice channel fields discord.js doesn't expose: the call's start time and the channel's reaction GIF.
 	client.on(Events.Raw, (packet: { t?: string | null; d?: Record<string, unknown> }) => {
@@ -459,7 +470,10 @@ function wire(client: Client, generation: number) {
 		else if (packet.t === 'CHANNEL_CREATE' || packet.t === 'CHANNEL_UPDATE') readHangout(data);
 		else if (packet.t === 'CHANNEL_DELETE') hangouts.delete(String(data.id));
 		else if (packet.t === 'MESSAGE_CREATE') activityMessage(data);
-		else if (packet.t.startsWith('MESSAGE_REACTION_')) {
+		else if (packet.t === 'MESSAGE_DELETE') {
+			const guild = client.guilds.cache.get(orbotGuildId());
+			if (guild) void lfgMessageDeleted(String(data.channel_id), String(data.id), context(guild));
+		} else if (packet.t.startsWith('MESSAGE_REACTION_')) {
 			void reactionCounts(packet.t, data);
 			if (packet.t === 'MESSAGE_REACTION_ADD') {
 				activityReaction(data);
@@ -478,7 +492,13 @@ function wire(client: Client, generation: number) {
 		void greetMember(member, context(member.guild));
 	});
 	client.on(Events.GuildMemberRemove, (member) => {
-		if (live() && isOrb(member.guild)) log('info', `${member.user.username} left the server`);
+		if (!live() || !isOrb(member.guild)) return;
+		log('info', `${member.user.username} left the server`);
+		void lfgMemberLeft(member.id, context(member.guild));
+	});
+	client.on(Events.InteractionCreate, (interaction) => {
+		if (live() && interaction.guild && isOrb(interaction.guild))
+			void lfgInteraction(interaction, context(interaction.guild));
 	});
 }
 

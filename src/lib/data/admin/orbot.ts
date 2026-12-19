@@ -18,7 +18,8 @@ export const ORBOT_TABS = [
 	// Features Orbot adds to the server, rather than views of it.
 	{ id: 'custom-vc', label: 'Custom VC', plugin: true, needsServer: true },
 	{ id: 'reactivate', label: 'Reactivate', plugin: true, needsServer: true },
-	{ id: 'greeting', label: 'Greeting', plugin: true }
+	{ id: 'greeting', label: 'Greeting', plugin: true },
+	{ id: 'lfg', label: 'LFG', plugin: true }
 ] as const;
 
 /** The longest message Discord lets a bot send. */
