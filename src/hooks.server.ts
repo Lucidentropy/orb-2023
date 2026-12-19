@@ -15,6 +15,7 @@ import { runMigrations } from '$lib/server/migrate';
 import { purgeSessionsAndGuests } from '$lib/server/admin/jobsPanel';
 import { runJob } from '$lib/server/jobs';
 import { orbotAutostart, startOrbot, stopOrbot } from '$lib/server/orbot/client';
+import { tribesMapGuide } from '$lib/server/tribesMapGuide';
 import { attachGameHubOnListen, closeGameConnections } from '$lib/server/games/hub';
 import {
     SESSION_COOKIE,
@@ -47,6 +48,9 @@ export const handle: Handle = async ({ event, resolve }) => {
         const base = pathname.slice(0, -4).replace(/\/index$/, '') || '/';
         redirect(301, base + search);
     }
+
+    const mapGuide = await tribesMapGuide(event);
+    if (mapGuide) return mapGuide;
 
     event.locals.user = null;
     event.locals.session = null;

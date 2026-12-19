@@ -950,7 +950,7 @@ export const valhalla: TribesMap = {
 	cdTrack: 10,
 	skyHeight: Math.atan(600 / 800),
 	skyColor: [0.839206, 0.882342, 0.909794],
-	sun: { azimuth: (NaN * Math.PI) / 180, incidence: (NaN * Math.PI) / 180 },
+	sun: { azimuth: (-135 * Math.PI) / 180, incidence: (35.264 * Math.PI) / 180 },
 	snow: { intensity: 1, wind: [0.199992, 0.299992, -35] },
 	bases: [
 		[172.441, -655.929, 76.863, -2.9399],

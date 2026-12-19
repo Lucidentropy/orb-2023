@@ -75,6 +75,8 @@ The map entries in `maps.ts` are worked examples. Keep source files in `data/tri
 5. **Add the map** (the header picks a random map from `tribesMaps` on each page load when the URL names none) to `tribesMaps` in `maps.ts`. Preview it at `/tribes?map=<id>` or choose it in the expanded header's Map selector. The collapsed header downloads only the selected map's assets. A matching recording and its replay assets load when the header is expanded.
 6. **Check** every camera with the Next camera button, with sound and music turned off. Check the other maps still load too, since the shaders are shared.
 
+7. **Write the map's guide** with `node --experimental-strip-types scripts/tribes/export-guides.mjs <id>` (see Map guides).
+
 ### What the exporters already handle
 
 Check this list against a new map rather than assuming it's covered.
@@ -95,6 +97,19 @@ Check this list against a new map rather than assuming it's covered.
   - steam emitters and diagonal-door movement in Sulfurious;
   - interior light states other than state 0, and animated interior lights (check the `.dml` flags and the `lightParams` lines in the `.MIS`);
   - terrain layouts with multiple distinct blocks or square sizes other than eight metres.
+
+## Map guides
+
+`/tribes?map=<id>&ai` answers with a plain-text Markdown document instead of the page: the map's mission settings, every object, building sizes, texture names and colours, terrain grids, and links to the served files with their formats. It is meant for people rebuilding a map with the help of an AI, and nothing on the site links to it.
+
+```
+node --experimental-strip-types scripts/tribes/export-guides.mjs [map id ...]
+```
+
+- It writes `src/lib/data/tribes/guides/<id>.md` for the given maps, or all of them. Re-run it whenever a map's `maps.ts` entry, terrain, interiors or the shared shapes change.
+- It reads the original missions (read-only) as well as the served files, so it lists objects the header doesn't draw. It stops if the texture names from the sources don't match the served sheets.
+- The fixed text (file formats, the example script, what each datablock is) is in `guide-text.mjs`. The script warns about a datablock with no description there.
+- `src/lib/server/tribesMapGuide.ts` serves the documents, called from `hooks.server.ts`.
 
 ## Adding a recording
 
