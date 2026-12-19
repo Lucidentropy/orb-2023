@@ -90,9 +90,11 @@
 </script>
 
 {#snippet card(game: StoreGame)}
-    <a class="orb-card relative flex w-full flex-col gap-1.5 p-2.5! no-underline {game.steamHeader ? 'sm:max-w-[480px] sm:flex-[1_1_400px]' : 'sm:max-w-[320px] sm:flex-[1_1_310px]'}" href={game.url} target="_blank" rel="noopener noreferrer">
+    <a class="orb-card relative flex w-full flex-col gap-1.5 p-2.5! no-underline {game.steamHeader ? 'sm:max-w-[480px] sm:flex-[1_1_400px]' : 'sm:max-w-[320px] sm:flex-[1_1_310px]'} {newIds.has(game.id) ? 'border-success/50!' : ''}" href={game.url} target="_blank" rel="noopener noreferrer">
         {#if newIds.has(game.id)}
-            <span class="badge-solid-primary absolute top-4 left-4 z-10 bg-bg-deep! px-2.5! py-1! text-sm! shadow-lg" title="New since your last visit">New</span>
+            <span class="absolute -top-px -left-px z-10 size-16 overflow-hidden rounded-tl" title="New since your last visit">
+                <span class="absolute top-2.5 -left-7 w-24 -rotate-45 bg-success py-1 text-center text-xs font-bold uppercase tracking-wide text-bg-deep">New</span>
+            </span>
         {/if}
         {#if game.image && !brokenImages.has(game.id)}
             <img
@@ -154,7 +156,7 @@
     <div class="flex flex-wrap items-center gap-3">
         {#if newIds.size}
             <span class="flex items-center gap-2 text-sm">
-                <span class="badge-solid-primary">New</span> New since your last visit
+                <span class="badge-success">New</span> New since your last visit
             </span>
         {/if}
         <label class="check ml-auto flex w-fit">

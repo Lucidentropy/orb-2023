@@ -46,7 +46,8 @@ async function fetchFeed(feed: LootFeed, platforms: string[]): Promise<StoreGame
 					title: decodeEntities(title.trim()),
 					image: decodeEntities(get(/<img src="([^"]*)"/) ?? ''),
 					url: cleanUrl(decodeEntities(url)),
-					worth: price ? `€${price}` : null,
+					// The feed only lists euro prices; the dollar sign makes this a rough guide, not the US price.
+					worth: price ? `$${price}` : null,
 					endDate: feedDate(get(/valid to:<\/b> ([^<]*)/)),
 					dlc: get(/term="type:([A-Z]+)"/) === 'LOOT',
 					platforms: claimStore(url) ? ['PC', claimStore(url)!] : platforms,
