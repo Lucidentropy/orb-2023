@@ -2,13 +2,14 @@ import { afterPaint } from '$lib/client/afterPaint';
 import { STATIONS } from '$lib/data/orbitalVelocity/stations';
 import type { StarSystem, Station } from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
+import { cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { DAMAGE_GLSL, scarOffset } from './damage';
 import { uploadModel, type ModelMesh } from './modelMesh';
 import { buildStationMesh, meshReach, PAINTS, STATION_LAYOUT } from './stationMesh';
 import { nextFrame, type Pause } from './pause';
-import { axisBasis, SUN_GLSL } from './view';
+import { axisBasis, SUN_GLSL, supersample } from './view';
+import { finishGpu, watchGpu } from './gpuMeter';
 
-const SUPERSAMPLE = 2;
 const FADE_MS = 800;
 
 const VERTEX = `#version 300 es
@@ -193,6 +194,7 @@ export class StationRenderer {
 			return;
 		}
 		this.gl = gl;
+		watchGpu(gl, 'stations');
 		try {
 			const program = await compileInBackground(gl, VERTEX, FRAGMENT);
 			if (this.disposed) return;
@@ -265,7 +267,9 @@ export class StationRenderer {
 			const meshes = this.meshesFor(station);
 			const size = station.radius * (meshes?.reach ?? 1);
 			const [cx, cy] = [w / 2 + station.x - x, h / 2 + station.y - y];
-			if (cx + size < 0 || cx - size > w || cy + size < 0 || cy - size > h) continue;
+			const dpr = ctx.canvas.width / w;
+			const crop = cropToView(cx, cy, size, w, h, dpr * supersample(dpr));
+			if (!crop) continue;
 			if (!meshes || this.flat || this.gl!.isContextLost()) {
 				ctx.strokeStyle = '#8b97a8';
 				ctx.lineWidth = station.radius * 0.17;
@@ -275,29 +279,19 @@ export class StationRenderer {
 				ctx.lineWidth = 1;
 				continue;
 			}
-			const pixels = Math.ceil(size * 2 * (ctx.canvas.width / w) * SUPERSAMPLE);
-			this.render(station, meshes, pixels);
+			this.render(station, meshes, crop);
+			finishGpu(this.gl!);
 			ctx.globalAlpha = Math.min(1, (performance.now() - this.readyAt!) / FADE_MS);
-			ctx.drawImage(this.canvas, 0, 0, pixels, pixels, cx - size, cy - size, size * 2, size * 2);
+			drawCrop(ctx, this.canvas, crop, cx, cy, size);
 			ctx.globalAlpha = 1;
 		}
 	}
 
-	/** Draws into the top left of the canvas, which only ever grows, as resizing it every time is slow. */
-	private render(
-		station: Station,
-		{ fixed, spinning, reach }: StationMeshes,
-		pixels: number
-	): void {
-		const { canvas, uniforms } = this;
+	private render(station: Station, { fixed, spinning, reach }: StationMeshes, crop: Crop): void {
+		const { uniforms } = this;
 		const { colors, powered, litWindows, damage, seed } = station;
 		const gl = this.gl!;
-		if (canvas.height < pixels) canvas.width = canvas.height = pixels;
-		gl.viewport(0, canvas.height - pixels, pixels, pixels);
-		// A little more than is drawn, as scaling the copy blends in the pixels just outside it.
-		gl.enable(gl.SCISSOR_TEST);
-		gl.scissor(0, canvas.height - pixels - 2, pixels + 2, pixels + 2);
-		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		startCrop(gl, crop, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
 		// The wall clock, so everyone sees it at the same point.
 		const seconds = Date.now() / 1000;

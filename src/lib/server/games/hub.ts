@@ -199,6 +199,10 @@ function openRoom(game: GameDefinition, code: string, isPublic: boolean): Room |
 		},
 		send: (playerId, data) =>
 			sendText(room.seats.get(playerId)?.conn ?? null, gameMessage(data), true),
+		sendAll: (playerIds, data) => {
+			const text = gameMessage(data);
+			for (const id of playerIds) sendText(room.seats.get(id)?.conn ?? null, text, true);
+		},
 		broadcast: (data, exceptId) => {
 			const text = gameMessage(data);
 			for (const [id, seat] of room.seats) if (id !== exceptId) sendText(seat.conn, text, true);

@@ -35,55 +35,5 @@
 			},
 			"rings": null
 		}
-	},
-	"test-outpost": {
-		"name": "Outpost",
-		"x": -1160,
-		"y": 560
-	},
-	"test-depot": {
-		"name": "Fuel depot",
-		"x": -976,
-		"y": 560
-	},
-	"test-market": {
-		"name": "Trading hub",
-		"x": -749,
-		"y": 560
-	},
-	"test-shipyard": {
-		"name": "Shipyard",
-		"x": -484,
-		"y": 560
-	},
-	"test-mine": {
-		"name": "Mining colony",
-		"x": -226,
-		"y": 560
-	},
-	"test-habitat": {
-		"name": "Habitat",
-		"x": 42,
-		"y": 560
-	},
-	"test-fortress": {
-		"name": "Fortress",
-		"x": 317,
-		"y": 560
-	},
-	"test-observatory": {
-		"name": "Observatory",
-		"x": 542,
-		"y": 560
-	},
-	"test-spaceport": {
-		"name": "Spaceport",
-		"x": 807,
-		"y": 560
-	},
-	"test-hulk": {
-		"name": "Old freighter",
-		"x": 1107,
-		"y": 560
 	}
 }

@@ -10,8 +10,10 @@ import {
 	SURFACE_FRAGMENT
 } from './planetShaders';
 import { planetRecipe, seedOffset, type PlanetRecipe, type Uniforms } from './planetTypes';
+import { clipCrop, cropToView, drawCrop, startCrop, type Crop } from './crop';
 import type { Pause } from './pause';
 import { axisBasis } from './view';
+import { finishGpu, watchGpu } from './gpuMeter';
 
 /** Cube map sizes for planets up to this radius, and for bigger ones. */
 const SMALL_PLANET = 130;
@@ -40,6 +42,8 @@ interface Baked {
 	clouds: WebGLTexture | null;
 	readyAt: number;
 	remaking: boolean;
+	/** The edit that couldn't be made, so it isn't tried again every frame. */
+	failed?: string;
 }
 
 const mapSize = ({ radius }: Planet) => (radius > SMALL_PLANET ? LARGE_MAP : SMALL_MAP);
@@ -102,6 +106,7 @@ export class PlanetRenderer {
 			return;
 		}
 		this.gl = gl;
+		watchGpu(gl, 'planets');
 		try {
 			if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('No float render targets');
 			const recipes = this.planets.map(({ surface }) => planetRecipe(surface));
@@ -175,6 +180,8 @@ export class PlanetRenderer {
 			old.size === mapSize(planet) &&
 			old.cloudSeed === cloudSeed(planet);
 		if (same || old.remaking) return;
+		const edit = JSON.stringify([planet.surface, mapSize(planet), cloudSeed(planet)]);
+		if (old.failed === edit) return;
 		old.remaking = true;
 		try {
 			const next = await this.generate(planet, old);
@@ -184,7 +191,10 @@ export class PlanetRenderer {
 				if (![next.color, next.normal, next.clouds].includes(texture!))
 					this.gl!.deleteTexture(texture);
 		} catch (err) {
+			old.failed = edit;
 			console.error('[orbital-velocity] remaking a planet failed:', err);
+		} finally {
+			old.remaking = false;
 		}
 	}
 
@@ -283,7 +293,8 @@ export class PlanetRenderer {
 			const reach = reachOf(planet);
 			const size = planet.radius * reach;
 			const [cx, cy] = [w / 2 + planet.x - x, h / 2 + planet.y - y];
-			if (cx + size < 0 || cx - size > w || cy + size < 0 || cy - size > h) return;
+			const crop = cropToView(cx, cy, size, w, h, ctx.canvas.width / w);
+			if (!crop) return;
 			const baked = this.baked[i];
 			if (this.flat || this.gl?.isContextLost()) {
 				this.drawFlat(ctx, planet, cx, cy);
@@ -291,26 +302,19 @@ export class PlanetRenderer {
 			}
 			if (!baked) return;
 			void this.follow(i);
-			const pixels = Math.ceil(size * 2 * (ctx.canvas.width / w));
-			this.render(planet, baked, reach, pixels);
+			this.render(planet, baked, reach, crop);
+			finishGpu(this.gl!);
 			ctx.globalAlpha = Math.min(1, (performance.now() - baked.readyAt) / FADE_MS);
-			ctx.drawImage(this.canvas, 0, 0, pixels, pixels, cx - size, cy - size, size * 2, size * 2);
+			drawCrop(ctx, this.canvas, crop, cx, cy, size);
 			ctx.globalAlpha = 1;
 		});
 	}
 
-	/** Draws into the top left of the canvas, which only ever grows, as resizing it every time is slow. */
-	private render(planet: Planet, baked: Baked, reach: number, pixels: number): void {
-		const { canvas } = this;
+	private render(planet: Planet, baked: Baked, reach: number, crop: Crop): void {
 		const { atmosphere: air, rings } = planet;
 		const { surface } = baked;
 		const gl = this.gl!;
-		if (canvas.height < pixels) canvas.width = canvas.height = pixels;
-		gl.viewport(0, canvas.height - pixels, pixels, pixels);
-		gl.enable(gl.SCISSOR_TEST);
-		// A little more than is drawn, as scaling the copy blends in the pixels just outside it.
-		gl.scissor(0, canvas.height - pixels - 2, pixels + 2, pixels + 2);
-		gl.clear(gl.COLOR_BUFFER_BIT);
+		startCrop(gl, crop, gl.COLOR_BUFFER_BIT);
 		[baked.color, baked.normal, baked.clouds ?? baked.color].forEach((texture, unit) => {
 			gl.activeTexture(gl.TEXTURE0 + unit);
 			gl.bindTexture(gl.TEXTURE_CUBE_MAP, texture);
@@ -321,7 +325,11 @@ export class PlanetRenderer {
 		const seconds = Date.now() / 1000;
 		const turned = (speed: number) => (speed * seconds) % FULL_TURN;
 		const cycle = (length: number) => [(seconds / length) % 1, (seconds / length + 0.5) % 1];
-		const view = { uBasis: axisBasis(planet.axis), uReach: reach, uPixel: (2 * reach) / pixels };
+		const view = {
+			uBasis: axisBasis(planet.axis),
+			uReach: reach,
+			uPixel: (2 * reach) / crop.pixels
+		};
 
 		gl.disable(gl.BLEND);
 		if (surface.type === 'star') {
@@ -352,6 +360,7 @@ export class PlanetRenderer {
 			uRingSeed: rings?.seed ?? 0,
 			uRingOpacity: rings?.opacity ?? 0
 		};
+		clipCrop(gl, crop, 1 / reach);
 		this.use(this.surface, {
 			...view,
 			...sky,
@@ -368,6 +377,7 @@ export class PlanetRenderer {
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 		if (air) {
+			clipCrop(gl, crop, (1.02 + air.thickness) / reach);
 			this.use(this.atmosphere, {
 				...view,
 				...sky,
@@ -380,6 +390,7 @@ export class PlanetRenderer {
 			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		}
 		if (rings) {
+			clipCrop(gl, crop);
 			this.use(this.rings, {
 				...view,
 				...ring,

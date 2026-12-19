@@ -1,0 +1,338 @@
+{
+	"test-gas": {
+		"name": "Gas giant",
+		"description": "Bands of gas with storms rolling between them.",
+		"landable": false,
+		"shipyard": false,
+		"x": -1400,
+		"y": 540,
+		"radius": 100,
+		"spin": 0.05,
+		"axis": [0.12, 0.95, 0.2],
+		"look": {
+			"surface": {
+				"type": "gas",
+				"seed": 5,
+				"scale": 1,
+				"bands": 7,
+				"turbulence": 1,
+				"storms": 7,
+				"flow": 0.35,
+				"colors": {
+					"primary": [0.6, 0.42, 0.25],
+					"secondary": [0.27, 0.1, 0.045],
+					"accent": [0.8, 0.72, 0.58],
+					"storm": [0.38, 0.12, 0.055]
+				}
+			},
+			"atmosphere": {
+				"color": [0.75, 0.5, 0.3],
+				"thickness": 0.05,
+				"haze": 0.45,
+				"clouds": null
+			},
+			"rings": null
+		}
+	},
+	"test-ringed": {
+		"name": "Ringed giant",
+		"description": "A calm gas giant with wide, bright rings.",
+		"landable": false,
+		"shipyard": false,
+		"x": -870,
+		"y": 1142,
+		"radius": 600,
+		"spin": 0.045,
+		"axis": [0.38, 0.82, 0.42],
+		"look": {
+			"surface": {
+				"type": "gas",
+				"seed": 21,
+				"scale": 0.8,
+				"bands": 9,
+				"turbulence": 0.35,
+				"storms": 0,
+				"flow": 0.25,
+				"colors": {
+					"primary": [0.6, 0.46, 0.25],
+					"secondary": [0.42, 0.28, 0.13],
+					"accent": [0.74, 0.63, 0.42],
+					"storm": [0.7, 0.6, 0.4]
+				}
+			},
+			"atmosphere": {
+				"color": [0.85, 0.65, 0.35],
+				"thickness": 0.05,
+				"haze": 0.5,
+				"clouds": null
+			},
+			"rings": {
+				"seed": 3,
+				"inner": 1.28,
+				"outer": 2.25,
+				"gap": 0.7,
+				"gapWidth": 0.04,
+				"ringlets": 6,
+				"opacity": 0.95,
+				"tilt": 0,
+				"angle": 0,
+				"colors": {
+					"primary": [0.62, 0.52, 0.38],
+					"secondary": [0.3, 0.23, 0.16]
+				}
+			}
+		}
+	},
+	"test-star": {
+		"name": "Star",
+		"description": "A ball of burning plasma.",
+		"landable": false,
+		"shipyard": false,
+		"x": 1300,
+		"y": 1090,
+		"radius": 438,
+		"spin": 0.01,
+		"axis": [0.1, 0.97, 0.15],
+		"look": {
+			"surface": {
+				"type": "star",
+				"seed": 8,
+				"scale": 1.6,
+				"corona": 0.75,
+				"colors": {
+					"hot": [1, 0.8, 0.36],
+					"primary": [1, 0.27, 0.025],
+					"secondary": [0.3, 0.022, 0.002]
+				}
+			},
+			"atmosphere": null,
+			"rings": null
+		}
+	},
+	"test-water": {
+		"name": "Water world",
+		"description": "Ocean almost all the way round, with a few small islands.",
+		"landable": false,
+		"shipyard": false,
+		"x": -200,
+		"y": 540,
+		"radius": 100,
+		"spin": 0.02,
+		"axis": [-0.25, 0.9, 0.3],
+		"look": {
+			"surface": {
+				"type": "terran",
+				"seed": 31,
+				"scale": 2.4,
+				"water": 0.98,
+				"iceCaps": 0.12,
+				"colors": {
+					"deep": [0.003, 0.035, 0.13],
+					"shallow": [0.02, 0.27, 0.32],
+					"sand": [0.5, 0.42, 0.26],
+					"lush": [0.05, 0.15, 0.04],
+					"dry": [0.12, 0.17, 0.06],
+					"rock": [0.14, 0.13, 0.11],
+					"ice": [0.75, 0.84, 0.9]
+				}
+			},
+			"atmosphere": {
+				"color": [0.1, 0.5, 1],
+				"thickness": 0.12,
+				"haze": 0.9,
+				"clouds": {
+					"seed": 17,
+					"cover": 0.42,
+					"color": [0.92, 0.95, 0.97],
+					"drift": 0.01
+				}
+			},
+			"rings": null
+		}
+	},
+	"test-desert": {
+		"name": "Desert",
+		"description": "Sand seas and bare rock, with dust in the air.",
+		"landable": false,
+		"shipyard": false,
+		"x": 200,
+		"y": 540,
+		"radius": 100,
+		"spin": 0.016,
+		"axis": [0.3, 0.9, 0.25],
+		"look": {
+			"surface": {
+				"type": "dunes",
+				"seed": 14,
+				"scale": 1.5,
+				"dunes": 26,
+				"rock": 0.8,
+				"colors": {
+					"primary": [0.6, 0.33, 0.12],
+					"secondary": [0.4, 0.16, 0.055],
+					"crest": [0.8, 0.56, 0.28],
+					"rock": [0.2, 0.085, 0.045]
+				}
+			},
+			"atmosphere": {
+				"color": [0.85, 0.48, 0.2],
+				"thickness": 0.07,
+				"haze": 0.55,
+				"clouds": {
+					"seed": 9,
+					"cover": 0.12,
+					"color": [0.75, 0.52, 0.3],
+					"drift": 0.012
+				}
+			},
+			"rings": null
+		}
+	},
+	"test-rock": {
+		"name": "Cratered rock",
+		"description": "Dead rock with no air and a lot of craters.",
+		"landable": false,
+		"shipyard": false,
+		"x": 600,
+		"y": 540,
+		"radius": 100,
+		"spin": 0.012,
+		"axis": [-0.1, 0.97, 0.2],
+		"look": {
+			"surface": {
+				"type": "cratered",
+				"seed": 2,
+				"scale": 1.4,
+				"craters": 1100,
+				"largest": 0.34,
+				"fresh": 4,
+				"roughness": 1,
+				"colors": {
+					"primary": [0.27, 0.26, 0.245],
+					"secondary": [0.105, 0.105, 0.11],
+					"dust": [0.55, 0.54, 0.51]
+				}
+			},
+			"atmosphere": null,
+			"rings": null
+		}
+	},
+	"test-lava": {
+		"name": "Lava world",
+		"description": "Dark crust split by glowing cracks and lava lakes.",
+		"landable": false,
+		"shipyard": false,
+		"x": 1000,
+		"y": 540,
+		"radius": 100,
+		"spin": 0.014,
+		"axis": [0.2, 0.93, 0.3],
+		"look": {
+			"surface": {
+				"type": "lava",
+				"seed": 6,
+				"scale": 1.5,
+				"plates": 30,
+				"molten": 0.55,
+				"colors": {
+					"primary": [0.035, 0.028, 0.028],
+					"secondary": [0.12, 0.095, 0.085],
+					"glow": [1, 0.16, 0.012]
+				}
+			},
+			"atmosphere": {
+				"color": [0.9, 0.25, 0.08],
+				"thickness": 0.08,
+				"haze": 0.45,
+				"clouds": {
+					"seed": 23,
+					"cover": 0.16,
+					"color": [0.13, 0.11, 0.1],
+					"drift": 0.009
+				}
+			},
+			"rings": null
+		}
+	},
+	"test-ice": {
+		"name": "Ice world",
+		"description": "Smooth ice crossed by long cracks.",
+		"landable": false,
+		"shipyard": false,
+		"x": 1400,
+		"y": 540,
+		"radius": 100,
+		"spin": 0.014,
+		"axis": [-0.35, 0.87, 0.35],
+		"look": {
+			"surface": {
+				"type": "ice",
+				"seed": 19,
+				"scale": 1.5,
+				"cracks": 70,
+				"colors": {
+					"primary": [0.46, 0.57, 0.64],
+					"secondary": [0.16, 0.31, 0.43],
+					"crack": [0.26, 0.12, 0.07]
+				}
+			},
+			"atmosphere": {
+				"color": [0.45, 0.75, 1],
+				"thickness": 0.05,
+				"haze": 0.4,
+				"clouds": null
+			},
+			"rings": null
+		}
+	},
+	"test-outpost": {
+		"name": "Outpost",
+		"x": -1160,
+		"y": -560
+	},
+	"test-depot": {
+		"name": "Fuel depot",
+		"x": -976,
+		"y": -560
+	},
+	"test-market": {
+		"name": "Trading hub",
+		"x": -749,
+		"y": -560
+	},
+	"test-shipyard": {
+		"name": "Shipyard",
+		"x": -484,
+		"y": -560
+	},
+	"test-mine": {
+		"name": "Mining colony",
+		"x": -226,
+		"y": -560
+	},
+	"test-habitat": {
+		"name": "Habitat",
+		"x": 42,
+		"y": -560
+	},
+	"test-fortress": {
+		"name": "Fortress",
+		"x": 317,
+		"y": -560
+	},
+	"test-observatory": {
+		"name": "Observatory",
+		"x": 542,
+		"y": -560
+	},
+	"test-spaceport": {
+		"name": "Spaceport",
+		"x": 807,
+		"y": -560
+	},
+	"test-hulk": {
+		"name": "Old freighter",
+		"x": 1107,
+		"y": -560
+	}
+}

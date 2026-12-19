@@ -61,7 +61,7 @@
 </script>
 
 <div
-	class="absolute top-8 left-2 flex max-h-[calc(100%-2.5rem)] w-96 max-w-[calc(100%-1rem)] flex-col rounded border border-border-faint bg-black/80 p-3 text-sm scheme-dark"
+	class="absolute top-2 left-2 flex max-h-[calc(100%-1rem)] w-96 max-w-[calc(100%-1rem)] flex-col rounded border border-border-faint bg-black/80 p-3 text-sm scheme-dark"
 >
 	<div class="mb-3 flex gap-1">
 		<button

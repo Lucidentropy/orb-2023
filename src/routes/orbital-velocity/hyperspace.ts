@@ -4,6 +4,7 @@ import { toHex } from './colors';
 import { compileInBackground } from './compileProgram';
 import type { Jump } from './jump';
 import { QUAD_VERTEX } from './planetShaders';
+import { finishGpu, watchGpu } from './gpuMeter';
 
 /** The effect is soft, so it's drawn small and stretched. */
 const MAX_WIDTH = 1100;
@@ -58,7 +59,7 @@ void main() {
 	float r = length(p) + 0.0001;
 	vec2 around = p / r;
 	float reach = length(uShape) + 0.62;
-	float shown = uOuter >= 1.0 ? 1.0 : smoothstep(uOuter * reach + 0.02, uOuter * reach * 0.6, r);
+	float shown = uOuter >= 1.0 ? 1.0 : (1.0 - smoothstep(uOuter * reach * 0.6, uOuter * reach + 0.02, r));
 	if (uInner > 0.0) shown *= smoothstep(uInner * reach * 0.75, uInner * reach + 0.05, r);
 	if (shown <= 0.0) discard;
 
@@ -81,9 +82,9 @@ void main() {
 		float seed = hash(vec3(lane, float(i) * 7.0, 3.0));
 		float other = hash(vec3(lane, float(i) * 7.0, 9.0));
 		float run = fract(log(r) * 0.42 - uTime * (0.75 + seed * 0.8) + other * 9.0);
-		float trail = pow(run, 7.0) * smoothstep(1.0, 0.97, run);
+		float trail = pow(run, 7.0) * (1.0 - smoothstep(0.97, 1.0, run));
 		float middle = abs(fract(turn * lanes) - 0.5) * 2.0;
-		float thin = smoothstep(0.55, 0.0, middle) * step(0.45, seed);
+		float thin = (1.0 - smoothstep(0.0, 0.55, middle)) * step(0.45, seed);
 		light += mix(tint, vec3(0.85, 0.94, 1.0), 0.75) * trail * thin * (0.5 + other) * smoothstep(0.03, 0.4, r);
 	}
 
@@ -119,6 +120,7 @@ export class HyperspaceRenderer {
 		const gl = this.canvas.getContext('webgl2', { antialias: false, depth: false });
 		if (!gl) return;
 		this.gl = gl;
+		watchGpu(gl, 'hyperspace');
 		const program = await compileInBackground(gl, QUAD_VERTEX, FRAGMENT);
 		if (this.disposed) return;
 		gl.useProgram(program);
@@ -158,6 +160,7 @@ export class HyperspaceRenderer {
 		gl.uniform3fv(at.uTo, skyTint(jump.to));
 		gl.clear(gl.COLOR_BUFFER_BIT);
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+		finishGpu(gl);
 		ctx.drawImage(canvas, 0, 0, w, h);
 	}
 

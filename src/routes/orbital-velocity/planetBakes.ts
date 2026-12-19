@@ -225,12 +225,12 @@ void main() {
 		vec4 storm = pointAt(i);
 		vec3 away = (start - storm.xyz) * vec3(1.0, 1.7, 1.0) / storm.w;
 		float t = length(away) * (1.0 + streaks * 0.25);
-		float collar = smoothstep(1.35, 1.05, t) * smoothstep(0.7, 1.0, t);
+		float collar = (1.0 - smoothstep(1.05, 1.35, t)) * smoothstep(0.7, 1.0, t);
 		shown = mix(shown, uAccent * (1.0 + wisps), collar * 0.6);
 		float rolls = 0.5 + 0.5 * sin(t * 13.0 + atan(away.y, dot(away, vec3(storm.z, 0.0, -storm.x))) * 2.0);
 		vec3 eye = uStorm * (0.8 + 0.35 * rolls + wisps * 0.6);
-		shown = mix(shown, eye, smoothstep(1.02, 0.78, t));
-		calm = max(calm, smoothstep(2.4, 1.2, t));
+		shown = mix(shown, eye, (1.0 - smoothstep(0.78, 1.02, t)));
+		calm = max(calm, (1.0 - smoothstep(1.2, 2.4, t)));
 	}
 	color = stored(shown, calm);
 }`;
@@ -244,7 +244,7 @@ uniform float uRoughness;
 void main() {
 	vec3 d = faceDirection(vPoint);
 	vec3 p = d * uScale + uOffset;
-	float plains = smoothstep(0.53, 0.46, fbm(p * 0.9 + 20.0, 5));
+	float plains = (1.0 - smoothstep(0.46, 0.53, fbm(p * 0.9 + 20.0, 5)));
 	float hills = (fbm(p * 2.0, 7) - 0.5) * uRoughness * mix(0.09, 0.02, plains);
 	float wobble = (fbm(d * 9.0 + uOffset, 3) - 0.5) * 0.35;
 	float h = hills;
@@ -291,8 +291,8 @@ void main() {
 		vec3 side = normalize(cross(crater.xyz, vec3(0.31, 0.8, 0.5)));
 		vec2 spoke = normalize(vec2(dot(away, side), dot(away, cross(crater.xyz, side))) + 1e-5);
 		float rays = smoothstep(0.5, 0.78, noise(vec3(spoke * 5.5, float(i) * 7.0)));
-		rays *= smoothstep(9.0, 1.0, t) * (0.6 + detail * 1.6);
-		bright = max(bright, max(rays * 0.75, smoothstep(1.7, 0.8, t) * 0.85));
+		rays *= (1.0 - smoothstep(1.0, 9.0, t)) * (0.6 + detail * 1.6);
+		bright = max(bright, max(rays * 0.75, (1.0 - smoothstep(0.8, 1.7, t)) * 0.85));
 	}
 	shown = mix(shown, uDust * (1.0 + detail * 0.4), clamp(bright, 0.0, 1.0));
 	color = stored(shown, 0.0);
@@ -368,8 +368,8 @@ void main() {
 	float heat = fbm(p * 1.1 + 33.0, 4);
 	float big = plate.y - plate.x;
 	float little = chip.y - chip.x;
-	float gaps = smoothstep(0.02 + 0.05 * heat, 0.0, big);
-	gaps = max(gaps, smoothstep(0.035, 0.0, little) * smoothstep(0.42, 0.62, heat) * 0.8);
+	float gaps = (1.0 - smoothstep(0.0, 0.02 + 0.05 * heat, big));
+	gaps = max(gaps, (1.0 - smoothstep(0.0, 0.035, little)) * smoothstep(0.42, 0.62, heat) * 0.8);
 	float lake = smoothstep(0.0, 0.04, heat - mix(0.8, 0.5, uMolten));
 	float rough = fbm(p * 5.0 + 8.0, 6);
 	float h = min(big, 0.14) * 0.35 + min(little, 0.06) * 0.35 + rough * 0.09;
@@ -411,7 +411,7 @@ void main() {
 		if (off > 3.0) continue;
 		vec3 middle = normalize(cross(circle.xyz, pointAt((i * 7 + 3) % uCount).xyz));
 		float extent = smoothstep(-0.25, 0.35, dot(d, middle));
-		cracks = max(cracks, smoothstep(1.0, 0.15, off) * extent);
+		cracks = max(cracks, (1.0 - smoothstep(0.15, 1.0, off)) * extent);
 		ridges = max(ridges, exp(-(off - 1.4) * (off - 1.4) * 4.0) * extent * circle.w);
 	}
 	float broken = smoothstep(0.54, 0.64, fbm(p * 1.5 + 44.0, 5));

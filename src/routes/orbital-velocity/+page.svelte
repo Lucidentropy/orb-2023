@@ -4,11 +4,33 @@
 />
 
 <script lang="ts">
+	import { invalidate } from '$app/navigation';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
+	import { SMALL_VIEW, VIEW_COOKIE } from '$lib/data/orbitalVelocity/viewSize';
 	import GameCanvas from './GameCanvas.svelte';
+
+	let { data } = $props();
+
+	function resize() {
+		const view = data.fillPage ? SMALL_VIEW : 'full';
+		document.cookie = `${VIEW_COOKIE}=${view}; path=/orbital-velocity; max-age=31536000; samesite=lax`;
+		void invalidate('orbital-velocity:view');
+	}
 </script>
 
-<main class="h-full">
-	<h1 class="sr-only">Orbital Velocity</h1>
-	<GameCanvas />
+<!-- The game keeps running when the size changes, so it can't move in or out of a Container. -->
+<main class={data.fillPage ? 'h-full' : 'mx-auto mt-2 max-w-[1440px] px-2 sm:px-4 md:px-6'}>
+	<div
+		class={data.fillPage
+			? 'h-full'
+			: 'orb-theme-panel relative rounded-[4.5px] p-3 text-orb-highlight sm:p-6 md:p-10'}
+	>
+		{#if data.fillPage}
+			<h1 class="sr-only">Orbital Velocity</h1>
+		{:else}
+			<PageHeader title="Orbital Velocity" effect="orbits" />
+		{/if}
+		<GameCanvas small={!data.fillPage} onresize={resize} />
+	</div>
 </main>

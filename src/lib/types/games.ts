@@ -53,6 +53,8 @@ export interface GameRoomContext<S = unknown> {
 	readonly players: ReadonlyMap<string, GamePlayer>;
 	readonly host: string | null;
 	send(playerId: string, data: S): void;
+	/** The same message to several players, written out only once. */
+	sendAll(playerIds: Iterable<string>, data: S): void;
 	broadcast(data: S, exceptId?: string): void;
 	/** Shown next to the room in the lobby list, such as "Waiting for players" or "Round 3". */
 	setStatus(status: string): void;

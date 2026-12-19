@@ -1,0 +1,72 @@
+import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { placePlanet } from '../planets';
+import { placeStation, type StationPlace } from '../stations';
+import { HOME_SYSTEM } from './home';
+import testbed from './testbed.json';
+
+/**
+ * A row of planets with one of each look and a row with one of each kind of station, to compare them.
+ * Only exists in development, and is a function so the production build leaves it out.
+ */
+export const testbedSystem = (): StarSystem => ({
+	id: 'testbed',
+	name: 'Testbed',
+	map: { x: -130, y: -75 },
+	links: ['home'],
+	objects: [
+		placePlanet('test-gas', testbed['test-gas']),
+		placePlanet('test-ringed', testbed['test-ringed']),
+		placePlanet('test-star', testbed['test-star']),
+		placePlanet('test-water', testbed['test-water']),
+		placePlanet('test-desert', testbed['test-desert']),
+		placePlanet('test-rock', testbed['test-rock']),
+		placePlanet('test-lava', testbed['test-lava']),
+		placePlanet('test-ice', testbed['test-ice']),
+		placeStation('outpost', {
+			id: 'test-outpost',
+			...(testbed['test-outpost'] as StationPlace)
+		}),
+		placeStation('depot', {
+			id: 'test-depot',
+			...(testbed['test-depot'] as StationPlace)
+		}),
+		placeStation('market', {
+			id: 'test-market',
+			...(testbed['test-market'] as StationPlace)
+		}),
+		placeStation('shipyard', {
+			id: 'test-shipyard',
+			...(testbed['test-shipyard'] as StationPlace)
+		}),
+		placeStation('mine', {
+			id: 'test-mine',
+			...(testbed['test-mine'] as StationPlace)
+		}),
+		placeStation('habitat', {
+			id: 'test-habitat',
+			...(testbed['test-habitat'] as StationPlace)
+		}),
+		placeStation('fortress', {
+			id: 'test-fortress',
+			...(testbed['test-fortress'] as StationPlace)
+		}),
+		placeStation('observatory', {
+			id: 'test-observatory',
+			...(testbed['test-observatory'] as StationPlace)
+		}),
+		placeStation('spaceport', {
+			id: 'test-spaceport',
+			...(testbed['test-spaceport'] as StationPlace)
+		}),
+		placeStation('hulk', {
+			id: 'test-hulk',
+			...(testbed['test-hulk'] as StationPlace)
+		})
+	],
+	sky: HOME_SYSTEM.sky,
+	asteroids: {
+		seed: 4200,
+		counts: { large: 0, medium: 0, small: 0 },
+		materials: { stone: 1 }
+	}
+});

@@ -11,6 +11,8 @@ import type { StarLayer, SystemSky } from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
 import type { Pause } from './pause';
 import { between, seededRandom, type Random } from './random';
+import { StarField, type Star } from './starField';
+import { watchGpu } from './gpuMeter';
 
 const FADE_MS = 1200;
 /** The sky is painted a bit per frame, so making one in mid-flight never holds up the game. */
@@ -19,11 +21,6 @@ const STARS_PER_STEP = 500;
 const ASPECT = 1.6;
 const MAX_WIDTH = 2560;
 const DOT_SIZE = 8;
-const GLOW_SIZE = 96;
-const MARGIN = GLOW_SIZE / 2;
-/** How long a star's light smears for at high speed, in seconds, and the shortest smear that shows. */
-const SMEAR_SECONDS = 0.05;
-const MIN_SMEAR = 3;
 
 const VERTEX = `#version 300 es
 out vec2 vUv;
@@ -99,17 +96,6 @@ void main() {
 	color = vec4(max(shown, 0.0), 1.0);
 }`;
 
-interface Star {
-	x: number;
-	y: number;
-	size: number;
-	alpha: number;
-	sprite: HTMLCanvasElement;
-	glow: HTMLCanvasElement | null;
-}
-
-const SMEAR_COLOR = '#cfe2ff';
-
 const withinSystem = (value: number) => Math.min(SYSTEM_RADIUS, Math.max(-SYSTEM_RADIUS, value));
 
 const wrap = (value: number, size: number) => ((value % size) + size) % size;
@@ -134,13 +120,7 @@ function bellCurve(random: Random): number {
 	return (random() + random() + random() + random() - 2) / 2;
 }
 
-function scatterStars(
-	random: Random,
-	layer: StarLayer,
-	density: number,
-	dots: HTMLCanvasElement[],
-	glows: HTMLCanvasElement[]
-): Star[] {
+function scatterStars(random: Random, layer: StarLayer, density: number): Star[] {
 	const clusters = Array.from({ length: 14 }, () => ({
 		x: random() * STAR_FIELD.width,
 		y: random() * STAR_FIELD.height,
@@ -163,8 +143,8 @@ function scatterStars(
 			y,
 			size: shines ? layer.size[1] * 1.5 : between(() => brightness, layer.size),
 			alpha: shines ? 1 : between(() => brightness, layer.alpha),
-			sprite: dots[tint],
-			glow: shines ? glows[tint] : null
+			color: STAR_COLORS[tint],
+			glow: shines
 		};
 	});
 }
@@ -172,14 +152,15 @@ function scatterStars(
 /** The sky behind everything: a nebula generated once, then layers of stars that move at their own speeds. */
 export class SpaceBackdrop {
 	private nebula: HTMLCanvasElement | null = null;
-	private layers: { depth: number; stars: Star[] }[] = [];
+	private stars: StarField | null = null;
+	private gl: WebGL2RenderingContext | null = null;
 	private readyAt: number | null = null;
 	private disposed = false;
 	private pause: Pause = afterPaint;
 
 	constructor(private sky: SystemSky) {}
 
-	/** `width` is the widest the view can get, in device pixels. Without WebGL 2 there are only stars. */
+	/** `width` is the widest the view can get, in device pixels. Without WebGL 2 there are only distant stars. */
 	async start(width: number, pause: Pause): Promise<void> {
 		this.pause = pause;
 		await this.pause();
@@ -192,26 +173,24 @@ export class SpaceBackdrop {
 				[1, `${color}00`]
 			])
 		);
-		const glows = STAR_COLORS.map((color) =>
-			radialSprite(GLOW_SIZE, [
-				[0, `${color}90`],
-				[0.06, `${color}48`],
-				[0.2, `${color}16`],
-				[0.5, `${color}06`],
-				[1, `${color}00`]
-			])
-		);
-		this.layers = STAR_LAYERS.map((layer) => ({
+		const layers = STAR_LAYERS.map((layer) => ({
 			depth: layer.depth,
-			stars: scatterStars(random, layer, this.sky.starDensity, dots, glows)
+			stars: scatterStars(random, layer, this.sky.starDensity)
 		}));
 
 		await this.pause();
 		if (this.disposed) return;
 		const columns = Math.round(Math.min(MAX_WIDTH, width * 1.3));
 		const [nebula, ctx] = makeCanvas(columns, Math.round(columns / ASPECT));
+		this.gl = document
+			.createElement('canvas')
+			.getContext('webgl2', { antialias: false, depth: false });
 		try {
-			await this.paintNebula(ctx);
+			if (this.gl) {
+				watchGpu(this.gl, 'stars');
+				await this.paintNebula(ctx, this.gl);
+				this.stars = new StarField(this.gl, layers);
+			}
 		} finally {
 			await this.paintDistantStars(ctx, random, dots);
 			this.nebula = nebula;
@@ -220,16 +199,17 @@ export class SpaceBackdrop {
 	}
 
 	/** Draws it once in WebGL and keeps only the picture, so it costs a single image copy per frame. */
-	private async paintNebula(ctx: CanvasRenderingContext2D): Promise<void> {
+	private async paintNebula(
+		ctx: CanvasRenderingContext2D,
+		gl: WebGL2RenderingContext
+	): Promise<void> {
 		const { width, height } = ctx.canvas;
 		ctx.fillRect(0, 0, width, height);
 		const { seed, nebula } = this.sky;
 		if (!nebula) return;
-		const canvas = document.createElement('canvas');
+		const canvas = gl.canvas as HTMLCanvasElement;
 		canvas.width = width;
 		canvas.height = height;
-		const gl = canvas.getContext('webgl2', { antialias: false, depth: false });
-		if (!gl) return;
 		const program = await compileInBackground(gl, VERTEX, FRAGMENT);
 		gl.useProgram(program);
 		const at = (name: string) => gl.getUniformLocation(program, name);
@@ -251,7 +231,7 @@ export class SpaceBackdrop {
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 			ctx.drawImage(canvas, 0, top, width, rows, 0, top, width, rows);
 		}
-		void afterPaint().then(() => gl.getExtension('WEBGL_lose_context')?.loseContext());
+		gl.deleteProgram(program);
 	}
 
 	private async paintDistantStars(
@@ -314,36 +294,12 @@ export class SpaceBackdrop {
 			height
 		);
 
-		for (const { depth, stars } of this.layers) {
-			const [left, top] = [w / 2 - x * depth, h / 2 - y * depth];
-			const [smearX, smearY] = [velocity.x, velocity.y].map((v) => v * depth * SMEAR_SECONDS);
-			const smeared = Math.hypot(smearX, smearY) > MIN_SMEAR;
-			if (smeared) ctx.strokeStyle = SMEAR_COLOR;
-			for (const star of stars) {
-				const { size, alpha, glow, sprite } = star;
-				const firstX = wrap(star.x + left + MARGIN, STAR_FIELD.width) - MARGIN;
-				const firstY = wrap(star.y + top + MARGIN, STAR_FIELD.height) - MARGIN;
-				for (let sx = firstX; sx < w + MARGIN; sx += STAR_FIELD.width) {
-					for (let sy = firstY; sy < h + MARGIN; sy += STAR_FIELD.height) {
-						ctx.globalAlpha = alpha * fade;
-						if (smeared) {
-							ctx.lineWidth = size * 0.45;
-							ctx.beginPath();
-							ctx.moveTo(sx, sy);
-							ctx.lineTo(sx + smearX, sy + smearY);
-							ctx.stroke();
-							continue;
-						}
-						if (glow) ctx.drawImage(glow, sx - GLOW_SIZE / 2, sy - GLOW_SIZE / 2);
-						ctx.drawImage(sprite, sx - size / 2, sy - size / 2, size, size);
-					}
-				}
-			}
-		}
 		ctx.globalAlpha = 1;
+		this.stars?.draw(ctx, x, y, w, h, velocity, fade);
 	}
 
 	dispose(): void {
 		this.disposed = true;
+		void afterPaint().then(() => this.gl?.getExtension('WEBGL_lose_context')?.loseContext());
 	}
 }

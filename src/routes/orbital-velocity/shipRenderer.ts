@@ -17,12 +17,11 @@ import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
 import { buildShipMesh, deleteModel, uploadModel, type ModelMesh } from './modelMesh';
 import { shortestTurn } from './shipPlayback';
-import { SUN_GLSL, VIEW_TILT } from './view';
+import { SUN_GLSL, supersample, VIEW_TILT } from './view';
+import { finishGpu, watchGpu } from './gpuMeter';
 
 /** Half the drawn square, in model units. Leaves room for the light around the engines. */
 const REACH = 2;
-/** Ships are small, so they're drawn larger and shrunk for smooth edges. */
-const SUPERSAMPLE = 2;
 const IDLE_GLOW = 0.16;
 /** Seconds for the engines to mostly light up or die down. */
 const THROTTLE_TIME = 0.12;
@@ -115,7 +114,7 @@ void main() {
 	lit += vec3(1.0, 0.3, 0.06) * ember;
 
 	// The engines light up whatever is near them and facing back.
-	float near = smoothstep(0.1, -1.1, vObject.y) * (0.25 + 0.75 * max(-vObjectNormal.y, 0.0));
+	float near = (1.0 - smoothstep(-1.1, 0.1, vObject.y)) * (0.25 + 0.75 * max(-vObjectNormal.y, 0.0));
 	lit += (base + 0.04) * uFlame * near * uThrottle * 2.2;
 
 	lit = mix(lit, vColor * mix(0.1, 1.3, uPower), vLook.y);
@@ -204,6 +203,7 @@ export class ShipRenderer {
 			return;
 		}
 		this.gl = gl;
+		watchGpu(gl, 'ships');
 		try {
 			this.hull = compileProgram(gl, HULL_VERTEX, HULL_FRAGMENT);
 			this.glow = compileProgram(gl, GLOW_VERTEX, GLOW_FRAGMENT);
@@ -361,7 +361,7 @@ export class ShipRenderer {
 		const { mesh, shape } = this.build(shipClass);
 		const motion = this.move(id, ship, stats.turnRate);
 		const size = (stats.length / 2) * REACH;
-		const pixels = Math.ceil(size * 2 * dpr * SUPERSAMPLE);
+		const pixels = Math.ceil(size * 2 * dpr * supersample(dpr));
 		// The canvas only ever grows, as resizing it for every ship is slow.
 		if (canvas.height < pixels) canvas.width = canvas.height = pixels;
 		gl.viewport(0, canvas.height - pixels, pixels, pixels);
@@ -389,6 +389,7 @@ export class ShipRenderer {
 		gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
 
 		this.drawGlow(shape, exhaust, motion.throttle);
+		finishGpu(gl);
 		ctx.drawImage(canvas, 0, 0, pixels, pixels, x - size, y - size, size * 2, size * 2);
 		return true;
 	}

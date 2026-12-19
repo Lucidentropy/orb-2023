@@ -50,6 +50,14 @@
 	const EXPLORED_KEY = 'orbital-velocity:explored';
 	const HELPED_KEY = 'orbital-velocity-helped';
 
+	interface Props {
+		/** Part of a page rather than filling the window. */
+		small: boolean;
+		onresize: () => void;
+	}
+
+	let { small, onresize }: Props = $props();
+
 	let view: HTMLDivElement;
 	let canvas: HTMLCanvasElement;
 	let full = $state(false);
@@ -86,6 +94,8 @@
 	let loading = $state<number | null>(0);
 	/** How much of the bottom of the view the buttons take up. */
 	let barHeight = $state(0);
+	/** In the small view the buttons are under the game instead of on top of it. */
+	let boxed = $derived(small && !full);
 	let notice = { text: '', until: 0 };
 
 	const keys = { left: false, right: false, thrust: false, reverse: false };
@@ -540,7 +550,7 @@
 		ctx.lineWidth = 4;
 		ctx.lineJoin = 'round';
 		lines.forEach((line, i) => {
-			const y = h - barHeight - 10 - i * 20;
+			const y = h - (boxed ? 8 : barHeight) - 10 - i * 20;
 			ctx.strokeText(line, w / 2, y);
 			ctx.fillText(line, w / 2, y);
 		});
@@ -617,7 +627,7 @@
 		let sentJumping = false;
 		let sentSystem: string | null = null;
 		let frame = requestAnimationFrame(function loop(now) {
-			const started = performance.now();
+			stats.begin();
 			const dt = Math.min(0.05, (now - last) / 1000);
 			last = now;
 			if (loading === null) step(dt);
@@ -683,6 +693,8 @@
 				const x = cx + ship.x;
 				const y = cy + ship.y;
 				const { maxSpeed, length } = SHIPS[ship.shipClass].stats;
+				const margin = length + 60;
+				if (x < -margin || x > w + margin || y < -margin || y > h + margin) continue;
 				drawWake(ctx, x, y, ship, maxSpeed, length * 0.5);
 				if (!ships.draw(ctx, id, ship, x, y, dpr, SHIP_ACCENTS.other))
 					drawFlatShip(ctx, x, y, ship, palette.muted);
@@ -708,10 +720,8 @@
 			if (!inHyperspace) drawRadar(ctx, shown, palette, w);
 
 			drawHints(ctx, palette.highlight, w, h);
-			ctx.textAlign = 'left';
-			ctx.fillStyle = palette.highlight;
-			ctx.fillText(stats.text, 10, 20);
-			stats.record(started, `asteroids ${rocks} · particles ${effects.count}`);
+			stats.draw(ctx, w - 10, RADAR_SIZE + 20, palette.highlight);
+			stats.end(() => `${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles`);
 
 			frame = requestAnimationFrame(loop);
 		});
@@ -733,44 +743,60 @@
 	bind:this={view}
 	onfullscreenchange={() => (full = document.fullscreenElement === view)}
 	class={[
-		'flex flex-col overflow-hidden bg-black',
-		full ? 'fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 p-0' : 'relative h-full'
+		'flex flex-col overflow-hidden',
+		!boxed && 'bg-black',
+		full
+			? 'fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 p-0'
+			: small
+				? 'relative'
+				: 'relative h-full'
 	]}
+	style:height={boxed ? `calc(max(65vh, 20rem) + ${barHeight}px)` : null}
 >
-	<canvas
-		bind:this={canvas}
-		tabindex="0"
-		aria-label="Orbital Velocity game view"
+	<div
 		class={[
-			'absolute inset-0 block h-full w-full touch-manipulation outline-none',
-			panel === 'system' && 'cursor-grab active:cursor-grabbing'
+			'absolute inset-0',
+			boxed &&
+				'overflow-hidden rounded border border-border-faint bg-black focus-within:border-orb-highlight'
 		]}
-		onclick={onClick}
-		onpointerdown={startDrag}
-		onpointermove={moveDrag}
-		onpointerup={endDrag}
-		onpointercancel={() => (drag = null)}
-		ondblclick={(e) => !objectUnder(e) && toggleFull()}
-		onkeydown={(e) => onKey(e, true)}
-		onkeyup={(e) => onKey(e, false)}
-		onblur={() => Object.assign(keys, { left: false, right: false, thrust: false, reverse: false })}
-	></canvas>
-	{#if loading !== null}
-		<div
-			class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black px-4 text-sm"
-			out:fade={{ duration: 600 }}
-		>
-			<span class="text-orb-muted">Loading the {system.name} system</span>
+		style:bottom={boxed ? `${barHeight}px` : null}
+	>
+		<canvas
+			bind:this={canvas}
+			tabindex="0"
+			aria-label="Orbital Velocity game view"
+			class={[
+				'absolute inset-0 block h-full w-full touch-manipulation outline-none',
+				panel === 'system' && 'cursor-grab active:cursor-grabbing'
+			]}
+			onclick={onClick}
+			onpointerdown={startDrag}
+			onpointermove={moveDrag}
+			onpointerup={endDrag}
+			onpointercancel={() => (drag = null)}
+			ondblclick={(e) => !objectUnder(e) && toggleFull()}
+			onkeydown={(e) => onKey(e, true)}
+			onkeyup={(e) => onKey(e, false)}
+			onblur={() =>
+				Object.assign(keys, { left: false, right: false, thrust: false, reverse: false })}
+		></canvas>
+		{#if loading !== null}
 			<div
-				class="progress max-w-64"
-				role="progressbar"
-				aria-label="Loading the game"
-				aria-valuenow={Math.round(loading * 100)}
+				class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black px-4 text-sm"
+				out:fade={{ duration: 600 }}
 			>
-				<div class="progress-bar" style:width="{loading * 100}%"></div>
+				<span class="text-orb-muted">Loading the {system.name} system</span>
+				<div
+					class="progress max-w-64"
+					role="progressbar"
+					aria-label="Loading the game"
+					aria-valuenow={Math.round(loading * 100)}
+				>
+					<div class="progress-bar" style:width="{loading * 100}%"></div>
+				</div>
 			</div>
-		</div>
-	{/if}
+		{/if}
+	</div>
 	<div class="pointer-events-none relative min-h-0 flex-1 *:pointer-events-auto">
 		{#if panel === 'help'}
 			<GameHelp onclose={() => press(() => togglePanel('help'))} />
@@ -841,7 +867,10 @@
 
 	<div
 		bind:clientHeight={barHeight}
-		class="pointer-events-none relative flex flex-wrap items-center justify-between gap-2 bg-linear-to-t from-black/80 to-transparent px-3 pt-4 pb-2 text-sm *:pointer-events-auto"
+		class={[
+			'pointer-events-none relative flex flex-wrap items-center justify-between gap-2 text-sm *:pointer-events-auto',
+			boxed ? 'pt-2' : 'bg-linear-to-t from-black/80 to-transparent px-3 pt-4 pb-2'
+		]}
 	>
 		<span class="text-orb-subtle">
 			{#if status === 'open'}
@@ -886,12 +915,20 @@
 					onclick={() => press(() => togglePanel('ship'))}>Tune ship</button
 				>
 			{/if}
+			{#if !full}
+				<button class="btn-secondary" onclick={() => press(onresize)}>
+					{small ? 'Fill the page' : 'Small view'}
+				</button>
+			{/if}
 			<button class="btn-secondary" onclick={toggleFull}>
 				{full ? 'Exit full screen' : 'Full screen'}
 			</button>
 		</div>
 		<p
-			class="m-0 w-full text-center text-xs text-orb-subtle xl:absolute xl:inset-x-0 xl:bottom-5 xl:pointer-events-none"
+			class={[
+				'm-0 w-full text-center text-xs text-orb-subtle xl:absolute xl:inset-x-0 xl:pointer-events-none',
+				boxed ? 'xl:bottom-3' : 'xl:bottom-5'
+			]}
 		>
 			Orbital Velocity v{VERSION}
 		</p>

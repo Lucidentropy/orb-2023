@@ -4,6 +4,7 @@ import { Particles, type Burst } from './particles';
 import { Ribbons } from './ribbons';
 import type { EffectView } from './shared';
 import type { Trail } from './trail';
+import { finishGpu, watchGpu } from '../gpuMeter';
 
 /** How far outside the view something can be and still show, in pixels. */
 const MARGIN = 250;
@@ -30,6 +31,7 @@ export class Effects {
 		if (this.disposed) return;
 		this.gl = this.canvas.getContext('webgl2', { antialias: false, depth: false });
 		if (!this.gl) return;
+		watchGpu(this.gl, 'effects');
 		const ribbons = new Ribbons(this.gl);
 		await afterPaint();
 		if (this.disposed) return;
@@ -90,6 +92,7 @@ export class Effects {
 		const view: EffectView = [this.x, this.y, 2 / width, -2 / height];
 		ribbons.draw(view);
 		particles.draw(view, this.now);
+		finishGpu(gl);
 		ctx.drawImage(canvas, 0, 0, width, height);
 	}
 

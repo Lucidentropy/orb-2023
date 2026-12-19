@@ -4,6 +4,11 @@
  */
 export const VIEW_TILT = (35 * Math.PI) / 180;
 
+/** How much larger than shown to draw models, for smooth edges. Sharp screens need less of it. */
+export function supersample(dpr: number): number {
+	return Math.min(2, Math.max(1, 3 / dpr));
+}
+
 /** Where sunlight comes from, for every model: x right, y up the screen, z toward the viewer. */
 export const SUN_GLSL = 'const vec3 SUN = normalize(vec3(-0.66, 0.6, 0.36));';
 

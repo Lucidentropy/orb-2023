@@ -1,3 +1,4 @@
+import { dev } from '$app/environment';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
@@ -7,22 +8,13 @@ export const HOME_SYSTEM: StarSystem = {
 	id: 'home',
 	name: 'Home',
 	map: { x: 0, y: 0 },
-	links: ['ashfall'],
+	links: dev ? ['ashfall', 'testbed'] : ['ashfall'],
 	objects: [
 		placePlanet('orb-prime', home['orb-prime']),
 		placeStation('ring', {
 			id: 'orb-station',
 			...(home['orb-station'] as StationPlace)
-		}),
-		// One of each look, in a row below Orb Prime to compare them.
-		placePlanet('test-gas', home['test-gas']),
-		placePlanet('test-ringed', home['test-ringed']),
-		placePlanet('test-star', home['test-star']),
-		placePlanet('test-water', home['test-water']),
-		placePlanet('test-desert', home['test-desert']),
-		placePlanet('test-rock', home['test-rock']),
-		placePlanet('test-lava', home['test-lava']),
-		placePlanet('test-ice', home['test-ice'])
+		})
 	],
 	sky: {
 		seed: 7,

@@ -4,6 +4,7 @@ import { fieldClasses, generateAsteroid, scatterAsteroids } from './asteroids';
 import { compileInBackground } from './compileProgram';
 import { SUN_GLSL, VIEW_TILT } from './view';
 import type { Pause } from './pause';
+import { finishGpu, watchGpu } from './gpuMeter';
 
 const FADE_MS = 800;
 
@@ -125,6 +126,7 @@ export class AsteroidRenderer {
 		const gl = this.canvas.getContext('webgl2', { antialias: true });
 		if (!gl) return;
 		this.gl = gl;
+		watchGpu(gl, 'asteroids');
 		const program = await compileInBackground(gl, VERTEX, FRAGMENT);
 		if (this.disposed) return;
 		gl.useProgram(program);
@@ -182,6 +184,7 @@ export class AsteroidRenderer {
 			gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
 		}
 
+		finishGpu(gl);
 		ctx.globalAlpha = Math.min(1, (performance.now() - this.readyAt) / FADE_MS);
 		ctx.drawImage(canvas, 0, 0, w, h);
 		ctx.globalAlpha = 1;

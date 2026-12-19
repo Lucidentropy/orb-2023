@@ -127,10 +127,11 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				});
 			},
 			tick() {
-				for (const system of changed) {
-					const message = snapshot(system);
-					for (const [id] of inSystem(system)) room.send(id, message);
-				}
+				for (const system of changed)
+					room.sendAll(
+						inSystem(system).map(([id]) => id),
+						snapshot(system)
+					);
 				changed.clear();
 			}
 		};
