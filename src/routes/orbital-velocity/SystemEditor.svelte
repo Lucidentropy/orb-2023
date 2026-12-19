@@ -1,9 +1,11 @@
 <script module lang="ts">
 	import { planetLook } from '$lib/data/orbitalVelocity/lookTuning';
 	import { objectProps } from '$lib/data/orbitalVelocity/objectTuning';
+	import { setOrbit } from '$lib/data/orbitalVelocity/orbits';
 	import { stationLook } from '$lib/data/orbitalVelocity/stationTuning';
 	import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 	import type {
+		ObjectOrbit,
 		ObjectProps,
 		PlanetLook,
 		StarSystem,
@@ -14,11 +16,13 @@
 	interface Edited {
 		props: ObjectProps;
 		look: PlanetLook | StationLook;
+		orbit: ObjectOrbit | null;
 	}
 
 	const edited = (object: SystemObject): Edited => ({
 		props: objectProps(object),
-		look: object.kind === 'planet' ? planetLook(object) : stationLook(object)
+		look: object.kind === 'planet' ? planetLook(object) : stationLook(object),
+		orbit: object.orbit && { ...object.orbit }
 	});
 
 	/** What's in the file, as the systems themselves change while editing. */
@@ -32,6 +36,7 @@
 <script lang="ts">
 	import { AXIS_CONTROL, OBJECT_FIELDS } from '$lib/data/orbitalVelocity/objectTuning';
 	import LookEditor from './LookEditor.svelte';
+	import OrbitEditor from './OrbitEditor.svelte';
 	import { randomLook, randomProps, randomStationLook } from './randomize';
 	import { saveTuning } from './saveTuning';
 	import StationLookEditor from './StationLookEditor.svelte';
@@ -53,7 +58,7 @@
 
 	let { system, object, revision, onselect, onedit, onrelease }: Props = $props();
 
-	let tab = $state<'object' | 'look'>('object');
+	let tab = $state<'object' | 'orbit' | 'look'>('object');
 
 	let current = $derived.by<Edited>(() => {
 		void revision;
@@ -63,10 +68,14 @@
 	let look = $derived(current.look);
 	let savedLook = $derived(saved[object.id].look);
 	let changed = $derived(JSON.stringify(current) !== JSON.stringify(saved[object.id]));
-	/** The half being edited, which is all that Reset and Randomize change. */
-	let part = $derived<keyof Edited>(tab === 'look' ? 'look' : 'props');
+	/** The part being edited, which is all that Reset and Randomize change. */
+	let part = $derived<keyof Edited>(tab === 'object' ? 'props' : tab);
 	let resettable = $derived(
 		JSON.stringify(current[part]) !== JSON.stringify(saved[object.id][part])
+	);
+	/** An orbit decides where the object is. */
+	let fields = $derived(
+		OBJECT_FIELDS.filter(([key]) => !current.orbit || (key !== 'x' && key !== 'y'))
 	);
 	let options = $derived(
 		system.objects.map((each) => ({
@@ -78,6 +87,24 @@
 	function apply(changes: Partial<ObjectProps> | Edited['look']) {
 		Object.assign(object, changes);
 		onedit();
+	}
+
+	function changeOrbit(orbit: ObjectOrbit | null) {
+		setOrbit(object, orbit);
+		onedit();
+	}
+
+	function reset() {
+		const { props, look, orbit } = $state.snapshot(saved[object.id]) as Edited;
+		if (part === 'orbit') changeOrbit(orbit);
+		else if (part === 'look') apply(look);
+		else {
+			// An orbit decides where the object is, so its own place can wait until that ends.
+			const { orbit: current } = object;
+			setOrbit(object, null);
+			apply(props);
+			if (current) changeOrbit(current);
+		}
 	}
 
 	/** Leaves the axis alone if it would end up pointing nowhere. */
@@ -116,12 +143,13 @@
 			: ''}
 	onsave={save}
 	{resettable}
-	onrandomize={randomize}
-	onreset={() => apply(($state.snapshot(saved[object.id]) as Edited)[part])}
+	onrandomize={tab === 'orbit' ? undefined : randomize}
+	onreset={reset}
 >
 	<TuneTabs
 		tabs={[
 			['object', 'Object'],
+			['orbit', 'Orbit'],
 			['look', 'Look']
 		]}
 		bind:tab
@@ -130,8 +158,16 @@
 		<LookEditor {look} saved={savedLook} onchange={apply} {onrelease} />
 	{:else if tab === 'look' && 'powered' in look && object.kind === 'station'}
 		<StationLookEditor stationClass={object.stationClass} {look} onchange={apply} {onrelease} />
+	{:else if tab === 'orbit'}
+		<OrbitEditor
+			{object}
+			orbit={current.orbit}
+			objects={system.objects}
+			onchange={changeOrbit}
+			{onrelease}
+		/>
 	{:else}
-		{#each OBJECT_FIELDS as [key, field] (key)}
+		{#each fields as [key, field] (key)}
 			{#if field.kind === 'text'}
 				<label class="flex flex-col gap-1 text-orb-muted">
 					{field.label}

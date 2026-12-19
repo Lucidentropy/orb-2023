@@ -9,6 +9,8 @@ import {
 } from '$lib/data/orbitalVelocity/space';
 import type { StarLayer, SystemSky } from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
+import { Fog } from './fog';
+import { graphics, isCalm } from './graphics';
 import type { Pause } from './pause';
 import { between, seededRandom, type Random } from './random';
 import { StarField, type Star } from './starField';
@@ -156,6 +158,9 @@ export class SpaceBackdrop {
 	private gl: WebGL2RenderingContext | null = null;
 	private readyAt: number | null = null;
 	private disposed = false;
+	/** Seconds the sky has been moving, which reduced motion holds still. */
+	private time = 0;
+	private drawnAt = performance.now();
 	private pause: Pause = afterPaint;
 
 	constructor(private sky: SystemSky) {}
@@ -189,7 +194,8 @@ export class SpaceBackdrop {
 			if (this.gl) {
 				watchGpu(this.gl, 'stars');
 				await this.paintNebula(ctx, this.gl);
-				this.stars = new StarField(this.gl, layers);
+				const fog = await Fog.create(this.gl, this.sky);
+				this.stars = new StarField(this.gl, layers, fog);
 			}
 		} finally {
 			await this.paintDistantStars(ctx, random, dots);
@@ -279,9 +285,12 @@ export class SpaceBackdrop {
 		ctx.fillStyle = '#000';
 		ctx.fillRect(0, 0, w, h);
 		if (!this.nebula || this.readyAt === null) return;
-		const fade = Math.min(1, (performance.now() - this.readyAt) / FADE_MS);
+		const now = performance.now();
+		const fade = Math.min(1, (now - this.readyAt) / FADE_MS);
+		if (!isCalm()) this.time += (now - this.drawnAt) / 1000;
+		this.drawnAt = now;
 
-		ctx.globalAlpha = fade;
+		ctx.globalAlpha = (fade * graphics.nebula) / 100;
 		const pan = SYSTEM_RADIUS * NEBULA_DEPTH * 2;
 		const width = Math.max(w + pan, (h + pan) * ASPECT);
 		const height = width / ASPECT;
@@ -295,7 +304,7 @@ export class SpaceBackdrop {
 		);
 
 		ctx.globalAlpha = 1;
-		this.stars?.draw(ctx, x, y, w, h, velocity, fade);
+		this.stars?.draw(ctx, x, y, w, h, velocity, fade, this.time);
 	}
 
 	dispose(): void {

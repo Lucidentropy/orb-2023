@@ -9,8 +9,7 @@ import type {
 	AsteroidClass,
 	AsteroidField,
 	AsteroidMaterial,
-	AsteroidSize,
-	SystemObject
+	AsteroidSize
 } from '$lib/types/orbitalVelocity';
 import { between, seededRandom, type Random } from './random';
 
@@ -199,8 +198,11 @@ function pickMaterial(random: Random, materials: AsteroidField['materials']): As
 	return shares[0]?.[0] ?? 'stone';
 }
 
-/** Scatters asteroids over the system without overlaps. `shape` indexes the classes' shapes end to end. */
-export function scatterAsteroids(field: AsteroidField, obstacles: SystemObject[]): Asteroid[] {
+/** Scatters asteroids over the system without overlaps, clear of the obstacles. `shape` indexes the classes' shapes end to end. */
+export function scatterAsteroids(
+	field: AsteroidField,
+	obstacles: { x: number; y: number; radius: number }[]
+): Asteroid[] {
 	const random = seededRandom(field.seed);
 	const asteroids: Asteroid[] = [];
 	let firstShape = 0;

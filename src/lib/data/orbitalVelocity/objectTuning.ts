@@ -1,4 +1,5 @@
 import type { ObjectProps, SystemObject } from '$lib/types/orbitalVelocity';
+import { restingPlace } from './orbits';
 import { SYSTEM_RADIUS } from './space';
 import { STATIONS } from './stations';
 import { isAllowed, type NumberControl } from './tuning';
@@ -26,10 +27,10 @@ export const AXIS_CONTROL = { min: -1, max: 1, step: 0.01 };
 
 export const OBJECT_FIELDS = Object.entries(FIELDS) as [keyof ObjectProps, ObjectField][];
 
-/** A copy of an object's editable properties. */
+/** A copy of an object's editable properties. Its place is the one it has when it isn't orbiting. */
 export function objectProps(object: SystemObject): ObjectProps {
 	const entries = OBJECT_FIELDS.map(([key]) => [key, structuredClone(object[key])]);
-	return Object.fromEntries(entries) as ObjectProps;
+	return { ...(Object.fromEntries(entries) as ObjectProps), ...restingPlace(object) };
 }
 
 /** What to keep in the file: a station leaves out whatever matches its class, so it follows changes there. */

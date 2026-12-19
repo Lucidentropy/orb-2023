@@ -260,31 +260,36 @@ export class StationRenderer {
 		}
 	}
 
-	/** Draws the stations onto a 2D canvas `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
-	draw(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+	/** Draws a station, if it's in view, onto a 2D canvas `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
+	draw(
+		ctx: CanvasRenderingContext2D,
+		station: Station,
+		x: number,
+		y: number,
+		w: number,
+		h: number
+	): void {
 		if (!this.flat && this.readyAt === null) return;
-		for (const station of this.stations) {
-			const meshes = this.meshesFor(station);
-			const size = station.radius * (meshes?.reach ?? 1);
-			const [cx, cy] = [w / 2 + station.x - x, h / 2 + station.y - y];
-			const dpr = ctx.canvas.width / w;
-			const crop = cropToView(cx, cy, size, w, h, dpr * supersample(dpr));
-			if (!crop) continue;
-			if (!meshes || this.flat || this.gl!.isContextLost()) {
-				ctx.strokeStyle = '#8b97a8';
-				ctx.lineWidth = station.radius * 0.17;
-				ctx.beginPath();
-				ctx.arc(cx, cy, station.radius * 0.9, 0, Math.PI * 2);
-				ctx.stroke();
-				ctx.lineWidth = 1;
-				continue;
-			}
-			this.render(station, meshes, crop);
-			finishGpu(this.gl!);
-			ctx.globalAlpha = Math.min(1, (performance.now() - this.readyAt!) / FADE_MS);
-			drawCrop(ctx, this.canvas, crop, cx, cy, size);
-			ctx.globalAlpha = 1;
+		const meshes = this.meshesFor(station);
+		const size = station.radius * (meshes?.reach ?? 1);
+		const [cx, cy] = [w / 2 + station.x - x, h / 2 + station.y - y];
+		const dpr = ctx.canvas.width / w;
+		const crop = cropToView(cx, cy, size, w, h, dpr * supersample(dpr));
+		if (!crop) return;
+		if (!meshes || this.flat || this.gl!.isContextLost()) {
+			ctx.strokeStyle = '#8b97a8';
+			ctx.lineWidth = station.radius * 0.17;
+			ctx.beginPath();
+			ctx.arc(cx, cy, station.radius * 0.9, 0, Math.PI * 2);
+			ctx.stroke();
+			ctx.lineWidth = 1;
+			return;
 		}
+		this.render(station, meshes, crop);
+		finishGpu(this.gl!);
+		ctx.globalAlpha = Math.min(1, (performance.now() - this.readyAt!) / FADE_MS);
+		drawCrop(ctx, this.canvas, crop, cx, cy, size);
+		ctx.globalAlpha = 1;
 	}
 
 	private render(station: Station, { fixed, spinning, reach }: StationMeshes, crop: Crop): void {

@@ -11,7 +11,9 @@
 		['L', "Target the closest place to land. Once you're there and flying slowly, land on it."],
 		['M', 'Open the map and pick a system to jump to.'],
 		['J', "Jump there, once you're well away from the middle of the system."],
+		['O', 'Open or close the options.'],
 		['H', 'Open or close this help.'],
+		['Esc', 'Open the menu, or close whatever is in front.'],
 		['Double-click', 'On empty space, go full screen.']
 	];
 </script>

@@ -5,6 +5,7 @@ import { Ribbons } from './ribbons';
 import type { EffectView } from './shared';
 import type { Trail } from './trail';
 import { finishGpu, watchGpu } from '../gpuMeter';
+import { graphics } from '../graphics';
 
 /** How far outside the view something can be and still show, in pixels. */
 const MARGIN = 250;
@@ -66,7 +67,10 @@ export class Effects {
 
 	/** Throws out particles, which then look after themselves. */
 	burst(style: ParticleStyle, burst: Burst): void {
-		if (this.sees(burst.x, burst.y)) this.particles?.add(style, this.now, burst);
+		if (!this.sees(burst.x, burst.y)) return;
+		// Rounds up or down at random, or a steady stream of one at a time would never get thinner.
+		const count = Math.floor((burst.count * graphics.sparks) / 100 + Math.random());
+		this.particles?.add(style, this.now, { ...burst, count });
 	}
 
 	/** Removes every particle, as when leaving the system they're in. */

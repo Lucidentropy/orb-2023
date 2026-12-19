@@ -12,6 +12,9 @@
 
 	let { data } = $props();
 
+	/** Goes up each time a player returns to the title screen, which starts over with a fresh game. */
+	let visit = $state(0);
+
 	function resize() {
 		const view = data.fillPage ? SMALL_VIEW : 'full';
 		document.cookie = `${VIEW_COOKIE}=${view}; path=/orbital-velocity; max-age=31536000; samesite=lax`;
@@ -31,6 +34,14 @@
 		{:else}
 			<PageHeader title="Orbital Velocity" effect="orbits" />
 		{/if}
-		<GameCanvas small={!data.fillPage} onresize={resize} />
+		{#key visit}
+			<GameCanvas
+				account={data.account}
+				small={!data.fillPage}
+				returned={visit > 0}
+				onresize={resize}
+				onquit={() => visit++}
+			/>
+		{/key}
 	</div>
 </main>

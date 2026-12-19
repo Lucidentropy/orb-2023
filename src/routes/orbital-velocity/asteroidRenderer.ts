@@ -1,7 +1,9 @@
 import { afterPaint } from '$lib/client/afterPaint';
+import { sweptAreas } from '$lib/data/orbitalVelocity/orbits';
 import type { Asteroid, AsteroidField, StarSystem } from '$lib/types/orbitalVelocity';
 import { fieldClasses, generateAsteroid, scatterAsteroids } from './asteroids';
 import { compileInBackground } from './compileProgram';
+import { graphics } from './graphics';
 import { SUN_GLSL, VIEW_TILT } from './view';
 import type { Pause } from './pause';
 import { finishGpu, watchGpu } from './gpuMeter';
@@ -113,7 +115,7 @@ export class AsteroidRenderer {
 
 	constructor({ asteroids, objects }: StarSystem) {
 		this.field = asteroids;
-		this.asteroids = asteroids ? scatterAsteroids(asteroids, objects) : [];
+		this.asteroids = asteroids ? scatterAsteroids(asteroids, sweptAreas(objects)) : [];
 	}
 
 	/** Generates the rocks a few at a time. Without WebGL 2 the game simply has no asteroids. */
@@ -158,7 +160,7 @@ export class AsteroidRenderer {
 	/** Copies the asteroids around (`x`, `y`), the middle of the view, onto a 2D canvas `w` by `h` CSS pixels. Returns how many were in view. */
 	draw(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): number {
 		const { gl, canvas, uniforms } = this;
-		if (!gl || this.readyAt === null || gl.isContextLost()) return 0;
+		if (!graphics.asteroids || !gl || this.readyAt === null || gl.isContextLost()) return 0;
 		const visible = this.asteroids.filter(
 			(a) => Math.abs(a.x - x) < w / 2 + a.radius && Math.abs(a.y - y) < h / 2 + a.radius
 		);

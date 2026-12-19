@@ -1,4 +1,5 @@
-import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { motionOf } from '$lib/data/orbitalVelocity/orbits';
+import type { StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { AsteroidRenderer } from './asteroidRenderer';
 import type { Pause } from './pause';
 import { PlanetRenderer } from './planetRenderer';
@@ -15,6 +16,7 @@ export class SystemScene {
 	private asteroids: AsteroidRenderer;
 	private planets: PlanetRenderer;
 	private stations: StationRenderer;
+	private objects: SystemObject[];
 
 	/**
 	 * `width` is the widest the view can get, in device pixels. `pause` is waited for between steps of
@@ -25,6 +27,7 @@ export class SystemScene {
 		this.asteroids = new AsteroidRenderer(system);
 		this.planets = new PlanetRenderer(system);
 		this.stations = new StationRenderer(system);
+		this.objects = system.objects;
 		void this.start(width, pause).then(() => (this.ready = true));
 	}
 
@@ -79,9 +82,18 @@ export class SystemScene {
 	): number {
 		this.backdrop.draw(ctx, x, y, w, h, velocity);
 		const rocks = this.asteroids.draw(ctx, x, y, w, h);
-		this.planets.draw(ctx, x, y, w, h);
-		this.stations.draw(ctx, x, y, w, h);
+		for (const object of this.backToFront())
+			if (object.kind === 'planet') this.planets.draw(ctx, object, x, y, w, h);
+			else this.stations.draw(ctx, object, x, y, w, h);
 		return rocks;
+	}
+
+	/** Objects on leaning orbits pass behind and in front of others. At the same depth, stations are on top. */
+	private backToFront(): SystemObject[] {
+		const layer = ({ kind }: SystemObject) => (kind === 'planet' ? 0 : 1);
+		return this.objects.toSorted(
+			(a, b) => motionOf(a).depth - motionOf(b).depth || layer(a) - layer(b)
+		);
 	}
 
 	dispose(): void {

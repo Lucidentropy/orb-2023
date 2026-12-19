@@ -1,0 +1,385 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { fade } from 'svelte/transition';
+	import { STAR_COLORS } from '$lib/data/orbitalVelocity/space';
+	import { VERSION } from '$lib/data/orbitalVelocity/version';
+	import { MENU_PLANET_ROOM, menuPlanet } from './menuPlanet';
+	import { seededRandom } from './random';
+
+	interface Item {
+		label: string;
+		/** The key that does the same in the game. */
+		key?: string;
+		disabled?: boolean;
+		action: () => void;
+	}
+
+	interface Props {
+		items: Item[];
+		/** The title screen hides the game. Later on, the menu lies over it. */
+		started: boolean;
+		system: string;
+		/** How much of the game has loaded, 0 to 1, or null when it isn't loading. */
+		loading: number | null;
+		/** Shown in place of the loading bar. */
+		note: string;
+		/** A panel opened from the menu is in front of it. */
+		behind: boolean;
+		calm: boolean;
+	}
+
+	let { items, started, system, loading, note, behind, calm }: Props = $props();
+
+	/** The title screen takes a moment to clear, while the menu in the game is quick to get out of. */
+	const fadeMs = untrack(() => (started ? 150 : 500));
+
+	/** Rem from one item to the next. */
+	const STEP = 2.75;
+
+	let section: HTMLElement;
+	let list: HTMLUListElement;
+	let active = $state(0);
+
+	const heightOf = (index: number) => (index - (items.length - 1) / 2) * STEP;
+
+	$effect(() => {
+		if (behind || loading !== null) return;
+		untrack(() => {
+			// Leaves the focus alone if it's somewhere else on the page by now.
+			if (started || document.activeElement === document.body) focusItem(active);
+		});
+	});
+
+	function focusItem(index: number) {
+		list.querySelectorAll('button')[index]?.focus({ preventScroll: true });
+	}
+
+	/** Works wherever the focus is, apart from what uses the arrows itself. */
+	function onkeydown(event: KeyboardEvent) {
+		const steps = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+		if (!steps || behind || event.defaultPrevented) return;
+		const { target } = event;
+		if (target instanceof Element && !section.contains(target))
+			if (target.closest('input, textarea, select, dialog, [role="dialog"]')) return;
+		event.preventDefault();
+		let next = active;
+		do next = (next + steps + items.length) % items.length;
+		while (items[next].disabled && next !== active);
+		focusItem(next);
+	}
+
+	function stars(canvas: HTMLCanvasElement) {
+		const draw = () => {
+			const { clientWidth: w, clientHeight: h } = canvas;
+			const dpr = window.devicePixelRatio || 1;
+			canvas.width = Math.round(w * dpr);
+			canvas.height = Math.round(h * dpr);
+			const ctx = canvas.getContext('2d')!;
+			ctx.scale(dpr, dpr);
+			const random = seededRandom(2000);
+			for (let i = 0; i < (w * h) / 2200; i++) {
+				const brightness = random() ** 4;
+				ctx.globalAlpha = 0.2 + brightness * 0.8;
+				ctx.fillStyle = STAR_COLORS[Math.floor(random() * STAR_COLORS.length)];
+				ctx.beginPath();
+				ctx.arc(random() * w, random() * h, 0.5 + brightness * 0.9, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		};
+		const observer = new ResizeObserver(draw);
+		observer.observe(canvas);
+		return () => observer.disconnect();
+	}
+</script>
+
+<svelte:window {onkeydown} />
+
+<section
+	bind:this={section}
+	class={[
+		'menu absolute inset-0 z-10 m-0 overflow-hidden rounded-none border-0 p-0',
+		started ? 'over-game' : 'bg-black',
+		calm && 'calm'
+	]}
+	aria-label="Main menu"
+	inert={behind}
+	out:fade={{ duration: calm ? 0 : fadeMs }}
+>
+	{#if !started}
+		<canvas class="absolute inset-0 h-full w-full" aria-hidden="true" {@attach stars}></canvas>
+	{/if}
+	<div
+		class={[
+			'layout absolute inset-0 flex flex-col overflow-x-hidden overflow-y-auto transition-opacity duration-200',
+			behind && 'opacity-25'
+		]}
+	>
+		<header class="relative z-1 shrink-0 px-6 pt-8">
+			<div class="title font-display text-white uppercase">
+				<span class="orbital block">Orbital</span>
+				<span class="velocity block">Velocity</span>
+			</div>
+			<div class="streak mt-3 max-w-xl" aria-hidden="true"></div>
+			<div class="mt-4 flex h-10 max-w-xl flex-col gap-2 text-sm text-orb-muted">
+				{#if loading !== null}
+					<div class="flex justify-between gap-4">
+						<span>Loading the {system} system</span>
+						<span>{Math.round(loading * 100)}%</span>
+					</div>
+					<div
+						class="progress"
+						role="progressbar"
+						aria-label="Loading the game"
+						aria-valuenow={Math.round(loading * 100)}
+					>
+						<div class="progress-bar" style:width="{loading * 100}%"></div>
+					</div>
+				{:else}
+					<span>{note}</span>
+				{/if}
+			</div>
+		</header>
+
+		<div class="orbit relative shrink-0 grow" style:--rows={items.length}>
+			<div class="sky absolute inset-y-0" aria-hidden="true">
+				<div class="center">
+					{#if !started}
+						<canvas class="planet" style:--room={MENU_PLANET_ROOM} {@attach menuPlanet}></canvas>
+					{/if}
+					<div class="path"></div>
+					<div class="path outer"><span class="moon"></span></div>
+					<div class="marker" style:--y={heightOf(active)}></div>
+				</div>
+			</div>
+			<ul bind:this={list} class="m-0 list-none p-0">
+				{#each items as { label, key, disabled, action }, i (label)}
+					<li class="item absolute m-0 p-0" style:--y={heightOf(i)}>
+						<button
+							class="entry font-display uppercase"
+							class:active={i === active}
+							{disabled}
+							aria-keyshortcuts={key}
+							onclick={action}
+							onfocus={() => (active = i)}
+							onpointerenter={(e) => e.currentTarget.focus({ preventScroll: true })}
+						>
+							{label}
+							{#if key}
+								<span class="hidden font-sans text-xs text-orb-subtle md:inline" aria-hidden="true"
+									>{key}</span
+								>
+							{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	</div>
+	<p class="pointer-events-none absolute right-4 bottom-2 m-0 text-xs text-orb-subtle">
+		v{VERSION}
+	</p>
+</section>
+
+<style>
+	/* --ring, --planet, --middle and --y are in rem without the unit, so they can go in sqrt() and asin(). */
+	.menu {
+		container-type: size;
+	}
+
+	.layout {
+		--ring: 12.5;
+		--planet: 8.5;
+		--middle: -5.5;
+		/* How far the rings may reach outside the menu's own box. */
+		--bleed: 0px;
+	}
+
+	.over-game {
+		background: rgb(0 0 0 / 0.75);
+	}
+
+	.title {
+		line-height: 0.9;
+		text-shadow: 0 0 2.5rem color-mix(in srgb, var(--orb-highlight) 55%, transparent);
+	}
+
+	.orbital {
+		font-size: clamp(1.25rem, 3.2cqw, 2.75rem);
+		letter-spacing: 0.62em;
+		color: var(--orb-highlight);
+	}
+
+	.velocity {
+		width: fit-content;
+		font-size: clamp(3.25rem, 9cqw, 8rem);
+		letter-spacing: 0.02em;
+		transform: skewX(-12deg);
+		transform-origin: 0 100%;
+	}
+
+	.streak {
+		height: 2px;
+		background: linear-gradient(90deg, var(--orb-highlight), transparent);
+	}
+
+	.orbit {
+		width: 100%;
+		min-height: calc(var(--rows) * 2.75rem + 3rem);
+	}
+
+	/* Keeps the rings from making the menu scroll. */
+	.sky {
+		right: calc(min(var(--bleed), 10rem) * -1);
+		left: calc(var(--bleed) * -1);
+		overflow: clip;
+		mask-image: linear-gradient(transparent, black 2rem);
+	}
+
+	.center {
+		position: absolute;
+		top: 50%;
+		left: calc(var(--bleed) + var(--middle) * 1rem);
+	}
+
+	.center > * {
+		position: absolute;
+		border-radius: 50%;
+	}
+
+	.planet,
+	.path {
+		width: calc(var(--size) * 2 * 1rem);
+		height: calc(var(--size) * 2 * 1rem);
+		top: calc(var(--size) * -1 * 1rem);
+		left: calc(var(--size) * -1 * 1rem);
+	}
+
+	.planet {
+		--size: calc(var(--planet) * var(--room));
+		max-width: none;
+		/* Where only its right side shows, the light comes from there. */
+		transform: scaleX(-1);
+	}
+
+	.path {
+		--size: var(--ring);
+		border: 1px solid var(--orb-border);
+	}
+
+	.outer {
+		--size: calc(var(--ring) * 1.9);
+		border-color: var(--orb-border-faint);
+		animation: circle 120s linear infinite;
+	}
+
+	.moon {
+		position: absolute;
+		top: 50%;
+		right: -0.25rem;
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 50%;
+		background: var(--orb-link);
+		box-shadow: 0 0 0.75rem var(--orb-highlight);
+	}
+
+	/* Turning before moving out takes it along the ring instead of straight to the next item. */
+	.center > .marker {
+		width: 1rem;
+		height: 1rem;
+		margin: -0.5rem;
+		border-radius: 0;
+		background: white;
+		clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%);
+		transform: rotate(asin(var(--y) / var(--ring))) translateX(calc(var(--ring) * 1rem));
+		transition: transform 0.25s ease-out;
+	}
+
+	.item {
+		top: calc(50% + (var(--y) - 1.375) * 1rem);
+		left: calc((var(--middle) + sqrt(var(--ring) * var(--ring) - var(--y) * var(--y)) + 1) * 1rem);
+	}
+
+	.entry {
+		height: 2.75rem;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0 1rem 0 0.5rem;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		color: var(--orb-highlight);
+		font-size: 1.5rem;
+		letter-spacing: 0.08em;
+		white-space: nowrap;
+		outline: none;
+		transition:
+			color 0.15s ease,
+			translate 0.2s ease-out;
+	}
+
+	.entry.active:not(:disabled) {
+		color: white;
+		text-shadow: 0 0 1rem var(--orb-highlight);
+		translate: 0.5rem 0;
+	}
+
+	.calm .outer {
+		animation: none;
+	}
+
+	.calm .marker,
+	.calm .entry {
+		transition: none;
+	}
+
+	@keyframes circle {
+		to {
+			transform: rotate(1turn);
+		}
+	}
+
+	@container (width >= 48rem) {
+		.layout {
+			--ring: 17;
+			--planet: 11.5;
+			--middle: 1;
+			flex-direction: row;
+			align-items: center;
+		}
+
+		.layout > header {
+			flex: 1;
+			order: 1;
+			padding: 1.5rem 2.5rem 1.5rem 0;
+		}
+
+		.orbit {
+			flex: none;
+			width: 30rem;
+			height: 100%;
+		}
+	}
+
+	/* Wide enough for the whole planet: everything sits in the middle. */
+	@container (width >= 70rem) {
+		.layout {
+			--middle: var(--planet);
+			--bleed: 100cqw;
+			justify-content: center;
+		}
+
+		.layout > header {
+			flex: 0 1 32rem;
+			padding-right: 0;
+		}
+
+		.orbit {
+			width: 40rem;
+		}
+
+		.planet {
+			transform: none;
+		}
+	}
+</style>

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { json } from '@sveltejs/kit';
 import { readPlanetLook } from '$lib/data/orbitalVelocity/lookTuning';
 import { readObjectProps, savedProps } from '$lib/data/orbitalVelocity/objectTuning';
+import { readOrbit, setOrbit } from '$lib/data/orbitalVelocity/orbits';
 import { readStationLook, savedStationLook } from '$lib/data/orbitalVelocity/stationTuning';
 import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 import type { SystemObject } from '$lib/types/orbitalVelocity';
@@ -23,16 +24,23 @@ export const PUT = async (event) => {
 	const object = system?.objects.find(({ id }) => id === body.id);
 	const props = readObjectProps(body.props);
 	const look = object ? readLook(object, body.look) : null;
-	if (!system || !object || !props || !look)
+	const orbit = object ? readOrbit(body.orbit, object, system!.objects) : undefined;
+	if (!system || !object || !props || !look || orbit === undefined)
 		return json({ message: 'Those properties are not allowed.' }, { status: 400 });
 
 	// The running game reads the same object, so it follows without a restart.
+	setOrbit(object, null);
 	Object.assign(object, props, look);
+	setOrbit(object, orbit);
 	// Only this object's entry changes, so edits made to the file by hand stay.
 	const file = `${SYSTEMS_FOLDER}/${system.id}.json`;
 	const all = JSON.parse(await readFile(file, 'utf8'));
 	const savedLook = object.kind === 'planet' ? look : savedStationLook(object);
-	all[object.id] = { ...savedProps(object), ...(savedLook && { look: savedLook }) };
+	all[object.id] = {
+		...savedProps(object),
+		...(orbit && { orbit }),
+		...(savedLook && { look: savedLook })
+	};
 	await writeTuning(file, all);
-	return json({ props, look });
+	return json({ props, look, orbit });
 };

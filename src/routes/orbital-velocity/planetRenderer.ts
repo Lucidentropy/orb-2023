@@ -81,7 +81,7 @@ export class PlanetRenderer {
 
 	private planets: Planet[];
 
-	constructor({ objects }: StarSystem) {
+	constructor({ objects }: Pick<StarSystem, 'objects'>) {
 		this.planets = objects.filter((object) => object.kind === 'planet');
 	}
 
@@ -287,27 +287,33 @@ export class PlanetRenderer {
 		return texture;
 	}
 
-	/** Draws the planets onto a 2D canvas `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
-	draw(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
-		this.planets.forEach((planet, i) => {
-			const reach = reachOf(planet);
-			const size = planet.radius * reach;
-			const [cx, cy] = [w / 2 + planet.x - x, h / 2 + planet.y - y];
-			const crop = cropToView(cx, cy, size, w, h, ctx.canvas.width / w);
-			if (!crop) return;
-			const baked = this.baked[i];
-			if (this.flat || this.gl?.isContextLost()) {
-				this.drawFlat(ctx, planet, cx, cy);
-				return;
-			}
-			if (!baked) return;
-			void this.follow(i);
-			this.render(planet, baked, reach, crop);
-			finishGpu(this.gl!);
-			ctx.globalAlpha = Math.min(1, (performance.now() - baked.readyAt) / FADE_MS);
-			drawCrop(ctx, this.canvas, crop, cx, cy, size);
-			ctx.globalAlpha = 1;
-		});
+	/** Draws a planet, if it's in view, onto a 2D canvas `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
+	draw(
+		ctx: CanvasRenderingContext2D,
+		planet: Planet,
+		x: number,
+		y: number,
+		w: number,
+		h: number
+	): void {
+		const i = this.planets.indexOf(planet);
+		const reach = reachOf(planet);
+		const size = planet.radius * reach;
+		const [cx, cy] = [w / 2 + planet.x - x, h / 2 + planet.y - y];
+		const crop = cropToView(cx, cy, size, w, h, ctx.canvas.width / w);
+		if (!crop) return;
+		const baked = this.baked[i];
+		if (this.flat || this.gl?.isContextLost()) {
+			this.drawFlat(ctx, planet, cx, cy);
+			return;
+		}
+		if (!baked) return;
+		void this.follow(i);
+		this.render(planet, baked, reach, crop);
+		finishGpu(this.gl!);
+		ctx.globalAlpha = Math.min(1, (performance.now() - baked.readyAt) / FADE_MS);
+		drawCrop(ctx, this.canvas, crop, cx, cy, size);
+		ctx.globalAlpha = 1;
 	}
 
 	private render(planet: Planet, baked: Baked, reach: number, crop: Crop): void {

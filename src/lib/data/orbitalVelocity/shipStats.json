@@ -28,9 +28,9 @@
 		"length": 50
 	},
 	"light-freighter": {
-		"maxSpeed": 420,
-		"acceleration": 170,
-		"turnRate": 1.5,
+		"maxSpeed": 300,
+		"acceleration": 80,
+		"turnRate": 0.95993,
 		"lean": 0.25,
 		"length": 115
 	}

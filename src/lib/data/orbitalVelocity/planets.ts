@@ -1,9 +1,13 @@
-import type { ObjectProps, Planet, PlanetLook } from '$lib/types/orbitalVelocity';
+import type { ObjectOrbit, ObjectProps, Planet, PlanetLook } from '$lib/types/orbitalVelocity';
 
 /** Puts a planet in a system from its entry in the system's data file. */
 export function placePlanet(id: string, entry: unknown): Planet {
-	const { look, ...props } = entry as ObjectProps & { look: PlanetLook };
-	return { id, kind: 'planet', ...props, ...look };
+	const {
+		look,
+		orbit = null,
+		...props
+	} = entry as ObjectProps & { look: PlanetLook; orbit?: ObjectOrbit };
+	return { id, kind: 'planet', ...props, orbit, ...look };
 }
 
 /** Ready-made looks for planets to start from. Each planet keeps its own copy with its other data. */

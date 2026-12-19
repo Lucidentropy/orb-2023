@@ -43,7 +43,7 @@ const LOCAL_PATHS = [
 	...navItems
 		.flatMap((item) => item.subItems ?? [])
 		.filter((item) => item.localOnly)
-		.flatMap((item) => (item.url ? [item.url] : []))
+		.flatMap((item) => (item.url ? [item.url, `/api${item.url}`] : []))
 ];
 
 const matchesPath = (paths: string[], pathname: string) =>

@@ -1,15 +1,17 @@
 <script lang="ts">
 	import { dev } from '$app/environment';
-	import { onMount } from 'svelte';
-	import { fade } from 'svelte/transition';
+	import { goto } from '$app/navigation';
+	import { onMount, tick, untrack } from 'svelte';
 	import { afterPaint } from '$lib/client/afterPaint';
 	import { connectGame, type GameSocket, type GameSocketStatus } from '$lib/client/gameSocket';
 	import { SHIP_ACCENTS, SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
+	import { motionOf, moveObjects, orbitThrough } from '$lib/data/orbitalVelocity/orbits';
 	import { JUMP_DISTANCE, SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 	import { bearingTo, findSystem, STARTING_SYSTEM } from '$lib/data/orbitalVelocity/systems';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
+		ObjectOrbit,
 		OrbitalVelocityClientMessage,
 		OrbitalVelocityServerMessage,
 		ShipClass,
@@ -20,7 +22,11 @@
 	} from '$lib/types/orbitalVelocity';
 	import { Effects } from './effects/effects';
 	import { FrameStats } from './frameStats';
+	import { deviceWantsCalm, graphics, isCalm } from './graphics';
+	import MainMenu from './MainMenu.svelte';
+	import OptionsPanel from './OptionsPanel.svelte';
 	import { nextFrame } from './pause';
+	import { PlayerOptions } from './playerOptions.svelte';
 	import { drawCharge, drawWake, HyperspaceRenderer } from './hyperspace';
 	import { distanceToJumpRange, Jump, jumpHint } from './jump';
 	import Shipyard from './Shipyard.svelte';
@@ -53,10 +59,24 @@
 	interface Props {
 		/** Part of a page rather than filling the window. */
 		small: boolean;
+		/** Who is signed in, with the options saved to their account. */
+		account: { id: string; options: unknown } | null;
+		/** Back from a game, so it waits for the player even with auto-load on. */
+		returned: boolean;
 		onresize: () => void;
+		/** Ends the game and goes back to the title screen. */
+		onquit: () => void;
 	}
 
-	let { small, onresize }: Props = $props();
+	let { small, account, returned, onresize, onquit }: Props = $props();
+
+	const options = new PlayerOptions();
+	let accountId = $derived(account?.id);
+	// Only for another player: the page's data also loads again when the view changes size.
+	$effect.pre(() => {
+		void accountId;
+		untrack(() => options.load(account));
+	});
 
 	let view: HTMLDivElement;
 	let canvas: HTMLCanvasElement;
@@ -69,6 +89,9 @@
 	/** How many ships are in this system, the own one included. */
 	let pilots = $state(1);
 	let mapOpen = $state(false);
+	/** The page opens on the menu, which hides the game until it's started. */
+	let menuOpen = $state(true);
+	let started = $state(false);
 	/** The system to jump to next. */
 	let course = $state.raw<StarSystem | null>(null);
 	let explored = $state<string[]>([STARTING_SYSTEM.id]);
@@ -76,7 +99,7 @@
 	let port = $state.raw<SystemObject | null>(null);
 	let shipClass = $state<ShipClassId>(STARTING_SHIP);
 	let shipyardOpen = $state(false);
-	let panel = $state<'help' | 'ship' | 'system' | null>(null);
+	let panel = $state<'help' | 'options' | 'ship' | 'system' | null>(null);
 	let target = $state.raw<SystemObject | null>(null);
 	/** Counts changes to the system's objects, to redraw the editor and the port card. */
 	let edits = $state(0);
@@ -92,6 +115,9 @@
 	let spare: { system: StarSystem; scene: SystemScene } | null = null;
 	/** How much of the first system has been generated, 0 to 1, or null once the game is ready. */
 	let loading = $state<number | null>(0);
+	let unload = $state.raw<(() => void) | null>(null);
+	/** Goes into the game as soon as it has loaded. */
+	let startWhenReady = false;
 	/** How much of the bottom of the view the buttons take up. */
 	let barHeight = $state(0);
 	/** In the small view the buttons are under the game instead of on top of it. */
@@ -100,6 +126,7 @@
 
 	const keys = { left: false, right: false, thrust: false, reverse: false };
 	const others = new ShipPlayback();
+	moveObjects(STARTING_SYSTEM.objects, Date.now());
 	const start = STARTING_SYSTEM.objects[0] ?? { x: 0, y: 0, radius: 0 };
 	const spawnAngle = Math.random() * Math.PI * 2;
 	const me: ShipState = {
@@ -135,13 +162,16 @@
 		} else {
 			try {
 				await view.requestFullscreen();
+				// Where a browser allows it, Esc opens the menu and holding it leaves full screen.
+				const { keyboard } = navigator as { keyboard?: { lock?(keys: string[]): Promise<void> } };
+				keyboard?.lock?.(['Escape']).catch(() => {});
 			} catch {
 				view.popover = 'manual';
 				view.showPopover();
 				full = true;
 			}
 		}
-		canvas.focus({ preventScroll: true });
+		focusGame();
 	}
 
 	function selectNext() {
@@ -215,8 +245,10 @@
 		const within = (value: number) =>
 			Math.round(Math.min(SYSTEM_RADIUS, Math.max(-SYSTEM_RADIUS, value)));
 		const [x, y] = [within(pointer.x + grab.x), within(pointer.y + grab.y)];
-		if (x === object.x && y === object.y) return;
-		Object.assign(object, { x, y });
+		if (object.orbit) {
+			object.orbit = orbitThrough(object.orbit, system.objects, { x, y }, Date.now());
+		} else if (x === object.x && y === object.y) return;
+		else Object.assign(object, { x, y });
 		edits++;
 	}
 
@@ -228,9 +260,10 @@
 	function land() {
 		if (jump) return;
 		if (port) {
+			const { vx, vy } = motionOf(port);
+			Object.assign(me, { vx, vy, landed: null });
 			port = null;
 			shipyardOpen = false;
-			me.landed = null;
 		} else if (target?.landable && approach(target, me) !== 'far') {
 			if (approach(target, me) === 'fast') return;
 			port = target;
@@ -271,8 +304,7 @@
 		if (!course) return notify('Pick a system on the map first (M)');
 		if (port) return notify(`Course set for ${course.name}. Take off to jump`);
 		if (distanceToJumpRange(me)) return;
-		const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		jump = new Jump(system, course, me, calm);
+		jump = new Jump(system, course, me, isCalm());
 		drag = null;
 		notice.until = 0;
 	}
@@ -306,6 +338,7 @@
 			scene = spare!.scene;
 			spare = left;
 			system = jump.to;
+			moveObjects(system.objects, Date.now());
 			course = null;
 			inHyperspace = false;
 			pilots = 1;
@@ -330,11 +363,97 @@
 			drawFlatShip(ctx, 0, 0, state, color('--orb-highlight', '#9cc8ff'));
 	}
 
+	/** Waits for a closing menu, which keeps the game from taking the focus. */
 	function focusGame() {
-		canvas.focus({ preventScroll: true });
+		void tick().then(() => canvas.focus({ preventScroll: true }));
 	}
 
-	function togglePanel(which: 'help' | 'ship' | 'system') {
+	function openMenu() {
+		Object.assign(keys, { left: false, right: false, thrust: false, reverse: false });
+		drag = null;
+		panel = null;
+		mapOpen = false;
+		menuOpen = true;
+	}
+
+	function closeMenu() {
+		menuOpen = false;
+		if (!started) {
+			started = true;
+			try {
+				if (!localStorage.getItem(HELPED_KEY)) panel = 'help';
+				localStorage.setItem(HELPED_KEY, '1');
+			} catch {
+				// Without storage, help only opens when asked for.
+			}
+		}
+		focusGame();
+	}
+
+	/** Loads the game first if it hasn't been. Without an account, goes to log in and comes back. */
+	function startGame() {
+		if (!account) void goto(`/login?redirectTo=${encodeURIComponent('/orbital-velocity')}`);
+		else if (unload && loading === null) closeMenu();
+		else {
+			startWhenReady = true;
+			unload ??= load();
+		}
+	}
+
+	/** Closes whatever is in front, or opens the menu when nothing is. */
+	function onEscape(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || event.repeat || event.defaultPrevented) return;
+		const { target: focused } = event;
+		if (focused !== document.body && !(focused instanceof Node && view.contains(focused))) return;
+		event.preventDefault();
+		if (panel) {
+			panel = null;
+			focusGame();
+		} else if (mapOpen) toggleMap();
+		else if (!menuOpen) openMenu();
+		else if (started) closeMenu();
+	}
+
+	/** Opens a panel from the menu. On the title screen the menu stays behind it. */
+	function showPanel(which: NonNullable<typeof panel>) {
+		if (started) closeMenu();
+		togglePanel(which);
+	}
+
+	let menuItems = $derived([
+		{
+			label: started ? 'Resume' : account ? 'Start game' : 'Log in to start',
+			key: started ? 'Esc' : undefined,
+			disabled: !!unload && loading !== null,
+			action: started ? closeMenu : startGame
+		},
+		...(started
+			? [
+					{
+						label: 'Map',
+						key: 'M',
+						disabled: inHyperspace,
+						action: () => {
+							closeMenu();
+							toggleMap();
+						}
+					}
+				]
+			: []),
+		{ label: 'Options', key: 'O', action: () => showPanel('options') },
+		{ label: 'Help', key: 'H', action: () => showPanel('help') },
+		...(dev && started
+			? [
+					{ label: 'Edit objects', action: () => showPanel('system') },
+					{ label: 'Tune ship', action: () => showPanel('ship') }
+				]
+			: []),
+		...(full ? [] : [{ label: small ? 'Fill the page' : 'Small view', action: onresize }]),
+		{ label: full ? 'Exit full screen' : 'Full screen', action: () => void toggleFull() },
+		...(started ? [{ label: 'Return to main menu', action: onquit }] : [])
+	]);
+
+	function togglePanel(which: NonNullable<typeof panel>) {
 		panel = panel === which ? null : which;
 		if (panel === 'system') target ??= system.objects[0] ?? null;
 	}
@@ -344,13 +463,14 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
 		const commands: Record<string, () => void> = {
 			l: land,
 			m: toggleMap,
 			j: startJump,
+			o: () => togglePanel('options'),
 			h: () => togglePanel('help')
 		};
 		if (!port) commands.tab = selectNext;
@@ -363,14 +483,12 @@
 
 	/** The map has the focus while it's open, so it takes the keys that close it. */
 	function onMapKey(event: KeyboardEvent) {
-		if (event.key === 'Escape') toggleMap();
-		else if (!/^[mj]$/i.test(event.key) || !onCommand(event)) return;
+		if (!/^[mj]$/i.test(event.key) || !onCommand(event)) return;
 		event.stopPropagation();
 	}
 
 	function onKey(event: KeyboardEvent, down: boolean) {
 		if (down && onCommand(event)) return;
-		if (down && event.key === 'Escape' && view.popover) void toggleFull();
 		const key = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
 		if (!key) return;
 		event.preventDefault();
@@ -402,8 +520,10 @@
 		shipScale = Math.max(0, Math.min(1, shipScale + (port ? -shrink : shrink)));
 		if (port) {
 			const glide = Math.min(1, dt * 8);
-			me.x += (port.x - me.x) * glide;
-			me.y += (port.y - me.y) * glide;
+			const { vx, vy } = motionOf(port);
+			// Moves along with the port, then closes in on it from where it was.
+			me.x += vx * dt + (port.x - vx * dt - me.x) * glide;
+			me.y += vy * dt + (port.y - vy * dt - me.y) * glide;
 			return;
 		}
 		if (jump) {
@@ -473,6 +593,19 @@
 		ctx.lineTo(-10, 12);
 		ctx.closePath();
 		ctx.fill();
+		ctx.restore();
+	}
+
+	/** The path of the object being edited. The middle of the system is at (`cx`, `cy`). */
+	function drawOrbit(ctx: CanvasRenderingContext2D, orbit: ObjectOrbit, cx: number, cy: number) {
+		const { x, y } = system.objects.find(({ id }) => id === orbit.parent) ?? { x: 0, y: 0 };
+		const { distance, tilt, angle } = orbit;
+		ctx.save();
+		ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+		ctx.setLineDash([6, 8]);
+		ctx.beginPath();
+		ctx.ellipse(cx + x, cy + y, distance, distance * Math.cos(tilt), angle, 0, Math.PI * 2);
+		ctx.stroke();
 		ctx.restore();
 	}
 
@@ -557,7 +690,8 @@
 		ctx.restore();
 	}
 
-	onMount(() => {
+	/** Generates the first system, connects and starts drawing. Returns what undoes all of it. */
+	function load(): () => void {
 		const ctx = canvas.getContext('2d')!;
 		const palette = {
 			highlight: color('--orb-highlight', '#9cc8ff'),
@@ -571,14 +705,7 @@
 			// Starts again from the first system.
 		}
 
-		try {
-			if (!localStorage.getItem(HELPED_KEY)) panel = 'help';
-			localStorage.setItem(HELPED_KEY, '1');
-		} catch {
-			// Without storage, help only opens when asked for.
-		}
-
-		// Nothing is moving behind the loading bar, so only the page transition has to be waited for.
+		// Nothing is moving behind the title screen, so only the page transition has to be waited for.
 		const settled = afterPaint();
 		scene = new SystemScene(system, sceneWidth(), () => settled.then(nextFrame));
 		const hyperspace = new HyperspaceRenderer();
@@ -620,6 +747,8 @@
 
 		const stats = new FrameStats();
 		let last = performance.now();
+		/** When the next frame may be drawn, if the frame rate is limited. */
+		let due = 0;
 		let lastSent = 0;
 		let sentThrust = false;
 		let sentLanded: string | null = null;
@@ -627,11 +756,23 @@
 		let sentJumping = false;
 		let sentSystem: string | null = null;
 		let frame = requestAnimationFrame(function loop(now) {
+			const gap = graphics.frameLimit && 1000 / graphics.frameLimit;
+			// Lets a frame through that's only just early, as a limit at the screen's own rate needs.
+			if (gap && now < due - 1) {
+				frame = requestAnimationFrame(loop);
+				return;
+			}
+			due = now - due > gap ? now + gap : due + gap;
 			stats.begin();
 			const dt = Math.min(0.05, (now - last) / 1000);
 			last = now;
+			moveObjects(system.objects, Date.now());
 			if (loading === null) step(dt);
 			else loading = scene.ready && ships.ready ? null : Math.round(scene.progress * 100) / 100;
+			if (loading === null && startWhenReady) {
+				startWhenReady = false;
+				closeMenu();
+			}
 			followPointer();
 
 			const systemId = inHyperspace ? null : system.id;
@@ -653,7 +794,7 @@
 				sentClass = me.shipClass;
 			}
 
-			const dpr = window.devicePixelRatio || 1;
+			const dpr = ((window.devicePixelRatio || 1) * graphics.resolution) / 100;
 			const w = canvas.clientWidth;
 			const h = canvas.clientHeight;
 			const [columns, rows] = [Math.round(w * dpr), Math.round(h * dpr)];
@@ -673,6 +814,8 @@
 			for (const object of inHyperspace ? [] : system.objects)
 				ctx.fillText(object.name, cx + object.x, cy + object.y + object.radius * 1.1 + 18);
 
+			if (panel === 'system' && target?.orbit && !inHyperspace)
+				drawOrbit(ctx, target.orbit, cx, cy);
 			if (target) {
 				ctx.strokeStyle = palette.highlight;
 				ctx.lineWidth = 2;
@@ -720,13 +863,12 @@
 			if (!inHyperspace) drawRadar(ctx, shown, palette, w);
 
 			drawHints(ctx, palette.highlight, w, h);
-			stats.draw(ctx, w - 10, RADAR_SIZE + 20, palette.highlight);
+			if (graphics.metrics && !menuOpen)
+				stats.draw(ctx, w - 10, RADAR_SIZE + 20, palette.highlight);
 			stats.end(() => `${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles`);
 
 			frame = requestAnimationFrame(loop);
 		});
-		canvas.focus();
-
 		return () => {
 			cancelAnimationFrame(frame);
 			socket.close();
@@ -736,8 +878,18 @@
 			ships.dispose();
 			effects.dispose();
 		};
+	}
+
+	onMount(() => {
+		if (account && options.current.autoLoad && !returned) unload = load();
+		return () => {
+			options.flush();
+			unload?.();
+		};
 	});
 </script>
+
+<svelte:window onpagehide={() => options.flush()} onkeydown={onEscape} />
 
 <div
 	bind:this={view}
@@ -760,6 +912,7 @@
 				'overflow-hidden rounded border border-border-faint bg-black focus-within:border-orb-highlight'
 		]}
 		style:bottom={boxed ? `${barHeight}px` : null}
+		inert={menuOpen}
 	>
 		<canvas
 			bind:this={canvas}
@@ -780,26 +933,22 @@
 			onblur={() =>
 				Object.assign(keys, { left: false, right: false, thrust: false, reverse: false })}
 		></canvas>
-		{#if loading !== null}
-			<div
-				class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black px-4 text-sm"
-				out:fade={{ duration: 600 }}
-			>
-				<span class="text-orb-muted">Loading the {system.name} system</span>
-				<div
-					class="progress max-w-64"
-					role="progressbar"
-					aria-label="Loading the game"
-					aria-valuenow={Math.round(loading * 100)}
-				>
-					<div class="progress-bar" style:width="{loading * 100}%"></div>
-				</div>
-			</div>
-		{/if}
 	</div>
-	<div class="pointer-events-none relative min-h-0 flex-1 *:pointer-events-auto">
+	<div
+		class={[
+			'pointer-events-none relative min-h-0 flex-1 *:pointer-events-auto',
+			menuOpen && panel && 'z-20'
+		]}
+		inert={menuOpen && !panel}
+	>
 		{#if panel === 'help'}
 			<GameHelp onclose={() => press(() => togglePanel('help'))} />
+		{:else if panel === 'options'}
+			<OptionsPanel
+				{options}
+				onrelease={focusGame}
+				onclose={() => press(() => togglePanel('options'))}
+			/>
 		{:else if panel === 'ship'}
 			<ShipTuner
 				{shipClass}
@@ -867,7 +1016,9 @@
 
 	<div
 		bind:clientHeight={barHeight}
+		inert={menuOpen}
 		class={[
+			menuOpen && 'invisible',
 			'pointer-events-none relative flex flex-wrap items-center justify-between gap-2 text-sm *:pointer-events-auto',
 			boxed ? 'pt-2' : 'bg-linear-to-t from-black/80 to-transparent px-3 pt-4 pb-2'
 		]}
@@ -896,34 +1047,7 @@
 			<button class="btn-secondary" onclick={() => press(land)}>Land</button>
 			<button class="btn-secondary" onclick={startJump}>Jump</button>
 		</div>
-		<div class="flex flex-wrap gap-2">
-			<button
-				class="btn-secondary"
-				aria-expanded={panel === 'help'}
-				onclick={() => press(() => togglePanel('help'))}>Help</button
-			>
-			<button class="btn-secondary" aria-expanded={mapOpen} onclick={toggleMap}>Map</button>
-			{#if dev}
-				<button
-					class="btn-secondary"
-					aria-expanded={panel === 'system'}
-					onclick={() => press(() => togglePanel('system'))}>Edit objects</button
-				>
-				<button
-					class="btn-secondary"
-					aria-expanded={panel === 'ship'}
-					onclick={() => press(() => togglePanel('ship'))}>Tune ship</button
-				>
-			{/if}
-			{#if !full}
-				<button class="btn-secondary" onclick={() => press(onresize)}>
-					{small ? 'Fill the page' : 'Small view'}
-				</button>
-			{/if}
-			<button class="btn-secondary" onclick={toggleFull}>
-				{full ? 'Exit full screen' : 'Full screen'}
-			</button>
-		</div>
+		<button class="btn-secondary" onclick={openMenu}>Menu</button>
 		<p
 			class={[
 				'm-0 w-full text-center text-xs text-orb-subtle xl:absolute xl:inset-x-0 xl:pointer-events-none',
@@ -933,4 +1057,19 @@
 			Orbital Velocity v{VERSION}
 		</p>
 	</div>
+	{#if menuOpen}
+		<MainMenu
+			items={menuItems}
+			{started}
+			system={system.name}
+			loading={unload ? loading : null}
+			note={started
+				? 'The game keeps going while the menu is open.'
+				: account
+					? 'Ready when you are.'
+					: 'You need a Clan Orb account to play.'}
+			behind={!!panel}
+			calm={options.current.reducedMotion ?? deviceWantsCalm()}
+		/>
+	{/if}
 </div>

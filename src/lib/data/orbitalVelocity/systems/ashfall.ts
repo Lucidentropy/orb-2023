@@ -18,6 +18,7 @@ export const ASHFALL_SYSTEM: StarSystem = {
 			accent: [0.04, 0.006, 0.016],
 			core: [0.2, 0.09, 0.02]
 		},
+		fog: 0.6,
 		starDensity: 0.8
 	},
 	asteroids: {

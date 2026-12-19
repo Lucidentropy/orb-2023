@@ -6,7 +6,7 @@
 		"shipyard": false,
 		"x": 0,
 		"y": 0,
-		"radius": 200,
+		"radius": 600,
 		"spin": 0.014,
 		"axis": [0.32, 0.88, 0.35],
 		"look": {
@@ -57,7 +57,15 @@
 	"orb-station": {
 		"name": "Orb Station",
 		"shipyard": true,
-		"x": 112,
-		"y": -95
+		"x": 875,
+		"y": 285,
+		"orbit": {
+			"parent": "orb-prime",
+			"distance": 757,
+			"speed": 0.01745,
+			"start": 1.29832,
+			"tilt": 0.99484,
+			"angle": 0
+		}
 	}
 }

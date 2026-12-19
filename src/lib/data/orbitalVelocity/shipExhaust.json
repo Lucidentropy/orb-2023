@@ -81,7 +81,7 @@
 		"brightness": 1.5,
 		"heat": 1,
 		"flicker": 0.18,
-		"glow": 1,
+		"glow": 2.5,
 		"sparks": 26,
 		"sparkLife": 0.7,
 		"sparkSize": 1.7,

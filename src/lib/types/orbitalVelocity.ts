@@ -234,6 +234,33 @@ export interface ShipClass {
 /** The parts of a ship that can be tuned in the game. */
 export type ShipTuning = Pick<ShipClass, 'stats' | 'exhaust' | 'look' | 'specs' | 'flags'>;
 
+/** A player's own settings. Amounts are percentages, where 100 is how the game is meant to look. */
+export interface GameOptions {
+	resolution: number;
+	/** How many times larger than shown ships and stations are drawn at most. 1 is off. */
+	smoothing: number;
+	/** Frames per second at most, or 0 for as many as the screen shows. */
+	frameLimit: number;
+	nebula: number;
+	stars: number;
+	fog: number;
+	sparks: number;
+	twinkle: boolean;
+	asteroids: boolean;
+	/** The frame rate and other performance numbers under the radar. */
+	metrics: boolean;
+	/** Loads the game as soon as the page opens, rather than when it's started. */
+	autoLoad: boolean;
+	/** Null follows the device. */
+	reducedMotion: boolean | null;
+}
+
+/** The options that a quality preset decides. */
+export type GraphicsQuality = Omit<
+	GameOptions,
+	'frameLimit' | 'metrics' | 'autoLoad' | 'reducedMotion'
+>;
+
 /** What the space behind a system looks like. The same settings always give the same sky. */
 export interface SystemSky {
 	seed: number;
@@ -250,6 +277,8 @@ export interface SystemSky {
 		/** Small hot spots. */
 		core: LinearColor;
 	} | null;
+	/** Slowly moving glow over the stars, in the nebula's colors. 0 is none, 1 is thick. */
+	fog: number;
 	/** Multiplies the number of stars in every layer. 0 hides them. */
 	starDensity: number;
 }
@@ -384,6 +413,22 @@ export interface PlanetAtmosphere {
 	} | null;
 }
 
+/** A path around another object. Where the object is along it comes from the clock. Angles are in radians. */
+export interface ObjectOrbit {
+	/** The ID of an object in the same system, or null for the middle of the system. */
+	parent: string | null;
+	/** Pixels from the middle of the parent. */
+	distance: number;
+	/** Radians per second, clockwise on screen. */
+	speed: number;
+	/** How far around it starts. */
+	start: number;
+	/** 0 is seen from straight above, a circle. Leaning it makes an oval that passes behind the parent. */
+	tilt: number;
+	/** Turns the oval clockwise on screen. */
+	angle: number;
+}
+
 /** What every object in a system has, whatever its kind. */
 interface SystemObjectBase {
 	/** Unique across all systems, so saved data can refer to it. Don't change it once it's in use. */
@@ -394,9 +439,11 @@ interface SystemObjectBase {
 	landable: boolean;
 	/** Players who land here can change ships. */
 	shipyard: boolean;
-	/** Pixels from the middle of the system, y down the screen. */
+	/** Pixels from the middle of the system, y down the screen. An orbit keeps changing these. */
 	x: number;
 	y: number;
+	/** Null stays in place. */
+	orbit: ObjectOrbit | null;
 	/** Pixels from its middle to its edge. */
 	radius: number;
 	/** Spin axis: x right, y up the screen, z toward the viewer. */
@@ -406,7 +453,7 @@ interface SystemObjectBase {
 }
 
 /** The properties every kind of object shares, which can be edited in the game. */
-export type ObjectProps = Omit<SystemObjectBase, 'id'>;
+export type ObjectProps = Omit<SystemObjectBase, 'id' | 'orbit'>;
 
 export interface Planet extends SystemObjectBase, PlanetLook {
 	kind: 'planet';

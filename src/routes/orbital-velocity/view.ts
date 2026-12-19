@@ -1,12 +1,14 @@
+import { graphics } from './graphics';
+
 /**
  * How far the camera leans back from straight overhead. Only the models lean: positions stay flat,
  * one world unit to one pixel, so flying feels the same in every direction.
  */
 export const VIEW_TILT = (35 * Math.PI) / 180;
 
-/** How much larger than shown to draw models, for smooth edges. Sharp screens need less of it. */
+/** How much larger than shown to draw models, for smooth edges. Sharp screens need less of it, and the player sets the most. */
 export function supersample(dpr: number): number {
-	return Math.min(2, Math.max(1, 3 / dpr));
+	return Math.min(graphics.smoothing, Math.max(1, 3 / dpr));
 }
 
 /** Where sunlight comes from, for every model: x right, y up the screen, z toward the viewer. */

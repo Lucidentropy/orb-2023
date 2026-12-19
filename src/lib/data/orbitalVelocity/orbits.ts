@@ -1,0 +1,179 @@
+import type { ObjectOrbit, SystemObject } from '$lib/types/orbitalVelocity';
+import { SYSTEM_RADIUS } from './space';
+import { isAllowed, type NumberControl } from './tuning';
+
+const FULL_TURN = Math.PI * 2;
+/** An orbit seen almost edge on is treated as a little rounder when working out a place on it. */
+const MIN_SQUASH = 0.1;
+
+type OrbitNumbers = Omit<ObjectOrbit, 'parent'>;
+
+export const ORBIT_CONTROLS: Record<keyof OrbitNumbers, NumberControl> = {
+	distance: { label: 'Distance (px)', min: 10, max: SYSTEM_RADIUS, step: 1 },
+	speed: { label: 'Speed (°/s)', min: -10, max: 10, step: 0.001, degrees: true },
+	start: { label: 'Place along it (°)', min: 0, max: 360, step: 1, degrees: true },
+	tilt: { label: 'Tilt (°)', min: 0, max: 90, step: 1, degrees: true },
+	angle: { label: 'Angle (°)', min: -180, max: 180, step: 1, degrees: true }
+};
+
+/** How an object is moving: pixels per second, and how far in front of the system's plane it is. */
+interface Motion {
+	vx: number;
+	vy: number;
+	depth: number;
+}
+
+const STILL: Motion = { vx: 0, vy: 0, depth: 0 };
+const motions = new WeakMap<SystemObject, Motion>();
+/** Where objects that orbit would be if they didn't, as `x` and `y` follow the orbit. */
+const restingPlaces = new WeakMap<SystemObject, { x: number; y: number }>();
+
+export function motionOf(object: SystemObject): Motion {
+	return motions.get(object) ?? STILL;
+}
+
+export function restingPlace(object: SystemObject): { x: number; y: number } {
+	const { x, y } = restingPlaces.get(object) ?? object;
+	return { x, y };
+}
+
+/** Starts, changes or ends an object's orbit. Without one, it goes back to its own place. */
+export function setOrbit(object: SystemObject, orbit: ObjectOrbit | null): void {
+	if (orbit && !restingPlaces.has(object)) restingPlaces.set(object, restingPlace(object));
+	if (!orbit) {
+		Object.assign(object, restingPlace(object));
+		restingPlaces.delete(object);
+		motions.delete(object);
+	}
+	object.orbit = orbit;
+}
+
+function parentOf(object: SystemObject, objects: SystemObject[]): SystemObject | undefined {
+	return objects.find(({ id }) => id === object.orbit?.parent);
+}
+
+/** Whether an object is `other`, or orbits it directly or through others. */
+function follows(object: SystemObject, other: SystemObject, objects: SystemObject[]): boolean {
+	const parent = parentOf(object, objects);
+	return object === other || (!!parent && follows(parent, other, objects));
+}
+
+/** What an object can orbit: anything but itself and what orbits it. */
+export function possibleParents(object: SystemObject, objects: SystemObject[]): SystemObject[] {
+	return objects.filter((other) => !follows(other, object, objects));
+}
+
+/** A point on an orbit, from the middle of it. The near half is the lower one until it's turned. */
+function pointOn({ distance, tilt, angle }: ObjectOrbit, turned: number) {
+	const across = Math.cos(turned) * distance;
+	const down = Math.sin(turned) * distance * Math.cos(tilt);
+	return {
+		x: across * Math.cos(angle) - down * Math.sin(angle),
+		y: across * Math.sin(angle) + down * Math.cos(angle),
+		depth: Math.sin(turned) * distance * Math.sin(tilt)
+	};
+}
+
+/**
+ * Moves everything that orbits to where it is at a time in ms. It only depends on the clock, so
+ * every player sees the same.
+ */
+export function moveObjects(objects: SystemObject[], time: number): void {
+	const moved = new Set<SystemObject>();
+	const move = (object: SystemObject) => {
+		const { orbit } = object;
+		if (!orbit || moved.has(object)) return;
+		moved.add(object);
+		if (!restingPlaces.has(object)) restingPlaces.set(object, restingPlace(object));
+		const parent = parentOf(object, objects);
+		if (parent) move(parent);
+		const { x, y } = parent ?? { x: 0, y: 0 };
+		const around = parent ? motionOf(parent) : STILL;
+		const turned = (orbit.start + (orbit.speed * time) / 1000) % FULL_TURN;
+		const place = pointOn(orbit, turned);
+		const ahead = pointOn(orbit, turned + Math.PI / 2);
+		object.x = x + place.x;
+		object.y = y + place.y;
+		motions.set(object, {
+			vx: around.vx + ahead.x * orbit.speed,
+			vy: around.vy + ahead.y * orbit.speed,
+			depth: around.depth + place.depth
+		});
+	};
+	objects.forEach(move);
+}
+
+/** The orbit changed to go through a point in the system at a time in ms. */
+export function orbitThrough(
+	orbit: ObjectOrbit,
+	objects: SystemObject[],
+	point: { x: number; y: number },
+	time: number
+): ObjectOrbit {
+	const { x, y } = objects.find(({ id }) => id === orbit.parent) ?? { x: 0, y: 0 };
+	const [dx, dy] = [point.x - x, point.y - y];
+	const [c, s] = [Math.cos(orbit.angle), Math.sin(orbit.angle)];
+	const across = dx * c + dy * s;
+	const down = (dy * c - dx * s) / Math.max(MIN_SQUASH, Math.cos(orbit.tilt));
+	const { min, max } = ORBIT_CONTROLS.distance;
+	return {
+		...orbit,
+		distance: Math.round(Math.min(max, Math.max(min, Math.hypot(across, down)))),
+		start: startFor(Math.atan2(down, across), orbit.speed, time)
+	};
+}
+
+/** Where an orbit has to start to have turned this far at a time in ms. */
+function startFor(turned: number, speed: number, time: number): number {
+	const start = (turned - (speed * time) / 1000) % FULL_TURN;
+	return Number((start < 0 ? start + FULL_TURN : start).toFixed(5)) % FULL_TURN;
+}
+
+/** The orbit at another speed, without the object jumping to another place along it. */
+export function withSpeed(orbit: ObjectOrbit, speed: number, time: number): ObjectOrbit {
+	const turned = orbit.start + (orbit.speed * time) / 1000;
+	return { ...orbit, speed, start: startFor(turned, speed, time) };
+}
+
+/** How far anything that moves along with an object can get from its middle. */
+function reachOf(object: SystemObject, objects: SystemObject[]): number {
+	const orbiting = objects.filter((other) => parentOf(other, objects) === object);
+	const reaches = orbiting.map((other) => other.orbit!.distance + reachOf(other, objects));
+	return Math.max(object.radius, ...reaches);
+}
+
+/** Circles covering everywhere the objects can ever be, whatever the time. */
+export function sweptAreas(objects: SystemObject[]): { x: number; y: number; radius: number }[] {
+	return objects.flatMap((object) => {
+		const { orbit } = object;
+		if (!orbit) return [{ x: object.x, y: object.y, radius: object.radius }];
+		const parent = parentOf(object, objects);
+		// Covered by the parent, which counts everything around it.
+		if (parent?.orbit) return [];
+		const { x, y } = parent ?? { x: 0, y: 0 };
+		const radius = reachOf(object, objects);
+		const steps = Math.ceil((FULL_TURN * orbit.distance) / radius) + 1;
+		return Array.from({ length: steps }, (_, i) => {
+			const place = pointOn(orbit, (i / steps) * FULL_TURN);
+			return { x: x + place.x, y: y + place.y, radius };
+		});
+	});
+}
+
+/** Reads an object's orbit from a request: null for none, or undefined if it's not allowed. */
+export function readOrbit(
+	value: unknown,
+	object: SystemObject,
+	objects: SystemObject[]
+): ObjectOrbit | null | undefined {
+	if (value === null) return null;
+	if (!value || typeof value !== 'object') return undefined;
+	const given = value as Record<string, unknown>;
+	const { parent } = given;
+	if (parent !== null && !possibleParents(object, objects).some(({ id }) => id === parent))
+		return undefined;
+	const controls = Object.entries(ORBIT_CONTROLS);
+	if (!controls.every(([key, control]) => isAllowed(control, given[key]))) return undefined;
+	const numbers = Object.fromEntries(controls.map(([key]) => [key, given[key]]));
+	return { parent, ...numbers } as ObjectOrbit;
+}

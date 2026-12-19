@@ -1,4 +1,5 @@
 import type {
+	ObjectOrbit,
 	ObjectProps,
 	Station,
 	StationClass,
@@ -112,7 +113,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 
 /** A station's own settings. Those left out come from its class. */
 export type StationPlace = Pick<ObjectProps, 'name' | 'x' | 'y'> &
-	Partial<ObjectProps> & { look?: SavedStationLook };
+	Partial<ObjectProps> & { orbit?: ObjectOrbit; look?: SavedStationLook };
 
 /** Only what differs from the station's class. */
 export type SavedStationLook = Partial<Omit<StationLook, 'colors' | 'counts'>> & {
@@ -153,6 +154,7 @@ export function placeStation(
 		radius,
 		axis,
 		spin,
+		orbit: null,
 		...place
 	};
 }

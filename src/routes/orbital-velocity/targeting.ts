@@ -1,3 +1,4 @@
+import { motionOf } from '$lib/data/orbitalVelocity/orbits';
 import type { ShipState, SystemObject } from '$lib/types/orbitalVelocity';
 
 /** How far past an object's edge a ship can still land, in pixels. */
@@ -39,10 +40,11 @@ export function objectAt(objects: SystemObject[], x: number, y: number): SystemO
 	);
 }
 
-/** Whether a ship is close and slow enough to land. */
+/** Whether a ship is close enough to land, and slow enough next to an object that may be moving too. */
 export function approach(object: SystemObject, ship: ShipState): Approach {
 	if (distanceTo(object, ship) > LANDING_REACH) return 'far';
-	return Math.hypot(ship.vx, ship.vy) > LANDING_SPEED ? 'fast' : 'ready';
+	const { vx, vy } = motionOf(object);
+	return Math.hypot(ship.vx - vx, ship.vy - vy) > LANDING_SPEED ? 'fast' : 'ready';
 }
 
 export function targetHint(object: SystemObject, ship: ShipState): string {

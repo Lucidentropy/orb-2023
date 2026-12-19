@@ -1,6 +1,8 @@
 import { STAR_FIELD } from '$lib/data/orbitalVelocity/space';
 import { compileProgram } from './compileProgram';
+import type { Fog } from './fog';
 import { finishGpu } from './gpuMeter';
+import { graphics, isCalm } from './graphics';
 
 /** Pixels across the halo of a bright star. */
 const GLOW_SIZE = 96;
@@ -19,6 +21,8 @@ uniform vec2 uTile;
 uniform vec2 uView;
 uniform vec2 uSmear;
 uniform float uPixel;
+uniform float uTime;
+uniform float uTwinkle;
 out vec2 vAt;
 flat out float vRadius;
 flat out vec4 vLook;
@@ -29,7 +33,10 @@ void main() {
 	vec2 at = mod(aStar.xy + uOffset + ${MARGIN}.0, FIELD) - ${MARGIN}.0 + uTile;
 	vRadius = aStar.z / 2.0;
 	vLook = aLook;
-	vAlpha = aStar.w;
+	// Each star keeps its own time. Two waves that rarely line up look less regular than one.
+	vec2 own = fract(aStar.xy * vec2(0.137, 0.173)) * 6.28318;
+	float wave = sin(uTime * (0.6 + own.x * 0.25) + own.y) * sin(uTime * 0.37 + own.x);
+	vAlpha = min(1.0, aStar.w * (0.9 + (aLook.w > 0.5 ? 0.25 : 0.5) * wave * uTwinkle));
 	float smear = length(uSmear);
 	if (smear > 0.0) {
 		vec2 along = uSmear / smear;
@@ -96,7 +103,16 @@ interface Layer {
 	vertices: WebGLVertexArrayObject;
 }
 
-const UNIFORMS = ['uOffset', 'uTile', 'uView', 'uSmear', 'uPixel', 'uFade'] as const;
+const UNIFORMS = [
+	'uOffset',
+	'uTile',
+	'uView',
+	'uSmear',
+	'uPixel',
+	'uFade',
+	'uTime',
+	'uTwinkle'
+] as const;
 
 const wrap = (value: number, size: number) => ((value % size) + size) % size;
 
@@ -108,7 +124,8 @@ export class StarField {
 
 	constructor(
 		private gl: WebGL2RenderingContext,
-		layers: { depth: number; stars: Star[] }[]
+		layers: { depth: number; stars: Star[] }[],
+		private fog: Fog | null
 	) {
 		this.program = compileProgram(gl, VERTEX, FRAGMENT);
 		this.uniforms = Object.fromEntries(
@@ -133,7 +150,10 @@ export class StarField {
 		});
 	}
 
-	/** Draws the stars around (`x`, `y`) onto a 2D canvas `w` by `h` CSS pixels. `velocity` stretches them. */
+	/**
+	 * Draws the stars around (`x`, `y`), and the fog over them, onto a 2D canvas `w` by `h` CSS pixels.
+	 * `velocity` stretches the stars. `time` is in seconds.
+	 */
 	draw(
 		ctx: CanvasRenderingContext2D,
 		x: number,
@@ -141,7 +161,8 @@ export class StarField {
 		w: number,
 		h: number,
 		velocity: { x: number; y: number },
-		fade: number
+		fade: number,
+		time: number
 	): void {
 		const { gl, uniforms } = this;
 		const canvas = gl.canvas as HTMLCanvasElement;
@@ -161,6 +182,8 @@ export class StarField {
 		gl.uniform2f(uniforms.uView, w, h);
 		gl.uniform1f(uniforms.uPixel, w / width);
 		gl.uniform1f(uniforms.uFade, fade);
+		gl.uniform1f(uniforms.uTime, time);
+		gl.uniform1f(uniforms.uTwinkle, graphics.twinkle && !isCalm() ? 1 : 0);
 		for (const { depth, count, vertices } of this.layers) {
 			const smear = [velocity.x, velocity.y].map((v) => v * depth * SMEAR_SECONDS);
 			const smeared = Math.hypot(...smear) > MIN_SMEAR;
@@ -170,14 +193,17 @@ export class StarField {
 				wrap(w / 2 - x * depth, STAR_FIELD.width),
 				wrap(h / 2 - y * depth, STAR_FIELD.height)
 			);
+			// Stars are in no particular order, so leaving out the last ones thins them evenly.
+			const shown = Math.round((count * graphics.stars) / 100);
 			gl.bindVertexArray(vertices);
 			for (let left = 0; left < w + MARGIN * 2; left += STAR_FIELD.width) {
 				for (let top = 0; top < h + MARGIN * 2; top += STAR_FIELD.height) {
 					gl.uniform2f(uniforms.uTile, left, top);
-					gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+					gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, shown);
 				}
 			}
 		}
+		this.fog?.draw(x, y, w, h, time, fade);
 		finishGpu(gl);
 		ctx.drawImage(canvas, 0, 0, w, h);
 	}

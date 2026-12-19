@@ -26,6 +26,7 @@ export const HOME_SYSTEM: StarSystem = {
 			accent: [0.033, 0.008, 0.038],
 			core: [0.17, 0.07, 0.035]
 		},
+		fog: 0.5,
 		starDensity: 1
 	},
 	asteroids: {
