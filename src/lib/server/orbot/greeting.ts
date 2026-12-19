@@ -32,16 +32,29 @@ function closedToMessages(err: unknown): boolean {
 	return (err as { code?: unknown })?.code === RESTJSONErrorCodes.CannotSendMessagesToThisUser;
 }
 
-/** Saves the greeting. Returns why not when refused. */
-export async function setGreeting(on: boolean, text: string): Promise<string | null> {
-	const message = cleanMessage(text);
-	if (on && !message) return 'Write a message before turning the greeting on.';
-	const refused = tooLong(message);
-	if (refused) return refused;
+async function save({ on, message }: OrbotGreeting) {
 	await sql`
 		INSERT INTO orbot_settings (key, value) VALUES ('greeting', ${JSON.stringify({ on, message })})
 		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
 	`;
+}
+
+/** Turns the greeting on or off. Returns why not when refused. */
+export async function switchGreeting(on: boolean): Promise<string | null> {
+	const { message } = await greeting();
+	if (on && !message) return 'Save a message before turning the greeting on.';
+	await save({ on, message });
+	return null;
+}
+
+/** Saves the greeting's message. Returns why not when refused. */
+export async function setGreetingMessage(text: string): Promise<string | null> {
+	const message = cleanMessage(text);
+	const refused = tooLong(message);
+	if (refused) return refused;
+	const { on } = await greeting();
+	if (on && !message) return 'Turn the greeting off before clearing its message.';
+	await save({ on, message });
 	return null;
 }
 

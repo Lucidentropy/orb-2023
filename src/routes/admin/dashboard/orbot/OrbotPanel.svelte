@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import Icon from 'svelte-awesome/components/Icon.svelte';
 	import { enhance } from '$app/forms';
 	import { invalidate } from '$app/navigation';
@@ -212,6 +213,16 @@
 		() =>
 		async ({ update }: { update: (options?: { reset?: boolean }) => Promise<void> }) =>
 			update({ reset: false });
+
+	/** Puts the greeting switch back when turning it on or off was refused. */
+	const switchGreeting: SubmitFunction = ({ formElement }) => {
+		return async ({ result, update }) => {
+			await update({ reset: false });
+			const toggle = formElement.elements.namedItem('on');
+			if (result.type !== 'success' && toggle instanceof HTMLInputElement)
+				toggle.checked = !!data.greeting?.on;
+		};
+	};
 
 	const readOnly = $derived(!canManageAdmin());
 </script>
@@ -594,12 +605,7 @@
 								</p>
 							</div>
 						{/if}
-						<form
-							method="POST"
-							action="?/greeting"
-							class="flex flex-col gap-4"
-							use:enhance={keepForm}
-						>
+						<form method="POST" action="?/greetingSwitch" use:enhance={switchGreeting}>
 							<fieldset disabled={readOnly} class="contents">
 								<label class="check">
 									<input
@@ -608,9 +614,19 @@
 										class="switch-input"
 										name="on"
 										checked={data.greeting.on}
+										onchange={(e) => e.currentTarget.form?.requestSubmit()}
 									/>
 									Greet new members
 								</label>
+							</fieldset>
+						</form>
+						<form
+							method="POST"
+							action="?/greetingMessage"
+							class="flex flex-col gap-4"
+							use:enhance={keepForm}
+						>
+							<fieldset disabled={readOnly} class="contents">
 								<div class="w-full max-w-xl">
 									<label class="admin-field-label" for="greeting-message">Message</label>
 									<textarea
@@ -622,8 +638,8 @@
 										value={data.greeting.message}
 									></textarea>
 									<p class="field-hint">
-										Up to {GREETING_LIMIT.toLocaleString()} characters. Discord formatting works, such
-										as **bold** and links.
+										Up to {GREETING_LIMIT.toLocaleString()}
+										characters. Discord formatting works, such as **bold** and links.
 									</p>
 								</div>
 								<div>

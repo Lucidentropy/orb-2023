@@ -499,7 +499,7 @@
 
     /* Checkboxes, radios and switches */
     .check {
-        @apply inline-flex cursor-pointer items-center gap-2 text-sm text-orb-muted transition-colors select-none;
+        @apply inline-flex w-fit cursor-pointer items-center gap-2 text-sm text-orb-muted transition-colors select-none;
     }
 
     .check:hover {
@@ -782,6 +782,12 @@
     /* Form fields */
     .field-label {
         @apply block font-mono text-xs font-semibold uppercase tracking-widest text-orb-muted mb-1;
+    }
+
+    /* Only the text is clickable, not the empty space beside it. */
+    label.field-label,
+    label.admin-field-label {
+        @apply w-fit;
     }
 
     .field-hint {

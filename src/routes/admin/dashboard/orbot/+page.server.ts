@@ -14,7 +14,12 @@ import {
 } from '$lib/server/orbot/client';
 import { activityReport, scanHistory, topReactions } from '$lib/server/orbot/activity';
 import { orbotGuildSummary, orbotMembers } from '$lib/server/orbot/guild';
-import { greeting, setGreeting, testGreeting } from '$lib/server/orbot/greeting';
+import {
+	greeting,
+	setGreetingMessage,
+	switchGreeting,
+	testGreeting
+} from '$lib/server/orbot/greeting';
 import { otherHolder } from '$lib/server/orbot/lease';
 import { setReactivate } from '$lib/server/orbot/reactivate';
 import { addRoomWord, removeRoomWord, roomWords, setRoomsHub } from '$lib/server/orbot/rooms';
@@ -171,14 +176,22 @@ export const actions = {
 		return { done: role ? `Reacting 👍 to that message now gives ${role}.` : 'Reactivate is off.' };
 	},
 
-	greeting: async (event) => {
+	greetingSwitch: async (event) => {
 		requirePermission(event, 'admin.manage');
-		const form = await event.request.formData();
-		const on = form.get('on') === 'on';
-		const refused = await setGreeting(on, String(form.get('message') ?? ''));
+		const on = (await event.request.formData()).get('on') === 'on';
+		const refused = await switchGreeting(on);
 		if (refused) return fail(400, { message: refused });
-		await audit(event, { action: 'admin_orbot_greeting', target: null, details: { on } });
-		return { done: on ? 'Saved. New members get this message.' : 'Saved. The greeting is off.' };
+		await audit(event, { action: 'admin_orbot_greeting_switch', target: null, details: { on } });
+		return { done: on ? 'New members now get the greeting.' : 'The greeting is off.' };
+	},
+
+	greetingMessage: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const text = String((await event.request.formData()).get('message') ?? '');
+		const refused = await setGreetingMessage(text);
+		if (refused) return fail(400, { message: refused });
+		await audit(event, { action: 'admin_orbot_greeting', target: null });
+		return { done: 'Saved the greeting message.' };
 	},
 
 	greetingTest: async (event) => {

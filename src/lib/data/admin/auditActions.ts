@@ -43,6 +43,7 @@ export const AUDIT_ACTIONS = {
 	admin_orbot_room_word_added: 'Added a custom room word',
 	admin_orbot_room_word_removed: 'Removed a custom room word',
 	admin_orbot_greeting: 'Changed the Discord greeting',
+	admin_orbot_greeting_switch: 'Turned the Discord greeting on or off',
 	admin_orbot_greeting_test: 'Sent a test Discord greeting'
 } as const;
 
