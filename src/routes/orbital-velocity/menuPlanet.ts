@@ -56,6 +56,7 @@ const randomPlanet = (): Planet => ({
 	description: '',
 	landable: false,
 	shipyard: false,
+	outfitter: false,
 	x: 0,
 	y: 0,
 	orbit: null,

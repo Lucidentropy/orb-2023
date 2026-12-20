@@ -132,6 +132,15 @@ export class SystemScene {
 		return rocks;
 	}
 
+	/** Draws one object close up, with whatever is behind it, onto a 2D canvas scaled to `w` by `h` CSS pixels. */
+	portrait(ctx: CanvasRenderingContext2D, object: SystemObject, w: number, h: number): void {
+		const zoom = (h * 0.34) / object.radius;
+		ctx.save();
+		ctx.scale(zoom, zoom);
+		this.draw(ctx, object.x, object.y, w / zoom, h / zoom, { x: 0, y: 0 });
+		ctx.restore();
+	}
+
 	/** Objects on leaning orbits pass behind and in front of others. At the same depth, stations are on top. */
 	private backToFront(): SystemObject[] {
 		const layer = ({ kind }: SystemObject) => (kind === 'planet' ? 0 : 1);

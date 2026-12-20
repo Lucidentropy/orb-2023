@@ -1,8 +1,8 @@
 import { afterPaint } from '$lib/client/afterPaint';
+import type { Jump } from '$lib/orbitalVelocity/jump';
 import type { LinearColor, ShipState, StarSystem } from '$lib/types/orbitalVelocity';
 import { toHex } from './colors';
 import { compileInBackground } from './compileProgram';
-import type { Jump } from './jump';
 import { QUAD_VERTEX } from './planetShaders';
 import { finishGpu, watchGpu } from './gpuMeter';
 

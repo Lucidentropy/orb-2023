@@ -1,6 +1,7 @@
 import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
+import { DEFAULT_TRAFFIC } from '../traffic';
 import ashfall from './ashfall.json';
 
 export const ASHFALL_SYSTEM: StarSystem = {
@@ -10,6 +11,7 @@ export const ASHFALL_SYSTEM: StarSystem = {
 	links: ['home'],
 	objects: [placePlanet('ashfall', ashfall.ashfall)],
 	light: savedLight(ashfall),
+	traffic: DEFAULT_TRAFFIC,
 	sky: {
 		seed: 23,
 		nebula: {

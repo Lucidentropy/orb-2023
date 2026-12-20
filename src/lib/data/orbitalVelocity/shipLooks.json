@@ -3,5 +3,10 @@
 	"scout": {},
 	"courier": {},
 	"fighter": {},
-	"light-freighter": {}
+	"light-freighter": {},
+	"gunboat": {},
+	"clipper": {},
+	"corvette": {},
+	"heavy-freighter": {},
+	"cruiser": {}
 }

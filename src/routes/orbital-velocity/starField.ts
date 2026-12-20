@@ -7,9 +7,10 @@ import { graphics, isCalm } from './graphics';
 /** Pixels across the halo of a bright star. */
 const GLOW_SIZE = 96;
 const MARGIN = GLOW_SIZE / 2;
-/** How long a star's light smears for at high speed, in seconds, and the shortest smear that shows. */
+/** How long a star's light smears for at high speed, in seconds. */
 const SMEAR_SECONDS = 0.05;
-const MIN_SMEAR = 3;
+/** Length of a smear, in pixels, that has turned a star all the way from a dot into a streak. */
+const STREAK = 40;
 /** Place, size, alpha, color and whether it has a halo. */
 const FLOATS = 8;
 
@@ -23,6 +24,7 @@ uniform vec2 uSmear;
 uniform float uPixel;
 uniform float uTime;
 uniform float uTwinkle;
+/** Along the smear from where the star is, and across it. */
 out vec2 vAt;
 flat out float vRadius;
 flat out vec4 vLook;
@@ -38,14 +40,10 @@ void main() {
 	float wave = sin(uTime * (0.6 + own.x * 0.25) + own.y) * sin(uTime * 0.37 + own.x);
 	vAlpha = min(1.0, aStar.w * (0.9 + (aLook.w > 0.5 ? 0.25 : 0.5) * wave * uTwinkle));
 	float smear = length(uSmear);
-	if (smear > 0.0) {
-		vec2 along = uSmear / smear;
-		vAt = vec2(0.0, (corner.x * 2.0 - 1.0) * (vRadius * 0.45 + uPixel));
-		at += uSmear * corner.y + vec2(-along.y, along.x) * vAt.y;
-	} else {
-		vAt = (corner * 2.0 - 1.0) * (aLook.w > 0.5 ? ${MARGIN}.0 : vRadius + uPixel);
-		at += vAt;
-	}
+	vec2 along = smear > 0.0 ? uSmear / smear : vec2(1.0, 0.0);
+	float reach = aLook.w > 0.5 ? ${MARGIN}.0 : vRadius + uPixel;
+	vAt = vec2(mix(-reach, smear + reach, corner.y), (corner.x * 2.0 - 1.0) * reach);
+	at += along * vAt.x + vec2(-along.y, along.x) * vAt.y;
 	gl_Position = vec4((at / uView * 2.0 - 1.0) * vec2(1.0, -1.0), 0.0, 1.0);
 }`;
 
@@ -65,24 +63,22 @@ float between(float from, float to, float low, float high, float at) {
 }
 
 void main() {
-	float off = length(vAt);
-	float alpha;
-	vec3 tint = vLook.rgb;
-	if (uSmear != vec2(0.0)) {
-		alpha = clamp((vRadius * 0.45 - off) / uPixel + 0.5, 0.0, 1.0);
-		tint = vec3(0.81, 0.886, 1.0);
-	} else {
-		alpha = clamp((vRadius - off) / max(vRadius * 0.65, uPixel), 0.0, 1.0);
-		float halo = 0.0;
-		if (vLook.w > 0.5) {
-			float reach = off / ${MARGIN}.0;
-			halo = between(0.565, 0.282, 0.0, 0.06, reach);
-			halo = reach > 0.06 ? between(0.282, 0.086, 0.06, 0.2, reach) : halo;
-			halo = reach > 0.2 ? between(0.086, 0.024, 0.2, 0.5, reach) : halo;
-			halo = reach > 0.5 ? between(0.024, 0.0, 0.5, 1.0, reach) : halo;
-		}
-		alpha += halo * (1.0 - alpha);
+	float smear = length(uSmear);
+	float streak = smoothstep(0.0, ${STREAK}.0, smear);
+	float off = length(vec2(vAt.x - clamp(vAt.x, 0.0, smear), vAt.y));
+	float radius = vRadius * mix(1.0, 0.55, streak);
+	float alpha = clamp((radius - off) / max(radius * 0.65, uPixel), 0.0, 1.0);
+	vec3 tint = mix(vLook.rgb, vec3(0.81, 0.886, 1.0), streak * 0.8);
+	if (vLook.w > 0.5) {
+		float reach = off / ${MARGIN}.0;
+		float halo = between(0.565, 0.282, 0.0, 0.06, reach);
+		halo = reach > 0.06 ? between(0.282, 0.086, 0.06, 0.2, reach) : halo;
+		halo = reach > 0.2 ? between(0.086, 0.024, 0.2, 0.5, reach) : halo;
+		halo = reach > 0.5 ? between(0.024, 0.0, 0.5, 1.0, reach) : halo;
+		alpha += halo * (1.0 - alpha) * (1.0 - streak);
 	}
+	// The tail fades out toward where the star was.
+	alpha *= mix(1.0, 0.15, streak * clamp(vAt.x / max(smear, 1.0), 0.0, 1.0));
 	alpha *= vAlpha * uFade;
 	color = vec4(tint * alpha, alpha);
 }`;
@@ -186,8 +182,7 @@ export class StarField {
 		gl.uniform1f(uniforms.uTwinkle, graphics.twinkle && !isCalm() ? 1 : 0);
 		for (const { depth, count, vertices } of this.layers) {
 			const smear = [velocity.x, velocity.y].map((v) => v * depth * SMEAR_SECONDS);
-			const smeared = Math.hypot(...smear) > MIN_SMEAR;
-			gl.uniform2fv(uniforms.uSmear, smeared ? smear : [0, 0]);
+			gl.uniform2fv(uniforms.uSmear, smear);
 			gl.uniform2f(
 				uniforms.uOffset,
 				wrap(w / 2 - x * depth, STAR_FIELD.width),

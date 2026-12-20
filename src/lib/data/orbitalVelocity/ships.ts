@@ -4,15 +4,15 @@ import type {
 	ShipClass,
 	ShipClassId,
 	ShipColors,
-	ShipDetail,
 	ShipExhaust,
 	ShipLook,
-	ShipModel,
-	ShipTuning
+	ShipModel
 } from '$lib/types/orbitalVelocity';
+import { CLIPPER, CORVETTE, CRUISER, GUNBOAT, HEAVY_FREIGHTER } from './biggerShips';
 import shipExhaust from './shipExhaust.json';
 import shipFlags from './shipFlags.json';
 import shipLooks from './shipLooks.json';
+import { fin, FINS, pair, type ShipDesign } from './shipParts';
 import shipSpecs from './shipSpecs.json';
 import shipStats from './shipStats.json';
 
@@ -33,31 +33,12 @@ const COLORS: ShipColors = {
 	rightLight: [0.05, 1, 0.15]
 };
 
-/** Accent colors that tell your own ship from everyone else's. */
-export const SHIP_ACCENTS: Record<'own' | 'other', LinearColor> = {
+/** Accent colors that tell your own ship from other players' and from those nobody is playing. */
+export const SHIP_ACCENTS: Record<'own' | 'other' | 'trader', LinearColor> = {
 	own: [0.025, 0.14, 0.45],
-	other: [0.5, 0.14, 0.02]
+	other: [0.5, 0.14, 0.02],
+	trader: [0.09, 0.2, 0.1]
 };
-
-const FINS: ShipDetail = { label: 'Fin height', min: 0, max: 2, step: 0.05, start: 1 };
-
-/** A fin some share of its full height, still standing in the same place. */
-function fin(part: ModelPart, share: number): ModelPart[] {
-	if (!share) return [];
-	const [x, y, z] = part.at;
-	const [width, length, height] = part.size;
-	return [
-		{
-			...part,
-			at: [x, y, z + (height * (share - 1)) / 2],
-			size: [width, length, height * share],
-			drop: (part.drop ?? 0) * share
-		}
-	];
-}
-
-/** What's written here for each ship. The rest is tuned in the game and kept in the JSON files. */
-type ShipDesign = Omit<ShipClass, keyof ShipTuning>;
 
 /** Models run from about -1 at the engines to 1 at the nose. */
 const SHUTTLE: ShipDesign = {
@@ -144,7 +125,8 @@ const SHUTTLE: ShipDesign = {
 			engines: [
 				{ at: [-0.41 - 0.16 * pods, -1.07, -0.06], radius: 0.13 * pods },
 				{ at: [0.41 + 0.16 * pods, -1.07, -0.06], radius: 0.13 * pods }
-			]
+			],
+			hardpoints: { guns: [[0, 0.9, -0.2], ...pair(0.5, 0.1, -0.06)], turrets: [[0, -0.2, 0.36]] }
 		})
 	}
 };
@@ -236,7 +218,11 @@ const SCOUT: ShipDesign = {
 				{ at: [0, -0.99, 0], radius: 0.13 },
 				{ at: [-0.3, -1.05, 0], radius: 0.09 },
 				{ at: [0.3, -1.05, 0], radius: 0.09 }
-			]
+			],
+			hardpoints: {
+				guns: [...pair(0.26, 0, -0.07), ...pair(0.6 * wings, -0.4, -0.07)],
+				turrets: [[0, -0.3, 0.27]]
+			}
 		})
 	}
 };
@@ -331,7 +317,14 @@ const COURIER: ShipDesign = {
 				{ at: [0.12, -0.91, 0], radius: 0.1 },
 				{ at: [-0.46, -0.43 * pods - 0.29, -0.04], radius: 0.08 },
 				{ at: [0.46, -0.43 * pods - 0.29, -0.04], radius: 0.08 }
-			]
+			],
+			hardpoints: {
+				guns: [...pair(0.18, 0.7, -0.12), ...pair(0.27, 0.1, -0.06)],
+				turrets: [
+					[0, 0.1, 0.21],
+					[0, -0.3, 0.28]
+				]
+			}
 		})
 	}
 };
@@ -425,7 +418,11 @@ const FIGHTER: ShipDesign = {
 			engines: [
 				{ at: [-0.22, -1.05, 0], radius: 0.13 },
 				{ at: [0.22, -1.05, 0], radius: 0.13 }
-			]
+			],
+			hardpoints: {
+				guns: [...pair(0.7 * wings, 0.4, -0.03), ...pair(0.2, 0.5, -0.08)],
+				turrets: [[0, -0.2, 0.17]]
+			}
 		})
 	}
 };
@@ -488,7 +485,14 @@ const LIGHT_FREIGHTER: ShipDesign = {
 				{ at: [-0.11, -1.06, 0], radius: 0.08 },
 				{ at: [0.11, -1.06, 0], radius: 0.08 },
 				{ at: [0.32, -1.06, 0], radius: 0.08 }
-			]
+			],
+			hardpoints: {
+				guns: [[0, 0.94, -0.06], ...pair(0.26, 0.76, -0.04)],
+				turrets: [
+					[0, 0.66, 0.24],
+					[0, -0.76, 0.24]
+				]
+			}
 		})
 	}
 };
@@ -532,7 +536,12 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	scout: shipClass(SCOUT),
 	courier: shipClass(COURIER),
 	fighter: shipClass(FIGHTER),
-	'light-freighter': shipClass(LIGHT_FREIGHTER)
+	gunboat: shipClass(GUNBOAT),
+	'light-freighter': shipClass(LIGHT_FREIGHTER),
+	clipper: shipClass(CLIPPER),
+	corvette: shipClass(CORVETTE),
+	'heavy-freighter': shipClass(HEAVY_FREIGHTER),
+	cruiser: shipClass(CRUISER)
 };
 
 export const STARTING_SHIP: ShipClassId = 'shuttle';

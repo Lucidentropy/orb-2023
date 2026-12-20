@@ -18,5 +18,25 @@
 	"light-freighter": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false
+	},
+	"gunboat": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"clipper": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"corvette": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"heavy-freighter": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"cruiser": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false
 	}
 }

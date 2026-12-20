@@ -139,7 +139,7 @@
 	{:else}
 		<p class="m-0 text-orb-muted">
 			{tab === 'specs'
-				? 'Only mass does anything so far: heavier ships push asteroids around and break them more easily.'
+				? 'Fuel, cargo and price do nothing yet. Mass decides what bounces off what, and how far out the ship has to be to jump. A ship only has as many hardpoints as its model has places for.'
 				: 'Saved with the ship, but nothing in the game uses these yet.'}
 		</p>
 		{#if tab === 'specs'}

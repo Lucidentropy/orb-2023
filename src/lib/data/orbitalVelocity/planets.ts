@@ -6,13 +6,14 @@ export function placePlanet(id: string, entry: unknown): Planet {
 		look,
 		orbit = null,
 		...props
-	} = entry as ObjectProps & { look: PlanetLook; orbit?: ObjectOrbit };
+	} = entry as Omit<ObjectProps, 'outfitter'> & { look: PlanetLook; orbit?: ObjectOrbit };
 	// Looks saved before there were shells don't mention one.
 	const atmosphere = look.atmosphere && {
 		...look.atmosphere,
 		shell: look.atmosphere.shell ?? null
 	};
-	return { id, kind: 'planet', ...props, orbit, ...look, atmosphere };
+	// Nor do planets saved before there were outfitters mention one.
+	return { id, kind: 'planet', outfitter: false, ...props, orbit, ...look, atmosphere };
 }
 
 /** Ready-made looks for planets to start from. Each planet keeps its own copy with its other data. */

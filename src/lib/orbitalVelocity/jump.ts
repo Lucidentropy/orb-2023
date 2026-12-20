@@ -1,18 +1,20 @@
-import { JUMP_DISTANCE } from '$lib/data/orbitalVelocity/space';
 import { bearingTo } from '$lib/data/orbitalVelocity/systems';
 import type { ShipState, ShipStats, StarSystem } from '$lib/types/orbitalVelocity';
-import { shortestTurn } from './shipPlayback';
+import { shortestTurn } from './flight';
 
 /** Pixels per second that count as already stopped. */
 const STILL = 2;
 const CHARGE_SECONDS = 1.4;
+/** How fast the stars look like they're going by once the ship is charged, in pixels per second. */
+const PULL = 2600;
 const LAUNCH_SECONDS = 1.5;
 const TUNNEL_SECONDS = 2.2;
 const ARRIVE_SECONDS = 1.3;
 /** Pixels a ship rushes over as it leaves, and again as it arrives. */
 const RUN = 3600;
-/** How far from the middle ships arrive, far enough out to jump again. */
+/** How far from the middle ships arrive at least, and how far outside their own jump distance. */
 const ARRIVAL_DISTANCE = 1250;
+const ARRIVAL_ROOM = 250;
 /** Speed on arrival, as a share of the ship's top speed. */
 const ARRIVAL_SPEED = 0.45;
 
@@ -29,12 +31,13 @@ export type JumpPhase =
 const BEFORE_LAUNCH: JumpPhase[] = ['reverse', 'brake', 'turn', 'charge'];
 const THRUSTING: JumpPhase[] = ['brake', 'launch', 'tunnel', 'arrive'];
 
-export function distanceToJumpRange(ship: ShipState): number {
-	return Math.max(0, JUMP_DISTANCE - Math.hypot(ship.x, ship.y));
+/** How much further out a ship has to go before it can jump. */
+export function distanceToJumpRange(ship: ShipState, jumpDistance: number): number {
+	return Math.max(0, jumpDistance - Math.hypot(ship.x, ship.y));
 }
 
-export function jumpHint(to: StarSystem, ship: ShipState): string {
-	const distance = Math.ceil(distanceToJumpRange(ship));
+export function jumpHint(to: StarSystem, ship: ShipState, jumpDistance: number): string {
+	const distance = Math.ceil(distanceToJumpRange(ship, jumpDistance));
 	return distance
 		? `Course set for ${to.name} · ${distance} to jump range`
 		: `Ready to jump to ${to.name} (J)`;
@@ -52,16 +55,28 @@ export class Jump {
 	readonly bearing: number;
 	private elapsed = 0;
 	private origin = { x: 0, y: 0 };
+	private arrival: number;
+	/** Leaves out the rushing movement, for people who prefer less motion. */
+	readonly calm: boolean;
 
-	/** `calm` leaves out the rushing movement, for people who prefer less motion. */
 	constructor(
 		readonly from: StarSystem,
 		readonly to: StarSystem,
 		private ship: ShipState,
-		readonly calm: boolean
+		{ jumpDistance, calm = false }: { jumpDistance: number; calm?: boolean }
 	) {
 		this.bearing = bearingTo(from, to);
-		Object.assign(ship, { thrust: false, jumping: true });
+		this.arrival = Math.max(ARRIVAL_DISTANCE, jumpDistance + ARRIVAL_ROOM);
+		this.calm = calm;
+		Object.assign(ship, { thrust: false, boost: false, jumping: true });
+	}
+
+	/** A jump that's just about to come out of hyperspace. */
+	static arriving(from: StarSystem, to: StarSystem, ship: ShipState, jumpDistance: number): Jump {
+		const jump = new Jump(from, to, ship, { jumpDistance });
+		jump.next('arrive');
+		jump.arrive({ maxSpeed: 0 });
+		return jump;
 	}
 
 	/** Once the ship has left, there's no turning back. */
@@ -71,9 +86,14 @@ export class Jump {
 		return true;
 	}
 
-	/** Whether the ship is going fast enough for the stars to stretch. */
-	get rushing(): boolean {
-		return this.phase === 'launch' || this.phase === 'arrive';
+	/** The speed that stretches the stars. They already start to while the ship is still charging. */
+	get rush(): { x: number; y: number } {
+		const { vx, vy } = this.ship;
+		if (this.phase === 'arrive') return { x: vx, y: vy };
+		if (this.calm || (this.phase !== 'charge' && this.phase !== 'launch')) return { x: 0, y: 0 };
+		const speed = Math.max(Math.hypot(vx, vy), PULL * this.charge ** 2);
+		const [dx, dy] = this.direction;
+		return { x: dx * speed, y: dy * speed };
 	}
 
 	get hint(): string | null {
@@ -168,12 +188,12 @@ export class Jump {
 		if (t === 1) this.next('tunnel');
 	}
 
-	private arrive({ maxSpeed }: ShipStats): void {
+	private arrive({ maxSpeed }: Pick<ShipStats, 'maxSpeed'>): void {
 		const left = 1 - Math.min(1, this.elapsed / ARRIVE_SECONDS);
 		const run = this.calm ? 0 : RUN;
 		const cruise = maxSpeed * ARRIVAL_SPEED;
 		const [dx, dy] = this.direction;
-		const end = { x: -dx * ARRIVAL_DISTANCE, y: -dy * ARRIVAL_DISTANCE };
+		const end = { x: -dx * this.arrival, y: -dy * this.arrival };
 		const behind = cruise * ARRIVE_SECONDS * left + run * left ** 4;
 		this.place(end, -behind, cruise + ((run * 4) / ARRIVE_SECONDS) * left ** 3);
 		if (left) return;

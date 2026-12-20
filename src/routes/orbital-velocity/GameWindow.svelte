@@ -5,7 +5,7 @@
 		title: string;
 		/** A short line over the title. */
 		kicker?: string;
-		wide?: boolean;
+		size?: 'normal' | 'wide';
 		/** A tool's sidebar is open, so the window moves over. */
 		aside?: boolean;
 		children: Snippet;
@@ -13,7 +13,7 @@
 		actions?: Snippet;
 	}
 
-	let { title, kicker, wide = false, aside = false, children, actions }: Props = $props();
+	let { title, kicker, size = 'normal', aside = false, children, actions }: Props = $props();
 
 	const id = $props.id();
 </script>
@@ -27,7 +27,7 @@
 	<section
 		class={[
 			'game-frame pointer-events-auto m-0 max-h-full w-full rounded-none p-5 sm:p-6',
-			wide ? 'max-w-3xl' : 'max-w-xl'
+			size === 'wide' ? 'max-w-5xl' : 'max-w-xl'
 		]}
 		aria-labelledby={id}
 	>

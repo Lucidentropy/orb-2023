@@ -1,5 +1,15 @@
 /** Every kind of ship. Each has an entry in `SHIPS`. */
-export type ShipClassId = 'shuttle' | 'scout' | 'courier' | 'fighter' | 'light-freighter';
+export type ShipClassId =
+	| 'shuttle'
+	| 'scout'
+	| 'courier'
+	| 'fighter'
+	| 'light-freighter'
+	| 'gunboat'
+	| 'clipper'
+	| 'corvette'
+	| 'heavy-freighter'
+	| 'cruiser';
 
 export interface ShipState {
 	shipClass: ShipClassId;
@@ -10,24 +20,30 @@ export interface ShipState {
 	/** Radians, clockwise from up. */
 	angle: number;
 	thrust: boolean;
+	/** Whether its afterburner is on. */
+	boost: boolean;
 	/** The ID of the object the ship is landed on or docked at. */
 	landed: string | null;
 	/** From starting to slow down for a jump until arriving, when it can go far past its top speed. */
 	jumping: boolean;
 }
 
-/** `system` is null in hyperspace, where nobody sees anyone. */
-export type OrbitalVelocityClientMessage = { type: 'ship'; system: string | null } & ShipState;
+/** `system` is null in hyperspace, where nobody sees anyone. `fit` is only sent while landed. */
+export type OrbitalVelocityClientMessage = {
+	type: 'ship';
+	system: string | null;
+	fit?: ShipFit;
+} & ShipState;
 
 /**
  * Every ship in the player's own system. `now` and each ship's `at` are server times in ms; `at` is
- * when that update arrived.
+ * when that update arrived. Only ships that nobody is playing come with a `name`.
  */
 export type OrbitalVelocityServerMessage = {
 	type: 'ships';
 	system: string;
 	now: number;
-	ships: (ShipState & { id: string; at: number })[];
+	ships: (ShipState & { id: string; at: number; name?: string })[];
 };
 
 export type AsteroidSize = 'large' | 'medium' | 'small';
@@ -102,6 +118,82 @@ export interface ShipShape {
 	/** Drawn 2 units long, from -1 at the tail to 1 at the nose. */
 	parts: ModelPart[];
 	engines: { at: [number, number, number]; radius: number }[];
+	/** Where weapons can go. A ship only has as many as its specs allow, the first ones first. */
+	hardpoints: { guns: Hardpoint['at'][]; turrets: Hardpoint['at'][] };
+}
+
+/** Guns fire straight ahead, and turrets turn to aim. */
+export type MountKind = 'gun' | 'turret';
+
+/** A place on a ship for a weapon, in the model's coordinates. */
+export interface Hardpoint {
+	mount: MountKind;
+	at: [number, number, number];
+}
+
+export type WeaponId = 'laser' | 'laser-turret';
+
+/** How a weapon fires. Times are in seconds and speeds in pixels per second. */
+export interface Weapon {
+	id: WeaponId;
+	/** Between two shots. */
+	reload: number;
+	/** How long a shot flies before it's gone. */
+	life: number;
+	/** On top of the ship's own. */
+	speed: number;
+	/** Shields have to be down before the hull takes any. Rocks only take hull damage. */
+	damage: { shield: number; hull: number };
+	/** The most a shot strays to either side, in radians. */
+	spread: number;
+	/** How hard it pushes what it hits, in tons times pixels per second. */
+	impact: number;
+	color: LinearColor;
+	/** Of a shot, in pixels. */
+	length: number;
+	width: number;
+}
+
+export type OutfitId =
+	| 'laser'
+	| 'laser-turret'
+	| 'afterburner'
+	| 'mass-damper'
+	| 'shield-booster'
+	| 'hull-plating';
+
+/** What an outfit changes about the ship it's on. */
+export interface OutfitEffects {
+	afterburner?: boolean;
+	/** Share of the ship's mass that still counts for how far out it has to be to jump. */
+	jumpMass?: number;
+	/** Added to the ship's specs. */
+	shield?: number;
+	shieldRecharge?: number;
+	health?: number;
+}
+
+/** Something a ship can be fitted with. */
+export interface Outfit {
+	id: OutfitId;
+	name: string;
+	description: string;
+	/** In tons, out of the ship's `upgradeSpace`. */
+	mass: number;
+	/** In credits. */
+	price: number;
+	/** The kind of hardpoint it takes, or null for equipment inside the ship. */
+	mount: MountKind | null;
+	weapon: WeaponId | null;
+	effects: OutfitEffects;
+}
+
+/** What a ship is fitted with. */
+export interface ShipFit {
+	/** One for each of the ship's hardpoints, its guns and then its turrets. Null is empty. */
+	mounts: (OutfitId | null)[];
+	/** Equipment that doesn't take a hardpoint, at most one of each. */
+	outfits: OutfitId[];
 }
 
 /** Something about a ship's shape that can be changed, such as its wingspan. */
@@ -161,7 +253,7 @@ export interface ShipSpecs {
 	fuel: number;
 	mass: number;
 	upgradeSpace: number;
-	/** The most it can be fitted with. */
+	/** How many hardpoints it has of each kind. */
 	guns: number;
 	turrets: number;
 	/** In credits. */
@@ -188,7 +280,7 @@ export interface ShipStats {
 }
 
 /** A pilot's own ship. */
-export interface SavedShip {
+export interface SavedShip extends ShipFit {
 	shipClass: ShipClassId;
 	/** Only those that differ from the ship's class, so that retuning a class reaches everyone who flies it. */
 	stats: Partial<Pick<ShipStats, 'maxSpeed' | 'acceleration' | 'turnRate'>>;
@@ -484,6 +576,8 @@ interface SystemObjectBase {
 	landable: boolean;
 	/** Players who land here can change ships. */
 	shipyard: boolean;
+	/** Players who land here can change what their ship is fitted with. */
+	outfitter: boolean;
 	/** Pixels from the middle of the system, y down the screen. An orbit keeps changing these. */
 	x: number;
 	y: number;
@@ -600,7 +694,7 @@ export type StationClassId =
 export interface StationClass
 	extends Pick<
 		SystemObjectBase,
-		'description' | 'landable' | 'shipyard' | 'radius' | 'axis' | 'spin'
+		'description' | 'landable' | 'shipyard' | 'outfitter' | 'radius' | 'axis' | 'spin'
 	> {
 	model: StationModel;
 }
@@ -623,6 +717,16 @@ export interface SystemLight {
 	angle: number;
 }
 
+/** Ships that nobody is playing, which jump in, dock somewhere and leave again. */
+export interface SystemTraffic {
+	/** The most at once. */
+	most: number;
+	/** Seconds between two arrivals, [min, max]. */
+	every: [number, number];
+	/** How common each class is. Those left out get rarer with their tier, and 0 is never. */
+	ships: Partial<Record<ShipClassId, number>>;
+}
+
 export interface StarSystem {
 	id: string;
 	name: string;
@@ -633,6 +737,8 @@ export interface StarSystem {
 	/** Planets, stations and so on, usually 0 to 6, drawn in this order. Ships start near the first one. */
 	objects: SystemObject[];
 	light: SystemLight;
+	/** Null for a system that only players visit. */
+	traffic: SystemTraffic | null;
 	sky: SystemSky;
 	/** Null for a system without any. */
 	asteroids: AsteroidField | null;

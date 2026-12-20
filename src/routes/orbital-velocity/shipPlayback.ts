@@ -1,3 +1,4 @@
+import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import type { ShipState } from '$lib/types/orbitalVelocity';
 
 /** How far behind the newest updates other ships are drawn, so there is usually an update on each side. */
@@ -6,11 +7,6 @@ const MAX_EXTRAPOLATE_MS = 1000;
 const KEEP_MS = 2000;
 
 type Sample = ShipState & { at: number };
-
-/** Radians from one heading to another the short way round, negative for a left turn. */
-export function shortestTurn(from: number, to: number): number {
-	return ((((to - from) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-}
 
 /**
  * Plays back other players' ships a little in the past, blending between their real updates
@@ -82,6 +78,7 @@ function sampleAt(list: Sample[], t: number): ShipState | null {
 			vy: a.vy + (b.vy - a.vy) * s,
 			angle: a.angle + shortestTurn(a.angle, b.angle) * s,
 			thrust: s < 0.5 ? a.thrust : b.thrust,
+			boost: s < 0.5 ? a.boost : b.boost,
 			landed: s < 0.5 ? a.landed : b.landed,
 			jumping: b.jumping
 		};

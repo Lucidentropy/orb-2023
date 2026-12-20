@@ -72,6 +72,9 @@ export const ROCK_HITS = {
 	dustSpeed: 40
 };
 
+/** Hull damage that breaks a rock: `share` times its radius to the power of `growth`. */
+export const ROCK_STRENGTH = { share: 0.16, growth: 1.3 };
+
 export const ASTEROID_MATERIALS: Record<AsteroidMaterial, LinearColor> = {
 	stone: [0.2, 0.19, 0.175],
 	brown: [0.19, 0.145, 0.105],

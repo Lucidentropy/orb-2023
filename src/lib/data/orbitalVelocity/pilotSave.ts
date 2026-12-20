@@ -1,12 +1,18 @@
-import type { PilotSave, SavedShip, ShipStats } from '$lib/types/orbitalVelocity';
+import type { PilotSave, SavedShip, ShipClassId, ShipStats } from '$lib/types/orbitalVelocity';
 import { isObject } from './lookTuning';
+import { readFit, stockFit } from './outfits';
 import { isShipClass, SHIPS, STARTING_SHIP } from './ships';
 import { findSystem, STARTING_SYSTEM } from './systems';
+
+/** A ship straight from the shipyard. */
+export function newShip(shipClass: ShipClassId): SavedShip {
+	return { shipClass, stats: {}, ...stockFit(shipClass) };
+}
 
 export const NEW_PILOT: PilotSave = {
 	system: STARTING_SYSTEM.id,
 	landed: null,
-	ship: { shipClass: STARTING_SHIP, stats: {} }
+	ship: newShip(STARTING_SHIP)
 };
 
 /** Reads a saved pilot. Anything missing, or no longer in the game, goes back to how pilots start. */
@@ -25,12 +31,8 @@ function readShip(value: unknown): SavedShip {
 		const stat = given[key];
 		if (typeof stat === 'number' && Number.isFinite(stat) && stat > 0) stats[key] = stat;
 	}
-	return { shipClass: value.shipClass, stats };
-}
-
-/** What a pilot's ship weighs, in tons. */
-export function massOf({ shipClass }: SavedShip): number {
-	return SHIPS[shipClass].specs.mass;
+	const fit = readFit(value.shipClass, value) ?? stockFit(value.shipClass);
+	return { shipClass: value.shipClass, stats, ...fit };
 }
 
 /** What a pilot's ship can do: its class's stats, apart from those that are its own. */

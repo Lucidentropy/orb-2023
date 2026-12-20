@@ -114,3 +114,39 @@
 	color: white;
 	text-shadow: 0 0 0.75rem var(--orb-highlight);
 }
+
+/* A choice in a list: a ship, an outfit, or something to do in port. */
+.game-ui .game-tile {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	gap: 0.75rem;
+	border: 1px solid var(--orb-border-faint);
+	border-left: 2px solid var(--orb-border);
+	border-radius: 0;
+	background: rgb(0 0 0 / 0.4);
+	padding: 0.5rem 0.75rem;
+	color: var(--orb-highlight);
+	font-family: inherit;
+	font-size: 0.875rem;
+	text-align: left;
+	text-shadow: none;
+}
+
+.game-ui .game-tile:is(:hover, :focus-visible):not(:disabled) {
+	border-color: var(--orb-border-strong);
+	border-left-color: white;
+	outline: none;
+	background: color-mix(in srgb, var(--orb-highlight) 14%, transparent);
+}
+
+.game-ui .game-tile:is([aria-pressed='true'], [aria-current='true']) {
+	border-left-color: var(--orb-highlight);
+	background: color-mix(in srgb, var(--orb-highlight) 18%, transparent);
+	color: white;
+}
+
+.game-ui .game-tile:disabled {
+	cursor: default;
+	opacity: 0.5;
+}

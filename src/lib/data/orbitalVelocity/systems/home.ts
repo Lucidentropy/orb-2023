@@ -3,6 +3,7 @@ import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
+import { DEFAULT_TRAFFIC } from '../traffic';
 import home from './home.json';
 
 export const HOME_SYSTEM: StarSystem = {
@@ -18,6 +19,7 @@ export const HOME_SYSTEM: StarSystem = {
 		})
 	],
 	light: savedLight(home),
+	traffic: DEFAULT_TRAFFIC,
 	sky: {
 		seed: 7,
 		nebula: {

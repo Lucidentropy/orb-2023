@@ -8,6 +8,20 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.9',
+		date: '2026-12-20',
+		changes: [
+			'Traders fly between systems and stop at stations, each with its own colors and details.',
+			'Hold Space to fire a laser, and wear rocks down until they break.',
+			'Five bigger ships: Gunboat, Clipper, Corvette, Heavy freighter and Cruiser.',
+			'An outfitter, with laser turrets, an afterburner (Z), a mass damper, shield boosters and hull plating.',
+			'Bars for your shield, hull and afterburner, and a wireframe of your target, under the radar.',
+			'Landing opens a screen with everything the port has to offer.',
+			'Stars stretch into streaks as you jump, and heavier ships have to go further out first.',
+			'Tab goes through the ships in the system first, starting with the closest.'
+		]
+	},
+	{
 		version: 'v0.004.8',
 		date: '2026-12-19',
 		changes: [

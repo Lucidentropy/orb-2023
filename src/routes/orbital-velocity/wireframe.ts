@@ -1,0 +1,175 @@
+import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { STATIONS } from '$lib/data/orbitalVelocity/stations';
+import type {
+	Planet,
+	ShipClassId,
+	ShipLook,
+	Station,
+	SystemObject
+} from '$lib/types/orbitalVelocity';
+import { buildShipMesh } from './modelMesh';
+import { nextFrame } from './pause';
+import { buildStationMesh, STATION_LAYOUT } from './stationMesh';
+
+type Point = [number, number, number];
+
+const SHIP_FLOATS = 13;
+const STATION_FLOATS = STATION_LAYOUT.reduce((sum, size) => sum + size, 0);
+/** The longest edges kept, as a small picture has no room for more. */
+const MOST_EDGES = 600;
+/** Two faces that meet flatter than this (a cosine) have no edge between them. */
+const FLAT = 0.9;
+/** How long to work for before letting the game draw a frame. */
+const WORK_MS = 2;
+/** Radians it's seen from above, and how fast it turns. */
+const PITCH = 0.5;
+const TURN = 0.5;
+
+/** The ends of each line, as six numbers, within 1 of the middle. The y axis points up. */
+type Wire = Float32Array;
+
+function toWire(lines: [Point, Point][]): Wire {
+	const reach = Math.max(...lines.flat().map((point) => Math.hypot(...point)));
+	return new Float32Array(lines.flat(2).map((part) => part / reach));
+}
+
+/** The edges of a mesh of triangles where its surface bends, the longest first. */
+async function edgesOf(mesh: Float32Array, floats: number): Promise<[Point, Point][]> {
+	const edges = new Map<string, { ends: [Point, Point]; normal: Point; sharp: boolean }>();
+	const keyOf = (point: Point) => point.map((part) => Math.round(part * 500)).join();
+	let since = performance.now();
+	for (let i = 0; i < mesh.length; i += floats * 3) {
+		if (performance.now() - since > WORK_MS) {
+			await nextFrame();
+			since = performance.now();
+		}
+		const [a, b, c] = [0, 1, 2].map((corner): Point => {
+			const at = i + corner * floats;
+			return [mesh[at], mesh[at + 1], mesh[at + 2]];
+		});
+		const [u, v] = [b, c].map((point) => point.map((part, axis) => part - a[axis]));
+		const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+		const size = Math.hypot(...cross);
+		if (!size) continue;
+		const normal = cross.map((part) => part / size) as Point;
+		for (const ends of [
+			[a, b],
+			[b, c],
+			[c, a]
+		] as [Point, Point][]) {
+			const key = ends.map(keyOf).sort().join('|');
+			const known = edges.get(key);
+			if (!known) edges.set(key, { ends, normal, sharp: true });
+			// Faces can wind either way, so only how much they line up counts.
+			else
+				known.sharp = Math.abs(known.normal.reduce((sum, n, k) => sum + n * normal[k], 0)) < FLAT;
+		}
+	}
+	const length = ([a, b]: [Point, Point]) => Math.hypot(...a.map((part, axis) => part - b[axis]));
+	return [...edges.values()]
+		.filter(({ sharp }) => sharp)
+		.map(({ ends }) => ends)
+		.sort((a, b) => length(b) - length(a))
+		.slice(0, MOST_EDGES);
+}
+
+async function shipWire(id: ShipClassId, look: ShipLook): Promise<Wire> {
+	const { model } = SHIPS[id];
+	const edges = await edgesOf(buildShipMesh(model.build(look.details), look.colors), SHIP_FLOATS);
+	const upright = ([x, y, z]: Point): Point => [x, z, -y];
+	return toWire(edges.map(([a, b]) => [upright(a), upright(b)]));
+}
+
+async function stationWire({ stationClass, counts }: Station): Promise<Wire> {
+	const { model } = STATIONS[stationClass];
+	const source = { parts: model.parts(counts), detail: model.detail };
+	const edges: [Point, Point][] = [];
+	for (const spins of [false, true])
+		edges.push(
+			...(await edgesOf(await buildStationMesh(source, spins, nextFrame), STATION_FLOATS))
+		);
+	return toWire(edges);
+}
+
+/** A globe, with the rings if it has any. */
+function planetWire({ rings }: Planet): Wire {
+	const steps = 28;
+	const circle = (place: (angle: number) => Point) =>
+		Array.from({ length: steps }, (_, i): [Point, Point] => [
+			place((i / steps) * Math.PI * 2),
+			place(((i + 1) / steps) * Math.PI * 2)
+		]);
+	const level = (radius: number, y: number) =>
+		circle((angle) => [Math.cos(angle) * radius, y, Math.sin(angle) * radius]);
+	const around = [-2, -1, 0, 1, 2].flatMap((i) =>
+		level(Math.cos((i * Math.PI) / 6), Math.sin((i * Math.PI) / 6))
+	);
+	const across = [0, 1, 2, 3, 4].flatMap((i) => {
+		const [c, s] = [Math.cos((i * Math.PI) / 5), Math.sin((i * Math.PI) / 5)];
+		return circle((angle) => [Math.cos(angle) * c, Math.sin(angle), Math.cos(angle) * s]);
+	});
+	const flat = rings ? [rings.inner, rings.outer].flatMap((radius) => level(radius, 0)) : [];
+	return toWire([...around, ...across, ...flat]);
+}
+
+/** Turning line drawings of whatever is targeted. Each is made the first time it's needed. */
+export class Wireframes {
+	private wires = new Map<string, Wire | null>();
+
+	private get(key: string, make: () => Promise<Wire>): Wire | null {
+		const known = this.wires.get(key);
+		if (known !== undefined) return known;
+		this.wires.set(key, null);
+		make()
+			.then((wire) => this.wires.set(key, wire))
+			.catch((err) => console.error('[orbital-velocity] wireframe failed:', err));
+		return null;
+	}
+
+	ship(id: ShipClassId, look: ShipLook): Wire | null {
+		return this.get(`${id} ${JSON.stringify(look.details)}`, () => shipWire(id, look));
+	}
+
+	object(object: SystemObject): Wire | null {
+		if (object.kind === 'station') {
+			const key = `${object.stationClass} ${JSON.stringify(object.counts)}`;
+			return this.get(key, () => stationWire(object));
+		}
+		const { rings } = object;
+		const key = `planet ${rings?.inner} ${rings?.outer}`;
+		return this.get(key, async () => planetWire(object));
+	}
+}
+
+/** Draws a wireframe around (`x`, `y`), reaching `size` from it. `seconds` turns it. */
+export function drawWire(
+	ctx: CanvasRenderingContext2D,
+	wire: Wire,
+	x: number,
+	y: number,
+	size: number,
+	seconds: number
+): void {
+	const [c, s] = [Math.cos(seconds * TURN + 0.6), Math.sin(seconds * TURN + 0.6)];
+	const [cp, sp] = [Math.cos(PITCH), Math.sin(PITCH)];
+	const place = (i: number): Point => {
+		const [px, py, pz] = [wire[i], wire[i + 1], wire[i + 2]];
+		const [across, deep] = [px * c + pz * s, pz * c - px * s];
+		return [x + across * size, y - (py * cp - deep * sp) * size, deep * cp + py * sp];
+	};
+	const [near, far] = [new Path2D(), new Path2D()];
+	for (let i = 0; i < wire.length; i += 6) {
+		const [x0, y0, z0] = place(i);
+		const [x1, y1, z1] = place(i + 3);
+		const path = z0 + z1 < 0 ? far : near;
+		path.moveTo(x0, y0);
+		path.lineTo(x1, y1);
+	}
+	ctx.save();
+	ctx.lineWidth = 0.8;
+	ctx.globalAlpha = 0.22;
+	ctx.stroke(far);
+	ctx.globalAlpha = 0.85;
+	ctx.stroke(near);
+	ctx.restore();
+}

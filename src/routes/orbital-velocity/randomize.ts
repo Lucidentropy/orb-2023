@@ -30,23 +30,27 @@ import { between } from './random';
 const SPREAD = 0.35;
 const MIN_RING_WIDTH = 0.3;
 
-const range = (min: number, max: number) => between(Math.random, [min, max]);
+const range = (min: number, max: number, random = Math.random) => between(random, [min, max]);
 
 /** Mostly near the ready-made value, so the result still looks like its type. */
-function randomNumber(control: NumberControl, start: number): number {
+function randomNumber(control: NumberControl, start: number, random = Math.random): number {
 	const { min, max, step } = control;
-	const strayed = toShown(control, start) + range(-1, 1) * Math.random() * (max - min) * SPREAD;
+	const strayed = toShown(control, start) + range(-1, 1, random) * random() * (max - min) * SPREAD;
 	return toStored(control, Number((Math.round(strayed / step) * step).toFixed(4)));
 }
 
-function randomNumbers({ numbers }: LookControls, start: object): Record<string, number> {
+function randomNumbers(
+	{ numbers }: LookControls,
+	start: object,
+	random = Math.random
+): Record<string, number> {
 	const from = start as Record<string, number>;
 	return Object.fromEntries(
 		Object.entries(numbers).map(([key, control]) => [
 			key,
 			key === 'seed'
-				? Math.floor(range(control.min, control.max + 1))
-				: randomNumber(control, from[key])
+				? Math.floor(range(control.min, control.max + 1, random))
+				: randomNumber(control, from[key], random)
 		])
 	);
 }
@@ -131,10 +135,10 @@ export function randomStationLook(station: Station): StationLook {
 }
 
 /** Other colors and details for a ship. Its lights, wear and damage are left alone. */
-export function randomShipLook({ look, model }: ShipClass): ShipLook {
+export function randomShipLook({ look, model }: ShipClass, random = Math.random): ShipLook {
 	const start = startingShipLook(model);
-	const hue = range(0, 360);
-	const tint = range(0, 0.15);
+	const hue = range(0, 360, random);
+	const tint = range(0, 0.15, random);
 	const tints: Partial<Record<keyof ShipColors, number>> = {
 		hull: tint,
 		plating: tint * 0.7,
@@ -145,11 +149,11 @@ export function randomShipLook({ look, model }: ShipClass): ShipLook {
 	const colors = { ...look.colors };
 	for (const [key, saturation] of Object.entries(tints) as [keyof ShipColors, number][])
 		colors[key] = shiftColor(start.colors[key], {
-			hue: hue + range(-25, 25),
+			hue: hue + range(-25, 25, random),
 			saturation,
-			lightness: range(0.8, 1.15)
+			lightness: range(0.8, 1.15, random)
 		});
-	const details = randomNumbers({ numbers: model.details, colors: {} }, start.details);
+	const details = randomNumbers({ numbers: model.details, colors: {} }, start.details, random);
 	return { ...look, colors, details };
 }
 

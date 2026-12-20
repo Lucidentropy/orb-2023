@@ -6,12 +6,25 @@
 	import { connectGame, type GameSocket, type GameSocketStatus } from '$lib/client/gameSocket';
 	import { ROCK_BREAKUP, ROCK_HITS } from '$lib/data/orbitalVelocity/asteroids';
 	import { ROCK_DUST } from '$lib/data/orbitalVelocity/effects';
-	import { massOf, NEW_PILOT, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+	import { NEW_PILOT, newShip, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { motionOf, moveObjects, orbitThrough } from '$lib/data/orbitalVelocity/orbits';
-	import { JUMP_DISTANCE, SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+	import {
+		AFTERBURNER,
+		effectsOf,
+		hardpointsOf,
+		jumpDistanceOf,
+		massOf,
+		toughnessOf,
+		weaponsOn
+	} from '$lib/data/orbitalVelocity/outfits';
+	import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 	import { bearingTo, findSystem, STARTING_SYSTEM } from '$lib/data/orbitalVelocity/systems';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
+	import { SHOT_SPARKS } from '$lib/data/orbitalVelocity/weapons';
+	import { Autopilot } from '$lib/orbitalVelocity/autopilot';
+	import { approach, distanceTo, fly, shortestTurn } from '$lib/orbitalVelocity/flight';
+	import { distanceToJumpRange, Jump, jumpHint } from '$lib/orbitalVelocity/jump';
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
 		Asteroid,
@@ -22,11 +35,11 @@
 		PilotSave,
 		ShipClass,
 		ShipClassId,
+		ShipFit,
 		ShipState,
 		StarSystem,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
-	import { Autopilot } from './autopilot';
 	import ChangeLog from './ChangeLog.svelte';
 	import { Effects } from './effects/effects';
 	import { FrameStats } from './frameStats';
@@ -38,31 +51,33 @@
 	import { gentle, nextFrame } from './pause';
 	import { PlayerOptions } from './playerOptions.svelte';
 	import { drawCharge, drawWake, HyperspaceRenderer } from './hyperspace';
-	import { distanceToJumpRange, Jump, jumpHint } from './jump';
-	import Shipyard from './Shipyard.svelte';
-	import { shortestTurn, ShipPlayback } from './shipPlayback';
-	import { ShipRenderer } from './shipRenderer';
+	import { drawBars, drawTarget, type HudBar, type HudTarget } from './hud';
+	import PortScreen, { type PortView } from './PortScreen.svelte';
+	import { seededRandom } from './random';
+	import { randomShipLook } from './randomize';
+	import { Afterburner, Condition } from './shipCondition';
+	import { ShipPlayback } from './shipPlayback';
+	import { ShipRenderer, type ShownWeapon } from './shipRenderer';
+	import { Shots } from './shots';
 	import GameHelp from './GameHelp.svelte';
-	import GameWindow from './GameWindow.svelte';
 	import './gameUi.css';
 	import ShipTuner from './ShipTuner.svelte';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import SystemEditor from './SystemEditor.svelte';
 	import SystemMap from './SystemMap.svelte';
 	import { SystemScene } from './systemScene';
-	import {
-		approach,
-		closestLandable,
-		drawBrackets,
-		nextTarget,
-		objectAt,
-		targetHint
-	} from './targeting';
+	import { closestLandable, drawBrackets, objectAt, targetHint } from './targeting';
 	import { viewScale } from './view';
+	import { Wireframes } from './wireframe';
 
 	const SEND_MS = 66;
 	const IDLE_SEND_MS = 1000;
 	const RADAR_SIZE = 110;
+	/** Pixels from the edges of the view to the radar and what is under it, and between them. */
+	const HUD_GAP = 10;
+	const HUD_WIDTH = 150;
+	/** How far outside a ship a click still counts, in pixels. */
+	const SHIP_MARGIN = 10;
 	const LANDING_SECONDS = 0.4;
 	/** How far the pointer moves before a press becomes a drag, in pixels. */
 	const DRAG_START = 4;
@@ -123,7 +138,7 @@
 	let port = $state.raw<SystemObject | null>(docked);
 	let ownShip = $state.raw(saved.ship);
 	let shipClass = $derived(ownShip.shipClass);
-	let shipyardOpen = $state(false);
+	let portView = $state<PortView>('port');
 	let panel = $state<'help' | 'options' | 'changes' | 'ship' | 'system' | 'light' | null>(null);
 	let spaceMenu = $state.raw<{
 		x: number;
@@ -132,6 +147,8 @@
 		items: SpaceMenuItem[];
 	} | null>(null);
 	let target = $state.raw<SystemObject | null>(null);
+	/** The ID of a targeted ship. Either this or `target` is null. */
+	let targetShip: string | null = null;
 	/** Counts changes to the system's objects, to redraw the editor and the port card. */
 	let edits = $state(0);
 	let ships: ShipRenderer;
@@ -142,6 +159,12 @@
 	let showBurning = false;
 	let jump: Jump | null = null;
 	let autopilot: Autopilot | null = null;
+	const shots = new Shots();
+	const afterburner = new Afterburner();
+	const condition = new Condition(saved.ship);
+	const wires = new Wireframes();
+	/** Whether the server has been told what the ship is fitted with. */
+	let fitSent = true;
 	/** Jumps as soon as the next system has loaded. */
 	let jumpWhenReady = false;
 	let scene: SystemScene;
@@ -158,8 +181,14 @@
 	let boxed = $derived(small && !full);
 	let notice = { text: '', until: 0 };
 
-	const keys = { left: false, right: false, thrust: false, reverse: false };
+	const keys = { left: false, right: false, thrust: false, reverse: false, fire: false };
 	const others = new ShipPlayback();
+	/** The other ships in space around the player, as they were last drawn. */
+	let shown: [string, ShipState][] = [];
+	/** Names of ships that nobody is playing, by ID. */
+	let traders = new Map<string, string>();
+	/** How much of each other ship shows, shrinking to 0 as it docks. */
+	const docking = new Map<string, number>();
 	moveObjects(home.objects, Date.now());
 	const start = docked ?? home.objects[0] ?? { x: 0, y: 0, radius: 0 };
 	const startDistance = docked ? 0 : start.radius + 200;
@@ -172,6 +201,7 @@
 		vy: 0,
 		angle: spawnAngle + Math.PI / 2,
 		thrust: false,
+		boost: false,
 		landed: docked?.id ?? null,
 		jumping: false
 	};
@@ -184,7 +214,8 @@
 		ArrowUp: 'thrust',
 		w: 'thrust',
 		ArrowDown: 'reverse',
-		s: 'reverse'
+		s: 'reverse',
+		' ': 'fire'
 	};
 
 	type ViewSize = 'small' | 'screen' | 'full';
@@ -222,8 +253,54 @@
 		focusGame();
 	}
 
+	function aimAt(object: SystemObject | null) {
+		target = object;
+		targetShip = null;
+	}
+
+	function aimAtShip(id: string) {
+		target = null;
+		targetShip = id;
+	}
+
+	/** The ships Tab has been through since it last started over. */
+	const tabbed = new Set<string>();
+
+	/** Goes through the ships from the closest on, then the system's objects, then no target. */
 	function selectNext() {
-		if (!port && !inHyperspace) target = nextTarget(system.objects, target);
+		if (port || inHyperspace) return;
+		if (!target) {
+			if (targetShip) tabbed.add(targetShip);
+			else tabbed.clear();
+			const away = ([, { x, y }]: [string, ShipState]) => Math.hypot(x - me.x, y - me.y);
+			const [next] = shown
+				.filter(([id]) => !tabbed.has(id))
+				.toSorted((one, other) => away(one) - away(other));
+			if (next) return aimAtShip(next[0]);
+		}
+		aimAt(system.objects[target ? system.objects.indexOf(target) + 1 : 0] ?? null);
+	}
+
+	function shipAt(x: number, y: number): string | null {
+		const found = shown.findLast(
+			([, ship]) =>
+				Math.hypot(ship.x - x, ship.y - y) <= SHIPS[ship.shipClass].stats.length / 2 + SHIP_MARGIN
+		);
+		return found?.[0] ?? null;
+	}
+
+	/** Comes from the trader's ID, so that everyone sees the same ship. */
+	function traderLook(id: string, shipClass: ShipClassId) {
+		const random = seededRandom(Number(id.replace(/\D/g, '')));
+		return randomShipLook(SHIPS[shipClass], random);
+	}
+
+	function nameOf(id: string): string {
+		return traders.get(id) ?? players.find((player) => player.id === id)?.name ?? '';
+	}
+
+	function releaseKeys() {
+		Object.assign(keys, { left: false, right: false, thrust: false, reverse: false, fire: false });
 	}
 
 	/** An object being moved with the system editor. `grab` is from the pointer to its middle, once it moves. */
@@ -293,7 +370,7 @@
 		// The view stays put, or it would run after the object being dragged.
 		focus &&= { x: me.x + shift.x, y: me.y + shift.y };
 		drag.grab = { x: object.x - from.x, y: object.y - from.y };
-		target = object;
+		aimAt(object);
 		dragged = true;
 	}
 
@@ -320,8 +397,11 @@
 
 	function onClick(event: MouseEvent) {
 		if (port || dragged || inHyperspace) return;
+		const { x, y } = toSystem(event.offsetX, event.offsetY);
+		const ship = shipAt(x, y);
 		const object = objectUnder(event);
-		if (object) target = object;
+		if (ship) aimAtShip(ship);
+		else if (object) aimAt(object);
 		else if (panel !== 'system') flyTo(toSystem(event.offsetX, event.offsetY));
 	}
 
@@ -333,7 +413,7 @@
 	/** Sends the ship off on its own, until a key is pressed. */
 	function flyTo(to: { x: number; y: number } | SystemObject, landThere = false) {
 		if (port || jump) return;
-		if ('kind' in to) target = to;
+		if ('kind' in to) aimAt(to);
 		else {
 			const reach = Math.min(1, FARTHEST / Math.max(1, Math.hypot(to.x, to.y)));
 			to = { x: to.x * reach, y: to.y * reach };
@@ -366,10 +446,13 @@
 	function hitRocks() {
 		const { length, maxSpeed } = statsOf(ownShip);
 		const { x, y, vx, vy } = me;
+		const before = Math.hypot(vx, vy);
 		const body = { x, y, vx, vy, radius: length * HULL, mass: massOf(ownShip) };
 		const hits = scene.asteroids.hit(body);
 		if (!hits.length) return;
-		const slowed = Math.min(1, maxSpeed / Math.max(1, Math.hypot(body.vx, body.vy)));
+		condition.bump(Math.hypot(body.vx - vx, body.vy - vy));
+		const most = Math.max(maxSpeed, before);
+		const slowed = Math.min(1, most / Math.max(1, Math.hypot(body.vx, body.vy)));
 		Object.assign(me, {
 			x: body.x,
 			y: body.y,
@@ -386,6 +469,43 @@
 		}
 	}
 
+	/** Turns the turrets, fires while Space is held, and moves the shots on. */
+	function shoot(dt: number) {
+		const weapons = port || jump ? [] : weaponsOn(ownShip);
+		shots.fire(me, weapons, keys.fire, dt, scene.asteroids, (at) => ships.spot(myId, me, at));
+		for (const { x, y, rock, weapon, angle, broke } of shots.step(dt, scene.asteroids)) {
+			effects.burst(SHOT_SPARKS, {
+				x,
+				y,
+				vx: 0,
+				vy: 0,
+				heading: angle + Math.PI,
+				color: weapon.color,
+				count: 10,
+				speed: 220,
+				size: 1,
+				over: 0
+			});
+			dustOff(rock, broke ? rock : { x, y }, broke ? 1 : 0.06);
+		}
+	}
+
+	/** The weapons to draw on the own ship. */
+	function ownWeapons(): ShownWeapon[] {
+		return weaponsOn(ownShip).map(({ mount, at, index }) => ({
+			mount,
+			at,
+			aim: shots.aimOf(index)
+		}));
+	}
+
+	function boost() {
+		if (port || jump) return;
+		if (!effectsOf(ownShip).afterburner) return notify('No afterburner fitted');
+		autopilot = null;
+		afterburner.light();
+	}
+
 	function openSpaceMenu(event: MouseEvent) {
 		event.preventDefault();
 		if (jump) return;
@@ -393,13 +513,15 @@
 		const place = toSystem(x, y);
 		const onShip =
 			!port && Math.hypot(place.x - me.x, place.y - me.y) < statsOf(ownShip).length / 2;
-		const object = onShip ? null : objectUnder(event);
-		const rock = onShip || object ? null : scene.asteroids.rockAt(place.x, place.y);
+		const other = onShip ? null : shipAt(place.x, place.y);
+		const object = onShip || other ? null : objectUnder(event);
+		const rock = onShip || other || object ? null : scene.asteroids.rockAt(place.x, place.y);
 
 		const items: SpaceMenuItem[] = [];
-		if (object) {
+		if (other) items.push({ label: 'Target', action: () => aimAtShip(other) });
+		else if (object) {
 			if (!port) {
-				items.push({ label: 'Target', action: () => (target = object) });
+				items.push({ label: 'Target', action: () => aimAt(object) });
 				items.push({ label: 'Fly there', action: () => flyTo(object) });
 				if (object.landable)
 					items.push({
@@ -411,7 +533,7 @@
 				items.push({
 					label: object.kind === 'station' ? 'Edit station' : 'Edit planet',
 					action: () => {
-						target = object;
+						aimAt(object);
 						panel = 'system';
 					}
 				});
@@ -420,11 +542,13 @@
 			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
 		}
 		if (dev && onShip) items.push({ label: 'Tune ship', action: () => (panel = 'ship') });
-		if (dev && !onShip && !rock)
+		if (dev && !onShip && !other && !rock)
 			items.push({ label: 'Edit lighting', action: () => (panel = 'light') });
 		const title = onShip
 			? SHIPS[shipClass].name
-			: (object?.name ?? (rock ? 'Asteroid' : 'Open space'));
+			: other
+				? nameOf(other)
+				: (object?.name ?? (rock ? 'Asteroid' : 'Open space'));
 		if (items.length) spaceMenu = { x, y, title, items };
 	}
 
@@ -441,13 +565,16 @@
 			const { vx, vy } = motionOf(port);
 			Object.assign(me, { vx, vy, landed: null });
 			port = null;
-			shipyardOpen = false;
+			portView = 'port';
 		} else if (target?.landable && approach(target, me) !== 'far') {
 			if (approach(target, me) === 'fast') return;
 			port = target;
 			jumpWhenReady = false;
-			Object.assign(me, { vx: 0, vy: 0, thrust: false, landed: target.id });
-		} else target = closestLandable(system.objects, me);
+			releaseKeys();
+			afterburner.stop();
+			condition.restore(ownShip);
+			Object.assign(me, { vx: 0, vy: 0, thrust: false, boost: false, landed: target.id });
+		} else aimAt(closestLandable(system.objects, me));
 	}
 
 	function notify(text: string) {
@@ -493,7 +620,7 @@
 		}
 		if (!course) return notify('Pick a system on the map first (M)');
 		if (port) return notify(`Course set for ${course.name}. Take off to jump`);
-		if (distanceToJumpRange(me)) return;
+		if (distanceToJumpRange(me, jumpDistanceOf(ownShip))) return;
 		prepare(course);
 		if (spare?.scene.ready) beginJump(course);
 		else jumpWhenReady = true;
@@ -503,11 +630,15 @@
 	function checkJump() {
 		if (!jumpWhenReady || !course || !spare?.scene.ready) return;
 		jumpWhenReady = false;
-		if (!distanceToJumpRange(me)) beginJump(course);
+		if (!distanceToJumpRange(me, jumpDistanceOf(ownShip))) beginJump(course);
 	}
 
 	function beginJump(course: StarSystem) {
-		jump = new Jump(system, course, me, isCalm());
+		jump = new Jump(system, course, me, {
+			jumpDistance: jumpDistanceOf(ownShip),
+			calm: isCalm()
+		});
+		afterburner.stop();
 		drag = null;
 		autopilot = null;
 		spaceMenu = null;
@@ -534,9 +665,12 @@
 		if (jump.phase === 'tunnel') {
 			inHyperspace = true;
 			mapOpen = false;
-			target = null;
+			aimAt(null);
 			others.clear();
+			traders.clear();
+			docking.clear();
 			effects.clear();
+			shots.clear();
 		} else if (jump.phase === 'arrive') {
 			const left = { system: jump.from, scene };
 			scene = spare!.scene;
@@ -555,12 +689,36 @@
 
 	function swapShip(id: ShipClassId) {
 		if (id === ownShip.shipClass) return;
-		ownShip = { shipClass: id, stats: {} };
+		ownShip = newShip(id);
 		me.shipClass = id;
+		fitSent = false;
+		condition.restore(ownShip);
+	}
+
+	function refit(fit: ShipFit) {
+		ownShip = { ...ownShip, ...fit };
+		fitSent = false;
+		condition.restore(ownShip);
+	}
+
+	/** The own ship from above, pointing up. Returns where its hardpoints are. */
+	function drawDiagram(ctx: CanvasRenderingContext2D, size: number): [number, number][] {
+		const state: ShipState = { ...me, angle: 0, thrust: false, boost: false };
+		const zoom = (size * 0.86) / SHIPS[shipClass].stats.length;
+		const weapons = weaponsOn(ownShip).map((weapon) => ({ ...weapon, aim: 0 }));
+		ctx.translate(size / 2, size / 2);
+		ctx.scale(zoom, zoom);
+		const dpr = (window.devicePixelRatio || 1) * zoom;
+		if (!ships.draw(ctx, 'diagram', state, 0, 0, dpr, SHIP_ACCENTS.own, undefined, weapons))
+			drawFlatShip(ctx, 0, 0, state, color('--orb-highlight', '#9cc8ff'));
+		return hardpointsOf(shipClass).map(({ at }) => {
+			const [x, y] = ships.spot('diagram', state, at);
+			return [size / 2 + x * zoom, size / 2 + y * zoom];
+		});
 	}
 
 	function drawPreview(ctx: CanvasRenderingContext2D, ship: ShipClass, size: number) {
-		const state: ShipState = { ...me, shipClass: ship.id, angle: 0.6, thrust: false };
+		const state: ShipState = { ...me, shipClass: ship.id, angle: 0.6, thrust: false, boost: false };
 		const zoom = (size * 0.8) / ship.stats.length;
 		ctx.translate(size / 2, size / 2);
 		ctx.scale(zoom, zoom);
@@ -575,7 +733,7 @@
 	}
 
 	function openMenu() {
-		Object.assign(keys, { left: false, right: false, thrust: false, reverse: false });
+		releaseKeys();
 		drag = null;
 		panel = null;
 		mapOpen = false;
@@ -616,6 +774,7 @@
 			panel = null;
 			focusGame();
 		} else if (mapOpen) toggleMap();
+		else if (!menuOpen && port && portView !== 'port') portView = 'port';
 		else if (!menuOpen) openMenu();
 		else if (started) closeMenu();
 	}
@@ -682,7 +841,7 @@
 
 	function togglePanel(which: NonNullable<typeof panel>) {
 		panel = panel === which ? null : which;
-		if (panel === 'system') target ??= system.objects[0] ?? null;
+		if (panel === 'system' && !target) aimAt(system.objects[0] ?? null);
 	}
 
 	function press(action: () => void) {
@@ -690,13 +849,14 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, Z, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
 		const commands: Record<string, () => void> = {
 			l: land,
 			m: toggleMap,
 			j: startJump,
+			z: boost,
 			o: () => togglePanel('options'),
 			h: () => togglePanel('help')
 		};
@@ -754,6 +914,8 @@
 			return;
 		}
 		checkJump();
+		condition.step(dt, ownShip);
+		afterburner.step(dt);
 		if (jump) {
 			followJump(dt);
 			return;
@@ -767,30 +929,28 @@
 			const turn = shortestTurn(me.angle, retro);
 			me.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
 		}
-		me.thrust = keys.thrust;
+		me.thrust = keys.thrust || afterburner.burning;
+		me.boost = afterburner.burning;
 		if (autopilot) {
 			const { object, land: landing } = autopilot;
 			const arrived = autopilot.steer(me, statsOf(ownShip), dt, (...path) =>
 				scene.asteroids.inTheWay(...path)
 			);
 			if (landing && object && approach(object, me) === 'ready') {
-				target = object;
+				aimAt(object);
 				land();
 				return;
 			}
 			if (arrived) autopilot = null;
 		}
-		if (me.thrust) {
-			me.vx += Math.sin(me.angle) * acceleration * dt;
-			me.vy -= Math.cos(me.angle) * acceleration * dt;
-			const speed = Math.hypot(me.vx, me.vy);
-			if (speed > maxSpeed) {
-				me.vx = (me.vx / speed) * maxSpeed;
-				me.vy = (me.vy / speed) * maxSpeed;
-			}
+		const push = me.boost ? AFTERBURNER : { acceleration: 1, speed: 1 };
+		fly(me, acceleration * push.acceleration, maxSpeed * push.speed, dt);
+		const speed = Math.hypot(me.vx, me.vy);
+		if (!me.boost && speed > maxSpeed) {
+			const kept = Math.max(maxSpeed, speed - AFTERBURNER.slowing * dt) / speed;
+			me.vx *= kept;
+			me.vy *= kept;
 		}
-		me.x += me.vx * dt;
-		me.y += me.vy * dt;
 		hitRocks();
 		const distance = Math.hypot(me.x, me.y);
 		if (distance > SYSTEM_RADIUS) {
@@ -868,10 +1028,57 @@
 		ctx.restore();
 	}
 
+	/** The bars and the target under the radar. Returns where its left edge and its bottom are. */
+	function drawHud(
+		ctx: CanvasRenderingContext2D,
+		palette: { highlight: string; letters: string },
+		w: number,
+		now: number
+	): { left: number; bottom: number } {
+		const width = w < 640 ? RADAR_SIZE : HUD_WIDTH;
+		const place = { x: w - width - HUD_GAP, y: RADAR_SIZE + HUD_GAP * 2, width };
+		const { shield, health } = toughnessOf(ownShip);
+		const bars: HudBar[] = [
+			{ label: 'Shield', value: condition.shield, most: shield, color: '#4da3ff' },
+			{ label: 'Hull', value: condition.health, most: health, color: '#ffb04d' }
+		];
+		if (effectsOf(ownShip).afterburner)
+			bars.push({
+				label: 'Afterburner',
+				value: afterburner.charge,
+				most: 1,
+				color: '#ff6a3d',
+				note: afterburner.charge === 1 ? 'Z' : ''
+			});
+		place.y += drawBars(ctx, bars, place, palette) + HUD_GAP;
+		const aimed = describeTarget();
+		if (aimed)
+			place.y += drawTarget(ctx, aimed, place, palette, isCalm() ? 0 : now / 1000) + HUD_GAP;
+		return { left: place.x, bottom: place.y };
+	}
+
+	function describeTarget(): HudTarget | null {
+		const ship = shown.find(([id]) => id === targetShip)?.[1];
+		if (targetShip && ship)
+			return {
+				name: nameOf(targetShip),
+				detail: SHIPS[ship.shipClass].name,
+				distance: Math.hypot(ship.x - me.x, ship.y - me.y),
+				wire: wires.ship(ship.shipClass, ships.lookOf(targetShip, ship.shipClass))
+			};
+		if (!target) return null;
+		const star = target.kind === 'planet' && target.surface.type === 'star';
+		return {
+			name: target.name,
+			detail: target.kind === 'station' ? 'Station' : star ? 'Star' : 'Planet',
+			distance: distanceTo(target, me),
+			wire: wires.object(target)
+		};
+	}
+
 	/** Shows the direction of the course, and the circle ships must be outside of to jump. */
 	function drawRadar(
 		ctx: CanvasRenderingContext2D,
-		shown: [string, ShipState][],
 		palette: { highlight: string; muted: string },
 		w: number
 	) {
@@ -888,7 +1095,7 @@
 			ctx.strokeStyle = palette.highlight;
 			ctx.setLineDash([2, 3]);
 			ctx.beginPath();
-			ctx.arc(rx, ry, JUMP_DISTANCE * scale, 0, Math.PI * 2);
+			ctx.arc(rx, ry, jumpDistanceOf(ownShip) * scale, 0, Math.PI * 2);
 			ctx.stroke();
 			ctx.setLineDash([]);
 			ctx.save();
@@ -916,10 +1123,11 @@
 			ctx.strokeStyle = palette.highlight;
 			drawBrackets(ctx, rx + target.x * scale, ry + target.y * scale, 6, 3);
 		}
-		ctx.fillStyle = palette.muted;
-		for (const [, ship] of shown)
-			if (Math.hypot(ship.x, ship.y) <= SYSTEM_RADIUS)
-				ctx.fillRect(rx + ship.x * scale - 1.5, ry + ship.y * scale - 1.5, 3, 3);
+		for (const [id, ship] of shown) {
+			if (Math.hypot(ship.x, ship.y) > SYSTEM_RADIUS) continue;
+			ctx.fillStyle = id === targetShip ? '#fff' : palette.muted;
+			ctx.fillRect(rx + ship.x * scale - 1.5, ry + ship.y * scale - 1.5, 3, 3);
+		}
 		ctx.fillStyle = palette.highlight;
 		if (Math.hypot(me.x, me.y) <= SYSTEM_RADIUS)
 			ctx.fillRect(rx + me.x * scale - 2, ry + me.y * scale - 2, 4, 4);
@@ -940,7 +1148,7 @@
 			if (course && jumpWhenReady) {
 				const done = Math.floor((spare?.scene.progress ?? 0) * 100);
 				lines.push(`Plotting the jump to ${course.name} · ${done}%`);
-			} else if (course) lines.push(jumpHint(course, me));
+			} else if (course) lines.push(jumpHint(course, me, jumpDistanceOf(ownShip)));
 		}
 		if (performance.now() < notice.until) lines.push(notice.text);
 		ctx.save();
@@ -998,12 +1206,19 @@
 				welcome: (you) => (myId = you.id),
 				room: (room) => {
 					players = room?.players ?? [];
-					ships.keep(new Set(players.map((p) => p.id)));
 				},
 				game: (data) => {
 					if (data.system !== system.id || inHyperspace) return;
-					pilots = data.ships.length;
-					others.keep(new Set(data.ships.map((ship) => ship.id)));
+					pilots = data.ships.filter((ship) => ship.name === undefined).length;
+					for (const { id, name, shipClass } of data.ships)
+						if (name !== undefined && !traders.has(id)) ships.dress(id, traderLook(id, shipClass));
+					traders = new Map(
+						data.ships.flatMap(({ id, name }) => (name === undefined ? [] : [[id, name]]))
+					);
+					const here = new Set(data.ships.map((ship) => ship.id));
+					others.keep(here);
+					ships.keep(new Set([...here, myId, 'preview', 'diagram']));
+					for (const id of docking.keys()) if (!here.has(id)) docking.delete(id);
 					others.receive(
 						data.now,
 						performance.now(),
@@ -1036,8 +1251,10 @@
 			const dt = Math.min(0.05, (now - last) / 1000);
 			last = now;
 			moveObjects(system.objects, Date.now());
-			if (loading === null) step(dt);
-			else loading = scene.ready && ships.ready ? null : Math.round(scene.progress * 100) / 100;
+			if (loading === null) {
+				step(dt);
+				shoot(dt);
+			} else loading = scene.ready && ships.ready ? null : Math.round(scene.progress * 100) / 100;
 			if (loading === null && startWhenReady) {
 				startWhenReady = false;
 				closeMenu();
@@ -1051,11 +1268,17 @@
 				me.jumping !== sentJumping ||
 				systemId !== sentSystem ||
 				(jump && !inHyperspace) ||
+				!fitSent ||
 				me.shipClass !== sentClass ||
 				me.thrust !== sentThrust ||
-				(!port && (me.thrust || autopilot || keys.left || keys.right || keys.reverse));
+				(!port && (me.thrust || autopilot || keys.left || keys.right || keys.reverse)) ||
+				// Still easing back after the afterburner.
+				(!port && Math.hypot(me.vx, me.vy) > statsOf(ownShip).maxSpeed + 1);
 			if (status === 'open' && now - lastSent > (moving ? SEND_MS : IDLE_SEND_MS)) {
-				socket.send({ type: 'ship', system: systemId, ...me });
+				const { mounts, outfits } = ownShip;
+				const fit = me.landed || !fitSent ? { mounts, outfits } : undefined;
+				socket.send({ type: 'ship', system: systemId, ...me, fit });
+				fitSent = true;
 				sentSystem = systemId;
 				sentJumping = me.jumping;
 				lastSent = now;
@@ -1081,7 +1304,7 @@
 				marks.scale(sharp, sharp);
 			}
 			const [viewX, viewY] = [me.x + shift.x, me.y + shift.y];
-			const rush = { x: jump?.rushing ? me.vx : 0, y: jump?.rushing ? me.vy : 0 };
+			const rush = jump?.rush ?? { x: 0, y: 0 };
 			const rocks = inHyperspace ? 0 : scene.draw(ctx, viewX, viewY, w, h, rush);
 
 			const cx = w / 2 - viewX;
@@ -1102,15 +1325,24 @@
 				marks.lineWidth = 1;
 			}
 
-			const names = new Map(players.map((p) => [p.id, p.name]));
-			const shown = [...others.positions(now)].filter(([, ship]) => !ship.landed);
+			shown = [...others.positions(now)].filter(([id, ship]) => {
+				const was = docking.get(id) ?? (ship.landed ? 0 : 1);
+				const change = (ship.landed ? -dt : dt) / LANDING_SECONDS;
+				const scale = Math.max(0, Math.min(1, was + change));
+				docking.set(id, scale);
+				return scale > 0.01;
+			});
+			if (targetShip && !shown.some(([id]) => id === targetShip)) targetShip = null;
 			effects.begin(viewX, viewY, w, h);
 			for (const [id, ship] of shown) ships.exhaust(effects, id, ship);
 			const mine = showBurning && !port ? { ...me, thrust: true } : me;
 			if (shipScale > 0.01) ships.exhaust(effects, myId, mine);
 			// Hyperspace covers whatever is under it, the own ship's exhaust included.
 			const covered = !!jump && jump.opening.outer > 0;
-			if (!covered) effects.draw(ctx);
+			if (!covered) {
+				effects.draw(ctx);
+				shots.draw(ctx, cx, cy);
+			}
 			for (const [id, ship] of shown) {
 				const x = cx + ship.x;
 				const y = cy + ship.y;
@@ -1119,10 +1351,20 @@
 				if (x < -margin || x > w + margin || y < -margin || y > h + margin) continue;
 				drawWake(ctx, x, y, ship, maxSpeed, length * 0.5);
 				const light = shipLightAt(system, ship.x, ship.y);
-				if (!ships.draw(ctx, id, ship, x, y, dpr, SHIP_ACCENTS.other, light))
-					drawFlatShip(ctx, x, y, ship, palette.muted);
+				const accent = traders.has(id) ? SHIP_ACCENTS.trader : SHIP_ACCENTS.other;
+				const scale = docking.get(id) ?? 1;
+				ctx.save();
+				ctx.translate(x, y);
+				ctx.scale(scale, scale);
+				if (!ships.draw(ctx, id, ship, 0, 0, dpr, accent, light))
+					drawFlatShip(ctx, 0, 0, ship, palette.muted);
+				ctx.restore();
 				marks.fillStyle = palette.highlight;
-				marks.fillText(names.get(id) ?? '', x, y - Math.max(38, length * 0.6));
+				marks.fillText(nameOf(id), x, y - Math.max(38, length * 0.6));
+				if (id !== targetShip) continue;
+				marks.lineWidth = 2;
+				drawBrackets(marks, x, y, length / 2 + 10, 8);
+				marks.lineWidth = 1;
 			}
 			if (jump) {
 				const { maxSpeed, length } = SHIPS[me.shipClass].stats;
@@ -1136,16 +1378,21 @@
 				ctx.translate(cx + me.x, cy + me.y);
 				ctx.scale(shipScale, shipScale);
 				const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
-				if (!ships.draw(ctx, myId, mine, 0, 0, dpr, SHIP_ACCENTS.own, light))
+				if (!ships.draw(ctx, myId, mine, 0, 0, dpr, SHIP_ACCENTS.own, light, ownWeapons()))
 					drawFlatShip(ctx, 0, 0, me, palette.highlight);
 				ctx.restore();
 			}
 
-			if (!inHyperspace) drawRadar(marks, shown, palette, w);
-
+			if (!inHyperspace) drawRadar(marks, palette, w);
+			const hud = drawHud(marks, palette, w, now);
 			drawHints(marks, palette, w, h);
 			if (graphics.metrics && !menuOpen)
-				stats.draw(marks, w - 10, RADAR_SIZE + 20, palette.highlight);
+				stats.draw(
+					marks,
+					w < 640 ? w - HUD_GAP : hud.left - HUD_GAP,
+					w < 640 ? hud.bottom : HUD_GAP,
+					palette.highlight
+				);
 			stats.end(() => `${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles`);
 
 			frame = requestAnimationFrame(loop);
@@ -1213,8 +1460,7 @@
 			oncontextmenu={openSpaceMenu}
 			onkeydown={(e) => onKey(e, true)}
 			onkeyup={(e) => onKey(e, false)}
-			onblur={() =>
-				Object.assign(keys, { left: false, right: false, thrust: false, reverse: false })}
+			onblur={releaseKeys}
 		></canvas>
 		<canvas
 			bind:this={overlay}
@@ -1259,7 +1505,10 @@
 				{system}
 				object={target ?? system.objects[0]}
 				revision={edits}
-				onselect={(object) => (focus = target = object)}
+				onselect={(object) => {
+					aimAt(object);
+					focus = object;
+				}}
 				onedit={() => edits++}
 				onrelease={focusGame}
 			/>
@@ -1278,36 +1527,22 @@
 		{/if}
 		<div aria-live="polite">
 			{#key edits}{#if port}
-					{@const { name, kind, description, shipyard } = port}
-					<GameWindow
-						title={shipyardOpen ? 'Shipyard' : name}
-						kicker={shipyardOpen ? name : `${system.name} system`}
-						wide={shipyardOpen}
+					{@const here = port}
+					<PortScreen
+						port={here}
+						system={system.name}
+						ship={ownShip}
+						view={portView}
+						ready={loading === null}
 						aside={panel === 'system' || panel === 'ship' || panel === 'light'}
-					>
-						{#if shipyardOpen}
-							<Shipyard
-								current={shipClass}
-								preview={drawPreview}
-								onswap={(id) => press(() => swapShip(id))}
-							/>
-						{:else}
-							<p class="m-0 text-base text-orb-highlight">{description}</p>
-						{/if}
-						{#snippet actions()}
-							<button class="btn-primary" onclick={() => press(land)}>
-								{kind === 'station' ? 'Undock' : 'Take off'} (L)
-							</button>
-							{#if shipyard}
-								<button
-									class="btn-secondary"
-									onclick={() => press(() => (shipyardOpen = !shipyardOpen))}
-								>
-									{shipyardOpen ? 'Back' : 'Shipyard'}
-								</button>
-							{/if}
-						{/snippet}
-					</GameWindow>
+						portrait={(ctx, w, h) => scene.portrait(ctx, here, w, h)}
+						preview={drawPreview}
+						diagram={drawDiagram}
+						onview={(view) => press(() => (portView = view))}
+						onswap={swapShip}
+						onfit={refit}
+						onleave={() => press(land)}
+					/>
 				{/if}{/key}
 		</div>
 	</div>
@@ -1337,13 +1572,17 @@
 				Offline: {statusReason}
 			{/if}
 		</div>
-		<div class="flex gap-2 select-none sm:hidden">
+		<div class={['flex gap-2 select-none sm:hidden', port && 'hidden']}>
 			<button class="btn-secondary" {@attach hold('left')}>◀</button>
 			<button class="btn-secondary" {@attach hold('reverse')}>Reverse</button>
 			<button class="btn-secondary" {@attach hold('thrust')}>Thrust</button>
 			<button class="btn-secondary" {@attach hold('right')}>▶</button>
 		</div>
-		<div class="flex gap-2 sm:hidden">
+		<div class={['flex flex-wrap gap-2 select-none sm:hidden', port && 'hidden']}>
+			<button class="btn-secondary" {@attach hold('fire')}>Fire</button>
+			{#if effectsOf(ownShip).afterburner}
+				<button class="btn-secondary" onclick={() => press(boost)}>Boost</button>
+			{/if}
 			<button class="btn-secondary" onclick={() => press(selectNext)}>Target</button>
 			<button class="btn-secondary" onclick={() => press(land)}>Land</button>
 			<button class="btn-secondary" onclick={startJump}>Jump</button>

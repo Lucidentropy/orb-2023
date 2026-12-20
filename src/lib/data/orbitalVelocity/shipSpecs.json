@@ -63,5 +63,70 @@
 		"guns": 1,
 		"turrets": 2,
 		"price": 180000
+	},
+	"gunboat": {
+		"health": 130,
+		"healthRepair": 0,
+		"shield": 150,
+		"shieldRecharge": 4,
+		"cargo": 10,
+		"fuel": 4,
+		"mass": 70,
+		"upgradeSpace": 20,
+		"guns": 4,
+		"turrets": 1,
+		"price": 260000
+	},
+	"clipper": {
+		"health": 130,
+		"healthRepair": 0,
+		"shield": 140,
+		"shieldRecharge": 3,
+		"cargo": 90,
+		"fuel": 8,
+		"mass": 110,
+		"upgradeSpace": 28,
+		"guns": 2,
+		"turrets": 2,
+		"price": 320000
+	},
+	"corvette": {
+		"health": 300,
+		"healthRepair": 0,
+		"shield": 320,
+		"shieldRecharge": 6,
+		"cargo": 30,
+		"fuel": 5,
+		"mass": 220,
+		"upgradeSpace": 45,
+		"guns": 4,
+		"turrets": 3,
+		"price": 750000
+	},
+	"heavy-freighter": {
+		"health": 420,
+		"healthRepair": 0,
+		"shield": 200,
+		"shieldRecharge": 3,
+		"cargo": 600,
+		"fuel": 4,
+		"mass": 800,
+		"upgradeSpace": 60,
+		"guns": 1,
+		"turrets": 3,
+		"price": 900000
+	},
+	"cruiser": {
+		"health": 900,
+		"healthRepair": 1,
+		"shield": 900,
+		"shieldRecharge": 12,
+		"cargo": 80,
+		"fuel": 6,
+		"mass": 900,
+		"upgradeSpace": 120,
+		"guns": 4,
+		"turrets": 6,
+		"price": 4000000
 	}
 }

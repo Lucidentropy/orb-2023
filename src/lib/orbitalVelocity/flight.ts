@@ -1,0 +1,42 @@
+import { motionOf } from '$lib/data/orbitalVelocity/orbits';
+import type { ShipState, SystemObject } from '$lib/types/orbitalVelocity';
+
+/** How far past an object's edge a ship can still land, in pixels. */
+const LANDING_REACH = 40;
+/** Pixels per second. */
+const LANDING_SPEED = 100;
+
+export type Approach = 'far' | 'fast' | 'ready';
+
+/** Radians from one heading to another the short way round, negative for a left turn. */
+export function shortestTurn(from: number, to: number): number {
+	return ((((to - from) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+}
+
+/** Pixels from a ship to an object's edge, 0 when over it. */
+export function distanceTo(object: SystemObject, ship: ShipState): number {
+	return Math.max(0, Math.hypot(object.x - ship.x, object.y - ship.y) - object.radius);
+}
+
+/** Whether a ship is close enough to land, and slow enough next to an object that may be moving too. */
+export function approach(object: SystemObject, ship: ShipState): Approach {
+	if (distanceTo(object, ship) > LANDING_REACH) return 'far';
+	const { vx, vy } = motionOf(object);
+	return Math.hypot(ship.vx - vx, ship.vy - vy) > LANDING_SPEED ? 'fast' : 'ready';
+}
+
+/** Moves a ship by its speed, and by its engines while they're on. `maxSpeed` only holds back its engines. */
+export function fly(ship: ShipState, acceleration: number, maxSpeed: number, dt: number): void {
+	if (ship.thrust) {
+		const most = Math.max(maxSpeed, Math.hypot(ship.vx, ship.vy));
+		ship.vx += Math.sin(ship.angle) * acceleration * dt;
+		ship.vy -= Math.cos(ship.angle) * acceleration * dt;
+		const speed = Math.hypot(ship.vx, ship.vy);
+		if (speed > most) {
+			ship.vx *= most / speed;
+			ship.vy *= most / speed;
+		}
+	}
+	ship.x += ship.vx * dt;
+	ship.y += ship.vy * dt;
+}

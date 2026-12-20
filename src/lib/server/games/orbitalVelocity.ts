@@ -1,13 +1,17 @@
 import { dev } from '$app/environment';
-import { NEW_PILOT, readPilotSave, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
+import { AFTERBURNER, effectsOf, jumpDistanceOf, readFit } from '$lib/data/orbitalVelocity/outfits';
+import { NEW_PILOT, newShip, readPilotSave, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 import { isShipClass } from '$lib/data/orbitalVelocity/ships';
-import { JUMP_DISTANCE, SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { findSystem } from '$lib/data/orbitalVelocity/systems';
+import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { getGameSave, writeGameSave } from '$lib/server/games/saves';
 import type { GameDefinition, GamePlayer } from '$lib/types/games';
 import type {
 	OrbitalVelocityServerMessage,
 	PilotSave,
+	SavedShip,
 	ShipState,
 	StarSystem
 } from '$lib/types/orbitalVelocity';
@@ -20,6 +24,8 @@ const TAU = Math.PI * 2;
 const JUMP_SPEED = 15000;
 /** How far inside the jump distance still counts, as a ship drifts on before its message arrives. */
 const JUMP_SLACK = 100;
+/** The longest step that traffic moves at once, in seconds, in case the server was held up. */
+const MOST_STEP = 0.25;
 
 interface Pilot {
 	ship: ShipState;
@@ -49,33 +55,34 @@ function readShip(
 	data: Record<string, unknown>,
 	system: StarSystem | null,
 	previous: ShipState | undefined,
-	save: PilotSave
+	own: SavedShip
 ): ShipState | null {
-	if (data.type !== 'ship' || !isShipClass(data.shipClass)) return null;
+	if (data.type !== 'ship') return null;
 	let [x, y, vx, vy, angle] = [data.x, data.y, data.vx, data.vy, data.angle].map(finite);
 	if (x === null || y === null || vx === null || vy === null || angle === null) return null;
 
 	const distance = Math.hypot(x, y);
 	const jumping =
-		data.jumping === true && (previous?.jumping || distance >= JUMP_DISTANCE - JUMP_SLACK);
+		data.jumping === true && (previous?.jumping || distance >= jumpDistanceOf(own) - JUMP_SLACK);
 	const edge = jumping ? SYSTEM_RADIUS * 2 : SYSTEM_RADIUS;
 	if (distance > edge) [x, y] = [(x / distance) * edge, (y / distance) * edge];
-	const own =
-		data.shipClass === save.ship.shipClass ? save.ship : { shipClass: data.shipClass, stats: {} };
-	const maxSpeed = jumping ? JUMP_SPEED : statsOf(own).maxSpeed;
+	const { afterburner } = effectsOf(own);
+	const top = statsOf(own).maxSpeed * (afterburner ? AFTERBURNER.speed : 1);
+	const maxSpeed = jumping ? JUMP_SPEED : top;
 	const speed = Math.hypot(vx, vy);
 	if (speed > maxSpeed) [vx, vy] = [(vx / speed) * maxSpeed, (vy / speed) * maxSpeed];
 	angle = ((angle % TAU) + TAU) % TAU;
 	const port = system?.objects.find((object) => object.landable && object.id === data.landed);
 	if (port) [vx, vy] = [0, 0];
 	return {
-		shipClass: data.shipClass,
+		shipClass: own.shipClass,
 		x,
 		y,
 		vx,
 		vy,
 		angle,
 		thrust: data.thrust === true && !port,
+		boost: data.boost === true && afterburner && !port,
 		landed: port?.id ?? null,
 		jumping
 	};
@@ -85,6 +92,12 @@ function readShip(
 function canSwap({ ship, system }: Pilot): boolean {
 	if (dev) return true;
 	return !!system?.objects.some((object) => object.shipyard && object.id === ship.landed);
+}
+
+/** Like `canSwap`, for what a ship is fitted with, which needs an outfitter. */
+function canRefit({ ship, system }: Pilot): boolean {
+	if (dev) return true;
+	return !!system?.objects.some((object) => object.outfitter && object.id === ship.landed);
 }
 
 /** Whether a pilot can be in a system, or in hyperspace, given where they were. */
@@ -107,6 +120,12 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 		/** Saves on their way to the database. */
 		const writing = new Map<string, Promise<void>>();
 		const changed = new Set<StarSystem>();
+		/** Only for systems with someone in them. */
+		const traffic = new Map<StarSystem, Traffic>();
+		/** Where traders have moved since it was last sent. */
+		const moved = new Set<StarSystem>();
+		let steppedAt = Date.now();
+		let ticks = 0;
 
 		const inSystem = (system: StarSystem) =>
 			[...pilots].filter(([, pilot]) => pilot.system === system);
@@ -115,8 +134,36 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			type: 'ships',
 			system: system.id,
 			now: Date.now(),
-			ships: inSystem(system).map(([id, { ship, at }]) => ({ id, ...ship, at }))
+			ships: [
+				...inSystem(system).map(([id, { ship, at }]) => ({ id, ...ship, at })),
+				...(traffic.get(system)?.traders ?? []).map(({ id, name, ship, at }) => ({
+					id,
+					name,
+					...ship,
+					at
+				}))
+			]
 		});
+
+		/** Flies the traders in every system that has a player in it. Their moves go out every other tick. */
+		function moveTraffic(): void {
+			const now = Date.now();
+			const dt = Math.min(MOST_STEP, (now - steppedAt) / 1000);
+			steppedAt = now;
+			ticks++;
+			const visited = new Set([...pilots.values()].map(({ system }) => system));
+			for (const system of traffic.keys()) if (!visited.has(system)) traffic.delete(system);
+			for (const system of visited) {
+				if (!system?.traffic) continue;
+				moveObjects(system.objects, now);
+				const ships = traffic.get(system) ?? new Traffic(system, now);
+				traffic.set(system, ships);
+				if (ships.step(now, dt)) moved.add(system);
+			}
+			if (ticks % 2) return;
+			for (const system of moved) changed.add(system);
+			moved.clear();
+		}
 
 		async function open(player: GamePlayer, account: Account): Promise<void> {
 			let save = NEW_PILOT;
@@ -143,15 +190,33 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 		}
 
 		/** Notes what's worth saving. In hyperspace that's still the system they left. */
-		function remember(account: Account, { system, ship }: Pilot): void {
+		function remember(account: Account, { system, ship }: Pilot, own: SavedShip): void {
 			const { save } = account;
-			if (!account.keeps || !save || !system) return;
-			const { shipClass, landed } = ship;
-			const swapped = shipClass !== save.ship.shipClass;
-			if (!swapped && save.system === system.id && save.landed === landed) return;
-			const own = swapped ? { shipClass, stats: {} } : save.ship;
-			account.save = { system: system.id, landed, ship: own };
-			account.changed = true;
+			if (!save) return;
+			const { landed } = ship;
+			const at = system?.id ?? save.system;
+			if (own === save.ship && save.system === at && save.landed === landed) return;
+			account.save = { system: at, landed, ship: own };
+			account.changed = account.keeps;
+		}
+
+		/** The ship a player is flying, after any swap or refit that's allowed where they are. */
+		function shipOf(
+			account: Account,
+			previous: Pilot | undefined,
+			update: Record<string, unknown>
+		): SavedShip {
+			const saved = account.save!.ship;
+			const { shipClass } = update;
+			const swaps = previous ? canSwap(previous) : dev || !account.keeps;
+			const own =
+				swaps && isShipClass(shipClass) && shipClass !== saved.shipClass
+					? newShip(shipClass)
+					: saved;
+			const fit =
+				previous && update.fit && canRefit(previous) ? readFit(own.shipClass, update.fit) : null;
+			const same = fit && JSON.stringify(fit) === JSON.stringify(readFit(own.shipClass, own));
+			return fit && !same ? { ...own, ...fit } : own;
 		}
 
 		return {
@@ -178,14 +243,13 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			message(player, data) {
 				const account = accounts.get(player.id);
 				if (!account?.save || !data || typeof data !== 'object') return;
-				const update = { ...(data as Record<string, unknown>) };
+				const update = data as Record<string, unknown>;
 				const system = findSystem(update.system);
 				if (!system && update.system !== null) return;
 				const previous = pilots.get(player.id);
 				if (previous && !canMove(previous, system)) return;
-				if (previous && !canSwap(previous)) update.shipClass = previous.ship.shipClass;
-				if (!previous && account.keeps && !dev) update.shipClass = account.save.ship.shipClass;
-				const ship = readShip(update, system, previous?.ship, account.save);
+				const own = shipOf(account, previous, update);
+				const ship = readShip(update, system, previous?.ship, own);
 				if (!ship) return;
 
 				if (previous?.system) changed.add(previous.system);
@@ -193,9 +257,10 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				const from = system ?? previous?.from ?? null;
 				const pilot: Pilot = { ship, at: Date.now(), system, from };
 				pilots.set(player.id, pilot);
-				remember(account, pilot);
+				remember(account, pilot, own);
 			},
 			tick() {
+				moveTraffic();
 				for (const system of changed)
 					room.sendAll(
 						inSystem(system).map(([id]) => id),

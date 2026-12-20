@@ -2,6 +2,7 @@ import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
+import { DEFAULT_TRAFFIC } from '../traffic';
 import { HOME_SYSTEM } from './home';
 import testbed from './testbed.json';
 
@@ -65,6 +66,7 @@ export const testbedSystem = (): StarSystem => ({
 		})
 	],
 	light: savedLight(testbed),
+	traffic: { ...DEFAULT_TRAFFIC, most: 12, every: [3, 8] },
 	sky: HOME_SYSTEM.sky,
 	asteroids: {
 		seed: 4200,

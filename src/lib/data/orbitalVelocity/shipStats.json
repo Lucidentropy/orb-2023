@@ -33,5 +33,40 @@
 		"turnRate": 0.95993,
 		"lean": 0.25,
 		"length": 115
+	},
+	"gunboat": {
+		"maxSpeed": 640,
+		"acceleration": 400,
+		"turnRate": 3.4907,
+		"lean": 0.7,
+		"length": 64
+	},
+	"clipper": {
+		"maxSpeed": 620,
+		"acceleration": 300,
+		"turnRate": 2.2689,
+		"lean": 0.5,
+		"length": 118
+	},
+	"corvette": {
+		"maxSpeed": 470,
+		"acceleration": 240,
+		"turnRate": 2.0071,
+		"lean": 0.35,
+		"length": 112
+	},
+	"heavy-freighter": {
+		"maxSpeed": 230,
+		"acceleration": 60,
+		"turnRate": 0.6981,
+		"lean": 0.12,
+		"length": 240
+	},
+	"cruiser": {
+		"maxSpeed": 330,
+		"acceleration": 130,
+		"turnRate": 0.9599,
+		"lean": 0.18,
+		"length": 260
 	}
 }

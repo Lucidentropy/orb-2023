@@ -1,10 +1,10 @@
 import { afterPaint } from '$lib/client/afterPaint';
-import { ROCK_HITS } from '$lib/data/orbitalVelocity/asteroids';
+import { ROCK_HITS, ROCK_STRENGTH } from '$lib/data/orbitalVelocity/asteroids';
 import { sweptAreas } from '$lib/data/orbitalVelocity/orbits';
+import type { Obstacle } from '$lib/orbitalVelocity/autopilot';
 import type { Asteroid, AsteroidField, StarSystem } from '$lib/types/orbitalVelocity';
 import { fieldClasses, asteroidSteps, scatterAsteroids } from './asteroids';
 import { compileInBackground } from './compileProgram';
-import type { Obstacle } from './autopilot';
 import { collide, type Body } from './collisions';
 import { graphics } from './graphics';
 import { colorLeft, sunlightAt } from './lighting';
@@ -18,6 +18,8 @@ const FADE_MS = 800;
 const IN_THE_WAY = 20;
 /** The oldest pieces of broken rocks go once there are more than this. */
 const MOST_PIECES = 250;
+/** Pixels per second. Shots that would push a rock less than this leave it where it is. */
+const LEAST_PUSH = 2;
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 aPosition;
@@ -124,6 +126,15 @@ function setRotation(out: Float32Array, [x, y, z]: [number, number, number], ang
 	column(6, t * x * z + s * y, t * y * z - s * x, t * z * z + c);
 }
 
+/** Small pieces on their way out, which nothing hits anymore. */
+const crumbling = (rock: Asteroid) => 'left' in rock && rock.left !== null;
+
+/** A rock as something that can move. */
+function asPiece(rock: Asteroid): RockPiece {
+	if ('left' in rock) return rock as RockPiece;
+	return { ...rock, vx: 0, vy: 0, left: null, full: rock.radius };
+}
+
 /** Draws the asteroid field in 3D on its own canvas, which the game copies in behind the ships. */
 export class AsteroidRenderer {
 	private canvas = document.createElement('canvas');
@@ -132,6 +143,8 @@ export class AsteroidRenderer {
 	private uniforms = {} as Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
 	private asteroids: Asteroid[];
 	private pieces: RockPiece[] = [];
+	/** Hull damage done so far to rocks that are still whole. */
+	private wear = new WeakMap<Asteroid, number>();
 	private movedAt = performance.now();
 	private rotation = new Float32Array(9);
 	private readyAt: number | null = null;
@@ -250,6 +263,74 @@ export class AsteroidRenderer {
 		this.pieces.splice(0, this.pieces.length - MOST_PIECES);
 	}
 
+	/** Puts a piece that can move in place of a rock that couldn't. */
+	private loosen(rock: Asteroid, piece: RockPiece): void {
+		if (piece === rock) return;
+		this.remove(rock);
+		this.pieces.push(piece);
+		this.wear.set(piece, this.wear.get(rock) ?? 0);
+	}
+
+	/** The first rock on the way from one place to another, and where its surface is met. */
+	strike(
+		x0: number,
+		y0: number,
+		x1: number,
+		y1: number
+	): { rock: Asteroid; at: { x: number; y: number } } | null {
+		const [dx, dy] = [x1 - x0, y1 - y0];
+		const length = Math.hypot(dx, dy) || 1;
+		let first = Infinity;
+		let hit: Asteroid | null = null;
+		for (const rock of this.rocks) {
+			if (crumbling(rock)) continue;
+			// The same size as rocks look, which are rarely as round as their radius.
+			const radius = rock.radius * 0.85;
+			const [rx, ry] = [rock.x - x0, rock.y - y0];
+			if (Math.abs(rx) > length + radius || Math.abs(ry) > length + radius) continue;
+			const along = (rx * dx + ry * dy) / length;
+			const off = Math.abs(rx * dy - ry * dx) / length;
+			if (off > radius) continue;
+			const depth = Math.sqrt(radius ** 2 - off ** 2);
+			const at = Math.max(0, along - depth);
+			if (at > length || along + depth < 0 || at >= first) continue;
+			first = at;
+			hit = rock;
+		}
+		const share = first / length;
+		return hit && { rock: hit, at: { x: x0 + dx * share, y: y0 + dy * share } };
+	}
+
+	/** The rock whose surface is closest to a place, no further away than `range`. */
+	nearest(x: number, y: number, range: number): Asteroid | null {
+		let best: Asteroid | null = null;
+		let distance = range;
+		for (const rock of this.rocks) {
+			if (crumbling(rock)) continue;
+			const away = Math.hypot(rock.x - x, rock.y - y) - rock.radius;
+			if (away < distance) [best, distance] = [rock, away];
+		}
+		return best;
+	}
+
+	/** Wears a rock down, and breaks it once it has had enough. `push` is in tons times pixels per second. Returns whether it broke. */
+	damage(rock: Asteroid, amount: number, push: { x: number; y: number }): boolean {
+		const mass = ROCK_HITS.density * rock.radius ** 3;
+		let hurt = rock;
+		if (Math.hypot(push.x, push.y) / mass > LEAST_PUSH) {
+			const piece = asPiece(rock);
+			piece.vx += push.x / mass;
+			piece.vy += push.y / mass;
+			this.loosen(rock, piece);
+			hurt = piece;
+		}
+		const worn = (this.wear.get(hurt) ?? 0) + amount;
+		this.wear.set(hurt, worn);
+		if (worn < ROCK_STRENGTH.share * rock.radius ** ROCK_STRENGTH.growth) return false;
+		this.break(hurt);
+		return true;
+	}
+
 	private remove(rock: Asteroid): void {
 		this.asteroids = this.asteroids.filter((a) => a !== rock);
 		this.pieces = this.pieces.filter((a) => a !== rock);
@@ -262,20 +343,14 @@ export class AsteroidRenderer {
 			const reach = rock.radius + ship.radius;
 			if (Math.abs(rock.x - ship.x) > reach || Math.abs(rock.y - ship.y) > reach) continue;
 			// Crumbling pieces are about to be gone.
-			const piece: RockPiece =
-				'left' in rock
-					? (rock as RockPiece)
-					: { ...rock, vx: 0, vy: 0, left: null, full: rock.radius };
+			const piece = asPiece(rock);
 			if (piece.left !== null) continue;
 			const body = { ...piece, mass: ROCK_HITS.density * piece.radius ** 3 };
 			const speed = collide(ship, body);
 			if (speed === null) continue;
 			const { x, y, vx, vy } = body;
 			Object.assign(piece, { x, y, vx, vy });
-			if (piece !== rock) {
-				this.remove(rock);
-				this.pieces.push(piece);
-			}
+			this.loosen(rock, piece);
 			const force = speed * Math.sqrt(ship.mass / (ship.mass + body.mass));
 			const broke = force > ROCK_HITS.breakSpeed;
 			if (broke) this.break(piece);

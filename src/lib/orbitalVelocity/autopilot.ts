@@ -1,6 +1,6 @@
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
 import type { ShipState, ShipStats, SystemObject } from '$lib/types/orbitalVelocity';
-import { shortestTurn } from './shipPlayback';
+import { shortestTurn } from './flight';
 
 /** How close to its destination a ship may stop, in pixels. */
 const CLOSE_ENOUGH = 20;
@@ -56,9 +56,11 @@ export class Autopilot {
 		const [vx, vy] = [ship.vx - still.vx, ship.vy - still.vy];
 		const distance = Math.hypot(dx, dy);
 		const speed = Math.hypot(vx, vy);
-		// As good as stopped, which is the least that two frames of braking take off. */
+		// As good as stopped, which is the least that two frames of braking take off.
 		const slow = Math.max(5, acceleration * dt * 2);
-		const near = Math.max(CLOSE_ENOUGH, stats.length / 2, (object?.radius ?? 0) * 0.5);
+		// A ship can be longer than the station it docks at, and still has to get within reach of it.
+		const size = object?.radius ?? Infinity;
+		const near = Math.max(CLOSE_ENOUGH, Math.min(stats.length / 2, size), object ? size / 2 : 0);
 		ship.thrust = false;
 
 		if (distance < near && speed < slow) {

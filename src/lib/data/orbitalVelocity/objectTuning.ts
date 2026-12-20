@@ -16,6 +16,7 @@ const FIELDS: Record<keyof ObjectProps, ObjectField> = {
 	description: { kind: 'text', label: 'Description', maxLength: 300, long: true },
 	landable: { kind: 'flag', label: 'Can be landed on' },
 	shipyard: { kind: 'flag', label: 'Shipyard' },
+	outfitter: { kind: 'flag', label: 'Outfitter' },
 	x: { kind: 'number', label: 'Across', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },
 	y: { kind: 'number', label: 'Down', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },
 	radius: { kind: 'number', label: 'Radius (px)', min: 10, max: 1200, step: 1 },
