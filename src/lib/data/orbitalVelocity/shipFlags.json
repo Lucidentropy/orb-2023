@@ -2,106 +2,127 @@
 	"shuttle": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
 	},
 	"scout": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
 	},
 	"courier": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
 	},
 	"fighter": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": true,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
 	},
 	"heavy-fighter": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": true,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
 	},
 	"gunboat": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
 	},
 	"miner": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
 	},
 	"light-freighter": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
 	},
 	"kestrel": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
 	},
 	"clipper": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
 	},
 	"blockade-runner": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
 	},
 	"corvette": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": false
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
 	},
 	"liner": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": true
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
 	},
 	"tanker": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": true
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
 	},
 	"heavy-freighter": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": true
-	},
-	"destroyer": {
-		"canHaveHangarBay": false,
-		"fitsInHangarBay": false,
-		"canUseRetroThrusters": true
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
 	},
 	"pathfinder": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": true
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
+	"destroyer": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
 	},
 	"bulk-hauler": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": true
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
 	},
 	"battlecruiser": {
 		"canHaveHangarBay": true,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": true
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
 	},
 	"cruiser": {
 		"canHaveHangarBay": true,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": true
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
 	},
 	"dreadnought": {
 		"canHaveHangarBay": true,
 		"fitsInHangarBay": false,
-		"canUseRetroThrusters": true
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
 	}
 }

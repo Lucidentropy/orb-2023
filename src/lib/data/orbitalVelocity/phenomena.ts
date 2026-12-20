@@ -15,7 +15,10 @@ interface PhenomenonKind {
 	name: string;
 	description: string;
 	/** Labels for its colors, as each kind uses them for something else. */
-	colors: Record<keyof PhenomenonColors, string>;
+	colors: Record<Exclude<keyof PhenomenonColors, 'fade' | 'core'>, string> & {
+		fade?: string;
+		core?: string;
+	};
 	controls: Record<string, NumberControl>;
 	start: Omit<PhenomenonLook, 'phenomenon'>;
 	/** How far it's drawn from its middle, in its radii. */
@@ -35,28 +38,56 @@ export const PHENOMENA: Record<PhenomenonId, PhenomenonKind> = {
 	'neutron-star': {
 		name: 'Neutron star',
 		description: 'What’s left of a much bigger star, with a beam of plasma out of each pole.',
-		colors: { primary: 'Jets', secondary: 'Glow', light: 'Light on ships' },
+		colors: {
+			primary: 'Jets',
+			fade: 'Jets, cooled',
+			core: 'Orb and shine',
+			secondary: 'Glow',
+			light: 'Light on ships'
+		},
 		controls: {
 			seed: SEED,
-			jets: { label: 'Jet length', min: 4, max: 40, step: 1 },
-			width: { label: 'Jet width', min: 0.2, max: 4, step: 0.05 },
+			jets: { label: 'Jet length', min: 4, max: 160, step: 1 },
+			width: { label: 'Jet width', min: 0.2, max: 12, step: 0.05 },
 			wobble: { label: 'Lean off the axis (°)', min: 0, max: 60, step: 1, degrees: true },
-			turn: { label: 'Turning speed', min: 0, max: 4, step: 0.05 },
+			turn: { label: 'Beam speed', min: 0, max: 4, step: 0.05 },
+			swing: { label: 'Beam swing', min: 0, max: 1.5, step: 0.05 },
+			orb: { label: 'Orb size', min: 0.3, max: 4, step: 0.05 },
+			style: {
+				label: 'Orb style',
+				min: 0,
+				max: 2,
+				step: 1,
+				names: ['Smooth', 'Boiling', 'Pulsing']
+			},
+			shine: { label: 'Shine', min: 0, max: 3, step: 0.05 },
+			cooling: { label: 'Cooling along the jets', min: 0, max: 1, step: 0.05 },
 			...LIGHT
 		},
 		start: {
 			settings: {
 				seed: 1,
-				jets: 24,
-				width: 1.4,
+				jets: 100,
+				width: 3.2,
 				wobble: 0.31416,
 				turn: 0.7,
+				swing: 0.55,
+				orb: 1,
+				style: 1,
+				shine: 1.2,
+				cooling: 0.55,
 				light: 1.3,
 				lightReach: 70
 			},
-			colors: { primary: [0.1, 0.34, 1], secondary: [0.16, 0.4, 1], light: [0.55, 0.75, 1] }
+			colors: {
+				primary: [0.1, 0.34, 1],
+				fade: [0.75, 0.08, 0.1],
+				core: [0.6, 0.8, 1],
+				secondary: [0.16, 0.4, 1],
+				light: [0.55, 0.75, 1]
+			}
 		},
-		reach: ({ jets }) => jets + 1
+		reach: ({ jets, orb, shine }) => Math.max(jets, orb * shine * 14) + 1
 	},
 	'black-hole': {
 		name: 'Black hole',

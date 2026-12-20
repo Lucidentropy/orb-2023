@@ -1,8 +1,3 @@
-<PageMeta
-	title="Orbital Velocity"
-	description="A small space-flight game in the browser. Fly around, jump between systems and see other players' ships."
-/>
-
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -18,12 +13,43 @@
 	/** Where the player was when they returned to the title screen, as `data` is from before that. */
 	let left = $state.raw<PilotSave | null>(null);
 
+	/** Set while reloading after a code change, which only happens on the dev server. */
+	const RELOADED = 'ov-reloaded';
+	const FADE_MS = 600;
+	let curtain = $state<HTMLDivElement>();
+
+	/** Fades to black before the dev server reloads the page, and back in after, instead of a sudden jump. */
+	$effect(() => {
+		const hot = import.meta.hot;
+		if (!hot || !curtain) return;
+		const shade = curtain;
+		const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (sessionStorage.getItem(RELOADED)) {
+			sessionStorage.removeItem(RELOADED);
+			shade.style.opacity = '1';
+			requestAnimationFrame(() => requestAnimationFrame(() => (shade.style.opacity = '0')));
+		}
+		const leave = () => {
+			sessionStorage.setItem(RELOADED, '1');
+			if (calm) return;
+			shade.style.opacity = '1';
+			return new Promise<void>((resolve) => setTimeout(resolve, FADE_MS));
+		};
+		hot.on('vite:beforeFullReload', leave);
+		return () => hot.off('vite:beforeFullReload', leave);
+	});
+
 	function resize() {
 		const view = data.fillPage ? SMALL_VIEW : 'full';
 		document.cookie = `${VIEW_COOKIE}=${view}; path=/orbital-velocity; max-age=31536000; samesite=lax`;
 		void invalidate('orbital-velocity:view');
 	}
 </script>
+
+<PageMeta
+	title="Orbital Velocity"
+	description="A small space-flight game in the browser. Fly around, jump between systems and see other players' ships."
+/>
 
 <!-- The game keeps running when the size changes, so it can't move in or out of a Container. -->
 <main class={data.fillPage ? 'h-full' : 'mx-auto mt-2 max-w-[1440px] px-2 sm:px-4 md:px-6'}>
@@ -51,3 +77,10 @@
 		{/key}
 	</div>
 </main>
+{#if import.meta.hot}
+	<div
+		bind:this={curtain}
+		class="pointer-events-none fixed inset-0 z-50 bg-black opacity-0 transition-opacity duration-600 motion-reduce:transition-none"
+		aria-hidden="true"
+	></div>
+{/if}

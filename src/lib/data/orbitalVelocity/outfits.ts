@@ -1,3 +1,4 @@
+import { applyCodexEdits } from './codexEdits';
 import type {
 	Hardpoint,
 	MountKind,
@@ -114,8 +115,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 };
 
 /** Whether a ship is built in a way that takes an outfit, whatever room it has left. */
-export function canCarry(id: ShipClassId, { needs }: Outfit): boolean {
-	return !needs || SHIPS[id].flags[needs];
+export function canCarry(id: ShipClassId, { needs, effects }: Outfit): boolean {
+	const { flags } = SHIPS[id];
+	if (effects.retroThrusters && flags.hasRetroThrusters) return false;
+	return !needs || flags[needs];
 }
 
 /** What an afterburner does. It burns for `seconds`, then takes `recharge` more to be ready again. */
@@ -223,8 +226,8 @@ export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 	return spaceUsed(fit) <= SHIPS[id].specs.upgradeSpace ? fit : null;
 }
 
-/** Everything a ship's outfits do, added up. */
-export function effectsOf(ship: ShipFit): Required<OutfitEffects> {
+/** Everything a ship's outfits do, added up, with what its class has built in. */
+export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required<OutfitEffects> {
 	const all = {
 		afterburner: false,
 		jumpMass: 1,
@@ -233,7 +236,7 @@ export function effectsOf(ship: ShipFit): Required<OutfitEffects> {
 		health: 0,
 		scanMass: false,
 		scanFaction: false,
-		retroThrusters: false
+		retroThrusters: !!ship.shipClass && SHIPS[ship.shipClass].flags.hasRetroThrusters
 	};
 	for (const { effects } of fitted(ship)) {
 		all.afterburner ||= effects.afterburner ?? false;
@@ -274,3 +277,5 @@ export function jumpDistanceOf(ship: SavedShip): number {
 	const distance = JUMP_DISTANCE * Math.cbrt(mass / JUMP_MASS);
 	return Math.round(Math.min(most, Math.max(least, distance)));
 }
+
+applyCodexEdits('outfit', OUTFITS);

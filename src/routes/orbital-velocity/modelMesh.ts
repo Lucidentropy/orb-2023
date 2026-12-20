@@ -3,6 +3,7 @@ import type {
 	LinearColor,
 	ModelPart,
 	PlatePart,
+	LathePart,
 	RingPart,
 	ShipColors,
 	ShipShape,
@@ -26,6 +27,7 @@ const MATERIAL = { plates: 0, container: 4, bare: 8, machinery: 12 };
 const RING_STEPS = 40;
 const TUBE_STEPS = 10;
 const CIRCLE_STEPS = 12;
+const LATHE_STEPS = 24;
 
 /**
  * How simple a ship can be made, for when it's small on screen. `least` leaves out pieces that are
@@ -242,7 +244,65 @@ function addPart(
 	if ('plan' in part) addPlate(out, part, side, look);
 	else if ('side' in part) addSlab(out, part, side, look);
 	else if ('ring' in part) addRing(out, part, side, look, detail);
+	else if ('profile' in part) addLathe(out, part, side, look, detail);
 	else addBlock(out, part, side, look, detail);
+}
+
+/** A smooth surface of revolution, with normals that follow its curve both ways. */
+function addLathe(
+	out: number[],
+	part: LathePart,
+	side: number,
+	look: number[],
+	detail: Detail
+): void {
+	const { profile, squash = 1 } = part;
+	const [cx, cz] = [part.at[0] * side, part.at[1]];
+	const steps = Math.round(LATHE_STEPS * detail.round);
+	/** The profile's slope at each point, from its neighbours, so the shading is smooth along it. */
+	const slopes = profile.map((_, i) => {
+		const [y0, r0] = profile[Math.max(0, i - 1)];
+		const [y1, r1] = profile[Math.min(profile.length - 1, i + 1)];
+		return (r1 - r0) / (y1 - y0 || 1);
+	});
+	const vertex = (i: number, step: number) => {
+		const angle = (step / steps) * Math.PI * 2;
+		const [c, s] = [Math.cos(angle), Math.sin(angle)];
+		const [y, r] = profile[i];
+		const normal = [c * side, -slopes[i], s / squash];
+		const length = Math.hypot(...normal);
+		return [
+			cx + c * r * side,
+			y,
+			cz + s * r * squash,
+			...normal.map((value) => value / length),
+			...look,
+			0,
+			0,
+			0,
+			0
+		];
+	};
+	for (let i = 0; i < profile.length - 1; i++)
+		for (let step = 0; step < steps; step++) {
+			const corners = [
+				[i, step],
+				[i, step + 1],
+				[i + 1, step + 1],
+				[i + 1, step]
+			];
+			for (const corner of [0, 1, 2, 0, 2, 3])
+				out.push(...vertex(corners[corner][0], corners[corner][1]));
+		}
+	for (const end of [0, profile.length - 1]) {
+		const [y, r] = profile[end];
+		if (r <= 0) continue;
+		const face = Array.from({ length: steps }, (_, step): Vec3 => {
+			const angle = (step / steps) * Math.PI * 2;
+			return [cx + Math.cos(angle) * r * side, y, cz + Math.sin(angle) * r * squash];
+		});
+		addFace(out, face, [cx, y + (end ? -1 : 1), cz], look);
+	}
 }
 
 function addBlock(
@@ -286,7 +346,10 @@ function breadth(part: ModelPart): number {
 	if ('plan' in part) sides = [0, 1].map((i) => span(part.plan.map((corner) => corner[i])));
 	else if ('side' in part) sides = [0, 1].map((i) => span(part.side.map((corner) => corner[i])));
 	else if ('ring' in part) sides = [part.ring * 2, Math.max(...part.tube)];
-	else sides = part.size;
+	else if ('profile' in part) {
+		const widest = Math.max(...part.profile.map(([, r]) => r)) * 2;
+		sides = [span(part.profile.map(([y]) => y)), widest, widest * (part.squash ?? 1)];
+	} else sides = part.size;
 	return sides.toSorted((a, b) => b - a)[1];
 }
 

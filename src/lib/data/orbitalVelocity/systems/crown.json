@@ -1,1 +1,31 @@
-{}
+{
+	"crown-hole": {
+		"name": "Hollow Crown",
+		"description": "A black hole wearing a ring of glowing gas. Looking is free.",
+		"landable": false,
+		"shipyard": false,
+		"outfitter": false,
+		"x": 0,
+		"y": 0,
+		"radius": 1200,
+		"spin": 0,
+		"axis": [0.28, 0.94, 0.2],
+		"look": {
+			"phenomenon": "black-hole",
+			"settings": {
+				"seed": 1,
+				"disk": 4.4,
+				"heat": 0.7,
+				"turn": 0.8,
+				"bend": 1.7,
+				"light": 0.8,
+				"lightReach": 12
+			},
+			"colors": {
+				"primary": [1, 0.62, 0.26],
+				"secondary": [0.7, 0.13, 0.02],
+				"light": [1, 0.66, 0.36]
+			}
+		}
+	}
+}

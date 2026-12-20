@@ -104,13 +104,6 @@
 		"lean": 0.12,
 		"length": 240
 	},
-	"destroyer": {
-		"maxSpeed": 380,
-		"acceleration": 160,
-		"turnRate": 1.1345,
-		"lean": 0.2,
-		"length": 220
-	},
 	"pathfinder": {
 		"maxSpeed": 480,
 		"acceleration": 200,
@@ -118,10 +111,17 @@
 		"lean": 0.3,
 		"length": 220
 	},
+	"destroyer": {
+		"maxSpeed": 380,
+		"acceleration": 160,
+		"turnRate": 1.1345,
+		"lean": 0.2,
+		"length": 220
+	},
 	"bulk-hauler": {
 		"maxSpeed": 180,
 		"acceleration": 45,
-		"turnRate": 0.4189,
+		"turnRate": 0.17453,
 		"lean": 0.06,
 		"length": 460
 	},

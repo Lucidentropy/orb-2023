@@ -1,7 +1,16 @@
 import type { NumberControl } from './tuning';
 
 /** What a hull is made of, in the order the shader has them. */
-export const FINISHES = ['Plated', 'Armored', 'Bodywork', 'Brushed metal'];
+export const FINISHES = [
+	'Plated',
+	'Armored',
+	'Bodywork',
+	'Brushed metal',
+	'Chrome',
+	'Carbon fiber',
+	'Gold foil',
+	'Ceramic tiles'
+];
 
 /** Settings that ships and stations share. */
 export const SURFACE_NUMBERS = {

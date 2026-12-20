@@ -40,7 +40,10 @@ function dotSize({ shipClass }: ShipState): number {
 	return Math.min(most, Math.max(least, Math.cbrt(mass) * 0.31));
 }
 
-/** Draws the radar around (`rx`, `ry`). Without scanners, every ship is the same dot. */
+/**
+ * Draws the radar around (`rx`, `ry`), with the ship in the middle and as far around it as the
+ * system's edge is from the system's middle. Without scanners, every ship is the same dot.
+ */
 export function drawRadar(
 	ctx: CanvasRenderingContext2D,
 	rx: number,
@@ -51,7 +54,6 @@ export function drawRadar(
 ): void {
 	const radius = size / 2;
 	const scale = radius / SYSTEM_RADIUS;
-	const inside = ({ x, y }: { x: number; y: number }) => Math.hypot(x, y) <= SYSTEM_RADIUS;
 	ctx.save();
 	ctx.translate(rx, ry);
 	ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
@@ -60,6 +62,9 @@ export function drawRadar(
 	ctx.arc(0, 0, radius, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.stroke();
+	ctx.save();
+	ctx.clip();
+	ctx.translate(-me.x * scale, -me.y * scale);
 	if (course) {
 		ctx.strokeStyle = highlight;
 		ctx.setLineDash([2, 3]);
@@ -67,15 +72,6 @@ export function drawRadar(
 		ctx.arc(0, 0, course.jumpDistance * scale, 0, Math.PI * 2);
 		ctx.stroke();
 		ctx.setLineDash([]);
-		ctx.save();
-		ctx.rotate(course.bearing);
-		ctx.fillStyle = highlight;
-		ctx.beginPath();
-		ctx.moveTo(0, -radius - 5);
-		ctx.lineTo(5, -radius + 5);
-		ctx.lineTo(-5, -radius + 5);
-		ctx.fill();
-		ctx.restore();
 	}
 	ctx.fillStyle = OBJECT;
 	for (const { x, y, kind } of objects) {
@@ -87,7 +83,6 @@ export function drawRadar(
 	ctx.strokeStyle = highlight;
 	if (target) drawBrackets(ctx, target.x * scale, target.y * scale, 7, 3);
 	for (const { ship, trader, faction, targeted } of ships) {
-		if (!inside(ship)) continue;
 		const [x, y] = [ship.x * scale, ship.y * scale];
 		const half = scanMass ? dotSize(ship) : DOT_SIZE;
 		ctx.fillStyle = DOT;
@@ -98,9 +93,17 @@ export function drawRadar(
 		ctx.fill();
 		if (targeted) drawBrackets(ctx, x, y, half + 4, 3);
 	}
-	if (inside(me)) {
-		ctx.fillStyle = '#fff';
-		ctx.fillRect(me.x * scale - 2, me.y * scale - 2, 4, 4);
+	ctx.restore();
+	ctx.fillStyle = '#fff';
+	ctx.fillRect(-2, -2, 4, 4);
+	if (course) {
+		ctx.rotate(course.bearing);
+		ctx.fillStyle = highlight;
+		ctx.beginPath();
+		ctx.moveTo(0, -radius - 5);
+		ctx.lineTo(5, -radius + 5);
+		ctx.lineTo(-5, -radius + 5);
+		ctx.fill();
 	}
 	ctx.restore();
 }

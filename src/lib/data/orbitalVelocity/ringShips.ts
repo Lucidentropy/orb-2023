@@ -32,6 +32,7 @@ const hoop = (
 export const PATHFINDER: ShipDesign = {
 	id: 'pathfinder',
 	name: 'Pathfinder',
+	maker: 'tessaly',
 	tier: 4,
 	description:
 		'Built to go and look. The ring is an antenna the size of a house, and hums a little.',
@@ -138,6 +139,7 @@ export const PATHFINDER: ShipDesign = {
 export const BULK_HAULER: ShipDesign = {
 	id: 'bulk-hauler',
 	name: 'Bulk hauler',
+	maker: 'tessaly',
 	tier: 5,
 	description:
 		'A row of pressurized rings, each big enough to get lost in. The crew lives in the small end.',

@@ -1,6 +1,7 @@
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
 import type { StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { AsteroidRenderer } from './asteroidRenderer';
+import { Glare } from './glare';
 import { sunlightAt } from './lighting';
 import { gentle, type Pause } from './pause';
 import { PhenomenonRenderer } from './phenomenonRenderer';
@@ -20,6 +21,7 @@ export class SystemScene {
 	private phenomena: PhenomenonRenderer;
 	private planets: PlanetRenderer;
 	private stations: StationRenderer;
+	private glare: Glare | null = null;
 
 	/**
 	 * `width` is the widest the view can get, in device pixels. `pause` is waited for between steps of
@@ -49,7 +51,11 @@ export class SystemScene {
 			phenomena: () => this.phenomena.start(pause),
 			planets: () => this.planets.start(pause),
 			stations: () => this.stations.start(pause),
-			asteroids: () => this.asteroids.start(pause)
+			asteroids: () => this.asteroids.start(pause),
+			glare: async () => {
+				await pause();
+				if (!this.disposed) this.glare = new Glare(this.stage);
+			}
 		};
 		const run = async ([name, start]: [string, () => Promise<void>]) => {
 			if (this.disposed) return;
@@ -94,6 +100,19 @@ export class SystemScene {
 		if (object.kind === 'station') this.stations.draw(object, x, y, w, h, sun);
 	}
 
+	/** The glare of stars, over everything else. It follows how brightly each lights ships. */
+	private shine(x: number, y: number, w: number, h: number): void {
+		const { glare } = this;
+		if (!glare) return;
+		for (const object of this.system.objects) {
+			const at = [w / 2 + object.x - x, h / 2 + object.y - y] as const;
+			if (object.kind === 'planet' && object.surface.type === 'star') {
+				const { light, colors } = object.surface;
+				glare.draw(...at, object.radius * 1.05, colors.light, light * 0.55);
+			}
+		}
+	}
+
 	/** How much has been generated, 0 to 1. Each planet counts as much as the whole sky. */
 	get progress(): number {
 		if (this.ready) return 1;
@@ -133,6 +152,7 @@ export class SystemScene {
 			this.stage.zoom(zoom);
 			rocks = this.asteroids.draw(x, y, wide, tall);
 			for (const object of this.backToFront()) this.drawObject(object, x, y, wide, tall);
+			this.shine(x, y, wide, tall);
 		});
 		return rocks;
 	}

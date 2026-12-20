@@ -18,7 +18,7 @@ import type { NumberControl } from './tuning';
 export const STAT_NUMBERS: Record<keyof ShipStats, NumberControl> = {
 	maxSpeed: { label: 'Top speed', min: 50, max: 2000, step: 10 },
 	acceleration: { label: 'Acceleration', min: 20, max: 1500, step: 10 },
-	turnRate: { label: 'Turning (°/s)', min: 5, max: 540, step: 1, degrees: true },
+	turnRate: { label: 'Turning (°/s)', min: 5, max: 300, step: 1, degrees: true },
 	lean: { label: 'Lean in turns (°)', min: 0, max: 85, step: 1, degrees: true },
 	length: { label: 'Length (px)', min: 20, max: 1000, step: 1 }
 };
@@ -132,7 +132,8 @@ export const SPEC_NUMBERS: Record<keyof ShipSpecs, NumberControl> = {
 export const FLAGS: Record<keyof ShipFlags, string> = {
 	canHaveHangarBay: 'Can have a hangar bay',
 	fitsInHangarBay: 'Fits in a hangar bay',
-	canUseRetroThrusters: 'Can use retro thrusters'
+	canUseRetroThrusters: 'Can use retro thrusters',
+	hasRetroThrusters: 'Retro thrusters built in'
 };
 
 function readShipFlags(value: unknown): ShipFlags | null {

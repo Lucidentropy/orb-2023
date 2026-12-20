@@ -147,6 +147,8 @@ export class PhenomenonRenderer {
 		gl.uniform3fv(at('uSun'), sun.from);
 		gl.uniform3fv(at('uPrimary'), colors.primary);
 		gl.uniform3fv(at('uSecondary'), colors.secondary);
+		gl.uniform3fv(at('uFade'), colors.fade ?? colors.primary);
+		gl.uniform3fv(at('uCore'), colors.core ?? colors.light);
 		gl.uniform3fv(at('uLight'), colors.light);
 		for (const [name, value] of Object.entries(settings))
 			if (!name.startsWith('light'))

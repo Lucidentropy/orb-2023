@@ -1,3 +1,4 @@
+import { applyCodexEdits } from './codexEdits';
 import type {
 	LinearColor,
 	ShipClass,
@@ -117,3 +118,5 @@ export const STARTING_SHIP: ShipClassId = 'shuttle';
 export function isShipClass(id: unknown): id is ShipClassId {
 	return typeof id === 'string' && Object.hasOwn(SHIPS, id);
 }
+
+applyCodexEdits('ship', SHIPS);

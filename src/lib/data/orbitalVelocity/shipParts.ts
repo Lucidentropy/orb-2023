@@ -1,5 +1,6 @@
 import type {
 	BlockPart,
+	LathePart,
 	Hardpoint,
 	ModelPart,
 	PlatePart,
@@ -33,6 +34,14 @@ export const engineType = (start: 'Bells' | 'Drums' | 'Slots' | 'Spikes' | 'Clus
 	start: ENGINE_TYPES.indexOf(start),
 	names: ENGINE_TYPES
 });
+
+/** A smooth body along y at (`x`, `z`), its radius given at each y from back to front. */
+export const lathe = (
+	color: Paint,
+	[x, z]: [number, number],
+	profile: [number, number][],
+	more: Partial<LathePart> = {}
+): LathePart => ({ color, at: [x, z], profile, ...more });
 
 export const block = (
 	color: Paint,

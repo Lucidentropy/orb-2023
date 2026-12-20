@@ -196,8 +196,18 @@ export interface RingPart extends PartBase {
 	squash?: number;
 }
 
+/** A smooth body turned around a line along y, like a fuselage or a nacelle. */
+export interface LathePart extends PartBase {
+	/** Where its middle line crosses x and z. */
+	at: [number, number];
+	/** Its radius at each y, from the back to the front. A radius of 0 closes it to a point. */
+	profile: [number, number][];
+	/** Its height as a share of its width. */
+	squash?: number;
+}
+
 /** One solid piece of a ship. Coordinates are x right, y toward the nose, z up. */
-export type ModelPart = BlockPart | PlatePart | SlabPart | RingPart;
+export type ModelPart = BlockPart | PlatePart | SlabPart | RingPart | LathePart;
 
 /** A glowing disc inside a nozzle. */
 export interface ShipEngine {
@@ -389,6 +399,8 @@ export interface ShipFlags {
 	fitsInHangarBay: boolean;
 	/** Has nozzles that can be fitted with retro thrusters. */
 	canUseRetroThrusters: boolean;
+	/** Comes with retro thrusters, so they never need fitting. */
+	hasRetroThrusters: boolean;
 }
 
 export interface ShipStats {
@@ -449,9 +461,18 @@ export interface ShipExhaust {
 	sparkBrightness: number;
 }
 
+export type ShipMakerId = 'hallam' | 'vey' | 'corran' | 'tessaly' | 'nightjar';
+
+export interface ShipMaker {
+	name: string;
+	description: string;
+}
+
 export interface ShipClass {
 	id: ShipClassId;
 	name: string;
+	/** Who builds it, which explains its style. */
+	maker: ShipMakerId;
 	/** Where it sits on the way up from the starting ship, which is 1. */
 	tier: number;
 	description: string;
@@ -875,7 +896,11 @@ export interface Station extends SystemObjectBase, StationLook {
 /** Things in space that aren't solid. Each has an entry in `PHENOMENA`. */
 export type PhenomenonId = 'neutron-star' | 'black-hole' | 'wormhole' | 'remnant' | 'comet';
 
-export type PhenomenonColors = Record<'primary' | 'secondary' | 'light', LinearColor>;
+/** `fade` and `core` are only used by the kinds that have them. */
+export type PhenomenonColors = Record<'primary' | 'secondary' | 'light', LinearColor> & {
+	fade?: LinearColor;
+	core?: LinearColor;
+};
 
 export interface PhenomenonLook {
 	phenomenon: PhenomenonId;

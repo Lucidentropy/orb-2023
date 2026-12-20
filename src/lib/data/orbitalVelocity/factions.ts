@@ -1,3 +1,4 @@
+import { applyCodexEdits } from './codexEdits';
 import type { Faction, FactionId } from '$lib/types/orbitalVelocity';
 
 /** Stand-ins until the game has real factions. A ship shows its faction's color on its markings. */
@@ -7,3 +8,5 @@ export const FACTIONS: Record<FactionId, Faction> = {
 	gold: { id: 'gold', name: 'Gold', color: [0.6, 0.32, 0.02] },
 	white: { id: 'white', name: 'White', color: [0.75, 0.76, 0.78] }
 };
+
+applyCodexEdits('faction', FACTIONS);

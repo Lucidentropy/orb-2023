@@ -1,6 +1,8 @@
 import { isCalm } from './graphics';
 
 const CLOSEST = 4;
+/** Small ships can get closer than that, until they're this many pixels long. */
+const CLOSEST_LENGTH = 400;
 const FARTHEST = 0.5;
 /** How much each pixel the wheel scrolls zooms, and how many pixels a line and a page of it are. */
 const SPEED = 0.0015;
@@ -18,10 +20,12 @@ export class Zoom {
 
 	wheel({ deltaY, deltaMode }: WheelEvent): void {
 		const turned = this.wanted * Math.exp(-deltaY * UNIT_PIXELS[deltaMode] * SPEED);
-		this.wanted = Math.min(CLOSEST, Math.max(FARTHEST, turned));
+		this.wanted = Math.max(FARTHEST, turned);
 	}
 
-	step(dt: number): void {
+	/** `length` is how long the ship is at normal size, which limits how close the view can get. */
+	step(dt: number, length: number): void {
+		this.wanted = Math.min(this.wanted, Math.max(CLOSEST, CLOSEST_LENGTH / length));
 		const goal = Math.abs(Math.log(this.wanted)) < SNAP ? 1 : this.wanted;
 		const left = Math.log(goal / this.now);
 		if (isCalm() || Math.abs(left) < 0.002) this.now = goal;

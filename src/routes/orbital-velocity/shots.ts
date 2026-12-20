@@ -194,6 +194,8 @@ export class Shots {
 			const reach = size * (0.9 + 0.7 * strength);
 			lights.glow(x, y, reach, tint, strength);
 			lights.glow(x, y, reach * 0.5, WHITE, strength);
+			// A wide, faint wash, as if the flash lit up what is around it.
+			lights.glow(x, y, size * 9, tint, strength * 0.22);
 			// A tongue of light ahead of the barrel, and a few short ones around it.
 			for (const [angle, long, wide] of [
 				[0, 2.6, 0.34],

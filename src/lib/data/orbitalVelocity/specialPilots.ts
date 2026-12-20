@@ -1,3 +1,4 @@
+import { applyCodexEdits } from './codexEdits';
 import type { FactionId, ShipClassId, ShipLook } from '$lib/types/orbitalVelocity';
 import { SHIPS, type SavedShipLook } from './ships';
 
@@ -158,3 +159,5 @@ export function specialLook(id: string): ShipLook | null {
 		details: { ...look.details, ...pilot.look.details }
 	};
 }
+
+applyCodexEdits('pilot', SPECIAL_PILOTS);

@@ -47,6 +47,8 @@
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
 	import ChangeLog from './ChangeLog.svelte';
+	import Codex from './Codex.svelte';
+	import { JumpOuts } from './jumpOuts';
 	import { Effects } from './effects/effects';
 	import { FrameStats } from './frameStats';
 	import { deviceWantsCalm, graphics, isCalm } from './graphics';
@@ -87,6 +89,10 @@
 	const HUD_WIDTH = 150;
 	/** How far outside a ship a click still counts, in pixels. */
 	const SHIP_MARGIN = 10;
+	/** How fast another ship has to be going, in hyperspace, to be seen leaving. Its top speed is far below. */
+	const JUMP_OUT_SPEED = 2000;
+	const JUMP_OUT_COLOR: LinearColor = [0.65, 0.82, 1];
+	const jumpOuts = new JumpOuts();
 	const LANDING_SECONDS = 0.4;
 	/** Slower for ships that nobody is playing, so that it shows where they went. */
 	const TRADER_LANDING_SECONDS = 1.6;
@@ -156,9 +162,9 @@
 	let ownShip = $state.raw(saved.ship);
 	let shipClass = $derived(ownShip.shipClass);
 	let portView = $state<PortView>('port');
-	let panel = $state<'help' | 'options' | 'changes' | 'ship' | 'system' | 'light' | 'hail' | null>(
-		null
-	);
+	let panel = $state<
+		'help' | 'options' | 'changes' | 'codex' | 'ship' | 'system' | 'light' | 'hail' | null
+	>(null);
 	/** The ship that last answered a hail. */
 	let hail = $state.raw<Hail | null>(null);
 	let spaceMenu = $state.raw<{
@@ -210,6 +216,8 @@
 
 	const keys = { left: false, right: false, thrust: false, reverse: false, fire: false };
 	const others = new ShipPlayback();
+	/** Other ships that have been seen going into hyperspace, so each flashes once. */
+	const jumpedOut = new Set<string>();
 	/** The other ships in space around the player, as they were last drawn. */
 	let shown: [string, ShipState][] = [];
 	/** Ships that nobody is playing, by ID. */
@@ -804,6 +812,19 @@
 		return Math.max(canvas.clientWidth, screen.width) * (window.devicePixelRatio || 1);
 	}
 
+	/** A flash and a streak of light when someone else's ship goes into hyperspace. */
+	function showJumpOut(id: string, ship: ShipState): void {
+		if (!ship.jumping) {
+			jumpedOut.delete(id);
+			return;
+		}
+		const speed = Math.hypot(ship.vx, ship.vy);
+		if (speed < JUMP_OUT_SPEED || jumpedOut.has(id)) return;
+		jumpedOut.add(id);
+		const heading = Math.atan2(ship.vx, -ship.vy);
+		jumpOuts.add(ship.x, ship.y, heading, SHIPS[ship.shipClass].stats.length, JUMP_OUT_COLOR);
+	}
+
 	/** Moves a jump on, leaving one system and entering the next as it gets there. */
 	function followJump(dt: number) {
 		if (!jump) return;
@@ -819,6 +840,7 @@
 			factions.clear();
 			docking.clear();
 			effects.clear();
+			jumpOuts.clear();
 			shots.clear();
 		} else if (jump.phase === 'arrive') {
 			const left = { system: jump.from, scene };
@@ -882,14 +904,22 @@
 		});
 	}
 
-	function drawPreview(ctx: CanvasRenderingContext2D, ship: ShipClass, size: number) {
-		const state: ShipState = { ...me, shipClass: ship.id, angle: 0.6, thrust: false, boost: false };
+	function drawPreview(
+		ctx: CanvasRenderingContext2D,
+		ship: ShipClass,
+		size: number,
+		angle = 0.6,
+		id = 'preview'
+	): boolean {
+		if (!stage || !ships?.ready) return false;
+		const state: ShipState = { ...me, shipClass: ship.id, angle, thrust: false, boost: false };
 		const zoom = (size * 0.8) / ship.stats.length;
 		stage.print(ctx, () => {
 			stage.translate(size / 2, size / 2);
 			stage.zoom(zoom);
-			ships.draw('preview', state, 0, 0, ownPaint());
+			ships.draw(id, state, 0, 0, ownPaint());
 		});
+		return true;
 	}
 
 	/** Waits for a closing menu, which keeps the game from taking the focus. */
@@ -980,6 +1010,7 @@
 		...(started
 			? []
 			: [
+					{ label: 'Codex', action: () => showPanel('codex') },
 					{ label: 'Change log', action: () => showPanel('changes') },
 					{
 						label: 'View',
@@ -1104,8 +1135,12 @@
 		me.boost = afterburner.burning;
 		if (autopilot) {
 			const { object, land: landing } = autopilot;
-			const arrived = autopilot.steer(me, statsOf(ownShip), dt, (...path) =>
-				scene.asteroids.inTheWay(...path)
+			const arrived = autopilot.steer(
+				me,
+				statsOf(ownShip),
+				dt,
+				(...path) => scene.asteroids.inTheWay(...path),
+				hasRetros
 			);
 			if (landing && object && approach(object, me) === 'ready') {
 				aimAt(object);
@@ -1402,7 +1437,7 @@
 				closeMenu();
 			}
 			moveCamera(dt);
-			zoom.step(dt);
+			zoom.step(dt, statsOf(ownShip).length);
 			followPointer();
 
 			const systemId = inHyperspace ? null : system.id;
@@ -1501,7 +1536,9 @@
 			});
 			if (targetShip && !shown.some(([id]) => id === targetShip)) targetShip = null;
 			effects.begin(viewX, viewY, wide, tall);
+			jumpOuts.step(dt);
 			for (const [id, ship] of shown) ships.exhaust(effects, id, ship);
+			for (const [id, ship] of shown) showJumpOut(id, ship);
 			const mine = showBurning && !port ? { ...me, thrust: true } : me;
 			if (shipScale > 0.01) ships.exhaust(effects, myId, mine);
 			// Hyperspace covers whatever is under it, the own ship's exhaust included.
@@ -1557,6 +1594,7 @@
 			if (!covered && !port)
 				zoomed(() => {
 					shots.addShots(stage, cx, cy);
+					jumpOuts.addLights(stage, cx, cy, wide / 2, tall / 2);
 					stage.translate(cx + me.x, cy + me.y);
 					shots.addFlashes(
 						stage,
@@ -1671,6 +1709,13 @@
 	>
 		{#if panel === 'help'}
 			<GameHelp onclose={() => press(() => togglePanel('help'))} />
+		{:else if panel === 'codex'}
+			<Codex
+				admin={dev}
+				preview={drawPreview}
+				onrelease={focusGame}
+				onclose={() => press(() => togglePanel('codex'))}
+			/>
 		{:else if panel === 'changes'}
 			<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
 		{:else if panel === 'hail' && hail}
@@ -1784,7 +1829,10 @@
 			<button class="btn-secondary" onclick={() => press(land)}>Land</button>
 			<button class="btn-secondary" onclick={startJump}>Jump</button>
 		</div>
-		<button class="btn-secondary" onclick={openMenu}>Menu</button>
+		<div class="flex gap-2">
+			<button class="btn-secondary" onclick={() => press(() => togglePanel('codex'))}>Codex</button>
+			<button class="btn-secondary" onclick={openMenu}>Menu</button>
+		</div>
 		<p
 			class={[
 				'm-0 w-full text-center text-xs text-orb-subtle xl:absolute xl:inset-x-0 xl:pointer-events-none',

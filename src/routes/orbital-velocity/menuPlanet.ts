@@ -1,10 +1,12 @@
 import { afterPaint } from '$lib/client/afterPaint';
-import { STARTING_SHELL } from '$lib/data/orbitalVelocity/lookTuning';
+import { STARTING_CITIES, STARTING_SHELL } from '$lib/data/orbitalVelocity/lookTuning';
 import { PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
 import type { Planet, PlanetLook } from '$lib/types/orbitalVelocity';
 import { isCalm } from './graphics';
 import { gentle, nextFrame, type Pause } from './pause';
+import { warmPlanetShaders } from './planetMaps';
 import { PlanetRenderer } from './planetRenderer';
+import { planetRecipe } from './planetTypes';
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
 import { randomProps } from './randomize';
 import { Stage } from './stage';
@@ -22,7 +24,7 @@ const FADE_IN_MS = 2200;
 
 const chance = (odds: number) => Math.random() < odds;
 
-/** A random version of one of the ready-made looks, with or without air, clouds, a shell and rings. */
+/** A random version of one of the ready-made looks, with or without air, clouds, a shell, rings and cities. */
 function randomMenuLook(): PlanetLook {
 	const looks: PlanetLook[] = Object.values(PLANET_LOOKS);
 	const base = structuredClone(looks[Math.floor(Math.random() * looks.length)]);
@@ -42,6 +44,7 @@ function randomMenuLook(): PlanetLook {
 			}
 		: null;
 	base.rings = chance(0.4) ? ringedGiant.rings : null;
+	base.cities = base.surface.type !== 'gas' && chance(0.45) ? STARTING_CITIES : null;
 	const look = randomLook(base);
 	if (look.rings) {
 		const inner = 1.1 + Math.random() * 0.15;
@@ -49,6 +52,12 @@ function randomMenuLook(): PlanetLook {
 		look.rings = { ...look.rings, inner, outer };
 	}
 	return look;
+}
+
+/** Every kind of ground's shaders, so that a double-click never waits on compiling one. */
+function warmEveryKind(): void {
+	const recipes = Object.values(PLANET_LOOKS).map(({ surface }) => planetRecipe(surface));
+	warmPlanetShaders(recipes.flatMap(({ height, color }) => (height ? [height, color] : [color])));
 }
 
 const randomPlanet = (): Planet => ({
@@ -90,6 +99,7 @@ export function menuPlanet(canvas: HTMLCanvasElement): () => void {
 
 	const view = RADIUS * 2 * MENU_PLANET_ROOM;
 	let madeAt = Infinity;
+	let warmed = false;
 	let last = performance.now();
 	let frame = requestAnimationFrame(function loop(now) {
 		frame = requestAnimationFrame(loop);
@@ -108,7 +118,11 @@ export function menuPlanet(canvas: HTMLCanvasElement): () => void {
 
 		const pixels = Math.round(canvas.clientWidth * (window.devicePixelRatio || 1));
 		if (!pixels || opacity === 0) return;
-		if (madeAt === Infinity && shown.renderer.made) madeAt = now;
+		if (madeAt === Infinity && shown.renderer.made) {
+			if (!warmed) warmEveryKind();
+			warmed = true;
+			madeAt = now;
+		}
 		const still = isCalm() && now - madeAt > SETTLE_MS;
 		if (still && canvas.width === pixels) return;
 		if (canvas.width !== pixels) canvas.width = canvas.height = pixels;

@@ -30,7 +30,10 @@ export type FindObstacle = (
 
 const headingOf = (x: number, y: number) => Math.atan2(x, -y);
 
-/** Flies a ship to a place and stops there. It turns, burns, flips over and brakes, like a pilot would. */
+/**
+ * Flies a ship to a place and stops there. It turns, burns, flips over and brakes, like a pilot would.
+ * A ship with retro thrusters brakes with those instead, still facing the way it goes.
+ */
 export class Autopilot {
 	private braking = false;
 	private burning = false;
@@ -48,7 +51,13 @@ export class Autopilot {
 	}
 
 	/** Turns the ship and sets its engines. Returns whether it has arrived. */
-	steer(ship: ShipState, stats: ShipStats, dt: number, inTheWay: FindObstacle): boolean {
+	steer(
+		ship: ShipState,
+		stats: ShipStats,
+		dt: number,
+		inTheWay: FindObstacle,
+		retros = false
+	): boolean {
 		const { object } = this;
 		const { acceleration, turnRate, maxSpeed } = stats;
 		const still = object ? motionOf(object) : { vx: 0, vy: 0 };
@@ -62,6 +71,7 @@ export class Autopilot {
 		const size = object?.radius ?? Infinity;
 		const near = Math.max(CLOSE_ENOUGH, Math.min(stats.length / 2, size), object ? size / 2 : 0);
 		ship.thrust = false;
+		ship.retro = false;
 
 		if (distance < near && speed < slow) {
 			ship.vx = still.vx;
@@ -75,10 +85,18 @@ export class Autopilot {
 			return (this.aimed = Math.abs(turn) < (this.aimed ? AIM * 2 : AIM));
 		};
 
-		const flip = Math.abs(shortestTurn(ship.angle, headingOf(-vx, -vy))) / turnRate;
+		const flip = retros ? 0 : Math.abs(shortestTurn(ship.angle, headingOf(-vx, -vy))) / turnRate;
 		const stopping = speed ** 2 / (2 * acceleration * BRAKES) + speed * flip;
 		if (speed < slow) this.braking = false;
 		else if (stopping >= distance) this.braking = true;
+		if (this.braking && retros) {
+			turnTo(headingOf(vx, vy));
+			const kept = Math.max(0, 1 - (acceleration * dt) / speed);
+			ship.vx = still.vx + vx * kept;
+			ship.vy = still.vy + vy * kept;
+			ship.retro = true;
+			return false;
+		}
 		if (this.braking) {
 			ship.thrust = turnTo(headingOf(-vx, -vy));
 			return false;
@@ -97,7 +115,7 @@ export class Autopilot {
 			[ax, ay] = [px / length, py / length];
 		}
 		// The fastest it can go and still have the time to flip over and stop.
-		const half = Math.PI / turnRate;
+		const half = retros ? 0 : Math.PI / turnRate;
 		const most = acceleration * (Math.sqrt(half ** 2 + (2 * distance) / acceleration) - half);
 		const want = Math.min(maxSpeed, most);
 		const [bx, by] = [ax * want - vx, ay * want - vy];

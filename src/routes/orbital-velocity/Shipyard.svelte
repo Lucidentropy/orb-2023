@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import type { ShipClass, ShipClassId } from '$lib/types/orbitalVelocity';
 	import StatBars from './StatBars.svelte';
 
@@ -87,6 +88,9 @@
 			<div class="flex flex-col items-start gap-2">
 				<h3 class="game-title game-title-small">{ship.name}</h3>
 				<p class="m-0 text-orb-highlight">{ship.description}</p>
+				<p class="m-0 text-orb-muted">
+					Built by {SHIP_MAKERS[ship.maker].name}. {SHIP_MAKERS[ship.maker].description}
+				</p>
 				{#if picked === current}
 					<p class="m-0 text-orb-muted">This is the ship you're flying.</p>
 				{:else}

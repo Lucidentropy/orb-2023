@@ -8,6 +8,24 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.12',
+		date: '2026-12-20',
+		changes: [
+			'A Codex, next to the menu button, listing every ship, maker, upgrade, system, place, phenomenon, faction and named pilot, with a turning 3D view of each ship.',
+			'Ships are built by five makers, each with its own style.',
+			'A sleeker, rounder blockade runner.',
+			'A neutron star with one great swinging beam, jets that cool to red, and a bright shine.',
+			'Stars shine with a soft starburst around them.',
+			'Ships leaving the system go out with a flash and streaks of light.',
+			'Gunfire lights up the area around the barrels.',
+			'Chrome, carbon fiber, gold foil and ceramic tiles for hulls.',
+			'Large ships come with retro thrusters, medium ships can fit them, and traders now brake with them instead of turning around.',
+			'The radar is centered on your ship.',
+			'You can zoom in closer on small ships.',
+			'The title screen no longer stutters while it makes a new planet, and its planets sometimes have cities.'
+		]
+	},
+	{
 		version: 'v0.004.11',
 		date: '2026-12-20',
 		changes: [

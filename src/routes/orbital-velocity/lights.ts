@@ -6,8 +6,8 @@ import type { Stage } from './stage';
 const LAYOUT = [4, 3, 3];
 const FLOATS = 10;
 
-/** A line with round ends, a soft round glow, or a tongue that narrows to nothing. */
-const SHAPES = { line: 0, glow: 1, tongue: 2 };
+/** A line with round ends, a soft round glow, a tongue that narrows to nothing, or a haze that fades out along a line. */
+const SHAPES = { line: 0, glow: 1, tongue: 2, haze: 3 };
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec4 aEnds;
@@ -45,7 +45,11 @@ void main() {
 	float light;
 	if (vLook.y < 0.5) light = clamp(wide - off + 0.5, 0.0, 1.0);
 	else if (vLook.y < 1.5) light = pow(max(1.0 - off / wide, 0.0), 2.2);
-	else {
+	else if (vLook.y > 2.5) {
+		float share = clamp(vAt.x / max(vLength, 1.0), 0.0, 1.0);
+		float across = vAt.y / wide;
+		light = exp(-across * across * 3.0) * pow(1.0 - share, 2.0) * step(0.0, vAt.x);
+	} else {
 		float share = clamp(vAt.x / max(vLength, 1.0), 0.0, 1.0);
 		float here = wide * (1.0 - share) * (1.0 - 0.25 * share);
 		light = clamp(here - abs(vAt.y) + 0.5, 0.0, 1.0) * step(0.0, vAt.x) * pow(1.0 - share, 0.8);

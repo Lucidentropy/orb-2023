@@ -29,7 +29,7 @@
 	<TuneColor
 		id="phenomenon-{key}"
 		{label}
-		value={look.colors[key]}
+		value={look.colors[key] ?? look.colors.primary}
 		onchange={(color) => onchange({ ...look, colors: { ...look.colors, [key]: color } })}
 		{onrelease}
 	/>

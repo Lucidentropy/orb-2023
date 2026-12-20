@@ -307,7 +307,8 @@ export class Traffic {
 			maxSpeed: trader.cruise,
 			acceleration: full.acceleration * (docking ? GENTLE : 1)
 		};
-		const arrived = plan.pilot.steer(ship, stats, dt, () => null);
+		const { hasRetroThrusters } = SHIPS[ship.shipClass].flags;
+		const arrived = plan.pilot.steer(ship, stats, dt, () => null, hasRetroThrusters);
 		fly(ship, stats.acceleration, stats.maxSpeed, dt);
 		const speed = Math.hypot(ship.vx, ship.vy);
 		if (speed > 20) {

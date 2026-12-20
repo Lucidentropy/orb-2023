@@ -75,18 +75,20 @@ uniform float uJets;
 uniform float uWidth;
 uniform float uWobble;
 uniform float uTurn;
-
-vec3 jetAxis(float time) {
-	float a = time * uTurn;
-	return uBasis * vec3(sin(uWobble) * cos(a), cos(uWobble), sin(uWobble) * sin(a));
-}
+uniform float uSwing;
+uniform float uCooling;
+uniform float uOrb;
+uniform float uStyle;
+uniform float uShine;
+uniform vec3 uFade;
+uniform vec3 uCore;
 
 void main() {
 	vec2 p = vPoint;
 	float r = length(p);
 	if (r > uReach) discard;
-	// The far ends are where the poles pointed a while ago, so the jets curl as they turn.
-	vec3 axis = jetAxis(uTime - r * 0.055);
+	// The poles stay put. Only the bright beam inside each jet swings.
+	vec3 axis = uBasis * vec3(sin(uWobble), cos(uWobble), 0.0);
 	vec3 lit = vec3(0.0);
 	for (float side = -1.0; side < 2.0; side += 2.0) {
 		vec3 a = axis * side;
@@ -94,25 +96,49 @@ void main() {
 		vec2 dir = a.xy / lean;
 		float along = dot(p, dir) / lean;
 		if (along <= 0.0 || along > uJets) continue;
-		float wide = uWidth * (0.3 + along * 0.13);
+		float wide = uWidth * (0.35 + along * 0.09);
 		float e = (dir.x * p.y - dir.y * p.x) / wide;
-		float flow = noise(vec3(e * 1.6, along * 0.8 - uTime * 3.5, side * 7.0 + uSeed));
-		flow = 0.65 * flow + 0.35 * noise(vec3(e * 4.0, along * 2.2 - uTime * 6.0, side * 3.0 + uSeed));
-		float coil = pow(0.5 + 0.5 * sin(e * 4.0 + along * 1.3 - uTime * 5.0), 3.0);
-		float fade = pow(1.0 - along / uJets, 1.7) * smoothstep(0.2, 1.2, along);
-		float core = exp(-e * e * 9.0);
-		float sheath = exp(-e * e * 1.6);
-		lit += uPrimary * sheath * (0.25 + flow * 0.9 + coil * 0.55) * fade;
-		lit += (uPrimary + 0.45) * core * (0.35 + flow * 0.7) * fade;
+		float flow = noise(vec3(e * 1.4, along * 0.35 - uTime * 3.0, side * 7.0 + uSeed));
+		flow = 0.65 * flow + 0.35 * noise(vec3(e * 3.5, along * 1.1 - uTime * 5.0, side * 3.0 + uSeed));
+		float fade = pow(1.0 - along / uJets, 1.4) * smoothstep(uOrb * 0.2, uOrb * 1.2, along);
+		// The plasma loses its most energetic particles first as it streams out, so the far ends glow redder.
+		float cooled = uCooling > 0.0 ? smoothstep(1.0 - uCooling, 1.0, along / uJets) : 0.0;
+		vec3 hue = mix(uPrimary, uFade, cooled);
+		float sheath = exp(-e * e * 1.2);
+		lit += hue * sheath * (0.18 + flow * 0.7) * fade;
+		// A whip of light: each wave starts at the pole and travels out, swinging wider as it goes.
+		float wave = uTime * uTurn * 2.4 - along * 0.045 + side * 1.7;
+		float swing = (0.75 * sin(wave) + 0.25 * sin(wave * 2.3 + 1.0)) * uSwing * min(along * 0.12, 1.0);
+		float b = e - swing;
+		float beam = exp(-b * b * 16.0);
+		lit += (hue + 0.7 * (1.0 - cooled)) * beam * (0.7 + flow * 0.5) * fade * 1.5;
 	}
-	float past = max(r - 1.0, 0.0);
-	lit += uSecondary * (0.8 * exp(-past * 1.1) + 0.1 * exp(-past * 0.2)) * smoothstep(uReach, uReach * 0.5, r);
+	float past = max(r - uOrb, 0.0);
+	lit += uSecondary * (0.8 * exp(-past * 1.1 / uOrb) + 0.1 * exp(-past * 0.2 / uOrb)) * smoothstep(uReach, uReach * 0.5, r);
+	// The shine: a hard glare with spikes, as a camera sees something far too bright.
+	if (uShine > 0.0) {
+		float angle = atan(p.y, p.x) + 0.3;
+		float spikes = pow(abs(cos(angle * 2.0)), 140.0) + 0.2 * pow(abs(sin(angle * 2.0)), 200.0);
+		float flicker = 0.85 + 0.15 * noise(vec3(angle * 3.0, uTime * 2.0, uSeed));
+		float reach = uOrb * 3.5 * uShine;
+		lit += uCore * spikes * flicker * exp(-past / reach) * uShine * 0.9;
+		lit += uCore * exp(-past / (uOrb * 1.4)) * uShine * 0.9;
+	}
 	color = glowing(lit);
-	float inside = 1.0 - smoothstep(1.0 - 1.5 / uUnit, 1.0 + 1.5 / uUnit, r);
+	float edge = 1.5 / uUnit;
+	float inside = 1.0 - smoothstep(uOrb - edge, uOrb + edge, r);
 	if (inside > 0.0) {
-		float z = sqrt(max(1.0 - r * r, 0.0));
-		float boil = fbm(uBasis * vec3(p, z) * 3.0 + vec3(0.0, uTime * 0.9, uSeed));
-		vec3 ball = mix(uSecondary * 1.4 + 0.25, vec3(1.0), smoothstep(0.1, 0.6, z * 0.7 + boil * 0.4));
+		float rr = r / uOrb;
+		float z = sqrt(max(1.0 - rr * rr, 0.0));
+		vec3 ball;
+		if (uStyle < 0.5) ball = mix(uCore, vec3(1.0), smoothstep(0.0, 0.75, z));
+		else if (uStyle < 1.5) {
+			float boil = fbm(uBasis * vec3(p / uOrb, z) * 3.0 + vec3(0.0, uTime * 0.9, uSeed));
+			ball = mix(uCore * 1.2 + 0.2, vec3(1.0), smoothstep(0.1, 0.6, z * 0.7 + boil * 0.4));
+		} else {
+			float beat = 0.5 + 0.5 * sin(uTime * uTurn * 9.0);
+			ball = mix(uCore * (0.8 + beat * 0.6), vec3(1.0), smoothstep(0.3 - beat * 0.25, 0.9, z));
+		}
 		color = mix(color, vec4(shown(ball), 1.0), inside);
 	}
 }`;

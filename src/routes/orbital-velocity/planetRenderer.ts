@@ -1,7 +1,8 @@
 import { afterPaint } from '$lib/client/afterPaint';
 import type { Planet, PlanetRings, PlanetSurface, StarSystem } from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
-import { CITY_BAKE, CLOUD_BAKE, NORMAL_BAKE } from './planetBakes';
+import { setUniforms, type Program } from './planetBakery';
+import { bakeMaps, warmPlanetShaders } from './planetMaps';
 import {
 	ATMOSPHERE_FRAGMENT,
 	QUAD_VERTEX,
@@ -9,7 +10,8 @@ import {
 	STAR_FRAGMENT,
 	SURFACE_FRAGMENT
 } from './planetShaders';
-import { planetRecipe, seedOffset, type PlanetRecipe, type Uniforms } from './planetTypes';
+import { planetRecipe, seedOffset, type Uniforms } from './planetTypes';
+import type { BakeJob } from './planetBakery';
 import { clipCrop, cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { isCalm } from './graphics';
 import { PLAIN_SUNLIGHT, sunUniforms, type Sunlight } from './lighting';
@@ -23,20 +25,10 @@ import type { Stage } from './stage';
 const SMALL_PLANET = 130;
 const BIG_STAR = 400;
 const [SMALL_MAP, LARGE_MAP, STAR_MAP] = [256, 512, 1024];
-const POINTS_WIDTH = 64;
-/** The most rows of a map made at once while something is moving on screen. */
-const GENTLE_ROWS = 512;
-/** How many shaders are compiled at once while something is moving on screen. */
-const GENTLE_COMPILES = 3;
 /** Seconds for a gas planet's bands, or a star's flames, to go through one cycle. */
 const FLOW_SECONDS = { gas: 80, star: 14 };
 const FADE_MS = 800;
 const FULL_TURN = Math.PI * 2;
-
-interface Program {
-	program: WebGLProgram;
-	locations: Map<string, WebGLUniformLocation | null>;
-}
 
 interface Baked {
 	/** What it was made from. A planet given a new surface keeps its old one until the new one is ready. */
@@ -88,8 +80,6 @@ function reachOf({ surface, atmosphere, rings }: Planet): number {
 /** Draws planets in 3D. Each one's ground and clouds are generated once, then turned every frame. */
 export class PlanetRenderer {
 	private programs = new Map<string, Promise<Program>>();
-	/** The last shaders to be compiled, oldest first. Gentle loading waits for one before starting another. */
-	private compiling: Promise<unknown>[] = Array(GENTLE_COMPILES).fill(Promise.resolve());
 	private surface!: Program;
 	private atmosphere!: Program;
 	private rings!: Program;
@@ -126,8 +116,7 @@ export class PlanetRenderer {
 		if (!this.stage.gl.getExtension('EXT_color_buffer_float'))
 			throw new Error('No float render targets');
 		const recipes = this.planets.map(({ surface }) => planetRecipe(surface));
-		const bakes = recipes.flatMap(({ height, color }) => (height ? [height, color] : [color]));
-		for (const fragment of bakes) void this.compile(fragment);
+		warmPlanetShaders(recipes.flatMap(({ height, color }) => (height ? [height, color] : [color])));
 		[this.surface, this.atmosphere, this.rings, this.star, this.flare] = await Promise.all([
 			...[SURFACE_FRAGMENT, ATMOSPHERE_FRAGMENT, RING_FRAGMENT, STAR_FRAGMENT].map((fragment) =>
 				this.compile(fragment)
@@ -153,37 +142,41 @@ export class PlanetRenderer {
 		const recipe = planetRecipe(surface);
 		const { lighting, ...ground } = recipe;
 		const groundKey = JSON.stringify([size, ground]);
-		const maps = old?.groundKey === groundKey ? old : await this.bakeGround(recipe, size);
-		let clouds: WebGLTexture | null = null;
-		if (seed !== null) {
-			const same = old?.cloudSeed === seed && old.size === size;
-			clouds = same ? old.clouds : await this.bake(CLOUD_BAKE, size, { uOffset: seedOffset(seed) });
-		}
+		const sameGround = old?.groundKey === groundKey;
+		const sameClouds = old?.cloudSeed === seed && old.size === size;
 		const cityKey = citySettings(planet);
-		let cities: WebGLTexture | null = null;
-		if (cityKey && planet.cities) {
+		const sameCities = old?.cityKey === cityKey && sameGround;
+		let cities: BakeJob['cities'] = null;
+		if (cityKey && planet.cities && !sameCities) {
 			const { seed, cover, scale } = planet.cities;
-			const values = {
-				uOffset: seedOffset(seed + 500),
-				uScale: scale,
-				uCover: cover,
-				uLand: surface.type === 'terran' ? 1 : 0
+			cities = {
+				size: Math.min(size * 2, STAR_MAP),
+				values: {
+					uOffset: seedOffset(seed + 500),
+					uScale: scale,
+					uCover: cover,
+					uLand: surface.type === 'terran' ? 1 : 0
+				}
 			};
-			const fine = Math.min(size * 2, STAR_MAP);
-			const same = old?.cityKey === cityKey && old.groundKey === groundKey;
-			cities = same ? old.cities : await this.bake(CITY_BAKE, fine, values, { height: maps.color });
 		}
+		const job: BakeJob = {
+			size,
+			ground: sameGround ? null : ground,
+			clouds: seed === null || sameClouds ? null : { uOffset: seedOffset(seed) },
+			cities
+		};
+		const made = await bakeMaps(this.stage, job, this.pause, () => this.disposed, old?.color);
 		return {
 			surface,
 			size,
 			lighting,
 			groundKey,
-			color: maps.color,
-			normal: maps.normal,
+			color: sameGround ? old.color : made.color!,
+			normal: sameGround ? old.normal : made.normal!,
 			cloudSeed: seed,
-			clouds,
+			clouds: seed === null ? null : sameClouds ? old.clouds : made.clouds,
 			cityKey,
-			cities,
+			cities: !cityKey ? null : sameCities ? old.cities : made.cities,
 			readyAt: old?.readyAt ?? performance.now(),
 			remaking: false
 		};
@@ -195,21 +188,6 @@ export class PlanetRenderer {
 	): void {
 		for (const texture of new Set([color, normal, clouds, cities]))
 			if (!kept.includes(texture)) this.stage.gl.deleteTexture(texture);
-	}
-
-	private async bakeGround(recipe: PlanetRecipe, size: number) {
-		const { gl } = this.stage;
-		const points = this.pointTexture(recipe.points);
-		const settings = { ...recipe.settings, uCount: recipe.points.length / 4 };
-		const height = recipe.height
-			? await this.bake(recipe.height, size, settings, { points, format: gl.RGBA16F })
-			: null;
-		const color = await this.bake(recipe.color, size, settings, { points, height });
-		const slopes = { uFloor: recipe.floor, uBump: recipe.bump, uStep: 3.072 / size };
-		const normal = height ? await this.bake(NORMAL_BAKE, size, slopes, { height }) : color;
-		gl.deleteTexture(height);
-		gl.deleteTexture(points);
-		return { color, normal };
 	}
 
 	/** Makes a planet's maps again if it was edited. Edits made meanwhile are picked up after. */
@@ -243,107 +221,20 @@ export class PlanetRenderer {
 		}
 	}
 
-	/** Puts points in a texture, as there are too many for uniforms. */
-	private pointTexture(points: number[]): WebGLTexture {
-		const { gl } = this.stage;
-		const rows = Math.max(1, Math.ceil(points.length / 4 / POINTS_WIDTH));
-		const data = new Float32Array(rows * POINTS_WIDTH * 4);
-		data.set(points);
-		const texture = gl.createTexture();
-		gl.activeTexture(gl.TEXTURE1);
-		gl.bindTexture(gl.TEXTURE_2D, texture);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, POINTS_WIDTH, rows, 0, gl.RGBA, gl.FLOAT, data);
-		gl.activeTexture(gl.TEXTURE0);
-		return texture;
-	}
-
 	private compile(fragment: string, vertex = QUAD_VERTEX): Promise<Program> {
 		let program = this.programs.get(fragment);
 		if (!program) {
-			const turn = this.pause.gentle
-				? this.compiling.shift()!.then(() => this.pause())
-				: Promise.resolve();
-			const compiled = turn.then(() => compileInBackground(this.stage.gl, vertex, fragment));
-			if (this.pause.gentle) this.compiling.push(compiled.catch(() => {}));
-			program = compiled.then((program) => ({
-				program,
-				locations: new Map()
-			}));
-			// The failure is reported where the program is waited for.
-			program.catch(() => {});
+			const compiled = this.pause().then(() =>
+				compileInBackground(this.stage.gl, vertex, fragment)
+			);
+			program = compiled.then((program) => ({ program, locations: new Map() }));
 			this.programs.set(fragment, program);
 		}
 		return program;
 	}
 
-	private use({ program, locations }: Program, values: Uniforms): void {
-		const { gl } = this.stage;
-		gl.useProgram(program);
-		for (const [name, value] of Object.entries(values)) {
-			if (!locations.has(name)) locations.set(name, gl.getUniformLocation(program, name));
-			const at = locations.get(name)!;
-			if (typeof value !== 'number') {
-				if (value.length === 9) gl.uniformMatrix3fv(at, false, value);
-				else if (value.length === 3) gl.uniform3fv(at, value);
-				else gl.uniform2fv(at, value);
-			} else if (INTEGERS.has(name)) gl.uniform1i(at, value);
-			else gl.uniform1f(at, value);
-		}
-	}
-
-	private async bake(
-		fragment: string,
-		size: number,
-		values: Uniforms,
-		sources: { height?: WebGLTexture | null; points?: WebGLTexture; format?: number } = {}
-	): Promise<WebGLTexture> {
-		const program = await this.compile(fragment);
-		const { gl } = this.stage;
-		const format = sources.format ?? gl.RGBA8;
-		const texture = gl.createTexture();
-		gl.bindTexture(gl.TEXTURE_CUBE_MAP, texture);
-		const levels = Math.log2(size) + 1;
-		gl.texStorage2D(gl.TEXTURE_CUBE_MAP, levels, format, size, size);
-		gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-		const target = gl.createFramebuffer();
-		const strips = this.pause.gentle ? Math.ceil(size / GENTLE_ROWS) : 1;
-		const tall = size / strips;
-		for (let step = 0; step < 6 * strips; step++) {
-			const face = Math.floor(step / strips);
-			if (this.pause.gentle || face % 2 === 0) await this.pause();
-			if (this.disposed) return texture;
-			gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-			gl.framebufferTexture2D(
-				gl.FRAMEBUFFER,
-				gl.COLOR_ATTACHMENT0,
-				gl.TEXTURE_CUBE_MAP_POSITIVE_X + face,
-				texture,
-				0
-			);
-			// Frames are drawn between faces, so everything is set again each time.
-			gl.bindVertexArray(null);
-			gl.disable(gl.BLEND);
-			gl.disable(gl.DEPTH_TEST);
-			gl.disable(gl.CULL_FACE);
-			gl.enable(gl.SCISSOR_TEST);
-			gl.scissor(0, (step % strips) * tall, size, tall);
-			gl.activeTexture(gl.TEXTURE1);
-			gl.bindTexture(gl.TEXTURE_2D, sources.points ?? null);
-			gl.activeTexture(gl.TEXTURE0);
-			gl.bindTexture(gl.TEXTURE_CUBE_MAP, sources.height ?? null);
-			gl.viewport(0, 0, size, size);
-			this.use(program, { ...values, uHeightMap: 0, uPoints: 1, uFace: face });
-			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-		}
-		gl.deleteFramebuffer(target);
-		if (this.pause.gentle) await this.pause();
-		if (this.disposed) return texture;
-		gl.bindTexture(gl.TEXTURE_CUBE_MAP, texture);
-		gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
-		return texture;
+	private use(program: Program, values: Uniforms): void {
+		setUniforms(this.stage.gl, program, values);
 	}
 
 	/** Draws a planet, if it's in view, in a view `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
@@ -496,15 +387,3 @@ export class PlanetRenderer {
 		this.baked = [];
 	}
 }
-
-const INTEGERS = new Set([
-	'uFace',
-	'uHeightMap',
-	'uColorMap',
-	'uNormalMap',
-	'uCloudMap',
-	'uCityMap',
-	'uPoints',
-	'uCount',
-	'uFresh'
-]);

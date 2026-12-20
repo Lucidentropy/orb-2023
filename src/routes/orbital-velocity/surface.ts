@@ -27,9 +27,62 @@ float streaks(vec2 p, float soft) {
 	return (broad + fine * (1.0 - smoothstep(0.02, 0.05, soft))) * 0.5;
 }
 
+/** Finishes that aren't plating: chrome, carbon fiber, gold foil and ceramic tiles. */
+Surface material(vec2 p, int finish) {
+	vec2 soft = fwidth(p);
+	float clear = 1.0 - smoothstep(0.2, 0.6, max(soft.x, soft.y));
+	Surface s = Surface(0.0, 1.0, 1.0, vec2(0.0));
+	if (finish == 4) {
+		// Polished so well that only the faintest marks are left.
+		vec2 at = p * 0.4;
+		s.tone = 1.0 + streaks(at, fwidth(at).x) * 0.06;
+		s.shine = 2.4;
+	} else if (finish == 5) {
+		// A twill weave: threads cross over two and under two.
+		vec2 at = p * 2.6;
+		vec2 cell = floor(at);
+		vec2 f = fract(at);
+		bool across = mod(cell.x + cell.y, 2.0) > 0.5;
+		float thread = across ? f.x : f.y;
+		float weave = 0.78 + 0.22 * sin(thread * 3.14159);
+		float fine = 1.0 - smoothstep(0.05, 0.15, max(fwidth(at).x, fwidth(at).y));
+		// Dark whatever color it is, as the resin over it is clear and the fibers are black.
+		s.tone = 0.3 * mix(1.0, (across ? 1.25 : 0.7) * weave, fine * clear);
+		s.slope = (across ? vec2(cos(f.x * 3.14159), 0.0) : vec2(0.0, cos(f.y * 3.14159))) * 0.2 * fine;
+		s.shine = 1.8;
+	} else if (finish == 6) {
+		// Thin foil, crumpled where it was wrapped on.
+		vec3 q = vec3(p * 2.3, 1.0);
+		s.slope = (vec2(noise(q + 9.0), noise(q + 17.0)) - 0.5) * 1.8 * clear;
+		s.slope += (vec2(noise(q * 2.9 + 4.0), noise(q * 2.9 + 21.0)) - 0.5) * 0.7 * clear;
+		s.tone = 0.82 + noise(q * 1.7) * 0.36;
+		s.shine = 2.6;
+	} else {
+		// Small matte tiles, each fired a little differently.
+		vec2 at = p * 2.2;
+		vec2 f = fract(at) - 0.5;
+		vec2 edge = 0.5 - abs(f);
+		vec2 tile = fwidth(at);
+		float line = 1.0 - smoothstep(0.03, 0.05 + max(tile.x, tile.y), min(edge.x, edge.y));
+		s.seam = line * clear;
+		s.tone = 0.88 + hash(floor(at)) * 0.24;
+		s.slope = -sign(f) * (1.0 - smoothstep(0.0, 0.1, edge)) * 0.3 * clear;
+		s.shine = 0.25;
+	}
+	return s;
+}
+
+/** How much a finish mirrors what's around it, and the tint it gives that. */
+vec4 mirrorOf(int finish) {
+	if (finish == 4) return vec4(1.0, 1.0, 1.0, 0.8);
+	if (finish == 6) return vec4(1.0, 0.74, 0.3, 0.35);
+	return vec4(0.0);
+}
+
 /** Plates of all sizes in staggered strips along y, about a unit wide. */
 Surface plates(vec2 p) {
 	int finish = int(uFinish + 0.5);
+	if (finish >= 4) return material(p, finish);
 	vec2 at = p * (finish == 1 ? 0.55 : finish == 2 ? 0.4 : finish == 3 ? 0.6 : 1.0);
 	vec2 soft = fwidth(at);
 	float blur = max(soft.x, soft.y);

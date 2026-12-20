@@ -194,19 +194,6 @@
 		"turrets": 3,
 		"price": 900000
 	},
-	"destroyer": {
-		"health": 620,
-		"healthRepair": 0.5,
-		"shield": 560,
-		"shieldRecharge": 9,
-		"cargo": 40,
-		"fuel": 5,
-		"mass": 520,
-		"upgradeSpace": 90,
-		"guns": 4,
-		"turrets": 6,
-		"price": 2200000
-	},
 	"pathfinder": {
 		"health": 320,
 		"healthRepair": 1,
@@ -219,6 +206,19 @@
 		"guns": 2,
 		"turrets": 4,
 		"price": 1100000
+	},
+	"destroyer": {
+		"health": 620,
+		"healthRepair": 0.5,
+		"shield": 560,
+		"shieldRecharge": 9,
+		"cargo": 40,
+		"fuel": 5,
+		"mass": 520,
+		"upgradeSpace": 90,
+		"guns": 4,
+		"turrets": 6,
+		"price": 2200000
 	},
 	"bulk-hauler": {
 		"health": 900,

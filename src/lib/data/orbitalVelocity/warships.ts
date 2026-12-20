@@ -30,6 +30,7 @@ import {
 export const CORVETTE: ShipDesign = {
 	id: 'corvette',
 	name: 'Corvette',
+	maker: 'corran',
 	tier: 4,
 	description: 'A small warship: armored sides, a hammer-shaped bow and a crew of a dozen.',
 	model: {
@@ -97,6 +98,7 @@ export const CORVETTE: ShipDesign = {
 export const DESTROYER: ShipDesign = {
 	id: 'destroyer',
 	name: 'Destroyer',
+	maker: 'corran',
 	tier: 5,
 	description: 'Four long guns with a reactor and a crew attached. Point the front at the problem.',
 	model: {
@@ -206,6 +208,7 @@ export const DESTROYER: ShipDesign = {
 export const BATTLECRUISER: ShipDesign = {
 	id: 'battlecruiser',
 	name: 'Battlecruiser',
+	maker: 'corran',
 	tier: 5,
 	description:
 		'The guns of a capital ship on a frame that’s mostly engine. It gets there first, and it’s armed.',
@@ -366,6 +369,7 @@ export const BATTLECRUISER: ShipDesign = {
 export const CRUISER: ShipDesign = {
 	id: 'cruiser',
 	name: 'Cruiser',
+	maker: 'corran',
 	tier: 5,
 	description: 'A long gray wedge that other ships make way for. Turrets all over.',
 	model: {
@@ -580,6 +584,7 @@ export const CRUISER: ShipDesign = {
 export const DREADNOUGHT: ShipDesign = {
 	id: 'dreadnought',
 	name: 'Dreadnought',
+	maker: 'corran',
 	tier: 6,
 	description:
 		'A shipyard spent years on this one. It has its own weather, and its own idea of when to stop.',

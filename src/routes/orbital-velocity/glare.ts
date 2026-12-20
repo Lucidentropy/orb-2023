@@ -1,0 +1,97 @@
+import type { LinearColor } from '$lib/types/orbitalVelocity';
+import { compileProgram } from './compileProgram';
+import type { Stage } from './stage';
+
+const VERTEX = `#version 300 es
+uniform vec4 uPlace;
+out vec2 vPoint;
+void main() {
+	vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	vPoint = corner * 2.0 - 1.0;
+	gl_Position = vec4(mix(uPlace.xy, uPlace.zw, corner), 0.0, 1.0);
+}`;
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vPoint;
+uniform vec3 uColor;
+uniform float uStrength;
+/** The object's own radius, as a share of the glare's. */
+uniform float uInner;
+uniform float uTime;
+out vec4 color;
+
+float hash(float n) {
+	return fract(sin(n) * 43758.5453);
+}
+
+/** Smooth random values around the circle, count of them to a full turn. */
+float around(float angle, float count, float seed) {
+	float at = angle / 6.28318 * count;
+	float i = floor(at);
+	float f = fract(at);
+	float a = hash(mod(i, count) + seed);
+	float b = hash(mod(i + 1.0, count) + seed);
+	return mix(a, b, f * f * (3.0 - 2.0 * f));
+}
+
+void main() {
+	float r = length(vPoint);
+	if (r > 1.0) discard;
+	float past = max(r - uInner, 0.0) / (1.0 - uInner);
+	// Many fine rays of different lengths that drift slowly, rather than a cross.
+	float angle = atan(vPoint.y, vPoint.x) + 3.14159 + uTime * 0.01;
+	float fine = pow(around(angle, 90.0, 3.0), 6.0);
+	float broad = around(angle - uTime * 0.015, 14.0, 11.0);
+	float rays = fine * (0.4 + 0.6 * broad);
+	float length = 1.5 + 5.0 * (1.0 - broad);
+	float halo = exp(-past * 7.0) * 0.6 + exp(-past * 2.2) * 0.2;
+	// Only around it: the star itself is already as bright as it gets.
+	float outside = smoothstep(uInner * 0.97, uInner * 1.12, r);
+	float lit = (halo + rays * 0.9 * exp(-past * length)) * uStrength * (1.0 - past) * outside;
+	vec3 shown = 1.0 - exp(-uColor * lit * 1.6);
+	color = vec4(shown, 0.0);
+}`;
+
+/**
+ * The shine of something too bright to look at: a halo with spikes, added over everything else, as a
+ * camera sees it. Shared by every bright object so they all shine alike.
+ */
+export class Glare {
+	private program: WebGLProgram;
+	private at: Record<string, WebGLUniformLocation | null> = {};
+
+	constructor(private stage: Stage) {
+		const { gl } = stage;
+		this.program = compileProgram(gl, VERTEX, FRAGMENT);
+		for (const name of ['uPlace', 'uColor', 'uStrength', 'uInner', 'uTime'])
+			this.at[name] = gl.getUniformLocation(this.program, name);
+	}
+
+	/**
+	 * Shines around (`x`, `y`) in the stage's units, from something `radius` across. `strength` is
+	 * about 1 for a bright star, and the glare reaches further the stronger it is.
+	 */
+	draw(x: number, y: number, radius: number, color: LinearColor, strength: number): void {
+		if (strength <= 0) return;
+		const { stage } = this;
+		const { gl } = stage;
+		const reach = radius * (2 + 4 * Math.min(strength, 3));
+		const [left, top] = stage.origin;
+		const [cx, cy] = [left + x * stage.scale, top + y * stage.scale];
+		const size = reach * stage.scale;
+		const [w, h] = [stage.width, stage.height];
+		if (cx + size < 0 || cy + size < 0 || cx - size > w || cy - size > h) return;
+		const clip = (px: number, py: number): [number, number] => [(px / w) * 2 - 1, 1 - (py / h) * 2];
+		stage.startFull();
+		gl.useProgram(this.program);
+		gl.uniform4f(this.at.uPlace, ...clip(cx - size, cy + size), ...clip(cx + size, cy - size));
+		gl.uniform3fv(this.at.uColor, color);
+		gl.uniform1f(this.at.uStrength, strength);
+		gl.uniform1f(this.at.uInner, radius / reach);
+		gl.uniform1f(this.at.uTime, (performance.now() / 1000) % 1000);
+		gl.blendFunc(gl.ONE, gl.ONE);
+		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+	}
+}

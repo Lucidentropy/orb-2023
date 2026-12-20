@@ -5,7 +5,7 @@
 		title: string;
 		/** A short line over the title. */
 		kicker?: string;
-		size?: 'normal' | 'wide';
+		size?: 'normal' | 'wide' | 'widest';
 		/** A tool's sidebar is open, so the window moves over. */
 		aside?: boolean;
 		children: Snippet;
@@ -27,7 +27,7 @@
 	<section
 		class={[
 			'game-frame pointer-events-auto m-0 max-h-full w-full rounded-none p-5 sm:p-6',
-			size === 'wide' ? 'max-w-5xl' : 'max-w-xl'
+			{ normal: 'max-w-xl', wide: 'max-w-5xl', widest: 'max-w-7xl' }[size]
 		]}
 		aria-labelledby={id}
 	>

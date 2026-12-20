@@ -27,6 +27,7 @@ import {
 export const SHUTTLE: ShipDesign = {
 	id: 'shuttle',
 	name: 'Shuttle',
+	maker: 'hallam',
 	tier: 1,
 	description: 'A boxy little short-hop craft. Everyone starts in one.',
 	model: {
@@ -88,6 +89,7 @@ export const SHUTTLE: ShipDesign = {
 export const SCOUT: ShipDesign = {
 	id: 'scout',
 	name: 'Scout',
+	maker: 'vey',
 	tier: 2,
 	description: 'A light, narrow ship that is quicker in every direction.',
 	model: {
@@ -178,6 +180,7 @@ export const SCOUT: ShipDesign = {
 export const COURIER: ShipDesign = {
 	id: 'courier',
 	name: 'Courier',
+	maker: 'vey',
 	tier: 2,
 	description: 'A long-bodied runner with a cargo pod on each side.',
 	model: {
@@ -255,6 +258,7 @@ export const COURIER: ShipDesign = {
 export const FIGHTER: ShipDesign = {
 	id: 'fighter',
 	name: 'Fighter',
+	maker: 'corran',
 	tier: 3,
 	description: 'Two big engines, forward-swept wings and one seat.',
 	model: {
@@ -327,6 +331,7 @@ export const FIGHTER: ShipDesign = {
 export const HEAVY_FIGHTER: ShipDesign = {
 	id: 'heavy-fighter',
 	name: 'Heavy fighter',
+	maker: 'corran',
 	tier: 3,
 	description: 'A seat strapped between two engines, each with a cannon through the middle.',
 	model: {
@@ -413,6 +418,7 @@ export const HEAVY_FIGHTER: ShipDesign = {
 export const KESTREL: ShipDesign = {
 	id: 'kestrel',
 	name: 'Kestrel',
+	maker: 'corran',
 	tier: 4,
 	description:
 		'Closer to a missile with a seat than a ship with guns. Nothing this well armed is faster.',
@@ -509,6 +515,7 @@ export const KESTREL: ShipDesign = {
 export const GUNBOAT: ShipDesign = {
 	id: 'gunboat',
 	name: 'Gunboat',
+	maker: 'corran',
 	tier: 3,
 	description: 'A wide, curved wing with a gun on each tip, and room for a turret on its back.',
 	model: {

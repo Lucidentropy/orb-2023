@@ -22,13 +22,16 @@ float noise(vec3 p) {
 	return mix(mix(m.x, m.y, f.x), mix(m.z, m.w, f.x), f.y);
 }
 
+/** Always 0. Loops that count to a constant are copied out in full by the Windows shader compiler, which takes seconds. */
+uniform int uLoops;
+
 const mat3 TURN = mat3(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64);
 
 float fbm(vec3 p, int octaves) {
 	float sum = 0.0;
 	float total = 0.0;
 	float weight = 1.0;
-	for (int i = 0; i < octaves; i++) {
+	for (int i = 0; i < octaves + uLoops; i++) {
 		sum += weight * noise(p);
 		total += weight;
 		p = TURN * p * 2.03 + 11.7;
@@ -123,7 +126,7 @@ uniform float uLand;
 float towns(vec3 p, float share) {
 	vec3 cell = floor(p);
 	float best = 0.0;
-	for (int i = 0; i < 27; i++) {
+	for (int i = 0; i < 27 + uLoops; i++) {
 		vec3 at = cell + vec3(i % 3, (i / 3) % 3, i / 9) - 1.0;
 		vec3 middle = at + 0.15 + 0.7 * vec3(hash(at), hash(at + 19.7), hash(at + 47.1));
 		float size = 0.2 + 0.55 * pow(hash(at + 71.3), 2.0);
@@ -261,7 +264,7 @@ vec3 flow(vec3 d) {
 void main() {
 	vec3 start = faceDirection(vPoint);
 	vec3 d = start;
-	for (int i = 0; i < 28; i++) d = normalize(d - flow(d) * uTurbulence * 0.0016);
+	for (int i = 0; i < 28 + uLoops; i++) d = normalize(d - flow(d) * uTurbulence * 0.0016);
 
 	float y = d.y + (noise(d * 5.0 + uOffset) - 0.5) * 0.02;
 	float band = noise(vec3(y * uBands, 3.1, 7.7) + uOffset) * 0.7

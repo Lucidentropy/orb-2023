@@ -2,7 +2,6 @@ import type { ModelPart } from '$lib/types/orbitalVelocity';
 import {
 	band,
 	block,
-	bothSides,
 	bridge,
 	cannon,
 	canopy,
@@ -12,6 +11,7 @@ import {
 	engineType,
 	fin,
 	FINS,
+	lathe,
 	mast,
 	MIRROR,
 	pair,
@@ -51,6 +51,7 @@ function container(
 export const MINER: ShipDesign = {
 	id: 'miner',
 	name: 'Miner',
+	maker: 'hallam',
 	tier: 3,
 	description: 'A grinder with a ship behind it. Rocks go in the front, gravel goes in the tanks.',
 	model: {
@@ -146,6 +147,7 @@ function containers(rows: number, layers: number): ModelPart[] {
 export const LIGHT_FREIGHTER: ShipDesign = {
 	id: 'light-freighter',
 	name: 'Light freighter',
+	maker: 'hallam',
 	tier: 3,
 	description: 'A cab and an engine block with containers strapped in between.',
 	model: {
@@ -210,6 +212,7 @@ export const LIGHT_FREIGHTER: ShipDesign = {
 export const CLIPPER: ShipDesign = {
 	id: 'clipper',
 	name: 'Clipper',
+	maker: 'vey',
 	tier: 4,
 	description: 'A long, slim trader that outruns most of what it can’t fight.',
 	model: {
@@ -296,141 +299,155 @@ export const CLIPPER: ShipDesign = {
 export const BLOCKADE_RUNNER: ShipDesign = {
 	id: 'blockade-runner',
 	name: 'Blockade runner',
+	maker: 'nightjar',
 	tier: 4,
 	description:
-		'Painted black, rated for cargo, and never where the patrol was told. Four engines for leaving early.',
+		'Gunmetal, rated for cargo, and never where the patrol was told. Four engines for leaving early.',
 	model: {
 		colors: {
-			hull: [0.02, 0.021, 0.024],
-			plating: [0.034, 0.036, 0.041],
-			trim: [0.075, 0.077, 0.084],
-			nozzles: [0.03, 0.031, 0.035],
-			windows: [1, 0.6, 0.05]
+			hull: [0.11, 0.118, 0.128],
+			plating: [0.075, 0.08, 0.088],
+			trim: [0.16, 0.165, 0.172],
+			nozzles: [0.035, 0.036, 0.04],
+			windows: [1, 0.72, 0.18]
 		},
 		details: {
 			engine: engineType('Drums'),
-			wings: { label: 'Pylon length', min: 0.8, max: 1.3, step: 0.05, start: 1 },
-			belly: { label: 'Cargo hold width', min: 0.7, max: 1.4, step: 0.05, start: 1 },
+			wings: { label: 'Wingspan', min: 0.8, max: 1.3, step: 0.05, start: 1 },
+			belly: { label: 'Hull width', min: 0.7, max: 1.4, step: 0.05, start: 1 },
 			barrels: { label: 'Barrel length', min: 0.5, max: 1.3, step: 0.05, start: 1 }
 		},
 		build: ({ engine, wings, belly, barrels }) => {
-			const high = { x: 0.31 * wings, z: 0.17 };
-			const low = { x: 0.5 * wings, z: -0.12 };
-			const back = block('hull', [0, -0.24, 0.05], [0.25, 1.12, 0.21], {
-				front: [0.9, 1],
-				bevel: 0.07
+			const thick = 0.85 + 0.15 * belly;
+			const tip = 0.56 * wings;
+			/** Around the body, with its height squashed to match. */
+			const hoop = (color: 'trim' | 'faction', y: number, r: number, along: number): ModelPart => ({
+				color,
+				ring: r * thick,
+				at: [0, y, 0],
+				tube: [0.005, along],
+				squash: 0.9
 			});
-			const neck = block('hull', [0, 0.58, 0.05], [0.225, 0.54, 0.21], {
-				front: [0.42, 0.4],
-				drop: 0.065,
-				bevel: 0.06
-			});
-			const pod = ({ x, z }: typeof high, y: number, length: number): ModelPart[] => {
-				const drum = block('plating', [x, y, z], [0.16, length, 0.16], {
-					...ROUND,
-					...MIRROR,
-					hollow: 0.74,
-					open: 'front'
-				});
-				return [drum, ...ribs(drum, 4, 'trim', 0.016), band(drum, [0.88, 0.99], 'faction', 0.02)];
-			};
+			/** A short, round-nosed engine pod with its nozzle at `back`. */
+			const pod = (x: number, z: number, back: number): ModelPart[] => [
+				lathe(
+					'plating',
+					[x, z],
+					[
+						[back, 0.07],
+						[back + 0.02, 0.079],
+						[back + 0.19, 0.079],
+						[back + 0.24, 0.071],
+						[back + 0.28, 0.052],
+						[back + 0.305, 0.024],
+						[back + 0.31, 0]
+					],
+					MIRROR
+				),
+				{ color: 'trim', ring: 0.08, at: [x, back + 0.11, z], tube: [0.005, 0.012], mirror: true },
+				{ color: 'faction', ring: 0.08, at: [x, back + 0.17, z], tube: [0.005, 0.02], mirror: true }
+			];
 			const main = drive(engine, [
-				[high.x, -0.62, high.z, 0.07],
-				[low.x, -0.8, low.z, 0.07]
+				[0.2, -0.66, 0.15, 0.072],
+				[tip, -0.62, -0.015, 0.072]
 			]);
 			return {
 				parts: [
-					// A flat, sharp-edged lower hull that runs the whole length.
-					plate(
-						'plating',
-						bothSides([
-							[0.03, 0.97],
-							[0.12, 0.72],
-							[0.17, 0.3],
-							[0.17, -0.4]
-						]),
-						[-0.08, 0.02],
-						{ top: 0.93 }
-					),
-					plate(
-						'plating',
-						bothSides([
-							[0.12, 0.36],
-							[0.24 * belly, -0.1],
-							[0.25 * belly, -0.56],
-							[0.14, -0.86]
-						]),
-						[-0.08, 0.025],
-						{ top: 0.93 }
-					),
-					plate(
+					// Nightjar turns its hulls on a lathe, so this is drawn with smooth curves rather than plates.
+					lathe(
 						'hull',
-						bothSides([
-							[0.1, 0.3],
-							[0.19 * belly, -0.08],
-							[0.19 * belly, -0.54],
-							[0.1, -0.78]
-						]),
-						[-0.14, -0.06]
+						[0, 0],
+						(
+							[
+								[-0.8, 0.07],
+								[-0.76, 0.11],
+								[-0.68, 0.136],
+								[-0.52, 0.149],
+								[-0.2, 0.153],
+								[0.2, 0.151],
+								[0.45, 0.143],
+								[0.6, 0.13],
+								[0.72, 0.11],
+								[0.8, 0.088],
+								[0.85, 0.064]
+							] as [number, number][]
+						).map(([y, r]) => [y, r * thick]),
+						{ squash: 0.9 }
 					),
-					back,
-					neck,
-					block('hull', [0, 0.88, -0.018], [0.0945, 0.14, 0.084], {
-						front: [0.2, 0.3],
-						drop: 0.02,
-						bevel: 0.02
-					}),
-					// The lit frame around the visor.
-					block('windows', [0, 0.75, 0.083], [0.172, 0.24, 0.075], {
-						front: [0.2, 0.15],
-						drop: 0.05,
+					lathe(
+						'nozzles',
+						[0, 0],
+						[
+							[0.849, 0.065 * thick],
+							[0.9, 0.05 * thick],
+							[0.95, 0.03 * thick],
+							[0.985, 0]
+						],
+						{ squash: 0.9 }
+					),
+					// The crescent of glass over the nose.
+					{
+						color: 'windows',
+						ring: 0.1 * thick,
+						at: [0, 0.77, 0],
+						tube: [0.012, 0.035],
+						squash: 0.9,
+						arc: [0.08, 0.42],
 						light: 'steady'
-					}),
-					block('glass', [0, 0.725, 0.094], [0.125, 0.2, 0.075], {
-						front: [0.2, 0.15],
-						drop: 0.05,
-						gloss: 1
-					}),
-					...[0.2, 0.06, -0.08].map((y) =>
-						block('trim', [0, y, 0.155], [0.14, 0.09, 0.02], { bevel: 0.005 })
+					},
+					hoop('trim', -0.42, 0.15, 0.008),
+					hoop('trim', -0.08, 0.153, 0.008),
+					hoop('trim', 0.26, 0.15, 0.008),
+					block('trim', [0, -0.25, 0.135 * thick], [0.07, 0.36, 0.02], { bevel: 0.008 }),
+					...vents(3, [0, 0.08], [-0.66, -0.5], 0.12 * thick),
+					// Low, swept-back wings with an engine on each tip.
+					plate(
+						'plating',
+						[
+							[0.1, 0.16],
+							[tip, -0.36],
+							[tip, -0.56],
+							[0.1, -0.5]
+						],
+						[-0.035, -0.005],
+						{ mirror: true }
 					),
-					block('plating', [0, -0.46, 0.17], [0.13, 0.5, 0.07], { front: [0.7, 0.5] }),
-					...vents(4, [0, 0.1], [-0.66, -0.44], 0.206),
-					block('faction', [0.075, 0.4, 0.14], [0.02, 0.22, 0.012], MIRROR),
-					...clutter(6, 7, [0.15, 0.2 * belly], [-0.5, -0.05], 0.02, 0.04),
-					// The twin guns beside the nose.
-					block('plating', [0.15, 0.3, -0.02], [0.09, 0.3, 0.1], {
-						front: [0.8, 0.8],
-						bevel: 0.02,
+					plate(
+						'faction',
+						[
+							[tip - 0.09, -0.27],
+							[tip, -0.36],
+							[tip, -0.56],
+							[tip - 0.09, -0.55]
+						],
+						[-0.038, -0.002],
+						{ mirror: true }
+					),
+					// Struts up to the pair of engines over the back.
+					block('plating', [0.14, -0.53, 0.1], [0.1, 0.17, 0.025], {
+						front: [1, 0.6],
 						mirror: true
 					}),
-					...cannon([0.15, 0.38, -0.02], 0.46 * barrels, 0.04),
-					// Pylons up and out to one pair of engines, and down and out to the other.
-					...wing({
-						root: { x: 0.08, y: [-0.56, -0.22], z: [0.07, 0.12] },
-						tip: { x: high.x, y: [-0.58, -0.36], z: [0.15, 0.185] },
-						marked: 0,
-						color: 'plating',
-						plain: true
-					}),
-					...wing({
-						root: { x: 0.14, y: [-0.78, -0.3], z: [-0.07, 0] },
-						tip: { x: low.x, y: [-0.82, -0.56], z: [-0.14, -0.1] },
-						marked: 0
-					}),
-					...pod(high, -0.44, 0.38),
-					...pod(low, -0.64, 0.34),
-					block('plating', [0, -0.83, 0.03], [0.2, 0.1, 0.15], { front: [1.2, 1.2], bevel: 0.05 }),
+					...pod(0.2, 0.15, -0.66),
+					...pod(tip, -0.015, -0.62),
 					...main.nozzles,
-					...sideLights(low.x + 0.08, -0.6, low.z, 0.6)
+					// Long guns slung along both sides of the nose.
+					block('plating', [0.15, 0.2, -0.07], [0.05, 0.4, 0.045], {
+						...ROUND,
+						...MIRROR,
+						front: [0.8, 0.8]
+					}),
+					block('plating', [0.11, 0.2, -0.05], [0.05, 0.3, 0.02], MIRROR),
+					...cannon([0.15, 0.36, -0.07], 0.5 * barrels, 0.032),
+					...sideLights(tip + 0.08, -0.5, -0.015, 0.6)
 				],
 				engines: main.engines,
 				hardpoints: {
-					guns: [...pair(0.15, 0.34, 0.045), ...pair(0.36 * wings, -0.34, 0.25)],
+					guns: [...pair(0.15, 0.62, -0.07), ...pair(tip, -0.3, -0.02)],
 					turrets: [
-						[0, 0.12, 0.17],
-						[0, -0.36, 0.21],
-						[0, -0.72, 0.16]
+						[0, 0.18, 0.14],
+						[0, -0.3, 0.145],
+						[0, -0.62, 0.12]
 					]
 				}
 			};
@@ -441,6 +458,7 @@ export const BLOCKADE_RUNNER: ShipDesign = {
 export const LINER: ShipDesign = {
 	id: 'liner',
 	name: 'Liner',
+	maker: 'vey',
 	tier: 4,
 	description: 'Three decks, a pool, and a glass roof over the good seats. Fly it gently.',
 	model: {
@@ -533,6 +551,7 @@ export const LINER: ShipDesign = {
 export const TANKER: ShipDesign = {
 	id: 'tanker',
 	name: 'Tanker',
+	maker: 'hallam',
 	tier: 4,
 	description: 'Rings of pressure tanks around one long pipe. Please don’t shoot near it.',
 	model: {
@@ -635,6 +654,7 @@ function stacks(rows: number, layers: number): ModelPart[] {
 export const HEAVY_FREIGHTER: ShipDesign = {
 	id: 'heavy-freighter',
 	name: 'Heavy freighter',
+	maker: 'hallam',
 	tier: 4,
 	description: 'A small town’s worth of containers with engines on one end. Plan your turns early.',
 	model: {

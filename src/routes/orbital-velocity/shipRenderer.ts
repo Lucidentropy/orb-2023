@@ -156,6 +156,7 @@ void main() {
 		base *= mix(1.0, surface.tone, uTexture);
 		base *= 1.0 - 0.75 * surface.seam * (material == 1 ? uTexture : uPanelLines);
 		gleam = mix(1.0, surface.shine, uTexture);
+		if (material == 0 && int(uFinish + 0.5) == 6) base = mix(base, vec3(0.85, 0.56, 0.14) * surface.tone, 0.85 * uTexture);
 		// Paint is worn off along the edges.
 		if (vFace.z > 0.0 && vFace.w > 0.0) {
 			vec2 worn = 1.0 - smoothstep(vec2(0.0), thin, rim);
@@ -190,6 +191,17 @@ void main() {
 	lit += uStarLight * base * (2.4 * starlit + 0.12);
 	lit += uStarLight * starShine * mix(0.08, 0.7, vLook.z) * uShine * gleam * (1.0 - matte);
 	lit += vec3(1.0, 0.3, 0.06) * ember;
+	vec4 mirror = material == 0 && painted ? mirrorOf(int(uFinish + 0.5)) : vec4(0.0);
+	if (mirror.a > 0.0) {
+		// Space has nothing to reflect but the dark, a faint glow and the lights, so that's all it shows.
+		vec3 seen = reflect(vec3(0.0, 0.0, -1.0), normal);
+		vec3 around = mix(vec3(0.015, 0.02, 0.03), vec3(0.16, 0.18, 0.24), 0.5 + 0.5 * seen.y);
+		around += uSunColor * pow(max(dot(seen, uSun), 0.0), 48.0) * 3.0;
+		around += uStarLight * pow(max(dot(seen, uStarFrom), 0.0), 24.0) * 2.5;
+		vec3 hue = base / max(max(base.r, base.g), max(base.b, 0.04));
+		vec3 tint = mirror.rgb * mix(vec3(1.0), hue, 0.4);
+		lit = mix(lit, around * tint * surface.tone, mirror.a * uTexture * (1.0 - matte) * (1.0 - inside));
+	}
 
 	// The engines light up whatever is near them and facing back.
 	float near = (1.0 - smoothstep(-1.1, 0.1, vObject.y)) * (0.25 + 0.75 * max(-vObjectNormal.y, 0.0));

@@ -18,12 +18,13 @@
 	"liner": {},
 	"tanker": {},
 	"heavy-freighter": {},
-	"destroyer": {},
 	"pathfinder": {},
+	"destroyer": {},
 	"bulk-hauler": {},
 	"battlecruiser": {},
 	"cruiser": {},
 	"dreadnought": {
+		"finish": 2,
 		"panelLines": 0,
 		"colors": {
 			"hull": [0.0582, 0.0564, 0.0511]
