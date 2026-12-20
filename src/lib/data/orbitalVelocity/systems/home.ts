@@ -1,5 +1,6 @@
 import { dev } from '$app/environment';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { asteroidCounts, savedCounts } from '../asteroids';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
@@ -10,12 +11,17 @@ export const HOME_SYSTEM: StarSystem = {
 	id: 'home',
 	name: 'Home',
 	map: { x: 0, y: 0 },
-	links: dev ? ['ashfall', 'testbed'] : ['ashfall'],
+	links: ['ashfall', 'tidewrack', 'quillon', ...(dev ? ['testbed'] : [])],
 	objects: [
 		placePlanet('orb-prime', home['orb-prime']),
 		placeStation('ring', {
 			id: 'orb-station',
 			...(home['orb-station'] as StationPlace)
+		}),
+		placeStation('gate', {
+			id: 'orb-gate',
+			gateway: { system: 'sol', object: 'sol-gate' },
+			...(home['orb-gate'] as StationPlace)
 		})
 	],
 	light: savedLight(home),
@@ -35,7 +41,7 @@ export const HOME_SYSTEM: StarSystem = {
 	},
 	asteroids: {
 		seed: 2000,
-		counts: { large: 45, medium: 190, small: 480 },
+		counts: savedCounts(home) ?? asteroidCounts('many'),
 		materials: { stone: 1, brown: 1, rust: 1, carbon: 1, ice: 1 }
 	}
 };

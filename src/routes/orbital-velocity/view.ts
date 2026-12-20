@@ -6,12 +6,6 @@ import { graphics } from './graphics';
  */
 export const VIEW_TILT = (35 * Math.PI) / 180;
 
-/** How much larger than shown to draw models, for smooth edges. Sharp screens need less of it, and the player sets the most. */
-export function supersample(dpr: number): number {
-	if (graphics.pixelated) return 1;
-	return Math.min(graphics.smoothing, Math.max(1, 3 / dpr));
-}
-
 /** Canvas pixels for each CSS pixel of the game view. */
 export function viewScale(): number {
 	const dpr = window.devicePixelRatio || 1;

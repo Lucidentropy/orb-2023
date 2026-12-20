@@ -131,7 +131,8 @@ export const SPEC_NUMBERS: Record<keyof ShipSpecs, NumberControl> = {
 
 export const FLAGS: Record<keyof ShipFlags, string> = {
 	canHaveHangarBay: 'Can have a hangar bay',
-	fitsInHangarBay: 'Fits in a hangar bay'
+	fitsInHangarBay: 'Fits in a hangar bay',
+	canUseRetroThrusters: 'Can use retro thrusters'
 };
 
 function readShipFlags(value: unknown): ShipFlags | null {

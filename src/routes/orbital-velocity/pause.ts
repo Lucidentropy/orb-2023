@@ -11,7 +11,7 @@ export const nextFrame: Pause = () =>
 
 /** The least time between gentle steps, in milliseconds, and the longest to wait for a smooth frame. */
 const STEP_MS = 12;
-const PATIENCE_MS = 150;
+const PATIENCE_MS = 70;
 /** Work waiting for its turn. */
 const queue: (() => void)[] = [];
 /** The usual time between frames. It follows a faster rate at once and a slower one little by little. */

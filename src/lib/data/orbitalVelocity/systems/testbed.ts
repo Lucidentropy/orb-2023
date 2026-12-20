@@ -1,4 +1,5 @@
 import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { asteroidCounts, savedCounts } from '../asteroids';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
@@ -94,7 +95,7 @@ export const testbedSystem = (): StarSystem => ({
 	sky: HOME_SYSTEM.sky,
 	asteroids: {
 		seed: 4200,
-		counts: { large: 0, medium: 0, small: 0 },
+		counts: savedCounts(testbed) ?? asteroidCounts('none'),
 		materials: { stone: 1 }
 	}
 });

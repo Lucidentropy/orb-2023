@@ -1,3 +1,4 @@
+import { lightSourceOf } from '$lib/data/orbitalVelocity/phenomena';
 import type { LinearColor, SystemObject } from '$lib/types/orbitalVelocity';
 
 /** How far the light leans toward the viewer, so the side of a ship that shows is never all dark. */
@@ -16,8 +17,9 @@ export function starLightAt(objects: SystemObject[], x: number, y: number): Star
 	const from: LinearColor = [0, 0, 0];
 	let total = 0;
 	for (const object of objects) {
-		if (object.kind !== 'planet' || object.surface.type !== 'star') continue;
-		const { light, lightReach, colors } = object.surface;
+		const source = lightSourceOf(object);
+		if (!source) continue;
+		const { light, lightReach } = source;
 		const [dx, dy] = [object.x - x, object.y - y];
 		const distance = Math.hypot(dx, dy);
 		const past = Math.max(0, distance / object.radius - 1);
@@ -28,7 +30,7 @@ export function starLightAt(objects: SystemObject[], x: number, y: number): Star
 		from[0] += (dx / along) * strength;
 		from[1] -= (dy / along) * strength;
 		total += strength;
-		colors.light.forEach((part, i) => (color[i] += part * strength));
+		source.color.forEach((part, i) => (color[i] += part * strength));
 	}
 	if (!total) return null;
 	from[2] = total * TOWARD_VIEWER;

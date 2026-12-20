@@ -1,9 +1,47 @@
+import { isObject, readNumbers } from './lookTuning';
+import type { NumberControl } from './tuning';
 import type {
 	AsteroidClass,
+	AsteroidField,
 	AsteroidMaterial,
 	AsteroidSize,
 	LinearColor
 } from '$lib/types/orbitalVelocity';
+
+export type AsteroidAmount = 'none' | 'few' | 'some' | 'many' | 'dense';
+
+const AMOUNTS: Record<AsteroidAmount, number> = {
+	none: 0,
+	few: 0.2,
+	some: 0.6,
+	many: 1,
+	dense: 1.8
+};
+const MANY: AsteroidField['counts'] = { large: 45, medium: 190, small: 480 };
+
+/** The usual mix of sizes, for this many rocks. */
+export function asteroidCounts(amount: AsteroidAmount): AsteroidField['counts'] {
+	const share = AMOUNTS[amount];
+	return {
+		large: Math.round(MANY.large * share),
+		medium: Math.round(MANY.medium * share),
+		small: Math.round(MANY.small * share)
+	};
+}
+
+export const ASTEROID_COUNTS: Record<AsteroidSize, NumberControl> = {
+	large: { label: 'Large asteroids', min: 0, max: 120, step: 1 },
+	medium: { label: 'Medium asteroids', min: 0, max: 500, step: 5 },
+	small: { label: 'Small asteroids', min: 0, max: 1200, step: 10 }
+};
+
+export function readAsteroidCounts(value: unknown): AsteroidField['counts'] | null {
+	return isObject(value) ? (readNumbers(ASTEROID_COUNTS, value) as AsteroidField['counts']) : null;
+}
+
+/** The numbers in a system's file, which only has them after they were edited. */
+export const savedCounts = (file: object): AsteroidField['counts'] | null =>
+	'asteroids' in file ? readAsteroidCounts(file.asteroids) : null;
 
 /** Gap kept between the edge of any object in the system and the asteroids. */
 export const ASTEROID_CLEARANCE = 220;

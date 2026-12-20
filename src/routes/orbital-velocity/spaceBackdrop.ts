@@ -8,13 +8,15 @@ import {
 	SYSTEM_RADIUS
 } from '$lib/data/orbitalVelocity/space';
 import type { StarLayer, SystemSky } from '$lib/types/orbitalVelocity';
-import { compileInBackground } from './compileProgram';
+import { compileInBackground, compileProgram } from './compileProgram';
 import { Fog } from './fog';
 import { graphics, isCalm } from './graphics';
 import type { Pause } from './pause';
-import { between, seededRandom, type Random } from './random';
+import { between, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import { StarField, type Star } from './starField';
-import { watchGpu } from './gpuMeter';
+import { finishGpu, startGpu } from './gpuMeter';
+import { fromHex } from '$lib/orbitalVelocity/colors';
+import { textureTarget, type Stage } from './stage';
 
 const FADE_MS = 1200;
 /** The sky is painted a bit per frame, so making one in mid-flight never holds up the game. */
@@ -22,7 +24,8 @@ const STRIPS = 8;
 const STARS_PER_STEP = 500;
 const ASPECT = 1.6;
 const MAX_WIDTH = 2560;
-const DOT_SIZE = 8;
+/** A small copy of the nebula, to find where the gas is. */
+const MAP = { width: 160, height: 100 };
 
 const VERTEX = `#version 300 es
 out vec2 vUv;
@@ -98,25 +101,33 @@ void main() {
 	color = vec4(max(shown, 0.0), 1.0);
 }`;
 
+const DOT_VERTEX = `#version 300 es
+/** Place and size as shares of the picture's width and height, and how bright. */
+layout(location = 0) in vec4 aDot;
+layout(location = 1) in vec3 aColor;
+out vec2 vPoint;
+out vec4 vColor;
+void main() {
+	vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	vPoint = corner * 2.0 - 1.0;
+	vColor = vec4(aColor, aDot.w);
+	vec2 at = aDot.xy + corner * aDot.z * vec2(1.0, ${ASPECT});
+	gl_Position = vec4((at * 2.0 - 1.0) * vec2(1.0, -1.0), 0.0, 1.0);
+}`;
+
+const DOT_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vPoint;
+in vec4 vColor;
+out vec4 color;
+void main() {
+	float alpha = clamp((1.0 - length(vPoint)) / 0.65, 0.0, 1.0) * vColor.a;
+	color = vec4(vColor.rgb * alpha, alpha);
+}`;
+
 const withinSystem = (value: number) => Math.min(SYSTEM_RADIUS, Math.max(-SYSTEM_RADIUS, value));
 
 const wrap = (value: number, size: number) => ((value % size) + size) % size;
-
-function makeCanvas(width: number, height = width): [HTMLCanvasElement, CanvasRenderingContext2D] {
-	const canvas = document.createElement('canvas');
-	canvas.width = width;
-	canvas.height = height;
-	return [canvas, canvas.getContext('2d')!];
-}
-
-function radialSprite(size: number, stops: [number, string][]): HTMLCanvasElement {
-	const [canvas, ctx] = makeCanvas(size);
-	const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-	for (const [at, color] of stops) gradient.addColorStop(at, color);
-	ctx.fillStyle = gradient;
-	ctx.fillRect(0, 0, size, size);
-	return canvas;
-}
 
 function bellCurve(random: Random): number {
 	return (random() + random() + random() + random() - 2) / 2;
@@ -153,9 +164,8 @@ function scatterStars(random: Random, layer: StarLayer, density: number): Star[]
 
 /** The sky behind everything: a nebula generated once, then layers of stars that move at their own speeds. */
 export class SpaceBackdrop {
-	private nebula: HTMLCanvasElement | null = null;
+	private nebula: WebGLTexture | null = null;
 	private stars: StarField | null = null;
-	private gl: WebGL2RenderingContext | null = null;
 	private readyAt: number | null = null;
 	private disposed = false;
 	/** Seconds the sky has been moving, which reduced motion holds still. */
@@ -163,21 +173,17 @@ export class SpaceBackdrop {
 	private drawnAt = performance.now();
 	private pause: Pause = afterPaint;
 
-	constructor(private sky: SystemSky) {}
+	constructor(
+		private stage: Stage,
+		private sky: SystemSky
+	) {}
 
-	/** `width` is the widest the view can get, in device pixels. Without WebGL 2 there are only distant stars. */
+	/** `width` is the widest the view can get, in device pixels. */
 	async start(width: number, pause: Pause): Promise<void> {
 		this.pause = pause;
 		await this.pause();
 		if (this.disposed) return;
 		const random = seededRandom(this.sky.seed);
-		const dots = STAR_COLORS.map((color) =>
-			radialSprite(DOT_SIZE, [
-				[0, color],
-				[0.35, color],
-				[1, `${color}00`]
-			])
-		);
 		const layers = STAR_LAYERS.map((layer) => ({
 			depth: layer.depth,
 			stars: scatterStars(random, layer, this.sky.starDensity)
@@ -186,115 +192,150 @@ export class SpaceBackdrop {
 		await this.pause();
 		if (this.disposed) return;
 		const columns = Math.round(Math.min(MAX_WIDTH, width * 1.3));
-		const [nebula, ctx] = makeCanvas(columns, Math.round(columns / ASPECT));
-		this.gl = document
-			.createElement('canvas')
-			.getContext('webgl2', { antialias: false, depth: false });
-		try {
-			if (this.gl) {
-				watchGpu(this.gl, 'stars');
-				await this.paintNebula(ctx, this.gl);
-				const fog = await Fog.create(this.gl, this.sky);
-				this.stars = new StarField(this.gl, layers, fog);
-			}
-		} finally {
-			await this.paintDistantStars(ctx, random, dots);
-			this.nebula = nebula;
-			this.readyAt = performance.now();
+		const rows = Math.round(columns / ASPECT);
+		const { gl } = this.stage;
+		const { texture, framebuffer } = textureTarget(gl, columns, rows);
+		this.nebula = texture;
+		await this.paintNebula(framebuffer, columns, rows);
+		await this.paintDistantStars(framebuffer, columns, rows, random);
+		gl.deleteFramebuffer(framebuffer);
+		const fog = await Fog.create(this.stage, this.sky);
+		const stars = new StarField(this.stage, layers, fog);
+		if (this.disposed) {
+			stars.dispose();
+			return;
+		}
+		this.stars = stars;
+		this.readyAt = performance.now();
+	}
+
+	/** Draws into a picture of the sky. Frames are drawn in between, so everything is set again each time. */
+	private into(framebuffer: WebGLFramebuffer, width: number, height: number): void {
+		const { gl } = this.stage;
+		this.stage.startFull();
+		gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+		gl.viewport(0, 0, width, height);
+	}
+
+	/** Draws it once and keeps the picture, so a frame only has to look it up. */
+	private async paintNebula(
+		framebuffer: WebGLFramebuffer,
+		width: number,
+		height: number
+	): Promise<void> {
+		const { gl } = this.stage;
+		this.into(framebuffer, width, height);
+		gl.clearColor(0, 0, 0, 1);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		const { seed, nebula } = this.sky;
+		if (!nebula) return;
+		const program = await compileInBackground(gl, VERTEX, FRAGMENT);
+		const at = (name: string) => gl.getUniformLocation(program, name);
+		const random = seededRandom(seed + 1);
+		const offset = [random() * 200, random() * 200];
+		const tall = Math.ceil(height / STRIPS);
+		for (let top = 0; top < height; top += tall) {
+			await this.pause();
+			if (this.disposed) return;
+			this.into(framebuffer, width, height);
+			gl.useProgram(program);
+			gl.uniform2fv(at('uOffset'), offset);
+			gl.uniform1f(at('uBrightness'), nebula.brightness);
+			gl.uniform1f(at('uZoom'), nebula.zoom);
+			gl.uniform1f(at('uSoftness'), nebula.softness);
+			gl.uniform3fv(at('uCloud'), nebula.cloud);
+			gl.uniform3fv(at('uAccent'), nebula.accent);
+			gl.uniform3fv(at('uCore'), nebula.core);
+			gl.enable(gl.SCISSOR_TEST);
+			gl.scissor(0, top, width, tall);
+			gl.drawArrays(gl.TRIANGLES, 0, 3);
 		}
 	}
 
-	/** Draws it once in WebGL and keeps only the picture, so it costs a single image copy per frame. */
-	private async paintNebula(
-		ctx: CanvasRenderingContext2D,
-		gl: WebGL2RenderingContext
-	): Promise<void> {
-		const { width, height } = ctx.canvas;
-		ctx.fillRect(0, 0, width, height);
-		const { seed, nebula } = this.sky;
-		if (!nebula) return;
-		const canvas = gl.canvas as HTMLCanvasElement;
-		canvas.width = width;
-		canvas.height = height;
-		const program = await compileInBackground(gl, VERTEX, FRAGMENT);
-		gl.useProgram(program);
-		const at = (name: string) => gl.getUniformLocation(program, name);
-		const offset = seededRandom(seed + 1);
-		gl.uniform2f(at('uOffset'), offset() * 200, offset() * 200);
-		gl.uniform1f(at('uBrightness'), nebula.brightness);
-		gl.uniform1f(at('uZoom'), nebula.zoom);
-		gl.uniform1f(at('uSoftness'), nebula.softness);
-		gl.uniform3fv(at('uCloud'), nebula.cloud);
-		gl.uniform3fv(at('uAccent'), nebula.accent);
-		gl.uniform3fv(at('uCore'), nebula.core);
-		gl.viewport(0, 0, width, height);
-		gl.enable(gl.SCISSOR_TEST);
-		const tall = Math.ceil(height / STRIPS);
-		for (let top = 0; top < height && !this.disposed; top += tall) {
-			await this.pause();
-			const rows = Math.min(tall, height - top);
-			gl.scissor(0, height - top - rows, width, rows);
-			gl.drawArrays(gl.TRIANGLES, 0, 3);
-			ctx.drawImage(canvas, 0, top, width, rows, 0, top, width, rows);
-		}
-		gl.deleteProgram(program);
+	/** Returns the colors of a small copy of the picture, its bottom row first. */
+	private readMap(framebuffer: WebGLFramebuffer, width: number, height: number): Uint8Array {
+		const { gl } = this.stage;
+		const small = textureTarget(gl, MAP.width, MAP.height);
+		this.stage.startFull();
+		gl.bindFramebuffer(gl.READ_FRAMEBUFFER, framebuffer);
+		gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, small.framebuffer);
+		const to = [0, 0, MAP.width, MAP.height] as const;
+		gl.blitFramebuffer(0, 0, width, height, ...to, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, small.framebuffer);
+		const data = new Uint8Array(MAP.width * MAP.height * 4);
+		gl.readPixels(...to, gl.RGBA, gl.UNSIGNED_BYTE, data);
+		gl.deleteFramebuffer(small.framebuffer);
+		gl.deleteTexture(small.texture);
+		return data;
 	}
 
 	private async paintDistantStars(
-		ctx: CanvasRenderingContext2D,
-		random: Random,
-		dots: HTMLCanvasElement[]
+		framebuffer: WebGLFramebuffer,
+		width: number,
+		height: number,
+		random: Random
 	): Promise<void> {
 		// Reading the picture back waits for the graphics card, which is done with it by now.
 		await this.pause();
-		const { width, height } = ctx.canvas;
+		if (this.disposed) return;
 		const count = DISTANT_STARS * this.sky.starDensity;
-		const [map, mapCtx] = makeCanvas(160, 100);
-		mapCtx.drawImage(ctx.canvas, 0, 0, map.width, map.height);
-		const { data } = mapCtx.getImageData(0, 0, map.width, map.height);
-		const unit = width / 1600;
+		const data = this.readMap(framebuffer, width, height);
+		const tints = STAR_COLORS.map((color) => fromHex(color).map((part) => part ** (1 / 2.2)));
+		const dots: number[] = [];
 		for (let placed = 0, tries = 0; placed < count && tries < count * 12; tries++) {
 			const [x, y] = [random(), random()];
-			const i = (Math.floor(y * map.height) * map.width + Math.floor(x * map.width)) * 4;
+			const i = (Math.floor((1 - y) * MAP.height) * MAP.width + Math.floor(x * MAP.width)) * 4;
 			const gas = (data[i] + data[i + 1] + data[i + 2]) / 170;
 			if (random() > 0.1 + gas * gas) continue;
 			placed++;
 			if (placed % STARS_PER_STEP === 0) await this.pause();
 			if (this.disposed) return;
 			const brightness = random() ** 3;
-			const size = (1.5 + brightness * 1.3) * unit;
-			ctx.globalAlpha = 0.22 + brightness * 0.7;
-			const dot = dots[Math.floor(random() * dots.length)];
-			ctx.drawImage(dot, x * width, y * height, size, size);
+			const size = (1.5 + brightness * 1.3) / 1600;
+			const tint = tints[Math.floor(random() * tints.length)];
+			dots.push(x, y, size, 0.22 + brightness * 0.7, ...tint);
 		}
-		ctx.globalAlpha = 1;
+		if (!dots.length) return;
+		const { gl } = this.stage;
+		const program = compileProgram(gl, DOT_VERTEX, DOT_FRAGMENT);
+		this.into(framebuffer, width, height);
+		const [array, buffer] = [gl.createVertexArray(), gl.createBuffer()];
+		gl.bindVertexArray(array);
+		gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+		gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dots), gl.STATIC_DRAW);
+		for (const [location, size, offset] of [
+			[0, 4, 0],
+			[1, 3, 16]
+		]) {
+			gl.enableVertexAttribArray(location);
+			gl.vertexAttribPointer(location, size, gl.FLOAT, false, 28, offset);
+			gl.vertexAttribDivisor(location, 1);
+		}
+		gl.useProgram(program);
+		gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, dots.length / 7);
+		gl.bindVertexArray(null);
+		gl.deleteVertexArray(array);
+		gl.deleteBuffer(buffer);
 	}
 
 	/**
 	 * Fills a view `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. Stars stretch into
 	 * lines at high speed, given in pixels per second.
 	 */
-	draw(
-		ctx: CanvasRenderingContext2D,
-		x: number,
-		y: number,
-		w: number,
-		h: number,
-		velocity: { x: number; y: number }
-	): void {
-		ctx.fillStyle = '#000';
-		ctx.fillRect(0, 0, w, h);
+	draw(x: number, y: number, w: number, h: number, velocity: { x: number; y: number }): void {
+		const { stage } = this;
 		if (!this.nebula || this.readyAt === null) return;
 		const now = performance.now();
 		const fade = Math.min(1, (now - this.readyAt) / FADE_MS);
 		if (!isCalm()) this.time += (now - this.drawnAt) / 1000;
 		this.drawnAt = now;
 
-		ctx.globalAlpha = (fade * graphics.nebula) / 100;
+		startGpu(stage.gl, 'sky');
+		stage.alpha = (fade * graphics.nebula) / 100;
 		const pan = SYSTEM_RADIUS * NEBULA_DEPTH * 2;
 		const width = Math.max(w + pan, (h + pan) * ASPECT);
 		const height = width / ASPECT;
-		ctx.drawImage(
+		stage.put(
 			this.nebula,
 			// A jumping ship goes past the edge, where the picture ends.
 			(w - width) / 2 - withinSystem(x) * NEBULA_DEPTH,
@@ -303,12 +344,15 @@ export class SpaceBackdrop {
 			height
 		);
 
-		ctx.globalAlpha = 1;
-		this.stars?.draw(ctx, x, y, w, h, velocity, fade, this.time);
+		stage.alpha = 1;
+		this.stars?.draw(x, y, w, h, velocity, fade, this.time);
+		finishGpu(stage.gl);
 	}
 
 	dispose(): void {
 		this.disposed = true;
-		void afterPaint().then(() => this.gl?.getExtension('WEBGL_lose_context')?.loseContext());
+		this.stage.gl.deleteTexture(this.nebula);
+		this.nebula = null;
+		this.stars?.dispose();
 	}
 }

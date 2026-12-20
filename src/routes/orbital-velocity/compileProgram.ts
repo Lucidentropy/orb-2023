@@ -1,5 +1,13 @@
+/** Every program by its source, as several systems can be loaded at once and draw the same things. */
+const made = new WeakMap<WebGL2RenderingContext, Map<string, WebGLProgram>>();
+
 function link(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
+	let programs = made.get(gl);
+	if (!programs) made.set(gl, (programs = new Map()));
+	const known = programs.get(vertex + fragment);
+	if (known) return known;
 	const program = gl.createProgram();
+	programs.set(vertex + fragment, program);
 	for (const [type, source] of [
 		[gl.VERTEX_SHADER, vertex],
 		[gl.FRAGMENT_SHADER, fragment]

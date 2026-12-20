@@ -1,6 +1,6 @@
 import type { LinearColor, ParticleStyle } from '$lib/types/orbitalVelocity';
 import { compileProgram } from '../compileProgram';
-import { between } from '../random';
+import { between } from '$lib/orbitalVelocity/random';
 import { TONE_GLSL, type EffectView } from './shared';
 
 /** The most there can be at once. Past this, new ones replace the oldest. */

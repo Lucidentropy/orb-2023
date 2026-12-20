@@ -1,4 +1,5 @@
 import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { savedCounts } from '../asteroids';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { DEFAULT_TRAFFIC } from '../traffic';
@@ -8,7 +9,7 @@ export const ASHFALL_SYSTEM: StarSystem = {
 	id: 'ashfall',
 	name: 'Ashfall',
 	map: { x: 130, y: -75 },
-	links: ['home'],
+	links: ['home', 'tidewrack', 'lantern', 'crown'],
 	objects: [placePlanet('ashfall', ashfall.ashfall)],
 	light: savedLight(ashfall),
 	traffic: DEFAULT_TRAFFIC,
@@ -27,7 +28,7 @@ export const ASHFALL_SYSTEM: StarSystem = {
 	},
 	asteroids: {
 		seed: 3100,
-		counts: { large: 30, medium: 120, small: 300 },
+		counts: savedCounts(ashfall) ?? { large: 30, medium: 120, small: 300 },
 		materials: { rust: 2, carbon: 2, brown: 1 }
 	}
 };

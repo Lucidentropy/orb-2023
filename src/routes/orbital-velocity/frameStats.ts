@@ -69,7 +69,7 @@ export class FrameStats {
 			total === null ? script : `GPU ${total.toFixed(2)} ms · ${script}`,
 			...(parts?.length ? [parts.join(' · ')] : []),
 			`${draws} draws · ${triangles.toLocaleString()} triangles`,
-			`~${megabytes.toFixed(0)} MB in ${canvases} WebGL canvases`,
+			`~${megabytes.toFixed(0)} MB in ${canvases} WebGL ${canvases === 1 ? 'canvas' : 'canvases'}`,
 			...(heap === null ? [] : [`${heap.toFixed(0)} MB script memory`]),
 			detail
 		];

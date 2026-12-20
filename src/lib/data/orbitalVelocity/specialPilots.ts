@@ -7,6 +7,8 @@ export interface SpecialPilot {
 	name: string;
 	ship: ShipClassId;
 	faction?: FactionId;
+	/** What they say when they're hailed. */
+	greeting: string;
 	/** What's different from others of its class. */
 	look: SavedShipLook;
 }
@@ -14,6 +16,7 @@ export interface SpecialPilot {
 export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'old-marrow',
+		greeting: 'Still flying, still rusting. What do you want?',
 		name: 'Old Marrow',
 		ship: 'blockade-runner',
 		look: {
@@ -26,6 +29,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	},
 	{
 		id: 'captain-vesper',
+		greeting: 'You have excellent taste in people to call.',
 		name: 'Captain Vesper',
 		ship: 'kestrel',
 		faction: 'gold',
@@ -38,6 +42,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	},
 	{
 		id: 'the-duchess',
+		greeting: 'One does not usually take calls. But go on.',
 		name: 'The Duchess',
 		ship: 'liner',
 		faction: 'gold',
@@ -50,6 +55,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	},
 	{
 		id: 'iron-bettina',
+		greeting: 'Make it quick. I’m not in the mood, and I’m never in the mood.',
 		name: 'Iron Bettina',
 		ship: 'gunboat',
 		faction: 'red',
@@ -62,6 +68,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	},
 	{
 		id: 'the-commodore',
+		greeting: 'The Commodore speaking. Stand up straight, I can hear it.',
 		name: 'The Commodore',
 		ship: 'cruiser',
 		faction: 'blue',
@@ -73,6 +80,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	},
 	{
 		id: 'two-penny-joe',
+		greeting: 'Got anything you don’t want? I’ll give you two for it.',
 		name: 'Two-Penny Joe',
 		ship: 'light-freighter',
 		look: {
@@ -88,6 +96,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	},
 	{
 		id: 'doctor-lumen',
+		greeting: 'Oh, hello! Are you seeing these readings too?',
 		name: 'Doctor Lumen',
 		ship: 'pathfinder',
 		faction: 'white',
@@ -99,6 +108,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	},
 	{
 		id: 'grandmother-ash',
+		greeting: 'Are you eating enough, dear? You look thin on the scanner.',
 		name: 'Grandmother Ash',
 		ship: 'tanker',
 		faction: 'gold',
@@ -111,6 +121,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	},
 	{
 		id: 'quickstep',
+		greeting: 'Hi! Can’t stop! Bye!',
 		name: 'Quickstep',
 		ship: 'scout',
 		look: {
@@ -122,6 +133,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	},
 	{
 		id: 'widow-tern',
+		greeting: '… I’m listening.',
 		name: 'Widow Tern',
 		ship: 'heavy-fighter',
 		faction: 'white',

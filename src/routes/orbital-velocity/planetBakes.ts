@@ -110,6 +110,60 @@ void main() {
 	color = vec4((vec2(shape, detail) - 0.5) * 2.3 + 0.5, 0.0, 1.0);
 }`;
 
+/**
+ * Cities: light in red, buildings in green and their shade in blue. The height map is the planet's
+ * colors here, whose mask is where nobody can build, such as water.
+ */
+export const CITY_BAKE = `${BAKE}
+${NOISE}
+uniform float uCover;
+uniform float uLand;
+
+/** How close a place is to the middle of the nearest town, 1 being right there. Only a share of towns exist. */
+float towns(vec3 p, float share) {
+	vec3 cell = floor(p);
+	float best = 0.0;
+	for (int i = 0; i < 27; i++) {
+		vec3 at = cell + vec3(i % 3, (i / 3) % 3, i / 9) - 1.0;
+		vec3 middle = at + 0.15 + 0.7 * vec3(hash(at), hash(at + 19.7), hash(at + 47.1));
+		float size = 0.2 + 0.55 * pow(hash(at + 71.3), 2.0);
+		if (hash(at + 93.9) < share) best = max(best, 1.0 - length(p - middle) / size);
+	}
+	return best;
+}
+
+void main() {
+	vec3 d = faceDirection(vPoint);
+	vec3 p = d * uScale + uOffset;
+	vec4 here = textureLod(uHeightMap, d, 0.0);
+	float open = smoothstep(0.75, 0.95, 1.0 - here.a);
+	// Ice and snow are the only ground that's this pale.
+	open *= 1.0 - uLand * smoothstep(0.78, 0.86, min(here.r, here.b));
+	float shore = smoothstep(0.03, 0.4, textureLod(uHeightMap, d, 4.0).a);
+
+	float ragged = (fbm(p * 22.0, 4) - 0.5) * 0.9;
+	float where = fbm(p * 1.7 + 20.0, 4) + shore * 0.07 - abs(d.y) * 0.1;
+	float lived = smoothstep(0.66 - uCover * 0.5, 0.8 - uCover * 0.5, where);
+	float share = lived * (0.25 + 0.75 * uCover);
+	float city = max(towns(p * 4.5, share) + ragged * 0.8, 0.0);
+	city = max(city, 0.75 * max(towns(p * 12.0 + 31.0, share) + ragged, 0.0));
+	city = max(city, smoothstep(0.6, 1.0, uCover) * lived * (0.5 + ragged));
+	city = min(city * open, 1.0);
+
+	// Streets run along the sides of the map, in blocks of several sizes.
+	vec2 plan = vPoint * 58.0 + uOffset.xy;
+	vec2 block = floor(plan * 2.0);
+	vec2 edge = abs(fract(plan) - 0.5);
+	float street = smoothstep(0.36, 0.5, max(edge.x, edge.y));
+	float built = hash(vec3(block, uOffset.z));
+	float dense = smoothstep(0.05, 0.35, city);
+	float spots = step(1.0 - 0.12 - city * 0.8, hash(vec3(floor(plan * 4.5), 7.0)));
+	float light = dense * (street * 0.55 + spots * 0.75) * (0.35 + city) + pow(city, 2.5) * 0.5;
+	// A lamp here and there along the way between towns.
+	light += open * lived * step(0.992, hash(vec3(floor(plan * 4.5), 3.0))) * 0.35;
+	color = vec4(light, smoothstep(0.02, 0.3, city) * (1.0 - street * 0.45), built, 1.0);
+}`;
+
 /** Continents and seas, above 0 being land. */
 export const TERRAN_HEIGHT = `${BAKE}
 ${NOISE}

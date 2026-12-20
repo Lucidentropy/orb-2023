@@ -5,6 +5,16 @@ export function exhaustTrail(exhaust: ShipExhaust): TrailStyle {
 	return { life, width: [width, endWidth], falloff, brightness, heat, opacity: 0.7 };
 }
 
+/** The short flame of a retro thruster. */
+export const RETRO_TRAIL: TrailStyle = {
+	life: 0.2,
+	width: [0.9, 0.35],
+	falloff: 1.3,
+	brightness: 1.3,
+	heat: 0.7,
+	opacity: 0.4
+};
+
 /** Thrown up by a rock as it breaks. */
 export const ROCK_DUST: ParticleStyle = {
 	life: [0.5, 1.8],

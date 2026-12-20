@@ -7,6 +7,7 @@ import {
 	cannon,
 	canopy,
 	clutter,
+	deckWindows,
 	drive,
 	engineType,
 	fin,
@@ -17,6 +18,7 @@ import {
 	pipes,
 	plate,
 	ribs,
+	retroDrive,
 	ROUND,
 	sideLights,
 	vents,
@@ -475,6 +477,10 @@ export const LINER: ShipDesign = {
 				[0.28, -0.88, -0.03, 0.055],
 				[0, -0.74, 0.01, 0.075]
 			]);
+			const slowing = retroDrive([
+				[0.045, 0.955, -0.03, 0.013],
+				[0.2, 0.36, -0.07, 0.014, true]
+			]);
 			return {
 				parts: [
 					...wing({
@@ -494,10 +500,9 @@ export const LINER: ShipDesign = {
 					band(nose, [0.02, 0.07], 'accent', 0.012),
 					roof,
 					...ribs(roof, 7, 'hull', 0.01),
-					...canopy(
-						block('glass', [0, 0.76, 0.1], [0.2, 0.26, 0.11], { front: [0.5, 0.15], drop: 0.06 }),
-						1
-					),
+					...deckWindows(nose, 11, 0.016, 0.028),
+					...deckWindows(nose, 11, 0.012, -0.012),
+					block('plating', [0, 0.68, 0.12], [0.16, 0.26, 0.07], { front: [0.5, 0.4], drop: 0.045 }),
 					...windows(18, 0.192, [-0.6, 0.42], 0.035, 0.018),
 					...windows(18, 0.192, [-0.6, 0.42], -0.02, 0.018),
 					block('faction', [0.193, -0.1, 0.007], [0.01, 1, 0.014], MIRROR),
@@ -508,9 +513,11 @@ export const LINER: ShipDesign = {
 					band(pod, [0.5, 0.56], 'accent', 0.012),
 					...fin(0.34 * fins, { z: 0.14, rear: -0.74, front: -0.36, sweep: 0.2, thick: 0.03 }),
 					...main.nozzles,
+					...slowing.nozzles,
 					...sideLights(0.63 * wings, -0.88, -0.045, 0.6)
 				],
 				engines: main.engines,
+				retros: slowing.retros,
 				hardpoints: {
 					guns: pair(0.12, 0.66, 0.04),
 					turrets: [
@@ -574,6 +581,10 @@ export const TANKER: ShipDesign = {
 				[0.17, -0.91, 0, 0.08],
 				[0, -0.91, 0.1, 0.045]
 			]);
+			const slowing = retroDrive([
+				[0.055, 0.99, -0.02, 0.016],
+				[0.15, 0.74, -0.02, 0.016, true]
+			]);
 			return {
 				parts: [
 					block('plating', [0, 0, 0], [0.14, 1.5, 0.14], ROUND),
@@ -583,19 +594,20 @@ export const TANKER: ShipDesign = {
 					cab,
 					band(cab, [0.04, 0.18], 'accent', 0.014),
 					band(cab, [0.86, 1.01], 'plating', 0.01),
-					...canopy(
-						block('glass', [0, 0.86, 0.12], [0.2, 0.2, 0.09], { front: [0.7, 0.2], drop: 0.05 }),
-						1
-					),
+					...deckWindows(cab, 7, 0.024, 0.026),
+					block('plating', [0, 0.82, 0.125], [0.17, 0.2, 0.05], { front: [0.7, 0.4], drop: 0.04 }),
+					...clutter(14, 5, [0.02, 0.07], [0.76, 0.86], 0.14, 0.024),
 					...pipes(3, 0.02, [-0.66, 0.56], 0.34, 0.026),
 					stern,
 					band(stern, [0.36, 0.5], 'accent', 0.016),
 					...bridge([0, -0.76, 0.2], [0.24, 0.16, 0.17]),
 					...vents(3, [0.2, 0.1], [-0.86, -0.74], 0.205),
 					...main.nozzles,
+					...slowing.nozzles,
 					...sideLights(0.29, -0.76, 0, 0.7)
 				],
 				engines: main.engines,
+				retros: slowing.retros,
 				hardpoints: {
 					guns: pair(0.12, 0.84, -0.08),
 					turrets: [[0, 0.66, 0.14], ...pair(0.24, -0.8, 0.212)]
@@ -647,6 +659,10 @@ export const HEAVY_FREIGHTER: ShipDesign = {
 				[0.16, -0.95, 0.02, 0.07],
 				[0.32, -0.95, 0.02, 0.05]
 			]);
+			const slowing = retroDrive([
+				[0.1, 0.975, -0.03, 0.014],
+				[0.235, 0.77, -0.03, 0.013, true]
+			]);
 			return {
 				parts: [
 					spine,
@@ -655,7 +671,8 @@ export const HEAVY_FREIGHTER: ShipDesign = {
 					bow,
 					band(bow, [0.06, 0.16], 'accent', 0.012),
 					band(bow, [0.88, 1.01], 'plating', 0.01),
-					...windows(5, 0, [0.8, 0.9], 0.115, 0.022),
+					...deckWindows(bow, 9, 0.02, 0.03),
+					...deckWindows(bow, 9, 0.012, -0.012),
 					...clutter(8, 8, [0.05, 0.17], [0.76, 0.88], 0.11, 0.028),
 					...stacks(rows, layers),
 					// Frames that hold the stacks in place.
@@ -670,10 +687,12 @@ export const HEAVY_FREIGHTER: ShipDesign = {
 					...vents(4, [0.27, 0.1], [-0.94, -0.84], 0.185),
 					...windows(6, 0.39, [-0.92, -0.68], 0.05, 0.014),
 					...main.nozzles,
+					...slowing.nozzles,
 					...sideLights(0.42, -0.72, 0.02, 0.5),
 					...sideLights(0.25, 0.8, 0, 0.5)
 				],
 				engines: main.engines,
+				retros: slowing.retros,
 				hardpoints: {
 					guns: pair(0.1, 0.9, 0.075),
 					turrets: [[0, 0.8, 0.12], ...pair(0.3, -0.78, 0.19)]

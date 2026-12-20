@@ -6,14 +6,26 @@ export function placePlanet(id: string, entry: unknown): Planet {
 		look,
 		orbit = null,
 		...props
-	} = entry as Omit<ObjectProps, 'outfitter'> & { look: PlanetLook; orbit?: ObjectOrbit };
-	// Looks saved before there were shells don't mention one.
+	} = entry as Omit<ObjectProps, 'outfitter'> & {
+		look: Omit<PlanetLook, 'cities'> & Partial<PlanetLook>;
+		orbit?: ObjectOrbit;
+	};
+	// Looks saved before there were shells or cities don't mention any.
 	const atmosphere = look.atmosphere && {
 		...look.atmosphere,
 		shell: look.atmosphere.shell ?? null
 	};
 	// Nor do planets saved before there were outfitters mention one.
-	return { id, kind: 'planet', outfitter: false, ...props, orbit, ...look, atmosphere };
+	return {
+		id,
+		kind: 'planet',
+		outfitter: false,
+		...props,
+		orbit,
+		...look,
+		atmosphere,
+		cities: look.cities ?? null
+	};
 }
 
 /** Ready-made looks for planets to start from. Each planet keeps its own copy with its other data. */
@@ -42,7 +54,8 @@ export const PLANET_LOOKS = {
 			clouds: { seed: 4, cover: 0.48, color: [0.9, 0.92, 0.95], drift: 0.007 },
 			shell: null
 		},
-		rings: null
+		rings: null,
+		cities: null
 	},
 	gasGiant: {
 		surface: {
@@ -61,7 +74,8 @@ export const PLANET_LOOKS = {
 			}
 		},
 		atmosphere: { color: [0.75, 0.5, 0.3], thickness: 0.05, haze: 0.45, clouds: null, shell: null },
-		rings: null
+		rings: null,
+		cities: null
 	},
 	ringedGiant: {
 		surface: {
@@ -97,7 +111,8 @@ export const PLANET_LOOKS = {
 			tilt: 0,
 			angle: 0,
 			colors: { primary: [0.62, 0.52, 0.38], secondary: [0.3, 0.23, 0.16] }
-		}
+		},
+		cities: null
 	},
 	star: {
 		surface: {
@@ -120,7 +135,8 @@ export const PLANET_LOOKS = {
 			}
 		},
 		atmosphere: null,
-		rings: null
+		rings: null,
+		cities: null
 	},
 	waterWorld: {
 		surface: {
@@ -146,7 +162,8 @@ export const PLANET_LOOKS = {
 			clouds: { seed: 17, cover: 0.42, color: [0.92, 0.95, 0.97], drift: 0.01 },
 			shell: null
 		},
-		rings: null
+		rings: null,
+		cities: null
 	},
 	desert: {
 		surface: {
@@ -169,7 +186,8 @@ export const PLANET_LOOKS = {
 			clouds: { seed: 9, cover: 0.12, color: [0.75, 0.52, 0.3], drift: 0.012 },
 			shell: null
 		},
-		rings: null
+		rings: null,
+		cities: null
 	},
 	crateredRock: {
 		surface: {
@@ -187,7 +205,8 @@ export const PLANET_LOOKS = {
 			}
 		},
 		atmosphere: null,
-		rings: null
+		rings: null,
+		cities: null
 	},
 	lava: {
 		surface: {
@@ -209,7 +228,8 @@ export const PLANET_LOOKS = {
 			clouds: { seed: 23, cover: 0.16, color: [0.13, 0.11, 0.1], drift: 0.009 },
 			shell: null
 		},
-		rings: null
+		rings: null,
+		cities: null
 	},
 	ice: {
 		surface: {
@@ -224,6 +244,7 @@ export const PLANET_LOOKS = {
 			}
 		},
 		atmosphere: { color: [0.45, 0.75, 1], thickness: 0.05, haze: 0.4, clouds: null, shell: null },
-		rings: null
+		rings: null,
+		cities: null
 	}
 } satisfies Record<string, PlanetLook>;

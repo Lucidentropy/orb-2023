@@ -148,9 +148,4 @@ export class Ribbons {
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, this.used / FLOATS);
 		this.used = 0;
 	}
-
-	/** Forgets what was added, when there's nothing to draw it with. */
-	discard(): void {
-		this.used = 0;
-	}
 }

@@ -8,7 +8,10 @@
 	let { onclose }: Props = $props();
 
 	const CONTROLS = [
-		['Arrows or WASD', 'Fly. Down or S turns you against your momentum, ready to slow down.'],
+		[
+			'Arrows or WASD',
+			'Fly. Down or S turns you against your momentum, ready to slow down. With retro thrusters it brakes instead.'
+		],
 		['Click', 'Fly to a spot in space. Flying by hand takes over again.'],
 		['Double-click', 'On a planet or station, fly there.'],
 		['Right-click', 'See what you can do with what is under the pointer.'],
@@ -16,8 +19,12 @@
 		['Mouse wheel', 'Zoom in on your ship, or out to see more around it.'],
 		['Z', 'Light the afterburner, if you have one fitted.'],
 		['Tab or click', 'Target a ship, planet or station. Tab starts with the closest ship.'],
-		['L', "Target the closest place to land. Once you're there and flying slowly, land on it."],
-		['M', 'Open the map and pick a system to jump to.'],
+		['Y', 'Hail the ship you have targeted.'],
+		[
+			'L',
+			"Target the closest place to land. Once you're there and flying slowly, land on it. Gateways and wormholes take you somewhere far away."
+		],
+		['M', 'Open the map and pick the systems to jump to, one after another.'],
 		[
 			'J',
 			"Jump there, once you're well away from the middle of the system. Heavier ships have to go further out."
@@ -31,10 +38,10 @@
 <GameWindow title="How to fly">
 	<p class="m-0 text-orb-muted">
 		Fly around and jump between systems. Other players in the same system show up as ships with
-		their names, along with traders going about their business, a patrol or convoy now and then, and
-		the odd familiar face. Asteroids bounce off you, or break if you hit them hard enough. Either
-		way it costs you some shield, then hull. Dock somewhere to get patched up, and look for an
-		outfitter to change what your ship carries.
+		their names over them, along with traders going about their business, a patrol or convoy now and
+		then, and the odd familiar face. Asteroids bounce off you, or break if you hit them hard enough.
+		Either way it costs you some shield, then hull. Dock somewhere to get patched up, and look for
+		an outfitter to change what your ship carries.
 	</p>
 	<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
 		{#each CONTROLS as [keys, action] (keys)}

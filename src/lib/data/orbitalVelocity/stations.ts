@@ -169,12 +169,23 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		axis: [0.3, 0.55, 0.78],
 		spin: 0,
 		model: STATION_MODELS.drydock
+	},
+	gate: {
+		description: 'Holds one end of a wormhole open. The other end is a very long way from here.',
+		landable: false,
+		shipyard: false,
+		outfitter: false,
+		radius: 190,
+		axis: [0.16, 0.3, 0.94],
+		spin: 0,
+		model: STATION_MODELS.gate
 	}
 };
 
 /** A station's own settings. Those left out come from its class. */
 export type StationPlace = Pick<ObjectProps, 'name' | 'x' | 'y'> &
-	Partial<ObjectProps> & { orbit?: ObjectOrbit; look?: SavedStationLook };
+	Partial<ObjectProps> &
+	Pick<Station, 'gateway'> & { orbit?: ObjectOrbit; look?: SavedStationLook };
 
 /** Only what differs from the station's class. */
 export type SavedStationLook = Partial<Omit<StationLook, 'colors' | 'counts'>> & {

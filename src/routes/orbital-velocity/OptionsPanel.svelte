@@ -4,7 +4,7 @@
 		FRAME_LIMITS,
 		LEVELS,
 		PRESETS,
-		SMOOTHING,
+		SHIP_DETAIL,
 		type LevelKey
 	} from '$lib/data/orbitalVelocity/options';
 	import type { GameOptions } from '$lib/types/orbitalVelocity';
@@ -39,7 +39,7 @@
 {/snippet}
 
 {#snippet choice(
-	key: 'smoothing' | 'frameLimit',
+	key: 'shipDetail' | 'frameLimit',
 	label: string,
 	choices: { value: number; label: string }[]
 )}
@@ -58,7 +58,14 @@
 {/snippet}
 
 {#snippet flag(
-	key: 'pixelated' | 'twinkle' | 'asteroids' | 'metrics' | 'autoLoad' | 'reducedMotion',
+	key:
+		| 'pixelated'
+		| 'smoothing'
+		| 'twinkle'
+		| 'asteroids'
+		| 'metrics'
+		| 'autoLoad'
+		| 'reducedMotion',
 	label: string
 )}
 	<label class="check">
@@ -86,8 +93,9 @@
 	{@render flag('pixelated', 'Half resolution with big pixels, which runs faster')}
 	{#if !current.pixelated}
 		{@render level('resolution')}
-		{@render choice('smoothing', 'Edge smoothing', SMOOTHING)}
 	{/if}
+	{@render flag('smoothing', 'Smooth edges')}
+	{@render choice('shipDetail', 'Ship detail', SHIP_DETAIL)}
 	{@render choice('frameLimit', 'Frame rate limit', FRAME_LIMITS)}
 	{@render level('stars')}
 	{@render level('nebula')}

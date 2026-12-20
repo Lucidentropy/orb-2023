@@ -22,6 +22,6 @@ export function readSystemLight(value: unknown): SystemLight | null {
 }
 
 /** The light in a system's file, which only has one after it was edited. */
-export function savedLight(file: object): SystemLight {
-	return ('light' in file && readSystemLight(file.light)) || DEFAULT_LIGHT;
+export function savedLight(file: object, start: Partial<SystemLight> = {}): SystemLight {
+	return ('light' in file && readSystemLight(file.light)) || { ...DEFAULT_LIGHT, ...start };
 }

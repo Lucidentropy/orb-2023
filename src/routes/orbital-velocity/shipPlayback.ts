@@ -79,6 +79,7 @@ function sampleAt(list: Sample[], t: number): ShipState | null {
 			angle: a.angle + shortestTurn(a.angle, b.angle) * s,
 			thrust: s < 0.5 ? a.thrust : b.thrust,
 			boost: s < 0.5 ? a.boost : b.boost,
+			retro: s < 0.5 ? a.retro : b.retro,
 			landed: s < 0.5 ? a.landed : b.landed,
 			jumping: b.jumping
 		};

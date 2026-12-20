@@ -25,6 +25,16 @@ export function approach(object: SystemObject, ship: ShipState): Approach {
 	return Math.hypot(ship.vx - vx, ship.vy - vy) > LANDING_SPEED ? 'fast' : 'ready';
 }
 
+/** Slows a ship down, until it stops. Returns whether it was moving. */
+export function brake(ship: ShipState, deceleration: number, dt: number): boolean {
+	const speed = Math.hypot(ship.vx, ship.vy);
+	if (!speed) return false;
+	const kept = Math.max(0, 1 - (deceleration * dt) / speed);
+	ship.vx *= kept;
+	ship.vy *= kept;
+	return true;
+}
+
 /** Moves a ship by its speed, and by its engines while they're on. `maxSpeed` only holds back its engines. */
 export function fly(ship: ShipState, acceleration: number, maxSpeed: number, dt: number): void {
 	if (ship.thrust) {

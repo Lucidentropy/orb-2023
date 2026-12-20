@@ -1,0 +1,525 @@
+{
+	"sol-sun": {
+		"name": "Sun",
+		"description": "The original. Don’t look straight at it.",
+		"landable": false,
+		"shipyard": false,
+		"outfitter": false,
+		"x": 0,
+		"y": 0,
+		"radius": 400,
+		"spin": 0.02,
+		"axis": [0.12, 0.96, 0.25],
+		"look": {
+			"surface": {
+				"type": "star",
+				"seed": 3,
+				"scale": 1.1,
+				"corona": 0.5,
+				"light": 1.2,
+				"lightReach": 4,
+				"flares": 10,
+				"flarePlumes": 3,
+				"flareHeight": 0.6,
+				"flareWidth": 0.1,
+				"flareTime": 9,
+				"colors": {
+					"hot": [1, 0.95, 0.72],
+					"primary": [1, 0.56, 0.1],
+					"secondary": [0.6, 0.12, 0.01],
+					"light": [1, 0.93, 0.82]
+				}
+			},
+			"atmosphere": null,
+			"rings": null,
+			"cities": null
+		}
+	},
+	"sol-mercury": {
+		"name": "Mercury",
+		"description": "Small, hot, and covered in holes.",
+		"landable": true,
+		"shipyard": false,
+		"outfitter": false,
+		"x": 690,
+		"y": 0,
+		"radius": 30,
+		"spin": 0.01,
+		"axis": [0.02, 0.97, 0.25],
+		"orbit": {
+			"parent": "sol-sun",
+			"distance": 690,
+			"speed": 0.0109,
+			"start": 0.8,
+			"tilt": 0,
+			"angle": 0
+		},
+		"look": {
+			"surface": {
+				"type": "cratered",
+				"seed": 7,
+				"scale": 1.4,
+				"craters": 1100,
+				"largest": 0.34,
+				"fresh": 4,
+				"roughness": 1,
+				"colors": {
+					"primary": [0.25, 0.22, 0.19],
+					"secondary": [0.13, 0.115, 0.1],
+					"dust": [0.55, 0.54, 0.51]
+				}
+			},
+			"atmosphere": null,
+			"rings": null,
+			"cities": null
+		}
+	},
+	"sol-venus": {
+		"name": "Venus",
+		"description": "Clouds all the way around, and an oven underneath.",
+		"landable": false,
+		"shipyard": false,
+		"outfitter": false,
+		"x": 980,
+		"y": 0,
+		"radius": 58,
+		"spin": -0.008,
+		"axis": [0.05, 0.96, 0.25],
+		"orbit": {
+			"parent": "sol-sun",
+			"distance": 980,
+			"speed": 0.00644,
+			"start": 3.9,
+			"tilt": 0,
+			"angle": 0
+		},
+		"look": {
+			"surface": {
+				"type": "dunes",
+				"seed": 22,
+				"scale": 1.5,
+				"dunes": 26,
+				"rock": 0.8,
+				"colors": {
+					"primary": [0.6, 0.33, 0.12],
+					"secondary": [0.4, 0.16, 0.055],
+					"crest": [0.8, 0.56, 0.28],
+					"rock": [0.2, 0.085, 0.045]
+				}
+			},
+			"atmosphere": {
+				"color": [0.9, 0.68, 0.32],
+				"thickness": 0.09,
+				"haze": 0.85,
+				"clouds": {
+					"color": [0.82, 0.66, 0.4],
+					"seed": 12,
+					"cover": 0.97,
+					"drift": 0.02
+				},
+				"shell": null
+			},
+			"rings": null,
+			"cities": null
+		}
+	},
+	"sol-earth": {
+		"name": "Earth",
+		"description": "Where everybody’s from. The traffic is as bad as you remember.",
+		"landable": true,
+		"shipyard": true,
+		"outfitter": true,
+		"x": 1380,
+		"y": 0,
+		"radius": 64,
+		"spin": 0.03,
+		"axis": [0.39, 0.88, 0.28],
+		"orbit": {
+			"parent": "sol-sun",
+			"distance": 1380,
+			"speed": 0.00385,
+			"start": 5.6,
+			"tilt": 0,
+			"angle": 0
+		},
+		"look": {
+			"surface": {
+				"type": "terran",
+				"seed": 12,
+				"scale": 1.5,
+				"water": 0.6,
+				"iceCaps": 0.5,
+				"colors": {
+					"deep": [0.005, 0.024, 0.08],
+					"shallow": [0.014, 0.1, 0.16],
+					"sand": [0.42, 0.33, 0.19],
+					"lush": [0.04, 0.1, 0.028],
+					"dry": [0.27, 0.185, 0.095],
+					"rock": [0.16, 0.13, 0.11],
+					"ice": [0.75, 0.82, 0.88]
+				}
+			},
+			"atmosphere": {
+				"color": [0.16, 0.42, 1],
+				"thickness": 0.1,
+				"haze": 0.8,
+				"clouds": {
+					"seed": 4,
+					"cover": 0.48,
+					"color": [0.9, 0.92, 0.95],
+					"drift": 0.007
+				},
+				"shell": null
+			},
+			"rings": null,
+			"cities": {
+				"color": [1, 0.62, 0.25],
+				"seed": 9,
+				"cover": 0.6,
+				"scale": 1.1,
+				"buildings": 0.4,
+				"lights": 1.4
+			}
+		}
+	},
+	"sol-moon": {
+		"name": "Moon",
+		"description": "Still has the footprints.",
+		"landable": true,
+		"shipyard": false,
+		"outfitter": false,
+		"x": 0,
+		"y": 0,
+		"radius": 18,
+		"spin": 0.01,
+		"axis": [0.05, 0.97, 0.25],
+		"orbit": {
+			"parent": "sol-earth",
+			"distance": 165,
+			"speed": 0.03,
+			"start": 1.2,
+			"tilt": 0.5,
+			"angle": 0.1
+		},
+		"look": {
+			"surface": {
+				"type": "cratered",
+				"seed": 4,
+				"scale": 1.4,
+				"craters": 1100,
+				"largest": 0.34,
+				"fresh": 4,
+				"roughness": 1,
+				"colors": {
+					"primary": [0.27, 0.26, 0.245],
+					"secondary": [0.105, 0.105, 0.11],
+					"dust": [0.55, 0.54, 0.51]
+				}
+			},
+			"atmosphere": null,
+			"rings": null,
+			"cities": {
+				"color": [1, 0.8, 0.5],
+				"seed": 5,
+				"cover": 0.15,
+				"scale": 0.8,
+				"buildings": 0.4,
+				"lights": 1
+			}
+		}
+	},
+	"sol-mars": {
+		"name": "Mars",
+		"description": "Red, dusty, and finally has decent coffee.",
+		"landable": true,
+		"shipyard": false,
+		"outfitter": true,
+		"x": 1740,
+		"y": 0,
+		"radius": 44,
+		"spin": 0.03,
+		"axis": [0.4, 0.87, 0.28],
+		"orbit": {
+			"parent": "sol-sun",
+			"distance": 1740,
+			"speed": 0.00272,
+			"start": 2.3,
+			"tilt": 0,
+			"angle": 0
+		},
+		"look": {
+			"surface": {
+				"type": "dunes",
+				"seed": 41,
+				"scale": 1.5,
+				"dunes": 44,
+				"rock": 0.9,
+				"colors": {
+					"primary": [0.48, 0.17, 0.065],
+					"secondary": [0.27, 0.075, 0.035],
+					"crest": [0.62, 0.3, 0.15],
+					"rock": [0.15, 0.06, 0.045]
+				}
+			},
+			"atmosphere": {
+				"color": [0.8, 0.42, 0.25],
+				"thickness": 0.07,
+				"haze": 0.3,
+				"clouds": {
+					"seed": 9,
+					"cover": 0.05,
+					"color": [0.75, 0.52, 0.3],
+					"drift": 0.012
+				},
+				"shell": null
+			},
+			"rings": null,
+			"cities": {
+				"color": [1, 0.7, 0.4],
+				"seed": 2,
+				"cover": 0.2,
+				"scale": 1.2,
+				"buildings": 0.5,
+				"lights": 1.1
+			}
+		}
+	},
+	"sol-jupiter": {
+		"name": "Jupiter",
+		"description": "The big one, with a storm older than most countries.",
+		"landable": false,
+		"shipyard": false,
+		"outfitter": false,
+		"x": 2830,
+		"y": 0,
+		"radius": 185,
+		"spin": 0.06,
+		"axis": [0.05, 0.96, 0.22],
+		"orbit": {
+			"parent": "sol-sun",
+			"distance": 2830,
+			"speed": 0.00131,
+			"start": 0.4,
+			"tilt": 0,
+			"angle": 0
+		},
+		"look": {
+			"surface": {
+				"type": "gas",
+				"seed": 5,
+				"scale": 1,
+				"bands": 8,
+				"turbulence": 0.8,
+				"storms": 6,
+				"flow": 0.35,
+				"colors": {
+					"primary": [0.62, 0.47, 0.32],
+					"secondary": [0.33, 0.16, 0.085],
+					"accent": [0.82, 0.75, 0.62],
+					"storm": [0.45, 0.13, 0.05]
+				}
+			},
+			"atmosphere": {
+				"color": [0.75, 0.55, 0.38],
+				"thickness": 0.05,
+				"haze": 0.45,
+				"clouds": null,
+				"shell": null
+			},
+			"rings": null,
+			"cities": null
+		}
+	},
+	"sol-saturn": {
+		"name": "Saturn",
+		"description": "Everyone’s favorite, and it knows.",
+		"landable": false,
+		"shipyard": false,
+		"outfitter": false,
+		"x": 3420,
+		"y": 0,
+		"radius": 135,
+		"spin": 0.055,
+		"axis": [0.42, 0.8, 0.42],
+		"orbit": {
+			"parent": "sol-sun",
+			"distance": 3420,
+			"speed": 0.00099,
+			"start": 4.4,
+			"tilt": 0,
+			"angle": 0
+		},
+		"look": {
+			"surface": {
+				"type": "gas",
+				"seed": 21,
+				"scale": 0.8,
+				"bands": 9,
+				"turbulence": 0.35,
+				"storms": 0,
+				"flow": 0.25,
+				"colors": {
+					"primary": [0.6, 0.46, 0.25],
+					"secondary": [0.42, 0.28, 0.13],
+					"accent": [0.74, 0.63, 0.42],
+					"storm": [0.7, 0.6, 0.4]
+				}
+			},
+			"atmosphere": {
+				"color": [0.85, 0.65, 0.35],
+				"thickness": 0.05,
+				"haze": 0.5,
+				"clouds": null,
+				"shell": null
+			},
+			"rings": {
+				"seed": 3,
+				"inner": 1.28,
+				"outer": 2.25,
+				"gap": 0.7,
+				"gapWidth": 0.04,
+				"ringlets": 6,
+				"opacity": 0.95,
+				"tilt": 0,
+				"angle": 0,
+				"colors": {
+					"primary": [0.62, 0.52, 0.38],
+					"secondary": [0.3, 0.23, 0.16]
+				}
+			},
+			"cities": null
+		}
+	},
+	"sol-uranus": {
+		"name": "Uranus",
+		"description": "Lies on its side. Go on, get the joke over with.",
+		"landable": false,
+		"shipyard": false,
+		"outfitter": false,
+		"x": 3960,
+		"y": 0,
+		"radius": 88,
+		"spin": 0.04,
+		"axis": [0.95, 0.12, 0.28],
+		"orbit": {
+			"parent": "sol-sun",
+			"distance": 3960,
+			"speed": 0.00079,
+			"start": 1.7,
+			"tilt": 0,
+			"angle": 0
+		},
+		"look": {
+			"surface": {
+				"type": "gas",
+				"seed": 13,
+				"scale": 1,
+				"bands": 4,
+				"turbulence": 0.1,
+				"storms": 0,
+				"flow": 0.35,
+				"colors": {
+					"primary": [0.35, 0.68, 0.72],
+					"secondary": [0.27, 0.58, 0.65],
+					"accent": [0.45, 0.75, 0.78],
+					"storm": [0.4, 0.7, 0.75]
+				}
+			},
+			"atmosphere": {
+				"color": [0.4, 0.8, 0.9],
+				"thickness": 0.05,
+				"haze": 0.45,
+				"clouds": null,
+				"shell": null
+			},
+			"rings": {
+				"seed": 9,
+				"inner": 1.6,
+				"outer": 1.95,
+				"gap": 0.5,
+				"gapWidth": 0.3,
+				"ringlets": 4,
+				"opacity": 0.25,
+				"tilt": 0,
+				"angle": 0,
+				"colors": {
+					"primary": [0.3, 0.32, 0.34],
+					"secondary": [0.15, 0.16, 0.18]
+				}
+			},
+			"cities": null
+		}
+	},
+	"sol-neptune": {
+		"name": "Neptune",
+		"description": "Cold, blue, and the windiest place around.",
+		"landable": false,
+		"shipyard": false,
+		"outfitter": false,
+		"x": 4400,
+		"y": 0,
+		"radius": 84,
+		"spin": 0.04,
+		"axis": [0.43, 0.85, 0.3],
+		"orbit": {
+			"parent": "sol-sun",
+			"distance": 4400,
+			"speed": 0.00068,
+			"start": 3.1,
+			"tilt": 0,
+			"angle": 0
+		},
+		"look": {
+			"surface": {
+				"type": "gas",
+				"seed": 29,
+				"scale": 1,
+				"bands": 6,
+				"turbulence": 0.5,
+				"storms": 3,
+				"flow": 0.35,
+				"colors": {
+					"primary": [0.07, 0.2, 0.62],
+					"secondary": [0.03, 0.1, 0.42],
+					"accent": [0.2, 0.4, 0.8],
+					"storm": [0.02, 0.05, 0.25]
+				}
+			},
+			"atmosphere": {
+				"color": [0.15, 0.4, 1],
+				"thickness": 0.05,
+				"haze": 0.45,
+				"clouds": null,
+				"shell": null
+			},
+			"rings": null,
+			"cities": null
+		}
+	},
+	"sol-orbital": {
+		"name": "Earth Orbital",
+		"shipyard": true,
+		"x": 0,
+		"y": 0,
+		"radius": 34,
+		"orbit": {
+			"parent": "sol-earth",
+			"distance": 118,
+			"speed": -0.02,
+			"start": 4,
+			"tilt": 0.6,
+			"angle": -0.2
+		}
+	},
+	"sol-gate": {
+		"name": "Sol Gate",
+		"x": -3390,
+		"y": -3380
+	},
+	"light": {
+		"global": false,
+		"color": [1, 1, 1],
+		"strength": 1,
+		"angle": 5.4507
+	}
+}

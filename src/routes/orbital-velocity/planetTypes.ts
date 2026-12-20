@@ -14,7 +14,7 @@ import {
 	TERRAN_COLOR,
 	TERRAN_HEIGHT
 } from './planetBakes';
-import { seededRandom, type Random } from './random';
+import { seededRandom, type Random } from '$lib/orbitalVelocity/random';
 
 export type UniformValue = number | readonly number[];
 export type Uniforms = Record<string, UniformValue>;

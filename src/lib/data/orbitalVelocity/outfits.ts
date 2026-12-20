@@ -78,8 +78,45 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		mount: null,
 		weapon: null,
 		effects: { health: 60 }
+	},
+	'mass-scanner': {
+		id: 'mass-scanner',
+		name: 'Mass scanner',
+		description: 'Shows heavy ships as larger dots on the radar, and light ones as smaller dots.',
+		mass: 1,
+		price: 9000,
+		mount: null,
+		weapon: null,
+		effects: { scanMass: true }
+	},
+	'faction-scanner': {
+		id: 'faction-scanner',
+		name: 'Faction scanner',
+		description: 'Colors ships on the radar by who they fly for. Other pilots are bright green.',
+		mass: 1,
+		price: 16000,
+		mount: null,
+		weapon: null,
+		effects: { scanFaction: true }
+	},
+	'retro-thrusters': {
+		id: 'retro-thrusters',
+		name: 'Retro thrusters',
+		description:
+			'Small engines that point every way but back. Hold S or Down to brake to a stop without turning around.',
+		mass: 8,
+		price: 70000,
+		mount: null,
+		weapon: null,
+		needs: 'canUseRetroThrusters',
+		effects: { retroThrusters: true }
 	}
 };
+
+/** Whether a ship is built in a way that takes an outfit, whatever room it has left. */
+export function canCarry(id: ShipClassId, { needs }: Outfit): boolean {
+	return !needs || SHIPS[id].flags[needs];
+}
 
 /** What an afterburner does. It burns for `seconds`, then takes `recharge` more to be ready again. */
 export const AFTERBURNER = {
@@ -179,6 +216,7 @@ export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 	const outfits: OutfitId[] = [];
 	for (const outfit of value.outfits as unknown[]) {
 		if (!isOutfit(outfit) || OUTFITS[outfit].mount || outfits.includes(outfit)) return null;
+		if (!canCarry(id, OUTFITS[outfit])) return null;
 		outfits.push(outfit);
 	}
 	const fit = { mounts, outfits };
@@ -187,13 +225,25 @@ export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 
 /** Everything a ship's outfits do, added up. */
 export function effectsOf(ship: ShipFit): Required<OutfitEffects> {
-	const all = { afterburner: false, jumpMass: 1, shield: 0, shieldRecharge: 0, health: 0 };
+	const all = {
+		afterburner: false,
+		jumpMass: 1,
+		shield: 0,
+		shieldRecharge: 0,
+		health: 0,
+		scanMass: false,
+		scanFaction: false,
+		retroThrusters: false
+	};
 	for (const { effects } of fitted(ship)) {
 		all.afterburner ||= effects.afterburner ?? false;
 		all.jumpMass *= effects.jumpMass ?? 1;
 		all.shield += effects.shield ?? 0;
 		all.shieldRecharge += effects.shieldRecharge ?? 0;
 		all.health += effects.health ?? 0;
+		all.scanMass ||= effects.scanMass ?? false;
+		all.scanFaction ||= effects.scanFaction ?? false;
+		all.retroThrusters ||= effects.retroThrusters ?? false;
 	}
 	return all;
 }

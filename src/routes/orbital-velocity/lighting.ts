@@ -1,5 +1,6 @@
 import { DEFAULT_LIGHT } from '$lib/data/orbitalVelocity/lighting';
-import type { LinearColor, Planet, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import { isSun, lightSourceOf } from '$lib/data/orbitalVelocity/phenomena';
+import type { LinearColor, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { starLightAt, type StarLight } from './starLight';
 
 /** How far sunlight leans toward the viewer, next to 1 across the system. */
@@ -37,20 +38,17 @@ interface Place {
 	radius: number;
 }
 
-const isStar = (object: SystemObject): boolean =>
-	object.kind === 'planet' && object.surface.type === 'star';
-
 function lifted(x: number, y: number, lift: number): LinearColor {
 	const length = Math.hypot(x, y, lift);
 	return [x / length, y / length, lift / length];
 }
 
 /** The star that looks the largest from a place. */
-function nearestStar(objects: SystemObject[], { x, y }: Place): Planet | null {
-	let best: Planet | null = null;
+function nearestStar(objects: SystemObject[], { x, y }: Place): SystemObject | null {
+	let best: SystemObject | null = null;
 	let size = 0;
 	for (const object of objects) {
-		if (object.kind !== 'planet' || !isStar(object)) continue;
+		if (!isSun(object)) continue;
 		const looks = object.radius / Math.max(1, Math.hypot(object.x - x, object.y - y));
 		if (looks > size) [best, size] = [object, looks];
 	}
@@ -76,12 +74,13 @@ export function sunlightAt({ light, objects }: StarSystem, place: Place): Sunlig
 	let away = Infinity;
 	if (!light.global) {
 		const star = nearestStar(objects, place);
-		if (star?.surface.type === 'star') {
+		const source = star && lightSourceOf(star);
+		if (star && source) {
 			away = Math.hypot(star.x - place.x, star.y - place.y);
 			// Right over the star, the light comes from no side in particular.
 			const reach = Math.max(away, star.radius);
 			[x, y] = [(star.x - place.x) / reach, (place.y - star.y) / reach];
-			color = star.surface.colors.light;
+			color = source.color;
 		} else color = [0, 0, 0];
 	}
 
@@ -89,7 +88,7 @@ export function sunlightAt({ light, objects }: StarSystem, place: Place): Sunlig
 	let closest = Infinity;
 	const { radius } = place;
 	for (const object of objects) {
-		if (object.kind !== 'planet' || isStar(object) || (object as Place) === place) continue;
+		if (object.kind !== 'planet' || isSun(object) || (object as Place) === place) continue;
 		const [dx, dy] = [object.x - place.x, place.y - object.y];
 		if (Math.hypot(dx, dy) > away) continue;
 		const cast: Shade = {

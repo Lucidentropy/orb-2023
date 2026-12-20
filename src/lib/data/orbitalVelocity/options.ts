@@ -5,7 +5,8 @@ export type LevelKey = 'resolution' | 'nebula' | 'stars' | 'fog' | 'sparks';
 
 const HIGH: GraphicsQuality = {
 	resolution: 100,
-	smoothing: 2,
+	smoothing: true,
+	shipDetail: 1,
 	nebula: 100,
 	stars: 100,
 	fog: 100,
@@ -20,14 +21,15 @@ export const PRESETS: { name: string; quality: GraphicsQuality }[] = [
 		quality: {
 			...HIGH,
 			resolution: 60,
-			smoothing: 1,
+			smoothing: false,
+			shipDetail: 0.35,
 			stars: 50,
 			fog: 0,
 			sparks: 25,
 			twinkle: false
 		}
 	},
-	{ name: 'Medium', quality: { ...HIGH, resolution: 80, smoothing: 1.5, sparks: 60 } },
+	{ name: 'Medium', quality: { ...HIGH, resolution: 80, shipDetail: 0.6, sparks: 60 } },
 	{ name: 'High', quality: HIGH }
 ];
 
@@ -60,10 +62,10 @@ interface Choice {
 	label: string;
 }
 
-export const SMOOTHING: Choice[] = [
-	{ value: 1, label: 'Off' },
-	{ value: 1.5, label: 'Medium' },
-	{ value: 2, label: 'High' }
+export const SHIP_DETAIL: Choice[] = [
+	{ value: 0.35, label: 'Low' },
+	{ value: 0.6, label: 'Medium' },
+	{ value: 1, label: 'High' }
 ];
 
 export const FRAME_LIMITS: Choice[] = [
@@ -82,7 +84,8 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	stars: level('stars'),
 	fog: level('fog'),
 	sparks: level('sparks'),
-	smoothing: oneOf(SMOOTHING),
+	smoothing: flag,
+	shipDetail: oneOf(SHIP_DETAIL),
 	frameLimit: oneOf(FRAME_LIMITS),
 	pixelated: flag,
 	twinkle: flag,

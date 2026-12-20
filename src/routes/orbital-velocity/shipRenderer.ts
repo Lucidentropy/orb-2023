@@ -1,5 +1,5 @@
 import { afterPaint } from '$lib/client/afterPaint';
-import { exhaustSparks, exhaustTrail } from '$lib/data/orbitalVelocity/effects';
+import { exhaustSparks, exhaustTrail, RETRO_TRAIL } from '$lib/data/orbitalVelocity/effects';
 import type {
 	Hardpoint,
 	LinearColor,
@@ -20,17 +20,29 @@ import { cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { DAMAGE_GLSL, scarOffset } from './damage';
 import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
-import { buildShipMesh, deleteModel, SHIP_FLOATS, uploadModel, type ModelMesh } from './modelMesh';
+import { graphics } from './graphics';
+import {
+	buildShipMesh,
+	deleteModel,
+	DETAIL_LEVELS,
+	SHIP_FLOATS,
+	uploadModel,
+	type ModelMesh
+} from './modelMesh';
 import { colorLeft, PLAIN_SUNLIGHT, type ShipLight } from './lighting';
+import { MOST_HITS, Shields, type ShieldHit, type ShieldShell } from './shield';
 import { SURFACE_GLSL } from './surface';
-import { SUN_GLSL, supersample, VIEW_TILT } from './view';
-import { finishGpu, watchGpu } from './gpuMeter';
+import { SUN_GLSL, VIEW_TILT } from './view';
+import { finishGpu, startGpu } from './gpuMeter';
+import type { Stage } from './stage';
 import { nextFrame } from './pause';
 
 /** The most canvas pixels across a ship is drawn with, unless that many of it are on screen. */
 const MOST_PIXELS = 2048;
 /** How much of the light around an engine has to fit in the picture, in its radii. */
 const GLOW_REACH = 4.4;
+/** The fewest pixels long a ship has to be for each of `DETAIL_LEVELS`, with the detail set to high. */
+const DETAIL_PIXELS = [240, 100, 0];
 const IDLE_GLOW = 0.16;
 /** Seconds for the engines to mostly light up or die down. */
 const THROTTLE_TIME = 0.12;
@@ -222,9 +234,12 @@ interface ExhaustStyles {
 interface BuiltShip {
 	look: ShipLook;
 	shape: ShipShape;
-	mesh: ModelMesh;
+	/** One for each of `DETAIL_LEVELS`, made when it's first needed. */
+	meshes: (ModelMesh | undefined)[];
 	/** Half the square it fits in however it turns, in model units. */
 	reach: number;
+	/** Made when something first hits it. */
+	shell: ShieldShell | null;
 }
 
 /** The colors that say whose ship it is and who it flies for. */
@@ -245,6 +260,10 @@ interface Motion {
 	/** When exhaust last came out, and the part of a spark that was left over. */
 	exhaustAt: number;
 	sparks: number;
+	/** One for each retro thruster. */
+	retros: Trail[];
+	/** What recently hit its shield. */
+	hits: ShieldHit[];
 }
 
 /** What a weapon looks like, pointing along y with its mounting at 0. The barrels slide back as it fires. */
@@ -361,21 +380,26 @@ function reachOf(mesh: Float32Array, { engines }: ShipShape): number {
 	return most + 0.04;
 }
 
-/** The part of a ship that shows on a 2D canvas, whatever scale that's drawn at. Null if none of it does. */
-function cropFor(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): Crop | null {
-	const { a: scale, e, f } = ctx.getTransform();
+/** The part of a ship that shows on the stage, whatever scale that's drawn at. Null if none of it does. */
+function cropFor(stage: Stage, x: number, y: number, size: number): Crop | null {
+	const { scale, width, height } = stage;
+	const [left, top] = stage.origin;
 	if (!scale) return null;
-	const { width, height } = ctx.canvas;
 	const across = Math.min(size * 2 * scale, Math.max(width, height));
-	const smooth = Math.min(supersample(scale), Math.max(1, MOST_PIXELS / across));
+	const smooth = Math.min(1, MOST_PIXELS / across);
 	const [w, h] = [width / scale, height / scale];
-	return cropToView(e / scale + x, f / scale + y, size, w, h, scale * smooth);
+	return cropToView(left / scale + x, top / scale + y, size, w, h, scale * smooth);
 }
 
-/** Draws ships in 3D, one at a time on a small canvas that gets copied into the game's. */
+/** How much of a ship's speed is toward its nose, -1 for flying straight backward. */
+function alongNose({ vx, vy, angle }: ShipState): number {
+	const speed = Math.hypot(vx, vy);
+	return speed ? (vx * Math.sin(angle) - vy * Math.cos(angle)) / speed : 0;
+}
+
+/** Draws ships in 3D. */
 export class ShipRenderer {
-	private canvas = document.createElement('canvas');
-	private gl: WebGL2RenderingContext | null = null;
+	private gl: WebGL2RenderingContext;
 	private hull!: WebGLProgram;
 	private glow!: WebGLProgram;
 	private uniforms: Uniforms = {};
@@ -383,6 +407,7 @@ export class ShipRenderer {
 	private built = new Map<string, BuiltShip>();
 	private looks = new Map<string, ShipLook>();
 	private empty!: WebGLVertexArrayObject;
+	private shields!: Shields;
 	private weapons!: Record<MountKind, { base: ModelMesh; barrels: ModelMesh }>;
 	private rotation = new Float32Array(9);
 	private motions = new Map<string, Motion>();
@@ -390,7 +415,12 @@ export class ShipRenderer {
 	private state: 'loading' | 'ready' | 'failed' = 'loading';
 	private disposed = false;
 
-	constructor(private ships: Record<ShipClassId, ShipClass>) {}
+	constructor(
+		private stage: Stage,
+		private ships: Record<ShipClassId, ShipClass>
+	) {
+		this.gl = stage.gl;
+	}
 
 	/** Whether it has finished setting up, or failed to. */
 	get ready(): boolean {
@@ -400,13 +430,7 @@ export class ShipRenderer {
 	async start(): Promise<void> {
 		await afterPaint();
 		if (this.disposed) return;
-		const gl = this.canvas.getContext('webgl2', { antialias: true });
-		if (!gl) {
-			this.state = 'failed';
-			return;
-		}
-		this.gl = gl;
-		watchGpu(gl, 'ships');
+		const { gl } = this;
 		try {
 			this.hull = compileProgram(gl, HULL_VERTEX, HULL_FRAGMENT);
 			this.glow = compileProgram(gl, GLOW_VERTEX, GLOW_FRAGMENT);
@@ -442,6 +466,7 @@ export class ShipRenderer {
 			this.uniforms[`glow.${name}`] = gl.getUniformLocation(this.glow, name);
 
 		this.empty = gl.createVertexArray();
+		this.shields = new Shields(gl);
 		for (const { id, look, model } of Object.values(this.ships)) {
 			this.build(id, look, model);
 			await nextFrame();
@@ -458,7 +483,6 @@ export class ShipRenderer {
 			barrels: mesh(WEAPON_PARTS[kind].barrels)
 		});
 		this.weapons = { gun: weapon('gun'), turret: weapon('turret') };
-		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 		this.state = 'ready';
 	}
 
@@ -480,15 +504,29 @@ export class ShipRenderer {
 	private build(key: string, look: ShipLook, model: ShipClass['model']): BuiltShip {
 		const old = this.built.get(key);
 		if (old?.look === look) return old;
-		const gl = this.gl!;
-		if (old) deleteModel(gl, old.mesh);
+		const { gl } = this;
+		if (old) this.discard(old);
 		const same = old && JSON.stringify(old.look.details) === JSON.stringify(look.details);
 		const shape = same ? old.shape : model.build(look.details);
 		const vertices = buildShipMesh(shape, look.colors);
 		const reach = reachOf(vertices, shape);
-		const built = { look, shape, reach, mesh: uploadModel(gl, vertices) };
+		const built = { look, shape, reach, meshes: [uploadModel(gl, vertices)], shell: null };
 		this.built.set(key, built);
 		return built;
+	}
+
+	private discard({ meshes, shell }: BuiltShip): void {
+		if (shell) this.shields.discard(shell);
+		for (const mesh of meshes) if (mesh) deleteModel(this.gl, mesh);
+	}
+
+	/** The simplest mesh that still looks right for a ship this many pixels long. */
+	private meshFor({ look, shape, meshes }: BuiltShip, pixels: number): ModelMesh {
+		const level = DETAIL_PIXELS.findIndex((least) => pixels * graphics.shipDetail >= least);
+		return (meshes[level] ??= uploadModel(
+			this.gl,
+			buildShipMesh(shape, look.colors, DETAIL_LEVELS[level])
+		));
 	}
 
 	/** Eases a ship's engines and roll. Both follow from its updates, so other players' ships get them too. */
@@ -499,7 +537,9 @@ export class ShipRenderer {
 			heading: ship.angle,
 			throttle: 0,
 			lean: 0,
+			hits: [],
 			trails: [],
+			retros: [],
 			trailsFor: null,
 			exhaustAt: now,
 			sparks: 0
@@ -508,7 +548,8 @@ export class ShipRenderer {
 		if (seconds > 0) {
 			const turning = shortestTurn(motion.heading, ship.angle) / seconds / turnRate;
 			const ease = (time: number) => 1 - Math.exp(-seconds / time);
-			motion.throttle += ((ship.thrust ? 1 : 0) - motion.throttle) * ease(THROTTLE_TIME);
+			const burning = ship.thrust || (ship.retro && alongNose(ship) < -0.3);
+			motion.throttle += ((burning ? 1 : 0) - motion.throttle) * ease(THROTTLE_TIME);
 			motion.lean += (Math.max(-1, Math.min(1, turning)) - motion.lean) * ease(LEAN_TIME);
 			motion.at = now;
 			motion.heading = ship.angle;
@@ -524,7 +565,7 @@ export class ShipRenderer {
 			if (ids.has(id)) continue;
 			this.looks.delete(id);
 			const built = this.built.get(id);
-			if (built) deleteModel(this.gl!, built.mesh);
+			if (built) this.discard(built);
 			this.built.delete(id);
 		}
 	}
@@ -552,6 +593,7 @@ export class ShipRenderer {
 		const motion = this.move(id, ship, stats.turnRate);
 		if (motion.trailsFor !== shape) {
 			motion.trails = shape.engines.map(() => new Trail(styles.trail));
+			motion.retros = (shape.retros ?? []).map(() => new Trail(RETRO_TRAIL));
 			motion.trailsFor = shape;
 		}
 		this.setRotation(ship.angle, motion.lean * stats.lean);
@@ -594,6 +636,50 @@ export class ShipRenderer {
 				over: seconds
 			});
 		});
+
+		// Those that face the way the ship is going are the ones that slow it down.
+		const going = Math.atan2(ship.vx, -ship.vy) - ship.angle;
+		shape.retros?.forEach(({ at, radius, heading }, i) => {
+			const push = ship.retro ? Math.max(0, Math.cos(going - heading) - 0.15) : 0;
+			const trail = motion.retros[i];
+			const [x, y] = this.place(at);
+			const drift = (radius * scale * 16) / RETRO_TRAIL.life;
+			const [outX, outY] = this.place([Math.sin(heading) * drift, Math.cos(heading) * drift, 0]);
+			const flicker = 0.8 + Math.random() * 0.4;
+			trail.push(now, x * scale, -y * scale, outX, -outY, push * flicker);
+			if (trail.lit) effects.trail(trail, ship.x, ship.y, radius * scale * 1.6, exhaust.color);
+		});
+	}
+
+	/** Lights up a ship's shield where something hit it, (`dx`, `dy`) pixels from its middle. `strength` is 0 to 1. */
+	hitShield(id: string, ship: ShipState, dx: number, dy: number, strength: number): void {
+		const motion = this.motions.get(id);
+		if (!motion) return;
+		const half = this.ships[ship.shipClass].stats.length / 2;
+		const [c, s] = [Math.cos(ship.angle), Math.sin(ship.angle)];
+		const [x, y] = [(dx * c + dy * s) / half, (dx * s - dy * c) / half];
+		motion.hits.push({ x, y, strength, at: performance.now() });
+		if (motion.hits.length > MOST_HITS) motion.hits.shift();
+	}
+
+	/** Whether a place, from the middle of a ship in pixels, is about where its shield would be. */
+	covers(ship: ShipState, dx: number, dy: number): boolean {
+		const { stats, model, look } = this.ships[ship.shipClass];
+		const half = stats.length / 2;
+		const [c, s] = [Math.cos(ship.angle), Math.sin(ship.angle)];
+		const [x, y] = [(dx * c + dy * s) / half, (dx * s - dy * c) / half];
+		if (Math.abs(y) > 1.05) return false;
+		const { shell } = this.withShell(this.build(ship.shipClass, look, model));
+		const [tail, nose] = shell.ends;
+		const at = Math.round(((y - tail) / (nose - tail)) * (shell.widths.length - 1));
+		return Math.abs(x) <= (shell.widths[at] ?? 0);
+	}
+
+	private withShell(built: BuiltShip): BuiltShip & { shell: ShieldShell } {
+		built.shell ??= this.shields.build(
+			buildShipMesh(built.shape, built.look.colors, DETAIL_LEVELS[2])
+		);
+		return built as BuiltShip & { shell: ShieldShell };
 	}
 
 	/** Where a place on a ship's model is on screen, in pixels from the middle of the ship. */
@@ -620,9 +706,8 @@ export class ShipRenderer {
 		return this.spot(id, ship, onWeapon(at, modelAim(ship.angle, aim), end, scale));
 	}
 
-	/** Draws a ship centred on (`x`, `y`). Returns false if it can't draw in 3D. */
+	/** Draws a ship centred on (`x`, `y`). */
 	draw(
-		ctx: CanvasRenderingContext2D,
 		id: string,
 		ship: ShipState,
 		x: number,
@@ -630,23 +715,24 @@ export class ShipRenderer {
 		{ accent, faction }: ShipPaint,
 		light: ShipLight = { sun: PLAIN_SUNLIGHT, star: null },
 		weapons: ShownWeapon[] = []
-	): boolean {
-		const { gl, canvas } = this;
-		if (this.state === 'failed' || gl?.isContextLost()) return false;
-		if (!gl || this.state === 'loading') return true;
+	): void {
+		const { gl, stage } = this;
+		if (this.state !== 'ready') return;
 		const shipClass = this.ships[ship.shipClass];
 		const { stats, exhaust } = shipClass;
-		const { look, mesh, shape, reach } = this.builtFor(id, shipClass);
+		const built = this.builtFor(id, shipClass);
+		const { look, shape } = built;
 		const motion = this.move(id, ship, stats.turnRate);
+		const shell = motion.hits.length ? this.withShell(built).shell : null;
+		const reach = Math.max(built.reach, shell?.reach ?? 0);
 		const size = (stats.length / 2) * reach;
-		const crop = cropFor(ctx, x, y, size);
-		if (!crop) return true;
-		gl.depthMask(true);
-		startCrop(gl, crop, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		const crop = cropFor(stage, x, y, size);
+		if (!crop) return;
+		const mesh = this.meshFor(built, stats.length * stage.scale);
+		startGpu(gl, 'ships');
+		startCrop(stage, crop, true);
 		this.setRotation(ship.angle, motion.lean * stats.lean);
 
-		gl.enable(gl.DEPTH_TEST);
-		gl.disable(gl.BLEND);
 		gl.useProgram(this.hull);
 		gl.uniformMatrix3fv(this.uniforms['hull.uRotation'], false, this.rotation);
 		gl.uniform1f(this.uniforms['hull.uReach'], reach);
@@ -688,9 +774,9 @@ export class ShipRenderer {
 		}
 
 		this.drawGlow(shape, reach, exhaust, motion.throttle);
+		if (shell) motion.hits = this.shields.draw(shell, motion.hits, this.rotation, reach);
+		drawCrop(stage, crop, x, y, size);
 		finishGpu(gl);
-		drawCrop(ctx, canvas, crop, x, y, size);
-		return true;
 	}
 
 	/** Column-major: the roll (right side down when positive), the heading, then the camera's lean. */
@@ -728,7 +814,7 @@ export class ShipRenderer {
 		exhaust: ShipExhaust,
 		throttle: number
 	): void {
-		const gl = this.gl!;
+		const { gl } = this;
 		const at = (name: string) => this.uniforms[`glow.${name}`];
 		gl.useProgram(this.glow);
 		gl.bindVertexArray(this.empty);
@@ -748,6 +834,5 @@ export class ShipRenderer {
 
 	dispose(): void {
 		this.disposed = true;
-		void afterPaint().then(() => this.gl?.getExtension('WEBGL_lose_context')?.loseContext());
 	}
 }

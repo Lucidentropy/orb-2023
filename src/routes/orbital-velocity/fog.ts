@@ -1,7 +1,8 @@
 import type { LinearColor, SystemSky } from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
 import { graphics } from './graphics';
-import { seededRandom } from './random';
+import { seededRandom } from '$lib/orbitalVelocity/random';
+import type { Stage } from './stage';
 
 const NOISE_SIZE = 256;
 /** Pixels until the fog repeats, and how much it moves with the ship next to the system itself. */
@@ -92,12 +93,13 @@ export class Fog {
 	private texture: WebGLTexture;
 
 	private constructor(
-		private gl: WebGL2RenderingContext,
+		private stage: Stage,
 		private program: WebGLProgram,
 		private strength: number,
 		seed: number,
-		colors: { cloud: LinearColor; accent: LinearColor }
+		private colors: { cloud: LinearColor; accent: LinearColor }
 	) {
+		const { gl } = stage;
 		this.uniforms = Object.fromEntries(
 			UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)])
 		);
@@ -116,30 +118,34 @@ export class Fog {
 			makeNoise(seed)
 		);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-		gl.useProgram(program);
-		gl.uniform3fv(this.uniforms.uCloud, glowOf(colors.cloud));
-		gl.uniform3fv(this.uniforms.uAccent, glowOf(colors.accent));
 	}
 
 	/** Null for a sky without any. */
-	static async create(gl: WebGL2RenderingContext, sky: SystemSky): Promise<Fog | null> {
+	static async create(stage: Stage, sky: SystemSky): Promise<Fog | null> {
 		if (!sky.nebula || !sky.fog) return null;
-		const program = await compileInBackground(gl, VERTEX, FRAGMENT);
-		return new Fog(gl, program, sky.fog * THICKEST, sky.seed + 2, sky.nebula);
+		const program = await compileInBackground(stage.gl, VERTEX, FRAGMENT);
+		return new Fog(stage, program, sky.fog * THICKEST, sky.seed + 2, sky.nebula);
 	}
 
-	/** Draws over what's on the canvas, for a view `w` by `h` CSS pixels around (`x`, `y`). Time is in seconds. */
+	/** Draws over what's on the stage, for a view `w` by `h` CSS pixels around (`x`, `y`). Time is in seconds. */
 	draw(x: number, y: number, w: number, h: number, time: number, fade: number): void {
 		if (!graphics.fog) return;
-		const { gl, uniforms } = this;
+		const { uniforms, colors } = this;
+		const { gl, width } = this.stage;
 		gl.useProgram(this.program);
+		gl.uniform3fv(uniforms.uCloud, glowOf(colors.cloud));
+		gl.uniform3fv(uniforms.uAccent, glowOf(colors.accent));
 		gl.bindVertexArray(null);
 		gl.bindTexture(gl.TEXTURE_2D, this.texture);
 		gl.uniform2f(uniforms.uView, w, h);
-		gl.uniform1f(uniforms.uPixel, w / gl.drawingBufferWidth);
+		gl.uniform1f(uniforms.uPixel, w / width);
 		gl.uniform2f(uniforms.uPlace, (x * DEPTH - w / 2) / SPREAD, (y * DEPTH - h / 2) / SPREAD);
 		gl.uniform2f(uniforms.uDrift, (time / 420) % 1, (time / 660) % 1);
 		gl.uniform1f(uniforms.uStrength, (this.strength * fade * graphics.fog) / 100);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
+	}
+
+	dispose(): void {
+		this.stage.gl.deleteTexture(this.texture);
 	}
 }

@@ -253,6 +253,7 @@ export class Traffic {
 			angle: 0,
 			thrust: false,
 			boost: false,
+			retro: false,
 			landed: null,
 			jumping: true
 		};

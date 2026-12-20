@@ -1,5 +1,6 @@
 <script module lang="ts">
 	import { planetLook } from '$lib/data/orbitalVelocity/lookTuning';
+	import { phenomenonLook } from '$lib/data/orbitalVelocity/phenomena';
 	import { objectProps } from '$lib/data/orbitalVelocity/objectTuning';
 	import { setOrbit } from '$lib/data/orbitalVelocity/orbits';
 	import { stationLook } from '$lib/data/orbitalVelocity/stationTuning';
@@ -7,6 +8,7 @@
 	import type {
 		ObjectOrbit,
 		ObjectProps,
+		PhenomenonLook,
 		PlanetLook,
 		StarSystem,
 		StationLook,
@@ -15,13 +17,18 @@
 
 	interface Edited {
 		props: ObjectProps;
-		look: PlanetLook | StationLook;
+		look: PlanetLook | StationLook | PhenomenonLook;
 		orbit: ObjectOrbit | null;
+	}
+
+	function lookOf(object: SystemObject): Edited['look'] {
+		if (object.kind === 'planet') return planetLook(object);
+		return object.kind === 'station' ? stationLook(object) : phenomenonLook(object);
 	}
 
 	const edited = (object: SystemObject): Edited => ({
 		props: objectProps(object),
-		look: object.kind === 'planet' ? planetLook(object) : stationLook(object),
+		look: lookOf(object),
 		orbit: object.orbit && { ...object.orbit }
 	});
 
@@ -37,7 +44,9 @@
 	import { AXIS_CONTROL, OBJECT_FIELDS } from '$lib/data/orbitalVelocity/objectTuning';
 	import LookEditor from './LookEditor.svelte';
 	import OrbitEditor from './OrbitEditor.svelte';
-	import { randomLook, randomProps, randomStationLook } from './randomize';
+	import PhenomenonEditor from './PhenomenonEditor.svelte';
+	import { randomLook } from '$lib/orbitalVelocity/randomLook';
+	import { randomProps, randomStationLook } from './randomize';
 	import { saveTuning } from './saveTuning';
 	import StationLookEditor from './StationLookEditor.svelte';
 	import TunePanel from './TunePanel.svelte';
@@ -116,7 +125,8 @@
 
 	function randomize() {
 		if (part === 'props') apply(randomProps(object));
-		else apply(object.kind === 'planet' ? randomLook(object) : randomStationLook(object));
+		else if (object.kind === 'planet') apply(randomLook(object));
+		else if (object.kind === 'station') apply(randomStationLook(object));
 	}
 
 	async function save() {
@@ -144,7 +154,9 @@
 			: ''}
 	onsave={save}
 	{resettable}
-	onrandomize={tab === 'orbit' ? undefined : randomize}
+	onrandomize={tab === 'orbit' || (tab === 'look' && object.kind === 'phenomenon')
+		? undefined
+		: randomize}
 	onreset={reset}
 >
 	<TuneTabs
@@ -159,6 +171,8 @@
 		<LookEditor {look} saved={savedLook} onchange={apply} {onrelease} />
 	{:else if tab === 'look' && 'powered' in look && object.kind === 'station'}
 		<StationLookEditor stationClass={object.stationClass} {look} onchange={apply} {onrelease} />
+	{:else if tab === 'look' && 'phenomenon' in look}
+		<PhenomenonEditor {look} onchange={apply} {onrelease} />
 	{:else if tab === 'orbit'}
 		<OrbitEditor
 			{object}

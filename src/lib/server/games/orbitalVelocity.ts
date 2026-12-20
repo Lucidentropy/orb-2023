@@ -1,4 +1,5 @@
 import { dev } from '$app/environment';
+import { approach } from '$lib/orbitalVelocity/flight';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { AFTERBURNER, effectsOf, jumpDistanceOf, readFit } from '$lib/data/orbitalVelocity/outfits';
 import { NEW_PILOT, newShip, readPilotSave, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
@@ -9,6 +10,7 @@ import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { getGameSave, writeGameSave } from '$lib/server/games/saves';
 import type { GameDefinition, GamePlayer } from '$lib/types/games';
 import type {
+	Gateway,
 	OrbitalVelocityServerMessage,
 	PilotSave,
 	SavedShip,
@@ -50,6 +52,12 @@ function finite(value: unknown): number | null {
 	return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/** The gateways that a ship is close enough to fly into. */
+const gatesBy = (system: StarSystem, ship: ShipState): Gateway[] =>
+	system.objects.flatMap((object) =>
+		object.gateway && approach(object, ship) !== 'far' ? [object.gateway] : []
+	);
+
 /** Reads a ship update, clamped to the system and its ship's top speed so a bad client can't teleport or outrun everyone. */
 function readShip(
 	data: Record<string, unknown>,
@@ -63,10 +71,13 @@ function readShip(
 
 	const distance = Math.hypot(x, y);
 	const jumping =
-		data.jumping === true && (previous?.jumping || distance >= jumpDistanceOf(own) - JUMP_SLACK);
+		data.jumping === true &&
+		(previous?.jumping ||
+			distance >= jumpDistanceOf(own) - JUMP_SLACK ||
+			(!!system && !!previous && gatesBy(system, previous).length > 0));
 	const edge = jumping ? SYSTEM_RADIUS * 2 : SYSTEM_RADIUS;
 	if (distance > edge) [x, y] = [(x / distance) * edge, (y / distance) * edge];
-	const { afterburner } = effectsOf(own);
+	const { afterburner, retroThrusters } = effectsOf(own);
 	const top = statsOf(own).maxSpeed * (afterburner ? AFTERBURNER.speed : 1);
 	const maxSpeed = jumping ? JUMP_SPEED : top;
 	const speed = Math.hypot(vx, vy);
@@ -83,6 +94,7 @@ function readShip(
 		angle,
 		thrust: data.thrust === true && !port,
 		boost: data.boost === true && afterburner && !port,
+		retro: data.retro === true && retroThrusters && !port,
 		landed: port?.id ?? null,
 		jumping
 	};
@@ -104,7 +116,8 @@ function canRefit({ ship, system }: Pilot): boolean {
 function canMove({ ship, system, from }: Pilot, to: StarSystem | null): boolean {
 	if (to === system) return true;
 	if (!ship.jumping) return false;
-	return !to || !from || to === from || from.links.includes(to.id);
+	const gates = from?.objects.some(({ gateway }) => gateway?.system === to?.id);
+	return !to || !from || to === from || gates || from.links.includes(to.id);
 }
 
 /** Everyone flies in one shared room, and sees only the ships in their own system. */

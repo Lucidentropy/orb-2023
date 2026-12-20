@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { LinearColor } from '$lib/types/orbitalVelocity';
-	import { fromHex, toHex } from './colors';
+	import { fromHex, toHex } from '$lib/orbitalVelocity/colors';
 
 	interface Props {
 		id: string;

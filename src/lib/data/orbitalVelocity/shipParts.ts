@@ -6,6 +6,7 @@ import type {
 	ShipClass,
 	ShipDetail,
 	ShipEngine,
+	ShipRetro,
 	ShipTuning,
 	SlabPart
 } from '$lib/types/orbitalVelocity';
@@ -372,7 +373,32 @@ export function pipes(
 	];
 }
 
-/** A command tower: a deck with lit windows on the front, a roof, a mast and a dish. */
+/** One deck of lit windows all the way around a block, with struts between them. `lift` is how far it is above the middle. */
+export function deckWindows(
+	part: BlockPart,
+	struts: number,
+	tall: number,
+	lift = 0,
+	grow = 0.008
+): ModelPart[] {
+	const [width, length] = part.size;
+	const [narrow] = part.front ?? [1, 1];
+	const { mirror } = part;
+	const strip = (color: Paint, height: number, out: number): BlockPart =>
+		block(color, [part.at[0], part.at[1], part.at[2] + lift], [width + out, length + out, height], {
+			front: [narrow, 1],
+			drop: part.drop,
+			mirror
+		});
+	const glass = { ...strip('windows', tall, grow), light: 'steady' as const };
+	return [
+		strip('nozzles', tall * 1.5, grow * 0.6),
+		glass,
+		...ribs(glass, struts, 'plating', grow * 0.3)
+	];
+}
+
+/** A command tower: a deck with lit windows all the way around, a roof, a mast and a dish. */
 export function bridge([x, y, z]: Point, [width, length, height]: Point): ModelPart[] {
 	const deck = block('hull', [x, y, z + height * 0.35], [width, length, height * 0.7], {
 		front: [0.86, 0.8],
@@ -385,21 +411,7 @@ export function bridge([x, y, z]: Point, [width, length, height]: Point): ModelP
 		block('plating', [x, y - length * 0.08, top], [width * 0.84, length * 0.7, height * 0.3], {
 			front: [0.9, 0.7]
 		}),
-		block(
-			'windows',
-			[x, y + length * 0.27, top + height * 0.02],
-			[width * 0.76, length * 0.05, height * 0.1],
-			{ light: 'steady' }
-		),
-		block(
-			'glass',
-			[x, y + length * 0.36, top - height * 0.06],
-			[width * 0.8, length * 0.2, height * 0.16],
-			{
-				front: [0.85, 0.3],
-				gloss: 1
-			}
-		),
+		...deckWindows(deck, 7, height * 0.13, height * 0.17, 0.01),
 		block(
 			'trim',
 			[x, y - length * 0.1, top + height * 0.16],
@@ -446,4 +458,40 @@ export function sideLights(x: number, y: number, z: number, size = 1): ModelPart
 	const light = (side: number, color: Paint): ModelPart =>
 		block(color, [side * x, y, z], [0.05 * size, 0.09 * size, 0.06 * size], { light: 'steady' });
 	return [light(-1, 'leftLight'), light(1, 'rightLight')];
+}
+
+/** A retro thruster's place and size, and whether it points to the side rather than ahead. */
+type RetroSpot = [x: number, y: number, z: number, radius: number, sideways?: boolean];
+
+/** Small nozzles on both sides of a ship, for slowing down. */
+export function retroDrive(spots: RetroSpot[]): { nozzles: ModelPart[]; retros: ShipRetro[] } {
+	const nozzles = spots.flatMap(([x, y, z, r, sideways]): ModelPart[] =>
+		sideways
+			? [
+					block('plating', [x, y, z], [r * 1.6, r * 3.4, r * 2.6], { bevel: r * 0.4, ...MIRROR }),
+					block('nozzles', [x + r * 0.9, y, z], [r * 0.5, r * 2.4, r * 1.7], MIRROR)
+				]
+			: [
+					block('plating', [x, y - r * 0.6, z], [r * 2.8, r * 2, r * 2.6], {
+						bevel: r * 0.5,
+						...MIRROR
+					}),
+					block('nozzles', [x, y + r * 0.7, z], [r * 2, r * 1.4, r * 2], {
+						...ROUND,
+						...MIRROR,
+						hollow: 0.78,
+						open: 'front'
+					})
+				]
+	);
+	const retros = spots.flatMap(([x, y, z, radius, sideways]) =>
+		[-1, 1].map(
+			(side): ShipRetro => ({
+				at: [x * side, y, z],
+				radius,
+				heading: sideways ? (side * Math.PI) / 2 : 0
+			})
+		)
+	);
+	return { nozzles, retros };
 }

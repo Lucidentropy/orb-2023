@@ -1458,6 +1458,57 @@ export const DEBRIS: StationPart[][] = [
 	[block([0, 0, 0], [0.5, 0.4, 0.34], { color: DARK, front: [0.5, 0.7] })]
 ];
 
+/** A ring that holds a wormhole open inside it. */
+const GATE = model({
+	colors: colors([0.02, 0.3, 0.5], [0.35, 0.75, 1]),
+	finish: 1,
+	detail: 24,
+	counts: {
+		emitters: count('Emitters', 4, 8, 16),
+		panels: count('Solar panels', 0, 4, 8),
+		blocks: count('Machinery', 0, 30, 60)
+	},
+	parts: ({ emitters, panels, blocks }) => [
+		lathe(hoop(0.98, 0.13, 0.2, 0, 0.03), { color: HULL, windows: 0.35 }),
+		lathe(hoop(0.83, 0.05, 0.08, 0, 0.015), { color: DARK }),
+		lathe(hoop(0.775, 0.012, 0.03, 0, 0.004), { color: 'lights', light: 'steady' }),
+		...[-0.085, 0.085].map((y) =>
+			lathe(hoop(0.995, 0.04, 0.025, y, 0.005), { color: 'accent', sides: 48 })
+		),
+		...fittings(blocks, 0.975, [-0.06, 0.06], { deep: 0.02, size: [0.06, 0.1], seed: 4 }),
+		...[-1, 1].flatMap((side) =>
+			fittings(18, 0.91, [0.105 * side, 0.105 * side], {
+				deep: 0.07,
+				size: [0.02, 0.1],
+				seed: side + 6
+			})
+		),
+		// Each emitter reaches in from the ring and lights the edge of the wormhole.
+		block([0.93, 0, 0], [0.3, 0.26, 0.15], { color: PANEL, around: emitters, front: [0.9, 0.7] }),
+		block([0.8, 0, 0], [0.12, 0.15, 0.09], { color: WHITE, around: emitters }),
+		block([0.72, 0, 0], [0.06, 0.07, 0.045], { color: DARK, around: emitters }),
+		block([0.685, 0, 0], [0.02, 0.045, 0.03], {
+			color: 'lights',
+			light: 'steady',
+			around: emitters
+		}),
+		block([1.06, 0, 0], [0.05, 0.12, 0.09], { color: 'accent', around: emitters }),
+		block([1.0, 0.14, 0], [0.05, 0.04, 0.04], {
+			color: RED_LIGHT,
+			light: 'blink',
+			around: emitters
+		}),
+		// The control tower, out on an arm.
+		block([0, 0, -1.12], [0.1, 0.1, 0.24], { color: PANEL }),
+		lathe(tube(0.11, -0.16, 0.2, 0.03), { color: WHITE, windows: 0.75, at: [0, 0, -1.28] }),
+		lathe(tube(0.14, 0.06, 0.13, 0.015), { color: 'accent', windows: 0.8, at: [0, 0, -1.28] }),
+		block([0, 0.3, -1.28], [0.012, 0.22, 0.012], { color: PANEL }),
+		beacon([0, 0.42, -1.28]),
+		block([1.22, 0, 0], [0.24, 0.02, 0.02], { color: PANEL, around: panels, turn: [0, 0, 0] }),
+		block([1.38, 0, 0], [0.28, 0.012, 0.2], { color: SOLAR, gloss: 0.7, around: panels })
+	]
+});
+
 export const STATION_MODELS: Record<StationClassId, StationModel> = {
 	ring: RING,
 	outpost: OUTPOST,
@@ -1474,5 +1525,6 @@ export const STATION_MODELS: Record<StationClassId, StationModel> = {
 	relay: RELAY,
 	refinery: REFINERY,
 	starbase: STARBASE,
-	drydock: DRYDOCK
+	drydock: DRYDOCK,
+	gate: GATE
 };

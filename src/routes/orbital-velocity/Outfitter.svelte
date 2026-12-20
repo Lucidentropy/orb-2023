@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		canCarry,
 		hardpointsOf,
 		jumpDistanceOf,
 		massOf,
@@ -58,6 +59,7 @@
 
 	/** Why an outfit can't go on this ship, or null if it can. */
 	function problem(outfit: Outfit): string | null {
+		if (!canCarry(ship.shipClass, outfit)) return 'Only fits large ships';
 		let freed = 0;
 		if (outfit.mount) {
 			const place = placeFor(outfit);

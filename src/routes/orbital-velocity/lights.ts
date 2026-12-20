@@ -1,0 +1,126 @@
+import type { LinearColor } from '$lib/types/orbitalVelocity';
+import { compileProgram } from './compileProgram';
+import type { Stage } from './stage';
+
+/** Both ends, then half the width, shape and strength, then the color. */
+const LAYOUT = [4, 3, 3];
+const FLOATS = 10;
+
+/** A line with round ends, a soft round glow, or a tongue that narrows to nothing. */
+const SHAPES = { line: 0, glow: 1, tongue: 2 };
+
+const VERTEX = `#version 300 es
+layout(location = 0) in vec4 aEnds;
+layout(location = 1) in vec3 aLook;
+layout(location = 2) in vec3 aColor;
+uniform vec2 uView;
+/** Along the line and across it, in pixels. */
+out vec2 vAt;
+flat out float vLength;
+flat out vec3 vLook;
+flat out vec3 vColor;
+void main() {
+	vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	vec2 run = aEnds.zw - aEnds.xy;
+	vLength = length(run);
+	vec2 along = vLength > 0.0 ? run / vLength : vec2(1.0, 0.0);
+	float room = aLook.x + 1.0;
+	vAt = vec2(mix(-room, vLength + room, corner.x), (corner.y * 2.0 - 1.0) * room);
+	vec2 at = aEnds.xy + along * vAt.x + vec2(-along.y, along.x) * vAt.y;
+	vLook = aLook;
+	vColor = aColor;
+	gl_Position = vec4((at / uView * 2.0 - 1.0) * vec2(1.0, -1.0), 0.0, 1.0);
+}`;
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vAt;
+flat in float vLength;
+flat in vec3 vLook;
+flat in vec3 vColor;
+out vec4 color;
+void main() {
+	float wide = vLook.x;
+	float off = length(vec2(vAt.x - clamp(vAt.x, 0.0, vLength), vAt.y));
+	float light;
+	if (vLook.y < 0.5) light = clamp(wide - off + 0.5, 0.0, 1.0);
+	else if (vLook.y < 1.5) light = pow(max(1.0 - off / wide, 0.0), 2.2);
+	else {
+		float share = clamp(vAt.x / max(vLength, 1.0), 0.0, 1.0);
+		float here = wide * (1.0 - share) * (1.0 - 0.25 * share);
+		light = clamp(here - abs(vAt.y) + 0.5, 0.0, 1.0) * step(0.0, vAt.x) * pow(1.0 - share, 0.8);
+	}
+	color = vec4(vColor * light * vLook.z, 0.0);
+}`;
+
+/** Simple shapes made of light, which add to whatever is behind them. They're kept until `draw`. */
+export class Lights {
+	private data = new Float32Array(FLOATS * 64);
+	private count = 0;
+	private program: WebGLProgram;
+	private view: WebGLUniformLocation | null;
+	private array: WebGLVertexArrayObject;
+	private buffer: WebGLBuffer;
+
+	constructor(private stage: Stage) {
+		const { gl } = stage;
+		this.program = compileProgram(gl, VERTEX, FRAGMENT);
+		this.view = gl.getUniformLocation(this.program, 'uView');
+		this.array = gl.createVertexArray();
+		this.buffer = gl.createBuffer();
+		gl.bindVertexArray(this.array);
+		gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+		let offset = 0;
+		LAYOUT.forEach((size, location) => {
+			gl.enableVertexAttribArray(location);
+			gl.vertexAttribPointer(location, size, gl.FLOAT, false, FLOATS * 4, offset);
+			gl.vertexAttribDivisor(location, 1);
+			offset += size * 4;
+		});
+		gl.bindVertexArray(null);
+	}
+
+	/** Adds a shape from one place to another, `half` its width to each side. `color` is as shown on screen. */
+	add(
+		shape: keyof typeof SHAPES,
+		x0: number,
+		y0: number,
+		x1: number,
+		y1: number,
+		half: number,
+		[r, g, b]: LinearColor,
+		strength: number
+	): void {
+		if (strength <= 0) return;
+		const { scale, origin } = this.stage;
+		const [left, top] = origin;
+		const at = this.count * FLOATS;
+		if (at === this.data.length) {
+			const larger = new Float32Array(this.data.length * 2);
+			larger.set(this.data);
+			this.data = larger;
+		}
+		const ends = [x0 * scale + left, y0 * scale + top, x1 * scale + left, y1 * scale + top];
+		this.data.set([...ends, half * scale, SHAPES[shape], strength, r, g, b], at);
+		this.count++;
+	}
+
+	glow(x: number, y: number, radius: number, color: LinearColor, strength: number): void {
+		this.add('glow', x, y, x, y, radius, color, strength);
+	}
+
+	draw(): void {
+		if (!this.count) return;
+		const { stage } = this;
+		const { gl } = stage;
+		stage.startFull();
+		gl.useProgram(this.program);
+		gl.uniform2f(this.view, stage.width, stage.height);
+		gl.bindVertexArray(this.array);
+		gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+		const used = this.data.subarray(0, this.count * FLOATS);
+		gl.bufferData(gl.ARRAY_BUFFER, used, gl.STREAM_DRAW);
+		gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.count);
+		this.count = 0;
+	}
+}

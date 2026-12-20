@@ -10,18 +10,18 @@ interface TimerExtension {
 
 interface Watched {
 	gl: WebGL2RenderingContext;
-	label: string;
 	timer: TimerExtension | null;
-	query: WebGLQuery | null;
+	/** What's being timed right now. */
+	query: { label: string; query: WebGLQuery } | null;
 	/** Bytes in each texture and buffer, worked out from the sizes asked for. */
-	memory: Map<WebGLTexture | WebGLBuffer, number>;
+	memory: Map<WebGLTexture | WebGLBuffer | WebGLRenderbuffer, number>;
 }
 
 /** The timings of one frame, which the GPU finishes a few frames later. */
-type Sample = { watched: Watched; query: WebGLQuery }[];
+type Sample = { watched: Watched; label: string; query: WebGLQuery }[];
 
 export interface GpuReport {
-	/** Milliseconds a frame for each renderer, slowest first, or null where the browser won't say. */
+	/** Milliseconds a frame for each kind of thing, slowest first, or null where the browser won't say. */
 	times: [string, number][] | null;
 	draws: number;
 	triangles: number;
@@ -52,24 +52,14 @@ function countDraw(mode: number, vertices: number, copies = 1): void {
 	triangles += (strip ? Math.max(0, vertices - 2) : vertices / 3) * copies;
 }
 
-/**
- * Counts what a context draws and keeps in memory by wrapping its methods. Each `clear` starts a
- * timing, so a renderer must call `finishGpu` once it has drawn, before copying its canvas.
- */
-export function watchGpu(gl: WebGL2RenderingContext, label: string): void {
+/** Counts what a context draws and keeps in memory by wrapping its methods. */
+export function watchGpu(gl: WebGL2RenderingContext): void {
 	const memory: Watched['memory'] = new Map();
 	const timer: TimerExtension | null = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-	const watched: Watched = { gl, label, timer, query: null, memory };
+	const watched: Watched = { gl, timer, query: null, memory };
 	contexts.set(gl, watched);
 
 	const own = WebGL2RenderingContext.prototype;
-	gl.clear = (mask) => {
-		if (sample && timer && !watched.query) {
-			watched.query = gl.createQuery();
-			gl.beginQuery(timer.TIME_ELAPSED_EXT, watched.query);
-		}
-		own.clear.call(gl, mask);
-	};
 	gl.drawArrays = (mode, first, count) => {
 		countDraw(mode, count);
 		own.drawArrays.call(gl, mode, first, count);
@@ -96,6 +86,10 @@ export function watchGpu(gl: WebGL2RenderingContext, label: string): void {
 			levels > 1 ? (bytes * 4) / 3 : bytes
 		);
 	};
+	gl.renderbufferStorageMultisample = (target, samples, format, width, height) => {
+		own.renderbufferStorageMultisample.call(gl, target, samples, format, width, height);
+		keep(gl.RENDERBUFFER_BINDING, width * height * 4 * Math.max(1, samples));
+	};
 	const bufferData = gl.bufferData.bind(gl) as (
 		target: number,
 		data: number | ArrayBufferView,
@@ -115,18 +109,29 @@ export function watchGpu(gl: WebGL2RenderingContext, label: string): void {
 		if (texture) memory.delete(texture);
 		own.deleteTexture.call(gl, texture);
 	};
+	gl.deleteRenderbuffer = (buffer) => {
+		if (buffer) memory.delete(buffer);
+		own.deleteRenderbuffer.call(gl, buffer);
+	};
 	gl.deleteBuffer = (buffer) => {
 		if (buffer) memory.delete(buffer);
 		own.deleteBuffer.call(gl, buffer);
 	};
 }
 
-/** Ends the timing that the last `clear` started. */
+/** Times what's drawn until `finishGpu`, under a name. */
+export function startGpu(gl: WebGL2RenderingContext, label: string): void {
+	const watched = contexts.get(gl);
+	if (!sample || !watched?.timer || watched.query) return;
+	watched.query = { label, query: gl.createQuery() };
+	gl.beginQuery(watched.timer.TIME_ELAPSED_EXT, watched.query.query);
+}
+
 export function finishGpu(gl: WebGL2RenderingContext): void {
 	const watched = contexts.get(gl);
 	if (!watched?.query || !watched.timer) return;
 	gl.endQuery(watched.timer.TIME_ELAPSED_EXT);
-	sample?.push({ watched, query: watched.query });
+	sample?.push({ watched, ...watched.query });
 	watched.query = null;
 }
 
@@ -140,8 +145,8 @@ function collect(): void {
 	waiting.shift();
 	const spent = new Map<string, number>();
 	let disjoint = false;
-	for (const { watched, query } of live) {
-		const { gl, label, timer } = watched;
+	for (const { watched, label, query } of live) {
+		const { gl, timer } = watched;
 		disjoint = gl.getParameter(timer!.GPU_DISJOINT_EXT) || disjoint;
 		const ms = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
 		spent.set(label, (spent.get(label) ?? 0) + ms);

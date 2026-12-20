@@ -91,7 +91,7 @@ async function stationWire({ stationClass, counts }: Station): Promise<Wire> {
 }
 
 /** A globe, with the rings if it has any. */
-function planetWire({ rings }: Planet): Wire {
+function planetWire(rings: Planet['rings']): Wire {
 	const steps = 28;
 	const circle = (place: (angle: number) => Point) =>
 		Array.from({ length: steps }, (_, i): [Point, Point] => [
@@ -134,9 +134,9 @@ export class Wireframes {
 			const key = `${object.stationClass} ${JSON.stringify(object.counts)}`;
 			return this.get(key, () => stationWire(object));
 		}
-		const { rings } = object;
+		const rings = object.kind === 'planet' ? object.rings : null;
 		const key = `planet ${rings?.inner} ${rings?.outer}`;
-		return this.get(key, async () => planetWire(object));
+		return this.get(key, async () => planetWire(rings));
 	}
 }
 

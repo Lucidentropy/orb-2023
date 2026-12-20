@@ -1,7 +1,7 @@
 import { afterPaint } from '$lib/client/afterPaint';
 import type { Planet, PlanetRings, PlanetSurface, StarSystem } from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
-import { CLOUD_BAKE, NORMAL_BAKE } from './planetBakes';
+import { CITY_BAKE, CLOUD_BAKE, NORMAL_BAKE } from './planetBakes';
 import {
 	ATMOSPHERE_FRAGMENT,
 	QUAD_VERTEX,
@@ -16,7 +16,8 @@ import { PLAIN_SUNLIGHT, sunUniforms, type Sunlight } from './lighting';
 import { nextFrame, type Pause } from './pause';
 import { FLARE_FRAGMENT, FLARE_VERTEX, flareReach, plumesAt } from './solarFlares';
 import { axisBasis } from './view';
-import { finishGpu, watchGpu } from './gpuMeter';
+import { finishGpu, startGpu } from './gpuMeter';
+import type { Stage } from './stage';
 
 /** Cube map sizes for planets up to this radius, for bigger ones, and for big stars. */
 const SMALL_PLANET = 130;
@@ -48,6 +49,9 @@ interface Baked {
 	normal: WebGLTexture;
 	cloudSeed: number | null;
 	clouds: WebGLTexture | null;
+	/** Everything the city map depends on, or null without one. */
+	cityKey: string | null;
+	cities: WebGLTexture | null;
 	readyAt: number;
 	remaking: boolean;
 	/** The edit that couldn't be made, so it isn't tried again every frame. */
@@ -70,6 +74,10 @@ function ringAxis(basis: number[], { tilt, angle }: PlanetRings): number[] {
 
 const cloudSeed = ({ atmosphere }: Planet) => atmosphere?.clouds?.seed ?? null;
 
+/** Everything about a planet's cities that's in their map, to tell when it must be made again. */
+const citySettings = ({ cities }: Planet): string | null =>
+	cities && JSON.stringify([cities.seed, cities.cover, cities.scale]);
+
 /** How far a planet and everything around it reaches from its middle, in planet radii. */
 function reachOf({ surface, atmosphere, rings }: Planet): number {
 	if (surface.type === 'star') return Math.max(1.03 + surface.corona, flareReach(surface));
@@ -79,8 +87,6 @@ function reachOf({ surface, atmosphere, rings }: Planet): number {
 
 /** Draws planets in 3D. Each one's ground and clouds are generated once, then turned every frame. */
 export class PlanetRenderer {
-	private canvas = document.createElement('canvas');
-	private gl: WebGL2RenderingContext | null = null;
 	private programs = new Map<string, Promise<Program>>();
 	/** The last shaders to be compiled, oldest first. Gentle loading waits for one before starting another. */
 	private compiling: Promise<unknown>[] = Array(GENTLE_COMPILES).fill(Promise.resolve());
@@ -91,13 +97,15 @@ export class PlanetRenderer {
 	private flare!: Program;
 	/** In the same order as the planets, filling up as each one is generated. */
 	private baked: Baked[] = [];
-	private flat = false;
 	private disposed = false;
 	private pause: Pause = afterPaint;
 
 	private planets: Planet[];
 
-	constructor({ objects }: Pick<StarSystem, 'objects'>) {
+	constructor(
+		private stage: Stage,
+		{ objects }: Pick<StarSystem, 'objects'>
+	) {
 		this.planets = objects.filter((object) => object.kind === 'planet');
 	}
 
@@ -110,40 +118,31 @@ export class PlanetRenderer {
 		return this.baked.length;
 	}
 
-	/** Without WebGL 2 the planets are plain shaded discs. */
 	async start(pause: Pause): Promise<void> {
 		this.pause = pause;
 		if (!this.planets.length) return;
 		await this.pause();
 		if (this.disposed) return;
-		const gl = this.canvas.getContext('webgl2', { antialias: false, depth: false });
-		if (!gl) {
-			this.flat = true;
-			return;
-		}
-		this.gl = gl;
-		watchGpu(gl, 'planets');
-		try {
-			if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('No float render targets');
-			const recipes = this.planets.map(({ surface }) => planetRecipe(surface));
-			const bakes = recipes.flatMap(({ height, color }) => (height ? [height, color] : [color]));
-			for (const fragment of bakes) void this.compile(fragment);
-			[this.surface, this.atmosphere, this.rings, this.star, this.flare] = await Promise.all([
-				...[SURFACE_FRAGMENT, ATMOSPHERE_FRAGMENT, RING_FRAGMENT, STAR_FRAGMENT].map((fragment) =>
-					this.compile(fragment)
-				),
-				this.compile(FLARE_FRAGMENT, FLARE_VERTEX)
-			]);
-			for (const planet of this.planets) {
-				const baked = await this.generate(planet);
-				if (this.disposed) return;
-				this.baked.push(baked);
+		if (!this.stage.gl.getExtension('EXT_color_buffer_float'))
+			throw new Error('No float render targets');
+		const recipes = this.planets.map(({ surface }) => planetRecipe(surface));
+		const bakes = recipes.flatMap(({ height, color }) => (height ? [height, color] : [color]));
+		for (const fragment of bakes) void this.compile(fragment);
+		[this.surface, this.atmosphere, this.rings, this.star, this.flare] = await Promise.all([
+			...[SURFACE_FRAGMENT, ATMOSPHERE_FRAGMENT, RING_FRAGMENT, STAR_FRAGMENT].map((fragment) =>
+				this.compile(fragment)
+			),
+			this.compile(FLARE_FRAGMENT, FLARE_VERTEX)
+		]);
+		for (const planet of this.planets) {
+			const baked = await this.generate(planet);
+			if (this.disposed) {
+				this.discard(baked);
+				return;
 			}
-			this.pause = nextFrame;
-		} catch (err) {
-			this.flat = true;
-			throw err;
+			this.baked.push(baked);
 		}
+		this.pause = nextFrame;
 	}
 
 	/** Makes a planet's maps, keeping those from `old` that would come out the same. */
@@ -160,6 +159,20 @@ export class PlanetRenderer {
 			const same = old?.cloudSeed === seed && old.size === size;
 			clouds = same ? old.clouds : await this.bake(CLOUD_BAKE, size, { uOffset: seedOffset(seed) });
 		}
+		const cityKey = citySettings(planet);
+		let cities: WebGLTexture | null = null;
+		if (cityKey && planet.cities) {
+			const { seed, cover, scale } = planet.cities;
+			const values = {
+				uOffset: seedOffset(seed + 500),
+				uScale: scale,
+				uCover: cover,
+				uLand: surface.type === 'terran' ? 1 : 0
+			};
+			const fine = Math.min(size * 2, STAR_MAP);
+			const same = old?.cityKey === cityKey && old.groundKey === groundKey;
+			cities = same ? old.cities : await this.bake(CITY_BAKE, fine, values, { height: maps.color });
+		}
 		return {
 			surface,
 			size,
@@ -169,13 +182,23 @@ export class PlanetRenderer {
 			normal: maps.normal,
 			cloudSeed: seed,
 			clouds,
+			cityKey,
+			cities,
 			readyAt: old?.readyAt ?? performance.now(),
 			remaking: false
 		};
 	}
 
+	private discard(
+		{ color, normal, clouds, cities }: Baked,
+		kept: (WebGLTexture | null)[] = []
+	): void {
+		for (const texture of new Set([color, normal, clouds, cities]))
+			if (!kept.includes(texture)) this.stage.gl.deleteTexture(texture);
+	}
+
 	private async bakeGround(recipe: PlanetRecipe, size: number) {
-		const gl = this.gl!;
+		const { gl } = this.stage;
 		const points = this.pointTexture(recipe.points);
 		const settings = { ...recipe.settings, uCount: recipe.points.length / 4 };
 		const height = recipe.height
@@ -196,18 +219,22 @@ export class PlanetRenderer {
 		const same =
 			old.surface === planet.surface &&
 			old.size === mapSize(planet) &&
-			old.cloudSeed === cloudSeed(planet);
+			old.cloudSeed === cloudSeed(planet) &&
+			old.cityKey === citySettings(planet);
 		if (same || old.remaking) return;
-		const edit = JSON.stringify([planet.surface, mapSize(planet), cloudSeed(planet)]);
+		const edit = JSON.stringify([
+			planet.surface,
+			mapSize(planet),
+			cloudSeed(planet),
+			citySettings(planet)
+		]);
 		if (old.failed === edit) return;
 		old.remaking = true;
 		try {
 			const next = await this.generate(planet, old);
 			if (this.disposed) return;
 			this.baked[index] = next;
-			for (const texture of new Set([old.color, old.normal, old.clouds]))
-				if (![next.color, next.normal, next.clouds].includes(texture!))
-					this.gl!.deleteTexture(texture);
+			this.discard(old, [next.color, next.normal, next.clouds, next.cities]);
 		} catch (err) {
 			old.failed = edit;
 			console.error('[orbital-velocity] remaking a planet failed:', err);
@@ -218,7 +245,7 @@ export class PlanetRenderer {
 
 	/** Puts points in a texture, as there are too many for uniforms. */
 	private pointTexture(points: number[]): WebGLTexture {
-		const gl = this.gl!;
+		const { gl } = this.stage;
 		const rows = Math.max(1, Math.ceil(points.length / 4 / POINTS_WIDTH));
 		const data = new Float32Array(rows * POINTS_WIDTH * 4);
 		data.set(points);
@@ -238,7 +265,7 @@ export class PlanetRenderer {
 			const turn = this.pause.gentle
 				? this.compiling.shift()!.then(() => this.pause())
 				: Promise.resolve();
-			const compiled = turn.then(() => compileInBackground(this.gl!, vertex, fragment));
+			const compiled = turn.then(() => compileInBackground(this.stage.gl, vertex, fragment));
 			if (this.pause.gentle) this.compiling.push(compiled.catch(() => {}));
 			program = compiled.then((program) => ({
 				program,
@@ -252,7 +279,7 @@ export class PlanetRenderer {
 	}
 
 	private use({ program, locations }: Program, values: Uniforms): void {
-		const gl = this.gl!;
+		const { gl } = this.stage;
 		gl.useProgram(program);
 		for (const [name, value] of Object.entries(values)) {
 			if (!locations.has(name)) locations.set(name, gl.getUniformLocation(program, name));
@@ -273,8 +300,8 @@ export class PlanetRenderer {
 		sources: { height?: WebGLTexture | null; points?: WebGLTexture; format?: number } = {}
 	): Promise<WebGLTexture> {
 		const program = await this.compile(fragment);
-		const format = sources.format ?? WebGL2RenderingContext.RGBA8;
-		const gl = this.gl!;
+		const { gl } = this.stage;
+		const format = sources.format ?? gl.RGBA8;
 		const texture = gl.createTexture();
 		gl.bindTexture(gl.TEXTURE_CUBE_MAP, texture);
 		const levels = Math.log2(size) + 1;
@@ -296,7 +323,10 @@ export class PlanetRenderer {
 				0
 			);
 			// Frames are drawn between faces, so everything is set again each time.
+			gl.bindVertexArray(null);
 			gl.disable(gl.BLEND);
+			gl.disable(gl.DEPTH_TEST);
+			gl.disable(gl.CULL_FACE);
 			gl.enable(gl.SCISSOR_TEST);
 			gl.scissor(0, (step % strips) * tall, size, tall);
 			gl.activeTexture(gl.TEXTURE1);
@@ -316,9 +346,8 @@ export class PlanetRenderer {
 		return texture;
 	}
 
-	/** Draws a planet, if it's in view, onto a 2D canvas `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
+	/** Draws a planet, if it's in view, in a view `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
 	draw(
-		ctx: CanvasRenderingContext2D,
 		planet: Planet,
 		x: number,
 		y: number,
@@ -326,32 +355,32 @@ export class PlanetRenderer {
 		h: number,
 		sun: Sunlight = PLAIN_SUNLIGHT
 	): void {
+		const { stage } = this;
 		const i = this.planets.indexOf(planet);
 		const reach = reachOf(planet);
 		const size = planet.radius * reach;
 		const [cx, cy] = [w / 2 + planet.x - x, h / 2 + planet.y - y];
-		const crop = cropToView(cx, cy, size, w, h, ctx.canvas.width / w);
+		const crop = cropToView(cx, cy, size, w, h, stage.width / w);
 		if (!crop) return;
 		const baked = this.baked[i];
-		if (this.flat || this.gl?.isContextLost()) {
-			this.drawFlat(ctx, planet, cx, cy);
-			return;
-		}
 		if (!baked) return;
 		void this.follow(i);
+		startGpu(stage.gl, 'planets');
 		this.render(planet, baked, reach, crop, sun);
-		finishGpu(this.gl!);
-		ctx.globalAlpha = Math.min(1, (performance.now() - baked.readyAt) / FADE_MS);
-		drawCrop(ctx, this.canvas, crop, cx, cy, size);
-		ctx.globalAlpha = 1;
+		stage.alpha = Math.min(1, (performance.now() - baked.readyAt) / FADE_MS);
+		drawCrop(stage, crop, cx, cy, size);
+		stage.alpha = 1;
+		finishGpu(stage.gl);
 	}
 
 	private render(planet: Planet, baked: Baked, reach: number, crop: Crop, sun: Sunlight): void {
 		const { atmosphere: air, rings } = planet;
+		const cities = baked.cities && planet.cities;
 		const { surface } = baked;
-		const gl = this.gl!;
-		startCrop(gl, crop, gl.COLOR_BUFFER_BIT);
-		[baked.color, baked.normal, baked.clouds ?? baked.color].forEach((texture, unit) => {
+		const { gl } = this.stage;
+		const tall = startCrop(this.stage, crop, false);
+		const { color, normal } = baked;
+		[color, normal, baked.clouds ?? color, baked.cities ?? color].forEach((texture, unit) => {
 			gl.activeTexture(gl.TEXTURE0 + unit);
 			gl.bindTexture(gl.TEXTURE_CUBE_MAP, texture);
 		});
@@ -369,7 +398,7 @@ export class PlanetRenderer {
 
 		gl.disable(gl.BLEND);
 		if (surface.type === 'star') {
-			clipCrop(gl, crop, (1.03 + surface.corona) / reach);
+			clipCrop(gl, tall, crop, (1.03 + surface.corona) / reach);
 			this.use(this.star, {
 				...view,
 				...baked.lighting,
@@ -381,7 +410,7 @@ export class PlanetRenderer {
 
 			const plumes = isCalm() ? [] : plumesAt(surface, seconds);
 			if (!plumes.length) return;
-			clipCrop(gl, crop);
+			clipCrop(gl, tall, crop);
 			gl.enable(gl.BLEND);
 			gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 			const { hot, primary, secondary } = surface.colors;
@@ -411,7 +440,7 @@ export class PlanetRenderer {
 			uRingSeed: rings?.seed ?? 0,
 			uRingOpacity: rings?.opacity ?? 0
 		};
-		clipCrop(gl, crop, 1 / reach);
+		clipCrop(gl, tall, crop, 1 / reach);
 		this.use(this.surface, {
 			...view,
 			...sky,
@@ -420,6 +449,9 @@ export class PlanetRenderer {
 			uTurn: turned(planet.spin),
 			uColorMap: 0,
 			uNormalMap: 1,
+			uCityMap: 3,
+			uBuildings: cities ? cities.buildings : 0,
+			uCityLight: cities ? cities.color.map((part) => part * cities.lights) : [0, 0, 0],
 			uCloudShadow: clouds ? 0.6 : 0,
 			uFlowPhase: cycle(FLOW_SECONDS.gas)
 		});
@@ -429,7 +461,7 @@ export class PlanetRenderer {
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 		if (air) {
 			const { shell } = air;
-			clipCrop(gl, crop, (1.02 + Math.max(air.thickness, shell?.height ?? 0)) / reach);
+			clipCrop(gl, tall, crop, (1.02 + Math.max(air.thickness, shell?.height ?? 0)) / reach);
 			this.use(this.atmosphere, {
 				...view,
 				...sky,
@@ -447,7 +479,7 @@ export class PlanetRenderer {
 			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		}
 		if (rings) {
-			clipCrop(gl, crop);
+			clipCrop(gl, tall, crop);
 			this.use(this.rings, {
 				...view,
 				...ring,
@@ -458,27 +490,10 @@ export class PlanetRenderer {
 		}
 	}
 
-	private drawFlat(ctx: CanvasRenderingContext2D, planet: Planet, cx: number, cy: number): void {
-		const { radius } = planet;
-		const shade = ctx.createRadialGradient(
-			cx - radius * 0.4,
-			cy - radius * 0.4,
-			radius * 0.2,
-			cx,
-			cy,
-			radius
-		);
-		shade.addColorStop(0, '#6d8fb8');
-		shade.addColorStop(1, '#101826');
-		ctx.fillStyle = shade;
-		ctx.beginPath();
-		ctx.arc(cx, cy, radius, 0, FULL_TURN);
-		ctx.fill();
-	}
-
 	dispose(): void {
 		this.disposed = true;
-		void afterPaint().then(() => this.gl?.getExtension('WEBGL_lose_context')?.loseContext());
+		for (const baked of this.baked) this.discard(baked);
+		this.baked = [];
 	}
 }
 
@@ -488,6 +503,7 @@ const INTEGERS = new Set([
 	'uColorMap',
 	'uNormalMap',
 	'uCloudMap',
+	'uCityMap',
 	'uPoints',
 	'uCount',
 	'uFresh'

@@ -25,6 +25,18 @@ const MATERIAL = { plates: 0, container: 4, bare: 8, machinery: 12 };
 /** How many flat pieces a full hoop has, and its tube when that's round. */
 const RING_STEPS = 40;
 const TUBE_STEPS = 10;
+const CIRCLE_STEPS = 12;
+
+/**
+ * How simple a ship can be made, for when it's small on screen. `least` leaves out pieces that are
+ * narrower than this, in model units, and `round` is the share of the flat pieces that round ones keep.
+ */
+export const DETAIL_LEVELS = [
+	{ least: 0, round: 1 },
+	{ least: 0.014, round: 0.67 },
+	{ least: 0.034, round: 0.5 }
+];
+export type Detail = (typeof DETAIL_LEVELS)[number];
 
 export interface ModelMesh {
 	vertices: WebGLVertexArrayObject;
@@ -38,10 +50,11 @@ const SQUARE = [
 	[0.5, 0.5],
 	[-0.5, 0.5]
 ];
-const CIRCLE = Array.from({ length: 12 }, (_, i) => {
-	const angle = (i / 12) * Math.PI * 2;
-	return [Math.cos(angle) / 2, Math.sin(angle) / 2];
-});
+const circle = (steps: number) =>
+	Array.from({ length: steps }, (_, i) => {
+		const angle = (i / steps) * Math.PI * 2;
+		return [Math.cos(angle) / 2, Math.sin(angle) / 2];
+	});
 
 const subtract = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
@@ -154,15 +167,16 @@ function addSlab(out: number[], part: SlabPart, side: number, look: number[]): v
 }
 
 /** The outline of a round tube, across its thickness and along y. */
-const ROUND_TUBE = Array.from({ length: TUBE_STEPS }, (_, i) => {
-	const angle = (i / TUBE_STEPS) * Math.PI * 2;
-	return [Math.cos(angle) / 2, Math.sin(angle) / 2];
-});
-
-function addRing(out: number[], part: RingPart, side: number, look: number[]): void {
+function addRing(
+	out: number[],
+	part: RingPart,
+	side: number,
+	look: number[],
+	detail: Detail
+): void {
 	const { ring, at, tube, round, arc = [0, 1], squash = 1 } = part;
-	const outline = round ? ROUND_TUBE : SQUARE;
-	const steps = Math.ceil(RING_STEPS * (arc[1] - arc[0]));
+	const outline = round ? circle(Math.round(TUBE_STEPS * detail.round)) : SQUARE;
+	const steps = Math.ceil(RING_STEPS * detail.round * (arc[1] - arc[0]));
 	const angleAt = (step: number) => (arc[0] + (step / steps) * (arc[1] - arc[0])) * Math.PI * 2;
 	const place = (angle: number, [across, along]: number[]): Vec3 => {
 		const r = ring + across * tube[0];
@@ -217,21 +231,33 @@ function addRing(out: number[], part: RingPart, side: number, look: number[]): v
 }
 
 /** Adds one piece as flat-shaded triangles. `side` is -1 for its mirrored copy. */
-function addPart(out: number[], part: ModelPart, side: number, colors: ShipColors): void {
+function addPart(
+	out: number[],
+	part: ModelPart,
+	side: number,
+	colors: ShipColors,
+	detail: Detail
+): void {
 	const look = partLook(part, colors);
 	if ('plan' in part) addPlate(out, part, side, look);
 	else if ('side' in part) addSlab(out, part, side, look);
-	else if ('ring' in part) addRing(out, part, side, look);
-	else addBlock(out, part, side, look);
+	else if ('ring' in part) addRing(out, part, side, look, detail);
+	else addBlock(out, part, side, look, detail);
 }
 
-function addBlock(out: number[], part: BlockPart, side: number, look: number[]): void {
+function addBlock(
+	out: number[],
+	part: BlockPart,
+	side: number,
+	look: number[],
+	detail: Detail
+): void {
 	const middle: Vec3 = [part.at[0] * side, part.at[1], part.at[2]];
 	const [width, length, height] = part.size;
 	const [frontWidth, frontHeight] = part.front ?? [1, 1];
 	const { bevel = 0, hollow, open = 'back' } = part;
 	const square = bevel ? cutSquare(bevel / width, bevel / height) : SQUARE;
-	const outline = part.round ? CIRCLE : square;
+	const outline = part.round ? circle(Math.round(CIRCLE_STEPS * detail.round)) : square;
 	const back = outline.map(
 		([x, z]): Vec3 => [middle[0] + x * width, middle[1] - length / 2, middle[2] + z * height]
 	);
@@ -252,15 +278,33 @@ function addBlock(out: number[], part: BlockPart, side: number, look: number[]):
 	});
 }
 
+const span = (values: number[]) => Math.max(...values) - Math.min(...values);
+
+/** The second largest side of a piece, as one that's narrow in two directions can't be seen from afar. */
+function breadth(part: ModelPart): number {
+	let sides: number[];
+	if ('plan' in part) sides = [0, 1].map((i) => span(part.plan.map((corner) => corner[i])));
+	else if ('side' in part) sides = [0, 1].map((i) => span(part.side.map((corner) => corner[i])));
+	else if ('ring' in part) sides = [part.ring * 2, Math.max(...part.tube)];
+	else sides = part.size;
+	return sides.toSorted((a, b) => b - a)[1];
+}
+
 /** Turns a ship's parts into flat-shaded triangles, with a glowing disc in each engine. */
-export function buildShipMesh({ parts, engines }: ShipShape, colors: ShipColors): Float32Array {
+export function buildShipMesh(
+	{ parts, engines }: ShipShape,
+	colors: ShipColors,
+	detail = DETAIL_LEVELS[0]
+): Float32Array {
 	const out: number[] = [];
 	for (const part of parts) {
-		addPart(out, part, 1, colors);
-		if (part.mirror) addPart(out, part, -1, colors);
+		// Lights stand out even when they're tiny.
+		if (breadth(part) < detail.least * (part.light ? 0.5 : 1)) continue;
+		addPart(out, part, 1, colors, detail);
+		if (part.mirror) addPart(out, part, -1, colors, detail);
 	}
 	for (const { at, radius } of engines) {
-		const disc = CIRCLE.map(
+		const disc = circle(Math.round(CIRCLE_STEPS * detail.round)).map(
 			([x, z]): Vec3 => [at[0] + x * radius * 2, at[1], at[2] + z * radius * 2]
 		);
 		addFace(out, disc, [at[0], at[1] + 1, at[2]], [0, 0, 0, 0, 0, 0, 1]);

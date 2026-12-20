@@ -1,8 +1,8 @@
 import { STAR_FIELD } from '$lib/data/orbitalVelocity/space';
 import { compileProgram } from './compileProgram';
 import type { Fog } from './fog';
-import { finishGpu } from './gpuMeter';
 import { graphics, isCalm } from './graphics';
+import type { Stage } from './stage';
 
 /** Pixels across the halo of a bright star. */
 const GLOW_SIZE = 96;
@@ -97,6 +97,7 @@ interface Layer {
 	depth: number;
 	count: number;
 	vertices: WebGLVertexArrayObject;
+	buffer: WebGLBuffer;
 }
 
 const UNIFORMS = [
@@ -119,10 +120,11 @@ export class StarField {
 	private layers: Layer[];
 
 	constructor(
-		private gl: WebGL2RenderingContext,
+		private stage: Stage,
 		layers: { depth: number; stars: Star[] }[],
 		private fog: Fog | null
 	) {
+		const { gl } = stage;
 		this.program = compileProgram(gl, VERTEX, FRAGMENT);
 		this.uniforms = Object.fromEntries(
 			UNIFORMS.map((name) => [name, gl.getUniformLocation(this.program, name)])
@@ -135,23 +137,23 @@ export class StarField {
 			});
 			const vertices = gl.createVertexArray();
 			gl.bindVertexArray(vertices);
-			gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+			const buffer = gl.createBuffer();
+			gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
 			gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
 			for (const location of [0, 1]) {
 				gl.enableVertexAttribArray(location);
 				gl.vertexAttribPointer(location, 4, gl.FLOAT, false, FLOATS * 4, location * 16);
 				gl.vertexAttribDivisor(location, 1);
 			}
-			return { depth, count: stars.length, vertices };
+			return { depth, count: stars.length, vertices, buffer };
 		});
 	}
 
 	/**
-	 * Draws the stars around (`x`, `y`), and the fog over them, onto a 2D canvas `w` by `h` CSS pixels.
+	 * Draws the stars around (`x`, `y`), and the fog over them, on a stage that shows `w` by `h` CSS pixels.
 	 * `velocity` stretches the stars. `time` is in seconds.
 	 */
 	draw(
-		ctx: CanvasRenderingContext2D,
 		x: number,
 		y: number,
 		w: number,
@@ -160,20 +162,9 @@ export class StarField {
 		fade: number,
 		time: number
 	): void {
-		const { gl, uniforms } = this;
-		const canvas = gl.canvas as HTMLCanvasElement;
-		const { width, height } = ctx.canvas;
-		if (gl.isContextLost() || !width || !height) return;
-		if (canvas.width !== width || canvas.height !== height) {
-			canvas.width = width;
-			canvas.height = height;
-		}
-		gl.viewport(0, 0, width, height);
-		gl.disable(gl.SCISSOR_TEST);
-		gl.clearColor(0, 0, 0, 0);
-		gl.clear(gl.COLOR_BUFFER_BIT);
-		gl.enable(gl.BLEND);
-		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+		const { stage, uniforms } = this;
+		const { gl, width } = stage;
+		stage.startFull();
 		gl.useProgram(this.program);
 		gl.uniform2f(uniforms.uView, w, h);
 		gl.uniform1f(uniforms.uPixel, w / width);
@@ -199,7 +190,14 @@ export class StarField {
 			}
 		}
 		this.fog?.draw(x, y, w, h, time, fade);
-		finishGpu(gl);
-		ctx.drawImage(canvas, 0, 0, w, h);
+	}
+
+	dispose(): void {
+		const { gl } = this.stage;
+		for (const { vertices, buffer } of this.layers) {
+			gl.deleteVertexArray(vertices);
+			gl.deleteBuffer(buffer);
+		}
+		this.fog?.dispose();
 	}
 }

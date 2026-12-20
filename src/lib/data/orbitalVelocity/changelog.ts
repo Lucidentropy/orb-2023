@@ -8,6 +8,23 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.11',
+		date: '2026-12-20',
+		changes: [
+			'Six more systems: Sol with all its planets, and five more, with a neutron star in one and a black hole in another.',
+			'Gateways and wormholes that take you far away. The first one near Home leads to Sol.',
+			'Some planets have cities, with lights on their dark side.',
+			'Pick several systems on the map to plot a course through all of them.',
+			'Press Y to hail a ship.',
+			'Shields light up where something hits them.',
+			'Retro thrusters for the largest ships, which brake without turning around.',
+			'A bigger radar, with scanners that show how heavy ships are or who they fly for.',
+			'A more detailed Cruiser, and rows of windows on the largest ships.',
+			'Names of traders only show when you point at them or target them.',
+			'The game runs a lot faster, with new options for smooth edges and ship detail.'
+		]
+	},
+	{
 		version: 'v0.004.10',
 		date: '2026-12-20',
 		changes: [

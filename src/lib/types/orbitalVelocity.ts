@@ -42,6 +42,8 @@ export interface ShipState {
 	thrust: boolean;
 	/** Whether its afterburner is on. */
 	boost: boolean;
+	/** Whether its retro thrusters are slowing it down. */
+	retro: boolean;
 	/** The ID of the object the ship is landed on or docked at. */
 	landed: string | null;
 	/** From starting to slow down for a jump until arriving, when it can go far past its top speed. */
@@ -84,6 +86,8 @@ export interface AsteroidField {
 	seed: number;
 	/** How many of each size to scatter over the system. */
 	counts: Record<AsteroidSize, number>;
+	/** Keeps them between two distances from the middle, in pixels. Anywhere if left out. */
+	belt?: [number, number];
 	/** Relative share of each material. Ones left out don't appear. */
 	materials: Partial<Record<AsteroidMaterial, number>>;
 }
@@ -201,10 +205,19 @@ export interface ShipEngine {
 	radius: number;
 }
 
+/** A small nozzle that slows the ship down. */
+export interface ShipRetro {
+	at: [number, number, number];
+	radius: number;
+	/** The way it points, in radians clockwise from the nose. */
+	heading: number;
+}
+
 export interface ShipShape {
 	/** Drawn 2 units long, from -1 at the tail to 1 at the nose. */
 	parts: ModelPart[];
 	engines: ShipEngine[];
+	retros?: ShipRetro[];
 	/** Where weapons can go. A ship only has as many as its specs allow, the first ones first. */
 	hardpoints: { guns: Hardpoint['at'][]; turrets: Hardpoint['at'][] };
 }
@@ -247,7 +260,10 @@ export type OutfitId =
 	| 'afterburner'
 	| 'mass-damper'
 	| 'shield-booster'
-	| 'hull-plating';
+	| 'hull-plating'
+	| 'mass-scanner'
+	| 'faction-scanner'
+	| 'retro-thrusters';
 
 /** What an outfit changes about the ship it's on. */
 export interface OutfitEffects {
@@ -258,6 +274,12 @@ export interface OutfitEffects {
 	shield?: number;
 	shieldRecharge?: number;
 	health?: number;
+	/** The radar shows how heavy ships are. */
+	scanMass?: boolean;
+	/** The radar shows who ships fly for. */
+	scanFaction?: boolean;
+	/** Slows the ship down without turning it around first. */
+	retroThrusters?: boolean;
 }
 
 /** Something a ship can be fitted with. */
@@ -272,6 +294,8 @@ export interface Outfit {
 	/** The kind of hardpoint it takes, or null for equipment inside the ship. */
 	mount: MountKind | null;
 	weapon: WeaponId | null;
+	/** Only fits ships with this flag. */
+	needs?: keyof ShipFlags;
 	effects: OutfitEffects;
 }
 
@@ -363,6 +387,8 @@ export interface ShipFlags {
 	canHaveHangarBay: boolean;
 	/** Small enough to be carried in another ship's hangar bay. */
 	fitsInHangarBay: boolean;
+	/** Has nozzles that can be fitted with retro thrusters. */
+	canUseRetroThrusters: boolean;
 }
 
 export interface ShipStats {
@@ -445,8 +471,10 @@ export interface GameOptions {
 	resolution: number;
 	/** Draws at half the screen's resolution, whatever `resolution` says, and shows the pixels. */
 	pixelated: boolean;
-	/** How many times larger than shown ships and stations are drawn at most. 1 is off. */
-	smoothing: number;
+	/** Smooths the edges of ships, stations and rocks. */
+	smoothing: boolean;
+	/** How detailed ships stay as they get smaller on screen, 1 for the most. */
+	shipDetail: number;
 	/** Frames per second at most, or 0 for as many as the screen shows. */
 	frameLimit: number;
 	nebula: number;
@@ -616,6 +644,22 @@ export interface PlanetLook {
 	surface: PlanetSurface;
 	atmosphere: PlanetAtmosphere | null;
 	rings: PlanetRings | null;
+	/** Null for a planet that nobody lives on, or that keeps its lights off. */
+	cities: PlanetCities | null;
+}
+
+/** Built-up areas on dry land, which light up at night. */
+export interface PlanetCities {
+	seed: number;
+	/** 0 is a few towns, 1 covers nearly all of the land. */
+	cover: number;
+	/** Higher makes more, smaller cities. */
+	scale: number;
+	/** How much the buildings show by day, 0 to 1. */
+	buildings: number;
+	/** How bright the lights are at night. */
+	lights: number;
+	color: LinearColor;
 }
 
 /** The layer over the surface: haze around the edge, and clouds that turn on their own. */
@@ -688,10 +732,18 @@ interface SystemObjectBase {
 	axis: [number, number, number];
 	/** Radians per second. */
 	spin: number;
+	/** Where flying into it comes out. It has to lead back here. */
+	gateway?: Gateway;
+}
+
+/** The far end of a wormhole: an object in another system. */
+export interface Gateway {
+	system: string;
+	object: string;
 }
 
 /** The properties every kind of object shares, which can be edited in the game. */
-export type ObjectProps = Omit<SystemObjectBase, 'id' | 'orbit'>;
+export type ObjectProps = Omit<SystemObjectBase, 'id' | 'orbit' | 'gateway'>;
 
 export interface Planet extends SystemObjectBase, PlanetLook {
 	kind: 'planet';
@@ -802,7 +854,8 @@ export type StationClassId =
 	| 'relay'
 	| 'refinery'
 	| 'starbase'
-	| 'drydock';
+	| 'drydock'
+	| 'gate';
 
 /** A kind of station, with the settings each one starts from. */
 export interface StationClass
@@ -819,7 +872,23 @@ export interface Station extends SystemObjectBase, StationLook {
 	stationClass: StationClassId;
 }
 
-export type SystemObject = Planet | Station;
+/** Things in space that aren't solid. Each has an entry in `PHENOMENA`. */
+export type PhenomenonId = 'neutron-star' | 'black-hole' | 'wormhole' | 'remnant' | 'comet';
+
+export type PhenomenonColors = Record<'primary' | 'secondary' | 'light', LinearColor>;
+
+export interface PhenomenonLook {
+	phenomenon: PhenomenonId;
+	/** A value for each of its kind's `controls`. */
+	settings: Record<string, number>;
+	colors: PhenomenonColors;
+}
+
+export interface Phenomenon extends SystemObjectBase, PhenomenonLook {
+	kind: 'phenomenon';
+}
+
+export type SystemObject = Planet | Station | Phenomenon;
 
 /** What lights up a system's objects and ships. */
 export interface SystemLight {

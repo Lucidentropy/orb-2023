@@ -90,6 +90,10 @@ uniform float uTurn;
 uniform float uCloudShadow;
 uniform samplerCube uColorMap;
 uniform samplerCube uNormalMap;
+uniform samplerCube uCityMap;
+/** How much buildings show, and the color of their lights, both 0 without any. */
+uniform float uBuildings;
+uniform vec3 uCityLight;
 /** How much the color map's mask shines in sunlight, and the color it glows in the dark. */
 uniform float uGlint;
 uniform vec3 uGlow;
@@ -120,6 +124,8 @@ void main() {
 	vec3 round = vec3(p, sqrt(max(1.0 - r * r, 0.0)));
 	vec3 spot = turn(round * uBasis, uTurn);
 	vec4 ground = uFlow > 0.0 ? flowing(spot) : texture(uColorMap, spot);
+	vec3 city = texture(uCityMap, spot).rgb * step(0.001, uBuildings + uCityLight.r + uCityLight.b);
+	ground.rgb = mix(ground.rgb, vec3(0.42, 0.42, 0.44) + city.b * 0.22, city.g * uBuildings);
 	vec3 normal = normalize(texture(uNormalMap, spot).xyz * 2.0 - 1.0);
 	normal = uBasis * turn(normal, -uTurn);
 
@@ -137,6 +143,9 @@ void main() {
 	vec3 light = vec3(2.1, 1.98, 1.82) * uSunColor * sun * shadow + vec3(0.006, 0.009, 0.016);
 	vec3 lit = ground.rgb * ground.rgb * light + vec3(0.3, 0.27, 0.21) * uSunColor * glint;
 	lit += uGlow * (ground.a * 0.9 + pow(ground.a, 3.0) * vec3(1.2, 2.2, 2.0));
+	float day = sun * shadow * max(uSunColor.r, max(uSunColor.g, uSunColor.b));
+	float night = 1.0 - smoothstep(0.02, 0.3, day);
+	lit += (uCityLight * city.r + vec3(0.5) * uCityLight.g * pow(city.r, 3.0)) * night;
 	color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0) * inside;
 }`;
 

@@ -1,10 +1,10 @@
 import { afterPaint } from '$lib/client/afterPaint';
 import type { Jump } from '$lib/orbitalVelocity/jump';
 import type { LinearColor, ShipState, StarSystem } from '$lib/types/orbitalVelocity';
-import { toHex } from './colors';
 import { compileInBackground } from './compileProgram';
 import { QUAD_VERTEX } from './planetShaders';
-import { finishGpu, watchGpu } from './gpuMeter';
+import { finishGpu, startGpu } from './gpuMeter';
+import type { Stage } from './stage';
 
 /** The effect is soft, so it's drawn small and stretched. */
 const MAX_WIDTH = 1100;
@@ -107,49 +107,41 @@ export function skyTint({ sky }: StarSystem): LinearColor {
 
 /** Draws hyperspace over the whole view, streaming past the ship and fading from one system's colors to the next's. */
 export class HyperspaceRenderer {
-	private canvas = document.createElement('canvas');
-	private gl: WebGL2RenderingContext | null = null;
+	private program: WebGLProgram | null = null;
 	private at = {} as Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
-	private ready = false;
 	private disposed = false;
 	private time = 0;
+
+	constructor(private stage: Stage) {}
 
 	async start(): Promise<void> {
 		await afterPaint();
 		if (this.disposed) return;
-		const gl = this.canvas.getContext('webgl2', { antialias: false, depth: false });
-		if (!gl) return;
-		this.gl = gl;
-		watchGpu(gl, 'hyperspace');
+		const { gl } = this.stage;
 		const program = await compileInBackground(gl, QUAD_VERTEX, FRAGMENT);
 		if (this.disposed) return;
-		gl.useProgram(program);
 		for (const name of UNIFORMS) this.at[name] = gl.getUniformLocation(program, name);
-		this.ready = true;
+		this.program = program;
 	}
 
-	draw(ctx: CanvasRenderingContext2D, jump: Jump, dt: number, w: number, h: number): void {
+	draw(jump: Jump, dt: number, w: number, h: number): void {
 		const { outer, inner } = jump.opening;
 		if (!outer || inner === 1) {
 			this.time = 0;
 			return;
 		}
 		this.time += dt;
-		const { gl, canvas, at } = this;
-		if (jump.calm || !this.ready || !gl || gl.isContextLost()) {
-			ctx.globalAlpha = outer * (1 - inner);
-			ctx.fillStyle = '#040a16';
-			ctx.fillRect(0, 0, w, h);
-			ctx.globalAlpha = 1;
+		const { stage, at, program } = this;
+		const { gl } = stage;
+		if (jump.calm || !program) {
+			stage.fill([0.016, 0.039, 0.086], outer * (1 - inner));
 			return;
 		}
 		const scale = Math.min(1, MAX_WIDTH / w);
 		const [columns, rows] = [Math.round(w * scale), Math.round(h * scale)];
-		if (canvas.width !== columns || canvas.height !== rows) {
-			canvas.width = columns;
-			canvas.height = rows;
-		}
-		gl.viewport(0, 0, columns, rows);
+		startGpu(gl, 'hyperspace');
+		stage.startPicture(columns, rows, false);
+		gl.useProgram(program);
 		const half = Math.min(w, h);
 		gl.uniform2f(at.uShape, w / half, h / half);
 		gl.uniform2f(at.uAhead, Math.sin(jump.bearing), Math.cos(jump.bearing));
@@ -158,45 +150,38 @@ export class HyperspaceRenderer {
 		gl.uniform1f(at.uInner, inner);
 		gl.uniform3fv(at.uFrom, skyTint(jump.from));
 		gl.uniform3fv(at.uTo, skyTint(jump.to));
-		gl.clear(gl.COLOR_BUFFER_BIT);
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+		stage.paint(columns, rows, 0, 0, w, h);
 		finishGpu(gl);
-		ctx.drawImage(canvas, 0, 0, w, h);
 	}
 
 	dispose(): void {
 		this.disposed = true;
-		void afterPaint().then(() => this.gl?.getExtension('WEBGL_lose_context')?.loseContext());
 	}
 }
 
 const STREAKS = 34;
+const PALE: LinearColor = [0.89, 0.94, 1];
 
-/** Light gathering on a ship that's charging, in the next system's color, inside a ring that fills up. */
-export function drawCharge(
-	ctx: CanvasRenderingContext2D,
+/** How far from a charging ship its ring is, in pixels. */
+export const chargeRing = (length: number) => Math.max(34, length * 0.8);
+
+/** Light gathering on a ship that's charging, in the next system's color. */
+export function addCharge(
+	{ lights }: Stage,
 	x: number,
 	y: number,
 	{ charge, to, phase, calm }: Jump,
 	length: number
 ): void {
 	if (phase !== 'charge') return;
-	const ring = Math.max(34, length * 0.8);
-	const tint = toHex(skyTint(to));
-	ctx.save();
-	ctx.translate(x, y);
-	ctx.globalCompositeOperation = 'lighter';
-
+	const ring = chargeRing(length);
+	const tint = skyTint(to).map((part) => part ** (1 / 2.2)) as LinearColor;
+	const strength = 0.1 + charge * 0.6;
 	const reach = ring * (0.7 + charge * 0.9);
-	const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
-	glow.addColorStop(0, '#dcebff');
-	glow.addColorStop(0.25, tint);
-	glow.addColorStop(1, `${tint}00`);
-	ctx.globalAlpha = 0.1 + charge * 0.6;
-	ctx.fillStyle = glow;
-	ctx.fillRect(-reach, -reach, reach * 2, reach * 2);
+	lights.glow(x, y, reach, tint, strength);
+	lights.glow(x, y, reach * 0.4, PALE, strength * 0.8);
 
-	ctx.lineCap = 'round';
 	const seconds = performance.now() / 1000;
 	for (let i = 0; i < (calm ? 0 : STREAKS); i++) {
 		const own = (i * 0.618034) % 1;
@@ -205,32 +190,45 @@ export function drawCharge(
 		const trail = 6 + 34 * fall * (0.4 + charge);
 		const angle = i * 2.399963 + seconds * 0.15;
 		const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
-		ctx.globalAlpha = Math.sin(fall * Math.PI) * (0.25 + charge * 0.65);
-		ctx.strokeStyle = i % 3 ? tint : '#e4f0ff';
-		ctx.lineWidth = 1 + own;
-		ctx.beginPath();
-		ctx.moveTo(dx * far, dy * far);
-		ctx.lineTo(dx * (far + trail), dy * (far + trail));
-		ctx.stroke();
+		lights.add(
+			'line',
+			x + dx * far,
+			y + dy * far,
+			x + dx * (far + trail),
+			y + dy * (far + trail),
+			(1 + own) / 2,
+			i % 3 ? tint : PALE,
+			Math.sin(fall * Math.PI) * (0.25 + charge * 0.65)
+		);
 	}
+}
 
-	ctx.globalCompositeOperation = 'source-over';
+/** The ring around a charging ship that fills up. */
+export function drawChargeRing(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	{ charge, phase }: Jump,
+	radius: number
+): void {
+	if (phase !== 'charge') return;
+	ctx.save();
 	ctx.lineWidth = 3;
 	ctx.strokeStyle = '#9cc8ff';
 	ctx.globalAlpha = 0.2;
 	ctx.beginPath();
-	ctx.arc(0, 0, ring, 0, Math.PI * 2);
+	ctx.arc(x, y, radius, 0, Math.PI * 2);
 	ctx.stroke();
 	ctx.globalAlpha = 0.95;
 	ctx.beginPath();
-	ctx.arc(0, 0, ring, -Math.PI / 2, (charge * 2 - 0.5) * Math.PI);
+	ctx.arc(x, y, radius, -Math.PI / 2, (charge * 2 - 0.5) * Math.PI);
 	ctx.stroke();
 	ctx.restore();
 }
 
 /** The light a ship leaves behind it while going faster than its engines could take it. */
-export function drawWake(
-	ctx: CanvasRenderingContext2D,
+export function addWake(
+	{ lights }: Stage,
 	x: number,
 	y: number,
 	ship: ShipState,
@@ -240,19 +238,7 @@ export function drawWake(
 	const speed = Math.hypot(ship.vx, ship.vy);
 	const length = Math.min(900, (speed - maxSpeed) * 0.07);
 	if (!ship.jumping || length < 4) return;
-	ctx.save();
-	ctx.translate(x, y);
-	ctx.rotate(Math.atan2(ship.vx, -ship.vy));
-	const glow = ctx.createLinearGradient(0, 0, 0, length);
-	glow.addColorStop(0, 'rgba(190, 225, 255, 0.75)');
-	glow.addColorStop(0.3, 'rgba(90, 160, 255, 0.3)');
-	glow.addColorStop(1, 'rgba(60, 120, 255, 0)');
-	ctx.fillStyle = glow;
-	ctx.beginPath();
-	ctx.moveTo(-width / 2, 0);
-	ctx.quadraticCurveTo(0, -width * 0.6, width / 2, 0);
-	ctx.lineTo(0, length);
-	ctx.closePath();
-	ctx.fill();
-	ctx.restore();
+	const [x1, y1] = [x - (ship.vx / speed) * length, y - (ship.vy / speed) * length];
+	lights.add('tongue', x, y, x1, y1, width / 2, [0.3, 0.55, 0.95], 0.6);
+	lights.glow(x, y, width * 0.8, [0.6, 0.8, 1], 0.5);
 }

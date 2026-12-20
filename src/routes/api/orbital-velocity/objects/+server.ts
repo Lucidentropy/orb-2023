@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { json } from '@sveltejs/kit';
 import { readPlanetLook } from '$lib/data/orbitalVelocity/lookTuning';
 import { readObjectProps, savedProps } from '$lib/data/orbitalVelocity/objectTuning';
+import { readPhenomenonLook } from '$lib/data/orbitalVelocity/phenomena';
 import { readOrbit, setOrbit } from '$lib/data/orbitalVelocity/orbits';
 import { readStationLook, savedStationLook } from '$lib/data/orbitalVelocity/stationTuning';
 import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
@@ -13,8 +14,12 @@ import { writeTuning } from '$lib/server/tuningFile';
 
 const SYSTEMS_FOLDER = 'src/lib/data/orbitalVelocity/systems';
 
-const readLook = (object: SystemObject, look: unknown) =>
-	object.kind === 'planet' ? readPlanetLook(look) : readStationLook(object.stationClass, look);
+function readLook(object: SystemObject, look: unknown) {
+	if (object.kind === 'planet') return readPlanetLook(look);
+	if (object.kind === 'station') return readStationLook(object.stationClass, look);
+	const read = readPhenomenonLook(look);
+	return read?.phenomenon === object.phenomenon ? read : null;
+}
 
 /** Saves an edited system object into the source file. Only works on the dev machine. */
 export const PUT = async (event) => {
@@ -35,7 +40,7 @@ export const PUT = async (event) => {
 	// Only this object's entry changes, so edits made to the file by hand stay.
 	const file = `${SYSTEMS_FOLDER}/${system.id}.json`;
 	const all = JSON.parse(await readFile(file, 'utf8'));
-	const savedLook = object.kind === 'planet' ? look : savedStationLook(object);
+	const savedLook = object.kind === 'station' ? savedStationLook(object) : look;
 	all[object.id] = {
 		...savedProps(object),
 		...(orbit && { orbit }),

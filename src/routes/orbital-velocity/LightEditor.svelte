@@ -1,14 +1,22 @@
 <script module lang="ts">
 	import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
-	import type { StarSystem, SystemLight } from '$lib/types/orbitalVelocity';
+	import type { AsteroidField, StarSystem, SystemLight } from '$lib/types/orbitalVelocity';
+
+	type Counts = AsteroidField['counts'];
+	const NO_ASTEROIDS: Counts = { large: 0, medium: 0, small: 0 };
+	const countsOf = ({ asteroids }: StarSystem) => ({ ...(asteroids?.counts ?? NO_ASTEROIDS) });
 
 	/** What's in the files, as the systems themselves change while editing. */
-	const saved = $state<Record<string, SystemLight>>(
-		Object.fromEntries(SYSTEMS.map(({ id, light }) => [id, light]))
+	const saved = $state<Record<string, { light: SystemLight; counts: Counts }>>(
+		Object.fromEntries(
+			SYSTEMS.map((system) => [system.id, { light: system.light, counts: countsOf(system) }])
+		)
 	);
 </script>
 
 <script lang="ts">
+	import { ASTEROID_COUNTS } from '$lib/data/orbitalVelocity/asteroids';
+	import { isSun } from '$lib/data/orbitalVelocity/phenomena';
 	import { LIGHT_NUMBERS } from '$lib/data/orbitalVelocity/lighting';
 	import { saveTuning } from './saveTuning';
 	import TuneColor from './TuneColor.svelte';
@@ -19,15 +27,20 @@
 		system: StarSystem;
 		/** Called when a control is let go, so the keys fly the ship again. */
 		onrelease: () => void;
+		/** Called when the number of asteroids has changed. */
+		onasteroids: () => void;
 	}
 
-	let { system, onrelease }: Props = $props();
+	let { system, onrelease, onasteroids }: Props = $props();
 
 	let light = $derived(system.light);
-	let starless = $derived(
-		!system.objects.some((each) => each.kind === 'planet' && each.surface.type === 'star')
-	);
-	let changed = $derived(JSON.stringify(light) !== JSON.stringify(saved[system.id]));
+	let counts = $derived(countsOf(system));
+	let starless = $derived(!system.objects.some(isSun));
+	let changed = $derived(JSON.stringify({ light, counts }) !== JSON.stringify(saved[system.id]));
+	const sizes = Object.entries(ASTEROID_COUNTS) as [
+		keyof Counts,
+		(typeof ASTEROID_COUNTS)['large']
+	][];
 
 	/** Replaces the light in the system as well, where the game reads it. */
 	function change(changes: Partial<SystemLight>) {
@@ -35,23 +48,38 @@
 		system.light = light;
 	}
 
+	/** Only scattered again once the slider is let go, as that takes a moment. */
+	function scatter(next: Counts) {
+		counts = next;
+		if (!system.asteroids) return;
+		if (JSON.stringify(system.asteroids.counts) === JSON.stringify(next)) return;
+		system.asteroids.counts = { ...next };
+		onasteroids();
+	}
+
 	async function save() {
 		const { id } = system;
-		const sent = light;
-		await saveTuning('lighting', { id, light: sent });
+		const sent = { light, counts };
+		await saveTuning('lighting', { id, light, asteroids: counts });
 		saved[id] = sent;
+	}
+
+	function reset() {
+		const { light, counts } = $state.snapshot(saved[system.id]) as (typeof saved)[string];
+		change(light);
+		scatter(counts);
 	}
 </script>
 
 <TunePanel
-	title="Edit lighting"
+	title="Edit system"
 	noun="system"
 	options={[system]}
 	selected={system.id}
 	onselect={onrelease}
 	{changed}
 	onsave={save}
-	onreset={() => change($state.snapshot(saved[system.id]) as SystemLight)}
+	onreset={reset}
 >
 	<label class="check text-white">
 		<input
@@ -97,4 +125,18 @@
 		onchange={(strength) => change({ strength })}
 		{onrelease}
 	/>
+	{#if system.asteroids}
+		{#each sizes as [size, control] (size)}
+			<TuneSlider
+				id="asteroids-{size}"
+				{control}
+				value={counts[size]}
+				onchange={(value) => (counts = { ...counts, [size]: value })}
+				onrelease={() => {
+					scatter(counts);
+					onrelease();
+				}}
+			/>
+		{/each}
+	{/if}
 </TunePanel>

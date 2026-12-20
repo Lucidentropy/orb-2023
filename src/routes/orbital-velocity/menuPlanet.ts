@@ -5,7 +5,9 @@ import type { Planet, PlanetLook } from '$lib/types/orbitalVelocity';
 import { isCalm } from './graphics';
 import { gentle, nextFrame, type Pause } from './pause';
 import { PlanetRenderer } from './planetRenderer';
-import { randomLook, randomProps } from './randomize';
+import { randomLook } from '$lib/orbitalVelocity/randomLook';
+import { randomProps } from './randomize';
+import { Stage } from './stage';
 
 /** Only its shape matters, not its place. The size is enough for the detailed maps. */
 const RADIUS = 200;
@@ -65,9 +67,9 @@ const randomPlanet = (): Planet => ({
 	radius: RADIUS
 });
 
-function makePlanet(pause: Pause) {
+function makePlanet(stage: Stage, pause: Pause) {
 	const planet = randomPlanet();
-	const renderer = new PlanetRenderer({ objects: [planet] });
+	const renderer = new PlanetRenderer(stage, { objects: [planet] });
 	renderer
 		.start(pause)
 		.catch((err) => console.error('[orbital-velocity] menu planet failed:', err));
@@ -79,9 +81,10 @@ function makePlanet(pause: Pause) {
  * removed. Double-clicking it fades it out, and a new one in once that has been made.
  */
 export function menuPlanet(canvas: HTMLCanvasElement): () => void {
-	const ctx = canvas.getContext('2d')!;
+	const stage = Stage.create(canvas, true);
+	if (!stage) return () => {};
 	const settled = afterPaint();
-	let shown = makePlanet(() => settled.then(nextFrame));
+	let shown = makePlanet(stage, () => settled.then(nextFrame));
 	let next: typeof shown | null = null;
 	let opacity = 1;
 
@@ -109,14 +112,12 @@ export function menuPlanet(canvas: HTMLCanvasElement): () => void {
 		const still = isCalm() && now - madeAt > SETTLE_MS;
 		if (still && canvas.width === pixels) return;
 		if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
-		const scale = pixels / view;
-		ctx.setTransform(scale, 0, 0, scale, 0, 0);
-		ctx.clearRect(0, 0, view, view);
-		shown.renderer.draw(ctx, shown.planet, 0, 0, view, view);
+		stage.begin(pixels / view);
+		shown.renderer.draw(shown.planet, 0, 0, view, view);
 	});
 
 	const change = () => {
-		if (opacity === 1) next ??= makePlanet(gentle);
+		if (opacity === 1) next ??= makePlanet(stage, gentle);
 	};
 	canvas.addEventListener('dblclick', change);
 
@@ -125,5 +126,6 @@ export function menuPlanet(canvas: HTMLCanvasElement): () => void {
 		canvas.removeEventListener('dblclick', change);
 		shown.renderer.dispose();
 		next?.renderer.dispose();
+		stage.dispose();
 	};
 }

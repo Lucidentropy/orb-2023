@@ -1,0 +1,57 @@
+import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { savedCounts } from '../asteroids';
+import { savedLight } from '../lighting';
+import { placePlanet } from '../planets';
+import { placeStation, type StationPlace } from '../stations';
+import { DEFAULT_TRAFFIC } from '../traffic';
+import sol from './sol.json';
+
+/** Sizes and distances are in the right order, but nowhere near to scale. */
+export const SOL_SYSTEM: StarSystem = {
+	id: 'sol',
+	name: 'Sol',
+	map: { x: -240, y: 150 },
+	links: ['quillon'],
+	objects: [
+		placePlanet('sol-sun', sol['sol-sun']),
+		placePlanet('sol-mercury', sol['sol-mercury']),
+		placePlanet('sol-venus', sol['sol-venus']),
+		placePlanet('sol-earth', sol['sol-earth']),
+		placePlanet('sol-moon', sol['sol-moon']),
+		placePlanet('sol-mars', sol['sol-mars']),
+		placePlanet('sol-jupiter', sol['sol-jupiter']),
+		placePlanet('sol-saturn', sol['sol-saturn']),
+		placePlanet('sol-uranus', sol['sol-uranus']),
+		placePlanet('sol-neptune', sol['sol-neptune']),
+		placeStation('ring', {
+			id: 'sol-orbital',
+			...(sol['sol-orbital'] as StationPlace)
+		}),
+		placeStation('gate', {
+			id: 'sol-gate',
+			gateway: { system: 'home', object: 'orb-gate' },
+			...(sol['sol-gate'] as StationPlace)
+		})
+	],
+	light: savedLight(sol),
+	traffic: DEFAULT_TRAFFIC,
+	sky: {
+		seed: 61,
+		nebula: {
+			brightness: 0.55,
+			zoom: 2.2,
+			softness: 0.45,
+			cloud: [0.02, 0.018, 0.026],
+			accent: [0.03, 0.018, 0.012],
+			core: [0.12, 0.09, 0.06]
+		},
+		fog: 0.2,
+		starDensity: 1.3
+	},
+	asteroids: {
+		seed: 6100,
+		counts: savedCounts(sol) ?? { large: 10, medium: 120, small: 420 },
+		materials: { stone: 2, brown: 1, carbon: 2, ice: 0.2 },
+		belt: [2030, 2400]
+	}
+};

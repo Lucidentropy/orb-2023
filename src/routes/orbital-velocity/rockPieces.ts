@@ -1,6 +1,6 @@
 import { ROCK_BREAKUP } from '$lib/data/orbitalVelocity/asteroids';
 import type { Asteroid } from '$lib/types/orbitalVelocity';
-import { between } from './random';
+import { between } from '$lib/orbitalVelocity/random';
 
 const { pieces, volume, speed, spin, smallest, drag, crumbleSeconds } = ROCK_BREAKUP;
 

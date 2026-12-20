@@ -7,6 +7,7 @@
 <script lang="ts">
 	import {
 		LOOK_CONTROLS,
+		STARTING_CITIES,
 		STARTING_SHELL,
 		startingLook,
 		SURFACE_TYPES,
@@ -31,7 +32,7 @@
 
 	const RING_WIDTH = 0.1;
 
-	let { surface, atmosphere, rings } = $derived(look);
+	let { surface, atmosphere, rings, cities } = $derived(look);
 
 	function setSurface(changes: object) {
 		onchange({ ...look, surface: { ...surface, ...changes } });
@@ -47,6 +48,10 @@
 
 	function setShell(changes: object) {
 		if (atmosphere?.shell) setAir({ shell: { ...atmosphere.shell, ...changes } });
+	}
+
+	function setCities(changes: object) {
+		if (cities) onchange({ ...look, cities: { ...cities, ...changes } });
 	}
 
 	/** Moving one edge pushes the other along, so the rings never turn inside out. */
@@ -74,6 +79,10 @@
 
 	function toggleShell(on: boolean) {
 		setAir({ shell: on ? copy(saved.atmosphere?.shell ?? STARTING_SHELL) : null });
+	}
+
+	function toggleCities(on: boolean) {
+		onchange({ ...look, cities: on ? copy(saved.cities ?? STARTING_CITIES) : null });
 	}
 
 	function toggleRings(on: boolean) {
@@ -165,6 +174,14 @@
 		{#if atmosphere.shell}
 			{@render colors('shell', LOOK_CONTROLS.shell, atmosphere.shell, setShell)}
 			{@render numbers('shell', LOOK_CONTROLS.shell, atmosphere.shell, setShell)}
+		{/if}
+	{/if}
+
+	{#if surface.type !== 'gas'}
+		{@render toggle('Cities', !!cities, toggleCities)}
+		{#if cities}
+			{@render colors('cities', LOOK_CONTROLS.cities, cities, setCities)}
+			{@render numbers('cities', LOOK_CONTROLS.cities, cities, setCities)}
 		{/if}
 	{/if}
 

@@ -6,6 +6,7 @@ import {
 	bridge,
 	cannon,
 	clutter,
+	deckWindows,
 	drive,
 	engineType,
 	fin,
@@ -16,6 +17,7 @@ import {
 	pipes,
 	plate,
 	ribs,
+	retroDrive,
 	ROUND,
 	sideLights,
 	slab,
@@ -121,6 +123,10 @@ export const DESTROYER: ShipDesign = {
 				[0, -0.9, 0, 0.09],
 				[0.2, -0.82, -0.02, 0.05]
 			]);
+			const slowing = retroDrive([
+				[0.07, 0.56, 0.02, 0.018],
+				[0.335, 0.2, -0.01, 0.016, true]
+			]);
 			return {
 				parts: [
 					front,
@@ -178,9 +184,11 @@ export const DESTROYER: ShipDesign = {
 						marked: 0.24
 					}),
 					...main.nozzles,
+					...slowing.nozzles,
 					...sideLights(0.335, 0.3, 0.1, 0.5)
 				],
 				engines: main.engines,
+				retros: slowing.retros,
 				hardpoints: {
 					guns: [...pair(0.24, muzzle, 0.1), ...pair(0.24, muzzle, -0.12)],
 					turrets: [
@@ -224,6 +232,10 @@ export const BATTLECRUISER: ShipDesign = {
 			const main = drive(engine, [
 				[0.075, -0.92, 0.01, 0.05],
 				[0.2, -0.88, -0.01, 0.034]
+			]);
+			const slowing = retroDrive([
+				[x * 0.86, 0.5, 0, 0.014],
+				[0.245, -0.64, -0.01, 0.014, true]
 			]);
 			return {
 				parts: [
@@ -318,6 +330,7 @@ export const BATTLECRUISER: ShipDesign = {
 					...bridge([0, -0.58, 0.145], [0.11, 0.12, 0.1 * tower]),
 					...vents(7, [0, 0.1], [-0.86, -0.7], 0.153),
 					...clutter(131, 14, [0.11, 0.135], [-0.86, -0.5], 0.118, 0.02),
+					...deckWindows(stern, 15, 0.012, 0.05, 0.006),
 					...windows(10, 0.152, [-0.86, -0.52], 0.03, 0.009),
 					...windows(10, 0.152, [-0.86, -0.52], -0.01, 0.009),
 					// Outer engines on short arms.
@@ -329,10 +342,12 @@ export const BATTLECRUISER: ShipDesign = {
 					...pipes(2, 0.16, [-0.8, -0.6], 0.05, 0.016),
 					mast([0.05, -0.76, 0.15], 0.1, MIRROR),
 					...main.nozzles,
+					...slowing.nozzles,
 					...sideLights(0.25, -0.7, -0.01, 0.35),
 					...sideLights(0.108, 0.74, 0, 0.3)
 				],
 				engines: main.engines,
+				retros: slowing.retros,
 				hardpoints: {
 					guns: [...pair(0.09, 0.86, 0), ...pair(0.2, -0.61, 0.035), ...pair(x + 0.05, 0.5, 0)],
 					turrets: [
@@ -365,8 +380,96 @@ export const CRUISER: ShipDesign = {
 				[0.28, -0.92, 0, 0.08],
 				[0.1, -0.88, 0.01, 0.05]
 			]);
+			const slowing = retroDrive([
+				[0.24, 0.372, -0.02, 0.014],
+				[side, 0.0, -0.03, 0.013, true]
+			]);
+			/** Half the width of the main hull's top. */
+			const edge = (y: number) => (y > 0.1 ? 0.24 - ((y - 0.1) / 0.62) * 0.09 : 0.24) * 0.95;
+			const decks = block('hull', [0, -0.3, 0.19], [0.13, 0.3, 0.07], {
+				front: [0.8, 0.7],
+				bevel: 0.012
+			});
+			const belt = block('plating', [side - 0.01, -0.26, -0.065], [0.05, 0.58, 0.045], {
+				front: [0.8, 0.8],
+				mirror: true
+			});
 			return {
 				parts: [
+					// Armor on the edge of the deck, in pieces with gaps between them.
+					...Array.from({ length: 8 }, (_, i): ModelPart => {
+						const [back, front] = [-0.02 + i * 0.085, 0.052 + i * 0.085];
+						return plate(
+							i % 3 === 1 ? 'plating' : 'hull',
+							[
+								[edge(back) - 0.055, back],
+								[edge(front) - 0.05, front],
+								[edge(front) - 0.005, front - 0.012],
+								[edge(back) - 0.005, back]
+							],
+							[0.064, 0.082],
+							{ top: 0.94, mirror: true }
+						);
+					}),
+					// A sharp prow with sensors in it.
+					plate(
+						'plating',
+						bothSides([
+							[0.025, 0.99],
+							[0.065, 0.93],
+							[0.09, 0.86],
+							[0.05, 0.82]
+						]),
+						[0.05, 0.085],
+						{ top: 0.85 }
+					),
+					block('nozzles', [0, 0.885, 0.088], [0.05, 0.05, 0.01]),
+					block('trim', [0, 0.885, 0.096], [0.03, 0.03, 0.014], { ...ROUND, front: [0.8, 0.8] }),
+					...[0.02, -0.02, -0.06].map((z) =>
+						block('trim', [0.11, 0.84, z], [0.012, 0.16, 0.008], MIRROR)
+					),
+					mast([0.03, 0.8, 0.1], 0.07, MIRROR),
+					// Missile hatches ahead of the first turret's deck.
+					...[0.3, 0.345, 0.39].flatMap((y) => [
+						block('trim', [0.07, y, 0.121], [0.036, 0.036, 0.01], MIRROR),
+						block('nozzles', [0.07, y, 0.127], [0.022, 0.022, 0.006], MIRROR)
+					]),
+					// Rings under the turrets.
+					...(
+						[
+							[0, 0.6, 0.118],
+							[0, 0.04, 0.168],
+							[side - 0.08, 0.04, 0.09],
+							[side - 0.08, -0.48, 0.09]
+						] as const
+					).map(([x, y, z]) =>
+						block('trim', [x, y, z], [0.1, 0.1, 0.016], { bevel: 0.004, mirror: x !== 0 })
+					),
+					// Decks in steps in front of the tower.
+					decks,
+					...deckWindows(decks, 9, 0.012, 0.012, 0.006),
+					...deckWindows(decks, 9, 0.008, -0.012, 0.006),
+					block('plating', [0, -0.24, 0.23], [0.08, 0.12, 0.03], { front: [0.8, 0.7] }),
+					block('accent', [0, -0.14, 0.2], [0.07, 0.014, 0.05]),
+					...clutter(33, 6, [0.01, 0.045], [-0.4, -0.3], 0.224, 0.018),
+					...pipes(3, 0.055, [-0.1, 0.16], 0.172, 0.012),
+					...vents(5, [0, 0.05], [-0.1, 0], 0.172),
+					block('faction', [0, 0.2, 0.171], [0.03, 0.14, 0.008], { front: [0.2, 1] }),
+					// A small tower on each side, for landings.
+					block('hull', [0.13, -0.56, 0.15], [0.05, 0.12, 0.07], {
+						front: [0.8, 0.8],
+						bevel: 0.01,
+						mirror: true
+					}),
+					block('windows', [0.13, -0.505, 0.172], [0.036, 0.02, 0.012], {
+						light: 'steady',
+						mirror: true
+					}),
+					mast([0.13, -0.6, 0.18], 0.09, MIRROR),
+					belt,
+					...ribs(belt, 9, 'trim', 0.008),
+					...windows(12, side - 0.002, [-0.52, 0.02], 0.04, 0.008),
+					...clutter(37, 10, [0.2, 0.22], [-0.66, -0.1], 0.066, 0.022),
 					plate(
 						'hull',
 						bothSides([
@@ -434,6 +537,9 @@ export const CRUISER: ShipDesign = {
 					...clutter(17, 10, [0.25, side - 0.06], [-0.22, 0.04], 0.088, 0.026),
 					// Hangar doors along the sides.
 					block('nozzles', [side - 0.004, -0.24, -0.02], [0.02, 0.26, 0.06], MIRROR),
+					...[-0.375, -0.24, -0.105].map((y) =>
+						block('trim', [side, y, -0.02], [0.022, 0.012, 0.07], MIRROR)
+					),
 					...windows(5, side + 0.004, [-0.36, -0.12], 0.018, 0.012),
 					// Engine blocks.
 					block('plating', [0.28, -0.76, 0], [0.26, 0.36, 0.25], {
@@ -442,15 +548,21 @@ export const CRUISER: ShipDesign = {
 						mirror: true
 					}),
 					block('accent', [0.28, -0.8, 0], [0.262, 0.04, 0.25], { bevel: 0.05, mirror: true }),
+					block('trim', [0.28, -0.9, 0], [0.268, 0.02, 0.256], { bevel: 0.05, mirror: true }),
+					block('hull', [0.28, -0.7, 0.1], [0.12, 0.14, 0.05], { front: [0.8, 0.5], mirror: true }),
+					...clutter(39, 8, [0.2, 0.36], [-0.78, -0.64], 0.112, 0.024),
+					...windows(5, 0.41, [-0.76, -0.64], -0.02, 0.01),
 					...vents(4, [0.28, 0.12], [-0.92, -0.82], 0.12),
 					...pipes(3, 0.22, [-0.76, -0.62], 0.118, 0.018),
 					block('plating', [0, -0.82, 0.01], [0.32, 0.14, 0.2], { bevel: 0.04 }),
 					mast([0.05, -0.64, 0.17], 0.16, MIRROR),
 					...main.nozzles,
+					...slowing.nozzles,
 					...sideLights(side + 0.01, 0.02, -0.01, 0.45),
 					...sideLights(0.42, -0.8, 0, 0.45)
 				],
 				engines: main.engines,
+				retros: slowing.retros,
 				hardpoints: {
 					guns: [...pair(0.1, 0.8, 0.05), ...pair(0.27, 0.32, 0.07)],
 					turrets: [
@@ -489,6 +601,11 @@ export const DREADNOUGHT: ShipDesign = {
 				[0.28, -0.9, 0.07, 0.02],
 				[0, -0.92, 0.04, 0.03],
 				[0, -0.92, -0.03, 0.03]
+			]);
+			const slowing = retroDrive([
+				[0.296, 0.262, -0.018, 0.011],
+				[0.102, tip, -0.015, 0.009],
+				[side, 0.04, -0.018, 0.01, true]
 			]);
 			return {
 				parts: [
@@ -582,6 +699,10 @@ export const DREADNOUGHT: ShipDesign = {
 					...pipes(4, 0.145, [-0.64, -0.36], 0.084, 0.01),
 					...vents(10, [0, 0.07], [-0.3, -0.12], 0.114),
 					...windows(34, 0.222, [-0.64, -0.14], 0.06, 0.007),
+					...windows(40, 0.142, [-0.68, -0.18], 0.094, 0.006),
+					...windows(40, 0.142, [-0.68, -0.18], 0.104, 0.004),
+					...windows(34, 0.302, [-0.6, -0.12], -0.02, 0.006),
+					...windows(34, 0.302, [-0.6, -0.12], -0.045, 0.006),
 
 					// Gun decks along both sides.
 					plate(
@@ -644,11 +765,13 @@ export const DREADNOUGHT: ShipDesign = {
 					...clutter(81, 16, [0.03, 0.12], [-0.88, -0.74], 0.09, 0.018),
 					...windows(8, 0.342, [-0.86, -0.68], 0.03, 0.007),
 					...main.nozzles,
+					...slowing.nozzles,
 					...sideLights(side + 0.006, 0.12, -0.01, 0.22),
 					...sideLights(0.35, -0.8, 0.02, 0.22),
 					...sideLights(0.125, tip - 0.02, -0.02, 0.2)
 				],
 				engines: main.engines,
+				retros: slowing.retros,
 				hardpoints: {
 					guns: [
 						...pair(0.1, tip - 0.06, 0.038),

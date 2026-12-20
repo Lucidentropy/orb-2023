@@ -5,12 +5,13 @@ import type { StarSystem, Station } from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
 import { cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { DAMAGE_GLSL, scarOffset } from './damage';
-import { uploadModel, type ModelMesh } from './modelMesh';
+import { deleteModel, uploadModel, type ModelMesh } from './modelMesh';
 import { buildStationMesh, meshReach, PAINTS, STATION_LAYOUT } from './stationMesh';
 import { sunUniforms, type Sunlight } from './lighting';
 import { nextFrame, type Pause } from './pause';
-import { axisBasis, SHADE_GLSL, SUN_GLSL, supersample } from './view';
-import { finishGpu, watchGpu } from './gpuMeter';
+import { axisBasis, SHADE_GLSL, SUN_GLSL } from './view';
+import { finishGpu, startGpu } from './gpuMeter';
+import type { Stage } from './stage';
 import { SURFACE_GLSL } from './surface';
 import { debrisAround, DEBRIS_DAMAGE, debrisReach, type Debris } from './debris';
 
@@ -211,8 +212,7 @@ interface StationMeshes {
 
 /** Draws space stations in 3D, with some parts turning and the rest fixed. */
 export class StationRenderer {
-	private canvas = document.createElement('canvas');
-	private gl: WebGL2RenderingContext | null = null;
+	private program: WebGLProgram | null = null;
 	private uniforms: Record<string, WebGLUniformLocation | null> = {};
 	/** By `meshKey`. */
 	private meshes = new Map<string, StationMeshes>();
@@ -222,13 +222,15 @@ export class StationRenderer {
 	private debris: ModelMesh[] = [];
 	private rebuilding = false;
 	private readyAt: number | null = null;
-	private flat = false;
 	private disposed = false;
 	private pause: Pause = afterPaint;
 
 	private stations: Station[];
 
-	constructor({ objects }: StarSystem) {
+	constructor(
+		private stage: Stage,
+		{ objects }: StarSystem
+	) {
 		this.stations = objects.filter((object) => object.kind === 'station');
 	}
 
@@ -241,28 +243,16 @@ export class StationRenderer {
 		return this.meshes.size;
 	}
 
-	/** Without WebGL 2 the stations are plain circles. */
 	async start(pause: Pause): Promise<void> {
 		this.pause = pause;
 		if (!this.stations.length) return;
 		await this.pause();
 		if (this.disposed) return;
-		const gl = this.canvas.getContext('webgl2', { antialias: true });
-		if (!gl) {
-			this.flat = true;
-			return;
-		}
-		this.gl = gl;
-		watchGpu(gl, 'stations');
-		try {
-			const program = await compileInBackground(gl, VERTEX, FRAGMENT);
-			if (this.disposed) return;
-			gl.useProgram(program);
-			for (const name of UNIFORMS) this.uniforms[name] = gl.getUniformLocation(program, name);
-		} catch (err) {
-			this.flat = true;
-			throw err;
-		}
+		const { gl } = this.stage;
+		const program = await compileInBackground(gl, VERTEX, FRAGMENT);
+		if (this.disposed) return;
+		this.program = program;
+		for (const name of UNIFORMS) this.uniforms[name] = gl.getUniformLocation(program, name);
 		for (const station of this.stations) {
 			if (this.meshes.has(meshKey(station))) continue;
 			await this.pause();
@@ -275,7 +265,6 @@ export class StationRenderer {
 			if (this.disposed) return;
 			this.debris.push(uploadModel(gl, mesh, STATION_LAYOUT));
 		}
-		gl.enable(gl.DEPTH_TEST);
 		this.readyAt = performance.now();
 	}
 
@@ -287,8 +276,8 @@ export class StationRenderer {
 		const spinning = await buildStationMesh(model, true, this.pause);
 		if (this.disposed) return;
 		this.meshes.set(key, {
-			fixed: uploadModel(this.gl!, fixed, STATION_LAYOUT),
-			spinning: uploadModel(this.gl!, spinning, STATION_LAYOUT),
+			fixed: uploadModel(this.stage.gl, fixed, STATION_LAYOUT),
+			spinning: uploadModel(this.stage.gl, spinning, STATION_LAYOUT),
 			reach: Math.max(meshReach(fixed), meshReach(spinning)) + 0.03
 		});
 	}
@@ -301,7 +290,7 @@ export class StationRenderer {
 			this.shown.set(station.id, key);
 			return made;
 		}
-		if (!this.flat && !this.rebuilding) {
+		if (!this.rebuilding) {
 			this.rebuilding = true;
 			this.pause = nextFrame;
 			void this.build(station)
@@ -316,46 +305,29 @@ export class StationRenderer {
 		const used = new Set([...this.stations.map(meshKey), ...this.shown.values()]);
 		for (const [key, { fixed, spinning }] of this.meshes) {
 			if (used.has(key)) continue;
-			for (const { vertices, buffer } of [fixed, spinning]) {
-				this.gl!.deleteVertexArray(vertices);
-				this.gl!.deleteBuffer(buffer);
-			}
+			for (const mesh of [fixed, spinning]) deleteModel(this.stage.gl, mesh);
 			this.meshes.delete(key);
 		}
 	}
 
-	/** Draws a station, if it's in view, onto a 2D canvas `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
-	draw(
-		ctx: CanvasRenderingContext2D,
-		station: Station,
-		x: number,
-		y: number,
-		w: number,
-		h: number,
-		sun: Sunlight
-	): void {
-		if (!this.flat && this.readyAt === null) return;
+	/** Draws a station, if it's in view, in a view `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
+	draw(station: Station, x: number, y: number, w: number, h: number, sun: Sunlight): void {
+		const { stage } = this;
+		if (this.readyAt === null) return;
 		const meshes = this.meshesFor(station);
-		const reach = Math.max(meshes?.reach ?? 1, debrisReach(station.damage));
+		if (!meshes) return;
+		const reach = Math.max(meshes.reach, debrisReach(station.damage));
 		const size = station.radius * reach;
 		const [cx, cy] = [w / 2 + station.x - x, h / 2 + station.y - y];
-		const dpr = ctx.canvas.width / w;
-		const crop = cropToView(cx, cy, size, w, h, dpr * supersample(dpr));
+		const dpr = stage.width / w;
+		const crop = cropToView(cx, cy, size, w, h, dpr);
 		if (!crop) return;
-		if (!meshes || this.flat || this.gl!.isContextLost()) {
-			ctx.strokeStyle = '#8b97a8';
-			ctx.lineWidth = station.radius * 0.17;
-			ctx.beginPath();
-			ctx.arc(cx, cy, station.radius * 0.9, 0, Math.PI * 2);
-			ctx.stroke();
-			ctx.lineWidth = 1;
-			return;
-		}
+		startGpu(stage.gl, 'stations');
 		this.render(station, meshes, reach, crop, sun);
-		finishGpu(this.gl!);
-		ctx.globalAlpha = Math.min(1, (performance.now() - this.readyAt!) / FADE_MS);
-		drawCrop(ctx, this.canvas, crop, cx, cy, size);
-		ctx.globalAlpha = 1;
+		stage.alpha = Math.min(1, (performance.now() - this.readyAt) / FADE_MS);
+		drawCrop(stage, crop, cx, cy, size);
+		stage.alpha = 1;
+		finishGpu(stage.gl);
 	}
 
 	private render(
@@ -367,8 +339,9 @@ export class StationRenderer {
 	): void {
 		const { uniforms } = this;
 		const { colors, powered, litWindows, damage, seed, finish, texture, wear } = station;
-		const gl = this.gl!;
-		startCrop(gl, crop, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		const { gl } = this.stage;
+		startCrop(this.stage, crop, true);
+		gl.useProgram(this.program);
 
 		// The wall clock, so everyone sees it at the same point.
 		const seconds = Date.now() / 1000;
@@ -408,7 +381,7 @@ export class StationRenderer {
 
 	private drawDebris(pieces: Debris[]): void {
 		const { uniforms } = this;
-		const gl = this.gl!;
+		const { gl } = this.stage;
 		// The pieces have no power, and their edges are as torn as the holes they came from.
 		gl.uniform1f(uniforms.uPower, 0);
 		gl.uniform1f(uniforms.uDamage, DEBRIS_DAMAGE);
@@ -423,6 +396,11 @@ export class StationRenderer {
 
 	dispose(): void {
 		this.disposed = true;
-		void afterPaint().then(() => this.gl?.getExtension('WEBGL_lose_context')?.loseContext());
+		const { gl } = this.stage;
+		const meshes = [...this.meshes.values()].flatMap(({ fixed, spinning }) => [fixed, spinning]);
+		for (const mesh of [...meshes, ...this.debris]) deleteModel(gl, mesh);
+		this.meshes.clear();
+		this.debris = [];
+		this.readyAt = null;
 	}
 }

@@ -1,15 +1,18 @@
 import type { MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
-import type { Asteroid, ShipState, Weapon } from '$lib/types/orbitalVelocity';
+import type { Asteroid, LinearColor, ShipState, Weapon } from '$lib/types/orbitalVelocity';
 import type { AsteroidRenderer } from './asteroidRenderer';
-import { toHex } from './colors';
+import type { Stage } from './stage';
 import type { ShownWeapon } from './shipRenderer';
 
 /** Radians per second that a turret turns, next to its ship. */
 const TURRET_TURN = 7;
 /** How close to its aim a turret has to be to fire, in radians. */
 const TURRET_AIM = 0.12;
+
+const WHITE: LinearColor = [1, 1, 1];
+const shownAs = (color: LinearColor) => color.map((part) => part ** (1 / 2.2)) as LinearColor;
 
 interface Place {
 	x: number;
@@ -47,10 +50,18 @@ export type Muzzle = (weapon: ShownWeapon, shot: number) => [number, number];
 /** Where a shot landed. */
 export interface ShotHit extends Place {
 	weapon: Weapon;
-	rock: Asteroid;
+	/** Null when it hit a ship. */
+	rock: Asteroid | null;
+	ship: string | null;
 	angle: number;
 	broke: boolean;
 }
+
+/** Finds the ship at a place, if there is one. */
+export type ShipFinder = (x: number, y: number) => string | null;
+
+/** Pixels between the places along a shot's way that are checked for ships. */
+const CHECK_EVERY = 9;
 
 /** The heading to fire at so that the shot, which keeps the ship's speed, still passes through a place. */
 function leadTo(from: Place, to: Place, { vx, vy }: ShipState, speed: number): number {
@@ -143,8 +154,8 @@ export class Shots {
 		}
 	}
 
-	/** Moves every shot on, and returns those that hit a rock. */
-	step(dt: number, rocks: AsteroidRenderer): ShotHit[] {
+	/** Moves every shot on, and returns those that hit something. */
+	step(dt: number, rocks: AsteroidRenderer, findShip: ShipFinder): ShotHit[] {
 		const hits: ShotHit[] = [];
 		this.shots = this.shots.filter((shot) => {
 			const { x, y, weapon, angle } = shot;
@@ -152,87 +163,67 @@ export class Shots {
 			shot.y += shot.vy * dt;
 			shot.left -= dt;
 			const struck = rocks.strike(x, y, shot.x, shot.y);
+			const [dx, dy] = [shot.x - x, shot.y - y];
+			const length = Math.hypot(dx, dy);
+			const until = struck ? Math.hypot(struck.at.x - x, struck.at.y - y) : length;
+			for (let far = 0; far <= until; far += CHECK_EVERY) {
+				const at = { x: x + (dx * far) / length, y: y + (dy * far) / length };
+				const ship = findShip(at.x, at.y);
+				if (!ship) continue;
+				hits.push({ ...at, weapon, rock: null, ship, angle, broke: false });
+				return false;
+			}
 			if (!struck) return shot.left > 0;
 			const { rock, at } = struck;
 			const push = { x: Math.sin(angle) * weapon.impact, y: -Math.cos(angle) * weapon.impact };
 			const broke = rocks.damage(rock, weapon.damage.hull, push);
-			hits.push({ ...at, weapon, rock, angle, broke });
+			hits.push({ ...at, weapon, rock, ship: null, angle, broke });
 			return false;
 		});
 		return hits;
 	}
 
-	/** Draws the light at the barrels that just fired, on a canvas with the middle of the ship at (0, 0). */
-	drawFlashes(ctx: CanvasRenderingContext2D, ship: ShipState, size: number, muzzle: Muzzle): void {
-		if (!this.flashes.length) return;
-		ctx.save();
-		ctx.globalCompositeOperation = 'lighter';
+	/** Adds the light at the barrels that just fired, with the middle of the ship at (0, 0). */
+	addFlashes({ lights }: Stage, ship: ShipState, size: number, muzzle: Muzzle): void {
 		for (const { weapon: mounted, shot, left, turn } of this.flashes) {
 			const { index, weapon } = mounted;
 			const aim = this.aimOf(index);
-			const recoil = this.recoilOf(index);
-			const [x, y] = muzzle({ ...mounted, aim, recoil }, shot);
+			const [x, y] = muzzle({ ...mounted, aim, recoil: this.recoilOf(index) }, shot);
 			const strength = left / FLASH_SECONDS;
-			const tint = toHex(weapon.color);
-			ctx.save();
-			ctx.translate(x, y);
+			const tint = shownAs(weapon.color);
 			const reach = size * (0.9 + 0.7 * strength);
-			const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
-			glow.addColorStop(0, '#fff');
-			glow.addColorStop(0.18, tint);
-			glow.addColorStop(1, 'transparent');
-			ctx.globalAlpha = strength;
-			ctx.fillStyle = glow;
-			ctx.fillRect(-reach, -reach, reach * 2, reach * 2);
+			lights.glow(x, y, reach, tint, strength);
+			lights.glow(x, y, reach * 0.5, WHITE, strength);
 			// A tongue of light ahead of the barrel, and a few short ones around it.
-			ctx.rotate(ship.angle + aim);
 			for (const [angle, long, wide] of [
 				[0, 2.6, 0.34],
 				[0.9 + turn * 0.2, 1.1, 0.22],
 				[-0.9 - turn * 0.2, 1.1, 0.22]
 			]) {
-				ctx.save();
-				ctx.rotate(angle);
-				ctx.fillStyle = angle ? tint : '#fff';
-				ctx.beginPath();
-				ctx.moveTo(-size * wide, 0);
-				ctx.quadraticCurveTo(-size * wide * 0.6, -size * long * 0.5, 0, -size * long * strength);
-				ctx.quadraticCurveTo(size * wide * 0.6, -size * long * 0.5, size * wide, 0);
-				ctx.fill();
-				ctx.restore();
+				const heading = ship.angle + aim + angle;
+				const far = size * long * strength;
+				const [x1, y1] = [x + Math.sin(heading) * far, y - Math.cos(heading) * far];
+				lights.add('tongue', x, y, x1, y1, size * wide, angle ? tint : WHITE, strength);
 			}
-			ctx.restore();
 		}
-		ctx.restore();
 	}
 
-	/** Draws the shots on a canvas where the middle of the system is at (`cx`, `cy`). */
-	draw(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
-		if (!this.shots.length) return;
-		ctx.save();
-		ctx.globalCompositeOperation = 'lighter';
-		ctx.lineCap = 'round';
+	/** Adds the shots, where the middle of the system is at (`cx`, `cy`). */
+	addShots({ lights }: Stage, cx: number, cy: number): void {
 		for (const { x, y, angle, weapon, left } of this.shots) {
 			const { length, width, color, life } = weapon;
-			const [dx, dy] = [Math.sin(angle), -Math.cos(angle)];
 			// It comes out of the barrel bit by bit, and fades as it runs out.
 			const shown = Math.min(length, (life - left) * weapon.speed);
 			const fade = Math.min(1, left / 0.12);
-			const tint = toHex(color);
-			for (const [stroke, wide, alpha] of [
+			const tint = shownAs(color);
+			const [x0, y0] = [cx + x, cy + y];
+			const [x1, y1] = [x0 - Math.sin(angle) * shown, y0 + Math.cos(angle) * shown];
+			for (const [stroke, wide, strength] of [
 				[tint, 4, 0.22],
 				[tint, 1.8, 0.75],
-				['#fff', 0.7, 0.9]
-			] as const) {
-				ctx.globalAlpha = alpha * fade;
-				ctx.strokeStyle = stroke;
-				ctx.lineWidth = width * wide;
-				ctx.beginPath();
-				ctx.moveTo(cx + x, cy + y);
-				ctx.lineTo(cx + x - dx * shown, cy + y - dy * shown);
-				ctx.stroke();
-			}
+				[WHITE, 0.7, 0.9]
+			] as const)
+				lights.add('line', x0, y0, x1, y1, (width * wide) / 2, stroke, strength * fade);
 		}
-		ctx.restore();
 	}
 }

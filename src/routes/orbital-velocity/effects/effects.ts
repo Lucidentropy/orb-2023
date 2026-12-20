@@ -4,20 +4,18 @@ import { Particles, type Burst } from './particles';
 import { Ribbons } from './ribbons';
 import type { EffectView } from './shared';
 import type { Trail } from './trail';
-import { finishGpu, watchGpu } from '../gpuMeter';
+import { finishGpu, startGpu } from '../gpuMeter';
 import { graphics } from '../graphics';
+import type { Stage } from '../stage';
 
 /** How far outside the view something can be and still show, in pixels. */
 const MARGIN = 250;
 
 /**
- * Every glow, spark and trail in the game, on one canvas the size of the view. Each kind goes to the
- * graphics card in a single batch, so the cost hardly depends on how many there are. Places are in
- * the system's coordinates. Without WebGL 2 nothing is drawn.
+ * Every glow, spark and trail in the game. Each kind goes to the graphics card in a single batch, so
+ * the cost hardly depends on how many there are. Places are in the system's coordinates.
  */
 export class Effects {
-	private canvas = document.createElement('canvas');
-	private gl: WebGL2RenderingContext | null = null;
 	private ribbons: Ribbons | null = null;
 	private particles: Particles | null = null;
 	private disposed = false;
@@ -27,19 +25,16 @@ export class Effects {
 	private width = 0;
 	private height = 0;
 
+	constructor(private stage: Stage) {}
+
 	async start(): Promise<void> {
 		await afterPaint();
 		if (this.disposed) return;
-		this.gl = this.canvas.getContext('webgl2', { antialias: false, depth: false });
-		if (!this.gl) return;
-		watchGpu(this.gl, 'effects');
-		const ribbons = new Ribbons(this.gl);
+		const ribbons = new Ribbons(this.stage.gl);
 		await afterPaint();
 		if (this.disposed) return;
-		this.particles = new Particles(this.gl);
+		this.particles = new Particles(this.stage.gl);
 		this.ribbons = ribbons;
-		this.gl.enable(this.gl.BLEND);
-		this.gl.blendFunc(this.gl.ONE, this.gl.ONE_MINUS_SRC_ALPHA);
 	}
 
 	get count(): number {
@@ -78,30 +73,21 @@ export class Effects {
 		this.particles?.clear();
 	}
 
-	/** Draws everything onto a 2D canvas that has been scaled to CSS pixels. */
-	draw(ctx: CanvasRenderingContext2D): void {
-		const { gl, canvas, ribbons, particles, width, height } = this;
-		if (!gl || !ribbons || !particles || gl.isContextLost()) {
-			ribbons?.discard();
-			return;
-		}
+	/** Draws everything over the whole stage. */
+	draw(): void {
+		const { stage, ribbons, particles, width, height } = this;
+		const { gl } = stage;
+		if (!ribbons || !particles) return;
 		if ((ribbons.empty && !particles.alive) || !width || !height) return;
-		const { width: columns, height: rows } = ctx.canvas;
-		if (canvas.width !== columns || canvas.height !== rows) {
-			canvas.width = columns;
-			canvas.height = rows;
-		}
-		gl.viewport(0, 0, columns, rows);
-		gl.clear(gl.COLOR_BUFFER_BIT);
+		startGpu(gl, 'effects');
+		stage.startFull();
 		const view: EffectView = [this.x, this.y, 2 / width, -2 / height];
 		ribbons.draw(view);
 		particles.draw(view, this.now);
 		finishGpu(gl);
-		ctx.drawImage(canvas, 0, 0, width, height);
 	}
 
 	dispose(): void {
 		this.disposed = true;
-		void afterPaint().then(() => this.gl?.getExtension('WEBGL_lose_context')?.loseContext());
 	}
 }

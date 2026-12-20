@@ -4,7 +4,7 @@
 	import { STAR_COLORS } from '$lib/data/orbitalVelocity/space';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { MENU_PLANET_ROOM, menuPlanet } from './menuPlanet';
-	import { seededRandom } from './random';
+	import { seededRandom } from '$lib/orbitalVelocity/random';
 
 	interface Item {
 		label: string;

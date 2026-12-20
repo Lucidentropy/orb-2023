@@ -3,8 +3,8 @@ import {
 	band,
 	block,
 	bridge,
-	canopy,
 	clutter,
+	deckWindows,
 	drive,
 	engineType,
 	mast,
@@ -12,6 +12,7 @@ import {
 	pair,
 	pipes,
 	ribs,
+	retroDrive,
 	ROUND,
 	sideLights,
 	vents,
@@ -69,6 +70,10 @@ export const PATHFINDER: ShipDesign = {
 				[r, -0.56 - long / 2, 0, 0.036],
 				[r * 0.8, -0.56 - long / 2, r * 0.6, 0.026]
 			]);
+			const slowing = retroDrive([
+				[0.17, 0.13, -0.045, 0.016],
+				[0.225, -0.1, -0.01, 0.014, true]
+			]);
 			return {
 				parts: [
 					bow,
@@ -76,10 +81,13 @@ export const PATHFINDER: ShipDesign = {
 					band(bow, [0.7, 0.74], 'faction', 0.008),
 					band(bow, [0.01, 0.07], 'trim', 0.014),
 					block('plating', [0, 0.5, 0.1], [0.12, 0.42, 0.05], { front: [0.4, 0.4], drop: 0.02 }),
-					...canopy(
-						block('glass', [0, 0.36, 0.125], [0.1, 0.14, 0.06], { front: [0.7, 0.3], drop: 0.02 }),
-						1
+					...deckWindows(
+						block('hull', [0, 0.36, 0.125], [0.11, 0.16, 0.06], { front: [0.7, 0.6], drop: 0.015 }),
+						5,
+						0.016,
+						0.008
 					),
+					block('hull', [0, 0.36, 0.125], [0.11, 0.16, 0.06], { front: [0.7, 0.6], drop: 0.015 }),
 					...windows(9, 0.12, [0.26, 0.6], 0.03, 0.013),
 					block('trim', [0.05, 0.94, -0.04], [0.012, 0.2, 0.012], MIRROR),
 					neck,
@@ -113,9 +121,11 @@ export const PATHFINDER: ShipDesign = {
 					block('plating', [0, -0.68, 0], [0.22, 0.12, 0.21], { front: [1.1, 1.1], bevel: 0.06 }),
 					mast([0.05, -0.36, 0.14], 0.12, MIRROR),
 					...main.nozzles,
+					...slowing.nozzles,
 					...sideLights(r + 0.03, -0.46, 0, 0.6)
 				],
 				engines: main.engines,
+				retros: slowing.retros,
 				hardpoints: {
 					guns: pair(0.17, 0.16, -0.01),
 					turrets: [[0, 0.325, 0.15], ...pair(0.17, -0.1, 0.065), [0, -0.6, 0.13]]
@@ -163,6 +173,10 @@ export const BULK_HAULER: ShipDesign = {
 				[0, -0.92, 0.02, 0.085],
 				[0.2, -0.91, 0, 0.06]
 			]);
+			const slowing = retroDrive([
+				[0.06, 1, -0.01, 0.013],
+				[0.085, 0.74, -0.015, 0.012, true]
+			]);
 			return {
 				parts: [
 					block('plating', [0, -0.06, 0], [0.22, 1.36, 0.22], ROUND),
@@ -208,11 +222,11 @@ export const BULK_HAULER: ShipDesign = {
 					cab,
 					band(cab, [0.04, 0.14], 'accent', 0.01),
 					band(cab, [0.5, 0.56], 'faction', 0.006),
-					...canopy(
-						block('glass', [0, 0.88, 0.065], [0.11, 0.14, 0.05], { front: [0.7, 0.3], drop: 0.02 }),
-						1
-					),
-					...windows(4, 0.085, [0.74, 0.86], 0.02, 0.01),
+					...deckWindows(cab, 9, 0.012, 0.012, 0.006),
+					...deckWindows(cab, 9, 0.008, -0.014, 0.006),
+					block('plating', [0, 0.86, 0.072], [0.1, 0.16, 0.03], { front: [0.7, 0.5], drop: 0.02 }),
+					...clutter(97, 5, [0.01, 0.04], [0.8, 0.9], 0.08, 0.014),
+					mast([0.03, 0.8, 0.08], 0.06, MIRROR),
 					stern,
 					band(stern, [0.3, 0.4], 'accent', 0.012),
 					block('plating', [0.29, -0.8, 0], [0.12, 0.2, 0.2], {
@@ -224,10 +238,12 @@ export const BULK_HAULER: ShipDesign = {
 					...vents(4, [0.13, 0.08], [-0.88, -0.76], 0.205),
 					...clutter(95, 8, [0.06, 0.18], [-0.9, -0.74], 0.2, 0.026),
 					...main.nozzles,
+					...slowing.nozzles,
 					...sideLights(edge + 0.02, 0.4, 0, 0.5),
 					...sideLights(0.36, -0.8, 0, 0.5)
 				],
 				engines: main.engines,
+				retros: slowing.retros,
 				hardpoints: {
 					guns: pair(0.1, 0.8, 0),
 					turrets: [

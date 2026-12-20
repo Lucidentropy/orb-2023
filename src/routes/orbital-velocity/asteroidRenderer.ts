@@ -11,7 +11,8 @@ import { colorLeft, sunlightAt } from './lighting';
 import { SUN_GLSL, VIEW_TILT } from './view';
 import type { Pause } from './pause';
 import { breakRock, movePiece, type RockPiece } from './rockPieces';
-import { finishGpu, watchGpu } from './gpuMeter';
+import { finishGpu, startGpu } from './gpuMeter';
+import type { Stage } from './stage';
 
 const FADE_MS = 800;
 /** Rocks with a smaller radius than this aren't worth steering around. */
@@ -108,6 +109,7 @@ export interface RockHit {
 
 interface Shape {
 	vao: WebGLVertexArrayObject;
+	buffers: WebGLBuffer[];
 	count: number;
 }
 
@@ -135,10 +137,9 @@ function asPiece(rock: Asteroid): RockPiece {
 	return { ...rock, vx: 0, vy: 0, left: null, full: rock.radius };
 }
 
-/** Draws the asteroid field in 3D on its own canvas, which the game copies in behind the ships. */
+/** Draws the asteroid field in 3D. */
 export class AsteroidRenderer {
-	private canvas = document.createElement('canvas');
-	private gl: WebGL2RenderingContext | null = null;
+	private program: WebGLProgram | null = null;
 	private shapes: Shape[] = [];
 	private uniforms = {} as Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
 	private asteroids: Asteroid[];
@@ -153,29 +154,27 @@ export class AsteroidRenderer {
 
 	private field: AsteroidField | null;
 
-	constructor(private system: StarSystem) {
+	constructor(
+		private stage: Stage,
+		private system: StarSystem
+	) {
 		const { asteroids, objects } = system;
 		this.field = asteroids;
 		this.asteroids = asteroids ? scatterAsteroids(asteroids, sweptAreas(objects)) : [];
 	}
 
-	/** Generates the rocks a few at a time. Without WebGL 2 the game simply has no asteroids. */
+	/** Generates the rocks a few at a time. */
 	async start(pause: Pause): Promise<void> {
 		this.pause = pause;
 		const { field } = this;
 		if (!field) return;
 		await this.pause();
 		if (this.disposed) return;
-		const gl = this.canvas.getContext('webgl2', { antialias: true });
-		if (!gl) return;
-		this.gl = gl;
-		watchGpu(gl, 'asteroids');
+		const { gl } = this.stage;
 		const program = await compileInBackground(gl, VERTEX, FRAGMENT);
 		if (this.disposed) return;
-		gl.useProgram(program);
+		this.program = program;
 		for (const name of UNIFORMS) this.uniforms[name] = gl.getUniformLocation(program, name);
-		gl.enable(gl.DEPTH_TEST);
-		gl.enable(gl.CULL_FACE);
 
 		for (const type of fieldClasses(field)) {
 			for (let i = 0; i < type.shapes; i++) {
@@ -191,36 +190,37 @@ export class AsteroidRenderer {
 				if (this.disposed) return;
 				const vao = gl.createVertexArray();
 				gl.bindVertexArray(vao);
-				gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+				const buffers = [gl.createBuffer(), gl.createBuffer()];
+				gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]);
 				gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
-				gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+				gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]);
 				gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
 				[3, 3, 1].forEach((size, location) => {
 					gl.enableVertexAttribArray(location);
 					gl.vertexAttribPointer(location, size, gl.FLOAT, false, 28, location * 12);
 				});
-				this.shapes.push({ vao, count: mesh.indices.length });
+				gl.bindVertexArray(null);
+				this.shapes.push({ vao, buffers, count: mesh.indices.length });
 			}
 		}
 		this.readyAt = performance.now();
 	}
 
-	/** Copies the asteroids around (`x`, `y`), the middle of the view, onto a 2D canvas `w` by `h` CSS pixels. Returns how many were in view. */
-	draw(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): number {
-		const { gl, canvas, uniforms } = this;
+	/** Draws the asteroids around (`x`, `y`), the middle of a view `w` by `h` CSS pixels. Returns how many were in it. */
+	draw(x: number, y: number, w: number, h: number): number {
+		const { stage, uniforms } = this;
+		const { gl, width, height } = stage;
 		this.movePieces();
-		if (!graphics.asteroids || !gl || this.readyAt === null || gl.isContextLost()) return 0;
+		if (!graphics.asteroids || this.readyAt === null) return 0;
 		const visible = [...this.asteroids, ...this.pieces].filter(
 			(a) => Math.abs(a.x - x) < w / 2 + a.radius && Math.abs(a.y - y) < h / 2 + a.radius
 		);
 		if (!visible.length) return 0;
 
-		if (canvas.width !== ctx.canvas.width || canvas.height !== ctx.canvas.height) {
-			canvas.width = ctx.canvas.width;
-			canvas.height = ctx.canvas.height;
-		}
-		gl.viewport(0, 0, canvas.width, canvas.height);
-		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		startGpu(gl, 'asteroids');
+		stage.startPicture(width, height, true);
+		gl.enable(gl.CULL_FACE);
+		gl.useProgram(this.program);
 		gl.uniform2f(uniforms.uHalfView, w / 2, h / 2);
 		// The wall clock, so everyone sees a rock at about the same point in its turn.
 		const seconds = Date.now() / 1000;
@@ -238,10 +238,10 @@ export class AsteroidRenderer {
 			gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
 		}
 
+		stage.alpha = Math.min(1, (performance.now() - this.readyAt) / FADE_MS);
+		stage.paint(width, height, 0, 0, w, h);
+		stage.alpha = 1;
 		finishGpu(gl);
-		ctx.globalAlpha = Math.min(1, (performance.now() - this.readyAt) / FADE_MS);
-		ctx.drawImage(canvas, 0, 0, w, h);
-		ctx.globalAlpha = 1;
 		return visible.length;
 	}
 
@@ -401,13 +401,19 @@ export class AsteroidRenderer {
 	}
 
 	/** Draws some of the field, to get the graphics card going. */
-	rehearse(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+	rehearse(w: number, h: number): void {
 		const [rock] = this.asteroids;
-		if (rock) this.draw(ctx, rock.x, rock.y, w, h);
+		if (rock) this.draw(rock.x, rock.y, w, h);
 	}
 
 	dispose(): void {
 		this.disposed = true;
-		void afterPaint().then(() => this.gl?.getExtension('WEBGL_lose_context')?.loseContext());
+		const { gl } = this.stage;
+		for (const { vao, buffers } of this.shapes) {
+			gl.deleteVertexArray(vao);
+			for (const buffer of buffers) gl.deleteBuffer(buffer);
+		}
+		this.shapes = [];
+		this.readyAt = null;
 	}
 }

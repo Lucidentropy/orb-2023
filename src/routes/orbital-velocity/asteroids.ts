@@ -11,7 +11,7 @@ import type {
 	AsteroidMaterial,
 	AsteroidSize
 } from '$lib/types/orbitalVelocity';
-import { between, seededRandom, type Random } from './random';
+import { between, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 
 type Vec3 = [number, number, number];
 
@@ -222,15 +222,18 @@ export function scatterAsteroids(
 	obstacles: { x: number; y: number; radius: number }[]
 ): Asteroid[] {
 	const random = seededRandom(field.seed);
+	const [inner, outer] = field.belt ?? [0, SYSTEM_RADIUS];
 	const asteroids: Asteroid[] = [];
 	let firstShape = 0;
 	for (const type of fieldClasses(field)) {
 		for (let i = 0; i < type.count; i++) {
 			// Squared, so small ones of each class are the most common.
 			const radius = type.radius[0] + random() ** 2 * (type.radius[1] - type.radius[0]);
+			const inside = field.belt ? inner + radius : 0;
+			const outside = outer - radius;
 			for (let attempt = 0; attempt < 20; attempt++) {
 				const angle = random() * Math.PI * 2;
-				const distance = Math.sqrt(random()) * (SYSTEM_RADIUS - radius);
+				const distance = Math.sqrt(between(random, [inside ** 2, outside ** 2]));
 				const x = Math.cos(angle) * distance;
 				const y = Math.sin(angle) * distance;
 				const crowded = asteroids.some(

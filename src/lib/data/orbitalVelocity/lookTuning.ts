@@ -2,6 +2,7 @@ import type {
 	LinearColor,
 	Planet,
 	PlanetAtmosphere,
+	PlanetCities,
 	PlanetLook,
 	PlanetRings,
 	PlanetSurface
@@ -199,7 +200,29 @@ const RINGS: ControlsFor<PlanetRings, PlanetRings['colors']> = {
 	colors: { primary: 'Primary', secondary: 'Secondary' }
 };
 
+const CITIES: ControlsFor<PlanetCities, { color: LinearColor }> = {
+	numbers: {
+		seed: SEED,
+		cover: share('How built up'),
+		scale: { label: 'City scale', min: 0.4, max: 3, step: 0.05 },
+		buildings: share('Buildings by day'),
+		lights: { label: 'Lights at night', min: 0, max: 3, step: 0.05 }
+	},
+	colors: { color: 'City lights' }
+};
+
+/** What cities start out as when they're switched on. */
+export const STARTING_CITIES: PlanetCities = {
+	color: [1, 0.62, 0.25],
+	seed: 1,
+	cover: 0.4,
+	scale: 1,
+	buildings: 0.6,
+	lights: 1
+};
+
 export const LOOK_CONTROLS = {
+	cities: CITIES,
 	atmosphere: ATMOSPHERE,
 	clouds: CLOUDS,
 	shell: SHELL,
@@ -216,8 +239,8 @@ export function startingLook(type: SurfaceType): PlanetLook {
 }
 
 /** A copy of a planet's look. */
-export function planetLook({ surface, atmosphere, rings }: Planet): PlanetLook {
-	return structuredClone({ surface, atmosphere, rings });
+export function planetLook({ surface, atmosphere, rings, cities }: Planet): PlanetLook {
+	return structuredClone({ surface, atmosphere, rings, cities });
 }
 
 type Values = Record<string, unknown>;
@@ -289,5 +312,8 @@ export function readPlanetLook(value: unknown): PlanetLook | null {
 		rings = readColored(RINGS, value.rings);
 		if (!rings || Number(rings.inner) >= Number(rings.outer)) return null;
 	}
-	return { surface: { type, ...surface }, atmosphere, rings } as unknown as PlanetLook;
+	const { cities: given = null } = value;
+	const cities = given === null ? null : readTinted(CITIES, given);
+	if (given !== null && !cities) return null;
+	return { surface: { type, ...surface }, atmosphere, rings, cities } as unknown as PlanetLook;
 }

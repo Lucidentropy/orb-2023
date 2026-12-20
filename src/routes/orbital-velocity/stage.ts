@@ -1,0 +1,385 @@
+import { afterPaint } from '$lib/client/afterPaint';
+import { compileProgram } from './compileProgram';
+import { watchGpu } from './gpuMeter';
+import { graphics } from './graphics';
+import { Lights } from './lights';
+
+const SAMPLES = 4;
+
+const IMAGE_VERTEX = `#version 300 es
+/** Left, top, right and bottom, where the output goes from -1 to 1. */
+uniform vec4 uPlace;
+/** The same for the part of the picture, from 0 to 1. */
+uniform vec4 uPart;
+out vec2 vAt;
+void main() {
+	vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	vAt = mix(uPart.xy, uPart.zw, corner);
+	gl_Position = vec4(mix(uPlace.xy, uPlace.zw, corner), 0.0, 1.0);
+}`;
+
+const IMAGE_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vAt;
+uniform sampler2D uImage;
+uniform float uAlpha;
+out vec4 color;
+void main() {
+	color = texture(uImage, vAt) * uAlpha;
+}`;
+
+/** Where pictures are drawn before they go on the stage. */
+interface Workbench {
+	width: number;
+	height: number;
+	samples: number;
+	/** Holds the finished picture. */
+	plain: WebGLFramebuffer;
+	texture: WebGLTexture;
+	/** Drawn into instead when edges are smoothed, and then copied. */
+	smooth: WebGLFramebuffer | null;
+	buffers: WebGLRenderbuffer[];
+}
+
+/** Pixels for each unit, where the units start from in pixels, and how solid things are. */
+interface View {
+	scale: number;
+	left: number;
+	top: number;
+	alpha: number;
+}
+
+/** A framebuffer with a texture to draw into. */
+export function textureTarget(
+	gl: WebGL2RenderingContext,
+	width: number,
+	height: number,
+	format: number = gl.RGBA8
+): { texture: WebGLTexture; framebuffer: WebGLFramebuffer } {
+	const texture = gl.createTexture();
+	gl.activeTexture(gl.TEXTURE0);
+	gl.bindTexture(gl.TEXTURE_2D, texture);
+	gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+	const framebuffer = gl.createFramebuffer();
+	gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+	gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+	return { texture, framebuffer };
+}
+
+/**
+ * The one WebGL canvas that everything in the game is drawn on. Copying between canvases is by far
+ * the slowest thing a browser does here, so nothing else has a canvas of its own.
+ *
+ * Places are in CSS pixels, moved and scaled the way a 2D canvas does it. Everything that draws has
+ * to call `startFull` or `startPicture` first, which undo whatever the one before it had set.
+ */
+export class Stage {
+	readonly lights: Lights;
+	private view: View = { scale: 1, left: 0, top: 0, alpha: 1 };
+	private models: Workbench | null = null;
+	private flats: Workbench | null = null;
+	private bench: Workbench | null = null;
+	private image: WebGLProgram;
+	private at: Record<string, WebGLUniformLocation | null>;
+	/** A picture that's being printed, instead of the canvas. */
+	private output: { framebuffer: WebGLFramebuffer; width: number; height: number } | null = null;
+	private white: WebGLTexture | null = null;
+	private behind: { texture: WebGLTexture; width: number; height: number } | null = null;
+
+	/** Returns null where there's no WebGL 2. */
+	static create(canvas: HTMLCanvasElement, alpha = false): Stage | null {
+		const gl = canvas.getContext('webgl2', {
+			alpha,
+			antialias: false,
+			depth: false,
+			powerPreference: 'high-performance'
+		});
+		return gl && new Stage(canvas, gl);
+	}
+
+	private constructor(
+		readonly canvas: HTMLCanvasElement,
+		readonly gl: WebGL2RenderingContext
+	) {
+		watchGpu(gl);
+		this.image = compileProgram(gl, IMAGE_VERTEX, IMAGE_FRAGMENT);
+		this.at = Object.fromEntries(
+			['uPlace', 'uPart', 'uAlpha'].map((name) => [name, gl.getUniformLocation(this.image, name)])
+		);
+		this.lights = new Lights(this);
+	}
+
+	get lost(): boolean {
+		return this.gl.isContextLost();
+	}
+
+	/** Pixels across what's being drawn on. */
+	get width(): number {
+		return this.output?.width ?? this.canvas.width;
+	}
+
+	get height(): number {
+		return this.output?.height ?? this.canvas.height;
+	}
+
+	/** Pixels for each unit. */
+	get scale(): number {
+		return this.view.scale;
+	}
+
+	/** Where the units start from, in pixels. */
+	get origin(): [number, number] {
+		return [this.view.left, this.view.top];
+	}
+
+	/** How solid whatever is drawn next is. */
+	set alpha(alpha: number) {
+		this.view.alpha = alpha;
+	}
+
+	/** Starts a frame with this many pixels for each unit. */
+	begin(scale: number, left = 0, top = 0): void {
+		this.view = { scale, left, top, alpha: 1 };
+		const { gl } = this;
+		this.startFull();
+		gl.clearColor(0, 0, 0, 0);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+	}
+
+	/** Runs `draw`, then puts the place, scale and alpha back. */
+	within(draw: () => void): void {
+		const { view } = this;
+		this.view = { ...view };
+		draw();
+		this.view = view;
+	}
+
+	translate(x: number, y: number): void {
+		this.view.left += x * this.view.scale;
+		this.view.top += y * this.view.scale;
+	}
+
+	zoom(scale: number): void {
+		this.view.scale *= scale;
+	}
+
+	private reset(): void {
+		const { gl } = this;
+		gl.disable(gl.SCISSOR_TEST);
+		gl.disable(gl.DEPTH_TEST);
+		gl.disable(gl.CULL_FACE);
+		gl.enable(gl.BLEND);
+		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+		gl.depthMask(true);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindVertexArray(null);
+	}
+
+	/** Gets ready to draw straight onto all of the stage. */
+	startFull(): void {
+		const { gl } = this;
+		this.reset();
+		gl.bindFramebuffer(gl.FRAMEBUFFER, this.output?.framebuffer ?? null);
+		gl.viewport(0, 0, this.width, this.height);
+	}
+
+	/**
+	 * Gets ready to draw a picture of this many pixels, to put on the stage with `paint`. It's in the
+	 * top left corner of something larger, whose height is returned. Models get depth and smooth edges.
+	 */
+	startPicture(columns: number, rows: number, models: boolean): number {
+		const { gl } = this;
+		this.reset();
+		const samples = models && graphics.smoothing ? SAMPLES : 0;
+		const old = models ? this.models : this.flats;
+		let bench = old;
+		if (!old || old.width < columns || old.height < rows || old.samples !== samples) {
+			const grown = old?.samples === samples ? old : null;
+			if (old) this.discard(old);
+			bench = this.build(
+				Math.max(columns, grown?.width ?? 0),
+				Math.max(rows, grown?.height ?? 0),
+				samples,
+				models
+			);
+			if (models) this.models = bench;
+			else this.flats = bench;
+		}
+		this.bench = bench;
+		const { smooth, plain, height } = bench!;
+		gl.bindFramebuffer(gl.FRAMEBUFFER, smooth ?? plain);
+		gl.viewport(0, height - rows, columns, rows);
+		gl.enable(gl.SCISSOR_TEST);
+		// A little more than is drawn, as scaling the picture blends in the pixels just outside it.
+		gl.scissor(0, Math.max(0, height - rows - 2), columns + 2, rows + 2);
+		gl.clearColor(0, 0, 0, 0);
+		gl.clear(models ? gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT : gl.COLOR_BUFFER_BIT);
+		gl.scissor(0, height - rows, columns, rows);
+		if (models) {
+			gl.enable(gl.DEPTH_TEST);
+			gl.disable(gl.BLEND);
+		}
+		return height;
+	}
+
+	private build(width: number, height: number, samples: number, depth: boolean): Workbench {
+		const { gl } = this;
+		const { texture, framebuffer: plain } = textureTarget(gl, width, height);
+		const buffers: WebGLRenderbuffer[] = [];
+		const attach = (format: number, point: number) => {
+			const buffer = gl.createRenderbuffer();
+			buffers.push(buffer);
+			gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
+			gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height);
+			gl.framebufferRenderbuffer(gl.FRAMEBUFFER, point, gl.RENDERBUFFER, buffer);
+		};
+		const smooth = samples ? gl.createFramebuffer() : null;
+		gl.bindFramebuffer(gl.FRAMEBUFFER, smooth ?? plain);
+		if (smooth) attach(gl.RGBA8, gl.COLOR_ATTACHMENT0);
+		if (depth) attach(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
+		return { width, height, samples, plain, texture, smooth, buffers };
+	}
+
+	private discard({ plain, texture, smooth, buffers }: Workbench): void {
+		const { gl } = this;
+		gl.deleteFramebuffer(plain);
+		gl.deleteFramebuffer(smooth);
+		gl.deleteTexture(texture);
+		for (const buffer of buffers) gl.deleteRenderbuffer(buffer);
+	}
+
+	/** Puts the picture that was just drawn at (`x`, `y`), stretched to `w` by `h`. */
+	paint(columns: number, rows: number, x: number, y: number, w: number, h: number): void {
+		const { gl } = this;
+		const { width, height, smooth, plain, texture } = this.bench!;
+		if (smooth) {
+			gl.disable(gl.SCISSOR_TEST);
+			gl.bindFramebuffer(gl.READ_FRAMEBUFFER, smooth);
+			gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, plain);
+			const area = [
+				0,
+				Math.max(0, height - rows - 2),
+				Math.min(width, columns + 2),
+				height
+			] as const;
+			gl.blitFramebuffer(...area, ...area, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+		}
+		this.put(texture, x, y, w, h, [0, 1, columns / width, 1 - rows / height]);
+	}
+
+	/** Draws a texture, or `part` of it: its left, top, right and bottom, where up is 1. */
+	put(
+		texture: WebGLTexture,
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		part = [0, 1, 1, 0]
+	): void {
+		const { gl, at, width, height } = this;
+		const { scale, left, top, alpha } = this.view;
+		this.startFull();
+		gl.useProgram(this.image);
+		gl.bindTexture(gl.TEXTURE_2D, texture);
+		const across = (value: number) => ((value * scale + left) / width) * 2 - 1;
+		const down = (value: number) => 1 - ((value * scale + top) / height) * 2;
+		gl.uniform4f(at.uPlace, across(x), down(y), across(x + w), down(y + h));
+		gl.uniform4fv(at.uPart, part);
+		gl.uniform1f(at.uAlpha, alpha);
+		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+	}
+
+	/** Covers the whole stage with a color, as shown on screen. */
+	fill(color: [number, number, number], alpha: number): void {
+		const { gl } = this;
+		this.startFull();
+		gl.useProgram(this.image);
+		gl.bindTexture(gl.TEXTURE_2D, this.blank());
+		gl.uniform4f(this.at.uPlace, -1, 1, 1, -1);
+		gl.uniform4f(this.at.uPart, 0, 0, 1, 1);
+		gl.uniform1f(this.at.uAlpha, alpha);
+		gl.blendColor(...color, 1);
+		gl.blendFunc(gl.CONSTANT_COLOR, gl.ONE_MINUS_SRC_ALPHA);
+		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+	}
+
+	private blank(): WebGLTexture {
+		if (this.white) return this.white;
+		const { gl } = this;
+		const { texture, framebuffer } = textureTarget(gl, 1, 1);
+		gl.bindTexture(gl.TEXTURE_2D, texture);
+		const white = new Uint8Array([255, 255, 255, 255]);
+		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, white);
+		this.startFull();
+		gl.deleteFramebuffer(framebuffer);
+		gl.useProgram(this.image);
+		gl.bindTexture(gl.TEXTURE_2D, texture);
+		return (this.white = texture);
+	}
+
+	/** A copy of everything on the stage so far, for things that bend what's behind them. */
+	copy(): WebGLTexture {
+		const { gl, width, height } = this;
+		if (this.behind?.width !== width || this.behind.height !== height) {
+			if (this.behind) gl.deleteTexture(this.behind.texture);
+			const { texture, framebuffer } = textureTarget(gl, width, height, gl.RGB8);
+			gl.deleteFramebuffer(framebuffer);
+			this.behind = { texture, width, height };
+		}
+		this.startFull();
+		gl.bindTexture(gl.TEXTURE_2D, this.behind.texture);
+		gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+		return this.behind.texture;
+	}
+
+	/** Draws something out of sight, then puts it on a 2D canvas, at the scale that has. */
+	print(ctx: CanvasRenderingContext2D, draw: () => void): void {
+		const { gl, view } = this;
+		const { width, height } = ctx.canvas;
+		if (!width || !height || this.lost) return;
+		const { texture, framebuffer } = textureTarget(gl, width, height);
+		this.output = { framebuffer, width, height };
+		const { a, e, f } = ctx.getTransform();
+		this.begin(a, e, f);
+		draw();
+		this.startFull();
+		const bytes = new Uint8Array(width * height * 4);
+		gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+		ctx.putImageData(upright(bytes, width, height), 0, 0);
+		this.output = null;
+		this.view = view;
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		gl.deleteFramebuffer(framebuffer);
+		gl.deleteTexture(texture);
+	}
+
+	/** Lets go of everything that was made with it. */
+	dispose(): void {
+		void afterPaint().then(() => this.gl.getExtension('WEBGL_lose_context')?.loseContext());
+	}
+}
+
+/** WebGL's pixels start at the bottom and are darkened by their alpha, unlike those of an image. */
+function upright(bytes: Uint8Array, width: number, height: number): ImageData {
+	const image = new ImageData(width, height);
+	const { data } = image;
+	for (let row = 0; row < height; row++) {
+		let from = (height - 1 - row) * width * 4;
+		let to = row * width * 4;
+		for (let i = 0; i < width; i++, from += 4, to += 4) {
+			const alpha = bytes[from + 3];
+			if (!alpha) continue;
+			const solid = 255 / alpha;
+			data[to] = bytes[from] * solid;
+			data[to + 1] = bytes[from + 1] * solid;
+			data[to + 2] = bytes[from + 2] * solid;
+			data[to + 3] = alpha;
+		}
+	}
+	return image;
+}

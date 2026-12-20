@@ -1,0 +1,47 @@
+<script lang="ts" module>
+	/** A ship that answered. */
+	export interface Hail {
+		id: string;
+		name: string;
+		/** Its class and who it flies for. */
+		detail: string;
+		text: string;
+	}
+</script>
+
+<script lang="ts">
+	import GameWindow from './GameWindow.svelte';
+
+	interface Props {
+		hail: Hail;
+		/** Draws the ship on a square canvas this many CSS pixels wide. */
+		picture: (ctx: CanvasRenderingContext2D, size: number) => void;
+		onclose: () => void;
+	}
+
+	let { hail, picture, onclose }: Props = $props();
+
+	const SIZE = 120;
+
+	function draw(canvas: HTMLCanvasElement) {
+		const dpr = window.devicePixelRatio || 1;
+		canvas.width = canvas.height = Math.round(SIZE * dpr);
+		const ctx = canvas.getContext('2d')!;
+		ctx.scale(dpr, dpr);
+		picture(ctx, SIZE);
+	}
+</script>
+
+<GameWindow title={hail.name} kicker={hail.detail}>
+	<div class="flex items-center gap-4">
+		<canvas class="size-30 shrink-0 bg-black/40" aria-hidden="true" {@attach draw}></canvas>
+		<p class="m-0 text-lg text-white" role="status">“{hail.text}”</p>
+	</div>
+	{#snippet actions()}
+		<button
+			class="btn-secondary"
+			onclick={onclose}
+			{@attach (node) => node.focus({ preventScroll: true })}>Close channel</button
+		>
+	{/snippet}
+</GameWindow>
