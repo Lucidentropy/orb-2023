@@ -4,6 +4,7 @@ import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import type { Asteroid, ShipState, Weapon } from '$lib/types/orbitalVelocity';
 import type { AsteroidRenderer } from './asteroidRenderer';
 import { toHex } from './colors';
+import type { ShownWeapon } from './shipRenderer';
 
 /** Radians per second that a turret turns, next to its ship. */
 const TURRET_TURN = 7;
@@ -24,6 +25,24 @@ interface Shot extends Place {
 	/** Seconds until it's gone. */
 	left: number;
 }
+
+/** The light at the end of a barrel that has just fired. */
+interface Flash {
+	weapon: MountedWeapon;
+	/** Counts the weapon's shots, as several barrels take turns. */
+	shot: number;
+	/** Seconds until it's gone. */
+	left: number;
+	/** How it's turned, in radians, so that no two look the same. */
+	turn: number;
+}
+
+const FLASH_SECONDS = 0.09;
+/** Seconds for barrels to slide back out. */
+const RECOIL_SECONDS = 0.16;
+
+/** Where the end of a weapon's barrel is, from the middle of the ship. */
+export type Muzzle = (weapon: ShownWeapon, shot: number) => [number, number];
 
 /** Where a shot landed. */
 export interface ShotHit extends Place {
@@ -49,31 +68,49 @@ export class Shots {
 	private reload: number[] = [];
 	/** Where each turret points, in radians from the ship's nose. */
 	private aims: number[] = [];
+	/** How many shots each hardpoint has fired. */
+	private fired: number[] = [];
+	private recoils: number[] = [];
+	private flashes: Flash[] = [];
 
 	/** Radians from the ship's nose that a hardpoint's weapon points. */
 	aimOf(index: number): number {
 		return this.aims[index] ?? 0;
 	}
 
-	clear(): void {
-		this.shots = [];
+	/** How far back a weapon's barrels are, 1 just after it fired. */
+	recoilOf(index: number): number {
+		return this.recoils[index] ?? 0;
 	}
 
-	/** Turns the turrets and fires whatever is ready. `muzzle` gives where a weapon is, from the middle of the ship. */
+	clear(): void {
+		this.shots = [];
+		this.flashes = [];
+	}
+
+	/** Turns the turrets and fires whatever is ready. Every shot starts at the end of a barrel. */
 	fire(
 		ship: ShipState,
 		weapons: MountedWeapon[],
 		firing: boolean,
 		dt: number,
 		rocks: AsteroidRenderer,
-		muzzle: (at: MountedWeapon['at']) => [number, number]
+		muzzle: Muzzle
 	): void {
-		for (const { index, mount, at, weapon } of weapons) {
+		for (const flash of this.flashes) flash.left -= dt;
+		this.flashes = this.flashes.filter(({ left }) => left > 0);
+		for (const mounted of weapons) {
+			const { index, mount, weapon } = mounted;
+			this.recoils[index] = Math.max(0, this.recoilOf(index) - dt / RECOIL_SECONDS);
 			this.reload[index] = Math.max(0, (this.reload[index] ?? 0) - dt);
 			const turret = mount === 'turret';
 			if (!turret && !firing) continue;
-			const [x, y] = muzzle(at);
-			const from = { x: ship.x + x, y: ship.y + y };
+			const shot = this.fired[index] ?? 0;
+			const place = () => {
+				const [x, y] = muzzle({ ...mounted, aim: this.aimOf(index) }, shot);
+				return { x: ship.x + x, y: ship.y + y };
+			};
+			const from = place();
 			let aimed = true;
 			if (turret) {
 				const rock = rocks.nearest(from.x, from.y, rangeOf(weapon) * 0.9);
@@ -85,11 +122,19 @@ export class Shots {
 			} else this.aims[index] = 0;
 			if (!firing || !aimed || this.reload[index] > 0) continue;
 			this.reload[index] = weapon.reload;
+			this.fired[index] = shot + 1;
+			this.recoils[index] = 1;
+			this.flashes.push({
+				weapon: mounted,
+				shot,
+				left: FLASH_SECONDS,
+				turn: Math.random() * Math.PI
+			});
 			const stray = (Math.random() * 2 - 1) * weapon.spread;
 			const angle = ship.angle + this.aims[index] + stray;
 			this.shots.push({
 				weapon,
-				...from,
+				...place(),
 				vx: ship.vx + Math.sin(angle) * weapon.speed,
 				vy: ship.vy - Math.cos(angle) * weapon.speed,
 				angle,
@@ -115,6 +160,50 @@ export class Shots {
 			return false;
 		});
 		return hits;
+	}
+
+	/** Draws the light at the barrels that just fired, on a canvas with the middle of the ship at (0, 0). */
+	drawFlashes(ctx: CanvasRenderingContext2D, ship: ShipState, size: number, muzzle: Muzzle): void {
+		if (!this.flashes.length) return;
+		ctx.save();
+		ctx.globalCompositeOperation = 'lighter';
+		for (const { weapon: mounted, shot, left, turn } of this.flashes) {
+			const { index, weapon } = mounted;
+			const aim = this.aimOf(index);
+			const recoil = this.recoilOf(index);
+			const [x, y] = muzzle({ ...mounted, aim, recoil }, shot);
+			const strength = left / FLASH_SECONDS;
+			const tint = toHex(weapon.color);
+			ctx.save();
+			ctx.translate(x, y);
+			const reach = size * (0.9 + 0.7 * strength);
+			const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
+			glow.addColorStop(0, '#fff');
+			glow.addColorStop(0.18, tint);
+			glow.addColorStop(1, 'transparent');
+			ctx.globalAlpha = strength;
+			ctx.fillStyle = glow;
+			ctx.fillRect(-reach, -reach, reach * 2, reach * 2);
+			// A tongue of light ahead of the barrel, and a few short ones around it.
+			ctx.rotate(ship.angle + aim);
+			for (const [angle, long, wide] of [
+				[0, 2.6, 0.34],
+				[0.9 + turn * 0.2, 1.1, 0.22],
+				[-0.9 - turn * 0.2, 1.1, 0.22]
+			]) {
+				ctx.save();
+				ctx.rotate(angle);
+				ctx.fillStyle = angle ? tint : '#fff';
+				ctx.beginPath();
+				ctx.moveTo(-size * wide, 0);
+				ctx.quadraticCurveTo(-size * wide * 0.6, -size * long * 0.5, 0, -size * long * strength);
+				ctx.quadraticCurveTo(size * wide * 0.6, -size * long * 0.5, size * wide, 0);
+				ctx.fill();
+				ctx.restore();
+			}
+			ctx.restore();
+		}
+		ctx.restore();
 	}
 
 	/** Draws the shots on a canvas where the middle of the system is at (`cx`, `cy`). */

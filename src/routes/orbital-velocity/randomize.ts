@@ -48,7 +48,7 @@ function randomNumbers(
 	return Object.fromEntries(
 		Object.entries(numbers).map(([key, control]) => [
 			key,
-			key === 'seed'
+			key === 'seed' || 'names' in control
 				? Math.floor(range(control.min, control.max + 1, random))
 				: randomNumber(control, from[key], random)
 		])
@@ -142,6 +142,7 @@ export function randomShipLook({ look, model }: ShipClass, random = Math.random)
 	const tints: Partial<Record<keyof ShipColors, number>> = {
 		hull: tint,
 		plating: tint * 0.7,
+		trim: tint * 0.7,
 		glass: 0,
 		crates: 0,
 		otherCrates: 0

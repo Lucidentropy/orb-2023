@@ -56,6 +56,8 @@ export class Jump {
 	private elapsed = 0;
 	private origin = { x: 0, y: 0 };
 	private arrival: number;
+	/** How far beside its usual spot it arrives, for ships that jump in together. */
+	private beside = { x: 0, y: 0 };
 	/** Leaves out the rushing movement, for people who prefer less motion. */
 	readonly calm: boolean;
 
@@ -72,8 +74,15 @@ export class Jump {
 	}
 
 	/** A jump that's just about to come out of hyperspace. */
-	static arriving(from: StarSystem, to: StarSystem, ship: ShipState, jumpDistance: number): Jump {
+	static arriving(
+		from: StarSystem,
+		to: StarSystem,
+		ship: ShipState,
+		jumpDistance: number,
+		beside = { x: 0, y: 0 }
+	): Jump {
 		const jump = new Jump(from, to, ship, { jumpDistance });
+		jump.beside = beside;
 		jump.next('arrive');
 		jump.arrive({ maxSpeed: 0 });
 		return jump;
@@ -193,7 +202,10 @@ export class Jump {
 		const run = this.calm ? 0 : RUN;
 		const cruise = maxSpeed * ARRIVAL_SPEED;
 		const [dx, dy] = this.direction;
-		const end = { x: -dx * this.arrival, y: -dy * this.arrival };
+		const end = {
+			x: -dx * this.arrival + this.beside.x,
+			y: -dy * this.arrival + this.beside.y
+		};
 		const behind = cruise * ARRIVE_SECONDS * left + run * left ** 4;
 		this.place(end, -behind, cruise + ((run * 4) / ARRIVE_SECONDS) * left ** 3);
 		if (left) return;

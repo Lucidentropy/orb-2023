@@ -24,6 +24,7 @@
 		STAT_NUMBERS
 	} from '$lib/data/orbitalVelocity/shipTuning';
 	import type { NumberControl } from '$lib/data/orbitalVelocity/tuning';
+	import type { FactionId } from '$lib/types/orbitalVelocity';
 	import { randomShipLook } from './randomize';
 	import { saveTuning } from './saveTuning';
 	import ShipLookEditor from './ShipLookEditor.svelte';
@@ -39,9 +40,12 @@
 		onrelease: () => void;
 		/** Called with whether the engines should look like they're on, to see them while tuning. */
 		onburn: (on: boolean) => void;
+		/** Whose markings the ship is shown with. */
+		faction: FactionId | null;
+		onfaction: (id: FactionId | null) => void;
 	}
 
-	let { shipClass, onswap, onrelease, onburn }: Props = $props();
+	let { shipClass, onswap, onrelease, onburn, faction, onfaction }: Props = $props();
 
 	const keysOf = <T extends object>(record: T) => Object.keys(record) as (keyof T)[];
 
@@ -133,6 +137,8 @@
 		<ShipLookEditor
 			{shipClass}
 			look={current.look}
+			{faction}
+			{onfaction}
 			onchange={(changes) => set('look', changes)}
 			{onrelease}
 		/>

@@ -27,12 +27,12 @@
 		"lean": 1.1,
 		"length": 50
 	},
-	"light-freighter": {
-		"maxSpeed": 300,
-		"acceleration": 80,
-		"turnRate": 0.95993,
-		"lean": 0.25,
-		"length": 115
+	"heavy-fighter": {
+		"maxSpeed": 700,
+		"acceleration": 480,
+		"turnRate": 3.8397,
+		"lean": 0.75,
+		"length": 60
 	},
 	"gunboat": {
 		"maxSpeed": 640,
@@ -41,12 +41,40 @@
 		"lean": 0.7,
 		"length": 64
 	},
+	"miner": {
+		"maxSpeed": 300,
+		"acceleration": 130,
+		"turnRate": 1.5708,
+		"lean": 0.25,
+		"length": 88
+	},
+	"light-freighter": {
+		"maxSpeed": 300,
+		"acceleration": 80,
+		"turnRate": 0.95993,
+		"lean": 0.25,
+		"length": 115
+	},
+	"kestrel": {
+		"maxSpeed": 820,
+		"acceleration": 520,
+		"turnRate": 3.1416,
+		"lean": 0.8,
+		"length": 100
+	},
 	"clipper": {
 		"maxSpeed": 620,
 		"acceleration": 300,
 		"turnRate": 2.2689,
 		"lean": 0.5,
 		"length": 118
+	},
+	"blockade-runner": {
+		"maxSpeed": 560,
+		"acceleration": 330,
+		"turnRate": 2.2689,
+		"lean": 0.45,
+		"length": 116
 	},
 	"corvette": {
 		"maxSpeed": 470,
@@ -55,6 +83,20 @@
 		"lean": 0.35,
 		"length": 112
 	},
+	"liner": {
+		"maxSpeed": 380,
+		"acceleration": 110,
+		"turnRate": 0.8727,
+		"lean": 0.15,
+		"length": 190
+	},
+	"tanker": {
+		"maxSpeed": 260,
+		"acceleration": 70,
+		"turnRate": 0.7854,
+		"lean": 0.12,
+		"length": 200
+	},
 	"heavy-freighter": {
 		"maxSpeed": 230,
 		"acceleration": 60,
@@ -62,11 +104,46 @@
 		"lean": 0.12,
 		"length": 240
 	},
+	"destroyer": {
+		"maxSpeed": 380,
+		"acceleration": 160,
+		"turnRate": 1.1345,
+		"lean": 0.2,
+		"length": 220
+	},
+	"pathfinder": {
+		"maxSpeed": 480,
+		"acceleration": 200,
+		"turnRate": 1.5708,
+		"lean": 0.3,
+		"length": 220
+	},
+	"bulk-hauler": {
+		"maxSpeed": 180,
+		"acceleration": 45,
+		"turnRate": 0.4189,
+		"lean": 0.06,
+		"length": 460
+	},
+	"battlecruiser": {
+		"maxSpeed": 340,
+		"acceleration": 120,
+		"turnRate": 0.6109,
+		"lean": 0.12,
+		"length": 480
+	},
 	"cruiser": {
 		"maxSpeed": 330,
 		"acceleration": 130,
 		"turnRate": 0.9599,
 		"lean": 0.18,
 		"length": 260
+	},
+	"dreadnought": {
+		"maxSpeed": 130,
+		"acceleration": 30,
+		"turnRate": 0.2094,
+		"lean": 0.04,
+		"length": 1000
 	}
 }

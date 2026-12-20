@@ -1,0 +1,148 @@
+import type { FactionId, ShipClassId, ShipLook } from '$lib/types/orbitalVelocity';
+import { SHIPS, type SavedShipLook } from './ships';
+
+/** Someone with a name and a ship that always looks the same. There's only ever one of each around. */
+export interface SpecialPilot {
+	id: string;
+	name: string;
+	ship: ShipClassId;
+	faction?: FactionId;
+	/** What's different from others of its class. */
+	look: SavedShipLook;
+}
+
+export const SPECIAL_PILOTS: SpecialPilot[] = [
+	{
+		id: 'old-marrow',
+		name: 'Old Marrow',
+		ship: 'blockade-runner',
+		look: {
+			finish: 3,
+			wear: 0.85,
+			damage: 0.12,
+			seed: 14,
+			colors: { hull: [0.3, 0.16, 0.08], plating: [0.1, 0.09, 0.08], trim: [0.36, 0.27, 0.14] }
+		}
+	},
+	{
+		id: 'captain-vesper',
+		name: 'Captain Vesper',
+		ship: 'kestrel',
+		faction: 'gold',
+		look: {
+			finish: 2,
+			shine: 2,
+			panelLines: 0.2,
+			colors: { hull: [0.1, 0.02, 0.16], plating: [0.04, 0.03, 0.07], trim: [0.55, 0.38, 0.12] }
+		}
+	},
+	{
+		id: 'the-duchess',
+		name: 'The Duchess',
+		ship: 'liner',
+		faction: 'gold',
+		look: {
+			finish: 2,
+			shine: 1.8,
+			panelLines: 0.15,
+			colors: { hull: [0.78, 0.74, 0.66], plating: [0.3, 0.02, 0.06], trim: [0.65, 0.45, 0.14] }
+		}
+	},
+	{
+		id: 'iron-bettina',
+		name: 'Iron Bettina',
+		ship: 'gunboat',
+		faction: 'red',
+		look: {
+			finish: 1,
+			wear: 0.5,
+			seed: 33,
+			colors: { hull: [0.12, 0.12, 0.13], plating: [0.28, 0.03, 0.02], trim: [0.5, 0.48, 0.45] }
+		}
+	},
+	{
+		id: 'the-commodore',
+		name: 'The Commodore',
+		ship: 'cruiser',
+		faction: 'blue',
+		look: {
+			finish: 1,
+			shine: 1.4,
+			colors: { hull: [0.05, 0.09, 0.2], plating: [0.5, 0.5, 0.48], trim: [0.6, 0.44, 0.15] }
+		}
+	},
+	{
+		id: 'two-penny-joe',
+		name: 'Two-Penny Joe',
+		ship: 'light-freighter',
+		look: {
+			wear: 1,
+			seed: 8,
+			colors: {
+				hull: [0.2, 0.28, 0.12],
+				plating: [0.26, 0.12, 0.05],
+				crates: [0.4, 0.3, 0.05],
+				otherCrates: [0.3, 0.06, 0.18]
+			}
+		}
+	},
+	{
+		id: 'doctor-lumen',
+		name: 'Doctor Lumen',
+		ship: 'pathfinder',
+		faction: 'white',
+		look: {
+			finish: 2,
+			shine: 1.6,
+			colors: { hull: [0.08, 0.3, 0.3], plating: [0.6, 0.6, 0.58], windows: [0.4, 1, 0.85] }
+		}
+	},
+	{
+		id: 'grandmother-ash',
+		name: 'Grandmother Ash',
+		ship: 'tanker',
+		faction: 'gold',
+		look: {
+			finish: 3,
+			wear: 0.6,
+			seed: 21,
+			colors: { hull: [0.09, 0.085, 0.08], plating: [0.35, 0.33, 0.3], trim: [0.5, 0.2, 0.04] }
+		}
+	},
+	{
+		id: 'quickstep',
+		name: 'Quickstep',
+		ship: 'scout',
+		look: {
+			finish: 2,
+			shine: 2.2,
+			panelLines: 0.1,
+			colors: { hull: [0.02, 0.4, 0.16], plating: [0.7, 0.7, 0.66], trim: [0.06, 0.06, 0.07] }
+		}
+	},
+	{
+		id: 'widow-tern',
+		name: 'Widow Tern',
+		ship: 'heavy-fighter',
+		faction: 'white',
+		look: {
+			finish: 3,
+			damage: 0.18,
+			wear: 0.4,
+			seed: 27,
+			colors: { hull: [0.02, 0.02, 0.025], plating: [0.05, 0.05, 0.06], trim: [0.7, 0.7, 0.72] }
+		}
+	}
+];
+
+export function specialLook(id: string): ShipLook | null {
+	const pilot = SPECIAL_PILOTS.find((one) => one.id === id);
+	if (!pilot) return null;
+	const { look } = SHIPS[pilot.ship];
+	return {
+		...look,
+		...pilot.look,
+		colors: { ...look.colors, ...pilot.look.colors },
+		details: { ...look.details, ...pilot.look.details }
+	};
+}

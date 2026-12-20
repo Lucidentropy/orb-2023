@@ -1,9 +1,30 @@
-import type { LinearColor, ModelPart, ShipColors, ShipShape } from '$lib/types/orbitalVelocity';
+import type {
+	BlockPart,
+	LinearColor,
+	ModelPart,
+	PlatePart,
+	RingPart,
+	ShipColors,
+	ShipShape,
+	SlabPart
+} from '$lib/types/orbitalVelocity';
 
 type Vec3 = [number, number, number];
 
-/** Floats per vertex: position, normal, color, then accent, light, gloss and engine switches. */
-const SHIP_LAYOUT = [3, 3, 3, 4];
+/**
+ * Floats per vertex: position, normal, color, then its paint and material, and light, gloss and
+ * engine switches, then where it is on its face from the middle and half the face's size.
+ */
+const SHIP_LAYOUT = [3, 3, 3, 4, 4];
+export const SHIP_FLOATS = 17;
+
+/** Whose color a part has. */
+const PAINT = { own: 0, accent: 1, faction: 2 };
+/** What a part is made of, in steps of 4 so that its paint can be added. */
+const MATERIAL = { plates: 0, container: 4, bare: 8, machinery: 12 };
+/** How many flat pieces a full hoop has, and its tube when that's round. */
+const RING_STEPS = 40;
+const TUBE_STEPS = 10;
 
 export interface ModelMesh {
 	vertices: WebGLVertexArrayObject;
@@ -24,31 +45,193 @@ const CIRCLE = Array.from({ length: 12 }, (_, i) => {
 
 const subtract = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
+/** Where each corner is on a four-sided face. Others have no clear sides, so they're left at 0. */
+function facePlaces(corners: Vec3[]): number[][] {
+	if (corners.length !== 4) return corners.map(() => [0, 0, 0, 0]);
+	const far = (a: number, b: number) => Math.hypot(...subtract(corners[a], corners[b]));
+	const [x, y] = [(far(0, 1) + far(2, 3)) / 4, (far(0, 3) + far(1, 2)) / 4];
+	return [
+		[-x, -y, x, y],
+		[x, -y, x, y],
+		[x, y, x, y],
+		[-x, y, x, y]
+	];
+}
+
 function addFace(out: number[], corners: Vec3[], middle: Vec3, look: number[]): void {
 	const [u, v] = [subtract(corners[1], corners[0]), subtract(corners[2], corners[0])];
 	const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
 	const outward = subtract(corners[0], middle);
-	const facing = normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2];
-	const scale = (facing < 0 ? -1 : 1) / (Math.hypot(...normal) || 1);
+	const away = normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2];
+	const scale = (away < 0 ? -1 : 1) / (Math.hypot(...normal) || 1);
+	const facing = normal.map((part) => part * scale);
+	const places = facePlaces(corners);
 	for (let i = 1; i < corners.length - 1; i++)
-		for (const corner of [corners[0], corners[i], corners[i + 1]])
-			out.push(...corner, normal[0] * scale, normal[1] * scale, normal[2] * scale, ...look);
+		for (const at of [0, i, i + 1]) out.push(...corners[at], ...facing, ...look, ...places[at]);
 }
 
 function partLook(part: ModelPart, colors: ShipColors): number[] {
-	const [color, accent]: [LinearColor, number] =
-		part.color === 'accent' ? [[0, 0, 0], 1] : [colors[part.color], 0];
+	const [color, paint]: [LinearColor, number] =
+		part.color === 'accent' || part.color === 'faction'
+			? [[0, 0, 0], PAINT[part.color]]
+			: [colors[part.color], PAINT.own];
+	let material = MATERIAL.plates;
+	if (part.container) material = MATERIAL.container;
+	else if (part.color === 'trim') material = MATERIAL.bare;
+	else if (part.color === 'nozzles') material = MATERIAL.machinery;
 	const light = { steady: 1, blink: 2, off: 0 }[part.light ?? 'off'];
-	return [...color, accent, light, part.gloss ?? 0, 0];
+	return [...color, paint + material, light, part.gloss ?? 0, 0];
+}
+
+/** A square with its corners cut off, by shares of its width and height. */
+const cutSquare = (x: number, z: number) => [
+	[-0.5, -0.5 + z],
+	[-0.5 + x, -0.5],
+	[0.5 - x, -0.5],
+	[0.5, -0.5 + z],
+	[0.5, 0.5 - z],
+	[0.5 - x, 0.5],
+	[-0.5 + x, 0.5],
+	[-0.5, 0.5 - z]
+];
+
+/** Closes a ring of corners around a hole that's `share` of its size and goes `depth` in along y. */
+function addHole(out: number[], ring: Vec3[], share: number, depth: number, look: number[]): void {
+	const center = [0, 1, 2].map(
+		(axis) => ring.reduce((sum, corner) => sum + corner[axis], 0) / ring.length
+	) as Vec3;
+	const toward = (corner: Vec3, scale: number) =>
+		corner.map((part, axis) => center[axis] + (part - center[axis]) * scale) as Vec3;
+	const rim = ring.map((corner) => toward(corner, share));
+	const floor = rim.map(([x, y, z]): Vec3 => [x, y + depth, z]);
+	const behind: Vec3 = [center[0], center[1] + depth * 4, center[2]];
+	ring.forEach((_, i) => {
+		const next = (i + 1) % ring.length;
+		addFace(out, [ring[i], ring[next], rim[next], rim[i]], behind, look);
+		// Faces point away from the place given, so one outside the hole turns its walls inward.
+		const outside = toward(rim[i], 3);
+		addFace(out, [rim[i], rim[next], floor[next], floor[i]], outside, look);
+	});
+	addFace(out, floor, behind, look);
+}
+
+/** A flat shape with some thickness. `low` and `high` are its two sides, corner by corner. */
+function addSheet(out: number[], low: Vec3[], high: Vec3[], look: number[]): void {
+	const all = [...low, ...high];
+	const middle = [0, 1, 2].map(
+		(axis) => all.reduce((sum, corner) => sum + corner[axis], 0) / all.length
+	) as Vec3;
+	addFace(out, low, middle, look);
+	addFace(out, high, middle, look);
+	low.forEach((_, i) => {
+		const next = (i + 1) % low.length;
+		addFace(out, [low[i], low[next], high[next], high[i]], middle, look);
+	});
+}
+
+function addPlate(out: number[], part: PlatePart, side: number, look: number[]): void {
+	const { plan, z, outer = z, top = 1 } = part;
+	const across = plan.map(([x]) => Math.abs(x));
+	const [inmost, outmost] = [Math.min(...across), Math.max(...across)];
+	const center = [0, 1].map((axis) => plan.reduce((sum, at) => sum + at[axis], 0) / plan.length);
+	const corners = (level: 0 | 1, share: number) =>
+		plan.map(([x, y], i): Vec3 => {
+			const outward = (across[i] - inmost) / (outmost - inmost || 1);
+			return [
+				(center[0] + (x - center[0]) * share) * side,
+				center[1] + (y - center[1]) * share,
+				z[level] + (outer[level] - z[level]) * outward
+			];
+		});
+	addSheet(out, corners(0, 1), corners(1, top), look);
+}
+
+function addSlab(out: number[], part: SlabPart, side: number, look: number[]): void {
+	const { foot = 0, lean = 0 } = part;
+	const corners = (offset: number) =>
+		part.side.map(([y, z]): Vec3 => [(part.x + (z - foot) * lean + offset) * side, y, z]);
+	addSheet(out, corners(-part.thick / 2), corners(part.thick / 2), look);
+}
+
+/** The outline of a round tube, across its thickness and along y. */
+const ROUND_TUBE = Array.from({ length: TUBE_STEPS }, (_, i) => {
+	const angle = (i / TUBE_STEPS) * Math.PI * 2;
+	return [Math.cos(angle) / 2, Math.sin(angle) / 2];
+});
+
+function addRing(out: number[], part: RingPart, side: number, look: number[]): void {
+	const { ring, at, tube, round, arc = [0, 1], squash = 1 } = part;
+	const outline = round ? ROUND_TUBE : SQUARE;
+	const steps = Math.ceil(RING_STEPS * (arc[1] - arc[0]));
+	const angleAt = (step: number) => (arc[0] + (step / steps) * (arc[1] - arc[0])) * Math.PI * 2;
+	const place = (angle: number, [across, along]: number[]): Vec3 => {
+		const r = ring + across * tube[0];
+		return [
+			(at[0] + Math.cos(angle) * r) * side,
+			at[1] + along * tube[1],
+			at[2] + Math.sin(angle) * r * squash
+		];
+	};
+	const normalAt = (angle: number, [across, along]: number[]): number[] => {
+		const outward = across / tube[0];
+		const normal = [
+			Math.cos(angle) * outward * side,
+			along / tube[1],
+			(Math.sin(angle) * outward) / squash
+		];
+		const length = Math.hypot(...normal);
+		return normal.map((value) => value / length);
+	};
+	for (let step = 0; step < steps; step++) {
+		const [from, to] = [angleAt(step), angleAt(step + 1)];
+		outline.forEach((here, i) => {
+			const next = outline[(i + 1) % outline.length];
+			const flat = [(here[0] + next[0]) / 2, (here[1] + next[1]) / 2];
+			const corners: [number, number[]][] = [
+				[from, here],
+				[to, here],
+				[to, next],
+				[from, next]
+			];
+			// Smooth all the way along, and around the tube too if that's round.
+			for (const [angle, spot] of [0, 1, 2, 0, 2, 3].map((corner) => corners[corner]))
+				out.push(
+					...place(angle, spot),
+					...normalAt(angle, round ? spot : flat),
+					...look,
+					0,
+					0,
+					0,
+					0
+				);
+		});
+	}
+	if (arc[1] - arc[0] >= 1) return;
+	for (const [end, inward] of [
+		[0, 1],
+		[steps, steps - 1]
+	]) {
+		const face = outline.map((spot) => place(angleAt(end), spot));
+		addFace(out, face, place(angleAt(inward), [0, 0]), look);
+	}
 }
 
 /** Adds one piece as flat-shaded triangles. `side` is -1 for its mirrored copy. */
 function addPart(out: number[], part: ModelPart, side: number, colors: ShipColors): void {
+	const look = partLook(part, colors);
+	if ('plan' in part) addPlate(out, part, side, look);
+	else if ('side' in part) addSlab(out, part, side, look);
+	else if ('ring' in part) addRing(out, part, side, look);
+	else addBlock(out, part, side, look);
+}
+
+function addBlock(out: number[], part: BlockPart, side: number, look: number[]): void {
 	const middle: Vec3 = [part.at[0] * side, part.at[1], part.at[2]];
 	const [width, length, height] = part.size;
 	const [frontWidth, frontHeight] = part.front ?? [1, 1];
-	const look = partLook(part, colors);
-	const outline = part.round ? CIRCLE : SQUARE;
+	const { bevel = 0, hollow, open = 'back' } = part;
+	const square = bevel ? cutSquare(bevel / width, bevel / height) : SQUARE;
+	const outline = part.round ? CIRCLE : square;
 	const back = outline.map(
 		([x, z]): Vec3 => [middle[0] + x * width, middle[1] - length / 2, middle[2] + z * height]
 	);
@@ -59,8 +242,10 @@ function addPart(out: number[], part: ModelPart, side: number, colors: ShipColor
 			middle[2] + z * height * frontHeight - (part.drop ?? 0)
 		]
 	);
-	addFace(out, back, middle, look);
-	addFace(out, front, middle, look);
+	if (hollow && open === 'back') addHole(out, back, hollow, length * 0.7, look);
+	else addFace(out, back, middle, look);
+	if (hollow && open === 'front') addHole(out, front, hollow, length * -0.7, look);
+	else addFace(out, front, middle, look);
 	outline.forEach((_, i) => {
 		const next = (i + 1) % outline.length;
 		addFace(out, [back[i], back[next], front[next], front[i]], middle, look);

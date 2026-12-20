@@ -8,6 +8,20 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.10',
+		date: '2026-12-20',
+		changes: [
+			'Eleven more ships, from the Miner and the Kestrel up to a Battlecruiser and a Dreadnought, and new designs for the older ones.',
+			'Ships wear the markings of one of four factions.',
+			'Fleets fly in formation, and military ones patrol. Now and then someone with a name and a ship of their own comes by.',
+			'Hulls are made of plating, armor, painted bodywork or brushed metal, and cargo containers look like containers.',
+			'Five new kinds of station, and debris around damaged ones.',
+			'The mouse wheel zooms in and out.',
+			'Shots leave the barrels of the guns you can see, with a flash.',
+			'Ships brake earlier and come in slowly to dock.'
+		]
+	},
+	{
 		version: 'v0.004.9',
 		date: '2026-12-20',
 		changes: [

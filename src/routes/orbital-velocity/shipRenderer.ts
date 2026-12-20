@@ -16,16 +16,21 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import { compileProgram } from './compileProgram';
+import { cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { DAMAGE_GLSL, scarOffset } from './damage';
 import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
-import { buildShipMesh, deleteModel, uploadModel, type ModelMesh } from './modelMesh';
+import { buildShipMesh, deleteModel, SHIP_FLOATS, uploadModel, type ModelMesh } from './modelMesh';
 import { colorLeft, PLAIN_SUNLIGHT, type ShipLight } from './lighting';
+import { SURFACE_GLSL } from './surface';
 import { SUN_GLSL, supersample, VIEW_TILT } from './view';
 import { finishGpu, watchGpu } from './gpuMeter';
+import { nextFrame } from './pause';
 
-/** Half the drawn square, in model units. Leaves room for the light around the engines. */
-const REACH = 2;
+/** The most canvas pixels across a ship is drawn with, unless that many of it are on screen. */
+const MOST_PIXELS = 2048;
+/** How much of the light around an engine has to fit in the picture, in its radii. */
+const GLOW_REACH = 4.4;
 const IDLE_GLOW = 0.16;
 /** Seconds for the engines to mostly light up or die down. */
 const THROTTLE_TIME = 0.12;
@@ -37,7 +42,10 @@ layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec3 aColor;
 layout(location = 3) in vec4 aLook;
+layout(location = 4) in vec4 aFace;
 uniform mat3 uRotation;
+/** Half the drawn square, in model units. */
+uniform float uReach;
 /** Where a weapon is on the ship and how large it is. The hull itself is at 0 with a size of 1. */
 uniform vec4 uMount;
 /** Radians a weapon is turned from the nose. */
@@ -47,6 +55,8 @@ out vec3 vObjectNormal;
 out vec3 vNormal;
 out vec3 vColor;
 out vec4 vLook;
+out vec3 vPoint;
+out vec4 vFace;
 void main() {
 	float c = cos(uAim);
 	float s = sin(uAim);
@@ -57,7 +67,9 @@ void main() {
 	vNormal = uRotation * vObjectNormal;
 	vColor = aColor;
 	vLook = aLook;
-	gl_Position = vec4(p.xy / ${REACH.toFixed(1)}, -p.z / 4.0, 1.0);
+	vPoint = p;
+	vFace = aFace;
+	gl_Position = vec4(p.xy / uReach, -p.z / 4.0, 1.0);
 }`;
 
 const HULL_FRAGMENT = `#version 300 es
@@ -67,7 +79,12 @@ in vec3 vObjectNormal;
 in vec3 vNormal;
 in vec3 vColor;
 in vec4 vLook;
+in vec3 vPoint;
+in vec4 vFace;
 uniform vec3 uAccent;
+uniform vec3 uFaction;
+/** Hull panels for each unit of the model. */
+uniform float uPanels;
 uniform vec3 uFlame;
 uniform float uThrottle;
 uniform float uPower;
@@ -85,24 +102,54 @@ ${SUN_GLSL}
 
 ${DAMAGE_GLSL}
 
-/** How much of a seam between panels is here, and how light the panel is. */
-vec2 panels() {
+${SURFACE_GLSL}
+
+/** Where this is on the hull, with both sides of the ship the same. */
+vec2 onHull() {
 	vec3 side = abs(vObjectNormal);
-	vec2 cell = side.z > 0.6 ? vObject.xy : side.x > 0.6 ? vObject.zy : vObject.xz;
-	cell *= vec2(6.0, 5.0);
-	vec2 soft = fwidth(cell);
-	vec2 edge = 0.5 - abs(fract(cell) - 0.5);
-	vec2 seam = 1.0 - smoothstep(vec2(0.02), 0.04 + soft, edge);
-	return vec2(max(seam.x, seam.y), 0.85 + 0.3 * hash(floor(cell) + 7.0));
+	vec3 p = vec3(abs(vObject.x), vObject.yz);
+	vec2 at = side.z > 0.6 ? p.xy : side.x > 0.6 ? p.zy : p.xz;
+	return at * uPanels + vec2(0.5, 40.0);
+}
+
+/** The surface for what a part is made of. */
+Surface surfaceOf(int material, vec2 at) {
+	if (material == 1) return container(vFace.xy, vFace.zw);
+	if (material == 0) return plates(at);
+	float soft = fwidth(at.x);
+	Surface s = Surface(0.0, 1.0, 1.0, vec2(0.0));
+	if (material == 2) {
+		s.tone += streaks(at, soft) * 0.7;
+		s.shine = 1.6;
+	} else s.tone += (noise(vec3(at * 1.6, 5.0)) - 0.5) * 0.6 * (1.0 - smoothstep(0.3, 1.0, soft));
+	return s;
 }
 
 void main() {
 	vec3 normal = normalize(vNormal);
-	vec3 base = mix(vColor, uAccent, vLook.x);
-	vec2 panel = panels();
+	int code = int(vLook.x + 0.5);
+	int paint = code % 4;
+	int material = code / 4;
+	vec3 base = paint == 2 ? uFaction : paint == 1 ? uAccent : vColor;
+	vec2 at = onHull();
+	Surface surface = surfaceOf(material, at);
+	vec2 rim = vFace.zw - abs(vFace.xy);
+	vec2 thin = fwidth(vFace.xy) * 1.4;
 	bool painted = max(vLook.y, max(vLook.z, vLook.w)) < 0.5;
 	float matte = 0.0;
-	if (painted) base *= mix(1.0, panel.y * (1.0 - 0.6 * panel.x), uPanelLines);
+	float gleam = 1.0;
+	if (painted) {
+		vec2 laid = material == 1 ? vFace.xy : at;
+		normal = tilted(normal, vPoint, laid, surface.slope * uTexture);
+		base *= mix(1.0, surface.tone, uTexture);
+		base *= 1.0 - 0.75 * surface.seam * (material == 1 ? uTexture : uPanelLines);
+		gleam = mix(1.0, surface.shine, uTexture);
+		// Paint is worn off along the edges.
+		if (vFace.z > 0.0 && vFace.w > 0.0) {
+			vec2 worn = 1.0 - smoothstep(vec2(0.0), thin, rim);
+			base *= 1.0 + 0.4 * uTexture * max(worn.x, worn.y);
+		}
+	}
 	if (uWear > 0.0 && painted) {
 		float grime = noise((vObject + uScar) * 5.0) * 0.65 + noise((vObject + uScar) * 13.0) * 0.35;
 		matte = smoothstep(0.6 - 0.4 * uWear, 0.8 - 0.35 * uWear, grime) * (0.5 + 0.5 * uWear);
@@ -124,12 +171,12 @@ void main() {
 	float sun = max(dot(normal, uSun), 0.0) * (1.0 - inside);
 	float shine = pow(max(dot(normal, normalize(uSun + vec3(0, 0, 1))), 0.0), 24.0);
 	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * uSunColor * sun + vec3(0.2, 0.24, 0.33) * (0.6 + 0.4 * normal.z));
-	lit += uSunColor * shine * mix(0.08, 0.9, vLook.z) * uShine * (1.0 - matte);
+	lit += uSunColor * shine * mix(0.08, 0.9, vLook.z) * uShine * gleam * (1.0 - matte);
 	// A star is so big and close that its light wraps some way around the ship.
 	float starlit = max((dot(normal, uStarFrom) + 0.25) / 1.25, 0.0) * (1.0 - inside);
 	float starShine = pow(max(dot(normal, normalize(uStarFrom + vec3(0, 0, 1))), 0.0), 16.0);
 	lit += uStarLight * base * (2.4 * starlit + 0.12);
-	lit += uStarLight * starShine * mix(0.08, 0.7, vLook.z) * uShine * (1.0 - matte);
+	lit += uStarLight * starShine * mix(0.08, 0.7, vLook.z) * uShine * gleam * (1.0 - matte);
 	lit += vec3(1.0, 0.3, 0.06) * ember;
 
 	// The engines light up whatever is near them and facing back.
@@ -144,10 +191,11 @@ void main() {
 const GLOW_VERTEX = `#version 300 es
 uniform vec3 uPlace;
 uniform float uRadius;
+uniform float uReach;
 out vec2 vPoint;
 void main() {
 	vPoint = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
-	gl_Position = vec4((uPlace.xy + vPoint * uRadius) / ${REACH.toFixed(1)}, -uPlace.z / 4.0, 1.0);
+	gl_Position = vec4((uPlace.xy + vPoint * uRadius) / uReach, -uPlace.z / 4.0, 1.0);
 }`;
 
 const GLOW_FRAGMENT = `#version 300 es
@@ -175,6 +223,14 @@ interface BuiltShip {
 	look: ShipLook;
 	shape: ShipShape;
 	mesh: ModelMesh;
+	/** Half the square it fits in however it turns, in model units. */
+	reach: number;
+}
+
+/** The colors that say whose ship it is and who it flies for. */
+export interface ShipPaint {
+	accent: LinearColor;
+	faction: LinearColor;
 }
 
 interface Motion {
@@ -191,26 +247,130 @@ interface Motion {
 	sparks: number;
 }
 
-/** What a weapon looks like, pointing along y with its mounting at 0 and 1 unit to the end of its barrel. */
-const WEAPON_PARTS: Record<MountKind, ModelPart[]> = {
-	gun: [
-		{ at: [0, 0, 0], size: [0.5, 0.9, 0.5], color: 'plating', front: [0.7, 0.7] },
-		{ at: [0, 0.6, 0], size: [0.24, 0.8, 0.24], color: 'nozzles', round: true }
-	],
-	turret: [
-		{ at: [0, 0, 0], size: [1.1, 1.1, 0.3], color: 'plating', round: true },
-		{ at: [0, 0, 0.3], size: [0.8, 0.8, 0.4], color: 'hull', front: [0.7, 0.6], drop: 0.05 },
-		{ at: [0.2, 0.6, 0.3], size: [0.17, 0.8, 0.17], color: 'nozzles', round: true, mirror: true }
-	]
+/** What a weapon looks like, pointing along y with its mounting at 0. The barrels slide back as it fires. */
+const WEAPON_PARTS: Record<MountKind, { base: ModelPart[]; barrels: ModelPart[] }> = {
+	gun: {
+		base: [
+			{
+				at: [0, -0.1, 0],
+				size: [0.62, 1.1, 0.5],
+				color: 'plating',
+				front: [0.72, 0.8],
+				bevel: 0.1
+			},
+			{ at: [0, -0.2, 0.26], size: [0.34, 0.6, 0.12], color: 'hull', front: [0.7, 0.4] },
+			{ at: [0, 0.46, 0], size: [0.42, 0.14, 0.42], color: 'trim', round: true }
+		],
+		barrels: [
+			{
+				at: [0, 0.75, 0],
+				size: [0.24, 0.7, 0.24],
+				color: 'trim',
+				round: true,
+				front: [0.85, 0.85]
+			},
+			{
+				at: [0, 1.15, 0],
+				size: [0.34, 0.3, 0.34],
+				color: 'nozzles',
+				round: true,
+				hollow: 0.6,
+				open: 'front'
+			}
+		]
+	},
+	turret: {
+		base: [
+			{ at: [0, 0, 0], size: [1.2, 1.2, 0.3], color: 'plating', bevel: 0.2 },
+			{
+				at: [0, -0.08, 0.32],
+				size: [0.92, 0.94, 0.42],
+				color: 'hull',
+				front: [0.72, 0.7],
+				bevel: 0.1
+			},
+			{ at: [0, -0.3, 0.55], size: [0.36, 0.3, 0.1], color: 'trim' }
+		],
+		barrels: [
+			{ at: [0.2, 0.68, 0.34], size: [0.15, 0.7, 0.15], color: 'trim', round: true, mirror: true },
+			{
+				at: [0.2, 1.06, 0.34],
+				size: [0.24, 0.22, 0.24],
+				color: 'nozzles',
+				round: true,
+				mirror: true,
+				hollow: 0.6,
+				open: 'front'
+			}
+		]
+	}
 };
 
-/** A weapon to draw on a ship. `aim` is in radians from its nose. */
+/** The ends of a weapon's barrels, which take turns firing. */
+const MUZZLES: Record<MountKind, Hardpoint['at'][]> = {
+	gun: [[0, 1.3, 0]],
+	turret: [
+		[-0.2, 1.17, 0.34],
+		[0.2, 1.17, 0.34]
+	]
+};
+/** How far barrels slide back, in the weapon's own units. */
+const RECOIL = 0.3;
+
+/** A weapon to draw on a ship. */
 export interface ShownWeapon extends Hardpoint {
+	/** Radians from the ship's nose. */
 	aim: number;
+	/** 1 just after it fired, down to 0. */
+	recoil?: number;
 }
 
-/** Half the length of a weapon in pixels. They grow with the ship, but less than it does. */
-const weaponSize = (length: number) => 3 + length * 0.028;
+/** About half the length of a weapon in pixels. They grow with the ship, but less than it does. */
+export const weaponSize = (length: number) =>
+	3 + Math.min(length, 300) * 0.028 + Math.max(0, length - 300) * 0.011;
+
+/** How far a model turns to point along a heading on screen, as the lean of the view squashes it top to bottom. */
+const modelHeading = (heading: number) =>
+	Math.atan2(Math.sin(heading) * Math.cos(VIEW_TILT), Math.cos(heading));
+
+/** How far a weapon turns on its ship's model to point `aim` from the ship's nose on screen. */
+const modelAim = (heading: number, aim: number) =>
+	aim && modelHeading(heading + aim) - modelHeading(heading);
+
+/** Where a spot on a turned weapon is on its ship's model. */
+function onWeapon(
+	[x, y, z]: Hardpoint['at'],
+	aim: number,
+	[right, ahead, up]: Hardpoint['at'],
+	scale: number
+): Hardpoint['at'] {
+	const [c, s] = [Math.cos(aim) * scale, Math.sin(aim) * scale];
+	return [x + right * c + ahead * s, y - right * s + ahead * c, z + up * scale];
+}
+
+/** Hull panels for each unit of a ship's model. They get larger with the ship, but less than it does. */
+const panelsFor = (length: number) => length / (10 + length * 0.024);
+
+/** How far a ship reaches from its middle, the light around its engines included. */
+function reachOf(mesh: Float32Array, { engines }: ShipShape): number {
+	let most = 1;
+	for (let i = 0; i < mesh.length; i += SHIP_FLOATS)
+		most = Math.max(most, Math.hypot(mesh[i], mesh[i + 1], mesh[i + 2]));
+	for (const { at, radius } of engines)
+		most = Math.max(most, Math.hypot(...at) + radius * GLOW_REACH);
+	return most + 0.04;
+}
+
+/** The part of a ship that shows on a 2D canvas, whatever scale that's drawn at. Null if none of it does. */
+function cropFor(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): Crop | null {
+	const { a: scale, e, f } = ctx.getTransform();
+	if (!scale) return null;
+	const { width, height } = ctx.canvas;
+	const across = Math.min(size * 2 * scale, Math.max(width, height));
+	const smooth = Math.min(supersample(scale), Math.max(1, MOST_PIXELS / across));
+	const [w, h] = [width / scale, height / scale];
+	return cropToView(e / scale + x, f / scale + y, size, w, h, scale * smooth);
+}
 
 /** Draws ships in 3D, one at a time on a small canvas that gets copied into the game's. */
 export class ShipRenderer {
@@ -223,7 +383,7 @@ export class ShipRenderer {
 	private built = new Map<string, BuiltShip>();
 	private looks = new Map<string, ShipLook>();
 	private empty!: WebGLVertexArrayObject;
-	private weapons!: Record<MountKind, ModelMesh>;
+	private weapons!: Record<MountKind, { base: ModelMesh; barrels: ModelMesh }>;
 	private rotation = new Float32Array(9);
 	private motions = new Map<string, Motion>();
 	private styles = new Map<ShipClassId, ExhaustStyles>();
@@ -256,6 +416,11 @@ export class ShipRenderer {
 		}
 		for (const name of [
 			'uRotation',
+			'uReach',
+			'uPanels',
+			'uFinish',
+			'uTexture',
+			'uFaction',
 			'uMount',
 			'uAim',
 			'uAccent',
@@ -273,18 +438,26 @@ export class ShipRenderer {
 			'uStarLight'
 		])
 			this.uniforms[`hull.${name}`] = gl.getUniformLocation(this.hull, name);
-		for (const name of ['uPlace', 'uRadius', 'uFlame', 'uStrength'])
+		for (const name of ['uPlace', 'uRadius', 'uReach', 'uFlame', 'uStrength'])
 			this.uniforms[`glow.${name}`] = gl.getUniformLocation(this.glow, name);
 
 		this.empty = gl.createVertexArray();
-		for (const { id, look, model } of Object.values(this.ships)) this.build(id, look, model);
+		for (const { id, look, model } of Object.values(this.ships)) {
+			this.build(id, look, model);
+			await nextFrame();
+			if (this.disposed) return;
+		}
 		const { colors } = this.ships.shuttle.look;
 		const mesh = (parts: ModelPart[]) =>
 			uploadModel(
 				gl,
 				buildShipMesh({ parts, engines: [], hardpoints: { guns: [], turrets: [] } }, colors)
 			);
-		this.weapons = { gun: mesh(WEAPON_PARTS.gun), turret: mesh(WEAPON_PARTS.turret) };
+		const weapon = (kind: MountKind) => ({
+			base: mesh(WEAPON_PARTS[kind].base),
+			barrels: mesh(WEAPON_PARTS[kind].barrels)
+		});
+		this.weapons = { gun: weapon('gun'), turret: weapon('turret') };
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 		this.state = 'ready';
 	}
@@ -311,7 +484,9 @@ export class ShipRenderer {
 		if (old) deleteModel(gl, old.mesh);
 		const same = old && JSON.stringify(old.look.details) === JSON.stringify(look.details);
 		const shape = same ? old.shape : model.build(look.details);
-		const built = { look, shape, mesh: uploadModel(gl, buildShipMesh(shape, look.colors)) };
+		const vertices = buildShipMesh(shape, look.colors);
+		const reach = reachOf(vertices, shape);
+		const built = { look, shape, reach, mesh: uploadModel(gl, vertices) };
 		this.built.set(key, built);
 		return built;
 	}
@@ -430,15 +605,29 @@ export class ShipRenderer {
 		return [(px * stats.length) / 2, (-py * stats.length) / 2];
 	}
 
-	/** Draws a ship centred on (`x`, `y`) in CSS pixels. Returns false if it can't draw in 3D. */
+	/** Where the end of a weapon's barrel is, in pixels from the middle of the ship. `shot` picks one if it has several. */
+	muzzle(
+		id: string,
+		ship: ShipState,
+		{ mount, at, aim, recoil = 0 }: ShownWeapon,
+		shot: number
+	): [number, number] {
+		const { length } = this.ships[ship.shipClass].stats;
+		const ends = MUZZLES[mount];
+		const scale = weaponSize(length) / (length / 2);
+		const [x, y, z] = ends[shot % ends.length];
+		const end: Hardpoint['at'] = [x, y - recoil * RECOIL, z];
+		return this.spot(id, ship, onWeapon(at, modelAim(ship.angle, aim), end, scale));
+	}
+
+	/** Draws a ship centred on (`x`, `y`). Returns false if it can't draw in 3D. */
 	draw(
 		ctx: CanvasRenderingContext2D,
 		id: string,
 		ship: ShipState,
 		x: number,
 		y: number,
-		dpr: number,
-		accent: LinearColor,
+		{ accent, faction }: ShipPaint,
 		light: ShipLight = { sun: PLAIN_SUNLIGHT, star: null },
 		weapons: ShownWeapon[] = []
 	): boolean {
@@ -447,30 +636,30 @@ export class ShipRenderer {
 		if (!gl || this.state === 'loading') return true;
 		const shipClass = this.ships[ship.shipClass];
 		const { stats, exhaust } = shipClass;
-		const { look, mesh, shape } = this.builtFor(id, shipClass);
+		const { look, mesh, shape, reach } = this.builtFor(id, shipClass);
 		const motion = this.move(id, ship, stats.turnRate);
-		const size = (stats.length / 2) * REACH;
-		const pixels = Math.ceil(size * 2 * dpr * supersample(dpr));
-		// The canvas only ever grows, as resizing it for every ship is slow.
-		if (canvas.height < pixels) canvas.width = canvas.height = pixels;
-		gl.viewport(0, canvas.height - pixels, pixels, pixels);
-		// A little more than is drawn, as scaling the copy blends in the pixels just outside it.
-		gl.enable(gl.SCISSOR_TEST);
-		gl.scissor(0, canvas.height - pixels - 2, pixels + 2, pixels + 2);
+		const size = (stats.length / 2) * reach;
+		const crop = cropFor(ctx, x, y, size);
+		if (!crop) return true;
+		gl.depthMask(true);
+		startCrop(gl, crop, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 		this.setRotation(ship.angle, motion.lean * stats.lean);
 
 		gl.enable(gl.DEPTH_TEST);
-		gl.depthMask(true);
 		gl.disable(gl.BLEND);
-		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 		gl.useProgram(this.hull);
 		gl.uniformMatrix3fv(this.uniforms['hull.uRotation'], false, this.rotation);
+		gl.uniform1f(this.uniforms['hull.uReach'], reach);
+		gl.uniform1f(this.uniforms['hull.uPanels'], panelsFor(stats.length));
 		gl.uniform3fv(this.uniforms['hull.uAccent'], accent);
+		gl.uniform3fv(this.uniforms['hull.uFaction'], faction);
 		gl.uniform3fv(this.uniforms['hull.uFlame'], exhaust.color);
 		gl.uniform1f(this.uniforms['hull.uThrottle'], motion.throttle);
 		gl.uniform1f(this.uniforms['hull.uPower'], look.powered ? 1 : 0);
 		gl.uniform1f(this.uniforms['hull.uShine'], look.shine);
 		gl.uniform1f(this.uniforms['hull.uPanelLines'], look.panelLines);
+		gl.uniform1f(this.uniforms['hull.uFinish'], look.finish);
+		gl.uniform1f(this.uniforms['hull.uTexture'], look.texture);
 		gl.uniform1f(this.uniforms['hull.uWear'], look.wear);
 		gl.uniform1f(this.uniforms['hull.uDamage'], look.damage);
 		gl.uniform3fv(this.uniforms['hull.uScar'], scarOffset(look.seed));
@@ -482,17 +671,25 @@ export class ShipRenderer {
 		gl.uniform1f(this.uniforms['hull.uAim'], 0);
 		gl.bindVertexArray(mesh.vertices);
 		gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
-		for (const { mount, at, aim } of weapons) {
-			const scale = weaponSize(stats.length) / (stats.length / 2);
-			gl.uniform4f(this.uniforms['hull.uMount'], ...at, scale);
+		const scale = weaponSize(stats.length) / (stats.length / 2);
+		for (const { mount, at, aim: wanted, recoil = 0 } of weapons) {
+			const { base, barrels } = this.weapons[mount];
+			const aim = modelAim(ship.angle, wanted);
 			gl.uniform1f(this.uniforms['hull.uAim'], aim);
-			gl.bindVertexArray(this.weapons[mount].vertices);
-			gl.drawArrays(gl.TRIANGLES, 0, this.weapons[mount].count);
+			for (const [part, back] of [
+				[base, 0],
+				[barrels, recoil * RECOIL]
+			] as const) {
+				const place = onWeapon(at, aim, [0, -back, 0], scale);
+				gl.uniform4f(this.uniforms['hull.uMount'], ...place, scale);
+				gl.bindVertexArray(part.vertices);
+				gl.drawArrays(gl.TRIANGLES, 0, part.count);
+			}
 		}
 
-		this.drawGlow(shape, exhaust, motion.throttle);
+		this.drawGlow(shape, reach, exhaust, motion.throttle);
 		finishGpu(gl);
-		ctx.drawImage(canvas, 0, 0, pixels, pixels, x - size, y - size, size * 2, size * 2);
+		drawCrop(ctx, canvas, crop, x, y, size);
 		return true;
 	}
 
@@ -500,7 +697,7 @@ export class ShipRenderer {
 	private setRotation(heading: number, roll: number): void {
 		const [ct, st] = [Math.cos(VIEW_TILT), Math.sin(VIEW_TILT)];
 		// The lean squashes the view top to bottom. This keeps the nose on screen pointing exactly where the ship flies.
-		const angle = Math.atan2(Math.sin(heading) * ct, Math.cos(heading));
+		const angle = modelHeading(heading);
 		const [c, s] = [Math.cos(angle), Math.sin(angle)];
 		const [cr, sr] = [Math.cos(roll), Math.sin(roll)];
 		const [right, up] = [
@@ -525,7 +722,12 @@ export class ShipRenderer {
 		];
 	}
 
-	private drawGlow({ engines }: ShipShape, exhaust: ShipExhaust, throttle: number): void {
+	private drawGlow(
+		{ engines }: ShipShape,
+		reach: number,
+		exhaust: ShipExhaust,
+		throttle: number
+	): void {
 		const gl = this.gl!;
 		const at = (name: string) => this.uniforms[`glow.${name}`];
 		gl.useProgram(this.glow);
@@ -533,6 +735,7 @@ export class ShipRenderer {
 		gl.enable(gl.BLEND);
 		gl.depthMask(false);
 		gl.uniform3fv(at('uFlame'), exhaust.color);
+		gl.uniform1f(at('uReach'), reach);
 		const strength = IDLE_GLOW + (1 - IDLE_GLOW) * throttle;
 		gl.disable(gl.DEPTH_TEST);
 		for (const { at: engine, radius } of engines) {

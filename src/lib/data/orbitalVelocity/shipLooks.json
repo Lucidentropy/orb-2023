@@ -3,10 +3,30 @@
 	"scout": {},
 	"courier": {},
 	"fighter": {},
-	"light-freighter": {},
+	"heavy-fighter": {},
 	"gunboat": {},
+	"miner": {},
+	"light-freighter": {},
+	"kestrel": {
+		"colors": {
+			"hull": [0.0385, 0.037, 0.0329]
+		}
+	},
 	"clipper": {},
+	"blockade-runner": {},
 	"corvette": {},
+	"liner": {},
+	"tanker": {},
 	"heavy-freighter": {},
-	"cruiser": {}
+	"destroyer": {},
+	"pathfinder": {},
+	"bulk-hauler": {},
+	"battlecruiser": {},
+	"cruiser": {},
+	"dreadnought": {
+		"panelLines": 0,
+		"colors": {
+			"hull": [0.0582, 0.0564, 0.0511]
+		}
+	}
 }

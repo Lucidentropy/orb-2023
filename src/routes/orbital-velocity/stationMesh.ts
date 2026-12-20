@@ -16,6 +16,9 @@ type Emit = (position: Vec3, normal: Vec3, panel: Panel) => void;
 /** The order the shader has the station's own colors in. */
 export const PAINTS: StationPaint[] = ['hull', 'plating', 'frame', 'accent', 'lights'];
 
+/** Added to the paint of a container, for the shader. */
+const CONTAINER = 8;
+
 /** Floats per vertex: position, normal, color, then paint, light, gloss and windows, then the panel. */
 export const STATION_LAYOUT = [3, 3, 3, 4, 4];
 const FLOATS = STATION_LAYOUT.reduce((sum, size) => sum + size, 0);
@@ -203,12 +206,18 @@ function turned([x, y, z]: Vec3, [rx, ry, rz]: Vec3): Vec3 {
 }
 
 /** Color, then which paint replaces it, light, gloss and windows. */
-function partLook({ kind, color, light, gloss = 0, windows }: StationPart): number[] {
+function partLook({ kind, color, light, gloss = 0, windows, container }: StationPart): number[] {
 	const [own, paint] =
 		typeof color === 'string' ? [[0, 0, 0], PAINTS.indexOf(color) + 1] : [color, 0];
 	const glow = { steady: 1, blink: 2, off: 0 }[light ?? 'off'];
-	// Rock is too solid for damage to make holes in. Windows below 0 leaves out the seams too.
-	return [...own, paint, glow, kind === 'rock' ? -1 : gloss, windows ?? -1];
+	// Rock is too solid for damage to make holes in.
+	return [
+		...own,
+		paint + (container ? CONTAINER : 0),
+		glow,
+		kind === 'rock' ? -1 : gloss,
+		windows ?? -1
+	];
 }
 
 /** A part and its copies, ready to draw. */

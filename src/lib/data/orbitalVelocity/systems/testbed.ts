@@ -63,10 +63,34 @@ export const testbedSystem = (): StarSystem => ({
 		placeStation('hulk', {
 			id: 'test-hulk',
 			...(testbed['test-hulk'] as StationPlace)
+		}),
+		placeStation('wheel', {
+			id: 'test-wheel',
+			...(testbed['test-wheel'] as StationPlace)
+		}),
+		placeStation('relay', {
+			id: 'test-relay',
+			...(testbed['test-relay'] as StationPlace)
+		}),
+		placeStation('refinery', {
+			id: 'test-refinery',
+			...(testbed['test-refinery'] as StationPlace)
+		}),
+		placeStation('starbase', {
+			id: 'test-starbase',
+			...(testbed['test-starbase'] as StationPlace)
+		}),
+		placeStation('drydock', {
+			id: 'test-drydock',
+			...(testbed['test-drydock'] as StationPlace)
+		}),
+		placeStation('ring', {
+			id: 'test-wreck',
+			...(testbed['test-wreck'] as StationPlace)
 		})
 	],
 	light: savedLight(testbed),
-	traffic: { ...DEFAULT_TRAFFIC, most: 12, every: [3, 8] },
+	traffic: { ...DEFAULT_TRAFFIC, most: 12, every: [3, 8], fleets: 0.3, pilots: 0.15 },
 	sky: HOME_SYSTEM.sky,
 	asteroids: {
 		seed: 4200,

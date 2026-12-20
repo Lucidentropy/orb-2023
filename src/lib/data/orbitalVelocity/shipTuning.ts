@@ -9,6 +9,7 @@ import type {
 	ShipStats,
 	ShipTuning
 } from '$lib/types/orbitalVelocity';
+import { SURFACE_NUMBERS } from './finishes';
 import { differences, isColor, isObject, readNumbers, SEED } from './lookTuning';
 import { SHIPS, startingShipLook } from './ships';
 import type { NumberControl } from './tuning';
@@ -17,9 +18,9 @@ import type { NumberControl } from './tuning';
 export const STAT_NUMBERS: Record<keyof ShipStats, NumberControl> = {
 	maxSpeed: { label: 'Top speed', min: 50, max: 2000, step: 10 },
 	acceleration: { label: 'Acceleration', min: 20, max: 1500, step: 10 },
-	turnRate: { label: 'Turning (°/s)', min: 20, max: 540, step: 1, degrees: true },
+	turnRate: { label: 'Turning (°/s)', min: 5, max: 540, step: 1, degrees: true },
 	lean: { label: 'Lean in turns (°)', min: 0, max: 85, step: 1, degrees: true },
-	length: { label: 'Length (px)', min: 20, max: 300, step: 1 }
+	length: { label: 'Length (px)', min: 20, max: 1000, step: 1 }
 };
 
 type ExhaustColor = 'color' | 'sparkColor';
@@ -59,6 +60,7 @@ export const LOOK_NUMBERS: Record<
 	Exclude<keyof ShipLook, 'powered' | 'colors' | 'details'>,
 	NumberControl
 > = {
+	...SURFACE_NUMBERS,
 	shine: { label: 'Shine', min: 0, max: 3, step: 0.05 },
 	panelLines: { label: 'Panel lines', min: 0, max: 1, step: 0.01 },
 	wear: { label: 'Wear', min: 0, max: 1, step: 0.01 },
@@ -69,8 +71,10 @@ export const LOOK_NUMBERS: Record<
 const LOOK_COLORS: Record<keyof ShipColors, string> = {
 	hull: 'Hull',
 	plating: 'Plating',
+	trim: 'Trim',
 	nozzles: 'Nozzles',
 	glass: 'Cockpit glass',
+	windows: 'Windows',
 	crates: 'Containers',
 	otherCrates: 'Other containers',
 	leftLight: 'Left light',
@@ -112,17 +116,17 @@ function readShipLook(id: ShipClassId, value: unknown): ShipLook | null {
 }
 
 export const SPEC_NUMBERS: Record<keyof ShipSpecs, NumberControl> = {
-	health: { label: 'Health', min: 1, max: 5000, step: 1 },
+	health: { label: 'Health', min: 1, max: 20000, step: 1 },
 	healthRepair: { label: 'Health repair per second', min: 0, max: 100, step: 0.5 },
-	shield: { label: 'Shield', min: 0, max: 5000, step: 1 },
+	shield: { label: 'Shield', min: 0, max: 20000, step: 1 },
 	shieldRecharge: { label: 'Shield recharge per second', min: 0, max: 100, step: 0.5 },
 	cargo: { label: 'Cargo (tons)', min: 0, max: 5000, step: 1 },
 	fuel: { label: 'Fuel (jumps)', min: 0, max: 30, step: 1 },
-	mass: { label: 'Mass (tons)', min: 1, max: 5000, step: 1 },
+	mass: { label: 'Mass (tons)', min: 1, max: 20000, step: 1 },
 	upgradeSpace: { label: 'Upgrade space (tons)', min: 0, max: 1000, step: 1 },
-	guns: { label: 'Most guns', min: 0, max: 16, step: 1 },
-	turrets: { label: 'Most turrets', min: 0, max: 16, step: 1 },
-	price: { label: 'Price (credits)', min: 0, max: 10000000, step: 1000 }
+	guns: { label: 'Most guns', min: 0, max: 32, step: 1 },
+	turrets: { label: 'Most turrets', min: 0, max: 32, step: 1 },
+	price: { label: 'Price (credits)', min: 0, max: 100000000, step: 1000 }
 };
 
 export const FLAGS: Record<keyof ShipFlags, string> = {

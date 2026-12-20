@@ -8,6 +8,8 @@ export interface NumberControl {
 	step: number;
 	/** Stored in radians and shown in degrees. */
 	degrees?: boolean;
+	/** What each value is called, from 0 up, for a choice rather than an amount. */
+	names?: string[];
 }
 
 export function toShown({ step, degrees }: NumberControl, stored: number): number {

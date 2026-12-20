@@ -136,12 +136,17 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			now: Date.now(),
 			ships: [
 				...inSystem(system).map(([id, { ship, at }]) => ({ id, ...ship, at })),
-				...(traffic.get(system)?.traders ?? []).map(({ id, name, ship, at }) => ({
-					id,
-					name,
-					...ship,
-					at
-				}))
+				...(traffic.get(system)?.traders ?? []).map(
+					({ id, name, faction, pilot, plain, ship, at }) => ({
+						id,
+						name,
+						faction,
+						pilot,
+						plain,
+						...ship,
+						at
+					})
+				)
 			]
 		});
 

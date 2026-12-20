@@ -4,6 +4,7 @@ import type {
 	StationColors,
 	StationLook
 } from '$lib/types/orbitalVelocity';
+import { SURFACE_NUMBERS } from './finishes';
 import { differences, isColor, isObject, readNumbers, SEED } from './lookTuning';
 import { startingStationLook, STATIONS, type SavedStationLook } from './stations';
 import type { NumberControl } from './tuning';
@@ -13,7 +14,9 @@ type StationNumber = Exclude<keyof StationLook, 'powered' | 'colors' | 'counts'>
 export const STATION_NUMBERS: Record<StationNumber, NumberControl> = {
 	litWindows: { label: 'Lit windows', min: 0, max: 2, step: 0.05 },
 	damage: { label: 'Damage', min: 0, max: 1, step: 0.01 },
-	seed: { ...SEED, label: 'Damage seed' }
+	...SURFACE_NUMBERS,
+	wear: { label: 'Wear', min: 0, max: 1, step: 0.01 },
+	seed: { ...SEED, label: 'Wear and damage seed' }
 };
 
 const COLORS: Record<keyof StationColors, string> = {
@@ -45,8 +48,9 @@ export function stationColors(stationClass: StationClassId): [keyof StationColor
 
 /** A copy of a station's look. */
 export function stationLook(station: Station): StationLook {
-	const { powered, litWindows, damage, seed, colors, counts } = station;
-	return structuredClone({ powered, litWindows, damage, seed, colors, counts });
+	const { powered, litWindows, damage, finish, texture, wear, seed, colors, counts } = station;
+	const numbers = { litWindows, damage, finish, texture, wear, seed };
+	return structuredClone({ powered, ...numbers, colors, counts });
 }
 
 /** What to keep in the file: whatever differs from the station's class, or null if nothing does. */

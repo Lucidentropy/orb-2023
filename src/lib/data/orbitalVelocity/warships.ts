@@ -1,0 +1,672 @@
+import type { ModelPart } from '$lib/types/orbitalVelocity';
+import {
+	band,
+	block,
+	bothSides,
+	bridge,
+	cannon,
+	clutter,
+	drive,
+	engineType,
+	fin,
+	FINS,
+	mast,
+	MIRROR,
+	pair,
+	pipes,
+	plate,
+	ribs,
+	ROUND,
+	sideLights,
+	slab,
+	vents,
+	windows,
+	wing,
+	type ShipDesign
+} from './shipParts';
+
+export const CORVETTE: ShipDesign = {
+	id: 'corvette',
+	name: 'Corvette',
+	tier: 4,
+	description: 'A small warship: armored sides, a hammer-shaped bow and a crew of a dozen.',
+	model: {
+		details: {
+			engine: engineType('Bells'),
+			armor: { label: 'Side armor', min: 0.6, max: 1.5, step: 0.05, start: 1 },
+			bow: { label: 'Bow width', min: 0.6, max: 1.5, step: 0.05, start: 1 }
+		},
+		build: ({ engine, armor, bow }) => {
+			const side = 0.21 + 0.09 * armor;
+			const body = block('hull', [0, -0.24, 0], [0.42, 1.14, 0.32], { bevel: 0.08 });
+			const neck = block('plating', [0, 0.48, 0], [0.26, 0.4, 0.22], { bevel: 0.05 });
+			const head = block('hull', [0, 0.78, 0], [0.62 * bow, 0.34, 0.26], {
+				front: [0.66, 0.46],
+				drop: 0.04,
+				bevel: 0.07
+			});
+			const belt = block('plating', [side, -0.2, -0.01], [0.18 * armor, 0.94, 0.28], {
+				front: [0.6, 0.7],
+				bevel: 0.04,
+				mirror: true
+			});
+			const main = drive(engine, [
+				[0.21, -0.86, 0, 0.085],
+				[0, -0.86, 0.02, 0.06]
+			]);
+			return {
+				parts: [
+					body,
+					neck,
+					...ribs(neck, 4, 'trim', 0.02),
+					...pipes(2, 0.04, [0.32, 0.64], 0.12, 0.03),
+					head,
+					band(head, [0.08, 0.2], 'accent', 0.016),
+					band(head, [0.86, 1.01], 'plating', 0.012),
+					...vents(3, [0.16 * bow, 0.1], [0.72, 0.84], 0.115),
+					block('trim', [0, 0.8, 0.11], [0.12, 0.2, 0.05], { front: [0.7, 0.4], drop: 0.02 }),
+					...bridge([0, -0.26, 0.15], [0.24, 0.34, 0.2]),
+					belt,
+					...ribs(belt, 5, 'hull', 0.014),
+					band(belt, [0.56, 0.72], 'faction', 0.02),
+					block('plating', [0, 0.08, 0.17], [0.26, 0.36, 0.05], { front: [0.8, 0.7] }),
+					block('plating', [0, -0.64, 0.17], [0.3, 0.32, 0.07], { front: [0.9, 0.8] }),
+					...vents(5, [0, 0.2], [-0.76, -0.54], 0.208),
+					...clutter(5, 8, [0.13, 0.18], [-0.7, 0.2], 0.155, 0.04),
+					...wing({
+						root: { x: 0.24, y: [-0.7, -0.28], z: [-0.07, 0.03] },
+						tip: { x: 0.68, y: [-0.74, -0.52], z: [-0.05, 0] }
+					}),
+					block('plating', [0, -0.82, 0], [0.62, 0.1, 0.28], { bevel: 0.07 }),
+					...windows(6, 0.215, [0.02, 0.3], 0.06, 0.018),
+					...main.nozzles,
+					...sideLights(0.7, -0.6, -0.02, 0.7)
+				],
+				engines: main.engines,
+				hardpoints: {
+					guns: [...pair(0.25 * bow, 0.86, -0.04), ...pair(side, 0.26, 0.105)],
+					turrets: [[0, 0.1, 0.2], ...pair(0.46, -0.56, 0.02)]
+				}
+			};
+		}
+	}
+};
+
+export const DESTROYER: ShipDesign = {
+	id: 'destroyer',
+	name: 'Destroyer',
+	tier: 5,
+	description: 'Four long guns with a reactor and a crew attached. Point the front at the problem.',
+	model: {
+		colors: {
+			hull: [0.17, 0.168, 0.16],
+			plating: [0.085, 0.087, 0.095],
+			trim: [0.27, 0.265, 0.25]
+		},
+		details: {
+			engine: engineType('Clusters'),
+			barrels: { label: 'Barrel length', min: 0.5, max: 1.2, step: 0.05, start: 1 },
+			tanks: { label: 'Reactor drums', min: 1, max: 4, step: 1, start: 3 },
+			fins: FINS
+		},
+		build: ({ engine, barrels, tanks, fins }) => {
+			const pitch = 0.6 / tanks;
+			const muzzle = 0.45 + 0.5 * barrels;
+			const front = block('hull', [0, 0.3, 0.03], [0.32, 0.5, 0.36], {
+				front: [0.8, 0.82],
+				bevel: 0.08
+			});
+			const stern = block('hull', [0, -0.76, 0], [0.34, 0.3, 0.32], { bevel: 0.1 });
+			const main = drive(engine, [
+				[0, -0.9, 0, 0.09],
+				[0.2, -0.82, -0.02, 0.05]
+			]);
+			return {
+				parts: [
+					front,
+					band(front, [0.86, 0.94], 'accent', 0.012),
+					band(front, [0.08, 0.14], 'trim', 0.012),
+					block('faction', [0, 0.28, 0.214], [0.06, 0.34, 0.012], { front: [0.2, 1] }),
+					...windows(7, 0.162, [0.1, 0.42], 0.08, 0.02),
+					...clutter(13, 10, [0.04, 0.12], [0.08, 0.46], 0.2, 0.032),
+					// Gun housings, one above the other on each side.
+					...[0.1, -0.12].flatMap((z): ModelPart[] => {
+						const housing = block('plating', [0.24, 0.28, z], [0.18, 0.48, 0.19], {
+							bevel: 0.03,
+							mirror: true
+						});
+						return [
+							housing,
+							band(housing, [0.42, 0.48], 'nozzles', 0.01),
+							band(housing, [0.04, 0.1], 'trim', 0.014),
+							...cannon([0.24, 0.48, z], 0.5 * barrels, 0.085)
+						];
+					}),
+					...clutter(21, 6, [0.2, 0.28], [0.08, 0.46], 0.195, 0.03),
+					// An open frame with the reactor drums inside.
+					block('plating', [0, -0.28, 0], [0.12, 0.72, 0.12]),
+					...Array.from({ length: tanks }, (_, i): ModelPart[] => {
+						const drum = block(
+							'hull',
+							[0, 0.02 - pitch * (i + 0.5), 0.03],
+							[0.32, pitch - 0.05, 0.32],
+							ROUND
+						);
+						return [
+							drum,
+							band(drum, [0.1, 0.2], 'trim', 0.012),
+							band(drum, [0.8, 0.9], 'trim', 0.012),
+							block('plating', [0, drum.at[1], 0.19], [0.08, pitch * 0.6, 0.02])
+						];
+					}).flat(),
+					...[0.06, -0.12].map((z) =>
+						block('plating', [0.225, -0.29, z], [0.035, 0.68, 0.035], MIRROR)
+					),
+					...Array.from({ length: 6 }, (_, i) =>
+						block('trim', [0.225, 0 - i * 0.116, -0.03], [0.03, 0.022, 0.17], MIRROR)
+					),
+					...[0.04, -0.62].map((y) => block('plating', [0.13, y, 0.0], [0.22, 0.05, 0.2], MIRROR)),
+					stern,
+					band(stern, [0.5, 0.6], 'accent', 0.014),
+					...vents(4, [0, 0.16], [-0.88, -0.72], 0.162),
+					...bridge([0, 0.16, 0.2], [0.18, 0.18, 0.15]),
+					...fin(0.4 * fins, { z: 0.14, rear: -0.9, front: -0.6, sweep: 0.18, thick: 0.045 }),
+					// The lower fins, angled down like wings.
+					...wing({
+						root: { x: 0.14, y: [-0.88, -0.6], z: [-0.1, -0.05] },
+						tip: { x: 0.2 + 0.36 * fins, y: [-1, -0.86], z: [-0.34, -0.31] },
+						marked: 0.24
+					}),
+					...main.nozzles,
+					...sideLights(0.335, 0.3, 0.1, 0.5)
+				],
+				engines: main.engines,
+				hardpoints: {
+					guns: [...pair(0.24, muzzle, 0.1), ...pair(0.24, muzzle, -0.12)],
+					turrets: [
+						[0, 0.4, 0.21],
+						[0, -0.3, 0.215],
+						...pair(0.24, 0.12, 0.21),
+						...pair(0.34, -0.78, -0.12)
+					]
+				}
+			};
+		}
+	}
+};
+
+export const BATTLECRUISER: ShipDesign = {
+	id: 'battlecruiser',
+	name: 'Battlecruiser',
+	tier: 5,
+	description:
+		'The guns of a capital ship on a frame that’s mostly engine. It gets there first, and it’s armed.',
+	model: {
+		colors: {
+			hull: [0.33, 0.33, 0.315],
+			plating: [0.1, 0.103, 0.112],
+			trim: [0.3, 0.295, 0.28]
+		},
+		finish: 1,
+		details: {
+			engine: engineType('Clusters'),
+			segments: { label: 'Armor segments', min: 4, max: 9, step: 1, start: 6 },
+			width: { label: 'Armor width', min: 0.7, max: 1.4, step: 0.05, start: 1 },
+			tower: { label: 'Bridge height', min: 0.5, max: 1.8, step: 0.05, start: 1 }
+		},
+		build: ({ engine, segments, width, tower }) => {
+			const pitch = 0.92 / segments;
+			const x = 0.1 * width;
+			const stern = block('hull', [0, -0.68, 0.01], [0.3, 0.46, 0.24], {
+				front: [0.86, 0.84],
+				bevel: 0.05
+			});
+			const main = drive(engine, [
+				[0.075, -0.92, 0.01, 0.05],
+				[0.2, -0.88, -0.01, 0.034]
+			]);
+			return {
+				parts: [
+					// A hooked prow that hangs below the rest.
+					plate(
+						'plating',
+						bothSides([
+							[0.035, 0.97],
+							[0.09, 0.88],
+							[0.105, 0.7],
+							[0.06, 0.6]
+						]),
+						[-0.05, 0.05],
+						{ top: 0.86 }
+					),
+					slab(
+						'plating',
+						[
+							[0.97, -0.02],
+							[0.93, -0.17],
+							[0.84, -0.17],
+							[0.7, -0.04]
+						],
+						0,
+						0.1
+					),
+					plate(
+						'hull',
+						bothSides([
+							[0.02, 0.9],
+							[0.05, 0.82],
+							[0.055, 0.68]
+						]),
+						[0.045, 0.066],
+						{ top: 0.85 }
+					),
+					block('faction', [0.077, 0.79, 0.044], [0.02, 0.11, 0.02], MIRROR),
+					block('windows', [0.028, 0.955, 0.03], [0.016, 0.02, 0.014], {
+						light: 'steady',
+						mirror: true
+					}),
+					...windows(5, 0.1, [0.71, 0.86], 0.0, 0.008),
+					...clutter(101, 8, [0.01, 0.04], [0.69, 0.86], 0.064, 0.016),
+					// The spine, showing between the segments.
+					block('trim', [0, 0.06, 0], [0.07, 1.14, 0.07], ROUND),
+					...pipes(2, 0.03, [-0.46, 0.6], 0.03, 0.016),
+					...Array.from({ length: segments }, (_, i): ModelPart[] => {
+						const y = 0.5 - pitch * (i + 0.5);
+						const wide = i % 2 ? 1 : 0.86;
+						const marked = i % 3 === 1;
+						const armor = block('plating', [x * wide, y, 0], [0.12 * width, pitch * 0.82, 0.15], {
+							bevel: 0.025,
+							mirror: true
+						});
+						return [
+							armor,
+							band(armor, [0.42, 0.58], 'nozzles', 0.006),
+							block('hull', [x * wide, y, 0.083], [0.08 * width, pitch * 0.6, 0.024], {
+								front: [0.9, 0.8],
+								mirror: true
+							}),
+							block(
+								marked ? 'faction' : 'hull',
+								[x * wide + 0.068 * width, y + pitch * 0.1, 0.0],
+								[0.03, pitch * 0.46, 0.09],
+								{ bevel: 0.01, mirror: true }
+							),
+							block('plating', [0, y, 0.055], [0.06, pitch * 0.5, 0.05], { front: [0.9, 0.7] }),
+							...clutter(
+								110 + i,
+								3,
+								[x * 0.8, x * 1.2],
+								[y - pitch * 0.2, y + pitch * 0.2],
+								0.093,
+								0.016
+							)
+						];
+					}).flat(),
+					stern,
+					band(stern, [0.84, 0.9], 'accent', 0.008),
+					band(stern, [0.06, 0.12], 'trim', 0.01),
+					plate(
+						'plating',
+						bothSides([
+							[0.06, -0.48],
+							[0.1, -0.56],
+							[0.1, -0.86]
+						]),
+						[0.11, 0.15],
+						{ top: 0.92 }
+					),
+					...bridge([0, -0.58, 0.145], [0.11, 0.12, 0.1 * tower]),
+					...vents(7, [0, 0.1], [-0.86, -0.7], 0.153),
+					...clutter(131, 14, [0.11, 0.135], [-0.86, -0.5], 0.118, 0.02),
+					...windows(10, 0.152, [-0.86, -0.52], 0.03, 0.009),
+					...windows(10, 0.152, [-0.86, -0.52], -0.01, 0.009),
+					// Outer engines on short arms.
+					block('plating', [0.2, -0.72, -0.01], [0.09, 0.3, 0.11], {
+						front: [0.6, 0.6],
+						bevel: 0.02,
+						mirror: true
+					}),
+					...pipes(2, 0.16, [-0.8, -0.6], 0.05, 0.016),
+					mast([0.05, -0.76, 0.15], 0.1, MIRROR),
+					...main.nozzles,
+					...sideLights(0.25, -0.7, -0.01, 0.35),
+					...sideLights(0.108, 0.74, 0, 0.3)
+				],
+				engines: main.engines,
+				hardpoints: {
+					guns: [...pair(0.09, 0.86, 0), ...pair(0.2, -0.61, 0.035), ...pair(x + 0.05, 0.5, 0)],
+					turrets: [
+						[0, 0.73, 0.072],
+						...pair(x, 0.5 - pitch * 0.5, 0.1),
+						...pair(x, 0.5 - pitch * 2.5, 0.1),
+						...pair(x, 0.5 - pitch * (segments - 0.5), 0.1),
+						[0, -0.78, 0.158]
+					]
+				}
+			};
+		}
+	}
+};
+
+export const CRUISER: ShipDesign = {
+	id: 'cruiser',
+	name: 'Cruiser',
+	tier: 5,
+	description: 'A long gray wedge that other ships make way for. Turrets all over.',
+	model: {
+		details: {
+			engine: engineType('Drums'),
+			flanks: { label: 'Side hull width', min: 0.6, max: 1.4, step: 0.05, start: 1 },
+			tower: { label: 'Bridge height', min: 0.4, max: 1.8, step: 0.05, start: 1 }
+		},
+		build: ({ engine, flanks, tower }) => {
+			const side = 0.24 + 0.12 * flanks;
+			const main = drive(engine, [
+				[0.28, -0.92, 0, 0.08],
+				[0.1, -0.88, 0.01, 0.05]
+			]);
+			return {
+				parts: [
+					plate(
+						'hull',
+						bothSides([
+							[0.05, 0.98],
+							[0.15, 0.72],
+							[0.24, 0.1],
+							[0.26, -0.8]
+						]),
+						[-0.11, 0.07],
+						{ top: 0.93 }
+					),
+					plate(
+						'plating',
+						bothSides([
+							[0.04, 0.8],
+							[0.1, 0.62],
+							[0.15, 0.08],
+							[0.16, -0.72]
+						]),
+						[0.06, 0.12],
+						{ top: 0.94 }
+					),
+					plate(
+						'hull',
+						bothSides([
+							[0.04, 0.34],
+							[0.09, 0.2],
+							[0.1, -0.7]
+						]),
+						[0.11, 0.17],
+						{ top: 0.9 }
+					),
+					block('accent', [0.112, 0.64, 0.07], [0.03, 0.14, 0.012], MIRROR),
+					...clutter(31, 18, [0.04, 0.12], [-0.6, 0.6], 0.12, 0.028),
+					...vents(6, [0, 0.07], [0.36, 0.56], 0.118),
+					...bridge([0, -0.46, 0.16], [0.18, 0.22, 0.16 * tower]),
+					...windows(16, 0.247, [-0.62, 0.1], 0.02, 0.013),
+					...windows(16, 0.25, [-0.62, 0.1], -0.04, 0.013),
+					// Side hulls that start behind the bow.
+					plate(
+						'hull',
+						[
+							[0.2, 0.36],
+							[0.28, 0.36],
+							[side, 0.06],
+							[side, -0.58],
+							[0.2, -0.7]
+						],
+						[-0.09, 0.06],
+						{ top: 0.92, mirror: true }
+					),
+					plate(
+						'plating',
+						[
+							[0.23, 0.24],
+							[side - 0.04, 0.02],
+							[side - 0.04, -0.5],
+							[0.23, -0.56]
+						],
+						[0.05, 0.09],
+						{ top: 0.9, mirror: true }
+					),
+					block('faction', [(0.23 + side) / 2, -0.4, 0.085], [side - 0.28, 0.07, 0.016], MIRROR),
+					block('faction', [(0.23 + side) / 2, -0.29, 0.085], [side - 0.28, 0.03, 0.016], MIRROR),
+					...clutter(17, 10, [0.25, side - 0.06], [-0.22, 0.04], 0.088, 0.026),
+					// Hangar doors along the sides.
+					block('nozzles', [side - 0.004, -0.24, -0.02], [0.02, 0.26, 0.06], MIRROR),
+					...windows(5, side + 0.004, [-0.36, -0.12], 0.018, 0.012),
+					// Engine blocks.
+					block('plating', [0.28, -0.76, 0], [0.26, 0.36, 0.25], {
+						front: [0.75, 0.7],
+						bevel: 0.05,
+						mirror: true
+					}),
+					block('accent', [0.28, -0.8, 0], [0.262, 0.04, 0.25], { bevel: 0.05, mirror: true }),
+					...vents(4, [0.28, 0.12], [-0.92, -0.82], 0.12),
+					...pipes(3, 0.22, [-0.76, -0.62], 0.118, 0.018),
+					block('plating', [0, -0.82, 0.01], [0.32, 0.14, 0.2], { bevel: 0.04 }),
+					mast([0.05, -0.64, 0.17], 0.16, MIRROR),
+					...main.nozzles,
+					...sideLights(side + 0.01, 0.02, -0.01, 0.45),
+					...sideLights(0.42, -0.8, 0, 0.45)
+				],
+				engines: main.engines,
+				hardpoints: {
+					guns: [...pair(0.1, 0.8, 0.05), ...pair(0.27, 0.32, 0.07)],
+					turrets: [
+						[0, 0.6, 0.13],
+						[0, 0.04, 0.18],
+						...pair(side - 0.08, 0.04, 0.1),
+						...pair(side - 0.08, -0.48, 0.1)
+					]
+				}
+			};
+		}
+	}
+};
+
+export const DREADNOUGHT: ShipDesign = {
+	id: 'dreadnought',
+	name: 'Dreadnought',
+	tier: 6,
+	description:
+		'A shipyard spent years on this one. It has its own weather, and its own idea of when to stop.',
+	model: {
+		finish: 1,
+		details: {
+			engine: engineType('Drums'),
+			prongs: { label: 'Prong length', min: 0.5, max: 1.05, step: 0.05, start: 1 },
+			flanks: { label: 'Side hull width', min: 0.7, max: 1.3, step: 0.05, start: 1 },
+			tower: { label: 'Bridge height', min: 0.5, max: 1.8, step: 0.05, start: 1 }
+		},
+		build: ({ engine, prongs, flanks, tower }) => {
+			const tip = 0.12 + 0.86 * prongs;
+			const side = 0.28 + 0.1 * flanks;
+			const batteries = [0.18, 0.06, -0.06, -0.18, -0.3, -0.42];
+			const main = drive(engine, [
+				[0.15, -0.93, 0.01, 0.055],
+				[0.28, -0.9, 0, 0.038],
+				[0.28, -0.9, 0.07, 0.02],
+				[0, -0.92, 0.04, 0.03],
+				[0, -0.92, -0.03, 0.03]
+			]);
+			return {
+				parts: [
+					// Two prongs with the launch deck between them.
+					plate(
+						'hull',
+						[
+							[0.065, 0.02],
+							[0.065, tip - 0.06],
+							[0.085, tip],
+							[0.12, tip],
+							[0.21, tip * 0.45],
+							[0.26, 0.02]
+						],
+						[-0.06, 0.03],
+						{ top: 0.94, mirror: true }
+					),
+					plate(
+						'plating',
+						[
+							[0.085, 0.04],
+							[0.085, tip * 0.84],
+							[0.11, tip * 0.84],
+							[0.18, tip * 0.42],
+							[0.21, 0.04]
+						],
+						[0.025, 0.05],
+						{ top: 0.92, mirror: true }
+					),
+					plate(
+						'hull',
+						[
+							[0.1, 0.06],
+							[0.1, tip * 0.56],
+							[0.15, tip * 0.36],
+							[0.17, 0.06]
+						],
+						[0.048, 0.068],
+						{ top: 0.88, mirror: true }
+					),
+					block('faction', [0.107, tip * 0.9, 0.02], [0.05, 0.05, 0.035], MIRROR),
+					block('accent', [0.09, tip * 0.7, 0.049], [0.016, tip * 0.2, 0.01], MIRROR),
+					...windows(26, 0.0655, [0.16, tip * 0.8], 0.0, 0.007),
+					...windows(26, 0.0655, [0.16, tip * 0.8], -0.025, 0.007),
+					...clutter(41, 26, [0.1, 0.155], [0.08, tip * 0.5], 0.066, 0.016),
+					...vents(8, [0.115, 0.03], [tip * 0.62, tip * 0.78], 0.052),
+
+					// The launch deck, and the dark mouth of the hangar behind it.
+					block('nozzles', [0, 0.16, -0.035], [0.135, 0.34, 0.03]),
+					block('trim', [0, 0.18, -0.019], [0.006, 0.28, 0.003]),
+					...windows(9, 0.05, [0.04, 0.32], -0.018, 0.006),
+					block('plating', [0, -0.02, 0], [0.135, 0.14, 0.09], { hollow: 0.86, open: 'front' }),
+					block('accent', [0, 0.048, 0.048], [0.135, 0.016, 0.012]),
+
+					// The main hull, in steps.
+					plate(
+						'hull',
+						bothSides([
+							[0.26, 0.04],
+							[0.3, -0.1],
+							[0.3, -0.62],
+							[0.24, -0.72]
+						]),
+						[-0.085, 0.045],
+						{ top: 0.95 }
+					),
+					plate(
+						'plating',
+						bothSides([
+							[0.17, -0.02],
+							[0.22, -0.12],
+							[0.22, -0.66]
+						]),
+						[0.04, 0.08],
+						{ top: 0.95 }
+					),
+					plate(
+						'hull',
+						bothSides([
+							[0.09, -0.06],
+							[0.14, -0.14],
+							[0.14, -0.7]
+						]),
+						[0.078, 0.112],
+						{ top: 0.93 }
+					),
+					block('plating', [0, -0.42, 0.125], [0.15, 0.46, 0.035], { front: [0.6, 0.7] }),
+					...clutter(51, 34, [0.03, 0.12], [-0.66, -0.1], 0.111, 0.016),
+					...clutter(61, 30, [0.15, 0.2], [-0.64, -0.12], 0.079, 0.016),
+					...clutter(71, 24, [0.24, 0.28], [-0.6, -0.06], 0.044, 0.016),
+					...pipes(4, 0.145, [-0.64, -0.36], 0.084, 0.01),
+					...vents(10, [0, 0.07], [-0.3, -0.12], 0.114),
+					...windows(34, 0.222, [-0.64, -0.14], 0.06, 0.007),
+
+					// Gun decks along both sides.
+					plate(
+						'plating',
+						[
+							[0.28, 0.26],
+							[0.31, 0.26],
+							[side, 0.16],
+							[side, -0.5],
+							[0.28, -0.58]
+						],
+						[-0.055, 0.02],
+						{ top: 0.94, mirror: true }
+					),
+					plate(
+						'hull',
+						[
+							[0.29, 0.21],
+							[side - 0.015, 0.13],
+							[side - 0.015, -0.47],
+							[0.29, -0.52]
+						],
+						[0.015, 0.036],
+						{ top: 0.94, mirror: true }
+					),
+					...batteries.map((y) =>
+						block('trim', [side - 0.04, y - 0.02, 0.038], [0.05, 0.06, 0.012], {
+							bevel: 0.004,
+							mirror: true
+						})
+					),
+					...batteries.map((y) =>
+						block('nozzles', [side, y - 0.08, -0.018], [0.01, 0.045, 0.03], MIRROR)
+					),
+					...windows(30, side + 0.001, [-0.48, 0.14], 0.008, 0.006),
+					block('faction', [0.315, -0.02, 0.038], [0.03, 0.32, 0.006], MIRROR),
+					block('faction', [0.315, -0.34, 0.038], [0.03, 0.16, 0.006], MIRROR),
+
+					// The command tower, and a smaller one for traffic control over the hangar.
+					...bridge([0, -0.5, 0.125], [0.13, 0.15, 0.12 * tower]),
+					block('hull', [0.1, -0.52, 0.13], [0.05, 0.12, 0.06], {
+						front: [0.8, 0.7],
+						bevel: 0.01,
+						mirror: true
+					}),
+					...bridge([0, -0.06, 0.08], [0.07, 0.07, 0.05]),
+					mast([0.06, -0.62, 0.11], 0.12, MIRROR),
+					mast([0.19, -0.2, 0.08], 0.08, MIRROR),
+
+					// The engine block.
+					block('hull', [0, -0.8, 0], [0.5, 0.2, 0.19], { front: [1.05, 0.8], bevel: 0.04 }),
+					block('plating', [0.24, -0.76, 0.01], [0.2, 0.26, 0.21], {
+						front: [0.8, 0.6],
+						bevel: 0.03,
+						mirror: true
+					}),
+					block('accent', [0.24, -0.82, 0.01], [0.204, 0.02, 0.21], { bevel: 0.03, mirror: true }),
+					block('plating', [0, -0.89, 0.01], [0.62, 0.05, 0.16], { bevel: 0.03 }),
+					...vents(7, [0.24, 0.11], [-0.86, -0.72], 0.112),
+					...clutter(81, 16, [0.03, 0.12], [-0.88, -0.74], 0.09, 0.018),
+					...windows(8, 0.342, [-0.86, -0.68], 0.03, 0.007),
+					...main.nozzles,
+					...sideLights(side + 0.006, 0.12, -0.01, 0.22),
+					...sideLights(0.35, -0.8, 0.02, 0.22),
+					...sideLights(0.125, tip - 0.02, -0.02, 0.2)
+				],
+				engines: main.engines,
+				hardpoints: {
+					guns: [
+						...pair(0.1, tip - 0.06, 0.038),
+						...pair(0.15, tip * 0.72, 0.038),
+						...pair(0.19, tip * 0.5, 0.038),
+						...pair(0.29, 0.2, 0.03)
+					],
+					turrets: [
+						...pair(0.135, tip * 0.3, 0.07),
+						...pair(0.135, 0.12, 0.07),
+						...batteries.flatMap((y) => pair(side - 0.04, y - 0.02, 0.046)),
+						...pair(0.18, -0.22, 0.082),
+						...pair(0.18, -0.54, 0.082),
+						...pair(0.12, tip * 0.6, 0.052),
+						...pair(0.24, -0.72, 0.1)
+					]
+				}
+			};
+		}
+	}
+};

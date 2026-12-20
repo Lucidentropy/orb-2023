@@ -119,6 +119,56 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		axis: [0.8, 0.5, 0.34],
 		spin: 0,
 		model: STATION_MODELS.hulk
+	},
+	wheel: {
+		description: 'A round wheel with gardens under the glass. The floor is always on the outside.',
+		landable: true,
+		shipyard: false,
+		outfitter: true,
+		radius: 95,
+		axis: [0.3, 0.6, 0.74],
+		spin: 0.1,
+		model: STATION_MODELS.wheel
+	},
+	relay: {
+		description: 'Dishes pointed at everywhere. It passes messages on, and remembers most of them.',
+		landable: true,
+		shipyard: false,
+		outfitter: false,
+		radius: 70,
+		axis: [-0.35, 0.84, 0.42],
+		spin: 0,
+		model: STATION_MODELS.relay
+	},
+	refinery: {
+		description: 'Turns rocks into metal and fuel. You can smell it through the airlock.',
+		landable: true,
+		shipyard: false,
+		outfitter: false,
+		radius: 95,
+		axis: [0.28, 0.78, 0.56],
+		spin: 0,
+		model: STATION_MODELS.refinery
+	},
+	starbase: {
+		description: 'A fleet base with docks under its dome big enough for whole ships.',
+		landable: true,
+		shipyard: true,
+		outfitter: true,
+		radius: 170,
+		axis: [0.16, 0.86, 0.48],
+		spin: 0.012,
+		model: STATION_MODELS.starbase
+	},
+	drydock: {
+		description: 'An open ring of clamps and workshops, for ships too big to fix anywhere else.',
+		landable: true,
+		shipyard: true,
+		outfitter: true,
+		radius: 130,
+		axis: [0.3, 0.55, 0.78],
+		spin: 0,
+		model: STATION_MODELS.drydock
 	}
 };
 
@@ -134,11 +184,14 @@ export type SavedStationLook = Partial<Omit<StationLook, 'colors' | 'counts'>> &
 
 /** A fresh copy of the look a station has unless it's changed. */
 export function startingStationLook(stationClass: StationClassId): StationLook {
-	const { colors, counts } = STATIONS[stationClass].model;
+	const { colors, counts, finish = 0 } = STATIONS[stationClass].model;
 	return {
 		powered: true,
 		litWindows: 1,
 		damage: 0,
+		finish,
+		texture: 1,
+		wear: 0,
 		seed: 1,
 		colors: structuredClone(colors),
 		counts: Object.fromEntries(Object.entries(counts).map(([key, { start }]) => [key, start]))

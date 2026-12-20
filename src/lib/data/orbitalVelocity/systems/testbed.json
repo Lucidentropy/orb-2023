@@ -88,6 +88,7 @@
 		"description": "A ball of burning plasma.",
 		"landable": false,
 		"shipyard": false,
+		"outfitter": false,
 		"x": 1900,
 		"y": 2000,
 		"radius": 1200,
@@ -97,7 +98,7 @@
 			"surface": {
 				"type": "star",
 				"seed": 8,
-				"scale": 1.1,
+				"scale": 5,
 				"corona": 0.75,
 				"light": 1.2,
 				"lightReach": 3,
@@ -342,5 +343,41 @@
 		"name": "Old freighter",
 		"x": 1107,
 		"y": -560
+	},
+	"test-wheel": {
+		"name": "Wheel",
+		"x": -900,
+		"y": -920
+	},
+	"test-relay": {
+		"name": "Relay",
+		"x": -640,
+		"y": -920
+	},
+	"test-refinery": {
+		"name": "Refinery",
+		"x": -380,
+		"y": -920
+	},
+	"test-starbase": {
+		"name": "Starbase",
+		"x": -30,
+		"y": -920
+	},
+	"test-drydock": {
+		"name": "Drydock",
+		"x": 370,
+		"y": -920
+	},
+	"test-wreck": {
+		"name": "Wrecked station",
+		"x": 700,
+		"y": -920,
+		"look": {
+			"damage": 0.75,
+			"wear": 0.8,
+			"litWindows": 0.5,
+			"seed": 4
+		}
 	}
 }

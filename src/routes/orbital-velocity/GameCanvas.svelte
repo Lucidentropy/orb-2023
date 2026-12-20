@@ -7,6 +7,7 @@
 	import { ROCK_BREAKUP, ROCK_HITS } from '$lib/data/orbitalVelocity/asteroids';
 	import { ROCK_DUST } from '$lib/data/orbitalVelocity/effects';
 	import { NEW_PILOT, newShip, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { motionOf, moveObjects, orbitThrough } from '$lib/data/orbitalVelocity/orbits';
 	import {
@@ -15,10 +16,12 @@
 		hardpointsOf,
 		jumpDistanceOf,
 		massOf,
+		stockFit,
 		toughnessOf,
 		weaponsOn
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+	import { specialLook } from '$lib/data/orbitalVelocity/specialPilots';
 	import { bearingTo, findSystem, STARTING_SYSTEM } from '$lib/data/orbitalVelocity/systems';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { SHOT_SPARKS } from '$lib/data/orbitalVelocity/weapons';
@@ -28,6 +31,7 @@
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
 		Asteroid,
+		FactionId,
 		LinearColor,
 		ObjectOrbit,
 		OrbitalVelocityClientMessage,
@@ -57,7 +61,7 @@
 	import { randomShipLook } from './randomize';
 	import { Afterburner, Condition } from './shipCondition';
 	import { ShipPlayback } from './shipPlayback';
-	import { ShipRenderer, type ShownWeapon } from './shipRenderer';
+	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots } from './shots';
 	import GameHelp from './GameHelp.svelte';
 	import './gameUi.css';
@@ -69,6 +73,7 @@
 	import { closestLandable, drawBrackets, objectAt, targetHint } from './targeting';
 	import { viewScale } from './view';
 	import { Wireframes } from './wireframe';
+	import { Zoom } from './zoom';
 
 	const SEND_MS = 66;
 	const IDLE_SEND_MS = 1000;
@@ -79,6 +84,8 @@
 	/** How far outside a ship a click still counts, in pixels. */
 	const SHIP_MARGIN = 10;
 	const LANDING_SECONDS = 0.4;
+	/** Slower for ships that nobody is playing, so that it shows where they went. */
+	const TRADER_LANDING_SECONDS = 1.6;
 	/** How far the pointer moves before a press becomes a drag, in pixels. */
 	const DRAG_START = 4;
 	const NOTICE_MS = 2500;
@@ -157,6 +164,8 @@
 	let shipScale = docked ? 0 : 1;
 	/** Draws the own engines as if they were on, without moving the ship. */
 	let showBurning = false;
+	/** Whose markings the own ship is shown with while tuning it. */
+	let triedFaction = $state<FactionId | null>(null);
 	let jump: Jump | null = null;
 	let autopilot: Autopilot | null = null;
 	const shots = new Shots();
@@ -187,6 +196,7 @@
 	let shown: [string, ShipState][] = [];
 	/** Names of ships that nobody is playing, by ID. */
 	let traders = new Map<string, string>();
+	let factions = new Map<string, FactionId>();
 	/** How much of each other ship shows, shrinking to 0 as it docks. */
 	const docking = new Map<string, number>();
 	moveObjects(home.objects, Date.now());
@@ -289,6 +299,18 @@
 		return found?.[0] ?? null;
 	}
 
+	const stock = new Map<ShipClassId, ShownWeapon[]>();
+
+	/** What ships that nobody is playing are armed with. */
+	function stockWeapons(id: ShipClassId): ShownWeapon[] {
+		let weapons = stock.get(id);
+		if (!weapons) {
+			weapons = weaponsOn({ shipClass: id, ...stockFit(id) }).map((one) => ({ ...one, aim: 0 }));
+			stock.set(id, weapons);
+		}
+		return weapons;
+	}
+
 	/** Comes from the trader's ID, so that everyone sees the same ship. */
 	function traderLook(id: string, shipClass: ShipClassId) {
 		const random = seededRandom(Number(id.replace(/\D/g, '')));
@@ -318,6 +340,7 @@
 	let focus: { x: number; y: number } | null = null;
 	/** From the own ship to the middle of the view. */
 	const shift = { x: 0, y: 0 };
+	const zoom = new Zoom();
 
 	/** Slides the view to its focus. Flying, jumping or closing the editor brings it back to the ship. */
 	function moveCamera(dt: number) {
@@ -332,9 +355,16 @@
 
 	function toSystem(offsetX: number, offsetY: number) {
 		return {
-			x: me.x + shift.x + offsetX - canvas.clientWidth / 2,
-			y: me.y + shift.y + offsetY - canvas.clientHeight / 2
+			x: me.x + shift.x + (offsetX - canvas.clientWidth / 2) / zoom.now,
+			y: me.y + shift.y + (offsetY - canvas.clientHeight / 2) / zoom.now
 		};
+	}
+
+	/** In the small view the wheel scrolls the page, until the game has been clicked. */
+	function onWheel(event: WheelEvent) {
+		if (event.ctrlKey || port || (boxed && document.activeElement !== canvas)) return;
+		event.preventDefault();
+		zoom.wheel(event);
 	}
 
 	function objectUnder(event: MouseEvent) {
@@ -472,7 +502,9 @@
 	/** Turns the turrets, fires while Space is held, and moves the shots on. */
 	function shoot(dt: number) {
 		const weapons = port || jump ? [] : weaponsOn(ownShip);
-		shots.fire(me, weapons, keys.fire, dt, scene.asteroids, (at) => ships.spot(myId, me, at));
+		shots.fire(me, weapons, keys.fire, dt, scene.asteroids, (weapon, shot) =>
+			ships.muzzle(myId, me, weapon, shot)
+		);
 		for (const { x, y, rock, weapon, angle, broke } of shots.step(dt, scene.asteroids)) {
 			effects.burst(SHOT_SPARKS, {
 				x,
@@ -495,7 +527,8 @@
 		return weaponsOn(ownShip).map(({ mount, at, index }) => ({
 			mount,
 			at,
-			aim: shots.aimOf(index)
+			aim: shots.aimOf(index),
+			recoil: shots.recoilOf(index)
 		}));
 	}
 
@@ -668,6 +701,7 @@
 			aimAt(null);
 			others.clear();
 			traders.clear();
+			factions.clear();
 			docking.clear();
 			effects.clear();
 			shots.clear();
@@ -701,6 +735,16 @@
 		condition.restore(ownShip);
 	}
 
+	/** A ship without a faction has its markings in its accent color. */
+	function paintFor(accent: LinearColor, faction?: FactionId | null): ShipPaint {
+		return { accent, faction: faction ? FACTIONS[faction].color : accent };
+	}
+
+	const ownPaint = () => paintFor(SHIP_ACCENTS.own, panel === 'ship' ? triedFaction : null);
+
+	const paintOf = (id: string) =>
+		paintFor(traders.has(id) ? SHIP_ACCENTS.trader : SHIP_ACCENTS.other, factions.get(id));
+
 	/** The own ship from above, pointing up. Returns where its hardpoints are. */
 	function drawDiagram(ctx: CanvasRenderingContext2D, size: number): [number, number][] {
 		const state: ShipState = { ...me, angle: 0, thrust: false, boost: false };
@@ -708,8 +752,7 @@
 		const weapons = weaponsOn(ownShip).map((weapon) => ({ ...weapon, aim: 0 }));
 		ctx.translate(size / 2, size / 2);
 		ctx.scale(zoom, zoom);
-		const dpr = (window.devicePixelRatio || 1) * zoom;
-		if (!ships.draw(ctx, 'diagram', state, 0, 0, dpr, SHIP_ACCENTS.own, undefined, weapons))
+		if (!ships.draw(ctx, 'diagram', state, 0, 0, ownPaint(), undefined, weapons))
 			drawFlatShip(ctx, 0, 0, state, color('--orb-highlight', '#9cc8ff'));
 		return hardpointsOf(shipClass).map(({ at }) => {
 			const [x, y] = ships.spot('diagram', state, at);
@@ -722,8 +765,7 @@
 		const zoom = (size * 0.8) / ship.stats.length;
 		ctx.translate(size / 2, size / 2);
 		ctx.scale(zoom, zoom);
-		const dpr = (window.devicePixelRatio || 1) * zoom;
-		if (!ships.draw(ctx, 'preview', state, 0, 0, dpr, SHIP_ACCENTS.own))
+		if (!ships.draw(ctx, 'preview', state, 0, 0, ownPaint()))
 			drawFlatShip(ctx, 0, 0, state, color('--orb-highlight', '#9cc8ff'));
 	}
 
@@ -775,6 +817,7 @@
 			focusGame();
 		} else if (mapOpen) toggleMap();
 		else if (!menuOpen && port && portView !== 'port') portView = 'port';
+		else if (!menuOpen && port) press(land);
 		else if (!menuOpen) openMenu();
 		else if (started) closeMenu();
 	}
@@ -999,10 +1042,14 @@
 	}
 
 	/** Where the autopilot is headed, if that's just a spot in space. */
-	function drawDestination(ctx: CanvasRenderingContext2D, cx: number, cy: number, now: number) {
+	function drawDestination(
+		ctx: CanvasRenderingContext2D,
+		onScreen: (place: { x: number; y: number }) => [number, number],
+		now: number
+	) {
 		if (!autopilot || autopilot.object) return;
 		const pulse = isCalm() ? 0 : (now / 1200) % 1;
-		const [x, y] = [cx + autopilot.to.x, cy + autopilot.to.y];
+		const [x, y] = onScreen(autopilot.to);
 		ctx.save();
 		ctx.lineWidth = 2;
 		ctx.beginPath();
@@ -1210,10 +1257,15 @@
 				game: (data) => {
 					if (data.system !== system.id || inHyperspace) return;
 					pilots = data.ships.filter((ship) => ship.name === undefined).length;
-					for (const { id, name, shipClass } of data.ships)
-						if (name !== undefined && !traders.has(id)) ships.dress(id, traderLook(id, shipClass));
+					for (const { id, name, shipClass, pilot, plain } of data.ships) {
+						if (name === undefined || plain || traders.has(id)) continue;
+						ships.dress(id, (pilot && specialLook(pilot)) || traderLook(id, shipClass));
+					}
 					traders = new Map(
 						data.ships.flatMap(({ id, name }) => (name === undefined ? [] : [[id, name]]))
+					);
+					factions = new Map(
+						data.ships.flatMap(({ id, faction }) => (faction ? [[id, faction]] : []))
 					);
 					const here = new Set(data.ships.map((ship) => ship.id));
 					others.keep(here);
@@ -1260,6 +1312,7 @@
 				closeMenu();
 			}
 			moveCamera(dt);
+			zoom.step(dt);
 			followPointer();
 
 			const systemId = inHyperspace ? null : system.id;
@@ -1305,83 +1358,109 @@
 			}
 			const [viewX, viewY] = [me.x + shift.x, me.y + shift.y];
 			const rush = jump?.rush ?? { x: 0, y: 0 };
-			const rocks = inHyperspace ? 0 : scene.draw(ctx, viewX, viewY, w, h, rush);
+			const near = zoom.now;
+			const rocks = inHyperspace ? 0 : scene.draw(ctx, viewX, viewY, w, h, rush, near);
 
-			const cx = w / 2 - viewX;
-			const cy = h / 2 - viewY;
+			// Ships and everything else in the system are drawn zoomed, with its middle at (cx, cy).
+			const [wide, tall] = [w / near, h / near];
+			const cx = wide / 2 - viewX;
+			const cy = tall / 2 - viewY;
+			/** Where a place in the system is on screen, for text and markers, which stay the same size. */
+			const onScreen = ({ x, y }: { x: number; y: number }): [number, number] => [
+				(cx + x) * near,
+				(cy + y) * near
+			];
+			const zoomed = (target: CanvasRenderingContext2D, draw: () => void) => {
+				target.save();
+				target.scale(near, near);
+				draw();
+				target.restore();
+			};
 			marks.fillStyle = palette.highlight;
 			marks.font = `16px ${palette.letters}`;
 			marks.textAlign = 'center';
-			for (const object of inHyperspace ? [] : system.objects)
-				marks.fillText(object.name, cx + object.x, cy + object.y + object.radius * 1.1 + 18);
+			for (const object of inHyperspace ? [] : system.objects) {
+				const [x, y] = onScreen(object);
+				marks.fillText(object.name, x, y + object.radius * 1.1 * near + 18);
+			}
 
-			if (panel === 'system' && target?.orbit && !inHyperspace)
-				drawOrbit(marks, target.orbit, cx, cy);
+			const orbit = panel === 'system' && !inHyperspace && target?.orbit;
+			if (orbit) zoomed(marks, () => drawOrbit(marks, orbit, cx, cy));
 			marks.strokeStyle = palette.highlight;
-			drawDestination(marks, cx, cy, now);
+			drawDestination(marks, onScreen, now);
 			if (target) {
 				marks.lineWidth = 2;
-				drawBrackets(marks, cx + target.x, cy + target.y, target.radius * 1.1 + 8, 13);
+				drawBrackets(marks, ...onScreen(target), target.radius * 1.1 * near + 8, 13);
 				marks.lineWidth = 1;
 			}
 
 			shown = [...others.positions(now)].filter(([id, ship]) => {
 				const was = docking.get(id) ?? (ship.landed ? 0 : 1);
-				const change = (ship.landed ? -dt : dt) / LANDING_SECONDS;
+				const seconds = traders.has(id) ? TRADER_LANDING_SECONDS : LANDING_SECONDS;
+				const change = (ship.landed ? -dt : dt) / seconds;
 				const scale = Math.max(0, Math.min(1, was + change));
 				docking.set(id, scale);
 				return scale > 0.01;
 			});
 			if (targetShip && !shown.some(([id]) => id === targetShip)) targetShip = null;
-			effects.begin(viewX, viewY, w, h);
+			effects.begin(viewX, viewY, wide, tall);
 			for (const [id, ship] of shown) ships.exhaust(effects, id, ship);
 			const mine = showBurning && !port ? { ...me, thrust: true } : me;
 			if (shipScale > 0.01) ships.exhaust(effects, myId, mine);
 			// Hyperspace covers whatever is under it, the own ship's exhaust included.
 			const covered = !!jump && jump.opening.outer > 0;
-			if (!covered) {
-				effects.draw(ctx);
-				shots.draw(ctx, cx, cy);
-			}
+			if (!covered) zoomed(ctx, () => effects.draw(ctx));
 			for (const [id, ship] of shown) {
 				const x = cx + ship.x;
 				const y = cy + ship.y;
 				const { maxSpeed, length } = SHIPS[ship.shipClass].stats;
 				const margin = length + 60;
-				if (x < -margin || x > w + margin || y < -margin || y > h + margin) continue;
-				drawWake(ctx, x, y, ship, maxSpeed, length * 0.5);
+				if (x < -margin || x > wide + margin || y < -margin || y > tall + margin) continue;
 				const light = shipLightAt(system, ship.x, ship.y);
-				const accent = traders.has(id) ? SHIP_ACCENTS.trader : SHIP_ACCENTS.other;
+				const paint = paintOf(id);
 				const scale = docking.get(id) ?? 1;
-				ctx.save();
-				ctx.translate(x, y);
-				ctx.scale(scale, scale);
-				if (!ships.draw(ctx, id, ship, 0, 0, dpr, accent, light))
-					drawFlatShip(ctx, 0, 0, ship, palette.muted);
-				ctx.restore();
+				const weapons = traders.has(id) ? stockWeapons(ship.shipClass) : [];
+				zoomed(ctx, () => {
+					drawWake(ctx, x, y, ship, maxSpeed, length * 0.5);
+					ctx.translate(x, y);
+					ctx.scale(scale, scale);
+					if (!ships.draw(ctx, id, ship, 0, 0, paint, light, weapons))
+						drawFlatShip(ctx, 0, 0, ship, palette.muted);
+				});
+				const [sx, sy] = [x * near, y * near];
 				marks.fillStyle = palette.highlight;
-				marks.fillText(nameOf(id), x, y - Math.max(38, length * 0.6));
+				marks.fillText(nameOf(id), sx, sy - Math.max(38, length * 0.6 * near));
 				if (id !== targetShip) continue;
 				marks.lineWidth = 2;
-				drawBrackets(marks, x, y, length / 2 + 10, 8);
+				drawBrackets(marks, sx, sy, (length / 2) * near + 10, 8);
 				marks.lineWidth = 1;
 			}
 			if (jump) {
 				const { maxSpeed, length } = SHIPS[me.shipClass].stats;
 				hyperspace.draw(ctx, jump, dt, w, h);
-				if (covered) effects.draw(ctx);
-				drawCharge(ctx, w / 2, h / 2, jump, length);
-				drawWake(ctx, w / 2, h / 2, me, maxSpeed, length * 0.5);
+				zoomed(ctx, () => {
+					if (covered) effects.draw(ctx);
+					drawCharge(ctx, wide / 2, tall / 2, jump!, length);
+					drawWake(ctx, wide / 2, tall / 2, me, maxSpeed, length * 0.5);
+				});
 			}
-			if (shipScale > 0.01) {
-				ctx.save();
-				ctx.translate(cx + me.x, cy + me.y);
-				ctx.scale(shipScale, shipScale);
-				const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
-				if (!ships.draw(ctx, myId, mine, 0, 0, dpr, SHIP_ACCENTS.own, light, ownWeapons()))
-					drawFlatShip(ctx, 0, 0, me, palette.highlight);
-				ctx.restore();
-			}
+			if (shipScale > 0.01)
+				zoomed(ctx, () => {
+					ctx.translate(cx + me.x, cy + me.y);
+					ctx.scale(shipScale, shipScale);
+					const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
+					if (!ships.draw(ctx, myId, mine, 0, 0, ownPaint(), light, ownWeapons()))
+						drawFlatShip(ctx, 0, 0, me, palette.highlight);
+				});
+			// Over the ship, so that they can be seen leaving the barrels.
+			if (!covered && !port)
+				zoomed(ctx, () => {
+					shots.draw(ctx, cx, cy);
+					ctx.translate(cx + me.x, cy + me.y);
+					shots.drawFlashes(ctx, me, weaponSize(SHIPS[me.shipClass].stats.length), (weapon, shot) =>
+						ships.muzzle(myId, me, weapon, shot)
+					);
+				});
 
 			if (!inHyperspace) drawRadar(marks, palette, w);
 			const hud = drawHud(marks, palette, w, now);
@@ -1458,6 +1537,7 @@
 			onpointercancel={() => (drag = null)}
 			ondblclick={onDoubleClick}
 			oncontextmenu={openSpaceMenu}
+			onwheel={onWheel}
 			onkeydown={(e) => onKey(e, true)}
 			onkeyup={(e) => onKey(e, false)}
 			onblur={releaseKeys}
@@ -1499,6 +1579,8 @@
 				onswap={swapShip}
 				onrelease={focusGame}
 				onburn={(on) => (showBurning = on)}
+				faction={triedFaction}
+				onfaction={(id) => (triedFaction = id)}
 			/>
 		{:else if panel === 'system' && system.objects.length}
 			<SystemEditor

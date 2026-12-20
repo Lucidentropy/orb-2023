@@ -51,18 +51,18 @@
 		"turrets": 0,
 		"price": 140000
 	},
-	"light-freighter": {
-		"health": 160,
+	"heavy-fighter": {
+		"health": 150,
 		"healthRepair": 0,
-		"shield": 90,
-		"shieldRecharge": 2,
-		"cargo": 150,
-		"fuel": 4,
-		"mass": 200,
-		"upgradeSpace": 30,
-		"guns": 1,
-		"turrets": 2,
-		"price": 180000
+		"shield": 140,
+		"shieldRecharge": 4,
+		"cargo": 5,
+		"fuel": 3,
+		"mass": 55,
+		"upgradeSpace": 16,
+		"guns": 4,
+		"turrets": 0,
+		"price": 220000
 	},
 	"gunboat": {
 		"health": 130,
@@ -77,6 +77,45 @@
 		"turrets": 1,
 		"price": 260000
 	},
+	"miner": {
+		"health": 260,
+		"healthRepair": 0,
+		"shield": 80,
+		"shieldRecharge": 2,
+		"cargo": 90,
+		"fuel": 3,
+		"mass": 150,
+		"upgradeSpace": 24,
+		"guns": 2,
+		"turrets": 2,
+		"price": 150000
+	},
+	"light-freighter": {
+		"health": 160,
+		"healthRepair": 0,
+		"shield": 90,
+		"shieldRecharge": 2,
+		"cargo": 150,
+		"fuel": 4,
+		"mass": 200,
+		"upgradeSpace": 30,
+		"guns": 1,
+		"turrets": 2,
+		"price": 180000
+	},
+	"kestrel": {
+		"health": 140,
+		"healthRepair": 0,
+		"shield": 220,
+		"shieldRecharge": 6,
+		"cargo": 15,
+		"fuel": 6,
+		"mass": 60,
+		"upgradeSpace": 26,
+		"guns": 4,
+		"turrets": 1,
+		"price": 680000
+	},
 	"clipper": {
 		"health": 130,
 		"healthRepair": 0,
@@ -89,6 +128,19 @@
 		"guns": 2,
 		"turrets": 2,
 		"price": 320000
+	},
+	"blockade-runner": {
+		"health": 220,
+		"healthRepair": 0,
+		"shield": 260,
+		"shieldRecharge": 6,
+		"cargo": 110,
+		"fuel": 7,
+		"mass": 140,
+		"upgradeSpace": 40,
+		"guns": 4,
+		"turrets": 3,
+		"price": 620000
 	},
 	"corvette": {
 		"health": 300,
@@ -103,6 +155,32 @@
 		"turrets": 3,
 		"price": 750000
 	},
+	"liner": {
+		"health": 240,
+		"healthRepair": 0,
+		"shield": 220,
+		"shieldRecharge": 4,
+		"cargo": 60,
+		"fuel": 7,
+		"mass": 320,
+		"upgradeSpace": 30,
+		"guns": 1,
+		"turrets": 2,
+		"price": 540000
+	},
+	"tanker": {
+		"health": 300,
+		"healthRepair": 0,
+		"shield": 150,
+		"shieldRecharge": 3,
+		"cargo": 400,
+		"fuel": 5,
+		"mass": 520,
+		"upgradeSpace": 40,
+		"guns": 1,
+		"turrets": 3,
+		"price": 480000
+	},
 	"heavy-freighter": {
 		"health": 420,
 		"healthRepair": 0,
@@ -116,6 +194,58 @@
 		"turrets": 3,
 		"price": 900000
 	},
+	"destroyer": {
+		"health": 620,
+		"healthRepair": 0.5,
+		"shield": 560,
+		"shieldRecharge": 9,
+		"cargo": 40,
+		"fuel": 5,
+		"mass": 520,
+		"upgradeSpace": 90,
+		"guns": 4,
+		"turrets": 6,
+		"price": 2200000
+	},
+	"pathfinder": {
+		"health": 320,
+		"healthRepair": 1,
+		"shield": 420,
+		"shieldRecharge": 8,
+		"cargo": 80,
+		"fuel": 12,
+		"mass": 300,
+		"upgradeSpace": 70,
+		"guns": 2,
+		"turrets": 4,
+		"price": 1100000
+	},
+	"bulk-hauler": {
+		"health": 900,
+		"healthRepair": 0,
+		"shield": 350,
+		"shieldRecharge": 4,
+		"cargo": 2000,
+		"fuel": 5,
+		"mass": 2200,
+		"upgradeSpace": 90,
+		"guns": 1,
+		"turrets": 5,
+		"price": 2600000
+	},
+	"battlecruiser": {
+		"health": 1500,
+		"healthRepair": 2,
+		"shield": 1600,
+		"shieldRecharge": 18,
+		"cargo": 120,
+		"fuel": 7,
+		"mass": 1800,
+		"upgradeSpace": 220,
+		"guns": 6,
+		"turrets": 8,
+		"price": 6500000
+	},
 	"cruiser": {
 		"health": 900,
 		"healthRepair": 1,
@@ -128,5 +258,18 @@
 		"guns": 4,
 		"turrets": 6,
 		"price": 4000000
+	},
+	"dreadnought": {
+		"health": 4500,
+		"healthRepair": 5,
+		"shield": 5000,
+		"shieldRecharge": 40,
+		"cargo": 400,
+		"fuel": 8,
+		"mass": 5000,
+		"upgradeSpace": 600,
+		"guns": 8,
+		"turrets": 24,
+		"price": 10000000
 	}
 }

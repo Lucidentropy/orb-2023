@@ -116,7 +116,8 @@ export class SystemScene {
 
 	/**
 	 * Draws the view around (`x`, `y`), `w` by `h` CSS pixels, and returns how many asteroids were in
-	 * it. Stars stretch into lines at high speed, given in pixels per second.
+	 * it. Stars stretch into lines at high speed, given in pixels per second. `zoom` makes all but the
+	 * sky larger, which is too far away to get any closer.
 	 */
 	draw(
 		ctx: CanvasRenderingContext2D,
@@ -124,11 +125,16 @@ export class SystemScene {
 		y: number,
 		w: number,
 		h: number,
-		velocity: { x: number; y: number }
+		velocity: { x: number; y: number },
+		zoom = 1
 	): number {
 		this.backdrop.draw(ctx, x, y, w, h, velocity);
-		const rocks = this.asteroids.draw(ctx, x, y, w, h);
-		for (const object of this.backToFront()) this.drawObject(ctx, object, x, y, w, h);
+		const [wide, tall] = [w / zoom, h / zoom];
+		ctx.save();
+		ctx.scale(zoom, zoom);
+		const rocks = this.asteroids.draw(ctx, x, y, wide, tall);
+		for (const object of this.backToFront()) this.drawObject(ctx, object, x, y, wide, tall);
+		ctx.restore();
 		return rocks;
 	}
 

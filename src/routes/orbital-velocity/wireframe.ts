@@ -7,16 +7,15 @@ import type {
 	Station,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
-import { buildShipMesh } from './modelMesh';
+import { buildShipMesh, SHIP_FLOATS } from './modelMesh';
 import { nextFrame } from './pause';
 import { buildStationMesh, STATION_LAYOUT } from './stationMesh';
 
 type Point = [number, number, number];
 
-const SHIP_FLOATS = 13;
 const STATION_FLOATS = STATION_LAYOUT.reduce((sum, size) => sum + size, 0);
 /** The longest edges kept, as a small picture has no room for more. */
-const MOST_EDGES = 600;
+const MOST_EDGES = 1500;
 /** Two faces that meet flatter than this (a cosine) have no edge between them. */
 const FLAT = 0.9;
 /** How long to work for before letting the game draw a frame. */

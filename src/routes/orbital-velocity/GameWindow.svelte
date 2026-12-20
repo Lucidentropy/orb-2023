@@ -21,7 +21,7 @@
 <div
 	class={[
 		'pointer-events-none! absolute inset-0 z-10 flex items-center justify-center p-3 sm:p-6',
-		aside && 'sm:pl-102'
+		aside && 'sm:pl-126'
 	]}
 >
 	<section

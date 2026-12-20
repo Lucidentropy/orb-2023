@@ -43,8 +43,11 @@
 {#if look.powered}
 	{@render number('litWindows')}
 {/if}
+{@render number('finish')}
+{@render number('texture')}
+{@render number('wear')}
 {@render number('damage')}
-{#if look.damage}
+{#if look.wear || look.damage}
 	{@render number('seed')}
 {/if}
 

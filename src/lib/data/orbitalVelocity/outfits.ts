@@ -120,7 +120,10 @@ export interface MountedWeapon extends Hardpoint {
 	weapon: Weapon;
 }
 
-export function weaponsOn({ shipClass, mounts }: SavedShip): MountedWeapon[] {
+export function weaponsOn({
+	shipClass,
+	mounts
+}: Pick<SavedShip, 'shipClass' | 'mounts'>): MountedWeapon[] {
 	return hardpointsOf(shipClass).flatMap((hardpoint, index) => {
 		const outfit = mounts[index];
 		const weapon = outfit && OUTFITS[outfit].weapon;

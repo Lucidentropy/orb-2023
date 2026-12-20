@@ -5,11 +5,31 @@ export type ShipClassId =
 	| 'courier'
 	| 'fighter'
 	| 'light-freighter'
+	| 'heavy-fighter'
+	| 'kestrel'
+	| 'miner'
 	| 'gunboat'
 	| 'clipper'
+	| 'blockade-runner'
+	| 'liner'
+	| 'tanker'
 	| 'corvette'
 	| 'heavy-freighter'
-	| 'cruiser';
+	| 'destroyer'
+	| 'pathfinder'
+	| 'bulk-hauler'
+	| 'battlecruiser'
+	| 'cruiser'
+	| 'dreadnought';
+
+/** Who a ship flies for, which sets the color of its markings. */
+export type FactionId = 'blue' | 'red' | 'gold' | 'white';
+
+export interface Faction {
+	id: FactionId;
+	name: string;
+	color: LinearColor;
+}
 
 export interface ShipState {
 	shipClass: ShipClassId;
@@ -37,13 +57,22 @@ export type OrbitalVelocityClientMessage = {
 
 /**
  * Every ship in the player's own system. `now` and each ship's `at` are server times in ms; `at` is
- * when that update arrived. Only ships that nobody is playing come with a `name`.
+ * when that update arrived. Only ships that nobody is playing come with a `name`, and
+ * maybe a `faction`. Those with a `pilot` are one of `SPECIAL_PILOTS`, and `plain` ones look like
+ * any other ship of their class.
  */
 export type OrbitalVelocityServerMessage = {
 	type: 'ships';
 	system: string;
 	now: number;
-	ships: (ShipState & { id: string; at: number; name?: string })[];
+	ships: (ShipState & {
+		id: string;
+		at: number;
+		name?: string;
+		faction?: FactionId;
+		pilot?: string;
+		plain?: boolean;
+	})[];
 };
 
 export type AsteroidSize = 'large' | 'medium' | 'small';
@@ -93,31 +122,89 @@ export interface Asteroid {
 /** Linear RGB. */
 export type LinearColor = [number, number, number];
 
-/** One solid piece of a ship. Coordinates are x right, y toward the nose, z up. */
-export interface ModelPart {
-	/** Middle of the piece. */
-	at: [number, number, number];
-	size: [number, number, number];
-	/** The accent tells your own ship from everyone else's. */
-	color: keyof ShipColors | 'accent';
-	/** Width and height of the front end as a share of the back, for wedges. */
-	front?: [number, number];
-	/** How far the front end sits below the back. */
-	drop?: number;
-	/** A cylinder along y rather than a box. */
-	round?: boolean;
+interface PartBase {
+	/** The accent tells your own ship from everyone else's, and the faction is who it flies for. */
+	color: keyof ShipColors | 'accent' | 'faction';
 	/** Adds the same piece on the other side. */
 	mirror?: boolean;
 	/** Glows on its own, like a navigation light. */
 	light?: 'steady' | 'blink';
 	/** 0 is matte, 1 is glass. */
 	gloss?: number;
+	/** Drawn as folded sheet metal in a frame. Only for boxes. */
+	container?: boolean;
+}
+
+/** A box, wedge or cylinder along y. */
+export interface BlockPart extends PartBase {
+	/** Middle of the piece. */
+	at: [number, number, number];
+	size: [number, number, number];
+	/** Width and height of the front end as a share of the back, for wedges. */
+	front?: [number, number];
+	/** How far the front end sits below the back. */
+	drop?: number;
+	/** A cylinder rather than a box. */
+	round?: boolean;
+	/** How much is cut off a box's long edges. */
+	bevel?: number;
+	/** Opens one end, with a hole this share of its size. */
+	hollow?: number;
+	/** The end that's open, the back one unless this says otherwise. */
+	open?: 'front' | 'back';
+}
+
+/** A flat piece with any outline seen from above, such as a wing. The outline can't have dents. */
+export interface PlatePart extends PartBase {
+	plan: [number, number][];
+	/** Bottom and top. */
+	z: [number, number];
+	/** Bottom and top where it's furthest from the middle of the ship, if that differs. */
+	outer?: [number, number];
+	/** Size of its top as a share of its bottom. */
+	top?: number;
+}
+
+/** A flat piece with any outline seen from the side, such as a fin. The outline can't have dents. */
+export interface SlabPart extends PartBase {
+	/** Each corner's y and z. */
+	side: [number, number][];
+	x: number;
+	thick: number;
+	/** How far it leans outward for each unit up from `foot`. */
+	lean?: number;
+	/** The height that `x` is measured at. */
+	foot?: number;
+}
+
+/** A hoop around y, or part of one. */
+export interface RingPart extends PartBase {
+	/** Distance from its middle to the middle of its tube. */
+	ring: number;
+	at: [number, number, number];
+	/** The tube's thickness going outward, and its length along y. */
+	tube: [number, number];
+	/** A round tube, like a tire, rather than a flat band. */
+	round?: boolean;
+	/** Only part of the way around, as shares of a full turn. 0 is on the right, and it goes up and over. */
+	arc?: [number, number];
+	/** Its height as a share of its width. */
+	squash?: number;
+}
+
+/** One solid piece of a ship. Coordinates are x right, y toward the nose, z up. */
+export type ModelPart = BlockPart | PlatePart | SlabPart | RingPart;
+
+/** A glowing disc inside a nozzle. */
+export interface ShipEngine {
+	at: [number, number, number];
+	radius: number;
 }
 
 export interface ShipShape {
 	/** Drawn 2 units long, from -1 at the tail to 1 at the nose. */
 	parts: ModelPart[];
-	engines: { at: [number, number, number]; radius: number }[];
+	engines: ShipEngine[];
 	/** Where weapons can go. A ship only has as many as its specs allow, the first ones first. */
 	hardpoints: { guns: Hardpoint['at'][]; turrets: Hardpoint['at'][] };
 }
@@ -203,9 +290,15 @@ export interface ShipDetail {
 	max: number;
 	step: number;
 	start: number;
+	/** What each value is called, from 0 up, for a detail that's a choice rather than an amount. */
+	names?: string[];
 }
 
 export interface ShipModel {
+	/** Those that differ from the colors other ships start with. */
+	colors?: Partial<ShipColors>;
+	/** Index into `FINISHES`. 0 if left out. */
+	finish?: number;
 	details: Record<string, ShipDetail>;
 	/** Called with a value for each of the details. */
 	build: (details: Record<string, number>) => ShipShape;
@@ -214,8 +307,10 @@ export interface ShipModel {
 export interface ShipColors {
 	hull: LinearColor;
 	plating: LinearColor;
+	trim: LinearColor;
 	nozzles: LinearColor;
 	glass: LinearColor;
+	windows: LinearColor;
 	crates: LinearColor;
 	otherCrates: LinearColor;
 	leftLight: LinearColor;
@@ -227,7 +322,11 @@ export interface ShipLook {
 	powered: boolean;
 	/** Multiplies how shiny each part is. */
 	shine: number;
-	/** How clearly the seams between panels show, 0 to 1. */
+	/** What the hull is made of, as an index into `FINISHES`. */
+	finish: number;
+	/** How strongly that material shows, 0 to 1. */
+	texture: number;
+	/** How dark the gaps between plates are, 0 to 1. */
 	panelLines: number;
 	/** Dirt and faded paint, 0 to 1. */
 	wear: number;
@@ -633,6 +732,8 @@ export type StationPart = StationShape & {
 	turn?: [number, number, number];
 	/** Adds the same piece on the other side. */
 	mirror?: boolean;
+	/** Drawn as folded sheet metal in a frame. Only for boxes. */
+	container?: boolean;
 	/** Repeats it this many times, evenly around the axis. */
 	around?: number;
 	/** Turns with the station's spin instead of staying still. */
@@ -642,6 +743,8 @@ export type StationPart = StationShape & {
 /** A station along the y axis. 1 is the station's radius, though thin pieces can reach further. */
 export interface StationModel {
 	colors: StationColors;
+	/** Index into `FINISHES`. 0 if left out. */
+	finish?: number;
 	/** Windows per unit of length. Bigger stations need more to look their size. */
 	detail: number;
 	/** Parts that a station can have more or fewer of. */
@@ -669,7 +772,13 @@ export interface StationLook {
 	litWindows: number;
 	/** 0 is intact, 1 is a wreck full of holes. */
 	damage: number;
-	/** Where the damage is. */
+	/** What the hull is made of, as an index into `FINISHES`. */
+	finish: number;
+	/** How strongly that material shows, 0 to 1. */
+	texture: number;
+	/** Dirt and faded paint, 0 to 1. */
+	wear: number;
+	/** Where the wear and damage are. */
 	seed: number;
 	colors: StationColors;
 	/** How many of each part in its model's `counts`. */
@@ -688,7 +797,12 @@ export type StationClassId =
 	| 'fortress'
 	| 'observatory'
 	| 'spaceport'
-	| 'hulk';
+	| 'hulk'
+	| 'wheel'
+	| 'relay'
+	| 'refinery'
+	| 'starbase'
+	| 'drydock';
 
 /** A kind of station, with the settings each one starts from. */
 export interface StationClass
@@ -725,6 +839,24 @@ export interface SystemTraffic {
 	every: [number, number];
 	/** How common each class is. Those left out get rarer with their tier, and 0 is never. */
 	ships: Partial<Record<ShipClassId, number>>;
+	/** How common ships of each faction are. Those left out don't come here. */
+	factions: Partial<Record<FactionId, number>>;
+	/** The share of arrivals, 0 to 1, that are a group flying together. */
+	fleets: number;
+	/** The share of arrivals, 0 to 1, that are a pilot with a name and a ship of their own. */
+	pilots: number;
+}
+
+/** Ships that travel together. */
+export interface Fleet {
+	lead: ShipClassId;
+	escorts: { ship: ShipClassId; count: [number, number] }[];
+	/** How common it is next to the others. */
+	share: number;
+	/** Flies around the system rather than docking anywhere. */
+	patrols?: boolean;
+	/** Whose it can be. Anyone's if left out. */
+	factions?: FactionId[];
 }
 
 export interface StarSystem {

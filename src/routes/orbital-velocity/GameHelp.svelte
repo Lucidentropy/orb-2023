@@ -13,6 +13,7 @@
 		['Double-click', 'On a planet or station, fly there.'],
 		['Right-click', 'See what you can do with what is under the pointer.'],
 		['Space', 'Hold to fire your weapons. Turrets aim at the closest rock by themselves.'],
+		['Mouse wheel', 'Zoom in on your ship, or out to see more around it.'],
 		['Z', 'Light the afterburner, if you have one fitted.'],
 		['Tab or click', 'Target a ship, planet or station. Tab starts with the closest ship.'],
 		['L', "Target the closest place to land. Once you're there and flying slowly, land on it."],
@@ -23,16 +24,17 @@
 		],
 		['O', 'Open or close the options.'],
 		['H', 'Open or close this help.'],
-		['Esc', 'Open the menu, or close whatever is in front.']
+		['Esc', 'Open the menu, or close whatever is in front. In port, it takes off again.']
 	];
 </script>
 
 <GameWindow title="How to fly">
 	<p class="m-0 text-orb-muted">
 		Fly around and jump between systems. Other players in the same system show up as ships with
-		their names, along with traders going about their business. Asteroids bounce off you, or break
-		if you hit them hard enough. Either way it costs you some shield, then hull. Dock somewhere to
-		get patched up, and look for an outfitter to change what your ship carries.
+		their names, along with traders going about their business, a patrol or convoy now and then, and
+		the odd familiar face. Asteroids bounce off you, or break if you hit them hard enough. Either
+		way it costs you some shield, then hull. Dock somewhere to get patched up, and look for an
+		outfitter to change what your ship carries.
 	</p>
 	<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
 		{#each CONTROLS as [keys, action] (keys)}

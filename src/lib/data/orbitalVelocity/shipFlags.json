@@ -15,11 +15,23 @@
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": true
 	},
+	"heavy-fighter": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": true
+	},
+	"gunboat": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"miner": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
 	"light-freighter": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false
 	},
-	"gunboat": {
+	"kestrel": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false
 	},
@@ -27,7 +39,19 @@
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false
 	},
+	"blockade-runner": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
 	"corvette": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"liner": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"tanker": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false
 	},
@@ -35,7 +59,27 @@
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false
 	},
+	"destroyer": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"pathfinder": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"bulk-hauler": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false
+	},
+	"battlecruiser": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false
+	},
 	"cruiser": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false
+	},
+	"dreadnought": {
 		"canHaveHangarBay": true,
 		"fitsInHangarBay": false
 	}

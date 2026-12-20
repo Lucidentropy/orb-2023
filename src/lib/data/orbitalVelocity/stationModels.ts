@@ -135,6 +135,61 @@ const around = (angle: number, r: number, y: number): Vec3 => [
 /** Evenly spread numbers from 0 to 1 that look random. */
 const scatter = (i: number, step = 0.618034) => (i * step + 0.37) % 1;
 
+interface Fittings {
+	color?: StationPart['color'];
+	/** How far they stand out. */
+	deep?: number;
+	/** The size of the biggest, along the axis and around it. */
+	size?: [number, number];
+	spins?: boolean;
+	/** The middle of what they're on, if it's beside the axis. */
+	at?: Vec3;
+	seed?: number;
+}
+
+/** Boxes, hatches and tanks scattered over a cylinder around the axis. */
+function fittings(
+	count: number,
+	r: number,
+	[from, to]: [number, number],
+	{ color, deep = 0.03, size = [0.09, 0.07], spins, at = [0, 0, 0], seed = 0 }: Fittings = {}
+): StationPart[] {
+	return Array.from({ length: count }, (_, i) => {
+		const pick = (step: number) => scatter(i + seed * 13, step);
+		const angle = (i / count + pick(0.43) * 0.06) * TAU;
+		const [x, y, z] = around(angle, r, from + (to - from) * pick(0.7548777));
+		return block(
+			[x + at[0], y + at[1], z + at[2]],
+			[
+				deep * (1 + pick(0.618034)),
+				size[0] * (0.35 + 0.65 * pick(0.5698403)),
+				size[1] * (0.35 + 0.65 * pick(0.3819))
+			],
+			{
+				color: color ?? [HULL, PANEL, WHITE, PANEL][i % 4],
+				front: i % 3 ? undefined : [0.6, 0.8],
+				turn: [0, angle, 0],
+				spins
+			}
+		);
+	});
+}
+
+/** Pipes running along a cylinder around the axis. */
+const piping = (
+	count: number,
+	r: number,
+	[from, to]: [number, number],
+	rest: Pick<StationPart, 'spins'> & { color?: StationPart['color']; thick?: number } = {}
+): StationPart =>
+	lathe(tube((rest.thick ?? 0.024) / 2, from, to, 0.002), {
+		color: rest.color ?? PANEL,
+		sides: 8,
+		at: [r, 0, 0],
+		around: count,
+		spins: rest.spins
+	});
+
 /** A cylinder with a turning ring around it. */
 const RING = model({
 	colors: colors([0.03, 0.17, 0.5], WARM_WINDOWS),
@@ -195,6 +250,9 @@ const RING = model({
 		block([0.6, -0.87, 0], [0.62, 0.3, 0.015], { color: SOLAR, gloss: 0.7, around: panels }),
 		block([0.14, 0.86, 0], [0.02, 0.4, 0.02], { color: PANEL }),
 		beacon([0.14, 1.08, 0]),
+		...fittings(14, 0.265, [-0.6, -0.2]),
+		...fittings(8, 0.265, [0.2, 0.36], { seed: 2 }),
+		piping(6, 0.27, [-0.62, 0.36]),
 		...spread(rings, rings > 4 ? 0.26 : 0.32).flatMap((y) => [
 			lathe(
 				[
@@ -208,6 +266,16 @@ const RING = model({
 				{ color: PANEL }
 			),
 			lathe(hoop(1, 0.17, 0.2, y, 0.045), { color: HULL, windows: 0.7, spins: true }),
+			lathe(hoop(1.012, 0.03, 0.05, y + 0.055, 0.006), { color: 'accent', spins: true }),
+			...fittings(22, 1, [y - 0.07, y + 0.01], { spins: true, deep: 0.018, seed: 3 }),
+			...[0.1, -0.1].flatMap((side) =>
+				fittings(14, 0.915, [y + side, y + side], {
+					spins: true,
+					deep: 0.05,
+					size: [0.05, 0.11],
+					seed: side > 0 ? 5 : 8
+				})
+			),
 			block([0.575, y, 0], [0.55, 0.07, 0.07], { color: PANEL, around: spokes, spins: true })
 		])
 	]
@@ -271,7 +339,11 @@ const OUTPOST = model({
 		}),
 		block([0.02, 0.84, 0], [0.03, 0.12, 0.03], { color: PANEL }),
 		beacon([0, -0.9, 0]),
-		beacon([0.64, 0.2, 0.05], { mirror: true })
+		beacon([0.64, 0.2, 0.05], { mirror: true }),
+		...fittings(12, 0.235, [-0.3, 0.26], { size: [0.12, 0.08] }),
+		piping(4, 0.24, [-0.36, 0.3]),
+		...[-0.5, 0.52].map((y) => block([0, y, 0.04], [0.2, 0.14, 0.2], { color: PANEL })),
+		block([0.11, 0.52, 0.12], [0.1, 0.1, 0.12], { color: WHITE, windows: 0.3 })
 	]
 });
 
@@ -300,6 +372,10 @@ const DEPOT = model({
 		}),
 		block([0.55, -0.05, 0], [0.04, 1.2, 0.04], { color: HULL, around: tanks }),
 		lathe(hoop(0.62, 0.07, 0.05, -0.045, 0.015), { color: PANEL }),
+		piping(tanks * 2, 0.13, [-0.9, 0.74], { color: WHITE, thick: 0.03 }),
+		piping(tanks, 0.17, [-0.7, 0.5], { color: YELLOW, thick: 0.022 }),
+		...fittings(14, 0.15, [-0.85, 0.6], { deep: 0.06, size: [0.1, 0.1] }),
+		...fittings(10, 0.24, [0.76, 0.82], { size: [0.05, 0.06] }),
 		lathe(tube(0.24, 0.72, 0.98, 0.05), { color: HULL, windows: 0.7 }),
 		lathe(tube(0.3, 0.84, 0.9, 0.02), { color: 'accent' }),
 		lathe(tube(0.09, 0.96, 1.1, 0.02), { color: BLUE_LIGHT, light: 'steady' }),
@@ -373,7 +449,7 @@ const MARKET = model({
 				pieces.push(
 					block([out[0], -0.1 + level * 0.075, out[2]], [0.185, 0.1, 0.092], {
 						color: CONTAINERS[Math.floor(scatter(arm * 12 + i, 0.7548777) * CONTAINERS.length)],
-						windows: 0,
+						container: true,
 						turn,
 						spins: true
 					})
@@ -389,6 +465,10 @@ const MARKET = model({
 			spins: true
 		}),
 		lathe(tube(0.1, -0.85, -0.6, 0.03), { color: PANEL }),
+		...fittings(18, 0.245, [-0.36, 0.14], { spins: true, deep: 0.02 }),
+		...fittings(20, 0.4, [-0.42, -0.41], { spins: true, size: [0.04, 0.06] }),
+		...fittings(16, 0.5, [0.47, 0.48], { spins: true, deep: 0.05, size: [0.05, 0.07], seed: 4 }),
+		piping(8, 0.245, [-0.58, 0.2], { spins: true, thick: 0.016 }),
 		block([0, 0.9, 0], [0.02, 0.36, 0.02], { color: PANEL }),
 		beacon([0, 1.08, 0]),
 		beacon([1, -0.1, 0], { around: 5, spins: true })
@@ -458,6 +538,22 @@ const SHIPYARD = model({
 
 		lathe(tube(0.15, -0.5, 0.3, 0.04), { color: HULL, windows: 0.65, at: [0.64, -0.2, 0] }),
 		lathe(tube(0.16, -0.04, 0.04, 0.01), { color: 'accent', at: [0.64, -0.05, 0] }),
+		...fittings(14, 0.152, [-0.64, 0.02], { at: [0.64, 0, 0], deep: 0.02, size: [0.08, 0.05] }),
+		...[0.16, 0.28].map((y) =>
+			block([0.62, y, 0], [0.2, 0.06, 0.16], { color: PANEL, windows: 0.8 })
+		),
+		...Array.from({ length: 10 }, (_, i) =>
+			block([i % 2 ? 0.42 : -0.42, -0.9 + i * 0.19, 0.4], [0.07 + 0.03 * scatter(i), 0.1, 0.06], {
+				color: i % 3 ? HULL : 'accent'
+			})
+		),
+		// Parts waiting to be fitted.
+		...Array.from({ length: 5 }, (_, i) =>
+			block([-0.52, -0.5 + i * 0.13, 0.3], [0.1, 0.11, 0.08], {
+				color: CONTAINERS[i],
+				container: true
+			})
+		),
 		block([0.5, -0.2, 0], [0.16, 0.1, 0.1], { color: PANEL }),
 		block([-0.62, -0.1, 0], [0.34, 0.03, 0.03], { color: PANEL }),
 		block([-0.72, -0.1, 0], [0.32, 0.9, 0.015], { color: SOLAR, gloss: 0.7, windows: 0 }),
@@ -615,7 +711,17 @@ const HABITAT = model({
 		lathe(tube(0.08, 1.15, 1.21, 0.005), { color: BLUE_LIGHT, light: 'steady' }),
 		lathe(tube(0.13, 1.06, 1.11, 0.01), { color: 'accent' }),
 		lathe(tube(0.1, -1.15, -0.95, 0.03), { color: DARK }),
-		beacon([0.12, 1.21, 0], { mirror: true })
+		beacon([0.12, 1.21, 0], { mirror: true }),
+		...[0.85, -0.85].flatMap((y, end) =>
+			fittings(24, 0.37, [y - 0.03, y + 0.03], {
+				spins: true,
+				deep: 0.02,
+				size: [0.05, 0.06],
+				seed: end
+			})
+		),
+		...fittings(14, 0.12, [0.97, 1.04], { deep: 0.03, size: [0.05, 0.04] }),
+		...fittings(12, 0.1, [-1.12, -1], { deep: 0.04, size: [0.07, 0.05], seed: 3 })
 	]
 });
 
@@ -637,6 +743,7 @@ const turret = (r: number, y: number, flip: number, count: number): StationPart[
 /** An armored eight-sided fort. */
 const FORTRESS = model({
 	colors: colors([0.4, 0.02, 0.015], [1, 0.45, 0.25]),
+	finish: 1,
 	detail: 18,
 	counts: {
 		sides: count('Sides', 5, 8, 12),
@@ -702,6 +809,15 @@ const FORTRESS = model({
 		...turret(0.66, -0.29, -1, turrets),
 		block([0.36, 0.48, 0], [0.04, 0.3, 0.04], { color: PANEL, around: masts, spins: true }),
 		lathe(tube(0.2, -0.75, -0.3, 0.06), { color: PANEL, windows: 0.3, spins: true }),
+		...[0.24, 0.29, 0.34].flatMap((y, row) =>
+			fittings(sides * 2, 0.64 - row * 0.1, [y - 0.01, y], {
+				spins: true,
+				deep: 0.06,
+				size: [0.05, 0.09],
+				seed: row
+			})
+		),
+		...fittings(14, 0.2, [-0.66, -0.4], { spins: true }),
 		lathe(tube(0.12, -0.78, -0.7, 0.005), { color: BLUE_LIGHT, light: 'steady' }),
 		block([0, 0.85, 0], [0.03, 0.34, 0.03], { color: 'accent' }),
 		beacon([0, 1.03, 0])
@@ -711,12 +827,17 @@ const FORTRESS = model({
 /** A large dish on a round lab, inside thin tilted rings. */
 const OBSERVATORY = model({
 	colors: colors([0.12, 0.06, 0.45], COOL_WINDOWS),
+	finish: 2,
 	detail: 15,
 	counts: { rings: count('Rings', 0, 2, 3), panels: count('Solar panels', 0, 4, 8) },
 	parts: ({ rings, panels }) => [
 		lathe(ball(0.3, -0.25), { color: WHITE, windows: 0.45, smooth: true }),
 		lathe(hoop(0.33, 0.06, 0.07, -0.25, 0.015), { color: 'accent' }),
 		lathe(tube(0.1, -0.02, 0.2, 0.02), { color: PANEL }),
+		...fittings(12, 0.1, [0, 0.14], { deep: 0.05, size: [0.06, 0.05] }),
+		...fittings(10, 0.09, [-0.8, -0.56], { deep: 0.04, size: [0.09, 0.06], seed: 2 }),
+		lathe(hoop(0.46, 0.012, 0.012, 0.31, 0.002), { color: PANEL }),
+		block([0.31, 0.262, 0], [0.5, 0.012, 0.012], { color: PANEL, turn: [0, 0, 0.42], around: 8 }),
 		lathe(
 			scaled(BOWL, 0.62).map(([r, y]) => [r, y + 0.16]),
 			{ color: WHITE, smooth: true }
@@ -800,6 +921,9 @@ const SPACEPORT = model({
 		block([0, 0.92, 0], [0.02, 0.34, 0.02], { color: PANEL, spins: true }),
 		beacon([0, 1.1, 0]),
 		...city(towers),
+		...fittings(30, 0.62, [-0.14, -0.08], { spins: true, deep: 0.07, size: [0.05, 0.1] }),
+		...fittings(36, 1, [-0.005, 0.045], { spins: true, deep: 0.016, size: [0.05, 0.06], seed: 5 }),
+		piping(12, 0.125, [-0.56, -0.26], { spins: true, thick: 0.02 }),
 		lathe(tube(0.115, 0.08, 0.115, 0.01), {
 			color: PANEL,
 			at: [0.82, 0, 0],
@@ -831,6 +955,7 @@ const SPACEPORT = model({
 /** An old cargo ship that's been moored and built onto. Its nose points along the axis. */
 const HULK = model({
 	colors: colors([0.5, 0.05, 0.25], WARM_WINDOWS),
+	finish: 3,
 	detail: 20,
 	counts: { cargo: count('Cargo containers', 0, 12, 12), modules: count('Added modules', 0, 3, 3) },
 	parts: ({ cargo, modules }) => [
@@ -844,7 +969,8 @@ const HULK = model({
 					[-1, 1].map((z, i) =>
 						block([x * 0.16, y, z * 0.12], [0.17, 0.23, 0.2], {
 							color: [RUST, HULL, PANEL, YELLOW][(row * 3 + i + (x > 0 ? 2 : 0)) % 4],
-							windows: (row + i + (x > 0 ? 1 : 0)) % 2 ? 0.55 : 0
+							// People live in every other one.
+							...((row + i + (x > 0 ? 1 : 0)) % 2 ? { windows: 0.55 } : { container: true })
 						})
 					)
 				)
@@ -895,6 +1021,13 @@ const HULK = model({
 		]
 			.slice(0, modules)
 			.flat(),
+		...Array.from({ length: 12 }, (_, i) =>
+			block(
+				[(scatter(i) - 0.5) * 0.36, -0.8 + scatter(i, 0.7548777) * 0.36, 0.18],
+				[0.03 + 0.05 * scatter(i, 0.43), 0.04 + 0.06 * scatter(i, 0.57), 0.03],
+				{ color: [PANEL, RUST, HULL][i % 3] }
+			)
+		),
 		block([-0.33, 0.42, 0.1], [0.025, 0.34, 0.12], { color: [1, 0.12, 0.5], light: 'steady' }),
 		block([-0.26, 0.42, 0.1], [0.14, 0.03, 0.03], { color: PANEL }),
 		block([-0.5, -0.42, 0], [0.5, 0.03, 0.03], { color: PANEL }),
@@ -903,6 +1036,427 @@ const HULK = model({
 		beacon([0.38, -0.86, 0], { mirror: true })
 	]
 });
+
+/** A fat tube bent around the axis. */
+const tire = (r: number, thick: number, y = 0, tall = thick): Profile =>
+	Array.from({ length: 19 }, (_, i) => {
+		const angle = (i / 18) * TAU - Math.PI;
+		return [r + Math.cos(angle) * thick, y + Math.sin(angle) * tall];
+	});
+
+/** A round turning wheel with a glass roof on the inside, and docks at both ends of its hub. */
+const WHEEL = model({
+	colors: colors([0.45, 0.06, 0.03], WARM_WINDOWS),
+	finish: 2,
+	detail: 20,
+	counts: {
+		wheels: count('Wheels', 1, 1, 3),
+		spokes: count('Spokes', 2, 4, 8),
+		panels: count('Solar panels', 0, 4, 8)
+	},
+	parts: ({ wheels, spokes, panels }) => [
+		...spread(wheels, 0.36).flatMap((y, i): StationPart[] => [
+			lathe(tire(0.86, 0.135, y), { color: WHITE, windows: 0.6, smooth: true, spins: true }),
+			lathe(hoop(1.004, 0.03, 0.05, y, 0.008), { color: 'accent', spins: true }),
+			...[0.084, -0.084].map((side) =>
+				lathe(hoop(0.974, 0.02, 0.03, y + side, 0.005), { color: PANEL, spins: true })
+			),
+			lathe(
+				[
+					[0.755, y + 0.085],
+					[0.715, y + 0.05],
+					[0.715, y - 0.05],
+					[0.755, y - 0.085]
+				],
+				{ color: [0.05, 0.12, 0.15], gloss: 0.9, windows: 0.4, spins: true }
+			),
+			...Array.from({ length: 16 }, (_, j) =>
+				lathe(tire(0.86, 0.143, y), {
+					color: j % 4 ? HULL : 'accent',
+					smooth: true,
+					arc: [(j + 0.46) / 16, (j + 0.54) / 16],
+					spins: true
+				})
+			),
+			lathe(tube(0.045, 0.12, 0.74, 0.004), {
+				color: HULL,
+				windows: 0.4,
+				turn: [0, 0, -QUARTER],
+				at: [0, y, 0],
+				around: spokes,
+				spins: true
+			}),
+			lathe(tube(0.065, 0.3, 0.36, 0.01), {
+				color: PANEL,
+				turn: [0, 0, -QUARTER],
+				at: [0, y, 0],
+				around: spokes,
+				spins: true
+			}),
+			lathe(tube(0.2, y - 0.1, y + 0.1, 0.03), { color: HULL, windows: 0.6, spins: true }),
+			...fittings(14, 0.2, [y - 0.06, y + 0.06], { spins: true, seed: i })
+		]),
+		lathe(tube(0.13, -0.18 * wheels - 0.28, 0.18 * wheels + 0.3, 0.03), {
+			color: WHITE,
+			windows: 0.4
+		}),
+		lathe(
+			[
+				[0.13, 0.18 * wheels + 0.16],
+				[0.22, 0.18 * wheels + 0.3],
+				[0.22, 0.18 * wheels + 0.4],
+				[0.17, 0.18 * wheels + 0.4],
+				[0.14, 0.18 * wheels + 0.3]
+			],
+			{ color: HULL, windows: 0.3 }
+		),
+		lathe(tube(0.14, 0.18 * wheels + 0.28, 0.18 * wheels + 0.33, 0.004), {
+			color: BLUE_LIGHT,
+			light: 'steady'
+		}),
+		block([0.21, 0.18 * wheels + 0.4, 0], [0.02, 0.03, 0.03], {
+			color: BLUE_LIGHT,
+			light: 'blink',
+			around: 6
+		}),
+		truss([0, -0.18 * wheels - 0.42, 0], [0.4, 0.09, 4], PANEL),
+		block([0.36, -0.18 * wheels - 0.5, 0], [0.5, 0.2, 0.012], {
+			color: SOLAR,
+			gloss: 0.7,
+			windows: 0,
+			around: panels
+		}),
+		beacon([0, -0.18 * wheels - 0.65, 0])
+	]
+});
+
+/** Dishes of all sizes on a tall mast, all listening to something else. */
+const RELAY = model({
+	colors: colors([0.5, 0.2, 0.02], COOL_WINDOWS),
+	detail: 13,
+	counts: {
+		dishes: count('Dishes', 1, 6, 9),
+		panels: count('Solar panel pairs', 0, 2, 3),
+		whips: count('Antennas', 0, 5, 10)
+	},
+	parts: ({ dishes, panels, whips }) => [
+		truss([0, 0.1, 0], [1.9, 0.13, 14], HULL),
+		lathe(tube(0.17, -0.62, -0.2, 0.04), { color: WHITE, windows: 0.55 }),
+		lathe(hoop(0.185, 0.04, 0.05, -0.3, 0.01), { color: 'accent' }),
+		lathe(tube(0.13, -0.78, -0.6, 0.03), { color: PANEL, windows: 0.3 }),
+		lathe(tube(0.08, -0.82, -0.77, 0.004), { color: BLUE_LIGHT, light: 'steady' }),
+		...fittings(14, 0.17, [-0.56, -0.36], { deep: 0.04, size: [0.1, 0.07] }),
+		...Array.from({ length: dishes }, (_, i): StationPart[] => {
+			const angle = i * 2.2 + 0.7;
+			const y = 0.98 - i * (1.1 / Math.max(5, dishes));
+			const size = i === 1 ? 0.46 : 0.17 + 0.16 * scatter(i, 0.7548777);
+			const out = around(angle, 0.12 + size * 0.36, y);
+			const turn: Vec3 = [1.05 + 0.5 * scatter(i, 0.43), angle + QUARTER, 0];
+			return [
+				lathe(scaled(BOWL, size), { color: i % 3 ? WHITE : HULL, smooth: true, at: out, turn }),
+				lathe(hoop(size, 0.02, 0.02, size * 0.45, 0.004), { color: PANEL, at: out, turn }),
+				lathe(tube(0.012, 0, size * 0.62, 0.002), { color: PANEL, sides: 6, at: out, turn }),
+				lathe(tube(0.03, size * 0.58, size * 0.7, 0.006), { color: 'accent', at: out, turn }),
+				block(around(angle, 0.08 + size * 0.16, y), [0.1 + size * 0.4, 0.05, 0.05], {
+					color: PANEL,
+					turn: [0, angle, 0]
+				})
+			];
+		}).flat(),
+		...(panels
+			? [
+					block([0.1 + panels * 0.18, -0.46, 0], [0.1 + panels * 0.36, 0.025, 0.025], {
+						color: PANEL,
+						mirror: true
+					})
+				]
+			: []),
+		...Array.from({ length: panels }, (_, i) =>
+			block([0.36 + i * 0.34, -0.46, 0], [0.3, 0.42, 0.012], {
+				color: SOLAR,
+				gloss: 0.7,
+				windows: 0,
+				mirror: true
+			})
+		),
+		...Array.from({ length: whips }, (_, i) => {
+			const long = 0.25 + 0.3 * scatter(i);
+			return block(around(i * 2.4, 0.1, 0.7 + scatter(i, 0.43) * 0.3), [0.01, long, 0.01], {
+				color: WHITE,
+				turn: [0, 0, 0]
+			});
+		}),
+		beacon([0, 1.08, 0]),
+		beacon([0, -0.86, 0])
+	]
+});
+
+/** Tanks, towers and a lot of pipes, with waste gas burning off. */
+const REFINERY = model({
+	colors: colors([0.5, 0.27, 0.02], WARM_WINDOWS),
+	finish: 3,
+	detail: 18,
+	counts: {
+		towers: count('Towers', 2, 7, 10),
+		tanks: count('Tanks', 0, 6, 8),
+		flares: count('Flares', 0, 3, 5)
+	},
+	parts: ({ towers, tanks, flares }) => [
+		lathe(tube(0.62, -0.14, -0.02, 0.03), { color: PANEL, windows: 0.35, sides: 8 }),
+		lathe(hoop(0.64, 0.05, 0.03, -0.08, 0.006), { color: 'accent', sides: 8 }),
+		...fittings(34, 0.4, [0, 0.02], { deep: 0.09, size: [0.08, 0.11] }),
+		...fittings(22, 0.62, [-0.11, -0.05], { deep: 0.03, size: [0.07, 0.09], seed: 3 }),
+		...Array.from({ length: towers }, (_, i): StationPart[] => {
+			const r = i ? 0.16 + 0.32 * scatter(i, 0.43) : 0;
+			const [x, , z] = around(i * 2.399963, r, 0);
+			const tall = i ? 0.3 + 0.42 * scatter(i) : 0.92;
+			const wide = i ? 0.05 + 0.04 * scatter(i, 0.7548777) : 0.1;
+			const at: Vec3 = [x, -0.02, z];
+			return [
+				lathe(tube(wide, 0, tall, wide * 0.4), {
+					color: [WHITE, HULL, RUST][i % 3],
+					windows: 0.12,
+					at
+				}),
+				...[0.3, 0.55, 0.8].map((share) =>
+					lathe(hoop(wide + 0.022, 0.03, 0.014, tall * share, 0.003), { color: YELLOW, at })
+				),
+				lathe(tube(0.011, 0, tall * 0.94, 0.002), {
+					color: PANEL,
+					sides: 8,
+					at: [x + wide + 0.02, -0.02, z]
+				}),
+				lathe(tube(0.016, 0, r || 0.01, 0.002), {
+					color: i % 2 ? YELLOW : WHITE,
+					sides: 8,
+					at: [0, tall * 0.5, 0],
+					turn: [0, i * 2.399963, 0].map((turn, axis) => (axis === 2 ? -QUARTER : turn)) as Vec3
+				})
+			];
+		}).flat(),
+		lathe(ball(0.17), {
+			color: WHITE,
+			smooth: true,
+			windows: 0,
+			at: [0.8, -0.1, 0],
+			around: tanks
+		}),
+		lathe(hoop(0.18, 0.03, 0.04, 0, 0.008), { color: 'accent', at: [0.8, -0.1, 0], around: tanks }),
+		block([0.63, -0.1, 0], [0.2, 0.06, 0.06], { color: PANEL, around: tanks }),
+		truss([0, -0.5, 0], [0.75, 0.16, 5], HULL),
+		piping(6, 0.12, [-0.86, -0.1], { color: YELLOW, thick: 0.03 }),
+		lathe(tube(0.22, -0.98, -0.82, 0.04), { color: HULL, windows: 0.7 }),
+		lathe(tube(0.1, -1.03, -0.96, 0.004), { color: BLUE_LIGHT, light: 'steady' }),
+		...Array.from({ length: flares }, (_, i): StationPart[] => {
+			const [x, , z] = around(i * 2.1 + 0.4, 0.52, 0);
+			const tall = 0.5 + 0.12 * (i % 3);
+			return [
+				lathe(tube(0.016, 0, tall, 0.002), { color: PANEL, sides: 8, at: [x, 0, z] }),
+				lathe(tube(0.03, tall - 0.03, tall, 0.004), { color: DARK, at: [x, 0, z] }),
+				lathe(
+					[
+						[0, tall],
+						[0.032, tall + 0.05],
+						[0.02, tall + 0.11],
+						[0, tall + 0.2]
+					],
+					{ color: [1, 0.42, 0.08], light: 'steady', smooth: true, at: [x, 0, z] }
+				)
+			];
+		}).flat(),
+		beacon([0, 0.93, 0])
+	]
+});
+
+/** A wide domed dock on a long stem, big enough to park a fleet in. */
+const STARBASE = model({
+	colors: colors([0.03, 0.16, 0.42], COOL_WINDOWS),
+	detail: 40,
+	counts: {
+		doors: count('Dock doors', 2, 5, 8),
+		decks: count('Lower decks', 1, 3, 5),
+		towers: count('Towers on top', 0, 14, 24)
+	},
+	parts: ({ doors, decks, towers }) => [
+		lathe(
+			[
+				[0.3, 0.12],
+				[0.86, 0.17],
+				[0.94, 0.22],
+				[0.94, 0.4],
+				[0.9, 0.46],
+				[0.72, 0.6],
+				[0.46, 0.7],
+				[0.2, 0.75],
+				[0, 0.76]
+			],
+			{ color: WHITE, windows: 0.55, spins: true }
+		),
+		lathe(hoop(0.955, 0.04, 0.03, 0.43, 0.006), { color: 'accent', spins: true }),
+		lathe(hoop(0.955, 0.04, 0.02, 0.2, 0.004), { color: PANEL, spins: true }),
+		lathe(hoop(0.75, 0.05, 0.03, 0.6, 0.008), { color: PANEL, spins: true }),
+		// Doors with light behind them.
+		block([0.935, 0.31, 0], [0.03, 0.15, 0.26], { color: PANEL, around: doors, spins: true }),
+		block([0.947, 0.31, 0], [0.02, 0.11, 0.21], {
+			color: BLUE_LIGHT,
+			light: 'steady',
+			around: doors,
+			spins: true
+		}),
+		...[-0.05, 0, 0.05].map((z) =>
+			block([0.95, 0.31, z], [0.022, 0.11, 0.008], { color: DARK, around: doors, spins: true })
+		),
+		...fittings(40, 0.6, [0.64, 0.66], { deep: 0.07, size: [0.05, 0.07], spins: true }),
+		...fittings(26, 0.6, [0.12, 0.14], { deep: 0.09, size: [0.05, 0.09], spins: true, seed: 4 }),
+		...Array.from({ length: towers }, (_, i) => {
+			const r = 0.06 + 0.26 * Math.sqrt(i / Math.max(1, towers));
+			const tall = (0.26 - r * 0.5) * (0.5 + 0.7 * scatter(i));
+			const angle = i * 2.399963;
+			return block(around(angle, r, 0.73 + tall / 2), [0.045, tall, 0.04], {
+				color: i % 3 ? HULL : WHITE,
+				windows: 0.7,
+				turn: [0, angle, 0],
+				spins: true
+			});
+		}),
+		lathe(
+			[
+				[0.1, -0.5],
+				[0.1, -0.1],
+				[0.16, 0.04],
+				[0.34, 0.13]
+			],
+			{ color: HULL, windows: 0.6, spins: true }
+		),
+		piping(8, 0.11, [-0.5, 0], { spins: true, thick: 0.02 }),
+		...Array.from({ length: decks }, (_, i): StationPart[] => {
+			const y = -0.44 - i * (0.36 / Math.max(3, decks));
+			const r = 0.36 - i * 0.05;
+			return [
+				lathe(tube(r, y - 0.045, y + 0.045, 0.02), { color: WHITE, windows: 0.75, spins: true }),
+				lathe(hoop(r + 0.006, 0.02, 0.014, y, 0.002), {
+					color: i % 2 ? PANEL : 'accent',
+					spins: true
+				})
+			];
+		}).flat(),
+		lathe(tube(0.08, -0.96, -0.5, 0.03), { color: HULL, windows: 0.4 }),
+		lathe(ball(0.07, -0.97, -QUARTER, 0), { color: BLUE_LIGHT, light: 'steady' }),
+		beacon([0.955, 0.48, 0], { around: doors, spins: true }),
+		block([0, 1.04, 0], [0.012, 0.3, 0.012], { color: PANEL, spins: true }),
+		beacon([0, 1.2, 0])
+	]
+});
+
+/** A broken ring with clamps for a ship in its middle. */
+const DRYDOCK = model({
+	colors: colors([0.5, 0.3, 0.02], WARM_WINDOWS),
+	finish: 1,
+	detail: 22,
+	counts: {
+		arms: count('Clamps', 2, 6, 10),
+		rings: count('Rings', 1, 2, 4),
+		sheds: count('Workshops', 0, 8, 14)
+	},
+	parts: ({ arms, rings, sheds }) => {
+		const ys = spread(rings, rings > 3 ? 0.3 : 0.42);
+		const last = ys[rings - 1];
+		// The gap faces the viewer, so ships can be seen going in.
+		const open = 0.11;
+		const spot = (share: number) => (open + share * (1 - open * 2)) * TAU;
+		const on = (share: number, r: number, y: number): Vec3 => [
+			Math.sin(spot(share)) * r,
+			y,
+			Math.cos(spot(share)) * r
+		];
+		const facing = (share: number): Vec3 => [0, spot(share) - QUARTER, 0];
+		return [
+			...ys.flatMap((y): StationPart[] => [
+				lathe(hoop(1, 0.16, 0.14, y, 0.03), {
+					color: HULL,
+					windows: 0.5,
+					arc: [open, 1 - open]
+				}),
+				lathe(hoop(1.012, 0.03, 0.04, y, 0.006), { color: 'accent', arc: [open, 1 - open] }),
+				...[0, 1].map((end) =>
+					block(on(end, 0.92, y), [0.22, 0.2, 0.08], { color: PANEL, turn: facing(end) })
+				),
+				...[0, 1].map((end) =>
+					block(on(end, 0.92, y + 0.11), [0.1, 0.02, 0.04], {
+						color: WARM_LIGHT,
+						light: 'steady',
+						turn: facing(end)
+					})
+				),
+				...Array.from({ length: arms }, (_, i): StationPart[] => {
+					const share = (i + 0.5) / arms;
+					const reach = 0.24 + 0.16 * scatter(i);
+					return [
+						block(on(share, 0.86 - reach / 2, y), [reach, 0.05, 0.05], {
+							color: PANEL,
+							turn: facing(share)
+						}),
+						block(on(share, 0.86 - reach, y), [0.05, 0.13, 0.12], {
+							color: 'accent',
+							turn: facing(share)
+						}),
+						block(on(share, 0.83 - reach, y), [0.02, 0.03, 0.03], {
+							color: [0.7, 0.9, 1],
+							light: i % 2 ? 'blink' : 'steady',
+							turn: facing(share)
+						})
+					];
+				}).flat()
+			]),
+			...Array.from({ length: 7 }, (_, i) =>
+				truss(on(i / 6, 0.92, 0), [last * 2 + 0.1, 0.09, 2 + rings * 2], HULL, facing(i / 6))
+			),
+			...Array.from({ length: sheds }, (_, i) => {
+				const share = (i + 0.5) / sheds;
+				const tall = 0.08 + 0.16 * scatter(i);
+				return block(on(share, 0.92, last + 0.06 + tall / 2), [0.12, tall, 0.16], {
+					color: [WHITE, HULL, RUST][i % 3],
+					windows: 0.6,
+					front: i % 2 ? [0.8, 0.8] : undefined,
+					turn: facing(share)
+				});
+			}),
+			lathe(tube(0.11, -0.5, 0.56, 0.03), { color: WHITE, windows: 0.7, at: [0, 0, -1.08] }),
+			lathe(tube(0.16, 0.4, 0.5, 0.02), { color: 'accent', windows: 0.8, at: [0, 0, -1.08] }),
+			lathe(tube(0.07, 0.55, 0.6, 0.004), {
+				color: BLUE_LIGHT,
+				light: 'steady',
+				at: [0, 0, -1.08]
+			}),
+			...Array.from({ length: 8 }, (_, i) =>
+				block(on((i + 0.5) / 8, 1.04, i % 2 ? -0.06 : 0.07), [0.09, 0.085, 0.18], {
+					color: CONTAINERS[i % CONTAINERS.length],
+					container: true,
+					turn: facing((i + 0.5) / 8)
+				})
+			),
+			beacon(on(0, 0.92, last + 0.13)),
+			beacon(on(1, 0.92, last + 0.13))
+		];
+	}
+});
+
+/** What breaks off a damaged station. Each is about 1 across. */
+export const DEBRIS: StationPart[][] = [
+	[lathe(hoop(1.4, 0.06, 0.8), { color: HULL, windows: 0.2, arc: [0.16, 0.34], at: [-1.3, 0, 0] })],
+	[block([0, 0, 0], [0.9, 0.7, 0.05], { color: WHITE, front: [0.6, 1] })],
+	[{ kind: 'truss', length: 1.3, width: 0.26, bays: 4, color: PANEL }],
+	[
+		block([0, 0, 0], [0.5, 0.6, 0.4], { color: PANEL, windows: 0.2, front: [0.7, 0.6] }),
+		block([0.1, 0.5, 0], [0.06, 0.5, 0.06], { color: HULL, turn: [0.2, 0, 0.3] })
+	],
+	[
+		block([0, 0, 0], [0.12, 1.3, 0.12], { color: HULL }),
+		block([0.2, 0.4, 0], [0.5, 0.09, 0.09], { color: PANEL, turn: [0, 0, 0.5] })
+	],
+	[lathe(tube(0.22, -0.4, 0.4, 0.06), { color: 'accent' })],
+	[block([0, 0, 0], [0.5, 0.4, 0.34], { color: DARK, front: [0.5, 0.7] })]
+];
 
 export const STATION_MODELS: Record<StationClassId, StationModel> = {
 	ring: RING,
@@ -915,5 +1469,10 @@ export const STATION_MODELS: Record<StationClassId, StationModel> = {
 	fortress: FORTRESS,
 	observatory: OBSERVATORY,
 	spaceport: SPACEPORT,
-	hulk: HULK
+	hulk: HULK,
+	wheel: WHEEL,
+	relay: RELAY,
+	refinery: REFINERY,
+	starbase: STARBASE,
+	drydock: DRYDOCK
 };
