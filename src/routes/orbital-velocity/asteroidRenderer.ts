@@ -1,15 +1,21 @@
 import { afterPaint } from '$lib/client/afterPaint';
+import { ROCK_HITS } from '$lib/data/orbitalVelocity/asteroids';
 import { sweptAreas } from '$lib/data/orbitalVelocity/orbits';
 import type { Asteroid, AsteroidField, StarSystem } from '$lib/types/orbitalVelocity';
 import { fieldClasses, asteroidSteps, scatterAsteroids } from './asteroids';
 import { compileInBackground } from './compileProgram';
+import type { Obstacle } from './autopilot';
+import { collide, type Body } from './collisions';
 import { graphics } from './graphics';
+import { colorLeft, sunlightAt } from './lighting';
 import { SUN_GLSL, VIEW_TILT } from './view';
 import type { Pause } from './pause';
 import { breakRock, movePiece, type RockPiece } from './rockPieces';
 import { finishGpu, watchGpu } from './gpuMeter';
 
 const FADE_MS = 800;
+/** Rocks with a smaller radius than this aren't worth steering around. */
+const IN_THE_WAY = 20;
 /** The oldest pieces of broken rocks go once there are more than this. */
 const MOST_PIECES = 250;
 
@@ -73,14 +79,30 @@ void main() {
 	vec3 slope = vec3(grain(p + vec3(e, 0, 0)), grain(p + vec3(0, e, 0)), grain(p + vec3(0, 0, e))) - g;
 	vec3 normal = normalize(uRotation * normalize(normalize(vNormal) - slope * 1.1));
 
-	float sun = max(dot(normal, SUN), 0.0);
+	float sun = max(dot(normal, uSun), 0.0);
 	float edge = pow(1.0 - max(normal.z, 0.0), 3.0);
 	vec3 rock = uColor * (0.7 + 0.6 * g) * (1.0 - 0.45 * vPit);
-	vec3 light = vec3(2.1, 1.98, 1.82) * sun + vec3(0.05, 0.065, 0.1) + vec3(0.05, 0.08, 0.14) * edge;
+	vec3 light = vec3(2.1, 1.98, 1.82) * uSunColor * sun + vec3(0.05, 0.065, 0.1) + vec3(0.05, 0.08, 0.14) * edge;
 	color = vec4(pow(rock * light, vec3(1.0 / 2.2)), 1.0);
 }`;
 
-const UNIFORMS = ['uRotation', 'uCenter', 'uHalfView', 'uRadius', 'uColor'] as const;
+const UNIFORMS = [
+	'uRotation',
+	'uCenter',
+	'uHalfView',
+	'uRadius',
+	'uColor',
+	'uSun',
+	'uSunColor'
+] as const;
+
+/** A rock that a ship ran into. */
+export interface RockHit {
+	rock: Asteroid;
+	/** How fast they were closing in, in pixels per second. */
+	speed: number;
+	broke: boolean;
+}
 
 interface Shape {
 	vao: WebGLVertexArrayObject;
@@ -118,7 +140,8 @@ export class AsteroidRenderer {
 
 	private field: AsteroidField | null;
 
-	constructor({ asteroids, objects }: StarSystem) {
+	constructor(private system: StarSystem) {
+		const { asteroids, objects } = system;
 		this.field = asteroids;
 		this.asteroids = asteroids ? scatterAsteroids(asteroids, sweptAreas(objects)) : [];
 	}
@@ -195,6 +218,9 @@ export class AsteroidRenderer {
 			gl.uniform2f(uniforms.uCenter, a.x - x, y - a.y);
 			gl.uniform1f(uniforms.uRadius, a.radius);
 			gl.uniform3fv(uniforms.uColor, a.color);
+			const sun = sunlightAt(this.system, a);
+			gl.uniform3fv(uniforms.uSun, sun.from);
+			gl.uniform3fv(uniforms.uSunColor, colorLeft(sun));
 			gl.bindVertexArray(shape.vao);
 			gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
 		}
@@ -206,17 +232,79 @@ export class AsteroidRenderer {
 		return visible.length;
 	}
 
-	/** Breaks the rock at a place in the system, if there is one, and returns what it was. */
-	breakAt(x: number, y: number): Asteroid | null {
-		if (!graphics.asteroids || this.readyAt === null || !this.field) return null;
-		const rocks: Asteroid[] = [...this.asteroids, ...this.pieces];
-		const rock = rocks.findLast((a) => Math.hypot(a.x - x, a.y - y) < a.radius * 0.9);
-		if (!rock) return null;
-		this.asteroids = this.asteroids.filter((a) => a !== rock);
-		this.pieces = this.pieces.filter((a) => a !== rock);
+	/** The rocks that can be seen and touched. */
+	private get rocks(): Asteroid[] {
+		const shown = graphics.asteroids && this.readyAt !== null && this.field;
+		return shown ? [...this.asteroids, ...this.pieces] : [];
+	}
+
+	/** The rock at a place in the system. */
+	rockAt(x: number, y: number): Asteroid | null {
+		return this.rocks.findLast((a) => Math.hypot(a.x - x, a.y - y) < a.radius * 0.9) ?? null;
+	}
+
+	/** Breaks a rock into pieces. */
+	break(rock: Asteroid): void {
+		this.remove(rock);
 		this.pieces.push(...breakRock(rock, (radius) => this.shapeFor(radius)));
 		this.pieces.splice(0, this.pieces.length - MOST_PIECES);
-		return rock;
+	}
+
+	private remove(rock: Asteroid): void {
+		this.asteroids = this.asteroids.filter((a) => a !== rock);
+		this.pieces = this.pieces.filter((a) => a !== rock);
+	}
+
+	/** Bounces a ship off the rocks it touches, and breaks those it hits hard enough for its weight. */
+	hit(ship: Body): RockHit[] {
+		const hits: RockHit[] = [];
+		for (const rock of this.rocks) {
+			const reach = rock.radius + ship.radius;
+			if (Math.abs(rock.x - ship.x) > reach || Math.abs(rock.y - ship.y) > reach) continue;
+			// Crumbling pieces are about to be gone.
+			const piece: RockPiece =
+				'left' in rock
+					? (rock as RockPiece)
+					: { ...rock, vx: 0, vy: 0, left: null, full: rock.radius };
+			if (piece.left !== null) continue;
+			const body = { ...piece, mass: ROCK_HITS.density * piece.radius ** 3 };
+			const speed = collide(ship, body);
+			if (speed === null) continue;
+			const { x, y, vx, vy } = body;
+			Object.assign(piece, { x, y, vx, vy });
+			if (piece !== rock) {
+				this.remove(rock);
+				this.pieces.push(piece);
+			}
+			const force = speed * Math.sqrt(ship.mass / (ship.mass + body.mass));
+			const broke = force > ROCK_HITS.breakSpeed;
+			if (broke) this.break(piece);
+			hits.push({ rock: piece, speed, broke });
+		}
+		return hits;
+	}
+
+	/** The closest large rock along a line from (`x`, `y`) in the direction (`dx`, `dy`), up to `room` to either side of it. */
+	inTheWay(
+		x: number,
+		y: number,
+		dx: number,
+		dy: number,
+		length: number,
+		room: number
+	): Obstacle | null {
+		let closest: Asteroid | null = null;
+		let distance = length;
+		for (const rock of this.rocks) {
+			if (rock.radius < IN_THE_WAY) continue;
+			const [rx, ry] = [rock.x - x, rock.y - y];
+			const along = rx * dx + ry * dy;
+			if (along <= 0 || along >= distance) continue;
+			if (Math.abs(dx * ry - dy * rx) > rock.radius + room) continue;
+			closest = rock;
+			distance = along;
+		}
+		return closest;
 	}
 
 	/** One of the shapes of the smallest size class that a radius fits in. */

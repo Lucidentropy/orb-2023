@@ -33,6 +33,7 @@ export const PRESETS: { name: string; quality: GraphicsQuality }[] = [
 
 export const DEFAULT_OPTIONS: GameOptions = {
 	...HIGH,
+	pixelated: false,
 	frameLimit: 0,
 	metrics: true,
 	autoLoad: false,
@@ -83,6 +84,7 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	sparks: level('sparks'),
 	smoothing: oneOf(SMOOTHING),
 	frameLimit: oneOf(FRAME_LIMITS),
+	pixelated: flag,
 	twinkle: flag,
 	asteroids: flag,
 	metrics: flag,

@@ -252,6 +252,8 @@ export type ShipTuning = Pick<ShipClass, 'stats' | 'exhaust' | 'look' | 'specs' 
 /** A player's own settings. Amounts are percentages, where 100 is how the game is meant to look. */
 export interface GameOptions {
 	resolution: number;
+	/** Draws at half the screen's resolution, whatever `resolution` says, and shows the pixels. */
+	pixelated: boolean;
 	/** How many times larger than shown ships and stations are drawn at most. 1 is off. */
 	smoothing: number;
 	/** Frames per second at most, or 0 for as many as the screen shows. */
@@ -273,7 +275,7 @@ export interface GameOptions {
 /** The options that a quality preset decides. */
 export type GraphicsQuality = Omit<
 	GameOptions,
-	'frameLimit' | 'metrics' | 'autoLoad' | 'reducedMotion'
+	'pixelated' | 'frameLimit' | 'metrics' | 'autoLoad' | 'reducedMotion'
 >;
 
 /** What the space behind a system looks like. The same settings always give the same sky. */
@@ -611,6 +613,16 @@ export interface Station extends SystemObjectBase, StationLook {
 
 export type SystemObject = Planet | Station;
 
+/** What lights up a system's objects and ships. */
+export interface SystemLight {
+	/** The same light on everything, from one side. Otherwise only the system's stars give light. */
+	global: boolean;
+	color: LinearColor;
+	strength: number;
+	/** Where the global light comes from, in radians clockwise from up. */
+	angle: number;
+}
+
 export interface StarSystem {
 	id: string;
 	name: string;
@@ -620,6 +632,7 @@ export interface StarSystem {
 	links: string[];
 	/** Planets, stations and so on, usually 0 to 6, drawn in this order. Ships start near the first one. */
 	objects: SystemObject[];
+	light: SystemLight;
 	sky: SystemSky;
 	/** Null for a system without any. */
 	asteroids: AsteroidField | null;

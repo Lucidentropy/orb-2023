@@ -6,11 +6,14 @@ import { cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { DAMAGE_GLSL, scarOffset } from './damage';
 import { uploadModel, type ModelMesh } from './modelMesh';
 import { buildStationMesh, meshReach, PAINTS, STATION_LAYOUT } from './stationMesh';
+import { sunUniforms, type Sunlight } from './lighting';
 import { nextFrame, type Pause } from './pause';
-import { axisBasis, SUN_GLSL, supersample } from './view';
+import { axisBasis, SHADE_GLSL, SUN_GLSL, supersample } from './view';
 import { finishGpu, watchGpu } from './gpuMeter';
 
 const FADE_MS = 800;
+/** How much brighter the lights are with no sunlight on the station. */
+const DARK_GLOW = 0.45;
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 aPosition;
@@ -22,6 +25,7 @@ uniform mat3 uBasis;
 uniform float uTurn;
 uniform float uReach;
 out vec3 vPlace;
+out vec3 vPoint;
 out vec3 vNormal;
 out vec3 vColor;
 out vec4 vLook;
@@ -37,6 +41,7 @@ vec3 turn(vec3 p) {
 void main() {
 	vec3 p = uBasis * turn(aPosition);
 	vPlace = aPosition;
+	vPoint = p;
 	vNormal = uBasis * turn(aNormal);
 	vColor = aColor;
 	vLook = aLook;
@@ -48,6 +53,7 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 vPlace;
+in vec3 vPoint;
 in vec3 vNormal;
 in vec3 vColor;
 in vec4 vLook;
@@ -57,6 +63,8 @@ uniform vec3 uPaint[5];
 uniform vec3 uWindows;
 uniform float uBlink;
 uniform float uPower;
+/** Makes lamps and windows brighter in the dark. 1 is as they are by day. */
+uniform float uGlow;
 uniform float uLitWindows;
 uniform float uDamage;
 uniform vec3 uScar;
@@ -64,6 +72,8 @@ uniform float uSeconds;
 out vec4 color;
 
 ${SUN_GLSL}
+
+${SHADE_GLSL}
 
 ${DAMAGE_GLSL}
 
@@ -117,13 +127,16 @@ void main() {
 	base *= detail.z * (1.0 - 0.45 * detail.y);
 	base = mix(base, vec3(0.03), detail.x * 0.8);
 	base = mix(base, vec3(0.012, 0.011, 0.01), burnt * 0.88);
-	float sun = max(dot(normal, SUN), 0.0) * (1.0 - inside);
-	float shine = pow(max(dot(normal, normalize(SUN + vec3(0, 0, 1))), 0.0), 24.0) * (1.0 - burnt);
-	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * sun + vec3(0.16, 0.2, 0.29) * (0.6 + 0.4 * normal.z));
+	float reaches = outOfShade(vPoint);
+	float sun = max(dot(normal, uSun), 0.0) * (1.0 - inside) * reaches;
+	float shine = pow(max(dot(normal, normalize(uSun + vec3(0, 0, 1))), 0.0), 24.0) * (1.0 - burnt);
+	vec3 around = vec3(0.16, 0.2, 0.29) * (0.6 + 0.4 * normal.z) * (0.6 + 0.4 * reaches);
+	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * uSunColor * sun + around);
 	lit *= 1.0 - 0.6 * inside;
-	lit += shine * mix(0.06, 0.8, max(vLook.z, 0.0)) + uWindows * detail.x * power * (1.0 - inside);
+	lit += shine * reaches * uSunColor * mix(0.06, 0.8, max(vLook.z, 0.0));
+	lit += uWindows * detail.x * power * uGlow * (1.0 - inside);
 	float glow = vLook.y > 1.5 ? uBlink : 1.0;
-	if (lamp) lit = mix(lit, glowing * mix(0.15, 1.4, glow), power);
+	if (lamp) lit = mix(lit, glowing * mix(0.15, 1.4, glow) * uGlow, power);
 	lit += vec3(1.0, 0.3, 0.06) * ember;
 	color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
@@ -136,6 +149,12 @@ const UNIFORMS = [
 	'uWindows',
 	'uBlink',
 	'uPower',
+	'uGlow',
+	'uSun',
+	'uSunColor',
+	'uShadeAt',
+	'uShadeSize',
+	'uShadeFrom',
 	'uLitWindows',
 	'uDamage',
 	'uScar',
@@ -267,7 +286,8 @@ export class StationRenderer {
 		x: number,
 		y: number,
 		w: number,
-		h: number
+		h: number,
+		sun: Sunlight
 	): void {
 		if (!this.flat && this.readyAt === null) return;
 		const meshes = this.meshesFor(station);
@@ -285,14 +305,19 @@ export class StationRenderer {
 			ctx.lineWidth = 1;
 			return;
 		}
-		this.render(station, meshes, crop);
+		this.render(station, meshes, crop, sun);
 		finishGpu(this.gl!);
 		ctx.globalAlpha = Math.min(1, (performance.now() - this.readyAt!) / FADE_MS);
 		drawCrop(ctx, this.canvas, crop, cx, cy, size);
 		ctx.globalAlpha = 1;
 	}
 
-	private render(station: Station, { fixed, spinning, reach }: StationMeshes, crop: Crop): void {
+	private render(
+		station: Station,
+		{ fixed, spinning, reach }: StationMeshes,
+		crop: Crop,
+		sun: Sunlight
+	): void {
 		const { uniforms } = this;
 		const { colors, powered, litWindows, damage, seed } = station;
 		const gl = this.gl!;
@@ -307,6 +332,11 @@ export class StationRenderer {
 			PAINTS.flatMap((paint) => colors[paint])
 		);
 		gl.uniform3fv(uniforms.uWindows, colors.windows);
+		for (const [name, value] of Object.entries(sunUniforms(sun)))
+			if (typeof value === 'number') gl.uniform1f(uniforms[name], value);
+			else gl.uniform3fv(uniforms[name], value);
+		const daylight = Math.min(1, Math.max(...sun.color)) * sun.lit;
+		gl.uniform1f(uniforms.uGlow, 1 + DARK_GLOW * (1 - daylight));
 		gl.uniform1f(uniforms.uPower, powered ? 1 : 0);
 		gl.uniform1f(uniforms.uLitWindows, litWindows);
 		gl.uniform1f(uniforms.uDamage, damage);

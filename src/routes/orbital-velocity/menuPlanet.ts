@@ -3,7 +3,7 @@ import { STARTING_SHELL } from '$lib/data/orbitalVelocity/lookTuning';
 import { PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
 import type { Planet, PlanetLook } from '$lib/types/orbitalVelocity';
 import { isCalm } from './graphics';
-import { nextFrame } from './pause';
+import { gentle, nextFrame, type Pause } from './pause';
 import { PlanetRenderer } from './planetRenderer';
 import { randomLook, randomProps } from './randomize';
 
@@ -14,6 +14,9 @@ export const MENU_PLANET_ROOM = 1.55;
 /** How far from the middle rings, flames and flares may reach, in planet radii. */
 const REACH = 1.48;
 const SETTLE_MS = 1500;
+/** Slow enough for the next planet to be ready by the time the last one is gone. */
+const FADE_OUT_MS = 1800;
+const FADE_IN_MS = 2200;
 
 const chance = (odds: number) => Math.random() < odds;
 
@@ -61,34 +64,65 @@ const randomPlanet = (): Planet => ({
 	radius: RADIUS
 });
 
-/** Draws the title screen's planet, another one each time, on a square canvas, until the canvas is removed. */
-export function menuPlanet(canvas: HTMLCanvasElement): () => void {
-	const ctx = canvas.getContext('2d')!;
+function makePlanet(pause: Pause) {
 	const planet = randomPlanet();
 	const renderer = new PlanetRenderer({ objects: [planet] });
-	const settled = afterPaint();
 	renderer
-		.start(() => settled.then(nextFrame))
+		.start(pause)
 		.catch((err) => console.error('[orbital-velocity] menu planet failed:', err));
+	return { planet, renderer };
+}
+
+/**
+ * Draws the title screen's planet, another one each time, on a square canvas, until the canvas is
+ * removed. Double-clicking it fades it out, and a new one in once that has been made.
+ */
+export function menuPlanet(canvas: HTMLCanvasElement): () => void {
+	const ctx = canvas.getContext('2d')!;
+	const settled = afterPaint();
+	let shown = makePlanet(() => settled.then(nextFrame));
+	let next: typeof shown | null = null;
+	let opacity = 1;
 
 	const view = RADIUS * 2 * MENU_PLANET_ROOM;
 	let madeAt = Infinity;
+	let last = performance.now();
 	let frame = requestAnimationFrame(function loop(now) {
 		frame = requestAnimationFrame(loop);
+		const elapsed = Math.min(50, now - last);
+		last = now;
+		if (next) {
+			opacity = Math.max(0, opacity - elapsed / FADE_OUT_MS);
+			if (opacity === 0 && next.renderer.made) {
+				shown.renderer.dispose();
+				shown = next;
+				next = null;
+				madeAt = Infinity;
+			}
+		} else if (shown.renderer.made) opacity = Math.min(1, opacity + elapsed / FADE_IN_MS);
+		canvas.style.opacity = String(opacity * opacity * (3 - 2 * opacity));
+
 		const pixels = Math.round(canvas.clientWidth * (window.devicePixelRatio || 1));
-		if (!pixels) return;
-		if (madeAt === Infinity && renderer.made) madeAt = now;
+		if (!pixels || opacity === 0) return;
+		if (madeAt === Infinity && shown.renderer.made) madeAt = now;
 		const still = isCalm() && now - madeAt > SETTLE_MS;
 		if (still && canvas.width === pixels) return;
 		if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
 		const scale = pixels / view;
 		ctx.setTransform(scale, 0, 0, scale, 0, 0);
 		ctx.clearRect(0, 0, view, view);
-		renderer.draw(ctx, planet, 0, 0, view, view);
+		shown.renderer.draw(ctx, shown.planet, 0, 0, view, view);
 	});
+
+	const change = () => {
+		if (opacity === 1) next ??= makePlanet(gentle);
+	};
+	canvas.addEventListener('dblclick', change);
 
 	return () => {
 		cancelAnimationFrame(frame);
-		renderer.dispose();
+		canvas.removeEventListener('dblclick', change);
+		shown.renderer.dispose();
+		next?.renderer.dispose();
 	};
 }

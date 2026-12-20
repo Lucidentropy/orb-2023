@@ -60,6 +60,18 @@ export const ROCK_BREAKUP = {
 	dust: 2
 };
 
+export const ROCK_HITS = {
+	/** Tons for each cubic pixel of a rock's radius. The largest weigh more than any ship, small ones next to nothing. */
+	density: 0.0011,
+	/**
+	 * Pixels per second that break a rock which is light next to the ship. Heavier rocks take more,
+	 * by the square root of how the two weights compare.
+	 */
+	breakSpeed: 170,
+	/** Hits slower than this raise no dust. */
+	dustSpeed: 40
+};
+
 export const ASTEROID_MATERIALS: Record<AsteroidMaterial, LinearColor> = {
 	stone: [0.2, 0.19, 0.175],
 	brown: [0.19, 0.145, 0.105],

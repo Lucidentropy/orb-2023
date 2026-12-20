@@ -28,6 +28,11 @@ function readShip(value: unknown): SavedShip {
 	return { shipClass: value.shipClass, stats };
 }
 
+/** What a pilot's ship weighs, in tons. */
+export function massOf({ shipClass }: SavedShip): number {
+	return SHIPS[shipClass].specs.mass;
+}
+
 /** What a pilot's ship can do: its class's stats, apart from those that are its own. */
 export function statsOf({ shipClass, stats }: SavedShip): ShipStats {
 	return { ...SHIPS[shipClass].stats, ...stats };

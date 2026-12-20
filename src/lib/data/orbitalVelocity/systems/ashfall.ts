@@ -1,4 +1,5 @@
 import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import ashfall from './ashfall.json';
 
@@ -8,6 +9,7 @@ export const ASHFALL_SYSTEM: StarSystem = {
 	map: { x: 130, y: -75 },
 	links: ['home'],
 	objects: [placePlanet('ashfall', ashfall.ashfall)],
+	light: savedLight(ashfall),
 	sky: {
 		seed: 23,
 		nebula: {

@@ -9,21 +9,24 @@
 
 	const CONTROLS = [
 		['Arrows or WASD', 'Fly. Down or S turns you against your momentum, ready to slow down.'],
+		['Click', 'Fly to a spot in space. Flying by hand takes over again.'],
+		['Double-click', 'On a planet or station, fly there.'],
+		['Right-click', 'See what you can do with what is under the pointer.'],
 		['Tab or click', 'Target a planet or station.'],
 		['L', "Target the closest place to land. Once you're there and flying slowly, land on it."],
 		['M', 'Open the map and pick a system to jump to.'],
 		['J', "Jump there, once you're well away from the middle of the system."],
 		['O', 'Open or close the options.'],
 		['H', 'Open or close this help.'],
-		['Esc', 'Open the menu, or close whatever is in front.'],
-		['Double-click', 'On empty space, go full screen.']
+		['Esc', 'Open the menu, or close whatever is in front.']
 	];
 </script>
 
 <GameWindow title="How to fly">
 	<p class="m-0 text-orb-muted">
 		Fly around and jump between systems. Other players in the same system show up as ships with
-		their names.
+		their names. Asteroids bounce off you, or break if you hit them hard enough. Heavier ships break
+		bigger ones.
 	</p>
 	<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
 		{#each CONTROLS as [keys, action] (keys)}

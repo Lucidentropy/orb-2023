@@ -1,6 +1,7 @@
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
-import type { Asteroid, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import type { StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { AsteroidRenderer } from './asteroidRenderer';
+import { sunlightAt } from './lighting';
 import type { Pause } from './pause';
 import { PlanetRenderer } from './planetRenderer';
 import { SpaceBackdrop } from './spaceBackdrop';
@@ -13,10 +14,9 @@ export class SystemScene {
 	private disposed = false;
 	private finished = new Set<string>();
 	private backdrop: SpaceBackdrop;
-	private asteroids: AsteroidRenderer;
+	readonly asteroids: AsteroidRenderer;
 	private planets: PlanetRenderer;
 	private stations: StationRenderer;
-	private objects: SystemObject[];
 
 	/**
 	 * `width` is the widest the view can get, in device pixels. `pause` is waited for between steps of
@@ -24,7 +24,7 @@ export class SystemScene {
 	 * once out of sight for `view`, so that the first real frame isn't slow.
 	 */
 	constructor(
-		system: StarSystem,
+		private system: StarSystem,
 		width: number,
 		pause: Pause,
 		private view: HTMLCanvasElement | null = null
@@ -33,7 +33,6 @@ export class SystemScene {
 		this.asteroids = new AsteroidRenderer(system);
 		this.planets = new PlanetRenderer(system);
 		this.stations = new StationRenderer(system);
-		this.objects = system.objects;
 		void this.start(width, pause)
 			.catch((err) => console.error('[orbital-velocity] scene failed:', err))
 			.finally(() => (this.ready = true));
@@ -72,7 +71,9 @@ export class SystemScene {
 		const steps = [
 			() => this.backdrop.draw(ctx, 0, 0, w, h, still),
 			() => this.asteroids.rehearse(ctx, w, h),
-			...this.objects.map((object) => () => this.drawObject(ctx, object, object.x, object.y, w, h))
+			...this.system.objects.map(
+				(object) => () => this.drawObject(ctx, object, object.x, object.y, w, h)
+			)
 		];
 		for (const step of steps) {
 			await pause();
@@ -90,8 +91,9 @@ export class SystemScene {
 		w: number,
 		h: number
 	): void {
-		if (object.kind === 'planet') this.planets.draw(ctx, object, x, y, w, h);
-		else this.stations.draw(ctx, object, x, y, w, h);
+		const sun = sunlightAt(this.system, object);
+		if (object.kind === 'planet') this.planets.draw(ctx, object, x, y, w, h, sun);
+		else this.stations.draw(ctx, object, x, y, w, h, sun);
 	}
 
 	/** How much has been generated, 0 to 1. Each planet counts as much as the whole sky. */
@@ -130,15 +132,10 @@ export class SystemScene {
 		return rocks;
 	}
 
-	/** Breaks the rock at a place in the system, if there is one, and returns what it was. */
-	breakRock(x: number, y: number): Asteroid | null {
-		return this.asteroids.breakAt(x, y);
-	}
-
 	/** Objects on leaning orbits pass behind and in front of others. At the same depth, stations are on top. */
 	private backToFront(): SystemObject[] {
 		const layer = ({ kind }: SystemObject) => (kind === 'planet' ? 0 : 1);
-		return this.objects.toSorted(
+		return this.system.objects.toSorted(
 			(a, b) => motionOf(a).depth - motionOf(b).depth || layer(a) - layer(b)
 		);
 	}

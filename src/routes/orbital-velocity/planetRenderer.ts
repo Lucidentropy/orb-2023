@@ -12,6 +12,7 @@ import {
 import { planetRecipe, seedOffset, type PlanetRecipe, type Uniforms } from './planetTypes';
 import { clipCrop, cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { isCalm } from './graphics';
+import { PLAIN_SUNLIGHT, sunUniforms, type Sunlight } from './lighting';
 import { nextFrame, type Pause } from './pause';
 import { FLARE_FRAGMENT, FLARE_VERTEX, flareReach, plumesAt } from './solarFlares';
 import { axisBasis } from './view';
@@ -322,7 +323,8 @@ export class PlanetRenderer {
 		x: number,
 		y: number,
 		w: number,
-		h: number
+		h: number,
+		sun: Sunlight = PLAIN_SUNLIGHT
 	): void {
 		const i = this.planets.indexOf(planet);
 		const reach = reachOf(planet);
@@ -337,14 +339,14 @@ export class PlanetRenderer {
 		}
 		if (!baked) return;
 		void this.follow(i);
-		this.render(planet, baked, reach, crop);
+		this.render(planet, baked, reach, crop, sun);
 		finishGpu(this.gl!);
 		ctx.globalAlpha = Math.min(1, (performance.now() - baked.readyAt) / FADE_MS);
 		drawCrop(ctx, this.canvas, crop, cx, cy, size);
 		ctx.globalAlpha = 1;
 	}
 
-	private render(planet: Planet, baked: Baked, reach: number, crop: Crop): void {
+	private render(planet: Planet, baked: Baked, reach: number, crop: Crop, sun: Sunlight): void {
 		const { atmosphere: air, rings } = planet;
 		const { surface } = baked;
 		const gl = this.gl!;
@@ -392,6 +394,7 @@ export class PlanetRenderer {
 			return;
 		}
 
+		Object.assign(view, sunUniforms(sun));
 		const clouds = baked.clouds && air?.clouds;
 		const cloudSpeed = planet.spin + (clouds?.drift ?? 0);
 		const sky = {

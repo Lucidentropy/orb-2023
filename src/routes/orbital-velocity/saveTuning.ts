@@ -1,5 +1,8 @@
 /** Writes tuned values into the game's own data files. Throws if the server refuses. */
-export async function saveTuning(what: 'ships' | 'objects', body: object): Promise<void> {
+export async function saveTuning(
+	what: 'ships' | 'objects' | 'lighting',
+	body: object
+): Promise<void> {
 	const res = await fetch(`/api/orbital-velocity/${what}`, {
 		method: 'PUT',
 		headers: { 'content-type': 'application/json' },

@@ -4,9 +4,9 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { afterPaint } from '$lib/client/afterPaint';
 	import { connectGame, type GameSocket, type GameSocketStatus } from '$lib/client/gameSocket';
-	import { ROCK_BREAKUP } from '$lib/data/orbitalVelocity/asteroids';
+	import { ROCK_BREAKUP, ROCK_HITS } from '$lib/data/orbitalVelocity/asteroids';
 	import { ROCK_DUST } from '$lib/data/orbitalVelocity/effects';
-	import { NEW_PILOT, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+	import { massOf, NEW_PILOT, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { motionOf, moveObjects, orbitThrough } from '$lib/data/orbitalVelocity/orbits';
 	import { JUMP_DISTANCE, SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
@@ -14,6 +14,7 @@
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
+		Asteroid,
 		LinearColor,
 		ObjectOrbit,
 		OrbitalVelocityClientMessage,
@@ -25,9 +26,13 @@
 		StarSystem,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
+	import { Autopilot } from './autopilot';
+	import ChangeLog from './ChangeLog.svelte';
 	import { Effects } from './effects/effects';
 	import { FrameStats } from './frameStats';
 	import { deviceWantsCalm, graphics, isCalm } from './graphics';
+	import LightEditor from './LightEditor.svelte';
+	import { shipLightAt } from './lighting';
 	import MainMenu from './MainMenu.svelte';
 	import OptionsPanel from './OptionsPanel.svelte';
 	import { gentle, nextFrame } from './pause';
@@ -41,7 +46,7 @@
 	import GameWindow from './GameWindow.svelte';
 	import './gameUi.css';
 	import ShipTuner from './ShipTuner.svelte';
-	import { starLightAt } from './starLight';
+	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import SystemEditor from './SystemEditor.svelte';
 	import SystemMap from './SystemMap.svelte';
 	import { SystemScene } from './systemScene';
@@ -53,6 +58,7 @@
 		objectAt,
 		targetHint
 	} from './targeting';
+	import { viewScale } from './view';
 
 	const SEND_MS = 66;
 	const IDLE_SEND_MS = 1000;
@@ -61,6 +67,10 @@
 	/** How far the pointer moves before a press becomes a drag, in pixels. */
 	const DRAG_START = 4;
 	const NOTICE_MS = 2500;
+	/** A ship's radius when it runs into things, as a share of its length. */
+	const HULL = 0.36;
+	/** Keeps the autopilot from aiming for a spot it can't quite reach. */
+	const FARTHEST = SYSTEM_RADIUS - 20;
 	const EXPLORED_KEY = 'orbital-velocity:explored';
 	const HELPED_KEY = 'orbital-velocity-helped';
 
@@ -88,6 +98,8 @@
 
 	let view: HTMLDivElement;
 	let canvas: HTMLCanvasElement;
+	/** Keeps text and markers sharp over a pixelated view. */
+	let overlay: HTMLCanvasElement;
 	let full = $state(false);
 	let status = $state<GameSocketStatus>('connecting');
 	let statusReason = $state('');
@@ -112,7 +124,13 @@
 	let ownShip = $state.raw(saved.ship);
 	let shipClass = $derived(ownShip.shipClass);
 	let shipyardOpen = $state(false);
-	let panel = $state<'help' | 'options' | 'ship' | 'system' | null>(null);
+	let panel = $state<'help' | 'options' | 'changes' | 'ship' | 'system' | 'light' | null>(null);
+	let spaceMenu = $state.raw<{
+		x: number;
+		y: number;
+		title: string;
+		items: SpaceMenuItem[];
+	} | null>(null);
 	let target = $state.raw<SystemObject | null>(null);
 	/** Counts changes to the system's objects, to redraw the editor and the port card. */
 	let edits = $state(0);
@@ -123,6 +141,7 @@
 	/** Draws the own engines as if they were on, without moving the ship. */
 	let showBurning = false;
 	let jump: Jump | null = null;
+	let autopilot: Autopilot | null = null;
 	/** Jumps as soon as the next system has loaded. */
 	let jumpWhenReady = false;
 	let scene: SystemScene;
@@ -168,6 +187,19 @@
 		s: 'reverse'
 	};
 
+	type ViewSize = 'small' | 'screen' | 'full';
+	let viewSize = $derived<ViewSize>(full ? 'full' : small ? 'small' : 'screen');
+	const VIEW_SIZES: [ViewSize, string][] = [
+		['small', 'Small'],
+		['screen', 'Screen'],
+		['full', 'Full']
+	];
+
+	async function setView(size: ViewSize) {
+		if ((size === 'full') !== full) await toggleFull();
+		if (size !== 'full' && (size === 'small') !== small) onresize();
+	}
+
 	/** Fills the screen, or just the browser window where a page can't go full screen (iPhones). */
 	async function toggleFull() {
 		if (document.fullscreenElement) await document.exitFullscreen();
@@ -204,8 +236,6 @@
 		grab: { x: number; y: number } | null;
 	} | null = null;
 	let dragged = false;
-	/** When a rock was last broken. */
-	let brokeAt = -Infinity;
 
 	/** What the view is centered on while editing, or null for the own ship. */
 	let focus: { x: number; y: number } | null = null;
@@ -214,7 +244,7 @@
 
 	/** Slides the view to its focus. Flying, jumping or closing the editor brings it back to the ship. */
 	function moveCamera(dt: number) {
-		const flying = keys.left || keys.right || keys.thrust || keys.reverse;
+		const flying = keys.left || keys.right || keys.thrust || keys.reverse || autopilot;
 		if (panel !== 'system' || jump || flying) focus = null;
 		const [x, y] = focus ? [focus.x - me.x, focus.y - me.y] : [0, 0];
 		const left = Math.hypot(x - shift.x, y - shift.y);
@@ -292,36 +322,121 @@
 		if (port || dragged || inHyperspace) return;
 		const object = objectUnder(event);
 		if (object) target = object;
-		else if (panel !== 'system') breakRock(event);
+		else if (panel !== 'system') flyTo(toSystem(event.offsetX, event.offsetY));
 	}
 
-	function breakRock(event: MouseEvent) {
-		const { x, y } = toSystem(event.offsetX, event.offsetY);
-		const rock = scene?.breakRock(x, y);
-		if (!rock) return;
-		brokeAt = performance.now();
+	function onDoubleClick(event: MouseEvent) {
+		const object = objectUnder(event);
+		if (object && panel !== 'system') flyTo(object);
+	}
+
+	/** Sends the ship off on its own, until a key is pressed. */
+	function flyTo(to: { x: number; y: number } | SystemObject, landThere = false) {
+		if (port || jump) return;
+		if ('kind' in to) target = to;
+		else {
+			const reach = Math.min(1, FARTHEST / Math.max(1, Math.hypot(to.x, to.y)));
+			to = { x: to.x * reach, y: to.y * reach };
+		}
+		autopilot = new Autopilot(to, landThere);
+	}
+
+	function breakRock(rock: Asteroid) {
+		scene.asteroids.break(rock);
+		dustOff(rock, rock, 1);
+	}
+
+	/** A cloud of a rock's own dust. `amount` is 1 for all that comes off when it breaks. */
+	function dustOff(rock: Asteroid, at: { x: number; y: number }, amount: number) {
 		effects.burst(ROCK_DUST, {
-			x: rock.x,
-			y: rock.y,
+			x: at.x,
+			y: at.y,
 			vx: 0,
 			vy: 0,
 			heading: 0,
 			color: rock.color.map((part) => Math.min(1, part * 1.4)) as LinearColor,
-			count: rock.radius * ROCK_BREAKUP.dust,
-			speed: 60 + rock.radius * 1.5,
+			count: rock.radius * ROCK_BREAKUP.dust * amount,
+			speed: 60 + rock.radius * 1.5 * amount,
 			size: 1 + rock.radius / 60,
 			over: 0
 		});
 	}
 
-	/** Empty space goes full screen, but not when quickly breaking rocks. */
-	function onDoubleClick(event: MouseEvent) {
-		if (!objectUnder(event) && performance.now() - brokeAt > 600) void toggleFull();
+	/** Runs the ship into any asteroids it touches. */
+	function hitRocks() {
+		const { length, maxSpeed } = statsOf(ownShip);
+		const { x, y, vx, vy } = me;
+		const body = { x, y, vx, vy, radius: length * HULL, mass: massOf(ownShip) };
+		const hits = scene.asteroids.hit(body);
+		if (!hits.length) return;
+		const slowed = Math.min(1, maxSpeed / Math.max(1, Math.hypot(body.vx, body.vy)));
+		Object.assign(me, {
+			x: body.x,
+			y: body.y,
+			vx: body.vx * slowed,
+			vy: body.vy * slowed
+		});
+		for (const { rock, speed, broke } of hits) {
+			if (broke) dustOff(rock, rock, 1);
+			else if (speed > ROCK_HITS.dustSpeed) {
+				const part = body.radius / (body.radius + rock.radius);
+				const at = { x: me.x + (rock.x - me.x) * part, y: me.y + (rock.y - me.y) * part };
+				dustOff(rock, at, Math.min(0.5, speed / 800));
+			}
+		}
+	}
+
+	function openSpaceMenu(event: MouseEvent) {
+		event.preventDefault();
+		if (jump) return;
+		const { offsetX: x, offsetY: y } = event;
+		const place = toSystem(x, y);
+		const onShip =
+			!port && Math.hypot(place.x - me.x, place.y - me.y) < statsOf(ownShip).length / 2;
+		const object = onShip ? null : objectUnder(event);
+		const rock = onShip || object ? null : scene.asteroids.rockAt(place.x, place.y);
+
+		const items: SpaceMenuItem[] = [];
+		if (object) {
+			if (!port) {
+				items.push({ label: 'Target', action: () => (target = object) });
+				items.push({ label: 'Fly there', action: () => flyTo(object) });
+				if (object.landable)
+					items.push({
+						label: object.kind === 'station' ? 'Dock' : 'Land',
+						action: () => flyTo(object, true)
+					});
+			}
+			if (dev)
+				items.push({
+					label: object.kind === 'station' ? 'Edit station' : 'Edit planet',
+					action: () => {
+						target = object;
+						panel = 'system';
+					}
+				});
+		} else if (!onShip && !port) {
+			items.push({ label: 'Fly here', action: () => flyTo(place) });
+			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
+		}
+		if (dev && onShip) items.push({ label: 'Tune ship', action: () => (panel = 'ship') });
+		if (dev && !onShip && !rock)
+			items.push({ label: 'Edit lighting', action: () => (panel = 'light') });
+		const title = onShip
+			? SHIPS[shipClass].name
+			: (object?.name ?? (rock ? 'Asteroid' : 'Open space'));
+		if (items.length) spaceMenu = { x, y, title, items };
+	}
+
+	function closeSpaceMenu() {
+		spaceMenu = null;
+		focusGame();
 	}
 
 	/** Lands on the target if it's in reach, otherwise targets the closest place to land. Takes off when landed. */
 	function land() {
 		if (jump) return;
+		autopilot = null;
 		if (port) {
 			const { vx, vy } = motionOf(port);
 			Object.assign(me, { vx, vy, landed: null });
@@ -394,6 +509,8 @@
 	function beginJump(course: StarSystem) {
 		jump = new Jump(system, course, me, isCalm());
 		drag = null;
+		autopilot = null;
+		spaceMenu = null;
 		notice.until = 0;
 	}
 
@@ -535,14 +652,31 @@
 			: []),
 		{ label: 'Options', key: 'O', action: () => showPanel('options') },
 		{ label: 'Help', key: 'H', action: () => showPanel('help') },
+		...(started
+			? []
+			: [
+					{ label: 'Change log', action: () => showPanel('changes') },
+					{
+						label: 'View',
+						choices: VIEW_SIZES.map(([size, label]) => ({
+							label,
+							on: size === viewSize,
+							pick: () => void setView(size)
+						})),
+						action: () => {
+							const at = VIEW_SIZES.findIndex(([size]) => size === viewSize);
+							void setView(VIEW_SIZES[(at + 1) % VIEW_SIZES.length][0]);
+						}
+					}
+				]),
 		...(dev && started
 			? [
 					{ label: 'Edit objects', action: () => showPanel('system') },
+					{ label: 'Edit lighting', action: () => showPanel('light') },
 					{ label: 'Tune ship', action: () => showPanel('ship') }
 				]
 			: []),
-		...(full ? [] : [{ label: small ? 'Fill the page' : 'Small view', action: onresize }]),
-		{ label: full ? 'Exit full screen' : 'Full screen', action: () => void toggleFull() },
+		...(started && full ? [{ label: 'Exit full screen', action: () => void toggleFull() }] : []),
 		...(started ? [{ label: 'Return to main menu', action: quit }] : [])
 	]);
 
@@ -625,6 +759,7 @@
 			return;
 		}
 		const { maxSpeed, acceleration, turnRate } = statsOf(ownShip);
+		if (keys.left || keys.right || keys.thrust || keys.reverse) autopilot = null;
 		if (keys.left) me.angle -= turnRate * dt;
 		if (keys.right) me.angle += turnRate * dt;
 		if (keys.reverse && !keys.left && !keys.right && Math.hypot(me.vx, me.vy) > 1) {
@@ -633,6 +768,18 @@
 			me.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
 		}
 		me.thrust = keys.thrust;
+		if (autopilot) {
+			const { object, land: landing } = autopilot;
+			const arrived = autopilot.steer(me, statsOf(ownShip), dt, (...path) =>
+				scene.asteroids.inTheWay(...path)
+			);
+			if (landing && object && approach(object, me) === 'ready') {
+				target = object;
+				land();
+				return;
+			}
+			if (arrived) autopilot = null;
+		}
 		if (me.thrust) {
 			me.vx += Math.sin(me.angle) * acceleration * dt;
 			me.vy -= Math.cos(me.angle) * acceleration * dt;
@@ -644,6 +791,7 @@
 		}
 		me.x += me.vx * dt;
 		me.y += me.vy * dt;
+		hitRocks();
 		const distance = Math.hypot(me.x, me.y);
 		if (distance > SYSTEM_RADIUS) {
 			const nx = me.x / distance;
@@ -687,6 +835,23 @@
 		ctx.lineTo(-10, 12);
 		ctx.closePath();
 		ctx.fill();
+		ctx.restore();
+	}
+
+	/** Where the autopilot is headed, if that's just a spot in space. */
+	function drawDestination(ctx: CanvasRenderingContext2D, cx: number, cy: number, now: number) {
+		if (!autopilot || autopilot.object) return;
+		const pulse = isCalm() ? 0 : (now / 1200) % 1;
+		const [x, y] = [cx + autopilot.to.x, cy + autopilot.to.y];
+		ctx.save();
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.arc(x, y, 4, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.globalAlpha = 1 - pulse;
+		ctx.beginPath();
+		ctx.arc(x, y, 8 + pulse * 10, 0, Math.PI * 2);
+		ctx.stroke();
 		ctx.restore();
 	}
 
@@ -795,6 +960,7 @@
 	/** Generates the first system, connects and starts drawing. Returns what undoes all of it. */
 	function load(): () => void {
 		const ctx = canvas.getContext('2d')!;
+		const overlayCtx = overlay.getContext('2d')!;
 		const palette = {
 			letters: color('--font-display', 'sans-serif'),
 			highlight: color('--orb-highlight', '#9cc8ff'),
@@ -887,7 +1053,7 @@
 				(jump && !inHyperspace) ||
 				me.shipClass !== sentClass ||
 				me.thrust !== sentThrust ||
-				(!port && (me.thrust || keys.left || keys.right || keys.reverse));
+				(!port && (me.thrust || autopilot || keys.left || keys.right || keys.reverse));
 			if (status === 'open' && now - lastSent > (moving ? SEND_MS : IDLE_SEND_MS)) {
 				socket.send({ type: 'ship', system: systemId, ...me });
 				sentSystem = systemId;
@@ -898,7 +1064,7 @@
 				sentClass = me.shipClass;
 			}
 
-			const dpr = ((window.devicePixelRatio || 1) * graphics.resolution) / 100;
+			const dpr = viewScale();
 			const w = canvas.clientWidth;
 			const h = canvas.clientHeight;
 			const [columns, rows] = [Math.round(w * dpr), Math.round(h * dpr)];
@@ -907,25 +1073,33 @@
 				canvas.height = rows;
 			}
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			const marks = graphics.pixelated ? overlayCtx : ctx;
+			if (graphics.pixelated) {
+				const sharp = window.devicePixelRatio || 1;
+				overlay.width = Math.round(w * sharp);
+				overlay.height = Math.round(h * sharp);
+				marks.scale(sharp, sharp);
+			}
 			const [viewX, viewY] = [me.x + shift.x, me.y + shift.y];
 			const rush = { x: jump?.rushing ? me.vx : 0, y: jump?.rushing ? me.vy : 0 };
 			const rocks = inHyperspace ? 0 : scene.draw(ctx, viewX, viewY, w, h, rush);
 
 			const cx = w / 2 - viewX;
 			const cy = h / 2 - viewY;
-			ctx.fillStyle = palette.highlight;
-			ctx.font = `16px ${palette.letters}`;
-			ctx.textAlign = 'center';
+			marks.fillStyle = palette.highlight;
+			marks.font = `16px ${palette.letters}`;
+			marks.textAlign = 'center';
 			for (const object of inHyperspace ? [] : system.objects)
-				ctx.fillText(object.name, cx + object.x, cy + object.y + object.radius * 1.1 + 18);
+				marks.fillText(object.name, cx + object.x, cy + object.y + object.radius * 1.1 + 18);
 
 			if (panel === 'system' && target?.orbit && !inHyperspace)
-				drawOrbit(ctx, target.orbit, cx, cy);
+				drawOrbit(marks, target.orbit, cx, cy);
+			marks.strokeStyle = palette.highlight;
+			drawDestination(marks, cx, cy, now);
 			if (target) {
-				ctx.strokeStyle = palette.highlight;
-				ctx.lineWidth = 2;
-				drawBrackets(ctx, cx + target.x, cy + target.y, target.radius * 1.1 + 8, 13);
-				ctx.lineWidth = 1;
+				marks.lineWidth = 2;
+				drawBrackets(marks, cx + target.x, cy + target.y, target.radius * 1.1 + 8, 13);
+				marks.lineWidth = 1;
 			}
 
 			const names = new Map(players.map((p) => [p.id, p.name]));
@@ -944,11 +1118,11 @@
 				const margin = length + 60;
 				if (x < -margin || x > w + margin || y < -margin || y > h + margin) continue;
 				drawWake(ctx, x, y, ship, maxSpeed, length * 0.5);
-				const light = starLightAt(system.objects, ship.x, ship.y);
+				const light = shipLightAt(system, ship.x, ship.y);
 				if (!ships.draw(ctx, id, ship, x, y, dpr, SHIP_ACCENTS.other, light))
 					drawFlatShip(ctx, x, y, ship, palette.muted);
-				ctx.fillStyle = palette.highlight;
-				ctx.fillText(names.get(id) ?? '', x, y - Math.max(38, length * 0.6));
+				marks.fillStyle = palette.highlight;
+				marks.fillText(names.get(id) ?? '', x, y - Math.max(38, length * 0.6));
 			}
 			if (jump) {
 				const { maxSpeed, length } = SHIPS[me.shipClass].stats;
@@ -961,17 +1135,17 @@
 				ctx.save();
 				ctx.translate(cx + me.x, cy + me.y);
 				ctx.scale(shipScale, shipScale);
-				const light = inHyperspace ? null : starLightAt(system.objects, me.x, me.y);
+				const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
 				if (!ships.draw(ctx, myId, mine, 0, 0, dpr, SHIP_ACCENTS.own, light))
 					drawFlatShip(ctx, 0, 0, me, palette.highlight);
 				ctx.restore();
 			}
 
-			if (!inHyperspace) drawRadar(ctx, shown, palette, w);
+			if (!inHyperspace) drawRadar(marks, shown, palette, w);
 
-			drawHints(ctx, palette, w, h);
+			drawHints(marks, palette, w, h);
 			if (graphics.metrics && !menuOpen)
-				stats.draw(ctx, w - 10, RADAR_SIZE + 20, palette.highlight);
+				stats.draw(marks, w - 10, RADAR_SIZE + 20, palette.highlight);
 			stats.end(() => `${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles`);
 
 			frame = requestAnimationFrame(loop);
@@ -1027,6 +1201,7 @@
 			aria-label="Orbital Velocity game view"
 			class={[
 				'absolute inset-0 block h-full w-full touch-manipulation outline-none',
+				options.current.pixelated && '[image-rendering:pixelated]',
 				panel === 'system' && 'cursor-grab active:cursor-grabbing'
 			]}
 			onclick={onClick}
@@ -1035,11 +1210,23 @@
 			onpointerup={endDrag}
 			onpointercancel={() => (drag = null)}
 			ondblclick={onDoubleClick}
+			oncontextmenu={openSpaceMenu}
 			onkeydown={(e) => onKey(e, true)}
 			onkeyup={(e) => onKey(e, false)}
 			onblur={() =>
 				Object.assign(keys, { left: false, right: false, thrust: false, reverse: false })}
 		></canvas>
+		<canvas
+			bind:this={overlay}
+			aria-hidden="true"
+			class={[
+				'pointer-events-none absolute inset-0 h-full w-full',
+				!options.current.pixelated && 'hidden'
+			]}
+		></canvas>
+		{#if spaceMenu}
+			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />
+		{/if}
 	</div>
 	<div
 		class={[
@@ -1050,6 +1237,10 @@
 	>
 		{#if panel === 'help'}
 			<GameHelp onclose={() => press(() => togglePanel('help'))} />
+		{:else if panel === 'changes'}
+			<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
+		{:else if panel === 'light'}
+			<LightEditor {system} onrelease={focusGame} />
 		{:else if panel === 'options'}
 			<OptionsPanel
 				{options}
@@ -1092,7 +1283,7 @@
 						title={shipyardOpen ? 'Shipyard' : name}
 						kicker={shipyardOpen ? name : `${system.name} system`}
 						wide={shipyardOpen}
-						aside={panel === 'system' || panel === 'ship'}
+						aside={panel === 'system' || panel === 'ship' || panel === 'light'}
 					>
 						{#if shipyardOpen}
 							<Shipyard

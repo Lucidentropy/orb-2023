@@ -1,4 +1,4 @@
-import { SUN_GLSL } from './view';
+import { SHADE_GLSL, SUN_GLSL } from './view';
 
 export const QUAD_VERTEX = `#version 300 es
 out vec2 vPoint;
@@ -16,6 +16,7 @@ uniform float uReach;
 uniform float uPixel;
 
 ${SUN_GLSL}
+${SHADE_GLSL}
 
 vec3 turn(vec3 p, float angle) {
 	float c = cos(angle);
@@ -122,18 +123,19 @@ void main() {
 	vec3 normal = normalize(texture(uNormalMap, spot).xyz * 2.0 - 1.0);
 	normal = uBasis * turn(normal, -uTurn);
 
-	float facing = dot(round, SUN);
-	float sun = max((dot(normal, SUN) + uSoftness) / (1.0 + uSoftness), 0.0);
+	float facing = dot(round, uSun);
+	float sun = max((dot(normal, uSun) + uSoftness) / (1.0 + uSoftness), 0.0);
 	sun *= smoothstep(-0.04 - uSoftness, 0.16, facing);
-	float shadow = 1.0 - uCloudShadow * cloudsAt(normalize(round + SUN * 0.03));
-	float sunHeight = dot(SUN, uRingAxis);
+	float shadow = 1.0 - uCloudShadow * cloudsAt(normalize(round + uSun * 0.03));
+	float sunHeight = dot(uSun, uRingAxis);
 	float toRing = abs(sunHeight) > 0.001 ? -dot(round, uRingAxis) / sunHeight : 0.0;
-	if (toRing > 0.0) shadow *= 1.0 - 0.85 * ringDensity(length(round + SUN * toRing), uPixel);
-	float glint = pow(max(dot(round, normalize(SUN + vec3(0, 0, 1))), 0.0), 110.0);
+	if (toRing > 0.0) shadow *= 1.0 - 0.85 * ringDensity(length(round + uSun * toRing), uPixel);
+	shadow *= outOfShade(round);
+	float glint = pow(max(dot(round, normalize(uSun + vec3(0, 0, 1))), 0.0), 110.0);
 	glint *= ground.a * uGlint * shadow;
 
-	vec3 light = vec3(2.1, 1.98, 1.82) * sun * shadow + vec3(0.006, 0.009, 0.016);
-	vec3 lit = ground.rgb * ground.rgb * light + vec3(0.3, 0.27, 0.21) * glint;
+	vec3 light = vec3(2.1, 1.98, 1.82) * uSunColor * sun * shadow + vec3(0.006, 0.009, 0.016);
+	vec3 lit = ground.rgb * ground.rgb * light + vec3(0.3, 0.27, 0.21) * uSunColor * glint;
 	lit += uGlow * (ground.a * 0.9 + pow(ground.a, 3.0) * vec3(1.2, 2.2, 2.0));
 	color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0) * inside;
 }`;
@@ -168,23 +170,28 @@ void main() {
 		vec3 top = vec3(p / CLOUD_HEIGHT, sqrt(1.0 - cr * cr));
 		float density = cloudsAt(top);
 		// Thicker cloud on the sunward side throws shade, which gives the tops some depth.
-		float ahead = cloudsAt(normalize(top + SUN * 0.035));
-		float facing = dot(top, SUN);
+		float ahead = cloudsAt(normalize(top + uSun * 0.035));
+		float facing = dot(top, uSun);
 		float sun = smoothstep(-0.08, 0.75, facing) * (1.0 - 0.5 * clamp(ahead - density * 0.55, 0.0, 1.0));
 		vec3 warm = mix(vec3(1.0, 0.72, 0.55), vec3(1.0), smoothstep(0.0, 0.35, facing));
-		vec3 lit = uCloudColor * (warm * pow(sun, 1.4) * 1.15 + vec3(0.003, 0.004, 0.007));
+		vec3 sunny = warm * uSunColor * pow(sun, 1.4) * 1.15 * outOfShade(top);
+		vec3 lit = uCloudColor * (sunny + vec3(0.003, 0.004, 0.007));
 		float alpha = density * 0.94 * (1.0 - smoothstep(1.0 - uPixel * 2.0, 1.0, cr));
-		color = vec4(pow(lit, vec3(1.0 / 2.2)), 1.0) * alpha;
+		color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0) * alpha;
 	}
 
 	float z = sqrt(max(1.0 - r * r, 0.0));
 	vec3 normal = r < 1.0 ? vec3(p, z) : vec3(p / r, 0.0);
-	float facing = dot(normal, SUN);
+	// Air is only there to see where it's lit.
+	float brightest = max(uSunColor.r, max(uSunColor.g, uSunColor.b));
+	float light = min(brightest, 1.0) * outOfShade(normal);
+	vec3 tint = uSunColor / max(brightest, 0.001);
+	float facing = dot(normal, uSun);
 	float above = max(r - 1.0, 0.0) / uThickness;
 	float depth = r < 1.0 ? 0.07 + 0.93 * pow(1.0 - z, 2.4) : pow(max(1.0 - above, 0.0), 2.6);
-	float day = smoothstep(-0.3, 0.55, facing);
+	float day = smoothstep(-0.3, 0.55, facing) * light;
 	float alpha = clamp(uHaze * depth * day, 0.0, 1.0);
-	vec3 air = mix(vec3(0.75, 0.3, 0.14), uAir, smoothstep(-0.25, 0.3, facing));
+	vec3 air = mix(vec3(0.75, 0.3, 0.14), uAir, smoothstep(-0.25, 0.3, facing)) * tint;
 	color = vec4(pow(air, vec3(1.0 / 2.2)), 1.0) * alpha + color * (1.0 - alpha);
 
 	float outer = 1.0 + uShellHeight;
@@ -195,7 +202,8 @@ void main() {
 		// Fades to nothing on its way out, over more of its height the softer it is.
 		float fade = max(uShellHeight * uShellSoft, uPixel * 1.5);
 		float cover = mix(uShellCover.x, uShellCover.y, rim) * (1.0 - smoothstep(outer - fade, outer, r));
-		float lightness = mix(uShellGlow, 1.0, smoothstep(-0.3, 0.6, dot(vec3(p / outer, front), SUN)));
+		float facing = dot(vec3(p / outer, front), uSun);
+		float lightness = mix(uShellGlow, 1.0, smoothstep(-0.3, 0.6, facing) * light);
 		cover *= lightness;
 		color = vec4(pow(uShellColor, vec3(1.0 / 2.2)), 1.0) * cover + color * (1.0 - cover);
 	}
@@ -221,13 +229,14 @@ void main() {
 	if (spot.z < 0.0) density *= smoothstep(1.0 - uPixel, 1.0 + uPixel, r);
 	if (density <= 0.0) discard;
 
-	float along = dot(spot, SUN);
-	float offLine = length(spot - SUN * along);
+	float along = dot(spot, uSun);
+	float offLine = length(spot - uSun * along);
 	float shade = along < 0.0 ? smoothstep(0.96, 1.03, offLine) : 1.0;
-	float litSide = dot(axis, SUN) * axis.z > 0.0 ? 1.0 : 0.4;
+	shade *= outOfShade(spot);
+	float litSide = dot(axis, uSun) * axis.z > 0.0 ? 1.0 : 0.4;
 	float at = (radius - uRing.x) / (uRing.y - uRing.x);
 	vec3 dust = mix(uRingSecondary, uRingPrimary, smoothstep(0.25, 0.75, ringNoise(at * 9.0 + 40.0)));
-	vec3 lit = dust * (1.5 * litSide * shade + 0.012);
+	vec3 lit = dust * (1.5 * litSide * shade * uSunColor + 0.012);
 	color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0) * density;
 }`;
 

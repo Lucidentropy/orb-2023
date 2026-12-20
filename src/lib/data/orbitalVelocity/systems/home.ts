@@ -1,5 +1,6 @@
 import { dev } from '$app/environment';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
 import home from './home.json';
@@ -16,6 +17,7 @@ export const HOME_SYSTEM: StarSystem = {
 			...(home['orb-station'] as StationPlace)
 		})
 	],
+	light: savedLight(home),
 	sky: {
 		seed: 7,
 		nebula: {

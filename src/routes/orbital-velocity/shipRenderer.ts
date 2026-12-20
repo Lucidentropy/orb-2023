@@ -17,7 +17,7 @@ import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
 import { buildShipMesh, deleteModel, uploadModel, type ModelMesh } from './modelMesh';
 import { shortestTurn } from './shipPlayback';
-import type { StarLight } from './starLight';
+import { colorLeft, PLAIN_SUNLIGHT, type ShipLight } from './lighting';
 import { SUN_GLSL, supersample, VIEW_TILT } from './view';
 import { finishGpu, watchGpu } from './gpuMeter';
 
@@ -111,10 +111,10 @@ void main() {
 		matte = max(matte, burnt);
 		base = mix(base, vec3(0.012, 0.011, 0.01), burnt * 0.88);
 	}
-	float sun = max(dot(normal, SUN), 0.0) * (1.0 - inside);
-	float shine = pow(max(dot(normal, normalize(SUN + vec3(0, 0, 1))), 0.0), 24.0);
-	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * sun + vec3(0.2, 0.24, 0.33) * (0.6 + 0.4 * normal.z));
-	lit += shine * mix(0.08, 0.9, vLook.z) * uShine * (1.0 - matte);
+	float sun = max(dot(normal, uSun), 0.0) * (1.0 - inside);
+	float shine = pow(max(dot(normal, normalize(uSun + vec3(0, 0, 1))), 0.0), 24.0);
+	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * uSunColor * sun + vec3(0.2, 0.24, 0.33) * (0.6 + 0.4 * normal.z));
+	lit += uSunColor * shine * mix(0.08, 0.9, vLook.z) * uShine * (1.0 - matte);
 	// A star is so big and close that its light wraps some way around the ship.
 	float starlit = max((dot(normal, uStarFrom) + 0.25) / 1.25, 0.0) * (1.0 - inside);
 	float starShine = pow(max(dot(normal, normalize(uStarFrom + vec3(0, 0, 1))), 0.0), 16.0);
@@ -231,6 +231,8 @@ export class ShipRenderer {
 			'uWear',
 			'uDamage',
 			'uScar',
+			'uSun',
+			'uSunColor',
 			'uStarFrom',
 			'uStarLight'
 		])
@@ -363,7 +365,7 @@ export class ShipRenderer {
 		y: number,
 		dpr: number,
 		accent: LinearColor,
-		light: StarLight | null = null
+		light: ShipLight = { sun: PLAIN_SUNLIGHT, star: null }
 	): boolean {
 		const { gl, canvas } = this;
 		if (this.state === 'failed' || gl?.isContextLost()) return false;
@@ -397,8 +399,10 @@ export class ShipRenderer {
 		gl.uniform1f(this.uniforms['hull.uWear'], look.wear);
 		gl.uniform1f(this.uniforms['hull.uDamage'], look.damage);
 		gl.uniform3fv(this.uniforms['hull.uScar'], scarOffset(look.seed));
-		gl.uniform3fv(this.uniforms['hull.uStarFrom'], light?.from ?? [0, 0, 1]);
-		gl.uniform3fv(this.uniforms['hull.uStarLight'], light?.color ?? [0, 0, 0]);
+		gl.uniform3fv(this.uniforms['hull.uSun'], light.sun.from);
+		gl.uniform3fv(this.uniforms['hull.uSunColor'], colorLeft(light.sun));
+		gl.uniform3fv(this.uniforms['hull.uStarFrom'], light.star?.from ?? [0, 0, 1]);
+		gl.uniform3fv(this.uniforms['hull.uStarLight'], light.star?.color ?? [0, 0, 0]);
 		gl.bindVertexArray(mesh.vertices);
 		gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
 

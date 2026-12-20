@@ -1,4 +1,5 @@
 import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
 import { HOME_SYSTEM } from './home';
@@ -63,6 +64,7 @@ export const testbedSystem = (): StarSystem => ({
 			...(testbed['test-hulk'] as StationPlace)
 		})
 	],
+	light: savedLight(testbed),
 	sky: HOME_SYSTEM.sky,
 	asteroids: {
 		seed: 4200,

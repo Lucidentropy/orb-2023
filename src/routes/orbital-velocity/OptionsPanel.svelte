@@ -58,7 +58,7 @@
 {/snippet}
 
 {#snippet flag(
-	key: 'twinkle' | 'asteroids' | 'metrics' | 'autoLoad' | 'reducedMotion',
+	key: 'pixelated' | 'twinkle' | 'asteroids' | 'metrics' | 'autoLoad' | 'reducedMotion',
 	label: string
 )}
 	<label class="check">
@@ -83,8 +83,11 @@
 			>
 		{/each}
 	</div>
-	{@render level('resolution')}
-	{@render choice('smoothing', 'Edge smoothing', SMOOTHING)}
+	{@render flag('pixelated', 'Half resolution with big pixels, which runs faster')}
+	{#if !current.pixelated}
+		{@render level('resolution')}
+		{@render choice('smoothing', 'Edge smoothing', SMOOTHING)}
+	{/if}
 	{@render choice('frameLimit', 'Frame rate limit', FRAME_LIMITS)}
 	{@render level('stars')}
 	{@render level('nebula')}

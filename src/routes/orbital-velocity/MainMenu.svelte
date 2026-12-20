@@ -11,6 +11,9 @@
 		/** The key that does the same in the game. */
 		key?: string;
 		disabled?: boolean;
+		/** Settings to pick from, shown next to the label. */
+		choices?: { label: string; on: boolean; pick: () => void }[];
+		/** With choices, only the label does this, and Left and Right go through the choices. */
 		action: () => void;
 	}
 
@@ -51,16 +54,26 @@
 	});
 
 	function focusItem(index: number) {
-		list.querySelectorAll('button')[index]?.focus({ preventScroll: true });
+		list.querySelectorAll<HTMLElement>('.entry')[index]?.focus({ preventScroll: true });
+	}
+
+	function pickBy(steps: number) {
+		const choices = items[active]?.choices;
+		choices?.[choices.findIndex(({ on }) => on) + steps]?.pick();
 	}
 
 	/** Works wherever the focus is, apart from what uses the arrows itself. */
 	function onkeydown(event: KeyboardEvent) {
 		const steps = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-		if (!steps || behind || event.defaultPrevented) return;
+		const across = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+		if (!(steps || across) || behind || event.defaultPrevented) return;
 		const { target } = event;
 		if (target instanceof Element && !section.contains(target))
 			if (target.closest('input, textarea, select, dialog, [role="dialog"]')) return;
+		if (!steps) {
+			if (across && items[active]?.choices) event.preventDefault();
+			return pickBy(across ?? 0);
+		}
 		event.preventDefault();
 		let next = active;
 		do next = (next + steps + items.length) % items.length;
@@ -152,13 +165,14 @@
 				</div>
 			</div>
 			<ul bind:this={list} class="m-0 list-none p-0">
-				{#each items as { label, key, disabled, action }, i (label)}
-					<li class="item absolute m-0 p-0" style:--y={heightOf(i)}>
+				{#each items as { label, key, disabled, choices, action }, i (label)}
+					<li class="item absolute m-0 flex items-center p-0" style:--y={heightOf(i)}>
 						<button
 							class="entry font-display uppercase"
 							class:active={i === active}
 							{disabled}
 							aria-keyshortcuts={key}
+							aria-label={choices ? `${label}: ${choices.find(({ on }) => on)?.label}` : undefined}
 							onclick={action}
 							onfocus={() => (active = i)}
 							onpointerenter={(e) => e.currentTarget.focus({ preventScroll: true })}
@@ -170,6 +184,19 @@
 								>
 							{/if}
 						</button>
+						{#if choices}
+							<div class="flex" role="group" aria-label={label} onpointerenter={() => focusItem(i)}>
+								{#each choices as { label, on, pick } (label)}
+									<button
+										class="choice game-text"
+										class:on
+										aria-pressed={on}
+										tabindex="-1"
+										onclick={pick}>{label}</button
+									>
+								{/each}
+							</div>
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -257,8 +284,15 @@
 	.planet {
 		--size: calc(var(--planet) * var(--room));
 		max-width: none;
+		touch-action: manipulation;
+		user-select: none;
 		/* Where only its right side shows, the light comes from there. */
 		transform: scaleX(-1);
+	}
+
+	.path,
+	.center > .marker {
+		pointer-events: none;
 	}
 
 	.path {
@@ -324,6 +358,30 @@
 		translate: 0.5rem 0;
 	}
 
+	.entry:has(+ div) {
+		padding-right: 0.5rem;
+	}
+
+	.choice {
+		padding: 0.25rem 0.375rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		border-radius: 0;
+		background: none;
+		color: var(--orb-muted);
+		font-size: 1rem;
+		outline: none;
+	}
+
+	.choice:is(:hover, :focus-visible) {
+		color: white;
+	}
+
+	.choice.on {
+		border-bottom-color: var(--orb-highlight);
+		color: white;
+	}
+
 	.calm .outer {
 		animation: none;
 	}
@@ -370,8 +428,9 @@
 		}
 
 		.layout > header {
-			flex: 0 1 32rem;
+			flex: 0 1 33rem;
 			padding-right: 0;
+			padding-left: 2.5rem;
 		}
 
 		.orbit {

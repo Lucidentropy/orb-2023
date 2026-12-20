@@ -137,7 +137,11 @@
 			{onrelease}
 		/>
 	{:else}
-		<p class="m-0 text-orb-muted">Saved with the ship, but nothing in the game uses these yet.</p>
+		<p class="m-0 text-orb-muted">
+			{tab === 'specs'
+				? 'Only mass does anything so far: heavier ships push asteroids around and break them more easily.'
+				: 'Saved with the ship, but nothing in the game uses these yet.'}
+		</p>
 		{#if tab === 'specs'}
 			{@render sliders('specs', SPEC_NUMBERS)}
 		{:else}
