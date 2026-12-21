@@ -125,6 +125,13 @@
 		"lean": 0.06,
 		"length": 460
 	},
+	"longhaul": {
+		"maxSpeed": 170,
+		"acceleration": 40,
+		"turnRate": 0.24,
+		"lean": 0.05,
+		"length": 640
+	},
 	"battlecruiser": {
 		"maxSpeed": 340,
 		"acceleration": 120,

@@ -107,6 +107,12 @@
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true
 	},
+	"longhaul": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
 	"battlecruiser": {
 		"canHaveHangarBay": true,
 		"fitsInHangarBay": false,

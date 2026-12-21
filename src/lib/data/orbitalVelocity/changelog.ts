@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.22',
+		date: '2026-12-20',
+		changes: [
+			'New ship: the Longhaul, a long armed freighter with a curved bow, a gun deck down each side with room for 20 turrets, and rows of cargo pods slung underneath.'
+		]
+	},
+	{
 		version: 'v0.004.21',
 		date: '2026-12-20',
 		changes: [

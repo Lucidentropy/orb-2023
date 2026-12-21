@@ -11,6 +11,7 @@ import type {
 import { EVENSONG } from './evensong';
 import { FAIRWIND } from './fairwind';
 import { JAWBONE } from './jawbone';
+import { LONGHAUL } from './longhaul';
 import { BULK_HAULER, PATHFINDER } from './ringShips';
 import shipExhaust from './shipExhaust.json';
 import shipFlags from './shipFlags.json';
@@ -112,6 +113,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	pathfinder: shipClass(PATHFINDER),
 	destroyer: shipClass(DESTROYER),
 	'bulk-hauler': shipClass(BULK_HAULER),
+	longhaul: shipClass(LONGHAUL),
 	battlecruiser: shipClass(BATTLECRUISER),
 	cruiser: shipClass(CRUISER),
 	dreadnought: shipClass(DREADNOUGHT),

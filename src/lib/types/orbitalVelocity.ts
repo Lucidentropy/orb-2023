@@ -18,6 +18,7 @@ export type ShipClassId =
 	| 'destroyer'
 	| 'pathfinder'
 	| 'bulk-hauler'
+	| 'longhaul'
 	| 'battlecruiser'
 	| 'cruiser'
 	| 'dreadnought'

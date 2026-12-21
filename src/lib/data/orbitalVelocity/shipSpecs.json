@@ -233,6 +233,19 @@
 		"turrets": 5,
 		"price": 2600000
 	},
+	"longhaul": {
+		"health": 1600,
+		"healthRepair": 1,
+		"shield": 1100,
+		"shieldRecharge": 10,
+		"cargo": 1400,
+		"fuel": 6,
+		"mass": 2600,
+		"upgradeSpace": 160,
+		"guns": 2,
+		"turrets": 20,
+		"price": 5200000
+	},
 	"battlecruiser": {
 		"health": 1500,
 		"healthRepair": 2,

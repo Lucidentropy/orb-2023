@@ -323,6 +323,24 @@
 		"sparkBrightness": 0.55,
 		"sparkColor": [0.3, 1, 0.45]
 	},
+	"longhaul": {
+		"color": [0.12, 0.42, 1],
+		"length": 0.6,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.12,
+		"glow": 1,
+		"sparks": 6,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [0.12, 0.42, 1]
+	},
 	"battlecruiser": {
 		"color": [1, 0.22, 0.1],
 		"length": 0.8,

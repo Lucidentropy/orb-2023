@@ -30,7 +30,7 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	'traders-heavy': {
 		name: 'Heavy traders',
 		description: 'Big freighters and tankers, usually with an escort.',
-		ships: { 'heavy-freighter': 3, tanker: 2, 'bulk-hauler': 1 },
+		ships: { 'heavy-freighter': 3, tanker: 2, 'bulk-hauler': 1, longhaul: 1 },
 		fleets: ['heavy-freighter', 'tanker', 'bulk-hauler']
 	},
 	passengers: {
