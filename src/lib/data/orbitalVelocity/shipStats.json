@@ -179,7 +179,7 @@
 		"acceleration": 300,
 		"turnRate": 2.9,
 		"lean": 0.4189,
-		"length": 110
+		"length": 140
 	},
 	"bulwark": {
 		"maxSpeed": 340,

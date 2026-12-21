@@ -18,7 +18,6 @@ import {
 	ribs,
 	ROUND,
 	sideLights,
-	slab,
 	vents,
 	windows,
 	type ShipDesign
@@ -280,94 +279,6 @@ export const WREN: ShipDesign = {
 				hardpoints: {
 					guns: pair(0.05, 0.6, -0.02),
 					turrets: [[0, -0.2, 0.16]]
-				}
-			};
-		}
-	}
-};
-
-export const PARCEL: ShipDesign = {
-	id: 'parcel',
-	name: 'Parcel Comet',
-	maker: 'vey',
-	tier: 3,
-	hidden: true,
-	description:
-		'A delivery ship from a small and badly run courier firm. It gets there, more or less, with more or less of the parcel.',
-	model: {
-		colors: {
-			hull: [0.07, 0.3, 0.1],
-			plating: [0.04, 0.16, 0.06],
-			trim: [0.5, 0.06, 0.04],
-			glass: [0.25, 0.4, 0.45]
-		},
-		details: {},
-		build: () => {
-			const main = drive(0, [[0, -0.8, 0, 0.075]]);
-			return {
-				parts: [
-					// A long round body that narrows to its one engine.
-					lathe(
-						'hull',
-						[0, 0],
-						[
-							[-0.82, 0.09],
-							[-0.66, 0.16],
-							[-0.36, 0.21],
-							[0, 0.225],
-							[0.3, 0.215],
-							[0.52, 0.18],
-							[0.66, 0.14],
-							[0.74, 0.11]
-						]
-					),
-					// The big round window at the front.
-					lathe(
-						'glass',
-						[0, 0],
-						[
-							[0.72, 0.115],
-							[0.8, 0.105],
-							[0.87, 0.08],
-							[0.92, 0.045],
-							[0.94, 0]
-						],
-						GLASS
-					),
-					{ color: 'trim', ring: 0.118, at: [0, 0.725, 0], tube: [0.008, 0.02] },
-					{ color: 'trim', ring: 0.2, at: [0, -0.62, 0], tube: [0.008, 0.03] },
-
-					// The fin on top, and two small ones at the sides.
-					slab(
-						'hull',
-						[
-							[-0.8, 0.12],
-							[-0.4, 0.19],
-							[-0.62, 0.44],
-							[-0.8, 0.44]
-						],
-						0,
-						0.03
-					),
-					plate(
-						'hull',
-						[
-							[0.18, -0.38],
-							[0.34, -0.62],
-							[0.34, -0.76],
-							[0.18, -0.7]
-						],
-						[-0.02, 0.005],
-						MIRROR
-					),
-					...windows(5, 0.2, [-0.25, 0.25], 0.06, 0.012),
-					...main.nozzles,
-					...sideLights(0.34, -0.7, 0, 0.5)
-				],
-				engines: main.engines,
-				hardpoints: {
-					guns: pair(0.1, 0.5, -0.05),
-					turrets: [[0, 0, 0.2]]
 				}
 			};
 		}

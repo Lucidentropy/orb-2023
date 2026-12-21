@@ -32,6 +32,16 @@ function outlineOf({ parts }: ShipShape): Outline {
 				const r = Math.max(r0, r1);
 				pieces.push({ y: [y0, y1], x: Math.abs(x) + r, z: z + r * (part.squash ?? 1) });
 			}
+		} else if ('skin' in part) {
+			for (let i = 1; i < part.skin.length; i++) {
+				const points = [...part.skin[i - 1], ...part.skin[i]];
+				const ys = points.map(([, y]) => y);
+				pieces.push({
+					y: [Math.min(...ys), Math.max(...ys)],
+					x: Math.max(...points.map(([x]) => Math.abs(x))),
+					z: Math.max(...points.map(([, , z]) => z))
+				});
+			}
 		} else if ('plan' in part) {
 			// One piece for each edge of the outline, so a tapered hull narrows where it should.
 			const plan = part.mirror

@@ -241,6 +241,15 @@ export interface SailPart extends PartBase {
 	panels: number;
 }
 
+/** A smooth surface through a grid of points, for bodies and fins that curve both ways. */
+export interface SkinPart extends PartBase {
+	/**
+	 * Rows of points, all with as many. Seen from outside with the next row up, each row runs from
+	 * left to right. Rows that end where they start are shaded as a loop.
+	 */
+	skin: [number, number, number][][];
+}
+
 /** One piece of a ship. Coordinates are x right, y toward the nose, z up. */
 export type ModelPart =
 	| BlockPart
@@ -249,6 +258,7 @@ export type ModelPart =
 	| RingPart
 	| LathePart
 	| SolidPart
+	| SkinPart
 	| SailPart;
 
 /** A glowing disc inside a nozzle. */

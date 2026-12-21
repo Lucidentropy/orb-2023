@@ -6,6 +6,7 @@ import type {
 	LathePart,
 	RingPart,
 	SailPart,
+	SkinPart,
 	SolidPart,
 	ShipColors,
 	ShipShape,
@@ -225,6 +226,54 @@ function addSail(out: number[], { cloth, panels }: SailPart, side: number, look:
 				out.push(...vertex(row + r, step + s));
 }
 
+/** A smooth surface through a grid of points, with fewer of them when it's far away. */
+function addSkin(
+	out: number[],
+	{ skin }: SkinPart,
+	side: number,
+	look: number[],
+	detail: Detail
+): void {
+	const keep = <T>(all: T[]) =>
+		detail.round === 1 ? all : all.filter((_, i) => i % 2 === 0 || i === all.length - 1);
+	const grid = keep(skin).map(keep);
+	const [rows, columns] = [grid.length - 1, grid[0].length - 1];
+	const loop = grid.every((row) => Math.hypot(...subtract(row[0], row[columns])) < 1e-6);
+	const normalAt = (row: number, step: number): number[] => {
+		const [before, after] = loop
+			? [(step || columns) - 1, (step % columns) + 1]
+			: [Math.max(0, step - 1), Math.min(columns, step + 1)];
+		// A row that's a single point has no direction of its own, so it takes its neighbor's.
+		let along = subtract(grid[row][after], grid[row][before]);
+		if (Math.hypot(...along) < 1e-6) {
+			const near = grid[row ? row - 1 : 1];
+			along = subtract(near[after], near[before]);
+		}
+		const outward = subtract(grid[Math.min(rows, row + 1)][step], grid[Math.max(0, row - 1)][step]);
+		const normal = [
+			(along[1] * outward[2] - along[2] * outward[1]) * side,
+			along[2] * outward[0] - along[0] * outward[2],
+			along[0] * outward[1] - along[1] * outward[0]
+		];
+		const length = Math.hypot(...normal) || 1;
+		return normal.map((value) => value / length);
+	};
+	const vertices = grid.map((points, row) =>
+		points.map(([x, y, z], step) => [x * side, y, z, ...normalAt(row, step), ...look, 0, 0, 0, 0])
+	);
+	for (let row = 0; row < rows; row++)
+		for (let step = 0; step < columns; step++) {
+			const corners = [
+				vertices[row][step],
+				vertices[row][step + 1],
+				vertices[row + 1][step + 1],
+				vertices[row + 1][step]
+			];
+			for (const corner of side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2])
+				out.push(...corners[corner]);
+		}
+}
+
 /** The outline of a round tube, across its thickness and along y. */
 function addRing(
 	out: number[],
@@ -305,6 +354,7 @@ function addPart(
 	else if ('side' in part) addSlab(out, part, side, look);
 	else if ('ring' in part) addRing(out, part, side, look, detail);
 	else if ('low' in part) addSolid(out, part, side, look);
+	else if ('skin' in part) addSkin(out, part, side, look, detail);
 	else if ('cloth' in part) addSail(out, part, side, look);
 	else if ('profile' in part) addLathe(out, part, side, look, detail);
 	else addBlock(out, part, side, look, detail);
@@ -413,6 +463,8 @@ function breadth(part: ModelPart): number {
 	else if ('side' in part) sides = [0, 1].map((i) => span(part.side.map((corner) => corner[i])));
 	else if ('low' in part)
 		sides = [0, 1, 2].map((i) => span([...part.low, ...part.high].map((corner) => corner[i])));
+	else if ('skin' in part)
+		sides = [0, 1, 2].map((i) => span(part.skin.flat().map((corner) => corner[i])));
 	else if ('cloth' in part)
 		sides = [0, 1, 2].map((i) => span(part.cloth.flat().map((corner) => corner[i])));
 	else if ('ring' in part) sides = [part.ring * 2, Math.max(...part.tube)];

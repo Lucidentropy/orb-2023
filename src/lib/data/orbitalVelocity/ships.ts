@@ -12,6 +12,7 @@ import { EVENSONG } from './evensong';
 import { FAIRWIND } from './fairwind';
 import { JAWBONE } from './jawbone';
 import { LONGHAUL } from './longhaul';
+import { PARCEL } from './parcel';
 import { BULK_HAULER, PATHFINDER } from './ringShips';
 import shipExhaust from './shipExhaust.json';
 import shipFlags from './shipFlags.json';
@@ -30,7 +31,7 @@ import {
 	TANKER
 } from './traderShips';
 import { BATTLECRUISER, CORVETTE, CRUISER, DESTROYER, DREADNOUGHT, SPEARHEAD } from './warships';
-import { BRICK, BULWARK, CAMPER, DEFENSE_PLATFORM, PARCEL, THRESHOLD, WREN } from './hiddenShips';
+import { BRICK, BULWARK, CAMPER, DEFENSE_PLATFORM, THRESHOLD, WREN } from './hiddenShips';
 
 /** A ship's entry in `shipLooks.json`, which leaves out whatever is the same as it starts with. */
 export type SavedShipLook = Partial<Omit<ShipLook, 'colors' | 'details'>> & {

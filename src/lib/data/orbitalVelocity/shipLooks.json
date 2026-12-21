@@ -36,7 +36,11 @@
 	},
 	"threshold": {},
 	"wren": {},
-	"parcel": {},
+	"parcel": {
+		"finish": 2,
+		"texture": 0,
+		"panelLines": 0
+	},
 	"bulwark": {},
 	"camper": {},
 	"jawbone": {},
