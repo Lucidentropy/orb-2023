@@ -18,9 +18,12 @@ export function distanceTo(object: SystemObject, ship: ShipState): number {
 	return Math.max(0, Math.hypot(object.x - ship.x, object.y - ship.y) - object.radius);
 }
 
-/** Whether a ship is close enough to land, and slow enough next to an object that may be moving too. */
-export function approach(object: SystemObject, ship: ShipState): Approach {
-	if (distanceTo(object, ship) > LANDING_REACH) return 'far';
+/**
+ * Whether a ship is close enough to land, and slow enough next to an object that may be moving too.
+ * `extra` is added to the reach, for big ships that send a shuttle down from farther out.
+ */
+export function approach(object: SystemObject, ship: ShipState, extra = 0): Approach {
+	if (distanceTo(object, ship) > LANDING_REACH + extra) return 'far';
 	const { vx, vy } = motionOf(object);
 	return Math.hypot(ship.vx - vx, ship.vy - vy) > LANDING_SPEED ? 'fast' : 'ready';
 }

@@ -28,8 +28,8 @@ export function objectAt(objects: SystemObject[], x: number, y: number): SystemO
 	);
 }
 
-export function targetHint(object: SystemObject, ship: ShipState): string {
-	const state = object.landable || object.gateway ? approach(object, ship) : 'far';
+export function targetHint(object: SystemObject, ship: ShipState, extra = 0): string {
+	const state = object.landable || object.gateway ? approach(object, ship, extra) : 'far';
 	const land = object.gateway ? 'enter' : object.kind === 'station' ? 'dock at' : 'land on';
 	if (state === 'ready') return `Ready to ${land} ${object.name} (L)`;
 	if (state === 'fast') return `Slow down to ${land} ${object.name}`;

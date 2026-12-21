@@ -52,7 +52,7 @@
 	let changed = $state(0);
 	const sections = $derived.by(() => {
 		void changed;
-		return codexSections();
+		return codexSections(admin);
 	});
 	let shown = $state(untrack(() => start?.tab) ?? 'ships');
 	let search = $state('');

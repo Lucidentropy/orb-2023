@@ -1,4 +1,5 @@
 import { afterPaint } from '$lib/client/afterPaint';
+import { fitted } from '$lib/data/orbitalVelocity/fittings';
 import { exhaustSparks, exhaustTrail, RETRO_TRAIL } from '$lib/data/orbitalVelocity/effects';
 import type {
 	Hardpoint,
@@ -13,7 +14,8 @@ import type {
 	ShipLook,
 	ShipShape,
 	ShipState,
-	TrailStyle
+	TrailStyle,
+	OutfitId
 } from '$lib/types/orbitalVelocity';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import { compileProgram } from './compileProgram';
@@ -246,6 +248,8 @@ interface ExhaustStyles {
 /** A shape and mesh, and the look they were made for. */
 interface BuiltShip {
 	look: ShipLook;
+	/** The outfits shown on it, joined. */
+	fit: string;
 	shape: ShipShape;
 	/** One for each of `DETAIL_LEVELS`, made when it's first needed. */
 	meshes: (ModelMesh | undefined)[];
@@ -433,9 +437,12 @@ export interface ShownWeapon extends Hardpoint {
 	weapon?: Pick<Weapon, 'look'>;
 }
 
-/** About half the length of a weapon in pixels. They grow with the ship, but less than it does. */
+/** About half the length of a weapon in pixels. They grow with the ship, but less than it does, so capital ships look as big as they are. */
 export const weaponSize = (length: number) =>
-	3 + Math.min(length, 300) * 0.028 + Math.max(0, length - 300) * 0.011;
+	3 +
+	Math.min(length, 300) * 0.028 +
+	Math.max(0, Math.min(length, 700) - 300) * 0.011 +
+	Math.max(0, length - 700) * 0.003;
 
 /** How far a model turns to point along a heading on screen, as the lean of the view squashes it top to bottom. */
 const modelHeading = (heading: number) =>
@@ -495,6 +502,7 @@ export class ShipRenderer {
 	/** By ship ID for those with a look of their own, and by class for the rest. */
 	private built = new Map<string, BuiltShip>();
 	private looks = new Map<string, ShipLook>();
+	private fits = new Map<string, OutfitId[]>();
 	private empty!: WebGLVertexArrayObject;
 	private shields!: Shields;
 	private weapons!: Record<WeaponLook, { base: ModelMesh; barrels: ModelMesh }>;
@@ -561,8 +569,8 @@ export class ShipRenderer {
 
 		this.empty = gl.createVertexArray();
 		this.shields = new Shields(gl);
-		for (const { id, look, model } of Object.values(this.ships)) {
-			this.build(id, look, model);
+		for (const ship of Object.values(this.ships)) {
+			this.build(ship.id, ship.look, ship, []);
 			await nextFrame();
 			if (this.disposed) return;
 		}
@@ -591,22 +599,36 @@ export class ShipRenderer {
 		return this.looks.get(id) ?? this.ships[shipClass].look;
 	}
 
-	private builtFor(id: string, { id: shipClass, look, model }: ShipClass): BuiltShip {
+	/** Shows a ship's outfits on its hull, for ships whose fit is known. */
+	fit(id: string, outfits: OutfitId[]): void {
+		this.fits.set(id, outfits);
+	}
+
+	private builtFor(id: string, ship: ShipClass): BuiltShip {
 		const own = this.looks.get(id);
-		return own ? this.build(id, own, model) : this.build(shipClass, look, model);
+		const outfits = this.fits.get(id) ?? [];
+		const key = own || outfits.length ? id : ship.id;
+		return this.build(key, own ?? ship.look, ship, outfits);
 	}
 
 	/** The shape and mesh for a look, made again when it's replaced. */
-	private build(key: string, look: ShipLook, model: ShipClass['model']): BuiltShip {
+	private build(
+		key: string,
+		look: ShipLook,
+		{ model, stats }: ShipClass,
+		outfits: OutfitId[]
+	): BuiltShip {
+		const fit = outfits.join();
 		const old = this.built.get(key);
-		if (old?.look === look) return old;
+		if (old?.look === look && old.fit === fit) return old;
 		const { gl } = this;
 		if (old) this.discard(old);
-		const same = old && JSON.stringify(old.look.details) === JSON.stringify(look.details);
-		const shape = same ? old.shape : model.build(look.details);
+		const same =
+			old && old.fit === fit && JSON.stringify(old.look.details) === JSON.stringify(look.details);
+		const shape = same ? old.shape : fitted(model.build(look.details), outfits, stats);
 		const vertices = buildShipMesh(shape, look.colors);
 		const reach = reachOf(vertices, shape);
-		const built = { look, shape, reach, meshes: [uploadModel(gl, vertices)], shell: null };
+		const built = { look, fit, shape, reach, meshes: [uploadModel(gl, vertices)], shell: null };
 		this.built.set(key, built);
 		return built;
 	}
@@ -733,10 +755,13 @@ export class ShipRenderer {
 			});
 		});
 
-		// Those that face the way the ship is going are the ones that slow it down.
+		// Those that face the way the ship is going are the ones that slow it down. Those pointing to the
+		// side also fire to turn the ship: at the nose on one side and at the stern on the other.
 		const going = Math.atan2(ship.vx, -ship.vy) - ship.angle;
 		shape.retros?.forEach(({ at, radius, heading }, i) => {
-			const push = ship.retro ? Math.max(0, Math.cos(going - heading) - 0.15) : 0;
+			const slowing = ship.retro ? Math.max(0, Math.cos(going - heading) - 0.15) : 0;
+			const turning = Math.max(0, -Math.sin(heading) * Math.sign(at[1]) * motion.lean);
+			const push = Math.max(slowing, Math.min(1, turning * 1.5));
 			const trail = motion.retros[i];
 			const [x, y] = this.place(at);
 			const drift = (radius * scale * 16) / RETRO_TRAIL.life;
@@ -760,12 +785,14 @@ export class ShipRenderer {
 
 	/** Whether a place, from the middle of a ship in pixels, is about where its shield would be. */
 	covers(ship: ShipState, dx: number, dy: number): boolean {
-		const { stats, model, look } = this.ships[ship.shipClass];
+		const { stats, look } = this.ships[ship.shipClass];
 		const half = stats.length / 2;
 		const [c, s] = [Math.cos(ship.angle), Math.sin(ship.angle)];
 		const [x, y] = [(dx * c + dy * s) / half, (dx * s - dy * c) / half];
 		if (Math.abs(y) > 1.05) return false;
-		const { shell } = this.withShell(this.build(ship.shipClass, look, model));
+		const { shell } = this.withShell(
+			this.build(ship.shipClass, look, this.ships[ship.shipClass], [])
+		);
 		const [tail, nose] = shell.ends;
 		const at = Math.round(((y - tail) / (nose - tail)) * (shell.widths.length - 1));
 		return Math.abs(x) <= (shell.widths[at] ?? 0);

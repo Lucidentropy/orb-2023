@@ -320,19 +320,12 @@ export class Shots {
 			const strength = left / FLASH_SECONDS;
 			const tint = shownAs(weapon.color);
 			const bright = weapon.flash ?? 1;
-			const reach = size * (0.9 + 0.7 * strength) * Math.sqrt(bright);
-			lights.glow(x, y, reach, tint, strength);
-			lights.glow(x, y, reach * 0.5, WHITE, strength);
-			// A wide, faint wash, as if the flash lit up what is around it.
-			lights.glow(x, y, size * 9 * bright, tint, strength * 0.22 * Math.min(bright, 2));
-			// Some weapons put on more of a show: a ring of rays around the barrel.
-			if (bright > 1.5)
-				for (let ray = 0; ray < 8; ray++) {
-					const heading = turn * 3 + (ray / 8) * Math.PI * 2;
-					const far = size * (2 + 2.5 * bright * (ray % 2 ? 0.5 : 1)) * strength;
-					const [x1, y1] = [x + Math.sin(heading) * far, y - Math.cos(heading) * far];
-					lights.add('haze', x, y, x1, y1, size * 0.35, ray % 2 ? WHITE : tint, strength * 0.8);
-				}
+			const reach = size * (0.9 + 0.7 * strength);
+			lights.glow(x, y, reach * 0.8, tint, strength * 0.45);
+			lights.glow(x, y, reach * 0.35, WHITE, strength * 0.4);
+			// The light it throws on what is around it. Brighter weapons light up much more of the area.
+			lights.glow(x, y, size * 10 * bright, tint, strength * 0.3 * Math.min(bright, 2.5));
+			lights.glow(x, y, size * 22 * bright, tint, strength * 0.08 * bright);
 			// A tongue of light ahead of the barrel, and a few short ones around it.
 			for (const [angle, long, wide] of [
 				[0, 2.6, 0.34],
@@ -342,7 +335,7 @@ export class Shots {
 				const heading = ship.angle + aim + angle;
 				const far = size * long * strength;
 				const [x1, y1] = [x + Math.sin(heading) * far, y - Math.cos(heading) * far];
-				lights.add('tongue', x, y, x1, y1, size * wide, angle ? tint : WHITE, strength);
+				lights.add('tongue', x, y, x1, y1, size * wide, angle ? tint : WHITE, strength * 0.45);
 			}
 		}
 	}
@@ -353,6 +346,7 @@ export class Shots {
 			const fade = left / weapon.life;
 			const tint = shownAs(weapon.color);
 			const [ax, ay, bx, by] = [cx + x0, cy + y0, cx + x1, cy + y1];
+			lights.add('line', ax, ay, bx, by, weapon.width * 24, tint, 0.07 * fade);
 			lights.add('line', ax, ay, bx, by, weapon.width * 2.5, tint, 0.25 * fade);
 			lights.add('line', ax, ay, bx, by, weapon.width * 0.8, tint, 0.9 * fade);
 			lights.add('line', ax, ay, bx, by, weapon.width * 0.3, WHITE, fade);
@@ -391,6 +385,7 @@ export class Shots {
 			const [x0, y0] = [cx + x, cy + y];
 			const [x1, y1] = [x0 - Math.sin(angle) * shown, y0 + Math.cos(angle) * shown];
 			for (const [stroke, wide, strength] of [
+				[tint, 26, 0.05],
 				[tint, 4, 0.22],
 				[tint, 1.8, 0.75],
 				[WHITE, 0.7, 0.9]

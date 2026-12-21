@@ -1,1 +1,41 @@
-{}
+{
+	"ember-1": {
+		"name": "Low Ember I",
+		"description": "Quiet. No air, so really quiet.",
+		"landable": true,
+		"shipyard": true,
+		"outfitter": true,
+		"x": 1420,
+		"y": 0,
+		"radius": 62,
+		"spin": 0.043,
+		"axis": [0.16, 0.85, 0.36],
+		"orbit": {
+			"parent": "ember-star",
+			"distance": 1420,
+			"speed": 0.0038,
+			"start": 1.7628,
+			"tilt": 0.3878,
+			"angle": -0.1877
+		},
+		"look": {
+			"surface": {
+				"type": "cratered",
+				"seed": 447,
+				"scale": 1.35,
+				"craters": 1040,
+				"largest": 0.39,
+				"fresh": 4,
+				"roughness": 1,
+				"colors": {
+					"primary": [0.3401, 0.2098, 0.1476],
+					"secondary": [0.0805, 0.1197, 0.1704],
+					"dust": [0.6372, 0.5801, 0.4642]
+				}
+			},
+			"atmosphere": null,
+			"rings": null,
+			"cities": null
+		}
+	}
+}

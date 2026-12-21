@@ -20,7 +20,7 @@ export const STAT_NUMBERS: Record<keyof ShipStats, NumberControl> = {
 	acceleration: { label: 'Acceleration', min: 20, max: 1500, step: 10 },
 	turnRate: { label: 'Turning (°/s)', min: 5, max: 300, step: 1, degrees: true },
 	lean: { label: 'Lean in turns (°)', min: 0, max: 85, step: 1, degrees: true },
-	length: { label: 'Length (px)', min: 20, max: 1000, step: 1 }
+	length: { label: 'Length (px)', min: 20, max: 5000, step: 1 }
 };
 
 type ExhaustColor = 'color' | 'sparkColor';
@@ -123,9 +123,9 @@ export const SPEC_NUMBERS: Record<keyof ShipSpecs, NumberControl> = {
 	cargo: { label: 'Cargo (tons)', min: 0, max: 5000, step: 1 },
 	fuel: { label: 'Fuel (jumps)', min: 0, max: 30, step: 1 },
 	mass: { label: 'Mass (tons)', min: 1, max: 20000, step: 1 },
-	upgradeSpace: { label: 'Upgrade space (tons)', min: 0, max: 1000, step: 1 },
-	guns: { label: 'Most guns', min: 0, max: 32, step: 1 },
-	turrets: { label: 'Most turrets', min: 0, max: 32, step: 1 },
+	upgradeSpace: { label: 'Upgrade space (tons)', min: 0, max: 5000, step: 1 },
+	guns: { label: 'Most guns', min: 0, max: 64, step: 1 },
+	turrets: { label: 'Most turrets', min: 0, max: 64, step: 1 },
 	price: { label: 'Price (credits)', min: 0, max: 100000000, step: 1000 }
 };
 

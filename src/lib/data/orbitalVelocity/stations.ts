@@ -185,7 +185,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 /** A station's own settings. Those left out come from its class. */
 export type StationPlace = Pick<ObjectProps, 'name' | 'x' | 'y'> &
 	Partial<ObjectProps> &
-	Pick<Station, 'gateway'> & { orbit?: ObjectOrbit; look?: SavedStationLook };
+	Pick<Station, 'gateway' | 'defenses'> & { orbit?: ObjectOrbit; look?: SavedStationLook };
 
 /** Only what differs from the station's class. */
 export type SavedStationLook = Partial<Omit<StationLook, 'colors' | 'counts'>> & {

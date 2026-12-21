@@ -3,6 +3,7 @@
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import type { ShipClass, ShipClassId } from '$lib/types/orbitalVelocity';
 	import PrevNext from './PrevNext.svelte';
+	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import StatBars from './StatBars.svelte';
 
 	/** Sizes of the pictures, in pixels. */
@@ -18,7 +19,7 @@
 
 	let { current, preview, onswap }: Props = $props();
 
-	const ships = Object.values(SHIPS);
+	const ships = Object.values(SHIPS).filter(({ hidden }) => !hidden);
 
 	let picked = $derived<ShipClassId>(current);
 	let ship = $derived(SHIPS[picked]);
@@ -74,7 +75,8 @@
 					<span class="min-w-0">
 						<span class="game-text block text-lg leading-tight text-white">{option.name}</span>
 						<span class="text-orb-muted">
-							{option.id === current ? 'Your ship' : `Tier ${option.tier}`}
+							{option.id === current ? 'Your ship' : `Tier ${option.tier}`} · {sizeClassOf(option)
+								.name}
 						</span>
 					</span>
 				</button>
@@ -94,6 +96,7 @@
 			{/key}
 			<div class="flex flex-col items-start gap-2">
 				<h3 class="game-title game-title-small">{ship.name}</h3>
+				<span class="badge-primary">{sizeClassOf(ship).name}</span>
 				<p class="m-0 text-orb-highlight">{ship.description}</p>
 				<p class="m-0 text-orb-muted">
 					Built by {SHIP_MAKERS[ship.maker].name}. {SHIP_MAKERS[ship.maker].description}

@@ -38,7 +38,7 @@
 		class={[
 			'game-frame pointer-events-auto m-0 max-h-full w-full rounded-none p-5 sm:p-6',
 			tall && 'flex h-full flex-col',
-			{ normal: 'max-w-xl', wide: 'max-w-5xl', widest: 'max-w-7xl', full: 'max-w-[112rem]' }[size]
+			{ normal: 'max-w-4xl', wide: 'max-w-6xl', widest: 'max-w-7xl', full: 'max-w-[112rem]' }[size]
 		]}
 		aria-labelledby={id}
 	>

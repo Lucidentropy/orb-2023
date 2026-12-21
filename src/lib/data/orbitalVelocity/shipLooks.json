@@ -30,5 +30,13 @@
 			"hull": [0.0582, 0.0564, 0.0511]
 		}
 	},
-	"spearhead": {}
+	"spearhead": {
+		"finish": 4
+	},
+	"threshold": {},
+	"wren": {},
+	"parcel": {},
+	"bulwark": {},
+	"camper": {},
+	"defense-platform": {}
 }

@@ -284,5 +284,83 @@
 		"guns": 12,
 		"turrets": 34,
 		"price": 40000000
+	},
+	"threshold": {
+		"health": 900,
+		"healthRepair": 1,
+		"shield": 900,
+		"shieldRecharge": 12,
+		"cargo": 80,
+		"fuel": 6,
+		"mass": 900,
+		"upgradeSpace": 120,
+		"guns": 2,
+		"turrets": 3,
+		"price": 4000000
+	},
+	"wren": {
+		"health": 160,
+		"healthRepair": 0,
+		"shield": 90,
+		"shieldRecharge": 2,
+		"cargo": 150,
+		"fuel": 4,
+		"mass": 200,
+		"upgradeSpace": 30,
+		"guns": 2,
+		"turrets": 1,
+		"price": 180000
+	},
+	"parcel": {
+		"health": 70,
+		"healthRepair": 0,
+		"shield": 70,
+		"shieldRecharge": 2,
+		"cargo": 40,
+		"fuel": 5,
+		"mass": 60,
+		"upgradeSpace": 15,
+		"guns": 2,
+		"turrets": 1,
+		"price": 60000
+	},
+	"bulwark": {
+		"health": 1500,
+		"healthRepair": 2,
+		"shield": 1600,
+		"shieldRecharge": 18,
+		"cargo": 120,
+		"fuel": 7,
+		"mass": 1800,
+		"upgradeSpace": 220,
+		"guns": 4,
+		"turrets": 24,
+		"price": 6500000
+	},
+	"camper": {
+		"health": 40,
+		"healthRepair": 0,
+		"shield": 30,
+		"shieldRecharge": 1,
+		"cargo": 10,
+		"fuel": 3,
+		"mass": 20,
+		"upgradeSpace": 5,
+		"guns": 2,
+		"turrets": 1,
+		"price": 10000
+	},
+	"defense-platform": {
+		"health": 40,
+		"healthRepair": 0,
+		"shield": 30,
+		"shieldRecharge": 1,
+		"cargo": 10,
+		"fuel": 3,
+		"mass": 20,
+		"upgradeSpace": 5,
+		"guns": 0,
+		"turrets": 1,
+		"price": 0
 	}
 }

@@ -1,9 +1,15 @@
 import { dev } from '$app/environment';
 import { approach } from '$lib/orbitalVelocity/flight';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
-import { AFTERBURNER, effectsOf, jumpDistanceOf, readFit } from '$lib/data/orbitalVelocity/outfits';
+import {
+	AFTERBURNER,
+	effectsOf,
+	jumpDistanceOf,
+	readFit,
+	fuelCapacityOf
+} from '$lib/data/orbitalVelocity/outfits';
 import { NEW_PILOT, newShip, readPilotSave, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
-import { isShipClass } from '$lib/data/orbitalVelocity/ships';
+import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { findSystem } from '$lib/data/orbitalVelocity/systems';
 import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
@@ -228,13 +234,20 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			const { shipClass } = update;
 			const swaps = previous ? canSwap(previous) : dev || !account.keeps;
 			const own =
-				swaps && isShipClass(shipClass) && shipClass !== saved.shipClass
+				swaps &&
+				isShipClass(shipClass) &&
+				shipClass !== saved.shipClass &&
+				(dev || !SHIPS[shipClass].hidden)
 					? newShip(shipClass)
 					: saved;
 			const fit =
 				previous && update.fit && canRefit(previous) ? readFit(own.shipClass, update.fit) : null;
 			const same = fit && JSON.stringify(fit) === JSON.stringify(readFit(own.shipClass, own));
-			return fit && !same ? { ...own, ...fit } : own;
+			const fitted = fit && !same ? { ...own, ...fit } : own;
+			const { fuel } = update;
+			if (typeof fuel !== 'number' || !Number.isFinite(fuel)) return fitted;
+			const kept = Math.round(Math.max(0, Math.min(fuelCapacityOf(fitted), fuel)));
+			return kept === fitted.fuel ? fitted : { ...fitted, fuel: kept };
 		}
 
 		return {

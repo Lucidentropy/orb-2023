@@ -130,5 +130,41 @@
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true
+	},
+	"threshold": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
+	"wren": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
+	},
+	"parcel": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
+	},
+	"bulwark": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
+	"camper": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
+	},
+	"defense-platform": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
 	}
 }

@@ -1,6 +1,6 @@
 {
 	"shuttle": {
-		"color": [0.22, 0.5, 1],
+		"color": [1, 0.45, 0.14],
 		"length": 2.5,
 		"life": 0.4,
 		"width": 1.45,
@@ -15,10 +15,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.22, 0.5, 1]
+		"sparkColor": [1, 0.45, 0.14]
 	},
 	"scout": {
-		"color": [0.22, 0.5, 1],
+		"color": [0.22, 0.6, 1],
 		"length": 2.5,
 		"life": 0.4,
 		"width": 1.45,
@@ -33,10 +33,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.22, 0.5, 1]
+		"sparkColor": [0.22, 0.6, 1]
 	},
 	"courier": {
-		"color": [0.22, 0.5, 1],
+		"color": [0.22, 0.6, 1],
 		"length": 2.5,
 		"life": 0.4,
 		"width": 1.45,
@@ -51,10 +51,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.22, 0.5, 1]
+		"sparkColor": [0.22, 0.6, 1]
 	},
 	"fighter": {
-		"color": [0.22, 0.5, 1],
+		"color": [1, 0.22, 0.1],
 		"length": 2.5,
 		"life": 0.4,
 		"width": 1.45,
@@ -69,10 +69,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.22, 0.5, 1]
+		"sparkColor": [1, 0.22, 0.1]
 	},
 	"heavy-fighter": {
-		"color": [1, 0.5, 0.16],
+		"color": [1, 0.22, 0.1],
 		"length": 2.5,
 		"life": 0.4,
 		"width": 1.45,
@@ -87,10 +87,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [1, 0.5, 0.16]
+		"sparkColor": [1, 0.22, 0.1]
 	},
 	"gunboat": {
-		"color": [1, 0.5, 0.16],
+		"color": [1, 0.22, 0.1],
 		"length": 2.5,
 		"life": 0.4,
 		"width": 1.45,
@@ -105,10 +105,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [1, 0.5, 0.16]
+		"sparkColor": [1, 0.22, 0.1]
 	},
 	"miner": {
-		"color": [1, 0.5, 0.16],
+		"color": [1, 0.45, 0.14],
 		"length": 1.2,
 		"life": 0.4,
 		"width": 1.45,
@@ -123,10 +123,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [1, 0.5, 0.16]
+		"sparkColor": [1, 0.45, 0.14]
 	},
 	"light-freighter": {
-		"color": [1, 0.42, 0.14],
+		"color": [1, 0.45, 0.14],
 		"length": 2.5,
 		"life": 0.4,
 		"width": 1.45,
@@ -141,10 +141,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [1, 0.42, 0.14]
+		"sparkColor": [1, 0.45, 0.14]
 	},
 	"kestrel": {
-		"color": [1, 0.26, 0.1],
+		"color": [1, 0.22, 0.1],
 		"length": 2.2,
 		"life": 0.4,
 		"width": 1.45,
@@ -159,10 +159,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [1, 0.26, 0.1]
+		"sparkColor": [1, 0.22, 0.1]
 	},
 	"clipper": {
-		"color": [0.16, 0.7, 1],
+		"color": [0.22, 0.6, 1],
 		"length": 2.5,
 		"life": 0.4,
 		"width": 1.45,
@@ -177,10 +177,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.16, 0.7, 1]
+		"sparkColor": [0.22, 0.6, 1]
 	},
 	"blockade-runner": {
-		"color": [0.22, 0.5, 1],
+		"color": [0.65, 0.35, 1],
 		"length": 1.4,
 		"life": 0.4,
 		"width": 1.45,
@@ -195,10 +195,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.22, 0.5, 1]
+		"sparkColor": [0.65, 0.35, 1]
 	},
 	"corvette": {
-		"color": [0.3, 0.55, 1],
+		"color": [1, 0.22, 0.1],
 		"length": 1.8,
 		"life": 0.4,
 		"width": 1.45,
@@ -213,10 +213,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.3, 0.55, 1]
+		"sparkColor": [1, 0.22, 0.1]
 	},
 	"liner": {
-		"color": [0.6, 0.75, 1],
+		"color": [0.22, 0.6, 1],
 		"length": 1,
 		"life": 0.4,
 		"width": 1.45,
@@ -231,10 +231,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.6, 0.75, 1]
+		"sparkColor": [0.22, 0.6, 1]
 	},
 	"tanker": {
-		"color": [1, 0.5, 0.16],
+		"color": [1, 0.45, 0.14],
 		"length": 0.9,
 		"life": 0.4,
 		"width": 1.45,
@@ -249,10 +249,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [1, 0.5, 0.16]
+		"sparkColor": [1, 0.45, 0.14]
 	},
 	"heavy-freighter": {
-		"color": [1, 0.42, 0.14],
+		"color": [1, 0.45, 0.14],
 		"length": 1.1,
 		"life": 0.4,
 		"width": 1.45,
@@ -267,10 +267,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [1, 0.42, 0.14]
+		"sparkColor": [1, 0.45, 0.14]
 	},
 	"pathfinder": {
-		"color": [0.3, 0.75, 1],
+		"color": [0.3, 1, 0.45],
 		"length": 1,
 		"life": 0.4,
 		"width": 1.45,
@@ -285,10 +285,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.3, 0.75, 1]
+		"sparkColor": [0.3, 1, 0.45]
 	},
 	"destroyer": {
-		"color": [1, 0.26, 0.1],
+		"color": [1, 0.22, 0.1],
 		"length": 1,
 		"life": 0.4,
 		"width": 1.45,
@@ -303,10 +303,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [1, 0.26, 0.1]
+		"sparkColor": [1, 0.22, 0.1]
 	},
 	"bulk-hauler": {
-		"color": [1, 0.45, 0.14],
+		"color": [0.3, 1, 0.45],
 		"length": 0.6,
 		"life": 0.4,
 		"width": 1.45,
@@ -321,10 +321,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [1, 0.45, 0.14]
+		"sparkColor": [0.3, 1, 0.45]
 	},
 	"battlecruiser": {
-		"color": [1, 0.35, 0.16],
+		"color": [1, 0.22, 0.1],
 		"length": 0.8,
 		"life": 0.4,
 		"width": 1.45,
@@ -339,10 +339,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [1, 0.35, 0.16]
+		"sparkColor": [1, 0.22, 0.1]
 	},
 	"cruiser": {
-		"color": [0.45, 0.5, 1],
+		"color": [1, 0.22, 0.1],
 		"length": 1.2,
 		"life": 0.4,
 		"width": 1.45,
@@ -357,10 +357,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.45, 0.5, 1]
+		"sparkColor": [1, 0.22, 0.1]
 	},
 	"dreadnought": {
-		"color": [0.22, 0.5, 1],
+		"color": [1, 0.22, 0.1],
 		"length": 0.45,
 		"life": 0.4,
 		"width": 1.45,
@@ -375,10 +375,10 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.22, 0.5, 1]
+		"sparkColor": [1, 0.22, 0.1]
 	},
 	"spearhead": {
-		"color": [0.22, 0.5, 1],
+		"color": [1, 0.22, 0.1],
 		"length": 0.45,
 		"life": 0.4,
 		"width": 1.45,
@@ -393,6 +393,114 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [0.22, 0.5, 1]
+		"sparkColor": [1, 0.22, 0.1]
+	},
+	"threshold": {
+		"color": [1, 0.22, 0.1],
+		"length": 1.2,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.18,
+		"glow": 2.5,
+		"sparks": 26,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [1, 0.22, 0.1]
+	},
+	"wren": {
+		"color": [1, 0.45, 0.14],
+		"length": 2.5,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.18,
+		"glow": 2.5,
+		"sparks": 26,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [1, 0.45, 0.14]
+	},
+	"parcel": {
+		"color": [0.22, 0.6, 1],
+		"length": 2.5,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.18,
+		"glow": 1,
+		"sparks": 26,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [0.22, 0.6, 1]
+	},
+	"bulwark": {
+		"color": [1, 0.22, 0.1],
+		"length": 0.8,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.14,
+		"glow": 1,
+		"sparks": 10,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [1, 0.22, 0.1]
+	},
+	"camper": {
+		"color": [1, 0.45, 0.14],
+		"length": 2.5,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.18,
+		"glow": 1,
+		"sparks": 26,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [1, 0.45, 0.14]
+	},
+	"defense-platform": {
+		"color": [1, 0.45, 0.14],
+		"length": 2.5,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.18,
+		"glow": 1,
+		"sparks": 0,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [1, 0.45, 0.14]
 	}
 }

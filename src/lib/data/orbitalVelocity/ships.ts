@@ -26,6 +26,7 @@ import {
 	TANKER
 } from './traderShips';
 import { BATTLECRUISER, CORVETTE, CRUISER, DESTROYER, DREADNOUGHT, SPEARHEAD } from './warships';
+import { BULWARK, CAMPER, DEFENSE_PLATFORM, PARCEL, THRESHOLD, WREN } from './hiddenShips';
 
 /** A ship's entry in `shipLooks.json`, which leaves out whatever is the same as it starts with. */
 export type SavedShipLook = Partial<Omit<ShipLook, 'colors' | 'details'>> & {
@@ -111,7 +112,13 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	battlecruiser: shipClass(BATTLECRUISER),
 	cruiser: shipClass(CRUISER),
 	dreadnought: shipClass(DREADNOUGHT),
-	spearhead: shipClass(SPEARHEAD)
+	spearhead: shipClass(SPEARHEAD),
+	threshold: shipClass(THRESHOLD),
+	wren: shipClass(WREN),
+	parcel: shipClass(PARCEL),
+	bulwark: shipClass(BULWARK),
+	camper: shipClass(CAMPER),
+	'defense-platform': shipClass(DEFENSE_PLATFORM)
 };
 
 export const STARTING_SHIP: ShipClassId = 'shuttle';

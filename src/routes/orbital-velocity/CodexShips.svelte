@@ -8,6 +8,7 @@
 	import CodexCards from './CodexCards.svelte';
 	import ShipTuner from './ShipTuner.svelte';
 	import StatBars from './StatBars.svelte';
+	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 
 	/** Size of the pictures in the list, in CSS pixels. */
 	const TILE = 80;
@@ -208,6 +209,10 @@
 			</form>
 		{:else}
 			<h3 class="game-title game-title-small">{entry.name}</h3>
+			<div class="flex gap-2">
+				<span class="badge-primary">{sizeClassOf(ship).name}</span>
+				{#if ship.hidden}<span class="badge-warning">Hidden</span>{/if}
+			</div>
 			<p class="m-0 text-orb-highlight">{entry.description}</p>
 			<p class="m-0 text-orb-muted">
 				Built by {SHIP_MAKERS[ship.maker].name}. {SHIP_MAKERS[ship.maker].description}
@@ -253,7 +258,7 @@
 			thumb={shipThumb}
 			subtitle={({ id }) => {
 				const shown = SHIPS[id as ShipClassId];
-				return `Tier ${shown.tier} · ${SHIP_MAKERS[shown.maker].name}`;
+				return `${sizeClassOf(shown).name} · Tier ${shown.tier}`;
 			}}
 		/>
 	{/if}

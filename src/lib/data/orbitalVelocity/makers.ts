@@ -5,24 +5,29 @@ import type { ShipMaker, ShipMakerId } from '$lib/types/orbitalVelocity';
 export const SHIP_MAKERS: Record<ShipMakerId, ShipMaker> = {
 	hallam: {
 		name: 'Hallam Yards',
-		description: 'Boxes, plates and bolts. Their ships are ugly, cheap to fix and never retired.'
+		description: 'Boxes, plates and bolts. Their ships are ugly, cheap to fix and never retired.',
+		drive: { name: 'Orange', color: [1, 0.45, 0.14] }
 	},
 	vey: {
 		name: 'Vey & Daughters',
-		description: 'A family yard that builds light, quick ships for people in a hurry.'
+		description: 'A family yard that builds light, quick ships for people in a hurry.',
+		drive: { name: 'Sky blue', color: [0.22, 0.6, 1] }
 	},
 	corran: {
 		name: 'Corran Fleetworks',
-		description: 'Builds for navies first and sells the leftovers to anyone with the money.'
+		description: 'Builds for navies first and sells the leftovers to anyone with the money.',
+		drive: { name: 'Red', color: [1, 0.22, 0.1] }
 	},
 	tessaly: {
 		name: 'Tessaly Orbital',
-		description: 'Spins its hulls into rings, and has opinions about everyone who doesn’t.'
+		description: 'Spins its hulls into rings, and has opinions about everyone who doesn’t.',
+		drive: { name: 'Green', color: [0.3, 1, 0.45] }
 	},
 	nightjar: {
 		name: 'Nightjar Atelier',
 		description:
-			'A small shop that turns its hulls on a lathe instead of plating them. Few ships, all smooth, all fast.'
+			'A small shop that turns its hulls on a lathe instead of plating them. Few ships, all smooth, all fast.',
+		drive: { name: 'Violet', color: [0.65, 0.35, 1] }
 	}
 };
 

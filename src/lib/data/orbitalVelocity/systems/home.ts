@@ -4,7 +4,8 @@ import { asteroidCounts, savedCounts } from '../asteroids';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
-import { DEFAULT_TRAFFIC } from '../traffic';
+import { withAdded } from '../addedObjects';
+import { savedTraffic } from '../traffic';
 import home from './home.json';
 
 export const HOME_SYSTEM: StarSystem = {
@@ -12,7 +13,7 @@ export const HOME_SYSTEM: StarSystem = {
 	name: 'Home',
 	map: { x: 0, y: 0 },
 	links: ['ashfall', 'tidewrack', 'quillon', ...(dev ? ['testbed'] : [])],
-	objects: [
+	objects: withAdded(home, [
 		placePlanet('orb-prime', home['orb-prime']),
 		placeStation('ring', {
 			id: 'orb-station',
@@ -23,9 +24,9 @@ export const HOME_SYSTEM: StarSystem = {
 			gateway: { system: 'sol', object: 'sol-gate' },
 			...(home['orb-gate'] as StationPlace)
 		})
-	],
+	]),
 	light: savedLight(home),
-	traffic: DEFAULT_TRAFFIC,
+	traffic: savedTraffic(home),
 	sky: {
 		seed: 7,
 		nebula: {

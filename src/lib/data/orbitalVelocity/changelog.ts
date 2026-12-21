@@ -8,6 +8,23 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.14',
+		date: '2026-12-20',
+		changes: [
+			'Fuel: ships carry 400, a jump burns 100, and landing fills the tanks. For now you can still jump on an empty tank.',
+			'Eight new outfits: fuel tanks, a fuel scoop, an engine tune-up, an overdrive, vectored thrusters, repair drones, a shield capacitor and a nav computer.',
+			'Clicking in space to fly there now needs a nav computer.',
+			'Ships come in size classes, from small to supercapital, shown on hails, targets and in the shipyard.',
+			'Capital ships send a shuttle down to land instead of landing themselves, and use side thrusters when turning.',
+			"Engine glow follows each ship maker's color.",
+			'Outfits show up on the hull: scanners, shield emitters, plating and more.',
+			'A more detailed Spearhead, with a new command tower, radar dishes and fighter bays.',
+			'Softer muzzle flashes.',
+			'View size is in the top right of the menu, and leaving the game asks first.',
+			'Wider windows for help, options and the change log.'
+		]
+	},
+	{
 		version: 'v0.004.13',
 		date: '2026-12-20',
 		changes: [

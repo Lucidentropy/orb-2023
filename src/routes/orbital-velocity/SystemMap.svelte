@@ -14,10 +14,12 @@
 		explored: string[];
 		onroute: (route: StarSystem[]) => void;
 		onjump: () => void;
+		/** Jumps straight to the end of the course, from anywhere. Only given on the dev server. */
+		onskip?: () => void;
 		onclose: () => void;
 	}
 
-	let { current, route, explored, onroute, onjump, onclose }: Props = $props();
+	let { current, route, explored, onroute, onjump, onskip, onclose }: Props = $props();
 
 	/** Screen pixels to a map unit. It scrolls where the smallest doesn't fit. */
 	const SCALES = { min: 0.9, max: 2.4 };
@@ -216,6 +218,11 @@
 				<button class="btn-secondary" onclick={() => onroute([])}>Clear course</button>
 			{/if}
 			<button class="btn-primary" disabled={!route.length} onclick={onjump}>Jump (J)</button>
+			{#if onskip}
+				<button class="btn-secondary" disabled={!route.length} onclick={onskip}
+					>Jump to the end</button
+				>
+			{/if}
 		</div>
 	</div>
 </div>

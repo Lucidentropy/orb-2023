@@ -152,5 +152,47 @@
 		"turnRate": 0.1571,
 		"lean": 0.03,
 		"length": 1800
+	},
+	"threshold": {
+		"maxSpeed": 330,
+		"acceleration": 130,
+		"turnRate": 0.9599,
+		"lean": 0.18,
+		"length": 403
+	},
+	"wren": {
+		"maxSpeed": 300,
+		"acceleration": 80,
+		"turnRate": 0.95993,
+		"lean": 0.25,
+		"length": 130
+	},
+	"parcel": {
+		"maxSpeed": 400,
+		"acceleration": 300,
+		"turnRate": 2.9,
+		"lean": 0.4189,
+		"length": 110
+	},
+	"bulwark": {
+		"maxSpeed": 340,
+		"acceleration": 120,
+		"turnRate": 0.6109,
+		"lean": 0.12,
+		"length": 620
+	},
+	"camper": {
+		"maxSpeed": 440,
+		"acceleration": 140,
+		"turnRate": 2.1118,
+		"lean": 0.1571,
+		"length": 60
+	},
+	"defense-platform": {
+		"maxSpeed": 50,
+		"acceleration": 20,
+		"turnRate": 2.1118,
+		"lean": 0,
+		"length": 70
 	}
 }

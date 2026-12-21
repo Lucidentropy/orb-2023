@@ -177,6 +177,25 @@ export class SystemScene {
 		);
 	}
 
+	/** Makes the planets, stations and phenomena again, once an object has been added. */
+	async remakeObjects(): Promise<void> {
+		const next = {
+			phenomena: new PhenomenonRenderer(this.stage, this.system),
+			planets: new PlanetRenderer(this.stage, this.system),
+			stations: new StationRenderer(this.stage, this.system)
+		};
+		await Promise.all([
+			next.phenomena.start(gentle),
+			next.planets.start(gentle),
+			next.stations.start(gentle)
+		]);
+		if (this.disposed) return Object.values(next).forEach((one) => one.dispose());
+		this.phenomena.dispose();
+		this.planets.dispose();
+		this.stations.dispose();
+		Object.assign(this, next);
+	}
+
 	/** Scatters the asteroids again, once their numbers have changed. */
 	async remakeAsteroids(): Promise<void> {
 		const next = new AsteroidRenderer(this.stage, this.system);

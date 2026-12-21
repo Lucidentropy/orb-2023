@@ -1,1 +1,10 @@
-{}
+{
+	"ship": {
+		"spearhead": {
+			"name": "Spearhead",
+			"description": "A flying arrowhead with a hangar down its back. It carries more fighters than some systems have pilots. Dorito.",
+			"tier": 7,
+			"maker": "corran"
+		}
+	}
+}

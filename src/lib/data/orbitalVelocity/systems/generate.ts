@@ -18,7 +18,8 @@ import { placePhenomenon } from '../phenomena';
 import { PLANET_LOOKS, placePlanet } from '../planets';
 import { SYSTEM_RADIUS } from '../space';
 import { placeStation, STATIONS, type StationPlace } from '../stations';
-import { DEFAULT_TRAFFIC } from '../traffic';
+import { withAdded } from '../addedObjects';
+import { savedTraffic } from '../traffic';
 
 /** What to make a system out of. The same recipe always gives the same system. */
 export interface SystemRecipe extends Pick<StarSystem, 'id' | 'name' | 'map' | 'links'> {
@@ -293,9 +294,12 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		map,
 		links,
 		// Only now, so that an edit doesn't move anything else.
-		objects: [...objects, ...extras].map((object) => reread(object, entries[object.id])),
+		objects: withAdded(
+			saved,
+			[...objects, ...extras].map((object) => reread(object, entries[object.id]))
+		),
 		light: savedLight(saved, { global: false }),
-		traffic: DEFAULT_TRAFFIC,
+		traffic: savedTraffic(saved),
 		sky,
 		asteroids: {
 			seed: seed + 5000,

@@ -21,7 +21,13 @@ export type ShipClassId =
 	| 'battlecruiser'
 	| 'cruiser'
 	| 'dreadnought'
-	| 'spearhead';
+	| 'spearhead'
+	| 'threshold'
+	| 'wren'
+	| 'parcel'
+	| 'bulwark'
+	| 'camper'
+	| 'defense-platform';
 
 /** Who a ship flies for, which sets the color of its markings. */
 export type FactionId = 'blue' | 'red' | 'gold' | 'white';
@@ -56,6 +62,8 @@ export type OrbitalVelocityClientMessage = {
 	type: 'ship';
 	system: string | null;
 	fit?: ShipFit;
+	/** Fuel left in the tanks. */
+	fuel?: number;
 } & ShipState;
 
 /**
@@ -298,7 +306,15 @@ export type OutfitId =
 	| 'hull-plating'
 	| 'mass-scanner'
 	| 'faction-scanner'
-	| 'retro-thrusters';
+	| 'retro-thrusters'
+	| 'fuel-tank'
+	| 'fuel-scoop'
+	| 'engine-tune'
+	| 'overdrive'
+	| 'vectored-thrusters'
+	| 'repair-drones'
+	| 'shield-capacitor'
+	| 'nav-computer';
 
 /** What an outfit changes about the ship it's on. */
 export interface OutfitEffects {
@@ -315,6 +331,18 @@ export interface OutfitEffects {
 	scanFaction?: boolean;
 	/** Slows the ship down without turning it around first. */
 	retroThrusters?: boolean;
+	/** Extra fuel the ship can carry. */
+	fuel?: number;
+	/** Fuel gathered each second, from the thin gas between stars. */
+	fuelRegen?: number;
+	/** Shares added to the ship's top speed, acceleration and turning, where 0.1 is 10% more. */
+	speed?: number;
+	acceleration?: number;
+	turning?: number;
+	/** Hull mended each second. */
+	healthRepair?: number;
+	/** Clicking in space flies the ship there on its own. */
+	clickToFly?: boolean;
 }
 
 /** Something a ship can be fitted with. */
@@ -450,6 +478,8 @@ export interface SavedShip extends ShipFit {
 	shipClass: ShipClassId;
 	/** Only those that differ from the ship's class, so that retuning a class reaches everyone who flies it. */
 	stats: Partial<Pick<ShipStats, 'maxSpeed' | 'acceleration' | 'turnRate'>>;
+	/** Fuel left. Left out means full. */
+	fuel?: number;
 }
 
 /** What's kept on a member's account between visits. */
@@ -495,6 +525,8 @@ export type ShipMakerId = 'hallam' | 'vey' | 'corran' | 'tessaly' | 'nightjar';
 export interface ShipMaker {
 	name: string;
 	description: string;
+	/** The color of the drives it fits, so its ships can be told apart by their trails. */
+	drive: { name: string; color: LinearColor };
 }
 
 export interface ShipClass {
@@ -511,6 +543,11 @@ export interface ShipClass {
 	specs: ShipSpecs;
 	flags: ShipFlags;
 	model: ShipModel;
+	/**
+	 * Kept out of shipyards, traffic and the Codex, for missions, particular pilots and very rare
+	 * sightings to bring in by name. Admins still see it in the Codex and Tune ship.
+	 */
+	hidden?: boolean;
 }
 
 /** The parts of a ship that can be tuned in the game. */
@@ -920,6 +957,25 @@ export interface StationClass
 export interface Station extends SystemObjectBase, StationLook {
 	kind: 'station';
 	stationClass: StationClassId;
+	/** The gun platforms guarding it. */
+	defenses?: DefenseTurret[];
+}
+
+/**
+ * A gun platform guarding a station. It is never taken away: once destroyed it stays where it was,
+ * broken. Its faction is set but doesn't change what it does yet, so for now it only shoots rocks.
+ */
+export interface DefenseTurret {
+	weapon: WeaponId;
+	faction: FactionId;
+	/** Where it sits: radians clockwise from up around the station, and pixels out from its middle. */
+	angle: number;
+	distance: number;
+	/** Multipliers on its weapon, where 1 leaves it as it is. */
+	damage: number;
+	range: number;
+	speed: number;
+	broken: boolean;
 }
 
 /** Things in space that aren't solid. Each has an entry in `PHENOMENA`. */
@@ -968,6 +1024,29 @@ export interface SystemTraffic {
 	fleets: number;
 	/** The share of arrivals, 0 to 1, that are a pilot with a name and a ship of their own. */
 	pilots: number;
+	/** Groups of ships the system leans toward, and how strongly next to everyone else (1 is as often). */
+	groups?: Partial<Record<ShipGroupId, number>>;
+}
+
+export type ShipGroupId =
+	| 'traders-light'
+	| 'traders-heavy'
+	| 'passengers'
+	| 'miners'
+	| 'explorers'
+	| 'smugglers'
+	| 'attack-raiders'
+	| 'military-patrols'
+	| 'capital-fleets';
+
+/** Ships that tend to turn up in the same kind of system. */
+export interface ShipGroup {
+	name: string;
+	description: string;
+	/** How common each class is within the group. */
+	ships: Partial<Record<ShipClassId, number>>;
+	/** Fleets led by these come more often where the group is wanted. */
+	fleets?: ShipClassId[];
 }
 
 /** Ships that travel together. */

@@ -1,15 +1,26 @@
 <script module lang="ts">
 	import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
-	import type { AsteroidField, StarSystem, SystemLight } from '$lib/types/orbitalVelocity';
+	import type {
+		AsteroidField,
+		ShipGroupId,
+		StarSystem,
+		SystemLight
+	} from '$lib/types/orbitalVelocity';
+
+	type Groups = Partial<Record<ShipGroupId, number>>;
+	const groupsOf = ({ traffic }: StarSystem): Groups => ({ ...(traffic?.groups ?? {}) });
 
 	type Counts = AsteroidField['counts'];
 	const NO_ASTEROIDS: Counts = { large: 0, medium: 0, small: 0 };
 	const countsOf = ({ asteroids }: StarSystem) => ({ ...(asteroids?.counts ?? NO_ASTEROIDS) });
 
 	/** What's in the files, as the systems themselves change while editing. */
-	const saved = $state<Record<string, { light: SystemLight; counts: Counts }>>(
+	const saved = $state<Record<string, { light: SystemLight; counts: Counts; groups: Groups }>>(
 		Object.fromEntries(
-			SYSTEMS.map((system) => [system.id, { light: system.light, counts: countsOf(system) }])
+			SYSTEMS.map((system) => [
+				system.id,
+				{ light: system.light, counts: countsOf(system), groups: groupsOf(system) }
+			])
 		)
 	);
 </script>
@@ -22,6 +33,7 @@
 	import TuneColor from './TuneColor.svelte';
 	import TunePanel from './TunePanel.svelte';
 	import TuneSlider from './TuneSlider.svelte';
+	import { GROUP_MOST, SHIP_GROUPS } from '$lib/data/orbitalVelocity/traffic';
 
 	interface Props {
 		system: StarSystem;
@@ -37,8 +49,11 @@
 
 	let light = $derived(system.light);
 	let counts = $derived(countsOf(system));
+	let groups = $derived(groupsOf(system));
 	let starless = $derived(!system.objects.some(isSun));
-	let changed = $derived(JSON.stringify({ light, counts }) !== JSON.stringify(saved[system.id]));
+	let changed = $derived(
+		JSON.stringify({ light, counts, groups }) !== JSON.stringify(saved[system.id])
+	);
 	const sizes = Object.entries(ASTEROID_COUNTS) as [
 		keyof Counts,
 		(typeof ASTEROID_COUNTS)['large']
@@ -81,15 +96,24 @@
 		onasteroids();
 	}
 
+	/** Leaves out groups at 0, as the file does. */
+	function setGroup(id: ShipGroupId, weight: number) {
+		const next: Groups = { ...groups, [id]: weight };
+		if (!weight) delete next[id];
+		groups = next;
+		if (system.traffic) system.traffic.groups = next;
+	}
+
 	async function save() {
 		const { id } = system;
-		const sent = { light, counts };
-		await saveTuning('lighting', { id, light, asteroids: counts });
+		const sent = { light, counts, groups };
+		await saveTuning('lighting', { id, light, asteroids: counts, groups });
 		saved[id] = sent;
 	}
 
 	function reset() {
-		const { light, counts } = $state.snapshot(saved[system.id]) as (typeof saved)[string];
+		const { light, counts, groups } = $state.snapshot(saved[system.id]) as (typeof saved)[string];
+		for (const id of Object.keys(SHIP_GROUPS) as ShipGroupId[]) setGroup(id, groups[id] ?? 0);
 		remember();
 		lastStep = 0;
 		change(light, false);
@@ -98,7 +122,7 @@
 </script>
 
 <TunePanel
-	title="Edit system"
+	title="Light, rocks and traffic"
 	noun="system"
 	{inline}
 	options={[system]}
@@ -169,6 +193,22 @@
 					scatter(counts);
 					onrelease();
 				}}
+			/>
+		{/each}
+	{/if}
+	{#if system.traffic}
+		<h3 class="section-label mt-2">Ship groups</h3>
+		<p class="m-0 text-orb-muted">
+			How strongly arrivals lean toward each group. At 1 a group turns up as often as all other
+			ships together.
+		</p>
+		{#each Object.entries(SHIP_GROUPS) as [id, group] (id)}
+			<TuneSlider
+				id="group-{id}"
+				control={{ label: group.name, min: 0, max: GROUP_MOST, step: 0.25 }}
+				value={groups[id as ShipGroupId] ?? 0}
+				onchange={(value) => setGroup(id as ShipGroupId, value)}
+				{onrelease}
 			/>
 		{/each}
 	{/if}

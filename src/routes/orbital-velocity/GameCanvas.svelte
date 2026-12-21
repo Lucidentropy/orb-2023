@@ -15,7 +15,9 @@
 		AFTERBURNER,
 		effectsOf,
 		hardpointsOf,
+		fuelCapacityOf,
 		jumpDistanceOf,
+		JUMP_FUEL,
 		massOf,
 		stockFit,
 		toughnessOf,
@@ -50,12 +52,16 @@
 	} from '$lib/types/orbitalVelocity';
 	import ChangeLog from './ChangeLog.svelte';
 	import Codex from './Codex.svelte';
+	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+
+	/** How long a big ship's shuttle takes to go down or come back up. */
+	const SHUTTLE_SECONDS = 2.4;
 	import { DevActivity } from '$lib/client/devActivity.svelte';
 	import { JumpOuts } from './jumpOuts';
 	import { Effects } from './effects/effects';
 	import { FrameStats } from './frameStats';
 	import { deviceWantsCalm, graphics, isCalm } from './graphics';
-	import LightEditor from './LightEditor.svelte';
+	import EditSystem from './EditSystem.svelte';
 	import { shipLightAt } from './lighting';
 	import MainMenu from './MainMenu.svelte';
 	import OptionsPanel from './OptionsPanel.svelte';
@@ -69,13 +75,13 @@
 	import { Afterburner, Condition } from './shipCondition';
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
-	import { Shots } from './shots';
+	import { Shots, type ShotHit } from './shots';
+	import { DefenseTurrets } from './defenseTurrets';
 	import GameHelp from './GameHelp.svelte';
 	import HailWindow, { type Hail } from './HailWindow.svelte';
 	import './gameUi.css';
 	import ShipTuner from './ShipTuner.svelte';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
-	import SystemEditor from './SystemEditor.svelte';
 	import SystemMap from './SystemMap.svelte';
 	import { Stage } from './stage';
 	import { SystemScene } from './systemScene';
@@ -163,6 +169,7 @@
 	let started = $state(false);
 	/** The systems to jump to, one after another. */
 	let route = $state.raw<StarSystem[]>([]);
+	let editTab = $state<'system' | 'objects' | 'add'>('system');
 	let course = $derived<StarSystem | null>(route[0] ?? null);
 	let explored = $state<string[]>([...new Set([STARTING_SYSTEM.id, home.id])]);
 	let inHyperspace = $state(false);
@@ -170,9 +177,9 @@
 	let ownShip = $state.raw(saved.ship);
 	let shipClass = $derived(ownShip.shipClass);
 	let portView = $state<PortView>('port');
-	let panel = $state<
-		'help' | 'options' | 'changes' | 'codex' | 'ship' | 'system' | 'light' | 'hail' | null
-	>(null);
+	let panel = $state<'help' | 'options' | 'changes' | 'codex' | 'ship' | 'system' | 'hail' | null>(
+		null
+	);
 	/** The ship that last answered a hail. */
 	let hail = $state.raw<Hail | null>(null);
 	let spaceMenu = $state.raw<{
@@ -197,6 +204,7 @@
 	let jump: Jump | null = null;
 	let autopilot: Autopilot | null = null;
 	const shots = new Shots();
+	const defenses = new DefenseTurrets();
 	const afterburner = new Afterburner();
 	const condition = new Condition(saved.ship);
 	const wires = new Wireframes();
@@ -470,17 +478,20 @@
 		const object = objectUnder(event);
 		if (ship) aimAtShip(ship);
 		else if (object) aimAt(object);
-		else if (panel !== 'system') flyTo(toSystem(event.offsetX, event.offsetY));
+		else if (panel !== 'system' && effectsOf(ownShip).clickToFly)
+			flyTo(toSystem(event.offsetX, event.offsetY));
 	}
 
 	function onDoubleClick(event: MouseEvent) {
 		const object = objectUnder(event);
-		if (object && panel !== 'system') flyTo(object);
+		if (object && panel !== 'system' && effectsOf(ownShip).clickToFly) flyTo(object);
 	}
 
 	/** Sends the ship off on its own, until a key is pressed. */
 	function flyTo(to: { x: number; y: number } | SystemObject, landThere = false) {
 		if (port || jump) return;
+		if (!effectsOf(ownShip).clickToFly)
+			return notify('Flying on its own needs a nav computer, from an outfitter');
 		if ('kind' in to) aimAt(to);
 		else {
 			const reach = Math.min(1, FARTHEST / Math.max(1, Math.hypot(to.x, to.y)));
@@ -551,7 +562,13 @@
 				([id, ship]) =>
 					docking.get(id) === 1 && !ship.jumping && ships.covers(ship, x - ship.x, y - ship.y)
 			)?.[0] ?? null;
-		for (const hit of shots.step(dt, scene.asteroids, findShip)) {
+		showHits(shots.step(dt, scene.asteroids, findShip));
+		showHits(defenses.step(defenses.placed(system), dt, scene.asteroids, ships));
+	}
+
+	/** Sparks where shots hit, a flash of shield on ships, and dust off rocks. */
+	function showHits(hits: ShotHit[]) {
+		for (const hit of hits) {
 			const { x, y, rock, weapon, angle, broke } = hit;
 			const struck = shown.find(([id]) => id === hit.ship)?.[1];
 			if (hit.ship && struck) ships.hitShield(hit.ship, struck, x - struck.x, y - struck.y, 0.85);
@@ -572,6 +589,10 @@
 	}
 
 	/** The weapons to draw on the own ship. */
+	$effect(() => {
+		if (myId) ships?.fit(myId, ownShip.outfits);
+	});
+
 	function ownWeapons(): ShownWeapon[] {
 		return weaponsOn(ownShip).map(({ mount, at, index, weapon }) => ({
 			mount,
@@ -601,7 +622,11 @@
 		hail = {
 			id: targetShip,
 			name: trader.name,
-			detail: faction ? `${name} · ${FACTIONS[faction].name}` : name,
+			detail: [
+				name,
+				sizeClassOf(SHIPS[ship.shipClass]).name,
+				...(faction ? [FACTIONS[faction].name] : [])
+			].join(' · '),
 			text: greetingFrom({ ...trader, shipClass: ship.shipClass })
 		};
 		releaseKeys();
@@ -647,8 +672,9 @@
 		else if (object) {
 			if (!port) {
 				items.push({ label: 'Target', action: () => aimAt(object) });
-				items.push({ label: 'Fly there', action: () => flyTo(object) });
-				if (object.landable || object.gateway)
+				if (effectsOf(ownShip).clickToFly)
+					items.push({ label: 'Fly there', action: () => flyTo(object) });
+				if ((object.landable || object.gateway) && effectsOf(ownShip).clickToFly)
 					items.push({
 						label: object.gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
 						action: () => flyTo(object, true)
@@ -659,16 +685,24 @@
 					label: `Edit ${object.kind}`,
 					action: () => {
 						aimAt(object);
+						editTab = 'objects';
 						panel = 'system';
 					}
 				});
 		} else if (!onShip && !port) {
-			items.push({ label: 'Fly here', action: () => flyTo(place) });
+			if (effectsOf(ownShip).clickToFly)
+				items.push({ label: 'Fly here', action: () => flyTo(place) });
 			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
 		}
 		if (dev && onShip) items.push({ label: 'Tune ship', action: () => (panel = 'ship') });
 		if (dev && !onShip && !other && !rock)
-			items.push({ label: 'Edit system', action: () => (panel = 'light') });
+			items.push({
+				label: 'Edit system',
+				action: () => {
+					editTab = 'system';
+					panel = 'system';
+				}
+			});
 		const title = onShip
 			? SHIPS[shipClass].name
 			: other
@@ -682,19 +716,83 @@
 		focusGame();
 	}
 
+	/** A shuttle going down to a place or coming back up from it, for ships too big to land. */
+	let shuttle: { place: SystemObject; up: boolean; at: number } | null = null;
+
+	function sendsShuttle(): boolean {
+		return sizeClassOf(SHIPS[shipClass]).lands === 'shuttle';
+	}
+
+	/** How much farther than usual the ship can land from. Gateways are always entered up close. */
+	function reachFor(object: SystemObject): number {
+		if (object.gateway) return 0;
+		return sizeClassOf(SHIPS[shipClass]).landingReach * statsOf(ownShip).length;
+	}
+
+	/** Opens the port once the shuttle is down, and forgets it once it's back. */
+	function moveShuttle() {
+		if (!shuttle || performance.now() - shuttle.at < SHUTTLE_SECONDS * 1000) return;
+		if (!shuttle.up) {
+			port = shuttle.place;
+			condition.refuel(ownShip);
+		}
+		shuttle = null;
+	}
+
+	/** Draws the shuttle on its way, getting smaller as it goes down. */
+	function drawShuttle(cx: number, cy: number, zoomed: (draw: () => void) => void) {
+		if (!shuttle) return;
+		const t = Math.min(1, (performance.now() - shuttle.at) / (SHUTTLE_SECONDS * 1000));
+		const eased = t * t * (3 - 2 * t);
+		const down = shuttle.up ? 1 - eased : eased;
+		const { x: px, y: py } = shuttle.place;
+		const [dx, dy] = [px - me.x, py - me.y];
+		const state: ShipState = {
+			shipClass: 'shuttle',
+			x: me.x + dx * down,
+			y: me.y + dy * down,
+			vx: 0,
+			vy: 0,
+			angle: Math.atan2(dx, -dy) + (shuttle.up ? Math.PI : 0),
+			thrust: true,
+			boost: false,
+			retro: false,
+			landed: null,
+			jumping: false
+		};
+		// Drawn larger than it really is, and with a light on it, so it can be followed from far out.
+		const scale = 3 * (1 - 0.75 * down);
+		zoomed(() => {
+			stage.translate(cx + state.x, cy + state.y);
+			stage.lights.glow(0, 0, 60 * scale, [0.6, 0.8, 1], 0.5);
+			stage.lights.draw();
+			stage.zoom(scale);
+			ships.draw('shuttle-run', state, 0, 0, ownPaint(), shipLightAt(system, state.x, state.y));
+		});
+	}
+
 	/** Lands on the target if it's in reach, otherwise targets the closest place to land. Takes off when landed. */
 	function land() {
 		if (jump) return;
 		autopilot = null;
+		if (shuttle) return;
 		if (port) {
+			if (sendsShuttle()) shuttle = { place: port, up: true, at: performance.now() };
 			const { vx, vy } = motionOf(port);
 			Object.assign(me, { vx, vy, landed: null });
 			port = null;
 			portView = 'port';
-		} else if ((target?.landable || target?.gateway) && approach(target, me) !== 'far') {
-			if (approach(target, me) === 'fast') return;
+		} else if (
+			(target?.landable || target?.gateway) &&
+			approach(target, me, reachFor(target)) !== 'far'
+		) {
+			if (approach(target, me, reachFor(target)) === 'fast') return;
 			if (target.gateway) return enterGate(target);
-			port = target;
+			if (sendsShuttle()) shuttle = { place: target, up: false, at: performance.now() };
+			else {
+				port = target;
+				condition.refuel(ownShip);
+			}
 			jumpWhenReady = false;
 			releaseKeys();
 			afterburner.stop();
@@ -794,10 +892,30 @@
 	function checkJump() {
 		if (!jumpWhenReady || !course || !spare?.scene.ready) return;
 		jumpWhenReady = false;
-		if (!distanceToJumpRange(me, jumpDistanceOf(ownShip))) beginJump(course);
+		if (jumpAnywhere || !distanceToJumpRange(me, jumpDistanceOf(ownShip))) beginJump(course);
+		jumpAnywhere = false;
+	}
+
+	/** Skips the rest of the course, from wherever the ship is, for testing on the dev server. */
+	let jumpAnywhere = false;
+
+	function jumpToEnd() {
+		const end = route.at(-1);
+		if (!end || jump) return;
+		mapOpen = false;
+		focusGame();
+		if (port) land();
+		route = [end];
+		prepare(end);
+		jumpAnywhere = true;
+		jumpWhenReady = true;
+		checkJump();
 	}
 
 	function beginJump(course: StarSystem) {
+		if (condition.fuel < JUMP_FUEL)
+			notify('Out of fuel. Jumping anyway while fuel is being tested');
+		condition.burnJump();
 		setOff(new Jump(system, course, me, { jumpDistance: jumpDistanceOf(ownShip), calm: isCalm() }));
 	}
 
@@ -851,6 +969,7 @@
 			effects.clear();
 			jumpOuts.clear();
 			shots.clear();
+			defenses.clear();
 		} else if (jump.phase === 'arrive') {
 			const left = { system: jump.from, scene };
 			scene = spare!.scene;
@@ -1034,7 +1153,11 @@
 	}
 
 	function quit() {
-		onquit({ system: system.id, landed: port?.id ?? null, ship: ownShip });
+		onquit({
+			system: system.id,
+			landed: port?.id ?? null,
+			ship: { ...ownShip, fuel: Math.round(condition.fuel) }
+		});
 	}
 
 	let menuItems = $derived([
@@ -1070,28 +1193,21 @@
 							showPanel('codex');
 						}
 					},
-					{ label: 'Change log', action: () => showPanel('changes') },
-					{
-						label: 'View',
-						choices: VIEW_SIZES.map(([size, label]) => ({
-							label,
-							on: size === viewSize,
-							pick: () => void setView(size)
-						})),
-						action: () => {
-							const at = VIEW_SIZES.findIndex(([size]) => size === viewSize);
-							void setView(VIEW_SIZES[(at + 1) % VIEW_SIZES.length][0]);
-						}
-					}
+					{ label: 'Change log', action: () => showPanel('changes') }
 				]),
-		...(dev && started ? [{ label: 'Edit objects', action: () => showPanel('system') }] : []),
-		...(started && full ? [{ label: 'Exit full screen', action: () => void toggleFull() }] : []),
-		...(started ? [{ label: 'Return to main menu', action: quit }] : [])
+		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : [])
 	]);
+
+	let viewChoices = $derived(
+		VIEW_SIZES.map(([size, label]) => ({
+			label,
+			on: size === viewSize,
+			pick: () => void setView(size)
+		}))
+	);
 
 	function togglePanel(which: NonNullable<typeof panel>) {
 		panel = panel === which ? null : which;
-		if (panel === 'system' && !target) aimAt(system.objects[0] ?? null);
 	}
 
 	function press(action: () => void) {
@@ -1154,11 +1270,20 @@
 	}
 
 	function step(dt: number) {
+		moveShuttle();
+		if (shuttle && !shuttle.up) releaseKeys();
 		const shrink = dt / LANDING_SECONDS;
-		shipScale = Math.max(0, Math.min(1, shipScale + (port ? -shrink : shrink)));
+		const away = port && !sendsShuttle();
+		shipScale = Math.max(0, Math.min(1, shipScale + (away ? -shrink : shrink)));
 		if (port) {
-			const glide = Math.min(1, dt * 8);
 			const { vx, vy } = motionOf(port);
+			// A ship that sent its shuttle down waits where it is, keeping up with the port.
+			if (!away) {
+				me.x += vx * dt;
+				me.y += vy * dt;
+				return;
+			}
+			const glide = Math.min(1, dt * 8);
 			// Moves along with the port, then closes in on it from where it was.
 			me.x += vx * dt + (port.x - vx * dt - me.x) * glide;
 			me.y += vy * dt + (port.y - vy * dt - me.y) * glide;
@@ -1195,7 +1320,7 @@
 				(...path) => scene.asteroids.inTheWay(...path),
 				hasRetros
 			);
-			if (landing && object && approach(object, me) === 'ready') {
+			if (landing && object && approach(object, me, reachFor(object)) === 'ready') {
 				aimAt(object);
 				land();
 				return;
@@ -1274,7 +1399,14 @@
 		const { shield, health } = toughnessOf(ownShip);
 		const bars: HudBar[] = [
 			{ label: 'Shield', value: condition.shield, most: shield, color: '#4da3ff' },
-			{ label: 'Hull', value: condition.health, most: health, color: '#ffb04d' }
+			{ label: 'Hull', value: condition.health, most: health, color: '#ffb04d' },
+			{
+				label: 'Fuel',
+				value: condition.fuel,
+				most: fuelCapacityOf(ownShip),
+				color: '#7ee08a',
+				note: `${Math.floor(condition.fuel / JUMP_FUEL)} jumps`
+			}
 		];
 		if (effectsOf(ownShip).afterburner)
 			bars.push({
@@ -1302,7 +1434,7 @@
 		if (targetShip && ship)
 			return {
 				name: nameOf(targetShip),
-				detail: SHIPS[ship.shipClass].name,
+				detail: `${SHIPS[ship.shipClass].name} · ${sizeClassOf(SHIPS[ship.shipClass]).name}`,
 				distance: Math.hypot(ship.x - me.x, ship.y - me.y),
 				wire: wires.ship(ship.shipClass, ships.lookOf(targetShip, ship.shipClass))
 			};
@@ -1352,7 +1484,7 @@
 		if (jump) {
 			if (jump.hint) lines.push(jump.hint);
 		} else if (!port) {
-			if (target) lines.push(targetHint(target, me));
+			if (target) lines.push(targetHint(target, me, reachFor(target)));
 			const beyond = gateAhead && findSystem(gateAhead.gateway?.system);
 			if (beyond) {
 				const done = Math.floor((spare?.scene.progress ?? 0) * 100);
@@ -1446,7 +1578,8 @@
 					);
 					const here = new Set(data.ships.map((ship) => ship.id));
 					others.keep(here);
-					ships.keep(new Set([...here, myId, 'preview', 'diagram']));
+					const guards = defenses.placed(system).map(({ id }) => id);
+					ships.keep(new Set([...here, ...guards, myId, 'preview', 'diagram']));
 					for (const id of docking.keys()) if (!here.has(id)) docking.delete(id);
 					others.receive(
 						data.now,
@@ -1509,7 +1642,7 @@
 			if (status === 'open' && now - lastSent > (moving ? SEND_MS : IDLE_SEND_MS)) {
 				const { mounts, outfits } = ownShip;
 				const fit = me.landed || !fitSent ? { mounts, outfits } : undefined;
-				socket.send({ type: 'ship', system: systemId, ...me, fit });
+				socket.send({ type: 'ship', system: systemId, ...me, fit, fuel: condition.fuel });
 				fitSent = true;
 				sentSystem = systemId;
 				sentJumping = me.jumping;
@@ -1599,6 +1732,26 @@
 			if (!covered) effects.draw();
 			const spot = pointer && toSystem(pointer.x, pointer.y);
 			const hovered = spot && shipAt(spot.x, spot.y);
+			const guards = defenses.placed(system);
+			for (const guard of guards) {
+				const { id, state, turret } = guard;
+				const [x, y] = [cx + state.x, cy + state.y];
+				if (x < -200 || x > wide + 200 || y < -200 || y > tall + 200) continue;
+				defenses.dress(ships, guard);
+				zoomed(() => {
+					stage.lights.draw();
+					stage.translate(x, y);
+					ships.draw(
+						id,
+						state,
+						0,
+						0,
+						paintFor(SHIP_ACCENTS.other, turret.faction),
+						shipLightAt(system, state.x, state.y),
+						[defenses.shown(guard)]
+					);
+				});
+			}
 			for (const [id, ship] of shown) {
 				const x = cx + ship.x;
 				const y = cy + ship.y;
@@ -1619,7 +1772,11 @@
 				const [sx, sy] = [x * near, y * near];
 				marks.fillStyle = palette.highlight;
 				if (!traders.has(id) || id === targetShip || id === hovered)
-					marks.fillText(nameOf(id), sx, sy - Math.max(38, length * 0.6 * near));
+					marks.fillText(
+						`${nameOf(id)} · ${sizeClassOf(SHIPS[ship.shipClass]).name}`,
+						sx,
+						sy - Math.max(38, length * 0.6 * near)
+					);
 				if (id !== targetShip) continue;
 				marks.lineWidth = 2;
 				drawBrackets(marks, sx, sy, (length / 2) * near + 10, 8);
@@ -1643,10 +1800,22 @@
 					const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
 					ships.draw(myId, mine, 0, 0, ownPaint(), light, ownWeapons());
 				});
+			drawShuttle(cx, cy, zoomed);
 			// Over the ship, so that they can be seen leaving the barrels.
 			if (!covered && !port)
 				zoomed(() => {
 					shots.addShots(stage, cx, cy);
+					for (const guard of guards) {
+						guard.shots.addShots(stage, cx, cy);
+						stage.translate(cx + guard.state.x, cy + guard.state.y);
+						guard.shots.addFlashes(
+							stage,
+							guard.state,
+							weaponSize(SHIPS[guard.state.shipClass].stats.length),
+							(weapon, shot) => ships.muzzle(guard.id, guard.state, weapon, shot)
+						);
+						stage.translate(-(cx + guard.state.x), -(cy + guard.state.y));
+					}
 					jumpOuts.addLights(stage, cx, cy, wide / 2, tall / 2);
 					stage.translate(cx + me.x, cy + me.y);
 					shots.addFlashes(
@@ -1779,12 +1948,6 @@
 			<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
 		{:else if panel === 'hail' && hail}
 			<HailWindow {hail} picture={drawHailed} onclose={() => press(() => (panel = null))} />
-		{:else if panel === 'light'}
-			<LightEditor
-				{system}
-				onrelease={focusGame}
-				onasteroids={() => void scene.remakeAsteroids()}
-			/>
 		{:else if panel === 'options'}
 			<OptionsPanel
 				{options}
@@ -1800,17 +1963,25 @@
 				faction={triedFaction}
 				onfaction={(id) => (triedFaction = id)}
 			/>
-		{:else if panel === 'system' && system.objects.length}
-			<SystemEditor
+		{:else if panel === 'system'}
+			<EditSystem
 				{system}
-				object={target ?? system.objects[0]}
+				object={target}
 				revision={edits}
+				here={me}
+				bind:tab={editTab}
 				onselect={(object) => {
 					aimAt(object);
 					focus = object;
 				}}
 				onedit={() => edits++}
 				onrelease={focusGame}
+				onasteroids={() => void scene.remakeAsteroids()}
+				onadded={(object) => {
+					void scene.remakeObjects();
+					aimAt(object);
+					edits++;
+				}}
 			/>
 		{/if}
 		{#if mapOpen}
@@ -1821,6 +1992,7 @@
 					{explored}
 					onroute={setRoute}
 					onjump={startJump}
+					onskip={dev ? jumpToEnd : undefined}
 					onclose={toggleMap}
 				/>
 			</div>
@@ -1834,7 +2006,7 @@
 						ship={ownShip}
 						view={portView}
 						ready={loading === null}
-						aside={panel === 'system' || panel === 'ship' || panel === 'light'}
+						aside={panel === 'system' || panel === 'ship'}
 						portrait={(ctx, w, h) => scene.portrait(ctx, here, w, h)}
 						preview={drawPreview}
 						diagram={drawDiagram}
@@ -1910,8 +2082,8 @@
 				>
 				<button
 					class="btn-secondary"
-					aria-pressed={panel === 'light'}
-					onclick={() => press(() => togglePanel('light'))}>Edit system</button
+					aria-pressed={panel === 'system'}
+					onclick={() => press(() => togglePanel('system'))}>Edit system</button
 				>
 			{/if}
 			<button class="btn-secondary" onclick={openMenu}>Menu</button>
@@ -1928,6 +2100,7 @@
 	{#if menuOpen}
 		<MainMenu
 			items={menuItems}
+			view={viewChoices}
 			{started}
 			system={system.name}
 			loading={unload ? loading : null}

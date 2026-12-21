@@ -6,6 +6,7 @@
 	import { stationLook } from '$lib/data/orbitalVelocity/stationTuning';
 	import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 	import type {
+		DefenseTurret,
 		ObjectOrbit,
 		ObjectProps,
 		PhenomenonLook,
@@ -19,6 +20,8 @@
 		props: ObjectProps;
 		look: PlanetLook | StationLook | PhenomenonLook;
 		orbit: ObjectOrbit | null;
+		/** Only stations have any. */
+		defenses: DefenseTurret[];
 	}
 
 	function lookOf(object: SystemObject): Edited['look'] {
@@ -29,7 +32,8 @@
 	const edited = (object: SystemObject): Edited => ({
 		props: objectProps(object),
 		look: lookOf(object),
-		orbit: object.orbit && { ...object.orbit }
+		orbit: object.orbit && { ...object.orbit },
+		defenses: object.kind === 'station' ? structuredClone(object.defenses ?? []) : []
 	});
 
 	/** What's in the file, as the systems themselves change while editing. */
@@ -38,6 +42,11 @@
 			SYSTEMS.flatMap(({ objects }) => objects.map((object) => [object.id, edited(object)]))
 		)
 	);
+
+	/** Notes a new object as saved, once it has been added to its file. */
+	export function addSaved(object: SystemObject) {
+		saved[object.id] = edited(object);
+	}
 </script>
 
 <script lang="ts">
@@ -52,6 +61,10 @@
 	import TunePanel from './TunePanel.svelte';
 	import TuneSlider from './TuneSlider.svelte';
 	import TuneTabs from './TuneTabs.svelte';
+	import { DEFENSE_NUMBERS, newTurret } from '$lib/data/orbitalVelocity/defenses';
+	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
+	import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
 
 	interface Props {
 		system: StarSystem;
@@ -63,11 +76,13 @@
 		onedit: () => void;
 		/** Called when a control is let go, so the keys fly the ship again. */
 		onrelease: () => void;
+		/** Part of a bigger panel, rather than a panel of its own. */
+		inline?: boolean;
 	}
 
-	let { system, object, revision, onselect, onedit, onrelease }: Props = $props();
+	let { system, object, revision, onselect, onedit, onrelease, inline = false }: Props = $props();
 
-	let tab = $state<'object' | 'orbit' | 'look'>('object');
+	let tab = $state<'object' | 'orbit' | 'look' | 'defenses'>('object');
 
 	let current = $derived.by<Edited>(() => {
 		void revision;
@@ -93,7 +108,22 @@
 		}))
 	);
 
-	function apply(changes: Partial<ObjectProps> | Edited['look']) {
+	/** Changes one turret, or takes it away when `changes` is null. */
+	function changeTurret(index: number, changes: Partial<DefenseTurret> | null) {
+		const turrets = edited(object).defenses;
+		if (changes) Object.assign(turrets[index], changes);
+		else turrets.splice(index, 1);
+		apply({ defenses: turrets });
+	}
+
+	function addTurret() {
+		if (object.kind !== 'station') return;
+		apply({
+			defenses: [...edited(object).defenses, newTurret(object, edited(object).defenses.length)]
+		});
+	}
+
+	function apply(changes: Partial<ObjectProps> | Edited['look'] | Pick<Edited, 'defenses'>) {
 		Object.assign(object, changes);
 		onedit();
 	}
@@ -104,8 +134,9 @@
 	}
 
 	function reset() {
-		const { props, look, orbit } = $state.snapshot(saved[object.id]) as Edited;
+		const { props, look, orbit, defenses } = $state.snapshot(saved[object.id]) as Edited;
 		if (part === 'orbit') changeOrbit(orbit);
+		else if (part === 'defenses') apply({ defenses });
 		else if (part === 'look') apply(look);
 		else {
 			// An orbit decides where the object is, so its own place can wait until that ends.
@@ -138,7 +169,8 @@
 </script>
 
 <TunePanel
-	title="Edit objects"
+	title="Objects"
+	{inline}
 	noun="object"
 	{options}
 	selected={object.id}
@@ -154,7 +186,9 @@
 			: ''}
 	onsave={save}
 	{resettable}
-	onrandomize={tab === 'orbit' || (tab === 'look' && object.kind === 'phenomenon')
+	onrandomize={tab === 'orbit' ||
+	tab === 'defenses' ||
+	(tab === 'look' && object.kind === 'phenomenon')
 		? undefined
 		: randomize}
 	onreset={reset}
@@ -163,7 +197,8 @@
 		tabs={[
 			['object', 'Object'],
 			['orbit', 'Orbit'],
-			['look', 'Look']
+			['look', 'Look'],
+			...(object.kind === 'station' ? [['defenses', 'Defenses'] as const] : [])
 		]}
 		bind:tab
 	/>
@@ -173,6 +208,69 @@
 		<StationLookEditor stationClass={object.stationClass} {look} onchange={apply} {onrelease} />
 	{:else if tab === 'look' && 'phenomenon' in look}
 		<PhenomenonEditor {look} onchange={apply} {onrelease} />
+	{:else if tab === 'defenses'}
+		<p class="m-0 text-orb-muted">
+			Gun platforms around this station. They only shoot at rocks until factions take sides.
+		</p>
+		{#each current.defenses as turret, i (i)}
+			<fieldset class="flex flex-col gap-2 border-t border-border-faint pt-2">
+				<div class="flex items-center justify-between gap-2">
+					<legend class="section-label">Turret {i + 1}</legend>
+					<button class="btn-secondary" onclick={() => changeTurret(i, null)}>Remove</button>
+				</div>
+				<label class="flex flex-col gap-1 text-orb-muted">
+					Weapon
+					<select
+						class="field-input px-2 py-1"
+						value={turret.weapon}
+						onchange={(e) =>
+							changeTurret(i, { weapon: e.currentTarget.value as DefenseTurret['weapon'] })}
+					>
+						{#each Object.keys(WEAPONS) as id (id)}
+							<option value={id}
+								>{Object.values(OUTFITS).find((outfit) => outfit.weapon === id)?.name ?? id}</option
+							>
+						{/each}
+					</select>
+				</label>
+				<label class="flex flex-col gap-1 text-orb-muted">
+					Faction
+					<select
+						class="field-input px-2 py-1"
+						value={turret.faction}
+						onchange={(e) =>
+							changeTurret(i, { faction: e.currentTarget.value as DefenseTurret['faction'] })}
+					>
+						{#each Object.values(FACTIONS) as faction (faction.id)}
+							<option value={faction.id}>{faction.name}</option>
+						{/each}
+					</select>
+				</label>
+				{#each Object.entries(DEFENSE_NUMBERS) as [key, control] (key)}
+					<TuneSlider
+						id="turret-{i}-{key}"
+						{control}
+						value={turret[key as keyof typeof DEFENSE_NUMBERS]}
+						onchange={(value) => changeTurret(i, { [key]: value })}
+						{onrelease}
+					/>
+				{/each}
+				<label class="check">
+					<input
+						type="checkbox"
+						class="check-input"
+						checked={turret.broken}
+						onchange={(e) => changeTurret(i, { broken: e.currentTarget.checked })}
+					/>
+					Destroyed
+				</label>
+			</fieldset>
+		{/each}
+		<button
+			class="btn-secondary self-start"
+			disabled={current.defenses.length >= 24}
+			onclick={addTurret}>Add turret</button
+		>
 	{:else if tab === 'orbit'}
 		<OrbitEditor
 			{object}

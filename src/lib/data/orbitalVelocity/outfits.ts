@@ -166,8 +166,104 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		needs: 'canUseRetroThrusters',
 		effects: { retroThrusters: true }
+	},
+	'fuel-tank': {
+		id: 'fuel-tank',
+		group: 'engines',
+		name: 'Fuel tank',
+		description: 'Room for another jump’s worth of fuel.',
+		mass: 3,
+		price: 8000,
+		mount: null,
+		weapon: null,
+		effects: { fuel: 100 }
+	},
+	'fuel-scoop': {
+		id: 'fuel-scoop',
+		group: 'engines',
+		name: 'Fuel scoop',
+		description: 'Gathers the thin gas between planets into the tanks. Slowly, but it never stops.',
+		mass: 4,
+		price: 24000,
+		mount: null,
+		weapon: null,
+		effects: { fuelRegen: 0.25 }
+	},
+	'engine-tune': {
+		id: 'engine-tune',
+		group: 'engines',
+		name: 'Engine tune-up',
+		description: 'A good clean and some careful adjusting. A little faster everywhere.',
+		mass: 0,
+		price: 12000,
+		mount: null,
+		weapon: null,
+		effects: { speed: 0.08, acceleration: 0.08, turning: 0.05 }
+	},
+	overdrive: {
+		id: 'overdrive',
+		group: 'engines',
+		name: 'Overdrive',
+		description: 'Runs the engines well past what they were built for. Much faster, and heavy.',
+		mass: 6,
+		price: 40000,
+		mount: null,
+		weapon: null,
+		effects: { speed: 0.25, acceleration: 0.2 }
+	},
+	'vectored-thrusters': {
+		id: 'vectored-thrusters',
+		group: 'engines',
+		name: 'Vectored thrusters',
+		description: 'Engines that swivel, so the ship turns a lot faster.',
+		mass: 3,
+		price: 25000,
+		mount: null,
+		weapon: null,
+		effects: { turning: 0.3 }
+	},
+	'repair-drones': {
+		id: 'repair-drones',
+		group: 'defense',
+		name: 'Repair drones',
+		description: 'Little robots that crawl over the hull mending it, even in flight.',
+		mass: 3,
+		price: 35000,
+		mount: null,
+		weapon: null,
+		effects: { healthRepair: 1 }
+	},
+	'shield-capacitor': {
+		id: 'shield-capacitor',
+		group: 'defense',
+		name: 'Shield capacitor',
+		description: 'Brings the shield back much faster, without making it any bigger.',
+		mass: 2,
+		price: 20000,
+		mount: null,
+		weapon: null,
+		effects: { shieldRecharge: 3 }
+	},
+	'nav-computer': {
+		id: 'nav-computer',
+		group: 'electronics',
+		name: 'Nav computer',
+		description: 'Click anywhere in space, or on a planet, and the ship flies itself there.',
+		mass: 1,
+		price: 12000,
+		mount: null,
+		weapon: null,
+		effects: { clickToFly: true }
 	}
 };
+
+/** Fuel every ship carries before tanks, and what one jump burns. */
+export const BASE_FUEL = 400;
+export const JUMP_FUEL = 100;
+
+export function fuelCapacityOf(ship: ShipFit & { shipClass?: ShipClassId }): number {
+	return BASE_FUEL + effectsOf(ship).fuel;
+}
 
 /** The outfitter's sections, in the order it shows them, much as Escape Velocity sorts its outfits. */
 /** The groups that hold weapons. The rest are the ship's own systems. */
@@ -304,7 +400,14 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		health: 0,
 		scanMass: false,
 		scanFaction: false,
-		retroThrusters: !!ship.shipClass && SHIPS[ship.shipClass].flags.hasRetroThrusters
+		retroThrusters: !!ship.shipClass && SHIPS[ship.shipClass].flags.hasRetroThrusters,
+		fuel: 0,
+		fuelRegen: 0,
+		speed: 0,
+		acceleration: 0,
+		turning: 0,
+		healthRepair: 0,
+		clickToFly: false
 	};
 	for (const { effects } of fitted(ship)) {
 		all.afterburner ||= effects.afterburner ?? false;
@@ -315,6 +418,13 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.scanMass ||= effects.scanMass ?? false;
 		all.scanFaction ||= effects.scanFaction ?? false;
 		all.retroThrusters ||= effects.retroThrusters ?? false;
+		all.fuel += effects.fuel ?? 0;
+		all.fuelRegen += effects.fuelRegen ?? 0;
+		all.speed += effects.speed ?? 0;
+		all.acceleration += effects.acceleration ?? 0;
+		all.turning += effects.turning ?? 0;
+		all.healthRepair += effects.healthRepair ?? 0;
+		all.clickToFly ||= effects.clickToFly ?? false;
 	}
 	return all;
 }
@@ -327,7 +437,7 @@ export function toughnessOf(
 	const extra = effectsOf(ship);
 	return {
 		health: health + extra.health,
-		healthRepair,
+		healthRepair: healthRepair + extra.healthRepair,
 		shield: shield + extra.shield,
 		shieldRecharge: shieldRecharge + extra.shieldRecharge
 	};

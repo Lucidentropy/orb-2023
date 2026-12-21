@@ -3,7 +3,8 @@ import { savedCounts } from '../asteroids';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
-import { DEFAULT_TRAFFIC } from '../traffic';
+import { withAdded } from '../addedObjects';
+import { savedTraffic } from '../traffic';
 import sol from './sol.json';
 
 /** Sizes and distances are in the right order, but nowhere near to scale. */
@@ -12,7 +13,7 @@ export const SOL_SYSTEM: StarSystem = {
 	name: 'Sol',
 	map: { x: -240, y: 150 },
 	links: ['quillon'],
-	objects: [
+	objects: withAdded(sol, [
 		placePlanet('sol-sun', sol['sol-sun']),
 		placePlanet('sol-mercury', sol['sol-mercury']),
 		placePlanet('sol-venus', sol['sol-venus']),
@@ -32,9 +33,9 @@ export const SOL_SYSTEM: StarSystem = {
 			gateway: { system: 'home', object: 'orb-gate' },
 			...(sol['sol-gate'] as StationPlace)
 		})
-	],
+	]),
 	light: savedLight(sol),
-	traffic: DEFAULT_TRAFFIC,
+	traffic: savedTraffic(sol),
 	sky: {
 		seed: 61,
 		nebula: {

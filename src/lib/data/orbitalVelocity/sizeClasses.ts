@@ -1,0 +1,87 @@
+import type { ShipClass } from '$lib/types/orbitalVelocity';
+
+export type SizeClassId = 'small' | 'light' | 'medium' | 'heavy' | 'capital' | 'supercapital';
+
+/**
+ * How big a kind of ship is, and what that means in the game. A ship's class follows from its
+ * length, so making a ship longer in Tune ship moves it up a class. New sizes go at the end.
+ */
+export interface SizeClass {
+	id: SizeClassId;
+	name: string;
+	/** Ships shorter than this, and at least as long as the class before, are in it. */
+	below: number;
+	/** Whether it lands itself, or sends a shuttle down and stays where it is. */
+	lands: 'itself' | 'shuttle';
+	/** How far from a place it can start landing, as a share of its own length past the usual reach. */
+	landingReach: number;
+	/** About how many thrusters a design of this size should have pointing to each side. */
+	sideThrusters: number;
+	/** What the class is for, for the Codex. */
+	description: string;
+}
+
+export const SIZE_CLASSES: SizeClass[] = [
+	{
+		id: 'small',
+		name: 'Small craft',
+		below: 75,
+		lands: 'itself',
+		landingReach: 0,
+		sideThrusters: 0,
+		description:
+			'Shuttles, scouts and fighters. One or two people, quick to turn, and gone in a hit or two.'
+	},
+	{
+		id: 'light',
+		name: 'Light',
+		below: 150,
+		lands: 'itself',
+		landingReach: 0,
+		sideThrusters: 0,
+		description: 'Small crewed ships: light freighters, corvettes and fast couriers.'
+	},
+	{
+		id: 'medium',
+		name: 'Medium',
+		below: 350,
+		lands: 'itself',
+		landingReach: 0,
+		sideThrusters: 1,
+		description:
+			'Liners, freighters, destroyers and cruisers. Crews of dozens, with retro thrusters.'
+	},
+	{
+		id: 'heavy',
+		name: 'Heavy',
+		below: 700,
+		lands: 'itself',
+		landingReach: 0,
+		sideThrusters: 2,
+		description: 'Bulk haulers and battlecruisers: slow to turn, and a squeeze in most docks.'
+	},
+	{
+		id: 'capital',
+		name: 'Capital',
+		below: 1400,
+		lands: 'shuttle',
+		landingReach: 0.6,
+		sideThrusters: 4,
+		description:
+			'The centerpiece of a fleet. Too big for docks, so it stays out and sends a shuttle down.'
+	},
+	{
+		id: 'supercapital',
+		name: 'Supercapital',
+		below: Infinity,
+		lands: 'shuttle',
+		landingReach: 0.6,
+		sideThrusters: 6,
+		description: 'Rare flagships the size of small stations. Most systems only ever see one pass.'
+	}
+];
+
+/** The class of a ship, from how long it is now. */
+export function sizeClassOf({ stats }: Pick<ShipClass, 'stats'>): SizeClass {
+	return SIZE_CLASSES.find(({ below }) => stats.length < below) ?? SIZE_CLASSES.at(-1)!;
+}

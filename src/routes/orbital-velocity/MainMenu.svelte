@@ -15,6 +15,14 @@
 		choices?: { label: string; on: boolean; pick: () => void }[];
 		/** With choices, only the label does this, and Left and Right go through the choices. */
 		action: () => void;
+		/** Asked first, with Yes and No to pick from, before it does anything. */
+		confirm?: string;
+	}
+
+	interface Choice {
+		label: string;
+		on: boolean;
+		pick: () => void;
 	}
 
 	interface Props {
@@ -29,9 +37,33 @@
 		/** A panel opened from the menu is in front of it. */
 		behind: boolean;
 		calm: boolean;
+		/** How big the game is shown, in the top right corner. */
+		view: Choice[];
 	}
 
-	let { items, started, system, loading, note, behind, calm }: Props = $props();
+	let { items, started, system, loading, note, behind, calm, view }: Props = $props();
+
+	/** The item waiting for Yes or No. */
+	let confirming = $state<number | null>(null);
+
+	/** Items as shown, with Yes and No in place of the settings of the one being confirmed. */
+	let shown = $derived(
+		items.map((item, i) =>
+			i === confirming && item.confirm
+				? {
+						...item,
+						label: item.confirm,
+						choices: [
+							{ label: 'Yes', on: false, pick: item.action },
+							{ label: 'No', on: false, pick: () => (confirming = null) }
+						],
+						action: () => (confirming = null)
+					}
+				: item.confirm
+					? { ...item, action: () => (confirming = i) }
+					: item
+		)
+	);
 
 	/** The title screen takes a moment to clear, while the menu in the game is quick to get out of. */
 	const fadeMs = untrack(() => (started ? 150 : 500));
@@ -58,7 +90,8 @@
 	}
 
 	function pickBy(steps: number) {
-		const choices = items[active]?.choices;
+		const choices = shown[active]?.choices;
+		if (active === confirming) return choices?.[steps > 0 ? 1 : 0]?.pick();
 		choices?.[choices.findIndex(({ on }) => on) + steps]?.pick();
 	}
 
@@ -71,7 +104,7 @@
 		if (target instanceof Element && !section.contains(target))
 			if (target.closest('input, textarea, select, dialog, [role="dialog"]')) return;
 		if (!steps) {
-			if (across && items[active]?.choices) event.preventDefault();
+			if (across && shown[active]?.choices) event.preventDefault();
 			return pickBy(across ?? 0);
 		}
 		event.preventDefault();
@@ -165,7 +198,7 @@
 				</div>
 			</div>
 			<ul bind:this={list} class="m-0 list-none p-0">
-				{#each items as { label, key, disabled, choices, action }, i (label)}
+				{#each shown as { label, key, disabled, choices, action }, i (i)}
 					<li class="item absolute m-0 flex items-center p-0" style:--y={heightOf(i)}>
 						<button
 							class="entry font-display uppercase"
@@ -174,7 +207,10 @@
 							aria-keyshortcuts={key}
 							aria-label={choices ? `${label}: ${choices.find(({ on }) => on)?.label}` : undefined}
 							onclick={action}
-							onfocus={() => (active = i)}
+							onfocus={() => {
+								active = i;
+								if (confirming !== i) confirming = null;
+							}}
 							onpointerenter={(e) => e.currentTarget.focus({ preventScroll: true })}
 						>
 							{label}
@@ -201,6 +237,12 @@
 				{/each}
 			</ul>
 		</div>
+	</div>
+	<div class="absolute top-3 right-4 z-2 flex items-center gap-1" role="group" aria-label="View">
+		<span class="game-text mr-1 text-orb-muted">View</span>
+		{#each view as { label, on, pick } (label)}
+			<button class="choice game-text" class:on aria-pressed={on} onclick={pick}>{label}</button>
+		{/each}
 	</div>
 	<p class="pointer-events-none absolute right-4 bottom-2 m-0 text-xs text-orb-subtle">
 		v{VERSION}

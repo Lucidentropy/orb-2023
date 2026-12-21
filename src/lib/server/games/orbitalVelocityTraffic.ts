@@ -4,7 +4,12 @@ import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { bearingTo, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
-import { DOCKED_SECONDS, FLEETS, TRADER_NAMES } from '$lib/data/orbitalVelocity/traffic';
+import {
+	DOCKED_SECONDS,
+	FLEETS,
+	SHIP_GROUPS,
+	TRADER_NAMES
+} from '$lib/data/orbitalVelocity/traffic';
 import { Autopilot } from '$lib/orbitalVelocity/autopilot';
 import { fly, shortestTurn } from '$lib/orbitalVelocity/flight';
 import { Jump } from '$lib/orbitalVelocity/jump';
@@ -13,6 +18,8 @@ import type {
 	Fleet,
 	ShipClass,
 	ShipClassId,
+	ShipGroup,
+	ShipGroupId,
 	ShipState,
 	StarSystem,
 	SystemObject
@@ -97,6 +104,12 @@ function pickByShare<T>(choices: [T, number][]): T | undefined {
 
 let count = 0;
 
+/** A ship's share of a group, so that each group adds up to 1. */
+function groupShare({ ships }: ShipGroup, id: ShipClassId): number {
+	const total = Object.values(ships).reduce((sum, share) => sum + share, 0);
+	return total ? (ships[id] ?? 0) / total : 0;
+}
+
 /** Flies a system's traders: each jumps in, docks somewhere for a while, and jumps out again. */
 export class Traffic {
 	traders: Trader[] = [];
@@ -140,13 +153,34 @@ export class Traffic {
 		return this.system.links.flatMap((id) => findSystem(id) ?? []);
 	}
 
+	/**
+	 * Everyone gets a turn in proportion to the system's shares, and each group it leans toward adds
+	 * its own ships on top, as often as everyone else together at a weight of 1.
+	 */
 	private pickClass(): ShipClass {
 		const shares = this.system.traffic?.ships ?? {};
-		const classes = Object.values(SHIPS).map((ship): [ShipClass, number] => [
+		const base = Object.values(SHIPS).map((ship): [ShipClass, number] => [
 			ship,
-			shares[ship.id] ?? 1 / ship.tier
+			shares[ship.id] ?? (ship.hidden ? 0 : 1 / ship.tier)
+		]);
+		const total = base.reduce((sum, [, share]) => sum + share, 0) || 1;
+		const groups = Object.entries(this.system.traffic?.groups ?? {}) as [ShipGroupId, number][];
+		const classes = base.map(([ship, share]): [ShipClass, number] => [
+			ship,
+			share / total +
+				groups.reduce((sum, [id, weight]) => sum + weight * groupShare(SHIP_GROUPS[id], ship.id), 0)
 		]);
 		return pickByShare(classes) ?? classes[0][0];
+	}
+
+	/** How often a fleet comes, more so where a group the system leans toward includes it. */
+	private fleetShare(fleet: Fleet): number {
+		const groups = Object.entries(this.system.traffic?.groups ?? {}) as [ShipGroupId, number][];
+		const boost = groups.reduce(
+			(sum, [id, weight]) => sum + (SHIP_GROUPS[id].fleets?.includes(fleet.lead) ? weight : 0),
+			0
+		);
+		return fleet.share * (1 + boost);
 	}
 
 	/** Somewhere to dock: a station if the system has any, or else a planet. */
@@ -175,7 +209,7 @@ export class Traffic {
 		if (pilot) return { ...pilot, pilot: pilot.id };
 		const fleet =
 			roll < pilots + fleets
-				? pickByShare(FLEETS.map((one): [Fleet, number] => [one, one.share]))
+				? pickByShare(FLEETS.map((one): [Fleet, number] => [one, this.fleetShare(one)]))
 				: undefined;
 		const ship = fleet?.lead ?? this.pickClass().id;
 		const name = pick(TRADER_NAMES.filter((name) => !taken.has(name))) ?? SHIPS[ship].name;

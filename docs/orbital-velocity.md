@@ -273,11 +273,31 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
   - Memory used by scripts (Chrome only), and the size of the view in real pixels with what's in it.
 - **Measuring a new renderer:** call `startGpu(gl, label)` and `finishGpu(gl)` (`gpuMeter.ts`) around its drawing.
 
+## Size classes, hidden ships and fittings
+
+- **Size classes** (`sizeClasses.ts`) follow a ship's length: Small craft, Light, Medium, Heavy, Capital, Supercapital. Each sets how a ship lands and roughly how many side thrusters a design of that size should have. Capital and larger send a shuttle down from up to 60% of their length farther out than the usual reach, wait where they are while landed, and the shuttle flies back on takeoff. The class is shown beside the ship in the shipyard, Codex, target panel, hails and labels.
+- **Side thrusters** (retros that point sideways) also fire while turning: at the nose on one side and the stern on the other.
+- **Hidden ships** have `hidden: true` in their design. They stay out of the shipyard, traffic and the players' Codex, and only the dev server lets a pilot switch to one. Admins see them in the Codex and Tune ship. The ones in `hiddenShips.ts` are shapes from films and shows under our own names, with no names or markings copied.
+- **Fittings** (`fittings.ts`): each ship system outfit adds a piece to the hull, placed from the ship's own outline, so every ship gets them without its own spots. A new outfit gets one more branch in `fitted`. Only the player's own fit is known, so other ships show none yet.
+- **Defense turrets** (`defenses.ts`, `defenseTurrets.ts`): gun platforms listed in a station's `defenses`, edited in the Defenses tab of Edit objects. Each has a weapon, a faction, where it sits around the station, and multipliers for damage, range and shot speed. They are never removed: a destroyed one stays as a dark wreck and stops firing. The faction does nothing yet, so they only shoot rocks until a factions phase. Meant for military and defensive systems later in the game. The platform is the hidden `defense-platform` ship design, so it can be tuned in Tune ship.
+- **Jump to the end** (dev only, on the map): skips the rest of a course and jumps straight to its last system from wherever the ship is.
+- **Drive colors**: each maker has one (`makers.ts`), shown in the Codex, and every ship's exhaust starts in its maker's color, so ships can be told apart by their trails. Give new ships their maker's color.
+
+## Traffic groups, fuel and editing systems
+
+- **Ship groups** (`SHIP_GROUPS` in `traffic.ts`): named groups such as light traders, raiders and military patrols. A system's `traffic.groups` gives each group a weight from 0 to 10. Arrivals are picked from everyone (by the system's shares, normalized to 1) plus each group at its weight, so at weight 1 a group turns up as often as all other ships together. Groups also boost the fleets their `fleets` lists. Groups are saved under `traffic.groups` in the system's JSON and edited in Edit system → System → Ship groups. Unrest and faction homeworlds can change these weights later.
+- **Fuel**: every ship carries `BASE_FUEL` (400) plus fuel tanks. A jump burns `JUMP_FUEL` (100). Landing refuels for free. For now ships can still jump on an empty tank. Fuel is kept on the saved ship (`fuel`, left out means full), sent with each ship message and clamped by the server.
+- **Outfit effects** added for EV-style items (see `docs/ev-outfit-catalog.md`): `fuel`, `fuelRegen`, `speed`, `acceleration`, `turning` (shares, applied in `statsOf`), `healthRepair` and `clickToFly`. Clicking to fly, double-clicking and the Fly/Dock menu items need the nav computer.
+- **Edit system** (dev only) is one panel with System (light, rocks, ship groups), Objects (the old Edit objects) and Add object tabs. Added objects are saved in the system's JSON with an `added` mark (`{kind, stationClass?}`), and `withAdded` (`addedObjects.ts`) places them after the system's own objects. The objects PUT keeps the mark when it saves.
+- **Menu**: View sizes are in the menu's top right. Return to main menu asks first.
+
 ## Ideas and next steps
 
 Rough and unordered; move items up into Status when they're done.
 
 - Map zoom and dragging, and fuel (100 per jump in EV Nova).
+- **Tidier cities on planets**: city lights laid out in more ordered dot patterns rather than blotches, and some areas with large-scale terraforming in the generated surfaces.
+- **Special editions of weapons**, such as a faction-made missile launcher that is a little better than the usual one, only sold to pilots with enough standing with that faction or who finished one of its missions. Needs reputation and missions first.
 - **Nebulae on the map**, large ones that cover several systems. A system's position decides its sky: inside a nebula it takes that nebula's colors, stronger toward the middle, fading to plain black space outside, and blending where two overlap. The map would produce the `SystemSky` that `SpaceBackdrop` already takes, so neighbouring systems look related, and a system could still override parts of it. EV Nova's `nëbu` nebulae were only map pictures, with matching systems set by hand.
 - Asteroid collisions that every player sees, or mining. The server would need the field too, so `scatterAsteroids` would move somewhere shared. EV Nova's `röid` is a good guide: strength, mass, what cargo it yields and how much, and which smaller types it breaks into.
 - More per-system settings from EV Nova's `sÿst`: background color, murk (haze over everything), sensor interference (static on the radar), owning government, traffic.

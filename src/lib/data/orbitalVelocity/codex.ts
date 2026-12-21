@@ -9,6 +9,7 @@ import type {
 import type { CodexEdit, EditableKind } from './codexEdits';
 import { FACTIONS } from './factions';
 import { SHIP_MAKERS } from './makers';
+import { SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { OUTFIT_GROUPS, WEAPON_GROUPS, OUTFITS } from './outfits';
 import { PHENOMENA } from './phenomena';
 import { SHIPS } from './ships';
@@ -77,11 +78,11 @@ function placeKind(object: SystemObject): string {
 	return object.kind === 'station' ? 'Station' : 'Planet';
 }
 
-/** Everything in the game, read from its data each time, so new things show up on their own. */
-export function codexSections(): CodexSection[] {
-	const ships = Object.values(SHIPS).sort(
-		(a, b) => a.tier - b.tier || a.specs.price - b.specs.price
-	);
+/** Everything in the game, read from its data each time, so new things show up on their own. `admin` adds hidden ships. */
+export function codexSections(admin = false): CodexSection[] {
+	const ships = Object.values(SHIPS)
+		.filter(({ hidden }) => admin || !hidden)
+		.sort((a, b) => a.tier - b.tier || a.specs.price - b.specs.price);
 	const places = SYSTEMS.flatMap((system) => system.objects.map((object) => ({ system, object })));
 	return [
 		{
@@ -94,6 +95,7 @@ export function codexSections(): CodexSection[] {
 				edit: 'ship',
 				values: { name, description, tier, maker },
 				facts: [
+					['Class', sizeClassOf({ stats }).name],
 					['Maker', SHIP_MAKERS[maker].name],
 					['Tier', String(tier)],
 					['Price', credits(specs.price)],
@@ -112,6 +114,33 @@ export function codexSections(): CodexSection[] {
 			}))
 		},
 		{
+			id: 'classes',
+			title: 'Classes',
+			entries: SIZE_CLASSES.map((sizeClass, at) => ({
+				id: sizeClass.id,
+				name: sizeClass.name,
+				description: sizeClass.description,
+				facts: [
+					[
+						'Length',
+						at === 0
+							? `Under ${sizeClass.below}`
+							: sizeClass.below === Infinity
+								? `${SIZE_CLASSES[at - 1].below} and up`
+								: `${SIZE_CLASSES[at - 1].below} to ${sizeClass.below}`
+					],
+					['Lands', sizeClass.lands === 'itself' ? 'Itself' : 'Sends a shuttle down'],
+					[
+						'Ships',
+						listed(
+							ships.filter((ship) => sizeClassOf(ship).id === sizeClass.id).map(({ name }) => name),
+							'None yet'
+						)
+					]
+				]
+			}))
+		},
+		{
 			id: 'makers',
 			title: 'Makers',
 			entries: Object.entries(SHIP_MAKERS).map(([id, { name, description }]) => ({
@@ -121,6 +150,7 @@ export function codexSections(): CodexSection[] {
 				edit: 'maker',
 				values: { name, description },
 				facts: [
+					['Drive color', SHIP_MAKERS[id as keyof typeof SHIP_MAKERS].drive.name],
 					[
 						'Builds',
 						listed(
@@ -234,7 +264,10 @@ export function codexSections(): CodexSection[] {
 				facts: [
 					['System', system.name],
 					['Kind', placeKind(object)],
-					['Landing', object.landable ? (object.shipyard ? 'Yes, with a shipyard' : 'Yes') : 'No']
+					['Landing', object.landable ? (object.shipyard ? 'Yes, with a shipyard' : 'Yes') : 'No'],
+					...(object.kind === 'station' && object.defenses?.length
+						? [['Defenses', `${object.defenses.length} gun platforms`] as [string, string]]
+						: [])
 				]
 			}))
 		},
