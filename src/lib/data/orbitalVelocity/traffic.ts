@@ -216,7 +216,7 @@ export const FLEETS: Fleet[] = [
 	{ lead: 'tanker', escorts: [{ ship: 'light-freighter', count: [1, 2] }], share: 2 },
 	{ lead: 'caravan', escorts: [{ ship: 'picket', count: [2, 4] }], share: 1.5 },
 	{ lead: 'pathfinder', escorts: [{ ship: 'scout', count: [2, 3] }], share: 1.5 },
-	// Never turns up by chance: it's here for whatever brings the Jawbone in by name.
+	// Never turns up by chance: Lefty the Dingo brings it in.
 	{
 		lead: 'jawbone',
 		escorts: [

@@ -189,7 +189,10 @@ export class Traffic {
 		const roll = Math.random();
 		const pilot =
 			roll < pilots ? pick(SPECIAL_PILOTS.filter(({ name }) => !taken.has(name))) : undefined;
-		if (pilot) return { ...pilot, pilot: pilot.id };
+		if (pilot) {
+			const fleet = pilot.escorted ? FLEETS.find(({ lead }) => lead === pilot.ship) : undefined;
+			return { ...pilot, pilot: pilot.id, fleet };
+		}
 		const fleet =
 			roll < pilots + fleets
 				? pickByShare(FLEETS.map((one): [Fleet, number] => [one, this.fleetShare(one)]))
@@ -210,7 +213,7 @@ export class Traffic {
 			name,
 			faction,
 			pilot,
-			plain: !!fleet,
+			plain: !!fleet && !pilot,
 			patrols: fleet?.patrols,
 			cruise: maxSpeed * CRUISE
 		});

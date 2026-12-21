@@ -210,9 +210,9 @@
 		"length": 38
 	},
 	"jawbone": {
-		"maxSpeed": 290,
-		"acceleration": 95,
-		"turnRate": 0.5585,
+		"maxSpeed": 305,
+		"acceleration": 120,
+		"turnRate": 0.6545,
 		"lean": 0.2,
 		"length": 390
 	},

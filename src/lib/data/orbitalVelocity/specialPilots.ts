@@ -12,6 +12,8 @@ export interface SpecialPilot {
 	greeting: string;
 	/** What's different from others of its class. */
 	look: SavedShipLook;
+	/** Always arrives with the escorts of its ship's fleet in `FLEETS`. */
+	escorted?: boolean;
 }
 
 export const SPECIAL_PILOTS: SpecialPilot[] = [
@@ -152,6 +154,16 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'Yes, it’s supposed to make that noise. And whatever they say I owe, I already paid it.',
 		name: 'Shortcut Cass',
 		ship: 'pigeon',
+		look: {}
+	},
+	{
+		id: 'lefty-the-dingo',
+		greeting:
+			'Lefty the Dingo. Yes, the one you’ve heard about. Hand over the cargo and we all go home.',
+		name: 'Lefty the Dingo',
+		ship: 'jawbone',
+		faction: 'pirates',
+		escorted: true,
 		look: {}
 	}
 ];

@@ -390,17 +390,17 @@
 		"price": 14000
 	},
 	"jawbone": {
-		"health": 1900,
-		"healthRepair": 1.5,
-		"shield": 1350,
-		"shieldRecharge": 15,
+		"health": 2700,
+		"healthRepair": 2.5,
+		"shield": 2000,
+		"shieldRecharge": 20,
 		"cargo": 200,
 		"fuel": 7,
-		"mass": 1500,
-		"upgradeSpace": 190,
-		"guns": 4,
+		"mass": 1750,
+		"upgradeSpace": 240,
+		"guns": 6,
 		"turrets": 8,
-		"price": 5500000
+		"price": 7500000
 	},
 	"knucklebone": {
 		"health": 420,
