@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { STAR_COLORS } from '$lib/data/orbitalVelocity/space';
@@ -42,6 +43,12 @@
 	}
 
 	let { items, started, system, loading, note, behind, calm, view }: Props = $props();
+
+	/** Tells the play server, which never refreshes by itself, from the usual dev server. */
+	const edition = $derived.by(() => {
+		if (!['localhost', '127.0.0.1', '[::1]'].includes(page.url.hostname)) return null;
+		return page.url.port === '5175' ? 'Local play edition' : 'Localhost edition';
+	});
 
 	/** The item waiting for Yes or No. */
 	let confirming = $state<number | null>(null);
@@ -205,7 +212,12 @@
 		]}
 	>
 		<header class="relative z-1 shrink-0 px-6 pt-8">
-			<div class="title font-display text-white uppercase">
+			<div class="title relative font-display text-white uppercase">
+				{#if edition}
+					<span class="absolute bottom-full left-0 mb-1 text-xs tracking-widest text-orb-muted">
+						{edition}
+					</span>
+				{/if}
 				<span class="orbital block">Orbital</span>
 				<span class="velocity block">Velocity</span>
 			</div>

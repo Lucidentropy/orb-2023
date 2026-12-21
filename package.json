@@ -10,6 +10,7 @@
 	"scripts": {
 		"start": "node --env-file=.env build",
 		"dev": "vite dev",
+		"play": "vite dev --config vite.play.config.ts",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
