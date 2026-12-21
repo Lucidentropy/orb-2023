@@ -1,9 +1,7 @@
-import { capitalDrive, thresholdDeck, bulwarkDeck } from './capitalParts';
-import type { ModelPart } from '$lib/types/orbitalVelocity';
+import { capitalDrive, thresholdDeck } from './capitalParts';
 import {
 	block,
 	bothSides,
-	bridge,
 	canopy,
 	clutter,
 	drive,
@@ -14,7 +12,6 @@ import {
 	MIRROR,
 	pair,
 	plate,
-	retroDrive,
 	ribs,
 	ROUND,
 	sideLights,
@@ -279,108 +276,6 @@ export const WREN: ShipDesign = {
 				hardpoints: {
 					guns: pair(0.05, 0.6, -0.02),
 					turrets: [[0, -0.2, 0.16]]
-				}
-			};
-		}
-	}
-};
-
-export const BULWARK: ShipDesign = {
-	id: 'bulwark',
-	name: 'Old Bulwark',
-	maker: 'corran',
-	tier: 6,
-	hidden: true,
-	description:
-		'A carrier from a war most people only read about, kept flying long after its sisters were scrapped. Its crew still runs drills, and they are very good at them.',
-	model: {
-		colors: {
-			hull: [0.2, 0.2, 0.195],
-			plating: [0.11, 0.11, 0.11],
-			trim: [0.28, 0.275, 0.265]
-		},
-		details: {},
-		build: () => {
-			const main = capitalDrive(0, [
-				[0.055, -0.86, 0.035, 0.04],
-				[0.055, -0.86, -0.045, 0.04],
-				[0.15, -0.84, -0.005, 0.04]
-			]);
-			const slowing = retroDrive([
-				[0.06, 0.94, -0.04, 0.01],
-				[0.215, 0.7, -0.02, 0.01, true],
-				[0.33, 0.35, -0.02, 0.01, true],
-				[0.33, -0.35, -0.02, 0.01, true],
-				[0.2, -0.72, -0.02, 0.01, true]
-			]);
-			const body = block('hull', [0, -0.36, 0], [0.26, 0.92, 0.17], {
-				front: [0.8, 0.9],
-				bevel: 0.02
-			});
-			return {
-				parts: [
-					// The flat, wide head.
-					plate(
-						'hull',
-						bothSides([
-							[0.05, 0.98],
-							[0.2, 0.9],
-							[0.22, 0.56],
-							[0.12, 0.46]
-						]),
-						[-0.06, 0.06],
-						{ top: 0.92 }
-					),
-					plate(
-						'plating',
-						bothSides([
-							[0.04, 0.94],
-							[0.16, 0.86],
-							[0.17, 0.6],
-							[0.1, 0.52]
-						]),
-						[0.06, 0.08],
-						{ top: 0.9 }
-					),
-
-					// The neck, and the long body behind it.
-					block('hull', [0, 0.28, 0], [0.13, 0.42, 0.11], { bevel: 0.015 }),
-					...ribs(block('plating', [0, 0.28, 0], [0.13, 0.42, 0.11]), 6, 'plating', 0.02),
-					body,
-					...ribs(body, 8, 'plating', 0.02),
-
-					...vents(10, [0.08, 0.04], [-0.7, 0], 0.088),
-					...bridge([0, -0.12, 0.085], [0.07, 0.08, 0.06]),
-
-					// A flight pod along each side, open at both ends.
-					block('plating', [0.29, -0.02, -0.005], [0.1, 1.12, 0.07], {
-						front: [1, 0.85],
-						bevel: 0.01,
-						mirror: true
-					}),
-					block('nozzles', [0.29, 0.555, -0.005], [0.07, 0.02, 0.045], MIRROR),
-					block('nozzles', [0.29, -0.585, -0.005], [0.07, 0.02, 0.045], MIRROR),
-					block('trim', [0.29, -0.02, 0.031], [0.06, 1, 0.004], MIRROR),
-					...windows(30, 0.341, [-0.5, 0.5], -0.005, 0.006),
-					...[0.3, -0.05, -0.4].map((y) => block('hull', [0.2, y, 0], [0.1, 0.08, 0.05], MIRROR)),
-
-					// The engines at the stern.
-					block('hull', [0, -0.8, 0], [0.36, 0.1, 0.18], { bevel: 0.02 }),
-					...bulwarkDeck(),
-					...main.nozzles,
-					...slowing.nozzles,
-					...sideLights(0.34, -0.5, 0, 0.3),
-					...sideLights(0.2, 0.85, 0, 0.25)
-				] as ModelPart[],
-				engines: main.engines,
-				retros: slowing.retros,
-				hardpoints: {
-					guns: [...pair(0.08, 0.92, 0.06), ...pair(0.17, 0.75, 0.06)],
-					turrets: [
-						...[0.6, 0.4, 0.2, 0, -0.2, -0.4].flatMap((y) => pair(0.32, y, 0.035)),
-						...[-0.7, -0.5, -0.3, -0.1, 0.1].flatMap((y) => pair(0.09, y, 0.09)),
-						...pair(0.12, 0.75, 0.08)
-					]
 				}
 			};
 		}

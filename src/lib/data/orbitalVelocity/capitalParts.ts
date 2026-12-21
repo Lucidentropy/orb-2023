@@ -56,7 +56,7 @@ function cap(color: Paint, x: number, y: number, z: number, r: number, h: number
 		{ mirror: x !== 0, top: 0.9, closeUp: true }
 	);
 }
-function collar(x: number, y: number, z: number, r: number): ModelPart[] {
+export function collar(x: number, y: number, z: number, r: number): ModelPart[] {
 	return [
 		cap('nozzles', x, y, z - 0.005, r, 0.012),
 		cap('hull', x, y, z + 0.007, r * 0.82, 0.012),
@@ -65,7 +65,7 @@ function collar(x: number, y: number, z: number, r: number): ModelPart[] {
 		...[-1, 1].map((s) => fit('faction', x, y + s * r * 0.74, z + 0.018, r * 0.45, r * 0.21, 0.005))
 	];
 }
-function exchanger(x: number, y: number, z: number, w: number, l: number): ModelPart[] {
+export function exchanger(x: number, y: number, z: number, w: number, l: number): ModelPart[] {
 	return [
 		fit('nozzles', x, y, z - 0.009, w, l, 0.014),
 		fit('plating', x, y, z + 0.005, w * 0.76, l * 0.92, 0.006, { surface: 'radiator' }),
@@ -75,7 +75,7 @@ function exchanger(x: number, y: number, z: number, w: number, l: number): Model
 		])
 	];
 }
-function trunk(x: number, y: number, z: number, w: number, l: number): ModelPart[] {
+export function trunk(x: number, y: number, z: number, w: number, l: number): ModelPart[] {
 	return [
 		fit('nozzles', x, y, z - 0.013, w, l, 0.017),
 		...[-1, 0, 1].map((i) =>
@@ -152,7 +152,7 @@ export function battleDeck() {
 }
 
 /** A double row of small craft on the launch rails, with illuminated blast deflectors. */
-function squadron(x: number, y: number, z: number, n: number, step: number): ModelPart[] {
+export function squadron(x: number, y: number, z: number, n: number, step: number): ModelPart[] {
 	return Array.from({ length: n }, (_, i) => {
 		const at = y + i * step,
 			r = step * 0.27;
@@ -214,35 +214,6 @@ export function dreadnoughtDeck(tip: number): ModelPart[] {
 				fit('trim', 0.147, y, 0.076, 0.022, 0.013, 0.016)
 			];
 		}).flat()
-	];
-}
-
-export function bulwarkDeck() {
-	return [
-		...collar(0, 0.736, 0.08, 0.089),
-		...director(0, 0.736, 0.108, 0.052),
-		...squadron(0.047, 0.582, 0.08, 1, 0.078),
-		...[-0.4, -0.05, 0.3].flatMap((y) => [
-			fit('nozzles', 0.19, y, 0.018, 0.14, 0.044, 0.01),
-			fit('trim', 0.19, y, 0.028, 0.13, 0.009, 0.006),
-			fit('faction', 0.204, y, 0.034, 0.021, 0.016, 0.004)
-		]),
-		...exchanger(0.118, 0.726, 0.08, 0.048, 0.217),
-		lights(0.088, 0.726, 0.081, 0.217),
-		...trunk(0.035, 0.28, 0.064, 0.042, 0.371),
-		...trunk(0.077, -0.426, 0.094, 0.048, 0.61),
-		...exchanger(0.026, -0.543, 0.094, 0.042, 0.377),
-		...collar(0, -0.285, 0.094, 0.051),
-		...collar(0, 0.013, 0.09, 0.045),
-		fit('nozzles', 0.29, -0.02, 0.033, 0.065, 1.02, 0.004),
-		lights(0.315, -0.02, 0.037, 0.982),
-		lights(0.265, -0.02, 0.037, 0.982),
-		...squadron(0.29, -0.443, 0.037, 4, 0.079),
-		...[-0.086, 0.113, 0.312, 0.481].flatMap((y) => [
-			fit('faction', 0.29, y, 0.037, 0.041, 0.009, 0.003),
-			fit('plating', 0.247, y, 0.024, 0.016, 0.044, 0.023),
-			lights(0.247, y, 0.047, 0.03)
-		])
 	];
 }
 
@@ -315,7 +286,7 @@ export function thresholdDeck(): ModelPart[] {
 }
 
 /** A rotating rangefinder with a forked yoke and two sighting tubes. */
-function director(x: number, y: number, z: number, r: number): ModelPart[] {
+export function director(x: number, y: number, z: number, r: number): ModelPart[] {
 	const parts: ModelPart[] = [
 		cap('plating', x, y, z - 0.009, r, 0.017),
 		cap('hull', x, y, z + 0.008, r * 0.69, 0.013),

@@ -1,3 +1,4 @@
+import { BULWARK } from './bulwark';
 import { applyCodexEdits } from './codexEdits';
 import type {
 	LinearColor,
@@ -31,7 +32,7 @@ import {
 	TANKER
 } from './traderShips';
 import { BATTLECRUISER, CORVETTE, CRUISER, DESTROYER, DREADNOUGHT, SPEARHEAD } from './warships';
-import { BRICK, BULWARK, CAMPER, DEFENSE_PLATFORM, THRESHOLD, WREN } from './hiddenShips';
+import { BRICK, CAMPER, DEFENSE_PLATFORM, THRESHOLD, WREN } from './hiddenShips';
 
 /** A ship's entry in `shipLooks.json`, which leaves out whatever is the same as it starts with. */
 export type SavedShipLook = Partial<Omit<ShipLook, 'colors' | 'details'>> & {

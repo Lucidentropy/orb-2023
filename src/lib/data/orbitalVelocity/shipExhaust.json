@@ -468,7 +468,7 @@
 		"sparkColor": [0.22, 0.6, 1]
 	},
 	"bulwark": {
-		"color": [1, 0.22, 0.1],
+		"color": [0.22, 0.6, 1],
 		"length": 0.8,
 		"life": 0.4,
 		"width": 1.45,
@@ -483,7 +483,7 @@
 		"sparkSize": 1.7,
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
-		"sparkColor": [1, 0.22, 0.1]
+		"sparkColor": [0.22, 0.6, 1]
 	},
 	"camper": {
 		"color": [1, 0.45, 0.14],
