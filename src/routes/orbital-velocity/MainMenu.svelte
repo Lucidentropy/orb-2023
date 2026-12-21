@@ -15,7 +15,9 @@
 		/** Settings to pick from, shown next to the label. */
 		choices?: { label: string; on: boolean; pick: () => void }[];
 		/** With choices, only the label does this, and Left and Right go through the choices. */
-		action: () => void;
+		action?: () => void;
+		/** Makes the item a link, which opens in a new tab on a middle-click too. */
+		href?: string;
 		/** Asked first, with Yes and No to pick from, before it does anything. */
 		confirm?: string;
 	}
@@ -54,14 +56,14 @@
 	let confirming = $state<number | null>(null);
 
 	/** Items as shown, with Yes and No in place of the settings of the one being confirmed. */
-	let shown = $derived(
+	let shown: Item[] = $derived(
 		items.map((item, i) =>
 			i === confirming && item.confirm
 				? {
 						...item,
 						label: item.confirm,
 						choices: [
-							{ label: 'Yes', on: false, pick: item.action },
+							{ label: 'Yes', on: false, pick: () => item.action?.() },
 							{ label: 'No', on: false, pick: () => (confirming = null) }
 						],
 						action: () => (confirming = null)
@@ -254,12 +256,16 @@
 				</div>
 			</div>
 			<ul bind:this={list} class="m-0 list-none p-0">
-				{#each shown as { label, key, disabled, choices, action }, i (i)}
+				{#each shown as { label, key, disabled, choices, action, href }, i (i)}
 					<li class="item absolute m-0 flex items-center p-0" style:--y={heightOf(i)}>
-						<button
+						<svelte:element
+							this={href ? 'a' : 'button'}
+							{href}
+							data-sveltekit-noscroll={href ? '' : undefined}
+							data-sveltekit-keepfocus={href ? '' : undefined}
 							class="entry font-display uppercase"
 							class:active={i === active}
-							{disabled}
+							disabled={href ? undefined : disabled}
 							aria-keyshortcuts={key}
 							aria-label={choices ? `${label}: ${choices.find(({ on }) => on)?.label}` : undefined}
 							onclick={action}
@@ -267,7 +273,8 @@
 								active = i;
 								if (confirming !== i) confirming = null;
 							}}
-							onpointerenter={(e) => e.currentTarget.focus({ preventScroll: true })}
+							onpointerenter={(e: PointerEvent) =>
+								(e.currentTarget as HTMLElement).focus({ preventScroll: true })}
 						>
 							{label}
 							{#if key}
@@ -275,7 +282,7 @@
 									>{key}</span
 								>
 							{/if}
-						</button>
+						</svelte:element>
 						{#if choices}
 							<div class="flex" role="group" aria-label={label} onpointerenter={() => focusItem(i)}>
 								{#each choices as { label, on, pick } (label)}
@@ -463,7 +470,9 @@
 	}
 
 	.entry {
+		display: flex;
 		height: 2.75rem;
+		text-decoration: none;
 		align-items: center;
 		gap: 0.75rem;
 		padding: 0 1rem 0 0.5rem;

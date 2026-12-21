@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { dev } from '$app/environment';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
+	import { isScreen, screenPath, type Screen } from '$lib/data/orbitalVelocity/screens';
 	import { afterPaint } from '$lib/client/afterPaint';
 	import { connectGame, type GameSocket, type GameSocketStatus } from '$lib/client/gameSocket';
 	import { ROCK_BREAKUP, ROCK_HITS } from '$lib/data/orbitalVelocity/asteroids';
@@ -1320,6 +1322,10 @@
 		togglePanel(which);
 	}
 
+	/** On the title screen a panel is a link to its address. In the game it opens in place. */
+	const screenItem = (screen: Screen) =>
+		started ? { action: () => showPanel(screen) } : { href: screenPath(screen) };
+
 	function quit() {
 		onquit({
 			system: system.id,
@@ -1348,23 +1354,16 @@
 					}
 				]
 			: []),
-		{ label: 'Options', key: 'O', action: () => showPanel('options') },
-		{ label: 'Help', key: 'H', action: () => showPanel('help') },
+		{ label: 'Options', key: 'O', ...screenItem('options') },
+		{ label: 'Help', key: 'H', ...screenItem('help') },
 		...(started
 			? []
 			: [
-					{ label: 'Ships', action: () => showPanel('ships') },
-					{ label: 'Space objects', action: () => showPanel('objects') },
-					{
-						label: 'Codex',
-						action: () => {
-							// Its pictures are drawn by the game, which loads on the title screen only when set to.
-							if (account) unload ??= load();
-							showPanel('codex');
-						}
-					},
-					{ label: 'Change log', action: () => showPanel('changes') },
-					...(dev ? [{ label: 'Interface', action: () => showPanel('interface') }] : [])
+					{ label: 'Ships', ...screenItem('ships') },
+					{ label: 'Space objects', ...screenItem('objects') },
+					{ label: 'Codex', ...screenItem('codex') },
+					{ label: 'Change log', ...screenItem('changes') },
+					...(dev ? [{ label: 'Interface', ...screenItem('interface') }] : [])
 				]),
 		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : [])
 	]);
@@ -1376,6 +1375,29 @@
 			pick: () => void setView(size)
 		}))
 	);
+
+	const screenOf = (shown: typeof panel) => (isScreen(shown) ? shown : null);
+
+	/** Opens the panel the address names, as on a link to /orbital-velocity/ships or going back. */
+	$effect(() => {
+		const named = page.params.screen;
+		untrack(() => {
+			const screen = isScreen(named) && (dev || named !== 'interface') ? named : null;
+			if (screen === screenOf(panel)) return;
+			if (screen === 'codex' && account) unload ??= load();
+			if (screen) panel = screen;
+			else if (screenOf(panel)) panel = null;
+		});
+	});
+
+	/** Keeps the address on the open panel, so it can be linked to and reloaded. */
+	$effect(() => {
+		const screen = screenOf(panel);
+		untrack(() => {
+			if (screen === (page.params.screen ?? null)) return;
+			void goto(screenPath(screen), { noScroll: true, keepFocus: true, replaceState: started });
+		});
+	});
 
 	function togglePanel(which: NonNullable<typeof panel>) {
 		panel = panel === which ? null : which;

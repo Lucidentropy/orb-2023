@@ -4,7 +4,7 @@
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { SMALL_VIEW, VIEW_COOKIE } from '$lib/data/orbitalVelocity/viewSize';
 	import type { PilotSave } from '$lib/types/orbitalVelocity';
-	import GameCanvas from './GameCanvas.svelte';
+	import GameCanvas from '../GameCanvas.svelte';
 
 	let { data } = $props();
 

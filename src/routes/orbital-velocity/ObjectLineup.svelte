@@ -44,6 +44,8 @@
 	/** How tall a part of the line the view shows, and the least and most that enlarges it. */
 	const LINE_HEIGHT = 900;
 	const LINE_ZOOM = [0.6, 3];
+	/** Milliseconds a new seed waits before the planet is drawn with it, so sliding through seeds stays smooth. */
+	const SEED_WAIT = 300;
 
 	interface Props {
 		onclose: () => void;
@@ -117,13 +119,19 @@
 	const start = $derived(picked === null ? null : starting[picked]);
 	const changed = $derived(JSON.stringify(now) !== JSON.stringify(start));
 
+	let seedTimer: ReturnType<typeof setTimeout> | undefined;
+
 	/** Changes the picked planet, only for as long as the line-up is open. */
 	function tune(changes: Partial<Tuned>) {
 		const planet = planetAt(picked);
 		if (picked === null || !planet || !now) return;
 		const next = { ...now, ...changes };
 		tuned = tuned.with(picked, next);
-		Object.assign(planet, structuredClone(next.look), { spin: next.spin });
+		const reseeded = next.look.surface.seed !== planet.surface.seed;
+		const apply = () => Object.assign(planet, structuredClone(next.look), { spin: next.spin });
+		clearTimeout(seedTimer);
+		if (reseeded) seedTimer = setTimeout(apply, SEED_WAIT);
+		else apply();
 		if (changes.axis) Object.assign(poses[picked], restingPose(changes.axis));
 	}
 
@@ -382,6 +390,7 @@
 			draw(stage, scene);
 		});
 		return () => {
+			clearTimeout(seedTimer);
 			cancelAnimationFrame(frame);
 			scene.dispose();
 			stage.dispose();
@@ -444,6 +453,14 @@
 						style:scale={1 / view.zoom}
 						aria-hidden="true">{entry.name}</span
 					>
+					{#if picked === i && tuned[i]}
+						<span
+							class="seed pointer-events-none absolute left-1/2 font-mono text-xs whitespace-nowrap text-orb-muted"
+							style:top="calc(50% + {nameAt(entry) / view.zoom}px)"
+							style:scale={1 / view.zoom}
+							aria-hidden="true">Seed {tuned[i].look.surface.seed}</span
+						>
+					{/if}
 				</button>
 			{/each}
 		</div>
@@ -453,7 +470,7 @@
 		title="Space objects"
 		hint={trouble ||
 			(progress < 1
-				? `Loading… ${Math.round(progress * 100)}%`
+				? 'Loading…'
 				: picked !== null
 					? 'Drag to turn it, scroll to zoom.'
 					: 'One of every kind of thing out there. Drag or scroll to see the rest.')}
@@ -478,6 +495,28 @@
 			>
 		{/each}
 	</ScreenHeader>
+
+	{#if progress < 1 && !trouble}
+		<div
+			class="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-black/70"
+			out:fade={{ duration: isCalm() ? 0 : 300 }}
+		>
+			<div class="flex w-72 max-w-[80%] flex-col gap-2 text-sm text-orb-muted">
+				<div class="flex justify-between gap-4">
+					<span>Loading the space objects</span>
+					<span>{Math.round(progress * 100)}%</span>
+				</div>
+				<div
+					class="game-progress"
+					role="progressbar"
+					aria-label="Loading the space objects"
+					aria-valuenow={Math.round(progress * 100)}
+				>
+					<div class="game-progress-bar" style:width="{progress * 100}%"></div>
+				</div>
+			</div>
+		</div>
+	{/if}
 
 	{#if slot && picked !== null}
 		<aside
@@ -575,6 +614,12 @@
 		color: var(--orb-highlight);
 		text-shadow: 0 0 4px black;
 		transition: opacity 0.2s ease;
+	}
+
+	.seed {
+		transform: translate(-50%, 1.75rem);
+		transform-origin: 0 0;
+		text-shadow: 0 0 4px black;
 	}
 
 	.object:hover .name {
