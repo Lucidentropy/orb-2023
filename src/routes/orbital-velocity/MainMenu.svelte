@@ -3,7 +3,7 @@
 	import { fade } from 'svelte/transition';
 	import { STAR_COLORS } from '$lib/data/orbitalVelocity/space';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
-	import { MENU_PLANET_ROOM, menuPlanet } from './menuPlanet';
+	import { MENU_PLANET_ROOM, MENU_SEEDS, menuPlanet, newMenuSeed } from './menuPlanet';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 
 	interface Item {
@@ -101,8 +101,9 @@
 		const across = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
 		if (!(steps || across) || behind || event.defaultPrevented) return;
 		const { target } = event;
+		if (target instanceof Element && target.closest('input, textarea, select')) return;
 		if (target instanceof Element && !section.contains(target))
-			if (target.closest('input, textarea, select, dialog, [role="dialog"]')) return;
+			if (target.closest('dialog, [role="dialog"]')) return;
 		if (!steps) {
 			if (across && shown[active]?.choices) event.preventDefault();
 			return pickBy(across ?? 0);
@@ -112,6 +113,34 @@
 		do next = (next + steps + items.length) % items.length;
 		while (items[next].disabled && next !== active);
 		focusItem(next);
+	}
+
+	/** The title screen's planet, or null until it's picked in the browser. */
+	let seed = $state<number | null>(null);
+	let copied = $state(false);
+	let showPlanet: (seed: number) => void = () => {};
+
+	function planet(canvas: HTMLCanvasElement) {
+		const first = newMenuSeed();
+		seed = first;
+		const { show, dispose } = menuPlanet(canvas, first, (now) => {
+			seed = now;
+			copied = false;
+		});
+		showPlanet = show;
+		return dispose;
+	}
+
+	function pickSeed(input: HTMLInputElement) {
+		const wanted = Number(input.value);
+		const fine = /^\d+$/.test(input.value.trim()) && wanted < MENU_SEEDS;
+		if (fine) showPlanet(wanted);
+		else input.value = `${seed}`;
+	}
+
+	async function copySeed() {
+		await navigator.clipboard.writeText(`${seed}`);
+		copied = true;
 	}
 
 	function stars(canvas: HTMLCanvasElement) {
@@ -173,12 +202,12 @@
 						<span>{Math.round(loading * 100)}%</span>
 					</div>
 					<div
-						class="progress"
+						class="game-progress"
 						role="progressbar"
 						aria-label="Loading the game"
 						aria-valuenow={Math.round(loading * 100)}
 					>
-						<div class="progress-bar" style:width="{loading * 100}%"></div>
+						<div class="game-progress-bar" style:width="{loading * 100}%"></div>
 					</div>
 				{:else}
 					<span class="game-text text-lg text-white">{note}</span>
@@ -190,7 +219,7 @@
 			<div class="sky absolute inset-y-0" aria-hidden="true">
 				<div class="center">
 					{#if !started}
-						<canvas class="planet" style:--room={MENU_PLANET_ROOM} {@attach menuPlanet}></canvas>
+						<canvas class="planet" style:--room={MENU_PLANET_ROOM} {@attach planet}></canvas>
 					{/if}
 					<div class="path"></div>
 					<div class="path outer"><span class="moon"></span></div>
@@ -244,6 +273,22 @@
 			<button class="choice game-text" class:on aria-pressed={on} onclick={pick}>{label}</button>
 		{/each}
 	</div>
+	{#if !started && seed !== null}
+		<div class="absolute bottom-2 left-4 z-2 flex items-center gap-2 text-xs text-orb-subtle">
+			<label class="flex items-center gap-2">
+				Planet seed
+				<input
+					class="seed tabular-nums"
+					inputmode="numeric"
+					maxlength="6"
+					title="Type a seed and press Enter to see its planet"
+					value={seed}
+					onchange={(e) => pickSeed(e.currentTarget)}
+				/>
+			</label>
+			<button class="choice seed-copy" onclick={copySeed}>{copied ? 'Copied' : 'Copy'}</button>
+		</div>
+	{/if}
 	<p class="pointer-events-none absolute right-4 bottom-2 m-0 text-xs text-orb-subtle">
 		v{VERSION}
 	</p>
@@ -412,6 +457,27 @@
 		background: none;
 		color: var(--orb-muted);
 		font-size: 1rem;
+		outline: none;
+	}
+
+	.choice.seed-copy {
+		font-size: 0.75rem;
+	}
+
+	.seed {
+		width: 4.5rem;
+		padding: 0.25rem 0.375rem;
+		border: 0;
+		border-bottom: 1px solid var(--orb-border);
+		border-radius: 0;
+		background: none;
+		color: var(--orb-highlight);
+		font-size: 0.75rem;
+	}
+
+	.seed:focus {
+		border-bottom-color: var(--orb-highlight);
+		color: white;
 		outline: none;
 	}
 

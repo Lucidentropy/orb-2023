@@ -7,6 +7,7 @@ import { gentle, nextFrame, type Pause } from './pause';
 import { warmPlanetShaders } from './planetMaps';
 import { PlanetRenderer } from './planetRenderer';
 import { planetRecipe } from './planetTypes';
+import { seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
 import { randomProps } from './randomize';
 import { Stage } from './stage';
@@ -22,14 +23,17 @@ const SETTLE_MS = 1500;
 const FADE_OUT_MS = 1800;
 const FADE_IN_MS = 2200;
 
-const chance = (odds: number) => Math.random() < odds;
+/** Seeds go from 0 up to this, so they're short enough to write down. */
+export const MENU_SEEDS = 1000000;
+export const newMenuSeed = () => Math.floor(Math.random() * MENU_SEEDS);
 
 /** A random version of one of the ready-made looks, with or without air, clouds, a shell, rings and cities. */
-function randomMenuLook(): PlanetLook {
+function randomMenuLook(random: Random): PlanetLook {
+	const chance = (odds: number) => random() < odds;
 	const looks: PlanetLook[] = Object.values(PLANET_LOOKS);
-	const base = structuredClone(looks[Math.floor(Math.random() * looks.length)]);
+	const base = structuredClone(looks[Math.floor(random() * looks.length)]);
 	if (base.surface.type === 'star') {
-		const { surface, ...rest } = randomLook(base);
+		const { surface, ...rest } = randomLook(base, random);
 		if (surface.type !== 'star') return base;
 		const corona = Math.min(surface.corona, REACH - 1);
 		const flareHeight = Math.min(surface.flareHeight, (REACH - 1.05) / 1.15);
@@ -45,10 +49,10 @@ function randomMenuLook(): PlanetLook {
 		: null;
 	base.rings = chance(0.4) ? ringedGiant.rings : null;
 	base.cities = base.surface.type !== 'gas' && chance(0.45) ? STARTING_CITIES : null;
-	const look = randomLook(base);
+	const look = randomLook(base, random);
 	if (look.rings) {
-		const inner = 1.1 + Math.random() * 0.15;
-		const outer = inner + 0.12 + Math.random() * (REACH - inner - 0.12);
+		const inner = 1.1 + random() * 0.15;
+		const outer = inner + 0.12 + random() * (REACH - inner - 0.12);
 		look.rings = { ...look.rings, inner, outer };
 	}
 	return look;
@@ -60,7 +64,7 @@ function warmEveryKind(): void {
 	warmPlanetShaders(recipes.flatMap(({ height, color }) => (height ? [height, color] : [color])));
 }
 
-const randomPlanet = (): Planet => ({
+const randomPlanet = (random: Random): Planet => ({
 	id: 'menu',
 	kind: 'planet',
 	name: '',
@@ -71,29 +75,34 @@ const randomPlanet = (): Planet => ({
 	x: 0,
 	y: 0,
 	orbit: null,
-	...randomProps({ kind: 'planet' }),
-	...randomMenuLook(),
+	...randomProps({ kind: 'planet' }, random),
+	...randomMenuLook(random),
 	radius: RADIUS
 });
 
-function makePlanet(stage: Stage, pause: Pause) {
-	const planet = randomPlanet();
+function makePlanet(stage: Stage, pause: Pause, seed: number) {
+	const planet = randomPlanet(seededRandom(seed));
 	const renderer = new PlanetRenderer(stage, { objects: [planet] });
 	renderer
 		.start(pause)
 		.catch((err) => console.error('[orbital-velocity] menu planet failed:', err));
-	return { planet, renderer };
+	return { planet, renderer, seed };
 }
 
 /**
- * Draws the title screen's planet, another one each time, on a square canvas, until the canvas is
- * removed. Double-clicking it fades it out, and a new one in once that has been made.
+ * Draws the title screen's planet on a square canvas, until it's disposed. A seed always gives the
+ * same planet. Double-clicking fades it out, and a new one in once that has been made, which `onseed`
+ * hears of. `show` does the same for a given seed.
  */
-export function menuPlanet(canvas: HTMLCanvasElement): () => void {
+export function menuPlanet(
+	canvas: HTMLCanvasElement,
+	seed: number,
+	onseed: (seed: number) => void
+): { show: (seed: number) => void; dispose: () => void } {
 	const stage = Stage.create(canvas, true);
-	if (!stage) return () => {};
+	if (!stage) return { show: () => {}, dispose: () => {} };
 	const settled = afterPaint();
-	let shown = makePlanet(stage, () => settled.then(nextFrame));
+	let shown = makePlanet(stage, () => settled.then(nextFrame), seed);
 	let next: typeof shown | null = null;
 	let opacity = 1;
 
@@ -111,6 +120,7 @@ export function menuPlanet(canvas: HTMLCanvasElement): () => void {
 				shown.renderer.dispose();
 				shown = next;
 				next = null;
+				onseed(shown.seed);
 				madeAt = Infinity;
 			}
 		} else if (shown.renderer.made) opacity = Math.min(1, opacity + elapsed / FADE_IN_MS);
@@ -130,16 +140,22 @@ export function menuPlanet(canvas: HTMLCanvasElement): () => void {
 		shown.renderer.draw(shown.planet, 0, 0, view, view);
 	});
 
+	const show = (wanted: number) => {
+		if (wanted === (next ?? shown).seed) return;
+		next?.renderer.dispose();
+		next = makePlanet(stage, gentle, wanted);
+	};
 	const change = () => {
-		if (opacity === 1) next ??= makePlanet(stage, gentle);
+		if (opacity === 1 && !next) show(newMenuSeed());
 	};
 	canvas.addEventListener('dblclick', change);
 
-	return () => {
+	const dispose = () => {
 		cancelAnimationFrame(frame);
 		canvas.removeEventListener('dblclick', change);
 		shown.renderer.dispose();
 		next?.renderer.dispose();
 		stage.dispose();
 	};
+	return { show, dispose };
 }

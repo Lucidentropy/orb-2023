@@ -2,9 +2,11 @@ import { motionOf, moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { jumpDistanceOf } from '$lib/data/orbitalVelocity/outfits';
 import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { sendsShuttle, SHUTTLE_SECONDS } from '$lib/data/orbitalVelocity/sizeClasses';
 import { bearingTo, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 import {
+	classOdds,
 	DOCKED_SECONDS,
 	FLEETS,
 	SHIP_GROUPS,
@@ -18,7 +20,6 @@ import type {
 	Fleet,
 	ShipClass,
 	ShipClassId,
-	ShipGroup,
 	ShipGroupId,
 	ShipState,
 	StarSystem,
@@ -104,12 +105,6 @@ function pickByShare<T>(choices: [T, number][]): T | undefined {
 
 let count = 0;
 
-/** A ship's share of a group, so that each group adds up to 1. */
-function groupShare({ ships }: ShipGroup, id: ShipClassId): number {
-	const total = Object.values(ships).reduce((sum, share) => sum + share, 0);
-	return total ? (ships[id] ?? 0) / total : 0;
-}
-
 /** Flies a system's traders: each jumps in, docks somewhere for a while, and jumps out again. */
 export class Traffic {
 	traders: Trader[] = [];
@@ -132,6 +127,8 @@ export class Traffic {
 	step(now: number, dt: number): boolean {
 		let changed = false;
 		const { traffic } = this.system;
+		// The wait may have been made shorter since the last arrival.
+		if (traffic) this.nextAt = Math.min(this.nextAt, now + traffic.every[1] * 1000);
 		if (traffic && now >= this.nextAt) {
 			this.nextAt = now + between(traffic.every) * 1000;
 			const groups = this.traders.filter(({ leader }) => !leader);
@@ -139,7 +136,8 @@ export class Traffic {
 		}
 		const before = this.traders.length;
 		this.traders = this.traders.filter((trader) => {
-			const docked = trader.plan.kind === 'wait';
+			// One that sent its shuttle down is still out there, moving along with the port.
+			const docked = trader.plan.kind === 'wait' && !sendsShuttle(SHIPS[trader.ship.shipClass]);
 			const stays = this.move(trader, now, dt);
 			if (docked && trader.plan.kind === 'wait') return stays;
 			trader.at = now;
@@ -153,24 +151,9 @@ export class Traffic {
 		return this.system.links.flatMap((id) => findSystem(id) ?? []);
 	}
 
-	/**
-	 * Everyone gets a turn in proportion to the system's shares, and each group it leans toward adds
-	 * its own ships on top, as often as everyone else together at a weight of 1.
-	 */
 	private pickClass(): ShipClass {
-		const shares = this.system.traffic?.ships ?? {};
-		const base = Object.values(SHIPS).map((ship): [ShipClass, number] => [
-			ship,
-			shares[ship.id] ?? (ship.hidden ? 0 : 1 / ship.tier)
-		]);
-		const total = base.reduce((sum, [, share]) => sum + share, 0) || 1;
-		const groups = Object.entries(this.system.traffic?.groups ?? {}) as [ShipGroupId, number][];
-		const classes = base.map(([ship, share]): [ShipClass, number] => [
-			ship,
-			share / total +
-				groups.reduce((sum, [id, weight]) => sum + weight * groupShare(SHIP_GROUPS[id], ship.id), 0)
-		]);
-		return pickByShare(classes) ?? classes[0][0];
+		const { traffic } = this.system;
+		return (traffic && pickByShare(classOdds(traffic))) ?? Object.values(SHIPS)[0];
 	}
 
 	/** How often a fleet comes, more so where a group the system leans toward includes it. */
@@ -328,9 +311,15 @@ export class Traffic {
 		}
 		if (plan.kind === 'follow') return this.follow(trader, dt);
 		if (plan.kind === 'wait') {
-			if (now < plan.until) return true;
 			const { x, y } = plan.port;
 			const { vx, vy } = motionOf(plan.port);
+			if (sendsShuttle(SHIPS[ship.shipClass])) {
+				Object.assign(ship, { x: ship.x + vx * dt, y: ship.y + vy * dt, vx, vy });
+				// It waits for the shuttle to come back up before it goes.
+				if (now >= plan.until - SHUTTLE_SECONDS * 1000) ship.landed = null;
+				return now < plan.until || this.leave(trader);
+			}
+			if (now < plan.until) return true;
 			Object.assign(ship, { x, y, vx, vy, landed: null });
 			return this.leave(trader);
 		}
@@ -353,12 +342,16 @@ export class Traffic {
 			if (!arrived) return true;
 			this.jumpTo(trader, plan.to);
 		} else if (plan.kind === 'patrol') {
-			if (now > plan.until || (arrived && plan.left <= 1)) return this.leave(trader);
+			if (now > plan.until) return this.leave(trader);
+			// The biggest ships call at a port before they go.
+			if (arrived && plan.left <= 1)
+				return sendsShuttle(SHIPS[ship.shipClass]) ? this.dock(trader, now) : this.leave(trader);
 			if (arrived) this.patrol(trader, plan.left - 1, plan.until);
 		} else if (arrived || this.canDock(plan.port, ship)) {
 			const { vx, vy } = motionOf(plan.port);
-			Object.assign(ship, { vx, vy, thrust: false, landed: plan.port.id });
-			const until = now + between(DOCKED_SECONDS) * 1000;
+			Object.assign(ship, { vx, vy, thrust: false, retro: false, landed: plan.port.id });
+			const trips = sendsShuttle(SHIPS[ship.shipClass]) ? SHUTTLE_SECONDS * 2 : 0;
+			const until = now + (between(DOCKED_SECONDS) + trips) * 1000;
 			trader.plan = { kind: 'wait', port: plan.port, until };
 		} else if (now > plan.until) return this.leave(trader);
 		return true;
@@ -366,6 +359,7 @@ export class Traffic {
 
 	/** Well over the port and as good as stopped next to it. */
 	private canDock(port: SystemObject, ship: ShipState): boolean {
+		if (sendsShuttle(SHIPS[ship.shipClass])) return false;
 		const { vx, vy } = motionOf(port);
 		const distance = Math.hypot(port.x - ship.x, port.y - ship.y);
 		return (
@@ -425,15 +419,23 @@ export class Traffic {
 			this.patrol(trader, whole(PATROL_STOPS), now + PATIENCE * 1000);
 			return;
 		}
-		const port = this.pickPort(trader.ship.shipClass);
-		if (!port) this.leave(trader);
-		else
-			trader.plan = {
-				kind: 'dock',
-				port,
-				pilot: new Autopilot(port, true),
-				until: now + PATIENCE * 1000
-			};
+		this.dock(trader, now);
+	}
+
+	/** Heads for a port. Ships too big to land stop next to it. Returns false if there's nowhere to go. */
+	private dock(trader: Trader, now: number): boolean {
+		const { shipClass } = trader.ship;
+		const port = this.pickPort(shipClass);
+		if (!port) return this.leave(trader);
+		const ship = SHIPS[shipClass];
+		const room = sendsShuttle(ship) ? port.radius + ship.stats.length / 2 : 0;
+		trader.plan = {
+			kind: 'dock',
+			port,
+			pilot: new Autopilot(port, true, room),
+			until: now + PATIENCE * 1000
+		};
+		return true;
 	}
 
 	/** Heads out to where it can jump from. Returns false if there's nowhere to go. */

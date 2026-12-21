@@ -4,6 +4,7 @@ import type {
 	Weapon,
 	WeaponGuidance,
 	WeaponId,
+	WeaponSeeker,
 	OutfitGroup
 } from '$lib/types/orbitalVelocity';
 import type { CodexEdit, EditableKind } from './codexEdits';
@@ -54,8 +55,14 @@ const GUIDANCE: Record<WeaponGuidance, string> = {
 	beam: 'A beam that reaches its range at once',
 	rocket: 'Rockets that speed up as they go',
 	missile: 'Missiles that steer for their target',
+	torpedo: 'Slow, heavy torpedoes',
 	bomb: 'Bombs that drift and go off near rocks'
 };
+
+function followedBy({ rocks, ships, smallest }: WeaponSeeker): string {
+	const what = [...(rocks ? ['rocks'] : []), ...(ships ? ['the targeted ship'] : [])];
+	return what.length ? `${what.join(' and ')}, from ${smallest} across` : 'Nothing';
+}
 
 function weaponFacts(weapon: Weapon): [string, string][] {
 	const perSecond = (weapon.damage.hull / weapon.reload).toFixed(0);
@@ -67,6 +74,9 @@ function weaponFacts(weapon: Weapon): [string, string][] {
 		],
 		['Reload', `${weapon.reload} s`],
 		['Range', `${Math.round(rangeOf(weapon))}`],
+		...(weapon.acceleration ? [['Speed', `${weapon.speed}`] as [string, string]] : []),
+		...(weapon.homing ? [['Turning', degrees(weapon.homing)] as [string, string]] : []),
+		...(weapon.seeker ? [['Follows', followedBy(weapon.seeker)] as [string, string]] : []),
 		...(weapon.blast ? [['Blast', `${weapon.blast}`] as [string, string]] : [])
 	];
 }

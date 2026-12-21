@@ -251,6 +251,13 @@ export class AsteroidRenderer {
 		return shown ? [...this.asteroids, ...this.pieces] : [];
 	}
 
+	/** Whether a rock is still in one piece. */
+	has(rock: Asteroid): boolean {
+		return (
+			!crumbling(rock) && (this.asteroids.includes(rock) || this.pieces.some((a) => a === rock))
+		);
+	}
+
 	/** The rock at a place in the system. */
 	rockAt(x: number, y: number): Asteroid | null {
 		return this.rocks.findLast((a) => Math.hypot(a.x - x, a.y - y) < a.radius * 0.9) ?? null;
@@ -353,6 +360,7 @@ export class AsteroidRenderer {
 			const piece = asPiece(rock);
 			if (piece.left !== null) continue;
 			const body = { ...piece, mass: ROCK_HITS.density * piece.radius ** 3 };
+			const { vx: shipVx, vy: shipVy } = ship;
 			const speed = collide(ship, body);
 			if (speed === null) continue;
 			const { x, y, vx, vy } = body;
@@ -360,7 +368,11 @@ export class AsteroidRenderer {
 			this.loosen(rock, piece);
 			const force = speed * Math.sqrt(ship.mass / (ship.mass + body.mass));
 			const broke = force > ROCK_HITS.breakSpeed;
-			if (broke) this.break(piece);
+			if (broke) {
+				this.break(piece);
+				ship.vx = shipVx + (ship.vx - shipVx) * ROCK_HITS.brokenPush;
+				ship.vy = shipVy + (ship.vy - shipVy) * ROCK_HITS.brokenPush;
+			}
 			hits.push({ rock: piece, speed, broke });
 		}
 		return hits;

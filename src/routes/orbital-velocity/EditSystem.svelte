@@ -3,6 +3,7 @@
 	import AddObject from './AddObject.svelte';
 	import LightEditor from './LightEditor.svelte';
 	import SystemEditor from './SystemEditor.svelte';
+	import TrafficEditor from './TrafficEditor.svelte';
 	import TuneTabs from './TuneTabs.svelte';
 
 	interface Props {
@@ -18,7 +19,11 @@
 		onasteroids: () => void;
 		/** Called once an object has been added, so the scene can draw it. */
 		onadded: (object: SystemObject) => void;
-		tab?: 'system' | 'objects' | 'add';
+		/** Called once an object has been taken out. */
+		onremoved: (object: SystemObject) => void;
+		/** ID of where the ship is landed. */
+		landed: string | null;
+		tab?: 'system' | 'traffic' | 'objects' | 'add';
 	}
 
 	let {
@@ -31,6 +36,8 @@
 		onrelease,
 		onasteroids,
 		onadded,
+		onremoved,
+		landed,
 		tab = $bindable('system')
 	}: Props = $props();
 </script>
@@ -45,6 +52,7 @@
 	<TuneTabs
 		tabs={[
 			['system', 'System'],
+			['traffic', 'Traffic'],
 			['objects', 'Objects'],
 			['add', 'Add object']
 		]}
@@ -53,6 +61,8 @@
 	<div class="mt-3 flex min-h-0 flex-1 flex-col">
 		{#if tab === 'system'}
 			<LightEditor {system} {onrelease} {onasteroids} inline />
+		{:else if tab === 'traffic' && system.traffic}
+			<TrafficEditor {system} {onrelease} />
 		{:else if tab === 'objects' && system.objects.length}
 			<SystemEditor
 				{system}
@@ -60,6 +70,8 @@
 				{revision}
 				{onselect}
 				{onedit}
+				{onremoved}
+				{landed}
 				{onrelease}
 				inline
 			/>

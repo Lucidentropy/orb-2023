@@ -72,13 +72,48 @@ export function placeAdded(id: string, entry: unknown): SystemObject | null {
 	return null;
 }
 
-/** The objects added to a system in the game, after those it was made with. */
-export function withAdded(saved: object, objects: SystemObject[]): SystemObject[] {
-	const taken = new Set(objects.map(({ id }) => id));
-	const added = Object.entries(saved).flatMap(([id, entry]) =>
-		taken.has(id) ? [] : (placeAdded(id, entry) ?? [])
+const taken = new WeakMap<SystemObject[], SystemObject[]>();
+
+/** What was taken out of a system's objects. It stays in the system's file, so it can be put back. */
+export const takenFrom = (objects: SystemObject[]): SystemObject[] => taken.get(objects) ?? [];
+
+/** An object can't go around something that isn't there, so it goes around the middle instead. */
+function checkParent({ orbit }: SystemObject, objects: SystemObject[]): void {
+	if (orbit?.parent && !objects.some(({ id }) => id === orbit.parent)) orbit.parent = null;
+}
+
+export function takeOut(object: SystemObject, objects: SystemObject[]): void {
+	taken.set(objects, [...takenFrom(objects), object]);
+	objects.splice(objects.indexOf(object), 1);
+}
+
+export function putBack(object: SystemObject, objects: SystemObject[]): void {
+	taken.set(
+		objects,
+		takenFrom(objects).filter((other) => other !== object)
 	);
-	return [...objects, ...added];
+	checkParent(object, objects);
+	objects.push(object);
+}
+
+/**
+ * The objects added to a system in the game, after those it was made with, without the ones that
+ * its file lists as removed.
+ */
+export function withAdded(saved: object, objects: SystemObject[]): SystemObject[] {
+	const known = new Set(objects.map(({ id }) => id));
+	const added = Object.entries(saved).flatMap(([id, entry]) =>
+		known.has(id) ? [] : (placeAdded(id, entry) ?? [])
+	);
+	const all = [...objects, ...added];
+	const { removed = [] } = saved as { removed?: string[] };
+	const left = all.filter(({ id }) => !removed.includes(id));
+	taken.set(
+		left,
+		all.filter(({ id }) => removed.includes(id))
+	);
+	for (const object of left) checkParent(object, left);
+	return left;
 }
 
 /** An ID for a new object, from its name, that no object in the system has yet. */

@@ -1,4 +1,15 @@
-import type { Fleet, ShipGroup, ShipGroupId, SystemTraffic } from '$lib/types/orbitalVelocity';
+import type {
+	Fleet,
+	ShipClass,
+	ShipClassId,
+	ShipGroup,
+	ShipGroupId,
+	SystemTraffic
+} from '$lib/types/orbitalVelocity';
+import { FACTIONS } from './factions';
+import { isObject } from './lookTuning';
+import { SHIPS } from './ships';
+import { isAllowed, type NumberControl } from './tuning';
 
 /** What a system gets unless it has its own. */
 export const DEFAULT_TRAFFIC: SystemTraffic = {
@@ -65,29 +76,82 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	}
 };
 
-/** The most a group can be leaned toward. */
-export const GROUP_MOST = 10;
+export const TRAFFIC_NUMBERS: Record<'most' | 'fleets' | 'pilots', NumberControl> = {
+	most: { label: 'Most at once', min: 0, max: 40, step: 1 },
+	fleets: { label: 'Share of fleets', min: 0, max: 1, step: 0.01 },
+	pilots: { label: 'Share of named pilots', min: 0, max: 1, step: 0.01 }
+};
+export const ARRIVAL_SECONDS: NumberControl = { label: 'Arrivals', min: 1, max: 300, step: 1 };
+/** How common a ship class, faction or group is next to the others. */
+export const WEIGHT: NumberControl = { label: 'Weight', min: 0, max: 10, step: 0.05 };
 
-/** Reads a system's ship groups from a request or file, or null if any is not allowed. */
-export function readGroups(value: unknown): NonNullable<SystemTraffic['groups']> | null {
-	if (value === undefined) return {};
-	if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-	const entries = Object.entries(value);
-	const fine = entries.every(
-		([id, weight]) =>
-			id in SHIP_GROUPS &&
-			typeof weight === 'number' &&
-			Number.isFinite(weight) &&
-			weight >= 0 &&
-			weight <= GROUP_MOST
-	);
-	return fine ? Object.fromEntries(entries.filter(([, weight]) => weight > 0)) : null;
+/** How common a class is where a system doesn't say so. */
+export const usualWeight = ({ hidden, tier }: ShipClass) => (hidden ? 0 : 1 / tier);
+
+/** A ship's share of a group, so that each group adds up to 1. */
+function groupShare({ ships }: ShipGroup, id: ShipClassId): number {
+	const total = Object.values(ships).reduce((sum, share) => sum + share, 0);
+	return total ? (ships[id] ?? 0) / total : 0;
 }
 
-/** A system's traffic with the groups saved in its data file. */
+/**
+ * The odds of each class, adding up to 1. Everyone gets a turn in proportion to the system's
+ * weights, and each group it leans toward adds its own ships on top, as often as everyone else
+ * together at a weight of 1.
+ */
+export function classOdds({ ships, groups = {} }: SystemTraffic): [ShipClass, number][] {
+	const base = Object.values(SHIPS).map((ship): [ShipClass, number] => [
+		ship,
+		ships[ship.id] ?? usualWeight(ship)
+	]);
+	const total = base.reduce((sum, [, share]) => sum + share, 0) || 1;
+	const leanings = Object.entries(groups) as [ShipGroupId, number][];
+	const odds = base.map(([ship, share]): [ShipClass, number] => [
+		ship,
+		share / total +
+			leanings.reduce((sum, [id, weight]) => sum + weight * groupShare(SHIP_GROUPS[id], ship.id), 0)
+	]);
+	const all = odds.reduce((sum, [, share]) => sum + share, 0) || 1;
+	return odds.map(([ship, share]) => [ship, share / all]);
+}
+
+const areWeights = (value: unknown, known: object) =>
+	isObject(value) &&
+	Object.entries(value).every(
+		([id, weight]) => Object.hasOwn(known, id) && isAllowed(WEIGHT, weight)
+	);
+
+const TRAFFIC_CHECKS: Record<keyof SystemTraffic, (value: unknown) => boolean> = {
+	most: (value) => isAllowed(TRAFFIC_NUMBERS.most, value),
+	every: (value) =>
+		Array.isArray(value) &&
+		value.length === 2 &&
+		value.every((seconds) => isAllowed(ARRIVAL_SECONDS, seconds)) &&
+		value[0] <= value[1],
+	fleets: (value) => isAllowed(TRAFFIC_NUMBERS.fleets, value),
+	pilots: (value) => isAllowed(TRAFFIC_NUMBERS.pilots, value),
+	ships: (value) => areWeights(value, SHIPS),
+	factions: (value) => areWeights(value, FACTIONS),
+	groups: (value) => areWeights(value, SHIP_GROUPS)
+};
+
+/** The parts of a system's traffic that are there and allowed. */
+function allowedTraffic(value: unknown): Partial<SystemTraffic> {
+	if (!isObject(value)) return {};
+	const fine = Object.entries(TRAFFIC_CHECKS).filter(([key, isFine]) => isFine(value[key]));
+	return Object.fromEntries(fine.map(([key]) => [key, value[key]]));
+}
+
+/** Reads a system's traffic from a request, or null if any of it is missing or not allowed. */
+export function readTraffic(value: unknown): SystemTraffic | null {
+	const read = allowedTraffic(value);
+	return Object.keys(TRAFFIC_CHECKS).every((key) => key in read) ? (read as SystemTraffic) : null;
+}
+
+/** A system's traffic with what's saved in its data file. */
 export function savedTraffic(saved: object, base = DEFAULT_TRAFFIC): SystemTraffic {
-	const { traffic } = saved as { traffic?: { groups?: unknown } };
-	return { ...base, groups: readGroups(traffic?.groups) ?? {} };
+	const { traffic } = saved as { traffic?: unknown };
+	return { ...base, groups: {}, ...allowedTraffic(traffic) };
 }
 
 export const FLEETS: Fleet[] = [

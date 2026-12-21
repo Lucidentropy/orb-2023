@@ -129,6 +129,26 @@ function startFor(turned: number, speed: number, time: number): number {
 	return Number((start < 0 ? start + FULL_TURN : start).toFixed(5)) % FULL_TURN;
 }
 
+/** Within this many pixels of the middle of the system, an object counts as being there. */
+const MIDDLE = 50;
+
+/**
+ * Finds new orbits for what goes around an object that's about to be removed. They follow the path
+ * that it had, stay around the middle if it was there, or stop where they are if it stood still.
+ */
+export function letGo(object: SystemObject, objects: SystemObject[], time: number): SystemObject[] {
+	const orphans = objects.filter((other) => parentOf(other, objects) === object);
+	const middle = Math.hypot(object.x, object.y) < MIDDLE;
+	for (const orphan of orphans) {
+		const [x, y] = [Math.round(orphan.x), Math.round(orphan.y)];
+		const path = object.orbit ?? (middle ? { ...orphan.orbit!, parent: null } : null);
+		setOrbit(orphan, null);
+		Object.assign(orphan, { x, y });
+		if (path) setOrbit(orphan, orbitThrough(path, objects, { x, y }, time));
+	}
+	return orphans;
+}
+
 /** The orbit at another speed, without the object jumping to another place along it. */
 export function withSpeed(orbit: ObjectOrbit, speed: number, time: number): ObjectOrbit {
 	const turned = orbit.start + (orbit.speed * time) / 1000;

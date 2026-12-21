@@ -129,11 +129,11 @@
 		</div>
 	{/if}
 	{#snippet actions()}
-		<button class="btn-primary" onclick={onleave}>
+		<button class="game-btn-primary" onclick={onleave}>
 			{port.kind === 'station' ? 'Undock' : 'Take off'} (L)
 		</button>
 		{#if view !== 'port'}
-			<button class="btn-secondary" onclick={() => onview('port')}>Back</button>
+			<button class="game-btn-secondary" onclick={() => onview('port')}>Back</button>
 		{/if}
 	{/snippet}
 </GameWindow>

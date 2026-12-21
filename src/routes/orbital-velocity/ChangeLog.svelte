@@ -31,6 +31,6 @@
 		</div>
 	{/each}
 	{#snippet actions()}
-		<button class="btn-secondary" onclick={onclose}>Close</button>
+		<button class="game-btn-secondary" onclick={onclose}>Close</button>
 	{/snippet}
 </GameWindow>

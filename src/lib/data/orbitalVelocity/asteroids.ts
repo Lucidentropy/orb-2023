@@ -100,12 +100,14 @@ export const ROCK_BREAKUP = {
 
 export const ROCK_HITS = {
 	/** Tons for each cubic pixel of a rock's radius. The largest weigh more than any ship, small ones next to nothing. */
-	density: 0.0011,
+	density: 0.00055,
 	/**
 	 * Pixels per second that break a rock which is light next to the ship. Heavier rocks take more,
 	 * by the square root of how the two weights compare.
 	 */
-	breakSpeed: 170,
+	breakSpeed: 85,
+	/** Share of a bounce that the ship still feels when the rock breaks. */
+	brokenPush: 0.5,
 	/** Hits slower than this raise no dust. */
 	dustSpeed: 40
 };

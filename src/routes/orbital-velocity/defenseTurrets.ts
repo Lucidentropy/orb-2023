@@ -9,6 +9,7 @@ import type {
 	StarSystem
 } from '$lib/types/orbitalVelocity';
 import type { AsteroidRenderer } from './asteroidRenderer';
+import type { Effects } from './effects/effects';
 import type { ShipRenderer, ShownWeapon } from './shipRenderer';
 import { Shots, type ShotHit } from './shots';
 
@@ -76,6 +77,11 @@ export class DefenseTurrets {
 			);
 			return shots.step(dt, rocks, () => null);
 		});
+	}
+
+	/** Adds the smoke of everything they've fired. */
+	smoke(effects: Effects, now: number, dt: number): void {
+		for (const shots of this.shots.values()) shots.smoke(effects, now, dt);
 	}
 
 	/** How a turret's gun is drawn: still, once it's broken. */

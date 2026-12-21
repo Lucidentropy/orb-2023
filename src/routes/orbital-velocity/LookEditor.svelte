@@ -125,10 +125,10 @@
 {/snippet}
 
 {#snippet toggle(label: string, checked: boolean, set: (on: boolean) => void)}
-	<label class="check mt-2 border-t border-border-faint pt-3 text-white">
+	<label class="game-check mt-2 border-t border-border-faint pt-3 text-white">
 		<input
 			type="checkbox"
-			class="check-input"
+			class="game-check-box"
 			{checked}
 			onchange={(e) => set(e.currentTarget.checked)}
 		/>
@@ -139,7 +139,7 @@
 <label class="flex flex-col gap-1 text-orb-muted">
 	Type
 	<select
-		class="field-input px-2 py-1"
+		class="game-field px-2 py-1"
 		value={surface.type}
 		onchange={(e) => {
 			onchange(startingLook(e.currentTarget.value as SurfaceType));

@@ -2,11 +2,13 @@
 	import {
 		PLANET_STYLES,
 		placeAdded,
+		takenFrom,
 		type NewObject,
 		type PlanetStyle
 	} from '$lib/data/orbitalVelocity/addedObjects';
 	import { PHENOMENA } from '$lib/data/orbitalVelocity/phenomena';
 	import { STATIONS } from '$lib/data/orbitalVelocity/stations';
+	import { setRemoved } from './removeObject';
 	import { addSaved } from './SystemEditor.svelte';
 	import type {
 		PhenomenonId,
@@ -42,6 +44,20 @@
 				: { kind, phenomenon }
 	);
 
+	let removed = $derived(takenFrom(system.objects));
+
+	async function restore(object: SystemObject) {
+		failed = false;
+		try {
+			await setRemoved(system, object, false);
+			addSaved(object);
+			onadded(object);
+		} catch (err) {
+			console.error('[orbital-velocity] putting an object back failed:', err);
+			failed = true;
+		}
+	}
+
 	async function add() {
 		adding = true;
 		failed = false;
@@ -75,7 +91,7 @@
 	</p>
 	<label class="flex flex-col gap-1 text-orb-muted">
 		Kind
-		<select class="field-input px-2 py-1" bind:value={kind} onchange={onrelease}>
+		<select class="game-field px-2 py-1" bind:value={kind} onchange={onrelease}>
 			<option value="planet">Planet or star</option>
 			<option value="station">Station</option>
 			<option value="phenomenon">Phenomenon</option>
@@ -84,19 +100,19 @@
 	<label class="flex flex-col gap-1 text-orb-muted">
 		Style
 		{#if kind === 'planet'}
-			<select class="field-input px-2 py-1" bind:value={style} onchange={onrelease}>
+			<select class="game-field px-2 py-1" bind:value={style} onchange={onrelease}>
 				{#each Object.entries(PLANET_STYLES) as [id, styleName] (id)}
 					<option value={id}>{styleName}</option>
 				{/each}
 			</select>
 		{:else if kind === 'station'}
-			<select class="field-input px-2 py-1" bind:value={stationClass} onchange={onrelease}>
+			<select class="game-field px-2 py-1" bind:value={stationClass} onchange={onrelease}>
 				{#each Object.keys(STATIONS) as id (id)}
 					<option value={id}>{label(id)}</option>
 				{/each}
 			</select>
 		{:else}
-			<select class="field-input px-2 py-1" bind:value={phenomenon} onchange={onrelease}>
+			<select class="game-field px-2 py-1" bind:value={phenomenon} onchange={onrelease}>
 				{#each Object.entries(PHENOMENA) as [id, { name: kindName }] (id)}
 					<option value={id}>{kindName}</option>
 				{/each}
@@ -105,11 +121,20 @@
 	</label>
 	<label class="flex flex-col gap-1 text-orb-muted">
 		Name
-		<input type="text" class="field-input px-2 py-1" maxlength="60" bind:value={name} />
+		<input type="text" class="game-field px-2 py-1" maxlength="60" bind:value={name} />
 	</label>
 	<p class="m-0 text-orb-subtle">At {Math.round(here.x)}, {Math.round(here.y)}</p>
 	<div class="flex items-center gap-2">
-		<button class="btn-primary" disabled={adding || !name.trim()} onclick={add}>Add</button>
+		<button class="game-btn-primary" disabled={adding || !name.trim()} onclick={add}>Add</button>
 		{#if failed}<span class="text-orb-muted" role="status">Couldn't add it</span>{/if}
 	</div>
+	{#if removed.length}
+		<h3 class="game-heading mt-3">Removed</h3>
+		{#each removed as object (object.id)}
+			<div class="flex items-center justify-between gap-2">
+				<span class="text-orb-highlight">{object.name || object.id}</span>
+				<button class="game-btn-secondary" onclick={() => restore(object)}>Put back</button>
+			</div>
+		{/each}
+	{/if}
 </div>

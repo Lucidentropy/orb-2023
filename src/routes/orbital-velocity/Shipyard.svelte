@@ -96,7 +96,7 @@
 			{/key}
 			<div class="flex flex-col items-start gap-2">
 				<h3 class="game-title game-title-small">{ship.name}</h3>
-				<span class="badge-primary">{sizeClassOf(ship).name}</span>
+				<span class="game-tag">{sizeClassOf(ship).name}</span>
 				<p class="m-0 text-orb-highlight">{ship.description}</p>
 				<p class="m-0 text-orb-muted">
 					Built by {SHIP_MAKERS[ship.maker].name}. {SHIP_MAKERS[ship.maker].description}
@@ -104,7 +104,7 @@
 				{#if picked === current}
 					<p class="m-0 text-orb-muted">This is the ship you're flying.</p>
 				{:else}
-					<button class="btn-primary" onclick={() => onswap(picked)}>
+					<button class="game-btn-primary" onclick={() => onswap(picked)}>
 						Swap to the {ship.name.toLowerCase()}
 					</button>
 				{/if}

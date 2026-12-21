@@ -138,7 +138,7 @@
 					</button>
 					{#if fitted}
 						<button
-							class="btn-secondary"
+							class="game-btn-secondary"
 							aria-label="Remove the {OUTFITS[fitted].name.toLowerCase()} from {name.toLowerCase()}"
 							onclick={() => mount(index, null)}>×</button
 						>
@@ -170,7 +170,7 @@
 					{WEAPON_GROUPS.includes(group as OutfitGroup) ? 'Weapons' : 'Ship systems'}
 				</h2>
 			{/if}
-			<h3 class="section-label m-0">{title}</h3>
+			<h3 class="game-heading m-0">{title}</h3>
 			<ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label={title}>
 				{#each Object.values(OUTFITS).filter((outfit) => outfit.group === group) as outfit (outfit.id)}
 					{@const fitted = !outfit.mount && ship.outfits.includes(outfit.id)}
@@ -192,7 +192,7 @@
 							{#if blocked}<div class="text-orb-muted">{blocked}</div>{/if}
 						</div>
 						<button
-							class="btn-secondary"
+							class="game-btn-secondary"
 							disabled={!!blocked}
 							aria-label="{fitted ? 'Remove' : 'Fit'} the {outfit.name.toLowerCase()}"
 							onclick={() => (outfit.mount ? mount(placeFor(outfit), outfit) : toggle(outfit))}

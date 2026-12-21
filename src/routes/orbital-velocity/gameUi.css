@@ -1,8 +1,354 @@
-/* The look of everything that opens over the game. Applies inside .game-ui, with the site's own classes underneath. */
+/*
+ * The game's own look, for everything inside .game-ui. The site's stylesheet still loads around it, but
+ * nothing in here depends on it: the palette is set again, so the site's themes stop at the game's edge,
+ * bare elements are reset, and controls have game-* classes instead of the site's.
+ */
 
 .game-ui {
+	--orb-highlight: #66ccff;
+	--orb-accent: #4075a6;
+	--orb-link: #c1e6ff;
+	--orb-success: #63d363;
+	--orb-danger: #e05a5a;
+	--orb-danger-muted: #e8afaf;
+	--orb-warning: #ffc44d;
+	--orb-bg-base: #000;
+	--orb-bg-deep: #02070e;
+	--orb-bg-mid: #06182a;
+	--orb-border: rgb(102 204 255 / 0.4);
+	--orb-border-strong: rgb(102 204 255 / 0.8);
+	--orb-border-faint: rgb(102 204 255 / 0.15);
 	--orb-radius: 0;
+	--orb-radius-sm: 0;
+	--orb-muted: color-mix(in srgb, var(--orb-highlight) 70%, #8f9bab);
+	--orb-subtle: color-mix(in srgb, var(--orb-highlight) 50%, #6b7686);
+	--font-sans: 'Noto Sans', Arial, sans-serif;
+	--font-display: 'Ropa Sans', sans-serif;
 	--game-panel: rgb(2 7 14 / 0.88);
+	--game-lit: color-mix(in srgb, var(--orb-highlight) 14%, transparent);
+	--game-lit-strong: color-mix(in srgb, var(--orb-highlight) 24%, transparent);
+	color: var(--orb-highlight);
+	color-scheme: dark;
+	font-family: var(--font-sans);
+	font-size: 0.875rem;
+	line-height: 1.5;
+}
+
+@layer base {
+	.game-ui :is(h1, h2, h3, h4, h5) {
+		margin: 0;
+		padding: 0;
+		border-radius: 0;
+		background: none;
+		color: white;
+		font-family: var(--font-display);
+		font-size: 1.5rem;
+		font-weight: 400;
+		letter-spacing: 0.04em;
+		text-shadow: none;
+	}
+
+	.game-ui section {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+	}
+
+	.game-ui section > * {
+		margin-block: 0;
+	}
+
+	.game-ui p {
+		line-height: 1.5;
+	}
+
+	.game-ui a {
+		color: var(--orb-link);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	.game-ui a:hover {
+		color: white;
+	}
+
+	.game-ui ul {
+		padding-left: 1rem;
+		list-style: square;
+	}
+
+	.game-ui :is(input, select, textarea) {
+		font-family: inherit;
+	}
+
+	.game-ui button {
+		position: relative;
+		display: inline-flex;
+		padding: 0.625rem 0.75rem;
+		border: 1px solid var(--orb-border-faint);
+		border-radius: 0;
+		background-color: rgb(0 0 0 / 0.5);
+		color: var(--orb-highlight);
+		cursor: pointer;
+		font-size: 0.75rem;
+		text-shadow: none;
+		transition:
+			color 0.15s ease,
+			border-color 0.15s ease,
+			background-color 0.15s ease;
+	}
+
+	.game-ui button:hover {
+		border-color: var(--orb-border);
+		background-color: var(--game-lit);
+		color: white;
+	}
+
+	.game-ui button:active {
+		transform: none;
+	}
+
+	.game-ui button:focus-visible {
+		outline: 1px solid var(--orb-border-strong);
+		outline-offset: 1px;
+	}
+
+	.game-ui button:disabled {
+		cursor: not-allowed;
+		opacity: 0.45;
+	}
+}
+
+@layer components {
+	.game-tabs {
+		display: flex;
+		gap: 0.25rem;
+		overflow-x: auto;
+		border-bottom: 1px solid var(--orb-border-faint);
+		scrollbar-width: none;
+	}
+
+	.game-ui .game-tab {
+		flex-shrink: 0;
+		margin-bottom: -1px;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: none;
+		color: var(--orb-muted);
+		white-space: nowrap;
+	}
+
+	.game-ui .game-tab:hover {
+		border-bottom-color: var(--orb-border);
+		color: white;
+	}
+
+	.game-ui .game-tab[aria-selected='true'] {
+		border-bottom-color: var(--orb-highlight);
+		background: var(--game-lit);
+		color: white;
+	}
+
+	.game-ui .game-btn-filter {
+		padding: 0.375rem 0.625rem;
+		border-color: transparent;
+		background: none;
+		color: var(--orb-muted);
+	}
+
+	.game-ui .game-btn-filter:hover {
+		border-color: var(--orb-border-faint);
+		color: white;
+	}
+
+	.game-ui .game-btn-filter[aria-pressed='true'] {
+		border-color: var(--orb-border-strong);
+		background: var(--game-lit);
+		color: white;
+	}
+
+	.game-field {
+		width: 100%;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--orb-border-faint);
+		border-radius: 0;
+		background-color: rgb(0 0 0 / 0.5);
+		color: var(--orb-highlight);
+		font-size: 0.875rem;
+		transition: border-color 0.15s ease;
+	}
+
+	.game-field::placeholder {
+		color: var(--orb-subtle);
+	}
+
+	.game-field:hover {
+		border-color: var(--orb-border);
+	}
+
+	.game-field:focus {
+		border-color: var(--orb-highlight);
+		box-shadow: none;
+		color: white;
+		outline: none;
+	}
+
+	.game-check {
+		display: inline-flex;
+		width: fit-content;
+		align-items: center;
+		gap: 0.5rem;
+		color: var(--orb-muted);
+		cursor: pointer;
+		font-size: 0.875rem;
+		user-select: none;
+	}
+
+	.game-check:hover {
+		color: white;
+	}
+
+	.game-check:has(:disabled) {
+		cursor: not-allowed;
+		opacity: 0.4;
+	}
+
+	.game-check-box,
+	.game-switch {
+		flex-shrink: 0;
+		margin: 0;
+		padding: 0;
+		border: 1px solid var(--orb-border);
+		border-radius: 0;
+		appearance: none;
+		background: black;
+		cursor: pointer;
+	}
+
+	.game-check-box {
+		display: inline-grid;
+		width: 0.875rem;
+		height: 0.875rem;
+		place-content: center;
+	}
+
+	.game-switch {
+		position: relative;
+		width: 2rem;
+		height: 1rem;
+	}
+
+	.game-check-box::before,
+	.game-switch::before {
+		content: '';
+		background: var(--orb-highlight);
+	}
+
+	.game-check-box::before {
+		width: 0.5rem;
+		height: 0.5rem;
+		transform: scale(0);
+		transition: transform 0.12s ease;
+	}
+
+	.game-switch::before {
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		width: 0.625rem;
+		height: 0.625rem;
+		background: var(--orb-subtle);
+		transition: transform 0.15s ease;
+	}
+
+	.game-check-box:checked::before {
+		transform: scale(1);
+	}
+
+	.game-switch:checked::before {
+		background: var(--orb-highlight);
+		transform: translateX(1rem);
+	}
+
+	.game-check-box:checked,
+	.game-switch:checked {
+		border-color: var(--orb-highlight);
+		background: var(--game-lit);
+	}
+
+	.game-check-box:focus-visible,
+	.game-switch:focus-visible {
+		outline: 1px solid var(--orb-border-strong);
+		outline-offset: 2px;
+	}
+
+	.game-progress {
+		width: 100%;
+		height: 0.375rem;
+		overflow: hidden;
+		background: var(--orb-border-faint);
+	}
+
+	.game-progress-bar {
+		height: 100%;
+		background: var(--orb-highlight);
+		transition: width 0.3s;
+	}
+
+	.game-ui .game-heading {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		color: white;
+		font-family: var(--font-display);
+		font-size: 1rem;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+	}
+
+	.game-heading::after {
+		content: '';
+		height: 1px;
+		flex: 1;
+		background: linear-gradient(90deg, var(--orb-border), transparent);
+	}
+
+	.game-tag {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.125rem 0.5rem;
+		border: 1px solid var(--orb-border);
+		background: rgb(0 0 0 / 0.5);
+		color: var(--orb-highlight);
+		font-family: var(--font-display);
+		font-size: 0.875rem;
+		letter-spacing: 0.06em;
+		line-height: 1.25;
+		text-transform: uppercase;
+	}
+
+	.game-tag-warning {
+		border-color: color-mix(in srgb, var(--orb-warning) 50%, transparent);
+		color: var(--orb-warning);
+	}
+
+	.game-error {
+		padding: 0.5rem 0.75rem;
+		border-left: 2px solid var(--orb-danger);
+		background: color-mix(in srgb, var(--orb-danger) 12%, transparent);
+		color: var(--orb-danger-muted);
+	}
+
+	/* A setting in a tuning panel: what it is on the left, and its control on the right. */
+	.tune-row {
+		display: flex;
+		min-height: 1.75rem;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
 }
 
 /* The bright corners are the same shape as the brackets around a target. */
@@ -12,8 +358,6 @@
 	flex-direction: column;
 	border: 1px solid var(--orb-border-faint);
 	background: var(--game-panel);
-	font-size: 0.875rem;
-	color-scheme: dark;
 	scrollbar-color: var(--orb-border) transparent;
 }
 
@@ -83,16 +427,15 @@
 	letter-spacing: 0.04em;
 }
 
-.game-ui :is(.btn-primary, .btn-secondary, .btn-filter, .tab) {
+.game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-filter, .game-tab) {
 	font-family: var(--font-display);
 	font-size: 1rem;
 	line-height: 1.25rem;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
-	text-shadow: none;
 }
 
-.game-ui :is(.btn-primary, .btn-secondary) {
+.game-ui :is(.game-btn-primary, .game-btn-secondary) {
 	align-items: center;
 	border-color: var(--orb-border-faint);
 	border-left: 2px solid var(--orb-border);
@@ -100,17 +443,17 @@
 	color: var(--orb-highlight);
 }
 
-.game-ui .btn-primary {
+.game-ui .game-btn-primary {
 	border-left-color: var(--orb-highlight);
-	background-color: color-mix(in srgb, var(--orb-highlight) 14%, transparent);
+	background-color: var(--game-lit);
 	color: white;
 }
 
-.game-ui :is(.btn-primary, .btn-secondary):is(:hover, :focus-visible):not(:disabled) {
+.game-ui :is(.game-btn-primary, .game-btn-secondary):is(:hover, :focus-visible):not(:disabled) {
 	border-color: var(--orb-border-strong);
 	border-left-color: white;
 	outline: none;
-	background-color: color-mix(in srgb, var(--orb-highlight) 24%, transparent);
+	background-color: var(--game-lit-strong);
 	color: white;
 	text-shadow: 0 0 0.75rem var(--orb-highlight);
 }

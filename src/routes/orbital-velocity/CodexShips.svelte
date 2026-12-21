@@ -151,11 +151,11 @@
 		{#if admin}
 			<div class="flex justify-end gap-2">
 				{#if !naming}
-					<button class="btn-secondary" onclick={() => (naming = { ...entry.values })}
+					<button class="game-btn-secondary" onclick={() => (naming = { ...entry.values })}
 						>Edit names</button
 					>
 				{/if}
-				<button class="btn-secondary" aria-pressed={tuning} onclick={() => (tuning = !tuning)}
+				<button class="game-btn-secondary" aria-pressed={tuning} onclick={() => (tuning = !tuning)}
 					>{tuning ? 'Back to the list' : 'Tune'}</button
 				>
 			</div>
@@ -177,16 +177,16 @@
 			>
 				<label class="flex flex-col gap-1">
 					<span class="text-orb-muted">Name</span>
-					<input class="field-input px-2 py-1" bind:value={naming.name} />
+					<input class="game-field px-2 py-1" bind:value={naming.name} />
 				</label>
 				<div class="grid grid-cols-2 gap-3">
 					<label class="flex flex-col gap-1">
 						<span class="text-orb-muted">Tier</span>
-						<input class="field-input px-2 py-1" type="number" min="0" bind:value={naming.tier} />
+						<input class="game-field px-2 py-1" type="number" min="0" bind:value={naming.tier} />
 					</label>
 					<label class="flex flex-col gap-1">
 						<span class="text-orb-muted">Maker</span>
-						<select class="field-input px-2 py-1" bind:value={naming.maker}>
+						<select class="game-field px-2 py-1" bind:value={naming.maker}>
 							{#each MAKERS as id (id)}
 								<option value={id}>{SHIP_MAKERS[id].name}</option>
 							{/each}
@@ -195,23 +195,24 @@
 				</div>
 				<label class="flex flex-col gap-1">
 					<span class="text-orb-muted">Description</span>
-					<textarea class="field-input px-2 py-1" rows="3" bind:value={naming.description}
+					<textarea class="game-field px-2 py-1" rows="3" bind:value={naming.description}
 					></textarea>
 				</label>
 				{#if problem}
-					<p class="alert-error m-0">{problem}</p>
+					<p class="game-error m-0">{problem}</p>
 				{/if}
 				<div class="flex gap-2">
-					<button class="btn-primary" type="submit" disabled={saving}>Save</button>
-					<button class="btn-secondary" type="button" onclick={() => (naming = null)}>Cancel</button
+					<button class="game-btn-primary" type="submit" disabled={saving}>Save</button>
+					<button class="game-btn-secondary" type="button" onclick={() => (naming = null)}
+						>Cancel</button
 					>
 				</div>
 			</form>
 		{:else}
 			<h3 class="game-title game-title-small">{entry.name}</h3>
 			<div class="flex gap-2">
-				<span class="badge-primary">{sizeClassOf(ship).name}</span>
-				{#if ship.hidden}<span class="badge-warning">Hidden</span>{/if}
+				<span class="game-tag">{sizeClassOf(ship).name}</span>
+				{#if ship.hidden}<span class="game-tag game-tag-warning">Hidden</span>{/if}
 			</div>
 			<p class="m-0 text-orb-highlight">{entry.description}</p>
 			<p class="m-0 text-orb-muted">

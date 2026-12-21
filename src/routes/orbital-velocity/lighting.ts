@@ -1,6 +1,7 @@
 import { DEFAULT_LIGHT } from '$lib/data/orbitalVelocity/lighting';
 import { isSun, lightSourceOf } from '$lib/data/orbitalVelocity/phenomena';
 import type { LinearColor, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import type { Haze } from './haze';
 import { starLightAt, type StarLight } from './starLight';
 
 /** How far sunlight leans toward the viewer, next to 1 across the system. */
@@ -30,6 +31,8 @@ export interface Sunlight {
 export interface ShipLight {
 	sun: Sunlight;
 	star: StarLight | null;
+	/** What's in the way of seeing it clearly. */
+	haze?: Haze | null;
 }
 
 interface Place {

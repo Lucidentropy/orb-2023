@@ -14,11 +14,11 @@
 </script>
 
 <div class="flex items-center gap-2">
-	<button class="btn-secondary px-2 py-1" aria-label="Previous {noun}" onclick={() => step(-1)}
+	<button class="game-btn-secondary px-2 py-1" aria-label="Previous {noun}" onclick={() => step(-1)}
 		>◀</button
 	>
 	<span class="text-orb-muted tabular-nums">{index + 1} of {count}</span>
-	<button class="btn-secondary px-2 py-1" aria-label="Next {noun}" onclick={() => step(1)}
+	<button class="game-btn-secondary px-2 py-1" aria-label="Next {noun}" onclick={() => step(1)}
 		>▶</button
 	>
 </div>

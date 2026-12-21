@@ -23,7 +23,7 @@ import { cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { DAMAGE_GLSL, scarOffset } from './damage';
 import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
-import { graphics } from './graphics';
+import { graphics, isCalm } from './graphics';
 import {
 	buildShipMesh,
 	deleteModel,
@@ -47,6 +47,9 @@ const GLOW_REACH = 4.4;
 /** The fewest pixels long a ship has to be for each of `DETAIL_LEVELS`, with the detail set to high. */
 const DETAIL_PIXELS = [240, 100, 0];
 const IDLE_GLOW = 0.16;
+/** Pixels across a patch of haze, and how long one takes to drift by. */
+const HAZE_PATCH = 260;
+const HAZE_DRIFT_MS = 24000;
 /** Seconds for the engines to mostly light up or die down. */
 const THROTTLE_TIME = 0.12;
 /** Seconds to mostly roll into a turn or back out. */
@@ -111,6 +114,10 @@ uniform vec3 uScar;
 /** Light from a star nearby, black where there is none. */
 uniform vec3 uStarFrom;
 uniform vec3 uStarLight;
+/** Its color as shown on screen, and its strength. */
+uniform vec4 uHaze;
+/** How far the haze has drifted, and how many patches of it fit from the middle of the ship to its nose. */
+uniform vec3 uHazeAt;
 out vec4 color;
 
 ${SUN_GLSL}
@@ -212,7 +219,14 @@ void main() {
 
 	lit = mix(lit, vColor * mix(0.1, 1.3, uPower), vLook.y);
 	lit = mix(lit, mix(uFlame, vec3(1.0), 0.25 + 0.65 * uThrottle) * (0.35 + 1.4 * uThrottle), vLook.w);
-	color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0);
+	vec3 shown = pow(min(lit, 1.0), vec3(1.0 / 2.2));
+	if (uHaze.a > 0.0) {
+		// Thicker toward the bottom of the ship, and in slow patches that drift across it.
+		float patches = noise(vec3(vPoint.xy * uHazeAt.z + uHazeAt.xy, 3.0));
+		float deep = 1.0 - smoothstep(-0.12, 0.2, vPoint.z);
+		shown = mix(shown, uHaze.rgb, min(0.85, uHaze.a * (0.55 + 0.7 * patches + 0.35 * deep)));
+	}
+	color = vec4(shown, 1.0);
 }`;
 
 const GLOW_VERTEX = `#version 300 es
@@ -392,6 +406,23 @@ const WEAPON_PARTS: Record<WeaponLook, { base: ModelPart[]; barrels: ModelPart[]
 			}
 		]
 	},
+	tube: {
+		base: [
+			{ at: [0, -0.1, 0], size: [1, 1.9, 0.7], color: 'plating', bevel: 0.12 },
+			{ at: [0, -0.5, 0.36], size: [0.5, 0.9, 0.16], color: 'hull', front: [0.7, 0.5] },
+			{ at: [0.54, -0.1, 0], size: [0.12, 1.4, 0.4], color: 'trim', mirror: true }
+		],
+		barrels: [
+			{
+				at: [0, 0.95, 0],
+				size: [0.8, 0.7, 0.8],
+				color: 'trim',
+				round: true,
+				hollow: 0.72,
+				open: 'front'
+			}
+		]
+	},
 	rack: {
 		base: [
 			{ at: [0, 0, 0.2], size: [0.9, 1.4, 0.16], color: 'plating', bevel: 0.05 },
@@ -420,6 +451,7 @@ const MUZZLES: Record<WeaponLook, Hardpoint['at'][]> = {
 		[0.18, 0.86, 0.16],
 		[-0.18, 0.86, -0.16]
 	],
+	tube: [[0, 1.3, 0]],
 	rack: [[0, -0.8, -0.12]]
 };
 
@@ -561,7 +593,9 @@ export class ShipRenderer {
 			'uSun',
 			'uSunColor',
 			'uStarFrom',
-			'uStarLight'
+			'uStarLight',
+			'uHaze',
+			'uHazeAt'
 		])
 			this.uniforms[`hull.${name}`] = gl.getUniformLocation(this.hull, name);
 		for (const name of ['uPlace', 'uRadius', 'uReach', 'uFlame', 'uStrength'])
@@ -874,6 +908,15 @@ export class ShipRenderer {
 		gl.uniform3fv(this.uniforms['hull.uSunColor'], colorLeft(light.sun));
 		gl.uniform3fv(this.uniforms['hull.uStarFrom'], light.star?.from ?? [0, 0, 1]);
 		gl.uniform3fv(this.uniforms['hull.uStarLight'], light.star?.color ?? [0, 0, 0]);
+		const { haze } = light;
+		gl.uniform4f(this.uniforms['hull.uHaze'], ...(haze?.color ?? [0, 0, 0]), haze?.strength ?? 0);
+		if (haze) {
+			const drift = isCalm() ? 0 : performance.now() / HAZE_DRIFT_MS;
+			const half = stats.length / 2;
+			// Stays in place in the system while the ship moves through it. It repeats far enough apart not to show.
+			const [atX, atY] = [ship.x / HAZE_PATCH, -ship.y / HAZE_PATCH];
+			gl.uniform3f(this.uniforms['hull.uHazeAt'], atX + drift, atY, half / HAZE_PATCH);
+		}
 		gl.uniform4f(this.uniforms['hull.uMount'], 0, 0, 0, 1);
 		gl.uniform1f(this.uniforms['hull.uAim'], 0);
 		gl.bindVertexArray(mesh.vertices);

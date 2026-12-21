@@ -76,6 +76,30 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: 'missile',
 		effects: {}
 	},
+	'dart-launcher': {
+		id: 'dart-launcher',
+		group: 'launchers',
+		name: 'Dart launcher',
+		description:
+			'Very fast little missiles that barely turn. Get them pointed roughly right first.',
+		mass: 4,
+		price: 44000,
+		mount: 'gun',
+		weapon: 'dart-missile',
+		effects: {}
+	},
+	'torpedo-tube': {
+		id: 'torpedo-tube',
+		group: 'launchers',
+		name: 'Torpedo tube',
+		description:
+			'Slow, heavy torpedoes for big things. They take their time, and can’t follow anything small.',
+		mass: 14,
+		price: 140000,
+		mount: 'gun',
+		weapon: 'torpedo',
+		effects: {}
+	},
 	'bomb-rack': {
 		id: 'bomb-rack',
 		group: 'launchers',

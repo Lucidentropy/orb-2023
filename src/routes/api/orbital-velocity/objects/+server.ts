@@ -4,13 +4,16 @@ import {
 	newObjectEntry,
 	newObjectId,
 	placeAdded,
+	putBack,
+	takenFrom,
+	takeOut,
 	type NewObject
 } from '$lib/data/orbitalVelocity/addedObjects';
 import { readDefenses } from '$lib/data/orbitalVelocity/defenses';
-import { readPlanetLook } from '$lib/data/orbitalVelocity/lookTuning';
+import { planetLook, readPlanetLook } from '$lib/data/orbitalVelocity/lookTuning';
 import { readObjectProps, savedProps } from '$lib/data/orbitalVelocity/objectTuning';
-import { readPhenomenonLook } from '$lib/data/orbitalVelocity/phenomena';
-import { readOrbit, setOrbit } from '$lib/data/orbitalVelocity/orbits';
+import { phenomenonLook, readPhenomenonLook } from '$lib/data/orbitalVelocity/phenomena';
+import { letGo, moveObjects, readOrbit, setOrbit } from '$lib/data/orbitalVelocity/orbits';
 import { readStationLook, savedStationLook } from '$lib/data/orbitalVelocity/stationTuning';
 import { PLANET_STYLES } from '$lib/data/orbitalVelocity/addedObjects';
 import { PHENOMENA } from '$lib/data/orbitalVelocity/phenomena';
@@ -29,6 +32,25 @@ function readLook(object: SystemObject, look: unknown) {
 	if (object.kind === 'station') return readStationLook(object.stationClass, look);
 	const read = readPhenomenonLook(look);
 	return read?.phenomenon === object.phenomenon ? read : null;
+}
+
+/** An object as it's saved in its system's file, where it may have been before. */
+function entryOf(object: SystemObject, before: Record<string, unknown> | undefined) {
+	const look =
+		object.kind === 'station'
+			? savedStationLook(object)
+			: object.kind === 'planet'
+				? planetLook(object)
+				: phenomenonLook(object);
+	const { orbit } = object;
+	const defenses = (object.kind === 'station' && object.defenses) || [];
+	return {
+		...(before?.added ? { added: before.added } : {}),
+		...savedProps(object),
+		...(orbit && { orbit }),
+		...(look && { look }),
+		...(defenses.length && { defenses })
+	};
 }
 
 /** Saves an edited system object into the source file. Only works on the dev machine. */
@@ -52,15 +74,7 @@ export const PUT = async (event) => {
 	// Only this object's entry changes, so edits made to the file by hand stay.
 	const file = `${SYSTEMS_FOLDER}/${system.id}.json`;
 	const all = JSON.parse(await readFile(file, 'utf8'));
-	const savedLook = object.kind === 'station' ? savedStationLook(object) : look;
-	const { added } = all[object.id] ?? {};
-	all[object.id] = {
-		...(added && { added }),
-		...savedProps(object),
-		...(orbit && { orbit }),
-		...(savedLook && { look: savedLook }),
-		...(defenses.length && { defenses })
-	};
+	all[object.id] = entryOf(object, all[object.id]);
 	await writeTuning(file, all);
 	return json({ props, look, orbit, defenses });
 };
@@ -100,7 +114,8 @@ export const POST = async (event) => {
 	if (!system || !choice || !fine)
 		return json({ message: 'That object is not allowed.' }, { status: 400 });
 
-	const id = newObjectId(system.id, name, system.objects);
+	const { objects } = system;
+	const id = newObjectId(system.id, name, [...objects, ...takenFrom(objects)]);
 	const entry = newObjectEntry(choice, name.trim(), x as number, y as number);
 	const object = placeAdded(id, entry);
 	if (!object) return json({ message: 'That object is not allowed.' }, { status: 400 });
@@ -109,4 +124,36 @@ export const POST = async (event) => {
 	const all = JSON.parse(await readFile(file, 'utf8'));
 	await writeTuning(file, { ...all, [id]: entry });
 	return json({ id, entry });
+};
+
+/**
+ * Takes an object out of its system, or puts back one that was taken out. Its settings stay in the
+ * file either way. Only works on the dev machine.
+ */
+export const PATCH = async (event) => {
+	if (!isLocalhostRequest(event)) return notFound(event);
+	const { system: systemId, id, removed } = await jsonObject(event.request);
+	const system = findSystem(systemId);
+	const objects = system?.objects ?? [];
+	const object = (removed ? objects : takenFrom(objects)).find((each) => each.id === id);
+	if (!system || !object || typeof removed !== 'boolean')
+		return json({ message: 'There is no such object.' }, { status: 400 });
+	if (object.gateway)
+		return json({ message: 'Another system leads here, so it has to stay.' }, { status: 400 });
+
+	let moved: SystemObject[] = [];
+	if (removed) {
+		const now = Date.now();
+		moveObjects(objects, now);
+		moved = letGo(object, objects, now);
+		takeOut(object, objects);
+	} else putBack(object, objects);
+
+	const file = `${SYSTEMS_FOLDER}/${system.id}.json`;
+	const { removed: before, ...all } = JSON.parse(await readFile(file, 'utf8'));
+	for (const each of moved) all[each.id] = entryOf(each, all[each.id]);
+	const others = ((before ?? []) as string[]).filter((other) => other !== id);
+	const gone = removed ? [...others, object.id] : others;
+	await writeTuning(file, { ...all, ...(gone.length && { removed: gone }) });
+	return json({ moved: moved.map(({ id, x, y, orbit }) => ({ id, x, y, orbit })) });
 };

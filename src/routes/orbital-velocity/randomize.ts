@@ -63,15 +63,19 @@ export function randomShipLook({ look, model }: ShipClass, random = Math.random)
 }
 
 /** Another size, spin and axis. Its name, description, flags and place are left alone. */
-export function randomProps({
-	kind
-}: Pick<SystemObject, 'kind'>): Pick<ObjectProps, 'radius' | 'spin' | 'axis'> {
+export function randomProps(
+	{ kind }: Pick<SystemObject, 'kind'>,
+	random = Math.random
+): Pick<ObjectProps, 'radius' | 'spin' | 'axis'> {
+	const between = (min: number, max: number) => range(min, max, random);
 	const round = (value: number) => Number(value.toFixed(2));
 	const [radius, spin] =
-		kind === 'planet' ? [range(50, 240), range(0.005, 0.07)] : [range(35, 90), range(0.08, 0.4)];
+		kind === 'planet'
+			? [between(50, 240), between(0.005, 0.07)]
+			: [between(35, 90), between(0.08, 0.4)];
 	return {
 		radius: Math.round(radius),
-		spin: Number((Math.random() < 0.5 ? -spin : spin).toFixed(3)),
-		axis: [round(range(-0.6, 0.6)), round(range(0.6, 1)), round(range(0.1, 0.6))]
+		spin: Number((random() < 0.5 ? -spin : spin).toFixed(3)),
+		axis: [round(between(-0.6, 0.6)), round(between(0.6, 1)), round(between(0.1, 0.6))]
 	};
 }

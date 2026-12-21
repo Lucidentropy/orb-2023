@@ -38,6 +38,7 @@ export const DEFAULT_OPTIONS: GameOptions = {
 	pixelated: false,
 	frameLimit: 0,
 	metrics: true,
+	hudSize: 1,
 	autoLoad: false,
 	reducedMotion: null
 };
@@ -73,6 +74,12 @@ export const FRAME_LIMITS: Choice[] = [
 	...[120, 60, 30].map((value) => ({ value, label: `${value} FPS` }))
 ];
 
+export const HUD_SIZES: Choice[] = [
+	{ value: 1, label: 'Normal' },
+	{ value: 1.4, label: 'Large' },
+	{ value: 1.8, label: 'Huge' }
+];
+
 const oneOf = (choices: Choice[]) => (value: unknown) =>
 	choices.some((choice) => choice.value === value);
 const level = (key: LevelKey) => (value: unknown) => isAllowed(LEVELS[key], value);
@@ -91,6 +98,7 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	twinkle: flag,
 	asteroids: flag,
 	metrics: flag,
+	hudSize: oneOf(HUD_SIZES),
 	autoLoad: flag,
 	reducedMotion: (value) => value === null || flag(value)
 };

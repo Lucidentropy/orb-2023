@@ -250,17 +250,50 @@ export interface Hardpoint {
 	at: [number, number, number];
 }
 
-export type WeaponId = 'laser' | 'laser-turret' | 'particle-beam' | 'rocket' | 'missile' | 'bomb';
+export type WeaponId =
+	| 'laser'
+	| 'laser-turret'
+	| 'particle-beam'
+	| 'rocket'
+	| 'missile'
+	| 'dart-missile'
+	| 'torpedo'
+	| 'bomb';
 
 /**
  * How a shot travels, after Escape Velocity's guidance modes. A bolt flies straight at its speed, a beam
  * reaches its whole range at once, a rocket speeds up as it goes, a missile also steers for a target,
- * and a bomb drifts off with the ship's speed until something comes near.
+ * a torpedo is a slow and heavy one that only bothers with large targets, and a bomb drifts off with
+ * the ship's speed until something comes near.
  */
-export type WeaponGuidance = 'bolt' | 'beam' | 'rocket' | 'missile' | 'bomb';
+export type WeaponGuidance = 'bolt' | 'beam' | 'rocket' | 'missile' | 'torpedo' | 'bomb';
 
 /** Which model a weapon is drawn with on its hardpoint. */
-export type WeaponLook = 'gun' | 'turret' | 'emitter' | 'launcher' | 'pod' | 'rack';
+export type WeaponLook = 'gun' | 'turret' | 'emitter' | 'launcher' | 'pod' | 'tube' | 'rack';
+
+/** What a missile or torpedo can go after. */
+export interface WeaponSeeker {
+	/** The closest rock ahead. */
+	rocks: boolean;
+	/** The ship that's targeted. It never picks one by itself. */
+	ships: boolean;
+	/** The smallest thing it can follow, in pixels across. */
+	smallest: number;
+	/** How far off its nose it can see, in radians. It loses whatever gets outside of that. */
+	view: number;
+}
+
+/** The smoke a rocket, missile or torpedo leaves behind. */
+export interface WeaponSmoke {
+	/** Seconds until it's gone, so faster ones have longer trails. */
+	life: number;
+	/** Half its width in pixels, when new and when gone. */
+	width: number;
+	endWidth: number;
+	/** 0 for none, 1 for thick. */
+	density: number;
+	color: LinearColor;
+}
 
 /** How a weapon fires. Times are in seconds and speeds in pixels per second. */
 export interface Weapon {
@@ -287,8 +320,10 @@ export interface Weapon {
 	flash?: number;
 	/** Rockets and missiles: how fast they speed up. */
 	acceleration?: number;
-	/** Missiles: radians a second they turn toward their target. */
+	/** Missiles and torpedoes: radians a second they turn toward their target. */
 	homing?: number;
+	seeker?: WeaponSeeker;
+	smoke?: WeaponSmoke;
 	/** How far its blast reaches, for those that explode. */
 	blast?: number;
 }
@@ -299,6 +334,8 @@ export type OutfitId =
 	| 'particle-beam'
 	| 'rocket-pod'
 	| 'missile-launcher'
+	| 'dart-launcher'
+	| 'torpedo-tube'
 	| 'bomb-rack'
 	| 'afterburner'
 	| 'mass-damper'
@@ -572,6 +609,8 @@ export interface GameOptions {
 	asteroids: boolean;
 	/** The frame rate and other performance numbers under the radar. */
 	metrics: boolean;
+	/** How big the radar and everything under it are, 1 for the normal size. */
+	hudSize: number;
 	/** Loads the game as soon as the page opens, rather than when it's started. */
 	autoLoad: boolean;
 	/** Null follows the device. */
@@ -581,7 +620,7 @@ export interface GameOptions {
 /** The options that a quality preset decides. */
 export type GraphicsQuality = Omit<
 	GameOptions,
-	'pixelated' | 'frameLimit' | 'metrics' | 'autoLoad' | 'reducedMotion'
+	'pixelated' | 'frameLimit' | 'metrics' | 'hudSize' | 'autoLoad' | 'reducedMotion'
 >;
 
 /** What the space behind a system looks like. The same settings always give the same sky. */

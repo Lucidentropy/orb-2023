@@ -105,7 +105,7 @@
 	<div class="px-5 pt-5">
 		<div class="flex items-center justify-between">
 			<h2 class="game-title">Map</h2>
-			<button class="btn-secondary" onclick={onclose}>Close</button>
+			<button class="game-btn-secondary" onclick={onclose}>Close</button>
 		</div>
 		<div class="game-streak" aria-hidden="true"></div>
 	</div>
@@ -215,11 +215,11 @@
 		</div>
 		<div class="flex gap-2">
 			{#if route.length}
-				<button class="btn-secondary" onclick={() => onroute([])}>Clear course</button>
+				<button class="game-btn-secondary" onclick={() => onroute([])}>Clear course</button>
 			{/if}
-			<button class="btn-primary" disabled={!route.length} onclick={onjump}>Jump (J)</button>
+			<button class="game-btn-primary" disabled={!route.length} onclick={onjump}>Jump (J)</button>
 			{#if onskip}
-				<button class="btn-secondary" disabled={!route.length} onclick={onskip}
+				<button class="game-btn-secondary" disabled={!route.length} onclick={onskip}
 					>Jump to the end</button
 				>
 			{/if}

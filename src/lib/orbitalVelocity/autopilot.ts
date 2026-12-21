@@ -43,7 +43,9 @@ export class Autopilot {
 	constructor(
 		readonly to: { x: number; y: number } | SystemObject,
 		/** Lands once it's there. */
-		readonly land = false
+		readonly land = false,
+		/** How far from the middle of its destination it stops, in pixels. */
+		private readonly room = 0
 	) {}
 
 	get object(): SystemObject | null {
@@ -61,7 +63,10 @@ export class Autopilot {
 		const { object } = this;
 		const { acceleration, turnRate, maxSpeed } = stats;
 		const still = object ? motionOf(object) : { vx: 0, vy: 0 };
-		const [dx, dy] = [this.to.x - ship.x, this.to.y - ship.y];
+		const [toX, toY] = [this.to.x - ship.x, this.to.y - ship.y];
+		const all = Math.hypot(toX, toY);
+		const share = this.room ? Math.max(0, all - this.room) / (all || 1) : 1;
+		const [dx, dy] = [toX * share, toY * share];
 		const [vx, vy] = [ship.vx - still.vx, ship.vy - still.vy];
 		const distance = Math.hypot(dx, dy);
 		const speed = Math.hypot(vx, vy);

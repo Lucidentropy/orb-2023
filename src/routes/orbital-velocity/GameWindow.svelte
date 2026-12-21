@@ -47,7 +47,7 @@
 		{/if}
 		<h2 {id} class="game-title">{title}</h2>
 		<div class="game-streak" aria-hidden="true"></div>
-		<div class={['mt-4 flex min-h-0 flex-col gap-3 overflow-y-auto pr-1', tall && 'flex-1']}>
+		<div class={['mt-6 flex min-h-0 flex-col gap-3 overflow-y-auto pr-1', tall && 'flex-1']}>
 			{@render children()}
 		</div>
 		{#if actions}

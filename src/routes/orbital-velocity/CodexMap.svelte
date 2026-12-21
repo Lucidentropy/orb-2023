@@ -10,6 +10,7 @@
 	} from '$lib/data/orbitalVelocity/systems/layout';
 	import type { StarSystem } from '$lib/types/orbitalVelocity';
 	import LightEditor from './LightEditor.svelte';
+	import TrafficEditor from './TrafficEditor.svelte';
 	import PrevNext from './PrevNext.svelte';
 
 	/** Map units kept around the systems, with room for their names. */
@@ -281,12 +282,14 @@
 			{/if}
 			{#if admin}
 				<div class="flex flex-wrap items-center gap-2">
-					<button class="btn-secondary" onclick={add}>Add system</button>
-					<button class="btn-secondary" disabled={!history.length} onclick={undo}>Undo</button>
-					<button class="btn-secondary" disabled={!changed} onclick={discard}
+					<button class="game-btn-secondary" onclick={add}>Add system</button>
+					<button class="game-btn-secondary" disabled={!history.length} onclick={undo}>Undo</button>
+					<button class="game-btn-secondary" disabled={!changed} onclick={discard}
 						>Discard changes</button
 					>
-					<button class="btn-primary" disabled={saving || !changed} onclick={save}>Save map</button>
+					<button class="game-btn-primary" disabled={saving || !changed} onclick={save}
+						>Save map</button
+					>
 					<span class="text-orb-muted" role="status"
 						>{problem || (changed ? 'Not saved' : 'Saved')}</span
 					>
@@ -352,9 +355,13 @@
 			{/each}
 		</svg>
 		<div class="flex flex-wrap items-center gap-2">
-			<button class="btn-secondary px-3" aria-label="Zoom in" onclick={() => zoom(0.8)}>+</button>
-			<button class="btn-secondary px-3" aria-label="Zoom out" onclick={() => zoom(1.25)}>−</button>
-			<button class="btn-secondary" onclick={() => (frame = fitted())}>Show all</button>
+			<button class="game-btn-secondary px-3" aria-label="Zoom in" onclick={() => zoom(0.8)}
+				>+</button
+			>
+			<button class="game-btn-secondary px-3" aria-label="Zoom out" onclick={() => zoom(1.25)}
+				>−</button
+			>
+			<button class="game-btn-secondary" onclick={() => (frame = fitted())}>Show all</button>
 			<span class="text-orb-muted"
 				>Scroll to zoom, drag the space between systems to move around.</span
 			>
@@ -373,7 +380,7 @@
 			{#if admin}
 				<label class="flex flex-col gap-1">
 					<span class="text-orb-muted">Name</span>
-					<input class="field-input px-2 py-1" bind:value={node.name} onfocus={remember} />
+					<input class="game-field px-2 py-1" bind:value={node.name} onfocus={remember} />
 				</label>
 				{#if recipes[node.id]}
 					{@const recipe = recipes[node.id]}
@@ -385,7 +392,7 @@
 						<label class="flex flex-col gap-1">
 							<span class="text-orb-muted">Seed</span>
 							<input
-								class="field-input px-2 py-1"
+								class="game-field px-2 py-1"
 								type="number"
 								bind:value={recipe.seed}
 								onfocus={remember}
@@ -393,11 +400,7 @@
 						</label>
 						<label class="flex flex-col gap-1">
 							<span class="text-orb-muted">Asteroids</span>
-							<select
-								class="field-input px-2 py-1"
-								bind:value={recipe.asteroids}
-								onfocus={remember}
-							>
+							<select class="game-field px-2 py-1" bind:value={recipe.asteroids} onfocus={remember}>
 								{#each ASTEROID_AMOUNTS as amount (amount)}
 									<option value={amount}>{amount}</option>
 								{/each}
@@ -407,7 +410,7 @@
 							<label class="flex flex-col gap-1">
 								<span class="text-orb-muted">{label}, fewest</span>
 								<input
-									class="field-input px-2 py-1"
+									class="game-field px-2 py-1"
 									type="number"
 									min="0"
 									max="12"
@@ -418,7 +421,7 @@
 							<label class="flex flex-col gap-1">
 								<span class="text-orb-muted">{label}, most</span>
 								<input
-									class="field-input px-2 py-1"
+									class="game-field px-2 py-1"
 									type="number"
 									min="0"
 									max="12"
@@ -433,9 +436,9 @@
 					<legend class="mb-1 text-orb-muted">Jumps to</legend>
 					<div class="grid grid-cols-2 gap-x-4 gap-y-1">
 						{#each nodes.filter(({ id }) => id !== node.id) as other (other.id)}
-							<label class="check">
+							<label class="game-check">
 								<input
-									class="check-input"
+									class="game-check-box"
 									type="checkbox"
 									checked={node.links.includes(other.id)}
 									onchange={() => toggleLink(node.id, other.id)}
@@ -446,13 +449,16 @@
 					</div>
 				</fieldset>
 				{#if node.id !== STARTING_SYSTEM.id}
-					<button class="btn-secondary self-start" onclick={() => remove(node.id)}
+					<button class="game-btn-secondary self-start" onclick={() => remove(node.id)}
 						>Remove {node.name}</button
 					>
 				{/if}
 				{#if findSystem(node.id) && !recipes[node.id]}
 					<div class="border-t border-border-faint pt-3">
 						<LightEditor inline system={findSystem(node.id)!} {onrelease} onasteroids={() => {}} />
+					</div>
+					<div class="border-t border-border-faint pt-3">
+						<TrafficEditor system={findSystem(node.id)!} {onrelease} />
 					</div>
 				{/if}
 				<p class="m-0 text-orb-muted">

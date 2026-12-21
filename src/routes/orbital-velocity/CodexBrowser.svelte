@@ -19,9 +19,11 @@
 		visual?: Snippet<[CodexEntry]>;
 		/** A small picture of the entry on its card. */
 		thumb?: Snippet<[CodexEntry]>;
+		/** Controls for the picked entry, under everything else about it. */
+		tuner?: Snippet<[CodexEntry]>;
 	}
 
-	let { entries, noun, admin, start, onsave, visual, thumb }: Props = $props();
+	let { entries, noun, admin, start, onsave, visual, thumb, tuner }: Props = $props();
 
 	let picked = $state(untrack(() => start) ?? '');
 	const index = $derived(
@@ -71,31 +73,33 @@
 				<label class="flex flex-col gap-1">
 					<span class="text-orb-muted capitalize">{field}</span>
 					{#if type === 'long'}
-						<textarea class="field-input px-2 py-1" rows="3" bind:value={editing[field]}></textarea>
+						<textarea class="game-field px-2 py-1" rows="3" bind:value={editing[field]}></textarea>
 					{:else if type === 'number'}
 						<input
-							class="field-input w-40 px-2 py-1"
+							class="game-field w-40 px-2 py-1"
 							type="number"
 							min="0"
 							bind:value={editing[field]}
 						/>
 					{:else if type === 'maker'}
-						<select class="field-input px-2 py-1" bind:value={editing[field]}>
+						<select class="game-field px-2 py-1" bind:value={editing[field]}>
 							{#each MAKERS as id (id)}
 								<option value={id}>{SHIP_MAKERS[id].name}</option>
 							{/each}
 						</select>
 					{:else}
-						<input class="field-input px-2 py-1" bind:value={editing[field]} />
+						<input class="game-field px-2 py-1" bind:value={editing[field]} />
 					{/if}
 				</label>
 			{/each}
 			{#if problem}
-				<p class="alert-error m-0">{problem}</p>
+				<p class="game-error m-0">{problem}</p>
 			{/if}
 			<div class="flex gap-2">
-				<button class="btn-primary" type="submit" disabled={saving}>Save</button>
-				<button class="btn-secondary" type="button" onclick={() => (editing = null)}>Cancel</button>
+				<button class="game-btn-primary" type="submit" disabled={saving}>Save</button>
+				<button class="game-btn-secondary" type="button" onclick={() => (editing = null)}
+					>Cancel</button
+				>
 			</div>
 		</form>
 	{:else}
@@ -127,7 +131,7 @@
 			>
 				{#if admin && item.values && !(editing && item.id === entry.id)}
 					<button
-						class="btn-secondary self-end"
+						class="game-btn-secondary self-end"
 						onclick={() => {
 							pick(item.id);
 							editing = { ...item.values };
@@ -142,7 +146,7 @@
 	<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
 		<div class="flex min-w-0 flex-col gap-3 lg:sticky lg:top-0 lg:order-2">
 			{#if admin && entry.values && !editing}
-				<button class="btn-secondary self-end" onclick={() => (editing = { ...entry.values })}
+				<button class="game-btn-secondary self-end" onclick={() => (editing = { ...entry.values })}
 					>Edit</button
 				>
 			{/if}
@@ -150,6 +154,7 @@
 				{@render visual(entry)}
 			{/if}
 			{@render details(entry, true)}
+			{@render tuner?.(entry)}
 		</div>
 		<CodexCards {entries} picked={entry.id} {noun} onpick={pick} {thumb} />
 	</div>

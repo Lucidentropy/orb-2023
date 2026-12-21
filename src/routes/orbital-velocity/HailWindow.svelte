@@ -39,7 +39,7 @@
 	</div>
 	{#snippet actions()}
 		<button
-			class="btn-secondary"
+			class="game-btn-secondary"
 			onclick={onclose}
 			{@attach (node) => node.focus({ preventScroll: true })}>Close channel</button
 		>

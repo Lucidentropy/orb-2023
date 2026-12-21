@@ -40,7 +40,7 @@ function quietGameTuning(): Plugin {
 		name: 'clanorb-quiet-game-tuning',
 		apply: 'serve',
 		handleHotUpdate: ({ file }) => 
-			/\/orbitalVelocity\/(?:ship\w+|systems\/\w+)\.json$/.test(file) ? [] : undefined
+			/\/orbitalVelocity\/(?:ship\w+|weapon\w+|systems\/\w+)\.json$/.test(file) ? [] : undefined
 	};
 }
 

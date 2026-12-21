@@ -31,10 +31,10 @@
 	/>
 {/snippet}
 
-<label class="check text-white">
+<label class="game-check text-white">
 	<input
 		type="checkbox"
-		class="check-input"
+		class="game-check-box"
 		checked={look.powered}
 		onchange={(e) => set({ powered: e.currentTarget.checked })}
 	/>

@@ -8,6 +8,22 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.15',
+		date: '2026-12-20',
+		changes: [
+			'Two new weapons: darts, which are very fast but not very accurate, and torpedoes, which are slow, heavy and only follow big things.',
+			'Missiles leave smoke trails, and follow the ship you have targeted or a rock ahead of them.',
+			'Capital ships flown by others stop beside a port and send a shuttle down, like yours does.',
+			'Big ships pass underneath smaller ones, with a light haze over the largest.',
+			'Rocks break much more easily when you hit them, and slow you down less.',
+			'Calmer muzzle flashes and a brighter, steadier beam.',
+			'A hyperspace box under your ship bars shows where you are headed and how many jumps are left.',
+			'The radar and instruments come in three sizes, picked in the options.',
+			'The title screen shows the seed of its planet. Type one in to see that planet again.',
+			'The game has its own look for buttons, tabs and windows.'
+		]
+	},
+	{
 		version: 'v0.004.14',
 		date: '2026-12-20',
 		changes: [

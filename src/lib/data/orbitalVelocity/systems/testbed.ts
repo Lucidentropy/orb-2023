@@ -3,7 +3,8 @@ import { asteroidCounts, savedCounts } from '../asteroids';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
-import { DEFAULT_TRAFFIC } from '../traffic';
+import { withAdded } from '../addedObjects';
+import { DEFAULT_TRAFFIC, savedTraffic } from '../traffic';
 import { HOME_SYSTEM } from './home';
 import testbed from './testbed.json';
 
@@ -16,7 +17,7 @@ export const testbedSystem = (): StarSystem => ({
 	name: 'Testbed',
 	map: { x: -130, y: -75 },
 	links: ['home'],
-	objects: [
+	objects: withAdded(testbed, [
 		placePlanet('test-gas', testbed['test-gas']),
 		placePlanet('test-ringed', testbed['test-ringed']),
 		placePlanet('test-star', testbed['test-star']),
@@ -89,9 +90,15 @@ export const testbedSystem = (): StarSystem => ({
 			id: 'test-wreck',
 			...(testbed['test-wreck'] as StationPlace)
 		})
-	],
+	]),
 	light: savedLight(testbed),
-	traffic: { ...DEFAULT_TRAFFIC, most: 12, every: [3, 8], fleets: 0.3, pilots: 0.15 },
+	traffic: savedTraffic(testbed, {
+		...DEFAULT_TRAFFIC,
+		most: 12,
+		every: [3, 8],
+		fleets: 0.3,
+		pilots: 0.15
+	}),
 	sky: HOME_SYSTEM.sky,
 	asteroids: {
 		seed: 4200,

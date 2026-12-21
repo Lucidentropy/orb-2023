@@ -51,6 +51,6 @@
 	</dl>
 	<p class="m-0 text-orb-muted sm:hidden">On a phone, use the buttons at the bottom.</p>
 	{#snippet actions()}
-		<button class="btn-secondary" onclick={onclose}>Close</button>
+		<button class="game-btn-secondary" onclick={onclose}>Close</button>
 	{/snippet}
 </GameWindow>

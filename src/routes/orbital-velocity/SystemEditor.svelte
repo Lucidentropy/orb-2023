@@ -47,6 +47,13 @@
 	export function addSaved(object: SystemObject) {
 		saved[object.id] = edited(object);
 	}
+
+	/** Notes an object's new orbit as saved, but not what else may have been changed about it. */
+	function addSavedOrbit(object: SystemObject) {
+		const { orbit, props } = edited(object);
+		const before = saved[object.id];
+		saved[object.id] = { ...before, orbit, props: { ...before.props, x: props.x, y: props.y } };
+	}
 </script>
 
 <script lang="ts">
@@ -56,6 +63,7 @@
 	import PhenomenonEditor from './PhenomenonEditor.svelte';
 	import { randomLook } from '$lib/orbitalVelocity/randomLook';
 	import { randomProps, randomStationLook } from './randomize';
+	import { setRemoved } from './removeObject';
 	import { saveTuning } from './saveTuning';
 	import StationLookEditor from './StationLookEditor.svelte';
 	import TunePanel from './TunePanel.svelte';
@@ -74,13 +82,27 @@
 		onselect: (object: SystemObject) => void;
 		/** Called after every change made here. */
 		onedit: () => void;
+		/** Called once the object has been taken out of the system. */
+		onremoved: (object: SystemObject) => void;
+		/** ID of where the ship is landed, which has to stay. */
+		landed: string | null;
 		/** Called when a control is let go, so the keys fly the ship again. */
 		onrelease: () => void;
 		/** Part of a bigger panel, rather than a panel of its own. */
 		inline?: boolean;
 	}
 
-	let { system, object, revision, onselect, onedit, onrelease, inline = false }: Props = $props();
+	let {
+		system,
+		object,
+		revision,
+		onselect,
+		onedit,
+		onremoved,
+		landed,
+		onrelease,
+		inline = false
+	}: Props = $props();
 
 	let tab = $state<'object' | 'orbit' | 'look' | 'defenses'>('object');
 
@@ -160,6 +182,22 @@
 		else if (object.kind === 'station') apply(randomStationLook(object));
 	}
 
+	/** The object that was asked about, so picking another one takes the question back. */
+	let removing = $state.raw<SystemObject | null>(null);
+	let refusal = $state('');
+
+	async function remove() {
+		refusal = '';
+		try {
+			const moved = await setRemoved(system, object, true);
+			moved.forEach(addSavedOrbit);
+			onremoved(object);
+		} catch (err) {
+			refusal = err instanceof Error ? err.message : 'That failed.';
+		}
+		removing = null;
+	}
+
 	async function save() {
 		const { id } = object;
 		const sent = edited(object);
@@ -215,13 +253,13 @@
 		{#each current.defenses as turret, i (i)}
 			<fieldset class="flex flex-col gap-2 border-t border-border-faint pt-2">
 				<div class="flex items-center justify-between gap-2">
-					<legend class="section-label">Turret {i + 1}</legend>
-					<button class="btn-secondary" onclick={() => changeTurret(i, null)}>Remove</button>
+					<legend class="game-heading">Turret {i + 1}</legend>
+					<button class="game-btn-secondary" onclick={() => changeTurret(i, null)}>Remove</button>
 				</div>
 				<label class="flex flex-col gap-1 text-orb-muted">
 					Weapon
 					<select
-						class="field-input px-2 py-1"
+						class="game-field px-2 py-1"
 						value={turret.weapon}
 						onchange={(e) =>
 							changeTurret(i, { weapon: e.currentTarget.value as DefenseTurret['weapon'] })}
@@ -236,7 +274,7 @@
 				<label class="flex flex-col gap-1 text-orb-muted">
 					Faction
 					<select
-						class="field-input px-2 py-1"
+						class="game-field px-2 py-1"
 						value={turret.faction}
 						onchange={(e) =>
 							changeTurret(i, { faction: e.currentTarget.value as DefenseTurret['faction'] })}
@@ -255,10 +293,10 @@
 						{onrelease}
 					/>
 				{/each}
-				<label class="check">
+				<label class="game-check">
 					<input
 						type="checkbox"
-						class="check-input"
+						class="game-check-box"
 						checked={turret.broken}
 						onchange={(e) => changeTurret(i, { broken: e.currentTarget.checked })}
 					/>
@@ -267,7 +305,7 @@
 			</fieldset>
 		{/each}
 		<button
-			class="btn-secondary self-start"
+			class="game-btn-secondary self-start"
 			disabled={current.defenses.length >= 24}
 			onclick={addTurret}>Add turret</button
 		>
@@ -286,7 +324,7 @@
 					{field.label}
 					{#if field.long}
 						<textarea
-							class="field-input px-2 py-1"
+							class="game-field px-2 py-1"
 							rows="3"
 							maxlength={field.maxLength}
 							value={String(values[key])}
@@ -295,7 +333,7 @@
 					{:else}
 						<input
 							type="text"
-							class="field-input px-2 py-1"
+							class="game-field px-2 py-1"
 							maxlength={field.maxLength}
 							value={values[key]}
 							oninput={(e) => apply({ [key]: e.currentTarget.value })}
@@ -303,10 +341,10 @@
 					{/if}
 				</label>
 			{:else if field.kind === 'flag'}
-				<label class="check">
+				<label class="game-check">
 					<input
 						type="checkbox"
-						class="check-input"
+						class="game-check-box"
 						checked={Boolean(values[key])}
 						onchange={(e) => apply({ [key]: e.currentTarget.checked })}
 					/>
@@ -332,5 +370,32 @@
 				{/each}
 			{/if}
 		{/each}
+		<div class="mt-2 flex flex-wrap items-center gap-2 border-t border-border-faint pt-3">
+			{#if removing === object}
+				<span class="text-white">Remove {values.name}?</span>
+				<button class="game-btn-secondary" onclick={remove}>Yes</button>
+				<button class="game-btn-secondary" onclick={() => (removing = null)}>No</button>
+			{:else}
+				<button
+					class="game-btn-secondary"
+					disabled={landed === object.id || !!object.gateway}
+					onclick={() => {
+						refusal = '';
+						removing = object;
+					}}>Remove</button
+				>
+			{/if}
+			<span class="w-full text-orb-muted" role="status">
+				{#if refusal}
+					{refusal}
+				{:else if object.gateway}
+					Another system leads here, so it has to stay.
+				{:else if landed === object.id}
+					Take off first to remove it.
+				{:else}
+					It can be put back from Add object. Anything orbiting it stays in the system.
+				{/if}
+			</span>
+		</div>
 	{/if}
 </TunePanel>

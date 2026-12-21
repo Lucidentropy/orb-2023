@@ -54,7 +54,7 @@
 <label class="flex flex-col gap-1 text-orb-muted">
 	Orbits around
 	<select
-		class="field-input px-2 py-1"
+		class="game-field px-2 py-1"
 		value={orbit ? (orbit.parent ?? MIDDLE) : NONE}
 		onchange={(e) => {
 			changeParent(e.currentTarget.value);

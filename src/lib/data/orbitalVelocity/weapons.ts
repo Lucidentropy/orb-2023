@@ -1,4 +1,11 @@
-import type { ParticleStyle, Weapon, WeaponId } from '$lib/types/orbitalVelocity';
+import type {
+	ParticleStyle,
+	TrailStyle,
+	Weapon,
+	WeaponId,
+	WeaponSmoke
+} from '$lib/types/orbitalVelocity';
+import { applyWeaponTuning } from './weaponTuning';
 
 export const WEAPONS: Record<WeaponId, Weapon> = {
 	laser: {
@@ -12,7 +19,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		spread: 0.012,
 		impact: 50,
 		color: [1, 0.12, 0.06],
-		length: 24,
+		length: 36,
 		width: 2.2
 	},
 	'laser-turret': {
@@ -27,7 +34,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		spread: 0.03,
 		impact: 40,
 		color: [0.2, 1, 0.25],
-		length: 18,
+		length: 30,
 		width: 2
 	},
 	'particle-beam': {
@@ -35,7 +42,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		guidance: 'beam',
 		look: 'emitter',
 		reload: 0.1,
-		life: 0.09,
+		life: 0.13,
 		speed: 6000,
 		damage: { shield: 2, hull: 3 },
 		spread: 0,
@@ -59,7 +66,8 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		color: [1, 0.45, 0.08],
 		length: 12,
 		width: 4,
-		blast: 30
+		blast: 30,
+		smoke: { life: 0.7, width: 1.6, endWidth: 6, density: 0.65, color: [0.2, 0.18, 0.17] }
 	},
 	missile: {
 		id: 'missile',
@@ -76,7 +84,47 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		color: [1, 0.85, 0.5],
 		length: 14,
 		width: 3.5,
-		blast: 45
+		blast: 45,
+		seeker: { rocks: true, ships: true, smallest: 12, view: 1.6 },
+		smoke: { life: 1.6, width: 1.8, endWidth: 9, density: 0.85, color: [0.24, 0.24, 0.26] }
+	},
+	'dart-missile': {
+		id: 'dart-missile',
+		guidance: 'missile',
+		look: 'pod',
+		reload: 0.45,
+		life: 1.3,
+		speed: 1900,
+		acceleration: 2600,
+		homing: 0.6,
+		damage: { shield: 7, hull: 9 },
+		spread: 0.11,
+		impact: 90,
+		color: [0.45, 0.8, 1],
+		length: 11,
+		width: 2.2,
+		blast: 16,
+		seeker: { rocks: true, ships: true, smallest: 12, view: 0.6 },
+		smoke: { life: 0.45, width: 1, endWidth: 3.5, density: 0.6, color: [0.2, 0.24, 0.3] }
+	},
+	torpedo: {
+		id: 'torpedo',
+		guidance: 'torpedo',
+		look: 'tube',
+		reload: 5,
+		life: 11,
+		speed: 300,
+		acceleration: 110,
+		homing: 0.45,
+		damage: { shield: 190, hull: 260 },
+		spread: 0,
+		impact: 2600,
+		color: [1, 0.5, 0.2],
+		length: 30,
+		width: 9,
+		blast: 150,
+		seeker: { rocks: true, ships: true, smallest: 90, view: 1.2 },
+		smoke: { life: 4.5, width: 4, endWidth: 20, density: 0.85, color: [0.2, 0.18, 0.17] }
 	},
 	bomb: {
 		id: 'bomb',
@@ -94,6 +142,17 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		blast: 110
 	}
 };
+
+applyWeaponTuning(WEAPONS);
+
+export const smokeTrail = ({ life, width, endWidth, density }: WeaponSmoke): TrailStyle => ({
+	life,
+	width: [width, endWidth],
+	falloff: 1.3,
+	brightness: density,
+	heat: 0,
+	opacity: 0.9
+});
 
 /** How far a shot gets from the ship that fired it, in pixels. */
 export function rangeOf({ life, speed, acceleration = 0, guidance, blast = 0 }: Weapon): number {

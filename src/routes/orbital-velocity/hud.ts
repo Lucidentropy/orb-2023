@@ -21,6 +21,16 @@ export interface HudTarget {
 	wire: Float32Array | null;
 }
 
+/** Where the ship is headed. */
+export interface HudCourse {
+	destination: string;
+	jumps: number;
+	/** The next system on the way, where that isn't the destination. */
+	next: string | null;
+	/** What's left to do before the next jump. */
+	status: string;
+}
+
 interface Place {
 	x: number;
 	y: number;
@@ -57,6 +67,43 @@ export function drawBars(
 		ctx.fillStyle = color;
 		ctx.fillRect(x + 8, top + 16, (width - 16) * share, 4);
 	});
+	ctx.restore();
+	return height;
+}
+
+const COURSE_ROW = 17;
+
+/** The hyperspace computer: where the course ends and how many jumps are left. Returns how tall it is. */
+export function drawCourse(
+	ctx: CanvasRenderingContext2D,
+	course: HudCourse | null,
+	{ x, y, width }: Place,
+	{ highlight, letters }: Palette
+): number {
+	const height = COURSE_ROW * 4 + 10;
+	const line = (text: string, row: number, color: string, size = 14) => {
+		ctx.fillStyle = color;
+		ctx.font = `${size}px ${letters}`;
+		ctx.fillText(text, x + 8, y + row * COURSE_ROW, width - 16);
+	};
+	ctx.save();
+	ctx.fillStyle = PANEL;
+	ctx.fillRect(x, y, width, height);
+	ctx.textAlign = 'left';
+	line('Hyperspace', 1, highlight);
+	if (course) {
+		const { destination, jumps, next, status } = course;
+		ctx.textAlign = 'right';
+		ctx.fillStyle = '#fff';
+		ctx.fillText(`${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`, x + width - 8, y + COURSE_ROW);
+		ctx.textAlign = 'left';
+		line(destination, 2.15, '#fff', 17);
+		line(next ? `Next: ${next}` : 'Straight there', 3.2, highlight);
+		line(status, 4.2, highlight);
+	} else {
+		line('No course set', 2.15, '#fff', 17);
+		line('M for the map', 3.2, highlight);
+	}
 	ctx.restore();
 	return height;
 }

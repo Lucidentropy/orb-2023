@@ -81,7 +81,14 @@ export const SIZE_CLASSES: SizeClass[] = [
 	}
 ];
 
+/** How long a big ship's shuttle takes to go down or come back up. */
+export const SHUTTLE_SECONDS = 2.4;
+
 /** The class of a ship, from how long it is now. */
 export function sizeClassOf({ stats }: Pick<ShipClass, 'stats'>): SizeClass {
 	return SIZE_CLASSES.find(({ below }) => stats.length < below) ?? SIZE_CLASSES.at(-1)!;
 }
+
+/** Whether a ship is too big to land, and sends its shuttle down instead. */
+export const sendsShuttle = (ship: Pick<ShipClass, 'stats'>) =>
+	sizeClassOf(ship).lands === 'shuttle';

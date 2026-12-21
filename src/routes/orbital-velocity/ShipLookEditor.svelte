@@ -23,7 +23,7 @@
 <label class="flex items-center justify-between gap-2 text-orb-highlight">
 	Try faction markings
 	<select
-		class="field-input w-40 px-2 py-1"
+		class="game-field w-40 px-2 py-1"
 		value={faction ?? ''}
 		onchange={(e) => {
 			onfaction((e.currentTarget.value || null) as FactionId | null);
@@ -60,10 +60,10 @@
 	/>
 {/each}
 
-<label class="check text-white">
+<label class="game-check text-white">
 	<input
 		type="checkbox"
-		class="check-input"
+		class="game-check-box"
 		checked={look.powered}
 		onchange={(e) => {
 			onchange({ powered: e.currentTarget.checked });

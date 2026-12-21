@@ -19,7 +19,7 @@
 
 <p class="m-0 text-white">{kind.name}</p>
 <button
-	class="btn-secondary self-start"
+	class="game-btn-secondary self-start"
 	onclick={() => {
 		onchange(startingPhenomenon(look.phenomenon as PhenomenonId));
 		onrelease();

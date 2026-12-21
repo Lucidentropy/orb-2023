@@ -2,6 +2,7 @@
 	import {
 		DEFAULT_OPTIONS,
 		FRAME_LIMITS,
+		HUD_SIZES,
 		LEVELS,
 		PRESETS,
 		SHIP_DETAIL,
@@ -39,14 +40,14 @@
 {/snippet}
 
 {#snippet choice(
-	key: 'shipDetail' | 'frameLimit',
+	key: 'shipDetail' | 'frameLimit' | 'hudSize',
 	label: string,
 	choices: { value: number; label: string }[]
 )}
 	<label class="flex items-center justify-between gap-2 text-orb-muted">
 		{label}
 		<select
-			class="field-input w-32 px-2 py-1"
+			class="game-field w-32 px-2 py-1"
 			value={current[key]}
 			onchange={(e) => options.change({ [key]: Number(e.currentTarget.value) })}
 		>
@@ -68,11 +69,11 @@
 		| 'reducedMotion',
 	label: string
 )}
-	<label class="check">
+	<label class="game-check">
 		<input
 			type="checkbox"
 			role="switch"
-			class="switch-input"
+			class="game-switch"
 			checked={current[key] ?? deviceWantsCalm()}
 			onchange={(e) => options.change({ [key]: e.currentTarget.checked })}
 		/>
@@ -84,7 +85,7 @@
 	<div class="flex flex-wrap gap-2" role="group" aria-label="Graphics quality">
 		{#each PRESETS as { name, quality } (name)}
 			<button
-				class="btn-filter"
+				class="game-btn-filter"
 				aria-pressed={isSet(quality)}
 				onclick={() => options.change(quality)}>{name}</button
 			>
@@ -103,6 +104,7 @@
 	{@render level('sparks')}
 	{@render flag('twinkle', 'Twinkling stars')}
 	{@render flag('asteroids', 'Asteroids')}
+	{@render choice('hudSize', 'Radar and instruments', HUD_SIZES)}
 	{@render flag('metrics', 'Performance numbers')}
 	{@render flag('autoLoad', 'Load the game when the page opens')}
 	{@render flag('reducedMotion', 'Reduced motion')}
@@ -111,9 +113,9 @@
 		matches your device's setting until you change it.
 	</p>
 	{#snippet actions()}
-		<button class="btn-secondary" onclick={onclose}>Close</button>
+		<button class="game-btn-secondary" onclick={onclose}>Close</button>
 		<button
-			class="btn-secondary"
+			class="game-btn-secondary"
 			disabled={isSet(DEFAULT_OPTIONS)}
 			onclick={() => options.change(DEFAULT_OPTIONS)}>Reset</button
 		>

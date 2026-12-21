@@ -9,6 +9,7 @@
 	import CodexShips from './CodexShips.svelte';
 	import GameWindow from './GameWindow.svelte';
 	import { planetView } from './planetView';
+	import WeaponTuner from './WeaponTuner.svelte';
 
 	/** Size of the weapon pictures on the cards, in CSS pixels. */
 	const THUMB = 80;
@@ -124,6 +125,23 @@
 	{/if}
 {/snippet}
 
+{#snippet weaponTuner({ weapon, name }: CodexEntry)}
+	{#if weapon}
+		{#key weapon}
+			<div class="border-t border-border-faint pt-3">
+				<WeaponTuner
+					weapon={WEAPONS[weapon]}
+					{name}
+					onrelease={() => {
+						changed++;
+						onrelease();
+					}}
+				/>
+			</div>
+		{/key}
+	{/if}
+{/snippet}
+
 {#snippet planetPicture(entry: CodexEntry)}
 	{#if entry.planet}
 		{#key entry.id}
@@ -156,7 +174,7 @@
 	<div class="flex flex-wrap items-center gap-2">
 		{#each sections as { id, title, entries: all } (id)}
 			<button
-				class="btn-filter inline-flex items-center gap-2"
+				class="game-btn-filter inline-flex items-center gap-2"
 				aria-pressed={!search && shown === id}
 				onclick={() => {
 					shown = id;
@@ -167,7 +185,7 @@
 			</button>
 		{/each}
 		<input
-			class="field-input ml-auto w-48 px-2 py-1"
+			class="game-field ml-auto w-48 px-2 py-1"
 			type="search"
 			placeholder="Search everything"
 			aria-label="Search the Codex"
@@ -209,10 +227,11 @@
 						? planetPicture
 						: undefined}
 				thumb={shown === 'weapons' ? weaponThumb : undefined}
+				tuner={admin && shown === 'weapons' ? weaponTuner : undefined}
 			/>
 		{/key}
 	{/if}
 	{#snippet actions()}
-		<button class="btn-secondary" onclick={onclose}>Close</button>
+		<button class="game-btn-secondary" onclick={onclose}>Close</button>
 	{/snippet}
 </GameWindow>

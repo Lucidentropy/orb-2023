@@ -28,8 +28,7 @@
 
 <div class="flex min-w-0 flex-col gap-2">
 	<div class="flex items-center justify-between gap-3 border-b border-border-faint pb-2">
-		<span class="section-label m-0"
-			>{entries.length} {entries.length === 1 ? noun : `${noun}s`}</span
+		<span class="game-heading m-0">{entries.length} {entries.length === 1 ? noun : `${noun}s`}</span
 		>
 		<PrevNext {index} count={entries.length} {noun} onpick={(at) => onpick(entries[at].id)} />
 	</div>

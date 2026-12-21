@@ -130,8 +130,8 @@
 	{#if tab === 'stats'}
 		{@render sliders('stats', STAT_NUMBERS)}
 	{:else if tab === 'exhaust'}
-		<label class="check text-white">
-			<input type="checkbox" class="check-input" bind:checked={burn} onchange={onrelease} />
+		<label class="game-check text-white">
+			<input type="checkbox" class="game-check-box" bind:checked={burn} onchange={onrelease} />
 			Keep the engines burning
 		</label>
 		{#each keysOf(EXHAUST_COLORS) as key (key)}
@@ -163,10 +163,10 @@
 			{@render sliders('specs', SPEC_NUMBERS)}
 		{:else}
 			{#each keysOf(FLAGS) as key (key)}
-				<label class="check text-white">
+				<label class="game-check text-white">
 					<input
 						type="checkbox"
-						class="check-input"
+						class="game-check-box"
 						checked={current.flags[key]}
 						onchange={(e) => {
 							set('flags', { [key]: e.currentTarget.checked });
