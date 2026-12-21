@@ -8,6 +8,14 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.24',
+		date: '2026-12-20',
+		changes: [
+			'New on the title screen: Space objects, with one of every kind of planet, station, phenomenon and asteroid side by side. Drag or scroll to move along, and pick one to turn it and zoom in.',
+			'Pick a planet or star there to change its colors, clouds, rings, cities and everything else about its look, or randomize all of it or only the colors. Changes last until you close the screen.'
+		]
+	},
+	{
 		version: 'v0.004.23',
 		date: '2026-12-20',
 		changes: [

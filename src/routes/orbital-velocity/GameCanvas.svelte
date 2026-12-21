@@ -67,6 +67,7 @@
 	import { hazeOver } from './haze';
 	import { shipLightAt } from './lighting';
 	import MainMenu from './MainMenu.svelte';
+	import ObjectLineup from './ObjectLineup.svelte';
 	import OptionsPanel from './OptionsPanel.svelte';
 	import { gentle, nextFrame } from './pause';
 	import { PlayerOptions } from './playerOptions.svelte';
@@ -191,7 +192,16 @@
 	let shipClass = $derived(ownShip.shipClass);
 	let portView = $state<PortView>('port');
 	let panel = $state<
-		'help' | 'options' | 'changes' | 'codex' | 'ships' | 'ship' | 'system' | 'hail' | null
+		| 'help'
+		| 'options'
+		| 'changes'
+		| 'codex'
+		| 'ships'
+		| 'objects'
+		| 'ship'
+		| 'system'
+		| 'hail'
+		| null
 	>(null);
 	/** The ship that last answered a hail. */
 	let hail = $state.raw<Hail | null>(null);
@@ -1235,6 +1245,7 @@
 			? []
 			: [
 					{ label: 'Ships', action: () => showPanel('ships') },
+					{ label: 'Space objects', action: () => showPanel('objects') },
 					{
 						label: 'Codex',
 						action: () => {
@@ -2054,6 +2065,8 @@
 			{/key}
 		{:else if panel === 'ships'}
 			<ShipLineup admin={dev} onclose={() => press(() => togglePanel('ships'))} />
+		{:else if panel === 'objects'}
+			<ObjectLineup onclose={() => press(() => togglePanel('objects'))} />
 		{:else if panel === 'changes'}
 			<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
 		{:else if panel === 'hail' && hail}

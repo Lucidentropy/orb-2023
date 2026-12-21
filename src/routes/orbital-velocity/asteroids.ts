@@ -221,6 +221,7 @@ export function scatterAsteroids(
 	field: AsteroidField,
 	obstacles: { x: number; y: number; radius: number }[]
 ): Asteroid[] {
+	if (field.placed) return field.placed;
 	const random = seededRandom(field.seed);
 	const [inner, outer] = field.belt ?? [0, SYSTEM_RADIUS];
 	const asteroids: Asteroid[] = [];

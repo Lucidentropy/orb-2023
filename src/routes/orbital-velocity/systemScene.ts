@@ -1,5 +1,5 @@
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
-import type { StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import type { Planet, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { AsteroidRenderer } from './asteroidRenderer';
 import { Glare } from './glare';
 import { sunlightAt } from './lighting';
@@ -164,6 +164,11 @@ export class SystemScene {
 			this.stage.zoom(zoom);
 			this.draw(object.x, object.y, w / zoom, h / zoom, { x: 0, y: 0 });
 		});
+	}
+
+	/** Makes finer maps for a planet whose radius is this many pixels on screen, once everything is ready. */
+	sharpen(planet: Planet, radius: number): void {
+		if (this.ready) this.planets.sharpenOnly(planet, radius);
 	}
 
 	/** Objects on leaning orbits pass behind and in front of others. At the same depth, stations are on top. */

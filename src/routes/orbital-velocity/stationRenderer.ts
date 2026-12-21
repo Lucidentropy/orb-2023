@@ -345,7 +345,7 @@ export class StationRenderer {
 
 		// The wall clock, so everyone sees it at the same point.
 		const seconds = Date.now() / 1000;
-		const basis = axisBasis(station.axis);
+		const basis = axisBasis(station.axis, station.turn);
 		gl.uniformMatrix3fv(uniforms.uBasis, false, basis);
 		gl.uniform1f(uniforms.uReach, reach);
 		gl.uniform3fv(

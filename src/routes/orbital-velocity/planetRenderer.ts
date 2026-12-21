@@ -128,6 +128,8 @@ export class PlanetRenderer {
 	private pause: Pause = afterPaint;
 	/** The least size for maps, which goes up as planets are looked at up close. */
 	private finest = 0;
+	/** The one planet that gets finer maps than the rest, and their size. */
+	private closeUp: { planet: Planet; size: number } | null = null;
 
 	private planets: Planet[];
 
@@ -181,8 +183,18 @@ export class PlanetRenderer {
 		this.pause = gentle;
 	}
 
+	/** Like `sharpen`, but for one planet at a time. The one before goes back to its usual maps. */
+	sharpenOnly(planet: Planet, radius: number): void {
+		const size = Math.min(SHARPEST_MAP, 2 ** Math.ceil(Math.log2(radius * SHARPNESS)));
+		if (this.closeUp?.planet === planet && size <= this.closeUp.size) return;
+		if (size <= mapSize(planet)) return;
+		this.closeUp = { planet, size };
+		this.pause = gentle;
+	}
+
 	private sizeOf(planet: Planet): number {
-		return Math.max(mapSize(planet), this.finest);
+		const close = this.closeUp?.planet === planet ? this.closeUp.size : 0;
+		return Math.max(mapSize(planet), this.finest, close);
 	}
 
 	/** Makes a planet's maps, keeping those from `old` that would come out the same. */
@@ -333,7 +345,7 @@ export class PlanetRenderer {
 		const turned = (speed: number) => (speed * seconds) % FULL_TURN;
 		const cycle = (length: number) => [(seconds / length) % 1, (seconds / length + 0.5) % 1];
 		const view = {
-			uBasis: axisBasis(planet.axis),
+			uBasis: axisBasis(planet.axis, planet.turn),
 			uReach: reach,
 			uPixel: (2 * reach) / crop.pixels
 		};

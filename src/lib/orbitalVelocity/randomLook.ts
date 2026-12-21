@@ -77,6 +77,25 @@ function randomRings(random: Random, recolor: Recolor): PlanetRings {
 	};
 }
 
+/** Other colors for a planet, with everything else about it as it was. */
+export function randomColors(look: PlanetLook, random = Math.random): PlanetLook {
+	const { surface, atmosphere, rings } = randomLook(look, random);
+	const air = look.atmosphere;
+	return {
+		...look,
+		surface: { ...look.surface, colors: surface.colors },
+		atmosphere: air &&
+			atmosphere && {
+				...air,
+				color: atmosphere.color,
+				clouds: air.clouds &&
+					atmosphere.clouds && { ...air.clouds, color: atmosphere.clouds.color },
+				shell: air.shell && atmosphere.shell && { ...air.shell, color: atmosphere.shell.color }
+			},
+		rings: look.rings && rings && { ...look.rings, colors: rings.colors }
+	} as PlanetLook;
+}
+
 /**
  * Other settings and colors for a planet, keeping its type and which of atmosphere, clouds and
  * rings it has. Colors come from the type's own, all turned about as far around the color wheel,

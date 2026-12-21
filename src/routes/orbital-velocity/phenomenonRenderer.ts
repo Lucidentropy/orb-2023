@@ -24,16 +24,16 @@ const SOFT_SCALE = 0.4;
 /** Seconds after which the clock starts over, as shaders lose their precision with large numbers. */
 const CLOCK_SECONDS = 7200;
 
-type Placed = PhenomenonLook & Pick<SystemObject, 'x' | 'y' | 'radius' | 'axis'>;
+type Placed = PhenomenonLook & Pick<SystemObject, 'x' | 'y' | 'radius' | 'axis' | 'turn'>;
 
 /** The wormhole inside a station that's a gateway, or null for any other station. */
 function portalOf(station: Station): Placed | null {
 	if (!station.gateway) return null;
-	const { x, y, radius, axis, colors } = station;
+	const { x, y, radius, axis, turn, colors } = station;
 	const look = startingPhenomenon('wormhole');
 	look.settings.bend = 0.6;
 	look.colors.light = colors.lights;
-	return { ...look, x, y, radius: radius * GATE_HOLE, axis };
+	return { ...look, x, y, radius: radius * GATE_HOLE, axis, turn };
 }
 
 /** Draws black holes, wormholes and other things that aren't solid. */
@@ -118,7 +118,7 @@ export class PhenomenonRenderer {
 
 	private paint(
 		program: WebGLProgram,
-		{ phenomenon, settings, colors, radius, axis }: Placed,
+		{ phenomenon, settings, colors, radius, axis, turn }: Placed,
 		reach: number,
 		scale: number,
 		place: number[],
@@ -143,7 +143,7 @@ export class PhenomenonRenderer {
 		gl.uniform1f(at('uReach'), reach);
 		gl.uniform1f(at('uUnit'), radius * scale);
 		gl.uniform1f(at('uTime'), isCalm() ? seconds * 0.2 : seconds);
-		gl.uniformMatrix3fv(at('uBasis'), false, axisBasis(axis));
+		gl.uniformMatrix3fv(at('uBasis'), false, axisBasis(axis, turn));
 		gl.uniform3fv(at('uSun'), sun.from);
 		gl.uniform3fv(at('uPrimary'), colors.primary);
 		gl.uniform3fv(at('uSecondary'), colors.secondary);

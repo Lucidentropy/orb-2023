@@ -36,8 +36,8 @@ float outOfShade(vec3 point) {
 }
 `;
 
-/** Spin axis and two directions square to it, as a column-major matrix. */
-export function axisBasis([x, y, z]: [number, number, number]): number[] {
+/** Spin axis and two directions square to it, turned around it by `turn` radians, as a column-major matrix. */
+export function axisBasis([x, y, z]: [number, number, number], turn = 0): number[] {
 	const length = Math.hypot(x, y, z);
 	const up = [x / length, y / length, z / length];
 	const side = Math.hypot(up[1], up[0]);
@@ -47,5 +47,10 @@ export function axisBasis([x, y, z]: [number, number, number]): number[] {
 		right[2] * up[0] - right[0] * up[2],
 		right[0] * up[1] - right[1] * up[0]
 	];
-	return [...right, ...up, ...front];
+	const [c, s] = [Math.cos(turn), Math.sin(turn)];
+	return [
+		...right.map((part, i) => part * c - front[i] * s),
+		...up,
+		...front.map((part, i) => part * c + right[i] * s)
+	];
 }

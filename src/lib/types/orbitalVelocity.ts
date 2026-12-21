@@ -104,6 +104,8 @@ export interface AsteroidField {
 	belt?: [number, number];
 	/** Relative share of each material. Ones left out don't appear. */
 	materials: Partial<Record<AsteroidMaterial, number>>;
+	/** Exactly these rocks, instead of scattering any. */
+	placed?: Asteroid[];
 }
 
 /** One size class of asteroid. Ranges are [min, max] and each asteroid or shape picks its own values from them. */
@@ -963,6 +965,8 @@ interface SystemObjectBase {
 	axis: [number, number, number];
 	/** Radians per second. */
 	spin: number;
+	/** Radians all of it is turned around its axis, on top of its spin. None if left out. */
+	turn?: number;
 	/** Where flying into it comes out. It has to lead back here. */
 	gateway?: Gateway;
 }
@@ -974,7 +978,7 @@ export interface Gateway {
 }
 
 /** The properties every kind of object shares, which can be edited in the game. */
-export type ObjectProps = Omit<SystemObjectBase, 'id' | 'orbit' | 'gateway'>;
+export type ObjectProps = Omit<SystemObjectBase, 'id' | 'orbit' | 'gateway' | 'turn'>;
 
 export interface Planet extends SystemObjectBase, PlanetLook {
 	kind: 'planet';
