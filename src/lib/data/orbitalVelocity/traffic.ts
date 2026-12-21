@@ -121,8 +121,12 @@ export const ARRIVAL_SECONDS: NumberControl = { label: 'Arrivals', min: 1, max: 
 /** How common a ship class, faction or group is next to the others. */
 export const WEIGHT: NumberControl = { label: 'Weight', min: 0, max: 10, step: 0.05 };
 
-/** How common a class is where a system doesn't say so. */
-export const usualWeight = ({ special, tier }: ShipClass) => (special ? 0 : 1 / tier);
+/** The only system where special ships turn up on their own, rather than with their pilot. */
+export const SPECIALS_SYSTEM = 'testbed';
+
+/** How common a class is where a system doesn't say so. Escorts never come alone. */
+export const usualWeight = ({ special, escortOf, tier }: ShipClass, specials = false) =>
+	escortOf || (special && !specials) ? 0 : 1 / tier;
 
 /** A ship's share of a group, so that each group adds up to 1. */
 function groupShare({ ships }: ShipGroup, id: ShipClassId): number {
@@ -133,12 +137,15 @@ function groupShare({ ships }: ShipGroup, id: ShipClassId): number {
 /**
  * The odds of each class, adding up to 1. Everyone gets a turn in proportion to the system's
  * weights, and each group it leans toward adds its own ships on top, as often as everyone else
- * together at a weight of 1.
+ * together at a weight of 1. Special ships only come where `specials` is set, whatever their weight.
  */
-export function classOdds({ ships, groups = {} }: SystemTraffic): [ShipClass, number][] {
+export function classOdds(
+	{ ships, groups = {} }: SystemTraffic,
+	specials = false
+): [ShipClass, number][] {
 	const base = Object.values(SHIPS).map((ship): [ShipClass, number] => [
 		ship,
-		ships[ship.id] ?? usualWeight(ship)
+		ship.special && !specials ? 0 : (ships[ship.id] ?? usualWeight(ship, specials))
 	]);
 	const total = base.reduce((sum, [, share]) => sum + share, 0) || 1;
 	const leanings = Object.entries(groups) as [ShipGroupId, number][];

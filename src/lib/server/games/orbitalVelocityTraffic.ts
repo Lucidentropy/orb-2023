@@ -10,6 +10,7 @@ import {
 	DOCKED_SECONDS,
 	FLEETS,
 	SHIP_GROUPS,
+	SPECIALS_SYSTEM,
 	TRADER_NAMES
 } from '$lib/data/orbitalVelocity/traffic';
 import { Autopilot } from '$lib/orbitalVelocity/autopilot';
@@ -153,7 +154,8 @@ export class Traffic {
 
 	private pickClass(): ShipClass {
 		const { traffic } = this.system;
-		return (traffic && pickByShare(classOdds(traffic))) ?? Object.values(SHIPS)[0];
+		const specials = this.system.id === SPECIALS_SYSTEM;
+		return (traffic && pickByShare(classOdds(traffic, specials))) ?? Object.values(SHIPS)[0];
 	}
 
 	/** How often a fleet comes, more so where a group the system leans toward includes it. */
