@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.20',
+		date: '2026-12-20',
+		changes: [
+			'Pick a ship in Ships on the title screen and it turns in 3D, so you can see it from every side. Drag to turn it yourself, and use the mouse wheel to zoom.'
+		]
+	},
+	{
 		version: 'v0.004.19',
 		date: '2026-12-20',
 		changes: [

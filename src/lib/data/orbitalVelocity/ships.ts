@@ -8,6 +8,7 @@ import type {
 	ShipLook,
 	ShipModel
 } from '$lib/types/orbitalVelocity';
+import { FAIRWIND } from './fairwind';
 import { JAWBONE } from './jawbone';
 import { BULK_HAULER, PATHFINDER } from './ringShips';
 import shipExhaust from './shipExhaust.json';
@@ -120,6 +121,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	bulwark: shipClass(BULWARK),
 	camper: shipClass(CAMPER),
 	jawbone: shipClass(JAWBONE),
+	fairwind: shipClass(FAIRWIND),
 	'defense-platform': shipClass(DEFENSE_PLATFORM)
 };
 

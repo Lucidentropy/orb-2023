@@ -28,6 +28,7 @@ export type ShipClassId =
 	| 'bulwark'
 	| 'camper'
 	| 'jawbone'
+	| 'fairwind'
 	| 'defense-platform';
 
 /** Who a ship flies for, which sets the color of its markings. */
@@ -229,8 +230,23 @@ export interface SolidPart extends PartBase {
 	high: [number, number, number][];
 }
 
-/** One solid piece of a ship. Coordinates are x right, y toward the nose, z up. */
-export type ModelPart = BlockPart | PlatePart | SlabPart | RingPart | LathePart | SolidPart;
+/** See-through solar fabric that glows in its own color, shifting toward its edge. */
+export interface SailPart extends PartBase {
+	/** Rows of points from where the sail is held out to its edge, all with as many points. */
+	cloth: [number, number, number][][];
+	/** How many panels it's sewn from, side by side. */
+	panels: number;
+}
+
+/** One piece of a ship. Coordinates are x right, y toward the nose, z up. */
+export type ModelPart =
+	| BlockPart
+	| PlatePart
+	| SlabPart
+	| RingPart
+	| LathePart
+	| SolidPart
+	| SailPart;
 
 /** A glowing disc inside a nozzle. */
 export interface ShipEngine {

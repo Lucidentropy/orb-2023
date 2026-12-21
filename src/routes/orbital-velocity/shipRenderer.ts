@@ -31,6 +31,7 @@ import {
 	DETAIL_LEVELS,
 	SHIP_FLOATS,
 	uploadModel,
+	uploadShip,
 	type ModelMesh
 } from './modelMesh';
 import { colorLeft, PLAIN_SUNLIGHT, type ShipLight } from './lighting';
@@ -111,6 +112,8 @@ uniform float uShine;
 uniform float uPanelLines;
 uniform float uWear;
 uniform float uDamage;
+/** Seconds, for the energy that runs through sails. */
+uniform float uTime;
 uniform bool uDeckShade;
 uniform sampler2D uHeights;
 uniform mat3 uRotation;
@@ -184,6 +187,36 @@ vec3 machinery(vec3 lit, int kind) {
 	return lit * mix(0.82, 0.42 + 1.45 * rib, clear);
 }
 
+/** Glowing solar cloth, lit from inside: bright seams between its panels, and veins that gather where it's held. */
+vec4 sail(vec3 normal) {
+	float reached = vFace.y;
+	float seam = abs(fract(vFace.x + 0.5) - 0.5);
+	float seams = 1.0 - smoothstep(0.0, 0.05 + 1.3 * fwidth(vFace.x), seam);
+	float edge = smoothstep(0.93, 0.99, reached);
+	float held = pow(1.0 - reached, 3.0);
+	float thin = pow(1.0 - abs(normal.z), 2.0);
+
+	// Honeycomb veins, in patches that wander.
+	vec2 p = vec2(vObject.x, vObject.z + vObject.y * 0.6) * 38.0;
+	vec2 grid = vec2(1.0, 1.7320508);
+	vec2 a = mod(p, grid) - grid * 0.5;
+	vec2 b = mod(p - grid * 0.5, grid) - grid * 0.5;
+	vec2 cell = abs(dot(a, a) < dot(b, b) ? a : b);
+	float wall = max(dot(cell, vec2(0.5, 0.8660254)), cell.x);
+	float blur = fwidth(p.x) + fwidth(p.y);
+	float veins = mix(smoothstep(0.4 - blur * 0.5, 0.47, wall), 0.22, smoothstep(0.4, 1.2, blur));
+	veins *= smoothstep(0.5, 0.72, noise(vec3(vObject.xy * 7.0, vObject.z * 7.0 + uTime * 0.12)));
+	float flow = pow(0.5 + 0.5 * sin(reached * 11.0 + uTime * 1.8), 8.0);
+
+	vec3 cloth = mix(vColor, vColor.brg, smoothstep(0.45, 1.0, reached));
+	vec3 light = cloth * (0.13 + 0.3 * thin + 0.2 * abs(dot(normal, uSun)) + 0.16 * flow);
+	light += cloth * (0.55 * seams + 1.1 * edge);
+	light += mix(vec3(1.0, 0.72, 0.3), cloth, 0.72) * 0.75 * veins + vec3(1.0, 0.72, 0.3) * 0.75 * held;
+	light *= mix(0.1, 0.85 + 0.5 * uThrottle, uPower);
+	float solid = clamp(0.36 + 0.2 * thin + 0.3 * max(seams, edge) + 0.3 * (veins + held), 0.0, 0.9);
+	return vec4(pow(min(light, 1.0), vec3(1.0 / 2.2)) * min(1.0, solid + 0.12), solid);
+}
+
 // Compare the deck with the local skyline at two scales, then toward the sun.
 // Mip levels soften distant shadows without marching rays along the whole hull.
 float deckLight() {
@@ -243,6 +276,10 @@ void main() {
 		ember = 0.7 * (1.0 - smoothstep(0.0, 0.012, left)) * uPower;
 		matte = max(matte, burnt);
 		base = mix(base, vec3(0.012, 0.011, 0.01), burnt * 0.88);
+	}
+	if (material == 7) {
+		color = sail(normal);
+		return;
 	}
 	float sun = max(dot(normal, uSun), 0.0) * (1.0 - inside);
 	float shine = pow(max(dot(normal, normalize(uSun + vec3(0, 0, 1))), 0.0), 24.0);
@@ -654,6 +691,7 @@ export class ShipRenderer {
 			'uPanelLines',
 			'uWear',
 			'uDamage',
+			'uTime',
 			'uDeckShade',
 			'uScar',
 			'uSun',
@@ -728,7 +766,7 @@ export class ShipRenderer {
 		const shape = same ? old.shape : fitted(model.build(look.details), outfits, stats);
 		const vertices = buildShipMesh(shape, look.colors);
 		const reach = reachOf(vertices, shape);
-		const built = { look, fit, shape, reach, meshes: [uploadModel(gl, vertices)], shell: null };
+		const built = { look, fit, shape, reach, meshes: [uploadShip(gl, vertices)], shell: null };
 		this.built.set(key, built);
 		return built;
 	}
@@ -742,7 +780,7 @@ export class ShipRenderer {
 	/** The simplest mesh that still looks right for a ship this many pixels long. */
 	private meshFor({ look, shape, meshes }: BuiltShip, pixels: number): ModelMesh {
 		const level = DETAIL_PIXELS.findIndex((least) => pixels * graphics.shipDetail >= least);
-		return (meshes[level] ??= uploadModel(
+		return (meshes[level] ??= uploadShip(
 			this.gl,
 			buildShipMesh(shape, look.colors, DETAIL_LEVELS[level])
 		));
@@ -951,6 +989,7 @@ export class ShipRenderer {
 		const crop = cropFor(stage, x, y, size);
 		if (!crop) return;
 		const mesh = this.meshFor(built, stats.length * stage.scale);
+		const { clearFrom = mesh.count } = mesh;
 		startGpu(gl, 'ships');
 		// Detailed drives mark models built for the capital ship shading pass.
 		const capital = !!shape.engines[0]?.segments;
@@ -976,6 +1015,7 @@ export class ShipRenderer {
 		gl.uniform1f(this.uniforms['hull.uTexture'], look.texture);
 		gl.uniform1f(this.uniforms['hull.uWear'], look.wear);
 		gl.uniform1f(this.uniforms['hull.uDamage'], look.damage);
+		gl.uniform1f(this.uniforms['hull.uTime'], isCalm() ? 0 : (performance.now() / 1000) % 3600);
 		gl.uniform3fv(this.uniforms['hull.uScar'], scarOffset(look.seed));
 		gl.uniform3fv(this.uniforms['hull.uSun'], light.sun.from);
 		gl.uniform3fv(this.uniforms['hull.uSunColor'], colorLeft(light.sun));
@@ -997,7 +1037,7 @@ export class ShipRenderer {
 			// A damaged hull needs its far faces visible through the holes.
 			const cull = capital && !look.damage;
 			if (cull) gl.enable(gl.CULL_FACE);
-			gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+			gl.drawArrays(gl.TRIANGLES, 0, clearFrom);
 			if (cull) gl.disable(gl.CULL_FACE);
 		}
 		if (shade) gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
@@ -1016,6 +1056,17 @@ export class ShipRenderer {
 				gl.bindVertexArray(part.vertices);
 				gl.drawArrays(gl.TRIANGLES, 0, part.count);
 			}
+		}
+
+		if (!weaponsAlone && clearFrom < mesh.count) {
+			gl.uniform4f(this.uniforms['hull.uMount'], 0, 0, 0, 1);
+			gl.uniform1f(this.uniforms['hull.uAim'], 0);
+			gl.bindVertexArray(mesh.vertices);
+			gl.enable(gl.BLEND);
+			gl.depthMask(false);
+			gl.drawArrays(gl.TRIANGLES, clearFrom, mesh.count - clearFrom);
+			gl.depthMask(true);
+			gl.disable(gl.BLEND);
 		}
 
 		if (!weaponsAlone) this.drawGlow(shape, reach, exhaust, motion.throttle);

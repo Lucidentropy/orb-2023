@@ -14,6 +14,7 @@
 	import { ShipRenderer } from './shipRenderer';
 	import { Stage } from './stage';
 	import StatBars from './StatBars.svelte';
+	import { VIEW_TILT } from './view';
 
 	/** Space between ships and before the first, and the least width a ship gets, for its name. */
 	const GAP = 56;
@@ -27,6 +28,18 @@
 	/** Width of the details beside the ships, and how wide the view has to be for them to fit there. */
 	const DETAILS = 400;
 	const WIDE = 900;
+	/** How ships lie in the line, seen the way the game shows them. */
+	const LYING = { angle: Math.PI / 2, tilt: VIEW_TILT };
+	/** Radians a second a picked ship turns, and radians it turns for each pixel of a drag. */
+	const SPIN = 0.45;
+	const DRAG_TURN = 0.009;
+	/** The camera swings between these leans, from above to a little below, and back in this many seconds. */
+	const SWING = [VIEW_TILT, (112 * Math.PI) / 180];
+	const SWING_TIME = 26;
+	/** Seconds after a drag before a ship turns by itself again. */
+	const REST = 1.5;
+	/** How far the wheel zooms a picked ship out and in, against the size it opens at. */
+	const WHEEL_ZOOM = [0.6, 8];
 
 	interface Props {
 		/** Shows hidden ships too. */
@@ -64,6 +77,14 @@
 	let picked = $state<number | null>(null);
 	let dragging = $state(false);
 
+	/** The ship that's drawn live, which stays so until it lies in the line again. */
+	let turning = $state<number | null>(null);
+	let pose = { ...LYING };
+	/** Seconds it has turned by itself, how fast it does from 0 to 1, and seconds left before it starts again. */
+	let turned = 0;
+	let pace = 0;
+	let rest = 0;
+
 	/** What's in the middle of the view, how much it's enlarged, and how far it's moved aside for the details. */
 	let view = $state({ x: 0, zoom: 1, shift: 0, rise: 0 });
 	let goal = { x: 0, zoom: 1 };
@@ -95,7 +116,7 @@
 	/** Enlarges small ships most, and shrinks those too long for the view until they fit. */
 	function zoomFor({ ship: { stats } }: Slot): number {
 		const across = wide ? width - DETAILS : width;
-		const fits = (across * 0.9) / (stats.length * 1.05);
+		const fits = Math.min(across * 0.9, height * 1.15) / (stats.length * 1.05);
 		const room = Math.min(across * 0.55, height * (wide ? 0.8 : 0.35));
 		return Math.min(CLOSEST, fits, Math.max(1.25, room / stats.length));
 	}
@@ -104,7 +125,6 @@
 		picked = index;
 		speed = 0;
 		goal = { x: slots[index].middle, zoom: zoomFor(slots[index]) };
-		void sharpen(index, goal.zoom);
 	}
 
 	function close() {
@@ -137,19 +157,25 @@
 
 	function onwheel(event: WheelEvent) {
 		event.preventDefault();
-		if (picked !== null) return;
+		const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 32 : 1;
+		if (picked !== null) {
+			const opened = zoomFor(slots[picked]);
+			const [least, most] = WHEEL_ZOOM.map((share) => share * opened);
+			const zoom = goal.zoom * Math.exp(-event.deltaY * unit * 0.0015);
+			goal.zoom = Math.max(least, Math.min(most, zoom));
+			return;
+		}
 		speed = 0;
-		goal.x = within(
-			goal.x +
-				(event.deltaX || event.deltaY) * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 32 : 1)
-		);
+		goal.x = within(goal.x + (event.deltaX || event.deltaY) * unit);
 	}
 
-	let drag: { id: number; from: number; last: number; at: number } | null = null;
+	let drag: { id: number; from: [number, number]; last: [number, number]; at: number } | null =
+		null;
 
 	function onpointerdown(event: PointerEvent) {
 		if (event.button || drag) return;
-		drag = { id: event.pointerId, from: event.clientX, last: event.clientX, at: event.timeStamp };
+		const at: [number, number] = [event.clientX, event.clientY];
+		drag = { id: event.pointerId, from: at, last: at, at: event.timeStamp };
 		speed = 0;
 	}
 
@@ -157,19 +183,26 @@
 		if (drag?.id !== event.pointerId) return;
 		if (!event.buttons) return endDrag(event);
 		if (!dragging) {
-			if (Math.abs(event.clientX - drag.from) < SLACK) return;
+			const [x, y] = [event.clientX - drag.from[0], event.clientY - drag.from[1]];
+			if ((picked === null ? Math.abs(x) : Math.hypot(x, y)) < SLACK) return;
 			// Taken only once it moves, so that clicks still reach the ships.
 			event.currentTarget.setPointerCapture(event.pointerId);
 			dragging = true;
-			if (picked !== null) close();
-			else root.focus({ preventScroll: true });
-			goal.x = view.x;
+			root.focus({ preventScroll: true });
+			if (picked === null) goal.x = view.x;
 		}
-		const moved = (drag.last - event.clientX) / view.zoom;
+		const [lastX, lastY] = drag.last;
+		drag.last = [event.clientX, event.clientY];
+		if (picked !== null) {
+			pose.angle -= (event.clientX - lastX) * DRAG_TURN;
+			pose.tilt -= (event.clientY - lastY) * DRAG_TURN;
+			pose.tilt = Math.max(0, Math.min(Math.PI, pose.tilt));
+			return;
+		}
+		const moved = (lastX - event.clientX) / view.zoom;
 		const seconds = Math.max(1, event.timeStamp - drag.at) / 1000;
 		speed = speed * 0.6 + (moved / seconds) * 0.4;
 		goal.x = view.x = within(goal.x + moved);
-		drag.last = event.clientX;
 		drag.at = event.timeStamp;
 	}
 
@@ -213,34 +246,62 @@
 				const left = goals[key] - view[key];
 				if (left) view[key] = Math.abs(left) < 0.002 ? goals[key] : view[key] + left * share;
 			}
+			turn(dt);
 			frame = requestAnimationFrame(move);
 		};
 		frame = requestAnimationFrame(move);
 		return () => cancelAnimationFrame(frame);
 	}
 
+	/** Moves the live ship: around by itself while it's picked, and back in line once it isn't. */
+	function turn(dt: number) {
+		if (!stage || !ships?.ready) return;
+		if (picked !== null && turning !== picked) {
+			pose = { ...LYING };
+			turned = pace = rest = 0;
+		}
+		const index = picked ?? turning;
+		if (index === null) return;
+		if (picked === null) {
+			const share = isCalm() ? 1 : 1 - Math.exp(-dt * 9);
+			const around = LYING.angle - pose.angle;
+			pose.angle += (around - Math.round(around / (Math.PI * 2)) * Math.PI * 2) * share;
+			pose.tilt += (LYING.tilt - pose.tilt) * share;
+			const off = Math.abs(Math.sin((pose.angle - LYING.angle) / 2)) + Math.abs(view.zoom - 1);
+			if (off + Math.abs(pose.tilt - LYING.tilt) < 0.02) {
+				turning = null;
+				return;
+			}
+		} else if (dragging) {
+			rest = REST;
+			pace = 0;
+		} else if (rest > 0) rest -= dt;
+		else if (!isCalm()) {
+			pace += (1 - pace) * (1 - Math.exp(-dt * 2));
+			turned += dt * pace;
+			pose.angle += SPIN * dt * pace;
+			const swing = 0.5 - 0.5 * Math.cos((turned / SWING_TIME) * Math.PI * 2);
+			const tilt = SWING[0] + (SWING[1] - SWING[0]) * swing;
+			pose.tilt += (tilt - pose.tilt) * (1 - Math.exp(-dt * 1.5 * pace));
+		}
+		drawLive(index);
+		turning = index;
+	}
+
+	let screen: HTMLCanvasElement;
 	let stage: Stage | null = null;
 	let ships: ShipRenderer | null = null;
 	const pictures: HTMLCanvasElement[] = [];
-	/** Pixels in each picture for each of the game's own. */
-	const sharpness: number[] = [];
 
-	/** Draws a ship flying to the right, unless its picture is already this sharp. */
-	function draw(index: number, scale: number) {
-		if (!stage || !ships?.ready || (sharpness[index] ?? 0) >= scale) return;
-		const { ship, w, h } = slots[index];
-		const canvas = pictures[index];
-		canvas.width = Math.round(w * scale);
-		canvas.height = Math.round(h * scale);
-		const ctx = canvas.getContext('2d')!;
-		ctx.setTransform(scale, 0, 0, scale, 0, 0);
+	/** Draws a ship in the middle of what's being drawn. The live one is kept apart, so it can turn on its own. */
+	function drawShip({ ship }: Slot, angle: number, live = false) {
 		const state: ShipState = {
 			shipClass: ship.id,
 			x: 0,
 			y: 0,
 			vx: 0,
 			vy: 0,
-			angle: Math.PI / 2,
+			angle,
 			thrust: false,
 			boost: false,
 			retro: false,
@@ -251,17 +312,44 @@
 			accent: SHIP_ACCENTS.own,
 			faction: ship.faction ? FACTIONS[ship.faction].color : SHIP_ACCENTS.own
 		};
-		stage.print(ctx, () => {
-			stage!.translate(w / 2, h / 2);
-			ships!.draw(ship.id, state, 0, 0, paint);
-		});
-		sharpness[index] = scale;
+		ships!.draw(live ? 'live' : ship.id, state, 0, 0, paint);
 	}
 
-	/** Redraws a picked ship for its size on screen, once the view has started to move. */
-	async function sharpen(index: number, zoom: number) {
-		await nextFrame();
-		draw(index, Math.max(1, zoom) * (window.devicePixelRatio || 1));
+	/** Draws a ship's picture for the line. */
+	function drawPicture(index: number) {
+		if (!stage || !ships?.ready) return;
+		const { w, h } = slots[index];
+		const scale = window.devicePixelRatio || 1;
+		const canvas = pictures[index];
+		canvas.width = Math.round(w * scale);
+		canvas.height = Math.round(h * scale);
+		const ctx = canvas.getContext('2d')!;
+		ctx.setTransform(scale, 0, 0, scale, 0, 0);
+		stage.print(ctx, () => {
+			stage!.translate(w / 2, h / 2);
+			drawShip(slots[index], LYING.angle);
+		});
+	}
+
+	/** Draws a ship as it's posed now, straight on the screen and right over its picture. */
+	function drawLive(index: number) {
+		const scale = window.devicePixelRatio || 1;
+		const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
+		if (screen.width !== w) screen.width = w;
+		if (screen.height !== h) screen.height = h;
+		stage!.begin(scale);
+		stage!.translate(
+			width / 2 + view.shift + (slots[index].middle - view.x) * view.zoom,
+			height / 2 + view.rise
+		);
+		stage!.zoom(view.zoom);
+		ships!.viewTilt = pose.tilt;
+		ships!.leaning = false;
+		// Undoes how the renderer evens out headings for the game's own view, so the ship turns steadily.
+		const heading = Math.atan2(Math.sin(pose.angle) / Math.cos(VIEW_TILT), Math.cos(pose.angle));
+		drawShip(slots[index], heading, true);
+		ships!.viewTilt = VIEW_TILT;
+		ships!.leaning = true;
 	}
 
 	onMount(() => {
@@ -269,7 +357,7 @@
 		goal.x = view.x = within(0);
 		let gone = false;
 		const start = async () => {
-			stage = Stage.create(document.createElement('canvas'), true);
+			stage = Stage.create(screen, true);
 			if (!stage) {
 				trouble =
 					"Showing the ships needs WebGL 2, which this browser has turned off or doesn't have.";
@@ -278,7 +366,7 @@
 			ships = new ShipRenderer(stage, SHIPS);
 			await ships.start();
 			for (let i = 0; i < slots.length && !gone; i++) {
-				draw(i, window.devicePixelRatio || 1);
+				drawPicture(i);
 				loaded = true;
 				await nextFrame();
 			}
@@ -342,7 +430,7 @@
 					}}
 				>
 					<canvas
-						class="max-w-none shrink-0"
+						class={['max-w-none shrink-0', turning === i && 'invisible']}
 						style:width="{w}px"
 						style:height="{h}px"
 						aria-hidden="true"
@@ -364,6 +452,11 @@
 				</button>
 			{/each}
 		</div>
+		<canvas
+			bind:this={screen}
+			class={['pointer-events-none absolute inset-0 size-full', turning === null && 'invisible']}
+			aria-hidden="true"
+		></canvas>
 	</div>
 
 	<header
@@ -373,14 +466,15 @@
 			<h2 class="game-title">Ships</h2>
 			<div class="game-streak" aria-hidden="true"></div>
 			<p
-				class={[
-					'm-0 mt-2 text-sm text-orb-highlight text-shadow-sm text-shadow-black',
-					picked !== null && 'invisible'
-				]}
+				class="m-0 mt-2 text-sm text-orb-highlight text-shadow-sm text-shadow-black"
 				role={trouble ? 'alert' : undefined}
 			>
 				{trouble ||
-					(loaded ? 'Every ship at its size in the game. Drag to see the rest.' : 'Loading…')}
+					(!loaded
+						? 'Loading…'
+						: picked !== null
+							? 'Drag to turn the ship, scroll to zoom.'
+							: 'Every ship at its size in the game. Drag to see the rest.')}
 			</p>
 		</div>
 	</header>

@@ -5,6 +5,7 @@ import type {
 	PlatePart,
 	LathePart,
 	RingPart,
+	SailPart,
 	SolidPart,
 	ShipColors,
 	ShipShape,
@@ -31,7 +32,8 @@ const MATERIAL = {
 	ports: 16,
 	radiator: 20,
 	bell: 24,
-	rough: 12
+	rough: 12,
+	sail: 28
 };
 /** How many flat pieces a full hoop has, and its tube when that's round. */
 const RING_STEPS = 40;
@@ -54,6 +56,8 @@ export interface ModelMesh {
 	vertices: WebGLVertexArrayObject;
 	buffer: WebGLBuffer;
 	count: number;
+	/** The first vertex of its see-through parts, which come last. */
+	clearFrom?: number;
 }
 
 const SQUARE = [
@@ -103,7 +107,8 @@ function partLook(part: ModelPart, colors: ShipColors): number[] {
 			? [[0, 0, 0], PAINT[part.color]]
 			: [colors[part.color], PAINT.own];
 	let material = MATERIAL.plates;
-	if (part.surface) material = MATERIAL[part.surface];
+	if ('cloth' in part) material = MATERIAL.sail;
+	else if (part.surface) material = MATERIAL[part.surface];
 	else if (part.container) material = MATERIAL.container;
 	else if (part.color === 'trim') material = MATERIAL.bare;
 	else if (part.color === 'nozzles') material = MATERIAL.machinery;
@@ -186,6 +191,40 @@ function addSolid(out: number[], part: SolidPart, side: number, look: number[]):
 	addSheet(out, corners(part.low), corners(part.high), look);
 }
 
+/** One layer of cloth, shaded smoothly. In place of a face's size, it gets which panel it's on and how far out. */
+function addSail(out: number[], { cloth, panels }: SailPart, side: number, look: number[]): void {
+	const at = (row: number, step: number) => {
+		const line = cloth[Math.max(0, Math.min(cloth.length - 1, row))];
+		return line[Math.max(0, Math.min(line.length - 1, step))];
+	};
+	const vertex = (row: number, step: number) => {
+		const [x, y, z] = at(row, step);
+		const along = subtract(at(row, step + 1), at(row, step - 1));
+		// Rows can start from a single point, which has no direction of its own.
+		const outward = subtract(at(row + 1, step), at(row - 1, step));
+		const [u, v] = row ? [along, outward] : [subtract(at(1, step + 1), at(1, step - 1)), outward];
+		const normal = [
+			(u[1] * v[2] - u[2] * v[1]) * side,
+			u[2] * v[0] - u[0] * v[2],
+			u[0] * v[1] - u[1] * v[0]
+		];
+		const length = Math.hypot(...normal) || 1;
+		const place = [(step / (cloth[0].length - 1)) * panels, row / (cloth.length - 1)];
+		return [x * side, y, z, ...normal.map((part) => part / length), ...look, ...place, 1, 1];
+	};
+	for (let row = 0; row < cloth.length - 1; row++)
+		for (let step = 0; step < cloth[0].length - 1; step++)
+			for (const [r, s] of [
+				[0, 0],
+				[0, 1],
+				[1, 1],
+				[0, 0],
+				[1, 1],
+				[1, 0]
+			])
+				out.push(...vertex(row + r, step + s));
+}
+
 /** The outline of a round tube, across its thickness and along y. */
 function addRing(
 	out: number[],
@@ -266,6 +305,7 @@ function addPart(
 	else if ('side' in part) addSlab(out, part, side, look);
 	else if ('ring' in part) addRing(out, part, side, look, detail);
 	else if ('low' in part) addSolid(out, part, side, look);
+	else if ('cloth' in part) addSail(out, part, side, look);
 	else if ('profile' in part) addLathe(out, part, side, look, detail);
 	else addBlock(out, part, side, look, detail);
 }
@@ -373,6 +413,8 @@ function breadth(part: ModelPart): number {
 	else if ('side' in part) sides = [0, 1].map((i) => span(part.side.map((corner) => corner[i])));
 	else if ('low' in part)
 		sides = [0, 1, 2].map((i) => span([...part.low, ...part.high].map((corner) => corner[i])));
+	else if ('cloth' in part)
+		sides = [0, 1, 2].map((i) => span(part.cloth.flat().map((corner) => corner[i])));
 	else if ('ring' in part) sides = [part.ring * 2, Math.max(...part.tube)];
 	else if ('profile' in part) {
 		const widest = Math.max(...part.profile.map(([, r]) => r)) * 2;
@@ -388,7 +430,9 @@ export function buildShipMesh(
 	detail = DETAIL_LEVELS[0]
 ): Float32Array {
 	const out: number[] = [];
+	const sails = parts.filter((part) => 'cloth' in part);
 	for (const part of parts) {
+		if ('cloth' in part) continue;
 		if (part.closeUp && detail.least > 0) continue;
 		// Lights stand out even when they're tiny.
 		if (breadth(part) < detail.least * (part.light ? 0.5 : 1)) continue;
@@ -411,7 +455,17 @@ export function buildShipMesh(
 			}
 		}
 	}
+	for (const sail of sails)
+		for (const side of sail.mirror ? [1, -1] : [1]) addPart(out, sail, side, colors, detail);
 	return new Float32Array(out);
+}
+
+/** A ship's mesh on the GPU, with its see-through parts marked. */
+export function uploadShip(gl: WebGL2RenderingContext, data: Float32Array): ModelMesh {
+	const mesh = uploadModel(gl, data);
+	let clearFrom = mesh.count;
+	while (clearFrom && data[(clearFrom - 1) * SHIP_FLOATS + 9] >= MATERIAL.sail) clearFrom--;
+	return { ...mesh, clearFrom };
 }
 
 /** `layout` is how many floats each attribute has, in order. */

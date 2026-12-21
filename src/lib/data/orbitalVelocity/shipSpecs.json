@@ -363,6 +363,19 @@
 		"turrets": 8,
 		"price": 5000000
 	},
+	"fairwind": {
+		"health": 110,
+		"healthRepair": 0,
+		"shield": 130,
+		"shieldRecharge": 3,
+		"cargo": 60,
+		"fuel": 7,
+		"mass": 75,
+		"upgradeSpace": 22,
+		"guns": 2,
+		"turrets": 1,
+		"price": 240000
+	},
 	"defense-platform": {
 		"health": 40,
 		"healthRepair": 0,

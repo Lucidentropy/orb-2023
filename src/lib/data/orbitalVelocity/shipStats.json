@@ -195,6 +195,13 @@
 		"lean": 0.2,
 		"length": 390
 	},
+	"fairwind": {
+		"maxSpeed": 560,
+		"acceleration": 260,
+		"turnRate": 2.2689,
+		"lean": 0.4,
+		"length": 88
+	},
 	"defense-platform": {
 		"maxSpeed": 50,
 		"acceleration": 20,

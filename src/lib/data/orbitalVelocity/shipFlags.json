@@ -167,6 +167,12 @@
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true
 	},
+	"fairwind": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
+	},
 	"defense-platform": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
