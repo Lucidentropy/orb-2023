@@ -4,8 +4,10 @@ import {
 	block,
 	bothSides,
 	bridge,
+	canopy,
 	clutter,
 	drive,
+	engineType,
 	GLASS,
 	lathe,
 	mast,
@@ -21,6 +23,7 @@ import {
 	windows,
 	type ShipDesign
 } from './shipParts';
+import { solid } from './solidParts';
 
 /** A ball along y, as a lathe profile, `r` across with its middle at `y`. */
 const ball = (y: number, r: number, steps = 10): [number, number][] =>
@@ -534,6 +537,101 @@ export const CAMPER: ShipDesign = {
 					guns: pair(0.12, 0.9, -0.08),
 					turrets: [[0, 0.2, 0.22]]
 				}
+			};
+		}
+	}
+};
+
+/** In the proportions of a real one, with the hollow that the mortar goes in on top. */
+export const BRICK: ShipDesign = {
+	id: 'brick',
+	name: 'Brick',
+	maker: 'hallam',
+	tier: 1,
+	hidden: true,
+	description:
+		'A cheap transport from a yard that already had a brick mold. Somebody added a cockpit, two engines and a door, and somebody else signed off on it.',
+	model: {
+		colors: { hull: [0.23, 0.042, 0.02], crates: [0.16, 0.028, 0.014] },
+		details: { engine: engineType('Bells') },
+		build: ({ engine }) => {
+			const main = drive(engine, [[0.24, -1, -0.03, 0.115]]);
+			const clay = { surface: 'rough' } as const;
+			return {
+				parts: [
+					block('hull', [0, 0, -0.05], [0.954, 2, 0.51], clay),
+					block('crates', [0, 0, 0.206], [0.6, 1.6, 0.004], clay),
+					solid(
+						'hull',
+						[
+							[0.3, -1, 0.205],
+							[0.477, -1, 0.205],
+							[0.477, 1, 0.205],
+							[0.3, 1, 0.205]
+						],
+						[
+							[0.34, -1, 0.305],
+							[0.477, -1, 0.305],
+							[0.477, 1, 0.305],
+							[0.34, 1, 0.305]
+						],
+						{ ...clay, ...MIRROR }
+					),
+					...[-1, 1].map((end) =>
+						solid(
+							'hull',
+							[
+								[-0.3, end * 0.8, 0.205],
+								[0.3, end * 0.8, 0.205],
+								[0.3, end, 0.205],
+								[-0.3, end, 0.205]
+							],
+							[
+								[-0.34, end * 0.84, 0.305],
+								[0.34, end * 0.84, 0.305],
+								[0.34, end, 0.305],
+								[-0.34, end, 0.305]
+							],
+							clay
+						)
+					),
+					// The cockpit, set in the front of the hollow.
+					block('plating', [0, 0.53, 0.25], [0.44, 0.5, 0.09], { bevel: 0.02 }),
+					...canopy(
+						block('glass', [0, 0.54, 0.35], [0.36, 0.42, 0.2], { front: [0.8, 0.3], drop: 0.06 }),
+						2,
+						'trim'
+					),
+					// A roof hatch, a vent and an aerial behind it.
+					block('plating', [0, -0.05, 0.215], [0.26, 0.26, 0.03], { bevel: 0.01 }),
+					block('trim', [0, -0.05, 0.235], [0.14, 0.03, 0.02]),
+					...vents(4, [0, 0.3], [-0.68, -0.44], 0.212),
+					mast([0.22, 0.2, 0.2], 0.34),
+					// A door and portholes in each side.
+					block('plating', [0.477, 0.42, -0.06], [0.016, 0.24, 0.36], MIRROR),
+					block('trim', [0.487, 0.34, -0.06], [0.012, 0.03, 0.07], MIRROR),
+					...[0.08, -0.16, -0.4].flatMap((y) => [
+						block('plating', [0.477, y, 0.04], [0.016, 0.13, 0.13], MIRROR),
+						block('windows', [0.485, y, 0.04], [0.008, 0.08, 0.08], { ...MIRROR, light: 'steady' })
+					]),
+					// Headlights and a bumper.
+					block('plating', [0, 1.01, -0.2], [0.84, 0.04, 0.07], { bevel: 0.01 }),
+					block('windows', [0.34, 1.005, 0], [0.1, 0.03, 0.08], { ...MIRROR, light: 'steady' }),
+					// Small steering thrusters, strapped on near the corners.
+					...[0.8, -0.78].flatMap((y) => [
+						block('trim', [0, y, -0.058], [0.966, 0.05, 0.51]),
+						block('plating', [0.5, y, 0.02], [0.05, 0.13, 0.13], { ...MIRROR, bevel: 0.01 }),
+						block('nozzles', [0.528, y, 0.02], [0.02, 0.08, 0.08], MIRROR)
+					]),
+					// Landing skids.
+					block('trim', [0.32, 0, -0.38], [0.05, 1.5, 0.03], MIRROR),
+					...[0.5, -0.5].map((y) => block('plating', [0.32, y, -0.34], [0.04, 0.06, 0.08], MIRROR)),
+					block('plating', [0, -1.01, -0.03], [0.84, 0.05, 0.34], { bevel: 0.02 }),
+					...main.nozzles,
+					...sideLights(0.49, -0.6, 0.12)
+				],
+				engines: main.engines,
+				hardpoints: { guns: [], turrets: [] }
 			};
 		}
 	}

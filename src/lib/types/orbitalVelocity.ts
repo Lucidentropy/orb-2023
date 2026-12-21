@@ -29,6 +29,7 @@ export type ShipClassId =
 	| 'camper'
 	| 'jawbone'
 	| 'fairwind'
+	| 'brick'
 	| 'defense-platform';
 
 /** Who a ship flies for, which sets the color of its markings. */

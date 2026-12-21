@@ -40,5 +40,9 @@
 	"camper": {},
 	"jawbone": {},
 	"fairwind": {},
+	"brick": {
+		"shine": 0.2,
+		"panelLines": 0
+	},
 	"defense-platform": {}
 }

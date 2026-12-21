@@ -376,6 +376,19 @@
 		"turrets": 1,
 		"price": 240000
 	},
+	"brick": {
+		"health": 400,
+		"healthRepair": 0,
+		"shield": 0,
+		"shieldRecharge": 0,
+		"cargo": 30,
+		"fuel": 3,
+		"mass": 140,
+		"upgradeSpace": 5,
+		"guns": 0,
+		"turrets": 0,
+		"price": 1000
+	},
 	"defense-platform": {
 		"health": 40,
 		"healthRepair": 0,

@@ -173,6 +173,12 @@
 		"canUseRetroThrusters": false,
 		"hasRetroThrusters": false
 	},
+	"brick": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": true,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
+	},
 	"defense-platform": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
