@@ -32,6 +32,9 @@ Strong outlines, good fit, and different from what we already have.
 | Earthship Ark (*The Starlost*) | Dozens of domes joined by tubes; could drift as a derelict | Lost Property | Supercapital |
 | Striped hulls (Chris Foss paintings) | Fat hulls in bold stripes; could be a whole maker | Wasp Works (maker) | Any |
 | Kuun-Lan (*Homeworld: Cataclysm*) | Lopsided mining ship with a hammer head | Nightshift | Heavy |
+| Eluder (*Star Control 2*) | A ball with smaller balls on rods, unlike anything in our fleet | Cold Feet | Light |
+| Galaxy (*Wing Commander: Privateer*) | A trader's ship through and through, easy to know by its four engine arms | Second Mortgage | Medium |
+| Manticore (*EV Nova*) | A big ship with an unusual front: a giant spoked drum | Rolling Pin | Capital |
 
 ## Film and TV, 1950s to 1970s
 
@@ -145,14 +148,45 @@ Strong outlines, good fit, and different from what we already have.
 | Angelwing | *Nexus: The Jupiter Incident*, 2004 | Long gray-green hull with layered plates and a split tail | Heavy | A | Yes |
 | League capital ship | *Colony Wars*, 1997 | Dark, arched hull with a line of lights and yellow marks | Capital | A | Partly |
 | Pronged battleship | *Infinite Space*, 2009 | Pale hull ending in several long parallel prongs | Capital | A | Yes |
-| Tarsus | *Wing Commander: Privateer*, 1993 | Blunt, boxy starter ship, ugly on purpose | Light | A | No |
-| Galaxy | *Wing Commander: Privateer*, 1993 | Wide merchant hull with turrets | Medium | A | No |
+| Tarsus | *Wing Commander: Privateer*, 1993 | Long gray brick with a sloped, blunt nose and engines along its sides, ugly on purpose | Light | A | Yes |
+| Galaxy | *Wing Commander: Privateer*, 1993 | Small gray body, long neck with a small cockpit, engine pods out on four arms | Medium | A | Yes |
 | Mako | *Tachyon: The Fringe*, 2000 | Small, rough fighter from the frontier | Small craft | A | No |
-| Starbridge | *Escape Velocity*, 1996 | Compact gunship with a rounded front and a side pod | Light | A | No |
+| Starbridge | *Escape Velocity*, 1996 | Broad, plated shield shape with a rounded front, as in *EV Nova*; the 1996 one may differ | Light | A | Partly, fan models |
 | Vic Viper | *Gradius*, 1985 | White, two long prongs forward, blue trim | Small craft | B, known to fans | Yes |
 | R-9 | *R-Type*, 1987 | White, big glass cockpit, one round engine, orb held in front | Small craft | B, known to fans | No |
 | Boron ships | *X* series, 1999 | Smooth green hulls like sea animals | Medium | B | Partly |
 | Frontier cruisers | *Conquest: Frontier Wars*, 2001 | Stubby gray human warships | Heavy | A | No |
+
+## Trading and exploring games of EV's era
+
+Ships from the games in `orbital-velocity-mechanics.md` and their neighbors. "Fan models" means the shape was checked on fan remakes, not the game's own art.
+
+| Ship | From | Shape and color to keep | Class | Fit | Checked |
+| --- | --- | --- | --- | --- | --- |
+| Fury | *Star Control 2*, 1992 | Slim silver rocket with three pairs of striped blue wings, like an insect | Light | A | Yes |
+| Earthling Cruiser | *Star Control*, 1990 | White teardrop head with a blue window, thin spine, four side pods | Heavy | A | Yes |
+| Precursor flagship | *Star Control 2*, 1992 | Blue segmented spine in an open frame, a long pod down each side | Capital | A | Yes |
+| Torch | *Star Control 2*, 1992 | Gray, skull-like hull between four glowing globes | Light | B | Yes |
+| Nemesis | *Star Control 2*, 1992 | Blue crescent wings swept back around a round turret | Medium | A | Yes |
+| Terminator | *Star Control*, 1990 | Wide blue wing with a gun pod at each tip | Medium | A | Yes |
+| Jugger | *Star Control 2*, 1992 | Dark cage around a glowing red core | Heavy | A | Yes |
+| Melnorme Trader | *Star Control 2*, 1992 | Gray banded sphere covered in antennas; suits a trader in information | Heavy | A | Yes |
+| Mauler | *Star Control 2*, 1992 | One huge cannon with an engine on the end | Medium | A | Yes |
+| Podship | *Star Control*, 1990 | Ball of cracked, glowing lava | Medium | C, too alive | Yes |
+| Slylandro Probe | *Star Control 2*, 1992 | Red balls on a thin cross, wrapped in lightning | Small craft | C, mostly an effect | Yes |
+| Centurion | *Wing Commander: Privateer*, 1993 | Gray arrowhead with two big engines on its back | Light | A | Yes |
+| Orion | *Wing Commander: Privateer*, 1993 | Heavy gray body with a wide, low cockpit and two engines on each side | Medium | A | Yes |
+| Asp | *Elite*, 1984 | Flat, faceted hull, six-sided from above | Light | A | Yes |
+| Fer-de-Lance | *Elite*, 1984 | Long, sharp spearhead with bold stripes; a rich pilot's ship | Light | A | Yes |
+| Thargoid | *Elite*, 1984 | Flat eight-sided saucer that launches small drones | Heavy | B | Yes |
+| Sabre | *Freelancer*, 2003 | Blue-gray needle nose over an open, angular ring of wings | Small craft | A | Yes |
+| Eagle | *Freelancer*, 2003 | Tan, egg-shaped nose with forward-swept wings | Small craft | A | Yes |
+| Titan | *Freelancer*, 2003 | Rusty brown, four blades in a cross | Small craft | A | Yes |
+| Dromedary | *Freelancer*, 2003 | Blue-gray freighter with a humped back and pods underneath | Light | A | Yes |
+| Manticore | *EV Nova*, 2002 | Giant drum with a spoked front face, machinery trailing behind | Capital | A | Partly, fan models |
+| Thunderhead | *EV Nova*, 2002 | Two long gun pods joined by a small body | Small craft | A | Partly, fan models |
+| Leviathan | *EV Nova*, 2002 | Fat, ribbed cylinder | Capital | A | Partly, fan models |
+| Crescent Warship | *EV Override*, 1998 | No picture found yet | Heavy | A | No |
 
 ## Notable ships from space games
 
@@ -180,8 +214,8 @@ These turn up on nearly every comparison chart, and players will recognize them.
 | Carrier | *StarCraft*, 1998 | Gold curved shell around a blue glow | Capital | B | Yes |
 | Marza Dreadnought | *Sins of a Solar Empire*, 2008 | Dark, layered slab with guns along the sides | Capital | A | Yes |
 | Eradica | *Sins of a Solar Empire*, 2012 | Pale blue figure with long blades like wings | Supercapital | C, too fantastical | Yes |
-| Dreadnought | *Star Control*, 1990 | Green, wide tail, thin neck, wedge head | Heavy | A | Yes |
-| Eluder | *Star Control 2*, 1992 | Small disc with stubby fins, always running away | Light | A | Partly |
+| Dreadnought | *Star Control*, 1990 | Green, broad blocky head, thick body, a long pod on a pylon at each side | Heavy | A | Yes |
+| Eluder | *Star Control 2*, 1992 | Faceted red ball with five smaller colored balls on rods; paint them as worn fuel tanks | Light | A | Yes |
 | Cobra Mk III | *Elite*, 1984 | Flat, wide wedge with plain facets | Light | A | Yes |
 | Anaconda | *Elite*, 1984 | Long, sharp, faceted hull | Capital | A | No |
 | Kestrel | *FTL*, 2012 | Light gray with orange stripes, blunt nose, two side blocks | Medium | A | Yes |
