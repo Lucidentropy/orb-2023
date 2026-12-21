@@ -63,5 +63,18 @@
 		"shine": 0.2,
 		"panelLines": 0
 	},
-	"defense-platform": {}
+	"defense-platform": {},
+	"milk-run": {
+		"texture": 0.4,
+		"panelLines": 0.2,
+		"wear": 0.15
+	},
+	"night-mail": {
+		"texture": 0,
+		"panelLines": 0
+	},
+	"slow-goods": {
+		"texture": 0,
+		"panelLines": 0
+	}
 }

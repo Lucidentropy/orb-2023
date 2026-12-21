@@ -14,6 +14,7 @@ import { FAIRWIND } from './fairwind';
 import { JAWBONE } from './jawbone';
 import { KINGFISHER } from './kingfisher';
 import { LONGHAUL } from './longhaul';
+import { MILK_RUN, NIGHT_MAIL, SLOW_GOODS } from './marlowShips';
 import { PARCEL } from './parcel';
 import { PIGEON } from './pigeon';
 import { BULK_HAULER, PATHFINDER } from './ringShips';
@@ -126,6 +127,9 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	wren: shipClass(WREN),
 	parcel: shipClass(PARCEL),
 	pigeon: shipClass(PIGEON),
+	'milk-run': shipClass(MILK_RUN),
+	'night-mail': shipClass(NIGHT_MAIL),
+	'slow-goods': shipClass(SLOW_GOODS),
 	kingfisher: shipClass(KINGFISHER),
 	bulwark: shipClass(BULWARK),
 	camper: shipClass(CAMPER),

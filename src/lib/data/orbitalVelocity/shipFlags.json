@@ -208,5 +208,23 @@
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": false,
 		"hasRetroThrusters": false
+	},
+	"milk-run": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false
+	},
+	"night-mail": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
+	},
+	"slow-goods": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
 	}
 }

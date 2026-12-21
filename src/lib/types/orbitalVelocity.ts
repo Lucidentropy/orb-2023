@@ -27,6 +27,9 @@ export type ShipClassId =
 	| 'wren'
 	| 'parcel'
 	| 'pigeon'
+	| 'milk-run'
+	| 'night-mail'
+	| 'slow-goods'
 	| 'kingfisher'
 	| 'bulwark'
 	| 'camper'
@@ -646,7 +649,7 @@ export interface ShipExhaust {
 	sparkBrightness: number;
 }
 
-export type ShipMakerId = 'hallam' | 'vey' | 'corran' | 'tessaly' | 'nightjar';
+export type ShipMakerId = 'hallam' | 'vey' | 'corran' | 'tessaly' | 'nightjar' | 'marlow';
 
 export interface ShipMaker {
 	name: string;

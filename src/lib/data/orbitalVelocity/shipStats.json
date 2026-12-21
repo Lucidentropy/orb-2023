@@ -243,5 +243,26 @@
 		"turnRate": 2.1118,
 		"lean": 0,
 		"length": 70
+	},
+	"milk-run": {
+		"maxSpeed": 330,
+		"acceleration": 140,
+		"turnRate": 1.9,
+		"lean": 0.3,
+		"length": 96
+	},
+	"night-mail": {
+		"maxSpeed": 560,
+		"acceleration": 280,
+		"turnRate": 2,
+		"lean": 0.4,
+		"length": 180
+	},
+	"slow-goods": {
+		"maxSpeed": 260,
+		"acceleration": 70,
+		"turnRate": 0.8,
+		"lean": 0.15,
+		"length": 320
 	}
 }

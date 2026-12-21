@@ -28,6 +28,12 @@ export const SHIP_MAKERS: Record<ShipMakerId, ShipMaker> = {
 		description:
 			'A small shop that turns its hulls on a lathe instead of plating them. Few ships, all smooth, all fast.',
 		drive: { name: 'Violet', color: [0.65, 0.35, 1] }
+	},
+	marlow: {
+		name: 'Marlow Roundhouse',
+		description:
+			'Built the round freighters of the Circuit, a mail and freight line that kept to its timetable until it went broke. The hold is a turntable, so everything in it can reach the one door.',
+		drive: { name: 'Yellow', color: [1, 0.8, 0.22] }
 	}
 };
 

@@ -453,5 +453,44 @@
 		"guns": 0,
 		"turrets": 1,
 		"price": 0
+	},
+	"milk-run": {
+		"health": 110,
+		"healthRepair": 0,
+		"shield": 80,
+		"shieldRecharge": 2,
+		"cargo": 80,
+		"fuel": 4,
+		"mass": 120,
+		"upgradeSpace": 20,
+		"guns": 2,
+		"turrets": 1,
+		"price": 110000
+	},
+	"night-mail": {
+		"health": 260,
+		"healthRepair": 0,
+		"shield": 280,
+		"shieldRecharge": 5,
+		"cargo": 160,
+		"fuel": 8,
+		"mass": 260,
+		"upgradeSpace": 50,
+		"guns": 2,
+		"turrets": 2,
+		"price": 780000
+	},
+	"slow-goods": {
+		"health": 520,
+		"healthRepair": 0,
+		"shield": 260,
+		"shieldRecharge": 3,
+		"cargo": 700,
+		"fuel": 5,
+		"mass": 950,
+		"upgradeSpace": 70,
+		"guns": 2,
+		"turrets": 4,
+		"price": 1250000
 	}
 }
