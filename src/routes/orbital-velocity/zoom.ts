@@ -14,15 +14,25 @@ const SNAP = 0.06;
 /** Seconds that most of a change takes. */
 const EASE = 0.09;
 
+/** How many times closer turning the wheel gets. */
+export const wheelFactor = ({ deltaY, deltaMode }: WheelEvent): number =>
+	Math.exp(-deltaY * UNIT_PIXELS[deltaMode] * SPEED);
+
+/** The next step from one zoom to another, which gets there at once with reduced motion. */
+export function easeZoom(now: number, goal: number, dt: number): number {
+	const left = Math.log(goal / now);
+	if (isCalm() || Math.abs(left) < 0.002) return goal;
+	return now * Math.exp(left * (1 - Math.exp(-dt / EASE)));
+}
+
 /** How close the view is to the ship. 1 is normal size. */
 export class Zoom {
 	now = 1;
 	/** What the wheel has been turned to. */
 	private wanted = 1;
 
-	wheel({ deltaY, deltaMode }: WheelEvent): void {
-		const turned = this.wanted * Math.exp(-deltaY * UNIT_PIXELS[deltaMode] * SPEED);
-		this.wanted = Math.max(0.01, turned);
+	wheel(event: WheelEvent): void {
+		this.wanted = Math.max(0.01, this.wanted * wheelFactor(event));
 	}
 
 	/** `length` is how long the ship is at normal size, which limits how close the view can get. */
@@ -33,8 +43,6 @@ export class Zoom {
 		];
 		this.wanted = Math.min(nearest, Math.max(farthest, this.wanted));
 		const goal = Math.abs(Math.log(this.wanted)) < SNAP ? 1 : this.wanted;
-		const left = Math.log(goal / this.now);
-		if (isCalm() || Math.abs(left) < 0.002) this.now = goal;
-		else this.now *= Math.exp(left * (1 - Math.exp(-dt / EASE)));
+		this.now = easeZoom(this.now, goal, dt);
 	}
 }

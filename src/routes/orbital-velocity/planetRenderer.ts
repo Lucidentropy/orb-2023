@@ -15,7 +15,7 @@ import type { BakeJob } from './planetBakery';
 import { clipCrop, cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { isCalm } from './graphics';
 import { PLAIN_SUNLIGHT, sunUniforms, type Sunlight } from './lighting';
-import { nextFrame, type Pause } from './pause';
+import { gentle, nextFrame, type Pause } from './pause';
 import { FLARE_FRAGMENT, FLARE_VERTEX, flareReach, plumesAt } from './solarFlares';
 import { axisBasis } from './view';
 import { finishGpu, startGpu } from './gpuMeter';
@@ -25,6 +25,10 @@ import type { Stage } from './stage';
 const SMALL_PLANET = 130;
 const BIG_STAR = 400;
 const [SMALL_MAP, LARGE_MAP, STAR_MAP] = [256, 512, 1024];
+/** The largest maps that a planet looked at up close gets. */
+const SHARPEST_MAP = 2048;
+/** Map pixels across a face for each pixel of the planet's radius on screen, for it to look sharp. */
+const SHARPNESS = 1.5;
 /** Seconds for a gas planet's bands, or a star's flames, to go through one cycle. */
 const FLOW_SECONDS = { gas: 80, star: 14 };
 const FADE_MS = 800;
@@ -122,6 +126,8 @@ export class PlanetRenderer {
 	private baked: Baked[] = [];
 	private disposed = false;
 	private pause: Pause = afterPaint;
+	/** The least size for maps, which goes up as planets are looked at up close. */
+	private finest = 0;
 
 	private planets: Planet[];
 
@@ -167,10 +173,22 @@ export class PlanetRenderer {
 		this.pause = nextFrame;
 	}
 
+	/** Makes finer maps, if needed, for planets whose radius is this many pixels on screen. The old ones are shown until then. */
+	sharpen(radius: number): void {
+		const wanted = 2 ** Math.ceil(Math.log2(radius * SHARPNESS));
+		if (wanted <= this.finest) return;
+		this.finest = Math.min(SHARPEST_MAP, wanted);
+		this.pause = gentle;
+	}
+
+	private sizeOf(planet: Planet): number {
+		return Math.max(mapSize(planet), this.finest);
+	}
+
 	/** Makes a planet's maps, keeping those from `old` that would come out the same. */
 	private async generate(planet: Planet, old?: Baked): Promise<Baked> {
 		const { surface } = planet;
-		const size = mapSize(planet);
+		const size = this.sizeOf(planet);
 		const seed = cloudSeed(planet);
 		const recipe = planetRecipe(surface);
 		const { lighting, ...ground } = recipe;
@@ -183,7 +201,7 @@ export class PlanetRenderer {
 		if (cityKey && planet.cities && !sameCities) {
 			const { seed, cover, scale } = planet.cities;
 			cities = {
-				size: Math.min(size * 2, STAR_MAP),
+				size: Math.max(size, Math.min(size * 2, STAR_MAP)),
 				values: {
 					uOffset: seedOffset(seed + 500),
 					uScale: scale,
@@ -229,13 +247,13 @@ export class PlanetRenderer {
 		const old = this.baked[index];
 		const same =
 			old.surface === planet.surface &&
-			old.size === mapSize(planet) &&
+			old.size === this.sizeOf(planet) &&
 			old.cloudSeed === cloudSeed(planet) &&
 			old.cityKey === citySettings(planet);
 		if (same || old.remaking) return;
 		const edit = JSON.stringify([
 			planet.surface,
-			mapSize(planet),
+			this.sizeOf(planet),
 			cloudSeed(planet),
 			citySettings(planet)
 		]);
@@ -243,7 +261,7 @@ export class PlanetRenderer {
 		old.remaking = true;
 		try {
 			const next = await this.generate(planet, old);
-			if (this.disposed) return;
+			if (this.disposed) return this.discard(next);
 			this.baked[index] = next;
 			this.discard(old, [next.color, next.normal, next.clouds, next.cities]);
 		} catch (err) {

@@ -142,7 +142,9 @@ void main() {
 	float open = smoothstep(0.75, 0.95, 1.0 - here.a);
 	// Ice and snow are the only ground that's this pale.
 	open *= 1.0 - uLand * smoothstep(0.78, 0.86, min(here.r, here.b));
-	float shore = smoothstep(0.03, 0.4, textureLod(uHeightMap, d, 4.0).a);
+	// As blurry on larger maps, so that cities stay where they are.
+	float blur = max(4.0, log2(float(textureSize(uHeightMap, 0).x) / 32.0));
+	float shore = smoothstep(0.03, 0.4, textureLod(uHeightMap, d, blur).a);
 
 	float ragged = (fbm(p * 22.0, 4) - 0.5) * 0.9;
 	float where = fbm(p * 1.7 + 20.0, 4) + shore * 0.07 - abs(d.y) * 0.1;

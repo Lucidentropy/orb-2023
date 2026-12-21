@@ -5,8 +5,8 @@ import { QUAD_VERTEX } from './planetShaders';
 import type { PlanetRecipe, Uniforms } from './planetTypes';
 
 const POINTS_WIDTH = 64;
-/** The most rows of a map made at once while something is moving on screen. */
-const GENTLE_ROWS = 512;
+/** The most pixels of a map made at once while something is moving on screen. */
+const GENTLE_PIXELS = 1024 * 512;
 /** How many shaders are compiled at once while something is moving on screen. */
 const GENTLE_COMPILES = 3;
 
@@ -162,7 +162,7 @@ export class Bakery {
 		gl.texStorage2D(gl.TEXTURE_CUBE_MAP, levels, format, size, size);
 		gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
 		const target = gl.createFramebuffer();
-		const strips = this.pause.gentle ? Math.ceil(size / GENTLE_ROWS) : 1;
+		const strips = this.pause.gentle ? Math.ceil(size ** 2 / GENTLE_PIXELS) : 1;
 		const tall = size / strips;
 		for (let step = 0; step < 6 * strips; step++) {
 			const face = Math.floor(step / strips);

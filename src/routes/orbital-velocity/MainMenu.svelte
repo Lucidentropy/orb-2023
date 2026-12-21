@@ -118,14 +118,23 @@
 	/** The title screen's planet, or null until it's picked in the browser. */
 	let seed = $state<number | null>(null);
 	let copied = $state(false);
+	/** The menu makes way while the planet is zoomed in on. */
+	let zoomed = $state(false);
 	let showPlanet: (seed: number) => void = () => {};
 
 	function planet(canvas: HTMLCanvasElement) {
 		const first = newMenuSeed();
 		seed = first;
-		const { show, dispose } = menuPlanet(canvas, first, (now) => {
-			seed = now;
-			copied = false;
+		const area = canvas.closest('section')!;
+		const { show, dispose } = menuPlanet(canvas, {
+			place: area.querySelector<HTMLElement>('.planet')!,
+			area,
+			seed: first,
+			onseed: (now) => {
+				seed = now;
+				copied = false;
+			},
+			onzoom: (now) => (zoomed = now)
 		});
 		showPlanet = show;
 		return dispose;
@@ -182,11 +191,17 @@
 >
 	{#if !started}
 		<canvas class="absolute inset-0 h-full w-full" aria-hidden="true" {@attach stars}></canvas>
+		<div
+			class={['absolute inset-0 transition-opacity duration-200', behind && 'opacity-25']}
+			aria-hidden="true"
+		>
+			<canvas class="planet-view h-full w-full" {@attach planet}></canvas>
+		</div>
 	{/if}
 	<div
 		class={[
 			'layout absolute inset-0 flex flex-col overflow-x-hidden overflow-y-auto transition-opacity duration-200',
-			behind && 'opacity-25'
+			zoomed ? 'pointer-events-none opacity-0' : behind && 'opacity-25'
 		]}
 	>
 		<header class="relative z-1 shrink-0 px-6 pt-8">
@@ -219,7 +234,7 @@
 			<div class="sky absolute inset-y-0" aria-hidden="true">
 				<div class="center">
 					{#if !started}
-						<canvas class="planet" style:--room={MENU_PLANET_ROOM} {@attach planet}></canvas>
+						<div class="planet" style:--room={MENU_PLANET_ROOM}></div>
 					{/if}
 					<div class="path"></div>
 					<div class="path outer"><span class="moon"></span></div>
@@ -267,14 +282,26 @@
 			</ul>
 		</div>
 	</div>
-	<div class="absolute top-3 right-4 z-2 flex items-center gap-1" role="group" aria-label="View">
+	<div
+		class={[
+			'absolute top-3 right-4 z-2 flex items-center gap-1 transition-opacity duration-200',
+			zoomed && 'pointer-events-none opacity-0'
+		]}
+		role="group"
+		aria-label="View"
+	>
 		<span class="game-text mr-1 text-orb-muted">View</span>
 		{#each view as { label, on, pick } (label)}
 			<button class="choice game-text" class:on aria-pressed={on} onclick={pick}>{label}</button>
 		{/each}
 	</div>
 	{#if !started && seed !== null}
-		<div class="absolute bottom-2 left-4 z-2 flex items-center gap-2 text-xs text-orb-subtle">
+		<div
+			class={[
+				'absolute bottom-2 left-4 z-2 flex items-center gap-2 text-xs text-orb-subtle transition-opacity duration-200',
+				zoomed && 'pointer-events-none opacity-0'
+			]}
+		>
 			<label class="flex items-center gap-2">
 				Planet seed
 				<input
@@ -370,10 +397,12 @@
 
 	.planet {
 		--size: calc(var(--planet) * var(--room));
-		max-width: none;
 		touch-action: manipulation;
 		user-select: none;
-		/* Where only its right side shows, the light comes from there. */
+	}
+
+	/* Where only the planet's right side shows, the light comes from there. */
+	.planet-view {
 		transform: scaleX(-1);
 	}
 
@@ -545,7 +574,7 @@
 			width: 43rem;
 		}
 
-		.planet {
+		.planet-view {
 			transform: none;
 		}
 	}

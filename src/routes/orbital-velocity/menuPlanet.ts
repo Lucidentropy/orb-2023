@@ -11,10 +11,11 @@ import { between, seededRandom, type Random } from '$lib/orbitalVelocity/random'
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
 import { randomProps } from './randomize';
 import { Stage } from './stage';
+import { easeZoom, wheelFactor } from './zoom';
 
 /** Only its shape matters, not its place. The size is enough for the detailed maps. */
 const RADIUS = 200;
-/** How much wider the canvas is than the planet, to fit its rings and the glow around it. */
+/** How much wider the planet's place in the menu is than the planet, to fit its rings and the glow around it. */
 export const MENU_PLANET_ROOM = 1.55;
 /** How far from the middle rings, flames and flares may reach, in planet radii. */
 const REACH = 1.48;
@@ -24,6 +25,7 @@ const SETTLE_MS = 1500;
 /** Slow enough for the next planet to be ready by the time the last one is gone. */
 const FADE_OUT_MS = 1800;
 const FADE_IN_MS = 2200;
+const CLOSEST = 6;
 
 /** Seeds go from 0 up to this, so they're short enough to write down. */
 export const MENU_SEEDS = 1000000;
@@ -94,15 +96,71 @@ function makePlanet(stage: Stage, pause: Pause, seed: number) {
 	return { planet, renderer, seed };
 }
 
+/** The wheel zooms around the pointer, starting from the planet. Zooming all the way out puts it back. */
+function planetZoom(canvas: HTMLCanvasElement, place: HTMLElement, area: HTMLElement) {
+	let now = 1;
+	let wanted = 1;
+	let [pointerX, pointerY] = [0, 0];
+	/** How far the planet's middle is from its place. */
+	let [offX, offY] = [0, 0];
+
+	/** Where the planet's place is on the canvas, which is mirrored where only its right side shows. */
+	const home = () => {
+		const view = canvas.getBoundingClientRect();
+		const { left, top, width, height } = place.getBoundingClientRect();
+		const mirrored = new DOMMatrix(getComputedStyle(canvas).transform).a < 0;
+		const across = (clientX: number) => (mirrored ? view.right - clientX : clientX - view.left);
+		const [x, y] = [across(left + width / 2), top + height / 2 - view.top];
+		return { x, y, width, radius: width / 2 / MENU_PLANET_ROOM, across, top: view.top };
+	};
+
+	const wheel = (event: WheelEvent) => {
+		if (event.ctrlKey) return;
+		const { x, y, radius, across, top } = home();
+		const [toX, toY] = [across(event.clientX), event.clientY - top];
+		const over = Math.hypot(toX - x, toY - y) < radius;
+		if (wanted === 1 && now === 1 && (!over || event.deltaY >= 0)) return;
+		event.preventDefault();
+		[pointerX, pointerY] = [toX, toY];
+		wanted = Math.min(CLOSEST, Math.max(1, wanted * wheelFactor(event)));
+	};
+	area.addEventListener('wheel', wheel, { passive: false });
+
+	/** Moves on by `dt` seconds. Returns the planet's middle on the canvas, and its place's size. */
+	const step = (dt: number) => {
+		const { x, y, width, radius } = home();
+		const before = now;
+		now = easeZoom(now, wanted, dt);
+		const grown = now / before;
+		offX = pointerX - x + (x + offX - pointerX) * grown;
+		offY = pointerY - y + (y + offY - pointerY) * grown;
+		const farthest = radius * (now - 1);
+		const fit = Math.min(1, farthest / (Math.hypot(offX, offY) || 1));
+		offX *= fit;
+		offY *= fit;
+		return { x: x + offX, y: y + offY, width: width * now, zoomed: wanted > 1 };
+	};
+	return { step, dispose: () => area.removeEventListener('wheel', wheel) };
+}
+
+interface MenuPlanetOptions {
+	/** Where the planet goes when it isn't zoomed in on. */
+	place: HTMLElement;
+	/** Where the wheel zooms. */
+	area: HTMLElement;
+	seed: number;
+	onseed: (seed: number) => void;
+	onzoom: (zoomed: boolean) => void;
+}
+
 /**
- * Draws the title screen's planet on a square canvas, until it's disposed. A seed always gives the
- * same planet. Double-clicking fades it out, and a new one in once that has been made, which `onseed`
- * hears of. `show` does the same for a given seed.
+ * Draws the title screen's planet on a canvas that covers the menu, until it's disposed. A seed always
+ * gives the same planet. Double-clicking its place fades it out, and a new one in once that has been
+ * made, which `onseed` hears of. `show` does the same for a given seed.
  */
 export function menuPlanet(
 	canvas: HTMLCanvasElement,
-	seed: number,
-	onseed: (seed: number) => void
+	{ place, area, seed, onseed, onzoom }: MenuPlanetOptions
 ): { show: (seed: number) => void; dispose: () => void } {
 	const stage = Stage.create(canvas, true);
 	if (!stage) return { show: () => {}, dispose: () => {} };
@@ -111,7 +169,9 @@ export function menuPlanet(
 	let next: typeof shown | null = null;
 	let opacity = 1;
 
-	const view = RADIUS * 2 * MENU_PLANET_ROOM;
+	const zoom = planetZoom(canvas, place, area);
+	let zoomed = false;
+	let drawn = '';
 	let madeAt = Infinity;
 	let warmed = false;
 	let last = performance.now();
@@ -131,18 +191,28 @@ export function menuPlanet(
 		} else if (shown.renderer.made) opacity = Math.min(1, opacity + elapsed / FADE_IN_MS);
 		canvas.style.opacity = String(opacity * opacity * (3 - 2 * opacity));
 
-		const pixels = Math.round(canvas.clientWidth * (window.devicePixelRatio || 1));
-		if (!pixels || opacity === 0) return;
+		const at = zoom.step(elapsed / 1000);
+		if (at.zoomed !== zoomed) onzoom((zoomed = at.zoomed));
+		const dpr = window.devicePixelRatio || 1;
+		const columns = Math.round(canvas.clientWidth * dpr);
+		const rows = Math.round(canvas.clientHeight * dpr);
+		if (!columns || !rows || !at.width || opacity === 0) return;
 		if (madeAt === Infinity && shown.renderer.made) {
 			if (!warmed) warmEveryKind();
 			warmed = true;
 			madeAt = now;
 		}
 		const still = isCalm() && now - madeAt > SETTLE_MS;
-		if (still && canvas.width === pixels) return;
-		if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
-		stage.begin(pixels / view);
-		shown.renderer.draw(shown.planet, 0, 0, view, view);
+		const wanted = [columns, rows, at.x, at.y, at.width].join();
+		if (still && drawn === wanted) return;
+		drawn = wanted;
+		if (canvas.width !== columns) canvas.width = columns;
+		if (canvas.height !== rows) canvas.height = rows;
+		const unit = at.width / (RADIUS * 2 * MENU_PLANET_ROOM);
+		if (at.zoomed && shown.renderer.made) shown.renderer.sharpen(RADIUS * unit * dpr);
+		const [w, h] = [columns / dpr / unit, rows / dpr / unit];
+		stage.begin(unit * dpr);
+		shown.renderer.draw(shown.planet, w / 2 - at.x / unit, h / 2 - at.y / unit, w, h);
 	});
 
 	const show = (wanted: number) => {
@@ -153,11 +223,12 @@ export function menuPlanet(
 	const change = () => {
 		if (opacity === 1 && !next) show(newMenuSeed());
 	};
-	canvas.addEventListener('dblclick', change);
+	place.addEventListener('dblclick', change);
 
 	const dispose = () => {
 		cancelAnimationFrame(frame);
-		canvas.removeEventListener('dblclick', change);
+		place.removeEventListener('dblclick', change);
+		zoom.dispose();
 		shown.renderer.dispose();
 		next?.renderer.dispose();
 		stage.dispose();

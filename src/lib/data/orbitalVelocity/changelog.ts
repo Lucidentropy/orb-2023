@@ -8,6 +8,14 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.19',
+		date: '2026-12-20',
+		changes: [
+			'The mouse wheel zooms in on the planet on the title screen, towards the pointer. The menu makes way until you zoom back out.',
+			'The planet gets sharper while you look at it up close.'
+		]
+	},
+	{
 		version: 'v0.004.17',
 		date: '2026-12-20',
 		changes: [
