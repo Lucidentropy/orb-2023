@@ -11,7 +11,7 @@
 		"acceleration": 430,
 		"turnRate": 4,
 		"lean": 0.85,
-		"length": 58
+		"length": 46
 	},
 	"courier": {
 		"maxSpeed": 400,
@@ -60,7 +60,7 @@
 		"acceleration": 520,
 		"turnRate": 3.1416,
 		"lean": 0.8,
-		"length": 100
+		"length": 80
 	},
 	"clipper": {
 		"maxSpeed": 620,
@@ -137,7 +137,7 @@
 		"acceleration": 130,
 		"turnRate": 0.9599,
 		"lean": 0.18,
-		"length": 260
+		"length": 340
 	},
 	"dreadnought": {
 		"maxSpeed": 130,
@@ -186,7 +186,7 @@
 		"acceleration": 140,
 		"turnRate": 2.1118,
 		"lean": 0.1571,
-		"length": 60
+		"length": 38
 	},
 	"defense-platform": {
 		"maxSpeed": 50,

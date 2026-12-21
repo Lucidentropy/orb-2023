@@ -3,6 +3,7 @@
 	import type { CodexEntry } from '$lib/data/orbitalVelocity/codex';
 	import { MAKERS, type CodexEdit } from '$lib/data/orbitalVelocity/codexEdits';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
+	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type { FactionId, ShipClass, ShipClassId } from '$lib/types/orbitalVelocity';
 	import CodexCards from './CodexCards.svelte';
@@ -57,29 +58,9 @@
 	let saving = $state(false);
 	let problem = $state('');
 
-	const all = Object.values(SHIPS);
-	const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
-	const row = (label: string, read: (ship: ShipClass) => number, unit?: string) => ({
-		label,
-		value: read(ship),
-		most: Math.max(...all.map(read)),
-		unit
-	});
 	const stats = $derived.by(() => {
 		void version;
-		return [
-			row('Top speed', ({ stats }) => stats.maxSpeed),
-			row('Acceleration', ({ stats }) => stats.acceleration),
-			row('Turning', ({ stats }) => degrees(stats.turnRate), '°/s'),
-			row('Shield', ({ specs }) => specs.shield),
-			row('Hull', ({ specs }) => specs.health),
-			row('Cargo', ({ specs }) => specs.cargo, ' t'),
-			row('Fuel', ({ specs }) => specs.fuel),
-			row('Mass', ({ specs }) => specs.mass, ' t'),
-			row('Outfit space', ({ specs }) => specs.upgradeSpace, ' t'),
-			row('Guns', ({ specs }) => specs.guns),
-			row('Turrets', ({ specs }) => specs.turrets)
-		];
+		return shipBars(ship);
 	});
 
 	function pick(id: string) {
@@ -226,11 +207,7 @@
 			{/each}
 			<dt class="text-orb-subtle">Hangar bay</dt>
 			<dd class="m-0 text-orb-highlight">
-				{ship.flags.canHaveHangarBay
-					? 'Can carry fighters'
-					: ship.flags.fitsInHangarBay
-						? 'Fits in one'
-						: 'No'}
+				{hangarBay(ship)}
 			</dd>
 		</dl>
 		<StatBars {stats} />

@@ -8,6 +8,14 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.16',
+		date: '2026-12-20',
+		changes: [
+			'Ships on the title screen lines up every ship at its size in the game. Drag along the line, and pick one for a closer look and its numbers.',
+			'A longer cruiser, and a smaller scout and Kestrel.'
+		]
+	},
+	{
 		version: 'v0.004.15',
 		date: '2026-12-20',
 		changes: [

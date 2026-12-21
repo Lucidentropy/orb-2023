@@ -90,6 +90,7 @@
 	import GameHelp from './GameHelp.svelte';
 	import HailWindow, { type Hail } from './HailWindow.svelte';
 	import './gameUi.css';
+	import ShipLineup from './ShipLineup.svelte';
 	import ShipTuner from './ShipTuner.svelte';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import SystemMap from './SystemMap.svelte';
@@ -189,9 +190,9 @@
 	let ownShip = $state.raw(saved.ship);
 	let shipClass = $derived(ownShip.shipClass);
 	let portView = $state<PortView>('port');
-	let panel = $state<'help' | 'options' | 'changes' | 'codex' | 'ship' | 'system' | 'hail' | null>(
-		null
-	);
+	let panel = $state<
+		'help' | 'options' | 'changes' | 'codex' | 'ships' | 'ship' | 'system' | 'hail' | null
+	>(null);
 	/** The ship that last answered a hail. */
 	let hail = $state.raw<Hail | null>(null);
 	let spaceMenu = $state.raw<{
@@ -1231,6 +1232,7 @@
 		...(started
 			? []
 			: [
+					{ label: 'Ships', action: () => showPanel('ships') },
 					{
 						label: 'Codex',
 						action: () => {
@@ -2048,6 +2050,8 @@
 					onclose={() => press(() => togglePanel('codex'))}
 				/>
 			{/key}
+		{:else if panel === 'ships'}
+			<ShipLineup admin={dev} onclose={() => press(() => togglePanel('ships'))} />
 		{:else if panel === 'changes'}
 			<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
 		{:else if panel === 'hail' && hail}
