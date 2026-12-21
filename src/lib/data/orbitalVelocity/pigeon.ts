@@ -1052,7 +1052,7 @@ export const PIGEON: ShipDesign = {
 	name: 'Fortnight Pigeon',
 	maker: 'hallam',
 	tier: 4,
-	hidden: true,
+	special: true,
 	description:
 		'A saucer-shaped freighter that every owner took apart and put back together their own way. It looks like scrap, it rattles, and hardly anything can catch it.',
 	model: {

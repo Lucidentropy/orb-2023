@@ -122,7 +122,7 @@ export const ARRIVAL_SECONDS: NumberControl = { label: 'Arrivals', min: 1, max: 
 export const WEIGHT: NumberControl = { label: 'Weight', min: 0, max: 10, step: 0.05 };
 
 /** How common a class is where a system doesn't say so. */
-export const usualWeight = ({ hidden, tier }: ShipClass) => (hidden ? 0 : 1 / tier);
+export const usualWeight = ({ special, tier }: ShipClass) => (special ? 0 : 1 / tier);
 
 /** A ship's share of a group, so that each group adds up to 1. */
 function groupShare({ ships }: ShipGroup, id: ShipClassId): number {

@@ -40,7 +40,7 @@ export const DEFENSE_PLATFORM: ShipDesign = {
 	name: 'Defense platform',
 	maker: 'corran',
 	tier: 1,
-	hidden: true,
+	special: true,
 	description:
 		'A gun on an armored platform, anchored next to a station. It never leaves: when one is destroyed, its wreck stays where it was.',
 	model: {
@@ -79,7 +79,7 @@ export const THRESHOLD: ShipDesign = {
 	name: 'Far Threshold',
 	maker: 'corran',
 	tier: 6,
-	hidden: true,
+	special: true,
 	description:
 		'A research ship that went out past the charts with an experimental drive and came back years late, with nobody aboard. Nobody will say where it has been since.',
 	model: {
@@ -183,7 +183,7 @@ export const WREN: ShipDesign = {
 	name: 'Wren',
 	maker: 'hallam',
 	tier: 3,
-	hidden: true,
+	special: true,
 	description:
 		'An old mid-bulk transport that has been patched more times than it has been paid. Nine crew, one working stove and a very loyal pilot.',
 	model: {
@@ -282,79 +282,13 @@ export const WREN: ShipDesign = {
 	}
 };
 
-export const CAMPER: ShipDesign = {
-	id: 'camper',
-	name: 'Star Camper',
-	maker: 'hallam',
-	tier: 2,
-	hidden: true,
-	description:
-		'A camper van somebody bolted wings and a pair of rockets to. It still has the bunk beds, the little kitchen and the bumper stickers.',
-	model: {
-		colors: {
-			hull: [0.62, 0.58, 0.48],
-			plating: [0.16, 0.15, 0.14],
-			trim: [0.45, 0.2, 0.06],
-			glass: [0.2, 0.28, 0.32]
-		},
-		details: {},
-		build: () => {
-			const main = drive(4, [[0.11, -0.84, 0.02, 0.05]]);
-			return {
-				parts: [
-					// A boxy van with a sloped windscreen at the front.
-					block('hull', [0, -0.08, 0.02], [0.34, 1.4, 0.36], { bevel: 0.03 }),
-					block('hull', [0, 0.76, -0.04], [0.34, 0.32, 0.24], {
-						bevel: 0.03,
-						front: [0.96, 0.55]
-					}),
-					block('glass', [0, 0.73, 0.1], [0.3, 0.1, 0.07], { ...GLASS, front: [1, 0.3] }),
-					block('plating', [0, 0.92, -0.1], [0.32, 0.04, 0.06], { bevel: 0.01 }),
-					// Stripes down the sides, windows and a door.
-					block('trim', [0.171, -0.08, 0.02], [0.004, 1.38, 0.05], MIRROR),
-					block('accent', [0.171, -0.08, -0.04], [0.004, 1.38, 0.025], MIRROR),
-					...windows(5, 0.172, [-0.6, 0.3], 0.11, 0.02),
-					block('plating', [0.172, 0.45, -0.02], [0.004, 0.12, 0.22], MIRROR),
-					// The roof: an air conditioner and a ladder.
-					block('plating', [0, -0.2, 0.22], [0.16, 0.18, 0.05], { bevel: 0.01 }),
-					block('trim', [0.12, -0.78, 0.1], [0.01, 0.02, 0.24], MIRROR),
-					// Wheels underneath, which don't do much out here.
-					...[0.45, -0.55].map((y) =>
-						block('nozzles', [0.15, y, -0.17], [0.05, 0.16, 0.12], { bevel: 0.03, mirror: true })
-					),
-					// Wings and rockets.
-					plate(
-						'plating',
-						[
-							[0.17, 0.1],
-							[0.48, -0.32],
-							[0.48, -0.46],
-							[0.17, -0.38]
-						],
-						[-0.03, 0.0],
-						MIRROR
-					),
-					block('trim', [0.47, -0.39, -0.015], [0.03, 0.14, 0.04], MIRROR),
-					...main.nozzles,
-					...sideLights(0.49, -0.4, -0.015, 0.6)
-				],
-				engines: main.engines,
-				hardpoints: {
-					guns: pair(0.12, 0.9, -0.08),
-					turrets: [[0, 0.2, 0.22]]
-				}
-			};
-		}
-	}
-};
-
 /** In the proportions of a real one, with the hollow that the mortar goes in on top. */
 export const BRICK: ShipDesign = {
 	id: 'brick',
 	name: 'Brick',
 	maker: 'hallam',
 	tier: 1,
-	hidden: true,
+	special: true,
 	description:
 		'A cheap transport from a yard that already had a brick mold. Somebody added a cockpit, two engines and a door, and somebody else signed off on it.',
 	model: {

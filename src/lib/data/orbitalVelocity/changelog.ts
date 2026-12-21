@@ -8,6 +8,18 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.30',
+		date: '2026-12-21',
+		changes: [
+			'The Caliper, Lancet, Moth and Waybill have new models. The Caliper is a proper warship with hooked jaws, the Lancet is built around one long rail gun, the Moth is grubbier and harder edged, and the Waybill has a big hauler’s cab in front and a pusher unit behind its containers.',
+			'The Dinghy is now an inflatable life raft with a tent, grab lines, survival packs, air bottles and a small engine in a cage.',
+			'The Caravan has landing pads and launch bays in place of its runways.',
+			'The Liner has more decks, a taller glass roof and a wide, flat bridge facing forward.',
+			'The Dreadnought and Heavy freighter have detailed undersides, the Destroyer has new gun turrets, and the Chandler has bigger engines.',
+			'The Tanker and Hercules have new cabs, and the Petrel’s cockpit is much smaller, so all three look as big as they are.'
+		]
+	},
+	{
 		version: 'v0.004.29',
 		date: '2026-12-21',
 		changes: [

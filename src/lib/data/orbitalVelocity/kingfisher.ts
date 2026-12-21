@@ -729,7 +729,7 @@ export const KINGFISHER: ShipDesign = {
 	name: 'Kingfisher',
 	maker: 'vey',
 	tier: 4,
-	hidden: true,
+	special: true,
 	description:
 		'A long-nosed explorer with two more cockpits, one at the end of each wing. Whoever sits out there gets a gun, a small engine and a say in where it goes.',
 	model: {

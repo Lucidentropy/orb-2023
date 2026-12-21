@@ -1,14 +1,17 @@
 import type { ShipClassId, ShipColors, ShipMakerId } from '$lib/types/orbitalVelocity';
+import { dinghyBoat } from './dinghy';
 import { frameKit } from './facetShips';
-import { dice, dressed, tailFin } from './hullForms';
-import { block, engineType, mast, MIRROR, slab, type ShipDesign } from './shipParts';
+import { chandlerDrives } from './hallamRefit';
+import { belly, canopy, clutter, funnel, lit, longGun, portholes, ribs } from './kitParts';
+import { blastWall, landingPad, launchBay } from './landingPads';
+import { dressed, tailFin } from './hullForms';
+import { engineType, mast, MIRROR, slab, type ShipDesign } from './shipParts';
 import shipStats from './shipStats.json';
-import { beam, between, solid, type Point } from './solidParts';
+import { beam } from './solidParts';
 import { flightDeck, island } from './sund';
 
 type Kit = ReturnType<typeof frameKit>;
 type Paint = Parameters<Kit['box']>[0];
-type Span = [number, number];
 
 /** Each yard's paint, so its ships can be told apart at a glance. */
 const LIVERY: Partial<Record<ShipMakerId, Partial<ShipColors>>> = {
@@ -114,208 +117,6 @@ const twinFins = (x: number, front: number, z: number, height: number, color: Pa
 	)
 ];
 
-const lit = (x: number, y: number, z: number, w: number, l: number, h: number) =>
-	block('windows', [x, y, z], [w, l, h], { mirror: !!x, light: 'steady', closeUp: true });
-
-/** A row of lit cabin windows along a flat side or deck edge. */
-function portholes(k: Kit, x: number, [aft, fore]: Span, z: number, count: number, size: number) {
-	for (let i = 0; i < count; i++) {
-		const y = aft + ((fore - aft) * (i + 0.5)) / count;
-		k.parts.push(lit(x, y, z, size * 0.5, size, size * 0.7));
-	}
-}
-
-/** Bars across a stretch, for frames, radiator fins and deck ribs. */
-function ribs(
-	k: Kit,
-	color: Paint,
-	x: number,
-	[aft, fore]: Span,
-	z: number,
-	w: number,
-	h: number,
-	count: number,
-	thick = 0.012,
-	near = false
-) {
-	for (let i = 0; i < count; i++)
-		k.box(color, x, aft + ((fore - aft) * (i + 0.5)) / count, z, w, thick, h, 0, near);
-}
-
-/** Machinery scattered over a flat patch: `way` is 1 on a deck and -1 on an underside. */
-function clutter(
-	k: Kit,
-	seed: number,
-	xs: Span,
-	ys: Span,
-	z: number,
-	size: number,
-	count: number,
-	way = 1
-) {
-	const random = dice(seed);
-	const paints: Paint[] = ['plating', 'nozzles', 'trim', 'hull', 'plating', 'nozzles'];
-	for (let i = 0; i < count; i++) {
-		const w = size * (0.5 + random() * 1.2);
-		const l = size * (0.6 + random() * 1.8);
-		const h = size * (0.25 + random() * 0.6);
-		const x = Math.max(w / 2 + 0.004, xs[0] + (xs[1] - xs[0]) * random());
-		const y = ys[0] + (ys[1] - ys[0]) * random();
-		const color = paints[Math.floor(random() * paints.length)];
-		k.box(color, x, y, z + (way * h) / 2, w, l, h, Math.min(w, l, h) * 0.2, i % 3 !== 0);
-		if (i % 4 === 0)
-			k.box('trim', x, y, z + way * (h + size * 0.07), w * 0.5, l * 0.5, size * 0.14, 0, true);
-	}
-}
-
-/**
- * Everything below a hull: a bed, a keel, frames, tanks, pipe runs and a lit bay. `z` is the hull's
- * underside, `w` about half its width there and `depth` how far it all hangs down.
- */
-function belly(k: Kit, [aft, fore]: Span, w: number, z: number, depth: number, seed: number) {
-	const length = fore - aft;
-	const middle = (fore + aft) / 2;
-	const at = (share: number) => aft + length * share;
-	k.box('plating', 0, middle, z - depth * 0.3, w * 1.5, length, depth * 0.6, depth * 0.2);
-	k.box('hull', 0, middle, z - depth * 0.75, w * 0.7, length * 0.88, depth * 0.5, depth * 0.15);
-	k.box('plating', 0, at(0.42), z - depth * 1.05, w * 0.3, length * 0.5, depth * 0.3, depth * 0.1);
-	ribs(
-		k,
-		'nozzles',
-		0,
-		[at(0.04), at(0.96)],
-		z - depth * 0.62,
-		w * 1.56,
-		depth * 0.16,
-		Math.max(4, Math.round(length / 0.085)),
-		Math.min(0.014, length * 0.02)
-	);
-	for (const share of [0.2, 0.5, 0.8]) {
-		const spot: Point = [w * 0.56, at(share), z - depth * 0.74];
-		const size = depth * 0.5;
-		k.parts.push(
-			block('trim', spot, [size, length * 0.22, size], { round: true, mirror: true }),
-			...[-0.07, 0.07].map((off) =>
-				block(
-					'crates',
-					[spot[0], spot[1] + length * off, spot[2]],
-					[size * 1.08, length * 0.018, size * 1.08],
-					{ round: true, mirror: true, closeUp: true }
-				)
-			)
-		);
-	}
-	k.link(
-		[w * 0.56, at(0.06), z - depth * 0.74],
-		[w * 0.56, at(0.94), z - depth * 0.74],
-		depth * 0.07,
-		'nozzles'
-	);
-	k.link(
-		[w * 0.28, at(0.02), z - depth * 1.02],
-		[w * 0.2, at(0.98), z - depth * 0.92],
-		depth * 0.05,
-		'trim'
-	);
-	k.link(
-		[w * 0.7, at(0.1), z - depth * 0.45],
-		[w * 0.7, at(0.9), z - depth * 0.45],
-		depth * 0.045,
-		'trim'
-	);
-	// A lit bay, open toward the bow.
-	k.box('nozzles', 0, at(0.82), z - depth * 1.01, w * 0.56, length * 0.2, depth * 0.05);
-	for (let i = 0; i < 5; i++)
-		k.parts.push(
-			lit(w * 0.2, at(0.75 + i * 0.035), z - depth * 1.04, w * 0.07, length * 0.02, depth * 0.03)
-		);
-	clutter(k, seed, [w * 0.04, w * 0.32], [at(0.05), at(0.68)], z - depth, depth * 0.22, 14, -1);
-	clutter(
-		k,
-		seed + 5,
-		[w * 0.4, w * 0.72],
-		[at(0.04), at(0.96)],
-		z - depth * 0.6,
-		depth * 0.16,
-		12,
-		-1
-	);
-}
-
-/**
- * A cockpit of flat panes for a faceted hull: a coaming, a raked windscreen and side glass under a
- * small solid roof, with a fairing behind. `y` is the foot of the windscreen and `z` the deck.
- */
-function canopy(k: Kit, y: number, z: number, w: number, l: number, h: number) {
-	const loop = (half: number, front: number, back: number, height: number): Point[] => [
-		[-half, front, height],
-		[half, front, height],
-		[half, back, height],
-		[-half, back, height]
-	];
-	const sill = loop(w / 2, y, y - l, z + h * 0.18);
-	const roof = loop(w * 0.3, y - l * 0.42, y - l * 0.92, z + h);
-	k.box('plating', 0, y - l / 2, z + h * 0.1, w * 1.12, l * 1.1, h * 0.2, h * 0.06);
-	k.parts.push(
-		solid('glass', sill, roof, { gloss: 1 }),
-		solid('plating', roof, loop(w * 0.27, y - l * 0.46, y - l * 0.9, z + h * 1.09)),
-		solid(
-			'hull',
-			loop(w * 0.46, y - l * 0.96, y - l * 2, z),
-			loop(w * 0.27, y - l * 0.92, y - l * 1.5, z + h * 0.96)
-		),
-		...sill.map((corner, i) => beam('plating', corner, roof[i], h * 0.06)),
-		...[0, 1, 3].map((i) =>
-			beam(
-				'plating',
-				between(sill[i], sill[(i + 1) % 4], 0.5),
-				between(roof[i], roof[(i + 1) % 4], 0.5),
-				h * 0.045
-			)
-		)
-	);
-}
-
-/** A long gun in a sleeve with a collar and a muzzle brake, braced to the hull. `y` is its muzzle. */
-function longGun(
-	k: Kit,
-	x: number,
-	y: number,
-	z: number,
-	length: number,
-	r: number,
-	inboard: number
-) {
-	k.box('plating', x, y - length * 0.62, z, r * 3.4, length * 0.76, r * 3.6, r * 0.6);
-	k.box('hull', x, y - length * 0.66, z + r * 1.9, r * 2.4, length * 0.5, r * 0.6, r * 0.2);
-	k.box('crates', x, y - length * 0.27, z, r * 3.7, r * 1.2, r * 3.9);
-	k.box('nozzles', x, y - length * 0.2, z, r * 2.6, length * 0.2, r * 2.6, r * 0.5);
-	k.box('trim', x, y - r * 1.6, z, r * 3, r * 1.6, r * 3, r * 0.4);
-	ribs(
-		k,
-		'nozzles',
-		x,
-		[y - length * 0.96, y - length * 0.45],
-		z,
-		r * 3.7,
-		r * 3.9,
-		6,
-		r * 0.5,
-		true
-	);
-	for (const share of [0.45, 0.85])
-		k.link([inboard, y - length * share - r * 2, z], [x, y - length * share, z], r * 0.9, 'hull');
-	k.battery(x, y, z, r);
-}
-
-/** A funnel with a dark mouth and a band, for ships that vent their reactors upward. */
-function funnel(k: Kit, x: number, y: number, z: number, w: number, l: number, h: number) {
-	k.box('plating', x, y, z + h / 2, w, l, h, w * 0.18);
-	k.box('nozzles', x, y, z + h, w * 0.8, l * 0.8, h * 0.08);
-	k.box('crates', x, y, z + h * 0.72, w * 1.04, l * 1.04, h * 0.1);
-	ribs(k, 'trim', x, [y - l * 0.4, y + l * 0.4], z + h * 0.3, w * 1.06, h * 0.3, 4, l * 0.05, true);
-}
-
 export const dinghy = design(
 	'dinghy',
 	'Dinghy',
@@ -324,38 +125,8 @@ export const dinghy = design(
 	'Bells',
 	'A lifeboat for six, with a week of air and one small drive. Most ships carry a few and hope never to count them.',
 	(k, e) => {
-		const { parts, hull, box, link, grille, finish } = k;
-		hull(
-			[
-				[0.92, 0.16, 0.14],
-				[0.78, 0.34, 0.28],
-				[0.5, 0.44, 0.36],
-				[-0.3, 0.44, 0.36],
-				[-0.6, 0.36, 0.3],
-				[-0.76, 0.26, 0.22]
-			],
-			0,
-			'hull',
-			11
-		);
-		// Framed panes around the bow, and a hatch on the roof.
-		for (const x of [0.07, 0.2]) {
-			parts.push(
-				block('plating', [x, 0.66, 0.318], [0.125, 0.23, 0.03], MIRROR),
-				block('glass', [x, 0.66, 0.326], [0.1, 0.2, 0.03], { ...MIRROR, gloss: 1 })
-			);
-		}
-		box('crates', 0, 0.42, 0, 0.9, 0.05, 0.74, 0.02);
-		box('plating', 0, 0, 0.36, 0.3, 0.3, 0.03, 0.01);
-		box('trim', 0, 0, 0.38, 0.2, 0.2, 0.02, 0.01);
-		grille(0.2, -0.36, 0.34, 0.14, 0.2);
-		portholes(k, 0.445, [-0.25, 0.35], 0.1, 3, 0.07);
-		for (const z of [0.12, -0.12]) link([0.47, 0.3, z], [0.47, -0.3, z], 0.018, 'trim');
-		// Skids, and the charges that throw it clear of its ship.
-		box('plating', 0.24, -0.05, -0.4, 0.1, 0.9, 0.08, 0.03);
-		box('nozzles', 0.24, -0.05, -0.45, 0.06, 0.7, 0.04);
-		for (const y of [0.3, -0.3]) box('crates', 0.36, y, -0.3, 0.1, 0.12, 0.1, 0.02);
-		return finish(e, [[0, -0.76, 0, 0.19]], [], [0.46, -0.4, 0.2]);
+		dinghyBoat(k);
+		return k.finish(e, [[0, -0.8, 0, 0.1]], [], [0.47, -0.42, 0.06]);
 	}
 );
 
@@ -1196,7 +967,7 @@ export const chandler = design(
 	'Chandler',
 	'hallam',
 	4,
-	'Slots',
+	'Drums',
 	'A merchantman with a gun tub on each corner. It sells to captains whose routes are profitable because nobody else will fly them.',
 	(k, e) => {
 		const { parts, hull, panel, box, link, grille, battery, station, finish } = k;
@@ -1257,15 +1028,20 @@ export const chandler = design(
 		portholes(k, 0.312, [-0.14, 0.42], 0.06, 14, 0.012);
 		portholes(k, 0.312, [-0.14, 0.42], 0.01, 14, 0.012);
 		belly(k, [-0.74, 0.7], 0.24, -0.16, 0.06, 97);
+		chandlerDrives(k);
 		battery(0.09, 0.98, 0, 0.016);
 		return finish(
 			e,
-			[[0.13, -0.86, 0, 0.09]],
+			[
+				[0.255, -0.885, 0, 0.088],
+				[0, -0.88, 0.05, 0.042],
+				[0, -0.88, -0.055, 0.042]
+			],
 			[
 				[0.16, 0.84, -0.04, 0.018],
-				[0.31, -0.55, 0, 0.014, true]
+				[0.31, 0.3, -0.03, 0.014, true]
 			],
-			[0.32, -0.7, 0.05]
+			[0.4, -0.76, 0.05]
 		);
 	}
 );
@@ -1604,7 +1380,7 @@ export const caravan = design(
 	'hallam',
 	5,
 	'Slots',
-	'A freighter with a flight deck on its roof and room below for a dozen fighters. Convoys club together to hire one rather than pay for an escort each.',
+	'A freighter with three landing pads on its roof and room below for a dozen fighters. Convoys club together to hire one rather than pay for an escort each.',
 	(k, e) => {
 		const { parts, hull, panel, box, link, grille, battery, station, finish } = k;
 		hull(
@@ -1622,26 +1398,27 @@ export const caravan = design(
 			'hull',
 			24
 		);
-		// The flight deck: a landing strip with lights, lifts and a safety rail.
-		box('plating', 0, 0.02, 0.148, 0.42, 1.32, 0.03, 0.01);
-		box('nozzles', 0, 0.02, 0.165, 0.11, 1.26, 0.004);
-		for (let i = 0; i < 10; i++) parts.push(lit(0, 0.6 - i * 0.13, 0.168, 0.01, 0.05, 0.003));
-		for (let i = 0; i < 16; i++) parts.push(lit(0.06, 0.62 - i * 0.08, 0.168, 0.006, 0.012, 0.003));
-		for (const y of [0.4, -0.1]) {
-			box('hull', 0.13, y, 0.166, 0.1, 0.14, 0.004);
-			box('crates', 0.13, y + 0.074, 0.167, 0.1, 0.008, 0.004, 0, true);
-			box('crates', 0.13, y - 0.074, 0.167, 0.1, 0.008, 0.004, 0, true);
+		// The flight deck: three pads that ride down into the hangar, with blast walls between them.
+		box('plating', 0, 0.09, 0.148, 0.44, 1.2, 0.03, 0.01);
+		box('hull', 0, 0.09, 0.158, 0.4, 1.16, 0.014, 0.004);
+		for (const y of [0.52, 0.17, -0.18]) landingPad(k, y, 0.162, 0.136);
+		for (const y of [0.35, 0, -0.35]) {
+			blastWall(k, y, 0.164, 0.2, 0.03);
+			box('plating', 0.17, y, 0.168, 0.09, 0.09, 0.012, 0.004);
+			box('crates', 0.17, y + 0.052, 0.166, 0.09, 0.006, 0.004, 0, true);
 		}
-		link([0.205, 0.66, 0.172], [0.205, -0.62, 0.172], 0.004, 'trim');
-		ribs(k, 'trim', 0.205, [-0.62, 0.66], 0.168, 0.006, 0.012, 32, 0.004, true);
-		// Hangar mouths along both sides, each lit from inside, with a blast door above.
-		for (const y of [0.42, 0.08, -0.26]) {
-			box('nozzles', 0.246, y, 0.02, 0.02, 0.26, 0.13);
-			parts.push(lit(0.252, y, 0.01, 0.012, 0.22, 0.08));
-			box('plating', 0.256, y, 0.076, 0.014, 0.26, 0.03, 0.004);
-			box('crates', 0.26, y, 0.062, 0.006, 0.24, 0.006, 0, true);
-			for (const off of [-0.14, 0.14]) box('hull', 0.256, y + off, 0.02, 0.02, 0.03, 0.14, 0.004);
+		for (const y of [0.6, 0.44, 0.25, 0.09, -0.1, -0.26]) {
+			box('nozzles', 0.178, y, 0.168, 0.05, 0.05, 0.006);
+			ribs(k, 'trim', 0.178, [y - 0.02, y + 0.02], 0.172, 0.044, 0.004, 4, 0.004, true);
+			parts.push(lit(0.148, y, 0.168, 0.005, 0.03, 0.004));
 		}
+		link([0.212, 0.68, 0.172], [0.212, -0.5, 0.172], 0.004, 'trim');
+		ribs(k, 'trim', 0.212, [-0.5, 0.68], 0.168, 0.006, 0.012, 32, 0.004, true);
+		// Launch bays along both sides, with the hangar's own decks of cabins above them.
+		box('plating', 0.262, 0.08, 0.108, 0.07, 1.06, 0.02, 0.006);
+		for (const y of [0.42, 0.08, -0.26]) launchBay(k, 0.24, y, 0.018, [0.27, 0.11], 0.062);
+		portholes(k, 0.297, [-0.42, 0.58], 0.108, 60, 0.006);
+		clutter(k, 139, [0.25, 0.29], [-0.4, 0.56], 0.118, 0.014, 20);
 		// Freight cells slung below the hangar.
 		for (let i = 0; i < 8; i++) {
 			const y = 0.56 - i * 0.16;
@@ -1674,14 +1451,14 @@ export const caravan = design(
 		);
 		funnel(k, 0.14, -0.76, 0.15, 0.07, 0.07, 0.1);
 		grille(0.14, -0.66, 0.166, 0.06, 0.08);
-		for (const y of [0.64, 0.14, -0.34]) station(0.16, y, 0.178, 0.026);
+		for (const y of [0.35, 0, -0.35]) station(0.17, y, 0.196, 0.026);
 		battery(0, 0.99, 0, 0.012);
 		return finish(
 			e,
 			[[0.12, -0.87, 0, 0.075]],
 			[
 				[0.13, 0.88, -0.04, 0.014],
-				[0.25, 0.6, -0.08, 0.011, true],
+				[0.25, 0.64, -0.06, 0.011, true],
 				[0.26, -0.66, -0.08, 0.011, true]
 			],
 			[0.26, -0.72, 0.05]

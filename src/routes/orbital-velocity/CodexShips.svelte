@@ -178,6 +178,12 @@
 						</select>
 					</label>
 				</div>
+				{#if !ship.special}
+					<label class="game-labelled">
+						<span class="game-label">Intended purpose</span>
+						<input class="game-field" bind:value={naming.purpose} />
+					</label>
+				{/if}
 				<label class="game-labelled">
 					<span class="game-label">Description</span>
 					<textarea class="game-field" rows="3" bind:value={naming.description}></textarea>
@@ -197,11 +203,15 @@
 				name={entry.name}
 				tags={[
 					{ label: sizeClassOf(ship).name },
-					...(ship.hidden ? [{ label: 'Hidden', warning: true }] : [])
+					...(ship.special ? [{ label: 'Special', warning: true }] : [])
 				]}
 				description={entry.description}
 				note="Built by {SHIP_MAKERS[ship.maker].name}. {SHIP_MAKERS[ship.maker].description}"
-			/>
+			>
+				{#if entry.values?.purpose}
+					<p class="m-0 text-sm text-orb-muted">Intended purpose: {entry.values.purpose}</p>
+				{/if}
+			</EntryDetails>
 		{/if}
 		<dl class="game-facts">
 			{#each entry.facts.filter( ([label]) => ['Tier', 'Price', 'Retro thrusters'].includes(label) ) as [label, value] (label)}
@@ -235,9 +245,10 @@
 			noun="ship"
 			onpick={pick}
 			thumb={shipThumb}
-			subtitle={({ id }) => {
+			subtitle={({ id, values }) => {
 				const shown = SHIPS[id as ShipClassId];
-				return `${sizeClassOf(shown).name} · Tier ${shown.tier}`;
+				const facts = [sizeClassOf(shown).name, `Tier ${shown.tier}`, values?.purpose];
+				return facts.filter(Boolean).join(' · ');
 			}}
 		/>
 	{/if}

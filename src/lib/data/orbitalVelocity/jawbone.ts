@@ -971,7 +971,7 @@ export const JAWBONE: ShipDesign = {
 	name: 'Jawbone',
 	maker: 'corran',
 	tier: 6,
-	hidden: true,
+	special: true,
 	faction: 'pirates',
 	description:
 		'There’s a stolen navy cruiser somewhere under all that. The skull is real, the sail does nothing, and nobody aboard will hear a word against either.',

@@ -17,7 +17,7 @@ A list of ships from films, TV, comics, toys, art books and games that could get
 - **Fit:** **A** sits beside our ships as it is. **B** needs toning down or restyling. **C** would stand out or overlaps a ship we have, so it's a joke, a one-off or a pass.
 - **Checked:** **Yes** means its shape and color were checked against pictures. **Partly** means the pictures were small, few or disagreed. **No** means it's written from memory, so look it up first; details may be wrong.
 
-## Built as hidden ships
+## Built as special ships
 
 Use Tune ship on the development server to fly these ships. The first nine designs live in `vintageShips.ts`. The next eight use `facetShips.ts`, with straight pressure frames, small framed windows and extra close-up plating. The wing hinges, pod pivots and salvage arms are static.
 

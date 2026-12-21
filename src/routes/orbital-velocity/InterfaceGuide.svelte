@@ -313,7 +313,7 @@
 					<h3 class="game-heading">An entry</h3>
 					<EntryDetails
 						name="Shuttle"
-						tags={[{ label: 'Small craft' }, { label: 'Hidden', warning: true }]}
+						tags={[{ label: 'Small craft' }, { label: 'Special', warning: true }]}
 						description="A boxy little short-hop craft."
 						note="Built by Hallam Yards."
 						facts={[

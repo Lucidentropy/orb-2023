@@ -146,7 +146,8 @@ export function flightDeck(hull: Form, y: number, length: number): ModelPart[] {
 	return cab(hull, stations, { edge: size * 0.045, frame: 'plating' });
 }
 
-function design(
+/** A Sund ship, in the yard's light paint or its dark one. */
+export function design(
 	id: ShipClassId,
 	name: string,
 	tier: number,
@@ -323,254 +324,6 @@ export const sound = design(
 				[0.397, -0.48, 0, 0.015, true]
 			],
 			[0.398, -0.56, 0]
-		);
-	}
-);
-
-export const train = design(
-	'waybill',
-	'Waybill',
-	5,
-	'Four tractor pods pull a train of sealed cassettes. Each rank unloads sideways so a stop need only take a few minutes.',
-	'Slots',
-	({ parts, shell, box, link, battery, station, finish }, e) => {
-		const h = shell([
-			[0.996, 0.047, 0.045],
-			[0.924, 0.092, 0.078],
-			[0.78, 0.124, 0.11],
-			[0.63, 0.081, 0.076],
-			[0.43, 0.038, 0.039]
-		]);
-		parts.push(
-			...flightDeck(h, 0.915, 448),
-			...[14, 28].flatMap((angle) => h.windows(12, [0.7, 0.936], [angle, angle + 6], MIRROR))
-		);
-		for (const s of [-1, 1]) {
-			link([0.063, 0.754, 0], [0.264, 0.692, s * 0.118], 0.026, 'hull');
-			shell(
-				[
-					[0.875, 0.039, 0.035],
-					[0.818, 0.073, 0.065],
-					[0.595, 0.075, 0.066],
-					[0.525, 0.064, 0.055]
-				],
-				0.266,
-				s * 0.118,
-				0.36,
-				'hull',
-				0.72
-			);
-		}
-		box('plating', 0, -0.25, 0, 0.142, 1.41, 0.153, 0.02);
-		for (const y of [0.39, 0.46])
-			parts.push({ ring: 0.137, at: [0, y, 0], tube: [0.013, 0.024], color: 'trim' });
-		for (let i = 0; i < 10; i++) {
-			const y = 0.287 - i * 0.134;
-			for (const [j, [x, z]] of [
-				[0.084, 0.137],
-				[0.084, -0.137],
-				[0.189, 0]
-			].entries()) {
-				const c: Paint = (
-					['hull', 'otherCrates', 'trim', 'plating', 'crates', 'hull', 'plating'] as const
-				)[(i * 3 + j * 2) % 7];
-				box(c, x, y, z, j === 2 ? 0.225 : 0.166, 0.13, 0.13, 0.012);
-				box(
-					'nozzles',
-					j === 2 ? 0.303 : x,
-					y,
-					j === 2 ? 0 : z * 1.49,
-					j === 2 ? 0.005 : 0.118,
-					0.093,
-					j === 2 ? 0.098 : 0.005,
-					0,
-					true
-				);
-				box(
-					c,
-					j === 2 ? 0.307 : x,
-					y,
-					j === 2 ? 0 : z * 1.53,
-					j === 2 ? 0.005 : 0.103,
-					0.078,
-					j === 2 ? 0.078 : 0.006,
-					0,
-					true
-				);
-			}
-		}
-		battery(0, 1, -0.022);
-		station(0, 0.728, 0.121);
-		station(0.084, 0.287, 0.222);
-		station(0.084, -0.919, 0.222);
-		return finish(
-			e,
-			[
-				[0.266, 0.525, 0.118, 0.043],
-				[0.266, 0.525, -0.118, 0.043]
-			],
-			[
-				[0.093, 0.84, -0.032, 0.016],
-				[0.334, 0.68, 0.118, 0.013, true],
-				[0.302, -0.92, 0, 0.016, true]
-			],
-			[0.334, 0.6, 0.118]
-		);
-	}
-);
-
-export const razor = design(
-	'lancet',
-	'Lancet',
-	4,
-	'The pilot sits out at the tip of the armored rails. Fans in the shoulders turn the whole ship around that seat.',
-	'Slots',
-	({ parts, shell, panel, box, link, battery, station, grille, finish }, e) => {
-		const h = shell(
-			[
-				[0.994, 0.032, 0.032],
-				[0.78, 0.067, 0.044],
-				[0.13, 0.095, 0.066],
-				[-0.33, 0.166, 0.105],
-				[-0.71, 0.183, 0.122],
-				[-0.873, 0.13, 0.083]
-			],
-			0,
-			0,
-			0.27,
-			'plating'
-		);
-		parts.push(...flightDeck(h, 0.94, 163));
-		panel(
-			'plating',
-			[
-				[0.025, 0.953],
-				[0.083, 0.91],
-				[0.33, 0.065],
-				[0.302, -0.214],
-				[0.062, -0.47]
-			],
-			-0.062,
-			0.019
-		);
-		panel(
-			'hull',
-			[
-				[0.039, 0.933],
-				[0.09, 0.87],
-				[0.314, 0.05],
-				[0.285, -0.158],
-				[0.166, 0.04]
-			],
-			0.015,
-			0.066,
-			0.94
-		);
-		panel(
-			'crates',
-			[
-				[0.103, 0.643],
-				[0.173, 0.561],
-				[0.283, 0.13],
-				[0.209, 0.178]
-			],
-			0.065,
-			0.071
-		);
-		for (let i = 0; i < 6; i++)
-			link(
-				[0.046, 0.71 - i * 0.12, 0.036],
-				[0.11 + i * 0.022, 0.66 - i * 0.12, 0.04],
-				0.012,
-				'trim'
-			);
-		panel(
-			'hull',
-			[
-				[0.104, -0.07],
-				[0.497, -0.494],
-				[0.512, -0.82],
-				[0.135, -0.68]
-			],
-			-0.057,
-			0.047,
-			0.89
-		);
-		panel(
-			'plating',
-			[
-				[0.15, -0.26],
-				[0.481, -0.51],
-				[0.476, -0.77],
-				[0.159, -0.661]
-			],
-			0.047,
-			0.057
-		);
-		grille(0.245, -0.467, 0.062, 0.095, 0.144);
-		box('hull', 0.46, -0.659, 0.016, 0.255, 0.388, 0.136, 0.05);
-		parts.push(
-			slab(
-				'hull',
-				[
-					[-0.513, 0.04],
-					[-0.803, 0.178],
-					[-0.876, 0.178],
-					[-0.83, 0.018]
-				],
-				0.559,
-				0.024,
-				{ ...MIRROR, lean: 0.18 }
-			),
-			...h.works(47, 28, [-0.18, 0.74], [54, 82], 0.012, MIRROR)
-		);
-		for (let i = 0; i < 9; i++) {
-			const y = 0.68 - i * 0.081;
-			link([0.089 + i * 0.022, y, 0.067], [0.101 + i * 0.022, y - 0.017, 0.067], 0.005, 'trim');
-		}
-		for (const [r, z, c] of [
-			[0.124, 0.088, 'plating'],
-			[0.107, 0.09, 'trim'],
-			[0.092, 0.091, 'nozzles'],
-			[0.035, 0.101, 'trim']
-		] as const) {
-			panel(
-				c,
-				Array.from(
-					{ length: 28 },
-					(_, i): Span => [
-						0.46 + r * Math.cos((i * Math.PI) / 14),
-						-0.652 + r * Math.sin((i * Math.PI) / 14)
-					]
-				),
-				z - 0.016,
-				z
-			);
-		}
-		for (let i = 0; i < 14; i++) {
-			const a = (i * Math.PI) / 7;
-			link(
-				[0.46, -0.652, 0.098],
-				[0.46 + 0.097 * Math.cos(a), -0.652 + 0.097 * Math.sin(a), 0.094],
-				0.009
-			);
-		}
-		box('crates', 0, -0.582, 0.12, 0.063, 0.374, 0.014);
-		battery(0.071, 0.953, 0);
-		battery(0.291, 0.096, -0.034);
-		station(0, -0.31, 0.122);
-		station(0.225, -0.58, 0.073);
-		return finish(
-			e,
-			[
-				[0.46, -0.838, 0, 0.061],
-				[0, -0.87, 0, 0.075]
-			],
-			[
-				[0.133, 0.613, 0, 0.018],
-				[0.587, -0.69, 0, 0.017, true]
-			],
-			[0.568, -0.812, 0.072]
 		);
 	}
 );
@@ -924,81 +677,6 @@ export const carrier = design(
 	true
 );
 
-export const moth = design(
-	'moth',
-	'Moth',
-	3,
-	'Two long pressure bottles ride ahead of a tiny tug. The pilot looks forward through the gap in the truss.',
-	'Bells',
-	({ parts, shell, box, link, battery, station, grille, finish }, e) => {
-		const h = shell(
-			[
-				[0.04, 0.07, 0.058],
-				[-0.119, 0.154, 0.11],
-				[-0.336, 0.193, 0.137],
-				[-0.62, 0.176, 0.123],
-				[-0.796, 0.124, 0.093]
-			],
-			0,
-			0,
-			0.53
-		);
-		parts.push(...flightDeck(h, -0.075, 173), ...h.windows(10, [-0.52, -0.2], [30, 35], MIRROR));
-		const bottle = shell(
-			[
-				[0.981, 0.104, 0.104],
-				[0.938, 0.137, 0.137],
-				[0.83, 0.141, 0.141],
-				[-0.151, 0.14, 0.14],
-				[-0.236, 0.126, 0.126],
-				[-0.293, 0.076, 0.076]
-			],
-			0.335,
-			0,
-			1,
-			'otherCrates'
-		);
-		for (const y of [0.877, 0.815, 0.031, -0.197])
-			parts.push(bottle.hoop('trim', [y, y + 0.023], 0.008));
-		box('plating', 0, 0.248, 0, 0.067, 0.614, 0.056, 0.009);
-		for (const z of [-0.048, 0.048])
-			for (let i = 0; i < 4; i++) {
-				const y = 0.56 - i * 0.205;
-				link([0, y, z * 0.46], [0.229, y - 0.103, z], 0.014);
-				link([0.229, y - 0.103, z], [0, y - 0.205, z * 0.46], 0.012, 'trim');
-			}
-		box('plating', 0.194, -0.481, 0, 0.392, 0.255, 0.128, 0.036);
-		shell(
-			[
-				[-0.285, 0.072, 0.072],
-				[-0.397, 0.128, 0.114],
-				[-0.681, 0.132, 0.115],
-				[-0.811, 0.107, 0.084]
-			],
-			0.335,
-			0,
-			0.36
-		);
-		grille(0.334, -0.654, 0.118, 0.102, 0.138);
-		battery(0, 0.566, 0);
-		station(0, -0.548, 0.152);
-		station(0.334, -0.458, 0.133);
-		return finish(
-			e,
-			[
-				[0.335, -0.81, 0, 0.088],
-				[0, -0.794, 0, 0.093]
-			],
-			[
-				[0.335, 0.99, 0, 0.031],
-				[0.475, 0.69, 0, 0.021, true]
-			],
-			[0.472, 0.811, 0]
-		);
-	},
-	true
-);
-
 export const pearl = design(
 	'nacre',
 	'Nacre',
@@ -1115,12 +793,23 @@ export const albatross = design(
 			0.81
 		);
 		parts.push(
-			...flightDeck(h, 0.89, 184),
+			...flightDeck(h, 0.912, 380),
 			h.hoop('trim', [0.925, 0.937], 0.003),
-			...h.windows(40, [-0.24, 0.8], [27, 31], MIRROR),
-			...h.windows(16, [0.42, 0.8], [12, 16], MIRROR),
-			// A door ahead of each wing.
-			h.plate('plating', [0.818, 0.842], [6, 34], 0.006, MIRROR)
+			...[34, 30.5, 27].flatMap((angle, i) =>
+				h.windows(110, [-0.5, 0.84], [angle, angle + 2.4], { ...MIRROR, closeUp: i > 0 })
+			),
+			...[17, 13.5, 10].flatMap((angle, i) =>
+				h.windows(36, [0.42, 0.84], [angle, angle + 2.4], { ...MIRROR, closeUp: i > 0 })
+			),
+			// A door on each side for every deck.
+			...[7, 24].map((angle) =>
+				h.plate('plating', [0.856, 0.863], [angle, angle + 7], 0.004, MIRROR)
+			),
+			...h.windows(9, [0.872, 0.908], [40, 44], MIRROR),
+			// Aerials and hatches along the back.
+			mast([0, 0.7, 0.1], 0.05),
+			mast([0, 0.62, 0.11], 0.035),
+			...h.works(659, 26, [-0.7, 0.84], [78, 102], 0.012)
 		);
 		for (const [a, b, c, d, w] of [
 			[0.736, 0.39, -0.259, -0.046, 0.824],
@@ -1377,103 +1066,6 @@ export const mantle = design(
 			[0.381, -0.508, -0.01]
 		);
 	}
-);
-
-export const fork = design(
-	'caliper',
-	'Caliper',
-	5,
-	'The bow batteries sit on separate spars. Behind them, a pair of recessed service bays shelters the flight crews.',
-	'Clusters',
-	({ parts, shell, box, panel, grille, station, battery, finish }, e) => {
-		const spar = shell(
-			[
-				[0.995, 0.014, 0.014],
-				[0.789, 0.046, 0.029],
-				[0.449, 0.093, 0.076],
-				[0.113, 0.133, 0.102],
-				[-0.19, 0.147, 0.097],
-				[-0.488, 0.115, 0.067]
-			],
-			0.163,
-			0,
-			0.25
-		);
-		shell(
-			[
-				[0.444, 0.082, 0.07],
-				[0.278, 0.145, 0.11],
-				[-0.206, 0.213, 0.121],
-				[-0.631, 0.178, 0.133],
-				[-0.847, 0.134, 0.089]
-			],
-			0,
-			0,
-			0.32
-		);
-		parts.push(
-			...spar.windows(26, [0.038, 0.54], [6, 11], MIRROR),
-			...island(-0.421, 0.115, [0.14, 0.28, 0.11])
-		);
-		panel(
-			'plating',
-			[
-				[0.139, -0.037],
-				[0.38, -0.401],
-				[0.323, -0.816],
-				[0.094, -0.746]
-			],
-			-0.073,
-			0.044,
-			0.91
-		);
-		shell(
-			[
-				[-0.331, 0.07, 0.056],
-				[-0.439, 0.12, 0.112],
-				[-0.621, 0.13, 0.119],
-				[-0.827, 0.104, 0.084]
-			],
-			0.252,
-			0.014,
-			0.28,
-			'hull',
-			0.69
-		);
-		box('plating', 0.282, 0.027, -0.004, 0.113, 0.302, 0.127, 0.023);
-		box('nozzles', 0.342, 0.019, 0, 0.018, 0.214, 0.093, 0.008);
-		for (let i = -2; i <= 2; i++) {
-			box('trim', 0.353, 0.019 + i * 0.043, 0, 0.011, 0.007, 0.092);
-			box('windows', 0.353, 0.038 + i * 0.043, 0.034, 0.008, 0.026, 0.006);
-		}
-		grille(0.249, -0.579, 0.135, 0.11, 0.154);
-		for (let i = 0; i < 7; i++)
-			box(
-				'plating',
-				0.168,
-				0.4 - i * 0.078,
-				spar.on(0.4 - i * 0.078, 90)[2],
-				0.04,
-				0.036,
-				0.021,
-				0.005
-			);
-		battery(0.163, 1, 0, 0.012);
-		battery(0.201, 0.752, 0, 0.011);
-		station(0.163, 0.782, 0.046, 0.022);
-		station(0.279, 0.133, 0.088);
-		station(0.273, -0.719, 0.133);
-		return finish(
-			e,
-			[[0.252, -0.807, 0, 0.094]],
-			[
-				[0.214, 0.676, -0.009, 0.014],
-				[0.373, -0.61, 0, 0.015, true]
-			],
-			[0.379, -0.601, 0]
-		);
-	},
-	true
 );
 
 export const pilot = design(

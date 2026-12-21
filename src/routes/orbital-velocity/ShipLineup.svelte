@@ -14,6 +14,7 @@
 	import { isCalm } from './graphics';
 	import { nextFrame } from './pause';
 	import PrevNext from './ui/PrevNext.svelte';
+	import { saveCodexEdit } from './saveTuning';
 	import { drawPoster, POSTER_WIDER, posterRoom } from './shipPoster';
 	import ShipSky from './ShipSky.svelte';
 	import { ShipRenderer } from './shipRenderer';
@@ -23,7 +24,7 @@
 
 	/** Width of the sheet the ships are laid out on, and the space around it and between ships. */
 	const SHEET = 2300;
-	/** The least width of the sheet beside a column of hidden ships, of that column, and between the two. */
+	/** The least width of the sheet beside a column of special ships, of that column, and between the two. */
 	const SHARED = 1960;
 	const COLUMN = 800;
 	const APART = 100;
@@ -34,6 +35,8 @@
 	/** Space above each group for its heading, under each row for the names, and between groups. */
 	const HEADING = 90;
 	const NAMES = 86;
+	/** More space under each row for what each ship is for, which only admins see. */
+	const PURPOSES = 44;
 	const BETWEEN = 30;
 	/** Length of a square of the grid, and how many squares there are between the brighter lines. */
 	const SQUARE = 100;
@@ -91,25 +94,30 @@
 	const WHEEL_ZOOM = [0.6, 8];
 
 	interface Props {
-		/** Shows hidden ships too. */
+		/** Shows special ships too. */
 		admin: boolean;
 		onclose: () => void;
 	}
 
 	let { admin, onclose }: Props = $props();
 
-	/** Every ship from shortest to longest, with the hidden ones last. */
+	/** Every ship from shortest to longest, with the special ones last. */
 	const slots = untrack(() =>
 		codexSections(admin)
 			.find(({ id }) => id === 'ships')!
 			.entries.map((entry) => ({ entry, ship: SHIPS[entry.id as ShipClassId] }))
 			.sort(
 				(a, b) =>
-					Number(!!a.ship.hidden) - Number(!!b.ship.hidden) ||
+					Number(!!a.ship.special) - Number(!!b.ship.special) ||
 					a.ship.stats.length - b.ship.stats.length
 			)
 	);
 	type Slot = (typeof slots)[number];
+	/** What each ship is for, by its ID. */
+	const purposes = $state<Record<string, string>>(
+		Object.fromEntries(slots.map(({ entry }) => [entry.id, String(entry.values?.purpose ?? '')]))
+	);
+	const under = untrack(() => NAMES + (admin ? PURPOSES : 0));
 
 	/** The escorts of each ship that has any on the sheet, which lie under it rather than in a group. */
 	const escorts = new Map<number, number[]>();
@@ -151,16 +159,16 @@
 	}
 
 	/**
-	 * Lays the ships out in a group for each size class, with a column on the right for the hidden
+	 * Lays the ships out in a group for each size class, with a column on the right for the special
 	 * ones. Escorts lie under the ship they fly with, wherever that is. Rows are `wider` times as wide.
 	 */
 	function layOut(reaches: Reach[], wider = 1): Sheet {
 		const places: Place[] = [];
 		const groups: Group[] = [];
 		const alone = slots.flatMap((_, i) => (escorting.has(i) ? [] : [i]));
-		const shown = alone.filter((i) => !slots[i].ship.hidden);
-		const hidden = alone.filter((i) => slots[i].ship.hidden);
-		const narrowest = hidden.length ? NARROWEST_SHARED : NARROWEST;
+		const shown = alone.filter((i) => !slots[i].ship.special);
+		const special = alone.filter((i) => slots[i].ship.special);
+		const narrowest = special.length ? NARROWEST_SHARED : NARROWEST;
 		const escortRoom = (i: number) => Math.max(reaches[i].left + reaches[i].right, NARROWEST);
 		/** The width of a ship's escorts side by side. */
 		const escortsRoom = (i: number) =>
@@ -199,11 +207,11 @@
 					};
 					x += rooms[n] + spare;
 				});
-				y += NAMES;
+				y += under;
 				// Escorts go in a row of their own, right under the ship they fly with.
-				const under = row.flatMap((i) => escorts.get(i) ?? []);
-				if (!under.length) continue;
-				y += Math.max(...under.map((i) => reaches[i].top + reaches[i].bottom));
+				const flying = row.flatMap((i) => escorts.get(i) ?? []);
+				if (!flying.length) continue;
+				y += Math.max(...flying.map((i) => reaches[i].top + reaches[i].bottom));
 				row.forEach((lead, n) => {
 					let x = middles[n] - escortsRoom(lead) / 2;
 					for (const i of escorts.get(lead) ?? []) {
@@ -218,13 +226,13 @@
 						x += room + GAP;
 					}
 				});
-				y += NAMES;
+				y += under;
 			}
 			return y;
 		};
 
 		const most = Math.max(
-			(hidden.length ? SHARED : SHEET) * wider - GAP * 2,
+			(special.length ? SHARED : SHEET) * wider - GAP * 2,
 			...shown.map(roomFor)
 		);
 		let y = 0;
@@ -241,12 +249,12 @@
 			y = fill(members, GAP, most, y + HEADING) + BETWEEN;
 		});
 		const bottom = y - BETWEEN;
-		if (!hidden.length) return { width: most + GAP * 2, height: bottom, places, groups };
+		if (!special.length) return { width: most + GAP * 2, height: bottom, places, groups };
 
 		const x = GAP + most + APART;
-		const across = Math.max(COLUMN * wider, ...hidden.map(roomFor));
-		groups.push({ id: 'hidden', name: 'Hidden', lengths: '', x, y: 0, width: across });
-		const end = fill(hidden, x, across, HEADING);
+		const across = Math.max(COLUMN * wider, ...special.map(roomFor));
+		groups.push({ id: 'special', name: 'Special', lengths: '', x, y: 0, width: across });
+		const end = fill(special, x, across, HEADING);
 		return { width: x + across + GAP, height: Math.max(bottom, end), places, groups };
 	}
 
@@ -395,9 +403,26 @@
 		if (!sheet) return;
 		if (picked === null) sheetZoom = goal.zoom;
 		picked = index;
+		purpose = purposes[slots[index].ship.id];
+		purposeProblem = '';
 		speed = [0, 0];
 		const { x, y } = sheet.places[index];
 		goal = { x, y, zoom: zoomFor(slots[index]) };
+	}
+
+	/** What's in the field for the picked ship's purpose. */
+	let purpose = $state('');
+	let purposeProblem = $state('');
+
+	async function savePurpose({ entry }: Slot) {
+		const text = purpose.trim();
+		purposeProblem = '';
+		try {
+			await saveCodexEdit(entry, { purpose: text });
+			purposes[entry.id] = text;
+		} catch (err) {
+			purposeProblem = `Couldn't save: ${err instanceof Error ? err.message : err}`;
+		}
 	}
 
 	function close() {
@@ -416,6 +441,7 @@
 	function onkeydown(event: KeyboardEvent) {
 		const { key } = event;
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
+		if (event.target instanceof HTMLInputElement && key !== 'Escape') return;
 		if (picked !== null) {
 			if (key === 'Escape') close();
 			else if (key === 'ArrowRight' || key === 'ArrowLeft')
@@ -894,8 +920,8 @@
 						<h3
 							class={[
 								'group-name m-0 w-fit text-xl tracking-widest whitespace-nowrap uppercase',
-								id === 'hidden' ? 'text-warning' : 'text-white',
-								beside && (id === 'hidden' ? 'beside-right' : 'beside'),
+								id === 'special' ? 'text-warning' : 'text-white',
+								beside && (id === 'special' ? 'beside-right' : 'beside'),
 								tiny && !beside && 'opacity-0'
 							]}
 						>
@@ -912,10 +938,10 @@
 						style:left="{x + (right - left - room) / 2}px"
 						style:top="{y - top}px"
 						style:width="{room}px"
-						style:height="{top + bottom + NAMES}px"
+						style:height="{top + bottom + under}px"
 						aria-label="{entry.name}, {sizeClassOf(ship).name}, {ship.stats.length} long{lead
 							? `, escort of the ${lead}`
-							: ''}{ship.hidden ? ', hidden' : ''}"
+							: ''}{ship.special ? ', special' : ''}"
 						aria-pressed={picked === i}
 						onclick={() => (picked === i ? close() : pick(i))}
 						onfocus={(e) => {
@@ -936,7 +962,7 @@
 						<span
 							class={[
 								'name pointer-events-none absolute left-1/2 text-lg leading-tight whitespace-nowrap',
-								ship.hidden ? 'text-warning' : 'text-white',
+								ship.special ? 'text-warning' : 'text-white',
 								(picked !== null || tiny) && 'opacity-0'
 							]}
 							style:top="{top + bottom + 10}px"
@@ -945,6 +971,12 @@
 							{entry.name}
 							{#if lead}
 								<span class="block text-sm font-normal text-orb-muted">{lead} escort</span>
+							{/if}
+							{#if purposes[ship.id]}
+								<span
+									class="absolute top-full left-1/2 w-32 -translate-x-1/2 text-center text-xs font-normal whitespace-normal text-orb-muted"
+									>{purposes[ship.id]}</span
+								>
 							{/if}
 						</span>
 					</button>
@@ -997,13 +1029,35 @@
 					tags={[
 						{ label: sizeClassOf(slot.ship).name },
 						...(slot.ship.escortOf ? [{ label: 'Escort' }] : []),
-						...(slot.ship.hidden ? [{ label: 'Hidden', warning: true }] : [])
+						...(slot.ship.special ? [{ label: 'Special', warning: true }] : [])
 					]}
 					description={slot.entry.description}
 					note="Built by {SHIP_MAKERS[slot.ship.maker].name}. {SHIP_MAKERS[slot.ship.maker]
 						.description}"
 					{facts}
 				/>
+				{#if admin && !slot.ship.special}
+					<form
+						class="flex flex-col gap-2"
+						onsubmit={(event) => {
+							event.preventDefault();
+							void savePurpose(slot);
+						}}
+					>
+						<label class="game-labelled">
+							<span class="game-label">Intended purpose</span>
+							<input class="game-field" maxlength="60" bind:value={purpose} />
+						</label>
+						{#if purposeProblem}
+							<p class="game-error m-0">{purposeProblem}</p>
+						{/if}
+						<button
+							class="game-btn-secondary game-btn-small self-start"
+							type="submit"
+							disabled={!purpose.trim() || purpose.trim() === purposes[slot.ship.id]}>Save</button
+						>
+					</form>
+				{/if}
 				<StatBars stats={shipBars(slot.ship)} />
 			</div>
 		</aside>

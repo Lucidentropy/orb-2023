@@ -201,7 +201,7 @@ export const PARCEL: ShipDesign = {
 	name: 'Parcel Comet',
 	maker: 'vey',
 	tier: 3,
-	hidden: true,
+	special: true,
 	description:
 		'A delivery ship from a small and badly run courier firm. It gets there, more or less, with more or less of the parcel.',
 	model: {

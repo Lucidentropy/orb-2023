@@ -17,7 +17,13 @@ export const MAKERS = Object.keys(MAKER_IDS) as ShipMakerId[];
 
 /** The kinds of Codex entries that can be changed, and what can be changed about each. */
 export const EDITABLE = {
-	ship: { name: 'text', description: 'long', tier: 'number', maker: 'maker' },
+	ship: {
+		name: 'text',
+		description: 'long',
+		tier: 'number',
+		maker: 'maker',
+		purpose: 'text'
+	},
 	outfit: { name: 'text', description: 'long', mass: 'number', price: 'number' },
 	maker: { name: 'text', description: 'long' },
 	faction: { name: 'text' },

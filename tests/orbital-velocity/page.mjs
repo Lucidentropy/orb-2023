@@ -89,14 +89,14 @@ describe('Port components', () => {
 		const choices = html.match(
 			/<button[^>]*aria-pressed="(?:true|false)"[^>]*>[\s\S]*?<\/button>/g
 		);
-		assert.equal(choices.length, Object.values(SHIPS).filter((s) => !s.hidden).length);
+		assert.equal(choices.length, Object.values(SHIPS).filter((s) => !s.special).length);
 		const selected = choices.filter((tag) => tag.includes('aria-pressed="true"'));
 		assert.equal(selected.length, 1);
 		assert.ok(selected[0].includes(SHIPS.shuttle.name));
 		for (const ship of Object.values(SHIPS)) {
 			assert.equal(
 				choices.some((tag) => tag.includes('>' + ship.name + '</span>')),
-				!ship.hidden,
+				!ship.special,
 				ship.id
 			);
 		}

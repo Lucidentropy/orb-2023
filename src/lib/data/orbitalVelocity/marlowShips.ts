@@ -86,7 +86,7 @@ export const MILK_RUN: ShipDesign = {
 	name: 'Milk Run',
 	maker: 'marlow',
 	tier: 2,
-	hidden: true,
+	special: true,
 	description:
 		'The smallest Marlow, for the stops the bigger ships skipped. Parcels ride in the round hold and one box rides behind it, between the engines. The cab was bolted on wherever it fit.',
 	model: {
@@ -323,7 +323,7 @@ export const NIGHT_MAIL: ShipDesign = {
 	name: 'Night Mail',
 	maker: 'marlow',
 	tier: 4,
-	hidden: true,
+	special: true,
 	description:
 		'The line’s express, and the last ship Marlow drew: a smooth nose and neck that run into the round hold, with the sorting deck behind a strip of lit windows. It was meant to save the Circuit, and it was at least very fast.',
 	model: {
@@ -563,7 +563,7 @@ export const SLOW_GOODS: ShipDesign = {
 	name: 'Slow Goods',
 	maker: 'marlow',
 	tier: 5,
-	hidden: true,
+	special: true,
 	description:
 		'The freight set from the same drawing board as the Night Mail: a round hold in front, a train of smooth cars behind it and a pusher at the back. Cars were added and dropped along the route, so it rarely left with as many as it came in with.',
 	model: {

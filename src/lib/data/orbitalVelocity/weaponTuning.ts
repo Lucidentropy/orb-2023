@@ -9,7 +9,7 @@ export type WeaponSettings = Record<string, Setting>;
 
 const NUMBERS: Record<string, NumberControl> = {
 	reload: { label: 'Reload (s)', min: 0.05, max: 20, step: 0.01 },
-	life: { label: 'Flies for (s)', min: 0.05, max: 30, step: 0.01 },
+	life: { label: 'Flies for (s)', min: 0.05, max: 60, step: 0.01 },
 	speed: { label: 'Top speed (px/s)', min: 0, max: 6000, step: 10 },
 	acceleration: { label: 'Acceleration', min: 10, max: 5000, step: 10 },
 	reach: { label: 'Beam reach (px)', min: 10, max: 6000, step: 10 },
@@ -43,7 +43,7 @@ const NUMBERS: Record<string, NumberControl> = {
 	flash: { label: 'Muzzle flash', min: 0, max: 4, step: 0.05 },
 	recoil: { label: 'Recoil (s)', min: 0, max: 5, step: 0.01 },
 	impact: { label: 'Push', min: 0, max: 10000, step: 1 },
-	length: { label: 'Shot length (px)', min: 0, max: 120, step: 1 },
+	length: { label: 'Shot length (px)', min: 0, max: 240, step: 1 },
 	width: { label: 'Shot width (px)', min: 0.5, max: 30, step: 0.1 },
 	'smoke.life': { label: 'Smoke lasts (s)', min: 0.05, max: 12, step: 0.05 },
 	'smoke.width': { label: 'Smoke width (px)', min: 0, max: 30, step: 0.1 },

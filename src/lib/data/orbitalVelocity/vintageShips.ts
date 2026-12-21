@@ -111,7 +111,7 @@ function vintage(
 		maker,
 		tier,
 		description,
-		hidden: true,
+		special: true,
 		model: {
 			colors: {
 				hull,

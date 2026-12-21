@@ -4,7 +4,6 @@ import {
 	band,
 	block,
 	bridge,
-	deckWindows,
 	engineType,
 	mast,
 	MIRROR,
@@ -16,6 +15,9 @@ import {
 	vents,
 	type ShipDesign
 } from './shipParts';
+import { clutter } from './kitParts';
+import { house, panes } from './structures';
+import { yard } from './sund';
 
 /** A hoop around the ship's middle line. */
 const hoop = (
@@ -27,6 +29,51 @@ const hoop = (
 ): RingPart => ({ color, at: [0, y, 0], ring, tube, ...more });
 
 export { PATHFINDER } from './pathfinder';
+
+/** Everything on the Bulk hauler's cab: decks of tiny windows, a flat bridge, aerials and docking gear. */
+function haulerCab(): ModelPart[] {
+	const k = yard();
+	const { parts, box, link } = k;
+	const pane = 0.0046;
+	const roof = house(k, 0.915, 0.062, [0.13, 0.17, 0.072], 5, pane, { seed: 101, narrows: 0.09 });
+	box('hull', 0.082, 0.872, 0.106, 0.05, 0.026, 0.013, 0.002);
+	box('plating', 0.082, 0.872, 0.114, 0.054, 0.03, 0.004, 0.001);
+	parts.push(
+		...panes([0.105, 0.8854, 0.1025], [0.06, 0.8854, 0.1025], [0, 0, 0.007], [7, 1], {
+			seed: 103,
+			dark: 0,
+			mirror: true
+		}),
+		// Cabins along the sides, which close in toward the nose.
+		...[0.018, 0.0085, -0.001, -0.0105, -0.02].flatMap((z, i) =>
+			panes([0.1012, 0.715, z + 0.012], [0.0535, 0.978, z * 0.55 - 0.008], [0, 0, 0.0068], [46, 1], {
+				seed: 105 + i,
+				dark: 0.35,
+				mirror: true
+			})
+		),
+		...panes([0.03, 0.9915, -0.03], [-0.03, 0.9915, -0.03], [0, 0, 0.014], [11, 2], {
+			seed: 111,
+			dark: 0.1
+		}),
+		mast([0.022, 0.79, roof], 0.055, MIRROR),
+		mast([0, 0.775, roof], 0.085),
+		mast([0.045, 0.765, roof - 0.014], 0.03, MIRROR)
+	);
+	box('trim', 0, 0.8, roof + 0.012, 0.05, 0.008, 0.012, 0.002);
+	box('plating', 0, 0.8, roof + 0.003, 0.016, 0.02, 0.008);
+	box('faction', 0, 0.845, roof + 0.003, 0.05, 0.012, 0.004);
+	// Shuttle ports, handrails and machinery at the same scale.
+	for (const y of [0.74, 0.775, 0.81]) {
+		box('plating', 0.1 - (y - 0.72) * 0.18, y, -0.036, 0.01, 0.02, 0.02, 0.002);
+		box('windows', 0.106 - (y - 0.72) * 0.18, y, -0.036, 0.003, 0.012, 0.011);
+	}
+	link([0.07, 0.72, 0.082], [0.066, 0.76, 0.078], 0.0016, 'trim');
+	clutter(k, 379, [0.02, 0.07], [0.71, 0.745], 0.074, 0.009, 16);
+	clutter(k, 383, [0.01, 0.045], [0.925, 0.97], 0.028, 0.006, 10);
+	clutter(k, 389, [0.01, 0.07], [0.72, 0.92], -0.056, 0.01, 22, -1);
+	return parts;
+}
 
 export const BULK_HAULER: ShipDesign = {
 	id: 'bulk-hauler',
@@ -117,11 +164,7 @@ export const BULK_HAULER: ShipDesign = {
 					cab,
 					band(cab, [0.04, 0.14], 'accent', 0.01),
 					band(cab, [0.5, 0.56], 'faction', 0.006),
-					...deckWindows(cab, 9, 0.012, 0.012, 0.006),
-					...deckWindows(cab, 9, 0.008, -0.014, 0.006),
-					block('plating', [0, 0.86, 0.072], [0.1, 0.16, 0.03], { front: [0.7, 0.5], drop: 0.02 }),
-
-					mast([0.03, 0.8, 0.08], 0.06, MIRROR),
+					...haulerCab(),
 					stern,
 					band(stern, [0.3, 0.4], 'accent', 0.012),
 					block('plating', [0.29, -0.8, 0], [0.12, 0.2, 0.2], {

@@ -374,7 +374,7 @@ export const KNUCKLEBONE: ShipDesign = {
 	name: 'Knucklebone',
 	maker: 'corran',
 	tier: 3,
-	hidden: true,
+	special: true,
 	faction: 'pirates',
 	escortOf: 'jawbone',
 	description:
@@ -448,7 +448,7 @@ export const WISHBONE: ShipDesign = {
 	name: 'Wishbone',
 	maker: 'corran',
 	tier: 2,
-	hidden: true,
+	special: true,
 	faction: 'pirates',
 	escortOf: 'jawbone',
 	description:
@@ -557,7 +557,7 @@ export const HAMBONE: ShipDesign = {
 	name: 'Hambone',
 	maker: 'corran',
 	tier: 3,
-	hidden: true,
+	special: true,
 	faction: 'pirates',
 	escortOf: 'jawbone',
 	description:

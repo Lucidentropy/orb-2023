@@ -1,7 +1,7 @@
 <script lang="ts">
 	import TuneTabs from './ui/TuneTabs.svelte';
 	import { untrack } from 'svelte';
-	import { CODEX_RECORDS, codexSections, type CodexEntry } from '$lib/data/orbitalVelocity/codex';
+	import { codexSections, type CodexEntry } from '$lib/data/orbitalVelocity/codex';
 	import type { CodexEdit } from '$lib/data/orbitalVelocity/codexEdits';
 	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 	import type { ShipClass, StarSystem, Weapon } from '$lib/types/orbitalVelocity';
@@ -10,6 +10,7 @@
 	import CodexShips from './CodexShips.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import { planetView } from './planetView';
+	import { saveCodexEdit } from './saveTuning';
 	import WeaponTuner from './WeaponTuner.svelte';
 
 	/** Size of the weapon pictures on the cards, in CSS pixels. */
@@ -69,17 +70,8 @@
 			);
 	});
 
-	/** Saves an entry's own fields, and changes the page's copy of the game's data to match. */
 	async function send(entry: CodexEntry, values: CodexEdit) {
-		if (!entry.edit) return;
-		const res = await fetch('/api/orbital-velocity/codex', {
-			method: 'PUT',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ kind: entry.edit, id: entry.id, edit: values }),
-			signal: AbortSignal.timeout(10000)
-		});
-		if (!res.ok) throw new Error(`HTTP ${res.status}`);
-		Object.assign(CODEX_RECORDS[entry.edit][entry.id], await res.json());
+		await saveCodexEdit(entry, values);
 		changed++;
 	}
 

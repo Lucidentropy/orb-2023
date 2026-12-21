@@ -905,7 +905,7 @@ export const BULWARK: ShipDesign = {
 	name: 'Old Bulwark',
 	maker: 'corran',
 	tier: 6,
-	hidden: true,
+	special: true,
 	description:
 		'A carrier from a war most people only read about, kept flying long after its sisters were scrapped. Its crew still runs drills, and they are very good at them.',
 	model: {

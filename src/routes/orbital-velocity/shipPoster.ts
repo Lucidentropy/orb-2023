@@ -283,7 +283,7 @@ export async function drawPoster(poster: Poster): Promise<Blob> {
 		ctx.shadowColor = 'black';
 		const center = x + (reach.right - reach.left) / 2;
 		const under = y + reach.bottom;
-		write(name, center, under + 34, `600 30px ${NAME}`, ship.hidden ? GOLD : PAPER, 'center', 1);
+		write(name, center, under + 34, `600 30px ${NAME}`, ship.special ? GOLD : PAPER, 'center', 1);
 		const role = wrap(placed.purpose);
 		role.forEach((text, n) =>
 			write(text, center, under + 60 + n * 24, `22px ${DISPLAY}`, ROLE, 'center', 0.5)

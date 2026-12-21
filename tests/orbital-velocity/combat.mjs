@@ -70,7 +70,7 @@ describe('Weapon tuning and station defenses', () => {
 			{ 'smoke.color': [0, 1] },
 			{ 'seeker.ships': 'yes' },
 			{ 'damage.hull': undefined },
-			{ homing: 7 }
+			{ homing: 13 }
 		]) {
 			assert.equal(readWeaponSettings(missile, { ...settings, ...bad }), null);
 		}
@@ -250,8 +250,9 @@ describe('Weapons in flight', () => {
 	});
 	test('a bolt hits a ship along its path but cannot hit through a nearer rock', () => {
 		for (const before of [true, false]) {
-			const { rocks, fire, step, damage } = battle('laser', { speed: 1000 });
+			const { shots, rocks, fire, step, damage } = battle('laser', { speed: 1000 });
 			rocks.strike = strike;
+			shots.ships = [{ id: 'other', x: 0, y: -40, size: 40 }];
 			fire();
 			const [hit] = step(0.1, (_, y) => (y <= (before ? -20 : -60) ? 'other' : null));
 			assert.equal(hit.ship, before ? 'other' : null);

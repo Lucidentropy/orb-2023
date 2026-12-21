@@ -158,22 +158,22 @@ function company(id: ShipClassId): [string, string][] {
 	];
 }
 
-/** Everything in the game, read from its data each time, so new things show up on their own. `admin` adds hidden ships and their pilots. */
+/** Everything in the game, read from its data each time, so new things show up on their own. `admin` adds special ships and their pilots. */
 export function codexSections(admin = false): CodexSection[] {
 	const ships = Object.values(SHIPS)
-		.filter(({ hidden }) => admin || !hidden)
+		.filter(({ special }) => admin || !special)
 		.sort((a, b) => a.tier - b.tier || a.specs.price - b.specs.price);
 	const places = SYSTEMS.flatMap((system) => system.objects.map((object) => ({ system, object })));
 	return [
 		{
 			id: 'ships',
 			title: 'Ships',
-			entries: ships.map(({ id, name, description, maker, tier, specs, stats, flags }) => ({
+			entries: ships.map(({ id, name, description, purpose, maker, tier, specs, stats, flags }) => ({
 				id,
 				name,
 				description,
 				edit: 'ship',
-				values: { name, description, tier, maker },
+				values: { name, description, tier, maker, ...(admin && purpose ? { purpose } : {}) },
 				facts: [
 					['Class', sizeClassOf({ stats }).name],
 					['Maker', SHIP_MAKERS[maker].name],
@@ -382,7 +382,7 @@ export function codexSections(admin = false): CodexSection[] {
 		{
 			id: 'pilots',
 			title: 'Pilots',
-			entries: SPECIAL_PILOTS.filter(({ ship }) => admin || !SHIPS[ship].hidden).map(
+			entries: SPECIAL_PILOTS.filter(({ ship }) => admin || !SHIPS[ship].special).map(
 				({ id, name, ship, faction, greeting }) => ({
 					id,
 					name,

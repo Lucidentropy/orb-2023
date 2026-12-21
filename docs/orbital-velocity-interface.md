@@ -192,7 +192,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `game-labelled` | A field with a `game-label` over it |
 | `game-row` | A setting: name on the left, control on the right |
 | `game-check`, `game-check-box`, `game-switch` | What `Toggle` is made of |
-| `game-tag`, `game-tag-warning` | A short fact about an entry: its class, "Hidden" |
+| `game-tag`, `game-tag-warning` | A short fact about an entry: its class, "Special" |
 | `game-well` | The dark box behind any picture or map |
 | `game-facts` | Names and values in two columns |
 | `game-heading`, `game-rule` | Starting a section, and a plain line between two parts |

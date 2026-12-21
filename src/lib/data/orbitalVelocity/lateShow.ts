@@ -167,7 +167,7 @@ export const LATE_SHOW: ShipDesign = {
 	name: 'Late Show',
 	maker: 'hallam',
 	tier: 4,
-	hidden: true,
+	special: true,
 	description:
 		'A retired relay station with four pressure halls and one working projector. The crew has been trying to change the channel for years.',
 	model: {

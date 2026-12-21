@@ -4,16 +4,12 @@ import {
 	barrel,
 	blade,
 	dressed,
-	dice,
 	drum,
 	form,
 	hose,
 	lamps,
 	LIT,
-	near,
-	nearBoth,
 	steps,
-	type Form,
 	tailFin
 } from './hullForms';
 import {
@@ -27,8 +23,9 @@ import {
 	WINGS,
 	type ShipDesign
 } from './shipParts';
+import { linerDecks, sunDeck } from './sunDeck';
 import { flightDeck } from './sund';
-import { beam, blend, solid, type More, type Paint, type Point } from './solidParts';
+import type { Point } from './solidParts';
 
 export const CLIPPER: ShipDesign = {
 	id: 'clipper',
@@ -374,108 +371,6 @@ export const BLOCKADE_RUNNER: ShipDesign = {
 	}
 };
 
-/**
- * The liner's sun deck: teak, pools and gardens under a glass roof as wide as the ship, held up by
- * thin ribs. It rests on the hull between two distances along it.
- */
-function sunDeck(hull: Form, [from, to]: [number, number]): ModelPart[] {
-	const bays = Math.max(5, Math.round((to - from) / 0.105));
-	/** The roof's corners from the sill to the ridge at one place, `tall` of its full height. */
-	const arch = (y: number, tall: number): Point[] => {
-		const [x, , z] = hull.on(y, 40, 0.004);
-		return [
-			[x, y, z],
-			[x * (0.62 + 0.24 * tall), y, z + 0.075 * tall],
-			[x * (0.3 + 0.16 * tall), y, z + 0.112 * tall + 0.03 * (1 - tall)],
-			[0, y, z + 0.124 * tall + 0.036 * (1 - tall)]
-		];
-	};
-	const rows = [
-		arch(from - 0.05, 0.08),
-		...steps(bays).map((at) => arch(blend(from, to, at), 1)),
-		arch(to + 0.055, 0.08)
-	];
-	const random = dice(131);
-	const spot = (y: number, angle: number, lift: number) => hull.on(y, angle, lift);
-	/** Something small standing on the deck, narrowing toward its top. */
-	const stand = (
-		color: Paint,
-		y: number,
-		angle: number,
-		[wide, high]: [number, number],
-		foot = 0,
-		more: More = {}
-	): ModelPart => {
-		const [x, , z] = spot(y, angle, 0.005);
-		const ring = (r: number, up: number) =>
-			steps(6)
-				.slice(1)
-				.map((at): Point => {
-					const turn = at * Math.PI * 2;
-					return [x + Math.cos(turn) * r, y + Math.sin(turn) * r, z + up];
-				});
-		return solid(color, ring(wide, foot), ring(wide * 0.35, foot + high), more);
-	};
-	const pools = [0.2, 0.5, 0.8].map((at) => blend(from, to, at));
-	const long = (to - from) * 0.075;
-	const count = Math.round((to - from) / 0.034);
-	return [
-		hull.patch('crates', [from - 0.03, to + 0.03], [43, 137], 0.004),
-		// A path down each side, and gardens along the glass.
-		...[52, 122].flatMap((angle) => [
-			hull.patch('otherCrates', [from, to], [angle - 7 + (angle > 90 ? 13 : 0), angle], 0.0055)
-		]),
-		...pools.flatMap((y, i) => [
-			hull.plate('hull', [y - long, y + long], [74, 106], 0.008),
-			hull.patch('glass', [y - long * 0.86, y + long * 0.86], [77, 103], 0.0095, LIT),
-			// A bar at the end of each pool, under a round awning.
-			stand(i % 2 ? 'faction' : 'accent', y + long * 1.45, 90, [0.02, 0.008], 0.014),
-			stand('hull', y + long * 1.45, 90, [0.008, 0.016])
-		]),
-		...steps(count).flatMap((at): ModelPart[] => {
-			const y = blend(from + 0.01, to - 0.01, at);
-			const size = 0.008 + random() * 0.005;
-			return [50, 130].flatMap((angle) => [
-				stand('otherCrates', y + random() * 0.012, angle, [size, size * 2.4]),
-				...(random() < 0.4 ? [stand('windows', y + 0.017, angle + 7, [0.0025, 0.01], 0, LIT)] : [])
-			]);
-		}),
-		// Sunbeds beside the pools.
-		...pools.flatMap((y) =>
-			steps(5).map((at) =>
-				hull.plate(
-					at * 5 === 2 ? 'faction' : 'hull',
-					[y + (at - 0.5) * long * 1.7 - 0.003, y + (at - 0.5) * long * 1.7 + 0.003],
-					[62, 69],
-					0.009,
-					nearBoth
-				)
-			)
-		),
-		hull.plate('hull', [from - 0.05, to + 0.055], [36, 41], 0.011, MIRROR),
-		...rows.flatMap((row, i): ModelPart[] => {
-			const next = rows[i + 1];
-			return [0, 1, 2].flatMap((k): ModelPart[] => [
-				beam('hull', row[k], row[k + 1], 0.005, undefined, MIRROR),
-				...(next
-					? [
-							{
-								color: 'glass' as const,
-								skin: [
-									[row[k], row[k + 1]],
-									[next[k], next[k + 1]]
-								],
-								clear: true,
-								mirror: true
-							},
-							...(k < 2 ? [beam('hull', row[k + 1], next[k + 1], 0.0035, undefined, MIRROR)] : [])
-						]
-					: [])
-			]);
-		})
-	];
-}
-
 export const LINER: ShipDesign = {
 	id: 'liner',
 	name: 'Liner',
@@ -572,25 +467,9 @@ export const LINER: ShipDesign = {
 					hull.hoop('accent', [0.655, 0.675], 0.004),
 					hull.hoop('trim', [-0.68, -0.65], 0.006),
 					...[-0.52, -0.28, -0.04, 0.2, 0.7].map((y) => hull.seam(y, [-28, 208])),
-					// Three decks of cabins, with a promenade between them.
-					...hull.windows(34, [-0.6, 0.44], [30, 35], MIRROR),
-					...hull.windows(34, [-0.6, 0.44], [15, 20], MIRROR),
-					...hull.windows(26, [-0.6, 0.2], [-13, -8], MIRROR),
 					hull.patch('faction', [-0.62, 0.78], [3, 8], 0.004, MIRROR),
 					hull.plate('hull', [-0.62, 0.46], [23, 26], 0.012, MIRROR),
-					// Boat bays under the lowest deck.
-					...steps(6).map((at) =>
-						hull.plate('plating', [-0.5 + at * 0.6, -0.43 + at * 0.6], [-34, -21], 0.009, {
-							...MIRROR,
-							...near
-						})
-					),
-					// The bridge: a band of glass that wraps around the bow.
-					hull.plate('plating', [0.69, 0.76], [20, 160], 0.008),
-					...steps(6).map((at) =>
-						hull.patch('glass', [0.7, 0.75], [26 + at * 113, 41 + at * 113], 0.0105, GLASS)
-					),
-					...hull.windows(14, [0.52, 0.68], [32, 36], MIRROR),
+					...linerDecks(hull),
 					...sunDeck(hull, [from, to]),
 					// The machinery deck behind it.
 					...form([

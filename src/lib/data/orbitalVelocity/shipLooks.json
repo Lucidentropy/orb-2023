@@ -55,7 +55,11 @@
 		"wear": 0.12,
 		"panelLines": 0.65
 	},
-	"camper": {},
+	"camper": {
+		"panelLines": 0,
+		"finish": 2,
+		"wear": 0.15
+	},
 	"jawbone": {},
 	"knucklebone": {},
 	"wishbone": {},
@@ -101,7 +105,7 @@
 		"panelLines": 0.58
 	},
 	"moth": {
-		"wear": 0.12,
+		"wear": 0.45,
 		"panelLines": 0.58
 	},
 	"nacre": {
@@ -198,7 +202,7 @@
 	},
 	"dinghy": {
 		"wear": 0.12,
-		"panelLines": 0.55
+		"panelLines": 0
 	},
 	"jitney": {
 		"wear": 0.12,

@@ -1,6 +1,7 @@
 import { capitalDrive } from './capitalParts';
 import { cargoHold, holdPaint } from './cargoHold';
 import { hallamPaint, lightPods, powerBay, wheelhouse, manifold } from './hallam';
+import { freighterBelly, tankerBow } from './hallamRefit';
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import {
 	band,
@@ -134,11 +135,6 @@ export const TANKER: ShipDesign = {
 					)
 				];
 			}).flat();
-			const cab = block('hull', [0, 0.82, 0.02], [0.3, 0.32, 0.24], {
-				front: [0.5, 0.5],
-				drop: 0.04,
-				bevel: 0.06
-			});
 			const stern = block('hull', [0, -0.8, 0], [0.56, 0.26, 0.42], {
 				front: [0.9, 0.9],
 				bevel: 0.12
@@ -148,8 +144,8 @@ export const TANKER: ShipDesign = {
 				[0, -0.91, 0.1, 0.045]
 			]);
 			const slowing = retroDrive([
-				[0.055, 0.99, -0.02, 0.016],
-				[0.15, 0.74, -0.02, 0.016, true]
+				[0.09, 0.965, -0.045, 0.014],
+				[0.158, 0.76, -0.06, 0.012, true]
 			]);
 			return {
 				parts: [
@@ -157,13 +153,8 @@ export const TANKER: ShipDesign = {
 					...tanks,
 					block('plating', [0, 0.54, 0], [0.5, 0.06, 0.44], { ...ROUND, front: [0.7, 0.7] }),
 					block('trim', [0, 0.62, 0], [0.18, 0.12, 0.18], ROUND),
-					cab,
-					band(cab, [0.04, 0.18], 'accent', 0.014),
-					band(cab, [0.86, 1.01], 'plating', 0.01),
-					...deckWindows(cab, 7, 0.024, 0.026),
-					block('plating', [0, 0.82, 0.125], [0.17, 0.2, 0.05], { front: [0.7, 0.4], drop: 0.04 }),
+					...tankerBow(),
 					...manifold(rows),
-					...wheelhouse(0.215, 0.818, 0.148),
 					stern,
 					band(stern, [0.36, 0.5], 'accent', 0.016),
 					...bridge([0, -0.76, 0.2], [0.24, 0.16, 0.17]),
@@ -175,7 +166,7 @@ export const TANKER: ShipDesign = {
 				retros: slowing.retros,
 				hardpoints: {
 					guns: pair(0.12, 0.84, -0.08),
-					turrets: [[0, 0.66, 0.14], ...pair(0.24, -0.8, 0.212)]
+					turrets: [[0, 0.655, 0.12], ...pair(0.24, -0.8, 0.212)]
 				}
 			};
 		}
@@ -229,6 +220,7 @@ export const HEAVY_FREIGHTER: ShipDesign = {
 					...cargoHold(rows, layers),
 					...wheelhouse(0.343, 0.842, 0.112),
 					...powerBay(0.256, 0.19, 0.148),
+					...freighterBelly(),
 					stern,
 					band(stern, [0.28, 0.36], 'accent', 0.012),
 					band(stern, [0.7, 0.74], 'trim', 0.008),
@@ -241,6 +233,7 @@ export const HEAVY_FREIGHTER: ShipDesign = {
 				],
 				engines: main.engines,
 				retros: slowing.retros,
+				bellyShade: true,
 				hardpoints: {
 					guns: pair(0.1, 0.9, 0.075),
 					turrets: [[0, 0.8, 0.12], ...pair(0.3, -0.78, 0.19)]

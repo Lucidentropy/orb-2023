@@ -3,6 +3,8 @@ import * as facets from './facetShips';
 import * as vintage from './vintageShips';
 import * as sund from './sund';
 import { BULWARK } from './bulwark';
+import { CALIPER } from './caliper';
+import { CAMPER } from './camper';
 import * as catalog from './catalogShips';
 import { applyCodexEdits } from './codexEdits';
 import type {
@@ -19,8 +21,10 @@ import { FAIRWIND } from './fairwind';
 import { JAWBONE } from './jawbone';
 import { HAMBONE, KNUCKLEBONE, WISHBONE } from './jawboneEscorts';
 import { KINGFISHER } from './kingfisher';
+import { LANCET } from './lancet';
 import { LONGHAUL } from './longhaul';
 import { MILK_RUN, NIGHT_MAIL, SLOW_GOODS } from './marlowShips';
+import { MOTH } from './moth';
 import { PARCEL } from './parcel';
 import { PIGEON } from './pigeon';
 import { BULK_HAULER, PATHFINDER } from './ringShips';
@@ -40,8 +44,9 @@ import {
 	MINER,
 	TANKER
 } from './traderShips';
+import { WAYBILL } from './waybill';
 import { BATTLECRUISER, CORVETTE, CRUISER, DESTROYER, DREADNOUGHT, SPEARHEAD } from './warships';
-import { BRICK, CAMPER, DEFENSE_PLATFORM, THRESHOLD, WREN } from './hiddenShips';
+import { BRICK, DEFENSE_PLATFORM, THRESHOLD, WREN } from './specialShips';
 
 /** A ship's entry in `shipLooks.json`, which leaves out whatever is the same as it starts with. */
 export type SavedShipLook = Partial<Omit<ShipLook, 'colors' | 'details'>> & {
@@ -116,12 +121,12 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	'light-freighter': shipClass(LIGHT_FREIGHTER),
 	kestrel: shipClass(KESTREL),
 	lighter: shipClass(sund.tender),
-	moth: shipClass(sund.moth),
+	moth: shipClass(MOTH),
 	puffin: shipClass(sund.pilot),
 	clipper: shipClass(CLIPPER),
 	'blockade-runner': shipClass(BLOCKADE_RUNNER),
 	corvette: shipClass(CORVETTE),
-	lancet: shipClass(sund.razor),
+	lancet: shipClass(LANCET),
 	nacre: shipClass(sund.pearl),
 	petrel: shipClass(sund.albatross),
 	liner: shipClass(LINER),
@@ -134,9 +139,9 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	battlecruiser: shipClass(BATTLECRUISER),
 	cruiser: shipClass(CRUISER),
 	sounding: shipClass(sund.sound),
-	waybill: shipClass(sund.train),
+	waybill: shipClass(WAYBILL),
 	mantle: shipClass(sund.mantle),
-	caliper: shipClass(sund.fork),
+	caliper: shipClass(CALIPER),
 	dreadnought: shipClass(DREADNOUGHT),
 	breakwater: shipClass(sund.carrier),
 	spearhead: shipClass(SPEARHEAD),

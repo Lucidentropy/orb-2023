@@ -549,7 +549,7 @@ export const EVENSONG: ShipDesign = {
 	name: 'Evensong',
 	maker: 'corran',
 	tier: 6,
-	hidden: true,
+	special: true,
 	description:
 		'A battleship that was a cathedral first. The guns are newer than the bell in the bow, which is still rung before every jump, mostly out of politeness.',
 	model: {

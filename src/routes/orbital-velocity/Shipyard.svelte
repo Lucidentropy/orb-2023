@@ -20,7 +20,7 @@
 
 	let { current, preview, onswap }: Props = $props();
 
-	const ships = Object.values(SHIPS).filter(({ hidden }) => !hidden);
+	const ships = Object.values(SHIPS).filter(({ special }) => !special);
 
 	let picked = $derived<ShipClassId>(current);
 	let ship = $derived(SHIPS[picked]);

@@ -23,6 +23,7 @@ import {
 	type ShipDesign
 } from './shipParts';
 import { beam, blend } from './solidParts';
+import { armored, husk, type Section } from './structures';
 
 type Span = [number, number];
 
@@ -85,7 +86,7 @@ export function tower(
 }
 
 /** Raised armor in a row along a hull, with gaps between the slabs. */
-const armored = (hull: Form, count: number, [back, front]: Span, angles: Span, lift: number) =>
+const slabbed = (hull: Form, count: number, [back, front]: Span, angles: Span, lift: number) =>
 	Array.from({ length: count }, (_, i) =>
 		hull.plate(
 			'hull',
@@ -94,6 +95,36 @@ const armored = (hull: Form, count: number, [back, front]: Span, angles: Span, l
 			lift
 		)
 	);
+
+/** Side armor for a gun housing at `z`: three stepped plates with bolts, a hatch and a stripe. */
+function cheek(z: number): ModelPart[] {
+	return [0.43, 0.29, 0.15].flatMap((y, i): ModelPart[] => {
+		const tall = 0.068 - i * 0.004;
+		return [
+			...husk('hull', [
+				[y + 0.066, 0.31, 0.334, z - tall * 0.7, z + tall * 0.7],
+				[y + 0.04, 0.31, 0.35, z - tall, z + tall],
+				[y - 0.054, 0.31, 0.354, z - tall, z + tall],
+				[y - 0.066, 0.31, 0.344, z - tall * 0.86, z + tall * 0.86]
+			]),
+			block(i === 1 ? 'accent' : 'plating', [0.354, y - 0.006, z], [0.008, 0.07, tall * 0.9], {
+				...MIRROR,
+				bevel: 0.002
+			}),
+			block('nozzles', [0.358, y - 0.006, z], [0.006, 0.044, tall * 0.42], { ...MIRROR, ...near }),
+			...[-1, 1].flatMap((dy) =>
+				[-1, 1].map((dz) =>
+					block(
+						'trim',
+						[0.353, y - 0.006 + dy * 0.044, z + dz * tall * 0.74],
+						[0.008, 0.008, 0.008],
+						{ ...MIRROR, ...near }
+					)
+				)
+			)
+		];
+	});
+}
 
 export const CORVETTE: ShipDesign = {
 	id: 'corvette',
@@ -194,7 +225,7 @@ export const CORVETTE: ShipDesign = {
 						})
 					),
 					...belt.body('plating'),
-					...armored(belt, 5, [-0.56, 0.18], [-54, 54], 0.013),
+					...slabbed(belt, 5, [-0.56, 0.18], [-54, 54], 0.013),
 					belt.patch('faction', [-0.09, 0.03], [-54, 54], 0.0155),
 					...belt.works(157, 14, [-0.56, 0.16], [66, 98], 0.03),
 					belt.hoop('trim', [-0.655, -0.63], 0.007),
@@ -284,7 +315,7 @@ export const DESTROYER: ShipDesign = {
 			]);
 			const slowing = retroDrive([
 				[0.07, 0.6, 0.02, 0.016],
-				[0.335, 0.2, -0.01, 0.016, true]
+				[0.335, 0.22, -0.01, 0.014, true]
 			]);
 			return {
 				parts: [
@@ -297,33 +328,86 @@ export const DESTROYER: ShipDesign = {
 					...fore.windows(10, [0.12, 0.44], [34, 40], MIRROR),
 					...fore.works(173, 22, [0.1, 0.5], [54, 78], 0.026, MIRROR),
 					// Gun housings, one above the other on each side.
-					...[0.1, -0.12].flatMap((z, i): ModelPart[] => {
-						const housing = form(
-							[
-								[0.54, 0.056, z + 0.058, z, z - 0.058, 0.75],
-								[0.49, 0.082, z + 0.086, z, z - 0.086, 0.58],
-								[0.3, 0.092, z + 0.097, z, z - 0.097, 0.52],
-								[0.1, 0.092, z + 0.097, z, z - 0.097, 0.52],
-								[0.03, 0.07, z + 0.07, z, z - 0.07, 0.65]
-							],
-							0.24
-						);
+					...[0.1, -0.12].flatMap((z): ModelPart[] => {
+						const housing: Section[] = [
+							[0.55, 0.196, 0.284, z - 0.046, z + 0.046],
+							[0.49, 0.162, 0.32, z - 0.082, z + 0.082],
+							[0.3, 0.152, 0.332, z - 0.092, z + 0.092],
+							[0.09, 0.152, 0.332, z - 0.092, z + 0.092],
+							[0.03, 0.18, 0.304, z - 0.066, z + 0.066]
+						];
+						const way = z > 0 ? 1 : -1;
 						return [
-							...housing.body('plating'),
-							...armored(housing, 3, [0.11, 0.48], [-46, 46], 0.009),
-							housing.hoop('nozzles', [0.25, 0.275], 0.011),
-							housing.hoop('trim', [0.07, 0.095], 0.008),
-							...housing.plates(175 + i, [0.1, 0.48], [54, 126], [4, 1]),
-							...housing.works(179 + i, 9, [0.1, 0.46], [62, 120], 0.028),
-							...drum(
-								[0.24, z],
-								[
-									[0.6, 0.044],
-									[0.57, 0.056],
-									[0.5, 0.06]
-								]
-							).body('trim'),
+							...husk('nozzles', housing, { cut: 0.36 }),
+							...armored(['plating', 'plating', 'hull'], housing, 7, 0.006, {
+								cut: 0.36,
+								gap: 0.12
+							}),
+							...cheek(z),
+							// A hood over the mantlet, and the housing's roof.
+							block('hull', [0.24, 0.52, z + way * 0.062], [0.1, 0.1, 0.018], {
+								...MIRROR,
+								bevel: 0.005
+							}),
+							block('nozzles', [0.24, 0.32, z + way * 0.101], [0.09, 0.13, 0.008], MIRROR),
+							...steps(5).map((share) =>
+								block(
+									'trim',
+									[0.24, blend(0.27, 0.37, share), z + way * 0.106],
+									[0.082, 0.009, 0.008],
+									{ ...MIRROR, ...near }
+								)
+							),
+							...[0.205, 0.275].map((x) =>
+								block('plating', [x, 0.44, z + way * 0.098], [0.034, 0.044, 0.016], {
+									...MIRROR,
+									bevel: 0.004
+								})
+							),
+							...[0.205, 0.275].map((x) =>
+								block('trim', [x, 0.44, z + way * 0.108], [0.016, 0.02, 0.006], {
+									...MIRROR,
+									...near
+								})
+							),
+							// The mantlet: collars that step down onto the barrel.
+							...husk('trim', [
+								[0.572, 0.202, 0.278, z - 0.038, z + 0.038],
+								[0.54, 0.194, 0.286, z - 0.046, z + 0.046]
+							]),
+							...husk('nozzles', [
+								[0.596, 0.21, 0.27, z - 0.03, z + 0.03],
+								[0.57, 0.21, 0.27, z - 0.03, z + 0.03]
+							]),
+							...[-1, 1].flatMap((dx) =>
+								[-1, 1].map((dz) =>
+									block('hull', [0.24 + dx * 0.034, 0.574, z + dz * 0.034], [0.012, 0.012, 0.012], {
+										...MIRROR,
+										...near
+									})
+								)
+							),
 							...barrel([0.24, 0.5, z], 0.48 * barrels, 0.088),
+							// Cooling fins along the sleeve, and a boxed muzzle brake.
+							...steps(6).map((share) =>
+								block('plating', [0.24, blend(0.61, 0.69, share), z], [0.085, 0.006, 0.085], {
+									...MIRROR,
+									...near,
+									round: true
+								})
+							),
+							block('plating', [0.24, 0.47 + 0.48 * barrels, z], [0.074, 0.05, 0.05], {
+								...MIRROR,
+								bevel: 0.01
+							}),
+							...[-0.011, 0.011].map((dy) =>
+								block(
+									'nozzles',
+									[0.24, 0.47 + 0.48 * barrels + dy, z],
+									[0.078, 0.009, 0.03],
+									MIRROR
+								)
+							),
 							// Recoil cylinders beside each barrel.
 							...[-0.038, 0.038].flatMap((dx) =>
 								drum(

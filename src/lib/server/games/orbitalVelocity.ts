@@ -237,7 +237,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				swaps &&
 				isShipClass(shipClass) &&
 				shipClass !== saved.shipClass &&
-				(dev || !SHIPS[shipClass].hidden)
+				(dev || !SHIPS[shipClass].special)
 					? newShip(shipClass)
 					: saved;
 			const fit =

@@ -57,19 +57,19 @@ test('Catalog ships are on sale, with drives, weapon seats and three detail leve
 	checkMeshes([
 		'dinghy', 'jitney', 'handcart', 'doorstop', 'azimuth', 'zenith', 'picket', 'sledge', 'bailiff',
 		'transit', 'sextant', 'chandler', 'warden', 'drover', 'mortar', 'caravan', 'crucible'
-	], ({ hidden, id }) => assert.notEqual(hidden, true, id));
+	], ({ special, id }) => assert.notEqual(special, true, id));
 });
 
-test('Faceted homages have complete hidden flight models at all three distances', () => {
+test('Faceted homages have complete special flight models at all three distances', () => {
 	checkMeshes([
 		'double-lift', 'crossjack', 'turnstone', 'brass-tacks',
 		'snowline', 'lockbox', 'offcut', 'quill'
-	], ({ hidden, id }) => assert.equal(hidden, true, id));
+	], ({ special, id }) => assert.equal(special, true, id));
 });
 
-test('Late Show stays hidden with four faceted halls and one receiver', () => {
-	checkMeshes(['late-show'], ({hidden,model,look}) => {
-		assert.equal(hidden,true);
+test('Late Show stays special with four faceted halls and one receiver', () => {
+	checkMeshes(['late-show'], ({special,model,look}) => {
+		assert.equal(special,true);
 		const {parts}=model.build(look.details);
 		const shells=parts.filter(p=>'high' in p && p.mirror && !p.closeUp && p.color==='plating' && [5,6].includes(p.high.length));
 		assert.equal(shells.filter(p=>p.high.length===5).length,24);
@@ -78,19 +78,19 @@ test('Late Show stays hidden with four faceted halls and one receiver', () => {
 	});
 });
 
-test('Vintage homages stay hidden and simplify at each viewing distance', () => {
+test('Vintage homages stay special and simplify at each viewing distance', () => {
 	checkMeshes([
 		'hall-pass', 'long-weekend', 'far-shore', 'paperweight', 'long-way-home',
 		'allotment', 'lost-property', 'high-water', 'hazard-pay'
-	], ({ hidden, id }) => assert.equal(hidden, true, id));
+	], ({ special, id }) => assert.equal(special, true, id));
 });
 
-test('Jawbone escorts are hidden, a third of its length or less, and fly in its fleet', () => {
+test('Jawbone escorts are special, a third of its length or less, and fly in its fleet', () => {
 	const { escortsOf } = shipData;
 	const ids = ['knucklebone', 'wishbone', 'hambone'];
 	assert.deepEqual(escortsOf('jawbone').map(({ id }) => id), ids);
-	checkMeshes(ids, ({ hidden, faction, stats, id }) => {
-		assert.equal(hidden, true, id);
+	checkMeshes(ids, ({ special, faction, stats, id }) => {
+		assert.equal(special, true, id);
 		assert.equal(faction, 'pirates', id);
 		assert.ok(stats.length <= SHIPS.jawbone.stats.length / 3, id);
 		assert.ok(stats.length >= SHIPS.jawbone.stats.length / 4.2, id);
@@ -99,8 +99,8 @@ test('Jawbone escorts are hidden, a third of its length or less, and fly in its 
 	assert.deepEqual(fleet.escorts.map(({ ship }) => ship), ids);
 	const count = (at) => fleet.escorts.reduce((sum, { count }) => sum + count[at], 0);
 	assert.deepEqual([count(0), count(1)], [2, 4]);
-	for (const { escortOf, hidden, id } of Object.values(SHIPS))
-		if (escortOf) assert.ok(hidden && SHIPS[escortOf], id);
+	for (const { escortOf, special, id } of Object.values(SHIPS))
+		if (escortOf) assert.ok(special && SHIPS[escortOf], id);
 });
 
 describe('Saved pilots and options', () => {

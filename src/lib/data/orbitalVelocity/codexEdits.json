@@ -4,13 +4,169 @@
 			"name": "Spearhead",
 			"description": "A flying arrowhead with a hangar down its back. It carries more fighters than some systems have pilots. Dorito.",
 			"tier": 7,
-			"maker": "corran"
+			"maker": "corran",
+			"purpose": "Super-dreadnought"
 		},
 		"bulk-hauler": {
 			"name": "Hercules",
 			"description": "A row of pressurized rings, each big enough to get lost in. The crew lives in the small end.",
 			"tier": 5,
-			"maker": "tessaly"
+			"maker": "tessaly",
+			"purpose": "Heaviest bulk hauler"
+		},
+		"shuttle": {
+			"purpose": "Starter ship"
+		},
+		"scout": {
+			"purpose": "Fast explorer"
+		},
+		"courier": {
+			"purpose": "Fast small deliveries"
+		},
+		"fighter": {
+			"purpose": "Basic dogfighter"
+		},
+		"heavy-fighter": {
+			"purpose": "Heavy dogfighter"
+		},
+		"gunboat": {
+			"purpose": "Light attack ship"
+		},
+		"miner": {
+			"purpose": "Asteroid miner"
+		},
+		"light-freighter": {
+			"purpose": "Light hauler"
+		},
+		"kestrel": {
+			"purpose": "High-end fighter"
+		},
+		"lighter": {
+			"purpose": "Port-to-ship cargo transfer"
+		},
+		"moth": {
+			"purpose": "Bulk gas and fuel hauler"
+		},
+		"puffin": {
+			"purpose": "Pilot and utility boat"
+		},
+		"clipper": {
+			"purpose": "Fast armed trader"
+		},
+		"blockade-runner": {
+			"purpose": "Smuggler"
+		},
+		"corvette": {
+			"purpose": "Small escort warship"
+		},
+		"lancet": {
+			"purpose": "Long-range sniper"
+		},
+		"nacre": {
+			"purpose": "Sensor patrol ship"
+		},
+		"petrel": {
+			"purpose": "Military field transport"
+		},
+		"liner": {
+			"purpose": "Luxury cruise ship"
+		},
+		"tanker": {
+			"purpose": "Fuel tanker"
+		},
+		"heavy-freighter": {
+			"purpose": "Heavy hauler"
+		},
+		"pathfinder": {
+			"purpose": "Long-range explorer"
+		},
+		"destroyer": {
+			"purpose": "Heavy gun platform"
+		},
+		"longhaul": {
+			"purpose": "Armed long-range hauler"
+		},
+		"battlecruiser": {
+			"purpose": "Fast capital warship"
+		},
+		"cruiser": {
+			"purpose": "Line warship"
+		},
+		"sounding": {
+			"purpose": "Survey and science cruiser"
+		},
+		"waybill": {
+			"purpose": "Container train tractor"
+		},
+		"mantle": {
+			"purpose": "Ramming warship"
+		},
+		"caliper": {
+			"purpose": "Assault warship"
+		},
+		"dreadnought": {
+			"purpose": "Fleet flagship"
+		},
+		"breakwater": {
+			"purpose": "Fleet carrier"
+		},
+		"dinghy": {
+			"purpose": "Escape pod"
+		},
+		"jitney": {
+			"purpose": "Passenger shuttle"
+		},
+		"handcart": {
+			"purpose": "Small cargo hauler"
+		},
+		"doorstop": {
+			"purpose": "Station defender"
+		},
+		"azimuth": {
+			"purpose": "First armed ship"
+		},
+		"zenith": {
+			"purpose": "Interceptor"
+		},
+		"picket": {
+			"purpose": "Carrier-based fighter"
+		},
+		"sledge": {
+			"purpose": "Torpedo bomber"
+		},
+		"bailiff": {
+			"purpose": "Customs and patrol cutter"
+		},
+		"transit": {
+			"purpose": "All-rounder"
+		},
+		"sextant": {
+			"purpose": "Bounty hunter gunship"
+		},
+		"chandler": {
+			"purpose": "Armed heavy hauler"
+		},
+		"warden": {
+			"purpose": "Convoy escort frigate"
+		},
+		"drover": {
+			"purpose": "Fast bulk hauler"
+		},
+		"mortar": {
+			"purpose": "Siege gunship"
+		},
+		"caravan": {
+			"purpose": "Freighter with its own fighters"
+		},
+		"crucible": {
+			"purpose": "Armored cruiser"
+		},
+		"wren": {
+			"name": "Wren",
+			"description": "An old mid-bulk transport that has been patched more times than it has been paid. Nine crew, one working stove and a very loyal pilot. \n\nnote : do not update this ship ever.",
+			"tier": 3,
+			"maker": "hallam",
+			"purpose": "Serenity from Firefly"
 		},
 		"hall-pass": {
 			"purpose": "Seeker from Space Academy"
@@ -86,9 +242,6 @@
 		},
 		"threshold": {
 			"purpose": "Event Horizon from Event Horizon"
-		},
-		"wren": {
-			"purpose": "Serenity from Firefly"
 		},
 		"camper": {
 			"purpose": "Eagle 5 from Spaceballs"

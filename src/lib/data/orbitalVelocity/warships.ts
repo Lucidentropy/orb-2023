@@ -1,4 +1,5 @@
 import { capitalDrive, battleDeck, capacitor, cruiserDeck, dreadnoughtDeck } from './capitalParts';
+import { dreadnoughtBelly } from './dreadnoughtBelly';
 import { cruiserBelly } from './cruiserBelly';
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import {
@@ -589,6 +590,7 @@ export const DREADNOUGHT: ShipDesign = {
 
 					...windows(8, 0.342, [-0.86, -0.68], 0.03, 0.007),
 					...dreadnoughtDeck(tip),
+					...dreadnoughtBelly(tip, side),
 					...main.nozzles,
 					...slowing.nozzles,
 					...sideLights(side + 0.006, 0.12, -0.01, 0.22),
@@ -597,6 +599,7 @@ export const DREADNOUGHT: ShipDesign = {
 				],
 				engines: main.engines,
 				retros: slowing.retros,
+				bellyShade: true,
 				hardpoints: {
 					guns: [
 						...pair(0.1, tip - 0.06, 0.038),

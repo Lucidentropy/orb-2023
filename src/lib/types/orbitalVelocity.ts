@@ -979,12 +979,12 @@ export interface ShipClass {
 	 * Kept out of shipyards, traffic and the Codex, for missions, particular pilots and very rare
 	 * sightings to bring in by name. Admins still see it in the Codex and Tune ship.
 	 */
-	hidden?: boolean;
+	special?: boolean;
 	/** For ships that only one faction flies. */
 	faction?: FactionId;
 	/**
 	 * The ship it escorts. An escort only ever flies beside that ship, in its fleet, and is never
-	 * sold or flown alone, so it's `hidden` too. The Ships screen shows it under the ship it escorts.
+	 * sold or flown alone, so it’s `special` too. The Ships screen shows it under the ship it escorts.
 	 */
 	escortOf?: ShipClassId;
 }

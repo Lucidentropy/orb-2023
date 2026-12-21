@@ -579,7 +579,7 @@ export const FAIRWIND: ShipDesign = {
 	name: 'Fairwind',
 	maker: 'vey',
 	tier: 3,
-	hidden: true,
+	special: true,
 	description:
 		'A wooden galleon with sails that catch starlight. The two fins underneath keep it from tipping over, which the crew says would be embarrassing.',
 	model: {

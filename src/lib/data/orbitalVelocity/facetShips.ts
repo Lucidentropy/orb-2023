@@ -195,7 +195,7 @@ function homage(
 		maker,
 		tier,
 		description,
-		hidden: true,
+		special: true,
 		model: {
 			colors: {
 				hull,
