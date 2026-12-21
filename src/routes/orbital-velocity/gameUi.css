@@ -16,9 +16,9 @@
 	--orb-bg-base: #000;
 	--orb-bg-deep: #02070e;
 	--orb-bg-mid: #06182a;
-	--orb-border: rgb(102 204 255 / 0.4);
-	--orb-border-strong: rgb(102 204 255 / 0.8);
-	--orb-border-faint: rgb(102 204 255 / 0.15);
+	--orb-border: color-mix(in srgb, var(--orb-highlight) 40%, transparent);
+	--orb-border-strong: color-mix(in srgb, var(--orb-highlight) 80%, transparent);
+	--orb-border-faint: color-mix(in srgb, var(--orb-highlight) 15%, transparent);
 	--orb-radius: 0;
 	--orb-radius-sm: 0;
 	--orb-muted: color-mix(in srgb, var(--orb-highlight) 70%, #8f9bab);
@@ -27,8 +27,8 @@
 	--font-display: 'Ropa Sans', sans-serif;
 
 	/* Surfaces, from the window itself down to what sits in it. */
-	--game-panel: rgb(2 8 15 / 0.95);
-	--game-bar: rgb(102 204 255 / 0.05);
+	--game-panel: color-mix(in srgb, var(--orb-bg-deep) 95%, transparent);
+	--game-bar: color-mix(in srgb, var(--orb-highlight) 5%, transparent);
 	--game-well: rgb(0 0 0 / 0.55);
 	--game-scrim: rgb(0 0 0 / 0.4);
 	--game-lit: color-mix(in srgb, var(--orb-highlight) 14%, transparent);
@@ -36,6 +36,19 @@
 	--game-glow: 0 0 0.75rem var(--orb-highlight);
 	/* A plotted course, on the map and anywhere else it shows. */
 	--game-course: #34d399;
+
+	/* The flight instruments, which are drawn on the game's canvas and read these when the game starts. */
+	--game-ink: #fff;
+	--game-hud-panel: color-mix(in srgb, var(--orb-bg-deep) 72%, transparent);
+	--game-hud-line: color-mix(in srgb, var(--orb-highlight) 18%, transparent);
+	--game-hud-outline: rgb(0 0 0 / 0.75);
+	--game-shield: #4da3ff;
+	--game-hull: #ffb04d;
+	--game-fuel: #7ee08a;
+	--game-afterburner: #ff6a3d;
+	--game-radar-ship: #a9bccf;
+	--game-radar-object: #6d8fb8;
+	--game-radar-player: #5dffb0;
 
 	/* Spacing: 4px steps. */
 	--game-gap-xs: 0.25rem;
@@ -565,6 +578,45 @@
 	}
 
 	/* Names and their values, in two columns. */
+	/* A numbered marker on a picture, such as a hardpoint on a ship. */
+	.game-ui .game-pin {
+		display: flex;
+		width: 1.5rem;
+		height: 1.5rem;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
+		border: 1px solid var(--orb-highlight);
+		background: var(--game-well);
+		color: white;
+		font-size: 0.75rem;
+		cursor: pointer;
+	}
+
+	.game-ui .game-pin-empty {
+		border-style: dashed;
+		color: var(--orb-highlight);
+	}
+
+	.game-ui .game-pin[aria-pressed='true'] {
+		border: 1px solid white;
+		background: var(--orb-highlight);
+		color: black;
+	}
+
+	/* A row in a list of things to buy or fit, with its own button. */
+	.game-item {
+		padding: var(--game-gap-sm) var(--game-gap);
+		border: 1px solid var(--orb-border-faint);
+		border-left: 2px solid var(--orb-border);
+		background: var(--game-scrim);
+	}
+
+	.game-item-on {
+		border-left-color: var(--orb-highlight);
+		background: var(--game-lit);
+	}
+
 	.game-facts {
 		display: grid;
 		grid-template-columns: auto 1fr;

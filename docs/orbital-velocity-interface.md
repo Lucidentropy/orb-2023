@@ -10,6 +10,7 @@ The code it describes:
 | Shared components | `src/routes/orbital-velocity/ui/` |
 | Flight instruments | `src/routes/orbital-velocity/hud.ts`, `radar.ts` |
 | Title screen | `src/routes/orbital-velocity/MainMenu.svelte` |
+| Every part side by side, with the tokens adjustable | `src/routes/orbital-velocity/InterfaceGuide.svelte`: Interface on the title screen, on the dev server |
 
 ## Identity
 
@@ -30,6 +31,8 @@ The name is written "Orbital Velocity", or "OV" in notes. In the wordmark, ORBIT
 
 The palette is the site's default blue, fixed, so the site's themes stop at the game's edge. All of it is set on `.game-ui`.
 
+Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-highlight`, and the window and instrument surfaces from `--orb-bg-deep`, so changing either one changes the whole game. The Interface screen changes any token live and lists what to copy into `gameUi.css`.
+
 | Role | Token | Value | Tailwind |
 | --- | --- | --- | --- |
 | Names, values, titles, whatever is on | white | `#fff` | `text-white` |
@@ -38,7 +41,7 @@ The palette is the site's default blue, fixed, so the site's themes stop at the 
 | Metadata, units, captions | `--orb-subtle` | dimmer still | `text-orb-subtle` |
 | Text in fields, links | `--orb-link` | `#c1e6ff` | |
 | Lines | `--orb-border-faint`, `--orb-border`, `--orb-border-strong` | highlight at 15, 40 and 80% | `border-border-faint` … |
-| Window surface | `--game-panel` | `rgb(2 8 15 / 0.95)` | |
+| Window surface | `--game-panel` | `--orb-bg-deep` (`#02070e`) at 95% | |
 | Window header and footer bars | `--game-bar` | highlight at 5% | |
 | Picture wells | `--game-well` | black at 55% | |
 | Behind a window | `--game-scrim` | black at 40% | |
@@ -55,15 +58,19 @@ Rules:
 
 ### Instrument colors
 
-`HUD_COLORS` in `hud.ts`. They're used only for these, in the HUD or anywhere else the same quantity shows.
+Tokens too, though they're drawn on the canvas: `readHudPalette` in `hud.ts` reads them when the game starts, and nothing drawn over the flight view has a color of its own. They're used only for these, in the HUD or anywhere else the same quantity shows.
 
-| | |
-| --- | --- |
-| Shield | `#4da3ff` |
-| Hull | `#ffb04d` |
-| Fuel | `#7ee08a` |
-| Afterburner | `#ff6a3d` |
-| Nearly empty (under 25%) | `#e05a5a` |
+| | Token | Value |
+| --- | --- | --- |
+| Shield | `--game-shield` | `#4da3ff` |
+| Hull | `--game-hull` | `#ffb04d` |
+| Fuel | `--game-fuel` | `#7ee08a` |
+| Afterburner | `--game-afterburner` | `#ff6a3d` |
+| Nearly empty (under 25%) | `--orb-danger` | `#e05a5a` |
+| Names and numbers | `--game-ink` | `#fff` |
+| Instrument box and its lines | `--game-hud-panel`, `--game-hud-line` | surface at 72%, highlight at 18% |
+| Around words drawn over space | `--game-hud-outline` | black at 75% |
+| Radar: ships, places, other pilots | `--game-radar-ship`, `--game-radar-object`, `--game-radar-player` | `#a9bccf`, `#6d8fb8`, `#5dffb0` |
 
 ## Type
 
@@ -147,6 +154,7 @@ Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so th
 - **The instrument column** is top right, 150px wide, each instrument in the same box (`drawBox`) with 4px between them: radar, then bars (shield, hull, fuel, afterburner if fitted), hyperspace, target. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
 - Each instrument has a caption in small capitals at its top left and its main number at the top right. Bars are cut into 20 blocks, so a glance gives a rough count.
 - The target box is always there on a wide view, and says how to pick a target when there is none, so the column doesn't jump.
+- The column never runs under the command bar. Where the view is too short for all of it, the target box leaves out its wireframe and keeps the name, kind and distance. Instruments give up pictures before they shrink text.
 - **Hint lines** sit at the bottom middle, 18px, one line per thing: what the target needs, what the course needs, what just happened.
 - **The command bar** is the bottom edge: who and where on the left, buttons on the right, Menu last.
 - Nothing else is drawn over the view. The middle of the screen belongs to the ship.
@@ -178,6 +186,8 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `game-btn-small`, `game-btn-icon` | The short height, and a square button with only a symbol |
 | `game-key` | A key on a button or in a line: `Jump <kbd class="game-key">J</kbd>` |
 | `game-tile`, `game-card` | A choice in a list, and its card form with a picture |
+| `game-item`, `game-item-on` | A row with its own button, such as an upgrade to fit, and how it looks once it's on |
+| `game-pin`, `game-pin-empty` | A numbered marker on a picture, such as a hardpoint |
 | `game-field` | Text fields, number fields and lists |
 | `game-labelled` | A field with a `game-label` over it |
 | `game-row` | A setting: name on the left, control on the right |
@@ -213,6 +223,6 @@ The site's classes (`btn-*`, `tab`, `field-*`, `badge-*`, `orb-card`) and `Modal
 ## Adding to it
 
 1. Look for a component, then a class, before writing anything new.
-2. A new pattern goes in `gameUi.css` or `ui/`, built from the tokens, and into the tables above.
+2. A new pattern goes in `gameUi.css` or `ui/`, built from the tokens, into the tables above and onto the Interface screen.
 3. A new token needs a reason that the existing ones can't cover. Sizes and gaps stay on the 4px grid, and controls on the two heights.
 4. Something drawn on the canvas uses the same colors, font and box as the HUD (`hud.ts`), so the two layers look like one.

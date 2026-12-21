@@ -84,7 +84,7 @@
 				'min-h-0',
 				flush
 					? 'mt-3 flex flex-1 flex-col'
-					: 'flex flex-col gap-3 overflow-y-auto px-4 py-4 sm:px-5',
+					: 'mt-4 flex flex-col gap-3 overflow-y-auto px-4 pb-4 sm:px-5',
 				tall && 'flex-1'
 			]}
 		>

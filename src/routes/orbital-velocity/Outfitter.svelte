@@ -95,14 +95,7 @@
 			{#each hardpoints as { index, name } (index)}
 				{#if spots[index]}
 					<button
-						class={[
-							'absolute flex size-6 -translate-1/2 items-center justify-center rounded-none border p-0 text-xs',
-							index === slot
-								? 'border-white bg-orb-highlight text-black'
-								: ship.mounts[index]
-									? 'border-orb-highlight bg-black/70 text-white'
-									: 'border-dashed border-orb-highlight bg-black/40 text-orb-highlight'
-						]}
+						class={['game-pin absolute -translate-1/2', !ship.mounts[index] && 'game-pin-empty']}
 						style:left="{spots[index][0]}px"
 						style:top="{spots[index][1]}px"
 						aria-pressed={index === slot}
@@ -167,8 +160,8 @@
 					{@const blocked = fitted ? null : problem(outfit)}
 					<li
 						class={[
-							'outfit m-0 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2',
-							fitted && 'fitted'
+							'game-item m-0 flex flex-wrap items-center gap-x-3 gap-y-2',
+							fitted && 'game-item-on'
 						]}
 					>
 						<div class="min-w-0 flex-1 basis-56">
@@ -201,16 +194,3 @@
 		{/each}
 	</div>
 </div>
-
-<style>
-	.outfit {
-		border: 1px solid var(--orb-border-faint);
-		border-left: 2px solid var(--orb-border);
-		background: rgb(0 0 0 / 0.4);
-	}
-
-	.outfit.fitted {
-		border-left-color: var(--orb-highlight);
-		background: var(--game-lit);
-	}
-</style>

@@ -1,17 +1,14 @@
 import { capitalDrive, battleDeck, capacitor, cruiserDeck, dreadnoughtDeck } from './capitalParts';
+import { cruiserBelly } from './cruiserBelly';
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import {
 	band,
 	block,
 	bothSides,
 	bridge,
-	cannon,
 	clutter,
 	deckWindows,
-	drive,
 	engineType,
-	fin,
-	FINS,
 	mast,
 	MIRROR,
 	pair,
@@ -24,187 +21,10 @@ import {
 	slab,
 	vents,
 	windows,
-	wing,
 	type ShipDesign
 } from './shipParts';
 
-export const CORVETTE: ShipDesign = {
-	id: 'corvette',
-	name: 'Corvette',
-	maker: 'corran',
-	tier: 4,
-	description: 'A small warship: armored sides, a hammer-shaped bow and a crew of a dozen.',
-	model: {
-		details: {
-			engine: engineType('Bells'),
-			armor: { label: 'Side armor', min: 0.6, max: 1.5, step: 0.05, start: 1 },
-			bow: { label: 'Bow width', min: 0.6, max: 1.5, step: 0.05, start: 1 }
-		},
-		build: ({ engine, armor, bow }) => {
-			const side = 0.21 + 0.09 * armor;
-			const body = block('hull', [0, -0.24, 0], [0.42, 1.14, 0.32], { bevel: 0.08 });
-			const neck = block('plating', [0, 0.48, 0], [0.26, 0.4, 0.22], { bevel: 0.05 });
-			const head = block('hull', [0, 0.78, 0], [0.62 * bow, 0.34, 0.26], {
-				front: [0.66, 0.46],
-				drop: 0.04,
-				bevel: 0.07
-			});
-			const belt = block('plating', [side, -0.2, -0.01], [0.18 * armor, 0.94, 0.28], {
-				front: [0.6, 0.7],
-				bevel: 0.04,
-				mirror: true
-			});
-			const main = drive(engine, [
-				[0.21, -0.86, 0, 0.085],
-				[0, -0.86, 0.02, 0.06]
-			]);
-			return {
-				parts: [
-					body,
-					neck,
-					...ribs(neck, 4, 'trim', 0.02),
-					...pipes(2, 0.04, [0.32, 0.64], 0.12, 0.03),
-					head,
-					band(head, [0.08, 0.2], 'accent', 0.016),
-					band(head, [0.86, 1.01], 'plating', 0.012),
-					...vents(3, [0.16 * bow, 0.1], [0.72, 0.84], 0.115),
-					block('trim', [0, 0.8, 0.11], [0.12, 0.2, 0.05], { front: [0.7, 0.4], drop: 0.02 }),
-					...bridge([0, -0.26, 0.15], [0.24, 0.34, 0.2]),
-					belt,
-					...ribs(belt, 5, 'hull', 0.014),
-					band(belt, [0.56, 0.72], 'faction', 0.02),
-					block('plating', [0, 0.08, 0.17], [0.26, 0.36, 0.05], { front: [0.8, 0.7] }),
-					block('plating', [0, -0.64, 0.17], [0.3, 0.32, 0.07], { front: [0.9, 0.8] }),
-					...vents(5, [0, 0.2], [-0.76, -0.54], 0.208),
-					...clutter(5, 8, [0.13, 0.18], [-0.7, 0.2], 0.155, 0.04),
-					...wing({
-						root: { x: 0.24, y: [-0.7, -0.28], z: [-0.07, 0.03] },
-						tip: { x: 0.68, y: [-0.74, -0.52], z: [-0.05, 0] }
-					}),
-					block('plating', [0, -0.82, 0], [0.62, 0.1, 0.28], { bevel: 0.07 }),
-					...windows(6, 0.215, [0.02, 0.3], 0.06, 0.018),
-					...main.nozzles,
-					...sideLights(0.7, -0.6, -0.02, 0.7)
-				],
-				engines: main.engines,
-				hardpoints: {
-					guns: [...pair(0.25 * bow, 0.86, -0.04), ...pair(side, 0.26, 0.105)],
-					turrets: [[0, 0.1, 0.2], ...pair(0.46, -0.56, 0.02)]
-				}
-			};
-		}
-	}
-};
-
-export const DESTROYER: ShipDesign = {
-	id: 'destroyer',
-	name: 'Destroyer',
-	maker: 'corran',
-	tier: 5,
-	description: 'Four long guns with a reactor and a crew attached. Point the front at the problem.',
-	model: {
-		colors: {
-			hull: [0.17, 0.168, 0.16],
-			plating: [0.085, 0.087, 0.095],
-			trim: [0.27, 0.265, 0.25]
-		},
-		details: {
-			engine: engineType('Clusters'),
-			barrels: { label: 'Barrel length', min: 0.5, max: 1.2, step: 0.05, start: 1 },
-			tanks: { label: 'Reactor drums', min: 1, max: 4, step: 1, start: 3 },
-			fins: FINS
-		},
-		build: ({ engine, barrels, tanks, fins }) => {
-			const pitch = 0.6 / tanks;
-			const muzzle = 0.45 + 0.5 * barrels;
-			const front = block('hull', [0, 0.3, 0.03], [0.32, 0.5, 0.36], {
-				front: [0.8, 0.82],
-				bevel: 0.08
-			});
-			const stern = block('hull', [0, -0.76, 0], [0.34, 0.3, 0.32], { bevel: 0.1 });
-			const main = drive(engine, [
-				[0, -0.9, 0, 0.09],
-				[0.2, -0.82, -0.02, 0.05]
-			]);
-			const slowing = retroDrive([
-				[0.07, 0.56, 0.02, 0.018],
-				[0.335, 0.2, -0.01, 0.016, true]
-			]);
-			return {
-				parts: [
-					front,
-					band(front, [0.86, 0.94], 'accent', 0.012),
-					band(front, [0.08, 0.14], 'trim', 0.012),
-					block('faction', [0, 0.28, 0.214], [0.06, 0.34, 0.012], { front: [0.2, 1] }),
-					...windows(7, 0.162, [0.1, 0.42], 0.08, 0.02),
-					...clutter(13, 10, [0.04, 0.12], [0.08, 0.46], 0.2, 0.032),
-					// Gun housings, one above the other on each side.
-					...[0.1, -0.12].flatMap((z): ModelPart[] => {
-						const housing = block('plating', [0.24, 0.28, z], [0.18, 0.48, 0.19], {
-							bevel: 0.03,
-							mirror: true
-						});
-						return [
-							housing,
-							band(housing, [0.42, 0.48], 'nozzles', 0.01),
-							band(housing, [0.04, 0.1], 'trim', 0.014),
-							...cannon([0.24, 0.48, z], 0.5 * barrels, 0.085)
-						];
-					}),
-					...clutter(21, 6, [0.2, 0.28], [0.08, 0.46], 0.195, 0.03),
-					// An open frame with the reactor drums inside.
-					block('plating', [0, -0.28, 0], [0.12, 0.72, 0.12]),
-					...Array.from({ length: tanks }, (_, i): ModelPart[] => {
-						const drum = block(
-							'hull',
-							[0, 0.02 - pitch * (i + 0.5), 0.03],
-							[0.32, pitch - 0.05, 0.32],
-							ROUND
-						);
-						return [
-							drum,
-							band(drum, [0.1, 0.2], 'trim', 0.012),
-							band(drum, [0.8, 0.9], 'trim', 0.012),
-							block('plating', [0, drum.at[1], 0.19], [0.08, pitch * 0.6, 0.02])
-						];
-					}).flat(),
-					...[0.06, -0.12].map((z) =>
-						block('plating', [0.225, -0.29, z], [0.035, 0.68, 0.035], MIRROR)
-					),
-					...Array.from({ length: 6 }, (_, i) =>
-						block('trim', [0.225, 0 - i * 0.116, -0.03], [0.03, 0.022, 0.17], MIRROR)
-					),
-					...[0.04, -0.62].map((y) => block('plating', [0.13, y, 0.0], [0.22, 0.05, 0.2], MIRROR)),
-					stern,
-					band(stern, [0.5, 0.6], 'accent', 0.014),
-					...vents(4, [0, 0.16], [-0.88, -0.72], 0.162),
-					...bridge([0, 0.16, 0.2], [0.18, 0.18, 0.15]),
-					...fin(0.4 * fins, { z: 0.14, rear: -0.9, front: -0.6, sweep: 0.18, thick: 0.045 }),
-					// The lower fins, angled down like wings.
-					...wing({
-						root: { x: 0.14, y: [-0.88, -0.6], z: [-0.1, -0.05] },
-						tip: { x: 0.2 + 0.36 * fins, y: [-1, -0.86], z: [-0.34, -0.31] },
-						marked: 0.24
-					}),
-					...main.nozzles,
-					...slowing.nozzles,
-					...sideLights(0.335, 0.3, 0.1, 0.5)
-				],
-				engines: main.engines,
-				retros: slowing.retros,
-				hardpoints: {
-					guns: [...pair(0.24, muzzle, 0.1), ...pair(0.24, muzzle, -0.12)],
-					turrets: [
-						[0, 0.4, 0.21],
-						[0, -0.3, 0.215],
-						...pair(0.24, 0.12, 0.21),
-						...pair(0.34, -0.78, -0.12)
-					]
-				}
-			};
-		}
-	}
-};
+export { CORVETTE, DESTROYER } from './escorts';
 
 export const BATTLECRUISER: ShipDesign = {
 	id: 'battlecruiser',
@@ -555,12 +375,14 @@ export const CRUISER: ShipDesign = {
 					...pipes(3, 0.22, [-0.76, -0.62], 0.118, 0.018),
 					block('plating', [0, -0.82, 0.01], [0.32, 0.14, 0.2], { bevel: 0.04 }),
 					mast([0.05, -0.64, 0.17], 0.16, MIRROR),
+					...cruiserBelly(side),
 					...cruiserDeck(side),
 					...main.nozzles,
 					...slowing.nozzles,
 					...sideLights(side + 0.01, 0.02, -0.01, 0.45),
 					...sideLights(0.42, -0.8, 0, 0.45)
 				],
+				bellyShade: true,
 				engines: main.engines,
 				retros: slowing.retros,
 				hardpoints: {

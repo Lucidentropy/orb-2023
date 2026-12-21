@@ -78,16 +78,21 @@ export class FrameStats {
 	}
 
 	/** Draws the plate with its top right corner at (`right`, `top`). */
-	draw(ctx: CanvasRenderingContext2D, right: number, top: number, fill: string): void {
+	draw(
+		ctx: CanvasRenderingContext2D,
+		right: number,
+		top: number,
+		{ highlight, letters, panel }: { highlight: string; letters: string; panel: string }
+	): void {
 		const x = right - GRAPH_WIDTH - 6;
 		const graphTop = top + 22;
 		const linesTop = graphTop + GRAPH_HEIGHT;
 		ctx.save();
-		ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+		ctx.fillStyle = panel;
 		ctx.fillRect(x - 6, top, GRAPH_WIDTH + 12, linesTop - top + this.lines.length * LINE + 8);
-		ctx.font = '12px sans-serif';
+		ctx.font = `13px ${letters}`;
 		ctx.textAlign = 'left';
-		ctx.fillStyle = fill;
+		ctx.fillStyle = highlight;
 		ctx.fillText(this.headline, x, top + 15);
 		this.lines.forEach((line, i) => ctx.fillText(line, x, linesTop + (i + 1) * LINE));
 		this.graph.draw(ctx, x, graphTop, performance.now());

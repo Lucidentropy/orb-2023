@@ -298,10 +298,7 @@
 		</div>
 		<svg
 			bind:this={svg}
-			class={[
-				'block h-[32rem] w-full border border-border-faint bg-black/40',
-				admin && 'touch-none'
-			]}
+			class={['game-well block h-128 w-full', admin && 'touch-none']}
 			viewBox="{frame.x} {frame.y} {frame.w} {frame.h}"
 			role="application"
 			aria-label="Map of the systems"
@@ -355,11 +352,15 @@
 			{/each}
 		</svg>
 		<div class="flex flex-wrap items-center gap-2">
-			<button class="game-btn-secondary px-3" aria-label="Zoom in" onclick={() => zoom(0.8)}
-				>+</button
+			<button
+				class="game-btn-secondary game-btn-icon"
+				aria-label="Zoom in"
+				onclick={() => zoom(0.8)}>+</button
 			>
-			<button class="game-btn-secondary px-3" aria-label="Zoom out" onclick={() => zoom(1.25)}
-				>−</button
+			<button
+				class="game-btn-secondary game-btn-icon"
+				aria-label="Zoom out"
+				onclick={() => zoom(1.25)}>−</button
 			>
 			<button class="game-btn-secondary" onclick={() => (frame = fitted())}>Show all</button>
 			<span class="text-orb-muted"
@@ -379,7 +380,7 @@
 		<div class="flex min-w-0 flex-col gap-3">
 			{#if admin}
 				<label class="game-labelled">
-					<span class="text-orb-muted">Name</span>
+					<span class="game-label">Name</span>
 					<input class="game-field" bind:value={node.name} onfocus={remember} />
 				</label>
 				{#if recipes[node.id]}
@@ -390,16 +391,11 @@
 					</p>
 					<div class="grid grid-cols-2 gap-2">
 						<label class="game-labelled">
-							<span class="text-orb-muted">Seed</span>
-							<input
-								class="game-field"
-								type="number"
-								bind:value={recipe.seed}
-								onfocus={remember}
-							/>
+							<span class="game-label">Seed</span>
+							<input class="game-field" type="number" bind:value={recipe.seed} onfocus={remember} />
 						</label>
 						<label class="game-labelled">
-							<span class="text-orb-muted">Asteroids</span>
+							<span class="game-label">Asteroids</span>
 							<select class="game-field" bind:value={recipe.asteroids} onfocus={remember}>
 								{#each ASTEROID_AMOUNTS as amount (amount)}
 									<option value={amount}>{amount}</option>
@@ -408,7 +404,7 @@
 						</label>
 						{#each [['planets', 'Planets'], ['stations', 'Stations']] as const as [key, label] (key)}
 							<label class="game-labelled">
-								<span class="text-orb-muted">{label}, fewest</span>
+								<span class="game-label">{label}, fewest</span>
 								<input
 									class="game-field"
 									type="number"
@@ -419,7 +415,7 @@
 								/>
 							</label>
 							<label class="game-labelled">
-								<span class="text-orb-muted">{label}, most</span>
+								<span class="game-label">{label}, most</span>
 								<input
 									class="game-field"
 									type="number"
@@ -433,7 +429,7 @@
 					</div>
 				{/if}
 				<fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
-					<legend class="mb-1 text-orb-muted">Jumps to</legend>
+					<legend class="game-label mb-1">Jumps to</legend>
 					<div class="grid grid-cols-2 gap-x-4 gap-y-1">
 						{#each nodes.filter(({ id }) => id !== node.id) as other (other.id)}
 							<label class="game-check">
@@ -472,10 +468,10 @@
 				{/if}
 			{/if}
 			{#if entry && !admin}
-				<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+				<dl class="game-facts">
 					{#each entry.facts as [label, value] (label)}
-						<dt class="text-orb-subtle">{label}</dt>
-						<dd class="m-0 text-orb-highlight">{value}</dd>
+						<dt>{label}</dt>
+						<dd>{value}</dd>
 					{/each}
 				</dl>
 			{/if}

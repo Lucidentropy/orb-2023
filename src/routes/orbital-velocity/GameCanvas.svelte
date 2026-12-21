@@ -74,13 +74,15 @@
 	import { addCharge, addWake, chargeRing, drawChargeRing, HyperspaceRenderer } from './hyperspace';
 	import {
 		drawBars,
-		HUD_COLORS,
 		drawCourse,
 		drawTarget,
+		readHudPalette,
 		type HudBar,
+		type HudPalette,
 		type HudCourse,
 		type HudTarget
 	} from './hud';
+	import InterfaceGuide from './InterfaceGuide.svelte';
 	import PortScreen, { type PortView } from './PortScreen.svelte';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 	import { randomShipLook } from './randomize';
@@ -112,7 +114,7 @@
 	const HUD_SEAM = 4;
 	const HUD_WIDTH = 150;
 	/** The least room in the view, in pixels, for the radar and all that's under it at normal size. */
-	const HUD_ROOM = { width: 480, height: 570 };
+	const HUD_ROOM = { width: 480, height: 540 };
 	/** How far outside a ship a click still counts, in pixels. */
 	const SHIP_MARGIN = 10;
 	/** How fast another ship has to be going, in hyperspace, to be seen leaving. Its top speed is far below. */
@@ -198,6 +200,7 @@
 		| 'help'
 		| 'options'
 		| 'changes'
+		| 'interface'
 		| 'codex'
 		| 'ships'
 		| 'objects'
@@ -1257,7 +1260,8 @@
 							showPanel('codex');
 						}
 					},
-					{ label: 'Change log', action: () => showPanel('changes') }
+					{ label: 'Change log', action: () => showPanel('changes') },
+					...(dev ? [{ label: 'Interface', action: () => showPanel('interface') }] : [])
 				]),
 		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : [])
 	]);
@@ -1412,10 +1416,6 @@
 		}
 	}
 
-	function color(name: string, fallback: string) {
-		return getComputedStyle(canvas).getPropertyValue(name).trim() || fallback;
-	}
-
 	/** Where the autopilot is headed, if that's just a spot in space. */
 	function drawDestination(
 		ctx: CanvasRenderingContext2D,
@@ -1459,9 +1459,11 @@
 	/** The bars, the course and the target under the radar. Returns where its left edge and its bottom are. */
 	function drawHud(
 		ctx: CanvasRenderingContext2D,
-		palette: { highlight: string; letters: string },
+		palette: HudPalette,
 		w: number,
-		now: number
+		now: number,
+		/** How far down the instruments can go. */
+		floor: number
 	): { left: number; bottom: number } {
 		const size = radarSize(w);
 		const width = w < 640 ? size : HUD_WIDTH;
@@ -1472,21 +1474,21 @@
 				label: 'Shield',
 				value: condition.shield,
 				most: shield,
-				color: HUD_COLORS.shield,
+				color: palette.shield,
 				warns: true
 			},
 			{
 				label: 'Hull',
 				value: condition.health,
 				most: health,
-				color: HUD_COLORS.hull,
+				color: palette.hull,
 				warns: true
 			},
 			{
 				label: 'Fuel',
 				value: condition.fuel,
 				most: fuelCapacityOf(ownShip),
-				color: HUD_COLORS.fuel,
+				color: palette.fuel,
 				note: `${Math.floor(condition.fuel / JUMP_FUEL)} jumps`
 			}
 		];
@@ -1495,14 +1497,16 @@
 				label: 'Afterburner',
 				value: afterburner.charge,
 				most: 1,
-				color: HUD_COLORS.afterburner,
+				color: palette.afterburner,
 				note: afterburner.charge === 1 ? 'Z' : ''
 			});
 		place.y += drawBars(ctx, bars, place, palette) + HUD_SEAM;
 		place.y += drawCourse(ctx, describeCourse(), place, palette) + HUD_SEAM;
 		const aimed = describeTarget();
 		if (aimed || w >= 640)
-			place.y += drawTarget(ctx, aimed, place, palette, isCalm() ? 0 : now / 1000) + HUD_GAP;
+			place.y +=
+				drawTarget(ctx, aimed, place, palette, isCalm() ? 0 : now / 1000, floor - place.y) +
+				HUD_GAP;
 		return { left: place.x, bottom: place.y };
 	}
 
@@ -1548,11 +1552,7 @@
 		};
 	}
 
-	function showRadar(
-		ctx: CanvasRenderingContext2D,
-		palette: { highlight: string; muted: string },
-		w: number
-	) {
+	function showRadar(ctx: CanvasRenderingContext2D, palette: HudPalette, w: number) {
 		const size = radarSize(w);
 		const { scanMass, scanFaction } = effectsOf(ownShip);
 		drawRadar(ctx, w - size / 2 - HUD_GAP, size / 2 + HUD_GAP, size, palette, {
@@ -1577,7 +1577,7 @@
 	/** The lines at the bottom of the view: the target, the course, and anything that just happened. */
 	function drawHints(
 		ctx: CanvasRenderingContext2D,
-		{ highlight, letters }: { highlight: string; letters: string },
+		{ highlight, letters, outline }: HudPalette,
 		w: number,
 		h: number
 	) {
@@ -1602,7 +1602,7 @@
 		ctx.save();
 		ctx.fillStyle = highlight;
 		ctx.font = `18px ${letters}`;
-		ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+		ctx.strokeStyle = outline;
 		ctx.lineWidth = 4;
 		ctx.lineJoin = 'round';
 		lines.forEach((line, i) => {
@@ -1624,11 +1624,7 @@
 		const onLost = () => (trouble = 'The graphics card stopped drawing. Reload the page to go on.');
 		canvas.addEventListener('webglcontextlost', onLost);
 		const marks = overlay.getContext('2d')!;
-		const palette = {
-			letters: color('--font-display', 'sans-serif'),
-			highlight: color('--orb-highlight', '#9cc8ff'),
-			muted: color('--orb-border-strong', '#667')
-		};
+		const palette = readHudPalette(canvas);
 
 		try {
 			const known: unknown = JSON.parse(localStorage.getItem(EXPLORED_KEY) ?? '[]');
@@ -1961,7 +1957,13 @@
 			marks.scale(hudSize, hudSize);
 			marks.translate(-w, 0);
 			if (!inHyperspace) showRadar(marks, palette, w);
-			const hud = drawHud(marks, palette, w, now);
+			const hud = drawHud(
+				marks,
+				palette,
+				w,
+				now,
+				(h - (boxed ? 0 : barHeight) - HUD_GAP) / hudSize
+			);
 			marks.restore();
 			drawHints(marks, palette, w, h);
 			if (graphics.metrics && !menuOpen)
@@ -1969,7 +1971,7 @@
 					marks,
 					w < 640 ? w - HUD_GAP : w - (w - hud.left) * hudSize - HUD_GAP,
 					w < 640 ? hud.bottom * hudSize : HUD_GAP,
-					palette.highlight
+					palette
 				);
 			stats.end(() => `${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles`);
 
@@ -2017,7 +2019,7 @@
 		class={[
 			'absolute inset-0',
 			boxed &&
-				'overflow-hidden rounded border border-border-faint bg-black focus-within:border-orb-highlight'
+				'overflow-hidden border border-border-faint bg-black focus-within:border-orb-highlight'
 		]}
 		style:bottom={boxed ? `${barHeight}px` : null}
 		inert={menuOpen}
@@ -2084,6 +2086,8 @@
 			<ObjectLineup onclose={() => press(() => togglePanel('objects'))} />
 		{:else if panel === 'changes'}
 			<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
+		{:else if panel === 'interface'}
+			<InterfaceGuide onclose={() => press(() => togglePanel('interface'))} />
 		{:else if panel === 'hail' && hail}
 			<HailWindow {hail} picture={drawHailed} onclose={() => press(() => (panel = null))} />
 		{:else if panel === 'options'}

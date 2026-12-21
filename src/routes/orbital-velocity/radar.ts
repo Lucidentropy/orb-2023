@@ -3,15 +3,12 @@ import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import type { FactionId, ShipState, SystemObject } from '$lib/types/orbitalVelocity';
 import { toHex } from '$lib/orbitalVelocity/colors';
-import { drawBox, HUD_LINE } from './hud';
+import { drawBox, type HudPalette } from './hud';
 import { drawBrackets } from './targeting';
 
-const DOT = '#a9bccf';
-const OBJECT = '#6d8fb8';
 /** Half the size of a ship's dot, and the least and most with a mass scanner. */
 const DOT_SIZE = 1.75;
 const DOT_SIZES = [1, 5];
-const PLAYER = '#5dffb0';
 /** Between the radar's box and its circle. */
 const EDGE = 7;
 
@@ -52,22 +49,23 @@ export function drawRadar(
 	rx: number,
 	ry: number,
 	size: number,
-	{ highlight, muted }: { highlight: string; muted: string },
+	palette: HudPalette,
 	{ objects, target, me, ships, scanMass, scanFaction, course }: RadarView
 ): void {
+	const { highlight, muted, line, ink, radarShip, radarObject, radarPlayer } = palette;
 	const radius = size / 2 - EDGE;
 	const scale = radius / SYSTEM_RADIUS;
 	ctx.save();
-	drawBox(ctx, { x: rx - size / 2, y: ry - size / 2, width: size }, size, highlight);
+	drawBox(ctx, { x: rx - size / 2, y: ry - size / 2, width: size }, size, palette);
 	ctx.translate(rx, ry);
 	ctx.lineWidth = 1;
-	ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+	ctx.fillStyle = palette.well;
 	ctx.strokeStyle = muted;
 	ctx.beginPath();
 	ctx.arc(0, 0, radius, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.stroke();
-	ctx.strokeStyle = HUD_LINE;
+	ctx.strokeStyle = line;
 	ctx.beginPath();
 	ctx.moveTo(-radius, 0);
 	ctx.lineTo(radius, 0);
@@ -89,7 +87,7 @@ export function drawRadar(
 		ctx.stroke();
 		ctx.setLineDash([]);
 	}
-	ctx.fillStyle = OBJECT;
+	ctx.fillStyle = radarObject;
 	for (const { x, y, kind } of objects) {
 		ctx.beginPath();
 		if (kind === 'planet') ctx.arc(x * scale, y * scale, 3.5, 0, Math.PI * 2);
@@ -101,8 +99,8 @@ export function drawRadar(
 	for (const { ship, trader, faction, targeted } of ships) {
 		const [x, y] = [ship.x * scale, ship.y * scale];
 		const half = scanMass ? dotSize(ship) : DOT_SIZE;
-		ctx.fillStyle = DOT;
-		if (scanFaction && !trader) ctx.fillStyle = PLAYER;
+		ctx.fillStyle = radarShip;
+		if (scanFaction && !trader) ctx.fillStyle = radarPlayer;
 		else if (scanFaction && faction) ctx.fillStyle = toHex(FACTIONS[faction].color);
 		ctx.beginPath();
 		ctx.arc(x, y, half, 0, Math.PI * 2);
@@ -110,7 +108,7 @@ export function drawRadar(
 		if (targeted) drawBrackets(ctx, x, y, half + 4, 3);
 	}
 	ctx.restore();
-	ctx.fillStyle = '#fff';
+	ctx.fillStyle = ink;
 	ctx.fillRect(-2, -2, 4, 4);
 	if (course) {
 		ctx.rotate(course.bearing);

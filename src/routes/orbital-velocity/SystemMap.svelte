@@ -149,7 +149,7 @@
 			{@const { x, y } = place(system)}
 			{@const known = explored.includes(system.id)}
 			<button
-				class="absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 shadow-none"
+				class="absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent p-0 shadow-none"
 				style:left="{x}px"
 				style:top="{y}px"
 				aria-pressed={route.includes(system)}

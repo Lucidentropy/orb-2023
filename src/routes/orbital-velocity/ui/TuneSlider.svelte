@@ -142,7 +142,7 @@
 
 	input[type='number']:focus {
 		border-bottom-color: var(--orb-highlight);
-		background: rgb(0 0 0 / 0.5);
+		background: var(--game-well);
 		outline: none;
 	}
 
