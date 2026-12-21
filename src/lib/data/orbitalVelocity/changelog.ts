@@ -8,6 +8,42 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.29',
+		date: '2026-12-21',
+		changes: [
+			'New at the outfitter: an inertialess drive. Your ship goes wherever it points, with no drifting, and brakes without turning around.',
+			'Running start lets you jump at whatever speed you’re going, without stopping first. A fold coil halves the time it takes to charge a jump and the time in hyperspace.',
+			'An area map fills in the systems one jump away, wherever you go. They show up half lit on the map until you visit them.',
+			'Extra racking makes 15% more upgrade space, and at least 4 tons, so even the Shuttle has room for something interesting.'
+		]
+	},
+	{
+		version: 'v0.004.28',
+		date: '2026-12-21',
+		changes: [
+			'The outfitter has about three times as many weapons. New guns include pulse and heavy lasers, a lance, ion and plasma cannons, an autocannon, a rotary cannon, a mass driver, a scatter gun and a railgun that goes straight through what it hits.',
+			'New turrets: autocannon, beam, flak, ion, plasma, missile and railgun turrets. The point defense gun now shoots down missiles on their way in.',
+			'New launchers: hammer rockets, stilettos made to catch fighters, swarm and deluge racks that let go a whole flight of missiles at once, heavy and EMP torpedoes, interceptors that go after incoming missiles, cluster bombs and mines.',
+			'Ships with heavy hardpoints can fit rail, lance and mortar batteries besides the naval battery.',
+			'New under Mining and tools: a mining laser and mining turret that cut rocks far faster than they hurt ships, breaching charges and a repulsor.',
+			'Weapons now do one of five kinds of damage: energy, kinetic, explosive, thermal or EMP. Each is better against shields or hulls, and ion and EMP hits keep a shield from recharging for a while. Reactive armor and hardened circuits, under Shields and armor, take the edge off some of them.',
+			'Every weapon has its own model on the ship, and its own shots, muzzle flash, trail and impact. Shields light up differently for each kind of damage, in a finer honeycomb, and a hit with the shield down throws sparks off the hull.',
+			'Launchers are now fired with X, and Q picks which one. Space fires everything else. On a phone there is a Launch button.',
+			'Every trader, patrol and raider is armed. Shoot one more than a little and it fires back, along with any friends close by, until you leave it alone for half a minute. Hostile ships are red on the radar, and the target display shows their shield and hull.',
+			"Ships can't be destroyed yet, yours included, so a fight ends with someone at one point of hull."
+		]
+	},
+	{
+		version: 'v0.004.27',
+		date: '2026-12-21',
+		changes: [
+			'Nearly every ship between the Shuttle and the Spearhead has new numbers that suit its size and its job: speed, turning, shield, hull, cargo, fuel, mass, outfit space, weapons and price.',
+			'Cruisers and bigger are slower and turn wider, and most take a lot more of a beating. Fighters stay quick, and the Courier is now faster than the Shuttle.',
+			'The Liner, Tanker, Heavy freighter and Hercules have room for a second gun, the Bailiff, Drover and Crucible for one more turret, and the Blockade runner has two guns instead of four.',
+			'If you fly a ship whose number of guns changed, it may be back on its stock weapons.'
+		]
+	},
+	{
 		version: 'v0.004.26',
 		date: '2026-12-21',
 		changes: [

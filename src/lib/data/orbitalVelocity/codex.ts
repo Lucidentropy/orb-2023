@@ -6,7 +6,8 @@ import type {
 	WeaponGuidance,
 	WeaponId,
 	WeaponSeeker,
-	OutfitGroup
+	OutfitGroup,
+	OutfitId
 } from '$lib/types/orbitalVelocity';
 import type { CodexEdit, EditableKind } from './codexEdits';
 import { FACTIONS } from './factions';
@@ -17,7 +18,7 @@ import { PHENOMENA } from './phenomena';
 import { escortsOf, SHIPS } from './ships';
 import { SPECIAL_PILOTS } from './specialPilots';
 import { findSystem, SYSTEMS } from './systems';
-import { rangeOf, WEAPONS } from './weapons';
+import { DAMAGE_TYPES, damageRate, rangeOf, WEAPONS } from './weapons';
 
 export interface CodexEntry {
 	id: string;
@@ -60,26 +61,77 @@ const GUIDANCE: Record<WeaponGuidance, string> = {
 	bomb: 'Bombs that drift and go off near rocks'
 };
 
-function followedBy({ rocks, ships, smallest }: WeaponSeeker): string {
+function followedBy({ rocks, ships, shots, smallest, largest }: WeaponSeeker): string {
+	if (shots && !rocks && !ships) return 'Missiles and torpedoes coming in';
+	if (largest) return `Ships up to ${largest} long`;
 	const what = [...(rocks ? ['rocks'] : []), ...(ships ? ['the targeted ship'] : [])];
 	return what.length ? `${what.join(' and ')}, from ${smallest} across` : 'Nothing';
 }
 
+/** How many shots one pull of the trigger lets go, if it's more than one. */
+function volley({ pellets, salvo }: Weapon): [string, string][] {
+	if (salvo) return [['Salvo', `${salvo.count * (pellets ?? 1)}, one after another`]];
+	return pellets ? [['Each shot', `${pellets} pellets`]] : [];
+}
+
+function turretFacts({ turret }: Weapon): [string, string][] {
+	if (!turret) return [];
+	const { turn, arc, targets, intercepts } = turret;
+	const aims = intercepts
+		? 'Missiles coming in, then ships'
+		: targets === 'rocks'
+			? 'Rocks only'
+			: targets === 'ships'
+				? 'Ships only'
+				: '';
+	return [
+		['Turret turns', degrees(turn)],
+		...(arc ? [['Covers', `${Math.round((arc * 360) / Math.PI)}°`] as [string, string]] : []),
+		...(aims ? [['Aims at', aims] as [string, string]] : [])
+	];
+}
+
 function weaponFacts(weapon: Weapon): [string, string][] {
-	const perSecond = (weapon.damage.hull / weapon.reload).toFixed(0);
+	const rate = damageRate(weapon);
+	const { name, description } = DAMAGE_TYPES[weapon.type];
+	const each = weapon.pellets || weapon.salvo ? ' each' : '';
 	return [
 		['Fires', GUIDANCE[weapon.guidance]],
+		['Damage type', `${name}. ${description}`],
 		[
 			'Damage',
-			`${weapon.damage.shield} shield · ${weapon.damage.hull} hull, about ${perSecond} a second`
+			`${weapon.damage.shield} shield · ${weapon.damage.hull} hull${each}, about ${rate.shield.toFixed(0)} · ${rate.hull.toFixed(0)} a second`
 		],
+		...volley(weapon),
 		['Reload', `${weapon.reload} s`],
 		['Range', `${Math.round(rangeOf(weapon))}`],
+		['Fired with', weapon.auto ? 'Nothing, it fires by itself' : weapon.secondary ? 'X' : 'Space'],
 		...(weapon.acceleration ? [['Speed', `${weapon.speed}`] as [string, string]] : []),
-		...(weapon.turret ? [['Turret turns', degrees(weapon.turret.turn)] as [string, string]] : []),
+		...turretFacts(weapon),
 		...(weapon.homing ? [['Turning', degrees(weapon.homing)] as [string, string]] : []),
 		...(weapon.seeker ? [['Follows', followedBy(weapon.seeker)] as [string, string]] : []),
-		...(weapon.blast ? [['Blast', `${weapon.blast}`] as [string, string]] : [])
+		...(weapon.blast ? [['Blast', `${weapon.blast}`] as [string, string]] : []),
+		...(weapon.fuse ? [['Goes off within', `${weapon.fuse}`] as [string, string]] : []),
+		...(weapon.splits
+			? [
+					[
+						'Breaks up into',
+						`${weapon.splits.count} ${OUTFITS[weapon.splits.into as OutfitId]?.name.toLowerCase() ?? 'smaller ones'}`
+					] as [string, string]
+				]
+			: []),
+		...(weapon.pierce
+			? [
+					[
+						'Goes through',
+						`What it hits, with ${Math.round(weapon.pierce * 100)}% left each time`
+					] as [string, string]
+				]
+			: []),
+		...(weapon.stall
+			? [['Stops shields recharging', `${weapon.stall} s a hit`] as [string, string]]
+			: []),
+		...(weapon.rocks ? [['Against rocks', `${weapon.rocks}× damage`] as [string, string]] : [])
 	];
 }
 

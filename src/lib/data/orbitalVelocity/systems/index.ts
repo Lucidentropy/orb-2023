@@ -39,6 +39,18 @@ export function pathBetween(from: StarSystem, to: StarSystem): StarSystem[] | nu
 	return path;
 }
 
+/** A system and those up to a number of jumps away from it. */
+export function systemsWithin(from: StarSystem, jumps: number): StarSystem[] {
+	const found = new Set([from]);
+	for (let i = 0; i < jumps; i++)
+		for (const { links } of [...found])
+			for (const id of links) {
+				const next = findSystem(id);
+				if (next) found.add(next);
+			}
+	return [...found];
+}
+
 /** The heading from one system to another, in radians clockwise from up. */
 export function bearingTo(from: StarSystem, to: StarSystem): number {
 	return Math.atan2(to.map.x - from.map.x, from.map.y - to.map.y);

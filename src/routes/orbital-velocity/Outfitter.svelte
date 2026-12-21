@@ -3,15 +3,16 @@
 		canCarry,
 		hardpointsOf,
 		MOUNTS,
+		mountName,
 		jumpDistanceOf,
 		massOf,
 		OUTFIT_GROUPS,
 		WEAPON_GROUPS,
 		OUTFITS,
+		spaceOf,
 		spaceUsed,
 		toughnessOf
 	} from '$lib/data/orbitalVelocity/outfits';
-	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import Meter from './ui/Meter.svelte';
 	import PrevNext from './ui/PrevNext.svelte';
 	import type { Outfit, OutfitGroup, SavedShip, ShipFit } from '$lib/types/orbitalVelocity';
@@ -31,7 +32,6 @@
 	/** The hardpoint that's picked. */
 	let slot = $state(0);
 
-	let shipClass = $derived(SHIPS[ship.shipClass]);
 	let hardpoints = $derived(
 		hardpointsOf(ship.shipClass).map(({ mount }, index, all) => ({
 			index,
@@ -39,7 +39,7 @@
 			name: `${MOUNTS[mount]} ${all.slice(0, index + 1).filter((other) => other.mount === mount).length}`
 		}))
 	);
-	let space = $derived(shipClass.specs.upgradeSpace);
+	let space = $derived(spaceOf(ship.shipClass, ship));
 	let used = $derived(spaceUsed(ship));
 	let toughness = $derived(toughnessOf(ship));
 
@@ -75,16 +75,25 @@
 		return used - freed + outfit.mass <= space ? null : `Needs ${outfit.mass} t of space`;
 	}
 
+	/** Why an outfit can't come off, or null if it can. */
+	function needed({ id }: Outfit): string | null {
+		const without = { ...ship, outfits: ship.outfits.filter((other) => other !== id) };
+		const over = spaceUsed(without) - spaceOf(ship.shipClass, without);
+		return over > 0 ? `Take off ${over} t of other upgrades first` : null;
+	}
+
 	function mount(index: number, outfit: Outfit | null) {
 		const mounts = ship.mounts.map((old, i) => (i === index ? (outfit?.id ?? null) : old));
-		onfit({ mounts, outfits: ship.outfits });
+		// A weapon that's swapped out takes whatever was special about it along.
+		const editions = ship.editions?.map((old, i) => (i === index ? null : old));
+		onfit({ mounts, outfits: ship.outfits, editions });
 	}
 
 	function toggle({ id }: Outfit) {
 		const outfits = ship.outfits.includes(id)
 			? ship.outfits.filter((other) => other !== id)
 			: [...ship.outfits, id];
-		onfit({ mounts: ship.mounts, outfits });
+		onfit({ mounts: ship.mounts, outfits, editions: ship.editions });
 	}
 </script>
 
@@ -121,7 +130,7 @@
 						<span class="w-4 text-orb-muted">{index + 1}</span>
 						<span class="flex-1">{name}</span>
 						<span class={fitted ? 'text-white' : 'text-orb-muted'}>
-							{fitted ? OUTFITS[fitted].name : 'Empty'}
+							{mountName(ship, index) ?? 'Empty'}
 						</span>
 					</button>
 					{#if fitted}
@@ -157,7 +166,7 @@
 			<ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label={title}>
 				{#each Object.values(OUTFITS).filter((outfit) => outfit.group === group) as outfit (outfit.id)}
 					{@const fitted = !outfit.mount && ship.outfits.includes(outfit.id)}
-					{@const blocked = fitted ? null : problem(outfit)}
+					{@const blocked = fitted ? needed(outfit) : problem(outfit)}
 					<li
 						class={[
 							'game-item m-0 flex flex-wrap items-center gap-x-3 gap-y-2',

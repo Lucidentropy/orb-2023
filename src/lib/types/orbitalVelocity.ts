@@ -362,21 +362,57 @@ export interface Hardpoint {
 	at: [number, number, number];
 	/** How large its weapon is drawn, in the model's units. By the ship's length if left out. */
 	size?: number;
-	/** How far a turret can turn to either side of the nose, in radians. All the way around if left out. */
+	/** How far a turret can turn to either side of where it faces, in radians. All the way around if left out. */
 	arc?: number;
+	/** Where a turret points at rest, in radians clockwise from the nose. The nose if left out. */
+	facing?: number;
 }
 
 export type WeaponId =
 	| 'laser'
+	| 'pulse-laser'
+	| 'heavy-laser'
+	| 'particle-beam'
+	| 'lance'
+	| 'ion-cannon'
+	| 'plasma-cannon'
+	| 'autocannon'
+	| 'rotary-cannon'
+	| 'mass-driver'
+	| 'scatter-gun'
+	| 'railgun'
 	| 'laser-turret'
 	| 'point-defense'
+	| 'autocannon-turret'
+	| 'beam-turret'
+	| 'flak-turret'
+	| 'ion-turret'
+	| 'plasma-turret'
+	| 'missile-turret'
+	| 'rail-turret'
 	| 'naval-gun'
-	| 'particle-beam'
+	| 'rail-battery'
+	| 'lance-battery'
+	| 'mortar-battery'
 	| 'rocket'
+	| 'hammer-rocket'
 	| 'missile'
 	| 'dart-missile'
+	| 'stiletto'
+	| 'swarm'
+	| 'deluge'
 	| 'torpedo'
-	| 'bomb';
+	| 'heavy-torpedo'
+	| 'emp-torpedo'
+	| 'interceptor'
+	| 'cluster'
+	| 'bomblet'
+	| 'bomb'
+	| 'mine'
+	| 'mining-laser'
+	| 'mining-turret'
+	| 'breaching-charge'
+	| 'repulsor';
 
 /**
  * How a shot travels, after Escape Velocity's guidance modes. A bolt flies straight at its speed, a beam
@@ -386,17 +422,71 @@ export type WeaponId =
  */
 export type WeaponGuidance = 'bolt' | 'beam' | 'rocket' | 'missile' | 'torpedo' | 'bomb';
 
-/** Which model a weapon is drawn with on its hardpoint. */
+/** What a hit is made of. Each has an entry in `DAMAGE_TYPES`, which says how shields and hulls show it. */
+export type DamageType = 'energy' | 'kinetic' | 'explosive' | 'thermal' | 'emp';
+
+/** How a shot is drawn on its way, and what its muzzle flash looks like. */
+export type ShotLook =
+	| 'bolt'
+	| 'pulse'
+	| 'slug'
+	| 'shell'
+	| 'rail'
+	| 'plasma'
+	| 'ion'
+	| 'flak'
+	| 'rocket'
+	| 'missile'
+	| 'torpedo'
+	| 'bomb'
+	| 'mine'
+	| 'beam'
+	| 'lance'
+	| 'mining'
+	| 'repulsor';
+
+/** Which model a weapon is drawn with on its hardpoint. Each has an entry in `WEAPON_MODELS`. */
 export type WeaponLook =
 	| 'gun'
+	| 'pulse'
+	| 'heavy-gun'
+	| 'emitter'
+	| 'lance'
+	| 'ion'
+	| 'plasma'
+	| 'cannon'
+	| 'rotary'
+	| 'driver'
+	| 'scatter'
+	| 'rail'
 	| 'turret'
 	| 'mini'
+	| 'cannon-turret'
+	| 'beam-turret'
+	| 'flak-turret'
+	| 'ion-turret'
+	| 'plasma-turret'
+	| 'missile-turret'
+	| 'rail-turret'
+	| 'drill-turret'
 	| 'battery'
-	| 'emitter'
-	| 'launcher'
+	| 'rail-battery'
+	| 'lance-battery'
+	| 'mortar-battery'
 	| 'pod'
+	| 'heavy-pod'
+	| 'launcher'
+	| 'seeker'
+	| 'swarm'
+	| 'deluge'
 	| 'tube'
-	| 'rack';
+	| 'heavy-tube'
+	| 'interceptor'
+	| 'cluster'
+	| 'rack'
+	| 'mine-rack'
+	| 'drill'
+	| 'repulsor';
 
 /** What a missile or torpedo can go after. */
 export interface WeaponSeeker {
@@ -404,8 +494,12 @@ export interface WeaponSeeker {
 	rocks: boolean;
 	/** The ship that's targeted. It never picks one by itself. */
 	ships: boolean;
+	/** Missiles and torpedoes coming the other way, for ones made to stop them. */
+	shots?: boolean;
 	/** The smallest thing it can follow, in pixels across. */
 	smallest: number;
+	/** The largest ship it bothers with, in pixels long, for ones made to catch fighters. Any size if left out. */
+	largest?: number;
 	/** How far off its nose it can see, in radians. It loses whatever gets outside of that. */
 	view: number;
 }
@@ -420,6 +514,12 @@ export interface TurretHandling {
 	aim: number;
 	/** Goes for small rocks first, or stays on the largest one. The closest if left out. */
 	prefers?: 'small' | 'large';
+	/** What it aims at: only rocks, as mining tools do, or only ships. Whatever comes first if left out. */
+	targets?: 'rocks' | 'ships';
+	/** Shoots at missiles and torpedoes coming in, before anything else. */
+	intercepts?: boolean;
+	/** How far the weapon itself can turn to either side, whatever its hardpoint allows. */
+	arc?: number;
 }
 
 /** The smoke a rocket, missile or torpedo leaves behind. */
@@ -434,19 +534,46 @@ export interface WeaponSmoke {
 	color: LinearColor;
 }
 
+/** Several shots from one pull of the trigger, one after another. */
+export interface WeaponSalvo {
+	count: number;
+	/** Seconds between two of them. */
+	gap: number;
+	/** How far apart the first and last leave, in radians. */
+	fan: number;
+}
+
+/** A shot that breaks up into smaller ones. */
+export interface WeaponSplit {
+	into: WeaponId;
+	count: number;
+	/** How close to its target it breaks up, in pixels. It also does at the end of its flight. */
+	near: number;
+	/** How far apart the pieces leave, in radians. */
+	fan: number;
+}
+
 /** How a weapon fires. Times are in seconds and speeds in pixels per second. */
 export interface Weapon {
 	id: WeaponId;
 	guidance: WeaponGuidance;
 	look: WeaponLook;
+	/** What its damage is made of. */
+	type: DamageType;
+	/** How its shots are drawn. */
+	shot: ShotLook;
 	/** Between two shots. */
 	reload: number;
-	/** How long a shot flies before it's gone. */
+	/** How long a shot flies before it's gone. For a beam, how long it shows. */
 	life: number;
 	/** On top of the ship's own. */
 	speed: number;
+	/** How far a beam reaches, in pixels, where that isn't its speed times its life. */
+	reach?: number;
 	/** Shields have to be down before the hull takes any. Rocks only take hull damage. */
 	damage: { shield: number; hull: number };
+	/** How many times harder it wears down rocks than hulls, for mining tools. */
+	rocks?: number;
 	/** The most a shot strays to either side, in radians. */
 	spread: number;
 	/** How hard it pushes what it hits, in tons times pixels per second. */
@@ -469,6 +596,58 @@ export interface Weapon {
 	smoke?: WeaponSmoke;
 	/** How far its blast reaches, for those that explode. */
 	blast?: number;
+	/** Goes off this close to what it's after, in pixels, rather than having to touch it. */
+	fuse?: number;
+	/** Shots that leave at once, each with the weapon's damage, like a shotgun. */
+	pellets?: number;
+	salvo?: WeaponSalvo;
+	/** How far missiles swing from side to side on their way, in radians. */
+	weave?: number;
+	/** Goes on through what it hits, keeping this share of its damage each time. */
+	pierce?: number;
+	splits?: WeaponSplit;
+	/** Seconds that a hit keeps a shield from recharging. */
+	stall?: number;
+	/** Fired with the launcher key rather than with the guns. */
+	secondary?: boolean;
+	/** Fires by itself whenever it has something to go after. */
+	auto?: boolean;
+}
+
+/** How one kind of damage shows, and what it's called. */
+export interface DamageKind {
+	id: DamageType;
+	name: string;
+	description: string;
+	/** The light a shield gives off when hit by it, which is mixed with the weapon's own color. */
+	shield: LinearColor;
+}
+
+/** A weapon that isn't quite like the others of its kind. Each has an entry in `WEAPON_EDITIONS`. */
+export type WeaponEditionId =
+	| 'damaged'
+	| 'salvaged'
+	| 'smuggled'
+	| 'tuned'
+	| 'military'
+	| 'experimental';
+
+/** What an edition changes about a weapon. Each number multiplies the weapon's own, so 1 changes nothing. */
+export interface WeaponEdition {
+	id: WeaponEditionId;
+	/** Goes in front of the weapon's name. */
+	name: string;
+	description: string;
+	damage: number;
+	/** Seconds between shots, so below 1 is faster. */
+	reload: number;
+	range: number;
+	/** How far shots stray, so below 1 is more accurate. */
+	spread: number;
+	/** How fast a turret turns and a missile steers. */
+	handling: number;
+	mass: number;
+	price: number;
 }
 
 export type OutfitId =
@@ -497,7 +676,47 @@ export type OutfitId =
 	| 'vectored-thrusters'
 	| 'repair-drones'
 	| 'shield-capacitor'
-	| 'nav-computer';
+	| 'nav-computer'
+	| 'pulse-laser'
+	| 'heavy-laser'
+	| 'lance'
+	| 'ion-cannon'
+	| 'plasma-cannon'
+	| 'autocannon'
+	| 'rotary-cannon'
+	| 'mass-driver'
+	| 'scatter-gun'
+	| 'railgun'
+	| 'autocannon-turret'
+	| 'beam-turret'
+	| 'flak-turret'
+	| 'ion-turret'
+	| 'plasma-turret'
+	| 'missile-turret'
+	| 'rail-turret'
+	| 'rail-battery'
+	| 'lance-battery'
+	| 'mortar-battery'
+	| 'hammer-rockets'
+	| 'stiletto-launcher'
+	| 'swarm-rack'
+	| 'deluge-rack'
+	| 'heavy-torpedo-tube'
+	| 'emp-torpedo-tube'
+	| 'interceptor-launcher'
+	| 'cluster-launcher'
+	| 'mine-layer'
+	| 'mining-laser'
+	| 'mining-turret'
+	| 'breaching-charges'
+	| 'repulsor'
+	| 'reactive-armor'
+	| 'hardened-circuits'
+	| 'inertialess-drive'
+	| 'running-start'
+	| 'fold-coil'
+	| 'area-map'
+	| 'extra-racking';
 
 /** What an outfit changes about the ship it's on. */
 export interface OutfitEffects {
@@ -516,6 +735,16 @@ export interface OutfitEffects {
 	retroThrusters?: boolean;
 	/** Slows the ship down on its own whenever the engines are off. */
 	inertiaDampeners?: boolean;
+	/** The ship always moves the way it points, and brakes without turning around. */
+	inertialess?: boolean;
+	/** Jumps without stopping first. */
+	runningJump?: boolean;
+	/** Multiplies the time that charging and hyperspace take, so below 1 is quicker. */
+	jumpTime?: number;
+	/** How many jumps away the map fills systems in without the player having been there. */
+	charts?: number;
+	/** Share added to the ship's upgrade space, where 0.1 is 10% more. */
+	space?: number;
 	/** Extra fuel the ship can carry. */
 	fuel?: number;
 	/** Fuel gathered each second, from the thin gas between stars. */
@@ -528,11 +757,20 @@ export interface OutfitEffects {
 	healthRepair?: number;
 	/** Clicking in space flies the ship there on its own. */
 	clickToFly?: boolean;
+	/** The share of each kind of damage that the ship shrugs off, where 0.25 is a quarter less. */
+	resist?: Partial<Record<DamageType, number>>;
 }
 
 /** Something a ship can be fitted with. */
 /** The outfitter's sections, in order. */
-export type OutfitGroup = 'guns' | 'turrets' | 'launchers' | 'defense' | 'engines' | 'electronics';
+export type OutfitGroup =
+	| 'guns'
+	| 'turrets'
+	| 'launchers'
+	| 'tools'
+	| 'defense'
+	| 'engines'
+	| 'electronics';
 
 export interface Outfit {
 	id: OutfitId;
@@ -557,6 +795,8 @@ export interface ShipFit {
 	mounts: (OutfitId | null)[];
 	/** Equipment that doesn't take a hardpoint, at most one of each. */
 	outfits: OutfitId[];
+	/** Which edition the weapon on each hardpoint is, for those that aren't the usual one. */
+	editions?: (WeaponEditionId | null)[];
 }
 
 /** Something about a ship's shape that can be changed, such as its wingspan. */

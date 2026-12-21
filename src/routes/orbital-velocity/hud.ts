@@ -90,6 +90,10 @@ export interface HudTarget {
 	detail: string;
 	distance: number;
 	wire: Float32Array | null;
+	/** How much shield and hull it has left, 0 to 1, for a ship that has been in a fight. */
+	condition?: { shield: number; hull: number } | null;
+	/** It's shooting at the player. */
+	hostile?: boolean;
 }
 
 /** Where the ship is headed. */
@@ -240,7 +244,8 @@ export function drawTarget(
 	const { x, y, width } = place;
 	const { highlight, letters, ink } = palette;
 	const top = y + COURSE_ROW + 4;
-	const full = PICTURE + COURSE_ROW + 56;
+	const extra = target?.condition ? 20 : 0;
+	const full = PICTURE + COURSE_ROW + 56 + extra;
 	const picture = full <= room ? PICTURE : 0;
 	const height = target ? full - PICTURE + picture : COURSE_ROW * 2 + 18;
 	const middle = x + width / 2;
@@ -255,7 +260,7 @@ export function drawTarget(
 		ctx.restore();
 		return height;
 	}
-	const { name, detail, distance, wire } = target;
+	const { name, detail, distance, wire, condition, hostile } = target;
 	ctx.textAlign = 'right';
 	ctx.fillStyle = ink;
 	ctx.font = `14px ${letters}`;
@@ -265,18 +270,39 @@ export function drawTarget(
 		y + 2 + COURSE_ROW
 	);
 	if (picture) {
-		ctx.strokeStyle = highlight;
+		ctx.strokeStyle = hostile ? palette.low : highlight;
 		ctx.lineWidth = 1.5;
 		drawBrackets(ctx, middle, top + 6 + PICTURE / 2, PICTURE / 2, 8);
+		ctx.strokeStyle = highlight;
 		if (wire) drawWire(ctx, wire, middle, top + 6 + PICTURE / 2, PICTURE / 2 - 6, seconds);
 	}
 	ctx.textAlign = 'center';
 	ctx.fillStyle = ink;
 	ctx.font = `17px ${letters}`;
 	ctx.fillText(name, middle, top + picture + 25, width - PAD * 2);
-	ctx.fillStyle = highlight;
+	ctx.fillStyle = hostile ? palette.low : highlight;
 	ctx.font = `14px ${letters}`;
-	ctx.fillText(detail, middle, top + picture + 42, width - PAD * 2);
+	ctx.fillText(
+		hostile ? `${detail} · Hostile` : detail,
+		middle,
+		top + picture + 42,
+		width - PAD * 2
+	);
+	if (condition) {
+		// Its shield over its hull, as two thin bars.
+		const wide = width - PAD * 2;
+		const rows: [number, string][] = [
+			[condition.shield, palette.shield],
+			[condition.hull, palette.hull]
+		];
+		rows.forEach(([share, color], row) => {
+			const y = top + picture + 50 + row * 7;
+			ctx.fillStyle = palette.well;
+			ctx.fillRect(x + PAD, y, wide, 4);
+			ctx.fillStyle = color;
+			ctx.fillRect(x + PAD, y, wide * Math.max(0, Math.min(1, share)), 4);
+		});
+	}
 	ctx.restore();
 	return height;
 }

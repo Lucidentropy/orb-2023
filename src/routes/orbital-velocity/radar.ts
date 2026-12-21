@@ -18,6 +18,8 @@ export interface RadarShip {
 	trader: boolean;
 	faction: FactionId | undefined;
 	targeted: boolean;
+	/** It's shooting at the player, which shows whatever scanner is fitted. */
+	hostile?: boolean;
 }
 
 interface RadarView {
@@ -96,12 +98,13 @@ export function drawRadar(
 	}
 	ctx.strokeStyle = highlight;
 	if (target) drawBrackets(ctx, target.x * scale, target.y * scale, 7, 3);
-	for (const { ship, trader, faction, targeted } of ships) {
+	for (const { ship, trader, faction, targeted, hostile } of ships) {
 		const [x, y] = [ship.x * scale, ship.y * scale];
 		const half = scanMass ? dotSize(ship) : DOT_SIZE;
 		ctx.fillStyle = radarShip;
 		if (scanFaction && !trader) ctx.fillStyle = radarPlayer;
 		else if (scanFaction && faction) ctx.fillStyle = toHex(FACTIONS[faction].color);
+		if (hostile) ctx.fillStyle = palette.low;
 		ctx.beginPath();
 		ctx.arc(x, y, half, 0, Math.PI * 2);
 		ctx.fill();

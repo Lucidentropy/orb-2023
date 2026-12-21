@@ -57,6 +57,15 @@ export function jumpHint(to: StarSystem, ship: ShipState, jumpDistance: number):
 		: `Ready to jump to ${to.name} (J)`;
 }
 
+export interface JumpOptions {
+	jumpDistance: number;
+	calm?: boolean;
+	/** Leaves without stopping first, and drifts on while it turns and charges. */
+	running?: boolean;
+	/** Multiplies the seconds it takes to charge, and those in hyperspace. */
+	time?: number;
+}
+
 /**
  * Flies a ship from one system to another. It turns against its momentum, brakes to a stop, faces
  * the other system and charges. Then it rushes off into hyperspace, and comes out on the near side of
@@ -76,16 +85,24 @@ export class Jump {
 	private gates: { entry: GatePlace; exit: GatePlace } | null = null;
 	/** Leaves out the rushing movement, for people who prefer less motion. */
 	readonly calm: boolean;
+	private readonly time: number;
+	/** The speed that a running jump keeps from before it. */
+	private drift = { x: 0, y: 0 };
 
 	constructor(
 		readonly from: StarSystem,
 		readonly to: StarSystem,
 		private ship: ShipState,
-		{ jumpDistance, calm = false }: { jumpDistance: number; calm?: boolean }
+		{ jumpDistance, calm = false, running = false, time = 1 }: JumpOptions
 	) {
 		this.bearing = bearingTo(from, to);
 		this.arrival = Math.max(ARRIVAL_DISTANCE, jumpDistance + ARRIVAL_ROOM);
 		this.calm = calm;
+		this.time = time;
+		if (running) {
+			this.phase = 'turn';
+			this.drift = { x: ship.vx, y: ship.vy };
+		}
 		Object.assign(ship, { thrust: false, boost: false, retro: false, jumping: true });
 	}
 
@@ -146,7 +163,8 @@ export class Jump {
 		const { vx, vy } = this.ship;
 		if (this.phase === 'arrive' && !this.gates) return { x: vx, y: vy };
 		if (this.calm || (this.phase !== 'charge' && this.phase !== 'launch')) return { x: 0, y: 0 };
-		const speed = Math.max(Math.hypot(vx, vy), PULL * this.charge ** 2);
+		const pull = PULL * this.charge ** 2;
+		const speed = this.phase === 'charge' ? pull : Math.max(Math.hypot(vx, vy), pull);
 		const [dx, dy] = this.direction;
 		return { x: dx * speed, y: dy * speed };
 	}
@@ -189,11 +207,15 @@ export class Jump {
 		if (this.phase === 'reverse') this.reverse(dt, stats);
 		else if (this.phase === 'brake') this.brake(dt, stats);
 		else if (this.phase === 'turn') {
+			this.coast(dt);
 			if (this.face(this.bearing, dt, stats)) this.next('charge');
-		} else if (this.phase === 'charge') this.fill(dt);
-		else if (this.phase === 'launch') this.launch();
+		} else if (this.phase === 'charge') {
+			this.coast(dt);
+			this.fill(dt);
+		} else if (this.phase === 'launch') this.launch();
 		else if (this.phase === 'enter') this.enter(dt, stats);
-		else if (this.phase === 'tunnel' && this.elapsed > TUNNEL_SECONDS) this.next('arrive');
+		else if (this.phase === 'tunnel' && this.elapsed > TUNNEL_SECONDS * this.time)
+			this.next('arrive');
 		if (this.phase === 'arrive' && this.gates) this.leaveGate(this.gates.exit);
 		else if (this.phase === 'arrive') this.arrive(stats);
 		ship.thrust = THRUSTING.includes(this.phase);
@@ -234,8 +256,13 @@ export class Jump {
 		if (!kept) this.next('turn');
 	}
 
+	private coast(dt: number): void {
+		this.ship.x += this.drift.x * dt;
+		this.ship.y += this.drift.y * dt;
+	}
+
 	private fill(dt: number): void {
-		this.charge = Math.min(1, this.charge + dt / CHARGE_SECONDS);
+		this.charge = Math.min(1, this.charge + dt / (CHARGE_SECONDS * this.time));
 		if (this.charge < 1) return;
 		this.origin = { x: this.ship.x, y: this.ship.y };
 		this.next('launch');
@@ -245,6 +272,10 @@ export class Jump {
 		const t = Math.min(1, this.elapsed / LAUNCH_SECONDS);
 		const run = this.calm ? 0 : RUN;
 		this.place(this.origin, run * t ** 4, ((run * 4) / LAUNCH_SECONDS) * t ** 3);
+		this.ship.x += this.drift.x * this.elapsed;
+		this.ship.y += this.drift.y * this.elapsed;
+		this.ship.vx += this.drift.x;
+		this.ship.vy += this.drift.y;
 		if (t === 1) this.next('tunnel');
 	}
 

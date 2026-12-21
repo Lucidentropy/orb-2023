@@ -12,8 +12,11 @@ const NUMBERS: Record<string, NumberControl> = {
 	life: { label: 'Flies for (s)', min: 0.05, max: 30, step: 0.01 },
 	speed: { label: 'Top speed (px/s)', min: 0, max: 6000, step: 10 },
 	acceleration: { label: 'Acceleration', min: 10, max: 5000, step: 10 },
-	homing: { label: 'Turning (°/s)', min: 0, max: 360, step: 1, degrees: true },
+	reach: { label: 'Beam reach (px)', min: 10, max: 6000, step: 10 },
+	homing: { label: 'Turning (°/s)', min: 0, max: 720, step: 1, degrees: true },
+	weave: { label: 'Weaves (°)', min: 0, max: 90, step: 1, degrees: true },
 	'seeker.smallest': { label: 'Smallest target (px)', min: 0, max: 600, step: 1 },
+	'seeker.largest': { label: 'Largest ship (px)', min: 10, max: 2000, step: 5 },
 	'seeker.view': { label: 'Sees off its nose (°)', min: 5, max: 180, step: 1, degrees: true },
 	'turret.turn': { label: 'Turret turning (°/s)', min: 1, max: 1080, step: 1, degrees: true },
 	'turret.gain': {
@@ -24,10 +27,21 @@ const NUMBERS: Record<string, NumberControl> = {
 		degrees: true
 	},
 	'turret.aim': { label: 'Fires within (°)', min: 0.1, max: 45, step: 0.1, degrees: true },
+	'turret.arc': { label: 'Turns to either side (°)', min: 5, max: 180, step: 1, degrees: true },
+	pellets: { label: 'Pellets a shot', min: 1, max: 40, step: 1 },
+	'salvo.count': { label: 'Shots in a salvo', min: 1, max: 60, step: 1 },
+	'salvo.gap': { label: 'Between salvo shots (s)', min: 0, max: 2, step: 0.01 },
+	'salvo.fan': { label: 'Salvo fans out (°)', min: 0, max: 180, step: 1, degrees: true },
 	spread: { label: 'Inaccuracy (°)', min: 0, max: 45, step: 0.1, degrees: true },
 	'damage.shield': { label: 'Shield damage', min: 0, max: 2000, step: 1 },
 	'damage.hull': { label: 'Hull damage', min: 0, max: 2000, step: 1 },
+	rocks: { label: 'Times harder on rocks', min: 0, max: 50, step: 0.1 },
 	blast: { label: 'Blast (px)', min: 1, max: 600, step: 1 },
+	fuse: { label: 'Goes off within (px)', min: 0, max: 400, step: 1 },
+	pierce: { label: 'Damage kept going through', min: 0, max: 1, step: 0.01 },
+	stall: { label: 'Stops shield recharge (s)', min: 0, max: 30, step: 0.1 },
+	flash: { label: 'Muzzle flash', min: 0, max: 4, step: 0.05 },
+	recoil: { label: 'Recoil (s)', min: 0, max: 5, step: 0.01 },
 	impact: { label: 'Push', min: 0, max: 10000, step: 1 },
 	length: { label: 'Shot length (px)', min: 0, max: 120, step: 1 },
 	width: { label: 'Shot width (px)', min: 0.5, max: 30, step: 0.1 },
@@ -41,7 +55,9 @@ const COLORS: Record<string, string> = { color: 'Color', 'smoke.color': 'Smoke c
 
 const FLAGS: Record<string, string> = {
 	'seeker.rocks': 'Follows rocks',
-	'seeker.ships': 'Follows the targeted ship'
+	'seeker.ships': 'Follows the targeted ship',
+	'seeker.shots': 'Follows missiles coming in',
+	'turret.intercepts': 'Shoots at missiles coming in'
 };
 
 function settingAt(weapon: Weapon, path: string): unknown {

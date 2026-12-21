@@ -8,7 +8,7 @@ import type {
 import { motionOf } from './orbits';
 import { isAllowed, type NumberControl } from './tuning';
 import { FACTIONS } from './factions';
-import { WEAPONS } from './weapons';
+import { rangeOf, WEAPONS } from './weapons';
 
 /** The settings of a defense turret that are numbers, for sliders and for checking saves. */
 export const DEFENSE_NUMBERS: Record<
@@ -43,7 +43,9 @@ export function turretWeapon({ weapon, damage, range, speed }: DefenseTurret): W
 		...base,
 		damage: { shield: base.damage.shield * damage, hull: base.damage.hull * damage },
 		speed: base.speed * speed,
-		life: (base.life * range) / (base.guidance === 'beam' ? 1 : speed)
+		...(base.guidance === 'beam'
+			? { reach: rangeOf(base) * range }
+			: { life: (base.life * range) / speed })
 	};
 }
 

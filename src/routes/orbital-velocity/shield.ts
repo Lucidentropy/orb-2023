@@ -1,16 +1,22 @@
-import type { LinearColor } from '$lib/types/orbitalVelocity';
+import { DAMAGE_TYPES } from '$lib/data/orbitalVelocity/weapons';
+import type { DamageType, LinearColor } from '$lib/types/orbitalVelocity';
 import { compileProgram } from './compileProgram';
 import { SHIP_FLOATS } from './modelMesh';
 
-const SLICES = 24;
-const AROUND = 28;
+const SLICES = 48;
+const AROUND = 40;
 /** How far the shield is from the hull, in model units. */
 const ROOM = 0.06;
 /** The most hits that show at once. */
-export const MOST_HITS = 4;
+export const MOST_HITS = 8;
 /** Seconds that a hit can be seen. */
-const HIT_SECONDS = 0.7;
+const HIT_SECONDS = 0.8;
+/** Pixels across one cell of the pattern that shows around a hit. */
+const CELL = 7;
 const COLOR: LinearColor = [0.16, 0.48, 1];
+
+/** How each kind of damage shows on a shield, in the order the shader has them. */
+const STYLES: DamageType[] = ['energy', 'kinetic', 'explosive', 'thermal', 'emp'];
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 aPosition;
@@ -30,25 +36,92 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 vPlace;
 in vec3 vNormal;
-uniform vec3 uColor;
 /** Where each hit is, and how long ago from 0 to 1. */
 uniform vec4 uHits[${MOST_HITS}];
-uniform float uStrengths[${MOST_HITS}];
+/** Its strength, how far it spreads in model units, and which kind of damage it was. */
+uniform vec3 uLooks[${MOST_HITS}];
+uniform vec3 uTints[${MOST_HITS}];
+/** Cells of the pattern for each model unit. */
+uniform float uCells;
+uniform float uTime;
 out vec4 color;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+		f.y
+	);
+}
+
+/** How close a place is to the edge of its six-sided cell, 0 to 1, and a number for the cell. */
+vec2 honeycomb(vec2 p) {
+	const vec2 size = vec2(1.0, 1.7320508);
+	vec2 a = mod(p, size) - size * 0.5;
+	vec2 b = mod(p - size * 0.5, size) - size * 0.5;
+	vec2 near = dot(a, a) < dot(b, b) ? a : b;
+	vec2 cell = p - near;
+	vec2 q = abs(near);
+	float edge = max(q.x, q.x * 0.5 + q.y * 0.8660254) * 2.0;
+	return vec2(edge, hash(cell));
+}
+
 void main() {
 	vec3 normal = normalize(vNormal);
 	if (normal.z < 0.0) discard;
-	float light = 0.0;
+	// Worked out once, however many hits there are.
+	vec2 cell = honeycomb(vPlace.xy * uCells);
+	float seam = smoothstep(0.8, 0.97, cell.x);
+	float twinkle = step(0.55, fract(cell.y * 7.0 + uTime * 3.0));
+	float cloud = noise(vPlace.xy * uCells * 0.22 + uTime * 2.6);
+	float arcs = smoothstep(0.05, 0.0, abs(noise(vPlace.xy * uCells * 0.12 - uTime * 4.0) - 0.5));
+	vec3 light = vec3(0.0);
 	for (int i = 0; i < ${MOST_HITS}; i++) {
 		float age = uHits[i].w;
-		float far = length(vPlace - uHits[i].xyz);
-		float spot = exp(-far * far * 14.0);
-		float wave = exp(-pow((far - age * 1.5) * 7.0, 2.0)) * 0.55;
-		light += uStrengths[i] * (1.0 - age) * (1.0 - age) * (spot + wave + 0.06);
+		float strength = uLooks[i].x;
+		if (strength <= 0.0) continue;
+		float size = uLooks[i].y;
+		float kind = uLooks[i].z;
+		vec3 off = vPlace - uHits[i].xyz;
+		float far = length(vec3(off.xy, off.z * 0.4)) / size;
+		float fade = (1.0 - age) * (1.0 - age);
+		float spot = exp(-far * far * 3.5);
+		float ring = exp(-pow((far - 0.2 - age * 1.6) * 5.0, 2.0)) * 0.6;
+		float reach = exp(-far * far * 0.7);
+		float here;
+		if (kind < 0.5) {
+			// Energy: a soft bloom, one ripple, and the cells around it lit along their seams.
+			here = spot + ring + reach * (seam * 0.8 + 0.06);
+		} else if (kind < 1.5) {
+			// Kinetic: a hard point and tight ripples racing off it.
+			float ripples = pow(max(sin(far * 16.0 - age * 34.0), 0.0), 6.0) * exp(-far * 1.6);
+			here = exp(-far * far * 14.0) * 1.6 + ripples * 0.9 + reach * seam * twinkle * 0.7;
+		} else if (kind < 2.5) {
+			// Explosive: a wide wash that boils, and a slow thick ring.
+			float thick = exp(-pow((far - 0.15 - age * 1.1) * 2.6, 2.0)) * 0.7;
+			here = spot * (0.7 + cloud * 0.9) + thick + reach * (cloud * 0.35 + seam * 0.3);
+		} else if (kind < 3.5) {
+			// Thermal: whole cells glow and are slow to cool.
+			fade = 1.0 - age * age;
+			here = spot * 0.8 + reach * (1.0 - seam) * (0.25 + 0.6 * step(cell.y, 1.0 - age)) * cloud;
+		} else {
+			// EMP: arcs crawl over far more of the shield than was hit.
+			float wide = exp(-far * far * 0.12);
+			here = spot * 0.6 + wide * (arcs * 1.3 + seam * twinkle * 0.5) + ring * 0.5;
+		}
+		light += uTints[i] * strength * fade * here;
 	}
 	float rim = pow(1.0 - normal.z, 2.0);
 	light *= 0.4 + 1.5 * rim;
-	vec3 shown = min(pow(uColor * light * 2.2 + light * light * 0.25, vec3(0.8)), 1.0);
+	float most = max(light.r, max(light.g, light.b));
+	vec3 shown = min(pow(light * 2.2 + most * most * 0.25, vec3(0.8)), 1.0);
 	color = vec4(shown, max(shown.r, max(shown.g, shown.b)) * 0.3);
 }`;
 
@@ -59,6 +132,19 @@ export interface ShieldHit {
 	/** 0 to 1. */
 	strength: number;
 	at: number;
+	/** How far it spreads, in model units. */
+	size: number;
+	/** What hit it, which decides how it shows. */
+	type: DamageType;
+	color: LinearColor;
+}
+
+/** The color a shield lights up in for a weapon: partly its own blue, partly the shot's. */
+export function shieldTint(type: DamageType, shot?: LinearColor): LinearColor {
+	const kind = DAMAGE_TYPES[type].shield;
+	return COLOR.map(
+		(part, i) => part * 0.35 + kind[i] * 0.35 + (shot?.[i] ?? kind[i]) * 0.3
+	) as LinearColor;
 }
 
 /** A smooth shell around a ship that follows its outline. */
@@ -118,7 +204,7 @@ export class Shields {
 	constructor(private gl: WebGL2RenderingContext) {
 		this.program = compileProgram(gl, VERTEX, FRAGMENT);
 		this.at = Object.fromEntries(
-			['uRotation', 'uReach', 'uColor', 'uHits', 'uStrengths'].map((name) => [
+			['uRotation', 'uReach', 'uHits', 'uLooks', 'uTints', 'uCells', 'uTime'].map((name) => [
 				name,
 				gl.getUniformLocation(this.program, name)
 			])
@@ -192,34 +278,43 @@ export class Shields {
 		return { vertices, buffer, count: data.length / 6, widths, ends, reach };
 	}
 
-	/** Adds the light of recent hits to the picture being drawn. Returns those that still show. */
+	/**
+	 * Adds the light of recent hits to the picture being drawn. `half` is half the ship's length in
+	 * pixels, which keeps the pattern as fine on a cruiser as on a shuttle. Returns the hits that still show.
+	 */
 	draw(
 		{ vertices, count, widths, ends }: ShieldShell,
 		hits: ShieldHit[],
 		rotation: Float32Array,
-		reach: number
+		reach: number,
+		half: number,
+		seconds: number
 	): ShieldHit[] {
 		const now = performance.now();
 		const shown = hits.filter(({ at }) => now - at < HIT_SECONDS * 1000);
 		if (!shown.length) return shown;
 		const { gl, at } = this;
 		const places = new Float32Array(MOST_HITS * 4);
-		const strengths = new Float32Array(MOST_HITS);
+		const looks = new Float32Array(MOST_HITS * 3);
+		const tints = new Float32Array(MOST_HITS * 3);
 		shown.slice(-MOST_HITS).forEach((hit, i) => {
 			const y = Math.min(ends[1], Math.max(ends[0], hit.y));
 			const slice = Math.round(((y - ends[0]) / (ends[1] - ends[0])) * SLICES);
 			const x = Math.min(widths[slice], Math.max(-widths[slice], hit.x));
 			places.set([x, y, 0, (now - hit.at) / 1000 / HIT_SECONDS], i * 4);
-			strengths[i] = hit.strength;
+			looks.set([hit.strength, hit.size, STYLES.indexOf(hit.type)], i * 3);
+			tints.set(hit.color, i * 3);
 		});
 		gl.useProgram(this.program);
 		gl.disable(gl.DEPTH_TEST);
 		gl.enable(gl.BLEND);
 		gl.uniformMatrix3fv(at.uRotation, false, rotation);
 		gl.uniform1f(at.uReach, reach);
-		gl.uniform3fv(at.uColor, COLOR);
 		gl.uniform4fv(at.uHits, places);
-		gl.uniform1fv(at.uStrengths, strengths);
+		gl.uniform3fv(at.uLooks, looks);
+		gl.uniform3fv(at.uTints, tints);
+		gl.uniform1f(at.uCells, half / CELL);
+		gl.uniform1f(at.uTime, seconds % 600);
 		gl.bindVertexArray(vertices);
 		gl.drawArrays(gl.TRIANGLES, 0, count);
 		return shown;

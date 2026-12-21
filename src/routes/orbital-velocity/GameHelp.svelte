@@ -10,12 +10,17 @@
 	const CONTROLS = [
 		[
 			'Arrows or WASD',
-			'Fly. Down or S turns you against your momentum, ready to slow down. With retro thrusters it brakes instead.'
+			'Fly. Down or S turns you against your momentum, ready to slow down. With retro thrusters or an inertialess drive it brakes instead.'
 		],
 		['Click', 'Fly to a spot in space. Flying by hand takes over again.'],
 		['Double-click', 'On a planet or station, fly there.'],
 		['Right-click', 'See what you can do with what is under the pointer.'],
-		['Space', 'Hold to fire your weapons. Turrets aim at the closest rock by themselves.'],
+		[
+			'Space',
+			'Hold to fire your guns, turrets and mining tools. Turrets aim by themselves, at ships that are shooting at you first.'
+		],
+		['X', 'Hold to launch rockets, missiles, torpedoes and bombs.'],
+		['Q', 'Pick which launcher X fires, or all of them at once.'],
 		['Mouse wheel', 'Zoom in on your ship, or out to see more around it.'],
 		['Z', 'Light the afterburner, if you have one fitted.'],
 		['Tab or click', 'Target a ship, planet or station. Tab starts with the closest ship.'],

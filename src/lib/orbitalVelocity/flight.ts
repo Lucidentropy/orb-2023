@@ -1,5 +1,5 @@
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
-import type { ShipState, SystemObject } from '$lib/types/orbitalVelocity';
+import type { ShipState, ShipStats, SystemObject } from '$lib/types/orbitalVelocity';
 
 /** How far past an object's edge a ship can still land, in pixels. */
 const LANDING_REACH = 40;
@@ -39,6 +39,31 @@ export function brake(ship: ShipState, deceleration: number, dt: number): boolea
 	ship.vx *= kept;
 	ship.vy *= kept;
 	return true;
+}
+
+/** How many times faster than its ship an inertialess drive turns the way it moves. */
+const MOMENTUM_TURN = 4;
+
+/**
+ * Turns a ship's momentum toward its nose, at the same speed. A ship that's going backwards, as after
+ * bouncing off a rock, is slowed down first.
+ */
+export function alignMomentum(
+	ship: ShipState,
+	{ acceleration, turnRate }: Pick<ShipStats, 'acceleration' | 'turnRate'>,
+	dt: number
+): void {
+	const speed = Math.hypot(ship.vx, ship.vy);
+	if (!speed) return;
+	const course = Math.atan2(ship.vx, -ship.vy);
+	const off = shortestTurn(course, ship.angle);
+	if (Math.abs(off) > Math.PI / 2) {
+		brake(ship, acceleration, dt);
+		return;
+	}
+	const heading = course + Math.sign(off) * Math.min(Math.abs(off), turnRate * MOMENTUM_TURN * dt);
+	ship.vx = Math.sin(heading) * speed;
+	ship.vy = -Math.cos(heading) * speed;
 }
 
 /** Moves a ship by its speed, and by its engines while they're on. `maxSpeed` only holds back its engines. */

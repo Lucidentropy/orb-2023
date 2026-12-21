@@ -5,7 +5,8 @@ import {
 	JUMP_FUEL,
 	toughnessOf
 } from '$lib/data/orbitalVelocity/outfits';
-import type { SavedShip } from '$lib/types/orbitalVelocity';
+import { recover, takeHit } from '$lib/orbitalVelocity/combat';
+import type { SavedShip, Weapon } from '$lib/types/orbitalVelocity';
 
 /** Damage for each pixel per second that a collision changes the ship's speed by, past the first few. */
 const BUMP_DAMAGE = 0.04;
@@ -16,6 +17,8 @@ export class Condition {
 	shield = 0;
 	health = 0;
 	fuel = 0;
+	/** Seconds that the shield is kept from recharging, after an ion or EMP hit. */
+	stalled = 0;
 
 	constructor(ship: SavedShip) {
 		this.restore(ship);
@@ -24,13 +27,11 @@ export class Condition {
 
 	restore(ship: SavedShip): void {
 		const { shield, health } = toughnessOf(ship);
-		Object.assign(this, { shield, health });
+		Object.assign(this, { shield, health, stalled: 0 });
 	}
 
 	step(dt: number, ship: SavedShip): void {
-		const { shield, health, shieldRecharge, healthRepair } = toughnessOf(ship);
-		this.shield = Math.min(shield, this.shield + shieldRecharge * dt);
-		this.health = Math.min(health, this.health + healthRepair * dt);
+		recover(this, toughnessOf(ship), dt);
 		this.fuel = Math.min(fuelCapacityOf(ship), this.fuel + effectsOf(ship).fuelRegen * dt);
 	}
 
@@ -42,6 +43,11 @@ export class Condition {
 	/** Burns a jump's fuel. Jumping on an empty tank is still allowed for now. */
 	burnJump(): void {
 		this.fuel = Math.max(0, this.fuel - JUMP_FUEL);
+	}
+
+	/** Takes a weapon's hit, less whatever the ship's outfits shrug off. Returns whether the shield or the hull took it. */
+	hit(weapon: Weapon, share: number, ship: SavedShip): 'shield' | 'hull' {
+		return takeHit(this, weapon, share, effectsOf(ship).resist);
 	}
 
 	/** Takes damage off the shield first. The hull always keeps its last point, as ships can't be destroyed yet. */

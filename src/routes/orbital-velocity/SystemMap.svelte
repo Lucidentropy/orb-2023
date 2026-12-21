@@ -13,6 +13,8 @@
 		route: StarSystem[];
 		/** IDs of the systems the player has been to. */
 		explored: string[];
+		/** IDs of the systems an area map has filled in. */
+		charted: string[];
 		onroute: (route: StarSystem[]) => void;
 		onjump: () => void;
 		/** Jumps straight to the end of the course, from anywhere. Only given on the dev server. */
@@ -20,7 +22,7 @@
 		onclose: () => void;
 	}
 
-	let { current, route, explored, onroute, onjump, onskip, onclose }: Props = $props();
+	let { current, route, explored, charted, onroute, onjump, onskip, onclose }: Props = $props();
 
 	/** Screen pixels to a map unit. It scrolls where the smallest doesn't fit. */
 	const SCALES = { min: 0.9, max: 2.4 };
@@ -160,7 +162,10 @@
 					class={[
 						'block h-3.5 w-3.5 rounded-full border-2',
 						route.includes(system) ? 'border-(--game-course)' : 'border-orb-highlight',
-						known && (route.includes(system) ? 'bg-(--game-course)' : 'bg-orb-highlight')
+						known && (route.includes(system) ? 'bg-(--game-course)' : 'bg-orb-highlight'),
+						!known &&
+							charted.includes(system.id) &&
+							(route.includes(system) ? 'bg-(--game-course)/35' : 'bg-orb-highlight/35')
 					]}
 				></span>
 				{#if route.length > 1 && route.includes(system)}
@@ -191,7 +196,10 @@
 			</span>
 		</p>
 		<p class="m-0 text-orb-muted">
-			{explored.includes(picked.id)
+			{#if !explored.includes(picked.id) && charted.includes(picked.id)}
+				Not visited yet. Your area map shows:
+			{/if}
+			{explored.includes(picked.id) || charted.includes(picked.id)
 				? picked.objects.map(({ name }) => name).join(', ') || 'Empty space'
 				: 'Not explored yet'}
 		</p>

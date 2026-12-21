@@ -19,18 +19,24 @@
 		jumpDistanceOf,
 		JUMP_FUEL,
 		massOf,
-		stockFit,
+		mountName,
 		toughnessOf,
 		weaponsOn
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 	import { specialLook } from '$lib/data/orbitalVelocity/specialPilots';
-	import { bearingTo, findSystem, STARTING_SYSTEM } from '$lib/data/orbitalVelocity/systems';
+	import {
+		bearingTo,
+		findSystem,
+		STARTING_SYSTEM,
+		systemsWithin
+	} from '$lib/data/orbitalVelocity/systems';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
-	import { SHOT_SPARKS } from '$lib/data/orbitalVelocity/weapons';
+	import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 	import { Autopilot } from '$lib/orbitalVelocity/autopilot';
 	import { PHENOMENA } from '$lib/data/orbitalVelocity/phenomena';
 	import {
+		alignMomentum,
 		INERTIA_DAMPENING,
 		approach,
 		brake,
@@ -55,7 +61,8 @@
 		ShipState,
 		StarSystem,
 		SystemObject,
-		Weapon
+		Weapon,
+		WeaponId
 	} from '$lib/types/orbitalVelocity';
 	import ChangeLog from './ChangeLog.svelte';
 	import Codex from './Codex.svelte';
@@ -97,6 +104,8 @@
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
+	import { NpcCombat } from './npcCombat';
+	import { showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
 	import GameHelp from './GameHelp.svelte';
 	import HailWindow, { type Hail } from './HailWindow.svelte';
@@ -141,6 +150,7 @@
 	/** Rocks slower than this, in pixels per second, don't light up the shield. */
 	const SHIELD_SPEED = 15;
 	const EXPLORED_KEY = 'orbital-velocity:explored';
+	const CHARTED_KEY = 'orbital-velocity:charted';
 	const HELPED_KEY = 'orbital-velocity-helped';
 
 	interface Props {
@@ -198,6 +208,8 @@
 	let editTab = $state<'system' | 'objects' | 'add'>('system');
 	let course = $derived<StarSystem | null>(route[0] ?? null);
 	let explored = $state<string[]>([...new Set([STARTING_SYSTEM.id, home.id])]);
+	/** Systems that an area map has filled in, whether or not the player has been there. */
+	let charted = $state<string[]>([]);
 	let inHyperspace = $state(false);
 	let port = $state.raw<SystemObject | null>(docked);
 	let ownShip = $state.raw(saved.ship);
@@ -240,6 +252,9 @@
 	let jump: Jump | null = null;
 	let autopilot: Autopilot | null = null;
 	const shots = new Shots();
+	const combat = new NpcCombat();
+	/** The launcher that the launch key fires, or null for all of them. */
+	let launcher: WeaponId | null = null;
 	const defenses = new DefenseTurrets();
 	const afterburner = new Afterburner();
 	const condition = new Condition(saved.ship);
@@ -266,7 +281,14 @@
 	let boxed = $derived(small && !full);
 	let notice = { text: '', until: 0 };
 
-	const keys = { left: false, right: false, thrust: false, reverse: false, fire: false };
+	const keys = {
+		left: false,
+		right: false,
+		thrust: false,
+		reverse: false,
+		fire: false,
+		launch: false
+	};
 	const others = new ShipPlayback();
 	/** Other ships that have been seen going into hyperspace, so each flashes once. */
 	const jumpedOut = new Set<string>();
@@ -304,7 +326,8 @@
 		w: 'thrust',
 		ArrowDown: 'reverse',
 		s: 'reverse',
-		' ': 'fire'
+		' ': 'fire',
+		x: 'launch'
 	};
 
 	type ViewSize = 'small' | 'screen' | 'full';
@@ -378,18 +401,6 @@
 		return found?.[0] ?? null;
 	}
 
-	const stock = new Map<ShipClassId, ShownWeapon[]>();
-
-	/** What ships that nobody is playing are armed with. */
-	function stockWeapons(id: ShipClassId): ShownWeapon[] {
-		let weapons = stock.get(id);
-		if (!weapons) {
-			weapons = weaponsOn({ shipClass: id, ...stockFit(id) }).map((one) => ({ ...one, aim: 0 }));
-			stock.set(id, weapons);
-		}
-		return weapons;
-	}
-
 	/** Comes from the trader's ID, so that everyone sees the same ship. */
 	function traderLook(id: string, shipClass: ShipClassId) {
 		const random = seededRandom(Number(id.replace(/\D/g, '')));
@@ -403,7 +414,7 @@
 	}
 
 	function releaseKeys() {
-		Object.assign(keys, { left: false, right: false, thrust: false, reverse: false, fire: false });
+		for (const key of Object.keys(keys) as (keyof typeof keys)[]) keys[key] = false;
 	}
 
 	/** An object being moved with the system editor. `grab` is from the pointer to its middle, once it moves. */
@@ -589,47 +600,105 @@
 		}
 	}
 
-	/** Turns the turrets, fires while Space is held, and moves the shots on. */
+	/** The launchers on the ship, one of each kind, with what each is called. */
+	function launchers(): { id: WeaponId; name: string }[] {
+		const found = new Map<WeaponId, string>();
+		for (const { index, weapon } of weaponsOn(ownShip))
+			if (weapon.secondary && !weapon.auto && !found.has(weapon.id))
+				found.set(weapon.id, mountName(ownShip, index) ?? weapon.id);
+		return [...found].map(([id, name]) => ({ id, name }));
+	}
+
+	/** Goes on to the next launcher, and after the last one back to firing all of them. */
+	function nextLauncher() {
+		if (port || inHyperspace) return;
+		const fitted = launchers();
+		if (!fitted.length) return notify('No launchers fitted');
+		const next = fitted[fitted.findIndex(({ id }) => id === launcher) + 1];
+		launcher = next?.id ?? null;
+		notify(
+			next ? `Launch key fires the ${next.name.toLowerCase()}` : 'Launch key fires every launcher'
+		);
+	}
+
+	/** The ships around that can be hit just now. */
+	function inReach(): [string, ShipState][] {
+		return shown.filter(([id, ship]) => docking.get(id) === 1 && !ship.jumping && !ship.landed);
+	}
+
+	/** Turns the turrets, fires while Space or X is held, moves the shots on, and lets whoever was provoked fire back. */
 	function shoot(dt: number) {
-		const weapons = port || jump ? [] : weaponsOn(ownShip);
-		shots.ships = shown.map(([id, { x, y, shipClass }]) => ({
+		const away = !!port || !!jump || shipScale < 0.5;
+		const weapons = away ? [] : weaponsOn(ownShip);
+		const around = inReach();
+		shots.ships = around.map(([id, { x, y, vx, vy, shipClass }]) => ({
 			id,
 			x,
 			y,
-			size: SHIPS[shipClass].stats.length
+			vx,
+			vy,
+			size: SHIPS[shipClass].stats.length,
+			hostile: combat.isHostile(id)
 		}));
 		shots.locked = targetShip;
-		shots.fire(me, weapons, keys.fire, dt, scene.asteroids, (weapon, shot) =>
+		shots.threats = combat.threats();
+		shots.finder = (x, y) =>
+			around.find(([, ship]) => ships.covers(ship, x - ship.x, y - ship.y))?.[0] ?? null;
+		if (launcher && !weapons.some(({ weapon }) => weapon.id === launcher)) launcher = null;
+		const trigger = { guns: keys.fire, launchers: keys.launch, launcher };
+		shots.fire(me, weapons, trigger, dt, scene.asteroids, (weapon, shot) =>
 			ships.muzzle(myId, me, weapon, shot)
 		);
-		const findShip = (x: number, y: number) =>
-			shown.find(
-				([id, ship]) =>
-					docking.get(id) === 1 && !ship.jumping && ships.covers(ship, x - ship.x, y - ship.y)
-			)?.[0] ?? null;
-		showHits(shots.step(dt, scene.asteroids, findShip));
+		showHits(shots.step(dt, scene.asteroids));
 		showHits(defenses.step(defenses.placed(system), dt, scene.asteroids, ships));
+		const player = away
+			? null
+			: {
+					id: myId,
+					x: me.x,
+					y: me.y,
+					vx: me.vx,
+					vy: me.vy,
+					size: SHIPS[me.shipClass].stats.length,
+					covers: (x: number, y: number) => ships.covers(me, x - me.x, y - me.y)
+				};
+		const fighting = around.filter(([id]) => traders.has(id));
+		showHits(combat.step(dt, fighting, player, shots.flying(), scene.asteroids, ships));
+		combat.keep((id) => traders.has(id));
 	}
 
-	/** Sparks where shots hit, a flash of shield on ships, and dust off rocks. */
+	/** What shots throw up where they land, the light of shields that stopped them, and dust off rocks. */
 	function showHits(hits: ShotHit[]) {
 		for (const hit of hits) {
-			const { x, y, rock, weapon, angle, broke } = hit;
+			const { x, y, rock, weapon, broke, share } = hit;
+			if (rock) {
+				showImpact(effects, hit, 'rock');
+				dustOff(rock, broke ? rock : { x, y }, broke ? 1 : 0.06);
+				continue;
+			}
+			if (hit.ship === myId) {
+				// Blasts and near misses light less of the shield than a square hit.
+				const on = condition.hit(weapon, share, ownShip);
+				if (on === 'shield') ships.hitShield(myId, me, x - me.x, y - me.y, 0.5 + share / 2, weapon);
+				showImpact(effects, hit, on);
+				continue;
+			}
 			const struck = shown.find(([id]) => id === hit.ship)?.[1];
-			if (hit.ship && struck) ships.hitShield(hit.ship, struck, x - struck.x, y - struck.y, 0.85);
-			effects.burst(SHOT_SPARKS, {
-				x,
-				y,
-				vx: 0,
-				vy: 0,
-				heading: angle + Math.PI,
-				color: weapon.color,
-				count: 10,
-				speed: 220,
-				size: 1,
-				over: 0
-			});
-			if (rock) dustOff(rock, broke ? rock : { x, y }, broke ? 1 : 0.06);
+			if (!hit.ship || !struck) {
+				showImpact(effects, hit, 'hull');
+				continue;
+			}
+			// Other players can't be hurt yet, so their shields always hold.
+			const result = traders.has(hit.ship)
+				? combat.struck(hit.ship, struck, weapon, share, shown, factions)
+				: { on: 'shield' as const, provoked: false };
+			if (result.on === 'shield')
+				ships.hitShield(hit.ship, struck, x - struck.x, y - struck.y, 0.5 + share / 2, weapon);
+			showImpact(effects, hit, result.on);
+			if (result.provoked) {
+				notify(`${nameOf(hit.ship)} is firing back`);
+				targetShip ??= hit.ship;
+			}
 		}
 	}
 
@@ -925,6 +994,20 @@
 		}
 	}
 
+	/** Adds what the ship's area map shows from here to the player's own map. */
+	function chart() {
+		const { charts } = effectsOf(ownShip);
+		if (!charts) return;
+		const found = systemsWithin(system, charts).filter(({ id }) => !charted.includes(id));
+		if (!found.length) return;
+		charted.push(...found.map(({ id }) => id));
+		try {
+			localStorage.setItem(CHARTED_KEY, JSON.stringify(charted));
+		} catch {
+			// The area map fills it in again next time.
+		}
+	}
+
 	/** Loads the next system ahead of time, so that the jump doesn't have to wait for it. */
 	function setRoute(next: StarSystem[]) {
 		if (next[0] !== route[0]) jumpWhenReady = false;
@@ -982,7 +1065,15 @@
 		if (condition.fuel < JUMP_FUEL)
 			notify('Out of fuel. Jumping anyway while fuel is being tested');
 		condition.burnJump();
-		setOff(new Jump(system, course, me, { jumpDistance: jumpDistanceOf(ownShip), calm: isCalm() }));
+		const { runningJump, jumpTime } = effectsOf(ownShip);
+		setOff(
+			new Jump(system, course, me, {
+				jumpDistance: jumpDistanceOf(ownShip),
+				calm: isCalm(),
+				running: runningJump,
+				time: jumpTime
+			})
+		);
 	}
 
 	function setOff(next: Jump) {
@@ -1037,6 +1128,7 @@
 			effects.clear();
 			jumpOuts.clear();
 			shots.clear();
+			combat.clear();
 			defenses.clear();
 		} else if (jump.phase === 'arrive') {
 			const left = { system: jump.from, scene };
@@ -1049,6 +1141,7 @@
 			inHyperspace = false;
 			pilots = 1;
 			explore(system.id);
+			chart();
 		} else if (jump.phase === 'done') {
 			notify(
 				jump.gated
@@ -1072,6 +1165,7 @@
 		ownShip = { ...ownShip, ...fit };
 		fitSent = false;
 		condition.restore(ownShip);
+		chart();
 	}
 
 	/** A ship without a faction has its markings in its accent color. */
@@ -1140,12 +1234,14 @@
 		ships.leaning = false;
 		const ship = SHIPS.shuttle;
 		const state: ShipState = { ...me, shipClass: ship.id, angle, thrust: false, boost: false };
-		const mount: MountKind = weapon.look === 'turret' ? 'turret' : 'gun';
+		const mount: MountKind = weapon.turret ? 'turret' : 'gun';
 		const shown = [{ mount, at: [0, 0, 0] as [number, number, number], aim: 0, weapon }];
+		// Long weapons are drawn smaller, so the whole of each fits.
+		const scale = 0.9 * Math.min(1, 1.4 / weaponReach(weapon.look));
 		stage.print(ctx, () => {
 			stage.translate(size / 2, size / 2);
 			stage.zoom((size * 0.75) / ship.stats.length);
-			ships.draw('codex-weapon', state, 0, 0, ownPaint(), undefined, shown, 0.55);
+			ships.draw('codex-weapon', state, 0, 0, ownPaint(), undefined, shown, scale);
 		});
 		ships.viewTilt = VIEW_TILT;
 		ships.leaning = true;
@@ -1290,7 +1386,7 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, Y, Z, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, Y, Z, Q, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
 		const commands: Record<string, () => void> = {
@@ -1299,6 +1395,7 @@
 			j: startJump,
 			y: hailTarget,
 			z: boost,
+			q: nextLauncher,
 			o: () => togglePanel('options'),
 			h: () => togglePanel('help')
 		};
@@ -1376,10 +1473,12 @@
 		if (keys.left || keys.right || keys.thrust || keys.reverse) autopilot = null;
 		if (keys.left) me.angle -= turnRate * dt;
 		if (keys.right) me.angle += turnRate * dt;
-		const { retroThrusters: hasRetros, inertiaDampeners } = effectsOf(ownShip);
-		me.retro = hasRetros && keys.reverse && !keys.thrust && brake(me, acceleration, dt);
+		const { retroThrusters: hasRetros, inertiaDampeners, inertialess } = effectsOf(ownShip);
+		const straight = hasRetros || inertialess;
+		const slowing = straight && keys.reverse && !keys.thrust && brake(me, acceleration, dt);
+		me.retro = hasRetros && slowing;
 		const turning = keys.left || keys.right;
-		if (keys.reverse && !hasRetros && !turning && Math.hypot(me.vx, me.vy) > 1) {
+		if (keys.reverse && !straight && !turning && Math.hypot(me.vx, me.vy) > 1) {
 			const retro = Math.atan2(-me.vx, me.vy);
 			const turn = shortestTurn(me.angle, retro);
 			me.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
@@ -1393,8 +1492,9 @@
 				statsOf(ownShip),
 				dt,
 				(...path) => scene.asteroids.inTheWay(...path),
-				hasRetros
+				straight
 			);
+			me.retro &&= hasRetros;
 			if (landing && object && approach(object, me, reachFor(object)) === 'ready') {
 				aimAt(object);
 				land();
@@ -1402,7 +1502,8 @@
 			}
 			if (arrived) autopilot = null;
 		}
-		const coasting = !autopilot && !me.thrust && !me.retro;
+		if (inertialess && !autopilot) alignMomentum(me, { acceleration, turnRate }, dt);
+		const coasting = !autopilot && !me.thrust && !slowing;
 		if (coasting && inertiaDampeners) {
 			brake(me, acceleration * INERTIA_DAMPENING, dt);
 		}
@@ -1503,6 +1604,22 @@
 				note: `${Math.floor(condition.fuel / JUMP_FUEL)} jumps`
 			}
 		];
+		const fitted = launchers();
+		const picked = fitted.find(({ id }) => id === launcher);
+		if (fitted.length) {
+			// How close the slowest of them is to being ready again.
+			const ready = weaponsOn(ownShip)
+				.filter(({ weapon }) => weapon.secondary && (!picked || weapon.id === picked.id))
+				.map(({ index, weapon }) => shots.readyOf(index, weapon));
+			const value = Math.min(...ready);
+			bars.push({
+				label: picked?.name ?? 'Launchers',
+				value,
+				most: 1,
+				color: palette.hull,
+				note: value === 1 ? 'X' : ''
+			});
+		}
 		if (effectsOf(ownShip).afterburner)
 			bars.push({
 				label: 'Afterburner',
@@ -1552,7 +1669,9 @@
 				name: nameOf(targetShip),
 				detail: `${SHIPS[ship.shipClass].name} · ${sizeClassOf(SHIPS[ship.shipClass]).name}`,
 				distance: Math.hypot(ship.x - me.x, ship.y - me.y),
-				wire: wires.ship(ship.shipClass, ships.lookOf(targetShip, ship.shipClass))
+				wire: wires.ship(ship.shipClass, ships.lookOf(targetShip, ship.shipClass)),
+				condition: combat.conditionOf(targetShip),
+				hostile: combat.isHostile(targetShip)
 			};
 		if (!target) return null;
 		return {
@@ -1574,7 +1693,8 @@
 				ship,
 				trader: traders.has(id),
 				faction: factions.get(id),
-				targeted: id === targetShip
+				targeted: id === targetShip,
+				hostile: combat.isHostile(id)
 			})),
 			scanMass,
 			scanFaction,
@@ -1640,9 +1760,12 @@
 		try {
 			const known: unknown = JSON.parse(localStorage.getItem(EXPLORED_KEY) ?? '[]');
 			if (Array.isArray(known)) for (const id of known) if (findSystem(id)) explore(id);
+			const drawn: unknown = JSON.parse(localStorage.getItem(CHARTED_KEY) ?? '[]');
+			if (Array.isArray(drawn)) charted = drawn.filter((id) => findSystem(id));
 		} catch {
 			// Starts again from the first system.
 		}
+		chart();
 
 		// Nothing is moving behind the title screen, so only the page transition has to be waited for.
 		const settled = afterPaint();
@@ -1846,6 +1969,7 @@
 			// Hyperspace covers whatever is under it, the own ship's exhaust included.
 			const covered = !!jump && jump.opening.outer > 0;
 			shots.smoke(effects, now, dt);
+			combat.smoke(effects, now, dt);
 			defenses.smoke(effects, now, dt);
 			if (!covered) effects.draw();
 			const drawOwn = () => {
@@ -1897,7 +2021,7 @@
 				};
 				const paint = paintOf(id);
 				const scale = docking.get(id) ?? 1;
-				const weapons = traders.has(id) ? stockWeapons(ship.shipClass) : [];
+				const weapons = traders.has(id) ? combat.shown(id, ship.shipClass, factions.get(id)) : [];
 				zoomed(() => {
 					addWake(stage, x, y, ship, maxSpeed, length * 0.5);
 					stage.lights.draw();
@@ -1906,8 +2030,9 @@
 					ships.draw(id, ship, 0, 0, paint, light, weapons);
 				});
 				const [sx, sy] = [x * near, y * near];
-				marks.fillStyle = palette.highlight;
-				if (!traders.has(id) || id === targetShip || id === hovered)
+				const hostile = combat.isHostile(id);
+				marks.fillStyle = hostile ? palette.low : palette.highlight;
+				if (!traders.has(id) || id === targetShip || id === hovered || hostile)
 					marks.fillText(
 						`${nameOf(id)} · ${sizeClassOf(SHIPS[ship.shipClass]).name}`,
 						sx,
@@ -1915,7 +2040,9 @@
 					);
 				if (id !== targetShip) continue;
 				marks.lineWidth = 2;
+				marks.strokeStyle = hostile ? palette.low : palette.highlight;
 				drawBrackets(marks, sx, sy, (length / 2) * near + 10, 8);
+				marks.strokeStyle = palette.highlight;
 				marks.lineWidth = 1;
 			}
 			if (jump) {
@@ -1940,6 +2067,19 @@
 			if (!covered && !port)
 				zoomed(() => {
 					shots.addShots(stage, cx, cy);
+					combat.addShots(stage, cx, cy);
+					for (const [id, ship] of shown) {
+						const theirs = combat.shotsOf(id);
+						if (!theirs?.busy && !combat.isHostile(id)) continue;
+						stage.translate(cx + ship.x, cy + ship.y);
+						theirs?.addFlashes(
+							stage,
+							ship,
+							weaponSize(SHIPS[ship.shipClass].stats.length),
+							(weapon, shot) => ships.muzzle(id, ship, weapon, shot)
+						);
+						stage.translate(-(cx + ship.x), -(cy + ship.y));
+					}
 					for (const guard of guards) {
 						guard.shots.addShots(stage, cx, cy);
 						stage.translate(cx + guard.state.x, cy + guard.state.y);
@@ -2150,6 +2290,7 @@
 					current={system}
 					{route}
 					{explored}
+					{charted}
 					onroute={setRoute}
 					onjump={startJump}
 					onskip={dev ? jumpToEnd : undefined}
@@ -2214,6 +2355,9 @@
 		</div>
 		<div class={['flex flex-wrap gap-2 select-none sm:hidden', port && 'hidden']}>
 			<button class="game-btn-secondary" {@attach hold('fire')}>Fire</button>
+			{#if weaponsOn(ownShip).some(({ weapon }) => weapon.secondary && !weapon.auto)}
+				<button class="game-btn-secondary" {@attach hold('launch')}>Launch</button>
+			{/if}
 			{#if effectsOf(ownShip).afterburner}
 				<button class="game-btn-secondary" onclick={() => press(boost)}>Boost</button>
 			{/if}

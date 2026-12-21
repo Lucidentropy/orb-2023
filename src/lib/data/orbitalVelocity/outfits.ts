@@ -1,5 +1,6 @@
 import { applyCodexEdits } from './codexEdits';
 import type {
+	DamageType,
 	Hardpoint,
 	MountKind,
 	Outfit,
@@ -11,12 +12,13 @@ import type {
 	ShipFit,
 	ShipLook,
 	ShipSpecs,
-	Weapon
+	Weapon,
+	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
 import { isObject } from './lookTuning';
 import { SHIPS } from './ships';
 import { JUMP_DISTANCE } from './space';
-import { WEAPONS } from './weapons';
+import { WEAPON_EDITIONS, WEAPONS, withEdition } from './weapons';
 
 /** Everything a ship can be fitted with, in the order the outfitter lists it. */
 export const OUTFITS: Record<OutfitId, Outfit> = {
@@ -313,6 +315,460 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		mount: null,
 		weapon: null,
 		effects: { clickToFly: true }
+	},
+	'pulse-laser': {
+		id: 'pulse-laser',
+		group: 'guns',
+		name: 'Pulse laser',
+		description:
+			'Saves up each shot for longer than the laser does. Fewer bolts, and each one counts.',
+		mass: 2,
+		price: 14000,
+		mount: 'gun',
+		weapon: 'pulse-laser',
+		effects: {}
+	},
+	'heavy-laser': {
+		id: 'heavy-laser',
+		group: 'guns',
+		name: 'Heavy laser',
+		description:
+			'A laser the size of a small ship’s engine. Slow to fire, with long bolts that hit hard.',
+		mass: 6,
+		price: 52000,
+		mount: 'gun',
+		weapon: 'heavy-laser',
+		effects: {}
+	},
+	lance: {
+		id: 'lance',
+		group: 'guns',
+		name: 'Lance',
+		description:
+			'Charges for a couple of seconds, then burns a line through whatever is in front of it.',
+		mass: 9,
+		price: 90000,
+		mount: 'gun',
+		weapon: 'lance',
+		effects: {}
+	},
+	'ion-cannon': {
+		id: 'ion-cannon',
+		group: 'guns',
+		name: 'Ion cannon',
+		description:
+			'Balls of charge that strip shields and keep them from coming back. Useless on a bare hull.',
+		mass: 5,
+		price: 46000,
+		mount: 'gun',
+		weapon: 'ion-cannon',
+		effects: {}
+	},
+	'plasma-cannon': {
+		id: 'plasma-cannon',
+		group: 'guns',
+		name: 'Plasma cannon',
+		description: 'Slow green blobs that melt plating. Short range, so get close.',
+		mass: 7,
+		price: 64000,
+		mount: 'gun',
+		weapon: 'plasma-cannon',
+		effects: {}
+	},
+	autocannon: {
+		id: 'autocannon',
+		group: 'guns',
+		name: 'Autocannon',
+		description: 'Throws a steady line of slugs. Shields shrug them off, hulls and rocks don’t.',
+		mass: 2,
+		price: 7000,
+		mount: 'gun',
+		weapon: 'autocannon',
+		effects: {}
+	},
+	'rotary-cannon': {
+		id: 'rotary-cannon',
+		group: 'guns',
+		name: 'Rotary cannon',
+		description: 'Six barrels, far too many rounds and no real idea where they go.',
+		mass: 4,
+		price: 21000,
+		mount: 'gun',
+		weapon: 'rotary-cannon',
+		effects: {}
+	},
+	'mass-driver': {
+		id: 'mass-driver',
+		group: 'guns',
+		name: 'Mass driver',
+		description: 'One heavy slug at a time. It shoves whatever it hits.',
+		mass: 6,
+		price: 34000,
+		mount: 'gun',
+		weapon: 'mass-driver',
+		effects: {}
+	},
+	'scatter-gun': {
+		id: 'scatter-gun',
+		group: 'guns',
+		name: 'Scatter gun',
+		description: 'Eight slugs in a wide cone. Hard to miss with up close, pointless from far away.',
+		mass: 3,
+		price: 16000,
+		mount: 'gun',
+		weapon: 'scatter-gun',
+		effects: {}
+	},
+	railgun: {
+		id: 'railgun',
+		group: 'guns',
+		name: 'Railgun',
+		description:
+			'A slug that crosses the screen before you’ve let go of the trigger, and keeps going through what it hits. Takes a while to charge.',
+		mass: 12,
+		price: 180000,
+		mount: 'gun',
+		weapon: 'railgun',
+		effects: {}
+	},
+	'autocannon-turret': {
+		id: 'autocannon-turret',
+		group: 'turrets',
+		name: 'Autocannon turret',
+		description: 'Twin autocannons that follow whatever you’re fighting.',
+		mass: 4,
+		price: 26000,
+		mount: 'turret',
+		weapon: 'autocannon-turret',
+		effects: {}
+	},
+	'beam-turret': {
+		id: 'beam-turret',
+		group: 'turrets',
+		name: 'Beam turret',
+		description: 'Holds a thin beam on its target for as long as you hold the trigger.',
+		mass: 6,
+		price: 58000,
+		mount: 'turret',
+		weapon: 'beam-turret',
+		effects: {}
+	},
+	'flak-turret': {
+		id: 'flak-turret',
+		group: 'turrets',
+		name: 'Flak turret',
+		description:
+			'Shells that burst near what they’re aimed at. For missiles, fighters and small rocks.',
+		mass: 5,
+		price: 40000,
+		mount: 'turret',
+		weapon: 'flak-turret',
+		effects: {}
+	},
+	'ion-turret': {
+		id: 'ion-turret',
+		group: 'turrets',
+		name: 'Ion turret',
+		description: 'An ion cannon that aims itself. It only bothers with ships.',
+		mass: 6,
+		price: 62000,
+		mount: 'turret',
+		weapon: 'ion-turret',
+		effects: {}
+	},
+	'plasma-turret': {
+		id: 'plasma-turret',
+		group: 'turrets',
+		name: 'Plasma turret',
+		description: 'A plasma cannon on a slow mount. Good against anything too big to dodge.',
+		mass: 9,
+		price: 88000,
+		mount: 'turret',
+		weapon: 'plasma-turret',
+		effects: {}
+	},
+	'missile-turret': {
+		id: 'missile-turret',
+		group: 'turrets',
+		name: 'Missile turret',
+		description: 'A box of missiles that points itself the right way before letting one go.',
+		mass: 7,
+		price: 76000,
+		mount: 'turret',
+		weapon: 'missile-turret',
+		effects: {}
+	},
+	'rail-turret': {
+		id: 'rail-turret',
+		group: 'turrets',
+		name: 'Railgun turret',
+		description:
+			'A railgun on a mount that turns very slowly. It picks something big and waits for the shot.',
+		mass: 16,
+		price: 260000,
+		mount: 'turret',
+		weapon: 'rail-turret',
+		effects: {}
+	},
+	'rail-battery': {
+		id: 'rail-battery',
+		group: 'turrets',
+		name: 'Rail battery',
+		description:
+			'Two rails as long as a small ship, for hitting things on the far side of a system.',
+		mass: 55,
+		price: 900000,
+		mount: 'heavy',
+		weapon: 'rail-battery',
+		effects: {}
+	},
+	'lance-battery': {
+		id: 'lance-battery',
+		group: 'turrets',
+		name: 'Lance battery',
+		description: 'A capital ship’s cutting beam. Half a second of it is usually enough.',
+		mass: 50,
+		price: 820000,
+		mount: 'heavy',
+		weapon: 'lance-battery',
+		effects: {}
+	},
+	'mortar-battery': {
+		id: 'mortar-battery',
+		group: 'turrets',
+		name: 'Mortar battery',
+		description: 'Lobs slow shells that go off near their target and take the neighbours with it.',
+		mass: 42,
+		price: 540000,
+		mount: 'heavy',
+		weapon: 'mortar-battery',
+		effects: {}
+	},
+	'hammer-rockets': {
+		id: 'hammer-rockets',
+		group: 'launchers',
+		name: 'Hammer rockets',
+		description: 'Rockets three times the size of the usual ones, two to a pod.',
+		mass: 7,
+		price: 48000,
+		mount: 'gun',
+		weapon: 'hammer-rocket',
+		effects: {}
+	},
+	'stiletto-launcher': {
+		id: 'stiletto-launcher',
+		group: 'launchers',
+		name: 'Stiletto launcher',
+		description:
+			'Small, very fast missiles that turn hard. Made for fighters, and they ignore anything big.',
+		mass: 5,
+		price: 72000,
+		mount: 'gun',
+		weapon: 'stiletto',
+		effects: {}
+	},
+	'swarm-rack': {
+		id: 'swarm-rack',
+		group: 'launchers',
+		name: 'Swarm rack',
+		description: 'Eight little missiles at once, each taking its own way there.',
+		mass: 8,
+		price: 95000,
+		mount: 'gun',
+		weapon: 'swarm',
+		effects: {}
+	},
+	'deluge-rack': {
+		id: 'deluge-rack',
+		group: 'launchers',
+		name: 'Deluge rack',
+		description: 'Twenty-four of them. It takes a while to reload, for obvious reasons.',
+		mass: 18,
+		price: 240000,
+		mount: 'gun',
+		weapon: 'deluge',
+		effects: {}
+	},
+	'heavy-torpedo-tube': {
+		id: 'heavy-torpedo-tube',
+		group: 'launchers',
+		name: 'Heavy torpedo tube',
+		description:
+			'A torpedo the size of a shuttle. Very slow, and only worth firing at something huge.',
+		mass: 26,
+		price: 320000,
+		mount: 'gun',
+		weapon: 'heavy-torpedo',
+		effects: {}
+	},
+	'emp-torpedo-tube': {
+		id: 'emp-torpedo-tube',
+		group: 'launchers',
+		name: 'EMP torpedo tube',
+		description: 'Goes off in a wide burst that takes down shields and leaves hulls alone.',
+		mass: 14,
+		price: 170000,
+		mount: 'gun',
+		weapon: 'emp-torpedo',
+		effects: {}
+	},
+	'interceptor-launcher': {
+		id: 'interceptor-launcher',
+		group: 'launchers',
+		name: 'Interceptor launcher',
+		description: 'Fires by itself at missiles and torpedoes coming in, and bursts next to them.',
+		mass: 5,
+		price: 66000,
+		mount: 'gun',
+		weapon: 'interceptor',
+		effects: {}
+	},
+	'cluster-launcher': {
+		id: 'cluster-launcher',
+		group: 'launchers',
+		name: 'Cluster launcher',
+		description: 'A missile that breaks up into seven small rockets just before it arrives.',
+		mass: 9,
+		price: 110000,
+		mount: 'gun',
+		weapon: 'cluster',
+		effects: {}
+	},
+	'mine-layer': {
+		id: 'mine-layer',
+		group: 'launchers',
+		name: 'Mine layer',
+		description: 'Leaves mines behind that wait most of a minute for something to come near.',
+		mass: 7,
+		price: 54000,
+		mount: 'gun',
+		weapon: 'mine',
+		effects: {}
+	},
+	'mining-laser': {
+		id: 'mining-laser',
+		group: 'tools',
+		name: 'Mining laser',
+		description:
+			'A cutting beam for rocks. It goes through them many times faster than a gun, and barely marks a ship.',
+		mass: 3,
+		price: 18000,
+		mount: 'gun',
+		weapon: 'mining-laser',
+		effects: {}
+	},
+	'mining-turret': {
+		id: 'mining-turret',
+		group: 'tools',
+		name: 'Mining turret',
+		description: 'A mining laser that finds the nearest big rock on its own.',
+		mass: 6,
+		price: 42000,
+		mount: 'turret',
+		weapon: 'mining-turret',
+		effects: {}
+	},
+	'breaching-charges': {
+		id: 'breaching-charges',
+		group: 'tools',
+		name: 'Breaching charges',
+		description: 'Shaped charges for cracking big rocks open. Drop one and back off.',
+		mass: 4,
+		price: 15000,
+		mount: 'gun',
+		weapon: 'breaching-charge',
+		effects: {}
+	},
+	repulsor: {
+		id: 'repulsor',
+		group: 'tools',
+		name: 'Repulsor',
+		description: 'Does no damage at all. It pushes rocks out of the way.',
+		mass: 4,
+		price: 22000,
+		mount: 'gun',
+		weapon: 'repulsor',
+		effects: {}
+	},
+	'reactive-armor': {
+		id: 'reactive-armor',
+		group: 'defense',
+		name: 'Reactive armor',
+		description: 'Plates that push back. Slugs and blasts do a quarter less to the hull.',
+		mass: 8,
+		price: 46000,
+		mount: null,
+		weapon: null,
+		effects: { resist: { kinetic: 0.25, explosive: 0.25 } }
+	},
+	'hardened-circuits': {
+		id: 'hardened-circuits',
+		group: 'defense',
+		name: 'Hardened circuits',
+		description: 'Shielded wiring, so ion and EMP weapons do far less.',
+		mass: 2,
+		price: 32000,
+		mount: null,
+		weapon: null,
+		effects: { resist: { emp: 0.6 } }
+	},
+	'inertialess-drive': {
+		id: 'inertialess-drive',
+		group: 'engines',
+		name: 'Inertialess drive',
+		description:
+			'The ship goes wherever it points, with no drifting. It keeps its speed when you let off the thrust, and brakes without turning around.',
+		mass: 6,
+		price: 240000,
+		mount: null,
+		weapon: null,
+		effects: { inertialess: true }
+	},
+	'running-start': {
+		id: 'running-start',
+		group: 'engines',
+		name: 'Running start',
+		description: 'Jumps to hyperspace at whatever speed you’re going, without stopping first.',
+		mass: 4,
+		price: 150000,
+		mount: null,
+		weapon: null,
+		effects: { runningJump: true }
+	},
+	'fold-coil': {
+		id: 'fold-coil',
+		group: 'engines',
+		name: 'Fold coil',
+		description: 'Halves the time it takes to charge a jump, and the time spent in hyperspace.',
+		mass: 3,
+		price: 90000,
+		mount: null,
+		weapon: null,
+		effects: { jumpTime: 0.5 }
+	},
+	'area-map': {
+		id: 'area-map',
+		group: 'electronics',
+		name: 'Area map',
+		description:
+			'Fills in the map one jump out from wherever you are. What it has shown stays on your map.',
+		mass: 1,
+		price: 4000,
+		mount: null,
+		weapon: null,
+		effects: { charts: 1 }
+	},
+	'extra-racking': {
+		id: 'extra-racking',
+		group: 'electronics',
+		name: 'Extra racking',
+		description:
+			'Finds 15% more upgrade space in corners nobody was using, and never less than 4 tons.',
+		mass: 0,
+		price: 60000,
+		mount: null,
+		weapon: null,
+		effects: { space: 0.15 }
 	}
 };
 
@@ -333,12 +789,13 @@ export function fuelCapacityOf(ship: ShipFit & { shipClass?: ShipClassId }): num
 
 /** The outfitter's sections, in the order it shows them, much as Escape Velocity sorts its outfits. */
 /** The groups that hold weapons. The rest are the ship's own systems. */
-export const WEAPON_GROUPS: OutfitGroup[] = ['guns', 'turrets', 'launchers'];
+export const WEAPON_GROUPS: OutfitGroup[] = ['guns', 'turrets', 'launchers', 'tools'];
 
 export const OUTFIT_GROUPS: Record<OutfitGroup, string> = {
 	guns: 'Guns',
 	turrets: 'Turrets',
 	launchers: 'Launchers',
+	tools: 'Mining and tools',
 	defense: 'Shields and armor',
 	engines: 'Engines',
 	electronics: 'Electronics'
@@ -394,13 +851,24 @@ export interface MountedWeapon extends Hardpoint {
 
 export function weaponsOn({
 	shipClass,
-	mounts
-}: Pick<SavedShip, 'shipClass' | 'mounts'>): MountedWeapon[] {
+	mounts,
+	editions
+}: Pick<SavedShip, 'shipClass' | 'mounts' | 'editions'>): MountedWeapon[] {
 	return hardpointsOf(shipClass).flatMap((hardpoint, index) => {
 		const outfit = mounts[index];
 		const weapon = outfit && OUTFITS[outfit].weapon;
-		return weapon ? [{ ...hardpoint, index, weapon: WEAPONS[weapon] }] : [];
+		if (!weapon) return [];
+		return [{ ...hardpoint, index, weapon: withEdition(WEAPONS[weapon], editions?.[index]) }];
 	});
+}
+
+/** What the weapon on a hardpoint is called, with its edition in front. */
+export function mountName({ mounts, editions }: ShipFit, index: number): string | null {
+	const outfit = mounts[index];
+	if (!outfit) return null;
+	const edition = editions?.[index];
+	const { name } = OUTFITS[outfit];
+	return edition ? `${WEAPON_EDITIONS[edition].name} ${name.toLowerCase()}` : name;
 }
 
 function isOutfit(id: unknown): id is OutfitId {
@@ -410,9 +878,28 @@ function isOutfit(id: unknown): id is OutfitId {
 const fitted = ({ mounts, outfits }: ShipFit): Outfit[] =>
 	[...mounts, ...outfits].flatMap((id) => (id ? [OUTFITS[id]] : []));
 
+/** What the weapon on one hardpoint weighs, which depends on its edition. */
+export function mountMass({ mounts, editions }: ShipFit, index: number): number {
+	const outfit = mounts[index];
+	if (!outfit) return 0;
+	const edition = editions?.[index];
+	return Math.round(OUTFITS[outfit].mass * (edition ? WEAPON_EDITIONS[edition].mass : 1));
+}
+
 /** Tons of upgrades on a ship. */
 export function spaceUsed(fit: ShipFit): number {
-	return fitted(fit).reduce((sum, { mass }) => sum + mass, 0);
+	const inside = fit.outfits.reduce((sum, id) => sum + OUTFITS[id].mass, 0);
+	return fit.mounts.reduce((sum, _, index) => sum + mountMass(fit, index), inside);
+}
+
+/** The least that an outfit which adds upgrade space makes room for, in tons. */
+const LEAST_EXTRA_SPACE = 4;
+
+/** Tons of upgrades a ship has room for, with whatever its outfits add. */
+export function spaceOf(id: ShipClassId, fit: ShipFit): number {
+	const { upgradeSpace } = SHIPS[id].specs;
+	const { space } = effectsOf(fit);
+	return upgradeSpace + (space && Math.max(LEAST_EXTRA_SPACE, Math.round(upgradeSpace * space)));
 }
 
 /** What a ship of a class comes with: its main battery, and weapons on about half of the rest, as far as there's room. */
@@ -458,8 +945,17 @@ export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 		if (!canCarry(id, OUTFITS[outfit])) return null;
 		outfits.push(outfit);
 	}
-	const fit = { mounts, outfits };
-	return spaceUsed(fit) <= SHIPS[id].specs.upgradeSpace ? fit : null;
+	const fit: ShipFit = { mounts, outfits };
+	if (value.editions !== undefined) {
+		if (!Array.isArray(value.editions) || value.editions.length > mounts.length) return null;
+		const editions = mounts.map((outfit, i): WeaponEditionId | null => {
+			const edition: unknown = (value.editions as unknown[])[i] ?? null;
+			const known = typeof edition === 'string' && Object.hasOwn(WEAPON_EDITIONS, edition);
+			return outfit && known ? (edition as WeaponEditionId) : null;
+		});
+		if (editions.some(Boolean)) fit.editions = editions;
+	}
+	return spaceUsed(fit) <= spaceOf(id, fit) ? fit : null;
 }
 
 /** Everything a ship's outfits do, added up, with what its class has built in. */
@@ -480,7 +976,13 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		acceleration: 0,
 		turning: 0,
 		healthRepair: 0,
-		clickToFly: false
+		clickToFly: false,
+		inertialess: false,
+		runningJump: false,
+		jumpTime: 1,
+		charts: 0,
+		space: 0,
+		resist: {} as Partial<Record<DamageType, number>>
 	};
 	for (const { effects } of fitted(ship)) {
 		all.afterburner ||= effects.afterburner ?? false;
@@ -499,6 +1001,14 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.turning += effects.turning ?? 0;
 		all.healthRepair += effects.healthRepair ?? 0;
 		all.clickToFly ||= effects.clickToFly ?? false;
+		all.inertialess ||= effects.inertialess ?? false;
+		all.runningJump ||= effects.runningJump ?? false;
+		all.jumpTime *= effects.jumpTime ?? 1;
+		all.charts = Math.max(all.charts, effects.charts ?? 0);
+		all.space += effects.space ?? 0;
+		// Two of the same stack as shares of what's left, so nothing ever reaches all of it.
+		for (const [type, share] of Object.entries(effects.resist ?? {}) as [DamageType, number][])
+			all.resist[type] = 1 - (1 - (all.resist[type] ?? 0)) * (1 - share);
 	}
 	return all;
 }
