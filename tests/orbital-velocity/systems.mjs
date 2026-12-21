@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { close, data, page } from './game.mjs';
+import { close, data, logic, page } from './game.mjs';
 
 const { SYSTEMS, findSystem, pathBetween } = await data('systems/index');
 const { generateSystem } = await data('systems/generate');
@@ -11,6 +11,12 @@ const { newObjectEntry, withAdded, takenFrom, putBack, takeOut, newObjectId } =
 const { scatterAsteroids, generateAsteroid } = await page('asteroids.ts');
 const { ASTEROID_CLASSES, ASTEROID_CLEARANCE } = await data('asteroids');
 const { SHIPS } = await data('ships');
+const { RING_STYLES, fillRings, restyleRings, ringStyleOf } = await data('ringLooks');
+const { PLANET_LOOKS } = await data('planets');
+const { readPlanetLook } = await data('lookTuning');
+const { randomLook } = await logic('randomLook');
+const { seededRandom } = await logic('random');
+const { randomPlanet } = await page('menuPlanet.ts');
 const { buildShipMesh, SHIP_FLOATS, DETAIL_LEVELS } = await page('modelMesh.ts');
 
 describe('System map and generation', () => {
@@ -69,6 +75,55 @@ describe('System map and generation', () => {
 			edited.objects.filter((o) => o.id !== station.id),
 			original.objects.filter((o) => o !== station)
 		);
+	});
+});
+
+describe('Planet rings', () => {
+	const ringed = (rings) => ({ ...PLANET_LOOKS.ringedGiant, rings });
+	test('every style can be saved, and is recognized whatever its seed and direction', () => {
+		for (const [id, { look }] of Object.entries(RING_STYLES)) {
+			assert.deepEqual(readPlanetLook(ringed(look))?.rings, look, id);
+			const turned = { ...RING_STYLES.banded.look, seed: 9, tilt: 0.5, angle: -0.5 };
+			const rings = restyleRings(turned, id);
+			assert.deepEqual([rings.seed, rings.tilt, rings.angle], [9, 0.5, -0.5], id);
+			assert.equal(ringStyleOf(rings), id);
+			assert.equal(ringStyleOf({ ...rings, opacity: 0.123 }), null, id);
+		}
+	});
+	test('rings saved without the newer settings stay plain bands', () => {
+		const { look } = RING_STYLES.banded;
+		const { seed, inner, outer, gap, gapWidth, ringlets, opacity, tilt, angle } = look;
+		const { primary, secondary } = look.colors;
+		const old = { seed, inner, outer, gap, gapWidth, ringlets, opacity, tilt, angle };
+		assert.deepEqual(fillRings({ ...old, colors: { primary, secondary } }), look);
+	});
+	test('title screen planets come with every feature of rings, thin and wide, within reach', () => {
+		const found = [];
+		for (let seed = 0; seed < 1500; seed++) {
+			const { rings } = randomPlanet(seededRandom(seed));
+			if (!rings) continue;
+			assert.ok(rings.inner >= 1.1 && rings.inner < rings.outer && rings.outer < 1.481);
+			found.push(rings);
+		}
+		const extras = ['softness', 'gaps', 'accents', 'clumps', 'waves', 'rocks', 'sparkle', 'glow'];
+		for (const key of extras) assert.ok(found.filter((rings) => rings[key] > 0.2).length > 10, key);
+		const widths = found.map(({ inner, outer }) => outer - inner);
+		assert.ok(Math.min(...widths) < 0.08 && Math.max(...widths) > 0.35);
+		assert.ok(found.some(({ contrast }) => contrast < 0.2));
+		assert.ok(found.some(({ contrast }) => contrast > 0.9));
+	});
+	test('random rings are allowed, and never change what is made after them', () => {
+		for (let seed = 1; seed <= 200; seed++) {
+			let draws = 0;
+			const from = seededRandom(seed);
+			const count = () => (draws++, from());
+			const look = randomLook(PLANET_LOOKS.ringedGiant, count);
+			const withRings = draws;
+			assert.ok(readPlanetLook(look), 'seed ' + seed);
+			draws = 0;
+			randomLook(ringed(null), count);
+			assert.equal(withRings - draws, 23);
+		}
 	});
 });
 

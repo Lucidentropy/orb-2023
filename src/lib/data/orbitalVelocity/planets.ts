@@ -1,4 +1,5 @@
 import type { ObjectOrbit, ObjectProps, Planet, PlanetLook } from '$lib/types/orbitalVelocity';
+import { fillRings, RING_STYLES, type SavedRings } from './ringLooks';
 
 /** Puts a planet in a system from its entry in the system's data file. */
 export function placePlanet(id: string, entry: unknown): Planet {
@@ -7,7 +8,8 @@ export function placePlanet(id: string, entry: unknown): Planet {
 		orbit = null,
 		...props
 	} = entry as Omit<ObjectProps, 'outfitter'> & {
-		look: Omit<PlanetLook, 'cities'> & Partial<PlanetLook>;
+		look: Omit<PlanetLook, 'cities' | 'rings'> &
+			Partial<Pick<PlanetLook, 'cities'>> & { rings: SavedRings | null };
 		orbit?: ObjectOrbit;
 	};
 	// Looks saved before there were shells or cities don't mention any.
@@ -24,6 +26,7 @@ export function placePlanet(id: string, entry: unknown): Planet {
 		orbit,
 		...look,
 		atmosphere,
+		rings: look.rings && fillRings(look.rings),
 		cities: look.cities ?? null
 	};
 }
@@ -100,18 +103,7 @@ export const PLANET_LOOKS = {
 			clouds: null,
 			shell: null
 		},
-		rings: {
-			seed: 3,
-			inner: 1.28,
-			outer: 2.25,
-			gap: 0.7,
-			gapWidth: 0.04,
-			ringlets: 6,
-			opacity: 0.95,
-			tilt: 0,
-			angle: 0,
-			colors: { primary: [0.62, 0.52, 0.38], secondary: [0.3, 0.23, 0.16] }
-		},
+		rings: RING_STYLES.banded.look,
 		cities: null
 	},
 	star: {

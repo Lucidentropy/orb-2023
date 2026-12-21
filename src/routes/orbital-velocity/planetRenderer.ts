@@ -64,6 +64,39 @@ function ringAxis(basis: number[], { tilt, angle }: PlanetRings): number[] {
 	return [x * c + y * s, y * c - x * s, z];
 }
 
+/**
+ * What both shaders with rings in them need. Their clock starts over every hour, in which everything
+ * goes around a whole number of times.
+ */
+function ringUniforms(
+	rings: PlanetRings | null,
+	basis: number[],
+	spin: number,
+	seconds: number
+): Uniforms {
+	if (!rings) return { uRing: [0, 0], uRingAxis: [0, 1, 0], uRingSide: [1, 0, 0] };
+	const axis = ringAxis(basis, rings);
+	const across = Math.hypot(axis[0], axis[1]);
+	const hour = (seconds / 3600) % 1;
+	return {
+		uRing: [rings.inner, rings.outer],
+		uRingGap: rings.gap,
+		uRingGapWidth: rings.gapWidth,
+		uRinglets: rings.ringlets,
+		uRingAxis: axis,
+		uRingSide: across > 0.001 ? [axis[1] / across, -axis[0] / across, 0] : [1, 0, 0],
+		uRingSeed: rings.seed,
+		uRingOpacity: rings.opacity,
+		uRingSoftness: rings.softness,
+		uRingContrast: rings.contrast,
+		uRingGaps: rings.gaps,
+		uRingClumps: rings.clumps,
+		uRingWaves: rings.waves,
+		uRingArms: rings.arms,
+		uRingHour: spin < 0 ? -hour : hour
+	};
+}
+
 const cloudSeed = ({ atmosphere }: Planet) => atmosphere?.clouds?.seed ?? null;
 
 /** Everything about a planet's cities that's in their map, to tell when it must be made again. */
@@ -322,15 +355,7 @@ export class PlanetRenderer {
 			uCloudTurn: [turned(cloudSpeed), turned(cloudSpeed + (clouds?.drift ?? 0) * 0.6)],
 			uCover: clouds?.cover ?? 0
 		};
-		const ring = {
-			uRing: rings ? [rings.inner, rings.outer] : [0, 0],
-			uRingGap: rings?.gap ?? 0,
-			uRingGapWidth: rings?.gapWidth ?? 0,
-			uRinglets: rings?.ringlets ?? 0,
-			uRingAxis: rings ? ringAxis(view.uBasis, rings) : [0, 1, 0],
-			uRingSeed: rings?.seed ?? 0,
-			uRingOpacity: rings?.opacity ?? 0
-		};
+		const ring = ringUniforms(rings, view.uBasis, planet.spin, seconds);
 		clipCrop(gl, tall, crop, 1 / reach);
 		this.use(this.surface, {
 			...view,
@@ -375,7 +400,13 @@ export class PlanetRenderer {
 				...view,
 				...ring,
 				uRingPrimary: rings.colors.primary,
-				uRingSecondary: rings.colors.secondary
+				uRingSecondary: rings.colors.secondary,
+				uRingAccent: rings.colors.accent,
+				uRingAccents: rings.accents,
+				uRingRocks: rings.rocks,
+				uRingRockSize: rings.rockSize,
+				uRingSparkle: isCalm() ? 0 : rings.sparkle,
+				uRingGlow: rings.glow
 			});
 			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		}

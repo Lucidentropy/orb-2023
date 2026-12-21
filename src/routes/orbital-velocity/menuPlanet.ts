@@ -7,7 +7,7 @@ import { gentle, nextFrame, type Pause } from './pause';
 import { warmPlanetShaders } from './planetMaps';
 import { PlanetRenderer } from './planetRenderer';
 import { planetRecipe } from './planetTypes';
-import { seededRandom, type Random } from '$lib/orbitalVelocity/random';
+import { between, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
 import { randomProps } from './randomize';
 import { Stage } from './stage';
@@ -18,6 +18,8 @@ const RADIUS = 200;
 export const MENU_PLANET_ROOM = 1.55;
 /** How far from the middle rings, flames and flares may reach, in planet radii. */
 const REACH = 1.48;
+/** The closest rings get to the planet, in its radii. */
+const RING_START = 1.1;
 const SETTLE_MS = 1500;
 /** Slow enough for the next planet to be ready by the time the last one is gone. */
 const FADE_OUT_MS = 1800;
@@ -51,9 +53,11 @@ function randomMenuLook(random: Random): PlanetLook {
 	base.cities = base.surface.type !== 'gas' && chance(0.45) ? STARTING_CITIES : null;
 	const look = randomLook(base, random);
 	if (look.rings) {
-		const inner = 1.1 + random() * 0.15;
-		const outer = inner + 0.12 + random() * (REACH - inner - 0.12);
-		look.rings = { ...look.rings, inner, outer };
+		// Shrunk to fit, but still as wide or thin next to the others as their style is.
+		const usual = look.rings.outer - look.rings.inner;
+		const width = Math.min(usual * between(random, [0.25, 0.45]), REACH - RING_START);
+		const inner = between(random, [RING_START, REACH - width]);
+		look.rings = { ...look.rings, inner, outer: inner + width };
 	}
 	return look;
 }
@@ -64,7 +68,8 @@ function warmEveryKind(): void {
 	warmPlanetShaders(recipes.flatMap(({ height, color }) => (height ? [height, color] : [color])));
 }
 
-const randomPlanet = (random: Random): Planet => ({
+/** The title screen's planet for a seed's random numbers. */
+export const randomPlanet = (random: Random): Planet => ({
 	id: 'menu',
 	kind: 'planet',
 	name: '',

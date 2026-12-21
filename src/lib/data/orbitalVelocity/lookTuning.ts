@@ -194,10 +194,21 @@ const RINGS: ControlsFor<PlanetRings, PlanetRings['colors']> = {
 		gapWidth: { label: 'Gap width', min: 0, max: 0.5, step: 0.01 },
 		ringlets: { label: 'Bands', min: 1, max: 20, step: 0.5 },
 		opacity: share('Opacity'),
+		softness: share('Edge softness'),
+		contrast: share('Band contrast'),
+		gaps: { label: 'Narrow gaps', min: 0, max: 8, step: 1 },
+		accents: share('Accent bands'),
+		clumps: share('Broken up'),
+		waves: share('Spiral arms'),
+		arms: { label: 'Number of arms', min: 1, max: 8, step: 1 },
+		rocks: share('Rocks'),
+		rockSize: { label: 'Rock size', min: 0.01, max: 0.08, step: 0.005 },
+		sparkle: share('Glitter'),
+		glow: share('Glow'),
 		tilt: { label: 'Tilt (°)', min: -90, max: 90, step: 1, degrees: true },
 		angle: { label: 'Angle (°)', min: -180, max: 180, step: 1, degrees: true }
 	},
-	colors: { primary: 'Primary', secondary: 'Secondary' }
+	colors: { primary: 'Primary', secondary: 'Secondary', accent: 'Accent' }
 };
 
 const CITIES: ControlsFor<PlanetCities, { color: LinearColor }> = {

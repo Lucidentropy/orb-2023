@@ -7,14 +7,20 @@ import {
 	type LookControls
 } from '$lib/data/orbitalVelocity/lookTuning';
 import { PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
+import { RING_STYLES } from '$lib/data/orbitalVelocity/ringLooks';
 import { toShown, toStored, type NumberControl } from '$lib/data/orbitalVelocity/tuning';
 import type { LinearColor, PlanetLook, PlanetRings } from '$lib/types/orbitalVelocity';
 import { shiftColor } from './colors';
-import { between } from './random';
+import { between, seededRandom, type Random } from './random';
 
 /** How far a setting strays from its ready-made value, as a share of its whole range. */
 const SPREAD = 0.35;
-const MIN_RING_WIDTH = 0.3;
+const MIN_RING_WIDTH = 0.12;
+const RING_REACH = { inner: 2.5, outer: 3.25 };
+/** How many random numbers rings took before they had styles. */
+const RING_DRAWS = 23;
+
+type Recolor = (color: LinearColor, random?: Random) => LinearColor;
 
 export const range = (min: number, max: number, random = Math.random) =>
 	between(random, [min, max]);
@@ -43,6 +49,35 @@ export function randomNumbers(
 }
 
 /**
+ * Rings in any of the styles, with other settings and colors, but no rocks or such unless the style
+ * has them. Always takes as many numbers from `random` as rings used to, so that everything made after
+ * them from the same seed stays as it was.
+ */
+function randomRings(random: Random, recolor: Recolor): PlanetRings {
+	const own = seededRandom(random() * 2 ** 32);
+	for (let i = 1; i < RING_DRAWS; i++) random();
+	const styles = Object.values(RING_STYLES);
+	const { look } = styles[Math.floor(own() * styles.length)];
+	const next: PlanetRings = { ...look, ...randomNumbers(LOOK_CONTROLS.rings, look, own) };
+	for (const key of ['gapWidth', 'gaps', 'clumps', 'waves', 'rocks', 'sparkle', 'glow'] as const)
+		if (!look[key]) next[key] = 0;
+	const inner = Math.min(next.inner, RING_REACH.inner);
+	const width = Math.max(MIN_RING_WIDTH, (look.outer - look.inner) * range(0.7, 1.35, own));
+	const { primary, secondary, accent } = look.colors;
+	return {
+		...next,
+		inner: Number(inner.toFixed(2)),
+		outer: Number(Math.min(inner + width, RING_REACH.outer).toFixed(2)),
+		opacity: Math.max(next.opacity, Number((look.opacity * 0.7).toFixed(2))),
+		colors: {
+			primary: recolor(primary, own),
+			secondary: recolor(secondary, own),
+			accent: recolor(accent, own)
+		}
+	};
+}
+
+/**
  * Other settings and colors for a planet, keeping its type and which of atmosphere, clouds and
  * rings it has. Colors come from the type's own, all turned about as far around the color wheel,
  * so they still go together and keep their light and dark.
@@ -55,11 +90,11 @@ export function randomLook(
 ): PlanetLook {
 	const hue = range(0, turn, random);
 	const tint = range(-0.15, 0.2, random);
-	const recolor = (color: LinearColor) =>
+	const recolor: Recolor = (color, from = random) =>
 		shiftColor(color, {
-			hue: hue + range(-25, 25, random),
-			saturation: tint + range(-0.05, 0.05, random),
-			lightness: range(0.85, 1.15, random)
+			hue: hue + range(-25, 25, from),
+			saturation: tint + range(-0.05, 0.05, from),
+			lightness: range(0.85, 1.15, from)
 		});
 	const recolorAll = (colors: Record<string, LinearColor>) =>
 		Object.fromEntries(Object.entries(colors).map(([name, color]) => [name, recolor(color)]));
@@ -67,8 +102,7 @@ export function randomLook(
 	const start = startingLook(surface.type);
 	const air = start.atmosphere ?? PLANET_LOOKS.earthlike.atmosphere;
 	const clouds = air.clouds ?? PLANET_LOOKS.earthlike.atmosphere.clouds;
-	const ringStart = PLANET_LOOKS.ringedGiant.rings;
-	const next = {
+	return {
 		surface: {
 			...surface,
 			...randomNumbers(surfaceControls(surface.type), start.surface, random),
@@ -89,20 +123,10 @@ export function randomLook(
 				color: recolor(STARTING_SHELL.color)
 			}
 		},
-		rings: rings && {
-			...rings,
-			...randomNumbers(LOOK_CONTROLS.rings, ringStart, random),
-			colors: recolorAll(ringStart.colors) as PlanetRings['colors']
-		},
+		rings: rings && randomRings(random, recolor),
 		cities: cities && {
 			...cities,
 			...randomNumbers(LOOK_CONTROLS.cities, STARTING_CITIES, random)
 		}
 	} as PlanetLook;
-	if (next.rings) {
-		const { inner, outer } = next.rings;
-		next.rings.inner = Number(Math.min(inner, 2.5).toFixed(2));
-		next.rings.outer = Number(Math.max(outer, next.rings.inner + MIN_RING_WIDTH).toFixed(2));
-	}
-	return next;
 }

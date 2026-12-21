@@ -1,7 +1,12 @@
 <script module lang="ts">
-	import { PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
+	import {
+		restyleRings,
+		RING_STYLES,
+		ringStyleOf,
+		type RingStyleId
+	} from '$lib/data/orbitalVelocity/ringLooks';
 
-	const startingRings = () => structuredClone(PLANET_LOOKS.ringedGiant.rings);
+	const startingRings = () => structuredClone(RING_STYLES.banded.look);
 </script>
 
 <script lang="ts">
@@ -188,6 +193,25 @@
 	{@render toggle('Rings', !!rings, toggleRings)}
 	{#if rings}
 		{@const ringColors = rings.colors}
+		{@const ringStyle = ringStyleOf(rings)}
+		<label class="tune-row">
+			<span class="text-orb-muted">Style</span>
+			<select
+				class="game-field w-40 px-2 py-1"
+				value={ringStyle ?? ''}
+				onchange={(e) => {
+					onchange({ ...look, rings: restyleRings(rings, e.currentTarget.value as RingStyleId) });
+					onrelease();
+				}}
+			>
+				{#if !ringStyle}
+					<option value="" disabled>Custom</option>
+				{/if}
+				{#each Object.entries(RING_STYLES) as [id, { name }] (id)}
+					<option value={id}>{name}</option>
+				{/each}
+			</select>
+		</label>
 		{@render colors('rings', LOOK_CONTROLS.rings, ringColors, (changes) =>
 			setRings({ colors: { ...ringColors, ...changes } })
 		)}

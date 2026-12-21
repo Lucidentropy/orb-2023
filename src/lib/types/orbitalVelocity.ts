@@ -766,11 +766,31 @@ export interface PlanetRings {
 	/** Roughly how many broad bands the rings have, each made of finer ones. */
 	ringlets: number;
 	opacity: number;
+	/** How gradually the inner and outer edges fade out. */
+	softness: number;
+	/** 0 is one even sheet, 0.5 is bands and 1 is thin hoops with nothing between them. */
+	contrast: number;
+	/** How many narrow gaps there are besides the widest one. */
+	gaps: number;
+	/** How many of the bands have the accent color, 0 to 1. */
+	accents: number;
+	/** How uneven they are along the way around. 1 leaves only arcs. */
+	clumps: number;
+	/** How strongly arms wind out through the rings, and how many of them. */
+	waves: number;
+	arms: number;
+	/** How many rocks circle in the rings, 0 to 1, and how large the largest are, in planet radii. */
+	rocks: number;
+	rockSize: number;
+	/** How much ice glitters in them. */
+	sparkle: number;
+	/** How much they shine by themselves, also in the planet's shadow. */
+	glow: number;
 	/** Leans the rings toward the viewer, away from the planet's equator. */
 	tilt: number;
 	/** Turns them clockwise on screen. */
 	angle: number;
-	colors: Record<'primary' | 'secondary', LinearColor>;
+	colors: Record<'primary' | 'secondary' | 'accent', LinearColor>;
 }
 
 /** Everything about how a planet looks. */
