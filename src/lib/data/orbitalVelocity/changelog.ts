@@ -8,6 +8,14 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.23',
+		date: '2026-12-20',
+		changes: [
+			'Ships on the title screen is now a ship guide: every ship at the same scale on a measuring grid, grouped by class from small craft to supercapitals. Drag to move around and scroll to zoom, out to the whole fleet at once.',
+			'Switch the ship guide between Top, Three-quarter and Side, and every ship turns to the new angle in 3D.'
+		]
+	},
+	{
 		version: 'v0.004.22',
 		date: '2026-12-20',
 		changes: [

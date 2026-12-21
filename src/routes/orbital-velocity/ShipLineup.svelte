@@ -6,7 +6,7 @@
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
 	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import { SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type { ShipClassId, ShipState } from '$lib/types/orbitalVelocity';
 	import { isCalm } from './graphics';
 	import { nextFrame } from './pause';
@@ -16,26 +16,63 @@
 	import StatBars from './StatBars.svelte';
 	import { VIEW_TILT } from './view';
 
-	/** Space between ships and before the first, and the least width a ship gets, for its name. */
-	const GAP = 56;
-	const NARROWEST = 128;
+	/** Width of the sheet the ships are laid out on, and the space around it and between ships. */
+	const SHEET = 2300;
+	const GAP = 60;
+	/** The least width a ship gets, for its name. */
+	const NARROWEST = 170;
+	/** Space above each group for its heading, under each row for the names, and between groups. */
+	const HEADING = 90;
+	const NAMES = 86;
+	const BETWEEN = 30;
+	/** Length of a square of the grid, and how many squares there are between the brighter lines. */
+	const SQUARE = 100;
+	const BRIGHT = 5;
+	/** Pixels at the top and bottom of the view that the title and the buttons cover. */
+	const TOP = 116;
+	const BOTTOM = 72;
+	/** Names are left out when the sheet is smaller than this, as they'd run into each other. */
+	const NAMED = 0.42;
+	/** Pixels a heading needs to fit beside the sheet. */
+	const HEADING_WIDTH = 210;
+	/** The most the sheet is enlarged. */
+	const LARGEST = 1.5;
+	/** Pixels an arrow key moves the sheet. */
+	const NUDGE = 160;
 	/** Pixels the pointer moves before a click becomes a drag. */
 	const SLACK = 5;
-	/** The fastest the line keeps going after a drag, in pixels a second. */
+	/** The fastest the sheet keeps going after a drag, in pixels a second. */
 	const FASTEST = 4000;
 	/** The most a small ship is enlarged when it's picked. */
 	const CLOSEST = 5;
 	/** Width of the details beside the ships, and how wide the view has to be for them to fit there. */
 	const DETAILS = 400;
 	const WIDE = 900;
-	/** How ships lie in the line, seen the way the game shows them. */
-	const LYING = { angle: Math.PI / 2, tilt: VIEW_TILT };
+	/** The heading of ships that point right. */
+	const RIGHT = Math.PI / 2;
+	/** The angles the sheet can show ships from. The camera leans by `tilt` from straight above. */
+	const ANGLES = [
+		{ id: 'top', name: 'Top', pose: { angle: RIGHT, tilt: 0 } },
+		{
+			id: 'quarter',
+			name: 'Three-quarter',
+			pose: { angle: RIGHT + (35 * Math.PI) / 180, tilt: (55 * Math.PI) / 180 }
+		},
+		{ id: 'side', name: 'Side', pose: { angle: RIGHT, tilt: Math.PI / 2 } }
+	];
+	/** Seconds the ships take to turn from one angle to another. */
+	const TURN_TIME = 1.1;
 	/** Radians a second a picked ship turns, and radians it turns for each pixel of a drag. */
 	const SPIN = 0.45;
 	const DRAG_TURN = 0.009;
 	/** The camera swings between these leans, from above to a little below, and back in this many seconds. */
 	const SWING = [VIEW_TILT, (112 * Math.PI) / 180];
 	const SWING_TIME = 26;
+	/** How long into the swing the camera leans this far. */
+	function swingAt(tilt: number): number {
+		const share = Math.max(0, Math.min(1, (tilt - SWING[0]) / (SWING[1] - SWING[0])));
+		return (Math.acos(1 - 2 * share) / (Math.PI * 2)) * SWING_TIME;
+	}
 	/** Seconds after a drag before a ship turns by itself again. */
 	const REST = 1.5;
 	/** How far the wheel zooms a picked ship out and in, against the size it opens at. */
@@ -49,47 +86,146 @@
 
 	let { admin, onclose }: Props = $props();
 
-	/** Every ship from shortest to longest, with its middle along the line and its picture's size in the game's pixels. */
-	const line = untrack(() => {
-		let end = GAP;
-		const slots = codexSections(admin)
+	/** Every ship from shortest to longest. */
+	const slots = untrack(() =>
+		codexSections(admin)
 			.find(({ id }) => id === 'ships')!
 			.entries.map((entry) => ({ entry, ship: SHIPS[entry.id as ShipClassId] }))
 			.sort((a, b) => a.ship.stats.length - b.ship.stats.length)
-			.map(({ entry, ship }) => {
-				const { length } = ship.stats;
-				const room = Math.max(length, NARROWEST);
-				const middle = end + room / 2;
-				end += room + GAP;
-				// The largest ships are much longer than they're wide.
-				return { entry, ship, middle, w: length * 1.2, h: length * (length > 700 ? 0.65 : 1.2) };
-			});
-		return { slots, length: end };
-	});
-	const { slots } = line;
+	);
 	type Slot = (typeof slots)[number];
+
+	/** How far a ship's picture reaches from the ship's middle. */
+	interface Reach {
+		left: number;
+		right: number;
+		top: number;
+		bottom: number;
+	}
+
+	/** Where a ship's middle is on the sheet, and the room it has across. */
+	interface Place extends Reach {
+		x: number;
+		y: number;
+		room: number;
+	}
+
+	interface Sheet {
+		height: number;
+		places: Place[];
+		groups: { id: string; name: string; lengths: string; y: number }[];
+	}
+
+	/** Lays the ships out in a group for each size class, in rows that fill the width of the sheet. */
+	function layOut(reaches: Reach[]): Sheet {
+		const places: Place[] = [];
+		const groups: Sheet['groups'] = [];
+		const roomFor = ({ left, right }: Reach) => Math.max(left + right, NARROWEST);
+		const most = SHEET - GAP * 2;
+		let y = 0;
+		SIZE_CLASSES.forEach(({ id, name, below }, at) => {
+			const members = slots.flatMap(({ ship }, i) => (sizeClassOf(ship).id === id ? [i] : []));
+			if (!members.length) return;
+			const from = SIZE_CLASSES[at - 1]?.below;
+			const lengths = !from
+				? `Under ${below}`
+				: below === Infinity
+					? `${from.toLocaleString('en-US')} and up`
+					: `${from.toLocaleString('en-US')} to ${below.toLocaleString('en-US')}`;
+			groups.push({ id, name, lengths, y });
+			y += HEADING;
+
+			const rows: number[][] = [[]];
+			let used = 0;
+			for (const i of members) {
+				const room = roomFor(reaches[i]);
+				if (used && used + GAP + room > most) {
+					rows.push([]);
+					used = 0;
+				}
+				rows.at(-1)!.push(i);
+				used += (used ? GAP : 0) + room;
+			}
+			for (const row of rows) {
+				const rooms = row.map((i) => roomFor(reaches[i]));
+				const spare = (most - rooms.reduce((sum, room) => sum + room, 0)) / row.length;
+				y += Math.max(...row.map((i) => reaches[i].top + reaches[i].bottom));
+				let x = GAP;
+				row.forEach((i, n) => {
+					const { left, right, bottom } = reaches[i];
+					const middle = x + (rooms[n] + spare) / 2;
+					places[i] = {
+						...reaches[i],
+						x: middle + (left - right) / 2,
+						y: y - bottom,
+						room: rooms[n]
+					};
+					x += rooms[n] + spare;
+				});
+				y += NAMES;
+			}
+			y += BETWEEN;
+		});
+		return { height: y - BETWEEN, places, groups };
+	}
+
+	/** A sheet part of the way from one layout to another. */
+	function blend(from: Sheet, to: Sheet, share: number): Sheet {
+		const mix = (a: number, b: number) => a + (b - a) * share;
+		return {
+			height: mix(from.height, to.height),
+			places: to.places.map((place, i) => {
+				const old = from.places[i];
+				return {
+					x: mix(old.x, place.x),
+					y: mix(old.y, place.y),
+					left: mix(old.left, place.left),
+					right: mix(old.right, place.right),
+					top: mix(old.top, place.top),
+					bottom: mix(old.bottom, place.bottom),
+					room: mix(old.room, place.room)
+				};
+			}),
+			groups: to.groups.map((group, i) => ({ ...group, y: mix(from.groups[i].y, group.y) }))
+		};
+	}
 
 	let root: HTMLElement;
 	let width = $state(0);
 	let height = $state(0);
-	let loaded = $state(false);
+	let sheet = $state.raw<Sheet | null>(null);
 	let trouble = $state('');
 	let picked = $state<number | null>(null);
 	let dragging = $state(false);
 
-	/** The ship that's drawn live, which stays so until it lies in the line again. */
+	/** The ship that's drawn live, which stays so until it lies on the sheet again. */
 	let turning = $state<number | null>(null);
-	let pose = { ...LYING };
+	let angle = $state.raw(ANGLES[1]);
+	/** How the ships on the sheet are posed now, which changes while they turn to another angle. */
+	let lying = untrack(() => ({ ...angle.pose }));
+	let pose = { ...lying };
+	/** Ships whose pictures don't show how they lie now, so they're drawn live instead. */
+	let stale = $state.raw<boolean[]>([]);
+	/** All the ships turning to another angle, and how far along that is from 0 to 1. */
+	let change: {
+		from: { sheet: Sheet; pose: typeof lying };
+		to: { sheet: Sheet; pose: typeof lying };
+		done: number;
+		/** The ship that stays at the same height in the view, unless the sheet is at its top. */
+		anchor: number | null;
+	} | null = null;
 	/** Seconds it has turned by itself, how fast it does from 0 to 1, and seconds left before it starts again. */
 	let turned = 0;
 	let pace = 0;
 	let rest = 0;
 
 	/** What's in the middle of the view, how much it's enlarged, and how far it's moved aside for the details. */
-	let view = $state({ x: 0, zoom: 1, shift: 0, rise: 0 });
-	let goal = { x: 0, zoom: 1 };
-	/** Pixels a second the line keeps going after a drag. */
-	let speed = 0;
+	let view = $state({ x: 0, y: 0, zoom: 1, shift: 0, rise: 0 });
+	let goal = { x: 0, y: 0, zoom: 1 };
+	/** How much the sheet was enlarged before a ship was picked. */
+	let sheetZoom = 1;
+	/** How far across and down the sheet keeps going after a drag, in lengths a second. */
+	let speed = [0, 0];
 
 	const wide = $derived(width >= WIDE);
 	const slot = $derived(picked === null ? null : slots[picked]);
@@ -105,13 +241,46 @@
 			: []
 	);
 
-	/** Keeps the ends of the line at the edges of the view. */
-	const within = (x: number) =>
-		Math.max(width / 2, Math.min(Math.max(width / 2, line.length - width / 2), x));
+	/** Text on the sheet grows as the sheet shrinks, so it stays readable. */
+	const textScale = $derived(Math.max(1, 0.86 / view.zoom));
+	/** Where the sheet's top left corner is, in pixels from the view's. */
+	const corner = $derived([
+		width / 2 + view.shift - view.x * view.zoom,
+		height / 2 + view.rise - view.y * view.zoom
+	]);
 
-	/** How far under the middle of the line a name goes. */
-	const nameAt = ({ ship: { stats } }: Slot) =>
-		Math.min(stats.length * 0.45 + 12, 60 + stats.length * 0.25, Math.max(60, height / 2 - 72));
+	/** Whether the sheet is too small for text among the ships, and whether headings fit beside it then. */
+	const tiny = $derived(view.zoom < NAMED - 0.001);
+	const beside = $derived(tiny && corner[0] + GAP * view.zoom > HEADING_WIDTH);
+
+	/** Keeps the edges of the sheet at the edges of the view, and centers it where it's smaller. */
+	function within({ x, y, zoom }: typeof goal): typeof goal {
+		const keep = (value: number, least: number, most: number) =>
+			least > most ? (least + most) / 2 : Math.max(least, Math.min(most, value));
+		const [across, down] = [width / 2 / zoom, height / 2 / zoom];
+		const end = sheet?.height ?? 0;
+		return {
+			x: keep(x, across, SHEET - across),
+			y: keep(y, down - TOP / zoom, end - down + BOTTOM / zoom),
+			zoom
+		};
+	}
+
+	/** The least the sheet can be shrunk, which shows all of it. */
+	const smallest = () =>
+		Math.min(width / SHEET, (height - TOP - BOTTOM) / (sheet?.height ?? 1), NAMED);
+
+	/** Zooms the sheet, keeping what's (`x`, `y`) pixels from the middle of the view in place. */
+	function zoomSheet(by: number, x = 0, y = 0) {
+		const zoom = Math.max(smallest(), Math.min(LARGEST, goal.zoom * by));
+		const moved = 1 / goal.zoom - 1 / zoom;
+		speed = [0, 0];
+		goal = within({ x: goal.x + x * moved, y: goal.y + y * moved, zoom });
+	}
+
+	function moveSheet(x: number, y: number) {
+		goal = within({ ...goal, x: goal.x + x / goal.zoom, y: goal.y + y / goal.zoom });
+	}
 
 	/** Enlarges small ships most, and shrinks those too long for the view until they fit. */
 	function zoomFor({ ship: { stats } }: Slot): number {
@@ -122,51 +291,59 @@
 	}
 
 	function pick(index: number) {
+		if (!sheet) return;
+		if (picked === null) sheetZoom = goal.zoom;
 		picked = index;
-		speed = 0;
-		goal = { x: slots[index].middle, zoom: zoomFor(slots[index]) };
+		speed = [0, 0];
+		const { x, y } = sheet.places[index];
+		goal = { x, y, zoom: zoomFor(slots[index]) };
 	}
 
 	function close() {
 		picked = null;
-		goal = { x: within(goal.x), zoom: 1 };
+		goal = within({ ...goal, zoom: sheetZoom });
 		root.focus({ preventScroll: true });
 	}
 
-	/** Goes to the next ship along. */
-	function step(by: number) {
-		if (picked !== null) return pick((picked + by + slots.length) % slots.length);
-		const next =
-			by > 0
-				? slots.find(({ middle }) => within(middle) > goal.x + 1)
-				: slots.findLast(({ middle }) => within(middle) < goal.x - 1);
-		speed = 0;
-		if (next) goal.x = within(next.middle);
-	}
+	const ARROWS: Record<string, [number, number]> = {
+		ArrowLeft: [-1, 0],
+		ArrowRight: [1, 0],
+		ArrowUp: [0, -1],
+		ArrowDown: [0, 1]
+	};
 
 	function onkeydown(event: KeyboardEvent) {
 		const { key } = event;
-		if (key === 'Escape' && picked !== null) close();
-		else if (key === 'ArrowRight' || key === 'ArrowLeft') step(key === 'ArrowRight' ? 1 : -1);
-		else if (picked === null && (key === 'Home' || key === 'End')) {
-			speed = 0;
-			goal.x = within(key === 'Home' ? 0 : line.length);
-		} else return;
+		if (event.ctrlKey || event.metaKey || event.altKey) return;
+		if (picked !== null) {
+			if (key === 'Escape') close();
+			else if (key === 'ArrowRight' || key === 'ArrowLeft')
+				pick((picked + ARROWS[key][0] + slots.length) % slots.length);
+			else return;
+		} else if (key in ARROWS) {
+			speed = [0, 0];
+			moveSheet(ARROWS[key][0] * NUDGE, ARROWS[key][1] * NUDGE);
+		} else if (key === 'Home' || key === 'End') {
+			speed = [0, 0];
+			goal = within({ ...goal, y: key === 'Home' ? -Infinity : Infinity });
+		} else if (key === '+' || key === '=') zoomSheet(1.25);
+		else if (key === '-') zoomSheet(0.8);
+		else return;
 		event.preventDefault();
 	}
 
-	function onwheel(event: WheelEvent) {
+	function onwheel(event: WheelEvent & { currentTarget: HTMLElement }) {
 		event.preventDefault();
 		const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 32 : 1;
+		const by = Math.exp(-event.deltaY * unit * 0.0015);
 		if (picked !== null) {
 			const opened = zoomFor(slots[picked]);
 			const [least, most] = WHEEL_ZOOM.map((share) => share * opened);
-			const zoom = goal.zoom * Math.exp(-event.deltaY * unit * 0.0015);
-			goal.zoom = Math.max(least, Math.min(most, zoom));
+			goal.zoom = Math.max(least, Math.min(most, goal.zoom * by));
 			return;
 		}
-		speed = 0;
-		goal.x = within(goal.x + (event.deltaX || event.deltaY) * unit);
+		const { left, top } = event.currentTarget.getBoundingClientRect();
+		zoomSheet(by, event.clientX - left - width / 2, event.clientY - top - height / 2);
 	}
 
 	let drag: { id: number; from: [number, number]; last: [number, number]; at: number } | null =
@@ -176,7 +353,7 @@
 		if (event.button || drag) return;
 		const at: [number, number] = [event.clientX, event.clientY];
 		drag = { id: event.pointerId, from: at, last: at, at: event.timeStamp };
-		speed = 0;
+		speed = [0, 0];
 	}
 
 	function onpointermove(event: PointerEvent & { currentTarget: HTMLElement }) {
@@ -184,12 +361,12 @@
 		if (!event.buttons) return endDrag(event);
 		if (!dragging) {
 			const [x, y] = [event.clientX - drag.from[0], event.clientY - drag.from[1]];
-			if ((picked === null ? Math.abs(x) : Math.hypot(x, y)) < SLACK) return;
+			if (Math.hypot(x, y) < SLACK) return;
 			// Taken only once it moves, so that clicks still reach the ships.
 			event.currentTarget.setPointerCapture(event.pointerId);
 			dragging = true;
 			root.focus({ preventScroll: true });
-			if (picked === null) goal.x = view.x;
+			if (picked === null) goal = { x: view.x, y: view.y, zoom: view.zoom };
 		}
 		const [lastX, lastY] = drag.last;
 		drag.last = [event.clientX, event.clientY];
@@ -199,17 +376,19 @@
 			pose.tilt = Math.max(0, Math.min(Math.PI, pose.tilt));
 			return;
 		}
-		const moved = (lastX - event.clientX) / view.zoom;
+		const moved = [lastX - event.clientX, lastY - event.clientY];
 		const seconds = Math.max(1, event.timeStamp - drag.at) / 1000;
-		speed = speed * 0.6 + (moved / seconds) * 0.4;
-		goal.x = view.x = within(goal.x + moved);
+		speed = speed.map((was, i) => was * 0.6 + (moved[i] / goal.zoom / seconds) * 0.4);
+		moveSheet(moved[0], moved[1]);
+		[view.x, view.y] = [goal.x, goal.y];
 		drag.at = event.timeStamp;
 	}
 
 	function endDrag(event: PointerEvent) {
 		if (drag?.id !== event.pointerId) return;
-		if (!dragging || isCalm() || event.timeStamp - drag.at > 80) speed = 0;
-		speed = Math.max(-FASTEST, Math.min(FASTEST, speed));
+		if (!dragging || isCalm() || event.timeStamp - drag.at > 80) speed = [0, 0];
+		const fastest = FASTEST / goal.zoom;
+		speed = speed.map((value) => Math.max(-fastest, Math.min(fastest, value)));
 		drag = null;
 		dragging = false;
 	}
@@ -218,8 +397,9 @@
 		// Fits the new size of the view.
 		void [width, height];
 		untrack(() => {
-			if (picked !== null) goal = { x: slots[picked].middle, zoom: zoomFor(slots[picked]) };
-			else goal.x = within(goal.x);
+			if (!sheet) return;
+			if (picked !== null) goal.zoom = zoomFor(slots[picked]);
+			else goal = within({ ...goal, zoom: Math.max(smallest(), goal.zoom) });
 		});
 	});
 
@@ -230,11 +410,12 @@
 		const move = (now: number) => {
 			const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
 			last = now;
-			if (!drag && speed) {
-				goal.x = within(goal.x + speed * dt);
-				speed *= Math.exp(-dt * 3);
-				if (Math.abs(speed) < 8) speed = 0;
+			if (!drag && (speed[0] || speed[1])) {
+				goal = within({ ...goal, x: goal.x + speed[0] * dt, y: goal.y + speed[1] * dt });
+				speed = speed.map((value) => value * Math.exp(-dt * 3));
+				if (Math.hypot(...speed) * goal.zoom < 8) speed = [0, 0];
 			}
+			turnAll(dt);
 			const open = picked !== null;
 			const goals = {
 				...goal,
@@ -242,33 +423,68 @@
 				rise: open && !wide ? -height * 0.2 : 0
 			};
 			const share = isCalm() ? 1 : 1 - Math.exp(-dt * 9);
-			for (const key of ['x', 'zoom', 'shift', 'rise'] as const) {
+			for (const key of ['x', 'y', 'zoom', 'shift', 'rise'] as const) {
 				const left = goals[key] - view[key];
 				if (left) view[key] = Math.abs(left) < 0.002 ? goals[key] : view[key] + left * share;
 			}
 			turn(dt);
+			drawLive();
+			if (!change) refresh();
 			frame = requestAnimationFrame(move);
 		};
 		frame = requestAnimationFrame(move);
 		return () => cancelAnimationFrame(frame);
 	}
 
-	/** Moves the live ship: around by itself while it's picked, and back in line once it isn't. */
+	/** Turns every ship toward the angle that was chosen, moving them to their new places on the way. */
+	function turnAll(dt: number) {
+		if (!change || !sheet) return;
+		const { from, to, anchor } = change;
+		change.done = isCalm() ? 1 : Math.min(1, change.done + dt / TURN_TIME);
+		const share = 0.5 - 0.5 * Math.cos(change.done * Math.PI);
+		const before = anchor === null ? 0 : sheet.places[anchor].y;
+		sheet = change.done < 1 ? blend(from.sheet, to.sheet, share) : to.sheet;
+		lying = {
+			angle: from.pose.angle + (to.pose.angle - from.pose.angle) * share,
+			tilt: from.pose.tilt + (to.pose.tilt - from.pose.tilt) * share
+		};
+		if (picked !== null) {
+			const { x, y } = sheet.places[picked];
+			goal = { ...goal, x, y };
+		} else {
+			const moved = anchor === null ? -Infinity : sheet.places[anchor].y - before;
+			goal = within({ ...goal, y: goal.y + moved });
+			view.y = anchor === null ? goal.y : view.y + moved;
+		}
+		if (change.done === 1) change = null;
+	}
+
+	/** Draws one picture that's out of date again. */
+	function refresh() {
+		const index = stale.indexOf(true);
+		if (index < 0 || !sheet || !pictures[index]) return;
+		print(pictures[index], index, sheet.places[index], window.devicePixelRatio || 1, lying);
+		stale = stale.map((is, i) => is && i !== index);
+	}
+
+	/** Moves the live ship: around by itself while it's picked, and back into place once it isn't. */
 	function turn(dt: number) {
 		if (!stage || !ships?.ready) return;
 		if (picked !== null && turning !== picked) {
-			pose = { ...LYING };
-			turned = pace = rest = 0;
+			pose = { ...lying };
+			turned = swingAt(lying.tilt);
+			pace = rest = 0;
 		}
 		const index = picked ?? turning;
 		if (index === null) return;
 		if (picked === null) {
 			const share = isCalm() ? 1 : 1 - Math.exp(-dt * 9);
-			const around = LYING.angle - pose.angle;
+			const around = lying.angle - pose.angle;
 			pose.angle += (around - Math.round(around / (Math.PI * 2)) * Math.PI * 2) * share;
-			pose.tilt += (LYING.tilt - pose.tilt) * share;
-			const off = Math.abs(Math.sin((pose.angle - LYING.angle) / 2)) + Math.abs(view.zoom - 1);
-			if (off + Math.abs(pose.tilt - LYING.tilt) < 0.02) {
+			pose.tilt += (lying.tilt - pose.tilt) * share;
+			const off =
+				Math.abs(Math.sin((pose.angle - lying.angle) / 2)) + Math.abs(view.zoom / goal.zoom - 1);
+			if (off + Math.abs(pose.tilt - lying.tilt) < 0.02) {
 				turning = null;
 				return;
 			}
@@ -284,7 +500,6 @@
 			const tilt = SWING[0] + (SWING[1] - SWING[0]) * swing;
 			pose.tilt += (tilt - pose.tilt) * (1 - Math.exp(-dt * 1.5 * pace));
 		}
-		drawLive(index);
 		turning = index;
 	}
 
@@ -293,15 +508,20 @@
 	let ships: ShipRenderer | null = null;
 	const pictures: HTMLCanvasElement[] = [];
 
-	/** Draws a ship in the middle of what's being drawn. The live one is kept apart, so it can turn on its own. */
-	function drawShip({ ship }: Slot, angle: number, live = false) {
+	/**
+	 * Draws a ship in the middle of what's being drawn, leaned as it's posed. The live one is kept
+	 * apart, so it can turn on its own.
+	 */
+	function drawShip({ ship }: Slot, { angle, tilt }: typeof pose, live = false) {
+		// Undoes how the renderer evens out headings for the game's own view, so the ship turns steadily.
+		const heading = Math.atan2(Math.sin(angle) / Math.cos(VIEW_TILT), Math.cos(angle));
 		const state: ShipState = {
 			shipClass: ship.id,
 			x: 0,
 			y: 0,
 			vx: 0,
 			vy: 0,
-			angle,
+			angle: heading,
 			thrust: false,
 			boost: false,
 			retro: false,
@@ -312,50 +532,143 @@
 			accent: SHIP_ACCENTS.own,
 			faction: ship.faction ? FACTIONS[ship.faction].color : SHIP_ACCENTS.own
 		};
+		ships!.viewTilt = tilt;
+		ships!.leaning = false;
 		ships!.draw(live ? 'live' : ship.id, state, 0, 0, paint);
 	}
 
-	/** Draws a ship's picture for the line. */
-	function drawPicture(index: number) {
-		if (!stage || !ships?.ready) return;
-		const { w, h } = slots[index];
-		const scale = window.devicePixelRatio || 1;
-		const canvas = pictures[index];
-		canvas.width = Math.round(w * scale);
-		canvas.height = Math.round(h * scale);
+	/** Draws a ship as it lies on the sheet, onto a canvas of its own. */
+	function print(
+		canvas: HTMLCanvasElement,
+		index: number,
+		reach: Reach,
+		scale: number,
+		as: typeof pose
+	) {
+		canvas.width = Math.ceil((reach.left + reach.right) * scale);
+		canvas.height = Math.ceil((reach.top + reach.bottom) * scale);
 		const ctx = canvas.getContext('2d')!;
 		ctx.setTransform(scale, 0, 0, scale, 0, 0);
-		stage.print(ctx, () => {
-			stage!.translate(w / 2, h / 2);
-			drawShip(slots[index], LYING.angle);
+		stage!.print(ctx, () => {
+			stage!.translate(reach.left, reach.top);
+			drawShip(slots[index], as);
 		});
+		return ctx;
 	}
 
-	/** Draws a ship as it's posed now, straight on the screen and right over its picture. */
-	function drawLive(index: number) {
+	/** Finds how far a ship reaches from its middle by drawing it small and looking at the pixels. */
+	function measure(canvas: HTMLCanvasElement, index: number, as: typeof pose): Reach {
+		const { length } = slots[index].ship.stats;
+		const half = length * 0.75;
+		const scale = 160 / length;
+		const ctx = print(
+			canvas,
+			index,
+			{ left: half, right: half, top: half, bottom: half },
+			scale,
+			as
+		);
+		const { width: w, height: h } = canvas;
+		const { data } = ctx.getImageData(0, 0, w, h);
+		let [left, right, top, bottom] = [w, 0, h, 0];
+		for (let y = 0; y < h; y++) {
+			for (let x = 0; x < w; x++) {
+				if (data[(y * w + x) * 4 + 3] < 8) continue;
+				left = Math.min(left, x);
+				right = Math.max(right, x);
+				top = Math.min(top, y);
+				bottom = Math.max(bottom, y);
+			}
+		}
+		if (left > right) return { left: half, right: half, top: half / 2, bottom: half / 2 };
+		// A pixel more on every side, for what fell between the pixels.
+		return {
+			left: half - (left - 1) / scale,
+			right: (right + 2) / scale - half,
+			top: half - (top - 1) / scale,
+			bottom: (bottom + 2) / scale - half
+		};
+	}
+
+	/** Draws the ships that are moving straight on the screen, right over their pictures. */
+	function drawLive() {
+		if (!stage || !ships?.ready || !sheet) return;
+		if (turning === null && !stale.includes(true)) return;
 		const scale = window.devicePixelRatio || 1;
 		const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
 		if (screen.width !== w) screen.width = w;
 		if (screen.height !== h) screen.height = h;
-		stage!.begin(scale);
-		stage!.translate(
-			width / 2 + view.shift + (slots[index].middle - view.x) * view.zoom,
-			height / 2 + view.rise
+		stage.begin(scale);
+		const draw = (index: number, as: typeof pose, live: boolean) => {
+			const { x, y, left, right, top, bottom } = sheet!.places[index];
+			const [atX, atY] = [corner[0] + x * view.zoom, corner[1] + y * view.zoom];
+			const reach = Math.max(left, right, top, bottom) * view.zoom;
+			if (!live && (atX + reach < 0 || atX - reach > width)) return;
+			if (!live && (atY + reach < 0 || atY - reach > height)) return;
+			stage!.within(() => {
+				stage!.translate(atX, atY);
+				stage!.zoom(view.zoom);
+				if (!live && picked !== null) stage!.alpha = 0.15;
+				drawShip(slots[index], as, live);
+			});
+		};
+		stale.forEach((is, i) => {
+			if (is && i !== turning) draw(i, lying, false);
+		});
+		if (turning !== null) draw(turning, pose, true);
+	}
+
+	let arranged = 0;
+	let gone = false;
+
+	/** Lays out the sheet for an angle, then turns the ships to it. */
+	async function arrange({ pose: to }: (typeof ANGLES)[number]) {
+		const run = ++arranged;
+		const small = document.createElement('canvas');
+		small.getContext('2d', { willReadFrequently: true });
+		const reaches: Reach[] = [];
+		for (let i = 0; i < slots.length; i++) {
+			reaches.push(measure(small, i, to));
+			if (i % 4 === 3) await nextFrame();
+			if (gone || run !== arranged) return;
+		}
+		const laid = layOut(reaches);
+		stale = slots.map(() => true);
+		if (!sheet) {
+			sheet = laid;
+			const zoom = Math.max(NAMED, Math.min(1, width / SHEET));
+			goal = within({ x: 0, y: -Infinity, zoom });
+			Object.assign(view, goal);
+			return;
+		}
+		const atTop = goal.y <= within({ ...goal, y: -Infinity }).y + 1;
+		const away = ({ x, y }: Place) => Math.hypot(x - goal.x, y - goal.y);
+		const { places } = sheet;
+		const anchor = places.reduce(
+			(best, place, i) => (away(place) < away(places[best]) ? i : best),
+			0
 		);
-		stage!.zoom(view.zoom);
-		ships!.viewTilt = pose.tilt;
-		ships!.leaning = false;
-		// Undoes how the renderer evens out headings for the game's own view, so the ship turns steadily.
-		const heading = Math.atan2(Math.sin(pose.angle) / Math.cos(VIEW_TILT), Math.cos(pose.angle));
-		drawShip(slots[index], heading, true);
-		ships!.viewTilt = VIEW_TILT;
-		ships!.leaning = true;
+		change = {
+			from: { sheet, pose: { ...lying } },
+			to: { sheet: laid, pose: to },
+			done: 0,
+			anchor: atTop ? null : anchor
+		};
+	}
+
+	function look(from: (typeof ANGLES)[number]) {
+		if (from === angle) return;
+		angle = from;
+		if (ships?.ready) arrange(from).catch(failed);
+	}
+
+	function failed(err: unknown) {
+		console.error('[orbital-velocity] ship line-up failed:', err);
+		trouble = "The ships couldn't be drawn.";
 	}
 
 	onMount(() => {
 		root.focus({ preventScroll: true });
-		goal.x = view.x = within(0);
-		let gone = false;
 		const start = async () => {
 			stage = Stage.create(screen, true);
 			if (!stage) {
@@ -365,16 +678,10 @@
 			}
 			ships = new ShipRenderer(stage, SHIPS);
 			await ships.start();
-			for (let i = 0; i < slots.length && !gone; i++) {
-				drawPicture(i);
-				loaded = true;
-				await nextFrame();
-			}
+			if (gone || !ships.ready) return;
+			await arrange(angle);
 		};
-		start().catch((err) => {
-			console.error('[orbital-velocity] ship line-up failed:', err);
-			trouble = "The ships couldn't be drawn.";
-		});
+		start().catch(failed);
 		return () => {
 			gone = true;
 			ships?.dispose();
@@ -401,7 +708,7 @@
 			dragging ? 'cursor-grabbing' : 'cursor-grab'
 		]}
 		role="group"
-		aria-label="Every ship at its size in the game, from shortest to longest"
+		aria-label="Every ship at the same scale, grouped by size class"
 		{onwheel}
 		{onpointerdown}
 		{onpointermove}
@@ -409,58 +716,93 @@
 		onpointercancel={endDrag}
 	>
 		<div
-			class={['line absolute top-1/2 left-1/2 size-0', !loaded && 'opacity-0']}
-			style:transform="translate({view.shift - view.x * view.zoom}px, {view.rise}px) scale({view.zoom})"
-		>
-			{#each slots as { ship, entry, middle, w, h }, i (ship.id)}
-				<button
-					class={[
-						'ship absolute flex items-center justify-center',
-						picked !== null && picked !== i && 'opacity-15'
-					]}
-					style:left="{middle}px"
-					style:width="{Math.max(NARROWEST, ship.stats.length)}px"
-					style:height="{Math.max(NARROWEST, h * 0.8)}px"
-					aria-label="{entry.name}, {sizeClassOf(ship).name}, {ship.stats.length} long"
-					aria-pressed={picked === i}
-					onclick={() => (picked === i ? close() : pick(i))}
-					onfocus={(e) => {
-						if (picked === null && e.currentTarget.matches(':focus-visible'))
-							goal.x = within(middle);
-					}}
-				>
-					<canvas
-						class={['max-w-none shrink-0', turning === i && 'invisible']}
-						style:width="{w}px"
-						style:height="{h}px"
-						aria-hidden="true"
-						{@attach (canvas) => void (pictures[i] = canvas)}
-					></canvas>
-					<span
-						class={[
-							'name game-text pointer-events-none absolute left-1/2 text-base whitespace-nowrap text-white',
-							picked !== null && 'opacity-0'
-						]}
-						style:top="calc(50% + {nameAt(slots[i])}px)"
-						aria-hidden="true"
+			class={['grid-lines absolute inset-0', picked !== null && 'opacity-40']}
+			style:--square="{SQUARE * view.zoom}px"
+			style:--bright="{SQUARE * BRIGHT * view.zoom}px"
+			style:background-position="{corner[0]}px {corner[1]}px"
+			aria-hidden="true"
+		></div>
+		{#if sheet}
+			<div
+				class="absolute top-0 left-0 size-0 origin-top-left"
+				style:transform="translate({corner[0]}px, {corner[1]}px) scale({view.zoom})"
+				style:--text-scale={textScale}
+				in:fade={{ duration: isCalm() ? 0 : 400 }}
+			>
+				{#each sheet.groups as { id, name, lengths, y } (id)}
+					<div
+						class={['group-line pointer-events-none absolute', picked !== null && 'opacity-0']}
+						style:left="{GAP}px"
+						style:top="{y}px"
+						style:width="{SHEET - GAP * 2}px"
 					>
-						{entry.name}
-						<span class="block text-sm text-orb-muted"
-							>{ship.stats.length.toLocaleString('en-US')}</span
+						<h3
+							class={[
+								'group-name game-text m-0 w-fit text-xl whitespace-nowrap text-white',
+								beside && 'beside',
+								tiny && !beside && 'opacity-0'
+							]}
 						>
-					</span>
-				</button>
-			{/each}
-		</div>
+							{name}
+							<span class="ml-2 text-sm text-orb-muted">{lengths}</span>
+						</h3>
+					</div>
+				{/each}
+				{#each slots as { ship, entry }, i (ship.id)}
+					{@const { x, y, left, right, top, bottom, room } = sheet.places[i]}
+					<button
+						class={['ship absolute', picked !== null && picked !== i && 'opacity-15']}
+						style:left="{x + (right - left - room) / 2}px"
+						style:top="{y - top}px"
+						style:width="{room}px"
+						style:height="{top + bottom + NAMES}px"
+						aria-label="{entry.name}, {sizeClassOf(ship).name}, {ship.stats.length} long"
+						aria-pressed={picked === i}
+						onclick={() => (picked === i ? close() : pick(i))}
+						onfocus={(e) => {
+							if (picked === null && e.currentTarget.matches(':focus-visible'))
+								goal = within({ ...goal, x, y });
+						}}
+					>
+						<canvas
+							class={[
+								'absolute top-0 left-1/2 max-w-none -translate-x-1/2',
+								(turning === i || stale[i]) && 'invisible'
+							]}
+							style:width="{left + right}px"
+							style:height="{top + bottom}px"
+							aria-hidden="true"
+							{@attach (canvas) => void (pictures[i] = canvas)}
+						></canvas>
+						<span
+							class={[
+								'name game-text pointer-events-none absolute left-1/2 text-base leading-tight whitespace-nowrap text-white',
+								(picked !== null || tiny) && 'opacity-0'
+							]}
+							style:top="{top + bottom + 10}px"
+							aria-hidden="true"
+						>
+							{entry.name}
+							<span class="block text-sm leading-tight text-orb-muted"
+								>{ship.stats.length.toLocaleString('en-US')}</span
+							>
+						</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
 		<canvas
 			bind:this={screen}
-			class={['pointer-events-none absolute inset-0 size-full', turning === null && 'invisible']}
+			class={[
+				'pointer-events-none absolute inset-0 size-full',
+				turning === null && !stale.includes(true) && 'invisible'
+			]}
 			aria-hidden="true"
 		></canvas>
 	</div>
 
 	<header
-		class="pointer-events-none absolute inset-x-0 top-0 bg-linear-to-b from-black/80 to-transparent px-5 pt-4 pb-8 sm:px-6"
+		class="pointer-events-none absolute inset-x-0 top-0 bg-linear-to-b from-black/95 via-black/80 to-transparent px-5 pt-4 pb-10 sm:px-6"
 	>
 		<div class="w-fit">
 			<h2 class="game-title">Ships</h2>
@@ -470,11 +812,11 @@
 				role={trouble ? 'alert' : undefined}
 			>
 				{trouble ||
-					(!loaded
+					(!sheet
 						? 'Loading…'
 						: picked !== null
 							? 'Drag to turn the ship, scroll to zoom.'
-							: 'Every ship at its size in the game. Drag to see the rest.')}
+							: `Every ship at the same scale. Each square is ${SQUARE} across. Drag to move, scroll to zoom.`)}
 			</p>
 		</div>
 	</header>
@@ -510,6 +852,20 @@
 		</aside>
 	{/if}
 
+	{#if sheet && picked === null}
+		<div
+			class="absolute bottom-4 left-4 z-10 flex border border-border-faint bg-black/85"
+			role="group"
+			aria-label="Angle"
+		>
+			{#each ANGLES as option (option.id)}
+				<button class="game-btn-filter" aria-pressed={angle === option} onclick={() => look(option)}
+					>{option.name}</button
+				>
+			{/each}
+		</div>
+	{/if}
+
 	<div class="absolute right-4 bottom-4 z-10 flex gap-2">
 		{#if picked !== null}
 			<button
@@ -527,17 +883,45 @@
 		background: radial-gradient(ellipse at center, var(--orb-bg-deep, #0a1220), black 75%);
 	}
 
-	.line {
-		transition: opacity 0.4s ease;
+	.grid-lines {
+		--line: color-mix(in srgb, var(--orb-highlight) 17%, transparent);
+		--line-bright: color-mix(in srgb, var(--orb-highlight) 36%, transparent);
+		background-image:
+			linear-gradient(to right, var(--line-bright) 1px, transparent 1px),
+			linear-gradient(to bottom, var(--line-bright) 1px, transparent 1px),
+			linear-gradient(to right, var(--line) 1px, transparent 1px),
+			linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+		background-size:
+			var(--bright) var(--bright),
+			var(--bright) var(--bright),
+			var(--square) var(--square),
+			var(--square) var(--square);
+		transition: opacity 0.25s ease;
+	}
+
+	.group-line {
+		border-top: calc(1px * var(--text-scale)) solid var(--orb-border);
+		transition: opacity 0.2s ease;
+	}
+
+	.group-name {
+		padding-top: 0.375rem;
+		transform: scale(var(--text-scale));
+		transform-origin: top left;
+		text-shadow: 0 0 4px black;
+	}
+
+	.group-name.beside {
+		padding-right: 1rem;
+		transform: translateX(-100%) scale(var(--text-scale));
+		transform-origin: top right;
 	}
 
 	.ship {
-		top: 0;
 		padding: 0;
 		border: 0;
 		background: none;
 		cursor: inherit;
-		transform: translate(-50%, -50%);
 		transition: opacity 0.25s ease;
 	}
 
@@ -550,13 +934,15 @@
 	}
 
 	.name {
-		transform: translateX(-50%);
+		transform: translateX(-50%) scale(var(--text-scale));
+		transform-origin: top center;
 		text-shadow: 0 0 4px black;
 		transition: opacity 0.2s ease;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.line,
+		.grid-lines,
+		.group-line,
 		.ship,
 		.name {
 			transition: none;
