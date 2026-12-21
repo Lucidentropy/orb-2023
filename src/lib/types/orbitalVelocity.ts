@@ -1333,8 +1333,8 @@ export type StationShape =
 export type StationPart = StationShape & {
 	/** A name takes the station's own color. */
 	color: LinearColor | StationPaint;
-	/** Glows on its own, like a navigation light. */
-	light?: 'steady' | 'blink';
+	/** Glows on its own, like a navigation light. `chase` runs in pulses toward the middle of the station, like approach lights. */
+	light?: 'steady' | 'blink' | 'chase';
 	/** 0 is matte, 1 is glass. */
 	gloss?: number;
 	/** Panel seams, with this share of the windows between them lit. 0 is only the panels. */
@@ -1355,6 +1355,10 @@ export type StationPart = StationShape & {
 /** A station along the y axis. 1 is the station's radius, though thin pieces can reach further. */
 export interface StationModel {
 	colors: StationColors;
+	/** Yellow and black warning stripes, for docking collars, pad edges and clamps. */
+	hazard?: boolean;
+	/** What the outside is like. A painted pressure hull with a few long seams unless it says otherwise. */
+	skin?: StationSkin;
 	/** Index into `FINISHES`. 0 if left out. */
 	finish?: number;
 	/** Windows per unit of length. Bigger stations need more to look their size. */
@@ -1381,6 +1385,9 @@ export interface StationLook {
 	/** Off leaves every window and light dark. */
 	powered: boolean;
 	/** Multiplies the share of windows that are lit. */
+/** The surfaces a station part can have: hull is painted with a few long seams, bare has none. */
+export type StationSkin = 'hull' | 'plates' | 'solar' | 'blanket' | 'ribbed' | 'bare';
+
 	litWindows: number;
 	/** 0 is intact, 1 is a wreck full of holes. */
 	damage: number;

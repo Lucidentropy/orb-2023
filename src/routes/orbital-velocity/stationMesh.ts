@@ -3,7 +3,8 @@ import type {
 	StationModel,
 	StationPaint,
 	StationPart,
-	StationShape
+	StationShape,
+	StationSkin
 } from '$lib/types/orbitalVelocity';
 import { generateAsteroid } from './asteroids';
 
@@ -18,6 +19,12 @@ export const PAINTS: StationPaint[] = ['hull', 'plating', 'frame', 'accent', 'li
 
 /** Added to the paint of a container, for the shader. */
 const CONTAINER = 8;
+/** Added to the paint of a part with warning stripes. */
+const HAZARD = 16;
+/** The paint is then added to the skin's number times this. */
+const SKIN = 32;
+/** In the order the shader numbers them. */
+const SKINS: StationSkin[] = ['hull', 'plates', 'solar', 'blanket', 'ribbed', 'bare'];
 
 /** Floats per vertex: position, normal, color, then paint, light, gloss and windows, then the panel. */
 export const STATION_LAYOUT = [3, 3, 3, 4, 4];
@@ -25,7 +32,7 @@ const FLOATS = STATION_LAYOUT.reduce((sum, size) => sum + size, 0);
 /** How long to build for before letting the game draw a frame. */
 const BUILD_MS = 3;
 
-const SEGMENTS = 64;
+const SEGMENTS = 96;
 const SEAM_CELLS = 4;
 /** Surfaces that narrow more than this have no windows, as they'd be squeezed together. */
 const NARROWEST = 0.8;
@@ -206,14 +213,23 @@ function turned([x, y, z]: Vec3, [rx, ry, rz]: Vec3): Vec3 {
 }
 
 /** Color, then which paint replaces it, light, gloss and windows. */
-function partLook({ kind, color, light, gloss = 0, windows, container }: StationPart): number[] {
+function partLook({
+	kind,
+	color,
+	light,
+	gloss = 0,
+	windows,
+	container,
+	hazard,
+	skin = 'hull'
+}: StationPart): number[] {
 	const [own, paint] =
 		typeof color === 'string' ? [[0, 0, 0], PAINTS.indexOf(color) + 1] : [color, 0];
-	const glow = { steady: 1, blink: 2, off: 0 }[light ?? 'off'];
+	const glow = { steady: 1, blink: 2, chase: 3, off: 0 }[light ?? 'off'];
 	// Rock is too solid for damage to make holes in.
 	return [
 		...own,
-		paint + (container ? CONTAINER : 0),
+		paint + (container ? CONTAINER : 0) + (hazard ? HAZARD : 0) + SKINS.indexOf(skin) * SKIN,
 		glow,
 		kind === 'rock' ? -1 : gloss,
 		windows ?? -1

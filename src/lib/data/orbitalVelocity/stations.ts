@@ -14,7 +14,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: false,
 		outfitter: true,
-		radius: 52,
+		radius: 75,
 		axis: [0.34, 0.72, 0.6],
 		spin: 0.22,
 		model: STATION_MODELS.ring
@@ -24,27 +24,28 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: false,
 		outfitter: false,
-		radius: 42,
+		radius: 60,
 		axis: [-0.45, 0.75, 0.48],
 		spin: 0,
 		model: STATION_MODELS.outpost
 	},
 	depot: {
-		description: 'Tanks of fuel around a pumping tower. No open flames, please.',
+		description:
+			'Round fuel tanks on a spine, with booms that reach out to ships. No open flames, please.',
 		landable: true,
 		shipyard: false,
 		outfitter: false,
-		radius: 62,
+		radius: 90,
 		axis: [0.3, 0.8, 0.5],
 		spin: 0,
 		model: STATION_MODELS.depot
 	},
 	market: {
-		description: 'A trading hub, with racks of containers waiting to go somewhere else.',
+		description: 'A trading hub, with piers of cargo pods and berths for visiting ships.',
 		landable: true,
 		shipyard: false,
 		outfitter: true,
-		radius: 85,
+		radius: 125,
 		axis: [-0.22, 0.72, 0.62],
 		spin: 0.03,
 		model: STATION_MODELS.market
@@ -54,7 +55,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: true,
 		outfitter: true,
-		radius: 100,
+		radius: 145,
 		axis: [0.82, 0.36, 0.42],
 		spin: 0,
 		model: STATION_MODELS.shipyard
@@ -64,7 +65,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: false,
 		outfitter: false,
-		radius: 78,
+		radius: 115,
 		axis: [0.25, 0.8, 0.5],
 		spin: 0.04,
 		model: STATION_MODELS.mine
@@ -75,7 +76,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: false,
 		outfitter: false,
-		radius: 110,
+		radius: 160,
 		axis: [-0.62, 0.62, 0.4],
 		spin: 0.12,
 		model: STATION_MODELS.habitat
@@ -85,7 +86,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: false,
 		outfitter: true,
-		radius: 85,
+		radius: 125,
 		axis: [0.2, 0.68, 0.7],
 		spin: 0.02,
 		model: STATION_MODELS.fortress
@@ -95,7 +96,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: false,
 		outfitter: false,
-		radius: 60,
+		radius: 85,
 		axis: [0.42, 0.66, 0.62],
 		spin: 0.35,
 		model: STATION_MODELS.observatory
@@ -105,7 +106,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: false,
 		outfitter: true,
-		radius: 125,
+		radius: 180,
 		axis: [-0.12, 0.74, 0.66],
 		spin: 0.015,
 		model: STATION_MODELS.spaceport
@@ -115,7 +116,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: false,
 		outfitter: false,
-		radius: 95,
+		radius: 140,
 		axis: [0.8, 0.5, 0.34],
 		spin: 0,
 		model: STATION_MODELS.hulk
@@ -125,7 +126,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: false,
 		outfitter: true,
-		radius: 95,
+		radius: 140,
 		axis: [0.3, 0.6, 0.74],
 		spin: 0.1,
 		model: STATION_MODELS.wheel
@@ -135,7 +136,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: false,
 		outfitter: false,
-		radius: 70,
+		radius: 100,
 		axis: [-0.35, 0.84, 0.42],
 		spin: 0,
 		model: STATION_MODELS.relay
@@ -145,7 +146,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: false,
 		outfitter: false,
-		radius: 95,
+		radius: 140,
 		axis: [0.28, 0.78, 0.56],
 		spin: 0,
 		model: STATION_MODELS.refinery
@@ -155,7 +156,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: true,
 		outfitter: true,
-		radius: 170,
+		radius: 245,
 		axis: [0.16, 0.86, 0.48],
 		spin: 0.012,
 		model: STATION_MODELS.starbase
@@ -165,7 +166,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: true,
 		shipyard: true,
 		outfitter: true,
-		radius: 130,
+		radius: 190,
 		axis: [0.3, 0.55, 0.78],
 		spin: 0,
 		model: STATION_MODELS.drydock
@@ -175,7 +176,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		landable: false,
 		shipyard: false,
 		outfitter: false,
-		radius: 190,
+		radius: 275,
 		axis: [0.16, 0.3, 0.94],
 		spin: 0,
 		model: STATION_MODELS.gate

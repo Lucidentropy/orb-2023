@@ -102,7 +102,10 @@ float windowsAt(float share) {
 	// Windows fade to an even glow before they get too small to tell apart.
 	float clear = 1.0 - smoothstep(0.3, 0.5, max(soft.x, soft.y));
 	float window = band(off.x, 0.0, 0.27, soft.x) * band(off.y, 0.0, 0.2, soft.y);
-	window = mix(0.2, window * step(hash(cell + 40.0), share), clear) * step(0.001, share);
+	// Rooms are lit a few windows at a time along a deck, rather than one here and one there.
+	float room = hash(vec2(floor(cell.x / 3.0), cell.y) + 40.0);
+	float lit = step(mix(room, hash(cell + 40.0), 0.3), share);
+	window = mix(0.2, window * lit, clear) * step(0.001, share);
 	if (abs(cell.x) + 0.4 > vHalf.x || abs(cell.y) + 0.4 > vHalf.y) window = 0.0;
 	return window;
 }
@@ -116,21 +119,99 @@ Surface cells() {
 	return Surface(seam * 0.6, 0.88 + 0.24 * hash(floor(panel) + 7.0), 1.0, vec2(0.0));
 }
 
+/** Diagonal yellow and black stripes, about two windows wide. */
+vec3 hazard(vec3 base) {
+	float soft = min(fwidth(vCell.x + vCell.y), 1.0);
+	float stripe = band(fract((vCell.x + vCell.y) * 0.25), 0.5, 0.25, soft * 0.25);
+	vec3 striped = mix(vec3(0.04, 0.035, 0.03), vec3(0.62, 0.42, 0.04), stripe);
+	return mix(striped, base, smoothstep(0.6, 1.0, soft));
+}
+
+/** A painted pressure hull: a few long seams, the odd hatch, and paint that isn't quite even. */
+Surface hull() {
+	int finish = int(uFinish + 0.5);
+	if (finish >= 4) return material(vCell / vec2(4.0, 3.0), finish);
+	vec2 soft = min(fwidth(vCell), 0.5);
+	vec2 big = vCell / vec2(8.0, 4.0);
+	vec2 edge = abs(fract(big) - 0.5);
+	float seam = max(band(edge.x, 0.5, 0.012, soft.x / 8.0), band(edge.y, 0.5, 0.02, soft.y / 4.0));
+	vec2 id = floor(big);
+	vec2 inside = fract(big);
+	float hatch = step(hash(id + 31.0), 0.3) * band(inside.x, 0.18, 0.05, soft.x / 8.0)
+		* band(inside.y, 0.7, 0.1, soft.y / 4.0);
+	float tone = 1.0 + (hash(id + 5.0) - 0.5) * 0.07 + (noise(vPlace * 3.0) - 0.5) * 0.08;
+	return Surface(seam * 0.45 + hatch * 0.6, tone, 1.4, vec2(0.0));
+}
+
+/** Quilted insulation blanket, puffed up between the stitching. */
+Surface blanket() {
+	vec2 at = vCell * 0.7;
+	vec2 f = fract(at) - 0.5;
+	vec2 soft = fwidth(at);
+	float clear = 1.0 - smoothstep(0.2, 0.6, max(soft.x, soft.y));
+	float puff = cos(f.x * 3.14159) * cos(f.y * 3.14159);
+	float stitch = max(band(abs(f.x), 0.5, 0.04, soft.x), band(abs(f.y), 0.5, 0.04, soft.y));
+	float tone = 0.9 + (0.1 * puff + (hash(floor(at)) - 0.5) * 0.06) * clear;
+	return Surface(stitch * 0.35 * clear, tone, 0.5, -sin(f * 6.28318) * 0.35 * clear);
+}
+
+/** Ribs around a tank or a drum. */
+Surface ribbed() {
+	float at = vCell.y * 1.5;
+	float f = fract(at) - 0.5;
+	float soft = fwidth(at);
+	float clear = 1.0 - smoothstep(0.2, 0.6, soft);
+	return Surface(band(abs(f), 0.5, 0.08, soft) * 0.6 * clear, 1.0, 1.2, vec2(0.0, -sin(f * 6.28318) * 0.6 * clear));
+}
+
+/** Rows of solar cells with silver lines between them, and the clipped corners of cells cut from round wafers. */
+vec3 solarCells(vec3 base) {
+	vec2 at = vCell * 2.0;
+	vec2 soft = fwidth(at);
+	float clear = 1.0 - smoothstep(0.25, 0.7, max(soft.x, soft.y));
+	vec2 f = abs(fract(at) - 0.5);
+	float grid = max(band(f.x, 0.5, 0.05, soft.x), band(f.y, 0.5, 0.05, soft.y));
+	float corner = smoothstep(0.76, 0.8, f.x + f.y);
+	float fingers = band(abs(fract(at.y * 4.0) - 0.5), 0.5, 0.06, soft.y * 4.0) * 0.25;
+	vec3 cell = base * (0.85 + 0.3 * hash(floor(at)));
+	vec3 silver = vec3(0.4, 0.42, 0.46);
+	return mix(mix(cell, silver, min(grid + corner + fingers, 1.0) * 0.85), mix(base, silver, 0.15), 1.0 - clear);
+}
+
 void main() {
 	vec3 normal = normalize(vNormal);
 	int code = int(vLook.x + 0.5);
+	int skin = code / 32;
 	int paint = code % 8;
-	bool boxed = code >= 8;
+	bool boxed = (code / 8) % 2 == 1;
 	vec3 base = paint > 0 ? uPaint[paint - 1] : vColor;
+	if ((code / 16) % 2 == 1) base = hazard(base);
 	bool lamp = vLook.y > 0.5;
+	bool rock = vLook.z < -0.5;
 	float share = vLook.w * uLitWindows * (1.0 - 0.6 * uDamage);
 	float window = vLook.w > -0.5 ? windowsAt(share) : 0.0;
 	Surface surface = Surface(0.0, 1.0, 1.0, vec2(0.0));
 	bool glassy = vLook.z > 0.3;
 	vec2 laid = boxed ? vCell : vCell / vec2(4.0, 3.0);
 	if (boxed) surface = container(vCell, vHalf);
+	else if (skin == 2) base = solarCells(base);
 	else if (glassy) surface = cells();
-	else if (!lamp && vLook.z > -0.5) surface = plates(laid);
+	else if (!lamp && !rock) {
+		if (skin == 1) surface = plates(laid);
+		else if (skin == 3) surface = blanket();
+		else if (skin == 4) surface = ribbed();
+		else if (skin == 5) surface.tone = 1.0 + (noise(vPlace * 2.0) - 0.5) * 0.06;
+		else surface = hull();
+	}
+	if (rock) {
+		// Dust, darker gravel and brighter flecks, on lumps too small for the model.
+		float broad = noise(vPlace * 3.0);
+		float fine = noise(vPlace * 14.0 + 5.0);
+		base *= 0.55 + 0.55 * broad + 0.35 * fine + 0.5 * step(0.985, hash(floor(vPlace.xy * 90.0)));
+		vec3 bump = vec3(noise(vPlace * 9.0 + 1.0), noise(vPlace * 9.0 + 2.0), noise(vPlace * 9.0 + 3.0)) - 0.5;
+		vec3 grit = vec3(noise(vPlace * 31.0 + 4.0), noise(vPlace * 31.0 + 6.0), noise(vPlace * 31.0 + 8.0)) - 0.5;
+		normal = normalize(normal + bump * 1.1 + grit * 0.45);
+	}
 	float power = uPower;
 	float ember = 0.0;
 	float inside = 0.0;
@@ -168,8 +249,15 @@ void main() {
 	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * uSunColor * sun + around);
 	lit *= 1.0 - 0.6 * inside;
 	lit += shine * reaches * uSunColor * mix(0.06 + 0.14 * uTexture * surface.shine, 0.8, max(vLook.z, 0.0));
-	lit += uWindows * window * power * uGlow * (1.0 - inside);
-	float glow = vLook.y > 1.5 ? uBlink : 1.0;
+	// Light off the hull's edges, from the sky and whatever is nearby.
+	float rim = pow(1.0 - max(normal.z, 0.0), 3.0) * (1.0 - inside) * (1.0 - burnt);
+	lit += base * vec3(0.22, 0.27, 0.36) * rim * 0.5;
+	// Some rooms have warmer lamps than others.
+	vec3 tint = mix(vec3(1.0), vec3(1.12, 0.92, 0.75), hash(floor(vCell + 0.5) + 3.0) * 0.5);
+	lit += uWindows * tint * window * power * uGlow * (1.0 - inside);
+	float glow = vLook.y > 2.5
+		? pow(1.0 - fract(uSeconds * 0.7 + length(vPlace) * 1.6), 6.0)
+		: vLook.y > 1.5 ? uBlink : 1.0;
 	if (lamp) lit = mix(lit, glowing * mix(0.15, 1.4, glow) * uGlow, power);
 	lit += vec3(1.0, 0.3, 0.06) * ember;
 	color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0);
