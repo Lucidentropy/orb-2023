@@ -1,8 +1,9 @@
 import type { ModelPart, RingPart } from '$lib/types/orbitalVelocity';
 import { capitalDrive } from './capitalParts';
 import { tower } from './escorts';
-import { blade, cab, drum, form, hose, lamps, near, steps, tailFin } from './hullForms';
-import { block, engineType, mast, MIRROR, pair, retroDrive, type ShipDesign } from './shipParts';
+import { blade, drum, form, hose, lamps, near, steps, tailFin } from './hullForms';
+import { engineType, mast, MIRROR, pair, retroDrive, type ShipDesign } from './shipParts';
+import { flightDeck } from './sund';
 import { beam, solid, type Paint, type Point } from './solidParts';
 
 type Span = [number, number];
@@ -209,18 +210,13 @@ export const PATHFINDER: ShipDesign = {
 					bow.hoop('faction', [0.9, 0.985], 0.003),
 					bow.hoop('faction', [0.76, 0.78], 0.005),
 					bow.hoop('trim', [0.235, 0.265], 0.006),
-					...bow.windows(12, [0.3, 0.6], [18, 24], MIRROR),
-					...cab(
-						bow,
-						[
-							[0.76, 54, 0.02, 0.044],
-							[0.62, 44, 0.032, 0.112],
-							[0.47, 40, 0.04, 0.142],
-							[0.29, 44, 0.05, 0.146]
-						],
-						{ edge: 0.0065, open: 1 }
-					),
-					block('plating', [0, 0.35, 0.149], [0.08, 0.08, 0.014], { bevel: 0.004 }),
+					...[-3, 4].flatMap((angle) => bow.windows(24, [0.29, 0.68], [angle, angle + 3], MIRROR)),
+					...flightDeck(bow, 0.72, 220),
+					// Instrument bays along the top, under a raised spine.
+					bow.plate('plating', [0.3, 0.6], [72, 108], 0.008),
+					...bow.louvre(5, [0.5, 0.58], [77, 103]),
+					...bow.works(215, 14, [0.3, 0.6], [56, 72], 0.012, MIRROR),
+					bow.plate('hull', [0.31, 0.39], [74, 106], 0.014),
 					// Survey windows under the chin.
 					...steps(3).map((at) =>
 						bow.patch('glass', [0.62 + at * 0.13, 0.65 + at * 0.13], [-44, -16], 0.006, {
@@ -313,7 +309,11 @@ export const PATHFINDER: ShipDesign = {
 				retros: slowing.retros,
 				hardpoints: {
 					guns: pair(0.17, 0.16, -0.01),
-					turrets: [[0, 0.35, 0.156], ...pair(0.17, -0.1, 0.053), [0, -0.6, body.on(-0.6, 90)[2]]]
+					turrets: [
+						[0, 0.35, bow.on(0.35, 90, 0.014)[2]],
+						...pair(0.17, -0.1, 0.053),
+						[0, -0.6, body.on(-0.6, 90)[2]]
+					]
 				}
 			};
 		}

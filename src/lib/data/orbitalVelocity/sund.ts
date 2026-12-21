@@ -129,7 +129,7 @@ const island = (y: number, z: number, [wide, long, high]: [number, number, numbe
  * A flight deck for a crew of two, five units long on a ship of any size. `y` is the foot of its
  * windscreen, and `length` the ship's.
  */
-function flightDeck(hull: Form, y: number, length: number): ModelPart[] {
+export function flightDeck(hull: Form, y: number, length: number): ModelPart[] {
 	const size = 10 / length;
 	const stations = [
 		[0, 0.26, 0.15, 0.05],

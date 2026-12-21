@@ -3,7 +3,6 @@ import { capitalDrive } from './capitalParts';
 import {
 	barrel,
 	blade,
-	cab,
 	dressed,
 	dice,
 	drum,
@@ -28,6 +27,7 @@ import {
 	WINGS,
 	type ShipDesign
 } from './shipParts';
+import { flightDeck } from './sund';
 import { beam, blend, solid, type More, type Paint, type Point } from './solidParts';
 
 export const CLIPPER: ShipDesign = {
@@ -117,16 +117,9 @@ export const CLIPPER: ShipDesign = {
 					hull.patch('accent', [0.48, 0.88], [4, 12], 0.003, MIRROR),
 					hull.seam(0.7, [0, 180]),
 					hull.hoop('trim', [-0.71, -0.68], 0.006),
-					...cab(
-						hull,
-						[
-							[0.75, 52, 0.02, 0.044],
-							[0.62, 42, 0.03, 0.108],
-							[0.48, 38, 0.035, 0.13],
-							[0.35, 42, 0.04, 0.132]
-						],
-						{ edge: 0.006, open: 1 }
-					),
+					...flightDeck(hull, 0.68, 118),
+					hull.plate('plating', [0.41, 0.47], [66, 114], 0.007),
+					...hull.windows(12, [0.45, 0.66], [30, 36], MIRROR),
 					// The spine, with a lit gallery along each side of it.
 					...form([
 						[0.38, 0.046, 0.13, 0.05, 0, 0.85],
@@ -135,7 +128,7 @@ export const CLIPPER: ShipDesign = {
 						[-0.45, 0.052, 0.148, 0.05, 0, 0.74],
 						[-0.66, 0.02, 0.112, 0.05, 0]
 					]).body('trim'),
-					...hull.windows(9, [0.08, 0.32], [38, 46], MIRROR),
+					...hull.windows(18, [0.02, 0.33], [40, 45], MIRROR),
 					hull.plate('plating', [0.02, 0.14], [70, 110], 0.04),
 					...hull.louvre(6, [-0.6, -0.36], [28, 52], MIRROR),
 					...hull.works(85, 14, [-0.62, 0.05], [56, 66], 0.022, MIRROR),
