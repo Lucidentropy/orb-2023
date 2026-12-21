@@ -11,6 +11,99 @@
 			"description": "A row of pressurized rings, each big enough to get lost in. The crew lives in the small end.",
 			"tier": 5,
 			"maker": "tessaly"
+		},
+		"hall-pass": {
+			"purpose": "Seeker from Space Academy"
+		},
+		"long-weekend": {
+			"purpose": "Dark Star from Dark Star"
+		},
+		"far-shore": {
+			"purpose": "Leif Ericson from the AMT model kit"
+		},
+		"paperweight": {
+			"purpose": "Comet from Captain Future"
+		},
+		"long-way-home": {
+			"purpose": "Odyssey from Ulysses 31"
+		},
+		"allotment": {
+			"purpose": "Valley Forge from Silent Running"
+		},
+		"lost-property": {
+			"purpose": "Earthship Ark from The Starlost"
+		},
+		"high-water": {
+			"purpose": "Phoenix from Doppelgänger"
+		},
+		"hazard-pay": {
+			"purpose": "Striped hulls from Chris Foss paintings"
+		},
+		"double-lift": {
+			"purpose": "Zero-X from Thunderbirds Are Go"
+		},
+		"crossjack": {
+			"purpose": "X-Bomber from Star Fleet"
+		},
+		"turnstone": {
+			"purpose": "Valkyrie from Titan A.E."
+		},
+		"brass-tacks": {
+			"purpose": "Scorpio from Blake’s 7"
+		},
+		"snowline": {
+			"purpose": "Minerva from Crusher Joe"
+		},
+		"lockbox": {
+			"purpose": "Turtle from Space Cobra"
+		},
+		"offcut": {
+			"purpose": "Toy Box from Planetes"
+		},
+		"quill": {
+			"purpose": "Britannia II from Lensman"
+		},
+		"late-show": {
+			"purpose": "Satellite of Love from MST3K"
+		},
+		"parcel": {
+			"purpose": "Planet Express from Futurama"
+		},
+		"pigeon": {
+			"purpose": "Millennium Falcon from Star Wars"
+		},
+		"kingfisher": {
+			"purpose": "LEGO spaceship"
+		},
+		"bulwark": {
+			"purpose": "Battlestars from Battlestar Galactica"
+		},
+		"evensong": {
+			"purpose": "Imperial capital ships from Warhammer 40,000"
+		},
+		"fairwind": {
+			"purpose": "RLS Legacy from Treasure Planet"
+		},
+		"threshold": {
+			"purpose": "Event Horizon from Event Horizon"
+		},
+		"wren": {
+			"purpose": "Serenity from Firefly"
+		},
+		"camper": {
+			"purpose": "Eagle 5 from Spaceballs"
+		},
+		"brick": {
+			"purpose": "A clay brick"
+		},
+		"milk-run": {
+			"purpose": "Saucer freighters from films"
+		},
+		"night-mail": {
+			"purpose": "Saucer freighters from films"
+		},
+		"slow-goods": {
+			"purpose": "Saucer freighters from films"
 		}
 	}
 }

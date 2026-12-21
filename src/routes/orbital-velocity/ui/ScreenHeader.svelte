@@ -10,9 +10,11 @@
 		onclose: () => void;
 		/** Controls under the hint. */
 		children?: Snippet;
+		/** Buttons beside the close button. */
+		tools?: Snippet;
 	}
 
-	let { title, hint, alert = false, onclose, children }: Props = $props();
+	let { title, hint, alert = false, onclose, children, tools }: Props = $props();
 </script>
 
 <header class="head pointer-events-none absolute inset-x-0 top-0 z-10 px-4 pt-4 pb-10 sm:px-5">
@@ -26,6 +28,7 @@
 			{/if}
 		</div>
 		<div class="game-window-tools pointer-events-auto">
+			{@render tools?.()}
 			<button
 				class="game-btn-secondary game-btn-icon"
 				aria-label="Close"

@@ -540,6 +540,8 @@ export class ShipRenderer {
 	viewTilt = VIEW_TILT;
 	/** Whether ships roll into turns. Off for pictures that only spin in place. */
 	leaning = true;
+	/** Whether ships get their full detail however small they are, for pictures rather than the game. */
+	finest = false;
 
 	get ready(): boolean {
 		return this.state !== 'loading';
@@ -933,7 +935,7 @@ export class ShipRenderer {
 		if (!crop) return;
 		// The simplest meshes that still look right for a ship this many pixels long.
 		const pixels = stats.length * stage.scale * graphics.shipDetail;
-		const level = DETAIL_PIXELS.findIndex((least) => pixels >= least);
+		const level = this.finest ? 0 : DETAIL_PIXELS.findIndex((least) => pixels >= least);
 		const mesh = this.meshFor(built, level);
 		const { clearFrom = mesh.count } = mesh;
 		startGpu(gl, 'ships');

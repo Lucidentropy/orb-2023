@@ -8,6 +8,7 @@ A list of ships from films, TV, comics, toys, art books and games that could get
 - **Leave out:** names, emblems, lettering, faction markings and exact panel layouts. Each ship gets our own name, maker and story.
 - **Make it ours:** same detail level, lighting and materials as the rest of the fleet. If a ship is still very well known, borrow its shape loosely or mix it with others.
 - **Toys and cartoons:** redraw them as working ships. No studs, stickers, chrome or bright plastic.
+- **Fill in `purpose`:** when a ship is built, set its `purpose` in `codexEdits.json` to what inspired it, as "Planet Express from Futurama". It's a note for us: only admins see it, and the game never mentions it. This is the one place the original's name goes.
 - **Before building:** gather several pictures from different angles, as with the Pigeon.
 
 ## Reading the tables

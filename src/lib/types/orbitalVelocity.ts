@@ -964,6 +964,11 @@ export interface ShipClass {
 	/** Where it sits on the way up from the starting ship, which is 1. */
 	tier: number;
 	description: string;
+	/**
+	 * The role it's designed for, in a few words, or for special ships what inspired them. Only admins
+	 * see it in the game, but it's on the Ships poster.
+	 */
+	purpose?: string;
 	stats: ShipStats;
 	exhaust: ShipExhaust;
 	look: ShipLook;

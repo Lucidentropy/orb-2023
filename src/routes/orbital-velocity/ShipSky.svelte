@@ -9,9 +9,11 @@
 		/** The middle of the view, which the stars and nebula drift with. */
 		x: number;
 		y: number;
+		/** Set once the sky has faded in, or couldn't be drawn. */
+		ready?: boolean;
 	}
 
-	let { x, y }: Props = $props();
+	let { x, y, ready = $bindable(false) }: Props = $props();
 
 	const STILL = { x: 0, y: 0 };
 	/** How many times finer the stars are than in the game, and the widest the nebula is painted. */
@@ -19,16 +21,25 @@
 	const WIDEST = 3840;
 	/** Finer stars leave more of them in view, so the sky gets fewer to begin with. */
 	const DENSITY = 0.5;
+	/** Milliseconds until the sky has surely faded in. */
+	const FADED = 1300;
 
 	let canvas: HTMLCanvasElement;
 	let width = $state(0);
 	let height = $state(0);
 
+	let stage: Stage | null = null;
+	let backdrop: SpaceBackdrop | null = null;
+
+	/** Fills a canvas of any size with this sky. */
+	export function paint(ctx: CanvasRenderingContext2D) {
+		const { width: w, height: h } = ctx.canvas;
+		stage?.print(ctx, () => backdrop?.draw(0, 0, w, h, STILL));
+	}
+
 	onMount(() => {
 		let gone = false;
 		let frame = 0;
-		let stage: Stage | null = null;
-		let backdrop: SpaceBackdrop | null = null;
 
 		const sharpness = () => Math.max(FINER, window.devicePixelRatio || 1);
 		const draw = () => {
@@ -51,7 +62,9 @@
 			await backdrop.start(width * sharpness(), afterPaint, WIDEST);
 			if (!gone) draw();
 		};
-		start().catch((err) => console.error('[orbital-velocity] ship line-up sky failed:', err));
+		start()
+			.catch((err) => console.error('[orbital-velocity] ship line-up sky failed:', err))
+			.finally(() => setTimeout(() => !gone && (ready = true), FADED));
 		return () => {
 			gone = true;
 			cancelAnimationFrame(frame);

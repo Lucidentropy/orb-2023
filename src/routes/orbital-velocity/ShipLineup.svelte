@@ -14,6 +14,7 @@
 	import { isCalm } from './graphics';
 	import { nextFrame } from './pause';
 	import PrevNext from './ui/PrevNext.svelte';
+	import { drawPoster, POSTER_WIDER, posterRoom } from './shipPoster';
 	import ShipSky from './ShipSky.svelte';
 	import { ShipRenderer } from './shipRenderer';
 	import { Stage } from './stage';
@@ -151,9 +152,9 @@
 
 	/**
 	 * Lays the ships out in a group for each size class, with a column on the right for the hidden
-	 * ones. Escorts lie under the ship they fly with, wherever that is.
+	 * ones. Escorts lie under the ship they fly with, wherever that is. Rows are `wider` times as wide.
 	 */
-	function layOut(reaches: Reach[]): Sheet {
+	function layOut(reaches: Reach[], wider = 1): Sheet {
 		const places: Place[] = [];
 		const groups: Group[] = [];
 		const alone = slots.flatMap((_, i) => (escorting.has(i) ? [] : [i]));
@@ -222,7 +223,10 @@
 			return y;
 		};
 
-		const most = Math.max((hidden.length ? SHARED : SHEET) - GAP * 2, ...shown.map(roomFor));
+		const most = Math.max(
+			(hidden.length ? SHARED : SHEET) * wider - GAP * 2,
+			...shown.map(roomFor)
+		);
 		let y = 0;
 		SIZE_CLASSES.forEach(({ id, name, below }, at) => {
 			const members = shown.filter((i) => sizeClassOf(slots[i].ship).id === id);
@@ -240,7 +244,7 @@
 		if (!hidden.length) return { width: most + GAP * 2, height: bottom, places, groups };
 
 		const x = GAP + most + APART;
-		const across = Math.max(COLUMN, ...hidden.map(roomFor));
+		const across = Math.max(COLUMN * wider, ...hidden.map(roomFor));
 		groups.push({ id: 'hidden', name: 'Hidden', lengths: '', x, y: 0, width: across });
 		const end = fill(hidden, x, across, HEADING);
 		return { width: x + across + GAP, height: Math.max(bottom, end), places, groups };
@@ -763,6 +767,60 @@
 		trouble = "The ships couldn't be drawn.";
 	}
 
+	let sky: ShipSky;
+	let skyReady = $state(false);
+	let printing = $state(false);
+
+	/** Opens a PNG of every ship as it is now, in three-quarter view, in a new window. */
+	async function openPoster() {
+		// Opened before the drawing starts, as browsers block windows that open long after a click.
+		const opened = window.open('', '_blank');
+		if (!opened) {
+			trouble = 'The browser blocked the poster’s window. Allow pop-ups here and try again.';
+			return;
+		}
+		trouble = '';
+		printing = true;
+		opened.document.title = 'Ships poster';
+		opened.document.body.style.cssText = 'background:#000;color:#efe2c0;font:1.25rem sans-serif';
+		opened.document.body.textContent = 'Drawing the poster…';
+		try {
+			const { pose: as } = ANGLES[1];
+			const small = document.createElement('canvas');
+			small.getContext('2d', { willReadFrequently: true });
+			const reaches = slots.map((_, i) => measure(small, i, as));
+			const laid = layOut(reaches.map(posterRoom), POSTER_WIDER);
+			const blob = await drawPoster({
+				...laid,
+				square: SQUARE,
+				bright: BRIGHT,
+				ships: slots.map(({ ship, entry }, i) => ({
+					ship,
+					name: entry.name,
+					purpose: ship.purpose ?? '',
+					lead: escorting.has(i) && ship.escortOf ? SHIPS[ship.escortOf].name : '',
+					reach: reaches[i],
+					x: laid.places[i].x,
+					y: laid.places[i].y
+				})),
+				print: (canvas, i, scale) => {
+					if (gone || !stage || stage.lost) throw new Error('The Ships screen was closed');
+					ships!.finest = true;
+					print(canvas, i, reaches[i], scale, as);
+					ships!.finest = false;
+				},
+				sky: (ctx) => sky.paint(ctx)
+			});
+			opened.location.replace(URL.createObjectURL(blob));
+		} catch (err) {
+			opened.close();
+			console.error('[orbital-velocity] ship poster failed:', err);
+			trouble = "The poster couldn't be drawn.";
+		} finally {
+			printing = false;
+		}
+	}
+
 	onMount(() => {
 		root.focus({ preventScroll: true });
 		const start = async () => {
@@ -798,7 +856,7 @@
 	{onkeydown}
 	{@attach follow}
 >
-	<ShipSky x={view.x} y={view.y} />
+	<ShipSky bind:this={sky} bind:ready={skyReady} x={view.x} y={view.y} />
 	<div
 		class={[
 			'absolute inset-0 touch-none select-none',
@@ -913,7 +971,15 @@
 					: `Every ship at the same scale. Each square is ${SQUARE} across. Drag to move, scroll to zoom.`)}
 		alert={!!trouble}
 		{onclose}
-	/>
+	>
+		{#snippet tools()}
+			<button
+				class="game-btn-secondary"
+				disabled={!sheet || !skyReady || printing}
+				onclick={openPoster}>{printing ? 'Drawing poster…' : 'Generate poster'}</button
+			>
+		{/snippet}
+	</ScreenHeader>
 
 	{#if slot && picked !== null}
 		<aside
