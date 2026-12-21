@@ -20,7 +20,9 @@ export function sealSeed(seed: string, userId: string): string {
 	].join('.');
 }
 
+/** Decrypts a stored seed. Seeds saved before encryption was added are plain base32 and returned as is. */
 export function openSeed(value: string, userId: string, previous?: string): string {
+	if (/^[A-Z2-7]{32}$/.test(value)) return value;
 	const parts = value.split('.');
 	if (parts.length !== 4) throw new Error('Invalid authenticator seed format');
 	const [version, iv, tag, data] = parts;
