@@ -18,6 +18,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { EVENSONG } from './evensong';
 import { FAIRWIND } from './fairwind';
+import { FIELD_TRIP } from './fieldTrip';
 import { JAWBONE } from './jawbone';
 import { HAMBONE, KNUCKLEBONE, WISHBONE } from './jawboneEscorts';
 import { KINGFISHER } from './kingfisher';
@@ -184,6 +185,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	wren: shipClass(WREN),
 	parcel: shipClass(PARCEL),
 	pigeon: shipClass(PIGEON),
+	'field-trip': shipClass(FIELD_TRIP),
 	'milk-run': shipClass(MILK_RUN),
 	'night-mail': shipClass(NIGHT_MAIL),
 	'slow-goods': shipClass(SLOW_GOODS),

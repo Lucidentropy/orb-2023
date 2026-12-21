@@ -832,10 +832,10 @@ export function hardpointsOf(id: ShipClassId): Hardpoint[] {
 	const { look, specs, model } = SHIPS[id];
 	const known = points.get(id);
 	if (known?.look === look && known.specs === specs) return known.list;
-	const { guns, turrets, heavy = [] } = model.build(look.details).hardpoints;
+	const { guns, turrets, heavy = [], size } = model.build(look.details).hardpoints;
 	const list = [
-		...guns.slice(0, specs.guns).map((at): Hardpoint => ({ mount: 'gun', at })),
-		...turrets.slice(0, specs.turrets).map((at): Hardpoint => ({ mount: 'turret', at })),
+		...guns.slice(0, specs.guns).map((at): Hardpoint => ({ mount: 'gun', at, size })),
+		...turrets.slice(0, specs.turrets).map((at): Hardpoint => ({ mount: 'turret', at, size })),
 		...heavy.map((place): Hardpoint => ({ mount: 'heavy', ...place }))
 	];
 	points.set(id, { look, specs, list });

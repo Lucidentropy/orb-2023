@@ -195,6 +195,13 @@
 		"lean": 0.4,
 		"length": 148
 	},
+	"field-trip": {
+		"maxSpeed": 540,
+		"acceleration": 210,
+		"turnRate": 1.0472,
+		"lean": 0.3,
+		"length": 340
+	},
 	"bulwark": {
 		"maxSpeed": 180,
 		"acceleration": 50,

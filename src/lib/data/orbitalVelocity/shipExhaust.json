@@ -503,6 +503,24 @@
 		"sparkBrightness": 0.55,
 		"sparkColor": [0.25, 0.62, 1]
 	},
+	"field-trip": {
+		"color": [0.2, 0.62, 1],
+		"length": 3.2,
+		"life": 1.1,
+		"width": 3.2,
+		"endWidth": 0.4,
+		"falloff": 1.2,
+		"brightness": 1.5,
+		"heat": 0.75,
+		"flicker": 0.05,
+		"glow": 2.4,
+		"sparks": 10,
+		"sparkLife": 1.1,
+		"sparkSize": 1.2,
+		"sparkSpread": 0.0524,
+		"sparkBrightness": 0.7,
+		"sparkColor": [0.55, 0.85, 1]
+	},
 	"bulwark": {
 		"color": [0.22, 0.6, 1],
 		"length": 0.8,

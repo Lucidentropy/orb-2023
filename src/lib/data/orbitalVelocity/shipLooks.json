@@ -51,6 +51,12 @@
 		"panelLines": 0,
 		"wear": 0.32
 	},
+	"field-trip": {
+		"shine": 1.2,
+		"finish": 2,
+		"texture": 0.5,
+		"panelLines": 0.25
+	},
 	"bulwark": {
 		"wear": 0.12,
 		"panelLines": 0.65

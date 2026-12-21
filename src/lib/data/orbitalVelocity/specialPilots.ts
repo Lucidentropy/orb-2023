@@ -157,6 +157,14 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		look: {}
 	},
 	{
+		id: 'the-substitute',
+		greeting:
+			'Hello, this is the captain. Yes, a real one. No, you can’t speak to a grown-up.',
+		name: 'The Substitute',
+		ship: 'field-trip',
+		look: {}
+	},
+	{
 		id: 'lefty-the-dingo',
 		greeting:
 			'Lefty the Dingo. Yes, the one you’ve heard about. Hand over the cargo and we all go home.',

@@ -41,6 +41,7 @@ Use Tune ship on the development server to fly these ships. The first nine desig
 | Offcut | Toy Box | 158 | Paired manipulators, service racks and a patched hull |
 | Quill | Britannia II | 936 | Twin silver blades and a fan of stern spars |
 | Late Show | Satellite of Love (MST3K) | 244 | Four faceted pressure halls, ribbed tunnel and offset dish in `lateShow.ts` |
+| Field Trip | Protostar (*Star Trek: Prodigy*) | 340 | Tiered teardrop saucer, lit spine and two long flattened nacelles with light bars on thin swept pylons in `fieldTrip.ts` |
 
 ## First picks
 

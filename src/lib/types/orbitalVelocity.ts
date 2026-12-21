@@ -73,6 +73,7 @@ export type ShipClassId =
 	| 'wren'
 	| 'parcel'
 	| 'pigeon'
+	| 'field-trip'
 	| 'milk-run'
 	| 'night-mail'
 	| 'slow-goods'
@@ -350,6 +351,8 @@ export interface ShipShape {
 		turrets: Hardpoint['at'][];
 		/** Its main battery. A ship always has all of these. */
 		heavy?: Omit<Hardpoint, 'mount'>[];
+		/** How large its guns and turrets are drawn, in the model's units. By the ship's length if left out. */
+		size?: number;
 	};
 }
 

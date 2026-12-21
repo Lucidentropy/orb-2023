@@ -363,6 +363,19 @@
 		"turrets": 2,
 		"price": 700000
 	},
+	"field-trip": {
+		"health": 820,
+		"healthRepair": 0,
+		"shield": 1150,
+		"shieldRecharge": 14,
+		"cargo": 120,
+		"fuel": 12,
+		"mass": 720,
+		"upgradeSpace": 130,
+		"guns": 2,
+		"turrets": 3,
+		"price": 4200000
+	},
 	"bulwark": {
 		"health": 3000,
 		"healthRepair": 2,

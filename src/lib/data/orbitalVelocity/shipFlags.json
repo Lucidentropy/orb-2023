@@ -195,6 +195,13 @@
 		"hasRetroThrusters": false,
 		"hasInertiaDampeners": false
 	},
+	"field-trip": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false
+	},
 	"bulwark": {
 		"canHaveHangarBay": true,
 		"fitsInHangarBay": false,
