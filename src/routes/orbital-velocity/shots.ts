@@ -156,6 +156,8 @@ export interface Trigger {
 	launchers: boolean;
 	/** Only this launcher, where the pilot has picked one. */
 	launcher?: WeaponId | null;
+	/** Holds back the weapons this says no to, for ships that pick their moment for each. */
+	allows?: (mounted: MountedWeapon) => boolean;
 }
 
 /** Where a shot landed. */
@@ -395,9 +397,11 @@ export class Shots {
 			);
 			this.reload[index] = Math.max(0, (this.reload[index] ?? 0) - dt);
 			const turret = mount !== 'gun';
-			const pulled = weapon.secondary
-				? trigger.launchers && (!trigger.launcher || trigger.launcher === weapon.id)
-				: trigger.guns;
+			const pulled =
+				(weapon.secondary
+					? trigger.launchers && (!trigger.launcher || trigger.launcher === weapon.id)
+					: trigger.guns) &&
+				(trigger.allows?.(mounted) ?? true);
 			if (!turret && !pulled && !weapon.auto) continue;
 			const from = place(mounted, this.fired[index] ?? 0);
 			let aimed = true;

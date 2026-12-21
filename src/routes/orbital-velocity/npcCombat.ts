@@ -1,7 +1,11 @@
-import { npcFit } from '$lib/data/orbitalVelocity/loadouts';
+import { chatterLine, type ChatterFill, type ChatterKind } from '$lib/data/orbitalVelocity/chatter';
+import type { HunterSquad } from '$lib/data/orbitalVelocity/hunters';
+import { npcFit, type KitId } from '$lib/data/orbitalVelocity/loadouts';
 import { weaponsOn, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { temperamentOf, type Temperament } from '$lib/data/orbitalVelocity/temperaments';
 import { recover, takeHit, type Toughness } from '$lib/orbitalVelocity/combat';
+import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import type {
 	FactionId,
@@ -12,6 +16,8 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import type { AsteroidRenderer } from './asteroidRenderer';
 import type { Effects } from './effects/effects';
+import { armamentOf, NpcPilot, tacticFor, type Armament, type Quarry } from './npcPilot';
+import { WeaponSense, type Sighting } from './npcWeapons';
 import type { ShipRenderer, ShownWeapon } from './shipRenderer';
 import { Shots, type SeenShip, type ShotHit, type Threat } from './shots';
 import type { Stage } from './stage';
@@ -22,28 +28,70 @@ const GRACE = 0.06;
 const LEAST_GRACE = 10;
 /** Seconds for a grudge that didn't come to anything to be forgotten. */
 const FORGIVEN = 20;
-/** Seconds a ship stays hostile after it was last hit. */
-const CALM = 30;
-/** They fire in bursts: this many seconds on, out of every `BURST`. */
-const BURST_ON = 1.4;
-const BURST = 3.2;
-/** How hard their hits land next to a player's, while there's no way to lose a fight or run from one. */
+/** How hard their hits land next to a player's, while there's no way to lose a fight. */
 const EASE = 0.5;
-/** Ships of the same faction this close to one that's attacked join in, in pixels. */
-const FRIENDS = 900;
+/** Ships of the same faction this close to one that's attacked may join in, in pixels. */
+const FRIENDS = 1000;
+/** Seconds between two lines from one ship, and between any two lines that aren't important. */
+const QUIET = 6;
+const CHATTER_GAP = 1.5;
+/** Pixels a ship that runs has to put between itself and the player before it feels safe. */
+const SAFE = 1700;
+/** Seconds a ship runs for before it gives up running and goes. */
+const RUN_FOR = 25;
+/** Seconds a ship that's leaving burns away before it jumps out. */
+const LEAVING = 2;
+/** Seconds a ship takes to settle back onto its route once it's caught up with it. */
+const SETTLE = 1.2;
+/** How much faster patience runs out while the player isn't there to fight, as when docked. */
+const ALONE = 3;
+/** Hunters keep at it longer than anyone. */
+const HUNTER_PATIENCE = 45;
+/** How fast hunters drop out of hyperspace, in pixels per second, and the room between them. */
+const ARRIVAL = 1500;
+const WEDGE = 90;
+
+/**
+ * What a ship is doing about the player. It's flown by the server while calm, and here from the
+ * moment it fights or runs until it's back on its route or has jumped away.
+ */
+export type Mood = 'calm' | 'fighting' | 'running' | 'returning' | 'leaving' | 'gone';
+
+/** Who a ship is, for what it says and how it's labeled. */
+export interface ShipInfo {
+	name: string;
+	pilot?: string;
+	faction?: FactionId;
+}
 
 /** A ship that nobody is playing, as far as fighting goes. */
 interface Fighter extends Toughness {
+	id: string;
 	shipClass: ShipClassId;
 	fit: ShipFit;
 	weapons: MountedWeapon[];
+	armament: Armament;
+	temperament: Temperament;
+	sense: WeaponSense;
+	shots: Shots;
+	info: ShipInfo | null;
 	/** Damage it has taken from the player that it hasn't answered or forgotten yet. */
 	grudge: number;
-	/** When it stops being hostile, in ms. */
-	hostileUntil: number;
-	/** Where in a burst it started, in seconds, so that ships don't all fire together. */
-	offset: number;
-	shots: Shots;
+	mood: Mood;
+	/** Where it is while it's flown here, or null while the server flies it. */
+	flown: ShipState | null;
+	pilot: NpcPilot | null;
+	/** Seconds the player has been out of its reach. */
+	chased: number;
+	patience: number;
+	/** Seconds since its mood last changed, and since it caught up with its route. */
+	since: number;
+	settled: number;
+	/** When it last said something, in seconds. */
+	spoke: number;
+	/** The squad it came with, for hunters, which only exist in this browser. */
+	squad: string | null;
+	leads: boolean;
 }
 
 /** What a hit did to a ship: which part took it, and whether that made the ship turn on the player. */
@@ -52,32 +100,73 @@ export interface HitResult {
 	provoked: boolean;
 }
 
+/** Something for the game to show: a line said over the radio, or the flash of a ship jumping. */
+export type CombatEvent =
+	| { kind: 'said'; id: string; name: string; text: string }
+	| { kind: 'jumped'; x: number; y: number; heading: number; length: number };
+
+/** The player, as the ships fighting them see them. */
+export interface Foe extends SeenShip {
+	vx: number;
+	vy: number;
+	name: string;
+	/** How much of their shield is left, 0 to 1. */
+	shield: number;
+	covers: (x: number, y: number) => boolean;
+}
+
+const isAngry = ({ mood }: Fighter) => mood === 'fighting' || mood === 'running';
+
 /**
- * The weapons of the ships that nobody is playing, and their side of a fight. Like the player's own
- * shots, all of it only happens in this browser: the server doesn't know a ship was hit, so it keeps
- * to its route while it shoots back, and other players see none of it.
+ * The weapons and the fighting of the ships that nobody is playing. Like the player's own shots,
+ * all of it only happens in this browser: a ship that fights is flown here, away from where the
+ * server has it, and goes back to its route afterwards. Other players see none of it.
  */
 export class NpcCombat {
 	private fighters = new Map<string, Fighter>();
+	/** Where the server has each ship, to go back to. */
+	private served = new Map<string, ShipState>();
+	private events: CombatEvent[] = [];
+	private time = 0;
+	private lastLine = -Infinity;
+	private playerName = 'pilot';
+	private squads = 0;
+	/** Who a ship the server flies is. */
+	who: (id: string) => ShipInfo | undefined = () => undefined;
 
-	private fighter(id: string, shipClass: ShipClassId, faction?: FactionId): Fighter {
+	private fighter(id: string, shipClass: ShipClassId, faction?: FactionId, kit?: KitId): Fighter {
 		let known = this.fighters.get(id);
 		if (known?.shipClass === shipClass) return known;
 		// Comes from the ship's ID, so that everyone sees the same guns on it.
 		const random = seededRandom(Number(id.replace(/\D/g, '')) * 7919 + 13);
-		const fit = npcFit(shipClass, random, faction);
+		const fit = npcFit(shipClass, random, faction, kit);
 		const { shield, health } = SHIPS[shipClass].specs;
+		const weapons = weaponsOn({ shipClass, ...fit });
+		const temperament = temperamentOf(SHIPS[shipClass], faction);
 		known = {
+			id,
 			shipClass,
 			fit,
-			weapons: weaponsOn({ shipClass, ...fit }),
+			weapons,
+			armament: armamentOf(weapons),
+			temperament,
+			sense: new WeaponSense(),
+			shots: new Shots(),
+			info: null,
 			shield,
 			health,
 			stalled: 0,
 			grudge: 0,
-			hostileUntil: 0,
-			offset: random() * BURST,
-			shots: new Shots()
+			mood: 'calm',
+			flown: null,
+			pilot: null,
+			chased: 0,
+			patience: temperament.patience,
+			since: 0,
+			settled: 0,
+			spoke: -Infinity,
+			squad: null,
+			leads: false
 		};
 		known.shots.ignoreRocks = true;
 		known.shots.careful = true;
@@ -96,7 +185,8 @@ export class NpcCombat {
 	}
 
 	isHostile(id: string): boolean {
-		return (this.fighters.get(id)?.hostileUntil ?? 0) > performance.now();
+		const fighter = this.fighters.get(id);
+		return !!fighter && isAngry(fighter);
 	}
 
 	/** How much of its shield and hull a ship has left, 0 to 1, once it has been in a fight. */
@@ -105,80 +195,371 @@ export class NpcCombat {
 		if (!fighter) return null;
 		const { shield, health } = SHIPS[fighter.shipClass].specs;
 		const whole = fighter.shield >= shield && fighter.health >= health;
-		if (whole && !this.isHostile(id)) return null;
+		if (whole && !isAngry(fighter)) return null;
 		return { shield: shield ? fighter.shield / shield : 0, hull: fighter.health / health };
 	}
 
+	private infoOf(fighter: Fighter): ShipInfo | null {
+		return fighter.info ?? this.who(fighter.id) ?? null;
+	}
+
+	/** Has a ship say something, unless it spoke a moment ago. Returns whether it did. */
+	private speak(
+		fighter: Fighter,
+		kind: ChatterKind,
+		{
+			chance = 1,
+			always = false,
+			...fill
+		}: ChatterFill & { chance?: number; always?: boolean } = {}
+	): boolean {
+		const name = this.infoOf(fighter)?.name;
+		if (!name || Math.random() >= chance) return false;
+		const quiet = this.time - fighter.spoke < QUIET || this.time - this.lastLine < CHATTER_GAP;
+		if (quiet && !always) return false;
+		const text = chatterLine(kind, fighter.temperament.id, { player: this.playerName, ...fill });
+		this.events.push({ kind: 'said', id: fighter.id, name, text });
+		fighter.spoke = this.lastLine = this.time;
+		return true;
+	}
+
+	/** Takes over a ship's flight from the server, to fight or to run. */
+	private engage(fighter: Fighter, state: ShipState, mood: 'fighting' | 'running'): void {
+		fighter.info = this.infoOf(fighter);
+		fighter.flown ??= { ...state, landed: null, jumping: false, boost: false, retro: false };
+		const tactic = tacticFor(SHIPS[fighter.shipClass].stats, fighter.armament, mood === 'running');
+		if (fighter.pilot?.tactic !== tactic)
+			fighter.pilot = new NpcPilot(fighter.shipClass, tactic, fighter.armament);
+		fighter.mood = mood;
+		fighter.chased = 0;
+		fighter.since = 0;
+		fighter.settled = 0;
+	}
+
 	/**
-	 * Takes one of the player's hits off a ship. Past a little that it lets go, the ship turns on
-	 * the player, and so do ships of its faction that are close by.
+	 * Takes one of the player's hits off a ship. A little damage it complains about; past that it
+	 * fights back or runs, and ships of its faction close by may join in.
 	 */
 	struck(
 		id: string,
 		ship: ShipState,
 		weapon: Weapon,
 		share: number,
-		around: [string, ShipState][],
-		factions: Map<string, FactionId>
+		around: [string, ShipState][]
 	): HitResult {
-		const faction = factions.get(id);
+		const faction = this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction;
 		const fighter = this.fighter(id, ship.shipClass, faction);
 		const before = fighter.shield + fighter.health;
 		const on = takeHit(fighter, weapon, share);
-		const now = performance.now();
-		const was = fighter.hostileUntil > now;
+		const lost = before - fighter.shield - fighter.health;
+		fighter.grudge += lost;
+		if (isAngry(fighter)) return { on, provoked: false };
 		const { shield, health } = SHIPS[ship.shipClass].specs;
-		fighter.grudge += before - fighter.shield - fighter.health;
-		const angry = was || fighter.grudge > Math.max(LEAST_GRACE, (shield + health) * GRACE);
-		if (!angry) return { on, provoked: false };
-		fighter.hostileUntil = now + CALM * 1000;
-		if (!was && faction)
-			for (const [other, state] of around) {
-				const near = Math.hypot(state.x - ship.x, state.y - ship.y) < FRIENDS;
-				if (other !== id && near && factions.get(other) === faction)
-					this.fighter(other, state.shipClass, faction).hostileUntil = now + CALM * 1000;
+		const grace = Math.max(LEAST_GRACE, (shield + health) * GRACE) * fighter.temperament.temper;
+		// One that has just broken off doesn't put up with any more.
+		const rattled = fighter.mood === 'returning' || fighter.mood === 'leaving';
+		if (!rattled && fighter.grudge <= grace) {
+			if (lost > 0)
+				this.speak(fighter, fighter.grudge > grace * 0.55 ? 'warning' : 'stray', { chance: 0.85 });
+			return { on, provoked: false };
+		}
+		const runs = Math.random() < fighter.temperament.runs;
+		this.engage(fighter, ship, runs ? 'running' : 'fighting');
+		this.speak(fighter, runs ? 'runs' : 'provoked', { always: true });
+		this.rally(fighter, ship, around);
+		return { on, provoked: true };
+	}
+
+	/** Ships of the same faction near one that was attacked, which join in as their temperament says. */
+	private rally(attacked: Fighter, at: ShipState, around: [string, ShipState][]): void {
+		const faction = this.infoOf(attacked)?.faction;
+		if (!faction) return;
+		let called = false;
+		for (const [id, state] of around) {
+			if (id === attacked.id || Math.hypot(state.x - at.x, state.y - at.y) > FRIENDS) continue;
+			if ((this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction) !== faction) continue;
+			const friend = this.fighter(id, state.shipClass, faction);
+			if (isAngry(friend) || friend.mood === 'gone') continue;
+			if (Math.random() >= friend.temperament.joins) continue;
+			this.engage(friend, state, 'fighting');
+			if (!called)
+				called = this.speak(friend, 'joins', {
+					friend: this.infoOf(attacked)?.name,
+					chance: 0.7,
+					always: true
+				});
+		}
+	}
+
+	/** Stops chasing the player: back to its route, or out of the system if it has none here. */
+	private giveUp(fighter: Fighter): void {
+		if (fighter.squad) {
+			for (const other of this.fighters.values())
+				if (other.squad === fighter.squad && other.mood !== 'gone') {
+					other.mood = 'leaving';
+					other.since = 0;
+					if (other.leads) this.speak(other, 'hunter-gives-up', { always: true });
+				}
+			return;
+		}
+		this.speak(fighter, 'gives-up', { chance: 0.8 });
+		this.calmDown(fighter);
+	}
+
+	private calmDown(fighter: Fighter): void {
+		const route = this.served.get(fighter.id);
+		fighter.mood = route && !route.landed && !route.jumping ? 'returning' : 'leaving';
+		fighter.since = 0;
+		fighter.settled = 0;
+		fighter.grudge = 0;
+	}
+
+	private sighting(from: ShipState, foe: Foe): Sighting {
+		const [dx, dy] = [foe.x - from.x, foe.y - from.y];
+		return {
+			distance: Math.hypot(dx, dy) - foe.size / 2,
+			size: foe.size,
+			relative: Math.hypot(foe.vx - from.vx, foe.vy - from.vy),
+			off: Math.abs(shortestTurn(from.angle, Math.atan2(dx, -dy))),
+			shield: foe.shield,
+			time: this.time
+		};
+	}
+
+	/** Flies a ship that has left its route for a moment. */
+	private steer(fighter: Fighter, foe: Foe | null, dt: number): void {
+		const { flown: ship, pilot } = fighter;
+		if (!ship || !pilot) return;
+		fighter.since += dt;
+		const quarry: Quarry | null = foe && { ...foe };
+		const far = quarry ? Math.hypot(quarry.x - ship.x, quarry.y - ship.y) : Infinity;
+		ship.thrust = false;
+		switch (fighter.mood) {
+			case 'fighting': {
+				if (quarry) pilot.fight(ship, quarry, dt, this.time);
+				const outside = !quarry || far - quarry.size / 2 > fighter.armament.reach * 1.25;
+				fighter.chased = outside
+					? fighter.chased + dt * (quarry ? 1 : ALONE)
+					: Math.max(0, fighter.chased - dt * 2);
+				const { breaks } = fighter.temperament;
+				const hull = fighter.health / SHIPS[fighter.shipClass].specs.health;
+				if (breaks && !fighter.squad && fighter.shield <= 0 && hull < breaks) {
+					this.engage(fighter, ship, 'running');
+					this.speak(fighter, 'runs', { always: true });
+				} else if (fighter.chased > fighter.patience) this.giveUp(fighter);
+				break;
 			}
-		return { on, provoked: !was };
+			case 'running':
+				if (quarry) pilot.flee(ship, quarry, dt, this.time);
+				if (far > SAFE || fighter.since > RUN_FOR) {
+					this.speak(fighter, 'escaped', { chance: 0.6 });
+					this.calmDown(fighter);
+				}
+				break;
+			case 'returning': {
+				const route = this.served.get(fighter.id);
+				if (!route || route.landed || route.jumping) {
+					fighter.mood = 'leaving';
+					fighter.since = 0;
+					break;
+				}
+				const near =
+					Math.hypot(route.x - ship.x, route.y - ship.y) < Math.max(60, pilot.stats.length * 0.6);
+				if (near || fighter.settled) {
+					// Close enough to slide onto where the server has it.
+					fighter.settled += dt;
+					const k = Math.min(1, dt * 4);
+					for (const key of ['x', 'y', 'vx', 'vy'] as const)
+						ship[key] += (route[key] - ship[key]) * k;
+					ship.angle += shortestTurn(ship.angle, route.angle) * k;
+					ship.thrust = route.thrust;
+					if (fighter.settled > SETTLE) {
+						fighter.flown = null;
+						fighter.pilot = null;
+						fighter.mood = 'calm';
+					}
+					return;
+				}
+				pilot.meet(ship, { ...route, size: 0 }, dt);
+				break;
+			}
+			case 'leaving':
+				if (quarry && fighter.since < LEAVING / 2) pilot.flee(ship, quarry, dt, this.time);
+				else pilot.leave(ship);
+				if (fighter.since > LEAVING) {
+					const heading = Math.atan2(ship.vx, -ship.vy);
+					const { length } = pilot.stats;
+					this.events.push({ kind: 'jumped', x: ship.x, y: ship.y, heading, length });
+					fighter.mood = 'gone';
+					fighter.flown = null;
+					fighter.pilot = null;
+					return;
+				}
+				break;
+			case 'calm':
+			case 'gone':
+				return;
+		}
+		pilot.move(ship, dt);
 	}
 
 	/**
-	 * Recharges shields, and has every hostile ship fire at the player. `ships` are the ones that can
-	 * fight just now, `player` is null when there's nobody to shoot at, and `threats` are the player's
-	 * own missiles, which point defense goes for. Returns what their shots hit.
+	 * Flies and recharges every ship that's fighting, and has those that are hostile fire at the
+	 * player. `ships` are the ones that can fight just now, `foe` is null when there's nobody to
+	 * shoot at, and `threats` are the player's own missiles, which point defense goes for. Returns
+	 * what their shots hit.
 	 */
 	step(
 		dt: number,
 		ships: [string, ShipState][],
-		player: (SeenShip & { covers: (x: number, y: number) => boolean }) | null,
+		foe: Foe | null,
 		threats: Threat[],
 		rocks: AsteroidRenderer,
 		renderer: ShipRenderer
 	): ShotHit[] {
+		this.time += dt;
+		if (foe?.name) this.playerName = foe.name;
 		const here = new Map(ships);
-		const now = performance.now();
 		const hits: ShotHit[] = [];
-		for (const [id, fighter] of this.fighters) {
-			const { shots, shipClass } = fighter;
-			const state = here.get(id);
-			const hostile = fighter.hostileUntil > now;
+		for (const fighter of this.fighters.values()) {
+			const { shots, shipClass, id } = fighter;
 			recover(fighter, SHIPS[shipClass].specs, dt);
-			if (!hostile)
+			this.steer(fighter, foe, dt);
+			const angry = isAngry(fighter);
+			if (!angry)
 				fighter.grudge = Math.max(0, fighter.grudge - (fighter.grudge / FORGIVEN) * dt - dt);
-			if (!hostile && !shots.busy) continue;
-			shots.ships = player ? [{ ...player, hostile: true }] : [];
-			shots.locked = player?.id ?? null;
+			if (!angry && !shots.busy) continue;
+			const state = fighter.flown ?? here.get(id);
+			shots.ships = foe ? [{ ...foe, hostile: true }] : [];
+			shots.locked = foe?.id ?? null;
 			shots.threats = threats;
-			shots.finder = (x, y) => (player?.covers(x, y) ? player.id : null);
-			const fights = hostile && !!player && state?.shipClass === shipClass;
-			const firing = (now / 1000 + fighter.offset) % BURST < BURST_ON;
-			if (state)
-				shots.fire(state, fights ? fighter.weapons : [], firing, dt, rocks, (weapon, shot) =>
+			shots.finder = (x, y) => (foe?.covers(x, y) ? foe.id : null);
+			if (state) {
+				const fights = angry && !!foe && state.shipClass === shipClass;
+				const seen = foe && this.sighting(state, foe);
+				const running = fighter.mood === 'running';
+				fighter.sense.watch(shots, fighter.weapons, this.time);
+				const trigger = {
+					guns: fights,
+					launchers: fights,
+					// Ships that run only have their turrets and what fires by itself.
+					allows: (mounted: MountedWeapon) =>
+						!!seen && !(running && mounted.mount === 'gun') && fighter.sense.wants(mounted, seen)
+				};
+				shots.fire(state, fights ? fighter.weapons : [], trigger, dt, rocks, (weapon, shot) =>
 					renderer.muzzle(id, state, weapon, shot)
 				);
+			}
 			for (const hit of shots.step(dt, rocks))
 				hits.push(hit.ship ? { ...hit, share: hit.share * EASE } : hit);
 		}
 		return hits;
+	}
+
+	/**
+	 * The ships as they should be shown: those flown here where they are here, those that jumped away
+	 * left out, and those only this browser knows of added. `seen` is where the server has them.
+	 */
+	place(seen: [string, ShipState][]): [string, ShipState][] {
+		this.served = new Map(seen);
+		const placed: [string, ShipState][] = [];
+		for (const [id, state] of seen) {
+			const fighter = this.fighters.get(id);
+			if (fighter?.mood !== 'gone') placed.push([id, fighter?.flown ?? state]);
+		}
+		for (const { id, flown } of this.fighters.values())
+			if (flown && !this.served.has(id)) placed.push([id, flown]);
+		return placed;
+	}
+
+	/** The ships flown here, with who they are, so they keep their names when the server forgets them. */
+	locals(): [string, ShipInfo][] {
+		return [...this.fighters.values()].flatMap((fighter) => {
+			const info = fighter.flown && this.infoOf(fighter);
+			return info ? [[fighter.id, info]] : [];
+		});
+	}
+
+	/** Brings a squad of hunters out of hyperspace near the player. Returns the ships, to dress them. */
+	hunt(squad: HunterSquad, near: ShipState, distance: number): [string, ShipState][] {
+		const n = ++this.squads;
+		const angle = Math.random() * Math.PI * 2;
+		const heading = angle + Math.PI;
+		const [fx, fy] = [Math.sin(heading), -Math.cos(heading)];
+		const members = [
+			{ ship: squad.leader.ship, name: squad.leader.name },
+			...squad.wings.flatMap(({ ship, count: [low, high] }) =>
+				Array.from({ length: low + Math.floor(Math.random() * (high - low + 1)) }, () => ({
+					ship,
+					name: ''
+				}))
+			)
+		];
+		const arrived: [string, ShipState][] = members.map(({ ship, name }, i) => {
+			const id = `hunter-${n}-${i}`;
+			// A loose wedge behind the leader.
+			const [back, across] = [
+				Math.ceil(i / 2) * WEDGE,
+				(i % 2 ? -1 : 1) * Math.ceil(i / 2) * WEDGE
+			];
+			const state: ShipState = {
+				shipClass: ship,
+				x: near.x + Math.sin(angle) * distance - fx * back - fy * across,
+				y: near.y - Math.cos(angle) * distance - fy * back + fx * across,
+				vx: fx * ARRIVAL,
+				vy: fy * ARRIVAL,
+				angle: heading,
+				thrust: true,
+				boost: false,
+				retro: false,
+				landed: null,
+				jumping: false
+			};
+			const fighter = this.fighter(id, ship, 'pirates', 'hunters');
+			fighter.info = { name: name || `${squad.callsign} ${i + 1}`, faction: 'pirates' };
+			fighter.squad = `${squad.id}:${n}`;
+			fighter.leads = i === 0;
+			fighter.patience = HUNTER_PATIENCE;
+			this.engage(fighter, state, 'fighting');
+			const { length } = SHIPS[ship].stats;
+			this.events.push({ kind: 'jumped', x: state.x, y: state.y, heading, length });
+			return [id, fighter.flown!];
+		});
+		const [leader, wing] = arrived.map(([id]) => this.fighters.get(id)!);
+		this.speak(leader, 'hunter-arrives', { always: true });
+		if (wing) this.speak(wing, 'hunter-joins', { always: true, chance: 0.6 });
+		return arrived;
+	}
+
+	/** Whether a squad of hunters is around. */
+	get hunting(): boolean {
+		return [...this.fighters.values()].some(({ squad, mood }) => squad && mood !== 'gone');
+	}
+
+	/** What a ship that's fighting the player says when hailed, or null when it would just say hello. */
+	answer(id: string): string | null {
+		const fighter = this.fighters.get(id);
+		if (!fighter) return null;
+		const fill = { player: this.playerName };
+		if (fighter.squad) return chatterLine('hunter-hailed', fighter.temperament.id, fill);
+		return isAngry(fighter) ? chatterLine('hailed', fighter.temperament.id, fill) : null;
+	}
+
+	/** The factions that have a ship fighting the player, whose station guns join in. */
+	angryFactions(): Set<FactionId> {
+		const angry = new Set<FactionId>();
+		for (const fighter of this.fighters.values()) {
+			const faction = this.infoOf(fighter)?.faction;
+			if (fighter.mood === 'fighting' && faction && !fighter.squad) angry.add(faction);
+		}
+		return angry;
+	}
+
+	/** What happened since the last time, for the game to show. */
+	drain(): CombatEvent[] {
+		const events = this.events;
+		this.events = [];
+		return events;
 	}
 
 	/** Everything the hostile ships have in the air that the player could shoot down. */
@@ -203,11 +584,13 @@ export class NpcCombat {
 	/** Forgets every ship, as when leaving the system they're in. */
 	clear(): void {
 		this.fighters.clear();
+		this.served.clear();
+		this.events = [];
 	}
 
 	/** Forgets the ships that have left, once nothing they fired is still around. */
 	keep(present: (id: string) => boolean): void {
-		for (const [id, { shots }] of this.fighters)
-			if (!present(id) && !shots.busy) this.fighters.delete(id);
+		for (const [id, { shots, flown }] of this.fighters)
+			if (!present(id) && !flown && !shots.busy) this.fighters.delete(id);
 	}
 }

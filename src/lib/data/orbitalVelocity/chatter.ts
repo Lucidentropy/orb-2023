@@ -1,0 +1,266 @@
+import type { TemperamentId } from './temperaments';
+
+/** When a ship that nobody is playing speaks up in a fight. */
+export type ChatterKind =
+	| 'stray'
+	| 'warning'
+	| 'provoked'
+	| 'joins'
+	| 'runs'
+	| 'gives-up'
+	| 'escaped'
+	| 'hailed'
+	| 'hunter-arrives'
+	| 'hunter-joins'
+	| 'hunter-gives-up'
+	| 'hunter-hailed';
+
+/** Words put into a line: `{player}` is the player's name and `{friend}` the ship being helped. */
+export interface ChatterFill {
+	player?: string;
+	friend?: string;
+}
+
+/** A line is one of each list in a row, so the same thing comes out a different way most times. */
+type Recipe = string[][];
+
+const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
+
+const OPENERS = [
+	'Hey!',
+	'Whoa!',
+	'Oi!',
+	'Easy!',
+	'Ow!',
+	'Careful!',
+	'Hey, hey, hey!',
+	'Excuse me?',
+	'Seriously?',
+	'Ah!',
+	'Yikes!',
+	'Ouch!',
+	'Hold it!',
+	'Um.',
+	'',
+	''
+];
+
+const STRAY: Record<TemperamentId, string[]> = {
+	warship: [
+		'Check your fire, pilot.',
+		'You are firing on a patrol ship.',
+		'Watch where you’re shooting.',
+		'Cease fire. Now.',
+		'Mind your aim around us.',
+		'That’s a fine waiting to happen.',
+		'Point those guns somewhere else.'
+	],
+	raider: [
+		'Watch where you’re shooting.',
+		'You’ve got some nerve.',
+		'Careful. I shoot back.',
+		'Bad idea, friend.',
+		'Looking for trouble?',
+		'Do that again, I dare you.',
+		'You scratched my paint.'
+	],
+	trader: [
+		'Watch where you’re shooting!',
+		'We’re just a cargo ship!',
+		'My insurance doesn’t cover this!',
+		'Do I look like a rock to you?',
+		'That’s not a rock, that’s us!',
+		'Mind your aim!',
+		'You’re hitting me, you know.',
+		'There’s cargo in here!'
+	],
+	hauler: [
+		'Watch where you’re shooting!',
+		'This hull is older than you are!',
+		'We’re a freighter, not target practice!',
+		'That was the good container!',
+		'Please aim literally anywhere else.',
+		'You’re denting the merchandise!'
+	],
+	civilian: [
+		'Watch where you’re shooting!',
+		'There are people on board!',
+		'We’re not armed, you know!',
+		'Who taught you to aim?',
+		'Point it somewhere else!',
+		'I felt that one!',
+		'Friendly ship here!'
+	]
+};
+
+const TAILS = [
+	'',
+	'',
+	'',
+	'',
+	'Honestly.',
+	'Unbelievable.',
+	'Jeez.',
+	'Some of us are working here.',
+	'First week flying?',
+	'I’m writing your name down.',
+	'Was that on purpose?',
+	'Rude.',
+	'I just had this polished.',
+	'Is your targeting computer on backwards?'
+];
+
+const WARNINGS = [
+	'One more and we have a problem.',
+	'Last warning.',
+	'Do that again and see what happens.',
+	'Keep it up and I’ll take it personally.',
+	'That’s two. There won’t be a three.',
+	'I’m counting, you know.',
+	'Getting really tired of this.',
+	'You want a fight? Because that’s how you get one.'
+];
+
+const PROVOKED: Record<TemperamentId, string[]> = {
+	warship: [
+		'Weapons free.',
+		'You were warned.',
+		'Hostile contact. Engaging.',
+		'All right. You asked for it.',
+		'That’s enough. Weapons hot.'
+	],
+	raider: [
+		'That’s it!',
+		'Right. You’re mine.',
+		'Oh, now you’ve done it.',
+		'Fresh meat!',
+		'I was hoping you’d do that.',
+		'Let’s dance.'
+	],
+	trader: [
+		'That’s it, guns out!',
+		'Okay, now I’m angry.',
+		'You’ll regret that!',
+		'Fine, have it your way!',
+		'We’re not as helpless as we look!'
+	],
+	hauler: ['That’s it!', 'Okay, now I’m angry.', 'Turrets, make them go away.'],
+	civilian: ['Okay, that’s enough!', 'Fine. Have it your way.', 'You’ll regret that!']
+};
+
+const JOINS = [
+	'Leave them alone!',
+	'Hey! That’s one of ours!',
+	'Hold on, {friend}, I’m coming!',
+	'Picking on {friend}? Try me.',
+	'Nobody shoots at {friend} on my watch.',
+	'I’ve got your back, {friend}.',
+	'Coming about. Let’s see how you like it.',
+	'You just made a mistake.'
+];
+
+const RUNS = [
+	'Mayday, mayday! We’re under attack!',
+	'Full power to the engines!',
+	'We’re not stopping, don’t even ask!',
+	'Somebody help! Anybody!',
+	'Everybody hold on to something!',
+	'Nope. Nope nope nope.',
+	'Turrets, cover us! We’re getting out of here!',
+	'Get us out of here!'
+];
+
+const GIVES_UP = [
+	'Not worth the fuel.',
+	'Fine. Run, then.',
+	'You’re lucky I’ve got somewhere to be.',
+	'Next time.',
+	'I’ll remember that ship.',
+	'Bah. Forget it.',
+	'Go on, get lost.',
+	'And stay away!',
+	'Losing them. Breaking off.',
+	'Not chasing that all day.'
+];
+
+const ESCAPED = [
+	'Phew.',
+	'We made it!',
+	'Never doing that run again.',
+	'Is it gone? I think it’s gone.',
+	'I need a very long nap.',
+	'Okay. Breathing again.'
+];
+
+const HAILED = [
+	'You’ve got nothing to say I want to hear.',
+	'Talk to my guns.',
+	'Bit late for that, isn’t it?',
+	'Hold still and we can talk after.',
+	'Not now, I’m busy shooting at you.',
+	'Oh, so now you want to chat.'
+];
+
+const HUNTER_ARRIVES = [
+	'There you are, {player}. Took long enough.',
+	'{player}! Someone’s paying good money for you.',
+	'Found you, {player}. Nowhere to run now.',
+	'Eyes on {player}. It’s payday, everyone.',
+	'Well, well. {player}, in the flesh.',
+	'Hello, {player}. Remember us? No? You will.',
+	'Target sighted: {player}. Light them up.',
+	'Thought you could hide out here, {player}?',
+	'{player}, you’re a hard one to find. Not hard enough.',
+	'Nice ship, {player}. We’ll take it from here.'
+];
+
+const HUNTER_JOINS = [
+	'Right behind you, boss.',
+	'On your wing.',
+	'Let’s make this quick.',
+	'I’ve got the left side.',
+	'Is that them? Doesn’t look like much.',
+	'Ready when you are.'
+];
+
+const HUNTER_GIVES_UP = [
+	'We’ll find you again, {player}.',
+	'This isn’t over, {player}.',
+	'Run while you can, {player}.',
+	'Pull back. We’ll catch them another day.',
+	'Lost them. The boss won’t like this.',
+	'Plenty of systems, {player}. We’ll be in all of them.'
+];
+
+const HUNTER_HAILED = [
+	'Nothing to talk about, {player}. Hold still.',
+	'Begging already, {player}?',
+	'The price on you says no.',
+	'Sorry, {player}. Nothing personal. Well, a bit personal.'
+];
+
+const RECIPES: Record<ChatterKind, (temperament: TemperamentId) => Recipe> = {
+	stray: (temperament) => [OPENERS, STRAY[temperament], TAILS],
+	warning: (temperament) => [OPENERS, [...WARNINGS, ...STRAY[temperament]], WARNINGS],
+	provoked: (temperament) => [PROVOKED[temperament]],
+	joins: () => [JOINS],
+	runs: () => [RUNS],
+	'gives-up': () => [GIVES_UP],
+	escaped: () => [ESCAPED],
+	hailed: () => [HAILED],
+	'hunter-arrives': () => [HUNTER_ARRIVES],
+	'hunter-joins': () => [HUNTER_JOINS],
+	'hunter-gives-up': () => [HUNTER_GIVES_UP],
+	'hunter-hailed': () => [HUNTER_HAILED]
+};
+
+/** A line for a ship to say, put together at random. */
+export function chatterLine(
+	kind: ChatterKind,
+	temperament: TemperamentId,
+	{ player = 'pilot', friend = 'them' }: ChatterFill = {}
+): string {
+	const parts = RECIPES[kind](temperament).map(pick);
+	const line = [...new Set(parts)].filter(Boolean).join(' ');
+	return line.replaceAll('{player}', player).replaceAll('{friend}', friend);
+}

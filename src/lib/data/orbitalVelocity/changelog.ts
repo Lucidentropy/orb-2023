@@ -8,6 +8,19 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.31',
+		date: '2026-12-21',
+		changes: [
+			'Ships you pick a fight with now leave their route and come after you. Fighters make passes and break away to come around again, gunships hold the distance their guns like, turret ships circle you, and ships with only launchers keep back.',
+			'Traders, freighters and liners often run instead, with their turrets still firing. A trader that’s losing badly makes a run for it too.',
+			'When you attack a ship, others of its faction close by may join in. Patrols and warships always do, traders now and then, and big freighters never. The station guns of that faction join in as well.',
+			'Ships give up if you keep running for long enough. They go back to what they were doing, or jump out of the system.',
+			'A stray shot or two gets you a complaint over the radio before anyone fires back, and it’s rarely said the same way twice. Ships also speak up when they lose their temper, come to help, run, or give up, and a ship you’re fighting has nothing nice to say when hailed.',
+			'Ships fire each weapon when it makes sense: rapid fire in bursts at range, slow guns when they have a shot, missiles one after another rather than all at once, torpedoes only at ships big enough to follow, bombs at whatever is on their tail, and ion guns only while your shield is up.',
+			'More ships carry a rocket pod, missiles, torpedoes or a bomb rack.'
+		]
+	},
+	{
 		version: 'v0.004.30',
 		date: '2026-12-21',
 		changes: [

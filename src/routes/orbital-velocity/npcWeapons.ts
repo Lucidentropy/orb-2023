@@ -1,0 +1,127 @@
+import type { MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
+import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
+import type { Weapon } from '$lib/types/orbitalVelocity';
+import type { Shots } from './shots';
+
+/** What a weapon is good for, which decides when a ship that flies itself fires it. */
+export type WeaponUse =
+	| 'defense'
+	| 'mining'
+	| 'push'
+	| 'beam'
+	| 'rapid'
+	| 'heavy'
+	| 'scatter'
+	| 'ion'
+	| 'rocket'
+	| 'missile'
+	| 'torpedo'
+	| 'bomb';
+
+export function useOf(weapon: Weapon): WeaponUse {
+	if (weapon.auto || weapon.turret?.intercepts) return 'defense';
+	if ((weapon.rocks ?? 1) > 2 || weapon.turret?.targets === 'rocks') return 'mining';
+	if (!weapon.damage.shield && !weapon.damage.hull) return 'push';
+	if (weapon.guidance === 'bomb') return 'bomb';
+	if (weapon.guidance === 'torpedo') return 'torpedo';
+	if (weapon.guidance === 'missile') return 'missile';
+	if (weapon.guidance === 'rocket') return 'rocket';
+	if (weapon.type === 'emp' || weapon.stall) return 'ion';
+	if (weapon.pellets) return 'scatter';
+	if (weapon.guidance === 'beam') return 'beam';
+	return weapon.reload <= 0.3 ? 'rapid' : 'heavy';
+}
+
+/** What a ship can see of what it's shooting at. */
+export interface Sighting {
+	/** Pixels to the target's edge. */
+	distance: number;
+	/** The target's length, in pixels. */
+	size: number;
+	/** How fast the target moves next to the shooter, in pixels per second. */
+	relative: number;
+	/** Radians from the shooter's nose to the target, 0 to π. */
+	off: number;
+	/** How much of its shield the target has left, 0 to 1. */
+	shield: number;
+	/** In seconds, for the shooter's bursts. */
+	time: number;
+}
+
+/** Rapid fire comes in bursts at range: this many seconds on, out of every `BURST`. */
+const BURST_ON = 1.6;
+const BURST = 3;
+/** Seconds to wait between missiles, and between torpedoes, on top of their reload. */
+const MISSILE_GAP: [number, number] = [1.5, 4];
+const TORPEDO_GAP: [number, number] = [4, 9];
+
+const between = ([low, high]: [number, number]) => low + Math.random() * (high - low);
+
+/**
+ * When a ship that flies itself fires each of its weapons. Rapid guns fire in bursts at range and
+ * all the time up close, slow guns wait for a good shot, missiles are spaced out, torpedoes wait
+ * for a target they can follow, bombs are dropped on whatever is behind, and ion guns stop once
+ * the shield is down.
+ */
+export class WeaponSense {
+	/** When each hardpoint may fire again, in seconds, on top of its reload. */
+	private holds: number[] = [];
+	/** How ready each hardpoint was last time, to notice when it has fired. */
+	private ready: number[] = [];
+	/** Where in a burst it started, so that ships don't all fire together. */
+	private readonly offset = Math.random() * BURST;
+
+	/** Notices what fired since last time, and spaces out the launchers that did. */
+	watch(shots: Shots, weapons: MountedWeapon[], time: number): void {
+		for (const { index, weapon } of weapons) {
+			const ready = shots.readyOf(index, weapon);
+			if (ready < (this.ready[index] ?? 1)) {
+				const use = useOf(weapon);
+				if (use === 'missile') this.holds[index] = time + between(MISSILE_GAP);
+				if (use === 'torpedo') this.holds[index] = time + between(TORPEDO_GAP);
+			}
+			this.ready[index] = ready;
+		}
+	}
+
+	/** Whether a weapon is worth firing at the target just now. */
+	wants({ index, weapon }: MountedWeapon, seen: Sighting): boolean {
+		if ((this.holds[index] ?? 0) > seen.time) return false;
+		const range = rangeOf(weapon);
+		const share = seen.distance / range;
+		const { seeker } = weapon;
+		const follows =
+			!seeker ||
+			(seeker.ships && seen.size >= seeker.smallest && seen.size <= (seeker.largest ?? Infinity));
+		switch (useOf(weapon)) {
+			case 'defense':
+				return true;
+			case 'mining':
+				return false;
+			case 'push':
+				return share < 0.4;
+			case 'beam':
+			case 'heavy':
+				return share < 0.9;
+			case 'rapid':
+				return share < 0.35 || (share < 0.85 && (seen.time + this.offset) % BURST < BURST_ON);
+			case 'scatter':
+				return share < 0.45;
+			case 'ion':
+				return share < 0.85 && seen.shield > 0.2;
+			case 'rocket':
+				return share < 0.35 || (share < 0.6 && seen.relative < 250);
+			case 'missile':
+				// Too close and it can't turn in time; one that can't follow the target is only fired straight at it.
+				return follows ? share > 0.12 && share < 0.8 : share < 0.3 && seen.off < 0.1;
+			case 'torpedo': {
+				if (!follows) return share < 0.25 && seen.off < 0.06 && seen.relative < 150;
+				if (weapon.type === 'emp') return share < 0.7 && seen.shield > 0.5;
+				return share > 0.15 && share < 0.7 && (seen.shield < 0.5 || seen.size > 150);
+			}
+			case 'bomb':
+				// Bombs drift off behind, so they're for whatever is following close.
+				return seen.distance < (weapon.blast ?? 60) * 1.5 + 60 && seen.off > 2;
+		}
+	}
+}

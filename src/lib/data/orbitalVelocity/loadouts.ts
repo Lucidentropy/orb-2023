@@ -9,6 +9,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { hardpointsOf, OUTFITS } from './outfits';
 import { SHIPS } from './ships';
+import { temperamentOf, type TemperamentId } from './temperaments';
 import { WEAPON_EDITIONS } from './weapons';
 
 /** What a ship that nobody is playing arms itself from. Guns and turrets are picked from the lists at random. */
@@ -17,10 +18,14 @@ interface Kit {
 	turret: OutfitId[];
 	/** The chance that each weapon is one of these editions rather than the usual one. */
 	editions?: Partial<Record<WeaponEditionId, number>>;
+	/** The chance that its last gun is a launcher, in place of the usual odds for its temperament. */
+	launcher?: number;
 }
 
+export type KitId = 'energy' | 'kinetic' | 'mixed' | 'pirates' | 'hunters';
+
 /** Plain weapons only: enough to shoot back with, and nothing a new pilot can't survive. */
-const KITS: Record<'energy' | 'kinetic' | 'mixed' | 'pirates', Kit> = {
+const KITS: Record<KitId, Kit> = {
 	energy: { gun: ['laser'], turret: ['laser-turret'] },
 	kinetic: { gun: ['autocannon'], turret: ['autocannon-turret'] },
 	mixed: { gun: ['laser', 'autocannon'], turret: ['laser-turret', 'autocannon-turret'] },
@@ -28,7 +33,28 @@ const KITS: Record<'energy' | 'kinetic' | 'mixed' | 'pirates', Kit> = {
 		gun: ['autocannon', 'laser', 'rocket-pod'],
 		turret: ['autocannon-turret', 'laser-turret'],
 		editions: { salvaged: 0.3, damaged: 0.2, smuggled: 0.1 }
+	},
+	hunters: {
+		gun: ['autocannon', 'pulse-laser', 'laser', 'scatter-gun'],
+		turret: ['autocannon-turret', 'laser-turret'],
+		editions: { tuned: 0.2, smuggled: 0.2, salvaged: 0.1 },
+		launcher: 0.8
 	}
+};
+
+/** Launchers for a ship's last gun, for ships shorter than `BIG_LAUNCHERS` and the rest. */
+const LAUNCHERS: Record<'small' | 'big', OutfitId[]> = {
+	small: ['rocket-pod', 'missile-launcher', 'dart-launcher', 'stiletto-launcher', 'bomb-rack'],
+	big: ['missile-launcher', 'torpedo-tube', 'swarm-rack', 'emp-torpedo-tube', 'stiletto-launcher']
+};
+const BIG_LAUNCHERS = 150;
+/** The chance that a ship has a launcher in place of its last gun. */
+const LAUNCHER_ODDS: Record<TemperamentId, number> = {
+	warship: 0.45,
+	raider: 0.35,
+	trader: 0.1,
+	hauler: 0.05,
+	civilian: 0.05
 };
 
 /** Ships with at least this many turrets give some of them over to point defense. */
@@ -42,17 +68,27 @@ const pickFrom = <T>(list: T[], random: Random): T => list[Math.floor(random() *
  * The weapons on a ship that nobody is playing: something basic on every hardpoint, as far as
  * there's room. `random` should come from the ship's own ID, so that everyone sees the same guns.
  */
-export function npcFit(id: ShipClassId, random: Random, faction?: FactionId): ShipFit {
+export function npcFit(
+	id: ShipClassId,
+	random: Random,
+	faction?: FactionId,
+	kitId?: KitId
+): ShipFit {
+	const ship = SHIPS[id];
+	const pirate = (faction ?? ship.faction) === 'pirates';
 	const kit =
-		(faction ?? SHIPS[id].faction) === 'pirates'
-			? KITS.pirates
-			: KITS[pickFrom(['energy', 'kinetic', 'mixed'] as const, random)];
+		KITS[kitId ?? (pirate ? 'pirates' : pickFrom(['energy', 'kinetic', 'mixed'] as const, random))];
 	const hardpoints = hardpointsOf(id);
 	const turrets = hardpoints.filter(({ mount }) => mount === 'turret').length;
-	let room = SHIPS[id].specs.upgradeSpace * WEAPON_SPACE;
+	const odds = kit.launcher ?? LAUNCHER_ODDS[temperamentOf(ship, faction).id];
+	const launcherAt =
+		random() < odds ? hardpoints.findLastIndex(({ mount }) => mount === 'gun') : -1;
+	const launchers = LAUNCHERS[ship.stats.length < BIG_LAUNCHERS ? 'small' : 'big'];
+	let room = ship.specs.upgradeSpace * WEAPON_SPACE;
 	let turret = 0;
+	let at = 0;
 	const choose: Record<MountKind, () => OutfitId> = {
-		gun: () => pickFrom(kit.gun, random),
+		gun: () => pickFrom(at === launcherAt ? launchers : kit.gun, random),
 		turret: () =>
 			turrets >= POINT_DEFENSE_FROM && turret++ % 4 === 3
 				? 'point-defense'
@@ -61,6 +97,7 @@ export function npcFit(id: ShipClassId, random: Random, faction?: FactionId): Sh
 	};
 	const editions: (WeaponEditionId | null)[] = [];
 	const mounts = hardpoints.map(({ mount, outfit: own }, index) => {
+		at = index;
 		const outfit = own ?? choose[mount]();
 		const roll = random();
 		let odds = 0;

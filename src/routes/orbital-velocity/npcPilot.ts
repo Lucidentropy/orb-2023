@@ -1,0 +1,239 @@
+import type { MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
+import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
+import { fly, shortestTurn } from '$lib/orbitalVelocity/flight';
+import type { ShipState, ShipStats } from '$lib/types/orbitalVelocity';
+import { useOf } from './npcWeapons';
+
+/**
+ * How a ship goes about a fight. Fighters make passes and break away, gunships hold the range their
+ * guns like, turret ships circle, ships with only launchers keep their distance, and the rest run.
+ */
+export type Tactic = 'dogfight' | 'joust' | 'circle' | 'standoff' | 'run';
+
+/** What a ship has to fight with. Ranges are in pixels, 0 where it has none of that kind. */
+export interface Armament {
+	guns: number;
+	turrets: number;
+	launchers: number;
+	gunRange: number;
+	turretRange: number;
+	launcherRange: number;
+	/** The farthest any of its weapons can do something to a ship. */
+	reach: number;
+}
+
+const ATTACKS = new Set(['beam', 'rapid', 'heavy', 'scatter', 'ion', 'push']);
+const LAUNCHES = new Set(['rocket', 'missile', 'torpedo', 'bomb']);
+
+const median = (all: number[]) => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0;
+
+export function armamentOf(weapons: MountedWeapon[]): Armament {
+	const guns: number[] = [];
+	const turrets: number[] = [];
+	const launchers: number[] = [];
+	for (const { mount, weapon } of weapons) {
+		const use = useOf(weapon);
+		const range = rangeOf(weapon);
+		if (LAUNCHES.has(use)) launchers.push(range);
+		else if (ATTACKS.has(use)) (mount === 'gun' ? guns : turrets).push(range);
+	}
+	return {
+		guns: guns.length,
+		turrets: turrets.length,
+		launchers: launchers.length,
+		gunRange: median(guns),
+		turretRange: median(turrets),
+		launcherRange: median(launchers),
+		reach: Math.max(400, ...guns, ...turrets, ...launchers)
+	};
+}
+
+/** Ships shorter than this fly at a target like fighters do. */
+const FIGHTER_LENGTH = 100;
+
+export function tacticFor(stats: ShipStats, armament: Armament, runs: boolean): Tactic {
+	const { guns, turrets, launchers } = armament;
+	if (runs || !(guns + turrets + launchers)) return 'run';
+	if (!guns && !turrets) return 'standoff';
+	if (stats.length < FIGHTER_LENGTH && guns >= turrets) return 'dogfight';
+	return turrets > guns ? 'circle' : 'joust';
+}
+
+/** Something to fly at or away from. */
+export interface Quarry {
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	/** Its length, in pixels. */
+	size: number;
+}
+
+const headingOf = (x: number, y: number) => Math.atan2(x, -y);
+/** How far off its heading a ship may be and still burn, in radians. */
+const BURN_AIM = 0.4;
+
+/** Turns a ship toward a heading as fast as it can. Returns how far off it still is. */
+function turnTo(ship: ShipState, heading: number, { turnRate }: ShipStats, dt: number): number {
+	const turn = shortestTurn(ship.angle, heading);
+	ship.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
+	return Math.abs(shortestTurn(ship.angle, heading));
+}
+
+/** Flies one ship that has left its route to fight, run away, or get back to where it was. */
+export class NpcPilot {
+	private phase: 'attack' | 'break' = 'attack';
+	private left = 0;
+	private side = Math.random() < 0.5 ? -1 : 1;
+	private burning = false;
+	private readonly seed = Math.random() * 100;
+	readonly stats: ShipStats;
+
+	constructor(
+		shipClass: ShipState['shipClass'],
+		readonly tactic: Tactic,
+		private readonly armament: Armament
+	) {
+		this.stats = SHIPS[shipClass].stats;
+	}
+
+	/** The range it fights at, from the edge of what it's after. */
+	private range(quarry: Quarry): number {
+		const { gunRange, turretRange, launcherRange } = this.armament;
+		const want =
+			this.tactic === 'circle'
+				? turretRange * 0.6
+				: this.tactic === 'standoff'
+					? launcherRange * 0.6
+					: gunRange * 0.5;
+		return Math.max(want, this.stats.length / 2 + quarry.size / 2 + 60);
+	}
+
+	/**
+	 * The fastest it should close a gap and still have time to turn around and stop, as the
+	 * autopilot plans it, with some to spare.
+	 */
+	private pace(gap: number): number {
+		const { acceleration, turnRate, maxSpeed } = this.stats;
+		const flip = Math.PI / turnRate;
+		const most = acceleration * (Math.sqrt(flip ** 2 + (2 * Math.abs(gap)) / acceleration) - flip);
+		return Math.min(maxSpeed, most * 0.7);
+	}
+
+	/**
+	 * Burns to change its speed toward `vx`, `vy`. While that's close enough it faces `face`, or the
+	 * way it's going.
+	 */
+	private seek(ship: ShipState, vx: number, vy: number, face: number | null, dt: number): void {
+		const { maxSpeed } = this.stats;
+		const want = Math.hypot(vx, vy);
+		if (want > maxSpeed) [vx, vy] = [(vx / want) * maxSpeed, (vy / want) * maxSpeed];
+		const [bx, by] = [vx - ship.vx, vy - ship.vy];
+		const off = Math.hypot(bx, by) / Math.max(maxSpeed, 50);
+		this.burning = off > (this.burning ? 0.06 : 0.18);
+		if (this.burning) ship.thrust = turnTo(ship, headingOf(bx, by), this.stats, dt) < BURN_AIM;
+		else {
+			ship.thrust = false;
+			turnTo(ship, face ?? headingOf(vx, vy), this.stats, dt);
+		}
+	}
+
+	/** Goes after a target the way its tactic says, aiming a little ahead of it. */
+	fight(ship: ShipState, quarry: Quarry, dt: number, time: number): void {
+		const [dx, dy] = [quarry.x - ship.x, quarry.y - ship.y];
+		const distance = Math.hypot(dx, dy) || 1;
+		const edge = distance - quarry.size / 2;
+		const [ux, uy] = [dx / distance, dy / distance];
+		const lead = Math.min(1.5, distance / 900);
+		const aim = headingOf(dx + (quarry.vx - ship.vx) * lead, dy + (quarry.vy - ship.vy) * lead);
+		if (this.tactic === 'run') return this.flee(ship, quarry, dt, time);
+		if (this.tactic === 'dogfight') return this.dogfight(ship, quarry, edge, ux, uy, aim, dt);
+		const gap = edge - this.range(quarry);
+		const closing = Math.sign(gap) * this.pace(gap) * (gap < 0 ? 0.6 : 1);
+		let [vx, vy] = [quarry.vx + ux * closing, quarry.vy + uy * closing];
+		if (this.tactic === 'circle') {
+			// Slow turners circle slowly, or they swing far out on every lap.
+			const around = Math.min(this.stats.maxSpeed * 0.5, this.pace(edge) * 0.4) * this.side;
+			[vx, vy] = [vx - uy * around, vy + ux * around];
+		}
+		this.seek(ship, vx, vy, this.tactic === 'circle' && !this.armament.guns ? null : aim, dt);
+	}
+
+	/**
+	 * Makes a pass with its guns, turns hard to one side as it goes by, and comes around for
+	 * another. It slows on the way in, so it doesn't overshoot by much.
+	 */
+	private dogfight(
+		ship: ShipState,
+		quarry: Quarry,
+		edge: number,
+		ux: number,
+		uy: number,
+		aim: number,
+		dt: number
+	): void {
+		const { length, maxSpeed } = this.stats;
+		this.left -= dt;
+		if (this.phase === 'attack') {
+			const closing = Math.max(maxSpeed * 0.35, this.pace(edge));
+			this.seek(ship, quarry.vx + ux * closing, quarry.vy + uy * closing, aim, dt);
+			const off = Math.abs(shortestTurn(ship.angle, aim));
+			const passed = edge < length * 1.2 + quarry.size + 40 || (off > 1.8 && edge < 260);
+			if (passed) {
+				this.phase = 'break';
+				this.left = 0.4 + Math.random() * 0.6;
+				this.side = Math.random() < 0.65 ? this.side : -this.side;
+			}
+			return;
+		}
+		// Off to one side, so it doesn't fly straight back through its fire.
+		ship.thrust = turnTo(ship, aim + this.side * 1.9, this.stats, dt) < 1;
+		if (this.left <= 0) this.phase = 'attack';
+	}
+
+	/** Runs from something, weaving a little so it's harder to hit. */
+	flee(ship: ShipState, from: Quarry, dt: number, time: number): void {
+		const away =
+			headingOf(ship.x - from.x, ship.y - from.y) + Math.sin(time * 1.1 + this.seed) * 0.45;
+		const { maxSpeed } = this.stats;
+		this.seek(ship, Math.sin(away) * maxSpeed, -Math.cos(away) * maxSpeed, null, dt);
+	}
+
+	/** Flies to meet something that's moving, and returns how far off it still is. */
+	meet(ship: ShipState, place: Quarry, dt: number): number {
+		const [dx, dy] = [place.x - ship.x, place.y - ship.y];
+		const distance = Math.hypot(dx, dy) || 1;
+		const { acceleration, maxSpeed } = this.stats;
+		const speed = Math.min(maxSpeed, Math.sqrt(2 * acceleration * 0.6 * distance));
+		const [vx, vy] = [place.vx + (dx / distance) * speed, place.vy + (dy / distance) * speed];
+		this.seek(ship, vx, vy, null, dt);
+		return distance;
+	}
+
+	/** Burns straight on, as a ship does before it jumps out. */
+	leave(ship: ShipState): void {
+		ship.thrust = true;
+	}
+
+	/** Moves the ship on, slowing it down if it's still faster than it can go, as after dropping out of hyperspace. */
+	move(ship: ShipState, dt: number): void {
+		const { acceleration, maxSpeed } = this.stats;
+		const speed = Math.hypot(ship.vx, ship.vy);
+		if (speed > maxSpeed * 1.05) {
+			const kept = Math.max(maxSpeed / speed, Math.exp(-dt * 2.5));
+			ship.vx *= kept;
+			ship.vy *= kept;
+		}
+		fly(ship, acceleration, maxSpeed, dt);
+		const out = Math.hypot(ship.x, ship.y);
+		if (out > SYSTEM_RADIUS) {
+			const [nx, ny] = [ship.x / out, ship.y / out];
+			const along = ship.vx * nx + ship.vy * ny;
+			ship.x = nx * SYSTEM_RADIUS;
+			ship.y = ny * SYSTEM_RADIUS;
+			if (along > 0) [ship.vx, ship.vy] = [ship.vx - nx * along, ship.vy - ny * along];
+		}
+	}
+}

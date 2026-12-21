@@ -106,7 +106,8 @@
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
-	import { NpcCombat } from './npcCombat';
+	import { NpcCombat, type CombatEvent, type Foe } from './npcCombat';
+	import { Hunted } from './hunters';
 	import { showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
 	import GameHelp from './GameHelp.svelte';
@@ -145,6 +146,9 @@
 	/** How far the pointer moves before a press becomes a drag, in pixels. */
 	const DRAG_START = 4;
 	const NOTICE_MS = 2500;
+	/** How long a line on the radio shows, and how many show at once. */
+	const CHATTER_MS = 5000;
+	const CHATTER_LINES = 3;
 	/** A ship's radius when it runs into things, as a share of its length. */
 	const HULL = 0.36;
 	/** Keeps the autopilot from aiming for a spot it can't quite reach. */
@@ -255,6 +259,7 @@
 	let autopilot: Autopilot | null = null;
 	const shots = new Shots();
 	const combat = new NpcCombat();
+	const hunted = new Hunted();
 	/** The launcher that the launch key fires, or null for all of them. */
 	let launcher: WeaponId | null = null;
 	const defenses = new DefenseTurrets();
@@ -282,6 +287,8 @@
 	/** In the small view the buttons are under the game instead of on top of it. */
 	let boxed = $derived(small && !full);
 	let notice = { text: '', until: 0 };
+	/** What ships have said over the radio lately, newest last. */
+	let chatter: { text: string; until: number }[] = [];
 
 	const keys = {
 		left: false,
@@ -299,6 +306,10 @@
 	/** Ships that nobody is playing, by ID. */
 	let traders = new Map<string, { name: string; pilot?: string }>();
 	let factions = new Map<string, FactionId>();
+	combat.who = (id) => {
+		const trader = traders.get(id);
+		return trader && { ...trader, faction: factions.get(id) };
+	};
 	/** How much of each other ship shows, shrinking to 0 as it docks. */
 	const docking = new Map<string, number>();
 	moveObjects(home.objects, Date.now());
@@ -652,8 +663,7 @@
 			ships.muzzle(myId, me, weapon, shot)
 		);
 		showHits(shots.step(dt, scene.asteroids));
-		showHits(defenses.step(defenses.placed(system), dt, scene.asteroids, ships));
-		const player = away
+		const foe: Foe | null = away
 			? null
 			: {
 					id: myId,
@@ -662,11 +672,45 @@
 					vx: me.vx,
 					vy: me.vy,
 					size: SHIPS[me.shipClass].stats.length,
+					name: nameOf(myId),
+					shield: condition.shield / (toughnessOf(ownShip).shield || 1),
 					covers: (x: number, y: number) => ships.covers(me, x - me.x, y - me.y)
 				};
+		const placed = defenses.placed(system);
+		const angry = combat.angryFactions();
+		showHits(defenses.step(placed, dt, scene.asteroids, ships, foe, angry));
 		const fighting = around.filter(([id]) => traders.has(id));
-		showHits(combat.step(dt, fighting, player, shots.flying(), scene.asteroids, ships));
+		showHits(combat.step(dt, fighting, foe, shots.flying(), scene.asteroids, ships));
 		combat.keep((id) => traders.has(id));
+		const arrival = hunted.step(dt, !!foe && !inHyperspace && !combat.hunting);
+		if (arrival) {
+			for (const [id, ship] of combat.hunt(arrival.squad, me, arrival.distance))
+				ships.dress(id, traderLook(id, ship.shipClass));
+			addLocalShips();
+		}
+		for (const event of combat.drain()) showCombatEvent(event);
+	}
+
+	/** Gives the ships that are only flown here their names and factions, as the server doesn't send them. */
+	function addLocalShips() {
+		for (const [id, { name, pilot, faction }] of combat.locals()) {
+			if (!traders.has(id)) traders.set(id, { name, pilot });
+			if (faction && !factions.has(id)) factions.set(id, faction);
+		}
+	}
+
+	/** Shows what a ship said on the radio, or the flash of one jumping in or out. */
+	function showCombatEvent(event: CombatEvent) {
+		if (event.kind === 'jumped') {
+			const { x, y, heading, length } = event;
+			jumpOuts.add(x, y, heading, length, JUMP_OUT_COLOR);
+			return;
+		}
+		const until = performance.now() + CHATTER_MS;
+		chatter = [
+			...chatter.slice(1 - CHATTER_LINES),
+			{ text: `${event.name}: “${event.text}”`, until }
+		];
 	}
 
 	/** What shots throw up where they land, the light of shields that stopped them, and dust off rocks. */
@@ -692,15 +736,12 @@
 			}
 			// Other players can't be hurt yet, so their shields always hold.
 			const result = traders.has(hit.ship)
-				? combat.struck(hit.ship, struck, weapon, share, shown, factions)
+				? combat.struck(hit.ship, struck, weapon, share, inReach())
 				: { on: 'shield' as const, provoked: false };
 			if (result.on === 'shield')
 				ships.hitShield(hit.ship, struck, x - struck.x, y - struck.y, 0.5 + share / 2, weapon);
 			showImpact(effects, hit, result.on);
-			if (result.provoked) {
-				notify(`${nameOf(hit.ship)} is firing back`);
-				targetShip ??= hit.ship;
-			}
+			if (result.provoked) targetShip ??= hit.ship;
 		}
 	}
 
@@ -741,7 +782,7 @@
 				sizeClassOf(SHIPS[ship.shipClass]).name,
 				...(faction ? [FACTIONS[faction].name] : [])
 			].join(' · '),
-			text: greetingFrom({ ...trader, shipClass: ship.shipClass })
+			text: combat.answer(targetShip) ?? greetingFrom({ ...trader, shipClass: ship.shipClass })
 		};
 		releaseKeys();
 		panel = 'hail';
@@ -808,7 +849,19 @@
 				items.push({ label: 'Fly here', action: () => flyTo(place) });
 			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
 		}
-		if (dev && onShip) items.push({ label: 'Tune ship', action: () => (panel = 'ship') });
+		if (dev && onShip)
+			items.push(
+				{ label: 'Tune ship', action: () => (panel = 'ship') },
+				{
+					label: hunted.on ? 'Stop being hunted' : 'Be hunted',
+					action: () =>
+						notify(
+							hunted.toggle()
+								? 'Hunted: pirate squads will come looking for you'
+								: 'No longer hunted'
+						)
+				}
+			);
 		if (dev && !onShip && !other && !rock)
 			items.push({
 				label: 'Edit system',
@@ -1131,6 +1184,8 @@
 			jumpOuts.clear();
 			shots.clear();
 			combat.clear();
+			hunted.arrived();
+			chatter = [];
 			defenses.clear();
 		} else if (jump.phase === 'arrive') {
 			const left = { system: jump.from, scene };
@@ -1752,6 +1807,8 @@
 			}
 		}
 		if (performance.now() < notice.until) lines.push(notice.text);
+		chatter = chatter.filter(({ until }) => until > performance.now());
+		lines.push(...chatter.map(({ text }) => text).reverse());
 		ctx.save();
 		ctx.fillStyle = highlight;
 		ctx.font = `18px ${letters}`;
@@ -1829,8 +1886,10 @@
 					factions = new Map(
 						data.ships.flatMap(({ id, faction }) => (faction ? [[id, faction]] : []))
 					);
+					addLocalShips();
 					const here = new Set(data.ships.map((ship) => ship.id));
 					others.keep(here);
+					for (const [id] of combat.locals()) here.add(id);
 					const guards = defenses.placed(system).map(({ id }) => id);
 					ships.keep(new Set([...here, ...guards, myId, 'preview', 'diagram']));
 					for (const ids of [docking, shuttlesAt, otherShuttles])
@@ -1966,7 +2025,7 @@
 				marks.lineWidth = 1;
 			}
 
-			const seen = [...others.positions(now)].filter(([id, ship]) => {
+			const seen = combat.place([...others.positions(now)]).filter(([id, ship]) => {
 				if (sendsShuttle(SHIPS[ship.shipClass])) {
 					docking.set(id, 1);
 					followShuttle(id, ship);
