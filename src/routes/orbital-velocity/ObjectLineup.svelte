@@ -16,6 +16,7 @@
 	import LookEditor from './LookEditor.svelte';
 	import { nextFrame } from './pause';
 	import PrevNext from './ui/PrevNext.svelte';
+	import { drawObjectPoster } from './objectPoster';
 	import { randomProps } from './randomize';
 	import { Stage } from './stage';
 	import { SystemScene } from './systemScene';
@@ -328,6 +329,36 @@
 			scene.sharpen(shown, shown.radius * view.zoom * scale);
 	}
 
+	/** How far along the poster is, from 0 to 1, or null when none is being drawn. */
+	let printing = $state<number | null>(null);
+	/** A finished poster that the browser wouldn't open by itself. */
+	let poster = $state('');
+
+	/**
+	 * Draws a PNG of everything on the line, then opens it in a new window. It's drawn while this page
+	 * is in front, as the planets are made a frame at a time, so the window opens at the end. If the
+	 * browser won't allow that so long after the click, the button opens it instead.
+	 */
+	async function makePoster() {
+		if (poster) {
+			window.open(poster, '_blank');
+			poster = '';
+			return;
+		}
+		trouble = '';
+		printing = 0;
+		try {
+			const blob = await drawObjectPoster((share) => (printing = share));
+			const url = URL.createObjectURL(blob);
+			if (!window.open(url, '_blank')) poster = url;
+		} catch (err) {
+			console.error('[orbital-velocity] space objects poster failed:', err);
+			trouble = "The poster couldn't be drawn.";
+		} finally {
+			printing = null;
+		}
+	}
+
 	onMount(() => {
 		root.focus({ preventScroll: true });
 		[width, height] = [root.clientWidth, root.clientHeight];
@@ -429,6 +460,18 @@
 		alert={!!trouble}
 		{onclose}
 	>
+		{#snippet tools()}
+			<button
+				class="game-btn-secondary"
+				disabled={progress < 1 || printing !== null}
+				onclick={makePoster}
+				>{printing !== null
+					? `Drawing poster… ${Math.round(printing * 100)}%`
+					: poster
+						? 'Open poster'
+						: 'Generate poster'}</button
+			>
+		{/snippet}
 		{#each groups as group (group)}
 			<button class="game-btn-secondary game-btn-small" onclick={() => goTo(group)}
 				>{OBJECT_GROUPS[group]}</button

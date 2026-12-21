@@ -135,7 +135,7 @@ export class SystemScene {
 	/**
 	 * Draws the view around (`x`, `y`), `w` by `h` CSS pixels, and returns how many asteroids were in
 	 * it. Stars stretch into lines at high speed, given in pixels per second. `zoom` makes all but the
-	 * sky larger, which is too far away to get any closer.
+	 * sky larger, which is too far away to get any closer. Without `sky`, only what's in front of it is drawn.
 	 */
 	draw(
 		x: number,
@@ -143,9 +143,10 @@ export class SystemScene {
 		w: number,
 		h: number,
 		velocity: { x: number; y: number },
-		zoom = 1
+		zoom = 1,
+		sky = true
 	): number {
-		this.backdrop.draw(x, y, w, h, velocity);
+		if (sky) this.backdrop.draw(x, y, w, h, velocity);
 		const [wide, tall] = [w / zoom, h / zoom];
 		let rocks = 0;
 		this.stage.within(() => {
@@ -164,6 +165,11 @@ export class SystemScene {
 			this.stage.zoom(zoom);
 			this.draw(object.x, object.y, w / zoom, h / zoom, { x: 0, y: 0 });
 		});
+	}
+
+	/** Makes every planet's maps fine enough for a radius of this many pixels, even before they're first made. */
+	sharpenAll(radius: number): void {
+		this.planets.sharpen(radius);
 	}
 
 	/** Makes finer maps for a planet whose radius is this many pixels on screen, once everything is ready. */
