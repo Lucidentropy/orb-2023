@@ -337,6 +337,32 @@
 		"turrets": 1,
 		"price": 60000
 	},
+	"kingfisher": {
+		"health": 260,
+		"healthRepair": 0,
+		"shield": 300,
+		"shieldRecharge": 6,
+		"cargo": 60,
+		"fuel": 9,
+		"mass": 170,
+		"upgradeSpace": 42,
+		"guns": 4,
+		"turrets": 3,
+		"price": 800000
+	},
+	"pigeon": {
+		"health": 240,
+		"healthRepair": 0,
+		"shield": 300,
+		"shieldRecharge": 6,
+		"cargo": 130,
+		"fuel": 7,
+		"mass": 190,
+		"upgradeSpace": 45,
+		"guns": 2,
+		"turrets": 2,
+		"price": 640000
+	},
 	"bulwark": {
 		"health": 1500,
 		"healthRepair": 2,

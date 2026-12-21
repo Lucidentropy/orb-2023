@@ -251,7 +251,6 @@ describe('Procedural geometry', () => {
 			}
 		}
 	});
-});
 	test('Spearhead faces wind outward for back-face culling, including mirrored engines', () => {
 		const { model, look } = SHIPS.spearhead;
 		const stride = SHIP_FLOATS;
@@ -279,3 +278,4 @@ describe('Procedural geometry', () => {
 			}
 		}
 	});
+});

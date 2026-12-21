@@ -1,5 +1,5 @@
 <script lang="ts">
-	import GameWindow from './GameWindow.svelte';
+	import GameWindow from './ui/GameWindow.svelte';
 
 	interface Props {
 		onclose: () => void;
@@ -35,7 +35,7 @@
 	];
 </script>
 
-<GameWindow title="How to fly">
+<GameWindow title="How to fly" {onclose}>
 	<p class="m-0 text-orb-muted">
 		Fly around and jump between systems. Other players in the same system show up as ships with
 		their names over them, along with traders going about their business, a patrol or convoy now and
@@ -43,14 +43,11 @@
 		Either way it costs you some shield, then hull. Dock somewhere to get patched up, and look for
 		an outfitter to change what your ship carries.
 	</p>
-	<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+	<dl class="game-facts gap-y-2!">
 		{#each CONTROLS as [keys, action] (keys)}
-			<dt class="game-text text-base text-white">{keys}</dt>
-			<dd class="m-0 text-orb-muted">{action}</dd>
+			<dt class="text-white">{keys}</dt>
+			<dd>{action}</dd>
 		{/each}
 	</dl>
 	<p class="m-0 text-orb-muted sm:hidden">On a phone, use the buttons at the bottom.</p>
-	{#snippet actions()}
-		<button class="game-btn-secondary" onclick={onclose}>Close</button>
-	{/snippet}
 </GameWindow>

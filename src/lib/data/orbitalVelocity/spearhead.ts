@@ -14,13 +14,13 @@ import {
 	sideLights,
 	type ShipDesign
 } from './shipParts';
+import { spearEdge, spearheadBelly } from './spearheadBelly';
 
 type Paint = ModelPart['color'];
 const fine = { ...MIRROR, closeUp: true };
 const ports = { surface: 'ports', mirror: true } as const;
 const lit = { light: 'steady', mirror: true } as const;
 const batteries = [-0.6, -0.48, -0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36, 0.48];
-const spearEdge = (y: number) => 0.018 + (0.382 * (0.98 - y)) / 1.7;
 
 /** A pair of runs following a sloping deck, specified on their centre lines. */
 function run(
@@ -122,11 +122,7 @@ function hull(): ModelPart[] {
 			[0.4 - inset, -0.8]
 		]);
 	const parts: ModelPart[] = [
-		plate('hull', wedge(0, 0.99), [-0.09, -0.033], { top: 0.986 }),
-		plate('glass', wedge(0.013, 0.96), [-0.033, 0.004]),
 		plate('hull', wedge(0, 0.98), [0.004, 0.047], { top: 0.98 }),
-		run('windows', edge(0.012), -0.72, 0.914, 0.004, -0.026, 0.022, ports),
-		run('plating', edge(0.007), -0.72, 0.92, 0.012, -0.033, 0.005),
 		run('plating', edge(0.006), -0.72, 0.92, 0.011, 0.001, 0.005),
 		// Dark gap between the outer deflector rail and the battery deck.
 		run('glass', edge(0.022), -0.72, 0.91, 0.019, 0.046, 0.002),
@@ -135,24 +131,13 @@ function hull(): ModelPart[] {
 		run('windows', edge(0.024), -0.715, 0.896, 0.004, 0.048, 0.002, ports),
 		...batteries.flatMap(battery),
 		...sideLights(0.4, -0.76, -0.016, 0.16),
-		...sideLights(0.023, 0.95, -0.014, 0.095)
+		...sideLights(0.023, 0.95, 0.0015, 0.095)
 	];
-	// Airlocks, mooring jaws and recessed boat bays along the equatorial trench.
+	// Mooring points along the edge of the deck.
 	for (let i = 0; i < 13; i++) {
 		const y = -0.688 + i * 0.121,
 			x = spearEdge(y);
 		parts.push(
-			run('nozzles', edge(0.009), y - 0.024, y + 0.024, 0.013, -0.03, 0.032),
-			run('plating', edge(0.006), y - 0.017, y + 0.017, 0.01, -0.024, 0.018, fine),
-			run('windows', edge(0.0005), y - 0.014, y + 0.014, 0.002, -0.017, 0.006, ports),
-			...[-1, 1].map((side) =>
-				block(
-					'hull',
-					[edge(0.006)(y + side * 0.023), y + side * 0.023, -0.013],
-					[0.019, 0.007, 0.043],
-					fine
-				)
-			),
 			block('plating', [x - 0.018, y, 0.051], [0.023, 0.015, 0.012], fine),
 			block(i % 3 ? 'hull' : 'faction', [x - 0.018, y, 0.058], [0.021, 0.006, 0.003], fine)
 		);
@@ -654,7 +639,8 @@ function propulsion(engine: number) {
 	const main = drive(engine, [
 		[0, -0.93, -0.02, 0.075],
 		[0.2, -0.92, -0.02, 0.075],
-		[0.34, -0.9, -0.035, 0.04]
+		[0.34, -0.9, -0.035, 0.04],
+		[0.085, -0.875, -0.132, 0.026]
 	]);
 	const segments = engine === 4 ? 24 : 48;
 	for (const disc of main.engines) disc.segments = segments;
@@ -710,12 +696,12 @@ export const SPEARHEAD: ShipDesign = {
 			const top = 0.05 + rise * 2;
 
 			const slowing = retroDrive([
-				[0.05, 0.86, -0.055, 0.005],
+				[0.05, 0.86, -0.083, 0.005],
 				...[0.6, 0.35, 0.1, -0.15, -0.4, -0.62].map(
 					(y): [number, number, number, number, boolean] => [
-						spearEdge(y) - 0.012,
+						spearEdge(y) + 0.004,
 						y,
-						-0.065,
+						-0.083,
 						0.006,
 						true
 					]
@@ -726,6 +712,7 @@ export const SPEARHEAD: ShipDesign = {
 			return {
 				parts: [
 					...hull(),
+					...spearheadBelly(),
 					...slipways(doors),
 					...prow(),
 					...spineDeck(rise),
@@ -736,6 +723,7 @@ export const SPEARHEAD: ShipDesign = {
 				],
 				engines: main.engines,
 				retros: slowing.retros,
+				bellyShade: true,
 				hardpoints: {
 					guns: [
 						...pair(0.03, 0.9, 0.03),

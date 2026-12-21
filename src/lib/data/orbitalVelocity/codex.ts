@@ -96,7 +96,7 @@ function flownBy(id: ShipClassId): [string, string][] {
 	return faction ? [['Flown by', FACTIONS[faction].name]] : [];
 }
 
-/** Everything in the game, read from its data each time, so new things show up on their own. `admin` adds hidden ships. */
+/** Everything in the game, read from its data each time, so new things show up on their own. `admin` adds hidden ships and their pilots. */
 export function codexSections(admin = false): CodexSection[] {
 	const ships = Object.values(SHIPS)
 		.filter(({ hidden }) => admin || !hidden)
@@ -318,17 +318,19 @@ export function codexSections(admin = false): CodexSection[] {
 		{
 			id: 'pilots',
 			title: 'Pilots',
-			entries: SPECIAL_PILOTS.map(({ id, name, ship, faction, greeting }) => ({
-				id,
-				name,
-				description: `“${greeting}”`,
-				edit: 'pilot',
-				values: { name, greeting },
-				facts: [
-					['Ship', SHIPS[ship].name],
-					['Flies for', faction ? FACTIONS[faction].name : 'Nobody']
-				]
-			}))
+			entries: SPECIAL_PILOTS.filter(({ ship }) => admin || !SHIPS[ship].hidden).map(
+				({ id, name, ship, faction, greeting }) => ({
+					id,
+					name,
+					description: `“${greeting}”`,
+					edit: 'pilot',
+					values: { name, greeting },
+					facts: [
+						['Ship', SHIPS[ship].name],
+						['Flies for', faction ? FACTIONS[faction].name : 'Nobody']
+					]
+				})
+			)
 		}
 	];
 }

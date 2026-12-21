@@ -26,6 +26,8 @@ export type ShipClassId =
 	| 'threshold'
 	| 'wren'
 	| 'parcel'
+	| 'pigeon'
+	| 'kingfisher'
 	| 'bulwark'
 	| 'camper'
 	| 'jawbone'
@@ -284,6 +286,8 @@ export interface ShipShape {
 	parts: ModelPart[];
 	engines: ShipEngine[];
 	retros?: ShipRetro[];
+	/** Shades the underside like the decks of large ships, for one with detail there. */
+	bellyShade?: boolean;
 	/** Where weapons can go. A ship only has as many as its specs allow, the first ones first. */
 	hardpoints: {
 		guns: Hardpoint['at'][];

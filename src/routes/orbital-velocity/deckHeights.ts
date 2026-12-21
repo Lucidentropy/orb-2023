@@ -2,7 +2,8 @@ import { compileProgram } from './compileProgram';
 import type { ModelMesh } from './modelMesh';
 
 // A top-down height field for capital ships. One texel spans 1/1024 of the nominal length.
-// The highest point wins regardless of triangle order. Only the upper decks matter.
+// The outermost point wins regardless of triangle order. Red is how far the decks reach up, and
+// green how far the hull reaches down.
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 aPosition;
 out float height;
@@ -15,7 +16,7 @@ precision highp float;
 in float height;
 out vec4 color;
 void main() {
-	color = vec4(height, 0.0, 0.0, 1.0);
+	color = vec4(height, -height, 0.0, 1.0);
 }`;
 
 /** Bake once on the first close view, just before startCrop resets the stage. */
@@ -24,7 +25,7 @@ export function deckHeights(gl: WebGL2RenderingContext, mesh: ModelMesh): WebGLT
 	const texture = gl.createTexture();
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, texture);
-	gl.texStorage2D(gl.TEXTURE_2D, 11, gl.R8, 512, 1024);
+	gl.texStorage2D(gl.TEXTURE_2D, 11, gl.RG8, 512, 1024);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);

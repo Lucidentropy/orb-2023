@@ -66,9 +66,7 @@
 </script>
 
 <div
-	class={inline
-		? 'flex min-h-0 flex-col'
-		: 'game-frame absolute! inset-y-0 left-0 z-10 w-120 max-w-[85%] p-4'}
+	class={inline ? 'flex min-h-0 flex-col' : 'game-frame game-sidebar'}
 	role="region"
 	aria-label={title}
 >
@@ -80,12 +78,12 @@
 	{/if}
 	{#if options.length > 1}<div class="mb-3 flex gap-1">
 			<button
-				class="game-btn-secondary px-2 py-1"
+				class="game-btn-secondary game-btn-small game-btn-icon"
 				aria-label="Previous {noun}"
 				onclick={() => selectBy(-1)}>◀</button
 			>
 			<select
-				class="game-field min-w-0 flex-1 px-2 py-1"
+				class="game-field min-w-0 flex-1"
 				aria-label="Pick the {noun}"
 				value={selected}
 				onchange={(e) => select(e.currentTarget.value)}
@@ -95,7 +93,7 @@
 				{/each}
 			</select>
 			<button
-				class="game-btn-secondary px-2 py-1"
+				class="game-btn-secondary game-btn-small game-btn-icon"
 				aria-label="Next {noun}"
 				onclick={() => selectBy(1)}>▶</button
 			>
@@ -103,18 +101,21 @@
 	<div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-2">
 		{@render children()}
 	</div>
-	<div class="mt-3 flex flex-wrap items-center gap-2 border-t border-border-faint pt-3">
-		<button class="game-btn-primary" disabled={saving || !changed || !!problem} onclick={save}
-			>Save</button
-		>
-		<button class="game-btn-secondary" disabled={saving || !resettable} onclick={onreset}
-			>Reset</button
-		>
-		{#if onrandomize}
-			<button class="game-btn-secondary" disabled={saving} onclick={onrandomize}>Randomize</button>
-		{/if}
-		<span class="ml-auto text-orb-muted" class:text-white={changed} role="status">
+	<div class={['game-window-foot mt-3', inline ? 'p-3' : '-mx-4 -mb-4 px-4 py-3']}>
+		<span class="game-window-status" class:text-white={changed} role="status">
 			{problem || (failed ? "Couldn't save" : changed ? 'Not saved' : 'Saved')}
 		</span>
+		<div class="game-window-actions">
+			{#if onrandomize}
+				<button class="game-btn-secondary" disabled={saving} onclick={onrandomize}>Randomize</button
+				>
+			{/if}
+			<button class="game-btn-secondary" disabled={saving || !resettable} onclick={onreset}
+				>Reset</button
+			>
+			<button class="game-btn-primary" disabled={saving || !changed || !!problem} onclick={save}
+				>Save</button
+			>
+		</div>
 	</div>
 </div>

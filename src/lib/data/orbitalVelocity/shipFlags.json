@@ -155,6 +155,18 @@
 		"canUseRetroThrusters": false,
 		"hasRetroThrusters": false
 	},
+	"kingfisher": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
+	},
+	"pigeon": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
+	},
 	"bulwark": {
 		"canHaveHangarBay": true,
 		"fitsInHangarBay": false,

@@ -19,9 +19,9 @@
 	import { isSun } from '$lib/data/orbitalVelocity/phenomena';
 	import { LIGHT_NUMBERS } from '$lib/data/orbitalVelocity/lighting';
 	import { saveTuning } from './saveTuning';
-	import TuneColor from './TuneColor.svelte';
-	import TunePanel from './TunePanel.svelte';
-	import TuneSlider from './TuneSlider.svelte';
+	import TuneColor from './ui/TuneColor.svelte';
+	import TunePanel from './ui/TunePanel.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
 
 	interface Props {
 		system: StarSystem;

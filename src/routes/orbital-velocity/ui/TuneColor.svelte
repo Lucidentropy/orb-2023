@@ -13,7 +13,7 @@
 	let { id, label, value, onchange, onrelease }: Props = $props();
 </script>
 
-<div class="tune-row">
+<div class="game-row">
 	<label class="text-orb-muted" for={id}>{label}</label>
 	<span class="ml-auto text-xs text-orb-subtle uppercase tabular-nums">{toHex(value)}</span>
 	<input

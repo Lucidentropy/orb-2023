@@ -3,6 +3,7 @@ import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import type { FactionId, ShipState, SystemObject } from '$lib/types/orbitalVelocity';
 import { toHex } from '$lib/orbitalVelocity/colors';
+import { drawBox, HUD_LINE } from './hud';
 import { drawBrackets } from './targeting';
 
 const DOT = '#a9bccf';
@@ -11,6 +12,8 @@ const OBJECT = '#6d8fb8';
 const DOT_SIZE = 1.75;
 const DOT_SIZES = [1, 5];
 const PLAYER = '#5dffb0';
+/** Between the radar's box and its circle. */
+const EDGE = 7;
 
 export interface RadarShip {
 	ship: ShipState;
@@ -52,16 +55,29 @@ export function drawRadar(
 	{ highlight, muted }: { highlight: string; muted: string },
 	{ objects, target, me, ships, scanMass, scanFaction, course }: RadarView
 ): void {
-	const radius = size / 2;
+	const radius = size / 2 - EDGE;
 	const scale = radius / SYSTEM_RADIUS;
 	ctx.save();
+	drawBox(ctx, { x: rx - size / 2, y: ry - size / 2, width: size }, size, highlight);
 	ctx.translate(rx, ry);
-	ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+	ctx.lineWidth = 1;
+	ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
 	ctx.strokeStyle = muted;
 	ctx.beginPath();
 	ctx.arc(0, 0, radius, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.stroke();
+	ctx.strokeStyle = HUD_LINE;
+	ctx.beginPath();
+	ctx.moveTo(-radius, 0);
+	ctx.lineTo(radius, 0);
+	ctx.moveTo(0, -radius);
+	ctx.lineTo(0, radius);
+	ctx.moveTo(radius / 2, 0);
+	ctx.arc(0, 0, radius / 2, 0, Math.PI * 2);
+	ctx.stroke();
+	ctx.beginPath();
+	ctx.arc(0, 0, radius, 0, Math.PI * 2);
 	ctx.save();
 	ctx.clip();
 	ctx.translate(-me.x * scale, -me.y * scale);
@@ -100,9 +116,9 @@ export function drawRadar(
 		ctx.rotate(course.bearing);
 		ctx.fillStyle = highlight;
 		ctx.beginPath();
-		ctx.moveTo(0, -radius - 5);
-		ctx.lineTo(5, -radius + 5);
-		ctx.lineTo(-5, -radius + 5);
+		ctx.moveTo(0, -radius - 4);
+		ctx.lineTo(5, -radius + 6);
+		ctx.lineTo(-5, -radius + 6);
 		ctx.fill();
 	}
 	ctx.restore();

@@ -6,7 +6,7 @@
 		withSpeed
 	} from '$lib/data/orbitalVelocity/orbits';
 	import type { ObjectOrbit, SystemObject } from '$lib/types/orbitalVelocity';
-	import TuneSlider from './TuneSlider.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
 
 	interface Props {
 		object: SystemObject;
@@ -51,10 +51,10 @@
 	}
 </script>
 
-<label class="flex flex-col gap-1 text-orb-muted">
+<label class="game-labelled">
 	Orbits around
 	<select
-		class="game-field px-2 py-1"
+		class="game-field"
 		value={orbit ? (orbit.parent ?? MIDDLE) : NONE}
 		onchange={(e) => {
 			changeParent(e.currentTarget.value);

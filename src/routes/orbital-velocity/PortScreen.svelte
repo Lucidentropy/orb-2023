@@ -11,7 +11,7 @@
 		ShipFit,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
-	import GameWindow from './GameWindow.svelte';
+	import GameWindow from './ui/GameWindow.svelte';
 	import Outfitter from './Outfitter.svelte';
 	import Shipyard from './Shipyard.svelte';
 
@@ -106,14 +106,15 @@
 	{:else}
 		<div class="grid gap-4 md:grid-cols-[1fr_17rem]">
 			<div class="flex flex-col gap-3">
-				<div class="aspect-[5/2] border border-border-faint bg-black">
+				<div class="game-well aspect-[5/2]">
 					{#if ready}
 						<canvas class="size-full" aria-hidden="true" {@attach picture}></canvas>
 					{/if}
 				</div>
-				<p class="m-0 text-base text-orb-highlight">{port.description}</p>
+				<p class="m-0 text-orb-highlight">{port.description}</p>
 			</div>
 			<div class="flex flex-col gap-1.5">
+				<h3 class="game-heading mb-1">Services</h3>
 				{#each services as { label, note, view: opens } (label)}
 					<button class="game-tile" disabled={!opens} onclick={() => opens && onview(opens)}>
 						<span>
@@ -122,18 +123,19 @@
 						</span>
 					</button>
 				{/each}
-				<p class="mt-2 mb-0 text-orb-muted">
-					Your {SHIPS[ship.shipClass].name.toLowerCase()} gets patched up while you're here.
-				</p>
 			</div>
 		</div>
 	{/if}
+	{#snippet status()}
+		Your {SHIPS[ship.shipClass].name.toLowerCase()} gets patched up while you're here.
+	{/snippet}
 	{#snippet actions()}
-		<button class="game-btn-primary" onclick={onleave}>
-			{port.kind === 'station' ? 'Undock' : 'Take off'} (L)
-		</button>
 		{#if view !== 'port'}
-			<button class="game-btn-secondary" onclick={() => onview('port')}>Back</button>
+			<button class="game-btn-secondary" onclick={() => onview('port')}>Back to port</button>
 		{/if}
+		<button class="game-btn-primary" onclick={onleave}>
+			{port.kind === 'station' ? 'Undock' : 'Take off'}
+			<kbd class="game-key">L</kbd>
+		</button>
 	{/snippet}
 </GameWindow>

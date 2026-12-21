@@ -9,10 +9,12 @@
 		type LevelKey
 	} from '$lib/data/orbitalVelocity/options';
 	import type { GameOptions } from '$lib/types/orbitalVelocity';
-	import GameWindow from './GameWindow.svelte';
+	import GameWindow from './ui/GameWindow.svelte';
+	import Segmented from './ui/Segmented.svelte';
+	import Toggle from './ui/Toggle.svelte';
 	import { deviceWantsCalm } from './graphics';
 	import type { PlayerOptions } from './playerOptions.svelte';
-	import TuneSlider from './TuneSlider.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
 
 	interface Props {
 		options: PlayerOptions;
@@ -44,10 +46,10 @@
 	label: string,
 	choices: { value: number; label: string }[]
 )}
-	<label class="flex items-center justify-between gap-2 text-orb-muted">
+	<label class="game-row">
 		{label}
 		<select
-			class="game-field w-32 px-2 py-1"
+			class="game-field w-40"
 			value={current[key]}
 			onchange={(e) => options.change({ [key]: Number(e.currentTarget.value) })}
 		>
@@ -69,27 +71,24 @@
 		| 'reducedMotion',
 	label: string
 )}
-	<label class="game-check">
-		<input
-			type="checkbox"
-			role="switch"
-			class="game-switch"
-			checked={current[key] ?? deviceWantsCalm()}
-			onchange={(e) => options.change({ [key]: e.currentTarget.checked })}
-		/>
+	<Toggle
+		kind="switch"
 		{label}
-	</label>
+		checked={current[key] ?? deviceWantsCalm()}
+		onchange={(checked) => options.change({ [key]: checked })}
+	/>
 {/snippet}
 
-<GameWindow title="Options">
-	<div class="flex flex-wrap gap-2" role="group" aria-label="Graphics quality">
-		{#each PRESETS as { name, quality } (name)}
-			<button
-				class="game-btn-filter"
-				aria-pressed={isSet(quality)}
-				onclick={() => options.change(quality)}>{name}</button
-			>
-		{/each}
+<GameWindow title="Options" {onclose}>
+	<h3 class="game-heading">Graphics</h3>
+	<div class="game-row">
+		Quality
+		<Segmented
+			label="Graphics quality"
+			options={PRESETS.map(({ name }) => ({ id: name, label: name }))}
+			value={PRESETS.find(({ quality }) => isSet(quality))?.name ?? null}
+			onpick={(name) => options.change(PRESETS.find((preset) => preset.name === name)!.quality)}
+		/>
 	</div>
 	{@render flag('pixelated', 'Half resolution with big pixels, which runs faster')}
 	{#if !current.pixelated}
@@ -98,12 +97,14 @@
 	{@render flag('smoothing', 'Smooth edges')}
 	{@render choice('shipDetail', 'Ship detail', SHIP_DETAIL)}
 	{@render choice('frameLimit', 'Frame rate limit', FRAME_LIMITS)}
+	<h3 class="game-heading mt-2">Space</h3>
 	{@render level('stars')}
 	{@render level('nebula')}
 	{@render level('fog')}
 	{@render level('sparks')}
 	{@render flag('twinkle', 'Twinkling stars')}
 	{@render flag('asteroids', 'Asteroids')}
+	<h3 class="game-heading mt-2">Display</h3>
 	{@render choice('hudSize', 'Radar and instruments', HUD_SIZES)}
 	{@render flag('metrics', 'Performance numbers')}
 	{@render flag('autoLoad', 'Load the game when the page opens')}
@@ -112,21 +113,20 @@
 		With reduced motion, the stars and fog hold still and jumps fade instead of streaking past. It
 		matches your device's setting until you change it.
 	</p>
+	{#snippet status()}
+		{#if options.failed}
+			Couldn't save your last change
+		{:else if options.signedIn}
+			Changes are saved to your account
+		{:else}
+			Changes are saved in this browser. Sign in to keep them on your account
+		{/if}
+	{/snippet}
 	{#snippet actions()}
-		<button class="game-btn-secondary" onclick={onclose}>Close</button>
 		<button
 			class="game-btn-secondary"
 			disabled={isSet(DEFAULT_OPTIONS)}
 			onclick={() => options.change(DEFAULT_OPTIONS)}>Reset</button
 		>
-		<span class="w-full text-orb-muted" role="status">
-			{#if options.failed}
-				Couldn't save your last change
-			{:else if options.signedIn}
-				Changes are saved to your account
-			{:else}
-				Changes are saved in this browser. Sign in to keep them on your account
-			{/if}
-		</span>
 	{/snippet}
 </GameWindow>

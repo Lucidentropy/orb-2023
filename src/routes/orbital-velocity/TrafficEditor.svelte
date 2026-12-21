@@ -20,8 +20,8 @@
 	} from '$lib/data/orbitalVelocity/traffic';
 	import type { FactionId, ShipClass, ShipGroupId, StarSystem } from '$lib/types/orbitalVelocity';
 	import { saveTuning } from './saveTuning';
-	import TunePanel from './TunePanel.svelte';
-	import TuneSlider from './TuneSlider.svelte';
+	import TunePanel from './ui/TunePanel.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
 
 	interface Props {
 		system: StarSystem;

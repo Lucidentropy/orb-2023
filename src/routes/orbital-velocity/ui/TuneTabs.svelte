@@ -1,0 +1,52 @@
+<script lang="ts" generics="Tab extends string">
+	interface Props {
+		/** Each tab's ID and label, and a number to show beside it if there is one. */
+		tabs: readonly (readonly [Tab, string, number?])[];
+		/** Null when none of them is showing, such as during a search. */
+		tab: Tab | null;
+		label?: string;
+		/** Stays at the top of whatever scrolls. */
+		sticky?: boolean;
+		onpick?: (tab: Tab) => void;
+	}
+
+	let { tabs, tab = $bindable(), label = 'What to edit', sticky = true, onpick }: Props = $props();
+
+	/** Left and right move between tabs, as they do in a desktop app. */
+	function onkeydown(event: KeyboardEvent & { currentTarget: HTMLElement }) {
+		const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+		if (!step) return;
+		const buttons = [...event.currentTarget.querySelectorAll('button')];
+		const at = buttons.findIndex((button) => button === document.activeElement);
+		if (at < 0) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const next = buttons[(at + step + buttons.length) % buttons.length];
+		next.focus();
+		next.click();
+	}
+</script>
+
+<div
+	class={['game-tabs shrink-0', sticky && 'sticky top-0 z-10 bg-bg-deep']}
+	role="tablist"
+	tabindex="-1"
+	aria-label={label}
+	{onkeydown}
+>
+	{#each tabs as [id, name, count] (id)}
+		<button
+			class="game-tab"
+			role="tab"
+			aria-selected={tab === id}
+			tabindex={tab === id || (tab === null && id === tabs[0][0]) ? 0 : -1}
+			onclick={() => {
+				tab = id;
+				onpick?.(id);
+			}}
+		>
+			{name}
+			{#if count !== undefined}<span class="game-tab-count">{count}</span>{/if}
+		</button>
+	{/each}
+</div>

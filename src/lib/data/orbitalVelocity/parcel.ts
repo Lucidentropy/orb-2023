@@ -5,17 +5,17 @@ import { add, beam, blend, minus, unit, type Paint, type Point } from './solidPa
 type Span = [number, number];
 type More = Partial<Omit<SkinPart, 'skin' | 'color'>>;
 
-const skin = (color: Paint, rows: Point[][], more: More = {}): SkinPart => ({
+export const skin = (color: Paint, rows: Point[][], more: More = {}): SkinPart => ({
 	color,
 	skin: rows,
 	...more
 });
 
 /** Even shares from 0 to 1. */
-const steps = (count: number) => Array.from({ length: count + 1 }, (_, i) => i / count);
+export const steps = (count: number) => Array.from({ length: count + 1 }, (_, i) => i / count);
 
 /** A smooth curve through some points, at a share of the way from the first to the last. */
-function curve<T extends number[]>(points: T[], share: number): T {
+export function curve<T extends number[]>(points: T[], share: number): T {
 	const at = share * (points.length - 1);
 	const i = Math.min(points.length - 2, Math.floor(at));
 	const t = at - i;
@@ -103,7 +103,7 @@ const panel = (color: Paint, [back, front]: Span, [low, high]: Span, lift: numbe
 	);
 
 /** A piece turned around an upright line, its radius given at each height from the top down. */
-const turned = (color: Paint, [x, y]: Span, profile: Span[], more?: More) =>
+export const turned = (color: Paint, [x, y]: Span, profile: Span[], more?: More) =>
 	skin(
 		color,
 		profile.map(([r, z]) =>
@@ -116,7 +116,7 @@ const turned = (color: Paint, [x, y]: Span, profile: Span[], more?: More) =>
 	);
 
 /** Slices of a rounded blade between two edges, `thick` out to each side of its middle. */
-function blade(front: Point[], back: Point[], thick: (share: number) => number, count = 26) {
+export function blade(front: Point[], back: Point[], thick: (share: number) => number, count = 26) {
 	const middle = (share: number) =>
 		add(curve(front, share), minus(curve(back, share), curve(front, share)), 0.5);
 	return steps(count).map((share): Point[] => {

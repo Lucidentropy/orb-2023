@@ -28,10 +28,10 @@
 	import { randomShipLook } from './randomize';
 	import { saveTuning } from './saveTuning';
 	import ShipLookEditor from './ShipLookEditor.svelte';
-	import TuneColor from './TuneColor.svelte';
-	import TunePanel from './TunePanel.svelte';
-	import TuneSlider from './TuneSlider.svelte';
-	import TuneTabs from './TuneTabs.svelte';
+	import TuneColor from './ui/TuneColor.svelte';
+	import TunePanel from './ui/TunePanel.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
+	import TuneTabs from './ui/TuneTabs.svelte';
 
 	interface Props {
 		shipClass: ShipClassId;

@@ -1,0 +1,218 @@
+# Orbital Velocity: brand and interface guidelines
+
+How the game looks and behaves outside the 3D view: windows, controls, the flight instruments and the words on them. Read it before building or changing any game UI, and keep it current when a rule or a component changes.
+
+The code it describes:
+
+| What | Where |
+| --- | --- |
+| Tokens and classes | `src/routes/orbital-velocity/gameUi.css` |
+| Shared components | `src/routes/orbital-velocity/ui/` |
+| Flight instruments | `src/routes/orbital-velocity/hud.ts`, `radar.ts` |
+| Title screen | `src/routes/orbital-velocity/MainMenu.svelte` |
+
+## Identity
+
+Orbital Velocity is a space trader in the spirit of Escape Velocity, drawn in 3D. The interface takes EV's structure and none of its 1990s chrome:
+
+- **From EV:** a column of instruments down the right side (radar, bars, hyperspace, target), windows built as a list beside a detail view, one obvious main action at the bottom right, and a key for everything.
+- **Our own:** flat, thin-lined panels in one blue on near-black, with no bevels, textures, gradients on controls or rounded corners. The 3D view is the picture; the interface is the instrument glass in front of it and should never compete with it.
+
+Three marks carry the identity. Use them, and don't invent a fourth:
+
+1. **The bracket corner.** Targets in space get corner brackets. Every window, panel and instrument has the same bright corner (`game-frame`, `drawBox`), so the interface looks like the targeting system.
+2. **The slanted title and its streak.** A white, uppercase title skewed 12° with a blue glow, over a line that fades to the right (`game-title`, `game-streak`). It comes from the VELOCITY wordmark on the title screen.
+3. **The lit left edge.** Anything that can be pressed or picked has a 2px bar down its left side that brightens on hover and when it's on: buttons, tiles, menu items.
+
+The name is written "Orbital Velocity", or "OV" in notes. In the wordmark, ORBITAL is widely spaced blue capitals over a large slanted white VELOCITY. Don't redraw it or set it in another typeface.
+
+## Color
+
+The palette is the site's default blue, fixed, so the site's themes stop at the game's edge. All of it is set on `.game-ui`.
+
+| Role | Token | Value | Tailwind |
+| --- | --- | --- | --- |
+| Names, values, titles, whatever is on | white | `#fff` | `text-white` |
+| Reading text, lines that light up | `--orb-highlight` | `#66ccff` | `text-orb-highlight` |
+| Secondary text, labels of settings | `--orb-muted` | highlight toward gray | `text-orb-muted` |
+| Metadata, units, captions | `--orb-subtle` | dimmer still | `text-orb-subtle` |
+| Text in fields, links | `--orb-link` | `#c1e6ff` | |
+| Lines | `--orb-border-faint`, `--orb-border`, `--orb-border-strong` | highlight at 15, 40 and 80% | `border-border-faint` … |
+| Window surface | `--game-panel` | `rgb(2 8 15 / 0.95)` | |
+| Window header and footer bars | `--game-bar` | highlight at 5% | |
+| Picture wells | `--game-well` | black at 55% | |
+| Behind a window | `--game-scrim` | black at 40% | |
+| Hover, selected | `--game-lit`, `--game-lit-strong` | highlight at 14 and 24% | |
+| A plotted course | `--game-course` | `#34d399` | `text-(--game-course)` |
+| Trouble | `--orb-danger`, `--orb-danger-muted` | `#e05a5a`, `#e8afaf` | |
+| Caution | `--orb-warning` | `#ffc44d` | |
+
+Rules:
+
+- Blue is the interface. Other colors always mean something: green is a course, red is danger, amber is caution, and the instrument colors below belong to their bars.
+- White is for the thing being looked at or the state that's on. If everything is white, nothing is.
+- No hard-coded colors in components. If a color is missing, add a token.
+
+### Instrument colors
+
+`HUD_COLORS` in `hud.ts`. They're used only for these, in the HUD or anywhere else the same quantity shows.
+
+| | |
+| --- | --- |
+| Shield | `#4da3ff` |
+| Hull | `#ffb04d` |
+| Fuel | `#7ee08a` |
+| Afterburner | `#ff6a3d` |
+| Nearly empty (under 25%) | `#e05a5a` |
+
+## Type
+
+One family: **Ropa Sans**, for everything, including on the canvas. Hierarchy comes from size, case, spacing and color, not from weight (it has one) or a second typeface. The title screen's small notes are the one place still in Noto Sans.
+
+| Style | Size | Case and spacing | Class |
+| --- | --- | --- | --- |
+| Window title | 36px, slanted | uppercase, 0.02em | `game-title` |
+| Panel or entry title | 24px, slanted | uppercase | `game-title game-title-small` |
+| Kicker over a title | 14px | uppercase, 0.3em | `game-kicker` |
+| Section heading | 16px, with a line after it | uppercase, 0.12em | `game-heading` |
+| Label, caption | 13px | uppercase, 0.12em | `game-label` |
+| Button, tab | 16px (small 14px) | uppercase, 0.08em | |
+| Body | 16px, line height 1.4 | sentence case | inherited |
+| Names in lists | 16–20px | sentence case, 0.04em | `game-text` |
+| Small text | 14px | | `text-sm` |
+
+- 13px is the smallest size, and only for uppercase labels. Reading text is never under 14px.
+- Numbers that change or line up in a column get `tabular-nums`.
+- Uppercase is for controls, labels and titles. Sentences, names and descriptions stay in sentence case.
+
+## Space and size
+
+A 4px grid. Use the tokens, or the matching Tailwind steps (`gap-1` to `gap-6`).
+
+| Token | Size | Use |
+| --- | --- | --- |
+| `--game-gap-xs` | 4px | Between a label and its field, between segments |
+| `--game-gap-sm` | 8px | Between buttons, inside a control |
+| `--game-gap` | 12px | Between rows in a window |
+| `--game-gap-lg` | 16px | Between columns, around a panel |
+| `--game-gap-xl` | 24px | Between unrelated groups |
+| `--game-pad` | 20px | Window padding (16px on phones) |
+| `--game-control` | 36px | Height of a button, tab or tile |
+| `--game-control-small` | 28px | Height of a field, a small button, a row in a tool |
+
+- Every control is one of the two heights, so rows of mixed controls line up. Don't pad a control by hand: use `game-btn-small` for the short one.
+- Corners are square everywhere. Lines are 1px, and 2px only for the three identity marks and for what's selected.
+- No shadows except the soft one under a window. No gradients except the streak, a heading's line and the fade behind a full-screen title.
+- Transitions are 0.15s on color only. Nothing slides or bounces, and all of it stops under reduced motion (`isCalm()`).
+
+## Layout
+
+### Windows
+
+Everything a player opens is a `GameWindow`. It's always the same four parts, in the same places:
+
+```
+┌ KICKER                                              ┐
+│ TITLE                              [tools]    [ ✕ ] │   header
+│ ━━━━━━━━━━━━━───────                                │   streak
+│                                                     │
+│ body                                                │   scrolls
+│                                                     │
+├─────────────────────────────────────────────────────┤
+│ status                         [secondary] [MAIN ▸] │   footer
+└                                                     ┘
+```
+
+- **Closing** is the ✕ at the top right and Esc, on every window. Don't add a Close button to the footer.
+- **Footer:** status on the left (what's picked, whether it saved), buttons on the right with the main one last and the only `game-btn-primary` in the window. A window with nothing to do has no footer.
+- **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕.
+- **Sizes:** `normal` (reading, settings), `wide` (list beside detail), `widest`, `full` (the Codex). `tall` holds the height steady when the content changes, and `flush` lets a map reach the edges.
+- **List beside detail** is the standard shape for anything with many entries: cards or tiles on the left, and on the right a picture in a well, then `EntryDetails`, then stats. On a phone the detail goes on top.
+
+Full-screen viewers (Ships, Space objects) use `ScreenHeader` instead: the same title, streak and ✕ over the view, a hint line under it, and a `game-frame` panel on the right for the picked entry.
+
+Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so the view stays visible. They follow the same footer rule.
+
+### Flight view
+
+```
+                                              ┌ radar      ┐
+                                              ├ bars       ┤
+   3D view                                    ├ hyperspace ┤
+                                              └ target     ┘
+              hint lines, centered
+ pilot · system status                    [commands] [Menu]
+```
+
+- **The instrument column** is top right, 150px wide, each instrument in the same box (`drawBox`) with 4px between them: radar, then bars (shield, hull, fuel, afterburner if fitted), hyperspace, target. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
+- Each instrument has a caption in small capitals at its top left and its main number at the top right. Bars are cut into 20 blocks, so a glance gives a rough count.
+- The target box is always there on a wide view, and says how to pick a target when there is none, so the column doesn't jump.
+- **Hint lines** sit at the bottom middle, 18px, one line per thing: what the target needs, what the course needs, what just happened.
+- **The command bar** is the bottom edge: who and where on the left, buttons on the right, Menu last.
+- Nothing else is drawn over the view. The middle of the screen belongs to the ship.
+
+## Components
+
+Use these before writing markup. If something is needed twice and isn't here, add it here.
+
+| Component | For |
+| --- | --- |
+| `GameWindow` | Every window: header, ✕, body, status and actions |
+| `ScreenHeader` | The title, hint and ✕ of a full-screen viewer |
+| `TunePanel` | A tool's sidebar with a picker, Save, Reset and Randomize |
+| `TuneTabs` | Tabs, with a count on each if wanted. Left and right move between them |
+| `Segmented` | Two to four choices where one is always on (quality, view angle) |
+| `Toggle` | A switch (applies at once) or a box (saved with the rest), with its label |
+| `TuneSlider` | A number: label, slider, exact value and unit in one row |
+| `TuneColor` | A color with its hex value |
+| `PrevNext` | Stepping through a list: ◀ 3 of 33 ▶ |
+| `Meter` | One bar, with an optional mark to compare against |
+| `StatBars` | A table of meters with labels and numbers |
+| `EntryDetails` | Title, tags, description, note and facts of one thing |
+
+| Class | For |
+| --- | --- |
+| `game-btn-primary` | The one main action of a window |
+| `game-btn-secondary` | Every other button. `aria-pressed="true"` shows it as on |
+| `game-btn-danger` | Something that can't be undone |
+| `game-btn-small`, `game-btn-icon` | The short height, and a square button with only a symbol |
+| `game-key` | A key on a button or in a line: `Jump <kbd class="game-key">J</kbd>` |
+| `game-tile`, `game-card` | A choice in a list, and its card form with a picture |
+| `game-field` | Text fields, number fields and lists |
+| `game-labelled` | A field with a `game-label` over it |
+| `game-row` | A setting: name on the left, control on the right |
+| `game-check`, `game-check-box`, `game-switch` | What `Toggle` is made of |
+| `game-tag`, `game-tag-warning` | A short fact about an entry: its class, "Hidden" |
+| `game-well` | The dark box behind any picture or map |
+| `game-facts` | Names and values in two columns |
+| `game-heading`, `game-rule` | Starting a section, and a plain line between two parts |
+| `game-error` | Something went wrong |
+| `game-menu`, `game-menu-item` | A list of actions opened on what was clicked |
+| `game-frame` | The panel with the bracket corners, under everything above |
+
+The site's classes (`btn-*`, `tab`, `field-*`, `badge-*`, `orb-card`) and `Modal` are never used in the game.
+
+## Behavior
+
+- **Esc** closes whatever is in front, one layer at a time: a panel, the map, then the menu. In port it takes off.
+- **Every action has a key**, shown on its button with `game-key`, and listed in `GameHelp.svelte`.
+- **Selected, pressed and focused** each look the same everywhere: selected is a lit fill with a bright edge, hover is the same but fainter with white text, focus is a 1px bright outline. State is never shown by color alone, since the edge or fill changes too.
+- **Settings apply as they change.** Player options have no Save button, only Reset. Tools that write game data do have Save, and say "Not saved" until it's pressed.
+- **Disabled** controls are 45% see-through and say why nearby, in muted text ("Needs 12 t of space").
+- **Empty and loading states** are one plain line in muted text where the content would be.
+- **Touch:** anything pressable is at least 28px high, and 36px where it's a main control. The flight buttons at the bottom of a phone screen are full height.
+
+## Writing
+
+- Plain words, the way one player would tell another: "Jump", "Take off", "Not explored yet". No sci-fi filler ("Initiating docking sequence") and no sales talk.
+- Buttons are a verb, or a verb and its object: "Clear course", "Swap to the courier".
+- Sentence case in sentences, and let the stylesheet do the capitals. Don't type labels in uppercase.
+- Units go after the number with a space (`12 t`), except `%` and `°`.
+- Say what to do, not only what's wrong: "Needs 12 t of space", "M for the map".
+
+## Adding to it
+
+1. Look for a component, then a class, before writing anything new.
+2. A new pattern goes in `gameUi.css` or `ui/`, built from the tokens, and into the tables above.
+3. A new token needs a reason that the existing ones can't cover. Sizes and gaps stay on the 4px grid, and controls on the two heights.
+4. Something drawn on the canvas uses the same colors, font and box as the HUD (`hud.ts`), so the two layers look like one.

@@ -62,7 +62,7 @@
 	}}
 >
 	<div
-		class="game-frame absolute! min-w-48 p-1"
+		class="game-frame game-menu absolute!"
 		role="menu"
 		tabindex="-1"
 		aria-labelledby={id}
@@ -73,10 +73,10 @@
 		{onkeydown}
 		{@attach takeFocus}
 	>
-		<p {id} class="game-kicker px-3 pt-2">{title}</p>
+		<p {id} class="game-label px-3 pt-2 pb-1">{title}</p>
 		{#each items as { label, action } (label)}
 			<button
-				class="item game-text"
+				class="game-menu-item"
 				role="menuitem"
 				tabindex="-1"
 				onclick={(event) => {
@@ -91,25 +91,3 @@
 		{/each}
 	</div>
 </div>
-
-<style>
-	.item {
-		width: 100%;
-		justify-content: flex-start;
-		padding: 0.375rem 0.75rem;
-		border: 0;
-		border-left: 2px solid transparent;
-		border-radius: 0;
-		outline: none;
-		background: none;
-		color: var(--orb-highlight);
-		font-size: 1.125rem;
-		text-align: left;
-	}
-
-	.item:focus {
-		border-left-color: white;
-		background: color-mix(in srgb, var(--orb-highlight) 24%, transparent);
-		color: white;
-	}
-</style>

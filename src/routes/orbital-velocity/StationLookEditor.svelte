@@ -5,8 +5,8 @@
 		stationCounts
 	} from '$lib/data/orbitalVelocity/stationTuning';
 	import type { StationClassId, StationLook } from '$lib/types/orbitalVelocity';
-	import TuneColor from './TuneColor.svelte';
-	import TuneSlider from './TuneSlider.svelte';
+	import TuneColor from './ui/TuneColor.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
 
 	interface Props {
 		stationClass: StationClassId;

@@ -2,9 +2,10 @@
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import type { ShipClass, ShipClassId } from '$lib/types/orbitalVelocity';
-	import PrevNext from './PrevNext.svelte';
+	import PrevNext from './ui/PrevNext.svelte';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
-	import StatBars from './StatBars.svelte';
+	import EntryDetails from './ui/EntryDetails.svelte';
+	import StatBars from './ui/StatBars.svelte';
 
 	/** Sizes of the pictures, in pixels. */
 	const TILE = 56;
@@ -74,7 +75,7 @@
 					></canvas>
 					<span class="min-w-0">
 						<span class="game-text block text-lg leading-tight text-white">{option.name}</span>
-						<span class="text-orb-muted">
+						<span class="text-sm text-orb-muted">
 							{option.id === current ? 'Your ship' : `Tier ${option.tier}`} · {sizeClassOf(option)
 								.name}
 						</span>
@@ -92,15 +93,16 @@
 		/>
 		<div class="flex items-center gap-4 max-sm:flex-col">
 			{#key picked}
-				<canvas class="size-40 shrink-0" aria-hidden="true" {@attach picture(ship, LARGE)}></canvas>
+				<canvas class="game-well size-40 shrink-0" aria-hidden="true" {@attach picture(ship, LARGE)}
+				></canvas>
 			{/key}
 			<div class="flex flex-col items-start gap-2">
-				<h3 class="game-title game-title-small">{ship.name}</h3>
-				<span class="game-tag">{sizeClassOf(ship).name}</span>
-				<p class="m-0 text-orb-highlight">{ship.description}</p>
-				<p class="m-0 text-orb-muted">
-					Built by {SHIP_MAKERS[ship.maker].name}. {SHIP_MAKERS[ship.maker].description}
-				</p>
+				<EntryDetails
+					name={ship.name}
+					tags={[{ label: sizeClassOf(ship).name }, { label: `Tier ${ship.tier}` }]}
+					description={ship.description}
+					note="Built by {SHIP_MAKERS[ship.maker].name}. {SHIP_MAKERS[ship.maker].description}"
+				/>
 				{#if picked === current}
 					<p class="m-0 text-orb-muted">This is the ship you're flying.</p>
 				{:else}

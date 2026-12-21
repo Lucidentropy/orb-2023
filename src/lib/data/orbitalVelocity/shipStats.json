@@ -181,6 +181,20 @@
 		"lean": 0.4189,
 		"length": 140
 	},
+	"kingfisher": {
+		"maxSpeed": 600,
+		"acceleration": 320,
+		"turnRate": 2.2,
+		"lean": 0.45,
+		"length": 145
+	},
+	"pigeon": {
+		"maxSpeed": 590,
+		"acceleration": 340,
+		"turnRate": 2.3,
+		"lean": 0.4,
+		"length": 148
+	},
 	"bulwark": {
 		"maxSpeed": 340,
 		"acceleration": 120,

@@ -12,7 +12,8 @@
 		toughnessOf
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import PrevNext from './PrevNext.svelte';
+	import Meter from './ui/Meter.svelte';
+	import PrevNext from './ui/PrevNext.svelte';
 	import type { Outfit, OutfitGroup, SavedShip, ShipFit } from '$lib/types/orbitalVelocity';
 
 	const SIZE = 260;
@@ -89,7 +90,7 @@
 
 <div class="grid gap-4 md:grid-cols-[17rem_1fr]">
 	<div class="flex flex-col gap-3">
-		<div class="relative mx-auto size-[260px] shrink-0 bg-black/40">
+		<div class="game-well relative mx-auto size-[260px] shrink-0">
 			<canvas class="size-full" aria-hidden="true" {@attach picture}></canvas>
 			{#each hardpoints as { index, name } (index)}
 				{#if spots[index]}
@@ -132,7 +133,7 @@
 					</button>
 					{#if fitted}
 						<button
-							class="game-btn-secondary"
+							class="game-btn-secondary game-btn-icon"
 							aria-label="Remove the {OUTFITS[fitted].name.toLowerCase()} from {name.toLowerCase()}"
 							onclick={() => mount(index, null)}>×</button
 						>
@@ -143,16 +144,11 @@
 	</div>
 	<div class="flex flex-col gap-3">
 		<div>
-			<div class="flex justify-between text-orb-muted">
-				<span>Upgrade space</span>
+			<div class="mb-1 flex items-baseline justify-between">
+				<span class="game-label">Upgrade space</span>
 				<span class="text-white tabular-nums">{used} of {space} t</span>
 			</div>
-			<div class="mt-1 h-1.5 bg-white/10" aria-hidden="true">
-				<div
-					class="h-full bg-orb-highlight"
-					style:width="{space ? Math.min(100, (used / space) * 100) : 0}%"
-				></div>
-			</div>
+			<Meter value={used} most={space} />
 			<p class="mt-2 mb-0 text-orb-muted">
 				Shield {toughness.shield} · Hull {toughness.health} · Mass {massOf(ship)} t · Jumps from
 				{jumpDistanceOf(ship).toLocaleString('en-US')} out
@@ -171,14 +167,14 @@
 					{@const blocked = fitted ? null : problem(outfit)}
 					<li
 						class={[
-							'm-0 flex flex-wrap items-center gap-x-3 gap-y-2 border border-l-2 border-border-faint p-3',
-							fitted && 'border-l-orb-highlight'
+							'outfit m-0 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2',
+							fitted && 'fitted'
 						]}
 					>
 						<div class="min-w-0 flex-1 basis-56">
-							<div class="game-text text-lg leading-tight text-white">
+							<div class="text-lg leading-tight text-white">
 								{outfit.name}
-								<span class="text-sm text-orb-muted">
+								<span class="game-label ml-1">
 									{outfit.mount ? `${MOUNTS[outfit.mount]} · ` : ''}{outfit.mass} t
 								</span>
 							</div>
@@ -205,3 +201,16 @@
 		{/each}
 	</div>
 </div>
+
+<style>
+	.outfit {
+		border: 1px solid var(--orb-border-faint);
+		border-left: 2px solid var(--orb-border);
+		background: rgb(0 0 0 / 0.4);
+	}
+
+	.outfit.fitted {
+		border-left-color: var(--orb-highlight);
+		background: var(--game-lit);
+	}
+</style>

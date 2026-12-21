@@ -145,6 +145,14 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			seed: 27,
 			colors: { hull: [0.02, 0.02, 0.025], plating: [0.05, 0.05, 0.06], trim: [0.7, 0.7, 0.72] }
 		}
+	},
+	{
+		id: 'shortcut-cass',
+		greeting:
+			'Yes, it’s supposed to make that noise. And whatever they say I owe, I already paid it.',
+		name: 'Shortcut Cass',
+		ship: 'pigeon',
+		look: {}
 	}
 ];
 

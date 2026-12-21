@@ -74,6 +74,7 @@
 	import { addCharge, addWake, chargeRing, drawChargeRing, HyperspaceRenderer } from './hyperspace';
 	import {
 		drawBars,
+		HUD_COLORS,
 		drawCourse,
 		drawTarget,
 		type HudBar,
@@ -107,9 +108,11 @@
 	const IDLE_SEND_MS = 1000;
 	/** Pixels from the edges of the view to the radar and what is under it, and between them. */
 	const HUD_GAP = 10;
+	/** Between one instrument and the next. */
+	const HUD_SEAM = 4;
 	const HUD_WIDTH = 150;
 	/** The least room in the view, in pixels, for the radar and all that's under it at normal size. */
-	const HUD_ROOM = { width: 480, height: 540 };
+	const HUD_ROOM = { width: 480, height: 570 };
 	/** How far outside a ship a click still counts, in pixels. */
 	const SHIP_MARGIN = 10;
 	/** How fast another ship has to be going, in hyperspace, to be seen leaving. Its top speed is far below. */
@@ -1462,16 +1465,28 @@
 	): { left: number; bottom: number } {
 		const size = radarSize(w);
 		const width = w < 640 ? size : HUD_WIDTH;
-		const place = { x: w - width - HUD_GAP, y: size + HUD_GAP * 2, width };
+		const place = { x: w - width - HUD_GAP, y: size + HUD_GAP + HUD_SEAM, width };
 		const { shield, health } = toughnessOf(ownShip);
 		const bars: HudBar[] = [
-			{ label: 'Shield', value: condition.shield, most: shield, color: '#4da3ff' },
-			{ label: 'Hull', value: condition.health, most: health, color: '#ffb04d' },
+			{
+				label: 'Shield',
+				value: condition.shield,
+				most: shield,
+				color: HUD_COLORS.shield,
+				warns: true
+			},
+			{
+				label: 'Hull',
+				value: condition.health,
+				most: health,
+				color: HUD_COLORS.hull,
+				warns: true
+			},
 			{
 				label: 'Fuel',
 				value: condition.fuel,
 				most: fuelCapacityOf(ownShip),
-				color: '#7ee08a',
+				color: HUD_COLORS.fuel,
 				note: `${Math.floor(condition.fuel / JUMP_FUEL)} jumps`
 			}
 		];
@@ -1480,13 +1495,13 @@
 				label: 'Afterburner',
 				value: afterburner.charge,
 				most: 1,
-				color: '#ff6a3d',
+				color: HUD_COLORS.afterburner,
 				note: afterburner.charge === 1 ? 'Z' : ''
 			});
-		place.y += drawBars(ctx, bars, place, palette) + HUD_GAP;
-		place.y += drawCourse(ctx, describeCourse(), place, palette) + HUD_GAP;
+		place.y += drawBars(ctx, bars, place, palette) + HUD_SEAM;
+		place.y += drawCourse(ctx, describeCourse(), place, palette) + HUD_SEAM;
 		const aimed = describeTarget();
-		if (aimed)
+		if (aimed || w >= 640)
 			place.y += drawTarget(ctx, aimed, place, palette, isCalm() ? 0 : now / 1000) + HUD_GAP;
 		return { left: place.x, bottom: place.y };
 	}

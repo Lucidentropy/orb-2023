@@ -11,7 +11,7 @@
 	import type { StarSystem } from '$lib/types/orbitalVelocity';
 	import LightEditor from './LightEditor.svelte';
 	import TrafficEditor from './TrafficEditor.svelte';
-	import PrevNext from './PrevNext.svelte';
+	import PrevNext from './ui/PrevNext.svelte';
 
 	/** Map units kept around the systems, with room for their names. */
 	const PADDING = 45;
@@ -378,9 +378,9 @@
 	{#if node}
 		<div class="flex min-w-0 flex-col gap-3">
 			{#if admin}
-				<label class="flex flex-col gap-1">
+				<label class="game-labelled">
 					<span class="text-orb-muted">Name</span>
-					<input class="game-field px-2 py-1" bind:value={node.name} onfocus={remember} />
+					<input class="game-field" bind:value={node.name} onfocus={remember} />
 				</label>
 				{#if recipes[node.id]}
 					{@const recipe = recipes[node.id]}
@@ -389,28 +389,28 @@
 						changed in the game once it's saved.
 					</p>
 					<div class="grid grid-cols-2 gap-2">
-						<label class="flex flex-col gap-1">
+						<label class="game-labelled">
 							<span class="text-orb-muted">Seed</span>
 							<input
-								class="game-field px-2 py-1"
+								class="game-field"
 								type="number"
 								bind:value={recipe.seed}
 								onfocus={remember}
 							/>
 						</label>
-						<label class="flex flex-col gap-1">
+						<label class="game-labelled">
 							<span class="text-orb-muted">Asteroids</span>
-							<select class="game-field px-2 py-1" bind:value={recipe.asteroids} onfocus={remember}>
+							<select class="game-field" bind:value={recipe.asteroids} onfocus={remember}>
 								{#each ASTEROID_AMOUNTS as amount (amount)}
 									<option value={amount}>{amount}</option>
 								{/each}
 							</select>
 						</label>
 						{#each [['planets', 'Planets'], ['stations', 'Stations']] as const as [key, label] (key)}
-							<label class="flex flex-col gap-1">
+							<label class="game-labelled">
 								<span class="text-orb-muted">{label}, fewest</span>
 								<input
-									class="game-field px-2 py-1"
+									class="game-field"
 									type="number"
 									min="0"
 									max="12"
@@ -418,10 +418,10 @@
 									onfocus={remember}
 								/>
 							</label>
-							<label class="flex flex-col gap-1">
+							<label class="game-labelled">
 								<span class="text-orb-muted">{label}, most</span>
 								<input
-									class="game-field px-2 py-1"
+									class="game-field"
 									type="number"
 									min="0"
 									max="12"
@@ -454,10 +454,10 @@
 					>
 				{/if}
 				{#if findSystem(node.id) && !recipes[node.id]}
-					<div class="border-t border-border-faint pt-3">
+					<div class="game-rule">
 						<LightEditor inline system={findSystem(node.id)!} {onrelease} onasteroids={() => {}} />
 					</div>
-					<div class="border-t border-border-faint pt-3">
+					<div class="game-rule">
 						<TrafficEditor system={findSystem(node.id)!} {onrelease} />
 					</div>
 				{/if}

@@ -188,7 +188,7 @@
 <section
 	bind:this={section}
 	class={[
-		'menu absolute inset-0 z-10 m-0 overflow-hidden rounded-none border-0 p-0',
+		'menu absolute inset-0 z-10 m-0 overflow-hidden rounded-none border-0 p-0 font-sans text-sm',
 		started ? 'over-game' : 'bg-black',
 		calm && 'calm'
 	]}

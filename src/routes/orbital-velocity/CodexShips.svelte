@@ -1,4 +1,5 @@
 <script lang="ts">
+	import EntryDetails from './ui/EntryDetails.svelte';
 	import { untrack } from 'svelte';
 	import type { CodexEntry } from '$lib/data/orbitalVelocity/codex';
 	import { MAKERS, type CodexEdit } from '$lib/data/orbitalVelocity/codexEdits';
@@ -8,7 +9,7 @@
 	import type { FactionId, ShipClass, ShipClassId } from '$lib/types/orbitalVelocity';
 	import CodexCards from './CodexCards.svelte';
 	import ShipTuner from './ShipTuner.svelte';
-	import StatBars from './StatBars.svelte';
+	import StatBars from './ui/StatBars.svelte';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 
 	/** Size of the pictures in the list, in CSS pixels. */
@@ -132,16 +133,19 @@
 		{#if admin}
 			<div class="flex justify-end gap-2">
 				{#if !naming}
-					<button class="game-btn-secondary" onclick={() => (naming = { ...entry.values })}
-						>Edit names</button
+					<button
+						class="game-btn-secondary game-btn-small"
+						onclick={() => (naming = { ...entry.values })}>Edit names</button
 					>
 				{/if}
-				<button class="game-btn-secondary" aria-pressed={tuning} onclick={() => (tuning = !tuning)}
-					>{tuning ? 'Back to the list' : 'Tune'}</button
+				<button
+					class="game-btn-secondary game-btn-small"
+					aria-pressed={tuning}
+					onclick={() => (tuning = !tuning)}>{tuning ? 'Back to the list' : 'Tune'}</button
 				>
 			</div>
 		{/if}
-		<div class="border border-border-faint bg-black/40">
+		<div class="game-well">
 			<canvas
 				class="block aspect-square w-full"
 				aria-label="The {entry.name}, turning"
@@ -156,28 +160,27 @@
 					void saveNames();
 				}}
 			>
-				<label class="flex flex-col gap-1">
-					<span class="text-orb-muted">Name</span>
-					<input class="game-field px-2 py-1" bind:value={naming.name} />
+				<label class="game-labelled">
+					<span class="game-label">Name</span>
+					<input class="game-field" bind:value={naming.name} />
 				</label>
 				<div class="grid grid-cols-2 gap-3">
-					<label class="flex flex-col gap-1">
-						<span class="text-orb-muted">Tier</span>
-						<input class="game-field px-2 py-1" type="number" min="0" bind:value={naming.tier} />
+					<label class="game-labelled">
+						<span class="game-label">Tier</span>
+						<input class="game-field" type="number" min="0" bind:value={naming.tier} />
 					</label>
-					<label class="flex flex-col gap-1">
-						<span class="text-orb-muted">Maker</span>
-						<select class="game-field px-2 py-1" bind:value={naming.maker}>
+					<label class="game-labelled">
+						<span class="game-label">Maker</span>
+						<select class="game-field" bind:value={naming.maker}>
 							{#each MAKERS as id (id)}
 								<option value={id}>{SHIP_MAKERS[id].name}</option>
 							{/each}
 						</select>
 					</label>
 				</div>
-				<label class="flex flex-col gap-1">
-					<span class="text-orb-muted">Description</span>
-					<textarea class="game-field px-2 py-1" rows="3" bind:value={naming.description}
-					></textarea>
+				<label class="game-labelled">
+					<span class="game-label">Description</span>
+					<textarea class="game-field" rows="3" bind:value={naming.description}></textarea>
 				</label>
 				{#if problem}
 					<p class="game-error m-0">{problem}</p>
@@ -190,25 +193,23 @@
 				</div>
 			</form>
 		{:else}
-			<h3 class="game-title game-title-small">{entry.name}</h3>
-			<div class="flex gap-2">
-				<span class="game-tag">{sizeClassOf(ship).name}</span>
-				{#if ship.hidden}<span class="game-tag game-tag-warning">Hidden</span>{/if}
-			</div>
-			<p class="m-0 text-orb-highlight">{entry.description}</p>
-			<p class="m-0 text-orb-muted">
-				Built by {SHIP_MAKERS[ship.maker].name}. {SHIP_MAKERS[ship.maker].description}
-			</p>
+			<EntryDetails
+				name={entry.name}
+				tags={[
+					{ label: sizeClassOf(ship).name },
+					...(ship.hidden ? [{ label: 'Hidden', warning: true }] : [])
+				]}
+				description={entry.description}
+				note="Built by {SHIP_MAKERS[ship.maker].name}. {SHIP_MAKERS[ship.maker].description}"
+			/>
 		{/if}
-		<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 text-sm">
+		<dl class="game-facts">
 			{#each entry.facts.filter( ([label]) => ['Tier', 'Price', 'Retro thrusters'].includes(label) ) as [label, value] (label)}
-				<dt class="text-orb-subtle">{label}</dt>
-				<dd class="m-0 text-orb-highlight">{value}</dd>
+				<dt>{label}</dt>
+				<dd>{value}</dd>
 			{/each}
-			<dt class="text-orb-subtle">Hangar bay</dt>
-			<dd class="m-0 text-orb-highlight">
-				{hangarBay(ship)}
-			</dd>
+			<dt>Hangar bay</dt>
+			<dd>{hangarBay(ship)}</dd>
 		</dl>
 		<StatBars {stats} />
 	</div>

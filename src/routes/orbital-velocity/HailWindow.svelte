@@ -10,7 +10,7 @@
 </script>
 
 <script lang="ts">
-	import GameWindow from './GameWindow.svelte';
+	import GameWindow from './ui/GameWindow.svelte';
 
 	interface Props {
 		hail: Hail;
@@ -32,10 +32,10 @@
 	}
 </script>
 
-<GameWindow title={hail.name} kicker={hail.detail}>
+<GameWindow title={hail.name} kicker={hail.detail} {onclose}>
 	<div class="flex items-center gap-4">
-		<canvas class="size-30 shrink-0 bg-black/40" aria-hidden="true" {@attach draw}></canvas>
-		<p class="m-0 text-lg text-white" role="status">“{hail.text}”</p>
+		<canvas class="game-well size-30 shrink-0" aria-hidden="true" {@attach draw}></canvas>
+		<p class="m-0 text-xl text-white" role="status">“{hail.text}”</p>
 	</div>
 	{#snippet actions()}
 		<button

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TuneTabs from './ui/TuneTabs.svelte';
 	import { untrack } from 'svelte';
 	import { CODEX_RECORDS, codexSections, type CodexEntry } from '$lib/data/orbitalVelocity/codex';
 	import type { CodexEdit } from '$lib/data/orbitalVelocity/codexEdits';
@@ -7,7 +8,7 @@
 	import CodexBrowser from './CodexBrowser.svelte';
 	import CodexMap from './CodexMap.svelte';
 	import CodexShips from './CodexShips.svelte';
-	import GameWindow from './GameWindow.svelte';
+	import GameWindow from './ui/GameWindow.svelte';
 	import { planetView } from './planetView';
 	import WeaponTuner from './WeaponTuner.svelte';
 
@@ -128,7 +129,7 @@
 {#snippet weaponTuner({ weapon, name }: CodexEntry)}
 	{#if weapon}
 		{#key weapon}
-			<div class="border-t border-border-faint pt-3">
+			<div class="game-rule">
 				<WeaponTuner
 					weapon={WEAPONS[weapon]}
 					{name}
@@ -145,7 +146,7 @@
 {#snippet planetPicture(entry: CodexEntry)}
 	{#if entry.planet}
 		{#key entry.id}
-			<div class="border border-border-faint bg-black/40">
+			<div class="game-well">
 				<canvas
 					class="block aspect-square w-full opacity-0 transition-opacity duration-700 motion-reduce:transition-none"
 					aria-label="{entry.name}, turning"
@@ -159,7 +160,7 @@
 {#snippet weaponPicture(entry: CodexEntry)}
 	{#if entry.weapon}
 		{#key entry.weapon}
-			<div class="border border-border-faint bg-black/40">
+			<div class="game-well">
 				<canvas
 					class="block aspect-square w-full"
 					aria-label="The {entry.name}, turning"
@@ -170,28 +171,26 @@
 	{/if}
 {/snippet}
 
-<GameWindow title="Codex" size="full" tall>
-	<div class="flex flex-wrap items-center gap-2">
-		{#each sections as { id, title, entries: all } (id)}
-			<button
-				class="game-btn-filter inline-flex items-center gap-2"
-				aria-pressed={!search && shown === id}
-				onclick={() => {
-					shown = id;
-					search = '';
-				}}
-			>
-				{title} <span class="text-orb-subtle">{all.length}</span>
-			</button>
-		{/each}
+<GameWindow title="Codex" size="full" tall {onclose}>
+	{#snippet tools()}
 		<input
-			class="game-field ml-auto w-48 px-2 py-1"
+			class="game-field w-36 sm:w-56"
 			type="search"
 			placeholder="Search everything"
 			aria-label="Search the Codex"
 			bind:value={search}
 		/>
-	</div>
+	{/snippet}
+	<TuneTabs
+		label="What to look up"
+		sticky={false}
+		tabs={sections.map(({ id, title, entries }) => [id, title, entries.length] as const)}
+		tab={search.trim() ? null : shown}
+		onpick={(id) => {
+			shown = id;
+			search = '';
+		}}
+	/>
 	{#if search.trim()}
 		{#key search}
 			<CodexBrowser entries={found} noun="entry" {admin} onsave={send} visual={weaponPicture} />
@@ -231,7 +230,4 @@
 			/>
 		{/key}
 	{/if}
-	{#snippet actions()}
-		<button class="game-btn-secondary" onclick={onclose}>Close</button>
-	{/snippet}
 </GameWindow>

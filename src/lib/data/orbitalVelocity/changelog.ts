@@ -8,6 +8,15 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.25',
+		date: '2026-12-21',
+		changes: [
+			'The Spearhead has a new underside: open trenches of machinery and gun decks along its sides, a stepped keel with lit hangars and a reactor dome, and a long blade swept out under each side. Turn it over in Ships on the title screen to see it.',
+			'All the windows and menus in the game now share one look.',
+			'The radar, bars, hyperspace and target displays line up in one column of matching panels, and the shield and hull bars turn red when they run low.'
+		]
+	},
+	{
 		version: 'v0.004.24',
 		date: '2026-12-20',
 		changes: [

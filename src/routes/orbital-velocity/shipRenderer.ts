@@ -117,6 +117,7 @@ uniform float uDamage;
 /** Seconds, for the energy that runs through sails. */
 uniform float uTime;
 uniform bool uDeckShade;
+uniform bool uBellyShade;
 uniform sampler2D uHeights;
 uniform mat3 uRotation;
 uniform vec3 uScar;
@@ -221,16 +222,20 @@ vec4 sail(vec3 normal) {
 
 // Compare the deck with the local skyline at two scales, then toward the sun.
 // Mip levels soften distant shadows without marching rays along the whole hull.
+// Below the middle it's the same upside down.
 float deckLight() {
+	bool below = vObject.z < 0.0;
+	vec4 side = below ? vec4(0.0, 1.0, 0.0, 0.0) : vec4(1.0, 0.0, 0.0, 0.0);
 	vec2 uv = vObject.xy * vec2(1.0, 0.5) + 0.5;
 	vec3 sun = uSun * uRotation;
+	if (below) sun.z = -sun.z;
 	vec2 stepUV = sun.xy * vec2(1.0, 0.5);
-	float z = vObject.z;
-	float near = textureLod(uHeights, uv, 2.2).r * 0.5 - z;
-	float far = textureLod(uHeights, uv, 4.0).r * 0.5 - z;
+	float z = abs(vObject.z);
+	float near = dot(textureLod(uHeights, uv, 2.2), side) * 0.5 - z;
+	float far = dot(textureLod(uHeights, uv, 4.0), side) * 0.5 - z;
 	float occlusion = smoothstep(0.0008, 0.006, near) + smoothstep(0.001, 0.019, far);
-	float a = textureLod(uHeights, uv + stepUV * 0.009, 1.2).r * 0.5 - z - sun.z * 0.009;
-	float b = textureLod(uHeights, uv + stepUV * 0.035, 3.1).r * 0.5 - z - sun.z * 0.035;
+	float a = dot(textureLod(uHeights, uv + stepUV * 0.009, 1.2), side) * 0.5 - z - sun.z * 0.009;
+	float b = dot(textureLod(uHeights, uv + stepUV * 0.035, 3.1), side) * 0.5 - z - sun.z * 0.035;
 	float shadow = max(smoothstep(0.0, 0.006, a), smoothstep(0.0, 0.024, b));
 	return (1.0 - occlusion * 0.29) * (1.0 - shadow * 0.6 * smoothstep(0.0, 0.35, sun.z));
 }
@@ -305,8 +310,8 @@ void main() {
 		lit = mix(lit, around * tint * surface.tone, mirror.a * uTexture * (1.0 - matte) * (1.0 - inside));
 	}
 
-	if (uDeckShade && vObject.z > 0.0 && vObject.y > -0.92 && painted) {
-		lit *= mix(1.0, deckLight(), smoothstep(0.0, 0.04, vObject.z));
+	if (uDeckShade && (uBellyShade || vObject.z > 0.0) && vObject.y > -0.92 && painted) {
+		lit *= mix(1.0, deckLight(), smoothstep(0.0, 0.04, abs(vObject.z)));
 	}
 	// The engines light up whatever is near them and facing back.
 	float near = (1.0 - smoothstep(-1.1, 0.1, vObject.y)) * (0.25 + 0.75 * max(-vObjectNormal.y, 0.0));
@@ -733,6 +738,7 @@ export class ShipRenderer {
 			'uDamage',
 			'uTime',
 			'uDeckShade',
+			'uBellyShade',
 			'uScar',
 			'uSun',
 			'uSunColor',
@@ -1052,6 +1058,7 @@ export class ShipRenderer {
 
 		gl.useProgram(this.hull);
 		gl.uniform1i(this.uniforms['hull.uDeckShade'], shade ? 1 : 0);
+		gl.uniform1i(this.uniforms['hull.uBellyShade'], shape.bellyShade ? 1 : 0);
 		gl.bindTexture(gl.TEXTURE_2D, shade ? built.heights! : null);
 		gl.uniformMatrix3fv(this.uniforms['hull.uRotation'], false, this.rotation);
 		gl.uniform1f(this.uniforms['hull.uReach'], reach);

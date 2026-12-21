@@ -1,4 +1,5 @@
 <script lang="ts">
+	import EntryDetails from './ui/EntryDetails.svelte';
 	import { untrack } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import type { CodexEntry } from '$lib/data/orbitalVelocity/codex';
@@ -70,25 +71,20 @@
 			}}
 		>
 			{#each Object.entries(EDITABLE[item.edit]) as [field, type] (field)}
-				<label class="flex flex-col gap-1">
-					<span class="text-orb-muted capitalize">{field}</span>
+				<label class="game-labelled">
+					<span class="game-label">{field}</span>
 					{#if type === 'long'}
-						<textarea class="game-field px-2 py-1" rows="3" bind:value={editing[field]}></textarea>
+						<textarea class="game-field" rows="3" bind:value={editing[field]}></textarea>
 					{:else if type === 'number'}
-						<input
-							class="game-field w-40 px-2 py-1"
-							type="number"
-							min="0"
-							bind:value={editing[field]}
-						/>
+						<input class="game-field w-40" type="number" min="0" bind:value={editing[field]} />
 					{:else if type === 'maker'}
-						<select class="game-field px-2 py-1" bind:value={editing[field]}>
+						<select class="game-field" bind:value={editing[field]}>
 							{#each MAKERS as id (id)}
 								<option value={id}>{SHIP_MAKERS[id].name}</option>
 							{/each}
 						</select>
 					{:else}
-						<input class="game-field px-2 py-1" bind:value={editing[field]} />
+						<input class="game-field" bind:value={editing[field]} />
 					{/if}
 				</label>
 			{/each}
@@ -103,18 +99,7 @@
 			</div>
 		</form>
 	{:else}
-		<h3 class="game-title game-title-small">{item.name}</h3>
-		{#if item.description}
-			<p class="m-0 text-orb-highlight">{item.description}</p>
-		{/if}
-		{#if item.facts.length}
-			<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-				{#each item.facts as [label, value] (label)}
-					<dt class="text-orb-subtle">{label}</dt>
-					<dd class="m-0 text-orb-highlight">{value}</dd>
-				{/each}
-			</dl>
-		{/if}
+		<EntryDetails name={item.name} description={item.description} facts={item.facts} />
 	{/if}
 {/snippet}
 
@@ -126,12 +111,10 @@
 		aria-label="{noun}s"
 	>
 		{#each entries as item (item.id)}
-			<li
-				class="m-0 flex flex-col gap-2 border border-border-faint border-t-2 border-t-orb-highlight bg-black/40 p-4"
-			>
+			<li class="game-well m-0 flex flex-col gap-2 p-4">
 				{#if admin && item.values && !(editing && item.id === entry.id)}
 					<button
-						class="game-btn-secondary self-end"
+						class="game-btn-secondary game-btn-small self-end"
 						onclick={() => {
 							pick(item.id);
 							editing = { ...item.values };
@@ -146,8 +129,9 @@
 	<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
 		<div class="flex min-w-0 flex-col gap-3 lg:sticky lg:top-0 lg:order-2">
 			{#if admin && entry.values && !editing}
-				<button class="game-btn-secondary self-end" onclick={() => (editing = { ...entry.values })}
-					>Edit</button
+				<button
+					class="game-btn-secondary game-btn-small self-end"
+					onclick={() => (editing = { ...entry.values })}>Edit</button
 				>
 			{/if}
 			{#if visual}

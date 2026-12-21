@@ -1,0 +1,110 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+
+	interface Props {
+		title: string;
+		/** A short line over the title. */
+		kicker?: string;
+		size?: 'normal' | 'wide' | 'widest' | 'full';
+		/** A tool's sidebar is open, so the window moves over. */
+		aside?: boolean;
+		/** Takes all the height there is, so it holds its size as what's inside changes. */
+		tall?: boolean;
+		/** What's inside reaches the edges and scrolls by itself, such as a map. */
+		flush?: boolean;
+		/** Adds the cross in the corner. Esc is the caller's to handle. */
+		onclose?: () => void;
+		class?: string;
+		children: Snippet;
+		/** Controls beside the cross. */
+		tools?: Snippet;
+		/** A line at the bottom left: what's picked, or whether it saved. */
+		status?: Snippet;
+		/** Buttons at the bottom right, the main one last. */
+		actions?: Snippet;
+	}
+
+	let {
+		title,
+		kicker,
+		size = 'normal',
+		aside = false,
+		tall = false,
+		flush = false,
+		onclose,
+		class: extra,
+		children,
+		tools,
+		status,
+		actions
+	}: Props = $props();
+
+	const id = $props.id();
+</script>
+
+<div
+	class={[
+		'layer pointer-events-none! absolute inset-0 z-30 flex items-center justify-center p-2 sm:p-6',
+		aside && 'sm:pl-126'
+	]}
+>
+	<section
+		class={[
+			'game-frame pointer-events-auto m-0 max-h-full w-full rounded-none',
+			tall && 'h-full',
+			{ normal: 'max-w-4xl', wide: 'max-w-6xl', widest: 'max-w-7xl', full: 'max-w-[112rem]' }[size],
+			extra
+		]}
+		aria-labelledby={id}
+	>
+		<header class="game-window-head px-4 pt-4 sm:px-5">
+			<div class="min-w-0">
+				{#if kicker}
+					<p class="game-kicker">{kicker}</p>
+				{/if}
+				<h2 {id} class="game-title">{title}</h2>
+			</div>
+			{#if tools || onclose}
+				<div class="game-window-tools">
+					{@render tools?.()}
+					{#if onclose}
+						<button
+							class="game-btn-secondary game-btn-icon"
+							aria-label="Close"
+							title="Close (Esc)"
+							onclick={onclose}>✕</button
+						>
+					{/if}
+				</div>
+			{/if}
+		</header>
+		<div class="game-streak mx-4 sm:mx-5" aria-hidden="true"></div>
+		<div
+			class={[
+				'min-h-0',
+				flush
+					? 'mt-3 flex flex-1 flex-col'
+					: 'flex flex-col gap-3 overflow-y-auto px-4 py-4 sm:px-5',
+				tall && 'flex-1'
+			]}
+		>
+			{@render children()}
+		</div>
+		{#if status || actions}
+			<footer class="game-window-foot px-4 py-3 sm:px-5">
+				{#if status}
+					<div class="game-window-status" role="status">{@render status()}</div>
+				{/if}
+				{#if actions}
+					<div class="game-window-actions">{@render actions()}</div>
+				{/if}
+			</footer>
+		{/if}
+	</section>
+</div>
+
+<style>
+	.layer {
+		background: var(--game-scrim);
+	}
+</style>

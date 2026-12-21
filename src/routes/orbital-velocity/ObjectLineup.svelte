@@ -1,4 +1,6 @@
 <script lang="ts">
+	import EntryDetails from './ui/EntryDetails.svelte';
+	import ScreenHeader from './ui/ScreenHeader.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import {
@@ -13,11 +15,11 @@
 	import { graphics, isCalm } from './graphics';
 	import LookEditor from './LookEditor.svelte';
 	import { nextFrame } from './pause';
-	import PrevNext from './PrevNext.svelte';
+	import PrevNext from './ui/PrevNext.svelte';
 	import { randomProps } from './randomize';
 	import { Stage } from './stage';
 	import { SystemScene } from './systemScene';
-	import TuneSlider from './TuneSlider.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
 	import { viewScale } from './view';
 
 	/** Pixels the pointer moves before a click becomes a drag. */
@@ -404,7 +406,7 @@
 				>
 					<span
 						class={[
-							'name game-text pointer-events-none absolute left-1/2 text-base whitespace-nowrap',
+							'name pointer-events-none absolute left-1/2 text-base tracking-wider whitespace-nowrap',
 							picked !== null && 'opacity-0'
 						]}
 						style:top="calc(50% + {nameAt(entry) / view.zoom}px)"
@@ -416,42 +418,29 @@
 		</div>
 	</div>
 
-	<header
-		class="pointer-events-none absolute inset-x-0 top-0 bg-linear-to-b from-black/80 to-transparent px-5 pt-4 pb-8 sm:px-6"
+	<ScreenHeader
+		title="Space objects"
+		hint={trouble ||
+			(progress < 1
+				? `Loading… ${Math.round(progress * 100)}%`
+				: picked !== null
+					? 'Drag to turn it, scroll to zoom.'
+					: 'One of every kind of thing out there. Drag or scroll to see the rest.')}
+		alert={!!trouble}
+		{onclose}
 	>
-		<div class="w-fit">
-			<h2 class="game-title">Space objects</h2>
-			<div class="game-streak" aria-hidden="true"></div>
-			<p
-				class="m-0 mt-2 text-sm text-orb-highlight text-shadow-sm text-shadow-black"
-				role={trouble ? 'alert' : undefined}
+		{#each groups as group (group)}
+			<button class="game-btn-secondary game-btn-small" onclick={() => goTo(group)}
+				>{OBJECT_GROUPS[group]}</button
 			>
-				{trouble ||
-					(progress < 1
-						? `Loading… ${Math.round(progress * 100)}%`
-						: picked !== null
-							? 'Drag to turn it, scroll to zoom.'
-							: 'One of every kind of thing out there. Drag or scroll to see the rest.')}
-			</p>
-		</div>
-		<div
-			class="pointer-events-auto mt-3 flex w-fit flex-wrap gap-2"
-			role="group"
-			aria-label="Go to"
-		>
-			{#each groups as group (group)}
-				<button class="game-btn-secondary px-2 py-1 text-sm" onclick={() => goTo(group)}
-					>{OBJECT_GROUPS[group]}</button
-				>
-			{/each}
-		</div>
-	</header>
+		{/each}
+	</ScreenHeader>
 
 	{#if slot && picked !== null}
 		<aside
 			class={[
-				'game-frame absolute! z-10 p-5',
-				wide ? 'top-4 right-4 w-96' : 'inset-x-3 bottom-16 max-h-1/2',
+				'game-frame absolute! z-10 p-4',
+				wide ? 'top-18 right-4 w-96' : 'inset-x-3 bottom-16 max-h-1/2',
 				wide && now && 'bottom-16'
 			]}
 			aria-label="About the {slot.name}"
@@ -459,26 +448,21 @@
 		>
 			<div class="flex min-h-0 flex-col gap-3 overflow-x-hidden overflow-y-auto pr-2">
 				<PrevNext index={picked} count={slots.length} noun="object" onpick={pick} />
-				<h3 class="game-title game-title-small">{slot.name}</h3>
-				<div class="flex">
-					<span class="game-tag">{OBJECT_GROUPS[slot.group]}</span>
-				</div>
-				<p class="m-0 text-orb-highlight">{slot.description}</p>
-				<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 text-sm">
-					{#each slot.facts as [label, value] (label)}
-						<dt class="text-orb-subtle">{label}</dt>
-						<dd class="m-0 text-orb-highlight">{value}</dd>
-					{/each}
-				</dl>
+				<EntryDetails
+					name={slot.name}
+					tags={[{ label: OBJECT_GROUPS[slot.group] }]}
+					description={slot.description}
+					facts={slot.facts}
+				/>
 				{#if now && start}
-					<div class="flex flex-col gap-2 border-t border-border-faint pt-3">
+					<div class="flex flex-col gap-2 game-rule">
 						<LookEditor
 							look={now.look}
 							saved={start.look}
 							onchange={(look) => tune({ look })}
 							onrelease={refocus}
 						/>
-						<h4 class="game-heading mt-2 border-t border-border-faint pt-3">Turning</h4>
+						<h4 class="game-heading mt-2 game-rule">Turning</h4>
 						<TuneSlider
 							id="shown-spin"
 							control={SPIN_CONTROL}
@@ -499,16 +483,16 @@
 				{/if}
 			</div>
 			{#if now && start}
-				<div class="mt-3 flex shrink-0 flex-wrap gap-2 border-t border-border-faint pt-3">
-					<button class="game-btn-secondary px-2 py-1 text-sm" onclick={randomize}
+				<div class="game-window-foot -mx-4 mt-3 -mb-4 justify-end! px-4 py-3">
+					<button class="game-btn-secondary game-btn-small" onclick={randomize}
 						>Randomize all</button
 					>
 					<button
-						class="game-btn-secondary px-2 py-1 text-sm"
+						class="game-btn-secondary game-btn-small"
 						onclick={() => tune({ look: randomColors(now.look) })}>Randomize colors</button
 					>
 					<button
-						class="game-btn-secondary px-2 py-1 text-sm"
+						class="game-btn-secondary game-btn-small"
 						disabled={!changed}
 						onclick={() => tune(start)}>Reset</button
 					>
@@ -525,7 +509,6 @@
 				onclick={close}>All objects</button
 			>
 		{/if}
-		<button class="game-btn-secondary" onclick={onclose}>Close</button>
 	</div>
 </section>
 

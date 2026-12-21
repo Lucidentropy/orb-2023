@@ -89,39 +89,39 @@
 		Adds an object where your ship is and saves it to this system's file. Its look, orbit and the
 		rest can be changed in Objects afterwards.
 	</p>
-	<label class="flex flex-col gap-1 text-orb-muted">
+	<label class="game-labelled">
 		Kind
-		<select class="game-field px-2 py-1" bind:value={kind} onchange={onrelease}>
+		<select class="game-field" bind:value={kind} onchange={onrelease}>
 			<option value="planet">Planet or star</option>
 			<option value="station">Station</option>
 			<option value="phenomenon">Phenomenon</option>
 		</select>
 	</label>
-	<label class="flex flex-col gap-1 text-orb-muted">
+	<label class="game-labelled">
 		Style
 		{#if kind === 'planet'}
-			<select class="game-field px-2 py-1" bind:value={style} onchange={onrelease}>
+			<select class="game-field" bind:value={style} onchange={onrelease}>
 				{#each Object.entries(PLANET_STYLES) as [id, styleName] (id)}
 					<option value={id}>{styleName}</option>
 				{/each}
 			</select>
 		{:else if kind === 'station'}
-			<select class="game-field px-2 py-1" bind:value={stationClass} onchange={onrelease}>
+			<select class="game-field" bind:value={stationClass} onchange={onrelease}>
 				{#each Object.keys(STATIONS) as id (id)}
 					<option value={id}>{label(id)}</option>
 				{/each}
 			</select>
 		{:else}
-			<select class="game-field px-2 py-1" bind:value={phenomenon} onchange={onrelease}>
+			<select class="game-field" bind:value={phenomenon} onchange={onrelease}>
 				{#each Object.entries(PHENOMENA) as [id, { name: kindName }] (id)}
 					<option value={id}>{kindName}</option>
 				{/each}
 			</select>
 		{/if}
 	</label>
-	<label class="flex flex-col gap-1 text-orb-muted">
+	<label class="game-labelled">
 		Name
-		<input type="text" class="game-field px-2 py-1" maxlength="60" bind:value={name} />
+		<input type="text" class="game-field" maxlength="60" bind:value={name} />
 	</label>
 	<p class="m-0 text-orb-subtle">At {Math.round(here.x)}, {Math.round(here.y)}</p>
 	<div class="flex items-center gap-2">

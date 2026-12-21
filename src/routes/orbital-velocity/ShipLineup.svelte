@@ -1,4 +1,7 @@
 <script lang="ts">
+	import EntryDetails from './ui/EntryDetails.svelte';
+	import Segmented from './ui/Segmented.svelte';
+	import ScreenHeader from './ui/ScreenHeader.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { codexSections } from '$lib/data/orbitalVelocity/codex';
@@ -10,10 +13,10 @@
 	import type { ShipClassId, ShipState } from '$lib/types/orbitalVelocity';
 	import { isCalm } from './graphics';
 	import { nextFrame } from './pause';
-	import PrevNext from './PrevNext.svelte';
+	import PrevNext from './ui/PrevNext.svelte';
 	import { ShipRenderer } from './shipRenderer';
 	import { Stage } from './stage';
-	import StatBars from './StatBars.svelte';
+	import StatBars from './ui/StatBars.svelte';
 	import { VIEW_TILT } from './view';
 
 	/** Width of the sheet the ships are laid out on, and the space around it and between ships. */
@@ -738,7 +741,7 @@
 					>
 						<h3
 							class={[
-								'group-name game-text m-0 w-fit text-xl whitespace-nowrap text-white',
+								'group-name m-0 w-fit text-xl tracking-widest whitespace-nowrap text-white uppercase',
 								beside && 'beside',
 								tiny && !beside && 'opacity-0'
 							]}
@@ -801,68 +804,53 @@
 		></canvas>
 	</div>
 
-	<header
-		class="pointer-events-none absolute inset-x-0 top-0 bg-linear-to-b from-black/95 via-black/80 to-transparent px-5 pt-4 pb-10 sm:px-6"
-	>
-		<div class="w-fit">
-			<h2 class="game-title">Ships</h2>
-			<div class="game-streak" aria-hidden="true"></div>
-			<p
-				class="m-0 mt-2 text-sm text-orb-highlight text-shadow-sm text-shadow-black"
-				role={trouble ? 'alert' : undefined}
-			>
-				{trouble ||
-					(!sheet
-						? 'Loading…'
-						: picked !== null
-							? 'Drag to turn the ship, scroll to zoom.'
-							: `Every ship at the same scale. Each square is ${SQUARE} across. Drag to move, scroll to zoom.`)}
-			</p>
-		</div>
-	</header>
+	<ScreenHeader
+		title="Ships"
+		hint={trouble ||
+			(!sheet
+				? 'Loading…'
+				: picked !== null
+					? 'Drag to turn the ship, scroll to zoom.'
+					: `Every ship at the same scale. Each square is ${SQUARE} across. Drag to move, scroll to zoom.`)}
+		alert={!!trouble}
+		{onclose}
+	/>
 
 	{#if slot && picked !== null}
 		<aside
 			class={[
-				'game-frame absolute! z-10 p-5',
-				wide ? 'top-4 right-4 bottom-16 w-96' : 'inset-x-3 bottom-16 max-h-1/2'
+				'game-frame absolute! z-10 p-4',
+				wide ? 'top-18 right-4 bottom-16 w-96' : 'inset-x-3 bottom-16 max-h-1/2'
 			]}
 			aria-label="About the {slot.entry.name}"
 			transition:fly={{ x: wide ? 40 : 0, y: wide ? 0 : 40, duration: isCalm() ? 0 : 200 }}
 		>
 			<div class="flex min-h-0 flex-col gap-3 overflow-x-hidden overflow-y-auto pr-2">
 				<PrevNext index={picked} count={slots.length} noun="ship" onpick={pick} />
-				<h3 class="game-title game-title-small">{slot.entry.name}</h3>
-				<div class="flex gap-2">
-					<span class="game-tag">{sizeClassOf(slot.ship).name}</span>
-					{#if slot.ship.hidden}<span class="game-tag game-tag-warning">Hidden</span>{/if}
-				</div>
-				<p class="m-0 text-orb-highlight">{slot.entry.description}</p>
-				<p class="m-0 text-orb-muted">
-					Built by {SHIP_MAKERS[slot.ship.maker].name}. {SHIP_MAKERS[slot.ship.maker].description}
-				</p>
-				<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 text-sm">
-					{#each facts as [label, value] (label)}
-						<dt class="text-orb-subtle">{label}</dt>
-						<dd class="m-0 text-orb-highlight">{value}</dd>
-					{/each}
-				</dl>
+				<EntryDetails
+					name={slot.entry.name}
+					tags={[
+						{ label: sizeClassOf(slot.ship).name },
+						...(slot.ship.hidden ? [{ label: 'Hidden', warning: true }] : [])
+					]}
+					description={slot.entry.description}
+					note="Built by {SHIP_MAKERS[slot.ship.maker].name}. {SHIP_MAKERS[slot.ship.maker]
+						.description}"
+					{facts}
+				/>
 				<StatBars stats={shipBars(slot.ship)} />
 			</div>
 		</aside>
 	{/if}
 
 	{#if sheet && picked === null}
-		<div
-			class="absolute bottom-4 left-4 z-10 flex border border-border-faint bg-black/85"
-			role="group"
-			aria-label="Angle"
-		>
-			{#each ANGLES as option (option.id)}
-				<button class="game-btn-filter" aria-pressed={angle === option} onclick={() => look(option)}
-					>{option.name}</button
-				>
-			{/each}
+		<div class="absolute bottom-4 left-4 z-10">
+			<Segmented
+				label="Angle"
+				options={ANGLES.map(({ id, name }) => ({ id, label: name }))}
+				value={angle.id}
+				onpick={(id) => look(ANGLES.find((option) => option.id === id)!)}
+			/>
 		</div>
 	{/if}
 
@@ -874,7 +862,6 @@
 				onclick={close}>All ships</button
 			>
 		{/if}
-		<button class="game-btn-secondary" onclick={onclose}>Close</button>
 	</div>
 </section>
 

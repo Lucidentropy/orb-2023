@@ -21,8 +21,8 @@
 		type SurfaceType
 	} from '$lib/data/orbitalVelocity/lookTuning';
 	import type { LinearColor, PlanetLook } from '$lib/types/orbitalVelocity';
-	import TuneColor from './TuneColor.svelte';
-	import TuneSlider from './TuneSlider.svelte';
+	import TuneColor from './ui/TuneColor.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
 
 	interface Props {
 		look: PlanetLook;
@@ -130,7 +130,7 @@
 {/snippet}
 
 {#snippet toggle(label: string, checked: boolean, set: (on: boolean) => void)}
-	<label class="game-check mt-2 border-t border-border-faint pt-3 text-white">
+	<label class="game-check mt-2 game-rule text-white">
 		<input
 			type="checkbox"
 			class="game-check-box"
@@ -141,10 +141,10 @@
 	</label>
 {/snippet}
 
-<label class="flex flex-col gap-1 text-orb-muted">
+<label class="game-labelled">
 	Type
 	<select
-		class="game-field px-2 py-1"
+		class="game-field"
 		value={surface.type}
 		onchange={(e) => {
 			onchange(startingLook(e.currentTarget.value as SurfaceType));
@@ -194,10 +194,10 @@
 	{#if rings}
 		{@const ringColors = rings.colors}
 		{@const ringStyle = ringStyleOf(rings)}
-		<label class="tune-row">
+		<label class="game-row">
 			<span class="text-orb-muted">Style</span>
 			<select
-				class="game-field w-40 px-2 py-1"
+				class="game-field w-40"
 				value={ringStyle ?? ''}
 				onchange={(e) => {
 					onchange({ ...look, rings: restyleRings(rings, e.currentTarget.value as RingStyleId) });

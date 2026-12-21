@@ -17,7 +17,7 @@ export const add = (a: Point, b: Point, share = 1): Point => [
 export const minus = (a: Point, b: Point) => add(a, b, -1);
 export const between = (a: Point, b: Point, share: number) => add(a, minus(b, a), share);
 export const blend = (a: number, b: number, share: number) => a + (b - a) * share;
-const cross = (a: Point, b: Point): Point => [
+export const cross = (a: Point, b: Point): Point => [
 	a[1] * b[2] - a[2] * b[1],
 	a[2] * b[0] - a[0] * b[2],
 	a[0] * b[1] - a[1] * b[0]

@@ -22,10 +22,10 @@
 </script>
 
 {#if control.names}
-	<label class="tune-row">
+	<label class="game-row">
 		<span class="text-orb-muted">{control.label}</span>
 		<select
-			class="game-field w-40 px-2 py-1"
+			class="game-field w-40"
 			{value}
 			onchange={(e) => {
 				onchange(Number(e.currentTarget.value));
@@ -100,7 +100,7 @@
 	.note {
 		display: block;
 		color: var(--orb-subtle);
-		font-size: 0.75rem;
+		font-size: 0.8125rem;
 	}
 
 	.amount {
@@ -112,7 +112,7 @@
 	.unit {
 		width: 2.25rem;
 		color: var(--orb-subtle);
-		font-size: 0.75rem;
+		font-size: 0.8125rem;
 	}
 
 	input[type='number'] {
@@ -124,7 +124,7 @@
 		border-radius: 0;
 		background: none;
 		color: white;
-		font-size: 0.875rem;
+		font-size: 1rem;
 		font-variant-numeric: tabular-nums;
 		text-align: right;
 		appearance: textfield;

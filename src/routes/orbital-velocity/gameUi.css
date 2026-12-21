@@ -2,6 +2,7 @@
  * The game's own look, for everything inside .game-ui. The site's stylesheet still loads around it, but
  * nothing in here depends on it: the palette is set again, so the site's themes stop at the game's edge,
  * bare elements are reset, and controls have game-* classes instead of the site's.
+ * docs/orbital-velocity-interface.md says what each token and class is for.
  */
 
 .game-ui {
@@ -24,14 +25,40 @@
 	--orb-subtle: color-mix(in srgb, var(--orb-highlight) 50%, #6b7686);
 	--font-sans: 'Noto Sans', Arial, sans-serif;
 	--font-display: 'Ropa Sans', sans-serif;
-	--game-panel: rgb(2 7 14 / 0.88);
+
+	/* Surfaces, from the window itself down to what sits in it. */
+	--game-panel: rgb(2 8 15 / 0.95);
+	--game-bar: rgb(102 204 255 / 0.05);
+	--game-well: rgb(0 0 0 / 0.55);
+	--game-scrim: rgb(0 0 0 / 0.4);
 	--game-lit: color-mix(in srgb, var(--orb-highlight) 14%, transparent);
 	--game-lit-strong: color-mix(in srgb, var(--orb-highlight) 24%, transparent);
+	--game-glow: 0 0 0.75rem var(--orb-highlight);
+	/* A plotted course, on the map and anywhere else it shows. */
+	--game-course: #34d399;
+
+	/* Spacing: 4px steps. */
+	--game-gap-xs: 0.25rem;
+	--game-gap-sm: 0.5rem;
+	--game-gap: 0.75rem;
+	--game-gap-lg: 1rem;
+	--game-gap-xl: 1.5rem;
+	--game-pad: 1.25rem;
+
+	/* Every control is one of two heights. */
+	--game-control: 2.25rem;
+	--game-control-small: 1.75rem;
+
+	--game-quick: 0.15s ease;
+
 	color: var(--orb-highlight);
 	color-scheme: dark;
-	font-family: var(--font-sans);
-	font-size: 0.875rem;
-	line-height: 1.5;
+	font-family: var(--font-display);
+	font-size: 1rem;
+	line-height: 1.4;
+	letter-spacing: 0.01em;
+	scrollbar-color: var(--orb-border) transparent;
+	scrollbar-width: thin;
 }
 
 @layer base {
@@ -61,7 +88,7 @@
 	}
 
 	.game-ui p {
-		line-height: 1.5;
+		line-height: 1.4;
 	}
 
 	.game-ui a {
@@ -92,12 +119,13 @@
 		background-color: rgb(0 0 0 / 0.5);
 		color: var(--orb-highlight);
 		cursor: pointer;
-		font-size: 0.75rem;
+		font-family: inherit;
+		font-size: 0.875rem;
 		text-shadow: none;
 		transition:
-			color 0.15s ease,
-			border-color 0.15s ease,
-			background-color 0.15s ease;
+			color var(--game-quick),
+			border-color var(--game-quick),
+			background-color var(--game-quick);
 	}
 
 	.game-ui button:hover {
@@ -122,21 +150,122 @@
 }
 
 @layer components {
+	/* Buttons: one height, the display font, and a bar down the left that lights up. */
+	.game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-danger) {
+		min-height: var(--game-control);
+		align-items: center;
+		justify-content: center;
+		gap: var(--game-gap-sm);
+		padding: 0 0.875rem;
+		border-color: var(--orb-border-faint);
+		border-left: 2px solid var(--orb-border);
+		background-color: rgb(0 0 0 / 0.5);
+		color: var(--orb-highlight);
+		font-size: 1rem;
+		line-height: 1.25rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+
+	.game-ui .game-btn-primary {
+		border-left-color: var(--orb-highlight);
+		background-color: var(--game-lit);
+		color: white;
+	}
+
+	.game-ui .game-btn-danger {
+		border-left-color: var(--orb-danger);
+		color: var(--orb-danger-muted);
+	}
+
+	.game-ui
+		:is(.game-btn-primary, .game-btn-secondary, .game-btn-danger):is(:hover, :focus-visible):not(
+			:disabled
+		) {
+		border-color: var(--orb-border-strong);
+		border-left-color: white;
+		outline: none;
+		background-color: var(--game-lit-strong);
+		color: white;
+		text-shadow: var(--game-glow);
+	}
+
+	.game-ui .game-btn-danger:is(:hover, :focus-visible):not(:disabled) {
+		border-color: var(--orb-danger);
+		background-color: color-mix(in srgb, var(--orb-danger) 22%, transparent);
+		text-shadow: none;
+	}
+
+	/* A button that stays on, such as a tool that's open. */
+	.game-ui .game-btn-secondary[aria-pressed='true'] {
+		border-left-color: var(--orb-highlight);
+		background-color: var(--game-lit);
+		color: white;
+	}
+
+	.game-ui .game-btn-small {
+		min-height: var(--game-control-small);
+		padding: 0 0.625rem;
+		font-size: 0.875rem;
+		letter-spacing: 0.06em;
+	}
+
+	/* Just a symbol: arrows, a cross. */
+	.game-ui .game-btn-icon {
+		width: var(--game-control);
+		flex-shrink: 0;
+		padding: 0;
+		letter-spacing: 0;
+	}
+
+	.game-ui .game-btn-icon.game-btn-small {
+		width: var(--game-control-small);
+	}
+
+	/* A key that does the same as the button or line it's on. */
+	.game-key {
+		display: inline-flex;
+		min-width: 1.375rem;
+		height: 1.375rem;
+		align-items: center;
+		justify-content: center;
+		padding: 0 0.3125rem;
+		border: 1px solid var(--orb-border);
+		background: rgb(0 0 0 / 0.5);
+		color: var(--orb-link);
+		font-family: var(--font-display);
+		font-size: 0.8125rem;
+		letter-spacing: 0.04em;
+		line-height: 1;
+		text-shadow: none;
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+
+	/* Tabs switch what a window shows. */
 	.game-tabs {
 		display: flex;
-		gap: 0.25rem;
+		gap: var(--game-gap-xs);
 		overflow-x: auto;
 		border-bottom: 1px solid var(--orb-border-faint);
 		scrollbar-width: none;
 	}
 
 	.game-ui .game-tab {
+		min-height: var(--game-control);
 		flex-shrink: 0;
+		align-items: center;
+		gap: var(--game-gap-sm);
 		margin-bottom: -1px;
+		padding: 0 0.75rem;
 		border: 0;
 		border-bottom: 2px solid transparent;
 		background: none;
 		color: var(--orb-muted);
+		font-size: 1rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 		white-space: nowrap;
 	}
 
@@ -147,37 +276,83 @@
 
 	.game-ui .game-tab[aria-selected='true'] {
 		border-bottom-color: var(--orb-highlight);
-		background: var(--game-lit);
+		background: linear-gradient(transparent, var(--game-lit));
 		color: white;
+	}
+
+	.game-tab-count {
+		color: var(--orb-subtle);
+		font-size: 0.875rem;
+		letter-spacing: 0;
+	}
+
+	/* A few choices where one is always on: a row of segments in one box. */
+	.game-segmented {
+		display: inline-flex;
+		width: fit-content;
+		max-width: 100%;
+		flex-wrap: wrap;
+		border: 1px solid var(--orb-border-faint);
+		background: rgb(0 0 0 / 0.5);
 	}
 
 	.game-ui .game-btn-filter {
-		padding: 0.375rem 0.625rem;
-		border-color: transparent;
+		min-height: calc(var(--game-control-small) + 0.125rem);
+		align-items: center;
+		gap: var(--game-gap-sm);
+		padding: 0 0.75rem;
+		border: 0;
 		background: none;
 		color: var(--orb-muted);
+		font-size: 0.9375rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		white-space: nowrap;
 	}
 
 	.game-ui .game-btn-filter:hover {
-		border-color: var(--orb-border-faint);
-		color: white;
-	}
-
-	.game-ui .game-btn-filter[aria-pressed='true'] {
-		border-color: var(--orb-border-strong);
 		background: var(--game-lit);
 		color: white;
 	}
 
+	.game-ui .game-btn-filter[aria-pressed='true'],
+	.game-ui .game-btn-filter[aria-checked='true'] {
+		background: var(--game-lit-strong);
+		box-shadow: inset 0 -2px var(--orb-highlight);
+		color: white;
+	}
+
+	/* Text fields and lists. */
 	.game-field {
 		width: 100%;
-		padding: 0.5rem 0.75rem;
+		min-height: var(--game-control-small);
+		padding: 0.1875rem 0.5rem;
 		border: 1px solid var(--orb-border-faint);
 		border-radius: 0;
 		background-color: rgb(0 0 0 / 0.5);
-		color: var(--orb-highlight);
-		font-size: 0.875rem;
-		transition: border-color 0.15s ease;
+		color: var(--orb-link);
+		font-size: 1rem;
+		line-height: 1.25rem;
+		transition: border-color var(--game-quick);
+	}
+
+	select.game-field {
+		padding-right: 1.75rem;
+		appearance: none;
+		background-image:
+			linear-gradient(45deg, transparent 50%, var(--orb-highlight) 50%),
+			linear-gradient(135deg, var(--orb-highlight) 50%, transparent 50%);
+		background-position:
+			right 0.8125rem center,
+			right 0.5rem center;
+		background-repeat: no-repeat;
+		background-size: 0.3125rem 0.3125rem;
+		cursor: pointer;
+	}
+
+	select.game-field option {
+		background: var(--orb-bg-deep);
+		color: var(--orb-link);
 	}
 
 	.game-field::placeholder {
@@ -195,18 +370,46 @@
 		outline: none;
 	}
 
+	/* The small capitals over a field, a column or a number. */
+	.game-label {
+		color: var(--orb-subtle);
+		font-size: 0.8125rem;
+		letter-spacing: 0.12em;
+		line-height: 1.25;
+		text-transform: uppercase;
+	}
+
+	/* A field with its label on top. */
+	.game-labelled {
+		display: flex;
+		flex-direction: column;
+		gap: var(--game-gap-xs);
+		color: var(--orb-muted);
+	}
+
+	/* A setting: what it is on the left, and its control on the right. */
+	.game-row {
+		display: flex;
+		min-height: var(--game-control-small);
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--game-gap);
+		color: var(--orb-muted);
+	}
+
 	.game-check {
 		display: inline-flex;
 		width: fit-content;
+		min-height: var(--game-control-small);
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--game-gap-sm);
 		color: var(--orb-muted);
 		cursor: pointer;
-		font-size: 0.875rem;
 		user-select: none;
 	}
 
-	.game-check:hover {
+	.game-check:hover,
+	.game-check:has(:checked) {
 		color: white;
 	}
 
@@ -260,7 +463,7 @@
 		width: 0.625rem;
 		height: 0.625rem;
 		background: var(--orb-subtle);
-		transition: transform 0.15s ease;
+		transition: transform var(--game-quick);
 	}
 
 	.game-check-box:checked::before {
@@ -284,10 +487,11 @@
 		outline-offset: 2px;
 	}
 
+	/* A bar that fills: loading, a stat, space used. */
 	.game-progress {
+		position: relative;
 		width: 100%;
 		height: 0.375rem;
-		overflow: hidden;
 		background: var(--orb-border-faint);
 	}
 
@@ -297,12 +501,19 @@
 		transition: width 0.3s;
 	}
 
+	.game-progress-mark {
+		position: absolute;
+		top: -0.1875rem;
+		bottom: -0.1875rem;
+		width: 2px;
+		background: white;
+	}
+
 	.game-ui .game-heading {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
+		gap: var(--game-gap);
 		color: white;
-		font-family: var(--font-display);
 		font-size: 1rem;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
@@ -315,6 +526,12 @@
 		background: linear-gradient(90deg, var(--orb-border), transparent);
 	}
 
+	/* A line between two parts of the same panel. */
+	.game-rule {
+		border-top: 1px solid var(--orb-border-faint);
+		padding-top: var(--game-gap);
+	}
+
 	.game-tag {
 		display: inline-flex;
 		align-items: center;
@@ -322,11 +539,11 @@
 		border: 1px solid var(--orb-border);
 		background: rgb(0 0 0 / 0.5);
 		color: var(--orb-highlight);
-		font-family: var(--font-display);
 		font-size: 0.875rem;
 		letter-spacing: 0.06em;
 		line-height: 1.25;
 		text-transform: uppercase;
+		white-space: nowrap;
 	}
 
 	.game-tag-warning {
@@ -341,13 +558,98 @@
 		color: var(--orb-danger-muted);
 	}
 
-	/* A setting in a tuning panel: what it is on the left, and its control on the right. */
-	.tune-row {
+	/* Where a picture goes: a ship, a port, a map. */
+	.game-well {
+		border: 1px solid var(--orb-border-faint);
+		background: var(--game-well);
+	}
+
+	/* Names and their values, in two columns. */
+	.game-facts {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 0.125rem var(--game-gap-lg);
+		margin: 0;
+	}
+
+	.game-facts dt {
+		color: var(--orb-subtle);
+	}
+
+	.game-facts dd {
+		margin: 0;
+		color: var(--orb-highlight);
+	}
+
+	/* A list of things to do, opened on what was clicked. */
+	.game-menu {
+		min-width: 12rem;
+		padding: var(--game-gap-xs);
+	}
+
+	.game-ui .game-menu-item {
+		width: 100%;
+		min-height: var(--game-control-small);
+		align-items: center;
+		justify-content: flex-start;
+		padding: 0.25rem 0.75rem;
+		border: 0;
+		border-left: 2px solid transparent;
+		outline: none;
+		background: none;
+		color: var(--orb-highlight);
+		font-size: 1.0625rem;
+		letter-spacing: 0.04em;
+		text-align: left;
+	}
+
+	.game-ui .game-menu-item:is(:focus, :hover) {
+		border-left-color: white;
+		background: var(--game-lit-strong);
+		color: white;
+	}
+
+	/* The top and bottom of a window. */
+	.game-window-head {
 		display: flex;
-		min-height: 1.75rem;
+		flex-shrink: 0;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--game-gap-lg);
+	}
+
+	.game-window-tools {
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: var(--game-gap-sm);
+		align-self: flex-start;
+	}
+
+	.game-window-foot {
+		display: flex;
+		flex-shrink: 0;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.75rem;
+		gap: var(--game-gap-sm) var(--game-gap-lg);
+		border-top: 1px solid var(--orb-border-faint);
+		background: var(--game-bar);
+	}
+
+	.game-window-status {
+		min-width: 0;
+		flex: 1 1 12rem;
+		color: var(--orb-muted);
+	}
+
+	.game-window-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--game-gap-sm);
+		margin-left: auto;
 	}
 }
 
@@ -358,7 +660,7 @@
 	flex-direction: column;
 	border: 1px solid var(--orb-border-faint);
 	background: var(--game-panel);
-	scrollbar-color: var(--orb-border) transparent;
+	box-shadow: 0 0 2.5rem rgb(0 0 0 / 0.6);
 }
 
 .game-frame::before,
@@ -411,6 +713,7 @@
 	font-family: var(--font-display);
 	font-size: 0.875rem;
 	letter-spacing: 0.3em;
+	line-height: 1.25;
 	text-transform: uppercase;
 	color: var(--orb-highlight);
 }
@@ -422,56 +725,27 @@
 	background: linear-gradient(90deg, var(--orb-highlight), transparent);
 }
 
+/* The name of something in a list or on a card. */
 .game-text {
 	font-family: var(--font-display);
 	letter-spacing: 0.04em;
-}
-
-.game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-filter, .game-tab) {
-	font-family: var(--font-display);
-	font-size: 1rem;
-	line-height: 1.25rem;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-}
-
-.game-ui :is(.game-btn-primary, .game-btn-secondary) {
-	align-items: center;
-	border-color: var(--orb-border-faint);
-	border-left: 2px solid var(--orb-border);
-	background-color: rgb(0 0 0 / 0.5);
-	color: var(--orb-highlight);
-}
-
-.game-ui .game-btn-primary {
-	border-left-color: var(--orb-highlight);
-	background-color: var(--game-lit);
-	color: white;
-}
-
-.game-ui :is(.game-btn-primary, .game-btn-secondary):is(:hover, :focus-visible):not(:disabled) {
-	border-color: var(--orb-border-strong);
-	border-left-color: white;
-	outline: none;
-	background-color: var(--game-lit-strong);
-	color: white;
-	text-shadow: 0 0 0.75rem var(--orb-highlight);
 }
 
 /* A choice in a list: a ship, an outfit, or something to do in port. */
 .game-ui .game-tile {
 	display: flex;
 	width: 100%;
+	min-height: var(--game-control);
 	align-items: center;
 	gap: 0.75rem;
 	border: 1px solid var(--orb-border-faint);
 	border-left: 2px solid var(--orb-border);
 	border-radius: 0;
 	background: rgb(0 0 0 / 0.4);
-	padding: 0.5rem 0.75rem;
+	padding: 0.375rem 0.75rem;
 	color: var(--orb-highlight);
 	font-family: inherit;
-	font-size: 0.875rem;
+	font-size: 1rem;
 	text-align: left;
 	text-shadow: none;
 }
@@ -480,12 +754,12 @@
 	border-color: var(--orb-border-strong);
 	border-left-color: white;
 	outline: none;
-	background: color-mix(in srgb, var(--orb-highlight) 14%, transparent);
+	background: var(--game-lit);
 }
 
 .game-ui .game-tile:is([aria-pressed='true'], [aria-current='true']) {
 	border-left-color: var(--orb-highlight);
-	background: color-mix(in srgb, var(--orb-highlight) 18%, transparent);
+	background: var(--game-lit-strong);
 	color: white;
 }
 
@@ -508,4 +782,25 @@
 .game-ui .game-tile:disabled {
 	cursor: default;
 	opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.game-ui button,
+	.game-field,
+	.game-check-box::before,
+	.game-switch::before,
+	.game-progress-bar {
+		transition: none;
+	}
+}
+
+/* A tool that tunes the game sits down the left side, so the view stays visible. */
+.game-sidebar {
+	position: absolute;
+	inset-block: 0;
+	left: 0;
+	z-index: 10;
+	width: 30rem;
+	max-width: 85%;
+	padding: 1rem;
 }

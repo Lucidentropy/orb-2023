@@ -66,9 +66,9 @@
 	import { setRemoved } from './removeObject';
 	import { saveTuning } from './saveTuning';
 	import StationLookEditor from './StationLookEditor.svelte';
-	import TunePanel from './TunePanel.svelte';
-	import TuneSlider from './TuneSlider.svelte';
-	import TuneTabs from './TuneTabs.svelte';
+	import TunePanel from './ui/TunePanel.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
+	import TuneTabs from './ui/TuneTabs.svelte';
 	import { DEFENSE_NUMBERS, newTurret } from '$lib/data/orbitalVelocity/defenses';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
@@ -256,10 +256,10 @@
 					<legend class="game-heading">Turret {i + 1}</legend>
 					<button class="game-btn-secondary" onclick={() => changeTurret(i, null)}>Remove</button>
 				</div>
-				<label class="flex flex-col gap-1 text-orb-muted">
+				<label class="game-labelled">
 					Weapon
 					<select
-						class="game-field px-2 py-1"
+						class="game-field"
 						value={turret.weapon}
 						onchange={(e) =>
 							changeTurret(i, { weapon: e.currentTarget.value as DefenseTurret['weapon'] })}
@@ -271,10 +271,10 @@
 						{/each}
 					</select>
 				</label>
-				<label class="flex flex-col gap-1 text-orb-muted">
+				<label class="game-labelled">
 					Faction
 					<select
-						class="game-field px-2 py-1"
+						class="game-field"
 						value={turret.faction}
 						onchange={(e) =>
 							changeTurret(i, { faction: e.currentTarget.value as DefenseTurret['faction'] })}
@@ -320,11 +320,11 @@
 	{:else}
 		{#each fields as [key, field] (key)}
 			{#if field.kind === 'text'}
-				<label class="flex flex-col gap-1 text-orb-muted">
+				<label class="game-labelled">
 					{field.label}
 					{#if field.long}
 						<textarea
-							class="game-field px-2 py-1"
+							class="game-field"
 							rows="3"
 							maxlength={field.maxLength}
 							value={String(values[key])}
@@ -333,7 +333,7 @@
 					{:else}
 						<input
 							type="text"
-							class="game-field px-2 py-1"
+							class="game-field"
 							maxlength={field.maxLength}
 							value={values[key]}
 							oninput={(e) => apply({ [key]: e.currentTarget.value })}
@@ -370,7 +370,7 @@
 				{/each}
 			{/if}
 		{/each}
-		<div class="mt-2 flex flex-wrap items-center gap-2 border-t border-border-faint pt-3">
+		<div class="mt-2 flex flex-wrap items-center gap-2 game-rule">
 			{#if removing === object}
 				<span class="text-white">Remove {values.name}?</span>
 				<button class="game-btn-secondary" onclick={remove}>Yes</button>

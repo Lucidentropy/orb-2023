@@ -41,6 +41,16 @@
 		"texture": 0,
 		"panelLines": 0
 	},
+	"kingfisher": {
+		"finish": 2,
+		"texture": 0.4,
+		"panelLines": 0.2
+	},
+	"pigeon": {
+		"texture": 0.4,
+		"panelLines": 0,
+		"wear": 0.32
+	},
 	"bulwark": {
 		"wear": 0.12,
 		"panelLines": 0.65

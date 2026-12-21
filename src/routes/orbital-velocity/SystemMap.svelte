@@ -1,4 +1,5 @@
 <script lang="ts">
+	import GameWindow from './ui/GameWindow.svelte';
 	import { untrack } from 'svelte';
 	import { pathBetween, SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 	import type { StarSystem } from '$lib/types/orbitalVelocity';
@@ -95,23 +96,13 @@
 	}
 </script>
 
-<div
-	class="game-frame absolute! inset-2 z-20 m-auto max-h-176 max-w-5xl outline-none sm:inset-6"
-	role="dialog"
-	aria-label="Map"
-	tabindex="-1"
-	{@attach (node) => node.focus({ preventScroll: true })}
->
-	<div class="px-5 pt-5">
-		<div class="flex items-center justify-between">
-			<h2 class="game-title">Map</h2>
-			<button class="game-btn-secondary" onclick={onclose}>Close</button>
-		</div>
-		<div class="game-streak" aria-hidden="true"></div>
-	</div>
-
+<GameWindow title="Map" size="wide" tall flush class="max-h-176" {onclose}>
 	<div
-		class="relative min-h-0 flex-1 overflow-auto"
+		class="game-well relative min-h-0 flex-1 overflow-auto border-x-0 outline-none"
+		role="group"
+		aria-label="Systems"
+		tabindex="-1"
+		{@attach (node) => node.focus({ preventScroll: true })}
 		bind:clientWidth={width}
 		bind:clientHeight={height}
 		{@attach showCurrent}
@@ -148,7 +139,7 @@
 					y1={a.y}
 					x2={b.x}
 					y2={b.y}
-					class={isRoute(from, to) ? 'stroke-emerald-400' : 'stroke-border-strong'}
+					class={isRoute(from, to) ? 'stroke-(--game-course)' : 'stroke-border-strong'}
 					stroke-width={isRoute(from, to) ? 2.5 : 1.5}
 				/>
 			{/each}
@@ -168,12 +159,12 @@
 				<span
 					class={[
 						'block h-3.5 w-3.5 rounded-full border-2',
-						route.includes(system) ? 'border-emerald-400' : 'border-orb-highlight',
-						known && (route.includes(system) ? 'bg-emerald-400' : 'bg-orb-highlight')
+						route.includes(system) ? 'border-(--game-course)' : 'border-orb-highlight',
+						known && (route.includes(system) ? 'bg-(--game-course)' : 'bg-orb-highlight')
 					]}
 				></span>
 				{#if route.length > 1 && route.includes(system)}
-					<span class="absolute -top-1 -right-0.5 text-sm text-emerald-400" aria-hidden="true">
+					<span class="absolute -top-1 -right-0.5 text-sm text-(--game-course)" aria-hidden="true">
 						{route.indexOf(system) + 1}
 					</span>
 				{/if}
@@ -182,7 +173,7 @@
 				{/if}
 				<span
 					class={[
-						'game-text absolute top-full left-1/2 -translate-x-1/2 text-base whitespace-nowrap uppercase',
+						'absolute top-full left-1/2 -translate-x-1/2 text-base tracking-wider whitespace-nowrap uppercase',
 						system === picked ? 'text-white' : 'text-orb-highlight'
 					]}
 				>
@@ -192,37 +183,34 @@
 		{/each}
 	</div>
 
-	<div
-		class="flex flex-wrap items-end justify-between gap-3 border-t border-border-faint px-5 py-3"
-		aria-live="polite"
-	>
-		<div>
-			<p class="game-text m-0 text-lg text-white">
-				{picked.name}
-				<span class="text-orb-subtle">
-					· {note(picked)}
-				</span>
-			</p>
-			<p class="m-0 text-orb-muted">
-				{explored.includes(picked.id)
-					? picked.objects.map(({ name }) => name).join(', ') || 'Empty space'
-					: 'Not explored yet'}
-			</p>
-			<p class="m-0 text-orb-subtle">
-				Pick more systems to add jumps, or the last one again to take it off. Dotted lines are
-				gateways, which you fly into instead.
-			</p>
-		</div>
-		<div class="flex gap-2">
-			{#if route.length}
-				<button class="game-btn-secondary" onclick={() => onroute([])}>Clear course</button>
-			{/if}
-			<button class="game-btn-primary" disabled={!route.length} onclick={onjump}>Jump (J)</button>
-			{#if onskip}
-				<button class="game-btn-secondary" disabled={!route.length} onclick={onskip}
-					>Jump to the end</button
-				>
-			{/if}
-		</div>
-	</div>
-</div>
+	{#snippet status()}
+		<p class="m-0 text-lg text-white">
+			{picked.name}
+			<span class="text-orb-subtle">
+				· {note(picked)}
+			</span>
+		</p>
+		<p class="m-0 text-orb-muted">
+			{explored.includes(picked.id)
+				? picked.objects.map(({ name }) => name).join(', ') || 'Empty space'
+				: 'Not explored yet'}
+		</p>
+		<p class="m-0 text-orb-subtle">
+			Pick more systems to add jumps, or the last one again to take it off. Dotted lines are
+			gateways, which you fly into instead.
+		</p>
+	{/snippet}
+	{#snippet actions()}
+		{#if route.length}
+			<button class="game-btn-secondary" onclick={() => onroute([])}>Clear course</button>
+		{/if}
+		{#if onskip}
+			<button class="game-btn-secondary" disabled={!route.length} onclick={onskip}
+				>Jump to the end</button
+			>
+		{/if}
+		<button class="game-btn-primary" disabled={!route.length} onclick={onjump}>
+			Jump <kbd class="game-key">J</kbd>
+		</button>
+	{/snippet}
+</GameWindow>

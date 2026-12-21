@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { CodexEntry } from '$lib/data/orbitalVelocity/codex';
-	import PrevNext from './PrevNext.svelte';
+	import PrevNext from './ui/PrevNext.svelte';
 
 	interface Props {
 		entries: CodexEntry[];
@@ -27,8 +27,8 @@
 </script>
 
 <div class="flex min-w-0 flex-col gap-2">
-	<div class="flex items-center justify-between gap-3 border-b border-border-faint pb-2">
-		<span class="game-heading m-0">{entries.length} {entries.length === 1 ? noun : `${noun}s`}</span
+	<div class="flex items-center justify-between gap-3">
+		<span class="game-heading m-0 flex-1">{entries.length} {entries.length === 1 ? noun : `${noun}s`}</span
 		>
 		<PrevNext {index} count={entries.length} {noun} onpick={(at) => onpick(entries[at].id)} />
 	</div>
@@ -47,8 +47,8 @@
 						{@render thumb(entry)}
 					{/if}
 					<span class="min-w-0">
-						<span class="game-text block leading-tight text-white">{entry.name}</span>
-						<span class="block truncate text-xs text-orb-muted"
+						<span class="block leading-tight tracking-wide text-white">{entry.name}</span>
+						<span class="block truncate text-sm text-orb-muted"
 							>{subtitle ? subtitle(entry) : (entry.facts[0]?.[1] ?? '')}</span
 						>
 					</span>

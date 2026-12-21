@@ -4,7 +4,7 @@
 	import LightEditor from './LightEditor.svelte';
 	import SystemEditor from './SystemEditor.svelte';
 	import TrafficEditor from './TrafficEditor.svelte';
-	import TuneTabs from './TuneTabs.svelte';
+	import TuneTabs from './ui/TuneTabs.svelte';
 
 	interface Props {
 		system: StarSystem;
@@ -43,7 +43,7 @@
 </script>
 
 <div
-	class="game-frame absolute! inset-y-0 left-0 z-10 flex w-120 max-w-[85%] flex-col p-4"
+	class="game-frame game-sidebar"
 	role="region"
 	aria-label="Edit system"
 >

@@ -3,8 +3,8 @@
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { LOOK_NUMBERS, shipColors } from '$lib/data/orbitalVelocity/shipTuning';
 	import type { FactionId, ShipClassId, ShipLook } from '$lib/types/orbitalVelocity';
-	import TuneColor from './TuneColor.svelte';
-	import TuneSlider from './TuneSlider.svelte';
+	import TuneColor from './ui/TuneColor.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
 
 	interface Props {
 		shipClass: ShipClassId;
@@ -23,7 +23,7 @@
 <label class="flex items-center justify-between gap-2 text-orb-highlight">
 	Try faction markings
 	<select
-		class="game-field w-40 px-2 py-1"
+		class="game-field w-40"
 		value={faction ?? ''}
 		onchange={(e) => {
 			onfaction((e.currentTarget.value || null) as FactionId | null);

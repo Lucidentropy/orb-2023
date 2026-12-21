@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { PHENOMENA, startingPhenomenon } from '$lib/data/orbitalVelocity/phenomena';
 	import type { PhenomenonColors, PhenomenonId, PhenomenonLook } from '$lib/types/orbitalVelocity';
-	import TuneColor from './TuneColor.svelte';
-	import TuneSlider from './TuneSlider.svelte';
+	import TuneColor from './ui/TuneColor.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
 
 	interface Props {
 		look: PhenomenonLook;
