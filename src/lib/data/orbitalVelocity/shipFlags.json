@@ -226,5 +226,71 @@
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": false
+	},
+	"lighter": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
+	},
+	"sounding": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
+	"waybill": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
+	"lancet": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
+	},
+	"breakwater": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
+	"moth": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
+	"nacre": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
+	},
+	"petrel": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
+	"mantle": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
+	"caliper": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
+	"puffin": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false
 	}
 }

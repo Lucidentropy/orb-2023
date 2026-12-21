@@ -3,6 +3,12 @@ import type { ShipMaker, ShipMakerId } from '$lib/types/orbitalVelocity';
 
 /** The yards that build ships. Each has its own way of putting one together. */
 export const SHIP_MAKERS: Record<ShipMakerId, ShipMaker> = {
+	sund: {
+		name: 'Sund Marine',
+		description:
+			'A harbor yard turned naval contractor. Look for pale shells, exposed dark frames and a single band around each drive.',
+		drive: { name: 'Ice blue', color: [0.12, 0.82, 1] }
+	},
 	hallam: {
 		name: 'Hallam Yards',
 		description: 'Boxes, plates and bolts. Their ships are ugly, cheap to fix and never retired.',

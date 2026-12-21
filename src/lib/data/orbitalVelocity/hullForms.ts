@@ -721,6 +721,7 @@ export function cab(
 		];
 	};
 	const last = spots.length - 2;
+	const shade = Math.max(62, stations[0][1] - 4);
 	const end = spots[spots.length - 1];
 	return [
 		...spots.slice(1).flatMap((b, i): ModelPart[] => {
@@ -732,6 +733,6 @@ export function cab(
 		}),
 		...face([end.sill, [0, end.sill[1], end.sill[2]], end.ridge, end.roof]),
 		// The dark panel that keeps glare off the windscreen.
-		hull.patch('nozzles', [stations[0][0], stations[0][0] + edge * 6], [62, 118], 0.0035)
+		hull.patch('nozzles', [stations[0][0], stations[0][0] + edge * 6], [shade, 180 - shade], 0.0035)
 	];
 }

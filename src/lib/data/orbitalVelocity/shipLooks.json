@@ -76,5 +76,49 @@
 	"slow-goods": {
 		"texture": 0,
 		"panelLines": 0
+	},
+	"lighter": {
+		"wear": 0.12,
+		"panelLines": 0.58
+	},
+	"sounding": {
+		"wear": 0.12,
+		"panelLines": 0.58
+	},
+	"waybill": {
+		"wear": 0.12,
+		"panelLines": 0.58
+	},
+	"lancet": {
+		"wear": 0.12,
+		"panelLines": 0.58
+	},
+	"breakwater": {
+		"wear": 0.12,
+		"panelLines": 0.58
+	},
+	"moth": {
+		"wear": 0.12,
+		"panelLines": 0.58
+	},
+	"nacre": {
+		"wear": 0.12,
+		"panelLines": 0.58
+	},
+	"petrel": {
+		"wear": 0.12,
+		"panelLines": 0.58
+	},
+	"mantle": {
+		"wear": 0.12,
+		"panelLines": 0.58
+	},
+	"caliper": {
+		"wear": 0.12,
+		"panelLines": 0.58
+	},
+	"puffin": {
+		"wear": 0.12,
+		"panelLines": 0.58
 	}
 }

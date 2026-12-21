@@ -9,6 +9,7 @@ import { createServer } from 'vite';
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 const storagePath = path('./storage.mjs');
 const kit = {
+	'$env/dynamic/private': 'export const env = {};',
 	// Production rules matter here. Dev mode allows refitting in flight.
 	'$app/environment': 'export const dev = false, browser = false;',
 	'$app/state':

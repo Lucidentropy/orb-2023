@@ -264,5 +264,82 @@
 		"turnRate": 0.8,
 		"lean": 0.15,
 		"length": 320
+	},
+	"lighter": {
+		"maxSpeed": 300,
+		"acceleration": 80,
+		"turnRate": 0.95993,
+		"lean": 0.25,
+		"length": 93
+	},
+	"sounding": {
+		"maxSpeed": 330,
+		"acceleration": 130,
+		"turnRate": 0.9599,
+		"lean": 0.18,
+		"length": 358
+	},
+	"waybill": {
+		"maxSpeed": 180,
+		"acceleration": 45,
+		"turnRate": 0.17453,
+		"lean": 0.06,
+		"length": 448
+	},
+	"lancet": {
+		"maxSpeed": 505,
+		"acceleration": 225,
+		"turnRate": 1.85,
+		"lean": 0.35,
+		"length": 163
+	},
+	"breakwater": {
+		"maxSpeed": 130,
+		"acceleration": 30,
+		"turnRate": 0.2094,
+		"lean": 0.04,
+		"length": 1120
+	},
+	"moth": {
+		"maxSpeed": 260,
+		"acceleration": 70,
+		"turnRate": 0.7854,
+		"lean": 0.12,
+		"length": 173
+	},
+	"nacre": {
+		"maxSpeed": 470,
+		"acceleration": 240,
+		"turnRate": 2.0071,
+		"lean": 0.35,
+		"length": 139
+	},
+	"petrel": {
+		"maxSpeed": 230,
+		"acceleration": 60,
+		"turnRate": 0.6981,
+		"lean": 0.12,
+		"length": 184
+	},
+	"mantle": {
+		"maxSpeed": 340,
+		"acceleration": 120,
+		"turnRate": 0.6109,
+		"lean": 0.12,
+		"length": 496
+	},
+	"caliper": {
+		"maxSpeed": 330,
+		"acceleration": 130,
+		"turnRate": 0.9599,
+		"lean": 0.18,
+		"length": 345
+	},
+	"puffin": {
+		"maxSpeed": 300,
+		"acceleration": 130,
+		"turnRate": 1.5708,
+		"lean": 0.25,
+		"length": 87
 	}
 }

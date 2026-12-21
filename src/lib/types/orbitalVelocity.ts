@@ -1,5 +1,16 @@
 /** Every kind of ship. Each has an entry in `SHIPS`. */
 export type ShipClassId =
+	| 'lighter'
+	| 'sounding'
+	| 'waybill'
+	| 'lancet'
+	| 'breakwater'
+	| 'moth'
+	| 'nacre'
+	| 'petrel'
+	| 'mantle'
+	| 'caliper'
+	| 'puffin'
 	| 'shuttle'
 	| 'scout'
 	| 'courier'
@@ -653,7 +664,7 @@ export interface ShipExhaust {
 	sparkBrightness: number;
 }
 
-export type ShipMakerId = 'hallam' | 'vey' | 'corran' | 'tessaly' | 'nightjar' | 'marlow';
+export type ShipMakerId = 'hallam' | 'vey' | 'corran' | 'tessaly' | 'nightjar' | 'marlow' | 'sund';
 
 export interface ShipMaker {
 	name: string;

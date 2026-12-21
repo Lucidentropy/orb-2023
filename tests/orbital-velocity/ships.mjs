@@ -22,6 +22,27 @@ const {
 	toughnessOf
 } = await data('outfits');
 const { Condition, Afterburner } = await page('shipCondition.ts');
+const { buildShipMesh, DETAIL_LEVELS, SHIP_FLOATS } = await page('modelMesh.ts');
+
+test('Sund ships have working drives, weapon seats and finite triangles at every detail level', () => {
+	for (const id of [
+		'lighter', 'sounding', 'waybill', 'lancet', 'breakwater', 'moth',
+		'nacre', 'petrel', 'mantle', 'caliper', 'puffin'
+	]) {
+		const { maker, model, look, specs } = SHIPS[id];
+		assert.equal(maker, 'sund', id);
+		const shape = model.build(look.details);
+		assert.ok(shape.engines.length > 0, id);
+		for (const kind of ['guns', 'turrets']) {
+			assert.ok(shape.hardpoints[kind].length >= specs[kind], id);
+		}
+		for (const detail of DETAIL_LEVELS) {
+			const mesh = buildShipMesh(shape, look.colors, detail);
+			assert.ok(mesh.length > 0 && mesh.every(Number.isFinite), id);
+			assert.equal(mesh.length % (3 * SHIP_FLOATS), 0, id);
+		}
+	}
+});
 
 describe('Saved pilots and options', () => {
 	test('empty or retired data restores the starting pilot', () => {

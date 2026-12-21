@@ -1,3 +1,4 @@
+import * as sund from './sund';
 import { BULWARK } from './bulwark';
 import { applyCodexEdits } from './codexEdits';
 import type {
@@ -109,9 +110,15 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	miner: shipClass(MINER),
 	'light-freighter': shipClass(LIGHT_FREIGHTER),
 	kestrel: shipClass(KESTREL),
+	lighter: shipClass(sund.tender),
+	moth: shipClass(sund.moth),
+	puffin: shipClass(sund.pilot),
 	clipper: shipClass(CLIPPER),
 	'blockade-runner': shipClass(BLOCKADE_RUNNER),
 	corvette: shipClass(CORVETTE),
+	lancet: shipClass(sund.razor),
+	nacre: shipClass(sund.pearl),
+	petrel: shipClass(sund.albatross),
 	liner: shipClass(LINER),
 	tanker: shipClass(TANKER),
 	'heavy-freighter': shipClass(HEAVY_FREIGHTER),
@@ -121,7 +128,12 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	longhaul: shipClass(LONGHAUL),
 	battlecruiser: shipClass(BATTLECRUISER),
 	cruiser: shipClass(CRUISER),
+	sounding: shipClass(sund.sound),
+	waybill: shipClass(sund.train),
+	mantle: shipClass(sund.mantle),
+	caliper: shipClass(sund.fork),
 	dreadnought: shipClass(DREADNOUGHT),
+	breakwater: shipClass(sund.carrier),
 	spearhead: shipClass(SPEARHEAD),
 	threshold: shipClass(THRESHOLD),
 	wren: shipClass(WREN),

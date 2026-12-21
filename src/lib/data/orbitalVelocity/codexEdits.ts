@@ -8,6 +8,7 @@ const MAKER_IDS: Record<ShipMakerId, true> = {
 	corran: true,
 	tessaly: true,
 	nightjar: true,
+	sund: true,
 	marlow: true
 };
 export const MAKERS = Object.keys(MAKER_IDS) as ShipMakerId[];
