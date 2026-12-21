@@ -135,6 +135,102 @@ function battle(id, overrides = {}) {
 	return { shots, rocks, fire, step, damage, weapon };
 }
 
+/** A turret among some rocks, with every shot it fires counted. */
+function turretBattle(id, seen, mounted = {}) {
+	const shots = new Shots();
+	const weapon = { ...WEAPONS[id], spread: 0 };
+	const gun = { index: 0, mount: 'turret', at: [0, 0, 0], weapon, ...mounted };
+	const rocks = {
+		nearest: () => seen[0] ?? null,
+		within: () => [...seen],
+		strike: () => null
+	};
+	const state = ship();
+	/** Runs for a while, and returns when it first fired and the most it turned in a frame. */
+	const run = (seconds, dt = 1 / 60) => {
+		let [fired, fastest] = [null, 0];
+		for (let t = 0; t < seconds; t += dt) {
+			const [aim, recoil] = [shots.aimOf(0), shots.recoilOf(0)];
+			shots.fire(state, [gun], true, dt, rocks, () => [0, 0]);
+			fastest = Math.max(fastest, Math.abs(shots.aimOf(0) - aim) / dt);
+			if (fired === null && shots.recoilOf(0) > recoil) fired = t;
+		}
+		return { fired, fastest };
+	};
+	return { shots, run, weapon, seen };
+}
+
+describe('Turret handling', () => {
+	const at = (angle, distance = 300, radius = 15) => ({
+		x: Math.sin(angle) * distance,
+		y: -Math.cos(angle) * distance,
+		radius
+	});
+	test('point defense snaps onto a target that a naval battery takes seconds to reach', () => {
+		const quick = turretBattle('point-defense', [at(1.5)]).run(1);
+		const slow = turretBattle('naval-gun', [at(1.5)]).run(10);
+		assert.ok(quick.fired < 0.4, String(quick.fired));
+		assert.ok(slow.fired > 3 && slow.fired < 8, String(slow.fired));
+	});
+	test('a heavy turret gains speed, keeps to its limit and stops without swinging past', () => {
+		const { shots, run, weapon } = turretBattle('naval-gun', [at(1.5)]);
+		assert.ok(run(0.2).fastest <= weapon.turret.gain * 0.2 + 0.01);
+		let most = 0;
+		for (let i = 0; i < 60; i++) {
+			assert.ok(run(0.2).fastest <= weapon.turret.turn + 1e-6);
+			most = Math.max(most, shots.aimOf(0));
+		}
+		close(shots.aimOf(0), 1.5, 1e-3);
+		assert.ok(most < 1.51, String(most));
+	});
+	test('a limited arc is never left, and targets outside it are not fired at', () => {
+		const { shots, run, seen } = turretBattle('naval-gun', [at(3)], { mount: 'heavy', arc: 2.2 });
+		assert.equal(run(12).fired, null);
+		close(shots.aimOf(0), 0, 1e-3);
+		seen[0] = at(2.1);
+		run(12);
+		close(shots.aimOf(0), 2.1, 1e-3);
+		seen[0] = at(-2.1);
+		// The short way would be through the ship.
+		run(3);
+		assert.ok(shots.aimOf(0) < 2.1 && shots.aimOf(0) > 0);
+		run(14);
+		close(shots.aimOf(0), -2.1, 1e-3);
+	});
+	test('point defense goes for small rocks first, and a battery stays on the largest', () => {
+		const [large, small] = [at(-1, 200, 60), at(1, 350, 10)];
+		const quick = turretBattle('point-defense', [large, small]);
+		quick.run(1);
+		close(quick.shots.aimOf(0), 1, 1e-3);
+		const slow = turretBattle('naval-gun', [small, large]);
+		slow.run(8);
+		close(slow.shots.aimOf(0), -1, 1e-3);
+		slow.seen.push(at(0.5, 300, 90));
+		slow.run(4);
+		close(slow.shots.aimOf(0), -1, 1e-3);
+		slow.seen.splice(slow.seen.indexOf(large), 1);
+		slow.run(8);
+		close(slow.shots.aimOf(0), 0.5, 1e-3);
+	});
+	test('only heavy mounts take a naval battery, and Evensong comes with all of its own', async () => {
+		const { hardpointsOf, readFit, stockFit } = await data('outfits');
+		const fit = stockFit('evensong');
+		const heavy = hardpointsOf('evensong').flatMap(({ mount }, i) =>
+			mount === 'heavy' ? [i] : []
+		);
+		assert.equal(heavy.length, 3);
+		for (const i of heavy) assert.equal(fit.mounts[i], 'naval-battery');
+		assert.ok(readFit('evensong', fit));
+		for (const [i, outfit] of [
+			[heavy[0], 'laser-turret'],
+			[heavy[0] - 1, 'naval-battery']
+		])
+			assert.equal(readFit('evensong', { ...fit, mounts: fit.mounts.with(i, outfit) }), null);
+		const swapped = fit.mounts.with(heavy[0] - 1, 'point-defense');
+		assert.ok(readFit('evensong', { ...fit, mounts: swapped }));
+	});
+});
+
 describe('Weapons in flight', () => {
 	const rock = { x: 0, y: -55, radius: 10 };
 	const strike = () => ({ rock, at: { x: 0, y: -45 } });

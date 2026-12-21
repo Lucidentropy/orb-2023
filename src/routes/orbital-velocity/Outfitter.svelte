@@ -2,6 +2,7 @@
 	import {
 		canCarry,
 		hardpointsOf,
+		MOUNTS,
 		jumpDistanceOf,
 		massOf,
 		OUTFIT_GROUPS,
@@ -12,16 +13,9 @@
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import PrevNext from './PrevNext.svelte';
-	import type {
-		MountKind,
-		Outfit,
-		OutfitGroup,
-		SavedShip,
-		ShipFit
-	} from '$lib/types/orbitalVelocity';
+	import type { Outfit, OutfitGroup, SavedShip, ShipFit } from '$lib/types/orbitalVelocity';
 
 	const SIZE = 260;
-	const MOUNTS: Record<MountKind, string> = { gun: 'Gun', turret: 'Turret' };
 
 	interface Props {
 		ship: SavedShip;
@@ -72,7 +66,7 @@
 		let freed = 0;
 		if (outfit.mount) {
 			const place = placeFor(outfit);
-			if (place < 0) return `No room for a ${outfit.mount} on this ship`;
+			if (place < 0) return `No room for a ${MOUNTS[outfit.mount].toLowerCase()} on this ship`;
 			const old = ship.mounts[place];
 			if (old === outfit.id) return `Already on ${hardpoints[place].name.toLowerCase()}`;
 			if (old) freed = OUTFITS[old].mass;

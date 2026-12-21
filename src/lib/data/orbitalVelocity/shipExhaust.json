@@ -521,6 +521,24 @@
 		"sparkBrightness": 0.55,
 		"sparkColor": [0.22, 0.6, 1]
 	},
+	"evensong": {
+		"color": [0.3, 0.8, 0.75],
+		"length": 0.5,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.08,
+		"glow": 1,
+		"sparks": 6,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [0.3, 0.8, 0.75]
+	},
 	"brick": {
 		"color": [1, 0.45, 0.14],
 		"length": 1.6,

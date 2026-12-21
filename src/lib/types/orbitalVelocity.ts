@@ -29,6 +29,7 @@ export type ShipClassId =
 	| 'camper'
 	| 'jawbone'
 	| 'fairwind'
+	| 'evensong'
 	| 'brick'
 	| 'defense-platform';
 
@@ -271,21 +272,32 @@ export interface ShipShape {
 	engines: ShipEngine[];
 	retros?: ShipRetro[];
 	/** Where weapons can go. A ship only has as many as its specs allow, the first ones first. */
-	hardpoints: { guns: Hardpoint['at'][]; turrets: Hardpoint['at'][] };
+	hardpoints: {
+		guns: Hardpoint['at'][];
+		turrets: Hardpoint['at'][];
+		/** Its main battery. A ship always has all of these. */
+		heavy?: Omit<Hardpoint, 'mount'>[];
+	};
 }
 
-/** Guns fire straight ahead, and turrets turn to aim. */
-export type MountKind = 'gun' | 'turret';
+/** Guns fire straight ahead, and turrets turn to aim. Heavy mounts are turrets for a ship's main battery. */
+export type MountKind = 'gun' | 'turret' | 'heavy';
 
 /** A place on a ship for a weapon, in the model's coordinates. */
 export interface Hardpoint {
 	mount: MountKind;
 	at: [number, number, number];
+	/** How large its weapon is drawn, in the model's units. By the ship's length if left out. */
+	size?: number;
+	/** How far a turret can turn to either side of the nose, in radians. All the way around if left out. */
+	arc?: number;
 }
 
 export type WeaponId =
 	| 'laser'
 	| 'laser-turret'
+	| 'point-defense'
+	| 'naval-gun'
 	| 'particle-beam'
 	| 'rocket'
 	| 'missile'
@@ -302,7 +314,16 @@ export type WeaponId =
 export type WeaponGuidance = 'bolt' | 'beam' | 'rocket' | 'missile' | 'torpedo' | 'bomb';
 
 /** Which model a weapon is drawn with on its hardpoint. */
-export type WeaponLook = 'gun' | 'turret' | 'emitter' | 'launcher' | 'pod' | 'tube' | 'rack';
+export type WeaponLook =
+	| 'gun'
+	| 'turret'
+	| 'mini'
+	| 'battery'
+	| 'emitter'
+	| 'launcher'
+	| 'pod'
+	| 'tube'
+	| 'rack';
 
 /** What a missile or torpedo can go after. */
 export interface WeaponSeeker {
@@ -314,6 +335,18 @@ export interface WeaponSeeker {
 	smallest: number;
 	/** How far off its nose it can see, in radians. It loses whatever gets outside of that. */
 	view: number;
+}
+
+/** How a turret turns and picks what to fire at. Angles are in radians. */
+export interface TurretHandling {
+	/** The fastest it turns in a second. */
+	turn: number;
+	/** How much faster it turns each second, up to that. It slows down the same way. At once if left out. */
+	gain?: number;
+	/** How close to its aim it has to be to fire. */
+	aim: number;
+	/** Goes for small rocks first, or stays on the largest one. The closest if left out. */
+	prefers?: 'small' | 'large';
 }
 
 /** The smoke a rocket, missile or torpedo leaves behind. */
@@ -351,6 +384,10 @@ export interface Weapon {
 	width: number;
 	/** How bright its muzzle flash is, where 1 is ordinary. */
 	flash?: number;
+	/** Seconds for its barrels to slide back out after a shot, if it's not a light weapon. */
+	recoil?: number;
+	/** For weapons on turrets. */
+	turret?: TurretHandling;
 	/** Rockets and missiles: how fast they speed up. */
 	acceleration?: number;
 	/** Missiles and torpedoes: radians a second they turn toward their target. */
@@ -364,6 +401,8 @@ export interface Weapon {
 export type OutfitId =
 	| 'laser'
 	| 'laser-turret'
+	| 'point-defense'
+	| 'naval-battery'
 	| 'particle-beam'
 	| 'rocket-pod'
 	| 'missile-launcher'

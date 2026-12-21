@@ -42,6 +42,30 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: 'laser-turret',
 		effects: {}
 	},
+	'point-defense': {
+		id: 'point-defense',
+		group: 'turrets',
+		name: 'Point defense gun',
+		description:
+			'A tiny, twitchy turret for close range. It goes for small rocks first and barely scratches the big ones.',
+		mass: 2,
+		price: 18000,
+		mount: 'turret',
+		weapon: 'point-defense',
+		effects: {}
+	},
+	'naval-battery': {
+		id: 'naval-battery',
+		group: 'turrets',
+		name: 'Naval battery',
+		description:
+			'Two very large guns in one very heavy turret. It takes its time turning, picks the biggest rock around and stays on it.',
+		mass: 45,
+		price: 600000,
+		mount: 'heavy',
+		weapon: 'naval-gun',
+		effects: {}
+	},
 	'particle-beam': {
 		id: 'particle-beam',
 		group: 'guns',
@@ -281,6 +305,13 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	}
 };
 
+/** What each kind of hardpoint is called. */
+export const MOUNTS: Record<MountKind, string> = {
+	gun: 'Gun',
+	turret: 'Turret',
+	heavy: 'Heavy turret'
+};
+
 /** Fuel every ship carries before tanks, and what one jump burns. */
 export const BASE_FUEL = 400;
 export const JUMP_FUEL = 100;
@@ -327,15 +358,16 @@ const JUMP_LIMITS = [400, 2500];
 
 const points = new Map<ShipClassId, { look: ShipLook; specs: ShipSpecs; list: Hardpoint[] }>();
 
-/** Where a ship's weapons go: its guns, then its turrets. A ship's mounts are in the same order. */
+/** Where a ship's weapons go: its guns, its turrets, then its main battery. A ship's mounts are in the same order. */
 export function hardpointsOf(id: ShipClassId): Hardpoint[] {
 	const { look, specs, model } = SHIPS[id];
 	const known = points.get(id);
 	if (known?.look === look && known.specs === specs) return known.list;
-	const { guns, turrets } = model.build(look.details).hardpoints;
+	const { guns, turrets, heavy = [] } = model.build(look.details).hardpoints;
 	const list = [
 		...guns.slice(0, specs.guns).map((at): Hardpoint => ({ mount: 'gun', at })),
-		...turrets.slice(0, specs.turrets).map((at): Hardpoint => ({ mount: 'turret', at }))
+		...turrets.slice(0, specs.turrets).map((at): Hardpoint => ({ mount: 'turret', at })),
+		...heavy.map((place): Hardpoint => ({ mount: 'heavy', ...place }))
 	];
 	points.set(id, { look, specs, list });
 	return list;
@@ -371,15 +403,19 @@ export function spaceUsed(fit: ShipFit): number {
 	return fitted(fit).reduce((sum, { mass }) => sum + mass, 0);
 }
 
-/** What a ship of a class comes with: weapons on about half of its hardpoints, as far as there's room. */
+/** What a ship of a class comes with: its main battery, and weapons on about half of the rest, as far as there's room. */
 export function stockFit(id: ShipClassId): ShipFit {
 	const { upgradeSpace } = SHIPS[id].specs;
-	const left = { gun: 0, turret: 0 };
+	const left = { gun: 0, turret: 0, heavy: 0 };
 	const hardpoints = hardpointsOf(id);
 	for (const { mount } of hardpoints) left[mount]++;
 	left.gun = Math.ceil(left.gun / 2);
 	left.turret = Math.floor(left.turret / 2);
-	const stock: Record<MountKind, OutfitId> = { gun: 'laser', turret: 'laser-turret' };
+	const stock: Record<MountKind, OutfitId> = {
+		gun: 'laser',
+		turret: 'laser-turret',
+		heavy: 'naval-battery'
+	};
 	let room = upgradeSpace;
 	const mounts = hardpoints.map(({ mount }) => {
 		const outfit = stock[mount];

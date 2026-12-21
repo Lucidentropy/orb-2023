@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.21',
+		date: '2026-12-20',
+		changes: [
+			'New at the outfitter: the point defense gun, a tiny, fast turret for close range that goes for small rocks first.'
+		]
+	},
+	{
 		version: 'v0.004.20',
 		date: '2026-12-20',
 		changes: [

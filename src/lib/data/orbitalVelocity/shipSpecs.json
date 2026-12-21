@@ -376,6 +376,19 @@
 		"turrets": 1,
 		"price": 240000
 	},
+	"evensong": {
+		"health": 4800,
+		"healthRepair": 4,
+		"shield": 4200,
+		"shieldRecharge": 32,
+		"cargo": 350,
+		"fuel": 7,
+		"mass": 4600,
+		"upgradeSpace": 550,
+		"guns": 2,
+		"turrets": 16,
+		"price": 9000000
+	},
 	"brick": {
 		"health": 400,
 		"healthRepair": 0,

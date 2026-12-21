@@ -35,7 +35,41 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		impact: 40,
 		color: [0.2, 1, 0.25],
 		length: 30,
-		width: 2
+		width: 2,
+		turret: { turn: 7, aim: 0.12 }
+	},
+	'point-defense': {
+		id: 'point-defense',
+		guidance: 'bolt',
+		look: 'mini',
+		reload: 0.09,
+		life: 0.36,
+		speed: 1500,
+		damage: { shield: 1, hull: 2 },
+		spread: 0.04,
+		impact: 8,
+		color: [1, 0.8, 0.35],
+		length: 13,
+		width: 1.3,
+		turret: { turn: 12, gain: 90, aim: 0.16, prefers: 'small' }
+	},
+	'naval-gun': {
+		id: 'naval-gun',
+		guidance: 'bolt',
+		look: 'battery',
+		flash: 2.5,
+		reload: 2.6,
+		recoil: 1.1,
+		life: 2.1,
+		speed: 900,
+		damage: { shield: 110, hull: 150 },
+		spread: 0.008,
+		impact: 1500,
+		color: [1, 0.5, 0.16],
+		length: 46,
+		width: 6,
+		blast: 45,
+		turret: { turn: 0.35, gain: 0.5, aim: 0.03, prefers: 'large' }
 	},
 	'particle-beam': {
 		id: 'particle-beam',

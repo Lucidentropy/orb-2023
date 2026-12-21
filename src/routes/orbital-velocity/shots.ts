@@ -1,17 +1,26 @@
 import type { MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { rangeOf, smokeTrail } from '$lib/data/orbitalVelocity/weapons';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
-import type { Asteroid, LinearColor, ShipState, Weapon } from '$lib/types/orbitalVelocity';
+import type {
+	Asteroid,
+	LinearColor,
+	ShipState,
+	TurretHandling,
+	Weapon,
+	WeaponLook
+} from '$lib/types/orbitalVelocity';
 import type { AsteroidRenderer } from './asteroidRenderer';
 import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
 import type { Stage } from './stage';
 import type { ShownWeapon } from './shipRenderer';
 
-/** Radians per second that a turret turns, next to its ship. */
-const TURRET_TURN = 7;
-/** How close to its aim a turret has to be to fire, in radians. */
-const TURRET_AIM = 0.12;
+/** For weapons that weren't made for a turret but are on one. */
+const PLAIN_TURRET: TurretHandling = { turn: 7, aim: 0.12 };
+/** The largest rock that counts as small to a turret, by its radius in pixels. */
+const SMALL_ROCK = 22;
+/** How large the light at the barrels is for weapons much larger or smaller than the rest. */
+const FLASH_SIZE: Partial<Record<WeaponLook, number>> = { battery: 2.2, mini: 0.45 };
 
 const WHITE: LinearColor = [1, 1, 1];
 const shownAs = (color: LinearColor) => color.map((part) => part ** (1 / 2.2)) as LinearColor;
@@ -119,6 +128,10 @@ export class Shots {
 	private reload: number[] = [];
 	/** Where each turret points, in radians from the ship's nose. */
 	private aims: number[] = [];
+	/** How fast each turret is turning, in radians per second. */
+	private rates: number[] = [];
+	/** The rock each turret is on. */
+	private held: (Asteroid | null)[] = [];
 	/** How many shots each hardpoint has fired. */
 	private fired: number[] = [];
 	private recoils: number[] = [];
@@ -144,11 +157,63 @@ export class Shots {
 
 	clear(): void {
 		this.shots = [];
+		this.held = [];
 		this.flashes = [];
 		this.beams = [];
 		this.booms = [];
 		this.smokes = [];
 		this.beamHits = [];
+	}
+
+	/** The rock a turret goes for: one that it can reach, turn to, and likes best. */
+	private pick(
+		{ index, weapon, arc = Math.PI }: MountedWeapon,
+		from: Place,
+		heading: number,
+		rocks: AsteroidRenderer
+	): Asteroid | null {
+		const range = rangeOf(weapon) * 0.9;
+		const prefers = weapon.turret?.prefers;
+		if (!prefers && arc >= Math.PI) return rocks.nearest(from.x, from.y, range);
+		const away = ({ x, y, radius }: Asteroid) => Math.hypot(x - from.x, y - from.y) - radius;
+		const seen = rocks
+			.within(from.x, from.y, range)
+			.filter(
+				({ x, y }) => Math.abs(shortestTurn(heading, Math.atan2(x - from.x, from.y - y))) <= arc
+			);
+		const held = this.held[index];
+		// A slow turret would never get anywhere if it kept changing its mind.
+		if (prefers === 'large' && held && seen.includes(held)) return held;
+		const rank = ({ radius }: Asteroid) =>
+			prefers === 'large' ? -radius : prefers === 'small' && radius > SMALL_ROCK ? 1 : 0;
+		seen.sort((a, b) => rank(a) - rank(b) || away(a) - away(b));
+		return seen[0] ?? null;
+	}
+
+	/** Turns a turret toward `wanted`, within its arc. Returns how far off it was. */
+	private turn(
+		{ index, weapon, arc = Math.PI }: MountedWeapon,
+		wanted: number,
+		dt: number
+	): number {
+		const { turn: top, gain } = weapon.turret ?? PLAIN_TURRET;
+		const aim = this.aimOf(index);
+		const ahead = shortestTurn(0, wanted);
+		const off = shortestTurn(aim, wanted);
+		// With a limited arc it goes the long way around, rather than through whatever is behind it.
+		const left = arc < Math.PI ? Math.max(-arc, Math.min(arc, ahead)) - aim : off;
+		let step = Math.sign(left) * Math.min(Math.abs(left), top * dt);
+		if (gain) {
+			const rate = this.rates[index] ?? 0;
+			// The fastest it can go and still stop in time.
+			const best = Math.sign(left) * Math.min(top, Math.sqrt(2 * gain * Math.abs(left)));
+			const next = rate + Math.max(-gain * dt, Math.min(gain * dt, best - rate));
+			const there = next * left >= 0 && Math.abs(next * dt) >= Math.abs(left);
+			step = there ? left : next * dt;
+			this.rates[index] = dt > 0 ? step / dt : rate;
+		}
+		this.aims[index] = aim + step;
+		return off;
 	}
 
 	/** Turns the turrets and fires whatever is ready. Every shot starts at the end of a barrel. */
@@ -164,9 +229,12 @@ export class Shots {
 		this.flashes = this.flashes.filter(({ left }) => left > 0);
 		for (const mounted of weapons) {
 			const { index, mount, weapon } = mounted;
-			this.recoils[index] = Math.max(0, this.recoilOf(index) - dt / RECOIL_SECONDS);
+			this.recoils[index] = Math.max(
+				0,
+				this.recoilOf(index) - dt / (weapon.recoil ?? RECOIL_SECONDS)
+			);
 			this.reload[index] = Math.max(0, (this.reload[index] ?? 0) - dt);
-			const turret = mount === 'turret';
+			const turret = mount !== 'gun';
 			if (!turret && !firing) continue;
 			const shot = this.fired[index] ?? 0;
 			const place = () => {
@@ -176,12 +244,10 @@ export class Shots {
 			const from = place();
 			let aimed = true;
 			if (turret) {
-				const rock = rocks.nearest(from.x, from.y, rangeOf(weapon) * 0.9);
+				const rock = (this.held[index] = this.pick(mounted, from, ship.angle, rocks));
 				const wanted = rock ? leadTo(from, rock, ship, Math.max(weapon.speed, 1)) - ship.angle : 0;
-				const turn = shortestTurn(this.aimOf(index), wanted);
-				this.aims[index] =
-					this.aimOf(index) + Math.sign(turn) * Math.min(Math.abs(turn), TURRET_TURN * dt);
-				aimed = !!rock && Math.abs(turn) < TURRET_AIM;
+				const off = this.turn(mounted, wanted, dt);
+				aimed = !!rock && Math.abs(off) < (weapon.turret ?? PLAIN_TURRET).aim;
 			} else this.aims[index] = 0;
 			if (!firing || !aimed || this.reload[index] > 0) continue;
 			this.reload[index] = weapon.reload;
@@ -399,9 +465,10 @@ export class Shots {
 	}
 
 	/** Adds the light at the barrels that just fired, with the middle of the ship at (0, 0). */
-	addFlashes({ lights }: Stage, ship: ShipState, size: number, muzzle: Muzzle): void {
+	addFlashes({ lights }: Stage, ship: ShipState, lightSize: number, muzzle: Muzzle): void {
 		for (const { weapon: mounted, shot, left } of this.flashes) {
 			const { index, weapon } = mounted;
+			const size = lightSize * (FLASH_SIZE[weapon.look] ?? 1);
 			const aim = this.aimOf(index);
 			const [x, y] = muzzle({ ...mounted, aim, recoil: this.recoilOf(index) }, shot);
 			const share = left / FLASH_SECONDS;

@@ -173,6 +173,12 @@
 		"canUseRetroThrusters": false,
 		"hasRetroThrusters": false
 	},
+	"evensong": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
 	"brick": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": true,

@@ -12,7 +12,7 @@ import type { CodexEdit, EditableKind } from './codexEdits';
 import { FACTIONS } from './factions';
 import { SHIP_MAKERS } from './makers';
 import { SIZE_CLASSES, sizeClassOf } from './sizeClasses';
-import { OUTFIT_GROUPS, WEAPON_GROUPS, OUTFITS } from './outfits';
+import { OUTFIT_GROUPS, WEAPON_GROUPS, MOUNTS, OUTFITS } from './outfits';
 import { PHENOMENA } from './phenomena';
 import { SHIPS } from './ships';
 import { SPECIAL_PILOTS } from './specialPilots';
@@ -76,6 +76,7 @@ function weaponFacts(weapon: Weapon): [string, string][] {
 		['Reload', `${weapon.reload} s`],
 		['Range', `${Math.round(rangeOf(weapon))}`],
 		...(weapon.acceleration ? [['Speed', `${weapon.speed}`] as [string, string]] : []),
+		...(weapon.turret ? [['Turret turns', degrees(weapon.turret.turn)] as [string, string]] : []),
 		...(weapon.homing ? [['Turning', degrees(weapon.homing)] as [string, string]] : []),
 		...(weapon.seeker ? [['Follows', followedBy(weapon.seeker)] as [string, string]] : []),
 		...(weapon.blast ? [['Blast', `${weapon.blast}`] as [string, string]] : [])
@@ -198,14 +199,7 @@ export function codexSections(admin = false): CodexSection[] {
 								['Kind', OUTFIT_GROUPS[group]],
 								['Price', credits(price)],
 								['Space', `${mass} t`],
-								[
-									'Fits',
-									mount === 'gun'
-										? 'Gun hardpoint'
-										: mount === 'turret'
-											? 'Turret hardpoint'
-											: 'Inside'
-								],
+								['Fits', mount ? `${MOUNTS[mount]} hardpoint` : 'Inside'],
 								...(needs ? [['Only on', 'Ships built for it'] as [string, string]] : []),
 								...(weapon ? weaponFacts(WEAPONS[weapon]) : [])
 							]
@@ -231,14 +225,7 @@ export function codexSections(admin = false): CodexSection[] {
 								['Kind', OUTFIT_GROUPS[group]],
 								['Price', credits(price)],
 								['Space', `${mass} t`],
-								[
-									'Fits',
-									mount === 'gun'
-										? 'Gun hardpoint'
-										: mount === 'turret'
-											? 'Turret hardpoint'
-											: 'Inside'
-								],
+								['Fits', mount ? `${MOUNTS[mount]} hardpoint` : 'Inside'],
 								...(needs ? [['Only on', 'Ships built for it'] as [string, string]] : []),
 								...(weapon ? weaponFacts(WEAPONS[weapon]) : [])
 							]

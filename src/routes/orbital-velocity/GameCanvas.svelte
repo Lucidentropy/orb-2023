@@ -616,12 +616,10 @@
 	});
 
 	function ownWeapons(): ShownWeapon[] {
-		return weaponsOn(ownShip).map(({ mount, at, index, weapon }) => ({
-			mount,
-			at,
-			weapon,
-			aim: shots.aimOf(index),
-			recoil: shots.recoilOf(index)
+		return weaponsOn(ownShip).map((mounted) => ({
+			...mounted,
+			aim: shots.aimOf(mounted.index),
+			recoil: shots.recoilOf(mounted.index)
 		}));
 	}
 

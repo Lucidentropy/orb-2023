@@ -1,4 +1,5 @@
 import { afterPaint } from '$lib/client/afterPaint';
+import { BATTERY_PARTS } from '$lib/data/orbitalVelocity/batteryParts';
 import { fitted } from '$lib/data/orbitalVelocity/fittings';
 import { exhaustSparks, exhaustTrail, RETRO_TRAIL } from '$lib/data/orbitalVelocity/effects';
 import type {
@@ -9,6 +10,7 @@ import type {
 	WeaponLook,
 	ParticleStyle,
 	ShipClass,
+	ShipColors,
 	ShipClassId,
 	ShipExhaust,
 	ShipLook,
@@ -369,6 +371,8 @@ interface BuiltShip {
 	/** One for each of `DETAIL_LEVELS`, made when it's first needed. */
 	meshes: (ModelMesh | undefined)[];
 	heights?: WebGLTexture;
+	/** Its main battery, once it has been drawn. */
+	battery?: WeaponMesh;
 	/** Half the square it fits in however it turns, in model units. */
 	reach: number;
 	/** Made when something first hits it. */
@@ -397,6 +401,11 @@ interface Motion {
 	retros: Trail[];
 	/** What recently hit its shield. */
 	hits: ShieldHit[];
+}
+
+interface WeaponMesh {
+	base: ModelMesh;
+	barrels: ModelMesh;
 }
 
 /** What a weapon looks like, pointing along y with its mounting at 0. The barrels slide back as it fires. */
@@ -456,6 +465,27 @@ const WEAPON_PARTS: Record<WeaponLook, { base: ModelPart[]; barrels: ModelPart[]
 			}
 		]
 	},
+	mini: {
+		base: [
+			{ at: [0, 0, 0], size: [0.7, 0.7, 0.24], color: 'plating', bevel: 0.16 },
+			{ at: [0.2, 0, 0.26], size: [0.1, 0.42, 0.34], color: 'trim', mirror: true },
+			{ at: [0, -0.1, 0.34], size: [0.3, 0.46, 0.34], color: 'hull', bevel: 0.08 },
+			{ at: [0, -0.14, 0.56], size: [0.2, 0.2, 0.14], color: 'hull', bevel: 0.05 },
+			{ at: [0, -0.02, 0.57], size: [0.1, 0.05, 0.06], color: 'windows' }
+		],
+		barrels: [
+			{ at: [0, 0.32, 0.34], size: [0.16, 0.5, 0.16], color: 'trim', round: true },
+			{
+				at: [0, 0.6, 0.34],
+				size: [0.2, 0.1, 0.2],
+				color: 'nozzles',
+				round: true,
+				hollow: 0.6,
+				open: 'front'
+			}
+		]
+	},
+	battery: BATTERY_PARTS,
 	emitter: {
 		base: [
 			{ at: [0, -0.15, 0], size: [0.7, 1, 0.55], color: 'plating', bevel: 0.15 },
@@ -545,6 +575,11 @@ const MUZZLES: Record<WeaponLook, Hardpoint['at'][]> = {
 		[-0.2, 1.17, 0.34],
 		[0.2, 1.17, 0.34]
 	],
+	mini: [[0, 0.65, 0.34]],
+	battery: [
+		[-0.18, 1.28, 0.16],
+		[0.18, 1.28, 0.16]
+	],
 	emitter: [[0, 1.55, 0]],
 	launcher: [[0, 1.0, 0]],
 	pod: [
@@ -557,7 +592,8 @@ const MUZZLES: Record<WeaponLook, Hardpoint['at'][]> = {
 	rack: [[0, -0.8, -0.12]]
 };
 
-const lookOf = ({ mount, weapon }: ShownWeapon): WeaponLook => weapon?.look ?? mount;
+const lookOf = ({ mount, weapon }: ShownWeapon): WeaponLook =>
+	weapon?.look ?? (mount === 'heavy' ? 'battery' : mount);
 /** How far barrels slide back, in the weapon's own units. */
 const RECOIL = 0.3;
 
@@ -577,6 +613,10 @@ export const weaponSize = (length: number) =>
 	Math.min(length, 300) * 0.028 +
 	Math.max(0, Math.min(length, 700) - 300) * 0.011 +
 	Math.max(0, length - 700) * 0.003;
+
+/** How large a weapon is on its ship's model. */
+const scaleOf = ({ size }: ShownWeapon, length: number) =>
+	size ?? weaponSize(length) / (length / 2);
 
 /** How far a model turns to point along a heading on screen, as the lean of the view squashes it top to bottom. */
 const modelHeading = (heading: number) =>
@@ -639,7 +679,7 @@ export class ShipRenderer {
 	private fits = new Map<string, OutfitId[]>();
 	private empty!: WebGLVertexArrayObject;
 	private shields!: Shields;
-	private weapons!: Record<WeaponLook, { base: ModelMesh; barrels: ModelMesh }>;
+	private weapons!: Record<WeaponLook, WeaponMesh>;
 	private rotation = new Float32Array(9);
 	private motions = new Map<string, Motion>();
 	private styles = new Map<ShipClassId, ExhaustStyles>();
@@ -713,19 +753,29 @@ export class ShipRenderer {
 			if (this.disposed) return;
 		}
 		const { colors } = this.ships.shuttle.look;
-		const mesh = (parts: ModelPart[]) =>
-			uploadModel(
-				gl,
-				buildShipMesh({ parts, engines: [], hardpoints: { guns: [], turrets: [] } }, colors)
-			);
-		const weapon = (kind: WeaponLook) => ({
-			base: mesh(WEAPON_PARTS[kind].base),
-			barrels: mesh(WEAPON_PARTS[kind].barrels)
-		});
 		this.weapons = Object.fromEntries(
-			(Object.keys(WEAPON_PARTS) as WeaponLook[]).map((look) => [look, weapon(look)])
+			(Object.keys(WEAPON_PARTS) as WeaponLook[]).map((look) => [
+				look,
+				this.buildWeapon(look, colors)
+			])
 		) as typeof this.weapons;
 		this.state = 'ready';
+	}
+
+	private buildWeapon(look: WeaponLook, colors: ShipColors): WeaponMesh {
+		const mesh = (parts: ModelPart[]) =>
+			uploadModel(
+				this.gl,
+				buildShipMesh({ parts, engines: [], hardpoints: { guns: [], turrets: [] } }, colors)
+			);
+		const { base, barrels } = WEAPON_PARTS[look];
+		return { base: mesh(base), barrels: mesh(barrels) };
+	}
+
+	/** Main batteries are part of the ship, so they're painted in its colors. */
+	private weaponMesh(look: WeaponLook, built: BuiltShip): WeaponMesh {
+		if (look !== 'battery') return this.weapons[look];
+		return (built.battery ??= this.buildWeapon(look, built.look.colors));
 	}
 
 	/** Gives one ship a look of its own, until it leaves. */
@@ -771,10 +821,11 @@ export class ShipRenderer {
 		return built;
 	}
 
-	private discard({ meshes, shell, heights }: BuiltShip): void {
+	private discard({ meshes, shell, heights, battery }: BuiltShip): void {
 		if (heights) this.gl.deleteTexture(heights);
 		if (shell) this.shields.discard(shell);
-		for (const mesh of meshes) if (mesh) deleteModel(this.gl, mesh);
+		for (const mesh of [...meshes, battery?.base, battery?.barrels])
+			if (mesh) deleteModel(this.gl, mesh);
 	}
 
 	/** The simplest mesh that still looks right for a ship this many pixels long. */
@@ -958,7 +1009,7 @@ export class ShipRenderer {
 		const { at, aim, recoil = 0 } = shown;
 		const { length } = this.ships[ship.shipClass].stats;
 		const ends = MUZZLES[lookOf(shown)];
-		const scale = weaponSize(length) / (length / 2);
+		const scale = scaleOf(shown, length);
 		const [x, y, z] = ends[shot % ends.length];
 		const end: Hardpoint['at'] = [x, y - recoil * RECOIL, z];
 		return this.spot(id, ship, onWeapon(at, modelAim(ship.angle, aim), end, scale));
@@ -972,7 +1023,8 @@ export class ShipRenderer {
 		y: number,
 		{ accent, faction }: ShipPaint,
 		light: ShipLight = { sun: PLAIN_SUNLIGHT, star: null },
-		weapons: ShownWeapon[] = [],
+		/** Without any given, a ship still shows its main battery. */
+		weapons?: ShownWeapon[],
 		/** Draws only the weapons, at this size against the ship's, for a picture of them on their own. */
 		weaponsAlone?: number
 	): void {
@@ -1041,10 +1093,14 @@ export class ShipRenderer {
 			if (cull) gl.disable(gl.CULL_FACE);
 		}
 		if (shade) gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
-		const scale = weaponsAlone ?? weaponSize(stats.length) / (stats.length / 2);
-		for (const shown of weapons) {
+		const resting = () =>
+			(shape.hardpoints.heavy ?? []).map(
+				(place): ShownWeapon => ({ mount: 'heavy', ...place, aim: 0 })
+			);
+		for (const shown of weapons ?? resting()) {
+			const scale = weaponsAlone ?? scaleOf(shown, stats.length);
 			const { at, aim: wanted, recoil = 0 } = shown;
-			const { base, barrels } = this.weapons[lookOf(shown)];
+			const { base, barrels } = this.weaponMesh(lookOf(shown), built);
 			const aim = modelAim(ship.angle, wanted);
 			gl.uniform1f(this.uniforms['hull.uAim'], aim);
 			for (const [part, back] of [
