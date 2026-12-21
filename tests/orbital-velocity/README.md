@@ -1,0 +1,47 @@
+# Orbital Velocity tests
+
+From the Clan Orb repository root, with the project's development dependencies installed and Node 20 or newer active, run
+
+```sh
+node --test tests/orbital-velocity.test.mjs
+```
+
+The command runs only the Orbital Velocity suites. A clean run ends with zero failures and exit code 0. A failure names the behavior and reports the assertion or load error. For a focused rerun, use a single file such as `node --test tests/orbital-velocity/combat.mjs`.
+
+If PowerShell finds an old Node version, check `node -v`. With the local Node 22 installation used during development you can also run
+
+```powershell
+& "$HOME/.nvm/versions/node/v22.17.0/bin/node.exe" --test tests/orbital-velocity.test.mjs
+```
+
+## When to run
+
+Run the suite before and after a refactor and before shipping gameplay, data or editor changes. It runs independently of `npm run build` and `npm run check`. For a build that stops if the tests fail, use the following command in Bash, Command Prompt or PowerShell 7+ with a compatible Node version active.
+
+```sh
+node --test tests/orbital-velocity.test.mjs && npm run build
+```
+
+For consistent automatic enforcement, put the test command in CI before the build. This directory adds no build hooks or CI jobs. An assistant can run the suite during a coding task. A future session may need the command pointed out to it.
+
+## What the suites protect
+
+| File              | Coverage                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `flight.mjs`      | Flight, docking against moving targets, target selection, autopilot convergence, jump phases and gateways     |
+| `ships.mjs`       | Pilot saves, options, ship tuning, hardpoints, outfit limits, damage, fuel, repair and afterburner            |
+| `systems.mjs`     | Map references, pathfinding, generated systems, orbits, object editing, asteroid placement and mesh integrity |
+| `combat.mjs`      | Collisions, breakup, weapon tuning, turret state, reloads, hit ordering, beams, bombs and homing              |
+| `multiplayer.mjs` | Remote interpolation, NPC traffic, room updates, travel, refitting and save behavior                          |
+| `page.mjs`        | Page loading, signed-in and anonymous title screens, port services, shipyard and outfitter controls           |
+
+Node's built-in test runner reports results. The project's existing Vite and Svelte dependencies load the source files in memory, including JSON and Svelte components. `game.mjs` supplies the loader and shared fixtures. `storage.mjs` stands in for database reads and writes. The tests use production game rules with developer overrides disabled. They require no running site, database, account, browser, GPU or extra test framework.
+
+Most tests exercise one rule. A few run related modules together, such as steering and movement or saving a refit on disconnect. Catalog tests automatically check newly registered ships, weapons and systems. Some examples intentionally use today's shuttle capacity, equipment bonuses, port services and map routes. When changing those rules, inspect any failure before updating the expected behavior.
+
+## Extending coverage
+
+- Add a regression test for each fixed gameplay bug. Reproduce it first, then verify that the fix makes the same test pass.
+- Prefer observable results, bounded simulations and seeded randomness. Keep test data independent of player accounts and avoid modifying shared catalog objects.
+- Add cases to the closest suite. Register a new suite with an import in the parent `orbital-velocity.test.mjs` entry point.
+- Keep a browser playthrough for input, focus, resizing, actual WebGL output, shaders and frame pacing. Use two clients and a disposable test account to verify live socket behavior and database persistence. Server-rendered HTML and in-memory room tests cannot verify those paths.

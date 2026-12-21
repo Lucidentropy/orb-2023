@@ -1,0 +1,199 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { close, data, page } from './game.mjs';
+
+const { SYSTEMS, findSystem, pathBetween } = await data('systems/index');
+const { generateSystem } = await data('systems/generate');
+const { moveObjects, motionOf, readOrbit, setOrbit, withSpeed, letGo, restingPlace } =
+	await data('orbits');
+const { newObjectEntry, withAdded, takenFrom, putBack, takeOut, newObjectId } =
+	await data('addedObjects');
+const { scatterAsteroids, generateAsteroid } = await page('asteroids.ts');
+const { ASTEROID_CLASSES, ASTEROID_CLEARANCE } = await data('asteroids');
+const { SHIPS } = await data('ships');
+const { buildShipMesh, SHIP_FLOATS, DETAIL_LEVELS } = await page('modelMesh.ts');
+
+describe('System map and generation', () => {
+	test('system IDs and local object IDs are unique, and links, gates and orbit parents resolve', () => {
+		assert.equal(new Set(SYSTEMS.map((s) => s.id)).size, SYSTEMS.length);
+		for (const system of SYSTEMS) {
+			const objects = new Map(system.objects.map((o) => [o.id, o]));
+			assert.equal(objects.size, system.objects.length, system.id);
+			for (const id of system.links) assert.ok(findSystem(id), system.id + ' -> ' + id);
+			for (const object of objects.values()) {
+				const key = system.id + '/' + object.id;
+				const { gateway } = object;
+				if (gateway)
+					assert.ok(
+						findSystem(gateway.system)?.objects.some((o) => o.id === gateway.object),
+						key
+					);
+				const seen = new Set();
+				let parent = object;
+				while (parent.orbit?.parent) {
+					assert.ok(!seen.has(parent), 'orbit cycle at ' + key);
+					seen.add(parent);
+					parent = objects.get(parent.orbit.parent);
+					assert.ok(parent, 'missing parent of ' + key);
+				}
+			}
+		}
+	});
+	test('routing takes the fewest ordinary jumps and distinguishes no travel from unreachable', () => {
+		const home = findSystem('home');
+		const sol = findSystem('sol');
+		assert.deepEqual(pathBetween(home, home), []);
+		assert.deepEqual(
+			pathBetween(home, sol).map((s) => s.id),
+			['quillon', 'sol']
+		);
+		assert.equal(pathBetween({ links: [] }, sol), null);
+	});
+	test('seeded systems reproduce object layouts and apply saved changes without rerolling neighbors', () => {
+		const recipe = {
+			id: 'test',
+			name: 'Test',
+			map: { x: 0, y: 0 },
+			links: [],
+			seed: 71,
+			planets: [3, 3],
+			stations: [1, 1],
+			asteroids: 'few'
+		};
+		const original = generateSystem(recipe, {});
+		assert.deepEqual(generateSystem(recipe, {}), original);
+		const station = original.objects.find((o) => o.kind === 'station');
+		const edited = generateSystem(recipe, { [station.id]: { name: 'Rebuilt' } });
+		assert.equal(edited.objects.find((o) => o.id === station.id).name, 'Rebuilt');
+		assert.deepEqual(
+			edited.objects.filter((o) => o.id !== station.id),
+			original.objects.filter((o) => o !== station)
+		);
+	});
+});
+
+const orbit = { parent: null, distance: 1000, speed: 0.1, angle: 0, start: 0, tilt: 0 };
+function family() {
+	const planet = { id: 'planet', x: 20, y: 50, orbit: { ...orbit } };
+	const moon = {
+		id: 'moon',
+		x: 1,
+		y: 2,
+		orbit: { ...orbit, parent: 'planet', distance: 100, speed: -0.05 }
+	};
+	const satellite = { id: 'sat', x: 0, y: 0, orbit: { ...orbit, parent: 'moon', distance: 10 } };
+	return { planet, moon, satellite, objects: [satellite, moon, planet] };
+}
+
+describe('Orbits and system editing', () => {
+	test('children inherit parent motion even when loaded first, independent of frame history', () => {
+		const { objects, moon, satellite } = family();
+		moveObjects(objects, 0);
+		close(moon.x, 1100);
+		close(motionOf(moon).vy, 95);
+		close(satellite.x, 1110);
+		close(motionOf(satellite).vy, 96);
+		moveObjects(objects, 1700000000000);
+		moveObjects(objects, 0);
+		close(moon.x, 1100);
+		close(motionOf(moon).vy, 95);
+	});
+	test('invalid parent chains and out-of-range values differ from explicitly removing an orbit', () => {
+		const { objects, planet, moon } = family();
+		for (const parent of ['missing', 'planet', 'moon', 'sat']) {
+			assert.equal(readOrbit({ ...orbit, parent }, planet, objects), undefined, parent);
+		}
+		assert.equal(readOrbit({ ...orbit, speed: 1 }, planet, objects), undefined);
+		assert.equal(readOrbit(null, planet, objects), null);
+		assert.deepEqual(readOrbit(moon.orbit, moon, objects), moon.orbit);
+	});
+	test('changing direction keeps the current position and disabling orbit restores the original one', () => {
+		const { planet, objects } = family();
+		const time = 123456;
+		moveObjects(objects, time);
+		const { x, y } = planet;
+		setOrbit(planet, withSpeed(planet.orbit, -0.04, time));
+		moveObjects(objects, time);
+		close(planet.x, x, 0.01);
+		close(planet.y, y, 0.01);
+		assert.deepEqual(restingPlace(planet), { x: 20, y: 50 });
+		setOrbit(planet, null);
+		assert.deepEqual([planet.x, planet.y], [20, 50]);
+		assert.deepEqual(motionOf(planet), { vx: 0, vy: 0, depth: 0 });
+	});
+	test('removing an orbiting parent preserves the child position and leaves grandchildren attached', () => {
+		const { objects, planet, moon, satellite } = family();
+		moveObjects(objects, 0);
+		assert.deepEqual(letGo(planet, objects, 0), [moon]);
+		assert.equal(moon.orbit.parent, null);
+		assert.equal(satellite.orbit.parent, moon.id);
+		moveObjects([moon, satellite], 0);
+		close(moon.x, 1100);
+		close(satellite.x, 1110);
+	});
+	test('added objects survive save, removal and restoration without ID collisions or dangling parents', () => {
+		const entry = newObjectEntry({ kind: 'planet', style: 'earthlike' }, 'New World', 22.7, -1.2);
+		const id = newObjectId('home', entry.name, []);
+		const objects = withAdded(
+			{ [id]: { ...entry, orbit: { ...orbit, parent: 'gone' } }, removed: [id] },
+			[]
+		);
+		assert.equal(objects.length, 0);
+		const [world] = takenFrom(objects);
+		putBack(world, objects);
+		assert.deepEqual([world.kind, world.x, world.y, world.orbit.parent], ['planet', 23, -1, null]);
+		assert.equal(takenFrom(objects).length, 0);
+		assert.notEqual(newObjectId('home', 'New World!', objects), id);
+		takeOut(world, objects);
+		assert.deepEqual(takenFrom(objects), [world]);
+		assert.equal(objects.length, 0);
+	});
+});
+
+describe('Procedural geometry', () => {
+	test('seeded asteroid belts respect their boundaries, object clearance and each other', () => {
+		const field = {
+			seed: 18,
+			counts: { large: 2, medium: 5, small: 20 },
+			belt: [500, 1600],
+			materials: { stone: 1 }
+		};
+		const port = { x: 700, y: 50, radius: 400 };
+		const rocks = scatterAsteroids(field, [port]);
+		assert.equal(rocks.length, 27);
+		assert.deepEqual(scatterAsteroids(field, [port]), rocks);
+		for (const [i, rock] of rocks.entries()) {
+			const { x, y, radius } = rock;
+			const r = Math.hypot(x, y);
+			assert.ok(r - radius >= 500 && r + radius <= 1600);
+			assert.ok(Math.hypot(x - port.x, y - port.y) >= radius + port.radius + ASTEROID_CLEARANCE);
+			for (const other of rocks.slice(0, i))
+				assert.ok(Math.hypot(x - other.x, y - other.y) >= radius + other.radius);
+		}
+		assert.deepEqual(scatterAsteroids(field, [{ x: 0, y: 0, radius: 2000 }]), []);
+	});
+	test('each asteroid size builds finite vertices and complete, in-bounds triangles', () => {
+		for (const [size, type] of Object.entries(ASTEROID_CLASSES)) {
+			const { vertices, indices } = generateAsteroid(12, type);
+			assert.ok(
+				vertices.length > 0 && vertices.length % 7 === 0 && vertices.every(Number.isFinite),
+				size
+			);
+			assert.ok(indices.length > 0 && indices.length % 3 === 0, size);
+			assert.ok(
+				indices.every((index) => index < vertices.length / 7),
+				size
+			);
+		}
+	});
+	test('all ship models produce complete finite triangles at every detail level', () => {
+		for (const { id, model, look } of Object.values(SHIPS)) {
+			const shape = model.build(look.details);
+			for (const level of DETAIL_LEVELS) {
+				const mesh = buildShipMesh(shape, look.colors, level);
+				assert.ok(mesh.length > 0 && mesh.length % (3 * SHIP_FLOATS) === 0, id);
+				assert.ok(mesh.every(Number.isFinite), id + ' detail ' + level.round);
+			}
+		}
+	});
+});

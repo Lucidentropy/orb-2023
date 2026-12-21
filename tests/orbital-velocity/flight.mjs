@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { close, data, logic, page, ship } from './game.mjs';
+
+const { fly, brake, approach, shortestTurn, distanceTo } = await logic('flight');
+const { Autopilot } = await logic('autopilot');
+const { Jump, distanceToJumpRange } = await logic('jump');
+const { moveObjects, motionOf } = await data('orbits');
+const { closestLandable, objectAt } = await page('targeting.ts');
+const stats = { acceleration: 200, maxSpeed: 400, length: 34, turnRate: 3 };
+const clear = () => null;
+
+describe('Flight and docking', () => {
+	test('steering across north takes the short turn even after multiple rotations', () => {
+		close(shortestTurn(6 * Math.PI - 0.1, 0.1), 0.2);
+		close(shortestTurn(0.1, -4 * Math.PI - 0.1), -0.2);
+	});
+
+	test('thrust accelerates north at angle zero and updates position in seconds', () => {
+		const s = ship({ thrust: true, vx: 5 });
+		fly(s, 100, 200, 0.5);
+		assert.deepEqual([s.x, s.y, s.vx, s.vy], [2.5, -25, 5, -50]);
+	});
+
+	test('speed is capped on the vector, preserving overspeed from an earlier boost', () => {
+		const s = ship({ thrust: true, vx: 80, vy: -60 });
+		fly(s, 100, 100, 1);
+		close(Math.hypot(s.vx, s.vy), 100);
+		close(s.vy / s.vx, -2);
+		const boosted = ship({ vy: -180, thrust: true });
+		fly(boosted, 50, 100, 1);
+		assert.equal(boosted.vy, -180);
+		boosted.thrust = false;
+		fly(boosted, 50, 100, 1);
+		assert.equal(boosted.y, -360);
+	});
+
+	test('braking preserves direction, stops without reversing and then disengages', () => {
+		const s = ship({ vx: 30, vy: 40 });
+		assert.equal(brake(s, 50, 0.5), true);
+		assert.deepEqual([s.vx, s.vy], [15, 20]);
+		brake(s, 50, 2);
+		assert.equal(Math.hypot(s.vx, s.vy), 0);
+		assert.equal(brake(s, 50, 1), false);
+	});
+
+	test('landing reach starts at the rim and includes the large ship shuttle allowance', () => {
+		const port = { x: 0, y: 0, radius: 100 };
+		assert.equal(distanceTo(port, ship()), 0);
+		assert.equal(approach(port, ship({ x: 140, vx: 100 })), 'ready');
+		assert.equal(approach(port, ship({ x: 140, vx: 100.1 })), 'fast');
+		assert.equal(approach(port, ship({ x: 155 })), 'far');
+		assert.equal(approach(port, ship({ x: 155 }), 15), 'ready');
+	});
+
+	test('landing and autopilot measure speed relative to an orbiting port', () => {
+		const port = {
+			kind: 'station',
+			radius: 40,
+			x: 0,
+			y: 0,
+			id: 'port',
+			orbit: { parent: null, distance: 1500, angle: 0, start: 0, tilt: 0, speed: 0.1 }
+		};
+		moveObjects([port], 0);
+		const s = ship({ x: 1500 });
+		assert.equal(approach(port, s), 'fast');
+		s.vy = 152;
+		assert.equal(approach(port, s), 'ready');
+		assert.ok(new Autopilot(port, true).steer(s, stats, 1 / 60, clear));
+		close(s.vy, 150);
+		close(s.vx, motionOf(port).vx);
+	});
+
+	test('nearest destination uses edge distance, skips scenery and includes gateways', () => {
+		const scenery = { x: 0, y: 0, radius: 5 };
+		const planet = { x: 140, y: 0, radius: 120, landable: true };
+		const gate = { x: 60, y: 0, radius: 20, gateway: { system: 'sol' } };
+		assert.equal(closestLandable([scenery], ship()), null);
+		assert.equal(closestLandable([scenery, gate, planet], ship()), planet);
+		assert.equal(closestLandable([scenery, gate], ship()), gate);
+	});
+
+	test('targeting picks the top object without swallowing clicks through a remnant', () => {
+		const planet = { x: 0, y: 0, radius: 200 };
+		const cloud = { kind: 'phenomenon', phenomenon: 'remnant', x: 0, y: 0, radius: 1500 };
+		assert.equal(objectAt([planet, cloud], 1, 1), cloud);
+		assert.equal(objectAt([planet, cloud], 150, 0), planet);
+		assert.equal(objectAt([planet, cloud], 400, 0), null);
+	});
+});
+
+describe('Autopilot', () => {
+	for (const retros of [false, true]) {
+		test(
+			'turns, flies and stops at a waypoint ' + (retros ? 'using retros' : 'by flipping'),
+			() => {
+				const s = ship({ angle: Math.PI });
+				const target = { x: 900, y: -1200 };
+				const pilot = new Autopilot(target);
+				let usedRetros = false;
+				for (let frame = 0; frame < 60 * 30; frame++) {
+					if (pilot.steer(s, stats, 1 / 60, clear, retros)) {
+						assert.ok(Math.hypot(target.x - s.x, target.y - s.y) < 20);
+						assert.equal(Math.hypot(s.vx, s.vy), 0);
+						assert.equal(s.thrust || s.retro, false);
+						assert.equal(usedRetros, retros);
+						return;
+					}
+					usedRetros ||= s.retro;
+					fly(s, stats.acceleration, stats.maxSpeed, 1 / 60);
+				}
+				assert.fail('Did not arrive in 30 simulated seconds');
+			}
+		);
+	}
+	test('steers away from a rock just right of the flight path before burning', () => {
+		const s = ship();
+		const pilot = new Autopilot({ x: 0, y: -900 });
+		pilot.steer(s, stats, 1 / 60, () => ({ x: 5, y: -90, radius: 50 }));
+		assert.ok(s.angle < 0 && Math.abs(s.angle) <= stats.turnRate / 60);
+		assert.equal(s.thrust, false);
+	});
+});
+
+const west = { map: { x: 0, y: 0 } };
+const east = { map: { x: 10, y: 0 } };
+
+function advance(jump, phase) {
+	for (let i = 0; i < 1200 && jump.phase !== phase; i++) jump.step(1 / 60, stats);
+	assert.equal(jump.phase, phase);
+}
+
+describe('Hyperspace', () => {
+	test('distance remaining is radial and never negative', () => {
+		assert.equal(distanceToJumpRange(ship({ x: 300, y: 400 }), 700), 200);
+		assert.equal(distanceToJumpRange(ship({ x: -800 }), 700), 0);
+	});
+	test('charging can be cancelled after the engines have stopped', () => {
+		const s = ship({ vx: 120, vy: 80, boost: true, retro: true });
+		const jump = new Jump(west, east, s, { jumpDistance: 1000 });
+		assert.ok(s.jumping && !s.boost && !s.retro);
+		advance(jump, 'charge');
+		assert.equal(Math.hypot(s.vx, s.vy), 0);
+		jump.step(0.4, stats);
+		assert.ok(jump.charge > 0 && jump.charge < 1);
+		assert.ok(jump.cancel());
+		assert.ok(!s.jumping && !s.thrust);
+	});
+
+	test('launch commits the jump and reduced motion reaches the same inbound trajectory', () => {
+		const results = [false, true].map((calm) => {
+			const s = ship({ x: 2000 });
+			const jump = new Jump(west, east, s, { jumpDistance: 1800, calm });
+			advance(jump, 'launch');
+			assert.equal(jump.charge, 1);
+			assert.equal(jump.cancel(), false);
+			jump.step(0.5, stats);
+			assert.equal(jump.rush.x === 0, calm);
+			advance(jump, 'tunnel');
+			advance(jump, 'arrive');
+			advance(jump, 'done');
+			assert.ok(!s.jumping && !s.thrust);
+			assert.ok(s.x < -1800 && s.vx > 0 && s.vx < stats.maxSpeed);
+			close(s.y, 0);
+			return s;
+		});
+		assert.deepEqual(results[0], results[1]);
+	});
+
+	test('gateway bypasses charging, shrinks on entry and clears the exit rim', () => {
+		const entry = { x: 0, y: 0, radius: 100 };
+		const exit = { x: -300, y: 200, radius: 120 };
+		const s = ship({ x: 100 });
+		const jump = Jump.through(west, east, s, { entry, exit, calm: false });
+		assert.equal(jump.phase, 'enter');
+		assert.equal(jump.cancel(), false);
+		jump.step(0.5, stats);
+		assert.ok(jump.scale > 0 && jump.scale < 1);
+		advance(jump, 'tunnel');
+		close(s.x, entry.x);
+		advance(jump, 'done');
+		assert.ok(s.x < exit.x - exit.radius && s.vx < 0);
+		close(s.y, exit.y);
+		assert.equal(jump.scale, 1);
+		assert.equal(s.jumping, false);
+	});
+});

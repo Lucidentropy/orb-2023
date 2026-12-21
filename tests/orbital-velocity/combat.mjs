@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { close, data, page, ship } from './game.mjs';
+
+const { collide } = await page('collisions.ts');
+const { breakRock, movePiece } = await page('rockPieces.ts');
+const { ROCK_BREAKUP } = await data('asteroids');
+const { WEAPONS, rangeOf } = await data('weapons');
+const { weaponSettings, readWeaponSettings, tuneWeapon } = await data('weaponTuning');
+const { newTurret, turretWeapon, readDefenses } = await data('defenses');
+const { DefenseTurrets } = await page('defenseTurrets.ts');
+const { Shots } = await page('shots.ts');
+
+describe('Collisions and debris', () => {
+	const body = (x, vx, mass = 1) => ({ x, y: 0, vx, vy: 5, mass, radius: 10 });
+	test('no impulse at a tangent, or while separating after overlap', () => {
+		const a = body(0, -10),
+			b = body(20, 10);
+		assert.equal(collide(a, b), null);
+		b.x = 18;
+		assert.equal(collide(a, b), 0);
+		assert.deepEqual([a.vx, b.vx, b.x - a.x], [-10, 10, 20]);
+	});
+	test('impact conserves momentum, damps closing speed and moves the light body farther', () => {
+		const a = body(0, 30),
+			b = body(15, -10, 4);
+		assert.equal(collide(a, b), 40);
+		close(a.vx + 4 * b.vx, -10);
+		close(b.vx - a.vx, 22);
+		assert.deepEqual([a.vy, b.vy], [5, 5]);
+		close(b.x - a.x, 20);
+		assert.ok(-a.x > b.x - 15);
+	});
+	test('identical centers separate without an undefined collision normal', () => {
+		const a = body(0, 0),
+			b = body(0, 0);
+		assert.equal(collide(a, b), 0);
+		close(Math.hypot(a.x - b.x, a.y - b.y), 20);
+	});
+	test('breakup preserves the configured volume fraction and small fragments expire', () => {
+		const rock = { x: 0, y: 0, radius: 5, color: [1, 1, 1] };
+		const fragments = breakRock(rock, () => 0);
+		assert.ok(
+			fragments.length >= ROCK_BREAKUP.pieces[0] && fragments.length <= ROCK_BREAKUP.pieces[1]
+		);
+		close(
+			fragments.reduce((total, p) => total + p.radius ** 3, 0),
+			rock.radius ** 3 * ROCK_BREAKUP.volume
+		);
+		for (const p of fragments) {
+			assert.ok(p.x * p.vx + p.y * p.vy > 0);
+			assert.equal(movePiece(p, ROCK_BREAKUP.crumbleSeconds[1] + 1), false);
+			assert.equal(p.radius, 0);
+		}
+	});
+});
+
+describe('Weapon tuning and station defenses', () => {
+	test('every weapon round trips through the editor, dropping unknown fields', () => {
+		for (const weapon of Object.values(WEAPONS)) {
+			const settings = weaponSettings(weapon);
+			assert.deepEqual(readWeaponSettings(weapon, { ...settings, typo: 5 }), settings, weapon.id);
+			assert.equal(readWeaponSettings(weapon, { ...settings, reload: 0 }), null, weapon.id);
+		}
+	});
+	test('missile controls validate nested fields and update the existing weapon in place', () => {
+		const missile = structuredClone(WEAPONS.missile);
+		const settings = weaponSettings(missile);
+		for (const bad of [
+			{ 'smoke.color': [0, 1] },
+			{ 'seeker.ships': 'yes' },
+			{ 'damage.hull': undefined },
+			{ homing: 7 }
+		]) {
+			assert.equal(readWeaponSettings(missile, { ...settings, ...bad }), null);
+		}
+		const damage = missile.damage;
+		tuneWeapon(missile, { 'damage.hull': 101, 'seeker.rocks': false });
+		assert.equal(damage.hull, 101);
+		assert.equal(missile.seeker.rocks, false);
+	});
+	test('range accounts for acceleration before and after reaching cruise speed', () => {
+		const rocket = { ...WEAPONS.rocket, speed: 100, acceleration: 50 };
+		close(rangeOf({ ...rocket, life: 1 }), 25);
+		close(rangeOf({ ...rocket, life: 3 }), 200);
+		assert.equal(rangeOf(WEAPONS.bomb), WEAPONS.bomb.blast);
+	});
+	test('turret speed changes flight time independently of range and damage', () => {
+		const base = WEAPONS['laser-turret'];
+		const turret = { ...newTurret({ radius: 100 }, 0), speed: 2, range: 1.5, damage: 3 };
+		const gun = turretWeapon(turret);
+		close(gun.speed, base.speed * 2);
+		close(rangeOf(gun), rangeOf(base) * 1.5);
+		close(gun.damage.hull, base.damage.hull * 3);
+		assert.deepEqual(readDefenses([turret]), [turret]);
+		assert.equal(readDefenses([{ ...turret, weapon: 'obsolete' }]), null);
+		assert.equal(readDefenses(Array(25).fill(turret)), null);
+	});
+	test('broken defenses stay silent while a working turret fires at an aligned rock', () => {
+		const station = { id: 'test', kind: 'station', x: 0, y: 0, radius: 80 };
+		const gun = { ...newTurret(station, 0), angle: 0 };
+		station.defenses = [gun, { ...gun, broken: true }];
+		const defenses = new DefenseTurrets();
+		const placed = defenses.placed({ objects: [station] });
+		assert.equal(placed.length, 2);
+		defenses.step(
+			placed,
+			0.02,
+			{ nearest: () => ({ x: 0, y: -200 }), strike: () => null },
+			{ muzzle: () => [0, 0] }
+		);
+		assert.deepEqual(
+			placed.map((t) => defenses.shown(t).recoil),
+			[1, 0]
+		);
+	});
+});
+
+// Stub the renderer's spatial queries, keeping actual firing, movement and damage.
+function battle(id, overrides = {}) {
+	const shots = new Shots();
+	const weapon = { ...WEAPONS[id], spread: 0, ...overrides };
+	const gun = { index: 0, mount: 'gun', weapon };
+	const damage = [];
+	const rocks = {
+		strike: () => null,
+		within: () => [],
+		damage: (rock, amount, push) => {
+			damage.push({ rock, amount, push });
+			return true;
+		}
+	};
+	const fire = (dt = 1 / 60) => shots.fire(ship(), [gun], true, dt, rocks, () => [0, 0]);
+	const step = (dt, find = () => null) => shots.step(dt, rocks, find);
+	return { shots, rocks, fire, step, damage, weapon };
+}
+
+describe('Weapons in flight', () => {
+	const rock = { x: 0, y: -55, radius: 10 };
+	const strike = () => ({ rock, at: { x: 0, y: -45 } });
+	test('a held trigger respects reload, and each bolt damages the rock once', () => {
+		const { rocks, fire, step, damage, weapon } = battle('laser', { speed: 1000, reload: 0.25 });
+		rocks.strike = strike;
+		fire();
+		fire(0.1);
+		const hits = step(0.05);
+		assert.equal(hits.length, 1);
+		assert.ok(hits[0].broke);
+		assert.equal(damage[0].amount, weapon.damage.hull);
+		assert.deepEqual(step(0.05), []);
+		fire(0.16);
+		assert.equal(step(0.05).length, 1);
+		assert.equal(damage.length, 2);
+	});
+	test('a bolt hits a ship along its path but cannot hit through a nearer rock', () => {
+		for (const before of [true, false]) {
+			const { rocks, fire, step, damage } = battle('laser', { speed: 1000 });
+			rocks.strike = strike;
+			fire();
+			const [hit] = step(0.1, (_, y) => (y <= (before ? -20 : -60) ? 'other' : null));
+			assert.equal(hit.ship, before ? 'other' : null);
+			assert.equal(hit.rock, before ? null : rock);
+			assert.equal(damage.length, before ? 0 : 1);
+		}
+	});
+	test('beams damage immediately, queue a single hit and clear on system change', () => {
+		const { rocks, fire, step, shots, damage } = battle('particle-beam');
+		rocks.strike = strike;
+		fire();
+		assert.equal(damage.length, 1);
+		assert.equal(step(0.01).length, 1);
+		assert.deepEqual(step(0.01), []);
+		fire(30);
+		assert.equal(damage.length, 2);
+		shots.clear();
+		assert.deepEqual(step(0.01), []);
+	});
+	test('a bomb waits to arm and damage falls off across the blast', () => {
+		const { rocks, fire, step, damage } = battle('bomb', { blast: 100, life: 5 });
+		rocks.within = () => [{ ...rock, y: -15 }, rock];
+		fire();
+		assert.deepEqual(step(0.5), []);
+		assert.equal(step(0.2).length, 2);
+		assert.ok(damage[0].amount > damage[1].amount && damage[1].amount > 0);
+		assert.deepEqual(step(1), []);
+	});
+	test('missiles prefer a valid locked ship and fall back to a rock for an undersized ship', () => {
+		for (const size of [5, 50]) {
+			const { shots, rocks, fire, step } = battle('missile', {
+				seeker: { smallest: 10, rocks: true, ships: true, view: 1 },
+				homing: 2
+			});
+			shots.ships = [{ id: 'target', x: 50, y: -100, size }];
+			shots.locked = 'target';
+			rocks.within = () => [{ ...rock, x: -20 }];
+			rocks.has = () => true;
+			let endX;
+			rocks.strike = (_x, _y, x) => {
+				endX = x;
+				return null;
+			};
+			fire();
+			step(0.05);
+			assert.equal(Math.sign(endX), size === 5 ? -1 : 1);
+		}
+	});
+});

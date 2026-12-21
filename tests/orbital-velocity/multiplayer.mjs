@@ -1,0 +1,269 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { close, data, logic, page, server, ship, storage } from './game.mjs';
+
+const { ShipPlayback } = await page('shipPlayback.ts');
+const { orbitalVelocity } = await server('orbitalVelocity');
+const { Traffic } = await server('orbitalVelocityTraffic');
+const { SHIPS } = await data('ships');
+const { SYSTEM_RADIUS } = await data('space');
+const { findSystem } = await data('systems/index');
+const { newShip } = await data('pilotSave');
+const { fuelCapacityOf } = await data('outfits');
+const { seededRandom } = await logic('random');
+const { classOdds, readTraffic, savedTraffic } = await data('traffic');
+
+describe('Remote ship playback', () => {
+	const sample = (at, x, angle = 0) => ship({ id: 'other', at, x, vx: 100, angle });
+	test('interpolates at delayed server time across the angle seam despite different clocks', () => {
+		const playback = new ShipPlayback();
+		playback.receive(1000, 5000, [sample(1000, 0, 2 * Math.PI - 0.1)]);
+		playback.receive(1200, 5200, [sample(1200, 20, 0.1)]);
+		const other = new Map(playback.positions(5250)).get('other');
+		close(other.x, 10);
+		close(Math.cos(other.angle), 1);
+	});
+	test('duplicate and stale samples are ignored and missing updates only coast for one second', () => {
+		const playback = new ShipPlayback();
+		playback.receive(1000, 1000, [sample(1000, 10)]);
+		playback.receive(1100, 1100, [sample(1000, 1000), sample(900, 1000)]);
+		const other = new Map(playback.positions(10000)).get('other');
+		close(other.x, 110);
+	});
+	test('departures remove only missing ships, and a jump clears the rest', () => {
+		const playback = new ShipPlayback();
+		playback.receive(1000, 1000, [sample(1000, 0), { ...sample(1000, 50), id: 'second' }]);
+		playback.keep(new Set(['second']));
+		assert.deepEqual([...new Map(playback.positions(1100)).keys()], ['second']);
+		playback.clear();
+		assert.deepEqual([...playback.positions(1200)], []);
+	});
+});
+
+describe('NPC traffic', () => {
+	test('group weighting adds its share without losing total probability', () => {
+		const base = savedTraffic({});
+		const odds = (traffic) => new Map(classOdds(traffic).map(([s, p]) => [s.id, p]));
+		const normal = odds(base);
+		const heavy = odds({ ...base, groups: { miners: 1 } });
+		close(
+			[...heavy.values()].reduce((a, b) => a + b, 0),
+			1
+		);
+		close(heavy.get('miner'), (normal.get('miner') + 0.8) / 2);
+		close(heavy.get('shuttle'), normal.get('shuttle') / 2);
+		close(heavy.get('defense-platform'), 0);
+	});
+	test('bad traffic edits are rejected while partial old files keep their valid settings', () => {
+		const good = savedTraffic({});
+		assert.deepEqual(readTraffic(good), good);
+		for (const bad of [
+			{ groups: { retired: 1 } },
+			{ every: [40, 10] },
+			{ most: -1 },
+			{ ships: { miner: NaN } },
+			{ factions: { blue: 12 } }
+		]) {
+			assert.equal(readTraffic({ ...good, ...bad }), null);
+		}
+		const kept = savedTraffic({ traffic: { most: 2, every: [2, 1] } });
+		assert.equal(kept.most, 2);
+		assert.deepEqual(kept.every, good.every);
+	});
+	test('a seeded single-class system respects the arrival cap and keeps ships moving', (t) => {
+		t.mock.method(Math, 'random', seededRandom(123));
+		const system = structuredClone(findSystem('home'));
+		const ships = Object.fromEntries(Object.keys(SHIPS).map((id) => [id, id === 'miner' ? 1 : 0]));
+		system.traffic = { ...savedTraffic({}), most: 2, every: [1, 1], pilots: 0, fleets: 0, ships };
+		const traffic = new Traffic(system, 100000);
+		assert.ok(traffic.traders.length > 0);
+		const arrived = new Set();
+		for (let i = 1; i <= 200; i++) {
+			traffic.step(100000 + i * 50, 0.05);
+			assert.ok(traffic.traders.length <= 2);
+			for (const { ship: s, id } of traffic.traders) {
+				assert.equal(s.shipClass, 'miner');
+				assert.ok([s.x, s.y, s.vx, s.vy, s.angle].every(Number.isFinite));
+				if (!s.jumping && Math.hypot(s.vx, s.vy) > 0) arrived.add(id);
+			}
+		}
+		assert.ok(arrived.size > 0);
+	});
+});
+
+const pilot = { id: 'one', connected: true, guest: false };
+const guest = { id: 'two', connected: true, guest: true };
+
+function createRoom() {
+	storage.reset();
+	const deliveries = [];
+	const room = orbitalVelocity.createRoom({
+		send: (id, message) => deliveries.push({ id, message }),
+		sendAll: (ids, message) => {
+			for (const id of ids) deliveries.push({ id, message });
+		}
+	});
+	function update(player, changes = {}) {
+		room.message(player, { type: 'ship', system: 'home', ...ship(changes) });
+	}
+	// A reconnect requests the same snapshot as a tick without advancing NPC time.
+	function snapshot(player) {
+		deliveries.length = 0;
+		room.connection(player);
+		return deliveries.find((d) => d.id === player.id)?.message;
+	}
+	return { room, update, snapshot };
+}
+
+describe('Orbital Velocity room', () => {
+	test('waits for account loading, rejects malformed movement and bounds real updates', async () => {
+		const { room, update, snapshot } = createRoom();
+		storage.pilots.set(pilot.id, { ship: newShip('scout') });
+		room.join(pilot);
+		update(pilot);
+		assert.equal(snapshot(pilot), undefined);
+		await setImmediate();
+		update(pilot, {
+			x: 3e5,
+			y: 4e5,
+			vx: 3e4,
+			vy: 4e4,
+			angle: -Math.PI / 2,
+			boost: true,
+			retro: true
+		});
+		const [actual] = snapshot(pilot).ships;
+		assert.equal(actual.shipClass, 'scout');
+		close(actual.x, SYSTEM_RADIUS * 0.6);
+		close(actual.y, SYSTEM_RADIUS * 0.8);
+		close(Math.hypot(actual.vx, actual.vy), SHIPS.scout.stats.maxSpeed);
+		close(actual.angle, 1.5 * Math.PI);
+		assert.ok(!actual.boost && !actual.retro);
+		for (const bad of [
+			{ type: 'other' },
+			{ x: NaN },
+			{ angle: '0' },
+			{ vy: Infinity },
+			{ system: 'missing' }
+		]) {
+			update(pilot, bad);
+			assert.deepEqual(snapshot(pilot).ships, [actual]);
+		}
+	});
+	test('snapshots exclude pilots in another system and guests never persist', () => {
+		const { room, update, snapshot } = createRoom();
+		const other = { ...guest, id: 'three' };
+		room.join(guest);
+		room.join(other);
+		update(guest);
+		update(other, { system: 'sol', fuel: 40 });
+		assert.deepEqual(
+			snapshot(guest).ships.map((s) => s.id),
+			[guest.id]
+		);
+		assert.deepEqual(
+			snapshot(other).ships.map((s) => s.id),
+			[other.id]
+		);
+		room.leave(other);
+		assert.equal(snapshot(other), undefined);
+		assert.deepEqual(storage.reads, []);
+		assert.deepEqual(storage.writes, []);
+	});
+	test('a regular jump needs range and cannot exit into an unlinked system', () => {
+		const { room, update, snapshot } = createRoom();
+		room.join(guest);
+		update(guest, { jumping: true });
+		assert.equal(snapshot(guest).ships[0].jumping, false);
+		update(guest, { system: 'ashfall' });
+		assert.equal(snapshot(guest).system, 'home');
+		update(guest, { x: 3000, jumping: true });
+		assert.equal(snapshot(guest).ships[0].jumping, true);
+		update(guest, { system: null, jumping: true, x: 3000 });
+		assert.equal(snapshot(guest), undefined);
+		update(guest, { system: 'ember' });
+		assert.equal(snapshot(guest), undefined);
+		update(guest, { system: 'ashfall' });
+		assert.equal(snapshot(guest).system, 'ashfall');
+	});
+	test('a docked pilot stops and may swap at a shipyard but cannot refit without an outfitter', async () => {
+		const { room, update, snapshot } = createRoom();
+		room.join(pilot);
+		await setImmediate();
+		update(pilot, { landed: 'orb-prime', vx: 25, vy: 50, thrust: true });
+		const [docked] = snapshot(pilot).ships;
+		assert.deepEqual([docked.vx, docked.vy, docked.thrust], [0, 0, false]);
+		update(pilot, {
+			shipClass: 'scout',
+			fit: { mounts: [], outfits: ['fuel-tank'] },
+			landed: 'orb-prime'
+		});
+		room.leave(pilot);
+		assert.deepEqual(storage.writes, [
+			{
+				id: pilot.id,
+				slug: 'orbital-velocity',
+				save: {
+					system: 'home',
+					landed: 'orb-prime',
+					ship: newShip('scout')
+				}
+			}
+		]);
+	});
+	test('a legal refit survives disconnect, with the new tank capacity applied before saving', async () => {
+		const { room, update } = createRoom();
+		room.join(pilot);
+		await setImmediate();
+		update(pilot, { landed: 'orb-station' });
+		const fit = { mounts: ['laser'], outfits: ['fuel-tank'] };
+		update(pilot, { landed: 'orb-station', fit, fuel: 9999 });
+		room.leave(pilot);
+		assert.equal(storage.writes.length, 1);
+		const ship = { ...newShip('shuttle'), ...fit };
+		assert.deepEqual(storage.writes[0].save.ship, { ...ship, fuel: fuelCapacityOf(ship) });
+	});
+	test('in-flight updates cannot replace the owned ship or fit', async () => {
+		const { room, update } = createRoom();
+		room.join(pilot);
+		await setImmediate();
+		update(pilot);
+		update(pilot, { shipClass: 'scout', fit: { mounts: [], outfits: ['fuel-tank'] }, fuel: 85 });
+		room.leave(pilot);
+		assert.deepEqual(storage.pilots.get(pilot.id).ship, { ...newShip('shuttle'), fuel: 85 });
+	});
+	test('throttled saves keep the last system in hyperspace and flush the latest fuel on leave', async (t) => {
+		let now = 10000;
+		t.mock.method(Date, 'now', () => now);
+		const { room, update } = createRoom();
+		room.join(pilot);
+		await setImmediate();
+		update(pilot, { system: 'sol', x: 2000, jumping: true });
+		update(pilot, { system: null, jumping: true, fuel: 300 });
+		room.tick();
+		await setImmediate();
+		assert.equal(storage.writes.length, 1);
+		assert.equal(storage.writes[0].save.system, 'sol');
+		assert.equal(storage.writes[0].save.ship.fuel, 300);
+		now += 100;
+		update(pilot, { system: null, jumping: true, fuel: 250 });
+		room.tick();
+		assert.equal(storage.writes.length, 1);
+		room.leave(pilot);
+		assert.equal(storage.writes.length, 2);
+		assert.equal(storage.writes[1].save.ship.fuel, 250);
+	});
+	test('a failed pilot read cannot overwrite the stored save on disconnect', async (t) => {
+		const { room, update, snapshot } = createRoom();
+		const log = t.mock.method(console, 'error', () => {});
+		storage.pilots.set(pilot.id, Promise.reject(new Error('test read failure')));
+		room.join(pilot);
+		await setImmediate();
+		update(pilot, { landed: 'orb-prime', fuel: 11 });
+		assert.equal(snapshot(pilot).ships[0].landed, 'orb-prime');
+		room.leave(pilot);
+		assert.equal(log.mock.callCount(), 1);
+		assert.deepEqual(storage.writes, []);
+	});
+});
