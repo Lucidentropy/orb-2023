@@ -4,12 +4,21 @@
 		hardpointsOf,
 		jumpDistanceOf,
 		massOf,
+		OUTFIT_GROUPS,
+		WEAPON_GROUPS,
 		OUTFITS,
 		spaceUsed,
 		toughnessOf
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import type { MountKind, Outfit, SavedShip, ShipFit } from '$lib/types/orbitalVelocity';
+	import PrevNext from './PrevNext.svelte';
+	import type {
+		MountKind,
+		Outfit,
+		OutfitGroup,
+		SavedShip,
+		ShipFit
+	} from '$lib/types/orbitalVelocity';
 
 	const SIZE = 260;
 	const MOUNTS: Record<MountKind, string> = { gun: 'Gun', turret: 'Turret' };
@@ -108,6 +117,14 @@
 				{/if}
 			{/each}
 		</div>
+		{#if hardpoints.length > 1}
+			<PrevNext
+				index={slot}
+				count={hardpoints.length}
+				noun="hardpoint"
+				onpick={(at) => (slot = at)}
+			/>
+		{/if}
 		<ul class="m-0 flex list-none flex-col gap-1.5 p-0" aria-label="Hardpoints">
 			{#each hardpoints as { index, name } (index)}
 				{@const fitted = ship.mounts[index]}
@@ -147,42 +164,50 @@
 				{jumpDistanceOf(ship).toLocaleString('en-US')} out
 			</p>
 		</div>
-		<ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Outfits">
-			{#each Object.values(OUTFITS) as outfit (outfit.id)}
-				{@const fitted = !outfit.mount && ship.outfits.includes(outfit.id)}
-				{@const blocked = fitted ? null : problem(outfit)}
-				<li
-					class={[
-						'm-0 flex flex-wrap items-center gap-x-3 gap-y-2 border border-l-2 border-border-faint p-3',
-						fitted && 'border-l-orb-highlight'
-					]}
-				>
-					<div class="min-w-0 flex-1 basis-56">
-						<div class="game-text text-lg leading-tight text-white">
-							{outfit.name}
-							<span class="text-sm text-orb-muted">
-								{outfit.mount ? `${MOUNTS[outfit.mount]} · ` : ''}{outfit.mass} t
-							</span>
-						</div>
-						<div class="text-orb-highlight">{outfit.description}</div>
-						{#if blocked}<div class="text-orb-muted">{blocked}</div>{/if}
-					</div>
-					<button
-						class="btn-secondary"
-						disabled={!!blocked}
-						aria-label="{fitted ? 'Remove' : 'Fit'} the {outfit.name.toLowerCase()}"
-						onclick={() => (outfit.mount ? mount(placeFor(outfit), outfit) : toggle(outfit))}
+		{#each Object.entries(OUTFIT_GROUPS) as [group, title], at (group)}
+			{#if at === 0 || WEAPON_GROUPS.includes(group as OutfitGroup) !== WEAPON_GROUPS.includes(Object.keys(OUTFIT_GROUPS)[at - 1] as OutfitGroup)}
+				<h2 class="game-title game-title-small m-0 mt-2">
+					{WEAPON_GROUPS.includes(group as OutfitGroup) ? 'Weapons' : 'Ship systems'}
+				</h2>
+			{/if}
+			<h3 class="section-label m-0">{title}</h3>
+			<ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label={title}>
+				{#each Object.values(OUTFITS).filter((outfit) => outfit.group === group) as outfit (outfit.id)}
+					{@const fitted = !outfit.mount && ship.outfits.includes(outfit.id)}
+					{@const blocked = fitted ? null : problem(outfit)}
+					<li
+						class={[
+							'm-0 flex flex-wrap items-center gap-x-3 gap-y-2 border border-l-2 border-border-faint p-3',
+							fitted && 'border-l-orb-highlight'
+						]}
 					>
-						{#if fitted}
-							Remove
-						{:else if outfit.mount && !blocked}
-							Fit to {hardpoints[placeFor(outfit)].name.toLowerCase()}
-						{:else}
-							Fit
-						{/if}
-					</button>
-				</li>
-			{/each}
-		</ul>
+						<div class="min-w-0 flex-1 basis-56">
+							<div class="game-text text-lg leading-tight text-white">
+								{outfit.name}
+								<span class="text-sm text-orb-muted">
+									{outfit.mount ? `${MOUNTS[outfit.mount]} · ` : ''}{outfit.mass} t
+								</span>
+							</div>
+							<div class="text-orb-highlight">{outfit.description}</div>
+							{#if blocked}<div class="text-orb-muted">{blocked}</div>{/if}
+						</div>
+						<button
+							class="btn-secondary"
+							disabled={!!blocked}
+							aria-label="{fitted ? 'Remove' : 'Fit'} the {outfit.name.toLowerCase()}"
+							onclick={() => (outfit.mount ? mount(placeFor(outfit), outfit) : toggle(outfit))}
+						>
+							{#if fitted}
+								Remove
+							{:else if outfit.mount && !blocked}
+								Fit to {hardpoints[placeFor(outfit)].name.toLowerCase()}
+							{:else}
+								Fit
+							{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{/each}
 	</div>
 </div>

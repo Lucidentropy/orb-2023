@@ -2,18 +2,19 @@ import { dev } from '$app/environment';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { ASHFALL_SYSTEM } from './ashfall';
 import { HOME_SYSTEM } from './home';
+import { laidOut } from './layout';
 import { RANDOM_SYSTEMS } from './random';
 import { SOL_SYSTEM } from './sol';
 import { testbedSystem } from './testbed';
 
 /** Every system. Each one's data file is named after its ID. */
-export const SYSTEMS: StarSystem[] = [
+export const SYSTEMS: StarSystem[] = laidOut([
 	HOME_SYSTEM,
 	ASHFALL_SYSTEM,
 	SOL_SYSTEM,
 	...RANDOM_SYSTEMS,
 	...(dev ? [testbedSystem()] : [])
-];
+]);
 
 export const STARTING_SYSTEM = HOME_SYSTEM;
 

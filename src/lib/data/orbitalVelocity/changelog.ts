@@ -8,6 +8,20 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.13',
+		date: '2026-12-20',
+		changes: [
+			'Four new weapons, one of each kind: a particle beam, rockets, homing missiles and bombs that you drop behind you. Rockets, missiles and bombs blow up rocks around where they hit.',
+			'Laser turrets light up everything around them when they fire.',
+			'Upgrades are now outfitting, sorted into weapons and ship systems.',
+			'The Codex is bigger and shows everything as boxes with pictures: ships and weapons in 3D, and planets turning as they look in their systems.',
+			'The Codex has a map of the systems you have been to.',
+			'Ship and System buttons at the bottom open the Codex on your ship and your system.',
+			'The Spearhead, a huge arrowhead carrier and the largest ship yet.',
+			'Big ships can zoom out much farther, so the whole ship fits on screen.'
+		]
+	},
+	{
 		version: 'v0.004.12',
 		date: '2026-12-20',
 		changes: [

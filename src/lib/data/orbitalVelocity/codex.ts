@@ -1,12 +1,20 @@
-import type { SystemObject } from '$lib/types/orbitalVelocity';
+import type {
+	Planet,
+	SystemObject,
+	Weapon,
+	WeaponGuidance,
+	WeaponId,
+	OutfitGroup
+} from '$lib/types/orbitalVelocity';
 import type { CodexEdit, EditableKind } from './codexEdits';
 import { FACTIONS } from './factions';
 import { SHIP_MAKERS } from './makers';
-import { OUTFITS } from './outfits';
+import { OUTFIT_GROUPS, WEAPON_GROUPS, OUTFITS } from './outfits';
 import { PHENOMENA } from './phenomena';
 import { SHIPS } from './ships';
 import { SPECIAL_PILOTS } from './specialPilots';
 import { findSystem, SYSTEMS } from './systems';
+import { rangeOf, WEAPONS } from './weapons';
 
 export interface CodexEntry {
 	id: string;
@@ -17,6 +25,10 @@ export interface CodexEntry {
 	/** Set when the entry can be changed from the Codex, with what it has now. */
 	edit?: EditableKind;
 	values?: CodexEdit;
+	/** For a weapon, so it can be shown. */
+	weapon?: WeaponId;
+	/** For a planet, so it can be shown. */
+	planet?: Planet;
 }
 
 /** Where each kind of editable entry lives, by ID. */
@@ -36,6 +48,28 @@ export interface CodexSection {
 
 const credits = (amount: number) => `${amount.toLocaleString('en-US')} cr`;
 const degrees = (radians: number) => `${Math.round((radians * 180) / Math.PI)}°/s`;
+const GUIDANCE: Record<WeaponGuidance, string> = {
+	bolt: 'Bolts that fly straight',
+	beam: 'A beam that reaches its range at once',
+	rocket: 'Rockets that speed up as they go',
+	missile: 'Missiles that steer for their target',
+	bomb: 'Bombs that drift and go off near rocks'
+};
+
+function weaponFacts(weapon: Weapon): [string, string][] {
+	const perSecond = (weapon.damage.hull / weapon.reload).toFixed(0);
+	return [
+		['Fires', GUIDANCE[weapon.guidance]],
+		[
+			'Damage',
+			`${weapon.damage.shield} shield · ${weapon.damage.hull} hull, about ${perSecond} a second`
+		],
+		['Reload', `${weapon.reload} s`],
+		['Range', `${Math.round(rangeOf(weapon))}`],
+		...(weapon.blast ? [['Blast', `${weapon.blast}`] as [string, string]] : [])
+	];
+}
+
 const listed = (names: string[], none: string) => names.join(', ') || none;
 
 function placeKind(object: SystemObject): string {
@@ -98,26 +132,70 @@ export function codexSections(): CodexSection[] {
 			}))
 		},
 		{
-			id: 'upgrades',
-			title: 'Upgrades',
-			entries: Object.values(OUTFITS).map(
-				({ id, name, description, mass, price, mount, needs }) => ({
-					id,
-					name,
-					description,
-					edit: 'outfit',
-					values: { name, description, mass, price },
-					facts: [
-						['Price', credits(price)],
-						['Space', `${mass} t`],
-						[
-							'Fits',
-							mount === 'gun' ? 'Gun hardpoint' : mount === 'turret' ? 'Turret hardpoint' : 'Inside'
-						],
-						...(needs ? [['Only on', 'Ships built for it'] as [string, string]] : [])
-					]
-				})
-			)
+			id: 'weapons',
+			title: 'Weapons',
+			entries: (Object.keys(OUTFIT_GROUPS) as OutfitGroup[])
+				.filter((group) => WEAPON_GROUPS.includes(group))
+				.flatMap((group) =>
+					Object.values(OUTFITS)
+						.filter((outfit) => outfit.group === group)
+						.map(({ id, group, name, description, mass, price, mount, needs, weapon }) => ({
+							id,
+							name,
+							description,
+							edit: 'outfit',
+							values: { name, description, mass, price },
+							weapon: weapon ?? undefined,
+							facts: [
+								['Kind', OUTFIT_GROUPS[group]],
+								['Price', credits(price)],
+								['Space', `${mass} t`],
+								[
+									'Fits',
+									mount === 'gun'
+										? 'Gun hardpoint'
+										: mount === 'turret'
+											? 'Turret hardpoint'
+											: 'Inside'
+								],
+								...(needs ? [['Only on', 'Ships built for it'] as [string, string]] : []),
+								...(weapon ? weaponFacts(WEAPONS[weapon]) : [])
+							]
+						}))
+				)
+		},
+		{
+			id: 'outfitting',
+			title: 'Ship systems',
+			entries: (Object.keys(OUTFIT_GROUPS) as OutfitGroup[])
+				.filter((group) => !WEAPON_GROUPS.includes(group))
+				.flatMap((group) =>
+					Object.values(OUTFITS)
+						.filter((outfit) => outfit.group === group)
+						.map(({ id, group, name, description, mass, price, mount, needs, weapon }) => ({
+							id,
+							name,
+							description,
+							edit: 'outfit',
+							values: { name, description, mass, price },
+							weapon: weapon ?? undefined,
+							facts: [
+								['Kind', OUTFIT_GROUPS[group]],
+								['Price', credits(price)],
+								['Space', `${mass} t`],
+								[
+									'Fits',
+									mount === 'gun'
+										? 'Gun hardpoint'
+										: mount === 'turret'
+											? 'Turret hardpoint'
+											: 'Inside'
+								],
+								...(needs ? [['Only on', 'Ships built for it'] as [string, string]] : []),
+								...(weapon ? weaponFacts(WEAPONS[weapon]) : [])
+							]
+						}))
+				)
 		},
 		{
 			id: 'systems',
@@ -152,6 +230,7 @@ export function codexSections(): CodexSection[] {
 				id: object.id,
 				name: object.name,
 				description: object.description || undefined,
+				planet: object.kind === 'planet' ? object : undefined,
 				facts: [
 					['System', system.name],
 					['Kind', placeKind(object)],

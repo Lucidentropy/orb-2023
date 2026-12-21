@@ -2,6 +2,7 @@
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import type { ShipClass, ShipClassId } from '$lib/types/orbitalVelocity';
+	import PrevNext from './PrevNext.svelte';
 	import StatBars from './StatBars.svelte';
 
 	/** Sizes of the pictures, in pixels. */
@@ -81,6 +82,12 @@
 		{/each}
 	</ul>
 	<div class="flex flex-col gap-3 md:sticky md:top-0 md:self-start">
+		<PrevNext
+			index={ships.findIndex(({ id }) => id === picked)}
+			count={ships.length}
+			noun="ship"
+			onpick={(at) => (picked = ships[at].id)}
+		/>
 		<div class="flex items-center gap-4 max-sm:flex-col">
 			{#key picked}
 				<canvas class="size-40 shrink-0" aria-hidden="true" {@attach picture(ship, LARGE)}></canvas>

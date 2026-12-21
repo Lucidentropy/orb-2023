@@ -124,5 +124,11 @@
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true
+	},
+	"spearhead": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
 	}
 }

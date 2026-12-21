@@ -145,5 +145,12 @@
 		"turnRate": 0.2094,
 		"lean": 0.04,
 		"length": 1000
+	},
+	"spearhead": {
+		"maxSpeed": 110,
+		"acceleration": 22,
+		"turnRate": 0.1571,
+		"lean": 0.03,
+		"length": 1800
 	}
 }

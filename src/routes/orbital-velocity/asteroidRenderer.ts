@@ -313,6 +313,13 @@ export class AsteroidRenderer {
 		return best;
 	}
 
+	/** Every rock whose surface is within `range` of a place. */
+	within(x: number, y: number, range: number): Asteroid[] {
+		return this.rocks.filter(
+			(rock) => !crumbling(rock) && Math.hypot(rock.x - x, rock.y - y) - rock.radius < range
+		);
+	}
+
 	/** Wears a rock down, and breaks it once it has had enough. `push` is in tons times pixels per second. Returns whether it broke. */
 	damage(rock: Asteroid, amount: number, push: { x: number; y: number }): boolean {
 		const mass = ROCK_HITS.density * rock.radius ** 3;

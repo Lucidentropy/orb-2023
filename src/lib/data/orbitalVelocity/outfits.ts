@@ -3,6 +3,7 @@ import type {
 	Hardpoint,
 	MountKind,
 	Outfit,
+	OutfitGroup,
 	OutfitEffects,
 	OutfitId,
 	SavedShip,
@@ -21,6 +22,7 @@ import { WEAPONS } from './weapons';
 export const OUTFITS: Record<OutfitId, Outfit> = {
 	laser: {
 		id: 'laser',
+		group: 'guns',
 		name: 'Laser',
 		description: 'Fires straight ahead. Good for small rocks, and large ones with some patience.',
 		mass: 1,
@@ -31,6 +33,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	},
 	'laser-turret': {
 		id: 'laser-turret',
+		group: 'turrets',
 		name: 'Laser turret',
 		description: 'Turns to face the closest rock on its own, whichever way the ship points.',
 		mass: 3,
@@ -39,8 +42,54 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: 'laser-turret',
 		effects: {}
 	},
+	'particle-beam': {
+		id: 'particle-beam',
+		group: 'guns',
+		name: 'Particle beam',
+		description:
+			'A beam that reaches its whole range the moment it fires. Hold it on a rock to cut it apart.',
+		mass: 4,
+		price: 38000,
+		mount: 'gun',
+		weapon: 'particle-beam',
+		effects: {}
+	},
+	'rocket-pod': {
+		id: 'rocket-pod',
+		group: 'launchers',
+		name: 'Rocket pod',
+		description: 'Rockets that leave slowly and keep speeding up. They hit hard, if you aim well.',
+		mass: 4,
+		price: 26000,
+		mount: 'gun',
+		weapon: 'rocket',
+		effects: {}
+	},
+	'missile-launcher': {
+		id: 'missile-launcher',
+		group: 'launchers',
+		name: 'Missile launcher',
+		description: 'Missiles that pick the closest rock ahead and steer after it.',
+		mass: 6,
+		price: 60000,
+		mount: 'gun',
+		weapon: 'missile',
+		effects: {}
+	},
+	'bomb-rack': {
+		id: 'bomb-rack',
+		group: 'launchers',
+		name: 'Bomb rack',
+		description: 'Drops bombs that drift along behind the ship and go off when a rock comes close.',
+		mass: 5,
+		price: 32000,
+		mount: 'gun',
+		weapon: 'bomb',
+		effects: {}
+	},
 	afterburner: {
 		id: 'afterburner',
+		group: 'engines',
 		name: 'Afterburner',
 		description: 'A short, hard push past top speed. Press Z, then give it a moment to recharge.',
 		mass: 3,
@@ -51,6 +100,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	},
 	'mass-damper': {
 		id: 'mass-damper',
+		group: 'engines',
 		name: 'Mass damper',
 		description:
 			'Hides most of the ship’s weight from hyperspace, so it can jump from much closer in.',
@@ -62,6 +112,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	},
 	'shield-booster': {
 		id: 'shield-booster',
+		group: 'defense',
 		name: 'Shield booster',
 		description: 'A bigger shield that also comes back faster.',
 		mass: 4,
@@ -72,6 +123,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	},
 	'hull-plating': {
 		id: 'hull-plating',
+		group: 'defense',
 		name: 'Hull plating',
 		description: 'Extra plates bolted over the important parts. Heavy.',
 		mass: 5,
@@ -82,6 +134,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	},
 	'mass-scanner': {
 		id: 'mass-scanner',
+		group: 'electronics',
 		name: 'Mass scanner',
 		description: 'Shows heavy ships as larger dots on the radar, and light ones as smaller dots.',
 		mass: 1,
@@ -92,6 +145,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	},
 	'faction-scanner': {
 		id: 'faction-scanner',
+		group: 'electronics',
 		name: 'Faction scanner',
 		description: 'Colors ships on the radar by who they fly for. Other pilots are bright green.',
 		mass: 1,
@@ -102,6 +156,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	},
 	'retro-thrusters': {
 		id: 'retro-thrusters',
+		group: 'engines',
 		name: 'Retro thrusters',
 		description:
 			'Small engines that point every way but back. Hold S or Down to brake to a stop without turning around.',
@@ -112,6 +167,19 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		needs: 'canUseRetroThrusters',
 		effects: { retroThrusters: true }
 	}
+};
+
+/** The outfitter's sections, in the order it shows them, much as Escape Velocity sorts its outfits. */
+/** The groups that hold weapons. The rest are the ship's own systems. */
+export const WEAPON_GROUPS: OutfitGroup[] = ['guns', 'turrets', 'launchers'];
+
+export const OUTFIT_GROUPS: Record<OutfitGroup, string> = {
+	guns: 'Guns',
+	turrets: 'Turrets',
+	launchers: 'Launchers',
+	defense: 'Shields and armor',
+	engines: 'Engines',
+	electronics: 'Electronics'
 };
 
 /** Whether a ship is built in a way that takes an outfit, whatever room it has left. */

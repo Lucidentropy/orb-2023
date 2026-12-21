@@ -4,7 +4,8 @@ import type {
 	Hardpoint,
 	LinearColor,
 	ModelPart,
-	MountKind,
+	Weapon,
+	WeaponLook,
 	ParticleStyle,
 	ShipClass,
 	ShipClassId,
@@ -279,7 +280,7 @@ interface Motion {
 }
 
 /** What a weapon looks like, pointing along y with its mounting at 0. The barrels slide back as it fires. */
-const WEAPON_PARTS: Record<MountKind, { base: ModelPart[]; barrels: ModelPart[] }> = {
+const WEAPON_PARTS: Record<WeaponLook, { base: ModelPart[]; barrels: ModelPart[] }> = {
 	gun: {
 		base: [
 			{
@@ -334,17 +335,91 @@ const WEAPON_PARTS: Record<MountKind, { base: ModelPart[]; barrels: ModelPart[] 
 				open: 'front'
 			}
 		]
+	},
+	emitter: {
+		base: [
+			{ at: [0, -0.15, 0], size: [0.7, 1, 0.55], color: 'plating', bevel: 0.15 },
+			{ at: [0, 0.4, 0], size: [0.5, 0.2, 0.5], color: 'trim', round: true }
+		],
+		barrels: [
+			{ at: [0, 0.9, 0], size: [0.14, 1, 0.14], color: 'trim', round: true },
+			{ at: [0, 0.7, 0], size: [0.36, 0.08, 0.36], color: 'nozzles', round: true },
+			{ at: [0, 1.0, 0], size: [0.3, 0.08, 0.3], color: 'nozzles', round: true },
+			{ at: [0, 1.3, 0], size: [0.24, 0.08, 0.24], color: 'nozzles', round: true },
+			{ at: [0, 1.48, 0], size: [0.16, 0.16, 0.16], color: 'windows', round: true }
+		]
+	},
+	launcher: {
+		base: [
+			{ at: [0, -0.1, 0], size: [0.8, 1.3, 0.6], color: 'plating', bevel: 0.1 },
+			{ at: [0, -0.3, 0.32], size: [0.5, 0.6, 0.1], color: 'hull' }
+		],
+		barrels: [
+			{
+				at: [0, 0.75, 0],
+				size: [0.56, 0.5, 0.46],
+				color: 'trim',
+				hollow: 0.7,
+				open: 'front',
+				front: [0.9, 0.9]
+			}
+		]
+	},
+	pod: {
+		base: [{ at: [0, 0, 0], size: [0.85, 1.5, 0.75], color: 'plating', round: true, bevel: 0.2 }],
+		barrels: [
+			{
+				at: [0.18, 0.78, 0.16],
+				size: [0.24, 0.16, 0.24],
+				color: 'nozzles',
+				round: true,
+				mirror: true,
+				hollow: 0.6,
+				open: 'front'
+			},
+			{
+				at: [0.18, 0.78, -0.16],
+				size: [0.24, 0.16, 0.24],
+				color: 'nozzles',
+				round: true,
+				mirror: true,
+				hollow: 0.6,
+				open: 'front'
+			}
+		]
+	},
+	rack: {
+		base: [
+			{ at: [0, 0, 0.2], size: [0.9, 1.4, 0.16], color: 'plating', bevel: 0.05 },
+			{ at: [0.32, 0, 0.05], size: [0.08, 1.3, 0.2], color: 'trim', mirror: true }
+		],
+		barrels: [
+			{ at: [0, 0.4, -0.12], size: [0.42, 0.42, 0.42], color: 'trim', round: true },
+			{ at: [0, -0.15, -0.12], size: [0.42, 0.42, 0.42], color: 'trim', round: true },
+			{ at: [0, -0.15, -0.12], size: [0.1, 0.1, 0.5], color: 'windows', round: true }
+		]
 	}
 };
 
 /** The ends of a weapon's barrels, which take turns firing. */
-const MUZZLES: Record<MountKind, Hardpoint['at'][]> = {
+const MUZZLES: Record<WeaponLook, Hardpoint['at'][]> = {
 	gun: [[0, 1.3, 0]],
 	turret: [
 		[-0.2, 1.17, 0.34],
 		[0.2, 1.17, 0.34]
-	]
+	],
+	emitter: [[0, 1.55, 0]],
+	launcher: [[0, 1.0, 0]],
+	pod: [
+		[-0.18, 0.86, 0.16],
+		[0.18, 0.86, -0.16],
+		[0.18, 0.86, 0.16],
+		[-0.18, 0.86, -0.16]
+	],
+	rack: [[0, -0.8, -0.12]]
 };
+
+const lookOf = ({ mount, weapon }: ShownWeapon): WeaponLook => weapon?.look ?? mount;
 /** How far barrels slide back, in the weapon's own units. */
 const RECOIL = 0.3;
 
@@ -354,6 +429,8 @@ export interface ShownWeapon extends Hardpoint {
 	aim: number;
 	/** 1 just after it fired, down to 0. */
 	recoil?: number;
+	/** Which model it has. Without one, the plain one for its mount. */
+	weapon?: Pick<Weapon, 'look'>;
 }
 
 /** About half the length of a weapon in pixels. They grow with the ship, but less than it does. */
@@ -420,7 +497,7 @@ export class ShipRenderer {
 	private looks = new Map<string, ShipLook>();
 	private empty!: WebGLVertexArrayObject;
 	private shields!: Shields;
-	private weapons!: Record<MountKind, { base: ModelMesh; barrels: ModelMesh }>;
+	private weapons!: Record<WeaponLook, { base: ModelMesh; barrels: ModelMesh }>;
 	private rotation = new Float32Array(9);
 	private motions = new Map<string, Motion>();
 	private styles = new Map<ShipClassId, ExhaustStyles>();
@@ -435,6 +512,11 @@ export class ShipRenderer {
 	}
 
 	/** Whether it has finished setting up, or failed to. */
+	/** How far the camera leans from straight down. Pictures outside the game lean further, for a three-quarter view. */
+	viewTilt = VIEW_TILT;
+	/** Whether ships roll into turns. Off for pictures that only spin in place. */
+	leaning = true;
+
 	get ready(): boolean {
 		return this.state !== 'loading';
 	}
@@ -490,11 +572,13 @@ export class ShipRenderer {
 				gl,
 				buildShipMesh({ parts, engines: [], hardpoints: { guns: [], turrets: [] } }, colors)
 			);
-		const weapon = (kind: MountKind) => ({
+		const weapon = (kind: WeaponLook) => ({
 			base: mesh(WEAPON_PARTS[kind].base),
 			barrels: mesh(WEAPON_PARTS[kind].barrels)
 		});
-		this.weapons = { gun: weapon('gun'), turret: weapon('turret') };
+		this.weapons = Object.fromEntries(
+			(Object.keys(WEAPON_PARTS) as WeaponLook[]).map((look) => [look, weapon(look)])
+		) as typeof this.weapons;
 		this.state = 'ready';
 	}
 
@@ -608,7 +692,7 @@ export class ShipRenderer {
 			motion.retros = (shape.retros ?? []).map(() => new Trail(RETRO_TRAIL));
 			motion.trailsFor = shape;
 		}
-		this.setRotation(ship.angle, motion.lean * stats.lean);
+		this.setRotation(ship.angle, this.leaning ? motion.lean * stats.lean : 0);
 		const now = performance.now();
 		const scale = stats.length / 2;
 		const boost = ship.boost ? 1.7 : 1;
@@ -698,20 +782,16 @@ export class ShipRenderer {
 	spot(id: string, ship: ShipState, [x, y, z]: Hardpoint['at']): [number, number] {
 		const { stats } = this.ships[ship.shipClass];
 		const { lean } = this.move(id, ship, stats.turnRate);
-		this.setRotation(ship.angle, lean * stats.lean);
+		this.setRotation(ship.angle, this.leaning ? lean * stats.lean : 0);
 		const [px, py] = this.place([x, y, z]);
 		return [(px * stats.length) / 2, (-py * stats.length) / 2];
 	}
 
 	/** Where the end of a weapon's barrel is, in pixels from the middle of the ship. `shot` picks one if it has several. */
-	muzzle(
-		id: string,
-		ship: ShipState,
-		{ mount, at, aim, recoil = 0 }: ShownWeapon,
-		shot: number
-	): [number, number] {
+	muzzle(id: string, ship: ShipState, shown: ShownWeapon, shot: number): [number, number] {
+		const { at, aim, recoil = 0 } = shown;
 		const { length } = this.ships[ship.shipClass].stats;
-		const ends = MUZZLES[mount];
+		const ends = MUZZLES[lookOf(shown)];
 		const scale = weaponSize(length) / (length / 2);
 		const [x, y, z] = ends[shot % ends.length];
 		const end: Hardpoint['at'] = [x, y - recoil * RECOIL, z];
@@ -726,7 +806,9 @@ export class ShipRenderer {
 		y: number,
 		{ accent, faction }: ShipPaint,
 		light: ShipLight = { sun: PLAIN_SUNLIGHT, star: null },
-		weapons: ShownWeapon[] = []
+		weapons: ShownWeapon[] = [],
+		/** Draws only the weapons, at this size against the ship's, for a picture of them on their own. */
+		weaponsAlone?: number
 	): void {
 		const { gl, stage } = this;
 		if (this.state !== 'ready') return;
@@ -743,7 +825,7 @@ export class ShipRenderer {
 		const mesh = this.meshFor(built, stats.length * stage.scale);
 		startGpu(gl, 'ships');
 		startCrop(stage, crop, true);
-		this.setRotation(ship.angle, motion.lean * stats.lean);
+		this.setRotation(ship.angle, this.leaning ? motion.lean * stats.lean : 0);
 
 		gl.useProgram(this.hull);
 		gl.uniformMatrix3fv(this.uniforms['hull.uRotation'], false, this.rotation);
@@ -768,10 +850,11 @@ export class ShipRenderer {
 		gl.uniform4f(this.uniforms['hull.uMount'], 0, 0, 0, 1);
 		gl.uniform1f(this.uniforms['hull.uAim'], 0);
 		gl.bindVertexArray(mesh.vertices);
-		gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
-		const scale = weaponSize(stats.length) / (stats.length / 2);
-		for (const { mount, at, aim: wanted, recoil = 0 } of weapons) {
-			const { base, barrels } = this.weapons[mount];
+		if (!weaponsAlone) gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+		const scale = weaponsAlone ?? weaponSize(stats.length) / (stats.length / 2);
+		for (const shown of weapons) {
+			const { at, aim: wanted, recoil = 0 } = shown;
+			const { base, barrels } = this.weapons[lookOf(shown)];
 			const aim = modelAim(ship.angle, wanted);
 			gl.uniform1f(this.uniforms['hull.uAim'], aim);
 			for (const [part, back] of [
@@ -785,7 +868,7 @@ export class ShipRenderer {
 			}
 		}
 
-		this.drawGlow(shape, reach, exhaust, motion.throttle);
+		if (!weaponsAlone) this.drawGlow(shape, reach, exhaust, motion.throttle);
 		if (shell) motion.hits = this.shields.draw(shell, motion.hits, this.rotation, reach);
 		drawCrop(stage, crop, x, y, size);
 		finishGpu(gl);
@@ -793,7 +876,7 @@ export class ShipRenderer {
 
 	/** Column-major: the roll (right side down when positive), the heading, then the camera's lean. */
 	private setRotation(heading: number, roll: number): void {
-		const [ct, st] = [Math.cos(VIEW_TILT), Math.sin(VIEW_TILT)];
+		const [ct, st] = [Math.cos(this.viewTilt), Math.sin(this.viewTilt)];
 		// The lean squashes the view top to bottom. This keeps the nose on screen pointing exactly where the ship flies.
 		const angle = modelHeading(heading);
 		const [c, s] = [Math.cos(angle), Math.sin(angle)];

@@ -29,9 +29,11 @@
 		onrelease: () => void;
 		/** Called when the number of asteroids has changed. */
 		onasteroids: () => void;
+		/** Shown in the Codex rather than at the side of the game. */
+		inline?: boolean;
 	}
 
-	let { system, onrelease, onasteroids }: Props = $props();
+	let { system, onrelease, onasteroids, inline = false }: Props = $props();
 
 	let light = $derived(system.light);
 	let counts = $derived(countsOf(system));
@@ -42,14 +44,36 @@
 		(typeof ASTEROID_COUNTS)['large']
 	][];
 
+	/** Earlier settings, for Undo, newest last. A slider's whole drag counts as one step. */
+	let history = $state.raw<{ light: SystemLight; counts: Counts }[]>([]);
+	let lastStep = 0;
+
+	function remember() {
+		const now = performance.now();
+		if (now - lastStep > 600) history = [...history.slice(-49), $state.snapshot({ light, counts })];
+		lastStep = now;
+	}
+
+	function undo() {
+		const last = history.at(-1);
+		if (!last) return;
+		history = history.slice(0, -1);
+		lastStep = 0;
+		change(last.light, false);
+		scatter(last.counts, false);
+		onrelease();
+	}
+
 	/** Replaces the light in the system as well, where the game reads it. */
-	function change(changes: Partial<SystemLight>) {
+	function change(changes: Partial<SystemLight>, undoable = true) {
+		if (undoable) remember();
 		light = { ...light, ...changes };
 		system.light = light;
 	}
 
 	/** Only scattered again once the slider is let go, as that takes a moment. */
-	function scatter(next: Counts) {
+	function scatter(next: Counts, undoable = true) {
+		if (undoable && JSON.stringify(next) !== JSON.stringify(counts)) remember();
 		counts = next;
 		if (!system.asteroids) return;
 		if (JSON.stringify(system.asteroids.counts) === JSON.stringify(next)) return;
@@ -66,14 +90,17 @@
 
 	function reset() {
 		const { light, counts } = $state.snapshot(saved[system.id]) as (typeof saved)[string];
-		change(light);
-		scatter(counts);
+		remember();
+		lastStep = 0;
+		change(light, false);
+		scatter(counts, false);
 	}
 </script>
 
 <TunePanel
 	title="Edit system"
 	noun="system"
+	{inline}
 	options={[system]}
 	selected={system.id}
 	onselect={onrelease}
@@ -81,6 +108,9 @@
 	onsave={save}
 	onreset={reset}
 >
+	<button class="btn-secondary self-start" disabled={!history.length} onclick={undo}
+		>Undo ({history.length})</button
+	>
 	<label class="check text-white">
 		<input
 			type="checkbox"
@@ -131,7 +161,10 @@
 				id="asteroids-{size}"
 				{control}
 				value={counts[size]}
-				onchange={(value) => (counts = { ...counts, [size]: value })}
+				onchange={(value) => {
+					remember();
+					counts = { ...counts, [size]: value };
+				}}
 				onrelease={() => {
 					scatter(counts);
 					onrelease();

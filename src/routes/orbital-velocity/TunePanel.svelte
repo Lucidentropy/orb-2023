@@ -17,6 +17,8 @@
 		onreset: () => void;
 		/** Leave out for no Randomize button. */
 		onrandomize?: () => void;
+		/** Part of the page around it, rather than a panel at the side of the game. */
+		inline?: boolean;
 		children: Snippet;
 	}
 
@@ -32,6 +34,7 @@
 		onsave,
 		onreset,
 		onrandomize,
+		inline = false,
 		children
 	}: Props = $props();
 
@@ -63,7 +66,9 @@
 </script>
 
 <div
-	class="game-frame absolute! inset-y-0 left-0 z-10 w-120 max-w-[85%] p-4"
+	class={inline
+		? 'flex flex-col'
+		: 'game-frame absolute! inset-y-0 left-0 z-10 w-120 max-w-[85%] p-4'}
 	role="region"
 	aria-label={title}
 >

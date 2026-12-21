@@ -43,9 +43,19 @@
 		/** Whose markings the ship is shown with. */
 		faction: FactionId | null;
 		onfaction: (id: FactionId | null) => void;
+		/** Shown in the Codex rather than at the side of the game. */
+		inline?: boolean;
 	}
 
-	let { shipClass, onswap, onrelease, onburn, faction, onfaction }: Props = $props();
+	let {
+		shipClass,
+		onswap,
+		onrelease,
+		onburn,
+		faction,
+		onfaction,
+		inline = false
+	}: Props = $props();
 
 	const keysOf = <T extends object>(record: T) => Object.keys(record) as (keyof T)[];
 
@@ -94,6 +104,7 @@
 <TunePanel
 	title="Tune ship"
 	noun="ship"
+	{inline}
 	options={Object.values(SHIPS)}
 	selected={shipClass}
 	onselect={(id) => {

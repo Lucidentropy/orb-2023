@@ -27,7 +27,27 @@ interface Shot extends Place {
 	angle: number;
 	/** Seconds until it's gone. */
 	left: number;
+	/** What a missile steers for. */
+	target: Asteroid | null;
 }
+
+/** A beam, which reaches as far as it goes the moment it fires and fades soon after. */
+interface Beam {
+	weapon: Weapon;
+	x0: number;
+	y0: number;
+	x1: number;
+	y1: number;
+	left: number;
+}
+
+/** Where something went off, which lights up for a moment. */
+interface Boom extends Place {
+	weapon: Weapon;
+	left: number;
+}
+
+const BOOM_SECONDS = 0.45;
 
 /** The light at the end of a barrel that has just fired. */
 interface Flash {
@@ -83,6 +103,10 @@ export class Shots {
 	private fired: number[] = [];
 	private recoils: number[] = [];
 	private flashes: Flash[] = [];
+	private beams: Beam[] = [];
+	private booms: Boom[] = [];
+	/** Beams that hit something, for `step` to hand on. */
+	private beamHits: ShotHit[] = [];
 
 	/** Radians from the ship's nose that a hardpoint's weapon points. */
 	aimOf(index: number): number {
@@ -97,6 +121,9 @@ export class Shots {
 	clear(): void {
 		this.shots = [];
 		this.flashes = [];
+		this.beams = [];
+		this.booms = [];
+		this.beamHits = [];
 	}
 
 	/** Turns the turrets and fires whatever is ready. Every shot starts at the end of a barrel. */
@@ -125,7 +152,7 @@ export class Shots {
 			let aimed = true;
 			if (turret) {
 				const rock = rocks.nearest(from.x, from.y, rangeOf(weapon) * 0.9);
-				const wanted = rock ? leadTo(from, rock, ship, weapon.speed) - ship.angle : 0;
+				const wanted = rock ? leadTo(from, rock, ship, Math.max(weapon.speed, 1)) - ship.angle : 0;
 				const turn = shortestTurn(this.aimOf(index), wanted);
 				this.aims[index] =
 					this.aimOf(index) + Math.sign(turn) * Math.min(Math.abs(turn), TURRET_TURN * dt);
@@ -143,22 +170,113 @@ export class Shots {
 			});
 			const stray = (Math.random() * 2 - 1) * weapon.spread;
 			const angle = ship.angle + this.aims[index] + stray;
+			const start = place();
+			if (weapon.guidance === 'beam') {
+				this.beams.push(this.reach(weapon, start, angle, rocks));
+				continue;
+			}
+			// Bombs drift off at most of the ship's speed. Rockets and missiles start slow and speed up.
+			const kick =
+				weapon.guidance === 'bomb' ? 0 : weapon.acceleration ? weapon.speed * 0.15 : weapon.speed;
+			const keep = weapon.guidance === 'bomb' ? 0.8 : 1;
 			this.shots.push({
 				weapon,
-				...place(),
-				vx: ship.vx + Math.sin(angle) * weapon.speed,
-				vy: ship.vy - Math.cos(angle) * weapon.speed,
+				...start,
+				vx: ship.vx * keep + Math.sin(angle) * kick,
+				vy: ship.vy * keep - Math.cos(angle) * kick,
 				angle,
-				left: weapon.life
+				left: weapon.life,
+				target: weapon.homing ? rocks.nearest(start.x, start.y, rangeOf(weapon)) : null
 			});
+		}
+	}
+
+	/** Where a beam fired from `from` ends, and what it hits there. */
+	private reach(weapon: Weapon, from: Place, angle: number, rocks: AsteroidRenderer): Beam {
+		const range = rangeOf(weapon);
+		const [ax, ay] = [Math.sin(angle), -Math.cos(angle)];
+		const struck = rocks.strike(from.x, from.y, from.x + ax * range, from.y + ay * range);
+		const end = struck?.at ?? { x: from.x + ax * range, y: from.y + ay * range };
+		if (struck) {
+			const push = { x: ax * weapon.impact, y: ay * weapon.impact };
+			const broke = rocks.damage(struck.rock, weapon.damage.hull, push);
+			this.beamHits.push({ ...end, weapon, rock: struck.rock, ship: null, angle, broke });
+		}
+		return { weapon, x0: from.x, y0: from.y, x1: end.x, y1: end.y, left: weapon.life };
+	}
+
+	/** Sets off a blast, which wears down every rock it reaches, the closest ones most. */
+	private explode(shot: Shot, rocks: AsteroidRenderer, hits: ShotHit[]): void {
+		const { x, y, weapon, angle } = shot;
+		const blast = weapon.blast ?? 0;
+		this.booms.push({ x, y, weapon, left: BOOM_SECONDS });
+		for (const rock of rocks.within(x, y, blast)) {
+			const away = Math.hypot(rock.x - x, rock.y - y) || 1;
+			const share = Math.max(0.2, 1 - Math.max(0, away - rock.radius) / Math.max(blast, 1));
+			const push = {
+				x: ((rock.x - x) / away) * weapon.impact * share,
+				y: ((rock.y - y) / away) * weapon.impact * share
+			};
+			const broke = rocks.damage(rock, weapon.damage.hull * share, push);
+			hits.push({ x: rock.x, y: rock.y, weapon, rock, ship: null, angle, broke });
+		}
+	}
+
+	/** Speeds up rockets and missiles, and turns missiles toward what they're after. */
+	private steer(shot: Shot, dt: number, rocks: AsteroidRenderer): void {
+		const { weapon } = shot;
+		if (weapon.homing) {
+			if (!shot.target || !rocks.within(shot.x, shot.y, 4000).includes(shot.target))
+				shot.target = rocks.nearest(shot.x, shot.y, rangeOf(weapon));
+			if (shot.target) {
+				const wanted = Math.atan2(shot.target.x - shot.x, shot.y - shot.target.y);
+				const turn = shortestTurn(shot.angle, wanted);
+				shot.angle += Math.sign(turn) * Math.min(Math.abs(turn), weapon.homing * dt);
+			}
+		}
+		const [ax, ay] = [Math.sin(shot.angle), -Math.cos(shot.angle)];
+		if (weapon.homing) {
+			// Missiles fly where they point, rather than skidding sideways after a turn.
+			const speed = Math.min(
+				weapon.speed,
+				Math.hypot(shot.vx, shot.vy) + weapon.acceleration! * dt
+			);
+			[shot.vx, shot.vy] = [ax * speed, ay * speed];
+		} else {
+			shot.vx += ax * weapon.acceleration! * dt;
+			shot.vy += ay * weapon.acceleration! * dt;
 		}
 	}
 
 	/** Moves every shot on, and returns those that hit something. */
 	step(dt: number, rocks: AsteroidRenderer, findShip: ShipFinder): ShotHit[] {
-		const hits: ShotHit[] = [];
+		const hits: ShotHit[] = this.beamHits;
+		this.beamHits = [];
+		for (const beam of this.beams) beam.left -= dt;
+		this.beams = this.beams.filter(({ left }) => left > 0);
+		for (const boom of this.booms) boom.left -= dt;
+		this.booms = this.booms.filter(({ left }) => left > 0);
 		this.shots = this.shots.filter((shot) => {
-			const { x, y, weapon, angle } = shot;
+			const { x, y, weapon } = shot;
+			if (weapon.acceleration) this.steer(shot, dt, rocks);
+			if (weapon.guidance === 'bomb') {
+				const drag = Math.exp(-dt * 0.6);
+				shot.vx *= drag;
+				shot.vy *= drag;
+				shot.x += shot.vx * dt;
+				shot.y += shot.vy * dt;
+				shot.left -= dt;
+				// Armed after a moment, so it doesn't go off on the ship that dropped it.
+				const armed = weapon.life - shot.left > 0.6;
+				const near =
+					armed &&
+					(rocks.within(shot.x, shot.y, (weapon.blast ?? 0) * 0.4).length ||
+						findShip(shot.x, shot.y));
+				if (!near && shot.left > 0) return true;
+				this.explode(shot, rocks, hits);
+				return false;
+			}
+			const { angle } = shot;
 			shot.x += shot.vx * dt;
 			shot.y += shot.vy * dt;
 			shot.left -= dt;
@@ -171,10 +289,20 @@ export class Shots {
 				const ship = findShip(at.x, at.y);
 				if (!ship) continue;
 				hits.push({ ...at, weapon, rock: null, ship, angle, broke: false });
+				if (weapon.blast) this.booms.push({ ...at, weapon, left: BOOM_SECONDS });
 				return false;
 			}
-			if (!struck) return shot.left > 0;
+			if (!struck) {
+				if (shot.left > 0) return true;
+				if (weapon.blast) this.explode(shot, rocks, hits);
+				return false;
+			}
 			const { rock, at } = struck;
+			if (weapon.blast) {
+				Object.assign(shot, at);
+				this.explode(shot, rocks, hits);
+				return false;
+			}
 			const push = { x: Math.sin(angle) * weapon.impact, y: -Math.cos(angle) * weapon.impact };
 			const broke = rocks.damage(rock, weapon.damage.hull, push);
 			hits.push({ ...at, weapon, rock, ship: null, angle, broke });
@@ -191,11 +319,20 @@ export class Shots {
 			const [x, y] = muzzle({ ...mounted, aim, recoil: this.recoilOf(index) }, shot);
 			const strength = left / FLASH_SECONDS;
 			const tint = shownAs(weapon.color);
-			const reach = size * (0.9 + 0.7 * strength);
+			const bright = weapon.flash ?? 1;
+			const reach = size * (0.9 + 0.7 * strength) * Math.sqrt(bright);
 			lights.glow(x, y, reach, tint, strength);
 			lights.glow(x, y, reach * 0.5, WHITE, strength);
 			// A wide, faint wash, as if the flash lit up what is around it.
-			lights.glow(x, y, size * 9, tint, strength * 0.22);
+			lights.glow(x, y, size * 9 * bright, tint, strength * 0.22 * Math.min(bright, 2));
+			// Some weapons put on more of a show: a ring of rays around the barrel.
+			if (bright > 1.5)
+				for (let ray = 0; ray < 8; ray++) {
+					const heading = turn * 3 + (ray / 8) * Math.PI * 2;
+					const far = size * (2 + 2.5 * bright * (ray % 2 ? 0.5 : 1)) * strength;
+					const [x1, y1] = [x + Math.sin(heading) * far, y - Math.cos(heading) * far];
+					lights.add('haze', x, y, x1, y1, size * 0.35, ray % 2 ? WHITE : tint, strength * 0.8);
+				}
 			// A tongue of light ahead of the barrel, and a few short ones around it.
 			for (const [angle, long, wide] of [
 				[0, 2.6, 0.34],
@@ -212,8 +349,41 @@ export class Shots {
 
 	/** Adds the shots, where the middle of the system is at (`cx`, `cy`). */
 	addShots({ lights }: Stage, cx: number, cy: number): void {
+		for (const { weapon, x0, y0, x1, y1, left } of this.beams) {
+			const fade = left / weapon.life;
+			const tint = shownAs(weapon.color);
+			const [ax, ay, bx, by] = [cx + x0, cy + y0, cx + x1, cy + y1];
+			lights.add('line', ax, ay, bx, by, weapon.width * 2.5, tint, 0.25 * fade);
+			lights.add('line', ax, ay, bx, by, weapon.width * 0.8, tint, 0.9 * fade);
+			lights.add('line', ax, ay, bx, by, weapon.width * 0.3, WHITE, fade);
+			lights.glow(bx, by, weapon.width * 6, tint, 0.8 * fade);
+		}
+		for (const { x, y, weapon, left } of this.booms) {
+			const age = 1 - left / BOOM_SECONDS;
+			const tint = shownAs(weapon.color);
+			const blast = weapon.blast ?? 20;
+			lights.glow(cx + x, cy + y, blast * (0.4 + 0.8 * age), tint, (1 - age) ** 2 * 1.4);
+			lights.glow(cx + x, cy + y, blast * 0.35 * (1 - age), WHITE, (1 - age) ** 3 * 2);
+		}
 		for (const { x, y, angle, weapon, left } of this.shots) {
-			const { length, width, color, life } = weapon;
+			const { length, width, color, life, guidance } = weapon;
+			if (guidance === 'bomb') {
+				const pulse = 0.6 + 0.4 * Math.sin((life - left) * 12);
+				lights.glow(cx + x, cy + y, width * 1.6, shownAs(color), pulse);
+				lights.glow(cx + x, cy + y, width * 0.5, WHITE, 0.9);
+				continue;
+			}
+			if (weapon.acceleration) {
+				// A body, and the flame of its motor behind it.
+				const [x0, y0] = [cx + x, cy + y];
+				const [bx, by] = [x0 - Math.sin(angle) * length, y0 + Math.cos(angle) * length];
+				const flame = length * (1.5 + Math.random());
+				const [fx, fy] = [bx - Math.sin(angle) * flame, by + Math.cos(angle) * flame];
+				lights.add('line', x0, y0, bx, by, width / 2, [0.55, 0.55, 0.6], 0.9);
+				lights.add('tongue', bx, by, fx, fy, width * 0.8, shownAs(color), 1);
+				lights.glow(bx, by, width * 3, shownAs(color), 0.5);
+				continue;
+			}
 			// It comes out of the barrel bit by bit, and fades as it runs out.
 			const shown = Math.min(length, (life - left) * weapon.speed);
 			const fade = Math.min(1, left / 0.12);

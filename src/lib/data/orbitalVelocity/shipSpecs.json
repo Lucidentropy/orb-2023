@@ -271,5 +271,18 @@
 		"guns": 8,
 		"turrets": 24,
 		"price": 10000000
+	},
+	"spearhead": {
+		"health": 9000,
+		"healthRepair": 5,
+		"shield": 10000,
+		"shieldRecharge": 60,
+		"cargo": 900,
+		"fuel": 10,
+		"mass": 12000,
+		"upgradeSpace": 1200,
+		"guns": 12,
+		"turrets": 34,
+		"price": 40000000
 	}
 }

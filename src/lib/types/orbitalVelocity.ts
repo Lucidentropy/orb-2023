@@ -20,7 +20,8 @@ export type ShipClassId =
 	| 'bulk-hauler'
 	| 'battlecruiser'
 	| 'cruiser'
-	| 'dreadnought';
+	| 'dreadnought'
+	| 'spearhead';
 
 /** Who a ship flies for, which sets the color of its markings. */
 export type FactionId = 'blue' | 'red' | 'gold' | 'white';
@@ -241,11 +242,23 @@ export interface Hardpoint {
 	at: [number, number, number];
 }
 
-export type WeaponId = 'laser' | 'laser-turret';
+export type WeaponId = 'laser' | 'laser-turret' | 'particle-beam' | 'rocket' | 'missile' | 'bomb';
+
+/**
+ * How a shot travels, after Escape Velocity's guidance modes. A bolt flies straight at its speed, a beam
+ * reaches its whole range at once, a rocket speeds up as it goes, a missile also steers for a target,
+ * and a bomb drifts off with the ship's speed until something comes near.
+ */
+export type WeaponGuidance = 'bolt' | 'beam' | 'rocket' | 'missile' | 'bomb';
+
+/** Which model a weapon is drawn with on its hardpoint. */
+export type WeaponLook = 'gun' | 'turret' | 'emitter' | 'launcher' | 'pod' | 'rack';
 
 /** How a weapon fires. Times are in seconds and speeds in pixels per second. */
 export interface Weapon {
 	id: WeaponId;
+	guidance: WeaponGuidance;
+	look: WeaponLook;
 	/** Between two shots. */
 	reload: number;
 	/** How long a shot flies before it's gone. */
@@ -262,11 +275,23 @@ export interface Weapon {
 	/** Of a shot, in pixels. */
 	length: number;
 	width: number;
+	/** How bright its muzzle flash is, where 1 is ordinary. */
+	flash?: number;
+	/** Rockets and missiles: how fast they speed up. */
+	acceleration?: number;
+	/** Missiles: radians a second they turn toward their target. */
+	homing?: number;
+	/** How far its blast reaches, for those that explode. */
+	blast?: number;
 }
 
 export type OutfitId =
 	| 'laser'
 	| 'laser-turret'
+	| 'particle-beam'
+	| 'rocket-pod'
+	| 'missile-launcher'
+	| 'bomb-rack'
 	| 'afterburner'
 	| 'mass-damper'
 	| 'shield-booster'
@@ -293,8 +318,12 @@ export interface OutfitEffects {
 }
 
 /** Something a ship can be fitted with. */
+/** The outfitter's sections, in order. */
+export type OutfitGroup = 'guns' | 'turrets' | 'launchers' | 'defense' | 'engines' | 'electronics';
+
 export interface Outfit {
 	id: OutfitId;
+	group: OutfitGroup;
 	name: string;
 	description: string;
 	/** In tons, out of the ship's `upgradeSpace`. */

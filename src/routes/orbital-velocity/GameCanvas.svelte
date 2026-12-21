@@ -38,16 +38,19 @@
 		ObjectOrbit,
 		OrbitalVelocityClientMessage,
 		OrbitalVelocityServerMessage,
+		MountKind,
 		PilotSave,
 		ShipClass,
 		ShipClassId,
 		ShipFit,
 		ShipState,
 		StarSystem,
-		SystemObject
+		SystemObject,
+		Weapon
 	} from '$lib/types/orbitalVelocity';
 	import ChangeLog from './ChangeLog.svelte';
 	import Codex from './Codex.svelte';
+	import { DevActivity } from '$lib/client/devActivity.svelte';
 	import { JumpOuts } from './jumpOuts';
 	import { Effects } from './effects/effects';
 	import { FrameStats } from './frameStats';
@@ -78,7 +81,7 @@
 	import { SystemScene } from './systemScene';
 	import { drawRadar, radarSize } from './radar';
 	import { closestLandable, drawBrackets, objectAt, targetHint } from './targeting';
-	import { viewScale } from './view';
+	import { VIEW_TILT, viewScale } from './view';
 	import { Wireframes } from './wireframe';
 	import { Zoom } from './zoom';
 
@@ -123,6 +126,11 @@
 	let { small, account, returned, onresize, onquit }: Props = $props();
 
 	const options = new PlayerOptions();
+	/** Shown in place of the pilot's name on the dev server while Claude Code is working. */
+	const activity = new DevActivity();
+	$effect(() => {
+		if (dev) return activity.watch();
+	});
 	let accountId = $derived(account?.id);
 	// Only for another player: the page's data also loads again when the view changes size.
 	$effect.pre(() => {
@@ -565,9 +573,10 @@
 
 	/** The weapons to draw on the own ship. */
 	function ownWeapons(): ShownWeapon[] {
-		return weaponsOn(ownShip).map(({ mount, at, index }) => ({
+		return weaponsOn(ownShip).map(({ mount, at, index, weapon }) => ({
 			mount,
 			at,
+			weapon,
 			aim: shots.aimOf(index),
 			recoil: shots.recoilOf(index)
 		}));
@@ -909,9 +918,12 @@
 		ship: ShipClass,
 		size: number,
 		angle = 0.6,
-		id = 'preview'
+		id = 'preview',
+		tilt = VIEW_TILT
 	): boolean {
 		if (!stage || !ships?.ready) return false;
+		ships.viewTilt = tilt;
+		ships.leaning = false;
 		const state: ShipState = { ...me, shipClass: ship.id, angle, thrust: false, boost: false };
 		const zoom = (size * 0.8) / ship.stats.length;
 		stage.print(ctx, () => {
@@ -919,6 +931,33 @@
 			stage.zoom(zoom);
 			ships.draw(id, state, 0, 0, ownPaint());
 		});
+		ships.viewTilt = VIEW_TILT;
+		ships.leaning = true;
+		return true;
+	}
+
+	/** Draws one weapon on its own, turning, in the middle of a square canvas. Returns false until it can. */
+	function drawWeapon(
+		ctx: CanvasRenderingContext2D,
+		weapon: Weapon,
+		size: number,
+		angle: number,
+		tilt = VIEW_TILT
+	) {
+		if (!stage || !ships?.ready) return false;
+		ships.viewTilt = tilt;
+		ships.leaning = false;
+		const ship = SHIPS.shuttle;
+		const state: ShipState = { ...me, shipClass: ship.id, angle, thrust: false, boost: false };
+		const mount: MountKind = weapon.look === 'turret' ? 'turret' : 'gun';
+		const shown = [{ mount, at: [0, 0, 0] as [number, number, number], aim: 0, weapon }];
+		stage.print(ctx, () => {
+			stage.translate(size / 2, size / 2);
+			stage.zoom((size * 0.75) / ship.stats.length);
+			ships.draw('codex-weapon', state, 0, 0, ownPaint(), undefined, shown, 0.55);
+		});
+		ships.viewTilt = VIEW_TILT;
+		ships.leaning = true;
 		return true;
 	}
 
@@ -976,6 +1015,19 @@
 	}
 
 	/** Opens a panel from the menu. On the title screen the menu stays behind it. */
+	/** Where the Codex opens, which changes when it's opened from a shortcut. */
+	let codexStart = $state<{ tab: string; id?: string }>();
+
+	/** Opens the Codex, on a tab and entry if one is given, or closes it if it's already there. */
+	function openCodex(start?: { tab: string; id?: string }) {
+		if (panel === 'codex' && JSON.stringify(start) === JSON.stringify(codexStart)) {
+			panel = null;
+			return;
+		}
+		codexStart = start;
+		panel = 'codex';
+	}
+
 	function showPanel(which: NonNullable<typeof panel>) {
 		if (started) closeMenu();
 		togglePanel(which);
@@ -1010,7 +1062,14 @@
 		...(started
 			? []
 			: [
-					{ label: 'Codex', action: () => showPanel('codex') },
+					{
+						label: 'Codex',
+						action: () => {
+							// Its pictures are drawn by the game, which loads on the title screen only when set to.
+							if (account) unload ??= load();
+							showPanel('codex');
+						}
+					},
 					{ label: 'Change log', action: () => showPanel('changes') },
 					{
 						label: 'View',
@@ -1025,13 +1084,7 @@
 						}
 					}
 				]),
-		...(dev && started
-			? [
-					{ label: 'Edit objects', action: () => showPanel('system') },
-					{ label: 'Edit system', action: () => showPanel('light') },
-					{ label: 'Tune ship', action: () => showPanel('ship') }
-				]
-			: []),
+		...(dev && started ? [{ label: 'Edit objects', action: () => showPanel('system') }] : []),
 		...(started && full ? [{ label: 'Exit full screen', action: () => void toggleFull() }] : []),
 		...(started ? [{ label: 'Return to main menu', action: quit }] : [])
 	]);
@@ -1710,12 +1763,18 @@
 		{#if panel === 'help'}
 			<GameHelp onclose={() => press(() => togglePanel('help'))} />
 		{:else if panel === 'codex'}
-			<Codex
-				admin={dev}
-				preview={drawPreview}
-				onrelease={focusGame}
-				onclose={() => press(() => togglePanel('codex'))}
-			/>
+			{#key codexStart}
+				<Codex
+					admin={dev}
+					start={codexStart}
+					current={system}
+					{explored}
+					preview={drawPreview}
+					previewWeapon={drawWeapon}
+					onrelease={focusGame}
+					onclose={() => press(() => togglePanel('codex'))}
+				/>
+			{/key}
 		{:else if panel === 'changes'}
 			<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
 		{:else if panel === 'hail' && hail}
@@ -1767,7 +1826,7 @@
 			</div>
 		{/if}
 		<div aria-live="polite">
-			{#key edits}{#if port}
+			{#key edits}{#if port && !menuOpen}
 					{@const here = port}
 					<PortScreen
 						port={here}
@@ -1799,7 +1858,9 @@
 	>
 		<div class="game-text text-base text-orb-subtle">
 			{#if account}
-				<div class="text-white">Pilot: {account.name}</div>
+				<div class="truncate text-white" role={dev ? 'status' : undefined}>
+					{activity.line ? `Claude: ${activity.line}` : `Pilot: ${account.name}`}
+				</div>
 			{/if}
 			{#if status === 'open'}
 				{#if inHyperspace}
@@ -1830,13 +1891,35 @@
 			<button class="btn-secondary" onclick={startJump}>Jump</button>
 		</div>
 		<div class="flex gap-2">
-			<button class="btn-secondary" onclick={() => press(() => togglePanel('codex'))}>Codex</button>
+			<button
+				class="btn-secondary"
+				title="Your ship in the Codex"
+				onclick={() => press(() => openCodex({ tab: 'ships', id: ownShip.shipClass }))}>Ship</button
+			>
+			<button
+				class="btn-secondary"
+				title="This system on the Codex map"
+				onclick={() => press(() => openCodex({ tab: 'systems', id: system.id }))}>System</button
+			>
+			<button class="btn-secondary" onclick={() => press(() => openCodex())}>Codex</button>
+			{#if dev}
+				<button
+					class="btn-secondary"
+					aria-pressed={panel === 'ship'}
+					onclick={() => press(() => togglePanel('ship'))}>Tune ship</button
+				>
+				<button
+					class="btn-secondary"
+					aria-pressed={panel === 'light'}
+					onclick={() => press(() => togglePanel('light'))}>Edit system</button
+				>
+			{/if}
 			<button class="btn-secondary" onclick={openMenu}>Menu</button>
 		</div>
 		<p
 			class={[
-				'm-0 w-full text-center text-xs text-orb-subtle xl:absolute xl:inset-x-0 xl:pointer-events-none',
-				boxed ? 'xl:bottom-3' : 'xl:bottom-5'
+				'm-0 w-full text-center text-xs text-orb-subtle 2xl:absolute 2xl:inset-x-0 2xl:pointer-events-none',
+				boxed ? '2xl:bottom-3' : '2xl:bottom-5'
 			]}
 		>
 			Orbital Velocity v{VERSION}
@@ -1851,7 +1934,9 @@
 			note={started
 				? 'The game keeps going while the menu is open.'
 				: account
-					? `Pilot: ${account.name}`
+					? activity.line
+						? `Claude: ${activity.line}`
+						: `Pilot: ${account.name}`
 					: 'You need a Clan Orb account to play.'}
 			behind={!!panel}
 			calm={options.current.reducedMotion ?? deviceWantsCalm()}
