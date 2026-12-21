@@ -161,6 +161,12 @@
 		"canUseRetroThrusters": false,
 		"hasRetroThrusters": false
 	},
+	"jawbone": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true
+	},
 	"defense-platform": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,

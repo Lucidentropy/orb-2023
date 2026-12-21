@@ -1,5 +1,6 @@
 import type {
 	Planet,
+	ShipClassId,
 	SystemObject,
 	Weapon,
 	WeaponGuidance,
@@ -88,6 +89,12 @@ function placeKind(object: SystemObject): string {
 	return object.kind === 'station' ? 'Station' : 'Planet';
 }
 
+/** The faction of a ship that only one of them flies. */
+function flownBy(id: ShipClassId): [string, string][] {
+	const { faction } = SHIPS[id];
+	return faction ? [['Flown by', FACTIONS[faction].name]] : [];
+}
+
 /** Everything in the game, read from its data each time, so new things show up on their own. `admin` adds hidden ships. */
 export function codexSections(admin = false): CodexSection[] {
 	const ships = Object.values(SHIPS)
@@ -107,6 +114,7 @@ export function codexSections(admin = false): CodexSection[] {
 				facts: [
 					['Class', sizeClassOf({ stats }).name],
 					['Maker', SHIP_MAKERS[maker].name],
+					...flownBy(id),
 					['Tier', String(tier)],
 					['Price', credits(specs.price)],
 					['Shield / hull', `${specs.shield} / ${specs.health}`],

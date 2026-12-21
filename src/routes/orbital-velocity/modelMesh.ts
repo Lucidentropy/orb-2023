@@ -5,6 +5,7 @@ import type {
 	PlatePart,
 	LathePart,
 	RingPart,
+	SolidPart,
 	ShipColors,
 	ShipShape,
 	SlabPart
@@ -29,7 +30,8 @@ const MATERIAL = {
 	machinery: 12,
 	ports: 16,
 	radiator: 20,
-	bell: 24
+	bell: 24,
+	rough: 12
 };
 /** How many flat pieces a full hoop has, and its tube when that's round. */
 const RING_STEPS = 40;
@@ -179,6 +181,11 @@ function addSlab(out: number[], part: SlabPart, side: number, look: number[]): v
 	addSheet(out, corners(-part.thick / 2), corners(part.thick / 2), look);
 }
 
+function addSolid(out: number[], part: SolidPart, side: number, look: number[]): void {
+	const corners = (outline: Vec3[]) => outline.map(([x, y, z]): Vec3 => [x * side, y, z]);
+	addSheet(out, corners(part.low), corners(part.high), look);
+}
+
 /** The outline of a round tube, across its thickness and along y. */
 function addRing(
 	out: number[],
@@ -258,6 +265,7 @@ function addPart(
 	if ('plan' in part) addPlate(out, part, side, look);
 	else if ('side' in part) addSlab(out, part, side, look);
 	else if ('ring' in part) addRing(out, part, side, look, detail);
+	else if ('low' in part) addSolid(out, part, side, look);
 	else if ('profile' in part) addLathe(out, part, side, look, detail);
 	else addBlock(out, part, side, look, detail);
 }
@@ -363,6 +371,8 @@ function breadth(part: ModelPart): number {
 	let sides: number[];
 	if ('plan' in part) sides = [0, 1].map((i) => span(part.plan.map((corner) => corner[i])));
 	else if ('side' in part) sides = [0, 1].map((i) => span(part.side.map((corner) => corner[i])));
+	else if ('low' in part)
+		sides = [0, 1, 2].map((i) => span([...part.low, ...part.high].map((corner) => corner[i])));
 	else if ('ring' in part) sides = [part.ring * 2, Math.max(...part.tube)];
 	else if ('profile' in part) {
 		const widest = Math.max(...part.profile.map(([, r]) => r)) * 2;

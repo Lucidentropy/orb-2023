@@ -8,6 +8,7 @@ import type {
 	ShipLook,
 	ShipModel
 } from '$lib/types/orbitalVelocity';
+import { JAWBONE } from './jawbone';
 import { BULK_HAULER, PATHFINDER } from './ringShips';
 import shipExhaust from './shipExhaust.json';
 import shipFlags from './shipFlags.json';
@@ -118,6 +119,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	parcel: shipClass(PARCEL),
 	bulwark: shipClass(BULWARK),
 	camper: shipClass(CAMPER),
+	jawbone: shipClass(JAWBONE),
 	'defense-platform': shipClass(DEFENSE_PLATFORM)
 };
 

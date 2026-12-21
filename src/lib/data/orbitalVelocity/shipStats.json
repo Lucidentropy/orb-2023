@@ -188,6 +188,13 @@
 		"lean": 0.1571,
 		"length": 38
 	},
+	"jawbone": {
+		"maxSpeed": 340,
+		"acceleration": 125,
+		"turnRate": 0.8727,
+		"lean": 0.2,
+		"length": 390
+	},
 	"defense-platform": {
 		"maxSpeed": 50,
 		"acceleration": 20,

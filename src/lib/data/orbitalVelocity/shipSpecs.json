@@ -350,6 +350,19 @@
 		"turrets": 1,
 		"price": 10000
 	},
+	"jawbone": {
+		"health": 1200,
+		"healthRepair": 1,
+		"shield": 800,
+		"shieldRecharge": 11,
+		"cargo": 160,
+		"fuel": 6,
+		"mass": 1400,
+		"upgradeSpace": 150,
+		"guns": 4,
+		"turrets": 8,
+		"price": 5000000
+	},
 	"defense-platform": {
 		"health": 40,
 		"healthRepair": 0,

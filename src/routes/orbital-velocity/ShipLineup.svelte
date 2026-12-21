@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { codexSections } from '$lib/data/orbitalVelocity/codex';
+	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
 	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
@@ -246,7 +247,10 @@
 			landed: null,
 			jumping: false
 		};
-		const paint = { accent: SHIP_ACCENTS.own, faction: SHIP_ACCENTS.own };
+		const paint = {
+			accent: SHIP_ACCENTS.own,
+			faction: ship.faction ? FACTIONS[ship.faction].color : SHIP_ACCENTS.own
+		};
 		stage.print(ctx, () => {
 			stage!.translate(w / 2, h / 2);
 			ships!.draw(ship.id, state, 0, 0, paint);

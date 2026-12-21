@@ -27,10 +27,11 @@ export type ShipClassId =
 	| 'parcel'
 	| 'bulwark'
 	| 'camper'
+	| 'jawbone'
 	| 'defense-platform';
 
 /** Who a ship flies for, which sets the color of its markings. */
-export type FactionId = 'blue' | 'red' | 'gold' | 'white';
+export type FactionId = 'blue' | 'red' | 'gold' | 'white' | 'pirates';
 
 export interface Faction {
 	id: FactionId;
@@ -147,7 +148,7 @@ interface PartBase {
 	/** Drawn as folded sheet metal in a frame. Only for boxes. */
 	container?: boolean;
 	/** Fine features repeated across a face, below the scale of the solid parts. */
-	surface?: 'ports' | 'radiator' | 'bell';
+	surface?: 'ports' | 'radiator' | 'bell' | 'rough';
 	/** Omit disconnected fine detail when drawing the simplified hulls. */
 	closeUp?: boolean;
 }
@@ -221,8 +222,15 @@ export interface LathePart extends PartBase {
 	squash?: number;
 }
 
+/** A piece between two outlines with as many corners, for spikes, facets and sheets at any angle. */
+export interface SolidPart extends PartBase {
+	/** Neither outline can have dents, and their corners go in the same order. */
+	low: [number, number, number][];
+	high: [number, number, number][];
+}
+
 /** One solid piece of a ship. Coordinates are x right, y toward the nose, z up. */
-export type ModelPart = BlockPart | PlatePart | SlabPart | RingPart | LathePart;
+export type ModelPart = BlockPart | PlatePart | SlabPart | RingPart | LathePart | SolidPart;
 
 /** A glowing disc inside a nozzle. */
 export interface ShipEngine {
@@ -593,6 +601,8 @@ export interface ShipClass {
 	 * sightings to bring in by name. Admins still see it in the Codex and Tune ship.
 	 */
 	hidden?: boolean;
+	/** For ships that only one faction flies. */
+	faction?: FactionId;
 }
 
 /** The parts of a ship that can be tuned in the game. */

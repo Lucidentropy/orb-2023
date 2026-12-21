@@ -196,7 +196,8 @@ export class Traffic {
 				: undefined;
 		const ship = fleet?.lead ?? this.pickClass().id;
 		const name = pick(TRADER_NAMES.filter((name) => !taken.has(name))) ?? SHIPS[ship].name;
-		return { ship, name, faction: this.pickFaction(fleet?.factions), fleet };
+		const faction = SHIPS[ship].faction ?? this.pickFaction(fleet?.factions);
+		return { ship, name, faction, fleet };
 	}
 
 	private arrive(now: number): boolean {

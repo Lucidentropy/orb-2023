@@ -1058,7 +1058,11 @@
 		return { accent, faction: faction ? FACTIONS[faction].color : accent };
 	}
 
-	const ownPaint = () => paintFor(SHIP_ACCENTS.own, panel === 'ship' ? triedFaction : null);
+	const ownPaint = (shipClass = ownShip.shipClass) =>
+		paintFor(
+			SHIP_ACCENTS.own,
+			(panel === 'ship' ? triedFaction : null) ?? SHIPS[shipClass].faction
+		);
 
 	const paintOf = (id: string) =>
 		paintFor(traders.has(id) ? SHIP_ACCENTS.trader : SHIP_ACCENTS.other, factions.get(id));
@@ -1095,7 +1099,7 @@
 		stage.print(ctx, () => {
 			stage.translate(size / 2, size / 2);
 			stage.zoom(zoom);
-			ships.draw(id, state, 0, 0, ownPaint());
+			ships.draw(id, state, 0, 0, ownPaint(ship.id));
 		});
 		ships.viewTilt = VIEW_TILT;
 		ships.leaning = true;
