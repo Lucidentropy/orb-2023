@@ -128,7 +128,8 @@ export function codexSections(admin = false): CodexSection[] {
 					[
 						'Retro thrusters',
 						flags.hasRetroThrusters ? 'Built in' : flags.canUseRetroThrusters ? 'Can fit' : 'No'
-					]
+					],
+					['Inertia dampeners', flags.hasInertiaDampeners ? 'Built in' : 'Can fit']
 				]
 			}))
 		},

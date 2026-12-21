@@ -30,7 +30,14 @@
 	import { SHOT_SPARKS } from '$lib/data/orbitalVelocity/weapons';
 	import { Autopilot } from '$lib/orbitalVelocity/autopilot';
 	import { PHENOMENA } from '$lib/data/orbitalVelocity/phenomena';
-	import { approach, brake, distanceTo, fly, shortestTurn } from '$lib/orbitalVelocity/flight';
+	import {
+		INERTIA_DAMPENING,
+		approach,
+		brake,
+		distanceTo,
+		fly,
+		shortestTurn
+	} from '$lib/orbitalVelocity/flight';
 	import { distanceToJumpRange, Jump, jumpHint } from '$lib/orbitalVelocity/jump';
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
@@ -1369,7 +1376,7 @@
 		if (keys.left || keys.right || keys.thrust || keys.reverse) autopilot = null;
 		if (keys.left) me.angle -= turnRate * dt;
 		if (keys.right) me.angle += turnRate * dt;
-		const hasRetros = effectsOf(ownShip).retroThrusters;
+		const { retroThrusters: hasRetros, inertiaDampeners } = effectsOf(ownShip);
 		me.retro = hasRetros && keys.reverse && !keys.thrust && brake(me, acceleration, dt);
 		const turning = keys.left || keys.right;
 		if (keys.reverse && !hasRetros && !turning && Math.hypot(me.vx, me.vy) > 1) {
@@ -1394,6 +1401,10 @@
 				return;
 			}
 			if (arrived) autopilot = null;
+		}
+		const coasting = !autopilot && !me.thrust && !me.retro;
+		if (coasting && inertiaDampeners) {
+			brake(me, acceleration * INERTIA_DAMPENING, dt);
 		}
 		const push = me.boost ? AFTERBURNER : { acceleration: 1, speed: 1 };
 		fly(me, acceleration * push.acceleration, maxSpeed * push.speed, dt);

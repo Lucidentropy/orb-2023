@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.26',
+		date: '2026-12-21',
+		changes: [
+			'New at the outfitter, under Engines: inertia dampeners, which slowly bring your ship to a stop whenever you let off the thrust. They fit any ship with 4 tons to spare.'
+		]
+	},
+	{
 		version: 'v0.004.25',
 		date: '2026-12-21',
 		changes: [

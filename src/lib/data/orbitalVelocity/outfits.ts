@@ -215,6 +215,17 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		needs: 'canUseRetroThrusters',
 		effects: { retroThrusters: true }
 	},
+	'inertia-dampeners': {
+		id: 'inertia-dampeners',
+		group: 'engines',
+		name: 'Inertia dampeners',
+		description: 'Slowly brings the ship to a stop on its own whenever you let off the thrust.',
+		mass: 4,
+		price: 30000,
+		mount: null,
+		weapon: null,
+		effects: { inertiaDampeners: true }
+	},
 	'fuel-tank': {
 		id: 'fuel-tank',
 		group: 'engines',
@@ -337,6 +348,7 @@ export const OUTFIT_GROUPS: Record<OutfitGroup, string> = {
 export function canCarry(id: ShipClassId, { needs, effects }: Outfit): boolean {
 	const { flags } = SHIPS[id];
 	if (effects.retroThrusters && flags.hasRetroThrusters) return false;
+	if (effects.inertiaDampeners && flags.hasInertiaDampeners) return false;
 	return !needs || flags[needs];
 }
 
@@ -461,6 +473,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		scanMass: false,
 		scanFaction: false,
 		retroThrusters: !!ship.shipClass && SHIPS[ship.shipClass].flags.hasRetroThrusters,
+		inertiaDampeners: !!ship.shipClass && SHIPS[ship.shipClass].flags.hasInertiaDampeners,
 		fuel: 0,
 		fuelRegen: 0,
 		speed: 0,
@@ -478,6 +491,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.scanMass ||= effects.scanMass ?? false;
 		all.scanFaction ||= effects.scanFaction ?? false;
 		all.retroThrusters ||= effects.retroThrusters ?? false;
+		all.inertiaDampeners ||= effects.inertiaDampeners ?? false;
 		all.fuel += effects.fuel ?? 0;
 		all.fuelRegen += effects.fuelRegen ?? 0;
 		all.speed += effects.speed ?? 0;

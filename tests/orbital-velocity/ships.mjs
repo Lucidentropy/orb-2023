@@ -165,6 +165,12 @@ describe('Shipyard and equipment', () => {
 		assert.equal(readFit('liner', kit), null);
 		assert.equal(effectsOf(newShip('liner')).retroThrusters, true);
 	});
+	test('inertia dampeners fit any ship without them and only work once fitted', () => {
+		const kit = { mounts: [], outfits: ['inertia-dampeners'] };
+		assert.ok(readFit('courier', kit));
+		assert.equal(effectsOf(newShip('courier')).inertiaDampeners, false);
+		assert.equal(effectsOf({ ...newShip('courier'), ...kit }).inertiaDampeners, true);
+	});
 	test('engine bonuses add before multiplying personal stats, leaving the class untouched', () => {
 		const base = { ...SHIPS.miner.stats };
 		const ship = {

@@ -451,6 +451,7 @@ export type OutfitId =
 	| 'mass-scanner'
 	| 'faction-scanner'
 	| 'retro-thrusters'
+	| 'inertia-dampeners'
 	| 'fuel-tank'
 	| 'fuel-scoop'
 	| 'engine-tune'
@@ -475,6 +476,8 @@ export interface OutfitEffects {
 	scanFaction?: boolean;
 	/** Slows the ship down without turning it around first. */
 	retroThrusters?: boolean;
+	/** Slows the ship down on its own whenever the engines are off. */
+	inertiaDampeners?: boolean;
 	/** Extra fuel the ship can carry. */
 	fuel?: number;
 	/** Fuel gathered each second, from the thin gas between stars. */
@@ -602,6 +605,8 @@ export interface ShipFlags {
 	canUseRetroThrusters: boolean;
 	/** Comes with retro thrusters, so they never need fitting. */
 	hasRetroThrusters: boolean;
+	/** Slows down on its own whenever the engines are off. */
+	hasInertiaDampeners: boolean;
 }
 
 export interface ShipStats {

@@ -157,7 +157,7 @@
 		<p class="m-0 text-orb-muted">
 			{tab === 'specs'
 				? 'Fuel, cargo and price do nothing yet. Mass decides what bounces off what, and how far out the ship has to be to jump. A ship only has as many hardpoints as its model has places for.'
-				: 'Saved with the ship, but nothing in the game uses these yet.'}
+				: 'Retro thrusters and inertia dampeners work in flight. The hangar bay flags do nothing yet.'}
 		</p>
 		{#if tab === 'specs'}
 			{@render sliders('specs', SPEC_NUMBERS)}

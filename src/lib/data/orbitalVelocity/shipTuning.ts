@@ -133,7 +133,8 @@ export const FLAGS: Record<keyof ShipFlags, string> = {
 	canHaveHangarBay: 'Can have a hangar bay',
 	fitsInHangarBay: 'Fits in a hangar bay',
 	canUseRetroThrusters: 'Can use retro thrusters',
-	hasRetroThrusters: 'Retro thrusters built in'
+	hasRetroThrusters: 'Retro thrusters built in',
+	hasInertiaDampeners: 'Inertia dampeners'
 };
 
 function readShipFlags(value: unknown): ShipFlags | null {

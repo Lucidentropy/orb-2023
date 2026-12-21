@@ -28,6 +28,9 @@ export function approach(object: SystemObject, ship: ShipState, extra = 0): Appr
 	return Math.hypot(ship.vx - vx, ship.vy - vy) > LANDING_SPEED ? 'fast' : 'ready';
 }
 
+/** Share of a ship's acceleration that its inertia dampeners slow it by while the engines are off. */
+export const INERTIA_DAMPENING = 0.25;
+
 /** Slows a ship down, until it stops. Returns whether it was moving. */
 export function brake(ship: ShipState, deceleration: number, dt: number): boolean {
 	const speed = Math.hypot(ship.vx, ship.vy);
