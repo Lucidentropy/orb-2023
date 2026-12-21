@@ -178,8 +178,8 @@ export class SpaceBackdrop {
 		private sky: SystemSky
 	) {}
 
-	/** `width` is the widest the view can get, in device pixels. */
-	async start(width: number, pause: Pause): Promise<void> {
+	/** `width` is the widest the view can get, and `most` the widest the nebula is painted, in device pixels. */
+	async start(width: number, pause: Pause, most = MAX_WIDTH): Promise<void> {
 		this.pause = pause;
 		await this.pause();
 		if (this.disposed) return;
@@ -191,7 +191,7 @@ export class SpaceBackdrop {
 
 		await this.pause();
 		if (this.disposed) return;
-		const columns = Math.round(Math.min(MAX_WIDTH, width * 1.3));
+		const columns = Math.round(Math.min(most, width * 1.3));
 		const rows = Math.round(columns / ASPECT);
 		const { gl } = this.stage;
 		const { texture, framebuffer } = textureTarget(gl, columns, rows);

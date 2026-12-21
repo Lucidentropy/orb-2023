@@ -14,6 +14,7 @@
 	import { isCalm } from './graphics';
 	import { nextFrame } from './pause';
 	import PrevNext from './ui/PrevNext.svelte';
+	import ShipSky from './ShipSky.svelte';
 	import { ShipRenderer } from './shipRenderer';
 	import { Stage } from './stage';
 	import StatBars from './ui/StatBars.svelte';
@@ -21,9 +22,14 @@
 
 	/** Width of the sheet the ships are laid out on, and the space around it and between ships. */
 	const SHEET = 2300;
+	/** The least width of the sheet beside a column of hidden ships, of that column, and between the two. */
+	const SHARED = 1960;
+	const COLUMN = 800;
+	const APART = 100;
 	const GAP = 60;
-	/** The least width a ship gets, for its name. */
+	/** The least width a ship gets, for its name, and beside a column, where the sheet starts out smaller. */
 	const NARROWEST = 170;
+	const NARROWEST_SHARED = 235;
 	/** Space above each group for its heading, under each row for the names, and between groups. */
 	const HEADING = 90;
 	const NAMES = 86;
@@ -38,6 +44,8 @@
 	const NAMED = 0.42;
 	/** Pixels a heading needs to fit beside the sheet. */
 	const HEADING_WIDTH = 210;
+	/** How much further than it opened the sheet is enlarged by the time its edges can reach the middle. */
+	const LOOSENS = 0.2;
 	/** The most the sheet is enlarged. */
 	const LARGEST = 1.5;
 	/** Pixels an arrow key moves the sheet. */
@@ -89,12 +97,16 @@
 
 	let { admin, onclose }: Props = $props();
 
-	/** Every ship from shortest to longest. */
+	/** Every ship from shortest to longest, with the hidden ones last. */
 	const slots = untrack(() =>
 		codexSections(admin)
 			.find(({ id }) => id === 'ships')!
 			.entries.map((entry) => ({ entry, ship: SHIPS[entry.id as ShipClassId] }))
-			.sort((a, b) => a.ship.stats.length - b.ship.stats.length)
+			.sort(
+				(a, b) =>
+					Number(!!a.ship.hidden) - Number(!!b.ship.hidden) ||
+					a.ship.stats.length - b.ship.stats.length
+			)
 	);
 	type Slot = (typeof slots)[number];
 
@@ -113,35 +125,37 @@
 		room: number;
 	}
 
-	interface Sheet {
-		height: number;
-		places: Place[];
-		groups: { id: string; name: string; lengths: string; y: number }[];
+	interface Group {
+		id: string;
+		name: string;
+		lengths: string;
+		x: number;
+		y: number;
+		width: number;
 	}
 
-	/** Lays the ships out in a group for each size class, in rows that fill the width of the sheet. */
+	interface Sheet {
+		width: number;
+		height: number;
+		places: Place[];
+		groups: Group[];
+	}
+
+	/** Lays the ships out in a group for each size class, with a column on the right for the hidden ones. */
 	function layOut(reaches: Reach[]): Sheet {
 		const places: Place[] = [];
-		const groups: Sheet['groups'] = [];
-		const roomFor = ({ left, right }: Reach) => Math.max(left + right, NARROWEST);
-		const most = SHEET - GAP * 2;
-		let y = 0;
-		SIZE_CLASSES.forEach(({ id, name, below }, at) => {
-			const members = slots.flatMap(({ ship }, i) => (sizeClassOf(ship).id === id ? [i] : []));
-			if (!members.length) return;
-			const from = SIZE_CLASSES[at - 1]?.below;
-			const lengths = !from
-				? `Under ${below}`
-				: below === Infinity
-					? `${from.toLocaleString('en-US')} and up`
-					: `${from.toLocaleString('en-US')} to ${below.toLocaleString('en-US')}`;
-			groups.push({ id, name, lengths, y });
-			y += HEADING;
+		const groups: Group[] = [];
+		const shown = slots.flatMap(({ ship }, i) => (ship.hidden ? [] : [i]));
+		const hidden = slots.flatMap(({ ship }, i) => (ship.hidden ? [i] : []));
+		const narrowest = hidden.length ? NARROWEST_SHARED : NARROWEST;
+		const roomFor = (i: number) => Math.max(reaches[i].left + reaches[i].right, narrowest);
 
+		/** Fills rows with ships from `y` down, and returns where the last one ends. */
+		const fill = (members: number[], start: number, most: number, y: number) => {
 			const rows: number[][] = [[]];
 			let used = 0;
 			for (const i of members) {
-				const room = roomFor(reaches[i]);
+				const room = roomFor(i);
 				if (used && used + GAP + room > most) {
 					rows.push([]);
 					used = 0;
@@ -150,10 +164,10 @@
 				used += (used ? GAP : 0) + room;
 			}
 			for (const row of rows) {
-				const rooms = row.map((i) => roomFor(reaches[i]));
+				const rooms = row.map(roomFor);
 				const spare = (most - rooms.reduce((sum, room) => sum + room, 0)) / row.length;
 				y += Math.max(...row.map((i) => reaches[i].top + reaches[i].bottom));
-				let x = GAP;
+				let x = start;
 				row.forEach((i, n) => {
 					const { left, right, bottom } = reaches[i];
 					const middle = x + (rooms[n] + spare) / 2;
@@ -167,15 +181,38 @@
 				});
 				y += NAMES;
 			}
-			y += BETWEEN;
+			return y;
+		};
+
+		const most = Math.max((hidden.length ? SHARED : SHEET) - GAP * 2, ...shown.map(roomFor));
+		let y = 0;
+		SIZE_CLASSES.forEach(({ id, name, below }, at) => {
+			const members = shown.filter((i) => sizeClassOf(slots[i].ship).id === id);
+			if (!members.length) return;
+			const from = SIZE_CLASSES[at - 1]?.below;
+			const lengths = !from
+				? `Under ${below}`
+				: below === Infinity
+					? `${from.toLocaleString('en-US')} and up`
+					: `${from.toLocaleString('en-US')} to ${below.toLocaleString('en-US')}`;
+			groups.push({ id, name, lengths, x: GAP, y, width: most });
+			y = fill(members, GAP, most, y + HEADING) + BETWEEN;
 		});
-		return { height: y - BETWEEN, places, groups };
+		const bottom = y - BETWEEN;
+		if (!hidden.length) return { width: most + GAP * 2, height: bottom, places, groups };
+
+		const x = GAP + most + APART;
+		const across = Math.max(COLUMN, ...hidden.map(roomFor));
+		groups.push({ id: 'hidden', name: 'Hidden', lengths: '', x, y: 0, width: across });
+		const end = fill(hidden, x, across, HEADING);
+		return { width: x + across + GAP, height: Math.max(bottom, end), places, groups };
 	}
 
 	/** A sheet part of the way from one layout to another. */
 	function blend(from: Sheet, to: Sheet, share: number): Sheet {
 		const mix = (a: number, b: number) => a + (b - a) * share;
 		return {
+			width: mix(from.width, to.width),
 			height: mix(from.height, to.height),
 			places: to.places.map((place, i) => {
 				const old = from.places[i];
@@ -189,7 +226,15 @@
 					room: mix(old.room, place.room)
 				};
 			}),
-			groups: to.groups.map((group, i) => ({ ...group, y: mix(from.groups[i].y, group.y) }))
+			groups: to.groups.map((group, i) => {
+				const old = from.groups[i];
+				return {
+					...group,
+					x: mix(old.x, group.x),
+					y: mix(old.y, group.y),
+					width: mix(old.width, group.width)
+				};
+			})
 		};
 	}
 
@@ -256,22 +301,33 @@
 	const tiny = $derived(view.zoom < NAMED - 0.001);
 	const beside = $derived(tiny && corner[0] + GAP * view.zoom > HEADING_WIDTH);
 
-	/** Keeps the edges of the sheet at the edges of the view, and centers it where it's smaller. */
-	function within({ x, y, zoom }: typeof goal): typeof goal {
+	/** How much the sheet is enlarged when the screen opens. */
+	const opening = (across: number) => Math.max(NAMED, Math.min(1, width / across));
+
+	/**
+	 * Keeps the edges of the sheet at the edges of the view, and centers it where it's smaller. Zoomed in
+	 * further than it opened, its edges can go as far as the middle of the view, unless it's `snug`.
+	 */
+	function within({ x, y, zoom }: typeof goal, snug = false): typeof goal {
 		const keep = (value: number, least: number, most: number) =>
 			least > most ? (least + most) / 2 : Math.max(least, Math.min(most, value));
 		const [across, down] = [width / 2 / zoom, height / 2 / zoom];
-		const end = sheet?.height ?? 0;
+		const [side, end] = [sheet?.width ?? SHEET, sheet?.height ?? 0];
+		const loose = snug ? 0 : Math.max(0, Math.min(1, (zoom / opening(side) - 1) / LOOSENS));
 		return {
-			x: keep(x, across, SHEET - across),
-			y: keep(y, down - TOP / zoom, end - down + BOTTOM / zoom),
+			x: keep(x, across * (1 - loose), side - across * (1 - loose)),
+			y: keep(y, (down - TOP / zoom) * (1 - loose), end - (down - BOTTOM / zoom) * (1 - loose)),
 			zoom
 		};
 	}
 
 	/** The least the sheet can be shrunk, which shows all of it. */
 	const smallest = () =>
-		Math.min(width / SHEET, (height - TOP - BOTTOM) / (sheet?.height ?? 1), NAMED);
+		Math.min(
+			width / (sheet?.width ?? SHEET),
+			(height - TOP - BOTTOM) / (sheet?.height ?? 1),
+			NAMED
+		);
 
 	/** Zooms the sheet, keeping what's (`x`, `y`) pixels from the middle of the view in place. */
 	function zoomSheet(by: number, x = 0, y = 0) {
@@ -328,7 +384,7 @@
 			moveSheet(ARROWS[key][0] * NUDGE, ARROWS[key][1] * NUDGE);
 		} else if (key === 'Home' || key === 'End') {
 			speed = [0, 0];
-			goal = within({ ...goal, y: key === 'Home' ? -Infinity : Infinity });
+			goal = within({ ...goal, y: key === 'Home' ? -Infinity : Infinity }, true);
 		} else if (key === '+' || key === '=') zoomSheet(1.25);
 		else if (key === '-') zoomSheet(0.8);
 		else return;
@@ -456,7 +512,7 @@
 			goal = { ...goal, x, y };
 		} else {
 			const moved = anchor === null ? -Infinity : sheet.places[anchor].y - before;
-			goal = within({ ...goal, y: goal.y + moved });
+			goal = within({ ...goal, y: goal.y + moved }, anchor === null);
 			view.y = anchor === null ? goal.y : view.y + moved;
 		}
 		if (change.done === 1) change = null;
@@ -639,12 +695,11 @@
 		stale = slots.map(() => true);
 		if (!sheet) {
 			sheet = laid;
-			const zoom = Math.max(NAMED, Math.min(1, width / SHEET));
-			goal = within({ x: 0, y: -Infinity, zoom });
+			goal = within({ x: 0, y: -Infinity, zoom: opening(laid.width) }, true);
 			Object.assign(view, goal);
 			return;
 		}
-		const atTop = goal.y <= within({ ...goal, y: -Infinity }).y + 1;
+		const atTop = goal.y <= within({ ...goal, y: -Infinity }, true).y + 1;
 		const away = ({ x, y }: Place) => Math.hypot(x - goal.x, y - goal.y);
 		const { places } = sheet;
 		const anchor = places.reduce(
@@ -705,6 +760,7 @@
 	{onkeydown}
 	{@attach follow}
 >
+	<ShipSky x={view.x} y={view.y} />
 	<div
 		class={[
 			'absolute inset-0 touch-none select-none',
@@ -732,22 +788,23 @@
 				style:--text-scale={textScale}
 				in:fade={{ duration: isCalm() ? 0 : 400 }}
 			>
-				{#each sheet.groups as { id, name, lengths, y } (id)}
+				{#each sheet.groups as { id, name, lengths, x, y, width: across } (id)}
 					<div
 						class={['group-line pointer-events-none absolute', picked !== null && 'opacity-0']}
-						style:left="{GAP}px"
+						style:left="{x}px"
 						style:top="{y}px"
-						style:width="{SHEET - GAP * 2}px"
+						style:width="{across}px"
 					>
 						<h3
 							class={[
-								'group-name m-0 w-fit text-xl tracking-widest whitespace-nowrap text-white uppercase',
-								beside && 'beside',
+								'group-name m-0 w-fit text-xl tracking-widest whitespace-nowrap uppercase',
+								id === 'hidden' ? 'text-warning' : 'text-white',
+								beside && (id === 'hidden' ? 'beside-right' : 'beside'),
 								tiny && !beside && 'opacity-0'
 							]}
 						>
 							{name}
-							<span class="ml-2 text-sm text-orb-muted">{lengths}</span>
+							{#if lengths}<span class="ml-2 text-sm text-orb-muted">{lengths}</span>{/if}
 						</h3>
 					</div>
 				{/each}
@@ -759,7 +816,9 @@
 						style:top="{y - top}px"
 						style:width="{room}px"
 						style:height="{top + bottom + NAMES}px"
-						aria-label="{entry.name}, {sizeClassOf(ship).name}, {ship.stats.length} long"
+						aria-label="{entry.name}, {sizeClassOf(ship).name}, {ship.stats.length} long{ship.hidden
+							? ', hidden'
+							: ''}"
 						aria-pressed={picked === i}
 						onclick={() => (picked === i ? close() : pick(i))}
 						onfocus={(e) => {
@@ -779,16 +838,14 @@
 						></canvas>
 						<span
 							class={[
-								'name game-text pointer-events-none absolute left-1/2 text-base leading-tight whitespace-nowrap text-white',
+								'name pointer-events-none absolute left-1/2 text-lg leading-tight whitespace-nowrap',
+								ship.hidden ? 'text-warning' : 'text-white',
 								(picked !== null || tiny) && 'opacity-0'
 							]}
 							style:top="{top + bottom + 10}px"
 							aria-hidden="true"
 						>
 							{entry.name}
-							<span class="block text-sm leading-tight text-orb-muted"
-								>{ship.stats.length.toLocaleString('en-US')}</span
-							>
 						</span>
 					</button>
 				{/each}
@@ -904,6 +961,11 @@
 		transform-origin: top right;
 	}
 
+	.group-name.beside-right {
+		margin-left: 100%;
+		padding-left: 1rem;
+	}
+
 	.ship {
 		padding: 0;
 		border: 0;
@@ -921,6 +983,9 @@
 	}
 
 	.name {
+		font-family: 'Rajdhani', var(--font-display);
+		font-weight: 600;
+		letter-spacing: 0.03em;
 		transform: translateX(-50%) scale(var(--text-scale));
 		transform-origin: top center;
 		text-shadow: 0 0 4px black;

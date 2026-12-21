@@ -134,7 +134,8 @@ const pick = <T>(random: Random, list: readonly T[]): T => list[Math.floor(rando
 const whole = (random: Random, [min, max]: [number, number]) =>
 	Math.floor(between(random, [min, max + 1]));
 
-function skyFor(random: Random): SystemSky {
+/** A nebula, fog and stars with everything about them picked at random. */
+export function randomSky(random: Random): SystemSky {
 	const tint = (strength: number): LinearColor => {
 		const color = [random(), random(), random()].map((part) => part ** 2);
 		const most = Math.max(...color, 0.01);
@@ -196,7 +197,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 	const { id, name, map, links, seed, middle, extras = [] } = recipe;
 	const random = seededRandom(seed * 7919);
 	const entries = saved as Record<string, unknown>;
-	const sky = { ...skyFor(random), ...recipe.sky };
+	const sky = { ...randomSky(random), ...recipe.sky };
 	const center = middle ?? starFor(random, `${id}-star`, name);
 	const objects: SystemObject[] = [center];
 	const tilt = between(random, [0, 0.75]);

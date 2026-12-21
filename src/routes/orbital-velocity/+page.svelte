@@ -51,6 +51,13 @@
 	description="A small space-flight game in the browser. Fly around, jump between systems and see other players' ships."
 />
 
+<svelte:head>
+	<link
+		href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600&display=swap"
+		rel="stylesheet"
+	/>
+</svelte:head>
+
 <!-- The game keeps running when the size changes, so it can't move in or out of a Container. -->
 <main class={data.fillPage ? 'h-full' : 'mx-auto mt-2 max-w-[1440px] px-2 sm:px-4 md:px-6'}>
 	<div

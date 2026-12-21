@@ -74,7 +74,7 @@ Tokens too, though they're drawn on the canvas: `readHudPalette` in `hud.ts` rea
 
 ## Type
 
-One family: **Ropa Sans**, for everything, including on the canvas. Hierarchy comes from size, case, spacing and color, not from weight (it has one) or a second typeface. The title screen's small notes are the one place still in Noto Sans.
+One family: **Ropa Sans**, for everything, including on the canvas. Hierarchy comes from size, case, spacing and color, not from weight (it has one) or a second typeface. The title screen's small notes are still in Noto Sans, and the names under the ships in the ships line-up are in **Rajdhani** (600, 18px).
 
 | Style | Size | Case and spacing | Class |
 | --- | --- | --- | --- |
