@@ -1,5 +1,40 @@
 /** Every kind of ship. Each has an entry in `SHIPS`. */
 export type ShipClassId =
+	| 'dinghy'
+	| 'jitney'
+	| 'handcart'
+	| 'doorstop'
+	| 'azimuth'
+	| 'zenith'
+	| 'picket'
+	| 'sledge'
+	| 'bailiff'
+	| 'transit'
+	| 'sextant'
+	| 'chandler'
+	| 'warden'
+	| 'drover'
+	| 'mortar'
+	| 'caravan'
+	| 'crucible'
+	| 'late-show'
+	| 'double-lift'
+	| 'crossjack'
+	| 'turnstone'
+	| 'brass-tacks'
+	| 'snowline'
+	| 'lockbox'
+	| 'offcut'
+	| 'quill'
+	| 'hall-pass'
+	| 'long-weekend'
+	| 'far-shore'
+	| 'paperweight'
+	| 'long-way-home'
+	| 'allotment'
+	| 'lost-property'
+	| 'high-water'
+	| 'hazard-pay'
 	| 'lighter'
 	| 'sounding'
 	| 'waybill'
@@ -45,6 +80,9 @@ export type ShipClassId =
 	| 'bulwark'
 	| 'camper'
 	| 'jawbone'
+	| 'knucklebone'
+	| 'wishbone'
+	| 'hambone'
 	| 'fairwind'
 	| 'evensong'
 	| 'brick'
@@ -669,7 +707,7 @@ export interface ShipExhaust {
 	sparkBrightness: number;
 }
 
-export type ShipMakerId = 'hallam' | 'vey' | 'corran' | 'tessaly' | 'nightjar' | 'marlow' | 'sund';
+export type ShipMakerId = 'hallam' | 'vey' | 'corran' | 'tessaly' | 'nightjar' | 'marlow' | 'sund' | 'meridian' | 'harrow';
 
 export interface ShipMaker {
 	name: string;
@@ -699,6 +737,11 @@ export interface ShipClass {
 	hidden?: boolean;
 	/** For ships that only one faction flies. */
 	faction?: FactionId;
+	/**
+	 * The ship it escorts. An escort only ever flies beside that ship, in its fleet, and is never
+	 * sold or flown alone, so it's `hidden` too. The Ships screen shows it under the ship it escorts.
+	 */
+	escortOf?: ShipClassId;
 }
 
 /** The parts of a ship that can be tuned in the game. */

@@ -35,7 +35,7 @@ import {
 type Span = [number, number];
 
 /** A torn sheet of hide on spars that fan out from `root`, laced to them and scalloped between. */
-function batWing(root: Point, tips: Point[], billow: number, size: number): ModelPart[] {
+export function batWing(root: Point, tips: Point[], billow: number, size: number): ModelPart[] {
 	const steps = 5;
 	const parts: ModelPart[] = tips.flatMap((tip, i): ModelPart[] => {
 		const joint = add(between(root, tip, 0.52), [0, 0, 0.012]);

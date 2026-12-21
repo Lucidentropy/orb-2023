@@ -57,6 +57,9 @@
 	},
 	"camper": {},
 	"jawbone": {},
+	"knucklebone": {},
+	"wishbone": {},
+	"hambone": {},
 	"fairwind": {},
 	"evensong": {},
 	"brick": {
@@ -120,5 +123,145 @@
 	"puffin": {
 		"wear": 0.12,
 		"panelLines": 0.58
+	},
+	"hall-pass": {
+		"wear": 0.16,
+		"panelLines": 0.63
+	},
+	"long-weekend": {
+		"wear": 0.16,
+		"panelLines": 0.63
+	},
+	"far-shore": {
+		"wear": 0.16,
+		"panelLines": 0.63
+	},
+	"paperweight": {
+		"wear": 0.16,
+		"panelLines": 0.63
+	},
+	"long-way-home": {
+		"wear": 0.16,
+		"panelLines": 0.63
+	},
+	"allotment": {
+		"wear": 0.16,
+		"panelLines": 0.63
+	},
+	"lost-property": {
+		"wear": 0.16,
+		"panelLines": 0.63
+	},
+	"high-water": {
+		"wear": 0.16,
+		"panelLines": 0.63
+	},
+	"hazard-pay": {
+		"wear": 0.16,
+		"panelLines": 0.63
+	},
+	"double-lift": {
+		"wear": 0.13,
+		"panelLines": 0.64
+	},
+	"crossjack": {
+		"wear": 0.13,
+		"panelLines": 0.64
+	},
+	"turnstone": {
+		"wear": 0.32,
+		"panelLines": 0.64
+	},
+	"brass-tacks": {
+		"wear": 0.32,
+		"panelLines": 0.64
+	},
+	"snowline": {
+		"wear": 0.13,
+		"panelLines": 0.64
+	},
+	"lockbox": {
+		"wear": 0.13,
+		"panelLines": 0.64
+	},
+	"offcut": {
+		"wear": 0.32,
+		"panelLines": 0.64
+	},
+	"quill": {
+		"wear": 0.13,
+		"panelLines": 0.64
+	},
+	"late-show": {
+		"wear": 0.26,
+		"panelLines": 0.51
+	},
+	"dinghy": {
+		"wear": 0.12,
+		"panelLines": 0.55
+	},
+	"jitney": {
+		"wear": 0.12,
+		"panelLines": 0.55
+	},
+	"handcart": {
+		"wear": 0.25,
+		"panelLines": 0.55
+	},
+	"doorstop": {
+		"wear": 0.25,
+		"panelLines": 0.55
+	},
+	"azimuth": {
+		"wear": 0.12,
+		"panelLines": 0.55
+	},
+	"zenith": {
+		"wear": 0.12,
+		"panelLines": 0.55
+	},
+	"picket": {
+		"wear": 0.12,
+		"panelLines": 0.55
+	},
+	"sledge": {
+		"wear": 0.25,
+		"panelLines": 0.55
+	},
+	"bailiff": {
+		"wear": 0.12,
+		"panelLines": 0.55
+	},
+	"transit": {
+		"wear": 0.12,
+		"panelLines": 0.55
+	},
+	"sextant": {
+		"wear": 0.12,
+		"panelLines": 0.55
+	},
+	"chandler": {
+		"wear": 0.25,
+		"panelLines": 0.55
+	},
+	"warden": {
+		"wear": 0.12,
+		"panelLines": 0.55
+	},
+	"drover": {
+		"wear": 0.12,
+		"panelLines": 0.55
+	},
+	"mortar": {
+		"wear": 0.25,
+		"panelLines": 0.55
+	},
+	"caravan": {
+		"wear": 0.25,
+		"panelLines": 0.55
+	},
+	"crucible": {
+		"wear": 0.25,
+		"panelLines": 0.55
 	}
 }

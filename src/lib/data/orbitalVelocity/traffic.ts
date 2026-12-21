@@ -15,7 +15,8 @@ import { isAllowed, type NumberControl } from './tuning';
 export const DEFAULT_TRAFFIC: SystemTraffic = {
 	most: 7,
 	every: [4, 12],
-	ships: { dreadnought: 0 },
+	// Escape pods and carrier fighters never travel alone.
+	ships: { dreadnought: 0, dinghy: 0, picket: 0 },
 	factions: { blue: 1, red: 1, gold: 1, white: 1 },
 	fleets: 0.12,
 	pilots: 0.04
@@ -25,18 +26,34 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	'traders-light': {
 		name: 'Light traders',
 		description: 'Small cargo ships making short runs between nearby systems.',
-		ships: { shuttle: 3, courier: 2, 'light-freighter': 3, clipper: 2 }
+		ships: {
+			shuttle: 3,
+			courier: 2,
+			'light-freighter': 3,
+			clipper: 2,
+			jitney: 2,
+			handcart: 2,
+			transit: 2
+		}
 	},
 	'traders-heavy': {
 		name: 'Heavy traders',
 		description: 'Big freighters and tankers, usually with an escort.',
-		ships: { 'heavy-freighter': 3, tanker: 2, 'bulk-hauler': 1, longhaul: 1 },
-		fleets: ['heavy-freighter', 'tanker', 'bulk-hauler']
+		ships: {
+			'heavy-freighter': 3,
+			tanker: 2,
+			'bulk-hauler': 1,
+			longhaul: 1,
+			chandler: 2,
+			drover: 2,
+			caravan: 1
+		},
+		fleets: ['heavy-freighter', 'tanker', 'bulk-hauler', 'caravan']
 	},
 	passengers: {
 		name: 'Passengers',
 		description: 'Liners and shuttles carrying people around.',
-		ships: { liner: 3, shuttle: 2, clipper: 1 },
+		ships: { liner: 3, shuttle: 2, clipper: 1, jitney: 2 },
 		fleets: ['liner']
 	},
 	miners: {
@@ -53,25 +70,44 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	smugglers: {
 		name: 'Smugglers',
 		description: 'Fast ships that would rather not be scanned.',
-		ships: { 'blockade-runner': 3, courier: 2, kestrel: 1 }
+		ships: { 'blockade-runner': 3, courier: 2, kestrel: 1, transit: 1 }
 	},
 	'attack-raiders': {
 		name: 'Raiders',
 		description:
 			'Fighters and gunboats looking for easy targets. Common in dangerous fringe systems.',
-		ships: { fighter: 3, 'heavy-fighter': 2, gunboat: 2, kestrel: 2, 'blockade-runner': 1 },
+		ships: {
+			fighter: 3,
+			'heavy-fighter': 2,
+			gunboat: 2,
+			kestrel: 2,
+			'blockade-runner': 1,
+			azimuth: 2,
+			zenith: 1,
+			sledge: 1,
+			sextant: 1
+		},
 		fleets: ['heavy-fighter', 'corvette']
 	},
 	'military-patrols': {
 		name: 'Military patrols',
 		description: 'Warships keeping an eye on things, mostly around faction homeworlds.',
-		ships: { corvette: 3, destroyer: 2, gunboat: 2, fighter: 2 },
+		ships: {
+			corvette: 3,
+			destroyer: 2,
+			gunboat: 2,
+			fighter: 2,
+			bailiff: 3,
+			warden: 2,
+			sextant: 1,
+			doorstop: 1
+		},
 		fleets: ['corvette', 'destroyer', 'cruiser']
 	},
 	'capital-fleets': {
 		name: 'Capital fleets',
 		description: 'Cruisers and bigger, seldom seen outside the most important systems.',
-		ships: { cruiser: 2, battlecruiser: 2, dreadnought: 1 },
+		ships: { cruiser: 2, battlecruiser: 2, dreadnought: 1, crucible: 1, mortar: 1 },
 		fleets: ['cruiser', 'battlecruiser', 'dreadnought']
 	}
 };
@@ -178,7 +214,20 @@ export const FLEETS: Fleet[] = [
 	{ lead: 'bulk-hauler', escorts: [{ ship: 'corvette', count: [1, 2] }], share: 1 },
 	{ lead: 'liner', escorts: [{ ship: 'fighter', count: [2, 2] }], share: 1.5 },
 	{ lead: 'tanker', escorts: [{ ship: 'light-freighter', count: [1, 2] }], share: 2 },
-	{ lead: 'pathfinder', escorts: [{ ship: 'scout', count: [2, 3] }], share: 1.5 }
+	{ lead: 'caravan', escorts: [{ ship: 'picket', count: [2, 4] }], share: 1.5 },
+	{ lead: 'pathfinder', escorts: [{ ship: 'scout', count: [2, 3] }], share: 1.5 },
+	// Never turns up by chance: it's here for whatever brings the Jawbone in by name.
+	{
+		lead: 'jawbone',
+		escorts: [
+			{ ship: 'knucklebone', count: [1, 2] },
+			{ ship: 'wishbone', count: [1, 1] },
+			{ ship: 'hambone', count: [0, 1] }
+		],
+		share: 0,
+		patrols: true,
+		factions: ['pirates']
+	}
 ];
 
 /** Seconds a trader stays docked. */

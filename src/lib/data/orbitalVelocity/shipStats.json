@@ -216,6 +216,27 @@
 		"lean": 0.2,
 		"length": 390
 	},
+	"knucklebone": {
+		"maxSpeed": 520,
+		"acceleration": 280,
+		"turnRate": 2.2,
+		"lean": 0.4,
+		"length": 104
+	},
+	"wishbone": {
+		"maxSpeed": 640,
+		"acceleration": 380,
+		"turnRate": 2.8,
+		"lean": 0.6,
+		"length": 96
+	},
+	"hambone": {
+		"maxSpeed": 400,
+		"acceleration": 150,
+		"turnRate": 1.4,
+		"lean": 0.25,
+		"length": 126
+	},
 	"fairwind": {
 		"maxSpeed": 560,
 		"acceleration": 260,
@@ -341,5 +362,250 @@
 		"turnRate": 1.5708,
 		"lean": 0.25,
 		"length": 87
+	},
+	"hall-pass": {
+		"maxSpeed": 300,
+		"acceleration": 80,
+		"turnRate": 0.95993,
+		"lean": 0.25,
+		"length": 102
+	},
+	"long-weekend": {
+		"maxSpeed": 620,
+		"acceleration": 300,
+		"turnRate": 2.2689,
+		"lean": 0.5,
+		"length": 126
+	},
+	"far-shore": {
+		"maxSpeed": 480,
+		"acceleration": 200,
+		"turnRate": 1.5708,
+		"lean": 0.3,
+		"length": 276
+	},
+	"paperweight": {
+		"maxSpeed": 820,
+		"acceleration": 520,
+		"turnRate": 3.1416,
+		"lean": 0.8,
+		"length": 98
+	},
+	"long-way-home": {
+		"maxSpeed": 125,
+		"acceleration": 26,
+		"turnRate": 0.2,
+		"lean": 0.04,
+		"length": 882
+	},
+	"allotment": {
+		"maxSpeed": 180,
+		"acceleration": 45,
+		"turnRate": 0.17453,
+		"lean": 0.06,
+		"length": 766
+	},
+	"lost-property": {
+		"maxSpeed": 125,
+		"acceleration": 26,
+		"turnRate": 0.2,
+		"lean": 0.04,
+		"length": 1540
+	},
+	"high-water": {
+		"maxSpeed": 380,
+		"acceleration": 110,
+		"turnRate": 0.8727,
+		"lean": 0.15,
+		"length": 148
+	},
+	"hazard-pay": {
+		"maxSpeed": 260,
+		"acceleration": 70,
+		"turnRate": 0.8,
+		"lean": 0.15,
+		"length": 386
+	},
+	"double-lift": {
+		"maxSpeed": 330,
+		"acceleration": 130,
+		"turnRate": 0.9599,
+		"lean": 0.18,
+		"length": 464
+	},
+	"crossjack": {
+		"maxSpeed": 380,
+		"acceleration": 160,
+		"turnRate": 1.1345,
+		"lean": 0.2,
+		"length": 268
+	},
+	"turnstone": {
+		"maxSpeed": 480,
+		"acceleration": 200,
+		"turnRate": 1.5708,
+		"lean": 0.3,
+		"length": 234
+	},
+	"brass-tacks": {
+		"maxSpeed": 260,
+		"acceleration": 70,
+		"turnRate": 0.7854,
+		"lean": 0.12,
+		"length": 193
+	},
+	"snowline": {
+		"maxSpeed": 480,
+		"acceleration": 200,
+		"turnRate": 1.5708,
+		"lean": 0.3,
+		"length": 215
+	},
+	"lockbox": {
+		"maxSpeed": 380,
+		"acceleration": 160,
+		"turnRate": 1.1345,
+		"lean": 0.2,
+		"length": 184
+	},
+	"offcut": {
+		"maxSpeed": 380,
+		"acceleration": 110,
+		"turnRate": 0.8727,
+		"lean": 0.15,
+		"length": 158
+	},
+	"quill": {
+		"maxSpeed": 125,
+		"acceleration": 26,
+		"turnRate": 0.2,
+		"lean": 0.04,
+		"length": 936
+	},
+	"late-show": {
+		"maxSpeed": 176,
+		"acceleration": 43,
+		"turnRate": 0.47,
+		"lean": 0.075,
+		"length": 244
+	},
+	"dinghy": {
+		"maxSpeed": 300,
+		"acceleration": 120,
+		"turnRate": 2.4,
+		"lean": 0.1,
+		"length": 20
+	},
+	"jitney": {
+		"maxSpeed": 380,
+		"acceleration": 120,
+		"turnRate": 1.7,
+		"lean": 0.15,
+		"length": 56
+	},
+	"handcart": {
+		"maxSpeed": 300,
+		"acceleration": 90,
+		"turnRate": 1.3,
+		"lean": 0.2,
+		"length": 74
+	},
+	"doorstop": {
+		"maxSpeed": 520,
+		"acceleration": 380,
+		"turnRate": 3.6,
+		"lean": 0.7,
+		"length": 40
+	},
+	"azimuth": {
+		"maxSpeed": 800,
+		"acceleration": 520,
+		"turnRate": 4.6,
+		"lean": 1,
+		"length": 46
+	},
+	"zenith": {
+		"maxSpeed": 960,
+		"acceleration": 640,
+		"turnRate": 3.6,
+		"lean": 0.9,
+		"length": 60
+	},
+	"picket": {
+		"maxSpeed": 820,
+		"acceleration": 560,
+		"turnRate": 4.8,
+		"lean": 1.1,
+		"length": 42
+	},
+	"sledge": {
+		"maxSpeed": 520,
+		"acceleration": 300,
+		"turnRate": 2.4,
+		"lean": 0.5,
+		"length": 88
+	},
+	"bailiff": {
+		"maxSpeed": 580,
+		"acceleration": 320,
+		"turnRate": 2.6,
+		"lean": 0.5,
+		"length": 112
+	},
+	"transit": {
+		"maxSpeed": 500,
+		"acceleration": 260,
+		"turnRate": 2.3,
+		"lean": 0.45,
+		"length": 124
+	},
+	"sextant": {
+		"maxSpeed": 520,
+		"acceleration": 260,
+		"turnRate": 2.1,
+		"lean": 0.4,
+		"length": 148
+	},
+	"chandler": {
+		"maxSpeed": 330,
+		"acceleration": 110,
+		"turnRate": 1.1,
+		"lean": 0.25,
+		"length": 205
+	},
+	"warden": {
+		"maxSpeed": 420,
+		"acceleration": 190,
+		"turnRate": 1.4,
+		"lean": 0.28,
+		"length": 265
+	},
+	"drover": {
+		"maxSpeed": 420,
+		"acceleration": 150,
+		"turnRate": 1,
+		"lean": 0.2,
+		"length": 290
+	},
+	"mortar": {
+		"maxSpeed": 300,
+		"acceleration": 110,
+		"turnRate": 0.8,
+		"lean": 0.15,
+		"length": 345
+	},
+	"caravan": {
+		"maxSpeed": 240,
+		"acceleration": 65,
+		"turnRate": 0.55,
+		"lean": 0.1,
+		"length": 470
+	},
+	"crucible": {
+		"maxSpeed": 250,
+		"acceleration": 70,
+		"turnRate": 0.4,
+		"lean": 0.08,
+		"length": 690
 	}
 }

@@ -1,5 +1,9 @@
+import { LATE_SHOW } from './lateShow';
+import * as facets from './facetShips';
+import * as vintage from './vintageShips';
 import * as sund from './sund';
 import { BULWARK } from './bulwark';
+import * as catalog from './catalogShips';
 import { applyCodexEdits } from './codexEdits';
 import type {
 	LinearColor,
@@ -13,6 +17,7 @@ import type {
 import { EVENSONG } from './evensong';
 import { FAIRWIND } from './fairwind';
 import { JAWBONE } from './jawbone';
+import { HAMBONE, KNUCKLEBONE, WISHBONE } from './jawboneEscorts';
 import { KINGFISHER } from './kingfisher';
 import { LONGHAUL } from './longhaul';
 import { MILK_RUN, NIGHT_MAIL, SLOW_GOODS } from './marlowShips';
@@ -135,7 +140,42 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	dreadnought: shipClass(DREADNOUGHT),
 	breakwater: shipClass(sund.carrier),
 	spearhead: shipClass(SPEARHEAD),
+	dinghy: shipClass(catalog.dinghy),
+	jitney: shipClass(catalog.jitney),
+	handcart: shipClass(catalog.handcart),
+	doorstop: shipClass(catalog.doorstop),
+	azimuth: shipClass(catalog.azimuth),
+	zenith: shipClass(catalog.zenith),
+	picket: shipClass(catalog.picket),
+	sledge: shipClass(catalog.sledge),
+	bailiff: shipClass(catalog.bailiff),
+	transit: shipClass(catalog.transit),
+	sextant: shipClass(catalog.sextant),
+	chandler: shipClass(catalog.chandler),
+	warden: shipClass(catalog.warden),
+	drover: shipClass(catalog.drover),
+	mortar: shipClass(catalog.mortar),
+	caravan: shipClass(catalog.caravan),
+	crucible: shipClass(catalog.crucible),
 	threshold: shipClass(THRESHOLD),
+	'late-show': shipClass(LATE_SHOW),
+	'hall-pass': shipClass(vintage.hall_pass),
+	'double-lift': shipClass(facets.double_lift),
+	'crossjack': shipClass(facets.crossjack),
+	'turnstone': shipClass(facets.turnstone),
+	'brass-tacks': shipClass(facets.brass_tacks),
+	'snowline': shipClass(facets.snowline),
+	'lockbox': shipClass(facets.lockbox),
+	'offcut': shipClass(facets.offcut),
+	'quill': shipClass(facets.quill),
+	'long-weekend': shipClass(vintage.long_weekend),
+	'far-shore': shipClass(vintage.far_shore),
+	'paperweight': shipClass(vintage.paperweight),
+	'long-way-home': shipClass(vintage.long_way_home),
+	'allotment': shipClass(vintage.allotment),
+	'lost-property': shipClass(vintage.lost_property),
+	'high-water': shipClass(vintage.high_water),
+	'hazard-pay': shipClass(vintage.hazard_pay),
 	wren: shipClass(WREN),
 	parcel: shipClass(PARCEL),
 	pigeon: shipClass(PIGEON),
@@ -146,11 +186,18 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	bulwark: shipClass(BULWARK),
 	camper: shipClass(CAMPER),
 	jawbone: shipClass(JAWBONE),
+	knucklebone: shipClass(KNUCKLEBONE),
+	wishbone: shipClass(WISHBONE),
+	hambone: shipClass(HAMBONE),
 	fairwind: shipClass(FAIRWIND),
 	evensong: shipClass(EVENSONG),
 	brick: shipClass(BRICK),
 	'defense-platform': shipClass(DEFENSE_PLATFORM)
 };
+
+/** The ships that only fly as this one's escorts. */
+export const escortsOf = (id: ShipClassId): ShipClass[] =>
+	Object.values(SHIPS).filter(({ escortOf }) => escortOf === id);
 
 export const STARTING_SHIP: ShipClassId = 'shuttle';
 

@@ -3,7 +3,9 @@ import { describe, test } from 'node:test';
 import { close, data, page } from './game.mjs';
 
 const { newShip, NEW_PILOT, readPilotSave, statsOf } = await data('pilotSave');
-const { SHIPS } = await data('ships');
+const shipData = await data('ships');
+const { SHIPS } = shipData;
+const { FLEETS } = await data('traffic');
 const { readShipTuning } = await data('shipTuning');
 const { readOptions, DEFAULT_OPTIONS, PRESETS } = await data('options');
 const {
@@ -24,24 +26,81 @@ const {
 const { Condition, Afterburner } = await page('shipCondition.ts');
 const { buildShipMesh, DETAIL_LEVELS, SHIP_FLOATS } = await page('modelMesh.ts');
 
-test('Sund ships have working drives, weapon seats and finite triangles at every detail level', () => {
-	for (const id of [
-		'lighter', 'sounding', 'waybill', 'lancet', 'breakwater', 'moth',
-		'nacre', 'petrel', 'mantle', 'caliper', 'puffin'
-	]) {
-		const { maker, model, look, specs } = SHIPS[id];
-		assert.equal(maker, 'sund', id);
+function checkMeshes(ids, checkDesign) {
+	for (const id of ids) {
+		checkDesign(SHIPS[id]);
+		const { model, look, specs } = SHIPS[id];
 		const shape = model.build(look.details);
 		assert.ok(shape.engines.length > 0, id);
 		for (const kind of ['guns', 'turrets']) {
 			assert.ok(shape.hardpoints[kind].length >= specs[kind], id);
 		}
+		let previous = Infinity;
 		for (const detail of DETAIL_LEVELS) {
 			const mesh = buildShipMesh(shape, look.colors, detail);
 			assert.ok(mesh.length > 0 && mesh.every(Number.isFinite), id);
 			assert.equal(mesh.length % (3 * SHIP_FLOATS), 0, id);
+			assert.ok(mesh.length < previous, id);
+			previous = mesh.length;
 		}
 	}
+}
+
+test('Sund ships have working drives, weapon seats and finite triangles at every detail level', () => {
+	checkMeshes([
+		'lighter', 'sounding', 'waybill', 'lancet', 'breakwater', 'moth',
+		'nacre', 'petrel', 'mantle', 'caliper', 'puffin'
+	], ({ maker, id }) => assert.equal(maker, 'sund', id));
+});
+
+test('Catalog ships are on sale, with drives, weapon seats and three detail levels', () => {
+	checkMeshes([
+		'dinghy', 'jitney', 'handcart', 'doorstop', 'azimuth', 'zenith', 'picket', 'sledge', 'bailiff',
+		'transit', 'sextant', 'chandler', 'warden', 'drover', 'mortar', 'caravan', 'crucible'
+	], ({ hidden, id }) => assert.notEqual(hidden, true, id));
+});
+
+test('Faceted homages have complete hidden flight models at all three distances', () => {
+	checkMeshes([
+		'double-lift', 'crossjack', 'turnstone', 'brass-tacks',
+		'snowline', 'lockbox', 'offcut', 'quill'
+	], ({ hidden, id }) => assert.equal(hidden, true, id));
+});
+
+test('Late Show stays hidden with four faceted halls and one receiver', () => {
+	checkMeshes(['late-show'], ({hidden,model,look}) => {
+		assert.equal(hidden,true);
+		const {parts}=model.build(look.details);
+		const shells=parts.filter(p=>'high' in p && p.mirror && !p.closeUp && p.color==='plating' && [5,6].includes(p.high.length));
+		assert.equal(shells.filter(p=>p.high.length===5).length,24);
+		assert.equal(shells.filter(p=>p.high.length===6).length,40);
+		assert.equal(parts.filter(p=>'skin' in p && !p.mirror && p.color==='trim' && !p.closeUp).length,1);
+	});
+});
+
+test('Vintage homages stay hidden and simplify at each viewing distance', () => {
+	checkMeshes([
+		'hall-pass', 'long-weekend', 'far-shore', 'paperweight', 'long-way-home',
+		'allotment', 'lost-property', 'high-water', 'hazard-pay'
+	], ({ hidden, id }) => assert.equal(hidden, true, id));
+});
+
+test('Jawbone escorts are hidden, a third of its length or less, and fly in its fleet', () => {
+	const { escortsOf } = shipData;
+	const ids = ['knucklebone', 'wishbone', 'hambone'];
+	assert.deepEqual(escortsOf('jawbone').map(({ id }) => id), ids);
+	checkMeshes(ids, ({ hidden, faction, stats, id }) => {
+		assert.equal(hidden, true, id);
+		assert.equal(faction, 'pirates', id);
+		assert.ok(stats.length <= SHIPS.jawbone.stats.length / 3, id);
+		assert.ok(stats.length >= SHIPS.jawbone.stats.length / 4.2, id);
+	});
+	const fleet = FLEETS.find(({ lead }) => lead === 'jawbone');
+	assert.deepEqual(fleet.escorts.map(({ ship }) => ship), ids);
+	const count = (at) => fleet.escorts.reduce((sum, { count }) => sum + count[at], 0);
+	assert.deepEqual([count(0), count(1)], [2, 4]);
+	for (const { escortOf, hidden, id } of Object.values(SHIPS))
+		if (escortOf) assert.ok(hidden && SHIPS[escortOf], id);
 });
 
 describe('Saved pilots and options', () => {

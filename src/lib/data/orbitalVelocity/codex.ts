@@ -14,7 +14,7 @@ import { SHIP_MAKERS } from './makers';
 import { SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { OUTFIT_GROUPS, WEAPON_GROUPS, MOUNTS, OUTFITS } from './outfits';
 import { PHENOMENA } from './phenomena';
-import { SHIPS } from './ships';
+import { escortsOf, SHIPS } from './ships';
 import { SPECIAL_PILOTS } from './specialPilots';
 import { findSystem, SYSTEMS } from './systems';
 import { rangeOf, WEAPONS } from './weapons';
@@ -96,6 +96,16 @@ function flownBy(id: ShipClassId): [string, string][] {
 	return faction ? [['Flown by', FACTIONS[faction].name]] : [];
 }
 
+/** The ship an escort flies with, or the escorts a ship has. */
+function company(id: ShipClassId): [string, string][] {
+	const { escortOf } = SHIPS[id];
+	const escorts = escortsOf(id).map(({ name }) => name);
+	return [
+		...(escortOf ? [['Flies with', SHIPS[escortOf].name] as [string, string]] : []),
+		...(escorts.length ? [['Escorts', escorts.join(', ')] as [string, string]] : [])
+	];
+}
+
 /** Everything in the game, read from its data each time, so new things show up on their own. `admin` adds hidden ships and their pilots. */
 export function codexSections(admin = false): CodexSection[] {
 	const ships = Object.values(SHIPS)
@@ -116,6 +126,7 @@ export function codexSections(admin = false): CodexSection[] {
 					['Class', sizeClassOf({ stats }).name],
 					['Maker', SHIP_MAKERS[maker].name],
 					...flownBy(id),
+					...company(id),
 					['Tier', String(tier)],
 					['Price', credits(specs.price)],
 					['Shield / hull', `${specs.shield} / ${specs.health}`],

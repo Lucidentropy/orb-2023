@@ -40,6 +40,18 @@ export const SHIP_MAKERS: Record<ShipMakerId, ShipMaker> = {
 		description:
 			'Built the round freighters of the Circuit, a mail and freight line that kept to its timetable until it went broke. The hold is a turntable, so everything in it can reach the one door.',
 		drive: { name: 'Yellow', color: [1, 0.8, 0.22] }
+	},
+	meridian: {
+		name: 'Meridian Standard',
+		description:
+			'Sells one catalog of four armed ships in every port, all cut from the same lines: a rounded hull, swept wings with marked tips and a pair of fins leaning outward.',
+		drive: { name: 'Rose', color: [1, 0.3, 0.6] }
+	},
+	harrow: {
+		name: 'Harrow Forge',
+		description:
+			'A foundry that builds ships the way it casts ingots: flat faces, thick plate and no wings. Slow, heavy and very hard to stop.',
+		drive: { name: 'White', color: [1, 0.9, 0.72] }
 	}
 };
 

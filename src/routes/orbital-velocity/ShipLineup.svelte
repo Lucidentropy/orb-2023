@@ -110,6 +110,14 @@
 	);
 	type Slot = (typeof slots)[number];
 
+	/** The escorts of each ship that has any on the sheet, which lie under it rather than in a group. */
+	const escorts = new Map<number, number[]>();
+	slots.forEach(({ ship }, i) => {
+		const lead = slots.findIndex((slot) => slot.ship.id === ship.escortOf);
+		if (lead >= 0) escorts.set(lead, [...(escorts.get(lead) ?? []), i]);
+	});
+	const escorting = new Set([...escorts.values()].flat());
+
 	/** How far a ship's picture reaches from the ship's middle. */
 	interface Reach {
 		left: number;
@@ -141,14 +149,23 @@
 		groups: Group[];
 	}
 
-	/** Lays the ships out in a group for each size class, with a column on the right for the hidden ones. */
+	/**
+	 * Lays the ships out in a group for each size class, with a column on the right for the hidden
+	 * ones. Escorts lie under the ship they fly with, wherever that is.
+	 */
 	function layOut(reaches: Reach[]): Sheet {
 		const places: Place[] = [];
 		const groups: Group[] = [];
-		const shown = slots.flatMap(({ ship }, i) => (ship.hidden ? [] : [i]));
-		const hidden = slots.flatMap(({ ship }, i) => (ship.hidden ? [i] : []));
+		const alone = slots.flatMap((_, i) => (escorting.has(i) ? [] : [i]));
+		const shown = alone.filter((i) => !slots[i].ship.hidden);
+		const hidden = alone.filter((i) => slots[i].ship.hidden);
 		const narrowest = hidden.length ? NARROWEST_SHARED : NARROWEST;
-		const roomFor = (i: number) => Math.max(reaches[i].left + reaches[i].right, narrowest);
+		const escortRoom = (i: number) => Math.max(reaches[i].left + reaches[i].right, NARROWEST);
+		/** The width of a ship's escorts side by side. */
+		const escortsRoom = (i: number) =>
+			(escorts.get(i) ?? []).reduce((sum, escort) => sum + escortRoom(escort) + GAP, -GAP);
+		const roomFor = (i: number) =>
+			Math.max(reaches[i].left + reaches[i].right, narrowest, escortsRoom(i));
 
 		/** Fills rows with ships from `y` down, and returns where the last one ends. */
 		const fill = (members: number[], start: number, most: number, y: number) => {
@@ -168,9 +185,11 @@
 				const spare = (most - rooms.reduce((sum, room) => sum + room, 0)) / row.length;
 				y += Math.max(...row.map((i) => reaches[i].top + reaches[i].bottom));
 				let x = start;
+				const middles: number[] = [];
 				row.forEach((i, n) => {
 					const { left, right, bottom } = reaches[i];
 					const middle = x + (rooms[n] + spare) / 2;
+					middles[n] = middle;
 					places[i] = {
 						...reaches[i],
 						x: middle + (left - right) / 2,
@@ -178,6 +197,25 @@
 						room: rooms[n]
 					};
 					x += rooms[n] + spare;
+				});
+				y += NAMES;
+				// Escorts go in a row of their own, right under the ship they fly with.
+				const under = row.flatMap((i) => escorts.get(i) ?? []);
+				if (!under.length) continue;
+				y += Math.max(...under.map((i) => reaches[i].top + reaches[i].bottom));
+				row.forEach((lead, n) => {
+					let x = middles[n] - escortsRoom(lead) / 2;
+					for (const i of escorts.get(lead) ?? []) {
+						const { left, right, bottom } = reaches[i];
+						const room = escortRoom(i);
+						places[i] = {
+							...reaches[i],
+							x: x + room / 2 + (left - right) / 2,
+							y: y - bottom,
+							room
+						};
+						x += room + GAP;
+					}
 				});
 				y += NAMES;
 			}
@@ -282,7 +320,7 @@
 			? [
 					['Length', slot.ship.stats.length.toLocaleString('en-US')],
 					...slot.entry.facts.filter(([label]) =>
-						['Tier', 'Price', 'Retro thrusters'].includes(label)
+						['Flies with', 'Escorts', 'Tier', 'Price', 'Retro thrusters'].includes(label)
 					),
 					['Hangar bay', hangarBay(slot.ship)]
 				]
@@ -810,15 +848,16 @@
 				{/each}
 				{#each slots as { ship, entry }, i (ship.id)}
 					{@const { x, y, left, right, top, bottom, room } = sheet.places[i]}
+					{@const lead = escorting.has(i) && ship.escortOf ? SHIPS[ship.escortOf].name : ''}
 					<button
 						class={['ship absolute', picked !== null && picked !== i && 'opacity-15']}
 						style:left="{x + (right - left - room) / 2}px"
 						style:top="{y - top}px"
 						style:width="{room}px"
 						style:height="{top + bottom + NAMES}px"
-						aria-label="{entry.name}, {sizeClassOf(ship).name}, {ship.stats.length} long{ship.hidden
-							? ', hidden'
-							: ''}"
+						aria-label="{entry.name}, {sizeClassOf(ship).name}, {ship.stats.length} long{lead
+							? `, escort of the ${lead}`
+							: ''}{ship.hidden ? ', hidden' : ''}"
 						aria-pressed={picked === i}
 						onclick={() => (picked === i ? close() : pick(i))}
 						onfocus={(e) => {
@@ -846,6 +885,9 @@
 							aria-hidden="true"
 						>
 							{entry.name}
+							{#if lead}
+								<span class="block text-sm font-normal text-orb-muted">{lead} escort</span>
+							{/if}
 						</span>
 					</button>
 				{/each}
@@ -888,6 +930,7 @@
 					name={slot.entry.name}
 					tags={[
 						{ label: sizeClassOf(slot.ship).name },
+						...(slot.ship.escortOf ? [{ label: 'Escort' }] : []),
 						...(slot.ship.hidden ? [{ label: 'Hidden', warning: true }] : [])
 					]}
 					description={slot.entry.description}

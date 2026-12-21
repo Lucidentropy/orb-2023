@@ -16,6 +16,31 @@ A list of ships from films, TV, comics, toys, art books and games that could get
 - **Fit:** **A** sits beside our ships as it is. **B** needs toning down or restyling. **C** would stand out or overlaps a ship we have, so it's a joke, a one-off or a pass.
 - **Checked:** **Yes** means its shape and color were checked against pictures. **Partly** means the pictures were small, few or disagreed. **No** means it's written from memory, so look it up first; details may be wrong.
 
+## Built as hidden ships
+
+Use Tune ship on the development server to fly these ships. The first nine designs live in `vintageShips.ts`. The next eight use `facetShips.ts`, with straight pressure frames, small framed windows and extra close-up plating. The wing hinges, pod pivots and salvage arms are static.
+
+| In game | Reference | Length | Identifying features |
+| --- | --- | ---: | --- |
+| Hall Pass | Seeker | 102 | Blunt pressure cabin, red waist band, paired drive pods |
+| Long Weekend | Dark Star | 126 | Flat wedge with a glazed observation blister |
+| Far Shore | Leif Ericson | 276 | Narrow neck, ventral boat bay and swept outriggers |
+| Paperweight | Comet | 98 | Spherical cabin, axial drive and three spars |
+| Long Way Home | Odyssey | 882 | Elliptical gallery surrounding a green vault |
+| Allotment | Valley Forge | 766 | Six glazed orchards on a red truss |
+| Lost Property | Earthship Ark | 1540 | 32 connected habitats in staggered ranks |
+| High Water | Phoenix | 148 | Ribbed ascent stage with four boosters |
+| Hazard Pay | Striped hull paintings | 386 | Ochre pressure hull, dark bands and exposed tow gear |
+| Double Lift | Zero-X | 464 | Tandem lifting wings, blue spine and a detachable silver bow |
+| Crossjack | X-Bomber | 268 | Four folding vanes and a long ivory neck |
+| Turnstone | Valkyrie | 234 | Green salvage hull and pivoting drive banks |
+| Brass Tacks | Scorpio | 193 | Bronze wedge, recessed waist and clipped stern |
+| Snowline | Minerva | 215 | Blue prow, white hull, red stern band and canted fins |
+| Lockbox | Turtle | 184 | Overlapping white armor slabs and red inset shoulders |
+| Offcut | Toy Box | 158 | Paired manipulators, service racks and a patched hull |
+| Quill | Britannia II | 936 | Twin silver blades and a fan of stern spars |
+| Late Show | Satellite of Love (MST3K) | 244 | Four faceted pressure halls, ribbed tunnel and offset dish in `lateShow.ts` |
+
 ## First picks
 
 Strong outlines, good fit, and different from what we already have.

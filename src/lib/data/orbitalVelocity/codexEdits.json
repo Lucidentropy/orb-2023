@@ -5,6 +5,12 @@
 			"description": "A flying arrowhead with a hangar down its back. It carries more fighters than some systems have pilots. Dorito.",
 			"tier": 7,
 			"maker": "corran"
+		},
+		"bulk-hauler": {
+			"name": "Hercules",
+			"description": "A row of pressurized rings, each big enough to get lost in. The crew lives in the small end.",
+			"tier": 5,
+			"maker": "tessaly"
 		}
 	}
 }
