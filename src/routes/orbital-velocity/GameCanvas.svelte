@@ -221,6 +221,8 @@
 	let ownShip = $state.raw(saved.ship);
 	let shipClass = $derived(ownShip.shipClass);
 	let portView = $state<PortView>('port');
+	/** Whether the ships screen shows the special ships in place of the regular ones. */
+	let specialShips = $state(false);
 	let panel = $state<
 		| 'help'
 		| 'options'
@@ -1986,7 +1988,7 @@
 			const [viewX, viewY] = [me.x + shift.x, me.y + shift.y];
 			const rush = jump?.rush ?? { x: 0, y: 0 };
 			const near = zoom.now;
-			const rocks = inHyperspace ? 0 : scene.draw(viewX, viewY, w, h, rush, near);
+			let rocks = inHyperspace ? 0 : scene.draw(viewX, viewY, w, h, rush, near);
 
 			// Ships and everything else in the system are drawn zoomed, with its middle at (cx, cy).
 			const [wide, tall] = [w / near, h / near];
@@ -2182,6 +2184,7 @@
 					);
 					stage.lights.draw();
 				});
+			if (!inHyperspace) rocks += scene.drawFront(viewX, viewY, w, h, near);
 
 			const hudSize = hudScale(w, h);
 			marks.save();
@@ -2313,7 +2316,14 @@
 				/>
 			{/key}
 		{:else if panel === 'ships'}
-			<ShipLineup admin={dev} onclose={() => press(() => togglePanel('ships'))} />
+			{#key specialShips}
+				<ShipLineup
+					admin={dev}
+					special={dev && specialShips}
+					onspecial={(on) => (specialShips = on)}
+					onclose={() => press(() => togglePanel('ships'))}
+				/>
+			{/key}
 		{:else if panel === 'objects'}
 			<ObjectLineup onclose={() => press(() => togglePanel('objects'))} />
 		{:else if panel === 'changes'}

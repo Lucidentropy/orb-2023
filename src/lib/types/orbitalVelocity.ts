@@ -86,6 +86,13 @@ export type ShipClassId =
 	| 'hambone'
 	| 'fairwind'
 	| 'evensong'
+	| 'blargh-cube'
+	| 'the-orb'
+	| 'chaperone'
+	| 'extra-wing'
+	| 'toe-stubber'
+	| 'spring-clean'
+	| 'space-robot'
 	| 'brick'
 	| 'defense-platform';
 
@@ -192,6 +199,8 @@ export interface Asteroid {
 	spin: number;
 	phase: number;
 	color: [number, number, number];
+	/** How far it moves for each pixel the ship does. Only rocks at 1, the default, can be hit. */
+	depth?: number;
 }
 
 /** Linear RGB. */
@@ -1346,6 +1355,10 @@ export type StationPart = StationShape & {
 	mirror?: boolean;
 	/** Drawn as folded sheet metal in a frame. Only for boxes. */
 	container?: boolean;
+	/** Yellow and black warning stripes, for docking collars, pad edges and clamps. */
+	hazard?: boolean;
+	/** What the outside is like. A painted pressure hull with a few long seams unless it says otherwise. */
+	skin?: StationSkin;
 	/** Repeats it this many times, evenly around the axis. */
 	around?: number;
 	/** Turns with the station's spin instead of staying still. */
@@ -1355,10 +1368,6 @@ export type StationPart = StationShape & {
 /** A station along the y axis. 1 is the station's radius, though thin pieces can reach further. */
 export interface StationModel {
 	colors: StationColors;
-	/** Yellow and black warning stripes, for docking collars, pad edges and clamps. */
-	hazard?: boolean;
-	/** What the outside is like. A painted pressure hull with a few long seams unless it says otherwise. */
-	skin?: StationSkin;
 	/** Index into `FINISHES`. 0 if left out. */
 	finish?: number;
 	/** Windows per unit of length. Bigger stations need more to look their size. */
@@ -1376,6 +1385,9 @@ export interface StationCount {
 	start: number;
 }
 
+/** The surfaces a station part can have: hull is painted with a few long seams, bare has none. */
+export type StationSkin = 'hull' | 'plates' | 'solar' | 'blanket' | 'ribbed' | 'bare';
+
 export type StationPaint = 'hull' | 'plating' | 'frame' | 'accent' | 'lights';
 
 export type StationColors = Record<StationPaint | 'windows', LinearColor>;
@@ -1385,9 +1397,6 @@ export interface StationLook {
 	/** Off leaves every window and light dark. */
 	powered: boolean;
 	/** Multiplies the share of windows that are lit. */
-/** The surfaces a station part can have: hull is painted with a few long seams, bare has none. */
-export type StationSkin = 'hull' | 'plates' | 'solar' | 'blanket' | 'ribbed' | 'bare';
-
 	litWindows: number;
 	/** 0 is intact, 1 is a wreck full of holes. */
 	damage: number;

@@ -30,6 +30,7 @@ uniform mat3 uRotation;
 uniform vec2 uCenter;
 uniform vec2 uHalfView;
 uniform float uRadius;
+uniform float uLayer;
 out vec3 vObject;
 out vec3 vNormal;
 out float vPit;
@@ -38,7 +39,7 @@ void main() {
 	vObject = aPosition;
 	vNormal = aNormal;
 	vPit = aPit;
-	gl_Position = vec4((uCenter + p.xy * uRadius) / uHalfView, -p.z * 0.9, 1.0);
+	gl_Position = vec4((uCenter + p.xy * uRadius) / uHalfView, -p.z * 0.3 + uLayer, 1.0);
 }`;
 
 const FRAGMENT = `#version 300 es
@@ -94,6 +95,7 @@ const UNIFORMS = [
 	'uCenter',
 	'uHalfView',
 	'uRadius',
+	'uLayer',
 	'uColor',
 	'uSun',
 	'uSunColor'
@@ -142,7 +144,10 @@ export class AsteroidRenderer {
 	private program: WebGLProgram | null = null;
 	private shapes: Shape[] = [];
 	private uniforms = {} as Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
+	/** The rocks level with the ships, which can be hit. */
 	private asteroids: Asteroid[];
+	/** The rocks behind and in front of the ships, far to near. */
+	private scenery: Asteroid[];
 	private pieces: RockPiece[] = [];
 	/** Hull damage done so far to rocks that are still whole. */
 	private wear = new WeakMap<Asteroid, number>();
@@ -160,7 +165,10 @@ export class AsteroidRenderer {
 	) {
 		const { asteroids, objects } = system;
 		this.field = asteroids;
-		this.asteroids = asteroids ? scatterAsteroids(asteroids, sweptAreas(objects)) : [];
+		const all = asteroids ? scatterAsteroids(asteroids, sweptAreas(objects)) : [];
+		const depth = (a: Asteroid) => a.depth ?? 1;
+		this.asteroids = all.filter((a) => depth(a) === 1);
+		this.scenery = all.filter((a) => depth(a) !== 1).sort((a, b) => depth(a) - depth(b));
 	}
 
 	/** Generates the rocks a few at a time. */
@@ -206,15 +214,25 @@ export class AsteroidRenderer {
 		this.readyAt = performance.now();
 	}
 
-	/** Draws the asteroids around (`x`, `y`), the middle of a view `w` by `h` CSS pixels. Returns how many were in it. */
-	draw(x: number, y: number, w: number, h: number): number {
+	/**
+	 * Draws the asteroids around (`x`, `y`), the middle of a view `w` by `h` CSS pixels: those behind
+	 * and level with the ships, or with `front` those in front of them. Returns how many were in it.
+	 */
+	draw(x: number, y: number, w: number, h: number, front = false): number {
 		const { stage, uniforms } = this;
 		const { gl, width, height } = stage;
-		this.movePieces();
+		if (!front) this.movePieces();
 		if (!graphics.asteroids || this.readyAt === null) return 0;
-		const visible = [...this.asteroids, ...this.pieces].filter(
-			(a) => Math.abs(a.x - x) < w / 2 + a.radius && Math.abs(a.y - y) < h / 2 + a.radius
-		);
+		const layered = front
+			? this.scenery.filter((a) => a.depth! > 1)
+			: [...this.scenery.filter((a) => a.depth! < 1), ...this.asteroids, ...this.pieces];
+		const visible = layered.filter((a) => {
+			const depth = a.depth ?? 1;
+			const reach = a.radius * depth;
+			return (
+				Math.abs(a.x - x) * depth < w / 2 + reach && Math.abs(a.y - y) * depth < h / 2 + reach
+			);
+		});
 		if (!visible.length) return 0;
 
 		startGpu(gl, 'asteroids');
@@ -228,8 +246,11 @@ export class AsteroidRenderer {
 			const shape = this.shapes[a.shape];
 			setRotation(this.rotation, a.axis, (a.phase + a.spin * seconds) % (Math.PI * 2));
 			gl.uniformMatrix3fv(uniforms.uRotation, false, this.rotation);
-			gl.uniform2f(uniforms.uCenter, a.x - x, y - a.y);
-			gl.uniform1f(uniforms.uRadius, a.radius);
+			const depth = a.depth ?? 1;
+			gl.uniform2f(uniforms.uCenter, (a.x - x) * depth, (y - a.y) * depth);
+			gl.uniform1f(uniforms.uRadius, a.radius * depth);
+			// Keeps rocks of different layers from cutting into each other where they overlap.
+			gl.uniform1f(uniforms.uLayer, depth < 1 ? 0.6 : depth > 1 ? -0.6 : 0);
 			gl.uniform3fv(uniforms.uColor, a.color);
 			const sun = sunlightAt(this.system, a);
 			gl.uniform3fv(uniforms.uSun, sun.from);

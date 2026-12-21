@@ -173,6 +173,63 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		faction: 'pirates',
 		escorted: true,
 		look: {}
+	},
+	{
+		id: 'the-committee',
+		greeting:
+			'We are the Blargh. We have voted, and you will be joining us. Objecting is pointless, but there is a form.',
+		name: 'The Committee',
+		ship: 'blargh-cube',
+		look: {}
+	},
+	{
+		id: 'station-manager-grint',
+		greeting:
+			'This is not a moon, and that is not a weak point. Move along before I have to fill in a report.',
+		name: 'Station Manager Grint',
+		ship: 'the-orb',
+		look: {}
+	},
+	{
+		id: 'miss-prim',
+		greeting:
+			'Scanning your transmission for indecency. Oh. Oh my. Please hold while I look away.',
+		name: 'Miss Prim',
+		ship: 'chaperone',
+		look: {}
+	},
+	{
+		id: 'red-seven',
+		greeting: 'Red Seven standing by. Has anyone seen Red Six? He had the map.',
+		name: 'Red Seven',
+		ship: 'extra-wing',
+		faction: 'red',
+		look: {}
+	},
+	{
+		id: 'pilot-4471',
+		greeting:
+			'Bomber 4471 reporting. I clipped the hangar door again, so if anyone asks, it was like that already.',
+		name: 'Pilot 4471',
+		ship: 'toe-stubber',
+		look: {}
+	},
+	{
+		id: 'head-housekeeper',
+		greeting:
+			'Stand clear of the nozzle. Last week someone left it on blow and we buried a moon in dust.',
+		name: 'The Head Housekeeper',
+		ship: 'spring-clean',
+		look: {}
+	},
+	{
+		id: 'kenji-blaze',
+		greeting:
+			'ROCKET! SALUTE! GREETING! Sorry, the robot only answers if I shout what it’s doing.',
+		name: 'Kenji Blaze',
+		ship: 'space-robot',
+		faction: 'white',
+		look: {}
 	}
 ];
 

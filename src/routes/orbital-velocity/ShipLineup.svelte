@@ -24,14 +24,9 @@
 
 	/** Width of the sheet the ships are laid out on, and the space around it and between ships. */
 	const SHEET = 2300;
-	/** The least width of the sheet beside a column of special ships, of that column, and between the two. */
-	const SHARED = 1960;
-	const COLUMN = 800;
-	const APART = 100;
 	const GAP = 60;
-	/** The least width a ship gets, for its name, and beside a column, where the sheet starts out smaller. */
+	/** The least width a ship gets, for its name. */
 	const NARROWEST = 170;
-	const NARROWEST_SHARED = 235;
 	/** Space above each group for its heading, under each row for the names, and between groups. */
 	const HEADING = 90;
 	const NAMES = 86;
@@ -94,23 +89,26 @@
 	const WHEEL_ZOOM = [0.6, 8];
 
 	interface Props {
-		/** Shows special ships too. */
+		/** Lets the special ships be shown in place of the regular ones. */
 		admin: boolean;
+		/** Shows only the special ships, and their escorts. */
+		special?: boolean;
+		onspecial?: (special: boolean) => void;
 		onclose: () => void;
 	}
 
-	let { admin, onclose }: Props = $props();
+	let { admin, special = false, onspecial, onclose }: Props = $props();
 
-	/** Every ship from shortest to longest, with the special ones last. */
+	/** Every ship shown from shortest to longest, each escort with the ship it flies with. */
 	const slots = untrack(() =>
 		codexSections(admin)
 			.find(({ id }) => id === 'ships')!
 			.entries.map((entry) => ({ entry, ship: SHIPS[entry.id as ShipClassId] }))
-			.sort(
-				(a, b) =>
-					Number(!!a.ship.special) - Number(!!b.ship.special) ||
-					a.ship.stats.length - b.ship.stats.length
+			.filter(
+				({ ship }) =>
+					!!(ship.escortOf ? (SHIPS[ship.escortOf] ?? ship) : ship).special === special
 			)
+			.sort((a, b) => a.ship.stats.length - b.ship.stats.length)
 	);
 	type Slot = (typeof slots)[number];
 	/** What each ship is for, by its ID. */
@@ -159,16 +157,14 @@
 	}
 
 	/**
-	 * Lays the ships out in a group for each size class, with a column on the right for the special
-	 * ones. Escorts lie under the ship they fly with, wherever that is. Rows are `wider` times as wide.
+	 * Lays the ships out in a group for each size class. Escorts lie under the ship they fly with, wherever that is. Rows are `wider` times as wide.
 	 */
 	function layOut(reaches: Reach[], wider = 1): Sheet {
 		const places: Place[] = [];
 		const groups: Group[] = [];
 		const alone = slots.flatMap((_, i) => (escorting.has(i) ? [] : [i]));
-		const shown = alone.filter((i) => !slots[i].ship.special);
-		const special = alone.filter((i) => slots[i].ship.special);
-		const narrowest = special.length ? NARROWEST_SHARED : NARROWEST;
+		const shown = alone;
+		const narrowest = NARROWEST;
 		const escortRoom = (i: number) => Math.max(reaches[i].left + reaches[i].right, NARROWEST);
 		/** The width of a ship's escorts side by side. */
 		const escortsRoom = (i: number) =>
@@ -232,7 +228,7 @@
 		};
 
 		const most = Math.max(
-			(special.length ? SHARED : SHEET) * wider - GAP * 2,
+			SHEET * wider - GAP * 2,
 			...shown.map(roomFor)
 		);
 		let y = 0;
@@ -248,14 +244,7 @@
 			groups.push({ id, name, lengths, x: GAP, y, width: most });
 			y = fill(members, GAP, most, y + HEADING) + BETWEEN;
 		});
-		const bottom = y - BETWEEN;
-		if (!special.length) return { width: most + GAP * 2, height: bottom, places, groups };
-
-		const x = GAP + most + APART;
-		const across = Math.max(COLUMN * wider, ...special.map(roomFor));
-		groups.push({ id: 'special', name: 'Special', lengths: '', x, y: 0, width: across });
-		const end = fill(special, x, across, HEADING);
-		return { width: x + across + GAP, height: Math.max(bottom, end), places, groups };
+		return { width: most + GAP * 2, height: y - BETWEEN, places, groups };
 	}
 
 	/** A sheet part of the way from one layout to another. */
@@ -293,6 +282,11 @@
 	let height = $state(0);
 	let sheet = $state.raw<Sheet | null>(null);
 	let trouble = $state('');
+	/** How far the screen is through loading, from 0 to 1, and whether it's done and showing the ships. */
+	let progress = $state(0);
+	let opened = $state(false);
+	/** Ships whose pictures were drawn in full detail, for the closest the sheet zooms. */
+	let fine: boolean[] = [];
 	let picked = $state<number | null>(null);
 	let dragging = $state(false);
 
@@ -586,12 +580,51 @@
 		if (change.done === 1) change = null;
 	}
 
-	/** Draws one picture that's out of date again. */
+	/**
+	 * Draws a picture that's out of date again, as many as fit in a frame while loading. Zoomed in all
+	 * the way, it then redraws the ships in view one at a time in full detail.
+	 */
 	function refresh() {
-		const index = stale.indexOf(true);
-		if (index < 0 || !sheet || !pictures[index]) return;
-		print(pictures[index], index, sheet.places[index], window.devicePixelRatio || 1, lying);
-		stale = stale.map((is, i) => is && i !== index);
+		if (!sheet || !ships) return;
+		const scale = window.devicePixelRatio || 1;
+		const until = performance.now() + (opened ? 0 : 12);
+		let index = stale.indexOf(true);
+		if (index >= 0) {
+			const drawn = new Set<number>();
+			do {
+				if (!pictures[index]) break;
+				print(pictures[index], index, sheet.places[index], scale, lying);
+				fine[index] = false;
+				drawn.add(index);
+				index = stale.findIndex((is, i) => is && !drawn.has(i));
+			} while (index >= 0 && performance.now() < until);
+			stale = stale.map((is, i) => is && !drawn.has(i));
+			if (!opened) {
+				const left = stale.filter(Boolean).length;
+				progress = 0.6 + 0.4 * (1 - left / slots.length);
+				opened = !left;
+			}
+			return;
+		}
+		if (goal.zoom < LARGEST - 0.001 || Math.abs(view.zoom - goal.zoom) > 0.01) return;
+		const sharpen = slots.findIndex((_, i) => !fine[i] && pictures[i] && inView(i));
+		if (sharpen < 0) return;
+		ships.finest = true;
+		print(pictures[sharpen], sharpen, sheet.places[sharpen], scale * LARGEST, lying);
+		ships.finest = false;
+		fine[sharpen] = true;
+	}
+
+	/** Whether any of a ship's picture is on the screen. */
+	function inView(index: number) {
+		const { x, y, left, right, top, bottom } = sheet!.places[index];
+		const [atX, atY] = [corner[0] + x * view.zoom, corner[1] + y * view.zoom];
+		return (
+			atX + right * view.zoom > 0 &&
+			atX - left * view.zoom < width &&
+			atY + bottom * view.zoom > 0 &&
+			atY - top * view.zoom < height
+		);
 	}
 
 	/** Moves the live ship: around by itself while it's picked, and back into place once it isn't. */
@@ -719,7 +752,7 @@
 
 	/** Draws the ships that are moving straight on the screen, right over their pictures. */
 	function drawLive() {
-		if (!stage || !ships?.ready || !sheet) return;
+		if (!stage || !ships?.ready || !sheet || !opened) return;
 		if (turning === null && !stale.includes(true)) return;
 		const scale = window.devicePixelRatio || 1;
 		const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
@@ -756,6 +789,7 @@
 		const reaches: Reach[] = [];
 		for (let i = 0; i < slots.length; i++) {
 			reaches.push(measure(small, i, to));
+			if (!sheet) progress = 0.2 + 0.4 * ((i + 1) / slots.length);
 			if (i % 4 === 3) await nextFrame();
 			if (gone || run !== arranged) return;
 		}
@@ -857,7 +891,9 @@
 				return;
 			}
 			ships = new ShipRenderer(stage, SHIPS);
+			progress = 0.05;
 			await ships.start();
+			progress = 0.2;
 			if (gone || !ships.ready) return;
 			await arrange(angle);
 		};
@@ -919,14 +955,16 @@
 					>
 						<h3
 							class={[
-								'group-name m-0 w-fit text-xl tracking-widest whitespace-nowrap uppercase',
-								id === 'special' ? 'text-warning' : 'text-white',
-								beside && (id === 'special' ? 'beside-right' : 'beside'),
+								'group-name m-0 flex w-fit items-center gap-3 whitespace-nowrap',
+								beside && 'beside',
 								tiny && !beside && 'opacity-0'
 							]}
 						>
-							{name}
-							{#if lengths}<span class="ml-2 text-sm text-orb-muted">{lengths}</span>{/if}
+							<span class="group-mark" aria-hidden="true"></span>
+							<span class="text-xl tracking-[0.25em] text-white uppercase">{name}</span>
+							{#if lengths}
+								<span class="group-range text-sm tracking-wider text-orb-muted">{lengths}</span>
+							{/if}
 						</h3>
 					</div>
 				{/each}
@@ -993,10 +1031,32 @@
 		></canvas>
 	</div>
 
+	{#if !opened && !trouble}
+		<div
+			class="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-black/70"
+			out:fade={{ duration: isCalm() ? 0 : 300 }}
+		>
+			<div class="flex w-72 max-w-[80%] flex-col gap-2 text-sm text-orb-muted">
+				<div class="flex justify-between gap-4">
+					<span>Loading the {special ? 'special ' : ''}ships</span>
+					<span>{Math.round(progress * 100)}%</span>
+				</div>
+				<div
+					class="game-progress"
+					role="progressbar"
+					aria-label="Loading the ships"
+					aria-valuenow={Math.round(progress * 100)}
+				>
+					<div class="game-progress-bar" style:width="{progress * 100}%"></div>
+				</div>
+			</div>
+		</div>
+	{/if}
+
 	<ScreenHeader
 		title="Ships"
 		hint={trouble ||
-			(!sheet
+			(!opened
 				? 'Loading…'
 				: picked !== null
 					? 'Drag to turn the ship, scroll to zoom.'
@@ -1005,6 +1065,13 @@
 		{onclose}
 	>
 		{#snippet tools()}
+			{#if admin && onspecial}
+				<button
+					class="game-btn-secondary"
+					aria-pressed={special}
+					onclick={() => onspecial(!special)}>{special ? 'Regular ships' : 'Special ships'}</button
+				>
+			{/if}
 			<button
 				class="game-btn-secondary"
 				disabled={!sheet || !skyReady || printing}
@@ -1107,26 +1174,51 @@
 	}
 
 	.group-line {
-		border-top: calc(1px * var(--text-scale)) solid var(--orb-border);
+		height: calc(1px * var(--text-scale));
+		background: linear-gradient(
+			to right,
+			var(--orb-highlight),
+			color-mix(in srgb, var(--orb-highlight) 30%, transparent) 30%,
+			transparent
+		);
 		transition: opacity 0.2s ease;
 	}
 
 	.group-name {
-		padding-top: 0.375rem;
+		padding-top: 0.625rem;
+		font-family: 'Rajdhani', var(--font-display);
+		font-weight: 600;
 		transform: scale(var(--text-scale));
 		transform-origin: top left;
 		text-shadow: 0 0 4px black;
 	}
 
 	.group-name.beside {
+		flex-direction: row-reverse;
 		padding-right: 1rem;
 		transform: translateX(-100%) scale(var(--text-scale));
 		transform-origin: top right;
 	}
 
-	.group-name.beside-right {
-		margin-left: 100%;
-		padding-left: 1rem;
+	.group-mark {
+		width: 0.5rem;
+		height: 0.5rem;
+		rotate: 45deg;
+		border: 1px solid var(--orb-highlight);
+		background: color-mix(in srgb, var(--orb-highlight) 35%, transparent);
+		box-shadow: 0 0 6px color-mix(in srgb, var(--orb-highlight) 60%, transparent);
+	}
+
+	.group-range {
+		padding-left: 0.75rem;
+		border-left: 1px solid var(--orb-border);
+	}
+
+	.group-name.beside .group-range {
+		padding-right: 0.75rem;
+		padding-left: 0;
+		border-right: 1px solid var(--orb-border);
+		border-left: 0;
 	}
 
 	.ship {

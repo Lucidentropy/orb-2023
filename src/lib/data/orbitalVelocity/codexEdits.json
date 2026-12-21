@@ -249,6 +249,27 @@
 		"camper": {
 			"purpose": "Eagle 5 from Spaceballs"
 		},
+		"blargh-cube": {
+			"purpose": "Borg cube from Star Trek"
+		},
+		"the-orb": {
+			"purpose": "Death Star from Star Wars"
+		},
+		"chaperone": {
+			"purpose": "V-GINY from Futurama"
+		},
+		"extra-wing": {
+			"purpose": "X-wing from Star Wars"
+		},
+		"toe-stubber": {
+			"purpose": "TIE bomber from Star Wars"
+		},
+		"spring-clean": {
+			"purpose": "Mega Maid from Spaceballs"
+		},
+		"space-robot": {
+			"purpose": "Giant robots from mecha anime"
+		},
 		"brick": {
 			"purpose": "A clay brick"
 		},

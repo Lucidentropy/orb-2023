@@ -1,6 +1,7 @@
 import {
 	ASTEROID_CLASSES,
 	ASTEROID_CLEARANCE,
+	ASTEROID_LAYERS,
 	ASTEROID_MATERIALS
 } from '$lib/data/orbitalVelocity/asteroids';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
@@ -206,6 +207,15 @@ export function fieldClasses(field: AsteroidField): (AsteroidClass & { count: nu
 		.map((size) => ({ ...ASTEROID_CLASSES[size], count: field.counts[size] }));
 }
 
+function pickLayer(random: Random): (typeof ASTEROID_LAYERS)[number] {
+	let left = random();
+	for (const layer of ASTEROID_LAYERS) {
+		left -= layer.share;
+		if (left < 0) return layer;
+	}
+	return ASTEROID_LAYERS[ASTEROID_LAYERS.length - 1];
+}
+
 function pickMaterial(random: Random, materials: AsteroidField['materials']): AsteroidMaterial {
 	const shares = Object.entries(materials) as [AsteroidMaterial, number][];
 	let left = random() * shares.reduce((sum, [, share]) => sum + share, 0);
@@ -216,7 +226,7 @@ function pickMaterial(random: Random, materials: AsteroidField['materials']): As
 	return shares[0]?.[0] ?? 'stone';
 }
 
-/** Scatters asteroids over the system without overlaps, clear of the obstacles. `shape` indexes the classes' shapes end to end. */
+/** Scatters asteroids over the system's layers without overlaps in a layer, clear of the obstacles. `shape` indexes the classes' shapes end to end. */
 export function scatterAsteroids(
 	field: AsteroidField,
 	obstacles: { x: number; y: number; radius: number }[]
@@ -232,13 +242,16 @@ export function scatterAsteroids(
 			const radius = type.radius[0] + random() ** 2 * (type.radius[1] - type.radius[0]);
 			const inside = field.belt ? inner + radius : 0;
 			const outside = outer - radius;
+			const layer = pickLayer(random);
 			for (let attempt = 0; attempt < 20; attempt++) {
 				const angle = random() * Math.PI * 2;
 				const distance = Math.sqrt(between(random, [inside ** 2, outside ** 2]));
 				const x = Math.cos(angle) * distance;
 				const y = Math.sin(angle) * distance;
 				const crowded = asteroids.some(
-					(a) => Math.hypot(a.x - x, a.y - y) < a.radius + radius + SPACING
+					(a) =>
+						a.depth === layer.depth &&
+						Math.hypot(a.x - x, a.y - y) < a.radius + radius + SPACING
 				);
 				const blocked = obstacles.some(
 					(p) => Math.hypot(p.x - x, p.y - y) < p.radius + radius + ASTEROID_CLEARANCE
@@ -246,7 +259,7 @@ export function scatterAsteroids(
 				if (crowded || blocked) continue;
 
 				const base = ASTEROID_MATERIALS[pickMaterial(random, field.materials)];
-				const shade = 0.8 + random() * 0.4;
+				const shade = (0.8 + random() * 0.4) * layer.shade;
 				asteroids.push({
 					x,
 					y,
@@ -255,7 +268,8 @@ export function scatterAsteroids(
 					axis: direction(random),
 					spin: between(random, type.spin) * (random() < 0.5 ? -1 : 1),
 					phase: random() * Math.PI * 2,
-					color: [base[0] * shade, base[1] * shade, base[2] * shade]
+					color: [base[0] * shade, base[1] * shade, base[2] * shade],
+					depth: layer.depth
 				});
 				break;
 			}

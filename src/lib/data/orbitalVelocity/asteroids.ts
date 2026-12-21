@@ -43,6 +43,16 @@ export function readAsteroidCounts(value: unknown): AsteroidField['counts'] | nu
 export const savedCounts = (file: object): AsteroidField['counts'] | null =>
 	'asteroids' in file ? readAsteroidCounts(file.asteroids) : null;
 
+/**
+ * The layers a field is spread over, far to near, with their share of its rocks. Only the one at
+ * depth 1 is level with the ships; the others pass behind or in front of them.
+ */
+export const ASTEROID_LAYERS: { depth: number; share: number; shade: number }[] = [
+	{ depth: 0.82, share: 0.35, shade: 0.7 },
+	{ depth: 1, share: 0.45, shade: 1 },
+	{ depth: 1.18, share: 0.2, shade: 0.8 }
+];
+
 /** Gap kept between the edge of any object in the system and the asteroids. */
 export const ASTEROID_CLEARANCE = 220;
 

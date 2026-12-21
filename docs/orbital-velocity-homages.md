@@ -19,29 +19,36 @@ A list of ships from films, TV, comics, toys, art books and games that could get
 
 ## Built as special ships
 
-Use Tune ship on the development server to fly these ships. The first nine designs live in `vintageShips.ts`. The next eight use `facetShips.ts`, with straight pressure frames, small framed windows and extra close-up plating. The wing hinges, pod pivots and salvage arms are static.
+Use Tune ship on the development server to fly these ships. Each of the first seventeen has a file of its own (`hallPass.ts` to `hazardPay.ts`, then `doubleLift.ts` to `quill.ts`), re-exported from `vintageShips.ts` and `facetShips.ts` so `ships.ts` finds them as before. Round originals are built from `form` and `drum` slices with low roundness, seams and ribs, so they read as plated rather than inflated. Flat-sided ones use `prismHull` (`prismHull.ts`): a hull through eight-cornered frames, with bands of paint, flat panels, ribs and windows laid on its faces, and `dressed` for wings and fins. Cockpits are sized to the ship's length, so big ships get narrow strips of glass rather than a canopy. The wing hinges, pod pivots and salvage arms are static.
 
 | In game | Reference | Length | Identifying features |
 | --- | --- | ---: | --- |
-| Hall Pass | Seeker | 102 | Blunt pressure cabin, red waist band, paired drive pods |
-| Long Weekend | Dark Star | 126 | Flat wedge with a glazed observation blister |
-| Far Shore | Leif Ericson | 276 | Narrow neck, ventral boat bay and swept outriggers |
-| Paperweight | Comet | 98 | Spherical cabin, axial drive and three spars |
-| Long Way Home | Odyssey | 882 | Elliptical gallery surrounding a green vault |
-| Allotment | Valley Forge | 766 | Six glazed orchards on a red truss |
-| Lost Property | Earthship Ark | 1540 | 32 connected habitats in staggered ranks |
-| High Water | Phoenix | 148 | Ribbed ascent stage with four boosters |
-| Hazard Pay | Striped hull paintings | 386 | Ochre pressure hull, dark bands and exposed tow gear |
-| Double Lift | Zero-X | 464 | Tandem lifting wings, blue spine and a detachable silver bow |
-| Crossjack | X-Bomber | 268 | Four folding vanes and a long ivory neck |
-| Turnstone | Valkyrie | 234 | Green salvage hull and pivoting drive banks |
-| Brass Tacks | Scorpio | 193 | Bronze wedge, recessed waist and clipped stern |
+| Hall Pass | Seeker | 102 | White tube with a sloped nose and visor slit, red waist band, ribbed drive section and one big yellow engine |
+| Long Weekend | Dark Star | 126 | Flat wedge with a side channel, a small dome near the stern and an open bomb bay |
+| Far Shore | Leif Ericson | 276 | Needle nose, long round hull, swept drooping wings with tip pods, dorsal fin and boat bay |
+| Paperweight | Comet | 98 | White ball with a yellow eye in dark rings, thin spine, crossbar and three engines on a Y of arms |
+| Long Way Home | Odyssey | 882 | Eye-shaped segmented ring with towers at the tips around a sphere with a green window |
+| Allotment | Valley Forge | 766 | Six geodesic forest domes around a red lattice spine, white command block aft |
+| Lost Property | Earthship Ark | 1540 | A lit spine with a honeycomb of 32 cells either side, each domed above and below |
+| High Water | Phoenix | 148 | White fluted cone with a yellow tip and dark collar, four lobes each ending in a bell |
+| Hazard Pay | Striped hull paintings | 386 | Fat yellow hull with black checks and chevrons, one tall fin, side drive pods and tow gear |
+| Double Lift | Zero-X | 464 | Blue box hull, broad silver bow body with a dark mouth, two pairs of finned wings with pods, tall tail |
+| Crossjack | X-Bomber | 268 | Long gray neck, deep hull with brown inlays, four vanes in an X with forward-hooked tips |
+| Turnstone | Valkyrie | 234 | Long fish of a gray-green hull, wide windscreen, two drive banks on pylons with whip aerials |
+| Brass Tacks | Scorpio | 193 | Low bronze wedge with cream stripes, side channels, raised flight deck and a mast on a stalk |
 | Snowline | Minerva | 215 | Blue prow, white hull, red stern band and canted fins |
-| Lockbox | Turtle | 184 | Overlapping white armor slabs and red inset shoulders |
-| Offcut | Toy Box | 158 | Paired manipulators, service racks and a patched hull |
-| Quill | Britannia II | 936 | Twin silver blades and a fan of stern spars |
+| Lockbox | Turtle | 184 | White armor slabs in a row with red shoulders, gold hexagons on top and a bridge block |
+| Offcut | Toy Box | 158 | Fat quilted capsule, two tanks below, radiator comb, folded arms and a patched hull |
+| Quill | Britannia II | 936 | Twin silver blades, a bridge tower between them and a fan of thin vanes at the stern |
 | Late Show | Satellite of Love (MST3K) | 244 | Four faceted pressure halls, ribbed tunnel and offset dish in `lateShow.ts` |
 | Field Trip | Protostar (*Star Trek: Prodigy*) | 340 | Tiered teardrop saucer, lit spine and two long flattened nacelles with light bars on thin swept pylons in `fieldTrip.ts` |
+| Blargh Cube | Borg cube (*Star Trek*) | 420 | A cube layered in dark plates and conduits with green lights, in `homageShips.ts` like the six below |
+| The Orb | Death Star (*Star Wars*) | 560 | Gray sphere with a trench around the middle and one large dish |
+| Chaperone | V-GINY (*Futurama*) | 440 | Pale teal sphere crusted with machinery, eight stub cones, a blank name plate and a dish tower |
+| Extra Wing | X-wing (*Star Wars*) | 54 | Long nose, four engines and gun-tipped wings, with a third pair of wings added |
+| Toe Stubber | TIE bomber (*Star Wars*) | 40 | Two pods side by side between bent dark panels |
+| Spring Clean | Mega Maid (*Spaceballs*) | 700 | A maid lying flat, head first: cap, apron bow, pleated skirt, and a vacuum held out ahead with its canister at her side |
+| Giant Space Robot | Giant robots of mecha anime | 300 | A white, blue, red and yellow robot flying head first, with a rifle, a shield and a winged pack |
 
 ## First picks
 
@@ -251,11 +258,47 @@ These turn up on nearly every comparison chart, and players will recognize them.
 | Ralari destroyer | *Wing Commander*, 1990 | Orange and gray, pointed, with forward spikes | Heavy | A | Yes |
 | Hiigaran carrier | *Homeworld 2*, 2003 | Broad blue-gray slab with a launch deck through it | Capital | A | No |
 
+## From the size comparison chart
+
+Hard-surfaced ships from Dirk Loechel's chart (linked under "Where to look next") that aren't listed above. The chart shows each ship from the side only, so "Partly" here means the other angles still need looking up. Most of the chart was passed over: nearly all of Star Wars and the main Star Trek ships are too well known, the Warhammer 40,000 cathedral ships and the pyramid ships are too odd a style, and many of the rest look grown, not built.
+
+| Ship | From | Shape and color to keep | Class | Fit | Checked |
+| --- | --- | --- | --- | --- | --- |
+| Cygnus | *The Black Hole*, 1979 | Long glass-and-girder lattice lit from inside, with a tower amidships | Capital | A | Partly |
+| Icarus II | *Sunshine*, 2007 | Huge gold shield disc flown face-first, thin truss ship hiding behind it | Heavy | A | Partly |
+| Bebop | *Cowboy Bebop*, 1998 | Squat blue-gray trawler, flat landing deck forward, bridge tower, spinning ring | Light | B, known to fans | Partly |
+| JumpShip | *BattleTech*, 1984 | Thin needle with a bulb bow and egg-shaped dropships docked on collars | Heavy | A | Partly |
+| Omega destroyer | *Babylon 5*, 1994 | Gray girder hull with a boxy rotating section in the middle | Capital | A | Partly |
+| Tohoku cruiser | *Firefly*, 2002 | Cluster of towers like a flying skyline, taller than it is long | Capital | B | Partly |
+| Titan | *Titan A.E.*, 2000 | Bronze sphere ringed by fat cylinder tanks; pairs with the Turnstone | Capital | A | Partly |
+| Alliance battleship | *Legend of the Galactic Heroes*, 1988 | Long olive-green box, guns on the blunt bow face, engine block behind | Heavy | A | Partly |
+| Ship of the wall | Honorverse novels, 1993 | White spindle with a flared hammerhead at each end and banded rings | Capital | A | Partly |
+| Albatross freighter | *X3: Reunion*, 2005 | Teal-gray blocks stacked in tiers; a merchant race's hauler | Heavy | A | Partly |
+| Heighliner | *Dune*, 1984 | Enormous plain dark tube with a ribbed collar | Supercapital | A | Partly |
+| Red Dwarf | *Red Dwarf*, 1988 | Long red brick with a scoop under the bow; a mining ship | Supercapital | B, well known | Partly |
+| Nostromo | *Alien*, 1979 | Small tug towing a huge refinery topped with spires | Capital | B, well known | Partly |
+| Malon freighter | *Star Trek: Voyager*, 1998 | Brown waste hauler with ball tanks; pairs with Bin Day | Heavy | A | Partly |
+| Iteron | *EVE Online*, 2003 | Hauler built as a row of matching segments | Medium | A | Partly |
+| Jupitris | *Zeta Gundam*, 1985 | Two-kilometer helium tanker with clustered tanks | Supercapital | A | Partly |
+| Leonov | *2010*, 1984 | Truss with a spinning section and engines on arms | Medium | A, pick this or the Venture Star | Partly |
+| Venture Star | *Avatar*, 2009 | Long truss pulled by engines on forward arms, shield at the stern | Capital | A, pick this or the Leonov | Partly |
+| Sulaco | *Aliens*, 1986 | Gunmetal hull shaped like a rifle, antennas forward | Heavy | B, close to the Pillar of Autumn | Partly |
+| Daedalus | *Stargate*, 2004 | Gray blocky cruiser with a hangar pod on each side | Heavy | A | Partly |
+| Bengal carrier | *Wing Commander*, 1990 | Gray-green carrier with a long flight deck | Capital | A | Partly |
+| Rodger Young | *Starship Troopers*, 1997 | Gray hull with a forward tower and a bulbous engine cluster | Heavy | A | Partly |
+| Naglfar | *EVE Online*, 2003 | Rusty tower of a warship that flies upright | Capital | A | Partly |
+| Turanic Raider carrier | *Homeworld*, 1999 | Rakish red-brown hull with spikes; suits the pirates | Heavy | A | Partly |
+| Python | *X3: Reunion*, 2005 | Red-brown hull with long forward prongs; suits the pirates | Heavy | A | Partly |
+| Zephyr | *Battlestar Galactica*, 2003 | Passenger spindle through one big ring | Heavy | B, close to the Long Way Home | Partly |
+| D'Kyr | *Star Trek: Enterprise*, 2001 | Needle hull through a ring | Medium | B, close to the Long Way Home | Partly |
+| Liveship | *Mass Effect 3*, 2012 | Large sphere on an arm with a ring; a farm ship | Supercapital | A | Partly |
+| Varro generation ship | *Star Trek: Voyager*, 1999 | Nine-kilometer chain of linked pods | Supercapital | A | Partly |
+
 ## Where they could turn up
 
 - **Rare traffic:** a named pilot flies through in one, like Shortcut Cass in the Pigeon.
-- **Derelicts:** the Ark, the Valley Forge and the Odyssey suit an old ship found drifting.
-- **Pirates:** Red Venom, the Rifter and the pirate ship from *The Ice Pirates* suit the Jawbone's company.
+- **Derelicts:** the Ark, the Valley Forge, the Odyssey and the Cygnus suit an old ship found drifting.
+- **Pirates:** Red Venom, the Rifter, the Turanic Raider carrier and the pirate ship from *The Ice Pirates* suit the Jawbone's company.
 - **A maker of its own:** the striped and checkered painted ships share enough to be one shipyard's catalog.
 
 ## Where to look next

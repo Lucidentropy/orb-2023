@@ -12,9 +12,33 @@
 			"hull": [0.0385, 0.037, 0.0329]
 		}
 	},
+	"lighter": {
+		"panelLines": 0.58,
+		"wear": 0.12
+	},
+	"moth": {
+		"panelLines": 0.58,
+		"wear": 0.45
+	},
+	"puffin": {
+		"panelLines": 0.58,
+		"wear": 0.12
+	},
 	"clipper": {},
 	"blockade-runner": {},
 	"corvette": {},
+	"lancet": {
+		"panelLines": 0.58,
+		"wear": 0.12
+	},
+	"nacre": {
+		"panelLines": 0.58,
+		"wear": 0.12
+	},
+	"petrel": {
+		"panelLines": 0.58,
+		"wear": 0.12
+	},
 	"liner": {},
 	"tanker": {},
 	"heavy-freighter": {},
@@ -24,6 +48,22 @@
 	"longhaul": {},
 	"battlecruiser": {},
 	"cruiser": {},
+	"sounding": {
+		"panelLines": 0.58,
+		"wear": 0.12
+	},
+	"waybill": {
+		"panelLines": 0.58,
+		"wear": 0.12
+	},
+	"mantle": {
+		"panelLines": 0.58,
+		"wear": 0.12
+	},
+	"caliper": {
+		"panelLines": 0.58,
+		"wear": 0.12
+	},
 	"dreadnought": {
 		"finish": 2,
 		"panelLines": 0,
@@ -31,20 +71,158 @@
 			"hull": [0.0582, 0.0564, 0.0511]
 		}
 	},
-	"spearhead": {
-		"finish": 4
+	"breakwater": {
+		"finish": 4,
+		"panelLines": 0.58,
+		"wear": 0.12
+	},
+	"spearhead": {},
+	"dinghy": {
+		"panelLines": 0,
+		"wear": 0.12
+	},
+	"jitney": {
+		"panelLines": 0.55,
+		"wear": 0.12
+	},
+	"handcart": {
+		"panelLines": 0.55,
+		"wear": 0.25
+	},
+	"doorstop": {
+		"panelLines": 0.55,
+		"wear": 0.25
+	},
+	"azimuth": {
+		"panelLines": 0.55,
+		"wear": 0.12
+	},
+	"zenith": {
+		"panelLines": 0.55,
+		"wear": 0.12
+	},
+	"picket": {
+		"panelLines": 0.55,
+		"wear": 0.12
+	},
+	"sledge": {
+		"panelLines": 0.55,
+		"wear": 0.25
+	},
+	"bailiff": {
+		"panelLines": 0.55,
+		"wear": 0.12
+	},
+	"transit": {
+		"panelLines": 0.55,
+		"wear": 0.12
+	},
+	"sextant": {
+		"panelLines": 0.55,
+		"wear": 0.12
+	},
+	"chandler": {
+		"panelLines": 0.55,
+		"wear": 0.25
+	},
+	"warden": {
+		"panelLines": 0.55,
+		"wear": 0.12
+	},
+	"drover": {
+		"panelLines": 0.55,
+		"wear": 0.12
+	},
+	"mortar": {
+		"panelLines": 0.55,
+		"wear": 0.25
+	},
+	"caravan": {
+		"panelLines": 0.55,
+		"wear": 0.25
+	},
+	"crucible": {
+		"panelLines": 0.55,
+		"wear": 0.25
 	},
 	"threshold": {},
+	"late-show": {
+		"panelLines": 0.51,
+		"wear": 0.26
+	},
+	"hall-pass": {
+		"panelLines": 0.63,
+		"wear": 0.16
+	},
+	"double-lift": {
+		"panelLines": 0.25,
+		"wear": 0.13
+	},
+	"crossjack": {
+		"panelLines": 0.25,
+		"wear": 0.13
+	},
+	"turnstone": {
+		"panelLines": 0.25,
+		"wear": 0.32
+	},
+	"brass-tacks": {
+		"panelLines": 0.25,
+		"wear": 0.32
+	},
+	"snowline": {
+		"panelLines": 0.25,
+		"wear": 0.13
+	},
+	"lockbox": {
+		"panelLines": 0.25,
+		"wear": 0.13
+	},
+	"offcut": {
+		"panelLines": 0.64,
+		"wear": 0.32
+	},
+	"quill": {
+		"panelLines": 0.25,
+		"wear": 0.13
+	},
+	"long-weekend": {
+		"panelLines": 0.63,
+		"wear": 0.16
+	},
+	"far-shore": {
+		"panelLines": 0.63,
+		"wear": 0.16
+	},
+	"paperweight": {
+		"panelLines": 0.63,
+		"wear": 0.16
+	},
+	"long-way-home": {
+		"panelLines": 0.63,
+		"wear": 0.16
+	},
+	"allotment": {
+		"panelLines": 0.63,
+		"wear": 0.16
+	},
+	"lost-property": {
+		"panelLines": 0.63,
+		"wear": 0.16
+	},
+	"high-water": {
+		"panelLines": 0.63,
+		"wear": 0.16
+	},
+	"hazard-pay": {
+		"panelLines": 0.2,
+		"wear": 0.16
+	},
 	"wren": {},
 	"parcel": {
 		"finish": 2,
 		"texture": 0,
 		"panelLines": 0
-	},
-	"kingfisher": {
-		"finish": 2,
-		"texture": 0.4,
-		"panelLines": 0.2
 	},
 	"pigeon": {
 		"texture": 0.4,
@@ -57,26 +235,6 @@
 		"texture": 0.5,
 		"panelLines": 0.25
 	},
-	"bulwark": {
-		"wear": 0.12,
-		"panelLines": 0.65
-	},
-	"camper": {
-		"panelLines": 0,
-		"finish": 2,
-		"wear": 0.15
-	},
-	"jawbone": {},
-	"knucklebone": {},
-	"wishbone": {},
-	"hambone": {},
-	"fairwind": {},
-	"evensong": {},
-	"brick": {
-		"shine": 0.2,
-		"panelLines": 0
-	},
-	"defense-platform": {},
 	"milk-run": {
 		"texture": 0.4,
 		"panelLines": 0.2,
@@ -90,188 +248,41 @@
 		"texture": 0,
 		"panelLines": 0
 	},
-	"lighter": {
-		"wear": 0.12,
-		"panelLines": 0.58
+	"kingfisher": {
+		"finish": 2,
+		"texture": 0.4,
+		"panelLines": 0.2
 	},
-	"sounding": {
-		"wear": 0.12,
-		"panelLines": 0.58
+	"bulwark": {
+		"panelLines": 0.65,
+		"wear": 0.12
 	},
-	"waybill": {
-		"wear": 0.12,
-		"panelLines": 0.58
+	"camper": {
+		"finish": 2,
+		"panelLines": 0,
+		"wear": 0.15
 	},
-	"lancet": {
-		"wear": 0.12,
-		"panelLines": 0.58
+	"jawbone": {},
+	"knucklebone": {},
+	"wishbone": {},
+	"hambone": {},
+	"fairwind": {},
+	"evensong": {},
+	"blargh-cube": {
+		"shine": 0.6,
+		"panelLines": 0.7
 	},
-	"breakwater": {
-		"wear": 0.12,
-		"panelLines": 0.58
+	"the-orb": {
+		"panelLines": 0.3
 	},
-	"moth": {
-		"wear": 0.45,
-		"panelLines": 0.58
-	},
-	"nacre": {
-		"wear": 0.12,
-		"panelLines": 0.58
-	},
-	"petrel": {
-		"wear": 0.12,
-		"panelLines": 0.58
-	},
-	"mantle": {
-		"wear": 0.12,
-		"panelLines": 0.58
-	},
-	"caliper": {
-		"wear": 0.12,
-		"panelLines": 0.58
-	},
-	"puffin": {
-		"wear": 0.12,
-		"panelLines": 0.58
-	},
-	"hall-pass": {
-		"wear": 0.16,
-		"panelLines": 0.63
-	},
-	"long-weekend": {
-		"wear": 0.16,
-		"panelLines": 0.63
-	},
-	"far-shore": {
-		"wear": 0.16,
-		"panelLines": 0.63
-	},
-	"paperweight": {
-		"wear": 0.16,
-		"panelLines": 0.63
-	},
-	"long-way-home": {
-		"wear": 0.16,
-		"panelLines": 0.63
-	},
-	"allotment": {
-		"wear": 0.16,
-		"panelLines": 0.63
-	},
-	"lost-property": {
-		"wear": 0.16,
-		"panelLines": 0.63
-	},
-	"high-water": {
-		"wear": 0.16,
-		"panelLines": 0.63
-	},
-	"hazard-pay": {
-		"wear": 0.16,
-		"panelLines": 0.63
-	},
-	"double-lift": {
-		"wear": 0.13,
-		"panelLines": 0.64
-	},
-	"crossjack": {
-		"wear": 0.13,
-		"panelLines": 0.64
-	},
-	"turnstone": {
-		"wear": 0.32,
-		"panelLines": 0.64
-	},
-	"brass-tacks": {
-		"wear": 0.32,
-		"panelLines": 0.64
-	},
-	"snowline": {
-		"wear": 0.13,
-		"panelLines": 0.64
-	},
-	"lockbox": {
-		"wear": 0.13,
-		"panelLines": 0.64
-	},
-	"offcut": {
-		"wear": 0.32,
-		"panelLines": 0.64
-	},
-	"quill": {
-		"wear": 0.13,
-		"panelLines": 0.64
-	},
-	"late-show": {
-		"wear": 0.26,
-		"panelLines": 0.51
-	},
-	"dinghy": {
-		"wear": 0.12,
+	"chaperone": {},
+	"extra-wing": {},
+	"toe-stubber": {},
+	"spring-clean": {},
+	"space-robot": {},
+	"brick": {
+		"shine": 0.2,
 		"panelLines": 0
 	},
-	"jitney": {
-		"wear": 0.12,
-		"panelLines": 0.55
-	},
-	"handcart": {
-		"wear": 0.25,
-		"panelLines": 0.55
-	},
-	"doorstop": {
-		"wear": 0.25,
-		"panelLines": 0.55
-	},
-	"azimuth": {
-		"wear": 0.12,
-		"panelLines": 0.55
-	},
-	"zenith": {
-		"wear": 0.12,
-		"panelLines": 0.55
-	},
-	"picket": {
-		"wear": 0.12,
-		"panelLines": 0.55
-	},
-	"sledge": {
-		"wear": 0.25,
-		"panelLines": 0.55
-	},
-	"bailiff": {
-		"wear": 0.12,
-		"panelLines": 0.55
-	},
-	"transit": {
-		"wear": 0.12,
-		"panelLines": 0.55
-	},
-	"sextant": {
-		"wear": 0.12,
-		"panelLines": 0.55
-	},
-	"chandler": {
-		"wear": 0.25,
-		"panelLines": 0.55
-	},
-	"warden": {
-		"wear": 0.12,
-		"panelLines": 0.55
-	},
-	"drover": {
-		"wear": 0.12,
-		"panelLines": 0.55
-	},
-	"mortar": {
-		"wear": 0.25,
-		"panelLines": 0.55
-	},
-	"caravan": {
-		"wear": 0.25,
-		"panelLines": 0.55
-	},
-	"crucible": {
-		"wear": 0.25,
-		"panelLines": 0.55
-	}
+	"defense-platform": {}
 }

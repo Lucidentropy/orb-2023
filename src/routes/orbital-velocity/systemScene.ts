@@ -158,6 +158,16 @@ export class SystemScene {
 		return rocks;
 	}
 
+	/** Draws the asteroids that pass in front of the ships, after `draw` and the ships. */
+	drawFront(x: number, y: number, w: number, h: number, zoom = 1): number {
+		let rocks = 0;
+		this.stage.within(() => {
+			this.stage.zoom(zoom);
+			rocks = this.asteroids.draw(x, y, w / zoom, h / zoom, true);
+		});
+		return rocks;
+	}
+
 	/** Draws one object close up, with whatever is behind it, on a 2D canvas scaled to `w` by `h` CSS pixels. */
 	portrait(ctx: CanvasRenderingContext2D, object: SystemObject, w: number, h: number): void {
 		const zoom = (h * 0.34) / object.radius;

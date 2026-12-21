@@ -20,6 +20,7 @@ import type {
 import { EVENSONG } from './evensong';
 import { FAIRWIND } from './fairwind';
 import { FIELD_TRIP } from './fieldTrip';
+import * as homage from './homageShips';
 import { JAWBONE } from './jawbone';
 import { HAMBONE, KNUCKLEBONE, WISHBONE } from './jawboneEscorts';
 import { KINGFISHER } from './kingfisher';
@@ -199,6 +200,13 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	hambone: shipClass(HAMBONE),
 	fairwind: shipClass(FAIRWIND),
 	evensong: shipClass(EVENSONG),
+	'blargh-cube': shipClass(homage.BLARGH_CUBE),
+	'the-orb': shipClass(homage.THE_ORB),
+	'chaperone': shipClass(homage.CHAPERONE),
+	'extra-wing': shipClass(homage.EXTRA_WING),
+	'toe-stubber': shipClass(homage.TOE_STUBBER),
+	'spring-clean': shipClass(homage.SPRING_CLEAN),
+	'space-robot': shipClass(homage.SPACE_ROBOT),
 	brick: shipClass(BRICK),
 	'defense-platform': shipClass(DEFENSE_PLATFORM)
 };
