@@ -42,7 +42,7 @@ export function deckHeights(gl: WebGL2RenderingContext, mesh: ModelMesh): WebGLT
 	gl.clear(gl.COLOR_BUFFER_BIT);
 	gl.useProgram(program);
 	gl.bindVertexArray(mesh.vertices);
-	gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+	gl.drawArrays(gl.TRIANGLES, 0, mesh.clearFrom ?? mesh.count);
 	gl.blendEquation(gl.FUNC_ADD);
 	gl.deleteFramebuffer(target);
 	gl.generateMipmap(gl.TEXTURE_2D);

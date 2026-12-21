@@ -28,6 +28,7 @@ import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
 import { graphics, isCalm } from './graphics';
 import {
+	atRest,
 	buildShipMesh,
 	deleteModel,
 	DETAIL_LEVELS,
@@ -72,6 +73,8 @@ uniform float uReach;
 uniform vec4 uMount;
 /** Radians a weapon is turned from the nose. */
 uniform float uAim;
+/** How far the parts that spin have turned around y. */
+uniform float uSpin;
 out vec3 vObject;
 out vec3 vObjectNormal;
 out vec3 vNormal;
@@ -85,8 +88,12 @@ void main() {
 	mat3 aim = mat3(c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0);
 	vObject = aim * aPosition * uMount.w + uMount.xyz;
 	vObjectNormal = aim * aNormal;
-	vec3 p = uRotation * vObject;
-	vNormal = uRotation * vObjectNormal;
+	// The hull's pattern is laid out where a part is at rest, so it turns along with it.
+	float t = cos(uSpin);
+	float u = sin(uSpin);
+	mat3 spin = mat3(t, 0.0, u, 0.0, 1.0, 0.0, -u, 0.0, t);
+	vec3 p = uRotation * (spin * vObject);
+	vNormal = uRotation * (spin * vObjectNormal);
 	vColor = aColor;
 	vLook = aLook;
 	vPoint = p;
@@ -220,6 +227,17 @@ vec4 sail(vec3 normal) {
 	return vec4(pow(min(light, 1.0), vec3(1.0 / 2.2)) * min(1.0, solid + 0.12), solid);
 }
 
+/** Clear glass: almost nothing seen straight on, more of a reflection at an angle, and a glint of the sun. */
+vec4 pane(vec3 normal) {
+	vec3 facing = normal.z < 0.0 ? -normal : normal;
+	float slant = pow(1.0 - facing.z, 2.0);
+	float glint = pow(max(dot(facing, normalize(uSun + vec3(0, 0, 1))), 0.0), 60.0);
+	float solid = 0.1 + 0.34 * slant;
+	vec3 tint = mix(vColor * 3.0, vec3(0.35, 0.5, 0.6), 0.35 + 0.4 * slant);
+	vec3 shown = pow(min(tint, 1.0), vec3(1.0 / 2.2)) * solid + uSunColor * glint * 0.4 * uShine;
+	return vec4(min(shown, 1.0), min(1.0, solid + glint * 0.3));
+}
+
 // Compare the deck with the local skyline at two scales, then toward the sun.
 // Mip levels soften distant shadows without marching rays along the whole hull.
 // Below the middle it's the same upside down.
@@ -284,8 +302,8 @@ void main() {
 		matte = max(matte, burnt);
 		base = mix(base, vec3(0.012, 0.011, 0.01), burnt * 0.88);
 	}
-	if (material == 7) {
-		color = sail(normal);
+	if (material >= 7) {
+		color = material == 7 ? sail(normal) : pane(normal);
 		return;
 	}
 	float sun = max(dot(normal, uSun), 0.0) * (1.0 - inside);
@@ -375,6 +393,8 @@ interface BuiltShip {
 	shape: ShipShape;
 	/** One for each of `DETAIL_LEVELS`, made when it's first needed. */
 	meshes: (ModelMesh | undefined)[];
+	/** The same for the parts that spin. */
+	spinners: (ModelMesh | undefined)[];
 	heights?: WebGLTexture;
 	/** Its main battery, once it has been drawn. */
 	battery?: WeaponMesh;
@@ -728,6 +748,7 @@ export class ShipRenderer {
 			'uFaction',
 			'uMount',
 			'uAim',
+			'uSpin',
 			'uAccent',
 			'uFlame',
 			'uThrottle',
@@ -821,25 +842,41 @@ export class ShipRenderer {
 			old && old.fit === fit && JSON.stringify(old.look.details) === JSON.stringify(look.details);
 		const shape = same ? old.shape : fitted(model.build(look.details), outfits, stats);
 		const vertices = buildShipMesh(shape, look.colors);
-		const reach = reachOf(vertices, shape);
-		const built = { look, fit, shape, reach, meshes: [uploadShip(gl, vertices)], shell: null };
+		const whole = shape.spinning ? buildShipMesh(atRest(shape), look.colors) : vertices;
+		const built = {
+			look,
+			fit,
+			shape,
+			reach: reachOf(whole, shape),
+			meshes: [uploadShip(gl, vertices)],
+			spinners: [],
+			shell: null
+		};
 		this.built.set(key, built);
 		return built;
 	}
 
-	private discard({ meshes, shell, heights, battery }: BuiltShip): void {
+	private discard({ meshes, spinners, shell, heights, battery }: BuiltShip): void {
 		if (heights) this.gl.deleteTexture(heights);
 		if (shell) this.shields.discard(shell);
-		for (const mesh of [...meshes, battery?.base, battery?.barrels])
+		for (const mesh of [...meshes, ...spinners, battery?.base, battery?.barrels])
 			if (mesh) deleteModel(this.gl, mesh);
 	}
 
-	/** The simplest mesh that still looks right for a ship this many pixels long. */
-	private meshFor({ look, shape, meshes }: BuiltShip, pixels: number): ModelMesh {
-		const level = DETAIL_PIXELS.findIndex((least) => pixels * graphics.shipDetail >= least);
+	private meshFor({ look, shape, meshes }: BuiltShip, level: number): ModelMesh {
 		return (meshes[level] ??= uploadShip(
 			this.gl,
 			buildShipMesh(shape, look.colors, DETAIL_LEVELS[level])
+		));
+	}
+
+	/** The parts of a ship that spin, if it has any. */
+	private spinnerFor({ look, shape, spinners }: BuiltShip, level: number): ModelMesh | null {
+		if (!shape.spinning) return null;
+		const { parts } = shape.spinning;
+		return (spinners[level] ??= uploadShip(
+			this.gl,
+			buildShipMesh({ ...shape, parts, engines: [] }, look.colors, DETAIL_LEVELS[level])
 		));
 	}
 
@@ -996,7 +1033,7 @@ export class ShipRenderer {
 
 	private withShell(built: BuiltShip): BuiltShip & { shell: ShieldShell } {
 		built.shell ??= this.shields.build(
-			buildShipMesh(built.shape, built.look.colors, DETAIL_LEVELS[2])
+			buildShipMesh(atRest(built.shape), built.look.colors, DETAIL_LEVELS[2])
 		);
 		return built as BuiltShip & { shell: ShieldShell };
 	}
@@ -1046,7 +1083,10 @@ export class ShipRenderer {
 		const size = (stats.length / 2) * reach;
 		const crop = cropFor(stage, x, y, size);
 		if (!crop) return;
-		const mesh = this.meshFor(built, stats.length * stage.scale);
+		// The simplest meshes that still look right for a ship this many pixels long.
+		const pixels = stats.length * stage.scale * graphics.shipDetail;
+		const level = DETAIL_PIXELS.findIndex((least) => pixels >= least);
+		const mesh = this.meshFor(built, level);
 		const { clearFrom = mesh.count } = mesh;
 		startGpu(gl, 'ships');
 		// Detailed drives mark models built for the capital ship shading pass.
@@ -1091,12 +1131,23 @@ export class ShipRenderer {
 		}
 		gl.uniform4f(this.uniforms['hull.uMount'], 0, 0, 0, 1);
 		gl.uniform1f(this.uniforms['hull.uAim'], 0);
+		gl.uniform1f(this.uniforms['hull.uSpin'], 0);
 		gl.bindVertexArray(mesh.vertices);
 		if (!weaponsAlone) {
 			// A damaged hull needs its far faces visible through the holes.
 			const cull = capital && !look.damage;
 			if (cull) gl.enable(gl.CULL_FACE);
 			gl.drawArrays(gl.TRIANGLES, 0, clearFrom);
+			const spinner = this.spinnerFor(built, level);
+			if (spinner) {
+				const still = isCalm() || !look.powered;
+				const turned = still ? 0 : (performance.now() / 1000) * shape.spinning!.speed;
+				gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
+				gl.uniform1f(this.uniforms['hull.uSpin'], turned % (Math.PI * 2));
+				gl.bindVertexArray(spinner.vertices);
+				gl.drawArrays(gl.TRIANGLES, 0, spinner.count);
+				gl.uniform1f(this.uniforms['hull.uSpin'], 0);
+			}
 			if (cull) gl.disable(gl.CULL_FACE);
 		}
 		if (shade) gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);

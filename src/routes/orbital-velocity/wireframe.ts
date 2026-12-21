@@ -7,7 +7,7 @@ import type {
 	Station,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
-import { buildShipMesh, SHIP_FLOATS } from './modelMesh';
+import { atRest, buildShipMesh, SHIP_FLOATS } from './modelMesh';
 import { nextFrame } from './pause';
 import { buildStationMesh, STATION_LAYOUT } from './stationMesh';
 
@@ -74,7 +74,10 @@ async function edgesOf(mesh: Float32Array, floats: number): Promise<[Point, Poin
 
 async function shipWire(id: ShipClassId, look: ShipLook): Promise<Wire> {
 	const { model } = SHIPS[id];
-	const edges = await edgesOf(buildShipMesh(model.build(look.details), look.colors), SHIP_FLOATS);
+	const edges = await edgesOf(
+		buildShipMesh(atRest(model.build(look.details)), look.colors),
+		SHIP_FLOATS
+	);
 	const upright = ([x, y, z]: Point): Point => [x, z, -y];
 	return toWire(edges.map(([a, b]) => [upright(a), upright(b)]));
 }

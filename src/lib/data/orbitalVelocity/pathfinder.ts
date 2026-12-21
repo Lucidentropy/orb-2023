@@ -1,9 +1,9 @@
 import type { ModelPart, RingPart } from '$lib/types/orbitalVelocity';
 import { capitalDrive } from './capitalParts';
 import { tower } from './escorts';
-import { blade, bubble, drum, form, hose, lamps, near, steps } from './hullForms';
+import { blade, cab, drum, form, hose, lamps, near, steps, tailFin } from './hullForms';
 import { block, engineType, mast, MIRROR, pair, retroDrive, type ShipDesign } from './shipParts';
-import { beam } from './solidParts';
+import { beam, solid, type Paint, type Point } from './solidParts';
 
 type Span = [number, number];
 
@@ -31,7 +31,7 @@ export const PATHFINDER: ShipDesign = {
 			const r = 0.52 * ring;
 			const long = 0.28 * depth;
 			const half = reach / 4;
-			const MID = -0.56;
+			const MID = -0.42;
 			const bow = form([
 				[0.99, 0.012, -0.03, -0.042, -0.054],
 				[0.93, 0.034, -0.008, -0.036, -0.062, 0.92],
@@ -56,8 +56,8 @@ export const PATHFINDER: ShipDesign = {
 				[0.02, 0.105, 0.1, 0, -0.1, 0.74],
 				[-0.1, 0.126, 0.118, 0, -0.118, 0.66],
 				[-0.4, 0.126, 0.118, 0, -0.118, 0.64],
-				[-0.6, 0.118, 0.112, 0, -0.11, 0.68],
-				[-0.74, 0.092, 0.09, 0, -0.088, 0.85]
+				[-0.62, 0.118, 0.112, 0, -0.11, 0.68],
+				[-0.8, 0.094, 0.092, 0, -0.09, 0.85]
 			]);
 			const shoulder = form(
 				[
@@ -75,10 +75,20 @@ export const PATHFINDER: ShipDesign = {
 				tube: Span,
 				more: Partial<RingPart> = {}
 			): RingPart => ({ color, at: [0, y, 0], ring: radius, tube, ...more });
+			// The engines sit behind the ring, so it can turn without them.
+			const nacelle = form(
+				[
+					[-0.58, 0.012, 0.012, 0, -0.012],
+					[-0.62, 0.042, 0.042, 0, -0.042, 0.9],
+					[-0.7, 0.06, 0.06, 0, -0.06, 0.8],
+					[-0.82, 0.062, 0.062, 0, -0.062, 0.8],
+					[-0.88, 0.05, 0.05, 0, -0.05, 0.95]
+				],
+				0.25
+			);
 			const main = capitalDrive(engine, [
-				[0, -0.78, 0, 0.085],
-				[r, MID - long / 2, 0, 0.036],
-				[r * 0.8, MID - long / 2, r * 0.6, 0.026]
+				[0, -0.84, 0, 0.082],
+				[0.25, -0.89, 0, 0.05]
 			]);
 			const slowing = retroDrive([
 				[0.17, 0.15, -0.045, 0.014],
@@ -87,7 +97,111 @@ export const PATHFINDER: ShipDesign = {
 			/** How many plates cover each half of the ring. */
 			const segments = Math.round(10 + reach * 8);
 			const around = (share: number) => half * share;
+			const spokeAt = around(0.6) * Math.PI * 2;
+			/** A box across a spoke, `from` and `to` along it, with its width at each end. */
+			const strut = (color: Paint, turn: number, [from, to]: Span, [a, b]: Span, deep: Span) => {
+				const [c, s] = [Math.cos(turn), Math.sin(turn)];
+				const end = (out: number, wide: number, tall: number) =>
+					[
+						[-1, -1],
+						[1, -1],
+						[1, 1],
+						[-1, 1]
+					].map(
+						([i, j]): Point => [c * out - s * i * wide, MID + j * tall, s * out + c * i * wide]
+					);
+				return solid(color, end(from, a, deep[0]), end(to, b, deep[1]), MIRROR);
+			};
+			const hub = drum(
+				[0, 0],
+				[
+					[MID + 0.056, 0.15],
+					[MID + 0.046, 0.164],
+					[MID - 0.046, 0.164],
+					[MID - 0.056, 0.15]
+				]
+			);
+			// The antenna: a hub, four spokes and the ring, which all turn together.
+			const antenna: ModelPart[] = [
+				...hub.body('plating'),
+				hub.hoop('faction', [MID - 0.008, MID + 0.008], 0.004),
+				...hub.plates(213, [MID - 0.044, MID + 0.044], [0, 360], [1, 12]),
+				...[-spokeAt, spokeAt].flatMap((turn) => [
+					strut('hull', turn, [0.14, r - 0.012], [0.02, 0.013], [0.044, 0.034]),
+					strut('plating', turn, [0.15, 0.2], [0.032, 0.022], [0.052, 0.046]),
+					strut('trim', turn, [r - 0.05, r - 0.01], [0.016, 0.03], [0.04, 0.056]),
+					strut('nozzles', turn, [0.21, r - 0.06], [0.0215, 0.016], [0.012, 0.01])
+				]),
+				...[-0.3, 0, 0.3].map((at) => {
+					const turn = around(at) * Math.PI * 2;
+					const [c, s] = [Math.cos(turn), Math.sin(turn)];
+					return beam(
+						'trim',
+						[c * 0.15, MID, s * 0.15],
+						[c * (r - 0.02), MID, s * (r - 0.02)],
+						0.004,
+						0.004,
+						{
+							...MIRROR,
+							...near
+						}
+					);
+				}),
+				// Two halves in plates over a core, joined by thin hoops.
+				...[MID, MID + long * 0.3, MID - long * 0.3].map((y) =>
+					hoop('trim', y, r - 0.02, [0.014, 0.018], { round: true })
+				),
+				hoop('plating', MID, r - 0.002, [0.03, long * 0.94], {
+					arc: [-half, half],
+					mirror: true
+				}),
+				...Array.from({ length: segments }, (_, i) => {
+					const at = (step: number) => around(-1 + (2 * step) / segments);
+					const end = i === 0 || i === segments - 1;
+					const gap = 0.0016;
+					return hoop(
+						end ? 'faction' : i % 5 === 2 ? 'plating' : 'hull',
+						MID,
+						r + 0.013 + (i % 3) * 0.002,
+						[0.012, long],
+						{ arc: [at(i) + gap, at(i + 1) - gap], mirror: true }
+					);
+				}),
+				// Antenna strips around it, lit, with a rail along each edge.
+				...[-0.24, 0.24].map((share) =>
+					hoop('nozzles', MID + long * share, r + 0.022, [0.006, long * 0.09], {
+						arc: [-half * 0.86, half * 0.86],
+						mirror: true
+					})
+				),
+				hoop('windows', MID, r + 0.021, [0.005, long * 0.022], {
+					arc: [-half * 0.7, half * 0.7],
+					mirror: true,
+					light: 'steady'
+				}),
+				...[-0.5, 0.5].map((share) =>
+					hoop('trim', MID + long * share, r + 0.004, [0.034, 0.012], {
+						arc: [-half, half],
+						mirror: true,
+						round: true
+					})
+				),
+				// Coils on the inside.
+				...Array.from({ length: segments }, (_, i) => {
+					const angle = around(-0.92 + (1.84 * (i + 0.5)) / segments) * Math.PI * 2;
+					const [c, s] = [Math.cos(angle), Math.sin(angle)];
+					return beam(
+						'trim',
+						[c * (r - 0.024), MID - long * 0.36, s * (r - 0.024)],
+						[c * (r - 0.024), MID + long * 0.36, s * (r - 0.024)],
+						0.009,
+						0.009,
+						{ ...MIRROR, ...near }
+					);
+				})
+			];
 			return {
+				spinning: { parts: antenna, speed: 0.18 },
 				parts: [
 					...bow.body('hull'),
 					...bow.plates(201, [0.26, 0.84], [10, 74], [6, 2], MIRROR),
@@ -96,30 +210,24 @@ export const PATHFINDER: ShipDesign = {
 					bow.hoop('faction', [0.76, 0.78], 0.005),
 					bow.hoop('trim', [0.235, 0.265], 0.006),
 					...bow.windows(12, [0.3, 0.6], [18, 24], MIRROR),
-					// An observation dome behind the nose, and the bridge farther back.
-					...bubble(
+					...cab(
+						bow,
 						[
-							[0.72, 0.012, 0.044, 0.02, 0],
-							[0.67, 0.036, 0.08, 0.03, 0, 0.92],
-							[0.59, 0.046, 0.104, 0.04, 0, 0.88],
-							[0.51, 0.04, 0.112, 0.05, 0, 0.9],
-							[0.46, 0.02, 0.1, 0.06, 0]
+							[0.76, 54, 0.02, 0.044],
+							[0.62, 44, 0.032, 0.112],
+							[0.47, 40, 0.04, 0.142],
+							[0.29, 44, 0.05, 0.146]
 						],
-						[0.52, 0.6, 0.67],
-						{ frame: 'hull', collar: [0.009, 0.34], width: 0.004 }
+						{ edge: 0.0065, open: 1 }
 					),
-					...bubble(
-						[
-							[0.445, 0.034, 0.108, 0.08, 0.05, 0.8],
-							[0.42, 0.058, 0.134, 0.085, 0.05, 0.7],
-							[0.36, 0.064, 0.148, 0.09, 0.05, 0.66],
-							[0.3, 0.058, 0.142, 0.09, 0.05, 0.7],
-							[0.27, 0.036, 0.122, 0.09, 0.05, 0.8]
-						],
-						[0.3, 0.36, 0.415],
-						{ frame: 'hull', collar: [0.01, 0.3], width: 0.005 }
+					block('plating', [0, 0.35, 0.149], [0.08, 0.08, 0.014], { bevel: 0.004 }),
+					// Survey windows under the chin.
+					...steps(3).map((at) =>
+						bow.patch('glass', [0.62 + at * 0.13, 0.65 + at * 0.13], [-44, -16], 0.006, {
+							...MIRROR,
+							gloss: 0.45
+						})
 					),
-					block('plating', [0, 0.335, 0.147], [0.06, 0.07, 0.012], { bevel: 0.004 }),
 					// Long probes beside the nose.
 					...[0.03, 0.05].map((x, i) =>
 						beam(
@@ -152,121 +260,60 @@ export const PATHFINDER: ShipDesign = {
 					...body.body('hull'),
 					...body.plates(203, [-0.68, -0.02], [0, 56], [7, 2], MIRROR),
 					body.hoop('faction', [-0.035, -0.005], 0.006),
-					body.hoop('trim', [-0.7, -0.665], 0.008),
-					...form([
-						[-0.23, 0.03, 0.124, 0.06, 0, 0.8],
-						[-0.29, 0.062, 0.144, 0.06, 0, 0.66],
-						[-0.5, 0.06, 0.144, 0.06, 0, 0.66],
-						[-0.56, 0.03, 0.12, 0.06, 0, 0.8]
-					]).body('plating'),
-					...body.louvre(5, [-0.48, -0.32], [40, 60], MIRROR),
+					body.hoop('trim', [-0.77, -0.735], 0.008),
+					// The bearing the ring turns on.
+					...[MID - 0.075, MID + 0.06].map((y) => body.hoop('trim', [y, y + 0.015], 0.034)),
+					...body.louvre(4, [-0.32, -0.22], [70, 110]),
 					...body.works(205, 18, [-0.6, -0.04], [58, 70], 0.02, MIRROR),
 					...tower(-0.13, 0.105, [0.13, 0.17, 0.09]),
 					...shoulder.body('hull'),
 					shoulder.hoop('trim', [0, 0.018], 0.005),
 					...shoulder.plates(207, [-0.18, 0.06], [-50, 70], [3, 3]),
 
-					// The antenna ring is in two halves, in plates over a core, held by arms and thin hoops.
-					...[MID, MID + long * 0.3, MID - long * 0.3].map((y) =>
-						hoop('trim', y, r - 0.02, [0.014, 0.018], { round: true })
-					),
-					hoop('plating', MID, r - 0.002, [0.03, long * 0.94], {
-						arc: [-half, half],
-						mirror: true
-					}),
-					...Array.from({ length: segments }, (_, i) => {
-						const at = (step: number) => around(-1 + (2 * step) / segments);
-						const end = i === 0 || i === segments - 1;
-						const gap = 0.0016;
-						return hoop(
-							end ? 'faction' : i % 5 === 2 ? 'plating' : 'hull',
-							MID,
-							r + 0.013 + (i % 3) * 0.002,
-							[0.012, long],
-							{ arc: [at(i) + gap, at(i + 1) - gap], mirror: true }
-						);
-					}),
-					// Antenna strips around it, lit, with a rail along each edge.
-					...[-0.24, 0.24].map((share) =>
-						hoop('nozzles', MID + long * share, r + 0.022, [0.006, long * 0.09], {
-							arc: [-half * 0.86, half * 0.86],
-							mirror: true
-						})
-					),
-					hoop('windows', MID, r + 0.021, [0.005, long * 0.022], {
-						arc: [-half * 0.7, half * 0.7],
-						mirror: true,
-						light: 'steady'
-					}),
-					...[-0.5, 0.5].map((share) =>
-						hoop('trim', MID + long * share, r + 0.004, [0.034, 0.012], {
-							arc: [-half, half],
-							mirror: true,
-							round: true
-						})
-					),
-					// Coils on the inside.
-					...Array.from({ length: segments }, (_, i) => {
-						const angle = around(-0.92 + (1.84 * (i + 0.5)) / segments) * Math.PI * 2;
-						const [c, s] = [Math.cos(angle), Math.sin(angle)];
-						return beam(
-							'trim',
-							[c * (r - 0.024), MID - long * 0.36, s * (r - 0.024)],
-							[c * (r - 0.024), MID + long * 0.36, s * (r - 0.024)],
-							0.009,
-							0.009,
-							{ ...MIRROR, ...near }
-						);
-					}),
-					// The arms, swept forward to the body.
+					// Nacelles on short pylons, with radiator fins between them.
+					...nacelle.body('hull'),
+					nacelle.hoop('faction', [-0.7, -0.675], 0.004),
+					nacelle.hoop('trim', [-0.87, -0.845], 0.007),
+					...nacelle.louvre(4, [-0.81, -0.73], [60, 120]),
+					...nacelle.plates(209, [-0.83, -0.71], [-50, 50], [2, 3]),
 					blade({
 						front: [
-							[0.09, -0.42, 0],
-							[r * 0.55, -0.49, 0],
-							[r, -0.5, 0]
+							[0.08, -0.62, 0],
+							[0.25, -0.67, 0]
 						],
 						back: [
-							[0.09, -0.66, 0],
-							[r * 0.55, -0.62, 0],
-							[r, -0.62, 0]
+							[0.08, -0.79, 0],
+							[0.25, -0.8, 0]
 						],
-						thick: [0.034, 0.024]
+						thick: [0.03, 0.022]
 					}).body('hull'),
-					...drum(
-						[r * 0.62, 0.005],
-						[
-							[-0.42, 0.012],
-							[-0.45, 0.04],
-							[-0.52, 0.054],
-							[-0.6, 0.052],
-							[-0.68, 0.03],
-							[-0.7, 0.012]
-						],
-						0.9
-					).body('plating'),
-					...[-0.5, -0.61].map((y) =>
-						hoop('trim', y, 0.055, [0.008, 0.012], { mirror: true, at: [r * 0.62, y, 0.005] })
-					),
 					hose(
 						'nozzles',
 						[
-							[0.1, -0.52, 0.05],
-							[r * 0.35, -0.55, 0.046],
-							[r * 0.75, -0.55, 0.04],
-							[r - 0.02, -0.55, 0.03]
+							[0.1, -0.69, 0.05],
+							[0.16, -0.72, 0.045],
+							[0.22, -0.74, 0.045]
 						],
 						0.008
 					),
-					mast([0.05, -0.36, 0.14], 0.12, MIRROR),
+					...tailFin(0.15, {
+						z: 0.09,
+						rear: -0.82,
+						front: -0.68,
+						sweep: 0.07,
+						thick: 0.014,
+						seed: 211
+					}),
+					mast([0.05, -0.2, 0.11], 0.12, MIRROR),
 					...main.nozzles,
 					...slowing.nozzles,
-					...lamps(r + 0.028, MID, 0, 0.6)
+					...lamps(0.312, -0.74, 0, 0.55)
 				],
 				engines: main.engines,
 				retros: slowing.retros,
 				hardpoints: {
 					guns: pair(0.17, 0.16, -0.01),
-					turrets: [[0, 0.335, 0.153], ...pair(0.17, -0.1, 0.053), [0, -0.6, body.on(-0.6, 90)[2]]]
+					turrets: [[0, 0.35, 0.156], ...pair(0.17, -0.1, 0.053), [0, -0.6, body.on(-0.6, 90)[2]]]
 				}
 			};
 		}

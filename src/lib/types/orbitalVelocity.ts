@@ -160,6 +160,8 @@ interface PartBase {
 	container?: boolean;
 	/** Fine features repeated across a face, below the scale of the solid parts. */
 	surface?: 'ports' | 'radiator' | 'bell' | 'rough';
+	/** A window pane that shows what's behind it. */
+	clear?: boolean;
 	/** Omit disconnected fine detail when drawing the simplified hulls. */
 	closeUp?: boolean;
 }
@@ -287,6 +289,8 @@ export interface ShipRetro {
 export interface ShipShape {
 	/** Drawn 2 units long, from -1 at the tail to 1 at the nose. */
 	parts: ModelPart[];
+	/** Parts that turn around the ship's long axis, and how fast, in radians per second. */
+	spinning?: { parts: ModelPart[]; speed: number };
 	engines: ShipEngine[];
 	retros?: ShipRetro[];
 	/** Shades the underside like the decks of large ships, for one with detail there. */

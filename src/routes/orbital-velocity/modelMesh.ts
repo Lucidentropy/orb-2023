@@ -34,7 +34,8 @@ const MATERIAL = {
 	radiator: 20,
 	bell: 24,
 	rough: 12,
-	sail: 28
+	sail: 28,
+	clear: 32
 };
 /** How many flat pieces a full hoop has, and its tube when that's round. */
 const RING_STEPS = 40;
@@ -109,6 +110,7 @@ function partLook(part: ModelPart, colors: ShipColors): number[] {
 			: [colors[part.color], PAINT.own];
 	let material = MATERIAL.plates;
 	if ('cloth' in part) material = MATERIAL.sail;
+	else if (part.clear) material = MATERIAL.clear;
 	else if (part.surface) material = MATERIAL[part.surface];
 	else if (part.container) material = MATERIAL.container;
 	else if (part.color === 'trim') material = MATERIAL.bare;
@@ -476,15 +478,21 @@ function breadth(part: ModelPart): number {
 }
 
 /** Turns a ship's parts into flat-shaded triangles, with a glowing disc in each engine. */
+/** A shape with the parts that spin included, where they start out. */
+export const atRest = (shape: ShipShape): ShipShape => ({
+	...shape,
+	parts: [...shape.parts, ...(shape.spinning?.parts ?? [])]
+});
+
 export function buildShipMesh(
 	{ parts, engines }: ShipShape,
 	colors: ShipColors,
 	detail = DETAIL_LEVELS[0]
 ): Float32Array {
 	const out: number[] = [];
-	const sails = parts.filter((part) => 'cloth' in part);
+	const seeThrough = parts.filter((part) => 'cloth' in part || part.clear);
 	for (const part of parts) {
-		if ('cloth' in part) continue;
+		if ('cloth' in part || part.clear) continue;
 		if (part.closeUp && detail.least > 0) continue;
 		// Lights stand out even when they're tiny.
 		if (breadth(part) < detail.least * (part.light ? 0.5 : 1)) continue;
@@ -507,8 +515,8 @@ export function buildShipMesh(
 			}
 		}
 	}
-	for (const sail of sails)
-		for (const side of sail.mirror ? [1, -1] : [1]) addPart(out, sail, side, colors, detail);
+	for (const part of seeThrough)
+		for (const side of part.mirror ? [1, -1] : [1]) addPart(out, part, side, colors, detail);
 	return new Float32Array(out);
 }
 
