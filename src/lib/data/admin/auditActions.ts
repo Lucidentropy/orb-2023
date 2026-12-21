@@ -15,6 +15,7 @@ export const AUDIT_ACTIONS = {
 	provider_unlinked: 'Unlinked a sign-in',
 	account_deleted: 'Deleted their account',
 	admin_role_changed: 'Changed role',
+	admin_flag_changed: 'Changed a flag',
 	admin_details_changed: 'Edited account details',
 	admin_profile_changed: 'Edited profile',
 	admin_provider_unlinked: 'Unlinked a sign-in',

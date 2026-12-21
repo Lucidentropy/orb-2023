@@ -7,6 +7,7 @@ export interface AdminUserDetail {
 	emailVerified: boolean;
 	hasPassword: boolean;
 	role: import('$lib/types/auth').Role;
+	flags: import('$lib/types/auth').Flags;
 	anonymous: boolean;
 	twoFactor: boolean;
 	recoveryCodesLeft: number;

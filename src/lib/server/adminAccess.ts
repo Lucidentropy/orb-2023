@@ -3,6 +3,7 @@ import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import type { RequestEvent } from '@sveltejs/kit';
 import { navItems } from '$lib/data/nav/navItems';
+import type { Permission } from '$lib/types/auth';
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
@@ -37,17 +38,36 @@ export function isLocalhostRequest(event: Pick<RequestEvent, 'request' | 'getCli
 	}
 }
 
-// Nav links marked localOnly. /api/games hands out game tokens, and its only game is local-only for now.
+// Nav links marked localOnly.
 const LOCAL_PATHS = [
-	'/api/games',
 	...navItems
 		.flatMap((item) => item.subItems ?? [])
 		.filter((item) => item.localOnly)
 		.flatMap((item) => (item.url ? [item.url, `/api${item.url}`] : []))
 ];
 
+// Nav links that need a permission, with their APIs. /api/games hands out tokens for Orbital Velocity.
+const PERMISSION_PATHS: [string, Permission][] = [
+	['/api/games', 'ov.play'],
+	...navItems
+		.flatMap((item) => item.subItems ?? [])
+		.flatMap((item): [string, Permission][] =>
+			item.url && item.permission
+				? [
+						[item.url, item.permission],
+						[`/api${item.url}`, item.permission]
+					]
+				: []
+		)
+];
+
 const matchesPath = (paths: string[], pathname: string) =>
 	paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+
+/** The permission a page or API needs beyond being signed in, if any. */
+export function pathPermission(pathname: string): Permission | null {
+	return PERMISSION_PATHS.find(([path]) => matchesPath([path], pathname))?.[1] ?? null;
+}
 
 export function isAdminPath(pathname: string): boolean {
 	return matchesPath(ADMIN_PATHS, pathname);

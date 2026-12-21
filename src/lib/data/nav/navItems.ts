@@ -24,7 +24,7 @@ export const navItems: NavItem[] = [
 			{ text: 'WoW', url: '/wow' },
 			{ text: 'Warframe', url: '/warframe' },
 			{ text: 'Free Games', url: '/freegames', divider: true },
-			{ text: 'Orbital Velocity', url: '/orbital-velocity', localOnly: true }
+			{ text: 'Orbital Velocity', url: '/orbital-velocity', permission: 'ov.play' }
 		]
 	},
 	// { text: 'Login', url: '/login' },

@@ -663,5 +663,12 @@
 		"turnRate": 2.1118,
 		"lean": 0,
 		"length": 70
+	},
+	"drone": {
+		"maxSpeed": 900,
+		"acceleration": 900,
+		"turnRate": 6.5,
+		"lean": 1.2,
+		"length": 16
 	}
 }

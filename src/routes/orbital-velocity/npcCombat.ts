@@ -17,7 +17,7 @@ import type {
 import type { AsteroidRenderer } from './asteroidRenderer';
 import type { Effects } from './effects/effects';
 import { armamentOf, NpcPilot, tacticFor, type Armament, type Quarry } from './npcPilot';
-import { WeaponSense, type Sighting } from './npcWeapons';
+import { drawsPower, useOf, WeaponSense, type Sighting } from './npcWeapons';
 import type { ShipRenderer, ShownWeapon } from './shipRenderer';
 import { Shots, type SeenShip, type ShotHit, type Threat } from './shots';
 import type { Stage } from './stage';
@@ -50,6 +50,19 @@ const HUNTER_PATIENCE = 45;
 /** How fast hunters drop out of hyperspace, in pixels per second, and the room between them. */
 const ARRIVAL = 1500;
 const WEDGE = 90;
+/** The share of its power at which a ship that fights on power backs off, and the share it goes back in at. */
+const LOW_POWER = 0.15;
+const RECHARGED = 0.65;
+/** How far a ship that's recharging keeps from the player, as a share of its reach. */
+const STANDOFF = 1.4;
+/** Pixels of carrier length for each drone it has out at once, and the most it has out. */
+const DRONE_EVERY = 110;
+const MOST_DRONES = 10;
+/** Seconds between two drones leaving a carrier, and how fast they leave it, in pixels per second. */
+const LAUNCH_GAP = 0.35;
+const LAUNCH_SPEED = 320;
+/** Lines from the ships that lose sight of the player when they fade out, at most. */
+const LOST_LINES = 2;
 
 /**
  * What a ship is doing about the player. It's flown by the server while calm, and here from the
@@ -92,6 +105,13 @@ interface Fighter extends Toughness {
 	/** The squad it came with, for hunters, which only exist in this browser. */
 	squad: string | null;
 	leads: boolean;
+	/** The share of its weapons that fire on power, and whether it has backed off to recharge. */
+	powered: number;
+	recharging: boolean;
+	/** For a carrier, how many drones it has launched. For a drone, the carrier it came from. */
+	launched: number;
+	nextLaunch: number;
+	carrier: string | null;
 }
 
 /** What a hit did to a ship: which part took it, and whether that made the ship turn on the player. */
@@ -103,7 +123,8 @@ export interface HitResult {
 /** Something for the game to show: a line said over the radio, or the flash of a ship jumping. */
 export type CombatEvent =
 	| { kind: 'said'; id: string; name: string; text: string }
-	| { kind: 'jumped'; x: number; y: number; heading: number; length: number };
+	| { kind: 'jumped'; x: number; y: number; heading: number; length: number }
+	| { kind: 'launched'; id: string; ship: ShipState };
 
 /** The player, as the ships fighting them see them. */
 export interface Foe extends SeenShip {
@@ -116,6 +137,19 @@ export interface Foe extends SeenShip {
 }
 
 const isAngry = ({ mood }: Fighter) => mood === 'fighting' || mood === 'running';
+
+/** Weapons that can do something to a ship, as against point defense and mining tools. */
+const attacks = (weapons: MountedWeapon[]) =>
+	weapons.filter(({ weapon }) => !['defense', 'mining'].includes(useOf(weapon)));
+
+const LAUNCHES = new Set(['rocket', 'missile', 'torpedo', 'bomb']);
+
+/** How many drones a carrier has out at once, or 0 for ships without a hangar. */
+function dronesFor(shipClass: ShipClassId): number {
+	const { flags, stats } = SHIPS[shipClass];
+	if (!flags.canHaveHangarBay) return 0;
+	return Math.min(MOST_DRONES, Math.max(2, Math.round(stats.length / DRONE_EVERY)));
+}
 
 /**
  * The weapons and the fighting of the ships that nobody is playing. Like the player's own shots,
@@ -143,6 +177,7 @@ export class NpcCombat {
 		const { shield, health } = SHIPS[shipClass].specs;
 		const weapons = weaponsOn({ shipClass, ...fit });
 		const temperament = temperamentOf(SHIPS[shipClass], faction);
+		const armed = attacks(weapons);
 		known = {
 			id,
 			shipClass,
@@ -150,7 +185,7 @@ export class NpcCombat {
 			weapons,
 			armament: armamentOf(weapons),
 			temperament,
-			sense: new WeaponSense(),
+			sense: new WeaponSense(weapons, SHIPS[shipClass].stats.length),
 			shots: new Shots(),
 			info: null,
 			shield,
@@ -166,7 +201,14 @@ export class NpcCombat {
 			settled: 0,
 			spoke: -Infinity,
 			squad: null,
-			leads: false
+			leads: false,
+			powered: armed.length
+				? armed.filter(({ weapon }) => drawsPower(weapon)).length / armed.length
+				: 0,
+			recharging: false,
+			launched: 0,
+			nextLaunch: 0,
+			carrier: null
 		};
 		known.shots.ignoreRocks = true;
 		known.shots.careful = true;
@@ -234,6 +276,7 @@ export class NpcCombat {
 		fighter.chased = 0;
 		fighter.since = 0;
 		fighter.settled = 0;
+		fighter.recharging = false;
 	}
 
 	/**
@@ -268,6 +311,40 @@ export class NpcCombat {
 		this.speak(fighter, runs ? 'runs' : 'provoked', { always: true });
 		this.rally(fighter, ship, around);
 		return { on, provoked: true };
+	}
+
+	/**
+	 * Takes a blast from another ship nobody is playing off a ship that was close to its target.
+	 * It complains to whoever fired, but doesn't turn on anyone.
+	 */
+	splashed(id: string, ship: ShipState, weapon: Weapon, share: number, by: string): HitResult {
+		const faction = this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction;
+		const fighter = this.fighter(id, ship.shipClass, faction);
+		const on = takeHit(fighter, weapon, share);
+		const shooter = this.fighters.get(by);
+		if (!isAngry(fighter) && shooter)
+			this.speak(fighter, 'splashed', { friend: this.infoOf(shooter)?.name, chance: 0.7 });
+		return { on, provoked: false };
+	}
+
+	/** Every ship that was after the player loses them and breaks off, as when the player fades out. */
+	forget(): void {
+		let lines = 0;
+		for (const fighter of this.fighters.values()) {
+			fighter.grudge = 0;
+			if (!isAngry(fighter)) continue;
+			if (lines < LOST_LINES && this.speak(fighter, 'lost', { always: true, chance: 0.8 }))
+				lines++;
+			this.breakOff(fighter);
+		}
+	}
+
+	/** Leaves the fight: hunters jump out, the rest go back to their route. */
+	private breakOff(fighter: Fighter): void {
+		if (fighter.squad) {
+			fighter.mood = 'leaving';
+			fighter.since = 0;
+		} else this.calmDown(fighter);
 	}
 
 	/** Ships of the same faction near one that was attacked, which join in as their temperament says. */
@@ -307,16 +384,83 @@ export class NpcCombat {
 	}
 
 	private calmDown(fighter: Fighter): void {
-		const route = this.served.get(fighter.id);
+		const route = this.routeOf(fighter);
 		fighter.mood = route && !route.landed && !route.jumping ? 'returning' : 'leaving';
 		fighter.since = 0;
 		fighter.settled = 0;
 		fighter.grudge = 0;
 	}
 
-	private sighting(from: ShipState, foe: Foe): Sighting {
+	/** Where a ship goes back to once it calms down: its route, or for a drone the carrier it came from. */
+	private routeOf(fighter: Fighter): ShipState | undefined {
+		if (!fighter.carrier) return this.served.get(fighter.id);
+		const carrier = this.fighters.get(fighter.carrier);
+		if (carrier?.mood === 'gone' || carrier?.mood === 'leaving') return undefined;
+		return carrier?.flown ?? this.served.get(fighter.carrier);
+	}
+
+	/** A ship whose launcher just ran dry goes on with what it has left, or leaves if that's nothing. */
+	private rearm(fighter: Fighter, ship: ShipState): void {
+		const left = fighter.weapons.filter(
+			(mounted) => !LAUNCHES.has(useOf(mounted.weapon)) || fighter.sense.loaded(mounted)
+		);
+		if (!attacks(left).length) {
+			this.speak(fighter, 'out-of-everything', { always: true });
+			this.breakOff(fighter);
+			return;
+		}
+		this.speak(fighter, 'out-of-ammo', { chance: 0.8 });
+		fighter.armament = armamentOf(left);
+		if (fighter.mood === 'fighting') this.engage(fighter, ship, 'fighting');
+	}
+
+	/** Puts a carrier's drones in the air, one at a time from alternate sides, while it's in a fight. */
+	private launchDrones(carrier: Fighter, ship: ShipState): void {
+		const most = dronesFor(carrier.shipClass);
+		if (!most || carrier.carrier || this.time < carrier.nextLaunch) return;
+		let out = 0;
+		for (const one of this.fighters.values())
+			if (one.carrier === carrier.id && one.mood !== 'gone') out++;
+		if (out >= most) return;
+		carrier.nextLaunch = this.time + LAUNCH_GAP;
+		if (!out) this.speak(carrier, 'launches', { always: true, chance: 0.8 });
+		const n = ++carrier.launched;
+		const id = `drone-${carrier.id}-${n}`;
+		const side = n % 2 ? 1 : -1;
+		const { length } = SHIPS[carrier.shipClass].stats;
+		const [fx, fy] = [Math.sin(ship.angle), -Math.cos(ship.angle)];
+		// Out of the launch lanes along each side.
+		const [sx, sy] = [-fy * side, fx * side];
+		const along = (Math.random() - 0.5) * length * 0.5;
+		const state: ShipState = {
+			shipClass: 'drone',
+			x: ship.x + sx * length * 0.22 + fx * along,
+			y: ship.y + sy * length * 0.22 + fy * along,
+			vx: ship.vx + (sx + fx * 0.3) * LAUNCH_SPEED,
+			vy: ship.vy + (sy + fy * 0.3) * LAUNCH_SPEED,
+			angle: ship.angle + side * 1.2,
+			thrust: true,
+			boost: false,
+			retro: false,
+			landed: null,
+			jumping: false
+		};
+		const faction = this.infoOf(carrier)?.faction;
+		const drone = this.fighter(id, 'drone', faction, 'drones');
+		drone.info = { name: `${this.infoOf(carrier)?.name ?? 'Carrier'} drone ${n}`, faction };
+		drone.carrier = carrier.id;
+		drone.patience = Infinity;
+		this.engage(drone, state, 'fighting');
+		this.events.push({ kind: 'launched', id, ship: drone.flown! });
+	}
+
+	private sighting(from: ShipState, foe: Foe, around: ShipState[]): Sighting {
 		const [dx, dy] = [foe.x - from.x, foe.y - from.y];
 		return {
+			crowd: around.map(
+				(ship) =>
+					Math.hypot(ship.x - foe.x, ship.y - foe.y) - SHIPS[ship.shipClass].stats.length / 2
+			),
 			distance: Math.hypot(dx, dy) - foe.size / 2,
 			size: foe.size,
 			relative: Math.hypot(foe.vx - from.vx, foe.vy - from.vy),
@@ -336,14 +480,28 @@ export class NpcCombat {
 		ship.thrust = false;
 		switch (fighter.mood) {
 			case 'fighting': {
-				if (quarry) pilot.fight(ship, quarry, dt, this.time);
-				const outside = !quarry || far - quarry.size / 2 > fighter.armament.reach * 1.25;
+				const { charge } = fighter.sense;
+				if (!fighter.recharging && fighter.powered >= 0.5 && charge < LOW_POWER) {
+					fighter.recharging = true;
+					this.speak(fighter, 'recharging', { chance: 0.8 });
+				} else if (fighter.recharging && charge > RECHARGED) {
+					fighter.recharging = false;
+					this.speak(fighter, 'recharged', { chance: 0.6 });
+				}
+				const backs = fighter.recharging && !!quarry;
+				// Keeps its distance while its power comes back, without running off altogether.
+				if (backs && far < fighter.armament.reach * STANDOFF) pilot.flee(ship, quarry, dt, this.time);
+				else if (backs) pilot.meet(ship, { ...quarry, x: ship.x, y: ship.y, size: 0 }, dt);
+				else if (quarry) pilot.fight(ship, quarry, dt, this.time);
+				const outside =
+					!quarry || (!backs && far - quarry.size / 2 > fighter.armament.reach * 1.25);
 				fighter.chased = outside
 					? fighter.chased + dt * (quarry ? 1 : ALONE)
 					: Math.max(0, fighter.chased - dt * 2);
 				const { breaks } = fighter.temperament;
 				const hull = fighter.health / SHIPS[fighter.shipClass].specs.health;
-				if (breaks && !fighter.squad && fighter.shield <= 0 && hull < breaks) {
+				const alone = !fighter.squad && !fighter.carrier;
+				if (breaks && alone && fighter.shield <= 0 && hull < breaks) {
 					this.engage(fighter, ship, 'running');
 					this.speak(fighter, 'runs', { always: true });
 				} else if (fighter.chased > fighter.patience) this.giveUp(fighter);
@@ -357,14 +515,25 @@ export class NpcCombat {
 				}
 				break;
 			case 'returning': {
-				const route = this.served.get(fighter.id);
+				const route = this.routeOf(fighter);
 				if (!route || route.landed || route.jumping) {
 					fighter.mood = 'leaving';
 					fighter.since = 0;
 					break;
 				}
-				const near =
-					Math.hypot(route.x - ship.x, route.y - ship.y) < Math.max(60, pilot.stats.length * 0.6);
+				const home = Math.hypot(route.x - ship.x, route.y - ship.y);
+				if (fighter.carrier) {
+					// Back into the hangar, out of sight.
+					if (home < SHIPS[route.shipClass].stats.length * 0.3) {
+						fighter.mood = 'gone';
+						fighter.flown = null;
+						fighter.pilot = null;
+						return;
+					}
+					pilot.meet(ship, { ...route, size: 0 }, dt);
+					break;
+				}
+				const near = home < Math.max(60, pilot.stats.length * 0.6);
 				if (near || fighter.settled) {
 					// Close enough to slide onto where the server has it.
 					fighter.settled += dt;
@@ -424,34 +593,52 @@ export class NpcCombat {
 		for (const fighter of this.fighters.values()) {
 			const { shots, shipClass, id } = fighter;
 			recover(fighter, SHIPS[shipClass].specs, dt);
+			const carrier = fighter.carrier && this.fighters.get(fighter.carrier);
+			if (carrier && !isAngry(carrier) && isAngry(fighter)) this.calmDown(fighter);
 			this.steer(fighter, foe, dt);
 			const angry = isAngry(fighter);
 			if (!angry)
 				fighter.grudge = Math.max(0, fighter.grudge - (fighter.grudge / FORGIVEN) * dt - dt);
 			if (!angry && !shots.busy) continue;
 			const state = fighter.flown ?? here.get(id);
-			shots.ships = foe ? [{ ...foe, hostile: true }] : [];
+			// The others nearby can't be aimed at, but a blast still catches them.
+			const around = ships.filter(([other]) => other !== id).map(([, ship]) => ship);
+			const bystanders = ships
+				.filter(([other]) => other !== id)
+				.map(([other, ship]) => ({
+					id: other,
+					x: ship.x,
+					y: ship.y,
+					vx: ship.vx,
+					vy: ship.vy,
+					size: SHIPS[ship.shipClass].stats.length
+				}));
+			shots.ships = foe ? [{ ...foe, hostile: true }, ...bystanders] : bystanders;
 			shots.locked = foe?.id ?? null;
 			shots.threats = threats;
 			shots.finder = (x, y) => (foe?.covers(x, y) ? foe.id : null);
 			if (state) {
 				const fights = angry && !!foe && state.shipClass === shipClass;
-				const seen = foe && this.sighting(state, foe);
-				const running = fighter.mood === 'running';
-				fighter.sense.watch(shots, fighter.weapons, this.time);
+				const seen = foe && this.sighting(state, foe, around);
+				const backing = fighter.mood === 'running' || fighter.recharging;
+				fighter.sense.watch(shots, fighter.weapons, this.time, dt);
+				if (fighter.sense.emptied().length && angry) this.rearm(fighter, state);
+				if (fights) this.launchDrones(fighter, state);
 				const trigger = {
 					guns: fights,
 					launchers: fights,
-					// Ships that run only have their turrets and what fires by itself.
+					// Ships that run or recharge only have their turrets and what fires by itself.
 					allows: (mounted: MountedWeapon) =>
-						!!seen && !(running && mounted.mount === 'gun') && fighter.sense.wants(mounted, seen)
+						!!seen && !(backing && mounted.mount === 'gun') && fighter.sense.wants(mounted, seen)
 				};
 				shots.fire(state, fights ? fighter.weapons : [], trigger, dt, rocks, (weapon, shot) =>
 					renderer.muzzle(id, state, weapon, shot)
 				);
 			}
-			for (const hit of shots.step(dt, rocks))
-				hits.push(hit.ship ? { ...hit, share: hit.share * EASE } : hit);
+			for (const hit of shots.step(dt, rocks)) {
+				if (hit.ship && hit.ship !== foe?.id) hits.push({ ...hit, by: id });
+				else hits.push(hit.ship ? { ...hit, share: hit.share * EASE } : hit);
+			}
 		}
 		return hits;
 	}

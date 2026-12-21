@@ -3,7 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { profileGames } from '$lib/data/members/games';
-	import { ASSIGNABLE_ROLES } from '$lib/types/auth';
+	import { ASSIGNABLE_ROLES, FLAG_NAMES, FLAGS, type Flag } from '$lib/types/auth';
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import AuditTable from '$lib/components/admin/AuditTable.svelte';
 	import type { AdminUserDetail, AuditEntry } from '$lib/types/admin';
@@ -41,6 +41,13 @@
 	}
 
 	const readOnly = $derived(!canManageAdmin());
+
+	function flagValue(flag: Flag): 'on' | 'off' | 'unset' {
+		const value = account.flags[flag];
+		return value === undefined ? 'unset' : value ? 'on' : 'off';
+	}
+
+	const submit = (event: Event) => (event.currentTarget as HTMLInputElement).form?.requestSubmit();
 </script>
 
 
@@ -78,6 +85,7 @@
 		<dl class="admin-facts admin-facts-small">
 			{#each [
 				{ label: 'Role', value: account.role, tone: 'text-white capitalize' },
+				{ label: 'Flags', value: Object.entries(account.flags).filter(([, on]) => on).map(([flag]) => flag).join(', ') || 'None', tone: 'text-white' },
 				{ label: 'Status', value: account.disabledAt ? 'Disabled' : 'Active', tone: account.disabledAt ? 'text-danger' : 'text-success' },
 				{ label: 'Email', value: !account.email ? 'None' : account.emailVerified ? 'Confirmed' : 'Unconfirmed', tone: !account.email ? 'text-orb-subtle' : account.emailVerified ? 'text-success' : 'text-warning' },
 				{ label: 'Last seen', value: lastSeen ? when(lastSeen) : 'Not signed in', tone: lastSeen ? 'text-white' : 'text-orb-subtle' }
@@ -145,6 +153,44 @@
 								</div>
 							</fieldset>
 						</form>
+					{/if}
+				</div>
+
+				<div class="border-t border-border-faint pt-6">
+					<p class="m-0 text-sm font-medium text-white">Flags</p>
+					{#if isOwner}
+						<p class="m-0 mt-1.5 text-sm text-orb-muted">The owner can already do everything flags give.</p>
+					{:else}
+						<p class="m-0 mt-1.5 text-sm text-orb-muted">Extra rights on top of the role. Admins have them all already.</p>
+						<ul class="m-0 mt-4 flex list-none flex-col gap-4 p-0">
+							{#each FLAG_NAMES as flag (flag)}
+								{@const info = FLAGS[flag]}
+								<li>
+									<form method="POST" action="?/flag" use:enhance={keep} class="flex flex-wrap items-center justify-between gap-3">
+										<input type="hidden" name="flag" value={flag} />
+										<div class="min-w-0 flex-1">
+											<p class="m-0 text-sm text-white">{info.label} <span class="text-xs text-orb-subtle">{flag}</span></p>
+											<p class="m-0 text-sm text-orb-muted">{info.description}</p>
+										</div>
+										<fieldset disabled={readOnly} class="contents">
+											{#if 'states' in info}
+												<select name="value" class="field-input w-44" aria-label={info.label} value={flagValue(flag)} onchange={submit}>
+													<option value="unset">{info.states.unset}</option>
+													<option value="on">{info.states.on}</option>
+													<option value="off">{info.states.off}</option>
+												</select>
+											{:else}
+												<input type="hidden" name="value" value={flagValue(flag) === 'on' ? 'unset' : 'on'} />
+												<label class="check">
+													<input type="checkbox" role="switch" class="switch-input" aria-label={info.label} checked={flagValue(flag) === 'on'} onchange={submit} />
+													{flagValue(flag) === 'on' ? 'On' : 'Off'}
+												</label>
+											{/if}
+										</fieldset>
+									</form>
+								</li>
+							{/each}
+						</ul>
 					{/if}
 				</div>
 			</div>

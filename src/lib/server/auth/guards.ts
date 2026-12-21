@@ -14,7 +14,7 @@ export function requirePermission(
 	permission: Permission
 ): User {
 	const user = requireUser(event);
-	if (!can(user.role, permission)) error(403, 'Forbidden');
+	if (!can(user, permission)) error(403, 'Forbidden');
 	return user;
 }
 

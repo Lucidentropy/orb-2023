@@ -13,9 +13,16 @@ export type ChatterKind =
 	| 'hunter-arrives'
 	| 'hunter-joins'
 	| 'hunter-gives-up'
-	| 'hunter-hailed';
+	| 'hunter-hailed'
+	| 'splashed'
+	| 'out-of-ammo'
+	| 'out-of-everything'
+	| 'recharging'
+	| 'recharged'
+	| 'launches'
+	| 'lost';
 
-/** Words put into a line: `{player}` is the player's name and `{friend}` the ship being helped. */
+/** Words put into a line: `{player}` is the player's name and `{friend}` the ship being helped, or the one whose blast hit. */
 export interface ChatterFill {
 	player?: string;
 	friend?: string;
@@ -239,6 +246,70 @@ const HUNTER_HAILED = [
 	'Sorry, {player}. Nothing personal. Well, a bit personal.'
 ];
 
+const SPLASHED = [
+	'Watch the blast radius, {friend}!',
+	'Hey! Some of us aren’t in this fight, {friend}.',
+	'{friend}, you just singed my paint.',
+	'Take it somewhere else, {friend}!',
+	'Who taught you to fire into a crowd, {friend}?',
+	'I’m sending you the repair bill, {friend}.',
+	'Not near me, not near me!',
+	'Can we keep the explosions over there, please?'
+];
+
+const OUT_OF_AMMO = [
+	'Last one gone. Guns only now.',
+	'Rack’s empty.',
+	'That was my last missile.',
+	'Out of the good stuff. Switching to guns.',
+	'Magazine’s dry.',
+	'No more where that came from.'
+];
+
+const OUT_OF_EVERYTHING = [
+	'I’m out of everything. Pulling out.',
+	'Nothing left to throw at you. This isn’t over.',
+	'Dry. Breaking off.',
+	'That’s all I had. Leaving.',
+	'Out of rounds, out of here.'
+];
+
+const RECHARGING = [
+	'Power’s low, backing off.',
+	'Capacitors are drained. Give me a moment.',
+	'Running hot. Pulling back to recharge.',
+	'Guns are dry. Falling back.',
+	'Need to let the cells catch up.',
+	'Stand by, recharging.'
+];
+
+const RECHARGED = [
+	'Charged up. Going back in.',
+	'Cells are full. Round two.',
+	'Back to full power.',
+	'Okay, where were we?',
+	'Recharged. Here I come.'
+];
+
+const LAUNCHES = [
+	'Launching drones.',
+	'All lanes, launch.',
+	'Deck crews, put them in the air.',
+	'Swarm is away.',
+	'Drones out. Let’s see you dodge all of them.',
+	'Launch bays open.'
+];
+
+const LOST = [
+	'Where did they go?',
+	'Lost them. Must have been a sensor ghost.',
+	'Contact gone. Standing down.',
+	'Huh. Nothing on the scope.',
+	'I could have sworn there was someone there.',
+	'Target’s vanished. Forget it.',
+	'What were we shooting at again?'
+];
+
 const RECIPES: Record<ChatterKind, (temperament: TemperamentId) => Recipe> = {
 	stray: (temperament) => [OPENERS, STRAY[temperament], TAILS],
 	warning: (temperament) => [OPENERS, [...WARNINGS, ...STRAY[temperament]], WARNINGS],
@@ -251,7 +322,14 @@ const RECIPES: Record<ChatterKind, (temperament: TemperamentId) => Recipe> = {
 	'hunter-arrives': () => [HUNTER_ARRIVES],
 	'hunter-joins': () => [HUNTER_JOINS],
 	'hunter-gives-up': () => [HUNTER_GIVES_UP],
-	'hunter-hailed': () => [HUNTER_HAILED]
+	'hunter-hailed': () => [HUNTER_HAILED],
+	splashed: () => [SPLASHED],
+	'out-of-ammo': () => [OUT_OF_AMMO],
+	'out-of-everything': () => [OUT_OF_EVERYTHING],
+	recharging: () => [RECHARGING],
+	recharged: () => [RECHARGED],
+	launches: () => [LAUNCHES],
+	lost: () => [LOST]
 };
 
 /** A line for a ship to say, put together at random. */

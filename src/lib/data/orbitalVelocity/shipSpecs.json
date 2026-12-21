@@ -1233,5 +1233,18 @@
 		"guns": 0,
 		"turrets": 1,
 		"price": 0
+	},
+	"drone": {
+		"health": 22,
+		"healthRepair": 0,
+		"shield": 18,
+		"shieldRecharge": 2,
+		"cargo": 0,
+		"fuel": 0,
+		"mass": 4,
+		"upgradeSpace": 6,
+		"guns": 1,
+		"turrets": 0,
+		"price": 15000
 	}
 }

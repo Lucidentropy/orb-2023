@@ -284,5 +284,6 @@
 		"shine": 0.2,
 		"panelLines": 0
 	},
-	"defense-platform": {}
+	"defense-platform": {},
+	"drone": {}
 }

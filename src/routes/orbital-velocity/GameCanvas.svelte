@@ -56,6 +56,7 @@
 		OrbitalVelocityClientMessage,
 		OrbitalVelocityServerMessage,
 		MountKind,
+		OvRights,
 		PilotSave,
 		ShipClass,
 		ShipClassId,
@@ -102,7 +103,7 @@
 	import PortScreen, { type PortView } from './PortScreen.svelte';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 	import { randomShipLook } from './randomize';
-	import { Afterburner, Condition } from './shipCondition';
+	import { Afterburner, Condition, Fade } from './shipCondition';
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
@@ -163,7 +164,9 @@
 		/** Part of a page rather than filling the window. */
 		small: boolean;
 		/** Who is signed in, with what's saved to their account. */
-		account: { id: string; name: string; options: unknown; pilot: PilotSave } | null;
+		account: { id: string; name: string; options: unknown; pilot: PilotSave; player: boolean | null } | null;
+		/** What their account's flags let them do in the game. */
+		rights: OvRights;
 		/** Back from a game, so it waits for the player even with auto-load on. */
 		returned: boolean;
 		onresize: () => void;
@@ -171,7 +174,7 @@
 		onquit: (pilot: PilotSave) => void;
 	}
 
-	let { small, account, returned, onresize, onquit }: Props = $props();
+	let { small, account, rights, returned, onresize, onquit }: Props = $props();
 
 	const options = new PlayerOptions();
 	/** Shown in place of the pilot's name on the dev server while Claude Code is working. */
@@ -266,6 +269,9 @@
 	let launcher: WeaponId | null = null;
 	const defenses = new DefenseTurrets();
 	const afterburner = new Afterburner();
+	const fade = new Fade();
+	/** Every ship has Fade for now, to test it, until it's sold somewhere. */
+	const EVERYONE_FADES = true;
 	const condition = new Condition(saved.ship);
 	const wires = new Wireframes();
 	/** Whether the server has been told what the ship is fitted with. */
@@ -665,9 +671,10 @@
 			ships.muzzle(myId, me, weapon, shot)
 		);
 		showHits(shots.step(dt, scene.asteroids));
-		const foe: Foe | null = away
-			? null
-			: {
+		const foe: Foe | null =
+			away || fade.hidden
+				? null
+				: {
 					id: myId,
 					x: me.x,
 					y: me.y,
@@ -703,6 +710,11 @@
 
 	/** Shows what a ship said on the radio, or the flash of one jumping in or out. */
 	function showCombatEvent(event: CombatEvent) {
+		if (event.kind === 'launched') {
+			ships.dress(event.id, traderLook(event.id, event.ship.shipClass));
+			addLocalShips();
+			return;
+		}
 		if (event.kind === 'jumped') {
 			const { x, y, heading, length } = event;
 			jumpOuts.add(x, y, heading, length, JUMP_OUT_COLOR);
@@ -737,9 +749,11 @@
 				continue;
 			}
 			// Other players can't be hurt yet, so their shields always hold.
-			const result = traders.has(hit.ship)
-				? combat.struck(hit.ship, struck, weapon, share, inReach())
-				: { on: 'shield' as const, provoked: false };
+			const result = !traders.has(hit.ship)
+				? { on: 'shield' as const, provoked: false }
+				: hit.by
+					? combat.splashed(hit.ship, struck, weapon, share, hit.by)
+					: combat.struck(hit.ship, struck, weapon, share, inReach());
 			if (result.on === 'shield')
 				ships.hitShield(hit.ship, struck, x - struck.x, y - struck.y, 0.5 + share / 2, weapon);
 			showImpact(effects, hit, result.on);
@@ -765,6 +779,18 @@
 		if (!effectsOf(ownShip).afterburner) return notify('No afterburner fitted');
 		autopilot = null;
 		afterburner.light();
+	}
+
+	/** Fades the ship out for a moment, so that everyone after it loses track of it. */
+	function fadeOut() {
+		if (port || jump) return;
+		if (!EVERYONE_FADES && !effectsOf(ownShip).fade) return notify('No Fade fitted');
+		if (fade.start()) return;
+		notify(
+			fade.hidden
+				? 'Already faded'
+				: `Fade is ready again in ${Math.ceil(fade.resting)} s`
+		);
 	}
 
 	/** Calls the targeted ship. Those that nobody is playing always answer. */
@@ -837,7 +863,7 @@
 						action: () => flyTo(object, true)
 					});
 			}
-			if (dev)
+			if (rights.edit)
 				items.push({
 					label: `Edit ${object.kind}`,
 					action: () => {
@@ -851,20 +877,16 @@
 				items.push({ label: 'Fly here', action: () => flyTo(place) });
 			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
 		}
-		if (dev && onShip)
-			items.push(
-				{ label: 'Tune ship', action: () => (panel = 'ship') },
-				{
-					label: hunted.on ? 'Stop being hunted' : 'Be hunted',
-					action: () =>
-						notify(
-							hunted.toggle()
-								? 'Hunted: pirate squads will come looking for you'
-								: 'No longer hunted'
-						)
-				}
-			);
-		if (dev && !onShip && !other && !rock)
+		if (rights.edit && onShip) items.push({ label: 'Tune ship', action: () => (panel = 'ship') });
+		if (rights.test && onShip)
+			items.push({
+				label: hunted.on ? 'Stop being hunted' : 'Be hunted',
+				action: () =>
+					notify(
+						hunted.toggle() ? 'Hunted: pirate squads will come looking for you' : 'No longer hunted'
+					)
+			});
+		if (rights.edit && !onShip && !other && !rock)
 			items.push({
 				label: 'Edit system',
 				action: () => {
@@ -1102,7 +1124,7 @@
 		jumpAnywhere = false;
 	}
 
-	/** Skips the rest of the course, from wherever the ship is, for testing on the dev server. */
+	/** Skips the rest of the course, from wherever the ship is, for testers. */
 	let jumpAnywhere = false;
 
 	function jumpToEnd() {
@@ -1420,7 +1442,7 @@
 					{ label: 'Space objects', ...screenItem('objects') },
 					{ label: 'Codex', ...screenItem('codex') },
 					{ label: 'Change log', ...screenItem('changes') },
-					...(dev ? [{ label: 'Interface', ...screenItem('interface') }] : [])
+					...(rights.admin ? [{ label: 'Interface', ...screenItem('interface') }] : [])
 				]),
 		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : [])
 	]);
@@ -1439,7 +1461,7 @@
 	$effect(() => {
 		const named = page.params.screen;
 		untrack(() => {
-			const screen = isScreen(named) && (dev || named !== 'interface') ? named : null;
+			const screen = isScreen(named) && (rights.admin || named !== 'interface') ? named : null;
 			if (screen === screenOf(panel)) return;
 			if (screen === 'codex' && account) unload ??= load();
 			if (screen) panel = screen;
@@ -1474,6 +1496,7 @@
 			j: startJump,
 			y: hailTarget,
 			z: boost,
+			f: fadeOut,
 			q: nextLauncher,
 			o: () => togglePanel('options'),
 			h: () => togglePanel('help')
@@ -1544,6 +1567,7 @@
 		checkGate();
 		condition.step(dt, ownShip);
 		afterburner.step(dt);
+		if (fade.step(dt)) combat.forget();
 		if (jump) {
 			followJump(dt);
 			return;
@@ -2048,7 +2072,7 @@
 			for (const [id, ship] of shown) ships.exhaust(effects, id, ship);
 			for (const [id, ship] of shown) showJumpOut(id, ship);
 			const mine = showBurning && !port ? { ...me, thrust: true } : me;
-			if (shipScale > 0.01) ships.exhaust(effects, myId, mine);
+			if (shipScale > 0.01 && fade.shown > 0.5) ships.exhaust(effects, myId, mine);
 			// Hyperspace covers whatever is under it, the own ship's exhaust included.
 			const covered = !!jump && jump.opening.outer > 0;
 			shots.smoke(effects, now, dt);
@@ -2060,6 +2084,7 @@
 				zoomed(() => {
 					stage.translate(cx + me.x, cy + me.y);
 					stage.zoom(shipScale * (jump?.scale ?? 1));
+					stage.alpha = fade.shown;
 					const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
 					ships.draw(myId, mine, 0, 0, ownPaint(), light, ownWeapons());
 				});
@@ -2305,7 +2330,7 @@
 		{:else if panel === 'codex'}
 			{#key codexStart}
 				<Codex
-					admin={dev}
+					admin={rights.edit}
 					start={codexStart}
 					current={system}
 					{explored}
@@ -2318,9 +2343,9 @@
 		{:else if panel === 'ships'}
 			{#key specialShips}
 				<ShipLineup
-					admin={dev}
-					special={dev && specialShips}
-					onspecial={(on) => (specialShips = on)}
+					admin={rights.admin}
+					special={rights.test && specialShips}
+					onspecial={rights.test ? (on) => (specialShips = on) : undefined}
 					onclose={() => press(() => togglePanel('ships'))}
 				/>
 			{/key}
@@ -2384,7 +2409,7 @@
 					{charted}
 					onroute={setRoute}
 					onjump={startJump}
-					onskip={dev ? jumpToEnd : undefined}
+					onskip={rights.test ? jumpToEnd : undefined}
 					onclose={toggleMap}
 				/>
 			</div>
@@ -2469,7 +2494,7 @@
 				onclick={() => press(() => openCodex({ tab: 'systems', id: system.id }))}>System</button
 			>
 			<button class="game-btn-secondary" onclick={() => press(() => openCodex())}>Codex</button>
-			{#if dev}
+			{#if rights.edit}
 				<button
 					class="game-btn-secondary"
 					aria-pressed={panel === 'ship'}

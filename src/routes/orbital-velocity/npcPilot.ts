@@ -7,10 +7,11 @@ import type { ShipState, ShipStats } from '$lib/types/orbitalVelocity';
 import { useOf } from './npcWeapons';
 
 /**
- * How a ship goes about a fight. Fighters make passes and break away, gunships hold the range their
- * guns like, turret ships circle, ships with only launchers keep their distance, and the rest run.
+ * How a ship goes about a fight. Fighters make passes and break away, drones swarm in and out from
+ * every side, gunships hold the range their guns like, turret ships circle, ships with only
+ * launchers keep their distance, and the rest run.
  */
-export type Tactic = 'dogfight' | 'joust' | 'circle' | 'standoff' | 'run';
+export type Tactic = 'dogfight' | 'swarm' | 'joust' | 'circle' | 'standoff' | 'run';
 
 /** What a ship has to fight with. Ranges are in pixels, 0 where it has none of that kind. */
 export interface Armament {
@@ -50,13 +51,15 @@ export function armamentOf(weapons: MountedWeapon[]): Armament {
 	};
 }
 
-/** Ships shorter than this fly at a target like fighters do. */
+/** Ships shorter than this fly at a target like fighters do, and drones shorter than `DRONE_LENGTH`. */
 const FIGHTER_LENGTH = 100;
+const DRONE_LENGTH = 25;
 
 export function tacticFor(stats: ShipStats, armament: Armament, runs: boolean): Tactic {
 	const { guns, turrets, launchers } = armament;
 	if (runs || !(guns + turrets + launchers)) return 'run';
 	if (!guns && !turrets) return 'standoff';
+	if (stats.length < DRONE_LENGTH && guns) return 'swarm';
 	if (stats.length < FIGHTER_LENGTH && guns >= turrets) return 'dogfight';
 	return turrets > guns ? 'circle' : 'joust';
 }
@@ -149,7 +152,8 @@ export class NpcPilot {
 		const lead = Math.min(1.5, distance / 900);
 		const aim = headingOf(dx + (quarry.vx - ship.vx) * lead, dy + (quarry.vy - ship.vy) * lead);
 		if (this.tactic === 'run') return this.flee(ship, quarry, dt, time);
-		if (this.tactic === 'dogfight') return this.dogfight(ship, quarry, edge, ux, uy, aim, dt);
+		if (this.tactic === 'dogfight' || this.tactic === 'swarm')
+			return this.dogfight(ship, quarry, edge, ux, uy, aim, dt);
 		const gap = edge - this.range(quarry);
 		const closing = Math.sign(gap) * this.pace(gap) * (gap < 0 ? 0.6 : 1);
 		let [vx, vy] = [quarry.vx + ux * closing, quarry.vy + uy * closing];
@@ -163,7 +167,8 @@ export class NpcPilot {
 
 	/**
 	 * Makes a pass with its guns, turns hard to one side as it goes by, and comes around for
-	 * another. It slows on the way in, so it doesn't overshoot by much.
+	 * another. It slows on the way in, so it doesn't overshoot by much. A swarm makes short, quick
+	 * passes at its own side of the target, so a carrier's drones come in from all around it.
 	 */
 	private dogfight(
 		ship: ShipState,
@@ -175,21 +180,27 @@ export class NpcPilot {
 		dt: number
 	): void {
 		const { length, maxSpeed } = this.stats;
+		const swarm = this.tactic === 'swarm';
 		this.left -= dt;
 		if (this.phase === 'attack') {
-			const closing = Math.max(maxSpeed * 0.35, this.pace(edge));
-			this.seek(ship, quarry.vx + ux * closing, quarry.vy + uy * closing, aim, dt);
+			const closing = Math.max(maxSpeed * (swarm ? 0.5 : 0.35), this.pace(edge));
+			// Each drone comes at its own side of the target, so they don't all bunch up.
+			const slant = swarm ? (this.seed / 50 - 1) * 0.7 : 0;
+			const [cos, sin] = [Math.cos(slant), Math.sin(slant)];
+			const [ax, ay] = [ux * cos - uy * sin, ux * sin + uy * cos];
+			this.seek(ship, quarry.vx + ax * closing, quarry.vy + ay * closing, aim, dt);
 			const off = Math.abs(shortestTurn(ship.angle, aim));
-			const passed = edge < length * 1.2 + quarry.size + 40 || (off > 1.8 && edge < 260);
+			const near = swarm ? length * 2 + quarry.size * 0.6 + 30 : length * 1.2 + quarry.size + 40;
+			const passed = edge < near || (off > 1.8 && edge < (swarm ? 160 : 260));
 			if (passed) {
 				this.phase = 'break';
-				this.left = 0.4 + Math.random() * 0.6;
+				this.left = swarm ? 0.25 + Math.random() * 0.3 : 0.4 + Math.random() * 0.6;
 				this.side = Math.random() < 0.65 ? this.side : -this.side;
 			}
 			return;
 		}
 		// Off to one side, so it doesn't fly straight back through its fire.
-		ship.thrust = turnTo(ship, aim + this.side * 1.9, this.stats, dt) < 1;
+		ship.thrust = turnTo(ship, aim + this.side * (swarm ? 1.5 : 1.9), this.stats, dt) < 1;
 		if (this.left <= 0) this.phase = 'attack';
 	}
 

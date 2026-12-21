@@ -94,7 +94,8 @@ export type ShipClassId =
 	| 'spring-clean'
 	| 'space-robot'
 	| 'brick'
-	| 'defense-platform';
+	| 'defense-platform'
+	| 'drone';
 
 /** Who a ship flies for, which sets the color of its markings. */
 export type FactionId = 'blue' | 'red' | 'gold' | 'white' | 'pirates';
@@ -695,6 +696,7 @@ export type OutfitId =
 	| 'repair-drones'
 	| 'shield-capacitor'
 	| 'nav-computer'
+	| 'fade'
 	| 'pulse-laser'
 	| 'heavy-laser'
 	| 'lance'
@@ -776,6 +778,8 @@ export interface OutfitEffects {
 	healthRepair?: number;
 	/** Clicking in space flies the ship there on its own. */
 	clickToFly?: boolean;
+	/** F fades the ship out of sight for a moment, and everyone after it loses track of it. */
+	fade?: boolean;
 	/** The share of each kind of damage that the ship shrugs off, where 0.25 is a quarter less. */
 	resist?: Partial<Record<DamageType, number>>;
 }
@@ -926,6 +930,19 @@ export interface SavedShip extends ShipFit {
 	stats: Partial<Pick<ShipStats, 'maxSpeed' | 'acceleration' | 'turnRate'>>;
 	/** Fuel left. Left out means full. */
 	fuel?: number;
+}
+
+/** What a visitor may do in the game, from their account's flags. */
+export interface OvRights {
+	play: boolean;
+	/** Testing bypasses: swapping and refitting ships anywhere, special ships, skipping a course. */
+	test: boolean;
+	/** Saving new content, such as star systems. */
+	create: boolean;
+	/** Admin views, such as each ship's purpose and the interface guide. */
+	admin: boolean;
+	/** The editors, which write the game's source files, so only on the dev machine. */
+	edit: boolean;
 }
 
 /** What's kept on a member's account between visits. */

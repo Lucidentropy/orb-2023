@@ -5,6 +5,8 @@ import { clientMeta } from '$lib/server/auth/guards';
 import { guestByIp } from '$lib/server/auth/rateLimit';
 import { createSession, setSessionCookie } from '$lib/server/auth/session';
 import { createGuestUser } from '$lib/server/auth/users';
+import { ovRights } from '$lib/server/games/ovRights';
+import { notFound } from '$lib/server/notFound';
 
 /**
  * Hands a game a short-lived token for the signed-in player. With `guest: true`, a visitor who
@@ -14,6 +16,11 @@ export const POST = async (event) => {
 	const body = await jsonObject(event.request);
 	const game = typeof body.game === 'string' ? body.game : '';
 	if (!GAME_SLUG.test(game)) return json({ message: 'Unknown game.' }, { status: 400 });
+	// Orbital Velocity is the only game, and it's open only to accounts flagged for it.
+	if (game !== 'orbital-velocity') return json({ message: 'Unknown game.' }, { status: 400 });
+	const allowed = ovRights(event);
+	if (!allowed.play) return notFound(event);
+	const rights = (['test', 'create', 'admin', 'edit'] as const).filter((right) => allowed[right]);
 
 	let user = event.locals.user;
 	if (!user) {
@@ -29,7 +36,8 @@ export const POST = async (event) => {
 		sub: user.id,
 		game,
 		name: user.displayName,
-		guest: user.anonymous
+		guest: user.anonymous,
+		rights
 	});
 	return json({ token, expiresAt, user: { id: user.id, displayName: user.displayName, guest: user.anonymous } });
 };

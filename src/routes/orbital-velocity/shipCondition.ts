@@ -80,3 +80,61 @@ export class Afterburner {
 		} else this.charge = Math.min(1, this.charge + dt / AFTERBURNER.recharge);
 	}
 }
+
+/** Seconds Fade takes to go out, stays out, takes to come back, and needs before it can go again. */
+const FADE_OUT = 0.35;
+const FADE_HOLD = 2.5;
+const FADE_IN = 0.9;
+const FADE_REST = 6;
+/** How much of the ship its own pilot still sees while it's faded. */
+const FADED = 0.15;
+
+/**
+ * The ship fades out of sight for a moment, long enough for everyone after it to lose track of
+ * it, and fades back in.
+ */
+export class Fade {
+	/** Seconds since it started, or null while it isn't in use. */
+	private since: number | null = null;
+	private rest = 0;
+
+	/** Starts it, unless it's in use or resting. Returns whether it did. */
+	start(): boolean {
+		if (this.since !== null || this.rest > 0) return false;
+		this.since = 0;
+		return true;
+	}
+
+	/** Moves it on. Returns true once, at the moment the ship is out of sight. */
+	step(dt: number): boolean {
+		this.rest = Math.max(0, this.rest - dt);
+		if (this.since === null) return false;
+		const was = this.since;
+		this.since += dt;
+		if (this.since > FADE_OUT + FADE_HOLD + FADE_IN) {
+			this.since = null;
+			this.rest = FADE_REST;
+			return false;
+		}
+		return was < FADE_OUT && this.since >= FADE_OUT;
+	}
+
+	/** Whether nobody else can see the ship just now. */
+	get hidden(): boolean {
+		return this.since !== null && this.since < FADE_OUT + FADE_HOLD;
+	}
+
+	/** How much of the ship shows, 0 to 1. */
+	get shown(): number {
+		const t = this.since;
+		if (t === null) return 1;
+		if (t < FADE_OUT) return 1 - (1 - FADED) * (t / FADE_OUT);
+		if (t < FADE_OUT + FADE_HOLD) return FADED;
+		return FADED + (1 - FADED) * Math.min(1, (t - FADE_OUT - FADE_HOLD) / FADE_IN);
+	}
+
+	/** Seconds before it can be used again, 0 when it's ready. */
+	get resting(): number {
+		return this.rest;
+	}
+}

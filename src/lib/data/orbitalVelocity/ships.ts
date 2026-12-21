@@ -49,7 +49,7 @@ import {
 } from './traderShips';
 import { WAYBILL } from './waybill';
 import { BATTLECRUISER, CORVETTE, CRUISER, DESTROYER, DREADNOUGHT, SPEARHEAD } from './warships';
-import { BRICK, DEFENSE_PLATFORM, THRESHOLD, WREN } from './specialShips';
+import { BRICK, DEFENSE_PLATFORM, DRONE, THRESHOLD, WREN } from './specialShips';
 
 /** A ship's entry in `shipLooks.json`, which leaves out whatever is the same as it starts with. */
 export type SavedShipLook = Partial<Omit<ShipLook, 'colors' | 'details'>> & {
@@ -208,7 +208,8 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	'spring-clean': shipClass(homage.SPRING_CLEAN),
 	'space-robot': shipClass(homage.SPACE_ROBOT),
 	brick: shipClass(BRICK),
-	'defense-platform': shipClass(DEFENSE_PLATFORM)
+	'defense-platform': shipClass(DEFENSE_PLATFORM),
+	drone: shipClass(DRONE)
 };
 
 /** The ships that only fly as this one's escorts. */

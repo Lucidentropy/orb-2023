@@ -2,6 +2,8 @@ export interface GamePlayer {
 	id: string;
 	name: string;
 	guest: boolean;
+	/** What the game lets them do beyond playing, such as 'test', from their account's flags. */
+	rights: string[];
 	/** False while a player who dropped can still reconnect to their seat. */
 	connected: boolean;
 }

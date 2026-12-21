@@ -1065,7 +1065,7 @@
 		{onclose}
 	>
 		{#snippet tools()}
-			{#if admin && onspecial}
+			{#if onspecial}
 				<button
 					class="game-btn-secondary"
 					aria-pressed={special}

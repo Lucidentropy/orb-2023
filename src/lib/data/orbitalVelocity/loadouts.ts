@@ -10,7 +10,7 @@ import type {
 import { hardpointsOf, OUTFITS } from './outfits';
 import { SHIPS } from './ships';
 import { temperamentOf, type TemperamentId } from './temperaments';
-import { WEAPON_EDITIONS } from './weapons';
+import { WEAPON_EDITIONS, WEAPONS } from './weapons';
 
 /** What a ship that nobody is playing arms itself from. Guns and turrets are picked from the lists at random. */
 interface Kit {
@@ -22,7 +22,7 @@ interface Kit {
 	launcher?: number;
 }
 
-export type KitId = 'energy' | 'kinetic' | 'mixed' | 'pirates' | 'hunters';
+export type KitId = 'energy' | 'kinetic' | 'mixed' | 'pirates' | 'hunters' | 'drones';
 
 /** Plain weapons only: enough to shoot back with, and nothing a new pilot can't survive. */
 const KITS: Record<KitId, Kit> = {
@@ -39,8 +39,33 @@ const KITS: Record<KitId, Kit> = {
 		turret: ['autocannon-turret', 'laser-turret'],
 		editions: { tuned: 0.2, smuggled: 0.2, salvaged: 0.1 },
 		launcher: 0.8
-	}
+	},
+	drones: { gun: ['laser', 'pulse-laser', 'autocannon', 'rotary-cannon'], turret: [] }
 };
+
+/**
+ * For testing how ships use each weapon: fighters arm every hardpoint with anything that fits it,
+ * whatever its weight.
+ */
+const FIGHTERS_TRY_EVERYTHING = true;
+/** Ships shorter than this with guns count as fighters, as `tacticFor` flies them. */
+const FIGHTER_LENGTH = 100;
+
+/** Every weapon for each kind of hardpoint, but the mining tools, which never fire at ships. */
+const ANYTHING: Record<'gun' | 'turret', OutfitId[]> = {
+	gun: anyFor('gun'),
+	turret: anyFor('turret')
+};
+
+function anyFor(mount: MountKind): OutfitId[] {
+	return Object.values(OUTFITS)
+		.filter((outfit) => outfit.mount === mount && outfit.weapon && !outfit.needs)
+		.filter(({ weapon }) => {
+			const { rocks = 1, turret } = WEAPONS[weapon!];
+			return rocks <= 2 && turret?.targets !== 'rocks';
+		})
+		.map(({ id }) => id);
+}
 
 /** Launchers for a ship's last gun, for ships shorter than `BIG_LAUNCHERS` and the rest. */
 const LAUNCHERS: Record<'small' | 'big', OutfitId[]> = {
@@ -75,6 +100,11 @@ export function npcFit(
 	kitId?: KitId
 ): ShipFit {
 	const ship = SHIPS[id];
+	const tries =
+		FIGHTERS_TRY_EVERYTHING &&
+		kitId !== 'drones' &&
+		ship.stats.length < FIGHTER_LENGTH &&
+		ship.specs.guns > 0;
 	const pirate = (faction ?? ship.faction) === 'pirates';
 	const kit =
 		KITS[kitId ?? (pirate ? 'pirates' : pickFrom(['energy', 'kinetic', 'mixed'] as const, random))];
@@ -88,11 +118,14 @@ export function npcFit(
 	let turret = 0;
 	let at = 0;
 	const choose: Record<MountKind, () => OutfitId> = {
-		gun: () => pickFrom(at === launcherAt ? launchers : kit.gun, random),
+		gun: () =>
+			pickFrom(tries ? ANYTHING.gun : at === launcherAt ? launchers : kit.gun, random),
 		turret: () =>
-			turrets >= POINT_DEFENSE_FROM && turret++ % 4 === 3
-				? 'point-defense'
-				: pickFrom(kit.turret, random),
+			tries
+				? pickFrom(ANYTHING.turret, random)
+				: turrets >= POINT_DEFENSE_FROM && turret++ % 4 === 3
+					? 'point-defense'
+					: pickFrom(kit.turret, random),
 		heavy: () => 'naval-battery'
 	};
 	const editions: (WeaponEditionId | null)[] = [];
@@ -106,7 +139,7 @@ export function npcFit(
 		)?.[0];
 		// A main battery is part of the ship, so it's there whatever else has to go.
 		const mass = OUTFITS[outfit].mass * (edition ? WEAPON_EDITIONS[edition].mass : 1);
-		if (mount !== 'heavy' && mass > room) return null;
+		if (mount !== 'heavy' && !tries && mass > room) return null;
 		room -= mount === 'heavy' ? 0 : mass;
 		editions[index] = (mount !== 'heavy' && edition) || null;
 		return outfit;

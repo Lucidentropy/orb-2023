@@ -1,0 +1,17 @@
+import type { RequestEvent } from '@sveltejs/kit';
+import { isLocalhostRequest } from '$lib/server/adminAccess';
+import { can } from '$lib/types/auth';
+import type { OvRights } from '$lib/types/orbitalVelocity';
+
+/** What this visitor may do in Orbital Velocity. The dev machine may do everything. */
+export function ovRights(event: Pick<RequestEvent, 'locals' | 'request' | 'getClientAddress'>): OvRights {
+	const local = isLocalhostRequest(event);
+	const { user } = event.locals;
+	return {
+		play: local || can(user, 'ov.play'),
+		test: local || can(user, 'ov.test'),
+		create: local || can(user, 'ov.create'),
+		admin: local || can(user, 'ov.admin'),
+		edit: local
+	};
+}

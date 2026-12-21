@@ -37,6 +37,7 @@ export async function getAdminUserDetail(id: string): Promise<AdminUserDetail | 
 		emailVerified: user.emailVerified,
 		hasPassword: user.hasPassword,
 		role: user.role,
+		flags: user.flags,
 		anonymous: user.anonymous,
 		twoFactor: user.twoFactor,
 		recoveryCodesLeft: codesLeft,

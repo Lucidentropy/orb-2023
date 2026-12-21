@@ -3,9 +3,9 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { adminUpdateAccount, getAdminUserDetail, setAccountDisabled } from '$lib/server/admin/userDetail';
 import { revokeOwnedSession, invalidateUserSessions } from '$lib/server/auth/session';
 import { disableTwoFactor } from '$lib/server/auth/twoFactor';
-import { deleteUser, getUserById, setUserRole, unlinkBattleNet, unlinkProvider } from '$lib/server/auth/users';
+import { deleteUser, getUserById, setUserFlag, setUserRole, unlinkBattleNet, unlinkProvider } from '$lib/server/auth/users';
 import { saveProfileSettings } from '$lib/server/members/profiles';
-import { ASSIGNABLE_ROLES, type Role } from '$lib/types/auth';
+import { ASSIGNABLE_ROLES, FLAGS, isFlag, type Role } from '$lib/types/auth';
 import { audit, listAudit } from '$lib/server/audit';
 import { maskAuditEntry, maskEmail, maskIp, seesPersonalData } from '$lib/server/admin/personalData';
 
@@ -103,6 +103,21 @@ export const actions = {
 		if (!(await setUserRole(params.id, role))) return fail(403, { message: "The owner's role can't be changed." });
 		await audit(event, { action: 'admin_role_changed', target: await who(params.id), details: { role: [before?.role, role] } });
 		return { done: 'Role saved.' };
+	},
+
+	flag: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const { params, request } = event;
+		const form = await request.formData();
+		const flag = form.get('flag');
+		const value = String(form.get('value') ?? '');
+		if (!isFlag(flag) || !['on', 'off', 'unset'].includes(value)) return fail(400, { message: 'Unknown flag.' });
+		if (value === 'off' && !('states' in FLAGS[flag])) return fail(400, { message: 'That flag is only on or unset.' });
+		const before = await getUserById(params.id);
+		const to = value === 'unset' ? null : value === 'on';
+		if (!(await setUserFlag(params.id, flag, to))) return fail(403, { message: "The owner's flags can't be changed." });
+		await audit(event, { action: 'admin_flag_changed', target: await who(params.id), details: { flag, value: [before?.flags[flag] ?? null, to] } });
+		return { done: `${FLAGS[flag].label} saved.` };
 	},
 
 	resetTwoFactor: async (event) => {

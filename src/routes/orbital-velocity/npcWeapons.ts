@@ -46,7 +46,31 @@ export interface Sighting {
 	shield: number;
 	/** In seconds, for the shooter's bursts. */
 	time: number;
+	/** Pixels from the target's middle to the edge of each other ship near it, which a blast there would catch. */
+	crowd: number[];
 }
+
+/** Weapons that fire on the ship's own power, which runs low in a long fight. */
+export const drawsPower = (weapon: Weapon): boolean =>
+	!LAUNCHED.has(weapon.guidance) &&
+	!weapon.auto &&
+	(weapon.type === 'energy' || weapon.type === 'thermal' || weapon.type === 'emp');
+
+const LAUNCHED = new Set(['rocket', 'missile', 'torpedo', 'bomb']);
+
+/** Rounds a launcher carries into a fight, before the ship's size is counted. */
+const ROUNDS: Partial<Record<WeaponUse, number>> = { rocket: 14, missile: 8, torpedo: 4, bomb: 8 };
+/** Seconds of steady fire from every power weapon that a full charge holds, and refills in. */
+const CHARGE = 5;
+const REFILL = 14;
+/** Seconds a ship sticks to holding back a weapon because others are too close to the blast. */
+const DOUBT: [number, number] = [0.6, 1.4];
+
+/** What a launch or a shot uses up: rounds from its magazine, or power. */
+const powerOf = (weapon: Weapon) =>
+	((weapon.damage.shield + weapon.damage.hull) / 2) *
+	(weapon.pellets ?? 1) *
+	(weapon.salvo?.count ?? 1);
 
 /** Rapid fire comes in bursts at range: this many seconds on, out of every `BURST`. */
 const BURST_ON = 1.6;
@@ -70,23 +94,97 @@ export class WeaponSense {
 	private ready: number[] = [];
 	/** Where in a burst it started, so that ships don't all fire together. */
 	private readonly offset = Math.random() * BURST;
+	/** Rounds left in each launcher, and the power left for the rest. */
+	private rounds: number[] = [];
+	private power: number;
+	readonly capacity: number;
+	private readonly refill: number;
+	/** Hardpoints whose rounds ran out since `emptied` was last asked. */
+	private spent: number[] = [];
 
-	/** Notices what fired since last time, and spaces out the launchers that did. */
-	watch(shots: Shots, weapons: MountedWeapon[], time: number): void {
+	/** When each blast weapon may next think about who else is near the target. */
+	private cleared: number[] = [];
+
+	/** Counts rounds and power for `weapons`, on a ship `length` long. Left out, nothing runs out. */
+	constructor(
+		private readonly weapons: MountedWeapon[] = [],
+		private readonly length = 0
+	) {
+		let drain = 0;
+		for (const { weapon } of weapons)
+			if (drawsPower(weapon)) drain += powerOf(weapon) / Math.max(weapon.reload, 0.05);
+		this.capacity = this.power = drain * CHARGE;
+		this.refill = this.capacity / REFILL;
+		this.restock();
+	}
+
+	/** How much power is left, 0 to 1, or 1 for ships that don't fire on power. */
+	get charge(): number {
+		return this.capacity ? this.power / this.capacity : 1;
+	}
+
+	/** Whether a weapon still has something to fire. */
+	loaded({ index, weapon }: MountedWeapon): boolean {
+		if (this.rounds[index] !== undefined) return this.rounds[index] > 0;
+		return !this.capacity || !drawsPower(weapon) || this.power >= powerOf(weapon);
+	}
+
+	/** The launchers that ran out since the last time. */
+	emptied(): number[] {
+		const spent = this.spent;
+		this.spent = [];
+		return spent;
+	}
+
+	/** Fills the magazines and the power. */
+	private restock(): void {
+		this.rounds = [];
+		for (const { index, weapon } of this.weapons) {
+			const rounds = ROUNDS[useOf(weapon)];
+			if (rounds) this.rounds[index] = Math.round(rounds * (1 + this.length / 300));
+		}
+		this.power = this.capacity;
+	}
+
+	/** Notices what fired since last time, uses up its rounds or power, and spaces out launchers. */
+	watch(shots: Shots, weapons: MountedWeapon[], time: number, dt: number): void {
+		this.power = Math.min(this.capacity, this.power + this.refill * dt);
 		for (const { index, weapon } of weapons) {
 			const ready = shots.readyOf(index, weapon);
 			if (ready < (this.ready[index] ?? 1)) {
 				const use = useOf(weapon);
 				if (use === 'missile') this.holds[index] = time + between(MISSILE_GAP);
 				if (use === 'torpedo') this.holds[index] = time + between(TORPEDO_GAP);
+				if (this.rounds[index] !== undefined) {
+					this.rounds[index] = Math.max(0, this.rounds[index] - 1);
+					if (!this.rounds[index]) this.spent.push(index);
+				} else if (drawsPower(weapon))
+					this.power = Math.max(0, this.power - powerOf(weapon));
 			}
 			this.ready[index] = ready;
 		}
 	}
 
+	/**
+	 * Whether a blast at the target would catch ships it isn't fighting. The bigger the blast and
+	 * the more ships near it, the likelier it holds back for a moment and waits for a clearer shot.
+	 */
+	private wary(index: number, weapon: Weapon, seen: Sighting): boolean {
+		const blast = weapon.blast ?? 0;
+		if (!blast || (this.cleared[index] ?? 0) > seen.time) return false;
+		const caught = seen.crowd.filter((edge) => edge < blast * 1.25 + 20).length;
+		if (!caught) return false;
+		// Decided once for a moment, or it would roll again every frame and never fire.
+		const doubts = Math.random() < Math.min(0.95, caught * (0.25 + blast / 250));
+		(doubts ? this.holds : this.cleared)[index] = seen.time + between(DOUBT);
+		return doubts;
+	}
+
 	/** Whether a weapon is worth firing at the target just now. */
-	wants({ index, weapon }: MountedWeapon, seen: Sighting): boolean {
-		if ((this.holds[index] ?? 0) > seen.time) return false;
+	wants(mounted: MountedWeapon, seen: Sighting): boolean {
+		const { index, weapon } = mounted;
+		if ((this.holds[index] ?? 0) > seen.time || !this.loaded(mounted)) return false;
+		if (useOf(weapon) !== 'defense' && this.wary(index, weapon, seen)) return false;
 		const range = rangeOf(weapon);
 		const share = seen.distance / range;
 		const { seeker } = weapon;

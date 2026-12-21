@@ -663,5 +663,12 @@
 		"canUseRetroThrusters": false,
 		"hasRetroThrusters": false,
 		"hasInertiaDampeners": false
+	},
+	"drone": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": true,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false
 	}
 }

@@ -73,6 +73,7 @@
 		{#key visit}
 			<GameCanvas
 				account={data.account && { ...data.account, pilot: left ?? data.account.pilot }}
+				rights={data.rights}
 				small={!data.fillPage}
 				returned={visit > 0}
 				onresize={resize}

@@ -170,6 +170,8 @@ export interface ShotHit extends Place {
 	broke: boolean;
 	/** The share of the weapon's damage that it did, less at the edge of a blast or after going through something. */
 	share: number;
+	/** The ship nobody is playing that fired it, when it caught a ship that ship isn't fighting. */
+	by?: string;
 }
 
 /** Finds the ship at a place, if there is one. */

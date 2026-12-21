@@ -1,6 +1,6 @@
 import type { ProfileSettings } from '$lib/types/members';
 
-export const ROLES = ['guest', 'member', 'officer', 'viewer', 'admin', 'owner'] as const;
+export const ROLES = ['guest', 'member', 'officer', 'admin', 'owner'] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Roles the site can give out. Owner is held by one account and only ever set in the database. */
@@ -13,21 +13,95 @@ export function roleAtLeast(role: Role | null | undefined, min: Role): boolean {
 
 /**
  * `admin.view` opens the admin pages, `admin.manage` also runs their actions and `admin.personal`
- * shows emails and IPs on them, which are masked otherwise.
+ * shows emails and IPs on them, which are masked otherwise. `ov.*` are Orbital Velocity's: playing
+ * it, testing bypasses, saving new content and its editors.
  */
-export type Permission = 'admin.view' | 'admin.manage' | 'admin.personal';
+export const PERMISSIONS = [
+	'admin.view',
+	'admin.manage',
+	'admin.personal',
+	'ov.play',
+	'ov.test',
+	'ov.create',
+	'ov.admin'
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
 
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
 	guest: [],
 	member: [],
 	officer: [],
-	viewer: ['admin.view'],
-	admin: ['admin.view', 'admin.manage', 'admin.personal'],
-	owner: ['admin.view', 'admin.manage', 'admin.personal']
+	admin: PERMISSIONS,
+	owner: PERMISSIONS
 };
 
-export function can(role: Role | null | undefined, permission: Permission): boolean {
-	return !!role && ROLE_PERMISSIONS[role].includes(permission);
+interface FlagInfo {
+	label: string;
+	description: string;
+	grants: readonly Permission[];
+	/** Set by the site rather than given out, and false means something of its own. */
+	states?: { unset: string; on: string; off: string };
+}
+
+/** Flags an account can carry on top of its role. */
+export const FLAGS = {
+	ADMIN_VIEWER: {
+		label: 'Admin viewer',
+		description: 'Opens the admin pages, without running anything on them.',
+		grants: ['admin.view']
+	},
+	OV_ADMIN: {
+		label: 'OV admin',
+		description: 'Orbital Velocity: everything a creator and tester can do, plus the editors.',
+		grants: ['ov.play', 'ov.test', 'ov.create', 'ov.admin']
+	},
+	OV_CREATOR: {
+		label: 'OV creator',
+		description: 'Orbital Velocity: plays it and can save new content, such as star systems.',
+		grants: ['ov.play', 'ov.create']
+	},
+	OV_TESTER: {
+		label: 'OV tester',
+		description: 'Orbital Velocity: plays it before release, with free ship swaps and jumps.',
+		grants: ['ov.play', 'ov.test']
+	},
+	OV_PLAYER: {
+		label: 'OV player',
+		description: 'Orbital Velocity: set when they start a pilot. Banned takes the game away from them.',
+		grants: [],
+		states: { unset: 'Never played', on: 'Has a pilot', off: 'Banned' }
+	}
+} as const satisfies Record<string, FlagInfo>;
+export type Flag = keyof typeof FLAGS;
+export const FLAG_NAMES = Object.keys(FLAGS) as Flag[];
+
+/** A missing flag is unset. Only flags with `states` use false. */
+export type Flags = Partial<Record<Flag, boolean>>;
+
+export function isFlag(value: unknown): value is Flag {
+	return typeof value === 'string' && Object.hasOwn(FLAGS, value);
+}
+
+/** The known flags in a stored value, dropping anything else. */
+export function readFlags(value: unknown): Flags {
+	const flags: Flags = {};
+	if (!value || typeof value !== 'object') return flags;
+	for (const [name, on] of Object.entries(value))
+		if (isFlag(name) && typeof on === 'boolean') flags[name] = on;
+	return flags;
+}
+
+/** Who a permission check is about: their role and flags. */
+export type Grantee = { role: Role; flags: Flags } | null | undefined;
+
+export function can(user: Grantee, permission: Permission): boolean {
+	if (!user) return false;
+	// A banned pilot loses the game whatever else they hold.
+	if (permission.startsWith('ov.') && user.flags.OV_PLAYER === false) return false;
+	if (ROLE_PERMISSIONS[user.role].includes(permission)) return true;
+	return FLAG_NAMES.some(
+		(name) => user.flags[name] === true && (FLAGS[name].grants as readonly Permission[]).includes(permission)
+	);
 }
 
 export type OAuthProvider = 'discord' | 'battlenet' | 'steam';
@@ -42,6 +116,7 @@ export interface User {
 	emailVerified: boolean;
 	hasPassword: boolean;
 	role: Role;
+	flags: Flags;
 	/** A guest account with no way to sign in yet. */
 	anonymous: boolean;
 	/** Signing in also needs a code from an authenticator app. */
@@ -52,7 +127,7 @@ export interface User {
 }
 
 /** The part of a user every page can see, sent down with the root layout. */
-export type PublicUser = Pick<User, 'id' | 'displayName' | 'avatarUrl' | 'role' | 'anonymous'>;
+export type PublicUser = Pick<User, 'id' | 'displayName' | 'avatarUrl' | 'role' | 'flags' | 'anonymous'>;
 
 export interface Session {
 	id: string;
@@ -118,6 +193,7 @@ export interface AdminUserRow {
 	email: string | null;
 	emailVerified: boolean;
 	role: Role;
+	flags: Flags;
 	providers: string[];
 	hasPassword: boolean;
 	twoFactor: boolean;

@@ -7,7 +7,7 @@ const EMAIL = /[^\s@"]+@[^\s@"]+\.[^\s@"]+/g;
 
 /** Whether this request may see emails and IPs on the admin pages. */
 export function seesPersonalData(event: Pick<RequestEvent, 'locals' | 'request' | 'getClientAddress'>): boolean {
-	return can(event.locals.user?.role, 'admin.personal') || isLocalRequest(event);
+	return can(event.locals.user, 'admin.personal') || isLocalRequest(event);
 }
 
 export function maskEmail(email: string): string;

@@ -36,7 +36,7 @@
 					so admins can spot misuse. A failed attempt with an email that has no account keeps that email. Entries are deleted
 					after a year.
 				</li>
-				<li><span class="text-white">Role.</span> Whether you're a guest, member, officer or admin on the site.</li>
+				<li><span class="text-white">Role and flags.</span> Whether you're a guest, member, officer or admin on the site, plus any extra access you've been given (such as testing a game) and whether you've started or been banned from one.</li>
 			</ul>
 			<p class="body-secondary">
 				Guest accounts, made when you play a game without signing up, hold only a generated name. They're deleted after 30 days

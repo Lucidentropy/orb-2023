@@ -1708,5 +1708,23 @@
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
 		"sparkColor": [1, 0.45, 0.14]
+	},
+	"drone": {
+		"color": [1, 0.32, 0.12],
+		"length": 1.8,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.18,
+		"glow": 1,
+		"sparks": 10,
+		"sparkLife": 0.7,
+		"sparkSize": 1.1,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [1, 0.32, 0.12]
 	}
 }

@@ -10,6 +10,8 @@ export interface GameTokenClaims {
 	game: string;
 	name: string;
 	guest: boolean;
+	/** What the game lets them do beyond playing, such as 'test'. */
+	rights: string[];
 	/** Expiry, in ms since the epoch. */
 	exp: number;
 }
@@ -23,5 +25,5 @@ export function mintGameToken(claims: Omit<GameTokenClaims, 'exp'>): { token: st
 /** Returns the token's claims, or null when it's malformed, tampered with, expired or for another game. */
 export function verifyGameToken(token: string, game: string): GameTokenClaims | null {
 	const claims = readSignedData<GameTokenClaims & { aud: string }>(token);
-	return claims?.aud === 'game' && typeof claims.sub === 'string' && UUID.test(claims.sub) && typeof claims.name === 'string' && typeof claims.guest === 'boolean' && Number.isSafeInteger(claims.exp) && GAME_SLUG.test(game) && claims.game === game && claims.exp > Date.now() ? claims : null;
+	return claims?.aud === 'game' && typeof claims.sub === 'string' && UUID.test(claims.sub) && typeof claims.name === 'string' && typeof claims.guest === 'boolean' && Array.isArray(claims.rights) && claims.rights.every((right) => typeof right === 'string') && Number.isSafeInteger(claims.exp) && GAME_SLUG.test(game) && claims.game === game && claims.exp > Date.now() ? claims : null;
 }

@@ -95,14 +95,15 @@ export class DefenseTurrets {
 			shots.ignoreRocks = !!enemy;
 			let sense = this.senses.get(id);
 			if (!sense) this.senses.set(id, (sense = new WeaponSense()));
-			sense.watch(shots, weapons, this.time);
+			sense.watch(shots, weapons, this.time, dt);
 			const seen = enemy && {
 				distance: Math.hypot(enemy.x - state.x, enemy.y - state.y) - enemy.size / 2,
 				size: enemy.size,
 				relative: Math.hypot(enemy.vx - state.vx, enemy.vy - state.vy),
 				off: 0,
 				shield: enemy.shield,
-				time: this.time
+				time: this.time,
+				crowd: []
 			};
 			const trigger = {
 				guns: true,

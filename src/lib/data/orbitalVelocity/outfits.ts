@@ -316,6 +316,18 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { clickToFly: true }
 	},
+	fade: {
+		id: 'fade',
+		group: 'electronics',
+		name: 'Fade',
+		description:
+			'Press F and the ship fades out for a few seconds. Whoever was shooting at it forgets it was ever there. Nobody is quite sure how it works, including whoever sold it.',
+		mass: 2,
+		price: 450000,
+		mount: null,
+		weapon: null,
+		effects: { fade: true }
+	},
 	'pulse-laser': {
 		id: 'pulse-laser',
 		group: 'guns',
@@ -989,6 +1001,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		turning: 0,
 		healthRepair: 0,
 		clickToFly: false,
+		fade: false,
 		inertialess: false,
 		runningJump: false,
 		jumpTime: 1,
@@ -1013,6 +1026,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.turning += effects.turning ?? 0;
 		all.healthRepair += effects.healthRepair ?? 0;
 		all.clickToFly ||= effects.clickToFly ?? false;
+		all.fade ||= effects.fade ?? false;
 		all.inertialess ||= effects.inertialess ?? false;
 		all.runningJump ||= effects.runningJump ?? false;
 		all.jumpTime *= effects.jumpTime ?? 1;

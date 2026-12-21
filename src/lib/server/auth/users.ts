@@ -1,7 +1,7 @@
 import { discordEnabled, battleNetEnabled, steamEnabled } from './providers';
 import { error } from '@sveltejs/kit';
 import { sql, type Query } from '$lib/server/db';
-import type { LinkedAccount, OAuthProvider, AdminUserRow, PublicUser, Role, User, UserCounts, UserSort } from '$lib/types/auth';
+import { readFlags, type Flag, type LinkedAccount, type OAuthProvider, type AdminUserRow, type PublicUser, type Role, type User, type UserCounts, type UserSort } from '$lib/types/auth';
 
 export interface UserRow {
 	handle: string;
@@ -14,6 +14,7 @@ export interface UserRow {
 	emailVerifiedAt: Date | null;
 	passwordHash: string | null;
 	role: Role;
+	flags: unknown;
 	anonymous: boolean;
 	twoFactor: boolean;
 	disabled: boolean;
@@ -22,7 +23,7 @@ export interface UserRow {
 
 export const USER_COLUMNS = sql`
 	u.display_name AS "displayName", u.avatar_url AS "avatarUrl", u.email,
-	u.email_verified_at AS "emailVerifiedAt", u.password_hash IS NOT NULL AS "hasPassword", u.handle, u.auth_version AS "authVersion", u.role,
+	u.email_verified_at AS "emailVerifiedAt", u.password_hash IS NOT NULL AS "hasPassword", u.handle, u.auth_version AS "authVersion", u.role, u.flags,
 	u.anonymous, u.totp_enabled_at IS NOT NULL AS "twoFactor",
 	u.disabled_at IS NOT NULL AS disabled, u.created_at AS "userCreatedAt"
 `;
@@ -42,6 +43,7 @@ export function toUser(row: UserRow): User {
 		authVersion: row.authVersion,
 		hasPassword: row.hasPassword,
 		role: row.role,
+		flags: readFlags(row.flags),
 		anonymous: row.anonymous,
 		twoFactor: row.twoFactor,
 		disabled: row.disabled,
@@ -55,6 +57,7 @@ export function toPublicUser(user: User): PublicUser {
 		displayName: user.displayName,
 		avatarUrl: user.avatarUrl,
 		role: user.role,
+		flags: user.flags,
 		anonymous: user.anonymous
 	};
 }
@@ -198,7 +201,7 @@ export async function unlinkProvider(userId: string, provider: OAuthProvider): P
 const USER_SORT_SQL: Record<UserSort, ReturnType<typeof sql>> = {
 	name: sql`lower(u.display_name)`,
 	email: sql`lower(u.email)`,
-	role: sql`array_position(ARRAY['guest', 'member', 'officer', 'viewer', 'admin', 'owner'], u.role)`,
+	role: sql`array_position(ARRAY['guest', 'member', 'officer', 'admin', 'owner'], u.role)`,
 	joined: sql`u.created_at`,
 	seen: sql`"lastSeenAt"`
 };
@@ -218,10 +221,10 @@ export async function listUsers(options: {
 	const emailMatch = searchEmail ? sql`OR u.email ILIKE ${pattern}` : sql``;
 	const where = sql`WHERE ${search} = '' OR u.display_name ILIKE ${pattern} ${emailMatch}`;
 	const order = dir === 'asc' ? sql`ASC NULLS LAST` : sql`DESC NULLS LAST`;
-	const [users, [count]] = await Promise.all([
+	const [rows, [count]] = await Promise.all([
 		sql<AdminUserRow[]>`
 			SELECT u.id, u.display_name AS "displayName", u.avatar_url AS "avatarUrl", u.anonymous, u.email,
-				u.email_verified_at IS NOT NULL AS "emailVerified", u.role,
+				u.email_verified_at IS NOT NULL AS "emailVerified", u.role, u.flags,
 				u.password_hash IS NOT NULL AS "hasPassword", u.totp_enabled_at IS NOT NULL AS "twoFactor",
 				u.disabled_at IS NOT NULL AS disabled, u.created_at AS "createdAt",
 				coalesce((SELECT array_agg(o.provider ORDER BY o.created_at) FROM oauth_accounts o WHERE o.user_id = u.id), '{}') AS providers,
@@ -233,7 +236,7 @@ export async function listUsers(options: {
 		`,
 		sql<{ total: number }[]>`SELECT count(*)::int AS total FROM users u ${where}`
 	]);
-	return { users, total: count.total };
+	return { users: rows.map((row) => ({ ...row, flags: readFlags(row.flags) })), total: count.total };
 }
 
 /** Headline counts for the admin user list. */
@@ -257,6 +260,26 @@ export async function setUserRole(userId: string, role: Role): Promise<boolean> 
 		RETURNING id
 	`;
 	return rows.length > 0;
+}
+
+/** Sets one of an account's flags, or clears it with null. The owner's flags stay as they are. */
+export async function setUserFlag(userId: string, flag: Flag, value: boolean | null): Promise<boolean> {
+	const rows = await sql`
+		UPDATE users SET updated_at = now(),
+			flags = CASE WHEN ${value}::boolean IS NULL THEN flags - ${flag}::text
+				ELSE flags || jsonb_build_object(${flag}::text, ${value}::boolean) END
+		WHERE id = ${userId} AND role <> 'owner'
+		RETURNING id
+	`;
+	return rows.length > 0;
+}
+
+/** Marks an account as having started Orbital Velocity, unless it already has or was banned. */
+export async function markOvPlayer(userId: string): Promise<void> {
+	await sql`
+		UPDATE users SET flags = flags || '{"OV_PLAYER": true}'
+		WHERE id = ${userId} AND NOT flags ? 'OV_PLAYER'
+	`;
 }
 
 /** Deletes the account; sessions, linked sign-ins and email tokens go with it. */

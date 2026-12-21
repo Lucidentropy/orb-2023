@@ -7,7 +7,7 @@ import { startWowRefreshSchedule } from '$lib/server/wow/schedule';
 import { startScreenshotSyncSchedule } from '$lib/server/steamScreenshots';
 import { ensureAnalyticsTable } from '$lib/server/analytics';
 import { startCachePurgeSchedule } from '$lib/server/cacheHandler';
-import { isAdminPath, isLocalOnlyPath, isLocalRequest, isLocalhostRequest } from '$lib/server/adminAccess';
+import { isAdminPath, isLocalOnlyPath, isLocalRequest, isLocalhostRequest, pathPermission } from '$lib/server/adminAccess';
 import { UUID } from '$lib/server/inputs';
 import { notFound } from '$lib/server/notFound';
 import { can } from '$lib/types/auth';
@@ -75,12 +75,14 @@ export const handle: Handle = async ({ event, resolve }) => {
     // Reading needs admin.view; anything else (form actions, API writes) needs admin.manage.
     if (isAdminPath(event.route.id ?? '')) {
         const read = event.request.method === 'GET' || event.request.method === 'HEAD';
-        const role = event.locals.user?.role;
-        const allowed = read ? isLocalRequest(event) || can(role, 'admin.view') : can(role, 'admin.manage');
+        const { user } = event.locals;
+        const allowed = read ? isLocalRequest(event) || can(user, 'admin.view') : can(user, 'admin.manage');
         if (!allowed) return notFound(event);
     }
 
     if (isLocalOnlyPath(event.route.id ?? '') && !isLocalhostRequest(event)) return notFound(event);
+    const needed = pathPermission(event.route.id ?? '');
+    if (needed && !isLocalhostRequest(event) && !can(event.locals.user, needed)) return notFound(event);
     if (event.route.id === '/api/wow/character/refresh' && !isLocalRequest(event)) return notFound(event);
 
     if (/^\/(?:reset-password|verify-email|auth)(?:\/|$)/.test(event.route.id ?? '')) {

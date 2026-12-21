@@ -1,4 +1,3 @@
-import { dev } from '$app/environment';
 import { approach } from '$lib/orbitalVelocity/flight';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import {
@@ -14,6 +13,7 @@ import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { findSystem } from '$lib/data/orbitalVelocity/systems';
 import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { getGameSave, writeGameSave } from '$lib/server/games/saves';
+import { markOvPlayer } from '$lib/server/auth/users';
 import type { GameDefinition, GamePlayer } from '$lib/types/games';
 import type {
 	Gateway,
@@ -52,6 +52,8 @@ interface Account {
 	keeps: boolean;
 	changed: boolean;
 	savedAt: number;
+	/** Has the testing bypasses: ships and jumps from anywhere, and special ships. */
+	tests: boolean;
 }
 
 function finite(value: unknown): number | null {
@@ -106,22 +108,23 @@ function readShip(
 	};
 }
 
-/** Ships can only be changed while landed at a shipyard, except from the tuning panel in dev. */
-function canSwap({ ship, system }: Pilot): boolean {
-	if (dev) return true;
+/** Ships can only be changed while landed at a shipyard, except by testers. */
+function canSwap({ ship, system }: Pilot, tests: boolean): boolean {
+	if (tests) return true;
 	return !!system?.objects.some((object) => object.shipyard && object.id === ship.landed);
 }
 
 /** Like `canSwap`, for what a ship is fitted with, which needs an outfitter. */
-function canRefit({ ship, system }: Pilot): boolean {
-	if (dev) return true;
+function canRefit({ ship, system }: Pilot, tests: boolean): boolean {
+	if (tests) return true;
 	return !!system?.objects.some((object) => object.outfitter && object.id === ship.landed);
 }
 
-/** Whether a pilot can be in a system, or in hyperspace, given where they were. */
-function canMove({ ship, system, from }: Pilot, to: StarSystem | null): boolean {
+/** Whether a pilot can be in a system, or in hyperspace, given where they were. Testers can jump anywhere. */
+function canMove({ ship, system, from }: Pilot, to: StarSystem | null, tests: boolean): boolean {
 	if (to === system) return true;
 	if (!ship.jumping) return false;
+	if (tests) return true;
 	const gates = from?.objects.some(({ gateway }) => gateway?.system === to?.id);
 	return !to || !from || to === from || gates || from.links.includes(to.id);
 }
@@ -194,13 +197,21 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			try {
 				if (!player.guest) {
 					while (writing.has(player.id)) await writing.get(player.id);
-					save = readPilotSave(await getGameSave(player.id, SLUG));
+					const saved = await getGameSave(player.id, SLUG);
+					save = readPilotSave(saved);
 					account.keeps = true;
+					if (saved === null) await startPilot(player.id, save);
 				}
 			} catch (err) {
 				console.error('[orbital-velocity] loading a pilot failed:', err);
 			}
 			account.save = save;
+		}
+
+		/** A new pilot's first save, which also marks their account as having played. */
+		async function startPilot(id: string, save: PilotSave): Promise<void> {
+			await writeGameSave(id, SLUG, save);
+			await markOvPlayer(id);
 		}
 
 		function store(id: string, account: Account): void {
@@ -232,16 +243,16 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 		): SavedShip {
 			const saved = account.save!.ship;
 			const { shipClass } = update;
-			const swaps = previous ? canSwap(previous) : dev || !account.keeps;
+			const swaps = previous ? canSwap(previous, account.tests) : account.tests || !account.keeps;
 			const own =
 				swaps &&
 				isShipClass(shipClass) &&
 				shipClass !== saved.shipClass &&
-				(dev || !SHIPS[shipClass].special)
+				(account.tests || !SHIPS[shipClass].special)
 					? newShip(shipClass)
 					: saved;
 			const fit =
-				previous && update.fit && canRefit(previous) ? readFit(own.shipClass, update.fit) : null;
+				previous && update.fit && canRefit(previous, account.tests) ? readFit(own.shipClass, update.fit) : null;
 			const same = fit && JSON.stringify(fit) === JSON.stringify(readFit(own.shipClass, own));
 			const fitted = fit && !same ? { ...own, ...fit } : own;
 			const { fuel } = update;
@@ -252,7 +263,13 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 
 		return {
 			join(player) {
-				const account = { save: null, keeps: false, changed: false, savedAt: 0 };
+				const account = {
+					save: null,
+					keeps: false,
+					changed: false,
+					savedAt: 0,
+					tests: player.rights.includes('test')
+				};
 				accounts.set(player.id, account);
 				void open(player, account);
 			},
@@ -278,7 +295,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				const system = findSystem(update.system);
 				if (!system && update.system !== null) return;
 				const previous = pilots.get(player.id);
-				if (previous && !canMove(previous, system)) return;
+				if (previous && !canMove(previous, system, account.tests)) return;
 				const own = shipOf(account, previous, update);
 				const ship = readShip(update, system, previous?.ship, own);
 				if (!ship) return;

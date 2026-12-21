@@ -139,7 +139,7 @@
 
 	function subLinkState(item: NavItem) {
 		const state = linkState(isActive(item.url), item.url);
-		return item.localOnly ? state.replace('text-orb-highlight', 'text-gray-400') : state;
+		return item.localOnly || item.permission ? state.replace('text-orb-highlight', 'text-gray-400') : state;
 	}
 </script>
 

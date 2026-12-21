@@ -234,6 +234,13 @@
 									</fieldset>
 								</form>
 							{/if}
+							{#if Object.values(user.flags).some((on) => on !== undefined)}
+								<span class="mt-1.5 flex flex-wrap gap-1">
+									{#each Object.entries(user.flags) as [flag, on] (flag)}
+										<span class={on ? 'badge-neutral' : 'badge-danger'} title={on ? undefined : 'Banned'}>{flag}</span>
+									{/each}
+								</span>
+							{/if}
 						</td>
 						<td class="whitespace-nowrap text-white" title={fullDate(user.createdAt)}>{date(user.createdAt)}</td>
 						<td class="whitespace-nowrap {user.lastSeenAt ? 'text-white' : 'text-orb-subtle'}" title={fullDate(user.lastSeenAt)}>{date(user.lastSeenAt)}</td>

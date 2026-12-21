@@ -4,16 +4,16 @@ import { can } from '$lib/types/auth';
 /** True for anyone who can open the admin pages, and on the maintainer's machine. Browser only. */
 export function isAdmin(): boolean {
 	if (typeof location === 'undefined') return false;
-	return page.data.localAdmin === true || can(page.data.user?.role, 'admin.view');
+	return page.data.localAdmin === true || can(page.data.user, 'admin.view');
 }
 
 /** True when the visitor can run admin actions, not just look at the pages. */
 export function canManageAdmin(): boolean {
-	return can(page.data.user?.role, 'admin.manage');
+	return can(page.data.user, 'admin.manage');
 }
 
 /** True for a signed-in admin viewer: sees admin controls, but they're disabled. */
 export function isAdminViewer(): boolean {
-	const role = page.data.user?.role;
-	return can(role, 'admin.view') && !can(role, 'admin.manage');
+	const user = page.data.user;
+	return can(user, 'admin.view') && !can(user, 'admin.manage');
 }
