@@ -1,5 +1,5 @@
 import { capitalDrive } from './capitalParts';
-import { containerHold } from './containerStacks';
+import { cargoHold, holdPaint } from './cargoHold';
 import { hallamPaint, lightPods, powerBay, wheelhouse, manifold } from './hallam';
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import {
@@ -611,13 +611,14 @@ export const HEAVY_FREIGHTER: ShipDesign = {
 	name: 'Heavy freighter',
 	maker: 'hallam',
 	tier: 4,
-	description: 'A small town’s worth of containers with engines on one end. Plan your turns early.',
+	description:
+		'A small planet’s groceries, sealed in cells under one long ribcage. Plan your turns early.',
 	model: {
-		colors: hallamPaint,
+		colors: holdPaint,
 		details: {
 			engine: engineType('Drums'),
-			rows: { label: 'Rows of containers', min: 0, max: 10, step: 1, start: 10 },
-			layers: { label: 'Container layers', min: 1, max: 6, step: 1, start: 4 }
+			rows: { label: 'Rows of cargo', min: 0, max: 10, step: 1, start: 10 },
+			layers: { label: 'Cargo layers', min: 2, max: 4, step: 1, start: 3 }
 		},
 		build: ({ engine, rows, layers }) => {
 			const spine = block('plating', [0, 0, -0.113], [0.12, 1.6, 0.088], { bevel: 0.02 });
@@ -649,7 +650,7 @@ export const HEAVY_FREIGHTER: ShipDesign = {
 					band(bow, [0.88, 1.01], 'plating', 0.01),
 					...deckWindows(bow, 9, 0.02, 0.03),
 					...deckWindows(bow, 9, 0.012, -0.012),
-					...containerHold(rows, layers),
+					...cargoHold(rows, layers),
 					...wheelhouse(0.343, 0.842, 0.112),
 					...powerBay(0.256, 0.19, 0.148),
 					stern,

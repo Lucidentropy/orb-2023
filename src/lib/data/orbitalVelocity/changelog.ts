@@ -21,7 +21,7 @@ export const CHANGELOG: Release[] = [
 		changes: [
 			'Much more detail on the larger ships: the Spearhead, dreadnought, battlecruiser, cruiser, bulk hauler, Old Bulwark and Far Threshold.',
 			'New looks for the light freighter, with cargo pods along its keel, and the tanker.',
-			'The heavy freighter carries stacks of real-sized containers, with a loading crane over them.',
+			'The heavy freighter carries honeycombs of sealed cargo cells and large pressure spheres, held under curved ribs.',
 			'Large ships have shadows on their decks and brighter, ribbed engines.'
 		]
 	},
