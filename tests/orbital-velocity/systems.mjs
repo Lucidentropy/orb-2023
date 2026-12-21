@@ -197,3 +197,30 @@ describe('Procedural geometry', () => {
 		}
 	});
 });
+	test('Spearhead faces wind outward for back-face culling, including mirrored engines', () => {
+		const { model, look } = SHIPS.spearhead;
+		const stride = SHIP_FLOATS;
+		for (let engine = 0; engine <= model.details.engine.max; engine++) {
+			const shape = model.build({ ...look.details, engine });
+			for (const level of DETAIL_LEVELS) {
+				const mesh = buildShipMesh(shape, look.colors, level);
+				for (let i = 0; i < mesh.length; i += 3 * stride) {
+					// The cross product of the edges must point along the vertex normal.
+					// A triangle at the pole of a sphere can collapse to a line.
+					const j = i + stride;
+					const k = j + stride;
+					const ax = mesh[j] - mesh[i];
+					const ay = mesh[j + 1] - mesh[i + 1];
+					const az = mesh[j + 2] - mesh[i + 2];
+					const bx = mesh[k] - mesh[i];
+					const by = mesh[k + 1] - mesh[i + 1];
+					const bz = mesh[k + 2] - mesh[i + 2];
+					const dot =
+						(ay * bz - az * by) * mesh[i + 3] +
+						(az * bx - ax * bz) * mesh[i + 4] +
+						(ax * by - ay * bx) * mesh[i + 5];
+					assert.ok(dot >= -1e-10, `engine ${engine}, detail ${level.round}, offset ${i}`);
+				}
+			}
+		}
+	});

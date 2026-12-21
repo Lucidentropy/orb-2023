@@ -8,6 +8,16 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.17',
+		date: '2026-12-20',
+		changes: [
+			'Much more detail on the larger ships: the Spearhead, dreadnought, battlecruiser, cruiser, bulk hauler, Old Bulwark and Far Threshold.',
+			'New looks for the light freighter, with cargo pods along its keel, and the tanker.',
+			'The heavy freighter carries stacks of real-sized containers, with a loading crane over them.',
+			'Large ships have shadows on their decks and brighter, ribbed engines.'
+		]
+	},
+	{
 		version: 'v0.004.16',
 		date: '2026-12-20',
 		changes: [

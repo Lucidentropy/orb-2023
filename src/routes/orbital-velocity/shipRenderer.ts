@@ -21,6 +21,7 @@ import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import { compileProgram } from './compileProgram';
 import { cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { DAMAGE_GLSL, scarOffset } from './damage';
+import { deckHeights } from './deckHeights';
 import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
 import { graphics, isCalm } from './graphics';
@@ -110,6 +111,9 @@ uniform float uShine;
 uniform float uPanelLines;
 uniform float uWear;
 uniform float uDamage;
+uniform bool uDeckShade;
+uniform sampler2D uHeights;
+uniform mat3 uRotation;
 uniform vec3 uScar;
 /** Light from a star nearby, black where there is none. */
 uniform vec3 uStarFrom;
@@ -138,6 +142,7 @@ vec2 onHull() {
 Surface surfaceOf(int material, vec2 at) {
 	if (material == 1) return container(vFace.xy, vFace.zw);
 	if (material == 0) return plates(at);
+	if (material >= 4) return Surface(0.0, 1.0, 0.35, vec2(0.0));
 	float soft = fwidth(at.x);
 	Surface s = Surface(0.0, 1.0, 1.0, vec2(0.0));
 	if (material == 2) {
@@ -145,6 +150,54 @@ Surface surfaceOf(int material, vec2 at) {
 		s.shine = 1.6;
 	} else s.tone += (noise(vec3(at * 1.6, 5.0)) - 0.5) * 0.6 * (1.0 - smoothstep(0.3, 1.0, soft));
 	return s;
+}
+
+// Repeated details on a single quad. Fade to the average coverage below a pixel
+// so windows and cooling fins don't crawl as the ship turns.
+vec3 machinery(vec3 lit, int kind) {
+	vec2 p = vFace.z > vFace.w ? vFace.xy : vFace.yx;
+	vec2 halfSize = vec2(max(vFace.z, vFace.w), min(vFace.z, vFace.w));
+	if (halfSize.y <= 0.0) return lit;
+	if (kind == 4) {
+		vec2 count = max(vec2(1.0), floor(2.0 * halfSize / vec2(0.005, 0.006)));
+		vec2 cell = (0.5 + 0.5 * p / halfSize) * count;
+		vec2 blur = min(fwidth(cell), vec2(1.0));
+		vec2 edge = abs(fract(cell) - 0.5);
+		vec2 pane = 1.0 - smoothstep(vec2(0.21, 0.14), vec2(0.32, 0.26) + 0.22 * blur, edge);
+		float clear = 1.0 - smoothstep(0.35, 1.1, max(blur.x, blur.y));
+		float group = hash(floor(cell / vec2(5.0, 1.0)) + count);
+		float on = step(0.42, hash(floor(cell)) + 0.3 * group);
+		vec3 lamp = mix(vec3(0.38, 0.74, 1.0), vColor, smoothstep(0.3, 0.54, group));
+		return lit * 0.018 + lamp * mix(0.075, pane.x * pane.y * on, clear) * uPower;
+	}
+	if (kind == 5) {
+		float row = p.x * 220.0;
+		float clear = 1.0 - smoothstep(0.28, 0.85, fwidth(row));
+		float vane = smoothstep(0.35, 0.95, fract(row));
+		float rim = smoothstep(0.7, 1.0, abs(p.y) / halfSize.y);
+		return lit * mix(0.42, 0.07 + 1.25 * vane, clear) * (1.0 - 0.7 * rim);
+	}
+	// Longitudinal ribs on the outside and inside of a flared bell.
+	float across = abs(p.y) / halfSize.y;
+	float rib = smoothstep(0.52, 0.85, across);
+	float clear = 1.0 - smoothstep(0.4, 1.5, fwidth(p.y) / halfSize.y);
+	return lit * mix(0.82, 0.42 + 1.45 * rib, clear);
+}
+
+// Compare the deck with the local skyline at two scales, then toward the sun.
+// Mip levels soften distant shadows without marching rays along the whole hull.
+float deckLight() {
+	vec2 uv = vObject.xy * vec2(1.0, 0.5) + 0.5;
+	vec3 sun = uSun * uRotation;
+	vec2 stepUV = sun.xy * vec2(1.0, 0.5);
+	float z = vObject.z;
+	float near = textureLod(uHeights, uv, 2.2).r * 0.5 - z;
+	float far = textureLod(uHeights, uv, 4.0).r * 0.5 - z;
+	float occlusion = smoothstep(0.0008, 0.006, near) + smoothstep(0.001, 0.019, far);
+	float a = textureLod(uHeights, uv + stepUV * 0.009, 1.2).r * 0.5 - z - sun.z * 0.009;
+	float b = textureLod(uHeights, uv + stepUV * 0.035, 3.1).r * 0.5 - z - sun.z * 0.035;
+	float shadow = max(smoothstep(0.0, 0.006, a), smoothstep(0.0, 0.024, b));
+	return (1.0 - occlusion * 0.29) * (1.0 - shadow * 0.6 * smoothstep(0.0, 0.35, sun.z));
 }
 
 void main() {
@@ -213,12 +266,23 @@ void main() {
 		lit = mix(lit, around * tint * surface.tone, mirror.a * uTexture * (1.0 - matte) * (1.0 - inside));
 	}
 
+	if (uDeckShade && vObject.z > 0.0 && vObject.y > -0.92 && painted) {
+		lit *= mix(1.0, deckLight(), smoothstep(0.0, 0.04, vObject.z));
+	}
 	// The engines light up whatever is near them and facing back.
 	float near = (1.0 - smoothstep(-1.1, 0.1, vObject.y)) * (0.25 + 0.75 * max(-vObjectNormal.y, 0.0));
 	lit += (base + 0.04) * uFlame * near * uThrottle * 2.2;
+	if (material >= 4) lit = machinery(lit, material);
 
 	lit = mix(lit, vColor * mix(0.1, 1.3, uPower), vLook.y);
 	lit = mix(lit, mix(uFlame, vec3(1.0), 0.25 + 0.65 * uThrottle) * (0.35 + 1.4 * uThrottle), vLook.w);
+	if (vFace.z < 0.0) {
+		float r = length(vFace.xy);
+		float core = 1.0 - smoothstep(0.05, 0.58, r);
+		float ring = 1.0 - smoothstep(0.02, 0.11, abs(r - 0.77));
+		float heat = 0.28 + 0.67 * core + 0.56 * ring;
+		lit = (uFlame + vec3(core * core * 0.42 + ring * 0.13)) * heat * (0.84 + 2.2 * uThrottle);
+	}
 	vec3 shown = pow(min(lit, 1.0), vec3(1.0 / 2.2));
 	if (uHaze.a > 0.0) {
 		// Thicker toward the bottom of the ship, and in slow patches that drift across it.
@@ -267,6 +331,7 @@ interface BuiltShip {
 	shape: ShipShape;
 	/** One for each of `DETAIL_LEVELS`, made when it's first needed. */
 	meshes: (ModelMesh | undefined)[];
+	heights?: WebGLTexture;
 	/** Half the square it fits in however it turns, in model units. */
 	reach: number;
 	/** Made when something first hits it. */
@@ -589,6 +654,7 @@ export class ShipRenderer {
 			'uPanelLines',
 			'uWear',
 			'uDamage',
+			'uDeckShade',
 			'uScar',
 			'uSun',
 			'uSunColor',
@@ -667,7 +733,8 @@ export class ShipRenderer {
 		return built;
 	}
 
-	private discard({ meshes, shell }: BuiltShip): void {
+	private discard({ meshes, shell, heights }: BuiltShip): void {
+		if (heights) this.gl.deleteTexture(heights);
 		if (shell) this.shields.discard(shell);
 		for (const mesh of meshes) if (mesh) deleteModel(this.gl, mesh);
 	}
@@ -885,10 +952,16 @@ export class ShipRenderer {
 		if (!crop) return;
 		const mesh = this.meshFor(built, stats.length * stage.scale);
 		startGpu(gl, 'ships');
+		// Detailed drives mark models built for the capital ship shading pass.
+		const capital = !!shape.engines[0]?.segments;
+		const shade = capital && mesh === built.meshes[0] && !weaponsAlone;
+		if (shade) built.heights ??= deckHeights(gl, mesh);
 		startCrop(stage, crop, true);
 		this.setRotation(ship.angle, this.leaning ? motion.lean * stats.lean : 0);
 
 		gl.useProgram(this.hull);
+		gl.uniform1i(this.uniforms['hull.uDeckShade'], shade ? 1 : 0);
+		gl.bindTexture(gl.TEXTURE_2D, shade ? built.heights! : null);
 		gl.uniformMatrix3fv(this.uniforms['hull.uRotation'], false, this.rotation);
 		gl.uniform1f(this.uniforms['hull.uReach'], reach);
 		gl.uniform1f(this.uniforms['hull.uPanels'], panelsFor(stats.length));
@@ -920,7 +993,14 @@ export class ShipRenderer {
 		gl.uniform4f(this.uniforms['hull.uMount'], 0, 0, 0, 1);
 		gl.uniform1f(this.uniforms['hull.uAim'], 0);
 		gl.bindVertexArray(mesh.vertices);
-		if (!weaponsAlone) gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+		if (!weaponsAlone) {
+			// A damaged hull needs its far faces visible through the holes.
+			const cull = capital && !look.damage;
+			if (cull) gl.enable(gl.CULL_FACE);
+			gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+			if (cull) gl.disable(gl.CULL_FACE);
+		}
+		if (shade) gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
 		const scale = weaponsAlone ?? weaponSize(stats.length) / (stats.length / 2);
 		for (const shown of weapons) {
 			const { at, aim: wanted, recoil = 0 } = shown;
@@ -999,5 +1079,7 @@ export class ShipRenderer {
 
 	dispose(): void {
 		this.disposed = true;
+		for (const built of this.built.values()) this.discard(built);
+		this.built.clear();
 	}
 }

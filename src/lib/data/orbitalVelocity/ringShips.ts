@@ -1,3 +1,4 @@
+import { capitalDrive, haulerDeck, freightRing } from './capitalParts';
 import type { ModelPart, RingPart } from '$lib/types/orbitalVelocity';
 import {
 	band,
@@ -171,7 +172,7 @@ export const BULK_HAULER: ShipDesign = {
 				front: [0.8, 0.8],
 				bevel: 0.12
 			});
-			const main = drive(engine, [
+			const main = capitalDrive(engine, [
 				[0, -0.92, 0.02, 0.085],
 				[0.2, -0.91, 0, 0.06]
 			]);
@@ -183,6 +184,7 @@ export const BULK_HAULER: ShipDesign = {
 				parts: [
 					block('plating', [0, -0.06, 0], [0.22, 1.36, 0.22], ROUND),
 					...ys.flatMap((y, row): ModelPart[] => [
+						...freightRing(y, edge, pitch),
 						hoop('crates', y, r, [thick, pitch * 0.94], { round: true }),
 						// Armor over the outside, in pieces with gaps between them.
 						...Array.from({ length: 8 }, (_, i) =>
@@ -227,7 +229,7 @@ export const BULK_HAULER: ShipDesign = {
 					...deckWindows(cab, 9, 0.012, 0.012, 0.006),
 					...deckWindows(cab, 9, 0.008, -0.014, 0.006),
 					block('plating', [0, 0.86, 0.072], [0.1, 0.16, 0.03], { front: [0.7, 0.5], drop: 0.02 }),
-					...clutter(97, 5, [0.01, 0.04], [0.8, 0.9], 0.08, 0.014),
+
 					mast([0.03, 0.8, 0.08], 0.06, MIRROR),
 					stern,
 					band(stern, [0.3, 0.4], 'accent', 0.012),
@@ -238,7 +240,8 @@ export const BULK_HAULER: ShipDesign = {
 					}),
 					...bridge([0, -0.76, 0.2], [0.16, 0.12, 0.1]),
 					...vents(4, [0.13, 0.08], [-0.88, -0.76], 0.205),
-					...clutter(95, 8, [0.06, 0.18], [-0.9, -0.74], 0.2, 0.026),
+
+					...haulerDeck(),
 					...main.nozzles,
 					...slowing.nozzles,
 					...sideLights(edge + 0.02, 0.4, 0, 0.5),

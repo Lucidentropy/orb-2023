@@ -22,7 +22,15 @@ export const SHIP_FLOATS = 17;
 /** Whose color a part has. */
 const PAINT = { own: 0, accent: 1, faction: 2 };
 /** What a part is made of, in steps of 4 so that its paint can be added. */
-const MATERIAL = { plates: 0, container: 4, bare: 8, machinery: 12 };
+const MATERIAL = {
+	plates: 0,
+	container: 4,
+	bare: 8,
+	machinery: 12,
+	ports: 16,
+	radiator: 20,
+	bell: 24
+};
 /** How many flat pieces a full hoop has, and its tube when that's round. */
 const RING_STEPS = 40;
 const TUBE_STEPS = 10;
@@ -81,8 +89,10 @@ function addFace(out: number[], corners: Vec3[], middle: Vec3, look: number[]): 
 	const scale = (away < 0 ? -1 : 1) / (Math.hypot(...normal) || 1);
 	const facing = normal.map((part) => part * scale);
 	const places = facePlaces(corners);
+	// Keep winding consistent with the outward normal, including mirrored pieces.
 	for (let i = 1; i < corners.length - 1; i++)
-		for (const at of [0, i, i + 1]) out.push(...corners[at], ...facing, ...look, ...places[at]);
+		for (const at of away < 0 ? [0, i + 1, i] : [0, i, i + 1])
+			out.push(...corners[at], ...facing, ...look, ...places[at]);
 }
 
 function partLook(part: ModelPart, colors: ShipColors): number[] {
@@ -91,7 +101,8 @@ function partLook(part: ModelPart, colors: ShipColors): number[] {
 			? [[0, 0, 0], PAINT[part.color]]
 			: [colors[part.color], PAINT.own];
 	let material = MATERIAL.plates;
-	if (part.container) material = MATERIAL.container;
+	if (part.surface) material = MATERIAL[part.surface];
+	else if (part.container) material = MATERIAL.container;
 	else if (part.color === 'trim') material = MATERIAL.bare;
 	else if (part.color === 'nozzles') material = MATERIAL.machinery;
 	const light = { steady: 1, blink: 2, off: 0 }[part.light ?? 'off'];
@@ -210,7 +221,7 @@ function addRing(
 				[from, next]
 			];
 			// Smooth all the way along, and around the tube too if that's round.
-			for (const [angle, spot] of [0, 1, 2, 0, 2, 3].map((corner) => corners[corner]))
+			for (const [angle, spot] of sweepOrder(side).map((corner) => corners[corner]))
 				out.push(
 					...place(angle, spot),
 					...normalAt(angle, round ? spot : flat),
@@ -231,6 +242,9 @@ function addRing(
 		addFace(out, face, place(angleAt(inward), [0, 0]), look);
 	}
 }
+
+/** Sweeping around +y reverses the winding, mirroring across x reverses it again. */
+const sweepOrder = (side: number) => (side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
 
 /** Adds one piece as flat-shaded triangles. `side` is -1 for its mirrored copy. */
 function addPart(
@@ -291,7 +305,7 @@ function addLathe(
 				[i + 1, step + 1],
 				[i + 1, step]
 			];
-			for (const corner of [0, 1, 2, 0, 2, 3])
+			for (const corner of sweepOrder(side))
 				out.push(...vertex(corners[corner][0], corners[corner][1]));
 		}
 	for (const end of [0, profile.length - 1]) {
@@ -305,6 +319,10 @@ function addLathe(
 	}
 }
 
+/** Extra facets are only useful up close. Keep the original distant silhouettes. */
+const roundSteps = (detail: Detail, segments?: number) =>
+	detail.round === 1 && segments ? segments : Math.round(CIRCLE_STEPS * detail.round);
+
 function addBlock(
 	out: number[],
 	part: BlockPart,
@@ -317,7 +335,7 @@ function addBlock(
 	const [frontWidth, frontHeight] = part.front ?? [1, 1];
 	const { bevel = 0, hollow, open = 'back' } = part;
 	const square = bevel ? cutSquare(bevel / width, bevel / height) : SQUARE;
-	const outline = part.round ? circle(Math.round(CIRCLE_STEPS * detail.round)) : square;
+	const outline = part.round ? circle(roundSteps(detail, part.segments)) : square;
 	const back = outline.map(
 		([x, z]): Vec3 => [middle[0] + x * width, middle[1] - length / 2, middle[2] + z * height]
 	);
@@ -361,16 +379,27 @@ export function buildShipMesh(
 ): Float32Array {
 	const out: number[] = [];
 	for (const part of parts) {
+		if (part.closeUp && detail.least > 0) continue;
 		// Lights stand out even when they're tiny.
 		if (breadth(part) < detail.least * (part.light ? 0.5 : 1)) continue;
 		addPart(out, part, 1, colors, detail);
 		if (part.mirror) addPart(out, part, -1, colors, detail);
 	}
-	for (const { at, radius } of engines) {
-		const disc = circle(Math.round(CIRCLE_STEPS * detail.round)).map(
+	for (const { at, radius, segments } of engines) {
+		const disc = circle(roundSteps(detail, segments)).map(
 			([x, z]): Vec3 => [at[0] + x * radius * 2, at[1], at[2] + z * radius * 2]
 		);
+		const start = out.length;
 		addFace(out, disc, [at[0], at[1] + 1, at[2]], [0, 0, 0, 0, 0, 0, 1]);
+		// A disc has no rectangular face coordinates. Use that space for the
+		// burn pattern, in radii from the centre, on detailed engines.
+		if (segments && detail.round === 1) {
+			for (let i = start; i < out.length; i += SHIP_FLOATS) {
+				out[i + 13] = (out[i] - at[0]) / radius;
+				out[i + 14] = (out[i + 2] - at[2]) / radius;
+				out[i + 15] = -1;
+			}
+		}
 	}
 	return new Float32Array(out);
 }

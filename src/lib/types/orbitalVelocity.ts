@@ -146,6 +146,10 @@ interface PartBase {
 	gloss?: number;
 	/** Drawn as folded sheet metal in a frame. Only for boxes. */
 	container?: boolean;
+	/** Fine features repeated across a face, below the scale of the solid parts. */
+	surface?: 'ports' | 'radiator' | 'bell';
+	/** Omit disconnected fine detail when drawing the simplified hulls. */
+	closeUp?: boolean;
 }
 
 /** A box, wedge or cylinder along y. */
@@ -159,6 +163,8 @@ export interface BlockPart extends PartBase {
 	drop?: number;
 	/** A cylinder rather than a box. */
 	round?: boolean;
+	/** Sides of a round section at full detail. */
+	segments?: number;
 	/** How much is cut off a box's long edges. */
 	bevel?: number;
 	/** Opens one end, with a hole this share of its size. */
@@ -222,6 +228,8 @@ export type ModelPart = BlockPart | PlatePart | SlabPart | RingPart | LathePart;
 export interface ShipEngine {
 	at: [number, number, number];
 	radius: number;
+	/** Match the disc to a high-resolution nozzle. */
+	segments?: number;
 }
 
 /** A small nozzle that slows the ship down. */

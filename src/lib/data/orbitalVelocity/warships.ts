@@ -1,3 +1,4 @@
+import { capitalDrive, battleDeck, capacitor, cruiserDeck, dreadnoughtDeck } from './capitalParts';
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import {
 	band,
@@ -10,7 +11,6 @@ import {
 	drive,
 	engineType,
 	fin,
-	lathe,
 	FINS,
 	mast,
 	MIRROR,
@@ -233,7 +233,7 @@ export const BATTLECRUISER: ShipDesign = {
 				front: [0.86, 0.84],
 				bevel: 0.05
 			});
-			const main = drive(engine, [
+			const main = capitalDrive(engine, [
 				[0.075, -0.92, 0.01, 0.05],
 				[0.2, -0.88, -0.01, 0.034]
 			]);
@@ -282,7 +282,7 @@ export const BATTLECRUISER: ShipDesign = {
 						mirror: true
 					}),
 					...windows(5, 0.1, [0.71, 0.86], 0.0, 0.008),
-					...clutter(101, 8, [0.01, 0.04], [0.69, 0.86], 0.064, 0.016),
+
 					// The spine, showing between the segments.
 					block('trim', [0, 0.06, 0], [0.07, 1.14, 0.07], ROUND),
 					...pipes(2, 0.03, [-0.46, 0.6], 0.03, 0.016),
@@ -308,14 +308,7 @@ export const BATTLECRUISER: ShipDesign = {
 								{ bevel: 0.01, mirror: true }
 							),
 							block('plating', [0, y, 0.055], [0.06, pitch * 0.5, 0.05], { front: [0.9, 0.7] }),
-							...clutter(
-								110 + i,
-								3,
-								[x * 0.8, x * 1.2],
-								[y - pitch * 0.2, y + pitch * 0.2],
-								0.093,
-								0.016
-							)
+							...capacitor(x * wide, y, pitch, width, i)
 						];
 					}).flat(),
 					stern,
@@ -333,7 +326,7 @@ export const BATTLECRUISER: ShipDesign = {
 					),
 					...bridge([0, -0.58, 0.145], [0.11, 0.12, 0.1 * tower]),
 					...vents(7, [0, 0.1], [-0.86, -0.7], 0.153),
-					...clutter(131, 14, [0.11, 0.135], [-0.86, -0.5], 0.118, 0.02),
+
 					...deckWindows(stern, 15, 0.012, 0.05, 0.006),
 					...windows(10, 0.152, [-0.86, -0.52], 0.03, 0.009),
 					...windows(10, 0.152, [-0.86, -0.52], -0.01, 0.009),
@@ -345,6 +338,7 @@ export const BATTLECRUISER: ShipDesign = {
 					}),
 					...pipes(2, 0.16, [-0.8, -0.6], 0.05, 0.016),
 					mast([0.05, -0.76, 0.15], 0.1, MIRROR),
+					...battleDeck(),
 					...main.nozzles,
 					...slowing.nozzles,
 					...sideLights(0.25, -0.7, -0.01, 0.35),
@@ -381,7 +375,7 @@ export const CRUISER: ShipDesign = {
 		},
 		build: ({ engine, flanks, tower }) => {
 			const side = 0.24 + 0.12 * flanks;
-			const main = drive(engine, [
+			const main = capitalDrive(engine, [
 				[0.28, -0.92, 0, 0.08],
 				[0.1, -0.88, 0.01, 0.05]
 			]);
@@ -474,7 +468,7 @@ export const CRUISER: ShipDesign = {
 					belt,
 					...ribs(belt, 9, 'trim', 0.008),
 					...windows(12, side - 0.002, [-0.52, 0.02], 0.04, 0.008),
-					...clutter(37, 10, [0.2, 0.22], [-0.66, -0.1], 0.066, 0.022),
+
 					plate(
 						'hull',
 						bothSides([
@@ -508,7 +502,7 @@ export const CRUISER: ShipDesign = {
 						{ top: 0.9 }
 					),
 					block('accent', [0.112, 0.64, 0.07], [0.03, 0.14, 0.012], MIRROR),
-					...clutter(31, 18, [0.04, 0.12], [-0.6, 0.6], 0.12, 0.028),
+
 					...vents(6, [0, 0.07], [0.36, 0.56], 0.118),
 					...bridge([0, -0.46, 0.16], [0.18, 0.22, 0.16 * tower]),
 					...windows(16, 0.247, [-0.62, 0.1], 0.02, 0.013),
@@ -539,7 +533,7 @@ export const CRUISER: ShipDesign = {
 					),
 					block('faction', [(0.23 + side) / 2, -0.4, 0.085], [side - 0.28, 0.07, 0.016], MIRROR),
 					block('faction', [(0.23 + side) / 2, -0.29, 0.085], [side - 0.28, 0.03, 0.016], MIRROR),
-					...clutter(17, 10, [0.25, side - 0.06], [-0.22, 0.04], 0.088, 0.026),
+
 					// Hangar doors along the sides.
 					block('nozzles', [side - 0.004, -0.24, -0.02], [0.02, 0.26, 0.06], MIRROR),
 					...[-0.375, -0.24, -0.105].map((y) =>
@@ -555,12 +549,13 @@ export const CRUISER: ShipDesign = {
 					block('accent', [0.28, -0.8, 0], [0.262, 0.04, 0.25], { bevel: 0.05, mirror: true }),
 					block('trim', [0.28, -0.9, 0], [0.268, 0.02, 0.256], { bevel: 0.05, mirror: true }),
 					block('hull', [0.28, -0.7, 0.1], [0.12, 0.14, 0.05], { front: [0.8, 0.5], mirror: true }),
-					...clutter(39, 8, [0.2, 0.36], [-0.78, -0.64], 0.112, 0.024),
+
 					...windows(5, 0.41, [-0.76, -0.64], -0.02, 0.01),
 					...vents(4, [0.28, 0.12], [-0.92, -0.82], 0.12),
 					...pipes(3, 0.22, [-0.76, -0.62], 0.118, 0.018),
 					block('plating', [0, -0.82, 0.01], [0.32, 0.14, 0.2], { bevel: 0.04 }),
 					mast([0.05, -0.64, 0.17], 0.16, MIRROR),
+					...cruiserDeck(side),
 					...main.nozzles,
 					...slowing.nozzles,
 					...sideLights(side + 0.01, 0.02, -0.01, 0.45),
@@ -601,7 +596,7 @@ export const DREADNOUGHT: ShipDesign = {
 			const tip = 0.12 + 0.86 * prongs;
 			const side = 0.28 + 0.1 * flanks;
 			const batteries = [0.18, 0.06, -0.06, -0.18, -0.3, -0.42];
-			const main = drive(engine, [
+			const main = capitalDrive(engine, [
 				[0.15, -0.93, 0.01, 0.055],
 				[0.28, -0.9, 0, 0.038],
 				[0.28, -0.9, 0.07, 0.02],
@@ -659,7 +654,7 @@ export const DREADNOUGHT: ShipDesign = {
 					block('accent', [0.09, tip * 0.7, 0.049], [0.016, tip * 0.2, 0.01], MIRROR),
 					...windows(26, 0.0655, [0.16, tip * 0.8], 0.0, 0.007),
 					...windows(26, 0.0655, [0.16, tip * 0.8], -0.025, 0.007),
-					...clutter(41, 26, [0.1, 0.155], [0.08, tip * 0.5], 0.066, 0.016),
+
 					...vents(8, [0.115, 0.03], [tip * 0.62, tip * 0.78], 0.052),
 
 					// The launch deck, and the dark mouth of the hangar behind it.
@@ -702,9 +697,7 @@ export const DREADNOUGHT: ShipDesign = {
 						{ top: 0.93 }
 					),
 					block('plating', [0, -0.42, 0.125], [0.15, 0.46, 0.035], { front: [0.6, 0.7] }),
-					...clutter(51, 34, [0.03, 0.12], [-0.66, -0.1], 0.111, 0.016),
-					...clutter(61, 30, [0.15, 0.2], [-0.64, -0.12], 0.079, 0.016),
-					...clutter(71, 24, [0.24, 0.28], [-0.6, -0.06], 0.044, 0.016),
+
 					...pipes(4, 0.145, [-0.64, -0.36], 0.084, 0.01),
 					...vents(10, [0, 0.07], [-0.3, -0.12], 0.114),
 					...windows(34, 0.222, [-0.64, -0.14], 0.06, 0.007),
@@ -771,8 +764,9 @@ export const DREADNOUGHT: ShipDesign = {
 					block('accent', [0.24, -0.82, 0.01], [0.204, 0.02, 0.21], { bevel: 0.03, mirror: true }),
 					block('plating', [0, -0.89, 0.01], [0.62, 0.05, 0.16], { bevel: 0.03 }),
 					...vents(7, [0.24, 0.11], [-0.86, -0.72], 0.112),
-					...clutter(81, 16, [0.03, 0.12], [-0.88, -0.74], 0.09, 0.018),
+
 					...windows(8, 0.342, [-0.86, -0.68], 0.03, 0.007),
+					...dreadnoughtDeck(tip),
 					...main.nozzles,
 					...slowing.nozzles,
 					...sideLights(side + 0.006, 0.12, -0.01, 0.22),
@@ -803,380 +797,4 @@ export const DREADNOUGHT: ShipDesign = {
 	}
 };
 
-/** How far the upper wedge of the spearhead reaches to each side at `y`, from its nose back. */
-const spearEdge = (y: number) => 0.018 + (0.382 * (0.98 - y)) / 1.7;
-
-/** Boxes on the spearhead's deck between `back` and `front`, kept to `share` of the way out to its edge. */
-function deckClutter(
-	seed: number,
-	share: number,
-	back: number,
-	front: number,
-	z: number,
-	size: number
-): ModelPart[] {
-	const parts: ModelPart[] = [];
-	for (let y = back; y < front; y += 0.1)
-		parts.push(
-			...clutter(seed + y * 100, 6, [0.03, spearEdge(y + 0.1) * share], [y, y + 0.1], z, size)
-		);
-	return parts;
-}
-
-/** A circle seen from above, as an outline for `plate`. */
-const circle = (x: number, y: number, r: number, sides = 18): [number, number][] =>
-	Array.from({ length: sides }, (_, i) => {
-		const angle = (i / sides) * Math.PI * 2;
-		return [x + Math.cos(angle) * r, y + Math.sin(angle) * r];
-	});
-
-/** A flat round habitat deck on a short stalk, with lit windows around its rim. */
-function habitatDish(x: number, y: number, z: number, r: number): ModelPart[] {
-	const lift = r * 0.5;
-	return [
-		block('plating', [x, y, z + lift / 2], [r * 0.3, r * 0.3, lift], MIRROR),
-		plate('hull', circle(x, y, r), [z + lift, z + lift + r * 0.14], { top: 0.85, mirror: true }),
-		plate('plating', circle(x, y, r * 0.55), [z + lift + r * 0.14, z + lift + r * 0.2], {
-			mirror: true
-		}),
-		...Array.from({ length: 10 }, (_, i) => {
-			const angle = (i / 10) * Math.PI * 2;
-			return block(
-				'windows',
-				[x + Math.cos(angle) * r * 0.93, y + Math.sin(angle) * r * 0.93, z + lift + r * 0.07],
-				[r * 0.08, r * 0.08, r * 0.05],
-				{ light: 'steady', mirror: true }
-			);
-		})
-	];
-}
-
-/** A flat radar array tilted up on a mast, and a small tracking head beside it. */
-function radar(x: number, y: number, z: number, size: number): ModelPart[] {
-	return [
-		mast([x, y, z], size * 1.2, MIRROR),
-		block('trim', [x, y + size * 0.1, z + size * 1.3], [size * 1.4, size * 0.12, size * 0.7], {
-			front: [1, 0.6],
-			mirror: true
-		}),
-		block('plating', [x + size * 0.9, y, z + size * 0.25], [size * 0.4, size * 0.4, size * 0.5], {
-			bevel: size * 0.05,
-			mirror: true
-		}),
-		block(
-			'nozzles',
-			[x + size * 0.9, y + size * 0.1, z + size * 0.65],
-			[size * 0.3, size * 0.3, size * 0.3],
-			{
-				round: true,
-				mirror: true
-			}
-		)
-	];
-}
-
-/** The spearhead's command tower: a stepped neck under a wide bridge, with sensor globes on top. */
-function commandTower(z: number, height: number): ModelPart[] {
-	const h = 0.12 * height;
-	const neck = block('hull', [0, -0.67, z + h * 0.35], [0.07, 0.09, h * 0.7], { bevel: 0.008 });
-	const deck = block('hull', [0, -0.655, z + h * 0.82], [0.2, 0.07, h * 0.26], {
-		bevel: 0.01,
-		front: [0.75, 0.7]
-	});
-	return [
-		block('plating', [0, -0.68, z + 0.012], [0.12, 0.13, 0.024], { bevel: 0.008 }),
-		neck,
-		...ribs(neck, 5, 'plating', 0.006),
-		deck,
-		band(deck, [0.15, 0.3], 'faction', 0.004),
-		...deckWindows(deck, 12, h * 0.07, h * 0.1, 0.004),
-		block('plating', [0, -0.67, z + h + 0.008], [0.16, 0.05, 0.016], { bevel: 0.005 }),
-		...[-1, 1].flatMap((side) => [
-			mast([side * 0.05, -0.67, z + h + 0.016], 0.018),
-			lathe(
-				'plating',
-				[side * 0.05, z + h + 0.046],
-				[
-					[-0.685, 0],
-					[-0.678, 0.011],
-					[-0.67, 0.015],
-					[-0.662, 0.011],
-					[-0.655, 0]
-				]
-			)
-		]),
-		mast([0, -0.69, z + h + 0.016], 0.08),
-		mast([0.02, -0.7, z + h + 0.016], 0.05)
-	];
-}
-
-export const SPEARHEAD: ShipDesign = {
-	id: 'spearhead',
-	name: 'Spearhead',
-	maker: 'corran',
-	tier: 7,
-	description:
-		'A flying arrowhead with a hangar down its back. It carries more fighters than some systems have pilots.',
-	model: {
-		finish: 1,
-		details: {
-			engine: engineType('Bells'),
-			spine: { label: 'Spine height', min: 0.5, max: 1.6, step: 0.05, start: 1 },
-			tower: { label: 'Bridge height', min: 0.5, max: 1.8, step: 0.05, start: 1 },
-			doors: { label: 'Hangar door length', min: 0.4, max: 1, step: 0.05, start: 1 }
-		},
-		build: ({ engine, spine, tower, doors }) => {
-			const rise = 0.03 * spine;
-			const top = 0.05 + rise * 2;
-			const doorFront = -0.25 + 0.75 * doors;
-			/** The inner edge of a hangar door at `y`, which follows the spine. */
-			const doorEdge = (y: number) => 0.175 - 0.16 * (y + 0.25);
-			const main = drive(engine, [
-				[0, -0.93, -0.02, 0.075],
-				[0.2, -0.92, -0.02, 0.075],
-				[0.34, -0.9, -0.035, 0.04]
-			]);
-			const slowing = retroDrive([
-				[0.05, 0.86, -0.055, 0.005],
-				...[0.6, 0.35, 0.1, -0.15, -0.4, -0.62].map(
-					(y): [number, number, number, number, boolean] => [
-						spearEdge(y) - 0.012,
-						y,
-						-0.065,
-						0.006,
-						true
-					]
-				)
-			]);
-			/** Short runs of windows that follow the slanted sides, a little inside them. */
-			const sideWindows = (z: number, inset: number) =>
-				Array.from({ length: 12 }, (_, i) => {
-					const back = -0.7 + i * 0.13;
-					return windows(6, spearEdge(back + 0.065) - inset, [back, back + 0.13], z, 0.006);
-				}).flat();
-			const batteries = [-0.6, -0.48, -0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36, 0.48];
-			return {
-				parts: [
-					// The lower and upper wedges, with a dark trench between them along the sides.
-					plate(
-						'hull',
-						bothSides([
-							[0.02, 0.99],
-							[0.4, -0.72],
-							[0.4, -0.8]
-						]),
-						[-0.1, -0.03],
-						{ top: 0.97 }
-					),
-					plate(
-						'plating',
-						bothSides([
-							[0.015, 0.96],
-							[0.385, -0.72],
-							[0.385, -0.8]
-						]),
-						[-0.03, -0.005]
-					),
-					...sideWindows(-0.018, 0.017),
-					plate(
-						'hull',
-						bothSides([
-							[0.018, 0.98],
-							[0.4, -0.72],
-							[0.4, -0.8]
-						]),
-						[-0.005, 0.05],
-						{ top: 0.94 }
-					),
-
-					// Markings on the nose and along both edges.
-					plate(
-						'faction',
-						bothSides([
-							[0.016, 0.965],
-							[0.05, 0.8]
-						]),
-						[0.047, 0.053]
-					),
-					plate(
-						'faction',
-						[
-							[0.03, 0.93],
-							[0.04, 0.93],
-							[spearEdge(-0.62) - 0.03, -0.62],
-							[spearEdge(-0.62) - 0.045, -0.62]
-						],
-						[0.044, 0.05],
-						MIRROR
-					),
-
-					// The hangar doors down the back, either side of the spine.
-					plate(
-						'nozzles',
-						[
-							[doorEdge(doorFront), doorFront],
-							[doorEdge(doorFront) + 0.02, doorFront],
-							[0.215, -0.25],
-							[0.175, -0.25]
-						],
-						[0.05, 0.056],
-						MIRROR
-					),
-					...Array.from({ length: Math.round(8 * doors) }, (_, i) => {
-						const y = -0.22 + i * 0.09;
-						return block('trim', [doorEdge(y) + 0.01, y, 0.057], [0.024, 0.004, 0.002], MIRROR);
-					}),
-
-					// The spine, in steps, rising toward the stern.
-					plate(
-						'plating',
-						bothSides([
-							[0.01, 0.6],
-							[0.2, -0.4],
-							[0.2, -0.78]
-						]),
-						[0.05, 0.05 + rise],
-						{ top: 0.93 }
-					),
-					plate(
-						'hull',
-						bothSides([
-							[0.008, 0.25],
-							[0.12, -0.45],
-							[0.12, -0.76]
-						]),
-						[0.05 + rise, top],
-						{ top: 0.92 }
-					),
-					plate(
-						'faction',
-						bothSides([
-							[0.005, 0.22],
-							[0.012, 0.15]
-						]),
-						[top, top + 0.003]
-					),
-					...clutter(91, 40, [0.03, 0.12], [-0.7, -0.35], 0.05 + rise, 0.014),
-					...clutter(93, 30, [0.02, 0.1], [-0.7, -0.4], top, 0.012),
-					...clutter(95, 30, [0.22, 0.25], [-0.66, -0.3], 0.05, 0.014),
-					...vents(12, [0.06, 0.04], [-0.42, 0.1], 0.05 + rise),
-					...windows(30, 0.121, [-0.74, -0.47], 0.05 + rise * 1.5, 0.006),
-
-					// The stern superstructure and its two bridge towers.
-					block('hull', [0, -0.64, top + 0.03], [0.26, 0.24, 0.06], {
-						front: [0.7, 0.8],
-						bevel: 0.015
-					}),
-					...commandTower(top + 0.06, tower),
-					// The fighters' loading bay opens out of the front of the superstructure.
-					block('nozzles', [0, -0.523, top + 0.026], [0.13, 0.008, 0.034], { bevel: 0.002 }),
-					block('trim', [0, -0.522, top + 0.046], [0.15, 0.01, 0.006]),
-					block('accent', [0, -0.522, top + 0.006], [0.15, 0.01, 0.006]),
-					...windows(6, 0.05, [-0.51, -0.43], top + 0.002, 0.004),
-					...windows(6, 0.02, [-0.51, -0.43], top + 0.002, 0.004),
-					...habitatDish(0.105, -0.6, top + 0.06, 0.03),
-					...radar(0.1, -0.73, top + 0.06, 0.016),
-					...radar(0.075, -0.68, top + 0.12 * tower + 0.08, 0.009),
-					block('plating', [0.11, -0.73, top + 0.07], [0.05, 0.08, 0.02], {
-						bevel: 0.005,
-						...MIRROR
-					}),
-					...clutter(97, 16, [0.04, 0.12], [-0.76, -0.54], top + 0.06, 0.01),
-
-					// Terraces stepping up the upper wedge, as on a real hull built in layers.
-					...[0.85, 0.7].map((share, i) =>
-						plate(
-							i ? 'plating' : 'hull',
-							bothSides([
-								[0.014, 0.9 - i * 0.12],
-								[0.4 * share, -0.6 + i * 0.04],
-								[0.4 * share, -0.7]
-							]),
-							[0.05, 0.056 + i * 0.006],
-							{ top: 0.95 }
-						)
-					),
-					// Armor belts and gun galleries along both sides, inside the edge.
-					...Array.from({ length: 14 }, (_, i) => {
-						const y = -0.66 + i * 0.11;
-						const x = spearEdge(y + 0.05) * 0.94 - 0.028;
-						return block(i % 3 ? 'plating' : 'trim', [x, y + 0.05, 0.05], [0.04, 0.09, 0.014], {
-							bevel: 0.004,
-							...MIRROR
-						});
-					}),
-					...Array.from({ length: 28 }, (_, i) => {
-						const y = -0.7 + i * 0.058;
-						return block(
-							'nozzles',
-							[spearEdge(y) - 0.004, y, -0.017],
-							[0.01, 0.012, 0.022],
-							MIRROR
-						);
-					}),
-					...Array.from({ length: 9 }, (_, i) => {
-						const y = -0.62 + i * 0.16;
-						return block('trim', [spearEdge(y) - 0.07, y, -0.06], [0.08, 0.05, 0.03], {
-							bevel: 0.006,
-							...MIRROR
-						});
-					}),
-					...deckClutter(101, 0.7, -0.3, 0.34, 0.058, 0.009),
-					...deckClutter(103, 0.42, -0.5, 0.62, 0.064, 0.012),
-
-					// Launch bays for the fighters on the forward deck, lit down their length.
-					...[0.06, 0.1].flatMap((x) => [
-						block('nozzles', [x, 0.32, 0.063], [0.022, 0.34, 0.004], MIRROR),
-						...windows(9, x - 0.011, [0.17, 0.48], 0.066, 0.003),
-						...windows(9, x + 0.011, [0.17, 0.48], 0.066, 0.003),
-						block('accent', [x, 0.5, 0.064], [0.026, 0.008, 0.004], MIRROR)
-					]),
-					// Docking ports along the spine, each a collar with a light.
-					...[-0.35, -0.2, -0.05].flatMap((y) => [
-						block('trim', [0.17, y, 0.062], [0.032, 0.032, 0.008], { bevel: 0.004, ...MIRROR }),
-						block('nozzles', [0.17, y, 0.065], [0.018, 0.018, 0.006], { round: true, ...MIRROR }),
-						block('windows', [0.185, y + 0.012, 0.068], [0.004, 0.004, 0.004], {
-							light: 'blink',
-							...MIRROR
-						})
-					]),
-
-					// The engine block.
-					block('hull', [0, -0.84, -0.025], [0.78, 0.14, 0.17], { front: [1, 0.85], bevel: 0.03 }),
-					block('plating', [0.2, -0.86, -0.02], [0.2, 0.12, 0.19], { bevel: 0.03, mirror: true }),
-					block('accent', [0.2, -0.88, -0.02], [0.204, 0.015, 0.192], {
-						bevel: 0.03,
-						mirror: true
-					}),
-					...vents(6, [0.3, 0.06], [-0.88, -0.78], 0.06),
-					...main.nozzles,
-					...slowing.nozzles,
-					...sideLights(0.4, -0.76, -0.02, 0.4),
-					...sideLights(0.03, 0.95, -0.03, 0.2)
-				],
-				engines: main.engines,
-				retros: slowing.retros,
-				hardpoints: {
-					guns: [
-						...pair(0.03, 0.9, 0.03),
-						...pair(0.06, 0.8, 0.03),
-						...pair(0.09, 0.7, 0.03),
-						...pair(0.12, 0.6, 0.03),
-						...pair(0.15, 0.5, 0.03),
-						...pair(0.18, 0.4, 0.03)
-					],
-					turrets: [
-						...batteries.flatMap((y) => pair(spearEdge(y) - 0.05, y, 0.05)),
-						...pair(0.16, -0.5, 0.05 + rise),
-						...pair(0.16, -0.3, 0.05 + rise),
-						...pair(0.09, -0.55, top),
-						...pair(0.09, -0.4, top),
-						...pair(0.3, -0.8, 0.06),
-						[0, 0.4, 0.05],
-						[0, -0.2, top]
-					]
-				}
-			};
-		}
-	}
-};
+export { SPEARHEAD } from './spearhead';

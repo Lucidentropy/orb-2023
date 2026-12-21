@@ -1,3 +1,4 @@
+import { capitalDrive, thresholdDeck, bulwarkDeck } from './capitalParts';
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import {
 	block,
@@ -91,11 +92,11 @@ export const THRESHOLD: ShipDesign = {
 		},
 		details: {},
 		build: () => {
-			const main = drive(1, [
+			const main = capitalDrive(1, [
 				[0.055, -0.95, 0.055, 0.04],
 				[0.055, -0.95, -0.055, 0.04]
 			]);
-			const pods = drive(0, [[0.33, -0.28, 0, 0.03]]);
+			const pods = capitalDrive(0, [[0.33, -0.28, 0, 0.03]]);
 			const spine = block('plating', [0, 0.27, 0], [0.045, 0.72, 0.045]);
 			const core = block('plating', [0, -0.3, 0], [0.09, 0.2, 0.09], ROUND);
 			return {
@@ -105,7 +106,7 @@ export const THRESHOLD: ShipDesign = {
 					block('plating', [0, 0.8, 0.05], [0.06, 0.28, 0.025], { bevel: 0.006 }),
 					block('hull', [0, 0.72, -0.06], [0.05, 0.14, 0.05], { bevel: 0.008 }),
 					block('trim', [0.048, 0.84, 0], [0.012, 0.22, 0.05], MIRROR),
-					...clutter(17, 18, [0.01, 0.04], [0.64, 0.96], 0.04, 0.008),
+
 					...windows(14, 0.044, [0.66, 0.95], 0.015, 0.006),
 					...[0.9, 0.82, 0.7].map((y, i) => mast([0, y, 0.06], 0.08 + 0.03 * (i % 2))),
 					mast([0.025, 0.76, 0.06], 0.06),
@@ -130,7 +131,7 @@ export const THRESHOLD: ShipDesign = {
 						{ top: 0.8 }
 					),
 					block('plating', [0, -0.2, 0.025], [0.12, 0.28, 0.03], { bevel: 0.008 }),
-					...clutter(23, 16, [0.05, 0.26], [-0.32, -0.1], 0.02, 0.01),
+
 					block('hull', [0.33, -0.19, 0], [0.065, 0.2, 0.05], {
 						bevel: 0.012,
 						front: [0.7, 0.8],
@@ -163,6 +164,7 @@ export const THRESHOLD: ShipDesign = {
 						arc: [0.55, 0.95]
 					},
 					block('plating', [0.2, -0.6, 0], [0.12, 0.1, 0.06], { bevel: 0.01, mirror: true }),
+					...thresholdDeck(),
 					...main.nozzles,
 					...pods.nozzles,
 					...sideLights(0.36, -0.2, 0, 0.3)
@@ -385,7 +387,7 @@ export const BULWARK: ShipDesign = {
 		},
 		details: {},
 		build: () => {
-			const main = drive(0, [
+			const main = capitalDrive(0, [
 				[0.055, -0.86, 0.035, 0.04],
 				[0.055, -0.86, -0.045, 0.04],
 				[0.15, -0.84, -0.005, 0.04]
@@ -426,13 +428,13 @@ export const BULWARK: ShipDesign = {
 						[0.06, 0.08],
 						{ top: 0.9 }
 					),
-					...clutter(11, 24, [0.03, 0.16], [0.56, 0.86], 0.08, 0.014),
+
 					// The neck, and the long body behind it.
 					block('hull', [0, 0.28, 0], [0.13, 0.42, 0.11], { bevel: 0.015 }),
 					...ribs(block('plating', [0, 0.28, 0], [0.13, 0.42, 0.11]), 6, 'plating', 0.02),
 					body,
 					...ribs(body, 8, 'plating', 0.02),
-					...clutter(13, 40, [0.02, 0.12], [-0.78, 0.06], 0.085, 0.016),
+
 					...vents(10, [0.08, 0.04], [-0.7, 0], 0.088),
 					...bridge([0, -0.12, 0.085], [0.07, 0.08, 0.06]),
 
@@ -450,6 +452,7 @@ export const BULWARK: ShipDesign = {
 
 					// The engines at the stern.
 					block('hull', [0, -0.8, 0], [0.36, 0.1, 0.18], { bevel: 0.02 }),
+					...bulwarkDeck(),
 					...main.nozzles,
 					...slowing.nozzles,
 					...sideLights(0.34, -0.5, 0, 0.3),
