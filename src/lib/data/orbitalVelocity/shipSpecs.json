@@ -606,8 +606,8 @@
 		"fuel": 9,
 		"mass": 6000,
 		"upgradeSpace": 760,
-		"guns": 8,
-		"turrets": 24,
+		"guns": 2,
+		"turrets": 48,
 		"price": 22000000
 	},
 	"moth": {

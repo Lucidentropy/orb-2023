@@ -544,6 +544,18 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: 'mortar-battery',
 		effects: {}
 	},
+	'artillery-battery': {
+		id: 'artillery-battery',
+		group: 'turrets',
+		name: 'Artillery battery',
+		description:
+			'Three very long guns in a slow turret that only turns a little way. It fires all three in a row, and the shells reach across most of a system.',
+		mass: 70,
+		price: 1400000,
+		mount: 'heavy',
+		weapon: 'artillery',
+		effects: {}
+	},
 	'hammer-rockets': {
 		id: 'hammer-rockets',
 		group: 'launchers',
@@ -916,8 +928,8 @@ export function stockFit(id: ShipClassId): ShipFit {
 		heavy: 'naval-battery'
 	};
 	let room = upgradeSpace;
-	const mounts = hardpoints.map(({ mount }) => {
-		const outfit = stock[mount];
+	const mounts = hardpoints.map(({ mount, outfit: own }) => {
+		const outfit = own ?? stock[mount];
 		if (!left[mount] || OUTFITS[outfit].mass > room) return null;
 		left[mount]--;
 		room -= OUTFITS[outfit].mass;

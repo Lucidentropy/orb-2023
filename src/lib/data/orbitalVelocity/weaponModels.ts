@@ -572,6 +572,40 @@ const MODELS: Record<WeaponLook, WeaponModel> = {
 		flash: 2.2,
 		painted: true
 	},
+	artillery: {
+		base: [
+			box('nozzles', [0, -0.05, 0.01], [1.5, 1.6, 0.06], { bevel: 0.2 }),
+			box('hull', [0, -0.1, 0.17], [1.28, 1.3, 0.28], { front: [0.86, 0.8], bevel: 0.16 }),
+			box('plating', [0, -0.18, 0.34], [0.9, 0.86, 0.07], { front: [0.8, 1], bevel: 0.08 }),
+			box('trim', [0, 0.5, 0.2], [1.02, 0.1, 0.2], { bevel: 0.03 }),
+			// A rangefinder across the back, and a cupola for the gun layer on each side.
+			box('plating', [0, -0.66, 0.3], [1.7, 0.14, 0.14], { bevel: 0.03 }),
+			tube('plating', [0.85, 0.3], [-0.74, -0.58], 0.16),
+			lit([0.85, -0.56, 0.3], [0.08, 0.02, 0.06]),
+			tube('trim', [0.36, 0.4], [-0.4, -0.2], 0.16),
+			lit([0.36, -0.19, 0.42], [0.08, 0.02, 0.04]),
+			box('faction', [0, -0.3, 0.38], [0.08, 0.5, 0.02]),
+			...[-0.5, -0.2, 0.1].map((y) => box('nozzles', [0.62, y, 0.14], [0.04, 0.16, 0.12])),
+			...[0, 0.27].map((x) => box('nozzles', [x, 0.56, 0.2], [0.2, 0.08, 0.2], { round: true }))
+		],
+		barrels: [
+			...[0, 0.27].flatMap((x) => [
+				tube('plating', [x, 0.2], [0.5, 1.1], 0.19),
+				tube('nozzles', [x, 0.2], [1.05, 2.4], 0.13),
+				tube('plating', [x, 0.2], [2.35, 3.3], 0.1),
+				...rings('trim', [x, 0.2], [0.75, 1.0], 2, 0.21, 0.05),
+				tube('trim', [x, 0.2], [2.3, 2.42], 0.15),
+				bore('nozzles', [x, 0.2], [3.28, 3.5], 0.15)
+			])
+		],
+		muzzles: [
+			[-0.27, 3.5, 0.2],
+			[0, 3.5, 0.2],
+			[0.27, 3.5, 0.2]
+		],
+		flash: 3,
+		painted: true
+	},
 	pod: {
 		base: [
 			tube('plating', [0, 0], [-0.75, 0.75], 0.85, { bevel: 0.2, segments: 12 }),

@@ -2,6 +2,7 @@ import { LATE_SHOW } from './lateShow';
 import * as facets from './facetShips';
 import * as vintage from './vintageShips';
 import * as sund from './sund';
+import { BREAKWATER } from './breakwater';
 import { BULWARK } from './bulwark';
 import { CALIPER } from './caliper';
 import { CAMPER } from './camper';
@@ -144,7 +145,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	mantle: shipClass(sund.mantle),
 	caliper: shipClass(CALIPER),
 	dreadnought: shipClass(DREADNOUGHT),
-	breakwater: shipClass(sund.carrier),
+	breakwater: shipClass(BREAKWATER),
 	spearhead: shipClass(SPEARHEAD),
 	dinghy: shipClass(catalog.dinghy),
 	jitney: shipClass(catalog.jitney),

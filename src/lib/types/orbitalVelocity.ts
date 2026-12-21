@@ -345,6 +345,8 @@ export interface ShipShape {
 	retros?: ShipRetro[];
 	/** Shades the underside like the decks of large ships, for one with detail there. */
 	bellyShade?: boolean;
+	/** How many times finer its panel lines are than usual, for a ship built to look larger than it is. */
+	panels?: number;
 	/** Where weapons can go. A ship only has as many as its specs allow, the first ones first. */
 	hardpoints: {
 		guns: Hardpoint['at'][];
@@ -369,6 +371,8 @@ export interface Hardpoint {
 	arc?: number;
 	/** Where a turret points at rest, in radians clockwise from the nose. The nose if left out. */
 	facing?: number;
+	/** What a heavy mount comes with. A naval battery if left out. */
+	outfit?: OutfitId;
 }
 
 export type WeaponId =
@@ -397,6 +401,7 @@ export type WeaponId =
 	| 'rail-battery'
 	| 'lance-battery'
 	| 'mortar-battery'
+	| 'artillery'
 	| 'rocket'
 	| 'hammer-rocket'
 	| 'missile'
@@ -476,6 +481,7 @@ export type WeaponLook =
 	| 'rail-battery'
 	| 'lance-battery'
 	| 'mortar-battery'
+	| 'artillery'
 	| 'pod'
 	| 'heavy-pod'
 	| 'launcher'
@@ -700,6 +706,7 @@ export type OutfitId =
 	| 'rail-battery'
 	| 'lance-battery'
 	| 'mortar-battery'
+	| 'artillery-battery'
 	| 'hammer-rockets'
 	| 'stiletto-launcher'
 	| 'swarm-rack'

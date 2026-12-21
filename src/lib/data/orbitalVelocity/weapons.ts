@@ -512,6 +512,28 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		smoke: { life: 0.9, width: 2, endWidth: 7, density: 0.4, color: [0.22, 0.2, 0.2] },
 		turret: { turn: 0.5, gain: 0.8, aim: 0.05, prefers: 'large' }
 	},
+	artillery: {
+		id: 'artillery',
+		guidance: 'bolt',
+		look: 'artillery',
+		type: 'explosive',
+		shot: 'shell',
+		flash: 3.2,
+		reload: 7,
+		recoil: 1.5,
+		life: 3.8,
+		speed: 1400,
+		damage: { shield: 150, hull: 340 },
+		spread: 0.004,
+		impact: 4200,
+		color: [1, 0.56, 0.22],
+		length: 42,
+		width: 7,
+		blast: 120,
+		salvo: { count: 3, gap: 0.2, fan: 0.012 },
+		smoke: { life: 0.7, width: 1.5, endWidth: 5, density: 0.3, color: [0.24, 0.22, 0.21] },
+		turret: { turn: 0.12, gain: 0.18, aim: 0.012, prefers: 'large', arc: 0.75 }
+	},
 	rocket: {
 		id: 'rocket',
 		guidance: 'rocket',

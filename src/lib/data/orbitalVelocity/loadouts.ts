@@ -60,8 +60,8 @@ export function npcFit(id: ShipClassId, random: Random, faction?: FactionId): Sh
 		heavy: () => 'naval-battery'
 	};
 	const editions: (WeaponEditionId | null)[] = [];
-	const mounts = hardpoints.map(({ mount }, index) => {
-		const outfit = choose[mount]();
+	const mounts = hardpoints.map(({ mount, outfit: own }, index) => {
+		const outfit = own ?? choose[mount]();
 		const roll = random();
 		let odds = 0;
 		const edition = (Object.entries(kit.editions ?? {}) as [WeaponEditionId, number][]).find(

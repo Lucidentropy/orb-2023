@@ -1,6 +1,8 @@
 import { afterPaint } from '$lib/client/afterPaint';
 import { WEAPON_MODELS } from '$lib/data/orbitalVelocity/weaponModels';
 import { fitted } from '$lib/data/orbitalVelocity/fittings';
+import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
+import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import { exhaustSparks, exhaustTrail, RETRO_TRAIL } from '$lib/data/orbitalVelocity/effects';
 import type {
 	Hardpoint,
@@ -952,7 +954,7 @@ export class ShipRenderer {
 		gl.bindTexture(gl.TEXTURE_2D, shade ? built.heights! : null);
 		gl.uniformMatrix3fv(this.uniforms['hull.uRotation'], false, this.rotation);
 		gl.uniform1f(this.uniforms['hull.uReach'], reach);
-		gl.uniform1f(this.uniforms['hull.uPanels'], panelsFor(stats.length));
+		gl.uniform1f(this.uniforms['hull.uPanels'], panelsFor(stats.length) * (shape.panels ?? 1));
 		gl.uniform3fv(this.uniforms['hull.uAccent'], accent);
 		gl.uniform3fv(this.uniforms['hull.uFaction'], faction);
 		gl.uniform3fv(this.uniforms['hull.uFlame'], exhaust.color);
@@ -1002,9 +1004,15 @@ export class ShipRenderer {
 		}
 		if (shade) gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
 		const resting = () =>
-			(shape.hardpoints.heavy ?? []).map(
-				(place): ShownWeapon => ({ mount: 'heavy', ...place, aim: 0 })
-			);
+			(shape.hardpoints.heavy ?? []).map((place): ShownWeapon => {
+				const id = place.outfit && OUTFITS[place.outfit].weapon;
+				return {
+					mount: 'heavy',
+					...place,
+					aim: place.facing ?? 0,
+					weapon: id ? WEAPONS[id] : undefined
+				};
+			});
 		for (const shown of weapons ?? resting()) {
 			const scale = weaponsAlone ?? scaleOf(shown, stats.length);
 			const { at, aim: wanted, recoil = 0 } = shown;

@@ -229,6 +229,20 @@ describe('Turret handling', () => {
 		const swapped = fit.mounts.with(heavy[0] - 1, 'point-defense');
 		assert.ok(readFit('evensong', { ...fit, mounts: swapped }));
 	});
+	test('the Breakwater comes with its own artillery, for players and traffic alike', async () => {
+		const { hardpointsOf, readFit, stockFit } = await data('outfits');
+		const { npcFit } = await data('loadouts');
+		const points = hardpointsOf('breakwater');
+		const heavy = points.flatMap(({ mount }, i) => (mount === 'heavy' ? [i] : []));
+		const count = (kind) => points.filter(({ mount }) => mount === kind).length;
+		assert.equal(heavy.length, 4);
+		assert.ok(count('turret') > 10 * count('gun'));
+		for (const fit of [stockFit('breakwater'), npcFit('breakwater', () => 0.5)]) {
+			for (const i of heavy) assert.equal(fit.mounts[i], 'artillery-battery');
+			assert.ok(readFit('breakwater', fit));
+		}
+		assert.equal(stockFit('evensong').mounts.at(-1), 'naval-battery');
+	});
 });
 
 describe('Weapons in flight', () => {
