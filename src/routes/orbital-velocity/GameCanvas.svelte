@@ -244,8 +244,6 @@
 	const TRADER_LANDING_SECONDS = 1.6;
 	/** How far the pointer moves before a press becomes a drag, in pixels. */
 	const DRAG_START = 4;
-	/** The least width of the view for the comm box to fit beside the hint lines. */
-	const RADIO_BESIDE_HINTS = 1200;
 	/** Seconds out in a system before the ships a mission is about turn up. */
 	const MISSION_SHIPS_WAIT = 4;
 	/** Whoever a mission sets on the pilot: the chance they find them in each system, and how long it takes, in seconds. */
@@ -840,6 +838,8 @@
 	let dragged = false;
 	/** Where the mouse is over the view, in pixels. */
 	let pointer: { x: number; y: number } | null = null;
+	/** Whether the mouse is on a message that can be clicked to target who sent it. */
+	let onMessage = $state(false);
 
 	/** What the view is centered on while editing, or null for the own ship. */
 	let focus: { x: number; y: number } | null = null;
@@ -887,6 +887,7 @@
 		dragged = false;
 		if (panel !== 'system' || port || jump || event.button !== 0) return;
 		const { offsetX, offsetY } = event;
+		if (speakerAt(offsetX, offsetY)) return;
 		const { x, y } = toSystem(offsetX, offsetY);
 		const object = (target && objectAt([target], x, y)) ?? objectUnder(event);
 		if (!object) return;
@@ -937,8 +938,20 @@
 		edits++;
 	}
 
+	/** The ship whose message is at a point of the view, while ships can be targeted. */
+	const speakerAt = (x: number, y: number) =>
+		port || inHyperspace ? null : (radio.speakerAt(x, y) ?? events.speakerAt(x, y));
+
+	function aimAtSpeaker(id: string) {
+		const ship = shown.find(([other]) => other === id)?.[1];
+		if (ship && canTarget(ship) && !unseen(id)) aimAtShip(id);
+		else reply('That ship can’t be targeted any more');
+	}
+
 	function onClick(event: MouseEvent) {
 		if (port || dragged || inHyperspace) return;
+		const speaker = speakerAt(event.offsetX, event.offsetY);
+		if (speaker) return aimAtSpeaker(speaker);
 		const { x, y } = toSystem(event.offsetX, event.offsetY);
 		const ship = shipAt(x, y);
 		const object = objectUnder(event);
@@ -949,6 +962,7 @@
 	}
 
 	function onDoubleClick(event: MouseEvent) {
+		if (speakerAt(event.offsetX, event.offsetY)) return;
 		const object = objectUnder(event);
 		if (object && panel !== 'system' && effectsOf(ownShip).clickToFly) flyTo(object);
 	}
@@ -1292,7 +1306,7 @@
 		if (!caller) return;
 		jobCalled = true;
 		const line = JOB_CALLS[Math.floor(Math.random() * JOB_CALLS.length)];
-		notify(`You are being hailed by ${nameOf(caller[0])}`);
+		notify(`You are being hailed by ${nameOf(caller[0])}`, 'normal', caller[0]);
 		say(caller[0], nameOf(caller[0]), fill(line, { ship: SHIPS[shipClass].name }));
 	}
 
@@ -1335,6 +1349,7 @@
 		const faction = factions.get(id);
 		const scanned = effectsOf(ownShip).scanFaction && !malfunctions.down('scanners');
 		radio.add({
+			speaker: id,
 			name,
 			text,
 			color: scanned && faction ? toHex(FACTIONS[faction].color) : undefined,
@@ -2559,8 +2574,8 @@
 	}
 
 	/** Tells the pilot something in the box at the top of the view. */
-	function notify(text: string, weight?: EventWeight) {
-		events.add(text, weight);
+	function notify(text: string, weight?: EventWeight, speaker?: string) {
+		events.add(text, weight, speaker);
 	}
 
 	/** Answers a key or a click, which only needs a glance. */
@@ -4176,14 +4191,16 @@
 			radio.draw(
 				marks,
 				{
-					x: HUD_GAP,
-					// The hint lines reach under the box where the view is narrow.
-					bottom: h - (boxed ? 0 : barHeight) - HUD_GAP - (w < RADIO_BESIDE_HINTS ? hints : 0),
-					room: w - HUD_GAP * 2
+					left: HUD_GAP,
+					// On a phone the instruments end well above the box.
+					right: w - (w < 640 ? 0 : right) - HUD_GAP,
+					middle: w / 2,
+					bottom: h - (boxed ? 8 : barHeight) - HUD_GAP - hints
 				},
 				palette,
 				isCalm()
 			);
+			onMessage = !!pointer && speakerAt(pointer.x, pointer.y) !== null;
 			if (graphics.metrics && !menuOpen)
 				stats.draw(
 					marks,
@@ -4257,7 +4274,7 @@
 			class={[
 				'absolute inset-0 block h-full w-full touch-manipulation outline-none',
 				options.current.pixelated && '[image-rendering:pixelated]',
-				panel === 'system' && 'cursor-grab active:cursor-grabbing'
+				onMessage ? 'cursor-pointer' : panel === 'system' && 'cursor-grab active:cursor-grabbing'
 			]}
 			onclick={onClick}
 			onpointerdown={startDrag}

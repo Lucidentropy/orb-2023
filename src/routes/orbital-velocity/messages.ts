@@ -35,14 +35,34 @@ interface EventPlace {
 	most?: number;
 }
 
+/** Where a message is on screen, and the ship it came from. */
+interface SpokenPlace {
+	speaker: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+/** The ship whose message is at a point of the view. */
+const speakerAt = (places: SpokenPlace[], x: number, y: number) =>
+	places.find(
+		(place) =>
+			x >= place.x && x <= place.x + place.width && y >= place.y && y <= place.y + place.height
+	)?.speaker ?? null;
+
 interface GameEvent {
 	text: string;
+	/** The ship that's calling, for a line that can be clicked to target it. */
+	speaker?: string;
 	weight: EventWeight;
 	from: number;
 	until: number;
 }
 
 export interface RadioCall {
+	/** The ID of the ship that said it. */
+	speaker: string;
 	name: string;
 	text: string;
 	/** Their faction's color, where the pilot can tell. */
@@ -75,13 +95,18 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
 /** What has just happened, newest last, for the box at the top of the view. */
 export class EventLog {
 	private events: GameEvent[] = [];
+	private places: SpokenPlace[] = [];
 
-	add(text: string, weight: EventWeight = 'normal'): void {
+	speakerAt(x: number, y: number): string | null {
+		return speakerAt(this.places, x, y);
+	}
+
+	add(text: string, weight: EventWeight = 'normal', speaker?: string): void {
 		const from = performance.now();
 		const until = from + Math.max(LASTS[weight].ms, readingTime(text));
 		// Something said again moves to the end instead of filling the box.
 		this.events = this.events.filter((event) => event.text !== text);
-		this.events.push({ text, weight, from, until });
+		this.events.push({ text, speaker, weight, from, until });
 		while (this.events.length > MOST_EVENTS) {
 			// Answers to keys go first, so they don't push out news.
 			const quick = this.events.findIndex((event) => event.weight === 'quick');
@@ -98,21 +123,23 @@ export class EventLog {
 	): void {
 		const now = performance.now();
 		this.events = this.events.filter(({ until }) => until > now);
+		this.places = [];
 		const width = Math.min(EVENTS_WIDTH, right - left);
 		if (!this.events.length || width < 120) return;
 		const x = Math.max(left, Math.min(middle - width / 2, right - width));
 		ctx.save();
 		ctx.font = `17px ${palette.letters}`;
 		ctx.textAlign = 'left';
-		const rows = this.events.slice(-most).flatMap(({ text, weight, until }) => {
+		const rows = this.events.slice(-most).flatMap(({ text, speaker, weight, until }) => {
 			const alpha = shows(until, now, LASTS[weight].fade, calm);
-			return wrap(ctx, text, width - PAD * 2).map((line) => ({ line, weight, alpha }));
+			return wrap(ctx, text, width - PAD * 2).map((line) => ({ line, speaker, weight, alpha }));
 		});
 		ctx.globalAlpha = Math.max(...rows.map(({ alpha }) => alpha));
 		drawBox(ctx, { x, y: top, width }, rows.length * ROW + 20, palette);
 		const colors = { quick: palette.highlight, normal: palette.ink, alert: palette.low };
-		rows.forEach(({ line, weight, alpha }, row) => {
+		rows.forEach(({ line, speaker, weight, alpha }, row) => {
 			const y = top + 10 + row * ROW;
+			if (speaker) this.places.push({ speaker, x, y, width, height: ROW });
 			ctx.globalAlpha = alpha;
 			ctx.fillStyle = colors[weight];
 			if (weight === 'alert') ctx.fillRect(x + 6, y + 3, 2, ROW - 5);
@@ -122,9 +149,14 @@ export class EventLog {
 	}
 }
 
-/** What ships say over the radio, for the box at the bottom left of the view. */
+/** What ships say over the radio, for the box at the bottom center of the view. */
 export class Radio {
 	private calls: (RadioCall & { until: number })[] = [];
+	private places: SpokenPlace[] = [];
+
+	speakerAt(x: number, y: number): string | null {
+		return speakerAt(this.places, x, y);
+	}
 
 	add(call: RadioCall): void {
 		const until = performance.now() + Math.max(RADIO.ms, readingTime(call.text));
@@ -133,19 +165,27 @@ export class Radio {
 
 	clear(): void {
 		this.calls = [];
+		this.places = [];
 	}
 
-	/** Draws the box with its bottom left corner at (`x`, `bottom`), no wider than `room`. */
+	/** Draws the box above `bottom` between `left` and `right`, in the `middle` if it fits there. */
 	draw(
 		ctx: CanvasRenderingContext2D,
-		{ x, bottom, room }: { x: number; bottom: number; room: number },
+		{
+			left,
+			right,
+			middle,
+			bottom
+		}: { left: number; right: number; middle: number; bottom: number },
 		palette: HudPalette,
 		calm: boolean
 	): void {
 		const now = performance.now();
 		this.calls = this.calls.filter(({ until }) => until > now);
+		this.places = [];
 		if (!this.calls.length) return;
-		const width = Math.min(RADIO_WIDTH, room);
+		const width = Math.min(RADIO_WIDTH, right - left);
+		const x = Math.max(left, Math.min(middle - width / 2, right - width));
 		ctx.save();
 		ctx.font = `17px ${palette.letters}`;
 		ctx.textAlign = 'left';
@@ -162,7 +202,9 @@ export class Radio {
 		drawBox(ctx, { x, y, width }, height, palette);
 		y += 10;
 		for (const block of blocks) {
-			const { name, portrait, indent, lines, height, alpha } = block;
+			const { speaker, name, portrait, indent, lines, height, alpha } = block;
+			// With the edges of the box, so a click there doesn't go through to space.
+			this.places.push({ speaker, x, y: y - 10, width, height: height + gap + 14 });
 			const color = block.hostile ? palette.low : (block.color ?? palette.highlight);
 			ctx.globalAlpha = alpha;
 			const wire = portrait?.();

@@ -39,6 +39,7 @@
 			'Launch your fighters or drones to fly with you, if your ship carries them, or call them back. They launch by themselves when someone attacks you.'
 		],
 		['Tab or click', 'Target a ship, planet or station. Tab starts with the closest ship.'],
+		['Click a message', 'Target the ship that’s calling you or talking on the radio.'],
 		['N', 'Target the closest ship that’s after you.'],
 		[
 			'Y',
