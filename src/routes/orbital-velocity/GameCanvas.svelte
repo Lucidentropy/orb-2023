@@ -100,7 +100,7 @@
 		WeaponId
 	} from '$lib/types/orbitalVelocity';
 	import { keptRounds, magazinesOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
-	import ArenaPanel from './ArenaPanel.svelte';
+	import ArenaPanel, { type ArenaNow } from './ArenaPanel.svelte';
 	import ChangeLog from './ChangeLog.svelte';
 	import Codex from './Codex.svelte';
 	import {
@@ -129,9 +129,15 @@
 	import {
 		drawBars,
 		drawCourse,
+		drawOwnShip,
+		drawSystemName,
 		drawTarget,
+		HUD_NAME_HEIGHT,
+		layoutHud,
 		readHudPalette,
 		type HudBar,
+		type HudLayout,
+		type HudOwnShip,
 		type HudPalette,
 		type HudCourse,
 		type HudTarget
@@ -150,7 +156,10 @@
 	import { drawInterference, Malfunctions, type ShipSystem } from './malfunctions';
 	import { Magazine } from './npcWeapons';
 	import { scrambleText } from './scrambleText';
+	import { toHex } from '$lib/orbitalVelocity/colors';
 	import { Hunted } from './hunters';
+	import { EventLog, Radio, type EventWeight } from './messages';
+	import { GRAPH_WIDTH } from './frameGraph';
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
 	import { cantTake, cargoSpaceOf, fill, heldTons } from '$lib/data/orbitalVelocity/missions';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
@@ -184,6 +193,7 @@
 	import { Crates } from './crates';
 	import { PatrolScans } from './patrolScans';
 	import { JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
+	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
 	import MissionLog from './MissionLog.svelte';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
@@ -195,6 +205,7 @@
 	import './gameUi.css';
 	import ReportIssue from './ReportIssue.svelte';
 	import ShipLineup from './ShipLineup.svelte';
+	import Shipyard from './Shipyard.svelte';
 	import ShipStatus, { type ShipNow } from './ShipStatus.svelte';
 	import ShipTuner from './ShipTuner.svelte';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
@@ -217,8 +228,10 @@
 	/** Between one instrument and the next. */
 	const HUD_SEAM = 4;
 	const HUD_WIDTH = 150;
-	/** The least room in the view, in pixels, for the radar and all that's under it at normal size. */
-	const HUD_ROOM = { width: 480, height: 540 };
+	/** The least width of the view, in pixels, for each time the instruments' drawn size. */
+	const HUD_ROOM = 480;
+	/** What the Normal size in the options is, against the size the instruments are drawn at. */
+	const HUD_NORMAL = 1.5;
 	/** How far outside a ship a click still counts, in pixels. */
 	const SHIP_MARGIN = 10;
 	/** How fast another ship has to be going, in hyperspace, to be seen leaving. Its top speed is far below. */
@@ -230,9 +243,8 @@
 	const TRADER_LANDING_SECONDS = 1.6;
 	/** How far the pointer moves before a press becomes a drag, in pixels. */
 	const DRAG_START = 4;
-	const NOTICE_MS = 2500;
-	/** How long a line on the radio shows, and how many show at once. */
-	const CHATTER_MS = 5000;
+	/** The least width of the view for the comm box to fit beside the hint lines. */
+	const RADIO_BESIDE_HINTS = 1200;
 	/** Seconds out in a system before the ships a mission is about turn up. */
 	const MISSION_SHIPS_WAIT = 4;
 	/** Whoever a mission sets on the pilot: the chance they find them in each system, and how long it takes, in seconds. */
@@ -240,7 +252,10 @@
 	/** How long before a ship with a job calls, in seconds, and from how far off, in pixels. */
 	const JOB_CALL_WAIT = 8;
 	const JOB_CALL_REACH = 1600;
-	const CHATTER_LINES = 3;
+	/** Named pilots say hello from this near, some seconds after arriving, one at a time. */
+	const GREETING = { reach: 900, wait: 5, gap: 12 };
+	/** Milliseconds before the same named pilot says hello again. */
+	const GREETING_AGAIN = 15 * 60_000;
 	/** A ship's radius when it runs into things, as a share of its length. */
 	const HULL = 0.36;
 	/** Keeps the autopilot from aiming for a spot it can't quite reach. */
@@ -376,6 +391,7 @@
 		| 'missions'
 		| 'arena'
 		| 'outfitter'
+		| 'shipyard'
 		| null
 	>(null);
 	/** The ship that last answered a hail. */
@@ -441,6 +457,9 @@
 	/** When each mission's hunter turns up on this visit, in seconds. Infinity is not at all. */
 	const hunterPlans = new Map<string, number>();
 	let jobCalled = false;
+	/** When each named pilot last said hello, and the time into the visit when the next one may. */
+	const greeted = new Map<string, number>();
+	let nextGreeting = GREETING.wait;
 	/** The launcher that the launch key fires, or null for all of them. */
 	let launcher: WeaponId | null = null;
 	/** Rounds on the own hardpoints, bought in port, and the charge its energy weapons fire on. */
@@ -456,6 +475,33 @@
 	$effect(() => {
 		const id = shipClass;
 		untrack(() => (fireModes = savedFireModes()[id] ?? []));
+	});
+	/** Whether the Arena's window was switched off. It's open whenever nothing else is until then. */
+	let arenaOff = $state(false);
+	$effect(() => {
+		if (!inArena) {
+			if (panel === 'arena') panel = null;
+		} else if (!panel && !arenaOff && rights.test && loading === null && !menuOpen && !mapOpen)
+			panel = 'arena';
+	});
+	let frameStats: FrameStats | null = null;
+	/** What's going on in the Arena, for its window while it's open. */
+	let arenaNow = $state.raw<ArenaNow | null>(null);
+	$effect(() => {
+		if (panel !== 'arena' || !inArena) return;
+		const take = () => {
+			if (!frameStats) return;
+			const census = combat.census();
+			arenaNow = {
+				...census,
+				...frameStats.summary,
+				shots: census.shots + shots.inFlight,
+				particles: effects.count
+			};
+		};
+		take();
+		const timer = setInterval(take, 500);
+		return () => clearInterval(timer);
 	});
 	/** How the own ship is doing, for the status window while it's open. */
 	let shipNow = $state.raw<ShipNow | null>(null);
@@ -558,9 +604,8 @@
 	let hudRight = $state(0);
 	/** In the small view the buttons are under the game instead of on top of it. */
 	let boxed = $derived(small && !full);
-	let notice = { text: '', until: 0 };
-	/** What ships have said over the radio lately, newest last. */
-	let chatter: { text: string; until: number }[] = [];
+	const events = new EventLog();
+	const radio = new Radio();
 
 	const keys = {
 		left: false,
@@ -717,7 +762,7 @@
 		ctx.drawImage(overlay, 0, 0, picture.width, picture.height);
 		const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
 		picture.toBlob((blob) => {
-			if (!blob) return notify('The screenshot could not be made');
+			if (!blob) return reply('The screenshot could not be made');
 			const link = document.createElement('a');
 			link.href = URL.createObjectURL(blob);
 			link.download = `orbital-velocity-${system.id}-${stamp}.png`;
@@ -750,6 +795,18 @@
 
 	function nameOf(id: string): string {
 		return traders.get(id)?.name ?? players.find((player) => player.id === id)?.name ?? '';
+	}
+
+	/** A ship by name and class, such as "The Long Way Round jitney", or just the name of someone known. */
+	function titleOf(id: string): string {
+		const name = nameOf(id);
+		const ship = shown.find(([other]) => other === id)?.[1];
+		const trader = traders.get(id);
+		if (!ship || !trader || trader.pilot) return name;
+		const kind = SHIPS[ship.shipClass].name;
+		const named = name.toLowerCase().includes(kind.toLowerCase());
+		if (named && /\d$/.test(name)) return name;
+		return `The ${named ? name : `${name} ${kind.toLowerCase()}`}`.replace(/^The The /, 'The ');
 	}
 
 	function releaseKeys() {
@@ -885,7 +942,7 @@
 	function flyTo(to: { x: number; y: number } | SystemObject, landThere = false) {
 		if (port || jump) return;
 		if (!effectsOf(ownShip).clickToFly)
-			return notify('Flying on its own needs a nav computer, from an outfitter');
+			return reply('Flying on its own needs a nav computer, from an outfitter');
 		if ('kind' in to) aimAt(to);
 		else {
 			const reach = Math.min(1, FARTHEST / Math.max(1, Math.hypot(to.x, to.y)));
@@ -959,10 +1016,10 @@
 	function nextLauncher() {
 		if (port || inHyperspace) return;
 		const fitted = launchers();
-		if (!fitted.length) return notify('No launchers fitted');
+		if (!fitted.length) return reply('No launchers fitted');
 		const next = fitted[fitted.findIndex(({ id }) => id === launcher) + 1];
 		launcher = next?.id ?? null;
-		notify(
+		reply(
 			next ? `Launch key fires the ${next.name.toLowerCase()}` : 'Launch key fires every launcher'
 		);
 	}
@@ -1027,7 +1084,7 @@
 	function setCycling(on: boolean) {
 		cycling = on;
 		cycleHeld = false;
-		notify(on ? `Weapon cycler: ${cycleName()}` : 'Weapon cycler off');
+		reply(on ? `Weapon cycler: ${cycleName()}` : 'Weapon cycler off');
 	}
 
 	/** Moves the cycler on once Space is let go. */
@@ -1037,7 +1094,7 @@
 			cycleHeld = false;
 			cycled = (cycled + 1) % CYCLED.length;
 			shots.rearm(mounted.index);
-			notify(`Next: ${cycleName()}`);
+			reply(`Next: ${cycleName()}`);
 		}
 	}
 
@@ -1061,11 +1118,11 @@
 		shots.jitter = ails.scrambled * SCRAMBLED_AIM;
 		malfunctions.jammed = ails.scrambled * 0.8;
 		const kinds = new Set(Object.keys(condition.ailments) as AilmentKind[]);
-		for (const kind of kinds) if (!ailed.has(kind)) notify(AILMENT_SET_IN[kind]);
+		for (const kind of kinds) if (!ailed.has(kind)) notify(AILMENT_SET_IN[kind], 'alert');
 		ailed = kinds;
 		if (ails.grounded && jump?.cancel()) {
 			jump = null;
-			notify('The jump drive is being held. Jump called off');
+			notify('The jump drive is being held. Jump called off', 'alert');
 		}
 		shots.modes = cycler ? [] : fireModes;
 		const around = inReach();
@@ -1160,12 +1217,14 @@
 			const hunters = combat.hunt(arrival.squad, me, arrival.distance, arrival.patience);
 			addLocalShips();
 			for (const [id, ship] of hunters) dressNpc(id, ship.shipClass);
+			notify('You are being hunted', 'alert');
 		}
 		if (foe && !inHyperspace && !inArena) {
 			visitTime += dt;
 			bringMissionShips();
 			stepSiege();
 			callWithJob(fighting);
+			greetPlayer(fighting);
 		}
 		for (const event of combat.drain()) showCombatEvent(event);
 	}
@@ -1199,6 +1258,7 @@
 			name,
 			stays
 		});
+		if (!stays) notify(`You are being hunted by ${name}`, 'alert');
 		addLocalShips();
 		for (const [id, ship] of arrived) dressNpc(id, ship.shipClass);
 	}
@@ -1217,7 +1277,24 @@
 		if (!caller) return;
 		jobCalled = true;
 		const line = JOB_CALLS[Math.floor(Math.random() * JOB_CALLS.length)];
-		say(nameOf(caller[0]), fill(line, { ship: SHIPS[shipClass].name }));
+		notify(`You are being hailed by ${nameOf(caller[0])}`);
+		say(caller[0], nameOf(caller[0]), fill(line, { ship: SHIPS[shipClass].name }));
+	}
+
+	/** A named pilot nearby says hello, unless there's fighting going on. */
+	function greetPlayer(around: [string, ShipState][]) {
+		if (visitTime < nextGreeting || around.some(([id]) => combat.isHostile(id))) return;
+		for (const [id, ship] of around) {
+			const pilot = SPECIAL_PILOTS.find((one) => one.id === traders.get(id)?.pilot);
+			if (!pilot || combat.downOf(id) || unseen(id)) continue;
+			if (Math.hypot(ship.x - me.x, ship.y - me.y) > GREETING.reach) continue;
+			if (Date.now() - (greeted.get(pilot.id) ?? -Infinity) < GREETING_AGAIN) continue;
+			greeted.set(pilot.id, Date.now());
+			nextGreeting = visitTime + GREETING.gap;
+			const words = { player: nameOf(myId), ship: SHIPS[shipClass].name };
+			say(id, nameOf(id), fill(pilot.opener, words));
+			return;
+		}
 	}
 
 	/** What becomes of a mission when the ships it brought in are destroyed. */
@@ -1237,9 +1314,21 @@
 			sendToServer({ type: 'mission', ships: mission.id, lost: true });
 	}
 
-	function say(name: string, text: string) {
-		const until = performance.now() + CHATTER_MS;
-		chatter = [...chatter.slice(1 - CHATTER_LINES), { text: `${name}: “${text}”`, until }];
+	/** Puts what a ship says over the radio in the comm box, with a drawing of the ships of named pilots. */
+	function say(id: string, name: string, text: string) {
+		const ship = shown.find(([other]) => other === id)?.[1];
+		const faction = factions.get(id);
+		const scanned = effectsOf(ownShip).scanFaction && !malfunctions.down('scanners');
+		radio.add({
+			name,
+			text,
+			color: scanned && faction ? toHex(FACTIONS[faction].color) : undefined,
+			hostile: combat.isHostile(id),
+			portrait:
+				ship && traders.get(id)?.pilot
+					? () => wires.ship(ship.shipClass, ships.lookOf(id, ship.shipClass))
+					: undefined
+		});
 	}
 
 	/** Gives the ships that are only flown here their names and factions, as the server doesn't send them. */
@@ -1285,7 +1374,7 @@
 		}
 		if (event.kind === 'restarted') {
 			wrecks.forget(event.id);
-			notify(`${nameOf(event.id)} has the power back on`);
+			notify(`${titleOf(event.id)} has the power back on`);
 			return;
 		}
 		if (event.kind === 'jumped') {
@@ -1294,21 +1383,19 @@
 			return;
 		}
 		if (event.kind === 'disabled') {
-			notify(
-				combat.wingmateOf(event.id)
-					? `Your escort ${nameOf(event.id)} has lost power`
-					: `${nameOf(event.id)} has lost power and can be boarded (B)`
-			);
+			if (combat.wingmateOf(event.id))
+				notify(`Your escort ${nameOf(event.id)} has lost power`, 'alert');
+			else notify(`${titleOf(event.id)} has lost power`);
 			return;
 		}
 		if (event.kind === 'breaks') return;
 		if (event.kind === 'quest') return questEvent(event.quest, event.what);
 		if (event.kind === 'escort') {
 			const craft = event.fighters ? 'Fighters' : 'Drones';
-			notify(event.out ? `${craft} launched` : `${craft} called back`);
+			reply(event.out ? `${craft} launched` : `${craft} called back`);
 			return;
 		}
-		say(event.name, event.text);
+		say(event.id, event.name, event.text);
 	}
 
 	/** What shots throw up where they land, the light of shields that stopped them, and dust off rocks. */
@@ -1367,7 +1454,7 @@
 					tumble = way * (0.1 + Math.random() * 0.25) * Math.min(1, Math.sqrt(60 / lengthOf(me)));
 					if (jump?.cancel()) jump = null;
 					record('downed');
-					notify('The hull has given out. The ship has no power');
+					notify('The hull has given out. The ship has no power', 'alert');
 				}
 				continue;
 			}
@@ -1414,10 +1501,10 @@
 
 	function boost() {
 		if (port || jump) return;
-		if (condition.derelict) return notify(NO_POWER);
-		if (!effectsOf(ownShip).afterburner) return notify('No afterburner fitted');
+		if (condition.derelict) return reply(NO_POWER);
+		if (!effectsOf(ownShip).afterburner) return reply('No afterburner fitted');
 		if (malfunctions.down('afterburner'))
-			return notify('The afterburner sputters and won’t light. The internals need fixing');
+			return reply('The afterburner sputters and won’t light. The internals need fixing');
 		autopilot = null;
 		afterburner.light();
 	}
@@ -1425,8 +1512,8 @@
 	/** Launches the ship's fighters or drones to fly with it, or calls them back. */
 	function deployCraft() {
 		if (port || jump) return;
-		if (condition.derelict) return notify(NO_POWER);
-		if (!combat.deploy()) notify('No hangar on this ship');
+		if (condition.derelict) return reply(NO_POWER);
+		if (!combat.deploy()) reply('No hangar on this ship');
 	}
 
 	/** The planet a probe aimed at a place in the system would come down on, the targeted one first. */
@@ -1442,9 +1529,9 @@
 	/** Launches a survey probe at a place on or just past a planet, or at the middle of it. */
 	function launchProbe(planet: Planet, at: { x: number; y: number } = planet) {
 		if (port || jump || !probes) return;
-		if (condition.derelict) return notify(NO_POWER);
+		if (condition.derelict) return reply(NO_POWER);
 		if (!effectsOf(ownShip).probes)
-			return notify('Surveying needs a survey probe launcher, from an outfitter');
+			return reply('Surveying needs a survey probe launcher, from an outfitter');
 		probes.launch(me, planet, at.x - planet.x, at.y - planet.y, performance.now() / 1000);
 	}
 
@@ -1454,7 +1541,7 @@
 		const under = spot && planetNear(spot.x, spot.y);
 		if (under && spot) return launchProbe(under, spot);
 		if (canSurvey(target)) return launchProbe(target);
-		if (!port && !jump) notify('Point at a planet, or target one, to launch a probe at it');
+		if (!port && !jump) reply('Point at a planet, or target one, to launch a probe at it');
 	}
 
 	/** Flies the probes, and reports the planets they have finished covering. */
@@ -1470,27 +1557,27 @@
 	/** Fades the ship out for a moment, so that everyone after it loses track of it. */
 	function fadeOut() {
 		if (port || jump) return;
-		if (condition.derelict) return notify(NO_POWER);
+		if (condition.derelict) return reply(NO_POWER);
 		if (effectsOf(ownShip).cloak) return toggleCloak();
-		if (!EVERYONE_FADES && !effectsOf(ownShip).fade) return notify('No Fade fitted');
+		if (!EVERYONE_FADES && !effectsOf(ownShip).fade) return reply('No Fade fitted');
 		if (fade.start()) return;
-		notify(fade.hidden ? 'Already faded' : `Fade is ready again in ${Math.ceil(fade.resting)} s`);
+		reply(fade.hidden ? 'Already faded' : `Fade is ready again in ${Math.ceil(fade.resting)} s`);
 	}
 
 	/** Boards the targeted derelict, once the own ship is alongside it and moving with it. */
 	function board() {
 		if (port || inHyperspace) return;
-		if (condition.derelict) return notify(NO_POWER);
+		if (condition.derelict) return reply(NO_POWER);
 		const ship = shown.find(([id]) => id === targetShip)?.[1];
 		if (!targetShip || !ship || combat.downOf(targetShip) !== 'derelict')
-			return notify('Target a ship without power to board it');
+			return reply('Target a ship without power to board it');
 		const name = nameOf(targetShip);
 		if (combat.wingmateOf(targetShip))
-			return notify(`${name} is one of yours. The crew is getting the power back on`);
+			return reply(`${name} is one of yours. The crew is getting the power back on`);
 		const gap = Math.hypot(ship.x - me.x, ship.y - me.y) - (lengthOf(ship) + lengthOf(me)) * 0.35;
-		if (gap > BOARDING_REACH) return notify(`Get alongside the ${name} to board it`);
+		if (gap > BOARDING_REACH) return reply(`Get alongside the ${name} to board it`);
 		if (Math.hypot(ship.vx - me.vx, ship.vy - me.vy) > BOARDING_SPEED)
-			return notify(`Match the ${name}’s speed to board it`);
+			return reply(`Match the ${name}’s speed to board it`);
 		const faction = factions.get(targetShip);
 		hail = {
 			id: targetShip,
@@ -1544,7 +1631,7 @@
 			hail = { ...hail, capture: undefined };
 			return;
 		}
-		if (status !== 'open') return notify('Not connected to the server');
+		if (status !== 'open') return reply('Not connected to the server');
 		if (Math.random() >= capture) {
 			combat.resist(id);
 			hail = { ...hail, text: resistedLine(), capture: undefined };
@@ -1575,7 +1662,7 @@
 		if (!lost) return;
 		escorts = escorts.filter((escort) => escort !== lost);
 		sendToServer({ type: 'escort', release: id, lost: true });
-		notify(`Your escort ${lost.name} ${what}`);
+		notify(`Your escort ${lost.name} ${what}`, 'alert');
 	}
 
 	/** Lets an escort go. The server takes it off the roster and sends the new one back. */
@@ -1583,13 +1670,13 @@
 
 	function setEscortOrder(order: EscortOrder) {
 		escortOrder = combat.order = order;
-		notify(ESCORT_ORDERS.find(({ id }) => id === order)!.does);
+		reply(ESCORT_ORDERS.find(({ id }) => id === order)!.does);
 	}
 
 	/** Moves the escorts' orders on to the next one. */
 	function nextEscortOrder() {
 		if (port || inHyperspace) return;
-		if (!escorts.length) return notify('No escorts are flying with you');
+		if (!escorts.length) return reply('No escorts are flying with you');
 		const next = ESCORT_ORDERS.findIndex(({ id }) => id === escortOrder) + 1;
 		setEscortOrder(ESCORT_ORDERS[next % ESCORT_ORDERS.length].id);
 	}
@@ -1597,30 +1684,30 @@
 	/** Sends the escorts after the targeted ship, whether or not it's fighting the pilot. */
 	function sendEscorts() {
 		if (port || inHyperspace) return;
-		if (!escorts.length) return notify('No escorts are flying with you');
+		if (!escorts.length) return reply('No escorts are flying with you');
 		const ship = shown.find(([id]) => id === targetShip)?.[1];
 		if (!targetShip || !ship || !traders.has(targetShip))
-			return notify('Target a ship to send your escorts after it (Tab)');
+			return reply('Target a ship to send your escorts after it (Tab)');
 		if (!combat.sendAfter(targetShip, ship, factions.get(targetShip)))
-			return notify('Your escorts can’t go after that one');
+			return reply('Your escorts can’t go after that one');
 		escortOrder = 'engage';
-		notify(`Your escorts are going after ${nameOf(targetShip)}`);
+		reply(`Your escorts are going after ${nameOf(targetShip)}`);
 	}
 
 	/** Calls the targeted ship. Those that nobody is playing always answer. */
 	function hailTarget() {
 		if (port || inHyperspace) return;
 		if (!targetShip && target?.landable && !target.gateway) {
-			if (condition.derelict) return notify(NO_POWER);
+			if (condition.derelict) return reply(NO_POWER);
 			return hailPort(target);
 		}
 		const ship = shown.find(([id]) => id === targetShip)?.[1];
-		if (!targetShip || !ship) return notify('Target a ship first to hail it (Tab)');
-		if (condition.derelict) return notify(NO_POWER);
+		if (!targetShip || !ship) return reply('Target a ship first to hail it (Tab)');
+		if (condition.derelict) return reply(NO_POWER);
 		if (combat.downOf(targetShip) === 'derelict') return board();
-		if (combat.downOf(targetShip)) return notify(`No answer from ${nameOf(targetShip)}`);
+		if (combat.downOf(targetShip)) return reply(`No answer from ${nameOf(targetShip)}`);
 		const trader = traders.get(targetShip);
-		if (!trader) return notify(`No answer from ${nameOf(targetShip)}`);
+		if (!trader) return reply(`No answer from ${nameOf(targetShip)}`);
 		const faction = factions.get(targetShip);
 		const escort = escortFor(targetShip);
 		const { name } = SHIPS[ship.shipClass];
@@ -1850,7 +1937,7 @@
 	/** Lands on the target if it's in reach, otherwise targets the closest place to land. Takes off when landed. */
 	function land() {
 		if (jump) return;
-		if (condition.derelict) return notify(NO_POWER);
+		if (condition.derelict) return reply(NO_POWER);
 		autopilot = null;
 		if (shuttle) return;
 		if (port) {
@@ -1895,7 +1982,7 @@
 	/** Flies into a gateway, once the system on its other side has loaded. */
 	function enterGate(gate: SystemObject) {
 		const to = findSystem(gate.gateway?.system);
-		if (!to) return notify('Nothing comes back out of this one');
+		if (!to) return reply('Nothing comes back out of this one');
 		prepare(to);
 		jumpWhenReady = false;
 		gateAhead = gate;
@@ -2059,7 +2146,7 @@
 			panel = null;
 			focusGame();
 		}
-		notify(`${place.name} is sending out its defenders`);
+		notify(`${place.name} is sending out its defenders`, 'alert');
 	}
 
 	/** Brings out the next wave of the defenders of a port the pilot demanded tribute from. */
@@ -2157,7 +2244,7 @@
 
 	/** Calls a port, to pay for clearance to land or to demand tribute. */
 	function hailPort(place: SystemObject) {
-		if (!portFaction(place, system)) return notify(`Nobody answers from ${place.name}`);
+		if (!portFaction(place, system)) return reply(`Nobody answers from ${place.name}`);
 		hail = portHail(place);
 		releaseKeys();
 		panel = 'hail';
@@ -2245,7 +2332,7 @@
 			combat.provoke(id, ship, inReach());
 			panel = null;
 			focusGame();
-			return notify(`${nameOf(id)} won’t hand anything over`);
+			return reply(`${nameOf(id)} won’t hand anything over`);
 		}
 		const { cargo } = bootyOf(id, ship.shipClass, faction);
 		sendToServer({ type: 'robbed', faction });
@@ -2286,7 +2373,7 @@
 			carriesContraband({ cargo: holdings.cargo, ship: ownShip }, faction);
 		const { started, finished } = scans.step(dt, patrols, me, !!going.scans);
 		if (started && carrying(started.faction))
-			notify(`${nameOf(started.id)} is scanning your hold. Get clear of it, or pay the fine`);
+			notify(`${nameOf(started.id)} is scanning your hold. Get clear of it, or pay the fine`, 'alert');
 		if (finished && carrying(finished.faction))
 			sendToServer({ type: 'scanned', faction: finished.faction });
 		const rules = factionOf(system);
@@ -2299,6 +2386,7 @@
 		const arrived = combat.hunt(squad, me, HUNTER_DISTANCE[0], undefined, {
 			faction: pursuit.faction
 		});
+		notify(`${FACTIONS[pursuit.faction].name} is sending ships after you`, 'alert');
 		pursued = true;
 		pursuit = null;
 		addLocalShips();
@@ -2355,7 +2443,7 @@
 	function toggleCloak() {
 		if (cloak.on) return dropCloak('Cloak off');
 		cloak.toggle();
-		notify('Cloaking. Firing drops it, and it runs until you press F again');
+		reply('Cloaking. Firing drops it, and it runs until you press F again');
 	}
 
 	/** Runs the cloak: it burns fuel or shield as it goes, and whoever was after the ship loses it. */
@@ -2397,7 +2485,7 @@
 			.filter(([id, ship]) => combat.isHostile(id) && canTarget(ship) && !unseen(id))
 			.toSorted((one, other) => away(one) - away(other));
 		if (next) aimAtShip(next[0]);
-		else notify('Nobody is after you');
+		else reply('Nobody is after you');
 	}
 
 	/** Puts every ton of a good out of the hold, to drift where the ship is. */
@@ -2438,9 +2526,9 @@
 		const to = findSystem(id);
 		if (!to || to === system) return;
 		const path = pathBetween(system, to);
-		if (!path) return notify(`There’s no way to ${to.name} from here`);
+		if (!path) return reply(`There’s no way to ${to.name} from here`);
 		setRoute(path);
-		notify(`Course set for ${to.name}, ${path.length} ${path.length === 1 ? 'jump' : 'jumps'}`);
+		reply(`Course set for ${to.name}, ${path.length} ${path.length === 1 ? 'jump' : 'jumps'}`);
 	}
 
 	/** Answers the mission a hailed or boarded ship has on offer. */
@@ -2454,9 +2542,13 @@
 		refused = sendToServer(message) ? '' : 'Not connected to the server';
 	}
 
-	function notify(text: string) {
-		notice = { text, until: performance.now() + NOTICE_MS };
+	/** Tells the pilot something in the box at the top of the view. */
+	function notify(text: string, weight?: EventWeight) {
+		events.add(text, weight);
 	}
+
+	/** Answers a key or a click, which only needs a glance. */
+	const reply = (text: string) => events.add(text, 'quick');
 
 	function toggleMap() {
 		if (inHyperspace) return;
@@ -2502,18 +2594,18 @@
 		if (jump) {
 			if (!jump.cancel()) return;
 			jump = null;
-			notify('Jump called off');
+			reply('Jump called off');
 			return;
 		}
 		if (jumpWhenReady) {
 			jumpWhenReady = false;
-			return notify('Jump called off');
+			return reply('Jump called off');
 		}
-		if (condition.derelict) return notify(NO_POWER);
+		if (condition.derelict) return reply(NO_POWER);
 		if (ailing(condition).grounded)
-			return notify('The jump drive is being held. No hyperspace until it clears');
-		if (!course) return notify('Pick a system on the map first (M)');
-		if (port) return notify(`Course set for ${course.name}. Take off to jump`);
+			return reply('The jump drive is being held. No hyperspace until it clears');
+		if (!course) return reply('Pick a system on the map first (M)');
+		if (port) return reply(`Course set for ${course.name}. Take off to jump`);
 		if (distanceToJumpRange(me, jumpDistanceOf(ownShip))) return;
 		prepare(course);
 		if (spare?.scene.ready) beginJump(course);
@@ -2546,7 +2638,7 @@
 
 	function beginJump(course: StarSystem) {
 		if (condition.fuel < JUMP_FUEL)
-			notify('Out of fuel. Jumping anyway while fuel is being tested');
+			notify('Not enough fuel for a hyperjump. Jumping anyway while fuel is being tested');
 		condition.burnJump();
 		const { runningJump, jumpTime } = malfunctions.down('jump')
 			? { runningJump: false, jumpTime: 1 }
@@ -2567,7 +2659,6 @@
 		drag = null;
 		autopilot = null;
 		spaceMenu = null;
-		notice.until = 0;
 	}
 
 	/** Only two systems are ever kept, as each takes a lot of memory on the graphics card. */
@@ -2632,7 +2723,8 @@
 			questsHere.clear();
 			hunterPlans.clear();
 			jobCalled = false;
-			chatter = [];
+			nextGreeting = GREETING.wait;
+			radio.clear();
 			defenses.clear();
 		} else if (jump.phase === 'arrive') {
 			const left = { system: jump.from, scene };
@@ -2680,14 +2772,22 @@
 		refit(fit);
 	}
 
+	/** Puts the ship back to 100% from the Arena: shield, hull, systems, fuel, power and rounds. */
+	function repairFully() {
+		repair(null);
+		condition.refuel(ownShip);
+		notify('Ship repaired');
+	}
+
 	function runArena(commands: ArenaCommand[]) {
 		for (const command of commands) {
 			if (command.do === 'kill') {
-				combat.killAll();
+				combat.kill(command.which, me);
 				continue;
 			}
 			combat.spawn(command, me);
-			notify(`Spawned ${command.count} × ${SHIPS[command.ship].name}`);
+			const ships = `${command.count} × ${SHIPS[command.ship].name}`;
+			notify(command.arrival === 'jump' ? `${ships} jumping in` : `Spawned ${ships}`);
 		}
 	}
 
@@ -2700,15 +2800,61 @@
 	});
 
 	const SYSTEM_DOWN: Record<ShipSystem, string> = {
-		radar: 'The radar has cut out',
-		scanners: 'The scanners have cut out',
-		afterburner: 'The afterburner fizzles out',
-		jump: 'The jump drive’s tuning has dropped out'
+		radar: 'The radar is offline',
+		scanners: 'The scanners are offline',
+		afterburner: 'The afterburner is offline',
+		jump: 'The jump drive’s upgrades are offline'
 	};
+	const SYSTEM_NAMES: Record<ShipSystem, string> = {
+		radar: 'Radar',
+		scanners: 'Scanners',
+		afterburner: 'Afterburner',
+		jump: 'Jump upgrades'
+	};
+	/** The systems the pilot was told are offline. */
+	let offline: ShipSystem[] = [];
+	/** What the pilot has been warned about, until it's better again. */
+	const warned = { shield: false, hull: false };
+	/** The share of the hull under which it's failing. */
+	const HULL_FAILING = 0.25;
+
+	/** Warns once when the shield goes down and when the hull is nearly gone. */
+	function warnOfDamage() {
+		const most = toughnessOf(ownShip);
+		const [shield, hull] = [condition.shield / (most.shield || 1), condition.health / most.health];
+		if (condition.derelict || !most.shield || shield > 0.15) warned.shield = false;
+		else if (shield <= 0 && !warned.shield) {
+			warned.shield = true;
+			notify('The shield is down', 'alert');
+		}
+		if (condition.derelict || hull > HULL_FAILING + 0.1) warned.hull = false;
+		else if (hull < HULL_FAILING && !warned.hull) {
+			warned.hull = true;
+			notify('The hull is failing', 'alert');
+		}
+	}
+
+	/** What's wrong with the own ship at the moment, the worst first, or null. */
+	function troubleNow(): string | null {
+		const ails = ailing(condition);
+		if (ails.offline) return 'Weapons offline';
+		if (ails.grounded) return 'Jump drive held';
+		if (offline.length) return `${SYSTEM_NAMES[offline[0]]} offline`;
+		if (condition.health < condition.hull * HULL_FAILING) return 'Hull failing';
+		if (toughnessOf(ownShip).shield && condition.shield <= 0) return 'Shield down';
+		return ails.overheated ? 'Weapons overheated' : null;
+	}
 
 	/** Lets damaged internals knock things out, and says so for those the ship has. */
 	function malfunction(dt: number) {
 		malfunctions.step(dt, condition.parts.internals);
+		warnOfDamage();
+		const back = offline.filter((system) => !malfunctions.down(system));
+		if (back.length) {
+			offline = offline.filter((system) => malfunctions.down(system));
+			if (!condition.derelict)
+				for (const system of back) reply(`${SYSTEM_NAMES[system]} back online`);
+		}
 		const effects = effectsOf(ownShip);
 		const has: Record<ShipSystem, boolean> = {
 			radar: true,
@@ -2719,7 +2865,8 @@
 		for (const system of malfunctions.failed()) {
 			if (!has[system]) continue;
 			if (system === 'afterburner' && afterburner.burning) afterburner.stop();
-			notify(SYSTEM_DOWN[system]);
+			if (!offline.includes(system)) offline.push(system);
+			if (!condition.derelict) notify(SYSTEM_DOWN[system], 'alert');
 		}
 	}
 
@@ -2762,16 +2909,16 @@
 		if (condition.breaking) {
 			if (breakingSince === null) {
 				breakingSince = now;
-				notify('The ship is breaking up');
+				notify('The ship is breaking up', 'alert');
 			} else if (now - breakingSince > RESTORED_AFTER * 1000) {
 				record('lost');
 				repair(magazine.left, WRECKED_INTERNALS);
 				Object.assign(me, { vx: 0, vy: 0 });
-				notify('Your ship was destroyed. Ships can’t be lost yet, so here it is again');
+				notify('Your ship was destroyed. Ships can’t be lost yet, so here it is again', 'alert');
 			}
 		} else if (now - derelictHit > DERELICT_FOR * 1000) {
 			repair(magazine.left, WRECKED_INTERNALS);
-			notify('Power is back on, but the internals are badly damaged. Get to a port');
+			notify('Power is back on, but the internals are badly damaged. Get to a port', 'alert');
 		}
 	}
 
@@ -2915,7 +3062,7 @@
 		const { target: focused } = event;
 		if (focused !== document.body && !(focused instanceof Node && view.contains(focused))) return;
 		event.preventDefault();
-		if (panel) {
+		if (panel && !(panel === 'arena' && inArena)) {
 			panel = null;
 			focusGame();
 		} else if (mapOpen) toggleMap();
@@ -3026,6 +3173,11 @@
 
 	function togglePanel(which: NonNullable<typeof panel>) {
 		panel = panel === which ? null : which;
+	}
+
+	function toggleArena() {
+		arenaOff = panel === 'arena';
+		togglePanel('arena');
 	}
 
 	function press(action: () => void) {
@@ -3255,24 +3407,22 @@
 		ctx.restore();
 	}
 
-	/** How big the radar and what's under it are, as the player picked it, as far as there is room. */
-	function hudScale(w: number, h: number): number {
-		const most = Math.min(w / HUD_ROOM.width, (h - (boxed ? 0 : barHeight)) / HUD_ROOM.height);
-		return Math.min(options.current.hudSize, Math.max(1, most));
+	/**
+	 * How big the instruments are, as the player picked it, as far as there is room. A bar for damaged
+	 * systems always counts, so that taking a hit doesn't resize the column.
+	 */
+	function hudLayout(w: number, h: number, bars: HudBar[]): HudLayout {
+		const wanted = Math.min(options.current.hudSize * HUD_NORMAL, w / HUD_ROOM);
+		const count = bars.filter(({ label }) => label !== 'Systems').length + 1;
+		return layoutHud(wanted, h - (boxed ? 0 : barHeight), radarSize(w), count, {
+			gap: HUD_GAP,
+			seam: HUD_SEAM,
+			own: w >= 640
+		});
 	}
 
-	/** The bars, the course and the target under the radar. Returns where its left edge and its bottom are. */
-	function drawHud(
-		ctx: CanvasRenderingContext2D,
-		palette: HudPalette,
-		w: number,
-		now: number,
-		/** How far down the instruments can go. */
-		floor: number
-	): { left: number; bottom: number } {
-		const size = radarSize(w);
-		const width = w < 640 ? size : HUD_WIDTH;
-		const place = { x: w - width - HUD_GAP, y: size + HUD_GAP + HUD_SEAM, width };
+	/** What the bars under the radar show. */
+	function hudBars(palette: HudPalette): HudBar[] {
 		const { shield, health } = toughnessOf(ownShip);
 		const bars: HudBar[] = [
 			{
@@ -3350,13 +3500,32 @@
 				color: palette.afterburner,
 				note: afterburner.charge === 1 ? 'Z' : ''
 			});
+		return bars;
+	}
+
+	/** The system's name and everything under the radar. Returns where its left edge and its bottom are. */
+	function drawHud(
+		ctx: CanvasRenderingContext2D,
+		palette: HudPalette,
+		w: number,
+		now: number,
+		bars: HudBar[],
+		{ picture, ownPicture, own }: HudLayout
+	): { left: number; bottom: number } {
+		const size = radarSize(w);
+		const width = w < 640 ? size : HUD_WIDTH;
+		const place = { x: w - width - HUD_GAP, y: HUD_GAP, width };
+		if (!inHyperspace) drawSystemName(ctx, system.name, place, palette);
+		place.y += HUD_NAME_HEIGHT + HUD_SEAM + size + HUD_SEAM;
+		const seconds = isCalm() ? 0 : now / 1000;
 		place.y += drawBars(ctx, bars, place, palette) + HUD_SEAM;
 		place.y += drawCourse(ctx, describeCourse(), place, palette) + HUD_SEAM;
 		const aimed = describeTarget();
 		if (aimed || w >= 640)
-			place.y +=
-				drawTarget(ctx, aimed, place, palette, isCalm() ? 0 : now / 1000, floor - place.y) +
-				HUD_GAP;
+			place.y += drawTarget(ctx, aimed, place, palette, seconds, picture) + HUD_SEAM;
+		if (own)
+			place.y += drawOwnShip(ctx, describeOwnShip(), place, palette, ownPicture) + HUD_SEAM;
+		place.y += HUD_GAP - HUD_SEAM;
 		return { left: place.x, bottom: place.y };
 	}
 
@@ -3384,7 +3553,32 @@
 		};
 	}
 
+	function describeOwnShip(): HudOwnShip {
+		const { shield, health } = toughnessOf(ownShip);
+		const shipClass = SHIPS[ownShip.shipClass];
+		const down = condition.breaking ? 'wrecked' : condition.derelict ? 'derelict' : null;
+		const trouble = down || port ? null : troubleNow();
+		return {
+			name: shipClass.name,
+			detail: down
+				? DOWN_LABELS[down]
+				: port
+					? 'Landed'
+					: (trouble ?? sizeClassOf(shipClass).name),
+			trouble: !!trouble,
+			parts: condition.parts,
+			speed: port ? 0 : Math.hypot(me.vx, me.vy),
+			wire: wires.ship(ownShip.shipClass, ships.lookOf(myId, ownShip.shipClass)),
+			condition: {
+				shield: shield ? condition.shield / shield : 0,
+				hull: health ? condition.health / health : 0
+			},
+			disabled: down ? DOWN_LABELS[down] : undefined
+		};
+	}
+
 	function describeTarget(): HudTarget | null {
+		const down = targetShip ? combat.downOf(targetShip) : null;
 		const ship = shown.find(([id]) => id === targetShip)?.[1];
 		const jams =
 			targetShip && ship && traders.has(targetShip) && effectsOf(ownShip).scanFaction
@@ -3402,7 +3596,8 @@
 				distance: Math.hypot(ship.x - me.x, ship.y - me.y),
 				wire: wires.ship(ship.shipClass, ships.lookOf(targetShip, ship.shipClass)),
 				condition: combat.conditionOf(targetShip),
-				hostile: combat.isHostile(targetShip)
+				hostile: combat.isHostile(targetShip),
+				disabled: down ? DOWN_LABELS[down] : undefined
 			};
 		if (!target) return null;
 		return {
@@ -3418,7 +3613,7 @@
 		const scanned = !malfunctions.down('scanners');
 		const scanMass = scanned && effectsOf(ownShip).scanMass;
 		const scanFaction = scanned && effectsOf(ownShip).scanFaction;
-		drawRadar(ctx, w - size / 2 - HUD_GAP, size / 2 + HUD_GAP, size, palette, {
+		drawRadar(ctx, w - size / 2 - HUD_GAP, HUD_GAP + HUD_NAME_HEIGHT + HUD_SEAM + size / 2, size, palette, {
 			jammed: malfunctions.down('radar'),
 			calm: isCalm(),
 			objects: system.objects,
@@ -3433,7 +3628,8 @@
 				trader: traders.has(id),
 				faction: factions.get(id),
 				targeted: id === targetShip,
-				hostile: combat.isHostile(id)
+				hostile: combat.isHostile(id),
+				disabled: !!combat.downOf(id)
 			})),
 			scanMass,
 			scanFaction,
@@ -3450,7 +3646,7 @@
 		{ highlight, letters, outline }: HudPalette,
 		w: number,
 		h: number
-	) {
+	): number {
 		const lines: string[] = [];
 		if (jump) {
 			if (jump.hint) lines.push(jump.hint);
@@ -3472,9 +3668,6 @@
 				lines.push(jumpHint(course, me, jumpDistanceOf(ownShip)) + later);
 			}
 		}
-		if (performance.now() < notice.until) lines.push(notice.text);
-		chatter = chatter.filter(({ until }) => until > performance.now());
-		lines.push(...chatter.map(({ text }) => text).reverse());
 		ctx.save();
 		ctx.fillStyle = highlight;
 		ctx.font = `18px ${letters}`;
@@ -3483,10 +3676,11 @@
 		ctx.lineJoin = 'round';
 		lines.forEach((line, i) => {
 			const y = h - (boxed ? 8 : barHeight) - 10 - i * 24;
-			ctx.strokeText(line, w / 2, y);
-			ctx.fillText(line, w / 2, y);
+			ctx.strokeText(line, w / 2, y, w - HUD_GAP * 2);
+			ctx.fillText(line, w / 2, y, w - HUD_GAP * 2);
 		});
 		ctx.restore();
+		return lines.length * 24;
 	}
 
 	/** Generates the first system, connects and starts drawing. Returns what undoes all of it. */
@@ -3583,6 +3777,7 @@
 		};
 
 		const stats = new FrameStats();
+		frameStats = stats;
 		let last = performance.now();
 		/** When the next frame may be drawn, if the frame rate is limited. */
 		let due = 0;
@@ -3825,7 +4020,8 @@
 				const [sx, sy] = [x * near, y * near];
 				const hostile = combat.isHostile(id);
 				const down = combat.downOf(id);
-				marks.fillStyle = hostile ? palette.low : palette.highlight;
+				const mood = down ? palette.disabled : hostile ? palette.low : palette.highlight;
+				marks.fillStyle = mood;
 				const kind = down ? DOWN_LABELS[down] : sizeClassOf(SHIPS[ship.shipClass]).name;
 				if (
 					!traders.has(id) ||
@@ -3838,7 +4034,7 @@
 					marks.fillText(`${nameOf(id)} · ${kind}`, sx, sy - Math.max(38, length * 0.6 * near));
 				if (id !== targetShip) continue;
 				marks.lineWidth = 2;
-				marks.strokeStyle = hostile ? palette.low : palette.highlight;
+				marks.strokeStyle = mood;
 				drawBrackets(marks, sx, sy, (length / 2) * near + 10, 8);
 				marks.strokeStyle = palette.highlight;
 				marks.lineWidth = 1;
@@ -3913,7 +4109,9 @@
 				});
 			if (!inHyperspace) rocks += scene.drawFront(viewX, viewY, w, h, near);
 
-			const hudSize = hudScale(w, h);
+			const bars = hudBars(palette);
+			const layout = hudLayout(w, h, bars);
+			const hudSize = layout.scale;
 			const garbled = !isCalm() && malfunctions.interference > 0;
 			if (garbled) garble(marks);
 			marks.save();
@@ -3921,17 +4119,11 @@
 			marks.scale(hudSize, hudSize);
 			marks.translate(-w, 0);
 			if (!inHyperspace) showRadar(marks, palette, w);
-			const hud = drawHud(
-				marks,
-				palette,
-				w,
-				now,
-				(h - (boxed ? 0 : barHeight) - HUD_GAP) / hudSize
-			);
+			const hud = drawHud(marks, palette, w, now, bars, layout);
 			marks.restore();
 			const right = Math.round((w - hud.left) * hudSize);
 			if (right !== hudRight) hudRight = right;
-			drawHints(marks, palette, w, h);
+			const hints = drawHints(marks, palette, w, h);
 			if (garbled) {
 				ungarble(marks);
 				const left = w - (w - hud.left) * hudSize;
@@ -3942,11 +4134,36 @@
 					palette.muted
 				);
 			}
+			// After the interference, as these have to stay readable.
+			const besides = graphics.metrics && w >= 640 ? GRAPH_WIDTH + 12 : w < 640 ? 44 : 140;
+			events.draw(
+				marks,
+				{
+					left: HUD_GAP,
+					right: w - right - besides - HUD_GAP * 2,
+					top: HUD_GAP,
+					middle: w / 2,
+					most: w < 640 ? 3 : undefined
+				},
+				palette,
+				isCalm()
+			);
+			radio.draw(
+				marks,
+				{
+					x: HUD_GAP,
+					// The hint lines reach under the box where the view is narrow.
+					bottom: h - (boxed ? 0 : barHeight) - HUD_GAP - (w < RADIO_BESIDE_HINTS ? hints : 0),
+					room: w - HUD_GAP * 2
+				},
+				palette,
+				isCalm()
+			);
 			if (graphics.metrics && !menuOpen)
 				stats.draw(
 					marks,
 					w < 640 ? w - HUD_GAP : w - (w - hud.left) * hudSize - HUD_GAP,
-					w < 640 ? hud.bottom * hudSize : header && !full ? HUD_GAP + 36 : HUD_GAP,
+					w < 640 ? hud.bottom * hudSize : HUD_GAP + 48,
 					palette
 				);
 			stats.end(
@@ -4030,18 +4247,31 @@
 			onkeyup={(e) => onKey(e, false)}
 			onblur={releaseKeys}
 		></canvas>
-		{#if header && !full && hudRight}
-			<button
-				class={[
-					'game-btn-secondary absolute top-2.5 items-center gap-2',
-					header.hidden ? 'inline-flex' : 'hidden md:inline-flex'
-				]}
-				style:right="{hudRight + 8}px"
-				onclick={header.toggle}
-				><span aria-hidden="true">{header.hidden ? '▼' : '▲'}</span>{header.hidden
-					? 'Show header'
-					: 'Hide header'}</button
-			>
+		{#if hudRight}
+			<div class="absolute top-2.5 flex gap-2" style:right="{hudRight + HUD_GAP}px">
+				<button
+					class="game-btn-secondary hidden sm:inline-flex"
+					aria-expanded={options.current.metrics}
+					title={options.current.metrics
+						? 'Hide the performance numbers'
+						: 'Show the performance numbers'}
+					onclick={() => press(() => options.change({ metrics: !options.current.metrics }))}
+					>FPS <span aria-hidden="true">{options.current.metrics ? '▴' : '▾'}</span></button
+				>
+				{#if header && !full}
+					{@const label = header.hidden ? 'Show header' : 'Hide header'}
+					<button
+						class={[
+							'game-btn-secondary game-btn-icon',
+							header.hidden ? 'inline-flex' : 'hidden md:inline-flex'
+						]}
+						aria-label={label}
+						title={label}
+						onclick={header.toggle}
+						><span aria-hidden="true">{header.hidden ? '▼' : '▲'}</span></button
+					>
+				{/if}
+			</div>
 		{/if}
 		<canvas
 			bind:this={overlay}
@@ -4172,11 +4402,31 @@
 			{/if}
 		{:else if panel === 'arena' && inArena}
 			<ArenaPanel
+				now={arenaNow}
 				onspawn={(spawn) => press(() => runArena([{ do: 'spawn', ...spawn }]))}
-				onkill={() => press(() => runArena([{ do: 'kill' }]))}
+				onkill={(which) => press(() => runArena([{ do: 'kill', which }]))}
+				onchange={() => (panel = 'shipyard')}
+				onrepair={() => press(repairFully)}
 				onoutfit={() => (panel = 'outfitter')}
-				onclose={() => press(() => (panel = null))}
+				onclose={() => press(toggleArena)}
 			/>
+		{:else if panel === 'shipyard' && inArena}
+			<GameWindow
+				title="Change ship"
+				kicker="Arena"
+				size="wide"
+				tall
+				onclose={() => press(() => (panel = 'arena'))}
+			>
+				<Shipyard
+					current={ownShip.shipClass}
+					port={null}
+					own={ownShip}
+					{holdings}
+					preview={drawPreview}
+					onswap={(id) => swapShip(id, true)}
+				/>
+			</GameWindow>
 		{:else if panel === 'outfitter' && inArena}
 			<GameWindow
 				title="Outfitter"
@@ -4343,16 +4593,6 @@
 				title="Your missions, where they go and how long they have (I)"
 				onclick={() => press(() => togglePanel('missions'))}>Missions</button
 			>
-			<button
-				class="game-btn-secondary"
-				title="Your ship in the Codex"
-				onclick={() => press(() => openCodex({ tab: 'ships', id: ownShip.shipClass }))}>Ship</button
-			>
-			<button
-				class="game-btn-secondary"
-				title="This system on the Codex map"
-				onclick={() => press(() => openCodex({ tab: 'systems', id: system.id }))}>System</button
-			>
 			<button class="game-btn-secondary" onclick={() => press(() => openCodex())}>Codex</button>
 			<button
 				class="game-btn-secondary"
@@ -4370,7 +4610,7 @@
 				<button
 					class="game-btn-secondary"
 					aria-pressed={panel === 'arena'}
-					onclick={() => press(() => togglePanel('arena'))}>Arena</button
+					onclick={() => press(toggleArena)}>Arena</button
 				>
 			{/if}
 			{#if rights.edit || rights.test}

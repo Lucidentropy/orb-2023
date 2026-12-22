@@ -304,6 +304,11 @@ export class Shots {
 		return this.shots.filter(({ weapon, dud }) => !dud && (weapon.acceleration || weapon.blast));
 	}
 
+	/** How many shots are in the air. */
+	get inFlight(): number {
+		return this.shots.length;
+	}
+
 	/** Whether anything it fired is still around. */
 	get busy(): boolean {
 		return !!(this.shots.length || this.beams.length || this.booms.length || this.smokes.length);

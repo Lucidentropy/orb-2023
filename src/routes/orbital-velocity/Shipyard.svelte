@@ -30,8 +30,8 @@
 
 	interface Props {
 		current: ShipClassId;
-		/** The port, whose tech level decides what's for sale. */
-		port: SystemObject;
+		/** The port, whose tech level decides what's for sale, or null where every ship is there for free. */
+		port: SystemObject | null;
 		/** The pilot's own ship, which is taken in against a new one. */
 		own: SavedShip;
 		holdings: PilotHoldings;
@@ -42,15 +42,15 @@
 
 	let { current, port, own, holdings, preview, onswap }: Props = $props();
 
-	const every = Object.values(SHIPS).filter(({ special }) => !special);
-	let tech = $derived(techOf(port));
+	let every = $derived(Object.values(SHIPS).filter(({ special }) => !port || !special));
+	let tech = $derived(port ? techOf(port) : Infinity);
 	let ships = $derived(every.filter((ship) => ship.id === current || shipTech(ship) <= tech));
-	let discount = $derived(discountAt(port, holdings.standing));
+	let discount = $derived(port ? discountAt(port, holdings.standing) : 0);
 
 	let picked = $derived<ShipClassId>(current);
 	let ship = $derived(SHIPS[picked]);
 	let cost = $derived(swapCost(own, picked, discount));
-	let blocked = $derived(cantBuyShip(port, ship, holdings.licenses, holdings.day));
+	let blocked = $derived(port ? cantBuyShip(port, ship, holdings.licenses, holdings.day) : null);
 
 	const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
 
@@ -103,9 +103,10 @@
 					<span class="min-w-0">
 						<span class="game-text block text-lg leading-tight text-white">{option.name}</span>
 						<span class="text-sm text-orb-muted">
-							{option.id === current ? 'Your ship' : formatCredits(shipPrice(option.id))} · {sizeClassOf(
-								option
-							).name}
+							{#if option.id === current}Your ship ·{:else if port}{formatCredits(
+									shipPrice(option.id)
+								)} ·{/if}
+							{sizeClassOf(option).name}
 						</span>
 					</span>
 				</button>
@@ -133,6 +134,10 @@
 				/>
 				{#if picked === current}
 					<p class="m-0 text-orb-muted">This is the ship you're flying.</p>
+				{:else if !port}
+					<button class="game-btn-primary" onclick={() => onswap(picked)}>
+						Fly the {ship.name.toLowerCase()}
+					</button>
 				{:else}
 					<dl class="game-facts">
 						<dt>Price as fitted</dt>
@@ -161,14 +166,20 @@
 		{#if picked !== current}
 			<p class="m-0 text-orb-muted">
 				The white marks show your {SHIPS[current].name.toLowerCase()}. A new ship comes with its own
-				weapons. Yours go with the old ship, which the yard takes in for {Math.round(
-					SHOP.tradeIn * 100
-				)}% of what it and everything on it cost.
+				weapons.
+				{#if port}
+					Yours go with the old ship, which the yard takes in for {Math.round(SHOP.tradeIn * 100)}%
+					of what it and everything on it cost.
+				{:else}
+					It replaces your ship and everything on it.
+				{/if}
 			</p>
 		{/if}
-		<p class="m-0 text-orb-muted">
-			This is a tech {tech} yard, so it sells ships up to tier {tech}. What’s right at its level is
-			only in stock some days.
-		</p>
+		{#if port}
+			<p class="m-0 text-orb-muted">
+				This is a tech {tech} yard, so it sells ships up to tier {tech}. What’s right at its level
+				is only in stock some days.
+			</p>
+		{/if}
 	</div>
 </div>

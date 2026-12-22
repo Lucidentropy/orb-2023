@@ -12,9 +12,31 @@ function scriptMemory(): number | null {
 	return memory ? memory.usedJSHeapSize / 2 ** 20 : null;
 }
 
+/** The last half second's frames, summed up. Times are in milliseconds. */
+export interface FrameSummary {
+	fps: number;
+	/** The average FPS of the slowest 1% of recent frames. */
+	low: number;
+	worst: number;
+	script: number;
+	/** Null where the browser can't time the GPU. */
+	gpu: number | null;
+	draws: number;
+	triangles: number;
+}
+
 /** Counts frames and sums them up twice a second, so the numbers hold still long enough to read. */
 export class FrameStats {
 	private graph = new FrameGraph();
+	summary: FrameSummary = {
+		fps: 0,
+		low: 0,
+		worst: 0,
+		script: 0,
+		gpu: null,
+		draws: 0,
+		triangles: 0
+	};
 	private headline = '';
 	private lines: string[] = [];
 	private started = performance.now();
@@ -60,6 +82,9 @@ export class FrameStats {
 		const { times, draws, triangles, canvases, megabytes } = gpuReport();
 		const script = `script ${(this.work / this.frames).toFixed(1)} ms`;
 		const total = times?.reduce((sum, [, ms]) => sum + ms, 0) ?? null;
+		const { worst } = this;
+		const work = this.work / this.frames;
+		this.summary = { fps, low, worst, script: work, gpu: total, draws, triangles };
 		const parts = times
 			?.filter(([, ms]) => ms >= 0.05)
 			.slice(0, 3)

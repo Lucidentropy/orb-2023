@@ -2255,21 +2255,28 @@ export interface StarSystem {
 /** What ships spawned in the Arena do: go for the player, sit still until provoked, or fly with the player. */
 export type ArenaStance = 'attack' | 'idle' | 'ally';
 
+/** How ships turn up in the Arena: there at once in rows, out of hyperspace as a squadron, or there at once in random places. */
+export type ArenaArrival = 'spawn' | 'jump' | 'random';
+
 /** Ships to put in the Arena, the dev-only system for trying out fights. */
 export interface ArenaSpawn {
 	ship: ShipClassId;
 	faction: FactionId | null;
 	count: number;
 	stance: ArenaStance;
+	arrival: ArenaArrival;
 	/** Pixels between the player's ship and the closest of them. */
 	distance: number;
-	/** Which way they are from the player, in degrees clockwise from up. Anywhere if left out. */
+	/** Which way they are from the player, in degrees clockwise from up. Anywhere if left out, and unused for `random`. */
 	bearing?: number;
 	/** What they're armed from, in place of what their class and faction give them. */
 	kit?: KitId;
 }
 
-export type ArenaCommand = ({ do: 'spawn' } & ArenaSpawn) | { do: 'kill' };
+/** How many of the Arena's ships to blow up: the closest one, a random half or all of them. */
+export type ArenaKill = 'one' | 'half' | 'all';
+
+export type ArenaCommand = ({ do: 'spawn' } & ArenaSpawn) | { do: 'kill'; which: ArenaKill };
 
 /** What sort of place a region is, which decides its usual traffic. */
 export type RegionKind = 'core' | 'maker' | 'military' | 'lawless' | 'frontier';

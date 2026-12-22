@@ -20,6 +20,7 @@ import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import type {
+	ArenaKill,
 	ArenaSpawn,
 	EscortOrder,
 	FactionId,
@@ -103,6 +104,8 @@ const FORMATION = 50;
 const ESCORTS_ARRIVE = 500;
 /** Pixels between ships spawned in the Arena, past their length. */
 const SPAWN_ROOM = 40;
+/** Seconds until ships that jump into the Arena are there. */
+const JUMP_IN = 2;
 
 /**
  * What a ship is doing about the player. It's flown by the server while calm, and here from the
@@ -253,6 +256,22 @@ export interface EscortNow {
 	down: boolean;
 }
 
+/** How many ships are flown here and what they're doing, and what has come and gone since arriving. */
+export interface Census {
+	attacking: number;
+	allies: number;
+	waiting: number;
+	leaving: number;
+	/** Craft that carriers have out, whoever's side they're on. */
+	craft: number;
+	/** Without power or breaking up. */
+	down: number;
+	spawned: number;
+	destroyed: number;
+	/** Shots in the air from all of them. */
+	shots: number;
+}
+
 /** The player, as the ships fighting them see them. */
 export interface Foe extends SeenShip {
 	vx: number;
@@ -342,6 +361,10 @@ export class NpcCombat {
 	private playerName = 'pilot';
 	private squads = 0;
 	private spawned = 0;
+	/** Ships on their way into the Arena, and when they get there. */
+	private due: { spawn: ArenaSpawn; near: ShipState; at: number }[] = [];
+	/** Ships spawned in the Arena, and ships destroyed, since the player arrived. */
+	private tally = { spawned: 0, destroyed: 0 };
 	/** How many ships each mission brought in, and how many of them are left. */
 	private quests = new Map<string, { left: number }>();
 	private escort: Escort | null = null;
@@ -774,6 +797,7 @@ export class NpcCombat {
 		const fighter = this.fighters.get(id);
 		if (!fighter || fighter.mood === 'gone') return;
 		Object.assign(fighter, { mood: 'gone', flown: null, pilot: null });
+		this.tally.destroyed++;
 		if (fighter.wingmate) this.lost.add(fighter.wingmate);
 		const quest = fighter.quest && this.quests.get(fighter.quest);
 		if (!fighter.quest || !quest) return;
@@ -1496,6 +1520,11 @@ export class NpcCombat {
 		renderer: ShipRenderer
 	): ShotHit[] {
 		this.time += dt;
+		const arrived = this.due.filter(({ at }) => at <= this.time);
+		if (arrived.length) {
+			this.due = this.due.filter(({ at }) => at > this.time);
+			for (const { spawn, near } of arrived) this.placeSpawned(spawn, near);
+		}
 		if (player?.name) this.playerName = player.name;
 		const here = new Map(ships);
 		const hits: ShotHit[] = [];
@@ -1672,29 +1701,48 @@ export class NpcCombat {
 		return arrived;
 	}
 
+	/** Puts ships in the Arena around `near`, which is read again once those that jump in get there. */
+	spawn(spawn: ArenaSpawn, near: ShipState): void {
+		if (spawn.arrival === 'jump') this.due.push({ spawn, near, at: this.time + JUMP_IN });
+		else this.placeSpawned(spawn, near);
+	}
+
 	/**
-	 * Puts ships in the Arena, in rows facing the player. Those that attack or fly with the player
-	 * never give up, and none of them has a route to go back to.
+	 * Places the Arena's ships facing the player: in rows, in a wedge out of hyperspace or all
+	 * around. Those that attack or fly with the player never give up, and none has a route.
 	 */
-	spawn(
-		{ ship, faction, count, stance, distance, bearing, kit }: ArenaSpawn,
+	private placeSpawned(
+		{ ship, faction, count, stance, arrival, distance, bearing, kit }: ArenaSpawn,
 		near: ShipState
 	): void {
 		const { stats, name } = SHIPS[ship];
-		const angle = bearing === undefined ? Math.random() * Math.PI * 2 : (bearing * Math.PI) / 180;
-		const [ox, oy] = [Math.sin(angle), -Math.cos(angle)];
+		const together =
+			bearing === undefined ? Math.random() * Math.PI * 2 : (bearing * Math.PI) / 180;
 		const room = stats.length + SPAWN_ROOM;
 		const start = distance + (SHIPS[near.shipClass].stats.length + stats.length) / 2;
 		const across = Math.ceil(Math.sqrt(count));
 		const squad = `arena:${++this.squads}`;
+		this.tally.spawned += count;
 		const allies = [...this.fighters.values()].filter(
 			(one) => one.friendly && !one.carrier && one.mood !== 'gone'
 		).length;
 		for (let i = 0; i < count; i++) {
-			const row = Math.floor(i / across);
-			const inRow = Math.min(across, count - row * across);
-			const out = start + row * room;
-			const side = ((i % across) - (inRow - 1) / 2) * room;
+			let row = Math.floor(i / across);
+			let side = ((i % across) - (Math.min(across, count - row * across) - 1) / 2) * room;
+			let out = start + row * room;
+			let angle = together;
+			if (arrival === 'jump') {
+				// Each row of the wedge has one ship more than the row ahead of it.
+				row = Math.floor((Math.sqrt(8 * i + 1) - 1) / 2);
+				side = (i - (row * (row + 1)) / 2 - row / 2) * room;
+				out = start + row * room;
+			} else if (arrival === 'random') {
+				side = 0;
+				out = start * (1 + Math.random() / 2);
+				angle = Math.random() * Math.PI * 2;
+			}
+			const [ox, oy] = [Math.sin(angle), -Math.cos(angle)];
+			const speed = arrival === 'jump' && stance !== 'idle' ? ARRIVAL : 0;
 			const id = `arena-${++this.spawned}`;
 			const fighter = this.fighter(id, ship, faction ?? undefined, kit);
 			Object.assign(fighter, {
@@ -1708,8 +1756,8 @@ export class NpcCombat {
 				shipClass: ship,
 				x: near.x + ox * out - oy * side,
 				y: near.y + oy * out + ox * side,
-				vx: 0,
-				vy: 0,
+				vx: -ox * speed,
+				vy: -oy * speed,
 				angle: stance === 'ally' ? near.angle : angle + Math.PI,
 				thrust: false,
 				boost: false,
@@ -1719,20 +1767,65 @@ export class NpcCombat {
 			};
 			if (stance === 'idle') fighter.flown = state;
 			else this.engage(fighter, state, 'fighting');
+			if (arrival === 'jump') {
+				const { x, y } = state;
+				const heading = angle + Math.PI;
+				this.events.push({ kind: 'jumped', x, y, heading, length: stats.length });
+			}
 			this.events.push({ kind: 'launched', id, ship: fighter.flown! });
 		}
 	}
 
-	/** Blows up every ship flown here apart from the player's escorts and their carrier's craft. */
-	killAll(): void {
-		for (const fighter of this.fighters.values()) {
-			const { flown, wingmate, carrier, mood, hull } = fighter;
-			if (!flown || wingmate || mood === 'wrecked') continue;
-			if (carrier && carrier === this.escort?.id) continue;
+	/** The ships flown here, apart from the player's escorts and their carrier's craft. */
+	private notOwn(): (Fighter & { flown: ShipState })[] {
+		return [...this.fighters.values()].filter(
+			(one): one is Fighter & { flown: ShipState } =>
+				!!one.flown && !one.wingmate && !(one.carrier && one.carrier === this.escort?.id)
+		);
+	}
+
+	/** Blows up the ship closest to `near`, a random half of them or all of them, sparing the player's own. */
+	kill(which: ArenaKill, near: { x: number; y: number }): void {
+		if (which === 'all') this.due = [];
+		const alive = this.notOwn().filter(({ mood }) => mood !== 'wrecked');
+		const order = new Map(
+			alive.map((one) => [
+				one,
+				which === 'one' ? Math.hypot(one.flown.x - near.x, one.flown.y - near.y) : Math.random()
+			])
+		);
+		alive.sort((a, b) => order.get(a)! - order.get(b)!);
+		const count = { one: 1, half: Math.ceil(alive.length / 2), all: alive.length }[which];
+		for (const fighter of alive.slice(0, count)) {
+			const { flown, hull } = fighter;
 			Object.assign(flown, { thrust: false, boost: false, retro: false });
 			Object.assign(fighter, { mood: 'derelict', pilot: null, shield: 0, health: 0, breach: hull });
 			this.sink(fighter, flown);
 		}
+	}
+
+	/** Counts the ships flown here, for the Arena's window. */
+	census(): Census {
+		const count: Census = {
+			attacking: 0,
+			allies: 0,
+			waiting: 0,
+			leaving: 0,
+			craft: 0,
+			down: 0,
+			shots: 0,
+			...this.tally
+		};
+		for (const { shots } of this.fighters.values()) count.shots += shots.inFlight;
+		for (const fighter of this.notOwn()) {
+			if (isDown(fighter)) count.down++;
+			else if (fighter.carrier) count.craft++;
+			else if (fighter.friendly) count.allies++;
+			else if (fighter.mood === 'fighting') count.attacking++;
+			else if (fighter.mood === 'calm') count.waiting++;
+			else count.leaving++;
+		}
+		return count;
 	}
 
 	/** How many squads of hunters are around. */
@@ -1804,6 +1897,8 @@ export class NpcCombat {
 		this.prizes.clear();
 		this.fighters.clear();
 		this.quests.clear();
+		this.tally = { spawned: 0, destroyed: 0 };
+		this.due = [];
 		if (this.escort) Object.assign(this.escort, { out: false, quiet: 0 });
 		this.served.clear();
 		this.events = [];
