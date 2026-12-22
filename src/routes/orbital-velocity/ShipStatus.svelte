@@ -31,7 +31,14 @@
 	import type { AmmoId } from '$lib/data/orbitalVelocity/ammo';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
-	import { cargoSpaceOf, cargoText, heldTons, MISSIONS } from '$lib/data/orbitalVelocity/missions';
+	import {
+		cargoSpaceOf,
+		cargoText,
+		heldTons,
+		MISSIONS,
+		passengersAboard
+	} from '$lib/data/orbitalVelocity/missions';
+	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
 	import {
 		effectsOf,
 		fuelCapacityOf,
@@ -39,6 +46,7 @@
 		JUMP_FUEL,
 		massOf,
 		OUTFITS,
+		passengerRoomOf,
 		spaceOf,
 		spaceUsed,
 		toughnessOf
@@ -155,7 +163,7 @@
 	let effects = $derived(partEffects(now.parts));
 	let fuelMost = $derived(fuelCapacityOf(ship));
 	let space = $derived({ used: spaceUsed(ship), most: spaceOf(ship.shipClass, ship) });
-	let hold = $derived({ used: heldTons(holdings), most: cargoSpaceOf({ ship }) });
+	let hold = $derived({ used: heldTons(holdings), most: cargoSpaceOf({ ship, ...holdings }) });
 	let goods = $derived(
 		(Object.entries(holdings.cargo) as [GoodId, number][]).filter(([, tons]) => tons > 0)
 	);
@@ -180,12 +188,15 @@
 
 	let damaged = $derived(SHIP_PARTS.filter((part) => now.parts[part] < 0.995));
 
+	let seats = $derived({ used: passengersAboard(holdings), most: passengerRoomOf(ship) });
 	/** The missions whose cargo or passengers are aboard. */
-	let aboard = $derived(
+	let loaded = $derived(
 		holdings.missions.flatMap((mission) =>
 			mission.cargo && mission.loaded ? [{ mission, cargo: mission.cargo }] : []
 		)
 	);
+	let freight = $derived(loaded.filter(({ cargo }) => cargo.kind === 'goods'));
+	let travellers = $derived(loaded.filter(({ cargo }) => cargo.kind === 'passengers'));
 </script>
 
 {#snippet bar(label: string, value: number, top: number, shown: string, low = false)}
@@ -430,7 +441,7 @@
 								hold.used > hold.most
 							)}
 						</dl>
-						{#if goods.length || aboard.length}
+						{#if goods.length || freight.length}
 							<dl class="game-facts">
 								{#each goods as [good, amount] (good)}
 									<dt>{GOODS[good].name}{GOODS[good].illegal ? ' · contraband' : ''}</dt>
@@ -447,13 +458,43 @@
 										{/if}
 									</dd>
 								{/each}
-								{#each aboard as { mission, cargo } (mission.id)}
-									<dt>{cargo.kind === 'passengers' ? 'Passengers' : 'Mission cargo'}</dt>
+								{#each freight as { mission, cargo } (mission.id)}
+									<dt>Mission cargo</dt>
 									<dd class="tabular-nums">{cargoText(cargo)} for {mission.title}</dd>
 								{/each}
 							</dl>
 						{:else}
 							<p class="m-0 text-orb-muted">The hold is empty.</p>
+						{/if}
+						<p class="m-0 text-sm text-orb-muted">
+							Specialty: {CARGO_GROUPS[shipClass.specs.specialty].name.toLowerCase()}. It holds {tons(
+								shipClass.specs.cargo * SPECIALTY_ROOM
+							)} while there’s nothing else in the hold.
+						</p>
+					{/if}
+				</section>
+
+				<section class="m-0 flex flex-col gap-3">
+					<h3 class="game-heading m-0">Passengers</h3>
+					{#if !seats.most && !seats.used}
+						<p class="m-0 text-orb-muted">This ship has no room for passengers.</p>
+					{:else}
+						<dl class="m-0 grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1.5">
+							{@render bar(
+								'Aboard',
+								seats.used,
+								seats.most,
+								`${round(seats.used)} of ${round(seats.most)}`,
+								seats.used > seats.most
+							)}
+						</dl>
+						{#if travellers.length}
+							<dl class="game-facts">
+								{#each travellers as { mission, cargo } (mission.id)}
+									<dt>{cargoText(cargo)}</dt>
+									<dd>{mission.title}</dd>
+								{/each}
+							</dl>
 						{/if}
 					{/if}
 				</section>

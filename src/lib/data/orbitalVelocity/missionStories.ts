@@ -61,7 +61,6 @@ export const STORY_STEPS: StoryStep[] = [
 				cargo: {
 					kind: 'passengers',
 					name: 'Odile Ferrant and her toolkit',
-					tons: 2,
 					count: 1,
 					pickup: 'start'
 				},
@@ -123,7 +122,6 @@ export const STORY_STEPS: StoryStep[] = [
 				cargo: {
 					kind: 'passengers',
 					name: 'Odile Ferrant and the relay core',
-					tons: 3,
 					count: 1,
 					pickup: 'start'
 				},
@@ -157,7 +155,7 @@ export const STORY_STEPS: StoryStep[] = [
 				},
 				from: { system: system.id, port: '' },
 				to: placeAt(to),
-				cargo: { kind: 'passengers', name: 'Pip, a stowaway', tons: 1, count: 1, pickup: 'start' },
+				cargo: { kind: 'passengers', name: 'Pip, a stowaway', count: 1, pickup: 'start' },
 				pay: 1800 + to.jumps * 700,
 				jumps: to.jumps
 			});

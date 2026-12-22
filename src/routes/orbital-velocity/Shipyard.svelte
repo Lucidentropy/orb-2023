@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { discountAt } from '$lib/data/orbitalVelocity/law';
@@ -69,6 +70,7 @@
 		row('Shield', ({ specs }) => specs.shield),
 		row('Hull', ({ specs }) => specs.health),
 		row('Cargo', ({ specs }) => specs.cargo, ' t'),
+		row('Passengers', ({ specs }) => specs.passengers),
 		row('Mass', ({ specs }) => specs.mass, ' t'),
 		row('Upgrade space', ({ specs }) => specs.upgradeSpace, ' t'),
 		row('Guns', ({ specs }) => specs.guns),
@@ -163,6 +165,13 @@
 			</div>
 		</div>
 		<StatBars {stats} />
+		{#if ship.specs.cargo}
+			<p class="m-0 text-orb-muted">
+				Specialty cargo: {CARGO_GROUPS[ship.specs.specialty].name.toLowerCase()}. It holds {(
+					ship.specs.cargo * SPECIALTY_ROOM
+				).toLocaleString('en-US')} t while there’s nothing else in the hold.
+			</p>
+		{/if}
 		{#if picked !== current}
 			<p class="m-0 text-orb-muted">
 				The white marks show your {SHIPS[current].name.toLowerCase()}. A new ship comes with its own

@@ -26,17 +26,17 @@ import {
 	boardAt,
 	boardTime,
 	cantTake,
-	cargoSpaceOf,
 	cargoText,
-	heldTons,
 	isLate,
 	landWith,
+	roomFor,
 	MISSIONS,
 	shipsDealt,
 	surveyed,
 	taken
 } from '$lib/data/orbitalVelocity/missions';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
+import { pingOf } from '$lib/data/orbitalVelocity/ping';
 import {
 	AFTERBURNER,
 	effectsOf,
@@ -118,6 +118,8 @@ const REPORT_GAP = { rock: 150, other: 400 };
 const CAPTURE_GAP = 3000;
 /** The least time between two surveys, in ms. */
 const SURVEY_GAP = 1500;
+/** The share of a ship's wait between pings that has to have passed, as messages don't arrive evenly. */
+const PING_SLACK = 0.9;
 const MINUTE = 60_000;
 
 function finite(value: unknown): number | null {
@@ -460,8 +462,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 					missions = others;
 					continue;
 				}
-				const free = cargoSpaceOf(save) - heldTons({ cargo: save.cargo, missions });
-				const after = landWith(mission, at, free);
+				const after = landWith(mission, at, { ...save, missions });
 				news.notes.push(...after.notes);
 				if (after.done) news.done.push(after.mission);
 				missions = after.done
@@ -486,8 +487,8 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			if (!quote) return refuse(id, `Nobody here deals in ${GOODS[good].name.toLowerCase()}`);
 			const held = save.cargo[good] ?? 0;
 			if (tons > 0) {
-				const free = cargoSpaceOf(save) - heldTons(save);
-				if (tons > free) return refuse(id, `Needs ${tons - Math.max(0, free)} t more space`);
+				const free = roomFor(save, good);
+				if (tons > free) return refuse(id, `Needs ${tons - free} t more space`);
 				if (quote.credits > save.credits)
 					return refuse(
 						id,
@@ -592,7 +593,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				const name = cargo.name[0].toUpperCase() + cargo.name.slice(1);
 				const boards =
 					cargo.kind === 'passengers'
-						? `${name} ${(cargo.count ?? 1) > 1 ? 'come' : 'comes'} aboard.`
+						? `${name} ${cargo.count > 1 ? 'come' : 'comes'} aboard.`
 						: `${cargoText(cargo)} is loaded.`;
 				tell(id, { done: [], failed: [], notes: [boards] });
 			}
@@ -717,6 +718,18 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			);
 			room.send(id, { type: 'surveyed', object: planet.id, pay });
 			tell(id, news);
+		}
+
+		/** Shows a pilot's radar ping to everyone else in their system. */
+		function ping(id: string, account: Account): void {
+			const pilot = pilots.get(id);
+			if (!pilot?.system || pilot.ship.landed) return;
+			const stats = pingOf(account.save!.ship);
+			if (!due(account, 'ping', stats.rest * 1000 * PING_SLACK)) return;
+			room.sendAll(
+				inSystem(pilot.system).flatMap(([other]) => (other === id ? [] : [other])),
+				{ type: 'pinged', id, ping: stats }
+			);
 		}
 
 		/** A mission's ships were lost in a way that ends it: one that was to be boarded blew up. */
@@ -909,6 +922,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);
 				if (update.type === 'escort') return escort(player.id, account, update);
 				if (update.type === 'survey') return survey(player.id, account, update.object);
+				if (update.type === 'ping') return ping(player.id, account);
 				if (update.type === 'record')
 					return report(player.id, account, update.event, update.faction, update.shipClass);
 				if (isDealing(update.type)) return dealings.handle(player.id, update);

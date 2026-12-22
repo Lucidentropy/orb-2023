@@ -4,6 +4,7 @@ import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import type { FactionId, ShipState, SystemObject } from '$lib/types/orbitalVelocity';
 import { toHex } from '$lib/orbitalVelocity/colors';
 import { drawBox, type HudPalette } from './hud';
+import { PING_SQUASH } from './pings';
 import { drawBrackets } from './targeting';
 
 /** Half the size of a ship's square, and the least and most with a mass scanner. */
@@ -26,6 +27,8 @@ export interface RadarShip {
 	hostile?: boolean;
 	/** It has lost power. */
 	disabled?: boolean;
+	/** A ping has read it, so the scanners know what it is. */
+	read: boolean;
 }
 
 interface RadarView {
@@ -41,6 +44,9 @@ interface RadarView {
 	/** Knocked out by damage, so it shows static, or a still message with `calm`, and no contacts. */
 	jammed?: boolean;
 	calm?: boolean;
+	/** The pilot's own ping on its way out, and the rocks one found ore in. */
+	ping?: { x: number; y: number; radius: number; reach: number };
+	lodes?: { x: number; y: number }[];
 	/** Static from the system itself, 0 to 1: contacts jitter and drop out, and snow lies over them. */
 	interference?: number;
 }
@@ -81,7 +87,8 @@ function dotSize({ shipClass }: ShipState): number {
 
 /**
  * Draws the radar around (`rx`, `ry`), with the ship in the middle and as far around it as the
- * system's edge is from the system's middle. Without scanners, every ship is the same square.
+ * system's edge is from the system's middle. Every ship is the same square until a ping has read it
+ * and a scanner can tell what it is.
  */
 export function drawRadar(
 	ctx: CanvasRenderingContext2D,
@@ -99,6 +106,8 @@ export function drawRadar(
 		course,
 		jammed,
 		calm,
+		ping,
+		lodes = [],
 		interference = 0
 	}: RadarView
 ): void {
@@ -143,6 +152,17 @@ export function drawRadar(
 		ctx.stroke();
 		ctx.setLineDash([]);
 	}
+	if (ping) {
+		ctx.strokeStyle = highlight;
+		ctx.globalAlpha = Math.max(0, 1 - ping.radius / ping.reach);
+		ctx.beginPath();
+		const out = ping.radius * scale;
+		ctx.ellipse(ping.x * scale, ping.y * scale, out, out * PING_SQUASH, 0, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.globalAlpha = 1;
+	}
+	ctx.fillStyle = palette.fuel;
+	for (const { x, y } of lodes) ctx.fillRect(x * scale - 0.5, y * scale - 0.5, 1, 1);
 	const flicker = calm ? 0 : interference;
 	const noise = staticNoise();
 	const wander = () => (noise() * 2 - 1) * flicker * WANDER;
@@ -156,13 +176,13 @@ export function drawRadar(
 		else if (lost) continue;
 		ctx.fillRect(x - half, y - half, half * 2, half * 2);
 	}
-	for (const { ship, trader, faction, targeted, hostile, disabled } of ships) {
+	for (const { ship, trader, faction, targeted, hostile, disabled, read } of ships) {
 		const [x, y] = [ship.x * scale + wander(), ship.y * scale + wander()];
 		if (noise() < flicker * 0.5 && !targeted) continue;
-		const half = scanMass ? dotSize(ship) : DOT_SIZE;
+		const half = scanMass && read ? dotSize(ship) : DOT_SIZE;
 		ctx.fillStyle = radarShip;
-		if (scanFaction && !trader) ctx.fillStyle = radarPlayer;
-		else if (scanFaction && faction) ctx.fillStyle = toHex(FACTIONS[faction].color);
+		if (scanFaction && read && !trader) ctx.fillStyle = radarPlayer;
+		else if (scanFaction && read && faction) ctx.fillStyle = toHex(FACTIONS[faction].color);
 		if (hostile) ctx.fillStyle = palette.low;
 		ctx.fillRect(x - half, y - half, half * 2, half * 2);
 		if (!targeted) continue;

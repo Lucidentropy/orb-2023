@@ -8,8 +8,10 @@
 		MISSION_KINDS,
 		MISSIONS,
 		nextStep,
+		passengersAboard,
 		tagsOf
 	} from '$lib/data/orbitalVelocity/missions';
+	import { passengerRoomOf } from '$lib/data/orbitalVelocity/outfits';
 	import type { Mission, MissionOffer, PilotSave } from '$lib/types/orbitalVelocity';
 	import EntryDetails from './ui/EntryDetails.svelte';
 	import TuneTabs from './ui/TuneTabs.svelte';
@@ -24,12 +26,15 @@
 
 	let { offers, pilot, onaccept, onabandon }: Props = $props();
 
-	let tab = $state<'board' | 'taken'>('board');
+	let tab = $state<'board' | 'passengers' | 'taken'>('board');
 	let pickedId = $state<string | null>(null);
 
+	let fares = $derived((offers ?? []).filter(({ kind }) => kind === 'passengers'));
+	let jobs = $derived((offers ?? []).filter(({ kind }) => kind !== 'passengers'));
 	let list = $derived<(MissionOffer | Mission)[]>(
-		tab === 'board' ? (offers ?? []) : pilot.missions
+		tab === 'taken' ? pilot.missions : tab === 'passengers' ? fares : jobs
 	);
+	let seats = $derived(passengerRoomOf(pilot.ship));
 	let picked = $derived(list.find(({ id }) => id === pickedId) ?? list[0] ?? null);
 	let mine = $derived(pilot.missions.find(({ id }) => id === picked?.id) ?? null);
 
@@ -48,7 +53,7 @@
 			.join(' · ');
 	}
 
-	let why = $derived(picked && tab === 'board' ? cantTake(pilot, picked) : null);
+	let why = $derived(picked && tab !== 'taken' ? cantTake(pilot, picked) : null);
 	const boardMinutes = Math.round(MISSIONS.boardMs / 60_000);
 </script>
 
@@ -57,24 +62,34 @@
 		label="Missions"
 		sticky={false}
 		tabs={[
-			['board', 'On offer', offers?.length ?? 0],
+			['board', 'Jobs', jobs.length],
+			['passengers', 'Passengers', fares.length],
 			['taken', 'Yours', pilot.missions.length]
 		]}
 		bind:tab
 	/>
-	{#if tab === 'board' && !offers}
+	{#if tab === 'passengers'}
+		<p class="m-0 text-orb-muted">
+			{seats
+				? `Your ship has ${passengersAboard(pilot)} of ${seats} passengers aboard. They don’t take up the hold.`
+				: 'Your ship has no room for passengers. Outfitters sell cabins.'}
+		</p>
+	{/if}
+	{#if tab !== 'taken' && !offers}
 		<p class="m-0 text-orb-muted">Waiting for the mission board.</p>
 	{:else if !list.length}
 		<p class="m-0 text-orb-muted">
-			{tab === 'board'
-				? `Nothing on the board. It changes every ${boardMinutes} minutes. The bar may have work too.`
-				: "You haven't taken any missions. The board's on the other tab."}
+			{tab === 'taken'
+				? "You haven't taken any missions."
+				: tab === 'passengers'
+					? `Nobody here needs a ride right now. The board changes every ${boardMinutes} minutes.`
+					: `Nothing on the board. It changes every ${boardMinutes} minutes. The bar may have work too.`}
 		</p>
 	{:else}
 		<div class="grid gap-4 md:grid-cols-[20rem_1fr]">
 			<ul
 				class="m-0 flex list-none flex-col gap-1.5 p-0 max-md:max-h-56 max-md:overflow-y-auto"
-				aria-label={tab === 'board' ? 'Missions on offer' : 'Your missions'}
+				aria-label={tab === 'taken' ? 'Your missions' : 'Missions on offer'}
 			>
 				{#each list as mission (mission.id)}
 					<li class="m-0">
@@ -102,7 +117,7 @@
 						description={picked.description}
 						facts={factsOf(picked, pilot.day)}
 					/>
-					{#if tab === 'board'}
+					{#if tab !== 'taken'}
 						<button class="game-btn-primary" disabled={!!why} onclick={() => onaccept(picked.id)}>
 							Take this mission
 						</button>

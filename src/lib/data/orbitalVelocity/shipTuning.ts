@@ -9,6 +9,7 @@ import type {
 	ShipStats,
 	ShipTuning
 } from '$lib/types/orbitalVelocity';
+import { isCargoGroup } from './cargoGroups';
 import { SURFACE_NUMBERS } from './finishes';
 import { differences, isColor, isObject, readNumbers, SEED } from './lookTuning';
 import { SHIPS, startingShipLook } from './ships';
@@ -115,12 +116,13 @@ function readShipLook(id: ShipClassId, value: unknown): ShipLook | null {
 	} as unknown as ShipLook;
 }
 
-export const SPEC_NUMBERS: Record<keyof ShipSpecs, NumberControl> = {
+export const SPEC_NUMBERS: Record<Exclude<keyof ShipSpecs, 'specialty'>, NumberControl> = {
 	health: { label: 'Health', min: 1, max: 20000, step: 1 },
 	healthRepair: { label: 'Health repair per second', min: 0, max: 100, step: 0.5 },
 	shield: { label: 'Shield', min: 0, max: 20000, step: 1 },
 	shieldRecharge: { label: 'Shield recharge per second', min: 0, max: 100, step: 0.5 },
 	cargo: { label: 'Cargo (tons)', min: 0, max: 5000, step: 1 },
+	passengers: { label: 'Passengers', min: 0, max: 10000, step: 1 },
 	fuel: { label: 'Fuel (jumps)', min: 0, max: 30, step: 1 },
 	mass: { label: 'Mass (tons)', min: 1, max: 20000, step: 1 },
 	upgradeSpace: { label: 'Upgrade space (tons)', min: 0, max: 5000, step: 1 },
@@ -154,8 +156,10 @@ export function readShipTuning(id: ShipClassId, value: unknown): ShipTuning | nu
 	const stats = readNumbers(STAT_NUMBERS, value.stats) as ShipStats | null;
 	const exhaust = readShipExhaust(value.exhaust);
 	const look = readShipLook(id, value.look);
-	const specs = readNumbers(SPEC_NUMBERS, value.specs) as ShipSpecs | null;
+	const specs = readNumbers(SPEC_NUMBERS, value.specs);
+	const { specialty } = value.specs;
 	const flags = readShipFlags(value.flags);
 	if (!stats || !exhaust || !look || !specs || !flags) return null;
-	return { stats, exhaust, look, specs, flags };
+	if (!isCargoGroup(specialty)) return null;
+	return { stats, exhaust, look, specs: { ...specs, specialty } as ShipSpecs, flags };
 }

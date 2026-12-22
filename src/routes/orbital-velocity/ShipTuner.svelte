@@ -23,6 +23,7 @@
 		SPEC_NUMBERS,
 		STAT_NUMBERS
 	} from '$lib/data/orbitalVelocity/shipTuning';
+	import { CARGO_GROUPS, isCargoGroup } from '$lib/data/orbitalVelocity/cargoGroups';
 	import type { NumberControl } from '$lib/data/orbitalVelocity/tuning';
 	import type { Snippet } from 'svelte';
 	import type { FactionId } from '$lib/types/orbitalVelocity';
@@ -167,11 +168,27 @@
 	{:else}
 		<p class="m-0 text-orb-muted">
 			{tab === 'specs'
-				? 'Fuel, cargo and price do nothing yet. Mass decides what bounces off what, and how far out the ship has to be to jump. A ship only has as many hardpoints as its model has places for.'
+				? 'Fuel does nothing yet. Mass decides what bounces off what, and how far out the ship has to be to jump. A ship only has as many hardpoints as its model has places for.'
 				: 'Retro thrusters and inertia dampeners work in flight. Stationary ships crawl and turn very slowly and jump from wherever they are. Ships that can’t be targeted are passed by Tab, clicks, turrets and shots. The color flags decide how ships nobody is playing are painted, and special ships always keep their own colors. The hangar bay flags do nothing yet.'}
 		</p>
 		{#if tab === 'specs'}
 			{@render sliders('specs', SPEC_NUMBERS)}
+			<label class="flex flex-col gap-1 text-white">
+				Specialty cargo
+				<select
+					class="game-field"
+					value={current.specs.specialty}
+					onchange={(e) => {
+						const specialty = e.currentTarget.value;
+						if (isCargoGroup(specialty)) set('specs', { specialty });
+						onrelease();
+					}}
+				>
+					{#each Object.entries(CARGO_GROUPS) as [id, { name }] (id)}
+						<option value={id}>{name}</option>
+					{/each}
+				</select>
+			</label>
 		{:else}
 			{#each keysOf(FLAGS) as key (key)}
 				<label class="game-check text-white">

@@ -152,6 +152,9 @@
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
 	import { Probes } from './probes';
+	import { lodeOf, npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
+	import { PingRings } from './pingRings';
+	import { Found, passes, Pings } from './pings';
 	import { canSurvey, SURVEY, surveyText } from '$lib/data/orbitalVelocity/survey';
 	import { NpcCombat, wingOf, type CombatEvent, type Foe } from './npcCombat';
 	import { isStrained, onShip, zoneAt, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
@@ -163,7 +166,7 @@
 	import { EventLog, Radio, type EventWeight } from './messages';
 	import { GRAPH_WIDTH } from './frameGraph';
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
-	import { cantTake, cargoSpaceOf, fill, heldTons } from '$lib/data/orbitalVelocity/missions';
+	import { cantTake, fill, roomFor } from '$lib/data/orbitalVelocity/missions';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { effectsIn, interferenceIn } from '$lib/data/orbitalVelocity/conditions';
 	import {
@@ -451,6 +454,7 @@
 	const shots = new Shots();
 	/** Made with the stage. */
 	let probes: Probes | null = null;
+	let pingRings: PingRings | null = null;
 	const combat = new NpcCombat();
 	const hunted = new Hunted();
 	/** How long the ship has been out in this system, which mission ships and job calls go by. */
@@ -548,6 +552,24 @@
 	const npcCloaks = new NpcCloaks();
 	/** Whether the own ship has something that shows cloaked ships, as of this frame. */
 	let cloakScanner = false;
+	const pings = new Pings();
+	/** Seconds until the own ship can ping again. */
+	let pingRest = 0;
+	/** The ships a ping has read, the cloaked ones it showed, and the rocks it found ore in, by their phase. */
+	const pingRead = new Found<string>();
+	const pingShown = new Found<string>();
+	const pingLodes = new Found<number>();
+	let lodes: Asteroid[] = [];
+	/** Seconds that a ping shows the cloaked own ship to everyone for. */
+	let spotted = 0;
+	/** How much of the cloaked own ship shows to its pilot meanwhile. */
+	const SPOTTED_GHOST = 0.7;
+	/** The ships that lost the own ship when it cloaked, and are looking for it. */
+	const searching = new Set<string>();
+	/** Seconds until they give up. */
+	let searchLeft = 0;
+	/** How close ships of a faction leave the pinging to one of them, in pixels. */
+	const SHARES_PING = 1500;
 	/** A cloak keeps running on empty tanks for now, like jumping does. */
 	const CLOAK_NEEDS_FUEL = false;
 	const crates = new Crates();
@@ -558,8 +580,6 @@
 	/** How close past its hull a ship picks a crate up, and the least time between two, in ms. */
 	const SCOOP_REACH = 28;
 	const SCOOP_GAP_MS = 250;
-	/** What breaking a rock leaves for a ship with a scoop: how often, how often it's metals, and the most tons. */
-	const ROCK_YIELD = { chance: 0.45, metals: 0.25, most: 3 };
 	const scans = new PatrolScans();
 	const LAWFUL = (Object.keys(FACTIONS) as FactionId[]).filter((id) => id !== 'pirates');
 	/** The ports that took money to let the pilot land, and the day they did. */
@@ -1199,8 +1219,9 @@
 		showHits(shots.step(dt, scene.asteroids), true);
 		stepProbes(dt);
 		stepCrates(dt);
+		stepPings(dt);
 		const foe: Foe | null =
-			away || fade.hidden || cloak.hidden || !canTarget(me) || condition.breaking
+			away || fade.hidden || (cloak.hidden && !spotted) || !canTarget(me) || condition.breaking
 				? null
 				: {
 						id: myId,
@@ -2057,6 +2078,10 @@
 				dominated
 			};
 		} else if (data.type === 'online') online = data.pilots;
+		else if (data.type === 'pinged') {
+			const ship = shown.find(([id]) => id === data.id)?.[1];
+			if (ship && !inHyperspace) pings.send(data.id, ship, data.ping);
+		}
 		else if (data.type === 'port') {
 			market = data;
 			seenPrices = rememberPrices(seenPrices, data.port, data.prices);
@@ -2441,10 +2466,9 @@
 	}
 
 	/** A rock the pilot broke up leaves something worth having, for a ship with a scoop. */
-	function mineRock(rock: { x: number; y: number }) {
-		if (!effectsOf(ownShip).scoop || Math.random() >= ROCK_YIELD.chance) return;
-		const good = Math.random() < ROCK_YIELD.metals ? 'metals' : 'ore';
-		crates.spill(rock, good, 1 + Math.floor(Math.random() * ROCK_YIELD.most));
+	function mineRock(rock: Asteroid) {
+		const lode = effectsOf(ownShip).scoop && lodeOf(rock);
+		if (lode) crates.spill(rock, lode.good, lode.tons);
 	}
 
 	/** Moves the crates drifting about, and takes aboard the one the ship flew over. */
@@ -2452,7 +2476,7 @@
 		if (!crates.count) return;
 		const now = performance.now();
 		const ready = !port && !jump && !condition.derelict && now - scoopedAt > SCOOP_GAP_MS;
-		const room = cargoSpaceOf({ ship: ownShip }) - heldTons(holdings) - scooping;
+		const room = (good: GoodId) => roomFor({ ship: ownShip, ...holdings }, good) - scooping;
 		const reach = lengthOf(me) / 2 + SCOOP_REACH;
 		const { taken, full } = crates.step(dt, ready ? me : null, reach, room);
 		for (const { good, tons } of taken) {
@@ -2480,7 +2504,7 @@
 	/** Runs the cloak: it burns fuel or shield as it goes, and whoever was after the ship loses it. */
 	function stepCloak(dt: number) {
 		const device = effectsOf(ownShip).cloak;
-		if (cloak.step(dt, device)) combat.forget();
+		if (cloak.step(dt, device)) slipAway();
 		if (!cloak.on || !device) return;
 		condition.fuel = Math.max(0, condition.fuel - device.fuel * dt);
 		if (CLOAK_NEEDS_FUEL && device.fuel && condition.fuel <= 0)
@@ -2495,6 +2519,124 @@
 		}
 	}
 
+	/** Everyone after the cloaked ship loses it, and starts looking for it. */
+	function slipAway() {
+		searchLeft = PING.search;
+		for (const [id] of shown)
+			if (combat.isHostile(id)) {
+				searching.add(id);
+				pings.search(id);
+			}
+		combat.forget();
+	}
+
+	/** R: sends out a radar ping, which everyone can see. */
+	function sendPing() {
+		if (port || jump || inHyperspace) return;
+		if (condition.derelict) return reply(NO_POWER);
+		if (malfunctions.down('radar')) return reply(SYSTEM_DOWN.radar);
+		if (pingRest > 0) return reply(`The next ping is ready in ${Math.ceil(pingRest)} s`);
+		const stats = pingOf(ownShip);
+		pingRest = stats.rest;
+		pings.send(myId, me, stats);
+		sendToServer({ type: 'ping' });
+		if (cloak.on || fade.drop()) {
+			cloak.drop();
+			notify('The ping gives you away');
+		}
+	}
+
+	/** Whether a ship is the one that pings for those of its faction around it: the one that finds the most. */
+	function leadsSearch(id: string, ship: ShipState): boolean {
+		if (combat.isCraft(id)) return false;
+		const { finds } = npcPing(ship.shipClass, false);
+		return !shown.some(([other, one]) => {
+			if (other === id || !searching.has(other) || combat.isCraft(other) || combat.downOf(other))
+				return false;
+			if (factions.get(other) !== factions.get(id)) return false;
+			if (Math.hypot(one.x - ship.x, one.y - ship.y) >= SHARES_PING) return false;
+			const more = npcPing(one.shipClass, false).finds - finds;
+			return more > 0 || (more === 0 && other < id);
+		});
+	}
+
+	/** What a ship nobody is playing sends pings for: a pilot who cloaked on it, or ore if it's a miner. */
+	function pingsFor(id: string, ship: ShipState): 'hunt' | 'ore' | null {
+		if (ship.landed || ship.jumping || combat.downOf(id) || npcCloaks.unseen(id, false)) return null;
+		if (searching.has(id)) return leadsSearch(id, ship) ? 'hunt' : null;
+		if (combat.isHostile(id) || combat.wingmateOf(id)) return null;
+		return ship.shipClass === 'miner' ? 'ore' : null;
+	}
+
+	/** Moves every ping on, has other ships send theirs, and acts on whatever the waves go over. */
+	function stepPings(dt: number) {
+		pingRest = Math.max(0, pingRest - dt);
+		if (spotted) {
+			spotted = cloak.hidden ? Math.max(0, spotted - dt) : 0;
+			if (!spotted && cloak.hidden) slipAway();
+		}
+		searchLeft = Math.max(0, searchLeft - dt);
+		if (!cloak.on || !searchLeft) searching.clear();
+		pings.keep((id) => id === myId || traders.has(id));
+		for (const [id, ship] of shown) {
+			const what = traders.has(id) && pingsFor(id, ship);
+			if (!what || !pings.wants(id, what)) continue;
+			pings.send(id, ship, npcPing(ship.shipClass, what === 'ore'), what === 'hunt');
+		}
+		pings.step(dt);
+		for (const wave of pings.waves) {
+			if (wave.from !== myId) {
+				if (!cloak.hidden || !traders.has(wave.from) || !passes(wave, me, wave.finds)) continue;
+				if (!spotted) notify(`A ping from ${nameOf(wave.from)} found you`, 'alert');
+				spotted = PING.reveals;
+				combat.resume(searching, shown);
+				continue;
+			}
+			for (const [id, ship] of shown) {
+				if (passes(wave, ship, wave.reach)) pingRead.add(id, PING.reads);
+				if (!npcCloaks.unseen(id, cloakScanner) || !passes(wave, ship, wave.finds)) continue;
+				pingShown.add(id, PING.reveals);
+				notify(`The ping found a cloaked ship: ${nameOf(id)}`, 'alert');
+			}
+			if (!wave.ore) continue;
+			for (const rock of scene.asteroids.within(wave.x, wave.y, wave.reach))
+				if (passes(wave, rock, wave.reach) && lodeOf(rock)) pingLodes.add(rock.phase, PING.marks);
+		}
+	}
+
+	/** The rocks that a ping found something in and that are still there. */
+	const lodesFound = () =>
+		pingLodes.any
+			? scene.asteroids.within(me.x, me.y, SYSTEM_RADIUS * 2).filter(({ phase }) => pingLodes.has(phase))
+			: [];
+
+	/** Marks rocks with something in them: an open diamond for ore, a filled one for metals. */
+	function drawLodes(
+		ctx: CanvasRenderingContext2D,
+		rocks: Asteroid[],
+		onScreen: (at: { x: number; y: number }) => [number, number],
+		near: number,
+		color: string
+	) {
+		ctx.save();
+		ctx.strokeStyle = ctx.fillStyle = color;
+		ctx.lineWidth = 1.5;
+		for (const rock of rocks) {
+			const [x, y] = onScreen(rock);
+			if (x < 0 || y < 0 || x > canvas.clientWidth || y > canvas.clientHeight) continue;
+			const top = y - rock.radius * near - 10;
+			ctx.beginPath();
+			ctx.moveTo(x, top - 5);
+			ctx.lineTo(x + 5, top);
+			ctx.lineTo(x, top + 5);
+			ctx.lineTo(x - 5, top);
+			ctx.closePath();
+			if (lodeOf(rock)?.good === 'metals') ctx.fill();
+			ctx.stroke();
+		}
+		ctx.restore();
+	}
+
 	/** Moves on the cloaks of the ships nobody is playing that have one. */
 	function stepNpcCloaks(dt: number) {
 		cloakScanner = effectsOf(ownShip).seesCloaked;
@@ -2505,8 +2647,11 @@
 		}
 	}
 
+	/** Whether something shows the pilot cloaked ships like this one: a scanner, or a ping that just found it. */
+	const uncovered = (id: string) => cloakScanner || pingShown.has(id);
+
 	/** Whether a ship is cloaked and the pilot has nothing that shows it. */
-	const unseen = (id: string) => npcCloaks.unseen(id, cloakScanner);
+	const unseen = (id: string) => npcCloaks.unseen(id, uncovered(id));
 
 	/** N: targets the closest ship that's after the pilot. */
 	function targetHostile() {
@@ -2743,6 +2888,12 @@
 			crates.clear();
 			scans.clear();
 			npcCloaks.clear();
+			pings.clear();
+			pingRead.clear();
+			pingShown.clear();
+			pingLodes.clear();
+			searching.clear();
+			spotted = 0;
 			plundered.clear();
 			robbed.clear();
 			cloak.drop();
@@ -3222,7 +3373,7 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, Y, B, Z, F, Q, P, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, Y, B, Z, F, G, E, R, T, Q, P, N, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
 		const commands: Record<string, () => void> = {
@@ -3235,7 +3386,8 @@
 			f: fadeOut,
 			g: deployCraft,
 			e: nextEscortOrder,
-			r: sendEscorts,
+			r: sendPing,
+			t: sendEscorts,
 			q: nextLauncher,
 			p: probeAhead,
 			n: targetHostile,
@@ -3540,6 +3692,13 @@
 				color: palette.afterburner,
 				note: afterburner.charge === 1 ? 'Z' : ''
 			});
+		bars.push({
+			label: 'Ping',
+			value: 1 - pingRest / pingOf(ownShip).rest,
+			most: 1,
+			color: palette.power,
+			note: pingRest ? '' : 'R'
+		});
 		return bars;
 	}
 
@@ -3669,8 +3828,11 @@
 				faction: factions.get(id),
 				targeted: id === targetShip,
 				hostile: combat.isHostile(id),
-				disabled: !!combat.downOf(id)
+				disabled: !!combat.downOf(id),
+				read: pingRead.has(id) || !!combat.wingmateOf(id)
 			})),
+			ping: pings.waves.find(({ from }) => from === myId),
+			lodes,
 			scanMass,
 			scanFaction,
 			course: course && {
@@ -3732,6 +3894,7 @@
 		}
 		stage = made;
 		probes = new Probes(made);
+		pingRings = new PingRings(made);
 		const onLost = () => (trouble = 'The graphics card stopped drawing. Reload the page to go on.');
 		canvas.addEventListener('webglcontextlost', onLost);
 		const marks = overlay.getContext('2d')!;
@@ -3994,7 +4157,7 @@
 				zoomed(() => {
 					stage.translate(cx + me.x, cy + me.y);
 					stage.zoom(shipScale * (jump?.scale ?? 1));
-					stage.alpha = fade.shown * cloak.shown;
+					stage.alpha = fade.shown * (spotted ? Math.max(SPOTTED_GHOST, cloak.shown) : cloak.shown);
 					const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
 					ships.strainShield(myId, heatOf(condition.strain), condition.shield > 0);
 					ships.draw(myId, mine, 0, 0, ownPaint(), light, ownWeapons());
@@ -4041,7 +4204,7 @@
 				const paint = paintOf(id);
 				const scale = (docking.get(id) ?? 1) * combat.scaleOf(id);
 				const weapons = traders.has(id) ? combat.shown(id, ship.shipClass, factions.get(id)) : [];
-				const ghost = npcCloaks.shown(id, cloakScanner);
+				const ghost = npcCloaks.shown(id, uncovered(id));
 				if (ghost < 0.02) continue;
 				zoomed(() => {
 					if (ghost > 0.5) addWake(stage, x, y, ship, maxSpeed, length * 0.5);
@@ -4148,6 +4311,10 @@
 					stage.lights.draw();
 				});
 			if (!inHyperspace) rocks += scene.drawFront(viewX, viewY, w, h, near);
+			if (!covered && !inHyperspace)
+				zoomed(() => pingRings?.draw(pings.waves, cx, cy, wide, tall));
+			lodes = inHyperspace ? [] : lodesFound();
+			if (lodes.length) drawLodes(marks, lodes, onScreen, near, palette.fuel);
 
 			const bars = hudBars(palette);
 			const layout = hudLayout(w, h, bars);
@@ -4617,6 +4784,7 @@
 			{#if effectsOf(ownShip).afterburner}
 				<button class="game-btn-secondary" onclick={() => press(boost)}>Boost</button>
 			{/if}
+			<button class="game-btn-secondary" onclick={() => press(sendPing)}>Ping</button>
 			<button class="game-btn-secondary" onclick={() => press(selectNext)}>Target</button>
 			<button class="game-btn-secondary" onclick={hailTarget}>Hail</button>
 			<button class="game-btn-secondary" onclick={() => press(land)}>Land</button>

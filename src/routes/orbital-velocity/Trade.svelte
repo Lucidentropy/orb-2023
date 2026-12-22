@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatCredits, GOODS, tradeAt } from '$lib/data/orbitalVelocity/goods';
-	import type { GoodId, MarketPrice, PilotHoldings } from '$lib/types/orbitalVelocity';
+	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
+	import type { CargoGroupId, GoodId, MarketPrice, PilotHoldings } from '$lib/types/orbitalVelocity';
 	import Segmented from './ui/Segmented.svelte';
 
 	const LEVELS = { low: 'Low', medium: 'Medium', high: 'High' };
@@ -14,20 +15,22 @@
 		/** Null until the server has said. */
 		prices: MarketPrice[] | null;
 		holdings: PilotHoldings;
-		/** Tons free in the hold. */
-		free: number;
+		/** What the pilot's ship holds more of. */
+		specialty: CargoGroupId;
+		/** Tons of a good that still fit in the hold. */
+		room: (good: GoodId) => number;
 		/** Buys tons, or sells them when it's below 0. */
 		ontrade: (good: GoodId, tons: number) => void;
 	}
 
-	let { prices, holdings, free, ontrade }: Props = $props();
+	let { prices, holdings, specialty, room, ontrade }: Props = $props();
 
 	/** Tons per trade. 0 is as many as can be bought or sold. */
 	let amount = $state(1);
 
 	/** The most tons that fit and can be paid for, found by halving as the price rises with each ton. */
 	function mostToBuy(price: MarketPrice): number {
-		let [low, high] = [0, Math.max(0, free)];
+		let [low, high] = [0, room(price.good)];
 		while (low < high) {
 			const mid = Math.ceil((low + high) / 2);
 			if (tradeAt(price, mid).credits <= holdings.credits) low = mid;
@@ -47,6 +50,8 @@
 	}
 
 	const percent = (pressure: number) => `${pressure > 0 ? '+' : ''}${Math.round(pressure * 100)}%`;
+
+	let full = $derived(!!prices?.length && prices.every(({ good }) => !room(good)));
 
 	/** Goods in the hold that this port doesn't deal in. */
 	let unsold = $derived(
@@ -84,7 +89,18 @@
 					]}
 				>
 					<span class="min-w-0 flex-1 basis-52">
-						<span class="game-text block text-lg leading-tight text-white">{good.name}</span>
+						<span class="game-text block text-lg leading-tight text-white">
+							{good.name}
+							{#if CARGO_GROUPS[specialty].goods.includes(good.id)}
+								<span
+									class="game-tag ml-1 align-middle"
+									title="Your ship is built for {CARGO_GROUPS[
+										specialty
+									].name.toLowerCase()}. It holds {SPECIALTY_ROOM} times as much while there’s nothing else in the hold."
+									>Specialty</span
+								>
+							{/if}
+						</span>
 						<span class="text-sm text-orb-muted">{good.description}</span>
 					</span>
 					<span class="game-tag w-20 justify-center">{LEVELS[price.level]}</span>
@@ -116,7 +132,7 @@
 				</li>
 			{/each}
 		</ul>
-		{#if free <= 0}
+		{#if full}
 			<p class="m-0 text-orb-muted">The hold is full. Sell something to make room.</p>
 		{/if}
 		{#if unsold.length}

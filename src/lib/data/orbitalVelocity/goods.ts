@@ -109,9 +109,9 @@ export const MARKET = {
 	levels: { low: 0.8, medium: 1, high: 1.25 } satisfies Record<PriceLevel, number>,
 	/**
 	 * How much each ton bought raises the price, or each ton sold lowers it, as a share. Small enough
-	 * that the biggest hold (2,000 t) still earns on a low to high run when filled.
+	 * that the biggest hold (6,000 t of its specialty) still earns on a low to high run when filled.
 	 */
-	impact: 0.00015,
+	impact: 0.00005,
 	/** How far trading can push a price from its level, as shares. */
 	pressure: [-0.5, 1] as [number, number],
 	/** How long it takes a pushed price to get halfway back to its level, in ms. */

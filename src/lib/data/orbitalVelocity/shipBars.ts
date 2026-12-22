@@ -10,6 +10,7 @@ const ROWS: { label: string; read: (ship: ShipClass) => number; unit?: string }[
 	{ label: 'Shield', read: ({ specs }) => specs.shield },
 	{ label: 'Hull', read: ({ specs }) => specs.health },
 	{ label: 'Cargo', read: ({ specs }) => specs.cargo, unit: ' t' },
+	{ label: 'Passengers', read: ({ specs }) => specs.passengers },
 	{ label: 'Fuel', read: ({ specs }) => specs.fuel },
 	{ label: 'Mass', read: ({ specs }) => specs.mass, unit: ' t' },
 	{ label: 'Outfit space', read: ({ specs }) => specs.upgradeSpace, unit: ' t' },

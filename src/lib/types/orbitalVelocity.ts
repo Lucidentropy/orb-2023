@@ -202,6 +202,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'survey'; object: string }
 	/** Asks who's playing and where they are. */
 	| { type: 'who' }
+	/** The pilot's ship sent out a radar ping. */
+	| { type: 'ping' }
 	| OvDealing;
 
 /** What a boarding party can carry off. */
@@ -293,7 +295,22 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'yours'; ship: SavedShip }
 	/** Everyone playing, in every system. */
 	| { type: 'online'; pilots: OnlinePilot[] }
+	/** Another pilot in the same system sent out a radar ping. */
+	| { type: 'pinged'; id: string; ping: PingStats }
 	| OvOutcome;
+
+/** What a ship's radar ping can do. */
+export interface PingStats {
+	/** Scales how far it goes and how hard it bends what it passes, 1 for a mid-sized ship. */
+	strength: number;
+	/** How far it reads ships and rocks, and how far it finds cloaked ships, in pixels. */
+	reach: number;
+	finds: number;
+	/** Seconds until the ship can send another. */
+	rest: number;
+	/** Whether it finds ore in rocks. */
+	ore: boolean;
+}
 
 /** Someone playing, for the list of who's online. */
 export interface OnlinePilot {
@@ -1052,6 +1069,9 @@ export type OutfitId =
 	| 'cloaking-device'
 	| 'shroud'
 	| 'cloak-scanner'
+	| 'ping-amplifier'
+	| 'ping-capacitor'
+	| 'ore-pinger'
 	| 'cargo-scoop'
 	| 'signal-filter'
 	| 'boarding-crew'
@@ -1060,7 +1080,11 @@ export type OutfitId =
 	| 'radar-jammer'
 	| 'wake-masker'
 	| 'field-damper'
-	| 'ecm-suite';
+	| 'ecm-suite'
+	| 'passenger-cabin'
+	| 'cabin-block'
+	| 'passenger-deck'
+	| 'passenger-wing';
 
 /** What an outfit changes about the ship it's on. */
 export interface OutfitEffects {
@@ -1091,6 +1115,8 @@ export interface OutfitEffects {
 	space?: number;
 	/** Extra fuel the ship can carry. */
 	fuel?: number;
+	/** How many more passengers the ship has room for. */
+	passengers?: number;
 	/** Fuel gathered each second, from the thin gas between stars. */
 	fuelRegen?: number;
 	/** Shares added to the ship's top speed, acceleration and turning, where 0.1 is 10% more. */
@@ -1109,6 +1135,12 @@ export interface OutfitEffects {
 	cloak?: CloakEffect | null;
 	/** Shows cloaked ships. */
 	seesCloaked?: boolean;
+	/** Share added to the strength of the ship's radar ping, where 0.1 is 10% more. */
+	pingPower?: number;
+	/** Multiplies the time between pings, so below 1 is quicker. */
+	pingRest?: number;
+	/** Pings mark the rocks that have ore in them. */
+	pingOre?: boolean;
 	/** Picks up what broken rocks leave behind. */
 	scoop?: boolean;
 	/** The share of a system's sensor interference this takes away, 0 to 1. */
@@ -1144,7 +1176,8 @@ export type OutfitGroup =
 	| 'tools'
 	| 'defense'
 	| 'engines'
-	| 'electronics';
+	| 'electronics'
+	| 'cabins';
 
 export interface Outfit {
 	id: OutfitId;
@@ -1245,6 +1278,8 @@ export interface ShipSpecs {
 	shieldRecharge: number;
 	/** In tons, like `mass` and `upgradeSpace`. */
 	cargo: number;
+	/** How many people it has room for besides its crew, before any cabins are fitted. */
+	passengers: number;
 	/** In jumps. */
 	fuel: number;
 	mass: number;
@@ -1254,6 +1289,8 @@ export interface ShipSpecs {
 	turrets: number;
 	/** In credits. */
 	price: number;
+	/** The goods it holds several times as much of, while they're all that's in the hold. */
+	specialty: CargoGroupId;
 }
 
 export interface ShipFlags {
@@ -1465,6 +1502,15 @@ export type GoodId =
 	| 'arms'
 	| 'stims';
 
+/** Goods that need the same kind of hold. */
+export type CargoGroupId =
+	| 'minerals'
+	| 'liquids'
+	| 'provisions'
+	| 'equipment'
+	| 'valuables'
+	| 'contraband';
+
 export interface Good {
 	id: GoodId;
 	name: string;
@@ -1511,21 +1557,23 @@ export type MissionKind =
 export type MissionSource = 'board' | 'bar' | 'ship' | 'boarding' | 'capture';
 
 /**
- * What a mission puts in the hold. Passengers take a ton of room each. It comes aboard when the
- * mission is taken, at the place the mission goes to, or off the mission's ship when it's boarded.
+ * What a mission has the ship carry: goods, which go in the hold, or passengers, who take up
+ * passenger space instead. It comes aboard when the mission is taken, at the place the mission goes to, or off the mission's ship when it's boarded.
  * Cargo taken on at the start is dropped where the mission goes; the rest where it ends.
  */
-export interface MissionCargo {
-	kind: 'goods' | 'passengers';
+export type MissionCargo = {
 	/** What it's called in a sentence, such as "medical supplies" or "a survey team". */
 	name: string;
-	/** For goods that markets deal in. */
-	good?: GoodId;
-	tons: number;
-	/** How many people, for passengers. */
-	count?: number;
 	pickup: 'start' | 'travel' | 'ship';
-}
+} & (
+	| {
+			kind: 'goods';
+			/** For goods that markets deal in. */
+			good?: GoodId;
+			tons: number;
+	  }
+	| { kind: 'passengers'; count: number }
+);
 
 /** What has to happen to a mission's ships. The Bible has more goals than these two. */
 export type MissionShipGoal = 'destroy' | 'board';

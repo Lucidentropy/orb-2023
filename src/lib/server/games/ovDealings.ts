@@ -15,7 +15,7 @@ import {
 	salaryOf,
 	shipBribe
 } from '$lib/data/orbitalVelocity/law';
-import { cargoSpaceOf, heldTons } from '$lib/data/orbitalVelocity/missions';
+import { roomFor } from '$lib/data/orbitalVelocity/missions';
 import { bootyOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
 import {
 	afterPaying,
@@ -266,10 +266,9 @@ export class Dealings {
 			say(`Took ${formatCredits(booty.credits)} from the safe`);
 		} else if (take === 'cargo') {
 			if (!booty.cargo) return this.room.refuse(id, 'The hold is empty');
-			const free = cargoSpaceOf(save) - heldTons(save);
-			const tons = Math.min(booty.cargo.tons, free);
-			if (tons <= 0) return this.room.refuse(id, 'Your hold is full');
 			const { good } = booty.cargo;
+			const tons = Math.min(booty.cargo.tons, roomFor(save, good));
+			if (tons <= 0) return this.room.refuse(id, 'Your hold is full');
 			next = {
 				...save,
 				cargo: { ...save.cargo, [good]: (save.cargo[good] ?? 0) + tons },
@@ -328,8 +327,7 @@ export class Dealings {
 	private scoop(id: string, save: PilotSave, good: unknown, tons: unknown): void {
 		if (!isGood(good) || typeof tons !== 'number' || !Number.isInteger(tons) || tons <= 0) return;
 		if (tons > MOST_SCOOP || !this.room.due(id, 'scoop', GAP.scoop)) return;
-		const free = cargoSpaceOf(save) - heldTons(save);
-		const taken = Math.min(tons, free);
+		const taken = Math.min(tons, roomFor(save, good));
 		if (taken <= 0) return this.room.send(id, { type: 'scooped', good, tons: 0 });
 		this.room.keep(id, {
 			...save,

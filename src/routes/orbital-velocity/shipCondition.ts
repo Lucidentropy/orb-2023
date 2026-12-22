@@ -147,6 +147,13 @@ export class Fade {
 		return true;
 	}
 
+	/** Brings the ship back into sight early. Returns whether it was hidden. */
+	drop(): boolean {
+		if (!this.hidden) return false;
+		this.since = FADE_OUT + FADE_HOLD;
+		return true;
+	}
+
 	/** Moves it on. Returns true once, at the moment the ship is out of sight. */
 	step(dt: number): boolean {
 		this.rest = Math.max(0, this.rest - dt);

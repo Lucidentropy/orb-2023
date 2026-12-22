@@ -16,7 +16,14 @@
 	import { formatCredits, marketOf } from '$lib/data/orbitalVelocity/goods';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { pardonCost, portFaction } from '$lib/data/orbitalVelocity/law';
-	import { cantTake, cargoSpaceOf, heldTons } from '$lib/data/orbitalVelocity/missions';
+	import { passengerRoomOf } from '$lib/data/orbitalVelocity/outfits';
+	import {
+		cantTake,
+		cargoSpaceOf,
+		heldTons,
+		passengersAboard,
+		roomFor
+	} from '$lib/data/orbitalVelocity/missions';
 	import { techOf } from '$lib/data/orbitalVelocity/prices';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type {
@@ -139,6 +146,7 @@
 	let pilot = $derived({ ship, ...holdings });
 	let space = $derived(cargoSpaceOf(pilot));
 	let held = $derived(heldTons(pilot));
+	let seats = $derived(passengerRoomOf(ship));
 
 	interface Service {
 		label: string;
@@ -226,7 +234,9 @@
 			<Ammunition {ship} credits={holdings.credits} {onrearm} />
 		</div>
 	{:else if view === 'trade'}
-		<Trade prices={market?.prices ?? null} {holdings} free={space - held} {ontrade} />
+		<Trade prices={market?.prices ?? null} {holdings} specialty={SHIPS[ship.shipClass].specs.specialty}
+			room={(good) => roomFor(pilot, good)}
+		 {ontrade} />
 	{:else if view === 'missions'}
 		<Missions offers={market?.offers ?? null} {pilot} {onaccept} {onabandon} />
 	{:else if view === 'bar'}
@@ -324,7 +334,9 @@
 			<span class="text-(--orb-warning)">{refused}</span>
 		{:else}
 			<span class="tabular-nums"
-				>{formatCredits(holdings.credits)} · {held} of {space} t in the hold</span
+				>{formatCredits(holdings.credits)} · {held} of {space} t in the hold{seats
+					? ` · ${passengersAboard(pilot)} of ${seats} passengers`
+					: ''}</span
 			>
 			{#if view === 'port'}
 				· Your {SHIPS[ship.shipClass].name.toLowerCase()} gets patched up while you're here.

@@ -8,6 +8,29 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.41',
+		date: '2026-12-22',
+		changes: [
+			'Passengers no longer take up the hold. Every ship has its own room for them, more on bigger ships and none on most fighters: 6 on the Shuttle, 24 on the Jitney and 400 on the Liner.',
+			'Outfitters sell cabins in four sizes, for 4 to 200 more passengers.',
+			'Passenger missions have their own tab on the mission board, and some groups are much bigger now, up to 250 people.',
+			'Repair crews, rescued crews and prisoners travel as passengers too.',
+			'Every ship has a specialty cargo, such as ore and metals on the Miner, and holds three times as much while there’s nothing else in the hold. The Miner takes 270 t that way instead of 90. The shipyard and the status window say what each ship’s specialty is.',
+			'Prices move a third as much as before when you buy and sell, so filling one of the biggest holds still pays.'
+		]
+	},
+	{
+		version: 'v0.004.40',
+		date: '2026-12-22',
+		changes: [
+			'R sends out a radar ping, a ring that spreads out from your ship and bends what’s behind it. Every ship can do it, once every 15 seconds. It shows cloaked ships for a few seconds, and mass and faction scanners now need one to tell you about the ships around you.',
+			'Bigger ships have stronger pings. The Shuttle’s is short, and won’t find a cloaked ship unless it’s nearly on top of you.',
+			'Pinging drops your cloak. Ships you hide from send out red pings to look for you, and if one passes over you close enough, everyone can see you for five seconds. The only other ships that ping are miners, looking for ore.',
+			'Outfitters sell a ping amplifier, a ping capacitor and an ore pinger, which marks the rocks that have ore or metals in them.',
+			'Sending your escorts after a target has moved from R to T.'
+		]
+	},
+	{
 		version: 'v0.004.39',
 		date: '2026-12-22',
 		changes: [

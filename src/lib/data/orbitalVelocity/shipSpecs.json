@@ -5,12 +5,14 @@
 		"shield": 30,
 		"shieldRecharge": 1,
 		"cargo": 10,
+		"passengers": 6,
 		"fuel": 3,
 		"mass": 20,
 		"upgradeSpace": 5,
 		"guns": 1,
 		"turrets": 0,
-		"price": 10000
+		"price": 10000,
+		"specialty": "provisions"
 	},
 	"scout": {
 		"health": 45,
@@ -18,12 +20,14 @@
 		"shield": 60,
 		"shieldRecharge": 2,
 		"cargo": 5,
+		"passengers": 2,
 		"fuel": 6,
 		"mass": 26,
 		"upgradeSpace": 12,
 		"guns": 2,
 		"turrets": 0,
-		"price": 45000
+		"price": 45000,
+		"specialty": "liquids"
 	},
 	"courier": {
 		"health": 80,
@@ -31,12 +35,14 @@
 		"shield": 80,
 		"shieldRecharge": 2,
 		"cargo": 45,
+		"passengers": 4,
 		"fuel": 6,
 		"mass": 60,
 		"upgradeSpace": 18,
 		"guns": 2,
 		"turrets": 1,
-		"price": 75000
+		"price": 75000,
+		"specialty": "valuables"
 	},
 	"fighter": {
 		"health": 100,
@@ -44,12 +50,14 @@
 		"shield": 120,
 		"shieldRecharge": 4,
 		"cargo": 3,
+		"passengers": 0,
 		"fuel": 3,
 		"mass": 36,
 		"upgradeSpace": 16,
 		"guns": 4,
 		"turrets": 0,
-		"price": 170000
+		"price": 170000,
+		"specialty": "equipment"
 	},
 	"heavy-fighter": {
 		"health": 190,
@@ -57,12 +65,14 @@
 		"shield": 160,
 		"shieldRecharge": 5,
 		"cargo": 5,
+		"passengers": 0,
 		"fuel": 3,
 		"mass": 68,
 		"upgradeSpace": 20,
 		"guns": 4,
 		"turrets": 0,
-		"price": 230000
+		"price": 230000,
+		"specialty": "equipment"
 	},
 	"gunboat": {
 		"health": 200,
@@ -70,12 +80,14 @@
 		"shield": 190,
 		"shieldRecharge": 5,
 		"cargo": 10,
+		"passengers": 3,
 		"fuel": 4,
 		"mass": 84,
 		"upgradeSpace": 28,
 		"guns": 4,
 		"turrets": 1,
-		"price": 290000
+		"price": 290000,
+		"specialty": "equipment"
 	},
 	"miner": {
 		"health": 320,
@@ -83,12 +95,14 @@
 		"shield": 90,
 		"shieldRecharge": 2,
 		"cargo": 90,
+		"passengers": 5,
 		"fuel": 3,
 		"mass": 170,
 		"upgradeSpace": 28,
 		"guns": 2,
 		"turrets": 2,
-		"price": 150000
+		"price": 150000,
+		"specialty": "minerals"
 	},
 	"light-freighter": {
 		"health": 220,
@@ -96,12 +110,14 @@
 		"shield": 110,
 		"shieldRecharge": 2,
 		"cargo": 150,
+		"passengers": 7,
 		"fuel": 4,
 		"mass": 210,
 		"upgradeSpace": 30,
 		"guns": 1,
 		"turrets": 2,
-		"price": 190000
+		"price": 190000,
+		"specialty": "provisions"
 	},
 	"kestrel": {
 		"health": 160,
@@ -109,12 +125,14 @@
 		"shield": 240,
 		"shieldRecharge": 6,
 		"cargo": 12,
+		"passengers": 2,
 		"fuel": 6,
 		"mass": 78,
 		"upgradeSpace": 32,
 		"guns": 4,
 		"turrets": 1,
-		"price": 680000
+		"price": 680000,
+		"specialty": "valuables"
 	},
 	"lighter": {
 		"health": 180,
@@ -122,12 +140,14 @@
 		"shield": 90,
 		"shieldRecharge": 2,
 		"cargo": 110,
+		"passengers": 5,
 		"fuel": 4,
 		"mass": 150,
 		"upgradeSpace": 22,
 		"guns": 0,
 		"turrets": 2,
-		"price": 150000
+		"price": 150000,
+		"specialty": "equipment"
 	},
 	"moth": {
 		"health": 320,
@@ -135,12 +155,14 @@
 		"shield": 130,
 		"shieldRecharge": 2,
 		"cargo": 330,
+		"passengers": 13,
 		"fuel": 5,
 		"mass": 380,
 		"upgradeSpace": 36,
 		"guns": 0,
 		"turrets": 3,
-		"price": 420000
+		"price": 420000,
+		"specialty": "liquids"
 	},
 	"puffin": {
 		"health": 190,
@@ -148,12 +170,14 @@
 		"shield": 110,
 		"shieldRecharge": 2,
 		"cargo": 40,
+		"passengers": 5,
 		"fuel": 4,
 		"mass": 115,
 		"upgradeSpace": 30,
 		"guns": 2,
 		"turrets": 2,
-		"price": 150000
+		"price": 150000,
+		"specialty": "liquids"
 	},
 	"clipper": {
 		"health": 150,
@@ -161,12 +185,14 @@
 		"shield": 150,
 		"shieldRecharge": 3,
 		"cargo": 100,
+		"passengers": 17,
 		"fuel": 8,
 		"mass": 140,
 		"upgradeSpace": 30,
 		"guns": 2,
 		"turrets": 2,
-		"price": 340000
+		"price": 340000,
+		"specialty": "valuables"
 	},
 	"blockade-runner": {
 		"health": 240,
@@ -174,12 +200,14 @@
 		"shield": 280,
 		"shieldRecharge": 6,
 		"cargo": 90,
+		"passengers": 10,
 		"fuel": 7,
 		"mass": 170,
 		"upgradeSpace": 42,
 		"guns": 2,
 		"turrets": 3,
-		"price": 640000
+		"price": 640000,
+		"specialty": "contraband"
 	},
 	"corvette": {
 		"health": 360,
@@ -187,12 +215,14 @@
 		"shield": 380,
 		"shieldRecharge": 7,
 		"cargo": 30,
+		"passengers": 9,
 		"fuel": 5,
 		"mass": 230,
 		"upgradeSpace": 52,
 		"guns": 4,
 		"turrets": 3,
-		"price": 800000
+		"price": 800000,
+		"specialty": "equipment"
 	},
 	"lancet": {
 		"health": 400,
@@ -200,12 +230,14 @@
 		"shield": 440,
 		"shieldRecharge": 7,
 		"cargo": 20,
+		"passengers": 15,
 		"fuel": 5,
 		"mass": 330,
 		"upgradeSpace": 66,
 		"guns": 4,
 		"turrets": 3,
-		"price": 1000000
+		"price": 1000000,
+		"specialty": "equipment"
 	},
 	"nacre": {
 		"health": 380,
@@ -213,12 +245,14 @@
 		"shield": 480,
 		"shieldRecharge": 8,
 		"cargo": 40,
+		"passengers": 12,
 		"fuel": 6,
 		"mass": 290,
 		"upgradeSpace": 60,
 		"guns": 4,
 		"turrets": 3,
-		"price": 900000
+		"price": 900000,
+		"specialty": "valuables"
 	},
 	"petrel": {
 		"health": 480,
@@ -226,12 +260,14 @@
 		"shield": 260,
 		"shieldRecharge": 4,
 		"cargo": 260,
+		"passengers": 80,
 		"fuel": 5,
 		"mass": 440,
 		"upgradeSpace": 64,
 		"guns": 3,
 		"turrets": 3,
-		"price": 780000
+		"price": 780000,
+		"specialty": "provisions"
 	},
 	"liner": {
 		"health": 340,
@@ -239,12 +275,14 @@
 		"shield": 300,
 		"shieldRecharge": 4,
 		"cargo": 70,
+		"passengers": 400,
 		"fuel": 8,
 		"mass": 400,
 		"upgradeSpace": 50,
 		"guns": 0,
 		"turrets": 2,
-		"price": 700000
+		"price": 700000,
+		"specialty": "valuables"
 	},
 	"tanker": {
 		"health": 420,
@@ -252,12 +290,14 @@
 		"shield": 180,
 		"shieldRecharge": 3,
 		"cargo": 440,
+		"passengers": 15,
 		"fuel": 5,
 		"mass": 500,
 		"upgradeSpace": 44,
 		"guns": 0,
 		"turrets": 3,
-		"price": 520000
+		"price": 520000,
+		"specialty": "liquids"
 	},
 	"heavy-freighter": {
 		"health": 560,
@@ -265,12 +305,14 @@
 		"shield": 240,
 		"shieldRecharge": 3,
 		"cargo": 640,
+		"passengers": 20,
 		"fuel": 4,
 		"mass": 780,
 		"upgradeSpace": 62,
 		"guns": 0,
 		"turrets": 3,
-		"price": 900000
+		"price": 900000,
+		"specialty": "minerals"
 	},
 	"pathfinder": {
 		"health": 460,
@@ -278,12 +320,14 @@
 		"shield": 520,
 		"shieldRecharge": 8,
 		"cargo": 90,
+		"passengers": 40,
 		"fuel": 12,
 		"mass": 440,
 		"upgradeSpace": 84,
 		"guns": 2,
 		"turrets": 4,
-		"price": 1200000
+		"price": 1200000,
+		"specialty": "liquids"
 	},
 	"destroyer": {
 		"health": 800,
@@ -291,12 +335,14 @@
 		"shield": 760,
 		"shieldRecharge": 10,
 		"cargo": 40,
+		"passengers": 25,
 		"fuel": 6,
 		"mass": 560,
 		"upgradeSpace": 104,
 		"guns": 4,
 		"turrets": 6,
-		"price": 2300000
+		"price": 2300000,
+		"specialty": "equipment"
 	},
 	"bulk-hauler": {
 		"health": 1250,
@@ -304,12 +350,14 @@
 		"shield": 450,
 		"shieldRecharge": 4,
 		"cargo": 2000,
+		"passengers": 45,
 		"fuel": 5,
 		"mass": 2050,
 		"upgradeSpace": 110,
 		"guns": 0,
 		"turrets": 5,
-		"price": 2800000
+		"price": 2800000,
+		"specialty": "minerals"
 	},
 	"longhaul": {
 		"health": 2200,
@@ -317,12 +365,14 @@
 		"shield": 1400,
 		"shieldRecharge": 12,
 		"cargo": 1500,
+		"passengers": 75,
 		"fuel": 7,
 		"mass": 2800,
 		"upgradeSpace": 240,
 		"guns": 2,
 		"turrets": 20,
-		"price": 6000000
+		"price": 6000000,
+		"specialty": "minerals"
 	},
 	"battlecruiser": {
 		"health": 2200,
@@ -330,12 +380,14 @@
 		"shield": 2400,
 		"shieldRecharge": 22,
 		"cargo": 120,
+		"passengers": 65,
 		"fuel": 7,
 		"mass": 1750,
 		"upgradeSpace": 260,
 		"guns": 6,
 		"turrets": 8,
-		"price": 8000000
+		"price": 8000000,
+		"specialty": "equipment"
 	},
 	"cruiser": {
 		"health": 1400,
@@ -343,12 +395,14 @@
 		"shield": 1500,
 		"shieldRecharge": 16,
 		"cargo": 100,
+		"passengers": 40,
 		"fuel": 7,
 		"mass": 1100,
 		"upgradeSpace": 165,
 		"guns": 4,
 		"turrets": 6,
-		"price": 4500000
+		"price": 4500000,
+		"specialty": "equipment"
 	},
 	"sounding": {
 		"health": 1250,
@@ -356,12 +410,14 @@
 		"shield": 1450,
 		"shieldRecharge": 15,
 		"cargo": 160,
+		"passengers": 75,
 		"fuel": 11,
 		"mass": 1100,
 		"upgradeSpace": 170,
 		"guns": 4,
 		"turrets": 6,
-		"price": 4300000
+		"price": 4300000,
+		"specialty": "liquids"
 	},
 	"waybill": {
 		"health": 1200,
@@ -369,12 +425,14 @@
 		"shield": 420,
 		"shieldRecharge": 4,
 		"cargo": 1800,
+		"passengers": 45,
 		"fuel": 5,
 		"mass": 2000,
 		"upgradeSpace": 110,
 		"guns": 0,
 		"turrets": 5,
-		"price": 2700000
+		"price": 2700000,
+		"specialty": "equipment"
 	},
 	"mantle": {
 		"health": 2500,
@@ -382,12 +440,14 @@
 		"shield": 2200,
 		"shieldRecharge": 20,
 		"cargo": 100,
+		"passengers": 70,
 		"fuel": 7,
 		"mass": 1850,
 		"upgradeSpace": 260,
 		"guns": 6,
 		"turrets": 8,
-		"price": 7800000
+		"price": 7800000,
+		"specialty": "equipment"
 	},
 	"caliper": {
 		"health": 1300,
@@ -395,12 +455,14 @@
 		"shield": 1450,
 		"shieldRecharge": 16,
 		"cargo": 80,
+		"passengers": 40,
 		"fuel": 7,
 		"mass": 1080,
 		"upgradeSpace": 170,
 		"guns": 4,
 		"turrets": 6,
-		"price": 4400000
+		"price": 4400000,
+		"specialty": "equipment"
 	},
 	"dreadnought": {
 		"health": 6000,
@@ -408,12 +470,14 @@
 		"shield": 6200,
 		"shieldRecharge": 42,
 		"cargo": 400,
+		"passengers": 180,
 		"fuel": 9,
 		"mass": 5400,
 		"upgradeSpace": 680,
 		"guns": 8,
 		"turrets": 24,
-		"price": 20000000
+		"price": 20000000,
+		"specialty": "equipment"
 	},
 	"breakwater": {
 		"health": 5400,
@@ -421,12 +485,14 @@
 		"shield": 6200,
 		"shieldRecharge": 42,
 		"cargo": 700,
+		"passengers": 210,
 		"fuel": 9,
 		"mass": 6000,
 		"upgradeSpace": 760,
 		"guns": 2,
 		"turrets": 48,
-		"price": 22000000
+		"price": 22000000,
+		"specialty": "equipment"
 	},
 	"spearhead": {
 		"health": 9000,
@@ -434,12 +500,14 @@
 		"shield": 10000,
 		"shieldRecharge": 60,
 		"cargo": 900,
+		"passengers": 390,
 		"fuel": 10,
 		"mass": 12000,
 		"upgradeSpace": 1200,
 		"guns": 12,
 		"turrets": 34,
-		"price": 40000000
+		"price": 40000000,
+		"specialty": "equipment"
 	},
 	"dinghy": {
 		"health": 20,
@@ -447,12 +515,14 @@
 		"shield": 10,
 		"shieldRecharge": 1,
 		"cargo": 0,
+		"passengers": 2,
 		"fuel": 1,
 		"mass": 6,
 		"upgradeSpace": 0,
 		"guns": 0,
 		"turrets": 0,
-		"price": 4000
+		"price": 4000,
+		"specialty": "provisions"
 	},
 	"jitney": {
 		"health": 100,
@@ -460,12 +530,14 @@
 		"shield": 60,
 		"shieldRecharge": 1,
 		"cargo": 25,
+		"passengers": 24,
 		"fuel": 3,
 		"mass": 56,
 		"upgradeSpace": 15,
 		"guns": 1,
 		"turrets": 1,
-		"price": 55000
+		"price": 55000,
+		"specialty": "provisions"
 	},
 	"handcart": {
 		"health": 90,
@@ -473,12 +545,14 @@
 		"shield": 50,
 		"shieldRecharge": 1,
 		"cargo": 65,
+		"passengers": 4,
 		"fuel": 4,
 		"mass": 88,
 		"upgradeSpace": 14,
 		"guns": 1,
 		"turrets": 0,
-		"price": 80000
+		"price": 80000,
+		"specialty": "provisions"
 	},
 	"doorstop": {
 		"health": 160,
@@ -486,12 +560,14 @@
 		"shield": 50,
 		"shieldRecharge": 4,
 		"cargo": 0,
+		"passengers": 0,
 		"fuel": 3,
 		"mass": 42,
 		"upgradeSpace": 10,
 		"guns": 2,
 		"turrets": 0,
-		"price": 70000
+		"price": 70000,
+		"specialty": "minerals"
 	},
 	"azimuth": {
 		"health": 85,
@@ -499,12 +575,14 @@
 		"shield": 100,
 		"shieldRecharge": 4,
 		"cargo": 5,
+		"passengers": 0,
 		"fuel": 3,
 		"mass": 30,
 		"upgradeSpace": 14,
 		"guns": 2,
 		"turrets": 0,
-		"price": 110000
+		"price": 110000,
+		"specialty": "contraband"
 	},
 	"zenith": {
 		"health": 90,
@@ -512,12 +590,14 @@
 		"shield": 120,
 		"shieldRecharge": 4,
 		"cargo": 2,
+		"passengers": 0,
 		"fuel": 3,
 		"mass": 44,
 		"upgradeSpace": 16,
 		"guns": 4,
 		"turrets": 0,
-		"price": 250000
+		"price": 250000,
+		"specialty": "equipment"
 	},
 	"picket": {
 		"health": 65,
@@ -525,12 +605,14 @@
 		"shield": 80,
 		"shieldRecharge": 4,
 		"cargo": 0,
+		"passengers": 0,
 		"fuel": 0,
 		"mass": 24,
 		"upgradeSpace": 12,
 		"guns": 2,
 		"turrets": 0,
-		"price": 130000
+		"price": 130000,
+		"specialty": "equipment"
 	},
 	"sledge": {
 		"health": 340,
@@ -538,12 +620,14 @@
 		"shield": 180,
 		"shieldRecharge": 4,
 		"cargo": 8,
+		"passengers": 0,
 		"fuel": 3,
 		"mass": 150,
 		"upgradeSpace": 44,
 		"guns": 2,
 		"turrets": 1,
-		"price": 420000
+		"price": 420000,
+		"specialty": "equipment"
 	},
 	"bailiff": {
 		"health": 200,
@@ -551,12 +635,14 @@
 		"shield": 210,
 		"shieldRecharge": 5,
 		"cargo": 15,
+		"passengers": 9,
 		"fuel": 4,
 		"mass": 150,
 		"upgradeSpace": 34,
 		"guns": 2,
 		"turrets": 3,
-		"price": 480000
+		"price": 480000,
+		"specialty": "equipment"
 	},
 	"transit": {
 		"health": 220,
@@ -564,12 +650,14 @@
 		"shield": 230,
 		"shieldRecharge": 4,
 		"cargo": 85,
+		"passengers": 18,
 		"fuel": 7,
 		"mass": 180,
 		"upgradeSpace": 44,
 		"guns": 2,
 		"turrets": 2,
-		"price": 600000
+		"price": 600000,
+		"specialty": "valuables"
 	},
 	"sextant": {
 		"health": 360,
@@ -577,12 +665,14 @@
 		"shield": 400,
 		"shieldRecharge": 7,
 		"cargo": 30,
+		"passengers": 14,
 		"fuel": 6,
 		"mass": 260,
 		"upgradeSpace": 58,
 		"guns": 4,
 		"turrets": 2,
-		"price": 950000
+		"price": 950000,
+		"specialty": "contraband"
 	},
 	"chandler": {
 		"health": 560,
@@ -590,12 +680,14 @@
 		"shield": 360,
 		"shieldRecharge": 5,
 		"cargo": 260,
+		"passengers": 16,
 		"fuel": 5,
 		"mass": 520,
 		"upgradeSpace": 84,
 		"guns": 2,
 		"turrets": 4,
-		"price": 1000000
+		"price": 1000000,
+		"specialty": "equipment"
 	},
 	"warden": {
 		"health": 700,
@@ -603,12 +695,14 @@
 		"shield": 700,
 		"shieldRecharge": 9,
 		"cargo": 60,
+		"passengers": 30,
 		"fuel": 9,
 		"mass": 620,
 		"upgradeSpace": 100,
 		"guns": 4,
 		"turrets": 4,
-		"price": 1900000
+		"price": 1900000,
+		"specialty": "equipment"
 	},
 	"drover": {
 		"health": 520,
@@ -616,12 +710,14 @@
 		"shield": 360,
 		"shieldRecharge": 5,
 		"cargo": 850,
+		"passengers": 25,
 		"fuel": 8,
 		"mass": 760,
 		"upgradeSpace": 76,
 		"guns": 0,
 		"turrets": 4,
-		"price": 2100000
+		"price": 2100000,
+		"specialty": "provisions"
 	},
 	"mortar": {
 		"health": 1700,
@@ -629,12 +725,14 @@
 		"shield": 850,
 		"shieldRecharge": 10,
 		"cargo": 40,
+		"passengers": 40,
 		"fuel": 5,
 		"mass": 1350,
 		"upgradeSpace": 150,
 		"guns": 6,
 		"turrets": 4,
-		"price": 3800000
+		"price": 3800000,
+		"specialty": "minerals"
 	},
 	"caravan": {
 		"health": 1300,
@@ -642,12 +740,14 @@
 		"shield": 700,
 		"shieldRecharge": 8,
 		"cargo": 900,
+		"passengers": 50,
 		"fuel": 6,
 		"mass": 1750,
 		"upgradeSpace": 150,
 		"guns": 0,
 		"turrets": 6,
-		"price": 4200000
+		"price": 4200000,
+		"specialty": "provisions"
 	},
 	"crucible": {
 		"health": 4600,
@@ -655,12 +755,14 @@
 		"shield": 2800,
 		"shieldRecharge": 24,
 		"cargo": 120,
+		"passengers": 110,
 		"fuel": 7,
 		"mass": 3400,
 		"upgradeSpace": 380,
 		"guns": 6,
 		"turrets": 11,
-		"price": 12000000
+		"price": 12000000,
+		"specialty": "minerals"
 	},
 	"threshold": {
 		"health": 1300,
@@ -668,12 +770,14 @@
 		"shield": 1500,
 		"shieldRecharge": 16,
 		"cargo": 150,
+		"passengers": 85,
 		"fuel": 15,
 		"mass": 1450,
 		"upgradeSpace": 180,
 		"guns": 2,
 		"turrets": 3,
-		"price": 4800000
+		"price": 4800000,
+		"specialty": "equipment"
 	},
 	"late-show": {
 		"health": 420,
@@ -681,12 +785,14 @@
 		"shield": 240,
 		"shieldRecharge": 4,
 		"cargo": 110,
+		"passengers": 45,
 		"fuel": 7,
 		"mass": 540,
 		"upgradeSpace": 50,
 		"guns": 1,
 		"turrets": 2,
-		"price": 620000
+		"price": 620000,
+		"specialty": "valuables"
 	},
 	"hall-pass": {
 		"health": 190,
@@ -694,12 +800,14 @@
 		"shield": 130,
 		"shieldRecharge": 3,
 		"cargo": 70,
+		"passengers": 24,
 		"fuel": 5,
 		"mass": 140,
 		"upgradeSpace": 28,
 		"guns": 1,
 		"turrets": 2,
-		"price": 190000
+		"price": 190000,
+		"specialty": "provisions"
 	},
 	"double-lift": {
 		"health": 1500,
@@ -707,12 +815,14 @@
 		"shield": 1500,
 		"shieldRecharge": 14,
 		"cargo": 500,
+		"passengers": 50,
 		"fuel": 9,
 		"mass": 1500,
 		"upgradeSpace": 180,
 		"guns": 4,
 		"turrets": 6,
-		"price": 4200000
+		"price": 4200000,
+		"specialty": "minerals"
 	},
 	"crossjack": {
 		"health": 900,
@@ -720,12 +830,14 @@
 		"shield": 850,
 		"shieldRecharge": 11,
 		"cargo": 50,
+		"passengers": 30,
 		"fuel": 6,
 		"mass": 700,
 		"upgradeSpace": 120,
 		"guns": 4,
 		"turrets": 6,
-		"price": 2500000
+		"price": 2500000,
+		"specialty": "equipment"
 	},
 	"turnstone": {
 		"health": 520,
@@ -733,12 +845,14 @@
 		"shield": 300,
 		"shieldRecharge": 5,
 		"cargo": 320,
+		"passengers": 19,
 		"fuel": 7,
 		"mass": 560,
 		"upgradeSpace": 74,
 		"guns": 2,
 		"turrets": 4,
-		"price": 950000
+		"price": 950000,
+		"specialty": "valuables"
 	},
 	"brass-tacks": {
 		"health": 600,
@@ -746,12 +860,14 @@
 		"shield": 220,
 		"shieldRecharge": 3,
 		"cargo": 380,
+		"passengers": 15,
 		"fuel": 5,
 		"mass": 540,
 		"upgradeSpace": 54,
 		"guns": 1,
 		"turrets": 3,
-		"price": 650000
+		"price": 650000,
+		"specialty": "minerals"
 	},
 	"snowline": {
 		"health": 380,
@@ -759,12 +875,14 @@
 		"shield": 400,
 		"shieldRecharge": 6,
 		"cargo": 180,
+		"passengers": 35,
 		"fuel": 10,
 		"mass": 400,
 		"upgradeSpace": 66,
 		"guns": 2,
 		"turrets": 4,
-		"price": 1150000
+		"price": 1150000,
+		"specialty": "valuables"
 	},
 	"lockbox": {
 		"health": 700,
@@ -772,12 +890,14 @@
 		"shield": 560,
 		"shieldRecharge": 9,
 		"cargo": 50,
+		"passengers": 18,
 		"fuel": 6,
 		"mass": 520,
 		"upgradeSpace": 90,
 		"guns": 4,
 		"turrets": 6,
-		"price": 1900000
+		"price": 1900000,
+		"specialty": "contraband"
 	},
 	"offcut": {
 		"health": 420,
@@ -785,12 +905,14 @@
 		"shield": 160,
 		"shieldRecharge": 3,
 		"cargo": 140,
+		"passengers": 11,
 		"fuel": 6,
 		"mass": 380,
 		"upgradeSpace": 50,
 		"guns": 1,
 		"turrets": 2,
-		"price": 420000
+		"price": 420000,
+		"specialty": "minerals"
 	},
 	"quill": {
 		"health": 3600,
@@ -798,12 +920,14 @@
 		"shield": 4400,
 		"shieldRecharge": 36,
 		"cargo": 350,
+		"passengers": 270,
 		"fuel": 12,
 		"mass": 3900,
 		"upgradeSpace": 520,
 		"guns": 2,
 		"turrets": 16,
-		"price": 13000000
+		"price": 13000000,
+		"specialty": "equipment"
 	},
 	"long-weekend": {
 		"health": 170,
@@ -811,12 +935,14 @@
 		"shield": 170,
 		"shieldRecharge": 3,
 		"cargo": 50,
+		"passengers": 18,
 		"fuel": 10,
 		"mass": 160,
 		"upgradeSpace": 36,
 		"guns": 2,
 		"turrets": 2,
-		"price": 360000
+		"price": 360000,
+		"specialty": "liquids"
 	},
 	"far-shore": {
 		"health": 620,
@@ -824,12 +950,14 @@
 		"shield": 620,
 		"shieldRecharge": 8,
 		"cargo": 120,
+		"passengers": 50,
 		"fuel": 14,
 		"mass": 640,
 		"upgradeSpace": 110,
 		"guns": 2,
 		"turrets": 4,
-		"price": 1700000
+		"price": 1700000,
+		"specialty": "valuables"
 	},
 	"paperweight": {
 		"health": 180,
@@ -837,12 +965,14 @@
 		"shield": 260,
 		"shieldRecharge": 6,
 		"cargo": 25,
+		"passengers": 13,
 		"fuel": 8,
 		"mass": 120,
 		"upgradeSpace": 32,
 		"guns": 4,
 		"turrets": 1,
-		"price": 650000
+		"price": 650000,
+		"specialty": "equipment"
 	},
 	"long-way-home": {
 		"health": 3600,
@@ -850,12 +980,14 @@
 		"shield": 4200,
 		"shieldRecharge": 32,
 		"cargo": 600,
+		"passengers": 250,
 		"fuel": 12,
 		"mass": 4000,
 		"upgradeSpace": 460,
 		"guns": 2,
 		"turrets": 16,
-		"price": 11000000
+		"price": 11000000,
+		"specialty": "provisions"
 	},
 	"allotment": {
 		"health": 1800,
@@ -863,12 +995,14 @@
 		"shield": 900,
 		"shieldRecharge": 8,
 		"cargo": 1200,
+		"passengers": 95,
 		"fuel": 9,
 		"mass": 3000,
 		"upgradeSpace": 220,
 		"guns": 0,
 		"turrets": 5,
-		"price": 4000000
+		"price": 4000000,
+		"specialty": "provisions"
 	},
 	"lost-property": {
 		"health": 5600,
@@ -876,12 +1010,14 @@
 		"shield": 3800,
 		"shieldRecharge": 30,
 		"cargo": 1500,
+		"passengers": 3000,
 		"fuel": 10,
 		"mass": 9200,
 		"upgradeSpace": 800,
 		"guns": 2,
 		"turrets": 16,
-		"price": 16000000
+		"price": 16000000,
+		"specialty": "provisions"
 	},
 	"high-water": {
 		"health": 300,
@@ -889,12 +1025,14 @@
 		"shield": 160,
 		"shieldRecharge": 3,
 		"cargo": 110,
+		"passengers": 25,
 		"fuel": 5,
 		"mass": 300,
 		"upgradeSpace": 32,
 		"guns": 1,
 		"turrets": 2,
-		"price": 360000
+		"price": 360000,
+		"specialty": "liquids"
 	},
 	"hazard-pay": {
 		"health": 1100,
@@ -902,12 +1040,14 @@
 		"shield": 380,
 		"shieldRecharge": 5,
 		"cargo": 700,
+		"passengers": 35,
 		"fuel": 6,
 		"mass": 1300,
 		"upgradeSpace": 110,
 		"guns": 2,
 		"turrets": 4,
-		"price": 1500000
+		"price": 1500000,
+		"specialty": "minerals"
 	},
 	"wren": {
 		"health": 260,
@@ -915,12 +1055,14 @@
 		"shield": 90,
 		"shieldRecharge": 2,
 		"cargo": 165,
+		"passengers": 19,
 		"fuel": 6,
 		"mass": 240,
 		"upgradeSpace": 34,
 		"guns": 2,
 		"turrets": 1,
-		"price": 190000
+		"price": 190000,
+		"specialty": "provisions"
 	},
 	"parcel": {
 		"health": 130,
@@ -928,12 +1070,14 @@
 		"shield": 100,
 		"shieldRecharge": 2,
 		"cargo": 90,
+		"passengers": 9,
 		"fuel": 6,
 		"mass": 170,
 		"upgradeSpace": 24,
 		"guns": 2,
 		"turrets": 1,
-		"price": 140000
+		"price": 140000,
+		"specialty": "valuables"
 	},
 	"pigeon": {
 		"health": 300,
@@ -941,12 +1085,14 @@
 		"shield": 340,
 		"shieldRecharge": 6,
 		"cargo": 130,
+		"passengers": 25,
 		"fuel": 7,
 		"mass": 260,
 		"upgradeSpace": 55,
 		"guns": 2,
 		"turrets": 2,
-		"price": 700000
+		"price": 700000,
+		"specialty": "contraband"
 	},
 	"field-trip": {
 		"health": 820,
@@ -954,12 +1100,14 @@
 		"shield": 1150,
 		"shieldRecharge": 14,
 		"cargo": 120,
+		"passengers": 100,
 		"fuel": 12,
 		"mass": 720,
 		"upgradeSpace": 130,
 		"guns": 2,
 		"turrets": 3,
-		"price": 4200000
+		"price": 4200000,
+		"specialty": "provisions"
 	},
 	"milk-run": {
 		"health": 150,
@@ -967,12 +1115,14 @@
 		"shield": 90,
 		"shieldRecharge": 2,
 		"cargo": 90,
+		"passengers": 6,
 		"fuel": 4,
 		"mass": 135,
 		"upgradeSpace": 22,
 		"guns": 2,
 		"turrets": 1,
-		"price": 120000
+		"price": 120000,
+		"specialty": "provisions"
 	},
 	"night-mail": {
 		"health": 320,
@@ -980,12 +1130,14 @@
 		"shield": 330,
 		"shieldRecharge": 5,
 		"cargo": 170,
+		"passengers": 30,
 		"fuel": 8,
 		"mass": 330,
 		"upgradeSpace": 60,
 		"guns": 2,
 		"turrets": 2,
-		"price": 900000
+		"price": 900000,
+		"specialty": "valuables"
 	},
 	"slow-goods": {
 		"health": 760,
@@ -993,12 +1145,14 @@
 		"shield": 320,
 		"shieldRecharge": 4,
 		"cargo": 800,
+		"passengers": 30,
 		"fuel": 6,
 		"mass": 980,
 		"upgradeSpace": 80,
 		"guns": 2,
 		"turrets": 4,
-		"price": 1350000
+		"price": 1350000,
+		"specialty": "provisions"
 	},
 	"kingfisher": {
 		"health": 300,
@@ -1006,12 +1160,14 @@
 		"shield": 360,
 		"shieldRecharge": 6,
 		"cargo": 60,
+		"passengers": 20,
 		"fuel": 9,
 		"mass": 230,
 		"upgradeSpace": 50,
 		"guns": 4,
 		"turrets": 3,
-		"price": 900000
+		"price": 900000,
+		"specialty": "valuables"
 	},
 	"bulwark": {
 		"health": 3000,
@@ -1019,12 +1175,14 @@
 		"shield": 2600,
 		"shieldRecharge": 25,
 		"cargo": 300,
+		"passengers": 95,
 		"fuel": 8,
 		"mass": 2900,
 		"upgradeSpace": 340,
 		"guns": 4,
 		"turrets": 24,
-		"price": 9500000
+		"price": 9500000,
+		"specialty": "equipment"
 	},
 	"camper": {
 		"health": 60,
@@ -1032,12 +1190,14 @@
 		"shield": 35,
 		"shieldRecharge": 1,
 		"cargo": 15,
+		"passengers": 6,
 		"fuel": 4,
 		"mass": 28,
 		"upgradeSpace": 8,
 		"guns": 2,
 		"turrets": 1,
-		"price": 14000
+		"price": 14000,
+		"specialty": "provisions"
 	},
 	"jawbone": {
 		"health": 2700,
@@ -1045,12 +1205,14 @@
 		"shield": 2000,
 		"shieldRecharge": 20,
 		"cargo": 200,
+		"passengers": 50,
 		"fuel": 7,
 		"mass": 1750,
 		"upgradeSpace": 240,
 		"guns": 6,
 		"turrets": 8,
-		"price": 7500000
+		"price": 7500000,
+		"specialty": "minerals"
 	},
 	"knucklebone": {
 		"health": 420,
@@ -1058,12 +1220,14 @@
 		"shield": 220,
 		"shieldRecharge": 4,
 		"cargo": 20,
+		"passengers": 8,
 		"fuel": 5,
 		"mass": 230,
 		"upgradeSpace": 42,
 		"guns": 2,
 		"turrets": 1,
-		"price": 460000
+		"price": 460000,
+		"specialty": "minerals"
 	},
 	"wishbone": {
 		"health": 140,
@@ -1071,12 +1235,14 @@
 		"shield": 150,
 		"shieldRecharge": 5,
 		"cargo": 8,
+		"passengers": 8,
 		"fuel": 5,
 		"mass": 85,
 		"upgradeSpace": 24,
 		"guns": 2,
 		"turrets": 0,
-		"price": 240000
+		"price": 240000,
+		"specialty": "equipment"
 	},
 	"hambone": {
 		"health": 360,
@@ -1084,12 +1250,14 @@
 		"shield": 180,
 		"shieldRecharge": 3,
 		"cargo": 150,
+		"passengers": 8,
 		"fuel": 6,
 		"mass": 260,
 		"upgradeSpace": 36,
 		"guns": 0,
 		"turrets": 2,
-		"price": 380000
+		"price": 380000,
+		"specialty": "minerals"
 	},
 	"fairwind": {
 		"health": 110,
@@ -1097,12 +1265,14 @@
 		"shield": 140,
 		"shieldRecharge": 3,
 		"cargo": 45,
+		"passengers": 11,
 		"fuel": 7,
 		"mass": 80,
 		"upgradeSpace": 22,
 		"guns": 2,
 		"turrets": 1,
-		"price": 240000
+		"price": 240000,
+		"specialty": "provisions"
 	},
 	"evensong": {
 		"health": 5200,
@@ -1110,12 +1280,14 @@
 		"shield": 4400,
 		"shieldRecharge": 34,
 		"cargo": 300,
+		"passengers": 260,
 		"fuel": 8,
 		"mass": 4900,
 		"upgradeSpace": 560,
 		"guns": 2,
 		"turrets": 16,
-		"price": 17000000
+		"price": 17000000,
+		"specialty": "valuables"
 	},
 	"blargh-cube": {
 		"health": 5200,
@@ -1123,12 +1295,14 @@
 		"shield": 1800,
 		"shieldRecharge": 14,
 		"cargo": 500,
+		"passengers": 90,
 		"fuel": 9,
 		"mass": 4200,
 		"upgradeSpace": 380,
 		"guns": 4,
 		"turrets": 9,
-		"price": 12000000
+		"price": 12000000,
+		"specialty": "equipment"
 	},
 	"the-orb": {
 		"health": 4600,
@@ -1136,12 +1310,14 @@
 		"shield": 4800,
 		"shieldRecharge": 34,
 		"cargo": 400,
+		"passengers": 140,
 		"fuel": 9,
 		"mass": 4800,
 		"upgradeSpace": 460,
 		"guns": 2,
 		"turrets": 8,
-		"price": 18000000
+		"price": 18000000,
+		"specialty": "equipment"
 	},
 	"chaperone": {
 		"health": 3400,
@@ -1149,12 +1325,14 @@
 		"shield": 3800,
 		"shieldRecharge": 28,
 		"cargo": 300,
+		"passengers": 100,
 		"fuel": 9,
 		"mass": 3400,
 		"upgradeSpace": 360,
 		"guns": 2,
 		"turrets": 6,
-		"price": 11000000
+		"price": 11000000,
+		"specialty": "equipment"
 	},
 	"extra-wing": {
 		"health": 110,
@@ -1162,12 +1340,14 @@
 		"shield": 130,
 		"shieldRecharge": 4,
 		"cargo": 2,
+		"passengers": 0,
 		"fuel": 3,
 		"mass": 40,
 		"upgradeSpace": 20,
 		"guns": 6,
 		"turrets": 0,
-		"price": 210000
+		"price": 210000,
+		"specialty": "equipment"
 	},
 	"toe-stubber": {
 		"health": 70,
@@ -1175,12 +1355,14 @@
 		"shield": 0,
 		"shieldRecharge": 0,
 		"cargo": 4,
+		"passengers": 0,
 		"fuel": 1,
 		"mass": 24,
 		"upgradeSpace": 12,
 		"guns": 2,
 		"turrets": 0,
-		"price": 60000
+		"price": 60000,
+		"specialty": "equipment"
 	},
 	"toe-fighter": {
 		"health": 45,
@@ -1188,12 +1370,14 @@
 		"shield": 0,
 		"shieldRecharge": 0,
 		"cargo": 0,
+		"passengers": 0,
 		"fuel": 0,
 		"mass": 14,
 		"upgradeSpace": 7,
 		"guns": 2,
 		"turrets": 0,
-		"price": 35000
+		"price": 35000,
+		"specialty": "equipment"
 	},
 	"toe-biter": {
 		"health": 55,
@@ -1201,12 +1385,14 @@
 		"shield": 40,
 		"shieldRecharge": 2,
 		"cargo": 0,
+		"passengers": 0,
 		"fuel": 1,
 		"mass": 17,
 		"upgradeSpace": 11,
 		"guns": 4,
 		"turrets": 0,
-		"price": 95000
+		"price": 95000,
+		"specialty": "equipment"
 	},
 	"spring-clean": {
 		"health": 3800,
@@ -1214,12 +1400,14 @@
 		"shield": 2600,
 		"shieldRecharge": 22,
 		"cargo": 900,
+		"passengers": 180,
 		"fuel": 8,
 		"mass": 4100,
 		"upgradeSpace": 300,
 		"guns": 2,
 		"turrets": 4,
-		"price": 10000000
+		"price": 10000000,
+		"specialty": "minerals"
 	},
 	"maiden-voyage": {
 		"health": 3200,
@@ -1227,12 +1415,14 @@
 		"shield": 2000,
 		"shieldRecharge": 18,
 		"cargo": 800,
+		"passengers": 2400,
 		"fuel": 9,
 		"mass": 4200,
 		"upgradeSpace": 200,
 		"guns": 0,
 		"turrets": 2,
-		"price": 9000000
+		"price": 9000000,
+		"specialty": "provisions"
 	},
 	"space-robot": {
 		"health": 1500,
@@ -1240,12 +1430,14 @@
 		"shield": 1300,
 		"shieldRecharge": 14,
 		"cargo": 20,
+		"passengers": 4,
 		"fuel": 6,
 		"mass": 900,
 		"upgradeSpace": 150,
 		"guns": 3,
 		"turrets": 3,
-		"price": 5200000
+		"price": 5200000,
+		"specialty": "equipment"
 	},
 	"brick": {
 		"health": 400,
@@ -1253,12 +1445,14 @@
 		"shield": 0,
 		"shieldRecharge": 0,
 		"cargo": 30,
+		"passengers": 0,
 		"fuel": 3,
 		"mass": 140,
 		"upgradeSpace": 5,
 		"guns": 0,
 		"turrets": 0,
-		"price": 1000
+		"price": 1000,
+		"specialty": "minerals"
 	},
 	"defense-platform": {
 		"health": 40,
@@ -1266,12 +1460,14 @@
 		"shield": 30,
 		"shieldRecharge": 1,
 		"cargo": 10,
+		"passengers": 0,
 		"fuel": 3,
 		"mass": 80,
 		"upgradeSpace": 5,
 		"guns": 0,
 		"turrets": 1,
-		"price": 0
+		"price": 0,
+		"specialty": "equipment"
 	},
 	"drone": {
 		"health": 22,
@@ -1279,12 +1475,14 @@
 		"shield": 18,
 		"shieldRecharge": 2,
 		"cargo": 0,
+		"passengers": 0,
 		"fuel": 0,
 		"mass": 4,
 		"upgradeSpace": 6,
 		"guns": 1,
 		"turrets": 0,
-		"price": 15000
+		"price": 15000,
+		"specialty": "equipment"
 	},
 	"reprieve": {
 		"health": 1250,
@@ -1292,12 +1490,14 @@
 		"shield": 1450,
 		"shieldRecharge": 15,
 		"cargo": 160,
+		"passengers": 120,
 		"fuel": 11,
 		"mass": 1100,
 		"upgradeSpace": 170,
 		"guns": 4,
 		"turrets": 6,
-		"price": 4300000
+		"price": 4300000,
+		"specialty": "valuables"
 	},
 	"sun-streak": {
 		"health": 80,
@@ -1305,12 +1505,14 @@
 		"shield": 80,
 		"shieldRecharge": 2,
 		"cargo": 45,
+		"passengers": 18,
 		"fuel": 6,
 		"mass": 60,
 		"upgradeSpace": 18,
 		"guns": 2,
 		"turrets": 1,
-		"price": 75000
+		"price": 75000,
+		"specialty": "valuables"
 	},
 	"last-watch": {
 		"health": 200,
@@ -1318,12 +1520,14 @@
 		"shield": 190,
 		"shieldRecharge": 5,
 		"cargo": 10,
+		"passengers": 1,
 		"fuel": 4,
 		"mass": 84,
 		"upgradeSpace": 28,
 		"guns": 4,
 		"turrets": 1,
-		"price": 290000
+		"price": 290000,
+		"specialty": "equipment"
 	},
 	"skylark": {
 		"health": 80,
@@ -1331,12 +1535,14 @@
 		"shield": 80,
 		"shieldRecharge": 2,
 		"cargo": 45,
+		"passengers": 8,
 		"fuel": 6,
 		"mass": 60,
 		"upgradeSpace": 18,
 		"guns": 2,
 		"turrets": 1,
-		"price": 75000
+		"price": 75000,
+		"specialty": "valuables"
 	},
 	"long-exposure": {
 		"health": 1200,
@@ -1344,12 +1550,14 @@
 		"shield": 420,
 		"shieldRecharge": 4,
 		"cargo": 1800,
+		"passengers": 45,
 		"fuel": 5,
 		"mass": 2000,
 		"upgradeSpace": 110,
 		"guns": 0,
 		"turrets": 5,
-		"price": 2700000
+		"price": 2700000,
+		"specialty": "liquids"
 	},
 	"cleft": {
 		"health": 5200,
@@ -1357,12 +1565,14 @@
 		"shield": 4400,
 		"shieldRecharge": 34,
 		"cargo": 300,
+		"passengers": 230,
 		"fuel": 8,
 		"mass": 4900,
 		"upgradeSpace": 560,
 		"guns": 2,
 		"turrets": 16,
-		"price": 17000000
+		"price": 17000000,
+		"specialty": "equipment"
 	},
 	"driftwood": {
 		"health": 340,
@@ -1370,12 +1580,14 @@
 		"shield": 300,
 		"shieldRecharge": 4,
 		"cargo": 70,
+		"passengers": 20,
 		"fuel": 8,
 		"mass": 400,
 		"upgradeSpace": 50,
 		"guns": 0,
 		"turrets": 2,
-		"price": 700000
+		"price": 700000,
+		"specialty": "liquids"
 	},
 	"dawn-wheel": {
 		"health": 1250,
@@ -1383,12 +1595,14 @@
 		"shield": 1450,
 		"shieldRecharge": 15,
 		"cargo": 160,
+		"passengers": 130,
 		"fuel": 11,
 		"mass": 1100,
 		"upgradeSpace": 170,
 		"guns": 4,
 		"turrets": 6,
-		"price": 4300000
+		"price": 4300000,
+		"specialty": "provisions"
 	},
 	"night-dial": {
 		"health": 460,
@@ -1396,12 +1610,14 @@
 		"shield": 520,
 		"shieldRecharge": 8,
 		"cargo": 90,
+		"passengers": 45,
 		"fuel": 12,
 		"mass": 440,
 		"upgradeSpace": 84,
 		"guns": 2,
 		"turrets": 4,
-		"price": 1200000
+		"price": 1200000,
+		"specialty": "valuables"
 	},
 	"rock-auger": {
 		"health": 1250,
@@ -1409,12 +1625,14 @@
 		"shield": 1450,
 		"shieldRecharge": 15,
 		"cargo": 160,
+		"passengers": 110,
 		"fuel": 11,
 		"mass": 1100,
 		"upgradeSpace": 170,
 		"guns": 4,
 		"turrets": 6,
-		"price": 4300000
+		"price": 4300000,
+		"specialty": "minerals"
 	},
 	"switchback": {
 		"health": 80,
@@ -1422,12 +1640,14 @@
 		"shield": 80,
 		"shieldRecharge": 2,
 		"cargo": 45,
+		"passengers": 17,
 		"fuel": 6,
 		"mass": 60,
 		"upgradeSpace": 18,
 		"guns": 2,
 		"turrets": 1,
-		"price": 75000
+		"price": 75000,
+		"specialty": "valuables"
 	},
 	"afterlight": {
 		"health": 460,
@@ -1435,12 +1655,14 @@
 		"shield": 520,
 		"shieldRecharge": 8,
 		"cargo": 90,
+		"passengers": 55,
 		"fuel": 12,
 		"mass": 440,
 		"upgradeSpace": 84,
 		"guns": 2,
 		"turrets": 4,
-		"price": 1200000
+		"price": 1200000,
+		"specialty": "valuables"
 	},
 	"red-kite": {
 		"health": 100,
@@ -1448,12 +1670,14 @@
 		"shield": 120,
 		"shieldRecharge": 4,
 		"cargo": 3,
+		"passengers": 0,
 		"fuel": 3,
 		"mass": 36,
 		"upgradeSpace": 16,
 		"guns": 4,
 		"turrets": 0,
-		"price": 170000
+		"price": 170000,
+		"specialty": "contraband"
 	},
 	"iron-squall": {
 		"health": 200,
@@ -1461,12 +1685,14 @@
 		"shield": 190,
 		"shieldRecharge": 5,
 		"cargo": 10,
+		"passengers": 4,
 		"fuel": 4,
 		"mass": 84,
 		"upgradeSpace": 28,
 		"guns": 4,
 		"turrets": 1,
-		"price": 290000
+		"price": 290000,
+		"specialty": "equipment"
 	},
 	"piggyback": {
 		"health": 340,
@@ -1474,12 +1700,14 @@
 		"shield": 300,
 		"shieldRecharge": 4,
 		"cargo": 70,
+		"passengers": 90,
 		"fuel": 8,
 		"mass": 400,
 		"upgradeSpace": 50,
 		"guns": 0,
 		"turrets": 2,
-		"price": 700000
+		"price": 700000,
+		"specialty": "liquids"
 	},
 	"blue-sound": {
 		"health": 5200,
@@ -1487,12 +1715,14 @@
 		"shield": 4400,
 		"shieldRecharge": 34,
 		"cargo": 300,
+		"passengers": 280,
 		"fuel": 8,
 		"mass": 4900,
 		"upgradeSpace": 560,
 		"guns": 2,
 		"turrets": 16,
-		"price": 17000000
+		"price": 17000000,
+		"specialty": "liquids"
 	},
 	"rose-arc": {
 		"health": 80,
@@ -1500,11 +1730,13 @@
 		"shield": 80,
 		"shieldRecharge": 2,
 		"cargo": 45,
+		"passengers": 15,
 		"fuel": 6,
 		"mass": 60,
 		"upgradeSpace": 18,
 		"guns": 2,
 		"turrets": 1,
-		"price": 75000
+		"price": 75000,
+		"specialty": "valuables"
 	}
 }

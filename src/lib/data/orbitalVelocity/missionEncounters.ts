@@ -92,7 +92,6 @@ function charter(random: Random, id: string, giver: MissionGiver, from: Reach, p
 		cargo: {
 			kind: 'passengers',
 			name: count === 1 ? 'a passenger who’d rather not be named' : 'passengers who’d rather not be named',
-			tons: count,
 			count,
 			pickup: 'start'
 		},
@@ -260,7 +259,7 @@ export function shipOfferFor(
 			giver,
 			from,
 			to: placeAt(to),
-			cargo: { kind: 'passengers', name: 'a crew member going home', tons: 1, count: 1, pickup: 'start' },
+			cargo: { kind: 'passengers', name: 'a crew member going home', count: 1, pickup: 'start' },
 			pay: rounded(MISSIONS.fee + Math.max(1, to.jumps) * MISSIONS.perJump * 0.8),
 			jumps: to.jumps
 		});
@@ -333,7 +332,6 @@ export function boardingOfferFor(
 				cargo: {
 					kind: 'passengers',
 					name: 'the crew, under guard',
-					tons: crew,
 					count: crew,
 					pickup: 'start'
 				},
@@ -373,7 +371,6 @@ export function boardingOfferFor(
 			cargo: {
 				kind: 'passengers',
 				name: 'a stranded crew',
-				tons: crew,
 				count: crew,
 				pickup: 'start'
 			},

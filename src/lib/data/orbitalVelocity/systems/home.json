@@ -4,7 +4,7 @@
 		"description": "The home planet: mostly ocean, with ice at both poles.",
 		"landable": true,
 		"shipyard": true,
-		"outfitter": false,
+		"outfitter": true,
 		"x": 1900,
 		"y": -1100,
 		"radius": 600,
@@ -54,11 +54,23 @@
 				"gapWidth": 0.04,
 				"ringlets": 6,
 				"opacity": 0.43,
+				"softness": 0,
+				"contrast": 0.5,
+				"gaps": 0,
+				"accents": 0,
+				"clumps": 0,
+				"waves": 0,
+				"arms": 2,
+				"rocks": 0,
+				"rockSize": 0.03,
+				"sparkle": 0,
+				"glow": 0,
 				"tilt": 0,
 				"angle": 0,
 				"colors": {
 					"primary": [0.2801, 0.5295, 0.7667],
-					"secondary": [0.0161, 0.344, 0.7227]
+					"secondary": [0.0161, 0.344, 0.7227],
+					"accent": [0.2801, 0.5295, 0.7667]
 				}
 			},
 			"cities": {

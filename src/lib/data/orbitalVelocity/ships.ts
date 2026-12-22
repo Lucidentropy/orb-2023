@@ -33,6 +33,7 @@ import type {
 	ShipExhaust,
 	ShipLook,
 	ShipModel,
+	ShipSpecs,
 	ShipStats
 } from '$lib/types/orbitalVelocity';
 import { EVENSONG } from './evensong';
@@ -127,7 +128,7 @@ function shipClass(design: ShipDesign): ShipClass {
 			colors: { ...start.colors, ...saved.colors },
 			details: { ...start.details, ...saved.details }
 		},
-		specs: shipSpecs[id],
+		specs: shipSpecs[id] as ShipSpecs,
 		flags: shipFlags[id]
 	};
 }

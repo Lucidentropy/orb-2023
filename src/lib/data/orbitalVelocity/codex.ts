@@ -13,6 +13,7 @@ import type { CodexEdit, EditableKind } from './codexEdits';
 import { FACTIONS } from './factions';
 import { SHIP_MAKERS } from './makers';
 import { SIZE_CLASSES, sizeClassOf } from './sizeClasses';
+import { CARGO_GROUPS, SPECIALTY_ROOM } from './cargoGroups';
 import { OUTFIT_GROUPS, WEAPON_GROUPS, MOUNTS, OUTFITS } from './outfits';
 import { PHENOMENA } from './phenomena';
 import { escortsOf, SHIPS } from './ships';
@@ -190,6 +191,15 @@ export function codexSections(admin = false): CodexSection[] {
 					['Top speed', String(stats.maxSpeed)],
 					['Turning', degrees(stats.turnRate)],
 					['Cargo', `${specs.cargo} t`],
+					...(specs.cargo
+						? [
+								[
+									'Specialty cargo',
+									`${CARGO_GROUPS[specs.specialty].name}, ${specs.cargo * SPECIALTY_ROOM} t`
+								] as [string, string]
+							]
+						: []),
+					['Passengers', String(specs.passengers)],
 					['Upgrade space', `${specs.upgradeSpace} t`],
 					['Mass', `${specs.mass} t`],
 					['Guns / turrets', `${specs.guns} / ${specs.turrets}`],

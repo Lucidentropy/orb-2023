@@ -11,9 +11,11 @@ import type {
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
+import { CARGO_GROUPS, SPECIALTY_ROOM } from './cargoGroups';
 import { FACTIONS } from './factions';
 import { formatCredits, GOOD_IDS, GOODS } from './goods';
 import { OUTLAW_NAMES, SQUAD_TIERS } from './missionShips';
+import { passengerRoomOf } from './outfits';
 import { factionOf, regionOf } from './regions';
 import { SHIPS } from './ships';
 import { canSurvey, PLANET_CLASSES, planetClassOf, SURVEY, surveyPay } from './survey';
@@ -42,8 +44,15 @@ export const MISSIONS = {
 	rushPay: 1.6,
 	/** Days to spare on top of the jumps a mission with a deadline takes. */
 	slack: [1, 2] as [number, number],
-	/** What each passenger adds to the pay for every jump. */
+	/** What a passenger adds to the pay for every jump. Below 1, `groupFare` makes each one in a big group add less. */
 	perPassenger: 140,
+	groupFare: 0.85,
+	/** How many people travel together, and how common groups of that size are. */
+	parties: [
+		{ share: 0.6, size: [1, 6] },
+		{ share: 0.25, size: [8, 30] },
+		{ share: 0.15, size: [40, 250] }
+	] as { share: number; size: [number, number] }[],
 	/** The lowest standing a faction still gives its own work at. */
 	serviceStanding: -50,
 	/** The share of standing lost when a mission for a faction fails or is given up. */
@@ -98,14 +107,18 @@ const DELIVERED = [
 /** Who travels, by how many of them there are at most. */
 const TRAVELLERS: { most: number; who: string[] }[] = [
 	{ most: 1, who: ['a travelling salesman', 'a nervous accountant', 'a retired pilot', 'a courier'] },
-	{ most: 3, who: ['a family moving house', 'two off-duty dockhands', 'a pair of surveyors'] },
+	{ most: 3, who: ['a family moving house', 'a crew of off-duty dockhands', 'a team of surveyors'] },
 	{ most: 7, who: ['a survey team', 'a band on tour', 'a repair crew going home'] },
-	{ most: 99, who: ['a school trip', 'a wedding party', 'a mining shift', 'a football team'] }
+	{ most: 30, who: ['a school trip', 'a wedding party', 'a mining shift', 'a football team'] },
+	{
+		most: Infinity,
+		who: ['a tour group', 'a company of settlers', 'a festival crowd', 'a work camp going home']
+	}
 ];
 const FARES = [
 	'{Who} wants passage to {to} in the {toSystem} system.',
 	'{Who} missed the liner and needs to get to {to}.',
-	'{Who} is looking for a ride to {to}, and doesn’t mind the hold.'
+	'{Who} is looking for a ride to {to}, and isn’t fussy about the cabin.'
 ];
 const FARES_RUSH = [
 	'{Who} has to be on {to} in {days}, and pays well to make it.',
@@ -128,7 +141,7 @@ const BROKEN = [
 ];
 const REPAIR = [
 	'The {thing} on {to} has broken down and nobody there can fix it. Take a repair crew and their parts over, then come back for the pay.',
-	'{To} has been without its {thing} for a week. A crew here knows how to mend it and needs flying over with {tons} of parts.'
+	'{To} has been without its {thing} for a week. A crew here knows how to mend it and needs flying over, parts and all.'
 ];
 
 const WANTED = [
@@ -264,15 +277,21 @@ function delivery({ random, id, system, port, places }: Board): MissionOffer | n
 	});
 }
 
+/** What a group of passengers adds to the pay for every jump. */
+const faresFor = (count: number) => MISSIONS.perPassenger * count ** MISSIONS.groupFare;
+
 function passengers({ random, id, system, port, places }: Board): MissionOffer | null {
 	if (!places.length) return null;
 	const to = pick(random, places);
-	const count = Math.max(1, Math.round(random() ** 2 * 14));
+	let roll = random();
+	const party =
+		MISSIONS.parties.find(({ share }) => (roll -= share) < 0) ?? MISSIONS.parties[0];
+	const count = whole(random, party.size);
 	const who = pick(random, TRAVELLERS.find(({ most }) => count <= most)!.who);
 	const rush = random() < 0.35;
 	const limit = rush ? Math.max(2, to.jumps + whole(random, MISSIONS.slack)) : null;
 	const pay =
-		(MISSIONS.fee + to.jumps * MISSIONS.perJump * 0.7 + count * MISSIONS.perPassenger * Math.max(1, to.jumps)) *
+		(MISSIONS.fee + to.jumps * MISSIONS.perJump * 0.7 + faresFor(count) * Math.max(1, to.jumps)) *
 		(rush ? MISSIONS.rushPay : 1);
 	const words = {
 		who,
@@ -289,7 +308,7 @@ function passengers({ random, id, system, port, places }: Board): MissionOffer |
 		failed: 'They found another ship in the end, and they’re not paying for this one.',
 		from: placeAt({ system, port }),
 		to: placeAt(to),
-		cargo: { kind: 'passengers', name: who, tons: count, count, pickup: 'start' },
+		cargo: { kind: 'passengers', name: who, count, pickup: 'start' },
 		pay: rounded(pay),
 		jumps: to.jumps,
 		days: limit
@@ -300,8 +319,8 @@ function repair({ random, id, system, port, places }: Board): MissionOffer | nul
 	if (!places.length) return null;
 	const to = pick(random, places);
 	const thing = pick(random, BROKEN);
-	const tons = whole(random, [2, 8]);
-	const words = { thing, to: to.port.name, tons: `${tons} t` };
+	const count = whole(random, [2, 6]);
+	const words = { thing, to: to.port.name };
 	return offerOf({
 		id,
 		kind: 'repair',
@@ -312,7 +331,7 @@ function repair({ random, id, system, port, places }: Board): MissionOffer | nul
 		from: placeAt({ system, port }),
 		to: placeAt(to),
 		back: placeAt({ system, port }),
-		cargo: { kind: 'goods', name: 'parts and a repair crew', tons, pickup: 'start' },
+		cargo: { kind: 'passengers', name: 'a repair crew and their parts', count, pickup: 'start' },
 		pay: rounded(MISSIONS.fee * 2 + Math.max(1, to.jumps) * 2 * MISSIONS.perJump * 0.9),
 		jumps: to.jumps
 	});
@@ -505,30 +524,69 @@ const samePlace = (a: MissionPlace | null, b: MissionPlace) =>
 	!!a && a.system === b.system && a.port === b.port;
 
 /** A mission's cargo in a few words: "12 t of ore", "3 passengers". */
-export function cargoText({ kind, name, tons, count }: MissionCargo): string {
-	if (kind === 'passengers') return count === 1 ? '1 passenger' : `${count ?? tons} passengers`;
-	return `${tons} t of ${name}`;
+export function cargoText(cargo: MissionCargo): string {
+	if (cargo.kind === 'goods') return `${cargo.tons} t of ${cargo.name}`;
+	return cargo.count === 1 ? '1 passenger' : `${cargo.count} passengers`;
 }
 
-export const cargoSpaceOf = (save: Pick<PilotSave, 'ship'>) =>
-	SHIPS[save.ship.shipClass].specs.cargo;
-
-/** Tons in the hold: goods, and the mission cargo and passengers that are aboard. */
+/** Tons in the hold: goods, and the mission cargo that's aboard. */
 export const heldTons = ({ cargo, missions }: Pick<PilotSave, 'cargo' | 'missions'>) =>
 	Object.values(cargo).reduce((sum, tons) => sum + (tons ?? 0), 0) +
-	missions.reduce((sum, mission) => sum + (mission.loaded ? (mission.cargo?.tons ?? 0) : 0), 0);
+	missions.reduce(
+		(sum, { loaded, cargo }) => sum + (loaded && cargo?.kind === 'goods' ? cargo.tons : 0),
+		0
+	);
+
+/** How many passengers are aboard. */
+export const passengersAboard = ({ missions }: Pick<PilotSave, 'missions'>) =>
+	missions.reduce(
+		(sum, { loaded, cargo }) => sum + (loaded && cargo?.kind === 'passengers' ? cargo.count : 0),
+		0
+	);
+
+type Load = Pick<PilotSave, 'ship' | 'cargo' | 'missions'>;
+
+/**
+ * Tons a ship's hold takes, which is `SPECIALTY_ROOM` times the usual while its specialty is all
+ * that's in there. `adding` counts a good that's about to go in, or null for something that isn't
+ * a market good.
+ */
+export function cargoSpaceOf({ ship, cargo, missions }: Load, adding?: GoodId | null): number {
+	const { specs } = SHIPS[ship.shipClass];
+	const inside: (GoodId | null)[] = GOOD_IDS.filter((id) => cargo[id]);
+	for (const { loaded, cargo: load } of missions)
+		if (loaded && load?.kind === 'goods') inside.push(load.good ?? null);
+	if (adding !== undefined) inside.push(adding);
+	const { goods } = CARGO_GROUPS[specs.specialty];
+	const special = inside.length > 0 && inside.every((good) => good && goods.includes(good));
+	return specs.cargo * (special ? SPECIALTY_ROOM : 1);
+}
+
+/** Tons of something that still fit in the hold: a good, or null for anything that isn't a market good. */
+export const roomFor = (load: Load, good: GoodId | null): number =>
+	Math.max(0, cargoSpaceOf(load, good) - heldTons(load));
+
+/** The room a ship is short of to take something aboard, in words, or null if it fits. */
+function shortOf(cargo: MissionCargo, load: Load): string | null {
+	if (cargo.kind === 'goods') {
+		const good = cargo.good ?? null;
+		const over = heldTons(load) + cargo.tons - cargoSpaceOf(load, good);
+		return over > 0 ? `${over} t more space` : null;
+	}
+	const over = cargo.count - Math.max(0, passengerRoomOf(load.ship) - passengersAboard(load));
+	return over > 0 ? `room for ${over} more ${over === 1 ? 'passenger' : 'passengers'}` : null;
+}
 
 /** Why a pilot can't take a mission, or null if they can. */
 export function cantTake(
-	save: Pick<PilotSave, 'ship' | 'cargo' | 'missions'>,
+	save: Load,
 	offer: MissionOffer
 ): string | null {
 	if (save.missions.some(({ id }) => id === offer.id)) return 'You already have this one';
 	if (save.missions.length >= MISSIONS.most) return `You can only take ${MISSIONS.most} at a time`;
-	const free = cargoSpaceOf(save) - heldTons(save);
-	if (offer.cargo && offer.cargo.pickup !== 'ship' && offer.cargo.tons > free)
-		return `Needs ${offer.cargo.tons - Math.max(0, free)} t more space`;
-	return null;
+	if (!offer.cargo || offer.cargo.pickup === 'ship') return null;
+	const short = shortOf(offer.cargo, save);
+	return short && `Needs ${short}`;
 }
 
 /** A mission as it is the moment it's taken on `day`. */
@@ -556,22 +614,23 @@ export function timeLeft(mission: MissionOffer | Mission, day: number): string {
 
 /**
  * What landing somewhere does to a mission: cargo comes off or aboard where the mission goes, and
- * it's `done` where it ends, once everything it asks for has happened. `free` is the room left in
- * the hold for anything that's picked up.
+ * it's `done` where it ends, once everything it asks for has happened. `load` is what's aboard
+ * already, which anything that's picked up has to fit in with.
  */
 export function landWith(
 	mission: Mission,
 	at: MissionPlace,
-	free: number
+	load: Load
 ): { mission: Mission; done: boolean; notes: string[] } {
 	let next = mission;
 	const notes: string[] = [];
 	const { cargo } = mission;
 	if (!next.visited && samePlace(next.to, at)) {
 		if (cargo?.pickup === 'travel' && !next.loaded) {
-			if (cargo.tons > free) {
+			const short = shortOf(cargo, load);
+			if (short) {
 				notes.push(
-					`No room for ${cargoText(cargo)} for “${mission.title}”. Make ${cargo.tons - Math.max(0, free)} t of space and land again.`
+					`No room for ${cargoText(cargo)} for “${mission.title}”. It needs ${short}. Land again once there is.`
 				);
 				return { mission, done: false, notes };
 			}
@@ -677,7 +736,7 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 	if (cargo)
 		facts.push(
 			cargo.kind === 'passengers'
-				? ['Passengers', `${cargo.name}, taking ${cargo.tons} t of room`]
+				? ['Passengers', cargo.count === 1 ? cargo.name : `${cargo.count}, ${cargo.name}`]
 				: ['Cargo', cargoText(cargo)]
 		);
 	if (mission.pay) facts.push(['Pays', formatCredits(mission.pay)]);

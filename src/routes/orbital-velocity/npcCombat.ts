@@ -475,6 +475,11 @@ export class NpcCombat {
 		return !!fighter && isEnemy(fighter);
 	}
 
+	/** Whether a ship is a craft from any carrier. */
+	isCraft(id: string): boolean {
+		return !!this.fighters.get(id)?.carrier;
+	}
+
 	/** Whether a ship is a craft from the player's own carrier. */
 	isEscort(id: string): boolean {
 		return !!this.fighters.get(id)?.friendly;
@@ -965,6 +970,16 @@ export class NpcCombat {
 			if (!isEnemy(fighter)) continue;
 			if (lines < LOST_LINES && this.speak(fighter, 'lost', { always: true, chance: 0.8 })) lines++;
 			this.breakOff(fighter);
+		}
+	}
+
+	/** Has ships that lost the player, and have just found them again, go back to what they were doing. */
+	resume(ids: Set<string>, around: [string, ShipState][]): void {
+		for (const [id, state] of around) {
+			const fighter = ids.has(id) && this.fighters.get(id);
+			if (!fighter || isAngry(fighter) || isDown(fighter) || fighter.mood === 'gone') continue;
+			if (fighter.friendly || fighter.wingmate) continue;
+			this.engage(fighter, state, fighter.temperament.runs > 0.5 ? 'running' : 'fighting');
 		}
 	}
 

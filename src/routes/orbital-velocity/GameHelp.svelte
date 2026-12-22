@@ -58,7 +58,11 @@
 			'Guided missiles follow heat, radar, engine wake or a ship’s power field. A jammer for that kind shakes them off for a moment, and some ships carry one. A faction scanner shows what your target jams.'
 		],
 		['E', 'Change your escorts’ orders: engage, stay in formation or hold where they are.'],
-		['R', 'Send your escorts after the ship you have targeted.'],
+		['T', 'Send your escorts after the ship you have targeted.'],
+		[
+			'R',
+			'Send out a radar ping. Your scanners read every ship the wave goes over, so the radar shows how heavy they are and who they fly for, and cloaked ships show up for a few seconds. It takes 15 seconds to be ready again. Bigger ships have stronger pings, and small ones hardly find cloaked ships at all. Everyone can see where a ping came from, so it also drops your own cloak, and ships you hide from send out red pings that can find you.'
+		],
 		[
 			'L',
 			"Target the closest place to land. Once you're there and flying slowly, land on it. Gateways and wormholes take you somewhere far away."

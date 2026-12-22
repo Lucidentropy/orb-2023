@@ -191,7 +191,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'mass-scanner',
 		group: 'electronics',
 		name: 'Mass scanner',
-		description: 'Shows heavy ships as larger dots on the radar, and light ones as smaller dots.',
+		description:
+			'After a ping (R), shows heavy ships as larger dots on the radar, and light ones as smaller dots.',
 		mass: 1,
 		price: 9000,
 		mount: null,
@@ -202,7 +203,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'faction-scanner',
 		group: 'electronics',
 		name: 'Faction scanner',
-		description: 'Colors ships on the radar by who they fly for. Other pilots are bright green.',
+		description:
+			'After a ping (R), colors ships on the radar by who they fly for. Other pilots are bright green.',
 		mass: 1,
 		price: 16000,
 		mount: null,
@@ -1167,6 +1169,41 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { seesCloaked: true }
 	},
+	'ping-amplifier': {
+		id: 'ping-amplifier',
+		group: 'electronics',
+		name: 'Ping amplifier',
+		description:
+			'Makes your radar ping half again as strong. It reads ships from further away and finds cloaked ones from further still. Everyone else gets a better look at it too.',
+		mass: 3,
+		price: 26000,
+		mount: null,
+		weapon: null,
+		effects: { pingPower: 0.5 }
+	},
+	'ping-capacitor': {
+		id: 'ping-capacitor',
+		group: 'electronics',
+		name: 'Ping capacitor',
+		description: 'Has the radar ready to ping again in about ten seconds rather than fifteen.',
+		mass: 2,
+		price: 34000,
+		mount: null,
+		weapon: null,
+		effects: { pingRest: 0.7 }
+	},
+	'ore-pinger': {
+		id: 'ore-pinger',
+		group: 'tools',
+		name: 'Ore pinger',
+		description:
+			'Tunes the radar ping to rock. It still picks up ships, and for a while after it the rocks worth breaking are marked: an open diamond for ore, a filled one for metals. You need an ore scoop to pick any of it up.',
+		mass: 2,
+		price: 14000,
+		mount: null,
+		weapon: null,
+		effects: { pingOre: true }
+	},
 	'cargo-scoop': {
 		id: 'cargo-scoop',
 		group: 'tools',
@@ -1286,6 +1323,54 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		mount: null,
 		weapon: null,
 		effects: { space: 0.15 }
+	},
+	'passenger-cabin': {
+		id: 'passenger-cabin',
+		group: 'cabins',
+		name: 'Passenger cabin',
+		description:
+			'Four bunks, a fold-down table and a door that shuts. Room for 4 more passengers.',
+		mass: 2,
+		price: 8000,
+		mount: null,
+		weapon: null,
+		effects: { passengers: 4 }
+	},
+	'cabin-block': {
+		id: 'cabin-block',
+		group: 'cabins',
+		name: 'Cabin block',
+		description:
+			'Two rows of cabins with a small galley at the end. Room for 16 more passengers.',
+		mass: 7,
+		price: 28000,
+		mount: null,
+		weapon: null,
+		effects: { passengers: 16 }
+	},
+	'passenger-deck': {
+		id: 'passenger-deck',
+		group: 'cabins',
+		name: 'Passenger deck',
+		description:
+			'A whole deck of cabins, with a canteen and somewhere to sit. Room for 60 more passengers.',
+		mass: 24,
+		price: 95000,
+		mount: null,
+		weapon: null,
+		effects: { passengers: 60 }
+	},
+	'passenger-wing': {
+		id: 'passenger-wing',
+		group: 'cabins',
+		name: 'Passenger wing',
+		description:
+			'Several decks of cabins with their own air, kitchens and stewards. Room for 200 more passengers, on ships big enough to hold it.',
+		mass: 75,
+		price: 290000,
+		mount: null,
+		weapon: null,
+		effects: { passengers: 200 }
 	}
 };
 
@@ -1304,6 +1389,10 @@ export function fuelCapacityOf(ship: ShipFit & { shipClass?: ShipClassId }): num
 	return BASE_FUEL + effectsOf(ship).fuel;
 }
 
+/** How many passengers a ship has room for, cabins included. */
+export const passengerRoomOf = (ship: ShipFit & { shipClass: ShipClassId }): number =>
+	SHIPS[ship.shipClass].specs.passengers + effectsOf(ship).passengers;
+
 /** The outfitter's sections, in the order it shows them, much as Escape Velocity sorts its outfits. */
 /** The groups that hold weapons. The rest are the ship's own systems. */
 export const WEAPON_GROUPS: OutfitGroup[] = ['guns', 'turrets', 'launchers', 'tools'];
@@ -1315,7 +1404,8 @@ export const OUTFIT_GROUPS: Record<OutfitGroup, string> = {
 	tools: 'Mining and tools',
 	defense: 'Shields and armor',
 	engines: 'Engines',
-	electronics: 'Electronics'
+	electronics: 'Electronics',
+	cabins: 'Passenger cabins'
 };
 
 /** Whether a ship is built in a way that takes an outfit, whatever room it has left. */
@@ -1526,6 +1616,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		retroThrusters: !!ship.shipClass && SHIPS[ship.shipClass].flags.hasRetroThrusters,
 		inertiaDampeners: !!ship.shipClass && SHIPS[ship.shipClass].flags.hasInertiaDampeners,
 		fuel: 0,
+		passengers: 0,
 		fuelRegen: 0,
 		speed: 0,
 		acceleration: 0,
@@ -1536,6 +1627,9 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		probes: 0,
 		cloak: null as CloakEffect | null,
 		seesCloaked: false,
+		pingPower: 0,
+		pingRest: 1,
+		pingOre: false,
 		scoop: false,
 		clearsInterference: 0,
 		boarding: 0,
@@ -1559,6 +1653,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.retroThrusters ||= effects.retroThrusters ?? false;
 		all.inertiaDampeners ||= effects.inertiaDampeners ?? false;
 		all.fuel += effects.fuel ?? 0;
+		all.passengers += effects.passengers ?? 0;
 		all.fuelRegen += effects.fuelRegen ?? 0;
 		all.speed += effects.speed ?? 0;
 		all.acceleration += effects.acceleration ?? 0;
@@ -1570,6 +1665,9 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		// The dearer cloak wins where a ship has two.
 		if (effects.cloak && (!all.cloak || !effects.cloak.dropsShield)) all.cloak = effects.cloak;
 		all.seesCloaked ||= effects.seesCloaked ?? false;
+		all.pingPower += effects.pingPower ?? 0;
+		all.pingRest *= effects.pingRest ?? 1;
+		all.pingOre ||= effects.pingOre ?? false;
 		all.scoop ||= effects.scoop ?? false;
 		all.clearsInterference = Math.max(all.clearsInterference, effects.clearsInterference ?? 0);
 		all.boarding += effects.boarding ?? 0;

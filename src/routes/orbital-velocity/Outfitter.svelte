@@ -6,6 +6,7 @@
 		mountName,
 		jumpDistanceOf,
 		massOf,
+		passengerRoomOf,
 		OUTFIT_GROUPS,
 		WEAPON_GROUPS,
 		OUTFITS,
@@ -16,6 +17,7 @@
 	import Meter from './ui/Meter.svelte';
 	import PrevNext from './ui/PrevNext.svelte';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { passengersAboard } from '$lib/data/orbitalVelocity/missions';
 	import { discountAt } from '$lib/data/orbitalVelocity/law';
 	import { cantBuyOutfit, outfitTech, techOf } from '$lib/data/orbitalVelocity/prices';
 	import type {
@@ -108,7 +110,9 @@
 	function needed({ id }: Outfit): string | null {
 		const without = { ...ship, outfits: ship.outfits.filter((other) => other !== id) };
 		const over = spaceUsed(without) - spaceOf(ship.shipClass, without);
-		return over > 0 ? `Take off ${over} t of other upgrades first` : null;
+		if (over > 0) return `Take off ${over} t of other upgrades first`;
+		const using = Math.min(passengersAboard(holdings), passengerRoomOf(ship));
+		return passengerRoomOf(without) < using ? 'Passengers are using it' : null;
 	}
 
 	function mount(index: number, outfit: Outfit | null) {
@@ -182,7 +186,7 @@
 			</div>
 			<Meter value={used} most={space} />
 			<p class="mt-2 mb-0 text-orb-muted">
-				Shield {toughness.shield} · Hull {toughness.health} · Mass {massOf(ship)} t · Jumps from
+				Passengers {passengerRoomOf(ship)} · Shield {toughness.shield} · Hull {toughness.health} · Mass {massOf(ship)} t · Jumps from
 				{jumpDistanceOf(ship).toLocaleString('en-US')} out
 			</p>
 			{#if port}

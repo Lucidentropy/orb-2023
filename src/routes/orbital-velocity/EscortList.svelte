@@ -42,7 +42,7 @@
 				</span>
 			</div>
 			<p class="m-0 text-sm text-orb-subtle">
-				E changes their orders in flight, and R sends them after the ship you have targeted.
+				E changes their orders in flight, and T sends them after the ship you have targeted.
 			</p>
 		</section>
 		<section class="m-0 flex flex-col gap-3">

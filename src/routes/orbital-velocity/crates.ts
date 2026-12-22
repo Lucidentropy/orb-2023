@@ -58,11 +58,10 @@ export class Crates {
 		dt: number,
 		me: { x: number; y: number } | null,
 		reach: number,
-		room: number
+		room: (good: GoodId) => number
 	): { taken: { good: GoodId; tons: number }[]; full: boolean } {
 		const taken: { good: GoodId; tons: number }[] = [];
 		let full = false;
-		let left = room;
 		this.drifting = this.drifting.filter((crate) => {
 			crate.age += dt;
 			crate.x += crate.vx * dt;
@@ -75,11 +74,10 @@ export class Crates {
 			if (!me || crate.age < 0 || Math.hypot(crate.x - me.x, crate.y - me.y) > reach) return true;
 			// One at a time, as the server takes them.
 			if (taken.length) return true;
-			if (crate.tons > left) {
+			if (crate.tons > room(crate.good)) {
 				full = true;
 				return true;
 			}
-			left -= crate.tons;
 			taken.push({ good: crate.good, tons: crate.tons });
 			return false;
 		});

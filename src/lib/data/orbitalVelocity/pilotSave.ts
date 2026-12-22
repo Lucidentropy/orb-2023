@@ -127,19 +127,15 @@ const readPlace = (value: unknown): MissionPlace | null =>
 		? { system: value.system, port: value.port }
 		: null;
 
+/** Passengers saved while they still took up the hold have a `count` too, so they read the same. */
 function readLoad(value: unknown): MissionCargo | null {
 	if (!isObject(value)) return null;
-	const [tons, name] = [wholeTons(value.tons), text(value.name)];
-	if (!tons || !name) return null;
-	const kind = value.kind === 'passengers' ? 'passengers' : 'goods';
-	return {
-		kind,
-		name,
-		tons,
-		pickup: value.pickup === 'travel' || value.pickup === 'ship' ? value.pickup : 'start',
-		...(isGood(value.good) ? { good: value.good } : {}),
-		...(kind === 'passengers' ? { count: wholeTons(value.count) || tons } : {})
-	};
+	const [tons, count, name] = [wholeTons(value.tons), wholeTons(value.count), text(value.name)];
+	const pickup = value.pickup === 'travel' || value.pickup === 'ship' ? value.pickup : 'start';
+	if (!name) return null;
+	if (value.kind === 'passengers') return count ? { kind: 'passengers', name, count, pickup } : null;
+	if (!tons) return null;
+	return { kind: 'goods', name, tons, pickup, ...(isGood(value.good) ? { good: value.good } : {}) };
 }
 
 /** The ships a mission brings in, or whoever it sets on the pilot. */
