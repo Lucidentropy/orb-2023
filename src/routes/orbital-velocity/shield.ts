@@ -1,5 +1,5 @@
 import { DAMAGE_TYPES } from '$lib/data/orbitalVelocity/weapons';
-import type { DamageType, LinearColor } from '$lib/types/orbitalVelocity';
+import type { DamageType, LinearColor, ShieldSting } from '$lib/types/orbitalVelocity';
 import { STRAIN_ZONES } from '$lib/orbitalVelocity/shieldStrain';
 import { compileProgram } from './compileProgram';
 import { SHIP_FLOATS } from './modelMesh';
@@ -12,6 +12,12 @@ const ROOM = 0.06;
 export const MOST_HITS = 8;
 /** Seconds that a hit can be seen. */
 const HIT_SECONDS = 1.5;
+/** Seconds for the glow left where a shield was hit to fade to about a third. */
+export const SPOT_SECONDS = 2.6;
+/** The most places on a shield that hold a glow at once. */
+export const MOST_SPOTS = 6;
+/** How strong a spot's glow can get. From 1 it turns amber, and near this white-hot. */
+export const MOST_SPOT = 4;
 /** How much faster than the hit fades its ripples spread, so the mark lingers after they pass. */
 const RIPPLE_PACE = (HIT_SECONDS / 0.8).toFixed(3);
 /** Pixels across one cell of the pattern that shows around a hit. */
@@ -20,6 +26,13 @@ const COLOR: LinearColor = [0.16, 0.48, 1];
 
 /** How each kind of damage shows on a shield, in the order the shader has them. */
 const STYLES: DamageType[] = ['energy', 'kinetic', 'explosive', 'thermal', 'emp'];
+/** Weapons that sting a shield in a way of their own, which come after the kinds of damage. */
+const STINGS: ShieldSting[] = ['breaker', 'phase', 'soft'];
+const STING_TINTS: Record<ShieldSting, LinearColor> = {
+	breaker: [1, 0.08, 0.34],
+	phase: [0.72, 0.3, 1],
+	soft: [0.5, 0.8, 1]
+};
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 aPosition;
@@ -46,6 +59,9 @@ uniform vec3 uLooks[${MOST_HITS}];
 uniform vec3 uTints[${MOST_HITS}];
 /** How hot each zone of the shield is: four bands from the tail, left then right in each. */
 uniform float uStrain[${STRAIN_ZONES}];
+/** Places that hold a glow from the fire they took: where, how far it spreads, and how strong. */
+uniform vec4 uSpots[${MOST_SPOTS}];
+uniform vec3 uSpotTints[${MOST_SPOTS}];
 /** Cells of the pattern for each model unit. */
 uniform float uCells;
 uniform float uTime;
@@ -78,17 +94,6 @@ vec2 honeycomb(vec2 p) {
 	return vec2(edge, hash(cell));
 }
 
-/** How hot the shield is here, blended between the zones around it. */
-float heatHere() {
-	float band = clamp((vPlace.y + 1.0) * 2.0 - 0.5, 0.0, 3.0);
-	int low = int(floor(band));
-	int high = min(low + 1, 3);
-	float side = smoothstep(-0.35, 0.35, vPlace.x);
-	float near = mix(uStrain[low * 2], uStrain[low * 2 + 1], side);
-	float far = mix(uStrain[high * 2], uStrain[high * 2 + 1], side);
-	return mix(near, far, band - float(low));
-}
-
 void main() {
 	vec3 normal = normalize(vNormal);
 	if (normal.z < 0.0) discard;
@@ -98,11 +103,40 @@ void main() {
 	float twinkle = step(0.55, fract(cell.y * 7.0 + uTime * 3.0));
 	float cloud = noise(vPlace.xy * uCells * 0.22 + uTime * 2.6);
 	float arcs = smoothstep(0.05, 0.0, abs(noise(vPlace.xy * uCells * 0.12 - uTime * 4.0) - 0.5));
+	float jag = smoothstep(0.07, 0.0, abs(noise(vPlace.xy * uCells * 0.7 + 9.1) - 0.5));
+	// Heat is blended between the zones around this place.
+	float band = clamp((vPlace.y + 1.0) * 2.0 - 0.5, 0.0, 3.0);
+	int low = int(floor(band));
+	int high = min(low + 1, 3);
+	float side = smoothstep(-0.35, 0.35, vPlace.x);
+	float part = band - float(low);
+	float heat = mix(
+		mix(uStrain[low * 2], uStrain[low * 2 + 1], side),
+		mix(uStrain[high * 2], uStrain[high * 2 + 1], side),
+		part
+	);
+	// What the places hit again and again hold: the shot's color, then amber, then white-hot.
+	float held = 0.0;
+	vec3 holding = vec3(0.0);
+	for (int i = 0; i < ${MOST_SPOTS}; i++) {
+		float level = uSpots[i].w;
+		if (level <= 0.0) continue;
+		vec2 off = vPlace.xy - uSpots[i].xy;
+		// More fire makes a spot hotter rather than much wider.
+		float here = min(level, 1.3) * exp(-dot(off, off) / (uSpots[i].z * uSpots[i].z));
+		vec3 tint = mix(uSpotTints[i], vec3(1.0, 0.5, 0.12), smoothstep(1.0, 2.2, level));
+		tint = mix(tint, vec3(1.0, 0.95, 0.85), smoothstep(2.6, 3.8, level));
+		float full = smoothstep(cell.y, cell.y + 0.4, here);
+		holding += tint * min(here, 1.6) * (seam * 0.9 + (1.0 - seam) * (0.06 + 0.3 * full));
+		held = max(held, min(here, 1.0));
+	}
+	// A place that already glows shows each new hit less, so heavy fire builds up rather than flickers.
+	float damp = 1.0 - 0.5 * held;
 	vec3 light = vec3(0.0);
 	for (int i = 0; i < ${MOST_HITS}; i++) {
 		float age = uHits[i].w;
 		float moved = age * ${RIPPLE_PACE};
-		float strength = uLooks[i].x;
+		float strength = uLooks[i].x * damp;
 		if (strength <= 0.0) continue;
 		float size = uLooks[i].y;
 		float kind = uLooks[i].z;
@@ -111,41 +145,63 @@ void main() {
 		float fade = (1.0 - age) * (1.0 - age);
 		float spot = exp(-far * far * 3.5);
 		float ring = exp(-pow((far - 0.2 - moved * 1.6) * 5.0, 2.0)) * 0.6;
-		float reach = exp(-far * far * 0.7);
+		float reach = exp(-far * far * 2.4);
+		// Whole cells light up one after another as the hit spreads over them.
+		float wave = exp(-pow((far - 0.1 - moved * 1.3) * 3.2, 2.0)) * (1.0 - seam);
+		float cells = wave * (0.25 + 0.75 * step(0.35, cell.y)) * exp(-far * 0.9);
+		// Spikes thrown out from the middle, a different set for each hit.
+		float around = atan(off.y, off.x) + float(i) * 1.7;
+		float spikes = pow(abs(sin(around * 3.5)), 24.0) * exp(-far * (2.6 - moved * 1.4));
 		float here;
 		if (kind < 0.5) {
 			// Energy: a soft bloom, one ripple, and the cells around it lit along their seams.
-			here = spot + ring + reach * (seam * 0.8 + 0.06);
+			here = spot + ring * 0.7 + cells * 0.8 + reach * (seam * 0.8 + 0.06);
 		} else if (kind < 1.5) {
-			// Kinetic: a hard point and tight ripples racing off it.
+			// Kinetic: a hard point, spikes, and tight ripples racing off it.
 			float ripples = pow(max(sin(far * 16.0 - moved * 34.0), 0.0), 6.0) * exp(-far * 1.6);
-			here = exp(-far * far * 14.0) * 1.6 + ripples * 0.9 + reach * seam * twinkle * 0.7;
+			here = exp(-far * far * 14.0) * 1.6 + spikes * 0.9 + ripples * 0.7;
+			here += reach * seam * twinkle * 0.7;
 		} else if (kind < 2.5) {
 			// Explosive: a wide wash that boils, and a slow thick ring.
 			float thick = exp(-pow((far - 0.15 - moved * 1.1) * 2.6, 2.0)) * 0.7;
-			here = spot * (0.7 + cloud * 0.9) + thick + reach * (cloud * 0.35 + seam * 0.3);
+			here = spot * (0.7 + cloud * 0.9) + thick + cells * 0.6;
+			here += reach * (cloud * 0.35 + seam * 0.3);
 		} else if (kind < 3.5) {
 			// Thermal: whole cells glow and are slow to cool.
 			fade = 1.0 - age * age;
 			here = spot * 0.8 + reach * (1.0 - seam) * (0.25 + 0.6 * step(cell.y, 1.0 - age)) * cloud;
-		} else {
+		} else if (kind < 4.5) {
 			// EMP: arcs crawl over far more of the shield than was hit.
 			float wide = exp(-far * far * 0.12);
 			here = spot * 0.6 + wide * (arcs * 1.3 + seam * twinkle * 0.5) + ring * 0.5;
+		} else if (kind < 5.5) {
+			// Shield breakers: a white-hot core, long spikes and jagged cracks tearing outward.
+			float torn = exp(-far * far * 0.9) * step(far, 0.3 + moved * 2.2);
+			float flash = step(0.5, fract(uTime * 14.0 + cell.y * 5.0));
+			here = exp(-far * far * 9.0) * 2.4 + spikes * 2.0 + torn * (jag * 1.6 + seam * 0.7) * (0.5 + 0.5 * flash);
+			here += cells * 1.2;
+		} else if (kind < 6.5) {
+			// Phase shots: the shield puckers inward around a hole where the shot went through.
+			float closing = exp(-pow((far - max(0.0, 0.9 - moved * 1.5)) * 5.0, 2.0));
+			float hole = smoothstep(0.0, 0.22, far);
+			here = (closing * 1.3 + reach * seam * twinkle * 0.9 + spot * 0.4) * hole;
+		} else {
+			// Soft: a wide, faint wash and nothing sharp.
+			here = exp(-far * far * 0.9) * (0.35 + 0.25 * cloud) + ring * 0.25;
 		}
 		light += uTints[i] * strength * fade * here;
 	}
 	float rim = pow(1.0 - normal.z, 2.0);
 	light *= 0.4 + 1.5 * rim;
-	float heat = heatHere();
 	vec3 warmth = vec3(0.0);
-	if (heat > 0.02) {
-		// Cells heat up in clumps, the hottest filling in and glowing amber, then crack and shatter.
-		float warm = min(heat, 1.0);
+	warmth = holding * 0.55 * (0.6 + 1.1 * rim);
+	if (heat > 0.5) {
+		// A zone close to breaking shows it: cells glow amber in clumps, then crack and shatter.
+		float warm = clamp((heat - 0.5) / 0.5, 0.0, 1.0);
 		float clump = noise(vPlace.xy * uCells * 0.12 + 3.7);
 		float order = cell.y * 0.4 + clump * 0.6;
 		float hot = smoothstep(order, order + 0.18, warm * 0.8);
-		vec3 tint = mix(vec3(0.25, 0.55, 1.0), vec3(1.0, 0.5, 0.14), smoothstep(0.1, 0.7, hot * warm));
+		vec3 amber = mix(vec3(0.25, 0.55, 1.0), vec3(1.0, 0.5, 0.14), smoothstep(0.1, 0.7, hot * warm));
 		float glow = (seam * 0.8 + (1.0 - seam) * (0.05 + 0.12 * cloud)) * hot * hot;
 		float broken = clamp((heat - 0.95) / 0.6, 0.0, 1.0);
 		float shattered = step(order, broken * 0.75 + 0.15) * step(0.95, heat);
@@ -154,7 +210,7 @@ void main() {
 		// A shattered cell loses its glow, leaving jagged white-hot edges that flicker.
 		glow *= 1.0 - shattered * 0.9;
 		vec3 shards = vec3(1.0, 0.85, 0.6) * (crack + seam * 0.8) * flicker * shattered;
-		warmth = (tint * glow * 0.32 + shards * 0.6) * (0.7 + 0.8 * rim);
+		warmth += (amber * glow * 0.32 + shards * 0.6) * (0.7 + 0.8 * rim);
 	}
 	float most = max(light.r, max(light.g, light.b));
 	vec3 shown = min(pow(light * 2.2 + most * most * 0.25, vec3(0.8)), 1.0);
@@ -177,10 +233,26 @@ export interface ShieldHit {
 	/** What hit it, which decides how it shows. */
 	type: DamageType;
 	color: LinearColor;
+	sting?: ShieldSting;
+}
+
+/** A place on a shield that glows from the fire it took, in model units like a hit. */
+export interface HotSpot {
+	x: number;
+	y: number;
+	radius: number;
+	/** Builds with each hit there, up to `MOST_SPOT`, and fades by itself. */
+	level: number;
+	color: LinearColor;
 }
 
 /** The color a shield lights up in for a weapon: partly its own blue, partly the shot's. */
-export function shieldTint(type: DamageType, shot?: LinearColor): LinearColor {
+export function shieldTint(type: DamageType, shot?: LinearColor, sting?: ShieldSting): LinearColor {
+	// Weapons with a sting of their own show in its color, whatever the shield's is.
+	if (sting)
+		return STING_TINTS[sting].map(
+			(part, i) => part * 0.75 + (shot?.[i] ?? part) * 0.25
+		) as LinearColor;
 	const kind = DAMAGE_TYPES[type].shield;
 	return COLOR.map(
 		(part, i) => part * 0.35 + kind[i] * 0.35 + (shot?.[i] ?? kind[i]) * 0.3
@@ -194,6 +266,8 @@ export interface ShieldShell {
 	count: number;
 	/** Half its width along the ship, from the tail on. */
 	widths: number[];
+	/** Half the width of the hull under it, slice for slice. */
+	hull: number[];
 	/** Where its tail and nose are. */
 	ends: [number, number];
 	/** The furthest it gets from the ship's middle. */
@@ -244,9 +318,18 @@ export class Shields {
 	constructor(private gl: WebGL2RenderingContext) {
 		this.program = compileProgram(gl, VERTEX, FRAGMENT);
 		this.at = Object.fromEntries(
-			['uRotation', 'uReach', 'uHits', 'uLooks', 'uTints', 'uStrain', 'uCells', 'uTime'].map(
-				(name) => [name, gl.getUniformLocation(this.program, name)]
-			)
+			[
+				'uRotation',
+				'uReach',
+				'uHits',
+				'uLooks',
+				'uTints',
+				'uStrain',
+				'uSpots',
+				'uSpotTints',
+				'uCells',
+				'uTime'
+			].map((name) => [name, gl.getUniformLocation(this.program, name)])
 		);
 	}
 
@@ -259,6 +342,7 @@ export class Shields {
 		const ends: [number, number] = [tail, nose];
 		const slices = outline(mesh, ends);
 		const widths = smooth(slices.map(({ wide }) => wide * 1.06 + ROOM));
+		const hull = slices.map(({ wide }) => wide);
 		const tops = smooth(slices.map(({ top }) => top * 1.1 + ROOM));
 		const bottoms = smooth(slices.map(({ bottom }) => bottom * 1.1 - ROOM));
 		const place = (slice: number, turn: number): number[] => {
@@ -314,12 +398,12 @@ export class Shields {
 			gl.enableVertexAttribArray(location);
 			gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 24, location * 12);
 		}
-		return { vertices, buffer, count: data.length / 6, widths, ends, reach };
+		return { vertices, buffer, count: data.length / 6, widths, hull, ends, reach };
 	}
 
 	/**
-	 * Adds the light of recent hits, and of zones still hot from them (`strain`), to the picture being
-	 * drawn. `half` is half the ship's length in pixels, which keeps the pattern as fine on a cruiser
+	 * Adds the light of recent hits, of zones still hot from them (`strain`) and of the glow zones hold
+	 * (`spots`) to the picture being drawn. `half` is half the ship's length in pixels, which keeps the pattern as fine on a cruiser
 	 * as on a shuttle. Returns the hits that still show.
 	 */
 	draw(
@@ -329,11 +413,12 @@ export class Shields {
 		reach: number,
 		half: number,
 		seconds: number,
-		strain: number[] | null = null
+		strain: number[] | null = null,
+		spots: HotSpot[] | null = null
 	): ShieldHit[] {
 		const now = performance.now();
 		const shown = hits.filter(({ at }) => now - at < HIT_SECONDS * 1000);
-		if (!shown.length && !strain) return shown;
+		if (!shown.length && !strain && !spots?.length) return shown;
 		const { gl, at } = this;
 		const places = new Float32Array(MOST_HITS * 4);
 		const looks = new Float32Array(MOST_HITS * 3);
@@ -343,7 +428,8 @@ export class Shields {
 			const slice = Math.round(((y - ends[0]) / (ends[1] - ends[0])) * SLICES);
 			const x = Math.min(widths[slice], Math.max(-widths[slice], hit.x));
 			places.set([x, y, 0, (now - hit.at) / 1000 / HIT_SECONDS], i * 4);
-			looks.set([hit.strength, hit.size, STYLES.indexOf(hit.type)], i * 3);
+			const kind = hit.sting ? STYLES.length + STINGS.indexOf(hit.sting) : STYLES.indexOf(hit.type);
+			looks.set([hit.strength, hit.size, kind], i * 3);
 			tints.set(hit.color, i * 3);
 		});
 		gl.useProgram(this.program);
@@ -355,6 +441,14 @@ export class Shields {
 		gl.uniform3fv(at.uLooks, looks);
 		gl.uniform3fv(at.uTints, tints);
 		gl.uniform1fv(at.uStrain, strain ?? new Float32Array(STRAIN_ZONES));
+		const held = new Float32Array(MOST_SPOTS * 4);
+		const heldTints = new Float32Array(MOST_SPOTS * 3);
+		(spots ?? []).slice(0, MOST_SPOTS).forEach((spot, i) => {
+			held.set([spot.x, spot.y, spot.radius, spot.level], i * 4);
+			heldTints.set(spot.color, i * 3);
+		});
+		gl.uniform4fv(at.uSpots, held);
+		gl.uniform3fv(at.uSpotTints, heldTints);
 		gl.uniform1f(at.uCells, half / CELL);
 		gl.uniform1f(at.uTime, seconds % 600);
 		gl.bindVertexArray(vertices);

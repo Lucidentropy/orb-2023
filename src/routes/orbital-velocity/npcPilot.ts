@@ -9,9 +9,10 @@ import { useOf } from './npcWeapons';
 /**
  * How a ship goes about a fight. Fighters make passes and break away, drones swarm in and out from
  * every side, gunships hold the range their guns like, turret ships circle, ships with only
- * launchers keep their distance, and the rest run.
+ * launchers keep their distance, small ships with a tractor beam hang on at the end of it, and the
+ * rest run.
  */
-export type Tactic = 'dogfight' | 'swarm' | 'joust' | 'circle' | 'standoff' | 'run';
+export type Tactic = 'dogfight' | 'swarm' | 'joust' | 'circle' | 'standoff' | 'tether' | 'run';
 
 /** What a ship has to fight with. Ranges are in pixels, 0 where it has none of that kind. */
 export interface Armament {
@@ -21,11 +22,14 @@ export interface Armament {
 	gunRange: number;
 	turretRange: number;
 	launcherRange: number;
+	/** Tractor beams, which are counted with its guns and turrets too, and how far they reach. */
+	tractors: number;
+	tractorRange: number;
 	/** The farthest any of its weapons can do something to a ship. */
 	reach: number;
 }
 
-const ATTACKS = new Set(['beam', 'rapid', 'heavy', 'scatter', 'ion', 'push']);
+const ATTACKS = new Set(['beam', 'rapid', 'heavy', 'scatter', 'ion', 'push', 'tractor']);
 const LAUNCHES = new Set(['rocket', 'missile', 'torpedo', 'bomb']);
 
 const median = (all: number[]) => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0;
@@ -34,9 +38,11 @@ export function armamentOf(weapons: MountedWeapon[]): Armament {
 	const guns: number[] = [];
 	const turrets: number[] = [];
 	const launchers: number[] = [];
+	const tractors: number[] = [];
 	for (const { mount, weapon } of weapons) {
 		const use = useOf(weapon);
 		const range = rangeOf(weapon);
+		if (use === 'tractor') tractors.push(range);
 		if (LAUNCHES.has(use)) launchers.push(range);
 		else if (ATTACKS.has(use)) (mount === 'gun' ? guns : turrets).push(range);
 	}
@@ -47,18 +53,25 @@ export function armamentOf(weapons: MountedWeapon[]): Armament {
 		gunRange: median(guns),
 		turretRange: median(turrets),
 		launcherRange: median(launchers),
+		tractors: tractors.length,
+		tractorRange: median(tractors),
 		reach: Math.max(400, ...guns, ...turrets, ...launchers)
 	};
 }
 
 /** Ships shorter than this fly at a target like fighters do, and drones shorter than `DRONE_LENGTH`. */
 const FIGHTER_LENGTH = 100;
+/** Ships shorter than this with a tractor beam hold a target with it rather than make passes. */
+const TETHER_LENGTH = 160;
+/** How far along its tractor beam a ship that's holding on keeps its target. */
+const TETHER_AT = 0.6;
 const DRONE_LENGTH = 25;
 
 export function tacticFor(stats: ShipStats, armament: Armament, runs: boolean): Tactic {
 	const { guns, turrets, launchers } = armament;
 	if (runs || !(guns + turrets + launchers)) return 'run';
 	if (!guns && !turrets) return 'standoff';
+	if (armament.tractors && stats.length < TETHER_LENGTH) return 'tether';
 	if (stats.length < DRONE_LENGTH && guns) return 'swarm';
 	if (stats.length < FIGHTER_LENGTH && guns >= turrets) return 'dogfight';
 	return turrets > guns ? 'circle' : 'joust';
@@ -118,13 +131,15 @@ export class NpcPilot {
 
 	/** The range it fights at, from the edge of what it's after. */
 	private range(quarry: Quarry): number {
-		const { gunRange, turretRange, launcherRange } = this.armament;
+		const { gunRange, turretRange, launcherRange, tractorRange } = this.armament;
 		const want =
-			this.tactic === 'circle'
-				? turretRange * 0.6
-				: this.tactic === 'standoff'
-					? launcherRange * 0.6
-					: gunRange * 0.5;
+			this.tactic === 'tether'
+				? tractorRange * TETHER_AT
+				: this.tactic === 'circle'
+					? turretRange * 0.6
+					: this.tactic === 'standoff'
+						? launcherRange * 0.6
+						: gunRange * 0.5;
 		return Math.max(want, this.stats.length / 2 + quarry.size / 2 + 60);
 	}
 
@@ -175,6 +190,11 @@ export class NpcPilot {
 			// Slow turners circle slowly, or they swing far out on every lap.
 			const around = Math.min(this.stats.maxSpeed * 0.5, this.pace(edge) * 0.4) * this.side;
 			[vx, vy] = [vx - uy * around, vy + ux * around];
+		}
+		if (this.tactic === 'tether') {
+			// Drifts from side to side at the end of its beam, so it's no easy mark while it holds on.
+			const sway = Math.sin(time * 0.9 + this.seed) * this.stats.maxSpeed * 0.3;
+			[vx, vy] = [vx - uy * sway, vy + ux * sway];
 		}
 		this.seek(ship, vx, vy, this.tactic === 'circle' && !this.armament.guns ? null : aim, dt);
 	}

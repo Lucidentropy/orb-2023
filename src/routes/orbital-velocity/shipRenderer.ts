@@ -41,7 +41,17 @@ import {
 	type ModelMesh
 } from './modelMesh';
 import { colorLeft, PLAIN_SUNLIGHT, type ShipLight } from './lighting';
-import { MOST_HITS, Shields, shieldTint, type ShieldHit, type ShieldShell } from './shield';
+import {
+	MOST_SPOT,
+	MOST_SPOTS,
+	MOST_HITS,
+	Shields,
+	shieldTint,
+	SPOT_SECONDS,
+	type HotSpot,
+	type ShieldHit,
+	type ShieldShell
+} from './shield';
 import { SURFACE_GLSL } from './surface';
 import { SUN_GLSL, VIEW_TILT } from './view';
 import { finishGpu, startGpu } from './gpuMeter';
@@ -465,6 +475,9 @@ export interface ShipPaint {
 	faction: LinearColor;
 }
 
+const weakest = (spots: HotSpot[]) =>
+	spots.reduce((least, spot) => (spot.level < least.level ? spot : least));
+
 interface Motion {
 	at: number;
 	heading: number;
@@ -481,6 +494,9 @@ interface Motion {
 	retros: Trail[];
 	/** What recently hit its shield. */
 	hits: ShieldHit[];
+	/** The places on its shield that glow from the fire they took, and when they last faded. */
+	spots: HotSpot[];
+	charged: number;
 }
 
 interface WeaponMesh {
@@ -879,6 +895,8 @@ export class ShipRenderer {
 			throttle: 0,
 			lean: 0,
 			hits: [],
+			spots: [],
+			charged: 0,
 			trails: [],
 			retros: [],
 			trailsFor: null,
@@ -997,10 +1015,28 @@ export class ShipRenderer {
 		});
 	}
 
-	/** Keeps how hot each zone of a ship's shield is, to draw it, or forgets it with null. */
-	strainShield(id: string, heat: number[] | null): void {
-		if (heat) this.strains.set(id, heat);
+	/**
+	 * Keeps how hot each zone of a ship's shield is, to draw it, or forgets it with null. A shield that
+	 * isn't `up` shows nothing at all.
+	 */
+	strainShield(id: string, heat: number[] | null, up = true): void {
+		if (heat && up) this.strains.set(id, heat);
 		else this.strains.delete(id);
+		if (up) return;
+		const motion = this.motions.get(id);
+		if (!motion) return;
+		motion.hits.length = 0;
+		motion.spots = [];
+	}
+
+	/** Fades the places a shield glows at, and returns those that still show. */
+	private spotsOf(motion: Motion): HotSpot[] {
+		const now = performance.now();
+		const keeps = Math.exp(-(now - motion.charged) / 1000 / SPOT_SECONDS);
+		motion.charged = now;
+		for (const spot of motion.spots) spot.level *= keeps;
+		motion.spots = motion.spots.filter(({ level }) => level > 0.03);
+		return motion.spots;
 	}
 
 	/**
@@ -1013,7 +1049,7 @@ export class ShipRenderer {
 		dx: number,
 		dy: number,
 		strength: number,
-		weapon?: Pick<Weapon, 'type' | 'color' | 'damage' | 'blast'>
+		weapon?: Pick<Weapon, 'type' | 'color' | 'damage' | 'blast' | 'sting'>
 	): void {
 		const motion = this.motions.get(id);
 		if (!motion) return;
@@ -1026,20 +1062,39 @@ export class ShipRenderer {
 			? 7 + Math.sqrt(hurt) * 3.2 + (weapon.blast ?? 0) * 0.4
 			: 26 + strength * 40;
 		const type = weapon?.type ?? 'energy';
+		const size = Math.min(1.4, Math.max(0.03, across / half));
+		const color = shieldTint(type, weapon?.color, weapon?.sting);
 		motion.hits.push({
 			x,
 			y,
 			strength,
 			at: performance.now(),
-			size: Math.min(1.4, Math.max(0.03, across / half)),
+			size,
 			type,
-			color: shieldTint(type, weapon?.color)
+			color,
+			sting: weapon?.sting
 		});
+		// The place it landed keeps glowing, and builds if it's hit there again.
+		const spots = this.spotsOf(motion);
+		const adds = strength * (0.22 + size * 0.7);
+		const near = spots.find((spot) => Math.hypot(spot.x - x, spot.y - y) < spot.radius * 0.8);
+		if (near) {
+			near.level = Math.min(MOST_SPOT, near.level + adds);
+			near.x += (x - near.x) * 0.25;
+			near.y += (y - near.y) * 0.25;
+			near.color = near.color.map((part, i) => part + (color[i] - part) * 0.3) as LinearColor;
+		} else {
+			spots.push({ x, y, radius: Math.min(0.22, Math.max(0.07, size * 0.9)), level: adds, color });
+			if (spots.length > MOST_SPOTS) spots.splice(spots.indexOf(weakest(spots)), 1);
+		}
 		if (motion.hits.length > MOST_HITS) motion.hits.shift();
 	}
 
-	/** Whether a place, from the middle of a ship in pixels, is about where its shield would be. */
-	covers(ship: ShipState, dx: number, dy: number): boolean {
+	/**
+	 * Whether a place, from the middle of a ship in pixels, is inside its shield, or inside its hull
+	 * when the shield is down.
+	 */
+	covers(ship: ShipState, dx: number, dy: number, shielded = true): boolean {
 		const { stats, look } = this.ships[ship.shipClass];
 		const half = stats.length / 2;
 		const [c, s] = [Math.cos(ship.angle), Math.sin(ship.angle)];
@@ -1049,8 +1104,12 @@ export class ShipRenderer {
 			this.build(ship.shipClass, look, this.ships[ship.shipClass], [])
 		);
 		const [tail, nose] = shell.ends;
-		const at = Math.round(((y - tail) / (nose - tail)) * (shell.widths.length - 1));
-		return Math.abs(x) <= (shell.widths[at] ?? 0);
+		const widths = shielded ? shell.widths : shell.hull;
+		const at = Math.round(((y - tail) / (nose - tail)) * (widths.length - 1));
+		if (!shielded) return Math.abs(x) <= (widths[at] ?? 0);
+		// The shell is rounded off at both ends, as it's drawn.
+		const along = Math.min(1, Math.abs((y - (tail + nose) / 2) / ((nose - tail) / 2 + 0.06)));
+		return Math.abs(x) <= (widths[at] ?? 0) * Math.sqrt(1 - along ** 7);
 	}
 
 	private withShell(built: BuiltShip): BuiltShip & { shell: ShieldShell } {
@@ -1106,8 +1165,11 @@ export class ShipRenderer {
 		const whole = wreck?.whole ?? true;
 		const half = stats.length / 2;
 		const strain = this.strains.get(id) ?? null;
+		const spots = this.spotsOf(motion);
 		const shell =
-			(motion.hits.length || strain) && !wreck?.dark ? this.withShell(built).shell : null;
+			(motion.hits.length || strain || spots.length) && !wreck?.dark
+				? this.withShell(built).shell
+				: null;
 		let reach = Math.max(built.reach, shell?.reach ?? 0);
 		for (const [i, { dx, dy }] of pieces ? wreck!.loose! : [])
 			reach = Math.max(reach, Math.hypot(dx, dy) / half + (pieces![i]?.radius ?? 0) + 0.05);
@@ -1244,7 +1306,8 @@ export class ShipRenderer {
 				reach,
 				half,
 				seconds,
-				strain
+				strain,
+				spots
 			);
 		}
 		const alpha = stage.alpha;

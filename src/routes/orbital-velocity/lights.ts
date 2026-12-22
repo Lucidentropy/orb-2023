@@ -11,6 +11,8 @@ const FLOATS = 10;
  * along a line, a line with soft edges, or a thin ring of the size a glow would be.
  */
 const SHAPES = { line: 0, glow: 1, tongue: 2, haze: 3, soft: 4, ring: 5 };
+/** Added to a shape's number for one that's solid, covering what's behind it rather than adding to it. */
+const SOLID = 10;
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec4 aEnds;
@@ -44,17 +46,19 @@ flat in vec3 vColor;
 out vec4 color;
 void main() {
 	float wide = vLook.x;
+	bool solid = vLook.y > 9.5;
+	float shape = solid ? vLook.y - 10.0 : vLook.y;
 	float off = length(vec2(vAt.x - clamp(vAt.x, 0.0, vLength), vAt.y));
 	float light;
-	if (vLook.y < 0.5) light = clamp(wide - off + 0.5, 0.0, 1.0);
-	else if (vLook.y < 1.5) light = pow(max(1.0 - off / wide, 0.0), 2.2);
-	else if (vLook.y > 4.5) {
+	if (shape < 0.5) light = clamp(wide - off + 0.5, 0.0, 1.0);
+	else if (shape < 1.5) light = pow(max(1.0 - off / wide, 0.0), 2.2);
+	else if (shape > 4.5) {
 		float edge = (off / wide - 0.86) / 0.1;
 		light = exp(-edge * edge);
-	} else if (vLook.y > 3.5) {
+	} else if (shape > 3.5) {
 		float across = min(off / wide, 1.0);
 		light = exp(-across * across * 4.5) * (1.0 - across * across);
-	} else if (vLook.y > 2.5) {
+	} else if (shape > 2.5) {
 		float share = clamp(vAt.x / max(vLength, 1.0), 0.0, 1.0);
 		float across = vAt.y / wide;
 		light = exp(-across * across * 3.0) * pow(1.0 - share, 2.0) * step(0.0, vAt.x);
@@ -63,10 +67,13 @@ void main() {
 		float here = wide * (1.0 - share) * (1.0 - 0.25 * share);
 		light = clamp(here - abs(vAt.y) + 0.5, 0.0, 1.0) * step(0.0, vAt.x) * pow(1.0 - share, 0.8);
 	}
-	color = vec4(vColor * light * vLook.z, 0.0);
+	color = vec4(vColor * light * vLook.z, solid ? light : 0.0);
 }`;
 
-/** Simple shapes made of light, which add to whatever is behind them. They're kept until `draw`. */
+/**
+ * Simple shapes made of light, which add to whatever is behind them, or `solid` ones that cover it.
+ * They're kept until `draw`, and drawn in the order they were added.
+ */
 export class Lights {
 	private data = new Float32Array(FLOATS * 64);
 	private count = 0;
@@ -102,7 +109,8 @@ export class Lights {
 		y1: number,
 		half: number,
 		[r, g, b]: LinearColor,
-		strength: number
+		strength: number,
+		solid = false
 	): void {
 		if (strength <= 0) return;
 		const { scale, origin } = this.stage;
@@ -114,7 +122,10 @@ export class Lights {
 			this.data = larger;
 		}
 		const ends = [x0 * scale + left, y0 * scale + top, x1 * scale + left, y1 * scale + top];
-		this.data.set([...ends, half * scale, SHAPES[shape], strength, r, g, b], at);
+		this.data.set(
+			[...ends, half * scale, SHAPES[shape] + (solid ? SOLID : 0), strength, r, g, b],
+			at
+		);
 		this.count++;
 	}
 

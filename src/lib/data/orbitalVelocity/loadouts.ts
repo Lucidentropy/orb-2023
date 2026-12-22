@@ -11,6 +11,7 @@ import type {
 import { hardpointsOf, OUTFITS, partnersOf, type MountedWeapon } from './outfits';
 import { SHIPS } from './ships';
 import { temperamentOf, type TemperamentId } from './temperaments';
+import { SHIP_ARMS } from './shipArms';
 import { armedCount, tierArms } from './tierArms';
 import { WEAPON_EDITIONS, WEAPONS } from './weapons';
 
@@ -29,6 +30,9 @@ interface Kit {
 	editions?: Partial<Record<WeaponEditionId, number>>;
 	/** The chance that its last gun is a launcher, in place of the usual odds for its temperament. */
 	launcher?: number;
+	/** What that launcher is, and what goes in its launch bays, in place of the usual. */
+	launchers?: OutfitId[];
+	bays?: OutfitId[];
 }
 
 export type KitId =
@@ -37,6 +41,10 @@ export type KitId =
 	| 'mixed'
 	| 'pirates'
 	| 'hunters'
+	| 'breakers'
+	| 'tethers'
+	| 'siege'
+	| 'support'
 	| 'drones'
 	| 'wing'
 	| 'guard';
@@ -50,10 +58,78 @@ const KITS: Record<KitId, Kit> = {
 		editions: { salvaged: 0.3, damaged: 0.2, smuggled: 0.1 }
 	},
 	hunters: {
-		gun: ['autocannon', 'pulse-laser', 'laser', 'scatter-gun'],
-		turret: ['autocannon-turret', 'laser-turret'],
+		gun: ['autocannon', 'pulse-laser', 'needler', 'phase-cannon', 'melter', 'scrambler'],
+		turret: ['autocannon-turret', 'melter-turret', 'prism-turret', 'helix-turret', 'phase-turret'],
 		editions: { tuned: 0.2, smuggled: 0.2, salvaged: 0.1 },
-		launcher: 0.8
+		launcher: 1,
+		launchers: [
+			'hornet-pod',
+			'javelin-launcher',
+			'breaker-launcher',
+			'snare-launcher',
+			'scorcher-launcher',
+			'emp-launcher',
+			'anchor-launcher'
+		],
+		bays: [
+			'hornet-pod',
+			'javelin-launcher',
+			'breaker-launcher',
+			'anchor-launcher',
+			'scorcher-launcher',
+			'emp-launcher',
+			'snare-launcher',
+			'cruise-launcher'
+		]
+	},
+	/** Hunters that open a shield up and put slugs through the hole. */
+	breakers: {
+		gun: ['melter', 'needler', 'phase-cannon'],
+		turret: ['melter-turret', 'breach-turret', 'helix-turret'],
+		editions: { tuned: 0.2, smuggled: 0.2 },
+		launcher: 1,
+		launchers: ['breaker-launcher', 'javelin-launcher'],
+		bays: ['breaker-launcher', 'javelin-launcher', 'scorcher-launcher']
+	},
+	/** Small hunters that hang on with a tractor beam and keep their quarry from leaving. */
+	tethers: {
+		gun: ['tractor-beam', 'tractor-beam', 'scrambler', 'needler'],
+		turret: ['tractor-turret'],
+		launcher: 1,
+		launchers: ['snare-launcher', 'anchor-launcher'],
+		bays: ['snare-launcher', 'anchor-launcher']
+	},
+	/** Hunters that stand off and wear a big ship down with long beams and heavy missiles. */
+	siege: {
+		gun: ['longbow', 'phase-cannon', 'melter', 'shadow-rail', 'furnace-cannon'],
+		turret: [
+			'furnace-turret',
+			'shadow-turret',
+			'prism-turret',
+			'helix-turret',
+			'breach-turret',
+			'phase-turret',
+			'tractor-turret',
+			'melter-turret'
+		],
+		editions: { tuned: 0.3 },
+		launcher: 1,
+		launchers: ['cruise-launcher', 'emp-launcher', 'anchor-launcher', 'scorcher-launcher'],
+		bays: [
+			'cruise-launcher',
+			'emp-launcher',
+			'breaker-launcher',
+			'scorcher-launcher',
+			'anchor-launcher',
+			'hornet-pod'
+		]
+	},
+	/** Ships that come along to mend the others. */
+	support: {
+		gun: ['pulse-laser', 'scrambler'],
+		turret: ['repair-turret'],
+		launcher: 0,
+		bays: ['repair-turret', 'repair-turret', 'point-defense']
 	},
 	drones: { gun: ['laser', 'pulse-laser', 'autocannon', 'rotary-cannon'], turret: [], launcher: 0 },
 	/** Fighters launched from a carrier. */
@@ -92,8 +168,29 @@ function anyFor(mount: MountKind): OutfitId[] {
 
 /** Launchers for a ship's last gun, for ships shorter than `BIG_LAUNCHERS` and the rest. */
 const LAUNCHERS: Record<'small' | 'big', OutfitId[]> = {
-	small: ['rocket-pod', 'missile-launcher', 'dart-launcher', 'stiletto-launcher', 'bomb-rack'],
-	big: ['missile-launcher', 'torpedo-tube', 'swarm-rack', 'emp-torpedo-tube', 'stiletto-launcher']
+	small: [
+		'rocket-pod',
+		'missile-launcher',
+		'dart-launcher',
+		'stiletto-launcher',
+		'bomb-rack',
+		'hornet-pod',
+		'javelin-launcher',
+		'snare-launcher',
+		'breaker-launcher'
+	],
+	big: [
+		'missile-launcher',
+		'torpedo-tube',
+		'swarm-rack',
+		'emp-torpedo-tube',
+		'stiletto-launcher',
+		'javelin-launcher',
+		'breaker-launcher',
+		'scorcher-launcher',
+		'emp-launcher',
+		'cruise-launcher'
+	]
 };
 const BIG_LAUNCHERS = 150;
 /** Ships below this tier never carry a launcher, unless their kit says otherwise. */
@@ -129,7 +226,11 @@ const BATTERY_LAUNCHERS: OutfitId[] = [
 	'torpedo-tube',
 	'heavy-torpedo-tube',
 	'emp-torpedo-tube',
-	'cluster-launcher'
+	'cluster-launcher',
+	'hornet-pod',
+	'javelin-launcher',
+	'breaker-launcher',
+	'cruise-launcher'
 ];
 
 /** Ships with at least this many turrets give some of them over to point defense. */
@@ -176,9 +277,14 @@ export function npcFit(
 		turret: tries || listed ? has('turret') : armedCount(ship, 'turret', has('turret'), faction)
 	};
 	const arms = tierArms(ship);
+	// A ship flying for nobody in particular carries what its class is known for.
+	const known = kitId || pirate || tries ? undefined : SHIP_ARMS[id];
+	const launcher = (outfit: OutfitId) => !!WEAPONS[OUTFITS[outfit].weapon!]?.secondary;
+	const ownGuns = known?.gun?.filter((outfit) => !launcher(outfit)) ?? [];
+	const ownLaunchers = known?.gun?.filter(launcher) ?? [];
 	const pools = {
-		gun: kit.gun ?? poolOf(arms.gun, kit, kit.extra),
-		turret: kit.turret ?? poolOf(arms.turret, kit)
+		gun: kit.gun ?? (ownGuns.length ? ownGuns : poolOf(arms.gun, kit, kit.extra)),
+		turret: kit.turret ?? known?.turret ?? poolOf(arms.turret, kit)
 	};
 	const { length } = ship.stats;
 	const temperament = temperamentOf(ship, faction).id;
@@ -197,7 +303,9 @@ export function npcFit(
 	const batteries = length >= LARGE && !tries && kit.launcher !== 0;
 	// Large ships with only a pair of guns keep them as guns, having launcher turrets.
 	const launcherAt = launches && !(batteries && armed.gun <= 2) ? armed.gun - 1 : -1;
-	const launchers = LAUNCHERS[length < BIG_LAUNCHERS ? 'small' : 'big'];
+	const launchers =
+		kit.launchers ??
+		(ownLaunchers.length ? ownLaunchers : LAUNCHERS[length < BIG_LAUNCHERS ? 'small' : 'big']);
 	// Ships without guns to give over put their launcher on their first turret instead.
 	const turretLauncher = launches && !armed.gun;
 	const turrets = has('turret');
@@ -210,8 +318,8 @@ export function npcFit(
 			const at = used.gun;
 			used.gun += count;
 			if (at + count > armed.gun) return null;
-			const launcher = at <= launcherAt && launcherAt < at + count;
-			return pickFrom(tries ? ANYTHING.gun : launcher ? launchers : pools.gun, random);
+			const launches = at <= launcherAt && launcherAt < at + count;
+			return pickFrom(tries ? ANYTHING.gun : launches ? launchers : pools.gun, random);
 		},
 		turret: (count) => {
 			const at = used.turret;
@@ -283,9 +391,17 @@ const BAY_ATTACK: OutfitId[] = [
 	'dart-launcher',
 	'stiletto-launcher',
 	'rocket-pod',
-	'cluster-launcher'
+	'cluster-launcher',
+	'hornet-pod',
+	'javelin-launcher',
+	'breaker-launcher',
+	'scorcher-launcher',
+	'snare-launcher'
 ];
 const BAY_HEAVY: OutfitId[] = [
+	'cruise-launcher',
+	'emp-launcher',
+	'anchor-launcher',
 	'swarm-rack',
 	'deluge-rack',
 	'torpedo-tube',
@@ -300,7 +416,10 @@ const BAY_FIGHTER: OutfitId[] = [
 	'dart-launcher',
 	'stiletto-launcher',
 	'rocket-pod',
-	'swarm-rack'
+	'swarm-rack',
+	'hornet-pod',
+	'javelin-launcher',
+	'snare-launcher'
 ];
 /** Fighters with these temperaments carry missile bays. */
 const FIGHTER_BAYS: TemperamentId[] = ['warship', 'raider'];
@@ -325,19 +444,28 @@ export function npcBays(
 ): MountedWeapon[] {
 	const ship = SHIPS[id];
 	const { length } = ship.stats;
-	if (kitId === 'guard') return guardBays();
+	if (kitId === 'guard') return guardBays(random);
 	if (kitId === 'drones' || kitId === 'wing') return [];
 	const fighter = length < BAYS_FROM;
 	if (fighter && !FIGHTER_BAYS.includes(temperamentOf(ship, faction).id)) return [];
 	const large = length >= LARGE;
 	const count = large ? Math.min(MOST_BAYS, 4 + Math.floor((length - LARGE) / BAY_EVERY)) : 2;
-	const picks: OutfitId[] = fighter
-		? [pickFrom(BAY_FIGHTER, random), pickFrom(BAY_FIGHTER, random)]
-		: large
-			? ['interceptor-launcher', 'mine-layer']
-			: [pickFrom(BAY_ATTACK, random), pickFrom(BAY_CLOSE, random)];
+	const own = kitId && KITS[kitId].bays;
+	const picks: OutfitId[] = own
+		? []
+		: fighter
+			? [pickFrom(BAY_FIGHTER, random), pickFrom(BAY_FIGHTER, random)]
+			: large
+				? ['interceptor-launcher', 'mine-layer']
+				: [pickFrom(BAY_ATTACK, random), pickFrom(BAY_CLOSE, random)];
+	// A kit with bays of its own carries a spread of them, starting anywhere in its list.
+	const first = own ? Math.floor(random() * own.length) : 0;
 	while (picks.length < count)
-		picks.push(pickFrom(picks.length % 2 ? BAY_ATTACK : BAY_HEAVY, random));
+		picks.push(
+			own
+				? own[(first + picks.length) % own.length]
+				: pickFrom(picks.length % 2 ? BAY_ATTACK : BAY_HEAVY, random)
+		);
 	const spots = hardpointsOf(id);
 	return picks.map((outfit, i) => {
 		const spot = spots.length ? spots[Math.floor((i * spots.length) / count)] : null;
@@ -353,9 +481,14 @@ export function npcBays(
 	});
 }
 
-/** A guard's bays: point defense, and interceptors for what gets past it. */
-function guardBays(): MountedWeapon[] {
-	return (['point-defense', 'interceptor-launcher'] as OutfitId[]).map((outfit, i) => ({
+/** The chance that a guard carries a repair beam for its carrier. */
+const GUARD_MENDS = 0.5;
+
+/** A guard's bays: point defense, interceptors for what gets past it, and often a repair beam for its carrier. */
+function guardBays(random: Random): MountedWeapon[] {
+	const outfits: OutfitId[] = ['point-defense', 'interceptor-launcher'];
+	if (random() < GUARD_MENDS) outfits.push('repair-turret');
+	return outfits.map((outfit, i) => ({
 		mount: 'turret',
 		at: [0, 0, 0],
 		index: BAY_INDEX + i,

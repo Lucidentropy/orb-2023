@@ -503,7 +503,33 @@ export type WeaponId =
 	| 'mining-laser'
 	| 'mining-turret'
 	| 'breaching-charge'
-	| 'repulsor';
+	| 'repulsor'
+	| 'hornet'
+	| 'cruise-missile'
+	| 'javelin'
+	| 'breaker'
+	| 'emp-missile'
+	| 'scorcher'
+	| 'snare'
+	| 'anchor'
+	| 'phase-cannon'
+	| 'phase-turret'
+	| 'needler'
+	| 'scrambler'
+	| 'breach-turret'
+	| 'shadow-rail'
+	| 'shadow-turret'
+	| 'furnace-cannon'
+	| 'furnace-turret'
+	| 'slag-gun'
+	| 'melter'
+	| 'melter-turret'
+	| 'prism-turret'
+	| 'longbow'
+	| 'helix-turret'
+	| 'tractor-beam'
+	| 'tractor-turret'
+	| 'repair-turret';
 
 /**
  * How a shot travels, after Escape Velocity's guidance modes. A bolt flies straight at its speed, a beam
@@ -534,7 +560,39 @@ export type ShotLook =
 	| 'beam'
 	| 'lance'
 	| 'mining'
-	| 'repulsor';
+	| 'repulsor'
+	| 'phase'
+	| 'flechette'
+	| 'melt'
+	| 'prism'
+	| 'needle'
+	| 'helix'
+	| 'tractor'
+	| 'repair'
+	| 'dark'
+	| 'hot';
+
+/** What a missile's body looks like on its way. */
+export type MissileBody = 'standard' | 'micro' | 'dart' | 'cruise' | 'sprint' | 'warhead';
+
+/** What a hit can do to a ship for a while, besides damage. */
+export type AilmentKind = 'emp' | 'overheat' | 'slow' | 'interdict' | 'scramble';
+
+/**
+ * What a weapon leaves a ship with. EMP takes its weapons offline, overheating makes them slow to
+ * fire and drains their power, slow holds back its engines, an interdictor keeps it out of
+ * hyperspace, and a scrambler fuzzes its instruments and throws off its aim.
+ */
+export interface WeaponEffect {
+	kind: AilmentKind;
+	/** How long it lasts. With 0, each hit adds `strength` and it wears off by itself, as a tractor's hold does. */
+	seconds: number;
+	/** 0 to 1, for those that come in degrees. 1 if left out. */
+	strength?: number;
+}
+
+/** How a hit shows on a shield, where that isn't just by its kind of damage. */
+export type ShieldSting = 'breaker' | 'phase' | 'soft';
 
 /** Which model a weapon is drawn with on its hardpoint. Each has an entry in `WEAPON_MODELS`. */
 export type WeaponLook =
@@ -695,6 +753,8 @@ export interface Weapon {
 	salvo?: WeaponSalvo;
 	/** How far missiles swing from side to side on their way, in radians. */
 	weave?: number;
+	/** For missiles thrown out sideways before they turn in: seconds they coast, and how fast, in pixels per second. */
+	swirl?: { seconds: number; speed: number };
 	/** Goes on through what it hits, keeping this share of its damage each time. */
 	pierce?: number;
 	splits?: WeaponSplit;
@@ -704,6 +764,33 @@ export interface Weapon {
 	secondary?: boolean;
 	/** Fires by itself whenever it has something to go after. */
 	auto?: boolean;
+	/** How a missile's body is drawn. By its kind of shot if left out. */
+	body?: MissileBody;
+	/**
+	 * Missiles that drift out slowly while they turn to where their target will be, then light up
+	 * `delay` seconds in and fly there in a straight line at `speed`.
+	 */
+	sprint?: { delay: number; speed: number; acceleration: number };
+	/** The share of its hull damage that goes off behind a shield that holds. */
+	bypass?: number;
+	/** How many times harder than usual it heats the zone of the shield it hits. */
+	strain?: number;
+	/** How many times its hull damage it does through a zone of the shield that has broken. */
+	breach?: number;
+	/** Glances off a shield that holds and flies on, doing only this share of its shield damage. */
+	ricochet?: number;
+	/** Keeps burning on a bare hull: this much hull damage in all, over `seconds`. */
+	burn?: { seconds: number; hull: number };
+	effect?: WeaponEffect;
+	/** Pulls what it hits toward the ship that fired, in tons times pixels per second for each hit. */
+	tractor?: number;
+	/** Mends the ship it's pointed at instead of harming it, this much for each hit. */
+	mends?: { shield: number; hull: number };
+	/** For beams: the shares of its damage it does right at the barrel and at the end of its reach. */
+	falloff?: [near: number, far: number];
+	/** More colors for shots that have several, after `color`. */
+	colors?: LinearColor[];
+	sting?: ShieldSting;
 }
 
 /** How one kind of damage shows, and what it's called. */
@@ -810,7 +897,33 @@ export type OutfitId =
 	| 'running-start'
 	| 'fold-coil'
 	| 'area-map'
-	| 'extra-racking';
+	| 'extra-racking'
+	| 'hornet-pod'
+	| 'cruise-launcher'
+	| 'javelin-launcher'
+	| 'breaker-launcher'
+	| 'emp-launcher'
+	| 'scorcher-launcher'
+	| 'snare-launcher'
+	| 'anchor-launcher'
+	| 'phase-cannon'
+	| 'phase-turret'
+	| 'needler'
+	| 'scrambler'
+	| 'breach-turret'
+	| 'shadow-rail'
+	| 'shadow-turret'
+	| 'furnace-cannon'
+	| 'furnace-turret'
+	| 'slag-gun'
+	| 'melter'
+	| 'melter-turret'
+	| 'prism-turret'
+	| 'longbow'
+	| 'helix-turret'
+	| 'tractor-beam'
+	| 'tractor-turret'
+	| 'repair-turret';
 
 /** What an outfit changes about the ship it's on. */
 export interface OutfitEffects {

@@ -18,6 +18,7 @@ import type {
 import { isObject } from './lookTuning';
 import { SHIPS } from './ships';
 import { JUMP_DISTANCE } from './space';
+import { SHIP_ARMS } from './shipArms';
 import { armedCount, tierArms } from './tierArms';
 import { WEAPON_EDITIONS, WEAPONS, withEdition } from './weapons';
 
@@ -715,6 +716,310 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: 'repulsor',
 		effects: {}
 	},
+	'hornet-pod': {
+		id: 'hornet-pod',
+		group: 'launchers',
+		name: 'Hornet pod',
+		description:
+			'Five tiny missiles at a time, each finding its own way to whatever is closest. Good against fighters.',
+		mass: 4,
+		price: 38000,
+		mount: 'gun',
+		weapon: 'hornet',
+		effects: {}
+	},
+	'cruise-launcher': {
+		id: 'cruise-launcher',
+		group: 'launchers',
+		name: 'Cruise missile launcher',
+		description:
+			'A missile the size of a shuttle. It is slow and turns like one, and whatever big ship it reaches will know about it.',
+		mass: 14,
+		price: 240000,
+		mount: 'gun',
+		weapon: 'cruise-missile',
+		effects: {}
+	},
+	'javelin-launcher': {
+		id: 'javelin-launcher',
+		group: 'launchers',
+		name: 'Javelin launcher',
+		description:
+			'The missile drifts out, turns to where its target will be, then lights and goes there in a straight line faster than anything can dodge.',
+		mass: 6,
+		price: 96000,
+		mount: 'gun',
+		weapon: 'javelin',
+		effects: {}
+	},
+	'breaker-launcher': {
+		id: 'breaker-launcher',
+		group: 'launchers',
+		name: 'Breaker launcher',
+		description:
+			'Missiles made to overload shields. They do little to a hull, but the shield where they land heats up three times as fast.',
+		mass: 6,
+		price: 84000,
+		mount: 'gun',
+		weapon: 'breaker',
+		effects: {}
+	},
+	'emp-launcher': {
+		id: 'emp-launcher',
+		group: 'launchers',
+		name: 'EMP missile launcher',
+		description:
+			'A hit takes the weapons of a ship offline for a few seconds and keeps its shield from recharging. A shield that holds takes half of it.',
+		mass: 6,
+		price: 90000,
+		mount: 'gun',
+		weapon: 'emp-missile',
+		effects: {}
+	},
+	'scorcher-launcher': {
+		id: 'scorcher-launcher',
+		group: 'launchers',
+		name: 'Scorcher launcher',
+		description:
+			'Incendiary missiles. On bare hull they start a fire and leave its weapons overheated and slow to reload.',
+		mass: 6,
+		price: 88000,
+		mount: 'gun',
+		weapon: 'scorcher',
+		effects: {}
+	},
+	'snare-launcher': {
+		id: 'snare-launcher',
+		group: 'launchers',
+		name: 'Snare launcher',
+		description:
+			'Missiles that do almost no damage and leave a ship at well under half its speed for a few seconds.',
+		mass: 5,
+		price: 70000,
+		mount: 'gun',
+		weapon: 'snare',
+		effects: {}
+	},
+	'anchor-launcher': {
+		id: 'anchor-launcher',
+		group: 'launchers',
+		name: 'Anchor launcher',
+		description: 'A ship hit by one cannot jump to hyperspace until it wears off.',
+		mass: 6,
+		price: 110000,
+		mount: 'gun',
+		weapon: 'anchor',
+		effects: {}
+	},
+	'phase-cannon': {
+		id: 'phase-cannon',
+		group: 'guns',
+		name: 'Phase cannon',
+		description:
+			'Its shots go through a shield and burst behind it, so most of the damage reaches the hull while the shield is still up.',
+		mass: 6,
+		price: 92000,
+		mount: 'gun',
+		weapon: 'phase-cannon',
+		effects: {}
+	},
+	'phase-turret': {
+		id: 'phase-turret',
+		group: 'turrets',
+		name: 'Phase turret',
+		description: 'A phase cannon that aims itself.',
+		mass: 8,
+		price: 128000,
+		mount: 'turret',
+		weapon: 'phase-turret',
+		effects: {}
+	},
+	needler: {
+		id: 'needler',
+		group: 'guns',
+		name: 'Needler',
+		description:
+			'A stream of slivers. They glance off shields and fly on, and stick in bare hull and burn.',
+		mass: 4,
+		price: 52000,
+		mount: 'gun',
+		weapon: 'needler',
+		effects: {}
+	},
+	scrambler: {
+		id: 'scrambler',
+		group: 'guns',
+		name: 'Scrambler',
+		description:
+			'Does next to no damage. A ship it hits has its instruments and its aim thrown off for a few seconds.',
+		mass: 4,
+		price: 58000,
+		mount: 'gun',
+		weapon: 'scrambler',
+		effects: {}
+	},
+	'breach-turret': {
+		id: 'breach-turret',
+		group: 'turrets',
+		name: 'Breach turret',
+		description:
+			'A slow, heavy slug that does far more when it goes through a part of the shield that has just broken.',
+		mass: 9,
+		price: 140000,
+		mount: 'turret',
+		weapon: 'breach-turret',
+		effects: {}
+	},
+	'shadow-rail': {
+		id: 'shadow-rail',
+		group: 'guns',
+		name: 'Shadow rail',
+		description:
+			'A railgun that fires a black slug with no light in it at all. Hits harder than the ordinary one, and nobody sees it coming unless it crosses something bright.',
+		mass: 13,
+		price: 240000,
+		mount: 'gun',
+		weapon: 'shadow-rail',
+		effects: {}
+	},
+	'shadow-turret': {
+		id: 'shadow-turret',
+		group: 'turrets',
+		name: 'Shadow rail turret',
+		description: 'The black slug on a slow mount. It picks something big and waits for the shot.',
+		mass: 17,
+		price: 320000,
+		mount: 'turret',
+		weapon: 'shadow-turret',
+		effects: {}
+	},
+	'furnace-cannon': {
+		id: 'furnace-cannon',
+		group: 'guns',
+		name: 'Furnace cannon',
+		description:
+			'An autocannon that heats its rounds until they glow red. They do little to a shield and keep burning in a bare hull.',
+		mass: 3,
+		price: 22000,
+		mount: 'gun',
+		weapon: 'furnace-cannon',
+		effects: {}
+	},
+	'furnace-turret': {
+		id: 'furnace-turret',
+		group: 'turrets',
+		name: 'Furnace turret',
+		description: 'Red-hot rounds from a turret, which go on burning where they land.',
+		mass: 5,
+		price: 34000,
+		mount: 'turret',
+		weapon: 'furnace-turret',
+		effects: {}
+	},
+	'slag-gun': {
+		id: 'slag-gun',
+		group: 'guns',
+		name: 'Slag gun',
+		description: 'Ten lumps of glowing scrap in a wide cone. Up close it sets a hull alight.',
+		mass: 4,
+		price: 26000,
+		mount: 'gun',
+		weapon: 'slag-gun',
+		effects: {}
+	},
+	melter: {
+		id: 'melter',
+		group: 'guns',
+		name: 'Melter',
+		description:
+			'A short beam of heat that strips shields and heats them quickly, best at point-blank. It does very little to a hull.',
+		mass: 5,
+		price: 66000,
+		mount: 'gun',
+		weapon: 'melter',
+		effects: {}
+	},
+	'melter-turret': {
+		id: 'melter-turret',
+		group: 'turrets',
+		name: 'Melter turret',
+		description: 'A melter that aims itself.',
+		mass: 7,
+		price: 98000,
+		mount: 'turret',
+		weapon: 'melter-turret',
+		effects: {}
+	},
+	'prism-turret': {
+		id: 'prism-turret',
+		group: 'turrets',
+		name: 'Prism turret',
+		description: 'A beam in every color at once, as good against shields as against hull.',
+		mass: 7,
+		price: 104000,
+		mount: 'turret',
+		weapon: 'prism-turret',
+		effects: {}
+	},
+	longbow: {
+		id: 'longbow',
+		group: 'guns',
+		name: 'Longbow',
+		description:
+			'A very long beam that comes to a focus at the end of its reach. It gets weaker the closer its target is.',
+		mass: 8,
+		price: 150000,
+		mount: 'gun',
+		weapon: 'longbow',
+		effects: {}
+	},
+	'helix-turret': {
+		id: 'helix-turret',
+		group: 'turrets',
+		name: 'Helix turret',
+		description:
+			'Two beams wound together that cut hull and do little to shields. They do twice as much through a broken part of the shield.',
+		mass: 8,
+		price: 120000,
+		mount: 'turret',
+		weapon: 'helix-turret',
+		effects: {}
+	},
+	'tractor-beam': {
+		id: 'tractor-beam',
+		group: 'tools',
+		name: 'Tractor beam',
+		description:
+			'Holds on to a ship and drags at it. It slows small ships a lot and big ones a little, and never stops anything outright.',
+		mass: 4,
+		price: 48000,
+		mount: 'gun',
+		weapon: 'tractor-beam',
+		effects: {}
+	},
+	'tractor-turret': {
+		id: 'tractor-turret',
+		group: 'tools',
+		name: 'Tractor turret',
+		description: 'A stronger tractor beam that aims itself.',
+		mass: 9,
+		price: 130000,
+		mount: 'turret',
+		weapon: 'tractor-turret',
+		effects: {}
+	},
+	'repair-turret': {
+		id: 'repair-turret',
+		group: 'tools',
+		name: 'Repair turret',
+		description:
+			'Mends the shield and hull of ships on your side that are close by. It does nothing to anyone else.',
+		mass: 7,
+		price: 115000,
+		mount: 'turret',
+		weapon: 'repair-turret',
+		effects: {}
+	},
 	'reactive-armor': {
 		id: 'reactive-armor',
 		group: 'defense',
@@ -943,7 +1248,14 @@ export function spaceOf(id: ShipClassId, fit: ShipFit): number {
 	return upgradeSpace + (space && Math.max(LEAST_EXTRA_SPACE, Math.round(upgradeSpace * space)));
 }
 
-/** What a ship of a class comes with: its main battery, and as much as its tier and role give it (`tierArms`), as far as there's room. */
+/** The share of its upgrade space a ship's own weapons (`SHIP_ARMS`) may fill past what its tier arms. */
+const OWN_ARMS_SPACE = 0.8;
+
+/**
+ * What a ship of a class comes with: its main battery, and as much as its tier and role give it
+ * (`tierArms`), as far as there's room. One with weapons of its own (`SHIP_ARMS`) carries those,
+ * each of them at least once.
+ */
 export function stockFit(id: ShipClassId): ShipFit {
 	const ship = SHIPS[id];
 	const { upgradeSpace } = ship.specs;
@@ -959,16 +1271,22 @@ export function stockFit(id: ShipClassId): ShipFit {
 		heavy: 'naval-battery'
 	};
 	let room = upgradeSpace;
+	const known = SHIP_ARMS[id];
+	const picked = { gun: 0, turret: 0, heavy: 0 };
 	const partners = partnersOf(hardpoints);
 	const mounts: (OutfitId | null)[] = hardpoints.map(() => null);
 	hardpoints.forEach(({ mount, outfit: own }, i) => {
 		const partner = partners[i];
 		if (partner !== null && partner < i) return;
-		const outfit = own ?? stock[mount];
+		const list = mount === 'heavy' ? undefined : known?.[mount];
+		const pick = picked[mount]++;
+		const outfit = own ?? list?.[pick % list.length] ?? stock[mount];
 		const count = partner === null ? 1 : 2;
 		const mass = OUTFITS[outfit].mass * count;
-		if (left[mount] < count || mass > room) return;
-		left[mount] -= count;
+		const listed =
+			!!list && pick < list.length && room - mass >= upgradeSpace * (1 - OWN_ARMS_SPACE);
+		if ((left[mount] < count && !listed) || mass > room) return;
+		left[mount] = Math.max(0, left[mount] - count);
 		room -= mass;
 		mounts[i] = outfit;
 		if (partner !== null) mounts[partner] = hardpoints[partner].outfit ?? outfit;

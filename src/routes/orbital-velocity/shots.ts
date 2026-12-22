@@ -46,6 +46,10 @@ export interface SeenShip extends Place {
 	vy?: number;
 	/** Turrets and seekers pick these on their own. The rest only when they're targeted. */
 	hostile?: boolean;
+	/** Whether its shield is up, which some shots glance off. */
+	shielded?: boolean;
+	/** One of the shooter's own side that needs mending, for repair beams. */
+	mend?: boolean;
 }
 
 /** A missile, torpedo or bomb on its way, which something else can shoot down. */
@@ -61,11 +65,15 @@ export interface Threat extends Place {
 /** What a missile steers for. */
 type ShotTarget = { rock: Asteroid } | { ship: string } | { threat: Threat };
 
+/** Where the thing a shot is after is by now. Ships come with themselves, for their outline and speed. */
+type Sought = Place & { radius: number; ship?: SeenShip };
+
 /** What a turret has picked to aim at. */
 interface Mark extends Place {
 	vx: number;
 	vy: number;
 	rock?: Asteroid;
+	ship?: string;
 }
 
 /** The smoke behind a shot, which stays for a while after the shot is gone. */
@@ -89,6 +97,8 @@ interface Shot extends Threat {
 	power: number;
 	/** What it last went through, so it doesn't hit that again on its way out. */
 	through: Asteroid | string | null;
+	/** For missiles that drift before they light up: whether they have. */
+	lit?: boolean;
 }
 
 /** A beam, which reaches as far as it goes the moment it fires and fades soon after. */
@@ -113,6 +123,7 @@ interface Boom extends Place {
 	blast: number;
 	left: number;
 	seconds: number;
+	seed: number;
 }
 
 /** Larger blasts take longer to fade. */
@@ -182,6 +193,13 @@ export type ShipFinder = (x: number, y: number) => string | null;
 
 /** Pixels between the places along a shot's way that are checked for ships. */
 const CHECK_EVERY = 9;
+/** Pixels between the places checked from a blast toward a ship, to find how far off its shield is. */
+const EDGE_EVERY = 12;
+/** How far a slug that glances off a shield turns aside, in radians, and the share of its damage it keeps. */
+const GLANCE: [number, number] = [0.5, 1.3];
+const GLANCE_KEEPS = 0.45;
+/** The most shots of one ship that each throw their own light on what's around them. */
+const MOST_SHOT_LIGHTS = 90;
 
 const away = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y);
 const bearing = (from: Place, to: Place) => Math.atan2(to.x - from.x, from.y - to.y);
@@ -247,6 +265,10 @@ export class Shots {
 	reloadScale = 1;
 	/** How each hardpoint fires, by its index. Left out is with the trigger. */
 	modes: FireMode[] = [];
+	/** Radians that every shot strays on top of its weapon's own, as when the ship's aim is scrambled. */
+	jitter = 0;
+	/** The ship each repair beam is on, by hardpoint. */
+	private mending: (string | null)[] = [];
 	/** Beams that hit something, for `step` to hand on. */
 	private beamHits: ShotHit[] = [];
 
@@ -312,6 +334,7 @@ export class Shots {
 		const { prefers, targets, intercepts } = handling;
 		const sees = (place: Place) =>
 			arc >= Math.PI || Math.abs(shortestTurn(heading + facing, bearing(from, place))) <= arc;
+		const shipMark = ({ id, x, y, vx = 0, vy = 0 }: SeenShip): Mark => ({ x, y, vx, vy, ship: id });
 		const closest = <T extends Place>(all: T[], reach: (one: T) => number = () => 0): T | null => {
 			let best: T | null = null;
 			let least = range;
@@ -321,12 +344,22 @@ export class Shots {
 			}
 			return best;
 		};
+		const edge = ({ size }: SeenShip) => size / 2;
+		if (weapon.mends) {
+			// Stays on the one it's mending while that one still needs it.
+			const hurt = this.ships.filter(({ mend }) => mend);
+			const kept = closest(
+				hurt.filter(({ id }) => id === this.mending[index]),
+				edge
+			);
+			const ally = kept ?? closest(hurt, edge);
+			return ally ? shipMark(ally) : null;
+		}
 		if (intercepts) {
 			const threat = closest(this.threats.filter(({ dud }) => !dud));
 			if (threat) return threat;
 		}
 		if (targets !== 'rocks') {
-			const edge = ({ size }: SeenShip) => size / 2;
 			const locked = alone ? [] : this.ships.filter(({ id }) => id === this.locked);
 			const ship =
 				closest(locked, edge) ??
@@ -334,19 +367,19 @@ export class Shots {
 					this.ships.filter(({ hostile }) => hostile),
 					edge
 				);
-			if (ship) return { x: ship.x, y: ship.y, vx: ship.vx ?? 0, vy: ship.vy ?? 0 };
+			if (ship) return shipMark(ship);
 		}
 		if (targets === 'ships' || this.ignoreRocks || (alone && targets !== 'rocks')) return null;
 		const still = (rock: Asteroid | null): Mark | null => rock && { ...rock, vx: 0, vy: 0, rock };
 		if (!prefers && arc >= Math.PI) return still(rocks.nearest(from.x, from.y, range));
-		const edge = (rock: Asteroid) => away(from, rock) - rock.radius;
+		const rim = (rock: Asteroid) => away(from, rock) - rock.radius;
 		const seen = rocks.within(from.x, from.y, range).filter(sees);
 		const held = this.held[index];
 		// A slow turret would never get anywhere if it kept changing its mind.
 		if (prefers === 'large' && held && seen.includes(held)) return still(held);
 		const rank = ({ radius }: Asteroid) =>
 			prefers === 'large' ? -radius : prefers === 'small' && radius > SMALL_ROCK ? 1 : 0;
-		seen.sort((a, b) => rank(a) - rank(b) || edge(a) - edge(b));
+		seen.sort((a, b) => rank(a) - rank(b) || rim(a) - rim(b));
 		return still(seen[0] ?? null);
 	}
 
@@ -431,6 +464,7 @@ export class Shots {
 			if (turret) {
 				const mark = this.pick(mounted, from, ship.angle, rocks, alone);
 				this.held[index] = mark?.rock ?? null;
+				this.mending[index] = (weapon.mends && mark?.ship) || null;
 				const wanted = mark
 					? leadTo(from, mark, ship, Math.max(weapon.speed, 1)) - ship.angle
 					: (mounted.facing ?? 0);
@@ -498,19 +532,31 @@ export class Shots {
 		const aim = ship.angle + this.aimOf(index);
 		this.puffs.push({ ...start, weapon, angle: aim, vx: ship.vx, vy: ship.vy });
 		for (let pellet = 0; pellet < (weapon.pellets ?? 1); pellet++) {
-			const stray = (Math.random() * 2 - 1) * weapon.spread;
+			const stray = (Math.random() * 2 - 1) * (weapon.spread + this.jitter);
 			const angle = aim + fan + stray;
 			if (weapon.guidance === 'beam') {
-				this.beams.push({ ...this.reach(weapon, start, angle, rocks), index, barrel, stray });
+				const beam = weapon.mends
+					? this.mendTo(weapon, start, angle, this.mending[index])
+					: this.reach(weapon, start, angle, rocks);
+				this.beams.push({ ...beam, index, barrel, stray });
 				continue;
 			}
 			// Bombs drift off at most of the ship's speed. Rockets and missiles start slow and speed up.
 			const bomb = weapon.guidance === 'bomb';
-			const kick = bomb ? 0 : weapon.acceleration ? weapon.speed * 0.15 : weapon.speed;
+			const { swirl } = weapon;
+			const kick = bomb
+				? 0
+				: swirl
+					? swirl.speed * (0.8 + Math.random() * 0.4)
+					: weapon.acceleration
+						? weapon.speed * 0.15
+						: weapon.speed;
+			// Thrown out to one side or the other, to curve back in once its motor lights.
+			const aside = swirl ? (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 1.1) : 0;
 			const keep = bomb ? 0.8 : 1;
 			// Pellets don't all leave at quite the same speed, so they string out.
 			const pace = kick * (weapon.pellets ? 0.85 + Math.random() * 0.3 : 1);
-			this.add(weapon, start, angle, ship.vx * keep, ship.vy * keep, pace);
+			this.add(weapon, start, angle + aside, ship.vx * keep, ship.vy * keep, pace);
 		}
 	}
 
@@ -573,6 +619,9 @@ export class Shots {
 		const ship = this.shipOn(from, far);
 		const end = ship?.at ?? far;
 		if (ship) {
+			// Some beams are at their best up close, and others at the end of their reach.
+			const [near, most] = weapon.falloff ?? [1, 1];
+			const share = near + (most - near) * Math.min(1, away(from, end) / range);
 			this.beamHits.push({
 				...end,
 				weapon,
@@ -580,7 +629,7 @@ export class Shots {
 				ship: ship.ship,
 				angle,
 				broke: false,
-				share: 1
+				share
 			});
 		} else if (rock) {
 			const push = { x: ax * weapon.impact, y: ay * weapon.impact };
@@ -599,10 +648,68 @@ export class Shots {
 		};
 	}
 
+	/** A repair beam, which ends on the ship it's mending rather than on whatever is in its way. */
+	private mendTo(weapon: Weapon, from: Place, angle: number, id: string | null) {
+		const ship = this.ships.find((one) => one.id === id);
+		const range = rangeOf(weapon);
+		const reached = !!ship && away(from, ship) - ship.size / 2 < range;
+		const end =
+			ship && reached
+				? { x: ship.x, y: ship.y }
+				: { x: from.x + Math.sin(angle) * range, y: from.y - Math.cos(angle) * range };
+		if (ship && reached)
+			this.beamHits.push({
+				...end,
+				weapon,
+				rock: null,
+				ship: ship.id,
+				angle,
+				broke: false,
+				share: 1
+			});
+		return {
+			weapon,
+			x0: from.x,
+			y0: from.y,
+			x1: end.x,
+			y1: end.y,
+			length: away(from, end),
+			left: weapon.life,
+			struck: reached
+		};
+	}
+
+	/**
+	 * Pixels from a place to a ship's shield or hull on the way to its middle, and where that is, or
+	 * null when it's more than `most`. Ships the finder doesn't know count as round.
+	 */
+	private edgeOf(from: Place, ship: SeenShip, most: number): { far: number; at: Place } | null {
+		const far = away(from, ship) || 1;
+		if (far - ship.size * 0.55 > most) return null;
+		const [ux, uy] = [(ship.x - from.x) / far, (ship.y - from.y) / far];
+		if (this.finder(ship.x, ship.y) !== ship.id) {
+			const edge = Math.max(0, far - ship.size * 0.4);
+			return edge > most
+				? null
+				: { far: edge, at: { x: from.x + ux * edge, y: from.y + uy * edge } };
+		}
+		for (let step = 0; step <= Math.min(most, far); step += EDGE_EVERY) {
+			const at = { x: from.x + ux * step, y: from.y + uy * step };
+			if (this.finder(at.x, at.y) === ship.id) return { far: step, at };
+		}
+		return null;
+	}
+
+	/** Whether a shot is within `reach` pixels of what it's after, measured to a ship's own outline. */
+	private close(shot: Place, place: Sought, reach: number): boolean {
+		if (!place.ship) return away(shot, place) - place.radius < reach;
+		return !!this.edgeOf(shot, place.ship, reach);
+	}
+
 	/** A flash with no harm in it, as when something is shot down or breaks up. */
 	private pop({ x, y, weapon }: Shot): void {
 		const blast = 8 + weapon.width * 2.5;
-		const boom = { x, y, weapon, blast, left: 0.3, seconds: 0.3 };
+		const boom = { x, y, weapon, blast, left: 0.3, seconds: 0.3, seed: Math.random() };
 		this.booms.push(boom);
 		this.fresh.push(boom);
 	}
@@ -619,7 +726,8 @@ export class Shots {
 	): void {
 		const { x, y, weapon, angle, power } = shot;
 		const blast = weapon.blast ?? 0;
-		const boom = { x, y, weapon, blast, left: boomSeconds(blast), seconds: boomSeconds(blast) };
+		const seconds = boomSeconds(blast);
+		const boom = { x, y, weapon, blast, left: seconds, seconds, seed: Math.random() };
 		this.booms.push(boom);
 		this.fresh.push(boom);
 		const share = (edge: number) =>
@@ -636,23 +744,17 @@ export class Shots {
 		}
 		for (const ship of this.ships) {
 			if (ship.id === direct) continue;
-			const far = away(ship, shot) || 1;
-			const edge = far - ship.size * 0.4;
-			if (edge > blast) continue;
 			// It lands on the side of the ship that faces the blast.
-			const reach = Math.min(far, ship.size * 0.4);
-			const at = {
-				x: ship.x + ((x - ship.x) / far) * reach,
-				y: ship.y + ((y - ship.y) / far) * reach
-			};
+			const edge = this.edgeOf(shot, ship, blast);
+			if (!edge) continue;
 			hits.push({
-				...at,
+				...edge.at,
 				weapon,
 				rock: null,
 				ship: ship.id,
-				angle,
+				angle: bearing(shot, ship),
 				broke: false,
-				share: share(edge)
+				share: share(edge.far)
 			});
 		}
 		for (const threat of this.threats) if (away(threat, shot) < blast) threat.dud = true;
@@ -679,10 +781,7 @@ export class Shots {
 	}
 
 	/** Where a target is by now, or null if it's gone. */
-	private find(
-		target: ShotTarget | null,
-		rocks: AsteroidRenderer
-	): (Place & { radius: number }) | null {
+	private find(target: ShotTarget | null, rocks: AsteroidRenderer): Sought | null {
 		if (!target) return null;
 		if ('rock' in target) return rocks.has(target.rock) ? target.rock : null;
 		if ('threat' in target) {
@@ -690,7 +789,7 @@ export class Shots {
 			return threat.dud || threat.left <= 0 ? null : { x: threat.x, y: threat.y, radius: 0 };
 		}
 		const ship = this.ships.find(({ id }) => id === target.ship);
-		return ship ? { x: ship.x, y: ship.y, radius: ship.size * 0.35 } : null;
+		return ship ? { x: ship.x, y: ship.y, radius: ship.size * 0.35, ship } : null;
 	}
 
 	/** Whether a place is far enough ahead of a missile for it to see. */
@@ -732,15 +831,19 @@ export class Shots {
 	/** Speeds up rockets and missiles, and turns missiles toward what they're after. */
 	private steer(shot: Shot, dt: number, rocks: AsteroidRenderer): void {
 		const { weapon } = shot;
+		if (weapon.sprint) return this.sprint(shot, dt, rocks);
 		if (weapon.homing) {
 			let place = this.find(shot.target, rocks);
 			if (!place || !this.inView(shot, place)) {
 				shot.target = this.seek(shot, rocks);
 				place = this.find(shot.target, rocks);
 			}
-			if (place) {
+			// One thrown out sideways coasts first, then comes around in a widening turn.
+			const since = shot.age - (weapon.swirl?.seconds ?? 0);
+			const grip = weapon.swirl ? Math.min(1.6, Math.max(0, since) * 2.4 + (since > 0 ? 0.35 : 0)) : 1;
+			if (place && grip) {
 				const turn = shortestTurn(shot.angle, bearing(shot, place));
-				shot.angle += Math.sign(turn) * Math.min(Math.abs(turn), weapon.homing * dt);
+				shot.angle += Math.sign(turn) * Math.min(Math.abs(turn), weapon.homing * grip * dt);
 			}
 			// Each swings to its own beat, and straightens out as it closes in.
 			const loose = place ? Math.min(1, away(shot, place) / 260) : 1;
@@ -753,7 +856,8 @@ export class Shots {
 		if (weapon.homing) {
 			// Missiles fly where they point, rather than skidding sideways after a turn.
 			const pace = Math.hypot(shot.vx, shot.vy);
-			const change = weapon.acceleration! * dt;
+			const coasting = !!weapon.swirl && shot.age < weapon.swirl.seconds;
+			const change = coasting ? 0 : weapon.acceleration! * dt;
 			// A slow one fired from a fast ship eases down to its own speed.
 			const speed =
 				pace > weapon.speed
@@ -766,17 +870,49 @@ export class Shots {
 		}
 	}
 
+	/**
+	 * Flies a missile that drifts out of its tube while it turns to where its target will be, then
+	 * lights up and goes there in a straight line, too fast to turn again.
+	 */
+	private sprint(shot: Shot, dt: number, rocks: AsteroidRenderer): void {
+		const { weapon } = shot;
+		const { delay, speed, acceleration } = weapon.sprint!;
+		const pace = Math.hypot(shot.vx, shot.vy);
+		if (shot.age >= delay) {
+			shot.lit = true;
+			const next = Math.min(speed, pace + acceleration * dt);
+			[shot.vx, shot.vy] = [Math.sin(shot.angle) * next, -Math.cos(shot.angle) * next];
+			return;
+		}
+		let place = this.find(shot.target, rocks);
+		if (!place) {
+			shot.target = this.seek(shot, rocks);
+			place = this.find(shot.target, rocks);
+		}
+		if (place) {
+			// Where it will be once the missile has lit and crossed the gap.
+			const seconds = delay - shot.age + away(shot, place) / speed;
+			const { vx = 0, vy = 0 } = place.ship ?? {};
+			const there = { x: place.x + vx * seconds, y: place.y + vy * seconds };
+			const turn = shortestTurn(shot.angle, bearing(shot, there));
+			shot.angle += Math.sign(turn) * Math.min(Math.abs(turn), (weapon.homing ?? 6) * dt);
+		}
+		// Thrown clear of the ship, it slows to a crawl.
+		const slowed = Math.max(weapon.speed, pace * Math.exp(-dt * 2.2));
+		[shot.vx, shot.vy] = pace ? [(shot.vx / pace) * slowed, (shot.vy / pace) * slowed] : [0, 0];
+	}
+
 	/** Whether a shot with a fuse is close enough to something to go off. */
 	private fused(shot: Shot, rocks: AsteroidRenderer): boolean {
 		const { weapon } = shot;
 		const fuse = weapon.fuse ?? 0;
 		if (this.threats.some((threat) => !threat.dud && away(threat, shot) < fuse)) return true;
 		const place = this.find(shot.target, rocks);
-		if (place) return away(shot, place) - place.radius < fuse;
+		if (place) return this.close(shot, place, fuse);
 		// One that isn't after anything in particular goes off beside whatever it passes.
 		if (weapon.seeker) return false;
 		const ship = this.ships.some(
-			(one) => (one.hostile || one.id === this.locked) && away(one, shot) - one.size * 0.35 < fuse
+			(one) => (one.hostile || one.id === this.locked) && !!this.edgeOf(shot, one, fuse)
 		);
 		return ship || (!this.ignoreRocks && rocks.within(shot.x, shot.y, fuse * 0.5).length > 0);
 	}
@@ -821,7 +957,7 @@ export class Shots {
 				armed &&
 				(rocks.within(shot.x, shot.y, fuse).length > 0 ||
 					!!this.finder(shot.x, shot.y) ||
-					(!!weapon.fuse && this.ships.some((ship) => away(ship, shot) - ship.size * 0.35 < fuse)));
+					(!!weapon.fuse && this.ships.some((ship) => !!this.edgeOf(shot, ship, fuse))));
 			if (!near && shot.left > 0) return true;
 			this.explode(shot, rocks, hits);
 			return false;
@@ -831,8 +967,9 @@ export class Shots {
 		shot.y += shot.vy * dt;
 		shot.left -= dt;
 		const from = { x, y };
-		// Something coming the other way that it runs into.
-		for (const threat of this.threats) {
+		// Something coming the other way that it runs into. Missiles pass each other by, unless they're made to stop one.
+		const passes = !!weapon.acceleration && !weapon.seeker?.shots;
+		for (const threat of passes ? [] : this.threats) {
 			if (threat.dud || nearPath(from, shot, threat) > threat.weapon.width + weapon.width + 4)
 				continue;
 			threat.dud = true;
@@ -856,7 +993,7 @@ export class Shots {
 		}
 		if (weapon.splits) {
 			const place = this.find(shot.target, rocks);
-			const close = place && away(shot, place) - place.radius < weapon.splits.near;
+			const close = place && this.close(shot, place, weapon.splits.near);
 			if (close || shot.left <= 0) {
 				this.split(shot);
 				return false;
@@ -880,6 +1017,8 @@ export class Shots {
 				this.explode(shot, rocks, hits, ship.ship);
 				return false;
 			}
+			if (weapon.ricochet && this.ships.find(({ id }) => id === ship.ship)?.shielded)
+				return this.glance(shot, ship);
 			return this.goesOn(shot, ship.ship);
 		}
 		if (!struck) {
@@ -908,6 +1047,21 @@ export class Shots {
 			share: shot.power
 		});
 		return this.goesOn(shot, struck.rock);
+	}
+
+	/** Turns a shot aside off the shield it just hit, with less left in it. Returns whether it flies on. */
+	private glance(shot: Shot, { ship, at }: { ship: string; at: Place }): boolean {
+		if (shot.power < 0.3 || shot.left <= 0) return false;
+		const [least, most] = GLANCE;
+		const turn = (least + Math.random() * (most - least)) * (Math.random() < 0.5 ? -1 : 1);
+		const pace = Math.hypot(shot.vx, shot.vy);
+		shot.angle += turn;
+		Object.assign(shot, at, { x0: at.x, y0: at.y, age: 0 });
+		[shot.vx, shot.vy] = [Math.sin(shot.angle) * pace, -Math.cos(shot.angle) * pace];
+		shot.power *= GLANCE_KEEPS;
+		shot.left = Math.min(shot.left, 0.35);
+		shot.through = ship;
+		return true;
 	}
 
 	/** Whether a shot keeps flying after hitting something, as railgun slugs do. */
@@ -953,7 +1107,7 @@ export class Shots {
 					over: dt
 				});
 		for (const { weapon, x1, y1, x0, y0, struck } of this.beams)
-			if (struck && (weapon.shot === 'mining' || weapon.shot === 'lance'))
+			if (struck && ['mining', 'lance', 'melt', 'helix'].includes(weapon.shot))
 				effects.burst(CUTTING_SPARKS, {
 					x: x1,
 					y: y1,
@@ -1034,6 +1188,8 @@ export class Shots {
 		const seconds = performance.now() / 1000;
 		for (const beam of this.beams) drawBeam(lights, cx, cy, beam, seconds);
 		for (const boom of this.booms) drawBoom(lights, cx, cy, boom);
-		for (const shot of this.shots) drawShot(lights, cx, cy, shot);
+		// Past a point only some of them throw light around, so a storm of slugs costs no more than a volley.
+		const every = Math.ceil(this.shots.length / MOST_SHOT_LIGHTS);
+		this.shots.forEach((shot, i) => drawShot(lights, cx, cy, shot, i % every === 0));
 	}
 }

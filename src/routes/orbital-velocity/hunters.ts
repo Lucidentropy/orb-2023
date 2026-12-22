@@ -2,8 +2,10 @@ import {
 	HUNTER_CHANCE,
 	HUNTER_DISTANCE,
 	HUNTER_FIRST_WAIT,
+	HUNTER_RAID,
 	HUNTER_SQUADS,
 	HUNTER_WAIT,
+	RAID_SQUADS,
 	type HunterSquad
 } from '$lib/data/orbitalVelocity/hunters';
 
@@ -24,6 +26,7 @@ function stored(): boolean {
 export class Hunted {
 	on = stored();
 	private wait = between(HUNTER_FIRST_WAIT);
+	private raids = Math.floor(Math.random() * RAID_SQUADS.length);
 
 	/** Turns it on or off. Returns whether it's on now. */
 	toggle(): boolean {
@@ -46,19 +49,26 @@ export class Hunted {
 	/**
 	 * Counts down while the player is out in space with nobody after them. Returns a squad when one
 	 * turns up, and how far from the player it drops out of hyperspace. In `lawless` space squads come
-	 * whether or not anyone has put a price on the player.
+	 * whether or not anyone has put a price on the player, and a `raid` brings the heavy squads, always
+	 * and sooner, with the patience they have.
 	 */
 	step(
 		dt: number,
 		free: boolean,
-		lawless = false
-	): { squad: HunterSquad; distance: number } | null {
-		if ((!this.on && !lawless) || !free) return null;
+		lawless = false,
+		raid = false
+	): { squad: HunterSquad; distance: number; patience?: number } | null {
+		if ((!this.on && !lawless && !raid) || !free) return null;
+		if (raid) this.wait = Math.min(this.wait, HUNTER_RAID.wait[1]);
 		this.wait -= dt;
 		if (this.wait > 0) return null;
-		this.wait = between(HUNTER_WAIT);
-		if (Math.random() >= HUNTER_CHANCE) return null;
-		const squad = HUNTER_SQUADS[Math.floor(Math.random() * HUNTER_SQUADS.length)];
-		return { squad, distance: between(HUNTER_DISTANCE) };
+		this.wait = between(raid ? HUNTER_RAID.wait : HUNTER_WAIT);
+		if (!raid && Math.random() >= HUNTER_CHANCE) return null;
+		const squads = raid ? RAID_SQUADS : HUNTER_SQUADS;
+		// A raid works through its squads in turn, so each kind shows up.
+		const squad =
+			squads[raid ? this.raids++ % squads.length : Math.floor(Math.random() * squads.length)];
+		const distance = between(HUNTER_DISTANCE);
+		return raid ? { squad, distance, patience: HUNTER_RAID.patience } : { squad, distance };
 	}
 }

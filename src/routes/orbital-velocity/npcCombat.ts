@@ -5,8 +5,10 @@ import { weaponsOn, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { temperamentOf, type Temperament } from '$lib/data/orbitalVelocity/temperaments';
 import {
+	ailing,
 	isBreaking,
 	isDerelict,
+	mend,
 	partEffects,
 	recover,
 	takeHit,
@@ -163,6 +165,11 @@ interface Fighter extends Toughness {
 	guard: boolean;
 	/** Radians per second it tumbles at once it's derelict. */
 	tumble: number;
+	/** Whether it carries something that mends ships on its side, and whether that's what it's there for. */
+	medic: boolean;
+	tends: boolean;
+	/** The ship a support ship is keeping close to. */
+	patient: ShipState | null;
 }
 
 /** What a hit did to a ship: which part took it, and whether that made the ship turn on the player. */
@@ -208,6 +215,8 @@ export interface Foe extends SeenShip {
 	name: string;
 	/** How much of their shield is left, 0 to 1. */
 	shield: number;
+	/** Whether they have anything left for a repair beam to mend. */
+	hurt?: boolean;
 	covers: (x: number, y: number) => boolean;
 }
 
@@ -216,9 +225,16 @@ const isAngry = ({ mood }: Fighter) => mood === 'fighting' || mood === 'running'
 const isEnemy = (fighter: Fighter) => isAngry(fighter) && !fighter.friendly;
 const isDown = ({ mood }: Fighter) => mood === 'derelict' || mood === 'wrecked';
 
-/** Weapons that can do something to a ship, as against point defense and mining tools. */
+/** Weapons that can do something to a ship, as against point defense, mining tools and repair beams. */
 const attacks = (weapons: MountedWeapon[]) =>
-	weapons.filter(({ weapon }) => !['defense', 'mining'].includes(useOf(weapon)));
+	weapons.filter(({ weapon }) => !['defense', 'mining', 'repair'].includes(useOf(weapon)));
+
+/** How far off the ship it's tending a support ship keeps, in pixels past half that ship's length. */
+const TENDING = 110;
+/** The share of a ship's shield and hull under which it counts as needing a repair beam. */
+const NEEDS_MENDING = 0.97;
+/** Radians a ship's shots stray by when its aim is scrambled all the way. */
+const SCRAMBLED_AIM = 0.3;
 
 const LAUNCHES = new Set(['rocket', 'missile', 'torpedo', 'bomb']);
 
@@ -290,11 +306,12 @@ export class NpcCombat {
 		// Comes from the ship's ID, so that everyone sees the same guns on it.
 		const random = seededRandom(Number(id.replace(/\D/g, '')) * 7919 + 13);
 		const fit = npcFit(shipClass, random, faction, kit);
-		const { shield, health } = SHIPS[shipClass].specs;
+		const { shield, health, mass } = SHIPS[shipClass].specs;
 		const weapons = weaponsOn({ shipClass, ...fit });
 		const bays = npcBays(shipClass, random, kit, faction);
 		const temperament = temperamentOf(SHIPS[shipClass], faction);
 		const armed = attacks(weapons);
+		const medic = [...weapons, ...bays].some(({ weapon }) => !!weapon.mends);
 		known = {
 			id,
 			shipClass,
@@ -313,6 +330,12 @@ export class NpcCombat {
 			parts: wholeParts(),
 			strain: freshStrain(shield),
 			stalled: 0,
+			ailments: {},
+			burning: { left: 0, rate: 0 },
+			mass,
+			medic,
+			tends: medic && kit === 'support',
+			patient: null,
 			grudge: 0,
 			mood: 'calm',
 			flown: null,
@@ -425,6 +448,64 @@ export class NpcCombat {
 	strainOf(id: string): ShieldStrain | null {
 		const fighter = this.fighters.get(id);
 		return fighter && !isDown(fighter) && fighter.shield > 0 ? (fighter.strain ?? null) : null;
+	}
+
+	/** Whether a ship's shield is up. Ships that haven't been in a fight count as shielded. */
+	shielded(id: string): boolean {
+		const fighter = this.fighters.get(id);
+		return !fighter || (fighter.shield > 0 && !isDown(fighter));
+	}
+
+	/** Takes one hit of the player's repair beam. */
+	mended(id: string, weapon: Weapon, share: number): void {
+		const fighter = this.fighters.get(id);
+		if (fighter && weapon.mends) mend(fighter, SHIPS[fighter.shipClass].specs, weapon.mends, share);
+	}
+
+	/** Pulls a ship flown here along a tractor beam that came in at `angle`, less the heavier it is. */
+	tug(id: string, angle: number, pull: number): void {
+		const fighter = this.fighters.get(id);
+		const ship = fighter?.flown;
+		if (!ship || isDown(fighter)) return;
+		const change = pull / Math.max(fighter.mass, 1);
+		ship.vx -= Math.sin(angle) * change;
+		ship.vy += Math.cos(angle) * change;
+	}
+
+	/** Which side a ship fights on: the player's, its squad's, its carrier's or its faction's. */
+	private sideOf(fighter: Fighter): string {
+		if (fighter.friendly) return 'player';
+		if (fighter.squad) return fighter.squad;
+		const carrier = fighter.carrier && this.fighters.get(fighter.carrier);
+		if (carrier) return this.sideOf(carrier);
+		return this.infoOf(fighter)?.faction ?? fighter.id;
+	}
+
+	/** How much of its shield and hull a ship on `side` has left, 0 to 1, or null for any other ship. */
+	private wholeOf(id: string, side: string): number | null {
+		const fighter = this.fighters.get(id);
+		if (!fighter || isDown(fighter) || fighter.mood === 'gone') return null;
+		if (this.sideOf(fighter) !== side) return null;
+		const { shield, health } = SHIPS[fighter.shipClass].specs;
+		return (fighter.shield + fighter.health) / Math.max(1, shield + health);
+	}
+
+	/** The ship a support ship keeps close to: whoever on its side is worst off, or the one it came with. */
+	private patientOf(fighter: Fighter, ships: [string, ShipState][]): ShipState | null {
+		const side = this.sideOf(fighter);
+		let worst: ShipState | null = null;
+		let least = NEEDS_MENDING;
+		for (const [id, ship] of ships) {
+			if (id === fighter.id) continue;
+			const whole = this.wholeOf(id, side);
+			if (whole !== null && whole < least) [worst, least] = [ship, whole];
+		}
+		if (worst) return worst;
+		if (fighter.friendly) return this.escort?.ship ?? null;
+		const lead = [...this.fighters.values()].find(
+			(one) => one.id !== fighter.id && one.leads && one.squad === fighter.squad
+		);
+		return lead?.flown ?? this.routeOf(fighter) ?? null;
 	}
 
 	/** Whether a ship is a derelict, or breaking up, or neither. */
@@ -854,7 +935,8 @@ export class NpcCombat {
 			size: SHIPS[ship.shipClass].stats.length,
 			name: this.infoOf(fighter)?.name ?? '',
 			shield: full ? fighter.shield / full : 0,
-			covers: (x, y) => renderer.covers(ship, x - ship.x, y - ship.y)
+			shielded: fighter.shield > 0,
+			covers: (x, y) => renderer.covers(ship, x - ship.x, y - ship.y, fighter.shield > 0)
 		};
 	}
 
@@ -908,7 +990,8 @@ export class NpcCombat {
 		if (!ship || !pilot) return;
 		fighter.since += dt;
 		const { drive, turn } = partEffects(fighter.parts);
-		pilot.cripple(drive, turn);
+		const ails = ailing(fighter);
+		pilot.cripple(drive * ails.drive, turn);
 		const quarry: Quarry | null = foe && { ...foe };
 		const far = quarry ? Math.hypot(quarry.x - ship.x, quarry.y - ship.y) : Infinity;
 		ship.thrust = false;
@@ -927,7 +1010,23 @@ export class NpcCombat {
 				if (backs && far < fighter.armament.reach * STANDOFF)
 					pilot.flee(ship, quarry, dt, this.time);
 				else if (backs) pilot.meet(ship, { ...quarry, x: ship.x, y: ship.y, size: 0 }, dt);
-				else if (quarry && !this.leashed(fighter, quarry)) pilot.fight(ship, quarry, dt, this.time);
+				else if (fighter.patient) {
+					// Holds a place of its own beside the ship it's tending.
+					const { patient } = fighter;
+					const out = TENDING + SHIPS[patient.shipClass].stats.length / 2;
+					const around = fighter.born * 2.4 + fighter.id.length;
+					pilot.meet(
+						ship,
+						{
+							...patient,
+							x: patient.x + Math.sin(around) * out,
+							y: patient.y - Math.cos(around) * out,
+							size: 0
+						},
+						dt
+					);
+				} else if (quarry && !this.leashed(fighter, quarry))
+					pilot.fight(ship, quarry, dt, this.time);
 				else {
 					// Keeps a loose station off its side of the carrier.
 					const carrier = fighter.carrier ? this.routeOf(fighter) : undefined;
@@ -1010,6 +1109,8 @@ export class NpcCombat {
 			case 'leaving':
 				if (quarry && fighter.since < LEAVING / 2) pilot.flee(ship, quarry, dt, this.time);
 				else pilot.leave(ship);
+				// Held out of hyperspace, it can only keep running.
+				if (ails.grounded) fighter.since = Math.min(fighter.since, LEAVING - 0.6);
 				if (fighter.since > LEAVING) {
 					const heading = Math.atan2(ship.vx, -ship.vy);
 					const { length } = pilot.stats;
@@ -1061,6 +1162,7 @@ export class NpcCombat {
 			const foe = friendly
 				? fighter.flown && this.enemyFor(fighter.flown, ships, renderer)
 				: this.markFor(fighter, fighter.flown ?? here.get(id), player, ships, renderer);
+			fighter.patient = fighter.tends && isAngry(fighter) ? this.patientOf(fighter, ships) : null;
 			this.steer(fighter, foe || null, dt);
 			const angry = isAngry(fighter);
 			if (!angry)
@@ -1069,16 +1171,21 @@ export class NpcCombat {
 			const state = fighter.flown ?? here.get(id);
 			// The others nearby can't be aimed at, but a blast still catches them.
 			const around = ships.filter(([other]) => other !== id).map(([, ship]) => ship);
-			const bystanders = ships
-				.filter(([other]) => other !== id)
+			const side = fighter.medic ? this.sideOf(fighter) : '';
+			const bystanders: SeenShip[] = ships
+				.filter(([other]) => other !== id && other !== foe?.id)
 				.map(([other, ship]) => ({
 					id: other,
 					x: ship.x,
 					y: ship.y,
 					vx: ship.vx,
 					vy: ship.vy,
-					size: SHIPS[ship.shipClass].stats.length
+					size: SHIPS[ship.shipClass].stats.length,
+					shielded: this.shielded(other),
+					mend: !!side && (this.wholeOf(other, side) ?? 1) < NEEDS_MENDING
 				}));
+			// The player's own craft can mend the player too.
+			if (friendly && fighter.medic && player?.hurt) bystanders.push({ ...player, mend: true });
 			shots.ships = foe ? [{ ...foe, hostile: true }, ...bystanders] : bystanders;
 			shots.locked = foe?.id ?? null;
 			shots.threats = friendly ? enemyThreats : [...threats, ...wingThreats];
@@ -1099,12 +1206,20 @@ export class NpcCombat {
 					allows: (mounted: MountedWeapon) =>
 						!!seen && !(backing && mounted.mount === 'gun') && fighter.sense.wants(mounted, seen)
 				};
-				shots.reloadScale = partEffects(fighter.parts).reload;
-				shots.fire(state, fights ? all : [], trigger, dt, rocks, (weapon, shot) =>
+				const ails = ailing(fighter);
+				shots.reloadScale = partEffects(fighter.parts).reload * ails.reload;
+				shots.jitter = ails.scrambled * SCRAMBLED_AIM;
+				shots.fire(state, fights && !ails.offline ? all : [], trigger, dt, rocks, (weapon, shot) =>
 					renderer.muzzle(id, state, weapon, shot)
 				);
 			}
 			for (const hit of shots.step(dt, rocks)) {
+				if (hit.weapon.mends) {
+					const ally = hit.ship ? this.fighters.get(hit.ship) : undefined;
+					if (ally) mend(ally, SHIPS[ally.shipClass].specs, hit.weapon.mends, hit.share);
+					else if (hit.ship && hit.ship === player?.id) hits.push({ ...hit, by: id });
+					continue;
+				}
 				if (hit.ship && (friendly || hit.ship !== player?.id)) hits.push({ ...hit, by: id });
 				else hits.push(hit.ship ? { ...hit, share: hit.share * EASE } : hit);
 			}
@@ -1137,21 +1252,27 @@ export class NpcCombat {
 	}
 
 	/** Brings a squad of hunters out of hyperspace near the player. Returns the ships, to dress them. */
-	hunt(squad: HunterSquad, near: ShipState, distance: number): [string, ShipState][] {
+	hunt(
+		squad: HunterSquad,
+		near: ShipState,
+		distance: number,
+		patience = HUNTER_PATIENCE
+	): [string, ShipState][] {
 		const n = ++this.squads;
 		const angle = Math.random() * Math.PI * 2;
 		const heading = angle + Math.PI;
 		const [fx, fy] = [Math.sin(heading), -Math.cos(heading)];
 		const members = [
-			{ ship: squad.leader.ship, name: squad.leader.name },
-			...squad.wings.flatMap(({ ship, count: [low, high] }) =>
+			{ ship: squad.leader.ship, name: squad.leader.name, kit: squad.leader.kit },
+			...squad.wings.flatMap(({ ship, kit, count: [low, high] }) =>
 				Array.from({ length: low + Math.floor(Math.random() * (high - low + 1)) }, () => ({
 					ship,
-					name: ''
+					name: '',
+					kit
 				}))
 			)
 		];
-		const arrived: [string, ShipState][] = members.map(({ ship, name }, i) => {
+		const arrived: [string, ShipState][] = members.map(({ ship, name, kit }, i) => {
 			const id = `hunter-${n}-${i}`;
 			// A loose wedge behind the leader.
 			const [back, across] = [
@@ -1171,11 +1292,11 @@ export class NpcCombat {
 				landed: null,
 				jumping: false
 			};
-			const fighter = this.fighter(id, ship, 'pirates', 'hunters');
+			const fighter = this.fighter(id, ship, 'pirates', kit ?? 'hunters');
 			fighter.info = { name: name || `${squad.callsign} ${i + 1}`, faction: 'pirates' };
 			fighter.squad = `${squad.id}:${n}`;
 			fighter.leads = i === 0;
-			fighter.patience = HUNTER_PATIENCE;
+			fighter.patience = patience;
 			this.engage(fighter, state, 'fighting');
 			const { length } = SHIPS[ship].stats;
 			this.events.push({ kind: 'jumped', x: state.x, y: state.y, heading, length });
@@ -1185,6 +1306,14 @@ export class NpcCombat {
 		this.speak(leader, 'hunter-arrives', { always: true });
 		if (wing) this.speak(wing, 'hunter-joins', { always: true, chance: 0.6 });
 		return arrived;
+	}
+
+	/** How many squads of hunters are around. */
+	get squadsOut(): number {
+		const out = new Set<string>();
+		for (const { squad, mood } of this.fighters.values())
+			if (squad && mood !== 'gone' && mood !== 'derelict' && mood !== 'wrecked') out.add(squad);
+		return out.size;
 	}
 
 	/** Whether a squad of hunters is around. */

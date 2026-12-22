@@ -8,6 +8,8 @@ import type { Shots } from './shots';
 export type WeaponUse =
 	| 'defense'
 	| 'mining'
+	| 'repair'
+	| 'tractor'
 	| 'push'
 	| 'beam'
 	| 'rapid'
@@ -22,6 +24,8 @@ export type WeaponUse =
 export function useOf(weapon: Weapon): WeaponUse {
 	if (weapon.auto || weapon.turret?.intercepts) return 'defense';
 	if ((weapon.rocks ?? 1) > 2 || weapon.turret?.targets === 'rocks') return 'mining';
+	if (weapon.mends) return 'repair';
+	if (weapon.tractor) return 'tractor';
 	if (!weapon.damage.shield && !weapon.damage.hull) return 'push';
 	if (weapon.guidance === 'bomb') return 'bomb';
 	if (weapon.guidance === 'torpedo') return 'torpedo';
@@ -260,6 +264,11 @@ export class WeaponSense {
 				return true;
 			case 'mining':
 				return false;
+			case 'repair':
+				// Its turret only fires once it has found someone on its side to mend.
+				return true;
+			case 'tractor':
+				return share < 0.95;
 			case 'push':
 				return share < 0.4;
 			case 'beam':

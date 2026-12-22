@@ -3,14 +3,17 @@ import {
 	effectsOf,
 	fuelCapacityOf,
 	JUMP_FUEL,
+	massOf,
 	toughnessOf
 } from '$lib/data/orbitalVelocity/outfits';
 import {
 	isBreaking,
 	isDerelict,
+	mend,
 	recover,
 	takeHit,
 	wholeParts,
+	type Ailments,
 	type PartHealth,
 	type Toughness
 } from '$lib/orbitalVelocity/combat';
@@ -32,6 +35,9 @@ export class Condition implements Toughness {
 	fuel = 0;
 	/** Seconds that the shield is kept from recharging, after an ion or EMP hit. */
 	stalled = 0;
+	ailments: Ailments = {};
+	burning = { left: 0, rate: 0 };
+	mass = 1;
 
 	constructor(ship: SavedShip) {
 		this.restore(ship);
@@ -42,6 +48,7 @@ export class Condition implements Toughness {
 	restore(ship: SavedShip, internals = 1): void {
 		const { shield, health } = toughnessOf(ship);
 		Object.assign(this, { shield, health, hull: health, stalled: 0, breach: 0 });
+		Object.assign(this, { ailments: {}, burning: { left: 0, rate: 0 }, mass: massOf(ship) });
 		this.parts = { ...wholeParts(), internals };
 		this.strain = freshStrain(shield);
 	}
@@ -58,6 +65,7 @@ export class Condition implements Toughness {
 	step(dt: number, ship: SavedShip): void {
 		const most = toughnessOf(ship);
 		this.hull = most.health;
+		this.mass = massOf(ship);
 		recover(this, most, dt);
 		this.fuel = Math.min(fuelCapacityOf(ship), this.fuel + effectsOf(ship).fuelRegen * dt);
 	}
@@ -76,6 +84,11 @@ export class Condition implements Toughness {
 	hit(weapon: Weapon, share: number, ship: SavedShip, zone?: number): 'shield' | 'hull' {
 		if (this.breaking) return 'hull';
 		return takeHit(this, weapon, share, effectsOf(ship).resist, zone);
+	}
+
+	/** Takes one hit of a repair beam, `share` of it. */
+	mend(weapon: Weapon, share: number, ship: SavedShip): void {
+		if (weapon.mends) mend(this, toughnessOf(ship), weapon.mends, share);
 	}
 
 	/** Takes damage off the shield first. Rocks never take the hull's last point. */

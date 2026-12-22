@@ -52,6 +52,7 @@
 	import { distanceToJumpRange, Jump, jumpHint } from '$lib/orbitalVelocity/jump';
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
+		AilmentKind,
 		Asteroid,
 		CombatRecord,
 		FactionId,
@@ -126,9 +127,10 @@
 	import { Magazine } from './npcWeapons';
 	import { scrambleText } from './scrambleText';
 	import { Hunted } from './hunters';
+	import { HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
 	import { regionOf } from '$lib/data/orbitalVelocity/regions';
-	import { showImpact } from './impacts';
+	import { ImpactFlares, showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
 	import GameHelp from './GameHelp.svelte';
 	import HailWindow, { type Hail } from './HailWindow.svelte';
@@ -148,7 +150,7 @@
 	import { Wireframes } from './wireframe';
 	import { Wrecks } from './wrecks';
 	import { Zoom } from './zoom';
-	import { PART_NAMES, partEffects, SHIP_PARTS } from '$lib/orbitalVelocity/combat';
+	import { ailing, PART_NAMES, partEffects, SHIP_PARTS } from '$lib/orbitalVelocity/combat';
 
 	const SEND_MS = 66;
 	const IDLE_SEND_MS = 1000;
@@ -321,6 +323,18 @@
 	let ownGone = false;
 	/** When the own ship was last hit while derelict, and how fast it tumbles. */
 	let derelictHit = 0;
+	const flares = new ImpactFlares();
+	/** What hits have left the ship with, as of the last frame, to say so when something new sets in. */
+	let ailed = new Set<AilmentKind>();
+	const AILMENT_SET_IN: Record<AilmentKind, string> = {
+		emp: 'EMP hit. Weapons are offline',
+		overheat: 'Weapons are overheating and slow to reload',
+		slow: 'Something has hold of the ship. The engines are straining',
+		interdict: 'The jump drive is being held. No hyperspace until it clears',
+		scramble: 'Instruments and aim are being scrambled'
+	};
+	/** Radians the pilot's shots stray by when their aim is scrambled all the way. */
+	const SCRAMBLED_AIM = 0.25;
 	let tumble = 0;
 	/** How close a derelict's hull has to be to board it, in pixels, and how fast it can be moving against the own ship. */
 	const BOARDING_REACH = 60;
@@ -905,8 +919,18 @@
 		const cycler = cycling ? cyclerMount() : null;
 		if (cycler) stepCycler(cycler);
 		const armed = cycler ? [cycler] : weaponsOn(ownShip);
-		const weapons = away || condition.derelict ? [] : armed;
-		shots.reloadScale = partEffects(condition.parts).reload;
+		const ails = ailing(condition);
+		const weapons = away || condition.derelict || ails.offline ? [] : armed;
+		shots.reloadScale = partEffects(condition.parts).reload * ails.reload;
+		shots.jitter = ails.scrambled * SCRAMBLED_AIM;
+		malfunctions.jammed = ails.scrambled * 0.8;
+		const kinds = new Set(Object.keys(condition.ailments) as AilmentKind[]);
+		for (const kind of kinds) if (!ailed.has(kind)) notify(AILMENT_SET_IN[kind]);
+		ailed = kinds;
+		if (ails.grounded && jump?.cancel()) {
+			jump = null;
+			notify('The jump drive is being held. Jump called off');
+		}
 		shots.modes = cycler ? [] : fireModes;
 		const around = inReach();
 		shots.ships = around.map(([id, { x, y, vx, vy, shipClass }]) => ({
@@ -916,12 +940,16 @@
 			vx,
 			vy,
 			size: SHIPS[shipClass].stats.length,
-			hostile: combat.isHostile(id)
+			hostile: combat.isHostile(id),
+			shielded: !traders.has(id) || combat.shielded(id),
+			mend: combat.isEscort(id) && needsMending(id)
 		}));
 		shots.locked = targetShip;
 		shots.threats = combat.threats();
 		shots.finder = (x, y) =>
-			around.find(([, ship]) => ships.covers(ship, x - ship.x, y - ship.y))?.[0] ?? null;
+			around.find(([id, ship]) =>
+				ships.covers(ship, x - ship.x, y - ship.y, !traders.has(id) || combat.shielded(id))
+			)?.[0] ?? null;
 		if (launcher && !weapons.some(({ weapon }) => weapon.id === launcher)) launcher = null;
 		const trigger = {
 			guns: keys.fire,
@@ -957,7 +985,12 @@
 						size: SHIPS[me.shipClass].stats.length,
 						name: nameOf(myId),
 						shield: condition.shield / (toughnessOf(ownShip).shield || 1),
-						covers: (x: number, y: number) => ships.covers(me, x - me.x, y - me.y)
+						shielded: condition.shield > 0,
+						hurt:
+							condition.shield < toughnessOf(ownShip).shield * 0.97 ||
+							condition.health < condition.hull,
+						covers: (x: number, y: number) =>
+							ships.covers(me, x - me.x, y - me.y, condition.shield > 0)
 					};
 		const placed = defenses.placed(system);
 		const angry = combat.angryFactions();
@@ -973,9 +1006,11 @@
 		);
 		showHits(combat.step(dt, fighting, foe, shots.flying(), scene.asteroids, ships));
 		combat.keep((id) => traders.has(id));
-		const arrival = hunted.step(dt, !!foe && !inHyperspace && !combat.hunting, !!hostile);
+		const raid = system.id === HUNTER_RAID.system;
+		const room = raid ? combat.squadsOut < HUNTER_RAID.squads : !combat.hunting;
+		const arrival = hunted.step(dt, !!foe && !inHyperspace && room, !!hostile, raid);
 		if (arrival) {
-			const hunters = combat.hunt(arrival.squad, me, arrival.distance);
+			const hunters = combat.hunt(arrival.squad, me, arrival.distance, arrival.patience);
 			addLocalShips();
 			for (const [id, ship] of hunters) dressNpc(id, ship.shipClass);
 		}
@@ -1046,10 +1081,23 @@
 	const zoneOf = (ship: ShipState, x: number, y: number) =>
 		zoneAt(...onShip(ship.angle, lengthOf(ship) / 2, x - ship.x, y - ship.y));
 
+	/** Whether one of the pilot's own craft has anything for a repair beam to mend. */
+	function needsMending(id: string): boolean {
+		const left = combat.conditionOf(id);
+		return !!left && (left.shield < 0.97 || left.hull < 1);
+	}
+
 	/** Shows where shots landed. `own` ones count toward the pilot's record. */
 	function showHits(hits: ShotHit[], own = false) {
 		for (const hit of hits) {
 			const { x, y, rock, weapon, broke, share } = hit;
+			// Tractor and repair beams do no harm, so they throw nothing up where they land.
+			const quiet = !weapon.damage.shield && !weapon.damage.hull;
+			if (weapon.mends) {
+				if (hit.ship === myId) condition.mend(weapon, share, ownShip);
+				else if (hit.ship) combat.mended(hit.ship, weapon, share);
+				continue;
+			}
 			if (rock) {
 				if (own && broke) record('rock');
 				showImpact(effects, hit, 'rock');
@@ -1060,8 +1108,15 @@
 				// Blasts and near misses light less of the shield than a square hit.
 				const derelict = condition.derelict;
 				const on = condition.hit(weapon, share, ownShip, zoneOf(me, x, y));
+				if (weapon.tractor && !condition.derelict) {
+					const pull = (weapon.tractor * share) / Math.max(condition.mass, 1);
+					me.vx -= Math.sin(hit.angle) * pull;
+					me.vy += Math.cos(hit.angle) * pull;
+				}
+				if (quiet) continue;
 				if (on === 'shield') ships.hitShield(myId, me, x - me.x, y - me.y, 0.5 + share / 2, weapon);
 				showImpact(effects, hit, on);
+				flares.add(hit, on);
 				if (condition.derelict) derelictHit = performance.now();
 				if (condition.derelict && !derelict) {
 					const way = Math.random() < 0.5 ? -1 : 1;
@@ -1084,9 +1139,12 @@
 				: hit.by && !combat.isEscort(hit.by)
 					? combat.splashed(hit.ship, struck, weapon, share, hit.by, zoneOf(struck, x, y))
 					: combat.struck(hit.ship, struck, weapon, share, inReach(), zoneOf(struck, x, y));
+			if (weapon.tractor) combat.tug(hit.ship, hit.angle, weapon.tractor * share);
+			if (quiet) continue;
 			if (result.on === 'shield')
 				ships.hitShield(hit.ship, struck, x - struck.x, y - struck.y, 0.5 + share / 2, weapon);
 			showImpact(effects, hit, result.on);
+			flares.add(hit, result.on);
 			if (result.provoked) targetShip ??= hit.ship;
 			const after = own ? combat.downOf(hit.ship) : null;
 			if (after && after !== before)
@@ -1532,6 +1590,8 @@
 			return notify('Jump called off');
 		}
 		if (condition.derelict) return notify(NO_POWER);
+		if (ailing(condition).grounded)
+			return notify('The jump drive is being held. No hyperspace until it clears');
 		if (!course) return notify('Pick a system on the map first (M)');
 		if (port) return notify(`Course set for ${course.name}. Take off to jump`);
 		if (distanceToJumpRange(me, jumpDistanceOf(ownShip))) return;
@@ -2117,7 +2177,9 @@
 			keepInSystem();
 			return;
 		}
-		const { drive, turn } = partEffects(condition.parts);
+		const parts = partEffects(condition.parts);
+		const { turn } = parts;
+		const drive = parts.drive * ailing(condition).drive;
 		const whole = statsOf(ownShip);
 		const flown = {
 			...whole,
@@ -2691,7 +2753,7 @@
 					stage.zoom(shipScale * (jump?.scale ?? 1));
 					stage.alpha = fade.shown;
 					const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
-					ships.strainShield(myId, condition.shield > 0 ? heatOf(condition.strain) : null);
+					ships.strainShield(myId, heatOf(condition.strain), condition.shield > 0);
 					ships.draw(myId, mine, 0, 0, ownPaint(), light, ownWeapons());
 				});
 			};
@@ -2741,7 +2803,11 @@
 					stage.lights.draw();
 					stage.translate(x, y);
 					stage.zoom(scale);
-					ships.strainShield(id, traders.has(id) ? heatOf(combat.strainOf(id)) : null);
+					ships.strainShield(
+						id,
+						traders.has(id) ? heatOf(combat.strainOf(id)) : null,
+						!traders.has(id) || combat.shielded(id)
+					);
 					ships.draw(id, ship, 0, 0, paint, light, weapons);
 				});
 				const [sx, sy] = [x * near, y * near];
@@ -2790,6 +2856,7 @@
 				zoomed(() => {
 					shots.addShots(stage, cx, cy);
 					combat.addShots(stage, cx, cy);
+					flares.draw(stage.lights, cx, cy);
 					wrecks.addLights(stage, cx, cy);
 					for (const [id, ship] of shown) {
 						const theirs = combat.shotsOf(id);

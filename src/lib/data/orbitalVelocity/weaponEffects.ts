@@ -132,6 +132,8 @@ export const MUZZLES: Record<ShotLook, MuzzleStyle> = {
 	slug: { tongue: 1.8, sides: 1.1, ring: false, heat: 0.9, smoke: 1, sparks: 2 },
 	shell: { tongue: 3.2, sides: 2, ring: true, heat: 0.9, smoke: 7, sparks: 8 },
 	rail: { tongue: 6, sides: 0, ring: true, heat: 1, smoke: 0, sparks: 10 },
+	dark: { tongue: 1.2, sides: 0, ring: false, heat: 0, smoke: 5, sparks: 0 },
+	hot: { tongue: 1.6, sides: 0.9, ring: false, heat: 0.35, smoke: 2, sparks: 4 },
 	plasma: { tongue: 1.2, sides: 0, ring: true, heat: 0.5, smoke: 0, sparks: 6 },
 	ion: { tongue: 1, sides: 0.9, ring: true, heat: 0.8, smoke: 0, sparks: 5 },
 	flak: { tongue: 1.6, sides: 1.3, ring: false, heat: 0.9, smoke: 3, sparks: 3 },
@@ -143,5 +145,13 @@ export const MUZZLES: Record<ShotLook, MuzzleStyle> = {
 	beam: { tongue: 1.4, sides: 0, ring: false, heat: 0.7, smoke: 0, sparks: 0 },
 	lance: { tongue: 2.6, sides: 0, ring: true, heat: 1, smoke: 0, sparks: 6 },
 	mining: { tongue: 1, sides: 0, ring: false, heat: 0.6, smoke: 0, sparks: 0 },
-	repulsor: { tongue: 0, sides: 0, ring: true, heat: 0.2, smoke: 0, sparks: 0 }
+	repulsor: { tongue: 0, sides: 0, ring: true, heat: 0.2, smoke: 0, sparks: 0 },
+	phase: { tongue: 0.8, sides: 0, ring: true, heat: 0.4, smoke: 0, sparks: 3 },
+	flechette: { tongue: 1.4, sides: 0.5, ring: false, heat: 0.8, smoke: 0, sparks: 1 },
+	melt: { tongue: 1.6, sides: 0, ring: false, heat: 0.9, smoke: 0, sparks: 0 },
+	prism: { tongue: 1.2, sides: 0, ring: true, heat: 1, smoke: 0, sparks: 0 },
+	needle: { tongue: 2.2, sides: 0, ring: false, heat: 0.8, smoke: 0, sparks: 0 },
+	helix: { tongue: 1.2, sides: 0.6, ring: false, heat: 0.6, smoke: 0, sparks: 0 },
+	tractor: { tongue: 0, sides: 0, ring: true, heat: 0.2, smoke: 0, sparks: 0 },
+	repair: { tongue: 0, sides: 0, ring: true, heat: 0.3, smoke: 0, sparks: 0 }
 };

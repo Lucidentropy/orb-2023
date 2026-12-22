@@ -60,17 +60,19 @@ function heatUp(strain: ShieldStrain, zone: number, amount: number): void {
 }
 
 /**
- * What a shield hit of `amount` on `zone` does: heats the zone, and returns how much of the shield
- * it takes after the zone's heat and the share of its hull damage that gets through a broken zone.
+ * What a shield hit of `amount` on `zone` does: heats the zone, `heats` times as much for weapons
+ * made to break shields, and returns how much of the shield it takes after the zone's heat and the
+ * share of its hull damage that gets through a broken zone.
  */
 export function strainHit(
 	strain: ShieldStrain,
 	zone: number,
-	amount: number
+	amount: number,
+	heats = 1
 ): { drain: number; bleed: number } {
 	const broken = strain.broken[zone];
 	const drain = amount * (1 + HOT_DRAIN * Math.min(1, strain.heat[zone]));
-	heatUp(strain, zone, drain / Math.max(1, strain.full * HEAT_HOLDS));
+	heatUp(strain, zone, (drain * heats) / Math.max(1, strain.full * HEAT_HOLDS));
 	return { drain, bleed: broken ? BLEED : 0 };
 }
 

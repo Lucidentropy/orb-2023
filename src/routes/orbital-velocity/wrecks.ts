@@ -8,8 +8,9 @@ import type { LoosePiece, ShipRenderer } from './shipRenderer';
 import { drawBoom, type DrawnBoom } from './shotDrawing';
 import type { Stage } from './stage';
 
-/** The share of its hull a ship has left when it starts to show holes, smoke and fire. */
-const SCARRED = 0.6;
+/** How much of a ship's hull is holes and burns at the first scratch, and with no hull left. */
+const SCARS: [number, number] = [0.015, 0.3];
+/** The share of its hull a ship has left when it starts to spark, smoke and burn. */
 const SPARKING = 0.75;
 const SMOKING = 0.55;
 const BURNING = 0.3;
@@ -105,7 +106,7 @@ export class Wrecks {
 	show(id: string, ship: ShipState, hull: number, down: 'derelict' | 'wrecked' | null): void {
 		let wreck = this.wrecks.get(id);
 		if (!wreck) {
-			if (hull >= SPARKING && !down) return;
+			if (hull >= 1 && !down) return;
 			wreck = {
 				ship,
 				length: SHIPS[ship.shipClass].stats.length,
@@ -412,13 +413,13 @@ export class Wrecks {
 			wreck.since += dt;
 			switch (wreck.phase) {
 				case 'damaged': {
-					if (wreck.hull >= SPARKING) {
+					if (wreck.hull >= 1) {
 						this.forget(id);
 						continue;
 					}
 					this.smoulder(effects, wreck, dt);
-					const damage = Math.max(0, (SCARRED - wreck.hull) / SCARRED) * 0.3;
-					this.renderer.wreck(id, damage ? { damage, dark: false } : null);
+					const damage = SCARS[0] + (SCARS[1] - SCARS[0]) * Math.min(1, 1 - wreck.hull);
+					this.renderer.wreck(id, { damage, dark: false });
 					break;
 				}
 				case 'derelict':

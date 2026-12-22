@@ -37,6 +37,8 @@ export class Malfunctions {
 	private fresh: ShipSystem[] = [];
 	/** How badly the internals are damaged, 0 to 1, as of the last step. */
 	damage = 0;
+	/** Interference from outside, as from a weapon that scrambles instruments, 0 to 1. */
+	jammed = 0;
 
 	/** Moves outages and interference on, for internals working at `internals`, 0 to 1. */
 	step(dt: number, internals: number): void {
@@ -77,7 +79,7 @@ export class Malfunctions {
 
 	/** How strong the interference across the instruments is now, 0 for none, up to 1. */
 	get interference(): number {
-		return this.burst ? this.strength : 0;
+		return Math.max(this.burst ? this.strength : 0, this.jammed);
 	}
 
 	/** Puts everything right, as a port does. */

@@ -13,6 +13,16 @@ export type AmmoId =
 	| 'deluges'
 	| 'clusters'
 	| 'interceptors'
+	| 'hornets'
+	| 'cruiseMissiles'
+	| 'javelins'
+	| 'breakers'
+	| 'empMissiles'
+	| 'scorchers'
+	| 'snares'
+	| 'anchors'
+	| 'breachSlugs'
+	| 'blackSlugs'
 	| 'torpedoes'
 	| 'heavyTorpedoes'
 	| 'empTorpedoes'
@@ -44,6 +54,16 @@ export const AMMO: Record<AmmoId, Ammo> = {
 	deluges: { name: 'Deluge racks', price: 900 },
 	clusters: { name: 'Cluster missiles', price: 300 },
 	interceptors: { name: 'Interceptors', price: 60 },
+	hornets: { name: 'Hornet packs', price: 110 },
+	cruiseMissiles: { name: 'Cruise missiles', price: 2400 },
+	javelins: { name: 'Javelins', price: 320 },
+	breakers: { name: 'Breaker missiles', price: 240 },
+	empMissiles: { name: 'EMP missiles', price: 380 },
+	scorchers: { name: 'Scorcher missiles', price: 280 },
+	snares: { name: 'Snare missiles', price: 180 },
+	anchors: { name: 'Anchor missiles', price: 450 },
+	breachSlugs: { name: 'Breach slugs', price: 70 },
+	blackSlugs: { name: 'Black slugs', price: 60 },
 	torpedoes: { name: 'Torpedoes', price: 600 },
 	heavyTorpedoes: { name: 'Heavy torpedoes', price: 1500 },
 	empTorpedoes: { name: 'EMP torpedoes', price: 900 },
@@ -75,6 +95,17 @@ export const WEAPON_AMMO: Partial<Record<WeaponId, { ammo: AmmoId; rounds: numbe
 	cluster: { ammo: 'clusters', rounds: 6 },
 	'missile-turret': { ammo: 'missiles', rounds: 10 },
 	interceptor: { ammo: 'interceptors', rounds: 16 },
+	hornet: { ammo: 'hornets', rounds: 10 },
+	'cruise-missile': { ammo: 'cruiseMissiles', rounds: 2 },
+	javelin: { ammo: 'javelins', rounds: 8 },
+	breaker: { ammo: 'breakers', rounds: 8 },
+	'emp-missile': { ammo: 'empMissiles', rounds: 5 },
+	scorcher: { ammo: 'scorchers', rounds: 6 },
+	snare: { ammo: 'snares', rounds: 8 },
+	anchor: { ammo: 'anchors', rounds: 4 },
+	'breach-turret': { ammo: 'breachSlugs', rounds: 20 },
+	'shadow-rail': { ammo: 'blackSlugs', rounds: 24 },
+	'shadow-turret': { ammo: 'blackSlugs', rounds: 20 },
 	torpedo: { ammo: 'torpedoes', rounds: 4 },
 	'heavy-torpedo': { ammo: 'heavyTorpedoes', rounds: 2 },
 	'emp-torpedo': { ammo: 'empTorpedoes', rounds: 3 },

@@ -66,6 +66,52 @@ export const TEST_SHIPS: TestShip[] = [
 		]
 	},
 	{
+		id: 'new-missiles',
+		name: 'Special missiles',
+		purpose:
+			'A corvette with hornets, javelins, breakers and snares, and a repair and a tractor turret.',
+		shipClass: 'corvette',
+		gun: ['hornet-pod', 'javelin-launcher', 'breaker-launcher', 'snare-launcher'],
+		turret: ['repair-turret', 'tractor-turret', 'point-defense'],
+		outfits: ['extra-racking', 'afterburner', 'shield-booster', 'nav-computer']
+	},
+	{
+		id: 'beam-line',
+		name: 'Beams and breakers',
+		purpose:
+			'A destroyer with the melter, longbow, phase cannon and needler, every new turret, and EMP, scorcher, anchor and cruise missiles to switch between.',
+		shipClass: 'destroyer',
+		gun: [
+			'melter',
+			'longbow',
+			'phase-cannon',
+			'needler',
+			'emp-launcher',
+			'scorcher-launcher',
+			'anchor-launcher',
+			'cruise-launcher'
+		],
+		turret: [
+			'melter-turret',
+			'breach-turret',
+			'prism-turret',
+			'helix-turret',
+			'phase-turret',
+			'tractor-turret'
+		],
+		outfits: ['extra-racking', 'shield-booster', 'shield-capacitor', 'nav-computer']
+	},
+	{
+		id: 'slug-line',
+		name: 'Slugs and hot rounds',
+		purpose:
+			'A destroyer with the shadow rail, furnace cannon and slag gun, and shadow rail and furnace turrets.',
+		shipClass: 'destroyer',
+		gun: ['shadow-rail', 'furnace-cannon', 'slag-gun', 'railgun'],
+		turret: ['furnace-turret', 'shadow-turret', 'furnace-turret'],
+		outfits: ['extra-racking', 'shield-booster', 'nav-computer']
+	},
+	{
 		id: 'mining-rig',
 		name: 'Mining rig',
 		purpose: 'A miner with mining lasers and turrets, for breaking up rocks.',

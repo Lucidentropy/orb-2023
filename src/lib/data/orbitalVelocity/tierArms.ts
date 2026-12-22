@@ -18,32 +18,93 @@ const TIERS: TierArms[] = [
 	{
 		guns: [0.5, 2],
 		turrets: [0.5, 1],
-		gun: ['laser', 'autocannon', 'pulse-laser'],
+		gun: ['laser', 'autocannon', 'pulse-laser', 'furnace-cannon'],
 		turret: ['laser-turret', 'autocannon-turret']
 	},
 	{
 		guns: [0.6, 4],
 		turrets: [0.5, 3],
-		gun: ['pulse-laser', 'autocannon', 'scatter-gun', 'rotary-cannon'],
-		turret: ['laser-turret', 'autocannon-turret', 'point-defense']
+		gun: [
+			'pulse-laser',
+			'autocannon',
+			'scatter-gun',
+			'rotary-cannon',
+			'needler',
+			'scrambler',
+			'furnace-cannon',
+			'slag-gun'
+		],
+		turret: [
+			'laser-turret',
+			'autocannon-turret',
+			'point-defense',
+			'melter-turret',
+			'furnace-turret'
+		]
 	},
 	{
 		guns: [0.8, 6],
 		turrets: [0.75, 8],
-		gun: ['heavy-laser', 'mass-driver', 'rotary-cannon', 'ion-cannon', 'pulse-laser'],
-		turret: ['autocannon-turret', 'beam-turret', 'flak-turret']
+		gun: [
+			'heavy-laser',
+			'mass-driver',
+			'rotary-cannon',
+			'ion-cannon',
+			'pulse-laser',
+			'needler',
+			'melter',
+			'phase-cannon',
+			'slag-gun'
+		],
+		turret: [
+			'autocannon-turret',
+			'beam-turret',
+			'flak-turret',
+			'melter-turret',
+			'prism-turret',
+			'furnace-turret'
+		]
 	},
 	{
 		guns: [1, Infinity],
 		turrets: [1, Infinity],
-		gun: ['plasma-cannon', 'heavy-laser', 'lance', 'mass-driver'],
-		turret: ['beam-turret', 'plasma-turret', 'flak-turret', 'ion-turret', 'missile-turret']
+		gun: [
+			'plasma-cannon',
+			'heavy-laser',
+			'lance',
+			'mass-driver',
+			'phase-cannon',
+			'longbow',
+			'shadow-rail'
+		],
+		turret: [
+			'beam-turret',
+			'plasma-turret',
+			'flak-turret',
+			'ion-turret',
+			'missile-turret',
+			'prism-turret',
+			'helix-turret',
+			'phase-turret',
+			'breach-turret'
+		]
 	},
 	{
 		guns: [1, Infinity],
 		turrets: [1, Infinity],
-		gun: ['lance', 'plasma-cannon', 'railgun'],
-		turret: ['plasma-turret', 'rail-turret', 'beam-turret', 'missile-turret']
+		gun: ['lance', 'plasma-cannon', 'railgun', 'longbow', 'phase-cannon', 'shadow-rail'],
+		turret: [
+			'plasma-turret',
+			'rail-turret',
+			'beam-turret',
+			'missile-turret',
+			'helix-turret',
+			'breach-turret',
+			'phase-turret',
+			'prism-turret',
+			'tractor-turret',
+			'shadow-turret'
+		]
 	}
 ];
 

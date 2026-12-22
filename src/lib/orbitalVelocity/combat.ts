@@ -1,4 +1,4 @@
-import type { DamageType, Weapon } from '$lib/types/orbitalVelocity';
+import type { AilmentKind, DamageType, Weapon, WeaponEffect } from '$lib/types/orbitalVelocity';
 import { coolStrain, strainHit, type ShieldStrain } from './shieldStrain';
 
 /**
@@ -38,6 +38,25 @@ export const wholeParts = (): PartHealth => ({
 	internals: 1
 });
 
+/** Something a hit left a ship with: seconds until it starts to wear off, and how strong it is, 0 to 1. */
+export interface Ailment {
+	left: number;
+	level: number;
+}
+export type Ailments = Partial<Record<AilmentKind, Ailment>>;
+
+/** The most a ship can be slowed, as a share of its speed. */
+const MOST_SLOW = 0.75;
+/** The share of an ailment's strength that wears off each second, once its time is up. */
+const WEARS_OFF = 1.4;
+/** A ship of this many tons feels all of a tractor's hold. Heavier ones feel less, never under `LEAST_HOLD`. */
+const HOLD_MASS = 60;
+const LEAST_HOLD = 0.12;
+/** How much of an effect reaches a ship through a shield that holds. */
+const SHIELDED = 0.5;
+/** How many times as long overheated weapons take to reload. */
+const OVERHEATED = 2.6;
+
 /** What a hit works on: how much shield and hull are left, and how long the shield is kept from recharging. */
 export interface Toughness {
 	shield: number;
@@ -50,7 +69,19 @@ export interface Toughness {
 	parts: PartHealth;
 	/** How hot each zone of its shield is, for ships whose shields wear in one place. */
 	strain?: ShieldStrain;
+	/** What hits have left it with for a while. */
+	ailments: Ailments;
+	/** Fire on its hull: seconds it has left, and the hull it takes off each second. */
+	burning: { left: number; rate: number };
+	/** In tons, for how much of a tractor's hold it feels. */
+	mass: number;
 }
+
+/** The parts of a weapon that decide what its hit does. */
+export type HitWeapon = Pick<
+	Weapon,
+	'damage' | 'type' | 'stall' | 'bypass' | 'strain' | 'breach' | 'ricochet' | 'burn' | 'effect'
+>;
 
 export type Resistance = Partial<Record<DamageType, number>>;
 
@@ -84,25 +115,115 @@ function hurtHull(ship: Toughness, amount: number): void {
  */
 export function takeHit(
 	ship: Toughness,
-	{ damage, type, stall = 0 }: Pick<Weapon, 'damage' | 'type' | 'stall'>,
+	weapon: HitWeapon,
 	share = 1,
 	resist: Resistance = {},
 	zone?: number
 ): 'shield' | 'hull' {
+	const { damage, type, stall = 0, burn, effect } = weapon;
 	const part = share * (1 - (resist[type] ?? 0));
 	ship.stalled = Math.max(ship.stalled, stall * part);
+	/** What only a hit on the hull itself does: it catches fire, and gets all of the weapon's effect. */
+	const bare = () => {
+		if (burn && burn.seconds > 0) {
+			const rate = (burn.hull * part) / burn.seconds;
+			const still = ship.burning.left > 0 ? ship.burning.rate : 0;
+			ship.burning = {
+				left: Math.max(ship.burning.left, burn.seconds),
+				rate: Math.max(still, rate)
+			};
+		}
+		if (effect) afflict(ship, effect, part);
+	};
 	if (ship.shield <= 0) {
 		hurtHull(ship, damage.hull * part);
+		bare();
 		return 'hull';
 	}
-	let onShield = damage.shield * part;
+	// A shot that glances off keeps most of its force.
+	let onShield = damage.shield * part * (weapon.ricochet ?? 1);
 	let bleed = 0;
 	if (ship.strain && zone !== undefined)
-		({ drain: onShield, bleed } = strainHit(ship.strain, zone, onShield));
+		({ drain: onShield, bleed } = strainHit(ship.strain, zone, onShield, weapon.strain));
 	const through = onShield > ship.shield ? 1 - ship.shield / onShield : 0;
 	ship.shield = Math.max(0, ship.shield - onShield);
-	hurtHull(ship, damage.hull * part * Math.max(through, bleed));
+	const holed = bleed * (weapon.breach ?? 1);
+	hurtHull(ship, damage.hull * part * Math.max(through, holed, weapon.bypass ?? 0));
+	if (bleed) bare();
+	else if (effect) afflict(ship, effect, part * SHIELDED);
 	return bleed ? 'hull' : 'shield';
+}
+
+/** Leaves a ship with a weapon's effect, `share` of it. */
+export function afflict(ship: Toughness, effect: WeaponEffect, share = 1): void {
+	const { kind, seconds, strength = 1 } = effect;
+	const had = ship.ailments[kind] ?? { left: 0, level: 0 };
+	const most = kind === 'slow' ? MOST_SLOW : 1;
+	if (seconds) {
+		ship.ailments[kind] = {
+			left: Math.max(had.left, seconds * share),
+			level: Math.min(most, Math.max(had.level, strength))
+		};
+		return;
+	}
+	// A hold that each hit adds to, which a heavy ship shrugs most of off.
+	const hold = Math.max(LEAST_HOLD, Math.min(1, Math.sqrt(HOLD_MASS / Math.max(ship.mass, 1))));
+	ship.ailments[kind] = {
+		left: had.left,
+		level: Math.min(most, had.level + strength * share * hold)
+	};
+}
+
+/** What a ship's ailments do to it just now. */
+export function ailing({ ailments }: Pick<Toughness, 'ailments'>) {
+	const level = (kind: AilmentKind) => ailments[kind]?.level ?? 0;
+	return {
+		/** The share of its thrust and top speed it has left. */
+		drive: 1 - level('slow'),
+		/** How many times as long its weapons take to reload. None fire while `offline`. */
+		reload: level('overheat') > 0.5 ? OVERHEATED : 1,
+		overheated: level('overheat') > 0.5,
+		offline: level('emp') > 0.5,
+		/** Held out of hyperspace. */
+		grounded: level('interdict') > 0.5,
+		/** How badly its instruments and aim are thrown off, 0 to 1. */
+		scrambled: level('scramble')
+	};
+}
+
+/** Wears a ship's ailments off, and has whatever is burning on its hull burn on. */
+function wearOff(ship: Toughness, dt: number): void {
+	for (const kind of Object.keys(ship.ailments) as AilmentKind[]) {
+		const one = ship.ailments[kind]!;
+		if (one.left > 0) one.left -= dt;
+		else one.level -= Math.max(one.level, 0.25) * WEARS_OFF * dt;
+		if (one.level <= 0.01) delete ship.ailments[kind];
+	}
+	if (ship.burning.left > 0) {
+		const seconds = Math.min(dt, ship.burning.left);
+		ship.burning.left -= seconds;
+		hurtHull(ship, ship.burning.rate * seconds);
+	}
+}
+
+/**
+ * Mends a ship with one hit of a repair beam, `share` of it: its shield, its hull, and its parts
+ * along with the hull. A derelict is past mending this way.
+ */
+export function mend(
+	ship: Toughness,
+	most: { shield: number; health: number },
+	{ shield, hull }: { shield: number; hull: number },
+	share = 1
+): void {
+	if (isDerelict(ship)) return;
+	ship.shield = Math.min(most.shield, ship.shield + shield * share);
+	const mended = Math.max(0, Math.min(most.health - ship.health, hull * share));
+	ship.health += mended;
+	ship.burning.left = 0;
+	for (const part of SHIP_PARTS)
+		if (part !== 'internals')
+			ship.parts[part] = Math.min(1, ship.parts[part] + mended / (ship.hull || 1));
 }
 
 /** What worn parts do to a ship: shares of its thrust and top speed, turning, rate of fire and shield recharge. */
@@ -124,6 +245,7 @@ export function recover(
 	most: { shield: number; health: number; shieldRecharge: number; healthRepair: number },
 	dt: number
 ): void {
+	wearOff(ship, dt);
 	if (isDerelict(ship)) return;
 	if (ship.strain) {
 		ship.strain.full = most.shield;
