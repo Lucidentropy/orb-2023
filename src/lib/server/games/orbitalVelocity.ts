@@ -45,11 +45,13 @@ import {
 	fuelCapacityOf
 } from '$lib/data/orbitalVelocity/outfits';
 import { NEW_PILOT, newShip, readPilotSave, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+import { afterPaying, canPay } from '$lib/data/orbitalVelocity/prices';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
 import { findSystem } from '$lib/data/orbitalVelocity/systems';
 import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
+import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
 import { Markets } from '$lib/server/games/ovMarkets';
 import { getGameSave, writeGameSave } from '$lib/server/games/saves';
 import { markOvPlayer } from '$lib/server/auth/users';
@@ -269,7 +271,9 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			standing,
 			record,
 			day,
-			surveys
+			surveys,
+			licenses,
+			dominated
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -279,7 +283,9 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			standing,
 			record,
 			day,
-			surveys
+			surveys,
+			licenses,
+			dominated
 		});
 
 		/** The market where a pilot is landed, the missions on its board and the ones people in its bar have. */
@@ -311,6 +317,24 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 		}
 
 		const refuse = (id: string, text: string) => room.send(id, { type: 'refused', text });
+
+		const dealings = new Dealings({
+			saveOf: (id) => accounts.get(id)?.save ?? null,
+			placeOf(id) {
+				const pilot = pilots.get(id);
+				return pilot ? { system: pilot.system, port: portOf(pilot) } : null;
+			},
+			keep(id, save) {
+				const account = accounts.get(id);
+				if (account) keep(id, account, save);
+			},
+			refuse,
+			send: (id, message) => room.send(id, message),
+			due(id, kind, gap) {
+				const account = accounts.get(id);
+				return !!account && due(account, kind, gap);
+			}
+		});
 
 		/** The pilots for hire in the bar where a pilot is landed, less those they've already hired. */
 		function sendHires(id: string, account: Account, pilot: Pilot): void {
@@ -500,7 +524,13 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 		 * Counts what a pilot did in a fight and changes their standing for it. Fights only happen in
 		 * the pilot's own browser, so this is taken on trust, with a gap between reports of a kind.
 		 */
-		function report(id: string, account: Account, event: unknown, faction: unknown): void {
+		function report(
+			id: string,
+			account: Account,
+			event: unknown,
+			faction: unknown,
+			shipClass?: unknown
+		): void {
 			if (!isCombatRecord(event)) return;
 			const now = Date.now();
 			const gap = event === 'rock' ? REPORT_GAP.rock : REPORT_GAP.other;
@@ -513,7 +543,10 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			const save = account.save!;
 			keep(id, account, {
 				...save,
-				record: counted(save.record, recordOf(event, side)),
+				record: counted(
+					save.record,
+					recordOf(event, side, isShipClass(shipClass) ? shipClass : undefined)
+				),
 				standing: standingAfter(save.standing, event, side)
 			});
 		}
@@ -774,6 +807,50 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			return left === fitted.fuel ? fitted : { ...fitted, fuel: left };
 		}
 
+		/**
+		 * Charges for a change of ship or of what it's fitted with, and pays for what was sold. Where
+		 * the port won't sell it, the pilot keeps the ship they had. Testers can ask for a change
+		 * that isn't a purchase.
+		 */
+		function bought(
+			id: string,
+			account: Account,
+			previous: Pilot | undefined,
+			next: SavedShip,
+			gratis: boolean
+		): SavedShip {
+			const save = account.save!;
+			const old = save.ship;
+			const fitOf = ({ shipClass, mounts, outfits, editions }: SavedShip) =>
+				JSON.stringify([shipClass, mounts, outfits, editions ?? []]);
+			if (!previous || fitOf(next) === fitOf(old)) return next;
+			if (gratis && account.tests) return next;
+			const bill = billFor(save, next, portOf(previous));
+			const refused =
+				bill.refused ??
+				(bill.cost > 0 && !canPay(save.credits, bill.cost)
+					? `Costs ${formatCredits(bill.cost)}, and you have ${formatCredits(save.credits)}`
+					: null);
+			if (refused) {
+				refuse(id, refused);
+				room.send(id, { type: 'yours', ship: old });
+				return old;
+			}
+			if (!bill.cost && !bill.ship) return next;
+			const spent = Math.max(0, bill.cost);
+			account.save = {
+				...save,
+				credits: afterPaying(save.credits, bill.cost),
+				record: counted(
+					save.record,
+					bill.ship ? { shipsBought: 1, shipSpend: spent } : { outfitSpend: spent }
+				)
+			};
+			account.changed = account.keeps;
+			room.send(id, holdings(account.save));
+			return next;
+		}
+
 		return {
 			join(player) {
 				const account = {
@@ -807,6 +884,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				pilots.delete(player.id);
 				const account = accounts.get(player.id);
 				accounts.delete(player.id);
+				dealings.forget(player.id);
 				if (!account) return;
 				const last = writing.get(player.id);
 				if (last) void last.then(() => store(player.id, account));
@@ -821,7 +899,8 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				if (update.type === 'escort') return escort(player.id, account, update);
 				if (update.type === 'survey') return survey(player.id, account, update.object);
 				if (update.type === 'record')
-					return report(player.id, account, update.event, update.faction);
+					return report(player.id, account, update.event, update.faction, update.shipClass);
+				if (isDealing(update.type)) return dealings.handle(player.id, update);
 				if (update.type === 'mission') {
 					const { id } = player;
 					if ('accept' in update) return takeMission(id, account, update.accept);
@@ -839,7 +918,13 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				if (!system && update.system !== null) return;
 				const previous = pilots.get(player.id);
 				if (previous && !canMove(previous, system, account.tests)) return;
-				const own = shipOf(account, previous, update);
+				const own = bought(
+					player.id,
+					account,
+					previous,
+					shipOf(account, previous, update),
+					update.gratis === true
+				);
 				const ship = readShip(update, system, previous?.ship, own);
 				if (!ship) return;
 
@@ -853,12 +938,16 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				if (system && previous && !previous.system && previous.from && previous.from !== system) {
 					const { escorts, left } = afterJump(account.save.escorts);
 					const changed = escorts !== account.save.escorts;
-					expire(player.id, account, {
-						...account.save,
-						escorts,
-						day: account.save.day + 1,
-						record: counted(account.save.record, { jumps: 1 })
-					});
+					expire(
+						player.id,
+						account,
+						paidForDay({
+							...account.save,
+							escorts,
+							day: account.save.day + 1,
+							record: counted(account.save.record, { jumps: 1 })
+						})
+					);
 					if (changed)
 						room.send(player.id, {
 							type: 'escorts',

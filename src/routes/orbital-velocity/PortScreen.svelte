@@ -1,28 +1,44 @@
 <script module lang="ts">
-	export type PortView = 'port' | 'shipyard' | 'outfitter' | 'ammo' | 'trade' | 'missions' | 'bar';
+	export type PortView =
+		| 'port'
+		| 'shipyard'
+		| 'outfitter'
+		| 'ammo'
+		| 'trade'
+		| 'missions'
+		| 'bar'
+		| 'office';
 </script>
 
 <script lang="ts">
 	import { magazinesOf, rearmOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { formatCredits, marketOf } from '$lib/data/orbitalVelocity/goods';
+	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { pardonCost, portFaction } from '$lib/data/orbitalVelocity/law';
 	import { cantTake, cargoSpaceOf, heldTons } from '$lib/data/orbitalVelocity/missions';
+	import { techOf } from '$lib/data/orbitalVelocity/prices';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type {
 		EscortOffer,
 		SavedEscort,
 		GoodId,
+		LicenseId,
 		MarketPrice,
 		MissionNews,
 		MissionOffer,
+		OvOutcome,
 		PilotHoldings,
 		SavedShip,
 		ShipClass,
 		ShipClassId,
 		ShipFit,
+		StarSystem,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
 	import Ammunition from './Ammunition.svelte';
+	import BarTalk from './BarTalk.svelte';
+	import PortOffice from './PortOffice.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Hires from './Hires.svelte';
 	import MissionOfferCard from './MissionOfferCard.svelte';
@@ -38,12 +54,20 @@
 		outfitter: 'Outfitter',
 		ammo: 'Ammunition',
 		trade: 'Trade',
-		missions: 'Missions'
+		missions: 'Missions',
+		office: 'Port office'
 	};
 
 	interface Props {
 		port: SystemObject;
 		system: string;
+		/** The system the port is in, for what its bar has heard. */
+		star: StarSystem;
+		/** The last throw of the dice in the bar. */
+		dice: Extract<OvOutcome, { type: 'gambled' }> | null;
+		ongamble: (stake: number) => void;
+		onlicense: (license: LicenseId) => void;
+		onpardon: () => void;
 		ship: SavedShip;
 		view: PortView;
 		/** Whether the system has loaded, so there's something to make a picture of. */
@@ -80,6 +104,11 @@
 	let {
 		port,
 		system,
+		star,
+		dice,
+		ongamble,
+		onlicense,
+		onpardon,
 		ship,
 		view,
 		ready,
@@ -120,7 +149,7 @@
 	let services = $derived.by(() => {
 		const open: Service[] = [];
 		if (port.shipyard)
-			open.push({ label: 'Shipyard', note: 'Look at ships, and swap yours', view: 'shipyard' });
+			open.push({ label: 'Shipyard', note: 'Buy a ship, and trade yours in', view: 'shipyard' });
 		if (port.outfitter)
 			open.push({ label: 'Outfitter', note: 'Weapons and equipment', view: 'outfitter' });
 		if (magazinesOf(ship).length) {
@@ -145,6 +174,17 @@
 			note: people ? `${bar.name} · Someone wants a word` : bar.name,
 			view: 'bar'
 		});
+		const faction = portFaction(port);
+		if (faction) {
+			const fee = pardonCost(port, holdings.standing);
+			open.push({
+				label: 'Port office',
+				note: fee
+					? `Settle with ${FACTIONS[faction].name} for ${formatCredits(fee)}`
+					: 'Licenses, and your record here',
+				view: 'office'
+			});
+		}
 		return open;
 	});
 
@@ -171,14 +211,16 @@
 
 <GameWindow
 	title={view === 'port' ? port.name : view === 'bar' ? bar.name : TITLES[view]}
-	kicker={view === 'port' ? `${system} system` : port.name}
+	kicker={view === 'port' ? `${system} system · Tech ${techOf(port)}` : port.name}
 	size="wide"
 	{aside}
 >
 	{#if view === 'shipyard'}
-		<Shipyard current={ship.shipClass} {preview} {onswap} />
+		<Shipyard current={ship.shipClass} {port} own={ship} {holdings} {preview} {onswap} />
 	{:else if view === 'outfitter'}
-		<Outfitter {ship} {diagram} {onfit} />
+		<Outfitter {ship} {port} {holdings} {diagram} {onfit} />
+	{:else if view === 'office'}
+		<PortOffice {port} {holdings} {onlicense} {onpardon} />
 	{:else if view === 'ammo'}
 		<div class="max-w-2xl">
 			<Ammunition {ship} credits={holdings.credits} landed {onrearm} />
@@ -232,6 +274,7 @@
 				</ul>
 			{/if}
 			<Hires pilots={hires} {escorts} credits={holdings.credits} {preview} {onhire} {ondismiss} />
+			<BarTalk system={star} {port} credits={holdings.credits} {dice} {ongamble} />
 		</div>
 	{:else}
 		{#if news && (news.done.length || news.failed.length || news.notes.length)}

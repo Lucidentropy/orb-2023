@@ -74,7 +74,9 @@ const CLIENTS: Record<GoodId, string[]> = {
 	machinery: ['a mining outfit', 'the dock workers', 'a water plant'],
 	electronics: ['a repair shop', 'a sensor array crew', 'a navigation office'],
 	medical: ['a clinic', 'the hospital', 'a field medic', 'a relief group'],
-	luxuries: ['a collector', 'a hotel', 'a retiring captain', 'a wedding party']
+	luxuries: ['a collector', 'a hotel', 'a retiring captain', 'a wedding party'],
+	arms: ['a mining camp', 'a private guard', 'a militia nobody has heard of'],
+	stims: ['a night shift', 'a ship’s doctor', 'someone who would rather not say']
 };
 
 const OPENINGS = [

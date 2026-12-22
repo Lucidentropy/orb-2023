@@ -211,6 +211,27 @@ export const TEST_SHIPS: TestShip[] = [
 			'faction-scanner',
 			'area-map'
 		]
+	},
+	{
+		id: 'raider',
+		name: 'Raider',
+		purpose:
+			'A destroyer with a cloaking device, a cargo scoop, a boarding crew and both scanners, for plunder, piracy and tribute.',
+		shipClass: 'destroyer',
+		gun: ['heavy-laser', 'ion-cannon'],
+		turret: ['beam-turret', 'ion-turret'],
+		outfits: [
+			'extra-racking',
+			'cloaking-device',
+			'cloak-scanner',
+			'cargo-scoop',
+			'boarding-crew',
+			'cargo-scanner',
+			'signal-filter',
+			'ecm-suite',
+			'faction-scanner',
+			'nav-computer'
+		]
 	}
 ];
 

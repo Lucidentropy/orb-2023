@@ -62,6 +62,10 @@
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
 		AilmentKind,
+		GoodId,
+		OvOutcome,
+		PayReason,
+		PlunderKind,
 		Asteroid,
 		CombatRecord,
 		EscortOffer,
@@ -93,7 +97,7 @@
 		Weapon,
 		WeaponId
 	} from '$lib/types/orbitalVelocity';
-	import { keptRounds, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
+	import { keptRounds, magazinesOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
 	import ChangeLog from './ChangeLog.svelte';
 	import Codex from './Codex.svelte';
 	import {
@@ -143,17 +147,46 @@
 	import { scrambleText } from './scrambleText';
 	import { Hunted } from './hunters';
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
-	import { cantTake, fill } from '$lib/data/orbitalVelocity/missions';
-	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { cantTake, cargoSpaceOf, fill, heldTons } from '$lib/data/orbitalVelocity/missions';
+	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
+	import { effectsIn, interferenceIn } from '$lib/data/orbitalVelocity/conditions';
+	import {
+		carriesContraband,
+		isHostileTo,
+		landingRefused,
+		LAW,
+		portBribe,
+		portFaction,
+		ratingOf,
+		repairsCost,
+		shipBribe,
+		takesBribes
+	} from '$lib/data/orbitalVelocity/law';
+	import { bootyOf, cargoLine, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
+	import { techOf } from '$lib/data/orbitalVelocity/prices';
+	import { temperamentOf } from '$lib/data/orbitalVelocity/temperaments';
+	import {
+		cantDemand,
+		defendersOf,
+		patrolSquad,
+		portNamed,
+		TRIBUTE,
+		tributeOf,
+		wavesOf
+	} from '$lib/data/orbitalVelocity/tribute';
+	import { Cloak, hasCloak, NpcCloaks } from './cloak';
+	import { jammingText, npcJamming } from '$lib/data/orbitalVelocity/jamming';
+	import { Crates } from './crates';
+	import { PatrolScans } from './patrolScans';
 	import { JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
 	import MissionLog from './MissionLog.svelte';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
-	import { regionOf } from '$lib/data/orbitalVelocity/regions';
+	import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
 	import { ImpactFlares, showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
 	import GameHelp from './GameHelp.svelte';
-	import HailWindow, { type Hail } from './HailWindow.svelte';
+	import HailWindow, { type Hail, type HailOption } from './HailWindow.svelte';
 	import './gameUi.css';
 	import ReportIssue from './ReportIssue.svelte';
 	import ShipLineup from './ShipLineup.svelte';
@@ -294,7 +327,9 @@
 		standing: saved.standing,
 		record: saved.record,
 		day: saved.day,
-		surveys: saved.surveys
+		surveys: saved.surveys,
+		licenses: saved.licenses,
+		dominated: saved.dominated
 	});
 	/** The market and mission board where the ship is landed. */
 	/** The last prices the pilot saw at each port, for the map. */
@@ -441,6 +476,51 @@
 	/** What the own ship's damaged internals knock out, now and then. */
 	const malfunctions = new Malfunctions();
 	const fade = new Fade();
+	const cloak = new Cloak();
+	const npcCloaks = new NpcCloaks();
+	/** Whether the own ship has something that shows cloaked ships, as of this frame. */
+	let cloakScanner = false;
+	/** A cloak keeps running on empty tanks for now, like jumping does. */
+	const CLOAK_NEEDS_FUEL = false;
+	const crates = new Crates();
+	/** Tons the server has been asked to take aboard and hasn't answered for yet. */
+	let scooping = 0;
+	let scoopedAt = 0;
+	let fullSaidAt = 0;
+	/** How close past its hull a ship picks a crate up, and the least time between two, in ms. */
+	const SCOOP_REACH = 28;
+	const SCOOP_GAP_MS = 250;
+	/** What breaking a rock leaves for a ship with a scoop: how often, how often it's metals, and the most tons. */
+	const ROCK_YIELD = { chance: 0.45, metals: 0.25, most: 3 };
+	const scans = new PatrolScans();
+	const LAWFUL = (Object.keys(FACTIONS) as FactionId[]).filter((id) => id !== 'pirates');
+	/** The ports that took money to let the pilot land, and the day they did. */
+	const cleared = new Map<string, number>();
+	/** When ships of a faction that was paid off may come for the pilot again. */
+	const truces = new Map<FactionId, number>();
+	const TRUCE_MS = 90_000;
+	/** The share of the hull a ship's crew patches up when asked. */
+	const PATCHED = 0.4;
+	/** What's been taken off each boarded ship, and the ships made to hand their cargo over, this visit. */
+	const plundered = new Set<string>();
+	const robbed = new Set<string>();
+	/** The port the pilot is fighting for tribute: the wave they're on, and when the next comes out. */
+	let siege: { port: SystemObject; wave: number; waves: number; at: number | null } | null = null;
+	let sieges = 0;
+	/** How far out from a port its defenders arrive. */
+	const DEFENDERS_OUT = 320;
+	/**
+	 * A faction's ships coming for the pilot: seconds in its system before a faction that's hunting
+	 * them sends a squad, the chance that destroying one of its ships at home brings more and how
+	 * many seconds they take, and the most squads out at once.
+	 */
+	const PURSUIT = { wait: 14, reinforced: 0.4, arrives: [8, 16], most: 2 };
+	let pursuit: { faction: FactionId; at: number } | null = null;
+	let pursued = false;
+	/** The last throw of the dice in a bar. */
+	let dice = $state.raw<Extract<OvOutcome, { type: 'gambled' }> | null>(null);
+	/** The next change of ship isn't a purchase, which the server allows testers. */
+	let gratis = false;
 	/** Every ship has Fade for now, to test it, until it's sold somewhere. */
 	const EVERYONE_FADES = true;
 	/** Running out of rounds or power doesn't stop the own ship firing yet, while how it looks is tested. */
@@ -586,7 +666,7 @@
 			else tabbed.clear();
 			const away = ([, { x, y }]: [string, ShipState]) => Math.hypot(x - me.x, y - me.y);
 			const [next] = shown
-				.filter(([id, ship]) => !tabbed.has(id) && canTarget(ship))
+				.filter(([id, ship]) => !tabbed.has(id) && canTarget(ship) && !unseen(id))
 				.toSorted((one, other) => away(one) - away(other));
 			if (next) return aimAtShip(next[0]);
 		}
@@ -598,7 +678,8 @@
 
 	function shipAt(x: number, y: number): string | null {
 		const found = shown.findLast(
-			([, ship]) =>
+			([id, ship]) =>
+				!unseen(id) &&
 				canTarget(ship) &&
 				Math.hypot(ship.x - x, ship.y - y) <= SHIPS[ship.shipClass].stats.length / 2 + SHIP_MARGIN
 		);
@@ -988,6 +1069,7 @@
 			size: SHIPS[shipClass].stats.length,
 			hostile: combat.isHostile(id),
 			shielded: !traders.has(id) || combat.shielded(id),
+			jam: traders.has(id) ? npcJamming(id, shipClass, factions.get(id)) : undefined,
 			mend: combat.isEscort(id) && needsMending(id)
 		}));
 		shots.locked = targetShip;
@@ -1006,6 +1088,7 @@
 					? undefined
 					: (mounted: MountedWeapon) => magazine.loaded(mounted)
 		};
+		if (cloak.on && (keys.fire || keys.launch)) dropCloak('Firing gives you away');
 		shots.fire(me, weapons, trigger, dt, scene.asteroids, (weapon, shot) =>
 			ships.muzzle(myId, me, weapon, shot)
 		);
@@ -1020,8 +1103,9 @@
 		}
 		showHits(shots.step(dt, scene.asteroids), true);
 		stepProbes(dt);
+		stepCrates(dt);
 		const foe: Foe | null =
-			away || fade.hidden || !canTarget(me) || condition.breaking
+			away || fade.hidden || cloak.hidden || !canTarget(me) || condition.breaking
 				? null
 				: {
 						id: myId,
@@ -1033,6 +1117,7 @@
 						name: nameOf(myId),
 						shield: condition.shield / (toughnessOf(ownShip).shield || 1),
 						shielded: condition.shield > 0,
+						jam: effectsOf(ownShip).jam,
 						hurt:
 							condition.shield < toughnessOf(ownShip).shield * 0.97 ||
 							condition.health < condition.hull,
@@ -1044,8 +1129,9 @@
 		showHits(defenses.step(placed, dt, scene.asteroids, ships, foe, angry));
 		const fighting = around.filter(([id]) => traders.has(id));
 		const hostile = regionOf(system.id)?.hostile;
-		if (hostile && foe && !inHyperspace)
+		if (hostile && foe && !inHyperspace && !atTruce('pirates'))
 			combat.ambush(fighting, foe, 'pirates', hostile.ambush * dt);
+		stepLaw(dt, fighting, foe);
 		combat.carry(
 			foe && !condition.derelict
 				? { id: myId, ship: me, name: nameOf(myId), target: targetShip }
@@ -1069,6 +1155,7 @@
 		if (foe && !inHyperspace) {
 			visitTime += dt;
 			bringMissionShips();
+			stepSiege();
 			callWithJob(fighting);
 		}
 		for (const event of combat.drain()) showCombatEvent(event);
@@ -1126,6 +1213,7 @@
 
 	/** What becomes of a mission when the ships it brought in are destroyed. */
 	function questEvent(quest: string, what: 'cleared' | 'leader') {
+		if (quest.startsWith('siege:')) return siegeEvent(what);
 		const at = quest.indexOf(':');
 		const role = quest.slice(0, at);
 		const mission = holdings.missions.find(({ id }) => id === quest.slice(at + 1));
@@ -1241,7 +1329,10 @@
 				continue;
 			}
 			if (rock) {
-				if (own && broke) record('rock');
+				if (own && broke) {
+					record('rock');
+					mineRock(rock);
+				}
 				showImpact(effects, hit, 'rock');
 				dustOff(rock, broke ? rock : { x, y }, broke ? 1 : 0.06);
 				continue;
@@ -1250,6 +1341,8 @@
 				// Blasts and near misses light less of the shield than a square hit.
 				const derelict = condition.derelict;
 				const on = condition.hit(weapon, share, ownShip, zoneOf(me, x, y));
+				if (!quiet && cloak.on && effectsOf(ownShip).cloak?.breaksOnHit)
+					dropCloak('The hit knocks the cloak off');
 				if (weapon.tractor && !condition.derelict) {
 					const pull = (weapon.tractor * share) / Math.max(condition.mass, 1);
 					me.vx -= Math.sin(hit.angle) * pull;
@@ -1289,8 +1382,11 @@
 			flares.add(hit, result.on);
 			if (result.provoked) targetShip ??= hit.ship;
 			const after = own ? combat.downOf(hit.ship) : null;
-			if (after && after !== before)
-				record(after === 'wrecked' ? 'destroyed' : 'disabled', factions.get(hit.ship));
+			if (after && after !== before) {
+				const wrecked = after === 'wrecked';
+				record(wrecked ? 'destroyed' : 'disabled', factions.get(hit.ship), struck.shipClass);
+				if (wrecked) afterKill(hit.ship, struck);
+			}
 		}
 	}
 
@@ -1366,6 +1462,7 @@
 	function fadeOut() {
 		if (port || jump) return;
 		if (condition.derelict) return notify(NO_POWER);
+		if (effectsOf(ownShip).cloak) return toggleCloak();
 		if (!EVERYONE_FADES && !effectsOf(ownShip).fade) return notify('No Fade fitted');
 		if (fade.start()) return;
 		notify(fade.hidden ? 'Already faded' : `Fade is ready again in ${Math.ceil(fade.resting)} s`);
@@ -1399,8 +1496,14 @@
 			...(combat.capturable(targetShip) &&
 			canEscort(ship.shipClass) &&
 			escorts.length < ESCORTS.most
-				? { capture: captureOdds(ownShip.shipClass, ship.shipClass) }
-				: {})
+				? {
+						capture: Math.min(
+							0.95,
+							captureOdds(ownShip.shipClass, ship.shipClass) + effectsOf(ownShip).boarding
+						)
+					}
+				: {}),
+			options: plunderOptions(targetShip)
 		};
 		record('boarded', faction);
 		const quest = combat.leaderOf(targetShip);
@@ -1498,6 +1601,10 @@
 	/** Calls the targeted ship. Those that nobody is playing always answer. */
 	function hailTarget() {
 		if (port || inHyperspace) return;
+		if (!targetShip && target?.landable && !target.gateway) {
+			if (condition.derelict) return notify(NO_POWER);
+			return hailPort(target);
+		}
 		const ship = shown.find(([id]) => id === targetShip)?.[1];
 		if (!targetShip || !ship) return notify('Target a ship first to hail it (Tab)');
 		if (condition.derelict) return notify(NO_POWER);
@@ -1519,7 +1626,8 @@
 			].join(' · '),
 			text: escort
 				? escortGreeting(escort)
-				: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass }))
+				: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass })),
+			options: shipOptions(targetShip)
 		};
 		if (!angry && !escort && shipHasJob(targetShip)) sendToServer({ type: 'mission', hail: targetShip });
 		releaseKeys();
@@ -1528,6 +1636,7 @@
 
 	/** The hailed ship as it was when it answered. */
 	function drawHailed(ctx: CanvasRenderingContext2D, size: number) {
+		if (hail?.port) return scene.portrait(ctx, hail.port, size, size);
 		const ship = shown.find(([id]) => id === hail?.id)?.[1];
 		if (!hail || !ship) return;
 		const { id } = hail;
@@ -1583,6 +1692,14 @@
 		if (!other && object) {
 			if (!port) {
 				items.push({ label: 'Target', action: () => aimAt(object) });
+				if (object.landable && !object.gateway && portFaction(object, system))
+					items.push({
+						label: 'Hail',
+						action: () => {
+							aimAt(object);
+							hailPort(object);
+						}
+					});
 				if (effectsOf(ownShip).clickToFly)
 					items.push({ label: 'Fly there', action: () => flyTo(object) });
 				if ((object.landable || object.gateway) && effectsOf(ownShip).clickToFly)
@@ -1742,6 +1859,9 @@
 		) {
 			if (approach(target, me, reachFor(target)) === 'fast') return;
 			if (target.gateway) return enterGate(target);
+			const blocked = landingBlock(target);
+			if (blocked) return notify(`${blocked}. Hail it (Y) to pay for clearance`);
+			cloak.drop();
 			if (sendsShuttle(SHIPS[shipClass]))
 				shuttle = { place: target, up: false, at: performance.now() };
 			else {
@@ -1797,8 +1917,19 @@
 	/** Everything from the server other than where the ships are. */
 	function receive(data: Exclude<OrbitalVelocityServerMessage, OvShipsMessage>) {
 		if (data.type === 'pilot') {
-			const { credits, cargo, missions, standing, record, day, surveys } = data;
-			holdings = { credits, cargo, missions, standing, record, day, surveys };
+			const { credits, cargo, missions, standing, record, day, surveys, licenses, dominated } =
+				data;
+			holdings = {
+				credits,
+				cargo,
+				missions,
+				standing,
+				record,
+				day,
+				surveys,
+				licenses,
+				dominated
+			};
 		} else if (data.type === 'port') {
 			market = data;
 			seenPrices = rememberPrices(seenPrices, data.port, data.prices);
@@ -1820,8 +1951,448 @@
 				notify(
 					`${left.join(' and ')} ${left.length > 1 ? 'have' : 'has'} flown the last jump of the contract`
 				);
-		} else refused = data.text;
+		} else if (data.type === 'refused') {
+			refused = data.text;
+			if (panel === 'hail' && hail) hail = { ...hail, note: data.text };
+			else if (!port) notify(data.text);
+		} else if (data.type === 'yours') takeBack(data.ship);
+		else outcome(data);
 	}
+
+	/** The server wouldn't sell what the pilot tried to buy, so the ship goes back to what it was. */
+	function takeBack(ship: SavedShip) {
+		ownShip = ship;
+		me.shipClass = ship.shipClass;
+		fitSent = true;
+		repair(ship.rounds ?? null);
+	}
+
+	/** What came of something the pilot asked for or did, which the server settles. */
+	function outcome(data: OvOutcome) {
+		if (data.type === 'cleared') {
+			cleared.set(data.port, holdings.day);
+			const place = system.objects.find(({ id }) => id === data.port);
+			if (!place) return;
+			notify(`${place.name} will let you land`);
+			if (hail?.port === place)
+				hail = portHail(place, 'Fine. Come in quietly, and don’t make us regret it.');
+		} else if (data.type === 'fined') {
+			const { name } = FACTIONS[data.faction];
+			const fine = formatCredits(data.fine);
+			notify(
+				data.tons
+					? `${name} took ${data.tons} t of contraband and fined you ${fine}`
+					: data.fine
+						? `${name} fined you ${fine} for what your ship is fitted with`
+						: `${name} found nothing to fine you for`
+			);
+		} else if (data.type === 'plundered') {
+			plundered.add(`${data.ship}:${data.take}`);
+			if (data.fuel)
+				condition.fuel = Math.min(fuelCapacityOf(ownShip), condition.fuel + data.fuel);
+			if (hail?.id === data.ship)
+				hail = { ...hail, note: data.text, options: plunderOptions(data.ship) };
+			else notify(data.text);
+		} else if (data.type === 'jettisoned') {
+			crates.spill(me, data.good, data.tons, true);
+			notify(`${data.tons} t of ${GOODS[data.good].name.toLowerCase()} put out of the hold`);
+		} else if (data.type === 'scooped') {
+			scooping = 0;
+			notify(
+				data.tons
+					? `Picked up ${data.tons} t of ${GOODS[data.good].name.toLowerCase()}`
+					: 'The hold is full'
+			);
+		} else if (data.type === 'paid') paidShip(data);
+		else if (data.type === 'tribute') tributeNews(data);
+		else dice = data;
+	}
+
+	/** A ship took the pilot's money: to break off, for fuel, or to patch the hull. */
+	function paidShip({ ship: id, why }: Extract<OvOutcome, { type: 'paid' }>) {
+		if (why === 'bribe') {
+			combat.paidOff(id);
+			truces.set(factions.get(id) ?? 'pirates', performance.now() + TRUCE_MS);
+			if (panel === 'hail' && hail?.id === id) {
+				panel = null;
+				focusGame();
+			}
+			return notify(`${nameOf(id)} takes the money and breaks off`);
+		}
+		if (why === 'fuel')
+			condition.fuel = Math.min(fuelCapacityOf(ownShip), condition.fuel + JUMP_FUEL);
+		else condition.health = Math.min(condition.hull, condition.health + condition.hull * PATCHED);
+		const note =
+			why === 'fuel'
+				? 'They pump a jump’s worth of fuel across'
+				: 'Their crew patches the worst of the hull';
+		if (hail?.id === id) hail = { ...hail, note, options: shipOptions(id) };
+		else notify(note);
+	}
+
+	/** A port's answer to a demand for tribute. */
+	function tributeNews({ port: id, step }: Extract<OvOutcome, { type: 'tribute' }>) {
+		const place = portNamed(id);
+		if (!place) return;
+		if (step === 'released') {
+			notify(`${place.name} no longer pays you tribute`);
+			if (hail?.port === place) hail = portHail(place, 'We won’t pretend we’ll miss you.');
+			return;
+		}
+		if (step === 'won') {
+			siege = null;
+			return notify(
+				`${place.name} gives in, and pays you ${formatCredits(tributeOf(place))} a day`
+			);
+		}
+		siege = { port: place, wave: 0, waves: wavesOf(place), at: performance.now() + 1500 };
+		if (panel === 'hail' && hail?.port === place) {
+			panel = null;
+			focusGame();
+		}
+		notify(`${place.name} is sending out its defenders`);
+	}
+
+	/** Brings out the next wave of the defenders of a port the pilot demanded tribute from. */
+	function stepSiege() {
+		if (!siege || siege.at === null || performance.now() < siege.at) return;
+		const { port: place, wave } = siege;
+		siege.at = null;
+		const arrived = combat.hunt(
+			defendersOf(place, wave),
+			{ ...me, x: place.x, y: place.y },
+			place.radius + DEFENDERS_OUT,
+			undefined,
+			{
+				quest: `siege:${++sieges}`,
+				stays: true,
+				faction: portFaction(place, system) ?? 'pirates'
+			}
+		);
+		addLocalShips();
+		for (const [id, ship] of arrived) dressNpc(id, ship.shipClass);
+	}
+
+	/** A wave of a port's defenders is beaten: the next comes out, or the port gives in. */
+	function siegeEvent(what: 'cleared' | 'leader') {
+		if (!siege || what !== 'cleared') return;
+		siege.wave++;
+		if (siege.wave >= siege.waves) {
+			sendToServer({ type: 'tribute', port: siege.port.id, step: 'won' });
+			return;
+		}
+		siege.at = performance.now() + TRIBUTE.between * 1000;
+		notify(
+			`Wave ${siege.wave} of ${siege.waves} is beaten. ${siege.port.name} is sending another`
+		);
+	}
+
+	/** Why a port won't let the pilot land just now, or null if it will. */
+	function landingBlock(place: SystemObject): string | null {
+		if (cleared.get(place.id) === holdings.day || holdings.dominated.includes(place.id))
+			return null;
+		const refusal = landingRefused(place, holdings);
+		if (refusal) return refusal;
+		return portFaction(place, system) && effectsIn(system.id, Date.now()).closed
+			? `${place.name} is under quarantine and isn’t letting anyone land`
+			: null;
+	}
+
+	/** What a port says when it's hailed, and what the pilot can ask of it. */
+	function portHail(place: SystemObject, text?: string): Hail {
+		const faction = portFaction(place, system);
+		const blocked = landingBlock(place);
+		const pays = holdings.dominated.includes(place.id);
+		const options: HailOption[] = [];
+		if (blocked)
+			options.push({
+				label: `Pay for clearance · ${formatCredits(portBribe(place, shipClass))}`,
+				title: 'They let you land for the rest of the day.',
+				action: () => ask({ type: 'bribe', port: place.id })
+			});
+		if (pays)
+			options.push({
+				label: 'Stop taking tribute',
+				action: () => ask({ type: 'tribute', port: place.id, step: 'release' })
+			});
+		else
+			options.push({
+				label: 'Demand tribute',
+				title: `It sends out ${wavesOf(place)} waves of defenders. Beat them all and it pays you ${formatCredits(tributeOf(place))} a day.`,
+				action: () => {
+					const why = cantDemand(place, holdings, ratingOf(holdings.record).level);
+					if (why && hail) hail = { ...hail, note: why };
+					else ask({ type: 'tribute', port: place.id, step: 'demand' });
+				}
+			});
+		return {
+			id: `port:${place.id}`,
+			port: place,
+			name: place.name,
+			detail: [
+				kindOf(place),
+				...(faction ? [FACTIONS[faction].name] : []),
+				`Tech ${techOf(place)}`
+			].join(' · '),
+			text:
+				text ??
+				(pays
+					? 'Your tribute is ready, as always.'
+					: blocked
+						? 'You are not welcome here. Turn around.'
+						: `You’re clear to land. Welcome to ${place.name}.`),
+			note: blocked && !text ? blocked : undefined,
+			options
+		};
+	}
+
+	/** Calls a port, to pay for clearance to land or to demand tribute. */
+	function hailPort(place: SystemObject) {
+		if (!portFaction(place, system)) return notify(`Nobody answers from ${place.name}`);
+		hail = portHail(place);
+		releaseKeys();
+		panel = 'hail';
+	}
+
+	/** What's left to take off a boarded ship. */
+	function plunderOptions(id: string): HailOption[] {
+		const ship = shown.find(([other]) => other === id)?.[1];
+		if (!ship || combat.wingmateOf(id)) return [];
+		const faction = factions.get(id) ?? null;
+		const booty = bootyOf(id, ship.shipClass, faction);
+		const left = (kind: PlunderKind) => !plundered.has(`${id}:${kind}`);
+		const take = (kind: PlunderKind) => () =>
+			ask({ type: 'plunder', ship: id, shipClass: ship.shipClass, faction, take: kind });
+		const options: HailOption[] = [];
+		if (booty.credits && left('credits'))
+			options.push({ label: `Take ${formatCredits(booty.credits)}`, action: take('credits') });
+		if (booty.cargo && left('cargo') && !robbed.has(id))
+			options.push({
+				label: `Take ${cargoLine(booty.cargo).toLowerCase()}`,
+				action: take('cargo')
+			});
+		if (left('fuel'))
+			options.push({
+				label: `Take ${booty.fuel / JUMP_FUEL} jumps of fuel`,
+				action: take('fuel')
+			});
+		if (booty.rounds && left('ammo') && magazinesOf(ownShip).length)
+			options.push({ label: 'Take ammunition', action: take('ammo') });
+		return options;
+	}
+
+	/** What the pilot can ask of a ship that answered a hail. */
+	function shipOptions(id: string): HailOption[] {
+		const ship = shown.find(([other]) => other === id)?.[1];
+		if (!ship || combat.wingmateOf(id)) return [];
+		const faction = factions.get(id) ?? null;
+		const pay = (why: PayReason) => () =>
+			ask({ type: 'pay', ship: id, shipClass: ship.shipClass, faction, why });
+		if (combat.isHostile(id))
+			return combat.bribable(id) && takesBribes(holdings.standing, faction)
+				? [
+						{
+							label: `Pay them off · ${formatCredits(shipBribe(ship.shipClass))}`,
+							title: 'They break off, and so do the others with them, for a while.',
+							action: pay('bribe')
+						}
+					]
+				: [];
+		const options: HailOption[] = [];
+		if (condition.fuel <= fuelCapacityOf(ownShip) - JUMP_FUEL)
+			options.push({
+				label: `Buy a jump of fuel · ${formatCredits(LAW.fuel)}`,
+				action: pay('fuel')
+			});
+		if (condition.health < condition.hull * 0.98)
+			options.push({
+				label: `Ask for repairs · ${formatCredits(repairsCost(shipClass))}`,
+				action: pay('repairs')
+			});
+		if (!robbed.has(id))
+			options.push({
+				label: 'Demand their cargo',
+				title:
+					'A bigger ship and a name for fighting make them likelier to hand it over. Warships never do, and whoever refuses may shoot.',
+				action: () => demandCargo(id)
+			});
+		return options;
+	}
+
+	/** Tells a ship to hand its cargo over. It puts it out for the taking, or takes offence. */
+	function demandCargo(id: string) {
+		const ship = shown.find(([other]) => other === id)?.[1];
+		if (!ship || !hail) return;
+		const faction = factions.get(id) ?? null;
+		const theirs = SHIPS[ship.shipClass];
+		const temper = temperamentOf(theirs, faction).id;
+		const edge = SHIPS[shipClass].tier - theirs.tier;
+		const chance =
+			temper === 'warship' || temper === 'raider'
+				? 0
+				: Math.max(0.05, Math.min(0.9, 0.25 + edge * 0.2 + ratingOf(holdings.record).level * 0.04));
+		robbed.add(id);
+		if (Math.random() >= chance) {
+			combat.provoke(id, ship, inReach());
+			panel = null;
+			focusGame();
+			return notify(`${nameOf(id)} won’t hand anything over`);
+		}
+		const { cargo } = bootyOf(id, ship.shipClass, faction);
+		sendToServer({ type: 'robbed', faction });
+		if (cargo) crates.spill(ship, cargo.good, cargo.tons);
+		hail = {
+			...hail,
+			text: cargo ? 'Take it. Just leave us the ship.' : 'Look for yourself. We’re running empty.',
+			note: cargo ? `${cargoLine(cargo)} is drifting off their stern` : undefined,
+			options: []
+		};
+	}
+
+	const atTruce = (faction: FactionId) => (truces.get(faction) ?? 0) > performance.now();
+
+	/**
+	 * What the pilot's standing brings on them: warships of a faction that has them down as
+	 * hostile open fire, pirates try their luck anywhere, patrols look through the hold, and a
+	 * faction that's hunting them sends ships.
+	 */
+	function stepLaw(dt: number, fighting: [string, ShipState][], foe: Foe | null) {
+		if (!foe || inHyperspace) return;
+		const going = effectsIn(system.id, Date.now());
+		for (const faction of LAWFUL)
+			if (isHostileTo(holdings.standing, faction) && !atTruce(faction))
+				combat.ambush(fighting, foe, faction, LAW.attack * dt, true);
+		const friend = (holdings.standing.pirates ?? 0) >= LAW.pirateFriend;
+		if (!regionOf(system.id)?.hostile && !friend && !atTruce('pirates'))
+			combat.ambush(fighting, foe, 'pirates', (going.raid ? LAW.raid : LAW.piracy) * dt);
+		const patrols = fighting.flatMap(([id, ship]) => {
+			const faction = factions.get(id);
+			if (!faction || faction === 'pirates' || combat.isHostile(id) || combat.downOf(id)) return [];
+			if (combat.wingmateOf(id) || combat.isEscort(id)) return [];
+			return temperamentOf(SHIPS[ship.shipClass], faction).id === 'warship'
+				? [{ id, ship, faction }]
+				: [];
+		});
+		const carrying = (faction: FactionId) =>
+			carriesContraband({ cargo: holdings.cargo, ship: ownShip }, faction);
+		const { started, finished } = scans.step(dt, patrols, me, !!going.scans);
+		if (started && carrying(started.faction))
+			notify(`${nameOf(started.id)} is scanning your hold. Get clear of it, or pay the fine`);
+		if (finished && carrying(finished.faction))
+			sendToServer({ type: 'scanned', faction: finished.faction });
+		const rules = factionOf(system);
+		if (!pursuit && !pursued && rules && rules !== 'pirates' && !atTruce(rules)) {
+			if ((holdings.standing[rules] ?? 0) <= LAW.hunted && visitTime > PURSUIT.wait)
+				pursuit = { faction: rules, at: 0 };
+		}
+		if (!pursuit || performance.now() < pursuit.at || combat.squadsOut >= PURSUIT.most) return;
+		const squad = patrolSquad(pursuit.faction, ratingOf(holdings.record).level);
+		const arrived = combat.hunt(squad, me, HUNTER_DISTANCE[0], undefined, {
+			faction: pursuit.faction
+		});
+		pursued = true;
+		pursuit = null;
+		addLocalShips();
+		for (const [id, ship] of arrived) dressNpc(id, ship.shipClass);
+	}
+
+	/** A ship the pilot destroyed leaves some of its cargo drifting, and its faction may send help too late. */
+	function afterKill(id: string, ship: ShipState) {
+		const faction = factions.get(id) ?? null;
+		const { cargo } = bootyOf(id, ship.shipClass, faction);
+		if (cargo && !robbed.has(id) && !plundered.has(`${id}:cargo`) && Math.random() < PLUNDER.spills) {
+			const [low, high] = PLUNDER.spilled;
+			const tons = Math.max(1, Math.round(cargo.tons * (low + Math.random() * (high - low))));
+			crates.spill(ship, cargo.good, tons);
+		}
+		if (!faction || faction === 'pirates' || faction !== factionOf(system)) return;
+		if (pursuit || Math.random() >= PURSUIT.reinforced) return;
+		const [soon, late] = PURSUIT.arrives;
+		pursuit = { faction, at: performance.now() + (soon + Math.random() * (late - soon)) * 1000 };
+	}
+
+	/** A rock the pilot broke up leaves something worth having, for a ship with a scoop. */
+	function mineRock(rock: { x: number; y: number }) {
+		if (!effectsOf(ownShip).scoop || Math.random() >= ROCK_YIELD.chance) return;
+		const good = Math.random() < ROCK_YIELD.metals ? 'metals' : 'ore';
+		crates.spill(rock, good, 1 + Math.floor(Math.random() * ROCK_YIELD.most));
+	}
+
+	/** Moves the crates drifting about, and takes aboard the one the ship flew over. */
+	function stepCrates(dt: number) {
+		if (!crates.count) return;
+		const now = performance.now();
+		const ready = !port && !jump && !condition.derelict && now - scoopedAt > SCOOP_GAP_MS;
+		const room = cargoSpaceOf({ ship: ownShip }) - heldTons(holdings) - scooping;
+		const reach = lengthOf(me) / 2 + SCOOP_REACH;
+		const { taken, full } = crates.step(dt, ready ? me : null, reach, room);
+		for (const { good, tons } of taken) {
+			scooping += tons;
+			scoopedAt = now;
+			sendToServer({ type: 'scoop', good, tons });
+		}
+		if (full && now - fullSaidAt > 6000) {
+			fullSaidAt = now;
+			notify('There’s no room in the hold for that crate');
+		}
+	}
+
+	function dropCloak(why: string) {
+		if (cloak.drop()) notify(why);
+	}
+
+	/** F with a cloaking device fitted: out of sight until it's pressed again. */
+	function toggleCloak() {
+		if (cloak.on) return dropCloak('Cloak off');
+		cloak.toggle();
+		notify('Cloaking. Firing drops it, and it runs until you press F again');
+	}
+
+	/** Runs the cloak: it burns fuel or shield as it goes, and whoever was after the ship loses it. */
+	function stepCloak(dt: number) {
+		const device = effectsOf(ownShip).cloak;
+		if (cloak.step(dt, device)) combat.forget();
+		if (!cloak.on || !device) return;
+		condition.fuel = Math.max(0, condition.fuel - device.fuel * dt);
+		if (CLOAK_NEEDS_FUEL && device.fuel && condition.fuel <= 0)
+			return dropCloak('Out of fuel, and the cloak drops');
+		if (device.dropsShield) condition.shield = 0;
+		else if (device.shield) {
+			condition.shield -= toughnessOf(ownShip).shield * device.shield * dt;
+			if (condition.shield <= 0) {
+				condition.shield = 0;
+				dropCloak('The shroud has run the shield flat, and drops');
+			}
+		}
+	}
+
+	/** Moves on the cloaks of the ships nobody is playing that have one. */
+	function stepNpcCloaks(dt: number) {
+		cloakScanner = effectsOf(ownShip).seesCloaked;
+		for (const [id, ship] of shown) {
+			if (!traders.has(id) || !hasCloak(id, ship.shipClass, factions.get(id))) continue;
+			const away = Math.hypot(ship.x - me.x, ship.y - me.y);
+			npcCloaks.step(id, dt, away, combat.isHostile(id), !!combat.downOf(id));
+		}
+	}
+
+	/** Whether a ship is cloaked and the pilot has nothing that shows it. */
+	const unseen = (id: string) => npcCloaks.unseen(id, cloakScanner);
+
+	/** N: targets the closest ship that's after the pilot. */
+	function targetHostile() {
+		if (port || inHyperspace) return;
+		const away = ([, { x, y }]: [string, ShipState]) => Math.hypot(x - me.x, y - me.y);
+		const [next] = shown
+			.filter(([id, ship]) => combat.isHostile(id) && canTarget(ship) && !unseen(id))
+			.toSorted((one, other) => away(one) - away(other));
+		if (next) aimAtShip(next[0]);
+		else notify('Nobody is after you');
+	}
+
+	/** Puts every ton of a good out of the hold, to drift where the ship is. */
+	const jettison = (good: GoodId) =>
+		ask({ type: 'jettison', good, tons: holdings.cargo[good] ?? 0 });
 
 	/** Buys rounds for one kind of ammunition, or for every kind. */
 	const rearm = (ammo: AmmoId | null) => ask({ type: 'rearm', ...(ammo ? { ammo } : {}) });
@@ -1835,8 +2406,14 @@
 	}
 
 	/** Tells the server about something the pilot did in a fight, for their record and standing. */
-	function record(event: CombatRecord, faction?: FactionId | null) {
-		if (!cycling) sendToServer({ type: 'record', event, faction: faction ?? null });
+	function record(event: CombatRecord, faction?: FactionId | null, shipClass?: ShipClassId) {
+		if (cycling) return;
+		sendToServer({
+			type: 'record',
+			event,
+			faction: faction ?? null,
+			...(event === 'destroyed' && shipClass ? { shipClass } : {})
+		});
 	}
 
 	/** Sends a trade or a mission to the server, which answers with what the pilot has afterwards. */
@@ -2031,6 +2608,15 @@
 			probes?.clear();
 			combat.clear();
 			wrecks.clear();
+			crates.clear();
+			scans.clear();
+			npcCloaks.clear();
+			plundered.clear();
+			robbed.clear();
+			cloak.drop();
+			siege = pursuit = null;
+			pursued = false;
+			scooping = 0;
 			hunted.arrived();
 			visitTime = 0;
 			questsHere.clear();
@@ -2061,8 +2647,9 @@
 		}
 	}
 
-	function swapShip(id: ShipClassId) {
+	function swapShip(id: ShipClassId, free = false) {
 		if (id === ownShip.shipClass) return;
+		gratis ||= free;
 		ownShip = newShip(id);
 		me.shipClass = id;
 		fitSent = false;
@@ -2156,6 +2743,7 @@
 	/** Replaces the ship and everything on it with a test ship, which the server allows testers anywhere. */
 	function flyTestShip(test: TestShip, fit: ShipFit) {
 		ownShip = { ...newShip(test.shipClass), ...fit };
+		gratis = true;
 		me.shipClass = test.shipClass;
 		fitSent = false;
 		repair(null);
@@ -2426,6 +3014,7 @@
 			r: sendEscorts,
 			q: nextLauncher,
 			p: probeAhead,
+			n: targetHostile,
 			c: () => togglePanel('status'),
 			i: () => togglePanel('missions'),
 			o: () => togglePanel('options'),
@@ -2507,6 +3096,7 @@
 		afterburner.step(dt);
 		malfunction(dt);
 		if (fade.step(dt)) combat.forget();
+		stepCloak(dt);
 		if (jump) {
 			followJump(dt);
 			return;
@@ -2761,10 +3351,19 @@
 
 	function describeTarget(): HudTarget | null {
 		const ship = shown.find(([id]) => id === targetShip)?.[1];
+		const jams =
+			targetShip && ship && traders.has(targetShip) && effectsOf(ownShip).scanFaction
+				? jammingText(npcJamming(targetShip, ship.shipClass, factions.get(targetShip)))
+				: '';
 		if (targetShip && ship)
 			return {
 				name: nameOf(targetShip),
-				detail: `${SHIPS[ship.shipClass].name} · ${sizeClassOf(SHIPS[ship.shipClass]).name}`,
+				detail:
+					`${SHIPS[ship.shipClass].name} · ${sizeClassOf(SHIPS[ship.shipClass]).name}` +
+					(effectsOf(ownShip).scanCargo && traders.has(targetShip) && !combat.wingmateOf(targetShip)
+						? ` · ${cargoLine(bootyOf(targetShip, ship.shipClass, factions.get(targetShip)).cargo)}`
+						: '') +
+					(jams && ` · ${jams}`),
 				distance: Math.hypot(ship.x - me.x, ship.y - me.y),
 				wire: wires.ship(ship.shipClass, ships.lookOf(targetShip, ship.shipClass)),
 				condition: combat.conditionOf(targetShip),
@@ -2790,7 +3389,11 @@
 			objects: system.objects,
 			target,
 			me,
-			ships: shown.map(([id, ship]) => ({
+			interference:
+				interferenceIn(system, Date.now()) * (1 - effectsOf(ownShip).clearsInterference),
+			ships: shown
+				.filter(([id]) => !unseen(id))
+				.map(([id, ship]) => ({
 				ship,
 				trader: traders.has(id),
 				faction: factions.get(id),
@@ -2997,7 +3600,16 @@
 				const { mounts, outfits } = ownShip;
 				const fit = me.landed || !fitSent ? { mounts, outfits } : undefined;
 				const spent = spentRounds.length ? Array.from(spentRounds, (n) => n ?? 0) : undefined;
-				socket.send({ type: 'ship', system: systemId, ...me, fit, fuel: condition.fuel, spent });
+				socket.send({
+					type: 'ship',
+					system: systemId,
+					...me,
+					fit,
+					fuel: condition.fuel,
+					spent,
+					...(gratis ? { gratis } : {})
+				});
+				gratis = false;
 				spentRounds = [];
 				fitSent = true;
 				sentSystem = systemId;
@@ -3058,6 +3670,7 @@
 				marks.fillText(object.name, x, y + object.radius * 1.1 * near + 18);
 			}
 
+			if (!inHyperspace) crates.draw(marks, onScreen, near, palette.highlight, palette.letters);
 			const orbit = panel === 'system' && !inHyperspace && target?.orbit;
 			if (orbit) {
 				marks.save();
@@ -3088,14 +3701,18 @@
 			});
 			// The largest go at the bottom, so small ships always pass over big ones.
 			shown = seen.sort(([, one], [, other]) => lengthOf(other) - lengthOf(one));
-			if (targetShip && !shown.some(([id]) => id === targetShip)) targetShip = null;
+			stepNpcCloaks(dt);
+			if (targetShip && (unseen(targetShip) || !shown.some(([id]) => id === targetShip)))
+				targetShip = null;
 			effects.begin(viewX, viewY, wide, tall);
 			jumpOuts.step(dt);
 			showDamage(dt);
-			for (const [id, ship] of shown) ships.exhaust(effects, id, ship);
+			for (const [id, ship] of shown)
+				if (npcCloaks.shown(id, false) > 0.5) ships.exhaust(effects, id, ship);
 			for (const [id, ship] of shown) showJumpOut(id, ship);
 			const mine = showBurning && !port ? { ...me, thrust: true } : me;
-			if (shipScale > 0.01 && fade.shown > 0.5) ships.exhaust(effects, myId, mine);
+			if (shipScale > 0.01 && fade.shown > 0.5 && !cloak.on)
+				ships.exhaust(effects, myId, mine);
 			// Hyperspace covers whatever is under it, the own ship's exhaust included.
 			const covered = !!jump && jump.opening.outer > 0;
 			shots.smoke(effects, now, dt);
@@ -3107,7 +3724,7 @@
 				zoomed(() => {
 					stage.translate(cx + me.x, cy + me.y);
 					stage.zoom(shipScale * (jump?.scale ?? 1));
-					stage.alpha = fade.shown;
+					stage.alpha = fade.shown * cloak.shown;
 					const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
 					ships.strainShield(myId, heatOf(condition.strain), condition.shield > 0);
 					ships.draw(myId, mine, 0, 0, ownPaint(), light, ownWeapons());
@@ -3154,11 +3771,14 @@
 				const paint = paintOf(id);
 				const scale = (docking.get(id) ?? 1) * combat.scaleOf(id);
 				const weapons = traders.has(id) ? combat.shown(id, ship.shipClass, factions.get(id)) : [];
+				const ghost = npcCloaks.shown(id, cloakScanner);
+				if (ghost < 0.02) continue;
 				zoomed(() => {
-					addWake(stage, x, y, ship, maxSpeed, length * 0.5);
+					if (ghost > 0.5) addWake(stage, x, y, ship, maxSpeed, length * 0.5);
 					stage.lights.draw();
 					stage.translate(x, y);
 					stage.zoom(scale);
+					stage.alpha = ghost;
 					ships.strainShield(
 						id,
 						traders.has(id) ? heatOf(combat.strainOf(id)) : null,
@@ -3166,6 +3786,7 @@
 					);
 					ships.draw(id, ship, 0, 0, paint, light, weapons);
 				});
+				if (unseen(id)) continue;
 				const [sx, sy] = [x * near, y * near];
 				const hostile = combat.isHostile(id);
 				const down = combat.downOf(id);
@@ -3454,6 +4075,8 @@
 					order={escortOrder}
 					onorder={setEscortOrder}
 					ondismiss={dismissEscort}
+					onjettison={jettison}
+					onrelease={(id) => ask({ type: 'tribute', port: id, step: 'release' })}
 					onclose={() => press(() => togglePanel('status'))}
 				/>
 			</div>
@@ -3502,7 +4125,7 @@
 			{#if rights.edit}
 				<ShipTuner
 					{shipClass}
-					onswap={swapShip}
+					onswap={(id) => swapShip(id, true)}
 					onrelease={focusGame}
 					onburn={(on) => (showBurning = on)}
 					faction={triedFaction}
@@ -3568,6 +4191,11 @@
 					<PortScreen
 						port={here}
 						system={system.name}
+						star={system}
+						{dice}
+						ongamble={(stake) => ask({ type: 'gamble', stake })}
+						onlicense={(license) => ask({ type: 'license', license })}
+						onpardon={() => ask({ type: 'pardon' })}
 						ship={ownShip}
 						view={portView}
 						ready={loading === null}

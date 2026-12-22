@@ -1,3 +1,4 @@
+import { priceShift } from '$lib/data/orbitalVelocity/conditions';
 import { easedPressure, isGood, marketOf, priceOf, tradeAt } from '$lib/data/orbitalVelocity/goods';
 import { sql } from '$lib/server/db';
 import { runMigrations } from '$lib/server/migrate';
@@ -45,11 +46,11 @@ export class Markets {
 		return pushed ? easedPressure(pushed.pressure, pushed.at, now) : 0;
 	}
 
-	/** What a port trades, at today's prices. */
+	/** What a port trades, at today's prices: what trading has done to them, and whatever is going on in its system. */
 	pricesAt(port: SystemObject, now = Date.now()): MarketPrice[] {
 		return Object.entries(marketOf(port)).map(([id, level]) => {
 			const good = id as GoodId;
-			const pressure = this.pressureOf(port.id, good, now);
+			const pressure = this.pressureOf(port.id, good, now) + priceShift(port, good, now);
 			return { good, level, pressure, price: priceOf(good, level, pressure) };
 		});
 	}
@@ -58,7 +59,8 @@ export class Markets {
 	quote(port: SystemObject, good: GoodId, tons: number, now = Date.now()) {
 		const level = marketOf(port)[good];
 		if (!level) return null;
-		return tradeAt({ good, level, pressure: this.pressureOf(port.id, good, now) }, tons);
+		const pressure = this.pressureOf(port.id, good, now) + priceShift(port, good, now);
+		return tradeAt({ good, level, pressure }, tons);
 	}
 
 	/** Makes a trade, moving the price for everyone. Returns the credits as `quote` does. */
@@ -66,7 +68,8 @@ export class Markets {
 		const quote = this.quote(port, good, tons, now);
 		if (!quote) return null;
 		const key = keyOf(port.id, good);
-		this.pushed.set(key, { pressure: quote.pressure, at: now });
+		// Only what trading did is kept, as an event's share passes with the event.
+		this.pushed.set(key, { pressure: quote.pressure - priceShift(port, good, now), at: now });
 		this.unsaved.add(key);
 		return quote.credits;
 	}

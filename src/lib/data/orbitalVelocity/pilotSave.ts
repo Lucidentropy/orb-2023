@@ -24,7 +24,9 @@ import { MISSION_KINDS, stillThere } from './missions';
 import { isMissionSquad } from './missionShips';
 import { isStoryStep } from './missionStories';
 import { effectsOf, fuelCapacityOf, readFit, stockFit } from './outfits';
+import { isLicense } from './prices';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
+import { portNamed } from './tribute';
 import { surveyedPlanet } from './survey';
 import { findSystem, STARTING_SYSTEM } from './systems';
 
@@ -45,7 +47,9 @@ export const NEW_PILOT: PilotSave = {
 	day: 1,
 	bits: [],
 	escorts: [],
-	surveys: []
+	surveys: [],
+	licenses: [],
+	dominated: []
 };
 
 /** Reads a saved pilot. Anything missing, or no longer in the game, goes back to how pilots start. */
@@ -71,6 +75,10 @@ export function readPilotSave(value: unknown): PilotSave {
 		escorts: readEscorts(value.escorts),
 		surveys: Array.isArray(value.surveys)
 			? [...new Set(value.surveys.filter((id): id is string => !!surveyedPlanet(id)))]
+			: [],
+		licenses: Array.isArray(value.licenses) ? [...new Set(value.licenses.filter(isLicense))] : [],
+		dominated: Array.isArray(value.dominated)
+			? [...new Set(value.dominated.filter((id): id is string => !!portNamed(id)))]
 			: []
 	};
 }

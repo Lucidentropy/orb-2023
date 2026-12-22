@@ -60,6 +60,9 @@
 		standingName
 	} from '$lib/data/orbitalVelocity/record';
 	import { surveyCounts } from '$lib/data/orbitalVelocity/survey';
+	import { RATINGS, ratingOf, ranksOf, salaryOf } from '$lib/data/orbitalVelocity/law';
+	import { LICENSES } from '$lib/data/orbitalVelocity/prices';
+	import { portNamed, tributeOf } from '$lib/data/orbitalVelocity/tribute';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import { damageRate, rangeOf } from '$lib/data/orbitalVelocity/weapons';
@@ -95,6 +98,10 @@
 		order: EscortOrder;
 		onorder: (order: EscortOrder) => void;
 		ondismiss: (id: string) => void;
+		/** Puts every ton of a good out of the hold. */
+		onjettison: (good: GoodId) => void;
+		/** Lets a port off paying tribute. */
+		onrelease: (port: string) => void;
 		onclose: () => void;
 	}
 
@@ -110,8 +117,15 @@
 		order,
 		onorder,
 		ondismiss,
+		onjettison,
+		onrelease,
 		onclose
 	}: Props = $props();
+
+	let rating = $derived(ratingOf(holdings.record));
+	let ranks = $derived(ranksOf(holdings.standing));
+	let salary = $derived(salaryOf(holdings));
+	let paying = $derived(holdings.dominated.flatMap((id) => portNamed(id) ?? []));
 
 	const TABS = [
 		['ship', 'Ship'],
@@ -240,8 +254,9 @@
 	{:else if tab === 'standing'}
 		<div class="mt-4 flex max-w-2xl flex-col gap-3">
 			<p class="m-0 text-sm text-orb-muted">
-				How each faction feels about you. Disabling, boarding or destroying their ships lowers it,
-				and destroying pirates raises it with everyone else.
+				How each faction feels about you. Disabling, boarding or destroying their ships lowers it
+				with them and their allies, and raises it a little with their enemies. At −50 a faction’s
+				ports turn you away and its warships open fire, and at −80 it sends ships after you.
 			</p>
 			<dl class="m-0 grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2">
 				{#each standings as { id, name, level } (id)}
@@ -263,6 +278,44 @@
 					</dd>
 				{/each}
 			</dl>
+			<dl class="game-facts">
+				<dt>Combat rating</dt>
+				<dd>
+					{rating.name}
+					{#if RATINGS[rating.level + 1]}
+						<span class="text-orb-muted tabular-nums">
+							· {rating.points} of {RATINGS[rating.level + 1].from} to {RATINGS[rating.level + 1]
+								.name}
+						</span>
+					{/if}
+				</dd>
+				<dt>Ranks</dt>
+				<dd>{ranks.length ? ranks.map(({ name }) => name).join(', ') : 'None'}</dd>
+				{#if salary}
+					<dt>Pay from ranks</dt>
+					<dd class="tabular-nums">{formatCredits(salary)} a day</dd>
+				{/if}
+				<dt>Licenses</dt>
+				<dd>
+					{holdings.licenses.length
+						? holdings.licenses.map((id) => LICENSES[id].name).join(', ')
+						: 'None'}
+				</dd>
+			</dl>
+			{#if paying.length}
+				<h3 class="game-heading m-0">Ports that pay you tribute</h3>
+				<ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+					{#each paying as port (port.id)}
+						<li class="game-item m-0 flex items-center gap-3">
+							<span class="flex-1 text-white">{port.name}</span>
+							<span class="tabular-nums">{formatCredits(tributeOf(port))} a day</span>
+							<button class="game-btn-secondary game-btn-small" onclick={() => onrelease(port.id)}>
+								Let it go
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 		</div>
 	{:else if tab === 'record'}
 		<div class="mt-4 grid gap-6 md:grid-cols-3">
@@ -447,8 +500,19 @@
 						{#if goods.length || aboard.length}
 							<dl class="game-facts">
 								{#each goods as [good, amount] (good)}
-									<dt>{GOODS[good].name}</dt>
-									<dd class="tabular-nums">{tons(amount)}</dd>
+									<dt>{GOODS[good].name}{GOODS[good].illegal ? ' · contraband' : ''}</dt>
+									<dd class="flex items-center justify-end gap-2 tabular-nums">
+										{tons(amount)}
+										{#if !landed}
+											<button
+												class="game-btn-secondary game-btn-small"
+												title="Puts all of it out of the hold, to drift where you are."
+												onclick={() => onjettison(good)}
+											>
+												Jettison
+											</button>
+										{/if}
+									</dd>
 								{/each}
 								{#each aboard as { mission, cargo } (mission.id)}
 									<dt>{cargo.kind === 'passengers' ? 'Passengers' : 'Mission cargo'}</dt>

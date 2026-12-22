@@ -7,12 +7,14 @@ import {
 	PLASMA_DRIPS,
 	SHOT_SPARKS
 } from '$lib/data/orbitalVelocity/weaponEffects';
+import { JAMMING, lockOf } from '$lib/data/orbitalVelocity/jamming';
 import { WEAPON_MODELS } from '$lib/data/orbitalVelocity/weaponModels';
 import { rangeOf, smokeTrail, WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import type {
 	Asteroid,
 	FireMode,
+	Jamming,
 	ShipState,
 	TurretHandling,
 	Weapon,
@@ -50,6 +52,8 @@ export interface SeenShip extends Place {
 	shielded?: boolean;
 	/** One of the shooter's own side that needs mending, for repair beams. */
 	mend?: boolean;
+	/** What it does to missiles that are after it. */
+	jam?: Jamming;
 }
 
 /** A missile, torpedo or bomb on its way, which something else can shoot down. */
@@ -99,6 +103,9 @@ interface Shot extends Threat {
 	through: Asteroid | string | null;
 	/** For missiles that drift before they light up: whether they have. */
 	lit?: boolean;
+	/** Seconds a jammed missile still flies blind, and the way it veers meanwhile. */
+	blind?: number;
+	veer?: number;
 }
 
 /** A beam, which reaches as far as it goes the moment it fires and fades soon after. */
@@ -828,13 +835,30 @@ export class Shots {
 		return rock && { rock };
 	}
 
+	/** Whether a missile is flying blind: one already jammed, or one its target's jammer shakes off just now. */
+	private jammed(shot: Shot, place: Sought | null, dt: number): boolean {
+		if (shot.blind && shot.blind > 0) {
+			shot.blind -= dt;
+			shot.angle += (shot.veer ?? 0) * dt;
+			return true;
+		}
+		const strength = place?.ship?.jam?.[lockOf(shot.weapon)] ?? 0;
+		if (!place || !strength || away(shot, place) > JAMMING.reach) return false;
+		if (Math.random() >= strength * JAMMING.rate * dt) return false;
+		shot.blind = JAMMING.seconds;
+		shot.veer = (Math.random() < 0.5 ? -1 : 1) * JAMMING.veer;
+		shot.target = null;
+		return true;
+	}
+
 	/** Speeds up rockets and missiles, and turns missiles toward what they're after. */
 	private steer(shot: Shot, dt: number, rocks: AsteroidRenderer): void {
 		const { weapon } = shot;
 		if (weapon.sprint) return this.sprint(shot, dt, rocks);
 		if (weapon.homing) {
 			let place = this.find(shot.target, rocks);
-			if (!place || !this.inView(shot, place)) {
+			if (this.jammed(shot, place, dt)) place = null;
+			else if (!place || !this.inView(shot, place)) {
 				shot.target = this.seek(shot, rocks);
 				place = this.find(shot.target, rocks);
 			}
@@ -885,7 +909,8 @@ export class Shots {
 			return;
 		}
 		let place = this.find(shot.target, rocks);
-		if (!place) {
+		if (this.jammed(shot, place, dt)) place = null;
+		else if (!place) {
 			shot.target = this.seek(shot, rocks);
 			place = this.find(shot.target, rocks);
 		}

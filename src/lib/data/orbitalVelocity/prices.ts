@@ -1,0 +1,233 @@
+import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
+import type {
+	LicenseId,
+	Outfit,
+	OutfitId,
+	RegionKind,
+	SavedShip,
+	ShipClass,
+	ShipClassId,
+	ShipFit,
+	StationClassId,
+	SystemObject
+} from '$lib/types/orbitalVelocity';
+import { systemOf } from './goods';
+import { OUTFITS, stockFit } from './outfits';
+import { regionOf } from './regions';
+import { SHIPS } from './ships';
+import { WEAPON_EDITIONS } from './weapons';
+
+/**
+ * How shipyards and outfitters charge, after Escape Velocity: a new ship costs its price less a
+ * quarter of what the old one and its upgrades cost, and outfits sell back for what they cost.
+ */
+export const SHOP = {
+	tradeIn: 0.25,
+	resale: 1,
+	/** The share of days a port has the things in stock that are right at its tech level. */
+	inStock: 0.6,
+	levels: 7
+};
+
+/**
+ * Whether a purchase needs the credits for it. While it's off, buying something a pilot can't
+ * afford still goes through and leaves them with nothing, so prices can be tried out.
+ */
+export const SHOPS_NEED_CREDITS = false;
+
+const STATION_TECH: Partial<Record<StationClassId, number>> = {
+	starbase: 7,
+	shipyard: 6,
+	drydock: 6,
+	fortress: 6,
+	spaceport: 5,
+	market: 4,
+	ring: 4,
+	observatory: 4,
+	habitat: 3,
+	wheel: 3,
+	depot: 3,
+	refinery: 3,
+	mine: 2,
+	relay: 2,
+	outpost: 2,
+	hulk: 2
+};
+
+const REGION_TECH: Record<RegionKind, number> = {
+	core: 0,
+	maker: 1,
+	military: 1,
+	frontier: -1,
+	lawless: -1
+};
+
+const techCache = new Map<string, number>();
+
+/**
+ * A port's tech level, 1 to 7, like a stellar's in EV: what kind of place it is, the region it's
+ * in, and a little luck. It sells ships and outfits up to that level.
+ */
+export function techOf(port: SystemObject): number {
+	const known = techCache.get(port.id);
+	if (known) return known;
+	const base =
+		port.kind === 'station'
+			? (STATION_TECH[port.stationClass] ?? 3)
+			: port.kind === 'planet' && port.cities
+				? 4
+				: 1;
+	const system = systemOf(port);
+	const region = system ? REGION_TECH[regionOf(system.id)?.kind ?? 'lawless'] : 0;
+	const luck = Math.floor(seededRandom(hashText(`tech:${port.id}`))() * 3) - 1;
+	const tech = Math.max(1, Math.min(SHOP.levels, base + region + luck));
+	techCache.set(port.id, tech);
+	return tech;
+}
+
+const OUTFIT_TECH = [15_000, 30_000, 60_000, 100_000, 180_000, 300_000];
+
+/** The lowest tech level that sells an outfit: its own, or one worked out from its price. */
+export function outfitTech({ tech, price }: Outfit): number {
+	return tech ?? OUTFIT_TECH.filter((most) => price >= most).length + 1;
+}
+
+export const shipTech = ({ tier }: ShipClass): number => Math.max(1, Math.min(SHOP.levels, tier));
+
+export const LICENSES: Record<LicenseId, { name: string; price: number; about: string }> = {
+	ordnance: {
+		name: 'Ordnance license',
+		price: 40_000,
+		about: 'For torpedoes, cruise missiles, mines and other warheads that level things.'
+	},
+	'heavy-weapons': {
+		name: 'Heavy weapons license',
+		price: 90_000,
+		about: 'For main batteries and the biggest guns and turrets.'
+	},
+	'capital-ships': {
+		name: 'Capital ship license',
+		price: 250_000,
+		about: 'For buying a ship of tier 6 or 7.'
+	}
+};
+
+export const isLicense = (value: unknown): value is LicenseId =>
+	typeof value === 'string' && Object.hasOwn(LICENSES, value);
+
+/** The standing with whoever runs a port that it takes to be sold a license there. */
+export const LICENSE_STANDING = 10;
+/** The lowest tech level of a port that has an office for licenses. */
+export const LICENSE_TECH = 4;
+
+const ORDNANCE_FROM = 60_000;
+const HEAVY_FROM = 140_000;
+
+/** The license it takes to buy an outfit, if any. */
+export function outfitLicense(outfit: Outfit): LicenseId | null {
+	if (!outfit.weapon) return null;
+	if (outfit.mount === 'heavy') return 'heavy-weapons';
+	if (outfit.group === 'launchers') return outfit.price >= ORDNANCE_FROM ? 'ordnance' : null;
+	return outfit.price >= HEAVY_FROM ? 'heavy-weapons' : null;
+}
+
+export const shipLicense = ({ tier }: ShipClass): LicenseId | null =>
+	tier >= 6 ? 'capital-ships' : null;
+
+/** Whether a port has something in stock on a day, for things right at its tech level. */
+function inStock(port: SystemObject, item: string, day: number): boolean {
+	return seededRandom(hashText(`stock:${port.id}:${item}:${day}`))() < SHOP.inStock;
+}
+
+/** Why a port doesn't sell something of a tech level to a pilot today, or null if it does. */
+function unsold(port: SystemObject, item: string, tech: number, day: number): string | null {
+	const here = techOf(port);
+	if (tech > here) return `Needs a tech ${tech} port. This one is tech ${here}`;
+	if (tech === here && here < SHOP.levels && !inStock(port, item, day)) return 'Out of stock today';
+	return null;
+}
+
+/** Why a pilot can't buy an outfit at a port, or null if they can. */
+export function cantBuyOutfit(
+	port: SystemObject,
+	outfit: Outfit,
+	licenses: LicenseId[],
+	day: number
+): string | null {
+	const license = outfitLicense(outfit);
+	if (license && !licenses.includes(license))
+		return `Needs the ${LICENSES[license].name.toLowerCase()}`;
+	return unsold(port, outfit.id, outfitTech(outfit), day);
+}
+
+export function cantBuyShip(
+	port: SystemObject,
+	ship: ShipClass,
+	licenses: LicenseId[],
+	day: number
+): string | null {
+	const license = shipLicense(ship);
+	if (license && !licenses.includes(license))
+		return `Needs the ${LICENSES[license].name.toLowerCase()}`;
+	return unsold(port, ship.id, shipTech(ship), day);
+}
+
+/** What the weapon on one hardpoint costs, with whatever is special about it. */
+function mountPrice({ mounts, editions }: ShipFit, index: number): number {
+	const outfit = mounts[index];
+	if (!outfit) return 0;
+	const edition = editions?.[index];
+	return Math.round(OUTFITS[outfit].price * (edition ? WEAPON_EDITIONS[edition].price : 1));
+}
+
+/** What everything fitted to a ship cost. */
+export function fitValue(fit: ShipFit): number {
+	const inside = fit.outfits.reduce((sum, id) => sum + OUTFITS[id].price, 0);
+	return fit.mounts.reduce((sum, _, index) => sum + mountPrice(fit, index), inside);
+}
+
+const fitted = new Map<ShipClassId, number>();
+
+/**
+ * What a yard asks for a ship: the hull, and the weapons and outfits it comes with at what they'd
+ * cost at an outfitter, so stripping a new ship and selling the parts never pays.
+ */
+export function shipPrice(id: ShipClassId): number {
+	if (!fitted.has(id)) fitted.set(id, SHIPS[id].specs.price + fitValue(stockFit(id)));
+	return fitted.get(id)!;
+}
+
+/** What a ship and everything on it is taken in for against another. */
+export const tradeInOf = (ship: SavedShip): number =>
+	Math.round((SHIPS[ship.shipClass].specs.price + fitValue(ship)) * SHOP.tradeIn);
+
+/** Credits to swap a ship for a new one of another class. Below 0, the yard pays the difference. */
+export const swapCost = (old: SavedShip, to: ShipClassId, discount = 0): number =>
+	Math.round(shipPrice(to) * (1 - discount)) - tradeInOf(old);
+
+/** What a pilot has after paying for something, which is never less than nothing. */
+export const afterPaying = (credits: number, cost: number): number =>
+	Math.max(0, Math.round(credits - cost));
+
+/** Whether a pilot can pay for something. Always, while shops don't need the credits. */
+export const canPay = (credits: number, cost: number): boolean =>
+	!SHOPS_NEED_CREDITS || credits >= cost;
+
+/** Credits to change what a ship is fitted with. Below 0 when more is sold than bought. */
+export function refitCost(old: ShipFit, next: ShipFit, discount = 0): number {
+	const change = fitValue(next) - fitValue(old);
+	return Math.round(change > 0 ? change * (1 - discount) : change * SHOP.resale);
+}
+
+/** The outfits a fit has that another doesn't, each once, which are the ones being bought. */
+export function boughtIn(old: ShipFit, next: ShipFit): OutfitId[] {
+	const had = [...old.mounts, ...old.outfits];
+	const bought: OutfitId[] = [];
+	for (const id of [...next.mounts, ...next.outfits]) {
+		if (!id) continue;
+		const at = had.indexOf(id);
+		if (at >= 0) had.splice(at, 1);
+		else if (!bought.includes(id)) bought.push(id);
+	}
+	return bought;
+}

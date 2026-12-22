@@ -1,0 +1,91 @@
+import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
+import type { FactionId, GoodId, ShipClassId } from '$lib/types/orbitalVelocity';
+import { GOODS } from './goods';
+import { JUMP_FUEL } from './outfits';
+import { SHIPS } from './ships';
+import { temperamentOf } from './temperaments';
+
+/** What a boarded ship has aboard, like the booty flags of EV's `düde`. */
+export const PLUNDER = {
+	/** Credits aboard, as shares of the ship's price, and the most. */
+	credits: [0.004, 0.02] as [number, number],
+	mostCredits: 60_000,
+	/** How full a hold is, as shares, for ships that carry freight and for the rest. */
+	freight: [0.25, 0.8] as [number, number],
+	other: [0, 0.25] as [number, number],
+	/** Jumps of fuel left in its tanks. */
+	fuel: [1, 3] as [number, number],
+	/** The share of each of the pilot's magazines its stores fill. */
+	rounds: [0.2, 0.5] as [number, number],
+	/** The chance that a destroyed ship leaves some of its cargo drifting, and the share of it. */
+	spills: 0.6,
+	spilled: [0.2, 0.5] as [number, number],
+	/** The most tons one crate holds. */
+	crate: 20,
+	/** Standing lost with a lawful faction for plundering one of its ships. */
+	standing: -3
+};
+
+/** Goods by how likely a hold is to have them: cheap freight mostly. */
+const CARGO: GoodId[] = [
+	'water',
+	'ore',
+	'ore',
+	'food',
+	'food',
+	'textiles',
+	'metals',
+	'metals',
+	'chemicals',
+	'machinery',
+	'electronics',
+	'medical',
+	'luxuries'
+];
+const PIRATE_CARGO: GoodId[] = ['arms', 'arms', 'stims', 'luxuries', 'electronics', 'medical'];
+
+export interface Booty {
+	credits: number;
+	cargo: { good: GoodId; tons: number } | null;
+	fuel: number;
+	/** The share of each magazine it can refill. */
+	rounds: number;
+}
+
+const within = (random: () => number, [low, high]: [number, number]) =>
+	low + random() * (high - low);
+
+/**
+ * What a ship is carrying. It follows from the ship alone, so the game and the server agree on
+ * it without the server ever seeing the fight.
+ */
+export function bootyOf(shipId: string, shipClass: ShipClassId, faction?: FactionId | null): Booty {
+	const ship = SHIPS[shipClass];
+	const random = seededRandom(hashText(`booty:${shipId}:${shipClass}`));
+	const pirate = faction === 'pirates';
+	const { id: temper } = temperamentOf(ship, faction);
+	const hauls = temper === 'trader' || temper === 'hauler';
+	const credits = Math.min(
+		PLUNDER.mostCredits,
+		Math.round((ship.specs.price * within(random, PLUNDER.credits)) / 10) * 10
+	);
+	const tons = Math.floor(
+		ship.specs.cargo * within(random, hauls ? PLUNDER.freight : PLUNDER.other)
+	);
+	const list = pirate ? PIRATE_CARGO : CARGO;
+	const good = list[Math.floor(random() * list.length)];
+	const fuel = Math.round(within(random, PLUNDER.fuel)) * JUMP_FUEL;
+	const rounds = ship.specs.guns + ship.specs.turrets >= 2 ? within(random, PLUNDER.rounds) : 0;
+	return { credits, cargo: tons > 0 ? { good, tons } : null, fuel, rounds };
+}
+
+/** What a hold is carrying, in a few words. */
+export const cargoLine = (cargo: Booty['cargo']) =>
+	cargo ? `${cargo.tons} t of ${GOODS[cargo.good].name.toLowerCase()}` : 'An empty hold';
+
+/** Splits a load into crates of a sensible size. */
+export function cratesOf(tons: number): number[] {
+	const crates: number[] = [];
+	for (let left = tons; left > 0; left -= PLUNDER.crate) crates.push(Math.min(PLUNDER.crate, left));
+	return crates.slice(0, 8);
+}

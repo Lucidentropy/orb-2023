@@ -32,17 +32,29 @@
 		['Z', 'Light the afterburner, if you have one fitted.'],
 		[
 			'F',
-			'Fade out for a few seconds, if you have Fade fitted. Ships after you lose track of you.'
+			'Fade out for a few seconds, if you have Fade fitted. Ships after you lose track of you. With a cloaking device fitted, F cloaks the ship until you press it again, fire, or run out of what it runs on.'
 		],
 		[
 			'G',
 			'Launch your fighters or drones to fly with you, if your ship carries them, or call them back. They launch by themselves when someone attacks you.'
 		],
 		['Tab or click', 'Target a ship, planet or station. Tab starts with the closest ship.'],
-		['Y', 'Hail the ship you have targeted.'],
+		['N', 'Target the closest ship that’s after you.'],
+		[
+			'Y',
+			'Hail the ship you have targeted: buy fuel or repairs, demand its cargo, or pay it to stop shooting. With a planet or station targeted and no ship, Y hails the port, to pay for clearance to land or to demand tribute.'
+		],
 		[
 			'B',
-			'Board the derelict ship you have targeted, once you’re next to it and flying slowly. From there you can try to capture it as an escort.'
+			'Board the derelict ship you have targeted, once you’re next to it and flying slowly. From there you can take its credits, cargo, fuel and ammunition, or try to capture it as an escort.'
+		],
+		[
+			'Crates',
+			'Cargo drifting in space goes in the hold when you fly over it. Destroyed ships leave some, and so do rocks if you have an ore scoop. Jettison in the status window puts your own out.'
+		],
+		[
+			'Jammers',
+			'Guided missiles follow heat, radar, engine wake or a ship’s power field. A jammer for that kind shakes them off for a moment, and some ships carry one. A faction scanner shows what your target jams.'
 		],
 		['E', 'Change your escorts’ orders: engage, stay in formation or hold where they are.'],
 		['R', 'Send your escorts after the ship you have targeted.'],

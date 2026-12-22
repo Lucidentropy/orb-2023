@@ -1,0 +1,216 @@
+import type {
+	FactionId,
+	GoodId,
+	PilotRecord,
+	PilotSave,
+	ShipClassId,
+	StarSystem,
+	SystemObject
+} from '$lib/types/orbitalVelocity';
+import { FACTIONS } from './factions';
+import { GOODS, isContraband, systemOf } from './goods';
+import { OUTFITS } from './outfits';
+import { techOf } from './prices';
+import { factionOf } from './regions';
+import { SHIPS } from './ships';
+
+type Standing = PilotSave['standing'];
+
+/**
+ * Who sides with whom, like the allies and enemies of EV's governments. What a pilot does to one
+ * faction's ships, its enemies like and its allies hold against them.
+ */
+export const RELATIONS: Record<FactionId, { allies: FactionId[]; enemies: FactionId[] }> = {
+	white: { allies: ['blue', 'gold'], enemies: ['pirates'] },
+	blue: { allies: ['white'], enemies: ['pirates', 'red'] },
+	gold: { allies: ['white'], enemies: ['pirates'] },
+	red: { allies: [], enemies: ['pirates', 'blue'] },
+	pirates: { allies: [], enemies: ['white', 'blue', 'gold', 'red'] }
+};
+
+/** The share of a change in standing with a faction that its allies feel too, and its enemies the other way. */
+export const ALLY_SHARE = 0.4;
+export const ENEMY_SHARE = 0.2;
+
+export const LAW = {
+	/** At or below this standing a faction's ports turn a pilot away and its warships open fire. */
+	hostile: -50,
+	/** At or below this it sends ships after them wherever its space reaches. */
+	hunted: -80,
+	/** The chance each second that a warship within reach of a pilot it's hostile to comes for them. */
+	attack: 0.5,
+	/** The chance each second that a pirate anywhere comes for a pilot, and under a pirate raid. */
+	piracy: 0.006,
+	raid: 0.05,
+	/** Pirates leave a pilot alone from this standing with them. */
+	pirateFriend: 10,
+	/** What a port asks to let a pilot land, as a share of their ship's price, and the least. */
+	portBribe: 0.04,
+	leastPortBribe: 2500,
+	/** What a ship asks to break off, as a share of its own price, and the least. */
+	shipBribe: 0.05,
+	leastShipBribe: 1500,
+	/** Credits for each point of bad standing a port's office wipes, times the port's tech level. */
+	pardon: 450,
+	/** How close a patrol has to stay to scan a hold, in pixels, and for how many seconds. */
+	scanReach: 420,
+	scanSeconds: 4,
+	/** The share of patrols that bother to scan a pilot, and under a blockade. */
+	scans: 0.3,
+	blockadeScans: 1,
+	/** A fine is the contraband's worth times this, and at least so much. */
+	fine: 1.5,
+	leastFine: 2000,
+	/** Standing lost for being caught, and for robbing a ship of its cargo. */
+	caught: -6,
+	robbed: -5,
+	/** What a ship charges for a jump's worth of fuel, and for patching up a hull, as a share of the pilot's ship's price. */
+	fuel: 600,
+	repairs: 0.01,
+	leastRepairs: 800
+};
+
+/** A faction's name as it reads in a sentence. */
+export const factionName = (faction: FactionId) =>
+	faction === 'pirates' ? 'the pirates' : FACTIONS[faction].name;
+
+const standingOf = (standing: Standing, faction: FactionId | null | undefined) =>
+	(faction && standing[faction]) || 0;
+
+/** Who runs a port: whoever runs its system. Nobody runs a planet without cities. */
+export function portFaction(port: SystemObject, system = systemOf(port)): FactionId | null {
+	if (port.kind === 'planet' && !port.cities) return null;
+	return system ? factionOf(system) : null;
+}
+
+/** Whether a faction's ports and warships treat a pilot as an enemy. */
+export const isHostileTo = (standing: Standing, faction: FactionId | null | undefined) =>
+	!!faction && faction !== 'pirates' && standingOf(standing, faction) <= LAW.hostile;
+
+/** Why a port won't let a pilot land, or null if it will. A port that pays them tribute always does. */
+export function landingRefused(
+	port: SystemObject,
+	{ standing, dominated }: Pick<PilotSave, 'standing' | 'dominated'>
+): string | null {
+	if (dominated.includes(port.id)) return null;
+	const faction = portFaction(port);
+	if (!isHostileTo(standing, faction)) return null;
+	return `${port.name} won’t let you land. ${FACTIONS[faction!].name} has you down as hostile`;
+}
+
+/** What a port asks to look the other way and let a pilot land. */
+export function portBribe(port: SystemObject, shipClass: ShipClassId): number {
+	const asked = SHIPS[shipClass].specs.price * LAW.portBribe * (0.6 + techOf(port) * 0.1);
+	return Math.round(Math.max(LAW.leastPortBribe, asked) / 100) * 100;
+}
+
+/** What a ship asks to stop shooting. */
+export function shipBribe(shipClass: ShipClassId): number {
+	const asked = SHIPS[shipClass].specs.price * LAW.shipBribe;
+	return Math.round(Math.max(LAW.leastShipBribe, asked) / 100) * 100;
+}
+
+/** Whether a ship of a faction can be paid to break off: pirates always, the rest until they're hunting the pilot. */
+export const takesBribes = (standing: Standing, faction: FactionId | null | undefined) =>
+	!faction || faction === 'pirates' || standingOf(standing, faction) > LAW.hunted;
+
+/** What a port's office asks to wipe a pilot's bad standing with whoever runs it. 0 with nothing to wipe. */
+export function pardonCost(port: SystemObject, standing: Standing): number {
+	const level = standingOf(standing, portFaction(port));
+	return level < 0 ? Math.round((-level * LAW.pardon * techOf(port)) / 100) * 100 : 0;
+}
+
+export function repairsCost(shipClass: ShipClassId): number {
+	const asked = SHIPS[shipClass].specs.price * LAW.repairs;
+	return Math.round(Math.max(LAW.leastRepairs, asked) / 100) * 100;
+}
+
+/** The contraband a faction's patrol would find on a pilot: goods in the hold, and outfits on the ship. */
+export function contrabandFor(
+	{ cargo, ship }: Pick<PilotSave, 'cargo' | 'ship'>,
+	faction: FactionId
+): { goods: [GoodId, number][]; outfits: string[]; worth: number } {
+	const goods = (Object.entries(cargo) as [GoodId, number][]).filter(
+		([good, tons]) => tons > 0 && isContraband(good, faction)
+	);
+	const outfits = [...ship.mounts, ...ship.outfits].flatMap((id) =>
+		id && OUTFITS[id].illegal?.includes(faction) ? [OUTFITS[id].name] : []
+	);
+	const worth = goods.reduce((sum, [good, tons]) => sum + GOODS[good].base * tons, 0);
+	return { goods, outfits: [...new Set(outfits)], worth };
+}
+
+/** Whether a pilot is carrying anything some lawful faction would fine them for. */
+export const carriesContraband = (pilot: Pick<PilotSave, 'cargo' | 'ship'>, faction: FactionId) => {
+	const { goods, outfits } = contrabandFor(pilot, faction);
+	return goods.length > 0 || outfits.length > 0;
+};
+
+/** What being caught costs: by what the goods are worth, more for illegal equipment. */
+export function fineFor(found: ReturnType<typeof contrabandFor>): number {
+	const fine = found.worth * LAW.fine + found.outfits.length * LAW.leastFine * 2;
+	return Math.round(Math.max(LAW.leastFine, fine) / 100) * 100;
+}
+
+/**
+ * Combat rating, as in EV: every ship destroyed adds its strength, and the names step up as the
+ * total doubles. A ship's strength here is its tier squared.
+ */
+export const RATINGS: { from: number; name: string }[] = [
+	{ from: 0, name: 'Unproven' },
+	{ from: 1, name: 'Green' },
+	{ from: 10, name: 'Passable' },
+	{ from: 25, name: 'Capable' },
+	{ from: 60, name: 'Seasoned' },
+	{ from: 150, name: 'Sharp' },
+	{ from: 350, name: 'Noted' },
+	{ from: 800, name: 'Formidable' },
+	{ from: 1800, name: 'Dangerous' },
+	{ from: 4000, name: 'Deadly' },
+	{ from: 9000, name: 'Dreaded' }
+];
+
+export const killPointsFor = (shipClass: ShipClassId): number => SHIPS[shipClass].tier ** 2;
+
+/** A pilot's combat rating, from 0, and what it's called. */
+export function ratingOf(record: PilotRecord): { level: number; name: string; points: number } {
+	const points = record.killPoints ?? 0;
+	const level = RATINGS.findLastIndex(({ from }) => points >= from);
+	return { level, name: RATINGS[level].name, points };
+}
+
+/**
+ * A rank with a faction, as in EV Nova: it comes with standing, pays a little every day while the
+ * pilot isn't rich, and takes a share off that faction's prices for ships and outfits.
+ */
+export const RANKS: { from: number; title: string; salary: number; discount: number }[] = [
+	{ from: 50, title: 'Friend of', salary: 0, discount: 0.05 },
+	{ from: 75, title: 'Auxiliary of', salary: 250, discount: 0.08 },
+	{ from: 95, title: 'Honorary officer of', salary: 600, discount: 0.12 }
+];
+
+/** No salary is paid to a pilot with more credits than this. */
+export const SALARY_CAP = 250_000;
+
+export function rankWith(standing: Standing, faction: FactionId | null | undefined) {
+	if (!faction || faction === 'pirates') return null;
+	const rank = RANKS.findLast(({ from }) => standingOf(standing, faction) >= from);
+	return rank ? { ...rank, faction, name: `${rank.title} ${FACTIONS[faction].name}` } : null;
+}
+
+/** Every rank a pilot holds. */
+export const ranksOf = (standing: Standing) =>
+	(Object.keys(FACTIONS) as FactionId[]).flatMap((faction) => rankWith(standing, faction) ?? []);
+
+/** What a pilot's ranks pay them for a day. */
+export const salaryOf = ({ standing, credits }: Pick<PilotSave, 'standing' | 'credits'>): number =>
+	credits >= SALARY_CAP ? 0 : ranksOf(standing).reduce((sum, { salary }) => sum + salary, 0);
+
+/** The share a port takes off its prices for ships and outfits, for a pilot with a rank there. */
+export const discountAt = (port: SystemObject, standing: Standing): number =>
+	rankWith(standing, portFaction(port))?.discount ?? 0;
+
+/** How a system's own faction feels about a pilot, for the port's office to say. */
+export function standingHere(system: StarSystem, standing: Standing): number {
+	return standingOf(standing, factionOf(system));
+}

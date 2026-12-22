@@ -8,8 +8,8 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 
 - **Done:** game hub, home system with one planet and a ring station, flight, other players' ships shown live, reverse-thrust key, 3D ships, generated 3D asteroids and a planet (no collisions), targeting, and landing on planets and docking at stations, a shipyard and an outfitter at Orb Station, 21 ships with faction markings, lasers that break rocks, an afterburner, shield and hull bars, wireframes of what is targeted, traders that nobody plays, hailing them, a map with chained courses, gateways between far apart systems, and 38 systems to visit in five regions: Home, Ashfall (a placeholder planet and fifteen test stations), Sol, and 35 that are mostly made up from a seed, including a shipbuilder's home space, navy space and a lawless pirate stretch with nowhere to land.
 - **Hidden for now:** the nav link has `localOnly: true` (shown grey, only on localhost), and `hooks.server.ts` returns 404 for `/orbital-velocity` and `/api/games` unless the request is a local dev one (`isLocalhostRequest`). To go public, drop `localOnly` and remove `/api/games` from `LOCAL_PATHS` in `src/lib/server/adminAccess.ts`.
-- **Started:** credits, a market of ten goods at most ports with prices that trading moves for everyone, missions of several kinds from mission boards, people in bars, hailed ships and boarded wrecks, with deadlines in days, mission ships and hunters, and the start of mission chains. Planets can be surveyed with probes for pay and for survey missions. Ships and outfits are still free.
-- **Not started:** fuel, losing a ship for good, anything players can do to each other.
+- **Started:** credits, a market of ten goods at most ports with prices that trading moves for everyone, missions of several kinds from mission boards, people in bars, hailed ships and boarded wrecks, with deadlines in days, mission ships and hunters, and the start of mission chains. Planets can be surveyed with probes for pay and for survey missions. Ships and outfits have prices, ports have tech levels and licenses, and there is legal status with each faction, contraband and scans, bribes, plunder, tribute, cloaking and gambling (see Prices, law and piracy), all new and little tested.
+- **Not started:** running out of fuel, losing a ship for good, anything players can do to each other.
 
 ## Decisions
 
@@ -511,6 +511,126 @@ Hired and captured ships that fly with the player. Rules and numbers are in `hir
 - **Outfit effects** added for EV-style items (see `docs/ev-outfit-catalog.md`): `fuel`, `fuelRegen`, `speed`, `acceleration`, `turning` (shares, applied in `statsOf`), `healthRepair` and `clickToFly`. Clicking to fly, double-clicking and the Fly/Dock menu items need the nav computer.
 - **Edit system** (dev only) is one panel with System (light, rocks, ship groups), Objects (the old Edit objects) and Add object tabs. Added objects are saved in the system's JSON with an `added` mark (`{kind, stationClass?}`), and `withAdded` (`addedObjects.ts`) places them after the system's own objects. The objects PUT keeps the mark when it saves. Remove, on the Object tab, takes any object out: its ID goes in the file's `removed` list, so its settings are kept and Add object can put it back. Whatever orbited it orbits the next thing up, from where it is. Gateways can't be removed, as another system leads to them.
 - **Menu**: View sizes are in the menu's top right. Return to main menu asks first.
+
+## Prices, law and piracy
+
+The rules are data in `src/lib/data/orbitalVelocity/`, the server side is `Dealings` in `src/lib/server/games/ovDealings.ts` (one handler per socket message of type `OvDealing`, each behind a rate limit), and the browser side is in `GameCanvas.svelte` with small helpers beside it. The fights themselves run in the browser like all combat, so the server takes their outcomes on trust and only checks what it can: credits, standing, rating, timing and what a ship of that class could carry.
+
+### Prices and tech levels
+
+- **Rules** (`prices.ts`): a ship costs its hull price plus the worth of its stock fit (`shipPrice`), so stripping a new ship and selling the parts never pays. The old ship and everything on it trades in at `SHOP.tradeIn` (25%). Outfits sell back at `SHOP.resale` of what they cost (set to 1 for now).
+- **Tech** (`techOf`): every port has a tech level from 1 to 7 from its station class, cities, region and a seeded bit of luck. It shows in the port screen's kicker and when the port is hailed. A ship needs tech equal to its tier, an outfit its `tech` (or one worked out from its price). The shipyard lists only ships the port can build, and the outfitter marks what the port doesn't stock (`SHOP.inStock` of the rest is in stock at any one port, the same every visit).
+- **Licenses** (`LICENSES`): ordnance, heavy weapons and capital ships, bought in the Port office of a port of tech 4 or better from a faction the pilot has +10 standing with. `outfitLicense` and `shipLicense` say which item needs which.
+- **Charging**: the server compares the ship a pilot sends with the one it has (`bought` in `orbitalVelocity.ts`) and charges or pays the difference, or refuses and sends the old ship back in a `yours` message. Test ships and ships from the tuner go through free (`gratis`).
+- **`SHOPS_NEED_CREDITS`** is false for now: a purchase the pilot can't afford still goes through and credits stop at 0. Set it to true to have shops refuse.
+- **Discounts**: friends of a faction (+50) get 5% off at its ports, and each rank adds more (`discountAt` in `law.ts`).
+
+### Legal status
+
+- **Allies and enemies** (`RELATIONS` in `law.ts`, `feltBy` in `record.ts`): what a pilot does to one faction is felt by its allies at `ALLY_SHARE` (40%) and the other way round by its enemies at `ENEMY_SHARE` (20%).
+- **Hostile and hunted**: at −50 or lower a faction's ports refuse landing and its warships attack on sight (`stepLaw` in `GameCanvas.svelte`, `ambush(..., warships)` in `npcCombat.ts`); at −80 it sends a squad after the pilot wherever its space reaches (`patrolSquad` in `tribute.ts`). Landing refusal is checked in the browser only.
+- **Combat rating** (`RATINGS`): a kill is worth the ship's tier squared (`killPointsFor`), kept in the record as `killPoints`. Eleven names from Unproven to Dreaded. Ports only take a tribute demand seriously from rating 3 (Capable).
+- **Ranks and salary** (`RANKS`, `salaryOf`): standing with a lawful faction earns a rank, each rank a daily salary (paid as days pass, `paidForDay` in `ovDealings.ts`, capped by `SALARY_CAP`) and a discount.
+- **Where it shows**: the status window's Standing tab (rating, ranks, licenses, ports paying tribute) and the Port office.
+
+### Contraband and scans
+
+- **Goods**: arms and stims (`illegal` in `goods.ts`) are sold only at a few kinds of port and are illegal in most lawful space (`contrabandFor`). Some outfits are illegal to some factions too (the cloaking devices).
+- **Scans** (`patrolScans.ts`): a patrol of a faction that minds picks a pilot (30% of patrols, all of them under a blockade), stays within 420 px for 4 s, and if the hold or fit has something illegal the pilot is fined 1.5 times its worth (at least 2,000 cr) and loses 6 standing. The contraband is taken; illegal outfits are only fined, not removed. A cargo scanner shows what a targeted ship carries.
+
+### Hailing
+
+`HailWindow.svelte` takes a list of `options` and a `note`. Y hails the target, ship or port.
+
+- **Ships** (`shipOptions`): ask for fuel or repairs (`LAW.fuel`, `LAW.repairs`), demand their cargo (they hand it over or turn on you, by their size against yours and your combat rating; warships and raiders never give in; robbing costs 5 standing), and with a ship that's attacking, pay it off (`shipBribe`, 5% of its price, pirates and independents only) for a truce with its whole faction that lasts 90 seconds (`TRUCE_MS`). Firing on them doesn't end it early yet.
+- **Ports** (`portHail`): landing clearance, a bribe to land where you'd be refused (`portBribe`), and Demand tribute.
+- **Tribute** (`tribute.ts`): a demand costs 15 standing and brings out the port's defense fleet in waves (`defendersOf`, more and bigger with the port's tech). Beat every wave and the port pays 450 cr a day for each tech level, to at most 12 ports, at a further cost of 25 standing. The server holds a pilot to the least time a wave could take. Ports can be released from the status window.
+- **Pardons**: a Port office wipes a bad record with its faction for 450 cr a point times the port's tech.
+
+### Plunder and cargo in space
+
+- **Boarding** a ship without power (B) now offers its credits, cargo, fuel and ammunition (`bootyOf` in `plunder.ts`, seeded by the ship so it's the same for everyone), next to capturing it. Each can be taken once. Plundering a lawful ship costs 3 standing. A boarding crew outfit raises the odds of a capture.
+- **Crates** (`crates.ts`): a destroyed ship leaves some of its cargo drifting 60% of the time, and jettisoned cargo (Jettison in the status window's hold list) drifts too. A ship with a cargo scoop picks crates up by flying over them, and gets ore from rocks it breaks. Crates are local to each browser and are gone on leaving the system.
+
+### Cloaking
+
+- **The pilot's** (`Cloak` in `cloak.ts`): F switches a cloaking device or shroud on and off. The ship fades to a ghost to its own pilot, the shield drops with the cheaper device, whoever was chasing loses it, and firing or (with the cheaper one) being hit drops it. `CLOAK_NEEDS_FUEL` in `GameCanvas.svelte` is false for now, so it doesn't stop at an empty tank.
+- **Others'** (`NpcCloaks`, `hasCloak`): 14% of pirate ships up to tier 4 are cloaked until they're within 620 px of a pilot they're after. Cloaked ships are off the radar and can't be targeted. A cloak scanner draws them as a faint outline.
+- Other players don't see each other's cloak yet: it isn't sent.
+
+### Missile jamming
+
+- **Lock kinds** (`jamming.ts`): every guided weapon follows heat, radar, engine wake or a ship's power field (`LOCKS`, heat unless listed: radar for stiletto, swarm, deluge, javelin and breaker; wake for torpedoes and cruise missiles; field for EMP, snare and anchor warheads).
+- **Jammers** (`jam` in `OutfitEffects`): flare launcher (heat), radar jammer, wake masker and field damper at 0.6 each, and a countermeasures suite at 0.4 against all four. They add up (`jamTogether`), to 0.9 at most.
+- **How it works** (`jammed` in `shots.ts`): within 760 px of a ship that jams its kind, a missile loses its target `strength × JAMMING.rate` times a second, veers off blind for 1.1 s, then looks for a target again. It can still hit whatever is in its way.
+- **Other ships** (`npcJamming`): from tier 3 up, 40% of lawful ships and 20% of pirates carry one jammer at 0.5, and tier 5 and up jam everything at 0.3 besides. A faction scanner shows it on the target readout.
+- Not built from EV: jammed missiles turning on whoever fired them, and missiles that lose fast targets.
+
+### Living galaxy
+
+- Pirates come for a pilot anywhere now and then (`LAW.piracy`), much more often under a raid, unless the pilot is on good terms with them.
+- A pilot who fights a faction's ships in its space gets reinforcements jumping in (`PURSUIT` in `GameCanvas.svelte`).
+- N targets the nearest ship that's attacking.
+- Ships nobody plays still never fight each other: pirates don't raid traders and navies don't hunt pirates. That needs combat that isn't run by one pilot's browser.
+
+### System conditions
+
+`conditions.ts` gives each event effects (`EVENT_EFFECTS`): prices of some goods shift (applied in `ovMarkets.ts` on top of supply and demand), ports close, patrols scan everyone, pirates raid, the radar suffers interference (flicker, drift and snow in `radar.ts`, cleared by a signal filter), and the bars have news about it.
+
+### The bar
+
+`BarTalk.svelte` under the people in a bar: news (`newsAt` in `barLife.ts`: where travelling pilots were seen, events nearby, a good price somewhere) and dice (`GAMBLING`: stakes of 100 to 10,000 cr, the house a little ahead, the throw made by the server).
+
+### Testing
+
+Tune ship → Tests has a **Raider**: a destroyer with a cloaking device, cloak scanner, cargo scoop, boarding crew, cargo scanner, signal filter, countermeasures suite and faction scanner.
+
+## Parity with Escape Velocity
+
+What EV, Override and Nova let a pilot do, checked against the Bibles in `data/ev-bible/`, and where each stands here. The storyline is left out on purpose. A row that says **See** is built and described under that heading in Prices, law and piracy; **Part** says what's missing; **Open** hasn't been started. What was built there has only been tried a little, so expect tuning.
+
+Five things are deliberately left loose for now: losing a ship for good, weapons that stop firing when empty (`AMMO_STOPS_FIRING`), jumping on an empty tank, a cloak that runs on an empty tank (`CLOAK_NEEDS_FUEL`), and buying with no credits left (`SHOPS_NEED_CREDITS` in `prices.ts`).
+
+| Area | EV has | Here |
+| --- | --- | --- |
+| Money | Prices for ships and outfits, 25% trade-in on the old ship and its upgrades, selling outfits back | See Prices and tech levels |
+| What's sold where | A tech level per port and per item, special tech, items in stock only some days | See Prices and tech levels |
+| Licenses and ranks | Permits that unlock classes of item; ranks with a daily salary and a discount | See Legal status |
+| Legal status | A record per government, ports that refuse landing, warships that attack criminals, allies and enemies that react to what you do to each other | See Legal status |
+| Combat rating | A rating from kills, eleven names, which some ships and missions react to | See Legal status |
+| Smuggling | Illegal cargo, patrols that fly over to scan, a fine or a penalty when caught | See Contraband and scans |
+| Bribes and pardons | Paying off a warship or a port, and an item that wipes a record | See Hailing |
+| Boarding | Plundering credits, cargo, fuel and ammunition | See Plunder and cargo in space |
+| Hailing ships | Asking for fuel or repairs, paying off an attacker, demanding tribute, begging for mercy | See Hailing |
+| Hailing planets | Landing clearance, bribes, demanding tribute and fighting off the defense fleet in waves, then a daily income | See Hailing |
+| Cloaking | A toggled device that drains fuel or shields, stops you firing, and that some NPCs fly with; a scanner that sees through it | See Cloaking |
+| Cargo in space | Jettisoning cargo, scooping it up, rocks that leave ore for a ship with a scoop | See Plunder and cargo in space |
+| Living galaxy | Pirates raiding traders, navies hunting pirates, pirates coming for you anywhere, reinforcements | Part. See Living galaxy: ships nobody plays don't fight each other |
+| System settings | Sensor interference, murk, a message buoy, uninhabited planets, services per port | Part. See System conditions: interference comes from events only, and there are no buoys or landing fees |
+| Events with effects | Disasters that move a good's price, news about them, ports that close | See System conditions |
+| The bar | News, gambling | See The bar |
+| Missile jamming | Jammers of four kinds against four kinds of guidance, flares | See Missile jamming |
+| Ship variants | One hull sold as several ships with other stats and paint | Open |
+| Multi-jump | Several jumps of a course as one | Open. The server only accepts a move to a linked system |
+| Escape pod, auto-eject, strict play | What happens when the ship is lost | Open, with losing ships |
+| Escorts | Hiring, capturing, orders, upgrading and selling, freighters adding to the hold, daily pay | Handled in its own chat. See The player's escorts |
+| Mission types | Escort, observe, rescue, chase off, mission ships that protect you, cargo that fails the mission if scanned | Handled in its own chat |
+| Planet weapons, gravity, deadly and destroyable stellars | Stations that shoot back, pull, kill on touch or can be blown up | Part: stations have defense turrets. The rest is open |
+| Persistent named pilots | A named pilot who holds a grudge everywhere, stays dead once killed, and carries loot | Part: named pilots and travelling ones exist, without grudges or loot |
+| Fighter bays as outfits | Buying a bay and replacement fighters | Part: ships with hangars launch craft for free |
+
+### Smaller effects worth having, from the Bibles
+
+Each is one flag or field in EV. None is built unless it says so.
+
+- **Weapons:** damage that fades as a shot flies (Decay), recoil that pushes the firing ship, weapons that burn fuel per shot, a weapon that can disable but never destroy, weapons that can fire while cloaked, turret blind spots, exclusive weapons that stop every other weapon while they fire, one shot in flight at a time, a blast that doesn't hurt whoever fired it, missiles that won't lock onto fast ships or lose lock when the target isn't ahead, and missiles that turn on whoever fired them when jammed.
+- **Ships:** jump speed by mass (heavier ships take more days per jump), a death blast sized by mass that hurts ships nearby, a ship disabled at 10% hull instead of a third, ships with no crew that can't be boarded, hull and shield state hidden from the target display, and ships that sell only some days (BuyRandom).
+- **Outfits:** items that stay with the pilot through a change of ship, items that can't be sold, items hidden until earned, price or weight that grows with the ship, items used up on purchase, an outfit that raises the limit of another, more gun or turret mounts, an IFF scrambler (one faction takes you for a friend until you shoot), a reinforcement inhibitor, a repair system that sometimes restarts a disabled ship, gravity and hazard resistance, paint, and the two joke bombs.
+- **Governments:** xenophobic ones that attack everyone, ones that chase a criminal outside their own space, warships that retreat at a quarter shields or fight to the death, ones that plunder before they destroy, ones that can't be hailed, ones whose ships start as derelicts, and ones that always help a stranded pilot for free.
+- **Named pilots:** a line when they start attacking, one when they're disabled, a mission offered on boarding, starting stranded with no fuel.
+- **Fleets and ships met in space:** freighters that carry random cargo when boarded, a line said on arrival, ships that tell you about good prices or disasters when hailed.
+- **Specialty goods (junk):** goods sold in only a few places and bought in a few others, goods that multiply in the hold and goods that spoil.
+- **Starting out:** a choice of starting characters with other cash, ship, system and standing; naming the ship.
 
 ## Ideas and next steps
 

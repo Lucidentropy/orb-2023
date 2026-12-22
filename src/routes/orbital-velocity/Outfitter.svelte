@@ -15,18 +15,44 @@
 	} from '$lib/data/orbitalVelocity/outfits';
 	import Meter from './ui/Meter.svelte';
 	import PrevNext from './ui/PrevNext.svelte';
-	import type { Outfit, OutfitGroup, SavedShip, ShipFit } from '$lib/types/orbitalVelocity';
+	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { discountAt } from '$lib/data/orbitalVelocity/law';
+	import { cantBuyOutfit, outfitTech, techOf } from '$lib/data/orbitalVelocity/prices';
+	import type {
+		Outfit,
+		OutfitGroup,
+		PilotHoldings,
+		SavedShip,
+		ShipFit,
+		SystemObject
+	} from '$lib/types/orbitalVelocity';
 
 	const SIZE = 260;
 
 	interface Props {
 		ship: SavedShip;
+		/** The port, whose tech level decides what's for sale. */
+		port: SystemObject;
+		holdings: PilotHoldings;
 		/** Draws the ship from above in a square canvas, and returns where its hardpoints are, in the same order. */
 		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
 		onfit: (fit: ShipFit) => void;
 	}
 
-	let { ship, diagram, onfit }: Props = $props();
+	let { ship, port, holdings, diagram, onfit }: Props = $props();
+
+	let tech = $derived(techOf(port));
+	let discount = $derived(discountAt(port, holdings.standing));
+	const priceOf = (outfit: Outfit) => Math.round(outfit.price * (1 - discount));
+	/** What the port sells of a group, and whatever of it is on the ship, which it buys back. */
+	const stocked = (group: string) =>
+		Object.values(OUTFITS).filter(
+			(outfit) =>
+				outfit.group === group &&
+				(outfitTech(outfit) <= tech ||
+					ship.outfits.includes(outfit.id) ||
+					ship.mounts.includes(outfit.id))
+		);
 
 	let spots = $state.raw<[number, number][]>([]);
 	/** The hardpoint that's picked. */
@@ -63,6 +89,8 @@
 
 	/** Why an outfit can't go on this ship, or null if it can. */
 	function problem(outfit: Outfit): string | null {
+		const unsold = cantBuyOutfit(port, outfit, holdings.licenses, holdings.day);
+		if (unsold) return unsold;
 		if (!canCarry(ship.shipClass, outfit)) return 'Only fits large ships';
 		let freed = 0;
 		if (outfit.mount) {
@@ -136,7 +164,8 @@
 					{#if fitted}
 						<button
 							class="game-btn-secondary game-btn-icon"
-							aria-label="Remove the {OUTFITS[fitted].name.toLowerCase()} from {name.toLowerCase()}"
+							aria-label="Sell the {OUTFITS[fitted].name.toLowerCase()} from {name.toLowerCase()}"
+							title="Sell for {formatCredits(OUTFITS[fitted].price)}"
 							onclick={() => mount(index, null)}>×</button
 						>
 					{/if}
@@ -155,6 +184,11 @@
 				Shield {toughness.shield} · Hull {toughness.health} · Mass {massOf(ship)} t · Jumps from
 				{jumpDistanceOf(ship).toLocaleString('en-US')} out
 			</p>
+			<p class="mt-2 mb-0 text-orb-muted">
+				You have <span class="text-white tabular-nums">{formatCredits(holdings.credits)}</span>.
+				This is a tech {tech} outfitter. Anything you take off sells for what it costs, and a weapon
+				fitted over another sells the old one.
+			</p>
 		</div>
 		{#each Object.entries(OUTFIT_GROUPS) as [group, title], at (group)}
 			{#if at === 0 || WEAPON_GROUPS.includes(group as OutfitGroup) !== WEAPON_GROUPS.includes(Object.keys(OUTFIT_GROUPS)[at - 1] as OutfitGroup)}
@@ -163,8 +197,11 @@
 				</h2>
 			{/if}
 			<h3 class="game-heading m-0">{title}</h3>
+			{#if !stocked(group).length}
+				<p class="m-0 text-orb-muted">Nothing in stock here.</p>
+			{/if}
 			<ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label={title}>
-				{#each Object.values(OUTFITS).filter((outfit) => outfit.group === group) as outfit (outfit.id)}
+				{#each stocked(group) as outfit (outfit.id)}
 					{@const fitted = !outfit.mount && ship.outfits.includes(outfit.id)}
 					{@const blocked = fitted ? needed(outfit) : problem(outfit)}
 					<li
@@ -177,7 +214,9 @@
 							<div class="text-lg leading-tight text-white">
 								{outfit.name}
 								<span class="game-label ml-1">
-									{outfit.mount ? `${MOUNTS[outfit.mount]} · ` : ''}{outfit.mass} t
+									{outfit.mount ? `${MOUNTS[outfit.mount]} · ` : ''}{outfit.mass} t · {formatCredits(
+										priceOf(outfit)
+									)}
 								</span>
 							</div>
 							<div class="text-orb-highlight">{outfit.description}</div>
@@ -186,11 +225,11 @@
 						<button
 							class="game-btn-secondary"
 							disabled={!!blocked}
-							aria-label="{fitted ? 'Remove' : 'Fit'} the {outfit.name.toLowerCase()}"
+							aria-label="{fitted ? 'Sell' : 'Buy and fit'} the {outfit.name.toLowerCase()}"
 							onclick={() => (outfit.mount ? mount(placeFor(outfit), outfit) : toggle(outfit))}
 						>
 							{#if fitted}
-								Remove
+								Sell
 							{:else if outfit.mount && !blocked}
 								Fit to {hardpoints[placeFor(outfit)].name.toLowerCase()}
 							{:else}

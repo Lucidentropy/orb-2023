@@ -191,10 +191,51 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'escort'; capture: Pick<SavedEscort, 'shipClass' | 'name' | 'faction' | 'look'> }
 	/** Lets an escort go, or says that one was lost. */
 	| { type: 'escort'; release: string; lost?: boolean }
-	/** Something the pilot did in a fight, with the faction of the ship it was done to. */
-	| { type: 'record'; event: CombatRecord; faction?: FactionId | null }
+	/**
+	 * Something the pilot did in a fight, with the faction of the ship it was done to, and its class
+	 * when it was destroyed.
+	 */
+	| { type: 'record'; event: CombatRecord; faction?: FactionId | null; shipClass?: ShipClassId }
 	/** The pilot's probes have covered a planet in the system they're in, which is taken on trust. */
-	| { type: 'survey'; object: string };
+	| { type: 'survey'; object: string }
+	| OvDealing;
+
+/** What a boarding party can carry off. */
+export type PlunderKind = 'credits' | 'cargo' | 'fuel' | 'ammo';
+
+/** What a pilot pays a ship for. */
+export type PayReason = 'bribe' | 'fuel' | 'repairs';
+
+/**
+ * Dealings with ports, patrols and other ships: buying a license, paying a port to land or to
+ * forget, being scanned, plundering a boarded ship, cargo put out of the hold or taken in from
+ * space, paying off or robbing a ship, demanding tribute from a port, and a game in the bar. What
+ * happens in space only happens in the pilot's own browser, so it's taken on trust.
+ */
+export type OvDealing =
+	| { type: 'license'; license: string }
+	/** Pays a port in the system the pilot is in to let them land. */
+	| { type: 'bribe'; port: string }
+	/** Pays to have the faction that runs the port the pilot is landed at forget what they did. */
+	| { type: 'pardon' }
+	/** A patrol of this faction finished scanning the pilot's hold. */
+	| { type: 'scanned'; faction: FactionId }
+	| {
+			type: 'plunder';
+			ship: string;
+			shipClass: ShipClassId;
+			faction?: FactionId | null;
+			take: PlunderKind;
+	  }
+	| { type: 'jettison'; good: GoodId; tons: number }
+	| { type: 'scoop'; good: GoodId; tons: number }
+	/** Pays a ship that's attacking to leave, or a ship nobody is playing for fuel or repairs. */
+	| { type: 'pay'; ship: string; shipClass: ShipClassId; faction?: FactionId | null; why: PayReason }
+	/** The pilot made a ship hand over its cargo. */
+	| { type: 'robbed'; faction?: FactionId | null }
+	/** Demands tribute from a port, says its defenders are beaten, or lets it go again. */
+	| { type: 'tribute'; port: string; step: 'demand' | 'won' | 'release' }
+	| { type: 'gamble'; stake: number };
 
 export type OvShipMessage = {
 	type: 'ship';
@@ -204,12 +245,22 @@ export type OvShipMessage = {
 	fuel?: number;
 	/** Rounds fired from each hardpoint since the last update, by its index. */
 	spent?: number[];
+	/** A tester's change of ship that isn't a purchase. */
+	gratis?: boolean;
 } & ShipState;
 
 /** What a pilot has that only the server changes. */
 export type PilotHoldings = Pick<
 	PilotSave,
-	'credits' | 'cargo' | 'missions' | 'standing' | 'record' | 'day' | 'surveys'
+	| 'credits'
+	| 'cargo'
+	| 'missions'
+	| 'standing'
+	| 'record'
+	| 'day'
+	| 'surveys'
+	| 'licenses'
+	| 'dominated'
 >;
 
 export type OrbitalVelocityServerMessage =
@@ -233,7 +284,27 @@ export type OrbitalVelocityServerMessage =
 	/** The ships that fly with the pilot, and the names of those whose contracts just ran out. */
 	| { type: 'escorts'; escorts: SavedEscort[]; left?: string[] }
 	/** The pilots for hire in the bar of the port the pilot is landed at. */
-	| { type: 'hires'; port: string; pilots: EscortOffer[] };
+	| { type: 'hires'; port: string; pilots: EscortOffer[] }
+	/** The pilot's ship as the server has it, after a purchase it didn't allow. */
+	| { type: 'yours'; ship: SavedShip }
+	| OvOutcome;
+
+/** What came of one of the pilot's dealings, for the game to act on and to say. */
+export type OvOutcome =
+	/** A port will let the pilot land for the rest of this visit to its system. */
+	| { type: 'cleared'; port: string }
+	/** A patrol found contraband, took it and fined the pilot. With no tons, it found nothing. */
+	| { type: 'fined'; faction: FactionId; fine: number; tons: number }
+	/** What a boarding party came back with. `fuel` is for the game to put in its tanks. */
+	| { type: 'plundered'; ship: string; take: PlunderKind; text: string; fuel?: number }
+	/** Cargo left the hold for space, or came in from it. */
+	| { type: 'jettisoned'; good: GoodId; tons: number }
+	| { type: 'scooped'; good: GoodId; tons: number }
+	/** A ship took the pilot's money for something. */
+	| { type: 'paid'; ship: string; why: PayReason; cost: number }
+	/** A port's answer to a demand for tribute: it sends its defenders, gives in, or is let go. */
+	| { type: 'tribute'; port: string; step: 'defended' | 'won' | 'released' }
+	| { type: 'gambled'; stake: number; won: number; text: string };
 
 /**
  * Every ship in the player's own system. `now` and each ship's `at` are server times in ms; `at` is
@@ -685,6 +756,12 @@ export interface WeaponSeeker {
 	view: number;
 }
 
+/** What a guided missile follows to its target. A jammer works against one of them. */
+export type LockKind = 'heat' | 'radar' | 'wake' | 'field';
+
+/** How strongly a ship jams each kind, 0 to 1. */
+export type Jamming = Partial<Record<LockKind, number>>;
+
 /** How a turret turns and picks what to fire at. Angles are in radians. */
 export interface TurretHandling {
 	/** The fastest it turns in a second. */
@@ -955,7 +1032,19 @@ export type OutfitId =
 	| 'tractor-beam'
 	| 'tractor-turret'
 	| 'repair-turret'
-	| 'survey-probes';
+	| 'survey-probes'
+	| 'cloaking-device'
+	| 'shroud'
+	| 'cloak-scanner'
+	| 'cargo-scoop'
+	| 'signal-filter'
+	| 'boarding-crew'
+	| 'cargo-scanner'
+	| 'flare-launcher'
+	| 'radar-jammer'
+	| 'wake-masker'
+	| 'field-damper'
+	| 'ecm-suite';
 
 /** What an outfit changes about the ship it's on. */
 export interface OutfitEffects {
@@ -1000,11 +1089,37 @@ export interface OutfitEffects {
 	fade?: boolean;
 	/** P launches survey probes at planets. */
 	probes?: boolean;
+	/** F hides the ship for as long as it can pay for it. */
+	cloak?: CloakEffect | null;
+	/** Shows cloaked ships. */
+	seesCloaked?: boolean;
+	/** Picks up what broken rocks leave behind. */
+	scoop?: boolean;
+	/** The share of a system's sensor interference this takes away, 0 to 1. */
+	clearsInterference?: number;
+	/** Added to the chance of capturing a boarded ship, where 0.1 is ten points more. */
+	boarding?: number;
+	/** The target readout shows what a ship is carrying. */
+	scanCargo?: boolean;
+	/** Shakes off missiles that are after the ship, by what they follow. */
+	jam?: Jamming;
 	/** The share of each kind of damage that the ship shrugs off, where 0.25 is a quarter less. */
 	resist?: Partial<Record<DamageType, number>>;
 }
 
-/** Something a ship can be fitted with. */
+/** How a cloaking device works, each drawback its own switch as in EV Nova. */
+export interface CloakEffect {
+	/** Fuel it burns each second, and the share of the full shield it eats each second. */
+	fuel: number;
+	shield: number;
+	/** Seconds to fade out, and back in. */
+	fade: number;
+	/** The shield drops while it's on. */
+	dropsShield: boolean;
+	/** A hit knocks it off. */
+	breaksOnHit: boolean;
+}
+
 /** The outfitter's sections, in order. */
 export type OutfitGroup =
 	| 'guns'
@@ -1029,8 +1144,15 @@ export interface Outfit {
 	weapon: WeaponId | null;
 	/** Only fits ships with this flag. */
 	needs?: keyof ShipFlags;
+	/** The lowest tech level of a port that sells it. Worked out from its price if left out. */
+	tech?: number;
+	/** Factions whose patrols fine a pilot they find carrying it. */
+	illegal?: FactionId[];
 	effects: OutfitEffects;
 }
+
+/** A permit to buy a class of ship or weapon. */
+export type LicenseId = 'ordnance' | 'heavy-weapons' | 'capital-ships';
 
 /** What a ship is fitted with. */
 export interface ShipFit {
@@ -1212,6 +1334,10 @@ export interface PilotSave {
 	bits: string[];
 	/** The IDs of the planets the pilot has surveyed. */
 	surveys: string[];
+	/** The licenses the pilot holds. */
+	licenses: LicenseId[];
+	/** The IDs of the ports that pay the pilot tribute. */
+	dominated: string[];
 }
 
 /** How an escort came to fly with a pilot: on a contract, for good, or as a captured ship. */
@@ -1276,7 +1402,25 @@ export type RecordId =
 	| 'ammoSpent'
 	| 'planetsSurveyed'
 	| 'surveyPay'
-	| 'minutesPlayed';
+	| 'minutesPlayed'
+	| 'killPoints'
+	| 'shipsPlundered'
+	| 'plunderTaken'
+	| 'shipsRobbed'
+	| 'tonsScooped'
+	| 'tonsJettisoned'
+	| 'timesFined'
+	| 'finesPaid'
+	| 'bribesPaid'
+	| 'portsDominated'
+	| 'tributePaid'
+	| 'salaryPaid'
+	| 'shipsBought'
+	| 'shipSpend'
+	| 'outfitSpend'
+	| 'gamesPlayed'
+	| 'gambleWon'
+	| 'gambleLost';
 
 export type PilotRecord = Partial<Record<RecordId, number>>;
 
@@ -1301,7 +1445,9 @@ export type GoodId =
 	| 'machinery'
 	| 'electronics'
 	| 'medical'
-	| 'luxuries';
+	| 'luxuries'
+	| 'arms'
+	| 'stims';
 
 export interface Good {
 	id: GoodId;
@@ -1309,6 +1455,8 @@ export interface Good {
 	/** Usual price per ton, in credits. */
 	base: number;
 	description: string;
+	/** Factions whose patrols fine a pilot they find carrying it. Only a few ports deal in it. */
+	illegal?: FactionId[];
 }
 
 /** How a port's price for a good compares to the usual one: low where it's made, high where it's wanted. */

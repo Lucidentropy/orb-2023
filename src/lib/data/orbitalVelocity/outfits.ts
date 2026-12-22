@@ -1,6 +1,8 @@
 import { applyCodexEdits } from './codexEdits';
 import type {
+	CloakEffect,
 	DamageType,
+	Jamming,
 	Hardpoint,
 	MountKind,
 	Outfit,
@@ -15,6 +17,7 @@ import type {
 	Weapon,
 	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
+import { jamTogether } from './jamming';
 import { isObject } from './lookTuning';
 import { SHIPS } from './ships';
 import { JUMP_DISTANCE } from './space';
@@ -1100,6 +1103,154 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { probes: true }
 	},
+	'cloaking-device': {
+		id: 'cloaking-device',
+		group: 'electronics',
+		name: 'Cloaking device',
+		description:
+			'Press F and the ship goes out of sight until you press F again. It burns fuel all the while, the shield comes down, and it drops the moment you fire or get hit. Whoever was after you loses you. Patrols take a dim view of finding one fitted.',
+		mass: 14,
+		price: 220000,
+		mount: null,
+		weapon: null,
+		tech: 6,
+		illegal: ['blue', 'white'],
+		effects: { cloak: { fuel: 4, shield: 0, fade: 1.6, dropsShield: true, breaksOnHit: true } }
+	},
+	shroud: {
+		id: 'shroud',
+		group: 'electronics',
+		name: 'Shroud',
+		description:
+			'A cloak that leaves the shield up and takes a hit without dropping. It runs off the shield instead of the tanks, so the shield drains while it’s on and it switches off when there’s none left. Firing still gives you away.',
+		mass: 22,
+		price: 480000,
+		mount: null,
+		weapon: null,
+		tech: 7,
+		illegal: ['blue', 'white', 'gold'],
+		effects: { cloak: { fuel: 0, shield: 0.04, fade: 0.9, dropsShield: false, breaksOnHit: false } }
+	},
+	'cloak-scanner': {
+		id: 'cloak-scanner',
+		group: 'electronics',
+		name: 'Cloak scanner',
+		description:
+			'Shows cloaked ships as a faint outline and puts them on the radar, so they can be targeted and shot at like anyone else.',
+		mass: 4,
+		price: 75000,
+		mount: null,
+		weapon: null,
+		effects: { seesCloaked: true }
+	},
+	'cargo-scoop': {
+		id: 'cargo-scoop',
+		group: 'tools',
+		name: 'Ore scoop',
+		description:
+			'Rocks you break leave ore and metals drifting. Fly over them and they go in the hold. Without one, the pieces are too small to catch.',
+		mass: 3,
+		price: 12000,
+		mount: null,
+		weapon: null,
+		effects: { scoop: true }
+	},
+	'signal-filter': {
+		id: 'signal-filter',
+		group: 'electronics',
+		name: 'Signal filter',
+		description:
+			'Cleans most of the static off the radar in systems with sensor interference, such as the Gutter or anywhere under an ion storm.',
+		mass: 2,
+		price: 28000,
+		mount: null,
+		weapon: null,
+		effects: { clearsInterference: 0.75 }
+	},
+	'boarding-crew': {
+		id: 'boarding-crew',
+		group: 'tools',
+		name: 'Boarding crew',
+		description:
+			'Six people who are good at doors. Adds ten points to the chance of capturing a ship you’ve boarded, and more with each crew.',
+		mass: 6,
+		price: 45000,
+		mount: null,
+		weapon: null,
+		effects: { boarding: 0.1 }
+	},
+	'cargo-scanner': {
+		id: 'cargo-scanner',
+		group: 'electronics',
+		name: 'Cargo scanner',
+		description:
+			'The target readout shows what a ship is carrying, so you know whether it’s worth the trouble before you start any.',
+		mass: 2,
+		price: 16000,
+		mount: null,
+		weapon: null,
+		effects: { scanCargo: true }
+	},
+	'flare-launcher': {
+		id: 'flare-launcher',
+		group: 'defense',
+		name: 'Flare launcher',
+		description:
+			'Throws hot flares when a heat seeking missile closes in, which most of them go after instead. Does nothing against the other kinds.',
+		mass: 3,
+		price: 18000,
+		mount: null,
+		weapon: null,
+		effects: { jam: { heat: 0.6 } }
+	},
+	'radar-jammer': {
+		id: 'radar-jammer',
+		group: 'defense',
+		name: 'Radar jammer',
+		description:
+			'Fills the band radar guided missiles listen on, so they lose you and wander off for a moment. Swarms, stilettos, javelins and breakers are radar guided.',
+		mass: 4,
+		price: 32000,
+		mount: null,
+		weapon: null,
+		effects: { jam: { radar: 0.6 } }
+	},
+	'wake-masker': {
+		id: 'wake-masker',
+		group: 'defense',
+		name: 'Wake masker',
+		description: 'Smears the trail your engines leave, which torpedoes and cruise missiles follow.',
+		mass: 6,
+		price: 46000,
+		mount: null,
+		weapon: null,
+		effects: { jam: { wake: 0.6 } }
+	},
+	'field-damper': {
+		id: 'field-damper',
+		group: 'defense',
+		name: 'Field damper',
+		description:
+			'Hides the ship’s power field from EMP, snare and anchor warheads, which home on it.',
+		mass: 5,
+		price: 40000,
+		mount: null,
+		weapon: null,
+		effects: { jam: { field: 0.6 } }
+	},
+	'ecm-suite': {
+		id: 'ecm-suite',
+		group: 'defense',
+		name: 'Countermeasures suite',
+		description:
+			'One cabinet that works against every kind of guided missile, though not as well as a jammer built for one kind. It adds to any of those you carry.',
+		mass: 14,
+		price: 160000,
+		mount: null,
+		weapon: null,
+		tech: 5,
+		effects: { jam: { heat: 0.4, radar: 0.4, wake: 0.4, field: 0.4 } }
+	},
 	'extra-racking': {
 		id: 'extra-racking',
 		group: 'electronics',
@@ -1359,6 +1510,13 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		clickToFly: false,
 		fade: false,
 		probes: false,
+		cloak: null as CloakEffect | null,
+		seesCloaked: false,
+		scoop: false,
+		clearsInterference: 0,
+		boarding: 0,
+		scanCargo: false,
+		jam: {} as Jamming,
 		inertialess: false,
 		runningJump: false,
 		jumpTime: 1,
@@ -1385,6 +1543,14 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.clickToFly ||= effects.clickToFly ?? false;
 		all.fade ||= effects.fade ?? false;
 		all.probes ||= effects.probes ?? false;
+		// The dearer cloak wins where a ship has two.
+		if (effects.cloak && (!all.cloak || !effects.cloak.dropsShield)) all.cloak = effects.cloak;
+		all.seesCloaked ||= effects.seesCloaked ?? false;
+		all.scoop ||= effects.scoop ?? false;
+		all.clearsInterference = Math.max(all.clearsInterference, effects.clearsInterference ?? 0);
+		all.boarding += effects.boarding ?? 0;
+		all.scanCargo ||= effects.scanCargo ?? false;
+		if (effects.jam) all.jam = jamTogether(all.jam, effects.jam);
 		all.inertialess ||= effects.inertialess ?? false;
 		all.runningJump ||= effects.runningJump ?? false;
 		all.jumpTime *= effects.jumpTime ?? 1;

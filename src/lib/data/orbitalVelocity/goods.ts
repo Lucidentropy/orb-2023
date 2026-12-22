@@ -1,5 +1,6 @@
 import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
 import type {
+	FactionId,
 	Good,
 	GoodId,
 	MarketPrice,
@@ -73,10 +74,32 @@ export const GOODS: Record<GoodId, Good> = {
 		name: 'Luxury goods',
 		base: 900,
 		description: 'Wine, jewellery, good coffee. Nobody needs it, plenty of people want it.'
+	},
+	arms: {
+		id: 'arms',
+		name: 'Small arms',
+		base: 1100,
+		description: 'Crates stencilled “farm tools”. They rattle. Most patrols will want a word.',
+		illegal: ['blue', 'white', 'gold']
+	},
+	stims: {
+		id: 'stims',
+		name: 'Stimulants',
+		base: 1500,
+		description:
+			'Keeps a shift crew awake for three days. Banned nearly everywhere, wanted nearly everywhere.',
+		illegal: ['blue', 'white', 'gold', 'red']
 	}
 };
 
 export const GOOD_IDS = Object.keys(GOODS) as GoodId[];
+
+/** The goods any market might deal in. The rest are contraband, sold only where a port's kind says so. */
+const OPEN_GOODS = GOOD_IDS.filter((id) => !GOODS[id].illegal);
+
+/** Whether a faction's patrols mind a good. */
+export const isContraband = (good: GoodId, faction: FactionId | null | undefined): boolean =>
+	!!faction && !!GOODS[good].illegal?.includes(faction);
 
 export const isGood = (value: unknown): value is GoodId =>
 	typeof value === 'string' && Object.hasOwn(GOODS, value);
@@ -101,20 +124,26 @@ type Levels = Partial<Record<GoodId, PriceLevel>>;
 
 /** Goods a kind of station always deals in, and at which level. */
 const STATION_GOODS: Partial<Record<StationClassId, Levels>> = {
-	mine: { ore: 'low', metals: 'medium', food: 'high', machinery: 'high' },
-	refinery: { ore: 'high', metals: 'low', chemicals: 'low', water: 'high' },
+	mine: { ore: 'low', metals: 'medium', food: 'high', machinery: 'high', stims: 'high' },
+	refinery: { ore: 'high', metals: 'low', chemicals: 'low', water: 'high', stims: 'high' },
 	shipyard: { metals: 'high', machinery: 'high', electronics: 'medium' },
 	drydock: { metals: 'high', machinery: 'medium', electronics: 'high' },
-	habitat: { food: 'high', water: 'high', textiles: 'medium', luxuries: 'medium' },
+	habitat: {
+		food: 'high',
+		water: 'high',
+		textiles: 'medium',
+		luxuries: 'medium',
+		stims: 'high'
+	},
 	market: { textiles: 'low', luxuries: 'low', electronics: 'medium', food: 'medium' },
 	observatory: { electronics: 'high', food: 'high', medical: 'medium' },
 	fortress: { food: 'high', medical: 'high', machinery: 'medium' },
-	depot: { water: 'low', food: 'low', ore: 'medium', chemicals: 'medium' },
-	outpost: { water: 'high', food: 'high', medical: 'high' },
+	depot: { water: 'low', food: 'low', ore: 'medium', chemicals: 'medium', arms: 'high' },
+	outpost: { water: 'high', food: 'high', medical: 'high', stims: 'low', arms: 'medium' },
 	ring: { food: 'high', water: 'high', textiles: 'medium', electronics: 'medium' },
 	spaceport: { food: 'medium', metals: 'medium', machinery: 'medium', luxuries: 'medium' },
-	hulk: { metals: 'low', food: 'high', machinery: 'high' },
-	wheel: { food: 'high', water: 'medium', textiles: 'medium', luxuries: 'high' },
+	hulk: { metals: 'low', food: 'high', machinery: 'high', arms: 'low', stims: 'low' },
+	wheel: { food: 'high', water: 'medium', textiles: 'medium', luxuries: 'high', stims: 'high' },
 	relay: { electronics: 'high', food: 'high', water: 'medium' },
 	starbase: { food: 'high', metals: 'medium', machinery: 'high', medical: 'medium' }
 };
@@ -122,8 +151,8 @@ const STATION_GOODS: Partial<Record<StationClassId, Levels>> = {
 /** Goods that inhabited planets tend to make. */
 const PLANET_GOODS: Levels = { food: 'low', water: 'low', textiles: 'low' };
 
-/** A planet nobody lives on can't feed whoever is camped there. */
-const BARREN_GOODS: Levels = { food: 'high' };
+/** A planet nobody lives on can't feed whoever is camped there, and nobody checks what they buy. */
+const BARREN_GOODS: Levels = { food: 'high', arms: 'high' };
 
 /** What a whole region tends to sell cheap and pay well for, so goods flow between regions. */
 const REGION_GOODS: Record<RegionKind, Levels> = {
@@ -140,14 +169,15 @@ const SHARE = { system: 0.85, region: 0.6, other: 0.3 };
 /** A system's own trade: two goods it sells cheap and two it pays well for, picked from its ID. */
 function systemGoods(system: StarSystem): Levels {
 	const random = seededRandom(hashText(`trade:${system.id}`));
-	const left = [...GOOD_IDS];
+	const left = [...OPEN_GOODS];
 	const take = () => left.splice(Math.floor(random() * left.length), 1)[0];
 	return { [take()]: 'low', [take()]: 'low', [take()]: 'high', [take()]: 'high' };
 }
 
 let systemOfPort: Map<string, StarSystem> | null = null;
 
-function systemOf(port: SystemObject): StarSystem | null {
+/** The system a port is in. */
+export function systemOf(port: SystemObject): StarSystem | null {
 	systemOfPort ??= new Map(
 		SYSTEMS.flatMap((system) => system.objects.map(({ id }) => [id, system] as const))
 	);
@@ -180,7 +210,7 @@ export function marketOf(port: SystemObject): Levels {
 			if (pick < SHARE.system) market[id] = local[id];
 		} else if (regional[id]) {
 			if (pick < SHARE.region) market[id] = regional[id];
-		} else if (pick < SHARE.other) market[id] = 'medium';
+		} else if (pick < SHARE.other && !GOODS[id].illegal) market[id] = 'medium';
 	}
 	return market;
 }

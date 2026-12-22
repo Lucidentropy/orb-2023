@@ -1,13 +1,26 @@
 <script lang="ts" module>
-	import type { MissionOffer } from '$lib/types/orbitalVelocity';
+	import type { MissionOffer, SystemObject } from '$lib/types/orbitalVelocity';
 
-	/** A ship that answered. */
+	/** Something to say to whoever answered, or to do aboard a ship. */
+	export interface HailOption {
+		label: string;
+		/** What it does, for the tooltip. */
+		title?: string;
+		action: () => void;
+	}
+
+	/** A ship or a port that answered. */
 	export interface Hail {
 		id: string;
 		name: string;
 		/** Its class and who it flies for. */
 		detail: string;
 		text: string;
+		/** What came of the last thing the pilot tried, or what's aboard. */
+		note?: string;
+		options?: HailOption[];
+		/** The port, when it's one that answered. */
+		port?: SystemObject;
 		/** What the button that closes it says, if not Close channel. */
 		leave?: string;
 		/** The chance of taking the ship as an escort, 0 to 1, while that can be tried. */
@@ -52,7 +65,12 @@
 	<div class="flex flex-col gap-4">
 		<div class="flex items-center gap-4">
 			<canvas class="game-well size-30 shrink-0" aria-hidden="true" {@attach draw}></canvas>
-			<p class="m-0 text-xl text-white" role="status">“{hail.text}”</p>
+			<div class="flex flex-col gap-2" role="status">
+				<p class="m-0 text-xl text-white">“{hail.text}”</p>
+				{#if hail.note}
+					<p class="m-0 text-orb-muted">{hail.note}</p>
+				{/if}
+			</div>
 		</div>
 		{#if hail.offer}
 			{@const offer = hail.offer}
@@ -68,6 +86,11 @@
 		{/if}
 	</div>
 	{#snippet actions()}
+		{#each hail.options ?? [] as option (option.label)}
+			<button class="game-btn-primary" title={option.title} onclick={option.action}>
+				{option.label}
+			</button>
+		{/each}
 		{#if hail.capture !== undefined}
 			<button
 				class="game-btn-primary"

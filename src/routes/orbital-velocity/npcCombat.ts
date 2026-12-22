@@ -34,6 +34,7 @@ import { armamentOf, NpcPilot, tacticFor, type Armament, type Quarry } from './n
 import { drawsPower, useOf, WeaponSense, type Sighting } from './npcWeapons';
 import type { ShipRenderer, ShownWeapon } from './shipRenderer';
 import { Shots, type SeenShip, type ShotHit, type Threat } from './shots';
+import { npcJamming } from '$lib/data/orbitalVelocity/jamming';
 import type { Stage } from './stage';
 
 /** The share of its shield and hull that a ship puts up with being shot at before it shoots back. */
@@ -939,6 +940,44 @@ export class NpcCombat {
 		}
 	}
 
+	/**
+	 * A ship takes offence at something said to it, and fights or runs as it would if it had been
+	 * fired on. Returns whether it turned on the player.
+	 */
+	provoke(id: string, ship: ShipState, around: [string, ShipState][]): boolean {
+		const faction = this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction;
+		const fighter = this.fighter(id, ship.shipClass, faction);
+		if (isAngry(fighter) || isDown(fighter) || fighter.friendly || fighter.mood === 'gone')
+			return false;
+		const runs = Math.random() < fighter.temperament.runs;
+		this.engage(fighter, ship, runs ? 'running' : 'fighting');
+		this.speak(fighter, runs ? 'runs' : 'provoked', { always: true });
+		this.rally(fighter, ship, around);
+		return true;
+	}
+
+	/** Whether a ship that's after the player would take money to leave. One a mission brought in won't. */
+	bribable(id: string): boolean {
+		const fighter = this.fighters.get(id);
+		return !!fighter && isEnemy(fighter) && !fighter.stays && !fighter.quest;
+	}
+
+	/** A ship was paid to leave, and takes the rest of its squad, or the others of its faction, with it. */
+	paidOff(id: string): void {
+		const paid = this.fighters.get(id);
+		if (!paid) return;
+		const faction = this.infoOf(paid)?.faction;
+		for (const fighter of this.fighters.values()) {
+			if (!isEnemy(fighter) || fighter.stays || fighter.quest) continue;
+			const withIt = paid.squad
+				? fighter.squad === paid.squad
+				: !fighter.squad && this.infoOf(fighter)?.faction === faction;
+			if (fighter !== paid && !withIt) continue;
+			fighter.grudge = 0;
+			this.breakOff(fighter);
+		}
+	}
+
 	/** Leaves the fight: hunters jump out, the rest go back to their route. */
 	private breakOff(fighter: Fighter): void {
 		if (fighter.stays) return;
@@ -950,13 +989,15 @@ export class NpcCombat {
 
 	/**
 	 * Has ships of a faction that's hostile here come for the player unprovoked, each within reach
-	 * with a `chance`, and their friends close by join in.
+	 * with a `chance`, and their friends close by join in. With `warships`, only those that fight
+	 * for a living start it.
 	 */
 	ambush(
 		around: [string, ShipState][],
 		player: { x: number; y: number },
 		faction: FactionId,
-		chance: number
+		chance: number,
+		warships = false
 	): void {
 		for (const [id, state] of around) {
 			if (Math.hypot(state.x - player.x, state.y - player.y) > AMBUSH_REACH) continue;
@@ -964,6 +1005,8 @@ export class NpcCombat {
 			if (Math.random() >= chance) continue;
 			const fighter = this.fighter(id, state.shipClass, faction);
 			if (isAngry(fighter) || isDown(fighter) || fighter.mood === 'gone') continue;
+			if (fighter.friendly || fighter.wingmate) continue;
+			if (warships && !['warship', 'raider'].includes(fighter.temperament.id)) continue;
 			this.engage(fighter, state, 'fighting');
 			this.speak(fighter, 'ambush', { always: true });
 			this.rally(fighter, state, around);
@@ -1217,6 +1260,7 @@ export class NpcCombat {
 			name: this.infoOf(fighter)?.name ?? '',
 			shield: full ? fighter.shield / full : 0,
 			shielded: fighter.shield > 0,
+			jam: npcJamming(id, fighter.shipClass, fighter.info?.faction),
 			covers: (x, y) => renderer.covers(ship, x - ship.x, y - ship.y, fighter.shield > 0)
 		};
 	}
@@ -1564,7 +1608,12 @@ export class NpcCombat {
 		near: ShipState,
 		distance: number,
 		patience = HUNTER_PATIENCE,
-		{ quest, name: leader, stays = false }: { quest?: string; name?: string; stays?: boolean } = {}
+		{
+			quest,
+			name: leader,
+			stays = false,
+			faction = 'pirates'
+		}: { quest?: string; name?: string; stays?: boolean; faction?: FactionId } = {}
 	): [string, ShipState][] {
 		const n = ++this.squads;
 		const angle = Math.random() * Math.PI * 2;
@@ -1600,8 +1649,8 @@ export class NpcCombat {
 				landed: null,
 				jumping: false
 			};
-			const fighter = this.fighter(id, ship, 'pirates', kit ?? 'hunters');
-			fighter.info = { name: name || `${squad.callsign} ${i + 1}`, faction: 'pirates' };
+			const fighter = this.fighter(id, ship, faction, kit ?? 'hunters');
+			fighter.info = { name: name || `${squad.callsign} ${i + 1}`, faction };
 			fighter.squad = `${squad.id}:${n}`;
 			fighter.leads = i === 0;
 			fighter.patience = stays ? Infinity : patience;

@@ -8,6 +8,28 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.36',
+		date: '2026-12-22',
+		changes: [
+			'Ships and outfits now have prices. Your old ship and what’s on it trade in for a quarter of their worth, and outfits can be sold back. While this is being tested, a shop still sells to you when you can’t afford it.',
+			'Every port has a tech level from 1 to 7, shown on the port screen. Shipyards only build ships up to their level, and outfitters don’t stock everything.',
+			'Ports have a Port office: your standing, rank and combat rating there, licenses for ordnance, heavy weapons and capital ships, and a pardon for a bad record at a price.',
+			'Factions have allies and enemies who hear about what you do. At -50 with a faction its ports turn you away and its warships attack on sight, and lower still it sends ships after you. Good standing earns a rank, with a daily salary and a discount.',
+			'A combat rating from Unproven to Dreaded, earned by destroying ships. Bigger ships count for much more.',
+			'Arms and stims are new goods, illegal in most places. Patrols sometimes fly over to scan your hold, and getting caught means a fine and losing the cargo.',
+			'Y hails the ship you have targeted, with more to say: buy fuel or repairs, demand its cargo, or pay an attacker to leave you alone for a while. With a planet or station targeted, Y hails the port: pay for clearance where you’d be refused, or demand tribute.',
+			'Demanding tribute brings out the port’s defense fleet in waves. Beat them all and the port pays you every day. Ports only take the demand seriously from a rating of Capable.',
+			'Boarding a ship without power lets you take its credits, cargo, fuel and ammunition, next to trying to capture it.',
+			'Destroyed ships leave cargo drifting in crates, which go in the hold when you fly over them. Jettison in the status window puts your own cargo out, and an ore scoop gets ore from the rocks you break.',
+			'Cloaking devices. F takes the ship out of sight until you press F again, fire, or with the cheaper one get hit. Some pirates have them too and show up right next to you. A cloak scanner shows cloaked ships as a faint outline.',
+			'Missile jammers. Guided missiles follow heat, radar, engine wake or a ship’s power field, and a jammer for that kind shakes them off for a moment: flare launcher, radar jammer, wake masker, field damper, or a countermeasures suite against all four. Some ships carry them, and a faction scanner shows which.',
+			'Pirates may come for you anywhere, more often during a raid, and a faction you fight in its own space calls in more ships. N targets the closest ship that’s after you.',
+			'Events on the map now do something: prices of some goods move, ports close, patrols scan everyone, or the radar fills with static, which a signal filter clears up.',
+			'Bars have news about travelling pilots, events and good prices nearby, and a dice table.',
+			'New outfits besides: boarding crew for better odds of a capture, and a cargo scanner that shows what a ship is carrying.'
+		]
+	},
+	{
 		version: 'v0.004.35',
 		date: '2026-12-22',
 		changes: [

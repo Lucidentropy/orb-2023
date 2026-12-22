@@ -3,9 +3,10 @@ import type {
 	FactionId,
 	PilotRecord,
 	PilotSave,
-	RecordId
+	RecordId,
+	ShipClassId
 } from '$lib/types/orbitalVelocity';
-import { FACTIONS } from './factions';
+import { ALLY_SHARE, ENEMY_SHARE, killPointsFor, RELATIONS } from './law';
 
 /** Standing never goes past this either way. */
 export const STANDING_LIMIT = 100;
@@ -32,6 +33,9 @@ export const RECORD_GROUPS: { heading: string; counts: [RecordId, string][] }[] 
 			['shipsDisabled', 'Ships disabled'],
 			['shipsBoarded', 'Ships boarded'],
 			['shipsCaptured', 'Ships captured'],
+			['shipsPlundered', 'Ships plundered'],
+			['shipsRobbed', 'Ships made to hand over cargo'],
+			['portsDominated', 'Ports made to pay tribute'],
 			['escortsLost', 'Escorts lost'],
 			['rocksBroken', 'Rocks broken'],
 			['timesDisabled', 'Times your ship lost power'],
@@ -63,10 +67,29 @@ export const RECORD_GROUPS: { heading: string; counts: [RecordId, string][] }[] 
 			['tonsSold', 'Tons sold'],
 			['tradeSpent', 'Spent on goods'],
 			['tradeEarned', 'Earned from goods'],
+			['tonsScooped', 'Tons picked up in space'],
+			['tonsJettisoned', 'Tons put out of the hold'],
+			['plunderTaken', 'Taken from boarded ships'],
+			['tributePaid', 'Tribute collected'],
+			['salaryPaid', 'Pay from ranks'],
+			['shipsBought', 'Ships bought'],
+			['shipSpend', 'Spent on ships'],
+			['outfitSpend', 'Spent on outfits'],
 			['roundsBought', 'Rounds bought'],
 			['ammoSpent', 'Spent on ammunition'],
 			['escortsHired', 'Escorts hired'],
 			['escortPay', 'Spent on escorts']
+		]
+	},
+	{
+		heading: 'Trouble',
+		counts: [
+			['timesFined', 'Times caught with contraband'],
+			['finesPaid', 'Paid in fines'],
+			['bribesPaid', 'Paid in bribes'],
+			['gamesPlayed', 'Games played in bars'],
+			['gambleWon', 'Won at dice'],
+			['gambleLost', 'Lost at dice']
 		]
 	}
 ];
@@ -80,7 +103,16 @@ export const CREDIT_COUNTS = new Set<RecordId>([
 	'tradeSpent',
 	'tradeEarned',
 	'ammoSpent',
-	'escortPay'
+	'escortPay',
+	'plunderTaken',
+	'tributePaid',
+	'salaryPaid',
+	'shipSpend',
+	'outfitSpend',
+	'finesPaid',
+	'bribesPaid',
+	'gambleWon',
+	'gambleLost'
 ]);
 
 export const isCombatRecord = (value: unknown): value is CombatRecord =>
@@ -97,8 +129,9 @@ export function counted(record: PilotRecord, add: PilotRecord): PilotRecord {
 
 /**
  * How standing changes when a pilot does something to a faction's ship: disabling, capturing or
- * destroying one lowers it, and destroying a pirate raises it with everyone else. A ship of no faction changes
- * nothing.
+ * destroying one lowers it. As in EV, that faction's allies hold it against the pilot too and its
+ * enemies like them the better for it, so destroying a pirate goes down well with everyone else. A
+ * ship of no faction changes nothing.
  */
 export const STANDING_CHANGES: Partial<Record<CombatRecord, number>> = {
 	disabled: -5,
@@ -106,7 +139,6 @@ export const STANDING_CHANGES: Partial<Record<CombatRecord, number>> = {
 	boarded: -3,
 	captured: -8
 };
-const PIRATE_BOUNTY = 2;
 
 /** A pilot's standing after it moves by so much with one faction. */
 export function shiftStanding(
@@ -128,18 +160,36 @@ export function standingAfter(
 ): PilotSave['standing'] {
 	const change = STANDING_CHANGES[event];
 	if (!faction || !change) return standing;
+	return feltBy(standing, faction, change);
+}
+
+/** A pilot's standing after one faction's view of them moves, with what its allies and enemies make of that. */
+export function feltBy(
+	standing: PilotSave['standing'],
+	faction: FactionId,
+	change: number
+): PilotSave['standing'] {
 	let next = shiftStanding(standing, faction, change);
-	if (faction === 'pirates' && event === 'destroyed')
-		for (const id of Object.keys(FACTIONS) as FactionId[])
-			if (id !== 'pirates') next = shiftStanding(next, id, PIRATE_BOUNTY);
+	for (const ally of RELATIONS[faction].allies)
+		next = shiftStanding(next, ally, change * ALLY_SHARE);
+	for (const enemy of RELATIONS[faction].enemies)
+		next = shiftStanding(next, enemy, -change * ENEMY_SHARE);
 	return next;
 }
 
-/** What each fight report adds to the pilot's counts. */
-export function recordOf(event: CombatRecord, faction: FactionId | null): PilotRecord {
+/** What each fight report adds to the pilot's counts. A destroyed ship's class adds to their combat rating. */
+export function recordOf(
+	event: CombatRecord,
+	faction: FactionId | null,
+	shipClass?: ShipClassId
+): PilotRecord {
 	switch (event) {
 		case 'destroyed':
-			return { shipsDestroyed: 1, piratesDestroyed: faction === 'pirates' ? 1 : 0 };
+			return {
+				shipsDestroyed: 1,
+				piratesDestroyed: faction === 'pirates' ? 1 : 0,
+				killPoints: shipClass ? killPointsFor(shipClass) : 1
+			};
 		case 'disabled':
 			return { shipsDisabled: 1 };
 		case 'boarded':

@@ -35,6 +35,8 @@ interface RadarView {
 	/** Knocked out by damage, so it shows static, or a still message with `calm`, and no contacts. */
 	jammed?: boolean;
 	calm?: boolean;
+	/** Static from the system itself, 0 to 1: contacts flicker and wander, and snow lies over them. */
+	interference?: number;
 }
 
 export const radarSize = (viewWidth: number) => (viewWidth < 640 ? 110 : 150);
@@ -55,7 +57,18 @@ export function drawRadar(
 	ry: number,
 	size: number,
 	palette: HudPalette,
-	{ objects, target, me, ships, scanMass, scanFaction, course, jammed, calm }: RadarView
+	{
+		objects,
+		target,
+		me,
+		ships,
+		scanMass,
+		scanFaction,
+		course,
+		jammed,
+		calm,
+		interference = 0
+	}: RadarView
 ): void {
 	const { highlight, muted, line, ink, radarShip, radarObject, radarPlayer } = palette;
 	const radius = size / 2 - EDGE;
@@ -107,8 +120,11 @@ export function drawRadar(
 	}
 	ctx.strokeStyle = highlight;
 	if (target) drawBrackets(ctx, target.x * scale, target.y * scale, 7, 3);
+	const flicker = calm ? 0 : interference;
 	for (const { ship, trader, faction, targeted, hostile } of ships) {
-		const [x, y] = [ship.x * scale, ship.y * scale];
+		if (!targeted && Math.random() < flicker * 0.5) continue;
+		const wander = () => (Math.random() - 0.5) * flicker * 9;
+		const [x, y] = [ship.x * scale + wander(), ship.y * scale + wander()];
 		const half = scanMass ? dotSize(ship) : DOT_SIZE;
 		ctx.fillStyle = radarShip;
 		if (scanFaction && !trader) ctx.fillStyle = radarPlayer;
@@ -120,6 +136,14 @@ export function drawRadar(
 		if (targeted) drawBrackets(ctx, x, y, half + 4, 3);
 	}
 	ctx.restore();
+	if (interference > 0 && !calm) {
+		ctx.fillStyle = muted;
+		for (let grain = 0; grain < radius * 3 * interference; grain++) {
+			ctx.globalAlpha = Math.random() * 0.6;
+			ctx.fillRect((Math.random() * 2 - 1) * radius, (Math.random() * 2 - 1) * radius, 1.5, 1.5);
+		}
+		ctx.globalAlpha = 1;
+	}
 	ctx.fillStyle = ink;
 	ctx.fillRect(-2, -2, 4, 4);
 	if (course) {

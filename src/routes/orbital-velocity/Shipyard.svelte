@@ -1,7 +1,24 @@
 <script lang="ts">
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
-	import type { ShipClass, ShipClassId } from '$lib/types/orbitalVelocity';
+	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { discountAt } from '$lib/data/orbitalVelocity/law';
+	import {
+		cantBuyShip,
+		shipPrice,
+		shipTech,
+		SHOP,
+		swapCost,
+		techOf,
+		tradeInOf
+	} from '$lib/data/orbitalVelocity/prices';
+	import type {
+		PilotHoldings,
+		SavedShip,
+		ShipClass,
+		ShipClassId,
+		SystemObject
+	} from '$lib/types/orbitalVelocity';
 	import PrevNext from './ui/PrevNext.svelte';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import EntryDetails from './ui/EntryDetails.svelte';
@@ -13,17 +30,27 @@
 
 	interface Props {
 		current: ShipClassId;
+		/** The port, whose tech level decides what's for sale. */
+		port: SystemObject;
+		/** The pilot's own ship, which is taken in against a new one. */
+		own: SavedShip;
+		holdings: PilotHoldings;
 		/** Draws a ship in the middle of a square canvas `size` CSS pixels wide. */
 		preview: (ctx: CanvasRenderingContext2D, ship: ShipClass, size: number) => void;
 		onswap: (id: ShipClassId) => void;
 	}
 
-	let { current, preview, onswap }: Props = $props();
+	let { current, port, own, holdings, preview, onswap }: Props = $props();
 
-	const ships = Object.values(SHIPS).filter(({ special }) => !special);
+	const every = Object.values(SHIPS).filter(({ special }) => !special);
+	let tech = $derived(techOf(port));
+	let ships = $derived(every.filter((ship) => ship.id === current || shipTech(ship) <= tech));
+	let discount = $derived(discountAt(port, holdings.standing));
 
 	let picked = $derived<ShipClassId>(current);
 	let ship = $derived(SHIPS[picked]);
+	let cost = $derived(swapCost(own, picked, discount));
+	let blocked = $derived(cantBuyShip(port, ship, holdings.licenses, holdings.day));
 
 	const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
 
@@ -31,7 +58,7 @@
 	const row = (label: string, read: (ship: ShipClass) => number, unit?: string) => ({
 		label,
 		value: read(ship),
-		most: Math.max(...ships.map(read)),
+		most: Math.max(...every.map(read)),
 		was: read(SHIPS[current]),
 		unit
 	});
@@ -76,8 +103,9 @@
 					<span class="min-w-0">
 						<span class="game-text block text-lg leading-tight text-white">{option.name}</span>
 						<span class="text-sm text-orb-muted">
-							{option.id === current ? 'Your ship' : `Tier ${option.tier}`} · {sizeClassOf(option)
-								.name}
+							{option.id === current ? 'Your ship' : formatCredits(shipPrice(option.id))} · {sizeClassOf(
+								option
+							).name}
 						</span>
 					</span>
 				</button>
@@ -106,8 +134,25 @@
 				{#if picked === current}
 					<p class="m-0 text-orb-muted">This is the ship you're flying.</p>
 				{:else}
-					<button class="game-btn-primary" onclick={() => onswap(picked)}>
-						Swap to the {ship.name.toLowerCase()}
+					<dl class="game-facts">
+						<dt>Price as fitted</dt>
+						<dd class="tabular-nums">
+							{formatCredits(Math.round(shipPrice(picked) * (1 - discount)))}
+						</dd>
+						<dt>For your {SHIPS[current].name.toLowerCase()}</dt>
+						<dd class="tabular-nums">−{formatCredits(tradeInOf(own))}</dd>
+						<dt>{cost < 0 ? 'They pay you' : 'You pay'}</dt>
+						<dd class="text-white tabular-nums">{formatCredits(Math.abs(cost))}</dd>
+					</dl>
+					{#if blocked}
+						<p class="m-0 text-(--orb-warning)">{blocked}.</p>
+					{:else if cost > holdings.credits}
+						<p class="m-0 text-(--orb-warning)">
+							That’s {formatCredits(cost - holdings.credits)} more than you have.
+						</p>
+					{/if}
+					<button class="game-btn-primary" disabled={!!blocked} onclick={() => onswap(picked)}>
+						Buy the {ship.name.toLowerCase()}
 					</button>
 				{/if}
 			</div>
@@ -116,8 +161,14 @@
 		{#if picked !== current}
 			<p class="m-0 text-orb-muted">
 				The white marks show your {SHIPS[current].name.toLowerCase()}. A new ship comes with its own
-				weapons, and yours stay behind.
+				weapons. Yours go with the old ship, which the yard takes in for {Math.round(
+					SHOP.tradeIn * 100
+				)}% of what it and everything on it cost.
 			</p>
 		{/if}
+		<p class="m-0 text-orb-muted">
+			This is a tech {tech} yard, so it sells ships up to tier {tech}. What’s right at its level is
+			only in stock some days.
+		</p>
 	</div>
 </div>
