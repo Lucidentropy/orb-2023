@@ -202,6 +202,7 @@ export const FLEETS: Fleet[] = [
 		lead: 'dreadnought',
 		escorts: [{ ship: 'destroyer', count: [2, 3] }],
 		share: 0.5,
+		discipline: 1,
 		patrols: true
 	},
 	{
@@ -211,18 +212,58 @@ export const FLEETS: Fleet[] = [
 			{ ship: 'fighter', count: [0, 2] }
 		],
 		share: 1,
+		discipline: 0.95,
 		patrols: true
 	},
-	{ lead: 'cruiser', escorts: [{ ship: 'corvette', count: [2, 3] }], share: 2, patrols: true },
-	{ lead: 'destroyer', escorts: [{ ship: 'gunboat', count: [2, 4] }], share: 2, patrols: true },
-	{ lead: 'corvette', escorts: [{ ship: 'fighter', count: [2, 4] }], share: 3, patrols: true },
-	{ lead: 'heavy-fighter', escorts: [{ ship: 'fighter', count: [2, 4] }], share: 3, patrols: true },
-	{ lead: 'heavy-freighter', escorts: [{ ship: 'gunboat', count: [2, 3] }], share: 3 },
-	{ lead: 'bulk-hauler', escorts: [{ ship: 'corvette', count: [1, 2] }], share: 1 },
-	{ lead: 'liner', escorts: [{ ship: 'fighter', count: [2, 2] }], share: 1.5 },
-	{ lead: 'tanker', escorts: [{ ship: 'light-freighter', count: [1, 2] }], share: 2 },
-	{ lead: 'caravan', escorts: [{ ship: 'picket', count: [2, 4] }], share: 1.5 },
-	{ lead: 'pathfinder', escorts: [{ ship: 'scout', count: [2, 3] }], share: 1.5 },
+	{
+		lead: 'cruiser',
+		escorts: [{ ship: 'corvette', count: [2, 3] }],
+		share: 2,
+		patrols: true,
+		discipline: 0.9
+	},
+	{
+		lead: 'destroyer',
+		escorts: [{ ship: 'gunboat', count: [2, 4] }],
+		share: 2,
+		patrols: true,
+		discipline: 0.85
+	},
+	{
+		lead: 'corvette',
+		escorts: [{ ship: 'fighter', count: [2, 4] }],
+		share: 3,
+		patrols: true,
+		discipline: 0.7
+	},
+	{
+		lead: 'heavy-fighter',
+		escorts: [{ ship: 'fighter', count: [2, 4] }],
+		share: 3,
+		patrols: true,
+		discipline: 0.6
+	},
+	{
+		lead: 'heavy-freighter',
+		escorts: [{ ship: 'gunboat', count: [2, 3] }],
+		share: 3,
+		discipline: 0.55
+	},
+	{
+		lead: 'bulk-hauler',
+		escorts: [{ ship: 'corvette', count: [1, 2] }],
+		share: 1,
+		discipline: 0.6
+	},
+	{ lead: 'liner', escorts: [{ ship: 'fighter', count: [2, 2] }], share: 1.5, discipline: 0.45 },
+	{
+		lead: 'tanker',
+		escorts: [{ ship: 'light-freighter', count: [1, 2] }],
+		share: 2,
+		discipline: 0.3
+	},
+	{ lead: 'caravan', escorts: [{ ship: 'picket', count: [2, 4] }], share: 1.5, discipline: 0.75 },
+	{ lead: 'pathfinder', escorts: [{ ship: 'scout', count: [2, 3] }], share: 1.5, discipline: 0.35 },
 	// Never turns up by chance: Lefty the Dingo brings it in.
 	{
 		lead: 'jawbone',
@@ -233,6 +274,7 @@ export const FLEETS: Fleet[] = [
 		],
 		share: 0,
 		patrols: true,
+		discipline: 0.2,
 		factions: ['pirates']
 	}
 ];

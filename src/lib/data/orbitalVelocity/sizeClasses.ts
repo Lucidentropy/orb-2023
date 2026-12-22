@@ -55,17 +55,18 @@ export const SIZE_CLASSES: SizeClass[] = [
 		id: 'heavy',
 		name: 'Heavy',
 		below: 700,
-		lands: 'itself',
-		landingReach: 0,
+		lands: 'shuttle',
+		landingReach: 1,
 		sideThrusters: 2,
-		description: 'Bulk haulers and battlecruisers: slow to turn, and a squeeze in most docks.'
+		description:
+			'Bulk haulers and battlecruisers: slow to turn, and too big for docks, so they send a shuttle down.'
 	},
 	{
 		id: 'capital',
 		name: 'Capital',
 		below: 1400,
 		lands: 'shuttle',
-		landingReach: 0.6,
+		landingReach: 1,
 		sideThrusters: 4,
 		description:
 			'The centerpiece of a fleet. Too big for docks, so it stays out and sends a shuttle down.'
@@ -75,7 +76,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 		name: 'Supercapital',
 		below: Infinity,
 		lands: 'shuttle',
-		landingReach: 0.6,
+		landingReach: 1,
 		sideThrusters: 6,
 		description: 'Rare flagships the size of small stations. Most systems only ever see one pass.'
 	}
@@ -92,3 +93,10 @@ export function sizeClassOf({ stats }: Pick<ShipClass, 'stats'>): SizeClass {
 /** Whether a ship is too big to land, and sends its shuttle down instead. */
 export const sendsShuttle = (ship: Pick<ShipClass, 'stats'>) =>
 	sizeClassOf(ship).lands === 'shuttle';
+
+/** How far past a port's edge, as a share of its length, a ship that sends a shuttle stops. */
+const STAND_OFF = 0.75;
+
+/** How far from the middle of a port a ship stops to land there: on it, or well clear if it sends a shuttle. */
+export const landingRoom = (ship: Pick<ShipClass, 'stats'>, port: { radius: number }) =>
+	sendsShuttle(ship) ? port.radius + ship.stats.length * STAND_OFF : 0;

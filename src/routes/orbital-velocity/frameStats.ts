@@ -71,7 +71,7 @@ export class FrameStats {
 			`${draws} draws · ${triangles.toLocaleString()} triangles`,
 			`~${megabytes.toFixed(0)} MB in ${canvases} WebGL ${canvases === 1 ? 'canvas' : 'canvases'}`,
 			...(heap === null ? [] : [`${heap.toFixed(0)} MB script memory`]),
-			detail
+			...detail.split('\n')
 		];
 		this.since = this.started;
 		this.frames = this.worst = this.work = 0;

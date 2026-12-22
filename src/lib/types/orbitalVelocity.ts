@@ -1608,6 +1608,11 @@ export interface Fleet {
 	patrols?: boolean;
 	/** Whose it can be. Anyone's if left out. */
 	factions?: FactionId[];
+	/**
+	 * How strictly the escorts keep their places, 0 to 1. At 1 they hold the formation rigidly, and
+	 * lower they meander around the leader more and more. 1 if left out.
+	 */
+	discipline?: number;
 }
 
 export interface StarSystem {
@@ -1671,4 +1676,29 @@ export interface ParticleStyle extends EffectStyle {
 	/** Share of its speed lost each second, roughly. 0 keeps going. */
 	drag: number;
 	brightness: number;
+}
+
+export type IssueKind = 'bug' | 'looks' | 'slow' | 'balance' | 'idea' | 'other';
+export type IssueArea =
+	| 'flight'
+	| 'combat'
+	| 'ships'
+	| 'npcs'
+	| 'landing'
+	| 'jumping'
+	| 'space'
+	| 'interface'
+	| 'other';
+export type IssueSeverity = 'minor' | 'annoying' | 'blocking' | 'crash';
+export type IssueHappens = 'once' | 'sometimes' | 'always';
+
+/** A problem a tester reported from the game, with what the game knew at the time in `context`. */
+export interface IssueReport {
+	kind: IssueKind;
+	areas: IssueArea[];
+	severity: IssueSeverity;
+	happens: IssueHappens;
+	summary: string;
+	details: string;
+	context: Record<string, unknown>;
 }

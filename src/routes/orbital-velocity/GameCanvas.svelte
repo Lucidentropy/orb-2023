@@ -22,9 +22,12 @@
 		JUMP_FUEL,
 		massOf,
 		mountName,
+		OUTFITS,
 		toughnessOf,
-		weaponsOn
+		weaponsOn,
+		type MountedWeapon
 	} from '$lib/data/orbitalVelocity/outfits';
+	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 	import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 	import { specialLook } from '$lib/data/orbitalVelocity/specialPilots';
 	import {
@@ -71,6 +74,7 @@
 	import ChangeLog from './ChangeLog.svelte';
 	import Codex from './Codex.svelte';
 	import {
+		landingRoom,
 		sendsShuttle,
 		SHUTTLE_SECONDS,
 		sizeClassOf
@@ -114,6 +118,7 @@
 	import GameHelp from './GameHelp.svelte';
 	import HailWindow, { type Hail } from './HailWindow.svelte';
 	import './gameUi.css';
+	import ReportIssue from './ReportIssue.svelte';
 	import ShipLineup from './ShipLineup.svelte';
 	import ShipTuner from './ShipTuner.svelte';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
@@ -240,6 +245,7 @@
 		| 'ship'
 		| 'system'
 		| 'hail'
+		| 'report'
 		| null
 	>(null);
 	/** The ship that last answered a hail. */
@@ -457,6 +463,49 @@
 
 	const lengthOf = ({ shipClass }: ShipState) => SHIPS[shipClass].stats.length;
 
+	/** Set by the Screenshot button, and taken at the end of the next frame, while the view is still drawn. */
+	let snapWanted = false;
+
+	/** Saves the view as it is, names and instruments included, as a PNG download. */
+	function saveScreenshot() {
+		const picture = document.createElement('canvas');
+		[picture.width, picture.height] = [canvas.width, canvas.height];
+		const ctx = picture.getContext('2d')!;
+		ctx.drawImage(canvas, 0, 0);
+		ctx.drawImage(overlay, 0, 0, picture.width, picture.height);
+		const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+		picture.toBlob((blob) => {
+			if (!blob) return notify('The screenshot could not be made');
+			const link = document.createElement('a');
+			link.href = URL.createObjectURL(blob);
+			link.download = `orbital-velocity-${system.id}-${stamp}.png`;
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+		}, 'image/png');
+	}
+
+	/** What a tester's report is sent with, so the problem can be found again. */
+	function reportContext(): Record<string, unknown> {
+		const round = (n: number) => Math.round(n);
+		return {
+			version: VERSION,
+			system: system.id,
+			landed: port?.id ?? null,
+			hyperspace: inHyperspace,
+			ship: ownShip.shipClass,
+			mounts: ownShip.mounts,
+			outfits: ownShip.outfits,
+			place: { x: round(me.x), y: round(me.y), vx: round(me.vx), vy: round(me.vy) },
+			target: target?.id ?? (targetShip && nameOf(targetShip)) ?? null,
+			shield: round(condition.shield),
+			hull: round(condition.hull),
+			zoom: Math.round(zoom.now * 100) / 100,
+			view: [canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1],
+			pilots,
+			browser: navigator.userAgent
+		};
+	}
+
 	function nameOf(id: string): string {
 		return traders.get(id)?.name ?? players.find((player) => player.id === id)?.name ?? '';
 	}
@@ -600,7 +649,8 @@
 			const reach = Math.min(1, FARTHEST / Math.max(1, Math.hypot(to.x, to.y)));
 			to = { x: to.x * reach, y: to.y * reach };
 		}
-		autopilot = new Autopilot(to, landThere);
+		const room = 'kind' in to && landThere ? landingRoom(SHIPS[shipClass], to) : 0;
+		autopilot = new Autopilot(to, landThere, room);
 	}
 
 	function breakRock(rock: Asteroid) {
@@ -687,10 +737,60 @@
 		);
 	}
 
+	/** Every weapon in the game, which the test weapon cycler goes through in turn. */
+	const CYCLED = Object.values(WEAPONS);
+	/** With the cycler on, Space fires only one weapon from the ship's first gun, and letting go moves on to the next. */
+	let cycling = $state(false);
+	let cycled = 0;
+	let cycleHeld = false;
+
+	/** The hardpoint the cycler uses and the weapon on it now, fired by Space whatever kind it is. */
+	function cyclerMount(): MountedWeapon | null {
+		const points = hardpointsOf(ownShip.shipClass);
+		const index = Math.max(0, points.findIndex(({ mount }) => mount === 'gun'));
+		if (!points[index]) return null;
+		const weapon = CYCLED[cycled % CYCLED.length];
+		return { ...points[index], index, weapon: { ...weapon, secondary: false, auto: false } };
+	}
+
+	function cycleName(): string {
+		const { id } = CYCLED[cycled % CYCLED.length];
+		const name = Object.values(OUTFITS).find(({ weapon }) => weapon === id)?.name ?? id;
+		return `${name} (${(cycled % CYCLED.length) + 1} of ${CYCLED.length})`;
+	}
+
+	function setCycling(on: boolean) {
+		cycling = on;
+		cycleHeld = false;
+		notify(on ? `Weapon cycler: ${cycleName()}` : 'Weapon cycler off');
+	}
+
+	/** Moves the cycler on once Space is let go. */
+	function stepCycler(mounted: MountedWeapon) {
+		if (keys.fire) cycleHeld = true;
+		else if (cycleHeld) {
+			cycleHeld = false;
+			cycled = (cycled + 1) % CYCLED.length;
+			shots.rearm(mounted.index);
+			notify(`Next: ${cycleName()}`);
+		}
+	}
+
+	/** The weapons the own ship carries, with the cycler's in place of its gun while that's on. */
+	function ownMounted(): MountedWeapon[] {
+		const fitted = weaponsOn(ownShip);
+		const cycler = cycling ? cyclerMount() : null;
+		if (!cycler) return fitted;
+		return [...fitted.filter(({ index }) => index !== cycler.index), cycler];
+	}
+
 	/** Turns the turrets, fires while Space or X is held, moves the shots on, and lets whoever was provoked fire back. */
 	function shoot(dt: number) {
 		const away = !!port || !!jump || shipScale < 0.5;
-		const weapons = away || condition.derelict ? [] : weaponsOn(ownShip);
+		const cycler = cycling ? cyclerMount() : null;
+		if (cycler) stepCycler(cycler);
+		const armed = cycler ? [cycler] : weaponsOn(ownShip);
+		const weapons = away || condition.derelict ? [] : armed;
 		shots.reloadScale = partEffects(condition.parts).reload;
 		const around = inReach();
 		shots.ships = around.map(([id, { x, y, vx, vy, shipClass }]) => ({
@@ -839,7 +939,7 @@
 	});
 
 	function ownWeapons(): ShownWeapon[] {
-		return weaponsOn(ownShip).map((mounted) => ({
+		return ownMounted().map((mounted) => ({
 			...mounted,
 			aim: shots.aimOf(mounted.index),
 			recoil: shots.recoilOf(mounted.index)
@@ -1563,6 +1663,10 @@
 	const screenItem = (screen: Screen) =>
 		started ? { action: () => showPanel(screen) } : { href: screenPath(screen) };
 
+	/** A screen of its own, such as Ships, which opens in front of the menu and goes back to it. */
+	const pageItem = (screen: Screen) =>
+		started ? { action: () => (panel = screen) } : { href: screenPath(screen) };
+
 	function quit() {
 		onquit({
 			system: system.id,
@@ -1593,15 +1697,11 @@
 			: []),
 		{ label: 'Options', key: 'O', ...screenItem('options') },
 		{ label: 'Help', key: 'H', ...screenItem('help') },
-		...(started
-			? []
-			: [
-					{ label: 'Ships', ...screenItem('ships') },
-					{ label: 'Space objects', ...screenItem('objects') },
-					{ label: 'Codex', ...screenItem('codex') },
-					{ label: 'Change log', ...screenItem('changes') },
-					...(rights.admin ? [{ label: 'Interface', ...screenItem('interface') }] : [])
-				]),
+		{ label: 'Ships', ...pageItem('ships') },
+		{ label: 'Space objects', ...pageItem('objects') },
+		{ label: 'Codex', ...pageItem('codex') },
+		{ label: 'Change log', ...pageItem('changes') },
+		...(rights.admin ? [{ label: 'Interface', ...pageItem('interface') }] : []),
 		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : [])
 	]);
 
@@ -2440,7 +2540,15 @@
 					w < 640 ? hud.bottom * hudSize : HUD_GAP,
 					palette
 				);
-			stats.end(() => `${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles`);
+			stats.end(
+				() =>
+					`${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles\n` +
+					`zoom ${near.toFixed(2)}× · ship ${Math.round(statsOf(ownShip).length * near)} px long`
+			);
+			if (snapWanted) {
+				snapWanted = false;
+				saveScreenshot();
+			}
 
 			frame = requestAnimationFrame(loop);
 		});
@@ -2562,6 +2670,8 @@
 			<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
 		{:else if panel === 'interface'}
 			<InterfaceGuide onclose={() => press(() => togglePanel('interface'))} />
+		{:else if panel === 'report'}
+			<ReportIssue context={reportContext} onclose={() => press(() => (panel = null))} />
 		{:else if panel === 'hail' && hail}
 			<HailWindow {hail} picture={drawHailed} onclose={() => press(() => (panel = null))} />
 		{:else if panel === 'options'}
@@ -2577,6 +2687,8 @@
 					preview={drawPreview}
 					onpick={flyTestShip}
 					alone={!rights.edit}
+					{cycling}
+					oncycle={setCycling}
 				/>
 			{/snippet}
 			{#if rights.edit}
@@ -2702,7 +2814,7 @@
 			<button class="game-btn-secondary" onclick={() => press(land)}>Land</button>
 			<button class="game-btn-secondary" onclick={startJump}>Jump</button>
 		</div>
-		<div class="flex gap-2">
+		<div class="flex flex-wrap justify-end gap-2">
 			<button
 				class="game-btn-secondary"
 				title="Your ship in the Codex"
@@ -2714,12 +2826,24 @@
 				onclick={() => press(() => openCodex({ tab: 'systems', id: system.id }))}>System</button
 			>
 			<button class="game-btn-secondary" onclick={() => press(() => openCodex())}>Codex</button>
+			<button
+				class="game-btn-secondary"
+				title="Saves the view as a picture"
+				onclick={() => press(() => (snapWanted = true))}>Screenshot</button
+			>
+			{#if rights.test}
+				<button
+					class="game-btn-secondary"
+					aria-pressed={panel === 'report'}
+					onclick={() => press(() => togglePanel('report'))}>Report issue</button
+				>
+			{/if}
 			{#if rights.edit || rights.test}
 				<button
 					class="game-btn-secondary"
 					aria-pressed={panel === 'ship'}
 					onclick={() => press(() => togglePanel('ship'))}
-					>{rights.edit ? 'Tune ship' : 'Test ships'}</button
+					>{rights.edit ? 'Tune ship' : 'Change ship'}</button
 				>
 			{/if}
 			{#if rights.edit}

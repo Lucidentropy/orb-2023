@@ -260,6 +260,11 @@ export class Shots {
 		return 1 - Math.min(1, (this.reload[index] ?? 0) / reload);
 	}
 
+	/** Makes a hardpoint ready to fire at once, as when another weapon has just been put on it. */
+	rearm(index: number): void {
+		this.reload[index] = 0;
+	}
+
 	/** Its missiles, torpedoes and bombs that are still on their way, for others to shoot at. */
 	flying(): Threat[] {
 		return this.shots.filter(({ weapon, dud }) => !dud && (weapon.acceleration || weapon.blast));

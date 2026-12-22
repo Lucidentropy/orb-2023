@@ -2,6 +2,7 @@
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { TEST_SHIPS, testShipFit } from '$lib/data/orbitalVelocity/testShips';
 	import type { ShipClass, ShipClassId, ShipFit, TestShip } from '$lib/types/orbitalVelocity';
+	import Toggle from './ui/Toggle.svelte';
 
 	/** Size of the pictures, in CSS pixels. */
 	const TILE = 80;
@@ -23,9 +24,12 @@
 		onpick: (test: TestShip, fit: ShipFit) => void;
 		/** A panel at the side of the game of its own, rather than a tab in the tuner. */
 		alone?: boolean;
+		/** Whether Space fires every weapon in the game in turn, one each time it's held. */
+		cycling: boolean;
+		oncycle: (on: boolean) => void;
 	}
 
-	let { ship, preview, onpick, alone = false }: Props = $props();
+	let { ship, preview, onpick, alone = false, cycling, oncycle }: Props = $props();
 
 	const tests = TEST_SHIPS.map((test) => ({ test, fit: testShipFit(test) }));
 
@@ -55,6 +59,13 @@
 	<p class="m-0 text-orb-muted">
 		The same ships for every tester. Picking one replaces your ship and everything fitted to it.
 	</p>
+	<div>
+		<Toggle kind="switch" label="Weapon cycler" checked={cycling} onchange={oncycle} />
+		<p class="m-0 text-sm text-orb-subtle">
+			Space fires one weapon from your first gun, and letting go puts on the next, through every
+			weapon and launcher in the game.
+		</p>
+	</div>
 	<ul class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2 p-0">
 		{#each tests as { test, fit } (test.id)}
 			<li class="m-0">
@@ -82,8 +93,8 @@
 {/snippet}
 
 {#if alone}
-	<div class="game-frame game-sidebar flex flex-col" role="region" aria-label="Test ships">
-		<h2 class="game-title game-title-small">Test ships</h2>
+	<div class="game-frame game-sidebar flex flex-col" role="region" aria-label="Change ship">
+		<h2 class="game-title game-title-small">Change ship</h2>
 		<div class="game-streak mb-3" aria-hidden="true"></div>
 		<div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-2">
 			{@render grid()}
