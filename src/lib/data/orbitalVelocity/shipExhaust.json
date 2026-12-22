@@ -1655,6 +1655,24 @@
 		"sparkBrightness": 0.55,
 		"sparkColor": [1, 0.22, 0.1]
 	},
+	"toe-biter": {
+		"color": [1, 0.22, 0.1],
+		"length": 2.2,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.18,
+		"glow": 1,
+		"sparks": 26,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [1, 0.22, 0.1]
+	},
 	"spring-clean": {
 		"color": [1, 0.45, 0.14],
 		"length": 1,

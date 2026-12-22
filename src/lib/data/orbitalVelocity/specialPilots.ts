@@ -223,6 +223,14 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		look: {}
 	},
 	{
+		id: 'nibbles',
+		greeting:
+			'Interceptor 4473. The call sign is Nibbles. I did not pick it, and I only bit the one freighter.',
+		name: 'Nibbles',
+		ship: 'toe-biter',
+		look: {}
+	},
+	{
 		id: 'head-housekeeper',
 		greeting:
 			'Stand clear of the nozzle. Last week someone left it on blow and we buried a moon in dust.',

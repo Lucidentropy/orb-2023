@@ -643,6 +643,13 @@
 		"lean": 0.9,
 		"length": 30
 	},
+	"toe-biter": {
+		"maxSpeed": 920,
+		"acceleration": 700,
+		"turnRate": 5.6,
+		"lean": 0.9,
+		"length": 34
+	},
 	"spring-clean": {
 		"maxSpeed": 170,
 		"acceleration": 45,

@@ -48,6 +48,7 @@ Use Tune ship on the development server to fly these ships. Each of the first se
 | Extra Wing | X-wing (*Star Wars*) | 54 | Long nose, four engines and gun-tipped wings, with a third pair of wings added |
 | Toe Stubber | TIE bomber (*Star Wars*) | 40 | Two pods side by side between bent dark panels |
 | Toe Fighter | TIE fighter (*Star Wars*) | 30 | A ball cockpit with a spoked window between two tall, flat six-sided panels |
+| Toe Biter | TIE interceptor (*Star Wars*) | 34 | The same ball between panels cut into four blades that point ahead like open jaws, a gun at each tip |
 | Spring Clean | Mega Maid (*Spaceballs*) | 700 | A maid lying flat, head first: cap, apron bow, pleated skirt, and a vacuum held out ahead with its canister at her side |
 | Giant Space Robot | Giant robots of mecha anime | 300 | A white, blue, red and yellow robot flying head first, with a rifle, a shield and a winged pack |
 

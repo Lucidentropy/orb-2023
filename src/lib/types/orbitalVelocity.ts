@@ -92,6 +92,7 @@ export type ShipClassId =
 	| 'extra-wing'
 	| 'toe-stubber'
 	| 'toe-fighter'
+	| 'toe-biter'
 	| 'spring-clean'
 	| 'space-robot'
 	| 'brick'

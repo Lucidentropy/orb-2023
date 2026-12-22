@@ -736,6 +736,36 @@ export const TOE_STUBBER: ShipDesign = {
 	}
 };
 
+/** The ball both small Toe ships are built around: a spoked window, a hatch and a band of machinery. */
+function toeCockpit(): ModelPart[] {
+	return [
+		lathe('hull', [0, 0], ball(0, 0.33, 14)),
+		// The round window, with its spokes.
+		lathe(
+			'glass',
+			[0, 0],
+			[
+				[0.22, 0.252],
+				[0.29, 0.17],
+				[0.335, 0.07],
+				[0.345, 0]
+			],
+			GLASS
+		),
+		ring('trim', [0, 0.22, 0], 0.252, [0.016, 0.03]),
+		ring('trim', [0, 0.32, 0], 0.09, [0.012, 0.02]),
+		...[1, -1].flatMap((side) => [
+			beam('trim', [side * 0.07, 0.335, 0], [side * 0.24, 0.235, 0], 0.012),
+			beam('trim', [0, 0.335, side * 0.07], [0, 0.235, side * 0.24], 0.012)
+		]),
+		// The hatch on top, and the band of machinery around the back.
+		drum('plating', [0, -0.02, 0.3], [0, -0.02, 0.345], 0.12, 0.11),
+		drum('trim', [0, -0.02, 0.345], [0, -0.02, 0.355], 0.07),
+		ring('plating', [0, -0.16, 0], 0.295, [0.02, 0.07]),
+		block('plating', [0, -0.3, 0], [0.26, 0.08, 0.16], { bevel: 0.03 })
+	];
+}
+
 export const TOE_FIGHTER: ShipDesign = {
 	id: 'toe-fighter',
 	name: 'Toe Fighter',
@@ -757,30 +787,7 @@ export const TOE_FIGHTER: ShipDesign = {
 			const main = drive(0, [[0.09, -0.3, 0, 0.035]]);
 			return {
 				parts: [
-					lathe('hull', [0, 0], ball(0, 0.33, 14)),
-					// The round window, with its spokes.
-					lathe(
-						'glass',
-						[0, 0],
-						[
-							[0.22, 0.252],
-							[0.29, 0.17],
-							[0.335, 0.07],
-							[0.345, 0]
-						],
-						GLASS
-					),
-					ring('trim', [0, 0.22, 0], 0.252, [0.016, 0.03]),
-					ring('trim', [0, 0.32, 0], 0.09, [0.012, 0.02]),
-					...[1, -1].flatMap((side) => [
-						beam('trim', [side * 0.07, 0.335, 0], [side * 0.24, 0.235, 0], 0.012),
-						beam('trim', [0, 0.335, side * 0.07], [0, 0.235, side * 0.24], 0.012)
-					]),
-					// The hatch on top, and the band of machinery around the back.
-					drum('plating', [0, -0.02, 0.3], [0, -0.02, 0.345], 0.12, 0.11),
-					drum('trim', [0, -0.02, 0.345], [0, -0.02, 0.355], 0.07),
-					ring('plating', [0, -0.16, 0], 0.295, [0.02, 0.07]),
-					block('plating', [0, -0.3, 0], [0.26, 0.08, 0.16], { bevel: 0.03 }),
+					...toeCockpit(),
 					// The arms out to the panels.
 					block('plating', [0.46, 0, 0], [0.4, 0.2, 0.14], {
 						...MIRROR,
@@ -796,6 +803,91 @@ export const TOE_FIGHTER: ShipDesign = {
 				hardpoints: {
 					guns: pair(0.08, 0.32, -0.02),
 					turrets: []
+				}
+			};
+		}
+	}
+};
+
+/** A panel on each side that splits into two blades pointing ahead, both leaning in toward the hull. */
+function fangPanel(x: number): ModelPart[] {
+	const bend = 0.3;
+	const blade = (up: 1 | -1): ModelPart[] => {
+		const more = { ...MIRROR, lean: -bend * up, foot: 0 };
+		const at = (y: number, z: number): [number, number] => [y, z * up];
+		const edge = (from: [number, number], to: [number, number], wide = 0.045) =>
+			slab(
+				'trim',
+				[at(...from), at(...to), at(to[0], to[1] - wide), at(from[0], from[1] - wide)],
+				x,
+				0.05,
+				more
+			);
+		return [
+			slab('nozzles', [at(-0.8, 0.04), at(0.15, 0.04), at(1, 0.5), at(-0.5, 0.64)], x, 0.03, {
+				...more,
+				surface: 'radiator'
+			}),
+			edge([-0.5, 0.66], [1, 0.52]),
+			edge([0.15, 0.085], [1, 0.52]),
+			slab(
+				'trim',
+				[at(-0.82, 0.04), at(-0.76, 0.04), at(-0.47, 0.66), at(-0.53, 0.66)],
+				x,
+				0.05,
+				more
+			),
+			slab(
+				'trim',
+				[at(-0.2, 0.04), at(-0.14, 0.04), at(0.03, 0.62), at(-0.03, 0.62)],
+				x,
+				0.045,
+				more
+			),
+			// The tip, where its gun is.
+			block('plating', [x - bend * 0.5, 0.9, 0.5 * up], [0.05, 0.2, 0.05], { ...ROUND, ...MIRROR }),
+			block('windows', [x - bend * 0.5, 0.995, 0.5 * up], [0.03, 0.02, 0.03], {
+				...MIRROR,
+				light: 'steady'
+			})
+		];
+	};
+	return [...blade(1), ...blade(-1), block('trim', [x, -0.33, 0], [0.06, 1, 0.1], MIRROR)];
+}
+
+export const TOE_BITER: ShipDesign = {
+	id: 'toe-biter',
+	name: 'Toe Biter',
+	maker: 'corran',
+	tier: 3,
+	special: true,
+	description:
+		'The quick one of the family. Its panels are cut into four blades that point ahead like a pair of open jaws, with a gun at the tip of each, and it has been known to nip.',
+	model: {
+		colors: {
+			hull: [0.17, 0.19, 0.22],
+			plating: [0.09, 0.1, 0.12],
+			trim: [0.24, 0.26, 0.29],
+			nozzles: [0.02, 0.022, 0.028],
+			windows: [1, 0.25, 0.15]
+		},
+		details: {},
+		build: () => {
+			const main = drive(0, [[0.09, -0.3, 0, 0.035]]);
+			return {
+				parts: [
+					...toeCockpit(),
+					block('plating', [0.46, -0.1, 0], [0.4, 0.22, 0.14], { ...MIRROR, bevel: 0.03 }),
+					block('trim', [0.36, -0.1, 0], [0.06, 0.28, 0.2], { ...MIRROR, bevel: 0.02 }),
+					block('trim', [0.62, -0.15, 0], [0.06, 0.5, 0.26], { ...MIRROR, bevel: 0.02 }),
+					...fangPanel(0.68),
+					...main.nozzles
+				],
+				engines: main.engines,
+				hardpoints: {
+					guns: [...pair(0.53, 1, 0.5), ...pair(0.53, 1, -0.5)],
+					turrets: [],
+					size: 0.05
 				}
 			};
 		}
