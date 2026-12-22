@@ -8,6 +8,16 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.33',
+		date: '2026-12-21',
+		changes: [
+			'Credits and trading. Every pilot has 10,000 credits to start with, and most ports now have a market dealing in some of ten goods, from water and ore up to medical supplies and luxury goods. Each port pays a low, medium or high price for each good, so buying where it’s cheap and selling where it’s wanted makes money.',
+			'Prices move as people trade. Buying a lot of something pushes its price up for everyone, and selling a lot pushes it down, so a route worked too hard stops paying. Prices ease back over a few hours.',
+			'Missions: the mission board in port has deliveries to take to other places, paid on arrival. Rush deliveries pay more but have a deadline, and cargo for a mission takes up space in your hold. You can give a mission up from the Yours tab.',
+			'Every port has a bar. There’s nothing to do in one yet apart from look around.'
+		]
+	},
+	{
 		version: 'v0.004.32',
 		date: '2026-12-21',
 		changes: [

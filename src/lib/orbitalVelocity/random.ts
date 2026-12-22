@@ -13,3 +13,10 @@ export function seededRandom(seed: number): Random {
 
 export const between = (random: Random, [min, max]: [number, number]) =>
 	min + random() * (max - min);
+
+/** FNV-1a, for seeding from a name such as an object's ID. */
+export function hashText(text: string): number {
+	let h = 2166136261;
+	for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+	return h >>> 0;
+}

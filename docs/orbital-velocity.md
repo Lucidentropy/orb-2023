@@ -8,7 +8,8 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 
 - **Done:** game hub, home system with one planet and a ring station, flight, other players' ships shown live, reverse-thrust key, 3D ships, generated 3D asteroids and a planet (no collisions), targeting, and landing on planets and docking at stations, a shipyard and an outfitter at Orb Station, 21 ships with faction markings, lasers that break rocks, an afterburner, shield and hull bars, wireframes of what is targeted, traders that nobody plays, hailing them, a map with chained courses, gateways between far apart systems, and eight systems to visit: Home, Ashfall (a placeholder planet and fifteen test stations), Sol, and five that are mostly made up from a seed, one with a neutron star and one with a black hole.
 - **Hidden for now:** the nav link has `localOnly: true` (shown grey, only on localhost), and `hooks.server.ts` returns 404 for `/orbital-velocity` and `/api/games` unless the request is a local dev one (`isLocalhostRequest`). To go public, drop `localOnly` and remove `/api/games` from `LOCAL_PATHS` in `src/lib/server/adminAccess.ts`.
-- **Not started:** trading, credits (ships and outfits are free for now), fuel, losing a ship for good, anything players can do to each other.
+- **Started:** credits, a market of ten goods at most ports with prices that trading moves for everyone, delivery missions from a mission board, and a bar in every port with only a description so far. Ships and outfits are still free.
+- **Not started:** fuel, losing a ship for good, anything players can do to each other.
 
 ## Decisions
 
@@ -19,7 +20,10 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | One hub for every game | Token checks, rooms, limits and heartbeats are written once; each game only writes its own logic. |
 | Orbital Velocity is a relay for now | Clients fly their own ship and the server checks and passes on positions. No server physics until there's interaction (combat, collisions). Only the traders are flown by the server. |
 | Other ships drawn 150 ms in the past | Blending between real updates removes rubberbanding. Revisit when ships can interact, since everyone appears slightly behind. |
-| No database state yet | Positions live in memory; a restart just reconnects everyone. |
+| Positions aren't kept in the database | They live in memory; a restart just reconnects everyone. Pilots are saved in `game_saves` and market prices in `ov_markets`. |
+| The server owns credits, cargo and missions | Trades and missions are game messages over the hub socket, not HTTP, because the hub holds each pilot's save in memory and writes it every second; a separate endpoint would be overwritten. The client only shows what the server last sent (`pilot` and `port` messages). |
+| Prices are pushed by trades and ease back | Each port and good has a level (low, medium or high, as in EV) from `marketOf`, and a pressure that every ton bought raises and every ton sold lowers (`MARKET.impact`). Pressure halves every `MARKET.halfLife` (4 hours). It's held in memory by `Markets` and written to `ov_markets` every 5 seconds after a trade, with the time, so easing back is worked out on reading. A trade is charged at the average price over its tons, so buying and selling straight back comes out even. |
+| Mission boards are the same for everyone | `boardAt` seeds each port's offers from its ID and the 20-minute window, so nothing about boards is stored. A pilot can take an offer once per visit (`taken`), and it's then theirs, kept in their save. Deadlines are in real minutes on the server's clock. |
 | 3D models in raw WebGL 2, no library | Matches the site's other scenes and adds no dependency. |
 | Models lean 35°, positions stay flat | Gives an angled, EV-like view of models while one unit is still one pixel in every direction, so flight and the network code don't change. |
 | Sky and asteroids belong to a system | `StarSystem` holds both, and `SpaceBackdrop` and `AsteroidRenderer` are given them, so a new system only needs its own settings. Either the nebula or the asteroids can be `null`. |
@@ -126,6 +130,11 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | Camera lean, render scale and the light part of every shader | `src/routes/orbital-velocity/view.ts` |
 | Player options: list, defaults, limits and presets | `src/lib/data/orbitalVelocity/options.ts` |
 | Saved pilots | `src/lib/data/orbitalVelocity/pilotSave.ts`, `src/lib/server/games/saves.ts` |
+| Goods, which ports trade what at which level, and price rules | `src/lib/data/orbitalVelocity/goods.ts` |
+| Prices shared by everyone, and saving them | `src/lib/server/games/ovMarkets.ts`, table `ov_markets` (`migrations/029_ov_markets.sql`) |
+| Mission boards, pay and what fits in the hold | `src/lib/data/orbitalVelocity/missions.ts` |
+| Bars: names and descriptions | `src/lib/data/orbitalVelocity/bars.ts` |
+| Trade and Missions screens in port | `src/routes/orbital-velocity/Trade.svelte`, `Missions.svelte` |
 | Options panel, and saving to the account and browser | `src/routes/orbital-velocity/OptionsPanel.svelte`, `playerOptions.svelte.ts` |
 | The options in force, read by the renderers | `src/routes/orbital-velocity/graphics.ts` |
 | Saved options on the server | `src/lib/server/games/options.ts`, `src/routes/api/orbital-velocity/options/+server.ts` |
@@ -452,12 +461,15 @@ Rough and unordered; move items up into Status when they're done.
   | 6 | Crucible (first pass) | An armored cruiser with a hull on each side |
 
 - More ship classes. EV Nova's `shïp` resource also has a tech level that decides where a ship is sold. Cargo, fuel and price in `ShipSpecs` are waiting for something to use them.
-- Trade and missions in port, each a flag on the object like `shipyard`.
+- **Trade, missions and bar as port flags**, like `shipyard`, editable in Edit system. For now every landable place has a bar and a mission board, and a market if `marketOf` gives it any goods. Markets could also be set by hand per port in the system's JSON, in place of the seeded pick.
+- **More from EV's missions:** destinations marked on the map and on the radar, mission cargo that can't be sold, missions offered in the bar by people there, cargo that's illegal in some places, passengers, missions that lead on to others (`mïsn` in the Bible), and a mission info panel in flight.
+- **Prices for ships and outfits**, now that there are credits.
+- Show other players' trades in a port as they happen, such as a line in the Trade window.
 - Shots that everyone sees and that damage ships. The server already flies the traders, so they're the natural first target.
 - Weapons that need ammunition or energy for players. NPCs already have both (`WeaponSense`).
 - Ship prices, and choosing which ships each shipyard sells.
-- Commodities and prices per planet (the Bible's `spöb`), and more systems.
-- Saving more per account: credits, cargo, fuel and damage, in `PilotSave`.
+- More systems.
+- Saving damage per account, in `PilotSave`.
 - Name tags with account avatars; a chat line.
 - More to say when hailing: asking for fuel, being hostile, talking to other players.
 - Lobby games on the hub: Gartic Phone style drawing, a shared Wordle, a Cards Against Humanity style game.

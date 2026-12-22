@@ -55,11 +55,16 @@
 		Asteroid,
 		FactionId,
 		LinearColor,
+		MarketPrice,
+		Mission,
+		MissionOffer,
 		ObjectOrbit,
 		OrbitalVelocityClientMessage,
 		OrbitalVelocityServerMessage,
 		MountKind,
 		OvRights,
+		OvShipsMessage,
+		PilotHoldings,
 		PilotSave,
 		ShipClass,
 		ShipClassId,
@@ -232,6 +237,24 @@
 	let ownShip = $state.raw(saved.ship);
 	let shipClass = $derived(ownShip.shipClass);
 	let portView = $state<PortView>('port');
+	/** Credits, cargo and missions, as the server last said. */
+	let holdings = $state.raw<PilotHoldings>({
+		credits: saved.credits,
+		cargo: saved.cargo,
+		missions: saved.missions
+	});
+	/** The server's clock less this one's, which deadlines are counted on. */
+	let serverOffset = 0;
+	/** The market and mission board where the ship is landed. */
+	let market = $state.raw<{ port: string; prices: MarketPrice[]; offers: MissionOffer[] } | null>(
+		null
+	);
+	/** Missions finished, or failed, on the latest landing. */
+	let delivered = $state.raw<{ done: Mission[]; late: Mission[] } | null>(null);
+	/** Why the last trade or mission didn't go through. */
+	let refused = $state('');
+	/** False when there's no connection to send it on. */
+	let sendToServer: (message: OrbitalVelocityClientMessage) => boolean = () => false;
 	/** Whether the ships screen shows the special ships in place of the regular ones. */
 	let specialShips = $state(false);
 	let panel = $state<
@@ -1209,6 +1232,8 @@
 			Object.assign(me, { vx, vy, landed: null });
 			port = null;
 			portView = 'port';
+			market = delivered = null;
+			refused = '';
 		} else if (
 			(target?.landable || target?.gateway) &&
 			approach(target, me, reachFor(target)) !== 'far'
@@ -1265,6 +1290,22 @@
 		if (jump || !target?.gateway || distanceTo(target, me) > GATE_PRELOAD) return;
 		const to = findSystem(target.gateway.system);
 		if (to && !jumpWhenReady) prepare(to);
+	}
+
+	/** Everything from the server other than where the ships are. */
+	function receive(data: Exclude<OrbitalVelocityServerMessage, OvShipsMessage>) {
+		if (data.type === 'pilot') {
+			const { credits, cargo, missions, now } = data;
+			serverOffset = now - Date.now();
+			holdings = { credits, cargo, missions };
+		} else if (data.type === 'port') market = data;
+		else if (data.type === 'delivered') delivered = data;
+		else refused = data.text;
+	}
+
+	/** Sends a trade or a mission to the server, which answers with what the pilot has afterwards. */
+	function ask(message: OrbitalVelocityClientMessage) {
+		refused = sendToServer(message) ? '' : 'Not connected to the server';
 	}
 
 	function notify(text: string) {
@@ -1671,7 +1712,8 @@
 		onquit({
 			system: system.id,
 			landed: port?.id ?? null,
-			ship: { ...ownShip, fuel: Math.round(condition.fuel) }
+			ship: { ...ownShip, fuel: Math.round(condition.fuel) },
+			...holdings
 		});
 	}
 
@@ -2194,6 +2236,7 @@
 					players = room?.players ?? [];
 				},
 				game: (data) => {
+					if (data.type !== 'ships') return receive(data);
 					if (data.system !== system.id || inHyperspace) return;
 					pilots = data.ships.filter((ship) => ship.name === undefined).length;
 					factions = new Map(
@@ -2227,6 +2270,11 @@
 			},
 			{ guest: true }
 		);
+		sendToServer = (message) => {
+			if (status !== 'open') return false;
+			socket.send(message);
+			return true;
+		};
 
 		const stats = new FrameStats();
 		let last = performance.now();
@@ -2759,9 +2807,17 @@
 						portrait={(ctx, w, h) => scene.portrait(ctx, here, w, h)}
 						preview={drawPreview}
 						diagram={drawDiagram}
+						{holdings}
+						market={market?.port === here.id ? market : null}
+						{delivered}
+						{refused}
+						serverNow={() => Date.now() + serverOffset}
 						onview={(view) => press(() => (portView = view))}
 						onswap={swapShip}
 						onfit={refit}
+						ontrade={(good, tons) => ask({ type: 'trade', good, tons })}
+						onaccept={(id) => ask({ type: 'mission', accept: id })}
+						onabandon={(id) => ask({ type: 'mission', abandon: id })}
 						onleave={() => press(land)}
 					/>
 				{/if}{/key}

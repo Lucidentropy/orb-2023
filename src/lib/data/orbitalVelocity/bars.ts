@@ -1,0 +1,42 @@
+import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
+import type { SystemObject } from '$lib/types/orbitalVelocity';
+
+/** What bars are called. */
+const NAMES = [
+	'The Dry Dock',
+	'The Long Haul',
+	'Last Orbit',
+	'The Airlock',
+	'The Gravity Well',
+	'The Slow Burn',
+	'Halfway House',
+	'The Patched Hull',
+	'The Red Shift',
+	'The Spare Part'
+];
+
+const STATION_ROOMS = [
+	'A low room by the docking ring, with the windows taped over where the seals leak. Pilots sit along the bar and complain about fuel prices.',
+	'Somebody built this one out of an old cargo module, and you can still read the shipping labels on the walls. The music is loud and nobody minds.',
+	'Bright, clean and a bit too quiet. The station crew drink here after their shift, and they look up every time the door opens.',
+	'Every stool faces the big window, where ships come and go all day. The regulars bet on which ones will scrape the docking clamps.',
+	'Down a corridor that smells of coolant, past a door with no sign. Inside it is warm, the drinks are strong and the booths are all taken.'
+];
+
+const PLANET_ROOMS = [
+	'A wooden building at the edge of the landing field, shaking a little each time something takes off. The cook does one dish and does it well.',
+	'Up a flight of stairs above a parts shop, with a view of the whole spaceport. Locals and pilots keep to their own sides of the room.',
+	'Half bar, half waiting room for the spaceport. People sit with their bags at their feet, watching the departures board more than their drinks.',
+	'A long room with a low ceiling and a jukebox nobody can turn off. The bartender knows every ship that lands here, and most of their pilots.',
+	'Out past the cargo sheds, where the landing lights do not reach. It is busy at every hour, as somebody is always just in from a long run.'
+];
+
+/** The bar at a port: always the same one for the same place. */
+export function barAt(port: SystemObject): { name: string; description: string } {
+	const random = seededRandom(hashText(`bar:${port.id}`));
+	const rooms = port.kind === 'station' ? STATION_ROOMS : PLANET_ROOMS;
+	return {
+		name: NAMES[Math.floor(random() * NAMES.length)],
+		description: rooms[Math.floor(random() * rooms.length)]
+	};
+}

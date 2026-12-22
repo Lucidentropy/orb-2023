@@ -143,8 +143,18 @@ export interface ShipState {
 	jumping: boolean;
 }
 
-/** `system` is null in hyperspace, where nobody sees anyone. `fit` is only sent while landed. */
-export type OrbitalVelocityClientMessage = {
+/**
+ * `system` is null in hyperspace, where nobody sees anyone. `fit` is only sent while landed. A trade
+ * buys `tons`, or sells them when it's below 0. Missions are taken from the board of the port the
+ * pilot is landed at, and can be given up anywhere.
+ */
+export type OrbitalVelocityClientMessage =
+	| OvShipMessage
+	| { type: 'trade'; good: GoodId; tons: number }
+	| { type: 'mission'; accept: string }
+	| { type: 'mission'; abandon: string };
+
+export type OvShipMessage = {
 	type: 'ship';
 	system: string | null;
 	fit?: ShipFit;
@@ -152,13 +162,27 @@ export type OrbitalVelocityClientMessage = {
 	fuel?: number;
 } & ShipState;
 
+/** What a pilot has that only the server changes. */
+export type PilotHoldings = Pick<PilotSave, 'credits' | 'cargo' | 'missions'>;
+
+export type OrbitalVelocityServerMessage =
+	| OvShipsMessage
+	/** The market and mission board of the port the pilot is landed at, sent on landing and when either changes. */
+	| { type: 'port'; port: string; prices: MarketPrice[]; offers: MissionOffer[] }
+	/** `now` is the server's time in ms, which deadlines count from. */
+	| ({ type: 'pilot'; now: number } & PilotHoldings)
+	/** Missions finished on landing, and those that ran out of time. */
+	| { type: 'delivered'; done: Mission[]; late: Mission[] }
+	/** A trade or mission that didn't go through, and why. */
+	| { type: 'refused'; text: string };
+
 /**
  * Every ship in the player's own system. `now` and each ship's `at` are server times in ms; `at` is
  * when that update arrived. Only ships that nobody is playing come with a `name`, and
  * maybe a `faction`. Those with a `pilot` are one of `SPECIAL_PILOTS`, and `plain` ones look like
  * any other ship of their class.
  */
-export type OrbitalVelocityServerMessage = {
+export type OvShipsMessage = {
 	type: 'ships';
 	system: string;
 	now: number;
@@ -992,6 +1016,75 @@ export interface PilotSave {
 	/** The ID of the object they're landed on or docked at. */
 	landed: string | null;
 	ship: SavedShip;
+	credits: number;
+	/** Tons of each good in the hold, not counting mission cargo. */
+	cargo: Partial<Record<GoodId, number>>;
+	missions: Mission[];
+}
+
+/** The goods every market deals in. */
+export type GoodId =
+	| 'food'
+	| 'water'
+	| 'textiles'
+	| 'ore'
+	| 'metals'
+	| 'chemicals'
+	| 'machinery'
+	| 'electronics'
+	| 'medical'
+	| 'luxuries';
+
+export interface Good {
+	id: GoodId;
+	name: string;
+	/** Usual price per ton, in credits. */
+	base: number;
+	description: string;
+}
+
+/** How a port's price for a good compares to the usual one: low where it's made, high where it's wanted. */
+export type PriceLevel = 'low' | 'medium' | 'high';
+
+/** One good at one port, as players see it. */
+export interface MarketPrice {
+	good: GoodId;
+	level: PriceLevel;
+	/** How far trading has pushed the price from its level, as a share: 0.2 is 20% dearer. */
+	pressure: number;
+	/** Credits per ton right now. */
+	price: number;
+}
+
+/** Where a mission starts or ends. */
+export interface MissionPlace {
+	system: string;
+	port: string;
+}
+
+/** A delivery on a port's mission board. */
+export interface MissionOffer {
+	/** The same for everyone who sees the board, until the board changes. */
+	id: string;
+	title: string;
+	description: string;
+	/** Said when it's delivered. */
+	done: string;
+	from: MissionPlace;
+	to: MissionPlace;
+	good: GoodId;
+	tons: number;
+	/** Paid on arrival, in credits. */
+	pay: number;
+	jumps: number;
+	/** How long the pilot has once they take it, in ms. Null has no deadline. */
+	limit: number | null;
+}
+
+/** A delivery a pilot has taken on. */
+export interface Mission extends MissionOffer {
+	/** Server time in ms, or null for none. */
+	deadline: number | null;
 }
 
 /** What comes out of a ship's engines. Widths are in engine radii and times in seconds. */

@@ -1,4 +1,12 @@
 import { approach } from '$lib/orbitalVelocity/flight';
+import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
+import {
+	boardAt,
+	boardTime,
+	cantTake,
+	cargoSpaceOf,
+	heldTons
+} from '$lib/data/orbitalVelocity/missions';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import {
 	AFTERBURNER,
@@ -12,16 +20,19 @@ import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { findSystem } from '$lib/data/orbitalVelocity/systems';
 import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
+import { Markets } from '$lib/server/games/ovMarkets';
 import { getGameSave, writeGameSave } from '$lib/server/games/saves';
 import { markOvPlayer } from '$lib/server/auth/users';
 import type { GameDefinition, GamePlayer } from '$lib/types/games';
 import type {
 	Gateway,
+	Mission,
 	OrbitalVelocityServerMessage,
 	PilotSave,
 	SavedShip,
 	ShipState,
-	StarSystem
+	StarSystem,
+	SystemObject
 } from '$lib/types/orbitalVelocity';
 
 const SLUG = 'orbital-velocity';
@@ -34,6 +45,10 @@ const JUMP_SPEED = 15000;
 const JUMP_SLACK = 100;
 /** The longest step that traffic moves at once, in seconds, in case the server was held up. */
 const MOST_STEP = 0.25;
+/** How often prices that trades have moved are written to the database. */
+const MARKET_SAVE_MS = 5000;
+/** The most tons one trade can move. */
+const MOST_TONS = 10_000;
 
 interface Pilot {
 	ship: ShipState;
@@ -54,6 +69,8 @@ interface Account {
 	savedAt: number;
 	/** Has the testing bypasses: ships and jumps from anywhere, and special ships. */
 	tests: boolean;
+	/** Missions they've taken this visit, kept off the boards they see so each is only done once. */
+	taken: Set<string>;
 }
 
 function finite(value: unknown): number | null {
@@ -129,6 +146,10 @@ function canMove({ ship, system, from }: Pilot, to: StarSystem | null, tests: bo
 	return !to || !from || to === from || gates || from.links.includes(to.id);
 }
 
+/** The port a pilot is landed at, if they're landed. */
+const portOf = ({ ship, system }: Pilot): SystemObject | null =>
+	system?.objects.find((object) => object.landable && object.id === ship.landed) ?? null;
+
 /** Everyone flies in one shared room, and sees only the ships in their own system. */
 export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 	slug: SLUG,
@@ -148,6 +169,9 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 		const moved = new Set<StarSystem>();
 		let steppedAt = Date.now();
 		let ticks = 0;
+		const markets = new Markets();
+		let marketSavedAt = Date.now();
+		let board = boardTime(Date.now());
 
 		const inSystem = (system: StarSystem) =>
 			[...pilots].filter(([, pilot]) => pilot.system === system);
@@ -192,6 +216,118 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			moved.clear();
 		}
 
+		const holdings = ({ credits, cargo, missions }: PilotSave): OrbitalVelocityServerMessage => ({
+			type: 'pilot',
+			now: Date.now(),
+			credits,
+			cargo,
+			missions
+		});
+
+		/** The market and the missions on offer where a pilot is landed. */
+		function sendPort(id: string, account: Account, pilot: Pilot): void {
+			const port = portOf(pilot);
+			if (!port || !pilot.system || !account.save) return;
+			const offers = boardAt(pilot.system, port, Date.now()).filter(
+				(offer) => !account.taken.has(offer.id)
+			);
+			room.send(id, { type: 'port', port: port.id, prices: markets.pricesAt(port), offers });
+		}
+
+		/** Tells everyone landed at a port what it's selling for now. */
+		function sendPrices(port: SystemObject): void {
+			for (const [id, pilot] of pilots) {
+				const account = accounts.get(id);
+				if (account && pilot.ship.landed === port.id) sendPort(id, account, pilot);
+			}
+		}
+
+		function keep(id: string, account: Account, save: PilotSave): void {
+			account.save = save;
+			account.changed = account.keeps;
+			room.send(id, holdings(save));
+		}
+
+		const refuse = (id: string, text: string) => room.send(id, { type: 'refused', text });
+
+		/** Pays for the missions that end here, and drops those that ran out of time. */
+		function arrive(id: string, account: Account, pilot: Pilot): void {
+			const save = account.save!;
+			const now = Date.now();
+			const done: Mission[] = [];
+			const late: Mission[] = [];
+			const missions = save.missions.filter((mission) => {
+				const over = mission.deadline !== null && now > mission.deadline;
+				const here =
+					mission.to.system === pilot.system?.id && mission.to.port === pilot.ship.landed;
+				if (over) late.push(mission);
+				else if (here) done.push(mission);
+				return !over && !here;
+			});
+			if (done.length || late.length) {
+				const pay = done.reduce((sum, { pay }) => sum + pay, 0);
+				keep(id, account, { ...save, credits: save.credits + pay, missions });
+				room.send(id, { type: 'delivered', done, late });
+			} else room.send(id, holdings(save));
+			sendPort(id, account, pilot);
+		}
+
+		function trade(id: string, account: Account, good: unknown, tons: unknown): void {
+			const pilot = pilots.get(id);
+			const port = pilot && portOf(pilot);
+			const save = account.save!;
+			if (!pilot || !port) return refuse(id, 'You need to be landed to trade');
+			if (!isGood(good) || typeof tons !== 'number' || !Number.isInteger(tons) || !tons) return;
+			if (Math.abs(tons) > MOST_TONS) return;
+			if (!markets.loaded) return refuse(id, 'The market is still opening. Try again in a moment');
+			const quote = markets.quote(port, good, tons);
+			if (!quote) return refuse(id, `Nobody here deals in ${GOODS[good].name.toLowerCase()}`);
+			const held = save.cargo[good] ?? 0;
+			if (tons > 0) {
+				const free = cargoSpaceOf(save) - heldTons(save);
+				if (tons > free) return refuse(id, `Needs ${tons - Math.max(0, free)} t more space`);
+				if (quote.credits > save.credits)
+					return refuse(
+						id,
+						`Costs ${formatCredits(quote.credits)}, and you have ${formatCredits(save.credits)}`
+					);
+			} else if (-tons > held) return refuse(id, `You only have ${held} t to sell`);
+			const credits = markets.trade(port, good, tons)!;
+			const cargo = { ...save.cargo, [good]: held + tons };
+			if (!cargo[good]) delete cargo[good];
+			keep(id, account, {
+				...save,
+				credits: save.credits + (tons > 0 ? -credits : credits),
+				cargo
+			});
+			sendPrices(port);
+		}
+
+		function takeMission(id: string, account: Account, offerId: unknown): void {
+			const pilot = pilots.get(id);
+			const port = pilot && portOf(pilot);
+			const save = account.save!;
+			if (!pilot?.system || !port) return refuse(id, 'Missions are taken in port');
+			const now = Date.now();
+			const offer = boardAt(pilot.system, port, now).find((offer) => offer.id === offerId);
+			if (!offer || account.taken.has(offer.id)) {
+				refuse(id, 'That mission has gone');
+				return sendPort(id, account, pilot);
+			}
+			const why = cantTake(save, offer);
+			if (why) return refuse(id, why);
+			account.taken.add(offer.id);
+			const deadline = offer.limit === null ? null : now + offer.limit;
+			keep(id, account, { ...save, missions: [...save.missions, { ...offer, deadline }] });
+			sendPort(id, account, pilot);
+		}
+
+		function abandon(id: string, account: Account, missionId: unknown): void {
+			const save = account.save!;
+			const missions = save.missions.filter((mission) => mission.id !== missionId);
+			if (missions.length !== save.missions.length) keep(id, account, { ...save, missions });
+		}
+
 		async function open(player: GamePlayer, account: Account): Promise<void> {
 			let save = NEW_PILOT;
 			try {
@@ -206,6 +342,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				console.error('[orbital-velocity] loading a pilot failed:', err);
 			}
 			account.save = save;
+			if (accounts.get(player.id) === account) room.send(player.id, holdings(save));
 		}
 
 		/** A new pilot's first save, which also marks their account as having played. */
@@ -231,7 +368,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			const { landed } = ship;
 			const at = system?.id ?? save.system;
 			if (own === save.ship && save.system === at && save.landed === landed) return;
-			account.save = { system: at, landed, ship: own };
+			account.save = { ...save, system: at, landed, ship: own };
 			account.changed = account.keeps;
 		}
 
@@ -268,14 +405,19 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 					keeps: false,
 					changed: false,
 					savedAt: 0,
-					tests: player.rights.includes('test')
+					tests: player.rights.includes('test'),
+					taken: new Set<string>()
 				};
 				accounts.set(player.id, account);
 				void open(player, account);
 			},
 			connection(player) {
-				const system = pilots.get(player.id)?.system;
-				if (player.connected && system) room.send(player.id, snapshot(system));
+				const pilot = pilots.get(player.id);
+				const account = accounts.get(player.id);
+				if (!player.connected) return;
+				if (pilot?.system) room.send(player.id, snapshot(pilot.system));
+				if (account?.save) room.send(player.id, holdings(account.save));
+				if (account && pilot) sendPort(player.id, account, pilot);
 			},
 			leave(player) {
 				const system = pilots.get(player.id)?.system;
@@ -292,6 +434,11 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				const account = accounts.get(player.id);
 				if (!account?.save || !data || typeof data !== 'object') return;
 				const update = data as Record<string, unknown>;
+				if (update.type === 'trade') return trade(player.id, account, update.good, update.tons);
+				if (update.type === 'mission') {
+					if ('accept' in update) return takeMission(player.id, account, update.accept);
+					return abandon(player.id, account, update.abandon);
+				}
 				const system = findSystem(update.system);
 				if (!system && update.system !== null) return;
 				const previous = pilots.get(player.id);
@@ -306,6 +453,8 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				const pilot: Pilot = { ship, at: Date.now(), system, from };
 				pilots.set(player.id, pilot);
 				remember(account, pilot, own);
+				if (ship.landed && (ship.landed !== previous?.ship.landed || system !== previous.system))
+					arrive(player.id, account, pilot);
 			},
 			tick() {
 				moveTraffic();
@@ -317,6 +466,18 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				changed.clear();
 				for (const [id, account] of accounts)
 					if (Date.now() - account.savedAt > SAVE_MS) store(id, account);
+				const now = Date.now();
+				if (now - marketSavedAt > MARKET_SAVE_MS) {
+					marketSavedAt = now;
+					void markets.save();
+				}
+				if (boardTime(now) !== board) {
+					board = boardTime(now);
+					for (const [id, pilot] of pilots) {
+						const account = accounts.get(id);
+						if (account) sendPort(id, account, pilot);
+					}
+				}
 			}
 		};
 	}
