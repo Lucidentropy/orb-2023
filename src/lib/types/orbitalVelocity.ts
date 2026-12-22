@@ -1047,6 +1047,8 @@ export type OutfitId =
 	| 'wake-masker'
 	| 'field-damper'
 	| 'ecm-suite';
+	| 'survey-probes-2'
+	| 'survey-probes-3'
 
 /** What an outfit changes about the ship it's on. */
 export interface OutfitEffects {
@@ -1089,8 +1091,8 @@ export interface OutfitEffects {
 	clickToFly?: boolean;
 	/** F fades the ship out of sight for a moment, and everyone after it loses track of it. */
 	fade?: boolean;
-	/** P launches survey probes at planets. */
-	probes?: boolean;
+	/** P launches survey probes at planets. The grade, 1 to 3: a higher one scans more of a big planet. */
+	probes?: number;
 	/** F hides the ship for as long as it can pay for it. */
 	cloak?: CloakEffect | null;
 	/** Shows cloaked ships. */

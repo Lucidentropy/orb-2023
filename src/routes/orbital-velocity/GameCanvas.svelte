@@ -1530,9 +1530,9 @@
 	function launchProbe(planet: Planet, at: { x: number; y: number } = planet) {
 		if (port || jump || !probes) return;
 		if (condition.derelict) return reply(NO_POWER);
-		if (!effectsOf(ownShip).probes)
-			return reply('Surveying needs a survey probe launcher, from an outfitter');
-		probes.launch(me, planet, at.x - planet.x, at.y - planet.y, performance.now() / 1000);
+		const grade = effectsOf(ownShip).probes;
+		if (!grade) return reply('Surveying needs survey probes, from an outfitter');
+		probes.launch(me, planet, at.x - planet.x, at.y - planet.y, grade, performance.now() / 1000);
 	}
 
 	/** P: a probe at the planet under the mouse, where the mouse is, or else at the targeted planet. */

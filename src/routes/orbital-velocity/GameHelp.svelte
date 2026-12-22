@@ -26,7 +26,7 @@
 		['Q', 'Pick which launcher X fires, or all of them at once.'],
 		[
 			'P',
-			'Launch a pair of survey probes at the planet under the mouse, or at the targeted planet. One comes down where the mouse is and the other on the opposite side of the planet. Needs a survey probe launcher. Send probe in a planet’s right-click menu does the same.'
+			'Launch a pair of survey probes at the planet under the mouse, or at the targeted planet. One comes down where the mouse is and the other on the opposite side of the planet. Needs survey probes fitted. Send probe in a planet’s right-click menu does the same.'
 		],
 		['Mouse wheel', 'Zoom in on your ship, or out to see more around it.'],
 		['Z', 'Light the afterburner, if you have one fitted.'],

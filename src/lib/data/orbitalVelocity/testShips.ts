@@ -6,7 +6,7 @@ export const TEST_SHIPS: TestShip[] = [
 	{
 		id: 'survey',
 		name: 'Survey',
-		purpose: 'A pathfinder with a survey probe launcher, for surveying planets and survey missions.',
+		purpose: 'A pathfinder with Mk I survey probes, for surveying planets and survey missions.',
 		shipClass: 'pathfinder',
 		outfits: ['survey-probes', 'nav-computer', 'area-map', 'afterburner']
 	},

@@ -74,6 +74,8 @@ export class Probes {
 	private surveys = new Map<string, Survey>();
 	private flashes: Flash[] = [];
 	private readyAt = 0;
+	/** The grade of the probe system that launched last. */
+	private grade = 1;
 	private shells: ScanShells;
 
 	constructor(stage: Stage) {
@@ -91,19 +93,21 @@ export class Probes {
 
 	/**
 	 * Sends a pair of probes from a ship: one to a place (`dx`, `dy`) from a planet's middle and one
-	 * to the opposite side of the planet. False while reloading.
+	 * to the opposite side of the planet. `grade` is the ship's probe system. False while reloading.
 	 */
 	launch(
 		from: { x: number; y: number },
 		planet: Planet,
 		dx: number,
 		dy: number,
+		grade: number,
 		now: number
 	): boolean {
 		if (!this.ready(now)) return false;
 		const at = landingAt(planet, dx, dy);
 		if (!at) return false;
 		this.readyAt = now + SURVEY.reload;
+		this.grade = grade;
 		const near = at[2] >= 0;
 		const other: Spot = [-at[0], -at[1], -at[2]];
 		// The two curve to opposite sides of the ship.
@@ -212,7 +216,7 @@ export class Probes {
 	private land({ planet, at, end }: Probe, now: number): void {
 		const survey = this.surveys.get(planet.id) ?? {
 			planet,
-			reach: reachOf(planet),
+			reach: reachOf(planet, this.grade),
 			scans: [],
 			cover: 0,
 			lastAt: now,

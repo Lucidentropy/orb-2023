@@ -1094,14 +1094,38 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	'survey-probes': {
 		id: 'survey-probes',
 		group: 'electronics',
-		name: 'Survey probe launcher',
+		name: 'Survey probes Mk I',
 		description:
-			'Launches probes at a planet with P, or Send probe in its right-click menu. They go in pairs: one comes down where you aimed and the other swings around the planet to the opposite side. Each scans the ground around where it comes down, and a planet is surveyed once 95% of it is covered. Big planets take more than one pair.',
+			'Launches probes at a planet with P, or Send probe in its right-click menu. They go in pairs: one comes down where you aimed and the other swings around the planet to the opposite side. Each scans the ground around where it comes down, and a planet is surveyed once 95% of it is covered. A small moon takes one pair, and a big planet four or so.',
 		mass: 2,
 		price: 9000,
 		mount: null,
 		weapon: null,
-		effects: { probes: true }
+		effects: { probes: 1 }
+	},
+	'survey-probes-2': {
+		id: 'survey-probes-2',
+		group: 'electronics',
+		name: 'Survey probes Mk II',
+		description:
+			'A survey probe launcher with better scanners in its probes. Each one scans more of a big planet than a Mk I probe, so a gas giant takes two or three pairs. Small moons are the same.',
+		mass: 3,
+		price: 32000,
+		mount: null,
+		weapon: null,
+		effects: { probes: 2 }
+	},
+	'survey-probes-3': {
+		id: 'survey-probes-3',
+		group: 'electronics',
+		name: 'Survey probes Mk III',
+		description:
+			'The best survey probes sold. Each one scans half of any planet, however big, so one pair is a whole survey.',
+		mass: 4,
+		price: 95000,
+		mount: null,
+		weapon: null,
+		effects: { probes: 3 }
 	},
 	'cloaking-device': {
 		id: 'cloaking-device',
@@ -1509,7 +1533,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		healthRepair: 0,
 		clickToFly: false,
 		fade: false,
-		probes: false,
+		probes: 0,
 		cloak: null as CloakEffect | null,
 		seesCloaked: false,
 		scoop: false,
@@ -1542,7 +1566,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.healthRepair += effects.healthRepair ?? 0;
 		all.clickToFly ||= effects.clickToFly ?? false;
 		all.fade ||= effects.fade ?? false;
-		all.probes ||= effects.probes ?? false;
+		all.probes = Math.max(all.probes, effects.probes ?? 0);
 		// The dearer cloak wins where a ship has two.
 		if (effects.cloak && (!all.cloak || !effects.cloak.dropsShield)) all.cloak = effects.cloak;
 		all.seesCloaked ||= effects.seesCloaked ?? false;

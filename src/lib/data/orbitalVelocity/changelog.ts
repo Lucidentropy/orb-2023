@@ -8,6 +8,14 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.38',
+		date: '2026-12-22',
+		changes: [
+			'Survey probes come in three grades. The launcher from before is now Survey probes Mk I, and outfitters also sell Mk II and Mk III. Each grade scans more of a big planet: a gas giant takes about four launches with Mk I, two or three with Mk II and one with Mk III. Small moons take one launch with any of them.',
+			'Mk I probes scan a little less of a big planet than the launcher used to.'
+		]
+	},
+	{
 		version: 'v0.004.37',
 		date: '2026-12-22',
 		changes: [

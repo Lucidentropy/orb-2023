@@ -10,8 +10,10 @@ import { SYSTEMS } from './systems';
 export const SURVEY = {
 	/** The share of a planet that has to be covered. */
 	cover: 0.95,
-	/** How far around the planet one probe scans, in radians, on the smallest and the largest planets. */
-	reach: [1.66, 1.35] as [number, number],
+	/** How far around the smallest planets one probe scans, in radians. */
+	reach: 1.66,
+	/** The same on the largest planets, for each grade of probe system. Over a quarter turn, a pair covers it all. */
+	reachLarge: [1.2, 1.35, 1.58],
 	/** The radii those two are for, in pixels. */
 	radii: [50, 320] as [number, number],
 	/** How far past the edge a probe can be aimed and still come down, in planet radii. */
@@ -130,11 +132,13 @@ export function surveyText(planet: Planet): string {
 export const surveyPay = (planet: Planet) =>
 	Math.round(PLANET_CLASSES[planetClassOf(planet)].pay * (planet.rings ? 1.25 : 1));
 
-/** How far around a planet one probe scans, in radians. */
-export function reachOf({ radius }: Pick<Planet, 'radius'>): number {
+/** How far around a planet one probe from a probe system of a grade scans, in radians. */
+export function reachOf({ radius }: Pick<Planet, 'radius'>, grade: number): number {
 	const [small, large] = SURVEY.radii;
 	const share = Math.max(0, Math.min(1, (radius - small) / (large - small)));
-	return SURVEY.reach[0] + (SURVEY.reach[1] - SURVEY.reach[0]) * share;
+	const widest = SURVEY.reachLarge;
+	const most = widest[Math.max(0, Math.min(widest.length, Math.round(grade)) - 1)];
+	return SURVEY.reach + (most - SURVEY.reach) * share;
 }
 
 /** A place on a planet as a direction from its middle: x right, y down the screen, z toward the viewer. */
