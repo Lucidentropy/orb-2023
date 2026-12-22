@@ -8,6 +8,17 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.32',
+		date: '2026-12-21',
+		changes: [
+			'Ships can now be shot down. Once the shield is gone, hits wear down the hull and damage the engines, steering, weapons and shield generator, so a hurt ship flies, turns, fires and recharges slower. The Systems bar under your hull shows the part that’s worst off.',
+			'Damaged ships smoke, spark and catch fire, more as they get worse.',
+			'A ship with no hull left loses power and drifts, dark and turning over. You can board one by flying up to it slowly and pressing B, though for now all they do is say hi.',
+			'Keep shooting a powerless ship and it breaks up: explosions all over, pieces coming off, then one last big blast that leaves wreckage drifting or nothing at all.',
+			'Ships can’t be lost yet. If yours breaks up, it’s back as good as new 10 seconds later, and if it loses power and nobody shoots it for a while, the power comes back on.'
+		]
+	},
+	{
 		version: 'v0.004.31',
 		date: '2026-12-21',
 		changes: [

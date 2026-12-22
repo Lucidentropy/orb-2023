@@ -51,3 +51,14 @@ export function greetingFrom({ name, shipClass, pilot }: Hailed): string {
 	const lines = name.endsWith(' escort') ? ESCORT : others;
 	return lines[Math.floor(Math.random() * lines.length)];
 }
+
+const BOARDED = [
+	'Hi.',
+	'Oh. Hi.',
+	'Hi! Mind the hole in the floor.',
+	'Hi. Sorry about the mess.',
+	'Hi there. Power’s out, as you can see.'
+];
+
+/** What the crew of a derelict says to whoever boards it. */
+export const boardedLine = () => BOARDED[Math.floor(Math.random() * BOARDED.length)];

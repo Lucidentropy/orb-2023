@@ -6,6 +6,8 @@
 		/** Its class and who it flies for. */
 		detail: string;
 		text: string;
+		/** What the button that closes it says, if not Close channel. */
+		leave?: string;
 	}
 </script>
 
@@ -41,7 +43,8 @@
 		<button
 			class="game-btn-secondary"
 			onclick={onclose}
-			{@attach (node) => node.focus({ preventScroll: true })}>Close channel</button
+			{@attach (node) => node.focus({ preventScroll: true })}
+			>{hail.leave ?? 'Close channel'}</button
 		>
 	{/snippet}
 </GameWindow>

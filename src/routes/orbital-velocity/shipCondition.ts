@@ -5,17 +5,28 @@ import {
 	JUMP_FUEL,
 	toughnessOf
 } from '$lib/data/orbitalVelocity/outfits';
-import { recover, takeHit } from '$lib/orbitalVelocity/combat';
+import {
+	isBreaking,
+	isDerelict,
+	recover,
+	takeHit,
+	wholeParts,
+	type PartHealth,
+	type Toughness
+} from '$lib/orbitalVelocity/combat';
 import type { SavedShip, Weapon } from '$lib/types/orbitalVelocity';
 
 /** Damage for each pixel per second that a collision changes the ship's speed by, past the first few. */
 const BUMP_DAMAGE = 0.04;
 const HARMLESS_BUMP = 50;
 
-/** How much shield and hull a ship has left. */
-export class Condition {
+/** How much shield and hull a ship has left, and how well its parts work. */
+export class Condition implements Toughness {
 	shield = 0;
 	health = 0;
+	hull = 0;
+	breach = 0;
+	parts: PartHealth = wholeParts();
 	fuel = 0;
 	/** Seconds that the shield is kept from recharging, after an ion or EMP hit. */
 	stalled = 0;
@@ -27,11 +38,23 @@ export class Condition {
 
 	restore(ship: SavedShip): void {
 		const { shield, health } = toughnessOf(ship);
-		Object.assign(this, { shield, health, stalled: 0 });
+		Object.assign(this, { shield, health, hull: health, stalled: 0, breach: 0 });
+		this.parts = wholeParts();
+	}
+
+	/** The hull is gone and the ship has no power. */
+	get derelict(): boolean {
+		return isDerelict(this);
+	}
+
+	get breaking(): boolean {
+		return isBreaking(this);
 	}
 
 	step(dt: number, ship: SavedShip): void {
-		recover(this, toughnessOf(ship), dt);
+		const most = toughnessOf(ship);
+		this.hull = most.health;
+		recover(this, most, dt);
 		this.fuel = Math.min(fuelCapacityOf(ship), this.fuel + effectsOf(ship).fuelRegen * dt);
 	}
 
@@ -47,11 +70,13 @@ export class Condition {
 
 	/** Takes a weapon's hit, less whatever the ship's outfits shrug off. Returns whether the shield or the hull took it. */
 	hit(weapon: Weapon, share: number, ship: SavedShip): 'shield' | 'hull' {
+		if (this.breaking) return 'hull';
 		return takeHit(this, weapon, share, effectsOf(ship).resist);
 	}
 
-	/** Takes damage off the shield first. The hull always keeps its last point, as ships can't be destroyed yet. */
+	/** Takes damage off the shield first. Rocks never take the hull's last point. */
 	bump(change: number): void {
+		if (this.derelict) return;
 		const damage = Math.max(0, change - HARMLESS_BUMP) * BUMP_DAMAGE;
 		const past = Math.max(0, damage - this.shield);
 		this.shield = Math.max(0, this.shield - damage);

@@ -10,7 +10,7 @@
 	import { ROCK_DUST } from '$lib/data/orbitalVelocity/effects';
 	import { NEW_PILOT, newShip, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
-	import { greetingFrom } from '$lib/data/orbitalVelocity/hails';
+	import { boardedLine, greetingFrom } from '$lib/data/orbitalVelocity/hails';
 	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { motionOf, moveObjects, orbitThrough } from '$lib/data/orbitalVelocity/orbits';
 	import {
@@ -125,7 +125,9 @@
 	import { closestLandable, drawBrackets, objectAt, targetHint } from './targeting';
 	import { VIEW_TILT, viewScale } from './view';
 	import { Wireframes } from './wireframe';
+	import { Wrecks } from './wrecks';
 	import { Zoom } from './zoom';
+	import { PART_NAMES, partEffects, SHIP_PARTS } from '$lib/orbitalVelocity/combat';
 
 	const SEND_MS = 66;
 	const IDLE_SEND_MS = 1000;
@@ -255,6 +257,22 @@
 	let edits = $state(0);
 	let ships: ShipRenderer;
 	let effects: Effects;
+	let wrecks: Wrecks;
+	/** Seconds after the own ship starts to break up that it's put back together, as ships can't be lost yet. */
+	const RESTORED_AFTER = 10;
+	/** Seconds a derelict own ship drifts without being hit before its power comes back. */
+	const DERELICT_FOR = 30;
+	/** When the own ship started to break up, and whether its last blast has gone off. */
+	let breakingSince: number | null = null;
+	let ownGone = false;
+	/** When the own ship was last hit while derelict, and how fast it tumbles. */
+	let derelictHit = 0;
+	let tumble = 0;
+	/** How close a derelict's hull has to be to board it, in pixels, and how fast it can be moving against the own ship. */
+	const BOARDING_REACH = 60;
+	const BOARDING_SPEED = 100;
+	const NO_POWER = 'The ship has no power';
+	const DOWN_LABELS = { derelict: 'No power', wrecked: 'Breaking up' };
 	/** How much of the own ship shows, shrinking to 0 as it lands. */
 	let shipScale = docked ? 0 : 1;
 	/** Draws the own engines as if they were on, without moving the ship. */
@@ -660,14 +678,20 @@
 	/** The ships around that can be hit just now. */
 	function inReach(): [string, ShipState][] {
 		return shown.filter(
-			([id, ship]) => docking.get(id) === 1 && !ship.jumping && !ship.landed && canTarget(ship)
+			([id, ship]) =>
+				docking.get(id) === 1 &&
+				!ship.jumping &&
+				!ship.landed &&
+				canTarget(ship) &&
+				combat.downOf(id) !== 'wrecked'
 		);
 	}
 
 	/** Turns the turrets, fires while Space or X is held, moves the shots on, and lets whoever was provoked fire back. */
 	function shoot(dt: number) {
 		const away = !!port || !!jump || shipScale < 0.5;
-		const weapons = away ? [] : weaponsOn(ownShip);
+		const weapons = away || condition.derelict ? [] : weaponsOn(ownShip);
+		shots.reloadScale = partEffects(condition.parts).reload;
 		const around = inReach();
 		shots.ships = around.map(([id, { x, y, vx, vy, shipClass }]) => ({
 			id,
@@ -689,7 +713,7 @@
 		);
 		showHits(shots.step(dt, scene.asteroids));
 		const foe: Foe | null =
-			away || fade.hidden || !canTarget(me)
+			away || fade.hidden || !canTarget(me) || condition.breaking
 				? null
 				: {
 						id: myId,
@@ -725,6 +749,24 @@
 		}
 	}
 
+	/** Smoke, fire and pieces coming off for every damaged ship, the own one included, and the end of those that break up. */
+	function showDamage(dt: number) {
+		for (const [id, ship] of shown) {
+			if (!traders.has(id)) continue;
+			const down = combat.downOf(id);
+			const hurt = combat.conditionOf(id);
+			if (down || hurt) wrecks.show(id, ship, hurt?.hull ?? 1, down);
+		}
+		if (myId && !port && !jump) {
+			const down = condition.breaking ? 'wrecked' : condition.derelict ? 'derelict' : null;
+			wrecks.show(myId, me, condition.health / (condition.hull || 1), down);
+		}
+		for (const id of wrecks.step(dt, effects)) {
+			if (id === myId) ownGone = true;
+			else combat.destroyed(id);
+		}
+	}
+
 	/** Shows what a ship said on the radio, or the flash of one jumping in or out. */
 	function showCombatEvent(event: CombatEvent) {
 		if (event.kind === 'launched') {
@@ -737,6 +779,11 @@
 			jumpOuts.add(x, y, heading, length, JUMP_OUT_COLOR);
 			return;
 		}
+		if (event.kind === 'disabled') {
+			notify(`${nameOf(event.id)} has lost power and can be boarded (B)`);
+			return;
+		}
+		if (event.kind === 'breaks') return;
 		const until = performance.now() + CHATTER_MS;
 		chatter = [
 			...chatter.slice(1 - CHATTER_LINES),
@@ -755,9 +802,17 @@
 			}
 			if (hit.ship === myId) {
 				// Blasts and near misses light less of the shield than a square hit.
+				const derelict = condition.derelict;
 				const on = condition.hit(weapon, share, ownShip);
 				if (on === 'shield') ships.hitShield(myId, me, x - me.x, y - me.y, 0.5 + share / 2, weapon);
 				showImpact(effects, hit, on);
+				if (condition.derelict) derelictHit = performance.now();
+				if (condition.derelict && !derelict) {
+					const way = Math.random() < 0.5 ? -1 : 1;
+					tumble = way * (0.1 + Math.random() * 0.25) * Math.min(1, Math.sqrt(60 / lengthOf(me)));
+					if (jump?.cancel()) jump = null;
+					notify('The hull has given out. The ship has no power');
+				}
 				continue;
 			}
 			const struck = shown.find(([id]) => id === hit.ship)?.[1];
@@ -793,6 +848,7 @@
 
 	function boost() {
 		if (port || jump) return;
+		if (condition.derelict) return notify(NO_POWER);
 		if (!effectsOf(ownShip).afterburner) return notify('No afterburner fitted');
 		autopilot = null;
 		afterburner.light();
@@ -801,9 +857,38 @@
 	/** Fades the ship out for a moment, so that everyone after it loses track of it. */
 	function fadeOut() {
 		if (port || jump) return;
+		if (condition.derelict) return notify(NO_POWER);
 		if (!EVERYONE_FADES && !effectsOf(ownShip).fade) return notify('No Fade fitted');
 		if (fade.start()) return;
 		notify(fade.hidden ? 'Already faded' : `Fade is ready again in ${Math.ceil(fade.resting)} s`);
+	}
+
+	/** Boards the targeted derelict, once the own ship is alongside it and moving with it. */
+	function board() {
+		if (port || inHyperspace) return;
+		if (condition.derelict) return notify(NO_POWER);
+		const ship = shown.find(([id]) => id === targetShip)?.[1];
+		if (!targetShip || !ship || combat.downOf(targetShip) !== 'derelict')
+			return notify('Target a ship without power to board it');
+		const name = nameOf(targetShip);
+		const gap = Math.hypot(ship.x - me.x, ship.y - me.y) - (lengthOf(ship) + lengthOf(me)) * 0.35;
+		if (gap > BOARDING_REACH) return notify(`Get alongside the ${name} to board it`);
+		if (Math.hypot(ship.vx - me.vx, ship.vy - me.vy) > BOARDING_SPEED)
+			return notify(`Match the ${name}’s speed to board it`);
+		const faction = factions.get(targetShip);
+		hail = {
+			id: targetShip,
+			name,
+			detail: [
+				'Boarded',
+				SHIPS[ship.shipClass].name,
+				...(faction ? [FACTIONS[faction].name] : [])
+			].join(' · '),
+			text: boardedLine(),
+			leave: 'Leave the ship'
+		};
+		releaseKeys();
+		panel = 'hail';
 	}
 
 	/** Calls the targeted ship. Those that nobody is playing always answer. */
@@ -811,6 +896,9 @@
 		if (port || inHyperspace) return;
 		const ship = shown.find(([id]) => id === targetShip)?.[1];
 		if (!targetShip || !ship) return notify('Target a ship first to hail it (Tab)');
+		if (condition.derelict) return notify(NO_POWER);
+		if (combat.downOf(targetShip) === 'derelict') return board();
+		if (combat.downOf(targetShip)) return notify(`No answer from ${nameOf(targetShip)}`);
 		const trader = traders.get(targetShip);
 		if (!trader) return notify(`No answer from ${nameOf(targetShip)}`);
 		const faction = factions.get(targetShip);
@@ -857,13 +945,21 @@
 		if (other)
 			items.push(
 				{ label: 'Target', action: () => aimAtShip(other) },
-				{
-					label: 'Hail',
-					action: () => {
-						aimAtShip(other);
-						hailTarget();
-					}
-				}
+				combat.downOf(other) === 'derelict'
+					? {
+							label: 'Board',
+							action: () => {
+								aimAtShip(other);
+								board();
+							}
+						}
+					: {
+							label: 'Hail',
+							action: () => {
+								aimAtShip(other);
+								hailTarget();
+							}
+						}
 			);
 		else if (object) {
 			if (!port) {
@@ -1003,6 +1099,7 @@
 	/** Lands on the target if it's in reach, otherwise targets the closest place to land. Takes off when landed. */
 	function land() {
 		if (jump) return;
+		if (condition.derelict) return notify(NO_POWER);
 		autopilot = null;
 		if (shuttle) return;
 		if (port) {
@@ -1027,7 +1124,7 @@
 			jumpWhenReady = false;
 			releaseKeys();
 			afterburner.stop();
-			condition.restore(ownShip);
+			repair();
 			Object.assign(me, {
 				vx: 0,
 				vy: 0,
@@ -1125,6 +1222,7 @@
 			jumpWhenReady = false;
 			return notify('Jump called off');
 		}
+		if (condition.derelict) return notify(NO_POWER);
 		if (!course) return notify('Pick a system on the map first (M)');
 		if (port) return notify(`Course set for ${course.name}. Take off to jump`);
 		if (distanceToJumpRange(me, jumpDistanceOf(ownShip))) return;
@@ -1225,6 +1323,7 @@
 			jumpOuts.clear();
 			shots.clear();
 			combat.clear();
+			wrecks.clear();
 			hunted.arrived();
 			chatter = [];
 			defenses.clear();
@@ -1256,14 +1355,40 @@
 		ownShip = newShip(id);
 		me.shipClass = id;
 		fitSent = false;
-		condition.restore(ownShip);
+		repair();
 	}
 
 	function refit(fit: ShipFit) {
 		ownShip = { ...ownShip, ...fit };
 		fitSent = false;
-		condition.restore(ownShip);
+		repair();
 		chart();
+	}
+
+	/** Puts the own ship back as new: full shield and hull, every part working and in one piece. */
+	function repair() {
+		condition.restore(ownShip);
+		wrecks?.forget(myId);
+		breakingSince = null;
+		ownGone = false;
+	}
+
+	/** Has the own ship lose power when its hull runs out, break up when it takes more, and come back after. */
+	function checkOwnShip(now: number) {
+		if (!condition.derelict) return;
+		if (condition.breaking) {
+			if (breakingSince === null) {
+				breakingSince = now;
+				notify('The ship is breaking up');
+			} else if (now - breakingSince > RESTORED_AFTER * 1000) {
+				repair();
+				Object.assign(me, { vx: 0, vy: 0 });
+				notify('Your ship was destroyed. Ships can’t be lost yet, so here it is again');
+			}
+		} else if (now - derelictHit > DERELICT_FOR * 1000) {
+			repair();
+			notify('Power is back on');
+		}
 	}
 
 	/** Replaces the ship and everything on it with a test ship, which the server allows testers anywhere. */
@@ -1271,7 +1396,7 @@
 		ownShip = { ...newShip(test.shipClass), ...fit };
 		me.shipClass = test.shipClass;
 		fitSent = false;
-		condition.restore(ownShip);
+		repair();
 		chart();
 		notify(`Flying the ${test.name} test ship`);
 	}
@@ -1520,7 +1645,7 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, Y, Z, Q, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, Y, B, Z, F, Q, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
 		const commands: Record<string, () => void> = {
@@ -1528,6 +1653,7 @@
 			m: toggleMap,
 			j: startJump,
 			y: hailTarget,
+			b: board,
 			z: boost,
 			f: fadeOut,
 			q: nextLauncher,
@@ -1605,7 +1731,27 @@
 			followJump(dt);
 			return;
 		}
-		const { maxSpeed, acceleration, turnRate } = statsOf(ownShip);
+		checkOwnShip(performance.now());
+		if (condition.derelict) {
+			// Nobody can fly it: it drifts and turns over.
+			autopilot = null;
+			afterburner.stop();
+			Object.assign(me, { thrust: false, boost: false, retro: false });
+			me.angle += tumble * dt;
+			fly(me, 0, 0, dt);
+			hitRocks();
+			keepInSystem();
+			return;
+		}
+		const { drive, turn } = partEffects(condition.parts);
+		const whole = statsOf(ownShip);
+		const flown = {
+			...whole,
+			maxSpeed: whole.maxSpeed * drive,
+			acceleration: whole.acceleration * drive,
+			turnRate: whole.turnRate * turn
+		};
+		const { maxSpeed, acceleration, turnRate } = flown;
 		if (keys.left || keys.right || keys.thrust || keys.reverse) autopilot = null;
 		if (keys.left) me.angle -= turnRate * dt;
 		if (keys.right) me.angle += turnRate * dt;
@@ -1625,7 +1771,7 @@
 			const { object, land: landing } = autopilot;
 			const arrived = autopilot.steer(
 				me,
-				statsOf(ownShip),
+				flown,
 				dt,
 				(...path) => scene.asteroids.inTheWay(...path),
 				straight
@@ -1652,16 +1798,20 @@
 			me.vy *= kept;
 		}
 		hitRocks();
+		keepInSystem();
+	}
+
+	/** The edge of the system stops the own ship. */
+	function keepInSystem() {
 		const distance = Math.hypot(me.x, me.y);
-		if (distance > SYSTEM_RADIUS) {
-			const nx = me.x / distance;
-			const ny = me.y / distance;
-			me.x = nx * SYSTEM_RADIUS;
-			me.y = ny * SYSTEM_RADIUS;
-			const outward = me.vx * nx + me.vy * ny;
-			me.vx -= outward * nx;
-			me.vy -= outward * ny;
-		}
+		if (distance <= SYSTEM_RADIUS) return;
+		const nx = me.x / distance;
+		const ny = me.y / distance;
+		me.x = nx * SYSTEM_RADIUS;
+		me.y = ny * SYSTEM_RADIUS;
+		const outward = me.vx * nx + me.vy * ny;
+		me.vx -= outward * nx;
+		me.vy -= outward * ny;
 	}
 
 	/** Where the autopilot is headed, if that's just a spot in space. */
@@ -1730,7 +1880,8 @@
 				value: condition.health,
 				most: health,
 				color: palette.hull,
-				warns: true
+				warns: true,
+				note: condition.breaking ? 'Breaking up' : condition.derelict ? 'No power' : undefined
 			},
 			{
 				label: 'Fuel',
@@ -1740,6 +1891,17 @@
 				note: `${Math.floor(condition.fuel / JUMP_FUEL)} jumps`
 			}
 		];
+		const worst = SHIP_PARTS.reduce((a, b) => (condition.parts[b] < condition.parts[a] ? b : a));
+		const working = condition.parts[worst];
+		if (working < 0.995 && !condition.derelict)
+			bars.splice(2, 0, {
+				label: 'Systems',
+				value: working,
+				most: 1,
+				color: palette.hull,
+				warns: true,
+				note: `${PART_NAMES[worst]} ${Math.round(working * 100)}%`
+			});
 		const fitted = launchers();
 		const picked = fitted.find(({ id }) => id === launcher);
 		if (fitted.length) {
@@ -1913,6 +2075,7 @@
 		ships = new ShipRenderer(stage, SHIPS);
 		ships.start().catch((err) => console.error('[orbital-velocity] ships failed:', err));
 
+		wrecks = new Wrecks(ships);
 		effects = new Effects(stage);
 		effects.start().catch((err) => console.error('[orbital-velocity] effects failed:', err));
 
@@ -1952,7 +2115,7 @@
 					others.keep(here);
 					for (const [id] of combat.locals()) here.add(id);
 					const guards = defenses.placed(system).map(({ id }) => id);
-					ships.keep(new Set([...here, ...guards, myId, 'preview', 'diagram']));
+					ships.keep(new Set([...here, ...guards, ...wrecks.ids(), myId, 'preview', 'diagram']));
 					for (const ids of [docking, shuttlesAt, otherShuttles, markings])
 						for (const id of ids.keys()) if (!here.has(id)) ids.delete(id);
 					others.receive(
@@ -2104,6 +2267,7 @@
 			if (targetShip && !shown.some(([id]) => id === targetShip)) targetShip = null;
 			effects.begin(viewX, viewY, wide, tall);
 			jumpOuts.step(dt);
+			showDamage(dt);
 			for (const [id, ship] of shown) ships.exhaust(effects, id, ship);
 			for (const [id, ship] of shown) showJumpOut(id, ship);
 			const mine = showBurning && !port ? { ...me, thrust: true } : me;
@@ -2115,7 +2279,7 @@
 			defenses.smoke(effects, now, dt);
 			if (!covered) effects.draw();
 			const drawOwn = () => {
-				if (shipScale <= 0.01) return;
+				if (shipScale <= 0.01 || ownGone) return;
 				zoomed(() => {
 					stage.translate(cx + me.x, cy + me.y);
 					stage.zoom(shipScale * (jump?.scale ?? 1));
@@ -2174,19 +2338,26 @@
 				});
 				const [sx, sy] = [x * near, y * near];
 				const hostile = combat.isHostile(id);
+				const down = combat.downOf(id);
 				marks.fillStyle = hostile ? palette.low : palette.highlight;
-				if (!traders.has(id) || id === targetShip || id === hovered || hostile)
-					marks.fillText(
-						`${nameOf(id)} · ${sizeClassOf(SHIPS[ship.shipClass]).name}`,
-						sx,
-						sy - Math.max(38, length * 0.6 * near)
-					);
+				const kind = down ? DOWN_LABELS[down] : sizeClassOf(SHIPS[ship.shipClass]).name;
+				if (!traders.has(id) || id === targetShip || id === hovered || hostile || down)
+					marks.fillText(`${nameOf(id)} · ${kind}`, sx, sy - Math.max(38, length * 0.6 * near));
 				if (id !== targetShip) continue;
 				marks.lineWidth = 2;
 				marks.strokeStyle = hostile ? palette.low : palette.highlight;
 				drawBrackets(marks, sx, sy, (length / 2) * near + 10, 8);
 				marks.strokeStyle = palette.highlight;
 				marks.lineWidth = 1;
+			}
+			for (const [id, ship] of wrecks.remains()) {
+				const [x, y] = [cx + ship.x, cy + ship.y];
+				const paint = id === myId ? ownPaint() : paintOf(id);
+				zoomed(() => {
+					stage.lights.draw();
+					stage.translate(x, y);
+					ships.draw(id, ship, 0, 0, paint, shipLightAt(system, ship.x, ship.y));
+				});
 			}
 			if (jump) {
 				const { maxSpeed, length } = SHIPS[me.shipClass].stats;
@@ -2211,6 +2382,7 @@
 				zoomed(() => {
 					shots.addShots(stage, cx, cy);
 					combat.addShots(stage, cx, cy);
+					wrecks.addLights(stage, cx, cy);
 					for (const [id, ship] of shown) {
 						const theirs = combat.shotsOf(id);
 						if (!theirs?.busy && !combat.isHostile(id)) continue;

@@ -4,7 +4,15 @@ import { npcFit, type KitId } from '$lib/data/orbitalVelocity/loadouts';
 import { weaponsOn, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { temperamentOf, type Temperament } from '$lib/data/orbitalVelocity/temperaments';
-import { recover, takeHit, type Toughness } from '$lib/orbitalVelocity/combat';
+import {
+	isBreaking,
+	isDerelict,
+	partEffects,
+	recover,
+	takeHit,
+	wholeParts,
+	type Toughness
+} from '$lib/orbitalVelocity/combat';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import type {
@@ -28,7 +36,7 @@ const GRACE = 0.06;
 const LEAST_GRACE = 10;
 /** Seconds for a grudge that didn't come to anything to be forgotten. */
 const FORGIVEN = 20;
-/** How hard their hits land next to a player's, while there's no way to lose a fight. */
+/** How hard their hits land next to a player's. */
 const EASE = 0.5;
 /** Ships of the same faction this close to one that's attacked may join in, in pixels. */
 const FRIENDS = 1000;
@@ -63,12 +71,23 @@ const LAUNCH_GAP = 0.35;
 const LAUNCH_SPEED = 320;
 /** Lines from the ships that lose sight of the player when they fade out, at most. */
 const LOST_LINES = 2;
+/** Radians per second a derelict of fighter size tumbles at, at most. Bigger ones turn slower. */
+const TUMBLE = 0.5;
 
 /**
  * What a ship is doing about the player. It's flown by the server while calm, and here from the
- * moment it fights or runs until it's back on its route or has jumped away.
+ * moment it fights or runs until it's back on its route or has jumped away. A ship whose hull is
+ * gone is `derelict`, drifting without power, and `wrecked` while it breaks up after that.
  */
-export type Mood = 'calm' | 'fighting' | 'running' | 'returning' | 'leaving' | 'gone';
+export type Mood =
+	| 'calm'
+	| 'fighting'
+	| 'running'
+	| 'returning'
+	| 'leaving'
+	| 'derelict'
+	| 'wrecked'
+	| 'gone';
 
 /** Who a ship is, for what it says and how it's labeled. */
 export interface ShipInfo {
@@ -112,6 +131,8 @@ interface Fighter extends Toughness {
 	launched: number;
 	nextLaunch: number;
 	carrier: string | null;
+	/** Radians per second it tumbles at once it's derelict. */
+	tumble: number;
 }
 
 /** What a hit did to a ship: which part took it, and whether that made the ship turn on the player. */
@@ -124,7 +145,9 @@ export interface HitResult {
 export type CombatEvent =
 	| { kind: 'said'; id: string; name: string; text: string }
 	| { kind: 'jumped'; x: number; y: number; heading: number; length: number }
-	| { kind: 'launched'; id: string; ship: ShipState };
+	| { kind: 'launched'; id: string; ship: ShipState }
+	| { kind: 'disabled'; id: string }
+	| { kind: 'breaks'; id: string };
 
 /** The player, as the ships fighting them see them. */
 export interface Foe extends SeenShip {
@@ -137,6 +160,7 @@ export interface Foe extends SeenShip {
 }
 
 const isAngry = ({ mood }: Fighter) => mood === 'fighting' || mood === 'running';
+const isDown = ({ mood }: Fighter) => mood === 'derelict' || mood === 'wrecked';
 
 /** Weapons that can do something to a ship, as against point defense and mining tools. */
 const attacks = (weapons: MountedWeapon[]) =>
@@ -190,6 +214,9 @@ export class NpcCombat {
 			info: null,
 			shield,
 			health,
+			hull: health,
+			breach: 0,
+			parts: wholeParts(),
 			stalled: 0,
 			grudge: 0,
 			mood: 'calm',
@@ -208,7 +235,8 @@ export class NpcCombat {
 			recharging: false,
 			launched: 0,
 			nextLaunch: 0,
-			carrier: null
+			carrier: null,
+			tumble: 0
 		};
 		known.shots.ignoreRocks = true;
 		known.shots.careful = true;
@@ -229,6 +257,19 @@ export class NpcCombat {
 	isHostile(id: string): boolean {
 		const fighter = this.fighters.get(id);
 		return !!fighter && isAngry(fighter);
+	}
+
+	/** Whether a ship is a derelict, or breaking up, or neither. */
+	downOf(id: string): 'derelict' | 'wrecked' | null {
+		const mood = this.fighters.get(id)?.mood;
+		return mood === 'derelict' || mood === 'wrecked' ? mood : null;
+	}
+
+	/** Takes a ship that has broken up out of the game. Whatever is left of it is no longer a ship. */
+	destroyed(id: string): void {
+		const fighter = this.fighters.get(id);
+		if (!fighter) return;
+		Object.assign(fighter, { mood: 'gone', flown: null, pilot: null });
 	}
 
 	/** How much of its shield and hull a ship has left, 0 to 1, once it has been in a fight. */
@@ -266,6 +307,32 @@ export class NpcCombat {
 		return true;
 	}
 
+	/**
+	 * Has a ship whose hull has just run out lose its power and drift, and one that has taken more
+	 * than that start to break up. Returns whether it's down, so nothing else comes of the hit.
+	 */
+	private sink(fighter: Fighter, state: ShipState): boolean {
+		if (fighter.mood === 'wrecked') return true;
+		if (!isDerelict(fighter)) return false;
+		if (fighter.mood !== 'derelict') {
+			fighter.info = this.infoOf(fighter);
+			fighter.flown ??= { ...state, landed: null, jumping: false };
+			Object.assign(fighter.flown, { thrust: false, boost: false, retro: false });
+			const { length } = SHIPS[fighter.shipClass].stats;
+			const way = Math.random() < 0.5 ? -1 : 1;
+			const size = Math.min(1, Math.sqrt(60 / length));
+			fighter.tumble = way * TUMBLE * (0.3 + 0.7 * Math.random()) * size;
+			Object.assign(fighter, { mood: 'derelict', pilot: null, shield: 0, grudge: 0, since: 0 });
+			this.events.push({ kind: 'disabled', id: fighter.id });
+		}
+		if (isBreaking(fighter)) {
+			fighter.mood = 'wrecked';
+			fighter.since = 0;
+			this.events.push({ kind: 'breaks', id: fighter.id });
+		}
+		return true;
+	}
+
 	/** Takes over a ship's flight from the server, to fight or to run. */
 	private engage(fighter: Fighter, state: ShipState, mood: 'fighting' | 'running'): void {
 		fighter.info = this.infoOf(fighter);
@@ -293,8 +360,10 @@ export class NpcCombat {
 	): HitResult {
 		const faction = this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction;
 		const fighter = this.fighter(id, ship.shipClass, faction);
+		if (fighter.mood === 'wrecked') return { on: 'hull', provoked: false };
 		const before = fighter.shield + fighter.health;
 		const on = takeHit(fighter, weapon, share);
+		if (this.sink(fighter, ship)) return { on, provoked: false };
 		const lost = before - fighter.shield - fighter.health;
 		fighter.grudge += lost;
 		if (isAngry(fighter)) return { on, provoked: false };
@@ -321,7 +390,9 @@ export class NpcCombat {
 	splashed(id: string, ship: ShipState, weapon: Weapon, share: number, by: string): HitResult {
 		const faction = this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction;
 		const fighter = this.fighter(id, ship.shipClass, faction);
+		if (fighter.mood === 'wrecked') return { on: 'hull', provoked: false };
 		const on = takeHit(fighter, weapon, share);
+		if (this.sink(fighter, ship)) return { on, provoked: false };
 		const shooter = this.fighters.get(by);
 		if (!isAngry(fighter) && shooter)
 			this.speak(fighter, 'splashed', { friend: this.infoOf(shooter)?.name, chance: 0.7 });
@@ -356,7 +427,7 @@ export class NpcCombat {
 			if (id === attacked.id || Math.hypot(state.x - at.x, state.y - at.y) > FRIENDS) continue;
 			if ((this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction) !== faction) continue;
 			const friend = this.fighter(id, state.shipClass, faction);
-			if (isAngry(friend) || friend.mood === 'gone') continue;
+			if (isAngry(friend) || isDown(friend) || friend.mood === 'gone') continue;
 			if (Math.random() >= friend.temperament.joins) continue;
 			this.engage(friend, state, 'fighting');
 			if (!called)
@@ -395,7 +466,8 @@ export class NpcCombat {
 	private routeOf(fighter: Fighter): ShipState | undefined {
 		if (!fighter.carrier) return this.served.get(fighter.id);
 		const carrier = this.fighters.get(fighter.carrier);
-		if (carrier?.mood === 'gone' || carrier?.mood === 'leaving') return undefined;
+		if (!carrier || carrier.mood === 'gone' || carrier.mood === 'leaving' || isDown(carrier))
+			return undefined;
 		return carrier?.flown ?? this.served.get(fighter.carrier);
 	}
 
@@ -473,8 +545,18 @@ export class NpcCombat {
 	/** Flies a ship that has left its route for a moment. */
 	private steer(fighter: Fighter, foe: Foe | null, dt: number): void {
 		const { flown: ship, pilot } = fighter;
+		if (ship && isDown(fighter)) {
+			// Nobody is flying it, so it only drifts and turns over.
+			fighter.since += dt;
+			ship.x += ship.vx * dt;
+			ship.y += ship.vy * dt;
+			ship.angle += fighter.tumble * dt;
+			return;
+		}
 		if (!ship || !pilot) return;
 		fighter.since += dt;
+		const { drive, turn } = partEffects(fighter.parts);
+		pilot.cripple(drive, turn);
 		const quarry: Quarry | null = foe && { ...foe };
 		const far = quarry ? Math.hypot(quarry.x - ship.x, quarry.y - ship.y) : Infinity;
 		ship.thrust = false;
@@ -567,6 +649,8 @@ export class NpcCombat {
 				}
 				break;
 			case 'calm':
+			case 'derelict':
+			case 'wrecked':
 			case 'gone':
 				return;
 		}
@@ -632,6 +716,7 @@ export class NpcCombat {
 					allows: (mounted: MountedWeapon) =>
 						!!seen && !(backing && mounted.mount === 'gun') && fighter.sense.wants(mounted, seen)
 				};
+				shots.reloadScale = partEffects(fighter.parts).reload;
 				shots.fire(state, fights ? fighter.weapons : [], trigger, dt, rocks, (weapon, shot) =>
 					renderer.muzzle(id, state, weapon, shot)
 				);

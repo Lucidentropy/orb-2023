@@ -138,6 +138,10 @@ export class Stage {
 	}
 
 	/** How solid whatever is drawn next is. */
+	get alpha(): number {
+		return this.view.alpha;
+	}
+
 	set alpha(alpha: number) {
 		this.view.alpha = alpha;
 	}

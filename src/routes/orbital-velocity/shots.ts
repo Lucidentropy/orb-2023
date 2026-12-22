@@ -240,6 +240,8 @@ export class Shots {
 	ignoreRocks = false;
 	/** Only fires fixed guns when something is in front of them, as a ship that flies itself has to. */
 	careful = false;
+	/** How much longer than usual every weapon takes to reload, as when they're damaged. */
+	reloadScale = 1;
 	/** Beams that hit something, for `step` to hand on. */
 	private beamHits: ShotHit[] = [];
 
@@ -421,7 +423,7 @@ export class Shots {
 			}
 			const wanted = weapon.auto ? this.called(from, weapon) : pulled;
 			if (!wanted || !aimed || this.reload[index] > 0) continue;
-			this.reload[index] = weapon.reload;
+			this.reload[index] = weapon.reload * this.reloadScale;
 			const count = weapon.salvo?.count ?? 1;
 			this.launch(mounted, ship, place, rocks, 0, count);
 			if (count > 1 && weapon.salvo)

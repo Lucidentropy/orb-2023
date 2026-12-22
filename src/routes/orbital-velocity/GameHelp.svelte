@@ -29,6 +29,7 @@
 		],
 		['Tab or click', 'Target a ship, planet or station. Tab starts with the closest ship.'],
 		['Y', 'Hail the ship you have targeted.'],
+		['B', 'Board the derelict ship you have targeted, once you’re next to it and flying slowly.'],
 		[
 			'L',
 			"Target the closest place to land. Once you're there and flying slowly, land on it. Gateways and wormholes take you somewhere far away."

@@ -46,6 +46,7 @@ import { SUN_GLSL, VIEW_TILT } from './view';
 import { finishGpu, startGpu } from './gpuMeter';
 import type { Stage } from './stage';
 import { nextFrame } from './pause';
+import { splitMesh } from './wreckMesh';
 
 /** The most canvas pixels across a ship is drawn with, unless that many of it are on screen. */
 const MOST_PIXELS = 2048;
@@ -77,6 +78,10 @@ uniform vec4 uMount;
 uniform float uAim;
 /** How far the parts that spin have turned around y. */
 uniform float uSpin;
+/** A piece that has come off a wreck: turned by uTumble around uPivot, then moved by uDrift. */
+uniform vec3 uPivot;
+uniform mat3 uTumble;
+uniform vec3 uDrift;
 out vec3 vObject;
 out vec3 vObjectNormal;
 out vec3 vNormal;
@@ -94,8 +99,9 @@ void main() {
 	float t = cos(uSpin);
 	float u = sin(uSpin);
 	mat3 spin = mat3(t, 0.0, u, 0.0, 1.0, 0.0, -u, 0.0, t);
-	vec3 p = uRotation * (spin * vObject);
-	vNormal = uRotation * (spin * vObjectNormal);
+	vec3 loose = uTumble * (vObject - uPivot) + uPivot + uDrift;
+	vec3 p = uRotation * (spin * loose);
+	vNormal = uRotation * (spin * (uTumble * vObjectNormal));
 	vColor = aColor;
 	vLook = aLook;
 	vPoint = p;
@@ -123,6 +129,8 @@ uniform float uShine;
 uniform float uPanelLines;
 uniform float uWear;
 uniform float uDamage;
+/** 1 for a wreck, whose torn edges glow whether or not it has power. */
+uniform float uBurning;
 /** Seconds, for the energy that runs through sails. */
 uniform float uTime;
 uniform bool uDeckShade;
@@ -300,7 +308,7 @@ void main() {
 		float burnt = 1.0 - smoothstep(0.0, 0.05 + 0.12 * uDamage, left);
 		// The far side, seen through a hole.
 		inside = smoothstep(0.05, 0.2, -normal.z);
-		ember = 0.7 * (1.0 - smoothstep(0.0, 0.012, left)) * uPower;
+		ember = 0.7 * (1.0 - smoothstep(0.0, 0.012 + 0.02 * uBurning, left)) * max(uPower, uBurning);
 		matte = max(matte, burnt);
 		base = mix(base, vec3(0.012, 0.011, 0.01), burnt * 0.88);
 	}
@@ -404,7 +412,40 @@ interface BuiltShip {
 	reach: number;
 	/** Made when something first hits it. */
 	shell: ShieldShell | null;
+	/** The pieces it breaks into, made when it first starts to. */
+	pieces?: BuiltPiece[];
 }
+
+interface BuiltPiece {
+	mesh: ModelMesh;
+	pivot: [number, number, number];
+	radius: number;
+}
+
+/** A piece that has come off a ship, (`dx`, `dy`) pixels from the ship's middle and turned by `tumble`, a rotation matrix by column. */
+export interface LoosePiece {
+	dx: number;
+	dy: number;
+	tumble: number[];
+}
+
+/** How a damaged ship is shown, on top of its look. */
+export interface WreckLook {
+	/** Holes and burns, 0 to 1. The look's own damage shows if it's more. */
+	damage: number;
+	/** Its power is out: no lights, no engines. */
+	dark: boolean;
+	/** For a ship coming apart, the pieces that are loose, by their place in `piecesOf`. */
+	loose?: Map<number, LoosePiece>;
+	/** Whether the rest is still there. False once only the loose pieces are left. */
+	whole?: boolean;
+	/** How much of it shows, 0 to 1. */
+	shown?: number;
+}
+
+/** Pieces a ship breaks into, for its length in pixels. */
+const piecesFor = (length: number) => Math.round(Math.min(20, Math.max(6, 5 + length / 35)));
+const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 /** The colors that say whose ship it is and who it flies for. */
 export interface ShipPaint {
@@ -526,6 +567,7 @@ export class ShipRenderer {
 	private weapons = new Map<string, { color?: LinearColor; mesh: WeaponMesh }>();
 	private rotation = new Float32Array(9);
 	private motions = new Map<string, Motion>();
+	private wrecks = new Map<string, WreckLook>();
 	private styles = new Map<ShipClassId, ExhaustStyles>();
 	private state: 'loading' | 'ready' | 'failed' = 'loading';
 	private disposed = false;
@@ -549,7 +591,8 @@ export class ShipRenderer {
 		return this.state !== 'loading';
 	}
 
-	async start(): Promise<void> {
+	/** Compiles the shaders and builds the ships in `only`, or every ship. Others are built when first drawn. */
+	async start(only?: readonly ShipClassId[]): Promise<void> {
 		await afterPaint();
 		if (this.disposed) return;
 		const { gl } = this;
@@ -578,6 +621,10 @@ export class ShipRenderer {
 			'uPanelLines',
 			'uWear',
 			'uDamage',
+			'uBurning',
+			'uPivot',
+			'uTumble',
+			'uDrift',
 			'uTime',
 			'uDeckShade',
 			'uBellyShade',
@@ -595,7 +642,7 @@ export class ShipRenderer {
 
 		this.empty = gl.createVertexArray();
 		this.shields = new Shields(gl);
-		for (const ship of Object.values(this.ships)) {
+		for (const ship of only ? only.map((id) => this.ships[id]) : Object.values(this.ships)) {
 			this.build(ship.id, ship.look, ship, []);
 			await nextFrame();
 			if (this.disposed) return;
@@ -689,11 +736,56 @@ export class ShipRenderer {
 		return built;
 	}
 
-	private discard({ meshes, spinners, shell, heights, batteries = {} }: BuiltShip): void {
+	private discard({
+		meshes,
+		spinners,
+		shell,
+		heights,
+		batteries = {},
+		pieces = []
+	}: BuiltShip): void {
 		if (heights) this.gl.deleteTexture(heights);
 		if (shell) this.shields.discard(shell);
 		const guns = Object.values(batteries).flatMap(({ base, barrels }) => [base, barrels]);
-		for (const mesh of [...meshes, ...spinners, ...guns]) if (mesh) deleteModel(this.gl, mesh);
+		const loose = pieces.map(({ mesh }) => mesh);
+		for (const mesh of [...meshes, ...spinners, ...guns, ...loose])
+			if (mesh) deleteModel(this.gl, mesh);
+	}
+
+	/** Shows a ship as damaged, without power or coming apart, or as itself again with null. */
+	wreck(id: string, look: WreckLook | null): void {
+		if (look) this.wrecks.set(id, look);
+		else this.wrecks.delete(id);
+	}
+
+	private piecesOfBuilt(built: BuiltShip, ship: ShipClass): BuiltPiece[] {
+		if (built.pieces) return built.pieces;
+		const data = buildShipMesh(built.shape, built.look.colors, DETAIL_LEVELS[1]);
+		const solid = this.meshFor(built, 1).clearFrom ?? data.length / SHIP_FLOATS;
+		const seed = built.look.seed * 31 + ship.stats.length;
+		built.pieces = splitMesh(data, solid, piecesFor(ship.stats.length), seed).map(
+			({ data, pivot, radius }) => ({ mesh: uploadModel(this.gl, data), pivot, radius })
+		);
+		return built.pieces;
+	}
+
+	/** Where the middle of each piece a ship breaks into is, in pixels from the ship's, and about how big it is. */
+	piecesOf(id: string, ship: ShipState): { x: number; y: number; radius: number }[] {
+		if (this.state !== 'ready') return [];
+		const shipClass = this.ships[ship.shipClass];
+		const half = shipClass.stats.length / 2;
+		return this.piecesOfBuilt(this.builtFor(id, shipClass), shipClass).map(({ pivot, radius }) => {
+			const [x, y] = this.spot(id, ship, pivot);
+			return { x, y, radius: radius * half };
+		});
+	}
+
+	/** Pixels on screen from a ship's middle, as a place in its model, level with its middle. */
+	private toModel(heading: number, dx: number, dy: number, half: number): [number, number, number] {
+		const angle = modelHeading(heading);
+		const [c, s] = [Math.cos(angle), Math.sin(angle)];
+		const [x, y] = [dx / half, -dy / half / Math.cos(this.viewTilt)];
+		return [c * x - s * y, s * x + c * y, 0];
 	}
 
 	private meshFor({ look, shape, meshes }: BuiltShip, level: number): ModelMesh {
@@ -745,6 +837,7 @@ export class ShipRenderer {
 	/** Forgets ships that have left. */
 	keep(ids: Set<string>): void {
 		for (const id of this.motions.keys()) if (!ids.has(id)) this.motions.delete(id);
+		for (const id of this.wrecks.keys()) if (!ids.has(id)) this.wrecks.delete(id);
 		for (const id of this.looks.keys()) {
 			if (ids.has(id)) continue;
 			this.looks.delete(id);
@@ -770,6 +863,7 @@ export class ShipRenderer {
 	 */
 	exhaust(effects: Effects, id: string, ship: ShipState): void {
 		if (this.state !== 'ready' || !effects.sees(ship.x, ship.y)) return;
+		if (this.wrecks.get(id)?.dark) return;
 		const shipClass = this.ships[ship.shipClass];
 		const { stats, exhaust } = shipClass;
 		const { shape } = this.builtFor(id, shipClass);
@@ -899,7 +993,7 @@ export class ShipRenderer {
 	spot(id: string, ship: ShipState, [x, y, z]: Hardpoint['at']): [number, number] {
 		const { stats } = this.ships[ship.shipClass];
 		const { lean } = this.move(id, ship, stats.turnRate);
-		this.setRotation(ship.angle, this.leaning ? lean * stats.lean : 0);
+		this.setRotation(ship.angle, this.leaning && !this.wrecks.has(id) ? lean * stats.lean : 0);
 		const [px, py] = this.place([x, y, z]);
 		return [(px * stats.length) / 2, (-py * stats.length) / 2];
 	}
@@ -935,9 +1029,16 @@ export class ShipRenderer {
 		const built = this.builtFor(id, shipClass);
 		const { look, shape } = built;
 		const motion = this.move(id, ship, stats.turnRate);
-		const shell = motion.hits.length ? this.withShell(built).shell : null;
-		const reach = Math.max(built.reach, shell?.reach ?? 0);
-		const size = (stats.length / 2) * reach;
+		const wreck = this.wrecks.get(id);
+		if (wreck?.shown === 0) return;
+		const pieces = wreck?.loose ? this.piecesOfBuilt(built, shipClass) : null;
+		const whole = wreck?.whole ?? true;
+		const half = stats.length / 2;
+		const shell = motion.hits.length && !wreck?.dark ? this.withShell(built).shell : null;
+		let reach = Math.max(built.reach, shell?.reach ?? 0);
+		for (const [i, { dx, dy }] of pieces ? wreck!.loose! : [])
+			reach = Math.max(reach, Math.hypot(dx, dy) / half + (pieces![i]?.radius ?? 0) + 0.05);
+		const size = half * reach;
 		const crop = cropFor(stage, x, y, size);
 		if (!crop) return;
 		// The simplest meshes that still look right for a ship this many pixels long.
@@ -951,7 +1052,10 @@ export class ShipRenderer {
 		const shade = capital && mesh === built.meshes[0] && !weaponsAlone;
 		if (shade) built.heights ??= deckHeights(gl, mesh);
 		startCrop(stage, crop, true);
-		this.setRotation(ship.angle, this.leaning ? motion.lean * stats.lean : 0);
+		this.setRotation(ship.angle, this.leaning && !wreck ? motion.lean * stats.lean : 0);
+		const powered = look.powered && !wreck?.dark;
+		const throttle = wreck?.dark ? 0 : motion.throttle;
+		const damage = Math.max(look.damage, wreck?.damage ?? 0);
 
 		gl.useProgram(this.hull);
 		gl.uniform1i(this.uniforms['hull.uDeckShade'], shade ? 1 : 0);
@@ -963,14 +1067,18 @@ export class ShipRenderer {
 		gl.uniform3fv(this.uniforms['hull.uAccent'], accent);
 		gl.uniform3fv(this.uniforms['hull.uFaction'], faction);
 		gl.uniform3fv(this.uniforms['hull.uFlame'], exhaust.color);
-		gl.uniform1f(this.uniforms['hull.uThrottle'], motion.throttle);
-		gl.uniform1f(this.uniforms['hull.uPower'], look.powered ? 1 : 0);
+		gl.uniform1f(this.uniforms['hull.uThrottle'], throttle);
+		gl.uniform1f(this.uniforms['hull.uPower'], powered ? 1 : 0);
 		gl.uniform1f(this.uniforms['hull.uShine'], look.shine);
 		gl.uniform1f(this.uniforms['hull.uPanelLines'], look.panelLines);
 		gl.uniform1f(this.uniforms['hull.uFinish'], look.finish);
 		gl.uniform1f(this.uniforms['hull.uTexture'], look.texture);
 		gl.uniform1f(this.uniforms['hull.uWear'], look.wear);
-		gl.uniform1f(this.uniforms['hull.uDamage'], look.damage);
+		gl.uniform1f(this.uniforms['hull.uDamage'], damage);
+		gl.uniform1f(this.uniforms['hull.uBurning'], wreck ? 1 : 0);
+		gl.uniform3f(this.uniforms['hull.uPivot'], 0, 0, 0);
+		gl.uniform3f(this.uniforms['hull.uDrift'], 0, 0, 0);
+		gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, IDENTITY);
 		gl.uniform1f(this.uniforms['hull.uTime'], isCalm() ? 0 : (performance.now() / 1000) % 3600);
 		gl.uniform3fv(this.uniforms['hull.uScar'], scarOffset(look.seed));
 		gl.uniform3fv(this.uniforms['hull.uSun'], light.sun.from);
@@ -981,7 +1089,6 @@ export class ShipRenderer {
 		gl.uniform4f(this.uniforms['hull.uHaze'], ...(haze?.color ?? [0, 0, 0]), haze?.strength ?? 0);
 		if (haze) {
 			const drift = isCalm() ? 0 : performance.now() / HAZE_DRIFT_MS;
-			const half = stats.length / 2;
 			// Stays in place in the system while the ship moves through it. It repeats far enough apart not to show.
 			const [atX, atY] = [ship.x / HAZE_PATCH, -ship.y / HAZE_PATCH];
 			gl.uniform3f(this.uniforms['hull.uHazeAt'], atX + drift, atY, half / HAZE_PATCH);
@@ -992,12 +1099,13 @@ export class ShipRenderer {
 		gl.bindVertexArray(mesh.vertices);
 		if (!weaponsAlone) {
 			// A damaged hull needs its far faces visible through the holes.
-			const cull = capital && !look.damage;
+			const cull = capital && !damage;
 			if (cull) gl.enable(gl.CULL_FACE);
-			gl.drawArrays(gl.TRIANGLES, 0, clearFrom);
-			const spinner = this.spinnerFor(built, level);
+			if (pieces) this.drawPieces(pieces, wreck!.loose!, whole, ship.angle, half);
+			else gl.drawArrays(gl.TRIANGLES, 0, clearFrom);
+			const spinner = whole && this.spinnerFor(built, level);
 			if (spinner) {
-				const still = isCalm() || !look.powered;
+				const still = isCalm() || !powered;
 				const turned = still ? 0 : (performance.now() / 1000) * shape.spinning!.speed;
 				gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
 				gl.uniform1f(this.uniforms['hull.uSpin'], turned % (Math.PI * 2));
@@ -1018,7 +1126,7 @@ export class ShipRenderer {
 					weapon: id ? WEAPONS[id] : undefined
 				};
 			});
-		for (const shown of weapons ?? resting()) {
+		for (const shown of whole ? (weapons ?? resting()) : []) {
 			const scale = weaponsAlone ?? scaleOf(shown, stats.length);
 			const { at, aim: wanted, recoil = 0 } = shown;
 			const { base, barrels } = this.weaponMesh(shown, built);
@@ -1035,7 +1143,7 @@ export class ShipRenderer {
 			}
 		}
 
-		if (!weaponsAlone && clearFrom < mesh.count) {
+		if (!weaponsAlone && !pieces && clearFrom < mesh.count) {
 			gl.uniform4f(this.uniforms['hull.uMount'], 0, 0, 0, 1);
 			gl.uniform1f(this.uniforms['hull.uAim'], 0);
 			gl.bindVertexArray(mesh.vertices);
@@ -1046,14 +1154,42 @@ export class ShipRenderer {
 			gl.disable(gl.BLEND);
 		}
 
-		if (!weaponsAlone) this.drawGlow(shape, reach, exhaust, motion.throttle);
+		if (!weaponsAlone && !wreck?.dark) this.drawGlow(shape, reach, exhaust, throttle);
 		if (shell) {
 			const seconds = isCalm() ? 0 : performance.now() / 1000;
-			const half = stats.length / 2;
 			motion.hits = this.shields.draw(shell, motion.hits, this.rotation, reach, half, seconds);
 		}
+		const alpha = stage.alpha;
+		stage.alpha *= wreck?.shown ?? 1;
 		drawCrop(stage, crop, x, y, size);
+		stage.alpha = alpha;
 		finishGpu(gl);
+	}
+
+	/** Draws a ship that is coming apart, each piece where it has got to and the rest in place while it's `whole`. */
+	private drawPieces(
+		pieces: BuiltPiece[],
+		loose: Map<number, LoosePiece>,
+		whole: boolean,
+		heading: number,
+		half: number
+	): void {
+		const { gl } = this;
+		pieces.forEach(({ mesh, pivot }, i) => {
+			const piece = loose.get(i);
+			if (!piece && !whole) return;
+			gl.uniform3fv(this.uniforms['hull.uPivot'], pivot);
+			gl.uniform3fv(
+				this.uniforms['hull.uDrift'],
+				piece ? this.toModel(heading, piece.dx, piece.dy, half) : [0, 0, 0]
+			);
+			gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, piece?.tumble ?? IDENTITY);
+			gl.bindVertexArray(mesh.vertices);
+			gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+		});
+		gl.uniform3f(this.uniforms['hull.uPivot'], 0, 0, 0);
+		gl.uniform3f(this.uniforms['hull.uDrift'], 0, 0, 0);
+		gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, IDENTITY);
 	}
 
 	/** Column-major: the roll (right side down when positive), the heading, then the camera's lean. */

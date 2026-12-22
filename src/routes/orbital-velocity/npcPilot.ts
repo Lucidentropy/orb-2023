@@ -92,14 +92,28 @@ export class NpcPilot {
 	private side = Math.random() < 0.5 ? -1 : 1;
 	private burning = false;
 	private readonly seed = Math.random() * 100;
-	readonly stats: ShipStats;
+	stats: ShipStats;
+	private readonly whole: ShipStats;
 
 	constructor(
 		shipClass: ShipState['shipClass'],
 		readonly tactic: Tactic,
 		private readonly armament: Armament
 	) {
-		this.stats = flownStats(SHIPS[shipClass], SHIPS[shipClass].stats);
+		this.stats = this.whole = flownStats(SHIPS[shipClass], SHIPS[shipClass].stats);
+	}
+
+	/** Flies with damaged engines and steering, at these shares of the ship's thrust, top speed and turning. */
+	cripple(drive: number, turn: number): void {
+		const { acceleration, maxSpeed, turnRate } = this.whole;
+		if (this.stats.acceleration === acceleration * drive && this.stats.turnRate === turnRate * turn)
+			return;
+		this.stats = {
+			...this.whole,
+			acceleration: acceleration * drive,
+			maxSpeed: maxSpeed * drive,
+			turnRate: turnRate * turn
+		};
 	}
 
 	/** The range it fights at, from the edge of what it's after. */

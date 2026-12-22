@@ -27,7 +27,7 @@ const farthest = (damage: number) => 0.95 + damage * 0.75;
 export const debrisReach = (damage: number) => (damage > 0 ? farthest(damage) + 0.12 : 0);
 
 /** Turned by `angle` around a direction. */
-function rotation([x, y, z]: number[], angle: number): number[] {
+export function rotation([x, y, z]: number[], angle: number): number[] {
 	const [c, s] = [Math.cos(angle), Math.sin(angle)];
 	const t = 1 - c;
 	return [
