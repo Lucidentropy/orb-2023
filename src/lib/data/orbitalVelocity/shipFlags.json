@@ -636,6 +636,13 @@
 		"hasRetroThrusters": false,
 		"hasInertiaDampeners": false
 	},
+	"toe-fighter": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": true,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false
+	},
 	"spring-clean": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,

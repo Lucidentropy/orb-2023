@@ -215,6 +215,14 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		look: {}
 	},
 	{
+		id: 'pilot-4472',
+		greeting:
+			'Fighter 4472. No shield, no jump drive, and 4471 has the only map. This is fine. Everything is fine.',
+		name: 'Pilot 4472',
+		ship: 'toe-fighter',
+		look: {}
+	},
+	{
 		id: 'head-housekeeper',
 		greeting:
 			'Stand clear of the nozzle. Last week someone left it on blow and we buried a moon in dust.',

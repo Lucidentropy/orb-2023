@@ -47,6 +47,7 @@ Use Tune ship on the development server to fly these ships. Each of the first se
 | Chaperone | V-GINY (*Futurama*) | 440 | Pale teal sphere crusted with machinery, eight stub cones, a blank name plate and a dish tower |
 | Extra Wing | X-wing (*Star Wars*) | 54 | Long nose, four engines and gun-tipped wings, with a third pair of wings added |
 | Toe Stubber | TIE bomber (*Star Wars*) | 40 | Two pods side by side between bent dark panels |
+| Toe Fighter | TIE fighter (*Star Wars*) | 30 | A ball cockpit with a spoked window between two tall, flat six-sided panels |
 | Spring Clean | Mega Maid (*Spaceballs*) | 700 | A maid lying flat, head first: cap, apron bow, pleated skirt, and a vacuum held out ahead with its canister at her side |
 | Giant Space Robot | Giant robots of mecha anime | 300 | A white, blue, red and yellow robot flying head first, with a rifle, a shield and a winged pack |
 

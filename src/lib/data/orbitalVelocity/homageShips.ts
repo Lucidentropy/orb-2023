@@ -595,12 +595,12 @@ export const EXTRA_WING: ShipDesign = {
 	}
 };
 
-/** One bent panel: both halves lean in toward the hull. */
-function bentPanel(x: number): ModelPart[] {
+/** A six-sided panel on each side, `tall` above and below the middle. With a `bend`, both halves lean in toward the hull. */
+function sidePanel(x: number, tall: number, bend = 0): ModelPart[] {
 	const half = (up: 1 | -1): ModelPart[] => {
-		const lean = -0.34 * up;
+		const lean = -bend * up;
 		const more = { ...MIRROR, lean, foot: 0 };
-		const z = (share: number) => 0.6 * share * up;
+		const z = (share: number) => tall * share * up;
 		return [
 			slab(
 				'nozzles',
@@ -720,7 +720,7 @@ export const TOE_STUBBER: ShipDesign = {
 					// The arms out to the panels.
 					block('plating', [0.5, -0.05, 0], [0.34, 0.3, 0.13], { ...MIRROR, bevel: 0.03 }),
 					block('trim', [0.5, -0.05, 0.07], [0.3, 0.1, 0.02], MIRROR),
-					...bentPanel(0.7),
+					...sidePanel(0.7, 0.6, 0.34),
 					...main.nozzles
 				],
 				engines: main.engines,
@@ -729,6 +729,72 @@ export const TOE_STUBBER: ShipDesign = {
 						[0.13, 0.5, 0.09],
 						[0.29, 0.5, 0.09]
 					],
+					turrets: []
+				}
+			};
+		}
+	}
+};
+
+export const TOE_FIGHTER: ShipDesign = {
+	id: 'toe-fighter',
+	name: 'Toe Fighter',
+	maker: 'corran',
+	tier: 2,
+	special: true,
+	description:
+		'A ball with a window, two engines and a tall flat panel on each side, and nothing else: no shield, no jump drive and no cup holder. It came first, and the Toe Stubber is what happened when someone asked for room to carry things.',
+	model: {
+		colors: {
+			hull: [0.17, 0.19, 0.22],
+			plating: [0.09, 0.1, 0.12],
+			trim: [0.24, 0.26, 0.29],
+			nozzles: [0.02, 0.022, 0.028],
+			windows: [1, 0.25, 0.15]
+		},
+		details: {},
+		build: () => {
+			const main = drive(0, [[0.09, -0.3, 0, 0.035]]);
+			return {
+				parts: [
+					lathe('hull', [0, 0], ball(0, 0.33, 14)),
+					// The round window, with its spokes.
+					lathe(
+						'glass',
+						[0, 0],
+						[
+							[0.22, 0.252],
+							[0.29, 0.17],
+							[0.335, 0.07],
+							[0.345, 0]
+						],
+						GLASS
+					),
+					ring('trim', [0, 0.22, 0], 0.252, [0.016, 0.03]),
+					ring('trim', [0, 0.32, 0], 0.09, [0.012, 0.02]),
+					...[1, -1].flatMap((side) => [
+						beam('trim', [side * 0.07, 0.335, 0], [side * 0.24, 0.235, 0], 0.012),
+						beam('trim', [0, 0.335, side * 0.07], [0, 0.235, side * 0.24], 0.012)
+					]),
+					// The hatch on top, and the band of machinery around the back.
+					drum('plating', [0, -0.02, 0.3], [0, -0.02, 0.345], 0.12, 0.11),
+					drum('trim', [0, -0.02, 0.345], [0, -0.02, 0.355], 0.07),
+					ring('plating', [0, -0.16, 0], 0.295, [0.02, 0.07]),
+					block('plating', [0, -0.3, 0], [0.26, 0.08, 0.16], { bevel: 0.03 }),
+					// The arms out to the panels.
+					block('plating', [0.46, 0, 0], [0.4, 0.2, 0.14], {
+						...MIRROR,
+						bevel: 0.03,
+						front: [1, 0.8]
+					}),
+					block('trim', [0.36, 0, 0], [0.06, 0.26, 0.2], { ...MIRROR, bevel: 0.02 }),
+					block('trim', [0.62, 0, 0], [0.06, 0.4, 0.3], { ...MIRROR, bevel: 0.02 }),
+					...sidePanel(0.68, 0.8),
+					...main.nozzles
+				],
+				engines: main.engines,
+				hardpoints: {
+					guns: pair(0.08, 0.32, -0.02),
 					turrets: []
 				}
 			};

@@ -1182,6 +1182,19 @@
 		"turrets": 0,
 		"price": 60000
 	},
+	"toe-fighter": {
+		"health": 45,
+		"healthRepair": 0,
+		"shield": 0,
+		"shieldRecharge": 0,
+		"cargo": 0,
+		"fuel": 0,
+		"mass": 14,
+		"upgradeSpace": 7,
+		"guns": 2,
+		"turrets": 0,
+		"price": 35000
+	},
 	"spring-clean": {
 		"health": 3800,
 		"healthRepair": 2,

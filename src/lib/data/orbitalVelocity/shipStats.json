@@ -636,6 +636,13 @@
 		"lean": 0.9,
 		"length": 40
 	},
+	"toe-fighter": {
+		"maxSpeed": 840,
+		"acceleration": 620,
+		"turnRate": 5.2,
+		"lean": 0.9,
+		"length": 30
+	},
 	"spring-clean": {
 		"maxSpeed": 170,
 		"acceleration": 45,
