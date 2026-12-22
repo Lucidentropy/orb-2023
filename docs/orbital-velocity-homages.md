@@ -52,6 +52,25 @@ Use Tune ship on the development server to fly these ships. Each of the first se
 | Spring Clean | Mega Maid (*Spaceballs*) | 700 | A maid lying flat, head first: cap, apron bow, pleated skirt, and a vacuum held out ahead with its canister at her side |
 | Giant Space Robot | Giant robots of mecha anime | 300 | A white, blue, red and yellow robot flying head first, with a rifle, a shield and a winged pack |
 | Maiden Voyage | Titanic (*Futurama*) | 880 | An ocean liner in space: dark hull with a gold line, a wooden deck, white decks under a glass dome, teal lights, four short raked yellow funnels with violet hoops floating over them, a raked bow with a big lamp and swept vanes on each side, and at the stern a ballast ball on a stalk each side, swept fins and three engines set out behind the transom so they show from above |
+| Reprieve | Liberator from Blake’s 7 | 518 | Three needle pods around a white spindle and emerald stern |
+| Sun Streak | Fireball XL5 | 127 | Silver rocket with blue bands and scarlet and yellow fins |
+| Last Watch | Gunstar from The Last Starfighter | 71 | Four outboard drives, gunner station and swept armored shoulders |
+| Skylark | Star Bird from Milton Bradley | 69 | Red visor, narrow white neck and a forked gray tail |
+| Long Exposure | Pilgrim Observer from MPC | 454 | Three radial habitat arms, exposed reactor and solar panels |
+| Cleft | Nadesico from Martian Successor Nadesico | 818 | Two long white bow blades, crimson tips and a recessed central battery |
+| Driftwood | USS Palomino from The Black Hole | 144 | Stacked silver drums, dark observation belt and three outriggers |
+| Dawn Wheel | Zarya from Moscow-Cassiopeia | 412 | Three blue pressure tubes behind a red-banded spoked wheel |
+| Night Dial | Orion from Raumpatrouille | 242 | Stepped silver disc, dark rim, radial hatches and crystal mast |
+| Rock Auger | Gohten from The War in Space | 483 | Turning spiral drill, red keel and paired broadside batteries |
+| Switchback | Swift from Space: 1999 | 122 | White command module, twin dorsal tanks and four folding struts |
+| Afterlight | Altares from The Day After Tomorrow | 294 | Blue tanks, framed solar arrays and engines on pylons |
+| Red Kite | Starwolf from Starcom | 64 | White delta, black visor and scarlet wing pods |
+| Iron Squall | Tornado Gunship from Starcom | 101 | Teal slab armor, dark center and open missile racks |
+| Piggyback | Orbital Transport from Estes | 139 | White carrier rocket, red twin fins and a dorsal return glider |
+| Blue Sound | Blue Noah from Space Carrier Blue Noah | 944 | Blue naval flight deck, yellow bow ducts and a deep red keel |
+| Rose Arc | Lovely Angel from Dirty Pair | 112 | Rose saucer, drooping wings, blue tips and a ventral pod |
+
+Reprieve through Dawn Wheel share `campaignParts.ts`. The main shell uses one continuous skin per drum. Plates, vents and conduit clips are close-up geometry. Long Exposure rotates its three habitat arms together and Dawn Wheel rotates the forward wheel. Include both assemblies with `atRest` when measuring triangle counts.
 
 ## First picks
 
@@ -79,7 +98,6 @@ Strong outlines, good fit, and different from what we already have.
 | --- | --- | --- | --- | --- | --- |
 | Kosmokrator | *First Spaceship on Venus*, 1960 | Tall central spire with three slim rocket pods around it on swept wings | Medium | B | Partly, posters only |
 | Ikarie XB-1 | *Ikarie XB-1*, 1963 | Low, flat hull with domes and a lattice mast; pictures disagree on the rest | Heavy | B | Partly |
-| Orion | *Raumpatrouille*, 1966 | Wide, flat gray disc with a dark ring, oval hatches, a crystal knob on top and thin spikes | Medium | B | Yes |
 | Phoenix | *Doppelgänger*, 1969 | Fat white ribbed cone with slim boosters strapped around it | Light | A | Yes |
 | Moon 02 | *Moon Zero Two*, 1969 | Bare moon ferry: open frame, legs and a round cabin | Small craft | A | Partly |
 | Valley Forge | *Silent Running*, 1972 | Long red and white girder spine with a cluster of green glass domes at one end | Capital | A | Yes |
@@ -88,7 +106,6 @@ Strong outlines, good fit, and different from what we already have.
 | Dark Star | *Dark Star*, 1974 | Flat white wedge like a surfboard, blunt stern, bomb bay underneath | Light | A | Yes |
 | Seeker | *Space Academy*, 1977 | White, blunt sloped nose with dark windows, red band at the waist, swept tail fin, one big yellow engine | Light | A | Yes |
 | Sanitation cruiser | *Quark*, 1977 | Pale gray-green cigar with a slim engine on each side and grabber arms underneath | Medium | A | Yes |
-| Gohten | *The War in Space*, 1977 | Silver warship with a red belly and a huge drill for a nose | Heavy | B | Yes |
 | Liabe | *Message from Space*, 1978 | Stocky white ship with big drum pods and small fighters docked on it | Medium | A | Yes |
 | Galaxy Runner | *Message from Space*, 1978 | White, slim beaked nose, long swept wings held high | Small craft | A | Yes |
 | Emeralida | *Message from Space*, 1978 | Sailing galleon in space | Light | C, we have the Fairwind | Yes |
@@ -102,8 +119,6 @@ Strong outlines, good fit, and different from what we already have.
 | Argos | *Planet of the Vampires*, 1965 | Dark horseshoe hull that stands on thick legs | Heavy | A | No |
 | Zero-X | *Thunderbirds Are Go*, 1966 | Long body that splits into a nose craft and two lifting wings | Heavy | A | No |
 | Fireball XL5 | *Fireball XL5*, 1962 | Silver rocket, yellow and red tail fins, blue bands, nose that detaches | Light | B | Yes |
-| Swift | *Space: 1999*, 1975 | White ship with a bulb nose, ribbed middle and pods | Light | A | No |
-| Altares | *The Day After Tomorrow*, 1975 | Smooth white hull with engines on pylons and a round nose | Medium | A | No |
 
 ## Film and TV, 1980s onward
 
@@ -128,12 +143,10 @@ Strong outlines, good fit, and different from what we already have.
 | Ship | From | Shape and color to keep | Class | Fit | Checked |
 | --- | --- | --- | --- | --- | --- |
 | Comet | *Captain Future*, 1978 | White ball with an eye-like window and a red stripe, long thin spine, three engines on arms | Light | A | Yes |
-| Blue Noah | *Space Carrier Blue Noah*, 1979 | Blue and white naval carrier with a red bulb under the bow | Capital | B | Yes |
 | Odyssey | *Ulysses 31*, 1981 | Silver ring shaped like an eye, spokes, a sphere in the middle and a tower at each end | Capital | A | Yes |
 | Turtle | *Space Cobra*, 1982 | Squat, angular shell of white and gray slabs | Medium | A | Yes |
 | Minerva | *Crusher Joe*, 1983 | Slim white hull, blue nose, red ring near the stern, canted fins | Medium | A | Yes |
 | Britannia II | *Lensman*, 1984 | Long silver blade with a spray of spines at the stern | Capital | A | Yes |
-| Lovely Angel | *Dirty Pair*, 1985 | Smooth red or pink body, drooping swept wings, heavy pod below | Light | A | Yes |
 | Soyokaze | *Irresponsible Captain Tylor*, 1993 | Old, tired destroyer in blue-gray | Heavy | A | No |
 | Outlaw Star | *Outlaw Star*, 1998 | Slim red and white hull with folding arms | Light | B | No |
 | Nadesico | *Martian Successor Nadesico*, 1996 | White, two long prongs forward and one hull behind | Capital | B | No |
@@ -165,12 +178,9 @@ Strong outlines, good fit, and different from what we already have.
 | --- | --- | --- | --- | --- | --- |
 | Leif Ericson | AMT model kit, 1968 or 69 | White, long neck, open hangar in the belly, wide swept tail with an engine at each tip | Medium | A | Yes |
 | Star Bird | Milton Bradley, 1978 | White, wedge cockpit in dark red glass, thin neck, gray fins at the back | Small craft | A | Yes |
-| Starwolf | Starcom, 1986 | White delta with a black cockpit and a red pod on each wing | Small craft | A | Yes |
-| Tornado Gunship | Starcom, 1986 | Teal and black armored box with slanted sides | Light | A | Yes |
 | Battle Force ship | Manta Force, 1980s | Broad white manta ray, blue around the windscreen and underside | Medium | A | Yes |
 | Red Venom | Manta Force, 1980s | Black arrowhead with red claws; suits the pirates | Medium | A | Yes |
 | Hornetroid | Micronauts, 1979 | Black and red mechanical wasp with violet wings | Small craft | C, too much of a bug | Yes |
-| Orbital Transport | Estes model rocket | White twin-finned carrier with red fins and a small glider on its back | Light | A | Yes |
 | Starship Vega | Estes model rocket | Slim white rocket with side pods | Light | B | Partly |
 | Pilgrim Observer | MPC model kit, 1970 | Realistic white ship with three long arms that spin | Heavy | A | No |
 | Interplanetary UFO | AMT model kit, 1968 | Smooth flat saucer with a tall bubble | Light | B | No |

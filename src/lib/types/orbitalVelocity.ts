@@ -1,5 +1,14 @@
 /** Every kind of ship. Each has an entry in `SHIPS`. */
 export type ShipClassId =
+	| 'night-dial'
+	| 'rock-auger'
+	| 'switchback'
+	| 'afterlight'
+	| 'red-kite'
+	| 'iron-squall'
+	| 'piggyback'
+	| 'blue-sound'
+	| 'rose-arc'
 	| 'reprieve'
 	| 'sun-streak'
 	| 'last-watch'

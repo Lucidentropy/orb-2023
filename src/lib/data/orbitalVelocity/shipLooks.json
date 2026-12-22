@@ -302,5 +302,73 @@
 		"panelLines": 0
 	},
 	"defense-platform": {},
-	"drone": {}
+	"drone": {},
+	"reprieve": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"sun-streak": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"last-watch": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"skylark": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"long-exposure": {
+		"wear": 0.25,
+		"panelLines": 0.54
+	},
+	"cleft": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"driftwood": {
+		"wear": 0.25,
+		"panelLines": 0.54
+	},
+	"dawn-wheel": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"night-dial": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"rock-auger": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"switchback": {
+		"wear": 0.25,
+		"panelLines": 0.54
+	},
+	"afterlight": {
+		"wear": 0.25,
+		"panelLines": 0.54
+	},
+	"red-kite": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"iron-squall": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"piggyback": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"blue-sound": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	},
+	"rose-arc": {
+		"wear": 0.12,
+		"panelLines": 0.54
+	}
 }

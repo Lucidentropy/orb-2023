@@ -24,13 +24,13 @@ const {
 	toughnessOf
 } = await data('outfits');
 const { Condition, Afterburner } = await page('shipCondition.ts');
-const { buildShipMesh, DETAIL_LEVELS, SHIP_FLOATS } = await page('modelMesh.ts');
+const { atRest, buildShipMesh, DETAIL_LEVELS, SHIP_FLOATS } = await page('modelMesh.ts');
 
 function checkMeshes(ids, checkDesign) {
 	for (const id of ids) {
 		checkDesign(SHIPS[id]);
 		const { model, look, specs } = SHIPS[id];
-		const shape = model.build(look.details);
+		const shape = atRest(model.build(look.details));
 		assert.ok(shape.engines.length > 0, id);
 		for (const kind of ['guns', 'turrets']) {
 			assert.ok(shape.hardpoints[kind].length >= specs[kind], id);
@@ -65,6 +65,23 @@ test('Faceted homages have complete special flight models at all three distances
 		'double-lift', 'crossjack', 'turnstone', 'brass-tacks',
 		'snowline', 'lockbox', 'offcut', 'quill'
 	], ({ special, id }) => assert.equal(special, true, id));
+});
+
+test('Special ships retain their paint and simplify with rotating hardware included', () => {
+	checkMeshes([
+		'reprieve', 'sun-streak', 'last-watch', 'skylark',
+		'long-exposure', 'cleft', 'driftwood', 'dawn-wheel',
+		'night-dial', 'rock-auger', 'switchback', 'afterlight', 'red-kite',
+		'iron-squall', 'piggyback', 'blue-sound', 'rose-arc'
+	], ({ special, flags, id, model, look }) => {
+		assert.equal(special, true, id);
+		assert.equal(flags.allowRandomPalette, false, id);
+		assert.equal(flags.takesLivery, false, id);
+		if (id === 'long-exposure' || id === 'dawn-wheel' || id === 'rock-auger') {
+			const { spinning } = model.build(look.details);
+			assert.ok(spinning.parts.length && spinning.speed > 0, id);
+		}
+	});
 });
 
 test('Late Show stays special with four faceted halls and one receiver', () => {

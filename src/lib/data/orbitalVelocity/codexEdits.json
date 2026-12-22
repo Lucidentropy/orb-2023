@@ -1,5 +1,22 @@
 {
 	"ship": {
+		"night-dial": { "purpose": "Orion from Raumpatrouille" },
+		"rock-auger": { "purpose": "Gohten from The War in Space" },
+		"switchback": { "purpose": "Swift from Space: 1999" },
+		"afterlight": { "purpose": "Altares from The Day After Tomorrow" },
+		"red-kite": { "purpose": "Starwolf from Starcom" },
+		"iron-squall": { "purpose": "Tornado Gunship from Starcom" },
+		"piggyback": { "purpose": "Orbital Transport from Estes" },
+		"blue-sound": { "purpose": "Blue Noah from Space Carrier Blue Noah" },
+		"rose-arc": { "purpose": "Lovely Angel from Dirty Pair" },
+		"reprieve": { "purpose": "Liberator from Blake’s 7" },
+		"sun-streak": { "purpose": "Fireball XL5 from Fireball XL5" },
+		"last-watch": { "purpose": "Gunstar from The Last Starfighter" },
+		"skylark": { "purpose": "Star Bird from Milton Bradley" },
+		"long-exposure": { "purpose": "Pilgrim Observer from MPC" },
+		"cleft": { "purpose": "Nadesico from Martian Successor Nadesico" },
+		"driftwood": { "purpose": "USS Palomino from The Black Hole" },
+		"dawn-wheel": { "purpose": "Zarya from Moscow-Cassiopeia" },
 		"spearhead": {
 			"name": "Spearhead",
 			"description": "A flying arrowhead with a hangar down its back. It carries more fighters than some systems have pilots. Dorito.",
