@@ -136,6 +136,7 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 - **Closing** is the ✕ at the top right and Esc, on every window. Don't add a Close button to the footer.
 - **Footer:** status on the left (what's picked, whether it saved), buttons on the right with the main one last and the only `game-btn-primary` in the window. A window with nothing to do has no footer.
 - **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕.
+- **Height:** every window is at least 46rem high, or as high as the view on a small screen, and grows from there if it has more in it. `GameWindow` does this by itself.
 - **Sizes:** `normal` (reading, settings), `wide` (list beside detail), `widest`, `full` (the Codex). `tall` holds the height steady when the content changes (`tall="steady"` stops at 46rem, for a window with tabs like Ship status), and `flush` lets a map reach the edges.
 - **List beside detail** is the standard shape for anything with many entries: cards or tiles on the left, and on the right a picture in a well, then `EntryDetails`, then stats. On a phone the detail goes on top.
 

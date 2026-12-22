@@ -244,6 +244,16 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			]
 		});
 
+		const online = (): OrbitalVelocityServerMessage => ({
+			type: 'online',
+			pilots: [...room.players.values()].map(({ id, name }) => {
+				const pilot = pilots.get(id);
+				if (!pilot) return { id, name, at: null };
+				const { shipClass, landed, jumping } = pilot.ship;
+				return { id, name, at: { system: pilot.system?.id ?? null, shipClass, landed, jumping } };
+			})
+		});
+
 		/** Flies the traders in every system that has a player in it. Their moves go out every other tick. */
 		function moveTraffic(): void {
 			const now = Date.now();
@@ -894,6 +904,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				const account = accounts.get(player.id);
 				if (!account?.save || !data || typeof data !== 'object') return;
 				const update = data as Record<string, unknown>;
+				if (update.type === 'who') return room.send(player.id, online());
 				if (update.type === 'trade') return trade(player.id, account, update.good, update.tons);
 				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);
 				if (update.type === 'escort') return escort(player.id, account, update);

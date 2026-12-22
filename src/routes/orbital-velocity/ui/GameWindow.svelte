@@ -9,7 +9,8 @@
 		/** A tool's sidebar is open, so the window moves over, or less for a narrow list beside it. */
 		aside?: boolean | 'narrow';
 		/**
-		 * Takes all the height there is, so it holds its size as what's inside changes. `steady` does
+		 * Every window is at least a comfortable height, and grows with what's inside. This takes all the
+		 * height there is instead, so it holds its size as what's inside changes. `steady` does
 		 * the same but stops at a comfortable height on a big screen.
 		 */
 		tall?: boolean | 'steady';
@@ -54,7 +55,7 @@
 	<section
 		class={[
 			'game-frame pointer-events-auto m-0 max-h-full w-full rounded-none',
-			tall === 'steady' ? 'h-[min(100%,46rem)]' : tall && 'h-full',
+			tall === true ? 'h-full' : tall ? 'h-[min(100%,46rem)]' : 'min-h-[min(100%,46rem)]',
 			{ normal: 'max-w-4xl', wide: 'max-w-6xl', widest: 'max-w-7xl', full: 'max-w-[112rem]' }[size],
 			extra
 		]}
@@ -88,7 +89,7 @@
 				flush
 					? 'mt-3 flex flex-1 flex-col'
 					: 'mt-4 flex flex-col gap-3 overflow-y-auto px-4 pb-4 sm:px-5',
-				tall && 'flex-1',
+				!flush && 'flex-1',
 				tall === 'steady' && '[scrollbar-gutter:stable]'
 			]}
 		>

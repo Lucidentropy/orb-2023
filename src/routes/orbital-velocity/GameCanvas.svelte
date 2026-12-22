@@ -80,6 +80,7 @@
 		MissionNews,
 		MissionOffer,
 		ObjectOrbit,
+		OnlinePilot,
 		OrbitalVelocityClientMessage,
 		OrbitalVelocityServerMessage,
 		MountKind,
@@ -120,6 +121,7 @@
 	import { shipLightAt } from './lighting';
 	import MainMenu from './MainMenu.svelte';
 	import ObjectLineup from './ObjectLineup.svelte';
+	import OnlinePilots from './OnlinePilots.svelte';
 	import OptionsPanel from './OptionsPanel.svelte';
 	import Outfitter from './Outfitter.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
@@ -251,6 +253,8 @@
 	/** How long before a ship with a job calls, in seconds, and from how far off, in pixels. */
 	const JOB_CALL_WAIT = 8;
 	const JOB_CALL_REACH = 1600;
+	/** How often the list of who's online is asked for while it's open. */
+	const ONLINE_MS = 2000;
 	/** Named pilots say hello from this near, some seconds after arriving, one at a time. */
 	const GREETING = { reach: 900, wait: 5, gap: 12 };
 	/** Milliseconds before the same named pilot says hello again. */
@@ -387,6 +391,7 @@
 		| 'hail'
 		| 'report'
 		| 'status'
+		| 'online'
 		| 'arena'
 		| 'outfitter'
 		| 'shipyard'
@@ -501,6 +506,16 @@
 		};
 		take();
 		const timer = setInterval(take, 500);
+		return () => clearInterval(timer);
+	});
+	/** Everyone playing, for the list of pilots while it's open. */
+	let online = $state.raw<OnlinePilot[] | null>(null);
+	$effect(() => {
+		if (panel !== 'online' || status !== 'open') return;
+		online = null;
+		const askWho = () => sendToServer({ type: 'who' });
+		askWho();
+		const timer = setInterval(askWho, ONLINE_MS);
 		return () => clearInterval(timer);
 	});
 	/** How the own ship is doing, for the status window while it's open. */
@@ -2026,7 +2041,8 @@
 				licenses,
 				dominated
 			};
-		} else if (data.type === 'port') {
+		} else if (data.type === 'online') online = data.pilots;
+		else if (data.type === 'port') {
 			market = data;
 			seenPrices = rememberPrices(seenPrices, data.port, data.prices);
 		}
@@ -3191,7 +3207,7 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, Y, B, Z, F, Q, P, C, I, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, Y, B, Z, F, Q, P, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
 		const commands: Record<string, () => void> = {
@@ -3210,6 +3226,7 @@
 			n: targetHostile,
 			c: () => toggleStatus('ship'),
 			i: () => toggleStatus('missions'),
+			u: () => togglePanel('online'),
 			o: () => togglePanel('options'),
 			h: () => togglePanel('help')
 		};
@@ -4358,6 +4375,13 @@
 					onclose={() => press(() => (panel = null))}
 				/>
 			</div>
+		{:else if panel === 'online'}
+			<OnlinePilots
+				pilots={online}
+				{myId}
+				connected={status === 'open'}
+				onclose={() => press(() => (panel = null))}
+			/>
 		{:else if panel === 'report'}
 			<ReportIssue context={reportContext} onclose={() => press(() => (panel = null))} />
 		{:else if panel === 'hail' && hail}
@@ -4544,11 +4568,18 @@
 				</div>
 			{/if}
 			{#if status === 'open'}
-				{#if inHyperspace}
-					In hyperspace
-				{:else}
-					{pilots} {pilots === 1 ? 'pilot' : 'pilots'} in the {system.name} system
-				{/if}
+				<button
+					class="border-0 bg-transparent p-0 text-left text-base text-orb-subtle underline decoration-dotted underline-offset-4 hover:bg-transparent"
+					aria-pressed={panel === 'online'}
+					title="Everyone online and where they are (U)"
+					onclick={() => press(() => togglePanel('online'))}
+				>
+					{#if inHyperspace}
+						In hyperspace
+					{:else}
+						{pilots} {pilots === 1 ? 'pilot' : 'pilots'} in the {system.name} system
+					{/if}
+				</button>
 			{:else if status === 'connecting'}
 				Connecting…
 			{:else}

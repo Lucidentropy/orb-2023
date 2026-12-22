@@ -200,6 +200,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'record'; event: CombatRecord; faction?: FactionId | null; shipClass?: ShipClassId }
 	/** The pilot's probes have covered a planet in the system they're in, which is taken on trust. */
 	| { type: 'survey'; object: string }
+	/** Asks who's playing and where they are. */
+	| { type: 'who' }
 	| OvDealing;
 
 /** What a boarding party can carry off. */
@@ -289,7 +291,17 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'hires'; port: string; pilots: EscortOffer[] }
 	/** The pilot's ship as the server has it, after a purchase it didn't allow. */
 	| { type: 'yours'; ship: SavedShip }
+	/** Everyone playing, in every system. */
+	| { type: 'online'; pilots: OnlinePilot[] }
 	| OvOutcome;
+
+/** Someone playing, for the list of who's online. */
+export interface OnlinePilot {
+	id: string;
+	name: string;
+	/** Null until their game has said where they are. Their `system` is null in hyperspace. */
+	at: (Pick<ShipState, 'shipClass' | 'landed' | 'jumping'> & { system: string | null }) | null;
+}
 
 /** What came of one of the pilot's dealings, for the game to act on and to say. */
 export type OvOutcome =
@@ -1035,6 +1047,8 @@ export type OutfitId =
 	| 'tractor-turret'
 	| 'repair-turret'
 	| 'survey-probes'
+	| 'survey-probes-2'
+	| 'survey-probes-3'
 	| 'cloaking-device'
 	| 'shroud'
 	| 'cloak-scanner'
@@ -1047,8 +1061,6 @@ export type OutfitId =
 	| 'wake-masker'
 	| 'field-damper'
 	| 'ecm-suite';
-	| 'survey-probes-2'
-	| 'survey-probes-3'
 
 /** What an outfit changes about the ship it's on. */
 export interface OutfitEffects {

@@ -8,6 +8,14 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.39',
+		date: '2026-12-22',
+		changes: [
+			'Clicking the pilot count at the bottom left, or pressing U, shows everyone online, what they fly and where they are.',
+			'Every window is at least as tall as the status window, so they no longer change size so much from one to the next.'
+		]
+	},
+	{
 		version: 'v0.004.38',
 		date: '2026-12-22',
 		changes: [

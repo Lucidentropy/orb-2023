@@ -75,6 +75,10 @@
 			'I',
 			'Open or close your missions, on a tab of the same window: what each one wants next, how long it has, and a button to set a course there.'
 		],
+		[
+			'U',
+			'See everyone online, what they fly and where they are. Clicking the pilot count at the bottom left does the same.'
+		],
 		['O', 'Open or close the options.'],
 		['H', 'Open or close this help.'],
 		['Esc', 'Open the menu, or close whatever is in front. In port, it takes off again.']
