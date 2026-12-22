@@ -4,9 +4,13 @@ import type {
 	GoodId,
 	MarketPrice,
 	PriceLevel,
+	RegionKind,
+	StarSystem,
 	StationClassId,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
+import { regionOf } from './regions';
+import { SYSTEMS } from './systems';
 
 /** Every good, cheapest first, much as Escape Velocity lists its commodities. */
 export const GOODS: Record<GoodId, Good> = {
@@ -80,8 +84,11 @@ export const isGood = (value: unknown): value is GoodId =>
 /** How markets behave. Escape Velocity's levels are 80%, 100% and 125% of a good's usual price. */
 export const MARKET = {
 	levels: { low: 0.8, medium: 1, high: 1.25 } satisfies Record<PriceLevel, number>,
-	/** How much each ton bought raises the price, or each ton sold lowers it, as a share. */
-	impact: 0.003,
+	/**
+	 * How much each ton bought raises the price, or each ton sold lowers it, as a share. Small enough
+	 * that the biggest hold (2,000 t) still earns on a low to high run when filled.
+	 */
+	impact: 0.00015,
 	/** How far trading can push a price from its level, as shares. */
 	pressure: [-0.5, 1] as [number, number],
 	/** How long it takes a pushed price to get halfway back to its level, in ms. */
@@ -90,8 +97,10 @@ export const MARKET = {
 	startingCredits: 10_000
 };
 
+type Levels = Partial<Record<GoodId, PriceLevel>>;
+
 /** Goods a kind of station always deals in, and at which level. */
-const STATION_GOODS: Partial<Record<StationClassId, Partial<Record<GoodId, PriceLevel>>>> = {
+const STATION_GOODS: Partial<Record<StationClassId, Levels>> = {
 	mine: { ore: 'low', metals: 'medium', food: 'high', machinery: 'high' },
 	refinery: { ore: 'high', metals: 'low', chemicals: 'low', water: 'high' },
 	shipyard: { metals: 'high', machinery: 'high', electronics: 'medium' },
@@ -101,33 +110,77 @@ const STATION_GOODS: Partial<Record<StationClassId, Partial<Record<GoodId, Price
 	observatory: { electronics: 'high', food: 'high', medical: 'medium' },
 	fortress: { food: 'high', medical: 'high', machinery: 'medium' },
 	depot: { water: 'low', food: 'low', ore: 'medium', chemicals: 'medium' },
-	outpost: { water: 'high', food: 'high', medical: 'high' }
+	outpost: { water: 'high', food: 'high', medical: 'high' },
+	ring: { food: 'high', water: 'high', textiles: 'medium', electronics: 'medium' },
+	spaceport: { food: 'medium', metals: 'medium', machinery: 'medium', luxuries: 'medium' },
+	hulk: { metals: 'low', food: 'high', machinery: 'high' },
+	wheel: { food: 'high', water: 'medium', textiles: 'medium', luxuries: 'high' },
+	relay: { electronics: 'high', food: 'high', water: 'medium' },
+	starbase: { food: 'high', metals: 'medium', machinery: 'high', medical: 'medium' }
 };
 
 /** Goods that inhabited planets tend to make. */
-const PLANET_GOODS: Partial<Record<GoodId, PriceLevel>> = {
-	food: 'low',
-	water: 'low',
-	textiles: 'low'
+const PLANET_GOODS: Levels = { food: 'low', water: 'low', textiles: 'low' };
+
+/** A planet nobody lives on can't feed whoever is camped there. */
+const BARREN_GOODS: Levels = { food: 'high' };
+
+/** What a whole region tends to sell cheap and pay well for, so goods flow between regions. */
+const REGION_GOODS: Record<RegionKind, Levels> = {
+	core: { electronics: 'low', medical: 'low', ore: 'high', metals: 'high' },
+	maker: { machinery: 'low', metals: 'low', electronics: 'high', chemicals: 'high' },
+	military: { chemicals: 'low', textiles: 'low', medical: 'high', luxuries: 'high' },
+	frontier: { ore: 'low', water: 'low', machinery: 'high', medical: 'high' },
+	lawless: {}
 };
 
-/** Which goods a port trades and at what level: those its kind always has, then some picked from its ID. */
-export function marketOf(port: SystemObject): Partial<Record<GoodId, PriceLevel>> {
+/** How likely a port is to deal in a good its system, its region or nobody in particular trades. */
+const SHARE = { system: 0.85, region: 0.6, other: 0.3 };
+
+/** A system's own trade: two goods it sells cheap and two it pays well for, picked from its ID. */
+function systemGoods(system: StarSystem): Levels {
+	const random = seededRandom(hashText(`trade:${system.id}`));
+	const left = [...GOOD_IDS];
+	const take = () => left.splice(Math.floor(random() * left.length), 1)[0];
+	return { [take()]: 'low', [take()]: 'low', [take()]: 'high', [take()]: 'high' };
+}
+
+let systemOfPort: Map<string, StarSystem> | null = null;
+
+function systemOf(port: SystemObject): StarSystem | null {
+	systemOfPort ??= new Map(
+		SYSTEMS.flatMap((system) => system.objects.map(({ id }) => [id, system] as const))
+	);
+	return systemOfPort.get(port.id) ?? null;
+}
+
+/**
+ * Which goods a port trades and at what level. Its kind decides first, then its system, then its
+ * region, so the dearer runs are between systems. Anything else it trades is at the usual price.
+ */
+export function marketOf(port: SystemObject): Levels {
 	if (!port.landable || port.gateway) return {};
 	const random = seededRandom(hashText(`market:${port.id}`));
 	const fixed =
 		port.kind === 'station'
 			? (STATION_GOODS[port.stationClass] ?? {})
-			: port.kind === 'planet' && port.cities
-				? PLANET_GOODS
+			: port.kind === 'planet'
+				? port.cities
+					? PLANET_GOODS
+					: BARREN_GOODS
 				: {};
-	const levels: PriceLevel[] = ['low', 'medium', 'high'];
-	const market: Partial<Record<GoodId, PriceLevel>> = {};
+	const system = systemOf(port);
+	const local = system ? systemGoods(system) : {};
+	const regional = system ? REGION_GOODS[regionOf(system.id)?.kind ?? 'lawless'] : {};
+	const market: Levels = {};
 	for (const id of GOOD_IDS) {
 		const pick = random();
-		const level = levels[Math.floor(random() * 3)];
 		if (fixed[id]) market[id] = fixed[id];
-		else if (pick < 0.55) market[id] = level;
+		else if (local[id]) {
+			if (pick < SHARE.system) market[id] = local[id];
+		} else if (regional[id]) {
+			if (pick < SHARE.region) market[id] = regional[id];
+		} else if (pick < SHARE.other) market[id] = 'medium';
 	}
 	return market;
 }
