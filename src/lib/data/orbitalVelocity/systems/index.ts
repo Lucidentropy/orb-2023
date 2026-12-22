@@ -1,5 +1,6 @@
 import { dev } from '$app/environment';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { arenaSystem } from './arena';
 import { ASHFALL_SYSTEM } from './ashfall';
 import { HOME_SYSTEM } from './home';
 import { laidOut } from './layout';
@@ -15,7 +16,7 @@ export const SYSTEMS: StarSystem[] = laidOut([
 	SOL_SYSTEM,
 	...RANDOM_SYSTEMS,
 	...OUTER_SYSTEMS,
-	...(dev ? [testbedSystem()] : [])
+	...(dev ? [testbedSystem(), arenaSystem()] : [])
 ]);
 
 export const STARTING_SYSTEM = HOME_SYSTEM;

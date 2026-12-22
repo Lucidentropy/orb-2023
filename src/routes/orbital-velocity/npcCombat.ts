@@ -20,6 +20,7 @@ import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import type {
+	ArenaSpawn,
 	EscortOrder,
 	FactionId,
 	SavedEscort,
@@ -100,6 +101,8 @@ const TUMBLE = 0.5;
 const FORMATION = 50;
 /** How far behind their places the player's escorts drop out of hyperspace, in pixels. */
 const ESCORTS_ARRIVE = 500;
+/** Pixels between ships spawned in the Arena, past their length. */
+const SPAWN_ROOM = 40;
 
 /**
  * What a ship is doing about the player. It's flown by the server while calm, and here from the
@@ -338,6 +341,7 @@ export class NpcCombat {
 	private lastLine = -Infinity;
 	private playerName = 'pilot';
 	private squads = 0;
+	private spawned = 0;
 	/** How many ships each mission brought in, and how many of them are left. */
 	private quests = new Map<string, { left: number }>();
 	private escort: Escort | null = null;
@@ -1375,7 +1379,7 @@ export class NpcCombat {
 				else {
 					// Keeps a loose station off its side of the carrier.
 					const carrier = fighter.carrier ? this.routeOf(fighter) : undefined;
-					const spot = fighter.wingmate ? this.spotOf(fighter) : null;
+					const spot = fighter.friendly ? this.spotOf(fighter) : null;
 					if (carrier)
 						pilot.meet(
 							ship,
@@ -1666,6 +1670,69 @@ export class NpcCombat {
 		this.speak(first, 'hunter-arrives', { always: true });
 		if (wing) this.speak(wing, 'hunter-joins', { always: true, chance: 0.6 });
 		return arrived;
+	}
+
+	/**
+	 * Puts ships in the Arena, in rows facing the player. Those that attack or fly with the player
+	 * never give up, and none of them has a route to go back to.
+	 */
+	spawn(
+		{ ship, faction, count, stance, distance, bearing, kit }: ArenaSpawn,
+		near: ShipState
+	): void {
+		const { stats, name } = SHIPS[ship];
+		const angle = bearing === undefined ? Math.random() * Math.PI * 2 : (bearing * Math.PI) / 180;
+		const [ox, oy] = [Math.sin(angle), -Math.cos(angle)];
+		const room = stats.length + SPAWN_ROOM;
+		const start = distance + (SHIPS[near.shipClass].stats.length + stats.length) / 2;
+		const across = Math.ceil(Math.sqrt(count));
+		const squad = `arena:${++this.squads}`;
+		const allies = [...this.fighters.values()].filter(
+			(one) => one.friendly && !one.carrier && one.mood !== 'gone'
+		).length;
+		for (let i = 0; i < count; i++) {
+			const row = Math.floor(i / across);
+			const inRow = Math.min(across, count - row * across);
+			const out = start + row * room;
+			const side = ((i % across) - (inRow - 1) / 2) * room;
+			const id = `arena-${++this.spawned}`;
+			const fighter = this.fighter(id, ship, faction ?? undefined, kit);
+			Object.assign(fighter, {
+				info: { name: `${name} ${this.spawned}`, faction: faction ?? undefined },
+				patience: Infinity,
+				friendly: stance === 'ally',
+				slot: allies + i
+			});
+			if (stance === 'attack') Object.assign(fighter, { squad, stays: true, leads: i === 0 });
+			const state: ShipState = {
+				shipClass: ship,
+				x: near.x + ox * out - oy * side,
+				y: near.y + oy * out + ox * side,
+				vx: 0,
+				vy: 0,
+				angle: stance === 'ally' ? near.angle : angle + Math.PI,
+				thrust: false,
+				boost: false,
+				retro: false,
+				landed: null,
+				jumping: false
+			};
+			if (stance === 'idle') fighter.flown = state;
+			else this.engage(fighter, state, 'fighting');
+			this.events.push({ kind: 'launched', id, ship: fighter.flown! });
+		}
+	}
+
+	/** Blows up every ship flown here apart from the player's escorts and their carrier's craft. */
+	killAll(): void {
+		for (const fighter of this.fighters.values()) {
+			const { flown, wingmate, carrier, mood, hull } = fighter;
+			if (!flown || wingmate || mood === 'wrecked') continue;
+			if (carrier && carrier === this.escort?.id) continue;
+			Object.assign(flown, { thrust: false, boost: false, retro: false });
+			Object.assign(fighter, { mood: 'derelict', pilot: null, shield: 0, health: 0, breach: hull });
+			this.sink(fighter, flown);
+		}
 	}
 
 	/** How many squads of hunters are around. */

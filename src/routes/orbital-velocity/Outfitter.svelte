@@ -31,8 +31,8 @@
 
 	interface Props {
 		ship: SavedShip;
-		/** The port, whose tech level decides what's for sale. */
-		port: SystemObject;
+		/** The port, whose tech level decides what's for sale. Null where everything is there for free. */
+		port: SystemObject | null;
 		holdings: PilotHoldings;
 		/** Draws the ship from above in a square canvas, and returns where its hardpoints are, in the same order. */
 		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
@@ -41,8 +41,9 @@
 
 	let { ship, port, holdings, diagram, onfit }: Props = $props();
 
-	let tech = $derived(techOf(port));
-	let discount = $derived(discountAt(port, holdings.standing));
+	let tech = $derived(port ? techOf(port) : Infinity);
+	let discount = $derived(port ? discountAt(port, holdings.standing) : 0);
+	let takeOff = $derived(port ? 'Sell' : 'Take off');
 	const priceOf = (outfit: Outfit) => Math.round(outfit.price * (1 - discount));
 	/** What the port sells of a group, and whatever of it is on the ship, which it buys back. */
 	const stocked = (group: string) =>
@@ -89,7 +90,7 @@
 
 	/** Why an outfit can't go on this ship, or null if it can. */
 	function problem(outfit: Outfit): string | null {
-		const unsold = cantBuyOutfit(port, outfit, holdings.licenses, holdings.day);
+		const unsold = port && cantBuyOutfit(port, outfit, holdings.licenses, holdings.day);
 		if (unsold) return unsold;
 		if (!canCarry(ship.shipClass, outfit)) return 'Only fits large ships';
 		let freed = 0;
@@ -164,8 +165,8 @@
 					{#if fitted}
 						<button
 							class="game-btn-secondary game-btn-icon"
-							aria-label="Sell the {OUTFITS[fitted].name.toLowerCase()} from {name.toLowerCase()}"
-							title="Sell for {formatCredits(OUTFITS[fitted].price)}"
+							aria-label="{takeOff} the {OUTFITS[fitted].name.toLowerCase()} from {name.toLowerCase()}"
+							title={port ? `Sell for ${formatCredits(OUTFITS[fitted].price)}` : 'Take off'}
 							onclick={() => mount(index, null)}>×</button
 						>
 					{/if}
@@ -184,11 +185,13 @@
 				Shield {toughness.shield} · Hull {toughness.health} · Mass {massOf(ship)} t · Jumps from
 				{jumpDistanceOf(ship).toLocaleString('en-US')} out
 			</p>
-			<p class="mt-2 mb-0 text-orb-muted">
-				You have <span class="text-white tabular-nums">{formatCredits(holdings.credits)}</span>.
-				This is a tech {tech} outfitter. Anything you take off sells for what it costs, and a weapon
-				fitted over another sells the old one.
-			</p>
+			{#if port}
+				<p class="mt-2 mb-0 text-orb-muted">
+					You have <span class="text-white tabular-nums">{formatCredits(holdings.credits)}</span>.
+					This is a tech {tech} outfitter. Anything you take off sells for what it costs, and a
+					weapon fitted over another sells the old one.
+				</p>
+			{/if}
 		</div>
 		{#each Object.entries(OUTFIT_GROUPS) as [group, title], at (group)}
 			{#if at === 0 || WEAPON_GROUPS.includes(group as OutfitGroup) !== WEAPON_GROUPS.includes(Object.keys(OUTFIT_GROUPS)[at - 1] as OutfitGroup)}
@@ -214,9 +217,9 @@
 							<div class="text-lg leading-tight text-white">
 								{outfit.name}
 								<span class="game-label ml-1">
-									{outfit.mount ? `${MOUNTS[outfit.mount]} · ` : ''}{outfit.mass} t · {formatCredits(
-										priceOf(outfit)
-									)}
+									{outfit.mount ? `${MOUNTS[outfit.mount]} · ` : ''}{outfit.mass} t{port
+										? ` · ${formatCredits(priceOf(outfit))}`
+										: ''}
 								</span>
 							</div>
 							<div class="text-orb-highlight">{outfit.description}</div>
@@ -225,11 +228,11 @@
 						<button
 							class="game-btn-secondary"
 							disabled={!!blocked}
-							aria-label="{fitted ? 'Sell' : 'Buy and fit'} the {outfit.name.toLowerCase()}"
+							aria-label="{fitted ? takeOff : port ? 'Buy and fit' : 'Fit'} the {outfit.name.toLowerCase()}"
 							onclick={() => (outfit.mount ? mount(placeFor(outfit), outfit) : toggle(outfit))}
 						>
 							{#if fitted}
-								Sell
+								{takeOff}
 							{:else if outfit.mount && !blocked}
 								Fit to {hardpoints[placeFor(outfit)].name.toLowerCase()}
 							{:else}

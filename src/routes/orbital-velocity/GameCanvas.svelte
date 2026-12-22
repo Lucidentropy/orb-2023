@@ -45,6 +45,7 @@
 		STARTING_SYSTEM,
 		systemsWithin
 	} from '$lib/data/orbitalVelocity/systems';
+	import { ARENA_SYSTEM } from '$lib/data/orbitalVelocity/systems/arena';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 	import { Autopilot } from '$lib/orbitalVelocity/autopilot';
@@ -61,6 +62,7 @@
 	import { distanceToJumpRange, Jump, jumpHint } from '$lib/orbitalVelocity/jump';
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
+		ArenaCommand,
 		AilmentKind,
 		GoodId,
 		OvOutcome,
@@ -98,6 +100,7 @@
 		WeaponId
 	} from '$lib/types/orbitalVelocity';
 	import { keptRounds, magazinesOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
+	import ArenaPanel from './ArenaPanel.svelte';
 	import ChangeLog from './ChangeLog.svelte';
 	import Codex from './Codex.svelte';
 	import {
@@ -118,6 +121,8 @@
 	import MainMenu from './MainMenu.svelte';
 	import ObjectLineup from './ObjectLineup.svelte';
 	import OptionsPanel from './OptionsPanel.svelte';
+	import Outfitter from './Outfitter.svelte';
+	import GameWindow from './ui/GameWindow.svelte';
 	import { gentle, nextFrame } from './pause';
 	import { PlayerOptions } from './playerOptions.svelte';
 	import { addCharge, addWake, chargeRing, drawChargeRing, HyperspaceRenderer } from './hyperspace';
@@ -314,6 +319,8 @@
 	/** Systems that an area map has filled in, whether or not the player has been there. */
 	let charted = $state<string[]>([]);
 	let inHyperspace = $state(false);
+	/** In the dev-only system where ships only come when they're spawned, and nothing counts. */
+	let inArena = $derived(system.id === ARENA_SYSTEM && !inHyperspace);
 	let port = $state.raw<SystemObject | null>(docked);
 	let ownShip = $state.raw(saved.ship);
 	let craftName = $derived(wingOf(ownShip.shipClass).fighters ? 'Fighters' : 'Drones');
@@ -367,6 +374,8 @@
 		| 'report'
 		| 'status'
 		| 'missions'
+		| 'arena'
+		| 'outfitter'
 		| null
 	>(null);
 	/** The ship that last answered a hail. */
@@ -1146,13 +1155,13 @@
 		combat.keep((id) => traders.has(id));
 		const raid = system.id === HUNTER_RAID.system;
 		const room = raid ? combat.squadsOut < HUNTER_RAID.squads : !combat.hunting;
-		const arrival = hunted.step(dt, !!foe && !inHyperspace && room, !!hostile, raid);
+		const arrival = hunted.step(dt, !!foe && !inHyperspace && !inArena && room, !!hostile, raid);
 		if (arrival) {
 			const hunters = combat.hunt(arrival.squad, me, arrival.distance, arrival.patience);
 			addLocalShips();
 			for (const [id, ship] of hunters) dressNpc(id, ship.shipClass);
 		}
-		if (foe && !inHyperspace) {
+		if (foe && !inHyperspace && !inArena) {
 			visitTime += dt;
 			bringMissionShips();
 			stepSiege();
@@ -2257,7 +2266,7 @@
 	 * faction that's hunting them sends ships.
 	 */
 	function stepLaw(dt: number, fighting: [string, ShipState][], foe: Foe | null) {
-		if (!foe || inHyperspace) return;
+		if (!foe || inHyperspace || inArena) return;
 		const going = effectsIn(system.id, Date.now());
 		for (const faction of LAWFUL)
 			if (isHostileTo(holdings.standing, faction) && !atTruce(faction))
@@ -2298,6 +2307,7 @@
 
 	/** A ship the pilot destroyed leaves some of its cargo drifting, and its faction may send help too late. */
 	function afterKill(id: string, ship: ShipState) {
+		if (inArena) return;
 		const faction = factions.get(id) ?? null;
 		const { cargo } = bootyOf(id, ship.shipClass, faction);
 		if (cargo && !robbed.has(id) && !plundered.has(`${id}:cargo`) && Math.random() < PLUNDER.spills) {
@@ -2407,7 +2417,7 @@
 
 	/** Tells the server about something the pilot did in a fight, for their record and standing. */
 	function record(event: CombatRecord, faction?: FactionId | null, shipClass?: ShipClassId) {
-		if (cycling) return;
+		if (cycling || inArena) return;
 		sendToServer({
 			type: 'record',
 			event,
@@ -2663,6 +2673,31 @@
 		repair(keptRounds(before, ownShip) ?? null);
 		chart();
 	}
+
+	/** Fits the ship from the Arena, where everything is free. */
+	function refitFree(fit: ShipFit) {
+		gratis = true;
+		refit(fit);
+	}
+
+	function runArena(commands: ArenaCommand[]) {
+		for (const command of commands) {
+			if (command.do === 'kill') {
+				combat.killAll();
+				continue;
+			}
+			combat.spawn(command, me);
+			notify(`Spawned ${command.count} × ${SHIPS[command.ship].name}`);
+		}
+	}
+
+	/** Takes commands sent to `/api/orbital-velocity/arena` while the player is in the Arena. */
+	$effect(() => {
+		if (!inArena || !rights.edit || loading !== null) return;
+		const feed = new EventSource('/api/orbital-velocity/arena');
+		feed.onmessage = ({ data }) => runArena(JSON.parse(data));
+		return () => feed.close();
+	});
 
 	const SYSTEM_DOWN: Record<ShipSystem, string> = {
 		radar: 'The radar has cut out',
@@ -4135,6 +4170,23 @@
 			{:else if rights.test}
 				{@render testShips()}
 			{/if}
+		{:else if panel === 'arena' && inArena}
+			<ArenaPanel
+				onspawn={(spawn) => press(() => runArena([{ do: 'spawn', ...spawn }]))}
+				onkill={() => press(() => runArena([{ do: 'kill' }]))}
+				onoutfit={() => (panel = 'outfitter')}
+				onclose={() => press(() => (panel = null))}
+			/>
+		{:else if panel === 'outfitter' && inArena}
+			<GameWindow
+				title="Outfitter"
+				kicker="Arena"
+				size="wide"
+				tall
+				onclose={() => press(() => (panel = 'arena'))}
+			>
+				<Outfitter ship={ownShip} port={null} {holdings} diagram={drawDiagram} onfit={refitFree} />
+			</GameWindow>
 		{:else if panel === 'system'}
 			<EditSystem
 				{system}
@@ -4312,6 +4364,13 @@
 					class="game-btn-secondary"
 					aria-pressed={panel === 'report'}
 					onclick={() => press(() => togglePanel('report'))}>Report issue</button
+				>
+			{/if}
+			{#if inArena && rights.test}
+				<button
+					class="game-btn-secondary"
+					aria-pressed={panel === 'arena'}
+					onclick={() => press(() => togglePanel('arena'))}>Arena</button
 				>
 			{/if}
 			{#if rights.edit || rights.test}

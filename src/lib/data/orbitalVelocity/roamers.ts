@@ -61,8 +61,8 @@ interface Leg {
 	next: StarSystem;
 }
 
-const allowed = ({ regions }: Roamer, { id }: StarSystem) =>
-	id !== SPECIALS_SYSTEM && (!regions || regions.includes(regionOf(id)?.id ?? ''));
+const allowed = ({ regions }: Roamer, { id, traffic }: StarSystem) =>
+	!!traffic && id !== SPECIALS_SYSTEM && (!regions || regions.includes(regionOf(id)?.id ?? ''));
 
 /** Each roamer's stays so far today, so any time can be looked up without walking from the start again. */
 const walks = new Map<string, { day: number; random: Random; legs: Leg[] }>();

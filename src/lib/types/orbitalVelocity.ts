@@ -1,3 +1,5 @@
+import type { KitId } from '$lib/data/orbitalVelocity/loadouts';
+
 /** Every kind of ship. Each has an entry in `SHIPS`. */
 export type ShipClassId =
 	| 'night-dial'
@@ -2249,6 +2251,25 @@ export interface StarSystem {
 	/** Null for a system without any. */
 	asteroids: AsteroidField | null;
 }
+
+/** What ships spawned in the Arena do: go for the player, sit still until provoked, or fly with the player. */
+export type ArenaStance = 'attack' | 'idle' | 'ally';
+
+/** Ships to put in the Arena, the dev-only system for trying out fights. */
+export interface ArenaSpawn {
+	ship: ShipClassId;
+	faction: FactionId | null;
+	count: number;
+	stance: ArenaStance;
+	/** Pixels between the player's ship and the closest of them. */
+	distance: number;
+	/** Which way they are from the player, in degrees clockwise from up. Anywhere if left out. */
+	bearing?: number;
+	/** What they're armed from, in place of what their class and faction give them. */
+	kit?: KitId;
+}
+
+export type ArenaCommand = ({ do: 'spawn' } & ArenaSpawn) | { do: 'kill' };
 
 /** What sort of place a region is, which decides its usual traffic. */
 export type RegionKind = 'core' | 'maker' | 'military' | 'lawless' | 'frontier';

@@ -120,7 +120,8 @@ function drawUp(window: number): SystemEvent[] {
 		);
 		if (!kind) continue;
 		const places = SYSTEMS.filter(
-			({ id }) =>
+			({ id, traffic }) =>
+				!!traffic &&
 				id !== SPECIALS_SYSTEM &&
 				EVENT_KINDS[kind].regions.includes(regionOf(id)?.kind ?? 'core') &&
 				!events.some(({ system }) => system === id)

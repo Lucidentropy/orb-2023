@@ -16,7 +16,7 @@ export const testbedSystem = (): StarSystem => ({
 	id: 'testbed',
 	name: 'Testbed',
 	map: { x: -130, y: -75 },
-	links: ['home'],
+	links: ['home', 'arena'],
 	objects: withAdded(testbed, [
 		placePlanet('test-gas', testbed['test-gas']),
 		placePlanet('test-ringed', testbed['test-ringed']),

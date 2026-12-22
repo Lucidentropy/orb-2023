@@ -142,6 +142,11 @@ const KITS: Record<KitId, Kit> = {
 	guard: { gun: ['laser', 'pulse-laser'], turret: [], launcher: 0 }
 };
 
+export const KIT_IDS = Object.keys(KITS) as KitId[];
+
+export const isKit = (value: unknown): value is KitId =>
+	KIT_IDS.some((id) => id === value);
+
 /**
  * For testing how ships use each weapon: fighters arm every hardpoint with anything that fits it,
  * whatever its weight.
