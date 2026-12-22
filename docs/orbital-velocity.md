@@ -8,7 +8,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 
 - **Done:** game hub, home system with one planet and a ring station, flight, other players' ships shown live, reverse-thrust key, 3D ships, generated 3D asteroids and a planet (no collisions), targeting, and landing on planets and docking at stations, a shipyard and an outfitter at Orb Station, 21 ships with faction markings, lasers that break rocks, an afterburner, shield and hull bars, wireframes of what is targeted, traders that nobody plays, hailing them, a map with chained courses, gateways between far apart systems, and 38 systems to visit in five regions: Home, Ashfall (a placeholder planet and fifteen test stations), Sol, and 35 that are mostly made up from a seed, including a shipbuilder's home space, navy space and a lawless pirate stretch with nowhere to land.
 - **Hidden for now:** the nav link has `localOnly: true` (shown grey, only on localhost), and `hooks.server.ts` returns 404 for `/orbital-velocity` and `/api/games` unless the request is a local dev one (`isLocalhostRequest`). To go public, drop `localOnly` and remove `/api/games` from `LOCAL_PATHS` in `src/lib/server/adminAccess.ts`.
-- **Started:** credits, a market of ten goods at most ports with prices that trading moves for everyone, missions of several kinds from mission boards, people in bars, hailed ships and boarded wrecks, with deadlines in days, mission ships and hunters, and the start of mission chains. Ships and outfits are still free.
+- **Started:** credits, a market of ten goods at most ports with prices that trading moves for everyone, missions of several kinds from mission boards, people in bars, hailed ships and boarded wrecks, with deadlines in days, mission ships and hunters, and the start of mission chains. Planets can be surveyed with probes for pay and for survey missions. Ships and outfits are still free.
 - **Not started:** fuel, losing a ship for good, anything players can do to each other.
 
 ## Decisions
@@ -149,6 +149,9 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | Missions from bars, hailed ships and boarded ships | `src/lib/data/orbitalVelocity/missionEncounters.ts` |
 | Mission chains (story steps and the bits they set) | `src/lib/data/orbitalVelocity/missionStories.ts` |
 | The ships missions bring in: targets and hunters | `src/lib/data/orbitalVelocity/missionShips.ts` |
+| Surveying planets: planet types, pay, where a probe lands, coverage | `src/lib/data/orbitalVelocity/survey.ts` |
+| Survey probes in flight and each planet's survey under way | `src/routes/orbital-velocity/probes.ts` |
+| The scan lines drawn over a planet | `src/routes/orbital-velocity/scanShell.ts` |
 | Missions window in flight, and the card for one offer | `src/routes/orbital-velocity/MissionLog.svelte`, `MissionOfferCard.svelte` |
 | Bars: names and descriptions | `src/lib/data/orbitalVelocity/bars.ts` |
 | The player's hired and captured escorts: rules, hiring list in the bar, list in the status window | `src/lib/data/orbitalVelocity/hiredEscorts.ts`, `src/routes/orbital-velocity/Hires.svelte`, `EscortList.svelte` |
@@ -398,6 +401,19 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
   - Graphics memory, an estimate from the sizes of the WebGL canvases, textures and buffers (browsers don't report the real figure), and how many WebGL canvases are open, which should be 1 in the game.
   - Memory used by scripts (Chrome only), and the size of the view in real pixels with what's in it.
 - **Measuring a new renderer:** call `startGpu(gl, label)` and `finishGpu(gl)` (`gpuMeter.ts`) around its drawing.
+
+## Surveying planets
+
+A ship with the **survey probe launcher** outfit (`survey-probes`, `effects.probes`) can survey planets, after Elite Dangerous's surface scanner.
+
+- **Launching:** `P` launches a probe at the planet under the pointer, or at the middle of a targeted planet. Right-clicking a planet gives **Scan**, and right-clicking open space just past a planet's edge gives **Scan <name>**; both launch at the point clicked. `launchProbe` in `GameCanvas.svelte` does all three. Stars can't be surveyed (`canSurvey`).
+- **Where a probe lands** (`landingAt`): the planet is a ball seen from above, so a point on the disc is a point on the near side. Aiming past the edge, out to `SURVEY.wrap` radii, lands on the far side: the further out, the further around the back, with a little slack beyond that which still lands at the very back.
+- **Coverage:** each landing scans a cap of the surface that spreads over `SURVEY.sweep` seconds. Its width (`reachOf`) is over half the planet on a small moon and narrows to 1.35 radians on big planets, so a moon takes about two probes and a gas giant four well placed ones. `coverOf` counts how many of 900 evenly spread points the caps reach; at 95% (`SURVEY.cover`) the planet is surveyed. A survey left alone for `SURVEY.keep` seconds is dropped, and leaving the system drops them all.
+- **Drawing** (`scanShell.ts`): one quad per planet with a survey under way, drawn on the stage straight after the system scene. Lines run out from each landing to a bright front and leave a faint grid behind. The far side is drawn as a band around the planet, laid out the same way probes aimed there land, so the gaps left on the back can be seen and aimed at. Only the last 16 scans are drawn (`SURVEY.mostHits`); coverage counts them all. A finished survey gets one bar of light down the planet.
+- **Planet types** (`PLANET_CLASSES`): a planet's type is its `PlanetKind` under a player-facing name (Earth-like world, Gas giant, Lava world and so on), each with a description and what its data sells for (`surveyPay`, a quarter more with rings). A surveyed planet shows its type in the target readout.
+- **Server:** the client sends `{ type: 'survey', object }` when coverage passes 95%. The server takes it on trust with a rate limit, checks the pilot is in that system, flying, with the outfit fitted, pays for the data the first time, adds the planet to `PilotSave.surveys`, counts it in the record (`planetsSurveyed`, `surveyPay`) and answers `{ type: 'surveyed', object, pay }`. The Record tab lists how many of each type the pilot has surveyed.
+- **Survey missions** (`survey` in `missions.ts`, kind `'survey'`): boards offer surveys of a planet up to three jumps away, paid on landing back at the port that offered it. The offer's `scan` names the planet and the mission's `scanDone` is set by the server's survey handler, so a planet the pilot surveyed before has to be surveyed again for the job. Taking one doesn't need the outfit; doing it does.
+- **Testing:** the **Survey** test ship (Tune ship, Tests) has the launcher fitted. Orb Prime in the Home system is a big planet; its moons are quick.
 
 ## The player's escorts
 

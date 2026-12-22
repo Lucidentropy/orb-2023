@@ -8,6 +8,18 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.35',
+		date: '2026-12-22',
+		changes: [
+			'Planets can be surveyed. The outfitter sells a survey probe launcher: P launches a probe at the planet under the pointer, and Scan in a planet’s right-click menu launches one at the spot you clicked.',
+			'Each probe scans the ground around where it comes down, with blue scan lines spreading over the planet. Once 95% of it is covered the planet is surveyed. Small moons take a couple of probes and big planets a few more.',
+			'A probe aimed just past a planet’s edge swings around and comes down on the far side, which is drawn as a dimmer band around the planet so you can see what’s left to cover.',
+			'Survey data sells the first time you survey a planet, and what it pays depends on the kind of planet: earth-like worlds, water worlds and gas giants pay most, and rings add a quarter.',
+			'A surveyed planet shows its type when targeted, and the Record tab counts how many of each type you’ve surveyed.',
+			'Mission boards have survey jobs: fly to a planet up to three jumps away, survey it and come back to be paid.'
+		]
+	},
+	{
 		version: 'v0.004.34',
 		date: '2026-12-22',
 		changes: [

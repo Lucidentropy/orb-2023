@@ -1088,6 +1088,18 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { charts: 1 }
 	},
+	'survey-probes': {
+		id: 'survey-probes',
+		group: 'electronics',
+		name: 'Survey probe launcher',
+		description:
+			'Launches probes at a planet with P, or Scan in its right-click menu. Each one scans the ground around where it comes down, and a planet is surveyed once 95% of it is covered. A probe aimed just past the edge swings around to the far side. Big planets take more probes.',
+		mass: 2,
+		price: 9000,
+		mount: null,
+		weapon: null,
+		effects: { probes: true }
+	},
 	'extra-racking': {
 		id: 'extra-racking',
 		group: 'electronics',
@@ -1346,6 +1358,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		healthRepair: 0,
 		clickToFly: false,
 		fade: false,
+		probes: false,
 		inertialess: false,
 		runningJump: false,
 		jumpTime: 1,
@@ -1371,6 +1384,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.healthRepair += effects.healthRepair ?? 0;
 		all.clickToFly ||= effects.clickToFly ?? false;
 		all.fade ||= effects.fade ?? false;
+		all.probes ||= effects.probes ?? false;
 		all.inertialess ||= effects.inertialess ?? false;
 		all.runningJump ||= effects.runningJump ?? false;
 		all.jumpTime *= effects.jumpTime ?? 1;

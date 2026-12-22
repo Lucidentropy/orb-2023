@@ -4,6 +4,13 @@ import { hardpointsOf, readFit } from './outfits';
 /** Picked from Tune ship by testers. Each has to fit in its ship's outfit space, or it can't be picked. */
 export const TEST_SHIPS: TestShip[] = [
 	{
+		id: 'survey',
+		name: 'Survey',
+		purpose: 'A pathfinder with a survey probe launcher, for surveying planets and survey missions.',
+		shipClass: 'pathfinder',
+		outfits: ['survey-probes', 'nav-computer', 'area-map', 'afterburner']
+	},
+	{
 		id: 'dogfight',
 		name: 'Dogfight',
 		purpose:
