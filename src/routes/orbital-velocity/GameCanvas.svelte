@@ -126,6 +126,8 @@
 	import { Magazine } from './npcWeapons';
 	import { scrambleText } from './scrambleText';
 	import { Hunted } from './hunters';
+	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
+	import { regionOf } from '$lib/data/orbitalVelocity/regions';
 	import { showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
 	import GameHelp from './GameHelp.svelte';
@@ -264,6 +266,8 @@
 	/** The server's clock less this one's, which deadlines are counted on. */
 	let serverOffset = 0;
 	/** The market and mission board where the ship is landed. */
+	/** The last prices the pilot saw at each port, for the map. */
+	let seenPrices = $state.raw<Record<string, SeenMarket>>({});
 	let market = $state.raw<{ port: string; prices: MarketPrice[]; offers: MissionOffer[] } | null>(
 		null
 	);
@@ -430,7 +434,9 @@
 	/** How much of each other ship shows, shrinking to 0 as it docks. */
 	const docking = new Map<string, number>();
 	moveObjects(home.objects, Date.now());
-	const start = docked ?? home.objects[0] ?? { x: 0, y: 0, radius: 0 };
+	const start = docked ??
+		home.objects.find((object) => 'landable' in object && object.landable) ??
+		home.objects[0] ?? { x: 0, y: 0, radius: 0 };
 	const startDistance = docked ? 0 : start.radius + 200;
 	const spawnAngle = Math.random() * Math.PI * 2;
 	const me: ShipState = {
@@ -953,6 +959,9 @@
 		const angry = combat.angryFactions();
 		showHits(defenses.step(placed, dt, scene.asteroids, ships, foe, angry));
 		const fighting = around.filter(([id]) => traders.has(id));
+		const hostile = regionOf(system.id)?.hostile;
+		if (hostile && foe && !inHyperspace)
+			combat.ambush(fighting, foe, 'pirates', hostile.ambush * dt);
 		combat.carry(
 			foe && !condition.derelict
 				? { id: myId, ship: me, name: nameOf(myId), target: targetShip }
@@ -960,7 +969,7 @@
 		);
 		showHits(combat.step(dt, fighting, foe, shots.flying(), scene.asteroids, ships));
 		combat.keep((id) => traders.has(id));
-		const arrival = hunted.step(dt, !!foe && !inHyperspace && !combat.hunting);
+		const arrival = hunted.step(dt, !!foe && !inHyperspace && !combat.hunting, !!hostile);
 		if (arrival) {
 			const hunters = combat.hunt(arrival.squad, me, arrival.distance);
 			addLocalShips();
@@ -1433,7 +1442,10 @@
 			const { credits, cargo, missions, standing, record, now } = data;
 			serverOffset = now - Date.now();
 			holdings = { credits, cargo, missions, standing, record };
-		} else if (data.type === 'port') market = data;
+		} else if (data.type === 'port') {
+			market = data;
+			seenPrices = rememberPrices(seenPrices, data.port, data.prices);
+		}
 		else if (data.type === 'delivered') delivered = data;
 		else if (data.type === 'rounds') rearmed(data.rounds);
 		else refused = data.text;
@@ -2441,6 +2453,7 @@
 			if (Array.isArray(known)) for (const id of known) if (findSystem(id)) explore(id);
 			const drawn: unknown = JSON.parse(localStorage.getItem(CHARTED_KEY) ?? '[]');
 			if (Array.isArray(drawn)) charted = drawn.filter((id) => findSystem(id));
+			seenPrices = loadPrices();
 		} catch {
 			// Starts again from the first system.
 		}
@@ -3062,7 +3075,13 @@
 					{charted}
 					onroute={setRoute}
 					onjump={startJump}
+					live={rights.admin}
+					prices={seenPrices}
 					onskip={rights.test ? jumpToEnd : undefined}
+					oncodex={(picked) => {
+						toggleMap();
+						openCodex({ tab: 'systems', id: picked.id });
+					}}
 					onclose={toggleMap}
 				/>
 			</div>

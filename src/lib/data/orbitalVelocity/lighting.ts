@@ -2,9 +2,9 @@ import type { SystemLight } from '$lib/types/orbitalVelocity';
 import { isColor, isObject, readNumbers } from './lookTuning';
 import type { NumberControl } from './tuning';
 
-/** The same light from the upper left in every system, until a system gets its own. */
+/** Light from the system's own star, until a system gets its own. The rest is for when Global light is on. */
 export const DEFAULT_LIGHT: SystemLight = {
-	global: true,
+	global: false,
 	color: [1, 1, 1],
 	strength: 1,
 	angle: 5.4507

@@ -1,5 +1,6 @@
 import type {
 	Fleet,
+	MapRegion,
 	ShipClass,
 	ShipClassId,
 	ShipGroup,
@@ -141,7 +142,8 @@ function groupShare({ ships }: ShipGroup, id: ShipClassId): number {
  */
 export function classOdds(
 	{ ships, groups = {} }: SystemTraffic,
-	specials = false
+	specials = false,
+	maker?: MapRegion['maker']
 ): [ShipClass, number][] {
 	const base = Object.values(SHIPS).map((ship): [ShipClass, number] => [
 		ship,
@@ -155,7 +157,21 @@ export function classOdds(
 			leanings.reduce((sum, [id, weight]) => sum + weight * groupShare(SHIP_GROUPS[id], ship.id), 0)
 	]);
 	const all = odds.reduce((sum, [, share]) => sum + share, 0) || 1;
-	return odds.map(([ship, share]) => [ship, share / all]);
+	const even = odds.map(([ship, share]): [ShipClass, number] => [ship, share / all]);
+	return maker ? leaningTo(even, maker) : even;
+}
+
+/** Odds with a maker's ships making up its share of them, and everyone else the rest. */
+function leaningTo(
+	odds: [ShipClass, number][],
+	{ id, share }: NonNullable<MapRegion['maker']>
+): [ShipClass, number][] {
+	const theirs = odds.reduce((sum, [ship, odd]) => sum + (ship.maker === id ? odd : 0), 0);
+	if (!theirs || theirs >= 1) return odds;
+	return odds.map(([ship, odd]) => [
+		ship,
+		ship.maker === id ? (odd / theirs) * share : (odd / (1 - theirs)) * (1 - share)
+	]);
 }
 
 const areWeights = (value: unknown, known: object) =>
@@ -194,7 +210,7 @@ export function readTraffic(value: unknown): SystemTraffic | null {
 /** A system's traffic with what's saved in its data file. */
 export function savedTraffic(saved: object, base = DEFAULT_TRAFFIC): SystemTraffic {
 	const { traffic } = saved as { traffic?: unknown };
-	return { ...base, groups: {}, ...allowedTraffic(traffic) };
+	return { ...base, groups: { ...base.groups }, ...allowedTraffic(traffic) };
 }
 
 export const FLEETS: Fleet[] = [

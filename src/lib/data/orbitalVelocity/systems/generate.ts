@@ -9,17 +9,19 @@ import type {
 	StarSystem,
 	StationClassId,
 	SystemObject,
-	SystemSky
+	SystemSky,
+	SystemTraffic
 } from '$lib/types/orbitalVelocity';
 import { asteroidCounts, savedCounts, type AsteroidAmount } from '../asteroids';
 import { savedLight } from '../lighting';
 import { STARTING_CITIES } from '../lookTuning';
-import { placePhenomenon } from '../phenomena';
+import { isSun, placePhenomenon } from '../phenomena';
 import { PLANET_LOOKS, placePlanet } from '../planets';
 import { SYSTEM_RADIUS } from '../space';
 import { placeStation, STATIONS, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
-import { savedTraffic } from '../traffic';
+import { skyAt } from '../regions';
+import { DEFAULT_TRAFFIC, savedTraffic } from '../traffic';
 
 /** What to make a system out of. The same recipe always gives the same system. */
 export interface SystemRecipe extends Pick<StarSystem, 'id' | 'name' | 'map' | 'links'> {
@@ -28,11 +30,20 @@ export interface SystemRecipe extends Pick<StarSystem, 'id' | 'name' | 'map' | '
 	planets: [number, number];
 	stations: [number, number];
 	asteroids: AsteroidAmount;
-	/** What's in the middle. A random star if left out. */
+	/**
+	 * What's in the middle: always something that shines, a star, a neutron star or a black hole. A
+	 * random star if left out. Planets and stations are only ever added around it.
+	 */
 	middle?: SystemObject;
 	/** Placed by hand, on top of everything that's random. */
 	extras?: SystemObject[];
 	sky?: Partial<SystemSky>;
+	/** Takes the colors of the map's nebula the system is in, if any. */
+	skyFromMap?: boolean;
+	/** Nowhere in the system lets ships land or dock. */
+	noLanding?: boolean;
+	/** Traffic to start from, before the system's file. */
+	traffic?: Partial<SystemTraffic>;
 }
 
 type LookName = keyof typeof PLANET_LOOKS;
@@ -156,8 +167,9 @@ export function randomSky(random: Random): SystemSky {
 	};
 }
 
-function starFor(random: Random, id: string, name: string): Planet {
-	const [hot, primary, secondary, light] = pick(random, STARS);
+/** A star for the middle of a system, with its colors picked at random unless `tone` picks them, from 0 (red) to 4 (blue). */
+export function starFor(random: Random, id: string, name: string, tone?: number): Planet {
+	const [hot, primary, secondary, light] = tone === undefined ? pick(random, STARS) : STARS[tone];
 	const look: PlanetLook = structuredClone(PLANET_LOOKS.star);
 	if (look.surface.type === 'star')
 		Object.assign(look.surface, {
@@ -195,9 +207,11 @@ function planetLookFor(random: Random, kind: LookName): PlanetLook {
  */
 export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem {
 	const { id, name, map, links, seed, middle, extras = [] } = recipe;
+	if (middle && !isSun(middle)) throw new Error(`${id} needs a star in the middle`);
 	const random = seededRandom(seed * 7919);
 	const entries = saved as Record<string, unknown>;
-	const sky = { ...randomSky(random), ...recipe.sky };
+	const drawn = { ...randomSky(random), ...recipe.sky };
+	const sky = recipe.skyFromMap ? skyAt(map.x, map.y, drawn) : drawn;
 	const center = middle ?? starFor(random, `${id}-star`, name);
 	const objects: SystemObject[] = [center];
 	const tilt = between(random, [0, 0.75]);
@@ -297,10 +311,12 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		// Only now, so that an edit doesn't move anything else.
 		objects: withAdded(
 			saved,
-			[...objects, ...extras].map((object) => reread(object, entries[object.id]))
+			[...objects, ...extras]
+				.map((object) => (recipe.noLanding ? closed(object) : object))
+				.map((object) => reread(object, entries[object.id]))
 		),
-		light: savedLight(saved, { global: false }),
-		traffic: savedTraffic(saved),
+		light: savedLight(saved),
+		traffic: savedTraffic(saved, { ...DEFAULT_TRAFFIC, ...recipe.traffic }),
 		sky,
 		asteroids: {
 			seed: seed + 5000,
@@ -308,6 +324,12 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 			materials
 		}
 	};
+}
+
+/** An object that nobody can land on or dock with. */
+function closed(object: SystemObject): SystemObject {
+	if (!('landable' in object)) return object;
+	return { ...object, landable: false, shipyard: false, outfitter: false } as SystemObject;
 }
 
 /** An object as it was last saved, if it was. */

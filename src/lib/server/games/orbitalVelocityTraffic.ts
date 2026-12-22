@@ -5,6 +5,9 @@ import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { landingRoom, sendsShuttle, SHUTTLE_SECONDS } from '$lib/data/orbitalVelocity/sizeClasses';
 import { bearingTo, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { RARITIES } from '$lib/data/orbitalVelocity/rarities';
+import { regionOf } from '$lib/data/orbitalVelocity/regions';
+import { isRoamer, roamersAt } from '$lib/data/orbitalVelocity/roamers';
+import { trafficDuring } from '$lib/data/orbitalVelocity/systemEvents';
 import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 import {
 	classOdds,
@@ -119,6 +122,8 @@ let count = 0;
 export class Traffic {
 	traders: Trader[] = [];
 	private nextAt: number;
+	/** Stays of travelling pilots that already had a ship here, by pilot and when they arrived. */
+	private visits = new Set<string>();
 
 	constructor(
 		private system: StarSystem,
@@ -136,7 +141,7 @@ export class Traffic {
 	/** Moves every trader on by `dt` seconds. The system's objects have to be where they are at `now`. Returns whether anything changed. */
 	step(now: number, dt: number): boolean {
 		let changed = false;
-		const { traffic } = this.system;
+		const traffic = this.trafficAt(now);
 		// The wait may have been made shorter since the last arrival.
 		if (traffic) this.nextAt = Math.min(this.nextAt, now + traffic.every[1] * 1000);
 		if (traffic && now >= this.nextAt) {
@@ -144,6 +149,7 @@ export class Traffic {
 			const groups = this.traders.filter(({ leader }) => !leader);
 			if (groups.length < traffic.most) changed = this.arrive(now);
 		}
+		if (this.followRoamers(now)) changed = true;
 		const before = this.traders.length;
 		this.traders = this.traders.filter((trader) => {
 			// One that sent its shuttle down is still out there, moving along with the port.
@@ -161,20 +167,35 @@ export class Traffic {
 		return this.system.links.flatMap((id) => findSystem(id) ?? []);
 	}
 
-	private pickClass(): ShipClass {
-		const { traffic } = this.system;
-		const specials = this.system.id === SPECIALS_SYSTEM;
-		return (traffic && pickByShare(classOdds(traffic, specials))) ?? Object.values(SHIPS)[0];
+	/** The system's traffic with whatever its events bring. */
+	private trafficAt(now: number) {
+		const { traffic, id } = this.system;
+		return traffic && trafficDuring(traffic, id, now);
 	}
 
-	/** How often a fleet comes, more so where a group the system leans toward includes it. */
+	private pickClass(): ShipClass {
+		const traffic = this.trafficAt(Date.now());
+		const specials = this.system.id === SPECIALS_SYSTEM;
+		const maker = regionOf(this.system.id)?.maker;
+		return (traffic && pickByShare(classOdds(traffic, specials, maker))) ?? Object.values(SHIPS)[0];
+	}
+
+	/**
+	 * How often a fleet comes, more so where a group the system leans toward includes it. Where a
+	 * maker's ships are most of the traffic, fleets led by other makers' ships are rarer to match.
+	 */
 	private fleetShare(fleet: Fleet): number {
-		const groups = Object.entries(this.system.traffic?.groups ?? {}) as [ShipGroupId, number][];
+		const groups = Object.entries(this.trafficAt(Date.now())?.groups ?? {}) as [
+			ShipGroupId,
+			number
+		][];
 		const boost = groups.reduce(
 			(sum, [id, weight]) => sum + (SHIP_GROUPS[id].fleets?.includes(fleet.lead) ? weight : 0),
 			0
 		);
-		return fleet.share * (1 + boost);
+		const maker = regionOf(this.system.id)?.maker;
+		const theirs = !maker || SHIPS[fleet.lead].maker === maker.id;
+		return fleet.share * (1 + boost) * (theirs ? 1 : (1 - maker.share) / maker.share);
 	}
 
 	/** Somewhere to dock: a station if the system has any, or else a planet. */
@@ -202,7 +223,8 @@ export class Traffic {
 			roll < pilots
 				? pick(
 						SPECIAL_PILOTS.filter(
-							({ name, rarity }) => !taken.has(name) && RARITIES[rarity].chance > 0
+							({ id, name, rarity }) =>
+								!taken.has(name) && !isRoamer(id) && RARITIES[rarity].chance > 0
 						)
 					)
 				: undefined;
@@ -222,10 +244,48 @@ export class Traffic {
 		return { ship, name, faction, fleet };
 	}
 
-	private arrive(now: number): boolean {
-		const from = pick(this.neighbors);
+	/**
+	 * Brings travelling pilots in as they reach the system, from the one they came from, and sends
+	 * them off toward their next one once they've picked it, so they come and go as the map shows.
+	 */
+	private followRoamers(now: number): boolean {
+		let changed = false;
+		for (const { roamer, system, previous, phase, since, next } of roamersAt(now)) {
+			const { pilot } = roamer;
+			const ship = this.traders.find((trader) => trader.pilot === pilot.id && !trader.leader);
+			const here = system === this.system && phase !== 'jumping';
+			if (here && phase === 'staying' && !ship) {
+				const visit = `${pilot.id}:${since}`;
+				if (this.visits.has(visit)) continue;
+				if (this.visits.size > 500) this.visits.clear();
+				this.visits.add(visit);
+				const fleet = pilot.escorted ? FLEETS.find(({ lead }) => lead === pilot.ship) : undefined;
+				const arrival = { ...pilot, pilot: pilot.id, fleet };
+				changed = this.arrive(now, arrival, previous ?? undefined) || changed;
+			} else if (ship && !here) changed = this.depart(ship, null) || changed;
+			else if (ship && phase === 'planning') changed = this.depart(ship, next) || changed;
+		}
+		return changed;
+	}
+
+	/** Has a ship stop what it's doing and head out, toward a system if it's one next door. */
+	private depart(trader: Trader, to: StarSystem | null): boolean {
+		const { plan, ship } = trader;
+		const toward = to && this.system.links.includes(to.id) ? to : undefined;
+		if (plan.kind === 'jump') return false;
+		// Already on its way out: it only turns if it was heading somewhere else.
+		if (plan.kind === 'leave') return !!toward && plan.to !== toward && this.leave(trader, toward);
+		if (plan.kind === 'wait') {
+			const { vx, vy } = motionOf(plan.port);
+			Object.assign(ship, { x: plan.port.x, y: plan.port.y, vx, vy, landed: null });
+		}
+		return this.leave(trader, toward);
+	}
+
+	private arrive(now: number, given?: Arrival, came?: StarSystem): boolean {
+		const from = came && this.system.links.includes(came.id) ? came : pick(this.neighbors);
 		if (!from) return false;
-		const { ship, name, faction, pilot, fleet } = this.pickArrival();
+		const { ship, name, faction, pilot, fleet } = given ?? this.pickArrival();
 		const distance = jumpDistanceOf(newShip(ship));
 		const { maxSpeed, length } = SHIPS[ship].stats;
 		const lead = this.enter(from, ship, distance, now, {
@@ -513,8 +573,8 @@ export class Traffic {
 	}
 
 	/** Heads out to where it can jump from. Returns false if there's nowhere to go. */
-	private leave(trader: Trader): boolean {
-		const to = pick(this.neighbors);
+	private leave(trader: Trader, toward?: StarSystem): boolean {
+		const to = toward ?? pick(this.neighbors);
 		if (!to) return false;
 		const distance = jumpDistanceOf(newShip(trader.ship.shipClass)) + JUMP_ROOM;
 		const bearing = bearingTo(this.system, to);

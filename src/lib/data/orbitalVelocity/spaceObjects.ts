@@ -296,7 +296,7 @@ export function objectLine(withAsteroids: boolean) {
 		links: [],
 		objects: slots.flatMap(({ shown }) => ('kind' in shown ? [shown] : [])),
 		// Steep, so that shadows fall below the line instead of along it.
-		light: { ...DEFAULT_LIGHT, angle: -0.45 },
+		light: { ...DEFAULT_LIGHT, global: true, angle: -0.45 },
 		traffic: null,
 		sky: HOME_SYSTEM.sky,
 		asteroids: placed.length

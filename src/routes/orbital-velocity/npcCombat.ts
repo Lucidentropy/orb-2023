@@ -56,6 +56,8 @@ const SETTLE = 1.2;
 const ALONE = 3;
 /** Hunters keep at it longer than anyone. */
 const HUNTER_PATIENCE = 45;
+/** How close a hostile ship has to be to the player to come for them unprovoked, in pixels. */
+const AMBUSH_REACH = 2200;
 /** How fast hunters drop out of hyperspace, in pixels per second, and the room between them. */
 const ARRIVAL = 1500;
 const WEDGE = 90;
@@ -590,6 +592,28 @@ export class NpcCombat {
 			fighter.mood = 'leaving';
 			fighter.since = 0;
 		} else this.calmDown(fighter);
+	}
+
+	/**
+	 * Has ships of a faction that's hostile here come for the player unprovoked, each within reach
+	 * with a `chance`, and their friends close by join in.
+	 */
+	ambush(
+		around: [string, ShipState][],
+		player: { x: number; y: number },
+		faction: FactionId,
+		chance: number
+	): void {
+		for (const [id, state] of around) {
+			if (Math.hypot(state.x - player.x, state.y - player.y) > AMBUSH_REACH) continue;
+			if ((this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction) !== faction) continue;
+			if (Math.random() >= chance) continue;
+			const fighter = this.fighter(id, state.shipClass, faction);
+			if (isAngry(fighter) || isDown(fighter) || fighter.mood === 'gone') continue;
+			this.engage(fighter, state, 'fighting');
+			this.speak(fighter, 'ambush', { always: true });
+			this.rally(fighter, state, around);
+		}
 	}
 
 	/** Ships of the same faction near one that was attacked, which join in as their temperament says. */

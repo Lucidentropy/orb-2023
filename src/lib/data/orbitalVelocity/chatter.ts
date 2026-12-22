@@ -10,6 +10,7 @@ export type ChatterKind =
 	| 'gives-up'
 	| 'escaped'
 	| 'hailed'
+	| 'ambush'
 	| 'hunter-arrives'
 	| 'hunter-joins'
 	| 'hunter-gives-up'
@@ -210,6 +211,18 @@ const HAILED = [
 	'Oh, so now you want to chat.'
 ];
 
+/** A pirate in lawless space who picks a fight with the player for no reason at all. */
+const AMBUSH = [
+	'Nice ship, {player}. Bit wasted on you.',
+	'Wrong neighborhood, {player}.',
+	'Hold still, {player}. This won’t take long.',
+	'Toll’s due, {player}. Everything you’ve got.',
+	'Look what drifted in.',
+	'Fresh meat on the scope!',
+	'Nobody comes out here unless they’re lost or rich. Which are you?',
+	'Cut your engines and nobody gets hurt. Much.'
+];
+
 const HUNTER_ARRIVES = [
 	'There you are, {player}. Took long enough.',
 	'{player}! Someone’s paying good money for you.',
@@ -339,6 +352,7 @@ const RECIPES: Record<ChatterKind, (temperament: TemperamentId) => Recipe> = {
 	'gives-up': () => [GIVES_UP],
 	escaped: () => [ESCAPED],
 	hailed: () => [HAILED],
+	ambush: () => [AMBUSH],
 	'hunter-arrives': () => [HUNTER_ARRIVES],
 	'hunter-joins': () => [HUNTER_JOINS],
 	'hunter-gives-up': () => [HUNTER_GIVES_UP],

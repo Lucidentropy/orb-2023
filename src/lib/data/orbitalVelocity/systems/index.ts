@@ -3,6 +3,7 @@ import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { ASHFALL_SYSTEM } from './ashfall';
 import { HOME_SYSTEM } from './home';
 import { laidOut } from './layout';
+import { OUTER_SYSTEMS } from './outer';
 import { RANDOM_SYSTEMS } from './random';
 import { SOL_SYSTEM } from './sol';
 import { testbedSystem } from './testbed';
@@ -13,6 +14,7 @@ export const SYSTEMS: StarSystem[] = laidOut([
 	ASHFALL_SYSTEM,
 	SOL_SYSTEM,
 	...RANDOM_SYSTEMS,
+	...OUTER_SYSTEMS,
 	...(dev ? [testbedSystem()] : [])
 ]);
 

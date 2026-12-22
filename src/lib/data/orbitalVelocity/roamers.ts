@@ -1,0 +1,153 @@
+import { between, hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
+import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { regionOf } from './regions';
+import { SPECIAL_PILOTS, type SpecialPilot } from './specialPilots';
+import { findSystem, SYSTEMS } from './systems';
+import { SPECIALS_SYSTEM } from './traffic';
+
+/** A named pilot who travels from system to system and is only ever found where they are. */
+export interface Roamer {
+	pilot: SpecialPilot;
+	/** IDs of the regions they keep to. Anywhere if left out. */
+	regions?: string[];
+}
+
+/** Seconds a pilot stays in a system before moving on, shortest and longest. */
+export const ROAMER_STAY: [number, number] = [45, 120];
+/** The last share of a stay, once they've picked where to go next. */
+const PLANNING = 0.5;
+/** Milliseconds from leaving one system to arriving in the next. */
+export const ROAMER_JUMP = 8_000;
+/** Each roamer starts the day somewhere new, so working out where they are never takes long. */
+const DAY = 24 * 3600_000;
+
+const travelling = (id: string, regions?: string[]): Roamer[] => {
+	const pilot = SPECIAL_PILOTS.find((one) => one.id === id);
+	return pilot ? [{ pilot, regions }] : [];
+};
+
+/** The named pilots who are always out travelling, never picked at random for a system. */
+export const ROAMERS: Roamer[] = [
+	...travelling('lefty-the-dingo', ['gutter']),
+	...travelling('the-duchess', ['inner', 'hallam-reach']),
+	...travelling('the-commodore', ['cordon', 'inner']),
+	...travelling('doctor-lumen', ['shoals', 'inner']),
+	...travelling('two-penny-joe')
+];
+
+export interface RoamerPlace {
+	roamer: Roamer;
+	/** Where they are, or are leaving while they jump. */
+	system: StarSystem;
+	/** Where they came from, if anywhere today. */
+	previous: StarSystem | null;
+	/** Where they go next, once they've picked. */
+	next: StarSystem | null;
+	/** Staying, picked where to go, or in hyperspace. */
+	phase: 'staying' | 'planning' | 'jumping';
+	/** When they arrived, and when they leave or, while jumping, arrive. Milliseconds since 1970. */
+	since: number;
+	until: number;
+	/** How far through the jump, 0 to 1. */
+	progress: number;
+}
+
+/** One stay in a system: when it starts and ends, and where they go after. */
+interface Leg {
+	system: StarSystem;
+	previous: StarSystem | null;
+	start: number;
+	leaves: number;
+	next: StarSystem;
+}
+
+const allowed = ({ regions }: Roamer, { id }: StarSystem) =>
+	id !== SPECIALS_SYSTEM && (!regions || regions.includes(regionOf(id)?.id ?? ''));
+
+/** Each roamer's stays so far today, so any time can be looked up without walking from the start again. */
+const walks = new Map<string, { day: number; random: Random; legs: Leg[] }>();
+
+function onward(roamer: Roamer, random: Random, from: StarSystem, previous: StarSystem | null) {
+	const options = from.links
+		.flatMap((id) => findSystem(id) ?? [])
+		.filter((to) => allowed(roamer, to));
+	// Going straight back is less likely, so they wander rather than pace.
+	const fresh = options.filter((to) => to !== previous);
+	const choices = fresh.length && random() < 0.85 ? fresh : options;
+	return choices[Math.floor(random() * choices.length)] ?? from;
+}
+
+function legAfter(roamer: Roamer, random: Random, leg: Leg): Leg {
+	const start = leg.leaves + ROAMER_JUMP;
+	const leaves = start + between(random, ROAMER_STAY) * 1000;
+	return {
+		system: leg.next,
+		previous: leg.system,
+		start,
+		leaves,
+		next: onward(roamer, random, leg.next, leg.system)
+	};
+}
+
+function firstLeg(roamer: Roamer, day: number): { random: Random; leg: Leg } | null {
+	const random = seededRandom(hashText(roamer.pilot.id) ^ Math.imul(day, 2654435761));
+	const places = SYSTEMS.filter((system) => allowed(roamer, system));
+	if (!places.length) return null;
+	const system = places[Math.floor(random() * places.length)];
+	const start = day * DAY;
+	const leaves = start + between(random, ROAMER_STAY) * 1000 * random();
+	return {
+		random,
+		leg: { system, previous: null, start, leaves, next: onward(roamer, random, system, null) }
+	};
+}
+
+/** Where a roamer is at a time. Everyone works out the same place from the clock alone. */
+export function roamerAt(roamer: Roamer, now: number): RoamerPlace | null {
+	const day = Math.floor(now / DAY);
+	let walk = walks.get(roamer.pilot.id);
+	if (!walk || walk.day !== day) {
+		const first = firstLeg(roamer, day);
+		if (!first) return null;
+		walk = { day, random: first.random, legs: [first.leg] };
+		walks.set(roamer.pilot.id, walk);
+	}
+	const { legs, random } = walk;
+	while (now >= legs[legs.length - 1].leaves + ROAMER_JUMP)
+		legs.push(legAfter(roamer, random, legs[legs.length - 1]));
+	let at = legs.length - 1;
+	while (at > 0 && legs[at].start > now) at--;
+	const { system, previous, next, start, leaves } = legs[at];
+	if (now >= leaves)
+		return {
+			roamer,
+			system,
+			previous,
+			next,
+			phase: 'jumping',
+			since: leaves,
+			until: leaves + ROAMER_JUMP,
+			progress: (now - leaves) / ROAMER_JUMP
+		};
+	const planning = now >= leaves - (leaves - start) * PLANNING;
+	return {
+		roamer,
+		system,
+		previous,
+		next: planning ? next : null,
+		phase: planning ? 'planning' : 'staying',
+		since: start,
+		until: leaves,
+		progress: 0
+	};
+}
+
+/** Where every roamer is at a time. */
+export const roamersAt = (now: number): RoamerPlace[] =>
+	ROAMERS.flatMap((roamer) => roamerAt(roamer, now) ?? []);
+
+/** The roamers in a system at a time, not counting those jumping out of it. */
+export const roamersIn = (systemId: string, now: number): RoamerPlace[] =>
+	roamersAt(now).filter(({ system, phase }) => system.id === systemId && phase !== 'jumping');
+
+export const isRoamer = (pilotId: string) => ROAMERS.some(({ pilot }) => pilot.id === pilotId);

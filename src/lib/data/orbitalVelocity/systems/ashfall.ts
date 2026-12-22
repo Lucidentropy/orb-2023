@@ -1,17 +1,24 @@
 import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { savedCounts } from '../asteroids';
+import { seededRandom } from '$lib/orbitalVelocity/random';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { withAdded } from '../addedObjects';
 import { savedTraffic } from '../traffic';
+import { starFor } from './generate';
 import ashfall from './ashfall.json';
 
 export const ASHFALL_SYSTEM: StarSystem = {
 	id: 'ashfall',
 	name: 'Ashfall',
 	map: { x: 130, y: -75 },
-	links: ['home', 'tidewrack', 'lantern', 'crown'],
-	objects: withAdded(ashfall, [placePlanet('ashfall', ashfall.ashfall)]),
+	links: ['home', 'tidewrack', 'lantern', 'crown', 'gatehouse'],
+	objects: withAdded(ashfall, [
+		'ashfall-star' in ashfall
+			? placePlanet('ashfall-star', ashfall['ashfall-star'])
+			: starFor(seededRandom(23), 'ashfall-star', 'Cinder', 0),
+		placePlanet('ashfall', ashfall.ashfall)
+	]),
 	light: savedLight(ashfall),
 	traffic: savedTraffic(ashfall),
 	sky: {

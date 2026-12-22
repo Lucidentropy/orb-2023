@@ -1762,7 +1762,9 @@ export interface StarSystem {
 	map: { x: number; y: number };
 	/** IDs of the systems ships can jump to from here. */
 	links: string[];
-	/** Planets, stations and so on, usually 0 to 6, drawn in this order. Ships start near the first one. */
+	/** Who runs it, which the map's Factions view shows. Its region's if left out, and nobody's if that has none. */
+	faction?: FactionId;
+	/** Planets, stations and so on, usually 0 to 6, drawn in this order. Ships start near the first they can land on. */
 	objects: SystemObject[];
 	light: SystemLight;
 	/** Null for a system that only players visit. */
@@ -1770,6 +1772,83 @@ export interface StarSystem {
 	sky: SystemSky;
 	/** Null for a system without any. */
 	asteroids: AsteroidField | null;
+}
+
+/** What sort of place a region is, which decides its usual traffic. */
+export type RegionKind = 'core' | 'maker' | 'military' | 'lawless' | 'frontier';
+
+/** A stretch of the map with its own owners and traffic, like a government's space in EV Nova. */
+export interface MapRegion {
+	id: string;
+	name: string;
+	description: string;
+	kind: RegionKind;
+	/** Its color on the map. */
+	color: LinearColor;
+	/** Who runs it, if anyone. */
+	faction?: FactionId;
+	/** A yard whose ships make up most of the traffic, and their share of it, 0 to 1. */
+	maker?: { id: ShipMakerId; share: number };
+	/** Pirates here pick fights with the player unprovoked, and hunter squads come looking. */
+	hostile?: {
+		/** The chance each second that a pirate within reach comes for the player. */
+		ambush: number;
+	};
+	/** IDs of its systems. */
+	systems: string[];
+}
+
+/** A cloud of gas on the map, drawn behind the systems. Systems inside it take its colors. */
+export interface MapNebula {
+	id: string;
+	name: string;
+	/** Its middle and size, in map units. */
+	x: number;
+	y: number;
+	radius: number;
+	/** How much longer than wide, 1 or more, and which way the long side points, in radians. */
+	stretch: number;
+	angle: number;
+	seed: number;
+	/** Brightest at 1. */
+	color: LinearColor;
+	accent: LinearColor;
+}
+
+export type SystemEventId =
+	| 'civil-war'
+	| 'pirate-raid'
+	| 'blockade'
+	| 'gold-rush'
+	| 'festival'
+	| 'quarantine'
+	| 'ion-storm';
+
+/** Something that happens in a system for a few hours, such as a civil war. */
+export interface SystemEventKind {
+	name: string;
+	description: string;
+	/** How it shows on the map: red for trouble, amber for caution, blue for the rest. */
+	tone: 'danger' | 'warning' | 'calm';
+	/** Ship groups it brings, added to the system's own. */
+	groups: Partial<Record<ShipGroupId, number>>;
+	/** Times as many ships at once as usual, 1 if left out. */
+	busy?: number;
+	/** The kinds of region it can happen in. */
+	regions: RegionKind[];
+	/** How long it lasts. */
+	hours: [number, number];
+	/** How often it's picked next to the others. */
+	weight: number;
+}
+
+/** One event going on somewhere. Times are milliseconds since 1970. */
+export interface SystemEvent {
+	id: string;
+	kind: SystemEventId;
+	system: string;
+	start: number;
+	end: number;
 }
 
 export interface StarLayer {

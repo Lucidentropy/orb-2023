@@ -6,8 +6,8 @@
 		/** A short line over the title. */
 		kicker?: string;
 		size?: 'normal' | 'wide' | 'widest' | 'full';
-		/** A tool's sidebar is open, so the window moves over. */
-		aside?: boolean;
+		/** A tool's sidebar is open, so the window moves over, or less for a narrow list beside it. */
+		aside?: boolean | 'narrow';
 		/** Takes all the height there is, so it holds its size as what's inside changes. */
 		tall?: boolean;
 		/** What's inside reaches the edges and scrolls by itself, such as a map. */
@@ -45,7 +45,7 @@
 <div
 	class={[
 		'layer pointer-events-none! absolute inset-0 z-30 flex items-center justify-center p-2 sm:p-6',
-		aside && 'sm:pl-126'
+		aside === 'narrow' ? 'sm:pl-82' : aside && 'sm:pl-126'
 	]}
 >
 	<section

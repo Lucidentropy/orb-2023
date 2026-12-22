@@ -91,7 +91,7 @@ export const testbedSystem = (): StarSystem => ({
 			...(testbed['test-wreck'] as StationPlace)
 		})
 	]),
-	light: savedLight(testbed),
+	light: savedLight(testbed, { global: true }),
 	traffic: savedTraffic(testbed, {
 		...DEFAULT_TRAFFIC,
 		most: 12,

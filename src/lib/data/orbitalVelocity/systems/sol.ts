@@ -12,7 +12,7 @@ export const SOL_SYSTEM: StarSystem = {
 	id: 'sol',
 	name: 'Sol',
 	map: { x: -240, y: 150 },
-	links: ['quillon'],
+	links: ['quillon', 'washer', 'saltmarsh'],
 	objects: withAdded(sol, [
 		placePlanet('sol-sun', sol['sol-sun']),
 		placePlanet('sol-mercury', sol['sol-mercury']),

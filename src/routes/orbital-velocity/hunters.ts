@@ -45,10 +45,15 @@ export class Hunted {
 
 	/**
 	 * Counts down while the player is out in space with nobody after them. Returns a squad when one
-	 * turns up, and how far from the player it drops out of hyperspace.
+	 * turns up, and how far from the player it drops out of hyperspace. In `lawless` space squads come
+	 * whether or not anyone has put a price on the player.
 	 */
-	step(dt: number, free: boolean): { squad: HunterSquad; distance: number } | null {
-		if (!this.on || !free) return null;
+	step(
+		dt: number,
+		free: boolean,
+		lawless = false
+	): { squad: HunterSquad; distance: number } | null {
+		if ((!this.on && !lawless) || !free) return null;
 		this.wait -= dt;
 		if (this.wait > 0) return null;
 		this.wait = between(HUNTER_WAIT);

@@ -1,11 +1,13 @@
 import { dev } from '$app/environment';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { asteroidCounts, savedCounts } from '../asteroids';
+import { seededRandom } from '$lib/orbitalVelocity/random';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
 import { savedTraffic } from '../traffic';
+import { starFor } from './generate';
 import home from './home.json';
 
 export const HOME_SYSTEM: StarSystem = {
@@ -14,6 +16,9 @@ export const HOME_SYSTEM: StarSystem = {
 	map: { x: 0, y: 0 },
 	links: ['ashfall', 'tidewrack', 'quillon', ...(dev ? ['testbed'] : [])],
 	objects: withAdded(home, [
+		'home-star' in home
+			? placePlanet('home-star', home['home-star'])
+			: starFor(seededRandom(41), 'home-star', 'Orb', 2),
 		placePlanet('orb-prime', home['orb-prime']),
 		placeStation('ring', {
 			id: 'orb-station',
