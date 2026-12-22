@@ -43,10 +43,9 @@ function outlineOf({ parts }: ShipShape): Outline {
 				});
 			}
 		} else if ('plan' in part) {
-			// One piece for each edge of the outline, so a tapered hull narrows where it should.
-			const plan = part.mirror
-				? [...part.plan, ...part.plan.map(([x, y]) => [-x, y] as [number, number])]
-				: part.plan;
+			// One piece for each edge of the outline, so a tapered hull narrows where it should. A
+			// mirrored plan's other half is the same width, so only its own edges are read.
+			const { plan } = part;
 			plan.forEach(([x0, y0], i) => {
 				const [x1, y1] = plan[(i + 1) % plan.length];
 				if (y0 === y1) return;

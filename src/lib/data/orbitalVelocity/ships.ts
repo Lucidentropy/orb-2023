@@ -1,3 +1,11 @@
+import { reprieve } from './reprieve';
+import { sunStreak } from './sunStreak';
+import { lastWatch } from './lastWatch';
+import { skylark } from './skylark';
+import { longExposure } from './longExposure';
+import { cleft } from './cleft';
+import { driftwood } from './driftwood';
+import { dawnWheel } from './dawnWheel';
 import { LATE_SHOW } from './lateShow';
 import * as facets from './facetShips';
 import * as vintage from './vintageShips';
@@ -51,6 +59,7 @@ import {
 import { WAYBILL } from './waybill';
 import { BATTLECRUISER, CORVETTE, CRUISER, DESTROYER, DREADNOUGHT, SPEARHEAD } from './warships';
 import { BRICK, DEFENSE_PLATFORM, DRONE, THRESHOLD, WREN } from './specialShips';
+import { SHIP_IDENTITIES } from './shipIdentities';
 
 /** A ship's entry in `shipLooks.json`, which leaves out whatever is the same as it starts with. */
 export type SavedShipLook = Partial<Omit<ShipLook, 'colors' | 'details'>> & {
@@ -100,6 +109,7 @@ function shipClass(design: ShipDesign): ShipClass {
 	const saved = (shipLooks as unknown as Record<ShipClassId, SavedShipLook>)[id];
 	return {
 		...design,
+		identity: SHIP_IDENTITIES[id],
 		stats: shipStats[id],
 		exhaust: shipExhaust[id] as ShipExhaust,
 		look: {
@@ -168,6 +178,14 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	crucible: shipClass(catalog.crucible),
 	threshold: shipClass(THRESHOLD),
 	'late-show': shipClass(LATE_SHOW),
+	'reprieve': shipClass(reprieve),
+	'sun-streak': shipClass(sunStreak),
+	'last-watch': shipClass(lastWatch),
+	'skylark': shipClass(skylark),
+	'long-exposure': shipClass(longExposure),
+	'cleft': shipClass(cleft),
+	'driftwood': shipClass(driftwood),
+	'dawn-wheel': shipClass(dawnWheel),
 	'hall-pass': shipClass(vintage.hall_pass),
 	'double-lift': shipClass(facets.double_lift),
 	'crossjack': shipClass(facets.crossjack),

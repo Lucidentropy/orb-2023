@@ -1,0 +1,109 @@
+import type { ShipClassId } from '$lib/types/orbitalVelocity';
+
+/**
+ * What each ordinary ship should look and feel like, in a sentence, to steer its model as it's
+ * reworked. Never shown in the game. Special ships and escorts have none.
+ */
+export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
+	shuttle:
+		'A boxy, bolted-together starter craft with a big square cockpit window, chunky landing skids and scuffed orange-trimmed panels: humble, friendly and a little toy-like.',
+	scout:
+		'A narrow, needle-light explorer with a slim teardrop cockpit, thin swept fins and oversized sensor tips, built to look quick from every angle.',
+	courier:
+		'A long, lean runner with a slender fuselage and a streamlined cargo pod hung on each flank, like a racing dart carrying two suitcases.',
+	fighter:
+		'A compact navy dogfighter: two big engine pods, sharp forward-swept wings and a single bubble canopy, aggressive and purposeful.',
+	'heavy-fighter':
+		'A brutish twin-boom fighter, the cockpit wedged between two fat engines that each have a cannon barrel running straight through its middle.',
+	gunboat:
+		'A wide, curved flying wing with a gun pod on each tip and a turret ring on its back, low and menacing like a manta ray.',
+	miner:
+		'An industrial grinder with a ship attached: a huge toothed intake drum up front, hoppers and gravel tanks behind, dusty and dented work paint.',
+	'light-freighter':
+		'A compact workhorse hauler with a central keel and boxy cargo pods clamped along it, plain plates and visible bolts.',
+	kestrel:
+		'A missile with a seat: a long, pointed, polished hull, tiny canards, a narrow canopy far back and racks of weapons tucked flush along its sides.',
+	lighter:
+		'A harbor freight lighter: a small pressure cabin and two tall drives straddling an open cradle that holds one detachable cargo block, pale shell over dark frame.',
+	moth: 'Two long, pale pressure bottles strapped side by side ahead of a tiny tug, joined by an open dark truss with the pilot peering through the gap.',
+	puffin:
+		'A stubby, cheerful harbor pilot boat with a rounded glass observation deck on top, tool racks and winches slung under the belly, pale with a blue drive band.',
+	clipper:
+		'A long, slim, elegant trader with a sharp prow and swept lines, like an old sailing clipper turned into a starship.',
+	'blockade-runner':
+		'A rounded, lathe-smooth smuggler in gunmetal grey, sleek and windowless, with four big engines clustered at the back for leaving early.',
+	corvette:
+		'A small, scrappy warship with a hammerhead bow, armored casemates down both sides, a little bridge and a gun at each end of the hammer.',
+	lancet:
+		'One very long rail gun with a ship built around it: a slender spine, the cockpit perched over the breech and stabilizing fans in the shoulders.',
+	nacre:
+		'A sleek patrol ship with a row of independent, pearl-like sensor balls along its back, each free to swivel, pale and watchful.',
+	petrel:
+		'A military field transport with a small flight deck, two rows of cabins, twin dorsal intakes and a broad tail stabilizer, wings carrying stores pods clear of the loading ramp.',
+	liner:
+		'A gleaming luxury cruise ship with stacked white decks, rows of lit windows, a pool and a long glass roof, more resort than vessel.',
+	tanker:
+		'A long central pipe threaded through rings of round pressure tanks, with a faceted stern, three shrouded engines and radiator fins: hazardous and careful.',
+	'heavy-freighter':
+		'A huge, slow hauler: a long open ribcage of frames packed with stacks of real-sized containers, a loading crane on top and a small cab at the front.',
+	pathfinder:
+		'A long-range explorer built around a giant antenna ring the size of a house, with a compact habitat hull through its middle, green-lit and curious.',
+	destroyer:
+		'A blunt navy gun platform: four long parallel gun barrels with a reactor and a crew section bolted behind them, all business.',
+	'bulk-hauler':
+		'A line of enormous pressurized rings strung along one spine, each big enough to get lost in, with a tiny crew section at the small end.',
+	longhaul:
+		'A long, heavy armed freighter with its cargo hold slung underneath, gun decks down each side and its engines set into an armored recess at the back.',
+	battlecruiser:
+		'A fast capital warship that is mostly engine: a long hull lined with turrets, ending in a massive drive block, lean and dangerous.',
+	cruiser:
+		'A long grey wedge of a line warship, covered in turrets, with stepped decks and a bridge tower, the kind of ship others make way for.',
+	sounding:
+		'A science and survey cruiser with a deep scanner running down its axis and two outriggers carrying the drives clear of the instrument bay.',
+	waybill:
+		'A container train: four tractor pods at the front pulling a long row of sealed cassettes that unload sideways, practical and railway-like.',
+	mantle:
+		'A broadside warship in heavy armor: flat, sharp-edged plating, an armor belt along its decks, stepped plates down its spine and open gun wells down both sides.',
+	caliper:
+		'An assault warship with hooked jaws: bow batteries on separate spars reaching forward, and recessed service bays sheltering flight crews behind them.',
+	dreadnought:
+		'A fleet flagship the size of a district: two long prongs around a launch deck, stepped armored decks, gun batteries down both sides, a command tower and a massive drum-engine block.',
+	breakwater:
+		'A fleet carrier and artillery ship: launch lanes down both sides, drone works along its spine, an island crowded with radar and four huge artillery turrets.',
+	spearhead:
+		'A colossal flying arrowhead with a long hangar down its back, crowded with deck detail and fighters, overwhelming in scale.',
+	dinghy:
+		'A tiny inflatable life raft with a little tent over it and one small drive: soft, orange and hopeful.',
+	jitney:
+		'A stretched passenger shuttle with a long row of windows down both sides, like a bus that learned to fly.',
+	handcart:
+		'A cab, a bare spine and six plain cargo boxes clamped along it: about as simple as a working ship gets.',
+	doorstop:
+		'A thick, flat wedge of armor plate with a single seat buried in it and no wings, heavy and stubborn.',
+	azimuth:
+		'A small, rounded starter fighter in the Meridian style: smooth hull, swept wings with marked tips and a pair of fins leaning outward.',
+	zenith:
+		'A Meridian interceptor that is mostly intake and drive: a big gaping air scoop, a slim cockpit and the catalog’s swept wings and outward-leaning fins.',
+	picket:
+		'A small carrier fighter with folding wings and a stubby body, made to hang on a launch rack, no room for anything but the pilot and the guns.',
+	sledge:
+		'A slab-sided Harrow bomber built around two launch tubes as long as itself, flat armored faces and no wings, slow and unbothered.',
+	bailiff:
+		'A crisp patrol cutter in navy colors, with a forward cabin, side lights and a gun mount, official-looking and slightly smug.',
+	transit:
+		'The middle Meridian ship: a rounded, balanced all-rounder with a modest cargo bay and the catalog’s swept wings and outward-leaning fins.',
+	sextant:
+		'The top of the Meridian catalog: the same rounded lines with a long gun boom along each side of the bow, a bounty hunter’s gunship.',
+	chandler:
+		'A sturdy, boxy merchantman with a gun tub on each corner, bolted plates and a hold that looks well used.',
+	warden:
+		'A navy frigate with clean lines, a bridge, turret mounts and escort lights: the smallest ship that looks like it can hold a system alone.',
+	drover:
+		'A sleek private jet of a freighter in glossy pale paint over graphite, with a tinted glass band, slim nacelles and twelve sealed canisters slung along its sides.',
+	mortar:
+		'A Harrow siege gunship: six long guns in two stepped galleries on a thick, flat-faced armored hull with no wings.',
+	caravan:
+		'A broad freighter with three landing pads on its roof and its sides lined with rows of small fighter bays, each closed by a glowing blue forcefield.',
+	crucible:
+		'A massive Harrow armored cruiser with a separate armored hull on each side to take the first hits, flat faces, thick plate and no wings.'
+};

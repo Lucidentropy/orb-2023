@@ -9,6 +9,9 @@
 	import { activeTheme } from '$lib/stores/themeStore';
 	import { themeFilters } from '$lib/data/themes/themes';
 
+	/** Hides the art and nav, while the fonts and page counting in the head stay. */
+	let { hidden = false }: { hidden?: boolean } = $props();
+
 	const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(page.url.hostname);
 
 	function countGoatCounterPageview(path: string, attempt = 0) {
@@ -89,7 +92,7 @@
 	{/if}
 </svelte:head>
 
-<header class="relative z-20">
+<header class="relative z-20" {hidden}>
 	<div
 		class="header-art relative flex bg-[#02080f] h-36 w-screen items-center justify-center overflow-hidden md:h-48"
 		style:filter={themeFilters[$activeTheme] ?? null}

@@ -60,7 +60,7 @@
     {/if}
     <div id="webamp-container" class="relative h-0 z-10"></div>
     {#if !page.data?.hideChrome}
-        <Header />
+        <Header hidden={page.data?.hideHeader} />
     {/if}
     <div class={['flex-1', page.data?.fillPage && 'min-h-96']} data-page-slot="">
         <svelte:boundary>

@@ -200,11 +200,13 @@
 		/** Back from a game, so it waits for the player even with auto-load on. */
 		returned: boolean;
 		onresize: () => void;
+		/** The site's header above the game, which the player can hide, or null where it can't be. */
+		header: { hidden: boolean; toggle: () => void } | null;
 		/** Ends the game and goes back to the title screen. */
 		onquit: (pilot: PilotSave) => void;
 	}
 
-	let { small, account, rights, returned, onresize, onquit }: Props = $props();
+	let { small, account, rights, returned, onresize, header, onquit }: Props = $props();
 
 	const options = new PlayerOptions();
 	/** Shown in place of the pilot's name on the dev server while Claude Code is working. */
@@ -403,6 +405,8 @@
 	let startWhenReady = false;
 	/** How much of the bottom of the view the buttons take up. */
 	let barHeight = $state(0);
+	/** Pixels from the right of the view to the left edge of the radar and what's under it. */
+	let hudRight = $state(0);
 	/** In the small view the buttons are under the game instead of on top of it. */
 	let boxed = $derived(small && !full);
 	let notice = { text: '', until: 0 };
@@ -2838,6 +2842,8 @@
 				(h - (boxed ? 0 : barHeight) - HUD_GAP) / hudSize
 			);
 			marks.restore();
+			const right = Math.round((w - hud.left) * hudSize);
+			if (right !== hudRight) hudRight = right;
 			drawHints(marks, palette, w, h);
 			if (garbled) {
 				ungarble(marks);
@@ -2853,7 +2859,7 @@
 				stats.draw(
 					marks,
 					w < 640 ? w - HUD_GAP : w - (w - hud.left) * hudSize - HUD_GAP,
-					w < 640 ? hud.bottom * hudSize : HUD_GAP,
+					w < 640 ? hud.bottom * hudSize : header && !full ? HUD_GAP + 36 : HUD_GAP,
 					palette
 				);
 			stats.end(
@@ -2937,6 +2943,19 @@
 			onkeyup={(e) => onKey(e, false)}
 			onblur={releaseKeys}
 		></canvas>
+		{#if header && !full && hudRight}
+			<button
+				class={[
+					'game-btn-secondary absolute top-2.5 items-center gap-2',
+					header.hidden ? 'inline-flex' : 'hidden md:inline-flex'
+				]}
+				style:right="{hudRight + 8}px"
+				onclick={header.toggle}
+				><span aria-hidden="true">{header.hidden ? '▼' : '▲'}</span>{header.hidden
+					? 'Show header'
+					: 'Hide header'}</button
+			>
+		{/if}
 		<canvas
 			bind:this={overlay}
 			aria-hidden="true"

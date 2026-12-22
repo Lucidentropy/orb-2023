@@ -2,7 +2,12 @@
 	import { invalidate } from '$app/navigation';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
-	import { SMALL_VIEW, VIEW_COOKIE } from '$lib/data/orbitalVelocity/viewSize';
+	import {
+		HEADER_COOKIE,
+		HIDDEN_HEADER,
+		SMALL_VIEW,
+		VIEW_COOKIE
+	} from '$lib/data/orbitalVelocity/viewSize';
 	import type { PilotSave } from '$lib/types/orbitalVelocity';
 	import GameCanvas from '../GameCanvas.svelte';
 
@@ -44,6 +49,12 @@
 		document.cookie = `${VIEW_COOKIE}=${view}; path=/orbital-velocity; max-age=31536000; samesite=lax`;
 		void invalidate('orbital-velocity:view');
 	}
+
+	function toggleHeader() {
+		const value = data.hideHeader ? '' : HIDDEN_HEADER;
+		document.cookie = `${HEADER_COOKIE}=${value}; path=/orbital-velocity; max-age=${value ? 31536000 : 0}; samesite=lax`;
+		void invalidate('orbital-velocity:view');
+	}
 </script>
 
 <PageMeta
@@ -77,6 +88,7 @@
 				small={!data.fillPage}
 				returned={visit > 0}
 				onresize={resize}
+				header={data.fillPage ? { hidden: data.hideHeader, toggle: toggleHeader } : null}
 				onquit={(pilot) => {
 					left = pilot;
 					visit++;
