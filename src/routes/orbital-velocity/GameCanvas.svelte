@@ -2215,6 +2215,7 @@
 		const hyperspace = new HyperspaceRenderer(stage);
 		hyperspace.start().catch((err) => console.error('[orbital-velocity] hyperspace failed:', err));
 		ships = new ShipRenderer(stage, SHIPS);
+		ships.shadows = true;
 		ships.start().catch((err) => console.error('[orbital-velocity] ships failed:', err));
 
 		wrecks = new Wrecks(ships);

@@ -49,6 +49,7 @@ import type { Stage } from './stage';
 import { nextFrame } from './pause';
 import { buildShipInWorker } from './shipMeshes';
 import { splitMesh } from './wreckMesh';
+import { bakeOutline, CAST_GLSL, CAST_UNIFORMS, MOST_CASTERS, ShipShadows } from './shipShadows';
 
 /** The most canvas pixels across a ship is drawn with, unless that many of it are on screen. */
 const MOST_PIXELS = 2048;
@@ -154,6 +155,8 @@ ${SUN_GLSL}
 ${DAMAGE_GLSL}
 
 ${SURFACE_GLSL}
+
+${CAST_GLSL}
 
 /** Where this is on the hull, with both sides of the ship the same. */
 vec2 onHull() {
@@ -320,6 +323,11 @@ void main() {
 	}
 	float sun = max(dot(normal, uSun), 0.0) * (1.0 - inside);
 	float shine = pow(max(dot(normal, normalize(uSun + vec3(0, 0, 1))), 0.0), 24.0);
+	if (uCasters > 0 && sun + shine > 0.0) {
+		float unshaded = 1.0 - castShadow();
+		sun *= unshaded;
+		shine *= unshaded;
+	}
 	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * uSunColor * sun + vec3(0.2, 0.24, 0.33) * (0.6 + 0.4 * normal.z));
 	lit += uSunColor * shine * mix(0.08, 0.9, vLook.z) * uShine * gleam * (1.0 - matte);
 	// A star is so big and close that its light wraps some way around the ship.
@@ -408,6 +416,8 @@ interface BuiltShip {
 	/** The same for the parts that spin. */
 	spinners: (ModelMesh | undefined)[];
 	heights?: WebGLTexture;
+	/** What other ships are shaded by, made when it's first drawn with shadows on. */
+	outline?: WebGLTexture;
 	/** Its main battery, once it has been drawn, for each kind it has carried. */
 	batteries?: Partial<Record<WeaponLook, WeaponMesh>>;
 	/** Half the square it fits in however it turns, in model units. */
@@ -582,6 +592,7 @@ export class ShipRenderer {
 	private styles = new Map<ShipClassId, ExhaustStyles>();
 	private state: 'loading' | 'ready' | 'failed' = 'loading';
 	private disposed = false;
+	private casts = new ShipShadows();
 
 	constructor(
 		private stage: Stage,
@@ -597,6 +608,8 @@ export class ShipRenderer {
 	leaning = true;
 	/** Whether ships get their full detail however small they are, for pictures rather than the game. */
 	finest = false;
+	/** Whether ships cast shadows on each other, which only makes sense where they share a system. */
+	shadows = false;
 
 	get ready(): boolean {
 		return this.state !== 'loading';
@@ -645,9 +658,13 @@ export class ShipRenderer {
 			'uStarFrom',
 			'uStarLight',
 			'uHaze',
-			'uHazeAt'
+			'uHazeAt',
+			...CAST_UNIFORMS
 		])
 			this.uniforms[`hull.${name}`] = gl.getUniformLocation(this.hull, name);
+		gl.useProgram(this.hull);
+		for (let i = 0; i < MOST_CASTERS; i++)
+			gl.uniform1i(gl.getUniformLocation(this.hull, `uCastMap${i}`), i + 1);
 		for (const name of ['uPlace', 'uRadius', 'uReach', 'uFlame', 'uStrength'])
 			this.uniforms[`glow.${name}`] = gl.getUniformLocation(this.glow, name);
 
@@ -782,10 +799,15 @@ export class ShipRenderer {
 		spinners,
 		shell,
 		heights,
+		outline,
 		batteries = {},
 		pieces = []
 	}: BuiltShip): void {
 		if (heights) this.gl.deleteTexture(heights);
+		if (outline) {
+			this.casts.drop(outline);
+			this.gl.deleteTexture(outline);
+		}
 		if (shell) this.shields.discard(shell);
 		const guns = Object.values(batteries).flatMap(({ base, barrels }) => [base, barrels]);
 		const loose = pieces.map(({ mesh }) => mesh);
@@ -1092,8 +1114,13 @@ export class ShipRenderer {
 		const capital = !!shape.engines[0]?.segments;
 		const shade = capital && mesh === built.meshes[0] && !weaponsAlone;
 		if (shade) built.heights ??= deckHeights(gl, mesh);
+		const casting = this.shadows && !weaponsAlone && !pieces && (wreck?.shown ?? 1) > 0.5;
+		if (casting) built.outline ??= bakeOutline(gl, mesh, built.reach, stats.length >= 400);
 		startCrop(stage, crop, true);
 		this.setRotation(ship.angle, this.leaning && !wreck ? motion.lean * stats.lean : 0);
+		const placed = ShipShadows.placed(stage, x, y, half, built.reach);
+		if (casting) this.casts.keep(id, placed, this.rotation, built.outline!);
+		else this.casts.forget(id);
 		const powered = look.powered && !wreck?.dark;
 		const throttle = wreck?.dark ? 0 : motion.throttle;
 		const damage = Math.max(look.damage, wreck?.damage ?? 0);
@@ -1102,6 +1129,8 @@ export class ShipRenderer {
 		gl.uniform1i(this.uniforms['hull.uDeckShade'], shade ? 1 : 0);
 		gl.uniform1i(this.uniforms['hull.uBellyShade'], shape.bellyShade ? 1 : 0);
 		gl.bindTexture(gl.TEXTURE_2D, shade ? built.heights! : null);
+		if (this.shadows && !weaponsAlone) this.casts.use(gl, this.uniforms, id, placed, light.sun);
+		else gl.uniform1i(this.uniforms['hull.uCasters'], 0);
 		gl.uniformMatrix3fv(this.uniforms['hull.uRotation'], false, this.rotation);
 		gl.uniform1f(this.uniforms['hull.uReach'], reach);
 		gl.uniform1f(this.uniforms['hull.uPanels'], panelsFor(stats.length) * (shape.panels ?? 1));
