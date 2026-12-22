@@ -1,5 +1,6 @@
 import { applyCodexEdits } from './codexEdits';
 import type { FactionId, ShipClassId, ShipLook } from '$lib/types/orbitalVelocity';
+import type { RarityId } from './rarities';
 import { SHIPS, type SavedShipLook } from './ships';
 
 /** Someone with a name and a ship that always looks the same. There's only ever one of each around. */
@@ -14,6 +15,8 @@ export interface SpecialPilot {
 	look: SavedShipLook;
 	/** Always arrives with the escorts of its ship's fleet in `FLEETS`. */
 	escorted?: boolean;
+	/** Changed from the Codex. */
+	rarity: RarityId;
 }
 
 export const SPECIAL_PILOTS: SpecialPilot[] = [
@@ -22,6 +25,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		greeting: 'Still flying, still rusting. What do you want?',
 		name: 'Old Marrow',
 		ship: 'blockade-runner',
+		rarity: 'common',
 		look: {
 			finish: 3,
 			wear: 0.85,
@@ -35,6 +39,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		greeting: 'You have excellent taste in people to call.',
 		name: 'Captain Vesper',
 		ship: 'kestrel',
+		rarity: 'common',
 		faction: 'gold',
 		look: {
 			finish: 2,
@@ -48,6 +53,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		greeting: 'One does not usually take calls. But go on.',
 		name: 'The Duchess',
 		ship: 'liner',
+		rarity: 'common',
 		faction: 'gold',
 		look: {
 			finish: 2,
@@ -61,6 +67,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		greeting: 'Make it quick. I’m not in the mood, and I’m never in the mood.',
 		name: 'Iron Bettina',
 		ship: 'gunboat',
+		rarity: 'common',
 		faction: 'red',
 		look: {
 			finish: 1,
@@ -74,6 +81,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		greeting: 'The Commodore speaking. Stand up straight, I can hear it.',
 		name: 'The Commodore',
 		ship: 'cruiser',
+		rarity: 'common',
 		faction: 'blue',
 		look: {
 			finish: 1,
@@ -86,6 +94,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		greeting: 'Got anything you don’t want? I’ll give you two for it.',
 		name: 'Two-Penny Joe',
 		ship: 'light-freighter',
+		rarity: 'common',
 		look: {
 			wear: 1,
 			seed: 8,
@@ -102,6 +111,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		greeting: 'Oh, hello! Are you seeing these readings too?',
 		name: 'Doctor Lumen',
 		ship: 'pathfinder',
+		rarity: 'common',
 		faction: 'white',
 		look: {
 			finish: 2,
@@ -114,6 +124,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		greeting: 'Are you eating enough, dear? You look thin on the scanner.',
 		name: 'Grandmother Ash',
 		ship: 'tanker',
+		rarity: 'common',
 		faction: 'gold',
 		look: {
 			finish: 3,
@@ -127,6 +138,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		greeting: 'Hi! Can’t stop! Bye!',
 		name: 'Quickstep',
 		ship: 'scout',
+		rarity: 'common',
 		look: {
 			finish: 2,
 			shine: 2.2,
@@ -139,6 +151,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		greeting: '… I’m listening.',
 		name: 'Widow Tern',
 		ship: 'heavy-fighter',
+		rarity: 'common',
 		faction: 'white',
 		look: {
 			finish: 3,
@@ -154,6 +167,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'Yes, it’s supposed to make that noise. And whatever they say I owe, I already paid it.',
 		name: 'Shortcut Cass',
 		ship: 'pigeon',
+		rarity: 'mythical',
 		look: {}
 	},
 	{
@@ -162,6 +176,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'Hello, this is the captain. Yes, a real one. No, you can’t speak to a grown-up.',
 		name: 'The Substitute',
 		ship: 'field-trip',
+		rarity: 'mythical',
 		look: {}
 	},
 	{
@@ -170,6 +185,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'Lefty the Dingo. Yes, the one you’ve heard about. Hand over the cargo and we all go home.',
 		name: 'Lefty the Dingo',
 		ship: 'jawbone',
+		rarity: 'rare',
 		faction: 'pirates',
 		escorted: true,
 		look: {}
@@ -180,6 +196,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'We are the Blargh. We have voted, and you will be joining us. Objecting is pointless, but there is a form.',
 		name: 'The Committee',
 		ship: 'blargh-cube',
+		rarity: 'rare',
 		look: {}
 	},
 	{
@@ -188,6 +205,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'This is not a moon, and that is not a weak point. Move along before I have to fill in a report.',
 		name: 'Station Manager Grint',
 		ship: 'the-orb',
+		rarity: 'time-lost',
 		look: {}
 	},
 	{
@@ -196,6 +214,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'Scanning your transmission for indecency. Oh. Oh my. Please hold while I look away.',
 		name: 'Miss Prim',
 		ship: 'chaperone',
+		rarity: 'rare',
 		look: {}
 	},
 	{
@@ -203,6 +222,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		greeting: 'Red Seven standing by. Has anyone seen Red Six? He had the map.',
 		name: 'Red Seven',
 		ship: 'extra-wing',
+		rarity: 'rare',
 		faction: 'red',
 		look: {}
 	},
@@ -212,6 +232,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'Bomber 4471 reporting. I clipped the hangar door again, so if anyone asks, it was like that already.',
 		name: 'Pilot 4471',
 		ship: 'toe-stubber',
+		rarity: 'rare',
 		look: {}
 	},
 	{
@@ -220,6 +241,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'Fighter 4472. No shield, no jump drive, and 4471 has the only map. This is fine. Everything is fine.',
 		name: 'Pilot 4472',
 		ship: 'toe-fighter',
+		rarity: 'rare',
 		look: {}
 	},
 	{
@@ -228,6 +250,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'Interceptor 4473. The call sign is Nibbles. I did not pick it, and I only bit the one freighter.',
 		name: 'Nibbles',
 		ship: 'toe-biter',
+		rarity: 'rare',
 		look: {}
 	},
 	{
@@ -236,6 +259,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'Stand clear of the nozzle. Last week someone left it on blow and we buried a moon in dust.',
 		name: 'The Head Housekeeper',
 		ship: 'spring-clean',
+		rarity: 'mythical',
 		look: {}
 	},
 	{
@@ -244,6 +268,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			'ROCKET! SALUTE! GREETING! Sorry, the robot only answers if I shout what it’s doing.',
 		name: 'Kenji Blaze',
 		ship: 'space-robot',
+		rarity: 'rare',
 		faction: 'white',
 		look: {}
 	}

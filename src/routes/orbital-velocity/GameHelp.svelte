@@ -23,6 +23,10 @@
 		['Q', 'Pick which launcher X fires, or all of them at once.'],
 		['Mouse wheel', 'Zoom in on your ship, or out to see more around it.'],
 		['Z', 'Light the afterburner, if you have one fitted.'],
+		[
+			'F',
+			'Fade out for a few seconds, if you have Fade fitted. Ships after you lose track of you.'
+		],
 		['Tab or click', 'Target a ship, planet or station. Tab starts with the closest ship.'],
 		['Y', 'Hail the ship you have targeted.'],
 		[

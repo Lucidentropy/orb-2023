@@ -1,5 +1,6 @@
 import type { Random } from '$lib/orbitalVelocity/random';
 import type {
+	DamageType,
 	FactionId,
 	MountKind,
 	OutfitId,
@@ -10,12 +11,20 @@ import type {
 import { hardpointsOf, OUTFITS } from './outfits';
 import { SHIPS } from './ships';
 import { temperamentOf, type TemperamentId } from './temperaments';
+import { armedCount, tierArms } from './tierArms';
 import { WEAPON_EDITIONS, WEAPONS } from './weapons';
 
-/** What a ship that nobody is playing arms itself from. Guns and turrets are picked from the lists at random. */
+/**
+ * What a ship that nobody is playing arms itself from. Most follow their tier (`tierArms`), and a kit
+ * with its own lists arms every hardpoint from those instead. Weapons are picked at random.
+ */
 interface Kit {
-	gun: OutfitId[];
-	turret: OutfitId[];
+	gun?: OutfitId[];
+	turret?: OutfitId[];
+	/** Keeps to the tier's weapons of these kinds, where it has any. */
+	damage?: DamageType[];
+	/** Guns it might have on top of its tier's. */
+	extra?: OutfitId[];
 	/** The chance that each weapon is one of these editions rather than the usual one. */
 	editions?: Partial<Record<WeaponEditionId, number>>;
 	/** The chance that its last gun is a launcher, in place of the usual odds for its temperament. */
@@ -24,14 +33,12 @@ interface Kit {
 
 export type KitId = 'energy' | 'kinetic' | 'mixed' | 'pirates' | 'hunters' | 'drones';
 
-/** Plain weapons only: enough to shoot back with, and nothing a new pilot can't survive. */
 const KITS: Record<KitId, Kit> = {
-	energy: { gun: ['laser'], turret: ['laser-turret'] },
-	kinetic: { gun: ['autocannon'], turret: ['autocannon-turret'] },
-	mixed: { gun: ['laser', 'autocannon'], turret: ['laser-turret', 'autocannon-turret'] },
+	energy: { damage: ['energy', 'thermal', 'emp'] },
+	kinetic: { damage: ['kinetic', 'explosive'] },
+	mixed: {},
 	pirates: {
-		gun: ['autocannon', 'laser', 'rocket-pod'],
-		turret: ['autocannon-turret', 'laser-turret'],
+		extra: ['rocket-pod'],
 		editions: { salvaged: 0.3, damaged: 0.2, smuggled: 0.1 }
 	},
 	hunters: {
@@ -40,14 +47,14 @@ const KITS: Record<KitId, Kit> = {
 		editions: { tuned: 0.2, smuggled: 0.2, salvaged: 0.1 },
 		launcher: 0.8
 	},
-	drones: { gun: ['laser', 'pulse-laser', 'autocannon', 'rotary-cannon'], turret: [] }
+	drones: { gun: ['laser', 'pulse-laser', 'autocannon', 'rotary-cannon'], turret: [], launcher: 0 }
 };
 
 /**
  * For testing how ships use each weapon: fighters arm every hardpoint with anything that fits it,
  * whatever its weight.
  */
-const FIGHTERS_TRY_EVERYTHING = true;
+const FIGHTERS_TRY_EVERYTHING = false;
 /** Ships shorter than this with guns count as fighters, as `tacticFor` flies them. */
 const FIGHTER_LENGTH = 100;
 
@@ -73,6 +80,8 @@ const LAUNCHERS: Record<'small' | 'big', OutfitId[]> = {
 	big: ['missile-launcher', 'torpedo-tube', 'swarm-rack', 'emp-torpedo-tube', 'stiletto-launcher']
 };
 const BIG_LAUNCHERS = 150;
+/** Ships below this tier never carry a launcher, unless their kit says otherwise. */
+const LAUNCHERS_FROM = 3;
 /** The chance that a ship has a launcher in place of its last gun. */
 const LAUNCHER_ODDS: Record<TemperamentId, number> = {
 	warship: 0.45,
@@ -89,9 +98,19 @@ const WEAPON_SPACE = 0.7;
 
 const pickFrom = <T>(list: T[], random: Random): T => list[Math.floor(random() * list.length)];
 
+/** The tier's weapons of the kit's kinds, or all of them if it has none of those. */
+function poolOf(list: OutfitId[], kit: Kit, extra: OutfitId[] = []): OutfitId[] {
+	const { damage } = kit;
+	const kept = damage
+		? list.filter((id) => damage.includes(WEAPONS[OUTFITS[id].weapon!].type))
+		: list;
+	return [...(kept.length ? kept : list), ...extra];
+}
+
 /**
- * The weapons on a ship that nobody is playing: something basic on every hardpoint, as far as
- * there's room. `random` should come from the ship's own ID, so that everyone sees the same guns.
+ * The weapons on a ship that nobody is playing: as many and as good as its tier and role give it,
+ * as far as there's room. `random` should come from the ship's own ID, so that everyone sees the
+ * same guns.
  */
 export function npcFit(
 	id: ShipClassId,
@@ -109,29 +128,44 @@ export function npcFit(
 	const kit =
 		KITS[kitId ?? (pirate ? 'pirates' : pickFrom(['energy', 'kinetic', 'mixed'] as const, random))];
 	const hardpoints = hardpointsOf(id);
-	const turrets = hardpoints.filter(({ mount }) => mount === 'turret').length;
-	const odds = kit.launcher ?? LAUNCHER_ODDS[temperamentOf(ship, faction).id];
-	const launcherAt =
-		random() < odds ? hardpoints.findLastIndex(({ mount }) => mount === 'gun') : -1;
+	const listed = !!(kit.gun || kit.turret);
+	const has = (kind: MountKind) => hardpoints.filter(({ mount }) => mount === kind).length;
+	const armed = {
+		gun: tries || listed ? has('gun') : armedCount(ship, 'gun', has('gun'), faction),
+		turret: tries || listed ? has('turret') : armedCount(ship, 'turret', has('turret'), faction)
+	};
+	const arms = tierArms(ship);
+	const pools = {
+		gun: kit.gun ?? poolOf(arms.gun, kit, kit.extra),
+		turret: kit.turret ?? poolOf(arms.turret, kit)
+	};
+	const odds =
+		kit.launcher ??
+		(ship.tier < LAUNCHERS_FROM ? 0 : LAUNCHER_ODDS[temperamentOf(ship, faction).id]);
+	const launcherAt = random() < odds ? armed.gun - 1 : -1;
 	const launchers = LAUNCHERS[ship.stats.length < BIG_LAUNCHERS ? 'small' : 'big'];
 	let room = ship.specs.upgradeSpace * WEAPON_SPACE;
-	let turret = 0;
-	let at = 0;
-	const choose: Record<MountKind, () => OutfitId> = {
-		gun: () =>
-			pickFrom(tries ? ANYTHING.gun : at === launcherAt ? launchers : kit.gun, random),
-		turret: () =>
-			tries
-				? pickFrom(ANYTHING.turret, random)
-				: turrets >= POINT_DEFENSE_FROM && turret++ % 4 === 3
-					? 'point-defense'
-					: pickFrom(kit.turret, random),
+	const used = { gun: 0, turret: 0 };
+	const choose: Record<MountKind, () => OutfitId | null> = {
+		gun: () => {
+			const at = used.gun++;
+			if (at >= armed.gun) return null;
+			return pickFrom(tries ? ANYTHING.gun : at === launcherAt ? launchers : pools.gun, random);
+		},
+		turret: () => {
+			const at = used.turret++;
+			if (at >= armed.turret || !pools.turret.length) return null;
+			if (tries) return pickFrom(ANYTHING.turret, random);
+			return armed.turret >= POINT_DEFENSE_FROM && at % 4 === 3
+				? 'point-defense'
+				: pickFrom(pools.turret, random);
+		},
 		heavy: () => 'naval-battery'
 	};
 	const editions: (WeaponEditionId | null)[] = [];
 	const mounts = hardpoints.map(({ mount, outfit: own }, index) => {
-		at = index;
 		const outfit = own ?? choose[mount]();
+		if (!outfit) return null;
 		const roll = random();
 		let odds = 0;
 		const edition = (Object.entries(kit.editions ?? {}) as [WeaponEditionId, number][]).find(

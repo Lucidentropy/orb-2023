@@ -1,9 +1,10 @@
 import { motionOf, moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { jumpDistanceOf } from '$lib/data/orbitalVelocity/outfits';
 import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
-import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { sendsShuttle, SHUTTLE_SECONDS } from '$lib/data/orbitalVelocity/sizeClasses';
 import { bearingTo, findSystem } from '$lib/data/orbitalVelocity/systems';
+import { RARITIES } from '$lib/data/orbitalVelocity/rarities';
 import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 import {
 	classOdds,
@@ -14,7 +15,7 @@ import {
 	TRADER_NAMES
 } from '$lib/data/orbitalVelocity/traffic';
 import { Autopilot } from '$lib/orbitalVelocity/autopilot';
-import { fly, shortestTurn } from '$lib/orbitalVelocity/flight';
+import { brake, fly, shortestTurn } from '$lib/orbitalVelocity/flight';
 import { Jump } from '$lib/orbitalVelocity/jump';
 import type {
 	FactionId,
@@ -54,6 +55,8 @@ const COME_AROUND = 1.5;
 /** How many places a patrol goes by, and how far from the middle of the system those are. */
 const PATROL_STOPS: [number, number] = [2, 5];
 const PATROL_REACH: [number, number] = [250, 1300];
+/** Seconds a stationary ship stays where it came out before it jumps again. */
+const HOLD_SECONDS: [number, number] = [90, 180];
 
 /** What a trader is up to. Times are in ms. */
 type Plan =
@@ -62,6 +65,7 @@ type Plan =
 	| { kind: 'wait'; port: SystemObject; until: number }
 	| { kind: 'leave'; to: StarSystem; pilot: Autopilot }
 	| { kind: 'patrol'; pilot: Autopilot; left: number; until: number }
+	| { kind: 'hold'; until: number }
 	| { kind: 'follow' };
 
 export interface Trader {
@@ -190,13 +194,21 @@ export class Traffic {
 		const taken = new Set(this.traders.map(({ name }) => name));
 		const roll = Math.random();
 		const pilot =
-			roll < pilots ? pick(SPECIAL_PILOTS.filter(({ name }) => !taken.has(name))) : undefined;
-		if (pilot) {
+			roll < pilots
+				? pick(
+						SPECIAL_PILOTS.filter(
+							({ name, rarity }) => !taken.has(name) && RARITIES[rarity].chance > 0
+						)
+					)
+				: undefined;
+		// The rarer the pilot, the more often an ordinary ship comes in their place.
+		const passed = !!pilot && Math.random() >= RARITIES[pilot.rarity].chance;
+		if (pilot && !passed) {
 			const fleet = pilot.escorted ? FLEETS.find(({ lead }) => lead === pilot.ship) : undefined;
 			return { ...pilot, pilot: pilot.id, fleet };
 		}
 		const fleet =
-			roll < pilots + fleets
+			!passed && roll < pilots + fleets
 				? pickByShare(FLEETS.map((one): [Fleet, number] => [one, this.fleetShare(one)]))
 				: undefined;
 		const ship = fleet?.lead ?? this.pickClass().id;
@@ -308,7 +320,7 @@ export class Traffic {
 
 	private advance(trader: Trader, now: number, dt: number): boolean {
 		const { ship, plan } = trader;
-		const { stats: full } = SHIPS[ship.shipClass];
+		const full = flownStats(SHIPS[ship.shipClass], SHIPS[ship.shipClass].stats);
 		if (plan.kind === 'jump') {
 			plan.jump.step(dt, full);
 			if (plan.jump.phase === 'tunnel') return false;
@@ -316,6 +328,16 @@ export class Traffic {
 			return true;
 		}
 		if (plan.kind === 'follow') return this.follow(trader, dt);
+		if (plan.kind === 'hold') {
+			const slowing = brake(ship, full.acceleration, dt);
+			Object.assign(ship, { x: ship.x + ship.vx * dt, y: ship.y + ship.vy * dt, thrust: false });
+			ship.retro = slowing && SHIPS[ship.shipClass].flags.hasRetroThrusters;
+			if (now < plan.until) return true;
+			const to = pick(this.neighbors);
+			if (!to) return false;
+			this.jumpTo(trader, to);
+			return true;
+		}
 		if (plan.kind === 'wait') {
 			const { x, y } = plan.port;
 			const { vx, vy } = motionOf(plan.port);
@@ -419,6 +441,10 @@ export class Traffic {
 		trader.heading = trader.ship.angle;
 		if (trader.leader) {
 			trader.plan = { kind: 'follow' };
+			return;
+		}
+		if (SHIPS[trader.ship.shipClass].flags.stationary) {
+			trader.plan = { kind: 'hold', until: now + between(HOLD_SECONDS) * 1000 };
 			return;
 		}
 		if (trader.patrols) {

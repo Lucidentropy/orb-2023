@@ -61,8 +61,8 @@ const LAUNCHED = new Set(['rocket', 'missile', 'torpedo', 'bomb']);
 /** Rounds a launcher carries into a fight, before the ship's size is counted. */
 const ROUNDS: Partial<Record<WeaponUse, number>> = { rocket: 14, missile: 8, torpedo: 4, bomb: 8 };
 /** Seconds of steady fire from every power weapon that a full charge holds, and refills in. */
-const CHARGE = 5;
-const REFILL = 14;
+const CHARGE = 2.5;
+const REFILL = 10;
 /** Seconds a ship sticks to holding back a weapon because others are too close to the blast. */
 const DOUBT: [number, number] = [0.6, 1.4];
 
@@ -158,8 +158,7 @@ export class WeaponSense {
 				if (this.rounds[index] !== undefined) {
 					this.rounds[index] = Math.max(0, this.rounds[index] - 1);
 					if (!this.rounds[index]) this.spent.push(index);
-				} else if (drawsPower(weapon))
-					this.power = Math.max(0, this.power - powerOf(weapon));
+				} else if (drawsPower(weapon)) this.power = Math.max(0, this.power - powerOf(weapon));
 			}
 			this.ready[index] = ready;
 		}

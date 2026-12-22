@@ -256,7 +256,8 @@ export class NpcCombat {
 		}: ChatterFill & { chance?: number; always?: boolean } = {}
 	): boolean {
 		const name = this.infoOf(fighter)?.name;
-		if (!name || Math.random() >= chance) return false;
+		// Drones have nobody aboard to say anything.
+		if (!name || fighter.carrier || Math.random() >= chance) return false;
 		const quiet = this.time - fighter.spoke < QUIET || this.time - this.lastLine < CHATTER_GAP;
 		if (quiet && !always) return false;
 		const text = chatterLine(kind, fighter.temperament.id, { player: this.playerName, ...fill });
@@ -333,8 +334,7 @@ export class NpcCombat {
 		for (const fighter of this.fighters.values()) {
 			fighter.grudge = 0;
 			if (!isAngry(fighter)) continue;
-			if (lines < LOST_LINES && this.speak(fighter, 'lost', { always: true, chance: 0.8 }))
-				lines++;
+			if (lines < LOST_LINES && this.speak(fighter, 'lost', { always: true, chance: 0.8 })) lines++;
 			this.breakOff(fighter);
 		}
 	}
@@ -490,7 +490,8 @@ export class NpcCombat {
 				}
 				const backs = fighter.recharging && !!quarry;
 				// Keeps its distance while its power comes back, without running off altogether.
-				if (backs && far < fighter.armament.reach * STANDOFF) pilot.flee(ship, quarry, dt, this.time);
+				if (backs && far < fighter.armament.reach * STANDOFF)
+					pilot.flee(ship, quarry, dt, this.time);
 				else if (backs) pilot.meet(ship, { ...quarry, x: ship.x, y: ship.y, size: 0 }, dt);
 				else if (quarry) pilot.fight(ship, quarry, dt, this.time);
 				const outside =

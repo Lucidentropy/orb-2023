@@ -6,7 +6,7 @@ import { isAllowed, type NumberControl } from './tuning';
 
 export type ObjectField =
 	| { kind: 'text'; label: string; maxLength: number; long?: boolean }
-	| { kind: 'flag'; label: string }
+	| { kind: 'flag'; label: string; optional?: boolean }
 	| ({ kind: 'number' } & NumberControl)
 	| { kind: 'direction'; labels: [string, string, string] };
 
@@ -17,6 +17,7 @@ const FIELDS: Record<keyof ObjectProps, ObjectField> = {
 	landable: { kind: 'flag', label: 'Can be landed on' },
 	shipyard: { kind: 'flag', label: 'Shipyard' },
 	outfitter: { kind: 'flag', label: 'Outfitter' },
+	untargetable: { kind: 'flag', label: 'Can’t be targeted', optional: true },
 	x: { kind: 'number', label: 'Across', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },
 	y: { kind: 'number', label: 'Down', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },
 	radius: { kind: 'number', label: 'Radius (px)', min: 10, max: 1200, step: 1 },
@@ -36,7 +37,9 @@ export function objectProps(object: SystemObject): ObjectProps {
 
 /** What to keep in the file: a station leaves out whatever matches its class, so it follows changes there. */
 export function savedProps(object: SystemObject): Partial<ObjectProps> {
-	const props = objectProps(object);
+	const props: Partial<ObjectProps> = objectProps(object);
+	for (const [key, field] of OBJECT_FIELDS)
+		if (field.kind === 'flag' && field.optional && !props[key]) delete props[key];
 	if (object.kind !== 'station') return props;
 	const defaults: Partial<ObjectProps> = STATIONS[object.stationClass];
 	return Object.fromEntries(
@@ -51,7 +54,7 @@ function isValid(field: ObjectField, value: unknown): boolean {
 		case 'text':
 			return typeof value === 'string' && !!value.trim() && value.length <= field.maxLength;
 		case 'flag':
-			return typeof value === 'boolean';
+			return typeof value === 'boolean' || (!!field.optional && value === undefined);
 		case 'number':
 			return isAllowed(field, value);
 		case 'direction':

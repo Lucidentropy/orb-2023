@@ -288,5 +288,12 @@
 		"slow-goods": {
 			"purpose": "Saucer freighters from films"
 		}
+	},
+	"pilot": {
+		"the-committee": {
+			"name": "The Committee",
+			"greeting": "We are the Blargh. We have voted, and you will be joining us. Objecting is pointless, but there is a form.",
+			"rarity": "time-lost"
+		}
 	}
 }

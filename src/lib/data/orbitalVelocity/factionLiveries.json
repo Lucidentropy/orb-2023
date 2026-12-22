@@ -1,0 +1,90 @@
+{
+	"blue": [
+		{
+			"weight": 3,
+			"colors": {
+				"hull": [0.16, 0.17, 0.18],
+				"plating": [0.06, 0.065, 0.075],
+				"trim": [0.3, 0.3, 0.31],
+				"marking": "faction"
+			}
+		},
+		{
+			"weight": 1,
+			"colors": {
+				"hull": [0.05, 0.07, 0.12],
+				"plating": [0.12, 0.12, 0.13],
+				"marking": "faction"
+			}
+		}
+	],
+	"red": [
+		{
+			"weight": 2,
+			"colors": {
+				"hull": [0.12, 0.12, 0.11],
+				"plating": [0.2, 0.03, 0.02],
+				"marking": "faction"
+			}
+		},
+		{
+			"weight": 1,
+			"colors": {
+				"hull": [0.28, 0.27, 0.25],
+				"plating": [0.06, 0.06, 0.06],
+				"marking": "faction"
+			}
+		}
+	],
+	"gold": [
+		{
+			"weight": 3,
+			"colors": {
+				"hull": [0.45, 0.43, 0.38],
+				"plating": [0.08, 0.08, 0.09],
+				"trim": "faction",
+				"marking": "faction",
+				"crates": [0.6, 0.25, 0.02],
+				"otherCrates": [0.35, 0.15, 0.02]
+			}
+		},
+		{
+			"weight": 1,
+			"colors": {
+				"hull": [0.1, 0.1, 0.11],
+				"marking": "faction",
+				"crates": "faction"
+			}
+		}
+	],
+	"white": [
+		{
+			"weight": 1,
+			"colors": {
+				"hull": [0.6, 0.6, 0.62],
+				"plating": [0.2, 0.21, 0.23],
+				"trim": [0.05, 0.05, 0.06],
+				"marking": [0, 0.18, 0.3]
+			}
+		}
+	],
+	"pirates": [
+		{
+			"weight": 3,
+			"colors": {
+				"hull": [0.02, 0.02, 0.022],
+				"plating": [0.05, 0.04, 0.045],
+				"trim": [0.15, 0.1, 0.06],
+				"marking": "faction"
+			}
+		},
+		{
+			"weight": 1,
+			"colors": {
+				"hull": [0.06, 0.015, 0.012],
+				"plating": [0.02, 0.02, 0.02],
+				"marking": [0.6, 0.5, 0.3]
+			}
+		}
+	]
+}

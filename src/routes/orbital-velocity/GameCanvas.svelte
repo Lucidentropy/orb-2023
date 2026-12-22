@@ -102,8 +102,7 @@
 	} from './hud';
 	import InterfaceGuide from './InterfaceGuide.svelte';
 	import PortScreen, { type PortView } from './PortScreen.svelte';
-	import { seededRandom } from '$lib/orbitalVelocity/random';
-	import { randomShipLook } from './randomize';
+	import { npcLook } from './npcLooks';
 	import { Afterburner, Condition, Fade } from './shipCondition';
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
@@ -316,6 +315,8 @@
 	/** Ships that nobody is playing, by ID. */
 	let traders = new Map<string, { name: string; pilot?: string }>();
 	let factions = new Map<string, FactionId>();
+	/** Marking colors that ships' liveries set, by ID. */
+	const markings = new Map<string, LinearColor>();
 	combat.who = (id) => {
 		const trader = traders.get(id);
 		return trader && { ...trader, faction: factions.get(id) };
@@ -409,25 +410,31 @@
 			else tabbed.clear();
 			const away = ([, { x, y }]: [string, ShipState]) => Math.hypot(x - me.x, y - me.y);
 			const [next] = shown
-				.filter(([id]) => !tabbed.has(id))
+				.filter(([id, ship]) => !tabbed.has(id) && canTarget(ship))
 				.toSorted((one, other) => away(one) - away(other));
 			if (next) return aimAtShip(next[0]);
 		}
-		aimAt(system.objects[target ? system.objects.indexOf(target) + 1 : 0] ?? null);
+		const objects = system.objects.filter(({ untargetable }) => !untargetable);
+		aimAt(objects[target ? objects.indexOf(target) + 1 : 0] ?? null);
 	}
+
+	const canTarget = ({ shipClass }: ShipState) => !SHIPS[shipClass].flags.untargetable;
 
 	function shipAt(x: number, y: number): string | null {
 		const found = shown.findLast(
 			([, ship]) =>
+				canTarget(ship) &&
 				Math.hypot(ship.x - x, ship.y - y) <= SHIPS[ship.shipClass].stats.length / 2 + SHIP_MARGIN
 		);
 		return found?.[0] ?? null;
 	}
 
-	/** Comes from the trader's ID, so that everyone sees the same ship. */
-	function traderLook(id: string, shipClass: ShipClassId) {
-		const random = seededRandom(Number(id.replace(/\D/g, '')));
-		return randomShipLook(SHIPS[shipClass], random);
+	/** Paints a ship nobody is playing, the same way for everyone (`npcLook`). */
+	function dressNpc(id: string, shipClass: ShipClassId, plain = false) {
+		const { look, marking } = npcLook(SHIPS[shipClass], id, factions.get(id), plain);
+		ships.dress(id, look);
+		if (marking) markings.set(id, marking);
+		else markings.delete(id);
 	}
 
 	const lengthOf = ({ shipClass }: ShipState) => SHIPS[shipClass].stats.length;
@@ -484,9 +491,15 @@
 		zoom.wheel(event);
 	}
 
+	/** The object under the pointer. The system editor can pick any, and the game only those that can be targeted. */
 	function objectUnder(event: MouseEvent) {
 		const { x, y } = toSystem(event.offsetX, event.offsetY);
-		return objectAt(system.objects, x, y);
+		const editing = panel === 'system';
+		return objectAt(
+			system.objects.filter(({ untargetable }) => editing || !untargetable),
+			x,
+			y
+		);
 	}
 
 	function startDrag(event: PointerEvent) {
@@ -646,7 +659,9 @@
 
 	/** The ships around that can be hit just now. */
 	function inReach(): [string, ShipState][] {
-		return shown.filter(([id, ship]) => docking.get(id) === 1 && !ship.jumping && !ship.landed);
+		return shown.filter(
+			([id, ship]) => docking.get(id) === 1 && !ship.jumping && !ship.landed && canTarget(ship)
+		);
 	}
 
 	/** Turns the turrets, fires while Space or X is held, moves the shots on, and lets whoever was provoked fire back. */
@@ -674,19 +689,19 @@
 		);
 		showHits(shots.step(dt, scene.asteroids));
 		const foe: Foe | null =
-			away || fade.hidden
+			away || fade.hidden || !canTarget(me)
 				? null
 				: {
-					id: myId,
-					x: me.x,
-					y: me.y,
-					vx: me.vx,
-					vy: me.vy,
-					size: SHIPS[me.shipClass].stats.length,
-					name: nameOf(myId),
-					shield: condition.shield / (toughnessOf(ownShip).shield || 1),
-					covers: (x: number, y: number) => ships.covers(me, x - me.x, y - me.y)
-				};
+						id: myId,
+						x: me.x,
+						y: me.y,
+						vx: me.vx,
+						vy: me.vy,
+						size: SHIPS[me.shipClass].stats.length,
+						name: nameOf(myId),
+						shield: condition.shield / (toughnessOf(ownShip).shield || 1),
+						covers: (x: number, y: number) => ships.covers(me, x - me.x, y - me.y)
+					};
 		const placed = defenses.placed(system);
 		const angry = combat.angryFactions();
 		showHits(defenses.step(placed, dt, scene.asteroids, ships, foe, angry));
@@ -695,9 +710,9 @@
 		combat.keep((id) => traders.has(id));
 		const arrival = hunted.step(dt, !!foe && !inHyperspace && !combat.hunting);
 		if (arrival) {
-			for (const [id, ship] of combat.hunt(arrival.squad, me, arrival.distance))
-				ships.dress(id, traderLook(id, ship.shipClass));
+			const hunters = combat.hunt(arrival.squad, me, arrival.distance);
 			addLocalShips();
+			for (const [id, ship] of hunters) dressNpc(id, ship.shipClass);
 		}
 		for (const event of combat.drain()) showCombatEvent(event);
 	}
@@ -713,8 +728,8 @@
 	/** Shows what a ship said on the radio, or the flash of one jumping in or out. */
 	function showCombatEvent(event: CombatEvent) {
 		if (event.kind === 'launched') {
-			ships.dress(event.id, traderLook(event.id, event.ship.shipClass));
 			addLocalShips();
+			dressNpc(event.id, event.ship.shipClass);
 			return;
 		}
 		if (event.kind === 'jumped') {
@@ -788,11 +803,7 @@
 		if (port || jump) return;
 		if (!EVERYONE_FADES && !effectsOf(ownShip).fade) return notify('No Fade fitted');
 		if (fade.start()) return;
-		notify(
-			fade.hidden
-				? 'Already faded'
-				: `Fade is ready again in ${Math.ceil(fade.resting)} s`
-		);
+		notify(fade.hidden ? 'Already faded' : `Fade is ready again in ${Math.ceil(fade.resting)} s`);
 	}
 
 	/** Calls the targeted ship. Those that nobody is playing always answer. */
@@ -1276,8 +1287,14 @@
 			(panel === 'ship' ? triedFaction : null) ?? SHIPS[shipClass].faction
 		);
 
-	const paintOf = (id: string) =>
-		paintFor(traders.has(id) ? SHIP_ACCENTS.trader : SHIP_ACCENTS.other, factions.get(id));
+	const paintOf = (id: string): ShipPaint => {
+		const paint = paintFor(
+			traders.has(id) ? SHIP_ACCENTS.trader : SHIP_ACCENTS.other,
+			factions.get(id)
+		);
+		const marking = markings.get(id);
+		return marking ? { ...paint, faction: marking } : paint;
+	};
 
 	/** The own ship from above, pointing up. Returns where its hardpoints are. */
 	function drawDiagram(ctx: CanvasRenderingContext2D, size: number): [number, number][] {
@@ -1916,17 +1933,19 @@
 				game: (data) => {
 					if (data.system !== system.id || inHyperspace) return;
 					pilots = data.ships.filter((ship) => ship.name === undefined).length;
+					factions = new Map(
+						data.ships.flatMap(({ id, faction }) => (faction ? [[id, faction]] : []))
+					);
 					for (const { id, name, shipClass, pilot, plain } of data.ships) {
-						if (name === undefined || plain || traders.has(id)) continue;
-						ships.dress(id, (pilot && specialLook(pilot)) || traderLook(id, shipClass));
+						if (name === undefined || traders.has(id)) continue;
+						const special = pilot && specialLook(pilot);
+						if (special) ships.dress(id, special);
+						else dressNpc(id, shipClass, plain);
 					}
 					traders = new Map(
 						data.ships.flatMap(({ id, name, pilot }) =>
 							name === undefined ? [] : [[id, { name, pilot }]]
 						)
-					);
-					factions = new Map(
-						data.ships.flatMap(({ id, faction }) => (faction ? [[id, faction]] : []))
 					);
 					addLocalShips();
 					const here = new Set(data.ships.map((ship) => ship.id));
@@ -1934,7 +1953,7 @@
 					for (const [id] of combat.locals()) here.add(id);
 					const guards = defenses.placed(system).map(({ id }) => id);
 					ships.keep(new Set([...here, ...guards, myId, 'preview', 'diagram']));
-					for (const ids of [docking, shuttlesAt, otherShuttles])
+					for (const ids of [docking, shuttlesAt, otherShuttles, markings])
 						for (const id of ids.keys()) if (!here.has(id)) ids.delete(id);
 					others.receive(
 						data.now,

@@ -5,6 +5,7 @@
 	import type { CodexEntry } from '$lib/data/orbitalVelocity/codex';
 	import { EDITABLE, MAKERS, type CodexEdit } from '$lib/data/orbitalVelocity/codexEdits';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
+	import { RARITIES, RARITY_IDS } from '$lib/data/orbitalVelocity/rarities';
 	import CodexCards from './CodexCards.svelte';
 
 	interface Props {
@@ -83,6 +84,12 @@
 								<option value={id}>{SHIP_MAKERS[id].name}</option>
 							{/each}
 						</select>
+					{:else if type === 'rarity'}
+						<select class="game-field" bind:value={editing[field]}>
+							{#each RARITY_IDS as id (id)}
+								<option value={id}>{RARITIES[id].name}</option>
+							{/each}
+						</select>
 					{:else}
 						<input class="game-field" bind:value={editing[field]} />
 					{/if}
@@ -122,6 +129,7 @@
 					>
 				{/if}
 				{@render details(item, item.id === entry.id)}
+				{@render tuner?.(item)}
 			</li>
 		{/each}
 	</ul>

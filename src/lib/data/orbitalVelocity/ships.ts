@@ -15,7 +15,8 @@ import type {
 	ShipColors,
 	ShipExhaust,
 	ShipLook,
-	ShipModel
+	ShipModel,
+	ShipStats
 } from '$lib/types/orbitalVelocity';
 import { EVENSONG } from './evensong';
 import { FAIRWIND } from './fairwind';
@@ -213,6 +214,24 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	'defense-platform': shipClass(DEFENSE_PLATFORM),
 	drone: shipClass(DRONE)
 };
+
+/** The most a stationary ship can still move and turn, however it's tuned. */
+export const STATIONARY: Pick<ShipStats, 'maxSpeed' | 'acceleration' | 'turnRate'> = {
+	maxSpeed: 12,
+	acceleration: 4,
+	turnRate: 0.15
+};
+
+/** What a ship of a class can fly with: its stats, held down to a crawl if it's stationary. */
+export function flownStats({ flags }: Pick<ShipClass, 'flags'>, stats: ShipStats): ShipStats {
+	if (!flags.stationary) return stats;
+	return {
+		...stats,
+		maxSpeed: Math.min(stats.maxSpeed, STATIONARY.maxSpeed),
+		acceleration: Math.min(stats.acceleration, STATIONARY.acceleration),
+		turnRate: Math.min(stats.turnRate, STATIONARY.turnRate)
+	};
+}
 
 /** The ships that only fly as this one's escorts. */
 export const escortsOf = (id: ShipClassId): ShipClass[] =>

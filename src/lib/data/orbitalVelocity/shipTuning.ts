@@ -134,7 +134,11 @@ export const FLAGS: Record<keyof ShipFlags, string> = {
 	fitsInHangarBay: 'Fits in a hangar bay',
 	canUseRetroThrusters: 'Can use retro thrusters',
 	hasRetroThrusters: 'Retro thrusters built in',
-	hasInertiaDampeners: 'Inertia dampeners'
+	hasInertiaDampeners: 'Inertia dampeners',
+	stationary: 'Stationary',
+	untargetable: 'Can’t be targeted',
+	allowRandomPalette: 'Random colors when nobody paints it',
+	takesLivery: 'Takes its faction’s livery'
 };
 
 function readShipFlags(value: unknown): ShipFlags | null {

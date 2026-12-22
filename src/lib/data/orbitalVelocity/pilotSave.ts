@@ -1,7 +1,7 @@
 import type { PilotSave, SavedShip, ShipClassId, ShipStats } from '$lib/types/orbitalVelocity';
 import { isObject } from './lookTuning';
 import { effectsOf, fuelCapacityOf, readFit, stockFit } from './outfits';
-import { isShipClass, SHIPS, STARTING_SHIP } from './ships';
+import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
 import { findSystem, STARTING_SYSTEM } from './systems';
 
 /** A ship straight from the shipyard. */
@@ -43,10 +43,10 @@ function readShip(value: unknown): SavedShip {
 export function statsOf(ship: SavedShip): ShipStats {
 	const own = { ...SHIPS[ship.shipClass].stats, ...ship.stats };
 	const { speed, acceleration, turning } = effectsOf(ship);
-	return {
+	return flownStats(SHIPS[ship.shipClass], {
 		...own,
 		maxSpeed: own.maxSpeed * (1 + speed),
 		acceleration: own.acceleration * (1 + acceleration),
 		turnRate: own.turnRate * (1 + turning)
-	};
+	});
 }

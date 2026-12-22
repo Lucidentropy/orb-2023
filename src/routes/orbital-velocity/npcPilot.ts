@@ -1,5 +1,5 @@
 import type { MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
-import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
 import { fly, shortestTurn } from '$lib/orbitalVelocity/flight';
@@ -99,7 +99,7 @@ export class NpcPilot {
 		readonly tactic: Tactic,
 		private readonly armament: Armament
 	) {
-		this.stats = SHIPS[shipClass].stats;
+		this.stats = flownStats(SHIPS[shipClass], SHIPS[shipClass].stats);
 	}
 
 	/** The range it fights at, from the edge of what it's after. */

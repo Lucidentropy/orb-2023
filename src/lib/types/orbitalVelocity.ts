@@ -106,6 +106,21 @@ export interface Faction {
 	id: FactionId;
 	name: string;
 	color: LinearColor;
+	/** The paint schemes its ships fly in. None leaves them in their own colors. */
+	liveries: Palette[];
+}
+
+/** The parts of a ship a palette can paint, in the order they're shown. */
+export type PaletteSlot = 'hull' | 'plating' | 'trim' | 'marking' | 'crates' | 'otherCrates';
+
+/** A color, or whatever color the ship's faction has. */
+export type PaletteColor = LinearColor | 'faction';
+
+/** One paint scheme. A slot that's left out keeps the ship's own color. */
+export interface Palette {
+	/** How often it's picked compared to the faction's others. */
+	weight: number;
+	colors: Partial<Record<PaletteSlot, PaletteColor>>;
 }
 
 export interface ShipState {
@@ -910,6 +925,14 @@ export interface ShipFlags {
 	hasRetroThrusters: boolean;
 	/** Slows down on its own whenever the engines are off. */
 	hasInertiaDampeners: boolean;
+	/** Built like a ship but hardly moves once it's somewhere, such as a floating city. */
+	stationary: boolean;
+	/** Only there to be seen: it can't be targeted, aimed at or hit. */
+	untargetable: boolean;
+	/** Ships nobody is playing may fly it in random colors when no faction paints it. */
+	allowRandomPalette: boolean;
+	/** Takes the paint scheme of the faction it flies for. */
+	takesLivery: boolean;
 }
 
 export interface ShipStats {
@@ -1337,6 +1360,8 @@ interface SystemObjectBase {
 	turn?: number;
 	/** Where flying into it comes out. It has to lead back here. */
 	gateway?: Gateway;
+	/** Only there to be seen: Tab, clicks and L pass it by. */
+	untargetable?: boolean;
 }
 
 /** The far end of a wormhole: an object in another system. */

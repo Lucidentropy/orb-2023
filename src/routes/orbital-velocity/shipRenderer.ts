@@ -658,9 +658,14 @@ export class ShipRenderer {
 	private build(
 		key: string,
 		look: ShipLook,
-		{ model, stats }: ShipClass,
-		outfits: OutfitId[]
+		{ model, stats, flags }: ShipClass,
+		fitting: OutfitId[]
 	): BuiltShip {
+		// Built-in retro thrusters get nozzles too, on models that don't have their own.
+		const outfits: OutfitId[] =
+			flags.hasRetroThrusters && !fitting.includes('retro-thrusters')
+				? [...fitting, 'retro-thrusters']
+				: fitting;
 		const fit = outfits.join();
 		const old = this.built.get(key);
 		if (old?.look === look && old.fit === fit) return old;

@@ -9,6 +9,7 @@ export function closestLandable(objects: SystemObject[], ship: ShipState): Syste
 	for (const object of objects)
 		if (
 			(object.landable || object.gateway) &&
+			!object.untargetable &&
 			(!closest || distanceTo(object, ship) < distanceTo(closest, ship))
 		)
 			closest = object;

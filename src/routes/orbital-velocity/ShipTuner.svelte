@@ -168,7 +168,7 @@
 		<p class="m-0 text-orb-muted">
 			{tab === 'specs'
 				? 'Fuel, cargo and price do nothing yet. Mass decides what bounces off what, and how far out the ship has to be to jump. A ship only has as many hardpoints as its model has places for.'
-				: 'Retro thrusters and inertia dampeners work in flight. The hangar bay flags do nothing yet.'}
+				: 'Retro thrusters and inertia dampeners work in flight. Stationary ships crawl and turn very slowly and jump from wherever they are. Ships that can’t be targeted are passed by Tab, clicks, turrets and shots. The color flags decide how ships nobody is playing are painted, and special ships always keep their own colors. The hangar bay flags do nothing yet.'}
 		</p>
 		{#if tab === 'specs'}
 			{@render sliders('specs', SPEC_NUMBERS)}

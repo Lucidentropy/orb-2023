@@ -16,7 +16,7 @@ export async function saveCodexEdit({ id, edit }: CodexEntry, values: CodexEdit)
 
 /** Writes tuned values into the game's own data files. Throws if the server refuses. */
 export async function saveTuning(
-	what: 'ships' | 'objects' | 'lighting' | 'traffic' | 'weapons',
+	what: 'ships' | 'objects' | 'lighting' | 'traffic' | 'weapons' | 'liveries',
 	body: object
 ): Promise<void> {
 	const res = await fetch(`/api/orbital-velocity/${what}`, {

@@ -145,7 +145,7 @@ export function fitted(shape: ShipShape, outfits: OutfitId[], { length }: ShipSt
 					at: [at[0], at[1] + radius * 0.6, at[2]],
 					tube: [radius * 0.18, radius * 0.5]
 				});
-		} else if (outfit === 'retro-thrusters' && !shape.retros?.length) {
+		} else if (outfit === 'retro-thrusters' && !shape.retros?.some(({ heading }) => !heading)) {
 			const y = along(outline, 0.78);
 			const r = 0.016 * s;
 			const extra = retroDrive([

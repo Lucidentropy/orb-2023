@@ -4,7 +4,7 @@
 	import { codexSections, type CodexEntry } from '$lib/data/orbitalVelocity/codex';
 	import type { CodexEdit } from '$lib/data/orbitalVelocity/codexEdits';
 	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
-	import type { ShipClass, StarSystem, Weapon } from '$lib/types/orbitalVelocity';
+	import type { FactionId, ShipClass, StarSystem, Weapon } from '$lib/types/orbitalVelocity';
 	import CodexBrowser from './CodexBrowser.svelte';
 	import CodexMap from './CodexMap.svelte';
 	import CodexShips from './CodexShips.svelte';
@@ -12,6 +12,8 @@
 	import { planetView } from './planetView';
 	import { saveCodexEdit } from './saveTuning';
 	import WeaponTuner from './WeaponTuner.svelte';
+	import LiveryEditor from './LiveryEditor.svelte';
+	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 
 	/** Size of the weapon pictures on the cards, in CSS pixels. */
 	const THUMB = 80;
@@ -135,6 +137,16 @@
 	{/if}
 {/snippet}
 
+{#snippet liveryEditor({ id }: CodexEntry)}
+	{#if Object.hasOwn(FACTIONS, id)}
+		{#key id}
+			<div class="game-rule">
+				<LiveryEditor faction={id as FactionId} />
+			</div>
+		{/key}
+	{/if}
+{/snippet}
+
 {#snippet planetPicture(entry: CodexEntry)}
 	{#if entry.planet}
 		{#key entry.id}
@@ -218,7 +230,13 @@
 						? planetPicture
 						: undefined}
 				thumb={shown === 'weapons' ? weaponThumb : undefined}
-				tuner={admin && shown === 'weapons' ? weaponTuner : undefined}
+				tuner={!admin
+					? undefined
+					: shown === 'weapons'
+						? weaponTuner
+						: shown === 'factions'
+							? liveryEditor
+							: undefined}
 			/>
 		{/key}
 	{/if}

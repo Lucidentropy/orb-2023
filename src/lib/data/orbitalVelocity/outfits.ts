@@ -18,6 +18,7 @@ import type {
 import { isObject } from './lookTuning';
 import { SHIPS } from './ships';
 import { JUMP_DISTANCE } from './space';
+import { armedCount, tierArms } from './tierArms';
 import { WEAPON_EDITIONS, WEAPONS, withEdition } from './weapons';
 
 /** Everything a ship can be fitted with, in the order the outfitter lists it. */
@@ -926,17 +927,19 @@ export function spaceOf(id: ShipClassId, fit: ShipFit): number {
 	return upgradeSpace + (space && Math.max(LEAST_EXTRA_SPACE, Math.round(upgradeSpace * space)));
 }
 
-/** What a ship of a class comes with: its main battery, and weapons on about half of the rest, as far as there's room. */
+/** What a ship of a class comes with: its main battery, and as much as its tier and role give it (`tierArms`), as far as there's room. */
 export function stockFit(id: ShipClassId): ShipFit {
-	const { upgradeSpace } = SHIPS[id].specs;
+	const ship = SHIPS[id];
+	const { upgradeSpace } = ship.specs;
 	const left = { gun: 0, turret: 0, heavy: 0 };
 	const hardpoints = hardpointsOf(id);
 	for (const { mount } of hardpoints) left[mount]++;
-	left.gun = Math.ceil(left.gun / 2);
-	left.turret = Math.floor(left.turret / 2);
+	left.gun = armedCount(ship, 'gun', left.gun);
+	left.turret = armedCount(ship, 'turret', left.turret);
+	const arms = tierArms(ship);
 	const stock: Record<MountKind, OutfitId> = {
-		gun: 'laser',
-		turret: 'laser-turret',
+		gun: arms.gun[0],
+		turret: arms.turret[0],
 		heavy: 'naval-battery'
 	};
 	let room = upgradeSpace;
@@ -1060,6 +1063,8 @@ export function massOf(ship: SavedShip): number {
 
 /** How far from the middle of a system a ship has to be to jump. Heavier ships have to go further out. */
 export function jumpDistanceOf(ship: SavedShip): number {
+	// It would never get anywhere otherwise.
+	if (SHIPS[ship.shipClass].flags.stationary) return 0;
 	const mass = massOf(ship) * effectsOf(ship).jumpMass;
 	const [least, most] = JUMP_LIMITS;
 	const distance = JUMP_DISTANCE * Math.cbrt(mass / JUMP_MASS);

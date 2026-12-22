@@ -1,5 +1,6 @@
 import type { ShipMakerId } from '$lib/types/orbitalVelocity';
 import saved from './codexEdits.json';
+import { isRarity } from './rarities';
 
 /** Every maker's ID, kept here rather than read from `SHIP_MAKERS`, which applies these edits itself. */
 const MAKER_IDS: Record<ShipMakerId, true> = {
@@ -27,8 +28,11 @@ export const EDITABLE = {
 	outfit: { name: 'text', description: 'long', mass: 'number', price: 'number' },
 	maker: { name: 'text', description: 'long' },
 	faction: { name: 'text' },
-	pilot: { name: 'text', greeting: 'long' }
-} as const satisfies Record<string, Record<string, 'text' | 'long' | 'number' | 'maker'>>;
+	pilot: { name: 'text', greeting: 'long', rarity: 'rarity' }
+} as const satisfies Record<
+	string,
+	Record<string, 'text' | 'long' | 'number' | 'maker' | 'rarity'>
+>;
 
 export type EditableKind = keyof typeof EDITABLE;
 export type CodexEdit = Record<string, string | number>;
@@ -65,6 +69,8 @@ export function readCodexEdit(kind: EditableKind, value: unknown): CodexEdit | n
 		if (!type) return null;
 		if (type === 'maker') {
 			if (!MAKERS.includes(given as ShipMakerId)) return null;
+		} else if (type === 'rarity') {
+			if (!isRarity(given)) return null;
 		} else if (type === 'number') {
 			if (typeof given !== 'number' || !Number.isFinite(given) || given < 0) return null;
 		} else if (typeof given !== 'string' || !given.trim() || given.length > 600) return null;

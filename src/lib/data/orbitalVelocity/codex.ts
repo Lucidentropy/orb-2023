@@ -16,6 +16,7 @@ import { SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { OUTFIT_GROUPS, WEAPON_GROUPS, MOUNTS, OUTFITS } from './outfits';
 import { PHENOMENA } from './phenomena';
 import { escortsOf, SHIPS } from './ships';
+import { RARITIES, type RarityId } from './rarities';
 import { SPECIAL_PILOTS } from './specialPilots';
 import { findSystem, SYSTEMS } from './systems';
 import { DAMAGE_TYPES, damageRate, rangeOf, WEAPONS } from './weapons';
@@ -50,6 +51,10 @@ export interface CodexSection {
 	entries: CodexEntry[];
 }
 
+const rarityFact = (id: RarityId): [string, string] => [
+	'Rarity',
+	`${RARITIES[id].name}. ${RARITIES[id].description}`
+];
 const credits = (amount: number) => `${amount.toLocaleString('en-US')} cr`;
 const degrees = (radians: number) => `${Math.round((radians * 180) / Math.PI)}°/s`;
 const GUIDANCE: Record<WeaponGuidance, string> = {
@@ -363,12 +368,13 @@ export function codexSections(admin = false): CodexSection[] {
 		{
 			id: 'factions',
 			title: 'Factions',
-			entries: Object.values(FACTIONS).map(({ id, name }) => ({
+			entries: Object.values(FACTIONS).map(({ id, name, liveries }) => ({
 				id,
 				name,
 				edit: 'faction',
 				values: { name },
 				facts: [
+					['Liveries', liveries.length ? String(liveries.length) : 'None'],
 					[
 						'Named pilots',
 						listed(
@@ -383,15 +389,16 @@ export function codexSections(admin = false): CodexSection[] {
 			id: 'pilots',
 			title: 'Pilots',
 			entries: SPECIAL_PILOTS.filter(({ ship }) => admin || !SHIPS[ship].special).map(
-				({ id, name, ship, faction, greeting }) => ({
+				({ id, name, ship, faction, greeting, rarity }): CodexEntry => ({
 					id,
 					name,
 					description: `“${greeting}”`,
 					edit: 'pilot',
-					values: { name, greeting },
+					values: { name, greeting, rarity },
 					facts: [
 						['Ship', SHIPS[ship].name],
-						['Flies for', faction ? FACTIONS[faction].name : 'Nobody']
+						['Flies for', faction ? FACTIONS[faction].name : 'Nobody'],
+						...(admin ? [rarityFact(rarity)] : [])
 					]
 				})
 			)
