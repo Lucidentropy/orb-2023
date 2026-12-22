@@ -124,35 +124,80 @@ export const BULK_HAULER: ShipDesign = {
 					...ys.flatMap((y, row): ModelPart[] => [
 						...freightRing(y, edge, pitch),
 						hoop('crates', y, r, [thick, pitch * 0.94], { round: true }),
-						// Armor over the outside, in pieces with gaps between them.
-						...Array.from({ length: 8 }, (_, i) =>
-							hoop(
-								row % 2 === 0 && i % 4 === 1 ? 'faction' : 'otherCrates',
-								y,
-								edge - 0.004,
-								[0.03, pitch * 0.46],
-								{ arc: [(i + 0.12) / 8, (i + 0.88) / 8] }
+						// Armor over the outside: two staggered rows of plates with narrow gaps.
+						...[-1, 1].flatMap((side) =>
+							Array.from({ length: 24 }, (_, i) => {
+								const start = (i + (side > 0 ? 0.5 : 0)) / 24;
+								const paint =
+									row % 2 === 0 && i % 6 === 2 ? 'faction' : i % 5 === 3 ? 'plating' : 'otherCrates';
+								return hoop(paint, y + side * pitch * 0.12, edge - 0.004, [0.026, pitch * 0.22], {
+									arc: [start + 0.003, start + 1 / 24 - 0.003]
+								});
+							})
+						),
+						// A belt of small lit windows between the rows of plates.
+						hoop('nozzles', y, edge + 0.004, [0.008, pitch * 0.03]),
+						...Array.from({ length: 64 }, (_, i) =>
+							hoop('windows', y, edge + 0.007, [0.004, pitch * 0.018], {
+								arc: [(i + 0.2) / 64, (i + 0.7) / 64],
+								light: 'steady',
+								closeUp: true
+							})
+						),
+						// Pads along the outer edges of each ring.
+						...[-1, 1].flatMap((side) =>
+							Array.from({ length: 16 }, (_, i) =>
+								hoop('plating', y + side * pitch * 0.33, edge - 0.03, [0.03, pitch * 0.1], {
+									arc: [(i + 0.15) / 16, (i + 0.85) / 16],
+									closeUp: true
+								})
 							)
 						),
-						...Array.from({ length: 8 }, (_, i) =>
-							hoop(
-								'plating',
-								y + pitch * 0.33 * (i % 2 ? 1 : -1),
-								edge - 0.032,
-								[0.03, pitch * 0.14],
-								{ arc: [(i + 0.2) / 8, (i + 0.8) / 8] }
-							)
+						// Bands and ribs on both faces, so each ring reads as a built structure.
+						...[-1, 1].flatMap((side): ModelPart[] => {
+							const face = y + side * pitch * 0.44;
+							return [
+								hoop('plating', face, r + thick * 0.18, [thick * 0.22, 0.012]),
+								hoop('trim', face + side * 0.004, r - thick * 0.2, [thick * 0.08, 0.01]),
+								hoop('nozzles', face + side * 0.003, r + thick * 0.34, [0.006, 0.01], {
+									closeUp: true
+								}),
+								...Array.from({ length: 32 }, (_, i) =>
+									hoop('trim', face + side * 0.006, r + thick * 0.05, [thick * 0.56, 0.008], {
+										arc: [i / 32 - 0.0025, i / 32 + 0.0025],
+										closeUp: true
+									})
+								),
+								...Array.from({ length: 12 }, (_, i) =>
+									hoop('windows', face + side * 0.008, r - thick * 0.02, [0.008, 0.006], {
+										arc: [(i + 0.4) / 12, (i + 0.6) / 12],
+										light: 'steady',
+										closeUp: true
+									})
+								)
+							];
+						})
+					]),
+					...ys.slice(1).flatMap((y) => [
+						hoop('trim', y + pitch / 2, r + 0.02, [0.05, 0.018]),
+						hoop('plating', y + pitch / 2, r - 0.04, [0.03, pitch * 0.1]),
+						...Array.from({ length: 12 }, (_, i) =>
+							hoop('nozzles', y + pitch / 2, r + 0.046, [0.008, 0.012], {
+								arc: [(i + 0.3) / 12, (i + 0.7) / 12],
+								closeUp: true
+							})
 						)
 					]),
-					...ys.slice(1).map((y) => hoop('trim', y + pitch / 2, r + 0.02, [0.05, 0.018])),
-					// Rails that hold the rings together.
-					...[0.125, 0.375].map((turn): ModelPart => {
+					// Rails that hold the rings together: heavy ones above, lighter ones all round.
+					...[0.125, 0.375, 0.625, 0.875, 0, 0.25, 0.5, 0.75].map((turn, i): ModelPart => {
 						const angle = turn * Math.PI * 2;
 						const at = edge + 0.012;
+						const w = i < 2 ? 0.022 : i < 4 ? 0.016 : 0.01;
 						return block(
-							'trim',
+							i < 4 ? 'trim' : 'plating',
 							[Math.cos(angle) * at, (0.54 + back) / 2, Math.sin(angle) * at],
-							[0.022, 0.54 - back, 0.022]
+							[w, 0.54 - back, w],
+							{ closeUp: i >= 4 }
 						);
 					}),
 					block('plating', [0, 0.56, 0], [0.4 * size, 0.06, 0.4 * size], {

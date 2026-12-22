@@ -62,7 +62,7 @@ export function tierArms(ship: ShipClass): TierArms {
 
 /**
  * How many of a ship's hardpoints of each kind come armed, out of how many it has. Hardpoints come
- * in pairs, so past the first an even number of them gets an even number armed.
+ * in pairs, so an even number of them gets an even number armed, and never one side of a pair.
  */
 export function armedCount(
 	ship: ShipClass,
@@ -78,6 +78,6 @@ export function armedCount(
 		Math.ceil(hardpoints * Math.min(1, share * role)),
 		Math.ceil(most * role)
 	);
-	if (hardpoints % 2 === 0 && count % 2 && count > 1) count--;
+	if (hardpoints % 2 === 0 && count % 2) count += count > 1 ? -1 : 1;
 	return count;
 }

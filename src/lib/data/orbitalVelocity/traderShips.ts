@@ -1,4 +1,6 @@
 import { capitalDrive } from './capitalParts';
+import { barrel } from './hullForms';
+import { prismHull } from './prismHull';
 import { cargoHold, holdPaint } from './cargoHold';
 import { hallamPaint, lightPods, powerBay, wheelhouse, manifold } from './hallam';
 import { freighterBelly, tankerBow } from './hallamRefit';
@@ -17,7 +19,6 @@ import {
 	retroDrive,
 	ROUND,
 	sideLights,
-	vents,
 	windows,
 	type ShipDesign
 } from './shipParts';
@@ -39,48 +40,80 @@ export const LIGHT_FREIGHTER: ShipDesign = {
 			layers: { label: 'Pod layers', min: 1, max: 2, step: 1, start: 1 }
 		},
 		build: ({ engine, rows, layers }) => {
-			const cab = block('hull', [0, 0.79, 0.02], [0.54, 0.36, 0.38], {
-				front: [0.7, 0.55],
-				drop: 0.06,
-				bevel: 0.08
-			});
-			const stern = block('hull', [0, -0.79, 0], [0.88, 0.32, 0.44], {
-				front: [0.82, 0.9],
-				bevel: 0.1
-			});
-			const spine = block('plating', [0, -0.03, 0], [0.22, 1.46, 0.24], { bevel: 0.04 });
+			// A square bow block that holds the crew, with a chin for the gun.
+			const bow = prismHull([
+				[0.995, 0.15, 0.08, -0.1, 0.35],
+				[0.96, 0.23, 0.13, -0.14, 0.3],
+				[0.9, 0.27, 0.16, -0.16, 0.25],
+				[0.7, 0.28, 0.17, -0.17, 0.25],
+				[0.6, 0.26, 0.15, -0.16, 0.25],
+				[0.56, 0.16, 0.12, -0.12, 0.25]
+			]);
+			const keel = prismHull([
+				[0.6, 0.11, 0.12, -0.12, 0.3],
+				[-0.62, 0.11, 0.12, -0.12, 0.3]
+			]);
+			const stern = prismHull([
+				[-0.58, 0.2, 0.15, -0.15, 0.3],
+				[-0.62, 0.38, 0.2, -0.2, 0.22],
+				[-0.9, 0.42, 0.22, -0.22, 0.22],
+				[-0.94, 0.38, 0.2, -0.2, 0.25]
+			]);
 			const main = capitalDrive(engine, [
-				[0.11, -0.92, 0, 0.075],
-				[0.33, -0.92, 0, 0.095]
+				[0.11, -0.95, 0, 0.075],
+				[0.3, -0.95, 0, 0.095]
 			]);
 			return {
 				parts: [
-					spine,
-					...ribs(spine, 6, 'trim', 0.02),
-					...pipes(2, 0.035, [-0.6, 0.56], 0.14, 0.035),
-					cab,
-					band(cab, [0.02, 0.18], 'accent', 0.02),
-					band(cab, [0.86, 1.01], 'plating', 0.015),
-					...wheelhouse(0.414, 0.812, 0.168),
+					...bow.body('hull'),
+					bow.band('accent', [0.62, 0.66], 0.004),
+					bow.band('plating', [0.57, 0.6], 0.006),
+					bow.panel('plating', [0.6, 0.95], 4, [0.1, 0.9], 0.004),
+					bow.panel('crates', [0.92, 0.96], 2, [0.1, 0.9], 0.004),
+					...bow.windows(5, [0.64, 0.86], 2, [0.25, 0.7]),
+					bow.panel('plating', [0.66, 0.74], 2, [0.2, 0.8], 0.006),
+					...bow.ribs('trim', 4, [0.64, 0.86], 0, [0.05, 0.95], 0.008, 0.004),
+					// A strip of bridge windows wrapped around the brow.
+					...[7, 0, 1].map((face) => bow.panel('nozzles', [0.925, 0.962], face, [0, 1], 0.003)),
+					...[7, 0, 1].flatMap((face) =>
+						[0, 1, 2, 3].map((i) =>
+							bow.panel('glass', [0.93, 0.957], face, [0.04 + i * 0.24, 0.22 + i * 0.24], 0.005, {
+								gloss: 0.7
+							})
+						)
+					),
+					bow.panel('plating', [0.962, 0.975], 0, [0, 1], 0.009),
+					...[-1, 1].map((side) =>
+						block('windows', [side * 0.16, 0.985, 0.04], [0.03, 0.01, 0.02], {
+							light: 'steady'
+						})
+					),
+					...keel.body('plating'),
+					...keel.ribs('trim', 12, [-0.56, 0.54], 0, [0, 1], 0.012, 0.006),
+					...keel.ribs('trim', 12, [-0.56, 0.54], 4, [0, 1], 0.012, 0.006),
 					...lightPods(rows, layers),
-					...powerBay(0.285, 0.221, 0.124),
-					// The cab's jaw, and the arms that carry its thrusters.
-					block('plating', [0.2, 0.9, -0.1], [0.1, 0.22, 0.14], { front: [0.7, 0.5], ...MIRROR }),
-					block('trim', [0.3, 0.72, 0.02], [0.08, 0.16, 0.16], { bevel: 0.02, ...MIRROR }),
-					stern,
-					band(stern, [0.3, 0.42], 'accent', 0.02),
-					block('plating', [0, -0.78, 0.24], [0.44, 0.24, 0.07], { front: [0.9, 0.7] }),
-					...vents(4, [0.12, 0.14], [-0.86, -0.7], 0.275),
-					mast([0.18, -0.7, 0.26], 0.2, MIRROR),
+					...stern.body('hull'),
+					stern.band('accent', [-0.7, -0.67], 0.004),
+					stern.band('trim', [-0.91, -0.89], 0.008),
+					...stern.ribs('plating', 5, [-0.86, -0.72], 0, [0.15, 0.85], 0.012, 0.006),
+					stern.panel('plating', [-0.88, -0.66], 2, [0.15, 0.85], 0.005),
+					...stern.windows(3, [-0.84, -0.72], 2, [0.2, 0.5]),
+					stern.panel('plating', [-0.88, -0.66], 4, [0.2, 0.8], 0.004),
+					...powerBay(0.27, 0.215, 0.11),
+					mast([0.16, -0.66, 0.2], 0.16, MIRROR),
+					mast([0, -0.86, 0.22], 0.22),
+					// The chin gun, one long barrel on the centerline under the bow.
+					block('plating', [0, 0.9, -0.15], [0.09, 0.12, 0.05], { bevel: 0.006 }),
+					...barrel([0, 0.86, -0.15], 0.17, 0.03),
 					...main.nozzles,
-					...sideLights(0.438, -0.72, 0, 0.43)
+					...sideLights(0.43, -0.74, 0, 0.43)
 				],
 				engines: main.engines,
 				hardpoints: {
-					guns: [[0, 0.94, 0.18], ...pair(0.28, 0.82, -0.04)],
+					guns: [[0, 1.03, -0.15]],
 					turrets: [
-						[0, 0.66, 0.22],
-						[0, -0.76, 0.28]
+						[0, 0.66, 0.18],
+						[0, -0.76, 0.23]
 					]
 				}
 			};

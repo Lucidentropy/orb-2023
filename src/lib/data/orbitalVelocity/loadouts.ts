@@ -8,7 +8,7 @@ import type {
 	ShipFit,
 	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
-import { hardpointsOf, OUTFITS } from './outfits';
+import { hardpointsOf, OUTFITS, partnersOf } from './outfits';
 import { SHIPS } from './ships';
 import { temperamentOf, type TemperamentId } from './temperaments';
 import { armedCount, tierArms } from './tierArms';
@@ -146,37 +146,48 @@ export function npcFit(
 	const launchers = LAUNCHERS[ship.stats.length < BIG_LAUNCHERS ? 'small' : 'big'];
 	let room = ship.specs.upgradeSpace * WEAPON_SPACE;
 	const used = { gun: 0, turret: 0 };
-	const choose: Record<MountKind, () => OutfitId | null> = {
-		gun: () => {
-			const at = used.gun++;
-			if (at >= armed.gun) return null;
-			return pickFrom(tries ? ANYTHING.gun : at === launcherAt ? launchers : pools.gun, random);
+	const choose: Record<MountKind, (count: number) => OutfitId | null> = {
+		gun: (count) => {
+			const at = used.gun;
+			used.gun += count;
+			if (at + count > armed.gun) return null;
+			const launcher = at <= launcherAt && launcherAt < at + count;
+			return pickFrom(tries ? ANYTHING.gun : launcher ? launchers : pools.gun, random);
 		},
-		turret: () => {
-			const at = used.turret++;
-			if (at >= armed.turret || !pools.turret.length) return null;
+		turret: (count) => {
+			const at = used.turret;
+			used.turret += count;
+			if (at + count > armed.turret || !pools.turret.length) return null;
 			if (tries) return pickFrom(ANYTHING.turret, random);
-			return armed.turret >= POINT_DEFENSE_FROM && at % 4 === 3
+			return armed.turret >= POINT_DEFENSE_FROM && (at % 4 === 3 || (at + count - 1) % 4 === 3)
 				? 'point-defense'
 				: pickFrom(pools.turret, random);
 		},
 		heavy: () => 'naval-battery'
 	};
+	const partners = partnersOf(hardpoints);
 	const editions: (WeaponEditionId | null)[] = [];
-	const mounts = hardpoints.map(({ mount, outfit: own }, index) => {
-		const outfit = own ?? choose[mount]();
-		if (!outfit) return null;
+	const mounts: (OutfitId | null)[] = hardpoints.map(() => null);
+	hardpoints.forEach(({ mount, outfit: own }, index) => {
+		const partner = partners[index];
+		// The second of a pair gets whatever the first one got.
+		if (partner !== null && partner < index) return;
+		const count = partner === null ? 1 : 2;
+		const outfit = own ?? choose[mount](count);
+		if (!outfit) return;
 		const roll = random();
 		let odds = 0;
 		const edition = (Object.entries(kit.editions ?? {}) as [WeaponEditionId, number][]).find(
 			([, chance]) => roll < (odds += chance)
 		)?.[0];
 		// A main battery is part of the ship, so it's there whatever else has to go.
-		const mass = OUTFITS[outfit].mass * (edition ? WEAPON_EDITIONS[edition].mass : 1);
-		if (mount !== 'heavy' && !tries && mass > room) return null;
+		const mass = OUTFITS[outfit].mass * (edition ? WEAPON_EDITIONS[edition].mass : 1) * count;
+		if (mount !== 'heavy' && !tries && mass > room) return;
 		room -= mount === 'heavy' ? 0 : mass;
-		editions[index] = (mount !== 'heavy' && edition) || null;
-		return outfit;
+		for (const at of partner === null ? [index] : [index, partner]) {
+			mounts[at] = at === index ? outfit : (hardpoints[at].outfit ?? outfit);
+			editions[at] = (mount !== 'heavy' && edition) || null;
+		}
 	});
 	return {
 		mounts,

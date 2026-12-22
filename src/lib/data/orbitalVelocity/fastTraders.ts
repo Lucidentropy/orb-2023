@@ -1,22 +1,12 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { capitalDrive } from './capitalParts';
-import {
-	barrel,
-	blade,
-	dressed,
-	drum,
-	form,
-	hose,
-	lamps,
-	LIT,
-	steps,
-	tailFin
-} from './hullForms';
+import { barrel, blade, dressed, drum, form, hose, lamps, LIT, steps, tailFin } from './hullForms';
 import {
 	block,
 	engineType,
 	FINS,
 	GLASS,
+	mast,
 	MIRROR,
 	pair,
 	retroDrive,
@@ -46,23 +36,23 @@ export const CLIPPER: ShipDesign = {
 			const hull = form([
 				[0.99, 0.008, -0.044, -0.052, -0.06],
 				[0.92, 0.03, -0.018, -0.044, -0.072, 0.95],
-				[0.76, 0.066, 0.03, -0.025, -0.092, 0.88],
-				[0.55, 0.098, 0.074, -0.01, -0.108, 0.8],
-				[0.3, 0.124, 0.106, 0, -0.118, 0.74],
-				[0, 0.138, 0.122, 0, -0.122, 0.7],
-				[-0.35, 0.14, 0.124, 0, -0.12, 0.7],
-				[-0.6, 0.126, 0.112, 0, -0.106, 0.75],
-				[-0.74, 0.098, 0.088, 0, -0.08, 0.85]
+				[0.76, 0.066, 0.03, -0.025, -0.092, 0.95],
+				[0.55, 0.098, 0.074, -0.01, -0.108, 0.95],
+				[0.3, 0.124, 0.106, 0, -0.118, 0.95],
+				[0, 0.138, 0.122, 0, -0.122, 0.95],
+				[-0.35, 0.14, 0.124, 0, -0.12, 0.95],
+				[-0.6, 0.126, 0.112, 0, -0.106, 0.95],
+				[-0.74, 0.098, 0.088, 0, -0.08, 0.95]
 			]);
 			// Long blisters on both sides that hold the cargo.
 			const long = 0.38 * holds;
 			const hold = form(
 				[
 					[long + 0.04, 0.02, 0.012, -0.02, -0.05],
-					[long - 0.08, 0.058, 0.05, -0.02, -0.088, 0.78],
-					[0.05, 0.082, 0.074, -0.02, -0.11, 0.66],
-					[-long + 0.1, 0.082, 0.074, -0.02, -0.11, 0.66],
-					[-long - 0.02, 0.066, 0.058, -0.02, -0.092, 0.75],
+					[long - 0.08, 0.058, 0.05, -0.02, -0.088, 0.92],
+					[0.05, 0.082, 0.074, -0.02, -0.11, 0.92],
+					[-long + 0.1, 0.082, 0.074, -0.02, -0.11, 0.92],
+					[-long - 0.02, 0.066, 0.058, -0.02, -0.092, 0.92],
 					[-long - 0.08, 0.034, 0.03, -0.02, -0.066]
 				],
 				0.148
@@ -119,10 +109,10 @@ export const CLIPPER: ShipDesign = {
 					...hull.windows(12, [0.45, 0.66], [30, 36], MIRROR),
 					// The spine, with a lit gallery along each side of it.
 					...form([
-						[0.38, 0.046, 0.13, 0.05, 0, 0.85],
-						[0.25, 0.058, 0.15, 0.05, 0, 0.74],
-						[-0.1, 0.06, 0.156, 0.05, 0, 0.7],
-						[-0.45, 0.052, 0.148, 0.05, 0, 0.74],
+						[0.38, 0.046, 0.13, 0.05, 0, 0.92],
+						[0.25, 0.058, 0.15, 0.05, 0, 0.92],
+						[-0.1, 0.06, 0.156, 0.05, 0, 0.92],
+						[-0.45, 0.052, 0.148, 0.05, 0, 0.92],
 						[-0.66, 0.02, 0.112, 0.05, 0]
 					]).body('trim'),
 					...hull.windows(18, [0.02, 0.33], [40, 45], MIRROR),
@@ -168,12 +158,16 @@ export const CLIPPER: ShipDesign = {
 						sweep: 0.2,
 						seed: 90
 					}),
+					// Twin guns in fairings under the chin.
+					...hull.louvre(3, [0.4, 0.5], [-62, -44], MIRROR),
+					block('plating', [0.105, 0.42, -0.075], [0.04, 0.14, 0.04], { ...MIRROR, bevel: 0.006 }),
+					...barrel([0.11, 0.38, -0.078], 0.2, 0.022),
 					...main.nozzles,
 					...lamps(x + 0.076, -0.6, -0.05, 0.6)
 				],
 				engines: main.engines,
 				hardpoints: {
-					guns: pair(0.1, 0.5, -0.07),
+					guns: pair(0.11, 0.58, -0.078),
 					turrets: [
 						[0, 0.24, 0.146],
 						[0, -0.16, 0.155]
@@ -355,11 +349,18 @@ export const BLOCKADE_RUNNER: ShipDesign = {
 					).body('plating'),
 					block('plating', [0.12, 0.2, -0.05], [0.05, 0.3, 0.02], MIRROR),
 					...barrel([0.15, 0.36, -0.07], 0.5 * barrels, 0.034),
+					// A cluster of whip aerials on the spine, for hearing patrols before they hear it.
+					...[
+						[0, -0.5, 0.2],
+						[0.025, -0.46, 0.14],
+						[0.02, -0.54, 0.11]
+					].map(([x, y, height]) => mast([x, y, top(y) + 0.02], height, x ? MIRROR : {})),
+					block('nozzles', [0, -0.5, top(-0.5) + 0.02], [0.07, 0.1, 0.012]),
 					...lamps(tip + 0.08, -0.46, -0.015, 0.6)
 				],
 				engines: main.engines,
 				hardpoints: {
-					guns: [...pair(0.15, 0.62, -0.07), ...pair(tip, -0.28, -0.02)],
+					guns: pair(0.15, 0.36 + 0.5 * barrels, -0.07),
 					turrets: [
 						[0, 0.18, top(0.18)],
 						[0, -0.3, top(-0.3) + 0.02],

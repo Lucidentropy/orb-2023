@@ -867,6 +867,22 @@ export function hardpointsOf(id: ShipClassId): Hardpoint[] {
 	return list;
 }
 
+/** For each hardpoint, the one of the same kind mirroring it across the ship, so pairs are armed together. */
+export function partnersOf(hardpoints: Hardpoint[]): (number | null)[] {
+	return hardpoints.map(({ mount, at: [x, y, z] }, i) => {
+		if (Math.abs(x) < 1e-6) return null;
+		const at = hardpoints.findIndex(
+			(other, j) =>
+				j !== i &&
+				other.mount === mount &&
+				Math.abs(other.at[0] + x) < 1e-6 &&
+				Math.abs(other.at[1] - y) < 1e-6 &&
+				Math.abs(other.at[2] - z) < 1e-6
+		);
+		return at < 0 ? null : at;
+	});
+}
+
 /** A weapon on one of a ship's hardpoints. */
 export interface MountedWeapon extends Hardpoint {
 	/** Which of the ship's hardpoints it's on. */
@@ -943,12 +959,19 @@ export function stockFit(id: ShipClassId): ShipFit {
 		heavy: 'naval-battery'
 	};
 	let room = upgradeSpace;
-	const mounts = hardpoints.map(({ mount, outfit: own }) => {
+	const partners = partnersOf(hardpoints);
+	const mounts: (OutfitId | null)[] = hardpoints.map(() => null);
+	hardpoints.forEach(({ mount, outfit: own }, i) => {
+		const partner = partners[i];
+		if (partner !== null && partner < i) return;
 		const outfit = own ?? stock[mount];
-		if (!left[mount] || OUTFITS[outfit].mass > room) return null;
-		left[mount]--;
-		room -= OUTFITS[outfit].mass;
-		return outfit;
+		const count = partner === null ? 1 : 2;
+		const mass = OUTFITS[outfit].mass * count;
+		if (left[mount] < count || mass > room) return;
+		left[mount] -= count;
+		room -= mass;
+		mounts[i] = outfit;
+		if (partner !== null) mounts[partner] = hardpoints[partner].outfit ?? outfit;
 	});
 	return { mounts, outfits: [] };
 }

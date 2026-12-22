@@ -1,17 +1,6 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { capitalDrive } from './capitalParts';
-import {
-	barrel,
-	dressed,
-	drum,
-	form,
-	hose,
-	lamps,
-	near,
-	steps,
-	tailFin,
-	type Form
-} from './hullForms';
+import { barrel, dressed, drum, form, hose, lamps, near, steps, tailFin } from './hullForms';
 import {
 	block,
 	engineType,
@@ -24,8 +13,6 @@ import {
 } from './shipParts';
 import { beam, blend } from './solidParts';
 import { armored, husk, type Section } from './structures';
-
-type Span = [number, number];
 
 /** A command tower with a wraparound window, a roof deck and masts. `y` is its middle and `z` its foot. */
 export function tower(
@@ -85,17 +72,6 @@ export function tower(
 	];
 }
 
-/** Raised armor in a row along a hull, with gaps between the slabs. */
-const slabbed = (hull: Form, count: number, [back, front]: Span, angles: Span, lift: number) =>
-	Array.from({ length: count }, (_, i) =>
-		hull.plate(
-			'hull',
-			[blend(back, front, (i + 0.04) / count), blend(back, front, (i + 0.96) / count)],
-			angles,
-			lift
-		)
-	);
-
 /** Side armor for a gun housing at `z`: three stepped plates with bolts, a hatch and a stripe. */
 function cheek(z: number): ModelPart[] {
 	return [0.43, 0.29, 0.15].flatMap((y, i): ModelPart[] => {
@@ -125,153 +101,6 @@ function cheek(z: number): ModelPart[] {
 		];
 	});
 }
-
-export const CORVETTE: ShipDesign = {
-	id: 'corvette',
-	name: 'Corvette',
-	maker: 'corran',
-	tier: 4,
-	description: 'A small warship: armored sides, a hammer-shaped bow and a crew of a dozen.',
-	model: {
-		details: {
-			engine: engineType('Bells'),
-			armor: { label: 'Side armor', min: 0.6, max: 1.5, step: 0.05, start: 1 },
-			bow: { label: 'Bow width', min: 0.6, max: 1.5, step: 0.05, start: 1 }
-		},
-		build: ({ engine, armor, bow }) => {
-			const side = 0.21 + 0.09 * armor;
-			const hull = form([
-				[0.62, 0.13, 0.1, 0, -0.11, 0.7],
-				[0.42, 0.14, 0.112, 0, -0.12, 0.64],
-				[0.3, 0.175, 0.142, 0, -0.148, 0.62],
-				[0.12, 0.21, 0.16, 0, -0.162, 0.6],
-				[-0.3, 0.216, 0.164, 0, -0.164, 0.58],
-				[-0.66, 0.212, 0.16, 0, -0.16, 0.6],
-				[-0.8, 0.2, 0.146, 0, -0.146, 0.66],
-				[-0.86, 0.175, 0.12, 0, -0.12, 0.74]
-			]);
-			const head = form([
-				[0.985, 0.12 * bow, -0.03, -0.05, -0.085, 0.8],
-				[0.95, 0.19 * bow, 0.012, -0.04, -0.105, 0.68],
-				[0.86, 0.262 * bow, 0.066, -0.02, -0.126, 0.58],
-				[0.74, 0.306 * bow, 0.108, 0, -0.134, 0.54],
-				[0.64, 0.3 * bow, 0.118, 0, -0.13, 0.55],
-				[0.57, 0.22 * bow, 0.102, 0, -0.112, 0.62]
-			]);
-			const w = 0.092 * armor;
-			const belt = form(
-				[
-					[0.31, w * 0.3, 0.05, -0.01, -0.08, 0.75],
-					[0.22, w * 0.72, 0.098, -0.01, -0.12, 0.6],
-					[0, w, 0.128, -0.01, -0.146, 0.52],
-					[-0.45, w, 0.13, -0.01, -0.148, 0.5],
-					[-0.62, w * 0.86, 0.112, -0.01, -0.13, 0.56],
-					[-0.7, w * 0.6, 0.08, -0.01, -0.1, 0.66]
-				],
-				side
-			);
-			const main = capitalDrive(engine, [
-				[0.21, -0.86, 0, 0.085],
-				[0, -0.86, 0.02, 0.06]
-			]);
-			return {
-				parts: [
-					...dressed(
-						{
-							front: [
-								[0.2, -0.1, -0.02],
-								[0.46, -0.38, -0.022],
-								[0.7, -0.54, -0.026]
-							],
-							back: [
-								[0.2, -0.76, -0.02],
-								[0.46, -0.74, -0.022],
-								[0.7, -0.76, -0.026]
-							],
-							thick: [0.062, 0.024]
-						},
-						{ marked: 0.17, seed: 151, flap: [0.42, 0.78] }
-					),
-					...hull.body('hull'),
-					...hull.plates(153, [-0.78, 0.26], [44, 74], [9, 1], MIRROR),
-					hull.patch('plating', [-0.8, 0.56], [215, 325], 0.004),
-					// The neck, ribbed and full of plumbing.
-					...steps(4).map((share) => {
-						const y = 0.35 + share * 0.2;
-						return hull.hoop('trim', [y - 0.009, y + 0.009], 0.014);
-					}),
-					...[38, 52, 128, 142].map((angle) =>
-						hose(
-							'nozzles',
-							[0.26, 0.32, 0.45, 0.58, 0.64].map((y, i) =>
-								hull.on(Math.min(0.62, y), angle, i % 4 ? 0.018 : 0.004)
-							),
-							0.01,
-							near
-						)
-					),
-					...head.body('hull'),
-					...head.plates(155, [0.62, 0.9], [14, 74], [2, 4], MIRROR),
-					head.hoop('accent', [0.61, 0.645], 0.01),
-					head.hoop('plating', [0.935, 0.98], 0.006),
-					...head.louvre(3, [0.68, 0.78], [40, 58], MIRROR),
-					head.plate('plating', [0.66, 0.9], [80, 100], 0.016),
-					...head.windows(8, [0.7, 0.88], [6, 14], MIRROR),
-					// Torpedo doors across the bow.
-					...[0.3, 0.62].map((share) =>
-						block('nozzles', [0.19 * bow * share, 0.972, -0.062], [0.045 * bow, 0.035, 0.026], {
-							...MIRROR,
-							bevel: 0.006
-						})
-					),
-					...belt.body('plating'),
-					...slabbed(belt, 5, [-0.56, 0.18], [-54, 54], 0.013),
-					belt.patch('faction', [-0.09, 0.03], [-54, 54], 0.0155),
-					...belt.works(157, 14, [-0.56, 0.16], [66, 98], 0.03),
-					belt.hoop('trim', [-0.655, -0.63], 0.007),
-					hose(
-						'trim',
-						[0.1, -0.05, -0.3, -0.5, -0.58].map((y, i) => belt.on(y, 112, i % 4 ? 0.012 : 0)),
-						0.009
-					),
-					// Raised decks fore and aft of the bridge.
-					...form([
-						[0.27, 0.07, 0.15, 0.1, 0, 0.75],
-						[0.2, 0.118, 0.188, 0.1, 0, 0.6],
-						[0, 0.128, 0.198, 0.1, 0, 0.58],
-						[-0.08, 0.1, 0.185, 0.1, 0, 0.65]
-					]).body('plating'),
-					...form([
-						[-0.44, 0.1, 0.18, 0.1, 0, 0.65],
-						[-0.5, 0.145, 0.206, 0.1, 0, 0.58],
-						[-0.74, 0.14, 0.2, 0.1, 0, 0.58],
-						[-0.82, 0.09, 0.16, 0.1, 0, 0.7]
-					]).body('plating'),
-					...hull.louvre(6, [-0.74, -0.52], [60, 120]).map((part) => ({
-						...part,
-						skin: part.skin.map((row) =>
-							row.map(([x, y, z]): [number, number, number] => [x, y, z + 0.044])
-						)
-					})),
-					...tower(-0.26, 0.15, [0.25, 0.34, 0.2]),
-					...hull.works(159, 16, [-0.76, 0.2], [48, 62], 0.034, MIRROR),
-					...hull.windows(6, [0.1, 0.3], [18, 26], MIRROR),
-					hull.hoop('plating', [-0.85, -0.79], 0.012),
-					...main.nozzles,
-					...lamps(0.705, -0.62, -0.025, 0.7)
-				],
-				engines: main.engines,
-				hardpoints: {
-					guns: [...pair(0.25 * bow, 0.8, -0.06), ...pair(side, 0.2, 0.1)],
-					turrets: [
-						[0, 0.08, 0.198],
-						...pair(Math.max(0.46, side + 0.092 * armor + 0.05), -0.62, 0.014)
-					]
-				}
-			};
-		}
-	}
-};
 
 export const DESTROYER: ShipDesign = {
 	id: 'destroyer',

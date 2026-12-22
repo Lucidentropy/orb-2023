@@ -1,7 +1,8 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { capitalDrive } from './capitalParts';
-import { barrel, bubble, drum, form, hose, lamps, LIT, near, steps } from './hullForms';
-import { block, engineType, mast, MIRROR, pair, type ShipDesign } from './shipParts';
+import { barrel, drum, form, hose, lamps, LIT, near, steps } from './hullForms';
+import { block, engineType, GLASS, mast, MIRROR, pair, type ShipDesign } from './shipParts';
+import { prismHull } from './prismHull';
 import { beam, solid, type Point } from './solidParts';
 
 const TURN = Math.PI * 2;
@@ -75,6 +76,13 @@ export const MINER: ShipDesign = {
 				[-0.8, 0.36, 0.18, 0, -0.175, 0.55],
 				[-0.86, 0.32, 0.155, 0, -0.15, 0.62]
 			]);
+			const cabin = prismHull([
+				[-0.36, 0.05, 0.27, 0.22, 0.3],
+				[-0.38, 0.072, 0.305, 0.22, 0.3],
+				[-0.42, 0.075, 0.31, 0.22, 0.3],
+				[-0.55, 0.075, 0.31, 0.22, 0.3],
+				[-0.57, 0.062, 0.29, 0.22, 0.3]
+			]);
 			const main = capitalDrive(engine, [
 				[0.17, -0.82, 0.02, 0.1],
 				[0.42, -0.74, -0.04, 0.06]
@@ -129,47 +137,43 @@ export const MINER: ShipDesign = {
 					),
 					...keel.body('plating'),
 					...keel.plates(133, [-0.6, 0.1], [40, 78], [6, 1], MIRROR),
-					// Tanks of gravel on cradles, with a feed pipe to each.
+					// Square hoppers of gravel on each side, with a feed chute to each.
 					...Array.from({ length: tanks }, (_, i): ModelPart[] => {
 						const y = 0.1 - pitch * (i + 0.5);
-						const long = pitch / 2 - 0.02;
-						const cap = Math.min(0.05, long * 0.5);
-						const tank = drum(
-							[0.31, -0.02],
+						const long = pitch / 2 - 0.018;
+						const hopper = prismHull(
 							[
-								[y + long, half * 0.3],
-								[y + long - cap * 0.4, half * 0.78],
-								[y + long - cap, half],
-								[y - long + cap, half],
-								[y - long + cap * 0.4, half * 0.78],
-								[y - long, half * 0.3]
+								[y + long, half, 0.11, -0.13, 0.22],
+								[y - long, half, 0.11, -0.13, 0.22]
 							],
-							0.135 / half
+							0.31
 						);
 						return [
-							...tank.body('crates'),
-							tank.hoop('trim', [y - long * 0.62, y - long * 0.5], 0.008),
-							tank.hoop('trim', [y + long * 0.5, y + long * 0.62], 0.008),
-							tank.hoop('otherCrates', [y - long * 0.18, y + long * 0.18], 0.004),
-							...drum(
-								[0.31, 0.11],
-								[
-									[y + 0.03, 0.02],
-									[y + 0.025, 0.034],
-									[y - 0.025, 0.034],
-									[y - 0.03, 0.02]
-								]
-							).body('plating'),
+							...hopper.body('crates'),
+							hopper.panel('plating', [y - long * 0.8, y + long * 0.8], 0, [0.12, 0.88], 0.004),
+							hopper.panel('hull', [y - long * 0.5, y + long * 0.5], 0, [0.25, 0.75], 0.008),
+							...hopper.ribs(
+								'trim',
+								3,
+								[y - long * 0.85, y + long * 0.85],
+								2,
+								[0, 1],
+								0.012,
+								0.006
+							),
+							...hopper.ribs('trim', 2, [y - long * 0.9, y + long * 0.9], 0, [0, 1], 0.01, 0.006),
+							hopper.panel('otherCrates', [y - long * 0.3, y + long * 0.3], 2, [0.1, 0.3], 0.007),
+							block('nozzles', [0.31, y, -0.14], [half * 1.2, long * 0.7, 0.03], MIRROR),
 							hose(
 								'trim',
 								[
-									[0.31, y, 0.14],
+									[0.31, y, 0.12],
 									[0.24, y, 0.18],
 									[0.16, y, 0.17]
 								],
-								0.012
+								0.014
 							),
-							block('plating', [0.2, y, -0.04], [0.14, 0.05, 0.08], { ...MIRROR, bevel: 0.01 })
+							block('plating', [0.2, y, -0.04], [0.06, long * 1.4, 0.1], MIRROR)
 						];
 					}).flat(),
 					// The conveyor's feed lines along the keel.
@@ -187,27 +191,27 @@ export const MINER: ShipDesign = {
 						)
 					),
 					...keel.works(135, 14, [-0.3, 0.08], [72, 108], 0.04),
-					// The cab sits high at the back, with glass all around to see over the mouth.
+					// The cab sits high at the back on a pedestal, glazed all round to watch the mouth.
 					...form([
-						[-0.32, 0.09, 0.2, 0.1, 0.05, 0.7],
-						[-0.37, 0.13, 0.225, 0.1, 0.05, 0.6],
-						[-0.58, 0.135, 0.235, 0.1, 0.05, 0.6],
-						[-0.67, 0.11, 0.2, 0.1, 0.05, 0.68]
+						[-0.34, 0.08, 0.2, 0.1, 0.05, 0.9],
+						[-0.38, 0.11, 0.225, 0.1, 0.05, 0.9],
+						[-0.6, 0.11, 0.235, 0.1, 0.05, 0.9],
+						[-0.66, 0.09, 0.2, 0.1, 0.05, 0.9]
 					]).body('hull'),
-					...bubble(
-						[
-							[-0.33, 0.07, 0.24, 0.2, 0.15, 0.7],
-							[-0.365, 0.108, 0.3, 0.21, 0.15, 0.62],
-							[-0.43, 0.118, 0.33, 0.21, 0.15, 0.58],
-							[-0.51, 0.112, 0.33, 0.21, 0.15, 0.6],
-							[-0.56, 0.08, 0.29, 0.21, 0.15, 0.7]
-						],
-						[-0.385, -0.5],
-						{ frame: 'hull', collar: [0.012, 0.2], width: 0.008 }
+					...cabin.body('hull'),
+					...[1, 2, 7].map((face) =>
+						cabin.panel('glass', [-0.55, -0.385], face, [0.08, 0.92], 0.004, GLASS)
 					),
-					block('plating', [0, -0.46, 0.333], [0.13, 0.1, 0.02], { bevel: 0.006 }),
+					...[1, 2, 7].flatMap((face) =>
+						[-0.5, -0.46, -0.42].map((y) =>
+							cabin.panel('hull', [y - 0.004, y + 0.004], face, [0, 1], 0.007)
+						)
+					),
+					block('glass', [0, -0.357, 0.272], [0.085, 0.006, 0.05], GLASS),
+					block('hull', [0, -0.355, 0.272], [0.006, 0.01, 0.05]),
+					cabin.panel('plating', [-0.53, -0.4], 0, [0.2, 0.8], 0.004),
 					...[-1, 1].map((side) =>
-						block('windows', [side * 0.04, -0.402, 0.336], [0.03, 0.02, 0.018], LIT)
+						block('windows', [side * 0.03, -0.36, 0.285], [0.016, 0.01, 0.01], LIT)
 					),
 					mast([0.1, -0.6, 0.2], 0.2, MIRROR),
 					...stern.body('hull'),
@@ -226,10 +230,10 @@ export const MINER: ShipDesign = {
 				],
 				engines: main.engines,
 				hardpoints: {
-					guns: pair(0.36 * mouth, 0.66, 0.2 * mouth),
+					guns: pair(0.5 * mouth, 0.78, 0.02),
 					turrets: [
 						[0, 0.42, r * high + 0.012],
-						[0, -0.63, 0.215]
+						[0, -0.75, 0.19]
 					]
 				}
 			};

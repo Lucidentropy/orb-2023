@@ -1,13 +1,24 @@
 {
 	"shuttle": {},
-	"scout": {},
-	"courier": {},
-	"fighter": {},
-	"heavy-fighter": {},
-	"gunboat": {},
+	"scout": {
+		"panelLines": 0.3
+	},
+	"courier": {
+		"panelLines": 0.3
+	},
+	"fighter": {
+		"panelLines": 0.3
+	},
+	"heavy-fighter": {
+		"panelLines": 0.3
+	},
+	"gunboat": {
+		"panelLines": 0.3
+	},
 	"miner": {},
 	"light-freighter": {},
 	"kestrel": {
+		"panelLines": 0.3,
 		"colors": {
 			"hull": [0.0385, 0.037, 0.0329]
 		}

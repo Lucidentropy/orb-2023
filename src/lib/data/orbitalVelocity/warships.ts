@@ -25,7 +25,8 @@ import {
 	type ShipDesign
 } from './shipParts';
 
-export { CORVETTE, DESTROYER } from './escorts';
+export { CORVETTE } from './corvette';
+export { DESTROYER } from './escorts';
 
 export const BATTLECRUISER: ShipDesign = {
 	id: 'battlecruiser',
