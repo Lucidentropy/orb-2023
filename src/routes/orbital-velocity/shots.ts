@@ -424,7 +424,10 @@ export class Shots {
 				aimed = !!mark && Math.abs(off) < (weapon.turret ?? PLAIN_TURRET).aim;
 			} else {
 				this.aims[index] = 0;
-				if (this.careful && !weapon.auto) aimed = this.linedUp(from, ship.angle, weapon);
+				// Bombs and mines are dropped, so there's nothing to line up.
+				const dropped = weapon.guidance === 'bomb';
+				if (this.careful && !weapon.auto && !dropped)
+					aimed = this.linedUp(from, ship.angle, weapon);
 			}
 			const wanted = weapon.auto ? this.called(from, weapon) : pulled;
 			if (!wanted || !aimed || this.reload[index] > 0) continue;

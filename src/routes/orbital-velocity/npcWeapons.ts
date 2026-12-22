@@ -79,6 +79,10 @@ const BURST = 3;
 const MISSILE_GAP: [number, number] = [1.5, 4];
 const TORPEDO_GAP: [number, number] = [4, 9];
 
+/** Dropped weapons that last longer than this many seconds are mines, laid while the target is within `MINE_REACH` px. */
+const MINE_LIFE = 20;
+const MINE_REACH = 500;
+
 const between = ([low, high]: [number, number]) => low + Math.random() * (high - low);
 
 /**
@@ -187,6 +191,8 @@ export class WeaponSense {
 		const range = rangeOf(weapon);
 		const share = seen.distance / range;
 		const { seeker } = weapon;
+		// A turret turns to the target by itself, wherever the nose points.
+		const off = mounted.mount === 'gun' ? seen.off : 0;
 		const follows =
 			!seeker ||
 			(seeker.ships && seen.size >= seeker.smallest && seen.size <= (seeker.largest ?? Infinity));
@@ -210,13 +216,17 @@ export class WeaponSense {
 				return share < 0.35 || (share < 0.6 && seen.relative < 250);
 			case 'missile':
 				// Too close and it can't turn in time; one that can't follow the target is only fired straight at it.
-				return follows ? share > 0.12 && share < 0.8 : share < 0.3 && seen.off < 0.1;
+				return follows ? share > 0.12 && share < 0.8 : share < 0.3 && off < 0.1;
 			case 'torpedo': {
-				if (!follows) return share < 0.25 && seen.off < 0.06 && seen.relative < 150;
+				// A turret leads a target its torpedo can't follow, so it tries from further off.
+				if (!follows && mounted.mount !== 'gun') return share < 0.45 && seen.relative < 300;
+				if (!follows) return share < 0.25 && off < 0.06 && seen.relative < 150;
 				if (weapon.type === 'emp') return share < 0.7 && seen.shield > 0.5;
 				return share > 0.15 && share < 0.7 && (seen.shield < 0.5 || seen.size > 150);
 			}
 			case 'bomb':
+				// Mines wait a long while, so they're laid wherever the target is about.
+				if (weapon.life > MINE_LIFE) return seen.distance < MINE_REACH;
 				// Bombs drift off behind, so they're for whatever is following close.
 				return seen.distance < (weapon.blast ?? 60) * 1.5 + 60 && seen.off > 2;
 		}

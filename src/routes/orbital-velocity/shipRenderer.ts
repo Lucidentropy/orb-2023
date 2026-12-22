@@ -593,6 +593,8 @@ export class ShipRenderer {
 	private state: 'loading' | 'ready' | 'failed' = 'loading';
 	private disposed = false;
 	private casts = new ShipShadows();
+	/** How hot each zone of a ship's shield is, for those with a zone warm enough to show. */
+	private strains = new Map<string, number[]>();
 
 	constructor(
 		private stage: Stage,
@@ -995,6 +997,12 @@ export class ShipRenderer {
 		});
 	}
 
+	/** Keeps how hot each zone of a ship's shield is, to draw it, or forgets it with null. */
+	strainShield(id: string, heat: number[] | null): void {
+		if (heat) this.strains.set(id, heat);
+		else this.strains.delete(id);
+	}
+
 	/**
 	 * Lights up a ship's shield where something hit it, (`dx`, `dy`) pixels from its middle. `strength`
 	 * is 0 to 1. With the weapon that did it, the light is the size and kind that the shot was.
@@ -1097,7 +1105,9 @@ export class ShipRenderer {
 		const pieces = wreck?.loose ? this.piecesOfBuilt(built, shipClass) : null;
 		const whole = wreck?.whole ?? true;
 		const half = stats.length / 2;
-		const shell = motion.hits.length && !wreck?.dark ? this.withShell(built).shell : null;
+		const strain = this.strains.get(id) ?? null;
+		const shell =
+			(motion.hits.length || strain) && !wreck?.dark ? this.withShell(built).shell : null;
 		let reach = Math.max(built.reach, shell?.reach ?? 0);
 		for (const [i, { dx, dy }] of pieces ? wreck!.loose! : [])
 			reach = Math.max(reach, Math.hypot(dx, dy) / half + (pieces![i]?.radius ?? 0) + 0.05);
@@ -1227,7 +1237,15 @@ export class ShipRenderer {
 		if (!weaponsAlone && !wreck?.dark) this.drawGlow(shape, reach, exhaust, throttle);
 		if (shell) {
 			const seconds = isCalm() ? 0 : performance.now() / 1000;
-			motion.hits = this.shields.draw(shell, motion.hits, this.rotation, reach, half, seconds);
+			motion.hits = this.shields.draw(
+				shell,
+				motion.hits,
+				this.rotation,
+				reach,
+				half,
+				seconds,
+				strain
+			);
 		}
 		const alpha = stage.alpha;
 		stage.alpha *= wreck?.shown ?? 1;

@@ -1,4 +1,5 @@
 import type { DamageType, Weapon } from '$lib/types/orbitalVelocity';
+import { coolStrain, strainHit, type ShieldStrain } from './shieldStrain';
 
 /** The parts of a ship that hull damage wears down along with the hull. */
 export const SHIP_PARTS = ['engines', 'steering', 'weapons', 'generator'] as const;
@@ -31,6 +32,8 @@ export interface Toughness {
 	/** Hull damage taken since the hull ran out. Past `WRECK_RESERVE` of `hull`, the ship breaks up. */
 	breach: number;
 	parts: PartHealth;
+	/** How hot each zone of its shield is, for ships whose shields wear in one place. */
+	strain?: ShieldStrain;
 }
 
 export type Resistance = Partial<Record<DamageType, number>>;
@@ -59,13 +62,16 @@ function hurtHull(ship: Toughness, amount: number): void {
 /**
  * Takes one hit off a ship. The shield takes it while there's any left, and what it can't stop goes
  * on to the hull as the same share of the weapon's hull damage. `share` is how much of the weapon's
- * damage arrived. Returns which of the two the shot landed on.
+ * damage arrived. With the `zone` of the shield it hit, that zone heats up: a hot zone gives way
+ * faster, and some hull damage gets through a broken one. Returns which of the two the shot landed
+ * on, the hull for a broken zone.
  */
 export function takeHit(
 	ship: Toughness,
 	{ damage, type, stall = 0 }: Pick<Weapon, 'damage' | 'type' | 'stall'>,
 	share = 1,
-	resist: Resistance = {}
+	resist: Resistance = {},
+	zone?: number
 ): 'shield' | 'hull' {
 	const part = share * (1 - (resist[type] ?? 0));
 	ship.stalled = Math.max(ship.stalled, stall * part);
@@ -73,11 +79,14 @@ export function takeHit(
 		hurtHull(ship, damage.hull * part);
 		return 'hull';
 	}
-	const onShield = damage.shield * part;
+	let onShield = damage.shield * part;
+	let bleed = 0;
+	if (ship.strain && zone !== undefined)
+		({ drain: onShield, bleed } = strainHit(ship.strain, zone, onShield));
 	const through = onShield > ship.shield ? 1 - ship.shield / onShield : 0;
 	ship.shield = Math.max(0, ship.shield - onShield);
-	hurtHull(ship, damage.hull * part * through);
-	return 'shield';
+	hurtHull(ship, damage.hull * part * Math.max(through, bleed));
+	return bleed ? 'hull' : 'shield';
 }
 
 /** What worn parts do to a ship: shares of its thrust and top speed, turning, rate of fire and shield recharge. */
@@ -100,6 +109,10 @@ export function recover(
 	dt: number
 ): void {
 	if (isDerelict(ship)) return;
+	if (ship.strain) {
+		ship.strain.full = most.shield;
+		coolStrain(ship.strain, dt);
+	}
 	ship.stalled = Math.max(0, ship.stalled - dt);
 	const recharge = most.shieldRecharge * partEffects(ship.parts).recharge;
 	if (!ship.stalled) ship.shield = Math.min(most.shield, ship.shield + recharge * dt);

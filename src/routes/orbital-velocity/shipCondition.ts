@@ -14,6 +14,7 @@ import {
 	type PartHealth,
 	type Toughness
 } from '$lib/orbitalVelocity/combat';
+import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import type { SavedShip, Weapon } from '$lib/types/orbitalVelocity';
 
 /** Damage for each pixel per second that a collision changes the ship's speed by, past the first few. */
@@ -27,6 +28,7 @@ export class Condition implements Toughness {
 	hull = 0;
 	breach = 0;
 	parts: PartHealth = wholeParts();
+	strain: ShieldStrain = freshStrain(0);
 	fuel = 0;
 	/** Seconds that the shield is kept from recharging, after an ion or EMP hit. */
 	stalled = 0;
@@ -40,6 +42,7 @@ export class Condition implements Toughness {
 		const { shield, health } = toughnessOf(ship);
 		Object.assign(this, { shield, health, hull: health, stalled: 0, breach: 0 });
 		this.parts = wholeParts();
+		this.strain = freshStrain(shield);
 	}
 
 	/** The hull is gone and the ship has no power. */
@@ -69,9 +72,9 @@ export class Condition implements Toughness {
 	}
 
 	/** Takes a weapon's hit, less whatever the ship's outfits shrug off. Returns whether the shield or the hull took it. */
-	hit(weapon: Weapon, share: number, ship: SavedShip): 'shield' | 'hull' {
+	hit(weapon: Weapon, share: number, ship: SavedShip, zone?: number): 'shield' | 'hull' {
 		if (this.breaking) return 'hull';
-		return takeHit(this, weapon, share, effectsOf(ship).resist);
+		return takeHit(this, weapon, share, effectsOf(ship).resist, zone);
 	}
 
 	/** Takes damage off the shield first. Rocks never take the hull's last point. */

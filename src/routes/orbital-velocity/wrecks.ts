@@ -34,6 +34,10 @@ const ARC: LinearColor = [0.7, 0.85, 1];
 /** The weapon a ship's own explosions are drawn as. */
 const BLAST: Weapon = { ...WEAPONS['flak-turret'], color: [1, 0.55, 0.2] };
 const FLASH: Weapon = { ...BLAST, type: 'energy', color: [1, 0.92, 0.8] };
+/** The red flash of a ship failing: when its power goes, and again just before its last blast. */
+const FAILING: Weapon = { ...BLAST, type: 'energy', color: [1, 0.06, 0.03] };
+/** Seconds before the last blast that the red flash comes. */
+const FAIL_WARNING = 0.45;
 
 /** Seconds a ship takes to break up, the bigger the longer. */
 export const breakupSeconds = (length: number) => 2.6 + Math.min(3, length / 180);
@@ -76,6 +80,8 @@ interface Wreck {
 	/** Whether what's left of it after the last blast is still there. */
 	leaves: boolean;
 	seen: boolean;
+	/** Whether it has flashed red ahead of its last blast. */
+	warned: boolean;
 }
 
 const random = (low: number, high: number) => low + Math.random() * (high - low);
@@ -110,7 +116,8 @@ export class Wrecks {
 				spots: [],
 				pieces: [],
 				leaves: Math.random() < LEAVES_PIECES,
-				seen: true
+				seen: true,
+				warned: false
 			};
 			this.wrecks.set(id, wreck);
 		}
@@ -120,6 +127,7 @@ export class Wrecks {
 		else if (down === 'derelict' && wreck.phase === 'damaged') {
 			wreck.phase = 'derelict';
 			wreck.since = 0;
+			this.failFlash(wreck, 0.8);
 		} else if (!down && wreck.phase !== 'damaged') wreck.phase = 'damaged';
 	}
 
@@ -204,9 +212,18 @@ export class Wrecks {
 		});
 	}
 
+	/** A bright red flash over the whole ship, `strength` times its usual size. */
+	private failFlash(wreck: Wreck, strength: number): void {
+		const { x, y } = wreck.ship;
+		const blast = Math.min(700, Math.max(90, wreck.length * 1.4)) * strength;
+		this.booms.push({ x, y, weapon: FAILING, blast, left: 0.6, seconds: 0.6 });
+		this.booms.push({ x, y, weapon: FAILING, blast: blast * 0.5, left: 0.25, seconds: 0.25 });
+	}
+
 	private breakUp(id: string, wreck: Wreck): void {
 		wreck.phase = 'breaking';
 		wreck.since = 0;
+		wreck.warned = false;
 		wreck.seconds = breakupSeconds(wreck.length);
 		const centers = this.renderer.piecesOf(id, wreck.ship);
 		const { x, y, vx, vy, angle } = wreck.ship;
@@ -423,6 +440,10 @@ export class Wrecks {
 							this.boom(effects, piece.x, piece.y, Math.max(10, piece.radius * 0.8));
 						}
 					this.drift(effects, wreck, dt);
+					if (!wreck.warned && wreck.since >= wreck.seconds - FAIL_WARNING) {
+						wreck.warned = true;
+						this.failFlash(wreck, 1);
+					}
 					if (wreck.since >= wreck.seconds) {
 						this.finish(effects, wreck);
 						ended.push(id);

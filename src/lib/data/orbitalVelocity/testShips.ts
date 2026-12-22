@@ -108,6 +108,37 @@ export const TEST_SHIPS: TestShip[] = [
 		]
 	},
 	{
+		id: 'fighter-carrier',
+		name: 'Fighter carrier',
+		purpose:
+			'The Old Bulwark, the smallest ship with fighters, with point defense and a few guns, for trying out its wing: G launches them and calls them back.',
+		shipClass: 'bulwark',
+		gun: ['pulse-laser', 'missile-launcher'],
+		turret: ['point-defense', 'flak-turret', 'laser-turret'],
+		outfits: ['shield-booster', 'hull-plating', 'repair-drones', 'afterburner', 'nav-computer']
+	},
+	{
+		id: 'carrier',
+		name: 'Carrier',
+		purpose:
+			'The Dreadnought with heavy guns, launchers and a ring of defense turrets, for flying a carrier.',
+		shipClass: 'dreadnought',
+		gun: ['lance', 'plasma-cannon', 'swarm-rack', 'torpedo-tube'],
+		turret: ['point-defense', 'flak-turret', 'missile-turret', 'beam-turret', 'plasma-turret'],
+		outfits: [
+			'extra-racking',
+			'shield-booster',
+			'shield-capacitor',
+			'hull-plating',
+			'reactive-armor',
+			'repair-drones',
+			'nav-computer',
+			'mass-scanner',
+			'faction-scanner',
+			'area-map'
+		]
+	},
+	{
 		id: 'capital-batteries',
 		name: 'Capital batteries',
 		purpose:

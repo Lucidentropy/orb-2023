@@ -27,6 +27,10 @@
 			'F',
 			'Fade out for a few seconds, if you have Fade fitted. Ships after you lose track of you.'
 		],
+		[
+			'G',
+			'Launch your fighters or drones to fly with you, if your ship carries them, or call them back. They launch by themselves when someone attacks you.'
+		],
 		['Tab or click', 'Target a ship, planet or station. Tab starts with the closest ship.'],
 		['Y', 'Hail the ship you have targeted.'],
 		['B', 'Board the derelict ship you have targeted, once you’re next to it and flying slowly.'],

@@ -116,7 +116,8 @@
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
-	import { NpcCombat, type CombatEvent, type Foe } from './npcCombat';
+	import { NpcCombat, wingOf, type CombatEvent, type Foe } from './npcCombat';
+	import { isStrained, onShip, zoneAt, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 	import { Hunted } from './hunters';
 	import { showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
@@ -235,6 +236,7 @@
 	let inHyperspace = $state(false);
 	let port = $state.raw<SystemObject | null>(docked);
 	let ownShip = $state.raw(saved.ship);
+	let craftName = $derived(wingOf(ownShip.shipClass).fighters ? 'Fighters' : 'Drones');
 	let shipClass = $derived(ownShip.shipClass);
 	let portView = $state<PortView>('port');
 	/** Credits, cargo and missions, as the server last said. */
@@ -853,6 +855,11 @@
 		const angry = combat.angryFactions();
 		showHits(defenses.step(placed, dt, scene.asteroids, ships, foe, angry));
 		const fighting = around.filter(([id]) => traders.has(id));
+		combat.carry(
+			foe && !condition.derelict
+				? { id: myId, ship: me, name: nameOf(myId), target: targetShip }
+				: null
+		);
 		showHits(combat.step(dt, fighting, foe, shots.flying(), scene.asteroids, ships));
 		combat.keep((id) => traders.has(id));
 		const arrival = hunted.step(dt, !!foe && !inHyperspace && !combat.hunting);
@@ -907,12 +914,25 @@
 			return;
 		}
 		if (event.kind === 'breaks') return;
+		if (event.kind === 'escort') {
+			const craft = event.fighters ? 'Fighters' : 'Drones';
+			notify(event.out ? `${craft} launched` : `${craft} called back`);
+			return;
+		}
 		const until = performance.now() + CHATTER_MS;
 		chatter = [
 			...chatter.slice(1 - CHATTER_LINES),
 			{ text: `${event.name}: “${event.text}”`, until }
 		];
 	}
+
+	/** The heat of a shield's zones to draw, or null when none is warm enough to show. */
+	const heatOf = (strain: ShieldStrain | null) =>
+		strain && isStrained(strain) ? strain.heat : null;
+
+	/** The zone of a ship's shield that a hit at (`x`, `y`) in the system lands on. */
+	const zoneOf = (ship: ShipState, x: number, y: number) =>
+		zoneAt(...onShip(ship.angle, lengthOf(ship) / 2, x - ship.x, y - ship.y));
 
 	/** What shots throw up where they land, the light of shields that stopped them, and dust off rocks. */
 	function showHits(hits: ShotHit[]) {
@@ -926,7 +946,7 @@
 			if (hit.ship === myId) {
 				// Blasts and near misses light less of the shield than a square hit.
 				const derelict = condition.derelict;
-				const on = condition.hit(weapon, share, ownShip);
+				const on = condition.hit(weapon, share, ownShip, zoneOf(me, x, y));
 				if (on === 'shield') ships.hitShield(myId, me, x - me.x, y - me.y, 0.5 + share / 2, weapon);
 				showImpact(effects, hit, on);
 				if (condition.derelict) derelictHit = performance.now();
@@ -946,9 +966,9 @@
 			// Other players can't be hurt yet, so their shields always hold.
 			const result = !traders.has(hit.ship)
 				? { on: 'shield' as const, provoked: false }
-				: hit.by
-					? combat.splashed(hit.ship, struck, weapon, share, hit.by)
-					: combat.struck(hit.ship, struck, weapon, share, inReach());
+				: hit.by && !combat.isEscort(hit.by)
+					? combat.splashed(hit.ship, struck, weapon, share, hit.by, zoneOf(struck, x, y))
+					: combat.struck(hit.ship, struck, weapon, share, inReach(), zoneOf(struck, x, y));
 			if (result.on === 'shield')
 				ships.hitShield(hit.ship, struck, x - struck.x, y - struck.y, 0.5 + share / 2, weapon);
 			showImpact(effects, hit, result.on);
@@ -975,6 +995,13 @@
 		if (!effectsOf(ownShip).afterburner) return notify('No afterburner fitted');
 		autopilot = null;
 		afterburner.light();
+	}
+
+	/** Launches the ship's fighters or drones to fly with it, or calls them back. */
+	function deployCraft() {
+		if (port || jump) return;
+		if (condition.derelict) return notify(NO_POWER);
+		if (!combat.deploy()) notify('No hangar on this ship');
 	}
 
 	/** Fades the ship out for a moment, so that everyone after it loses track of it. */
@@ -1798,6 +1825,7 @@
 			b: board,
 			z: boost,
 			f: fadeOut,
+			g: deployCraft,
 			q: nextLauncher,
 			o: () => togglePanel('options'),
 			h: () => togglePanel('help')
@@ -2434,6 +2462,7 @@
 					stage.zoom(shipScale * (jump?.scale ?? 1));
 					stage.alpha = fade.shown;
 					const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
+					ships.strainShield(myId, condition.shield > 0 ? heatOf(condition.strain) : null);
 					ships.draw(myId, mine, 0, 0, ownPaint(), light, ownWeapons());
 				});
 			};
@@ -2476,13 +2505,14 @@
 					haze: hazeOver(system, ship.shipClass)
 				};
 				const paint = paintOf(id);
-				const scale = docking.get(id) ?? 1;
+				const scale = (docking.get(id) ?? 1) * combat.scaleOf(id);
 				const weapons = traders.has(id) ? combat.shown(id, ship.shipClass, factions.get(id)) : [];
 				zoomed(() => {
 					addWake(stage, x, y, ship, maxSpeed, length * 0.5);
 					stage.lights.draw();
 					stage.translate(x, y);
 					stage.zoom(scale);
+					ships.strainShield(id, traders.has(id) ? heatOf(combat.strainOf(id)) : null);
 					ships.draw(id, ship, 0, 0, paint, light, weapons);
 				});
 				const [sx, sy] = [x * near, y * near];
@@ -2872,6 +2902,13 @@
 			<button class="game-btn-secondary" onclick={startJump}>Jump</button>
 		</div>
 		<div class="flex flex-wrap justify-end gap-2">
+			{#if wingOf(ownShip.shipClass).most}
+				<button
+					class="game-btn-secondary"
+					title="Launch your {craftName.toLowerCase()} to fly with you, or call them back (G)"
+					onclick={() => press(deployCraft)}>{craftName}</button
+				>
+			{/if}
 			<button
 				class="game-btn-secondary"
 				title="Your ship in the Codex"

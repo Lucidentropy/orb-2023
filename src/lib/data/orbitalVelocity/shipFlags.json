@@ -550,7 +550,7 @@
 		"takesLivery": true
 	},
 	"crucible": {
-		"canHaveHangarBay": false,
+		"canHaveHangarBay": true,
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true,
@@ -957,7 +957,7 @@
 		"takesLivery": false
 	},
 	"the-orb": {
-		"canHaveHangarBay": false,
+		"canHaveHangarBay": true,
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true,

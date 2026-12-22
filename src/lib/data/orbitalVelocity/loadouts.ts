@@ -8,7 +8,7 @@ import type {
 	ShipFit,
 	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
-import { hardpointsOf, OUTFITS, partnersOf } from './outfits';
+import { hardpointsOf, OUTFITS, partnersOf, type MountedWeapon } from './outfits';
 import { SHIPS } from './ships';
 import { temperamentOf, type TemperamentId } from './temperaments';
 import { armedCount, tierArms } from './tierArms';
@@ -31,7 +31,15 @@ interface Kit {
 	launcher?: number;
 }
 
-export type KitId = 'energy' | 'kinetic' | 'mixed' | 'pirates' | 'hunters' | 'drones';
+export type KitId =
+	| 'energy'
+	| 'kinetic'
+	| 'mixed'
+	| 'pirates'
+	| 'hunters'
+	| 'drones'
+	| 'wing'
+	| 'guard';
 
 const KITS: Record<KitId, Kit> = {
 	energy: { damage: ['energy', 'thermal', 'emp'] },
@@ -47,7 +55,15 @@ const KITS: Record<KitId, Kit> = {
 		editions: { tuned: 0.2, smuggled: 0.2, salvaged: 0.1 },
 		launcher: 0.8
 	},
-	drones: { gun: ['laser', 'pulse-laser', 'autocannon', 'rotary-cannon'], turret: [], launcher: 0 }
+	drones: { gun: ['laser', 'pulse-laser', 'autocannon', 'rotary-cannon'], turret: [], launcher: 0 },
+	/** Fighters launched from a carrier. */
+	wing: {
+		gun: ['laser', 'pulse-laser', 'autocannon'],
+		turret: ['laser-turret', 'autocannon-turret'],
+		launcher: 0.4
+	},
+	/** Craft that stay by their carrier, with point defense and interceptors in their bays. */
+	guard: { gun: ['laser', 'pulse-laser'], turret: [], launcher: 0 }
 };
 
 /**
@@ -90,6 +106,31 @@ const LAUNCHER_ODDS: Record<TemperamentId, number> = {
 	hauler: 0.05,
 	civilian: 0.05
 };
+/**
+ * Ships from `MEDIUM` long nearly all carry a launcher, from tier 2, on a turret if they have no
+ * guns. From `LARGE` they always do, and one turret in four is a launcher as well.
+ */
+const MEDIUM = 100;
+const LARGE = 400;
+const MEDIUM_LAUNCHER_ODDS: Record<TemperamentId, number> = {
+	warship: 0.95,
+	raider: 0.9,
+	trader: 0.7,
+	hauler: 0.6,
+	civilian: 0.5
+};
+/** What the launcher turrets on large ships carry. Swarms come up most, for the volleys. */
+const BATTERY_LAUNCHERS: OutfitId[] = [
+	'swarm-rack',
+	'swarm-rack',
+	'deluge-rack',
+	'missile-launcher',
+	'missile-turret',
+	'torpedo-tube',
+	'heavy-torpedo-tube',
+	'emp-torpedo-tube',
+	'cluster-launcher'
+];
 
 /** Ships with at least this many turrets give some of them over to point defense. */
 const POINT_DEFENSE_FROM = 6;
@@ -139,11 +180,29 @@ export function npcFit(
 		gun: kit.gun ?? poolOf(arms.gun, kit, kit.extra),
 		turret: kit.turret ?? poolOf(arms.turret, kit)
 	};
+	const { length } = ship.stats;
+	const temperament = temperamentOf(ship, faction).id;
 	const odds =
 		kit.launcher ??
-		(ship.tier < LAUNCHERS_FROM ? 0 : LAUNCHER_ODDS[temperamentOf(ship, faction).id]);
-	const launcherAt = random() < odds ? armed.gun - 1 : -1;
-	const launchers = LAUNCHERS[ship.stats.length < BIG_LAUNCHERS ? 'small' : 'big'];
+		(length >= LARGE
+			? 1
+			: length >= MEDIUM
+				? ship.tier < 2
+					? 0
+					: MEDIUM_LAUNCHER_ODDS[temperament]
+				: ship.tier < LAUNCHERS_FROM
+					? 0
+					: LAUNCHER_ODDS[temperament]);
+	const launches = random() < odds;
+	const batteries = length >= LARGE && !tries && kit.launcher !== 0;
+	// Large ships with only a pair of guns keep them as guns, having launcher turrets.
+	const launcherAt = launches && !(batteries && armed.gun <= 2) ? armed.gun - 1 : -1;
+	const launchers = LAUNCHERS[length < BIG_LAUNCHERS ? 'small' : 'big'];
+	// Ships without guns to give over put their launcher on their first turret instead.
+	const turretLauncher = launches && !armed.gun;
+	const turrets = has('turret');
+	if (turretLauncher && !armed.turret && turrets) armed.turret = turrets % 2 ? 1 : 2;
+	let turretPicks = 0;
 	let room = ship.specs.upgradeSpace * WEAPON_SPACE;
 	const used = { gun: 0, turret: 0 };
 	const choose: Record<MountKind, (count: number) => OutfitId | null> = {
@@ -159,9 +218,16 @@ export function npcFit(
 			used.turret += count;
 			if (at + count > armed.turret || !pools.turret.length) return null;
 			if (tries) return pickFrom(ANYTHING.turret, random);
-			return armed.turret >= POINT_DEFENSE_FROM && (at % 4 === 3 || (at + count - 1) % 4 === 3)
-				? 'point-defense'
-				: pickFrom(pools.turret, random);
+			if (armed.turret >= POINT_DEFENSE_FROM && (at % 4 === 3 || (at + count - 1) % 4 === 3))
+				return 'point-defense';
+			const pick = turretPicks++;
+			if (batteries && pick % 3 === 1) return pickFrom(BATTERY_LAUNCHERS, random);
+			if (turretLauncher && !pick)
+				return pickFrom(
+					launchers.filter((id) => id !== 'bomb-rack'),
+					random
+				);
+			return pickFrom(pools.turret, random);
 		},
 		heavy: () => 'naval-battery'
 	};
@@ -173,15 +239,22 @@ export function npcFit(
 		// The second of a pair gets whatever the first one got.
 		if (partner !== null && partner < index) return;
 		const count = partner === null ? 1 : 2;
-		const outfit = own ?? choose[mount](count);
+		let outfit = own ?? choose[mount](count);
 		if (!outfit) return;
 		const roll = random();
 		let odds = 0;
 		const edition = (Object.entries(kit.editions ?? {}) as [WeaponEditionId, number][]).find(
 			([, chance]) => roll < (odds += chance)
 		)?.[0];
+		const massOf = (id: OutfitId) =>
+			OUTFITS[id].mass * (edition ? WEAPON_EDITIONS[edition].mass : 1) * count;
+		// A launcher too heavy for the room left gives way to a gun.
+		if (!tries && !own && massOf(outfit) > room && OUTFITS[outfit].weapon) {
+			const gun = mount === 'gun' && WEAPONS[OUTFITS[outfit].weapon!].secondary;
+			if (gun) outfit = pickFrom(pools.gun, random);
+		}
 		// A main battery is part of the ship, so it's there whatever else has to go.
-		const mass = OUTFITS[outfit].mass * (edition ? WEAPON_EDITIONS[edition].mass : 1) * count;
+		const mass = massOf(outfit);
 		if (mount !== 'heavy' && !tries && mass > room) return;
 		room -= mount === 'heavy' ? 0 : mass;
 		for (const at of partner === null ? [index] : [index, partner]) {
@@ -194,4 +267,98 @@ export function npcFit(
 		outfits: [],
 		...(editions.some(Boolean) && { editions: mounts.map((_, i) => editions[i] ?? null) })
 	};
+}
+
+/** Where launch bays are numbered from, past every hardpoint a ship could have. */
+export const BAY_INDEX = 1000;
+/** Ships from this long carry launch bays, two of them, and one more for every `BAY_EVERY` px past `LARGE`. */
+const BAYS_FROM = MEDIUM;
+const BAY_EVERY = 200;
+const MOST_BAYS = 10;
+/** What goes in the bays: something to fire at a ship, something for close in, and on large ships more of both. */
+const BAY_ATTACK: OutfitId[] = [
+	'missile-launcher',
+	'swarm-rack',
+	'swarm-rack',
+	'dart-launcher',
+	'stiletto-launcher',
+	'rocket-pod',
+	'cluster-launcher'
+];
+const BAY_HEAVY: OutfitId[] = [
+	'swarm-rack',
+	'deluge-rack',
+	'torpedo-tube',
+	'heavy-torpedo-tube',
+	'emp-torpedo-tube',
+	'missile-launcher'
+];
+/** What fighters that aren't drones carry beside their guns: light missiles, and the odd swarm. */
+const BAY_FIGHTER: OutfitId[] = [
+	'missile-launcher',
+	'missile-launcher',
+	'dart-launcher',
+	'stiletto-launcher',
+	'rocket-pod',
+	'swarm-rack'
+];
+/** Fighters with these temperaments carry missile bays. */
+const FIGHTER_BAYS: TemperamentId[] = ['warship', 'raider'];
+const BAY_CLOSE: OutfitId[] = [
+	'mine-layer',
+	'interceptor-launcher',
+	'torpedo-tube',
+	'emp-torpedo-tube'
+];
+
+/**
+ * The launch bays of a ship that nobody is playing: launchers in the hull, past its hardpoints, that
+ * it only opens up with once it's fighting. They aren't drawn, and fire from the hull as turrets do.
+ * Fighters of warships and raiders get two of missiles, medium ships two and large ones more, always
+ * with interceptors and mines among them.
+ */
+export function npcBays(
+	id: ShipClassId,
+	random: Random,
+	kitId?: KitId,
+	faction?: FactionId
+): MountedWeapon[] {
+	const ship = SHIPS[id];
+	const { length } = ship.stats;
+	if (kitId === 'guard') return guardBays();
+	if (kitId === 'drones' || kitId === 'wing') return [];
+	const fighter = length < BAYS_FROM;
+	if (fighter && !FIGHTER_BAYS.includes(temperamentOf(ship, faction).id)) return [];
+	const large = length >= LARGE;
+	const count = large ? Math.min(MOST_BAYS, 4 + Math.floor((length - LARGE) / BAY_EVERY)) : 2;
+	const picks: OutfitId[] = fighter
+		? [pickFrom(BAY_FIGHTER, random), pickFrom(BAY_FIGHTER, random)]
+		: large
+			? ['interceptor-launcher', 'mine-layer']
+			: [pickFrom(BAY_ATTACK, random), pickFrom(BAY_CLOSE, random)];
+	while (picks.length < count)
+		picks.push(pickFrom(picks.length % 2 ? BAY_ATTACK : BAY_HEAVY, random));
+	const spots = hardpointsOf(id);
+	return picks.map((outfit, i) => {
+		const spot = spots.length ? spots[Math.floor((i * spots.length) / count)] : null;
+		const weapon = WEAPONS[OUTFITS[outfit].weapon!];
+		return {
+			// Mines are dropped where the ship is, so they don't need a turret to aim.
+			mount: weapon.guidance === 'bomb' ? 'gun' : 'turret',
+			at: spot?.at ?? [0, 0, 0],
+			size: spot?.size,
+			index: BAY_INDEX + i,
+			weapon
+		};
+	});
+}
+
+/** A guard's bays: point defense, and interceptors for what gets past it. */
+function guardBays(): MountedWeapon[] {
+	return (['point-defense', 'interceptor-launcher'] as OutfitId[]).map((outfit, i) => ({
+		mount: 'turret',
+		at: [0, 0, 0],
+		index: BAY_INDEX + i,
+		weapon: WEAPONS[OUTFITS[outfit].weapon!]
+	}));
 }

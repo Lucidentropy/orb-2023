@@ -662,7 +662,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		salvo: { count: 8, gap: 0.07, fan: 0.9 },
 		weave: 0.5,
 		seeker: { rocks: true, ships: true, smallest: 0, view: 2.4 },
-		smoke: { life: 0.9, width: 0.9, endWidth: 4, density: 0.7, color: [0.26, 0.25, 0.25] }
+		smoke: { life: 2.2, width: 1.2, endWidth: 9, density: 0.85, color: [0.42, 0.42, 0.44] }
 	},
 	deluge: {
 		id: 'deluge',
@@ -686,7 +686,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		salvo: { count: 24, gap: 0.05, fan: 1.7 },
 		weave: 0.65,
 		seeker: { rocks: true, ships: true, smallest: 0, view: 2.6 },
-		smoke: { life: 1.1, width: 0.9, endWidth: 4, density: 0.7, color: [0.26, 0.25, 0.25] }
+		smoke: { life: 2.6, width: 1.2, endWidth: 10, density: 0.85, color: [0.42, 0.42, 0.44] }
 	},
 	torpedo: {
 		id: 'torpedo',

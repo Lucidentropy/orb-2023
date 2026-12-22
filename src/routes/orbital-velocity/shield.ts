@@ -1,5 +1,6 @@
 import { DAMAGE_TYPES } from '$lib/data/orbitalVelocity/weapons';
 import type { DamageType, LinearColor } from '$lib/types/orbitalVelocity';
+import { STRAIN_ZONES } from '$lib/orbitalVelocity/shieldStrain';
 import { compileProgram } from './compileProgram';
 import { SHIP_FLOATS } from './modelMesh';
 
@@ -10,7 +11,9 @@ const ROOM = 0.06;
 /** The most hits that show at once. */
 export const MOST_HITS = 8;
 /** Seconds that a hit can be seen. */
-const HIT_SECONDS = 0.8;
+const HIT_SECONDS = 1.5;
+/** How much faster than the hit fades its ripples spread, so the mark lingers after they pass. */
+const RIPPLE_PACE = (HIT_SECONDS / 0.8).toFixed(3);
 /** Pixels across one cell of the pattern that shows around a hit. */
 const CELL = 7;
 const COLOR: LinearColor = [0.16, 0.48, 1];
@@ -41,6 +44,8 @@ uniform vec4 uHits[${MOST_HITS}];
 /** Its strength, how far it spreads in model units, and which kind of damage it was. */
 uniform vec3 uLooks[${MOST_HITS}];
 uniform vec3 uTints[${MOST_HITS}];
+/** How hot each zone of the shield is: four bands from the tail, left then right in each. */
+uniform float uStrain[${STRAIN_ZONES}];
 /** Cells of the pattern for each model unit. */
 uniform float uCells;
 uniform float uTime;
@@ -73,6 +78,17 @@ vec2 honeycomb(vec2 p) {
 	return vec2(edge, hash(cell));
 }
 
+/** How hot the shield is here, blended between the zones around it. */
+float heatHere() {
+	float band = clamp((vPlace.y + 1.0) * 2.0 - 0.5, 0.0, 3.0);
+	int low = int(floor(band));
+	int high = min(low + 1, 3);
+	float side = smoothstep(-0.35, 0.35, vPlace.x);
+	float near = mix(uStrain[low * 2], uStrain[low * 2 + 1], side);
+	float far = mix(uStrain[high * 2], uStrain[high * 2 + 1], side);
+	return mix(near, far, band - float(low));
+}
+
 void main() {
 	vec3 normal = normalize(vNormal);
 	if (normal.z < 0.0) discard;
@@ -85,6 +101,7 @@ void main() {
 	vec3 light = vec3(0.0);
 	for (int i = 0; i < ${MOST_HITS}; i++) {
 		float age = uHits[i].w;
+		float moved = age * ${RIPPLE_PACE};
 		float strength = uLooks[i].x;
 		if (strength <= 0.0) continue;
 		float size = uLooks[i].y;
@@ -93,7 +110,7 @@ void main() {
 		float far = length(vec3(off.xy, off.z * 0.4)) / size;
 		float fade = (1.0 - age) * (1.0 - age);
 		float spot = exp(-far * far * 3.5);
-		float ring = exp(-pow((far - 0.2 - age * 1.6) * 5.0, 2.0)) * 0.6;
+		float ring = exp(-pow((far - 0.2 - moved * 1.6) * 5.0, 2.0)) * 0.6;
 		float reach = exp(-far * far * 0.7);
 		float here;
 		if (kind < 0.5) {
@@ -101,11 +118,11 @@ void main() {
 			here = spot + ring + reach * (seam * 0.8 + 0.06);
 		} else if (kind < 1.5) {
 			// Kinetic: a hard point and tight ripples racing off it.
-			float ripples = pow(max(sin(far * 16.0 - age * 34.0), 0.0), 6.0) * exp(-far * 1.6);
+			float ripples = pow(max(sin(far * 16.0 - moved * 34.0), 0.0), 6.0) * exp(-far * 1.6);
 			here = exp(-far * far * 14.0) * 1.6 + ripples * 0.9 + reach * seam * twinkle * 0.7;
 		} else if (kind < 2.5) {
 			// Explosive: a wide wash that boils, and a slow thick ring.
-			float thick = exp(-pow((far - 0.15 - age * 1.1) * 2.6, 2.0)) * 0.7;
+			float thick = exp(-pow((far - 0.15 - moved * 1.1) * 2.6, 2.0)) * 0.7;
 			here = spot * (0.7 + cloud * 0.9) + thick + reach * (cloud * 0.35 + seam * 0.3);
 		} else if (kind < 3.5) {
 			// Thermal: whole cells glow and are slow to cool.
@@ -120,9 +137,32 @@ void main() {
 	}
 	float rim = pow(1.0 - normal.z, 2.0);
 	light *= 0.4 + 1.5 * rim;
+	float heat = heatHere();
+	vec3 warmth = vec3(0.0);
+	if (heat > 0.02) {
+		// Cells heat up in clumps, the hottest filling in and glowing amber, then crack and shatter.
+		float warm = min(heat, 1.0);
+		float clump = noise(vPlace.xy * uCells * 0.12 + 3.7);
+		float order = cell.y * 0.4 + clump * 0.6;
+		float hot = smoothstep(order, order + 0.18, warm * 0.8);
+		vec3 tint = mix(vec3(0.25, 0.55, 1.0), vec3(1.0, 0.5, 0.14), smoothstep(0.1, 0.7, hot * warm));
+		float glow = (seam * 0.8 + (1.0 - seam) * (0.05 + 0.12 * cloud)) * hot * hot;
+		float broken = clamp((heat - 0.95) / 0.6, 0.0, 1.0);
+		float shattered = step(order, broken * 0.75 + 0.15) * step(0.95, heat);
+		float crack = smoothstep(0.06, 0.0, abs(noise(vPlace.xy * uCells * 1.9 + cell.y * 31.0) - 0.5));
+		float flicker = 0.5 + 0.5 * step(0.35, fract(cell.y * 13.0 + uTime * 9.0));
+		// A shattered cell loses its glow, leaving jagged white-hot edges that flicker.
+		glow *= 1.0 - shattered * 0.9;
+		vec3 shards = vec3(1.0, 0.85, 0.6) * (crack + seam * 0.8) * flicker * shattered;
+		warmth = (tint * glow * 0.32 + shards * 0.6) * (0.7 + 0.8 * rim);
+	}
 	float most = max(light.r, max(light.g, light.b));
 	vec3 shown = min(pow(light * 2.2 + most * most * 0.25, vec3(0.8)), 1.0);
-	color = vec4(shown, max(shown.r, max(shown.g, shown.b)) * 0.3);
+	// Heat only adds light, so the hull under it isn't dimmed the way a hit's flash dims it.
+	vec3 glowing = min(pow(warmth * 2.2, vec3(0.8)), 1.0);
+	float covers = max(shown.r, max(shown.g, shown.b)) * 0.3;
+	covers += max(glowing.r, max(glowing.g, glowing.b)) * 0.06;
+	color = vec4(min(shown + glowing, 1.0), covers);
 }`;
 
 export interface ShieldHit {
@@ -204,10 +244,9 @@ export class Shields {
 	constructor(private gl: WebGL2RenderingContext) {
 		this.program = compileProgram(gl, VERTEX, FRAGMENT);
 		this.at = Object.fromEntries(
-			['uRotation', 'uReach', 'uHits', 'uLooks', 'uTints', 'uCells', 'uTime'].map((name) => [
-				name,
-				gl.getUniformLocation(this.program, name)
-			])
+			['uRotation', 'uReach', 'uHits', 'uLooks', 'uTints', 'uStrain', 'uCells', 'uTime'].map(
+				(name) => [name, gl.getUniformLocation(this.program, name)]
+			)
 		);
 	}
 
@@ -279,8 +318,9 @@ export class Shields {
 	}
 
 	/**
-	 * Adds the light of recent hits to the picture being drawn. `half` is half the ship's length in
-	 * pixels, which keeps the pattern as fine on a cruiser as on a shuttle. Returns the hits that still show.
+	 * Adds the light of recent hits, and of zones still hot from them (`strain`), to the picture being
+	 * drawn. `half` is half the ship's length in pixels, which keeps the pattern as fine on a cruiser
+	 * as on a shuttle. Returns the hits that still show.
 	 */
 	draw(
 		{ vertices, count, widths, ends }: ShieldShell,
@@ -288,11 +328,12 @@ export class Shields {
 		rotation: Float32Array,
 		reach: number,
 		half: number,
-		seconds: number
+		seconds: number,
+		strain: number[] | null = null
 	): ShieldHit[] {
 		const now = performance.now();
 		const shown = hits.filter(({ at }) => now - at < HIT_SECONDS * 1000);
-		if (!shown.length) return shown;
+		if (!shown.length && !strain) return shown;
 		const { gl, at } = this;
 		const places = new Float32Array(MOST_HITS * 4);
 		const looks = new Float32Array(MOST_HITS * 3);
@@ -313,6 +354,7 @@ export class Shields {
 		gl.uniform4fv(at.uHits, places);
 		gl.uniform3fv(at.uLooks, looks);
 		gl.uniform3fv(at.uTints, tints);
+		gl.uniform1fv(at.uStrain, strain ?? new Float32Array(STRAIN_ZONES));
 		gl.uniform1f(at.uCells, half / CELL);
 		gl.uniform1f(at.uTime, seconds % 600);
 		gl.bindVertexArray(vertices);

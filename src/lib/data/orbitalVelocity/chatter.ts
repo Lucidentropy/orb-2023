@@ -20,6 +20,8 @@ export type ChatterKind =
 	| 'recharging'
 	| 'recharged'
 	| 'launches'
+	| 'launches-fighters'
+	| 'recalls'
 	| 'lost';
 
 /** Words put into a line: `{player}` is the player's name and `{friend}` the ship being helped, or the one whose blast hit. */
@@ -300,6 +302,24 @@ const LAUNCHES = [
 	'Launch bays open.'
 ];
 
+const LAUNCHES_FIGHTERS = [
+	'Scramble the fighters.',
+	'Flight deck, launch everything.',
+	'Fighters away.',
+	'All squadrons, you are cleared to launch.',
+	'Get the wing up. Now.',
+	'Launching fighters. Keep them off the hull.'
+];
+
+const RECALLS = [
+	'All wings, return to the hangar.',
+	'Recalling fighters.',
+	'Bring them home, deck crews.',
+	'Fighters, form up and land.',
+	'That’ll do. Everyone back aboard.',
+	'Clear the sky, we’re done here.'
+];
+
 const LOST = [
 	'Where did they go?',
 	'Lost them. Must have been a sensor ghost.',
@@ -329,6 +349,8 @@ const RECIPES: Record<ChatterKind, (temperament: TemperamentId) => Recipe> = {
 	recharging: () => [RECHARGING],
 	recharged: () => [RECHARGED],
 	launches: () => [LAUNCHES],
+	'launches-fighters': () => [LAUNCHES_FIGHTERS],
+	recalls: () => [RECALLS],
 	lost: () => [LOST]
 };
 
