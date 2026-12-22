@@ -52,6 +52,32 @@
 		return page.url.port === '5175' ? 'Local play edition' : 'Localhost edition';
 	});
 
+	const ONLINE_MS = 15_000;
+	/** How many are playing, or null while that isn't known. */
+	let online = $state<number | null>(null);
+
+	$effect(() => {
+		if (started) return;
+		const count = async () => {
+			if (document.hidden) return;
+			try {
+				const res = await fetch('/api/orbital-velocity/online', {
+					signal: AbortSignal.timeout(5000)
+				});
+				online = res.ok ? (await res.json()).players : null;
+			} catch {
+				online = null;
+			}
+		};
+		void count();
+		const timer = setInterval(count, ONLINE_MS);
+		document.addEventListener('visibilitychange', count);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', count);
+		};
+	});
+
 	/** The item waiting for Yes or No. */
 	let confirming = $state<number | null>(null);
 
@@ -239,7 +265,12 @@
 						<div class="game-progress-bar" style:width="{loading * 100}%"></div>
 					</div>
 				{:else}
-					<span class="game-text text-lg text-white">{note}</span>
+					<div class="game-text flex justify-between gap-4 text-lg">
+						<span class="text-white">{note}</span>
+						{#if !started && online !== null}
+							<span class="shrink-0">{online} {online === 1 ? 'player' : 'players'} online</span>
+						{/if}
+					</div>
 				{/if}
 			</div>
 		</header>

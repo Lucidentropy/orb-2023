@@ -107,6 +107,12 @@ export function handleGameUpgrade(req: IncomingMessage, socket: Duplex, head: Bu
 	return true;
 }
 
+/** How many players are in a game's rooms. */
+export function playersOnline(slug: string): number {
+	const rooms = states.get(slug)?.rooms.values() ?? [];
+	return [...rooms].reduce((total, room) => total + room.players.size, 0);
+}
+
 export function closeGameConnections(): void {
 	for (const conn of connections)
 		conn.ws.close(GameCloseCode.Shutdown, 'The server is restarting.');
