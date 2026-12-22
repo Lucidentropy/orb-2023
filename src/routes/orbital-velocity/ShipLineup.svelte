@@ -1,5 +1,7 @@
 <script lang="ts">
 	import EntryDetails from './ui/EntryDetails.svelte';
+	import Human from './ui/Human.svelte';
+	import HumanHeight from './HumanHeight.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import ScreenHeader from './ui/ScreenHeader.svelte';
 	import { onMount, untrack } from 'svelte';
@@ -54,7 +56,7 @@
 	/** The fastest the sheet keeps going after a drag, in pixels a second. */
 	const FASTEST = 4000;
 	/** The most a small ship is enlarged when it's picked. */
-	const CLOSEST = 5;
+	const CLOSEST = 12;
 	/** Width of the details beside the ships, and how wide the view has to be for them to fit there. */
 	const DETAILS = 400;
 	const WIDE = 900;
@@ -289,6 +291,8 @@
 	let fine: boolean[] = [];
 	let picked = $state<number | null>(null);
 	let dragging = $state(false);
+	/** Whether the picked ship is shown from the front next to a person. */
+	let measuring = $state(false);
 
 	/** The ship that's drawn live, which stays so until it lies on the sheet again. */
 	let turning = $state<number | null>(null);
@@ -421,6 +425,7 @@
 
 	function close() {
 		picked = null;
+		measuring = false;
 		goal = within({ ...goal, zoom: sheetZoom });
 		root.focus({ preventScroll: true });
 	}
@@ -437,7 +442,10 @@
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		if (event.target instanceof HTMLInputElement && key !== 'Escape') return;
 		if (picked !== null) {
-			if (key === 'Escape') close();
+			if (key === 'Escape') {
+				if (measuring) measuring = false;
+				else close();
+			}
 			else if (key === 'ArrowRight' || key === 'ArrowLeft')
 				pick((picked + ARROWS[key][0] + slots.length) % slots.length);
 			else return;
@@ -716,11 +724,14 @@
 		return ctx;
 	}
 
-	/** Finds how far a ship reaches from its middle by drawing it small and looking at the pixels. */
-	function measure(canvas: HTMLCanvasElement, index: number, as: typeof pose): Reach {
+	/**
+	 * Finds how far a ship reaches from its middle by drawing it small, `detail` pixels to its
+	 * length, and looking at the pixels.
+	 */
+	function measure(canvas: HTMLCanvasElement, index: number, as: typeof pose, detail = 160): Reach {
 		const { length } = slots[index].ship.stats;
 		const half = length * 0.75;
-		const scale = 160 / length;
+		const scale = detail / length;
 		const ctx = print(
 			canvas,
 			index,
@@ -776,6 +787,20 @@
 			if (is && i !== turning) draw(i, lying, false);
 		});
 		if (turning !== null) draw(turning, pose, true);
+	}
+
+	/** Measures the picked ship posed `as`, with `detail` pixels to its length. */
+	function measurePicked(as: typeof pose, detail: number): Reach {
+		const canvas = document.createElement('canvas');
+		canvas.getContext('2d', { willReadFrequently: true });
+		return measure(canvas, picked!, as, detail);
+	}
+
+	function printPicked(canvas: HTMLCanvasElement, reach: Reach, scale: number, as: typeof pose) {
+		if (!stage || stage.lost || picked === null) return;
+		ships!.finest = true;
+		print(canvas, picked, reach, scale, as);
+		ships!.finest = false;
 	}
 
 	let arranged = 0;
@@ -1141,6 +1166,30 @@
 		</div>
 	{/if}
 
+	{#if slot && picked !== null && opened}
+		<button
+			class={[
+				'human-height absolute z-10 flex items-end gap-3 text-base text-orb-highlight',
+				wide ? 'right-108 bottom-6 pt-3 pr-6 pb-3.5 pl-4' : 'bottom-2 left-3 pt-2.5 pr-5 pb-3 pl-3'
+			]}
+			aria-pressed={measuring}
+			transition:fade={{ duration: isCalm() ? 0 : 100 }}
+			onclick={() => (measuring = true)}
+		>
+			<Human class={['text-white', wide ? 'h-14' : 'h-8']} />
+			Human Height
+		</button>
+	{/if}
+
+	{#if measuring && slot && picked !== null}
+		<HumanHeight
+			name={slot.entry.name}
+			measure={measurePicked}
+			print={printPicked}
+			onclose={() => (measuring = false)}
+		/>
+	{/if}
+
 	<div class="absolute right-4 bottom-4 z-10 flex gap-2">
 		{#if picked !== null}
 			<button
@@ -1231,6 +1280,22 @@
 
 	.ship:hover canvas {
 		filter: brightness(1.25);
+	}
+
+	.human-height {
+		border: 1px solid var(--orb-border);
+		border-top: 0;
+		border-left: 0;
+		background: none;
+		font-family: 'Rajdhani', var(--font-display);
+		font-weight: 600;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+	}
+
+	.human-height:is(:hover, :focus-visible) {
+		border-color: var(--orb-highlight);
+		color: white;
 	}
 
 	.ship:focus-visible {
