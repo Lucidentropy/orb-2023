@@ -1,5 +1,11 @@
 <script lang="ts">
-	import { AMMO, magazinesOf, rearmOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
+	import {
+		AMMO,
+		rearmOf,
+		suppliesOf,
+		type AmmoId,
+		type Loaded
+	} from '$lib/data/orbitalVelocity/ammo';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { mountName } from '$lib/data/orbitalVelocity/outfits';
 	import type { SavedShip } from '$lib/types/orbitalVelocity';
@@ -7,35 +13,21 @@
 
 	interface Props {
 		ship: SavedShip;
-		/** Rounds left on each hardpoint, by index, with null for full. Left out, the ship's saved ones. */
-		rounds?: (number | null)[];
 		credits: number;
-		/** Landed at a port, where rounds can be bought. */
-		landed: boolean;
-		onrearm?: (ammo: AmmoId | null) => void;
+		onrearm: (ammo: AmmoId | null) => void;
 	}
 
-	let { ship, rounds, credits, landed, onrearm }: Props = $props();
+	let { ship, credits, onrearm }: Props = $props();
 
-	let loaded = $derived(rounds ? { ...ship, rounds } : ship);
-	let kinds = $derived.by(() => {
-		const by = new Map<AmmoId, ReturnType<typeof magazinesOf>>();
-		for (const magazine of magazinesOf(loaded))
-			by.set(magazine.ammo, [...(by.get(magazine.ammo) ?? []), magazine]);
-		return [...by].map(([ammo, magazines]) => ({
-			ammo,
-			magazines,
-			left: magazines.reduce((sum, { left }) => sum + left, 0),
-			most: magazines.reduce((sum, { most }) => sum + most, 0),
-			cost: rearmOf(loaded, ammo).cost
-		}));
-	});
-	let total = $derived(rearmOf(loaded).cost);
+	let kinds = $derived(
+		suppliesOf(ship).map((kind) => ({ ...kind, cost: rearmOf(ship, kind.ammo).cost }))
+	);
+	let total = $derived(rearmOf(ship).cost);
 
 	const count = (amount: number) => amount.toLocaleString('en-US');
 
 	/** Which hardpoints carry a kind, with what each has left when there's more than one. */
-	function where(magazines: ReturnType<typeof magazinesOf>): string {
+	function where(magazines: Loaded[]): string {
 		if (magazines.length === 1) return `hardpoint ${magazines[0].index + 1}`;
 		return magazines
 			.map(
@@ -68,7 +60,7 @@
 					<span class="text-orb-muted">
 						{formatCredits(AMMO[ammo].price)} a round · {where(magazines)}
 					</span>
-					{#if landed && onrearm && cost}
+					{#if cost}
 						<button
 							class="game-btn-secondary game-btn-small"
 							disabled={cost > credits}
@@ -84,25 +76,19 @@
 	<div class="mt-3 flex flex-wrap items-center justify-between gap-3">
 		{#if !total}
 			<p class="m-0 text-sm text-orb-muted">Every magazine is full.</p>
-		{:else if landed}
+		{:else}
 			<p class="m-0 text-sm text-orb-muted">
 				Filling everything costs {formatCredits(total)}{total > credits
 					? `, and you have ${formatCredits(credits)}`
 					: ''}.
 			</p>
-			{#if onrearm}
-				<button
-					class="game-btn-primary game-btn-small"
-					disabled={total > credits}
-					onclick={() => onrearm(null)}
-				>
-					Fill everything
-				</button>
-			{/if}
-		{:else}
-			<p class="m-0 text-sm text-orb-muted">
-				Filling everything would cost {formatCredits(total)}. Rounds are sold in port.
-			</p>
+			<button
+				class="game-btn-primary game-btn-small"
+				disabled={total > credits}
+				onclick={() => onrearm(null)}
+			>
+				Fill everything
+			</button>
 		{/if}
 	</div>
 {/if}

@@ -11,6 +11,8 @@ export interface SpecialPilot {
 	faction?: FactionId;
 	/** What they say when they're hailed. */
 	greeting: string;
+	/** What they say first when the player comes near: `{player}` is their name and `{ship}` their kind of ship. */
+	opener: string;
 	/** What's different from others of its class. */
 	look: SavedShipLook;
 	/** Always arrives with the escorts of its ship's fleet in `FLEETS`. */
@@ -23,6 +25,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'old-marrow',
 		greeting: 'Still flying, still rusting. What do you want?',
+		opener: 'That you, {player}? Mind the bits falling off me. I’ll be back for them.',
 		name: 'Old Marrow',
 		ship: 'blockade-runner',
 		rarity: 'common',
@@ -37,6 +40,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'captain-vesper',
 		greeting: 'You have excellent taste in people to call.',
+		opener: 'Do slow down, {player}. You’ll want to remember seeing this ship.',
 		name: 'Captain Vesper',
 		ship: 'kestrel',
 		rarity: 'common',
@@ -51,6 +55,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'the-duchess',
 		greeting: 'One does not usually take calls. But go on.',
+		opener: 'You there, in the {ship}. You may wave as we pass. Once will do.',
 		name: 'The Duchess',
 		ship: 'liner',
 		rarity: 'common',
@@ -65,6 +70,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'iron-bettina',
 		greeting: 'Make it quick. I’m not in the mood, and I’m never in the mood.',
+		opener: 'I see you, {ship}. Keep your distance and we’ll get along fine.',
 		name: 'Iron Bettina',
 		ship: 'gunboat',
 		rarity: 'common',
@@ -79,6 +85,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'the-commodore',
 		greeting: 'The Commodore speaking. Stand up straight, I can hear it.',
+		opener: 'You in the {ship}! Straighten up that course. Better. Carry on.',
 		name: 'The Commodore',
 		ship: 'cruiser',
 		rarity: 'common',
@@ -92,6 +99,8 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'two-penny-joe',
 		greeting: 'Got anything you don’t want? I’ll give you two for it.',
+		opener:
+			'{player}! Just who I was after. You haven’t seen a crate go by? Slightly dented, definitely mine.',
 		name: 'Two-Penny Joe',
 		ship: 'light-freighter',
 		rarity: 'common',
@@ -109,6 +118,8 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'doctor-lumen',
 		greeting: 'Oh, hello! Are you seeing these readings too?',
+		opener:
+			'Hello, {player}! Would you mind holding still? You’re in front of a very interesting star.',
 		name: 'Doctor Lumen',
 		ship: 'pathfinder',
 		rarity: 'common',
@@ -122,6 +133,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'grandmother-ash',
 		greeting: 'Are you eating enough, dear? You look thin on the scanner.',
+		opener: 'There you are, {player}. Have you got a spare jumper on board? It’s cold out here.',
 		name: 'Grandmother Ash',
 		ship: 'tanker',
 		rarity: 'common',
@@ -136,6 +148,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'quickstep',
 		greeting: 'Hi! Can’t stop! Bye!',
+		opener: 'Behind you! Beside you! Past you! Morning, {player}!',
 		name: 'Quickstep',
 		ship: 'scout',
 		rarity: 'common',
@@ -149,6 +162,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'widow-tern',
 		greeting: '… I’m listening.',
+		opener: '{player}. … Fly safe.',
 		name: 'Widow Tern',
 		ship: 'heavy-fighter',
 		rarity: 'common',
@@ -165,6 +179,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'shortcut-cass',
 		greeting:
 			'Yes, it’s supposed to make that noise. And whatever they say I owe, I already paid it.',
+		opener: 'Hey, {player}! If anyone asks, I went the other way. I was very quick about it.',
 		name: 'Shortcut Cass',
 		ship: 'pigeon',
 		rarity: 'mythical',
@@ -174,6 +189,8 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'the-substitute',
 		greeting:
 			'Hello, this is the captain. Yes, a real one. No, you can’t speak to a grown-up.',
+		opener:
+			'Attention, {ship}! We’re on a school trip. Everybody wave! No, Timmy, not that button.',
 		name: 'The Substitute',
 		ship: 'field-trip',
 		rarity: 'mythical',
@@ -183,6 +200,8 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'lefty-the-dingo',
 		greeting:
 			'Lefty the Dingo. Yes, the one you’ve heard about. Hand over the cargo and we all go home.',
+		opener:
+			'One {ship}, all on its own. Don’t mind us, {player}, we’re only guessing what’s in your hold.',
 		name: 'Lefty the Dingo',
 		ship: 'jawbone',
 		rarity: 'rare',
@@ -194,6 +213,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'the-committee',
 		greeting:
 			'We are the Blargh. We have voted, and you will be joining us. Objecting is pointless, but there is a form.',
+		opener: 'Attention, {ship}. A motion to greet you has passed, eleven votes to four. Greetings.',
 		name: 'The Committee',
 		ship: 'blargh-cube',
 		rarity: 'rare',
@@ -203,6 +223,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'station-manager-grint',
 		greeting:
 			'This is not a moon, and that is not a weak point. Move along before I have to fill in a report.',
+		opener: '{ship}, you’re in a no-parking zone. All of this is a no-parking zone.',
 		name: 'Station Manager Grint',
 		ship: 'the-orb',
 		rarity: 'time-lost',
@@ -212,6 +233,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'miss-prim',
 		greeting:
 			'Scanning your transmission for indecency. Oh. Oh my. Please hold while I look away.',
+		opener: 'Good day, {player}. I notice your engines are showing. I shall say no more about it.',
 		name: 'Miss Prim',
 		ship: 'chaperone',
 		rarity: 'rare',
@@ -220,6 +242,8 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'red-seven',
 		greeting: 'Red Seven standing by. Has anyone seen Red Six? He had the map.',
+		opener:
+			'Red Six, is that you? No? Sorry, {player}. If you see him, tell him we’re still waiting.',
 		name: 'Red Seven',
 		ship: 'extra-wing',
 		rarity: 'rare',
@@ -230,6 +254,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'pilot-4471',
 		greeting:
 			'Bomber 4471 reporting. I clipped the hangar door again, so if anyone asks, it was like that already.',
+		opener: 'Heads up, {ship}, wide load coming through. I’m told it’s the wings.',
 		name: 'Pilot 4471',
 		ship: 'toe-stubber',
 		rarity: 'rare',
@@ -239,6 +264,8 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'pilot-4472',
 		greeting:
 			'Fighter 4472. No shield, no jump drive, and 4471 has the only map. This is fine. Everything is fine.',
+		opener:
+			'Hi, {player}. Could I fly next to you for a bit? You have a shield. I’d like to be near a shield.',
 		name: 'Pilot 4472',
 		ship: 'toe-fighter',
 		rarity: 'rare',
@@ -248,6 +275,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'nibbles',
 		greeting:
 			'Interceptor 4473. The call sign is Nibbles. I did not pick it, and I only bit the one freighter.',
+		opener: 'Nice {ship}. Looks crunchy. Sorry! Sorry. Force of habit.',
 		name: 'Nibbles',
 		ship: 'toe-biter',
 		rarity: 'rare',
@@ -257,6 +285,8 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'captain-velour',
 		greeting:
 			'Captain Velour speaking. She’s built like a banquet hall and handles like a tea room. Now, has anyone seen a comet about?',
+		opener:
+			'Good evening, {player}. The band is playing and the soup is hot. Do keep the {ship} off the promenade deck.',
 		name: 'Captain Velour',
 		ship: 'maiden-voyage',
 		rarity: 'rare',
@@ -266,6 +296,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'head-housekeeper',
 		greeting:
 			'Stand clear of the nozzle. Last week someone left it on blow and we buried a moon in dust.',
+		opener: 'Look at the state of that {ship}. Hold still, {player}, this will only take a minute.',
 		name: 'The Head Housekeeper',
 		ship: 'spring-clean',
 		rarity: 'mythical',
@@ -275,6 +306,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'kenji-blaze',
 		greeting:
 			'ROCKET! SALUTE! GREETING! Sorry, the robot only answers if I shout what it’s doing.',
+		opener: 'ROBOT! WAVE! There, did it wave? Hello, {player}!',
 		name: 'Kenji Blaze',
 		ship: 'space-robot',
 		rarity: 'rare',

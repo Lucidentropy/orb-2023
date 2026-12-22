@@ -168,10 +168,82 @@ export function drawWire(
 		path.lineTo(x1, y1);
 	}
 	ctx.save();
+	const { globalAlpha } = ctx;
 	ctx.lineWidth = 0.8;
-	ctx.globalAlpha = 0.22;
+	ctx.globalAlpha = globalAlpha * 0.22;
 	ctx.stroke(far);
-	ctx.globalAlpha = 0.85;
+	ctx.globalAlpha = globalAlpha * 0.85;
 	ctx.stroke(near);
+	ctx.restore();
+}
+
+/** Radians a ship seen from its side is tipped toward the viewer, so its top shows a little. */
+const SIDE_PITCH = 0.42;
+
+/** A ship's lines from its side, nose to the right, sorted into its three sections. */
+interface SideView {
+	/** Stern, middle and bow: the ends of each line, as four numbers around the middle. */
+	sections: [number[], number[], number[]];
+	width: number;
+	height: number;
+}
+
+const sideViews = new WeakMap<Wire, SideView>();
+
+function sideViewOf(wire: Wire): SideView {
+	const known = sideViews.get(wire);
+	if (known) return known;
+	const [cp, sp] = [Math.cos(SIDE_PITCH), Math.sin(SIDE_PITCH)];
+	const [low, high] = [
+		[Infinity, Infinity],
+		[-Infinity, -Infinity]
+	];
+	const flat: number[] = [];
+	for (let i = 0; i < wire.length; i += 3) {
+		const point = [wire[i + 2], -(wire[i + 1] * cp + wire[i] * sp)];
+		point.forEach((part, axis) => {
+			low[axis] = Math.min(low[axis], part);
+			high[axis] = Math.max(high[axis], part);
+		});
+		flat.push(...point);
+	}
+	const [width, height] = low.map((least, axis) => high[axis] - least);
+	const view: SideView = { sections: [[], [], []], width, height };
+	for (let i = 0; i < flat.length; i += 4) {
+		const line = flat.slice(i, i + 4).map((part, k) => part - (low[k % 2] + high[k % 2]) / 2);
+		const along = (line[0] + line[2]) / 2 / (width || 1) + 0.5;
+		view.sections[Math.max(0, Math.min(2, Math.floor(along * 3)))].push(...line);
+	}
+	sideViews.set(wire, view);
+	return view;
+}
+
+/**
+ * Draws a ship from its side around (`x`, `y`), nose to the right, as big as fits in `width` by
+ * `height`. `colors` are for its stern, middle and bow.
+ */
+export function drawSideWire(
+	ctx: CanvasRenderingContext2D,
+	wire: Wire,
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+	colors: [string, string, string]
+): void {
+	const view = sideViewOf(wire);
+	const scale = Math.min(width / (view.width || 1), height / (view.height || 1));
+	ctx.save();
+	ctx.lineWidth = 0.8;
+	ctx.globalAlpha *= 0.7;
+	view.sections.forEach((lines, section) => {
+		ctx.strokeStyle = colors[section];
+		ctx.beginPath();
+		for (let i = 0; i < lines.length; i += 4) {
+			ctx.moveTo(x + lines[i] * scale, y + lines[i + 1] * scale);
+			ctx.lineTo(x + lines[i + 2] * scale, y + lines[i + 3] * scale);
+		}
+		ctx.stroke();
+	});
 	ctx.restore();
 }

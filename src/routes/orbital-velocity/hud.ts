@@ -1,5 +1,6 @@
+import type { PartHealth } from '$lib/orbitalVelocity/combat';
 import { drawBrackets } from './targeting';
-import { drawWire } from './wireframe';
+import { drawSideWire, drawWire } from './wireframe';
 
 /** Everything the instruments are drawn in, read from the tokens in gameUi.css. */
 export interface HudPalette {
@@ -23,6 +24,10 @@ export interface HudPalette {
 	power: string;
 	/** A bar that's nearly empty. */
 	low: string;
+	/** Something damaged, but still working. */
+	warning: string;
+	/** A ship without power. */
+	disabled: string;
 	radarShip: string;
 	radarObject: string;
 	radarPlayer: string;
@@ -43,6 +48,8 @@ const TOKENS: Record<keyof HudPalette, [string, string]> = {
 	afterburner: ['--game-afterburner', '#ff6a3d'],
 	power: ['--game-power', '#c79bff'],
 	low: ['--orb-danger', '#e05a5a'],
+	warning: ['--orb-warning', '#ffc44d'],
+	disabled: ['--game-disabled', '#9b9da1'],
 	radarShip: ['--game-radar-ship', '#a9bccf'],
 	radarObject: ['--game-radar-object', '#6d8fb8'],
 	radarPlayer: ['--game-radar-player', '#5dffb0']
@@ -97,6 +104,8 @@ export interface HudTarget {
 	condition?: { shield: number; hull: number } | null;
 	/** It's shooting at the player. */
 	hostile?: boolean;
+	/** What's wrong with a ship that has lost power, which turns it gray. */
+	disabled?: string;
 }
 
 /** Where the ship is headed. */
@@ -232,65 +241,104 @@ export function drawCourse(
 	return height;
 }
 
-/**
- * What's targeted, as a turning wireframe with its name and distance. Returns how tall it is.
- * Where there's less than `room` below `place`, the wireframe is left out.
- */
-export function drawTarget(
+/** A box with a ship or place in it, without its wireframe. */
+const SUBJECT_HEIGHT = COURSE_ROW + 76;
+/** The smallest a wireframe is worth drawing. */
+const LEAST_PICTURE = 44;
+/** The own ship is seen from its side, so it can do with less. */
+const LEAST_OWN_PICTURE = 30;
+export const HUD_NAME_HEIGHT = 28;
+
+/** The system the pilot is in, over the radar. Returns how tall it is. */
+export function drawSystemName(
 	ctx: CanvasRenderingContext2D,
-	target: HudTarget | null,
+	name: string,
 	place: Place,
-	palette: HudPalette,
-	seconds: number,
-	room: number
+	palette: HudPalette
 ): number {
 	const { x, y, width } = place;
-	const { highlight, letters, ink } = palette;
+	ctx.save();
+	drawBox(ctx, place, HUD_NAME_HEIGHT, palette);
+	ctx.textAlign = 'center';
+	ctx.fillStyle = palette.ink;
+	ctx.font = `17px ${palette.letters}`;
+	ctx.fillText(name, x + width / 2, y + 19, width - PAD * 2);
+	ctx.restore();
+	return HUD_NAME_HEIGHT;
+}
+
+/** How the instrument column fits the view. */
+export interface HudLayout {
+	scale: number;
+	/** How tall the target's wireframe is, or 0 where there's no room for it. */
+	picture: number;
+	/** The same for the own ship's, which stays longer. */
+	ownPicture: number;
+	/** Whether the own ship's box fits. */
+	own: boolean;
+}
+
+/**
+ * Fits the column into `room` pixels from top to bottom at up to `wanted` times its size. The
+ * wireframes shrink first, then the scale, then the target's wireframe goes, then the own ship's, and
+ * the own ship's box last.
+ */
+export function layoutHud(
+	wanted: number,
+	room: number,
+	radar: number,
+	bars: number,
+	{ gap, seam, own }: { gap: number; seam: number; own: boolean }
+): HudLayout {
+	const above = gap * 2 + HUD_NAME_HEIGHT + radar + bars * ROW + 9 + COURSE_ROW * 4 + 12 + seam * 4;
+	const boxes = own ? 2 : 1;
+	const fixed = above + boxes * SUBJECT_HEIGHT + (boxes - 1) * seam;
+	const scale = Math.max(1, Math.min(wanted, room / (fixed + boxes * LEAST_PICTURE)));
+	const spare = room / scale - fixed;
+	if (own && spare < 0) return layoutHud(wanted, room, radar, bars, { gap, seam, own: false });
+	const picture = Math.min(PICTURE, spare / boxes);
+	if (picture >= LEAST_PICTURE - 0.5) return { scale, picture, ownPicture: picture, own };
+	const ownPicture = own && spare >= LEAST_OWN_PICTURE ? Math.min(PICTURE, spare) : 0;
+	return { scale, picture: 0, ownPicture, own };
+}
+
+/** A box with a picture of a ship or place, and its name and what there is to know under it. */
+function drawSubject(
+	ctx: CanvasRenderingContext2D,
+	title: string,
+	corner: string,
+	{ name, detail, condition, hostile, disabled }: Omit<HudTarget, 'distance' | 'wire'>,
+	place: Place,
+	palette: HudPalette,
+	picture: number,
+	/** Draws the picture around a point, starting in the color of the ship's state. */
+	paint: (x: number, y: number) => void
+): number {
+	const { x, y, width } = place;
+	const { highlight, letters, ink, low } = palette;
 	const top = y + COURSE_ROW + 4;
-	const extra = target?.condition ? 20 : 0;
-	const full = PICTURE + COURSE_ROW + 56 + extra;
-	const picture = full <= room ? PICTURE : 0;
-	const height = target ? full - PICTURE + picture : COURSE_ROW * 2 + 18;
+	const height = SUBJECT_HEIGHT + picture;
 	const middle = x + width / 2;
+	const mood = disabled ? palette.disabled : hostile ? low : highlight;
 	ctx.save();
 	drawBox(ctx, place, height, palette);
-	caption(ctx, 'Target', x + PAD, y + 2 + COURSE_ROW, palette);
-	if (!target) {
-		ctx.textAlign = 'left';
-		ctx.fillStyle = highlight;
-		ctx.font = `14px ${letters}`;
-		ctx.fillText('Tab to pick one', x + PAD, y + 4 + COURSE_ROW * 2.1, width - PAD * 2);
-		ctx.restore();
-		return height;
-	}
-	const { name, detail, distance, wire, condition, hostile } = target;
+	caption(ctx, title, x + PAD, y + 2 + COURSE_ROW, palette);
 	ctx.textAlign = 'right';
 	ctx.fillStyle = ink;
 	ctx.font = `14px ${letters}`;
-	ctx.fillText(
-		`${Math.round(distance).toLocaleString('en-US')}`,
-		x + width - PAD,
-		y + 2 + COURSE_ROW
-	);
+	ctx.fillText(corner, x + width - PAD, y + 2 + COURSE_ROW);
 	if (picture) {
-		ctx.strokeStyle = hostile ? palette.low : highlight;
+		ctx.strokeStyle = mood;
 		ctx.lineWidth = 1.5;
-		drawBrackets(ctx, middle, top + 6 + PICTURE / 2, PICTURE / 2, 8);
-		ctx.strokeStyle = highlight;
-		if (wire) drawWire(ctx, wire, middle, top + 6 + PICTURE / 2, PICTURE / 2 - 6, seconds);
+		paint(middle, top + 6 + picture / 2);
 	}
 	ctx.textAlign = 'center';
-	ctx.fillStyle = ink;
+	ctx.fillStyle = disabled ? palette.disabled : ink;
 	ctx.font = `17px ${letters}`;
 	ctx.fillText(name, middle, top + picture + 25, width - PAD * 2);
-	ctx.fillStyle = hostile ? palette.low : highlight;
+	ctx.fillStyle = mood;
 	ctx.font = `14px ${letters}`;
-	ctx.fillText(
-		hostile ? `${detail} · Hostile` : detail,
-		middle,
-		top + picture + 42,
-		width - PAD * 2
-	);
+	ctx.fillText(detail, middle, top + picture + 42, width - PAD * 2);
 	if (condition) {
 		// Its shield over its hull, as two thin bars.
 		const wide = width - PAD * 2;
@@ -308,4 +356,115 @@ export function drawTarget(
 	}
 	ctx.restore();
 	return height;
+}
+
+/**
+ * What's targeted, with its distance. Returns how tall it is, which is the same with no target, so
+ * what's under it stays put. The wireframe is `picture` tall, or left out at 0.
+ */
+export function drawTarget(
+	ctx: CanvasRenderingContext2D,
+	target: HudTarget | null,
+	place: Place,
+	palette: HudPalette,
+	seconds: number,
+	picture: number
+): number {
+	if (target) {
+		const { distance, detail, hostile, disabled, wire } = target;
+		const state = disabled ?? (hostile ? 'Hostile' : null);
+		return drawSubject(
+			ctx,
+			'Target',
+			Math.round(distance).toLocaleString('en-US'),
+			{ ...target, detail: state ? `${detail} · ${state}` : detail },
+			place,
+			palette,
+			picture,
+			(x, y) => {
+				drawBrackets(ctx, x, y, picture / 2, 8);
+				ctx.strokeStyle = disabled ? palette.disabled : palette.highlight;
+				if (wire) drawWire(ctx, wire, x, y, picture / 2 - 6, seconds);
+			}
+		);
+	}
+	const { x, y, width } = place;
+	const height = SUBJECT_HEIGHT + picture;
+	ctx.save();
+	drawBox(ctx, place, height, palette);
+	caption(ctx, 'Target', x + PAD, y + 2 + COURSE_ROW, palette);
+	ctx.textAlign = 'center';
+	ctx.fillStyle = palette.highlight;
+	ctx.font = `14px ${palette.letters}`;
+	ctx.fillText('Tab to pick one', x + width / 2, y + height / 2 + 12, width - PAD * 2);
+	ctx.restore();
+	return height;
+}
+
+/** The own ship as its box shows it. */
+export interface HudOwnShip {
+	name: string;
+	/** Its class, or what's wrong with it. */
+	detail: string;
+	/** `detail` says something is wrong. */
+	trouble: boolean;
+	speed: number;
+	wire: Float32Array | null;
+	condition: { shield: number; hull: number };
+	parts: PartHealth;
+	/** It has no power. */
+	disabled?: string;
+}
+
+/** Under these shares a section of the ship shows as damaged, and as failing. */
+const DAMAGED = 0.85;
+const FAILING = 0.4;
+
+/**
+ * The own ship from its side, with how fast it's going. The stern takes its color from the engines
+ * and steering, the middle from the shield generator and internals, the bow from the weapons, and all
+ * of it from the hull. The ring is the shield, broken and red once it's down. Returns how tall it is.
+ */
+export function drawOwnShip(
+	ctx: CanvasRenderingContext2D,
+	ship: HudOwnShip,
+	place: Place,
+	palette: HudPalette,
+	picture: number
+): number {
+	const { name, detail, trouble, speed, wire, condition, parts, disabled } = ship;
+	const { shield, hull } = condition;
+	const colorOf = (...working: number[]) => {
+		const least = Math.min(hull, ...working);
+		if (disabled) return palette.disabled;
+		if (least < FAILING) return palette.low;
+		return least < DAMAGED ? palette.warning : palette.highlight;
+	};
+	return drawSubject(
+		ctx,
+		'Your ship',
+		`${Math.round(speed).toLocaleString('en-US')} px/s`,
+		{ name, detail, condition, hostile: trouble, disabled },
+		place,
+		palette,
+		picture,
+		(x, y) => {
+			const [wide, tall] = [place.width / 2 - 8, picture / 2];
+			if (wire)
+				drawSideWire(ctx, wire, x, y, wide * 1.5, tall * 1.3, [
+					colorOf(parts.engines, parts.steering),
+					colorOf(parts.generator, parts.internals),
+					colorOf(parts.weapons)
+				]);
+			if (disabled) return;
+			ctx.save();
+			ctx.strokeStyle = shield > 0 ? palette.shield : palette.low;
+			ctx.globalAlpha = shield > 0 ? 0.25 + shield * 0.75 : 0.7;
+			if (shield <= 0) ctx.setLineDash([3, 7]);
+			ctx.beginPath();
+			ctx.ellipse(x, y, wide, tall, 0, 0, Math.PI * 2);
+			ctx.stroke();
+			ctx.restore();
+		}
+	);
 }

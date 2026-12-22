@@ -18,9 +18,8 @@ export const SURVEY = {
 	wrap: 1.3,
 	/** How much further out than that still counts as aimed at the planet, landing at the very back. */
 	slack: 0.12,
-	/** Pixels a second, and the seconds a probe flies before it gives out. */
-	speed: 950,
-	life: 9,
+	/** Pixels a second, on average: a probe starts faster and slows as it comes down. */
+	speed: 620,
 	/** Seconds between two probes. */
 	reload: 0.4,
 	/** Seconds a scan takes to spread out from where its probe landed. */

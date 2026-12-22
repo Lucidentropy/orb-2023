@@ -1,0 +1,207 @@
+<script lang="ts">
+	import {
+		AMMO,
+		ammoOf,
+		rearmOf,
+		SUPPLY_WORDS,
+		suppliesOf,
+		supplyLevel,
+		type AmmoId
+	} from '$lib/data/orbitalVelocity/ammo';
+	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { hardpointsOf, MOUNTS, mountName, weaponsOn } from '$lib/data/orbitalVelocity/outfits';
+	import { damageRate, rangeOf } from '$lib/data/orbitalVelocity/weapons';
+	import type { FireMode, SavedShip } from '$lib/types/orbitalVelocity';
+	import { drawsPower } from './npcWeapons';
+	import AmmoIcon from './ui/AmmoIcon.svelte';
+	import Segmented from './ui/Segmented.svelte';
+
+	interface Props {
+		ship: SavedShip;
+		/** Rounds left on each hardpoint, by its index, or null where the weapon doesn't use them. */
+		rounds: ({ left: number; most: number } | null)[];
+		/** How each hardpoint fires, by its index. */
+		modes: FireMode[];
+		onmode: (indexes: number[], mode: FireMode) => void;
+		credits: number;
+		/** Landed at a port, where rounds can be bought. */
+		landed: boolean;
+		onrearm: (ammo: AmmoId | null) => void;
+	}
+
+	let { ship, rounds, modes, onmode, credits, landed, onrearm }: Props = $props();
+
+	let fitted = $derived(weaponsOn(ship));
+	let hardpoints = $derived(
+		hardpointsOf(ship.shipClass).map((hardpoint, index) => ({
+			...hardpoint,
+			index,
+			name: mountName(ship, index),
+			weapon: fitted.find((mounted) => mounted.index === index)?.weapon ?? null
+		}))
+	);
+	type Mounted = (typeof hardpoints)[number];
+
+	let loaded = $derived({ ...ship, rounds: rounds.map((held) => held?.left ?? null) });
+	let supplies = $derived(suppliesOf(loaded));
+	let short = $derived(supplies.some(({ left, most }) => supplyLevel(left, most) <= 1));
+	let cost = $derived(rearmOf(loaded).cost);
+
+	/** The turrets that can fire either way. */
+	let turrets = $derived(
+		hardpoints.filter(({ mount, weapon }) => mount !== 'gun' && weapon && !weapon.auto)
+	);
+	let allTurrets = $derived.by(() => {
+		const [first, ...rest] = turrets.map(modeOf);
+		return rest.every((mode) => mode === first) ? first : null;
+	});
+
+	/** The choices a hardpoint has. Weapons that fire by themselves can only be held. */
+	function modesFor({ mount, weapon }: Mounted): { id: FireMode; label: string }[] {
+		if (weapon?.auto)
+			return [
+				{ id: 'auto', label: 'Auto' },
+				{ id: 'hold', label: 'Hold' }
+			];
+		return [
+			{ id: 'manual', label: 'Manual' },
+			...(mount === 'gun' ? [] : [{ id: 'auto' as const, label: 'Auto' }]),
+			{ id: 'hold', label: 'Hold' }
+		];
+	}
+
+	function modeOf({ index, weapon }: Mounted): FireMode {
+		const mode = modes[index] ?? 'manual';
+		return weapon?.auto && mode === 'manual' ? 'auto' : mode;
+	}
+
+	const round = (value: number) => Math.round(value).toLocaleString('en-US');
+
+	function describe(weapon: NonNullable<Mounted['weapon']>): string {
+		const rate = damageRate(weapon);
+		const damage = `${round(rate.shield)} shield and ${round(rate.hull)} hull a second`;
+		return `Range ${round(rangeOf(weapon))} px · ${damage}`;
+	}
+</script>
+
+{#snippet supply(ammo: AmmoId, left: number, most: number)}
+	{@const level = supplyLevel(left, most)}
+	{@const text = `${AMMO[ammo].name}: ${SUPPLY_WORDS[level].toLowerCase()}, ${round(left)} of ${round(most)}`}
+	<span
+		class={[
+			'inline-flex items-center gap-1.5',
+			level === 0
+				? 'text-(--orb-danger)'
+				: level === 1
+					? 'text-(--orb-warning)'
+					: 'text-orb-highlight'
+		]}
+		title={text}
+	>
+		<span class="sr-only">{text}</span>
+		<AmmoIcon shape={AMMO[ammo].shape} />
+		<span class="flex flex-col-reverse gap-0.5" aria-hidden="true">
+			{#each [1, 2, 3] as pip (pip)}
+				<span class={['h-1 w-2.5 border border-current', pip <= level && 'bg-current']}></span>
+			{/each}
+		</span>
+		{#if level <= 1}
+			<span class="text-sm" aria-hidden="true">{SUPPLY_WORDS[level]}</span>
+		{/if}
+	</span>
+{/snippet}
+
+{#if !hardpoints.length}
+	<p class="m-0 text-orb-muted">This ship has nowhere to put a weapon.</p>
+{:else}
+	<div class="flex flex-col gap-5">
+		<div class="flex flex-wrap items-start gap-x-10 gap-y-4">
+			{#if turrets.length}
+				<section class="m-0 flex flex-col gap-2">
+					<h3 class="game-heading m-0">All turrets</h3>
+					<Segmented
+						label="How every turret fires"
+						options={[
+							{ id: 'manual', label: 'Manual', title: 'They fire when you do' },
+							{
+								id: 'auto',
+								label: 'Auto',
+								title: 'They fire by themselves at missiles and ships fighting you'
+							}
+						]}
+						value={allTurrets}
+						onpick={(mode: FireMode) =>
+							onmode(
+								turrets.map(({ index }) => index),
+								mode
+							)}
+					/>
+				</section>
+			{/if}
+			{#if supplies.length}
+				<section class="m-0 flex min-w-0 flex-col gap-2">
+					<h3 class="game-heading m-0">Ammunition</h3>
+					<div class="flex min-h-9 flex-wrap items-center gap-x-5 gap-y-2">
+						{#each supplies as { ammo, left, most } (ammo)}
+							{@render supply(ammo, left, most)}
+						{/each}
+						{#if landed && cost}
+							<button
+								class="game-btn-secondary game-btn-small"
+								disabled={cost > credits}
+								onclick={() => onrearm(null)}
+							>
+								Fill everything · {formatCredits(cost)}
+							</button>
+						{/if}
+					</div>
+					<p class={['m-0 text-sm', short ? 'text-(--orb-warning)' : 'text-orb-muted']}>
+						{short ? 'Resupply in port before another fight.' : 'Enough for another fight.'}
+					</p>
+				</section>
+			{/if}
+		</div>
+
+		<section class="m-0 flex flex-col gap-2">
+			<h3 class="game-heading m-0">Hardpoints</h3>
+			<p class="m-0 text-sm text-orb-muted">
+				Manual weapons fire when you do. Auto turrets fire by themselves at missiles and at ships
+				fighting you, and mining turrets at rocks. Held weapons don't fire at all.
+			</p>
+			<ul class="m-0 grid list-none gap-x-8 gap-y-2 p-0 lg:grid-cols-2">
+				{#each hardpoints as hardpoint (hardpoint.index)}
+					{@const { index, weapon } = hardpoint}
+					{@const ammo = weapon && ammoOf(weapon)}
+					{@const held = rounds[index]}
+					<li class="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+						<div class="min-w-0">
+							<div class="game-text flex flex-wrap items-center gap-x-2 text-white">
+								<span class="text-orb-subtle tabular-nums">{index + 1}</span>
+								{hardpoint.name ?? 'Empty'}
+								{#if ammo && held}
+									{@render supply(ammo, held.left, held.most)}
+								{:else if weapon && drawsPower(weapon)}
+									<span class="text-(--game-power)" title="Fires on power">
+										<span class="sr-only">Fires on power</span>
+										<AmmoIcon shape="power" class="size-4" />
+									</span>
+								{/if}
+							</div>
+							<div class="text-sm text-orb-muted">
+								{MOUNTS[hardpoint.mount]}{weapon ? ` · ${describe(weapon)}` : ''}
+							</div>
+						</div>
+						{#if weapon}
+							<Segmented
+								label={`How hardpoint ${index + 1} fires`}
+								options={modesFor(hardpoint)}
+								value={modeOf(hardpoint)}
+								onpick={(mode) => onmode([index], mode)}
+							/>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
+	</div>
+{/if}

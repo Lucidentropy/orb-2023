@@ -8,6 +8,22 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.37',
+		date: '2026-12-22',
+		changes: [
+			'The instruments on the right are larger, with the name of the system over the radar, squares for what’s on it, and static in some systems.',
+			'Your own ship has a box under the target. It shows the ship from the side, and its parts change color as they get damaged. The ring around it is the shield, and a line under the name says what’s wrong at the moment.',
+			'A target that has lost power turns gray, both its name and the corners around it.',
+			'What just happened shows in a box at the top: a ship losing power, someone hailing or hunting you, a system going offline. Trouble is red and stays a little longer.',
+			'What ships say on the radio shows at the bottom left with the speaker’s name, and named pilots have a drawing of their ship next to it.',
+			'Named pilots say hello when you come near them.',
+			'The status window (C) stays the same size on every tab. Its new Weapons tab has one switch that sets every turret to Manual or Auto, and each turret can still be set by itself.',
+			'Ammunition is shown with small icons and three bars, with a line that says whether you need to resupply before another fight.',
+			'Missions are a tab of the status window, and I still opens them. The Ship, System and Missions buttons under the game are gone.',
+			'Survey probes now go in pairs: one curves in to where you aimed and the other comes down on the opposite side of the planet.'
+		]
+	},
+	{
 		version: 'v0.004.36',
 		date: '2026-12-22',
 		changes: [
@@ -33,9 +49,10 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.35',
 		date: '2026-12-22',
 		changes: [
-			'Planets can be surveyed. The outfitter sells a survey probe launcher: P launches a probe at the planet under the pointer, and Scan in a planet’s right-click menu launches one at the spot you clicked.',
-			'Each probe scans the ground around where it comes down, with blue scan lines spreading over the planet. Once 95% of it is covered the planet is surveyed. Small moons take a couple of probes and big planets a few more.',
-			'A probe aimed just past a planet’s edge swings around and comes down on the far side, which is drawn as a dimmer band around the planet so you can see what’s left to cover.',
+			'Planets can be surveyed. The outfitter sells a survey probe launcher: P launches probes at the planet under the pointer, and Send probe in a planet’s right-click menu launches them at the spot you clicked.',
+			'Probes go in pairs. One curves in to where you aimed, and the other takes a wide arc around the planet and comes down on the opposite side.',
+			'Each probe scans the ground around where it comes down, with blue scan lines spreading over the planet. Once 95% of it is covered the planet is surveyed. One pair does a small moon, and big planets take two or three.',
+			'The far side of a planet is drawn as a dimmer band around it, so you can see what’s left to cover. Aiming just past the edge sends the first probe of the pair there.',
 			'Survey data sells the first time you survey a planet, and what it pays depends on the kind of planet: earth-like worlds, water worlds and gas giants pay most, and rings add a quarter.',
 			'A surveyed planet shows its type when targeted, and the Record tab counts how many of each type you’ve surveyed.',
 			'Mission boards have survey jobs: fly to a planet up to three jumps away, survey it and come back to be paid.'

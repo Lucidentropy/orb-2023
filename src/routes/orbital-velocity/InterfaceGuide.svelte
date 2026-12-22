@@ -11,7 +11,14 @@
 	import TuneColor from './ui/TuneColor.svelte';
 	import TuneSlider from './ui/TuneSlider.svelte';
 	import TuneTabs from './ui/TuneTabs.svelte';
-	import { drawBars, drawCourse, drawTarget, readHudPalette } from './hud';
+	import {
+		drawBars,
+		drawCourse,
+		drawOwnShip,
+		drawSystemName,
+		drawTarget,
+		readHudPalette
+	} from './hud';
 
 	let { onclose }: { onclose: () => void } = $props();
 
@@ -39,6 +46,7 @@
 		['--game-fuel', 'Fuel'],
 		['--game-afterburner', 'Afterburner'],
 		['--game-power', 'Weapon power'],
+		['--game-disabled', 'Ships without power'],
 		['--game-radar-ship', 'Radar: ships'],
 		['--game-radar-object', 'Radar: planets and stations'],
 		['--game-radar-player', 'Radar: other pilots']
@@ -112,6 +120,7 @@
 		const palette = readHudPalette(canvas);
 		const place = { x: 4, y: 4, width: 192 };
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
+		place.y += drawSystemName(ctx, 'Home', place, palette) + 4;
 		place.y +=
 			drawBars(
 				ctx,
@@ -139,9 +148,23 @@
 				place,
 				palette,
 				0,
-				400
+				60
 			) + 4;
-		drawTarget(ctx, null, place, palette, 0, 400);
+		drawOwnShip(
+			ctx,
+			{
+				name: 'Meridian Courier',
+				detail: 'Light',
+				trouble: false,
+				speed: 180,
+				wire: null,
+				condition: { shield: 0.7, hull: 0.2 },
+				parts: { engines: 1, steering: 1, weapons: 1, generator: 1, internals: 1 }
+			},
+			place,
+			palette,
+			60
+		);
 	};
 </script>
 
@@ -338,18 +361,19 @@
 				<canvas
 					class="block"
 					width="200"
-					height="470"
+					height="590"
 					aria-label="Sample instruments"
 					{@attach instruments}
 				></canvas>
 				<div class="flex flex-col gap-3 text-orb-muted">
 					<p class="m-0">
-						The column at the top right of the flight view: radar, bars, hyperspace and target, each
-						in the same box with the bright corner that windows have.
+						The column at the top right of the flight view: the system’s name, radar, bars,
+						hyperspace, target and your ship, each in the same box with the bright corner that
+						windows have.
 					</p>
 					<p class="m-0">
-						Shield and hull turn red under a quarter. When the view is too short, the target leaves
-						out its wireframe.
+						Shield and hull turn red under a quarter. When the view is too short, the wireframes
+						shrink, and then they go.
 					</p>
 				</div>
 			</div>

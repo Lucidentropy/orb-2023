@@ -1096,7 +1096,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'electronics',
 		name: 'Survey probe launcher',
 		description:
-			'Launches probes at a planet with P, or Scan in its right-click menu. Each one scans the ground around where it comes down, and a planet is surveyed once 95% of it is covered. A probe aimed just past the edge swings around to the far side. Big planets take more probes.',
+			'Launches probes at a planet with P, or Send probe in its right-click menu. They go in pairs: one comes down where you aimed and the other swings around the planet to the opposite side. Each scans the ground around where it comes down, and a planet is surveyed once 95% of it is covered. Big planets take more than one pair.',
 		mass: 2,
 		price: 9000,
 		mount: null,

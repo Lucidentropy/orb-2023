@@ -23,34 +23,25 @@
 		/** How each escort in the system is doing, by its ID. */
 		escorts: Record<string, EscortNow>;
 	}
+
+	export type StatusTab = 'ship' | 'weapons' | 'missions' | 'escorts' | 'standing' | 'record';
 </script>
 
 <script lang="ts">
 	import type { AmmoId } from '$lib/data/orbitalVelocity/ammo';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
-	import {
-		cargoSpaceOf,
-		cargoText,
-		heldTons,
-		isLate,
-		nextStep,
-		timeLeft
-	} from '$lib/data/orbitalVelocity/missions';
+	import { cargoSpaceOf, cargoText, heldTons, MISSIONS } from '$lib/data/orbitalVelocity/missions';
 	import {
 		effectsOf,
 		fuelCapacityOf,
-		hardpointsOf,
 		jumpDistanceOf,
 		JUMP_FUEL,
 		massOf,
-		MOUNTS,
-		mountName,
 		OUTFITS,
 		spaceOf,
 		spaceUsed,
-		toughnessOf,
-		weaponsOn
+		toughnessOf
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import {
@@ -65,7 +56,6 @@
 	import { portNamed, tributeOf } from '$lib/data/orbitalVelocity/tribute';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
-	import { damageRate, rangeOf } from '$lib/data/orbitalVelocity/weapons';
 	import { PART_NAMES, partEffects, SHIP_PARTS, type ShipPart } from '$lib/orbitalVelocity/combat';
 	import type {
 		EscortOrder,
@@ -73,23 +63,31 @@
 		GoodId,
 		PilotHoldings,
 		SavedEscort,
-		SavedShip
+		SavedShip,
+		StarSystem
 	} from '$lib/types/orbitalVelocity';
-	import Ammunition from './Ammunition.svelte';
 	import EscortList from './EscortList.svelte';
+	import MissionLog from './MissionLog.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Meter from './ui/Meter.svelte';
-	import Segmented from './ui/Segmented.svelte';
 	import TuneTabs from './ui/TuneTabs.svelte';
-	import { drawsPower } from './npcWeapons';
+	import WeaponsTab from './WeaponsTab.svelte';
 
 	interface Props {
 		ship: SavedShip;
 		holdings: PilotHoldings;
 		now: ShipNow;
+		tab: StatusTab;
+		/** The system the pilot is in. */
+		current: StarSystem;
+		/** Why the last thing asked of the server didn't go through. */
+		refused: string;
+		/** Sets a course to a system. */
+		oncourse: (system: string) => void;
+		onabandon: (mission: string) => void;
 		/** How each hardpoint fires, by its index. */
 		modes: FireMode[];
-		onmode: (index: number, mode: FireMode) => void;
+		onmode: (indexes: number[], mode: FireMode) => void;
 		/** Landed at a port, where rounds can be bought. */
 		landed: boolean;
 		onrearm: (ammo: AmmoId | null) => void;
@@ -109,6 +107,11 @@
 		ship,
 		holdings,
 		now,
+		tab = $bindable(),
+		current,
+		refused,
+		oncourse,
+		onabandon,
 		modes,
 		onmode,
 		landed,
@@ -127,16 +130,15 @@
 	let salary = $derived(salaryOf(holdings));
 	let paying = $derived(holdings.dominated.flatMap((id) => portNamed(id) ?? []));
 
-	const TABS = [
+	let tabs = $derived<[StatusTab, string, number?][]>([
 		['ship', 'Ship'],
-		['ammo', 'Ammunition'],
+		['weapons', 'Weapons'],
+		['missions', 'Missions', holdings.missions.length || undefined],
 		['escorts', 'Escorts'],
 		['standing', 'Standing'],
 		['record', 'Record']
-	] as const;
-	let tab = $state<(typeof TABS)[number][0]>('ship');
+	]);
 
-	let rounds = $derived(now.rounds.map((held) => held?.left ?? null));
 	let standings = $derived(
 		Object.values(FACTIONS).map((faction) => ({
 			...faction,
@@ -156,15 +158,6 @@
 	let hold = $derived({ used: heldTons(holdings), most: cargoSpaceOf({ ship }) });
 	let goods = $derived(
 		(Object.entries(holdings.cargo) as [GoodId, number][]).filter(([, tons]) => tons > 0)
-	);
-	let fitted = $derived(weaponsOn(ship));
-	let hardpoints = $derived(
-		hardpointsOf(ship.shipClass).map((hardpoint, index) => ({
-			...hardpoint,
-			index,
-			name: mountName(ship, index),
-			weapon: fitted.find((mounted) => mounted.index === index)?.weapon ?? null
-		}))
 	);
 	let equipment = $derived(ship.outfits.map((id) => OUTFITS[id].name));
 	let afterburnerFitted = $derived(effectsOf(ship).afterburner);
@@ -193,41 +186,6 @@
 			mission.cargo && mission.loaded ? [{ mission, cargo: mission.cargo }] : []
 		)
 	);
-
-	/** The choices a hardpoint has. Weapons that fire by themselves can only be held. */
-	function modesFor({
-		mount,
-		weapon
-	}: (typeof hardpoints)[number]): { id: FireMode; label: string }[] {
-		if (weapon?.auto)
-			return [
-				{ id: 'auto', label: 'Auto' },
-				{ id: 'hold', label: 'Hold' }
-			];
-		return [
-			{ id: 'manual', label: 'Manual' },
-			...(mount === 'gun' ? [] : [{ id: 'auto' as const, label: 'Auto' }]),
-			{ id: 'hold', label: 'Hold' }
-		];
-	}
-
-	function modeOf({ index, weapon }: (typeof hardpoints)[number]): FireMode {
-		const mode = modes[index] ?? 'manual';
-		return weapon?.auto && mode === 'manual' ? 'auto' : mode;
-	}
-
-	function describe(weapon: NonNullable<(typeof hardpoints)[number]['weapon']>): string {
-		const rate = damageRate(weapon);
-		const damage = `${round(rate.shield)} shield and ${round(rate.hull)} hull a second`;
-		return `Range ${round(rangeOf(weapon))} px · ${damage}`;
-	}
-
-	/** What a weapon fires on: rounds, the ship's power, or nothing that runs out. */
-	function supplyOf({ index, weapon }: (typeof hardpoints)[number]): string | null {
-		const rounds = now.rounds[index];
-		if (rounds) return rounds.left ? `${rounds.left} of ${rounds.most} rounds` : 'Out of rounds';
-		return weapon && drawsPower(weapon) ? 'Fires on power' : null;
-	}
 </script>
 
 {#snippet bar(label: string, value: number, top: number, shown: string, low = false)}
@@ -238,14 +196,38 @@
 	</dd>
 {/snippet}
 
-<GameWindow title={shipClass.name} kicker="Ship status" size="wide" {onclose}>
+<GameWindow title={shipClass.name} kicker="Ship status" size="wide" tall="steady" {onclose}>
 	{#snippet status()}
-		<span class="tabular-nums">{formatCredits(holdings.credits)}</span>
+		{#if tab === 'missions' && refused}
+			<span class="text-(--orb-warning)">{refused}</span>
+		{:else if tab === 'missions'}
+			Day {holdings.day} · {holdings.missions.length} of {MISSIONS.most} missions · Every jump takes a day
+		{:else}
+			<span class="tabular-nums">{formatCredits(holdings.credits)}</span>
+		{/if}
 	{/snippet}
-	<TuneTabs tabs={TABS} bind:tab label="Ship status" sticky={false} />
-	{#if tab === 'ammo'}
-		<div class="mt-4 max-w-2xl">
-			<Ammunition {ship} {rounds} credits={holdings.credits} {landed} {onrearm} />
+	<TuneTabs {tabs} bind:tab label="Ship status" />
+	{#if tab === 'weapons'}
+		<div class="mt-4">
+			<WeaponsTab
+				{ship}
+				rounds={now.rounds}
+				{modes}
+				{onmode}
+				credits={holdings.credits}
+				{landed}
+				{onrearm}
+			/>
+		</div>
+	{:else if tab === 'missions'}
+		<div class="mt-4">
+			<MissionLog
+				missions={holdings.missions}
+				day={holdings.day}
+				{current}
+				{oncourse}
+				{onabandon}
+			/>
 		</div>
 	{:else if tab === 'escorts'}
 		<div class="mt-4">
@@ -431,55 +413,6 @@
 						<p class="m-0 text-sm text-orb-muted">Everything is working.</p>
 					{/if}
 				</section>
-
-				<section class="m-0 flex flex-col gap-3">
-					<h3 class="game-heading m-0">Weapons</h3>
-					{#if !hardpoints.length}
-						<p class="m-0 text-orb-muted">This ship has nowhere to put a weapon.</p>
-					{:else}
-						<p class="m-0 text-sm text-orb-muted">
-							Auto turrets fire by themselves at missiles and at ships fighting you, and mining
-							turrets at rocks. Held weapons don't fire at all. Rounds are bought in port, on the
-							Ammunition tab.
-						</p>
-						<ul class="m-0 flex list-none flex-col gap-2 p-0">
-							{#each hardpoints as hardpoint (hardpoint.index)}
-								<li class="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-									<div class="min-w-0">
-										<div class="game-text text-white">
-											<span class="text-orb-subtle tabular-nums">{hardpoint.index + 1}</span>
-											{hardpoint.name ?? 'Empty'}
-										</div>
-										<div class="text-sm text-orb-muted">
-											{MOUNTS[hardpoint.mount]}{hardpoint.weapon
-												? ` · ${describe(hardpoint.weapon)}`
-												: ''}
-										</div>
-										{#if supplyOf(hardpoint)}
-											{@const supply = supplyOf(hardpoint)}
-											<div
-												class={[
-													'text-sm tabular-nums',
-													supply === 'Out of rounds' ? 'text-(--orb-danger)' : 'text-orb-subtle'
-												]}
-											>
-												{supply}
-											</div>
-										{/if}
-									</div>
-									{#if hardpoint.weapon}
-										<Segmented
-											label={`How hardpoint ${hardpoint.index + 1} fires`}
-											options={modesFor(hardpoint)}
-											value={modeOf(hardpoint)}
-											onpick={(mode) => onmode(hardpoint.index, mode)}
-										/>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</section>
 			</div>
 
 			<div class="flex min-w-0 flex-col gap-4">
@@ -522,28 +455,6 @@
 						{:else}
 							<p class="m-0 text-orb-muted">The hold is empty.</p>
 						{/if}
-					{/if}
-				</section>
-
-				<section class="m-0 flex flex-col gap-3">
-					<h3 class="game-heading m-0">Missions</h3>
-					{#if !holdings.missions.length}
-						<p class="m-0 text-orb-muted">No missions. Mission boards and bars are in port.</p>
-					{:else}
-						<ul class="m-0 flex list-none flex-col gap-2 p-0">
-							{#each holdings.missions as mission (mission.id)}
-								<li class="m-0">
-									<div class="game-text text-white">{mission.title}</div>
-									<div class="text-sm text-orb-muted">
-										{nextStep(mission).text} · {formatCredits(mission.pay)}{#if mission.deadline !== null}
-											·
-											<span class={isLate(mission, holdings.day) ? 'text-(--orb-danger)' : ''}
-												>{timeLeft(mission, holdings.day)}</span
-											>{/if}
-									</div>
-								</li>
-							{/each}
-						</ul>
 					{/if}
 				</section>
 

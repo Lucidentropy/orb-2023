@@ -37,46 +37,59 @@ export type AmmoId =
 	| 'mortarShells'
 	| 'flak';
 
+/** The few icons that stand for every kind, by what they look like. */
+export type AmmoShape =
+	| 'rocket'
+	| 'missile'
+	| 'pack'
+	| 'torpedo'
+	| 'bomb'
+	| 'mine'
+	| 'slug'
+	| 'shell'
+	| 'flak';
+
 export interface Ammo {
 	/** Plural, as it's counted. */
 	name: string;
 	/** Credits a round. */
 	price: number;
+	shape: AmmoShape;
 }
 
 export const AMMO: Record<AmmoId, Ammo> = {
-	rockets: { name: 'Rockets', price: 30 },
-	hammers: { name: 'Hammer rockets', price: 90 },
-	missiles: { name: 'Missiles', price: 150 },
-	darts: { name: 'Dart missiles', price: 45 },
-	stilettos: { name: 'Stilettos', price: 120 },
-	swarms: { name: 'Swarm packs', price: 260 },
-	deluges: { name: 'Deluge racks', price: 900 },
-	clusters: { name: 'Cluster missiles', price: 300 },
-	interceptors: { name: 'Interceptors', price: 60 },
-	hornets: { name: 'Hornet packs', price: 110 },
-	cruiseMissiles: { name: 'Cruise missiles', price: 2400 },
-	javelins: { name: 'Javelins', price: 320 },
-	breakers: { name: 'Breaker missiles', price: 240 },
-	empMissiles: { name: 'EMP missiles', price: 380 },
-	scorchers: { name: 'Scorcher missiles', price: 280 },
-	snares: { name: 'Snare missiles', price: 180 },
-	anchors: { name: 'Anchor missiles', price: 450 },
-	breachSlugs: { name: 'Breach slugs', price: 70 },
-	blackSlugs: { name: 'Black slugs', price: 60 },
-	torpedoes: { name: 'Torpedoes', price: 600 },
-	heavyTorpedoes: { name: 'Heavy torpedoes', price: 1500 },
-	empTorpedoes: { name: 'EMP torpedoes', price: 900 },
-	bombs: { name: 'Bombs', price: 100 },
-	mines: { name: 'Mines', price: 140 },
-	charges: { name: 'Breaching charges', price: 400 },
-	slugs: { name: 'Railgun slugs', price: 35 },
-	heavySlugs: { name: 'Heavy rail slugs', price: 120 },
-	driverSlugs: { name: 'Mass driver slugs', price: 12 },
-	shells: { name: 'Naval shells', price: 20 },
-	artilleryShells: { name: 'Artillery shells', price: 90 },
-	mortarShells: { name: 'Mortar shells', price: 50 },
-	flak: { name: 'Flak shells', price: 4 }
+	rockets: { name: 'Rockets', price: 30, shape: 'rocket' },
+	hammers: { name: 'Hammer rockets', price: 90, shape: 'rocket' },
+	missiles: { name: 'Missiles', price: 150, shape: 'missile' },
+	darts: { name: 'Dart missiles', price: 45, shape: 'missile' },
+	stilettos: { name: 'Stilettos', price: 120, shape: 'missile' },
+	swarms: { name: 'Swarm packs', price: 260, shape: 'pack' },
+	deluges: { name: 'Deluge racks', price: 900, shape: 'pack' },
+	clusters: { name: 'Cluster missiles', price: 300, shape: 'missile' },
+	interceptors: { name: 'Interceptors', price: 60, shape: 'missile' },
+	hornets: { name: 'Hornet packs', price: 110, shape: 'pack' },
+	cruiseMissiles: { name: 'Cruise missiles', price: 2400, shape: 'missile' },
+	javelins: { name: 'Javelins', price: 320, shape: 'missile' },
+	breakers: { name: 'Breaker missiles', price: 240, shape: 'missile' },
+	empMissiles: { name: 'EMP missiles', price: 380, shape: 'missile' },
+	scorchers: { name: 'Scorcher missiles', price: 280, shape: 'missile' },
+	snares: { name: 'Snare missiles', price: 180, shape: 'missile' },
+	anchors: { name: 'Anchor missiles', price: 450, shape: 'missile' },
+	breachSlugs: { name: 'Breach slugs', price: 70, shape: 'slug' },
+	blackSlugs: { name: 'Black slugs', price: 60, shape: 'slug' },
+	torpedoes: { name: 'Torpedoes', price: 600, shape: 'torpedo' },
+	heavyTorpedoes: { name: 'Heavy torpedoes', price: 1500, shape: 'torpedo' },
+	empTorpedoes: { name: 'EMP torpedoes', price: 900, shape: 'torpedo' },
+	bombs: { name: 'Bombs', price: 100, shape: 'bomb' },
+	mines: { name: 'Mines', price: 140, shape: 'mine' },
+	charges: { name: 'Breaching charges', price: 400, shape: 'mine' },
+	slugs: { name: 'Railgun slugs', price: 35, shape: 'slug' },
+	heavySlugs: { name: 'Heavy rail slugs', price: 120, shape: 'slug' },
+	driverSlugs: { name: 'Mass driver slugs', price: 12, shape: 'slug' },
+	shells: { name: 'Naval shells', price: 20, shape: 'shell' },
+	artilleryShells: { name: 'Artillery shells', price: 90, shape: 'shell' },
+	mortarShells: { name: 'Mortar shells', price: 50, shape: 'shell' },
+	flak: { name: 'Flak shells', price: 4, shape: 'flak' }
 };
 
 /**
@@ -164,6 +177,23 @@ export function magazinesOf(ship: SavedShip): Loaded[] {
 		return [{ index, ammo, left, most }];
 	});
 }
+
+/** Every kind of ammunition a ship carries, with its hardpoints added up. */
+export function suppliesOf(ship: SavedShip) {
+	const kinds = new Map<AmmoId, Loaded[]>();
+	for (const magazine of magazinesOf(ship))
+		kinds.set(magazine.ammo, [...(kinds.get(magazine.ammo) ?? []), magazine]);
+	return [...kinds].map(([ammo, magazines]) => ({
+		ammo,
+		magazines,
+		left: magazines.reduce((sum, { left }) => sum + left, 0),
+		most: magazines.reduce((sum, { most }) => sum + most, 0)
+	}));
+}
+
+/** Roughly how much is left, 0 to 3. At 1 or less it won't last another fight. */
+export const supplyLevel = (left: number, most: number) => Math.ceil((left / most) * 3);
+export const SUPPLY_WORDS = ['Empty', 'Low', 'Some used', 'Plenty'];
 
 /** The rounds to keep on a saved ship: null where a hardpoint is full, and nothing at all when every one is. */
 function tidy(ship: SavedShip, left: Map<number, number>): SavedShip['rounds'] {

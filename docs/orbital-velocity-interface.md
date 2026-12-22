@@ -9,6 +9,7 @@ The code it describes:
 | Tokens and classes | `src/routes/orbital-velocity/gameUi.css` |
 | Shared components | `src/routes/orbital-velocity/ui/` |
 | Flight instruments | `src/routes/orbital-velocity/hud.ts`, `radar.ts` |
+| Event and comm boxes | `src/routes/orbital-velocity/messages.ts` |
 | Title screen | `src/routes/orbital-velocity/MainMenu.svelte` |
 | Every part side by side, with the tokens adjustable | `src/routes/orbital-velocity/InterfaceGuide.svelte`: Interface on the title screen, on the dev server |
 
@@ -68,6 +69,7 @@ Tokens too, though they're drawn on the canvas: `readHudPalette` in `hud.ts` rea
 | Afterburner | `--game-afterburner` | `#ff6a3d` |
 | Weapon power | `--game-power` | `#c79bff` |
 | Nearly empty (under 25%) | `--orb-danger` | `#e05a5a` |
+| A ship without power | `--game-disabled` | `#9b9da1` |
 | Names and numbers | `--game-ink` | `#fff` |
 | Instrument box and its lines | `--game-hud-panel`, `--game-hud-line` | surface at 72%, highlight at 18% |
 | Around words drawn over space | `--game-hud-outline` | black at 75% |
@@ -134,7 +136,7 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 - **Closing** is the ✕ at the top right and Esc, on every window. Don't add a Close button to the footer.
 - **Footer:** status on the left (what's picked, whether it saved), buttons on the right with the main one last and the only `game-btn-primary` in the window. A window with nothing to do has no footer.
 - **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕.
-- **Sizes:** `normal` (reading, settings), `wide` (list beside detail), `widest`, `full` (the Codex). `tall` holds the height steady when the content changes, and `flush` lets a map reach the edges.
+- **Sizes:** `normal` (reading, settings), `wide` (list beside detail), `widest`, `full` (the Codex). `tall` holds the height steady when the content changes (`tall="steady"` stops at 46rem, for a window with tabs like Ship status), and `flush` lets a map reach the edges.
 - **List beside detail** is the standard shape for anything with many entries: cards or tiles on the left, and on the right a picture in a well, then `EntryDetails`, then stats. On a phone the detail goes on top.
 
 Full-screen viewers (Ships, Space objects) use `ScreenHeader` instead: the same title, streak and ✕ over the view, a hint line under it, and a `game-frame` panel on the right for the picked entry.
@@ -144,21 +146,25 @@ Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so th
 ### Flight view
 
 ```
-                                              ┌ radar      ┐
+                 [events]                     ┌ system     ┐
+                                              ├ radar      ┤
                                               ├ bars       ┤
    3D view                                    ├ hyperspace ┤
-                                              └ target     ┘
-              hint lines, centered
+                                              ├ target     ┤
+                                              └ your ship  ┘
+[radio]       hint lines, centered
  pilot · system status                    [commands] [Menu]
 ```
 
-- **The instrument column** is top right, 150px wide, each instrument in the same box (`drawBox`) with 4px between them: radar, then bars (shield, hull, fuel, weapon power and launchers if fitted, afterburner if fitted), hyperspace, target. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
+- **The instrument column** is top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and launchers if fitted, afterburner if fitted), hyperspace, target, your ship. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
 - Each instrument has a caption in small capitals at its top left and its main number at the top right. Bars are cut into 20 blocks, so a glance gives a rough count.
-- The target box is always there on a wide view, and says how to pick a target when there is none, so the column doesn't jump.
-- The column never runs under the command bar. Where the view is too short for all of it, the target box leaves out its wireframe and keeps the name, kind and distance. Instruments give up pictures before they shrink text.
-- **Hint lines** sit at the bottom middle, 18px, one line per thing: what the target needs, what the course needs, what just happened.
+- The target box is always there on a wide view, at the same height, and says how to pick a target when there is none, so the column doesn't jump.
+- The column never runs under the command bar. Where the view is too short for all of it, the wireframes shrink, then the column does, then the target's wireframe goes and then your ship's, and the names and numbers stay. Your ship is the last to go. Instruments give up pictures before they shrink text.
+- **Hint lines** sit at the bottom middle, 18px, one line per thing that's going on: what the target needs, what the course needs.
+- **Events** are the box at the top center: what just happened, one plain sentence each without a full stop ("The radar is offline"). Up to eight stack in the box (three on a phone). Answers to a key fade after about 2.5 seconds, news after 4.5, and trouble, which is red, after 6. The box is only there while there's something in it.
+- **The radio** is the box at the bottom left: the speaker's name, then what they say in white.
 - **The command bar** is the bottom edge: who and where on the left, buttons on the right, Menu last.
-- Nothing else is drawn over the view. The middle of the screen belongs to the ship.
+- Nothing else is drawn over the view, and the two message boxes stay at its edges. The middle of the screen belongs to the ship.
 
 ## Components
 
@@ -211,7 +217,7 @@ The site's classes (`btn-*`, `tab`, `field-*`, `badge-*`, `orb-card`) and `Modal
 - **Settings apply as they change.** Player options have no Save button, only Reset. Tools that write game data do have Save, and say "Not saved" until it's pressed.
 - **Disabled** controls are 45% see-through and say why nearby, in muted text ("Needs 12 t of space").
 - **Empty and loading states** are one plain line in muted text where the content would be.
-- **Damage is the one exception to steady instruments.** While the ship's internals are damaged, HUD text and the status window's text scramble for a moment and settle back, the instrument column tears sideways, and the radar can show static with NO SIGNAL (`malfunctions.ts`, `scrambleText.ts`, `game-glitch`). It's meant to look broken, and it's the only place the interface flickers. All of it stops under reduced motion, apart from the still radar message.
+- **Damage is the one exception to steady instruments.** While the ship's internals are damaged, HUD text (but not the event and comm boxes) and the status window's text scramble for a moment and settle back, the instrument column tears sideways, and the radar can show static with NO SIGNAL (`malfunctions.ts`, `scrambleText.ts`, `game-glitch`). It's meant to look broken, and it's the only place the interface flickers. All of it stops under reduced motion, apart from the still radar message.
 - **Touch:** anything pressable is at least 28px high, and 36px where it's a main control. The flight buttons at the bottom of a phone screen are full height.
 
 ## Writing

@@ -26,7 +26,7 @@
 		['Q', 'Pick which launcher X fires, or all of them at once.'],
 		[
 			'P',
-			'Launch a survey probe at the planet under the mouse, where the mouse is, or at the targeted planet. Needs a survey probe launcher. Scan in a planet’s right-click menu does the same.'
+			'Launch a pair of survey probes at the planet under the mouse, or at the targeted planet. One comes down where the mouse is and the other on the opposite side of the planet. Needs a survey probe launcher. Send probe in a planet’s right-click menu does the same.'
 		],
 		['Mouse wheel', 'Zoom in on your ship, or out to see more around it.'],
 		['Z', 'Light the afterburner, if you have one fitted.'],
@@ -69,11 +69,11 @@
 		],
 		[
 			'C',
-			'Open or close your ship’s status: shield, hull and damaged systems, weapons, cargo and missions, with tabs for ammunition, how the factions feel about you and your record. Turrets can be set to fire by themselves there.'
+			'Open or close your ship’s status: shield, hull, damaged systems and cargo, with tabs for weapons, missions, escorts, how the factions feel about you and your record. The Weapons tab shows roughly how much ammunition is left, and sets turrets to fire by themselves, all at once or one by one.'
 		],
 		[
 			'I',
-			'Open or close your missions: what each one wants next, how long it has, and a button to set a course there.'
+			'Open or close your missions, on a tab of the same window: what each one wants next, how long it has, and a button to set a course there.'
 		],
 		['O', 'Open or close the options.'],
 		['H', 'Open or close this help.'],

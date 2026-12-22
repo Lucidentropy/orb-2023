@@ -223,7 +223,7 @@
 		<PortOffice {port} {holdings} {onlicense} {onpardon} />
 	{:else if view === 'ammo'}
 		<div class="max-w-2xl">
-			<Ammunition {ship} credits={holdings.credits} landed {onrearm} />
+			<Ammunition {ship} credits={holdings.credits} {onrearm} />
 		</div>
 	{:else if view === 'trade'}
 		<Trade prices={market?.prices ?? null} {holdings} free={space - held} {ontrade} />

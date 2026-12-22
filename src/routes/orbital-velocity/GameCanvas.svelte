@@ -195,7 +195,6 @@
 	import { JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
-	import MissionLog from './MissionLog.svelte';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
 	import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
 	import { ImpactFlares, showImpact } from './impacts';
@@ -206,7 +205,7 @@
 	import ReportIssue from './ReportIssue.svelte';
 	import ShipLineup from './ShipLineup.svelte';
 	import Shipyard from './Shipyard.svelte';
-	import ShipStatus, { type ShipNow } from './ShipStatus.svelte';
+	import ShipStatus, { type ShipNow, type StatusTab } from './ShipStatus.svelte';
 	import ShipTuner from './ShipTuner.svelte';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import SystemMap from './SystemMap.svelte';
@@ -388,12 +387,13 @@
 		| 'hail'
 		| 'report'
 		| 'status'
-		| 'missions'
 		| 'arena'
 		| 'outfitter'
 		| 'shipyard'
 		| null
 	>(null);
+	/** The tab the status window is on. */
+	let statusTab = $state<StatusTab>('ship');
 	/** The ship that last answered a hail. */
 	let hail = $state.raw<Hail | null>(null);
 	let spaceMenu = $state.raw<{
@@ -1033,9 +1033,9 @@
 		}
 	}
 
-	function setFireMode(index: number, mode: FireMode) {
+	function setFireMode(indexes: number[], mode: FireMode) {
 		const modes = [...fireModes];
-		modes[index] = mode;
+		for (const index of indexes) modes[index] = mode;
 		fireModes = modes;
 		try {
 			localStorage.setItem(
@@ -1526,7 +1526,7 @@
 		return system.objects.findLast(within) ?? null;
 	}
 
-	/** Launches a survey probe at a place on or just past a planet, or at the middle of it. */
+	/** Launches a pair of survey probes at a place on or just past a planet, or at the middle of it. */
 	function launchProbe(planet: Planet, at: { x: number; y: number } = planet) {
 		if (port || jump || !probes) return;
 		if (condition.derelict) return reply(NO_POWER);
@@ -1804,7 +1804,7 @@
 						action: () => flyTo(object, true)
 					});
 				if (canSurvey(object) && effectsOf(ownShip).probes)
-					items.push({ label: 'Scan', action: () => launchProbe(object, place) });
+					items.push({ label: 'Send probe', action: () => launchProbe(object, place) });
 			}
 			if (rights.edit)
 				items.push({
@@ -1821,7 +1821,7 @@
 			// Just past a planet's edge, where a probe swings around to its far side.
 			const past = effectsOf(ownShip).probes && planetNear(place.x, place.y);
 			if (past)
-				items.push({ label: `Scan ${past.name}`, action: () => launchProbe(past, place) });
+				items.push({ label: `Send probe to ${past.name}`, action: () => launchProbe(past, place) });
 			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
 		}
 		if ((rights.edit || rights.test) && onShip)
@@ -3175,6 +3175,12 @@
 		panel = panel === which ? null : which;
 	}
 
+	/** Opens the status window on a tab, or closes it if it's already there. */
+	function toggleStatus(tab: StatusTab) {
+		panel = panel === 'status' && statusTab === tab ? null : 'status';
+		statusTab = tab;
+	}
+
 	function toggleArena() {
 		arenaOff = panel === 'arena';
 		togglePanel('arena');
@@ -3202,8 +3208,8 @@
 			q: nextLauncher,
 			p: probeAhead,
 			n: targetHostile,
-			c: () => togglePanel('status'),
-			i: () => togglePanel('missions'),
+			c: () => toggleStatus('ship'),
+			i: () => toggleStatus('missions'),
 			o: () => togglePanel('options'),
 			h: () => togglePanel('help')
 		};
@@ -3215,13 +3221,15 @@
 		return true;
 	}
 
-	/** The key that opens the status or missions window closes it from inside it too. */
-	const closesWith = (key: string, which: 'status' | 'missions') => (event: KeyboardEvent) => {
-		if (event.key.toLowerCase() !== key || event.target instanceof HTMLInputElement) return;
+	/** C closes the status window from inside it too, and I goes to its missions or closes it there. */
+	function onStatusKey(event: KeyboardEvent) {
+		const key = event.key.toLowerCase();
+		if ((key !== 'c' && key !== 'i') || event.target instanceof HTMLInputElement) return;
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.repeat) return;
 		event.preventDefault();
-		press(() => togglePanel(which));
-	};
+		event.stopPropagation();
+		press(() => (key === 'c' ? (panel = null) : toggleStatus('missions')));
+	}
 
 	/** The map has the focus while it's open, so it takes the keys that close it. */
 	function onMapKey(event: KeyboardEvent) {
@@ -4325,13 +4333,18 @@
 		{:else if panel === 'status' && shipNow}
 			<div
 				role="presentation"
-				onkeydown={closesWith('c', 'status')}
+				onkeydown={onStatusKey}
 				{@attach scrambleText(() => condition.parts.internals)}
 			>
 				<ShipStatus
 					ship={ownShip}
 					{holdings}
 					now={shipNow}
+					bind:tab={statusTab}
+					current={system}
+					{refused}
+					oncourse={courseTo}
+					onabandon={(id) => ask({ type: 'mission', abandon: id })}
 					modes={fireModes}
 					onmode={setFireMode}
 					landed={!!port}
@@ -4342,7 +4355,7 @@
 					ondismiss={dismissEscort}
 					onjettison={jettison}
 					onrelease={(id) => ask({ type: 'tribute', port: id, step: 'release' })}
-					onclose={() => press(() => togglePanel('status'))}
+					onclose={() => press(() => (panel = null))}
 				/>
 			</div>
 		{:else if panel === 'report'}
@@ -4358,18 +4371,6 @@
 				oncapture={tryCapture}
 				onclose={() => press(() => (panel = null))}
 			/>
-		{:else if panel === 'missions'}
-			<div role="presentation" onkeydown={closesWith('i', 'missions')}>
-				<MissionLog
-					missions={holdings.missions}
-					day={holdings.day}
-					current={system}
-					{refused}
-					oncourse={courseTo}
-					onabandon={(id) => ask({ type: 'mission', abandon: id })}
-					onclose={() => press(() => togglePanel('missions'))}
-				/>
-			</div>
 		{:else if panel === 'options'}
 			<OptionsPanel
 				{options}
@@ -4584,14 +4585,8 @@
 			<button
 				class="game-btn-secondary"
 				aria-pressed={panel === 'status'}
-				title="How your ship is doing, its weapons, cargo and missions"
-				onclick={() => press(() => togglePanel('status'))}>Status</button
-			>
-			<button
-				class="game-btn-secondary"
-				aria-pressed={panel === 'missions'}
-				title="Your missions, where they go and how long they have (I)"
-				onclick={() => press(() => togglePanel('missions'))}>Missions</button
+				title="How your ship is doing, its weapons, cargo and missions (C)"
+				onclick={() => press(() => toggleStatus('ship'))}>Status</button
 			>
 			<button class="game-btn-secondary" onclick={() => press(() => openCodex())}>Codex</button>
 			<button

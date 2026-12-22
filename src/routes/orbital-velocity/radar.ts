@@ -6,11 +6,15 @@ import { toHex } from '$lib/orbitalVelocity/colors';
 import { drawBox, type HudPalette } from './hud';
 import { drawBrackets } from './targeting';
 
-/** Half the size of a ship's dot, and the least and most with a mass scanner. */
+/** Half the size of a ship's square, and the least and most with a mass scanner. */
 const DOT_SIZE = 1.75;
 const DOT_SIZES = [1, 5];
 /** Between the radar's box and its circle. */
 const EDGE = 7;
+/** How long static holds still before it changes, in milliseconds. */
+const STATIC_MS = 50;
+/** How far interference throws a contact off at most, in pixels. */
+const WANDER = 7;
 
 export interface RadarShip {
 	ship: ShipState;
@@ -20,6 +24,8 @@ export interface RadarShip {
 	targeted: boolean;
 	/** It's shooting at the player, which shows whatever scanner is fitted. */
 	hostile?: boolean;
+	/** It has lost power. */
+	disabled?: boolean;
 }
 
 interface RadarView {
@@ -35,11 +41,37 @@ interface RadarView {
 	/** Knocked out by damage, so it shows static, or a still message with `calm`, and no contacts. */
 	jammed?: boolean;
 	calm?: boolean;
-	/** Static from the system itself, 0 to 1: contacts flicker and wander, and snow lies over them. */
+	/** Static from the system itself, 0 to 1: contacts jitter and drop out, and snow lies over them. */
 	interference?: number;
 }
 
 export const radarSize = (viewWidth: number) => (viewWidth < 640 ? 110 : 150);
+
+/** Random numbers from 0 to 1 that stay the same until the static changes. */
+function staticNoise(): () => number {
+	let seed = Math.imul(Math.floor(performance.now() / STATIC_MS), 0x9e3779b1);
+	return () => {
+		seed = (seed + 0x6d2b79f5) | 0;
+		let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+		mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+		return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+	};
+}
+
+/** Specks and short streaks over the radar, more of them the higher `amount` is. */
+function drawSnow(
+	ctx: CanvasRenderingContext2D,
+	radius: number,
+	amount: number,
+	noise: () => number
+): void {
+	for (let grain = 0; grain < radius * 6 * amount; grain++) {
+		ctx.globalAlpha = noise() * 0.7;
+		const wide = noise() < 0.12 ? 5 : 1.5;
+		ctx.fillRect((noise() * 2 - 1) * radius, (noise() * 2 - 1) * radius, wide, 1.5);
+	}
+	ctx.globalAlpha = 1;
+}
 
 function dotSize({ shipClass }: ShipState): number {
 	const { mass } = SHIPS[shipClass].specs;
@@ -49,7 +81,7 @@ function dotSize({ shipClass }: ShipState): number {
 
 /**
  * Draws the radar around (`rx`, `ry`), with the ship in the middle and as far around it as the
- * system's edge is from the system's middle. Without scanners, every ship is the same dot.
+ * system's edge is from the system's middle. Without scanners, every ship is the same square.
  */
 export function drawRadar(
 	ctx: CanvasRenderingContext2D,
@@ -111,38 +143,41 @@ export function drawRadar(
 		ctx.stroke();
 		ctx.setLineDash([]);
 	}
-	ctx.fillStyle = radarObject;
-	for (const { x, y, kind } of objects) {
-		ctx.beginPath();
-		if (kind === 'planet') ctx.arc(x * scale, y * scale, 3.5, 0, Math.PI * 2);
-		else ctx.rect(x * scale - 2, y * scale - 2, 4, 4);
-		ctx.fill();
-	}
-	ctx.strokeStyle = highlight;
-	if (target) drawBrackets(ctx, target.x * scale, target.y * scale, 7, 3);
 	const flicker = calm ? 0 : interference;
-	for (const { ship, trader, faction, targeted, hostile } of ships) {
-		if (!targeted && Math.random() < flicker * 0.5) continue;
-		const wander = () => (Math.random() - 0.5) * flicker * 9;
+	const noise = staticNoise();
+	const wander = () => (noise() * 2 - 1) * flicker * WANDER;
+	ctx.fillStyle = radarObject;
+	ctx.strokeStyle = highlight;
+	for (const object of objects) {
+		const [x, y] = [object.x * scale + wander(), object.y * scale + wander()];
+		const lost = noise() < flicker * 0.4;
+		const half = object.kind === 'planet' ? 3.5 : 2;
+		if (object === target) drawBrackets(ctx, x, y, 7, 3);
+		else if (lost) continue;
+		ctx.fillRect(x - half, y - half, half * 2, half * 2);
+	}
+	for (const { ship, trader, faction, targeted, hostile, disabled } of ships) {
 		const [x, y] = [ship.x * scale + wander(), ship.y * scale + wander()];
+		if (noise() < flicker * 0.5 && !targeted) continue;
 		const half = scanMass ? dotSize(ship) : DOT_SIZE;
 		ctx.fillStyle = radarShip;
 		if (scanFaction && !trader) ctx.fillStyle = radarPlayer;
 		else if (scanFaction && faction) ctx.fillStyle = toHex(FACTIONS[faction].color);
 		if (hostile) ctx.fillStyle = palette.low;
-		ctx.beginPath();
-		ctx.arc(x, y, half, 0, Math.PI * 2);
-		ctx.fill();
-		if (targeted) drawBrackets(ctx, x, y, half + 4, 3);
+		ctx.fillRect(x - half, y - half, half * 2, half * 2);
+		if (!targeted) continue;
+		ctx.strokeStyle = disabled ? palette.disabled : highlight;
+		drawBrackets(ctx, x, y, half + 4, 3);
 	}
 	ctx.restore();
-	if (interference > 0 && !calm) {
+	if (flicker > 0) {
+		ctx.save();
+		ctx.beginPath();
+		ctx.arc(0, 0, radius, 0, Math.PI * 2);
+		ctx.clip();
 		ctx.fillStyle = muted;
-		for (let grain = 0; grain < radius * 3 * interference; grain++) {
-			ctx.globalAlpha = Math.random() * 0.6;
-			ctx.fillRect((Math.random() * 2 - 1) * radius, (Math.random() * 2 - 1) * radius, 1.5, 1.5);
-		}
-		ctx.globalAlpha = 1;
+		drawSnow(ctx, radius, flicker, noise);
+		ctx.restore();
 	}
 	ctx.fillStyle = ink;
 	ctx.fillRect(-2, -2, 4, 4);
@@ -167,11 +202,7 @@ function drawStatic(
 ): void {
 	if (!calm) {
 		ctx.fillStyle = muted;
-		for (let grain = 0; grain < radius * 6; grain++) {
-			ctx.globalAlpha = Math.random() * 0.7;
-			ctx.fillRect((Math.random() * 2 - 1) * radius, (Math.random() * 2 - 1) * radius, 1.5, 1.5);
-		}
-		ctx.globalAlpha = 1;
+		drawSnow(ctx, radius, 1, staticNoise());
 	}
 	ctx.fillStyle = low;
 	ctx.font = `12px ${letters}`;
