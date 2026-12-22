@@ -89,6 +89,11 @@ function facePlaces(corners: Vec3[]): number[][] {
 	];
 }
 
+/** Adds values to the end of `out`, much faster than spreading them into one `push`. */
+function put(out: number[], values: readonly number[]): void {
+	for (let i = 0; i < values.length; i++) out.push(values[i]);
+}
+
 function addFace(out: number[], corners: Vec3[], middle: Vec3, look: number[]): void {
 	const [u, v] = [subtract(corners[1], corners[0]), subtract(corners[2], corners[0])];
 	const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
@@ -99,8 +104,12 @@ function addFace(out: number[], corners: Vec3[], middle: Vec3, look: number[]): 
 	const places = facePlaces(corners);
 	// Keep winding consistent with the outward normal, including mirrored pieces.
 	for (let i = 1; i < corners.length - 1; i++)
-		for (const at of away < 0 ? [0, i + 1, i] : [0, i, i + 1])
-			out.push(...corners[at], ...facing, ...look, ...places[at]);
+		for (const at of away < 0 ? [0, i + 1, i] : [0, i, i + 1]) {
+			put(out, corners[at]);
+			put(out, facing);
+			put(out, look);
+			put(out, places[at]);
+		}
 }
 
 function partLook(part: ModelPart, colors: ShipColors): number[] {
@@ -225,7 +234,7 @@ function addSail(out: number[], { cloth, panels }: SailPart, side: number, look:
 				[1, 1],
 				[1, 0]
 			])
-				out.push(...vertex(row + r, step + s));
+				put(out, vertex(row + r, step + s));
 }
 
 /** A smooth surface through a grid of points, with fewer of them when it's far away. */
@@ -272,7 +281,7 @@ function addSkin(
 				vertices[row + 1][step]
 			];
 			for (const corner of side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2])
-				out.push(...corners[corner]);
+				put(out, corners[corner]);
 		}
 }
 
@@ -318,16 +327,12 @@ function addRing(
 				[from, next]
 			];
 			// Smooth all the way along, and around the tube too if that's round.
-			for (const [angle, spot] of sweepOrder(side).map((corner) => corners[corner]))
-				out.push(
-					...place(angle, spot),
-					...normalAt(angle, round ? spot : flat),
-					...look,
-					0,
-					0,
-					0,
-					0
-				);
+			for (const [angle, spot] of sweepOrder(side).map((corner) => corners[corner])) {
+				put(out, place(angle, spot));
+				put(out, normalAt(angle, round ? spot : flat));
+				put(out, look);
+				out.push(0, 0, 0, 0);
+			}
 		});
 	}
 	if (arc[1] - arc[0] >= 1) return;
@@ -406,7 +411,7 @@ function addLathe(
 				[i + 1, step]
 			];
 			for (const corner of sweepOrder(side))
-				out.push(...vertex(corners[corner][0], corners[corner][1]));
+				put(out, vertex(corners[corner][0], corners[corner][1]));
 		}
 	for (const end of [0, profile.length - 1]) {
 		const [y, r] = profile[end];

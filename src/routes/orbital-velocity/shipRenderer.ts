@@ -15,6 +15,7 @@ import type {
 	ShipColors,
 	ShipClassId,
 	ShipExhaust,
+	ShipFlags,
 	ShipLook,
 	ShipShape,
 	ShipState,
@@ -46,6 +47,7 @@ import { SUN_GLSL, VIEW_TILT } from './view';
 import { finishGpu, startGpu } from './gpuMeter';
 import type { Stage } from './stage';
 import { nextFrame } from './pause';
+import { buildShipInWorker } from './shipMeshes';
 import { splitMesh } from './wreckMesh';
 
 /** The most canvas pixels across a ship is drawn with, unless that many of it are on screen. */
@@ -524,6 +526,15 @@ function onWeapon(
 /** Hull panels for each unit of a ship's model. They get larger with the ship, but less than it does. */
 const panelsFor = (length: number) => length / (10 + length * 0.024);
 
+/** Milliseconds of ship building before letting the browser draw a frame, while loading. */
+const BUILD_MS = 12;
+
+/** Built-in retro thrusters get nozzles too, on models that don't have their own. */
+const withRetros = ({ hasRetroThrusters }: ShipFlags, fitting: OutfitId[]): OutfitId[] =>
+	hasRetroThrusters && !fitting.includes('retro-thrusters')
+		? [...fitting, 'retro-thrusters']
+		: fitting;
+
 /** How far a ship reaches from its middle, the light around its engines included. */
 function reachOf(mesh: Float32Array, { engines }: ShipShape): number {
 	let most = 1;
@@ -642,10 +653,33 @@ export class ShipRenderer {
 
 		this.empty = gl.createVertexArray();
 		this.shields = new Shields(gl);
-		for (const ship of only ? only.map((id) => this.ships[id]) : Object.values(this.ships)) {
+		const list = only ? only.map((id) => this.ships[id]) : Object.values(this.ships);
+		const left: ShipClass[] = [];
+		await Promise.all(
+			list.map(async (ship) => {
+				const { look, flags, stats } = ship;
+				const outfits = withRetros(flags, []);
+				const made = await buildShipInWorker({
+					ship: ship.id,
+					details: look.details,
+					colors: look.colors,
+					outfits,
+					stats
+				});
+				if (this.disposed || this.built.has(ship.id)) return;
+				if (!made) return void left.push(ship);
+				const { shape, vertices, whole } = made;
+				this.store(ship.id, look, outfits.join(), shape, vertices, whole ?? vertices);
+			})
+		);
+		if (this.disposed) return;
+		let since = performance.now();
+		for (const ship of left) {
 			this.build(ship.id, ship.look, ship, []);
+			if (performance.now() - since < BUILD_MS) continue;
 			await nextFrame();
 			if (this.disposed) return;
+			since = performance.now();
 		}
 		this.state = 'ready';
 	}
@@ -708,27 +742,34 @@ export class ShipRenderer {
 		{ model, stats, flags }: ShipClass,
 		fitting: OutfitId[]
 	): BuiltShip {
-		// Built-in retro thrusters get nozzles too, on models that don't have their own.
-		const outfits: OutfitId[] =
-			flags.hasRetroThrusters && !fitting.includes('retro-thrusters')
-				? [...fitting, 'retro-thrusters']
-				: fitting;
+		const outfits = withRetros(flags, fitting);
 		const fit = outfits.join();
 		const old = this.built.get(key);
 		if (old?.look === look && old.fit === fit) return old;
-		const { gl } = this;
 		if (old) this.discard(old);
 		const same =
 			old && old.fit === fit && JSON.stringify(old.look.details) === JSON.stringify(look.details);
 		const shape = same ? old.shape : fitted(model.build(look.details), outfits, stats);
 		const vertices = buildShipMesh(shape, look.colors);
 		const whole = shape.spinning ? buildShipMesh(atRest(shape), look.colors) : vertices;
+		return this.store(key, look, fit, shape, vertices, whole);
+	}
+
+	/** Hands a ship's mesh to the graphics card and keeps it. `whole` has its spinning parts at rest. */
+	private store(
+		key: string,
+		look: ShipLook,
+		fit: string,
+		shape: ShipShape,
+		vertices: Float32Array,
+		whole: Float32Array
+	): BuiltShip {
 		const built = {
 			look,
 			fit,
 			shape,
 			reach: reachOf(whole, shape),
-			meshes: [uploadShip(gl, vertices)],
+			meshes: [uploadShip(this.gl, vertices)],
 			spinners: [],
 			shell: null
 		};

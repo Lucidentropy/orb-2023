@@ -4,7 +4,7 @@
 	import HumanHeight from './HumanHeight.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import ScreenHeader from './ui/ScreenHeader.svelte';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { codexSections } from '$lib/data/orbitalVelocity/codex';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
@@ -17,6 +17,7 @@
 	import { nextFrame } from './pause';
 	import PrevNext from './ui/PrevNext.svelte';
 	import { saveCodexEdit } from './saveTuning';
+	import { loadSheet, saveSheet, sheetKey } from './shipPictureCache';
 	import { drawPoster, POSTER_WIDER, posterRoom } from './shipPoster';
 	import ShipSky from './ShipSky.svelte';
 	import { ShipRenderer } from './shipRenderer';
@@ -287,6 +288,8 @@
 	/** How far the screen is through loading, from 0 to 1, and whether it's done and showing the ships. */
 	let progress = $state(0);
 	let opened = $state(false);
+	/** Whether the ships can be drawn, which can be after the sheet opens from saved pictures. */
+	let drawable = $state(false);
 	/** Ships whose pictures were drawn in full detail, for the closest the sheet zooms. */
 	let fine: boolean[] = [];
 	let picked = $state<number | null>(null);
@@ -593,7 +596,7 @@
 	 * the way, it then redraws the ships in view one at a time in full detail.
 	 */
 	function refresh() {
-		if (!sheet || !ships) return;
+		if (!sheet || !ships?.ready) return;
 		const scale = window.devicePixelRatio || 1;
 		const until = performance.now() + (opened ? 0 : 12);
 		let index = stale.indexOf(true);
@@ -611,6 +614,15 @@
 				const left = stale.filter(Boolean).length;
 				progress = 0.6 + 0.4 * (1 - left / slots.length);
 				opened = !left;
+				if (opened && angle === ANGLES[1] && !change) {
+					const reaches = sheet.places.map(({ left, right, top, bottom }) => ({
+						left,
+						right,
+						top,
+						bottom
+					}));
+					saveSheet(savedName, savedKey(), reaches, pictures);
+				}
 			}
 			return;
 		}
@@ -841,6 +853,34 @@
 		};
 	}
 
+	/** Which sheet is saved in the browser, and what it has to match to be used again. */
+	const savedName = untrack(() => (special ? 'special' : 'ships'));
+	const savedKey = () =>
+		sheetKey([ANGLES[1].pose, SHIP_ACCENTS, FACTIONS, slots.map(({ ship }) => ship)]);
+
+	/** Opens the sheet from pictures saved by an earlier visit, if they're still good. */
+	async function restore(): Promise<boolean> {
+		const saved = await loadSheet<Reach>(savedName, savedKey());
+		if (!saved || saved.pictures.length !== slots.length || angle !== ANGLES[1]) return false;
+		const images = await Promise.all(saved.pictures.map((blob) => createImageBitmap(blob)));
+		if (gone || sheet) return true;
+		sheet = layOut(saved.reaches);
+		stale = slots.map(() => false);
+		goal = within({ x: 0, y: -Infinity, zoom: opening(sheet.width) }, true);
+		Object.assign(view, goal);
+		await tick();
+		images.forEach((image, i) => {
+			const canvas = pictures[i];
+			canvas.width = image.width;
+			canvas.height = image.height;
+			canvas.getContext('2d')!.drawImage(image, 0, 0);
+			image.close();
+		});
+		progress = 1;
+		opened = true;
+		return true;
+	}
+
 	function look(from: (typeof ANGLES)[number]) {
 		if (from === angle) return;
 		angle = from;
@@ -917,10 +957,13 @@
 			}
 			ships = new ShipRenderer(stage, SHIPS);
 			progress = 0.05;
-			await ships.start();
-			progress = 0.2;
+			const restored = await restore().catch(() => false);
+			if (gone) return;
+			await ships.start(slots.map(({ ship }) => ship.id));
+			if (!restored) progress = 0.2;
 			if (gone || !ships.ready) return;
-			await arrange(angle);
+			drawable = true;
+			if (!restored || angle !== ANGLES[1]) await arrange(angle);
 		};
 		start().catch(failed);
 		return () => {
@@ -1099,7 +1142,7 @@
 			{/if}
 			<button
 				class="game-btn-secondary"
-				disabled={!sheet || !skyReady || printing}
+				disabled={!sheet || !drawable || !skyReady || printing}
 				onclick={openPoster}>{printing ? 'Drawing poster…' : 'Generate poster'}</button
 			>
 		{/snippet}
@@ -1166,7 +1209,7 @@
 		</div>
 	{/if}
 
-	{#if slot && picked !== null && opened}
+	{#if slot && picked !== null && opened && drawable}
 		<button
 			class={[
 				'human-height absolute z-10 flex items-end gap-3 text-base text-orb-highlight',
