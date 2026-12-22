@@ -5,13 +5,15 @@
 <script lang="ts">
 	import { magazinesOf, rearmOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
-	import { formatCredits, GOODS, marketOf } from '$lib/data/orbitalVelocity/goods';
-	import { cargoSpaceOf, heldTons } from '$lib/data/orbitalVelocity/missions';
+	import { formatCredits, marketOf } from '$lib/data/orbitalVelocity/goods';
+	import { cantTake, cargoSpaceOf, heldTons } from '$lib/data/orbitalVelocity/missions';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type {
+		EscortOffer,
+		SavedEscort,
 		GoodId,
 		MarketPrice,
-		Mission,
+		MissionNews,
 		MissionOffer,
 		PilotHoldings,
 		SavedShip,
@@ -22,6 +24,8 @@
 	} from '$lib/types/orbitalVelocity';
 	import Ammunition from './Ammunition.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
+	import Hires from './Hires.svelte';
+	import MissionOfferCard from './MissionOfferCard.svelte';
 	import Missions from './Missions.svelte';
 	import Outfitter from './Outfitter.svelte';
 	import Shipyard from './Shipyard.svelte';
@@ -50,20 +54,26 @@
 		preview: (ctx: CanvasRenderingContext2D, ship: ShipClass, size: number) => void;
 		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
 		holdings: PilotHoldings;
-		/** This port's prices and mission board, or null until the server has sent them. */
-		market: { prices: MarketPrice[]; offers: MissionOffer[] } | null;
-		/** Missions finished, or failed, on landing here. */
-		delivered: { done: Mission[]; late: Mission[] } | null;
+		/** This port's prices, its mission board and the work people in its bar have, or null until the server has sent them. */
+		market: { prices: MarketPrice[]; offers: MissionOffer[]; bar: MissionOffer[] } | null;
+		/** What happened to the pilot's missions on landing here, and since. */
+		news: MissionNews | null;
 		/** Why the last trade or mission didn't go through. */
 		refused: string;
-		serverNow: () => number;
 		onview: (view: PortView) => void;
 		onswap: (id: ShipClassId) => void;
 		onfit: (fit: ShipFit) => void;
 		ontrade: (good: GoodId, tons: number) => void;
 		onaccept: (id: string) => void;
+		onrefuse: (id: string) => void;
 		onabandon: (id: string) => void;
 		onrearm: (ammo: AmmoId | null) => void;
+		/** The pilots for hire in this port's bar, or null until the server has sent them. */
+		hires: EscortOffer[] | null;
+		/** The ships that fly with the pilot. */
+		escorts: SavedEscort[];
+		onhire: (id: string, keep: boolean) => void;
+		ondismiss: (id: string) => void;
 		onleave: () => void;
 	}
 
@@ -79,16 +89,20 @@
 		diagram,
 		holdings,
 		market,
-		delivered,
+		news,
 		refused,
-		serverNow,
 		onview,
 		onswap,
 		onfit,
 		ontrade,
 		onaccept,
+		onrefuse,
 		onabandon,
 		onrearm,
+		hires,
+		escorts,
+		onhire,
+		ondismiss,
 		onleave
 	}: Props = $props();
 
@@ -122,16 +136,21 @@
 		const offers = market?.offers.length;
 		open.push({
 			label: 'Missions',
-			note: offers
-				? `${offers} ${offers === 1 ? 'delivery' : 'deliveries'} on offer`
-				: 'Deliveries',
+			note: offers ? `${offers} on the board` : 'The mission board',
 			view: 'missions'
 		});
-		open.push({ label: 'Bar', note: bar.name, view: 'bar' });
+		const people = market?.bar.length;
+		open.push({
+			label: 'Bar',
+			note: people ? `${bar.name} · Someone wants a word` : bar.name,
+			view: 'bar'
+		});
 		return open;
 	});
 
-	const cargoOf = ({ tons, good }: Mission) => `${tons} t of ${GOODS[good].name.toLowerCase()}`;
+	/** The person in the bar the pilot is talking to. */
+	let talkingTo = $state<string | null>(null);
+	let patron = $derived(market?.bar.find(({ id }) => id === talkingTo) ?? null);
 
 	function picture(canvas: HTMLCanvasElement) {
 		const draw = () => {
@@ -167,23 +186,70 @@
 	{:else if view === 'trade'}
 		<Trade prices={market?.prices ?? null} {holdings} free={space - held} {ontrade} />
 	{:else if view === 'missions'}
-		<Missions offers={market?.offers ?? null} {pilot} {serverNow} {onaccept} {onabandon} />
+		<Missions offers={market?.offers ?? null} {pilot} {onaccept} {onabandon} />
 	{:else if view === 'bar'}
-		<p class="m-0 max-w-prose text-orb-highlight">{bar.description}</p>
+		<div class="flex flex-col gap-4">
+			<p class="m-0 max-w-prose text-orb-highlight">{bar.description}</p>
+			{#if !market}
+				<p class="m-0 text-orb-muted">Looking around the room.</p>
+			{:else if !market.bar.length}
+				<p class="m-0 text-orb-muted">Nobody here is looking for a pilot right now.</p>
+			{:else if patron}
+				<div class="flex flex-col gap-3 border-t border-border-faint pt-4">
+					{#if patron.giver}
+						<p class="m-0 text-orb-muted">
+							<span class="text-white">{patron.giver.name}.</span>
+							{patron.giver.look}
+						</p>
+					{/if}
+					<MissionOfferCard
+						offer={patron}
+						day={holdings.day}
+						why={cantTake(pilot, patron)}
+						onaccept={() => onaccept(patron.id)}
+						ondecline={() => onrefuse(patron.id)}
+					/>
+					{#if market.bar.length > 1}
+						<button class="game-btn-secondary game-btn-small" onclick={() => (talkingTo = null)}>
+							Back to the room
+						</button>
+					{/if}
+				</div>
+			{:else}
+				<ul class="m-0 flex max-w-prose list-none flex-col gap-1.5 p-0" aria-label="People with work">
+					{#each market.bar as offer (offer.id)}
+						<li class="m-0">
+							<button class="game-tile" onclick={() => (talkingTo = offer.id)}>
+								<span>
+									<span class="game-text block text-lg leading-tight text-white">
+										{offer.giver?.name ?? 'Someone at the bar'}
+									</span>
+									<span class="text-orb-muted">{offer.giver?.look ?? 'They wave you over.'}</span>
+								</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			<Hires pilots={hires} {escorts} credits={holdings.credits} {preview} {onhire} {ondismiss} />
+		</div>
 	{:else}
-		{#if delivered && (delivered.done.length || delivered.late.length)}
+		{#if news && (news.done.length || news.failed.length || news.notes.length)}
 			<ul class="m-0 mb-4 flex list-none flex-col gap-1.5 p-0" aria-label="Missions">
-				{#each delivered.done as mission (mission.id)}
+				{#each news.done as mission (mission.id)}
 					<li class="game-item game-item-on m-0">
 						<span class="game-text block text-lg text-white">
-							Delivered {cargoOf(mission)} · {formatCredits(mission.pay)}
+							{mission.title} · {formatCredits(mission.pay)}
 						</span>
 						<span class="text-orb-highlight">{mission.done}</span>
 					</li>
 				{/each}
-				{#each delivered.late as mission (mission.id)}
+				{#each news.notes as note (note)}
+					<li class="game-item m-0 text-orb-highlight">{note}</li>
+				{/each}
+				{#each news.failed as mission (mission.id)}
 					<li class="game-error m-0">
-						Too late for "{mission.title}". The {cargoOf(mission)} was written off and nobody pays.
+						Too late for “{mission.title}”. {mission.failed ?? 'Nobody pays for this one.'}
 					</li>
 				{/each}
 			</ul>

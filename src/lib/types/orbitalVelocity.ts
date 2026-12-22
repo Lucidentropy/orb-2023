@@ -162,18 +162,39 @@ export interface ShipState {
 
 /**
  * `system` is null in hyperspace, where nobody sees anyone. `fit` is only sent while landed. A trade
- * buys `tons`, or sells them when it's below 0. Missions are taken from the board of the port the
- * pilot is landed at, and can be given up anywhere.
+ * buys `tons`, or sells them when it's below 0. Missions are taken from the board or the bar of the
+ * port the pilot is landed at, or from a ship that offered one, and can be given up anywhere. Fights
+ * only happen in the pilot's own browser, so what became of a mission's ships is taken on trust.
  */
 export type OrbitalVelocityClientMessage =
 	| OvShipMessage
 	| { type: 'trade'; good: GoodId; tons: number }
 	| { type: 'mission'; accept: string }
 	| { type: 'mission'; abandon: string }
+	/** Turns down a mission someone offered in person. */
+	| { type: 'mission'; refuse: string }
+	/** The pilot hailed a ship nobody is playing, which may have a job for them. */
+	| { type: 'mission'; hail: string }
+	/** The pilot boarded a ship without power. `hostile` ones had been fighting them, or are pirates. */
+	| { type: 'mission'; boarded: string; shipClass: ShipClassId; hostile: boolean }
+	/**
+	 * A mission's ships have been dealt with, or `lost` in a way that ends it. Or whoever it set on
+	 * the pilot has been destroyed.
+	 */
+	| { type: 'mission'; ships: string; lost?: boolean }
+	| { type: 'mission'; hunter: string }
 	/** Buys rounds in port to fill up one kind of ammunition, or every kind. */
 	| { type: 'rearm'; ammo?: string }
+	/** Hires a pilot from the bar of the port the pilot is landed at, for a contract or for good. */
+	| { type: 'escort'; hire: string; keep: boolean }
+	/** A boarded ship was taken over. Fights only happen in the pilot's own browser, so it's taken on trust. */
+	| { type: 'escort'; capture: Pick<SavedEscort, 'shipClass' | 'name' | 'faction' | 'look'> }
+	/** Lets an escort go, or says that one was lost. */
+	| { type: 'escort'; release: string; lost?: boolean }
 	/** Something the pilot did in a fight, with the faction of the ship it was done to. */
-	| { type: 'record'; event: CombatRecord; faction?: FactionId | null };
+	| { type: 'record'; event: CombatRecord; faction?: FactionId | null }
+	/** The pilot's probes have covered a planet in the system they're in, which is taken on trust. */
+	| { type: 'survey'; object: string };
 
 export type OvShipMessage = {
 	type: 'ship';
@@ -188,21 +209,31 @@ export type OvShipMessage = {
 /** What a pilot has that only the server changes. */
 export type PilotHoldings = Pick<
 	PilotSave,
-	'credits' | 'cargo' | 'missions' | 'standing' | 'record'
+	'credits' | 'cargo' | 'missions' | 'standing' | 'record' | 'day' | 'surveys'
 >;
 
 export type OrbitalVelocityServerMessage =
 	| OvShipsMessage
-	/** The market and mission board of the port the pilot is landed at, sent on landing and when either changes. */
-	| { type: 'port'; port: string; prices: MarketPrice[]; offers: MissionOffer[] }
-	/** `now` is the server's time in ms, which deadlines count from. */
+	/**
+	 * The market and mission board of the port the pilot is landed at, and the missions people in its
+	 * bar have, sent on landing and when any of them changes.
+	 */
+	| { type: 'port'; port: string; prices: MarketPrice[]; offers: MissionOffer[]; bar: MissionOffer[] }
+	/** `now` is the server's time in ms. */
 	| ({ type: 'pilot'; now: number } & PilotHoldings)
-	/** Missions finished on landing, and those that ran out of time. */
-	| { type: 'delivered'; done: Mission[]; late: Mission[] }
+	| ({ type: 'missions' } & MissionNews)
+	/** A mission offered by a ship that was hailed or boarded. */
+	| { type: 'offer'; ship: string; offer: MissionOffer }
 	/** A trade or mission that didn't go through, and why. */
 	| { type: 'refused'; text: string }
 	/** Rounds left on each hardpoint, after buying more. */
-	| { type: 'rounds'; rounds: SavedShip['rounds'] };
+	| { type: 'rounds'; rounds: SavedShip['rounds'] }
+	/** A planet's survey was taken, and what it paid: nothing if the pilot had surveyed it before. */
+	| { type: 'surveyed'; object: string; pay: number }
+	/** The ships that fly with the pilot, and the names of those whose contracts just ran out. */
+	| { type: 'escorts'; escorts: SavedEscort[]; left?: string[] }
+	/** The pilots for hire in the bar of the port the pilot is landed at. */
+	| { type: 'hires'; port: string; pilots: EscortOffer[] };
 
 /**
  * Every ship in the player's own system. `now` and each ship's `at` are server times in ms; `at` is
@@ -923,7 +954,8 @@ export type OutfitId =
 	| 'helix-turret'
 	| 'tractor-beam'
 	| 'tractor-turret'
-	| 'repair-turret';
+	| 'repair-turret'
+	| 'survey-probes';
 
 /** What an outfit changes about the ship it's on. */
 export interface OutfitEffects {
@@ -966,6 +998,8 @@ export interface OutfitEffects {
 	clickToFly?: boolean;
 	/** F fades the ship out of sight for a moment, and everyone after it loses track of it. */
 	fade?: boolean;
+	/** P launches survey probes at planets. */
+	probes?: boolean;
 	/** The share of each kind of damage that the ship shrugs off, where 0.25 is a quarter less. */
 	resist?: Partial<Record<DamageType, number>>;
 }
@@ -1170,13 +1204,61 @@ export interface PilotSave {
 	standing: Partial<Record<FactionId, number>>;
 	/** Counts kept over the pilot's whole career. */
 	record: PilotRecord;
+	/** The ships that fly with the pilot. */
+	escorts: SavedEscort[];
+	/** The date, counted in days from 1. Every jump takes a day. */
+	day: number;
+	/** Story steps the pilot has finished, like the Bible's control bits. */
+	bits: string[];
+	/** The IDs of the planets the pilot has surveyed. */
+	surveys: string[];
 }
+
+/** How an escort came to fly with a pilot: on a contract, for good, or as a captured ship. */
+export type EscortKind = 'contract' | 'permanent' | 'captured';
+
+/** A ship that flies with a pilot and fights on their side. */
+export interface SavedEscort {
+	/** Letters only, and the pilot's own: no two of their escorts share one. */
+	id: string;
+	shipClass: ShipClassId;
+	name: string;
+	faction?: FactionId;
+	/** What its paint and weapons are worked out from, so it looks the same every time. */
+	look: string;
+	kind: EscortKind;
+	/** Jumps left on a contract. Null for the rest. */
+	jumps: number | null;
+}
+
+/** A pilot for hire in a bar. */
+export interface EscortOffer {
+	/** The same for everyone who sees them, until the bar's crowd changes. */
+	id: string;
+	name: string;
+	shipClass: ShipClassId;
+	look: string;
+	/** What they're like, in a sentence. */
+	about: string;
+	/** Credits for a contract, and how many jumps it lasts. */
+	fee: number;
+	jumps: number;
+	/** Credits to take them on for good. */
+	keep: number;
+}
+
+/** What a pilot has told their escorts to do. */
+export type EscortOrder = 'engage' | 'form' | 'hold';
 
 /** Things a pilot has done, counted since they started. */
 export type RecordId =
 	| 'shipsDestroyed'
 	| 'shipsDisabled'
 	| 'shipsBoarded'
+	| 'shipsCaptured'
+	| 'escortsHired'
+	| 'escortsLost'
+	| 'escortPay'
 	| 'piratesDestroyed'
 	| 'rocksBroken'
 	| 'timesDisabled'
@@ -1192,12 +1274,21 @@ export type RecordId =
 	| 'tradeEarned'
 	| 'roundsBought'
 	| 'ammoSpent'
+	| 'planetsSurveyed'
+	| 'surveyPay'
 	| 'minutesPlayed';
 
 export type PilotRecord = Partial<Record<RecordId, number>>;
 
 /** Something that happened in a fight, which only the pilot's own browser sees and reports. */
-export type CombatRecord = 'destroyed' | 'disabled' | 'boarded' | 'rock' | 'downed' | 'lost';
+export type CombatRecord =
+	| 'destroyed'
+	| 'disabled'
+	| 'boarded'
+	| 'captured'
+	| 'rock'
+	| 'downed'
+	| 'lost';
 
 /** The goods every market deals in. */
 export type GoodId =
@@ -1239,29 +1330,131 @@ export interface MissionPlace {
 	port: string;
 }
 
-/** A delivery on a port's mission board. */
+/** What kind of job a mission is, for its label. What it asks for is in its other fields. */
+export type MissionKind =
+	| 'delivery'
+	| 'passengers'
+	| 'bounty'
+	| 'strike'
+	| 'repair'
+	| 'service'
+	| 'salvage'
+	| 'capture'
+	| 'survey'
+	| 'story';
+
+/** Where a mission is offered, like the Bible's `AvailLoc`. */
+export type MissionSource = 'board' | 'bar' | 'ship' | 'boarding' | 'capture';
+
+/**
+ * What a mission puts in the hold. Passengers take a ton of room each. It comes aboard when the
+ * mission is taken, at the place the mission goes to, or off the mission's ship when it's boarded.
+ * Cargo taken on at the start is dropped where the mission goes; the rest where it ends.
+ */
+export interface MissionCargo {
+	kind: 'goods' | 'passengers';
+	/** What it's called in a sentence, such as "medical supplies" or "a survey team". */
+	name: string;
+	/** For goods that markets deal in. */
+	good?: GoodId;
+	tons: number;
+	/** How many people, for passengers. */
+	count?: number;
+	pickup: 'start' | 'travel' | 'ship';
+}
+
+/** What has to happen to a mission's ships. The Bible has more goals than these two. */
+export type MissionShipGoal = 'destroy' | 'board';
+
+/** Ships a mission brings in, like the Bible's special ships. */
+export interface MissionShips {
+	/** An entry in `MISSION_SQUADS`. */
+	squad: string;
+	/** Who leads them. */
+	name: string;
+	/** The system they wait in. */
+	system: string;
+	goal: MissionShipGoal;
+}
+
+/** Someone who comes after the pilot in every system for as long as the mission lasts. */
+export interface MissionHunter {
+	squad: string;
+	name: string;
+}
+
+/** A planet a mission wants surveyed with probes. */
+export interface MissionScan {
+	system: string;
+	object: string;
+}
+
+/** Someone offering a mission in person: in a bar, over the radio or aboard a ship. */
+export interface MissionGiver {
+	name: string;
+	/** What they look like or how they come across, in a sentence. */
+	look: string;
+}
+
+/** A mission that's on offer. */
 export interface MissionOffer {
 	/** The same for everyone who sees the board, until the board changes. */
 	id: string;
+	kind: MissionKind;
+	source: MissionSource;
 	title: string;
 	description: string;
-	/** Said when it's delivered. */
+	/** Said when it's finished, and when it fails. */
 	done: string;
+	failed?: string;
+	/** Said at the place it goes to, when there's more to do after that. */
+	arrived?: string;
+	/** Said when its ships have been dealt with. */
+	afterShips?: string;
+	giver?: MissionGiver;
 	from: MissionPlace;
-	to: MissionPlace;
-	good: GoodId;
-	tons: number;
-	/** Paid on arrival, in credits. */
+	/** Where to go, if anywhere. */
+	to: MissionPlace | null;
+	/** Where to come back to for the pay. Null pays at `to`, or on the spot if that's null too. */
+	back: MissionPlace | null;
+	cargo: MissionCargo | null;
+	ships: MissionShips | null;
+	hunter: MissionHunter | null;
+	scan: MissionScan | null;
+	/** Paid at the end, in credits. */
 	pay: number;
+	/** Standing gained with a faction at the end. Failing or giving up loses half of it. */
+	favor: { faction: FactionId; amount: number } | null;
+	/** Jumps to where it goes, or to its ships. */
 	jumps: number;
-	/** How long the pilot has once they take it, in ms. Null has no deadline. */
-	limit: number | null;
+	/** Days the pilot has once they take it. A jump takes a day. Null has no deadline. */
+	days: number | null;
+	/** False for missions that can't be given up. */
+	canAbort: boolean;
+	/** The story step this is, which is marked as done when it's finished. */
+	story?: string;
 }
 
-/** A delivery a pilot has taken on. */
+/** A mission a pilot has taken on, and how far along it is. */
 export interface Mission extends MissionOffer {
-	/** Server time in ms, or null for none. */
+	/** The last day it can be finished on, or null for none. */
 	deadline: number | null;
+	/** Whether its cargo is aboard. */
+	loaded: boolean;
+	/** Whether the pilot has been to where it goes. */
+	visited: boolean;
+	shipsDone: boolean;
+	scanDone: boolean;
+	/** Whether whoever was after the pilot has been dealt with for good. */
+	hunterDone: boolean;
+}
+
+/** What happened to a pilot's missions: on landing, after a jump or when their ships are dealt with. */
+export interface MissionNews {
+	done: Mission[];
+	failed: Mission[];
+	/** Things said along the way, such as passengers coming aboard. */
+	notes: string[];
 }
 
 /** What comes out of a ship's engines. Widths are in engine radii and times in seconds. */

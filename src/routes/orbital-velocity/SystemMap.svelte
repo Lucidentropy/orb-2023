@@ -12,11 +12,13 @@
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS, marketOf } from '$lib/data/orbitalVelocity/goods';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
+	import { nextStep, timeLeft } from '$lib/data/orbitalVelocity/missions';
 	import { isSun } from '$lib/data/orbitalVelocity/phenomena';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 	import type {
 		FactionId,
 		MapRegion,
+		Mission,
 		StarSystem,
 		SystemEvent,
 		SystemObject
@@ -39,6 +41,10 @@
 		live?: boolean;
 		/** The last prices the pilot saw at each port, by port ID. */
 		prices?: Record<string, SeenMarket>;
+		/** The pilot's missions, whose next stops are marked. */
+		missions?: Mission[];
+		/** The date, which their deadlines count from. */
+		day?: number;
 		onroute: (route: StarSystem[]) => void;
 		onjump: () => void;
 		/** Jumps straight to the end of the course, from anywhere. Only given to testers. */
@@ -55,6 +61,8 @@
 		charted,
 		live = false,
 		prices = {},
+		missions = [],
+		day = 1,
 		onroute,
 		onjump,
 		onskip,
@@ -95,6 +103,9 @@
 	let mode = $state<Mode>('plain');
 	let showLive = $state(true);
 	let picked = $derived<StarSystem>(route.at(-1) ?? current);
+	/** What each mission wants done next, which is where it's marked. */
+	let stops = $derived(missions.map((mission) => ({ mission, step: nextStep(mission) })));
+	const missionsAt = (system: StarSystem) => stops.filter(({ step }) => step.system === system.id);
 	/** The system whose details are shown, if not the one picked. */
 	let selected = $state.raw<StarSystem | null>(null);
 	let detailsOpen = $state(true);
@@ -521,6 +532,14 @@
 				</p>
 			{/each}
 
+			{#each missionsAt(system) as { mission, step } (mission.id)}
+				<p class="m-0 text-(--game-mission)">
+					▼ {mission.title}: {step.text}{mission.deadline === null
+						? ''
+						: `, ${timeLeft(mission, day).toLowerCase()}`}.
+				</p>
+			{/each}
+
 			{#if !seen(system)}
 				<p class="m-0 text-orb-muted">Not explored yet.</p>
 			{:else if !known(system)}
@@ -872,6 +891,7 @@
 			{@const color = colorOf(system)}
 			{@const happening = eventsOf(system)}
 			{@const visiting = roamersOf(system)}
+			{@const wanted = missionsAt(system)}
 			{@const fogged = mode === 'explored' && !seen(system)}
 			{#if x > -60 && y > -40 && x < width + 160 && y < height + 40}
 				<button
@@ -921,6 +941,12 @@
 					{#if system === picked}
 						<span class="map-brackets absolute inset-0" aria-hidden="true"></span>
 					{/if}
+					{#if wanted.length}
+						<span
+							class="absolute -top-2.5 left-1/2 -translate-x-1/2 text-xs leading-none text-(--game-mission)"
+							aria-hidden="true">▼</span
+						>
+					{/if}
 					{#if route.length > 1 && onRoute}
 						<span
 							class="absolute -top-1.5 -right-1 text-sm text-(--game-course) tabular-nums"
@@ -929,7 +955,7 @@
 							{route.indexOf(system) + 1}
 						</span>
 					{/if}
-					{#if zoom >= NAMES_FROM || system === current || system === picked || onRoute || happening.length || visiting.length}
+					{#if zoom >= NAMES_FROM || system === current || system === picked || onRoute || happening.length || visiting.length || wanted.length}
 						<span
 							class={[
 								'absolute top-1/2 left-full -ml-1 flex -translate-y-1/2 flex-col items-start text-left text-sm leading-tight tracking-wider whitespace-nowrap',
@@ -953,6 +979,9 @@
 							{/each}
 							{#each visiting as { roamer } (roamer.pilot.id)}
 								<span class="text-(--game-roamer)">★ {roamer.pilot.name}</span>
+							{/each}
+							{#each wanted as { mission } (mission.id)}
+								<span class="text-(--game-mission)">{mission.title}</span>
 							{/each}
 						</span>
 					{/if}

@@ -8,6 +8,24 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.34',
+		date: '2026-12-22',
+		changes: [
+			'Many more missions. Mission boards now have passengers to carry, repair crews to fly out to broken equipment, bounties on named outlaws and work for the factions that pays mostly in standing with them, next to the deliveries.',
+			'Time is counted in days, and every jump takes one. A mission with a deadline gives you so many days, and it fails if they run out.',
+			'People in bars sometimes have work: riskier and better paid, and some of it has a named pilot come after you until you destroy them.',
+			'Now and then a ship has a job for whoever hails it, and may call you on the radio to say so. Boarding a ship without power can turn up something too: a stranded crew to take home, the cargo it never delivered, or prisoners and stolen goods on a ship that attacked you.',
+			'Bounties and strikes send you to a system where the ships you’re after turn up. Some missions want a ship boarded instead of destroyed.',
+			'The first missions that lead on to others, starting with an engineer in a bar who needs a lift.',
+			'A Missions window (I, or Missions under the game) lists up to ten missions with what to do next, how long is left and a button to set a course there. The map marks where each mission goes.',
+			'Passengers show apart from freight, and take a ton of room each.',
+			'Escorts. Some bars have pilots for hire, each with a ship of their own: on a contract for ten jumps, or for good at a much higher price. Up to six can fly with you. They keep formation behind you, fight whoever is fighting you, jump and land when you do, and are repaired in port.',
+			'Boarding a ship without power now gives the choice of trying to capture it. The odds depend on how big your ship is next to theirs, and each crew can only be tried once. A captured ship flies with you as an escort for nothing.',
+			'E changes your escorts’ orders between engage, stay in formation and hold where they are, and R sends them after the ship you have targeted. The Escorts tab in the status window (C) lists them with their shields and hull, and lets you let one go.',
+			'An escort that loses power gets it back after half a minute. One that is destroyed, or left without power when you jump, is gone.'
+		]
+	},
+	{
 		version: 'v0.004.33',
 		date: '2026-12-21',
 		changes: [

@@ -1,22 +1,35 @@
 import { hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import type {
+	FactionId,
 	GoodId,
+	Mission,
+	MissionCargo,
+	MissionKind,
 	MissionOffer,
+	MissionPlace,
 	PilotSave,
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
-import { GOOD_IDS, GOODS } from './goods';
+import { FACTIONS } from './factions';
+import { formatCredits, GOOD_IDS, GOODS } from './goods';
+import { OUTLAW_NAMES, SQUAD_TIERS } from './missionShips';
+import { factionOf, regionOf } from './regions';
 import { SHIPS } from './ships';
+import { canSurvey, PLANET_CLASSES, planetClassOf, SURVEY, surveyPay } from './survey';
 import { findSystem, pathBetween, systemsWithin } from './systems';
 
-/** How mission boards work, much like Escape Velocity's mission computer. */
+/**
+ * How missions work, after the `mïsn` resource in the EV Nova Bible: where one is offered, where it
+ * goes and where it's paid, what it puts in the hold, the ships it brings in and what has to happen
+ * to them, a deadline in days, and what it does to the pilot's standing.
+ */
 export const MISSIONS = {
-	/** Every board changes this often, at the same moment for everyone. */
+	/** Every board changes this often, at the same moment for everyone. Bars change with it. */
 	boardMs: 20 * 60_000,
 	/** How many offers a board has. */
-	offers: [3, 7] as [number, number],
-	/** How many jumps away a delivery can go. */
+	offers: [4, 8] as [number, number],
+	/** How many jumps away a mission can go. */
 	reach: 4,
 	/** How many missions a pilot can have at once. */
 	most: 10,
@@ -27,8 +40,27 @@ export const MISSIONS = {
 	/** A share of deliveries are in a hurry, and pay more for it. */
 	rushShare: 0.25,
 	rushPay: 1.6,
-	/** Minutes a rush delivery gets, before and per jump. */
-	rushMinutes: [4, 2.5] as [number, number]
+	/** Days to spare on top of the jumps a mission with a deadline takes. */
+	slack: [1, 2] as [number, number],
+	/** What each passenger adds to the pay for every jump. */
+	perPassenger: 140,
+	/** The lowest standing a faction still gives its own work at. */
+	serviceStanding: -50,
+	/** The share of standing lost when a mission for a faction fails or is given up. */
+	favorLost: 0.5
+};
+
+export const MISSION_KINDS: Record<MissionKind, string> = {
+	delivery: 'Delivery',
+	passengers: 'Passengers',
+	bounty: 'Bounty',
+	strike: 'Strike',
+	repair: 'Repair',
+	service: 'Faction work',
+	salvage: 'Salvage',
+	capture: 'Capture',
+	survey: 'Survey',
+	story: 'Story'
 };
 
 /** Who wants each good. */
@@ -55,86 +87,433 @@ const RUSH = [
 	'{Client} on {to} needs {tons} of {good} fast, and pays extra for it.',
 	'{Client} on {to} has run out of {good} and needs {tons} right away.'
 ];
-const DONE = [
+const DELIVERED = [
 	'The dockhands unload the {good} and {client} pays up.',
 	'{Client} counts the crates twice, then pays.',
 	'The {good} is signed for and the payment comes through.'
 ];
 
-const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+/** Who travels, by how many of them there are at most. */
+const TRAVELLERS: { most: number; who: string[] }[] = [
+	{ most: 1, who: ['a travelling salesman', 'a nervous accountant', 'a retired pilot', 'a courier'] },
+	{ most: 3, who: ['a family moving house', 'two off-duty dockhands', 'a pair of surveyors'] },
+	{ most: 7, who: ['a survey team', 'a band on tour', 'a repair crew going home'] },
+	{ most: 99, who: ['a school trip', 'a wedding party', 'a mining shift', 'a football team'] }
+];
+const FARES = [
+	'{Who} wants passage to {to} in the {toSystem} system.',
+	'{Who} missed the liner and needs to get to {to}.',
+	'{Who} is looking for a ride to {to}, and doesn’t mind the hold.'
+];
+const FARES_RUSH = [
+	'{Who} has to be on {to} in {days}, and pays well to make it.',
+	'{Who} is late for something on {to}. They have {days}.'
+];
+const FARES_DONE = [
+	'Everyone files off, and the fare comes through.',
+	'They thank you for the ride and pay what they owe.',
+	'One of them leaves a tip. The rest just pay.'
+];
 
-function fill(template: string, words: Record<string, string>): string {
+const BROKEN = [
+	'water plant',
+	'landing beacon',
+	'navigation relay',
+	'reactor coolant loop',
+	'dock crane',
+	'air scrubbers',
+	'comms mast'
+];
+const REPAIR = [
+	'The {thing} on {to} has broken down and nobody there can fix it. Take a repair crew and their parts over, then come back for the pay.',
+	'{To} has been without its {thing} for a week. A crew here knows how to mend it and needs flying over with {tons} of parts.'
+];
+
+const WANTED = [
+	'{Name} has been robbing freighters and was last seen in the {system} system. The reward is paid here once they’re gone.',
+	'There’s a price on {name}, who is said to be hiding in the {system} system. Destroy their ships and come back for it.',
+	'{Name} owes a lot of people. Word is they’re in the {system} system with some friends.'
+];
+const PATROL = [
+	'{Faction} wants {name} and their ships cleared out of the {system} system, and remembers who helps.',
+	'{Name} has been raiding {faction} traffic from the {system} system. {Faction} is paying to have it stopped.'
+];
+const DISPATCH = [
+	'{Faction} has sealed dispatches for its office on {to}. The pay is small, but it gets you noticed.',
+	'A {faction} clerk needs a case of papers taken to {to}, by someone who won’t open it.'
+];
+
+const SURVEYS = [
+	'A mapping office wants a full survey of {planet} in the {system} system. It takes a survey probe launcher. Bring the data back here.',
+	'Nobody has surveyed {planet} in the {system} system properly in years, and an insurer wants it done. You’ll need survey probes.',
+	'A prospector is paying for a probe survey of {planet}, out in the {system} system, before they stake a claim.',
+	'The charts for {planet} in the {system} system are older than the port. Someone with a probe launcher is wanted to redo them.'
+];
+
+const capital = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : '');
+
+/** Fills in `{words}`. A capital letter in the braces gives the word one too, as with the Bible's `<DST>`. */
+export function fill(template: string, words: Record<string, string>): string {
 	return template.replace(/\{(\w+)\}/g, (_, key: string) =>
-		key in words ? words[key] : capital(words[key.toLowerCase()] ?? '')
+		key in words ? words[key] : capital(words[key[0].toLowerCase() + key.slice(1)] ?? '')
 	);
 }
 
-const pick = <T>(random: Random, list: T[]): T => list[Math.floor(random() * list.length)];
+export const pick = <T>(random: Random, list: T[]): T => list[Math.floor(random() * list.length)];
 
-/** Ports that take deliveries: anywhere landable apart from gateways. */
+const whole = (random: Random, [low, high]: [number, number]) =>
+	low + Math.floor(random() * (high - low + 1));
+
+const days = (count: number) => (count === 1 ? '1 day' : `${count} days`);
+
+const rounded = (pay: number) => Math.max(50, Math.round(pay / 50) * 50);
+
+/** Ports that missions can go to: anywhere landable apart from gateways. */
 export const portsOf = (system: StarSystem) =>
 	system.objects.filter((object) => object.landable && !object.gateway);
 
 export const boardTime = (now: number) => Math.floor(now / MISSIONS.boardMs);
 
-/** The deliveries on offer at a port. Everyone who lands there between two changes sees the same ones. */
-export function boardAt(system: StarSystem, port: SystemObject, now: number): MissionOffer[] {
-	const time = boardTime(now);
-	const random = seededRandom(hashText(`board:${port.id}:${time}`));
-	const places = systemsWithin(system, MISSIONS.reach).flatMap((to) => {
-		const jumps = to === system ? 0 : (pathBetween(system, to)?.length ?? -1);
-		return jumps < 0 ? [] : portsOf(to).flatMap((p) => (p === port ? [] : [{ to, p, jumps }]));
-	});
-	if (!places.length) return [];
-	const [least, most] = MISSIONS.offers;
-	const count = least + Math.floor(random() * (most - least + 1));
-	const offers: MissionOffer[] = [];
-	for (let i = 0; i < count; i++) {
-		const { to, p, jumps } = pick(random, places);
-		const good = pick(random, GOOD_IDS);
-		const rush = random() < MISSIONS.rushShare;
-		const tons = Math.max(1, Math.round(random() ** 2 * 40));
-		const value = tons * GOODS[good].base * MISSIONS.perValue;
-		const pay = (MISSIONS.fee + jumps * MISSIONS.perJump + value) * (rush ? MISSIONS.rushPay : 1);
-		const client = pick(random, CLIENTS[good]);
-		const [before, perJump] = MISSIONS.rushMinutes;
-		const words = {
-			client,
-			to: p.name,
-			tons: `${tons} t`,
-			good: GOODS[good].name.toLowerCase()
-		};
-		offers.push({
-			id: `${port.id}:${time}:${i}`,
-			title: `${rush ? 'Rush' : 'Deliver'} ${words.good} to ${p.name}`,
-			description: fill(pick(random, rush ? RUSH : OPENINGS), words),
-			done: fill(pick(random, DONE), words),
-			from: { system: system.id, port: port.id },
-			to: { system: to.id, port: p.id },
-			good,
-			tons,
-			pay: Math.round(pay / 50) * 50,
-			jumps,
-			limit: rush ? Math.round((before + perJump * jumps) * 60_000) : null
-		});
-	}
-	return offers;
+/** A port somewhere, and how many jumps it is from where the mission starts. */
+export interface Reach {
+	system: StarSystem;
+	port: SystemObject;
+	jumps: number;
 }
 
-/** Where a mission goes, or null if that place is no longer in the game. */
-export function placeOf({ to }: MissionOffer): { system: StarSystem; port: SystemObject } | null {
-	const system = findSystem(to.system);
-	const port = system?.objects.find(({ id }) => id === to.port);
-	return system && port ? { system, port } : null;
+/** Every other port within reach, the closest first. */
+export function portsWithin(system: StarSystem, from: SystemObject | null, reach: number): Reach[] {
+	return systemsWithin(system, reach)
+		.flatMap((to) => {
+			const jumps = to === system ? 0 : (pathBetween(system, to)?.length ?? -1);
+			if (jumps < 0 || regionOf(to.id)?.hostile) return [];
+			return portsOf(to).flatMap((port) => (port === from ? [] : [{ system: to, port, jumps }]));
+		})
+		.sort((a, b) => a.jumps - b.jumps);
+}
+
+/** Systems within reach for a mission's ships to wait in, and how far each is. */
+export function systemsNear(system: StarSystem, reach: number): { system: StarSystem; jumps: number }[] {
+	return systemsWithin(system, reach).flatMap((to) => {
+		const jumps = to === system ? 0 : (pathBetween(system, to)?.length ?? -1);
+		return jumps < 0 ? [] : [{ system: to, jumps }];
+	});
+}
+
+type Draft = Pick<MissionOffer, 'id' | 'kind' | 'title' | 'description' | 'done' | 'from'> &
+	Partial<MissionOffer>;
+
+/** An offer, with everything a draft leaves out set to nothing. */
+export const offerOf = (draft: Draft): MissionOffer => ({
+	source: 'board',
+	to: null,
+	back: null,
+	cargo: null,
+	ships: null,
+	hunter: null,
+	scan: null,
+	pay: 0,
+	favor: null,
+	jumps: 0,
+	days: null,
+	canAbort: true,
+	...draft
+});
+
+export const placeAt = ({ system, port }: Pick<Reach, 'system' | 'port'>): MissionPlace => ({
+	system: system.id,
+	port: port.id
+});
+
+/** What's known where a mission is being made up. */
+interface Board {
+	random: Random;
+	id: string;
+	system: StarSystem;
+	port: SystemObject;
+	places: Reach[];
+}
+
+function delivery({ random, id, system, port, places }: Board): MissionOffer | null {
+	if (!places.length) return null;
+	const to = pick(random, places);
+	const good = pick(random, GOOD_IDS);
+	const rush = random() < MISSIONS.rushShare;
+	const tons = Math.max(1, Math.round(random() ** 2 * 40));
+	const value = tons * GOODS[good].base * MISSIONS.perValue;
+	const pay =
+		(MISSIONS.fee + to.jumps * MISSIONS.perJump + value) * (rush ? MISSIONS.rushPay : 1);
+	const client = pick(random, CLIENTS[good]);
+	const name = GOODS[good].name.toLowerCase();
+	const words = { client, to: to.port.name, tons: `${tons} t`, good: name };
+	return offerOf({
+		id,
+		kind: 'delivery',
+		title: `${rush ? 'Rush' : 'Deliver'} ${name} to ${to.port.name}`,
+		description: fill(pick(random, rush ? RUSH : OPENINGS), words),
+		done: fill(pick(random, DELIVERED), words),
+		from: placeAt({ system, port }),
+		to: placeAt(to),
+		cargo: { kind: 'goods', name, good, tons, pickup: 'start' },
+		pay: rounded(pay),
+		jumps: to.jumps,
+		days: rush ? Math.max(2, to.jumps + whole(random, MISSIONS.slack)) : null
+	});
+}
+
+function passengers({ random, id, system, port, places }: Board): MissionOffer | null {
+	if (!places.length) return null;
+	const to = pick(random, places);
+	const count = Math.max(1, Math.round(random() ** 2 * 14));
+	const who = pick(random, TRAVELLERS.find(({ most }) => count <= most)!.who);
+	const rush = random() < 0.35;
+	const limit = rush ? Math.max(2, to.jumps + whole(random, MISSIONS.slack)) : null;
+	const pay =
+		(MISSIONS.fee + to.jumps * MISSIONS.perJump * 0.7 + count * MISSIONS.perPassenger * Math.max(1, to.jumps)) *
+		(rush ? MISSIONS.rushPay : 1);
+	const words = {
+		who,
+		to: to.port.name,
+		toSystem: to.system.name,
+		days: limit ? days(limit) : ''
+	};
+	return offerOf({
+		id,
+		kind: 'passengers',
+		title: `${count === 1 ? 'A passenger' : `${count} passengers`} to ${to.port.name}`,
+		description: fill(pick(random, rush ? FARES_RUSH : FARES), words),
+		done: pick(random, FARES_DONE),
+		failed: 'They found another ship in the end, and they’re not paying for this one.',
+		from: placeAt({ system, port }),
+		to: placeAt(to),
+		cargo: { kind: 'passengers', name: who, tons: count, count, pickup: 'start' },
+		pay: rounded(pay),
+		jumps: to.jumps,
+		days: limit
+	});
+}
+
+function repair({ random, id, system, port, places }: Board): MissionOffer | null {
+	if (!places.length) return null;
+	const to = pick(random, places);
+	const thing = pick(random, BROKEN);
+	const tons = whole(random, [2, 8]);
+	const words = { thing, to: to.port.name, tons: `${tons} t` };
+	return offerOf({
+		id,
+		kind: 'repair',
+		title: `Repair the ${thing} on ${to.port.name}`,
+		description: fill(pick(random, REPAIR), words),
+		arrived: `The crew unloads its parts and gets to work on the ${thing}. Head back to ${port.name} for the pay.`,
+		done: `Word has come through that the ${thing} on ${to.port.name} is running again. The pay is waiting.`,
+		from: placeAt({ system, port }),
+		to: placeAt(to),
+		back: placeAt({ system, port }),
+		cargo: { kind: 'goods', name: 'parts and a repair crew', tons, pickup: 'start' },
+		pay: rounded(MISSIONS.fee * 2 + Math.max(1, to.jumps) * 2 * MISSIONS.perJump * 0.9),
+		jumps: to.jumps
+	});
+}
+
+/** A squad to go after, somewhere within reach, harder ones less often. */
+function quarry(random: Random, system: StarSystem) {
+	const near = systemsNear(system, 3);
+	const away = near.filter(({ jumps }) => jumps > 0);
+	const where = pick(random, away.length ? away : near);
+	const tier = SQUAD_TIERS[Math.floor(random() ** 1.8 * SQUAD_TIERS.length)];
+	return { where, tier, name: pick(random, OUTLAW_NAMES) };
+}
+
+function bounty({ random, id, system, port }: Board): MissionOffer {
+	const { where, tier, name } = quarry(random, system);
+	const words = { name, system: where.system.name };
+	return offerOf({
+		id,
+		kind: 'bounty',
+		title: `Bounty on ${name}`,
+		description: fill(pick(random, WANTED), words),
+		afterShips: `That’s the last of ${name}’s ships. The reward is waiting on ${port.name}.`,
+		done: `The harbor office checks your gun camera and pays the reward for ${name}.`,
+		from: placeAt({ system, port }),
+		back: placeAt({ system, port }),
+		ships: { squad: tier.squad, name, system: where.system.id, goal: 'destroy' },
+		pay: rounded(tier.pay + where.jumps * 600),
+		jumps: where.jumps
+	});
+}
+
+/** Work for whoever runs the system, which pays in standing as much as in credits. */
+function service(board: Board, faction: FactionId): MissionOffer | null {
+	const { random, id, system, port, places } = board;
+	const from = placeAt({ system, port });
+	const name = FACTIONS[faction].name;
+	if (random() < 0.5 && places.length) {
+		const to = pick(random, places);
+		return offerOf({
+			id,
+			kind: 'service',
+			title: `${name} dispatches for ${to.port.name}`,
+			description: fill(pick(random, DISPATCH), { faction: name, to: to.port.name }),
+			done: `The office on ${to.port.name} signs for the dispatches. ${name} will remember it.`,
+			failed: `The dispatches never arrived, and ${name} has made a note of it.`,
+			from,
+			to: placeAt(to),
+			cargo: { kind: 'goods', name: 'sealed dispatches', tons: 1, pickup: 'start' },
+			pay: rounded(MISSIONS.fee + to.jumps * MISSIONS.perJump * 0.5),
+			favor: { faction, amount: 4 + to.jumps * 2 },
+			jumps: to.jumps,
+			days: Math.max(3, to.jumps + 2)
+		});
+	}
+	const { where, tier, name: outlaw } = quarry(random, system);
+	return offerOf({
+		id,
+		kind: 'service',
+		title: `Clear ${outlaw} out of ${where.system.name}`,
+		description: fill(pick(random, PATROL), {
+			faction: name,
+			name: outlaw,
+			system: where.system.name
+		}),
+		afterShips: `${outlaw}’s ships are done for. Report back to ${port.name}.`,
+		done: `${name} pays what it promised for ${outlaw}, and thinks better of you for it.`,
+		from,
+		back: from,
+		ships: { squad: tier.squad, name: outlaw, system: where.system.id, goal: 'destroy' },
+		pay: rounded(tier.pay * 0.7 + where.jumps * 500),
+		favor: { faction, amount: tier.favor },
+		jumps: where.jumps
+	});
+}
+
+/** A planet or moon somewhere within reach to survey with probes, and come back from. */
+function survey({ random, id, system, port }: Board): MissionOffer | null {
+	const near = systemsNear(system, 3).flatMap((where) =>
+		where.system.objects.flatMap((object) =>
+			canSurvey(object) && object !== port ? [{ ...where, planet: object }] : []
+		)
+	);
+	if (!near.length) return null;
+	const { system: where, jumps, planet } = pick(random, near);
+	const words = { planet: planet.name, system: where.name };
+	const kind = PLANET_CLASSES[planetClassOf(planet)].name.toLowerCase();
+	return offerOf({
+		id,
+		kind: 'survey',
+		title: `Survey ${planet.name}`,
+		description: fill(pick(random, SURVEYS), words),
+		arrived: `The survey of ${planet.name} is complete. Take the data back to ${port.name}.`,
+		done: `The data on ${planet.name} is handed over: ${kind}, as far as anyone here can tell. The fee is paid.`,
+		from: placeAt({ system, port }),
+		back: placeAt({ system, port }),
+		scan: { system: where.id, object: planet.id },
+		pay: rounded(SURVEY.fee + jumps * 2 * SURVEY.perJump + surveyPay(planet) * 0.5),
+		jumps
+	});
+}
+
+/** How often each kind turns up on a board. */
+const BOARD_KINDS: [
+	kind: 'delivery' | 'passengers' | 'repair' | 'bounty' | 'service' | 'survey',
+	weight: number
+][] = [
+	['delivery', 4],
+	['passengers', 2.2],
+	['repair', 0.9],
+	['bounty', 1.3],
+	['service', 1.4],
+	['survey', 1.2]
+];
+
+/**
+ * The missions on a port's board. Everyone who lands there between two changes sees the same ones,
+ * apart from a faction's own work, which it keeps from pilots it can't stand.
+ */
+export function boardAt(
+	system: StarSystem,
+	port: SystemObject,
+	now: number,
+	standing: PilotSave['standing'] = {}
+): MissionOffer[] {
+	const time = boardTime(now);
+	const random = seededRandom(hashText(`board:${port.id}:${time}`));
+	const places = portsWithin(system, port, MISSIONS.reach);
+	const ruler = factionOf(system);
+	const faction = ruler && ruler !== 'pirates' ? ruler : null;
+	const kinds = BOARD_KINDS.filter(([kind]) => kind !== 'service' || faction);
+	const total = kinds.reduce((sum, [, weight]) => sum + weight, 0);
+	const offers: MissionOffer[] = [];
+	const count = whole(random, MISSIONS.offers);
+	for (let i = 0; i < count; i++) {
+		let roll = random() * total;
+		const [kind] = kinds.find(([, weight]) => (roll -= weight) < 0) ?? kinds[0];
+		// Each offer has its own run of numbers, so one kind changing doesn't move the rest.
+		const board: Board = {
+			random: seededRandom(hashText(`board:${port.id}:${time}:${i}`)),
+			id: `${port.id}:${time}:${i}`,
+			system,
+			port,
+			places
+		};
+		const offer =
+			kind === 'delivery'
+				? delivery(board)
+				: kind === 'passengers'
+					? passengers(board)
+					: kind === 'repair'
+						? repair(board)
+						: kind === 'bounty'
+							? bounty(board)
+							: kind === 'survey'
+								? survey(board)
+								: service(board, faction!);
+		if (offer) offers.push(offer);
+	}
+	return offers.filter(
+		({ favor }) => !favor || (standing[favor.faction] ?? 0) > MISSIONS.serviceStanding
+	);
+}
+
+/** The port a place is, or null if it's no longer in the game. */
+export function portAt(place: MissionPlace | null): Reach | null {
+	const system = findSystem(place?.system);
+	const port = system?.objects.find(({ id }) => id === place?.port);
+	return system && port ? { system, port, jumps: 0 } : null;
+}
+
+/** The planet a mission wants surveyed, or null if it's no longer in the game. */
+export function planetAt(scan: MissionOffer['scan']) {
+	const planet = findSystem(scan?.system)?.objects.find(({ id }) => id === scan?.object);
+	return canSurvey(planet) ? planet : null;
+}
+
+/** Whether everywhere a mission still has to go is in the game. */
+export function stillThere(mission: MissionOffer): boolean {
+	if (mission.to && !portAt(mission.to)) return false;
+	if (mission.back && !portAt(mission.back)) return false;
+	if (mission.scan && !planetAt(mission.scan)) return false;
+	return !mission.ships || !!findSystem(mission.ships.system);
+}
+
+/** Where a mission is finished and paid, if that's a place. */
+export const endOf = ({ to, back }: MissionOffer): MissionPlace | null => back ?? to;
+
+const samePlace = (a: MissionPlace | null, b: MissionPlace) =>
+	!!a && a.system === b.system && a.port === b.port;
+
+/** A mission's cargo in a few words: "12 t of ore", "3 passengers". */
+export function cargoText({ kind, name, tons, count }: MissionCargo): string {
+	if (kind === 'passengers') return count === 1 ? '1 passenger' : `${count ?? tons} passengers`;
+	return `${tons} t of ${name}`;
 }
 
 export const cargoSpaceOf = (save: Pick<PilotSave, 'ship'>) =>
 	SHIPS[save.ship.shipClass].specs.cargo;
 
-/** Tons in the hold: goods and mission cargo. */
+/** Tons in the hold: goods, and the mission cargo and passengers that are aboard. */
 export const heldTons = ({ cargo, missions }: Pick<PilotSave, 'cargo' | 'missions'>) =>
 	Object.values(cargo).reduce((sum, tons) => sum + (tons ?? 0), 0) +
-	missions.reduce((sum, { tons }) => sum + tons, 0);
+	missions.reduce((sum, mission) => sum + (mission.loaded ? (mission.cargo?.tons ?? 0) : 0), 0);
 
 /** Why a pilot can't take a mission, or null if they can. */
 export function cantTake(
@@ -144,6 +523,174 @@ export function cantTake(
 	if (save.missions.some(({ id }) => id === offer.id)) return 'You already have this one';
 	if (save.missions.length >= MISSIONS.most) return `You can only take ${MISSIONS.most} at a time`;
 	const free = cargoSpaceOf(save) - heldTons(save);
-	if (offer.tons > free) return `Needs ${offer.tons - Math.max(0, free)} t more space`;
+	if (offer.cargo && offer.cargo.pickup !== 'ship' && offer.cargo.tons > free)
+		return `Needs ${offer.cargo.tons - Math.max(0, free)} t more space`;
 	return null;
+}
+
+/** A mission as it is the moment it's taken on `day`. */
+export const taken = (offer: MissionOffer, day: number): Mission => ({
+	...offer,
+	deadline: offer.days === null ? null : day + offer.days,
+	loaded: offer.cargo?.pickup === 'start',
+	visited: false,
+	shipsDone: false,
+	scanDone: false,
+	hunterDone: false
+});
+
+export const isLate = ({ deadline }: Mission, day: number) => deadline !== null && day > deadline;
+
+/** How long a mission has, in words. */
+export function timeLeft(mission: MissionOffer | Mission, day: number): string {
+	if ('deadline' in mission) {
+		if (mission.deadline === null) return 'No deadline';
+		const left = mission.deadline - day;
+		return left < 0 ? 'Too late' : left === 0 ? 'Due today' : `${days(left)} left`;
+	}
+	return mission.days === null ? 'No deadline' : `${days(mission.days)} once taken`;
+}
+
+/**
+ * What landing somewhere does to a mission: cargo comes off or aboard where the mission goes, and
+ * it's `done` where it ends, once everything it asks for has happened. `free` is the room left in
+ * the hold for anything that's picked up.
+ */
+export function landWith(
+	mission: Mission,
+	at: MissionPlace,
+	free: number
+): { mission: Mission; done: boolean; notes: string[] } {
+	let next = mission;
+	const notes: string[] = [];
+	const { cargo } = mission;
+	if (!next.visited && samePlace(next.to, at)) {
+		if (cargo?.pickup === 'travel' && !next.loaded) {
+			if (cargo.tons > free) {
+				notes.push(
+					`No room for ${cargoText(cargo)} for “${mission.title}”. Make ${cargo.tons - Math.max(0, free)} t of space and land again.`
+				);
+				return { mission, done: false, notes };
+			}
+			next = { ...next, loaded: true };
+		} else if (cargo?.pickup === 'start' && next.loaded && next.back)
+			next = { ...next, loaded: false };
+		next = { ...next, visited: true };
+		if (next.back && next.arrived) notes.push(next.arrived);
+	}
+	const end = endOf(next);
+	const ready =
+		(!next.to || next.visited) &&
+		(!next.ships || next.shipsDone) &&
+		(!next.scan || next.scanDone) &&
+		(!cargo || cargo.pickup === 'start' || next.loaded);
+	return { mission: next, done: ready && samePlace(end, at), notes };
+}
+
+/** A mission once its ships have been dealt with. It's `done` if that was all it asked for. */
+export function shipsDealt(mission: Mission): { mission: Mission; done: boolean } {
+	const next = {
+		...mission,
+		shipsDone: true,
+		loaded: mission.loaded || mission.cargo?.pickup === 'ship'
+	};
+	return { mission: next, done: !endOf(next) };
+}
+
+/** A mission once its planet has been surveyed. It's `done` if that was all it asked for. */
+export function surveyed(mission: Mission): { mission: Mission; done: boolean } {
+	const next = { ...mission, scanDone: true };
+	return { mission: next, done: !endOf(next) };
+}
+
+/** What a mission wants done next, and where. */
+export function nextStep(mission: Mission): { text: string; system: string | null; port: string | null } {
+	const { ships, cargo } = mission;
+	if (ships && !mission.shipsDone) {
+		const system = findSystem(ships.system);
+		const where = system ? `the ${system.name} system` : 'a system that is gone';
+		return {
+			text:
+				ships.goal === 'board'
+					? `Find ${ships.name} in ${where}, knock out their ship and board it`
+					: `Find ${ships.name} in ${where} and destroy their ships`,
+			system: ships.system,
+			port: null
+		};
+	}
+	if (mission.scan && !mission.scanDone) {
+		const planet = planetAt(mission.scan);
+		const system = findSystem(mission.scan.system);
+		return {
+			text: `Survey ${planet?.name ?? 'the planet'} in the ${system?.name ?? 'lost'} system with probes`,
+			system: mission.scan.system,
+			port: null
+		};
+	}
+	const going = mission.to && !mission.visited;
+	const place = going ? mission.to : endOf(mission);
+	const there = portAt(place);
+	if (!place || !there) return { text: 'Nothing left to do', system: null, port: null };
+	const where = `${there.port.name}, ${there.system.name} system`;
+	const text = !going
+		? mission.back
+			? cargo && mission.loaded
+				? `Bring ${cargoText(cargo)} to ${where}`
+				: `Go back to ${where} for the pay`
+			: `Go to ${where}`
+		: cargo?.pickup === 'travel'
+			? `Pick up ${cargoText(cargo)} at ${where}`
+			: cargo && mission.loaded
+				? cargo.kind === 'passengers'
+					? `Take ${cargoText(cargo)} to ${where}`
+					: `Deliver ${cargoText(cargo)} to ${where}`
+				: `Go to ${where}`;
+	return { text, system: place.system, port: place.port };
+}
+
+/** The systems an offer would send the pilot to, for the map. */
+export const systemsOf = ({ to, back, ships, scan }: MissionOffer): string[] => [
+	...new Set(
+		[ships?.system, scan?.system, to?.system, back?.system].filter((id): id is string => !!id)
+	)
+];
+
+const whereOf = (place: MissionPlace | null) => {
+	const there = portAt(place);
+	return there ? `${there.port.name}, ${there.system.name} system` : 'Somewhere that is gone';
+};
+
+/** A mission's details as rows of a label and a value, for the windows that show one. */
+export function factsOf(mission: MissionOffer | Mission, day: number): [string, string][] {
+	const { to, back, cargo, ships, hunter, favor } = mission;
+	const facts: [string, string][] = [];
+	if (ships)
+		facts.push([
+			ships.goal === 'board' ? 'Board' : 'Destroy',
+			`${ships.name}, ${findSystem(ships.system)?.name ?? 'an unknown'} system`
+		]);
+	if (to) facts.push([cargo?.pickup === 'travel' ? 'Pick up at' : 'Goes to', whereOf(to)]);
+	if (back) facts.push(['Paid at', whereOf(back)]);
+	if (cargo)
+		facts.push(
+			cargo.kind === 'passengers'
+				? ['Passengers', `${cargo.name}, taking ${cargo.tons} t of room`]
+				: ['Cargo', cargoText(cargo)]
+		);
+	if (mission.pay) facts.push(['Pays', formatCredits(mission.pay)]);
+	if (favor) facts.push(['Standing', `+${favor.amount} with ${FACTIONS[favor.faction].name}`]);
+	if (hunter && !('hunterDone' in mission && mission.hunterDone))
+		facts.push(['Pursued by', hunter.name]);
+	facts.push(['Deadline', timeLeft(mission, day)]);
+	return facts;
+}
+
+/** The labels to show on a mission: its kind, and what to watch out for. */
+export function tagsOf(mission: MissionOffer): { label: string; warning?: boolean }[] {
+	return [
+		{ label: MISSION_KINDS[mission.kind] },
+		...(mission.days !== null ? [{ label: 'Deadline', warning: true }] : []),
+		...(mission.hunter || mission.ships ? [{ label: 'Dangerous', warning: true }] : []),
+		{ label: mission.jumps ? `${mission.jumps} ${mission.jumps === 1 ? 'jump' : 'jumps'}` : 'In system' }
+	];
 }

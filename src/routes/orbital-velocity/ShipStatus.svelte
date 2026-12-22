@@ -1,5 +1,6 @@
 <script module lang="ts">
 	import type { PartHealth } from '$lib/orbitalVelocity/combat';
+	import type { EscortNow } from './npcCombat';
 
 	/** How the own ship is doing at the moment, taken a few times a second while the window is open. */
 	export interface ShipNow {
@@ -19,6 +20,8 @@
 		power: number | null;
 		/** Rounds left on each hardpoint, by its index, or null where the weapon doesn't use them. */
 		rounds: ({ left: number; most: number } | null)[];
+		/** How each escort in the system is doing, by its ID. */
+		escorts: Record<string, EscortNow>;
 	}
 </script>
 
@@ -26,7 +29,14 @@
 	import type { AmmoId } from '$lib/data/orbitalVelocity/ammo';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
-	import { cargoSpaceOf, heldTons, placeOf } from '$lib/data/orbitalVelocity/missions';
+	import {
+		cargoSpaceOf,
+		cargoText,
+		heldTons,
+		isLate,
+		nextStep,
+		timeLeft
+	} from '$lib/data/orbitalVelocity/missions';
 	import {
 		effectsOf,
 		fuelCapacityOf,
@@ -49,18 +59,21 @@
 		STANDING_LIMIT,
 		standingName
 	} from '$lib/data/orbitalVelocity/record';
+	import { surveyCounts } from '$lib/data/orbitalVelocity/survey';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import { damageRate, rangeOf } from '$lib/data/orbitalVelocity/weapons';
 	import { PART_NAMES, partEffects, SHIP_PARTS, type ShipPart } from '$lib/orbitalVelocity/combat';
 	import type {
+		EscortOrder,
 		FireMode,
 		GoodId,
-		Mission,
 		PilotHoldings,
+		SavedEscort,
 		SavedShip
 	} from '$lib/types/orbitalVelocity';
 	import Ammunition from './Ammunition.svelte';
+	import EscortList from './EscortList.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Meter from './ui/Meter.svelte';
 	import Segmented from './ui/Segmented.svelte';
@@ -74,19 +87,36 @@
 		/** How each hardpoint fires, by its index. */
 		modes: FireMode[];
 		onmode: (index: number, mode: FireMode) => void;
-		/** The server's time, which deadlines are counted on. */
-		serverNow: () => number;
 		/** Landed at a port, where rounds can be bought. */
 		landed: boolean;
 		onrearm: (ammo: AmmoId | null) => void;
+		/** The ships that fly with the pilot, and what they've been told to do. */
+		escorts: SavedEscort[];
+		order: EscortOrder;
+		onorder: (order: EscortOrder) => void;
+		ondismiss: (id: string) => void;
 		onclose: () => void;
 	}
 
-	let { ship, holdings, now, modes, onmode, serverNow, landed, onrearm, onclose }: Props = $props();
+	let {
+		ship,
+		holdings,
+		now,
+		modes,
+		onmode,
+		landed,
+		onrearm,
+		escorts,
+		order,
+		onorder,
+		ondismiss,
+		onclose
+	}: Props = $props();
 
 	const TABS = [
 		['ship', 'Ship'],
 		['ammo', 'Ammunition'],
+		['escorts', 'Escorts'],
 		['standing', 'Standing'],
 		['record', 'Record']
 	] as const;
@@ -125,13 +155,6 @@
 	let equipment = $derived(ship.outfits.map((id) => OUTFITS[id].name));
 	let afterburnerFitted = $derived(effectsOf(ship).afterburner);
 
-	let clock = $state(Date.now());
-	$effect(() => {
-		clock = serverNow();
-		const timer = setInterval(() => (clock = serverNow()), 1000);
-		return () => clearInterval(timer);
-	});
-
 	const round = (value: number) => Math.round(value).toLocaleString('en-US');
 	const percent = (share: number) => `${Math.round(share * 100)}%`;
 	const tons = (amount: number) => `${round(amount)} t`;
@@ -150,17 +173,12 @@
 
 	let damaged = $derived(SHIP_PARTS.filter((part) => now.parts[part] < 0.995));
 
-	function whereTo(mission: Mission): string {
-		const place = placeOf(mission);
-		return place ? `${place.port.name}, ${place.system.name}` : 'Somewhere that is gone';
-	}
-
-	function timeLeft({ deadline }: Mission): string | null {
-		if (deadline === null) return null;
-		const left = Math.ceil((deadline - clock) / 60_000);
-		if (left <= 0) return 'Too late';
-		return left === 1 ? '1 minute left' : `${left} minutes left`;
-	}
+	/** The missions whose cargo or passengers are aboard. */
+	let aboard = $derived(
+		holdings.missions.flatMap((mission) =>
+			mission.cargo && mission.loaded ? [{ mission, cargo: mission.cargo }] : []
+		)
+	);
 
 	/** The choices a hardpoint has. Weapons that fire by themselves can only be held. */
 	function modesFor({
@@ -215,6 +233,10 @@
 		<div class="mt-4 max-w-2xl">
 			<Ammunition {ship} {rounds} credits={holdings.credits} {landed} {onrearm} />
 		</div>
+	{:else if tab === 'escorts'}
+		<div class="mt-4">
+			<EscortList {escorts} now={now.escorts} {order} {onorder} {ondismiss} />
+		</div>
 	{:else if tab === 'standing'}
 		<div class="mt-4 flex max-w-2xl flex-col gap-3">
 			<p class="m-0 text-sm text-orb-muted">
@@ -255,6 +277,12 @@
 								{CREDIT_COUNTS.has(id) ? formatCredits(amount) : round(amount)}
 							</dd>
 						{/each}
+						{#if heading === 'Exploration'}
+							{#each surveyCounts(holdings.surveys) as { name, count } (name)}
+								<dt>{name}</dt>
+								<dd class="tabular-nums">{count}</dd>
+							{/each}
+						{/if}
 					</dl>
 				</section>
 			{/each}
@@ -416,15 +444,15 @@
 								hold.used > hold.most
 							)}
 						</dl>
-						{#if goods.length || holdings.missions.length}
+						{#if goods.length || aboard.length}
 							<dl class="game-facts">
 								{#each goods as [good, amount] (good)}
 									<dt>{GOODS[good].name}</dt>
 									<dd class="tabular-nums">{tons(amount)}</dd>
 								{/each}
-								{#each holdings.missions as mission (mission.id)}
-									<dt>{GOODS[mission.good].name}</dt>
-									<dd class="tabular-nums">{tons(mission.tons)} for {mission.title}</dd>
+								{#each aboard as { mission, cargo } (mission.id)}
+									<dt>{cargo.kind === 'passengers' ? 'Passengers' : 'Mission cargo'}</dt>
+									<dd class="tabular-nums">{cargoText(cargo)} for {mission.title}</dd>
 								{/each}
 							</dl>
 						{:else}
@@ -436,17 +464,17 @@
 				<section class="m-0 flex flex-col gap-3">
 					<h3 class="game-heading m-0">Missions</h3>
 					{#if !holdings.missions.length}
-						<p class="m-0 text-orb-muted">No missions. Mission boards are in port.</p>
+						<p class="m-0 text-orb-muted">No missions. Mission boards and bars are in port.</p>
 					{:else}
 						<ul class="m-0 flex list-none flex-col gap-2 p-0">
 							{#each holdings.missions as mission (mission.id)}
-								{@const left = timeLeft(mission)}
 								<li class="m-0">
 									<div class="game-text text-white">{mission.title}</div>
 									<div class="text-sm text-orb-muted">
-										To {whereTo(mission)} · {formatCredits(mission.pay)}{#if left}
+										{nextStep(mission).text} · {formatCredits(mission.pay)}{#if mission.deadline !== null}
 											·
-											<span class={left === 'Too late' ? 'text-(--orb-danger)' : ''}>{left}</span
+											<span class={isLate(mission, holdings.day) ? 'text-(--orb-danger)' : ''}
+												>{timeLeft(mission, holdings.day)}</span
 											>{/if}
 									</div>
 								</li>

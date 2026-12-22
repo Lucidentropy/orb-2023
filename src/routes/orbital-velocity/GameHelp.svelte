@@ -24,6 +24,10 @@
 			'Hold to launch rockets, missiles, torpedoes and bombs. Launchers and heavy guns carry a few rounds each, which you buy more of in port.'
 		],
 		['Q', 'Pick which launcher X fires, or all of them at once.'],
+		[
+			'P',
+			'Launch a survey probe at the planet under the mouse, where the mouse is, or at the targeted planet. Needs a survey probe launcher. Scan in a planet’s right-click menu does the same.'
+		],
 		['Mouse wheel', 'Zoom in on your ship, or out to see more around it.'],
 		['Z', 'Light the afterburner, if you have one fitted.'],
 		[
@@ -36,7 +40,12 @@
 		],
 		['Tab or click', 'Target a ship, planet or station. Tab starts with the closest ship.'],
 		['Y', 'Hail the ship you have targeted.'],
-		['B', 'Board the derelict ship you have targeted, once you’re next to it and flying slowly.'],
+		[
+			'B',
+			'Board the derelict ship you have targeted, once you’re next to it and flying slowly. From there you can try to capture it as an escort.'
+		],
+		['E', 'Change your escorts’ orders: engage, stay in formation or hold where they are.'],
+		['R', 'Send your escorts after the ship you have targeted.'],
 		[
 			'L',
 			"Target the closest place to land. Once you're there and flying slowly, land on it. Gateways and wormholes take you somewhere far away."
@@ -49,6 +58,10 @@
 		[
 			'C',
 			'Open or close your ship’s status: shield, hull and damaged systems, weapons, cargo and missions, with tabs for ammunition, how the factions feel about you and your record. Turrets can be set to fire by themselves there.'
+		],
+		[
+			'I',
+			'Open or close your missions: what each one wants next, how long it has, and a button to set a course there.'
 		],
 		['O', 'Open or close the options.'],
 		['H', 'Open or close this help.'],

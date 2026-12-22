@@ -11,6 +11,14 @@
 	import { NEW_PILOT, newShip, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { boardedLine, greetingFrom } from '$lib/data/orbitalVelocity/hails';
+	import {
+		canEscort,
+		captureOdds,
+		ESCORT_ORDERS,
+		escortGreeting,
+		ESCORTS,
+		resistedLine
+	} from '$lib/data/orbitalVelocity/hiredEscorts';
 	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { motionOf, moveObjects, orbitThrough } from '$lib/data/orbitalVelocity/orbits';
 	import {
@@ -33,6 +41,7 @@
 	import {
 		bearingTo,
 		findSystem,
+		pathBetween,
 		STARTING_SYSTEM,
 		systemsWithin
 	} from '$lib/data/orbitalVelocity/systems';
@@ -55,11 +64,14 @@
 		AilmentKind,
 		Asteroid,
 		CombatRecord,
+		EscortOffer,
+		EscortOrder,
+		SavedEscort,
 		FactionId,
 		FireMode,
 		LinearColor,
 		MarketPrice,
-		Mission,
+		MissionNews,
 		MissionOffer,
 		ObjectOrbit,
 		OrbitalVelocityClientMessage,
@@ -68,6 +80,7 @@
 		OvRights,
 		OvShipsMessage,
 		PilotHoldings,
+		Planet,
 		PilotSave,
 		SavedShip,
 		ShipClass,
@@ -121,13 +134,20 @@
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
+	import { Probes } from './probes';
+	import { canSurvey, SURVEY, surveyText } from '$lib/data/orbitalVelocity/survey';
 	import { NpcCombat, wingOf, type CombatEvent, type Foe } from './npcCombat';
 	import { isStrained, onShip, zoneAt, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 	import { drawInterference, Malfunctions, type ShipSystem } from './malfunctions';
 	import { Magazine } from './npcWeapons';
 	import { scrambleText } from './scrambleText';
 	import { Hunted } from './hunters';
-	import { HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
+	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
+	import { cantTake, fill } from '$lib/data/orbitalVelocity/missions';
+	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
+	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
+	import MissionLog from './MissionLog.svelte';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
 	import { regionOf } from '$lib/data/orbitalVelocity/regions';
 	import { ImpactFlares, showImpact } from './impacts';
@@ -175,6 +195,13 @@
 	const NOTICE_MS = 2500;
 	/** How long a line on the radio shows, and how many show at once. */
 	const CHATTER_MS = 5000;
+	/** Seconds out in a system before the ships a mission is about turn up. */
+	const MISSION_SHIPS_WAIT = 4;
+	/** Whoever a mission sets on the pilot: the chance they find them in each system, and how long it takes, in seconds. */
+	const MISSION_HUNTER = { chance: 0.5, wait: [10, 35] };
+	/** How long before a ship with a job calls, in seconds, and from how far off, in pixels. */
+	const JOB_CALL_WAIT = 8;
+	const JOB_CALL_REACH = 1600;
 	const CHATTER_LINES = 3;
 	/** A ship's radius when it runs into things, as a share of its length. */
 	const HULL = 0.36;
@@ -265,20 +292,28 @@
 		cargo: saved.cargo,
 		missions: saved.missions,
 		standing: saved.standing,
-		record: saved.record
+		record: saved.record,
+		day: saved.day,
+		surveys: saved.surveys
 	});
-	/** The server's clock less this one's, which deadlines are counted on. */
-	let serverOffset = 0;
 	/** The market and mission board where the ship is landed. */
 	/** The last prices the pilot saw at each port, for the map. */
 	let seenPrices = $state.raw<Record<string, SeenMarket>>({});
-	let market = $state.raw<{ port: string; prices: MarketPrice[]; offers: MissionOffer[] } | null>(
-		null
-	);
+	let market = $state.raw<{
+		port: string;
+		prices: MarketPrice[];
+		offers: MissionOffer[];
+		bar: MissionOffer[];
+	} | null>(null);
 	/** Missions finished, or failed, on the latest landing. */
-	let delivered = $state.raw<{ done: Mission[]; late: Mission[] } | null>(null);
+	let missionNews = $state.raw<MissionNews | null>(null);
 	/** Why the last trade or mission didn't go through. */
 	let refused = $state('');
+	/** The ships that fly with the pilot, as the server last said, and what they've been told to do. */
+	let escorts = $state.raw<SavedEscort[]>(saved.escorts ?? []);
+	let escortOrder = $state<EscortOrder>('engage');
+	/** The pilots for hire in the bar where the ship is landed. */
+	let hires = $state.raw<{ port: string; pilots: EscortOffer[] } | null>(null);
 	/** False when there's no connection to send it on. */
 	let sendToServer: (message: OrbitalVelocityClientMessage) => boolean = () => false;
 	/** Whether the ships screen shows the special ships in place of the regular ones. */
@@ -296,6 +331,7 @@
 		| 'hail'
 		| 'report'
 		| 'status'
+		| 'missions'
 		| null
 	>(null);
 	/** The ship that last answered a hail. */
@@ -350,8 +386,17 @@
 	let jump: Jump | null = null;
 	let autopilot: Autopilot | null = null;
 	const shots = new Shots();
+	/** Made with the stage. */
+	let probes: Probes | null = null;
 	const combat = new NpcCombat();
 	const hunted = new Hunted();
+	/** How long the ship has been out in this system, which mission ships and job calls go by. */
+	let visitTime = 0;
+	/** The mission ships and hunters that have turned up on this visit, by quest. */
+	const questsHere = new Set<string>();
+	/** When each mission's hunter turns up on this visit, in seconds. Infinity is not at all. */
+	const hunterPlans = new Map<string, number>();
+	let jobCalled = false;
 	/** The launcher that the launch key fires, or null for all of them. */
 	let launcher: WeaponId | null = null;
 	/** Rounds on the own hardpoints, bought in port, and the charge its energy weapons fire on. */
@@ -384,7 +429,8 @@
 				afterburner: afterburner.charge,
 				speed: Math.hypot(me.vx, me.vy),
 				power: magazine.capacity ? magazine.charge : null,
-				rounds: hardpointsOf(ownShip.shipClass).map((_, index) => magazine.roundsOf(index))
+				rounds: hardpointsOf(ownShip.shipClass).map((_, index) => magazine.roundsOf(index)),
+				escorts: combat.escortsNow()
 			});
 		take();
 		const timer = setInterval(take, 1000 / STATUS_RATE);
@@ -560,8 +606,8 @@
 	}
 
 	/** Paints a ship nobody is playing, the same way for everyone (`npcLook`). */
-	function dressNpc(id: string, shipClass: ShipClassId, plain = false) {
-		const { look, marking } = npcLook(SHIPS[shipClass], id, factions.get(id), plain);
+	function dressNpc(id: string, shipClass: ShipClassId, plain = false, as = id) {
+		const { look, marking } = npcLook(SHIPS[shipClass], as, factions.get(id), plain);
 		ships.dress(id, look);
 		if (marking) markings.set(id, marking);
 		else markings.delete(id);
@@ -973,6 +1019,7 @@
 				);
 		}
 		showHits(shots.step(dt, scene.asteroids), true);
+		stepProbes(dt);
 		const foe: Foe | null =
 			away || fade.hidden || !canTarget(me) || condition.breaking
 				? null
@@ -1004,6 +1051,11 @@
 				? { id: myId, ship: me, name: nameOf(myId), target: targetShip }
 				: null
 		);
+		combat.follow(
+			escorts,
+			{ ship: me, target: targetShip },
+			port ? 'port' : jump || inHyperspace ? 'away' : 'space'
+		);
 		showHits(combat.step(dt, fighting, foe, shots.flying(), scene.asteroids, ships));
 		combat.keep((id) => traders.has(id));
 		const raid = system.id === HUNTER_RAID.system;
@@ -1014,7 +1066,83 @@
 			addLocalShips();
 			for (const [id, ship] of hunters) dressNpc(id, ship.shipClass);
 		}
+		if (foe && !inHyperspace) {
+			visitTime += dt;
+			bringMissionShips();
+			callWithJob(fighting);
+		}
 		for (const event of combat.drain()) showCombatEvent(event);
+	}
+
+	/** Brings in the ships a mission is about once the pilot is in their system, and whoever a mission has set on the pilot. */
+	function bringMissionShips() {
+		if (visitTime < MISSION_SHIPS_WAIT) return;
+		for (const { id, ships: wanted, shipsDone, hunter, hunterDone } of holdings.missions) {
+			if (wanted && !shipsDone && wanted.system === system.id)
+				bringSquad(`target:${id}`, wanted.squad, wanted.name, true);
+			if (!hunter || hunterDone) continue;
+			if (!hunterPlans.has(id))
+				hunterPlans.set(
+					id,
+					Math.random() < MISSION_HUNTER.chance
+						? MISSION_HUNTER.wait[0] +
+								Math.random() * (MISSION_HUNTER.wait[1] - MISSION_HUNTER.wait[0])
+						: Infinity
+				);
+			if (visitTime >= hunterPlans.get(id)!)
+				bringSquad(`hunter:${id}`, hunter.squad, hunter.name, false);
+		}
+	}
+
+	function bringSquad(quest: string, squad: string, name: string, stays: boolean) {
+		if (questsHere.has(quest) || !isMissionSquad(squad)) return;
+		questsHere.add(quest);
+		const distance = HUNTER_DISTANCE[stays ? 1 : 0];
+		const arrived = combat.hunt(MISSION_SQUADS[squad], me, distance, undefined, {
+			quest,
+			name,
+			stays
+		});
+		addLocalShips();
+		for (const [id, ship] of arrived) dressNpc(id, ship.shipClass);
+	}
+
+	/** One of the few ships with a job says so over the radio, once a visit. */
+	function callWithJob(around: [string, ShipState][]) {
+		if (jobCalled || visitTime < JOB_CALL_WAIT) return;
+		const local = new Set(combat.locals().map(([id]) => id));
+		const caller = around.find(
+			([id, ship]) =>
+				shipHasJob(id) &&
+				!local.has(id) &&
+				!combat.downOf(id) &&
+				Math.hypot(ship.x - me.x, ship.y - me.y) < JOB_CALL_REACH
+		);
+		if (!caller) return;
+		jobCalled = true;
+		const line = JOB_CALLS[Math.floor(Math.random() * JOB_CALLS.length)];
+		say(nameOf(caller[0]), fill(line, { ship: SHIPS[shipClass].name }));
+	}
+
+	/** What becomes of a mission when the ships it brought in are destroyed. */
+	function questEvent(quest: string, what: 'cleared' | 'leader') {
+		const at = quest.indexOf(':');
+		const role = quest.slice(0, at);
+		const mission = holdings.missions.find(({ id }) => id === quest.slice(at + 1));
+		if (!mission) return;
+		if (role === 'hunter') {
+			if (what !== 'leader' || !mission.hunter) return;
+			sendToServer({ type: 'mission', hunter: mission.id });
+			notify(`${mission.hunter.name} won’t be coming after you again`);
+		} else if (mission.ships?.goal === 'destroy') {
+			if (what === 'cleared') sendToServer({ type: 'mission', ships: mission.id });
+		} else if (what === 'leader' && !mission.shipsDone)
+			sendToServer({ type: 'mission', ships: mission.id, lost: true });
+	}
+
+	function say(name: string, text: string) {
+		const until = performance.now() + CHATTER_MS;
+		chatter = [...chatter.slice(1 - CHATTER_LINES), { text: `${name}: “${text}”`, until }];
 	}
 
 	/** Gives the ships that are only flown here their names and factions, as the server doesn't send them. */
@@ -1039,7 +1167,11 @@
 		}
 		for (const id of wrecks.step(dt, effects)) {
 			if (id === myId) ownGone = true;
-			else combat.destroyed(id);
+			else {
+				const escort = combat.wingmateOf(id);
+				combat.destroyed(id);
+				if (escort) loseEscort(escort, 'was destroyed');
+			}
 		}
 	}
 
@@ -1047,7 +1179,16 @@
 	function showCombatEvent(event: CombatEvent) {
 		if (event.kind === 'launched') {
 			addLocalShips();
-			dressNpc(event.id, event.ship.shipClass);
+			dressNpc(event.id, event.ship.shipClass, false, event.look);
+			return;
+		}
+		if (event.kind === 'taken') {
+			wrecks.forget(event.id);
+			return;
+		}
+		if (event.kind === 'restarted') {
+			wrecks.forget(event.id);
+			notify(`${nameOf(event.id)} has the power back on`);
 			return;
 		}
 		if (event.kind === 'jumped') {
@@ -1056,20 +1197,21 @@
 			return;
 		}
 		if (event.kind === 'disabled') {
-			notify(`${nameOf(event.id)} has lost power and can be boarded (B)`);
+			notify(
+				combat.wingmateOf(event.id)
+					? `Your escort ${nameOf(event.id)} has lost power`
+					: `${nameOf(event.id)} has lost power and can be boarded (B)`
+			);
 			return;
 		}
 		if (event.kind === 'breaks') return;
+		if (event.kind === 'quest') return questEvent(event.quest, event.what);
 		if (event.kind === 'escort') {
 			const craft = event.fighters ? 'Fighters' : 'Drones';
 			notify(event.out ? `${craft} launched` : `${craft} called back`);
 			return;
 		}
-		const until = performance.now() + CHATTER_MS;
-		chatter = [
-			...chatter.slice(1 - CHATTER_LINES),
-			{ text: `${event.name}: “${event.text}”`, until }
-		];
+		say(event.name, event.text);
 	}
 
 	/** What shots throw up where they land, the light of shields that stopped them, and dust off rocks. */
@@ -1182,6 +1324,44 @@
 		if (!combat.deploy()) notify('No hangar on this ship');
 	}
 
+	/** The planet a probe aimed at a place in the system would come down on, the targeted one first. */
+	function planetNear(x: number, y: number): Planet | null {
+		const within = (object: SystemObject): object is Planet =>
+			canSurvey(object) &&
+			!object.untargetable &&
+			Math.hypot(x - object.x, y - object.y) <= object.radius * (SURVEY.wrap + SURVEY.slack);
+		if (target && within(target)) return target;
+		return system.objects.findLast(within) ?? null;
+	}
+
+	/** Launches a survey probe at a place on or just past a planet, or at the middle of it. */
+	function launchProbe(planet: Planet, at: { x: number; y: number } = planet) {
+		if (port || jump || !probes) return;
+		if (condition.derelict) return notify(NO_POWER);
+		if (!effectsOf(ownShip).probes)
+			return notify('Surveying needs a survey probe launcher, from an outfitter');
+		probes.launch(me, planet, at.x - planet.x, at.y - planet.y, performance.now() / 1000);
+	}
+
+	/** P: a probe at the planet under the mouse, where the mouse is, or else at the targeted planet. */
+	function probeAhead() {
+		const spot = pointer && toSystem(pointer.x, pointer.y);
+		const under = spot && planetNear(spot.x, spot.y);
+		if (under && spot) return launchProbe(under, spot);
+		if (canSurvey(target)) return launchProbe(target);
+		if (!port && !jump) notify('Point at a planet, or target one, to launch a probe at it');
+	}
+
+	/** Flies the probes, and reports the planets they have finished covering. */
+	function stepProbes(dt: number) {
+		if (!probes?.busy) return;
+		for (const planet of probes.step(dt, performance.now() / 1000)) {
+			const known = holdings.surveys.includes(planet.id);
+			notify(`${planet.name} surveyed: ${surveyText(planet)}${known ? '' : ' · new to you'}`);
+			sendToServer({ type: 'survey', object: planet.id });
+		}
+	}
+
 	/** Fades the ship out for a moment, so that everyone after it loses track of it. */
 	function fadeOut() {
 		if (port || jump) return;
@@ -1199,6 +1379,8 @@
 		if (!targetShip || !ship || combat.downOf(targetShip) !== 'derelict')
 			return notify('Target a ship without power to board it');
 		const name = nameOf(targetShip);
+		if (combat.wingmateOf(targetShip))
+			return notify(`${name} is one of yours. The crew is getting the power back on`);
 		const gap = Math.hypot(ship.x - me.x, ship.y - me.y) - (lengthOf(ship) + lengthOf(me)) * 0.35;
 		if (gap > BOARDING_REACH) return notify(`Get alongside the ${name} to board it`);
 		if (Math.hypot(ship.vx - me.vx, ship.vy - me.vy) > BOARDING_SPEED)
@@ -1213,11 +1395,104 @@
 				...(faction ? [FACTIONS[faction].name] : [])
 			].join(' · '),
 			text: boardedLine(),
-			leave: 'Leave the ship'
+			leave: 'Leave the ship',
+			...(combat.capturable(targetShip) &&
+			canEscort(ship.shipClass) &&
+			escorts.length < ESCORTS.most
+				? { capture: captureOdds(ownShip.shipClass, ship.shipClass) }
+				: {})
 		};
 		record('boarded', faction);
+		const quest = combat.leaderOf(targetShip);
+		const wanted = quest?.startsWith('target:')
+			? holdings.missions.find(({ id }) => id === quest.slice(7))
+			: null;
+		if (wanted?.ships?.goal === 'board' && !wanted.shipsDone)
+			sendToServer({ type: 'mission', ships: wanted.id });
+		else
+			sendToServer({
+				type: 'mission',
+				boarded: targetShip,
+				shipClass: ship.shipClass,
+				hostile: faction === 'pirates' || combat.fought(targetShip)
+			});
 		releaseKeys();
 		panel = 'hail';
+	}
+
+	/**
+	 * Tries to take the boarded ship. If it works the ship joins the pilot's escorts, and if it
+	 * doesn't its crew won't let anyone try again.
+	 */
+	function tryCapture() {
+		if (hail?.capture === undefined) return;
+		const { id, capture } = hail;
+		const ship = shown.find(([other]) => other === id)?.[1];
+		if (!ship || !combat.capturable(id)) {
+			hail = { ...hail, capture: undefined };
+			return;
+		}
+		if (status !== 'open') return notify('Not connected to the server');
+		if (Math.random() >= capture) {
+			combat.resist(id);
+			hail = { ...hail, text: resistedLine(), capture: undefined };
+			return;
+		}
+		const faction = factions.get(id);
+		const name = nameOf(id);
+		combat.claim(id);
+		sendToServer({
+			type: 'escort',
+			capture: { shipClass: ship.shipClass, name, look: id, ...(faction ? { faction } : {}) }
+		});
+		record('captured', faction);
+		panel = null;
+		focusGame();
+		notify(`${name} is yours, and flies with you as an escort`);
+	}
+
+	/** One of the pilot's escorts by the ID its ship has in the system. */
+	const escortFor = (id: string) => {
+		const own = combat.wingmateOf(id);
+		return own ? escorts.find((escort) => escort.id === own) : undefined;
+	};
+
+	/** An escort is gone for good: destroyed, or left behind without power. */
+	function loseEscort(id: string, what: string) {
+		const lost = escorts.find((escort) => escort.id === id);
+		if (!lost) return;
+		escorts = escorts.filter((escort) => escort !== lost);
+		sendToServer({ type: 'escort', release: id, lost: true });
+		notify(`Your escort ${lost.name} ${what}`);
+	}
+
+	/** Lets an escort go. The server takes it off the roster and sends the new one back. */
+	const dismissEscort = (id: string) => ask({ type: 'escort', release: id });
+
+	function setEscortOrder(order: EscortOrder) {
+		escortOrder = combat.order = order;
+		notify(ESCORT_ORDERS.find(({ id }) => id === order)!.does);
+	}
+
+	/** Moves the escorts' orders on to the next one. */
+	function nextEscortOrder() {
+		if (port || inHyperspace) return;
+		if (!escorts.length) return notify('No escorts are flying with you');
+		const next = ESCORT_ORDERS.findIndex(({ id }) => id === escortOrder) + 1;
+		setEscortOrder(ESCORT_ORDERS[next % ESCORT_ORDERS.length].id);
+	}
+
+	/** Sends the escorts after the targeted ship, whether or not it's fighting the pilot. */
+	function sendEscorts() {
+		if (port || inHyperspace) return;
+		if (!escorts.length) return notify('No escorts are flying with you');
+		const ship = shown.find(([id]) => id === targetShip)?.[1];
+		if (!targetShip || !ship || !traders.has(targetShip))
+			return notify('Target a ship to send your escorts after it (Tab)');
+		if (!combat.sendAfter(targetShip, ship, factions.get(targetShip)))
+			return notify('Your escorts can’t go after that one');
+		escortOrder = 'engage';
+		notify(`Your escorts are going after ${nameOf(targetShip)}`);
 	}
 
 	/** Calls the targeted ship. Those that nobody is playing always answer. */
@@ -1231,7 +1506,9 @@
 		const trader = traders.get(targetShip);
 		if (!trader) return notify(`No answer from ${nameOf(targetShip)}`);
 		const faction = factions.get(targetShip);
+		const escort = escortFor(targetShip);
 		const { name } = SHIPS[ship.shipClass];
+		const angry = combat.answer(targetShip);
 		hail = {
 			id: targetShip,
 			name: trader.name,
@@ -1240,8 +1517,11 @@
 				sizeClassOf(SHIPS[ship.shipClass]).name,
 				...(faction ? [FACTIONS[faction].name] : [])
 			].join(' · '),
-			text: combat.answer(targetShip) ?? greetingFrom({ ...trader, shipClass: ship.shipClass })
+			text: escort
+				? escortGreeting(escort)
+				: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass }))
 		};
+		if (!angry && !escort && shipHasJob(targetShip)) sendToServer({ type: 'mission', hail: targetShip });
 		releaseKeys();
 		panel = 'hail';
 	}
@@ -1290,7 +1570,17 @@
 							}
 						}
 			);
-		else if (object) {
+		const own = other ? combat.wingmateOf(other) : null;
+		if (other && own) items.push({ label: 'Let go', action: () => dismissEscort(own) });
+		else if (other && escorts.length && traders.has(other))
+			items.push({
+				label: 'Send escorts after it',
+				action: () => {
+					aimAtShip(other);
+					sendEscorts();
+				}
+			});
+		if (!other && object) {
 			if (!port) {
 				items.push({ label: 'Target', action: () => aimAt(object) });
 				if (effectsOf(ownShip).clickToFly)
@@ -1300,6 +1590,8 @@
 						label: object.gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
 						action: () => flyTo(object, true)
 					});
+				if (canSurvey(object) && effectsOf(ownShip).probes)
+					items.push({ label: 'Scan', action: () => launchProbe(object, place) });
 			}
 			if (rights.edit)
 				items.push({
@@ -1313,6 +1605,10 @@
 		} else if (!onShip && !port) {
 			if (effectsOf(ownShip).clickToFly)
 				items.push({ label: 'Fly here', action: () => flyTo(place) });
+			// Just past a planet's edge, where a probe swings around to its far side.
+			const past = effectsOf(ownShip).probes && planetNear(place.x, place.y);
+			if (past)
+				items.push({ label: `Scan ${past.name}`, action: () => launchProbe(past, place) });
 			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
 		}
 		if ((rights.edit || rights.test) && onShip)
@@ -1438,7 +1734,7 @@
 			Object.assign(me, { vx, vy, landed: null });
 			port = null;
 			portView = 'port';
-			market = delivered = null;
+			market = missionNews = hires = null;
 			refused = '';
 		} else if (
 			(target?.landable || target?.gateway) &&
@@ -1501,16 +1797,30 @@
 	/** Everything from the server other than where the ships are. */
 	function receive(data: Exclude<OrbitalVelocityServerMessage, OvShipsMessage>) {
 		if (data.type === 'pilot') {
-			const { credits, cargo, missions, standing, record, now } = data;
-			serverOffset = now - Date.now();
-			holdings = { credits, cargo, missions, standing, record };
+			const { credits, cargo, missions, standing, record, day, surveys } = data;
+			holdings = { credits, cargo, missions, standing, record, day, surveys };
 		} else if (data.type === 'port') {
 			market = data;
 			seenPrices = rememberPrices(seenPrices, data.port, data.prices);
 		}
-		else if (data.type === 'delivered') delivered = data;
+		else if (data.type === 'missions') {
+			if (port) missionNews = data;
+			else notify(newsLines(data).join(' · '));
+		} else if (data.type === 'offer') {
+			if (panel === 'hail' && hail?.id === data.ship) hail = { ...hail, offer: data.offer };
+		}
 		else if (data.type === 'rounds') rearmed(data.rounds);
-		else refused = data.text;
+		else if (data.type === 'surveyed') {
+			if (data.pay) notify(`Survey data sold for ${formatCredits(data.pay)}`);
+		} else if (data.type === 'hires') hires = data;
+		else if (data.type === 'escorts') {
+			escorts = data.escorts;
+			const left = data.left ?? [];
+			if (left.length)
+				notify(
+					`${left.join(' and ')} ${left.length > 1 ? 'have' : 'has'} flown the last jump of the contract`
+				);
+		} else refused = data.text;
 	}
 
 	/** Buys rounds for one kind of ammunition, or for every kind. */
@@ -1530,6 +1840,29 @@
 	}
 
 	/** Sends a trade or a mission to the server, which answers with what the pilot has afterwards. */
+	const newsLines = ({ done, failed, notes }: MissionNews) => [
+		...done.map(({ title, pay }) => `Mission done: ${title}, ${formatCredits(pay)}`),
+		...failed.map(({ title }) => `Mission failed: ${title}`),
+		...notes
+	];
+
+	/** Sets a course to a system by the fewest jumps. */
+	function courseTo(id: string) {
+		const to = findSystem(id);
+		if (!to || to === system) return;
+		const path = pathBetween(system, to);
+		if (!path) return notify(`There’s no way to ${to.name} from here`);
+		setRoute(path);
+		notify(`Course set for ${to.name}, ${path.length} ${path.length === 1 ? 'jump' : 'jumps'}`);
+	}
+
+	/** Answers the mission a hailed or boarded ship has on offer. */
+	function answerOffer(id: string, accept: boolean) {
+		if (accept) ask({ type: 'mission', accept: id });
+		else sendToServer({ type: 'mission', refuse: id });
+		if (hail) hail = { ...hail, offer: undefined };
+	}
+
 	function ask(message: OrbitalVelocityClientMessage) {
 		refused = sendToServer(message) ? '' : 'Not connected to the server';
 	}
@@ -1680,7 +2013,9 @@
 		const before = jump.phase;
 		jump.step(dt, statsOf(ownShip));
 		if (jump.phase === before) return;
+		if (jump.phase === 'launch' || jump.phase === 'enter') combat.jumpOut();
 		if (jump.phase === 'tunnel') {
+			for (const id of combat.strand()) loseEscort(id, 'had no power and was left behind');
 			inHyperspace = true;
 			mapOpen = false;
 			aimAt(null);
@@ -1693,9 +2028,14 @@
 			effects.clear();
 			jumpOuts.clear();
 			shots.clear();
+			probes?.clear();
 			combat.clear();
 			wrecks.clear();
 			hunted.arrived();
+			visitTime = 0;
+			questsHere.clear();
+			hunterPlans.clear();
+			jobCalled = false;
 			chatter = [];
 			defenses.clear();
 		} else if (jump.phase === 'arrive') {
@@ -1994,7 +2334,9 @@
 			system: system.id,
 			landed: port?.id ?? null,
 			ship: { ...ownShip, fuel: Math.round(condition.fuel) },
-			...holdings
+			...holdings,
+			bits: saved.bits,
+			escorts
 		});
 	}
 
@@ -2068,7 +2410,7 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, Y, B, Z, F, Q, C, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, Y, B, Z, F, Q, P, C, I, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
 		const commands: Record<string, () => void> = {
@@ -2080,8 +2422,12 @@
 			z: boost,
 			f: fadeOut,
 			g: deployCraft,
+			e: nextEscortOrder,
+			r: sendEscorts,
 			q: nextLauncher,
+			p: probeAhead,
 			c: () => togglePanel('status'),
+			i: () => togglePanel('missions'),
 			o: () => togglePanel('options'),
 			h: () => togglePanel('help')
 		};
@@ -2093,13 +2439,13 @@
 		return true;
 	}
 
-	/** C closes the status window from inside it too. */
-	function onStatusKey(event: KeyboardEvent) {
-		if (event.key.toLowerCase() !== 'c' || event.target instanceof HTMLInputElement) return;
+	/** The key that opens the status or missions window closes it from inside it too. */
+	const closesWith = (key: string, which: 'status' | 'missions') => (event: KeyboardEvent) => {
+		if (event.key.toLowerCase() !== key || event.target instanceof HTMLInputElement) return;
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.repeat) return;
 		event.preventDefault();
-		press(() => togglePanel('status'));
-	}
+		press(() => togglePanel(which));
+	};
 
 	/** The map has the focus while it's open, so it takes the keys that close it. */
 	function onMapKey(event: KeyboardEvent) {
@@ -2427,7 +2773,7 @@
 		if (!target) return null;
 		return {
 			name: target.name,
-			detail: kindOf(target),
+			detail: holdings.surveys.includes(target.id) && canSurvey(target) ? surveyText(target) : kindOf(target),
 			distance: distanceTo(target, me),
 			wire: wires.object(target)
 		};
@@ -2472,6 +2818,10 @@
 			if (jump.hint) lines.push(jump.hint);
 		} else if (!port) {
 			if (target) lines.push(targetHint(target, me, reachFor(target)));
+			for (const { planet, cover } of probes?.underWay() ?? [])
+				lines.push(
+					`Surveying ${planet.name} · ${Math.floor(cover * 100)}% of ${SURVEY.cover * 100}% covered`
+				);
 			const beyond = gateAhead && findSystem(gateAhead.gateway?.system);
 			if (beyond) {
 				const done = Math.floor((spare?.scene.progress ?? 0) * 100);
@@ -2509,6 +2859,7 @@
 			return () => {};
 		}
 		stage = made;
+		probes = new Probes(made);
 		const onLost = () => (trouble = 'The graphics card stopped drawing. Reload the page to go on.');
 		canvas.addEventListener('webglcontextlost', onLost);
 		const marks = overlay.getContext('2d')!;
@@ -2679,6 +3030,11 @@
 			const rush = jump?.rush ?? { x: 0, y: 0 };
 			const near = zoom.now;
 			let rocks = inHyperspace ? 0 : scene.draw(viewX, viewY, w, h, rush, near);
+			if (!inHyperspace && probes?.busy)
+				stage.within(() => {
+					stage.zoom(near);
+					probes?.drawShells(w / near / 2 - viewX, h / near / 2 - viewY, now / 1000, isCalm());
+				});
 
 			// Ships and everything else in the system are drawn zoomed, with its middle at (cx, cy).
 			const [wide, tall] = [w / near, h / near];
@@ -2815,7 +3171,14 @@
 				const down = combat.downOf(id);
 				marks.fillStyle = hostile ? palette.low : palette.highlight;
 				const kind = down ? DOWN_LABELS[down] : sizeClassOf(SHIPS[ship.shipClass]).name;
-				if (!traders.has(id) || id === targetShip || id === hovered || hostile || down)
+				if (
+					!traders.has(id) ||
+					id === targetShip ||
+					id === hovered ||
+					hostile ||
+					down ||
+					combat.wingmateOf(id)
+				)
 					marks.fillText(`${nameOf(id)} · ${kind}`, sx, sy - Math.max(38, length * 0.6 * near));
 				if (id !== targetShip) continue;
 				marks.lineWidth = 2;
@@ -2882,6 +3245,7 @@
 						stage.translate(-(cx + guard.state.x), -(cy + guard.state.y));
 					}
 					jumpOuts.addLights(stage, cx, cy, wide / 2, tall / 2);
+					probes?.addLights(stage, cx, cy, now / 1000);
 					stage.translate(cx + me.x, cy + me.y);
 					shots.addFlashes(
 						stage,
@@ -3075,7 +3439,7 @@
 		{:else if panel === 'status' && shipNow}
 			<div
 				role="presentation"
-				onkeydown={onStatusKey}
+				onkeydown={closesWith('c', 'status')}
 				{@attach scrambleText(() => condition.parts.internals)}
 			>
 				<ShipStatus
@@ -3084,16 +3448,40 @@
 					now={shipNow}
 					modes={fireModes}
 					onmode={setFireMode}
-					serverNow={() => Date.now() + serverOffset}
 					landed={!!port}
 					onrearm={rearm}
+					{escorts}
+					order={escortOrder}
+					onorder={setEscortOrder}
+					ondismiss={dismissEscort}
 					onclose={() => press(() => togglePanel('status'))}
 				/>
 			</div>
 		{:else if panel === 'report'}
 			<ReportIssue context={reportContext} onclose={() => press(() => (panel = null))} />
 		{:else if panel === 'hail' && hail}
-			<HailWindow {hail} picture={drawHailed} onclose={() => press(() => (panel = null))} />
+			<HailWindow
+				{hail}
+				day={holdings.day}
+				why={hail.offer ? cantTake({ ship: ownShip, ...holdings }, hail.offer) : null}
+				picture={drawHailed}
+				onaccept={(id) => answerOffer(id, true)}
+				ondecline={(id) => answerOffer(id, false)}
+				oncapture={tryCapture}
+				onclose={() => press(() => (panel = null))}
+			/>
+		{:else if panel === 'missions'}
+			<div role="presentation" onkeydown={closesWith('i', 'missions')}>
+				<MissionLog
+					missions={holdings.missions}
+					day={holdings.day}
+					current={system}
+					{refused}
+					oncourse={courseTo}
+					onabandon={(id) => ask({ type: 'mission', abandon: id })}
+					onclose={() => press(() => togglePanel('missions'))}
+				/>
+			</div>
 		{:else if panel === 'options'}
 			<OptionsPanel
 				{options}
@@ -3163,6 +3551,8 @@
 					onjump={startJump}
 					live={rights.admin}
 					prices={seenPrices}
+					missions={holdings.missions}
+					day={holdings.day}
 					onskip={rights.test ? jumpToEnd : undefined}
 					oncodex={(picked) => {
 						toggleMap();
@@ -3187,9 +3577,9 @@
 						diagram={drawDiagram}
 						{holdings}
 						market={market?.port === here.id ? market : null}
-						{delivered}
+						news={missionNews}
 						{refused}
-						serverNow={() => Date.now() + serverOffset}
+						onrefuse={(id) => ask({ type: 'mission', refuse: id })}
 						onview={(view) => press(() => (portView = view))}
 						onswap={swapShip}
 						onfit={refit}
@@ -3197,6 +3587,10 @@
 						onaccept={(id) => ask({ type: 'mission', accept: id })}
 						onabandon={(id) => ask({ type: 'mission', abandon: id })}
 						onrearm={rearm}
+						hires={hires?.port === here.id ? hires.pilots : []}
+						{escorts}
+						onhire={(id, keep) => ask({ type: 'escort', hire: id, keep })}
+						ondismiss={dismissEscort}
 						onleave={() => press(land)}
 					/>
 				{/if}{/key}
@@ -3262,6 +3656,12 @@
 				aria-pressed={panel === 'status'}
 				title="How your ship is doing, its weapons, cargo and missions"
 				onclick={() => press(() => togglePanel('status'))}>Status</button
+			>
+			<button
+				class="game-btn-secondary"
+				aria-pressed={panel === 'missions'}
+				title="Your missions, where they go and how long they have (I)"
+				onclick={() => press(() => togglePanel('missions'))}>Missions</button
 			>
 			<button
 				class="game-btn-secondary"

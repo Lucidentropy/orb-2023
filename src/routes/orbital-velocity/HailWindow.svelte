@@ -1,4 +1,6 @@
 <script lang="ts" module>
+	import type { MissionOffer } from '$lib/types/orbitalVelocity';
+
 	/** A ship that answered. */
 	export interface Hail {
 		id: string;
@@ -8,20 +10,32 @@
 		text: string;
 		/** What the button that closes it says, if not Close channel. */
 		leave?: string;
+		/** The chance of taking the ship as an escort, 0 to 1, while that can be tried. */
+		capture?: number;
+		/** A mission the ship has for the pilot, once the server has said so. */
+		offer?: MissionOffer;
 	}
 </script>
 
 <script lang="ts">
+	import MissionOfferCard from './MissionOfferCard.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 
 	interface Props {
 		hail: Hail;
+		day: number;
+		/** Why the pilot can't take the mission on offer, if they can't. */
+		why: string | null;
 		/** Draws the ship on a square canvas this many CSS pixels wide. */
 		picture: (ctx: CanvasRenderingContext2D, size: number) => void;
+		onaccept: (id: string) => void;
+		ondecline: (id: string) => void;
+		/** Tries to take the boarded ship. */
+		oncapture: () => void;
 		onclose: () => void;
 	}
 
-	let { hail, picture, onclose }: Props = $props();
+	let { hail, day, why, picture, onaccept, ondecline, oncapture, onclose }: Props = $props();
 
 	const SIZE = 120;
 
@@ -34,12 +48,35 @@
 	}
 </script>
 
-<GameWindow title={hail.name} kicker={hail.detail} {onclose}>
-	<div class="flex items-center gap-4">
-		<canvas class="game-well size-30 shrink-0" aria-hidden="true" {@attach draw}></canvas>
-		<p class="m-0 text-xl text-white" role="status">“{hail.text}”</p>
+<GameWindow title={hail.name} kicker={hail.detail} size={hail.offer ? 'wide' : 'normal'} {onclose}>
+	<div class="flex flex-col gap-4">
+		<div class="flex items-center gap-4">
+			<canvas class="game-well size-30 shrink-0" aria-hidden="true" {@attach draw}></canvas>
+			<p class="m-0 text-xl text-white" role="status">“{hail.text}”</p>
+		</div>
+		{#if hail.offer}
+			{@const offer = hail.offer}
+			<div class="border-t border-border-faint pt-4">
+				<MissionOfferCard
+					{offer}
+					{day}
+					{why}
+					onaccept={() => onaccept(offer.id)}
+					ondecline={() => ondecline(offer.id)}
+				/>
+			</div>
+		{/if}
 	</div>
 	{#snippet actions()}
+		{#if hail.capture !== undefined}
+			<button
+				class="game-btn-primary"
+				title="If it works, the ship flies with you as an escort. If it doesn't, its crew won't let you try again."
+				onclick={oncapture}
+			>
+				Try to capture it · {Math.round(hail.capture * 100)}%
+			</button>
+		{/if}
 		<button
 			class="game-btn-secondary"
 			onclick={onclose}

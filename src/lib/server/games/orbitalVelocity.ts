@@ -1,14 +1,40 @@
 import { approach } from '$lib/orbitalVelocity/flight';
 import { AMMO, isAmmo, keptRounds, rearmOf, spendRounds } from '$lib/data/orbitalVelocity/ammo';
+import {
+	afterJump,
+	crowdTime,
+	ESCORTS,
+	hiredFrom,
+	hiresAt,
+	readCapture
+} from '$lib/data/orbitalVelocity/hiredEscorts';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
-import { counted, isCombatRecord, recordOf, standingAfter } from '$lib/data/orbitalVelocity/record';
+import {
+	counted,
+	isCombatRecord,
+	recordOf,
+	shiftStanding,
+	standingAfter
+} from '$lib/data/orbitalVelocity/record';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
+import {
+	barOffersAt,
+	boardingOfferFor,
+	shipOfferFor
+} from '$lib/data/orbitalVelocity/missionEncounters';
 import {
 	boardAt,
 	boardTime,
 	cantTake,
 	cargoSpaceOf,
-	heldTons
+	cargoText,
+	heldTons,
+	isLate,
+	landWith,
+	MISSIONS,
+	shipsDealt,
+	surveyed,
+	taken
 } from '$lib/data/orbitalVelocity/missions';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import {
@@ -21,6 +47,7 @@ import {
 import { NEW_PILOT, newShip, readPilotSave, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
 import { findSystem } from '$lib/data/orbitalVelocity/systems';
 import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { Markets } from '$lib/server/games/ovMarkets';
@@ -29,7 +56,8 @@ import { markOvPlayer } from '$lib/server/auth/users';
 import type { GameDefinition, GamePlayer } from '$lib/types/games';
 import type {
 	Gateway,
-	Mission,
+	MissionNews,
+	MissionOffer,
 	OrbitalVelocityServerMessage,
 	PilotSave,
 	SavedShip,
@@ -72,8 +100,10 @@ interface Account {
 	savedAt: number;
 	/** Has the testing bypasses: ships and jumps from anywhere, and special ships. */
 	tests: boolean;
-	/** Missions they've taken this visit, kept off the boards they see so each is only done once. */
+	/** Missions they've taken or turned down this visit, kept off what they're offered so each only comes up once. */
 	taken: Set<string>;
+	/** Missions someone has offered them in person, which they can still take. */
+	offered: Map<string, MissionOffer>;
 	/** When each kind of fight report was last taken, so a browser can't pile them up. */
 	reported: Map<string, number>;
 	/** When their time flown was last counted. */
@@ -82,6 +112,10 @@ interface Account {
 
 /** The least time between two fight reports of a kind, in ms. */
 const REPORT_GAP = { rock: 150, other: 400 };
+/** The least time between two captured ships, in ms. */
+const CAPTURE_GAP = 3000;
+/** The least time between two surveys, in ms. */
+const SURVEY_GAP = 1500;
 const MINUTE = 60_000;
 
 function finite(value: unknown): number | null {
@@ -183,6 +217,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 		const markets = new Markets();
 		let marketSavedAt = Date.now();
 		let board = boardTime(Date.now());
+		let crowd = crowdTime(Date.now());
 
 		const inSystem = (system: StarSystem) =>
 			[...pilots].filter(([, pilot]) => pilot.system === system);
@@ -232,7 +267,9 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			cargo,
 			missions,
 			standing,
-			record
+			record,
+			day,
+			surveys
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -240,17 +277,23 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			cargo,
 			missions,
 			standing,
-			record
+			record,
+			day,
+			surveys
 		});
 
-		/** The market and the missions on offer where a pilot is landed. */
+		/** The market where a pilot is landed, the missions on its board and the ones people in its bar have. */
 		function sendPort(id: string, account: Account, pilot: Pilot): void {
 			const port = portOf(pilot);
-			if (!port || !pilot.system || !account.save) return;
-			const offers = boardAt(pilot.system, port, Date.now()).filter(
-				(offer) => !account.taken.has(offer.id)
-			);
-			room.send(id, { type: 'port', port: port.id, prices: markets.pricesAt(port), offers });
+			const { save } = account;
+			if (!port || !pilot.system || !save) return;
+			const now = Date.now();
+			const open = (offer: MissionOffer) =>
+				!account.taken.has(offer.id) && !save.missions.some((mission) => mission.id === offer.id);
+			const offers = boardAt(pilot.system, port, now, save.standing).filter(open);
+			const bar = barOffersAt(pilot.system, port, now, save).filter(open);
+			for (const offer of bar) account.offered.set(offer.id, offer);
+			room.send(id, { type: 'port', port: port.id, prices: markets.pricesAt(port), offers, bar });
 		}
 
 		/** Tells everyone landed at a port what it's selling for now. */
@@ -269,30 +312,132 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 
 		const refuse = (id: string, text: string) => room.send(id, { type: 'refused', text });
 
-		/** Pays for the missions that end here, and drops those that ran out of time. */
+		/** The pilots for hire in the bar where a pilot is landed, less those they've already hired. */
+		function sendHires(id: string, account: Account, pilot: Pilot): void {
+			const port = portOf(pilot);
+			if (!port || !account.save) return;
+			const pilots = hiresAt(port, Date.now()).filter((offer) => !account.taken.has(offer.id));
+			room.send(id, { type: 'hires', port: port.id, pilots });
+		}
+
+		/** Keeps a change to a pilot's escorts and tells them who flies with them now. */
+		function keepEscorts(id: string, account: Account, save: PilotSave, left?: string[]): void {
+			keep(id, account, save);
+			room.send(id, { type: 'escorts', escorts: save.escorts, ...(left?.length ? { left } : {}) });
+		}
+
+		/** Hires a pilot from the bar, takes on a captured ship, or lets an escort go. */
+		function escort(id: string, account: Account, update: Record<string, unknown>): void {
+			const save = account.save!;
+			const pilot = pilots.get(id);
+			if (typeof update.release === 'string') {
+				const escorts = save.escorts.filter((one) => one.id !== update.release);
+				if (escorts.length === save.escorts.length) return;
+				const record = counted(save.record, { escortsLost: update.lost === true ? 1 : 0 });
+				return keepEscorts(id, account, { ...save, escorts, record });
+			}
+			const full = save.escorts.length >= ESCORTS.most;
+			if ('capture' in update) {
+				const now = Date.now();
+				if (now - (account.reported.get('capture') ?? 0) < CAPTURE_GAP) return;
+				if (full) return refuse(id, `No more than ${ESCORTS.most} ships can fly with you`);
+				const captured = readCapture(update.capture, save.escorts);
+				if (!captured) return;
+				account.reported.set('capture', now);
+				return keepEscorts(id, account, { ...save, escorts: [...save.escorts, captured] });
+			}
+			const port = pilot && portOf(pilot);
+			if (!pilot || !port) return refuse(id, 'Pilots are hired in a bar');
+			const offer = hiresAt(port, Date.now()).find((offer) => offer.id === update.hire);
+			if (!offer || account.taken.has(offer.id)) {
+				refuse(id, 'They have left the bar');
+				return sendHires(id, account, pilot);
+			}
+			if (full) return refuse(id, `No more than ${ESCORTS.most} ships can fly with you`);
+			const stays = update.keep === true;
+			const cost = stays ? offer.keep : offer.fee;
+			if (cost > save.credits)
+				return refuse(
+					id,
+					`Costs ${formatCredits(cost)}, and you have ${formatCredits(save.credits)}`
+				);
+			account.taken.add(offer.id);
+			keepEscorts(id, account, {
+				...save,
+				credits: save.credits - cost,
+				escorts: [...save.escorts, hiredFrom(offer, stays, save.escorts)],
+				record: counted(save.record, { escortsHired: 1, escortPay: cost })
+			});
+			sendHires(id, account, pilot);
+		}
+
+		/**
+		 * A pilot's save once missions have finished or failed. Finishing pays, raises standing and
+		 * marks a story step as done; failing costs a share of the standing it would have earned.
+		 */
+		function settle(save: PilotSave, { done, failed }: MissionNews, landed = false): PilotSave {
+			const pay = done.reduce((sum, mission) => sum + mission.pay, 0);
+			let { standing } = save;
+			for (const { favor } of done)
+				if (favor) standing = shiftStanding(standing, favor.faction, favor.amount);
+			for (const { favor } of failed)
+				if (favor)
+					standing = shiftStanding(standing, favor.faction, -favor.amount * MISSIONS.favorLost);
+			const stories = done.flatMap(({ story }) => (story ? [story] : []));
+			return {
+				...save,
+				credits: save.credits + pay,
+				standing,
+				bits: stories.length ? [...new Set([...save.bits, ...stories])] : save.bits,
+				record: counted(save.record, {
+					landings: landed ? 1 : 0,
+					missionsDone: done.length,
+					missionsFailed: failed.length,
+					missionPay: pay
+				})
+			};
+		}
+
+		const tell = (id: string, news: MissionNews) => {
+			if (news.done.length || news.failed.length || news.notes.length)
+				room.send(id, { type: 'missions', ...news });
+		};
+
+		/** Keeps a save whose date has moved on, less the missions that have run out of days. */
+		function expire(id: string, account: Account, save: PilotSave): void {
+			const failed = save.missions.filter((mission) => isLate(mission, save.day));
+			const news = { done: [], failed, notes: [] };
+			const missions = save.missions.filter((mission) => !failed.includes(mission));
+			keep(id, account, settle({ ...save, missions }, news));
+			tell(id, news);
+		}
+
+		/** Moves on the missions that go to the port a pilot has landed at, and pays for the ones that end there. */
 		function arrive(id: string, account: Account, pilot: Pilot): void {
 			const save = account.save!;
-			const now = Date.now();
-			const done: Mission[] = [];
-			const late: Mission[] = [];
-			const missions = save.missions.filter((mission) => {
-				const over = mission.deadline !== null && now > mission.deadline;
-				const here =
-					mission.to.system === pilot.system?.id && mission.to.port === pilot.ship.landed;
-				if (over) late.push(mission);
-				else if (here) done.push(mission);
-				return !over && !here;
-			});
-			const pay = done.reduce((sum, { pay }) => sum + pay, 0);
-			const record = counted(save.record, {
-				landings: 1,
-				missionsDone: done.length,
-				missionsFailed: late.length,
-				missionPay: pay
-			});
-			keep(id, account, { ...save, credits: save.credits + pay, missions, record });
-			if (done.length || late.length) room.send(id, { type: 'delivered', done, late });
+			const at = { system: pilot.system?.id ?? '', port: pilot.ship.landed ?? '' };
+			const news: MissionNews = { done: [], failed: [], notes: [] };
+			// One at a time, so that what comes off makes room for what comes aboard.
+			let missions = save.missions;
+			for (const mission of save.missions) {
+				const others = missions.filter((other) => other.id !== mission.id);
+				if (isLate(mission, save.day)) {
+					news.failed.push(mission);
+					missions = others;
+					continue;
+				}
+				const free = cargoSpaceOf(save) - heldTons({ cargo: save.cargo, missions });
+				const after = landWith(mission, at, free);
+				news.notes.push(...after.notes);
+				if (after.done) news.done.push(after.mission);
+				missions = after.done
+					? others
+					: missions.map((other) => (other.id === mission.id ? after.mission : other));
+			}
+			keep(id, account, settle({ ...save, missions }, news, true));
+			tell(id, news);
 			sendPort(id, account, pilot);
+			sendHires(id, account, pilot);
 		}
 
 		function trade(id: string, account: Account, good: unknown, tons: unknown): void {
@@ -373,29 +518,183 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			});
 		}
 
+		/** Takes a mission from the board of the port the pilot is at, or one that someone offered them. */
 		function takeMission(id: string, account: Account, offerId: unknown): void {
 			const pilot = pilots.get(id);
 			const port = pilot && portOf(pilot);
 			const save = account.save!;
-			if (!pilot?.system || !port) return refuse(id, 'Missions are taken in port');
-			const now = Date.now();
-			const offer = boardAt(pilot.system, port, now).find((offer) => offer.id === offerId);
+			const inPerson = typeof offerId === 'string' ? account.offered.get(offerId) : undefined;
+			const posted =
+				pilot?.system && port
+					? boardAt(pilot.system, port, Date.now(), save.standing).find(
+							(offer) => offer.id === offerId
+						)
+					: undefined;
+			// What a bar offers can only be taken there.
+			const here = inPerson?.source !== 'bar' || inPerson.from.port === port?.id;
+			const offer = posted ?? (here ? inPerson : undefined);
 			if (!offer || account.taken.has(offer.id)) {
-				refuse(id, 'That mission has gone');
-				return sendPort(id, account, pilot);
+				refuse(id, inPerson || port ? 'That mission has gone' : 'Missions are taken in port');
+				if (pilot) sendPort(id, account, pilot);
+				return;
 			}
 			const why = cantTake(save, offer);
 			if (why) return refuse(id, why);
 			account.taken.add(offer.id);
-			const deadline = offer.limit === null ? null : now + offer.limit;
-			keep(id, account, { ...save, missions: [...save.missions, { ...offer, deadline }] });
-			sendPort(id, account, pilot);
+			account.offered.delete(offer.id);
+			const mission = taken(offer, save.day);
+			keep(id, account, { ...save, missions: [...save.missions, mission] });
+			const { cargo } = mission;
+			if (cargo && mission.loaded && offer.source !== 'board') {
+				const name = cargo.name[0].toUpperCase() + cargo.name.slice(1);
+				const boards =
+					cargo.kind === 'passengers'
+						? `${name} ${(cargo.count ?? 1) > 1 ? 'come' : 'comes'} aboard.`
+						: `${cargoText(cargo)} is loaded.`;
+				tell(id, { done: [], failed: [], notes: [boards] });
+			}
+			if (pilot) sendPort(id, account, pilot);
 		}
 
+		/** Gives a mission up, where it allows that. One taken for a faction costs standing with it. */
 		function abandon(id: string, account: Account, missionId: unknown): void {
 			const save = account.save!;
-			const missions = save.missions.filter((mission) => mission.id !== missionId);
-			if (missions.length !== save.missions.length) keep(id, account, { ...save, missions });
+			const mission = save.missions.find((mission) => mission.id === missionId);
+			if (!mission) return;
+			if (!mission.canAbort) return refuse(id, 'This one can’t be given up');
+			const missions = save.missions.filter((other) => other !== mission);
+			const failed = mission.favor ? [mission] : [];
+			const settled = settle({ ...save, missions }, { done: [], failed, notes: [] });
+			// Giving up isn't running out of time, so it isn't counted as that.
+			keep(id, account, { ...settled, record: save.record });
+		}
+
+		/** Turns down a mission someone offered, so they don't ask again this visit. */
+		function turnDown(id: string, account: Account, offerId: unknown): void {
+			if (typeof offerId !== 'string' || !account.offered.delete(offerId)) return;
+			account.taken.add(offerId);
+			const pilot = pilots.get(id);
+			if (pilot) sendPort(id, account, pilot);
+		}
+
+		/** Makes a pilot an offer from a ship, unless they've had it before or already have it. */
+		function propose(id: string, account: Account, ship: string, offer: MissionOffer | null): void {
+			const save = account.save!;
+			if (!offer || account.taken.has(offer.id)) return;
+			if (save.missions.some((mission) => mission.id === offer.id)) return;
+			account.offered.set(offer.id, offer);
+			room.send(id, { type: 'offer', ship, offer });
+		}
+
+		/** A ship that was hailed has a job, if it's one of the few that do. */
+		function hailed(id: string, account: Account, shipId: unknown): void {
+			const system = pilots.get(id)?.system;
+			const trader = system && traffic.get(system)?.traders.find((trader) => trader.id === shipId);
+			if (!system || !trader) return;
+			propose(id, account, trader.id, shipOfferFor(trader.id, trader.name, system, account.save!));
+		}
+
+		/** Whether enough time has gone by since the last report of a kind. */
+		function due(account: Account, kind: string, gap = REPORT_GAP.other): boolean {
+			const now = Date.now();
+			if (now - (account.reported.get(kind) ?? 0) < gap) return false;
+			account.reported.set(kind, now);
+			return true;
+		}
+
+		/**
+		 * Boarding a ship without power may turn up something to do. Fights only happen in the pilot's
+		 * own browser, so which ship it was and whether it had been fighting are taken on trust.
+		 */
+		function boarded(id: string, account: Account, update: Record<string, unknown>): void {
+			const system = pilots.get(id)?.system;
+			const { boarded: shipId, shipClass } = update;
+			if (!system || typeof shipId !== 'string' || shipId.length > 64) return;
+			if (!isShipClass(shipClass) || !due(account, 'boarding')) return;
+			const { day } = account.save!;
+			const hostile = update.hostile === true;
+			propose(id, account, shipId, boardingOfferFor(shipId, shipClass, hostile, system, day));
+		}
+
+		/**
+		 * A mission's ships have been dealt with, which the pilot's browser reports as it does fights.
+		 * They can only have been where the pilot is.
+		 */
+		function shipsDone(id: string, account: Account, missionId: unknown): void {
+			const save = account.save!;
+			const mission = save.missions.find((mission) => mission.id === missionId);
+			if (!mission?.ships || mission.shipsDone) return;
+			if (mission.ships.system !== pilots.get(id)?.system?.id) return;
+			const after = shipsDealt(mission);
+			const news: MissionNews = {
+				done: after.done ? [after.mission] : [],
+				failed: [],
+				notes: !after.done && mission.afterShips ? [mission.afterShips] : []
+			};
+			const missions = save.missions.flatMap((other) =>
+				other !== mission ? [other] : after.done ? [] : [after.mission]
+			);
+			keep(id, account, settle({ ...save, missions }, news));
+			tell(id, news);
+		}
+
+		/**
+		 * A planet has been covered by the pilot's probes, which their browser reports as it does
+		 * fights. The first survey of a planet pays, and missions that wanted it surveyed move on.
+		 */
+		function survey(id: string, account: Account, objectId: unknown): void {
+			const save = account.save!;
+			const pilot = pilots.get(id);
+			const planet = pilot?.system?.objects.find((object) => object.id === objectId);
+			if (!pilot || pilot.ship.landed || !canSurvey(planet)) return;
+			if (!effectsOf(save.ship).probes || !due(account, 'survey', SURVEY_GAP)) return;
+			const first = !save.surveys.includes(planet.id);
+			const pay = first ? surveyPay(planet) : 0;
+			const news: MissionNews = { done: [], failed: [], notes: [] };
+			const missions = save.missions.flatMap((mission) => {
+				if (mission.scan?.object !== planet.id || mission.scanDone) return [mission];
+				const after = surveyed(mission);
+				if (after.done) news.done.push(after.mission);
+				else if (mission.arrived) news.notes.push(mission.arrived);
+				return after.done ? [] : [after.mission];
+			});
+			keep(
+				id,
+				account,
+				settle(
+					{
+						...save,
+						missions,
+						credits: save.credits + pay,
+						surveys: first ? [...save.surveys, planet.id] : save.surveys,
+						record: counted(save.record, { planetsSurveyed: first ? 1 : 0, surveyPay: pay })
+					},
+					news
+				)
+			);
+			room.send(id, { type: 'surveyed', object: planet.id, pay });
+			tell(id, news);
+		}
+
+		/** A mission's ships were lost in a way that ends it: one that was to be boarded blew up. */
+		function shipsLost(id: string, account: Account, missionId: unknown): void {
+			const save = account.save!;
+			const mission = save.missions.find((mission) => mission.id === missionId);
+			if (!mission?.ships || mission.shipsDone || mission.ships.goal !== 'board') return;
+			const news = { done: [], failed: [mission], notes: [] };
+			const missions = save.missions.filter((other) => other !== mission);
+			keep(id, account, settle({ ...save, missions }, news));
+			tell(id, news);
+		}
+
+		/** Whoever a mission set on the pilot has been destroyed, and won't be back. */
+		function hunterDone(id: string, account: Account, missionId: unknown): void {
+			const save = account.save!;
+			if (!save.missions.some((mission) => mission.id === missionId && mission.hunter)) return;
+			const missions = save.missions.map((mission) =>
+				mission.id === missionId ? { ...mission, hunterDone: true } : mission
+			);
+			keep(id, account, { ...save, missions });
 		}
 
 		async function open(player: GamePlayer, account: Account): Promise<void> {
@@ -412,7 +711,9 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				console.error('[orbital-velocity] loading a pilot failed:', err);
 			}
 			account.save = save;
-			if (accounts.get(player.id) === account) room.send(player.id, holdings(save));
+			if (accounts.get(player.id) !== account) return;
+			room.send(player.id, holdings(save));
+			room.send(player.id, { type: 'escorts', escorts: save.escorts });
 		}
 
 		/** A new pilot's first save, which also marks their account as having played. */
@@ -482,6 +783,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 					savedAt: 0,
 					tests: player.rights.includes('test'),
 					taken: new Set<string>(),
+					offered: new Map<string, MissionOffer>(),
 					reported: new Map<string, number>(),
 					playedAt: Date.now()
 				};
@@ -494,7 +796,10 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				if (!player.connected) return;
 				if (pilot?.system) room.send(player.id, snapshot(pilot.system));
 				if (account?.save) room.send(player.id, holdings(account.save));
+				if (account?.save)
+					room.send(player.id, { type: 'escorts', escorts: account.save.escorts });
 				if (account && pilot) sendPort(player.id, account, pilot);
+				if (account && pilot) sendHires(player.id, account, pilot);
 			},
 			leave(player) {
 				const system = pilots.get(player.id)?.system;
@@ -513,11 +818,22 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				const update = data as Record<string, unknown>;
 				if (update.type === 'trade') return trade(player.id, account, update.good, update.tons);
 				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);
+				if (update.type === 'escort') return escort(player.id, account, update);
+				if (update.type === 'survey') return survey(player.id, account, update.object);
 				if (update.type === 'record')
 					return report(player.id, account, update.event, update.faction);
 				if (update.type === 'mission') {
-					if ('accept' in update) return takeMission(player.id, account, update.accept);
-					return abandon(player.id, account, update.abandon);
+					const { id } = player;
+					if ('accept' in update) return takeMission(id, account, update.accept);
+					if ('refuse' in update) return turnDown(id, account, update.refuse);
+					if ('hail' in update) return hailed(id, account, update.hail);
+					if ('boarded' in update) return boarded(id, account, update);
+					if ('ships' in update)
+						return update.lost === true
+							? shipsLost(id, account, update.ships)
+							: shipsDone(id, account, update.ships);
+					if ('hunter' in update) return hunterDone(id, account, update.hunter);
+					return abandon(id, account, update.abandon);
 				}
 				const system = findSystem(update.system);
 				if (!system && update.system !== null) return;
@@ -533,11 +849,23 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				const pilot: Pilot = { ship, at: Date.now(), system, from };
 				pilots.set(player.id, pilot);
 				remember(account, pilot, own);
-				if (system && previous && !previous.system && previous.from && previous.from !== system)
-					keep(player.id, account, {
+				// A jump takes a day, which may be one more than a mission had.
+				if (system && previous && !previous.system && previous.from && previous.from !== system) {
+					const { escorts, left } = afterJump(account.save.escorts);
+					const changed = escorts !== account.save.escorts;
+					expire(player.id, account, {
 						...account.save,
+						escorts,
+						day: account.save.day + 1,
 						record: counted(account.save.record, { jumps: 1 })
 					});
+					if (changed)
+						room.send(player.id, {
+							type: 'escorts',
+							escorts,
+							...(left.length ? { left: left.map(({ name }) => name) } : {})
+						});
+				}
 				if (ship.landed && (ship.landed !== previous?.ship.landed || system !== previous.system))
 					arrive(player.id, account, pilot);
 			},
@@ -571,6 +899,13 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 					for (const [id, pilot] of pilots) {
 						const account = accounts.get(id);
 						if (account) sendPort(id, account, pilot);
+					}
+				}
+				if (crowdTime(now) !== crowd) {
+					crowd = crowdTime(now);
+					for (const [id, pilot] of pilots) {
+						const account = accounts.get(id);
+						if (account) sendHires(id, account, pilot);
 					}
 				}
 			}

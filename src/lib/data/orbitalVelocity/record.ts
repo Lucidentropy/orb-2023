@@ -31,6 +31,8 @@ export const RECORD_GROUPS: { heading: string; counts: [RecordId, string][] }[] 
 			['piratesDestroyed', 'Pirates among them'],
 			['shipsDisabled', 'Ships disabled'],
 			['shipsBoarded', 'Ships boarded'],
+			['shipsCaptured', 'Ships captured'],
+			['escortsLost', 'Escorts lost'],
 			['rocksBroken', 'Rocks broken'],
 			['timesDisabled', 'Times your ship lost power'],
 			['timesDestroyed', 'Times your ship was destroyed']
@@ -45,6 +47,13 @@ export const RECORD_GROUPS: { heading: string; counts: [RecordId, string][] }[] 
 		]
 	},
 	{
+		heading: 'Exploration',
+		counts: [
+			['planetsSurveyed', 'Planets surveyed'],
+			['surveyPay', 'Earned from survey data']
+		]
+	},
+	{
 		heading: 'Work',
 		counts: [
 			['missionsDone', 'Missions done'],
@@ -55,7 +64,9 @@ export const RECORD_GROUPS: { heading: string; counts: [RecordId, string][] }[] 
 			['tradeSpent', 'Spent on goods'],
 			['tradeEarned', 'Earned from goods'],
 			['roundsBought', 'Rounds bought'],
-			['ammoSpent', 'Spent on ammunition']
+			['ammoSpent', 'Spent on ammunition'],
+			['escortsHired', 'Escorts hired'],
+			['escortPay', 'Spent on escorts']
 		]
 	}
 ];
@@ -65,14 +76,16 @@ export const RECORD_IDS = RECORD_GROUPS.flatMap(({ counts }) => counts.map(([id]
 /** Counts given in credits, which the status window shows as money. */
 export const CREDIT_COUNTS = new Set<RecordId>([
 	'missionPay',
+	'surveyPay',
 	'tradeSpent',
 	'tradeEarned',
-	'ammoSpent'
+	'ammoSpent',
+	'escortPay'
 ]);
 
 export const isCombatRecord = (value: unknown): value is CombatRecord =>
 	typeof value === 'string' &&
-	['destroyed', 'disabled', 'boarded', 'rock', 'downed', 'lost'].includes(value);
+	['destroyed', 'disabled', 'boarded', 'captured', 'rock', 'downed', 'lost'].includes(value);
 
 /** Adds to a pilot's counts. */
 export function counted(record: PilotRecord, add: PilotRecord): PilotRecord {
@@ -83,16 +96,30 @@ export function counted(record: PilotRecord, add: PilotRecord): PilotRecord {
 }
 
 /**
- * How standing changes when a pilot does something to a faction's ship: disabling or destroying one
- * lowers it, and destroying a pirate raises it with everyone else. A ship of no faction changes
+ * How standing changes when a pilot does something to a faction's ship: disabling, capturing or
+ * destroying one lowers it, and destroying a pirate raises it with everyone else. A ship of no faction changes
  * nothing.
  */
 export const STANDING_CHANGES: Partial<Record<CombatRecord, number>> = {
 	disabled: -5,
 	destroyed: -10,
-	boarded: -3
+	boarded: -3,
+	captured: -8
 };
 const PIRATE_BOUNTY = 2;
+
+/** A pilot's standing after it moves by so much with one faction. */
+export function shiftStanding(
+	standing: PilotSave['standing'],
+	faction: FactionId,
+	by: number
+): PilotSave['standing'] {
+	const next = { ...standing };
+	const level = Math.max(-STANDING_LIMIT, Math.min(STANDING_LIMIT, (next[faction] ?? 0) + by));
+	if (level) next[faction] = level;
+	else delete next[faction];
+	return next;
+}
 
 export function standingAfter(
 	standing: PilotSave['standing'],
@@ -101,16 +128,10 @@ export function standingAfter(
 ): PilotSave['standing'] {
 	const change = STANDING_CHANGES[event];
 	if (!faction || !change) return standing;
-	const next = { ...standing };
-	const shift = (id: FactionId, by: number) => {
-		const level = Math.max(-STANDING_LIMIT, Math.min(STANDING_LIMIT, (next[id] ?? 0) + by));
-		if (level) next[id] = level;
-		else delete next[id];
-	};
-	shift(faction, change);
+	let next = shiftStanding(standing, faction, change);
 	if (faction === 'pirates' && event === 'destroyed')
 		for (const id of Object.keys(FACTIONS) as FactionId[])
-			if (id !== 'pirates') shift(id, PIRATE_BOUNTY);
+			if (id !== 'pirates') next = shiftStanding(next, id, PIRATE_BOUNTY);
 	return next;
 }
 
@@ -123,6 +144,8 @@ export function recordOf(event: CombatRecord, faction: FactionId | null): PilotR
 			return { shipsDisabled: 1 };
 		case 'boarded':
 			return { shipsBoarded: 1 };
+		case 'captured':
+			return { shipsCaptured: 1 };
 		case 'rock':
 			return { rocksBroken: 1 };
 		case 'downed':

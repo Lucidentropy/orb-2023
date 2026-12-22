@@ -2,6 +2,12 @@ import type {
 	FactionId,
 	GoodId,
 	Mission,
+	MissionCargo,
+	MissionHunter,
+	MissionKind,
+	MissionPlace,
+	MissionShips,
+	MissionSource,
 	PilotRecord,
 	PilotSave,
 	SavedShip,
@@ -9,13 +15,17 @@ import type {
 	ShipStats
 } from '$lib/types/orbitalVelocity';
 import { readRounds } from './ammo';
+import { readEscorts } from './hiredEscorts';
 import { FACTIONS } from './factions';
-import { GOOD_IDS, isGood, MARKET } from './goods';
+import { GOOD_IDS, GOODS, isGood, MARKET } from './goods';
 import { RECORD_IDS, STANDING_LIMIT } from './record';
 import { isObject } from './lookTuning';
-import { placeOf } from './missions';
+import { MISSION_KINDS, stillThere } from './missions';
+import { isMissionSquad } from './missionShips';
+import { isStoryStep } from './missionStories';
 import { effectsOf, fuelCapacityOf, readFit, stockFit } from './outfits';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
+import { surveyedPlanet } from './survey';
 import { findSystem, STARTING_SYSTEM } from './systems';
 
 /** A ship straight from the shipyard. */
@@ -31,7 +41,11 @@ export const NEW_PILOT: PilotSave = {
 	cargo: {},
 	missions: [],
 	standing: {},
-	record: {}
+	record: {},
+	day: 1,
+	bits: [],
+	escorts: [],
+	surveys: []
 };
 
 /** Reads a saved pilot. Anything missing, or no longer in the game, goes back to how pilots start. */
@@ -51,7 +65,13 @@ export function readPilotSave(value: unknown): PilotSave {
 		cargo: readCargo(value.cargo),
 		missions: Array.isArray(value.missions) ? value.missions.flatMap(readMission) : [],
 		standing: readStanding(value.standing),
-		record: readRecord(value.record)
+		record: readRecord(value.record),
+		day: typeof value.day === 'number' && value.day >= 1 ? Math.floor(value.day) : 1,
+		bits: Array.isArray(value.bits) ? [...new Set(value.bits.filter(isStoryStep))] : [],
+		escorts: readEscorts(value.escorts),
+		surveys: Array.isArray(value.surveys)
+			? [...new Set(value.surveys.filter((id): id is string => !!surveyedPlanet(id)))]
+			: []
 	};
 }
 
@@ -90,36 +110,116 @@ function readCargo(value: unknown): PilotSave['cargo'] {
 	return cargo;
 }
 
-const texts = ['id', 'title', 'description', 'done'] as const;
+const text = (value: unknown) => (typeof value === 'string' ? value : null);
+const number = (value: unknown) =>
+	typeof value === 'number' && Number.isFinite(value) ? value : null;
 
-/** A mission is kept as it was taken, as long as where it goes is still in the game. */
-function readMission(value: unknown): Mission[] {
-	if (!isObject(value) || !isObject(value.from) || !isObject(value.to)) return [];
-	if (texts.some((key) => typeof value[key] !== 'string')) return [];
-	const place = (v: Record<string, unknown>) =>
-		typeof v.system === 'string' && typeof v.port === 'string'
-			? { system: v.system, port: v.port }
-			: null;
-	const [from, to] = [place(value.from), place(value.to)];
-	const tons = wholeTons(value.tons);
-	const number = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-	const [pay, jumps] = [number(value.pay), number(value.jumps)];
-	if (!from || !to || !tons || !isGood(value.good) || pay === null || jumps === null) return [];
-	const mission: Mission = {
-		...(Object.fromEntries(texts.map((key) => [key, value[key]])) as Record<
-			(typeof texts)[number],
-			string
-		>),
-		from,
-		to,
-		good: value.good as GoodId,
+const readPlace = (value: unknown): MissionPlace | null =>
+	isObject(value) && typeof value.system === 'string' && typeof value.port === 'string'
+		? { system: value.system, port: value.port }
+		: null;
+
+function readLoad(value: unknown): MissionCargo | null {
+	if (!isObject(value)) return null;
+	const [tons, name] = [wholeTons(value.tons), text(value.name)];
+	if (!tons || !name) return null;
+	const kind = value.kind === 'passengers' ? 'passengers' : 'goods';
+	return {
+		kind,
+		name,
 		tons,
-		pay: Math.max(0, Math.round(pay)),
-		jumps,
-		limit: number(value.limit),
-		deadline: number(value.deadline)
+		pickup: value.pickup === 'travel' || value.pickup === 'ship' ? value.pickup : 'start',
+		...(isGood(value.good) ? { good: value.good } : {}),
+		...(kind === 'passengers' ? { count: wholeTons(value.count) || tons } : {})
 	};
-	return placeOf(mission) ? [mission] : [];
+}
+
+/** The ships a mission brings in, or whoever it sets on the pilot. */
+function readSquad(value: unknown): MissionHunter | null {
+	if (!isObject(value) || !isMissionSquad(value.squad)) return null;
+	const name = text(value.name);
+	return name ? { squad: value.squad, name } : null;
+}
+
+function readShips(value: unknown): MissionShips | null {
+	const squad = readSquad(value);
+	if (!squad || !isObject(value) || typeof value.system !== 'string') return null;
+	return { ...squad, system: value.system, goal: value.goal === 'board' ? 'board' : 'destroy' };
+}
+
+const readScan = (value: unknown): Mission['scan'] =>
+	isObject(value) && typeof value.system === 'string' && typeof value.object === 'string'
+		? { system: value.system, object: value.object }
+		: null;
+
+function readFavor(value: unknown): Mission['favor'] {
+	if (!isObject(value) || typeof value.faction !== 'string') return null;
+	const amount = number(value.amount);
+	return Object.hasOwn(FACTIONS, value.faction) && amount
+		? { faction: value.faction as FactionId, amount }
+		: null;
+}
+
+const SOURCES: MissionSource[] = ['board', 'bar', 'ship', 'boarding', 'capture'];
+
+/**
+ * A mission is kept as it was taken, as long as everywhere it goes is still in the game. Deliveries
+ * saved before missions had kinds, with their cargo as a `good` and `tons`, are read as deliveries
+ * without a deadline.
+ */
+function readMission(value: unknown): Mission[] {
+	if (!isObject(value)) return [];
+	const [id, title, description, done] = [value.id, value.title, value.description, value.done].map(text);
+	const from = readPlace(value.from);
+	const [pay, jumps] = [number(value.pay), number(value.jumps)];
+	if (!id || !title || description === null || done === null || !from) return [];
+	if (pay === null || jumps === null) return [];
+	const old = !('cargo' in value) && isGood(value.good) && wholeTons(value.tons) > 0;
+	const cargo: MissionCargo | null = old
+		? {
+				kind: 'goods',
+				name: GOODS[value.good as GoodId].name.toLowerCase(),
+				good: value.good as GoodId,
+				tons: wholeTons(value.tons),
+				pickup: 'start'
+			}
+		: readLoad(value.cargo);
+	const giver =
+		isObject(value.giver) && typeof value.giver.name === 'string'
+			? { name: value.giver.name, look: text(value.giver.look) ?? '' }
+			: null;
+	const mission: Mission = {
+		id,
+		kind: Object.hasOwn(MISSION_KINDS, String(value.kind)) ? (value.kind as MissionKind) : 'delivery',
+		source: SOURCES.find((source) => source === value.source) ?? 'board',
+		title,
+		description,
+		done,
+		...(text(value.failed) ? { failed: value.failed as string } : {}),
+		...(text(value.arrived) ? { arrived: value.arrived as string } : {}),
+		...(text(value.afterShips) ? { afterShips: value.afterShips as string } : {}),
+		...(giver ? { giver } : {}),
+		...(isStoryStep(value.story) ? { story: value.story } : {}),
+		from,
+		to: readPlace(value.to),
+		back: readPlace(value.back),
+		cargo,
+		ships: readShips(value.ships),
+		hunter: readSquad(value.hunter),
+		scan: readScan(value.scan),
+		pay: Math.max(0, Math.round(pay)),
+		favor: readFavor(value.favor),
+		jumps,
+		days: old ? null : number(value.days),
+		canAbort: value.canAbort !== false,
+		deadline: old ? null : number(value.deadline),
+		loaded: old ? true : value.loaded === true,
+		visited: value.visited === true,
+		shipsDone: value.shipsDone === true,
+		scanDone: value.scanDone === true,
+		hunterDone: value.hunterDone === true
+	};
+	return stillThere(mission) ? [mission] : [];
 }
 
 function readShip(value: unknown): SavedShip {

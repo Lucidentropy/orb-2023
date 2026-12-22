@@ -1,0 +1,212 @@
+import type { Random } from '$lib/orbitalVelocity/random';
+import type { MissionOffer, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import { MISSIONS, offerOf, pick, placeAt, type Reach } from './missions';
+
+/** Where a story step is being offered, and what's around it. */
+export interface StoryScene {
+	random: Random;
+	system: StarSystem;
+	/** The port whose bar it's offered in, or null out in space. */
+	port: SystemObject | null;
+	/** Other ports within reach, the closest first. */
+	places: Reach[];
+	/** Systems within reach that a mission's ships could wait in. */
+	systems: { system: StarSystem; jumps: number }[];
+}
+
+/**
+ * One mission of a story. Like the Bible's control bits, finishing a step sets its `id`, and a step
+ * is only offered once everything in `needs` is set and its own `id` isn't. Steps offered in a bar
+ * turn up there with `chance` each time the bar changes; steps offered by a ship take the place of
+ * whatever job that ship would have had, with `chance`.
+ */
+export interface StoryStep {
+	id: string;
+	needs: string[];
+	source: 'bar' | 'ship';
+	chance: number;
+	/** The mission, or null where it can't be offered, such as with nowhere to send the pilot. */
+	offer: (scene: StoryScene) => Omit<MissionOffer, 'id' | 'source' | 'kind' | 'story'> | null;
+}
+
+const far = (places: Reach[], least: number) => {
+	const fits = places.filter(({ jumps }) => jumps >= least);
+	return fits.length ? fits : places;
+};
+
+const ODILE = {
+	name: 'Odile Ferrant',
+	look: 'A relay engineer with a toolkit on the stool beside her, as if it had bought its own drink.'
+};
+
+export const STORY_STEPS: StoryStep[] = [
+	// The quiet relay: an engineer, a stolen part and the people who stole it.
+	{
+		id: 'relay-1',
+		needs: [],
+		source: 'bar',
+		chance: 0.3,
+		offer({ random, system, port, places }) {
+			if (!port || !places.length) return null;
+			const to = pick(random, far(places, 2));
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'The quiet relay',
+				description: `“The navigation relay on ${to.port.name} went quiet nine days ago, and I’m the one who gets sent. My ride cancelled. Fly me and my toolkit out there and the relay office pays you when we land.”`,
+				done: `Odile has the relay’s cover off before your engines have cooled. “Somebody’s had the core out of this,” she says. “Cut clean. I’ll be in a bar somewhere, working out who.”`,
+				giver: ODILE,
+				from: placeAt({ system, port }),
+				to: placeAt(to),
+				cargo: {
+					kind: 'passengers',
+					name: 'Odile Ferrant and her toolkit',
+					tons: 2,
+					count: 1,
+					pickup: 'start'
+				},
+				pay: 3500 + to.jumps * MISSIONS.perJump,
+				jumps: to.jumps
+			});
+		}
+	},
+	{
+		id: 'relay-2',
+		needs: ['relay-1'],
+		source: 'bar',
+		chance: 0.6,
+		offer({ random, system, port, systems }) {
+			if (!port || !systems.length) return null;
+			const away = systems.filter(({ jumps }) => jumps > 0 && jumps <= 2);
+			const where = pick(random, away.length ? away : systems);
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'Brass Mallory’s scrap',
+				description: `“Found it. A scrapper called Brass Mallory sold a relay core that isn’t hers to sell, except the buyer hasn’t collected yet. She’s sitting in the ${where.system.name} system with it. Knock out her ship, go aboard and bring the core back here. Don’t blow her up, or the core goes with her.”`,
+				afterShips: `The relay core is in a crate marked SPARES. Mallory watches you carry it out and says she knows people. Bring it back to ${port.name}.`,
+				done: `Odile checks the core over twice. “It’s ours. Scratched, but ours.” She pays you out of the relay office’s account and says she’ll need one more flight.`,
+				failed: 'The core is gone, and so is whatever Odile thought of you.',
+				giver: ODILE,
+				from: placeAt({ system, port }),
+				back: placeAt({ system, port }),
+				cargo: { kind: 'goods', name: 'the relay core', tons: 2, pickup: 'ship' },
+				ships: {
+					squad: 'scrapper',
+					name: 'Brass Mallory',
+					system: where.system.id,
+					goal: 'board'
+				},
+				pay: 9000,
+				jumps: where.jumps
+			});
+		}
+	},
+	{
+		id: 'relay-3',
+		needs: ['relay-2'],
+		source: 'bar',
+		chance: 0.6,
+		offer({ random, system, port, places }) {
+			if (!port || !places.length) return null;
+			const to = pick(random, far(places, 2));
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'Lights back on',
+				description: `“One more. The core goes back in the relay on ${to.port.name}, and I go with it. Mallory’s buyer has heard, and he’s sent someone called Cato Pell to get it before we land. He’ll find us wherever we are, so fly like you mean it.”`,
+				done: `The relay comes back on with a noise like a kettle. Ships three systems away get their bearings again, and the relay office pays you as if it had been your idea all along.`,
+				failed: 'The relay stays dark, and the relay office stops returning your calls.',
+				giver: ODILE,
+				from: placeAt({ system, port }),
+				to: placeAt(to),
+				cargo: {
+					kind: 'passengers',
+					name: 'Odile Ferrant and the relay core',
+					tons: 3,
+					count: 1,
+					pickup: 'start'
+				},
+				hunter: { squad: 'raiders', name: 'Cato Pell' },
+				pay: 16000 + to.jumps * MISSIONS.perJump,
+				favor: { faction: 'white', amount: 10 },
+				jumps: to.jumps,
+				canAbort: false
+			});
+		}
+	},
+
+	// The stowaway: starts with a ship calling over the radio.
+	{
+		id: 'stowaway-1',
+		needs: [],
+		source: 'ship',
+		chance: 0.35,
+		offer({ random, system, places }) {
+			if (!places.length) return null;
+			const to = pick(random, far(places, 1));
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'The stowaway',
+				description: `“Glad you called. We found a kid in the hold this morning, about twelve, says her name is Pip and she lives on ${to.port.name}. We’re headed the other way and can’t turn round. Take her home? We’ll send her over in the shuttle, and her family can sort out the fare.”`,
+				done: `Pip is off the ship before the ramp is down. A woman at the gate hugs her, shouts at her, then presses money into your hand and says her sister owes you a drink, if you ever see her in a bar.`,
+				giver: {
+					name: 'The freighter’s captain',
+					look: 'Tired, and talking a little too fast.'
+				},
+				from: { system: system.id, port: '' },
+				to: placeAt(to),
+				cargo: { kind: 'passengers', name: 'Pip, a stowaway', tons: 1, count: 1, pickup: 'start' },
+				pay: 1800 + to.jumps * 700,
+				jumps: to.jumps
+			});
+		}
+	},
+	{
+		id: 'stowaway-2',
+		needs: ['stowaway-1'],
+		source: 'bar',
+		chance: 0.5,
+		offer({ random, system, port, systems }) {
+			if (!port || !systems.length) return null;
+			const away = systems.filter(({ jumps }) => jumps > 0 && jumps <= 2);
+			const where = pick(random, away.length ? away : systems);
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'Pip’s aunt',
+				description: `“You’re the one who brought Pip home. She didn’t stow away for fun. A man called Silas Brine has been leaning on my sister’s shop, and Pip went to find me. He works out of the ${where.system.name} system. I’d like him to stop, and I’m not fussy about how.”`,
+				afterShips: `Silas Brine won’t be leaning on anyone. Go and tell Pip’s aunt on ${port.name}.`,
+				done: `She listens, nods once and pays you more than she said she would. “Pip wants to be a pilot now. I’m blaming you for that.”`,
+				giver: {
+					name: 'Pip’s aunt',
+					look: 'A dock foreman with her sleeves rolled up, who looks at you for a long moment before she waves you over.'
+				},
+				from: placeAt({ system, port }),
+				back: placeAt({ system, port }),
+				ships: { squad: 'pair', name: 'Silas Brine', system: where.system.id, goal: 'destroy' },
+				pay: 11000,
+				jumps: where.jumps
+			});
+		}
+	}
+];
+
+/** The steps a pilot could be offered now: not done, not under way, and with all they need done. */
+export function openSteps(
+	source: StoryStep['source'],
+	bits: string[],
+	active: { story?: string }[]
+): StoryStep[] {
+	return STORY_STEPS.filter(
+		(step) =>
+			step.source === source &&
+			!bits.includes(step.id) &&
+			step.needs.every((bit) => bits.includes(bit)) &&
+			!active.some(({ story }) => story === step.id)
+	);
+}
+
+export const isStoryStep = (value: unknown): value is string =>
+	STORY_STEPS.some(({ id }) => id === value);
