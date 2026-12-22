@@ -1,9 +1,9 @@
 import { dinghyBoat } from './dinghy';
 import { chandlerDrives } from './hallamRefit';
 import { belly, clutter, funnel, lit, longGun, portholes, ribs } from './kitParts';
-import { blastWall, landingPad, launchBay } from './landingPads';
-import { dressed, tailFin } from './hullForms';
-import { mast, MIRROR, slab } from './shipParts';
+import { blastWall, fieldBays, landingPad } from './landingPads';
+import { blade, form, tailFin } from './hullForms';
+import { mast, MIRROR, slab, type ShipDesign } from './shipParts';
 import { beam } from './solidParts';
 import { flightDeck, island } from './sund';
 
@@ -206,7 +206,7 @@ export const warden = design(
 	}
 );
 
-export const drover = design(
+const droverDesign = design(
 	'drover',
 	'Drover',
 	'vey',
@@ -214,73 +214,106 @@ export const drover = design(
 	'Drums',
 	'A fast freighter with twelve sealed canisters slung along its sides. It carries half a bulk load and arrives a week sooner.',
 	(k, e, length) => {
-		const { parts, shell, hull, box, pod, link, grille, battery, station, finish } = k;
-		const h = shell(
-			[
-				[0.992, 0.02, 0.02, 0.03],
-				[0.94, 0.05, 0.045, 0.055],
-				[0.84, 0.085, 0.07, 0.08],
-				[0.6, 0.11, 0.09, 0.095],
-				[0.1, 0.12, 0.095, 0.1],
-				[-0.42, 0.13, 0.1, 0.1],
-				[-0.66, 0.16, 0.12],
-				[-0.86, 0.12, 0.09]
-			],
-			0,
-			0,
-			0.36
-		);
+		const { parts, box, battery, station, finish } = k;
+		// One smooth fuselage, pale above and graphite below, with a long tapered nose.
+		const h = form([
+			[1, 0.006, 0.004, -0.014, -0.024, 1],
+			[0.96, 0.034, 0.022, -0.01, -0.036, 0.92],
+			[0.86, 0.072, 0.052, -0.004, -0.064, 0.86],
+			[0.68, 0.104, 0.078, 0, -0.088, 0.8],
+			[0.36, 0.12, 0.092, 0, -0.096, 0.76],
+			[-0.3, 0.13, 0.096, 0, -0.1, 0.74],
+			[-0.62, 0.148, 0.104, 0, -0.1, 0.74],
+			[-0.84, 0.122, 0.086, 0, -0.082, 0.78],
+			[-0.88, 0.104, 0.072, 0, -0.068, 0.82]
+		]);
 		parts.push(
+			...h.body('hull'),
+			h.patch('trim', [-0.88, 0.97], [-168, -12], 0.002),
+			h.patch('accent', [-0.8, 0.9], [-9, -7], 0.0035),
+			h.seam(0.6),
+			...[-0.2, 0.2].map((y) => h.seam(y, [-180, 180])),
 			...flightDeck(h, 0.93, length),
-			...h.windows(34, [-0.3, 0.84], [24, 28], MIRROR),
-			...h.windows(20, [0.2, 0.8], [10, 14], MIRROR),
-			h.hoop('accent', [0.66, 0.68], 0.005),
-			...dressed(
-				{
-					front: [
-						[0.14, -0.45, 0.02],
-						[0.62, -0.7, 0.02]
-					],
-					back: [
-						[0.14, -0.8, 0.02],
-						[0.62, -0.88, 0.02]
-					],
-					thick: [0.04, 0.012]
-				},
-				{ marked: 0.12, seed: 91 }
-			),
-			...tailFin(0.25, { rear: -0.84, front: -0.5, z: 0.11, sweep: 0.1, thick: 0.016, seed: 29 })
+			// One unbroken band of tinted glass down each side, with cabin lights behind it.
+			h.patch('glass', [-0.42, 0.84], [14, 26], 0.004, { ...MIRROR, gloss: 1 }),
+			...h.windows(30, [-0.36, 0.8], [17, 23], MIRROR)
 		);
-		// A rail down each side, with six canisters clamped to it.
-		box('plating', 0.15, 0, -0.02, 0.06, 1.06, 0.05, 0.012);
-		link([0.2, 0.52, 0.03], [0.2, -0.5, 0.03], 0.01, 'trim');
+		// A dorsal fairing that sweeps up into the fin.
+		const spine = form(
+			[
+				[0.24, 0.01, 0.092, 0.07, 0.07, 1],
+				[0.06, 0.05, 0.118, 0.07, 0.07, 0.9],
+				[-0.5, 0.06, 0.13, 0.07, 0.07, 0.86],
+				[-0.82, 0.04, 0.11, 0.07, 0.07, 0.9]
+			]
+		);
+		parts.push(...spine.body('hull'), spine.patch('trim', [-0.7, 0.04], [82, 98], 0.002));
+		parts.push(
+			...tailFin(0.25, { rear: -0.84, front: -0.5, z: 0.12, sweep: 0.14, thick: 0.014, seed: 29 })
+		);
+		// Swept wings, plain but for a marked tip.
+		const wing = blade({
+			front: [
+				[0.14, -0.43, 0.02],
+				[0.62, -0.72, 0.02]
+			],
+			back: [
+				[0.14, -0.8, 0.02],
+				[0.62, -0.87, 0.02]
+			],
+			thick: [0.036, 0.01]
+		});
+		parts.push(wing.body('hull'), wing.body('faction', [0.88, 1], 0.002), wing.body('trim', [0, 0.06], 0.002));
+		// A faired sponson down each side, holding six capsules in a row.
+		const sponson = form(
+			[
+				[0.56, 0.012, 0.004, -0.024, -0.04, 1],
+				[0.5, 0.05, 0.02, -0.024, -0.064, 0.9],
+				[-0.5, 0.05, 0.02, -0.024, -0.064, 0.9],
+				[-0.58, 0.02, 0.006, -0.024, -0.04, 1]
+			],
+			0.17
+		);
+		parts.push(...sponson.body('trim'), sponson.patch('accent', [-0.46, 0.48], [-6, 6], 0.003));
 		for (let i = 0; i < 6; i++) {
 			const y = 0.42 - i * 0.17;
-			hull(
+			const can = form(
 				[
-					[y + 0.075, 0.05, 0.06, -0.02],
-					[y + 0.06, 0.07, 0.08, -0.02],
-					[y - 0.06, 0.07, 0.08, -0.02],
-					[y - 0.075, 0.05, 0.06, -0.02]
+					[y + 0.076, 0.016, 0.054, 0.016, -0.02, 0.8],
+					[y + 0.058, 0.05, 0.088, 0.016, -0.056, 0.8],
+					[y - 0.058, 0.05, 0.088, 0.016, -0.056, 0.8],
+					[y - 0.076, 0.016, 0.054, 0.016, -0.02, 0.8]
 				],
-				0.24,
-				i % 3 ? 'trim' : 'crates',
-				8
+				0.24
 			);
-			box('nozzles', 0.24, y, -0.02, 0.146, 0.016, 0.166, 0, true);
-			box('plating', 0.24, y, 0.062, 0.06, 0.08, 0.008, 0, true);
-			link([0.1, y, 0], [0.2, y, -0.02], 0.014, 'trim');
-			link([0.1, y, -0.05], [0.2, y, -0.06], 0.01, 'plating');
+			parts.push(
+				...can.body('crates'),
+				can.hoop('trim', [y + 0.04, y + 0.046], 0.0025),
+				can.hoop('trim', [y - 0.046, y - 0.04], 0.0025),
+				can.patch('windows', [y - 0.03, y + 0.03], [-4, 4], 0.003, { light: 'steady' })
+			);
 		}
-		pod(0.37, -0.86, 0.02, 0.07, 0.42);
-		grille(0.07, -0.6, 0.12, 0.07, 0.12);
-		box('plating', 0, -0.2, 0.1, 0.1, 0.6, 0.025, 0.01);
-		ribs(k, 'trim', 0, [-0.48, 0.08], 0.115, 0.08, 0.006, 14, 0.008, true);
-		belly(k, [-0.7, 0.62], 0.1, -0.09, 0.04, 109);
-		battery(0, 0.997, -0.05, 0.01);
+		// Smooth engine nacelles with a lit ring around each intake.
+		const nacelle = form(
+			[
+				[-0.42, 0.024, 0.044, 0.02, -0.004, 1],
+				[-0.48, 0.062, 0.078, 0.02, -0.038, 0.95],
+				[-0.8, 0.068, 0.084, 0.02, -0.044, 0.95],
+				[-0.87, 0.056, 0.072, 0.02, -0.032, 1]
+			],
+			0.37
+		);
+		parts.push(
+			...nacelle.body('hull'),
+			nacelle.patch('trim', [-0.87, -0.46], [-160, -20], 0.002),
+			nacelle.hoop('accent', [-0.52, -0.508], 0.003),
+			nacelle.hoop('trim', [-0.84, -0.82], 0.004)
+		);
+		box('windows', 0, 0.1, -0.098, 0.02, 0.5, 0.004, 0, true);
+		battery(0, 0.997, -0.04, 0.01);
 		station(0, 0.34, 0.11, 0.026);
-		station(0, -0.2, 0.125, 0.026);
-		station(0.24, -0.43, 0.075, 0.026);
+		station(0, -0.2, 0.15, 0.026);
+		station(0.24, -0.43, 0.104, 0.026);
 		return finish(
 			e,
 			[
@@ -295,6 +328,23 @@ export const drover = design(
 		);
 	}
 );
+
+/** Vey's flagship freighter wears gloss paint in pearl and graphite rather than the yard's plating. */
+export const drover = {
+	...droverDesign,
+	model: {
+		...droverDesign.model,
+		finish: 2,
+		colors: {
+			...droverDesign.model.colors,
+			hull: [0.8, 0.8, 0.79],
+			trim: [0.17, 0.18, 0.2],
+			plating: [0.1, 0.105, 0.115],
+			crates: [0.5, 0.52, 0.55],
+			glass: [0.01, 0.025, 0.04]
+		}
+	}
+} satisfies ShipDesign;
 
 export const mortar = design(
 	'mortar',
@@ -444,7 +494,7 @@ export const mortar = design(
 	}
 );
 
-export const caravan = design(
+const caravanDesign = design(
 	'caravan',
 	'Caravan',
 	'hallam',
@@ -484,9 +534,9 @@ export const caravan = design(
 		}
 		link([0.212, 0.68, 0.172], [0.212, -0.5, 0.172], 0.004, 'trim');
 		ribs(k, 'trim', 0.212, [-0.5, 0.68], 0.168, 0.006, 0.012, 32, 0.004, true);
-		// Launch bays along both sides, with the hangar's own decks of cabins above them.
+		// Rows of small fighter bays along both sides behind forcefields, under the hangar's cabins.
 		box('plating', 0.262, 0.08, 0.108, 0.07, 1.06, 0.02, 0.006);
-		for (const y of [0.42, 0.08, -0.26]) launchBay(k, 0.24, y, 0.018, [0.27, 0.11], 0.062);
+		fieldBays(k, 0.244, [0.08, 0.016], [11, 2], [0.078, 0.04], 0.03);
 		portholes(k, 0.297, [-0.42, 0.58], 0.108, 60, 0.006);
 		clutter(k, 139, [0.25, 0.29], [-0.4, 0.56], 0.118, 0.014, 20);
 		// Freight cells slung below the hangar.
@@ -535,6 +585,15 @@ export const caravan = design(
 		);
 	}
 );
+
+/** The Caravan's glass is the blue of its bays' forcefields. */
+export const caravan = {
+	...caravanDesign,
+	model: {
+		...caravanDesign.model,
+		colors: { ...caravanDesign.model.colors, glass: [0.05, 0.3, 0.85] }
+	}
+} satisfies ShipDesign;
 
 export const crucible = design(
 	'crucible',

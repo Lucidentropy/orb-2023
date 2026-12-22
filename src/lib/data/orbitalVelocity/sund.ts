@@ -154,7 +154,8 @@ export function design(
 	description: string,
 	style: Parameters<typeof engineType>[0],
 	build: (kit: ReturnType<typeof yard>, engine: number) => ShipShape,
-	dark = false
+	dark = false,
+	finish = 0
 ): ShipDesign {
 	return {
 		id,
@@ -173,6 +174,7 @@ export function design(
 				crates: [0.52, 0.125, 0.042],
 				otherCrates: [0.11, 0.26, 0.24]
 			},
+			finish,
 			details: { engine: engineType(style) },
 			build: ({ engine }) => build(yard(), engine)
 		}
@@ -780,7 +782,7 @@ export const mantle = design(
 	'mantle',
 	'Mantle',
 	5,
-	'The central armor runs unbroken from the command blister to the ram. The gunners work in open wells along both sides.',
+	'A line warship in heavy armor that runs unbroken from the command blister to the prow. The gunners work in open wells along both sides.',
 	'Drums',
 	({ parts, shell, box, panel, link, grille, station, battery, finish }, e) => {
 		const spine = shell(
@@ -815,7 +817,32 @@ export const mantle = design(
 			0.08
 		);
 		parts.push(...deck.windows(44, [-0.68, 0.36], [1, 6], MIRROR));
-		// The ram: a keel blade with a bright edge under layered cheek armor, and a lookout above.
+		// An armor belt in sections along both deck edges, and stepped plates down the spine.
+		for (let i = 0; i < 15; i++) {
+			const [a, b] = [-0.74 + i * 0.11, -0.74 + i * 0.11 + 0.098];
+			const [wa, wb] = [deck.at(a)[1], deck.at(b)[1]];
+			panel(
+				i % 4 === 2 ? 'plating' : 'hull',
+				[
+					[wa - 0.03, a],
+					[wa + 0.007, a],
+					[wb + 0.007, b],
+					[wb - 0.03, b]
+				],
+				-0.064,
+				-0.008,
+				0.8
+			);
+			box('trim', (wa + wb) / 2 + 0.006, (a + b) / 2, -0.036, 0.006, 0.07, 0.008, 0, true);
+		}
+		for (let i = 0; i < 9; i++) {
+			const [a, b] = [0.14 + i * 0.08, 0.14 + i * 0.08 + 0.07];
+			parts.push(
+				spine.patch(i % 3 === 1 ? 'plating' : 'hull', [a, b], [62, 118], 0.012),
+				spine.patch('trim', [b - 0.012, b], [66, 114], 0.016)
+			);
+		}
+		// The prow: a keel blade with a bright edge under layered cheek armor, and a lookout above.
 		parts.push(
 			slab(
 				'plating',
@@ -938,7 +965,9 @@ export const mantle = design(
 			],
 			[0.381, -0.508, -0.01]
 		);
-	}
+	},
+	false,
+	1
 );
 
 export const pilot = design(

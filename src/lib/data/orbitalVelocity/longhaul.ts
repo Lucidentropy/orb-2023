@@ -567,6 +567,45 @@ const bridge = (y: number): ModelPart[] => [
 	beam('trim', [-0.014, y, 0.304], [-0.014, y, 0.344], 0.002, 0.001, fine)
 ];
 
+/** The outline of the whole stern seen from behind, right half, clockwise from the top. */
+const STERN: Span[] = [
+	[0, 0.246],
+	[0.088, 0.246],
+	[0.12, 0.22],
+	[0.162, 0.045],
+	[0.182, 0.045],
+	[0.212, 0.028],
+	[0.212, -0.04],
+	[0.186, -0.056],
+	[0.167, -0.056],
+	[0.164, -0.16],
+	[0.118, -0.248],
+	[0, -0.248]
+];
+/** Where the stern's back wall stands, inside the rim that runs on to the end. */
+const STERN_WALL = -0.876;
+const STERN_END = -0.95;
+
+/**
+ * A wall along the stern's outline from `back` to `front`, between `outer` and `inner`, measured
+ * inward from the outline.
+ */
+function rim(color: Paint, [back, front]: Span, [outer, inner]: Span, more: More = {}): ModelPart[] {
+	return STERN.slice(1).map((b, i) => {
+		const a = STERN[i];
+		const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+		const length = Math.hypot(dx, dz);
+		const [nx, nz] = [dz / length, -dx / length];
+		const quad = (y: number): Point[] => [
+			[a[0] + nx * outer, y, a[1] + nz * outer],
+			[b[0] + nx * outer, y, b[1] + nz * outer],
+			[b[0] + nx * inner, y, b[1] + nz * inner],
+			[a[0] + nx * inner, y, a[1] + nz * inner]
+		];
+		return solid(color, quad(back), quad(front), { ...both, ...more });
+	});
+}
+
 /** The stern: a block taller than the hull, an engine deck around it and a bridge on top. */
 function stern(): ModelPart[] {
 	const upper = (y: number, grow = 0, roof = 0.246): Slice => [
@@ -610,9 +649,17 @@ function stern(): ModelPart[] {
 	return [
 		// A low shoulder in front, then the block itself.
 		...loft('hull', [upper(-0.79, 0, 0.215), upper(-0.735, 0, 0.215)]),
-		...loft('hull', [upper(-0.945), upper(-0.782), upper(-0.772, -0.012)]),
-		...loft('crates', [upper(-0.95, 0.004), upper(-0.938, 0.004)], SMOOTH),
-		...loft('plating', [upper(-0.953, -0.005), upper(-0.94, -0.005)]),
+		...loft('hull', [upper(STERN_WALL), upper(-0.782), upper(-0.772, -0.012)]),
+		// The back is set in behind a rim, so the drives sit in a recess that shows them whole.
+		...rim('hull', [STERN_END, STERN_WALL + 0.004], [0, 0.014]),
+		...rim('crates', [STERN_END - 0.001, STERN_END + 0.012], [-0.003, 0.004], SMOOTH),
+		...rim('plating', [STERN_END - 0.003, STERN_END + 0.004], [0.006, 0.018]),
+		...rim('otherCrates', [STERN_WALL - 0.06, STERN_WALL - 0.054], [0.013, 0.017], LIT),
+		...loft('nozzles', [
+			[STERN_WALL - 0.003, STERN],
+			[STERN_WALL + 0.002, STERN]
+		]),
+		block('plating', [0, STERN_WALL - 0.004, 0.04], [0.33, 0.008, 0.008], fine),
 		...line(
 			[
 				[-0.765, 0.05],
@@ -637,33 +684,14 @@ function stern(): ModelPart[] {
 			sideDrum('crates', y, 0.062, 0.004, [0.16, 0.168], { ...fineBoth, ...SMOOTH })
 		]),
 
-		...loft('hull', [deck(-0.945, 0.212), deck(-0.79, 0.212), deck(-0.74, 0.198)]),
-		...loft('crates', [deck(-0.95, 0.212, 0.003), deck(-0.935, 0.212, 0.003)], SMOOTH),
-		...loft('plating', [deck(-0.953, 0.212, -0.005), deck(-0.94, 0.212, -0.005)]),
+		...loft('hull', [deck(STERN_WALL, 0.212), deck(-0.79, 0.212), deck(-0.74, 0.198)]),
 		block('crates', [0.2, -0.865, 0.039], [0.012, 0.15, 0.008], MIRROR),
 		...[-0.915, -0.885, -0.855, -0.825, -0.795].map((y) =>
 			block('plating', [0.211, y, -0.012], [0.01, 0.012, 0.05], MIRROR)
 		),
 
-		// The lower block, whose back leans forward toward the bottom.
-		...loft('hull', [lower(-0.905, -0.248), lower(-0.8, -0.248), lower(-0.74, -0.215)]),
-		solid(
-			'hull',
-			[
-				[-0.168, -0.945, -0.03],
-				[0.168, -0.945, -0.03],
-				[0.168, -0.9, -0.03],
-				[-0.168, -0.9, -0.03]
-			],
-			[
-				[-0.118, -0.908, -0.246],
-				[0.118, -0.908, -0.246],
-				[0.118, -0.9, -0.246],
-				[-0.118, -0.9, -0.246]
-			]
-		),
-		beam('crates', [0.166, -0.94, -0.05], [0.163, -0.918, -0.165], 0.005, 0.005, PAINTED),
-		beam('crates', [0.163, -0.918, -0.165], [0.119, -0.906, -0.246], 0.005, 0.005, PAINTED),
+		// The lower block.
+		...loft('hull', [lower(STERN_WALL, -0.248), lower(-0.8, -0.248), lower(-0.74, -0.215)]),
 		beam('crates', [0.168, -0.765, -0.06], [0.166, -0.765, -0.15], 0.004, 0.004, PAINTED),
 		beam('crates', [0.166, -0.765, -0.15], [0.158, -0.79, -0.172], 0.004, 0.004, PAINTED),
 		block('plating', [0.166, -0.845, -0.11], [0.008, 0.105, 0.07], MIRROR),
@@ -725,15 +753,21 @@ export const LONGHAUL: ShipDesign = {
 			keel: { label: 'Keel fin', min: 0.6, max: 1.3, step: 0.05, start: 1 }
 		},
 		build: ({ engine, cargo: pods, panes, keel }) => {
-			const main = capitalDrive(engine, [
-				[0.15, -0.9, -0.008, 0.036],
-				[0, -0.905, -0.008, 0.034],
-				[0.055, -0.92, 0.15, 0.021],
-				[0.085, -0.92, 0.085, 0.021],
-				[0.03, -0.92, 0.085, 0.014],
-				[0.085, -0.9, -0.125, 0.021],
-				[0.055, -0.895, -0.19, 0.019]
-			]);
+			// Each drive's mount meets the stern's back wall, inside the rim.
+			const main = capitalDrive(
+				engine,
+				(
+					[
+						[0.15, -0.008, 0.036],
+						[0, -0.008, 0.034],
+						[0.055, 0.15, 0.021],
+						[0.085, 0.085, 0.021],
+						[0.03, 0.085, 0.014],
+						[0.085, -0.125, 0.021],
+						[0.055, -0.19, 0.019]
+					] as const
+				).map(([x, z, r]): [number, number, number, number] => [x, STERN_WALL - 0.004 - r * 0.5, z, r])
+			);
 			const slowing = retroDrive([
 				[0.1, 0.772, -0.13, 0.007],
 				[0.186, 0.6, -0.02, 0.006],

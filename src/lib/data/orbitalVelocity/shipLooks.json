@@ -141,8 +141,8 @@
 		"wear": 0.12
 	},
 	"drover": {
-		"panelLines": 0.55,
-		"wear": 0.12
+		"panelLines": 0.08,
+		"wear": 0.02
 	},
 	"mortar": {
 		"panelLines": 0.55,

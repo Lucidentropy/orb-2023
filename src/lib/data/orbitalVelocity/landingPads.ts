@@ -147,3 +147,43 @@ export function launchBay(
 			k.parts.push(lit(x + out * (0.2 + i * 0.4), rail, z - h * 0.44, 0.004, l * 0.02, h * 0.05));
 	}
 }
+
+/**
+ * A wall of small bays in a flat side at `x`, `rows` high and `columns` long around (`y`, `z`), each
+ * a lit cave closed by a see-through forcefield in the glass color, with glowing emitters along its
+ * edges.
+ */
+export function fieldBays(
+	k: Kit,
+	x: number,
+	[y, z]: [number, number],
+	[columns, rows]: [number, number],
+	[l, h]: [number, number],
+	out: number
+) {
+	const [pitch, rise] = [l * 1.13, h * 1.26];
+	const [long, tall] = [pitch * columns, rise * rows];
+	const glow = { light: 'steady', mirror: true } as const;
+	k.box('plating', x - 0.004, y, z, 0.012, long + 0.02, tall + 0.016, 0.004);
+	for (let row = 0; row <= rows; row++) {
+		const at = z - tall / 2 + row * rise;
+		k.box('hull', x + out / 2, y, at, out, long + 0.012, rise - h, 0.002);
+		k.parts.push(block('glass', [x + out * 0.86, y, at], [out * 0.3, long, (rise - h) * 0.5], glow));
+	}
+	for (let column = 0; column <= columns; column++)
+		k.box('hull', x + out / 2, y - long / 2 + column * pitch, z, out, pitch - l, tall, 0.002);
+	for (let column = 0; column < columns; column++) {
+		const at = y - long / 2 + (column + 0.5) * pitch;
+		for (let row = 0; row < rows; row++) {
+			const level = z - tall / 2 + (row + 0.5) * rise;
+			k.parts.push(block('glass', [x + 0.002, at, level], [0.004, l, h], glow));
+			k.box('nozzles', x + 0.005, at, level - h * 0.14, 0.003, l * 0.5, h * 0.64, 0, true);
+			k.parts.push(
+				lit(x + 0.008, at, level + h * 0.4, 0.004, l * 0.8, h * 0.06),
+				block('glass', [x + out * 0.7, at, level], [0.003, l, h], { clear: true, mirror: true })
+			);
+			if ((column + row) % 3 === 0)
+				k.box('crates', x + out + 0.001, at - l * 0.62, level, 0.003, l * 0.08, h * 0.3, 0, true);
+		}
+	}
+}

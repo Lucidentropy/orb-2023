@@ -15,6 +15,7 @@ import {
 	MIRROR,
 	pair,
 	pipes,
+	plate,
 	ribs,
 	retroDrive,
 	ROUND,
@@ -130,7 +131,7 @@ export const TANKER: ShipDesign = {
 	model: {
 		colors: hallamPaint,
 		details: {
-			engine: engineType('Clusters'),
+			engine: engineType('Bells'),
 			rows: { label: 'Rings of tanks', min: 2, max: 7, step: 1, start: 5 },
 			around: { label: 'Tanks in each ring', min: 4, max: 8, step: 1, start: 6 }
 		},
@@ -168,14 +169,59 @@ export const TANKER: ShipDesign = {
 					)
 				];
 			}).flat();
-			const stern = block('hull', [0, -0.8, 0], [0.56, 0.26, 0.42], {
-				front: [0.9, 0.9],
-				bevel: 0.12
-			});
-			const main = capitalDrive(engine, [
-				[0.17, -0.91, 0, 0.08],
-				[0, -0.91, 0.1, 0.045]
+			// A faceted engine section that narrows off the last ring of tanks and flares to the drives.
+			const stern = prismHull([
+				[-0.655, 0.18, 0.15, -0.15, 0.4],
+				[-0.69, 0.29, 0.2, -0.19, 0.32],
+				[-0.81, 0.32, 0.21, -0.2, 0.3],
+				[-0.875, 0.3, 0.18, -0.18, 0.34],
+				[-0.9, 0.26, 0.15, -0.15, 0.4]
 			]);
+			const nozzles: [number, number, number, number][] = [
+				[0, -0.93, 0, 0.1],
+				[0.19, -0.925, 0, 0.072]
+			];
+			const main = capitalDrive(engine, nozzles);
+			const aft: ModelPart[] = [
+				...stern.body('hull'),
+				stern.band('accent', [-0.75, -0.73], 0.004),
+				stern.band('plating', [-0.69, -0.675], 0.006),
+				stern.band('trim', [-0.89, -0.875], 0.006),
+				...[2, 6].flatMap((face) => [
+					stern.panel('plating', [-0.86, -0.7], face, [0.12, 0.88], 0.004),
+					...stern.windows(6, [-0.85, -0.76], face, [0.55, 0.8])
+				]),
+				...stern.ribs('trim', 6, [-0.86, -0.7], 4, [0.15, 0.85], 0.008, 0.005),
+				// The drive plate: a dark recess with each nozzle in a shroud and a lit ring.
+				block('nozzles', [0, -0.9, 0], [0.48, 0.012, 0.26], { bevel: 0.02 }),
+				...nozzles.flatMap(([x, , z, r]): ModelPart[] => [
+					{ ring: r * 0.62, tube: [r * 0.32, 0.05], at: [x, -0.905, z], color: 'plating', mirror: !!x },
+					{ ring: r * 0.62 + r * 0.16, tube: [r * 0.05, 0.052], at: [x, -0.905, z], color: 'trim', mirror: !!x },
+					{
+						ring: r * 0.5,
+						tube: [r * 0.04, 0.006],
+						at: [x, -0.928, z],
+						color: 'windows',
+						light: 'steady',
+						mirror: !!x
+					}
+				]),
+				// Radiator fins swept out from both flanks.
+				...[0.08, -0.08].flatMap((z) => [
+					plate(
+						'plating',
+						[
+							[0.3, -0.7],
+							[0.47, -0.75],
+							[0.47, -0.85],
+							[0.3, -0.87]
+						],
+						[z - 0.004, z + 0.004],
+						{ ...MIRROR, surface: 'radiator' }
+					),
+					block('trim', [0.47, -0.8, z], [0.012, 0.11, 0.014], { ...MIRROR, bevel: 0.003 })
+				])
+			];
 			const slowing = retroDrive([
 				[0.09, 0.965, -0.045, 0.014],
 				[0.158, 0.76, -0.06, 0.012, true]
@@ -188,12 +234,11 @@ export const TANKER: ShipDesign = {
 					block('trim', [0, 0.62, 0], [0.18, 0.12, 0.18], ROUND),
 					...tankerBow(),
 					...manifold(rows),
-					stern,
-					band(stern, [0.36, 0.5], 'accent', 0.016),
+					...aft,
 					...bridge([0, -0.76, 0.2], [0.24, 0.16, 0.17]),
 					...main.nozzles,
 					...slowing.nozzles,
-					...sideLights(0.28, -0.76, 0, 0.38)
+					...sideLights(0.47, -0.8, 0.09, 0.38)
 				],
 				engines: main.engines,
 				retros: slowing.retros,
