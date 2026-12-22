@@ -53,7 +53,9 @@
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
 		Asteroid,
+		CombatRecord,
 		FactionId,
+		FireMode,
 		LinearColor,
 		MarketPrice,
 		Mission,
@@ -66,6 +68,7 @@
 		OvShipsMessage,
 		PilotHoldings,
 		PilotSave,
+		SavedShip,
 		ShipClass,
 		ShipClassId,
 		ShipFit,
@@ -76,6 +79,7 @@
 		Weapon,
 		WeaponId
 	} from '$lib/types/orbitalVelocity';
+	import { keptRounds, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
 	import ChangeLog from './ChangeLog.svelte';
 	import Codex from './Codex.svelte';
 	import {
@@ -118,6 +122,9 @@
 	import { Shots, type ShotHit } from './shots';
 	import { NpcCombat, wingOf, type CombatEvent, type Foe } from './npcCombat';
 	import { isStrained, onShip, zoneAt, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
+	import { drawInterference, Malfunctions, type ShipSystem } from './malfunctions';
+	import { Magazine } from './npcWeapons';
+	import { scrambleText } from './scrambleText';
 	import { Hunted } from './hunters';
 	import { showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
@@ -126,6 +133,7 @@
 	import './gameUi.css';
 	import ReportIssue from './ReportIssue.svelte';
 	import ShipLineup from './ShipLineup.svelte';
+	import ShipStatus, { type ShipNow } from './ShipStatus.svelte';
 	import ShipTuner from './ShipTuner.svelte';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import SystemMap from './SystemMap.svelte';
@@ -173,6 +181,12 @@
 	const EXPLORED_KEY = 'orbital-velocity:explored';
 	const CHARTED_KEY = 'orbital-velocity:charted';
 	const HELPED_KEY = 'orbital-velocity-helped';
+	/** How the pilot has each ship's hardpoints firing, by ship class. */
+	const FIRE_MODES_KEY = 'orbital-velocity:fire-modes';
+	/** How well the internals work after the ship lost power, until a port mends them. */
+	const WRECKED_INTERNALS = 0.2;
+	/** Times a second the ship status window is brought up to date. */
+	const STATUS_RATE = 4;
 
 	interface Props {
 		/** Part of a page rather than filling the window. */
@@ -239,11 +253,13 @@
 	let craftName = $derived(wingOf(ownShip.shipClass).fighters ? 'Fighters' : 'Drones');
 	let shipClass = $derived(ownShip.shipClass);
 	let portView = $state<PortView>('port');
-	/** Credits, cargo and missions, as the server last said. */
+	/** Credits, cargo, missions, standing and lifetime counts, as the server last said. */
 	let holdings = $state.raw<PilotHoldings>({
 		credits: saved.credits,
 		cargo: saved.cargo,
-		missions: saved.missions
+		missions: saved.missions,
+		standing: saved.standing,
+		record: saved.record
 	});
 	/** The server's clock less this one's, which deadlines are counted on. */
 	let serverOffset = 0;
@@ -271,6 +287,7 @@
 		| 'system'
 		| 'hail'
 		| 'report'
+		| 'status'
 		| null
 	>(null);
 	/** The ship that last answered a hail. */
@@ -317,11 +334,51 @@
 	const hunted = new Hunted();
 	/** The launcher that the launch key fires, or null for all of them. */
 	let launcher: WeaponId | null = null;
+	/** Rounds on the own hardpoints, bought in port, and the charge its energy weapons fire on. */
+	let magazine = new Magazine(
+		weaponsOn(saved.ship),
+		SHIPS[saved.ship.shipClass].stats.length,
+		saved.ship.rounds
+	);
+	/** Rounds fired from each hardpoint that the server hasn't been told about yet. */
+	let spentRounds: number[] = [];
+	/** How each of the own ship's hardpoints fires, kept in this browser for each ship class. */
+	let fireModes = $state.raw<FireMode[]>([]);
+	$effect(() => {
+		const id = shipClass;
+		untrack(() => (fireModes = savedFireModes()[id] ?? []));
+	});
+	/** How the own ship is doing, for the status window while it's open. */
+	let shipNow = $state.raw<ShipNow | null>(null);
+	$effect(() => {
+		if (panel !== 'status') return;
+		const take = () =>
+			(shipNow = {
+				shield: condition.shield,
+				health: condition.health,
+				parts: { ...condition.parts },
+				fuel: condition.fuel,
+				stalled: condition.stalled,
+				derelict: condition.derelict,
+				breaking: condition.breaking,
+				afterburner: afterburner.charge,
+				speed: Math.hypot(me.vx, me.vy),
+				power: magazine.capacity ? magazine.charge : null,
+				rounds: hardpointsOf(ownShip.shipClass).map((_, index) => magazine.roundsOf(index))
+			});
+		take();
+		const timer = setInterval(take, 1000 / STATUS_RATE);
+		return () => clearInterval(timer);
+	});
 	const defenses = new DefenseTurrets();
 	const afterburner = new Afterburner();
+	/** What the own ship's damaged internals knock out, now and then. */
+	const malfunctions = new Malfunctions();
 	const fade = new Fade();
 	/** Every ship has Fade for now, to test it, until it's sold somewhere. */
 	const EVERYONE_FADES = true;
+	/** Running out of rounds or power doesn't stop the own ship firing yet, while how it looks is tested. */
+	const AMMO_STOPS_FIRING = false;
 	const condition = new Condition(saved.ship);
 	const wires = new Wireframes();
 	/** Whether the server has been told what the ship is fitted with. */
@@ -750,6 +807,29 @@
 		);
 	}
 
+	function savedFireModes(): Partial<Record<ShipClassId, FireMode[]>> {
+		try {
+			const saved: unknown = JSON.parse(localStorage.getItem(FIRE_MODES_KEY) ?? '{}');
+			return saved && typeof saved === 'object' ? saved : {};
+		} catch {
+			return {};
+		}
+	}
+
+	function setFireMode(index: number, mode: FireMode) {
+		const modes = [...fireModes];
+		modes[index] = mode;
+		fireModes = modes;
+		try {
+			localStorage.setItem(
+				FIRE_MODES_KEY,
+				JSON.stringify({ ...savedFireModes(), [shipClass]: modes })
+			);
+		} catch {
+			// They're back to firing with the trigger next time.
+		}
+	}
+
 	/** The ships around that can be hit just now. */
 	function inReach(): [string, ShipState][] {
 		return shown.filter(
@@ -817,6 +897,7 @@
 		const armed = cycler ? [cycler] : weaponsOn(ownShip);
 		const weapons = away || condition.derelict ? [] : armed;
 		shots.reloadScale = partEffects(condition.parts).reload;
+		shots.modes = cycler ? [] : fireModes;
 		const around = inReach();
 		shots.ships = around.map(([id, { x, y, vx, vy, shipClass }]) => ({
 			id,
@@ -832,11 +913,28 @@
 		shots.finder = (x, y) =>
 			around.find(([, ship]) => ships.covers(ship, x - ship.x, y - ship.y))?.[0] ?? null;
 		if (launcher && !weapons.some(({ weapon }) => weapon.id === launcher)) launcher = null;
-		const trigger = { guns: keys.fire, launchers: keys.launch, launcher };
+		const trigger = {
+			guns: keys.fire,
+			launchers: keys.launch,
+			launcher,
+			loaded:
+				cycler || !AMMO_STOPS_FIRING
+					? undefined
+					: (mounted: MountedWeapon) => magazine.loaded(mounted)
+		};
 		shots.fire(me, weapons, trigger, dt, scene.asteroids, (weapon, shot) =>
 			ships.muzzle(myId, me, weapon, shot)
 		);
-		showHits(shots.step(dt, scene.asteroids));
+		if (!cycler) {
+			for (const index of magazine.watch(shots, weapons, dt))
+				if (magazine.roundsOf(index)) spentRounds[index] = (spentRounds[index] ?? 0) + 1;
+			for (const index of magazine.emptied())
+				notify(
+					`The ${(mountName(ownShip, index) ?? 'launcher').toLowerCase()} is out of rounds` +
+						(AMMO_STOPS_FIRING ? '' : '. Firing anyway while ammunition is being tested')
+				);
+		}
+		showHits(shots.step(dt, scene.asteroids), true);
 		const foe: Foe | null =
 			away || fade.hidden || !canTarget(me) || condition.breaking
 				? null
@@ -926,6 +1024,7 @@
 		];
 	}
 
+	/** What shots throw up where they land, the light of shields that stopped them, and dust off rocks. */
 	/** The heat of a shield's zones to draw, or null when none is warm enough to show. */
 	const heatOf = (strain: ShieldStrain | null) =>
 		strain && isStrained(strain) ? strain.heat : null;
@@ -934,11 +1033,12 @@
 	const zoneOf = (ship: ShipState, x: number, y: number) =>
 		zoneAt(...onShip(ship.angle, lengthOf(ship) / 2, x - ship.x, y - ship.y));
 
-	/** What shots throw up where they land, the light of shields that stopped them, and dust off rocks. */
-	function showHits(hits: ShotHit[]) {
+	/** Shows where shots landed. `own` ones count toward the pilot's record. */
+	function showHits(hits: ShotHit[], own = false) {
 		for (const hit of hits) {
 			const { x, y, rock, weapon, broke, share } = hit;
 			if (rock) {
+				if (own && broke) record('rock');
 				showImpact(effects, hit, 'rock');
 				dustOff(rock, broke ? rock : { x, y }, broke ? 1 : 0.06);
 				continue;
@@ -954,6 +1054,7 @@
 					const way = Math.random() < 0.5 ? -1 : 1;
 					tumble = way * (0.1 + Math.random() * 0.25) * Math.min(1, Math.sqrt(60 / lengthOf(me)));
 					if (jump?.cancel()) jump = null;
+					record('downed');
 					notify('The hull has given out. The ship has no power');
 				}
 				continue;
@@ -963,6 +1064,7 @@
 				showImpact(effects, hit, 'hull');
 				continue;
 			}
+			const before = own ? combat.downOf(hit.ship) : null;
 			// Other players can't be hurt yet, so their shields always hold.
 			const result = !traders.has(hit.ship)
 				? { on: 'shield' as const, provoked: false }
@@ -973,6 +1075,9 @@
 				ships.hitShield(hit.ship, struck, x - struck.x, y - struck.y, 0.5 + share / 2, weapon);
 			showImpact(effects, hit, result.on);
 			if (result.provoked) targetShip ??= hit.ship;
+			const after = own ? combat.downOf(hit.ship) : null;
+			if (after && after !== before)
+				record(after === 'wrecked' ? 'destroyed' : 'disabled', factions.get(hit.ship));
 		}
 	}
 
@@ -993,6 +1098,8 @@
 		if (port || jump) return;
 		if (condition.derelict) return notify(NO_POWER);
 		if (!effectsOf(ownShip).afterburner) return notify('No afterburner fitted');
+		if (malfunctions.down('afterburner'))
+			return notify('The afterburner sputters and won’t light. The internals need fixing');
 		autopilot = null;
 		afterburner.light();
 	}
@@ -1037,6 +1144,7 @@
 			text: boardedLine(),
 			leave: 'Leave the ship'
 		};
+		record('boarded', faction);
 		releaseKeys();
 		panel = 'hail';
 	}
@@ -1322,12 +1430,29 @@
 	/** Everything from the server other than where the ships are. */
 	function receive(data: Exclude<OrbitalVelocityServerMessage, OvShipsMessage>) {
 		if (data.type === 'pilot') {
-			const { credits, cargo, missions, now } = data;
+			const { credits, cargo, missions, standing, record, now } = data;
 			serverOffset = now - Date.now();
-			holdings = { credits, cargo, missions };
+			holdings = { credits, cargo, missions, standing, record };
 		} else if (data.type === 'port') market = data;
 		else if (data.type === 'delivered') delivered = data;
+		else if (data.type === 'rounds') rearmed(data.rounds);
 		else refused = data.text;
+	}
+
+	/** Buys rounds for one kind of ammunition, or for every kind. */
+	const rearm = (ammo: AmmoId | null) => ask({ type: 'rearm', ...(ammo ? { ammo } : {}) });
+
+	/** Loads the rounds the server says the ship has, after buying more. */
+	function rearmed(rounds: SavedShip['rounds']) {
+		spentRounds = [];
+		ownShip = { ...ownShip, rounds };
+		if (!rounds) delete ownShip.rounds;
+		magazine = new Magazine(weaponsOn(ownShip), SHIPS[ownShip.shipClass].stats.length, rounds);
+	}
+
+	/** Tells the server about something the pilot did in a fight, for their record and standing. */
+	function record(event: CombatRecord, faction?: FactionId | null) {
+		if (!cycling) sendToServer({ type: 'record', event, faction: faction ?? null });
 	}
 
 	/** Sends a trade or a mission to the server, which answers with what the pilot has afterwards. */
@@ -1427,7 +1552,9 @@
 		if (condition.fuel < JUMP_FUEL)
 			notify('Out of fuel. Jumping anyway while fuel is being tested');
 		condition.burnJump();
-		const { runningJump, jumpTime } = effectsOf(ownShip);
+		const { runningJump, jumpTime } = malfunctions.down('jump')
+			? { runningJump: false, jumpTime: 1 }
+			: effectsOf(ownShip);
 		setOff(
 			new Jump(system, course, me, {
 				jumpDistance: jumpDistanceOf(ownShip),
@@ -1523,19 +1650,69 @@
 		ownShip = newShip(id);
 		me.shipClass = id;
 		fitSent = false;
-		repair();
+		repair(null);
 	}
 
 	function refit(fit: ShipFit) {
+		const before = { ...ownShip, rounds: magazine.left };
 		ownShip = { ...ownShip, ...fit };
 		fitSent = false;
-		repair();
+		repair(keptRounds(before, ownShip) ?? null);
 		chart();
 	}
 
-	/** Puts the own ship back as new: full shield and hull, every part working and in one piece. */
-	function repair() {
-		condition.restore(ownShip);
+	const SYSTEM_DOWN: Record<ShipSystem, string> = {
+		radar: 'The radar has cut out',
+		scanners: 'The scanners have cut out',
+		afterburner: 'The afterburner fizzles out',
+		jump: 'The jump drive’s tuning has dropped out'
+	};
+
+	/** Lets damaged internals knock things out, and says so for those the ship has. */
+	function malfunction(dt: number) {
+		malfunctions.step(dt, condition.parts.internals);
+		const effects = effectsOf(ownShip);
+		const has: Record<ShipSystem, boolean> = {
+			radar: true,
+			scanners: effects.scanMass || effects.scanFaction,
+			afterburner: effects.afterburner,
+			jump: effects.runningJump || effects.jumpTime < 1
+		};
+		for (const system of malfunctions.failed()) {
+			if (!has[system]) continue;
+			if (system === 'afterburner' && afterburner.burning) afterburner.stop();
+			notify(SYSTEM_DOWN[system]);
+		}
+	}
+
+	/** Makes the HUD's text come out scrambled while there's interference, until `ungarble`. */
+	function garble(ctx: CanvasRenderingContext2D) {
+		const fillText = CanvasRenderingContext2D.prototype.fillText;
+		ctx.fillText = (text, x, y, most) =>
+			most === undefined
+				? fillText.call(ctx, malfunctions.scramble(text), x, y)
+				: fillText.call(ctx, malfunctions.scramble(text), x, y, most);
+	}
+
+	function ungarble(ctx: CanvasRenderingContext2D) {
+		delete (ctx as Partial<CanvasRenderingContext2D>).fillText;
+	}
+
+	/**
+	 * Puts the own ship back as new: full shield, hull and power, every part working and in one
+	 * piece. Rounds are only bought, so they stay as they were, or are `rounds` (null for full).
+	 * Internals are mended only in port, so out of one they come back at `internals`.
+	 */
+	function repair(rounds: SavedShip['rounds'] | null = magazine.left, internals = 1) {
+		condition.restore(ownShip, internals);
+		if (internals === 1) malfunctions.clear();
+		const left = rounds?.some((count) => count !== null) ? rounds : undefined;
+		if (rounds === null) spentRounds = [];
+		if (left || ownShip.rounds) {
+			ownShip = { ...ownShip, rounds: left };
+			if (!left) delete ownShip.rounds;
+		}
+		magazine = new Magazine(weaponsOn(ownShip), SHIPS[ownShip.shipClass].stats.length, left);
 		wrecks?.forget(myId);
 		breakingSince = null;
 		ownGone = false;
@@ -1549,13 +1726,14 @@
 				breakingSince = now;
 				notify('The ship is breaking up');
 			} else if (now - breakingSince > RESTORED_AFTER * 1000) {
-				repair();
+				record('lost');
+				repair(magazine.left, WRECKED_INTERNALS);
 				Object.assign(me, { vx: 0, vy: 0 });
 				notify('Your ship was destroyed. Ships can’t be lost yet, so here it is again');
 			}
 		} else if (now - derelictHit > DERELICT_FOR * 1000) {
-			repair();
-			notify('Power is back on');
+			repair(magazine.left, WRECKED_INTERNALS);
+			notify('Power is back on, but the internals are badly damaged. Get to a port');
 		}
 	}
 
@@ -1564,7 +1742,7 @@
 		ownShip = { ...newShip(test.shipClass), ...fit };
 		me.shipClass = test.shipClass;
 		fitSent = false;
-		repair();
+		repair(null);
 		chart();
 		notify(`Flying the ${test.name} test ship`);
 	}
@@ -1814,7 +1992,7 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, Y, B, Z, F, Q, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, Y, B, Z, F, Q, C, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
 		const commands: Record<string, () => void> = {
@@ -1827,6 +2005,7 @@
 			f: fadeOut,
 			g: deployCraft,
 			q: nextLauncher,
+			c: () => togglePanel('status'),
 			o: () => togglePanel('options'),
 			h: () => togglePanel('help')
 		};
@@ -1836,6 +2015,14 @@
 		event.preventDefault();
 		if (!event.repeat) action();
 		return true;
+	}
+
+	/** C closes the status window from inside it too. */
+	function onStatusKey(event: KeyboardEvent) {
+		if (event.key.toLowerCase() !== 'c' || event.target instanceof HTMLInputElement) return;
+		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.repeat) return;
+		event.preventDefault();
+		press(() => togglePanel('status'));
 	}
 
 	/** The map has the focus while it's open, so it takes the keys that close it. */
@@ -1896,6 +2083,7 @@
 		checkGate();
 		condition.step(dt, ownShip);
 		afterburner.step(dt);
+		malfunction(dt);
 		if (fade.step(dt)) combat.forget();
 		if (jump) {
 			followJump(dt);
@@ -2080,14 +2268,31 @@
 				.filter(({ weapon }) => weapon.secondary && (!picked || weapon.id === picked.id))
 				.map(({ index, weapon }) => shots.readyOf(index, weapon));
 			const value = Math.min(...ready);
+			// Null while none of them use rounds.
+			let left: number | null = null;
+			for (const { index, weapon } of weaponsOn(ownShip)) {
+				const rounds = weapon.secondary && (!picked || weapon.id === picked.id);
+				const held = rounds ? magazine.roundsOf(index) : null;
+				if (held) left = (left ?? 0) + held.left;
+			}
 			bars.push({
 				label: picked?.name ?? 'Launchers',
-				value,
+				value: left === 0 ? 0 : value,
 				most: 1,
 				color: palette.hull,
-				note: value === 1 ? 'X' : ''
+				warns: left === 0,
+				note: left === null ? (value === 1 ? 'X' : '') : left ? `${left} left` : 'Empty'
 			});
 		}
+		if (magazine.capacity)
+			bars.push({
+				label: 'Power',
+				value: magazine.charge,
+				most: 1,
+				color: palette.power,
+				warns: true,
+				note: `${Math.round(magazine.charge * 100)}%`
+			});
 		if (effectsOf(ownShip).afterburner)
 			bars.push({
 				label: 'Afterburner',
@@ -2152,8 +2357,12 @@
 
 	function showRadar(ctx: CanvasRenderingContext2D, palette: HudPalette, w: number) {
 		const size = radarSize(w);
-		const { scanMass, scanFaction } = effectsOf(ownShip);
+		const scanned = !malfunctions.down('scanners');
+		const scanMass = scanned && effectsOf(ownShip).scanMass;
+		const scanFaction = scanned && effectsOf(ownShip).scanFaction;
 		drawRadar(ctx, w - size / 2 - HUD_GAP, size / 2 + HUD_GAP, size, palette, {
+			jammed: malfunctions.down('radar'),
+			calm: isCalm(),
 			objects: system.objects,
 			target,
 			me,
@@ -2348,6 +2557,7 @@
 				systemId !== sentSystem ||
 				(jump && !inHyperspace) ||
 				!fitSent ||
+				spentRounds.length > 0 ||
 				me.shipClass !== sentClass ||
 				me.thrust !== sentThrust ||
 				(!port && (me.thrust || autopilot || keys.left || keys.right || keys.reverse)) ||
@@ -2356,7 +2566,9 @@
 			if (status === 'open' && now - lastSent > (moving ? SEND_MS : IDLE_SEND_MS)) {
 				const { mounts, outfits } = ownShip;
 				const fit = me.landed || !fitSent ? { mounts, outfits } : undefined;
-				socket.send({ type: 'ship', system: systemId, ...me, fit, fuel: condition.fuel });
+				const spent = spentRounds.length ? Array.from(spentRounds, (n) => n ?? 0) : undefined;
+				socket.send({ type: 'ship', system: systemId, ...me, fit, fuel: condition.fuel, spent });
+				spentRounds = [];
 				fitSent = true;
 				sentSystem = systemId;
 				sentJumping = me.jumping;
@@ -2598,6 +2810,8 @@
 			if (!inHyperspace) rocks += scene.drawFront(viewX, viewY, w, h, near);
 
 			const hudSize = hudScale(w, h);
+			const garbled = !isCalm() && malfunctions.interference > 0;
+			if (garbled) garble(marks);
 			marks.save();
 			marks.translate(w, 0);
 			marks.scale(hudSize, hudSize);
@@ -2612,6 +2826,16 @@
 			);
 			marks.restore();
 			drawHints(marks, palette, w, h);
+			if (garbled) {
+				ungarble(marks);
+				const left = w - (w - hud.left) * hudSize;
+				drawInterference(
+					marks,
+					{ x: left, y: 0, width: w - left, height: hud.bottom * hudSize },
+					malfunctions.interference,
+					palette.muted
+				);
+			}
 			if (graphics.metrics && !menuOpen)
 				stats.draw(
 					marks,
@@ -2749,6 +2973,24 @@
 			<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
 		{:else if panel === 'interface'}
 			<InterfaceGuide onclose={() => press(() => togglePanel('interface'))} />
+		{:else if panel === 'status' && shipNow}
+			<div
+				role="presentation"
+				onkeydown={onStatusKey}
+				{@attach scrambleText(() => condition.parts.internals)}
+			>
+				<ShipStatus
+					ship={ownShip}
+					{holdings}
+					now={shipNow}
+					modes={fireModes}
+					onmode={setFireMode}
+					serverNow={() => Date.now() + serverOffset}
+					landed={!!port}
+					onrearm={rearm}
+					onclose={() => press(() => togglePanel('status'))}
+				/>
+			</div>
 		{:else if panel === 'report'}
 			<ReportIssue context={reportContext} onclose={() => press(() => (panel = null))} />
 		{:else if panel === 'hail' && hail}
@@ -2849,6 +3091,7 @@
 						ontrade={(good, tons) => ask({ type: 'trade', good, tons })}
 						onaccept={(id) => ask({ type: 'mission', accept: id })}
 						onabandon={(id) => ask({ type: 'mission', abandon: id })}
+						onrearm={rearm}
 						onleave={() => press(land)}
 					/>
 				{/if}{/key}
@@ -2909,6 +3152,12 @@
 					onclick={() => press(deployCraft)}>{craftName}</button
 				>
 			{/if}
+			<button
+				class="game-btn-secondary"
+				aria-pressed={panel === 'status'}
+				title="How your ship is doing, its weapons, cargo and missions"
+				onclick={() => press(() => togglePanel('status'))}>Status</button
+			>
 			<button
 				class="game-btn-secondary"
 				title="Your ship in the Codex"

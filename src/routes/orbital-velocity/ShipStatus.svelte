@@ -1,0 +1,482 @@
+<script module lang="ts">
+	import type { PartHealth } from '$lib/orbitalVelocity/combat';
+
+	/** How the own ship is doing at the moment, taken a few times a second while the window is open. */
+	export interface ShipNow {
+		shield: number;
+		health: number;
+		parts: PartHealth;
+		fuel: number;
+		/** Seconds the shield is kept from recharging. */
+		stalled: number;
+		derelict: boolean;
+		breaking: boolean;
+		/** The afterburner's charge, 0 to 1, or null with none fitted. */
+		afterburner: number | null;
+		/** Pixels per second. */
+		speed: number;
+		/** The charge energy weapons fire on, 0 to 1, or null with none fitted. */
+		power: number | null;
+		/** Rounds left on each hardpoint, by its index, or null where the weapon doesn't use them. */
+		rounds: ({ left: number; most: number } | null)[];
+	}
+</script>
+
+<script lang="ts">
+	import type { AmmoId } from '$lib/data/orbitalVelocity/ammo';
+	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
+	import { cargoSpaceOf, heldTons, placeOf } from '$lib/data/orbitalVelocity/missions';
+	import {
+		effectsOf,
+		fuelCapacityOf,
+		hardpointsOf,
+		jumpDistanceOf,
+		JUMP_FUEL,
+		massOf,
+		MOUNTS,
+		mountName,
+		OUTFITS,
+		spaceOf,
+		spaceUsed,
+		toughnessOf,
+		weaponsOn
+	} from '$lib/data/orbitalVelocity/outfits';
+	import { statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+	import {
+		CREDIT_COUNTS,
+		RECORD_GROUPS,
+		STANDING_LIMIT,
+		standingName
+	} from '$lib/data/orbitalVelocity/record';
+	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import { damageRate, rangeOf } from '$lib/data/orbitalVelocity/weapons';
+	import { PART_NAMES, partEffects, SHIP_PARTS, type ShipPart } from '$lib/orbitalVelocity/combat';
+	import type {
+		FireMode,
+		GoodId,
+		Mission,
+		PilotHoldings,
+		SavedShip
+	} from '$lib/types/orbitalVelocity';
+	import Ammunition from './Ammunition.svelte';
+	import GameWindow from './ui/GameWindow.svelte';
+	import Meter from './ui/Meter.svelte';
+	import Segmented from './ui/Segmented.svelte';
+	import TuneTabs from './ui/TuneTabs.svelte';
+	import { drawsPower } from './npcWeapons';
+
+	interface Props {
+		ship: SavedShip;
+		holdings: PilotHoldings;
+		now: ShipNow;
+		/** How each hardpoint fires, by its index. */
+		modes: FireMode[];
+		onmode: (index: number, mode: FireMode) => void;
+		/** The server's time, which deadlines are counted on. */
+		serverNow: () => number;
+		/** Landed at a port, where rounds can be bought. */
+		landed: boolean;
+		onrearm: (ammo: AmmoId | null) => void;
+		onclose: () => void;
+	}
+
+	let { ship, holdings, now, modes, onmode, serverNow, landed, onrearm, onclose }: Props = $props();
+
+	const TABS = [
+		['ship', 'Ship'],
+		['ammo', 'Ammunition'],
+		['standing', 'Standing'],
+		['record', 'Record']
+	] as const;
+	let tab = $state<(typeof TABS)[number][0]>('ship');
+
+	let rounds = $derived(now.rounds.map((held) => held?.left ?? null));
+	let standings = $derived(
+		Object.values(FACTIONS).map((faction) => ({
+			...faction,
+			level: Math.round(holdings.standing[faction.id] ?? 0)
+		}))
+	);
+
+	/** A part under this share is failing rather than only damaged. */
+	const FAILING = 0.4;
+
+	let shipClass = $derived(SHIPS[ship.shipClass]);
+	let most = $derived(toughnessOf(ship));
+	let stats = $derived(statsOf(ship));
+	let effects = $derived(partEffects(now.parts));
+	let fuelMost = $derived(fuelCapacityOf(ship));
+	let space = $derived({ used: spaceUsed(ship), most: spaceOf(ship.shipClass, ship) });
+	let hold = $derived({ used: heldTons(holdings), most: cargoSpaceOf({ ship }) });
+	let goods = $derived(
+		(Object.entries(holdings.cargo) as [GoodId, number][]).filter(([, tons]) => tons > 0)
+	);
+	let fitted = $derived(weaponsOn(ship));
+	let hardpoints = $derived(
+		hardpointsOf(ship.shipClass).map((hardpoint, index) => ({
+			...hardpoint,
+			index,
+			name: mountName(ship, index),
+			weapon: fitted.find((mounted) => mounted.index === index)?.weapon ?? null
+		}))
+	);
+	let equipment = $derived(ship.outfits.map((id) => OUTFITS[id].name));
+	let afterburnerFitted = $derived(effectsOf(ship).afterburner);
+
+	let clock = $state(Date.now());
+	$effect(() => {
+		clock = serverNow();
+		const timer = setInterval(() => (clock = serverNow()), 1000);
+		return () => clearInterval(timer);
+	});
+
+	const round = (value: number) => Math.round(value).toLocaleString('en-US');
+	const percent = (share: number) => `${Math.round(share * 100)}%`;
+	const tons = (amount: number) => `${round(amount)} t`;
+
+	/** What a part's damage does to the ship, or null while it's whole. */
+	function effectOf(part: ShipPart): string | null {
+		if (now.parts[part] >= 0.995) return null;
+		if (part === 'engines') return `Thrust at ${percent(effects.drive)}`;
+		if (part === 'steering') return `Turning at ${percent(effects.turn)}`;
+		if (part === 'weapons') return `Reloading ${percent(effects.reload - 1)} slower`;
+		if (part === 'generator') return `Recharging at ${percent(effects.recharge)}`;
+		return now.parts.internals < FAILING
+			? 'The radar, scanners, afterburner and jump drive keep cutting out'
+			: 'Instruments flicker now and then';
+	}
+
+	let damaged = $derived(SHIP_PARTS.filter((part) => now.parts[part] < 0.995));
+
+	function whereTo(mission: Mission): string {
+		const place = placeOf(mission);
+		return place ? `${place.port.name}, ${place.system.name}` : 'Somewhere that is gone';
+	}
+
+	function timeLeft({ deadline }: Mission): string | null {
+		if (deadline === null) return null;
+		const left = Math.ceil((deadline - clock) / 60_000);
+		if (left <= 0) return 'Too late';
+		return left === 1 ? '1 minute left' : `${left} minutes left`;
+	}
+
+	/** The choices a hardpoint has. Weapons that fire by themselves can only be held. */
+	function modesFor({
+		mount,
+		weapon
+	}: (typeof hardpoints)[number]): { id: FireMode; label: string }[] {
+		if (weapon?.auto)
+			return [
+				{ id: 'auto', label: 'Auto' },
+				{ id: 'hold', label: 'Hold' }
+			];
+		return [
+			{ id: 'manual', label: 'Manual' },
+			...(mount === 'gun' ? [] : [{ id: 'auto' as const, label: 'Auto' }]),
+			{ id: 'hold', label: 'Hold' }
+		];
+	}
+
+	function modeOf({ index, weapon }: (typeof hardpoints)[number]): FireMode {
+		const mode = modes[index] ?? 'manual';
+		return weapon?.auto && mode === 'manual' ? 'auto' : mode;
+	}
+
+	function describe(weapon: NonNullable<(typeof hardpoints)[number]['weapon']>): string {
+		const rate = damageRate(weapon);
+		const damage = `${round(rate.shield)} shield and ${round(rate.hull)} hull a second`;
+		return `Range ${round(rangeOf(weapon))} px · ${damage}`;
+	}
+
+	/** What a weapon fires on: rounds, the ship's power, or nothing that runs out. */
+	function supplyOf({ index, weapon }: (typeof hardpoints)[number]): string | null {
+		const rounds = now.rounds[index];
+		if (rounds) return rounds.left ? `${rounds.left} of ${rounds.most} rounds` : 'Out of rounds';
+		return weapon && drawsPower(weapon) ? 'Fires on power' : null;
+	}
+</script>
+
+{#snippet bar(label: string, value: number, top: number, shown: string, low = false)}
+	<dt class="text-orb-muted">{label}</dt>
+	<dd class="m-0"><Meter {value} most={top} /></dd>
+	<dd class={['m-0 text-right tabular-nums', low ? 'text-(--orb-danger)' : 'text-white']}>
+		{shown}
+	</dd>
+{/snippet}
+
+<GameWindow title={shipClass.name} kicker="Ship status" size="wide" {onclose}>
+	{#snippet status()}
+		<span class="tabular-nums">{formatCredits(holdings.credits)}</span>
+	{/snippet}
+	<TuneTabs tabs={TABS} bind:tab label="Ship status" sticky={false} />
+	{#if tab === 'ammo'}
+		<div class="mt-4 max-w-2xl">
+			<Ammunition {ship} {rounds} credits={holdings.credits} {landed} {onrearm} />
+		</div>
+	{:else if tab === 'standing'}
+		<div class="mt-4 flex max-w-2xl flex-col gap-3">
+			<p class="m-0 text-sm text-orb-muted">
+				How each faction feels about you. Disabling, boarding or destroying their ships lowers it,
+				and destroying pirates raises it with everyone else.
+			</p>
+			<dl class="m-0 grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2">
+				{#each standings as { id, name, level } (id)}
+					<dt class="game-text text-white">{name}</dt>
+					<dd class="m-0">
+						<Meter value={level + STANDING_LIMIT} most={STANDING_LIMIT * 2} was={STANDING_LIMIT} />
+					</dd>
+					<dd
+						class={[
+							'm-0 text-right tabular-nums',
+							level <= -50
+								? 'text-(--orb-danger)'
+								: level < -10
+									? 'text-(--orb-warning)'
+									: 'text-white'
+						]}
+					>
+						{standingName(level)}, {level > 0 ? '+' : ''}{level}
+					</dd>
+				{/each}
+			</dl>
+		</div>
+	{:else if tab === 'record'}
+		<div class="mt-4 grid gap-6 md:grid-cols-3">
+			{#each RECORD_GROUPS as { heading, counts } (heading)}
+				<section class="m-0 flex flex-col gap-3">
+					<h3 class="game-heading m-0">{heading}</h3>
+					<dl class="game-facts">
+						{#each counts as [id, label] (id)}
+							{@const amount = holdings.record[id] ?? 0}
+							<dt>{label}</dt>
+							<dd class="tabular-nums">
+								{CREDIT_COUNTS.has(id) ? formatCredits(amount) : round(amount)}
+							</dd>
+						{/each}
+					</dl>
+				</section>
+			{/each}
+		</div>
+	{:else}
+		<div class="mt-4 grid gap-6 lg:grid-cols-2">
+			<div class="flex min-w-0 flex-col gap-4">
+				<section class="m-0 flex flex-col gap-3">
+					<h3 class="game-heading m-0">Condition</h3>
+					{#if now.breaking}
+						<p class="game-error m-0">The ship is breaking up.</p>
+					{:else if now.derelict}
+						<p class="game-error m-0">
+							No power. The hull is gone and the ship is drifting until the power comes back.
+						</p>
+					{/if}
+					<dl class="m-0 grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1.5">
+						{@render bar(
+							'Shield',
+							now.shield,
+							most.shield,
+							`${round(now.shield)} of ${round(most.shield)}`,
+							now.shield < most.shield / 4
+						)}
+						{@render bar(
+							'Hull',
+							now.health,
+							most.health,
+							`${round(Math.max(0, now.health))} of ${round(most.health)}`,
+							now.health < most.health / 4
+						)}
+						{@render bar(
+							'Fuel',
+							now.fuel,
+							fuelMost,
+							`${Math.floor(now.fuel / JUMP_FUEL)} of ${Math.floor(fuelMost / JUMP_FUEL)} jumps`,
+							now.fuel < JUMP_FUEL
+						)}
+						{#if afterburnerFitted && now.afterburner !== null}
+							{@render bar(
+								'Afterburner',
+								now.afterburner,
+								1,
+								now.afterburner === 1 ? 'Ready' : percent(now.afterburner)
+							)}
+						{/if}
+						{#if now.power !== null}
+							{@render bar('Weapon power', now.power, 1, percent(now.power), now.power < 0.25)}
+						{/if}
+						{@render bar(
+							'Speed',
+							now.speed,
+							stats.maxSpeed,
+							`${round(now.speed)} of ${round(stats.maxSpeed)} px/s`
+						)}
+					</dl>
+					{#if now.stalled > 0}
+						<p class="m-0 text-sm text-(--orb-warning)">
+							The shield can't recharge for {Math.ceil(now.stalled)} s.
+						</p>
+					{/if}
+				</section>
+
+				<section class="m-0 flex flex-col gap-3">
+					<h3 class="game-heading m-0">Systems</h3>
+					<dl class="m-0 grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1.5">
+						{#each SHIP_PARTS as part (part)}
+							{@render bar(
+								PART_NAMES[part],
+								now.parts[part],
+								1,
+								now.parts[part] < FAILING
+									? `Failing, ${percent(now.parts[part])}`
+									: percent(now.parts[part]),
+								now.parts[part] < FAILING
+							)}
+						{/each}
+					</dl>
+					{#if damaged.length}
+						<ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-sm">
+							{#each damaged as part (part)}
+								<li class="m-0 text-orb-muted">
+									<span class="text-white">{PART_NAMES[part]}:</span>
+									{effectOf(part)?.toLowerCase()}
+								</li>
+							{/each}
+						</ul>
+						<p class="m-0 text-sm text-orb-subtle">
+							Parts mend along with the hull, apart from the internals, which only get fixed in
+							port.
+						</p>
+					{:else}
+						<p class="m-0 text-sm text-orb-muted">Everything is working.</p>
+					{/if}
+				</section>
+
+				<section class="m-0 flex flex-col gap-3">
+					<h3 class="game-heading m-0">Weapons</h3>
+					{#if !hardpoints.length}
+						<p class="m-0 text-orb-muted">This ship has nowhere to put a weapon.</p>
+					{:else}
+						<p class="m-0 text-sm text-orb-muted">
+							Auto turrets fire by themselves at missiles and at ships fighting you, and mining
+							turrets at rocks. Held weapons don't fire at all. Rounds are bought in port, on the
+							Ammunition tab.
+						</p>
+						<ul class="m-0 flex list-none flex-col gap-2 p-0">
+							{#each hardpoints as hardpoint (hardpoint.index)}
+								<li class="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+									<div class="min-w-0">
+										<div class="game-text text-white">
+											<span class="text-orb-subtle tabular-nums">{hardpoint.index + 1}</span>
+											{hardpoint.name ?? 'Empty'}
+										</div>
+										<div class="text-sm text-orb-muted">
+											{MOUNTS[hardpoint.mount]}{hardpoint.weapon
+												? ` · ${describe(hardpoint.weapon)}`
+												: ''}
+										</div>
+										{#if supplyOf(hardpoint)}
+											{@const supply = supplyOf(hardpoint)}
+											<div
+												class={[
+													'text-sm tabular-nums',
+													supply === 'Out of rounds' ? 'text-(--orb-danger)' : 'text-orb-subtle'
+												]}
+											>
+												{supply}
+											</div>
+										{/if}
+									</div>
+									{#if hardpoint.weapon}
+										<Segmented
+											label={`How hardpoint ${hardpoint.index + 1} fires`}
+											options={modesFor(hardpoint)}
+											value={modeOf(hardpoint)}
+											onpick={(mode) => onmode(hardpoint.index, mode)}
+										/>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
+			</div>
+
+			<div class="flex min-w-0 flex-col gap-4">
+				<section class="m-0 flex flex-col gap-3">
+					<h3 class="game-heading m-0">Cargo</h3>
+					{#if !hold.most}
+						<p class="m-0 text-orb-muted">This ship has no hold.</p>
+					{:else}
+						<dl class="m-0 grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1.5">
+							{@render bar(
+								'Hold',
+								hold.used,
+								hold.most,
+								`${round(hold.used)} of ${tons(hold.most)}`,
+								hold.used > hold.most
+							)}
+						</dl>
+						{#if goods.length || holdings.missions.length}
+							<dl class="game-facts">
+								{#each goods as [good, amount] (good)}
+									<dt>{GOODS[good].name}</dt>
+									<dd class="tabular-nums">{tons(amount)}</dd>
+								{/each}
+								{#each holdings.missions as mission (mission.id)}
+									<dt>{GOODS[mission.good].name}</dt>
+									<dd class="tabular-nums">{tons(mission.tons)} for {mission.title}</dd>
+								{/each}
+							</dl>
+						{:else}
+							<p class="m-0 text-orb-muted">The hold is empty.</p>
+						{/if}
+					{/if}
+				</section>
+
+				<section class="m-0 flex flex-col gap-3">
+					<h3 class="game-heading m-0">Missions</h3>
+					{#if !holdings.missions.length}
+						<p class="m-0 text-orb-muted">No missions. Mission boards are in port.</p>
+					{:else}
+						<ul class="m-0 flex list-none flex-col gap-2 p-0">
+							{#each holdings.missions as mission (mission.id)}
+								{@const left = timeLeft(mission)}
+								<li class="m-0">
+									<div class="game-text text-white">{mission.title}</div>
+									<div class="text-sm text-orb-muted">
+										To {whereTo(mission)} · {formatCredits(mission.pay)}{#if left}
+											·
+											<span class={left === 'Too late' ? 'text-(--orb-danger)' : ''}>{left}</span
+											>{/if}
+									</div>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
+
+				<section class="m-0 flex flex-col gap-3">
+					<h3 class="game-heading m-0">Ship</h3>
+					<dl class="game-facts">
+						<dt>Class</dt>
+						<dd>{shipClass.name}, {sizeClassOf(shipClass).name.toLowerCase()}</dd>
+						<dt>Mass</dt>
+						<dd class="tabular-nums">{tons(massOf(ship))}</dd>
+						<dt>Top speed</dt>
+						<dd class="tabular-nums">{round(stats.maxSpeed)} px/s</dd>
+						<dt>Acceleration</dt>
+						<dd class="tabular-nums">{round(stats.acceleration)} px/s²</dd>
+						<dt>Turning</dt>
+						<dd class="tabular-nums">{round((stats.turnRate * 180) / Math.PI)}° a second</dd>
+						<dt>Jumps from</dt>
+						<dd class="tabular-nums">{round(jumpDistanceOf(ship))} px out</dd>
+						<dt>Outfit space</dt>
+						<dd class="tabular-nums">{round(space.used)} of {tons(space.most)} used</dd>
+						<dt>Equipment</dt>
+						<dd>{equipment.length ? equipment.join(', ') : 'None'}</dd>
+					</dl>
+				</section>
+			</div>
+		</div>
+	{/if}
+</GameWindow>

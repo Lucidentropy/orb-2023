@@ -19,6 +19,8 @@ export interface HudPalette {
 	hull: string;
 	fuel: string;
 	afterburner: string;
+	/** The charge that energy weapons fire on. */
+	power: string;
 	/** A bar that's nearly empty. */
 	low: string;
 	radarShip: string;
@@ -39,6 +41,7 @@ const TOKENS: Record<keyof HudPalette, [string, string]> = {
 	hull: ['--game-hull', '#ffb04d'],
 	fuel: ['--game-fuel', '#7ee08a'],
 	afterburner: ['--game-afterburner', '#ff6a3d'],
+	power: ['--game-power', '#c79bff'],
 	low: ['--orb-danger', '#e05a5a'],
 	radarShip: ['--game-radar-ship', '#a9bccf'],
 	radarObject: ['--game-radar-object', '#6d8fb8'],

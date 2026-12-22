@@ -12,6 +12,7 @@ import { rangeOf, smokeTrail, WEAPONS } from '$lib/data/orbitalVelocity/weapons'
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import type {
 	Asteroid,
+	FireMode,
 	ShipState,
 	TurretHandling,
 	Weapon,
@@ -158,6 +159,8 @@ export interface Trigger {
 	launcher?: WeaponId | null;
 	/** Holds back the weapons this says no to, for ships that pick their moment for each. */
 	allows?: (mounted: MountedWeapon) => boolean;
+	/** Whether a weapon has rounds or power left, for everything it fires, by itself or not. */
+	loaded?: (mounted: MountedWeapon) => boolean;
 }
 
 /** Where a shot landed. */
@@ -242,6 +245,8 @@ export class Shots {
 	careful = false;
 	/** How much longer than usual every weapon takes to reload, as when they're damaged. */
 	reloadScale = 1;
+	/** How each hardpoint fires, by its index. Left out is with the trigger. */
+	modes: FireMode[] = [];
 	/** Beams that hit something, for `step` to hand on. */
 	private beamHits: ShotHit[] = [];
 
@@ -288,12 +293,17 @@ export class Shots {
 		this.beamHits = [];
 	}
 
-	/** What a turret goes for: something it can reach, turn to, and likes best. */
+	/**
+	 * What a turret goes for: something it can reach, turn to, and likes best. Firing by itself
+	 * (`alone`), it only goes for what it's meant for: missiles, ships in a fight with this one, or
+	 * rocks for a mining turret.
+	 */
 	private pick(
 		mounted: MountedWeapon,
 		from: Place,
 		heading: number,
-		rocks: AsteroidRenderer
+		rocks: AsteroidRenderer,
+		alone = false
 	): Mark | null {
 		const { index, weapon, facing = 0 } = mounted;
 		const handling = weapon.turret ?? PLAIN_TURRET;
@@ -317,7 +327,7 @@ export class Shots {
 		}
 		if (targets !== 'rocks') {
 			const edge = ({ size }: SeenShip) => size / 2;
-			const locked = this.ships.filter(({ id }) => id === this.locked);
+			const locked = alone ? [] : this.ships.filter(({ id }) => id === this.locked);
 			const ship =
 				closest(locked, edge) ??
 				closest(
@@ -326,7 +336,7 @@ export class Shots {
 				);
 			if (ship) return { x: ship.x, y: ship.y, vx: ship.vx ?? 0, vy: ship.vy ?? 0 };
 		}
-		if (targets === 'ships' || this.ignoreRocks) return null;
+		if (targets === 'ships' || this.ignoreRocks || (alone && targets !== 'rocks')) return null;
 		const still = (rock: Asteroid | null): Mark | null => rock && { ...rock, vx: 0, vy: 0, rock };
 		if (!prefers && arc >= Math.PI) return still(rocks.nearest(from.x, from.y, range));
 		const edge = (rock: Asteroid) => away(from, rock) - rock.radius;
@@ -406,16 +416,20 @@ export class Shots {
 			);
 			this.reload[index] = Math.max(0, (this.reload[index] ?? 0) - dt);
 			const turret = mount !== 'gun';
+			const mode = this.modes[index] ?? 'manual';
+			const loaded = mode !== 'hold' && (trigger.loaded?.(mounted) ?? true);
+			const allowed = loaded && (trigger.allows?.(mounted) ?? true);
 			const pulled =
+				allowed &&
 				(weapon.secondary
 					? trigger.launchers && (!trigger.launcher || trigger.launcher === weapon.id)
-					: trigger.guns) &&
-				(trigger.allows?.(mounted) ?? true);
+					: trigger.guns);
+			const alone = turret && mode === 'auto' && allowed && !pulled;
 			if (!turret && !pulled && !weapon.auto) continue;
 			const from = place(mounted, this.fired[index] ?? 0);
 			let aimed = true;
 			if (turret) {
-				const mark = this.pick(mounted, from, ship.angle, rocks);
+				const mark = this.pick(mounted, from, ship.angle, rocks, alone);
 				this.held[index] = mark?.rock ?? null;
 				const wanted = mark
 					? leadTo(from, mark, ship, Math.max(weapon.speed, 1)) - ship.angle
@@ -429,7 +443,9 @@ export class Shots {
 				if (this.careful && !weapon.auto && !dropped)
 					aimed = this.linedUp(from, ship.angle, weapon);
 			}
-			const wanted = weapon.auto ? this.called(from, weapon) : pulled;
+			const wanted = weapon.auto
+				? loaded && this.called(from, weapon)
+				: pulled || (alone && aimed);
 			if (!wanted || !aimed || this.reload[index] > 0) continue;
 			this.reload[index] = weapon.reload * this.reloadScale;
 			const count = weapon.salvo?.count ?? 1;

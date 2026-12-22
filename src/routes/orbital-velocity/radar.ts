@@ -32,6 +32,9 @@ interface RadarView {
 	scanFaction: boolean;
 	/** The way to the next system in radians, and how far out ships can jump. */
 	course: { bearing: number; jumpDistance: number } | null;
+	/** Knocked out by damage, so it shows static, or a still message with `calm`, and no contacts. */
+	jammed?: boolean;
+	calm?: boolean;
 }
 
 export const radarSize = (viewWidth: number) => (viewWidth < 640 ? 110 : 150);
@@ -52,7 +55,7 @@ export function drawRadar(
 	ry: number,
 	size: number,
 	palette: HudPalette,
-	{ objects, target, me, ships, scanMass, scanFaction, course }: RadarView
+	{ objects, target, me, ships, scanMass, scanFaction, course, jammed, calm }: RadarView
 ): void {
 	const { highlight, muted, line, ink, radarShip, radarObject, radarPlayer } = palette;
 	const radius = size / 2 - EDGE;
@@ -80,6 +83,12 @@ export function drawRadar(
 	ctx.arc(0, 0, radius, 0, Math.PI * 2);
 	ctx.save();
 	ctx.clip();
+	if (jammed) {
+		drawStatic(ctx, radius, palette, calm);
+		ctx.restore();
+		ctx.restore();
+		return;
+	}
 	ctx.translate(-me.x * scale, -me.y * scale);
 	if (course) {
 		ctx.strokeStyle = highlight;
@@ -123,4 +132,26 @@ export function drawRadar(
 		ctx.fill();
 	}
 	ctx.restore();
+}
+
+/** What a knocked-out radar shows: snow, and what's wrong. */
+function drawStatic(
+	ctx: CanvasRenderingContext2D,
+	radius: number,
+	{ muted, low, letters }: HudPalette,
+	calm = false
+): void {
+	if (!calm) {
+		ctx.fillStyle = muted;
+		for (let grain = 0; grain < radius * 6; grain++) {
+			ctx.globalAlpha = Math.random() * 0.7;
+			ctx.fillRect((Math.random() * 2 - 1) * radius, (Math.random() * 2 - 1) * radius, 1.5, 1.5);
+		}
+		ctx.globalAlpha = 1;
+	}
+	ctx.fillStyle = low;
+	ctx.font = `12px ${letters}`;
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	ctx.fillText('NO SIGNAL', 0, 0);
 }

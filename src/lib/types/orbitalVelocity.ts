@@ -152,7 +152,11 @@ export type OrbitalVelocityClientMessage =
 	| OvShipMessage
 	| { type: 'trade'; good: GoodId; tons: number }
 	| { type: 'mission'; accept: string }
-	| { type: 'mission'; abandon: string };
+	| { type: 'mission'; abandon: string }
+	/** Buys rounds in port to fill up one kind of ammunition, or every kind. */
+	| { type: 'rearm'; ammo?: string }
+	/** Something the pilot did in a fight, with the faction of the ship it was done to. */
+	| { type: 'record'; event: CombatRecord; faction?: FactionId | null };
 
 export type OvShipMessage = {
 	type: 'ship';
@@ -160,10 +164,15 @@ export type OvShipMessage = {
 	fit?: ShipFit;
 	/** Fuel left in the tanks. */
 	fuel?: number;
+	/** Rounds fired from each hardpoint since the last update, by its index. */
+	spent?: number[];
 } & ShipState;
 
 /** What a pilot has that only the server changes. */
-export type PilotHoldings = Pick<PilotSave, 'credits' | 'cargo' | 'missions'>;
+export type PilotHoldings = Pick<
+	PilotSave,
+	'credits' | 'cargo' | 'missions' | 'standing' | 'record'
+>;
 
 export type OrbitalVelocityServerMessage =
 	| OvShipsMessage
@@ -174,7 +183,9 @@ export type OrbitalVelocityServerMessage =
 	/** Missions finished on landing, and those that ran out of time. */
 	| { type: 'delivered'; done: Mission[]; late: Mission[] }
 	/** A trade or mission that didn't go through, and why. */
-	| { type: 'refused'; text: string };
+	| { type: 'refused'; text: string }
+	/** Rounds left on each hardpoint, after buying more. */
+	| { type: 'rounds'; rounds: SavedShip['rounds'] };
 
 /**
  * Every ship in the player's own system. `now` and each ship's `at` are server times in ms; `at` is
@@ -412,6 +423,9 @@ export interface ShipShape {
 
 /** Guns fire straight ahead, and turrets turn to aim. Heavy mounts are turrets for a ship's main battery. */
 export type MountKind = 'gun' | 'turret' | 'heavy';
+
+/** How a pilot's hardpoint fires: with the trigger, by itself as well at what it can go after, or not at all. */
+export type FireMode = 'manual' | 'auto' | 'hold';
 
 /** A place on a ship for a weapon, in the model's coordinates. */
 export interface Hardpoint {
@@ -980,6 +994,8 @@ export interface SavedShip extends ShipFit {
 	stats: Partial<Pick<ShipStats, 'maxSpeed' | 'acceleration' | 'turnRate'>>;
 	/** Fuel left. Left out means full. */
 	fuel?: number;
+	/** Rounds left on each hardpoint, by its index. Null, or left out, is full. */
+	rounds?: (number | null)[];
 }
 
 /** A ready-made ship for testers, so everyone testing something flies the same thing. */
@@ -1020,7 +1036,38 @@ export interface PilotSave {
 	/** Tons of each good in the hold, not counting mission cargo. */
 	cargo: Partial<Record<GoodId, number>>;
 	missions: Mission[];
+	/** How each faction feels about the pilot, from -100 to 100. Left out is 0. */
+	standing: Partial<Record<FactionId, number>>;
+	/** Counts kept over the pilot's whole career. */
+	record: PilotRecord;
 }
+
+/** Things a pilot has done, counted since they started. */
+export type RecordId =
+	| 'shipsDestroyed'
+	| 'shipsDisabled'
+	| 'shipsBoarded'
+	| 'piratesDestroyed'
+	| 'rocksBroken'
+	| 'timesDisabled'
+	| 'timesDestroyed'
+	| 'jumps'
+	| 'landings'
+	| 'missionsDone'
+	| 'missionsFailed'
+	| 'missionPay'
+	| 'tonsBought'
+	| 'tonsSold'
+	| 'tradeSpent'
+	| 'tradeEarned'
+	| 'roundsBought'
+	| 'ammoSpent'
+	| 'minutesPlayed';
+
+export type PilotRecord = Partial<Record<RecordId, number>>;
+
+/** Something that happened in a fight, which only the pilot's own browser sees and reports. */
+export type CombatRecord = 'destroyed' | 'disabled' | 'boarded' | 'rock' | 'downed' | 'lost';
 
 /** The goods every market deals in. */
 export type GoodId =

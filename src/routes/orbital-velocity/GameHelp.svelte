@@ -17,9 +17,12 @@
 		['Right-click', 'See what you can do with what is under the pointer.'],
 		[
 			'Space',
-			'Hold to fire your guns, turrets and mining tools. Turrets aim by themselves, at ships that are shooting at you first.'
+			'Hold to fire your guns, turrets and mining tools. Turrets aim by themselves, at ships that are shooting at you first. Energy weapons run on the ship’s power, which runs down in a long burst and comes back in a few seconds.'
 		],
-		['X', 'Hold to launch rockets, missiles, torpedoes and bombs.'],
+		[
+			'X',
+			'Hold to launch rockets, missiles, torpedoes and bombs. Launchers and heavy guns carry a few rounds each, which you buy more of in port.'
+		],
 		['Q', 'Pick which launcher X fires, or all of them at once.'],
 		['Mouse wheel', 'Zoom in on your ship, or out to see more around it.'],
 		['Z', 'Light the afterburner, if you have one fitted.'],
@@ -42,6 +45,10 @@
 		[
 			'J',
 			"Jump there, once you're well away from the middle of the system. Heavier ships have to go further out."
+		],
+		[
+			'C',
+			'Open or close your ship’s status: shield, hull and damaged systems, weapons, cargo and missions, with tabs for ammunition, how the factions feel about you and your record. Turrets can be set to fire by themselves there.'
 		],
 		['O', 'Open or close the options.'],
 		['H', 'Open or close this help.'],

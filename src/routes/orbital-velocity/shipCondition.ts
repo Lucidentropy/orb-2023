@@ -38,10 +38,11 @@ export class Condition implements Toughness {
 		this.fuel = ship.fuel ?? fuelCapacityOf(ship);
 	}
 
-	restore(ship: SavedShip): void {
+	/** Puts everything back as new, apart from the `internals`, which only a port mends. */
+	restore(ship: SavedShip, internals = 1): void {
 		const { shield, health } = toughnessOf(ship);
 		Object.assign(this, { shield, health, hull: health, stalled: 0, breach: 0 });
-		this.parts = wholeParts();
+		this.parts = { ...wholeParts(), internals };
 		this.strain = freshStrain(shield);
 	}
 

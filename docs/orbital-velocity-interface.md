@@ -66,6 +66,7 @@ Tokens too, though they're drawn on the canvas: `readHudPalette` in `hud.ts` rea
 | Hull | `--game-hull` | `#ffb04d` |
 | Fuel | `--game-fuel` | `#7ee08a` |
 | Afterburner | `--game-afterburner` | `#ff6a3d` |
+| Weapon power | `--game-power` | `#c79bff` |
 | Nearly empty (under 25%) | `--orb-danger` | `#e05a5a` |
 | Names and numbers | `--game-ink` | `#fff` |
 | Instrument box and its lines | `--game-hud-panel`, `--game-hud-line` | surface at 72%, highlight at 18% |
@@ -151,7 +152,7 @@ Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so th
  pilot · system status                    [commands] [Menu]
 ```
 
-- **The instrument column** is top right, 150px wide, each instrument in the same box (`drawBox`) with 4px between them: radar, then bars (shield, hull, fuel, afterburner if fitted), hyperspace, target. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
+- **The instrument column** is top right, 150px wide, each instrument in the same box (`drawBox`) with 4px between them: radar, then bars (shield, hull, fuel, weapon power and launchers if fitted, afterburner if fitted), hyperspace, target. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
 - Each instrument has a caption in small capitals at its top left and its main number at the top right. Bars are cut into 20 blocks, so a glance gives a rough count.
 - The target box is always there on a wide view, and says how to pick a target when there is none, so the column doesn't jump.
 - The column never runs under the command bar. Where the view is too short for all of it, the target box leaves out its wireframe and keeps the name, kind and distance. Instruments give up pictures before they shrink text.
@@ -210,6 +211,7 @@ The site's classes (`btn-*`, `tab`, `field-*`, `badge-*`, `orb-card`) and `Modal
 - **Settings apply as they change.** Player options have no Save button, only Reset. Tools that write game data do have Save, and say "Not saved" until it's pressed.
 - **Disabled** controls are 45% see-through and say why nearby, in muted text ("Needs 12 t of space").
 - **Empty and loading states** are one plain line in muted text where the content would be.
+- **Damage is the one exception to steady instruments.** While the ship's internals are damaged, HUD text and the status window's text scramble for a moment and settle back, the instrument column tears sideways, and the radar can show static with NO SIGNAL (`malfunctions.ts`, `scrambleText.ts`, `game-glitch`). It's meant to look broken, and it's the only place the interface flickers. All of it stops under reduced motion, apart from the still radar message.
 - **Touch:** anything pressable is at least 28px high, and 36px where it's a main control. The flight buttons at the bottom of a phone screen are full height.
 
 ## Writing

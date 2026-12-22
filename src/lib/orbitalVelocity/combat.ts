@@ -1,8 +1,11 @@
 import type { DamageType, Weapon } from '$lib/types/orbitalVelocity';
 import { coolStrain, strainHit, type ShieldStrain } from './shieldStrain';
 
-/** The parts of a ship that hull damage wears down along with the hull. */
-export const SHIP_PARTS = ['engines', 'steering', 'weapons', 'generator'] as const;
+/**
+ * The parts of a ship that hull damage wears down along with the hull. Internals are everything
+ * else, the wiring and electronics, and unlike the rest they don't mend in flight.
+ */
+export const SHIP_PARTS = ['engines', 'steering', 'weapons', 'generator', 'internals'] as const;
 export type ShipPart = (typeof SHIP_PARTS)[number];
 /** How well each part still works, 0 to 1. */
 export type PartHealth = Record<ShipPart, number>;
@@ -11,16 +14,29 @@ export const PART_NAMES: Record<ShipPart, string> = {
 	engines: 'Engines',
 	steering: 'Steering',
 	weapons: 'Weapons',
-	generator: 'Shield generator'
+	generator: 'Shield generator',
+	internals: 'Internals'
 };
 
 /** How much of the hull's share of damage each part takes, on average. */
-const EXPOSURE: PartHealth = { engines: 1.25, steering: 0.9, weapons: 1.05, generator: 0.85 };
+const EXPOSURE: PartHealth = {
+	engines: 1.25,
+	steering: 0.9,
+	weapons: 1.05,
+	generator: 0.85,
+	internals: 0.8
+};
 
 /** The share of its hull a derelict ship can still take before it breaks up. */
 export const WRECK_RESERVE = 0.3;
 
-export const wholeParts = (): PartHealth => ({ engines: 1, steering: 1, weapons: 1, generator: 1 });
+export const wholeParts = (): PartHealth => ({
+	engines: 1,
+	steering: 1,
+	weapons: 1,
+	generator: 1,
+	internals: 1
+});
 
 /** What a hit works on: how much shield and hull are left, and how long the shield is kept from recharging. */
 export interface Toughness {
@@ -101,7 +117,7 @@ export function partEffects({ engines, steering, weapons, generator }: PartHealt
 
 /**
  * Recharges a shield and mends a hull over `dt` seconds, unless something is keeping the shield
- * down. Parts mend along with the hull. A derelict does neither.
+ * down. Parts other than the internals mend along with the hull. A derelict does neither.
  */
 export function recover(
 	ship: Toughness,
@@ -120,5 +136,6 @@ export function recover(
 	if (mended <= 0) return;
 	ship.health += mended;
 	for (const part of SHIP_PARTS)
-		ship.parts[part] = Math.min(1, ship.parts[part] + mended / (ship.hull || 1));
+		if (part !== 'internals')
+			ship.parts[part] = Math.min(1, ship.parts[part] + mended / (ship.hull || 1));
 }

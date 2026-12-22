@@ -1,12 +1,17 @@
 import type {
+	FactionId,
 	GoodId,
 	Mission,
+	PilotRecord,
 	PilotSave,
 	SavedShip,
 	ShipClassId,
 	ShipStats
 } from '$lib/types/orbitalVelocity';
+import { readRounds } from './ammo';
+import { FACTIONS } from './factions';
 import { GOOD_IDS, isGood, MARKET } from './goods';
+import { RECORD_IDS, STANDING_LIMIT } from './record';
 import { isObject } from './lookTuning';
 import { placeOf } from './missions';
 import { effectsOf, fuelCapacityOf, readFit, stockFit } from './outfits';
@@ -24,7 +29,9 @@ export const NEW_PILOT: PilotSave = {
 	ship: newShip(STARTING_SHIP),
 	credits: MARKET.startingCredits,
 	cargo: {},
-	missions: []
+	missions: [],
+	standing: {},
+	record: {}
 };
 
 /** Reads a saved pilot. Anything missing, or no longer in the game, goes back to how pilots start. */
@@ -42,8 +49,32 @@ export function readPilotSave(value: unknown): PilotSave {
 				? Math.max(0, Math.round(credits))
 				: NEW_PILOT.credits,
 		cargo: readCargo(value.cargo),
-		missions: Array.isArray(value.missions) ? value.missions.flatMap(readMission) : []
+		missions: Array.isArray(value.missions) ? value.missions.flatMap(readMission) : [],
+		standing: readStanding(value.standing),
+		record: readRecord(value.record)
 	};
+}
+
+function readStanding(value: unknown): PilotSave['standing'] {
+	const standing: PilotSave['standing'] = {};
+	if (!isObject(value)) return standing;
+	for (const id of Object.keys(FACTIONS) as FactionId[]) {
+		const level = value[id];
+		if (typeof level === 'number' && Number.isFinite(level) && level)
+			standing[id] = Math.max(-STANDING_LIMIT, Math.min(STANDING_LIMIT, level));
+	}
+	return standing;
+}
+
+function readRecord(value: unknown): PilotRecord {
+	const record: PilotRecord = {};
+	if (!isObject(value)) return record;
+	for (const id of RECORD_IDS) {
+		const count = value[id];
+		if (typeof count === 'number' && Number.isFinite(count) && count > 0)
+			record[id] = Math.round(count);
+	}
+	return record;
 }
 
 const wholeTons = (value: unknown) =>
@@ -104,6 +135,8 @@ function readShip(value: unknown): SavedShip {
 	const { fuel } = value;
 	if (typeof fuel === 'number' && Number.isFinite(fuel))
 		ship.fuel = Math.max(0, Math.min(fuelCapacityOf(ship), fuel));
+	const rounds = readRounds(ship, value.rounds);
+	if (rounds) ship.rounds = rounds;
 	return ship;
 }
 

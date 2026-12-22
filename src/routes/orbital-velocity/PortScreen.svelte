@@ -1,8 +1,9 @@
 <script module lang="ts">
-	export type PortView = 'port' | 'shipyard' | 'outfitter' | 'trade' | 'missions' | 'bar';
+	export type PortView = 'port' | 'shipyard' | 'outfitter' | 'ammo' | 'trade' | 'missions' | 'bar';
 </script>
 
 <script lang="ts">
+	import { magazinesOf, rearmOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { formatCredits, GOODS, marketOf } from '$lib/data/orbitalVelocity/goods';
 	import { cargoSpaceOf, heldTons } from '$lib/data/orbitalVelocity/missions';
@@ -19,6 +20,7 @@
 		ShipFit,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
+	import Ammunition from './Ammunition.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Missions from './Missions.svelte';
 	import Outfitter from './Outfitter.svelte';
@@ -30,6 +32,7 @@
 	const TITLES: Record<Exclude<PortView, 'port' | 'bar'>, string> = {
 		shipyard: 'Shipyard',
 		outfitter: 'Outfitter',
+		ammo: 'Ammunition',
 		trade: 'Trade',
 		missions: 'Missions'
 	};
@@ -60,6 +63,7 @@
 		ontrade: (good: GoodId, tons: number) => void;
 		onaccept: (id: string) => void;
 		onabandon: (id: string) => void;
+		onrearm: (ammo: AmmoId | null) => void;
 		onleave: () => void;
 	}
 
@@ -84,6 +88,7 @@
 		ontrade,
 		onaccept,
 		onabandon,
+		onrearm,
 		onleave
 	}: Props = $props();
 
@@ -104,6 +109,14 @@
 			open.push({ label: 'Shipyard', note: 'Look at ships, and swap yours', view: 'shipyard' });
 		if (port.outfitter)
 			open.push({ label: 'Outfitter', note: 'Weapons and equipment', view: 'outfitter' });
+		if (magazinesOf(ship).length) {
+			const cost = rearmOf(ship).cost;
+			open.push({
+				label: 'Ammunition',
+				note: cost ? `Fill up for ${formatCredits(cost)}` : 'Every magazine is full',
+				view: 'ammo'
+			});
+		}
 		if (Object.keys(marketOf(port)).length)
 			open.push({ label: 'Trade', note: 'Buy and sell goods', view: 'trade' });
 		const offers = market?.offers.length;
@@ -147,6 +160,10 @@
 		<Shipyard current={ship.shipClass} {preview} {onswap} />
 	{:else if view === 'outfitter'}
 		<Outfitter {ship} {diagram} {onfit} />
+	{:else if view === 'ammo'}
+		<div class="max-w-2xl">
+			<Ammunition {ship} credits={holdings.credits} landed {onrearm} />
+		</div>
 	{:else if view === 'trade'}
 		<Trade prices={market?.prices ?? null} {holdings} free={space - held} {ontrade} />
 	{:else if view === 'missions'}

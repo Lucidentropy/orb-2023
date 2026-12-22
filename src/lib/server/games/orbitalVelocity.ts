@@ -1,4 +1,7 @@
 import { approach } from '$lib/orbitalVelocity/flight';
+import { AMMO, isAmmo, keptRounds, rearmOf, spendRounds } from '$lib/data/orbitalVelocity/ammo';
+import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+import { counted, isCombatRecord, recordOf, standingAfter } from '$lib/data/orbitalVelocity/record';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
 import {
 	boardAt,
@@ -71,7 +74,15 @@ interface Account {
 	tests: boolean;
 	/** Missions they've taken this visit, kept off the boards they see so each is only done once. */
 	taken: Set<string>;
+	/** When each kind of fight report was last taken, so a browser can't pile them up. */
+	reported: Map<string, number>;
+	/** When their time flown was last counted. */
+	playedAt: number;
 }
+
+/** The least time between two fight reports of a kind, in ms. */
+const REPORT_GAP = { rock: 150, other: 400 };
+const MINUTE = 60_000;
 
 function finite(value: unknown): number | null {
 	return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -216,12 +227,20 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			moved.clear();
 		}
 
-		const holdings = ({ credits, cargo, missions }: PilotSave): OrbitalVelocityServerMessage => ({
+		const holdings = ({
+			credits,
+			cargo,
+			missions,
+			standing,
+			record
+		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
 			credits,
 			cargo,
-			missions
+			missions,
+			standing,
+			record
 		});
 
 		/** The market and the missions on offer where a pilot is landed. */
@@ -264,11 +283,15 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				else if (here) done.push(mission);
 				return !over && !here;
 			});
-			if (done.length || late.length) {
-				const pay = done.reduce((sum, { pay }) => sum + pay, 0);
-				keep(id, account, { ...save, credits: save.credits + pay, missions });
-				room.send(id, { type: 'delivered', done, late });
-			} else room.send(id, holdings(save));
+			const pay = done.reduce((sum, { pay }) => sum + pay, 0);
+			const record = counted(save.record, {
+				landings: 1,
+				missionsDone: done.length,
+				missionsFailed: late.length,
+				missionPay: pay
+			});
+			keep(id, account, { ...save, credits: save.credits + pay, missions, record });
+			if (done.length || late.length) room.send(id, { type: 'delivered', done, late });
 			sendPort(id, account, pilot);
 		}
 
@@ -295,12 +318,59 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			const credits = markets.trade(port, good, tons)!;
 			const cargo = { ...save.cargo, [good]: held + tons };
 			if (!cargo[good]) delete cargo[good];
+			const record = counted(
+				save.record,
+				tons > 0
+					? { tonsBought: tons, tradeSpent: credits }
+					: { tonsSold: -tons, tradeEarned: credits }
+			);
 			keep(id, account, {
 				...save,
 				credits: save.credits + (tons > 0 ? -credits : credits),
-				cargo
+				cargo,
+				record
 			});
 			sendPrices(port);
+		}
+
+		/** Fills up one kind of ammunition, or every kind, for credits. */
+		function rearm(id: string, account: Account, ammo: unknown): void {
+			const pilot = pilots.get(id);
+			const save = account.save!;
+			if (!pilot || !portOf(pilot)) return refuse(id, 'You need to be landed to rearm');
+			if (ammo !== undefined && ammo !== null && !isAmmo(ammo)) return;
+			const { cost, rounds, ship } = rearmOf(save.ship, ammo);
+			if (!rounds) return refuse(id, `${ammo ? AMMO[ammo].name : 'Everything'} is already full`);
+			if (cost > save.credits)
+				return refuse(
+					id,
+					`Costs ${formatCredits(cost)}, and you have ${formatCredits(save.credits)}`
+				);
+			const record = counted(save.record, { roundsBought: rounds, ammoSpent: cost });
+			keep(id, account, { ...save, ship, credits: save.credits - cost, record });
+			room.send(id, { type: 'rounds', rounds: ship.rounds });
+		}
+
+		/**
+		 * Counts what a pilot did in a fight and changes their standing for it. Fights only happen in
+		 * the pilot's own browser, so this is taken on trust, with a gap between reports of a kind.
+		 */
+		function report(id: string, account: Account, event: unknown, faction: unknown): void {
+			if (!isCombatRecord(event)) return;
+			const now = Date.now();
+			const gap = event === 'rock' ? REPORT_GAP.rock : REPORT_GAP.other;
+			if (now - (account.reported.get(event) ?? 0) < gap) return;
+			account.reported.set(event, now);
+			const side =
+				typeof faction === 'string' && Object.hasOwn(FACTIONS, faction)
+					? (faction as keyof typeof FACTIONS)
+					: null;
+			const save = account.save!;
+			keep(id, account, {
+				...save,
+				record: counted(save.record, recordOf(event, side)),
+				standing: standingAfter(save.standing, event, side)
+			});
 		}
 
 		function takeMission(id: string, account: Account, offerId: unknown): void {
@@ -389,13 +459,18 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 					? newShip(shipClass)
 					: saved;
 			const fit =
-				previous && update.fit && canRefit(previous, account.tests) ? readFit(own.shipClass, update.fit) : null;
+				previous && update.fit && canRefit(previous, account.tests)
+					? readFit(own.shipClass, update.fit)
+					: null;
 			const same = fit && JSON.stringify(fit) === JSON.stringify(readFit(own.shipClass, own));
-			const fitted = fit && !same ? { ...own, ...fit } : own;
+			const refitted = fit && !same ? { ...own, ...fit } : own;
+			const kept = refitted === own ? own : { ...refitted, rounds: keptRounds(own, refitted) };
+			if (!kept.rounds) delete kept.rounds;
+			const fitted = spendRounds(kept, update.spent);
 			const { fuel } = update;
 			if (typeof fuel !== 'number' || !Number.isFinite(fuel)) return fitted;
-			const kept = Math.round(Math.max(0, Math.min(fuelCapacityOf(fitted), fuel)));
-			return kept === fitted.fuel ? fitted : { ...fitted, fuel: kept };
+			const left = Math.round(Math.max(0, Math.min(fuelCapacityOf(fitted), fuel)));
+			return left === fitted.fuel ? fitted : { ...fitted, fuel: left };
 		}
 
 		return {
@@ -406,7 +481,9 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 					changed: false,
 					savedAt: 0,
 					tests: player.rights.includes('test'),
-					taken: new Set<string>()
+					taken: new Set<string>(),
+					reported: new Map<string, number>(),
+					playedAt: Date.now()
 				};
 				accounts.set(player.id, account);
 				void open(player, account);
@@ -435,6 +512,9 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				if (!account?.save || !data || typeof data !== 'object') return;
 				const update = data as Record<string, unknown>;
 				if (update.type === 'trade') return trade(player.id, account, update.good, update.tons);
+				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);
+				if (update.type === 'record')
+					return report(player.id, account, update.event, update.faction);
 				if (update.type === 'mission') {
 					if ('accept' in update) return takeMission(player.id, account, update.accept);
 					return abandon(player.id, account, update.abandon);
@@ -453,6 +533,11 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				const pilot: Pilot = { ship, at: Date.now(), system, from };
 				pilots.set(player.id, pilot);
 				remember(account, pilot, own);
+				if (system && previous && !previous.system && previous.from && previous.from !== system)
+					keep(player.id, account, {
+						...account.save,
+						record: counted(account.save.record, { jumps: 1 })
+					});
 				if (ship.landed && (ship.landed !== previous?.ship.landed || system !== previous.system))
 					arrive(player.id, account, pilot);
 			},
@@ -464,8 +549,18 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 						snapshot(system)
 					);
 				changed.clear();
-				for (const [id, account] of accounts)
+				for (const [id, account] of accounts) {
+					const played = Date.now() - account.playedAt;
+					if (account.save && played >= MINUTE && pilots.has(id)) {
+						account.playedAt += MINUTE;
+						account.save = {
+							...account.save,
+							record: counted(account.save.record, { minutesPlayed: 1 })
+						};
+						account.changed = account.keeps;
+					}
 					if (Date.now() - account.savedAt > SAVE_MS) store(id, account);
+				}
 				const now = Date.now();
 				if (now - marketSavedAt > MARKET_SAVE_MS) {
 					marketSavedAt = now;
