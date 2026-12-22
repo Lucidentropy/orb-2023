@@ -932,6 +932,21 @@ export interface SavedShip extends ShipFit {
 	fuel?: number;
 }
 
+/** A ready-made ship for testers, so everyone testing something flies the same thing. */
+export interface TestShip {
+	id: string;
+	name: string;
+	/** What it's for testing. */
+	purpose: string;
+	shipClass: ShipClassId;
+	/** Weapons for each kind of hardpoint, repeated in turn across them. Null leaves one empty. */
+	gun?: (OutfitId | null)[];
+	turret?: (OutfitId | null)[];
+	/** Left out, heavy hardpoints keep what the ship comes with. */
+	heavy?: (OutfitId | null)[];
+	outfits: OutfitId[];
+}
+
 /** What a visitor may do in the game, from their account's flags. */
 export interface OvRights {
 	play: boolean;

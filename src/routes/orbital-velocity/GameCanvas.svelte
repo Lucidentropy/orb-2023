@@ -64,6 +64,7 @@
 		ShipState,
 		StarSystem,
 		SystemObject,
+		TestShip,
 		Weapon,
 		WeaponId
 	} from '$lib/types/orbitalVelocity';
@@ -118,6 +119,7 @@
 	import ShipTuner from './ShipTuner.svelte';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import SystemMap from './SystemMap.svelte';
+	import TestShips from './TestShips.svelte';
 	import { Stage } from './stage';
 	import { SystemScene } from './systemScene';
 	import { drawRadar, radarSize } from './radar';
@@ -877,7 +879,11 @@
 				items.push({ label: 'Fly here', action: () => flyTo(place) });
 			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
 		}
-		if (rights.edit && onShip) items.push({ label: 'Tune ship', action: () => (panel = 'ship') });
+		if ((rights.edit || rights.test) && onShip)
+			items.push({
+				label: rights.edit ? 'Tune ship' : 'Test ships',
+				action: () => (panel = 'ship')
+			});
 		if (rights.test && onShip)
 			items.push({
 				label: hunted.on ? 'Stop being hunted' : 'Be hunted',
@@ -1247,6 +1253,16 @@
 		fitSent = false;
 		condition.restore(ownShip);
 		chart();
+	}
+
+	/** Replaces the ship and everything on it with a test ship, which the server allows testers anywhere. */
+	function flyTestShip(test: TestShip, fit: ShipFit) {
+		ownShip = { ...newShip(test.shipClass), ...fit };
+		me.shipClass = test.shipClass;
+		fitSent = false;
+		condition.restore(ownShip);
+		chart();
+		notify(`Flying the ${test.name} test ship`);
 	}
 
 	/** A ship without a faction has its markings in its accent color. */
@@ -2364,14 +2380,27 @@
 				onclose={() => press(() => togglePanel('options'))}
 			/>
 		{:else if panel === 'ship'}
-			<ShipTuner
-				{shipClass}
-				onswap={swapShip}
-				onrelease={focusGame}
-				onburn={(on) => (showBurning = on)}
-				faction={triedFaction}
-				onfaction={(id) => (triedFaction = id)}
-			/>
+			{#snippet testShips()}
+				<TestShips
+					ship={ownShip}
+					preview={drawPreview}
+					onpick={flyTestShip}
+					alone={!rights.edit}
+				/>
+			{/snippet}
+			{#if rights.edit}
+				<ShipTuner
+					{shipClass}
+					onswap={swapShip}
+					onrelease={focusGame}
+					onburn={(on) => (showBurning = on)}
+					faction={triedFaction}
+					onfaction={(id) => (triedFaction = id)}
+					tests={testShips}
+				/>
+			{:else if rights.test}
+				{@render testShips()}
+			{/if}
 		{:else if panel === 'system'}
 			<EditSystem
 				{system}
@@ -2494,12 +2523,15 @@
 				onclick={() => press(() => openCodex({ tab: 'systems', id: system.id }))}>System</button
 			>
 			<button class="game-btn-secondary" onclick={() => press(() => openCodex())}>Codex</button>
-			{#if rights.edit}
+			{#if rights.edit || rights.test}
 				<button
 					class="game-btn-secondary"
 					aria-pressed={panel === 'ship'}
-					onclick={() => press(() => togglePanel('ship'))}>Tune ship</button
+					onclick={() => press(() => togglePanel('ship'))}
+					>{rights.edit ? 'Tune ship' : 'Test ships'}</button
 				>
+			{/if}
+			{#if rights.edit}
 				<button
 					class="game-btn-secondary"
 					aria-pressed={panel === 'system'}
