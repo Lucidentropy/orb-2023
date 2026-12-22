@@ -51,6 +51,7 @@ Use Tune ship on the development server to fly these ships. Each of the first se
 | Toe Biter | TIE interceptor (*Star Wars*) | 34 | The same ball between panels cut into four blades that point ahead like open jaws, a gun at each tip |
 | Spring Clean | Mega Maid (*Spaceballs*) | 700 | A maid lying flat, head first: cap, apron bow, pleated skirt, and a vacuum held out ahead with its canister at her side |
 | Giant Space Robot | Giant robots of mecha anime | 300 | A white, blue, red and yellow robot flying head first, with a rifle, a shield and a winged pack |
+| Maiden Voyage | Titanic (*Futurama*) | 880 | An ocean liner in space: dark hull with a gold line, a wooden deck, white decks under a glass dome, teal lights, four short raked yellow funnels with violet hoops floating over them, a raked bow with a big lamp and swept vanes on each side, and at the stern a ballast ball on a stalk each side, swept fins and three engines set out behind the transom so they show from above |
 
 ## First picks
 

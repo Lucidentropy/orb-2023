@@ -657,6 +657,13 @@
 		"lean": 0.06,
 		"length": 700
 	},
+	"maiden-voyage": {
+		"maxSpeed": 160,
+		"acceleration": 34,
+		"turnRate": 0.6,
+		"lean": 0.1,
+		"length": 880
+	},
 	"space-robot": {
 		"maxSpeed": 330,
 		"acceleration": 140,

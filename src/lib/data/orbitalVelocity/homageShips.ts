@@ -16,6 +16,7 @@ import {
 	sideLights,
 	slab,
 	vents,
+	windows,
 	wing,
 	type ShipDesign
 } from './shipParts';
@@ -1230,6 +1231,449 @@ export const SPACE_ROBOT: ShipDesign = {
 						[-0.34, 0.56, 0.16],
 						[0.34, 0.56, 0.16],
 						[0, 0.5, 0.21]
+					]
+				}
+			};
+		}
+	}
+};
+
+/**
+ * A long rounded outline from above, right side, front first: `wide` to each side, drawn in to a
+ * point over `bow` and rounded off over `stern`. A `bow` of 0 rounds the front off like the back.
+ */
+function longPlan(
+	wide: number,
+	[back, front]: [number, number],
+	bow: number,
+	stern: number
+): [number, number][] {
+	const steps = 48;
+	const round = (share: number) => Math.sqrt(1 - share * share);
+	const fore = Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+		const share = 1 - i / steps;
+		const length = bow || stern;
+		return [wide * (bow ? (1 - share) ** 0.62 : round(share)), front - length + length * share];
+	});
+	const aft = Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+		const share = i / steps;
+		return [wide * round(share), back + stern - stern * share];
+	});
+	return bothSides([...fore, ...aft]);
+}
+
+const FUNNELS = [0.3, 0.08, -0.14, -0.36];
+const SMOOTH = 40;
+
+/** Deck fittings on the open bow and stern: hatches, a winch and a pool. */
+function deckGear(): ModelPart[] {
+	return [
+		block('plating', [0, 0.72, 0.064], [0.06, 0.08, 0.01]),
+		block('plating', [0, 0.84, 0.066], [0.03, 0.04, 0.014], { ...ROUND, segments: 24 }),
+		block('otherCrates', [0.04, 0.66, 0.066], [0.016, 0.03, 0.014], MIRROR),
+		plate('trim', longPlan(0.03, [0.6, 0.68], 0, 0.026), [0.058, 0.064]),
+		plate('windows', longPlan(0.025, [0.606, 0.674], 0, 0.022), [0.06, 0.0655], GLASS)
+	];
+}
+
+/** A glass dome over the decks, in panes between thin ribs. */
+function lifeDome([back, front]: [number, number], wide: number, floor: number, tall: number) {
+	const rows = 32;
+	const across = 20;
+	const grid = Array.from({ length: rows + 1 }, (_, i) => {
+		const along = Math.cos((i / rows) * Math.PI);
+		const size = Math.sqrt(Math.max(1 - along * along, 0.0004));
+		return Array.from({ length: across + 1 }, (_, j): Point => {
+			const angle = (j / across) * Math.PI;
+			return [
+				-Math.cos(angle) * wide * size,
+				(back + front) / 2 - (along * (front - back)) / 2,
+				floor + Math.sin(angle) * tall * size
+			];
+		});
+	});
+	const ribs = [6, 11, 16, 21, 26].flatMap((i) =>
+		grid[i].slice(1).map((corner, j) => beam('trim', grid[i][j], corner, 0.0018, 0.0018, FINE))
+	);
+	const dome: ModelPart = { color: 'glass', skin: grid, clear: true };
+	return [dome, ...ribs];
+}
+
+/** How wide the liner's hull is at each height, as a share of its deck, from the keel up to the counter. */
+const BILGE: [number, number][] = [
+	[-0.165, 0.4],
+	[-0.158, 0.56],
+	[-0.146, 0.68],
+	[-0.128, 0.78],
+	[-0.105, 0.85],
+	[-0.075, 0.9],
+	[-0.04, 0.93]
+];
+/** Where the lower hull ends, flat, for the engines to mount on. */
+const TRANSOM = -0.87;
+/** Where the deck ends, a little further back. */
+const STERN = -0.9;
+/** How far the bow has drawn back at `z`, below a deck that reaches furthest forward. */
+const rake = (z: number) => ((0.03 - z) / 0.195) * 0.11;
+
+/** The lower hull's outline at one height: a raked bow, and a stern that ends flat at the transom. */
+function bilgePlan(scale: number, z: number): Point[] {
+	const steps = 48;
+	const wide = 0.13 * scale;
+	const tip = 1 - rake(z);
+	const fore = Array.from({ length: steps + 1 }, (_, i): [number, number] => [
+		wide * (i / steps) ** 0.62,
+		tip - ((tip - 0.5) * i) / steps
+	]);
+	const aft = Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+		const share = i / steps;
+		return [wide * Math.sqrt(1 - (share * 0.66) ** 2), -0.6 + (TRANSOM + 0.6) * share];
+	});
+	return bothSides([...fore, ...aft]).map(([x, y]): Point => [x, y, z]);
+}
+
+/** The hull below the counter, rounding in toward the keel. */
+function lowerHull(): ModelPart[] {
+	return BILGE.slice(1).map(([z, scale], i) =>
+		solid('hull', bilgePlan(BILGE[i][1], BILGE[i][0]), bilgePlan(scale, z))
+	);
+}
+
+/** Each engine's x, z and size, and how far behind the transom its thrust tube carries it. */
+const ENGINES: [number, number, number, number][] = [
+	[0, -0.09, 0.034, 0.04],
+	[0.076, -0.078, 0.022, 0.014]
+];
+
+/** One engine behind the transom: a thrust tube, a collar, struts to the bell and a band around it. */
+function engineMount(x: number, z: number, r: number, back: number): ModelPart[] {
+	const more = { mirror: x !== 0 };
+	const y = TRANSOM - back;
+	return [
+		drum('plating', [x, TRANSOM + 0.02, z], [x, TRANSOM - 0.004, z], r * 1.9, r * 1.75, more, 32),
+		drum('trim', [x, TRANSOM - 0.004, z], [x, TRANSOM - 0.008, z], r * 1.78, r * 1.78, more, 32),
+		drum('plating', [x, TRANSOM - 0.008, z], [x, y, z], r * 1.6, r * 1.5, more, 32),
+		drum('trim', [x, y, z], [x, y - r * 0.18, z], r * 1.56, r * 1.5, more, 32),
+		drum('otherCrates', [x, y - r * 0.95, z], [x, y - r * 1.12, z], r * 1.33, r * 1.33, more, 32),
+		drum('otherCrates', [x, y - r * 1.5, z], [x, y - r * 1.6, z], r * 1.3, r * 1.3, more, 32),
+		...[0, 60, 120, 180, 240, 300].map((turn) => {
+			const angle = (turn + 30) * RADIANS;
+			const out: Point = [Math.cos(angle), 0, Math.sin(angle)];
+			return beam(
+				'trim',
+				add([x, TRANSOM - 0.006, z], out, r * 1.72),
+				add([x, y - r * 1.05, z], out, r * 1.36),
+				r * 0.11,
+				r * 0.07,
+				{ ...more, closeUp: true }
+			);
+		})
+	];
+}
+
+/** The engines behind the stern, with feed pipes over them and a heat shield under the deck's edge. */
+function engineBay(): ModelPart[] {
+	return [
+		plate(
+			'plating',
+			[
+				[-0.105, TRANSOM + 0.03],
+				[0.105, TRANSOM + 0.03],
+				[0.085, TRANSOM - 0.05],
+				[-0.085, TRANSOM - 0.05]
+			],
+			[-0.05, -0.04]
+		),
+		...[0.03, 0.052].map((x) =>
+			beam('otherCrates', [x, TRANSOM + 0.01, -0.062], [x, TRANSOM - 0.035, -0.06], 0.004, 0.004, {
+				...MIRROR,
+				closeUp: true
+			})
+		),
+		slab(
+			'plating',
+			[
+				[TRANSOM + 0.03, -0.13],
+				[TRANSOM + 0.03, -0.06],
+				[TRANSOM - 0.1, -0.07],
+				[TRANSOM - 0.1, -0.12]
+			],
+			0.108,
+			0.006,
+			{ ...MIRROR, surface: 'radiator' }
+		),
+		...ENGINES.flatMap(([x, z, r, back]) => engineMount(x, z, r, back))
+	];
+}
+
+/** A swept fin, thick at the root and thin at the tip, with a pale leading edge and a light on the tip. */
+function tailFin(root: number, z: number): ModelPart[] {
+	const tip = root + 0.15;
+	return [
+		plate(
+			'plating',
+			[
+				[root, -0.7],
+				[tip, -0.9],
+				[tip, -0.955],
+				[root, -0.88]
+			],
+			[z - 0.012, z + 0.012],
+			{ ...MIRROR, outer: [z - 0.003, z + 0.003] }
+		),
+		beam('trim', [root, -0.698, z], [tip + 0.002, -0.9, z], 0.007, 0.003, MIRROR),
+		block('rightLight', [tip, -0.93, z], [0.006, 0.02, 0.006], { ...MIRROR, light: 'blink' })
+	];
+}
+
+/** What hangs off the stern: a ballast ball on a stalk each side, swept fins and a keel fin. */
+function sternGear(): ModelPart[] {
+	const at: [number, number] = [0.21, -0.035];
+	const y = -0.64;
+	return [
+		lathe('plating', at, ball(y, 0.046, 28), MIRROR),
+		lathe(
+			'trim',
+			at,
+			[
+				[y - 0.004, 0.0468],
+				[y + 0.004, 0.0468]
+			],
+			MIRROR
+		),
+		lathe('plating', at, ball(y - 0.052, 0.012, 14), MIRROR),
+		drum('plating', [0.105, y, at[1]], [0.135, y, at[1]], 0.03, 0.017, MIRROR, 28),
+		drum('trim', [0.135, y, at[1]], [0.142, y, at[1]], 0.019, 0.019, MIRROR, 28),
+		drum('plating', [0.142, y, at[1]], [0.17, y, at[1]], 0.011, 0.011, MIRROR, 20),
+		...tailFin(0.1, -0.1),
+		slab(
+			'plating',
+			[
+				[-0.56, -0.16],
+				[-0.8, -0.275],
+				[-0.87, -0.275],
+				[-0.84, -0.16]
+			],
+			0,
+			0.014
+		),
+		slab(
+			'trim',
+			[
+				[-0.56, -0.158],
+				[-0.8, -0.273],
+				[-0.808, -0.265],
+				[-0.575, -0.158]
+			],
+			0,
+			0.017
+		),
+		// A keel strip, and a sensor blister under the bow.
+		block('plating', [0, 0.05, -0.166], [0.03, 1.1, 0.008]),
+		lathe('plating', [0, -0.16], ball(0.62, 0.022, 14)),
+		...[0.7, 0.3, -0.1, -0.5].map((spot) =>
+			block('rightLight', [0, spot, -0.172], [0.006, 0.012, 0.004], {
+				light: 'blink',
+				closeUp: true
+			})
+		)
+	];
+}
+
+/** The open stern deck: a railed oval track around a small blue deckhouse on legs. */
+function sternDeck(): ModelPart[] {
+	return [
+		plate('trim', longPlan(0.07, [-0.87, -0.66], 0, 0.07), [0.06, 0.0635]),
+		plate('nozzles', longPlan(0.063, [-0.863, -0.667], 0, 0.063), [0.06, 0.0642]),
+		plate('crates', longPlan(0.034, [-0.82, -0.71], 0, 0.02), [0.078, 0.098]),
+		plate('trim', longPlan(0.038, [-0.825, -0.705], 0, 0.022), [0.098, 0.102]),
+		...[-0.805, -0.765, -0.725].map((y) =>
+			block('crates', [0.026, y, 0.07], [0.006, 0.006, 0.02], { ...MIRROR, closeUp: true })
+		),
+		block('windows', [0.0345, -0.765, 0.088], [0.002, 0.07, 0.008], { ...MIRROR, light: 'steady' }),
+		// Rail posts around the stern.
+		...Array.from({ length: 13 }, (_, i): ModelPart => {
+			const angle = (i / 12) * Math.PI;
+			return block(
+				'trim',
+				[Math.cos(angle) * 0.118, -0.6 - Math.sin(angle) * 0.275, 0.068],
+				[0.003, 0.003, 0.016],
+				FINE
+			);
+		})
+	];
+}
+
+/** The hull's half width at `y` along the bow, as a share of its widest. */
+const bowWide = (y: number, tip = 1) => Math.max((tip - y) / (tip - 0.5), 0) ** 0.62;
+
+/**
+ * The big lamp high on each side of the bow, in a housing with four vanes streaming back along the
+ * hull, a thruster port below it and the small lights along the rail.
+ */
+function bowLamps(): ModelPart[] {
+	const y = 0.86;
+	const z = -0.006;
+	const skin = (at: number, height = z) =>
+		0.13 * bowWide(at, 1 - rake(height)) * (0.93 + ((height + 0.04) / 0.07) * 0.07);
+	const out = unit([1, 0.25, 0]);
+	const lamp: Point = [skin(y) - 0.004, y, z];
+	const from = (far: number) => add(lamp, out, far);
+	return [
+		drum('plating', from(0), from(0.012), 0.03, 0.027, MIRROR, 32),
+		drum('trim', from(0.012), from(0.0145), 0.0235, 0.022, MIRROR, 32),
+		drum('trim', from(0.0145), from(0.019), 0.0195, 0.014, { ...MIRROR, light: 'steady' }, 32),
+		drum('trim', from(0.019), from(0.0215), 0.014, 0.007, { ...MIRROR, light: 'steady' }, 32),
+		...[0.021, 0.007, -0.007, -0.021].map((lift, i) => {
+			const length = [0.15, 0.19, 0.17, 0.12][i];
+			const end = y - length;
+			return beam(
+				'plating',
+				[skin(y - 0.012) + 0.004, y - 0.012, z + lift],
+				[skin(end, z + lift * 1.7) + 0.001, end, z + lift * 1.7],
+				0.0085,
+				0.0012,
+				MIRROR
+			);
+		}),
+		// A thruster port low on the bow.
+		drum(
+			'plating',
+			[skin(0.78, -0.04) - 0.012, 0.78, -0.085],
+			[skin(0.78, -0.04) - 0.006, 0.782, -0.085],
+			0.016,
+			0.014,
+			MIRROR,
+			24
+		),
+		...Array.from({ length: 11 }, (_, i) => {
+			const at = 0.97 - i * 0.04;
+			return block('windows', [0.126 * bowWide(at) * 0.94, at, 0.063], [0.004, 0.004, 0.006], {
+				...MIRROR,
+				light: 'steady',
+				closeUp: i % 2 === 1
+			});
+		}),
+		block('windows', [0, 0.985, 0.064], [0.006, 0.006, 0.008], { light: 'blink' })
+	];
+}
+
+export const MAIDEN_VOYAGE: ShipDesign = {
+	id: 'maiden-voyage',
+	name: 'Maiden Voyage',
+	maker: 'sund',
+	tier: 6,
+	special: true,
+	description:
+		'The largest space liner ever built, in the shape of an ocean liner because the brochure looked better that way: a dark hull with a gold line, white decks and four funnels with hoops over them. It has never finished a cruise.',
+	model: {
+		colors: {
+			hull: [0.03, 0.045, 0.05],
+			plating: [0.1, 0.11, 0.13],
+			trim: [0.62, 0.62, 0.58],
+			crates: [0.28, 0.12, 0.5],
+			otherCrates: [0.62, 0.42, 0.05],
+			windows: [0.25, 1, 0.8],
+			nozzles: [0.42, 0.27, 0.12],
+			glass: [0.35, 0.75, 0.7]
+		},
+		finish: 2,
+		details: {},
+		build: () => {
+			const main = drive(
+				1,
+				ENGINES.map(([x, z, r, back]): [number, number, number, number] => [
+					x,
+					TRANSOM - back,
+					z,
+					r
+				])
+			);
+			const hull = (scale: number, z = 0.03) =>
+				longPlan(
+					0.13 * scale,
+					[STERN + rake(z) * 0.4, 1 - rake(z)],
+					0.5 - rake(z),
+					0.3 - rake(z) * 0.4
+				);
+			const fine = (parts: ModelPart[]) => parts.map((part) => ({ ...part, closeUp: true }));
+			return {
+				parts: [
+					...lowerHull(),
+					solid(
+						'hull',
+						hull(0.93, -0.04).map(([x, y]): Point => [x, y, -0.04]),
+						hull(1).map(([x, y]): Point => [x, y, 0.03])
+					),
+					...engineBay(),
+					plate('otherCrates', hull(1.006), [0.028, 0.048]),
+					plate('trim', hull(0.97), [0.048, 0.058]),
+					plate('nozzles', hull(0.93), [0.05, 0.06]),
+					// Portholes in three rows down the hull, and a brighter strip at each gangway.
+					...windows(84, 0.1262, [-0.58, 0.44], 0.005, 0.006),
+					...fine(windows(76, 0.1205, [-0.56, 0.42], -0.04, 0.006)),
+					...fine(windows(66, 0.1125, [-0.54, 0.4], -0.085, 0.006)),
+					...[0.2, -0.05, -0.3].map((y) =>
+						block('windows', [0.1225, y, -0.02], [0.006, 0.14, 0.01], {
+							...MIRROR,
+							light: 'steady'
+						})
+					),
+					...bowLamps(),
+					// Three white decks with rounded ends, each with a row of windows, and the bridge at the front.
+					plate('trim', longPlan(0.1, [-0.6, 0.6], 0, 0.1), [0.06, 0.11], { top: 0.985 }),
+					plate('trim', longPlan(0.08, [-0.53, 0.5], 0, 0.08), [0.11, 0.1445], { top: 0.985 }),
+					plate('trim', longPlan(0.06, [-0.455, 0.395], 0, 0.06), [0.1445, 0.172], { top: 0.985 }),
+					...windows(40, 0.1005, [-0.49, 0.48], 0.09, 0.012),
+					...windows(34, 0.0805, [-0.44, 0.4], 0.13, 0.01),
+					...fine(windows(26, 0.0605, [-0.38, 0.32], 0.16, 0.008)),
+					plate('trim', longPlan(0.07, [0.49, 0.575], 0, 0.03), [0.13, 0.17], { top: 0.96 }),
+					plate('windows', longPlan(0.068, [0.5, 0.58], 0, 0.03), [0.148, 0.16], {
+						light: 'steady'
+					}),
+					// Lifeboats along the boat deck.
+					...Array.from({ length: 9 }, (_, i) =>
+						block('trim', [0.088, 0.4 - i * 0.11, 0.152], [0.018, 0.06, 0.018], {
+							...ROUND,
+							...MIRROR,
+							segments: 16,
+							closeUp: true
+						})
+					),
+					// Four short raked funnels, with dark tops and two hoops floating over each.
+					...FUNNELS.flatMap((y) => {
+						const foot: Point = [0, y, 0.165];
+						const lean: Point = [0, -0.02, 0.12];
+						const up = (share: number) => add(foot, lean, share);
+						return [
+							drum('trim', up(-0.04), up(0.06), 0.056, 0.053, {}, SMOOTH),
+							drum('otherCrates', up(0.06), up(0.76), 0.05, 0.047, {}, SMOOTH),
+							drum('plating', up(0.76), up(1), 0.0485, 0.046, {}, SMOOTH),
+							drum('plating', up(0.985), up(1.008), 0.037, 0.037, {}, SMOOTH),
+							...hoop('crates', up(1.16), lean, 0.062, 0.006, {}, SMOOTH),
+							...hoop('crates', up(1.34), lean, 0.05, 0.005, FINE, SMOOTH)
+						];
+					}),
+					// Masts fore and aft, with stays down to the deck.
+					mast([0, 0.74, 0.06], 0.2, { ...ROUND, segments: 12 }),
+					mast([0, -0.635, 0.06], 0.17, { ...ROUND, segments: 12 }),
+					beam('plating', [0, 0.74, 0.25], [0, 0.96, 0.06], 0.003, 0.003, FINE),
+					beam('plating', [0, 0.74, 0.25], [0, 0.56, 0.17], 0.003, 0.003, FINE),
+					beam('plating', [0, -0.635, 0.22], [0, -0.87, 0.06], 0.003, 0.003, FINE),
+					block('leftLight', [0, 0.74, 0.265], [0.012, 0.012, 0.012], { light: 'blink' }),
+					...deckGear(),
+					...sternDeck(),
+					...sternGear(),
+					...lifeDome([-0.62, 0.64], 0.118, 0.06, 0.25),
+					...main.nozzles,
+					...sideLights(0.132, 0.3, 0.04, 0.25)
+				],
+				engines: main.engines,
+				hardpoints: {
+					guns: [],
+					turrets: [
+						[0, 0.44, 0.1445],
+						[0, -0.49, 0.1445]
 					]
 				}
 			};

@@ -209,6 +209,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	'toe-fighter': shipClass(homage.TOE_FIGHTER),
 	'toe-biter': shipClass(homage.TOE_BITER),
 	'spring-clean': shipClass(homage.SPRING_CLEAN),
+	'maiden-voyage': shipClass(homage.MAIDEN_VOYAGE),
 	'space-robot': shipClass(homage.SPACE_ROBOT),
 	brick: shipClass(BRICK),
 	'defense-platform': shipClass(DEFENSE_PLATFORM),

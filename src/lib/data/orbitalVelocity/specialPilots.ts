@@ -254,6 +254,15 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		look: {}
 	},
 	{
+		id: 'captain-velour',
+		greeting:
+			'Captain Velour speaking. She’s built like a banquet hall and handles like a tea room. Now, has anyone seen a comet about?',
+		name: 'Captain Velour',
+		ship: 'maiden-voyage',
+		rarity: 'rare',
+		look: {}
+	},
+	{
 		id: 'head-housekeeper',
 		greeting:
 			'Stand clear of the nozzle. Last week someone left it on blow and we buried a moon in dust.',

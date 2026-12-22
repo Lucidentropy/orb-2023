@@ -1221,6 +1221,19 @@
 		"turrets": 4,
 		"price": 10000000
 	},
+	"maiden-voyage": {
+		"health": 3200,
+		"healthRepair": 2,
+		"shield": 2000,
+		"shieldRecharge": 18,
+		"cargo": 800,
+		"fuel": 9,
+		"mass": 4200,
+		"upgradeSpace": 200,
+		"guns": 0,
+		"turrets": 2,
+		"price": 9000000
+	},
 	"space-robot": {
 		"health": 1500,
 		"healthRepair": 1.5,

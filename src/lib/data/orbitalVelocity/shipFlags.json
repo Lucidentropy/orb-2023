@@ -1033,6 +1033,17 @@
 		"allowRandomPalette": false,
 		"takesLivery": false
 	},
+	"maiden-voyage": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": false,
+		"takesLivery": false
+	},
 	"space-robot": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,

@@ -281,6 +281,10 @@
 	"toe-fighter": {},
 	"toe-biter": {},
 	"spring-clean": {},
+	"maiden-voyage": {
+		"texture": 0,
+		"panelLines": 0
+	},
 	"space-robot": {},
 	"brick": {
 		"shine": 0.2,

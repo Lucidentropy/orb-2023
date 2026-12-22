@@ -1691,6 +1691,24 @@
 		"sparkBrightness": 0.55,
 		"sparkColor": [1, 0.45, 0.14]
 	},
+	"maiden-voyage": {
+		"color": [0.12, 0.82, 1],
+		"length": 1,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.18,
+		"glow": 2,
+		"sparks": 12,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [0.12, 0.82, 1]
+	},
 	"space-robot": {
 		"color": [1, 0.22, 0.1],
 		"length": 1,
