@@ -170,7 +170,7 @@ export function drawShot(
 	drawBody(stage, cx, cy, shot);
 	const { weapon, left } = shot;
 	if (!glows || weapon.shot === 'dark') return;
-	const dim = weapon.acceleration || weapon.shot === 'mine' || weapon.shot === 'bomb' ? 0.4 : 1;
+	const dim = weapon.acceleration || shotModelOf(weapon) ? 0.4 : 1;
 	const fade = Math.min(1, left / 0.12);
 	lights.glow(cx + shot.x, cy + shot.y, lightOf(weapon), shownAs(weapon.color), 0.075 * dim * fade);
 }
@@ -206,6 +206,13 @@ function drawBody(stage: ShotStage, cx: number, cy: number, shot: DrawnShot): vo
 			shotModels.add('mine', x0, y0, weapon, tint, pose);
 			lights.glow(x0, y0, width * (1 + blink * 2.4), tint, 0.1 + blink * 0.8);
 			lights.glow(x0, y0, width * 0.4, WHITE, blink * 0.5);
+			return;
+		}
+		case 'drone': {
+			const blink = 0.4 + 0.6 * Math.max(0, Math.sin(age * 9 + seed * 6));
+			const pose = { heading: shot.angle, age, seed, lamp: blink * fade, motor: 0.6 };
+			shotModels.add('drone', x0, y0, weapon, tint, pose);
+			lights.glow(x0, y0, width * 1.3, tint, blink * 0.35 * fade);
 			return;
 		}
 		case 'pulse':

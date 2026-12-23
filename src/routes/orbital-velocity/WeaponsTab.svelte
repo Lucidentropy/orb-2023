@@ -49,7 +49,9 @@
 
 	/** The turrets that can fire either way. */
 	let turrets = $derived(
-		hardpoints.filter(({ mount, weapon }) => mount !== 'gun' && weapon && !weapon.auto)
+		hardpoints.filter(
+			({ mount, weapon }) => mount !== 'gun' && mount !== 'secondary' && weapon && !weapon.auto
+		)
 	);
 	let allTurrets = $derived.by(() => {
 		const [first, ...rest] = turrets.map(modeOf);
@@ -75,9 +77,16 @@
 		return weapon?.auto && mode === 'manual' ? 'auto' : mode;
 	}
 
+	/** The number key of a secondary, by its hardpoint. */
+	const keyOf = (index: number) =>
+		hardpoints
+			.filter(({ mount }) => mount === 'secondary')
+			.findIndex((one) => one.index === index) + 1;
+
 	const round = (value: number) => Math.round(value).toLocaleString('en-US');
 
 	function describe(weapon: NonNullable<Mounted['weapon']>): string {
+		if (weapon.repairs) return 'Welds your hull and systems';
 		const rate = damageRate(weapon);
 		const damage = `${round(rate.shield)} shield and ${round(rate.hull)} hull a second`;
 		return `Range ${round(rangeOf(weapon))} px · ${damage}`;
@@ -166,7 +175,8 @@
 			<h3 class="game-heading m-0">Hardpoints</h3>
 			<p class="m-0 text-sm text-orb-muted">
 				Manual weapons fire when you do. Auto turrets fire by themselves at missiles and at ships
-				fighting you, and mining turrets at rocks. Held weapons don't fire at all.
+				fighting you, and mining turrets at rocks. Held weapons don't fire at all. Secondaries have
+				keys of their own, 1 to 4.
 			</p>
 			<ul class="m-0 grid list-none gap-x-8 gap-y-2 p-0 lg:grid-cols-2">
 				{#each hardpoints as hardpoint (hardpoint.index)}
@@ -188,10 +198,12 @@
 								{/if}
 							</div>
 							<div class="text-sm text-orb-muted">
-								{MOUNTS[hardpoint.mount]}{weapon ? ` · ${describe(weapon)}` : ''}
+								{hardpoint.mount === 'secondary'
+									? `Key ${keyOf(index)}`
+									: MOUNTS[hardpoint.mount]}{weapon ? ` · ${describe(weapon)}` : ''}
 							</div>
 						</div>
-						{#if weapon}
+						{#if weapon && (hardpoint.mount !== 'secondary' || weapon.auto)}
 							<Segmented
 								label={`How hardpoint ${index + 1} fires`}
 								options={modesFor(hardpoint)}

@@ -71,7 +71,8 @@ const GUIDANCE: Record<WeaponGuidance, string> = {
 	rocket: 'Rockets that speed up as they go',
 	missile: 'Missiles that steer for their target',
 	torpedo: 'Slow, heavy torpedoes',
-	bomb: 'Bombs that drift and go off near rocks'
+	bomb: 'Bombs that drift and go off near rocks',
+	drone: 'Drones that stay with your ship'
 };
 
 function followedBy({ rocks, ships, shots, smallest, largest }: WeaponSeeker): string {
@@ -119,7 +120,14 @@ export function weaponFacts(weapon: Weapon): [string, string][] {
 		...volley(weapon),
 		['Reload', `${weapon.reload} s`],
 		['Range', `${Math.round(rangeOf(weapon))}`],
-		['Fired with', weapon.auto ? 'Nothing, it fires by itself' : weapon.secondary ? 'X' : 'Space'],
+		[
+			'Fired with',
+			weapon.auto
+				? 'Nothing, it fires by itself'
+				: weapon.secondary
+					? 'The number key of its slot, 1 to 4'
+					: 'Space'
+		],
 		...(weapon.acceleration ? [['Speed', `${weapon.speed}`] as [string, string]] : []),
 		...turretFacts(weapon),
 		...(weapon.homing ? [['Turning', degrees(weapon.homing)] as [string, string]] : []),
@@ -204,42 +212,45 @@ export function codexSections(admin = false): CodexSection[] {
 		{
 			id: 'ships',
 			title: 'Ships',
-			entries: ships.map(({ id, name, description, purpose, maker, tier, specs, stats, flags }) => ({
-				id,
-				name,
-				description,
-				edit: 'ship',
-				values: { name, description, tier, maker, ...(admin && purpose ? { purpose } : {}) },
-				facts: [
-					['Class', classLabel(sizeClassOf({ stats }))],
-					['Maker', SHIP_MAKERS[maker].name],
-					...flownBy(id),
-					...company(id),
-					['Tier', String(tier)],
-					['Price', credits(specs.price)],
-					['Shield / hull', `${specs.shield} / ${specs.health}`],
-					['Top speed', String(stats.maxSpeed)],
-					['Turning', degrees(stats.turnRate)],
-					['Cargo', `${specs.cargo} t`],
-					...(specs.cargo
-						? [
-								[
-									'Specialty cargo',
-									`${CARGO_GROUPS[specs.specialty].name}, ${specs.cargo * SPECIALTY_ROOM} t`
-								] as [string, string]
-							]
-						: []),
-					['Passengers', String(specs.passengers)],
-					['Upgrade space', `${specs.upgradeSpace} t`],
-					['Mass', `${specs.mass} t`],
-					['Guns / turrets', `${specs.guns} / ${specs.turrets}`],
-					[
-						'Retro thrusters',
-						flags.hasRetroThrusters ? 'Built in' : flags.canUseRetroThrusters ? 'Can fit' : 'No'
-					],
-					['Inertia dampeners', flags.hasInertiaDampeners ? 'Built in' : 'Can fit']
-				]
-			}))
+			entries: ships.map(
+				({ id, name, description, purpose, maker, tier, specs, stats, flags }) => ({
+					id,
+					name,
+					description,
+					edit: 'ship',
+					values: { name, description, tier, maker, ...(admin && purpose ? { purpose } : {}) },
+					facts: [
+						['Class', classLabel(sizeClassOf({ stats }))],
+						['Maker', SHIP_MAKERS[maker].name],
+						...flownBy(id),
+						...company(id),
+						['Tier', String(tier)],
+						['Price', credits(specs.price)],
+						['Shield / hull', `${specs.shield} / ${specs.health}`],
+						['Top speed', String(stats.maxSpeed)],
+						['Turning', degrees(stats.turnRate)],
+						['Cargo', `${specs.cargo} t`],
+						...(specs.cargo
+							? [
+									[
+										'Specialty cargo',
+										`${CARGO_GROUPS[specs.specialty].name}, ${specs.cargo * SPECIALTY_ROOM} t`
+									] as [string, string]
+								]
+							: []),
+						['Passengers', String(specs.passengers)],
+						['Upgrade space', `${specs.upgradeSpace} t`],
+						['Mass', `${specs.mass} t`],
+						['Guns / turrets', `${specs.guns} / ${specs.turrets}`],
+						['Secondaries', String(specs.secondaries)],
+						[
+							'Retro thrusters',
+							flags.hasRetroThrusters ? 'Built in' : flags.canUseRetroThrusters ? 'Can fit' : 'No'
+						],
+						['Inertia dampeners', flags.hasInertiaDampeners ? 'Built in' : 'Can fit']
+					]
+				})
+			)
 		},
 		{
 			id: 'classes',

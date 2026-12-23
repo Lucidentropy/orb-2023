@@ -11,6 +11,7 @@
 		"upgradeSpace": 10,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 1,
 		"price": 58000,
 		"specialty": "valuables"
 	},
@@ -26,6 +27,7 @@
 		"upgradeSpace": 5,
 		"guns": 1,
 		"turrets": 0,
+		"secondaries": 0,
 		"price": 10000,
 		"specialty": "provisions"
 	},
@@ -41,6 +43,7 @@
 		"upgradeSpace": 12,
 		"guns": 2,
 		"turrets": 0,
+		"secondaries": 1,
 		"price": 45000,
 		"specialty": "liquids"
 	},
@@ -56,6 +59,7 @@
 		"upgradeSpace": 18,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 1,
 		"price": 75000,
 		"specialty": "valuables"
 	},
@@ -71,6 +75,7 @@
 		"upgradeSpace": 16,
 		"guns": 4,
 		"turrets": 0,
+		"secondaries": 3,
 		"price": 170000,
 		"specialty": "equipment"
 	},
@@ -86,6 +91,7 @@
 		"upgradeSpace": 20,
 		"guns": 4,
 		"turrets": 0,
+		"secondaries": 3,
 		"price": 230000,
 		"specialty": "equipment"
 	},
@@ -101,6 +107,7 @@
 		"upgradeSpace": 28,
 		"guns": 4,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 290000,
 		"specialty": "equipment"
 	},
@@ -116,6 +123,7 @@
 		"upgradeSpace": 28,
 		"guns": 2,
 		"turrets": 2,
+		"secondaries": 2,
 		"price": 150000,
 		"specialty": "minerals"
 	},
@@ -131,6 +139,7 @@
 		"upgradeSpace": 30,
 		"guns": 1,
 		"turrets": 2,
+		"secondaries": 2,
 		"price": 190000,
 		"specialty": "provisions"
 	},
@@ -146,6 +155,7 @@
 		"upgradeSpace": 32,
 		"guns": 4,
 		"turrets": 1,
+		"secondaries": 4,
 		"price": 680000,
 		"specialty": "valuables"
 	},
@@ -161,6 +171,7 @@
 		"upgradeSpace": 22,
 		"guns": 0,
 		"turrets": 2,
+		"secondaries": 2,
 		"price": 150000,
 		"specialty": "equipment"
 	},
@@ -176,6 +187,7 @@
 		"upgradeSpace": 36,
 		"guns": 0,
 		"turrets": 3,
+		"secondaries": 3,
 		"price": 420000,
 		"specialty": "liquids"
 	},
@@ -191,6 +203,7 @@
 		"upgradeSpace": 30,
 		"guns": 2,
 		"turrets": 2,
+		"secondaries": 3,
 		"price": 150000,
 		"specialty": "liquids"
 	},
@@ -206,6 +219,7 @@
 		"upgradeSpace": 30,
 		"guns": 2,
 		"turrets": 2,
+		"secondaries": 4,
 		"price": 340000,
 		"specialty": "valuables"
 	},
@@ -221,6 +235,7 @@
 		"upgradeSpace": 42,
 		"guns": 2,
 		"turrets": 3,
+		"secondaries": 4,
 		"price": 640000,
 		"specialty": "contraband"
 	},
@@ -236,6 +251,7 @@
 		"upgradeSpace": 52,
 		"guns": 4,
 		"turrets": 3,
+		"secondaries": 4,
 		"price": 800000,
 		"specialty": "equipment"
 	},
@@ -251,6 +267,7 @@
 		"upgradeSpace": 66,
 		"guns": 4,
 		"turrets": 3,
+		"secondaries": 4,
 		"price": 1000000,
 		"specialty": "equipment"
 	},
@@ -266,6 +283,7 @@
 		"upgradeSpace": 60,
 		"guns": 4,
 		"turrets": 3,
+		"secondaries": 4,
 		"price": 900000,
 		"specialty": "valuables"
 	},
@@ -281,6 +299,7 @@
 		"upgradeSpace": 64,
 		"guns": 3,
 		"turrets": 3,
+		"secondaries": 4,
 		"price": 780000,
 		"specialty": "provisions"
 	},
@@ -296,6 +315,7 @@
 		"upgradeSpace": 50,
 		"guns": 0,
 		"turrets": 2,
+		"secondaries": 4,
 		"price": 700000,
 		"specialty": "valuables"
 	},
@@ -311,6 +331,7 @@
 		"upgradeSpace": 44,
 		"guns": 0,
 		"turrets": 3,
+		"secondaries": 4,
 		"price": 520000,
 		"specialty": "liquids"
 	},
@@ -326,6 +347,7 @@
 		"upgradeSpace": 62,
 		"guns": 0,
 		"turrets": 3,
+		"secondaries": 4,
 		"price": 900000,
 		"specialty": "minerals"
 	},
@@ -341,6 +363,7 @@
 		"upgradeSpace": 84,
 		"guns": 2,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 1200000,
 		"specialty": "liquids"
 	},
@@ -356,6 +379,7 @@
 		"upgradeSpace": 104,
 		"guns": 4,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 2300000,
 		"specialty": "equipment"
 	},
@@ -371,6 +395,7 @@
 		"upgradeSpace": 110,
 		"guns": 0,
 		"turrets": 5,
+		"secondaries": 4,
 		"price": 2800000,
 		"specialty": "minerals"
 	},
@@ -386,6 +411,7 @@
 		"upgradeSpace": 240,
 		"guns": 2,
 		"turrets": 20,
+		"secondaries": 4,
 		"price": 6000000,
 		"specialty": "minerals"
 	},
@@ -401,6 +427,7 @@
 		"upgradeSpace": 260,
 		"guns": 6,
 		"turrets": 8,
+		"secondaries": 4,
 		"price": 8000000,
 		"specialty": "equipment"
 	},
@@ -416,6 +443,7 @@
 		"upgradeSpace": 165,
 		"guns": 4,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 4500000,
 		"specialty": "equipment"
 	},
@@ -431,6 +459,7 @@
 		"upgradeSpace": 170,
 		"guns": 4,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 4300000,
 		"specialty": "liquids"
 	},
@@ -446,6 +475,7 @@
 		"upgradeSpace": 110,
 		"guns": 0,
 		"turrets": 5,
+		"secondaries": 4,
 		"price": 2700000,
 		"specialty": "equipment"
 	},
@@ -461,6 +491,7 @@
 		"upgradeSpace": 260,
 		"guns": 6,
 		"turrets": 8,
+		"secondaries": 4,
 		"price": 7800000,
 		"specialty": "equipment"
 	},
@@ -476,6 +507,7 @@
 		"upgradeSpace": 170,
 		"guns": 4,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 4400000,
 		"specialty": "equipment"
 	},
@@ -491,6 +523,7 @@
 		"upgradeSpace": 680,
 		"guns": 8,
 		"turrets": 24,
+		"secondaries": 4,
 		"price": 20000000,
 		"specialty": "equipment"
 	},
@@ -506,6 +539,7 @@
 		"upgradeSpace": 760,
 		"guns": 2,
 		"turrets": 48,
+		"secondaries": 4,
 		"price": 22000000,
 		"specialty": "equipment"
 	},
@@ -521,6 +555,7 @@
 		"upgradeSpace": 1200,
 		"guns": 12,
 		"turrets": 34,
+		"secondaries": 4,
 		"price": 40000000,
 		"specialty": "equipment"
 	},
@@ -536,6 +571,7 @@
 		"upgradeSpace": 0,
 		"guns": 0,
 		"turrets": 0,
+		"secondaries": 0,
 		"price": 4000,
 		"specialty": "provisions"
 	},
@@ -551,6 +587,7 @@
 		"upgradeSpace": 0,
 		"guns": 0,
 		"turrets": 0,
+		"secondaries": 0,
 		"price": 250,
 		"specialty": "provisions"
 	},
@@ -566,6 +603,7 @@
 		"upgradeSpace": 15,
 		"guns": 1,
 		"turrets": 1,
+		"secondaries": 1,
 		"price": 55000,
 		"specialty": "provisions"
 	},
@@ -581,6 +619,7 @@
 		"upgradeSpace": 14,
 		"guns": 1,
 		"turrets": 0,
+		"secondaries": 1,
 		"price": 80000,
 		"specialty": "provisions"
 	},
@@ -596,6 +635,7 @@
 		"upgradeSpace": 10,
 		"guns": 2,
 		"turrets": 0,
+		"secondaries": 2,
 		"price": 70000,
 		"specialty": "minerals"
 	},
@@ -611,6 +651,7 @@
 		"upgradeSpace": 14,
 		"guns": 2,
 		"turrets": 0,
+		"secondaries": 2,
 		"price": 110000,
 		"specialty": "contraband"
 	},
@@ -626,6 +667,7 @@
 		"upgradeSpace": 16,
 		"guns": 4,
 		"turrets": 0,
+		"secondaries": 3,
 		"price": 250000,
 		"specialty": "equipment"
 	},
@@ -641,6 +683,7 @@
 		"upgradeSpace": 12,
 		"guns": 2,
 		"turrets": 0,
+		"secondaries": 2,
 		"price": 130000,
 		"specialty": "equipment"
 	},
@@ -656,6 +699,7 @@
 		"upgradeSpace": 44,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 4,
 		"price": 420000,
 		"specialty": "equipment"
 	},
@@ -671,6 +715,7 @@
 		"upgradeSpace": 34,
 		"guns": 2,
 		"turrets": 3,
+		"secondaries": 3,
 		"price": 480000,
 		"specialty": "equipment"
 	},
@@ -686,6 +731,7 @@
 		"upgradeSpace": 44,
 		"guns": 2,
 		"turrets": 2,
+		"secondaries": 4,
 		"price": 600000,
 		"specialty": "valuables"
 	},
@@ -701,6 +747,7 @@
 		"upgradeSpace": 58,
 		"guns": 4,
 		"turrets": 2,
+		"secondaries": 4,
 		"price": 950000,
 		"specialty": "contraband"
 	},
@@ -716,6 +763,7 @@
 		"upgradeSpace": 84,
 		"guns": 2,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 1000000,
 		"specialty": "equipment"
 	},
@@ -731,6 +779,7 @@
 		"upgradeSpace": 100,
 		"guns": 4,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 1900000,
 		"specialty": "equipment"
 	},
@@ -746,6 +795,7 @@
 		"upgradeSpace": 76,
 		"guns": 0,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 2100000,
 		"specialty": "provisions"
 	},
@@ -761,6 +811,7 @@
 		"upgradeSpace": 150,
 		"guns": 6,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 3800000,
 		"specialty": "minerals"
 	},
@@ -776,6 +827,7 @@
 		"upgradeSpace": 150,
 		"guns": 0,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 4200000,
 		"specialty": "provisions"
 	},
@@ -791,6 +843,7 @@
 		"upgradeSpace": 380,
 		"guns": 6,
 		"turrets": 11,
+		"secondaries": 4,
 		"price": 12000000,
 		"specialty": "minerals"
 	},
@@ -806,6 +859,7 @@
 		"upgradeSpace": 290,
 		"guns": 8,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 8800000,
 		"specialty": "equipment"
 	},
@@ -821,6 +875,7 @@
 		"upgradeSpace": 38,
 		"guns": 4,
 		"turrets": 1,
+		"secondaries": 4,
 		"price": 590000,
 		"specialty": "equipment"
 	},
@@ -836,6 +891,7 @@
 		"upgradeSpace": 200,
 		"guns": 2,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 4600000,
 		"specialty": "equipment"
 	},
@@ -851,6 +907,7 @@
 		"upgradeSpace": 180,
 		"guns": 2,
 		"turrets": 3,
+		"secondaries": 4,
 		"price": 4800000,
 		"specialty": "equipment"
 	},
@@ -866,6 +923,7 @@
 		"upgradeSpace": 50,
 		"guns": 1,
 		"turrets": 2,
+		"secondaries": 4,
 		"price": 620000,
 		"specialty": "valuables"
 	},
@@ -881,6 +939,7 @@
 		"upgradeSpace": 28,
 		"guns": 1,
 		"turrets": 2,
+		"secondaries": 3,
 		"price": 190000,
 		"specialty": "provisions"
 	},
@@ -896,6 +955,7 @@
 		"upgradeSpace": 180,
 		"guns": 4,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 4200000,
 		"specialty": "minerals"
 	},
@@ -911,6 +971,7 @@
 		"upgradeSpace": 120,
 		"guns": 4,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 2500000,
 		"specialty": "equipment"
 	},
@@ -926,6 +987,7 @@
 		"upgradeSpace": 74,
 		"guns": 2,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 950000,
 		"specialty": "valuables"
 	},
@@ -941,6 +1003,7 @@
 		"upgradeSpace": 54,
 		"guns": 1,
 		"turrets": 3,
+		"secondaries": 3,
 		"price": 650000,
 		"specialty": "minerals"
 	},
@@ -956,6 +1019,7 @@
 		"upgradeSpace": 66,
 		"guns": 2,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 1150000,
 		"specialty": "valuables"
 	},
@@ -971,6 +1035,7 @@
 		"upgradeSpace": 90,
 		"guns": 4,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 1900000,
 		"specialty": "contraband"
 	},
@@ -986,6 +1051,7 @@
 		"upgradeSpace": 50,
 		"guns": 1,
 		"turrets": 2,
+		"secondaries": 3,
 		"price": 420000,
 		"specialty": "minerals"
 	},
@@ -1001,6 +1067,7 @@
 		"upgradeSpace": 520,
 		"guns": 2,
 		"turrets": 16,
+		"secondaries": 4,
 		"price": 13000000,
 		"specialty": "equipment"
 	},
@@ -1016,6 +1083,7 @@
 		"upgradeSpace": 36,
 		"guns": 2,
 		"turrets": 2,
+		"secondaries": 3,
 		"price": 360000,
 		"specialty": "liquids"
 	},
@@ -1031,6 +1099,7 @@
 		"upgradeSpace": 110,
 		"guns": 2,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 1700000,
 		"specialty": "valuables"
 	},
@@ -1046,6 +1115,7 @@
 		"upgradeSpace": 32,
 		"guns": 4,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 650000,
 		"specialty": "equipment"
 	},
@@ -1061,6 +1131,7 @@
 		"upgradeSpace": 460,
 		"guns": 2,
 		"turrets": 16,
+		"secondaries": 4,
 		"price": 11000000,
 		"specialty": "provisions"
 	},
@@ -1076,6 +1147,7 @@
 		"upgradeSpace": 220,
 		"guns": 0,
 		"turrets": 5,
+		"secondaries": 4,
 		"price": 4000000,
 		"specialty": "provisions"
 	},
@@ -1091,6 +1163,7 @@
 		"upgradeSpace": 800,
 		"guns": 2,
 		"turrets": 16,
+		"secondaries": 4,
 		"price": 16000000,
 		"specialty": "provisions"
 	},
@@ -1106,6 +1179,7 @@
 		"upgradeSpace": 32,
 		"guns": 1,
 		"turrets": 2,
+		"secondaries": 3,
 		"price": 360000,
 		"specialty": "liquids"
 	},
@@ -1121,6 +1195,7 @@
 		"upgradeSpace": 110,
 		"guns": 2,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 1500000,
 		"specialty": "minerals"
 	},
@@ -1136,6 +1211,7 @@
 		"upgradeSpace": 34,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 190000,
 		"specialty": "provisions"
 	},
@@ -1151,6 +1227,7 @@
 		"upgradeSpace": 24,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 140000,
 		"specialty": "valuables"
 	},
@@ -1166,6 +1243,7 @@
 		"upgradeSpace": 55,
 		"guns": 2,
 		"turrets": 2,
+		"secondaries": 4,
 		"price": 700000,
 		"specialty": "contraband"
 	},
@@ -1181,6 +1259,7 @@
 		"upgradeSpace": 130,
 		"guns": 2,
 		"turrets": 3,
+		"secondaries": 4,
 		"price": 4200000,
 		"specialty": "provisions"
 	},
@@ -1196,6 +1275,7 @@
 		"upgradeSpace": 22,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 2,
 		"price": 120000,
 		"specialty": "provisions"
 	},
@@ -1211,6 +1291,7 @@
 		"upgradeSpace": 60,
 		"guns": 2,
 		"turrets": 2,
+		"secondaries": 4,
 		"price": 900000,
 		"specialty": "valuables"
 	},
@@ -1226,6 +1307,7 @@
 		"upgradeSpace": 80,
 		"guns": 2,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 1350000,
 		"specialty": "provisions"
 	},
@@ -1241,6 +1323,7 @@
 		"upgradeSpace": 50,
 		"guns": 4,
 		"turrets": 3,
+		"secondaries": 4,
 		"price": 900000,
 		"specialty": "valuables"
 	},
@@ -1256,6 +1339,7 @@
 		"upgradeSpace": 340,
 		"guns": 4,
 		"turrets": 24,
+		"secondaries": 4,
 		"price": 9500000,
 		"specialty": "equipment"
 	},
@@ -1271,6 +1355,7 @@
 		"upgradeSpace": 8,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 1,
 		"price": 14000,
 		"specialty": "provisions"
 	},
@@ -1286,6 +1371,7 @@
 		"upgradeSpace": 240,
 		"guns": 6,
 		"turrets": 8,
+		"secondaries": 4,
 		"price": 7500000,
 		"specialty": "minerals"
 	},
@@ -1301,6 +1387,7 @@
 		"upgradeSpace": 42,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 460000,
 		"specialty": "minerals"
 	},
@@ -1316,6 +1403,7 @@
 		"upgradeSpace": 24,
 		"guns": 2,
 		"turrets": 0,
+		"secondaries": 2,
 		"price": 240000,
 		"specialty": "equipment"
 	},
@@ -1331,6 +1419,7 @@
 		"upgradeSpace": 36,
 		"guns": 0,
 		"turrets": 2,
+		"secondaries": 3,
 		"price": 380000,
 		"specialty": "minerals"
 	},
@@ -1346,6 +1435,7 @@
 		"upgradeSpace": 22,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 240000,
 		"specialty": "provisions"
 	},
@@ -1361,6 +1451,7 @@
 		"upgradeSpace": 560,
 		"guns": 2,
 		"turrets": 16,
+		"secondaries": 4,
 		"price": 17000000,
 		"specialty": "valuables"
 	},
@@ -1376,6 +1467,7 @@
 		"upgradeSpace": 380,
 		"guns": 4,
 		"turrets": 9,
+		"secondaries": 4,
 		"price": 12000000,
 		"specialty": "equipment"
 	},
@@ -1391,6 +1483,7 @@
 		"upgradeSpace": 460,
 		"guns": 2,
 		"turrets": 8,
+		"secondaries": 4,
 		"price": 18000000,
 		"specialty": "equipment"
 	},
@@ -1406,6 +1499,7 @@
 		"upgradeSpace": 360,
 		"guns": 2,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 11000000,
 		"specialty": "equipment"
 	},
@@ -1421,6 +1515,7 @@
 		"upgradeSpace": 20,
 		"guns": 6,
 		"turrets": 0,
+		"secondaries": 3,
 		"price": 210000,
 		"specialty": "equipment"
 	},
@@ -1436,6 +1531,7 @@
 		"upgradeSpace": 12,
 		"guns": 2,
 		"turrets": 0,
+		"secondaries": 2,
 		"price": 60000,
 		"specialty": "equipment"
 	},
@@ -1451,6 +1547,7 @@
 		"upgradeSpace": 7,
 		"guns": 2,
 		"turrets": 0,
+		"secondaries": 1,
 		"price": 35000,
 		"specialty": "equipment"
 	},
@@ -1466,6 +1563,7 @@
 		"upgradeSpace": 11,
 		"guns": 4,
 		"turrets": 0,
+		"secondaries": 2,
 		"price": 95000,
 		"specialty": "equipment"
 	},
@@ -1481,6 +1579,7 @@
 		"upgradeSpace": 300,
 		"guns": 2,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 10000000,
 		"specialty": "minerals"
 	},
@@ -1496,6 +1595,7 @@
 		"upgradeSpace": 200,
 		"guns": 0,
 		"turrets": 2,
+		"secondaries": 4,
 		"price": 9000000,
 		"specialty": "provisions"
 	},
@@ -1511,6 +1611,7 @@
 		"upgradeSpace": 150,
 		"guns": 3,
 		"turrets": 3,
+		"secondaries": 4,
 		"price": 5200000,
 		"specialty": "equipment"
 	},
@@ -1526,6 +1627,7 @@
 		"upgradeSpace": 5,
 		"guns": 0,
 		"turrets": 0,
+		"secondaries": 0,
 		"price": 1000,
 		"specialty": "minerals"
 	},
@@ -1541,6 +1643,7 @@
 		"upgradeSpace": 5,
 		"guns": 0,
 		"turrets": 1,
+		"secondaries": 2,
 		"price": 0,
 		"specialty": "equipment"
 	},
@@ -1556,6 +1659,7 @@
 		"upgradeSpace": 6,
 		"guns": 1,
 		"turrets": 0,
+		"secondaries": 0,
 		"price": 15000,
 		"specialty": "equipment"
 	},
@@ -1571,6 +1675,7 @@
 		"upgradeSpace": 8,
 		"guns": 0,
 		"turrets": 1,
+		"secondaries": 1,
 		"price": 22000,
 		"specialty": "equipment"
 	},
@@ -1586,6 +1691,7 @@
 		"upgradeSpace": 10,
 		"guns": 1,
 		"turrets": 0,
+		"secondaries": 0,
 		"price": 30000,
 		"specialty": "equipment"
 	},
@@ -1601,6 +1707,7 @@
 		"upgradeSpace": 14,
 		"guns": 2,
 		"turrets": 0,
+		"secondaries": 2,
 		"price": 36000,
 		"specialty": "equipment"
 	},
@@ -1616,6 +1723,7 @@
 		"upgradeSpace": 170,
 		"guns": 4,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 4300000,
 		"specialty": "valuables"
 	},
@@ -1631,6 +1739,7 @@
 		"upgradeSpace": 18,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 75000,
 		"specialty": "valuables"
 	},
@@ -1646,6 +1755,7 @@
 		"upgradeSpace": 28,
 		"guns": 4,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 290000,
 		"specialty": "equipment"
 	},
@@ -1661,6 +1771,7 @@
 		"upgradeSpace": 18,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 75000,
 		"specialty": "valuables"
 	},
@@ -1676,6 +1787,7 @@
 		"upgradeSpace": 110,
 		"guns": 0,
 		"turrets": 5,
+		"secondaries": 4,
 		"price": 2700000,
 		"specialty": "liquids"
 	},
@@ -1691,6 +1803,7 @@
 		"upgradeSpace": 560,
 		"guns": 2,
 		"turrets": 16,
+		"secondaries": 4,
 		"price": 17000000,
 		"specialty": "equipment"
 	},
@@ -1706,6 +1819,7 @@
 		"upgradeSpace": 50,
 		"guns": 0,
 		"turrets": 2,
+		"secondaries": 4,
 		"price": 700000,
 		"specialty": "liquids"
 	},
@@ -1721,6 +1835,7 @@
 		"upgradeSpace": 170,
 		"guns": 4,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 4300000,
 		"specialty": "provisions"
 	},
@@ -1736,6 +1851,7 @@
 		"upgradeSpace": 84,
 		"guns": 2,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 1200000,
 		"specialty": "valuables"
 	},
@@ -1751,6 +1867,7 @@
 		"upgradeSpace": 170,
 		"guns": 4,
 		"turrets": 6,
+		"secondaries": 4,
 		"price": 4300000,
 		"specialty": "minerals"
 	},
@@ -1766,6 +1883,7 @@
 		"upgradeSpace": 18,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 75000,
 		"specialty": "valuables"
 	},
@@ -1781,6 +1899,7 @@
 		"upgradeSpace": 84,
 		"guns": 2,
 		"turrets": 4,
+		"secondaries": 4,
 		"price": 1200000,
 		"specialty": "valuables"
 	},
@@ -1796,6 +1915,7 @@
 		"upgradeSpace": 16,
 		"guns": 4,
 		"turrets": 0,
+		"secondaries": 2,
 		"price": 170000,
 		"specialty": "contraband"
 	},
@@ -1811,6 +1931,7 @@
 		"upgradeSpace": 28,
 		"guns": 4,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 290000,
 		"specialty": "equipment"
 	},
@@ -1826,6 +1947,7 @@
 		"upgradeSpace": 50,
 		"guns": 0,
 		"turrets": 2,
+		"secondaries": 4,
 		"price": 700000,
 		"specialty": "liquids"
 	},
@@ -1841,6 +1963,7 @@
 		"upgradeSpace": 560,
 		"guns": 2,
 		"turrets": 16,
+		"secondaries": 4,
 		"price": 17000000,
 		"specialty": "liquids"
 	},
@@ -1856,6 +1979,7 @@
 		"upgradeSpace": 18,
 		"guns": 2,
 		"turrets": 1,
+		"secondaries": 3,
 		"price": 75000,
 		"specialty": "valuables"
 	}

@@ -1,5 +1,5 @@
 import type { ShipFit, TestShip } from '$lib/types/orbitalVelocity';
-import { hardpointsOf, readFit } from './outfits';
+import { hardpointsOf, readFit, stockFit } from './outfits';
 
 /** Picked from Tune ship by testers. Each has to fit in its ship's outfit space, or it can't be picked. */
 export const TEST_SHIPS: TestShip[] = [
@@ -30,9 +30,10 @@ export const TEST_SHIPS: TestShip[] = [
 		id: 'missile-boat',
 		name: 'Missile boat',
 		purpose:
-			'A corvette with every kind of launcher, and point defense and flak turrets to shoot them down.',
+			'A corvette with missiles, stilettos, swarms and interceptors, and point defense and flak turrets to shoot missiles down.',
 		shipClass: 'corvette',
-		gun: ['missile-launcher', 'stiletto-launcher', 'swarm-rack', 'interceptor-launcher'],
+		gun: ['pulse-laser'],
+		secondary: ['missile-launcher', 'stiletto-launcher', 'swarm-rack', 'interceptor-launcher'],
 		turret: ['point-defense', 'flak-turret', 'missile-turret'],
 		outfits: [
 			'extra-racking',
@@ -78,7 +79,8 @@ export const TEST_SHIPS: TestShip[] = [
 		purpose:
 			'A corvette with hornets, javelins, breakers and snares, and a repair and a tractor turret.',
 		shipClass: 'corvette',
-		gun: ['hornet-pod', 'javelin-launcher', 'breaker-launcher', 'snare-launcher'],
+		gun: ['pulse-laser'],
+		secondary: ['hornet-pod', 'javelin-launcher', 'breaker-launcher', 'snare-launcher'],
 		turret: ['repair-turret', 'tractor-turret', 'point-defense'],
 		outfits: ['extra-racking', 'afterburner', 'shield-booster', 'nav-computer']
 	},
@@ -88,16 +90,8 @@ export const TEST_SHIPS: TestShip[] = [
 		purpose:
 			'A destroyer with the melter, longbow, phase cannon and needler, every new turret, and EMP, scorcher, anchor and cruise missiles to switch between.',
 		shipClass: 'destroyer',
-		gun: [
-			'melter',
-			'longbow',
-			'phase-cannon',
-			'needler',
-			'emp-launcher',
-			'scorcher-launcher',
-			'anchor-launcher',
-			'cruise-launcher'
-		],
+		gun: ['melter', 'longbow', 'phase-cannon', 'needler'],
+		secondary: ['emp-launcher', 'scorcher-launcher', 'anchor-launcher', 'cruise-launcher'],
 		turret: [
 			'melter-turret',
 			'breach-turret',
@@ -164,9 +158,9 @@ export const TEST_SHIPS: TestShip[] = [
 		id: 'fighter-carrier',
 		name: 'Fighter carrier',
 		purpose:
-			'The Old Bulwark, the smallest ship with fighters, with point defense and a few guns, for trying out its wing: G launches them and calls them back.',
+			'The Old Bulwark, the smallest ship with fighters, with point defense and a few guns, for trying out its wing: 5 launches them and calls them back.',
 		shipClass: 'bulwark',
-		gun: ['pulse-laser', 'missile-launcher'],
+		gun: ['pulse-laser'],
 		turret: ['point-defense', 'flak-turret', 'laser-turret'],
 		outfits: ['shield-booster', 'hull-plating', 'repair-drones', 'afterburner', 'nav-computer']
 	},
@@ -176,7 +170,8 @@ export const TEST_SHIPS: TestShip[] = [
 		purpose:
 			'The Dreadnought with heavy guns, launchers and a ring of defense turrets, for flying a carrier.',
 		shipClass: 'dreadnought',
-		gun: ['lance', 'plasma-cannon', 'swarm-rack', 'torpedo-tube'],
+		gun: ['lance', 'plasma-cannon'],
+		secondary: ['swarm-rack', 'torpedo-tube', 'mine-layer', 'repair-bot-bay'],
 		turret: ['point-defense', 'flak-turret', 'missile-turret', 'beam-turret', 'plasma-turret'],
 		outfits: [
 			'extra-racking',
@@ -237,9 +232,11 @@ export const TEST_SHIPS: TestShip[] = [
 
 /** What a test ship is fitted with, or null if that wouldn't be allowed on its ship. */
 export function testShipFit(test: TestShip): ShipFit | null {
-	const used = { gun: 0, turret: 0, heavy: 0 };
-	const mounts = hardpointsOf(test.shipClass).map(({ mount, outfit }) => {
+	const used = { gun: 0, turret: 0, heavy: 0, secondary: 0 };
+	const stock = stockFit(test.shipClass).mounts;
+	const mounts = hardpointsOf(test.shipClass).map(({ mount, outfit }, index) => {
 		const list = test[mount];
+		if (!list && mount === 'secondary') return stock[index];
 		if (!list) return mount === 'heavy' ? (outfit ?? null) : null;
 		return list[used[mount]++ % list.length] ?? null;
 	});

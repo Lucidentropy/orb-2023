@@ -206,6 +206,16 @@ function wearOff(ship: Toughness, dt: number): void {
 	}
 }
 
+/** What a hit that mends gives a ship with this much hull and length, or null for one that harms. */
+export function mendsOf(
+	{ mends, repairs }: Weapon,
+	hull: number,
+	length: number
+): { shield: number; hull: number } | null {
+	if (repairs) return { shield: 0, hull: repairs * hull * Math.min(1, Math.sqrt(100 / length)) };
+	return mends ?? null;
+}
+
 /**
  * Mends a ship with one hit of a repair beam, `share` of it: its shield, its hull, and its parts
  * along with the hull. A derelict is past mending this way.
@@ -218,12 +228,11 @@ export function mend(
 ): void {
 	if (isDerelict(ship)) return;
 	ship.shield = Math.min(most.shield, ship.shield + shield * share);
-	const mended = Math.max(0, Math.min(most.health - ship.health, hull * share));
-	ship.health += mended;
+	ship.health += Math.max(0, Math.min(most.health - ship.health, hull * share));
 	ship.burning.left = 0;
 	for (const part of SHIP_PARTS)
 		if (part !== 'internals')
-			ship.parts[part] = Math.min(1, ship.parts[part] + mended / (ship.hull || 1));
+			ship.parts[part] = Math.min(1, ship.parts[part] + (hull * share) / (ship.hull || 1));
 }
 
 /** What worn parts do to a ship: shares of its thrust and top speed, turning, rate of fire and shield recharge. */

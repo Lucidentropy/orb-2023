@@ -153,5 +153,6 @@ export const MUZZLES: Record<ShotLook, MuzzleStyle> = {
 	needle: { tongue: 2.2, sides: 0, ring: false, heat: 0.8, smoke: 0, sparks: 0 },
 	helix: { tongue: 1.2, sides: 0.6, ring: false, heat: 0.6, smoke: 0, sparks: 0 },
 	tractor: { tongue: 0, sides: 0, ring: true, heat: 0.2, smoke: 0, sparks: 0 },
-	repair: { tongue: 0, sides: 0, ring: true, heat: 0.3, smoke: 0, sparks: 0 }
+	repair: { tongue: 0, sides: 0, ring: true, heat: 0.3, smoke: 0, sparks: 0 },
+	drone: { tongue: 0, sides: 0, ring: false, heat: 0.2, smoke: 0, sparks: 0 }
 };

@@ -156,13 +156,15 @@ Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so th
                                               ├ target     ┤
                                               └ your ship  ┘
 [radio]       hint lines, centered
+              [1][2][3][4][5]
  pilot · system status                    [commands] [Menu]
 ```
 
-- **The instrument column** is top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and launchers if fitted, afterburner if fitted), hyperspace, target, your ship. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
+- **The instrument column** is top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and rounds if fitted, afterburner if fitted), hyperspace, target, your ship. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
 - Each instrument has a caption in small capitals at its top left and its main number at the top right. Bars are cut into 20 blocks, so a glance gives a rough count.
 - The target box is always there on a wide view, at the same height, and says how to pick a target when there is none, so the column doesn't jump.
 - The column never runs under the command bar. Where the view is too short for all of it, the wireframes shrink, then the column does, then the target's wireframe goes and then your ship's, and the names and numbers stay. Your ship is the last to go. Instruments give up pictures before they shrink text.
+- **Secondaries** (`SlotTile`) are square boxes at the bottom middle, over the command bar, one per slot and a fifth for fighters or drones: the key top left, what's left top right, an icon in the shot's color, and the name. The fill drains away while it reloads. Everything else at the bottom stays above them. The outfitter uses the same boxes.
 - **Hint lines** sit at the bottom middle, 18px, one line per thing that's going on: what the target needs, what the course needs.
 - **Events** are the box at the top center: what just happened, one plain sentence each without a full stop ("The radar is offline"). Up to eight stack in the box (three on a phone). Answers to a key fade after about 2.5 seconds, news after 4.5, and trouble, which is red, after 6. The box is only there while there's something in it.
 - **The radio** is the box at the bottom left: the speaker's name, then what they say in white.

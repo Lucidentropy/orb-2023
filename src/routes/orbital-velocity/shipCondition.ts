@@ -10,6 +10,7 @@ import {
 	isBreaking,
 	isDerelict,
 	mend,
+	mendsOf,
 	recover,
 	takeHit,
 	wholeParts,
@@ -18,6 +19,7 @@ import {
 	type Toughness
 } from '$lib/orbitalVelocity/combat';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
+import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import type { SavedShip, Weapon } from '$lib/types/orbitalVelocity';
 
 /** Damage for each pixel per second that a collision changes the ship's speed by, past the first few. */
@@ -80,6 +82,12 @@ export class Condition implements Toughness {
 		this.fuel = Math.max(0, this.fuel - JUMP_FUEL);
 	}
 
+	/** Burns fuel for `dt` seconds of afterburner. Returns whether there's any left. */
+	burnAfterburner(dt: number): boolean {
+		this.fuel = Math.max(0, this.fuel - AFTERBURNER.fuel * dt);
+		return this.fuel > 0;
+	}
+
 	/** Takes a weapon's hit, less whatever the ship's outfits shrug off. Returns whether the shield or the hull took it. */
 	hit(weapon: Weapon, share: number, ship: SavedShip, zone?: number): 'shield' | 'hull' {
 		if (this.breaking) return 'hull';
@@ -88,7 +96,9 @@ export class Condition implements Toughness {
 
 	/** Takes one hit of a repair beam, `share` of it. */
 	mend(weapon: Weapon, share: number, ship: SavedShip): void {
-		if (weapon.mends) mend(this, toughnessOf(ship), weapon.mends, share);
+		const most = toughnessOf(ship);
+		const mends = mendsOf(weapon, most.health, SHIPS[ship.shipClass].stats.length);
+		if (mends) mend(this, most, mends, share);
 	}
 
 	/** Takes damage off the shield first. Rocks never take the hull's last point. */
@@ -98,28 +108,6 @@ export class Condition implements Toughness {
 		const past = Math.max(0, damage - this.shield);
 		this.shield = Math.max(0, this.shield - damage);
 		this.health = Math.max(1, this.health - past);
-	}
-}
-
-/** A short burst that has to recharge before the next. */
-export class Afterburner {
-	/** 0 to 1. It only lights when full. */
-	charge = 1;
-	burning = false;
-
-	light(): void {
-		if (this.charge === 1) this.burning = true;
-	}
-
-	stop(): void {
-		this.burning = false;
-	}
-
-	step(dt: number): void {
-		if (this.burning) {
-			this.charge = Math.max(0, this.charge - dt / AFTERBURNER.seconds);
-			if (!this.charge) this.burning = false;
-		} else this.charge = Math.min(1, this.charge + dt / AFTERBURNER.recharge);
 	}
 }
 

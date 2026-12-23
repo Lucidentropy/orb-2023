@@ -47,7 +47,7 @@
 		['--game-shield', 'Shield'],
 		['--game-hull', 'Hull'],
 		['--game-fuel', 'Fuel'],
-		['--game-afterburner', 'Afterburner'],
+		['--game-afterburner', 'Fuel while the afterburner burns'],
 		['--game-power', 'Weapon power'],
 		['--game-disabled', 'Ships without power'],
 		['--game-radar-ship', 'Radar: ships'],
@@ -133,7 +133,6 @@
 					{ label: 'Shield', value: 22, most: 30, color: palette.shield, warns: true },
 					{ label: 'Hull', value: 8, most: 40, color: palette.hull, warns: true },
 					{ label: 'Fuel', value: 300, most: 400, color: palette.fuel, note: '3 jumps' },
-					{ label: 'Afterburner', value: 0.6, most: 1, color: palette.afterburner },
 					{ label: 'Power', value: 0.8, most: 1, color: palette.power, warns: true }
 				],
 				place,

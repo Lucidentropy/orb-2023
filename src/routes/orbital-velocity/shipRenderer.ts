@@ -567,7 +567,7 @@ const FINE_WEAPON_PIXELS = 12;
 const BARREL_SPIN = { firing: 16, shown: 2.5 };
 
 const lookOf = ({ mount, weapon }: ShownWeapon): WeaponLook =>
-	weapon?.look ?? (mount === 'heavy' ? 'battery' : mount);
+	weapon?.look ?? (mount === 'heavy' ? 'battery' : mount === 'secondary' ? 'launcher' : mount);
 /** How far barrels slide back, in the weapon's own units. */
 const RECOIL = 0.3;
 
@@ -1398,6 +1398,7 @@ export class ShipRenderer {
 				};
 			});
 		for (const shown of whole ? (weapons ?? resting()) : []) {
+			if (shown.mount === 'secondary') continue;
 			const scale = weaponsAlone ?? scaleOf(shown, stats.length);
 			const { at, aim: wanted, recoil = 0 } = shown;
 			const fine =

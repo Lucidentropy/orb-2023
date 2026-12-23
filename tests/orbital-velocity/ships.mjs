@@ -239,7 +239,7 @@ describe('Shipyard and equipment', () => {
 	});
 	test('short mount lists are padded, extra slots and wrong equipment types are refused', () => {
 		assert.deepEqual(readFit('scout', { mounts: ['laser'], outfits: [] }), {
-			mounts: ['laser', null],
+			mounts: ['laser', null, null],
 			outfits: []
 		});
 		for (const mounts of [['laser', 'laser'], ['laser-turret'], ['fuel-tank'], ['unknown']]) {

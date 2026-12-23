@@ -166,7 +166,7 @@ function addFin(out: number[], { fin, turns, paint }: ShotFin): void {
 
 /** Which model a weapon's shots are drawn with, or null where they're only light. */
 export function shotModelOf({ shot, body }: Weapon): ShotModelId | null {
-	if (shot === 'torpedo' || shot === 'mine' || shot === 'bomb') return shot;
+	if (shot === 'torpedo' || shot === 'mine' || shot === 'bomb' || shot === 'drone') return shot;
 	if (shot === 'rocket') return body ?? 'warhead';
 	return shot === 'missile' ? (body ?? 'standard') : null;
 }

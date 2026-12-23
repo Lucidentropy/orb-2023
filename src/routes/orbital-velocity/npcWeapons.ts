@@ -9,6 +9,7 @@ export type WeaponUse =
 	| 'defense'
 	| 'mining'
 	| 'repair'
+	| 'bots'
 	| 'tractor'
 	| 'push'
 	| 'beam'
@@ -24,6 +25,7 @@ export type WeaponUse =
 export function useOf(weapon: Weapon): WeaponUse {
 	if (weapon.auto || weapon.turret?.intercepts) return 'defense';
 	if ((weapon.rocks ?? 1) > 2 || weapon.turret?.targets === 'rocks') return 'mining';
+	if (weapon.repairs) return 'bots';
 	if (weapon.mends) return 'repair';
 	if (weapon.tractor) return 'tractor';
 	if (!weapon.damage.shield && !weapon.damage.hull) return 'push';
@@ -49,6 +51,8 @@ export interface Sighting {
 	off: number;
 	/** How much of its shield the target has left, 0 to 1. */
 	shield: number;
+	/** How much of its own hull the shooter has left, 0 to 1. */
+	hull: number;
 	/** In seconds, for the shooter's bursts. */
 	time: number;
 	/** Pixels from the target's middle to the edge of each other ship near it, which a blast there would catch. */
@@ -61,13 +65,18 @@ export const drawsPower = (weapon: Weapon): boolean =>
 	!weapon.auto &&
 	(weapon.type === 'energy' || weapon.type === 'thermal' || weapon.type === 'emp');
 
-const LAUNCHED = new Set(['rocket', 'missile', 'torpedo', 'bomb']);
+const LAUNCHED = new Set(['rocket', 'missile', 'torpedo', 'bomb', 'drone']);
 
 /** Seconds of steady fire from every power weapon that a full charge holds, and refills in. */
 const CHARGE = 2.5;
 const REFILL = 10;
+/** Seconds before the charge starts to refill once it has run out. */
+const STALL = 3;
 /** Seconds a ship sticks to holding back a weapon because others are too close to the blast. */
 const DOUBT: [number, number] = [0.6, 1.4];
+
+/** Whether ships nobody is playing run out of rounds. */
+const NPC_ROUNDS_RUN_OUT = false;
 
 /** What a launch or a shot uses up: rounds from its magazine, or power. */
 const powerOf = (weapon: Weapon) =>
@@ -81,17 +90,24 @@ const BURST = 3;
 /** Seconds to wait between missiles, and between torpedoes, on top of their reload. */
 const MISSILE_GAP: [number, number] = [1.5, 4];
 const TORPEDO_GAP: [number, number] = [4, 9];
+/** The same between mines or bombs, and between repair bots. */
+const DROP_GAP: [number, number] = [3, 8];
+const BOT_GAP: [number, number] = [3, 6];
 
 /** Dropped weapons that last longer than this many seconds are mines, laid while the target is within `MINE_REACH` px. */
 const MINE_LIFE = 20;
 const MINE_REACH = 500;
+
+/** The share of its hull under which a ship sends out its repair bots. */
+const WORN = 0.7;
 
 const between = ([low, high]: [number, number]) => low + Math.random() * (high - low);
 
 /**
  * Rounds in each launcher and the charge that energy, thermal and EMP weapons fire on. A launcher
  * carries more rounds on a longer ship, and the charge holds `CHARGE` seconds of steady fire from
- * every power weapon at once and refills in `REFILL`. Weapons that need neither never run out.
+ * every power weapon at once and refills in `REFILL`, after a wait of `STALL` if it ran out.
+ * Weapons that need neither never run out.
  */
 export class Magazine {
 	/** How ready each hardpoint was last time, to notice when it has fired. */
@@ -101,23 +117,35 @@ export class Magazine {
 	private power: number;
 	readonly capacity: number;
 	private readonly refill: number;
+	/** The charge under which no power weapon can fire, which counts as having run out. */
+	private readonly least: number;
+	/** Seconds until the charge starts to refill. */
+	private stalled = 0;
 	/** Hardpoints whose rounds ran out since `emptied` was last asked. */
 	private spent: number[] = [];
 
 	/**
 	 * Counts rounds and power for `weapons`, on a ship `length` long. Left out, nothing runs out.
-	 * `left` is the rounds each hardpoint starts with, by index, where null is full.
+	 * `left` is the rounds each hardpoint starts with, by index, where null is full. Rounds only run
+	 * out if it `counts` them.
 	 */
 	constructor(
 		private readonly weapons: MountedWeapon[] = [],
 		private readonly length = 0,
-		left: (number | null)[] = []
+		left: (number | null)[] = [],
+		private readonly counts = true
 	) {
 		let drain = 0;
-		for (const { weapon } of weapons)
-			if (drawsPower(weapon)) drain += powerOf(weapon) / Math.max(weapon.reload, 0.05);
+		let least = Infinity;
+		for (const { weapon } of weapons) {
+			const cost = drawsPower(weapon) ? powerOf(weapon) : 0;
+			if (!cost) continue;
+			drain += cost / Math.max(weapon.reload, 0.05);
+			least = Math.min(least, cost);
+		}
 		this.capacity = this.power = drain * CHARGE;
 		this.refill = this.capacity / REFILL;
+		this.least = Math.min(least, this.capacity);
 		this.restock(left);
 	}
 
@@ -160,16 +188,27 @@ export class Magazine {
 		this.full = [];
 		for (const { index, weapon } of this.weapons) {
 			const full = roundsFor(weapon, this.length);
-			if (full === null) continue;
+			if (full === null || !this.counts) continue;
 			this.full[index] = full;
 			this.rounds[index] = Math.max(0, Math.min(full, left[index] ?? full));
 		}
 		this.power = this.capacity;
+		this.stalled = 0;
+	}
+
+	/** Uses up charge, and stalls it when what's left can't fire anything. */
+	private draw(cost: number): void {
+		if (!cost || this.stalled) return;
+		this.power -= cost;
+		if (this.power >= this.least) return;
+		this.power = 0;
+		this.stalled = STALL;
 	}
 
 	/** Notices what fired since last time and uses up its rounds or power. Returns the hardpoints that fired. */
 	watch(shots: Shots, weapons: MountedWeapon[], dt: number): number[] {
-		this.power = Math.min(this.capacity, this.power + this.refill * dt);
+		if (this.stalled) this.stalled = Math.max(0, this.stalled - dt);
+		else this.power = Math.min(this.capacity, this.power + this.refill * dt);
 		const fired: number[] = [];
 		for (const { index, weapon } of weapons) {
 			const ready = shots.readyOf(index, weapon);
@@ -178,7 +217,7 @@ export class Magazine {
 				if (this.rounds[index] !== undefined) {
 					this.rounds[index] = Math.max(0, this.rounds[index] - 1);
 					if (!this.rounds[index]) this.spent.push(index);
-				} else if (drawsPower(weapon)) this.power = Math.max(0, this.power - powerOf(weapon));
+				} else if (drawsPower(weapon)) this.draw(powerOf(weapon));
 			}
 			this.ready[index] = ready;
 		}
@@ -204,7 +243,7 @@ export class WeaponSense {
 
 	/** Counts rounds and power for `weapons`, on a ship `length` long. Left out, nothing runs out. */
 	constructor(weapons: MountedWeapon[] = [], length = 0) {
-		this.magazine = new Magazine(weapons, length);
+		this.magazine = new Magazine(weapons, length, [], NPC_ROUNDS_RUN_OUT);
 	}
 
 	/** How much power is left, 0 to 1, or 1 for ships that don't fire on power. */
@@ -228,6 +267,8 @@ export class WeaponSense {
 			const use = useOf(weapons.find((mounted) => mounted.index === index)!.weapon);
 			if (use === 'missile') this.holds[index] = time + between(MISSILE_GAP);
 			if (use === 'torpedo') this.holds[index] = time + between(TORPEDO_GAP);
+			if (use === 'bomb') this.holds[index] = time + between(DROP_GAP);
+			if (use === 'bots') this.holds[index] = time + between(BOT_GAP);
 		}
 	}
 
@@ -254,8 +295,9 @@ export class WeaponSense {
 		const range = rangeOf(weapon);
 		const share = seen.distance / range;
 		const { seeker } = weapon;
-		// A turret turns to the target by itself, wherever the nose points.
-		const off = mounted.mount === 'gun' ? seen.off : 0;
+		// Turrets turn to the target by themselves, and guided secondaries leave toward it.
+		const fixed = mounted.mount === 'gun' || (mounted.mount === 'secondary' && !seeker);
+		const off = fixed ? seen.off : 0;
 		const follows =
 			!seeker ||
 			(seeker.ships && seen.size >= seeker.smallest && seen.size <= (seeker.largest ?? Infinity));
@@ -267,6 +309,8 @@ export class WeaponSense {
 			case 'repair':
 				// Its turret only fires once it has found someone on its side to mend.
 				return true;
+			case 'bots':
+				return seen.hull < WORN;
 			case 'tractor':
 				return share < 0.95;
 			case 'push':

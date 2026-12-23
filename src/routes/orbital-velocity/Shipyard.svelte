@@ -129,8 +129,8 @@
 		kept
 			? SHIPS[kept.ship.shipClass]
 			: (ships.find(({ id }) => id === chosen) ??
-				ships.find(({ id }) => id !== current) ??
-				ships[0])
+					ships.find(({ id }) => id !== current) ??
+					ships[0])
 	);
 
 	/** Whether a ship was left at this yard. */
@@ -205,7 +205,8 @@
 	]);
 	let weapons = $derived([
 		gauge('Guns', ({ specs }) => specs.guns, { scale: 'count' }),
-		gauge('Turrets', ({ specs }) => specs.turrets, { scale: 'count' })
+		gauge('Turrets', ({ specs }) => specs.turrets, { scale: 'count' }),
+		gauge('Secondaries', ({ specs }) => specs.secondaries)
 	]);
 	let room = $derived([
 		gauge('Cargo', ({ specs }) => specs.cargo, { unit: 't' }),

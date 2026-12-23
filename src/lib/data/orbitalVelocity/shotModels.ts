@@ -513,6 +513,52 @@ export const SHOT_MODELS: Record<ShotModelId, ShotModel> = {
 			...HORNS.flatMap(([axis, lit]) => horn(axis, lit))
 		]
 	},
+	drone: {
+		centered: true,
+		parts: [
+			{
+				lathe: [
+					[-0.3, 0],
+					[-0.26, 0.2],
+					[-0.1, 0.3],
+					[0.14, 0.3],
+					[0.24, 0.2]
+				],
+				paint: 'pale'
+			},
+			{
+				lathe: [
+					[-0.06, 0.33],
+					[0.04, 0.33]
+				],
+				paint: 'warhead'
+			},
+			...[-1, 1].flatMap((side): ShotLathe[] => [
+				{
+					lathe: [
+						[0.25, 0.07],
+						[0.6, 0.05]
+					],
+					paint: 'steel',
+					at: [0, 0, 0],
+					axis: [side * 0.8, -0.6, 0],
+					sides: 6
+				},
+				{
+					lathe: [
+						[0.58, 0.1],
+						[0.66, 0.1],
+						[0.7, 0]
+					],
+					paint: 'lamp',
+					at: [0, 0, 0],
+					axis: [side * 0.8, -0.6, 0],
+					sides: 6
+				}
+			]),
+			...nozzle(0.24, 0.18)
+		]
+	},
 	bomb: {
 		centered: true,
 		tumble: 1.1,

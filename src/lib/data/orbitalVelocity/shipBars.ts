@@ -15,7 +15,8 @@ const ROWS: { label: string; read: (ship: ShipClass) => number; unit?: string }[
 	{ label: 'Mass', read: ({ specs }) => specs.mass, unit: ' t' },
 	{ label: 'Outfit space', read: ({ specs }) => specs.upgradeSpace, unit: ' t' },
 	{ label: 'Guns', read: ({ specs }) => specs.guns },
-	{ label: 'Turrets', read: ({ specs }) => specs.turrets }
+	{ label: 'Turrets', read: ({ specs }) => specs.turrets },
+	{ label: 'Secondaries', read: ({ specs }) => specs.secondaries }
 ];
 
 /** A ship's numbers for `StatBars`, each against the most any ship has. */

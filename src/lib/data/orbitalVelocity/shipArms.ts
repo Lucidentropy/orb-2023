@@ -2,11 +2,13 @@ import type { OutfitId, ShipClassId } from '$lib/types/orbitalVelocity';
 
 /**
  * What a ship is known for carrying. Each list arms its hardpoints pair by pair, in order, and
- * starts over when it runs out. Launchers go in `gun`, since they take a gun hardpoint.
+ * starts over when it runs out.
  */
 export interface ShipArms {
 	gun?: OutfitId[];
 	turret?: OutfitId[];
+	/** One for each secondary, in order. Any left over start empty. */
+	secondary?: OutfitId[];
 }
 
 /**
@@ -15,65 +17,125 @@ export interface ShipArms {
  */
 export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	shuttle: { gun: ['laser'] },
-	scout: { gun: ['pulse-laser'] },
-	courier: { gun: ['laser'], turret: ['point-defense'] },
-	fighter: { gun: ['pulse-laser', 'dart-launcher'] },
-	'heavy-fighter': { gun: ['autocannon', 'missile-launcher'] },
-	gunboat: { gun: ['rotary-cannon', 'rocket-pod'], turret: ['autocannon-turret'] },
-	miner: { gun: ['mining-laser'], turret: ['mining-turret'] },
-	'light-freighter': { gun: ['laser'], turret: ['laser-turret'] },
-	kestrel: { gun: ['needler', 'stiletto-launcher'], turret: ['laser-turret'] },
-	lighter: { turret: ['laser-turret'] },
-	moth: { turret: ['point-defense', 'laser-turret'] },
-	puffin: { gun: ['tractor-beam'], turret: ['laser-turret'] },
-	clipper: { gun: ['pulse-laser'], turret: ['autocannon-turret'] },
-	'blockade-runner': { gun: ['scrambler'], turret: ['point-defense', 'laser-turret'] },
+	scout: { gun: ['pulse-laser'], secondary: ['rocket-pod'] },
+	courier: { gun: ['laser'], turret: ['point-defense'], secondary: ['repair-bot-bay'] },
+	fighter: { gun: ['pulse-laser'], secondary: ['dart-launcher', 'rocket-pod'] },
+	'heavy-fighter': {
+		gun: ['autocannon'],
+		secondary: ['missile-launcher', 'rocket-pod', 'repair-bot-bay']
+	},
+	gunboat: {
+		gun: ['rotary-cannon'],
+		turret: ['autocannon-turret'],
+		secondary: ['rocket-pod', 'hornet-pod', 'mine-layer']
+	},
+	miner: {
+		gun: ['mining-laser'],
+		turret: ['mining-turret'],
+		secondary: ['breaching-charges', 'repair-bot-bay']
+	},
+	'light-freighter': { gun: ['laser'], turret: ['laser-turret'], secondary: ['mine-layer'] },
+	kestrel: {
+		gun: ['needler'],
+		turret: ['laser-turret'],
+		secondary: ['stiletto-launcher', 'dart-launcher', 'snare-launcher', 'repair-bot-bay']
+	},
+	lighter: { turret: ['laser-turret'], secondary: ['repair-bot-bay'] },
+	moth: { turret: ['point-defense', 'laser-turret'], secondary: ['mine-layer', 'repair-bot-bay'] },
+	puffin: {
+		gun: ['tractor-beam'],
+		turret: ['laser-turret'],
+		secondary: ['repair-bot-bay', 'snare-launcher']
+	},
+	clipper: {
+		gun: ['pulse-laser'],
+		turret: ['autocannon-turret'],
+		secondary: ['dart-launcher', 'mine-layer', 'repair-bot-bay']
+	},
+	'blockade-runner': {
+		gun: ['scrambler'],
+		turret: ['point-defense', 'laser-turret'],
+		secondary: ['emp-mine-layer', 'snare-launcher', 'repair-bot-bay']
+	},
 	corvette: {
-		gun: ['heavy-laser', 'missile-launcher'],
-		turret: ['autocannon-turret', 'point-defense']
+		gun: ['heavy-laser'],
+		turret: ['autocannon-turret', 'point-defense'],
+		secondary: ['missile-launcher', 'hornet-pod', 'interceptor-launcher', 'repair-bot-bay']
 	},
-	lancet: { gun: ['longbow', 'railgun'], turret: ['laser-turret', 'point-defense'] },
-	nacre: { gun: ['scrambler', 'emp-launcher'], turret: ['ion-turret', 'laser-turret'] },
+	lancet: {
+		gun: ['longbow', 'railgun'],
+		turret: ['laser-turret', 'point-defense'],
+		secondary: ['javelin-launcher', 'cruise-launcher', 'interceptor-launcher', 'repair-bot-bay']
+	},
+	nacre: {
+		gun: ['scrambler'],
+		turret: ['ion-turret', 'laser-turret'],
+		secondary: ['emp-launcher', 'emp-mine-layer', 'stiletto-launcher', 'repair-bot-bay']
+	},
 	petrel: {
-		gun: ['autocannon', 'interceptor-launcher'],
-		turret: ['flak-turret', 'autocannon-turret']
+		gun: ['autocannon'],
+		turret: ['flak-turret', 'autocannon-turret'],
+		secondary: ['interceptor-launcher', 'missile-launcher', 'mine-layer', 'repair-bot-bay']
 	},
-	liner: { turret: ['point-defense'] },
-	tanker: { turret: ['point-defense', 'laser-turret'] },
-	'heavy-freighter': { turret: ['autocannon-turret', 'point-defense'] },
-	pathfinder: { gun: ['pulse-laser'], turret: ['laser-turret', 'point-defense'] },
+	liner: { turret: ['point-defense'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
+	tanker: {
+		turret: ['point-defense', 'laser-turret'],
+		secondary: ['mine-layer', 'repair-bot-bay']
+	},
+	'heavy-freighter': {
+		turret: ['autocannon-turret', 'point-defense'],
+		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+	},
+	pathfinder: {
+		gun: ['pulse-laser'],
+		turret: ['laser-turret', 'point-defense'],
+		secondary: ['missile-launcher', 'interceptor-launcher', 'repair-bot-bay']
+	},
 	destroyer: {
-		gun: ['mass-driver', 'torpedo-tube'],
-		turret: ['breach-turret', 'autocannon-turret', 'flak-turret']
+		gun: ['mass-driver'],
+		turret: ['breach-turret', 'autocannon-turret', 'flak-turret'],
+		secondary: ['torpedo-tube', 'missile-launcher', 'mine-layer', 'repair-bot-bay']
 	},
-	'bulk-hauler': { turret: ['autocannon-turret', 'point-defense', 'flak-turret'] },
+	'bulk-hauler': {
+		turret: ['autocannon-turret', 'point-defense', 'flak-turret'],
+		secondary: ['mine-layer', 'emp-mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+	},
 	longhaul: {
 		gun: ['heavy-laser'],
-		turret: ['beam-turret', 'point-defense', 'autocannon-turret', 'flak-turret', 'missile-turret']
+		turret: ['beam-turret', 'point-defense', 'autocannon-turret', 'flak-turret', 'missile-turret'],
+		secondary: ['missile-launcher', 'mine-layer', 'interceptor-launcher', 'repair-bot-bay']
 	},
 	battlecruiser: {
-		gun: ['lance', 'phase-cannon', 'javelin-launcher'],
-		turret: ['beam-turret', 'helix-turret', 'point-defense', 'missile-turret']
+		gun: ['lance', 'phase-cannon'],
+		turret: ['beam-turret', 'helix-turret', 'point-defense', 'missile-turret'],
+		secondary: ['javelin-launcher', 'swarm-rack', 'torpedo-tube', 'repair-bot-bay']
 	},
 	cruiser: {
-		gun: ['plasma-cannon', 'missile-launcher'],
-		turret: ['beam-turret', 'flak-turret', 'plasma-turret']
+		gun: ['plasma-cannon'],
+		turret: ['beam-turret', 'flak-turret', 'plasma-turret'],
+		secondary: ['missile-launcher', 'swarm-rack', 'torpedo-tube', 'repair-bot-bay']
 	},
 	sounding: {
-		gun: ['particle-beam', 'emp-launcher'],
-		turret: ['prism-turret', 'ion-turret', 'repair-turret']
+		gun: ['particle-beam'],
+		turret: ['prism-turret', 'ion-turret', 'repair-turret'],
+		secondary: ['emp-launcher', 'emp-torpedo-tube', 'interceptor-launcher', 'repair-bot-bay']
 	},
-	waybill: { turret: ['laser-turret', 'point-defense', 'tractor-turret'] },
+	waybill: {
+		turret: ['laser-turret', 'point-defense', 'tractor-turret'],
+		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+	},
 	mantle: {
-		gun: ['mass-driver', 'furnace-cannon', 'hammer-rockets'],
-		turret: ['breach-turret', 'furnace-turret', 'autocannon-turret', 'flak-turret']
+		gun: ['mass-driver', 'furnace-cannon'],
+		turret: ['breach-turret', 'furnace-turret', 'autocannon-turret', 'flak-turret'],
+		secondary: ['hammer-rockets', 'scorcher-launcher', 'mine-layer', 'repair-bot-bay']
 	},
 	caliper: {
-		gun: ['phase-cannon', 'breaker-launcher'],
-		turret: ['melter-turret', 'phase-turret', 'point-defense']
+		gun: ['phase-cannon'],
+		turret: ['melter-turret', 'phase-turret', 'point-defense'],
+		secondary: ['breaker-launcher', 'javelin-launcher', 'emp-torpedo-tube', 'repair-bot-bay']
 	},
 	dreadnought: {
-		gun: ['lance', 'railgun', 'heavy-torpedo-tube', 'cruise-launcher'],
+		gun: ['lance', 'railgun'],
 		turret: [
 			'plasma-turret',
 			'beam-turret',
@@ -83,10 +145,11 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 			'flak-turret',
 			'missile-turret',
 			'breach-turret'
-		]
+		],
+		secondary: ['heavy-torpedo-tube', 'cruise-launcher', 'deluge-rack', 'repair-bot-bay']
 	},
 	breakwater: {
-		gun: ['interceptor-launcher'],
+		gun: ['heavy-laser'],
 		turret: [
 			'flak-turret',
 			'point-defense',
@@ -94,17 +157,11 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 			'beam-turret',
 			'repair-turret',
 			'autocannon-turret'
-		]
+		],
+		secondary: ['interceptor-launcher', 'swarm-rack', 'mine-layer', 'repair-bot-bay']
 	},
 	spearhead: {
-		gun: [
-			'lance',
-			'shadow-rail',
-			'plasma-cannon',
-			'cruise-launcher',
-			'deluge-rack',
-			'heavy-torpedo-tube'
-		],
+		gun: ['lance', 'shadow-rail', 'plasma-cannon'],
 		turret: [
 			'plasma-turret',
 			'shadow-turret',
@@ -114,31 +171,63 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 			'flak-turret',
 			'missile-turret',
 			'tractor-turret'
-		]
+		],
+		secondary: ['cluster-launcher', 'torpedo-tube', 'deluge-rack', 'repair-bot-bay']
 	},
-	jitney: { gun: ['laser'], turret: ['point-defense'] },
-	handcart: { gun: ['laser'] },
-	doorstop: { gun: ['autocannon'] },
-	azimuth: { gun: ['pulse-laser'] },
-	zenith: { gun: ['pulse-laser', 'dart-launcher'] },
-	picket: { gun: ['pulse-laser'] },
-	sledge: { gun: ['torpedo-tube'], turret: ['autocannon-turret'] },
-	bailiff: { gun: ['scrambler'], turret: ['tractor-turret', 'laser-turret'] },
-	transit: { gun: ['pulse-laser'], turret: ['autocannon-turret'] },
-	sextant: { gun: ['phase-cannon', 'anchor-launcher'], turret: ['tractor-turret'] },
-	chandler: { gun: ['mass-driver'], turret: ['autocannon-turret', 'flak-turret'] },
+	jitney: { gun: ['laser'], turret: ['point-defense'], secondary: ['repair-bot-bay'] },
+	handcart: { gun: ['laser'], secondary: ['mine-layer'] },
+	doorstop: { gun: ['autocannon'], secondary: ['rocket-pod', 'mine-layer'] },
+	azimuth: { gun: ['pulse-laser'], secondary: ['dart-launcher', 'rocket-pod'] },
+	zenith: {
+		gun: ['pulse-laser'],
+		secondary: ['dart-launcher', 'hornet-pod', 'interceptor-launcher']
+	},
+	picket: { gun: ['pulse-laser'], secondary: ['dart-launcher', 'repair-bot-bay'] },
+	sledge: {
+		gun: ['autocannon'],
+		turret: ['autocannon-turret'],
+		secondary: ['torpedo-tube', 'bomb-rack', 'rocket-pod', 'repair-bot-bay']
+	},
+	bailiff: {
+		gun: ['scrambler'],
+		turret: ['tractor-turret', 'laser-turret'],
+		secondary: ['snare-launcher', 'anchor-launcher', 'repair-bot-bay']
+	},
+	transit: {
+		gun: ['pulse-laser'],
+		turret: ['autocannon-turret'],
+		secondary: ['missile-launcher', 'mine-layer', 'repair-bot-bay']
+	},
+	sextant: {
+		gun: ['phase-cannon'],
+		turret: ['tractor-turret'],
+		secondary: ['anchor-launcher', 'snare-launcher', 'javelin-launcher', 'repair-bot-bay']
+	},
+	chandler: {
+		gun: ['mass-driver'],
+		turret: ['autocannon-turret', 'flak-turret'],
+		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+	},
 	warden: {
-		gun: ['heavy-laser', 'interceptor-launcher'],
-		turret: ['flak-turret', 'point-defense']
+		gun: ['heavy-laser'],
+		turret: ['flak-turret', 'point-defense'],
+		secondary: ['interceptor-launcher', 'missile-launcher', 'emp-mine-layer', 'repair-bot-bay']
 	},
-	drover: { turret: ['laser-turret', 'point-defense'] },
+	drover: {
+		turret: ['laser-turret', 'point-defense'],
+		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+	},
 	mortar: {
-		gun: ['longbow', 'cruise-launcher', 'mass-driver'],
-		turret: ['breach-turret', 'point-defense']
+		gun: ['longbow', 'mass-driver'],
+		turret: ['breach-turret', 'point-defense'],
+		secondary: ['cruise-launcher', 'heavy-torpedo-tube', 'mine-layer', 'repair-bot-bay']
 	},
-	caravan: { turret: ['autocannon-turret', 'point-defense', 'flak-turret'] },
+	caravan: {
+		turret: ['autocannon-turret', 'point-defense', 'flak-turret'],
+		secondary: ['interceptor-launcher', 'mine-layer', 'repair-bot-bay']
+	},
 	crucible: {
-		gun: ['plasma-cannon', 'furnace-cannon', 'breaker-launcher'],
+		gun: ['plasma-cannon', 'furnace-cannon'],
 		turret: [
 			'plasma-turret',
 			'furnace-turret',
@@ -146,123 +235,293 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 			'point-defense',
 			'melter-turret',
 			'breach-turret'
-		]
+		],
+		secondary: ['breaker-launcher', 'scorcher-launcher', 'torpedo-tube', 'repair-bot-bay']
 	},
 	nutcracker: {
 		gun: ['mass-driver', 'plasma-cannon'],
-		turret: ['plasma-turret', 'flak-turret', 'point-defense']
+		turret: ['plasma-turret', 'flak-turret', 'point-defense'],
+		secondary: ['hammer-rockets', 'breaker-launcher', 'torpedo-tube', 'repair-bot-bay']
 	},
-	truncheon: { gun: ['autocannon', 'pulse-laser'], turret: ['tractor-turret'] },
+	truncheon: {
+		gun: ['autocannon', 'pulse-laser'],
+		turret: ['tractor-turret'],
+		secondary: ['snare-launcher', 'hornet-pod', 'emp-mine-layer', 'repair-bot-bay']
+	},
 	bellwether: {
-		gun: ['emp-launcher'],
-		turret: ['ion-turret', 'repair-turret', 'point-defense']
+		gun: ['phase-cannon'],
+		turret: ['phase-turret', 'ion-turret'],
+		secondary: ['emp-launcher', 'interceptor-launcher', 'emp-torpedo-tube', 'repair-bot-bay']
 	},
-
-	threshold: { gun: ['phase-cannon'], turret: ['phase-turret', 'ion-turret'] },
-	'late-show': { gun: ['laser'], turret: ['laser-turret'] },
-	freelancer: { gun: ['laser'], turret: ['point-defense'] },
-	'night-dial': { gun: ['particle-beam'], turret: ['beam-turret', 'ion-turret'] },
+	'late-show': {
+		gun: ['laser'],
+		turret: ['laser-turret'],
+		secondary: ['interceptor-launcher', 'repair-bot-bay']
+	},
+	freelancer: { gun: ['laser'], turret: ['point-defense'], secondary: ['rocket-pod'] },
+	'night-dial': {
+		gun: ['particle-beam'],
+		turret: ['beam-turret', 'ion-turret'],
+		secondary: ['missile-launcher', 'emp-launcher', 'mine-layer', 'repair-bot-bay']
+	},
 	'rock-auger': {
 		gun: ['mining-laser', 'lance'],
-		turret: ['mining-turret', 'beam-turret', 'flak-turret']
+		turret: ['mining-turret', 'beam-turret', 'flak-turret'],
+		secondary: ['breaching-charges', 'torpedo-tube', 'missile-launcher', 'repair-bot-bay']
 	},
-	switchback: { gun: ['pulse-laser'], turret: ['laser-turret'] },
-	afterlight: { gun: ['particle-beam'], turret: ['prism-turret', 'laser-turret'] },
-	'red-kite': { gun: ['pulse-laser', 'dart-launcher'] },
-	'iron-squall': { gun: ['rotary-cannon', 'rocket-pod'], turret: ['autocannon-turret'] },
-	piggyback: { turret: ['laser-turret'] },
+	switchback: {
+		gun: ['pulse-laser'],
+		turret: ['laser-turret'],
+		secondary: ['dart-launcher', 'rocket-pod', 'repair-bot-bay']
+	},
+	afterlight: {
+		gun: ['particle-beam'],
+		turret: ['prism-turret', 'laser-turret'],
+		secondary: ['stiletto-launcher', 'interceptor-launcher', 'repair-bot-bay']
+	},
+	'red-kite': { gun: ['pulse-laser'], secondary: ['dart-launcher', 'rocket-pod'] },
+	'iron-squall': {
+		gun: ['rotary-cannon'],
+		turret: ['autocannon-turret'],
+		secondary: ['rocket-pod', 'hammer-rockets', 'repair-bot-bay']
+	},
+	piggyback: { turret: ['laser-turret'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
 	'blue-sound': {
 		gun: ['lance'],
-		turret: ['plasma-turret', 'flak-turret', 'point-defense', 'missile-turret', 'breach-turret']
+		turret: ['plasma-turret', 'flak-turret', 'point-defense', 'missile-turret', 'breach-turret'],
+		secondary: ['torpedo-tube', 'missile-launcher', 'mine-layer', 'repair-bot-bay']
 	},
-	'rose-arc': { gun: ['pulse-laser'], turret: ['laser-turret'] },
+	'rose-arc': {
+		gun: ['pulse-laser'],
+		turret: ['laser-turret'],
+		secondary: ['missile-launcher', 'snare-launcher', 'repair-bot-bay']
+	},
 	reprieve: {
 		gun: ['plasma-cannon', 'phase-cannon'],
-		turret: ['plasma-turret', 'ion-turret', 'point-defense']
+		turret: ['plasma-turret', 'ion-turret', 'point-defense'],
+		secondary: ['scorcher-launcher', 'emp-launcher', 'interceptor-launcher', 'repair-bot-bay']
 	},
-	'sun-streak': { gun: ['pulse-laser'], turret: ['laser-turret'] },
-	'last-watch': { gun: ['pulse-laser', 'hornet-pod'], turret: ['laser-turret'] },
-	skylark: { gun: ['laser'], turret: ['laser-turret'] },
-	'long-exposure': { turret: ['point-defense', 'laser-turret'] },
+	'sun-streak': {
+		gun: ['pulse-laser'],
+		turret: ['laser-turret'],
+		secondary: ['missile-launcher', 'rocket-pod', 'repair-bot-bay']
+	},
+	'last-watch': {
+		gun: ['pulse-laser'],
+		turret: ['laser-turret'],
+		secondary: ['hornet-pod', 'swarm-rack', 'rocket-pod']
+	},
+	skylark: {
+		gun: ['laser'],
+		turret: ['laser-turret'],
+		secondary: ['dart-launcher', 'rocket-pod', 'repair-bot-bay']
+	},
+	'long-exposure': {
+		turret: ['point-defense', 'laser-turret'],
+		secondary: ['interceptor-launcher', 'repair-bot-bay']
+	},
 	cleft: {
 		gun: ['lance'],
-		turret: ['helix-turret', 'missile-turret', 'point-defense', 'beam-turret', 'phase-turret']
+		turret: ['helix-turret', 'missile-turret', 'point-defense', 'beam-turret', 'phase-turret'],
+		secondary: ['swarm-rack', 'missile-launcher', 'cruise-launcher', 'repair-bot-bay']
 	},
-	driftwood: { turret: ['laser-turret'] },
-	'dawn-wheel': { gun: ['pulse-laser', 'laser'], turret: ['laser-turret', 'point-defense'] },
-	'hall-pass': { gun: ['laser'], turret: ['laser-turret'] },
+	driftwood: { turret: ['laser-turret'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
+	'dawn-wheel': {
+		gun: ['pulse-laser', 'laser'],
+		turret: ['laser-turret', 'point-defense'],
+		secondary: ['interceptor-launcher', 'mine-layer', 'repair-bot-bay']
+	},
+	'hall-pass': {
+		gun: ['laser'],
+		turret: ['laser-turret'],
+		secondary: ['rocket-pod', 'repair-bot-bay']
+	},
 	'double-lift': {
-		gun: ['pulse-laser', 'rocket-pod'],
-		turret: ['autocannon-turret', 'point-defense']
+		gun: ['pulse-laser'],
+		turret: ['autocannon-turret', 'point-defense'],
+		secondary: ['rocket-pod', 'missile-launcher', 'interceptor-launcher', 'repair-bot-bay']
 	},
 	crossjack: {
-		gun: ['heavy-laser', 'bomb-rack'],
-		turret: ['beam-turret', 'autocannon-turret', 'point-defense']
+		gun: ['heavy-laser'],
+		turret: ['beam-turret', 'autocannon-turret', 'point-defense'],
+		secondary: ['bomb-rack', 'missile-launcher', 'torpedo-tube', 'repair-bot-bay']
 	},
-	turnstone: { gun: ['pulse-laser'], turret: ['laser-turret', 'point-defense'] },
-	'brass-tacks': { gun: ['heavy-laser'], turret: ['laser-turret', 'point-defense'] },
-	snowline: { gun: ['pulse-laser'], turret: ['beam-turret', 'missile-turret'] },
+	turnstone: {
+		gun: ['pulse-laser'],
+		turret: ['laser-turret', 'point-defense'],
+		secondary: ['missile-launcher', 'mine-layer', 'repair-bot-bay']
+	},
+	'brass-tacks': {
+		gun: ['heavy-laser'],
+		turret: ['laser-turret', 'point-defense'],
+		secondary: ['stiletto-launcher', 'mine-layer', 'repair-bot-bay']
+	},
+	snowline: {
+		gun: ['pulse-laser'],
+		turret: ['beam-turret', 'missile-turret'],
+		secondary: ['missile-launcher', 'swarm-rack', 'repair-bot-bay']
+	},
 	lockbox: {
-		gun: ['ion-cannon', 'stiletto-launcher'],
-		turret: ['beam-turret', 'laser-turret', 'point-defense']
+		gun: ['ion-cannon'],
+		turret: ['beam-turret', 'laser-turret', 'point-defense'],
+		secondary: ['stiletto-launcher', 'emp-launcher', 'emp-mine-layer', 'repair-bot-bay']
 	},
-	offcut: { gun: ['tractor-beam'], turret: ['laser-turret'] },
+	offcut: {
+		gun: ['tractor-beam'],
+		turret: ['laser-turret'],
+		secondary: ['breaching-charges', 'repair-bot-bay']
+	},
 	quill: {
 		gun: ['lance'],
-		turret: ['beam-turret', 'helix-turret', 'point-defense', 'prism-turret']
+		turret: ['beam-turret', 'helix-turret', 'point-defense', 'prism-turret'],
+		secondary: ['deluge-rack', 'torpedo-tube', 'interceptor-launcher', 'repair-bot-bay']
 	},
-	'long-weekend': { gun: ['bomb-rack'], turret: ['laser-turret'] },
-	'far-shore': { gun: ['heavy-laser'], turret: ['beam-turret', 'flak-turret'] },
-	paperweight: { gun: ['particle-beam', 'dart-launcher'], turret: ['laser-turret'] },
+	'long-weekend': {
+		gun: ['laser'],
+		turret: ['laser-turret'],
+		secondary: ['bomb-rack', 'breaching-charges', 'repair-bot-bay']
+	},
+	'far-shore': {
+		gun: ['heavy-laser'],
+		turret: ['beam-turret', 'flak-turret'],
+		secondary: ['torpedo-tube', 'missile-launcher', 'interceptor-launcher', 'repair-bot-bay']
+	},
+	paperweight: {
+		gun: ['particle-beam'],
+		turret: ['laser-turret'],
+		secondary: ['dart-launcher', 'missile-launcher', 'repair-bot-bay']
+	},
 	'long-way-home': {
 		gun: ['lance'],
-		turret: ['beam-turret', 'prism-turret', 'point-defense', 'laser-turret']
+		turret: ['beam-turret', 'prism-turret', 'point-defense', 'laser-turret'],
+		secondary: ['missile-launcher', 'javelin-launcher', 'interceptor-launcher', 'repair-bot-bay']
 	},
-	allotment: { turret: ['point-defense', 'laser-turret'] },
-	'lost-property': { gun: ['mining-laser'], turret: ['point-defense', 'laser-turret'] },
-	'high-water': { gun: ['laser'], turret: ['laser-turret'] },
-	'hazard-pay': { gun: ['mass-driver'], turret: ['autocannon-turret', 'flak-turret'] },
-	parcel: { gun: ['laser'], turret: ['laser-turret'] },
-	pigeon: { gun: ['missile-launcher'], turret: ['laser-turret'] },
-	'field-trip': { gun: ['phase-cannon'], turret: ['phase-turret', 'point-defense'] },
-	'milk-run': { gun: ['laser'], turret: ['laser-turret'] },
-	'night-mail': { gun: ['pulse-laser'], turret: ['laser-turret'] },
-	'slow-goods': { gun: ['pulse-laser'], turret: ['laser-turret', 'point-defense'] },
-	kingfisher: { gun: ['pulse-laser', 'rocket-pod'], turret: ['laser-turret', 'point-defense'] },
+	allotment: {
+		turret: ['point-defense', 'laser-turret'],
+		secondary: ['mine-layer', 'repair-bot-bay']
+	},
+	'lost-property': {
+		gun: ['mining-laser'],
+		turret: ['point-defense', 'laser-turret'],
+		secondary: ['breaching-charges', 'mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+	},
+	'high-water': {
+		gun: ['laser'],
+		turret: ['laser-turret'],
+		secondary: ['mine-layer', 'repair-bot-bay']
+	},
+	'hazard-pay': {
+		gun: ['mass-driver'],
+		turret: ['autocannon-turret', 'flak-turret'],
+		secondary: ['hammer-rockets', 'mine-layer', 'breaching-charges', 'repair-bot-bay']
+	},
+	parcel: { gun: ['laser'], turret: ['laser-turret'], secondary: ['rocket-pod', 'repair-bot-bay'] },
+	pigeon: {
+		gun: ['pulse-laser'],
+		turret: ['laser-turret'],
+		secondary: ['missile-launcher', 'torpedo-tube', 'mine-layer', 'repair-bot-bay']
+	},
+	'field-trip': {
+		gun: ['phase-cannon'],
+		turret: ['phase-turret', 'point-defense'],
+		secondary: ['torpedo-tube', 'missile-launcher', 'repair-bot-bay']
+	},
+	'milk-run': { gun: ['laser'], turret: ['laser-turret'], secondary: ['rocket-pod'] },
+	'night-mail': {
+		gun: ['pulse-laser'],
+		turret: ['laser-turret'],
+		secondary: ['mine-layer', 'repair-bot-bay']
+	},
+	'slow-goods': {
+		gun: ['pulse-laser'],
+		turret: ['laser-turret', 'point-defense'],
+		secondary: ['missile-launcher', 'mine-layer', 'repair-bot-bay']
+	},
+	kingfisher: {
+		gun: ['pulse-laser'],
+		turret: ['laser-turret', 'point-defense'],
+		secondary: ['rocket-pod', 'missile-launcher', 'interceptor-launcher', 'repair-bot-bay']
+	},
 	bulwark: {
-		gun: ['mass-driver', 'heavy-torpedo-tube'],
-		turret: ['flak-turret', 'autocannon-turret', 'point-defense', 'breach-turret', 'missile-turret']
+		gun: ['mass-driver'],
+		turret: [
+			'flak-turret',
+			'autocannon-turret',
+			'point-defense',
+			'breach-turret',
+			'missile-turret'
+		],
+		secondary: ['heavy-torpedo-tube', 'cluster-launcher', 'interceptor-launcher', 'repair-bot-bay']
 	},
-	camper: { gun: ['laser'], turret: ['laser-turret'] },
+	camper: { gun: ['laser'], turret: ['laser-turret'], secondary: ['repair-bot-bay'] },
 	jawbone: {
-		gun: ['furnace-cannon', 'slag-gun', 'breaker-launcher'],
-		turret: ['furnace-turret', 'autocannon-turret', 'tractor-turret', 'flak-turret']
+		gun: ['furnace-cannon', 'slag-gun'],
+		turret: ['furnace-turret', 'autocannon-turret', 'tractor-turret', 'flak-turret'],
+		secondary: ['breaker-launcher', 'anchor-launcher', 'scorcher-launcher', 'repair-bot-bay']
 	},
-	knucklebone: { gun: ['slag-gun'], turret: ['autocannon-turret'] },
-	wishbone: { gun: ['autocannon'] },
-	hambone: { turret: ['autocannon-turret'] },
-	fairwind: { gun: ['mass-driver'], turret: ['autocannon-turret'] },
+	knucklebone: {
+		gun: ['slag-gun'],
+		turret: ['autocannon-turret'],
+		secondary: ['hammer-rockets', 'anchor-launcher', 'mine-layer']
+	},
+	wishbone: { gun: ['autocannon'], secondary: ['snare-launcher', 'rocket-pod'] },
+	hambone: {
+		turret: ['autocannon-turret'],
+		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+	},
+	fairwind: {
+		gun: ['mass-driver'],
+		turret: ['autocannon-turret'],
+		secondary: ['rocket-pod', 'mine-layer', 'repair-bot-bay']
+	},
 	evensong: {
 		gun: ['lance'],
-		turret: ['breach-turret', 'flak-turret', 'point-defense', 'plasma-turret', 'missile-turret']
+		turret: ['breach-turret', 'flak-turret', 'point-defense', 'plasma-turret', 'missile-turret'],
+		secondary: ['torpedo-tube', 'scorcher-launcher', 'deluge-rack', 'repair-bot-bay']
 	},
 	'blargh-cube': {
 		gun: ['melter', 'tractor-beam'],
-		turret: ['tractor-turret', 'melter-turret', 'beam-turret', 'repair-turret']
+		turret: ['tractor-turret', 'melter-turret', 'beam-turret', 'repair-turret'],
+		secondary: ['anchor-launcher', 'emp-torpedo-tube', 'emp-mine-layer', 'repair-bot-bay']
 	},
 	'the-orb': {
 		gun: ['lance'],
-		turret: ['laser-turret', 'beam-turret', 'point-defense', 'tractor-turret']
+		turret: ['laser-turret', 'beam-turret', 'point-defense', 'tractor-turret'],
+		secondary: ['interceptor-launcher', 'missile-launcher', 'mine-layer', 'repair-bot-bay']
 	},
-	chaperone: { gun: ['ion-cannon'], turret: ['ion-turret', 'beam-turret'] },
-	'extra-wing': { gun: ['pulse-laser', 'pulse-laser', 'dart-launcher'] },
-	'toe-stubber': { gun: ['bomb-rack'] },
-	'toe-fighter': { gun: ['laser'] },
-	'toe-biter': { gun: ['pulse-laser'] },
-	'spring-clean': { gun: ['tractor-beam'], turret: ['tractor-turret', 'laser-turret'] },
-	'maiden-voyage': { turret: ['point-defense'] },
+	chaperone: {
+		gun: ['ion-cannon'],
+		turret: ['ion-turret', 'beam-turret'],
+		secondary: ['emp-launcher', 'emp-torpedo-tube', 'interceptor-launcher', 'repair-bot-bay']
+	},
+	'extra-wing': {
+		gun: ['pulse-laser', 'pulse-laser'],
+		secondary: ['torpedo-tube', 'dart-launcher', 'repair-bot-bay']
+	},
+	'toe-stubber': { gun: ['laser'], secondary: ['bomb-rack', 'missile-launcher'] },
+	'toe-fighter': { gun: ['laser'], secondary: ['rocket-pod'] },
+	'toe-biter': { gun: ['pulse-laser'], secondary: ['dart-launcher', 'rocket-pod'] },
+	'spring-clean': {
+		gun: ['tractor-beam'],
+		turret: ['tractor-turret', 'laser-turret'],
+		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+	},
+	'maiden-voyage': {
+		turret: ['point-defense'],
+		secondary: ['interceptor-launcher', 'repair-bot-bay']
+	},
 	'space-robot': {
-		gun: ['plasma-cannon', 'hornet-pod'],
-		turret: ['beam-turret', 'point-defense']
-	}
+		gun: ['plasma-cannon'],
+		turret: ['beam-turret', 'point-defense'],
+		secondary: ['hornet-pod', 'swarm-rack', 'hammer-rockets', 'repair-bot-bay']
+	},
+	threshold: {
+		gun: ['phase-cannon'],
+		turret: ['phase-turret', 'ion-turret'],
+		secondary: ['anchor-launcher', 'emp-torpedo-tube', 'emp-mine-layer', 'repair-bot-bay']
+	},
+	wren: { secondary: ['mine-layer', 'repair-bot-bay'] },
+	'defense-platform': { secondary: ['missile-launcher', 'interceptor-launcher'] },
+	'fender-drone': { secondary: ['interceptor-launcher'] },
+	'mole-drone': { secondary: ['dart-launcher', 'rocket-pod'] }
 };

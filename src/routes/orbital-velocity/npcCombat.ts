@@ -2,7 +2,7 @@ import { chatterLine, type ChatterFill, type ChatterKind } from '$lib/data/orbit
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { ESCORTS, escortShipId } from '$lib/data/orbitalVelocity/hiredEscorts';
 import type { HunterSquad } from '$lib/data/orbitalVelocity/hunters';
-import { BAY_INDEX, npcBays, npcFit, type KitId } from '$lib/data/orbitalVelocity/loadouts';
+import { npcBays, npcFit, type KitId } from '$lib/data/orbitalVelocity/loadouts';
 import { weaponsOn, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 import {
@@ -15,6 +15,7 @@ import {
 	isBreaking,
 	isDerelict,
 	mend,
+	mendsOf,
 	partEffects,
 	recover,
 	takeHit,
@@ -243,8 +244,20 @@ interface Escort extends Hangar {
 	out: boolean;
 	/** Whether the player launched them by hand, so they stay out until called back. */
 	held: boolean;
+	/** Called to fly beside the player's ship and leave everyone alone. */
+	close: boolean;
+	/** Sent back to the bays by hand, so they stay there until it has been quiet for a while. */
+	kept: boolean;
 	/** Seconds since a hostile ship was last in reach. */
 	quiet: number;
+}
+
+/** What the player's own craft are up to, and how many are out of how many there are. */
+export interface CraftNow {
+	doing: 'docked' | 'out' | 'close' | 'docking';
+	out: number;
+	most: number;
+	fighters: boolean;
 }
 
 /** The player's ship, as their escorts follow it. */
@@ -297,7 +310,7 @@ const isDown = ({ mood }: Fighter) => mood === 'derelict' || mood === 'wrecked';
 
 /** Weapons that can do something to a ship, as against point defense, mining tools and repair beams. */
 const attacks = (weapons: MountedWeapon[]) =>
-	weapons.filter(({ weapon }) => !['defense', 'mining', 'repair'].includes(useOf(weapon)));
+	weapons.filter(({ weapon }) => !['defense', 'mining', 'repair', 'bots'].includes(useOf(weapon)));
 
 /** How far off the ship it's tending a support ship keeps, in pixels past half that ship's length. */
 const TENDING = 110;
@@ -413,9 +426,12 @@ export class NpcCombat {
 		const fit = npcFit(shipClass, random, faction, kit);
 		const { shield, health, mass } = SHIPS[shipClass].specs;
 		const weapons = weaponsOn({ shipClass, ...fit });
-		const bays = npcBays(shipClass, random, kit, faction);
+		const bays = npcBays(random, kit);
 		const temperament = temperamentOf(SHIPS[shipClass], faction);
-		const armed = attacks(weapons);
+		// How it flies goes by its guns and turrets, unless it has none.
+		const drawn = weapons.filter(({ mount }) => mount !== 'secondary');
+		const main = attacks(drawn).length ? drawn : weapons;
+		const armed = attacks(main);
 		const medic = [...weapons, ...bays].some(({ weapon }) => !!weapon.mends);
 		known = {
 			id,
@@ -423,7 +439,7 @@ export class NpcCombat {
 			fit,
 			weapons,
 			bays,
-			armament: armamentOf(weapons),
+			armament: armamentOf(main),
 			temperament,
 			sense: new WeaponSense([...weapons, ...bays], SHIPS[shipClass].stats.length),
 			shots: new Shots(),
@@ -475,6 +491,7 @@ export class NpcCombat {
 			guard: false,
 			tumble: 0
 		};
+		known.shots.owner = id;
 		known.shots.ignoreRocks = true;
 		known.shots.careful = true;
 		this.fighters.set(id, known);
@@ -537,6 +554,8 @@ export class NpcCombat {
 				target,
 				out: false,
 				held: false,
+				close: false,
+				kept: false,
 				quiet: 0
 			};
 	}
@@ -550,19 +569,37 @@ export class NpcCombat {
 		if (!escort) return null;
 		if (escort.out) {
 			this.recall();
+			escort.kept = true;
 			return 'recalled';
 		}
-		Object.assign(escort, { out: true, held: true });
+		Object.assign(escort, { out: true, held: true, kept: false });
 		this.events.push({ kind: 'escort', out: true, fighters: wingOf(escort.shipClass).fighters });
 		return 'launched';
+	}
+
+	/** Has the player's craft fly close beside them, or sends them back out. Returns whether they're close now. */
+	callClose(): boolean {
+		const escort = this.escort;
+		if (!escort?.out) return false;
+		escort.close = !escort.close;
+		return escort.close;
+	}
+
+	/** What the player's craft are doing, or null when their ship has no hangar. */
+	craftNow(): CraftNow | null {
+		const escort = this.escort;
+		if (!escort) return null;
+		const { most, fighters } = wingOf(escort.shipClass);
+		const out = this.craftOf(escort).filter((one) => !isDown(one)).length;
+		const doing = escort.out ? (escort.close ? 'close' : 'out') : out ? 'docking' : 'docked';
+		return { doing, out, most, fighters };
 	}
 
 	/** Calls the player's craft back to their carrier. */
 	private recall(): void {
 		const escort = this.escort;
 		if (!escort?.out) return;
-		escort.out = false;
-		escort.held = false;
+		Object.assign(escort, { out: false, held: false, close: false });
 		for (const one of this.craftOf(escort).filter(isAngry)) this.calmDown(one);
 		this.events.push({ kind: 'escort', out: false, fighters: wingOf(escort.shipClass).fighters });
 	}
@@ -766,10 +803,16 @@ export class NpcCombat {
 		return !fighter || (fighter.shield > 0 && !isDown(fighter));
 	}
 
+	private mend(fighter: Fighter, weapon: Weapon, share: number): void {
+		const { specs, stats } = SHIPS[fighter.shipClass];
+		const mends = mendsOf(weapon, specs.health, stats.length);
+		if (mends) mend(fighter, specs, mends, share);
+	}
+
 	/** Takes one hit of the player's repair beam. */
 	mended(id: string, weapon: Weapon, share: number): void {
 		const fighter = this.fighters.get(id);
-		if (fighter && weapon.mends) mend(fighter, SHIPS[fighter.shipClass].specs, weapon.mends, share);
+		if (fighter) this.mend(fighter, weapon, share);
 	}
 
 	/** Pulls a ship flown here along a tractor beam that came in at `angle`, less the heavier it is. */
@@ -834,7 +877,8 @@ export class NpcCombat {
 		const quest = fighter.quest && this.quests.get(fighter.quest);
 		if (!fighter.quest || !quest) return;
 		if (fighter.leads) this.events.push({ kind: 'quest', quest: fighter.quest, what: 'leader' });
-		if (--quest.left <= 0) this.events.push({ kind: 'quest', quest: fighter.quest, what: 'cleared' });
+		if (--quest.left <= 0)
+			this.events.push({ kind: 'quest', quest: fighter.quest, what: 'cleared' });
 	}
 
 	/** The mission a ship was brought in by, if it leads the ships that mission brought. */
@@ -1079,7 +1123,8 @@ export class NpcCombat {
 			(this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction) === faction;
 		let strength = 0;
 		for (const [id, state] of around) {
-			if (!theirs(id) || Math.hypot(state.x - player.x, state.y - player.y) > AMBUSH_REACH) continue;
+			if (!theirs(id) || Math.hypot(state.x - player.x, state.y - player.y) > AMBUSH_REACH)
+				continue;
 			const known = this.fighters.get(id);
 			if (known && (isDown(known) || known.mood === 'gone' || known.friendly || known.wingmate))
 				continue;
@@ -1104,7 +1149,13 @@ export class NpcCombat {
 	 * What the player and their escorts count for in a fight. As in EV, a ship counts for less as
 	 * its shield goes: 30% of its strength with none left.
 	 */
-	private playerStrength({ shield, shipClass }: { shield: number; shipClass: ShipClassId }): number {
+	private playerStrength({
+		shield,
+		shipClass
+	}: {
+		shield: number;
+		shipClass: ShipClassId;
+	}): number {
 		const fit = (share: number) => 0.3 + 0.7 * Math.max(0, Math.min(1, share));
 		let strength = strengthOf(shipClass) * fit(shield);
 		for (const mate of this.wingmates()) {
@@ -1284,9 +1335,10 @@ export class NpcCombat {
 			);
 		});
 		escort.quiet = near && present ? 0 : escort.quiet + dt;
+		if (escort.quiet > ESCORT_CALM) escort.kept = false;
 		const away = !present || !!ship.landed || ship.jumping;
 		if (escort.out && (away || (!escort.held && escort.quiet > ESCORT_CALM))) this.recall();
-		else if (!escort.out && near && !away) {
+		else if (!escort.out && near && !away && !escort.kept) {
 			escort.out = true;
 			const { fighters } = wingOf(escort.shipClass);
 			this.events.push({ kind: 'escort', out: true, fighters });
@@ -1304,7 +1356,7 @@ export class NpcCombat {
 		ships: [string, ShipState][],
 		renderer: ShipRenderer
 	): Foe | null {
-		if (!craft || (wingmate && this.orders !== 'engage')) return null;
+		if (!craft || (wingmate ? this.orders !== 'engage' : this.escort?.close)) return null;
 		const target = this.leader?.target ?? this.escort?.target;
 		let best: [string, ShipState] | null = null;
 		let nearest = Infinity;
@@ -1389,7 +1441,7 @@ export class NpcCombat {
 		return Math.min(1, 0.25 + (0.75 * (this.time - craft.born)) / EMERGING);
 	}
 
-	private sighting(from: ShipState, foe: Foe, around: ShipState[]): Sighting {
+	private sighting(fighter: Fighter, from: ShipState, foe: Foe, around: ShipState[]): Sighting {
 		const [dx, dy] = [foe.x - from.x, foe.y - from.y];
 		return {
 			crowd: around.map(
@@ -1401,6 +1453,7 @@ export class NpcCombat {
 			relative: Math.hypot(foe.vx - from.vx, foe.vy - from.vy),
 			off: Math.abs(shortestTurn(from.angle, Math.atan2(dx, -dy))),
 			shield: foe.shield,
+			hull: fighter.health / fighter.hull,
 			time: this.time
 		};
 	}
@@ -1648,16 +1701,16 @@ export class NpcCombat {
 			shots.finder = (x, y) => (foe?.covers(x, y) ? foe.id : null);
 			if (state) {
 				const fights = angry && !!foe && state.shipClass === shipClass;
-				const seen = foe && this.sighting(state, foe, around);
+				const seen = foe && this.sighting(fighter, state, foe, around);
 				const backing = fighter.mood === 'running' || fighter.recharging;
 				const all = [...fighter.weapons, ...fighter.bays];
 				fighter.sense.watch(shots, all, this.time, dt);
-				const emptied = fighter.sense.emptied().filter((index) => index < BAY_INDEX);
+				const emptied = fighter.sense.emptied();
 				if (emptied.length && angry) this.rearm(fighter, state);
 				if (fights) this.launchDrones(fighter, state);
 				const trigger = {
 					guns: fights,
-					launchers: fights,
+					secondaries: fights,
 					// Ships that run or recharge only have their turrets and what fires by itself.
 					allows: (mounted: MountedWeapon) =>
 						!!seen && !(backing && mounted.mount === 'gun') && fighter.sense.wants(mounted, seen)
@@ -1670,9 +1723,9 @@ export class NpcCombat {
 				);
 			}
 			for (const hit of shots.step(dt, rocks)) {
-				if (hit.weapon.mends) {
+				if (hit.weapon.mends || hit.weapon.repairs) {
 					const ally = hit.ship ? this.fighters.get(hit.ship) : undefined;
-					if (ally) mend(ally, SHIPS[ally.shipClass].specs, hit.weapon.mends, hit.share);
+					if (ally) this.mend(ally, hit.weapon, hit.share);
 					else if (hit.ship && hit.ship === player?.id) hits.push({ ...hit, by: id });
 					continue;
 				}
@@ -1742,10 +1795,7 @@ export class NpcCombat {
 		const arrived: [string, ShipState][] = members.map(({ ship, name, kit }, i) => {
 			const id = `hunter-${n}-${i}`;
 			// A loose wedge behind the leader.
-			const [back, across] = [
-				Math.ceil(i / 2) * gap,
-				(i % 2 ? -1 : 1) * Math.ceil(i / 2) * gap
-			];
+			const [back, across] = [Math.ceil(i / 2) * gap, (i % 2 ? -1 : 1) * Math.ceil(i / 2) * gap];
 			const state: ShipState = {
 				shipClass: ship,
 				x: near.x + Math.sin(angle) * distance - fx * back - fy * across,
@@ -2027,7 +2077,7 @@ export class NpcCombat {
 		this.quests.clear();
 		this.tally = { spawned: 0, destroyed: 0 };
 		this.due = [];
-		if (this.escort) Object.assign(this.escort, { out: false, quiet: 0 });
+		if (this.escort) Object.assign(this.escort, { out: false, close: false, quiet: 0 });
 		this.served.clear();
 		this.events = [];
 	}

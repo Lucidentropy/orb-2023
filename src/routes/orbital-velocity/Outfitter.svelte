@@ -14,6 +14,7 @@
 		spaceUsed,
 		toughnessOf
 	} from '$lib/data/orbitalVelocity/outfits';
+	import { AMMO, ammoOf, fullRounds } from '$lib/data/orbitalVelocity/ammo';
 	import { weaponFacts } from '$lib/data/orbitalVelocity/codex';
 	import { formatCredits, systemOf } from '$lib/data/orbitalVelocity/goods';
 	import { discountAt } from '$lib/data/orbitalVelocity/law';
@@ -32,6 +33,7 @@
 	import { classesNamed, outfitClass } from '$lib/data/orbitalVelocity/systemClasses';
 	import { damageRate, rangeOf, WEAPONS, withEdition } from '$lib/data/orbitalVelocity/weapons';
 	import { toHex } from '$lib/orbitalVelocity/colors';
+	import { mendsOf } from '$lib/orbitalVelocity/combat';
 	import type {
 		MountKind,
 		Outfit,
@@ -44,10 +46,12 @@
 		SystemObject,
 		Weapon
 	} from '$lib/types/orbitalVelocity';
+	import { SHAPES } from './ui/AmmoIcon.svelte';
 	import Blocks from './ui/Blocks.svelte';
 	import Gauges, { type Gauge } from './ui/Gauges.svelte';
 	import ShowRail from './ui/ShowRail.svelte';
 	import ShowStage from './ui/ShowStage.svelte';
+	import SlotTile from './ui/SlotTile.svelte';
 
 	/** Size of the picture of the ship, in CSS pixels. */
 	const SIZE = 220;
@@ -129,9 +133,13 @@
 		hardpointsOf(ship.shipClass).map(({ mount }, index, all) => ({
 			index,
 			mount,
-			name: `${MOUNTS[mount]} ${all.slice(0, index + 1).filter((other) => other.mount === mount).length}`
+			name: `${mount === 'secondary' ? 'Slot' : MOUNTS[mount]} ${all.slice(0, index + 1).filter((other) => other.mount === mount).length}`
 		}))
 	);
+	/** The ones on the outside of the ship, and the slots inside it that number keys fire. */
+	let outside = $derived(hardpoints.filter(({ mount }) => mount !== 'secondary'));
+	let slots = $derived(hardpoints.filter(({ mount }) => mount === 'secondary'));
+	let slotsForSale = $derived(stock.some(({ mount }) => mount === 'secondary'));
 	let space = $derived(spaceOf(ship.shipClass, ship));
 	let used = $derived(spaceUsed(ship));
 
@@ -148,6 +156,8 @@
 		space ? Math.min(BLOCKS, Math.ceil((taken / space) * BLOCKS)) : 0;
 	let place = $derived(item?.mount ? placeFor(item) : -1);
 	let weapon = $derived(item?.weapon ? WEAPONS[item.weapon] : null);
+	/** What the shown item carries, if it goes in a slot. */
+	let carried = $derived(item?.mount === 'secondary' && weapon ? stores(item) : null);
 	let replaced = $derived(place >= 0 ? ship.mounts[place] : null);
 
 	/** A number with the highest among all weapons, and what the one it would replace has. */
@@ -164,7 +174,7 @@
 		};
 	}
 	let stats = $derived(
-		weapon
+		weapon && !weapon.repairs
 			? [
 					row('Shield damage', (shown) => damageRate(shown).shield, {
 						unit: '/s',
@@ -181,8 +191,20 @@
 			: []
 	);
 	let facts = $derived(
-		weapon ? weaponFacts(weapon).filter(([label]) => !['Damage', 'Range'].includes(label)) : []
+		weapon
+			? weaponFacts(weapon).filter(
+					([label]) =>
+						!['Damage', 'Range', ...(weapon.repairs ? ['Damage type'] : [])].includes(label)
+				)
+			: []
 	);
+
+	/** What a secondary fires, and how many of them this ship has room for. */
+	function stores({ weapon: id }: Outfit) {
+		const weapon = WEAPONS[id!];
+		const ammo = AMMO[ammoOf(weapon)!];
+		return { ammo, count: fullRounds(ship.shipClass, weapon) ?? 0, tone: toHex(weapon.color) };
+	}
 
 	function picture(canvas: HTMLCanvasElement) {
 		void ship;
@@ -201,11 +223,12 @@
 		angle: number,
 		fills = ICON.fills
 	) {
-		const shape = new Path2D(outfitIcon(outfit));
+		const held = outfit.mount === 'secondary' ? stores(outfit) : null;
+		const shape = new Path2D(held ? SHAPES[held.ammo.shape] : outfitIcon(outfit));
 		const scale = (size * fills) / 24;
 		const [c, s] = [Math.cos(angle), Math.sin(angle)];
 		ctx.save();
-		ctx.fillStyle = getComputedStyle(ctx.canvas).getPropertyValue('--orb-highlight');
+		ctx.fillStyle = held?.tone ?? getComputedStyle(ctx.canvas).getPropertyValue('--orb-highlight');
 		ctx.translate(size / 2, size / 2);
 		ctx.scale(scale, scale);
 		for (let layer = 0; layer <= ICON.layers; layer++) {
@@ -228,7 +251,8 @@
 		angle: number,
 		tilt: number
 	) {
-		if (outfit.weapon) previewWeapon(ctx, WEAPONS[outfit.weapon], size, angle, tilt);
+		const model = outfit.weapon && WEAPONS[outfit.weapon];
+		if (model && !model.repairs) previewWeapon(ctx, model, size, angle, tilt);
 		else drawIcon(ctx, outfit, size, Math.sin(angle) * SWING);
 	}
 
@@ -253,10 +277,13 @@
 		let freed = 0;
 		if (outfit.mount) {
 			const at = placeFor(outfit);
-			if (at < 0) return `This ship has no ${MOUNTS[outfit.mount].toLowerCase()} hardpoint`;
+			if (at < 0)
+				return outfit.mount === 'secondary'
+					? 'This ship has no slots for secondaries'
+					: `This ship has no ${MOUNTS[outfit.mount].toLowerCase()} hardpoint`;
 			const old = ship.mounts[at];
 			if (old === outfit.id && !ship.editions?.[at])
-				return `Already on ${hardpoints[at].name.toLowerCase()}`;
+				return `Already ${outfit.mount === 'secondary' ? 'in' : 'on'} ${hardpoints[at].name.toLowerCase()}`;
 			if (old) freed = OUTFITS[old].mass;
 		}
 		return used - freed + outfit.mass <= space
@@ -279,6 +306,29 @@
 		// A weapon that's swapped out takes whatever was special about it along.
 		const editions = ship.editions?.map((old, i) => (i === index ? null : old));
 		return { mounts, outfits: ship.outfits, editions };
+	}
+
+	/** The ship with what's in two slots swapped, so each is on the other's key. */
+	function swapped(a: number, b: number): ShipFit {
+		const swap = <T,>(list: T[]) =>
+			list.map((one, i) => (i === a ? list[b] : i === b ? list[a] : one));
+		const { mounts, outfits, editions } = ship;
+		return {
+			mounts: swap(mounts),
+			outfits,
+			editions: editions && swap(mounts.map((_, i) => editions[i] ?? null))
+		};
+	}
+
+	function move(from: number, to: number) {
+		onfit(swapped(from, to));
+		slot = to;
+	}
+
+	/** The slots an outfit is in, such as "Slot 1, 3". */
+	function slotsWith(id: OutfitId): string {
+		const on = slots.flatMap(({ index }, at) => (ship.mounts[index] === id ? [at + 1] : []));
+		return `In slot ${on.join(', ')}`;
 	}
 
 	function changed(outfit: Outfit): ShipFit | null {
@@ -339,7 +389,11 @@
 	function pickSlot(index: number, mount: MountKind) {
 		slot = index;
 		const fitted = stock.find(({ id }) => id === ship.mounts[index]);
-		const other = item?.mount === mount ? item : stock.find((outfit) => outfit.mount === mount);
+		const other =
+			item?.mount === mount
+				? item
+				: (stock.find((outfit) => outfit.mount === mount && !ship.mounts.includes(outfit.id)) ??
+					stock.find((outfit) => outfit.mount === mount));
 		const shown = fitted ?? other;
 		if (shown) lookAt(shown);
 	}
@@ -364,13 +418,30 @@
 
 <svelte:window {onkeydown} />
 
+{#snippet slotTiles(target: number, onpick: (index: number, mount: MountKind) => void)}
+	{#each slots as { index, mount }, at (index)}
+		{@const fitted = ship.mounts[index]}
+		{@const held = fitted && OUTFITS[fitted].weapon ? stores(OUTFITS[fitted]) : null}
+		<SlotTile
+			key={at + 1}
+			shape={held?.ammo.shape ?? null}
+			label={held ? (held.ammo.one ?? held.ammo.name) : 'Empty'}
+			tone={held?.tone}
+			count={held ? String(held.count) : ''}
+			aria-pressed={index === target}
+			title="Slot {at + 1}: {mountName(ship, index) ?? 'empty'}"
+			onclick={() => onpick(index, mount)}
+		/>
+	{/each}
+{/snippet}
+
 <div
 	class="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 max-xl:overflow-y-auto sm:px-5 xl:grid xl:grid-cols-[17rem_minmax(0,1fr)_22rem] xl:grid-rows-[minmax(0,1fr)]"
 >
 	<div class="flex flex-col gap-3 max-xl:order-last xl:min-h-0 xl:overflow-y-auto xl:pr-2">
 		<div class="game-well relative mx-auto size-[220px] shrink-0">
 			<canvas class="size-full" aria-hidden="true" {@attach picture}></canvas>
-			{#each hardpoints as { index, name, mount } (index)}
+			{#each outside as { index, name, mount } (index)}
 				{#if spots[index]}
 					<button
 						class={['game-pin absolute! -translate-1/2', !ship.mounts[index] && 'game-pin-empty']}
@@ -383,6 +454,49 @@
 				{/if}
 			{/each}
 		</div>
+		{#if slots.length}
+			{@const at = slots.findIndex(({ index }) => index === slot)}
+			{@const fitted = at < 0 ? null : ship.mounts[slot]}
+			<h3 class="game-heading">Secondaries</h3>
+			<div class="game-slots" role="group" aria-label="Secondaries">
+				{@render slotTiles(slot, pickSlot)}
+			</div>
+			{#if fitted}
+				<div class="flex items-center gap-1.5">
+					<span class="min-w-0 flex-1 truncate text-white">{mountName(ship, slot)}</span>
+					{#if slots.length > 1}
+						<button
+							class="game-btn-secondary game-btn-icon"
+							aria-label="Move to slot {at}"
+							title="Move to slot {at}"
+							disabled={!at}
+							onclick={() => move(slot, slots[at - 1].index)}>◀</button
+						>
+						<button
+							class="game-btn-secondary game-btn-icon"
+							aria-label="Move to slot {at + 2}"
+							title="Move to slot {at + 2}"
+							disabled={at === slots.length - 1}
+							onclick={() => move(slot, slots[at + 1].index)}>▶</button
+						>
+					{/if}
+					<button
+						class="game-btn-secondary game-btn-icon"
+						aria-label="{takeOff} what’s in slot {at + 1}"
+						title={port
+							? `Sell for ${formatCredits(-refitCost(ship, mounted(slot, null)))}`
+							: 'Take out'}
+						onclick={() => onfit(mounted(slot, null))}>×</button
+					>
+				</div>
+			{:else}
+				<p class="m-0 text-sm text-orb-muted">
+					{slotsForSale
+						? 'Pick a slot to see what goes in it. In flight, its number key uses it.'
+						: 'Nothing for these slots is for sale here today.'}
+				</p>
+			{/if}
+		{/if}
 		<div>
 			<div class="mb-1 flex items-baseline justify-between">
 				<span class="game-label">Upgrade space</span>
@@ -395,10 +509,10 @@
 				</p>
 			{/if}
 		</div>
-		{#if hardpoints.length}
+		{#if outside.length}
 			<h3 class="game-heading">Hardpoints</h3>
 			<ul class="m-0 flex list-none flex-col gap-1.5 p-0" aria-label="Hardpoints">
-				{#each hardpoints as { index, name, mount } (index)}
+				{#each outside as { index, name, mount } (index)}
 					{@const fitted = ship.mounts[index]}
 					<li class="m-0 flex gap-1.5">
 						<button
@@ -463,7 +577,7 @@
 				wall={OUTFIT_GROUPS[item.group]}
 				light={weapon ? toHex(weapon.color) : undefined}
 				draw={(ctx, size, angle, tilt) => show(ctx, item, size, angle, tilt)}
-				live={weapon && turning(weapon)}
+				live={weapon && !weapon.repairs ? turning(weapon) : null}
 				class="h-72 shrink-0 sm:h-96 xl:h-auto xl:min-h-0 xl:flex-1"
 			>
 				<div class="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-2 p-4">
@@ -471,8 +585,12 @@
 					<h3 class="game-title">{item.name}</h3>
 					<div class="flex flex-wrap gap-2">
 						<span class="game-tag">{classTag(outfitClass(item))}</span>
-						<span class="game-tag">{item.mass} t</span>
-						{#if item.mount}<span class="game-tag">{MOUNTS[item.mount]}</span>{/if}
+						{#if carried}
+							<span class="game-tag">Your ship carries {carried.count}</span>
+						{:else}
+							<span class="game-tag">{item.mass} t</span>
+							{#if item.mount}<span class="game-tag">{MOUNTS[item.mount]}</span>{/if}
+						{/if}
 						{#if owned}<span class="game-tag">On your ship</span>{/if}
 					</div>
 				</div>
@@ -509,17 +627,21 @@
 				onpick={({ id }) => (chosen = id)}
 				tag={(outfit) => shortClassTag(outfitClass(outfit))}
 				picture={(ctx, outfit, size) =>
-					outfit.weapon
+					outfit.weapon && outfit.mount !== 'secondary'
 						? show(ctx, outfit, size, THREE_QUARTER.angle, THREE_QUARTER.tilt)
 						: drawIcon(ctx, outfit, size, 0, SMALL_ICON)}
 			>
 				{#snippet note(outfit)}
-					{#if ship.outfits.includes(outfit.id) || ship.mounts.includes(outfit.id)}
+					{#if outfit.mount === 'secondary' && ship.mounts.includes(outfit.id)}
+						{slotsWith(outfit.id)}
+					{:else if ship.outfits.includes(outfit.id) || ship.mounts.includes(outfit.id)}
 						On your ship
 					{:else if !changed(outfit)}
 						Doesn’t fit
 					{:else if port}
 						{formatCredits(Math.round(outfit.price * (1 - discount)))}
+					{:else if outfit.mount === 'secondary'}
+						Carries {stores(outfit).count}
 					{:else}
 						{outfit.mass} t
 					{/if}
@@ -534,7 +656,19 @@
 						? `The class is the size of ship it’s made for. Yours is class ${ownClass}, but it can take any class that fits.`
 						: 'This has no class, as it’s the same on a ship of any size.'}
 				</p>
-				{#if weapon}
+				{#if carried && weapon}
+					<p class="m-0 text-white">
+						{carried.ammo.name}: {carried.count} on your ship, {formatCredits(carried.ammo.price)} each
+						to replace in port.
+						{#if weapon.repairs}
+							{@const { health } = toughnessOf(ship)}
+							{@const mends = mendsOf(weapon, health, SHIPS[ship.shipClass].stats.length)}
+							Each one mends about {Math.round(mends?.hull ?? 0).toLocaleString('en-US')} of your
+							{health.toLocaleString('en-US')} hull.
+						{/if}
+					</p>
+				{/if}
+				{#if stats.length}
 					<h4 class="game-heading">
 						{replaced && replaced !== item.id
 							? `Next to your ${OUTFITS[replaced].name.toLowerCase()}`
@@ -602,6 +736,14 @@
 				{/if}
 			</div>
 			<div class="game-rule flex shrink-0 flex-col gap-3">
+				{#if item.mount === 'secondary' && slots.length}
+					<div class="flex flex-col gap-1.5">
+						<span class="game-label">Which slot?</span>
+						<div class="game-slots" role="group" aria-label="Which slot?">
+							{@render slotTiles(place, (index) => (slot = index))}
+						</div>
+					</div>
+				{/if}
 				{#if port && next}
 					{@const cost = refitCost(ship, next, discount)}
 					{@const sold = item.price - (fitValue(next) - fitValue(ship))}
@@ -647,7 +789,14 @@
 					{#if owned}
 						{port ? 'Sell it' : 'Take it off'}
 					{:else if place >= 0}
-						{port ? 'Buy and fit to' : 'Fit to'} {hardpoints[place].name.toLowerCase()}
+						{item.mount === 'secondary'
+							? port
+								? 'Buy and put in'
+								: 'Put in'
+							: port
+								? 'Buy and fit to'
+								: 'Fit to'}
+						{hardpoints[place].name.toLowerCase()}
 					{:else}
 						{port ? 'Buy it' : 'Fit it'}
 					{/if}

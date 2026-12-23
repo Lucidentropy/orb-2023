@@ -69,7 +69,8 @@ function captionOf({ ship, lead }: PosterShip): string[] {
 	const { stats, specs } = ship;
 	const arms = [
 		specs.guns && count(specs.guns, 'gun'),
-		specs.turrets && count(specs.turrets, 'turret')
+		specs.turrets && count(specs.turrets, 'turret'),
+		specs.secondaries && `${specs.secondaries} secondar${specs.secondaries === 1 ? 'y' : 'ies'}`
 	].filter(Boolean);
 	return [
 		lead ? `${lead} escort` : SHIP_MAKERS[ship.maker].name,

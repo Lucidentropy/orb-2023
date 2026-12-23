@@ -28,12 +28,7 @@ import { armedCount, tierArms } from './tierArms';
 import { WEAPON_EDITIONS, WEAPONS, withEdition } from './weapons';
 
 /** Charts of everything one faction runs, like the maps of a government's space in EV Nova. */
-function factionCharts(
-	id: OutfitId,
-	faction: FactionId,
-	place: string,
-	price = 30000
-): Outfit {
+function factionCharts(id: OutfitId, faction: FactionId, place: string, price = 30000): Outfit {
 	return {
 		id,
 		group: 'electronics',
@@ -112,9 +107,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Rocket pod',
 		description: 'Rockets that leave slowly and keep speeding up. They hit hard, if you aim well.',
-		mass: 4,
+		mass: 0,
 		price: 26000,
-		mount: 'gun',
+		sizeClass: 'small',
+		mount: 'secondary',
 		weapon: 'rocket',
 		effects: {}
 	},
@@ -123,9 +119,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Missile launcher',
 		description: 'Missiles that pick the closest rock ahead and steer after it.',
-		mass: 6,
+		mass: 0,
 		price: 60000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'missile',
 		effects: {}
 	},
@@ -135,9 +132,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		name: 'Dart launcher',
 		description:
 			'Very fast little missiles that barely turn. Get them pointed roughly right first.',
-		mass: 4,
+		mass: 0,
 		price: 44000,
-		mount: 'gun',
+		sizeClass: 'small',
+		mount: 'secondary',
 		weapon: 'dart-missile',
 		effects: {}
 	},
@@ -147,9 +145,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		name: 'Torpedo tube',
 		description:
 			'Slow, heavy torpedoes for big things. They take their time, and can’t follow anything small.',
-		mass: 14,
+		mass: 0,
 		price: 140000,
-		mount: 'gun',
+		sizeClass: 'medium',
+		mount: 'secondary',
 		weapon: 'torpedo',
 		effects: {}
 	},
@@ -158,9 +157,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Bomb rack',
 		description: 'Drops bombs that drift along behind the ship and go off when a rock comes close.',
-		mass: 5,
+		mass: 0,
 		price: 32000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'bomb',
 		effects: {}
 	},
@@ -168,7 +168,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'afterburner',
 		group: 'engines',
 		name: 'Afterburner',
-		description: 'A short, hard push past top speed. Press Z, then give it a moment to recharge.',
+		description:
+			'A hard push past top speed for as long as you hold Z. It burns the same fuel as the jump drive.',
 		mass: 3,
 		price: 30000,
 		mount: null,
@@ -605,9 +606,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Hammer rockets',
 		description: 'Rockets three times the size of the usual ones, two to a pod.',
-		mass: 7,
+		mass: 0,
 		price: 48000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'hammer-rocket',
 		effects: {}
 	},
@@ -617,9 +619,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		name: 'Stiletto launcher',
 		description:
 			'Small, very fast missiles that turn hard. Made for fighters, and they ignore anything big.',
-		mass: 5,
+		mass: 0,
 		price: 72000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'stiletto',
 		effects: {}
 	},
@@ -628,9 +631,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Swarm rack',
 		description: 'Eight little missiles at once, each taking its own way there.',
-		mass: 8,
+		mass: 0,
 		price: 95000,
-		mount: 'gun',
+		sizeClass: 'medium',
+		mount: 'secondary',
 		weapon: 'swarm',
 		effects: {}
 	},
@@ -639,9 +643,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Deluge rack',
 		description: 'Twenty-four of them. It takes a while to reload, for obvious reasons.',
-		mass: 18,
+		mass: 0,
 		price: 240000,
-		mount: 'gun',
+		sizeClass: 'heavy',
+		mount: 'secondary',
 		weapon: 'deluge',
 		effects: {}
 	},
@@ -651,9 +656,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		name: 'Heavy torpedo tube',
 		description:
 			'A torpedo the size of a shuttle. Very slow, and only worth firing at something huge.',
-		mass: 26,
+		mass: 0,
 		price: 320000,
-		mount: 'gun',
+		sizeClass: 'heavy',
+		mount: 'secondary',
 		weapon: 'heavy-torpedo',
 		effects: {}
 	},
@@ -662,9 +668,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'EMP torpedo tube',
 		description: 'Goes off in a wide burst that takes down shields and leaves hulls alone.',
-		mass: 14,
+		mass: 0,
 		price: 170000,
-		mount: 'gun',
+		sizeClass: 'medium',
+		mount: 'secondary',
 		weapon: 'emp-torpedo',
 		effects: {}
 	},
@@ -673,9 +680,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Interceptor launcher',
 		description: 'Fires by itself at missiles and torpedoes coming in, and bursts next to them.',
-		mass: 5,
+		mass: 0,
 		price: 66000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'interceptor',
 		effects: {}
 	},
@@ -684,9 +692,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Cluster launcher',
 		description: 'A missile that breaks up into seven small rockets just before it arrives.',
-		mass: 9,
+		mass: 0,
 		price: 110000,
-		mount: 'gun',
+		sizeClass: 'medium',
+		mount: 'secondary',
 		weapon: 'cluster',
 		effects: {}
 	},
@@ -695,10 +704,37 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Mine layer',
 		description: 'Leaves mines behind that wait most of a minute for something to come near.',
-		mass: 7,
+		mass: 0,
 		price: 54000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'mine',
+		effects: {}
+	},
+	'emp-mine-layer': {
+		id: 'emp-mine-layer',
+		group: 'launchers',
+		name: 'EMP mine layer',
+		description:
+			'Leaves mines behind you that drain the shield of whatever sets them off and scramble its systems.',
+		mass: 0,
+		price: 72000,
+		sizeClass: 'light',
+		mount: 'secondary',
+		weapon: 'emp-mine',
+		effects: {}
+	},
+	'repair-bot-bay': {
+		id: 'repair-bot-bay',
+		group: 'launchers',
+		name: 'Repair bot bay',
+		description:
+			'Sends out a repair bot that circles your ship and welds its hull and damaged systems for a while. Several can work at once.',
+		mass: 0,
+		price: 40000,
+		sizeClass: 'small',
+		mount: 'secondary',
+		weapon: 'repair-bot',
 		effects: {}
 	},
 	'mining-laser': {
@@ -726,12 +762,13 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	},
 	'breaching-charges': {
 		id: 'breaching-charges',
-		group: 'tools',
+		group: 'launchers',
 		name: 'Breaching charges',
 		description: 'Shaped charges for cracking big rocks open. Drop one and back off.',
-		mass: 4,
+		mass: 0,
 		price: 15000,
-		mount: 'gun',
+		sizeClass: 'small',
+		mount: 'secondary',
 		weapon: 'breaching-charge',
 		effects: {}
 	},
@@ -752,9 +789,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		name: 'Hornet pod',
 		description:
 			'Five tiny missiles at a time, each finding its own way to whatever is closest. Good against fighters.',
-		mass: 4,
+		mass: 0,
 		price: 38000,
-		mount: 'gun',
+		sizeClass: 'small',
+		mount: 'secondary',
 		weapon: 'hornet',
 		effects: {}
 	},
@@ -764,9 +802,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		name: 'Cruise missile launcher',
 		description:
 			'A missile the size of a shuttle. It is slow and turns like one, and whatever big ship it reaches will know about it.',
-		mass: 14,
+		mass: 0,
 		price: 240000,
-		mount: 'gun',
+		sizeClass: 'medium',
+		mount: 'secondary',
 		weapon: 'cruise-missile',
 		effects: {}
 	},
@@ -776,9 +815,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		name: 'Javelin launcher',
 		description:
 			'The missile drifts out, turns to where its target will be, then lights and goes there in a straight line faster than anything can dodge.',
-		mass: 6,
+		mass: 0,
 		price: 96000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'javelin',
 		effects: {}
 	},
@@ -788,9 +828,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		name: 'Breaker launcher',
 		description:
 			'Missiles made to overload shields. They do little to a hull, but the shield where they land heats up three times as fast.',
-		mass: 6,
+		mass: 0,
 		price: 84000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'breaker',
 		effects: {}
 	},
@@ -800,9 +841,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		name: 'EMP missile launcher',
 		description:
 			'A hit takes the weapons of a ship offline for a few seconds and keeps its shield from recharging. A shield that holds takes half of it.',
-		mass: 6,
+		mass: 0,
 		price: 90000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'emp-missile',
 		effects: {}
 	},
@@ -812,9 +854,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		name: 'Scorcher launcher',
 		description:
 			'Incendiary missiles. On bare hull they start a fire and leave its weapons overheated and slow to reload.',
-		mass: 6,
+		mass: 0,
 		price: 88000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'scorcher',
 		effects: {}
 	},
@@ -824,9 +867,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		name: 'Snare launcher',
 		description:
 			'Missiles that do almost no damage and leave a ship at well under half its speed for a few seconds.',
-		mass: 5,
+		mass: 0,
 		price: 70000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'snare',
 		effects: {}
 	},
@@ -835,9 +879,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Anchor launcher',
 		description: 'A ship hit by one cannot jump to hyperspace until it wears off.',
-		mass: 6,
+		mass: 0,
 		price: 110000,
-		mount: 'gun',
+		sizeClass: 'light',
+		mount: 'secondary',
 		weapon: 'anchor',
 		effects: {}
 	},
@@ -1386,8 +1431,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'passenger-cabin',
 		group: 'cabins',
 		name: 'Passenger cabin',
-		description:
-			'Four bunks, a fold-down table and a door that shuts. Room for 4 more passengers.',
+		description: 'Four bunks, a fold-down table and a door that shuts. Room for 4 more passengers.',
 		mass: 2,
 		price: 8000,
 		mount: null,
@@ -1398,8 +1442,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'cabin-block',
 		group: 'cabins',
 		name: 'Cabin block',
-		description:
-			'Two rows of cabins with a small galley at the end. Room for 16 more passengers.',
+		description: 'Two rows of cabins with a small galley at the end. Room for 16 more passengers.',
 		mass: 7,
 		price: 28000,
 		mount: null,
@@ -1438,7 +1481,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 export const MOUNTS: Record<MountKind, string> = {
 	gun: 'Gun',
 	turret: 'Turret',
-	heavy: 'Heavy turret'
+	heavy: 'Heavy turret',
+	secondary: 'Secondary'
 };
 
 /** Fuel every ship carries before tanks, and what one jump burns. */
@@ -1460,7 +1504,7 @@ export const WEAPON_GROUPS: OutfitGroup[] = ['guns', 'turrets', 'launchers', 'to
 export const OUTFIT_GROUPS: Record<OutfitGroup, string> = {
 	guns: 'Guns',
 	turrets: 'Turrets',
-	launchers: 'Launchers',
+	launchers: 'Secondaries',
 	tools: 'Mining and tools',
 	defense: 'Shields and armor',
 	engines: 'Engines',
@@ -1477,10 +1521,10 @@ export function canCarry(id: ShipClassId, { needs, effects, onlyOn }: Outfit): b
 	return !needs || flags[needs];
 }
 
-/** What an afterburner does. It burns for `seconds`, then takes `recharge` more to be ready again. */
+/** What an afterburner does. It burns for as long as it's held and there's fuel. */
 export const AFTERBURNER = {
-	seconds: 1.6,
-	recharge: 7,
+	/** Fuel it burns each second, out of the same tanks as jumps. */
+	fuel: 5,
 	/** Multiplies the ship's acceleration and top speed. */
 	acceleration: 3,
 	speed: 1.7,
@@ -1495,7 +1539,7 @@ const JUMP_LIMITS = [400, 2500];
 
 const points = new Map<ShipClassId, { look: ShipLook; specs: ShipSpecs; list: Hardpoint[] }>();
 
-/** Where a ship's weapons go: its guns, its turrets, then its main battery. A ship's mounts are in the same order. */
+/** Where a ship's weapons go: its guns, its turrets, its main battery, then its secondaries. A ship's mounts are in the same order. */
 export function hardpointsOf(id: ShipClassId): Hardpoint[] {
 	const { look, specs, model } = SHIPS[id];
 	const known = points.get(id);
@@ -1506,6 +1550,14 @@ export function hardpointsOf(id: ShipClassId): Hardpoint[] {
 		...turrets.slice(0, specs.turrets).map((at): Hardpoint => ({ mount: 'turret', at, size })),
 		...heavy.map((place): Hardpoint => ({ mount: 'heavy', ...place }))
 	];
+	// Secondaries are inside the hull, and leave it from beside its other weapons.
+	const outlets = list.length ? list.map(({ at }) => at) : [[0, 0, 0] as Hardpoint['at']];
+	for (let i = 0; i < specs.secondaries; i++)
+		list.push({
+			mount: 'secondary',
+			at: outlets[Math.floor((i * outlets.length) / specs.secondaries)],
+			size
+		});
 	points.set(id, { look, specs, list });
 	return list;
 }
@@ -1513,7 +1565,7 @@ export function hardpointsOf(id: ShipClassId): Hardpoint[] {
 /** For each hardpoint, the one of the same kind mirroring it across the ship, so pairs are armed together. */
 export function partnersOf(hardpoints: Hardpoint[]): (number | null)[] {
 	return hardpoints.map(({ mount, at: [x, y, z] }, i) => {
-		if (Math.abs(x) < 1e-6) return null;
+		if (mount === 'secondary' || Math.abs(x) < 1e-6) return null;
 		const at = hardpoints.findIndex(
 			(other, j) =>
 				j !== i &&
@@ -1592,28 +1644,32 @@ const OWN_ARMS_SPACE = 0.8;
 /**
  * What a ship of a class comes with: its main battery, and as much as its tier and role give it
  * (`tierArms`), as far as there's room. One with weapons of its own (`SHIP_ARMS`) carries those,
- * each of them at least once.
+ * each of them at least once, and the secondaries it lists.
  */
 export function stockFit(id: ShipClassId): ShipFit {
 	const ship = SHIPS[id];
 	const { upgradeSpace } = ship.specs;
-	const left = { gun: 0, turret: 0, heavy: 0 };
+	const left = { gun: 0, turret: 0, heavy: 0, secondary: 0 };
 	const hardpoints = hardpointsOf(id);
 	for (const { mount } of hardpoints) left[mount]++;
 	left.gun = armedCount(ship, 'gun', left.gun);
 	left.turret = armedCount(ship, 'turret', left.turret);
 	const arms = tierArms(ship);
-	const stock: Record<MountKind, OutfitId> = {
+	const stock: Record<Exclude<MountKind, 'secondary'>, OutfitId> = {
 		gun: arms.gun[0],
 		turret: arms.turret[0],
 		heavy: 'naval-battery'
 	};
 	let room = upgradeSpace;
 	const known = SHIP_ARMS[id];
-	const picked = { gun: 0, turret: 0, heavy: 0 };
+	const picked = { gun: 0, turret: 0, heavy: 0, secondary: 0 };
 	const partners = partnersOf(hardpoints);
 	const mounts: (OutfitId | null)[] = hardpoints.map(() => null);
 	hardpoints.forEach(({ mount, outfit: own }, i) => {
+		if (mount === 'secondary') {
+			mounts[i] = known?.secondary?.[picked.secondary++] ?? null;
+			return;
+		}
 		const partner = partners[i];
 		if (partner !== null && partner < i) return;
 		const list = mount === 'heavy' ? undefined : known?.[mount];
@@ -1632,13 +1688,6 @@ export function stockFit(id: ShipClassId): ShipFit {
 	return { mounts, outfits: [] };
 }
 
-/** Whether an outfit can sit on a mount of this kind. Launchers also go on turrets, as large ships in traffic carry them. */
-function fitsMount(outfit: Outfit, mount: MountKind): boolean {
-	if (outfit.mount === mount) return true;
-	const launcher = !!outfit.weapon && !!WEAPONS[outfit.weapon].secondary;
-	return launcher && outfit.mount === 'gun' && mount === 'turret';
-}
-
 /** Reads what a ship is fitted with, or null if it isn't something the class can carry. */
 export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 	if (!isObject(value) || !Array.isArray(value.mounts) || !Array.isArray(value.outfits))
@@ -1649,7 +1698,7 @@ export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 	const mounts: (OutfitId | null)[] = [];
 	for (const [i, { mount }] of hardpoints.entries()) {
 		const outfit = given[i] ?? null;
-		if (outfit !== null && (!isOutfit(outfit) || !fitsMount(OUTFITS[outfit], mount))) return null;
+		if (outfit !== null && (!isOutfit(outfit) || OUTFITS[outfit].mount !== mount)) return null;
 		if (outfit !== null && OUTFITS[outfit].onlyOn?.includes(id) === false) return null;
 		mounts.push(outfit);
 	}
@@ -1670,6 +1719,25 @@ export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 		if (editions.some(Boolean)) fit.editions = editions;
 	}
 	return spaceUsed(fit) <= spaceOf(id, fit) ? fit : null;
+}
+
+/**
+ * Moves launchers that were saved on guns and turrets, before ships had secondaries, to free
+ * secondaries. Also returns those there was no place for.
+ */
+export function moveLaunchers(id: ShipClassId, saved: unknown[]) {
+	const hardpoints = hardpointsOf(id);
+	const mounts = hardpoints.map((_, index) => saved[index] ?? null);
+	const left: OutfitId[] = [];
+	hardpoints.forEach(({ mount }, index) => {
+		const outfit = mounts[index];
+		if (mount === 'secondary' || !isOutfit(outfit) || OUTFITS[outfit].mount !== 'secondary') return;
+		mounts[index] = null;
+		const free = hardpoints.findIndex((to, at) => to.mount === 'secondary' && !mounts[at]);
+		if (free < 0 || mounts.includes(outfit)) left.push(outfit);
+		else mounts[free] = outfit;
+	});
+	return { mounts, left };
 }
 
 /** Temporary: every ship flies by click. Set to false to need a nav computer for it again. */

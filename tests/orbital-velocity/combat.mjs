@@ -241,7 +241,7 @@ describe('Turret handling', () => {
 			for (const i of heavy) assert.equal(fit.mounts[i], 'artillery-battery');
 			assert.ok(readFit('breakwater', fit));
 		}
-		assert.equal(stockFit('evensong').mounts.at(-1), 'naval-battery');
+		assert.ok(stockFit('evensong').mounts.includes('naval-battery'));
 	});
 });
 

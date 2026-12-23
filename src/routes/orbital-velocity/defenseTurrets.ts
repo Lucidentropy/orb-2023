@@ -102,12 +102,13 @@ export class DefenseTurrets {
 				relative: Math.hypot(enemy.vx - state.vx, enemy.vy - state.vy),
 				off: 0,
 				shield: enemy.shield,
+				hull: 1,
 				time: this.time,
 				crowd: []
 			};
 			const trigger = {
 				guns: true,
-				launchers: true,
+				secondaries: true,
 				allows: (one: typeof mounted) => !seen || sense.wants(one, seen)
 			};
 			shots.fire(state, weapons, trigger, dt, rocks, (weapon, shot) =>

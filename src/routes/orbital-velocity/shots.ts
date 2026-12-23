@@ -8,6 +8,7 @@ import {
 	SHOT_SPARKS
 } from '$lib/data/orbitalVelocity/weaponEffects';
 import { JAMMING, lockOf } from '$lib/data/orbitalVelocity/jamming';
+import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { WEAPON_MODELS } from '$lib/data/orbitalVelocity/weaponModels';
 import { rangeOf, smokeTrail, WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
@@ -17,8 +18,7 @@ import type {
 	Jamming,
 	ShipState,
 	TurretHandling,
-	Weapon,
-	WeaponId
+	Weapon
 } from '$lib/types/orbitalVelocity';
 import type { AsteroidRenderer } from './asteroidRenderer';
 import type { Effects } from './effects/effects';
@@ -179,9 +179,8 @@ export type Muzzle = (weapon: ShownWeapon, shot: number) => [number, number];
 /** Which of a ship's weapons are being fired. */
 export interface Trigger {
 	guns: boolean;
-	launchers: boolean;
-	/** Only this launcher, where the pilot has picked one. */
-	launcher?: WeaponId | null;
+	/** The secondaries, all of them or by hardpoint. */
+	secondaries: boolean | ((index: number) => boolean);
 	/** Holds back the weapons this says no to, for ships that pick their moment for each. */
 	allows?: (mounted: MountedWeapon) => boolean;
 	/** Whether a weapon has rounds or power left, for everything it fires, by itself or not. */
@@ -214,6 +213,15 @@ const GLANCE: [number, number] = [0.5, 1.3];
 const GLANCE_KEEPS = 0.45;
 /** The most shots of one ship that each throw their own light on what's around them. */
 const MOST_SHOT_LIGHTS = 90;
+
+/** How fast a repair drone circles its ship, in radians per second, and seconds until it starts working. */
+const DRONE_PACE = 0.9;
+const DRONE_SETTLES = 1;
+/** Pixels from its ship at which a drone is given up, as when the ship jumps away. */
+const DRONE_LOST = 4000;
+/** Seconds between two welds of a drone, and what one looks like. */
+const WELD_EVERY = 0.5;
+const WELD: Weapon = { ...WEAPONS['repair-turret'], width: 1.6, life: 0.3 };
 
 const away = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y);
 const bearing = (from: Place, to: Place) => Math.atan2(to.x - from.x, from.y - to.y);
@@ -283,6 +291,9 @@ export class Shots {
 	jitter = 0;
 	/** The ship each repair beam is on, by hardpoint. */
 	private mending: (string | null)[] = [];
+	/** The ship that fires these, which its own drones stay with, and the ID they mend it by. */
+	private home: ShipState | null = null;
+	owner: string | null = null;
 	/** Beams that hit something, for `step` to hand on. */
 	private beamHits: ShotHit[] = [];
 
@@ -438,6 +449,27 @@ export class Shots {
 		});
 	}
 
+	/**
+	 * The way a guided secondary leaves its ship, in radians from the nose: at what it's made to
+	 * stop, or at the targeted ship, or else the closest hostile one. Null when there's nothing.
+	 */
+	private toward(from: Place, ship: ShipState, weapon: Weapon): number | null {
+		const { seeker } = weapon;
+		if (!seeker) return null;
+		const range = rangeOf(weapon);
+		const closest = <T extends Place>(all: T[]): T | undefined =>
+			all.filter((one) => away(from, one) < range).sort((a, b) => away(from, a) - away(from, b))[0];
+		const threat = seeker.shots && closest(this.threats.filter(({ dud }) => !dud));
+		if (threat) return shortestTurn(ship.angle, bearing(from, threat));
+		if (!seeker.ships) return null;
+		const aim =
+			this.ships.find(({ id }) => id === this.locked) ??
+			closest(this.ships.filter(({ hostile }) => hostile));
+		if (!aim) return null;
+		const mark = { x: aim.x, y: aim.y, vx: aim.vx ?? 0, vy: aim.vy ?? 0 };
+		return shortestTurn(ship.angle, leadTo(from, mark, ship, Math.max(weapon.speed, 1)));
+	}
+
 	/** Whether there's anything for a weapon that fires by itself to go after. */
 	private called(from: Place, weapon: Weapon): boolean {
 		const range = rangeOf(weapon);
@@ -453,7 +485,9 @@ export class Shots {
 		rocks: AsteroidRenderer,
 		muzzle: Muzzle
 	): void {
-		const trigger = typeof firing === 'boolean' ? { guns: firing, launchers: firing } : firing;
+		const trigger = typeof firing === 'boolean' ? { guns: firing, secondaries: firing } : firing;
+		const { guns, secondaries } = trigger;
+		this.home = ship;
 		for (const flash of this.flashes) flash.left -= dt;
 		this.flashes = this.flashes.filter(({ left }) => left > 0);
 		const place = (mounted: MountedWeapon, barrel: number) => {
@@ -467,15 +501,17 @@ export class Shots {
 				this.recoilOf(index) - dt / (weapon.recoil ?? RECOIL_SECONDS)
 			);
 			this.reload[index] = Math.max(0, (this.reload[index] ?? 0) - dt);
-			const turret = mount !== 'gun';
+			const turret = mount === 'turret' || mount === 'heavy';
 			const mode = this.modes[index] ?? 'manual';
 			const loaded = mode !== 'hold' && (trigger.loaded?.(mounted) ?? true);
 			const allowed = loaded && (trigger.allows?.(mounted) ?? true);
 			const pulled =
 				allowed &&
-				(weapon.secondary
-					? trigger.launchers && (!trigger.launcher || trigger.launcher === weapon.id)
-					: trigger.guns);
+				(!weapon.secondary
+					? guns
+					: typeof secondaries === 'boolean'
+						? secondaries
+						: secondaries(index));
 			const alone = turret && mode === 'auto' && allowed && !pulled;
 			if (!turret && !pulled && !weapon.auto) continue;
 			const from = place(mounted, this.fired[index] ?? 0);
@@ -490,15 +526,14 @@ export class Shots {
 				const off = this.turn(mounted, wanted, dt);
 				aimed = !!mark && Math.abs(off) < (weapon.turret ?? PLAIN_TURRET).aim;
 			} else {
-				this.aims[index] = 0;
-				// Bombs and mines are dropped, so there's nothing to line up.
-				const dropped = weapon.guidance === 'bomb';
-				if (this.careful && !weapon.auto && !dropped)
+				const toward = mount === 'secondary' ? this.toward(from, ship, weapon) : null;
+				this.aims[index] = toward ?? 0;
+				// Bombs, mines and drones are let go, so there's nothing to line up.
+				const dropped = weapon.guidance === 'bomb' || weapon.guidance === 'drone';
+				if (this.careful && !weapon.auto && !dropped && toward === null)
 					aimed = this.linedUp(from, ship.angle, weapon);
 			}
-			const wanted = weapon.auto
-				? loaded && this.called(from, weapon)
-				: pulled || (alone && aimed);
+			const wanted = weapon.auto ? loaded && this.called(from, weapon) : pulled || (alone && aimed);
 			if (!wanted || !aimed || this.reload[index] > 0) continue;
 			this.reload[index] = weapon.reload * this.reloadScale;
 			const count = weapon.salvo?.count ?? 1;
@@ -897,7 +932,9 @@ export class Shots {
 			}
 			// One thrown out sideways coasts first, then comes around in a widening turn.
 			const since = shot.age - (weapon.swirl?.seconds ?? 0);
-			const grip = weapon.swirl ? Math.min(1.6, Math.max(0, since) * 2.4 + (since > 0 ? 0.35 : 0)) : 1;
+			const grip = weapon.swirl
+				? Math.min(1.6, Math.max(0, since) * 2.4 + (since > 0 ? 0.35 : 0))
+				: 1;
 			if (place && grip) {
 				const turn = shortestTurn(shot.angle, bearing(shot, place));
 				shot.angle += Math.sign(turn) * Math.min(Math.abs(turn), weapon.homing * grip * dt);
@@ -980,7 +1017,16 @@ export class Shots {
 		if (findShip) this.finder = findShip;
 		const hits: ShotHit[] = this.beamHits;
 		this.beamHits = [];
-		for (const beam of this.beams) beam.left -= dt;
+		for (const beam of this.beams) {
+			beam.left -= dt;
+			if (beam.index >= 0 || !this.home) continue;
+			// A drone's, which moves along with the ship it's working on.
+			const [dx, dy] = [this.home.vx * dt, this.home.vy * dt];
+			beam.x0 += dx;
+			beam.x1 += dx;
+			beam.y0 += dy;
+			beam.y1 += dy;
+		}
 		this.beams = this.beams.filter(({ left }) => left > 0);
 		for (const boom of this.booms) boom.left -= dt;
 		this.booms = this.booms.filter(({ left }) => left > 0);
@@ -992,6 +1038,60 @@ export class Shots {
 		return hits;
 	}
 
+	/** Flies a repair drone around its own ship, welding every so often. Returns whether it's still at it. */
+	private tend(shot: Shot, dt: number, hits: ShotHit[]): boolean {
+		const { home } = this;
+		const { weapon } = shot;
+		shot.left -= dt;
+		if (!home || shot.left <= 0 || away(shot, home) > DRONE_LOST) return false;
+		const { length } = SHIPS[home.shipClass].stats;
+		const around = (shot.seed < 0.5 ? -1 : 1) * shot.age * DRONE_PACE + shot.seed * Math.PI * 4;
+		const side = Math.sin(around) * (length * 0.32 + 14);
+		const ahead = Math.cos(around) * (length * 0.5 + 14);
+		const [sin, cos] = [Math.sin(home.angle), Math.cos(home.angle)];
+		const goal = {
+			x: home.x + cos * side + sin * ahead,
+			y: home.y + sin * side - cos * ahead
+		};
+		const share = 1 - Math.exp(-dt * 2.5);
+		const [dx, dy] = [(goal.x - shot.x) * share, (goal.y - shot.y) * share];
+		shot.x += dx + home.vx * dt;
+		shot.y += dy + home.vy * dt;
+		[shot.vx, shot.vy] = [home.vx, home.vy];
+		if (dx || dy) {
+			const turn = shortestTurn(shot.angle, Math.atan2(dx, -dy));
+			shot.angle += Math.sign(turn) * Math.min(Math.abs(turn), 6 * dt);
+		}
+		const working = shot.age - DRONE_SETTLES;
+		if (working < 0 || Math.floor(working / WELD_EVERY) === Math.floor((working - dt) / WELD_EVERY))
+			return true;
+		const deep = 0.35 + Math.random() * 0.35;
+		const at = { x: shot.x + (home.x - shot.x) * deep, y: shot.y + (home.y - shot.y) * deep };
+		this.beams.push({
+			weapon: WELD,
+			index: -1,
+			barrel: 0,
+			stray: 0,
+			length: away(shot, at),
+			x0: shot.x,
+			y0: shot.y,
+			x1: at.x,
+			y1: at.y,
+			left: WELD.life,
+			struck: true
+		});
+		hits.push({
+			...at,
+			weapon,
+			rock: null,
+			ship: this.owner,
+			angle: shot.angle,
+			broke: false,
+			share: WELD_EVERY / (weapon.life - DRONE_SETTLES)
+		});
+		return true;
+	}
+
 	/** Moves one shot on. Returns whether it's still flying. */
 	private move(shot: Shot, dt: number, rocks: AsteroidRenderer, hits: ShotHit[]): boolean {
 		const { x, y, weapon } = shot;
@@ -1000,6 +1100,7 @@ export class Shots {
 			this.pop(shot);
 			return false;
 		}
+		if (weapon.guidance === 'drone') return this.tend(shot, dt, hits);
 		if (weapon.acceleration) this.steer(shot, dt, rocks);
 		if (weapon.guidance === 'bomb') {
 			const drag = Math.exp(-dt * (weapon.shot === 'mine' ? 1.6 : 0.6));
