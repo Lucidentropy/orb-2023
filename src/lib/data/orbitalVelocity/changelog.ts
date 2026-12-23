@@ -31,7 +31,8 @@ export const CHANGELOG: Release[] = [
 			'The outfitter shows your slots as numbered boxes. Pick one to see what goes in it, or pick something for sale and choose its slot. You can also move things between slots. Secondaries take no upgrade space.',
 			'Ships with fighters or drones have a fifth box. 5 launches them, a tap calls them in close or sends them back out, and holding it docks them.',
 			'Launchers used to go on gun and turret hardpoints. Those on your ships moved into the new slots, and any that didn’t fit were sold for what they cost.',
-			'Other ships carry secondaries too, and some send out repair bots when they’re hurt.'
+			'Other ships carry secondaries too, and some send out repair bots when they’re hurt.',
+			'When a ship hails you, the message stays for a minute and a half, with an Answer hail button that opens the channel. The ship stops and waits for you meanwhile.'
 		]
 	},
 	{

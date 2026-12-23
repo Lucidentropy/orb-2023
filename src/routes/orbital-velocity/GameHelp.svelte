@@ -24,26 +24,36 @@
 			'Hold to fire your guns, turrets and mining tools. Turrets aim by themselves, at ships that are shooting at you first. Energy weapons run on the ship’s power, which runs down in a long burst and comes back in a few seconds.'
 		],
 		[
-			'X',
-			'Hold to launch rockets, missiles, torpedoes and bombs. Launchers and heavy guns carry a few rounds each, which you buy more of in port.'
+			'1 to 4',
+			'Use your secondaries: missiles, torpedoes, mines, repair bots and so on. Hold the key to keep firing. The boxes at the bottom show what’s in each slot and how much is left, and clicking or tapping one does the same. Outfitters fill the slots, and bigger ships carry more in each. Ports sell more rounds.'
 		],
-		['Q', 'Pick which launcher X fires, or all of them at once.'],
+		[
+			'5',
+			'Launch your fighters or drones, if your ship carries them. Once they’re out, tap it to call them in close or send them out again, and hold it to dock them.'
+		],
 		[
 			'P',
 			'Launch a pair of survey probes at the planet under the mouse, or at the targeted planet. One comes down where the mouse is and the other on the opposite side of the planet. Needs survey probes fitted. Send probe in a planet’s right-click menu does the same.'
 		],
 		['Mouse wheel', 'Zoom in on your ship, or out to see more around it.'],
-		['Z', 'Light the afterburner, if you have one fitted.'],
+		[
+			'Z',
+			'Hold to burn the afterburner, if you have one fitted. It uses the same fuel as your jumps.'
+		],
 		[
 			'F',
 			'Fade out for a few seconds, if you have Fade fitted. Ships after you lose track of you. With a cloaking device fitted, F cloaks the ship until you press it again, fire, or run out of what it runs on.'
 		],
 		[
 			'G',
-			'Launch your fighters or drones to fly with you, if your ship carries them, or call them back. They launch by themselves when someone attacks you.'
+			'Launch your fighters or drones to fly with you, if your ship carries them, or dock them. They launch by themselves when someone attacks you.'
 		],
 		['Tab or click', 'Target a ship, planet or station. Tab starts with the closest ship.'],
 		['Click a message', 'Target the ship that’s calling you or talking on the radio.'],
+		[
+			'Answer hail',
+			'Shows beside the message when a ship hails you. It targets the ship and opens the channel. The ship stops and waits a minute and a half for you.'
+		],
 		['N', 'Target the closest ship that’s after you.'],
 		[
 			'Y',

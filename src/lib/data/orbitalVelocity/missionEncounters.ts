@@ -38,6 +38,9 @@ export const ENCOUNTERS = {
 	bar: [0.65, 0.3],
 	/** The share of ships nobody is playing that have a job for whoever hails them. */
 	ships: 0.12,
+	/** Seconds that a ship calling the pilot waits for an answer, and stays once it has one. */
+	call: 90,
+	answered: 30,
 	/** The chance that boarding a ship without power turns up something to do. */
 	boarding: 0.5,
 	/** How far a ship or a boarding sends the pilot, in jumps. */

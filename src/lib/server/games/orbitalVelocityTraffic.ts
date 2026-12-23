@@ -8,6 +8,7 @@ import { RARITIES } from '$lib/data/orbitalVelocity/rarities';
 import { RELATIONS } from '$lib/data/orbitalVelocity/law';
 import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
 import { isRoamer, roamersAt } from '$lib/data/orbitalVelocity/roamers';
+import { ENCOUNTERS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 import { trafficDuring } from '$lib/data/orbitalVelocity/systemEvents';
 import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 import {
@@ -97,6 +98,9 @@ export interface Trader {
 	wander?: { speeds: [number, number]; phases: [number, number] };
 	/** For a leader: which way the formation points, which changes slower than the ship turns. */
 	heading: number;
+	/** Until when it stops for a pilot it's calling, and the players it has called. */
+	waits?: number;
+	called?: Set<string>;
 }
 
 interface Arrival {
@@ -162,6 +166,22 @@ export class Traffic {
 			return stays;
 		});
 		return changed || this.traders.length !== before;
+	}
+
+	/** Has a ship with a job stop until the player it's calling answers. Only once for each player. */
+	call(id: string, player: string, now: number): void {
+		const trader = this.traders.find((trader) => trader.id === id);
+		if (!trader || !shipHasJob(id) || trader.called?.has(player)) return;
+		(trader.called ??= new Set()).add(player);
+		// Escorts go where their leader goes, so it's the leader that has to stop.
+		(trader.leader ?? trader).waits = now + ENCOUNTERS.call * 1000;
+	}
+
+	/** Lets a ship that got its answer go on its way soon. */
+	answered(id: string, now: number): void {
+		const trader = this.traders.find((trader) => trader.id === id);
+		const lead = trader?.leader ?? trader;
+		if (lead?.waits && lead.waits > now) lead.waits = now + ENCOUNTERS.answered * 1000;
 	}
 
 	private get neighbors(): StarSystem[] {
@@ -434,10 +454,14 @@ export class Traffic {
 			return true;
 		}
 		if (plan.kind === 'follow') return this.follow(trader, now, dt);
+		if (plan.kind !== 'wait' && trader.waits && now < trader.waits) {
+			this.stop(ship, full.acceleration, dt);
+			// The time it gives itself to dock or patrol doesn't run out meanwhile.
+			if ('until' in plan) plan.until += dt * 1000;
+			return true;
+		}
 		if (plan.kind === 'hold') {
-			const slowing = brake(ship, full.acceleration, dt);
-			Object.assign(ship, { x: ship.x + ship.vx * dt, y: ship.y + ship.vy * dt, thrust: false });
-			ship.retro = slowing && SHIPS[ship.shipClass].flags.hasRetroThrusters;
+			this.stop(ship, full.acceleration, dt);
 			if (now < plan.until) return true;
 			const to = pick(this.neighbors);
 			if (!to) return false;
@@ -489,6 +513,12 @@ export class Traffic {
 			trader.plan = { kind: 'wait', port: plan.port, until };
 		} else if (now > plan.until) return this.leave(trader);
 		return true;
+	}
+
+	private stop(ship: ShipState, deceleration: number, dt: number): void {
+		const slowing = brake(ship, deceleration, dt);
+		Object.assign(ship, { x: ship.x + ship.vx * dt, y: ship.y + ship.vy * dt, thrust: false });
+		ship.retro = slowing && SHIPS[ship.shipClass].flags.hasRetroThrusters;
 	}
 
 	/** Well over the port and as good as stopped next to it. */

@@ -27,6 +27,8 @@ const PORTRAIT = 52;
 /** The width boxes have where there's room for it. */
 const EVENTS_WIDTH = 560;
 const RADIO_WIDTH = 360;
+/** Room for the button that answers a hail, and the narrowest box that has it beside the text. */
+const ANSWER = { width: 136, height: 36, beside: 340 };
 
 interface EventPlace {
 	left: number;
@@ -97,6 +99,9 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
 export class EventLog {
 	/** Where the box was last drawn, if it was. */
 	area: Box | null = null;
+	/** The right end and the middle of where the button that answers a hail goes, while there is one. */
+	answer: { x: number; y: number } | null = null;
+	private hailing: (GameEvent & { speaker: string }) | null = null;
 	private events: GameEvent[] = [];
 	private places: SpokenPlace[] = [];
 
@@ -117,6 +122,22 @@ export class EventLog {
 		}
 	}
 
+	/** Says that a ship is hailing, under everything else, until it's answered or `ms` have gone by. */
+	hail(text: string, speaker: string, ms: number): void {
+		const from = performance.now();
+		this.hailing = { text, speaker, weight: 'normal', from, until: from + ms };
+	}
+
+	/** The ship that's waiting for an answer. */
+	get caller(): string | null {
+		const { hailing } = this;
+		return hailing && hailing.until > performance.now() ? hailing.speaker : null;
+	}
+
+	endHail(): void {
+		this.hailing = null;
+	}
+
 	/** Draws the last `most` events between `left` and `right`, in the `middle` if the box fits there. */
 	draw(
 		ctx: CanvasRenderingContext2D,
@@ -128,8 +149,11 @@ export class EventLog {
 		this.events = this.events.filter(({ until }) => until > now);
 		this.places = [];
 		this.area = null;
+		this.answer = null;
+		if (!this.caller) this.hailing = null;
+		const { hailing } = this;
 		const width = Math.min(EVENTS_WIDTH, right - left);
-		if (!this.events.length || width < 120) return;
+		if ((!this.events.length && !hailing) || width < 120) return;
 		const x = Math.max(left, Math.min(middle - width / 2, right - width));
 		ctx.save();
 		ctx.font = `17px ${palette.letters}`;
@@ -138,8 +162,16 @@ export class EventLog {
 			const alpha = shows(until, now, LASTS[weight].fade, calm);
 			return wrap(ctx, text, width - PAD * 2).map((line) => ({ line, speaker, weight, alpha }));
 		});
-		ctx.globalAlpha = Math.max(...rows.map(({ alpha }) => alpha));
-		this.area = { x, y: top, width, height: rows.length * ROW + 20 };
+		const beside = width >= ANSWER.beside;
+		const asks = hailing
+			? wrap(ctx, hailing.text, width - PAD * 2 - (beside ? ANSWER.width : 0))
+			: [];
+		const said = asks.length * ROW;
+		let asking = 0;
+		if (hailing) asking = beside ? Math.max(said, ANSWER.height) : said + ANSWER.height + 6;
+		const hailAlpha = hailing ? shows(hailing.until, now, LASTS.normal.fade, calm) : 0;
+		ctx.globalAlpha = Math.max(hailAlpha, ...rows.map(({ alpha }) => alpha));
+		this.area = { x, y: top, width, height: rows.length * ROW + asking + 20 };
 		drawBox(ctx, this.area, this.area.height, palette);
 		const colors = { quick: palette.highlight, normal: palette.ink, alert: palette.low };
 		rows.forEach(({ line, speaker, weight, alpha }, row) => {
@@ -150,6 +182,18 @@ export class EventLog {
 			if (weight === 'alert') ctx.fillRect(x + 6, y + 3, 2, ROW - 5);
 			ctx.fillText(line, x + PAD, y + 17);
 		});
+		if (hailing) {
+			const y = top + 10 + rows.length * ROW;
+			const first = beside ? y + (asking - said) / 2 : y;
+			this.places.push({ speaker: hailing.speaker, x, y, width, height: asking });
+			ctx.globalAlpha = hailAlpha;
+			ctx.fillStyle = palette.ink;
+			asks.forEach((line, row) => ctx.fillText(line, x + PAD, first + row * ROW + 17));
+			this.answer = {
+				x: Math.round(x + width - 10),
+				y: Math.round(beside ? y + asking / 2 : y + asking - ANSWER.height / 2)
+			};
+		}
 		ctx.restore();
 	}
 }

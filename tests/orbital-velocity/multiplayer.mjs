@@ -13,6 +13,7 @@ const { newShip } = await data('pilotSave');
 const { fuelCapacityOf } = await data('outfits');
 const { seededRandom } = await logic('random');
 const { classOdds, readTraffic, savedTraffic } = await data('traffic');
+const { ENCOUNTERS, shipHasJob } = await data('missionEncounters');
 
 describe('Remote ship playback', () => {
 	const sample = (at, x, angle = 0) => ship({ id: 'other', at, x, vx: 100, angle });
@@ -89,6 +90,34 @@ describe('NPC traffic', () => {
 			}
 		}
 		assert.ok(arrived.size > 0);
+	});
+
+	test('a ship that is calling a pilot stops for the answer, once for each pilot', (t) => {
+		t.mock.method(Math, 'random', seededRandom(123));
+		const system = structuredClone(findSystem('home'));
+		system.traffic = { ...savedTraffic({}), most: 1, every: [1, 1], pilots: 0, fleets: 0 };
+		let now = 100000;
+		const traffic = new Traffic(system, now);
+		const [trader] = traffic.traders;
+		trader.id = Array.from({ length: 200 }, (_, i) => `trader-${i}`).find(shipHasJob);
+		const run = (seconds) => {
+			for (let i = 0; i < seconds * 20; i++) traffic.step((now += 50), 0.05);
+		};
+		const speed = () => Math.hypot(trader.ship.vx, trader.ship.vy);
+		while (trader.plan.kind === 'jump') run(1);
+		traffic.leave(trader);
+
+		traffic.call(trader.id, 'one', now);
+		run(ENCOUNTERS.call - 5);
+		assert.equal(speed(), 0);
+		assert.equal(trader.plan.kind, 'leave');
+
+		traffic.answered(trader.id, now);
+		traffic.call(trader.id, 'one', now);
+		run(ENCOUNTERS.answered - 1);
+		assert.equal(speed(), 0);
+		run(3);
+		assert.ok(speed() > 0);
 	});
 });
 
