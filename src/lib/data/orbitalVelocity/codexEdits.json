@@ -1,5 +1,6 @@
 {
 	"ship": {
+		"freelancer": { "purpose": "Starliner from Freelancer" },
 		"night-dial": { "purpose": "Orion from Raumpatrouille" },
 		"rock-auger": { "purpose": "Gohten from The War in Space" },
 		"switchback": { "purpose": "Swift from Space: 1999" },

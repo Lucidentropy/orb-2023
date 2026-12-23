@@ -1,4 +1,11 @@
 {
+	"freelancer": {
+		"maxSpeed": 745,
+		"acceleration": 490,
+		"turnRate": 4.6,
+		"lean": 0.65,
+		"length": 26
+	},
 	"shuttle": {
 		"maxSpeed": 440,
 		"acceleration": 140,

@@ -1,4 +1,14 @@
 {
+	"freelancer": {
+		"colors": {
+			"glass": [
+				0.72,
+				0.377,
+				0.073
+			]
+		},
+		"panelLines": 0.19
+	},
 	"shuttle": {},
 	"scout": {
 		"panelLines": 0.3

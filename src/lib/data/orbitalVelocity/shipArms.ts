@@ -160,6 +160,7 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 
 	threshold: { gun: ['phase-cannon'], turret: ['phase-turret', 'ion-turret'] },
 	'late-show': { gun: ['laser'], turret: ['laser-turret'] },
+	freelancer: { gun: ['laser'], turret: ['point-defense'] },
 	'night-dial': { gun: ['particle-beam'], turret: ['beam-turret', 'ion-turret'] },
 	'rock-auger': {
 		gun: ['mining-laser', 'lance'],

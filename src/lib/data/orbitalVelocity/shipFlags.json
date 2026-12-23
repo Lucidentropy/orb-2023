@@ -1,4 +1,15 @@
 {
+	"freelancer": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": false,
+		"takesLivery": false
+	},
 	"shuttle": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,

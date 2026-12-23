@@ -1,4 +1,19 @@
 {
+	"freelancer": {
+		"health": 48,
+		"healthRepair": 0,
+		"shield": 42,
+		"shieldRecharge": 1,
+		"cargo": 6,
+		"passengers": 3,
+		"fuel": 5,
+		"mass": 20,
+		"upgradeSpace": 10,
+		"guns": 2,
+		"turrets": 1,
+		"price": 58000,
+		"specialty": "valuables"
+	},
 	"shuttle": {
 		"health": 40,
 		"healthRepair": 0,

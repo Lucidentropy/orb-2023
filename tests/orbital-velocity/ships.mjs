@@ -79,7 +79,7 @@ test('Special ships retain their paint and simplify with rotating hardware inclu
 	checkMeshes([
 		'reprieve', 'sun-streak', 'last-watch', 'skylark',
 		'long-exposure', 'cleft', 'driftwood', 'dawn-wheel',
-		'night-dial', 'rock-auger', 'switchback', 'afterlight', 'red-kite',
+		'freelancer', 'night-dial', 'rock-auger', 'switchback', 'afterlight', 'red-kite',
 		'iron-squall', 'piggyback', 'blue-sound', 'rose-arc'
 	], ({ special, flags, id, model, look }) => {
 		assert.equal(special, true, id);
