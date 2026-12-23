@@ -133,10 +133,15 @@ interface Boom extends Place {
 	left: number;
 	seconds: number;
 	seed: number;
+	/** The way it was heading when it broke up on a shield, for what's left of it to fly back from. */
+	crunch?: number;
 }
 
+/** The share of its blast that shows when a missile or mine breaks up on a shield. */
+const CRUNCH_BLAST = 0.45;
+
 /** Larger blasts take longer to fade. */
-const boomSeconds = (blast: number) => 0.45 + blast / 300;
+const boomSeconds = (blast: number) => 0.6 + blast / 220;
 
 /** The light at the end of a barrel that has just fired. */
 interface Flash {
@@ -740,8 +745,11 @@ export class Shots {
 	): void {
 		const { x, y, weapon, angle, power } = shot;
 		const blast = weapon.blast ?? 0;
-		const seconds = boomSeconds(blast);
-		const boom = { x, y, weapon, blast, left: seconds, seconds, seed: Math.random() };
+		const crunch = this.crunchOf(shot, direct);
+		const shown = crunch === undefined ? blast : blast * CRUNCH_BLAST;
+		const seconds = Math.max(crunch === undefined ? 0 : 0.9, boomSeconds(shown));
+		const seed = Math.random();
+		const boom: Boom = { x, y, weapon, blast: shown, left: seconds, seconds, seed, crunch };
 		this.booms.push(boom);
 		this.fresh.push(boom);
 		const share = (edge: number) =>
@@ -772,6 +780,24 @@ export class Shots {
 			});
 		}
 		for (const threat of this.threats) if (away(threat, shot) < blast) threat.dud = true;
+	}
+
+	/**
+	 * The way a missile, torpedo, mine or bomb was heading if it went off against a shield, which
+	 * breaks it up before it can go off properly. Only what it looks like changes.
+	 */
+	private crunchOf(shot: Shot, direct: string | null): number | undefined {
+		const { weapon } = shot;
+		const dropped = weapon.guidance === 'bomb';
+		if (!weapon.acceleration && !dropped) return undefined;
+		if (direct) {
+			const shielded = this.ships.find(({ id }) => id === direct)?.shielded;
+			return shielded ? shot.angle : undefined;
+		}
+		if (!dropped) return undefined;
+		const fuse = weapon.fuse ?? (weapon.blast ?? 0) * 0.4;
+		const ship = this.ships.find((ship) => ship.shielded && !!this.edgeOf(shot, ship, fuse));
+		return ship ? bearing(shot, ship) : undefined;
 	}
 
 	/** Breaks a shot up into the smaller ones it carries. */
@@ -1217,12 +1243,13 @@ export class Shots {
 	}
 
 	/** Adds the shots, where the middle of the system is at (`cx`, `cy`). */
-	addShots({ lights }: Stage, cx: number, cy: number): void {
+	addShots(stage: Stage, cx: number, cy: number): void {
+		const { lights } = stage;
 		const seconds = performance.now() / 1000;
 		for (const beam of this.beams) drawBeam(lights, cx, cy, beam, seconds);
-		for (const boom of this.booms) drawBoom(lights, cx, cy, boom);
+		for (const boom of this.booms) drawBoom(stage, cx, cy, boom);
 		// Past a point only some of them throw light around, so a storm of slugs costs no more than a volley.
 		const every = Math.ceil(this.shots.length / MOST_SHOT_LIGHTS);
-		this.shots.forEach((shot, i) => drawShot(lights, cx, cy, shot, i % every === 0));
+		this.shots.forEach((shot, i) => drawShot(stage, cx, cy, shot, i % every === 0));
 	}
 }

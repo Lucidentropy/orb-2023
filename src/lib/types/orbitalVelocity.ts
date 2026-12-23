@@ -213,6 +213,8 @@ export interface ShipState {
 	landed: string | null;
 	/** From starting to slow down for a jump until arriving, when it can go far past its top speed. */
 	jumping: boolean;
+	/** Whether its shield is down, so that shots reach its hull. Only players' ships say. */
+	unshielded?: boolean;
 }
 
 /**
@@ -790,6 +792,47 @@ export interface WeaponEffect {
 	seconds: number;
 	/** 0 to 1, for those that come in degrees. 1 if left out. */
 	strength?: number;
+/** Every model a shot can be drawn with: the missile bodies, and those of torpedoes, mines and bombs. */
+export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb';
+
+/**
+ * What a part of a shot's model is painted with. `warhead` is the weapon's own color, `lamp` a light
+ * in that color that can blink, and `motor` the glow of its engine.
+ */
+export type ShotPaint = 'steel' | 'dark' | 'pale' | 'black' | 'warhead' | 'lamp' | 'motor';
+
+/**
+ * A round piece: rings of [how far along its axis, radius]. Left alone it runs back from the nose,
+ * where along is in lengths of the shot and the radius in its widths.
+ */
+export interface ShotLathe {
+	lathe: [number, number][];
+	paint: ShotPaint;
+	/** Where it starts and the way it runs, for pieces that stick out of the body. */
+	at?: [number, number, number];
+	axis?: [number, number, number];
+	/** How many flat sides it has around, where the usual is too many or too few. */
+	sides?: number;
+}
+
+/** A flat piece standing out from the body: its outline as [how far back, how far out], once for each turn around the body. */
+export interface ShotFin {
+	fin: [number, number][];
+	paint: ShotPaint;
+	/** Degrees around the body, from straight up. */
+	turns: number[];
+}
+
+export interface ShotModel {
+	parts: (ShotLathe | ShotFin)[];
+	/** Whether the shot's place is its middle, as for things that are dropped, and not the tip of its nose. */
+	centered?: boolean;
+	/** Radians a second that it rolls around its length on its way. */
+	roll?: number;
+	/** Radians a second that it turns end over end, for things that drift. */
+	tumble?: number;
+}
+
 }
 
 /** How a hit shows on a shield, where that isn't just by its kind of damage. */

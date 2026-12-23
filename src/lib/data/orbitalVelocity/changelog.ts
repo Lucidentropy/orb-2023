@@ -8,6 +8,18 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.50',
+		date: '2026-12-23',
+		changes: [
+			'Missiles, rockets, torpedoes, mines and bombs are 3D models. Each kind of missile has its own shape, they roll as they fly, and mines and bombs tumble.',
+			'Explosions are balls of fire that cool and leave smoke, with smaller bursts going off around them. Shock rings lean at different angles, and heavy warheads throw glowing pieces.',
+			'A missile, torpedo or mine that hits a shield breaks up on it: a small blast, and bits of casing tumbling back the way it came. Against a bare hull it goes off in full.',
+			'Hits on shields and hulls throw soft sparks in place of hard spikes and lines.',
+			'Once a ship’s shield is down, shots hit the hull’s real shape, so they can pass between twin booms or through a gap.',
+			'Shots at another player’s ship reach the hull when that player’s shield is down.'
+		]
+	},
+	{
 		version: 'v0.004.49',
 		date: '2026-12-23',
 		changes: [

@@ -103,14 +103,14 @@ export class ImpactFlares {
 						size *
 						(violent ? 2.6 : 1.5) *
 						(0.5 + age) *
-						(0.7 + 0.3 * Math.sin(seed * 3 + spike * 2));
+						(0.55 + 0.45 * Math.sin(seed * 3 + spike * 2));
 					lights.add(
-						'tongue',
+						'haze',
 						px,
 						py,
 						px + Math.sin(off) * long,
 						py - Math.cos(off) * long,
-						size * 0.16,
+						size * (0.2 + 0.08 * Math.sin(seed * 7 + spike * 3)),
 						violent ? WHITE : color,
 						0.9 * fade
 					);
@@ -120,19 +120,26 @@ export class ImpactFlares {
 			}
 			lights.glow(px, py, size * (0.5 + age * 0.6), WHITE, fade);
 			lights.glow(px, py, size * (1.2 + age), color, 0.7 * fade);
-			for (let streak = 0; streak < 5; streak++) {
-				const off = seed + streak * 1.26 + Math.sin(seed * 5 + streak) * 0.4;
-				const [near, far] = [size * age * 1.2, size * (0.6 + age * 2.4)];
+			// Sparks thrown off at uneven angles and speeds, each with a streak fading behind it.
+			for (let streak = 0; streak < 7; streak++) {
+				const off = seed * 7 + streak * 2.4 + Math.sin(seed * 5 + streak) * 0.5;
+				const quick = 0.5 + 0.5 * Math.sin(seed * 11 + streak * 4.7);
+				const far = size * (0.5 + (1.2 + 2 * quick) * (1 - (1 - age) ** 2));
+				const near = Math.max(0, far - size * (0.5 + 0.9 * quick) * (1 - age));
+				const [fx, fy] = [px + Math.sin(off) * far, py - Math.cos(off) * far];
+				const wide = Math.max(1.5, size * 0.1);
+				const glow = (0.5 + 0.5 * quick) * fade;
 				lights.add(
-					'line',
+					'haze',
+					fx,
+					fy,
 					px + Math.sin(off) * near,
 					py - Math.cos(off) * near,
-					px + Math.sin(off) * far,
-					py - Math.cos(off) * far,
-					0.7,
+					wide,
 					color,
-					0.9 * fade
+					glow
 				);
+				lights.glow(fx, fy, wide * 1.5, WHITE, glow * 0.8);
 			}
 		}
 	}

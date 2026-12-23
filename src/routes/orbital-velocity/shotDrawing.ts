@@ -1,6 +1,11 @@
 import { MUZZLES } from '$lib/data/orbitalVelocity/weaponEffects';
 import type { LinearColor, MissileBody, Weapon } from '$lib/types/orbitalVelocity';
 import type { Lights } from './lights';
+import { shotModelOf } from './shotModels';
+import type { Stage } from './stage';
+
+/** What shots and blasts are drawn with. */
+type ShotStage = Pick<Stage, 'lights' | 'blasts' | 'shotModels'>;
 
 const WHITE: LinearColor = [1, 1, 1];
 const STEEL: LinearColor = [0.55, 0.55, 0.6];
@@ -55,50 +60,64 @@ export interface DrawnBoom {
 	seconds: number;
 	/** 0 to 1, its own for every blast. */
 	seed?: number;
+	/** Only light, with no fire or wave. */
+	flash?: boolean;
+	/** The way it was heading when it broke up on a shield. Pieces of it fly back from there. */
+	crunch?: number;
 }
 
 /** Seconds that a beam takes to fade. Until then it's at its full strength, so firing on looks steady. */
 const BEAM_FADE = 0.04;
 
-/**
- * How each missile body is built, in shares of its length and width: how long its nose cone is, how
- * far its tail fins and its wings stand out, how long its flame is, and whether it has a band in
- * the weapon's color behind the nose.
- */
-const BODIES: Record<
-	MissileBody,
-	{ nose: number; fins: number; wings: number; flame: number; band: boolean }
-> = {
-	standard: { nose: 0.3, fins: 1.5, wings: 0, flame: 1.4, band: true },
-	micro: { nose: 0.4, fins: 0, wings: 0, flame: 1.8, band: false },
-	dart: { nose: 0.55, fins: 1.1, wings: 0, flame: 2.2, band: false },
-	cruise: { nose: 0.22, fins: 1.3, wings: 2.6, flame: 0.8, band: true },
-	sprint: { nose: 0.6, fins: 0.9, wings: 0, flame: 0, band: true },
-	warhead: { nose: 0.18, fins: 1.6, wings: 0, flame: 1.2, band: true }
+/** How long the flame of each missile body's motor is, in lengths of the missile. */
+const FLAMES: Record<MissileBody, number> = {
+	standard: 1.4,
+	micro: 1.8,
+	dart: 2.2,
+	cruise: 0.8,
+	sprint: 0,
+	warhead: 1.2
 };
 
-const DARK_STEEL: LinearColor = [0.3, 0.31, 0.36];
-const SHEEN: LinearColor = [0.82, 0.83, 0.88];
 /** Blasts at least this far across send out a shockwave. */
 const HEAVY_BLAST = 90;
 
 /**
- * Rockets, missiles and torpedoes: a nose cone, a body with fins and maybe wings, and the flame of
- * its motor behind it. The shot's own place is the tip of its nose.
+ * Rockets, missiles and torpedoes: the model of its body, and the flame of its motor behind it. The
+ * shot's own place is the tip of its nose.
  */
-function drawMotor(lights: Lights, x0: number, y0: number, shot: DrawnShot): void {
+function drawMotor(
+	{ lights, shotModels }: ShotStage,
+	x0: number,
+	y0: number,
+	shot: DrawnShot
+): void {
 	const { weapon, age, seed } = shot;
 	const { length, width, color, shot: look } = weapon;
 	const angle = shot.angle + shot.sway;
 	const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
 	const tint = shownAs(color);
 	const heavy = look === 'torpedo';
-	const body = BODIES[weapon.body ?? (look === 'rocket' ? 'warhead' : 'standard')];
+	const model = shotModelOf(weapon) ?? 'standard';
+	const waiting = !!weapon.sprint && !shot.lit;
 	const back = (far: number, out = 0): [number, number] => [
 		x0 - sin * far + cos * out,
 		y0 + cos * far + sin * out
 	];
 	const [bx, by] = back(length);
+	// Torpedoes blink slowly on the nose, so they can be followed, and a missile that isn't lit yet counts down.
+	let lamp = 1;
+	if (heavy) lamp = 0.5 + 0.5 * Math.sin(age * 5);
+	else if (waiting) lamp = Math.sin(age * 26 + seed * 6) > 0 ? 1 : 0.2;
+	shotModels.add(model, x0, y0, weapon, tint, {
+		heading: angle,
+		age,
+		seed,
+		// Winged ones lean into their turns.
+		bank: model === 'cruise' ? shot.sway * 1.5 : 0,
+		lamp,
+		motor: waiting ? 0 : 0.7 + Math.random() * 0.3
+	});
 	if (heavy) {
 		const flame = length * (0.7 + Math.random() * 0.15);
 		const [fx, fy] = back(length + flame);
@@ -106,48 +125,13 @@ function drawMotor(lights: Lights, x0: number, y0: number, shot: DrawnShot): voi
 		lights.add('tongue', bx, by, fx, fy, width * 0.8, tint, 1);
 		lights.add('tongue', bx, by, (bx + fx) / 2, (by + fy) / 2, width * 0.4, WHITE, 0.8);
 		lights.glow(gx, gy, width * 3, tint, 0.5);
-		// A solid casing with a rounded nose in the warhead's color, and a line of light along it.
-		const [hx, hy] = back(width * 0.5);
-		const [sx, sy] = back(width * 1.6);
-		lights.add('line', hx, hy, bx, by, width / 2, STEEL, 1, true);
-		lights.add('line', hx, hy, sx, sy, width / 2, dimmed(tint), 1, true);
-		const [lx, ly] = back(width * 1.6, -width * 0.2);
-		const [mx, my] = back(length, -width * 0.2);
-		lights.add('line', lx, ly, mx, my, width * 0.12, SHEEN, 1, true);
-		// A slow blink on the nose, so it can be followed on its way.
-		const blink = 0.5 + 0.5 * Math.sin(age * 5);
-		lights.glow(x0, y0, width * 1.4, tint, 0.15 + 0.45 * blink);
+		lights.glow(x0, y0, width * 1.4, tint, 0.1 + 0.4 * lamp);
 		return;
 	}
-	const nose = length * body.nose;
-	const [nx, ny] = back(nose);
-	// A solid body: fins and wings first, the casing over them, a pointed nose in the warhead's color.
-	const thin = Math.max(0.6, width * 0.2);
-	if (body.fins)
-		for (const side of [-1, 1]) {
-			const [rx, ry] = back(length - width * 1.2, (side * width) / 2);
-			const [tx, ty] = back(length + width * 0.5, side * width * body.fins);
-			lights.add('line', rx, ry, tx, ty, thin, DARK_STEEL, 1, true);
-		}
-	if (body.wings)
-		for (const side of [-1, 1]) {
-			const [rx, ry] = back(length * 0.45, (side * width) / 4);
-			const [tx, ty] = back(length * 0.72, side * width * body.wings);
-			lights.add('tongue', rx, ry, tx, ty, width * 0.55, DARK_STEEL, 1, true);
-		}
-	lights.add('line', nx, ny, bx, by, width / 2, STEEL, 1, true);
-	lights.add('tongue', nx, ny, x0, y0, width / 2, dimmed(tint), 1, true);
-	if (body.band) {
-		const [ex, ey] = back(nose + Math.max(1.5, width * 0.7));
-		lights.add('line', nx, ny, ex, ey, width / 2, dimmed(tint), 1, true);
-	}
-	const [lx, ly] = back(nose, -width * 0.2);
-	const [mx, my] = back(length, -width * 0.2);
-	lights.add('line', lx, ly, mx, my, Math.max(0.3, width * 0.12), SHEEN, 1, true);
-	if (weapon.sprint && !shot.lit) {
-		// Not lit yet: puffs of cold gas turn it, and a light on its tail counts down.
-		const blink = Math.sin(age * 26 + seed * 6) > 0 ? 1 : 0.2;
-		lights.glow(bx, by, width * 1.6, tint, 0.7 * blink);
+	if (waiting) {
+		// Not lit yet: puffs of cold gas turn it.
+		const [nx, ny] = back(length * 0.5);
+		lights.glow(bx, by, width * 1.6, tint, 0.6 * lamp);
 		const puff = Math.random() * Math.PI * 2;
 		lights.glow(nx + Math.cos(puff) * width, ny + Math.sin(puff) * width, width * 1.2, WHITE, 0.2);
 		return;
@@ -160,16 +144,13 @@ function drawMotor(lights: Lights, x0: number, y0: number, shot: DrawnShot): voi
 		lights.glow(bx, by, width * 5, tint, 0.7);
 		return;
 	}
-	const flame = length * body.flame * (1 + Math.random() * 0.35);
-	const [fx, fy] = back(length + flame);
+	const flame = length * FLAMES[weapon.body ?? (look === 'rocket' ? 'warhead' : 'standard')];
+	const [fx, fy] = back(length + flame * (1 + Math.random() * 0.35));
 	const [gx, gy] = back(length + width * 1.5);
 	lights.add('tongue', bx, by, fx, fy, width * 0.8, tint, 1);
 	lights.add('tongue', bx, by, (bx + fx) / 2, (by + fy) / 2, width * 0.4, WHITE, 0.8);
 	lights.glow(gx, gy, width * 2.4, tint, 0.45);
 }
-
-/** A weapon's color as paint rather than light, for the parts of a missile that carry it. */
-const dimmed = (tint: LinearColor) => tint.map((part) => part * 0.75) as LinearColor;
 
 /** How far the light of a shot reaches around it, in pixels. */
 const lightOf = ({ width, blast = 0 }: Weapon) => Math.min(150, 30 + width * 9 + blast * 0.3);
@@ -179,13 +160,14 @@ const lightOf = ({ width, blast = 0 }: Weapon) => Math.min(150, 30 + width * 9 +
  * faint light on whatever is around it.
  */
 export function drawShot(
-	lights: Lights,
+	stage: ShotStage,
 	cx: number,
 	cy: number,
 	shot: DrawnShot,
 	glows = true
 ): void {
-	drawBody(lights, cx, cy, shot);
+	const { lights } = stage;
+	drawBody(stage, cx, cy, shot);
 	const { weapon, left } = shot;
 	if (!glows || weapon.shot === 'dark') return;
 	const dim = weapon.acceleration || weapon.shot === 'mine' || weapon.shot === 'bomb' ? 0.4 : 1;
@@ -193,7 +175,8 @@ export function drawShot(
 	lights.glow(cx + shot.x, cy + shot.y, lightOf(weapon), shownAs(weapon.color), 0.075 * dim * fade);
 }
 
-function drawBody(lights: Lights, cx: number, cy: number, shot: DrawnShot): void {
+function drawBody(stage: ShotStage, cx: number, cy: number, shot: DrawnShot): void {
+	const { lights, shotModels } = stage;
 	const { weapon, age, left, seed } = shot;
 	const { length, width, color, shot: look } = weapon;
 	const tint = shownAs(color);
@@ -207,19 +190,22 @@ function drawBody(lights: Lights, cx: number, cy: number, shot: DrawnShot): void
 		case 'rocket':
 		case 'missile':
 		case 'torpedo':
-			return drawMotor(lights, x0, y0, shot);
+			return drawMotor(stage, x0, y0, shot);
 		case 'bomb': {
+			// A canister turning over as it falls behind, with a light that races.
 			const pulse = 0.6 + 0.4 * Math.sin(age * 12);
-			lights.glow(x0, y0, width * 1.6, tint, pulse);
-			lights.glow(x0, y0, width * 0.5, WHITE, 0.9);
+			const heading = seed * 6.28 + age * 0.4;
+			shotModels.add('bomb', x0, y0, weapon, tint, { heading, age, seed, lamp: pulse, motor: 0 });
+			lights.glow(x0, y0, width * 1.8, tint, pulse * 0.45);
 			return;
 		}
 		case 'mine': {
 			// Dim most of the time, with a sharp blink once a second.
 			const blink = Math.max(0, Math.sin(age * Math.PI * 2 + seed * 6)) ** 12;
-			lights.add('line', x0, y0, x0, y0, width * 0.45, DARK_STEEL, 1, true);
-			lights.glow(x0, y0, width * (1 + blink * 2.4), tint, 0.25 + blink);
-			lights.glow(x0, y0, width * 0.4, WHITE, blink);
+			const pose = { heading: seed * 6.28, age, seed, lamp: 0.12 + blink, motor: 0 };
+			shotModels.add('mine', x0, y0, weapon, tint, pose);
+			lights.glow(x0, y0, width * (1 + blink * 2.4), tint, 0.1 + blink * 0.8);
+			lights.glow(x0, y0, width * 0.4, WHITE, blink * 0.5);
 			return;
 		}
 		case 'pulse':
@@ -521,15 +507,32 @@ export function drawBeam(
 	lights.glow(bx, by, width * 7, tint, 0.6 * fade);
 }
 
+/** A number from 0 to 1 that's always the same for the same blast and `n`. */
+function chance(seed: number, n: number): number {
+	const value = Math.sin(seed * 91.7 + n * 12.9898) * 43758.5453;
+	return value - Math.floor(value);
+}
+
 /**
- * The shockwave of a heavy warhead: a white flash that fills the blast, a thick wave racing out past
- * it with a second one behind, spikes of fire thrown from the middle, and light on everything near.
+ * The way a blast's wave faces, with z toward the viewer: turned any way around, and leaned over
+ * between `least` and `most` of the way to edge on.
+ */
+function facingOf(seed: number, n: number, least = 0.35, most = 0.8): LinearColor {
+	const turn = chance(seed, n) * Math.PI * 2;
+	const lean = ((least + (most - least) * chance(seed, n + 0.5)) * Math.PI) / 2;
+	return [Math.cos(turn) * Math.sin(lean), Math.sin(turn) * Math.sin(lean), Math.cos(lean)];
+}
+
+/**
+ * The shockwave of a heavy warhead: a white flash that fills the blast, a wave racing out past it in
+ * one plane with a second behind it in another, pieces thrown every way, and light on everything near.
  */
 function drawShockwave(
-	lights: Lights,
+	{ lights, blasts }: ShotStage,
 	x: number,
 	y: number,
-	{ blast, seed = 0 }: DrawnBoom,
+	blast: number,
+	seed: number,
 	age: number,
 	tint: LinearColor
 ): void {
@@ -538,58 +541,134 @@ function drawShockwave(
 	const dying = (1 - age) ** 2;
 	lights.glow(x, y, blast * 1.5, WHITE, Math.max(0, 1 - age * 5) * 1.6 * weight);
 	lights.glow(x, y, blast * 5, tint, dying * 0.22 * weight);
-	// Rings drawn a little apart read as one thick wave.
-	const front = blast * (0.3 + 1.9 * out);
-	for (const [step, strength] of [0, 0.035, 0.07].entries())
-		lights.ring(x, y, front * (1 - strength), step ? tint : WHITE, dying * (1.5 - step * 0.45));
+	const pale = tint.map((part) => part * 0.5 + 0.5) as LinearColor;
+	const wave = 0.13 + 0.87 * out;
+	blasts.ring(x, y, blast * 1.9, pale, wave, seed, dying ** 1.5 * 1.1, 0.035, facingOf(seed, 1));
 	const late = Math.max(0, age - 0.18) / 0.82;
-	const behind = blast * (0.2 + 1.3 * (1 - (1 - late) ** 3));
 	if (late > 0) {
-		lights.ring(x, y, behind, FIRE, (1 - late) ** 2 * 1.1);
-		lights.ring(x, y, behind * 0.96, FIRE, (1 - late) ** 2 * 0.7);
+		const behind = 0.13 + 0.87 * (1 - (1 - late) ** 3);
+		const facing = facingOf(seed, 2, 0.2, 0.75);
+		blasts.ring(x, y, blast * 1.4, FIRE, behind, seed + 3, (1 - late) ** 3 * 0.9, 0.05, facing);
 	}
-	const SPIKES = 11;
-	for (let spike = 0; spike < SPIKES; spike++) {
-		const turn =
-			seed * 6.28 + (spike / SPIKES) * Math.PI * 2 + Math.sin(seed * 40 + spike * 7) * 0.25;
-		const long = blast * (0.6 + 0.9 * Math.abs(Math.sin(seed * 90 + spike * 3.1))) * (0.35 + out);
-		const from = blast * 0.12 * out;
-		const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
-		lights.add(
-			'tongue',
-			x + sin * from,
-			y - cos * from,
-			x + sin * long,
-			y - cos * long,
-			blast * 0.07 * (1 - age),
-			spike % 3 ? FIRE : WHITE,
-			dying * 1.1
+	// Glowing pieces fly off every way, each at its own speed with a streak fading behind it. Those
+	// coming at the viewer or going away cover less ground.
+	const PIECES = 22;
+	for (let piece = 0; piece < PIECES; piece++) {
+		const turn = chance(seed, 30 + piece) * Math.PI * 2;
+		const toward = chance(seed, 50 + piece) * 1.9 - 0.95;
+		const flat = Math.sqrt(1 - toward * toward);
+		const quick = chance(seed, 70 + piece);
+		const reach = blast * (0.8 + 1.7 * quick) * flat;
+		const head = reach * (1 - (1 - age) ** (2 + 2 * chance(seed, 90 + piece)));
+		const tail = Math.max(0, head - reach * (0.2 + 0.35 * quick) * (1 - age) - blast * 0.04);
+		const wide = Math.max(
+			1.5,
+			blast * 0.045 * (0.5 + chance(seed, 110 + piece)) * (1 + 0.4 * toward)
 		);
+		const glow = dying * (0.6 + 0.9 * chance(seed, 130 + piece));
+		const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+		const [hx, hy] = [x + sin * head, y - cos * head];
+		lights.add('haze', hx, hy, x + sin * tail, y - cos * tail, wide, FIRE, glow);
+		lights.glow(hx, hy, wide * 1.6, piece % 3 ? FIRE : WHITE, glow * 1.2);
 	}
 }
 
-/** Adds the light of something going off. */
-export function drawBoom(lights: Lights, cx: number, cy: number, boom: DrawnBoom): void {
+/**
+ * What's left of a missile or mine that broke up on a shield: bits of casing that tumble back the
+ * way it came, one of them still burning.
+ */
+function drawPieces(
+	{ lights }: ShotStage,
+	x: number,
+	y: number,
+	boom: DrawnBoom,
+	seed: number
+): void {
+	const { weapon, seconds } = boom;
+	const age = 1 - boom.left / seconds;
+	const since = age * seconds;
+	const back = (boom.crunch ?? 0) + Math.PI;
+	const shrink = Math.min(1, (1 - age) * 3);
+	const pieces = 4 + Math.floor(chance(seed, 200) * 4);
+	for (let piece = 0; piece < pieces; piece++) {
+		const turn = back + (chance(seed, 210 + piece) - 0.5) * 2.8;
+		const far = (45 + 150 * chance(seed, 230 + piece)) * since;
+		const spin = chance(seed, 250 + piece) * 6.3 + (chance(seed, 270 + piece) - 0.5) * 18 * since;
+		const long = weapon.length * (0.07 + 0.11 * chance(seed, 290 + piece));
+		const wide = Math.max(0.8, weapon.width * (0.16 + 0.2 * chance(seed, 310 + piece))) * shrink;
+		const [px, py] = [x + Math.sin(turn) * far, y - Math.cos(turn) * far];
+		const [dx, dy] = [Math.sin(spin) * long, -Math.cos(spin) * long];
+		// It catches the light as it turns over.
+		const shade = (0.22 + 0.3 * chance(seed, 330 + piece)) * (0.75 + 0.25 * Math.sin(spin * 2));
+		const steel: LinearColor = [shade, shade * 1.02, shade * 1.1];
+		if (piece === 0) lights.glow(px, py, wide * 4, FIRE, (1 - age) ** 2 * 0.9);
+		lights.add('line', px - dx, py - dy, px + dx, py + dy, wide, steel, 1, true);
+	}
+}
+
+/** Adds something going off: its light, and its fire and waves. */
+export function drawBoom(stage: ShotStage, cx: number, cy: number, boom: DrawnBoom): void {
+	const { lights, blasts } = stage;
 	const { weapon, blast, left, seconds } = boom;
+	const seed = boom.seed ?? chance(boom.x * 0.013, boom.y * 0.017);
 	const age = 1 - left / seconds;
 	const tint = shownAs(weapon.color);
 	const [x, y] = [cx + boom.x, cy + boom.y];
 	const dying = (1 - age) ** 2;
 	if (weapon.type === 'emp') {
-		// Hardly any fire: two rings racing out, and a flicker in the middle.
-		lights.ring(x, y, blast * (0.15 + 1.1 * age), tint, dying * 1.3);
-		lights.ring(x, y, blast * (0.1 + 0.7 * age), WHITE, dying * 0.7);
+		// Hardly any fire: rings racing out every which way, and a flicker in the middle.
+		const out = 0.12 + 0.88 * (1 - (1 - age) ** 2);
+		for (const [ring, reach] of [1.25, 1, 0.78].entries()) {
+			const facing = facingOf(seed, ring * 3, 0.15, 0.8);
+			const strength = dying * (1.5 - ring * 0.3);
+			blasts.ring(x, y, blast * reach, tint, out, seed + ring, strength, 0.04, facing);
+		}
+		if (!blasts.ready) lights.ring(x, y, blast * (0.15 + 1.1 * age), tint, dying * 1.3);
 		lights.glow(x, y, blast * 0.9, tint, dying * 0.35 * (0.6 + Math.random() * 0.8));
 		lights.glow(x, y, blast * 0.2 * (1 - age), WHITE, (1 - age) ** 3 * 2);
 		return;
 	}
-	if (blast >= HEAVY_BLAST) drawShockwave(lights, x, y, boom, age, tint);
-	lights.glow(x, y, blast * (0.4 + 0.8 * age), tint, dying * 1.4);
-	lights.glow(x, y, blast * 0.35 * (1 - age), WHITE, (1 - age) ** 3 * 2);
-	if (weapon.type !== 'explosive') return;
-	// A fireball that outlasts the flash, and the wave that runs ahead of it.
-	lights.glow(x, y, blast * (0.25 + 0.5 * age), FIRE, (1 - age) ** 1.4 * 0.9);
-	lights.ring(x, y, blast * (0.3 + 1.0 * Math.sqrt(age)), FIRE, dying * 0.6);
+	if (boom.flash || !blasts.ready) {
+		lights.glow(x, y, blast * (0.4 + 0.8 * age), tint, dying * 1.4);
+		lights.glow(x, y, blast * 0.35 * (1 - age), WHITE, (1 - age) ** 3 * 2);
+		return;
+	}
+	const fiery = weapon.type === 'explosive';
+	const heavy = blast >= HEAVY_BLAST && boom.crunch === undefined;
+	if (heavy) drawShockwave(stage, x, y, blast, seed, age, tint);
+	// The light it throws around, and the flash in the middle of it.
+	lights.glow(x, y, blast * (0.5 + 0.95 * age), tint, dying * 0.5);
+	lights.glow(x, y, blast * 0.4 * (1 - age), WHITE, (1 - age) ** 3 * 2);
+	const fire = fiery ? 1 : 0;
+	blasts.ball(x, y, blast * 0.8, tint, age, seed, 1.25, fire);
+	// Smaller bursts go off around the first, each a little later and its own way out.
+	const bursts = Math.min(6, Math.floor((2 + blast / 45) * (fiery ? 1 : 0.5)));
+	for (let burst = 0; burst < bursts; burst++) {
+		const turn = chance(seed, burst) * Math.PI * 2;
+		const toward = chance(seed, burst + 10) * 1.4 - 0.7;
+		const own = (age - chance(seed, burst + 20) * 0.3) / (0.6 + 0.25 * chance(seed, burst + 30));
+		if (own < 0 || own >= 1) continue;
+		const reach = blast * (0.22 + 0.32 * chance(seed, burst + 40)) * (0.6 + 0.4 * own);
+		const far = reach * Math.sqrt(1 - toward * toward);
+		const size = blast * (0.27 + 0.23 * chance(seed, burst + 50));
+		const [bx, by] = [x + Math.cos(turn) * far, y + Math.sin(turn) * far];
+		blasts.ball(bx, by, size, tint, own, seed + burst * 0.37, 1.1, fire);
+	}
+	if (boom.crunch !== undefined) drawPieces(stage, x, y, boom, seed);
+	if (fiery && !heavy) {
+		const out = 0.2 + 0.8 * Math.sqrt(age);
+		blasts.ring(
+			x,
+			y,
+			blast * 1.3,
+			FIRE,
+			out,
+			seed,
+			dying * 0.7,
+			0.05,
+			facingOf(seed, 7, 0.25, 0.75)
+		);
+	}
 }
 
 /**

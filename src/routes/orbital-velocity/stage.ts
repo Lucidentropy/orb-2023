@@ -2,7 +2,9 @@ import { afterPaint } from '$lib/client/afterPaint';
 import { compileProgram } from './compileProgram';
 import { watchGpu } from './gpuMeter';
 import { graphics } from './graphics';
+import { Blasts } from './blasts';
 import { Lights } from './lights';
+import { ShotModels } from './shotModels';
 
 const SAMPLES = 4;
 
@@ -80,6 +82,9 @@ export function textureTarget(
  */
 export class Stage {
 	readonly lights: Lights;
+	/** The fire and waves of explosions, and the models of missiles and mines. Neither draws until it's started. */
+	readonly blasts: Blasts;
+	readonly shotModels: ShotModels;
 	private view: View = { scale: 1, left: 0, top: 0, alpha: 1 };
 	private models: Workbench | null = null;
 	private flats: Workbench | null = null;
@@ -114,6 +119,8 @@ export class Stage {
 			['uPlace', 'uPart', 'uAlpha'].map((name) => [name, gl.getUniformLocation(this.image, name)])
 		);
 		this.lights = new Lights(this);
+		this.blasts = new Blasts(this);
+		this.shotModels = new ShotModels(this);
 	}
 
 	get lost(): boolean {

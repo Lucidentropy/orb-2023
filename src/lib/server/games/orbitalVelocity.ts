@@ -173,7 +173,8 @@ function readShip(
 		boost: data.boost === true && afterburner && !port,
 		retro: data.retro === true && retroThrusters && !port,
 		landed: port?.id ?? null,
-		jumping
+		jumping,
+		unshielded: data.unshielded === true && !port
 	};
 }
 

@@ -53,6 +53,7 @@ import {
 	MOST_SPOT,
 	MOST_SPOTS,
 	MOST_HITS,
+	onHull,
 	Shields,
 	shieldTint,
 	SPOT_SECONDS,
@@ -1218,9 +1219,9 @@ export class ShipRenderer {
 			this.build(ship.shipClass, look, this.ships[ship.shipClass], [])
 		);
 		const [tail, nose] = shell.ends;
-		const widths = shielded ? shell.widths : shell.hull;
+		if (!shielded) return onHull(shell.hull, x, y);
+		const { widths } = shell;
 		const at = Math.round(((y - tail) / (nose - tail)) * (widths.length - 1));
-		if (!shielded) return Math.abs(x) <= (widths[at] ?? 0);
 		// The shell is rounded off at both ends, as it's drawn.
 		const along = Math.min(1, Math.abs((y - (tail + nose) / 2) / ((nose - tail) / 2 + 0.06)));
 		return Math.abs(x) <= (widths[at] ?? 0) * Math.sqrt(1 - along ** 7);

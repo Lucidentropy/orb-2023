@@ -44,7 +44,7 @@ const FAIL_WARNING = 0.45;
 export const breakupSeconds = (length: number) => 2.6 + Math.min(3, length / 180);
 
 /** How a blast of this size fades, as the weapons' blasts do. */
-const boomSeconds = (blast: number) => 0.45 + blast / 300;
+const boomSeconds = (blast: number) => 0.6 + blast / 220;
 
 /** A place on a ship, in pixels to its right and toward its nose from its middle. */
 interface Spot {
@@ -190,7 +190,7 @@ export class Wrecks {
 	/** A blast of light, embers and smoke. */
 	private boom(effects: Effects, x: number, y: number, blast: number, vx = 0, vy = 0): void {
 		const seconds = boomSeconds(blast);
-		this.booms.push({ x, y, weapon: BLAST, blast, left: seconds, seconds });
+		this.booms.push({ x, y, weapon: BLAST, blast, left: seconds, seconds, seed: Math.random() });
 		effects.burst(BLAST_EMBERS, {
 			x,
 			y,
@@ -217,8 +217,9 @@ export class Wrecks {
 	private failFlash(wreck: Wreck, strength: number): void {
 		const { x, y } = wreck.ship;
 		const blast = Math.min(700, Math.max(90, wreck.length * 1.4)) * strength;
-		this.booms.push({ x, y, weapon: FAILING, blast, left: 0.6, seconds: 0.6 });
-		this.booms.push({ x, y, weapon: FAILING, blast: blast * 0.5, left: 0.25, seconds: 0.25 });
+		const flash = { x, y, weapon: FAILING, flash: true };
+		this.booms.push({ ...flash, blast, left: 0.6, seconds: 0.6 });
+		this.booms.push({ ...flash, blast: blast * 0.5, left: 0.25, seconds: 0.25 });
 	}
 
 	private breakUp(id: string, wreck: Wreck): void {
@@ -268,9 +269,11 @@ export class Wrecks {
 		const { x, y, vx, vy } = wreck.ship;
 		const blast = Math.min(600, Math.max(70, wreck.length * 1.2));
 		const seconds = boomSeconds(blast) * 1.4;
-		this.booms.push({ x, y, weapon: FLASH, blast: blast * 1.3, left: 0.5, seconds: 0.5 });
+		const flash = { x, y, weapon: FLASH, flash: true };
+		this.booms.push({ ...flash, blast: blast * 1.3, left: 0.5, seconds: 0.5 });
 		this.boom(effects, x, y, blast, vx, vy);
-		this.booms.push({ x, y, weapon: BLAST, blast: blast * 0.7, left: seconds, seconds });
+		const last = { x, y, weapon: BLAST, seed: Math.random() };
+		this.booms.push({ ...last, blast: blast * 0.7, left: seconds, seconds });
 		effects.burst(SHOT_SPARKS, {
 			x,
 			y,
@@ -483,8 +486,9 @@ export class Wrecks {
 	}
 
 	/** Adds the light of blasts and fires, where the middle of the system is at (`cx`, `cy`). */
-	addLights({ lights }: Stage, cx: number, cy: number): void {
-		for (const boom of this.booms) drawBoom(lights, cx, cy, boom);
+	addLights(stage: Stage, cx: number, cy: number): void {
+		const { lights } = stage;
+		for (const boom of this.booms) drawBoom(stage, cx, cy, boom);
 		const flicker = () => 0.7 + Math.random() * 0.6;
 		for (const wreck of this.wrecks.values()) {
 			if (wreck.phase === 'remains') continue;

@@ -266,12 +266,88 @@ export interface ShieldShell {
 	count: number;
 	/** Half its width along the ship, from the tail on. */
 	widths: number[];
-	/** Half the width of the hull under it, slice for slice. */
-	hull: number[];
+	/** The hull under it as seen from above, for what hits it once the shield is down. */
+	hull: Footprint;
 	/** Where its tail and nose are. */
 	ends: [number, number];
 	/** The furthest it gets from the ship's middle. */
 	reach: number;
+}
+
+/** Which squares of a grid a hull covers, seen from above. Gaps and notches in it stay open. */
+export interface Footprint {
+	cells: Uint8Array;
+	columns: number;
+	rows: number;
+	/** How long a square's side is, and where the grid's corner is. */
+	size: number;
+	left: number;
+	tail: number;
+}
+
+/** How many squares a footprint has from tail to nose. */
+const FOOT_ROWS = 128;
+
+/** How far a point is from a line between two others, squared. */
+function offLine(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+	const [dx, dy] = [bx - ax, by - ay];
+	const along = Math.min(
+		1,
+		Math.max(0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1))
+	);
+	return (px - ax - dx * along) ** 2 + (py - ay - dy * along) ** 2;
+}
+
+/** Marks every square that a triangle of the mesh is over, or within half a square of. */
+function footprint(mesh: Float32Array, [tail, nose]: [number, number]): Footprint {
+	let wide = 0;
+	for (let i = 0; i < mesh.length; i += SHIP_FLOATS) wide = Math.max(wide, Math.abs(mesh[i]));
+	const size = (nose - tail) / FOOT_ROWS || 1;
+	const columns = Math.ceil((wide * 2) / size) + 2;
+	const rows = FOOT_ROWS + 2;
+	const [left, low] = [(-columns * size) / 2, tail - size];
+	const cells = new Uint8Array(columns * rows);
+	const near = (size * 0.5) ** 2;
+	for (let i = 0; i < mesh.length; i += SHIP_FLOATS * 3) {
+		const [ax, ay] = [mesh[i], mesh[i + 1]];
+		const [bx, by] = [mesh[i + SHIP_FLOATS], mesh[i + SHIP_FLOATS + 1]];
+		const [cx, cy] = [mesh[i + SHIP_FLOATS * 2], mesh[i + SHIP_FLOATS * 2 + 1]];
+		const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+		const from = Math.max(0, Math.floor((Math.min(ax, bx, cx) - left) / size - 0.5));
+		const to = Math.min(columns - 1, Math.floor((Math.max(ax, bx, cx) - left) / size + 0.5));
+		const first = Math.max(0, Math.floor((Math.min(ay, by, cy) - low) / size - 0.5));
+		const last = Math.min(rows - 1, Math.floor((Math.max(ay, by, cy) - low) / size + 0.5));
+		for (let row = first; row <= last; row++)
+			for (let column = from; column <= to; column++) {
+				if (cells[row * columns + column]) continue;
+				const [px, py] = [left + (column + 0.5) * size, low + (row + 0.5) * size];
+				const sides = [
+					((bx - ax) * (py - ay) - (by - ay) * (px - ax)) * area,
+					((cx - bx) * (py - by) - (cy - by) * (px - bx)) * area,
+					((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) * area
+				];
+				const inside = area !== 0 && sides.every((side) => side >= 0);
+				const close =
+					inside ||
+					offLine(px, py, ax, ay, bx, by) <= near ||
+					offLine(px, py, bx, by, cx, cy) <= near ||
+					offLine(px, py, cx, cy, ax, ay) <= near;
+				if (close) cells[row * columns + column] = 1;
+			}
+	}
+	return { cells, columns, rows, size, left, tail: low };
+}
+
+/** Whether a place, in the mesh's own measure, is on the hull. */
+export function onHull(
+	{ cells, columns, rows, size, left, tail }: Footprint,
+	x: number,
+	y: number
+) {
+	const [column, row] = [Math.floor((x - left) / size), Math.floor((y - tail) / size)];
+	return (
+		column >= 0 && column < columns && row >= 0 && row < rows && !!cells[row * columns + column]
+	);
 }
 
 /** Half the width, the top and the bottom of a mesh in each of its slices. */
@@ -342,7 +418,7 @@ export class Shields {
 		const ends: [number, number] = [tail, nose];
 		const slices = outline(mesh, ends);
 		const widths = smooth(slices.map(({ wide }) => wide * 1.06 + ROOM));
-		const hull = slices.map(({ wide }) => wide);
+		const hull = footprint(mesh, ends);
 		const tops = smooth(slices.map(({ top }) => top * 1.1 + ROOM));
 		const bottoms = smooth(slices.map(({ bottom }) => bottom * 1.1 - ROOM));
 		const place = (slice: number, turn: number): number[] => {
