@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
-	import { isScreen, screenPath, type Screen } from '$lib/data/orbitalVelocity/screens';
+	import { isScreen, SANDBOX_PATH, screenPath, type Screen } from '$lib/data/orbitalVelocity/screens';
 	import { afterPaint } from '$lib/client/afterPaint';
 	import { connectGame, type GameSocket, type GameSocketStatus } from '$lib/client/gameSocket';
 	import { ROCK_BREAKUP, ROCK_HITS } from '$lib/data/orbitalVelocity/asteroids';
@@ -328,7 +328,6 @@
 		ontrial: () => void;
 		/** In the Sandbox, whose server saves nothing and only runs in development. */
 		sandbox: boolean;
-		onsandbox: () => void;
 		onresize: () => void;
 		/** The site's header above the game, which the player can hide, or null where it can't be. */
 		header: { hidden: boolean; toggle: () => void } | null;
@@ -344,7 +343,6 @@
 		trial,
 		ontrial,
 		sandbox,
-		onsandbox,
 		onresize,
 		header,
 		onquit
@@ -3789,7 +3787,7 @@
 
 	/** Loads the game first if it hasn't been. Without an account, goes to log in and comes back. */
 	function startGame() {
-		if (!account) void goto(`/login?redirectTo=${encodeURIComponent('/orbital-velocity')}`);
+		if (!account && !sandbox) void goto(`/login?redirectTo=${encodeURIComponent('/orbital-velocity')}`);
 		else if (unload && loading === null) closeMenu();
 		else {
 			startWhenReady = true;
@@ -3887,7 +3885,7 @@
 		...(rights.admin && account && !started
 			? [{ label: 'New player start', action: ontrial }]
 			: []),
-		...(rights.edit && account && !started ? [{ label: 'Sandbox', action: onsandbox }] : []),
+		...(rights.edit && !started ? [{ label: 'Sandbox', href: SANDBOX_PATH }] : []),
 		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : [])
 	]);
 
@@ -3916,6 +3914,7 @@
 	/** Keeps the address on the open panel, so it can be linked to and reloaded. */
 	$effect(() => {
 		const screen = screenOf(panel);
+		if (sandbox) return;
 		untrack(() => {
 			if (screen === (page.params.screen ?? null)) return;
 			void goto(screenPath(screen), { noScroll: true, keepFocus: true, replaceState: started });
@@ -5554,7 +5553,22 @@
 	{#if sandbox && !menuOpen}
 		<SandboxStatusLine status={sandboxNow?.status ?? null} />
 	{/if}
-	{#if menuOpen}
+	{#if sandbox && !started}
+		<div class="absolute inset-0 z-10 flex items-center justify-center bg-black p-4">
+			{#if trouble}
+				<p class="m-0 text-center text-white" role="alert">{trouble}</p>
+			{:else}
+				<div
+					class="game-progress max-w-xs"
+					role="progressbar"
+					aria-label="Loading the Sandbox"
+					aria-valuenow={Math.round((loading ?? 1) * 100)}
+				>
+					<div class="game-progress-bar" style:width="{(loading ?? 1) * 100}%"></div>
+				</div>
+			{/if}
+		</div>
+	{:else if menuOpen}
 		<MainMenu
 			items={menuItems}
 			view={viewChoices}

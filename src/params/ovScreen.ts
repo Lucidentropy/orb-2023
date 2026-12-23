@@ -1,4 +1,4 @@
 import type { ParamMatcher } from '@sveltejs/kit';
-import { isScreen } from '$lib/data/orbitalVelocity/screens';
+import { isScreen, SANDBOX_SCREEN } from '$lib/data/orbitalVelocity/screens';
 
-export const match: ParamMatcher = (param) => isScreen(param);
+export const match: ParamMatcher = (param) => isScreen(param) || param === SANDBOX_SCREEN;

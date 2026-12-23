@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { invalidate } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
+	import { page } from '$app/state';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import {
@@ -10,6 +11,7 @@
 	} from '$lib/data/orbitalVelocity/viewSize';
 	import { NEW_PILOT } from '$lib/data/orbitalVelocity/pilotSave';
 	import { SANDBOX_SYSTEM } from '$lib/data/orbitalVelocity/sandbox';
+	import { SANDBOX_SCREEN } from '$lib/data/orbitalVelocity/screens';
 	import type { PilotSave } from '$lib/types/orbitalVelocity';
 	import GameCanvas from '../GameCanvas.svelte';
 
@@ -17,13 +19,15 @@
 
 	/** Goes up each time a player returns to the title screen, which starts over with a fresh game. */
 	let visit = $state(0);
+	/** Back on the title screen from a game. */
+	let returned = $state(false);
 	/** Where the player was when they returned to the title screen, as `data` is from before that. */
 	let left = $state.raw<PilotSave | null>(null);
 	/** An admin is playing as a new pilot, which isn't saved. */
 	let trial = $state(false);
 
 	/** A developer is in the Sandbox, with a copy of their own ship. */
-	let sandbox = $state(false);
+	let sandbox = $derived(page.params.screen === SANDBOX_SCREEN);
 
 	/** Who's playing: the saved pilot, a new one, or whoever visits the Sandbox. */
 	function pilotNow(own: PilotSave): PilotSave {
@@ -75,8 +79,9 @@
 </script>
 
 <PageMeta
-	title="Orbital Velocity"
+	title={sandbox ? 'Orbital Velocity Sandbox' : 'Orbital Velocity'}
 	description="A small space-flight game in the browser. Fly around, jump between systems and see other players' ships."
+	noindex={sandbox}
 />
 
 <svelte:head>
@@ -98,27 +103,28 @@
 		{:else}
 			<PageHeader title="Orbital Velocity" effect="orbits" />
 		{/if}
-		{#key visit}
+		{#key `${visit} ${sandbox}`}
 			<GameCanvas
 				account={data.account && { ...data.account, pilot: pilotNow(data.account.pilot) }}
 				rights={data.rights}
 				small={!data.fillPage}
-				returned={visit > 0}
+				{returned}
 				{trial}
 				ontrial={() => {
 					trial = true;
 					visit++;
 				}}
 				{sandbox}
-				onsandbox={() => {
-					sandbox = true;
-					visit++;
-				}}
 				onresize={resize}
 				header={data.fillPage ? { hidden: data.hideHeader, toggle: toggleHeader } : null}
 				onquit={(pilot) => {
-					if (!trial && !sandbox) left = pilot;
-					trial = sandbox = false;
+					returned = true;
+					if (sandbox) {
+						void goto('/orbital-velocity');
+						return;
+					}
+					if (!trial) left = pilot;
+					trial = false;
 					visit++;
 				}}
 			/>
