@@ -284,8 +284,14 @@
 
 	const factionColor = (id: FactionId | null) =>
 		id ? toHex(FACTIONS[id].color) : 'var(--orb-muted)';
+	/** Systems with nowhere to land or dock, which the map shows as plain white dots once it knows them. */
+	const PORTLESS = new Set(
+		SYSTEMS.filter(({ objects }) => !objects.some((one) => one.landable && !one.gateway))
+	);
+	const portless = (system: StarSystem) => seen(system) && PORTLESS.has(system);
 	const colorOf = (system: StarSystem) => {
 		if (mode === 'factions') return factionColor(factionOf(system));
+		if (portless(system)) return 'white';
 		const region = regionOf(system.id);
 		return region ? toHex(region.color) : 'var(--orb-highlight)';
 	};
@@ -616,7 +622,13 @@
 						<li class="text-orb-muted">Empty space</li>
 					{/each}
 				</ul>
+				{#if portless(system)}
+					<p class="m-0 text-orb-muted">Nowhere to land there.</p>
+				{/if}
 			{:else}
+				{#if portless(system)}
+					<p class="m-0 text-orb-muted">Nowhere to land here.</p>
+				{/if}
 				{#each system.objects as object (object.id)}
 					{@const services = servicesOf(object)}
 					{@const market = prices[object.id]}
@@ -1030,7 +1042,7 @@
 										: 'transparent'}
 						style:box-shadow={mark
 							? `0 0 12px ${mark}`
-							: known(system)
+							: known(system) && color !== 'white'
 								? `0 0 10px ${color}`
 								: 'none'}
 					></span>

@@ -28,6 +28,12 @@ export const STAR_COLORS = [
 	'#ffab85'
 ];
 
+/**
+ * Every planet and moon is this many times the radius its system's file gives it. Stars keep theirs,
+ * and nothing moves, so a planet that outgrows its place needs its orbit or its moons' set further out.
+ */
+export const PLANET_SIZE = 1;
+
 /** Ships stay within this distance of the middle of a system. */
 export const SYSTEM_RADIUS = 5000;
 

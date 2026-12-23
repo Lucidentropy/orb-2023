@@ -2,7 +2,6 @@
 	"ember-1": {
 		"name": "Low Ember I",
 		"description": "Quiet. No air, so really quiet.",
-		"landable": true,
 		"shipyard": true,
 		"outfitter": true,
 		"x": 1420,

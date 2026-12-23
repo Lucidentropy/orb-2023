@@ -7,6 +7,7 @@ import type {
 	PlanetSurface
 } from '$lib/types/orbitalVelocity';
 import { fillRings, RING_STYLES, type SavedRings } from './ringLooks';
+import { PLANET_SIZE } from './space';
 
 /** Every special feature switched off, with the colors each starts in. */
 export const NO_FEATURES: PlanetFeatures = {
@@ -57,13 +58,31 @@ const LATER_SETTINGS: Partial<Record<PlanetSurface['type'], object>> = {
 const LATER_CLOUDS: object = { cyclones: 0, bands: 0, high: 0, churn: 0.5, storms: 0, tones: 1 };
 const LATER_AIR: object = { veil: 0, layers: 0, dust: 0, sunset: 0 };
 
-/** Puts a planet in a system from its entry in the system's data file. */
+/**
+ * Whether a planet that looks like this has ground to set down on: not a star, a gas planet or molten
+ * rock, not all sea, and not under air too thick to see through.
+ */
+export function landableLook({ surface, atmosphere }: Pick<PlanetLook, 'surface' | 'atmosphere'>) {
+	if (surface.type === 'star' || surface.type === 'gas' || surface.type === 'lava') return false;
+	if (surface.type === 'terran' && surface.water >= 1) return false;
+	return (atmosphere?.veil ?? 0) < 0.5;
+}
+
+/** How much bigger than its file says a planet with this look is: `PLANET_SIZE`, or 1 for a star. */
+export const sizeOf = ({ surface }: Pick<PlanetLook, 'surface'>) =>
+	surface.type === 'star' ? 1 : PLANET_SIZE;
+
+/**
+ * Puts a planet in a system from its entry in the system's data file. An entry only says whether
+ * the planet can be landed on when that differs from what its look suggests.
+ */
 export function placePlanet(id: string, entry: unknown): Planet {
 	const {
 		look,
 		orbit = null,
 		...props
-	} = entry as Omit<ObjectProps, 'outfitter'> & {
+	} = entry as Omit<ObjectProps, 'outfitter' | 'landable'> & {
+		landable?: boolean;
 		look: Omit<PlanetLook, 'cities' | 'rings' | 'moonlets' | 'features'> &
 			Partial<Pick<PlanetLook, 'cities' | 'moonlets' | 'features'>> & { rings: SavedRings | null };
 		orbit?: ObjectOrbit;
@@ -81,6 +100,8 @@ export function placePlanet(id: string, entry: unknown): Planet {
 		kind: 'planet',
 		outfitter: false,
 		...props,
+		radius: props.radius * sizeOf(look),
+		landable: props.landable ?? landableLook(look),
 		orbit,
 		...look,
 		surface: { ...LATER_SETTINGS[look.surface.type], ...look.surface },

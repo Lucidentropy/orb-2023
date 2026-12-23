@@ -75,7 +75,6 @@ export function newObjectEntry(choice: NewObject, name: string, x: number, y: nu
 	return {
 		...place,
 		description: `A new ${PLANET_STYLES[choice.style].toLowerCase()}.`,
-		landable: !star && choice.style !== 'lava' && !choice.style.endsWith('Giant'),
 		shipyard: false,
 		outfitter: false,
 		radius: star ? 400 : choice.style.endsWith('Giant') ? 220 : 120,

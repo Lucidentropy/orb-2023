@@ -197,7 +197,6 @@ export function starFor(random: Random, id: string, name: string, tone?: number)
 	return placePlanet(id, {
 		name,
 		description: DESCRIPTIONS.star[0],
-		landable: false,
 		shipyard: false,
 		x: 0,
 		y: 0,
@@ -418,7 +417,6 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		const most = step / 2 - ROOM;
 		const radius = Math.round(Math.max(30, Math.min(most, between(random, RADII[kind]))));
 		const distance = reach + step * (i + 0.5) + between(random, [-0.12, 0.12]) * step;
-		const solid = kind !== 'gasGiant' && kind !== 'ringedGiant';
 		const look = planetLookFor(random, kind);
 		// From numbers of their own, so that everything else about the system stays as it was.
 		if (!look.rings && radius >= 45)
@@ -432,7 +430,6 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		const planet = {
 			name: `${name} ${NUMERALS[i]}`,
 			description: pick(random, DESCRIPTIONS[kind]),
-			landable: solid && kind !== 'lava',
 			shipyard: !!look.cities && random() < 0.4,
 			outfitter: !!look.cities && random() < 0.5,
 			x: Math.round(distance),
@@ -453,14 +450,16 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 			planet.axis[2] = Math.max(planet.axis[2], OPEN_RINGS);
 		}
 		const planetId = `${id}-${i + 1}`;
-		objects.push(placePlanet(planetId, planet));
+		const placed = placePlanet(planetId, planet);
+		// Nowhere to set down means no yard or outfitter to visit either.
+		if (!placed.landable) Object.assign(placed, { shipyard: false, outfitter: false });
+		objects.push(placed);
 		if (radius < 70 || random() > 0.45) continue;
 		const moonId = `${planetId}-moon`;
-		const outside = look.rings ? look.rings.outer * radius : radius;
+		const outside = placed.radius * (look.rings ? look.rings.outer : 1);
 		const moon = {
 			name: `${planet.name} a`,
 			description: 'A small moon. It follows the big one around.',
-			landable: true,
 			shipyard: false,
 			x: 0,
 			y: 0,
@@ -501,6 +500,35 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 	const materials: AsteroidField['materials'] = { stone: 1 };
 	for (const material of ['brown', 'rust', 'carbon', 'ice'] as const)
 		if (random() < 0.5) materials[material] = Number(between(random, [0.3, 2]).toFixed(1));
+	// Planets with nowhere among them to set down, and no station either: the last one gets a moon
+	// that has. From numbers of its own, and only now, so that nothing else in the system moves.
+	const worlds = objects.filter((object) => object.kind === 'planet' && object !== center);
+	const anywhere = [...objects, ...extras].some(({ landable }) => landable);
+	if (worlds.length && !anywhere && !recipe.noLanding) {
+		const host = worlds[worlds.length - 1];
+		const own = seededRandom(hashText(`${id}-landing`));
+		const far = host.radius * (host.kind === 'planet' && host.rings ? host.rings.outer : 1);
+		const moon = {
+			name: `${host.name} a`,
+			description: 'A small moon. It follows the big one around.',
+			shipyard: false,
+			x: 0,
+			y: 0,
+			radius: Math.round(between(own, [14, 30])),
+			spin: 0.02,
+			axis: [0.1, 0.9, 0.4],
+			orbit: {
+				parent: host.id,
+				distance: Math.round(far + between(own, [50, 110])),
+				speed: 0.02,
+				start: Number((own() * FULL_TURN).toFixed(4)),
+				tilt: Number(tilt.toFixed(4)),
+				angle: Number(angle.toFixed(4))
+			},
+			look: planetLookFor(own, pick(own, ['crateredRock', 'ice']))
+		};
+		objects.push(placePlanet(`${host.id}-moon`, moon));
+	}
 	return {
 		id,
 		name,

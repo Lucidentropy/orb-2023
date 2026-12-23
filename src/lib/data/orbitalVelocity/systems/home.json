@@ -2,7 +2,6 @@
 	"orb-prime": {
 		"name": "Orb Prime",
 		"description": "The home planet: mostly ocean, with ice at both poles.",
-		"landable": true,
 		"shipyard": true,
 		"outfitter": true,
 		"x": 1900,

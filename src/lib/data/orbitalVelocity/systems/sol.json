@@ -2,7 +2,6 @@
 	"sol-sun": {
 		"name": "Sun",
 		"description": "The original. Don’t look straight at it.",
-		"landable": false,
 		"shipyard": false,
 		"outfitter": false,
 		"x": 0,
@@ -39,7 +38,6 @@
 	"sol-mercury": {
 		"name": "Mercury",
 		"description": "Small, hot, and covered in holes.",
-		"landable": true,
 		"shipyard": false,
 		"outfitter": false,
 		"x": 690,
@@ -127,7 +125,6 @@
 	"sol-earth": {
 		"name": "Earth",
 		"description": "Where everybody’s from. The traffic is as bad as you remember.",
-		"landable": true,
 		"shipyard": true,
 		"outfitter": true,
 		"x": 1380,
@@ -205,7 +202,6 @@
 	"sol-moon": {
 		"name": "Moon",
 		"description": "Still has the footprints.",
-		"landable": true,
 		"shipyard": false,
 		"outfitter": false,
 		"x": 0,
@@ -251,7 +247,6 @@
 	"sol-mars": {
 		"name": "Mars",
 		"description": "Red, dusty, and finally has decent coffee.",
-		"landable": true,
 		"shipyard": false,
 		"outfitter": true,
 		"x": 1740,
@@ -345,7 +340,6 @@
 	"sol-jupiter": {
 		"name": "Jupiter",
 		"description": "The big one, with a storm older than most countries.",
-		"landable": false,
 		"shipyard": false,
 		"outfitter": false,
 		"x": 2830,
@@ -410,7 +404,6 @@
 	"sol-saturn": {
 		"name": "Saturn",
 		"description": "Everyone’s favorite, and it knows.",
-		"landable": false,
 		"shipyard": false,
 		"outfitter": false,
 		"x": 3420,
@@ -471,7 +464,6 @@
 	"sol-uranus": {
 		"name": "Uranus",
 		"description": "Lies on its side. Go on, get the joke over with.",
-		"landable": false,
 		"shipyard": false,
 		"outfitter": false,
 		"x": 3960,
@@ -531,7 +523,6 @@
 	"sol-neptune": {
 		"name": "Neptune",
 		"description": "Cold, blue, and the windiest place around.",
-		"landable": false,
 		"shipyard": false,
 		"outfitter": false,
 		"x": 4400,
