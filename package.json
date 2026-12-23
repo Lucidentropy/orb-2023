@@ -9,7 +9,7 @@
 	"postinstall": "npm run build",
 	"scripts": {
 		"start": "node --env-file=.env build",
-		"dev": "vite dev",
+		"dev": "node scripts/dev.mjs",
 		"play": "vite dev --config vite.play.config.ts",
 		"build": "vite build",
 		"preview": "vite preview",

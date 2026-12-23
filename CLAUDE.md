@@ -173,7 +173,8 @@ clanorb.com is self-hosted. **"The laptop"** always means the server in the main
 
 SvelteKit 2, Svelte 5, TypeScript (strict), Tailwind 4, Postgres (cache), `adapter-node`.
 
-- `npm run dev`: dev server
+- `npm run dev`: dev server (5173), plus the `play` server (5175), which has no hot reload
+- `npm run play`: the `play` server on its own
 - `npm run build`, then `npm start`: production build
 - `npm run check`: type check
 - `npm run lint`: ESLint and Prettier
