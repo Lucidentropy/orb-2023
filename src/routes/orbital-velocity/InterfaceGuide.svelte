@@ -149,7 +149,7 @@
 		place.y +=
 			drawTarget(
 				ctx,
-				{ name: 'Orb Prime', detail: 'Planet', distance: 1240, wire: null },
+				{ name: 'Orb Prime', owner: 'Crown Registry', detail: 'Planet', distance: 1240, wire: null },
 				place,
 				palette,
 				0,

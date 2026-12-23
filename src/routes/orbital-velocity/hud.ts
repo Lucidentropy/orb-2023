@@ -1,5 +1,4 @@
 import type { PartHealth } from '$lib/orbitalVelocity/combat';
-import { drawBrackets } from './targeting';
 import { drawSideWire, drawWire } from './wireframe';
 
 /** Everything the instruments are drawn in, read from the tokens in gameUi.css. */
@@ -100,6 +99,8 @@ export interface HudTarget {
 	detail: string;
 	distance: number;
 	wire: Float32Array | null;
+	/** Who it flies for, or who runs it. Empty for a place nobody does. */
+	owner: string;
 	/** How much shield and hull it has left, 0 to 1, for a ship that has been in a fight. */
 	condition?: { shield: number; hull: number } | null;
 	/** It's shooting at the player. */
@@ -243,6 +244,8 @@ export function drawCourse(
 
 /** A box with a ship or place in it, without its wireframe. */
 const SUBJECT_HEIGHT = COURSE_ROW + 76;
+/** The line in the target's box for who it belongs to. */
+const OWNER_ROW = 16;
 /** The smallest a wireframe is worth drawing. */
 const LEAST_PICTURE = 44;
 /** The own ship is seen from its side, so it can do with less. */
@@ -292,7 +295,7 @@ export function layoutHud(
 ): HudLayout {
 	const above = gap * 2 + HUD_NAME_HEIGHT + radar + bars * ROW + 9 + COURSE_ROW * 4 + 12 + seam * 4;
 	const boxes = own ? 2 : 1;
-	const fixed = above + boxes * SUBJECT_HEIGHT + (boxes - 1) * seam;
+	const fixed = above + boxes * SUBJECT_HEIGHT + OWNER_ROW + (boxes - 1) * seam;
 	const scale = Math.max(1, Math.min(wanted, room / (fixed + boxes * LEAST_PICTURE)));
 	const spare = room / scale - fixed;
 	if (own && spare < 0) return layoutHud(wanted, room, radar, bars, { gap, seam, own: false });
@@ -307,7 +310,14 @@ function drawSubject(
 	ctx: CanvasRenderingContext2D,
 	title: string,
 	corner: string,
-	{ name, detail, condition, hostile, disabled }: Omit<HudTarget, 'distance' | 'wire'>,
+	{
+		name,
+		detail,
+		owner,
+		condition,
+		hostile,
+		disabled
+	}: Omit<HudTarget, 'distance' | 'wire' | 'owner'> & { owner?: string },
 	place: Place,
 	palette: HudPalette,
 	picture: number,
@@ -317,7 +327,8 @@ function drawSubject(
 	const { x, y, width } = place;
 	const { highlight, letters, ink, low } = palette;
 	const top = y + COURSE_ROW + 4;
-	const height = SUBJECT_HEIGHT + picture;
+	const more = owner === undefined ? 0 : OWNER_ROW;
+	const height = SUBJECT_HEIGHT + picture + more;
 	const middle = x + width / 2;
 	const mood = disabled ? palette.disabled : hostile ? low : highlight;
 	ctx.save();
@@ -336,9 +347,10 @@ function drawSubject(
 	ctx.fillStyle = disabled ? palette.disabled : ink;
 	ctx.font = `17px ${letters}`;
 	ctx.fillText(name, middle, top + picture + 25, width - PAD * 2);
-	ctx.fillStyle = mood;
 	ctx.font = `14px ${letters}`;
-	ctx.fillText(detail, middle, top + picture + 42, width - PAD * 2);
+	if (owner) ctx.fillText(owner, middle, top + picture + 42, width - PAD * 2);
+	ctx.fillStyle = mood;
+	ctx.fillText(detail, middle, top + picture + 42 + more, width - PAD * 2);
 	if (condition) {
 		// Its shield over its hull, as two thin bars.
 		const wide = width - PAD * 2;
@@ -347,7 +359,7 @@ function drawSubject(
 			[condition.hull, palette.hull]
 		];
 		rows.forEach(([share, color], row) => {
-			const y = top + picture + 50 + row * 7;
+			const y = top + picture + 50 + more + row * 7;
 			ctx.fillStyle = palette.well;
 			ctx.fillRect(x + PAD, y, wide, 4);
 			ctx.fillStyle = color;
@@ -382,14 +394,13 @@ export function drawTarget(
 			palette,
 			picture,
 			(x, y) => {
-				drawBrackets(ctx, x, y, picture / 2, 8);
 				ctx.strokeStyle = disabled ? palette.disabled : palette.highlight;
 				if (wire) drawWire(ctx, wire, x, y, picture / 2 - 6, seconds);
 			}
 		);
 	}
 	const { x, y, width } = place;
-	const height = SUBJECT_HEIGHT + picture;
+	const height = SUBJECT_HEIGHT + OWNER_ROW + picture;
 	ctx.save();
 	drawBox(ctx, place, height, palette);
 	caption(ctx, 'Target', x + PAD, y + 2 + COURSE_ROW, palette);

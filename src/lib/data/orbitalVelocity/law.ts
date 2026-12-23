@@ -21,11 +21,14 @@ type Standing = PilotSave['standing'];
  * faction's ships, its enemies like and its allies hold against them.
  */
 export const RELATIONS: Record<FactionId, { allies: FactionId[]; enemies: FactionId[] }> = {
-	white: { allies: ['blue', 'gold'], enemies: ['pirates'] },
-	blue: { allies: ['white'], enemies: ['pirates', 'red'] },
-	gold: { allies: ['white'], enemies: ['pirates'] },
-	red: { allies: [], enemies: ['pirates', 'blue'] },
-	pirates: { allies: [], enemies: ['white', 'blue', 'gold', 'red'] }
+	white: { allies: ['blue', 'gold', 'rose'], enemies: ['pirates'] },
+	blue: { allies: ['white', 'teal'], enemies: ['pirates', 'red'] },
+	gold: { allies: ['white', 'green'], enemies: ['pirates'] },
+	red: { allies: [], enemies: ['pirates', 'blue', 'teal'] },
+	pirates: { allies: [], enemies: ['white', 'blue', 'gold', 'red', 'green', 'teal'] },
+	green: { allies: ['gold'], enemies: ['pirates'] },
+	rose: { allies: ['white'], enemies: [] },
+	teal: { allies: ['blue'], enemies: ['pirates', 'red'] }
 };
 
 /** The share of a change in standing with a faction that its allies feel too, and its enemies the other way. */

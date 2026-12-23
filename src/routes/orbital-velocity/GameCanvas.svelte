@@ -3891,9 +3891,11 @@
 			targetShip && ship && traders.has(targetShip) && effectsOf(ownShip).scanFaction
 				? jammingText(npcJamming(targetShip, ship.shipClass, factions.get(targetShip)))
 				: '';
-		if (targetShip && ship)
+		if (targetShip && ship) {
+			const faction = factions.get(targetShip);
 			return {
 				name: nameOf(targetShip),
+				owner: faction ? FACTIONS[faction].name : 'Independent',
 				detail:
 					`${SHIPS[ship.shipClass].name} · ${sizeClassOf(SHIPS[ship.shipClass]).name}` +
 					(effectsOf(ownShip).scanCargo && traders.has(targetShip) && !combat.wingmateOf(targetShip)
@@ -3906,9 +3908,12 @@
 				hostile: combat.isHostile(targetShip),
 				disabled: down ? DOWN_LABELS[down] : undefined
 			};
+		}
 		if (!target) return null;
+		const runBy = target.landable && !target.gateway ? portFaction(target, system) : null;
 		return {
 			name: target.name,
+			owner: runBy ? FACTIONS[runBy].name : '',
 			detail: holdings.surveys.includes(target.id) && canSurvey(target) ? surveyText(target) : kindOf(target),
 			distance: distanceTo(target, me),
 			wire: wires.object(target)

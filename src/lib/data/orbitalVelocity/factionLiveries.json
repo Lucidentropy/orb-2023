@@ -86,5 +86,64 @@
 				"marking": [0.6, 0.5, 0.3]
 			}
 		}
+	],
+	"green": [
+		{
+			"weight": 3,
+			"colors": {
+				"hull": [0.62, 0.63, 0.6],
+				"plating": [0.3, 0.32, 0.3],
+				"trim": "faction",
+				"marking": "faction"
+			}
+		},
+		{
+			"weight": 1,
+			"colors": {
+				"hull": [0.04, 0.1, 0.05],
+				"plating": [0.5, 0.5, 0.47],
+				"marking": "faction"
+			}
+		}
+	],
+	"rose": [
+		{
+			"weight": 3,
+			"colors": {
+				"hull": [0.07, 0.07, 0.09],
+				"plating": [0.14, 0.14, 0.17],
+				"trim": [0.4, 0.4, 0.44],
+				"marking": "faction"
+			}
+		},
+		{
+			"weight": 1,
+			"colors": {
+				"hull": [0.5, 0.5, 0.54],
+				"plating": [0.08, 0.08, 0.1],
+				"marking": "faction"
+			}
+		}
+	],
+	"teal": [
+		{
+			"weight": 3,
+			"colors": {
+				"hull": [0.2, 0.17, 0.13],
+				"plating": [0.09, 0.08, 0.07],
+				"trim": "faction",
+				"marking": "faction",
+				"crates": [0.25, 0.2, 0.14],
+				"otherCrates": "faction"
+			}
+		},
+		{
+			"weight": 1,
+			"colors": {
+				"hull": [0.34, 0.33, 0.3],
+				"plating": "faction",
+				"marking": [0.6, 0.45, 0.05]
+			}
+		}
 	]
 }

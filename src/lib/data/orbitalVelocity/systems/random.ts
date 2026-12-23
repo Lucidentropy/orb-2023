@@ -13,6 +13,8 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 	generateSystem(
 		{
 			id: 'tidewrack',
+			faction: 'rose',
+			traffic: { factions: { rose: 2, white: 1, gold: 1 } },
 			name: 'Tidewrack',
 			map: { x: 100, y: 80 },
 			links: ['home', 'ashfall', 'lantern', 'redeye'],
@@ -26,6 +28,8 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 	generateSystem(
 		{
 			id: 'quillon',
+			faction: 'green',
+			traffic: { factions: { green: 3, gold: 1, white: 1 } },
 			name: 'Quillon',
 			map: { x: -105, y: 85 },
 			links: ['home', 'sol', 'ember', 'rivet'],
@@ -50,6 +54,8 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 	generateSystem(
 		{
 			id: 'ember',
+			faction: 'green',
+			traffic: { factions: { green: 3, gold: 1, white: 1 } },
 			name: 'Low Ember',
 			map: { x: -20, y: 170 },
 			links: ['quillon', 'shoal'],
@@ -74,6 +80,8 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 	generateSystem(
 		{
 			id: 'lantern',
+			faction: 'rose',
+			traffic: { factions: { rose: 2, white: 1, gold: 1 } },
 			name: 'Lantern',
 			map: { x: 235, y: 15 },
 			links: ['tidewrack', 'ashfall', 'skint'],

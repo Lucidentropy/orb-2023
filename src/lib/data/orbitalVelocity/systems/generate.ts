@@ -25,7 +25,7 @@ import { savedClasses } from '../systemClasses';
 import { DEFAULT_TRAFFIC, savedTraffic } from '../traffic';
 
 /** What to make a system out of. The same recipe always gives the same system. */
-export interface SystemRecipe extends Pick<StarSystem, 'id' | 'name' | 'map' | 'links'> {
+export interface SystemRecipe extends Pick<StarSystem, 'id' | 'name' | 'map' | 'links' | 'faction'> {
 	seed: number;
 	/** How many of each, [min, max]. */
 	planets: [number, number];
@@ -312,6 +312,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		name,
 		map,
 		links,
+		...(recipe.faction ? { faction: recipe.faction } : {}),
 		// Only now, so that an edit doesn't move anything else.
 		objects: withAdded(
 			saved,

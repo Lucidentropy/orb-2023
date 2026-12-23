@@ -251,7 +251,7 @@
 				How each faction feels about you. Disabling, boarding or destroying their ships lowers it
 				with them and their allies, and raises it a little with their enemies. Low enough and a
 				faction’s ports turn you away and its warships open fire, and lower still it sends ships
-				after you. Most do that at −50 and −80. Red and White have less patience, and Gold more.
+				after you. Most do that at −50 and −80, and the Codex has each faction’s own numbers.
 			</p>
 			<dl class="m-0 grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2">
 				{#each standings as { id, name, level } (id)}

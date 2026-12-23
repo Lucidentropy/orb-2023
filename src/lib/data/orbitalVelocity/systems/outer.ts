@@ -33,6 +33,13 @@ const GUTTER: Partial<SystemTraffic> = {
 	groups: { 'attack-raiders': 6, smugglers: 1 }
 };
 
+/** Strata's corner of the Reach: its own ore haulers and miners, with Bastion looking in. */
+const STRATA: Partial<SystemTraffic> = {
+	...HALLAM,
+	factions: { teal: 3, gold: 1, blue: 0.5 },
+	groups: { miners: 2, 'traders-heavy': 1.5, 'traders-light': 0.5 }
+};
+
 const SHOALS: Partial<SystemTraffic> = {
 	most: 4,
 	every: [10, 30],
@@ -90,6 +97,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	}),
 	hallam({
 		id: 'slagheap',
+		faction: 'teal',
+		traffic: STRATA,
 		name: 'Slagheap',
 		map: { x: -360, y: -150 },
 		links: ['rivet', 'hallamgate', 'boltwell', 'muster'],
@@ -100,6 +109,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	}),
 	hallam({
 		id: 'boltwell',
+		faction: 'teal',
+		traffic: STRATA,
 		name: 'Boltwell',
 		map: { x: -530, y: -125 },
 		links: ['hallamgate', 'slagheap', 'foundry'],
@@ -110,6 +121,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	}),
 	hallam({
 		id: 'foundry',
+		faction: 'teal',
+		traffic: STRATA,
 		name: 'Foundry Row',
 		map: { x: -560, y: 25 },
 		links: ['hallamgate', 'boltwell', 'tally'],

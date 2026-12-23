@@ -1,4 +1,6 @@
 import type {
+	Faction,
+	FactionId,
 	Planet,
 	ShipClassId,
 	SystemObject,
@@ -11,6 +13,8 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import type { CodexEdit, EditableKind } from './codexEdits';
 import { FACTIONS } from './factions';
+import { RELATIONS } from './law';
+import { factionOf } from './regions';
 import { SHIP_MAKERS } from './makers';
 import { classLabel, classTag, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { outfitClass } from './systemClasses';
@@ -27,6 +31,8 @@ export interface CodexEntry {
 	id: string;
 	name: string;
 	description?: string;
+	/** A second, quieter paragraph. */
+	note?: string;
 	/** Short label and value pairs. */
 	facts: [string, string][];
 	/** Set when the entry can be changed from the Codex, with what it has now. */
@@ -144,6 +150,28 @@ export function weaponFacts(weapon: Weapon): [string, string][] {
 }
 
 const listed = (names: string[], none: string) => names.join(', ') || none;
+
+/** Who a faction is and how it treats a pilot, as label and value pairs. */
+function factionFacts({ id, kind, seat, slogan, work, law }: Faction): [string, string][] {
+	const { allies, enemies } = RELATIONS[id];
+	const runs = SYSTEMS.filter((system) => factionOf(system) === id).length;
+	const named = (ids: FactionId[]) =>
+		listed(
+			ids.map((other) => FACTIONS[other].name),
+			'None'
+		);
+	return [
+		['Kind', kind],
+		['Run from', seat],
+		...(slogan ? [['Slogan', `“${slogan}”`] as [string, string]] : []),
+		['Runs', runs ? `${runs} ${runs === 1 ? 'system' : 'systems'}` : 'No systems of its own'],
+		['Allies', named(allies)],
+		['Enemies', named(enemies)],
+		['Hires for', work.join(', ')],
+		['Turns hostile at', `${law.hostile} standing`.replace('-', '−')],
+		['Hunts at', `${law.hunted} standing`.replace('-', '−')]
+	];
+}
 
 function placeKind(object: SystemObject): string {
 	if (object.kind === 'phenomenon') return PHENOMENA[object.phenomenon].name;
@@ -382,17 +410,26 @@ export function codexSections(admin = false): CodexSection[] {
 		{
 			id: 'factions',
 			title: 'Factions',
-			entries: Object.values(FACTIONS).map(({ id, name, liveries }) => ({
-				id,
-				name,
+			entries: Object.values(FACTIONS).map((faction) => ({
+				id: faction.id,
+				name: faction.name,
+				description: faction.description,
+				note: faction.background,
 				edit: 'faction',
-				values: { name },
+				values: {
+					name: faction.name,
+					description: faction.description,
+					background: faction.background
+				},
 				facts: [
-					['Liveries', liveries.length ? String(liveries.length) : 'None'],
+					...factionFacts(faction),
+					['Liveries', faction.liveries.length ? String(faction.liveries.length) : 'None'],
 					[
 						'Named pilots',
 						listed(
-							SPECIAL_PILOTS.filter((pilot) => pilot.faction === id).map((pilot) => pilot.name),
+							SPECIAL_PILOTS.filter((pilot) => pilot.faction === faction.id).map(
+								(pilot) => pilot.name
+							),
 							'None'
 						)
 					]

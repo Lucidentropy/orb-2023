@@ -31,7 +31,8 @@ import { WEAPON_EDITIONS, WEAPONS, withEdition } from './weapons';
 function factionCharts(
 	id: OutfitId,
 	faction: FactionId,
-	place: string
+	place: string,
+	price = 30000
 ): Outfit {
 	return {
 		id,
@@ -39,7 +40,7 @@ function factionCharts(
 		name: `${FACTIONS[faction].name} charts`,
 		description: `Fills in every system ${FACTIONS[faction].name} runs on your map: ${place}, whether you’ve been there or not.`,
 		mass: 1,
-		price: 30000,
+		price,
 		mount: null,
 		weapon: null,
 		effects: { chartsOf: [faction] }
@@ -1119,6 +1120,9 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	'charts-blue': factionCharts('charts-blue', 'blue', 'the navy’s space'),
 	'charts-gold': factionCharts('charts-gold', 'gold', 'the trade lanes'),
 	'charts-red': factionCharts('charts-red', 'red', 'the frontier'),
+	'charts-teal': factionCharts('charts-teal', 'teal', 'the ore fields of the Reach', 16000),
+	'charts-green': factionCharts('charts-green', 'green', 'the farm systems', 12000),
+	'charts-rose': factionCharts('charts-rose', 'rose', 'the relay systems', 12000),
 	'survey-probes': {
 		id: 'survey-probes',
 		group: 'electronics',

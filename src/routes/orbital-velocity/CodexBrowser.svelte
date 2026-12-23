@@ -106,7 +106,12 @@
 			</div>
 		</form>
 	{:else}
-		<EntryDetails name={item.name} description={item.description} facts={item.facts} />
+		<EntryDetails
+			name={item.name}
+			description={item.description}
+			note={item.note}
+			facts={item.facts}
+		/>
 	{/if}
 {/snippet}
 
