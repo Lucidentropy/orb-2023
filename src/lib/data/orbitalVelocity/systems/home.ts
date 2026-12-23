@@ -1,4 +1,3 @@
-import { dev } from '$app/environment';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { asteroidCounts, savedCounts } from '../asteroids';
 import { seededRandom } from '$lib/orbitalVelocity/random';
@@ -7,7 +6,7 @@ import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
 import { savedClasses } from '../systemClasses';
-import { savedTraffic } from '../traffic';
+import { DEFAULT_TRAFFIC, savedTraffic } from '../traffic';
 import { hypergate } from './gates';
 import { starFor } from './generate';
 import home from './home.json';
@@ -16,7 +15,7 @@ export const HOME_SYSTEM: StarSystem = {
 	id: 'home',
 	name: 'Home',
 	map: { x: 0, y: 0 },
-	links: ['ashfall', 'tidewrack', 'quillon', ...(dev ? ['testbed'] : [])],
+	links: ['ashfall', 'tidewrack', 'quillon'],
 	objects: withAdded(home, [
 		'home-star' in home
 			? placePlanet('home-star', home['home-star'])
@@ -33,7 +32,21 @@ export const HOME_SYSTEM: StarSystem = {
 		})
 	]),
 	light: savedLight(home),
-	traffic: savedTraffic(home),
+	// A trading hub: freighters and liners in and out all day, and a patrol now and then.
+	traffic: savedTraffic(home, {
+		...DEFAULT_TRAFFIC,
+		most: 9,
+		every: [6, 16],
+		fleets: 0.08,
+		factions: { gold: 3, white: 2, blue: 0.7 },
+		groups: {
+			'traders-light': 5,
+			'traders-heavy': 1.5,
+			passengers: 2,
+			miners: 0.6,
+			'military-patrols': 0.3
+		}
+	}),
 	classes: savedClasses(home),
 	sky: {
 		seed: 7,

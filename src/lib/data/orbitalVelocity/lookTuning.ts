@@ -60,7 +60,8 @@ const SURFACES: SurfaceControls = {
 			ranges: later(share('Mountain chains')),
 			snow: later(share('Snow on mountains')),
 			rivers: later(share('Rivers and lakes')),
-			tundra: later(share('Tundra'))
+			tundra: later(share('Tundra')),
+			shine: later(share('Sea reflections'))
 		},
 		colors: {
 			deep: 'Deep sea',

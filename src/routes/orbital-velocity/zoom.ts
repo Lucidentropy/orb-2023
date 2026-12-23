@@ -28,6 +28,9 @@ const SETTLE_AFTER = 0.12;
 const EASE = 0.09;
 const SETTLE_EASE = 0.16;
 
+/** How far and how close the view can get in the Sandbox, whatever the ship. */
+const FREE = { farthest: 0.03, closest: 12 };
+
 /** How many times closer turning the wheel gets. */
 export const wheelFactor = ({ deltaY, deltaMode }: WheelEvent): number =>
 	Math.exp(-deltaY * UNIT_PIXELS[deltaMode] * SPEED);
@@ -51,14 +54,30 @@ export class Zoom {
 	/** The log of what the wheel has been turned to, against where the view starts for the ship. */
 	private wanted = 0;
 	private sinceWheel = Infinity;
+	/** A zoom that has nothing to do with the ship, or null to go by the ship's. */
+	private held: number | null = null;
+
+	/** `free` lets the wheel go past the limits, as in the Sandbox. */
+	constructor(private free = false) {}
+
+	/** Zooms to anything, or back to what suits the ship. */
+	hold(zoom: number | null): void {
+		this.held = zoom && Math.min(FREE.closest, Math.max(FREE.farthest, zoom));
+		if (!zoom) this.wanted = 0;
+	}
 
 	wheel(event: WheelEvent): void {
+		if (this.free) return this.hold((this.held ?? this.now) * wheelFactor(event));
 		this.wanted += Math.log(wheelFactor(event));
 		this.sinceWheel = 0;
 	}
 
 	/** `length` is how long the ship is at normal size, which limits how close the view can get. */
 	step(dt: number, length: number): void {
+		if (this.held !== null) {
+			this.now = easeZoom(this.now, this.held, dt, SETTLE_EASE);
+			return;
+		}
 		const start = startZoom(length);
 		const nearest = Math.log(Math.min(CLOSEST * start, LONGEST_LENGTH / length) / start);
 		const out =

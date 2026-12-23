@@ -142,7 +142,7 @@
 		place.y +=
 			drawCourse(
 				ctx,
-				{ destination: 'Ashfall', jumps: 2, next: 'Testbed', status: 'Fly 1,200 further out' },
+				{ destination: 'Ashfall', jumps: 2, next: 'Tidewrack', status: 'Fly 1,200 further out' },
 				place,
 				palette
 			) + 4;

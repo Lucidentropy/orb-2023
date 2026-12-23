@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { STAR_COLORS } from '$lib/data/orbitalVelocity/space';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
@@ -20,6 +20,8 @@
 		href?: string;
 		/** Asked first, with Yes and No to pick from, before it does anything. */
 		confirm?: string;
+		/** Makes the item a group, which shows these in place of the menu when it's picked. */
+		items?: Item[];
 	}
 
 	interface Choice {
@@ -42,9 +44,11 @@
 		calm: boolean;
 		/** How big the game is shown, in the top right corner. */
 		view: Choice[];
+		/** Opens the change log, from the corner of the menu. */
+		changes: Pick<Item, 'action' | 'href'>;
 	}
 
-	let { items, started, system, loading, note, behind, calm, view }: Props = $props();
+	let { items, started, system, loading, note, behind, calm, view, changes }: Props = $props();
 
 	/** Tells the play server, which never refreshes by itself, from the usual dev server. */
 	const edition = $derived.by(() => {
@@ -81,9 +85,29 @@
 	/** The item waiting for Yes or No. */
 	let confirming = $state<number | null>(null);
 
+	/** The label of the group that is open, or null on the menu itself. */
+	let group = $state<string | null>(null);
+
+	/** The open group's items with a way back, or the menu itself. */
+	let listed: Item[] = $derived.by(() => {
+		const inside = items.find(({ label }) => label === group)?.items;
+		if (inside) return [...inside, { label: 'Back', action: () => openGroup(null) }];
+		return items.map((item) =>
+			item.items ? { ...item, action: () => openGroup(item.label) } : item
+		);
+	});
+
+	/** Goes into a group, or back out with null, which leaves the marker on the group. */
+	function openGroup(label: string | null) {
+		const from = items.findIndex((item) => item.label === group);
+		group = label;
+		confirming = null;
+		void tick().then(() => focusItem(label === null ? Math.max(from, 0) : 0));
+	}
+
 	/** Items as shown, with Yes and No in place of the settings of the one being confirmed. */
 	let shown: Item[] = $derived(
-		items.map((item, i) =>
+		listed.map((item, i) =>
 			i === confirming && item.confirm
 				? {
 						...item,
@@ -110,7 +134,7 @@
 	let list: HTMLUListElement;
 	let active = $state(0);
 
-	const heightOf = (index: number) => (index - (items.length - 1) / 2) * STEP;
+	const heightOf = (index: number) => (index - (listed.length - 1) / 2) * STEP;
 
 	$effect(() => {
 		if (behind || loading !== null) return;
@@ -132,6 +156,7 @@
 
 	/** Works wherever the focus is, apart from what uses the arrows itself. */
 	function onkeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape' && group !== null && !behind) return openGroup(null);
 		const steps = { ArrowDown: 1, ArrowUp: -1 }[event.key];
 		const across = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
 		if (!(steps || across) || behind || event.defaultPrevented) return;
@@ -145,8 +170,8 @@
 		}
 		event.preventDefault();
 		let next = active;
-		do next = (next + steps + items.length) % items.length;
-		while (items[next].disabled && next !== active);
+		do next = (next + steps + listed.length) % listed.length;
+		while (listed[next].disabled && next !== active);
 		focusItem(next);
 	}
 
@@ -275,7 +300,7 @@
 			</div>
 		</header>
 
-		<div class="orbit relative shrink-0 grow" style:--rows={items.length}>
+		<div class="orbit relative shrink-0 grow" style:--rows={listed.length}>
 			<div class="sky absolute inset-y-0" aria-hidden="true">
 				<div class="center">
 					{#if !started}
@@ -366,9 +391,22 @@
 			<button class="choice seed-copy" onclick={copySeed}>{copied ? 'Copied' : 'Copy'}</button>
 		</div>
 	{/if}
-	<p class="pointer-events-none absolute right-4 bottom-2 m-0 text-xs text-orb-subtle">
-		v{VERSION}
-	</p>
+	<div
+		class={[
+			'absolute right-4 bottom-2 z-2 flex items-center gap-3 text-xs text-orb-subtle transition-opacity duration-200',
+			zoomed && 'pointer-events-none opacity-0'
+		]}
+	>
+		<svelte:element
+			this={changes.href ? 'a' : 'button'}
+			href={changes.href}
+			data-sveltekit-noscroll={changes.href ? '' : undefined}
+			data-sveltekit-keepfocus={changes.href ? '' : undefined}
+			class="changes"
+			onclick={changes.action}>Change log</svelte:element
+		>
+		<span>v{VERSION}</span>
+	</div>
 </section>
 
 <style>
@@ -565,6 +603,21 @@
 		border-bottom-color: var(--orb-highlight);
 		color: white;
 		outline: none;
+	}
+
+	.changes {
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		color: var(--orb-muted);
+		font-size: inherit;
+		text-decoration: underline;
+		outline: none;
+	}
+
+	.changes:is(:hover, :focus-visible) {
+		color: white;
 	}
 
 	.choice:is(:hover, :focus-visible) {

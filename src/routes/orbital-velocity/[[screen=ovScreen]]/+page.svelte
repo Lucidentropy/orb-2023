@@ -9,6 +9,7 @@
 		VIEW_COOKIE
 	} from '$lib/data/orbitalVelocity/viewSize';
 	import { NEW_PILOT } from '$lib/data/orbitalVelocity/pilotSave';
+	import { SANDBOX_SYSTEM } from '$lib/data/orbitalVelocity/sandbox';
 	import type { PilotSave } from '$lib/types/orbitalVelocity';
 	import GameCanvas from '../GameCanvas.svelte';
 
@@ -20,6 +21,19 @@
 	let left = $state.raw<PilotSave | null>(null);
 	/** An admin is playing as a new pilot, which isn't saved. */
 	let trial = $state(false);
+
+	/** A developer is in the Sandbox, with a copy of their own ship. */
+	let sandbox = $state(false);
+
+	/** Who's playing: the saved pilot, a new one, or whoever visits the Sandbox. */
+	function pilotNow(own: PilotSave): PilotSave {
+		if (trial) return NEW_PILOT;
+		const pilot = left ?? own;
+		if (!sandbox) return pilot;
+		const ship = { ...pilot.ship };
+		delete ship.fuel;
+		return { ...NEW_PILOT, system: SANDBOX_SYSTEM, landed: null, introduced: true, ship };
+	}
 
 	/** Set while reloading after a code change, which only happens on the dev server. */
 	const RELOADED = 'ov-reloaded';
@@ -86,7 +100,7 @@
 		{/if}
 		{#key visit}
 			<GameCanvas
-				account={data.account && { ...data.account, pilot: trial ? NEW_PILOT : (left ?? data.account.pilot) }}
+				account={data.account && { ...data.account, pilot: pilotNow(data.account.pilot) }}
 				rights={data.rights}
 				small={!data.fillPage}
 				returned={visit > 0}
@@ -95,11 +109,16 @@
 					trial = true;
 					visit++;
 				}}
+				{sandbox}
+				onsandbox={() => {
+					sandbox = true;
+					visit++;
+				}}
 				onresize={resize}
 				header={data.fillPage ? { hidden: data.hideHeader, toggle: toggleHeader } : null}
 				onquit={(pilot) => {
-					if (!trial) left = pilot;
-					trial = false;
+					if (!trial && !sandbox) left = pilot;
+					trial = sandbox = false;
 					visit++;
 				}}
 			/>

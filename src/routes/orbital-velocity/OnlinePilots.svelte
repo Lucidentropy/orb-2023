@@ -20,7 +20,8 @@
 		)
 	);
 
-	function whereIs({ at }: OnlinePilot): { place: string; doing: string } {
+	function whereIs({ at, sandbox }: OnlinePilot): { place: string; doing: string } {
+		if (sandbox) return { place: 'Playing in the sandbox', doing: '' };
 		if (!at) return { place: 'Joining', doing: '' };
 		const system = findSystem(at.system);
 		if (!system) return { place: 'In hyperspace', doing: '' };

@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { verifyGameToken } from '$lib/server/auth/gameTokens';
+import { noteOwnAddress } from '$lib/server/games/ownAddress';
 import { gameDefinitions } from '$lib/server/games/registry';
 import {
 	GameCloseCode,
@@ -95,6 +96,7 @@ export function attachGameHubOnListen(): void {
 export function handleGameUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): boolean {
 	const match = PATH.exec(new URL(req.url ?? '/', 'http://localhost').pathname);
 	if (!match) return false;
+	noteOwnAddress(req.socket);
 	socket.on('error', () => {});
 	const game = gameDefinitions.get(match[1]);
 	if (!game || connections.size >= MAX_CONNECTIONS) {

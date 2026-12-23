@@ -274,9 +274,7 @@ function styleOf({ surface, rings }: Planet): PlanetStyle {
 }
 
 function seenIn(has: (system: StarSystem) => boolean): [string, string] {
-	const names = SYSTEMS.filter((system) => system.id !== 'testbed' && has(system)).map(
-		({ name }) => name
-	);
+	const names = SYSTEMS.filter(has).map(({ name }) => name);
 	return ['Seen in', names.join(', ') || 'Nowhere yet'];
 }
 

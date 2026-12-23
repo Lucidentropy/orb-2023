@@ -27,7 +27,9 @@ export const CHANGELOG: Release[] = [
 			'A ship you aren’t flying stays at the yard where you left it. Land there to fly it again, which leaves the other in its place, or to sell it.',
 			'The shipyard has a list of your ships that shows where each one is and what it’s fitted with.',
 			'Your cargo and passengers come with you when you change ships, so the other ship has to have room for them.',
-			'Red arrows at the edges of the view point at every hostile ship that’s out of sight, with how far away it is. The one you have targeted has brackets around its arrow.'
+			'Red arrows at the edges of the view point at every hostile ship that’s out of sight, with how far away it is. The one you have targeted has brackets around its arrow.',
+			'Home has more traffic: mostly traders and passenger ships, with a patrol now and then.',
+			'Named pilots and special ships turn up less often everywhere, and named pilots stay longer in a system before they move on.'
 		]
 	},
 	{

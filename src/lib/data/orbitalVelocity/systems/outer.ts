@@ -19,7 +19,7 @@ const CORDON: Partial<SystemTraffic> = {
 	most: 12,
 	every: [3, 8],
 	fleets: 0.5,
-	pilots: 0.02,
+	pilots: 0.005,
 	factions: { blue: 6, white: 1 },
 	groups: { 'military-patrols': 4, 'capital-fleets': 0.8 }
 };
@@ -28,7 +28,7 @@ const GUTTER: Partial<SystemTraffic> = {
 	most: 8,
 	every: [5, 14],
 	fleets: 0.35,
-	pilots: 0.06,
+	pilots: 0.015,
 	factions: { pirates: 1 },
 	groups: { 'attack-raiders': 6, smugglers: 1 }
 };

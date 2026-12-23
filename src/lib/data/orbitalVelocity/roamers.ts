@@ -3,7 +3,6 @@ import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { regionOf } from './regions';
 import { SPECIAL_PILOTS, type SpecialPilot } from './specialPilots';
 import { findSystem, SYSTEMS } from './systems';
-import { SPECIALS_SYSTEM } from './traffic';
 
 /** A named pilot who travels from system to system and is only ever found where they are. */
 export interface Roamer {
@@ -13,7 +12,7 @@ export interface Roamer {
 }
 
 /** Seconds a pilot stays in a system before moving on, shortest and longest. */
-export const ROAMER_STAY: [number, number] = [45, 120];
+export const ROAMER_STAY: [number, number] = [600, 1500];
 /** The last share of a stay, once they've picked where to go next. */
 const PLANNING = 0.5;
 /** Milliseconds from leaving one system to arriving in the next. */
@@ -62,7 +61,7 @@ interface Leg {
 }
 
 const allowed = ({ regions }: Roamer, { id, traffic }: StarSystem) =>
-	!!traffic && id !== SPECIALS_SYSTEM && (!regions || regions.includes(regionOf(id)?.id ?? ''));
+	!!traffic && (!regions || regions.includes(regionOf(id)?.id ?? ''));
 
 /** Each roamer's stays so far today, so any time can be looked up without walking from the start again. */
 const walks = new Map<string, { day: number; random: Random; legs: Leg[] }>();

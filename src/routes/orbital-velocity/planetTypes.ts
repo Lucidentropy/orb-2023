@@ -43,6 +43,7 @@ const NO_FLOOR = -10;
 const MATTE: Uniforms = {
 	uSheen: 0,
 	uGlint: 0,
+	uSea: 0,
 	uGlow: [0, 0, 0],
 	uSoftness: 0,
 	uFlow: 0,
@@ -122,7 +123,7 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 				points: [],
 				bump: 0.26,
 				floor: 0,
-				lighting: { ...MATTE, ...fine(12, 0.5, 0.25, 1), uGlint: 1 },
+				lighting: { ...MATTE, ...fine(12, 0.5, 0.25, 1), uGlint: 1, uSea: surface.shine },
 				detail: 'grain'
 			};
 		case 'gas':

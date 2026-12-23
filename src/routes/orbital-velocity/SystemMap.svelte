@@ -727,7 +727,11 @@
 					>
 						<span class="text-(--game-pilot)">★ {pilot.name}</span>
 						<span class="text-orb-subtle">
-							{system ? `In ${system.name}, ${doingOf(system, pilot)}` : 'In hyperspace'}
+							{#if pilot.sandbox}
+								Playing in the sandbox
+							{:else}
+								{system ? `In ${system.name}, ${doingOf(system, pilot)}` : 'In hyperspace'}
+							{/if}
 						</span>
 					</button>
 				{/each}

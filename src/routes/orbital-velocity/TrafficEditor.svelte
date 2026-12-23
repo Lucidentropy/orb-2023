@@ -15,7 +15,6 @@
 		ARRIVAL_SECONDS,
 		classOdds,
 		SHIP_GROUPS,
-		SPECIALS_SYSTEM,
 		TRAFFIC_NUMBERS,
 		usualWeight,
 		WEIGHT
@@ -36,10 +35,9 @@
 	let traffic = $derived(system.traffic!);
 	let start = $derived(saved[system.id]!);
 	let changed = $derived(JSON.stringify(traffic) !== JSON.stringify(start));
-	let specials = $derived(system.id === SPECIALS_SYSTEM);
 	let odds = $derived(
-		classOdds(traffic, specials, regionOf(system.id)?.maker)
-			.filter(([ship]) => specials || !ship.special)
+		classOdds(traffic, false, regionOf(system.id)?.maker)
+			.filter(([ship]) => !ship.special)
 			.toSorted(([a], [b]) => a.tier - b.tier || a.name.localeCompare(b.name))
 	);
 	let factionTotal = $derived(
@@ -65,7 +63,7 @@
 	/** Leaves out classes at their usual weight, so they follow it if it changes. */
 	function setShip(ship: ShipClass, weight: number) {
 		const ships = { ...traffic.ships, [ship.id]: weight };
-		if (Math.abs(weight - usualWeight(ship, specials)) < WEIGHT.step / 2) delete ships[ship.id];
+		if (Math.abs(weight - usualWeight(ship)) < WEIGHT.step / 2) delete ships[ship.id];
 		change({ ships });
 	}
 
@@ -156,7 +154,7 @@
 			id="ship-{ship.id}"
 			control={{ ...WEIGHT, label: ship.name }}
 			note={percent(share)}
-			value={traffic.ships[ship.id] ?? usualWeight(ship, specials)}
+			value={traffic.ships[ship.id] ?? usualWeight(ship)}
 			onchange={(value) => setShip(ship, value)}
 			{onrelease}
 		/>

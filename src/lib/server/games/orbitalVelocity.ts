@@ -17,7 +17,9 @@ import {
 	standingAfter
 } from '$lib/data/orbitalVelocity/record';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
+import { afterSwap, cantCarry, FLEET, fleetFull } from '$lib/data/orbitalVelocity/hangar';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
+import { discountAt } from '$lib/data/orbitalVelocity/law';
 import {
 	barOffersAt,
 	boardingOfferFor,
@@ -46,7 +48,14 @@ import {
 	fuelCapacityOf
 } from '$lib/data/orbitalVelocity/outfits';
 import { NEW_PILOT, newShip, readPilotSave, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
-import { afterPaying, canPay } from '$lib/data/orbitalVelocity/prices';
+import {
+	afterPaying,
+	canPay,
+	cantBuyShip,
+	shipPrice,
+	tradeInOf
+} from '$lib/data/orbitalVelocity/prices';
+import { SANDBOX_GAME } from '$lib/data/orbitalVelocity/sandbox';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
@@ -54,13 +63,20 @@ import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
 import { Markets } from '$lib/server/games/ovMarkets';
+import { SandboxRoom, type SandboxNews } from '$lib/server/games/sandboxRoom';
 import { getGameSave, writeGameSave } from '$lib/server/games/saves';
 import { markOvPlayer } from '$lib/server/auth/users';
-import type { GameDefinition, GamePlayer } from '$lib/types/games';
+import type {
+	GameDefinition,
+	GamePlayer,
+	GameRoomContext,
+	GameRoomHandlers
+} from '$lib/types/games';
 import type {
 	Gateway,
 	MissionNews,
 	MissionOffer,
+	OnlinePilot,
 	OrbitalVelocityServerMessage,
 	PilotSave,
 	SavedShip,
@@ -113,6 +129,11 @@ interface Account {
 	playedAt: number;
 	/** An admin trying the game as a new pilot, which leaves their own pilot alone. */
 	trial: boolean;
+	/**
+	 * Counts their changes of ship at a yard. Until their game's updates carry the count, they still
+	 * describe the ship they had, and nothing about the ship is taken from them.
+	 */
+	swaps: number;
 }
 
 /** The least time between two fight reports of a kind, in ms. */
@@ -205,14 +226,18 @@ function canMove({ ship, system, from }: Pilot, to: StarSystem | null, tests: bo
 const portOf = ({ ship, system }: Pilot): SystemObject | null =>
 	system?.objects.find((object) => object.landable && object.id === ship.landed) ?? null;
 
+/** Say who's in the Sandbox, simulated players aside, for the game's list of who's online. */
+const sandboxes = new Set<() => OnlinePilot[]>();
+
 /** Everyone flies in one shared room, and sees only the ships in their own system. */
-export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
+export const orbitalVelocity = {
 	slug: SLUG,
 	maxPlayers: 32,
 	shared: true,
 	allowGuests: true,
 	tickMs: 50,
-	createRoom(room) {
+	/** In the Sandbox nothing is read from an account or saved, and its scene has the missions. */
+	createRoom(room: GameRoomContext<OrbitalVelocityServerMessage>, inSandbox = false) {
 		const pilots = new Map<string, Pilot>();
 		const accounts = new Map<string, Account>();
 		/** Saves on their way to the database. */
@@ -224,7 +249,8 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 		const moved = new Set<StarSystem>();
 		let steppedAt = Date.now();
 		let ticks = 0;
-		const markets = new Markets();
+		const markets = new Markets(inSandbox);
+		const sandbox = inSandbox ? new SandboxRoom(followSandbox, room.players) : null;
 		let marketSavedAt = Date.now();
 		let board = boardTime(Date.now());
 		let crowd = crowdTime(Date.now());
@@ -252,15 +278,26 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			]
 		});
 
-		const online = (): OrbitalVelocityServerMessage => ({
-			type: 'online',
-			pilots: [...room.players.values()].map(({ id, name }) => {
+		const playing = (): OnlinePilot[] =>
+			[...room.players.values()].map(({ id, name }) => {
 				const pilot = pilots.get(id);
 				if (!pilot) return { id, name, at: null };
 				const { shipClass, landed, jumping } = pilot.ship;
 				return { id, name, at: { system: pilot.system?.id ?? null, shipClass, landed, jumping } };
-			})
-		});
+			});
+
+		const testing = (): OnlinePilot[] =>
+			playing().flatMap((one) => (sandbox!.isPerson(one.id) ? [{ ...one, sandbox: true }] : []));
+		if (sandbox) sandboxes.add(testing);
+
+		/** Someone with both the game and the Sandbox open is only listed in the game. */
+		const online = (): OrbitalVelocityServerMessage => {
+			const away = inSandbox ? [] : [...sandboxes].flatMap((list) => list());
+			return {
+				type: 'online',
+				pilots: [...playing(), ...away.filter(({ id }) => !room.players.has(id))]
+			};
+		};
 
 		/** Flies the traders in every system that has a player in it. Their moves go out every other tick. */
 		function moveTraffic(): void {
@@ -291,7 +328,8 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			day,
 			surveys,
 			licenses,
-			dominated
+			dominated,
+			hangar
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -303,19 +341,24 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			day,
 			surveys,
 			licenses,
-			dominated
+			dominated,
+			hangar
 		});
+
+		const postedAt = (system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] =>
+			sandbox?.offersAt(port, 'board') ?? boardAt(system, port, Date.now(), save.standing);
 
 		/** The market where a pilot is landed, the missions on its board and the ones people in its bar have. */
 		function sendPort(id: string, account: Account, pilot: Pilot): void {
 			const port = portOf(pilot);
 			const { save } = account;
 			if (!port || !pilot.system || !save) return;
-			const now = Date.now();
 			const open = (offer: MissionOffer) =>
 				!account.taken.has(offer.id) && !save.missions.some((mission) => mission.id === offer.id);
-			const offers = boardAt(pilot.system, port, now, save.standing).filter(open);
-			const bar = barOffersAt(pilot.system, port, now, save).filter(open);
+			const offers = postedAt(pilot.system, port, save).filter(open);
+			const inBar =
+				sandbox?.offersAt(port, 'bar') ?? barOffersAt(pilot.system, port, Date.now(), save);
+			const bar = inBar.filter(open);
 			for (const offer of bar) account.offered.set(offer.id, offer);
 			room.send(id, { type: 'port', port: port.id, prices: markets.pricesAt(port), offers, bar });
 		}
@@ -576,9 +619,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			const inPerson = typeof offerId === 'string' ? account.offered.get(offerId) : undefined;
 			const posted =
 				pilot?.system && port
-					? boardAt(pilot.system, port, Date.now(), save.standing).find(
-							(offer) => offer.id === offerId
-						)
+					? postedAt(pilot.system, port, save).find((offer) => offer.id === offerId)
 					: undefined;
 			// What a bar offers can only be taken there.
 			const here = inPerson?.source !== 'bar' || inPerson.from.port === port?.id;
@@ -638,6 +679,8 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 
 		/** A ship that was hailed has a job, if it's one of the few that do. */
 		function hailed(id: string, account: Account, shipId: unknown): void {
+			const given = sandbox?.offerFrom(shipId);
+			if (given) return propose(id, account, shipId as string, given);
 			const system = pilots.get(id)?.system;
 			const trader = system && traffic.get(system)?.traders.find((trader) => trader.id === shipId);
 			if (!system || !trader) return;
@@ -661,6 +704,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			const { boarded: shipId, shipClass } = update;
 			if (!system || typeof shipId !== 'string' || shipId.length > 64) return;
 			if (!isShipClass(shipClass) || !due(account, 'boarding')) return;
+			if (sandbox) return propose(id, account, shipId, sandbox.offerFrom(shipId));
 			const { day } = account.save!;
 			const hostile = update.hostile === true;
 			propose(id, account, shipId, boardingOfferFor(shipId, shipClass, hostile, system, day));
@@ -749,6 +793,61 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			tell(id, news);
 		}
 
+		/**
+		 * Changes which ship a pilot flies at the yard they're landed at, or sells one they left there.
+		 * The ship they were flying stays at the yard.
+		 */
+		function hangar(id: string, account: Account, update: Record<string, unknown>): void {
+			const save = account.save!;
+			const pilot = pilots.get(id);
+			const port = pilot && portOf(pilot);
+			if (!pilot?.system || !port?.shipyard) return refuse(id, 'There’s no shipyard here');
+			const at = { system: pilot.system.id, port: port.id };
+			const here = (stored: unknown) =>
+				save.hangar.find(
+					(ship) => ship.id === stored && ship.system === at.system && ship.port === at.port
+				);
+			if ('sell' in update) {
+				const sold = here(update.sell);
+				if (!sold) return refuse(id, 'That ship isn’t at this yard');
+				return keep(id, account, {
+					...save,
+					credits: save.credits + tradeInOf(sold.ship),
+					hangar: save.hangar.filter((ship) => ship !== sold)
+				});
+			}
+			let next: PilotSave;
+			if ('fly' in update) {
+				const stored = here(update.fly);
+				if (!stored) return refuse(id, 'That ship isn’t at this yard');
+				const why = cantCarry(save, stored.ship);
+				if (why) return refuse(id, why);
+				const others = save.hangar.filter((ship) => ship !== stored);
+				next = afterSwap(save, stored.ship, at, others);
+			} else {
+				const { keep: shipClass } = update;
+				if (!isShipClass(shipClass) || SHIPS[shipClass].special) return;
+				if (fleetFull(save.hangar))
+					return refuse(id, `You can’t own more than ${FLEET.most} ships`);
+				const cost = Math.round(shipPrice(shipClass) * (1 - discountAt(port, save.standing)));
+				const why =
+					cantBuyShip(port, SHIPS[shipClass], save.licenses, save.day) ??
+					cantCarry(save, newShip(shipClass)) ??
+					(canPay(save.credits, cost)
+						? null
+						: `Costs ${formatCredits(cost)}, and you have ${formatCredits(save.credits)}`);
+				if (why) return refuse(id, why);
+				next = {
+					...afterSwap(save, newShip(shipClass), at),
+					credits: afterPaying(save.credits, cost),
+					record: counted(save.record, { shipsBought: 1, shipSpend: cost })
+				};
+			}
+			account.swaps++;
+			keep(id, account, next);
+			room.send(id, { type: 'yours', ship: next.ship, swap: account.swaps });
+		}
+
 		/** Whoever a mission set on the pilot has been destroyed, and won't be back. */
 		function hunterDone(id: string, account: Account, missionId: unknown): void {
 			const save = account.save!;
@@ -759,7 +858,32 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			keep(id, account, { ...save, missions });
 		}
 
+		/** Starts everyone in the Sandbox over when its mission does, and changes them when it says so. */
+		function followSandbox({ restarted, steps }: SandboxNews): void {
+			for (const [id, account] of accounts) {
+				if (!account.save) continue;
+				if (restarted) {
+					account.taken.clear();
+					account.offered.clear();
+					dealings.forget(id);
+					keepEscorts(id, account, { ...sandbox!.pilot, ship: account.save.ship });
+				}
+				for (const step of steps) {
+					if (step.do === 'pilot') {
+						const standing = { ...account.save.standing, ...step.pilot.standing };
+						expire(id, account, { ...account.save, ...step.pilot, standing });
+						continue;
+					}
+					for (let i = 0; i < step.count; i++)
+						expire(id, account, paidForDay({ ...account.save, day: account.save.day + 1 }));
+				}
+				const pilot = pilots.get(id);
+				if (pilot) sendPort(id, account, pilot);
+			}
+		}
+
 		async function open(player: GamePlayer, account: Account): Promise<void> {
+			if (sandbox) return keepEscorts(player.id, account, sandbox.pilot);
 			let save = NEW_PILOT;
 			try {
 				if (!player.guest) {
@@ -838,6 +962,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			update: Record<string, unknown>
 		): SavedShip {
 			const saved = account.save!.ship;
+			if (account.swaps && update.swap !== account.swaps) return saved;
 			const { shipClass } = update;
 			const swaps = previous ? canSwap(previous, account.tests) : account.tests || !account.keeps;
 			const own =
@@ -848,7 +973,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 					? newShip(shipClass)
 					: saved;
 			const fit =
-				previous && update.fit && canRefit(previous, account.tests)
+				update.fit && (previous ? canRefit(previous, account.tests) : inSandbox)
 					? readFit(own.shipClass, update.fit)
 					: null;
 			const same = fit && JSON.stringify(fit) === JSON.stringify(readFit(own.shipClass, own));
@@ -906,19 +1031,20 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			return next;
 		}
 
-		return {
+		const handlers: GameRoomHandlers = {
 			join(player) {
 				const account = {
 					save: null,
 					keeps: false,
 					changed: false,
 					savedAt: 0,
-					tests: player.rights.includes('test'),
+					tests: inSandbox || player.rights.includes('test'),
 					taken: new Set<string>(),
 					offered: new Map<string, MissionOffer>(),
 					reported: new Map<string, number>(),
 					playedAt: Date.now(),
-					trial: false
+					trial: false,
+					swaps: 0
 				};
 				accounts.set(player.id, account);
 				void open(player, account);
@@ -927,6 +1053,8 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				const pilot = pilots.get(player.id);
 				const account = accounts.get(player.id);
 				if (!player.connected) return;
+				// A game that has just connected starts from the save, with no change of ship to hear of.
+				if (account) account.swaps = 0;
 				if (pilot?.system) room.send(player.id, snapshot(pilot.system));
 				if (account?.save) room.send(player.id, holdings(account.save));
 				if (account?.save)
@@ -960,6 +1088,7 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 				if (update.type === 'escort') return escort(player.id, account, update);
 				if (update.type === 'survey') return survey(player.id, account, update.object);
 				if (update.type === 'ping') return ping(player.id, account);
+				if (update.type === 'hangar') return hangar(player.id, account, update);
 				if (update.type === 'record')
 					return report(player.id, account, update.event, update.faction, update.shipClass);
 				if (isDealing(update.type)) return dealings.handle(player.id, update);
@@ -1059,7 +1188,19 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 						if (account) sendHires(id, account, pilot);
 					}
 				}
+			},
+			dispose() {
+				sandbox?.stop();
+				sandboxes.delete(testing);
 			}
 		};
+		return handlers;
 	}
+} satisfies GameDefinition<OrbitalVelocityServerMessage>;
+
+/** The same game for the dev-only Sandbox, in a room of its own. */
+export const orbitalVelocitySandbox: GameDefinition<OrbitalVelocityServerMessage> = {
+	...orbitalVelocity,
+	slug: SANDBOX_GAME,
+	createRoom: (room) => orbitalVelocity.createRoom(room, true)
 };

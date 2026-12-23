@@ -48,11 +48,10 @@ export const HUNTER_SQUADS: HunterSquad[] = [
 ];
 
 /**
- * A system where hunters come whether or not there's a price on the pilot, for trying out fights in
- * a big ship: heavier squads, sooner and more often, several at once, and slow to give up.
+ * Hunters for trying out fights in a big ship, in the Sandbox: heavier squads, sooner and more often,
+ * several at once, and slow to give up.
  */
 export const HUNTER_RAID = {
-	system: 'testbed',
 	firstWait: [4, 8] as [number, number],
 	wait: [14, 24] as [number, number],
 	/** The most squads around at once. */

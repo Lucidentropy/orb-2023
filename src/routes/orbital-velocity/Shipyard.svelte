@@ -3,6 +3,9 @@
 	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { cantCarry, FLEET, fleetFull, whereStored } from '$lib/data/orbitalVelocity/hangar';
+	import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
+	import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 	import { discountAt } from '$lib/data/orbitalVelocity/law';
 	import {
 		cantBuyShip,
@@ -24,6 +27,7 @@
 		ShipClass,
 		ShipClassId,
 		ShipMakerId,
+		StoredShip,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
 	import HumanHeight from './HumanHeight.svelte';
@@ -31,6 +35,7 @@
 	import Blocks from './ui/Blocks.svelte';
 	import Gauges, { type Gauge } from './ui/Gauges.svelte';
 	import Human from './ui/Human.svelte';
+	import Segmented from './ui/Segmented.svelte';
 	import ShowRail from './ui/ShowRail.svelte';
 	import ShowStage from './ui/ShowStage.svelte';
 	import TuneTabs from './ui/TuneTabs.svelte';
@@ -65,9 +70,11 @@
 			tilt?: number
 		) => void;
 		onswap: (id: ShipClassId) => void;
+		/** Buys a ship and keeps the pilot's own at this yard, or flies or sells one that's kept here. */
+		onhangar?: (change: { keep: ShipClassId } | { fly: string } | { sell: string }) => void;
 	}
 
-	let { current, port, own, holdings, preview, onswap }: Props = $props();
+	let { current, port, own, holdings, preview, onswap, onhangar }: Props = $props();
 
 	const every = Object.values(SHIPS);
 	const tiers = Math.max(...every.map(({ tier }) => tier));
@@ -88,10 +95,55 @@
 	let from = $state<ShipMakerId | null>(null);
 	let ships = $derived(sold.filter(({ maker }) => !from || maker === from));
 
+	/** One of the pilot's ships: the one they fly, or one `stored` at a yard. */
+	interface Owned {
+		id: string;
+		name: string;
+		ship: SavedShip;
+		stored: StoredShip | null;
+	}
+
+	let hangar = $derived(port ? holdings.hangar : []);
+	let full = $derived(fleetFull(hangar));
+	let owned = $derived<Owned[]>([
+		{ id: 'flown', name: SHIPS[own.shipClass].name, ship: own, stored: null },
+		...hangar.map((stored) => ({
+			id: stored.id,
+			name: SHIPS[stored.ship.shipClass].name,
+			ship: stored.ship,
+			stored
+		}))
+	]);
+	/** Whether the yard's ships are shown, or the pilot's own. */
+	let showing = $state<'sale' | 'yours'>('sale');
+	let keptId = $state('flown');
+	/** The one of the pilot's ships that's shown, or null while the yard's are. */
+	let kept = $derived(
+		showing === 'yours' ? (owned.find(({ id }) => id === keptId) ?? owned[0]) : null
+	);
+	/** The kept ship that the pilot has asked to sell, until they say they mean it. */
+	let selling = $state<string | null>(null);
+
 	let chosen = $state<ShipClassId | null>(null);
 	let ship = $derived(
-		ships.find(({ id }) => id === chosen) ?? ships.find(({ id }) => id !== current) ?? ships[0]
+		kept
+			? SHIPS[kept.ship.shipClass]
+			: (ships.find(({ id }) => id === chosen) ??
+				ships.find(({ id }) => id !== current) ??
+				ships[0])
 	);
+
+	/** Whether a ship was left at this yard. */
+	const isHere = (stored: StoredShip) =>
+		!!port && stored.port === port.id && stored.system === systemOf(port)?.id;
+
+	/** What a ship is fitted with, each thing once with how many there are. */
+	function fittings({ mounts, outfits }: SavedShip): string {
+		const counts = new Map<string, number>();
+		for (const id of [...mounts, ...outfits])
+			if (id) counts.set(OUTFITS[id].name, (counts.get(OUTFITS[id].name) ?? 0) + 1);
+		return [...counts].map(([name, count]) => (count > 1 ? `${count} × ${name}` : name)).join(', ');
+	}
 
 	/** Whether the ship is being compared to a person. */
 	let measuring = $state(false);
@@ -125,7 +177,7 @@
 
 	const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
 
-	let mine = $derived(ship?.id === current);
+	let mine = $derived(kept ? !kept.stored : ship?.id === current);
 	let page = $state<(typeof PAGES)[number][0]>('specs');
 	/** The description's paragraphs. The first is all the specs page has room for. */
 	let story = $derived(ship ? ship.description.split(/\n{2,}/) : []);
@@ -162,6 +214,10 @@
 	]);
 
 	function step(by: number) {
+		if (kept) {
+			keptId = owned[(owned.indexOf(kept) + by + owned.length) % owned.length].id;
+			return;
+		}
 		const at = ships.indexOf(ship);
 		chosen = ships[(at + by + ships.length) % ships.length].id;
 	}
@@ -169,6 +225,22 @@
 	function buy() {
 		chosen = ship.id;
 		onswap(ship.id);
+	}
+
+	/** Buys the ship, and leaves the one the pilot flies at this yard. */
+	function buyToo() {
+		chosen = ship.id;
+		onhangar?.({ keep: ship.id });
+	}
+
+	function fly(id: string) {
+		keptId = 'flown';
+		onhangar?.({ fly: id });
+	}
+
+	function sell(id: string) {
+		selling = null;
+		onhangar?.({ sell: id });
 	}
 
 	/** Esc closes the comparison first, before the game hears it. */
@@ -181,8 +253,8 @@
 
 	function onkeydown(event: KeyboardEvent) {
 		if (measuring) return;
-		// In the Arena the arrows still fly the ship.
-		if (!port || !ships.length || event.ctrlKey || event.altKey || event.metaKey) return;
+		// In the Sandbox the arrows still fly the ship.
+		if (!port || !ship || event.ctrlKey || event.altKey || event.metaKey) return;
 		if (event.key === 'ArrowLeft') step(-1);
 		else if (event.key === 'ArrowRight') step(1);
 	}
@@ -190,10 +262,29 @@
 
 <svelte:window {onkeydown} {onkeydowncapture} />
 
+{#snippet modes()}
+	{#if port}
+		<div class="shrink-0">
+			<Segmented
+				label="Which ships"
+				options={[
+					{ id: 'sale', label: 'For sale' },
+					{ id: 'yours', label: `Your ships · ${owned.length} of ${FLEET.most}` }
+				]}
+				value={showing}
+				onpick={(id) => (showing = id)}
+			/>
+		</div>
+	{/if}
+{/snippet}
+
 {#if !ship}
-	<p class="m-0 px-4 text-orb-muted sm:px-5">
-		The yard has no ships for sale today. What it has changes from day to day.
-	</p>
+	<div class="flex flex-col gap-3 px-4 sm:px-5">
+		{@render modes()}
+		<p class="m-0 text-orb-muted">
+			The yard has no ships for sale today. What it has changes from day to day.
+		</p>
+	</div>
 {:else}
 	{@const maker = SHIP_MAKERS[ship.maker]}
 	{@const size = sizeClassOf(ship)}
@@ -202,6 +293,7 @@
 		class="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 max-lg:overflow-y-auto sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[minmax(0,1fr)]"
 	>
 		<div class="flex min-w-0 flex-col gap-3 lg:min-h-0">
+			{@render modes()}
 			<ShowStage
 				id={ship.id}
 				label="The {ship.name}, turning"
@@ -239,10 +331,16 @@
 							<div class="w-14"><Blocks lit={ship.tier} of={tiers} /></div>
 						</div>
 						<span class="game-tag">{Math.round(ship.stats.length / METER)} m long</span>
-						{#if mine}<span class="game-tag">Your ship</span>{/if}
+						{#if mine}
+							<span class="game-tag">Your ship</span>
+						{:else if kept?.stored}
+							<span class="game-tag">
+								{isHere(kept.stored) ? 'Kept here' : `At ${whereStored(kept.stored).port}`}
+							</span>
+						{/if}
 					</div>
 				</div>
-				{#if ships.length > 1}
+				{#if (kept ? owned : ships).length > 1}
 					<button
 						class="game-btn-secondary game-btn-icon absolute! top-1/2 left-3"
 						aria-label="Previous ship"
@@ -272,7 +370,7 @@
 					/>
 				{/if}
 			</ShowStage>
-			{#if makers.length > 1}
+			{#if !kept && makers.length > 1}
 				<div
 					class="flex shrink-0 gap-1.5 max-lg:overflow-x-auto max-lg:pb-2 max-lg:*:shrink-0 lg:flex-wrap"
 					role="group"
@@ -296,25 +394,54 @@
 					{/each}
 				</div>
 			{/if}
-			<ShowRail
-				items={ships}
-				picked={ship.id}
-				label={port ? 'Ships for sale' : 'Ships'}
-				tag={(option) => `Class ${sizeClassOf(option).letter}`}
-				onpick={({ id }) => (chosen = id)}
-				picture={(ctx, option, size) =>
-					preview(ctx, option, size, THREE_QUARTER.angle, 'preview', THREE_QUARTER.tilt)}
-			>
-				{#snippet note(option)}
-					{#if option.id === current}
-						Your ship
-					{:else if port}
-						{formatCredits(askingPrice(option.id))}
-					{:else}
-						{sizeClassOf(option).name}
-					{/if}
-				{/snippet}
-			</ShowRail>
+			{#if kept}
+				<ShowRail
+					items={owned}
+					picked={kept.id}
+					label="Your ships"
+					tag={(option) => `Class ${sizeClassOf(SHIPS[option.ship.shipClass]).letter}`}
+					onpick={({ id }) => (keptId = id)}
+					picture={(ctx, option, size) =>
+						preview(
+							ctx,
+							SHIPS[option.ship.shipClass],
+							size,
+							THREE_QUARTER.angle,
+							'preview',
+							THREE_QUARTER.tilt
+						)}
+				>
+					{#snippet note(option)}
+						{#if !option.stored}
+							Flying it
+						{:else if isHere(option.stored)}
+							Kept here
+						{:else}
+							{whereStored(option.stored).port}
+						{/if}
+					{/snippet}
+				</ShowRail>
+			{:else}
+				<ShowRail
+					items={ships}
+					picked={ship.id}
+					label={port ? 'Ships for sale' : 'Ships'}
+					tag={(option) => `Class ${sizeClassOf(option).letter}`}
+					onpick={({ id }) => (chosen = id)}
+					picture={(ctx, option, size) =>
+						preview(ctx, option, size, THREE_QUARTER.angle, 'preview', THREE_QUARTER.tilt)}
+				>
+					{#snippet note(option)}
+						{#if option.id === current}
+							Your ship
+						{:else if port}
+							{formatCredits(askingPrice(option.id))}
+						{:else}
+							{sizeClassOf(option).name}
+						{/if}
+					{/snippet}
+				</ShowRail>
+			{/if}
 		</div>
 		<div class="flex flex-col gap-3 lg:min-h-0">
 			<TuneTabs tabs={PAGES} bind:tab={page} label="About the {ship.name}" sticky={false} />
@@ -393,6 +520,43 @@
 			<div class="game-rule flex shrink-0 flex-col gap-3">
 				{#if mine}
 					<p class="m-0 text-orb-muted">This is the ship you’re flying.</p>
+				{:else if kept?.stored}
+					{@const { id, stored } = kept}
+					{@const place = whereStored(stored)}
+					{@const fitted = fittings(stored.ship)}
+					{#if fitted}
+						<p class="m-0 text-sm text-orb-muted">Fitted with {fitted}.</p>
+					{/if}
+					{#if !isHere(stored)}
+						<p class="m-0 text-orb-muted">
+							It’s at {place.port} in the {place.system} system. Land there to fly it or sell it.
+						</p>
+					{:else if selling === id}
+						<p class="m-0 text-orb-highlight">
+							Sell the {ship.name.toLowerCase()} and everything on it for
+							{formatCredits(tradeInOf(stored.ship))}?
+						</p>
+						<div class="flex gap-2">
+							<button class="game-btn-primary flex-1" onclick={() => sell(id)}>Sell it</button>
+							<button class="game-btn-secondary flex-1" onclick={() => (selling = null)}>
+								Keep it
+							</button>
+						</div>
+					{:else}
+						{@const cant = cantCarry(holdings, stored.ship)}
+						{#if cant}
+							<p class="m-0 text-(--orb-warning)">{cant}.</p>
+						{/if}
+						<button class="game-btn-primary" disabled={!!cant} onclick={() => fly(id)}>
+							Fly the {ship.name.toLowerCase()}
+						</button>
+						<button class="game-btn-secondary" onclick={() => (selling = id)}>
+							Sell it for {formatCredits(tradeInOf(stored.ship))}
+						</button>
+						<p class="m-0 text-sm text-orb-muted">
+							Your {yours} stays at this yard, and what’s in its hold comes with you.
+						</p>
+					{/if}
 				{:else if !port}
 					<p class="m-0 text-orb-muted">It replaces your ship and everything on it.</p>
 					<button class="game-btn-primary" onclick={buy}>Fly the {ship.name.toLowerCase()}</button>
@@ -430,12 +594,26 @@
 					{#if blocked}
 						<p class="m-0 text-(--orb-warning)">{blocked}.</p>
 					{/if}
+					{@const cant = full
+						? `You own ${FLEET.most} ships, and can’t own more`
+						: cantCarry(holdings, newShip(ship.id))}
 					<button class="game-btn-primary" disabled={!!blocked} onclick={buy}>
 						Buy the {ship.name.toLowerCase()}
 					</button>
+					{#if onhangar}
+						<button class="game-btn-secondary" disabled={!!blocked || !!cant} onclick={buyToo}>
+							Buy it for {formatCredits(askingPrice(ship.id))} and keep your {yours}
+						</button>
+					{/if}
 					<p class="m-0 text-sm text-orb-muted">
 						It comes with its own weapons. Yours go with the old ship, which the yard takes in for
 						{Math.round(SHOP.tradeIn * 100)}% of what it and everything on it cost.
+						{#if onhangar && cant}
+							<span class="text-(--orb-warning)">{cant}.</span>
+						{:else if onhangar}
+							Or keep your {yours}, which stays at this yard until you come back for it. You own
+							{owned.length} of {FLEET.most} ships.
+						{/if}
 					</p>
 				{/if}
 			</div>

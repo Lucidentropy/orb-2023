@@ -25,8 +25,7 @@ export const REGIONS: MapRegion[] = [
 			'quillon',
 			'ember',
 			'lantern',
-			'crown',
-			'testbed'
+			'crown'
 		]
 	},
 	{

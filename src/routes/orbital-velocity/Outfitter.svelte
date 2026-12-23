@@ -355,7 +355,7 @@
 	}
 
 	function onkeydown(event: KeyboardEvent) {
-		// In the Arena the arrows still fly the ship.
+		// In the Sandbox the arrows still fly the ship.
 		if (!port || !items.length || event.ctrlKey || event.altKey || event.metaKey) return;
 		if (event.key === 'ArrowLeft') step(-1);
 		else if (event.key === 'ArrowRight') step(1);

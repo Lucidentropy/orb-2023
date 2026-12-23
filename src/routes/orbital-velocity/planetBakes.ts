@@ -659,10 +659,15 @@ void main() {
 		ridges = max(ridges, exp(-(off - 1.4) * (off - 1.4) * 4.0) * extent * circle.w);
 	}
 	if (uStripes > 0.0) {
-		// A handful of long fractures side by side near the south pole.
-		float across = bent.x * 9.0 + (fbm(p * 2.0 + 61.0, 3) - 0.5) * 1.6;
-		float stripe = 1.0 - smoothstep(0.0, 0.1, abs(fract(across) - 0.5));
-		stripe *= (1.0 - smoothstep(0.22, 0.3, abs(bent.x))) * (1.0 - smoothstep(0.3, 0.45, abs(bent.z)));
+		// A handful of long fractures side by side near the south pole, each its own length and width, and some missing.
+		float wander = (fbm(p * 2.0 + 61.0, 3) - 0.5) * 2.8 + (fbm(p * 7.0 + 23.0, 3) - 0.5) * 0.5;
+		float across = bent.x * 9.0 + wander;
+		vec3 own = fract(sin((floor(across) + uOffset.x) * vec3(12.9898, 78.233, 37.719)) * 43758.5453);
+		float reach = 0.16 + 0.28 * own.z;
+		float taper = 1.0 - smoothstep(reach * 0.3, reach, abs(bent.z - (own.y - 0.5) * 0.25));
+		float off = abs(fract(across) - 0.5 - (own.x - 0.5) * 0.5);
+		float stripe = (1.0 - smoothstep(0.0, (0.03 + 0.07 * own.y) * taper + 0.001, off)) * taper;
+		stripe *= (1.0 - smoothstep(0.2, 0.32, abs(bent.x))) * step(0.3, own.x);
 		cracks = max(cracks, stripe * step(d.y, 0.0) * uStripes);
 	}
 	float jumble = mix(0.54, 0.36, uChaos);

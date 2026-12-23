@@ -44,7 +44,7 @@ export const NO_FEATURES: PlanetFeatures = {
 
 /** Settings that types of ground have gained since the first planets were saved, all off. */
 const LATER_SETTINGS: Partial<Record<PlanetSurface['type'], object>> = {
-	terran: { ranges: 0, snow: 0, rivers: 0, tundra: 0 },
+	terran: { ranges: 0, snow: 0, rivers: 0, tundra: 0, shine: 1 },
 	ice: { stripes: 0, chaos: 0 },
 	gas: { polar: 0, haze: 0, streaks: 0 },
 	cratered: { smooth: 0, metal: 0, basin: 0 },
@@ -109,6 +109,7 @@ export const PLANET_LOOKS = {
 			snow: 0,
 			rivers: 0,
 			tundra: 0,
+			shine: 1,
 			colors: {
 				deep: [0.005, 0.024, 0.08],
 				shallow: [0.014, 0.1, 0.16],
@@ -257,6 +258,7 @@ export const PLANET_LOOKS = {
 			snow: 0,
 			rivers: 0,
 			tundra: 0,
+			shine: 1,
 			colors: {
 				deep: [0.003, 0.035, 0.13],
 				shallow: [0.02, 0.27, 0.32],
@@ -809,6 +811,7 @@ export const RARE_LOOKS = {
 			snow: 0,
 			rivers: 0,
 			tundra: 0,
+			shine: 1,
 			colors: {
 				deep: [0.004, 0.03, 0.13],
 				shallow: [0.02, 0.2, 0.32],

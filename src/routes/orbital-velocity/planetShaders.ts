@@ -36,6 +36,71 @@ vec3 turn(vec3 p, float angle) {
 }
 `;
 
+/** The ground of a small moon, which is too small to have maps of its own. */
+const MOON = `
+float moonHash(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float moonNoise(vec3 p) {
+	vec3 cell = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec2 o = vec2(0.0, 1.0);
+	float near = mix(
+		mix(moonHash(cell), moonHash(cell + o.yxx), f.x),
+		mix(moonHash(cell + o.xyx), moonHash(cell + o.yyx), f.x),
+		f.y
+	);
+	float far = mix(
+		mix(moonHash(cell + o.xxy), moonHash(cell + o.yxy), f.x),
+		mix(moonHash(cell + o.xyy), moonHash(cell + o.yyy), f.x),
+		f.y
+	);
+	return mix(near, far, f.z);
+}
+
+/** The crater nearest \`q\` on the moon, if it reaches there: which way it leans the ground (xyz) and how much brighter it is (w). */
+vec4 moonCrater(vec3 q, float cells, float seed) {
+	vec3 cell = floor(q * cells);
+	vec3 at = cell + seed;
+	vec3 middle = (cell + 0.5 + (vec3(moonHash(at), moonHash(at + 7.1), moonHash(at + 13.7)) - 0.5) * 0.4) / cells;
+	float wide = (0.09 + 0.13 * moonHash(at + 21.3)) / cells;
+	if (abs(length(middle) - 1.0) > wide * 0.7) return vec4(0.0);
+	vec3 off = (q - middle) / wide;
+	float d = length(off);
+	if (d > 1.3 || d < 0.001) return vec4(0.0);
+	float bowl = smoothstep(0.0, 0.8, d) * (1.0 - smoothstep(0.8, 1.0, d));
+	float rim = smoothstep(0.8, 1.0, d) * (1.0 - smoothstep(1.0, 1.3, d));
+	return vec4(off / d * (0.55 * rim - 1.1 * bowl), 0.22 * rim - 0.14 * (1.0 - smoothstep(0.0, 0.9, d)));
+}
+
+/**
+ * A moon drawn over \`under\`. \`off\` is where the pixel is across its disc, \`spin\` how far it has turned,
+ * \`lit\` how much sunlight reaches it and \`edge\` one pixel in its own radii.
+ */
+vec4 moonOver(vec4 under, vec2 off, vec3 tint, float lit, float spin, float seed, float edge) {
+	float d = dot(off, off);
+	if (d >= 1.0) return under;
+	vec3 normal = vec3(off, sqrt(1.0 - d));
+	vec3 q = turn(normal, spin);
+	float rough = moonNoise(q * 2.3 + seed) * 0.5 + moonNoise(q * 5.1 - seed) * 0.3 + moonNoise(q * 11.0 + seed * 2.0) * 0.2;
+	float plains = smoothstep(0.4, 0.56, moonNoise(q * 1.4 - seed * 1.7));
+	vec4 big = moonCrater(q, 2.5, seed);
+	vec4 small = moonCrater(q, 6.0, seed + 3.0);
+	float ground = (0.5 + 0.8 * rough) * mix(0.55, 1.0, plains) + big.w + small.w * 0.7;
+	// Too small to tell craters apart, a moon is only its lit side.
+	float fine = 1.0 - smoothstep(0.08, 0.3, edge);
+	vec3 bumped = normalize(normal + turn(big.xyz + small.xyz * 0.7, -spin) * fine);
+	float facing = max(dot(bumped, uSun), 0.0) * smoothstep(-0.04, 0.12, dot(normal, uSun));
+	vec3 shown = tint * max(ground, 0.2) * (2.1 * lit * facing * uSunColor + 0.012);
+	float cover = 1.0 - smoothstep(1.0 - 2.0 * edge, 1.0, sqrt(d));
+	return mix(under, vec4(pow(min(shown, 1.0), vec3(1.0 / 2.2)), 1.0), cover);
+}
+`;
+
 /** Ground too fine for a planet's maps, from \`planetDetail.ts\`. It only shows on planets that are large on screen. */
 const DETAIL = `
 uniform sampler3D uDetailMap;
@@ -249,6 +314,8 @@ uniform float uBuildings;
 uniform vec3 uCityLight;
 /** How much the color map's mask shines in sunlight, and the color it glows in the dark. */
 uniform float uGlint;
+/** How much seas mirror the sun and the sky. Only worlds with seas have any. */
+uniform float uSea;
 /** 1 where the color map's mask is bare metal, which shines in its own color. */
 uniform float uSheen;
 /** The color of air thick enough to hide the ground, how much it hides, and how clear its layers are. */
@@ -350,13 +417,26 @@ void main() {
 	float toRing = abs(sunHeight) > 0.001 ? -dot(round, uRingAxis) / sunHeight : 0.0;
 	if (toRing > 0.0) shadow *= 1.0 - 0.85 * ringDensity(round + uSun * toRing, uPixel);
 	shadow *= outOfShade(round);
-	float glint = pow(max(dot(round, normalize(uSun + vec3(0, 0, 1))), 0.0), 110.0);
-	glint *= max(ground.a * uGlint, wet * 0.8) * shadow;
+	float toSun = max(dot(round, normalize(uSun + vec3(0, 0, 1))), 0.0);
+	float glint = pow(toSun, 110.0) * max(ground.a * uGlint, wet * 0.8) * shadow;
+	vec3 mirrored = vec3(0.0);
+	float sea = max(ground.a, wet) * uSea;
+	if (sea > 0.0) {
+		// Waves spread the sun's reflection into a wide path of glitter, brighter where the sea is seen edge on.
+		float chop = texture(uGrainMap, spot * 23.0 + uTime / 400.0).a * 0.6;
+		chop += texture(uGrainMap, spot * 71.0 - uTime / 250.0).a * 0.4;
+		float glitter = mix(1.0, smoothstep(0.42, 0.7, chop) * 2.2, closeUp());
+		float edge = pow(1.0 - round.z, 4.0);
+		float path = (pow(toSun, 14.0) * 0.16 + pow(toSun, 45.0) * 0.5 * glitter) * (1.0 + 2.0 * edge);
+		// Toward the edge of the planet the sea shows the sky more than its own color.
+		vec3 sky = uVeil.rgb * edge * 0.45 * smoothstep(-0.05, 0.3, facing);
+		mirrored = (vec3(1.0, 0.93, 0.8) * path * shadow + sky) * uSunColor * sea;
+	}
 
 	vec3 light = vec3(2.1, 1.98, 1.82) * uSunColor * sun * shadow + vec3(0.006, 0.009, 0.016);
 	light *= mix(vec3(1.0), vec3(1.0, 0.5, 0.26), uSunset * (1.0 - smoothstep(0.0, 0.45, facing)));
 	light *= pastMoon(round, uMoons[0]) * pastMoon(round, uMoons[1]) * pastMoon(round, uMoons[2]);
-	vec3 lit = ground.rgb * ground.rgb * light + vec3(0.3, 0.27, 0.21) * uSunColor * glint;
+	vec3 lit = ground.rgb * ground.rgb * light + vec3(0.3, 0.27, 0.21) * uSunColor * glint + mirrored;
 	float sheen = pow(max(dot(normal, normalize(uSun + vec3(0, 0, 1))), 0.0), 18.0) * ground.a * uSheen;
 	lit += (ground.rgb * ground.rgb * 5.0 + 0.25) * uSunColor * sheen * shadow * step(0.0, facing);
 	lit += uGlow * (ground.a * 0.9 + pow(ground.a, 3.0) * vec3(1.2, 2.2, 2.0));
@@ -423,21 +503,16 @@ uniform vec3 uPlumeColor;
 uniform vec4 uTail;
 uniform vec4 uMoons[3];
 uniform vec3 uMoonColor;
+uniform float uMoonSeed;
 uniform float uTurn;
 uniform float uTime;
 out vec4 color;
 ${VIEW}
-/** A moon at xyz with radius w, drawn over \`under\` unless the planet hides it. */
-vec4 withMoon(vec4 under, vec2 p, vec4 moon) {
-	if (moon.w <= 0.0 || (moon.z < 0.0 && length(p) < 1.0)) return under;
-	vec2 off = (p - moon.xy) / max(moon.w, uPixel * 1.5);
-	float d = dot(off, off);
-	if (d >= 1.0) return under;
-	float along = dot(moon.xyz, uSun);
-	float lit = along < 0.0 ? smoothstep(0.96, 1.03, length(moon.xyz - uSun * along)) : 1.0;
-	lit *= max(dot(vec3(off, sqrt(1.0 - d)), uSun), 0.0);
-	vec3 shown = uMoonColor * (1.9 * lit * uSunColor + 0.015);
-	return mix(under, vec4(pow(min(shown, 1.0), vec3(1.0 / 2.2)), 1.0), 1.0 - smoothstep(0.8, 1.0, d));
+${MOON}
+/** Whether a moon at xyz with radius w covers \`p\`, which it can't from behind the planet. */
+bool onMoon(vec2 p, vec4 moon) {
+	if (moon.w <= 0.0 || (moon.z < 0.0 && length(p) < 1.0)) return false;
+	return length(p - moon.xy) < max(moon.w, uPixel * 1.5);
 }
 
 void main() {
@@ -477,7 +552,27 @@ void main() {
 		gas *= 0.85 + 0.15 * sin(across * 13.0 + sin(along * 4.0 - uTime * 0.6) * 1.5);
 		shown += vec4(pow(uTail.rgb, vec3(1.0 / 2.2)), 1.0) * gas * 0.5 * (1.0 - shown.a);
 	}
-	shown = withMoon(withMoon(withMoon(shown, p, uMoons[2]), p, uMoons[1]), p, uMoons[0]);
+	vec4 moon = vec4(0.0);
+	float which = 0.0;
+	if (onMoon(p, uMoons[2])) {
+		moon = uMoons[2];
+		which = 2.0;
+	}
+	if (onMoon(p, uMoons[1])) {
+		moon = uMoons[1];
+		which = 1.0;
+	}
+	if (onMoon(p, uMoons[0])) {
+		moon = uMoons[0];
+		which = 0.0;
+	}
+	if (moon.w > 0.0) {
+		float wide = max(moon.w, uPixel * 1.5);
+		float behind = dot(moon.xyz, uSun);
+		float lit = behind < 0.0 ? smoothstep(0.96, 1.03, length(moon.xyz - uSun * behind)) : 1.0;
+		float seed = uMoonSeed + which * 5.3;
+		shown = moonOver(shown, (p - moon.xy) / wide, uMoonColor, lit, atan(moon.x, moon.z), seed, uPixel / wide);
+	}
 	if (shown.a <= 0.0) discard;
 	color = shown;
 }`;
@@ -568,6 +663,7 @@ uniform float uRingSparkle;
 uniform float uRingGlow;
 out vec4 color;
 ${VIEW}
+${MOON}
 ${RINGS}
 /** How much light reaches a point of the rings past the planet itself, and past any other. */
 float ringShade(vec3 spot) {
@@ -696,13 +792,9 @@ void main() {
 		float turn = 6.2831853 * fract(uRingHour * SHEPHERD_LAPS);
 		float far = mix(uRing.x, uRing.y, uRingGap);
 		vec3 moon = (uRingSide * cos(turn) + cross(uRingAxis, uRingSide) * sin(turn)) * far;
-		vec2 off = (p - moon.xy) / max(0.012 + 0.03 * uRingShepherd, uPixel * 1.5);
-		float d = dot(off, off);
-		if (d < 1.0 && (moon.z > 0.0 || length(p) > 1.0)) {
-			float sun = max(dot(vec3(off, sqrt(1.0 - d)), uSun), 0.0) * ringShade(moon);
-			vec3 lit = uRingPrimary * (1.9 * sun * uSunColor + 0.015);
-			color = mix(color, vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0), 1.0 - smoothstep(0.8, 1.0, d));
-		}
+		float wide = max(0.012 + 0.03 * uRingShepherd, uPixel * 1.5);
+		if (moon.z > 0.0 || length(p) > 1.0)
+			color = moonOver(color, (p - moon.xy) / wide, uRingPrimary, ringShade(moon), turn, mod(uRingSeed, 97.0), uPixel / wide);
 	}
 	if (uRingSparkle > 0.0) {
 		float glint = ringGlitter(p, radius, around) * uRingSparkle * min(pattern * 2.5, 1.0);

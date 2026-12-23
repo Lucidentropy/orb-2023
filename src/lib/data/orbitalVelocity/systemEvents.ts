@@ -7,7 +7,6 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { regionOf } from './regions';
 import { SYSTEMS } from './systems';
-import { SPECIALS_SYSTEM } from './traffic';
 
 export const EVENT_KINDS: Record<SystemEventId, SystemEventKind> = {
 	'civil-war': {
@@ -122,7 +121,6 @@ function drawUp(window: number): SystemEvent[] {
 		const places = SYSTEMS.filter(
 			({ id, traffic }) =>
 				!!traffic &&
-				id !== SPECIALS_SYSTEM &&
 				EVENT_KINDS[kind].regions.includes(regionOf(id)?.kind ?? 'core') &&
 				!events.some(({ system }) => system === id)
 		);

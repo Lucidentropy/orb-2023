@@ -7,7 +7,7 @@ import { compileInBackground } from './compileProgram';
 import { colorLeft, type Sunlight } from './lighting';
 import type { Pause } from './pause';
 import type { Stage } from './stage';
-import { axisBasis, leanedAxis } from './view';
+import { axisBasis, circlingAxis } from './view';
 
 type Vec3 = [number, number, number];
 
@@ -217,7 +217,7 @@ export class MoonletRenderer {
 		if (!this.ready) return void this.start(pause);
 		const { stage, uniforms } = this;
 		const { gl } = stage;
-		const axis = leanedAxis(axisBasis(planet.axis, planet.turn), moonlets.tilt, moonlets.angle);
+		const axis = circlingAxis(planet, axisBasis(planet.axis, planet.turn));
 		const across = Math.hypot(axis[0], axis[1]);
 		const side = across > 0.001 ? [axis[1] / across, -axis[0] / across, 0] : [1, 0, 0];
 		const other = [

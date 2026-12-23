@@ -7,7 +7,8 @@ import type {
 	PlanetRings,
 	PlanetSurface,
 	StarSurface,
-	StarSystem
+	StarSystem,
+	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
 import { setUniforms, type Program } from './planetBakery';
@@ -28,7 +29,7 @@ import { isCalm } from './graphics';
 import { PLAIN_SUNLIGHT, sunUniforms, type Sunlight } from './lighting';
 import { gentle, nextFrame, type Pause } from './pause';
 import { FLARE_FRAGMENT, FLARE_VERTEX, flareReach, plumesAt } from './solarFlares';
-import { axisBasis, leanedAxis } from './view';
+import { axisBasis, circlingAxis, leanedAxis } from './view';
 import { MoonletRenderer } from './moonlets';
 import { finishGpu, startGpu } from './gpuMeter';
 import type { Stage } from './stage';
@@ -128,14 +129,15 @@ const citySettings = ({ cities }: Planet): string | null =>
 	cities && JSON.stringify([cities.seed, cities.cover, cities.scale]);
 
 /** How far a planet and everything around it reaches from its middle, in planet radii. */
-function reachOf({ surface, atmosphere, rings, features }: Planet): number {
+function reachOf(planet: Planet): number {
+	const { surface, atmosphere, rings } = planet;
 	if (surface.type === 'star') {
 		const disc = surface.disc ? surface.discSize + 0.05 : 0;
 		const pair = surface.companion ? surface.companionFar + surface.companion * 3 : 0;
 		return Math.max(1.03 + surface.corona, flareReach(surface), disc, pair);
 	}
 	const edge = Math.max(atmosphere?.thickness ?? 0, atmosphere?.shell?.height ?? 0);
-	return Math.max(1.03 + edge, rings ? rings.outer + 0.03 : 0, features ? thrownOf(features) : 0);
+	return Math.max(1.03 + edge, rings ? rings.outer + 0.03 : 0, thrownOf(planet));
 }
 
 /** Where a star's companion is as it circles the star's middle, and its radius, both in the star's radii. */
@@ -155,35 +157,39 @@ function companionOf(surface: StarSurface, basis: number[], seconds: number): nu
 /** How far out the nearest small moon circles, and each one after it, in planet radii. */
 const MOON_ORBIT = 1.5;
 const MOON_STEP = 0.45;
+/** How far a small moon strays above and below the plane it circles in, as a share of its distance. */
+const MOON_STRAY = 0.04;
 
-/** Where a planet's small moons are and how big, four numbers each. They circle edge on to the star, so their shadows cross it. */
-function moonsOf(
-	features: PlanetFeatures | null,
-	basis: number[],
-	sun: number[],
-	seconds: number
-): number[] {
+/** The nearest small moon's distance, which is outside any rings. */
+const firstMoon = ({ rings }: Planet) => Math.max(MOON_ORBIT, rings ? rings.outer + 0.2 : 0);
+
+/** Where a planet's small moons are and how big, four numbers each. They circle in the plane of its rings. */
+function moonsOf(planet: Planet, basis: number[], seconds: number): number[] {
 	const moons = new Array<number>(12).fill(0);
+	const { features } = planet;
 	if (!features?.moons) return moons;
-	const up = leanedAxis(basis, 0, 0);
-	const lean = up[0] * sun[0] + up[1] * sun[1] + up[2] * sun[2];
-	const axis = up.map((part, i) => part - sun[i] * lean);
-	const length = Math.hypot(...axis) || 1;
-	const [x, y, z] = axis.map((part) => part / length);
-	const side = [y * sun[2] - z * sun[1], z * sun[0] - x * sun[2], x * sun[1] - y * sun[0]];
+	const [x, y, z] = circlingAxis(planet, basis);
+	const across = Math.hypot(x, y);
+	const side = across > 0.001 ? [y / across, -x / across, 0] : [1, 0, 0];
+	const other = [y * side[2] - z * side[1], z * side[0] - x * side[2], x * side[1] - y * side[0]];
+	const up = [x, y, z];
 	for (let i = 0; i < Math.min(features.moons, 3); i++) {
-		const far = MOON_ORBIT + MOON_STEP * i;
+		const far = firstMoon(planet) + MOON_STEP * i;
 		const turn = features.seed * (i + 1) * 2.4 + (seconds * 0.06) / far ** 1.5;
+		const stray = MOON_STRAY * Math.sin(turn + features.seed * (i + 2) * 1.3);
 		for (let part = 0; part < 3; part++)
-			moons[i * 4 + part] = (sun[part] * Math.cos(turn) + side[part] * Math.sin(turn)) * far;
+			moons[i * 4 + part] =
+				(side[part] * Math.cos(turn) + other[part] * Math.sin(turn) + up[part] * stray) * far;
 		moons[i * 4 + 3] = features.moonSize * (1 - 0.25 * i);
 	}
 	return moons;
 }
 
-/** How far plumes and a tail of gas reach from the middle, in planet radii, or 0 with neither. */
-function thrownOf({ plumes, plumeHeight, escape, moons, moonSize }: PlanetFeatures): number {
-	const circling = moons ? MOON_ORBIT + MOON_STEP * (moons - 1) + moonSize - 1.05 : 0;
+/** How far plumes, a tail of gas and small moons reach from the middle, in planet radii, or 0 with none. */
+function thrownOf(planet: Planet): number {
+	if (!planet.features) return 0;
+	const { plumes, plumeHeight, escape, moons, moonSize } = planet.features;
+	const circling = moons ? firstMoon(planet) + MOON_STEP * (moons - 1) + moonSize - 1 : 0;
 	const far = Math.max(plumes ? plumeHeight : 0, escape, circling);
 	return far > 0 ? 1.05 + far : 0;
 }
@@ -265,11 +271,65 @@ export class PlanetRenderer {
 	async start(pause: Pause): Promise<void> {
 		this.pause = pause;
 		if (!this.planets.length) return;
+		await this.prepare(this.planets);
+		for (const planet of this.planets) {
+			if (this.disposed) return;
+			const baked = await this.generate(planet);
+			if (this.disposed) {
+				this.discard(baked);
+				return;
+			}
+			this.baked.push(baked);
+		}
+		this.pause = nextFrame;
+	}
+
+	/**
+	 * Follows a list of objects that has changed since the start, and that may go on changing meanwhile.
+	 * Planets that were already there keep their maps, and each new one shows up as soon as it has its own.
+	 */
+	async update(objects: SystemObject[], pause: Pause): Promise<void> {
+		this.pause = pause;
+		const drop = () => {
+			for (let i = this.planets.length - 1; i >= 0; i--) {
+				if (objects.includes(this.planets[i])) continue;
+				this.planets.splice(i, 1);
+				for (const baked of this.baked.splice(i, 1)) this.discard(baked);
+			}
+		};
+		const failed = new Set<Planet>();
+		const next = () =>
+			objects.find(
+				(object): object is Planet =>
+					object.kind === 'planet' && !this.planets.includes(object) && !failed.has(object)
+			);
+		drop();
+		for (let planet = next(); planet && !this.disposed; planet = next()) {
+			try {
+				await this.prepare([planet]);
+				if (this.disposed) return;
+				const baked = await this.generate(planet);
+				if (this.disposed || !objects.includes(planet)) this.discard(baked);
+				else {
+					this.planets.push(planet);
+					this.baked.push(baked);
+				}
+			} catch (err) {
+				failed.add(planet);
+				if (!this.disposed) console.error('[orbital-velocity] making a planet failed:', err);
+			}
+			drop();
+		}
+		this.pause = nextFrame;
+	}
+
+	/** Compiles and loads everything these planets are drawn with. */
+	private async prepare(planets: Planet[]): Promise<void> {
 		await this.pause();
 		if (this.disposed) return;
 		if (!this.stage.gl.getExtension('EXT_color_buffer_float'))
 			throw new Error('No float render targets');
-		const recipes = this.planets.map(({ surface }) => planetRecipe(surface));
+		const recipes = planets.map(({ surface }) => planetRecipe(surface));
 		warmPlanetShaders(recipes.flatMap(({ height, color }) => (height ? [height, color] : [color])));
 		[this.surface, this.atmosphere, this.rings, this.star, this.plume, this.flare] =
 			await Promise.all([
@@ -284,16 +344,7 @@ export class PlanetRenderer {
 			]);
 		await this.loadDetail('grain');
 		if (this.disposed) return;
-		if (this.planets.some((planet) => planet.moonlets)) await this.moonlets.start(this.pause);
-		for (const planet of this.planets) {
-			const baked = await this.generate(planet);
-			if (this.disposed) {
-				this.discard(baked);
-				return;
-			}
-			this.baked.push(baked);
-		}
-		this.pause = nextFrame;
+		if (planets.some((planet) => planet.moonlets)) await this.moonlets.start(this.pause);
 	}
 
 	/** Makes finer maps, if needed, for planets whose radius is this many pixels on screen. The old ones are shown until then. */
@@ -421,8 +472,10 @@ export class PlanetRenderer {
 		old.remaking = true;
 		try {
 			const next = await this.generate(planet, old);
-			if (this.disposed) return this.discard(next);
-			this.baked[index] = next;
+			const now = this.planets.indexOf(planet);
+			// If it was taken away meanwhile, whatever it kept from before is gone already.
+			if (this.disposed || now < 0) return this.discard(next);
+			this.baked[now] = next;
 			this.discard(old, [next.color, next.normal, next.clouds, next.cities]);
 		} catch (err) {
 			old.failed = edit;
@@ -564,7 +617,7 @@ export class PlanetRenderer {
 			uHigh: [clouds?.high ?? 0, turned(cloudSpeed * 1.7 + 0.004)]
 		};
 		const ring = ringUniforms(rings, view.uBasis, planet.spin, seconds);
-		const moons = moonsOf(features, view.uBasis, sun.from, seconds);
+		const moons = moonsOf(planet, view.uBasis, seconds);
 		clipCrop(gl, tall, crop, 1 / reach);
 		this.use(this.surface, {
 			...view,
@@ -610,8 +663,8 @@ export class PlanetRenderer {
 			});
 			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		}
-		if (features && thrownOf(features) > 0) {
-			clipCrop(gl, tall, crop, thrownOf(features) / reach);
+		if (features && thrownOf(planet) > 0) {
+			clipCrop(gl, tall, crop, thrownOf(planet) / reach);
 			this.use(this.plume, {
 				...view,
 				uVents: ventsOf(features),
@@ -620,6 +673,7 @@ export class PlanetRenderer {
 				uTail: [...features.colors.escape, features.escape],
 				uMoons: moons,
 				uMoonColor: features.colors.moons,
+				uMoonSeed: features.seed % 97,
 				uTurn: turned(planet.spin),
 				uTime: seconds % 3600
 			});

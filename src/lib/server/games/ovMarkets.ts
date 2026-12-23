@@ -23,8 +23,10 @@ export class Markets {
 	/** Trades wait for this, so they never start from prices that haven't been read. */
 	loaded = false;
 
-	constructor() {
-		void this.load();
+	/** Ones that are `apart` start at the usual prices and are never written down. */
+	constructor(private apart = false) {
+		if (apart) this.loaded = true;
+		else void this.load();
 	}
 
 	private async load(): Promise<void> {
@@ -76,7 +78,7 @@ export class Markets {
 
 	/** Writes the prices that trades have moved. One write at a time, so they land in order. */
 	async save(): Promise<void> {
-		if (this.writing || !this.unsaved.size) return;
+		if (this.apart || this.writing || !this.unsaved.size) return;
 		this.writing = true;
 		const keys = [...this.unsaved];
 		this.unsaved.clear();

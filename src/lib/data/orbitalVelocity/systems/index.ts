@@ -1,13 +1,10 @@
-import { dev } from '$app/environment';
 import type { Gateway, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
-import { arenaSystem } from './arena';
 import { ASHFALL_SYSTEM } from './ashfall';
 import { HOME_SYSTEM } from './home';
 import { laidOut } from './layout';
 import { OUTER_SYSTEMS } from './outer';
 import { RANDOM_SYSTEMS } from './random';
 import { SOL_SYSTEM } from './sol';
-import { testbedSystem } from './testbed';
 
 /** Every system. Each one's data file is named after its ID. */
 export const SYSTEMS: StarSystem[] = laidOut([
@@ -15,8 +12,7 @@ export const SYSTEMS: StarSystem[] = laidOut([
 	ASHFALL_SYSTEM,
 	SOL_SYSTEM,
 	...RANDOM_SYSTEMS,
-	...OUTER_SYSTEMS,
-	...(dev ? [testbedSystem(), arenaSystem()] : [])
+	...OUTER_SYSTEMS
 ]);
 
 export const STARTING_SYSTEM = HOME_SYSTEM;
@@ -36,8 +32,15 @@ export function exitsOf(object: SystemObject): Gateway[] {
 	return others.length ? others : [object.gateway];
 }
 
+/** The Sandbox while it's open. It can be found by its ID, but it's on no map and leads nowhere. */
+let apart: StarSystem | null = null;
+
+export function setApart(system: StarSystem): void {
+	apart = system;
+}
+
 export function findSystem(id: unknown): StarSystem | null {
-	return SYSTEMS.find((system) => system.id === id) ?? null;
+	return SYSTEMS.find((system) => system.id === id) ?? (apart?.id === id ? apart : null);
 }
 
 /** The systems to jump through to get from one to another, with the fewest jumps. Null if there's no way. */

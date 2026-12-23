@@ -180,7 +180,7 @@ function score(
 	});
 }
 
-const sceneAt = (random: Random, system: StarSystem, port: SystemObject | null, reach: number) => ({
+export const sceneAt = (random: Random, system: StarSystem, port: SystemObject | null, reach: number) => ({
 	random,
 	system,
 	port,
@@ -188,7 +188,7 @@ const sceneAt = (random: Random, system: StarSystem, port: SystemObject | null, 
 	systems: systemsNear(system, 3)
 });
 
-function storyOffer(step: StoryStep, scene: StoryScene): MissionOffer | null {
+export function storyOffer(step: StoryStep, scene: StoryScene): MissionOffer | null {
 	const offer = step.offer(scene);
 	return (
 		offer && {

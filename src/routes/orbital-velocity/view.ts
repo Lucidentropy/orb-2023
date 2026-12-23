@@ -1,3 +1,4 @@
+import type { Planet } from '$lib/types/orbitalVelocity';
 import { graphics } from './graphics';
 
 /**
@@ -46,6 +47,15 @@ export function leanedAxis(basis: number[], tilt: number, angle: number): number
 	);
 	const [c, s] = [Math.cos(angle), Math.sin(angle)];
 	return [x * c + y * s, y * c - x * s, z];
+}
+
+/** What everything circling a planet goes around: its rings' axis, or else its rocks', or else its own. */
+export function circlingAxis(
+	{ rings, moonlets }: Pick<Planet, 'rings' | 'moonlets'>,
+	basis: number[]
+): number[] {
+	const { tilt, angle } = rings ?? moonlets ?? { tilt: 0, angle: 0 };
+	return leanedAxis(basis, tilt, angle);
 }
 
 /** Spin axis and two directions square to it, turned around it by `turn` radians, as a column-major matrix. */

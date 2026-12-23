@@ -73,15 +73,17 @@ function randomMenuLook(random: Random): PlanetLook {
 	// Decided last, so that seeds from before there were any still give the same planet.
 	if (chance(0.3)) {
 		const wrecked = chance(0.3);
+		// Big rocks make a gas giant look small.
+		const giant = look.surface.type === 'gas';
 		const inner = between(random, [RING_START, 1.25]);
 		look.moonlets = {
 			...STARTING_MOONLETS,
 			seed: Math.floor(random() * 900) + 1,
-			count: Math.round(between(random, [8, 40])),
+			count: Math.round(between(random, [8, 40]) * (giant ? 2.5 : 1)),
 			inner,
 			outer: between(random, [inner + 0.1, REACH - 0.06]),
-			size: between(random, [0.05, 0.1]),
-			spread: between(random, [0.02, 0.3]),
+			size: between(random, [0.05, 0.1]) * (giant ? 0.3 : 1),
+			spread: between(random, [0.02, 0.1]),
 			speed: (between(random, [2, 6]) * Math.PI) / 180,
 			scrap: wrecked ? between(random, [0.4, 1]) : 0,
 			tilt: look.rings?.tilt ?? between(random, [-0.5, 0.5]),

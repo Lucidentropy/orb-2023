@@ -102,6 +102,7 @@
 		refused: string;
 		onview: (view: PortView) => void;
 		onswap: (id: ShipClassId) => void;
+		onhangar: (change: { keep: ShipClassId } | { fly: string } | { sell: string }) => void;
 		onfit: (fit: ShipFit) => void;
 		ontrade: (good: GoodId, tons: number) => void;
 		onaccept: (id: string) => void;
@@ -139,6 +140,7 @@
 		refused,
 		onview,
 		onswap,
+		onhangar,
 		onfit,
 		ontrade,
 		onaccept,
@@ -168,8 +170,20 @@
 
 	let services = $derived.by(() => {
 		const open: Service[] = [];
-		if (port.shipyard)
-			open.push({ label: 'Shipyard', note: 'Buy a ship, and trade yours in', view: 'shipyard' });
+		if (port.shipyard) {
+			const kept = holdings.hangar.filter(
+				(stored) => stored.port === port.id && stored.system === star.id
+			).length;
+			open.push({
+				label: 'Shipyard',
+				note: !kept
+					? 'Buy a ship, and trade yours in or keep it here'
+					: kept > 1
+						? `${kept} of your ships are kept here`
+						: 'One of your ships is kept here',
+				view: 'shipyard'
+			});
+		}
 		if (port.outfitter)
 			open.push({ label: 'Outfitter', note: 'Weapons and equipment', view: 'outfitter' });
 		if (magazinesOf(ship).length) {
@@ -242,7 +256,7 @@
 	{aside}
 >
 	{#if view === 'shipyard'}
-		<Shipyard current={ship.shipClass} {port} own={ship} {holdings} {preview} {onswap} />
+		<Shipyard current={ship.shipClass} {port} own={ship} {holdings} {preview} {onswap} {onhangar} />
 	{:else if view === 'outfitter'}
 		<Outfitter {ship} {port} {holdings} {diagram} {previewWeapon} {onfit} />
 	{:else if view === 'office'}

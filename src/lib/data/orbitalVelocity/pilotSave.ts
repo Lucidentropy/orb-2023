@@ -12,8 +12,10 @@ import type {
 	PilotSave,
 	SavedShip,
 	ShipClassId,
-	ShipStats
+	ShipStats,
+	StoredShip
 } from '$lib/types/orbitalVelocity';
+import { FLEET, withStored } from './hangar';
 import { readRounds } from './ammo';
 import { readEscorts } from './hiredEscorts';
 import { FACTIONS, STARTING_STANDING } from './factions';
@@ -51,6 +53,7 @@ export const NEW_PILOT: PilotSave = {
 	surveys: [],
 	licenses: [],
 	dominated: [],
+	hangar: [],
 	introduced: false
 };
 
@@ -82,6 +85,7 @@ export function readPilotSave(value: unknown): PilotSave {
 		dominated: Array.isArray(value.dominated)
 			? [...new Set(value.dominated.filter((id): id is string => !!portNamed(id)))]
 			: [],
+		hangar: readHangar(value.hangar),
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
 	};
@@ -175,7 +179,10 @@ const SOURCES: MissionSource[] = ['board', 'bar', 'ship', 'boarding', 'capture']
  * saved before missions had kinds, with their cargo as a `good` and `tons`, are read as deliveries
  * without a deadline.
  */
-function readMission(value: unknown): Mission[] {
+const readMission = (value: unknown): Mission[] => readMissionParts(value).filter(stillThere);
+
+/** The same, wherever it goes. */
+export function readMissionParts(value: unknown): Mission[] {
 	if (!isObject(value)) return [];
 	const [id, title, description, done] = [value.id, value.title, value.description, value.done].map(text);
 	const from = readPlace(value.from);
@@ -228,7 +235,7 @@ function readMission(value: unknown): Mission[] {
 		scanDone: value.scanDone === true,
 		hunterDone: value.hunterDone === true
 	};
-	return stillThere(mission) ? [mission] : [];
+	return [mission];
 }
 
 function readShip(value: unknown): SavedShip {
@@ -247,6 +254,22 @@ function readShip(value: unknown): SavedShip {
 	const rounds = readRounds(ship, value.rounds);
 	if (rounds) ship.rounds = rounds;
 	return ship;
+}
+
+/** A ship whose port is no longer in the game waits where new pilots start. */
+function readHangar(value: unknown): StoredShip[] {
+	let hangar: StoredShip[] = [];
+	if (!Array.isArray(value)) return hangar;
+	for (const stored of value.slice(0, FLEET.most - 1)) {
+		if (!isObject(stored) || !isObject(stored.ship) || !isShipClass(stored.ship.shipClass)) continue;
+		const system = findSystem(stored.system);
+		const port = system?.objects.find(({ id, landable }) => landable && id === stored.port);
+		hangar = withStored(hangar, readShip(stored.ship), {
+			system: system && port ? system.id : NEW_PILOT.system,
+			port: port?.id ?? NEW_PILOT.landed!
+		});
+	}
+	return hangar;
 }
 
 /** What a pilot's ship can do: its class's stats, apart from those that are its own. */

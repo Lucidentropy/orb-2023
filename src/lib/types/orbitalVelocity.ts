@@ -263,6 +263,13 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'introduced'; job: boolean }
 	/** An admin starts as a new pilot, with nothing saved. Sent on connecting, before anything else. */
 	| { type: 'trial' }
+	/**
+	 * At a shipyard: buys a ship and leaves the one the pilot flies there, flies one that was left
+	 * there and leaves the other in its place, or sells one that was left there.
+	 */
+	| { type: 'hangar'; keep: ShipClassId }
+	| { type: 'hangar'; fly: string }
+	| { type: 'hangar'; sell: string }
 	| OvDealing;
 
 /** What a boarding party can carry off. */
@@ -312,6 +319,8 @@ export type OvShipMessage = {
 	spent?: number[];
 	/** A tester's change of ship that isn't a purchase. */
 	gratis?: boolean;
+	/** The last change of ships at a yard that the game has heard of, from the server's `yours`. */
+	swap?: number;
 } & ShipState;
 
 /** What a pilot has that only the server changes. */
@@ -326,6 +335,7 @@ export type PilotHoldings = Pick<
 	| 'surveys'
 	| 'licenses'
 	| 'dominated'
+	| 'hangar'
 >;
 
 export type OrbitalVelocityServerMessage =
@@ -350,8 +360,12 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'escorts'; escorts: SavedEscort[]; left?: string[] }
 	/** The pilots for hire in the bar of the port the pilot is landed at. */
 	| { type: 'hires'; port: string; pilots: EscortOffer[] }
-	/** The pilot's ship as the server has it, after a purchase it didn't allow. */
-	| { type: 'yours'; ship: SavedShip }
+	/**
+	 * The pilot's ship as the server has it, after a purchase it didn't allow, or with a `swap` after
+	 * they changed ships at a yard. The server takes no change of ship or fit from the game until its
+	 * updates carry that `swap`.
+	 */
+	| { type: 'yours'; ship: SavedShip; swap?: number }
 	/** Everyone playing, in every system. */
 	| { type: 'online'; pilots: OnlinePilot[] }
 	/** Another pilot in the same system sent out a radar ping. */
@@ -377,6 +391,8 @@ export interface OnlinePilot {
 	name: string;
 	/** Null until their game has said where they are. Their `system` is null in hyperspace. */
 	at: (Pick<ShipState, 'shipClass' | 'landed' | 'jumping'> & { system: string | null }) | null;
+	/** Set for someone who's in the Sandbox rather than the game. */
+	sandbox?: boolean;
 }
 
 /** What came of one of the pilot's dealings, for the game to act on and to say. */
@@ -778,20 +794,6 @@ export type ShotLook =
 /** What a missile's body looks like on its way. */
 export type MissileBody = 'standard' | 'micro' | 'dart' | 'cruise' | 'sprint' | 'warhead';
 
-/** What a hit can do to a ship for a while, besides damage. */
-export type AilmentKind = 'emp' | 'overheat' | 'slow' | 'interdict' | 'scramble';
-
-/**
- * What a weapon leaves a ship with. EMP takes its weapons offline, overheating makes them slow to
- * fire and drains their power, slow holds back its engines, an interdictor keeps it out of
- * hyperspace, and a scrambler fuzzes its instruments and throws off its aim.
- */
-export interface WeaponEffect {
-	kind: AilmentKind;
-	/** How long it lasts. With 0, each hit adds `strength` and it wears off by itself, as a tractor's hold does. */
-	seconds: number;
-	/** 0 to 1, for those that come in degrees. 1 if left out. */
-	strength?: number;
 /** Every model a shot can be drawn with: the missile bodies, and those of torpedoes, mines and bombs. */
 export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb';
 
@@ -833,6 +835,20 @@ export interface ShotModel {
 	tumble?: number;
 }
 
+/** What a hit can do to a ship for a while, besides damage. */
+export type AilmentKind = 'emp' | 'overheat' | 'slow' | 'interdict' | 'scramble';
+
+/**
+ * What a weapon leaves a ship with. EMP takes its weapons offline, overheating makes them slow to
+ * fire and drains their power, slow holds back its engines, an interdictor keeps it out of
+ * hyperspace, and a scrambler fuzzes its instruments and throws off its aim.
+ */
+export interface WeaponEffect {
+	kind: AilmentKind;
+	/** How long it lasts. With 0, each hit adds `strength` and it wears off by itself, as a tractor's hold does. */
+	seconds: number;
+	/** 0 to 1, for those that come in degrees. 1 if left out. */
+	strength?: number;
 }
 
 /** How a hit shows on a shield, where that isn't just by its kind of damage. */
@@ -1469,6 +1485,14 @@ export interface SavedShip extends ShipFit {
 	rounds?: (number | null)[];
 }
 
+/** A ship the pilot owns and isn't flying, at the shipyard where they left it. */
+export interface StoredShip {
+	id: string;
+	ship: SavedShip;
+	system: string;
+	port: string;
+}
+
 /** A ready-made ship for testers, so everyone testing something flies the same thing. */
 export interface TestShip {
 	id: string;
@@ -1523,6 +1547,8 @@ export interface PilotSave {
 	licenses: LicenseId[];
 	/** The IDs of the ports that pay the pilot tribute. */
 	dominated: string[];
+	/** The ships the pilot owns besides the one they fly. */
+	hangar: StoredShip[];
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
 }
@@ -1993,6 +2019,8 @@ export interface TerranSurface extends SurfaceBase {
 	rivers: number;
 	/** How far from the poles the cold, bare ground reaches, 0 to 1. */
 	tundra: number;
+	/** How much the seas mirror the sun and the sky. */
+	shine: number;
 	colors: Record<'deep' | 'shallow' | 'sand' | 'lush' | 'dry' | 'rock' | 'ice', LinearColor>;
 }
 
@@ -2650,19 +2678,19 @@ export interface SystemClasses {
 	missions: SizeClassId[];
 }
 
-/** What ships spawned in the Arena do: go for the player, sit still until provoked, or fly with the player. */
-export type ArenaStance = 'attack' | 'idle' | 'ally';
+/** What ships spawned in the Sandbox do: go for the player, sit still until provoked, or fly with the player. */
+export type SpawnStance = 'attack' | 'idle' | 'ally';
 
-/** How ships turn up in the Arena: there at once in rows, out of hyperspace as a squadron, or there at once in random places. */
-export type ArenaArrival = 'spawn' | 'jump' | 'random';
+/** How ships turn up in the Sandbox: there at once in rows, out of hyperspace as a squadron, or there at once in random places. */
+export type SpawnArrival = 'spawn' | 'jump' | 'random';
 
-/** Ships to put in the Arena, the dev-only system for trying out fights. */
-export interface ArenaSpawn {
+/** Ships to put in the Sandbox. */
+export interface ShipSpawn {
 	ship: ShipClassId;
 	faction: FactionId | null;
 	count: number;
-	stance: ArenaStance;
-	arrival: ArenaArrival;
+	stance: SpawnStance;
+	arrival: SpawnArrival;
 	/** Pixels between the player's ship and the closest of them. */
 	distance: number;
 	/** Which way they are from the player, in degrees clockwise from up. Anywhere if left out, and unused for `random`. */
@@ -2671,10 +2699,124 @@ export interface ArenaSpawn {
 	kit?: KitId;
 }
 
-/** How many of the Arena's ships to blow up: the closest one, a random half or all of them. */
-export type ArenaKill = 'one' | 'half' | 'all';
+/** How many of the Sandbox's ships to blow up: the closest one, a random half or all of them. */
+export type SpawnKill = 'one' | 'half' | 'all';
 
-export type ArenaCommand = ({ do: 'spawn' } & ArenaSpawn) | { do: 'kill'; which: ArenaKill };
+export type SpawnCommand = ({ do: 'spawn' } & ShipSpawn) | { do: 'kill'; which: SpawnKill };
+
+/** A ship put in an exact place in the Sandbox. */
+export interface SandboxShip {
+	/** Its number decides its guns and paint, as with any ship nobody is playing. */
+	id: string;
+	name: string;
+	ship: ShipClassId;
+	/** One of `SPECIAL_PILOTS`, whose look it has. */
+	pilot?: string;
+	faction: FactionId | null;
+	stance: SpawnStance;
+	kit?: KitId;
+	/** Drifting without power, to be boarded. */
+	derelict?: boolean;
+	/** Its whole look, in place of the one it would get. */
+	look?: ShipLook;
+	x: number;
+	y: number;
+	/** Degrees clockwise from up. */
+	angle: number;
+}
+
+/** What a simulated player does with their time. */
+export type SandboxDoing = 'circle' | 'follow' | 'wander' | 'dock' | 'jump' | 'wait';
+
+/** Someone in the Sandbox who isn't there, but plays over a connection like anyone else. */
+export interface SandboxPlayer {
+	/** Made like a user's ID, but nobody has it. */
+	id: string;
+	name: string;
+	ship: ShipClassId;
+	doing: SandboxDoing;
+	/** Where they start, and what they circle or stay around. */
+	x: number;
+	y: number;
+	/** How late their messages get to the server on average, in ms. */
+	lag: number;
+	/** About how many seconds they stay connected at a time. 0 never drops them. */
+	drops: number;
+	/** Sends out radar pings now and then. */
+	pings: boolean;
+}
+
+/** Part of the Sandbox to fit in the view, in pixels around its middle. */
+export interface SandboxView {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+/** Things that happen once in the Sandbox. Everything else about it is in its scene. */
+export type SandboxAction =
+	| SpawnCommand
+	/** Takes away every ship and wreck, and puts back those in the scene. */
+	| { do: 'reset' }
+	| { do: 'destroy'; ids: string[] }
+	/** Null goes back to the player's ship. */
+	| { do: 'view'; view: SandboxView | null }
+	| { do: 'player'; ship?: ShipClassId; x?: number; y?: number; angle?: number }
+	/** Lets days go by, for deadlines. */
+	| { do: 'days'; count: number }
+	/** Changes only what's given of the pilot. */
+	| { do: 'pilot'; pilot: Partial<SandboxPilot> };
+
+/** What the Sandbox starts its pilot with. The rest is as for any new pilot. */
+export type SandboxPilot = Pick<PilotSave, 'credits' | 'standing' | 'licenses' | 'day'>;
+
+/** A mission being tried out in the Sandbox, with copies of its places standing there. */
+export interface SandboxMission {
+	/** Goes up each time it's started over. */
+	run: number;
+	offer: MissionOffer;
+	/** The ship that offers it, once hailed or boarded. Null when it's offered in port. */
+	giver: string | null;
+	/** Where the player's ship waits. */
+	start: { x: number; y: number; angle: number };
+}
+
+/** What whoever changes the Sandbox from outside the game says about it. */
+export interface SandboxStatus {
+	/** What they're up to, or empty if they didn't say. */
+	note: string;
+	/** When they last changed something, in ms. */
+	at: number;
+}
+
+/** Everything in the Sandbox, the dev-only space for looking at anything in the game. */
+export interface SandboxScene {
+	/** Goes up with everything that's made or done, so no ID is used twice. */
+	count: number;
+	/** Written like the objects added to a system's data file. */
+	objects: Record<string, object>;
+	ships: SandboxShip[];
+	rocks: Record<string, Asteroid>;
+	/** Rocks scattered about, which only show without any in `rocks`. */
+	asteroids: AsteroidField | null;
+	light: SystemLight;
+	sky: SystemSky;
+	view: SandboxView | null;
+	/** Leaves the player's own ship out of the picture. */
+	hidePlayer: boolean;
+	/** Ships that come and go by themselves, as in any other system. */
+	traffic: SystemTraffic | null;
+	/** Heavy squads of hunters keep coming for the player. */
+	raid: boolean;
+	mission: SandboxMission | null;
+	players: SandboxPlayer[];
+	/** Who the pilot is at the start and each time a mission starts over. */
+	pilot: SandboxPilot;
+	status: SandboxStatus | null;
+	/** The last few, so that a game can tell which it hasn't done yet. */
+	actions: { id: number; action: SandboxAction }[];
+}
 
 /** What sort of place a region is, which decides its usual traffic. */
 export type RegionKind = 'core' | 'maker' | 'military' | 'lawless' | 'frontier';

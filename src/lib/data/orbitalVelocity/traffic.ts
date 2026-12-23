@@ -20,7 +20,14 @@ export const DEFAULT_TRAFFIC: SystemTraffic = {
 	ships: { dreadnought: 0, dinghy: 0, onesie: 0, picket: 0 },
 	factions: { blue: 1, red: 1, gold: 1, white: 1 },
 	fleets: 0.12,
-	pilots: 0.04
+	pilots: 0.01,
+	groups: {
+		'traders-light': 2.5,
+		'traders-heavy': 0.8,
+		passengers: 0.8,
+		miners: 0.4,
+		'military-patrols': 0.4
+	}
 };
 
 export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
@@ -131,8 +138,8 @@ export const ARRIVAL_SECONDS: NumberControl = { label: 'Arrivals', min: 1, max: 
 /** How common a ship class, faction or group is next to the others. */
 export const WEIGHT: NumberControl = { label: 'Weight', min: 0, max: 10, step: 0.05 };
 
-/** The only system where special ships turn up on their own, rather than with their pilot. */
-export const SPECIALS_SYSTEM = 'testbed';
+/** The only place where special ships turn up on their own, rather than with their pilot. */
+export const SPECIALS_SYSTEM = 'sandbox';
 
 /** How common a class is where a system doesn't say so. Escorts never come alone. */
 export const usualWeight = ({ special, escortOf, tier }: ShipClass, specials = false) =>

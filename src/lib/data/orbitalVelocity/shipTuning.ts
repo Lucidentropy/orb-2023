@@ -97,7 +97,7 @@ export function savedShipLook({ look, model }: ShipClass): object {
 	return differences(look, startingShipLook(model));
 }
 
-function readShipLook(id: ShipClassId, value: unknown): ShipLook | null {
+export function readShipLook(id: ShipClassId, value: unknown): ShipLook | null {
 	if (!isObject(value) || !isObject(value.colors) || !isObject(value.details)) return null;
 	const { powered, colors } = value;
 	const controls = SHIPS[id].model.details;

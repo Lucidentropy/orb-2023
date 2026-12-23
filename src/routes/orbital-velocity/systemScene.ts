@@ -3,7 +3,7 @@ import type { Planet, StarSystem, SystemObject } from '$lib/types/orbitalVelocit
 import { AsteroidRenderer } from './asteroidRenderer';
 import { Glare } from './glare';
 import { sunlightAt } from './lighting';
-import { gentle, type Pause } from './pause';
+import { gentle, nextFrame, type Pause } from './pause';
 import { PhenomenonRenderer } from './phenomenonRenderer';
 import { PlanetRenderer } from './planetRenderer';
 import { SpaceBackdrop } from './spaceBackdrop';
@@ -22,6 +22,8 @@ export class SystemScene {
 	private planets: PlanetRenderer;
 	private stations: StationRenderer;
 	private glare: Glare | null = null;
+	/** The objects that `updateObjects` has already seen to. */
+	private known: Set<SystemObject>;
 
 	/**
 	 * `width` is the widest the view can get, in device pixels. `pause` is waited for between steps of
@@ -35,6 +37,7 @@ export class SystemScene {
 		pause: Pause,
 		private rehearsed = false
 	) {
+		this.known = new Set(system.objects);
 		this.backdrop = new SpaceBackdrop(stage, system.sky);
 		this.asteroids = new AsteroidRenderer(stage, system);
 		this.phenomena = new PhenomenonRenderer(stage, system);
@@ -221,6 +224,47 @@ export class SystemScene {
 		this.planets.dispose();
 		this.stations.dispose();
 		Object.assign(this, next);
+	}
+
+	/**
+	 * Follows objects that came or went, for the Sandbox, where many change at once: only what's new is
+	 * made, and as fast as it can be. Those made again in place are followed by their renderers.
+	 */
+	async updateObjects(): Promise<void> {
+		const { objects } = this.system;
+		const fresh = objects.filter((object) => !this.known.has(object));
+		this.known = new Set(objects);
+		const remakes: Promise<void>[] = [this.planets.update(objects, nextFrame)];
+		if (fresh.some(({ kind }) => kind === 'station')) {
+			const stations = new StationRenderer(this.stage, this.system);
+			remakes.push(
+				stations.start(nextFrame).then(() => {
+					if (this.disposed) return stations.dispose();
+					this.stations.dispose();
+					this.stations = stations;
+				})
+			);
+		}
+		if (fresh.some(({ kind }) => kind === 'phenomenon')) {
+			const phenomena = new PhenomenonRenderer(this.stage, this.system);
+			remakes.push(
+				phenomena.start(nextFrame).then(() => {
+					if (this.disposed) return phenomena.dispose();
+					this.phenomena.dispose();
+					this.phenomena = phenomena;
+				})
+			);
+		}
+		await Promise.all(remakes);
+	}
+
+	/** Makes the sky again, once it has changed. `width` is as for the constructor. */
+	async remakeSky(width: number): Promise<void> {
+		const next = new SpaceBackdrop(this.stage, this.system.sky);
+		await next.start(width, gentle);
+		if (this.disposed) return next.dispose();
+		this.backdrop.dispose();
+		this.backdrop = next;
 	}
 
 	/** Scatters the asteroids again, once their numbers have changed. */

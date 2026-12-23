@@ -340,19 +340,27 @@ function suit(look: PlanetLook, random: Random, far: number, radius: number): vo
 	if (shown.every((amount) => amount === 0)) look.features = null;
 }
 
-/** Rocks around one planet in five, or wreckage around a few of those. */
-function moonletsFor(random: Random): PlanetMoonlets | null {
+/** The largest rock around a planet, in the same units as its radius, and a gas giant's. */
+const ROCK_SIZE: [number, number] = [2.5, 5];
+const GIANT_ROCK_SIZE: [number, number] = [1.2, 2.4];
+
+/**
+ * Rocks around one planet in five, or wreckage around a few of those. Rocks are a size of their own
+ * and not a share of the planet's, so a big planet has small ones and more of them.
+ */
+function moonletsFor(random: Random, radius: number, giant: boolean): PlanetMoonlets | null {
 	if (random() > 0.2) return null;
 	const wrecked = random() < 0.3;
 	const inner = Math.round(between(random, [1.2, 1.6]) * 20) / 20;
+	const crowd = Math.max(1, Math.min(4, radius / 60)) * (giant ? 1.5 : 1);
 	return {
 		...STARTING_MOONLETS,
 		seed: Math.floor(random() * 900) + 1,
-		count: Math.round(between(random, wrecked ? [8, 22] : [10, 45])),
+		count: Math.round(between(random, wrecked ? [8, 22] : [10, 45]) * crowd),
 		inner,
 		outer: Number((inner + Math.round(between(random, [0.3, 1]) * 20) / 20).toFixed(2)),
-		size: Number(between(random, [0.03, 0.07]).toFixed(2)),
-		spread: Number(between(random, [0.03, 0.35]).toFixed(2)),
+		size: Number((between(random, giant ? GIANT_ROCK_SIZE : ROCK_SIZE) / radius).toFixed(3)),
+		spread: Number(between(random, [0.02, 0.12]).toFixed(2)),
 		speed: Number(((between(random, [2, 7]) * Math.PI) / 180).toFixed(4)),
 		scrap: wrecked ? Number(between(random, [0.5, 1]).toFixed(2)) : 0,
 		tilt: Number(between(random, [-0.4, 0.4]).toFixed(2)),
@@ -398,7 +406,11 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		const look = planetLookFor(random, kind);
 		// From numbers of their own, so that everything else about the system stays as it was.
 		if (!look.rings && radius >= 45)
-			look.moonlets = moonletsFor(seededRandom(hashText(`${id}-${i}-moonlets`)));
+			look.moonlets = moonletsFor(
+				seededRandom(hashText(`${id}-${i}-moonlets`)),
+				radius,
+				look.surface.type === 'gas'
+			);
 		look.features = featuresFor(seededRandom(hashText(`${id}-${i}-features`)), look);
 		suit(look, seededRandom(hashText(`${id}-${i}-suit`)), i / Math.max(count - 1, 1), radius);
 		const planet = {

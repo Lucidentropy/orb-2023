@@ -314,7 +314,7 @@
 		trial: boolean;
 		/** Starts over as a new pilot, for admins. */
 		ontrial: () => void;
-		/** In the Sandbox, whose server saves nothing and lets nobody else in. */
+		/** In the Sandbox, whose server saves nothing and only runs in development. */
 		sandbox: boolean;
 		onsandbox: () => void;
 		onresize: () => void;
@@ -3325,6 +3325,8 @@
 		else if (action.do === 'reset') clearSandboxShips();
 		else if (action.do === 'days')
 			notify(action.count === 1 ? 'A day goes by' : `${action.count} days go by`);
+		// The server changes the pilot, and sends what they have now.
+		else if (action.do === 'pilot') return;
 		else spawnShips([action]);
 	}
 
@@ -4381,7 +4383,7 @@
 					if (data.system !== system.id || inHyperspace) return;
 					// Without traffic, ships still on their way out would be in the way of a test.
 					if (sandbox && !sandboxNow?.traffic)
-						data.ships = data.ships.filter(({ id }) => id === myId);
+						data.ships = data.ships.filter(({ name }) => name === undefined);
 					pilots = data.ships.filter((ship) => ship.name === undefined).length;
 					factions = new Map(
 						data.ships.flatMap(({ id, faction }) => (faction ? [[id, faction]] : []))
@@ -5092,8 +5094,21 @@
 		{:else if panel === 'sandbox'}
 			<SandboxPanel
 				scene={sandboxNow}
+				pilot={holdings}
+				onpilot={(change) => void changeSandbox({ do: 'pilot', ...change })}
 				now={sandboxCounts}
 				onsend={(command) => press(() => void changeSandbox(command))}
+				others={players.length - 1}
+				onjoin={(command) =>
+					press(
+						() =>
+							void changeSandbox({
+								do: 'join',
+								x: Math.round(me.x),
+								y: Math.round(me.y),
+								...command
+							})
+					)}
 				onspawn={(spawn) => press(() => spawnShips([{ do: 'spawn', ...spawn }]))}
 				onkill={(which) => press(() => spawnShips([{ do: 'kill', which }]))}
 				onchange={() => (panel = 'shipyard')}
@@ -5261,7 +5276,9 @@
 				</div>
 			{/if}
 			{#if sandbox}
-				{status === 'open' ? 'Sandbox, not part of the game' : 'Sandbox, connecting…'}
+				{status === 'open'
+					? `Sandbox, not part of the game${players.length > 1 ? ` · ${players.length} players` : ''}`
+					: 'Sandbox, connecting…'}
 			{:else if status === 'open'}
 				<button
 					class="border-0 bg-transparent p-0 text-left text-base text-orb-subtle underline decoration-dotted underline-offset-4 hover:bg-transparent"

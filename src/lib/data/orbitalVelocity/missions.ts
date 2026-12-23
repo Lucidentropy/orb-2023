@@ -208,7 +208,7 @@ export function portsWithin(system: StarSystem, from: SystemObject | null, reach
 /** Systems within reach for a mission's ships to wait in, and how far each is. */
 export function systemsNear(system: StarSystem, reach: number): { system: StarSystem; jumps: number }[] {
 	return systemsWithin(system, reach).flatMap((to) => {
-		if (!to.traffic) return [];
+		if (!to.traffic && to !== system) return [];
 		const jumps = to === system ? 0 : (pathBetween(system, to)?.length ?? -1);
 		return jumps < 0 ? [] : [{ system: to, jumps }];
 	});
