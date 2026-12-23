@@ -8,6 +8,42 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.46',
+		date: '2026-12-22',
+		changes: [
+			'Shipyards sell the Onesie, which is a spacesuit. It’s 2 meters long, weighs 0.2 t and has 1 point of hull, with no shield, no hold and no guns. It costs 250 credits.',
+			'Shipyards no longer sell the Dinghy.'
+		]
+	},
+	{
+		version: 'v0.004.45',
+		date: '2026-12-22',
+		changes: [
+			'Every ship can fly by click for now, without a nav computer. Click a spot to fly there, or double-click a planet or station.',
+			'Hold the mouse button down and your ship keeps flying toward the pointer. Let go to coast.'
+		]
+	},
+	{
+		version: 'v0.004.44',
+		date: '2026-12-22',
+		changes: [
+			'Ship sizes have letters now, from class A for small craft to class F for supercapitals, and missions are sorted by the same classes.',
+			'Mission boards open on the jobs for your ship’s class. You can look at the other classes too. Bigger ships can take smaller jobs, but a small ship can’t take one meant for a bigger class.',
+			'Cargo, passengers, targets and pay go up with the class. Class A deliveries are 20 t at most, and class D ones go up to 1,500 t.',
+			'Bounties for class C and up are on bigger ships, from destroyers to dreadnoughts with a fleet around them.',
+			'Class F jobs are rare and only pay credits.',
+			'Outfits have classes too, by the size of ship they’re made for. The outfitter shows them on everything for sale and everything on your ship. Scanners, maps, survey probes and the like are for any ship. A class doesn’t stop you from fitting something, if there’s room for it.',
+			'People in bars offer work that suits the class of ship you fly. Surveys, stories and favors for other ships are open to any ship.'
+		]
+	},
+	{
+		version: 'v0.004.43',
+		date: '2026-12-22',
+		changes: [
+			'New pilots start docked at Orb Station, where the dockmaster hands over a shuttle, 10,000 credits and a first delivery to Orb Prime.'
+		]
+	},
+	{
 		version: 'v0.004.42',
 		date: '2026-12-22',
 		changes: [

@@ -8,6 +8,8 @@
 	import { connectGame, type GameSocket, type GameSocketStatus } from '$lib/client/gameSocket';
 	import { ROCK_BREAKUP, ROCK_HITS } from '$lib/data/orbitalVelocity/asteroids';
 	import { ROCK_DUST } from '$lib/data/orbitalVelocity/effects';
+	import Intro from './Intro.svelte';
+	import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 	import { NEW_PILOT, newShip, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { boardedLine, greetingFrom } from '$lib/data/orbitalVelocity/hails';
@@ -48,7 +50,7 @@
 	import { ARENA_SYSTEM } from '$lib/data/orbitalVelocity/systems/arena';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
-	import { Autopilot } from '$lib/orbitalVelocity/autopilot';
+	import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
 	import { PHENOMENA } from '$lib/data/orbitalVelocity/phenomena';
 	import {
 		alignMomentum,
@@ -247,6 +249,8 @@
 	const TRADER_LANDING_SECONDS = 1.6;
 	/** How far the pointer moves before a press becomes a drag, in pixels. */
 	const DRAG_START = 4;
+	/** Milliseconds the mouse is held down before the ship follows it, rather than it being a click. */
+	const HOLD_MS = 250;
 	/** Seconds out in a system before the ships a mission is about turn up. */
 	const MISSION_SHIPS_WAIT = 4;
 	/** Whoever a mission sets on the pilot: the chance they find them in each system, and how long it takes, in seconds. */
@@ -285,6 +289,10 @@
 		rights: OvRights;
 		/** Back from a game, so it waits for the player even with auto-load on. */
 		returned: boolean;
+		/** An admin is playing as a new pilot, and nothing is kept, here or on the server. */
+		trial: boolean;
+		/** Starts over as a new pilot, for admins. */
+		ontrial: () => void;
 		onresize: () => void;
 		/** The site's header above the game, which the player can hide, or null where it can't be. */
 		header: { hidden: boolean; toggle: () => void } | null;
@@ -292,7 +300,7 @@
 		onquit: (pilot: PilotSave) => void;
 	}
 
-	let { small, account, rights, returned, onresize, header, onquit }: Props = $props();
+	let { small, account, rights, returned, trial, ontrial, onresize, header, onquit }: Props = $props();
 
 	const options = new PlayerOptions();
 	/** Shown in place of the pilot's name on the dev server while Claude Code is working. */
@@ -330,6 +338,10 @@
 	/** The page opens on the menu, which hides the game until it's started. */
 	let menuOpen = $state(true);
 	let started = $state(false);
+	/** A new pilot is being introduced to the game, and how far along that is. */
+	let intro = $state(!saved.introduced && !!docked);
+	let introStep = $state(0);
+	let introReply = $state('');
 	/** The systems to jump to, one after another. */
 	let route = $state.raw<StarSystem[]>([]);
 	let editTab = $state<'system' | 'objects' | 'add'>('system');
@@ -844,6 +856,18 @@
 
 	function releaseKeys() {
 		for (const key of Object.keys(keys) as (keyof typeof keys)[]) keys[key] = false;
+		held = null;
+	}
+
+	/** The mouse button held down over space, where the ship flies toward. In pixels from the view's top left. */
+	let held: { x: number; y: number; since: number } | null = null;
+
+	/** Where the ship is being led by holding the mouse, once it's more than a click. */
+	function heldPlace() {
+		if (!held || panel === 'system' || performance.now() - held.since < HOLD_MS) return null;
+		// Letting go isn't a click on what's there.
+		dragged = true;
+		return toSystem(held.x, held.y);
 	}
 
 	/** An object being moved with the system editor. `grab` is from the pointer to its middle, once it moves. */
@@ -905,9 +929,16 @@
 
 	function startDrag(event: PointerEvent) {
 		dragged = false;
-		if (panel !== 'system' || port || jump || event.button !== 0) return;
+		if (port || jump || event.button !== 0) return;
 		const { offsetX, offsetY } = event;
 		if (speakerAt(offsetX, offsetY)) return;
+		if (panel !== 'system') {
+			// Holding a finger down opens the right-click menu instead.
+			if (event.pointerType !== 'mouse' || !effectsOf(ownShip).clickToFly) return;
+			held = { x: offsetX, y: offsetY, since: performance.now() };
+			canvas.setPointerCapture(event.pointerId);
+			return;
+		}
 		const { x, y } = toSystem(offsetX, offsetY);
 		const object = (target && objectAt([target], x, y)) ?? objectUnder(event);
 		if (!object) return;
@@ -924,6 +955,7 @@
 
 	function moveDrag({ offsetX, offsetY, pointerType }: PointerEvent) {
 		pointer = pointerType === 'mouse' ? { x: offsetX, y: offsetY } : null;
+		if (held) Object.assign(held, pointer);
 		if (!drag) return;
 		drag.pointerX = offsetX;
 		drag.pointerY = offsetY;
@@ -941,6 +973,7 @@
 		moveDrag(event);
 		followPointer();
 		drag = null;
+		held = null;
 	}
 
 	/** Keeps the dragged object under the pointer, even while the ship drifts. */
@@ -1797,6 +1830,7 @@
 
 	function openSpaceMenu(event: MouseEvent) {
 		event.preventDefault();
+		held = null;
 		if (jump) return;
 		const { offsetX: x, offsetY: y } = event;
 		const place = toSystem(x, y);
@@ -2084,7 +2118,7 @@
 		}
 		else if (data.type === 'port') {
 			market = data;
-			seenPrices = rememberPrices(seenPrices, data.port, data.prices);
+			seenPrices = rememberPrices(seenPrices, data.port, data.prices, !trial);
 		}
 		else if (data.type === 'missions') {
 			if (port) missionNews = data;
@@ -2735,6 +2769,7 @@
 	function explore(id: string) {
 		if (explored.includes(id)) return;
 		explored.push(id);
+		if (trial) return;
 		try {
 			localStorage.setItem(EXPLORED_KEY, JSON.stringify(explored));
 		} catch {
@@ -2749,6 +2784,7 @@
 		const found = systemsWithin(system, charts).filter(({ id }) => !charted.includes(id));
 		if (!found.length) return;
 		charted.push(...found.map(({ id }) => id));
+		if (trial) return;
 		try {
 			localStorage.setItem(CHARTED_KEY, JSON.stringify(charted));
 		} catch {
@@ -3202,7 +3238,18 @@
 	}
 
 	/** Waits for a closing menu, which keeps the game from taking the focus. */
+	/** Ends the introduction on a screen of the port. Taking the job targets where it goes. */
+	function finishIntro(opens: 'port' | 'missions', job: boolean) {
+		intro = false;
+		portView = opens;
+		ask({ type: 'introduced', job });
+		if (job) aimAt(system.objects.find(({ id }) => id === FIRST_JOB.to?.port) ?? null);
+		focusGame();
+	}
+
 	function focusGame() {
+		// The introduction takes the focus itself, and the game's keys wait for it.
+		if (intro) return;
 		void tick().then(() => canvas.focus({ preventScroll: true }));
 	}
 
@@ -3219,7 +3266,7 @@
 		if (!started) {
 			started = true;
 			try {
-				if (!localStorage.getItem(HELPED_KEY)) panel = 'help';
+				if (!intro && !localStorage.getItem(HELPED_KEY)) panel = 'help';
 				localStorage.setItem(HELPED_KEY, '1');
 			} catch {
 				// Without storage, help only opens when asked for.
@@ -3248,6 +3295,7 @@
 			panel = null;
 			focusGame();
 		} else if (mapOpen) toggleMap();
+		else if (!menuOpen && intro) openMenu();
 		else if (!menuOpen && port && portView !== 'port') portView = 'port';
 		else if (!menuOpen && port) press(land);
 		else if (!menuOpen) openMenu();
@@ -3288,7 +3336,8 @@
 			ship: { ...ownShip, fuel: Math.round(condition.fuel) },
 			...holdings,
 			bits: saved.bits,
-			escorts
+			escorts,
+			introduced: !intro
 		});
 	}
 
@@ -3319,6 +3368,9 @@
 		{ label: 'Codex', ...pageItem('codex') },
 		{ label: 'Change log', ...pageItem('changes') },
 		...(rights.admin ? [{ label: 'Interface', ...pageItem('interface') }] : []),
+		...(rights.admin && account && !started
+			? [{ label: 'New player start', action: ontrial }]
+			: []),
 		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : [])
 	]);
 
@@ -3375,6 +3427,7 @@
 
 	/** Tab, L, M, J, Y, B, Z, F, G, E, R, T, Q, P, N, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
+		if (intro) return false;
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
 		const commands: Record<string, () => void> = {
 			l: land,
@@ -3503,7 +3556,9 @@
 			turnRate: whole.turnRate * turn
 		};
 		const { maxSpeed, acceleration, turnRate } = flown;
-		if (keys.left || keys.right || keys.thrust || keys.reverse) autopilot = null;
+		const byHand = keys.left || keys.right || keys.thrust || keys.reverse;
+		const leadTo = byHand ? null : heldPlace();
+		if (byHand || leadTo) autopilot = null;
 		if (keys.left) me.angle -= turnRate * dt;
 		if (keys.right) me.angle += turnRate * dt;
 		const { retroThrusters: hasRetros, inertiaDampeners, inertialess } = effectsOf(ownShip);
@@ -3516,7 +3571,8 @@
 			const turn = shortestTurn(me.angle, retro);
 			me.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
 		}
-		me.thrust = keys.thrust || afterburner.burning;
+		const led = !!leadTo && lead(me, flown, leadTo, dt, inertialess);
+		me.thrust = keys.thrust || led || afterburner.burning;
 		me.boost = afterburner.burning;
 		if (autopilot) {
 			const { object, land: landing } = autopilot;
@@ -3536,7 +3592,7 @@
 			if (arrived) autopilot = null;
 		}
 		if (inertialess && !autopilot) alignMomentum(me, { acceleration, turnRate }, dt);
-		const coasting = !autopilot && !me.thrust && !slowing;
+		const coasting = !autopilot && !leadTo && !me.thrust && !slowing;
 		if (coasting && inertiaDampeners) {
 			brake(me, acceleration * INERTIA_DAMPENING, dt);
 		}
@@ -3900,15 +3956,16 @@
 		const marks = overlay.getContext('2d')!;
 		const palette = readHudPalette(canvas);
 
-		try {
-			const known: unknown = JSON.parse(localStorage.getItem(EXPLORED_KEY) ?? '[]');
-			if (Array.isArray(known)) for (const id of known) if (findSystem(id)) explore(id);
-			const drawn: unknown = JSON.parse(localStorage.getItem(CHARTED_KEY) ?? '[]');
-			if (Array.isArray(drawn)) charted = drawn.filter((id) => findSystem(id));
-			seenPrices = loadPrices();
-		} catch {
-			// Starts again from the first system.
-		}
+		if (!trial)
+			try {
+				const known: unknown = JSON.parse(localStorage.getItem(EXPLORED_KEY) ?? '[]');
+				if (Array.isArray(known)) for (const id of known) if (findSystem(id)) explore(id);
+				const drawn: unknown = JSON.parse(localStorage.getItem(CHARTED_KEY) ?? '[]');
+				if (Array.isArray(drawn)) charted = drawn.filter((id) => findSystem(id));
+				seenPrices = loadPrices();
+			} catch {
+				// Starts again from the first system.
+			}
 		chart();
 
 		// Nothing is moving behind the title screen, so only the page transition has to be waited for.
@@ -3934,7 +3991,11 @@
 					status = s;
 					statusReason = reason ?? '';
 				},
-				welcome: (you) => (myId = you.id),
+				welcome: (you) => {
+					myId = you.id;
+					// Every time, as the server forgets it when the connection drops.
+					if (trial) socket.send({ type: 'trial' });
+				},
 				room: (room) => {
 					players = room?.players ?? [];
 				},
@@ -4026,7 +4087,7 @@
 				spentRounds.length > 0 ||
 				me.shipClass !== sentClass ||
 				me.thrust !== sentThrust ||
-				(!port && (me.thrust || autopilot || keys.left || keys.right || keys.reverse)) ||
+				(!port && (me.thrust || autopilot || held || keys.left || keys.right || keys.reverse)) ||
 				// Still easing back after the afterburner.
 				(!port && Math.hypot(me.vx, me.vy) > statsOf(ownShip).maxSpeed + 1);
 			if (status === 'open' && now - lastSent > (moving ? SEND_MS : IDLE_SEND_MS)) {
@@ -4401,7 +4462,8 @@
 	}
 
 	onMount(() => {
-		if (account && options.current.autoLoad && !returned) unload = load();
+		if (trial) startGame();
+		else if (account && options.current.autoLoad && !returned) unload = load();
 		return () => {
 			options.flush();
 			unload?.();
@@ -4447,7 +4509,7 @@
 			onpointerdown={startDrag}
 			onpointermove={moveDrag}
 			onpointerup={endDrag}
-			onpointercancel={() => (drag = null)}
+			onpointercancel={() => (drag = held = null)}
 			onpointerleave={() => (pointer = null)}
 			ondblclick={onDoubleClick}
 			oncontextmenu={openSpaceMenu}
@@ -4706,7 +4768,22 @@
 			</div>
 		{/if}
 		<div aria-live="polite">
-			{#key edits}{#if port && !menuOpen}
+			{#key edits}{#if port && intro}
+					{@const here = port}
+					{#if !menuOpen && !panel && !mapOpen}
+						<Intro
+							name={account?.name ?? 'Pilot'}
+							place={here.name}
+							ship={ownShip}
+							credits={holdings.credits}
+							bind:step={introStep}
+							bind:reply={introReply}
+							portrait={(ctx, w, h) => scene.portrait(ctx, here, w, h)}
+							preview={drawPreview}
+							ondone={finishIntro}
+						/>
+					{/if}
+				{:else if port && !menuOpen}
 					{@const here = port}
 					<PortScreen
 						port={here}
@@ -4758,7 +4835,7 @@
 		<div class="game-text text-base text-orb-subtle">
 			{#if account}
 				<div class="truncate text-white" role={dev ? 'status' : undefined}>
-					{activity.line ? `Claude: ${activity.line}` : `Pilot: ${account.name}`}
+					{activity.line ? `Claude: ${activity.line}` : `Pilot: ${account.name}${trial ? ' (new player start, not saved)' : ''}`}
 				</div>
 			{/if}
 			{#if status === 'open'}

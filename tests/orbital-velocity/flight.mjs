@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { close, data, logic, page, ship } from './game.mjs';
 
 const { fly, brake, approach, shortestTurn, distanceTo } = await logic('flight');
-const { Autopilot } = await logic('autopilot');
+const { Autopilot, lead } = await logic('autopilot');
 const { Jump, distanceToJumpRange } = await logic('jump');
 const { moveObjects, motionOf } = await data('orbits');
 const { closestLandable, objectAt } = await page('targeting.ts');
@@ -87,6 +87,28 @@ describe('Flight and docking', () => {
 		assert.equal(objectAt([planet, cloud], 1, 1), cloud);
 		assert.equal(objectAt([planet, cloud], 150, 0), planet);
 		assert.equal(objectAt([planet, cloud], 400, 0), null);
+	});
+});
+
+describe('Leading a ship with the mouse', () => {
+	for (const inertialess of [false, true])
+		test(`turns, cancels sideways drift and keeps going${inertialess ? ' without inertia' : ''}`, () => {
+			const s = ship({ vx: inertialess ? 0 : -300 });
+			for (let i = 0; i < 600; i++) {
+				const to = { x: s.x + 200, y: s.y };
+				s.thrust = lead(s, stats, to, 1 / 60, inertialess);
+				fly(s, stats.acceleration, stats.maxSpeed, 1 / 60);
+			}
+			assert.ok(s.thrust);
+			assert.ok(s.vx > stats.maxSpeed * 0.98);
+			assert.ok(Math.abs(s.vy) < stats.maxSpeed * 0.05);
+			assert.ok(Math.abs(shortestTurn(s.angle, Math.PI / 2)) < 0.05);
+		});
+
+	test('leaves the ship alone while the pointer is on it', () => {
+		const s = ship({ angle: 1 });
+		assert.equal(lead(s, stats, { x: s.x + 5, y: s.y }, 1 / 60), false);
+		assert.equal(s.angle, 1);
 	});
 });
 

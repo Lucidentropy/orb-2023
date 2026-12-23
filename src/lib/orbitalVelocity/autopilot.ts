@@ -30,6 +30,32 @@ export type FindObstacle = (
 
 const headingOf = (x: number, y: number) => Math.atan2(x, -y);
 
+/** How far off its heading a ship that's being led may be and still burn, in radians. */
+const LEAD_AIM = Math.PI / 4;
+/** Over 1, so a ship at full speed ends up facing the way it's led. */
+const LEAD_SPEED = 1.5;
+
+/** Turns a ship so it ends up moving toward a place, without stopping there. Returns whether to burn. */
+export function lead(
+	ship: ShipState,
+	{ turnRate, maxSpeed }: ShipStats,
+	to: { x: number; y: number },
+	dt: number,
+	/** For ships whose momentum follows their nose. */
+	inertialess = false
+): boolean {
+	const [dx, dy] = [to.x - ship.x, to.y - ship.y];
+	const distance = Math.hypot(dx, dy);
+	if (distance < CLOSE_ENOUGH) return false;
+	const want = (maxSpeed * LEAD_SPEED) / distance;
+	const heading = inertialess
+		? headingOf(dx, dy)
+		: headingOf(dx * want - ship.vx, dy * want - ship.vy);
+	const turn = shortestTurn(ship.angle, heading);
+	ship.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
+	return Math.abs(turn) < LEAD_AIM;
+}
+
 /**
  * Flies a ship to a place and stops there. It turns, burns, flips over and brakes, like a pilot would.
  * A ship with retro thrusters brakes with those instead, still facing the way it goes.

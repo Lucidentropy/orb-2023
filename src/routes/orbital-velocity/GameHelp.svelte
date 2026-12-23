@@ -12,7 +12,11 @@
 			'Arrows or WASD',
 			'Fly. Down or S turns you against your momentum, ready to slow down. With retro thrusters or an inertialess drive it brakes instead.'
 		],
-		['Click', 'Fly to a spot in space. Flying by hand takes over again.'],
+		['Click', 'Fly to a spot in space and stop there. Flying by hand takes over again.'],
+		[
+			'Hold the mouse button',
+			'Keep flying toward the pointer, wherever you move it. Let go to coast, or click a spot to stop there.'
+		],
 		['Double-click', 'On a planet or station, fly there.'],
 		['Right-click', 'See what you can do with what is under the pointer.'],
 		[

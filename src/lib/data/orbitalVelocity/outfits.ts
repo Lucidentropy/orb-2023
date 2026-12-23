@@ -316,7 +316,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'nav-computer',
 		group: 'electronics',
 		name: 'Nav computer',
-		description: 'Click anywhere in space, or on a planet, and the ship flies itself there.',
+		description:
+			'Click anywhere in space, or double-click a planet, and the ship flies itself there. For now, every ship can do this without one.',
 		mass: 1,
 		price: 12000,
 		mount: null,
@@ -1356,6 +1357,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 			'A whole deck of cabins, with a canteen and somewhere to sit. Room for 60 more passengers.',
 		mass: 24,
 		price: 95000,
+		sizeClass: 'medium',
 		mount: null,
 		weapon: null,
 		effects: { passengers: 60 }
@@ -1368,6 +1370,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 			'Several decks of cabins with their own air, kitchens and stewards. Room for 200 more passengers, on ships big enough to hold it.',
 		mass: 75,
 		price: 290000,
+		sizeClass: 'heavy',
 		mount: null,
 		weapon: null,
 		effects: { passengers: 200 }
@@ -1603,6 +1606,9 @@ export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 	return spaceUsed(fit) <= spaceOf(id, fit) ? fit : null;
 }
 
+/** Temporary: every ship flies by click. Set to false to need a nav computer for it again. */
+const CLICK_TO_FLY_FOR_ALL = true;
+
 /** Everything a ship's outfits do, added up, with what its class has built in. */
 export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required<OutfitEffects> {
 	const all = {
@@ -1622,7 +1628,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		acceleration: 0,
 		turning: 0,
 		healthRepair: 0,
-		clickToFly: false,
+		clickToFly: CLICK_TO_FLY_FOR_ALL,
 		fade: false,
 		probes: 0,
 		cloak: null as CloakEffect | null,
