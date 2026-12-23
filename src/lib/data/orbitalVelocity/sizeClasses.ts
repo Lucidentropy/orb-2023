@@ -1,6 +1,4 @@
-import type { ShipClass } from '$lib/types/orbitalVelocity';
-
-export type SizeClassId = 'small' | 'light' | 'medium' | 'heavy' | 'capital' | 'supercapital';
+import type { ShipClass, SizeClassId } from '$lib/types/orbitalVelocity';
 
 /**
  * How big a kind of ship is, and what that means in the game. A ship's class follows from its
@@ -8,6 +6,8 @@ export type SizeClassId = 'small' | 'light' | 'medium' | 'heavy' | 'capital' | '
  */
 export interface SizeClass {
 	id: SizeClassId;
+	/** What it goes by on mission boards, from A for the smallest. */
+	letter: string;
 	name: string;
 	/** Ships shorter than this, and at least as long as the class before, are in it. */
 	below: number;
@@ -24,6 +24,7 @@ export interface SizeClass {
 export const SIZE_CLASSES: SizeClass[] = [
 	{
 		id: 'small',
+		letter: 'A',
 		name: 'Small craft',
 		below: 75,
 		lands: 'itself',
@@ -34,6 +35,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 	},
 	{
 		id: 'light',
+		letter: 'B',
 		name: 'Light',
 		below: 150,
 		lands: 'itself',
@@ -43,6 +45,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 	},
 	{
 		id: 'medium',
+		letter: 'C',
 		name: 'Medium',
 		below: 350,
 		lands: 'itself',
@@ -53,6 +56,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 	},
 	{
 		id: 'heavy',
+		letter: 'D',
 		name: 'Heavy',
 		below: 700,
 		lands: 'shuttle',
@@ -63,6 +67,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 	},
 	{
 		id: 'capital',
+		letter: 'E',
 		name: 'Capital',
 		below: 1400,
 		lands: 'shuttle',
@@ -73,6 +78,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 	},
 	{
 		id: 'supercapital',
+		letter: 'F',
 		name: 'Supercapital',
 		below: Infinity,
 		lands: 'shuttle',
@@ -89,6 +95,23 @@ export const SHUTTLE_SECONDS = 2.4;
 export function sizeClassOf({ stats }: Pick<ShipClass, 'stats'>): SizeClass {
 	return SIZE_CLASSES.find(({ below }) => stats.length < below) ?? SIZE_CLASSES.at(-1)!;
 }
+
+/** A class with its letter, for labels: "Class A · Small craft". */
+export const classLabel = ({ letter, name }: SizeClass) => `Class ${letter} · ${name}`;
+
+export const sizeClassById = (id: SizeClassId) => SIZE_CLASSES.find((other) => other.id === id)!;
+
+/** The label of a class, or of something that's for ships of any size. */
+export const classTag = (id: SizeClassId | null) =>
+	id ? classLabel(sizeClassById(id)) : 'Any ship';
+
+/** The same without the class's name, for where there's little room. */
+export const shortClassTag = (id: SizeClassId | null) =>
+	id ? `Class ${sizeClassById(id).letter}` : 'Any ship';
+
+/** Whether a ship is big enough for work meant for a class. */
+export const bigEnough = (ship: Pick<ShipClass, 'stats'>, id: SizeClassId) =>
+	SIZE_CLASSES.indexOf(sizeClassOf(ship)) >= SIZE_CLASSES.indexOf(sizeClassById(id));
 
 /** Whether a ship is too big to land, and sends its shuttle down instead. */
 export const sendsShuttle = (ship: Pick<ShipClass, 'stats'>) =>

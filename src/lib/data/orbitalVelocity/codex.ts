@@ -12,7 +12,8 @@ import type {
 import type { CodexEdit, EditableKind } from './codexEdits';
 import { FACTIONS } from './factions';
 import { SHIP_MAKERS } from './makers';
-import { SIZE_CLASSES, sizeClassOf } from './sizeClasses';
+import { classLabel, classTag, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
+import { outfitClass } from './systemClasses';
 import { CARGO_GROUPS, SPECIALTY_ROOM } from './cargoGroups';
 import { OUTFIT_GROUPS, WEAPON_GROUPS, MOUNTS, OUTFITS } from './outfits';
 import { PHENOMENA } from './phenomena';
@@ -182,7 +183,7 @@ export function codexSections(admin = false): CodexSection[] {
 				edit: 'ship',
 				values: { name, description, tier, maker, ...(admin && purpose ? { purpose } : {}) },
 				facts: [
-					['Class', sizeClassOf({ stats }).name],
+					['Class', classLabel(sizeClassOf({ stats }))],
 					['Maker', SHIP_MAKERS[maker].name],
 					...flownBy(id),
 					...company(id),
@@ -217,7 +218,7 @@ export function codexSections(admin = false): CodexSection[] {
 			title: 'Classes',
 			entries: SIZE_CLASSES.map((sizeClass, at) => ({
 				id: sizeClass.id,
-				name: sizeClass.name,
+				name: classLabel(sizeClass),
 				description: sizeClass.description,
 				facts: [
 					[
@@ -277,6 +278,7 @@ export function codexSections(admin = false): CodexSection[] {
 							weapon: weapon ?? undefined,
 							facts: [
 								['Kind', OUTFIT_GROUPS[group]],
+								['Class', classTag(outfitClass(OUTFITS[id]))],
 								['Price', credits(price)],
 								['Space', `${mass} t`],
 								['Fits', mount ? `${MOUNTS[mount]} hardpoint` : 'Inside'],
@@ -303,6 +305,7 @@ export function codexSections(admin = false): CodexSection[] {
 							weapon: weapon ?? undefined,
 							facts: [
 								['Kind', OUTFIT_GROUPS[group]],
+								['Class', classTag(outfitClass(OUTFITS[id]))],
 								['Price', credits(price)],
 								['Space', `${mass} t`],
 								['Fits', mount ? `${MOUNTS[mount]} hardpoint` : 'Inside'],

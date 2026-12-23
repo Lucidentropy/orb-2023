@@ -21,6 +21,7 @@ import { SYSTEM_RADIUS } from '../space';
 import { placeStation, STATIONS, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
 import { skyAt } from '../regions';
+import { savedClasses } from '../systemClasses';
 import { DEFAULT_TRAFFIC, savedTraffic } from '../traffic';
 
 /** What to make a system out of. The same recipe always gives the same system. */
@@ -317,6 +318,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		),
 		light: savedLight(saved),
 		traffic: savedTraffic(saved, { ...DEFAULT_TRAFFIC, ...recipe.traffic }),
+		classes: savedClasses(saved),
 		sky,
 		asteroids: {
 			seed: seed + 5000,

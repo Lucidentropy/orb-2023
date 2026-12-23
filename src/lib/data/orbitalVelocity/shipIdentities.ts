@@ -74,6 +74,8 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 		'A colossal flying arrowhead with a long hangar down its back, crowded with deck detail and fighters, overwhelming in scale.',
 	dinghy:
 		'A tiny inflatable life raft with a little tent over it and one small drive: soft, orange and hopeful.',
+	onesie:
+		'One person in a white spacesuit with a gold visor and a small jet pack, standing upright with both arms straight out to the sides.',
 	jitney:
 		'A stretched passenger shuttle with a long row of windows down both sides, like a bus that learned to fly.',
 	handcart:

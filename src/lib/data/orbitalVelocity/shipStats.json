@@ -244,6 +244,13 @@
 		"lean": 0.1,
 		"length": 20
 	},
+	"onesie": {
+		"maxSpeed": 50,
+		"acceleration": 20,
+		"turnRate": 1.0472,
+		"lean": 0.35,
+		"length": 10
+	},
 	"jitney": {
 		"maxSpeed": 380,
 		"acceleration": 130,

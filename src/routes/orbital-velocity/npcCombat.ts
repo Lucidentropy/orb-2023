@@ -1677,12 +1677,13 @@ export class NpcCombat {
 				}))
 			)
 		];
+		const gap = Math.max(WEDGE, ...members.map(({ ship }) => SHIPS[ship].stats.length * 0.6));
 		const arrived: [string, ShipState][] = members.map(({ ship, name, kit }, i) => {
 			const id = `hunter-${n}-${i}`;
 			// A loose wedge behind the leader.
 			const [back, across] = [
-				Math.ceil(i / 2) * WEDGE,
-				(i % 2 ? -1 : 1) * Math.ceil(i / 2) * WEDGE
+				Math.ceil(i / 2) * gap,
+				(i % 2 ? -1 : 1) * Math.ceil(i / 2) * gap
 			];
 			const state: ShipState = {
 				shipClass: ship,

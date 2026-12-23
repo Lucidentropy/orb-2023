@@ -16,8 +16,8 @@ import { isAllowed, type NumberControl } from './tuning';
 export const DEFAULT_TRAFFIC: SystemTraffic = {
 	most: 7,
 	every: [4, 12],
-	// Escape pods and carrier fighters never travel alone.
-	ships: { dreadnought: 0, dinghy: 0, picket: 0 },
+	// Escape pods, spacesuits and carrier fighters never travel alone.
+	ships: { dreadnought: 0, dinghy: 0, onesie: 0, picket: 0 },
 	factions: { blue: 1, red: 1, gold: 1, white: 1 },
 	fleets: 0.12,
 	pilots: 0.04

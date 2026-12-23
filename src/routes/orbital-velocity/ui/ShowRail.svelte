@@ -15,9 +15,11 @@
 		picture: (ctx: CanvasRenderingContext2D, item: Item, size: number) => void;
 		/** The line under an item's name, such as its price. */
 		note: Snippet<[Item]>;
+		/** A few words over an item's picture, such as its class. */
+		tag?: (item: Item) => string;
 	}
 
-	let { items, picked, label, onpick, picture, note }: Props = $props();
+	let { items, picked, label, onpick, picture, note, tag }: Props = $props();
 
 	/** Draws an item the first time it scrolls into view. */
 	const drawn = (item: Item) => (canvas: HTMLCanvasElement) => {
@@ -68,6 +70,7 @@
 				onclick={() => onpick(item)}
 				{@attach centered(item.id === picked)}
 			>
+				{#if tag}<span class="block text-xs text-orb-muted">{tag(item)}</span>{/if}
 				<canvas class="mx-auto block size-16" aria-hidden="true" {@attach drawn(item)}></canvas>
 				<span class="min-w-0">
 					<span class="game-text block truncate leading-tight text-white">{item.name}</span>

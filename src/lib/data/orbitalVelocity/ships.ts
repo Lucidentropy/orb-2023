@@ -24,6 +24,7 @@ import { BULWARK } from './bulwark';
 import { CALIPER } from './caliper';
 import { CAMPER } from './camper';
 import * as catalog from './catalogShips';
+import { onesie } from './onesie';
 import { applyCodexEdits } from './codexEdits';
 import type {
 	LinearColor,
@@ -173,6 +174,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	breakwater: shipClass(BREAKWATER),
 	spearhead: shipClass(SPEARHEAD),
 	dinghy: shipClass(catalog.dinghy),
+	onesie: shipClass(onesie),
 	jitney: shipClass(catalog.jitney),
 	handcart: shipClass(catalog.handcart),
 	doorstop: shipClass(catalog.doorstop),

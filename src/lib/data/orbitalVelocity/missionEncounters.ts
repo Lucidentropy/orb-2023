@@ -4,10 +4,12 @@ import type {
 	MissionOffer,
 	PilotSave,
 	ShipClassId,
+	SizeClassId,
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { GOOD_IDS, GOODS } from './goods';
+import { CLASS_WORK } from './missionClasses';
 import {
 	boardTime,
 	fill,
@@ -17,12 +19,15 @@ import {
 	placeAt,
 	portsWithin,
 	systemsNear,
+	tonsFor,
 	type Reach
 } from './missions';
-import { OUTLAW_NAMES, SQUAD_TIERS } from './missionShips';
+import { OUTLAW_NAMES } from './missionShips';
 import { openSteps, type StoryScene, type StoryStep } from './missionStories';
 import { factionOf } from './regions';
 import { SHIPS } from './ships';
+import { sizeClassOf } from './sizeClasses';
+import { hasClass } from './systemClasses';
 
 /**
  * Missions that aren't on a board, by where the Bible's `AvailLoc` and `përs` resources offer them:
@@ -101,11 +106,19 @@ function charter(random: Random, id: string, giver: MissionGiver, from: Reach, p
 	});
 }
 
-function hotCargo(random: Random, id: string, giver: MissionGiver, from: Reach, places: Reach[]) {
+function hotCargo(
+	random: Random,
+	id: string,
+	giver: MissionGiver,
+	from: Reach,
+	places: Reach[],
+	sizeClass: SizeClassId
+) {
+	const work = CLASS_WORK[sizeClass];
 	const to = pick(random, places);
 	const good = pick(random, GOOD_IDS);
 	const name = GOODS[good].name.toLowerCase();
-	const tons = 2 + Math.floor(random() * 14);
+	const tons = tonsFor(random, work);
 	const hunter = pick(random, OUTLAW_NAMES);
 	const limit = Math.max(2, to.jumps + 1 + Math.floor(random() * 2));
 	const words = {
@@ -118,6 +131,7 @@ function hotCargo(random: Random, id: string, giver: MissionGiver, from: Reach, 
 	const value = tons * GOODS[good].base * MISSIONS.perValue;
 	return offerOf({
 		id,
+		sizeClass,
 		kind: 'delivery',
 		source: 'bar',
 		title: `Hot ${name} to ${to.port.name}`,
@@ -128,21 +142,29 @@ function hotCargo(random: Random, id: string, giver: MissionGiver, from: Reach, 
 		from: placeAt(from),
 		to: placeAt(to),
 		cargo: { kind: 'goods', name, good, tons, pickup: 'start' },
-		hunter: { squad: random() < 0.5 ? 'pair' : 'raiders', name: hunter },
-		pay: rounded((MISSIONS.fee + to.jumps * MISSIONS.perJump + value) * 2.4),
+		hunter: { squad: pick(random, work.squads.slice(0, 2)).squad, name: hunter },
+		pay: rounded((work.fee + to.jumps * work.perJump + value) * 2.4),
 		jumps: to.jumps,
 		days: limit
 	});
 }
 
-function score(random: Random, id: string, giver: MissionGiver, from: Reach) {
+function score(
+	random: Random,
+	id: string,
+	giver: MissionGiver,
+	from: Reach,
+	sizeClass: SizeClassId
+) {
+	const { squads, perJump } = CLASS_WORK[sizeClass];
 	const near = systemsNear(from.system, 3);
 	const away = near.filter(({ jumps }) => jumps > 0);
 	const where = pick(random, away.length ? away : near);
-	const tier = SQUAD_TIERS[Math.floor(random() ** 2 * 3)];
+	const tier = squads[Math.floor(random() ** 2 * squads.length)];
 	const name = pick(random, OUTLAW_NAMES);
 	return offerOf({
 		id,
+		sizeClass,
 		kind: 'strike',
 		source: 'bar',
 		title: `Settle a score with ${name}`,
@@ -153,7 +175,7 @@ function score(random: Random, id: string, giver: MissionGiver, from: Reach) {
 		from: placeAt(from),
 		back: placeAt(from),
 		ships: { squad: tier.squad, name, system: where.system.id, goal: 'destroy' },
-		pay: rounded(tier.pay * 1.25 + where.jumps * 600),
+		pay: rounded(tier.pay * 1.25 + where.jumps * perJump * 0.55),
 		jumps: where.jumps
 	});
 }
@@ -181,15 +203,17 @@ function storyOffer(step: StoryStep, scene: StoryScene): MissionOffer | null {
 
 /**
  * The people in a port's bar who have work, and what it is. Story steps come first, for the pilots
- * who are that far along; the rest are the same for everyone until the bar changes.
+ * who are that far along; the rest are the same people until the bar changes, with work that suits
+ * the class of ship the pilot flies.
  */
 export function barOffersAt(
 	system: StarSystem,
 	port: SystemObject,
 	now: number,
-	pilot: Pilot
+	pilot: Pilot & Pick<PilotSave, 'ship'>
 ): MissionOffer[] {
 	const time = boardTime(now);
+	const sizeClass = sizeClassOf(SHIPS[pilot.ship.shipClass]).id;
 	const from: Reach = { system, port, jumps: 0 };
 	const offers: MissionOffer[] = [];
 	for (const step of openSteps('bar', pilot.bits, pilot.missions)) {
@@ -208,11 +232,11 @@ export function barOffersAt(
 		const own = seededRandom(hashText(`bar:${port.id}:${time}:${i}`));
 		if (rolled >= chance) return;
 		const id = `bar:${port.id}:${time}:${i}`;
-		if (kind < 0.3 || !places.length) offers.push(score(own, id, giver, from));
+		if (kind < 0.3 || !places.length) offers.push(score(own, id, giver, from, sizeClass));
 		else if (kind < 0.65) offers.push(charter(own, id, giver, from, places));
-		else offers.push(hotCargo(own, id, giver, from, places));
+		else offers.push(hotCargo(own, id, giver, from, places, sizeClass));
 	});
-	return offers;
+	return offers.filter(({ sizeClass }) => hasClass(system, 'missions', sizeClass));
 }
 
 /** Whether a ship nobody is playing has a job for whoever hails it. The same answer for everyone. */

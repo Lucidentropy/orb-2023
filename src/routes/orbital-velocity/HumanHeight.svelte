@@ -1,21 +1,8 @@
 <script lang="ts">
 	import { HUMAN_HEIGHT } from '$lib/data/orbitalVelocity/humanHeight';
+	import type { Pose, Reach } from './shipReach';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Human from './ui/Human.svelte';
-
-	/** How far a ship's picture reaches from its middle, in the units of its length. */
-	interface Reach {
-		left: number;
-		right: number;
-		top: number;
-		bottom: number;
-	}
-
-	/** Which way the ship points and how far the camera leans from straight above. */
-	interface Pose {
-		angle: number;
-		tilt: number;
-	}
 
 	interface Props {
 		name: string;

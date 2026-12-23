@@ -12,7 +12,9 @@
 		tagsOf
 	} from '$lib/data/orbitalVelocity/missions';
 	import { passengerRoomOf } from '$lib/data/orbitalVelocity/outfits';
-	import type { Mission, MissionOffer, PilotSave } from '$lib/types/orbitalVelocity';
+	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { classLabel, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import type { Mission, MissionOffer, PilotSave, SizeClassId } from '$lib/types/orbitalVelocity';
 	import EntryDetails from './ui/EntryDetails.svelte';
 	import TuneTabs from './ui/TuneTabs.svelte';
 
@@ -29,8 +31,19 @@
 	let tab = $state<'board' | 'passengers' | 'taken'>('board');
 	let pickedId = $state<string | null>(null);
 
-	let fares = $derived((offers ?? []).filter(({ kind }) => kind === 'passengers'));
-	let jobs = $derived((offers ?? []).filter(({ kind }) => kind !== 'passengers'));
+	let own = $derived(sizeClassOf(SHIPS[pilot.ship.shipClass]));
+	/** The class whose jobs are showing, which is the ship's own until another is picked. */
+	let chosen = $state<SizeClassId | null>(null);
+	let shown = $derived(SIZE_CLASSES.find(({ id }) => id === chosen) ?? own);
+
+	const suits = (offer: MissionOffer, id: SizeClassId) => !offer.sizeClass || offer.sizeClass === id;
+	let posted = $derived((offers ?? []).filter((offer) => suits(offer, shown.id)));
+	let fares = $derived(posted.filter(({ kind }) => kind === 'passengers'));
+	let jobs = $derived(posted.filter(({ kind }) => kind !== 'passengers'));
+	const countFor = (id: SizeClassId) =>
+		(offers ?? []).filter(
+			(offer) => suits(offer, id) && (offer.kind === 'passengers') === (tab === 'passengers')
+		).length;
 	let list = $derived<(MissionOffer | Mission)[]>(
 		tab === 'taken' ? pilot.missions : tab === 'passengers' ? fares : jobs
 	);
@@ -68,6 +81,30 @@
 		]}
 		bind:tab
 	/>
+	{#if tab !== 'taken' && offers}
+		<div class="flex flex-wrap gap-1.5" role="group" aria-label="Class of ship">
+			{#each SIZE_CLASSES as { id, letter, name } (id)}
+				<button
+					class="game-btn-secondary game-btn-small"
+					aria-pressed={id === shown.id}
+					title={name}
+					onclick={() => (chosen = id)}
+				>
+					Class {letter}
+					<span class="game-tab-count">{countFor(id)}</span>
+				</button>
+			{/each}
+		</div>
+		<p class="m-0 text-orb-muted">
+			{classLabel(shown)}.
+			{shown.id === own.id
+				? 'That’s your ship’s class.'
+				: shown.below < own.below
+					? `Your ship is class ${own.letter}, so it can do these too, but they pay less.`
+					: `Your ship is class ${own.letter}, which is too small for these.`}
+			Jobs for any ship are in every class.
+		</p>
+	{/if}
 	{#if tab === 'passengers'}
 		<p class="m-0 text-orb-muted">
 			{seats
@@ -82,8 +119,8 @@
 			{tab === 'taken'
 				? "You haven't taken any missions."
 				: tab === 'passengers'
-					? `Nobody here needs a ride right now. The board changes every ${boardMinutes} minutes.`
-					: `Nothing on the board. It changes every ${boardMinutes} minutes. The bar may have work too.`}
+					? `Nobody here needs a class ${shown.letter} ship for a ride right now. The board changes every ${boardMinutes} minutes.`
+					: `Nothing on the board for class ${shown.letter}. It changes every ${boardMinutes} minutes. The bar may have work too.`}
 		</p>
 	{:else}
 		<div class="grid gap-4 md:grid-cols-[20rem_1fr]">

@@ -384,6 +384,17 @@
 		"allowRandomPalette": true,
 		"takesLivery": true
 	},
+	"onesie": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": true,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": true
+	},
 	"jitney": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,

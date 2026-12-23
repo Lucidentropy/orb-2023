@@ -15,7 +15,7 @@
 		toughnessOf
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { weaponFacts } from '$lib/data/orbitalVelocity/codex';
-	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { formatCredits, systemOf } from '$lib/data/orbitalVelocity/goods';
 	import { discountAt } from '$lib/data/orbitalVelocity/law';
 	import { passengersAboard } from '$lib/data/orbitalVelocity/missions';
 	import { outfitIcon } from '$lib/data/orbitalVelocity/outfitIcons';
@@ -27,6 +27,9 @@
 		sellsOutfit,
 		techOf
 	} from '$lib/data/orbitalVelocity/prices';
+	import { classTag, shortClassTag, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { classesNamed, outfitClass } from '$lib/data/orbitalVelocity/systemClasses';
 	import { damageRate, rangeOf, WEAPONS, withEdition } from '$lib/data/orbitalVelocity/weapons';
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import type {
@@ -78,6 +81,8 @@
 	let { ship, port, holdings, diagram, previewWeapon, onfit }: Props = $props();
 
 	let discount = $derived(port ? discountAt(port, holdings.standing) : 0);
+	/** The classes outfitters in this system stock, unless that's all of them. */
+	let stocks = $derived(port && classesNamed(systemOf(port), 'outfits'));
 	let takeOff = $derived(port ? 'Sell' : 'Take off');
 
 	/** What the port sells today, and equipment on the ship, which it buys back. */
@@ -95,6 +100,9 @@
 	let items = $derived(stock.filter((outfit) => outfit.group === group));
 	let chosen = $state<OutfitId | null>(null);
 	let item = $derived(items.find(({ id }) => id === chosen) ?? items[0]);
+
+	const classOf = (id: OutfitId) => shortClassTag(outfitClass(OUTFITS[id]));
+	let ownClass = $derived(sizeClassOf(SHIPS[ship.shipClass]).letter);
 
 	let spots = $state.raw<[number, number][]>([]);
 	/** The hardpoint that's picked. */
@@ -349,13 +357,18 @@
 						<button
 							class="game-tile"
 							aria-pressed={index === slot}
-							aria-label="{name}: {mountName(ship, index) ?? 'empty'}"
+							aria-label="{name}: {mountName(ship, index) ?? 'empty'}{fitted
+								? `, ${classOf(fitted)}`
+								: ''}"
 							onclick={() => pickSlot(index, mount)}
 						>
 							<span class="w-4 text-orb-muted">{index + 1}</span>
 							<span class={['min-w-0 flex-1', fitted ? 'text-white' : 'text-orb-muted']}>
 								{mountName(ship, index) ?? `Empty ${MOUNTS[mount].toLowerCase()}`}
 							</span>
+							{#if fitted}
+								<span class="shrink-0 text-sm text-orb-muted">{classOf(fitted)}</span>
+							{/if}
 						</button>
 						{#if fitted}
 							<button
@@ -381,8 +394,11 @@
 						<button
 							class="game-tile"
 							aria-pressed={id === item?.id}
-							onclick={() => lookAt(OUTFITS[id])}>{OUTFITS[id].name}</button
+							onclick={() => lookAt(OUTFITS[id])}
 						>
+							<span class="min-w-0 flex-1">{OUTFITS[id].name}</span>
+							<span class="shrink-0 text-sm text-orb-muted">{classOf(id)}</span>
+						</button>
 					</li>
 				{/each}
 			</ul>
@@ -406,6 +422,7 @@
 					<p class="game-kicker m-0">{OUTFIT_GROUPS[item.group]}</p>
 					<h3 class="game-title">{item.name}</h3>
 					<div class="flex flex-wrap gap-2">
+						<span class="game-tag">{classTag(outfitClass(item))}</span>
 						<span class="game-tag">{item.mass} t</span>
 						{#if item.mount}<span class="game-tag">{MOUNTS[item.mount]}</span>{/if}
 						{#if owned}<span class="game-tag">On your ship</span>{/if}
@@ -442,6 +459,7 @@
 				picked={item.id}
 				label={OUTFIT_GROUPS[group]}
 				onpick={({ id }) => (chosen = id)}
+				tag={(outfit) => shortClassTag(outfitClass(outfit))}
 				picture={(ctx, outfit, size) =>
 					outfit.weapon
 						? show(ctx, outfit, size, THREE_QUARTER.angle, THREE_QUARTER.tilt)
@@ -463,6 +481,11 @@
 		<div class="flex flex-col gap-3 xl:min-h-0">
 			<div class="flex flex-col gap-3 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:pr-2">
 				<p class="m-0 text-orb-highlight">{item.description}</p>
+				<p class="m-0 text-orb-muted">
+					{outfitClass(item)
+						? `The class is the size of ship it’s made for. Yours is class ${ownClass}, but it can take any class that fits.`
+						: 'This has no class, as it’s the same on a ship of any size.'}
+				</p>
 				{#if weapon}
 					<h4 class="game-heading">
 						{replaced && replaced !== item.id
@@ -492,6 +515,9 @@
 				{#if port}
 					<p class="m-0 text-orb-muted">
 						This is a tech {techOf(port)} outfitter. Anything you take off sells for what it costs.
+						{#if stocks}
+							Outfitters in this system only sell class {stocks}, and equipment for any ship.
+						{/if}
 					</p>
 				{/if}
 			</div>

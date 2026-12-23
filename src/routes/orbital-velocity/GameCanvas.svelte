@@ -2897,6 +2897,13 @@
 		jumpOuts.add(ship.x, ship.y, heading, SHIPS[ship.shipClass].stats.length, JUMP_OUT_COLOR);
 	}
 
+	/** Whether the port covers the view, so only the sky has to be drawn. */
+	function coversSpace(): boolean {
+		const down = shipScale <= 0.01 || sendsShuttle(SHIPS[shipClass]);
+		const editing = panel === 'system' || panel === 'ship';
+		return !!port && down && !editing && loading === null && !snapWanted;
+	}
+
 	/** Moves a jump on, leaving one system and entering the next as it gets there. */
 	function followJump(dt: number) {
 		if (!jump) return;
@@ -4135,8 +4142,10 @@
 			const [viewX, viewY] = [me.x + shift.x, me.y + shift.y];
 			const rush = jump?.rush ?? { x: 0, y: 0 };
 			const near = zoom.now;
-			let rocks = inHyperspace ? 0 : scene.draw(viewX, viewY, w, h, rush, near);
-			if (!inHyperspace && probes?.busy)
+			const inPort = coversSpace();
+			let rocks = inHyperspace || inPort ? 0 : scene.draw(viewX, viewY, w, h, rush, near);
+			if (inPort) scene.drawSky(viewX, viewY, w, h);
+			if (!inHyperspace && !inPort && probes?.busy)
 				stage.within(() => {
 					stage.zoom(near);
 					probes?.drawShells(w / near / 2 - viewX, h / near / 2 - viewY, now / 1000, isCalm());
@@ -4159,12 +4168,13 @@
 			marks.fillStyle = palette.highlight;
 			marks.font = `16px ${palette.letters}`;
 			marks.textAlign = 'center';
-			for (const object of inHyperspace ? [] : system.objects) {
+			for (const object of inHyperspace || inPort ? [] : system.objects) {
 				const [x, y] = onScreen(object);
 				marks.fillText(object.name, x, y + object.radius * 1.1 * near + 18);
 			}
 
-			if (!inHyperspace) crates.draw(marks, onScreen, near, palette.highlight, palette.letters);
+			if (!inHyperspace && !inPort)
+				crates.draw(marks, onScreen, near, palette.highlight, palette.letters);
 			const orbit = panel === 'system' && !inHyperspace && target?.orbit;
 			if (orbit) {
 				marks.save();
@@ -4173,8 +4183,8 @@
 				marks.restore();
 			}
 			marks.strokeStyle = palette.highlight;
-			drawDestination(marks, onScreen, now);
-			if (target) {
+			if (!inPort) drawDestination(marks, onScreen, now);
+			if (target && !inPort) {
 				marks.lineWidth = 2;
 				drawBrackets(marks, ...onScreen(target), target.radius * 1.1 * near + 8, 13);
 				marks.lineWidth = 1;
@@ -4212,9 +4222,10 @@
 			shots.smoke(effects, now, dt);
 			combat.smoke(effects, now, dt);
 			defenses.smoke(effects, now, dt);
-			if (!covered) effects.draw();
+			if (inPort) effects.skip();
+			else if (!covered) effects.draw();
 			const drawOwn = () => {
-				if (shipScale <= 0.01 || ownGone) return;
+				if (inPort || shipScale <= 0.01 || ownGone) return;
 				zoomed(() => {
 					stage.translate(cx + me.x, cy + me.y);
 					stage.zoom(shipScale * (jump?.scale ?? 1));
@@ -4226,7 +4237,7 @@
 			};
 			const spot = pointer && toSystem(pointer.x, pointer.y);
 			const hovered = spot && shipAt(spot.x, spot.y);
-			const guards = defenses.placed(system);
+			const guards = inPort ? [] : defenses.placed(system);
 			for (const guard of guards) {
 				const { id, state, turret } = guard;
 				const [x, y] = [cx + state.x, cy + state.y];
@@ -4247,7 +4258,7 @@
 				});
 			}
 			let ownDrawn = false;
-			for (const [id, ship] of shown) {
+			for (const [id, ship] of inPort ? [] : shown) {
 				// A jump covers the view, so the own ship then goes on top of that instead.
 				if (!jump && !ownDrawn && lengthOf(ship) < lengthOf(me)) {
 					ownDrawn = true;
@@ -4303,7 +4314,7 @@
 				marks.strokeStyle = palette.highlight;
 				marks.lineWidth = 1;
 			}
-			for (const [id, ship] of wrecks.remains()) {
+			for (const [id, ship] of inPort ? [] : wrecks.remains()) {
 				const [x, y] = [cx + ship.x, cy + ship.y];
 				const paint = id === myId ? ownPaint() : paintOf(id);
 				zoomed(() => {
@@ -4326,7 +4337,7 @@
 			if (!ownDrawn) drawOwn();
 			for (const [id, ship] of shown) {
 				const run = otherShuttles.get(id);
-				if (run) drawShuttle(id, run, ship, paintOf(id), cx, cy, zoomed);
+				if (run && !inPort) drawShuttle(id, run, ship, paintOf(id), cx, cy, zoomed);
 				if (run && performance.now() - run.at > SHUTTLE_SECONDS * 1000) otherShuttles.delete(id);
 			}
 			if (shuttle) drawShuttle(myId, shuttle, me, ownPaint(), cx, cy, zoomed);
@@ -4371,10 +4382,10 @@
 					);
 					stage.lights.draw();
 				});
-			if (!inHyperspace) rocks += scene.drawFront(viewX, viewY, w, h, near);
-			if (!covered && !inHyperspace)
+			if (!inHyperspace && !inPort) rocks += scene.drawFront(viewX, viewY, w, h, near);
+			if (!covered && !inHyperspace && !inPort)
 				zoomed(() => pingRings?.draw(pings.waves, cx, cy, wide, tall));
-			lodes = inHyperspace ? [] : lodesFound();
+			lodes = inHyperspace || inPort ? [] : lodesFound();
 			if (lodes.length) drawLodes(marks, lodes, onScreen, near, palette.fuel);
 
 			const bars = hudBars(palette);

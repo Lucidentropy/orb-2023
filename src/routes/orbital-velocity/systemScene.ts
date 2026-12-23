@@ -158,6 +158,11 @@ export class SystemScene {
 		return rocks;
 	}
 
+	/** Draws only the nebula and stars around (`x`, `y`). */
+	drawSky(x: number, y: number, w: number, h: number): void {
+		this.backdrop.draw(x, y, w, h, { x: 0, y: 0 });
+	}
+
 	/** Draws the asteroids that pass in front of the ships, after `draw` and the ships. */
 	drawFront(x: number, y: number, w: number, h: number, zoom = 1): number {
 		let rocks = 0;

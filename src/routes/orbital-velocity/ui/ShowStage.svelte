@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { HUMAN_HEIGHT, METER } from '$lib/data/orbitalVelocity/humanHeight';
+	import { METER } from '$lib/data/orbitalVelocity/humanHeight';
 	import { isCalm } from '../graphics';
 
 	/** How fast what's shown turns by itself, in radians a second. */
@@ -22,17 +22,17 @@
 	/** Lines around the pad, as shares of its size, and the marks along the outer one. */
 	const RINGS = [0.42, 0.78, 1];
 	const MARKS = 48;
-	/** How far under the middle of what's shown the floor is, as a share of its size. */
+	/** How far under the middle of what's shown the floor is, as a share of its size, without a `height`. */
 	const FLOOR = 0.07;
 	/** The share of the size that a ship's length takes up, as the game draws them. */
 	const FILLS = 0.8;
+	/** The most of the stage's height that something standing on the floor takes up. */
+	const TALLEST = 0.8;
 	/** Sizes the squares on the floor can be, in meters, and the least pixels across one. */
 	const SQUARES = [1, 10, 100];
 	const LEAST_SQUARE = 10;
 	/** How far the squares go before they've faded out, as a share of the size. */
 	const FLOOR_REACH = 0.8;
-	/** The least pixels tall that the person on the floor is still worth drawing. */
-	const LEAST_PERSON = 5;
 
 	interface Props {
 		/** What's shown, so a new one makes an entrance. */
@@ -45,6 +45,8 @@
 		light?: string;
 		/** How long what's shown is, in a ship's units. With it, the floor has squares to measure by. */
 		length?: number;
+		/** How far it reaches over and under its middle, in the same units, so that it stands on the floor. */
+		height?: { above: number; below: number };
 		/** Draws it in the middle of a square `size` CSS pixels wide. */
 		draw: (ctx: CanvasRenderingContext2D, size: number, angle: number, tilt: number) => void;
 		class?: string;
@@ -52,7 +54,7 @@
 		children?: Snippet;
 	}
 
-	let { id, label, wall, light, length, draw, class: extra, children }: Props = $props();
+	let { id, label, wall, light, length, height, draw, class: extra, children }: Props = $props();
 
 	let angle = FACING;
 	let tilt = LEAN.start;
@@ -108,46 +110,20 @@
 		ctx.restore();
 	}
 
-	/** Someone standing with their feet at a spot, `tall` pixels high. */
-	function drawPerson(ctx: CanvasRenderingContext2D, x: number, y: number, tall: number) {
-		ctx.save();
-		ctx.translate(x, y);
-		ctx.scale(tall / 100, tall / 100);
-		ctx.globalAlpha = 1;
-		ctx.lineCap = 'round';
-		ctx.beginPath();
-		ctx.arc(0, -91, 8, 0, Math.PI * 2);
-		ctx.fill();
-		// Their body, legs and arms: how thick each is, and where it starts and ends.
-		for (const [width, fromX, fromY, toX, toY] of [
-			[14, 0, -73, 0, -48],
-			[8, -4, -45, -6, -4],
-			[8, 4, -45, 6, -4],
-			[6, -7, -77, -14, -48],
-			[6, 7, -77, 14, -48]
-		]) {
-			ctx.lineWidth = width;
-			ctx.beginPath();
-			ctx.moveTo(fromX, fromY);
-			ctx.lineTo(toX, toY);
-			ctx.stroke();
-		}
-		ctx.restore();
-	}
-
-	/** `ink` is the color of the squares and the person. */
+	/** `floor` is how far down the middle of the pad is, and `ink` the color of the squares. */
 	function drawPad(
 		ctx: CanvasRenderingContext2D,
 		w: number,
 		h: number,
 		size: number,
+		floor: number,
 		light: string,
 		ink: string
 	) {
 		const flat = Math.cos(tilt);
 		const reach = size * 0.46;
 		ctx.clearRect(0, 0, w, h);
-		ctx.translate(w / 2, h / 2 + size * FLOOR * Math.sin(tilt));
+		ctx.translate(w / 2, floor);
 
 		const unit = length ? (size * FILLS) / length : 0;
 		const meter = unit * METER;
@@ -190,11 +166,6 @@
 			ctx.lineTo(x * reach, y * reach);
 			ctx.stroke();
 		}
-		const tall = HUMAN_HEIGHT * unit * Math.sin(tilt);
-		if (tall >= LEAST_PERSON) {
-			ctx.strokeStyle = ctx.fillStyle = ink;
-			drawPerson(ctx, reach * 1.15, reach * 0.55 * flat, tall);
-		}
 		ctx.globalAlpha = 1;
 	}
 
@@ -215,17 +186,26 @@
 			}
 			const { clientWidth: w, clientHeight: h } = stage;
 			if (!w || !h) return;
-			const size = Math.min(w, h * WIDEST);
+			let size = Math.min(w, h * WIDEST);
+			let middle = h / 2;
+			let floor = middle + size * FLOOR * Math.sin(tilt);
+			if (length && height) {
+				const { above, below } = height;
+				size = Math.min(size, (h * TALLEST * length) / (FILLS * (above + below)));
+				const unit = ((size * FILLS) / length) * Math.sin(tilt);
+				middle += ((above - below) / 2) * unit;
+				floor = middle + below * unit;
+			}
 			const dpr = window.devicePixelRatio || 1;
 			const under = sized(pad, w, h, dpr);
 			under.setTransform(dpr, 0, 0, dpr, 0, 0);
-			drawPad(under, w, h, size, light ?? ink, ink);
+			drawPad(under, w, h, size, floor, light ?? ink, ink);
 
 			const fine = Math.min(dpr, FINEST / w);
 			const ctx = sized(picture, w, h, fine);
 			ctx.setTransform(1, 0, 0, 1, 0, 0);
 			ctx.clearRect(0, 0, picture.width, picture.height);
-			ctx.setTransform(fine, 0, 0, fine, ((w - size) / 2) * fine, ((h - size) / 2) * fine);
+			ctx.setTransform(fine, 0, 0, fine, ((w - size) / 2) * fine, (middle - size / 2) * fine);
 			draw(ctx, size, angle, tilt);
 		};
 		frame = requestAnimationFrame(next);

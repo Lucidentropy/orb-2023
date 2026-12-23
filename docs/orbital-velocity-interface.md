@@ -187,8 +187,8 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `Meter` | One bar, with an optional mark to compare against |
 | `StatBars` | A table of meters with labels and numbers, and the difference when there's something to compare to |
 | `EntryDetails` | Title, tags, description, note and facts of one thing |
-| `ShowStage` | One thing for sale, large and turning on a lit pad. Dragging turns it. With a `length`, the floor has squares to measure by and a person for scale |
-| `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel |
+| `ShowStage` | One thing for sale, large and turning on a lit pad. Dragging turns it. With a `length`, the floor has squares to measure by, and with a `height` too, it stands on that floor |
+| `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `tag` puts a few words over each picture, such as an outfit’s class |
 
 | Class | For |
 | --- | --- |

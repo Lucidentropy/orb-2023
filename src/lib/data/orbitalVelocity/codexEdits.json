@@ -130,6 +130,9 @@
 		"dinghy": {
 			"purpose": "Escape pod"
 		},
+		"onesie": {
+			"purpose": "Joke, the smallest ship"
+		},
 		"jitney": {
 			"purpose": "Passenger shuttle"
 		},

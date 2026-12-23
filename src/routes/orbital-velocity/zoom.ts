@@ -15,6 +15,9 @@ const UNIT_PIXELS = [1, 33, 400];
 /** Ships at least this long start zoomed in until they're `START_LENGTH` pixels long. */
 const START_FROM = 100;
 const START_LENGTH = 550;
+/** Ships shorter than this start zoomed in until they're `TINY_LENGTH` pixels long, or they'd be a speck. */
+const TINY_BELOW = 15;
+const TINY_LENGTH = 80;
 /** Anything this close to the starting zoom is shown at it, so that it's easy to get back to. */
 const SNAP = 0.06;
 /** How far past either end the wheel can stretch the view, as a log of the zoom. */
@@ -37,8 +40,10 @@ export function easeZoom(now: number, goal: number, dt: number, ease = EASE): nu
 }
 
 /** How close the view starts to a ship `length` long, which the wheel snaps back to. */
-const startZoom = (length: number): number =>
-	length < START_FROM ? 1 : Math.max(1, START_LENGTH / length);
+function startZoom(length: number): number {
+	if (length < TINY_BELOW) return TINY_LENGTH / length;
+	return length < START_FROM ? 1 : Math.max(1, START_LENGTH / length);
+}
 
 /** How close the view is to the ship. 1 is normal size. */
 export class Zoom {

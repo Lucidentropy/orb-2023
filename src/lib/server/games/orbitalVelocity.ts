@@ -17,6 +17,7 @@ import {
 	standingAfter
 } from '$lib/data/orbitalVelocity/record';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
+import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import {
 	barOffersAt,
 	boardingOfferFor,
@@ -110,6 +111,8 @@ interface Account {
 	reported: Map<string, number>;
 	/** When their time flown was last counted. */
 	playedAt: number;
+	/** An admin trying the game as a new pilot, which leaves their own pilot alone. */
+	trial: boolean;
 }
 
 /** The least time between two fight reports of a kind, in ms. */
@@ -766,10 +769,36 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			} catch (err) {
 				console.error('[orbital-velocity] loading a pilot failed:', err);
 			}
+			if (account.trial) {
+				save = NEW_PILOT;
+				account.keeps = false;
+			}
 			account.save = save;
 			if (accounts.get(player.id) !== account) return;
 			room.send(player.id, holdings(save));
 			room.send(player.id, { type: 'escorts', escorts: save.escorts });
+		}
+
+		/** Puts an admin in a new pilot's place until they disconnect. Only before they've started to fly. */
+		function startTrial(player: GamePlayer, account: Account): void {
+			if (!player.rights.includes('admin') || account.trial || pilots.has(player.id)) return;
+			account.trial = true;
+			// Otherwise `open` sees to it, once it has read their own pilot.
+			if (!account.save) return;
+			account.keeps = account.changed = false;
+			account.save = NEW_PILOT;
+			room.send(player.id, holdings(NEW_PILOT));
+			room.send(player.id, { type: 'escorts', escorts: NEW_PILOT.escorts });
+		}
+
+		/** Ends a pilot's introduction, with the dockmaster's delivery aboard if they took it. */
+		function introduced(id: string, account: Account, job: boolean): void {
+			const save = account.save!;
+			if (save.introduced) return;
+			const missions = job ? [...save.missions, taken(FIRST_JOB, save.day)] : save.missions;
+			keep(id, account, { ...save, missions, introduced: true });
+			if (job)
+				tell(id, { done: [], failed: [], notes: [`${cargoText(FIRST_JOB.cargo!)} is loaded.`] });
 		}
 
 		/** A new pilot's first save, which also marks their account as having played. */
@@ -885,7 +914,8 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 					taken: new Set<string>(),
 					offered: new Map<string, MissionOffer>(),
 					reported: new Map<string, number>(),
-					playedAt: Date.now()
+					playedAt: Date.now(),
+					trial: false
 				};
 				accounts.set(player.id, account);
 				void open(player, account);
@@ -915,8 +945,12 @@ export const orbitalVelocity: GameDefinition<OrbitalVelocityServerMessage> = {
 			},
 			message(player, data) {
 				const account = accounts.get(player.id);
-				if (!account?.save || !data || typeof data !== 'object') return;
+				if (!account || !data || typeof data !== 'object') return;
 				const update = data as Record<string, unknown>;
+				if (update.type === 'trial') return startTrial(player, account);
+				if (!account.save) return;
+				if (update.type === 'introduced')
+					return introduced(player.id, account, update.job === true);
 				if (update.type === 'who') return room.send(player.id, online());
 				if (update.type === 'trade') return trade(player.id, account, update.good, update.tons);
 				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);

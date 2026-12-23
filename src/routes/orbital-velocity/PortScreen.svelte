@@ -24,6 +24,7 @@
 		passengersAboard,
 		roomFor
 	} from '$lib/data/orbitalVelocity/missions';
+	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import { techOf } from '$lib/data/orbitalVelocity/prices';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type {
@@ -182,9 +183,13 @@
 		if (Object.keys(marketOf(port)).length)
 			open.push({ label: 'Trade', note: 'Buy and sell goods', view: 'trade' });
 		const offers = market?.offers.length;
+		const mine = sizeClassOf(SHIPS[ship.shipClass]).id;
+		const suited = market?.offers.filter(
+			({ sizeClass }) => !sizeClass || sizeClass === mine
+		).length;
 		open.push({
 			label: 'Missions',
-			note: offers ? `${offers} on the board` : 'The mission board',
+			note: offers ? `${suited} for your class of ship, ${offers} in all` : 'The mission board',
 			view: 'missions'
 		});
 		const people = market?.bar.length;

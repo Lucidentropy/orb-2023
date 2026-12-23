@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 	import AddObject from './AddObject.svelte';
+	import ClassEditor from './ClassEditor.svelte';
 	import LightEditor from './LightEditor.svelte';
 	import SystemEditor from './SystemEditor.svelte';
 	import TrafficEditor from './TrafficEditor.svelte';
@@ -23,7 +24,7 @@
 		onremoved: (object: SystemObject) => void;
 		/** ID of where the ship is landed. */
 		landed: string | null;
-		tab?: 'system' | 'traffic' | 'objects' | 'add';
+		tab?: 'system' | 'traffic' | 'classes' | 'objects' | 'add';
 	}
 
 	let {
@@ -53,8 +54,9 @@
 		tabs={[
 			['system', 'System'],
 			['traffic', 'Traffic'],
+			['classes', 'Classes'],
 			['objects', 'Objects'],
-			['add', 'Add object']
+			['add', 'Add']
 		]}
 		bind:tab
 	/>
@@ -63,6 +65,8 @@
 			<LightEditor {system} {onrelease} {onasteroids} inline />
 		{:else if tab === 'traffic' && system.traffic}
 			<TrafficEditor {system} {onrelease} />
+		{:else if tab === 'classes'}
+			<ClassEditor {system} {onrelease} />
 		{:else if tab === 'objects' && system.objects.length}
 			<SystemEditor
 				{system}

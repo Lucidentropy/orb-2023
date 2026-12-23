@@ -11,7 +11,9 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.46',
 		date: '2026-12-22',
 		changes: [
-			'Shipyards sell the Onesie, which is a spacesuit. It’s 2 meters long, weighs 0.2 t and has 1 point of hull, with no shield, no hold and no guns. It costs 250 credits.',
+			'Shipyards sell the Onesie, which is a spacesuit. It’s as big as one person, weighs 0.2 t and has 1 point of hull, with no shield, no hold and no guns. It costs 250 credits.',
+			'The view starts much closer to a ship that small.',
+			'Ships in the shipyard stand on the floor of the showroom. Human Height, in the corner, shows one next to a person, like on the Ships screen.',
 			'Shipyards no longer sell the Dinghy.'
 		]
 	},

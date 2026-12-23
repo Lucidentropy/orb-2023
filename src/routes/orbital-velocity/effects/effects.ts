@@ -87,6 +87,11 @@ export class Effects {
 		finishGpu(gl);
 	}
 
+	/** Ends a frame that isn't shown, in place of `draw`. */
+	skip(): void {
+		this.ribbons?.clear();
+	}
+
 	dispose(): void {
 		this.disposed = true;
 	}

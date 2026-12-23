@@ -63,7 +63,7 @@
 	import { LICENSES } from '$lib/data/orbitalVelocity/prices';
 	import { portNamed, tributeOf } from '$lib/data/orbitalVelocity/tribute';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import { classLabel, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import { PART_NAMES, partEffects, SHIP_PARTS, type ShipPart } from '$lib/orbitalVelocity/combat';
 	import type {
 		EscortOrder,
@@ -502,8 +502,10 @@
 				<section class="m-0 flex flex-col gap-3">
 					<h3 class="game-heading m-0">Ship</h3>
 					<dl class="game-facts">
-						<dt>Class</dt>
-						<dd>{shipClass.name}, {sizeClassOf(shipClass).name.toLowerCase()}</dd>
+						<dt>Type</dt>
+						<dd>{shipClass.name}</dd>
+						<dt>Size</dt>
+						<dd>{classLabel(sizeClassOf(shipClass))}</dd>
 						<dt>Mass</dt>
 						<dd class="tabular-nums">{tons(massOf(ship))}</dd>
 						<dt>Top speed</dt>

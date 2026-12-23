@@ -4,6 +4,7 @@ import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
+import { savedClasses } from '../systemClasses';
 import { DEFAULT_TRAFFIC, savedTraffic } from '../traffic';
 import { HOME_SYSTEM } from './home';
 import testbed from './testbed.json';
@@ -92,6 +93,7 @@ export const testbedSystem = (): StarSystem => ({
 		})
 	]),
 	light: savedLight(testbed, { global: true }),
+	classes: savedClasses(testbed),
 	traffic: savedTraffic(testbed, {
 		...DEFAULT_TRAFFIC,
 		most: 12,

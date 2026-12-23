@@ -4,7 +4,7 @@ import {
 	SMALL_VIEW,
 	VIEW_COOKIE
 } from '$lib/data/orbitalVelocity/viewSize';
-import { readPilotSave } from '$lib/data/orbitalVelocity/pilotSave';
+import { NEW_PILOT, readPilotSave } from '$lib/data/orbitalVelocity/pilotSave';
 import { isLocalhostRequest } from '$lib/server/adminAccess';
 import { getGameOptions } from '$lib/server/games/options';
 import { ovRights } from '$lib/server/games/ovRights';
@@ -23,7 +23,8 @@ async function loadAccount({ id, displayName, flags }: User) {
 		}),
 		getGameSave(id, GAME).catch((err) => {
 			console.error('[orbital-velocity] loading the pilot failed:', err);
-			return null;
+			// They may well have a pilot, so this doesn't introduce them as a new one.
+			return { ...NEW_PILOT, introduced: true };
 		})
 	]);
 	// Null until they've started a pilot, so the game can show them how to begin.

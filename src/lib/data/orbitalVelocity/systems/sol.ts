@@ -4,6 +4,7 @@ import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
+import { savedClasses } from '../systemClasses';
 import { savedTraffic } from '../traffic';
 import sol from './sol.json';
 
@@ -36,6 +37,7 @@ export const SOL_SYSTEM: StarSystem = {
 	]),
 	light: savedLight(sol),
 	traffic: savedTraffic(sol),
+	classes: savedClasses(sol),
 	sky: {
 		seed: 61,
 		nebula: {

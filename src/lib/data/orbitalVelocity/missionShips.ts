@@ -42,6 +42,48 @@ export const MISSION_SQUADS = {
 		],
 		callsign: 'Mastiff'
 	},
+	company: {
+		id: 'company',
+		leader: { name: 'A company', ship: 'warden' },
+		wings: [
+			{ ship: 'corvette', count: [1, 1] },
+			{ ship: 'heavy-fighter', count: [2, 2] }
+		],
+		callsign: 'Hound'
+	},
+	warband: {
+		id: 'warband',
+		leader: { name: 'A warband', ship: 'destroyer' },
+		wings: [
+			{ ship: 'corvette', count: [1, 2] },
+			{ ship: 'heavy-fighter', count: [1, 2] }
+		],
+		callsign: 'Reaver'
+	},
+	flotilla: {
+		id: 'flotilla',
+		leader: { name: 'A flotilla', ship: 'battlecruiser' },
+		wings: [
+			{ ship: 'destroyer', count: [1, 1] },
+			{ ship: 'corvette', count: [1, 2] }
+		],
+		callsign: 'Marauder'
+	},
+	armada: {
+		id: 'armada',
+		leader: { name: 'An armada', ship: 'dreadnought' },
+		wings: [{ ship: 'destroyer', count: [2, 2] }],
+		callsign: 'Leviathan'
+	},
+	'grand-fleet': {
+		id: 'grand-fleet',
+		leader: { name: 'A grand fleet', ship: 'dreadnought' },
+		wings: [
+			{ ship: 'battlecruiser', count: [2, 2] },
+			{ ship: 'destroyer', count: [2, 2] }
+		],
+		callsign: 'Behemoth'
+	},
 	/** One slow, lightly armed ship, for jobs that end in boarding it. */
 	scrapper: {
 		id: 'scrapper',
@@ -52,15 +94,6 @@ export const MISSION_SQUADS = {
 } satisfies Record<string, HunterSquad>;
 
 export type MissionSquadId = keyof typeof MISSION_SQUADS;
-
-/** The squads a bounty or a patrol can be on, easiest first, and what each adds to the pay. */
-export const SQUAD_TIERS: { squad: MissionSquadId; pay: number; favor: number }[] = [
-	{ squad: 'loner', pay: 2500, favor: 4 },
-	{ squad: 'pair', pay: 5000, favor: 6 },
-	{ squad: 'raiders', pay: 8500, favor: 8 },
-	{ squad: 'gang', pay: 15000, favor: 10 },
-	{ squad: 'crew', pay: 28000, favor: 14 }
-];
 
 export const isMissionSquad = (value: unknown): value is MissionSquadId =>
 	typeof value === 'string' && Object.hasOwn(MISSION_SQUADS, value);

@@ -19,11 +19,12 @@ export function loadPrices(): Record<string, SeenMarket> {
 	}
 }
 
-/** Remembers what a port's market showed just now, and returns every port's prices with it. */
+/** Adds what a port's market showed just now to the known prices, and stores them unless `keeps` is false. */
 export function rememberPrices(
 	known: Record<string, SeenMarket>,
 	port: string,
-	prices: MarketPrice[]
+	prices: MarketPrice[],
+	keeps = true
 ): Record<string, SeenMarket> {
 	const all = {
 		...known,
@@ -32,6 +33,7 @@ export function rememberPrices(
 			prices: prices.map(({ good, level, price }) => ({ good, level, price }))
 		}
 	};
+	if (!keeps) return all;
 	try {
 		localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
 	} catch {

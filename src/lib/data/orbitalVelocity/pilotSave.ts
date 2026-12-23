@@ -23,6 +23,7 @@ import { isObject } from './lookTuning';
 import { MISSION_KINDS, stillThere } from './missions';
 import { isMissionSquad } from './missionShips';
 import { isStoryStep } from './missionStories';
+import { SIZE_CLASSES } from './sizeClasses';
 import { effectsOf, fuelCapacityOf, readFit, stockFit } from './outfits';
 import { isLicense } from './prices';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
@@ -37,7 +38,7 @@ export function newShip(shipClass: ShipClassId): SavedShip {
 
 export const NEW_PILOT: PilotSave = {
 	system: STARTING_SYSTEM.id,
-	landed: null,
+	landed: 'orb-station',
 	ship: newShip(STARTING_SHIP),
 	credits: MARKET.startingCredits,
 	cargo: {},
@@ -49,7 +50,8 @@ export const NEW_PILOT: PilotSave = {
 	escorts: [],
 	surveys: [],
 	licenses: [],
-	dominated: []
+	dominated: [],
+	introduced: false
 };
 
 /** Reads a saved pilot. Anything missing, or no longer in the game, goes back to how pilots start. */
@@ -79,7 +81,9 @@ export function readPilotSave(value: unknown): PilotSave {
 		licenses: Array.isArray(value.licenses) ? [...new Set(value.licenses.filter(isLicense))] : [],
 		dominated: Array.isArray(value.dominated)
 			? [...new Set(value.dominated.filter((id): id is string => !!portNamed(id)))]
-			: []
+			: [],
+		// Pilots saved before there was an introduction don't need one.
+		introduced: value.introduced !== false
 	};
 }
 
@@ -213,6 +217,7 @@ function readMission(value: unknown): Mission[] {
 		scan: readScan(value.scan),
 		pay: Math.max(0, Math.round(pay)),
 		favor: readFavor(value.favor),
+		sizeClass: SIZE_CLASSES.find(({ id }) => id === value.sizeClass)?.id ?? null,
 		jumps,
 		days: old ? null : number(value.days),
 		canAbort: value.canAbort !== false,

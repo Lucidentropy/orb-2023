@@ -8,6 +8,7 @@
 		SMALL_VIEW,
 		VIEW_COOKIE
 	} from '$lib/data/orbitalVelocity/viewSize';
+	import { NEW_PILOT } from '$lib/data/orbitalVelocity/pilotSave';
 	import type { PilotSave } from '$lib/types/orbitalVelocity';
 	import GameCanvas from '../GameCanvas.svelte';
 
@@ -17,6 +18,8 @@
 	let visit = $state(0);
 	/** Where the player was when they returned to the title screen, as `data` is from before that. */
 	let left = $state.raw<PilotSave | null>(null);
+	/** An admin is playing as a new pilot, which isn't saved. */
+	let trial = $state(false);
 
 	/** Set while reloading after a code change, which only happens on the dev server. */
 	const RELOADED = 'ov-reloaded';
@@ -83,14 +86,20 @@
 		{/if}
 		{#key visit}
 			<GameCanvas
-				account={data.account && { ...data.account, pilot: left ?? data.account.pilot }}
+				account={data.account && { ...data.account, pilot: trial ? NEW_PILOT : (left ?? data.account.pilot) }}
 				rights={data.rights}
 				small={!data.fillPage}
 				returned={visit > 0}
+				{trial}
+				ontrial={() => {
+					trial = true;
+					visit++;
+				}}
 				onresize={resize}
 				header={data.fillPage ? { hidden: data.hideHeader, toggle: toggleHeader } : null}
 				onquit={(pilot) => {
-					left = pilot;
+					if (!trial) left = pilot;
+					trial = false;
 					visit++;
 				}}
 			/>

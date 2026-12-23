@@ -3,6 +3,13 @@ import { describe, test } from 'node:test';
 import { close, data, page } from './game.mjs';
 
 const { newShip, NEW_PILOT, readPilotSave, statsOf } = await data('pilotSave');
+const { FIRST_JOB } = await data('intro');
+const { boardAt, cantTake, landWith, MISSIONS, portsOf, taken } = await data('missions');
+const { barOffersAt } = await data('missionEncounters');
+const { SIZE_CLASSES, sizeClassOf } = await data('sizeClasses');
+const { SYSTEMS } = await data('systems/index');
+const { outfitClass, readClasses } = await data('systemClasses');
+const { cantBuyOutfit, cantBuyShip, LICENSES, sellsOutfit, sellsShip } = await data('prices');
 const shipData = await data('ships');
 const { SHIPS } = shipData;
 const { FLEETS } = await data('traffic');
@@ -55,7 +62,7 @@ test('Sund ships have working drives, weapon seats and finite triangles at every
 
 test('Catalog ships are on sale, with drives, weapon seats and three detail levels', () => {
 	checkMeshes([
-		'dinghy', 'jitney', 'handcart', 'doorstop', 'azimuth', 'zenith', 'picket', 'sledge', 'bailiff',
+		'dinghy', 'onesie', 'jitney', 'handcart', 'doorstop', 'azimuth', 'zenith', 'picket', 'sledge', 'bailiff',
 		'transit', 'sextant', 'chandler', 'warden', 'drover', 'mortar', 'caravan', 'crucible', 'nutcracker',
 		'truncheon', 'bellwether'
 	], ({ special, id }) => assert.notEqual(special, true, id));
@@ -123,14 +130,27 @@ test('Jawbone escorts are special, a third of its length or less, and fly in its
 
 describe('Saved pilots and options', () => {
 	test('empty or retired data restores the starting pilot', () => {
+		for (const raw of [null, 42]) assert.deepEqual(readPilotSave(raw), NEW_PILOT);
 		for (const raw of [
-			null,
-			42,
 			{},
 			{ system: 'retired', landed: 'old-port', ship: { shipClass: 'obsolete' } }
 		]) {
-			assert.deepEqual(readPilotSave(raw), NEW_PILOT);
+			assert.deepEqual(readPilotSave(raw), { ...NEW_PILOT, landed: null, introduced: true });
 		}
+	});
+	test('the first job fits a new pilot’s ship and pays on landing at Orb Prime', () => {
+		assert.equal(cantTake(NEW_PILOT, FIRST_JOB), null);
+		const mission = taken(FIRST_JOB, 1);
+		const save = readPilotSave(JSON.parse(JSON.stringify({ ...NEW_PILOT, missions: [mission] })));
+		assert.deepEqual(save.missions, [mission]);
+		assert.equal(landWith(mission, FIRST_JOB.to, save).done, true);
+	});
+	test('new pilots start docked and are introduced once, and older saves never are', () => {
+		assert.equal(readPilotSave(null).introduced, false);
+		assert.equal(readPilotSave(JSON.parse(JSON.stringify(NEW_PILOT))).landed, 'orb-station');
+		assert.equal(readPilotSave({ ...NEW_PILOT, introduced: false }).introduced, false);
+		assert.equal(readPilotSave({ ...NEW_PILOT, introduced: true }).introduced, true);
+		assert.equal(readPilotSave({ system: 'home', credits: 5 }).introduced, true);
 	});
 	test('a valid dock, custom stats, equipment and fuel survive a JSON round trip', () => {
 		const save = {
@@ -324,5 +344,119 @@ describe('Ship condition', () => {
 		boost.step(AFTERBURNER.seconds + 1);
 		assert.equal(boost.charge, 0);
 		assert.equal(boost.burning, false);
+	});
+});
+
+describe('Classes a system deals in', () => {
+	const licenses = Object.keys(LICENSES);
+	const ports = SYSTEMS.flatMap((system) => portsOf(system).map((port) => ({ system, port })));
+	/** Runs a check with every system limited to these classes, and puts them back. */
+	function limited(classes, check) {
+		const before = SYSTEMS.map((system) => system.classes);
+		for (const system of SYSTEMS) system.classes = classes;
+		try {
+			check();
+		} finally {
+			SYSTEMS.forEach((system, i) => (system.classes = before[i]));
+		}
+	}
+
+	test('ports only sell the classes that are on, and always what has no class', () => {
+		limited({ ships: ['small'], outfits: ['small', 'light', 'medium'], missions: ['small'] }, () => {
+			let [ships, classless] = [0, 0];
+			for (const { system, port } of ports) {
+				for (const ship of Object.values(SHIPS)) {
+					if (sellsShip(port, ship, 1)) ships++;
+					if (sizeClassOf(ship).id === 'small') continue;
+					assert.equal(sellsShip(port, ship, 1), false);
+					assert.ok(cantBuyShip(port, ship, licenses, 1));
+				}
+				for (const outfit of Object.values(OUTFITS)) {
+					const sizeClass = outfitClass(outfit);
+					if (!sizeClass && sellsOutfit(port, outfit, 1)) classless++;
+					if (!['heavy', 'capital', 'supercapital'].includes(sizeClass)) continue;
+					assert.equal(sellsOutfit(port, outfit, 1), false);
+					assert.ok(cantBuyOutfit(port, outfit, licenses, 1));
+				}
+				for (const { sizeClass } of boardAt(system, port, 0))
+					assert.ok(!sizeClass || sizeClass === 'small');
+			}
+			assert.ok(ships && classless);
+		});
+	});
+	test('no port sells the Dinghy, and the Onesie is for sale', () => {
+		for (const { port } of ports) {
+			assert.equal(sellsShip(port, SHIPS.dinghy, 1), false);
+			assert.ok(cantBuyShip(port, SHIPS.dinghy, licenses, 1));
+		}
+		assert.ok(ports.some(({ port }) => sellsShip(port, SHIPS.onesie, 1)));
+	});
+	test('scanners and maps have no class, and weapons all do', () => {
+		for (const id of ['mass-scanner', 'faction-scanner', 'area-map', 'survey-probes'])
+			assert.equal(outfitClass(OUTFITS[id]), null);
+		for (const outfit of Object.values(OUTFITS)) if (outfit.weapon) assert.ok(outfitClass(outfit));
+	});
+	test('saved classes are read in order and refused if any are unknown', () => {
+		assert.deepEqual(readClasses({ ships: ['light', 'small'], outfits: [], missions: [] }), {
+			ships: ['small', 'light'],
+			outfits: [],
+			missions: []
+		});
+		assert.equal(readClasses({ ships: ['huge'], outfits: [], missions: [] }), null);
+		assert.equal(readClasses({ ships: ['small'] }), null);
+	});
+});
+
+describe('Mission classes', () => {
+	const rank = (id) => SIZE_CLASSES.findIndex((sizeClass) => sizeClass.id === id);
+	const ports = SYSTEMS.flatMap((system) => portsOf(system).map((port) => ({ system, port })));
+	const offers = ports.flatMap(({ system, port }, i) =>
+		[0, 1, 2].flatMap((time) => boardAt(system, port, (time + i * 7) * MISSIONS.boardMs))
+	);
+	const save = (shipClass) => ({ ship: newShip(shipClass), cargo: {}, missions: [] });
+	const smallest = Object.values(SHIPS)
+		.filter(({ flags }) => !flags.stationary)
+		.sort((a, b) => a.stats.length - b.stats.length);
+
+	test('boards have work for every class, and a stock ship of that class can do it', () => {
+		for (const { id } of SIZE_CLASSES) {
+			const own = offers.filter(({ sizeClass }) => sizeClass === id);
+			assert.ok(own.length, id);
+			const ships = smallest.filter((ship) => sizeClassOf(ship).id === id);
+			for (const offer of own)
+				assert.ok(
+					ships.some((ship) => cantTake(save(ship.id), offer) === null),
+					`${id}: ${offer.title}`
+				);
+		}
+	});
+	test('a ship is only refused work for a class above its own', () => {
+		for (const { id } of SIZE_CLASSES) {
+			const ship = smallest.find((ship) => sizeClassOf(ship).id === id);
+			for (const offer of offers) {
+				const refused = /^Needs a class/.test(cantTake(save(ship.id), offer) ?? '');
+				assert.equal(refused, !!offer.sizeClass && rank(offer.sizeClass) > rank(id));
+			}
+		}
+	});
+	test('work for supercapitals pays only in credits', () => {
+		const top = offers.filter(({ sizeClass }) => sizeClass === 'supercapital');
+		assert.ok(top.every(({ favor, pay }) => favor === null && pay > 0));
+	});
+	test('people in bars never offer work for a bigger class than the ship', () => {
+		for (const shipClass of ['shuttle', 'corvette', 'cruiser']) {
+			const own = rank(sizeClassOf(SHIPS[shipClass]).id);
+			for (const { system, port } of ports)
+				for (const { sizeClass } of barOffersAt(system, port, 0, { ...NEW_PILOT, ...save(shipClass) }))
+					assert.ok(!sizeClass || rank(sizeClass) === own);
+		}
+	});
+	test('a mission keeps its class in the save, and one saved without it is for any ship', () => {
+		const offer = offers.find(({ sizeClass }) => sizeClass === 'light');
+		const read = (mission) =>
+			readPilotSave(JSON.parse(JSON.stringify({ ...NEW_PILOT, missions: [mission] }))).missions[0];
+		const mission = taken(offer, 1);
+		assert.equal(read(mission).sizeClass, 'light');
+		assert.equal(read({ ...mission, sizeClass: undefined }).sizeClass, null);
 	});
 });

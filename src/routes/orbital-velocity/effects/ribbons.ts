@@ -132,6 +132,11 @@ export class Ribbons {
 		this.used += FLOATS;
 	}
 
+	/** Forgets the trails added to this frame. */
+	clear(): void {
+		this.used = 0;
+	}
+
 	/** Draws what was added and starts over. */
 	draw(view: EffectView): void {
 		const { gl, vertices } = this;

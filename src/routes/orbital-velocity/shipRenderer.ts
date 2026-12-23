@@ -1184,7 +1184,7 @@ export class ShipRenderer {
 		startGpu(gl, 'ships');
 		// Detailed drives mark models built for the capital ship shading pass.
 		const capital = !!shape.engines[0]?.segments;
-		const shade = capital && mesh === built.meshes[0] && !weaponsAlone;
+		const shade = capital && !shape.upright && mesh === built.meshes[0] && !weaponsAlone;
 		if (shade) built.heights ??= deckHeights(gl, mesh);
 		const casting = this.shadows && !weaponsAlone && !pieces && (wreck?.shown ?? 1) > 0.5;
 		if (casting) built.outline ??= bakeOutline(gl, mesh, built.reach, stats.length >= 400);

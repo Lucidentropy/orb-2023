@@ -8,13 +8,17 @@ import type {
 	ShipClass,
 	ShipClassId,
 	ShipFit,
+	SizeClassId,
 	StationClassId,
+	SystemClasses,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { systemOf } from './goods';
 import { OUTFITS, stockFit } from './outfits';
 import { regionOf } from './regions';
 import { SHIPS } from './ships';
+import { sizeClassOf } from './sizeClasses';
+import { hasClass, outfitClass } from './systemClasses';
 import { WEAPON_EDITIONS } from './weapons';
 
 /**
@@ -139,21 +143,37 @@ function inStock(port: SystemObject, item: string, day: number): boolean {
 	return seededRandom(hashText(`stock:${port.id}:${item}:${day}`))() < SHOP.inStock;
 }
 
-/** Why a port doesn't sell something of a tech level to a pilot today, or null if it does. */
-function unsold(port: SystemObject, item: string, tech: number, day: number): string | null {
+/** Why a port doesn't sell something of a class and tech level today, or null if it does. */
+function unsold(
+	port: SystemObject,
+	item: string,
+	list: keyof SystemClasses,
+	sizeClass: SizeClassId | null,
+	tech: number,
+	day: number
+): string | null {
+	if (!hasClass(systemOf(port), list, sizeClass)) return 'Not sold in this system';
 	const here = techOf(port);
 	if (tech > here) return `Needs a tech ${tech} port. This one is tech ${here}`;
 	if (tech === here && here < SHOP.levels && !inStock(port, item, day)) return 'Out of stock today';
 	return null;
 }
 
+const shipUnsold = (port: SystemObject, ship: ShipClass, day: number) =>
+	ship.notSold
+		? 'Not for sale'
+		: unsold(port, ship.id, 'ships', sizeClassOf(ship).id, shipTech(ship), day);
+
+const outfitUnsold = (port: SystemObject, outfit: Outfit, day: number) =>
+	unsold(port, outfit.id, 'outfits', outfitClass(outfit), outfitTech(outfit), day);
+
 /** Whether a port has a ship for sale on a day, to anyone with the license for it. */
 export const sellsShip = (port: SystemObject, ship: ShipClass, day: number): boolean =>
-	!ship.special && !unsold(port, ship.id, shipTech(ship), day);
+	!ship.special && !shipUnsold(port, ship, day);
 
 /** Whether a port has an outfit for sale on a day, to anyone with the license for it. */
 export const sellsOutfit = (port: SystemObject, outfit: Outfit, day: number): boolean =>
-	!unsold(port, outfit.id, outfitTech(outfit), day);
+	!outfitUnsold(port, outfit, day);
 
 /** Why a pilot can't buy an outfit at a port, or null if they can. */
 export function cantBuyOutfit(
@@ -165,7 +185,7 @@ export function cantBuyOutfit(
 	const license = outfitLicense(outfit);
 	if (license && !licenses.includes(license))
 		return `Needs the ${LICENSES[license].name.toLowerCase()}`;
-	return unsold(port, outfit.id, outfitTech(outfit), day);
+	return outfitUnsold(port, outfit, day);
 }
 
 export function cantBuyShip(
@@ -177,7 +197,7 @@ export function cantBuyShip(
 	const license = shipLicense(ship);
 	if (license && !licenses.includes(license))
 		return `Needs the ${LICENSES[license].name.toLowerCase()}`;
-	return unsold(port, ship.id, shipTech(ship), day);
+	return shipUnsold(port, ship, day);
 }
 
 /** What the weapon on one hardpoint costs, with whatever is special about it. */

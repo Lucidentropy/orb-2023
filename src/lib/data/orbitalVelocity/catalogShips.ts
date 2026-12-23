@@ -19,18 +19,21 @@ export { bailiff } from './bailiff';
 export { transit } from './transit';
 export { sextant } from './sextant';
 
-export const dinghy = design(
-	'dinghy',
-	'Dinghy',
-	'sund',
-	1,
-	'Bells',
-	'A lifeboat for six, with a week of air and one small drive. Most ships carry a few and hope never to count them.',
-	(k, e) => {
-		dinghyBoat(k);
-		return k.finish(e, [[0, -0.8, 0, 0.1]], [], [0.47, -0.42, 0.06]);
-	}
-);
+export const dinghy: ShipDesign = {
+	...design(
+		'dinghy',
+		'Dinghy',
+		'sund',
+		1,
+		'Bells',
+		'A lifeboat for six, with a week of air and one small drive. Most ships carry a few and hope never to count them.',
+		(k, e) => {
+			dinghyBoat(k);
+			return k.finish(e, [[0, -0.8, 0, 0.1]], [], [0.47, -0.42, 0.06]);
+		}
+	),
+	notSold: true
+};
 
 export const chandler = design(
 	'chandler',

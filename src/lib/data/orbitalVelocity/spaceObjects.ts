@@ -14,6 +14,7 @@ import { DEFAULT_LIGHT } from './lighting';
 import { PHENOMENA, placePhenomenon } from './phenomena';
 import { PLANET_LOOKS, placePlanet } from './planets';
 import { placeStation, STATIONS } from './stations';
+import { savedClasses } from './systemClasses';
 import { SYSTEMS } from './systems';
 import { HOME_SYSTEM } from './systems/home';
 
@@ -298,6 +299,7 @@ export function objectLine(withAsteroids: boolean) {
 		// Steep, so that shadows fall below the line instead of along it.
 		light: { ...DEFAULT_LIGHT, global: true, angle: -0.45 },
 		traffic: null,
+		classes: savedClasses({}),
 		sky: HOME_SYSTEM.sky,
 		asteroids: placed.length
 			? { seed: 5, counts: { large: placed.length, medium: 0, small: 0 }, materials: {}, placed }

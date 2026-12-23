@@ -1,6 +1,7 @@
 import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { withAdded } from '../addedObjects';
 import { savedLight } from '../lighting';
+import { savedClasses } from '../systemClasses';
 import arena from './arena.json';
 import { HOME_SYSTEM } from './home';
 
@@ -18,6 +19,7 @@ export const arenaSystem = (): StarSystem => ({
 	objects: withAdded(arena, []),
 	light: savedLight(arena, { global: true }),
 	traffic: null,
+	classes: savedClasses(arena),
 	sky: HOME_SYSTEM.sky,
 	asteroids: null
 });

@@ -629,6 +629,24 @@
 		"sparkBrightness": 0.55,
 		"sparkColor": [0.12, 0.82, 1]
 	},
+	"onesie": {
+		"color": [0.12, 0.82, 1],
+		"length": 1.2,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 0.9,
+		"heat": 1,
+		"flicker": 0.18,
+		"glow": 1,
+		"sparks": 6,
+		"sparkLife": 0.7,
+		"sparkSize": 0.8,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [0.12, 0.82, 1]
+	},
 	"jitney": {
 		"color": [0.22, 0.6, 1],
 		"length": 2.5,

@@ -14,7 +14,9 @@
 		tradeInOf
 	} from '$lib/data/orbitalVelocity/prices';
 	import { METER } from '$lib/data/orbitalVelocity/humanHeight';
-	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import { classLabel, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import { systemOf } from '$lib/data/orbitalVelocity/goods';
+	import { classesNamed } from '$lib/data/orbitalVelocity/systemClasses';
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import type {
 		PilotHoldings,
@@ -24,12 +26,19 @@
 		ShipMakerId,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
+	import HumanHeight from './HumanHeight.svelte';
+	import { reachOfPicture, type Pose, type Reach } from './shipReach';
+	import Human from './ui/Human.svelte';
 	import ShowRail from './ui/ShowRail.svelte';
 	import ShowStage from './ui/ShowStage.svelte';
 	import StatBars from './ui/StatBars.svelte';
 
 	/** The heading and camera lean of the pictures in the row. */
 	const THREE_QUARTER = { angle: 2.3, tilt: 1.0 };
+	/** Level with a ship, looking at its side. */
+	const SIDE: Pose = { angle: Math.PI / 2, tilt: Math.PI / 2 };
+	/** The share of its picture's size that `preview` makes a ship's length. */
+	const FILLS = 0.8;
 
 	interface Props {
 		current: ShipClassId;
@@ -57,6 +66,8 @@
 
 	let tech = $derived(port ? techOf(port) : Infinity);
 	let discount = $derived(port ? discountAt(port, holdings.standing) : 0);
+	/** The classes yards in this system build, unless that's all of them. */
+	let builds = $derived(port && classesNamed(systemOf(port), 'ships'));
 	let sold = $derived(
 		(port ? every.filter((ship) => sellsShip(port, ship, holdings.day)) : every).toSorted(
 			(a, b) => shipPrice(a.id) - shipPrice(b.id)
@@ -72,6 +83,30 @@
 	let ship = $derived(
 		ships.find(({ id }) => id === chosen) ?? ships.find(({ id }) => id !== current) ?? ships[0]
 	);
+
+	/** Whether the ship is being compared to a person. */
+	let measuring = $state(false);
+	let sides = $derived(ship ? measure(SIDE, 160) : null);
+
+	/** Draws the ship posed `as` onto a canvas cut to its `reach`, at `scale` pixels a unit. */
+	function print(canvas: HTMLCanvasElement, reach: Reach, scale: number, as: Pose) {
+		canvas.width = Math.ceil((reach.left + reach.right) * scale);
+		canvas.height = Math.ceil((reach.top + reach.bottom) * scale);
+		const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+		const size = (ship.stats.length * scale) / FILLS;
+		ctx.setTransform(1, 0, 0, 1, reach.left * scale - size / 2, reach.top * scale - size / 2);
+		preview(ctx, ship, size, as.angle, 'measured', as.tilt);
+		return ctx;
+	}
+
+	/** How far the ship reaches when it's posed `as`, drawn with `detail` pixels to its length. */
+	function measure(as: Pose, detail: number): Reach {
+		const { length } = ship.stats;
+		const half = length * 0.75;
+		const canvas = document.createElement('canvas');
+		const all = { left: half, right: half, top: half, bottom: half };
+		return reachOfPicture(print(canvas, all, detail / length, as), half, detail / length);
+	}
 
 	const askingPrice = (id: ShipClassId) => Math.round(shipPrice(id) * (1 - discount));
 
@@ -113,7 +148,16 @@
 		onswap(ship.id);
 	}
 
+	/** Esc closes the comparison first, before the game hears it. */
+	function onkeydowncapture(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || !measuring) return;
+		event.preventDefault();
+		event.stopPropagation();
+		measuring = false;
+	}
+
 	function onkeydown(event: KeyboardEvent) {
+		if (measuring) return;
 		// In the Arena the arrows still fly the ship.
 		if (!port || !ships.length || event.ctrlKey || event.altKey || event.metaKey) return;
 		if (event.key === 'ArrowLeft') step(-1);
@@ -121,7 +165,7 @@
 	}
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} {onkeydowncapture} />
 
 {#if !ship}
 	<p class="m-0 px-4 text-orb-muted sm:px-5">
@@ -140,6 +184,7 @@
 				wall={maker.name}
 				light={colorOf(ship.maker)}
 				length={ship.stats.length}
+				height={sides ? { above: sides.top, below: sides.bottom } : undefined}
 				draw={(ctx, size, angle, tilt) => preview(ctx, ship, size, angle, 'showroom', tilt)}
 				class="h-72 shrink-0 sm:h-96 lg:h-auto lg:min-h-0 lg:flex-1"
 			>
@@ -151,7 +196,7 @@
 					</p>
 					<h3 class="game-title">{ship.name}</h3>
 					<div class="flex flex-wrap gap-2">
-						<span class="game-tag">{sizeClassOf(ship).name}</span>
+						<span class="game-tag">{classLabel(sizeClassOf(ship))}</span>
 						<span class="game-tag">Tier {ship.tier}</span>
 						<span class="game-tag">{Math.round(ship.stats.length / METER)} m long</span>
 						{#if mine}<span class="game-tag">Your ship</span>{/if}
@@ -169,6 +214,14 @@
 						onclick={() => step(1)}>▶</button
 					>
 				{/if}
+				<button
+					class="game-btn-secondary game-btn-small absolute! right-3 bottom-3 inline-flex items-center gap-2"
+					aria-haspopup="dialog"
+					onclick={() => (measuring = true)}
+				>
+					<Human class="h-5 text-white" />
+					Human Height
+				</button>
 			</ShowStage>
 			{#if makers.length > 1}
 				<div
@@ -233,6 +286,7 @@
 					<p class="m-0 text-orb-muted">
 						This is a tech {tech} yard, so it sells ships up to tier {tech}. What’s right at its
 						level is only in stock some days.
+						{#if builds}Yards in this system only sell class {builds}.{/if}
 					</p>
 				{/if}
 			</div>
@@ -271,6 +325,9 @@
 			</div>
 		</div>
 	</div>
+	{#if measuring}
+		<HumanHeight name={ship.name} {measure} {print} onclose={() => (measuring = false)} />
+	{/if}
 {/if}
 
 <style>

@@ -4,6 +4,7 @@ import { seededRandom } from '$lib/orbitalVelocity/random';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { withAdded } from '../addedObjects';
+import { savedClasses } from '../systemClasses';
 import { savedTraffic } from '../traffic';
 import { starFor } from './generate';
 import ashfall from './ashfall.json';
@@ -21,6 +22,7 @@ export const ASHFALL_SYSTEM: StarSystem = {
 	]),
 	light: savedLight(ashfall),
 	traffic: savedTraffic(ashfall),
+	classes: savedClasses(ashfall),
 	sky: {
 		seed: 23,
 		nebula: {

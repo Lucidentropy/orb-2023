@@ -524,6 +524,21 @@
 		"price": 4000,
 		"specialty": "provisions"
 	},
+	"onesie": {
+		"health": 1,
+		"healthRepair": 0,
+		"shield": 0,
+		"shieldRecharge": 0,
+		"cargo": 0,
+		"passengers": 0,
+		"fuel": 0,
+		"mass": 0.2,
+		"upgradeSpace": 0,
+		"guns": 0,
+		"turrets": 0,
+		"price": 250,
+		"specialty": "provisions"
+	},
 	"jitney": {
 		"health": 100,
 		"healthRepair": 0,

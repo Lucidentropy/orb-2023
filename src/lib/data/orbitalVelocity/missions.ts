@@ -8,17 +8,21 @@ import type {
 	MissionOffer,
 	MissionPlace,
 	PilotSave,
+	SizeClassId,
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { CARGO_GROUPS, SPECIALTY_ROOM } from './cargoGroups';
 import { FACTIONS } from './factions';
 import { formatCredits, GOOD_IDS, GOODS } from './goods';
-import { OUTLAW_NAMES, SQUAD_TIERS } from './missionShips';
+import { CLASS_WORK, type BoardKind, type ClassWork } from './missionClasses';
+import { OUTLAW_NAMES } from './missionShips';
 import { passengerRoomOf } from './outfits';
 import { factionOf, regionOf } from './regions';
 import { SHIPS } from './ships';
+import { bigEnough, classTag, SIZE_CLASSES, sizeClassById, sizeClassOf } from './sizeClasses';
 import { canSurvey, PLANET_CLASSES, planetClassOf, SURVEY, surveyPay } from './survey';
+import { hasClass } from './systemClasses';
 import { findSystem, pathBetween, systemsWithin } from './systems';
 
 /**
@@ -29,13 +33,13 @@ import { findSystem, pathBetween, systemsWithin } from './systems';
 export const MISSIONS = {
 	/** Every board changes this often, at the same moment for everyone. Bars change with it. */
 	boardMs: 20 * 60_000,
-	/** How many offers a board has. */
-	offers: [4, 8] as [number, number],
+	/** How many jobs a board has for any ship. `CLASS_WORK` has how many there are for each class. */
+	offers: [0, 2] as [number, number],
 	/** How many jumps away a mission can go. */
 	reach: 4,
 	/** How many missions a pilot can have at once. */
 	most: 10,
-	/** Pay: a fee, then so much per jump and a share of what the cargo's worth. */
+	/** Pay for jobs any ship can do: a fee, then so much per jump. Cargo adds a share of its worth. */
 	fee: 600,
 	perJump: 1100,
 	perValue: 0.35,
@@ -47,12 +51,6 @@ export const MISSIONS = {
 	/** What a passenger adds to the pay for every jump. Below 1, `groupFare` makes each one in a big group add less. */
 	perPassenger: 140,
 	groupFare: 0.85,
-	/** How many people travel together, and how common groups of that size are. */
-	parties: [
-		{ share: 0.6, size: [1, 6] },
-		{ share: 0.25, size: [8, 30] },
-		{ share: 0.15, size: [40, 250] }
-	] as { share: number; size: [number, number] }[],
 	/** The lowest standing a faction still gives its own work at. */
 	serviceStanding: -50,
 	/** The share of standing lost when a mission for a faction fails or is given up. */
@@ -230,6 +228,7 @@ export const offerOf = (draft: Draft): MissionOffer => ({
 	scan: null,
 	pay: 0,
 	favor: null,
+	sizeClass: null,
 	jumps: 0,
 	days: null,
 	canAbort: true,
@@ -250,20 +249,33 @@ interface Board {
 	places: Reach[];
 }
 
-function delivery({ random, id, system, port, places }: Board): MissionOffer | null {
+/** One class's part of a board. */
+interface ClassBoard extends Board {
+	sizeClass: SizeClassId;
+	work: ClassWork;
+}
+
+/** How many tons a delivery for a class has, to the nearest ten once it's over a hundred. */
+export function tonsFor(random: Random, { tons: [low, high] }: ClassWork): number {
+	const tons = low + random() ** 2 * (high - low);
+	return tons > 100 ? Math.round(tons / 10) * 10 : Math.round(tons);
+}
+
+function delivery({ random, id, system, port, places, sizeClass, work }: ClassBoard): MissionOffer | null {
 	if (!places.length) return null;
 	const to = pick(random, places);
 	const good = pick(random, GOOD_IDS);
 	const rush = random() < MISSIONS.rushShare;
-	const tons = Math.max(1, Math.round(random() ** 2 * 40));
+	const tons = tonsFor(random, work);
 	const value = tons * GOODS[good].base * MISSIONS.perValue;
 	const pay =
-		(MISSIONS.fee + to.jumps * MISSIONS.perJump + value) * (rush ? MISSIONS.rushPay : 1);
+		(work.fee + to.jumps * work.perJump + value) * (rush ? MISSIONS.rushPay : 1);
 	const client = pick(random, CLIENTS[good]);
 	const name = GOODS[good].name.toLowerCase();
 	const words = { client, to: to.port.name, tons: `${tons} t`, good: name };
 	return offerOf({
 		id,
+		sizeClass,
 		kind: 'delivery',
 		title: `${rush ? 'Rush' : 'Deliver'} ${name} to ${to.port.name}`,
 		description: fill(pick(random, rush ? RUSH : OPENINGS), words),
@@ -280,18 +292,18 @@ function delivery({ random, id, system, port, places }: Board): MissionOffer | n
 /** What a group of passengers adds to the pay for every jump. */
 const faresFor = (count: number) => MISSIONS.perPassenger * count ** MISSIONS.groupFare;
 
-function passengers({ random, id, system, port, places }: Board): MissionOffer | null {
+function passengers({ random, id, system, port, places, sizeClass, work }: ClassBoard): MissionOffer | null {
 	if (!places.length) return null;
 	const to = pick(random, places);
 	let roll = random();
 	const party =
-		MISSIONS.parties.find(({ share }) => (roll -= share) < 0) ?? MISSIONS.parties[0];
+		work.parties.find(({ share }) => (roll -= share) < 0) ?? work.parties[0];
 	const count = whole(random, party.size);
 	const who = pick(random, TRAVELLERS.find(({ most }) => count <= most)!.who);
 	const rush = random() < 0.35;
 	const limit = rush ? Math.max(2, to.jumps + whole(random, MISSIONS.slack)) : null;
 	const pay =
-		(MISSIONS.fee + to.jumps * MISSIONS.perJump * 0.7 + faresFor(count) * Math.max(1, to.jumps)) *
+		(work.fee + to.jumps * work.perJump * 0.7 + faresFor(count) * Math.max(1, to.jumps)) *
 		(rush ? MISSIONS.rushPay : 1);
 	const words = {
 		who,
@@ -301,6 +313,7 @@ function passengers({ random, id, system, port, places }: Board): MissionOffer |
 	};
 	return offerOf({
 		id,
+		sizeClass,
 		kind: 'passengers',
 		title: `${count === 1 ? 'A passenger' : `${count} passengers`} to ${to.port.name}`,
 		description: fill(pick(random, rush ? FARES_RUSH : FARES), words),
@@ -315,14 +328,15 @@ function passengers({ random, id, system, port, places }: Board): MissionOffer |
 	});
 }
 
-function repair({ random, id, system, port, places }: Board): MissionOffer | null {
+function repair({ random, id, system, port, places, sizeClass, work }: ClassBoard): MissionOffer | null {
 	if (!places.length) return null;
 	const to = pick(random, places);
 	const thing = pick(random, BROKEN);
-	const count = whole(random, [2, 6]);
+	const count = whole(random, work.crew);
 	const words = { thing, to: to.port.name };
 	return offerOf({
 		id,
+		sizeClass,
 		kind: 'repair',
 		title: `Repair the ${thing} on ${to.port.name}`,
 		description: fill(pick(random, REPAIR), words),
@@ -332,25 +346,27 @@ function repair({ random, id, system, port, places }: Board): MissionOffer | nul
 		to: placeAt(to),
 		back: placeAt({ system, port }),
 		cargo: { kind: 'passengers', name: 'a repair crew and their parts', count, pickup: 'start' },
-		pay: rounded(MISSIONS.fee * 2 + Math.max(1, to.jumps) * 2 * MISSIONS.perJump * 0.9),
+		pay: rounded(work.fee * 2 + Math.max(1, to.jumps) * 2 * work.perJump * 0.9),
 		jumps: to.jumps
 	});
 }
 
 /** A squad to go after, somewhere within reach, harder ones less often. */
-function quarry(random: Random, system: StarSystem) {
+function quarry({ random, system, work }: ClassBoard) {
 	const near = systemsNear(system, 3);
 	const away = near.filter(({ jumps }) => jumps > 0);
 	const where = pick(random, away.length ? away : near);
-	const tier = SQUAD_TIERS[Math.floor(random() ** 1.8 * SQUAD_TIERS.length)];
+	const tier = work.squads[Math.floor(random() ** 1.8 * work.squads.length)];
 	return { where, tier, name: pick(random, OUTLAW_NAMES) };
 }
 
-function bounty({ random, id, system, port }: Board): MissionOffer {
-	const { where, tier, name } = quarry(random, system);
+function bounty(board: ClassBoard): MissionOffer {
+	const { random, id, system, port, sizeClass, work } = board;
+	const { where, tier, name } = quarry(board);
 	const words = { name, system: where.system.name };
 	return offerOf({
 		id,
+		sizeClass,
 		kind: 'bounty',
 		title: `Bounty on ${name}`,
 		description: fill(pick(random, WANTED), words),
@@ -359,20 +375,21 @@ function bounty({ random, id, system, port }: Board): MissionOffer {
 		from: placeAt({ system, port }),
 		back: placeAt({ system, port }),
 		ships: { squad: tier.squad, name, system: where.system.id, goal: 'destroy' },
-		pay: rounded(tier.pay + where.jumps * 600),
+		pay: rounded(tier.pay + where.jumps * work.perJump * 0.55),
 		jumps: where.jumps
 	});
 }
 
 /** Work for whoever runs the system, which pays in standing as much as in credits. */
-function service(board: Board, faction: FactionId): MissionOffer | null {
-	const { random, id, system, port, places } = board;
+function service(board: ClassBoard, faction: FactionId): MissionOffer | null {
+	const { random, id, system, port, places, sizeClass, work } = board;
 	const from = placeAt({ system, port });
 	const name = FACTIONS[faction].name;
-	if (random() < 0.5 && places.length) {
+	if (work.dispatches && random() < 0.5 && places.length) {
 		const to = pick(random, places);
 		return offerOf({
 			id,
+			sizeClass,
 			kind: 'service',
 			title: `${name} dispatches for ${to.port.name}`,
 			description: fill(pick(random, DISPATCH), { faction: name, to: to.port.name }),
@@ -381,15 +398,16 @@ function service(board: Board, faction: FactionId): MissionOffer | null {
 			from,
 			to: placeAt(to),
 			cargo: { kind: 'goods', name: 'sealed dispatches', tons: 1, pickup: 'start' },
-			pay: rounded(MISSIONS.fee + to.jumps * MISSIONS.perJump * 0.5),
+			pay: rounded(work.fee + to.jumps * work.perJump * 0.5),
 			favor: { faction, amount: 4 + to.jumps * 2 },
 			jumps: to.jumps,
 			days: Math.max(3, to.jumps + 2)
 		});
 	}
-	const { where, tier, name: outlaw } = quarry(random, system);
+	const { where, tier, name: outlaw } = quarry(board);
 	return offerOf({
 		id,
+		sizeClass,
 		kind: 'service',
 		title: `Clear ${outlaw} out of ${where.system.name}`,
 		description: fill(pick(random, PATROL), {
@@ -402,7 +420,7 @@ function service(board: Board, faction: FactionId): MissionOffer | null {
 		from,
 		back: from,
 		ships: { squad: tier.squad, name: outlaw, system: where.system.id, goal: 'destroy' },
-		pay: rounded(tier.pay * 0.7 + where.jumps * 500),
+		pay: rounded(tier.pay * 0.7 + where.jumps * work.perJump * 0.45),
 		favor: { faction, amount: tier.favor },
 		jumps: where.jumps
 	});
@@ -434,22 +452,9 @@ function survey({ random, id, system, port }: Board): MissionOffer | null {
 	});
 }
 
-/** How often each kind turns up on a board. */
-const BOARD_KINDS: [
-	kind: 'delivery' | 'passengers' | 'repair' | 'bounty' | 'service' | 'survey',
-	weight: number
-][] = [
-	['delivery', 4],
-	['passengers', 2.2],
-	['repair', 0.9],
-	['bounty', 1.3],
-	['service', 1.4],
-	['survey', 1.2]
-];
-
 /**
- * The missions on a port's board. Everyone who lands there between two changes sees the same ones,
- * apart from a faction's own work, which it keeps from pilots it can't stand.
+ * The missions on a port's board: some for each class of ship, then surveys, which any ship can do.
+ * Everyone who lands there between two changes sees the same ones, apart from a faction's own work, which it keeps from pilots it can't stand.
  */
 export function boardAt(
 	system: StarSystem,
@@ -462,37 +467,40 @@ export function boardAt(
 	const places = portsWithin(system, port, MISSIONS.reach);
 	const ruler = factionOf(system);
 	const faction = ruler && ruler !== 'pirates' ? ruler : null;
-	const kinds = BOARD_KINDS.filter(([kind]) => kind !== 'service' || faction);
-	const total = kinds.reduce((sum, [, weight]) => sum + weight, 0);
 	const offers: MissionOffer[] = [];
-	const count = whole(random, MISSIONS.offers);
-	for (let i = 0; i < count; i++) {
-		let roll = random() * total;
-		const [kind] = kinds.find(([, weight]) => (roll -= weight) < 0) ?? kinds[0];
-		// Each offer has its own run of numbers, so one kind changing doesn't move the rest.
-		const board: Board = {
-			random: seededRandom(hashText(`board:${port.id}:${time}:${i}`)),
-			id: `${port.id}:${time}:${i}`,
-			system,
-			port,
-			places
-		};
-		const offer =
-			kind === 'delivery'
-				? delivery(board)
-				: kind === 'passengers'
-					? passengers(board)
-					: kind === 'repair'
-						? repair(board)
-						: kind === 'bounty'
-							? bounty(board)
-							: kind === 'survey'
-								? survey(board)
-								: service(board, faction!);
-		if (offer) offers.push(offer);
+	const add = (offer: MissionOffer | null) => offer && offers.push(offer);
+	// Each offer has its own run of numbers, so one kind changing doesn't move the rest.
+	const boardFor = (slot: string): Board => ({
+		random: seededRandom(hashText(`board:${port.id}:${time}:${slot}`)),
+		id: `${port.id}:${time}:${slot}`,
+		system,
+		port,
+		places
+	});
+	for (const { id: sizeClass, letter } of SIZE_CLASSES) {
+		const work = CLASS_WORK[sizeClass];
+		const kinds = (Object.entries(work.kinds) as [BoardKind, number][]).filter(
+			([kind]) => kind !== 'service' || faction
+		);
+		const total = kinds.reduce((sum, [, weight]) => sum + weight, 0);
+		const count = whole(random, work.offers);
+		for (let i = 0; i < count; i++) {
+			let roll = random() * total;
+			const [kind] = kinds.find(([, weight]) => (roll -= weight) < 0) ?? kinds[0];
+			const board: ClassBoard = { ...boardFor(`${letter}${i}`), sizeClass, work };
+			if (kind === 'delivery') add(delivery(board));
+			else if (kind === 'passengers') add(passengers(board));
+			else if (kind === 'repair') add(repair(board));
+			else if (kind === 'bounty') add(bounty(board));
+			else add(service(board, faction!));
+		}
 	}
+	const surveys = whole(random, MISSIONS.offers);
+	for (let i = 0; i < surveys; i++) add(survey(boardFor(`any${i}`)));
 	return offers.filter(
-		({ favor }) => !favor || (standing[favor.faction] ?? 0) > MISSIONS.serviceStanding
+		({ favor, sizeClass }) =>
+			hasClass(system, 'missions', sizeClass) &&
+			(!favor || (standing[favor.faction] ?? 0) > MISSIONS.serviceStanding)
 	);
 }
 
@@ -584,6 +592,9 @@ export function cantTake(
 ): string | null {
 	if (save.missions.some(({ id }) => id === offer.id)) return 'You already have this one';
 	if (save.missions.length >= MISSIONS.most) return `You can only take ${MISSIONS.most} at a time`;
+	const ship = SHIPS[save.ship.shipClass];
+	if (offer.sizeClass && !bigEnough(ship, offer.sizeClass))
+		return `Needs a class ${sizeClassById(offer.sizeClass).letter} ship or bigger, and yours is class ${sizeClassOf(ship).letter}`;
 	if (!offer.cargo || offer.cargo.pickup === 'ship') return null;
 	const short = shortOf(offer.cargo, save);
 	return short && `Needs ${short}`;
@@ -751,6 +762,7 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 export function tagsOf(mission: MissionOffer): { label: string; warning?: boolean }[] {
 	return [
 		{ label: MISSION_KINDS[mission.kind] },
+		{ label: classTag(mission.sizeClass) },
 		...(mission.days !== null ? [{ label: 'Deadline', warning: true }] : []),
 		...(mission.hunter || mission.ships ? [{ label: 'Dangerous', warning: true }] : []),
 		{ label: mission.jumps ? `${mission.jumps} ${mission.jumps === 1 ? 'jump' : 'jumps'}` : 'In system' }

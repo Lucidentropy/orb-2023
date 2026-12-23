@@ -20,6 +20,7 @@ export type ShipClassId =
 	| 'driftwood'
 	| 'dawn-wheel'
 	| 'dinghy'
+	| 'onesie'
 	| 'jitney'
 	| 'handcart'
 	| 'doorstop'
@@ -207,6 +208,10 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'who' }
 	/** The pilot's ship sent out a radar ping. */
 	| { type: 'ping' }
+	/** A new pilot has been through the introduction, and whether they took the job in it. */
+	| { type: 'introduced'; job: boolean }
+	/** An admin starts as a new pilot, with nothing saved. Sent on connecting, before anything else. */
+	| { type: 'trial' }
 	| OvDealing;
 
 /** What a boarding party can carry off. */
@@ -561,6 +566,8 @@ export interface ShipShape {
 	retros?: ShipRetro[];
 	/** Shades the underside like the decks of large ships, for one with detail there. */
 	bellyShade?: boolean;
+	/** Taller than it is long, like someone standing up, so its lower parts aren’t shaded as a deck would be. */
+	upright?: boolean;
 	/** How many times finer its panel lines are than usual, for a ship built to look larger than it is. */
 	panels?: number;
 	/** Where weapons can go. A ship only has as many as its specs allow, the first ones first. */
@@ -1198,6 +1205,8 @@ export interface Outfit {
 	needs?: keyof ShipFlags;
 	/** The lowest tech level of a port that sells it. Worked out from its price if left out. */
 	tech?: number;
+	/** The class of ship it's made for. Worked out from its weight if left out. */
+	sizeClass?: SizeClassId;
 	/** Factions whose patrols fine a pilot they find carrying it. */
 	illegal?: FactionId[];
 	effects: OutfitEffects;
@@ -1394,6 +1403,28 @@ export interface PilotSave {
 	licenses: LicenseId[];
 	/** The IDs of the ports that pay the pilot tribute. */
 	dominated: string[];
+	/** False until a new pilot has been through the introduction. */
+	introduced: boolean;
+}
+
+/** Something a new pilot can say to the dockmaster. */
+export interface IntroChoice {
+	label: string;
+	/** What the dockmaster says to it, before the next step. */
+	reply?: string;
+	/** Ends the introduction on this screen of the port. */
+	opens?: 'port' | 'missions';
+	/** Takes the dockmaster's delivery. */
+	takesJob?: boolean;
+}
+
+/** One screen of the introduction. */
+export interface IntroStep {
+	shows: 'port' | 'ship' | 'credits' | 'job';
+	says: string;
+	/** A quieter line under it. */
+	note?: string;
+	choices: IntroChoice[];
 }
 
 /** How an escort came to fly with a pilot: on a contract, for good, or as a captured ship. */
@@ -1611,6 +1642,9 @@ export interface MissionGiver {
 	look: string;
 }
 
+/** How big a kind of ship is, from the smallest to the biggest. See `SIZE_CLASSES`. */
+export type SizeClassId = 'small' | 'light' | 'medium' | 'heavy' | 'capital' | 'supercapital';
+
 /** A mission that's on offer. */
 export interface MissionOffer {
 	/** The same for everyone who sees the board, until the board changes. */
@@ -1640,6 +1674,8 @@ export interface MissionOffer {
 	pay: number;
 	/** Standing gained with a faction at the end. Failing or giving up loses half of it. */
 	favor: { faction: FactionId; amount: number } | null;
+	/** The class of ship it takes, which a bigger one will do for. Null is for any ship. */
+	sizeClass: SizeClassId | null;
 	/** Jumps to where it goes, or to its ships. */
 	jumps: number;
 	/** Days the pilot has once they take it. A jump takes a day. Null has no deadline. */
@@ -1740,6 +1776,8 @@ export interface ShipClass {
 	 * sightings to bring in by name. Admins still see it in the Codex and Tune ship.
 	 */
 	special?: boolean;
+	/** Kept out of shipyards but nowhere else, such as an escape pod. */
+	notSold?: boolean;
 	/** For ships that only one faction flies. */
 	faction?: FactionId;
 	/**
@@ -2312,9 +2350,17 @@ export interface StarSystem {
 	light: SystemLight;
 	/** Null for a system that only players visit. */
 	traffic: SystemTraffic | null;
+	classes: SystemClasses;
 	sky: SystemSky;
 	/** Null for a system without any. */
 	asteroids: AsteroidField | null;
+}
+
+/** The size classes of what a system's ports sell and offer. What's for any ship is always there. */
+export interface SystemClasses {
+	ships: SizeClassId[];
+	outfits: SizeClassId[];
+	missions: SizeClassId[];
 }
 
 /** What ships spawned in the Arena do: go for the player, sit still until provoked, or fly with the player. */

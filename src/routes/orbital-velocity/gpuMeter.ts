@@ -171,7 +171,7 @@ export function beginGpuFrame(now: number): void {
 
 export function endGpuFrame(): void {
 	inFrame = false;
-	if (sample?.length) waiting.push(sample);
+	if (sample) waiting.push(sample);
 	sample = null;
 }
 
