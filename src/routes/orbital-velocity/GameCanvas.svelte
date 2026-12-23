@@ -220,6 +220,7 @@
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
 	import { cantTake, fill, roomFor } from '$lib/data/orbitalVelocity/missions';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
+	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { effectsIn, interferenceIn } from '$lib/data/orbitalVelocity/conditions';
 	import {
 		carriesContraband,
@@ -811,6 +812,8 @@
 	let shown: [string, ShipState][] = [];
 	/** Ships that nobody is playing, by ID. */
 	let traders = new Map<string, { name: string; pilot?: string }>();
+	/** What other players in the system call their ships, by the player's ID. */
+	let shipNames = new Map<string, string>();
 	let factions = new Map<string, FactionId>();
 	/** Marking colors that ships' liveries set, by ID. */
 	const markings = new Map<string, LinearColor>();
@@ -2711,7 +2714,8 @@
 		} else if (data.type === 'yours') {
 			takeBack(data.ship);
 			if (data.swap) boardShip(data.swap);
-		} else outcome(data);
+		} else if (data.type === 'named') ownShip = renamed(ownShip, data.name);
+		else outcome(data);
 	}
 
 	/** The server wouldn't sell what the pilot tried to buy, so the ship goes back to what it was. */
@@ -4416,7 +4420,8 @@
 		if (intro) return false;
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
 		const commands: Record<string, () => void> = {
-			l: land,
+			// Taking off is only for the port's main page, so it can't happen by accident in the others.
+			l: () => portView === 'port' && land(),
 			m: toggleMap,
 			j: startJump,
 			y: hailTarget,
@@ -4777,8 +4782,12 @@
 		const down = condition.breaking ? 'wrecked' : condition.derelict ? 'derelict' : null;
 		const trouble = down || port ? null : troubleNow();
 		return {
-			name: shipClass.name,
-			detail: down ? DOWN_LABELS[down] : port ? 'Landed' : (trouble ?? sizeClassOf(shipClass).name),
+			name: shipNameOf(ownShip),
+			detail: down
+				? DOWN_LABELS[down]
+				: port
+					? 'Landed'
+					: (trouble ?? (ownShip.name ? shipClass.name : sizeClassOf(shipClass).name)),
 			trouble: !!trouble,
 			parts: condition.parts,
 			speed: port ? 0 : Math.hypot(me.vx, me.vy),
@@ -4800,9 +4809,14 @@
 				: '';
 		if (targetShip && ship) {
 			const faction = factions.get(targetShip);
+			const shipName = shipNames.get(targetShip);
 			return {
-				name: nameOf(targetShip),
-				owner: faction ? FACTIONS[faction].name : 'Independent',
+				name: shipName ?? nameOf(targetShip),
+				owner: shipName
+					? `Pilot: ${nameOf(targetShip)}`
+					: faction
+						? FACTIONS[faction].name
+						: 'Independent',
 				detail:
 					`${SHIPS[ship.shipClass].name} · ${sizeClassOf(SHIPS[ship.shipClass]).name}` +
 					(effectsOf(ownShip).scanCargo && traders.has(targetShip) && !combat.wingmateOf(targetShip)
@@ -5041,6 +5055,9 @@
 						data.ships.flatMap(({ id, name, pilot }) =>
 							name === undefined ? [] : [[id, { name, pilot }]]
 						)
+					);
+					shipNames = new Map(
+						data.ships.flatMap(({ id, shipName }) => (shipName ? [[id, shipName]] : []))
 					);
 					addLocalShips();
 					const here = new Set(data.ships.map((ship) => ship.id));

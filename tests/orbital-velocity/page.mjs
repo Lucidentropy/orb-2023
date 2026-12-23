@@ -105,7 +105,7 @@ const outfitter = (ship) =>
 	render(Outfitter, { props: { ship, port: null, holdings: NEW_PILOT } }).body;
 
 describe('Port components', () => {
-	test('only available services appear and takeoff remains accessible', () => {
+	test('only available services appear, and taking off is only on the main page', () => {
 		const shipyard = screen('port', { shipyard: true });
 		const shop = screen('port', { outfitter: true });
 		assert.match(shipyard, /Shipyard/);
@@ -113,6 +113,10 @@ describe('Port components', () => {
 		assert.match(shop, /Outfitter/);
 		assert.doesNotMatch(shop, /Shipyard/);
 		assert.match(screen('port'), /Take off/);
+		for (const view of ['trade', 'missions', 'bar', 'office']) {
+			assert.doesNotMatch(screen(view), /Take off/);
+			assert.match(screen(view), /Back to port/);
+		}
 	});
 	test('shipyard lists the ships it sells that day, with one of them picked', (t) => {
 		// The shipyard measures the ship it shows from a picture, which is left blank here.

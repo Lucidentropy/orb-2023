@@ -54,7 +54,7 @@
 	import MissionOfferCard from './MissionOfferCard.svelte';
 	import Missions from './Missions.svelte';
 	import Outfitter from './Outfitter.svelte';
-	import Shipyard from './Shipyard.svelte';
+	import Shipyard, { type HangarChange } from './Shipyard.svelte';
 	import Trade from './Trade.svelte';
 
 	/** How long things take to fade in the first time they're drawn, in ms. */
@@ -103,7 +103,7 @@
 		refused: string;
 		onview: (view: PortView) => void;
 		onswap: (id: ShipClassId) => void;
-		onhangar: (change: { keep: ShipClassId } | { fly: string } | { sell: string }) => void;
+		onhangar: (change: HangarChange) => void;
 		onfit: (fit: ShipFit) => void;
 		onspares: (change: SpareChange) => void;
 		ontrade: (good: GoodId, tons: number) => void;
@@ -386,13 +386,11 @@
 	{#snippet actions()}
 		{#if view !== 'port'}
 			<button class="game-btn-secondary" onclick={() => onview('port')}>Back to port</button>
+		{:else}
+			<button class="game-btn-primary" onclick={onleave}>
+				{port.kind === 'station' ? 'Undock' : 'Take off'}
+				<kbd class="game-key">L</kbd>
+			</button>
 		{/if}
-		<button
-			class={showroom ? 'game-btn-secondary' : 'game-btn-primary'}
-			onclick={onleave}
-		>
-			{port.kind === 'station' ? 'Undock' : 'Take off'}
-			<kbd class="game-key">L</kbd>
-		</button>
 	{/snippet}
 </GameWindow>

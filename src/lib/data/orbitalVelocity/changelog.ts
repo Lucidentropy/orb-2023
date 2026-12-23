@@ -8,6 +8,20 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.55',
+		date: '2026-12-23',
+		changes: [
+			'Taking off and undocking are only on a port’s main page, so you can’t leave by accident from the outfitter or anywhere else in it.'
+		]
+	},
+	{
+		version: 'v0.004.54',
+		date: '2026-12-23',
+		changes: [
+			'You can name your ships. In a shipyard, click the name of one you own and type a new one. Other players see it when they target you.'
+		]
+	},
+	{
 		version: 'v0.004.53',
 		date: '2026-12-23',
 		changes: [
