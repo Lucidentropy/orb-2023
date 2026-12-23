@@ -527,10 +527,10 @@
 		const timer = setInterval(take, 500);
 		return () => clearInterval(timer);
 	});
-	/** Everyone playing, for the list of pilots while it's open. */
+	/** Everyone playing, for the list of pilots and the map while either is open. */
 	let online = $state.raw<OnlinePilot[] | null>(null);
 	$effect(() => {
-		if (panel !== 'online' || status !== 'open') return;
+		if ((panel !== 'online' && !mapOpen) || status !== 'open') return;
 		online = null;
 		const askWho = () => sendToServer({ type: 'who' });
 		askWho();
@@ -4835,6 +4835,7 @@
 					prices={seenPrices}
 					missions={holdings.missions}
 					day={holdings.day}
+					pilots={online?.filter(({ id }) => id !== myId)}
 					onskip={rights.test ? jumpToEnd : undefined}
 					oncodex={(picked) => {
 						toggleMap();

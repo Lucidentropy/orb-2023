@@ -19,6 +19,7 @@
 		FactionId,
 		MapRegion,
 		Mission,
+		OnlinePilot,
 		StarSystem,
 		SystemEvent,
 		SystemObject
@@ -45,6 +46,8 @@
 		missions?: Mission[];
 		/** The date, which their deadlines count from. */
 		day?: number;
+		/** The other players online, who are marked where they are. */
+		pilots?: OnlinePilot[];
 		onroute: (route: StarSystem[]) => void;
 		onjump: () => void;
 		/** Jumps straight to the end of the course, from anywhere. Only given to testers. */
@@ -63,6 +66,7 @@
 		prices = {},
 		missions = [],
 		day = 1,
+		pilots = [],
 		onroute,
 		onjump,
 		onskip,
@@ -102,6 +106,8 @@
 	let middle = $state({ x: 0, y: 0 });
 	let mode = $state<Mode>('plain');
 	let showLive = $state(true);
+	/** Shows every system, explored or not. Admins only. */
+	let showWhole = $state(false);
 	let picked = $derived<StarSystem>(route.at(-1) ?? current);
 	/** What each mission wants done next, which is where it's marked. */
 	let stops = $derived(missions.map((mission) => ({ mission, step: nextStep(mission) })));
@@ -130,12 +136,6 @@
 		top: Math.min(...ys) - MARGIN,
 		width: Math.max(...xs) - Math.min(...xs) + MARGIN * 2,
 		height: Math.max(...ys) - Math.min(...ys) + MARGIN * 2
-	};
-	const systemsOnly = {
-		left: Math.min(...SYSTEMS.map(({ map }) => map.x)),
-		right: Math.max(...SYSTEMS.map(({ map }) => map.x)),
-		top: Math.min(...SYSTEMS.map(({ map }) => map.y)),
-		bottom: Math.max(...SYSTEMS.map(({ map }) => map.y))
 	};
 
 	/** Each pair once, though both ends list the link. */
@@ -195,6 +195,29 @@
 		y: middle.y + (y - height / 2) / zoom
 	});
 
+	const known = (system: StarSystem) => explored.includes(system.id);
+	const seen = (system: StarSystem) => known(system) || charted.includes(system.id);
+
+	/**
+	 * The systems a pilot has on their map: those they've been to or charted, the ones a jump or a
+	 * gateway away from somewhere they've been, and wherever a course or a mission leads.
+	 */
+	let visible = $derived.by(() => {
+		if (live && showWhole) return SYSTEMS;
+		const ids = new Set<string>();
+		for (const system of SYSTEMS) {
+			const here = system === current;
+			if (here || seen(system) || route.includes(system) || missionsAt(system).length)
+				ids.add(system.id);
+			if (!here && !known(system)) continue;
+			for (const id of system.links) ids.add(id);
+			for (const object of system.objects)
+				if (!object.adrift) for (const exit of exitsOf(object)) ids.add(exit.system);
+		}
+		return SYSTEMS.filter(({ id }) => ids.has(id));
+	});
+	const onMap = (system: StarSystem) => visible.includes(system);
+
 	let events = $derived(live && showLive ? eventsAt(now) : []);
 	let roamers = $derived(live && showLive ? roamersAt(now) : []);
 	const eventsOf = (system: StarSystem): SystemEvent[] =>
@@ -207,7 +230,19 @@
 		roamers.some(
 			({ system, next }) => next && ((system === a && next === b) || (system === b && next === a))
 		);
-	let jumping = $derived(roamers.filter(({ phase, next }) => phase === 'jumping' && next));
+	let jumping = $derived(
+		roamers.filter(
+			({ phase, system, next }) => phase === 'jumping' && next && onMap(system) && onMap(next)
+		)
+	);
+	/** Other players in a system. One in hyperspace is in none. */
+	const pilotsOf = (system: StarSystem) => pilots.filter(({ at }) => at?.system === system.id);
+	/** What a player is up to in a system, in a word or two. */
+	function doingOf(system: StarSystem, { at }: OnlinePilot): string {
+		const port = system.objects.find(({ id }) => id === at?.landed);
+		if (port) return `${port.kind === 'station' ? 'docked at' : 'landed on'} ${port.name}`;
+		return at?.jumping ? 'jumping out' : 'flying';
+	}
 	/** Where a pilot in hyperspace is drawn: along the line, easing out of one system and into the next. */
 	function inFlight({ system, next, progress }: RoamerPlace) {
 		const t = progress * progress * (3 - 2 * progress);
@@ -246,8 +281,6 @@
 		return () => cancelAnimationFrame(frame);
 	});
 
-	const known = (system: StarSystem) => explored.includes(system.id);
-	const seen = (system: StarSystem) => known(system) || charted.includes(system.id);
 	const factionColor = (id: FactionId | null) =>
 		id ? toHex(FACTIONS[id].color) : 'var(--orb-muted)';
 	const colorOf = (system: StarSystem) => {
@@ -278,8 +311,13 @@
 	}
 
 	function showAll() {
-		const { left, right, top, bottom } = systemsOnly;
-		const fit = Math.min((width - 120) / (right - left), (height - 90) / (bottom - top));
+		const [xs, ys] = [visible.map(({ map }) => map.x), visible.map(({ map }) => map.y)];
+		const [left, right] = [Math.min(...xs), Math.max(...xs)];
+		const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+		const fit = Math.min(
+			(width - 120) / Math.max(1, right - left),
+			(height - 90) / Math.max(1, bottom - top)
+		);
 		zoom = Math.min(ZOOM.most, Math.max(ZOOM.least, fit));
 		middle = { x: (left + right) / 2, y: (top + bottom) / 2 };
 	}
@@ -396,6 +434,10 @@
 						{
 							label: showLive ? 'Hide live view' : 'Show live view',
 							action: () => (showLive = !showLive)
+						},
+						{
+							label: showWhole ? 'Show only what’s explored' : 'Show the whole map',
+							action: () => (showWhole = !showWhole)
 						}
 					]
 				: [])
@@ -492,6 +534,7 @@
 	{@const ruler = factionOf(system)}
 	{@const happening = eventsOf(system)}
 	{@const visiting = roamersOf(system)}
+	{@const playing = pilotsOf(system)}
 	<div
 		class="game-frame absolute! top-2 right-2 z-10 max-h-[calc(100%-4rem)] w-80 max-w-[calc(100%-1rem)] text-sm"
 		role="region"
@@ -542,6 +585,11 @@
 					★ {roamer.pilot.name} is here{next
 						? `, leaving for ${next.name} in ${secondsLeft(until)}`
 						: ''}.
+				</p>
+			{/each}
+			{#each playing as pilot (pilot.id)}
+				<p class="m-0 text-(--game-pilot)">
+					★ {pilot.name} is here, {doingOf(system, pilot)}.
 				</p>
 			{/each}
 
@@ -664,13 +712,33 @@
 					</span>
 				</button>
 			{/each}
+			{#if pilots.length}
+				<p class="game-label m-0 mt-3 mb-1">Pilots online</p>
+				{#each pilots as pilot (pilot.id)}
+					{@const system = SYSTEMS.find(({ id }) => id === pilot.at?.system)}
+					<button
+						class="game-menu-item flex h-auto! w-full flex-col items-start! py-1! leading-snug"
+						disabled={!system}
+						onclick={() => {
+							if (!system) return;
+							centerOn(system);
+							showDetails(system);
+						}}
+					>
+						<span class="text-(--game-pilot)">★ {pilot.name}</span>
+						<span class="text-orb-subtle">
+							{system ? `In ${system.name}, ${doingOf(system, pilot)}` : 'In hyperspace'}
+						</span>
+					</button>
+				{/each}
+			{/if}
 		</div>
 	</aside>
 {/if}
 
 <GameWindow
 	title="Map"
-	size="wide"
+	size="full"
 	tall
 	flush
 	class="max-h-176"
@@ -681,6 +749,12 @@
 		<div class="hidden items-center gap-3 sm:flex">
 			{#if live}
 				<Toggle label="Live" kind="switch" checked={showLive} onchange={(on) => (showLive = on)} />
+				<Toggle
+					label="Whole map"
+					kind="switch"
+					checked={showWhole}
+					onchange={(on) => (showWhole = on)}
+				/>
 			{/if}
 			<Segmented label="Map view" options={MODES} value={mode} onpick={(id) => (mode = id)} />
 		</div>
@@ -775,13 +849,14 @@
 				{/if}
 			{/each}
 
-			{#each SYSTEMS as system (system.id)}
+			{#each visible as system (system.id)}
 				{@const { x, y } = place(system.map)}
 				<circle cx={x} cy={y} r={70 * zoom} fill="url(#sky-{system.id})" />
 			{/each}
 
 			{#if mode === 'regions'}
-				{#each regionCenters as { region, members } (region.id)}
+				{#each regionCenters as { region, members: all } (region.id)}
+					{@const members = all.filter(onMap)}
 					<g filter="url(#map-territory)" fill={toHex(region.color)}>
 						{#each members as system (system.id)}
 							{@const { x, y } = place(system.map)}
@@ -802,7 +877,7 @@
 				{/each}
 			{/if}
 
-			{#each gates as { from, to } (from.id + to.id)}
+			{#each gates.filter(({ from, to }) => onMap(from) && onMap(to)) as { from, to } (from.id + to.id)}
 				{@const [a, b] = [place(from.map), place(to.map)]}
 				<line
 					x1={a.x}
@@ -814,7 +889,7 @@
 					stroke-dasharray="3 7"
 				/>
 			{/each}
-			{#each links as { from, to } (from.id + to.id)}
+			{#each links.filter(({ from, to }) => onMap(from) && onMap(to)) as { from, to } (from.id + to.id)}
 				{@const [a, b] = [place(from.map), place(to.map)]}
 				{@const on = isRoute(from, to)}
 				{@const roaming = roamingBetween(from, to)}
@@ -850,7 +925,7 @@
 						: roaming
 							? 'stroke-(--game-roamer)'
 							: seen(from) || seen(to)
-								? 'stroke-border'
+								? 'stroke-border-strong'
 								: 'stroke-border-faint'}
 					stroke-width={on || roaming ? 2.5 : 1.25}
 				/>
@@ -862,7 +937,7 @@
 
 			{#each events as event (event.id)}
 				{@const system = SYSTEMS.find(({ id }) => id === event.system)}
-				{#if system}
+				{#if system && onMap(system)}
 					{@const { x, y } = place(system.map)}
 					<circle
 						class="map-pulse"
@@ -886,7 +961,7 @@
 			{/each}
 		{/if}
 		{#if mode === 'regions'}
-			{#each regionCenters as { region, x: rx, y: ry } (region.id)}
+			{#each regionCenters.filter(({ members }) => members.some(onMap)) as { region, x: rx, y: ry } (region.id)}
 				{@const { x, y } = place({ x: rx, y: ry })}
 				<span
 					class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-lg tracking-[0.25em] whitespace-nowrap uppercase opacity-70"
@@ -897,12 +972,18 @@
 			{/each}
 		{/if}
 
-		{#each SYSTEMS as system (system.id)}
+		{#each visible as system (system.id)}
 			{@const { x, y } = place(system.map)}
 			{@const onRoute = route.includes(system)}
 			{@const color = colorOf(system)}
 			{@const happening = eventsOf(system)}
 			{@const visiting = roamersOf(system)}
+			{@const playing = pilotsOf(system)}
+			{@const mark = visiting.length
+				? 'var(--game-roamer)'
+				: playing.length
+					? 'var(--game-pilot)'
+					: null}
 			{@const wanted = missionsAt(system)}
 			{@const fogged = mode === 'explored' && !seen(system)}
 			{#if x > -60 && y > -40 && x < width + 160 && y < height + 40}
@@ -925,15 +1006,15 @@
 							system === current ? 'h-4 w-4' : 'h-3 w-3',
 							fogged && 'opacity-40'
 						]}
-						style:border-color={visiting.length
-							? 'var(--game-roamer)'
+						style:border-color={mark
+							? mark
 							: onRoute
 								? 'var(--game-course)'
 								: seen(system)
 									? color
 									: 'var(--orb-muted)'}
-						style:background={visiting.length
-							? 'var(--game-roamer)'
+						style:background={mark
+							? mark
 							: onRoute
 								? 'var(--game-course)'
 								: known(system)
@@ -941,8 +1022,8 @@
 									: seen(system)
 										? `color-mix(in srgb, ${color} 35%, transparent)`
 										: 'transparent'}
-						style:box-shadow={visiting.length
-							? '0 0 12px var(--game-roamer)'
+						style:box-shadow={mark
+							? `0 0 12px ${mark}`
 							: known(system)
 								? `0 0 10px ${color}`
 								: 'none'}
@@ -967,7 +1048,7 @@
 							{route.indexOf(system) + 1}
 						</span>
 					{/if}
-					{#if zoom >= NAMES_FROM || system === current || system === picked || onRoute || happening.length || visiting.length || wanted.length}
+					{#if zoom >= NAMES_FROM || system === current || system === picked || onRoute || happening.length || visiting.length || playing.length || wanted.length}
 						<span
 							class={[
 								'absolute top-1/2 left-full -ml-1 flex -translate-y-1/2 flex-col items-start text-left text-sm leading-tight tracking-wider whitespace-nowrap',
@@ -991,6 +1072,9 @@
 							{/each}
 							{#each visiting as { roamer } (roamer.pilot.id)}
 								<span class="text-(--game-roamer)">★ {roamer.pilot.name}</span>
+							{/each}
+							{#each playing as pilot (pilot.id)}
+								<span class="text-(--game-pilot)">★ {pilot.name}</span>
 							{/each}
 							{#each wanted as { mission } (mission.id)}
 								<span class="text-(--game-mission)">{mission.title}</span>

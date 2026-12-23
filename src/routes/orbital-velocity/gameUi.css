@@ -38,6 +38,8 @@
 	--game-course: #34d399;
 	/* A travelling named pilot on the map: where they are, and where they're off to. */
 	--game-roamer: #ff8a3d;
+	/* Another player on the map. */
+	--game-pilot: #fde047;
 	/* Where a mission wants the pilot to go, on the map. */
 	--game-mission: #f27fd6;
 
