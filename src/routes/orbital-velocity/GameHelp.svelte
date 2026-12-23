@@ -57,11 +57,11 @@
 		['N', 'Target the closest ship that’s after you.'],
 		[
 			'Y',
-			'Hail the ship you have targeted: buy fuel or repairs, demand its cargo, or pay it to stop shooting. With a planet or station targeted and no ship, Y hails the port, to pay for clearance to land or to demand tribute.'
+			'Hail the ship you have targeted: buy fuel or repairs, demand its cargo, ask for a translation, or pay it to stop shooting. With a planet or station targeted and no ship, Y hails the port, to pay for clearance to land or to demand tribute.'
 		],
 		[
 			'B',
-			'Board the derelict ship you have targeted, once you’re next to it and flying slowly. From there you can take its credits, cargo, fuel and ammunition, or try to capture it as an escort.'
+			'Board the derelict ship you have targeted, once you’re next to it and flying slowly. From there you can take its credits, cargo, equipment, fuel and ammunition, or try to capture it as an escort.'
 		],
 		[
 			'Crates',

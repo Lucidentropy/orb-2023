@@ -2,15 +2,23 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { data, page, render, storage } from './game.mjs';
 
-const { load } = await page('+page.server.ts');
-const { default: Page } = await page('+page.svelte');
+const { load } = await page('[[screen=ovScreen]]/+page.server.ts');
+const { default: Page } = await page('[[screen=ovScreen]]/+page.svelte');
 const { default: Port } = await page('PortScreen.svelte');
-const { newShip, NEW_PILOT } = await data('pilotSave');
+const { default: Outfitter } = await page('Outfitter.svelte');
+const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
+const { sellsShip } = await data('prices');
+const { findSystem } = await data('systems/index');
+const { hardpointsOf, OUTFITS, spaceOf } = await data('outfits');
 const { SHIPS } = await data('ships');
+
+const NO_RIGHTS = { play: false, test: false, create: false, admin: false, edit: false };
 
 function visit(user, view) {
 	return load({
-		locals: { user },
+		locals: { user: { role: 'member', flags: {}, ...user } },
+		request: new Request('https://example.invalid/orbital-velocity'),
+		getClientAddress: () => '192.0.2.1',
 		depends: (key) => assert.equal(key, 'orbital-velocity:view'),
 		cookies: { get: (key) => (key === 'orbital-velocity-view' ? view : undefined) }
 	});
@@ -21,7 +29,12 @@ describe('Page loading and title screen', () => {
 		storage.reset();
 		const data = await visit({ id: 'guest', anonymous: true });
 		assert.deepEqual(storage.reads, []);
-		assert.deepEqual(data, { fillPage: true, account: null });
+		assert.deepEqual(data, {
+			fillPage: true,
+			hideHeader: false,
+			rights: NO_RIGHTS,
+			account: null
+		});
 		const { body } = render(Page, { props: { data } });
 		assert.match(body, /Log in to start/);
 		assert.doesNotMatch(body, /Start game|Tune ship|Edit system/);
@@ -38,7 +51,8 @@ describe('Page loading and title screen', () => {
 			id: user.id,
 			name: 'Lee',
 			options: { frameLimit: 60 },
-			pilot: saved
+			pilot: readPilotSave(saved),
+			player: null
 		});
 		assert.deepEqual(storage.reads.sort(), [
 			['options', 'two', 'orbital-velocity'],
@@ -55,64 +69,103 @@ describe('Page loading and title screen', () => {
 		storage.pilots.set('one', Promise.reject(new Error('test read failure')));
 		storage.options.set('one', { reducedMotion: true });
 		const { account } = await visit({ id: 'one', displayName: 'Pat' });
-		assert.deepEqual(account.pilot, NEW_PILOT);
+		assert.deepEqual(account.pilot, { ...NEW_PILOT, introduced: true });
 		assert.deepEqual(account.options, { reducedMotion: true });
 		assert.deepEqual(storage.writes, []);
 	});
 });
 
+const star = findSystem('home');
+const yard = star.objects.find(({ id }) => id === 'orb-prime');
+
 function screen(view, services = {}) {
 	return render(Port, {
 		props: {
 			view,
-			system: 'Home',
-			port: { name: 'Test port', ...services },
+			system: star.name,
+			star,
+			port: { ...yard, shipyard: false, outfitter: false, ...services },
 			ship: newShip('shuttle'),
+			holdings: NEW_PILOT,
+			market: null,
+			news: null,
+			hires: null,
+			dice: null,
+			escorts: [],
+			refused: '',
+			preview() {},
 			ready: false,
 			aside: false
 		}
 	}).body;
 }
 
+/** The outfitter with everything in it, which starts at the cheapest gun. */
+const outfitter = (ship) =>
+	render(Outfitter, { props: { ship, port: null, holdings: NEW_PILOT } }).body;
+
 describe('Port components', () => {
 	test('only available services appear and takeoff remains accessible', () => {
-		const yard = screen('port', { shipyard: true });
+		const shipyard = screen('port', { shipyard: true });
 		const shop = screen('port', { outfitter: true });
-		assert.match(yard, /Shipyard/);
-		assert.doesNotMatch(yard, /Outfitter/);
+		assert.match(shipyard, /Shipyard/);
+		assert.doesNotMatch(shipyard, /Outfitter/);
 		assert.match(shop, /Outfitter/);
 		assert.doesNotMatch(shop, /Shipyard/);
 		assert.match(screen('port'), /Take off/);
 	});
-	test('shipyard lists public classes and marks only the current ship selected', () => {
+	test('shipyard lists the ships it sells that day, with one of them picked', (t) => {
+		// The shipyard measures the ship it shows from a picture, which is left blank here.
+		const getContext = () => ({
+			canvas: { width: 0, height: 0 },
+			setTransform() {},
+			getImageData: () => ({ data: [] })
+		});
+		globalThis.document = { createElement: () => ({ getContext }) };
+		t.after(() => delete globalThis.document);
 		const html = screen('shipyard', { shipyard: true });
-		const choices = html.match(
-			/<button[^>]*aria-pressed="(?:true|false)"[^>]*>[\s\S]*?<\/button>/g
-		);
-		assert.equal(choices.length, Object.values(SHIPS).filter((s) => !s.special).length);
-		const selected = choices.filter((tag) => tag.includes('aria-pressed="true"'));
-		assert.equal(selected.length, 1);
-		assert.ok(selected[0].includes(SHIPS.shuttle.name));
-		for (const ship of Object.values(SHIPS)) {
-			assert.equal(
-				choices.some((tag) => tag.includes('>' + ship.name + '</span>')),
-				!ship.special,
-				ship.id
+		const tiles = html.match(/<button[^>]*game-card[\s\S]*?<\/button>/g);
+		const sold = Object.values(SHIPS).filter((ship) => sellsShip(yard, ship, NEW_PILOT.day));
+		assert.ok(sold.length && sold.every(({ special }) => !special));
+		assert.equal(tiles.length, sold.length);
+		for (const { name } of sold)
+			assert.ok(
+				tiles.some((tile) => tile.includes('>' + name + '<')),
+				name
 			);
-		}
+		assert.equal(tiles.filter((tile) => tile.includes('aria-pressed="true"')).length, 1);
 	});
-	test('outfitter lets a shuttle replace its gun but disables duplicates, turrets and overweight gear', () => {
-		const html = screen('outfitter', { outfitter: true });
-		const buttons = html.match(/<button[^>]*>/g);
-		function disabled(label) {
-			const button = buttons.find((tag) => tag.includes('aria-label="' + label + '"'));
-			assert.ok(button, label);
-			return button.includes(' disabled');
-		}
-		assert.equal(disabled('Fit the laser'), true);
-		assert.equal(disabled('Fit the laser turret'), true);
-		assert.equal(disabled('Fit the missile launcher'), true);
-		assert.equal(disabled('Fit the particle beam'), false);
-		assert.equal(disabled('Remove the laser from gun 1'), false);
+	test('outfitter swaps guns, but not for the same one, without room or without a hardpoint', () => {
+		const guns = Object.values(OUTFITS)
+			.filter(({ group }) => group === 'guns')
+			.sort((a, b) => a.price - b.price);
+		const button = (html) => html.match(/<button[^>]*game-btn-primary[^>]*>/)[0];
+		const shuttle = newShip('shuttle');
+
+		const twice = outfitter({ ...shuttle, mounts: [guns[0].id] });
+		assert.match(button(twice), / disabled/);
+		assert.match(twice, /Already on gun 1/);
+
+		const other = guns.find(
+			({ id, mass }) => id !== guns[0].id && mass <= spaceOf('shuttle', shuttle)
+		);
+		const swapped = outfitter({ ...shuttle, mounts: [other.id] });
+		assert.doesNotMatch(button(swapped), / disabled/);
+		assert.match(swapped, /Fit to[^<]*(<!--.*?-->)*\s*gun 1/);
+		assert.match(swapped, /aria-label="Take off the [^"]+ from gun 1"/);
+
+		const heaviest = Object.values(OUTFITS)
+			.filter(({ mount, group }) => !mount && group !== 'cabins')
+			.sort((a, b) => b.mass - a.mass)[0];
+		const full = outfitter({ ...shuttle, mounts: [null], outfits: [heaviest.id] });
+		assert.match(button(full), / disabled/);
+		assert.match(full, /t of space, and 0 t is free/);
+
+		const unarmed = Object.values(SHIPS).find(
+			({ id }) => !hardpointsOf(id).some(({ mount }) => mount === 'gun')
+		);
+		const none = outfitter(newShip(unarmed.id));
+		assert.match(button(none), / disabled/);
+		assert.match(none, /no gun hardpoint|Doesn’t fit this ship/);
 	});
 });

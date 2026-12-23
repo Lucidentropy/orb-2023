@@ -1,7 +1,8 @@
 import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
-import type { FactionId, GoodId, ShipClassId } from '$lib/types/orbitalVelocity';
+import type { FactionId, GoodId, OutfitId, ShipClassId, Spare } from '$lib/types/orbitalVelocity';
 import { GOODS } from './goods';
-import { JUMP_FUEL } from './outfits';
+import { fitRandom, npcFit } from './loadouts';
+import { JUMP_FUEL, OUTFITS } from './outfits';
 import { SHIPS } from './ships';
 import { temperamentOf } from './temperaments';
 
@@ -22,6 +23,14 @@ export const PLUNDER = {
 	spilled: [0.2, 0.5] as [number, number],
 	/** The most tons one crate holds. */
 	crate: 20,
+	/** The chance that a weapon can still be taken off its mount, and that it's damaged when it is. */
+	salvage: 0.5,
+	damaged: 0.6,
+	/** Pieces of equipment in its lockers, by tier, and the most one is worth as a share of the ship. */
+	lockers: [1, 1, 2, 2, 3, 4, 5],
+	dearest: 0.12,
+	/** The most pieces a boarding party finds. */
+	mostGear: 12,
 	/** Standing lost with a lawful faction for plundering one of its ships. */
 	standing: -3
 };
@@ -77,6 +86,38 @@ export function bootyOf(shipId: string, shipClass: ShipClassId, faction?: Factio
 	const fuel = Math.round(within(random, PLUNDER.fuel)) * JUMP_FUEL;
 	const rounds = ship.specs.guns + ship.specs.turrets >= 2 ? within(random, PLUNDER.rounds) : 0;
 	return { credits, cargo: tons > 0 ? { good, tons } : null, fuel, rounds };
+}
+
+/** Equipment that can turn up in a locker. */
+const LOOSE = Object.values(OUTFITS).filter(
+	({ mount, onlyOn, needs, price }) => mount !== 'heavy' && !onlyOn && !needs && price > 0
+);
+
+/**
+ * The equipment a boarded ship can be stripped of: those of its own weapons that will still come
+ * off, and what's in its lockers. Like its booty, it follows from the ship alone.
+ */
+export function gearOf(
+	shipId: string,
+	shipClass: ShipClassId,
+	faction?: FactionId | null
+): Spare[] {
+	const ship = SHIPS[shipClass];
+	const random = seededRandom(hashText(`gear:${shipId}:${shipClass}`));
+	const { mounts, editions } = npcFit(shipClass, fitRandom(shipId), faction ?? undefined);
+	const weapons = mounts.flatMap((id, index): Spare[] => {
+		const [comesOff, broken] = [random() < PLUNDER.salvage, random() < PLUNDER.damaged];
+		if (!id || !comesOff || OUTFITS[id].mount === 'heavy' || OUTFITS[id].onlyOn) return [];
+		const edition = broken ? 'damaged' : editions?.[index];
+		return [edition ? { id, edition } : { id }];
+	});
+	const { lockers, dearest } = PLUNDER;
+	const most = lockers[Math.max(0, Math.min(lockers.length, Math.round(ship.tier)) - 1)];
+	const pool = LOOSE.filter(({ price }) => price <= Math.max(15_000, ship.specs.price * dearest));
+	const loose = new Set<OutfitId>();
+	for (let left = Math.floor(random() * (most + 1)); left > 0 && pool.length; left--)
+		loose.add(pool[Math.floor(random() * pool.length)].id);
+	return [...[...loose].map((id) => ({ id })), ...weapons].slice(0, PLUNDER.mostGear);
 }
 
 /** What a hold is carrying, in a few words. */

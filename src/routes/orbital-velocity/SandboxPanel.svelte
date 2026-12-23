@@ -61,6 +61,7 @@
 		SandboxPilot,
 		SandboxScene
 	} from '$lib/types/orbitalVelocity';
+	import type { RunOrder, TimeControl } from './timeControl.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import Toggle from './ui/Toggle.svelte';
 	import TuneSlider from './ui/TuneSlider.svelte';
@@ -68,8 +69,30 @@
 	/** The numbers with a button of their own. */
 	const QUICK = [1, 2, 3, 5, 10, 15];
 
+	const SPEEDS = [
+		{ id: 0, label: 'Pause' },
+		{ id: 0.25, label: '¼×' },
+		{ id: 1, label: '1×' },
+		{ id: 2, label: '2×' },
+		{ id: 5, label: '5×' },
+		{ id: 10, label: '10×' }
+	];
+	const AHEAD: { label: string; title: string; order: RunOrder }[] = [
+		{ label: '+1 s', title: 'Goes on for a second, then pauses', order: { seconds: 1 } },
+		{ label: '+10 s', title: 'Skips 10 seconds ahead, then pauses', order: { seconds: 10 } },
+		{ label: '+1 min', title: 'Skips a minute ahead, then pauses', order: { seconds: 60 } },
+		{
+			label: 'End fight',
+			title: 'Skips to when one side has nobody left, then pauses',
+			order: { seconds: 600, until: 'fight' }
+		}
+	];
+
 	interface Props {
 		scene: SandboxScene | null;
+		time: TimeControl;
+		/** Runs ahead, only in this window. */
+		onrun: (order: RunOrder) => void;
 		/** What the pilot has now. */
 		pilot: SandboxPilot;
 		onpilot: (change: Partial<SandboxPilot> & { reset?: boolean }) => void;
@@ -90,6 +113,8 @@
 
 	let {
 		scene,
+		time,
+		onrun,
 		pilot,
 		onpilot,
 		now,
@@ -230,6 +255,30 @@
 				title="Takes everything away"
 				onclick={() => onsend({ do: 'clear' })}>Clear all</button
 			>
+		</div>
+
+		<div class="mt-1 flex items-center justify-between gap-2">
+			<h3 class="game-heading m-0 grow">Time</h3>
+			{#if time.busy}
+				<span class="shrink-0 text-white tabular-nums">{Math.floor(time.done)} s ahead</span>
+				<button class="game-btn-secondary game-btn-small" onclick={() => time.stop()}>Stop</button>
+			{/if}
+		</div>
+		<Segmented
+			label="Speed"
+			options={SPEEDS}
+			value={time.speed}
+			onpick={(speed) => time.setSpeed(speed)}
+		/>
+		<div class="grid grid-cols-4 gap-2" role="group" aria-label="Skip ahead">
+			{#each AHEAD as { label, title, order } (label)}
+				<button
+					class="game-btn-secondary game-btn-small px-1"
+					{title}
+					disabled={time.busy}
+					onclick={() => onrun(order)}>{label}</button
+				>
+			{/each}
 		</div>
 
 		<h3 class="game-heading mt-1 mb-0">Mission</h3>

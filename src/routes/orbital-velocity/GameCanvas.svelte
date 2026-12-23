@@ -3,7 +3,13 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
-	import { isScreen, SANDBOX_PATH, screenPath, type Screen } from '$lib/data/orbitalVelocity/screens';
+	import {
+		isScreen,
+		SANDBOX_PATH,
+		screenPath,
+		type Screen
+	} from '$lib/data/orbitalVelocity/screens';
+	import type { PublicUser } from '$lib/types/auth';
 	import { afterPaint } from '$lib/client/afterPaint';
 	import { connectGame, type GameSocket, type GameSocketStatus } from '$lib/client/gameSocket';
 	import { ROCK_BREAKUP, ROCK_HITS } from '$lib/data/orbitalVelocity/asteroids';
@@ -12,7 +18,28 @@
 	import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 	import { NEW_PILOT, newShip, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { AILMENTS, HAZARDS, type EffectNow } from '$lib/data/orbitalVelocity/ailments';
 	import { boardedLine, greetingFrom } from '$lib/data/orbitalVelocity/hails';
+	import {
+		heardText,
+		LANGUAGES,
+		LEARNING,
+		speakingOdds,
+		SPEECH,
+		voiceOf
+	} from '$lib/data/orbitalVelocity/languages';
+	import { spareName } from '$lib/data/orbitalVelocity/spares';
+	import {
+		richnessText,
+		scoopRate,
+		starColor,
+		starKind,
+		sunshineAt
+	} from '$lib/data/orbitalVelocity/stars';
+	import type { Voice } from '$lib/types/ovLanguages';
+	import { between } from '$lib/orbitalVelocity/random';
+	import { ActiveEffects } from './activeEffects';
+	import EffectIcons, { EFFECT_ICON } from './EffectIcons.svelte';
 	import {
 		canEscort,
 		captureOdds,
@@ -34,6 +61,7 @@
 		mountName,
 		OUTFITS,
 		toughnessOf,
+		spareMass,
 		weaponsOn,
 		type MountedWeapon
 	} from '$lib/data/orbitalVelocity/outfits';
@@ -60,7 +88,7 @@
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 	import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
-	import { PHENOMENA } from '$lib/data/orbitalVelocity/phenomena';
+	import { isSun, PHENOMENA } from '$lib/data/orbitalVelocity/phenomena';
 	import {
 		alignMomentum,
 		INERTIA_DAMPENING,
@@ -206,7 +234,7 @@
 		shipBribe,
 		takesBribes
 	} from '$lib/data/orbitalVelocity/law';
-	import { bootyOf, cargoLine, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
+	import { bootyOf, cargoLine, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
 	import { hasTruce, LICENSES, licenseMissing, techOf } from '$lib/data/orbitalVelocity/prices';
 	import { temperamentOf } from '$lib/data/orbitalVelocity/temperaments';
 	import {
@@ -230,7 +258,7 @@
 	import { ImpactFlares, showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
 	import GameHelp from './GameHelp.svelte';
-	import HailWindow, { type Hail, type HailOption } from './HailWindow.svelte';
+	import HailWindow, { type Hail, type HailOption, type Loot } from './HailWindow.svelte';
 	import './gameUi.css';
 	import ReportIssue from './ReportIssue.svelte';
 	import ShipLineup from './ShipLineup.svelte';
@@ -246,11 +274,19 @@
 	import { drawEdgeMarkers, type Box } from './edgeMarkers';
 	import { drawRadar, radarSize } from './radar';
 	import { closestLandable, drawBrackets, objectAt, targetHint } from './targeting';
+	import { TimeControl, type RunOrder } from './timeControl.svelte';
+	import { playtest } from './playtest';
 	import { VIEW_TILT, viewScale } from './view';
 	import { Wireframes } from './wireframe';
 	import { Wrecks } from './wrecks';
 	import { Zoom } from './zoom';
-	import { ailing, PART_NAMES, partEffects, SHIP_PARTS } from '$lib/orbitalVelocity/combat';
+	import {
+		afflict,
+		ailing,
+		PART_NAMES,
+		partEffects,
+		SHIP_PARTS
+	} from '$lib/orbitalVelocity/combat';
 
 	const SEND_MS = 66;
 	const IDLE_SEND_MS = 1000;
@@ -414,7 +450,10 @@
 		surveys: saved.surveys,
 		licenses: saved.licenses,
 		dominated: saved.dominated,
-		hangar: saved.hangar
+		hangar: saved.hangar,
+		spares: saved.spares,
+		storage: saved.storage,
+		languages: saved.languages
 	});
 	/** The market and mission board where the ship is landed. */
 	/** The last prices the pilot saw at each port, for the map. */
@@ -487,13 +526,12 @@
 	const flares = new ImpactFlares();
 	/** What hits have left the ship with, as of the last frame, to say so when something new sets in. */
 	let ailed = new Set<AilmentKind>();
-	const AILMENT_SET_IN: Record<AilmentKind, string> = {
-		emp: 'EMP hit. Weapons are offline',
-		overheat: 'Weapons are overheating and slow to reload',
-		slow: 'Something has hold of the ship. The engines are straining',
-		interdict: 'The jump drive is being held. No hyperspace until it clears',
-		scramble: 'Instruments and aim are being scrambled'
-	};
+	/** Everything affecting the ship just now, for the icons beside the instruments. */
+	const active = new ActiveEffects();
+	let effectsNow = $state.raw<EffectNow[]>([]);
+	/** How much starlight reaches the ship, and when the next gust of an ion storm hits it. */
+	let sunshine = 0;
+	let nextGust: number | null = null;
 	/** Radians the pilot's shots stray by when their aim is scrambled all the way. */
 	const SCRAMBLED_AIM = 0.25;
 	let tumble = 0;
@@ -567,6 +605,25 @@
 			craftNow = combat.craftNow();
 		};
 		take();
+		const timer = setInterval(take, 100);
+		return () => clearInterval(timer);
+	});
+	$effect(() => {
+		if (port || inHyperspace || menuOpen) {
+			effectsNow = [];
+			return;
+		}
+		const take = () => {
+			const at = time.now();
+			const next = active.now({
+				ship: condition,
+				sunshine: effectsOf(ownShip).fuelRegen ? sunshine : 0,
+				truces: [...truces].flatMap(([faction, until]) =>
+					until > at ? [[faction, (until - at) / 1000]] : []
+				)
+			});
+			if (next.length || effectsNow.length) effectsNow = next;
+		};
 		const timer = setInterval(take, 100);
 		return () => clearInterval(timer);
 	});
@@ -679,6 +736,9 @@
 	const PATCHED = 0.4;
 	/** What's been taken off each boarded ship, and the ships made to hand their cargo over, this visit. */
 	const plundered = new Set<string>();
+	/** Who has given the pilot a lesson, and who has heard them try their own language. */
+	const taughtBy = new Set<string>();
+	const spokenTo = new Set<string>();
 	const robbed = new Set<string>();
 	/** The port the pilot is fighting for tribute: the wave they're on, and when the next comes out. */
 	let siege: { port: SystemObject; wave: number; waves: number; at: number | null } | null = null;
@@ -1335,12 +1395,13 @@
 		if (cycler) stepCycler(cycler);
 		const armed = cycler ? [cycler] : weaponsOn(ownShip);
 		const ails = ailing(condition);
-		const weapons = away || condition.derelict || ails.offline ? [] : armed;
+		const idle = away || condition.derelict || ails.offline || combat.spectated;
+		const weapons = idle ? [] : armed;
 		shots.reloadScale = partEffects(condition.parts).reload * ails.reload;
 		shots.jitter = ails.scrambled * SCRAMBLED_AIM;
 		malfunctions.jammed = ails.scrambled * 0.8;
 		const kinds = new Set(Object.keys(condition.ailments) as AilmentKind[]);
-		for (const kind of kinds) if (!ailed.has(kind)) notify(AILMENT_SET_IN[kind], 'alert');
+		for (const kind of kinds) if (!ailed.has(kind)) notify(AILMENTS[kind].starts, 'alert');
 		ailed = kinds;
 		if (ails.grounded && jump?.cancel()) {
 			jump = null;
@@ -1434,12 +1495,12 @@
 			combat.ambush(fighting, { ...foe, shipClass: me.shipClass }, 'pirates', hostile.ambush * dt);
 		stepLaw(dt, fighting, foe);
 		combat.carry(
-			foe && !condition.derelict
+			foe && !condition.derelict && !combat.spectated
 				? { id: myId, ship: me, name: nameOf(myId), target: targetShip }
 				: null
 		);
 		combat.follow(
-			escorts,
+			combat.spectated ? [] : escorts,
 			{ ship: me, target: targetShip },
 			port ? 'port' : jump || inHyperspace ? 'away' : 'space'
 		);
@@ -1576,13 +1637,15 @@
 
 	/** Puts what a ship says over the radio in the comm box, with a drawing of the ships of named pilots. */
 	function say(id: string, name: string, text: string) {
+		time.hear(`${name}: ${text}`);
 		const ship = shown.find(([other]) => other === id)?.[1];
 		const faction = factions.get(id);
 		const scanned = effectsOf(ownShip).scanFaction && !malfunctions.down('scanners');
+		const voice = traders.has(id) ? voiceFor(id) : null;
 		radio.add({
 			speaker: id,
 			name,
-			text,
+			text: heardText(text, voice, voice ? (holdings.languages[voice.language] ?? 0) : 0),
 			color: scanned && faction ? toHex(FACTIONS[faction].color) : undefined,
 			hostile: combat.isHostile(id),
 			portrait:
@@ -1598,6 +1661,247 @@
 			if (!traders.has(id)) traders.set(id, { name, pilot });
 			if (faction && !factions.has(id)) factions.set(id, faction);
 		}
+	}
+
+	/** Works out which ships are around and where, the largest first so that small ones are drawn over them. */
+	function findShips(dt: number, now: number) {
+		const seen = combat.place([...others.positions(now)]).filter(([id, ship]) => {
+			if (sendsShuttle(SHIPS[ship.shipClass])) {
+				docking.set(id, 1);
+				followShuttle(id, ship);
+				return true;
+			}
+			const was = docking.get(id) ?? (ship.landed ? 0 : 1);
+			const seconds = traders.has(id) ? TRADER_LANDING_SECONDS : LANDING_SECONDS;
+			const change = (ship.landed ? -dt : dt) / seconds;
+			const scale = Math.max(0, Math.min(1, was + change));
+			docking.set(id, scale);
+			return scale > 0.01;
+		});
+		// The largest go at the bottom, so small ships always pass over big ones.
+		shown = seen.sort(([, one], [, other]) => lengthOf(other) - lengthOf(one));
+		stepNpcCloaks(dt);
+	}
+
+	const hundredths = (value: number) => Math.round(value * 100) / 100;
+
+	/** Sends the server the ship as it is, if it's time to. `changed` doesn't wait with a landing or a jump. */
+	let tellShip: (now: number, changed?: boolean) => void = () => {};
+
+	/** The game's clock, which is only sped up, paused or run ahead on the dev machine. */
+	const time = new TimeControl({
+		advance(dt) {
+			moveObjects(system.objects, time.date());
+			step(dt);
+			shoot(dt);
+			findShips(dt, performance.now());
+			jumpOuts.step(dt);
+			showDamage(dt);
+			// The server has to hear of every landing and jump, even of those that are over before the next frame.
+			tellShip(performance.now(), true);
+		},
+		report: () => ({
+			player: {
+				ship: me.shipClass,
+				state: condition.breaking ? 'breaking up' : condition.derelict ? 'no power' : 'fine',
+				shield: hundredths(condition.shield / (toughnessOf(ownShip).shield || 1)),
+				hull: hundredths(condition.health / (condition.hull || 1)),
+				fuel: Math.round(condition.fuel),
+				x: Math.round(me.x),
+				y: Math.round(me.y),
+				speed: Math.round(Math.hypot(me.vx, me.vy))
+			},
+			standing: combat.standing(),
+			ships: combat.roster()
+		}),
+		standing: () => combat.standing(),
+		spawn: spawnShips,
+		reset(placed) {
+			clearSandboxShips();
+			placeSandboxShips((placed && sandboxNow?.ships) || [], []);
+			repair(null);
+			condition.refuel(ownShip);
+			Object.assign(me, { vx: 0, vy: 0 });
+		},
+		spectate: (on) => (combat.spectated = on),
+		waiting: () => (jumpWhenReady || !!gateAhead) && !!spare && !spare.scene.ready
+	});
+	let timeNote = $derived(
+		time.busy
+			? ' · running ahead'
+			: time.speed === 1
+				? ''
+				: time.speed
+					? ` · ${time.speed}× speed`
+					: ' · paused'
+	);
+
+	const loaded = Promise.withResolvers<void>();
+	$effect(() => {
+		if (loading === null) loaded.resolve();
+	});
+
+	/** An object here by its ID or its name. */
+	function objectCalled(name: string): SystemObject {
+		const found = system.objects.find((object) => object.id === name || object.name === name);
+		if (found) return found;
+		const known = system.objects.map(({ id }) => id).join(', ');
+		throw new Error(`Nothing here is called "${name}". There are: ${known}`);
+	}
+
+	const howFar = ({ x, y }: { x: number; y: number }) => Math.round(Math.hypot(x - me.x, y - me.y));
+
+	/** Everything a player could read off the screen, for `playtest`. */
+	function lookAround() {
+		const { credits, cargo, missions, day, standing, licenses } = holdings;
+		const user = page.data.user as PublicUser | null;
+		return {
+			/** Whether this pilot's progress is kept, rather than that of a guest or a try. */
+			saved: !!user && !user.anonymous && !sandbox && !trial,
+			speed: time.speed,
+			system: system.id,
+			port: port?.id ?? null,
+			...time.report(),
+			ships: shown.map(([id, ship]) => ({
+				id,
+				name: nameOf(id),
+				ship: ship.shipClass,
+				faction: factions.get(id) ?? null,
+				hostile: combat.isHostile(id),
+				ally: combat.isEscort(id),
+				down: combat.downOf(id),
+				...combat.conditionOf(id),
+				away: howFar(ship)
+			})),
+			target: targetShip ?? target?.id ?? null,
+			objects: system.objects.map(({ id, name, kind, landable, gateway, ...at }) => ({
+				id,
+				name,
+				kind,
+				landable: !!landable,
+				gateway: !!gateway,
+				away: howFar(at)
+			})),
+			links: system.links,
+			pilot: { credits, day, cargo, licenses, standing },
+			missions: missions.map(({ id, title, to, back, deadline, loaded, visited }) => ({
+				id,
+				title,
+				to,
+				back,
+				deadline,
+				loaded,
+				visited
+			})),
+			market: market && {
+				prices: Object.fromEntries(market.prices.map(({ good, price }) => [good, price])),
+				offers: [...market.offers, ...market.bar].map(
+					({ id, title, to, pay, source, jumps, sizeClass }) => ({
+						id,
+						title,
+						to,
+						pay,
+						source,
+						jumps,
+						sizeClass
+					})
+				)
+			},
+			hail: hail && {
+				from: hail.name,
+				text: hail.text,
+				offer: hail.offer?.id,
+				options: hail.options?.map(({ label }) => label) ?? []
+			},
+			refused,
+			heard: time.heard
+		};
+	}
+
+	/** Plays the game from the browser's console, such as `await playtest.land('orb-station')`. */
+	$effect(() => {
+		if (!rights.edit) return;
+		const commands = untrack(() =>
+			playtest({
+				time,
+				sandbox,
+				me,
+				async begin() {
+					if (!started && !startWhenReady) startGame();
+					await loaded.promise;
+					while (!started) await new Promise((resolve) => setTimeout(resolve, 50));
+					if (intro) finishIntro('port', false);
+					if (menuOpen) closeMenu();
+					if (panel === 'help') panel = null;
+				},
+				look: lookAround,
+				system: () => system.id,
+				port: () => port?.id ?? null,
+				served: () => !!port && market?.port === port.id,
+				answers: () => serverAnswers,
+				refused: () => refused,
+				steer(to, landThere) {
+					const object = typeof to === 'string' ? objectCalled(to) : null;
+					const place = object ?? (to as { x: number; y: number });
+					if (object) aimAt(object);
+					const room = object && landThere ? landingRoom(SHIPS[shipClass], object) : 0;
+					autopilot = new Autopilot(place, landThere, room);
+					return object?.id ?? null;
+				},
+				underWay: () => !!autopilot || !!shuttle,
+				takeOff: () => port && land(),
+				course(id) {
+					if (!findSystem(id)) throw new Error(`No system "${id}"`);
+					if (id === system.id) return [];
+					courseTo(id);
+					return route.map((next) => next.id);
+				},
+				jumpDistance: () => jumpDistanceOf(ownShip),
+				jump: startJump,
+				jumping: () => !!jump || jumpWhenReady || !!gateAhead,
+				aim: aimAtShip,
+				quarry() {
+					const ship = inReach().find(([id]) => id === targetShip)?.[1];
+					if (!ship || !targetShip || combat.downOf(targetShip)) return null;
+					return { x: ship.x, y: ship.y, vx: ship.vx, vy: ship.vy, reach: lengthOf(ship) / 2 };
+				},
+				nextHostile() {
+					const [closest] = inReach()
+						.filter(([id]) => combat.isHostile(id) && !combat.downOf(id) && !unseen(id))
+						.sort(([, a], [, b]) => howFar(a) - howFar(b));
+					if (closest) aimAtShip(closest[0]);
+				},
+				gun() {
+					const guns = weaponsOn(ownShip).filter(({ mount }) => mount !== 'secondary');
+					const { weapon } = guns.find(({ mount }) => mount === 'gun') ?? guns[0] ?? {};
+					if (!weapon) return { speed: 1000, reach: 0 };
+					return { speed: weapon.speed, reach: weapon.reach ?? weapon.speed * weapon.life };
+				},
+				press(key, down) {
+					if (key === 'boost' && down && !keys.boost) boost();
+					if (key in keys) keys[key as keyof typeof keys] = down;
+					else slotsHeld[Number(key) - 1] = down;
+				},
+				release: releaseKeys,
+				hail: hailTarget,
+				answer(label) {
+					const option = hail?.options?.find((one) => one.label === label);
+					if (!option) throw new Error(`Nobody was asked "${label}"`);
+					option.action();
+				},
+				send: ask
+			})
+		);
+		const console = window as unknown as { playtest?: typeof commands };
+		console.playtest = commands;
+		return () => {
+			time.stop();
+			delete console.playtest;
+		};
+	});
+
+	function runAhead(order: RunOrder) {
+		time.run(order).catch((err: Error) => notify(err.message, 'alert'));
 	}
 
 	/** Smoke, fire and pieces coming off for every damaged ship, the own one included, and the end of those that break up. */
@@ -1678,6 +1982,7 @@
 	function showHits(hits: ShotHit[], own = false) {
 		for (const hit of hits) {
 			const { x, y, rock, weapon, broke, share } = hit;
+			if (hit.ship) time.hit(weapon.id);
 			// Tractor and repair beams do no harm, so they throw nothing up where they land.
 			const quiet = !weapon.damage.shield && !weapon.damage.hull;
 			if (weapon.mends || weapon.repairs) {
@@ -1709,7 +2014,7 @@
 				if (on === 'shield') ships.hitShield(myId, me, x - me.x, y - me.y, 0.5 + share / 2, weapon);
 				showImpact(effects, hit, on);
 				flares.add(hit, on);
-				if (condition.derelict) derelictHit = performance.now();
+				if (condition.derelict) derelictHit = time.now();
 				if (condition.derelict && !derelict) {
 					const way = Math.random() < 0.5 ? -1 : 1;
 					tumble = way * (0.1 + Math.random() * 0.25) * Math.min(1, Math.sqrt(60 / lengthOf(me)));
@@ -1804,7 +2109,7 @@
 		if (condition.derelict) return reply(NO_POWER);
 		const grade = effectsOf(ownShip).probes;
 		if (!grade) return reply('Surveying needs survey probes, from an outfitter');
-		probes.launch(me, planet, at.x - planet.x, at.y - planet.y, grade, performance.now() / 1000);
+		probes.launch(me, planet, at.x - planet.x, at.y - planet.y, grade, time.now() / 1000);
 	}
 
 	/** P: a probe at the planet under the mouse, where the mouse is, or else at the targeted planet. */
@@ -1819,7 +2124,7 @@
 	/** Flies the probes, and reports the planets they have finished covering. */
 	function stepProbes(dt: number) {
 		if (!probes?.busy) return;
-		for (const planet of probes.step(dt, performance.now() / 1000)) {
+		for (const planet of probes.step(dt, time.now() / 1000)) {
 			const known = holdings.surveys.includes(planet.id);
 			notify(`${planet.name} surveyed: ${surveyText(planet)}${known ? '' : ' · new to you'}`);
 			sendToServer({ type: 'survey', object: planet.id });
@@ -1855,6 +2160,7 @@
 		hail = {
 			id: targetShip,
 			name,
+			boarded: true,
 			detail: [
 				'Boarded',
 				SHIPS[ship.shipClass].name,
@@ -1967,6 +2273,14 @@
 		reply(`Your escorts are going after ${nameOf(targetShip)}`);
 	}
 
+	/** What the crew of a ship nobody is playing speaks. Named pilots and the pilot's own all have good Common. */
+	function voiceFor(id: string): Voice | null {
+		const voice = voiceOf(id, factions.get(id));
+		return voice && (traders.get(id)?.pilot || combat.wingmateOf(id))
+			? { ...voice, common: 'fluent' }
+			: voice;
+	}
+
 	/** Calls the targeted ship. Those that nobody is playing always answer. */
 	function hailTarget() {
 		if (port || inHyperspace) return;
@@ -1997,6 +2311,7 @@
 			text: escort
 				? escortGreeting(escort)
 				: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass })),
+			voice: escort ? null : voiceFor(targetShip),
 			options: shipOptions(targetShip)
 		};
 		if (!angry && !escort && (shipHasJob(targetShip) || sandboxNow?.mission?.giver === targetShip))
@@ -2152,7 +2467,7 @@
 		shuttlesAt.set(id, landed);
 		if (before === undefined || before === landed) return;
 		const place = system.objects.find((object) => object.id === (landed ?? before));
-		if (place) otherShuttles.set(id, { place, up: !landed, at: performance.now() });
+		if (place) otherShuttles.set(id, { place, up: !landed, at: time.now() });
 	}
 
 	/** How much farther than usual the ship can land from. Gateways are always entered up close. */
@@ -2163,7 +2478,7 @@
 
 	/** Opens the port once the shuttle is down, and forgets it once it's back. */
 	function moveShuttle() {
-		if (!shuttle || performance.now() - shuttle.at < SHUTTLE_SECONDS * 1000) return;
+		if (!shuttle || time.now() - shuttle.at < SHUTTLE_SECONDS * 1000) return;
 		if (!shuttle.up) {
 			port = shuttle.place;
 			condition.refuel(ownShip);
@@ -2181,7 +2496,7 @@
 		cy: number,
 		zoomed: (draw: () => void) => void
 	) {
-		const t = Math.min(1, (performance.now() - run.at) / (SHUTTLE_SECONDS * 1000));
+		const t = Math.min(1, (time.now() - run.at) / (SHUTTLE_SECONDS * 1000));
 		const eased = t * t * (3 - 2 * t);
 		const down = run.up ? 1 - eased : eased;
 		const { x: px, y: py } = run.place;
@@ -2217,8 +2532,7 @@
 		autopilot = null;
 		if (shuttle) return;
 		if (port) {
-			if (sendsShuttle(SHIPS[shipClass]))
-				shuttle = { place: port, up: true, at: performance.now() };
+			if (sendsShuttle(SHIPS[shipClass])) shuttle = { place: port, up: true, at: time.now() };
 			const { vx, vy } = motionOf(port);
 			Object.assign(me, { vx, vy, landed: null });
 			port = null;
@@ -2239,8 +2553,7 @@
 						: `${blocked}. Hail it (Y) to pay for clearance`
 				);
 			cloak.drop();
-			if (sendsShuttle(SHIPS[shipClass]))
-				shuttle = { place: target, up: false, at: performance.now() };
+			if (sendsShuttle(SHIPS[shipClass])) shuttle = { place: target, up: false, at: time.now() };
 			else {
 				port = target;
 				condition.refuel(ownShip);
@@ -2332,7 +2645,11 @@
 	}
 
 	/** Everything from the server other than where the ships are. */
+	/** How many messages the server has sent, apart from where ships are. */
+	let serverAnswers = 0;
+
 	function receive(data: Exclude<OrbitalVelocityServerMessage, OvShipsMessage>) {
+		serverAnswers++;
 		if (data.type === 'pilot') {
 			const {
 				credits,
@@ -2344,7 +2661,10 @@
 				surveys,
 				licenses,
 				dominated,
-				hangar
+				hangar,
+				spares,
+				storage,
+				languages
 			} = data;
 			holdings = {
 				credits,
@@ -2356,7 +2676,10 @@
 				surveys,
 				licenses,
 				dominated,
-				hangar
+				hangar,
+				spares,
+				storage,
+				languages
 			};
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'pinged') {
@@ -2426,7 +2749,9 @@
 						: `${name} found nothing to fine you for`
 			);
 		} else if (data.type === 'plundered') {
-			plundered.add(`${data.ship}:${data.take}`);
+			plundered.add(
+				data.piece === undefined ? `${data.ship}:${data.take}` : `${data.ship}:gear:${data.piece}`
+			);
 			if (data.fuel) condition.fuel = Math.min(fuelCapacityOf(ownShip), condition.fuel + data.fuel);
 			if (hail?.id === data.ship)
 				hail = { ...hail, note: data.text, options: plunderOptions(data.ship) };
@@ -2442,19 +2767,55 @@
 					: 'The hold is full'
 			);
 		} else if (data.type === 'paid') paidShip(data);
+		else if (data.type === 'taught') taught(data);
+		else if (data.type === 'spoke') spoke(data);
 		else if (data.type === 'tribute') tributeNews(data);
 		else dice = data;
+	}
+
+	/** A ship that was attacking leaves the pilot alone, and so do the others with it. */
+	function breakOff(id: string) {
+		combat.paidOff(id);
+		truces.set(factions.get(id) ?? 'pirates', time.now() + TRUCE_MS);
+		if (panel === 'hail' && hail?.id === id) {
+			panel = null;
+			focusGame();
+		}
+	}
+
+	/** A crew taught the pilot some of their language. */
+	function taught({ ship: id, language, skill, word }: Extract<OvOutcome, { type: 'taught' }>) {
+		const { name } = LANGUAGES[language];
+		const learned = word ? `“${word.said}” means ${word.word}. ` : 'Mostly practice this time. ';
+		const note = `${learned}Your ${name} is at ${skill}%`;
+		if (hail?.id === id) hail = { ...hail, note, translated: true, options: shipOptions(id) };
+		else notify(note);
+	}
+
+	/** How it went when the pilot tried someone's own language on them. */
+	function spoke({ to, language, worked }: Extract<OvOutcome, { type: 'spoke' }>) {
+		const { name } = LANGUAGES[language];
+		const place = system.objects.find(({ id }) => id === to);
+		if (place) {
+			if (!worked && hail?.port === place)
+				hail = portHail(place, 'What was that supposed to be? The answer is no.');
+			return;
+		}
+		if (worked && combat.isHostile(to)) {
+			breakOff(to);
+			return notify(`${nameOf(to)} hears its own language and breaks off`);
+		}
+		const note = worked
+			? `They’re glad to hear some ${name}, and think better of you for it`
+			: 'You get a word wrong, and by the silence it was an important one';
+		if (hail?.id === to) hail = { ...hail, note, options: shipOptions(to) };
+		else notify(note);
 	}
 
 	/** A ship took the pilot's money: to break off, for fuel, or to patch the hull. */
 	function paidShip({ ship: id, why }: Extract<OvOutcome, { type: 'paid' }>) {
 		if (why === 'bribe') {
-			combat.paidOff(id);
-			truces.set(factions.get(id) ?? 'pirates', performance.now() + TRUCE_MS);
-			if (panel === 'hail' && hail?.id === id) {
-				panel = null;
-				focusGame();
-			}
+			breakOff(id);
 			return notify(`${nameOf(id)} takes the money and breaks off`);
 		}
 		if (why === 'fuel')
@@ -2483,7 +2844,7 @@
 				`${place.name} gives in, and pays you ${formatCredits(tributeOf(place))} a day`
 			);
 		}
-		siege = { port: place, wave: 0, waves: wavesOf(place), at: performance.now() + 1500 };
+		siege = { port: place, wave: 0, waves: wavesOf(place), at: time.now() + 1500 };
 		if (panel === 'hail' && hail?.port === place) {
 			panel = null;
 			focusGame();
@@ -2493,7 +2854,7 @@
 
 	/** Brings out the next wave of the defenders of a port the pilot demanded tribute from. */
 	function stepSiege() {
-		if (!siege || siege.at === null || performance.now() < siege.at) return;
+		if (!siege || siege.at === null || time.now() < siege.at) return;
 		const { port: place, wave } = siege;
 		siege.at = null;
 		const arrived = combat.hunt(
@@ -2519,7 +2880,7 @@
 			sendToServer({ type: 'tribute', port: siege.port.id, step: 'won' });
 			return;
 		}
-		siege.at = performance.now() + TRIBUTE.between * 1000;
+		siege.at = time.now() + TRIBUTE.between * 1000;
 		notify(`Wave ${siege.wave} of ${siege.waves} is beaten. ${siege.port.name} is sending another`);
 	}
 
@@ -2546,6 +2907,10 @@
 				title: 'They let you land for the rest of the day.',
 				action: () => ask({ type: 'bribe', port: place.id })
 			});
+		if (blocked && faction && !licenseMissing('ports', place.id, holdings.licenses))
+			options.push(
+				...speakOption(faction, `${place.id}:${holdings.day}`, { type: 'speak', port: place.id })
+			);
 		if (pays)
 			options.push({
 				label: 'Stop taking tribute',
@@ -2617,6 +2982,80 @@
 		return options;
 	}
 
+	/** Equipment that's still aboard the boarded ship. */
+	function lootOf(id: string): Loot[] {
+		const ship = shown.find(([other]) => other === id)?.[1];
+		if (!ship || combat.wingmateOf(id)) return [];
+		const faction = factions.get(id) ?? null;
+		const room = roomFor({ ship: ownShip, ...holdings }, null);
+		return gearOf(id, ship.shipClass, faction).flatMap((spare, piece) => {
+			const key = `${id}:gear:${piece}`;
+			if (plundered.has(key)) return [];
+			const tons = spareMass(spare);
+			return [
+				{
+					id: key,
+					name: spareName(spare),
+					tons,
+					why: tons > room ? `${tons} t, and your hold has room for ${room} t` : null,
+					take: () =>
+						ask({
+							type: 'plunder',
+							ship: id,
+							shipClass: ship.shipClass,
+							faction,
+							take: 'gear',
+							piece
+						})
+				}
+			];
+		});
+	}
+	let loot = $derived(hail?.boarded ? lootOf(hail.id) : []);
+
+	/** A try at someone's own language, for a pilot who knows some of it and hasn't tried it on them yet. */
+	function speakOption(
+		faction: FactionId,
+		to: string,
+		message: OrbitalVelocityClientMessage
+	): HailOption[] {
+		const { language } = SPEECH[faction];
+		const odds = speakingOdds(holdings.languages[language] ?? 0);
+		if (!odds || spokenTo.has(to)) return [];
+		return [
+			{
+				label: `Speak ${LANGUAGES[language].name} · ${Math.round(odds * 100)}%`,
+				title: 'The more of it you know, the likelier it goes down well. You get one try.',
+				action: () => {
+					spokenTo.add(to);
+					ask(message);
+				}
+			}
+		];
+	}
+
+	/** What a pilot can do about a crew's language: learn some of it, or try it on them. */
+	function languageOptions(id: string, faction: FactionId | null): HailOption[] {
+		if (!faction) return [];
+		const { language } = SPEECH[faction];
+		const { name } = LANGUAGES[language];
+		const options = speakOption(faction, id, { type: 'speak', ship: id, faction });
+		if (
+			!combat.isHostile(id) &&
+			!taughtBy.has(id) &&
+			(holdings.languages[language] ?? 0) < LEARNING.most
+		)
+			options.push({
+				label: voiceFor(id)?.common === 'fluent' ? `Ask for some ${name}` : 'Ask for a translation',
+				title: `They explain what they’re saying, and you pick up a bit of ${name}. Each ship teaches you once.`,
+				action: () => {
+					taughtBy.add(id);
+					ask({ type: 'lesson', ship: id, faction });
+				}
+			});
+		return options;
+	}
+
 	/** What the pilot can ask of a ship that answered a hail. */
 	function shipOptions(id: string): HailOption[] {
 		const ship = shown.find(([other]) => other === id)?.[1];
@@ -2625,16 +3064,21 @@
 		const pay = (why: PayReason) => () =>
 			ask({ type: 'pay', ship: id, shipClass: ship.shipClass, faction, why });
 		if (combat.isHostile(id))
-			return combat.bribable(id) && takesBribes(holdings.standing, faction)
+			return combat.bribable(id)
 				? [
-						{
-							label: `Pay them off · ${formatCredits(shipBribe(ship.shipClass))}`,
-							title: 'They break off, and so do the others with them, for a while.',
-							action: pay('bribe')
-						}
+						...(takesBribes(holdings.standing, faction)
+							? [
+									{
+										label: `Pay them off · ${formatCredits(shipBribe(ship.shipClass))}`,
+										title: 'They break off, and so do the others with them, for a while.',
+										action: pay('bribe')
+									}
+								]
+							: []),
+						...languageOptions(id, faction)
 					]
 				: [];
-		const options: HailOption[] = [];
+		const options = languageOptions(id, faction);
 		if (condition.fuel <= fuelCapacityOf(ownShip) - JUMP_FUEL)
 			options.push({
 				label: `Buy a jump of fuel · ${formatCredits(LAW.fuel)}`,
@@ -2686,7 +3130,7 @@
 	}
 
 	const atTruce = (faction: FactionId) =>
-		hasTruce(holdings.licenses, faction) || (truces.get(faction) ?? 0) > performance.now();
+		hasTruce(holdings.licenses, faction) || (truces.get(faction) ?? 0) > time.now();
 
 	/**
 	 * What the pilot's standing brings on them: warships of a faction that has them down as
@@ -2722,7 +3166,7 @@
 				: [];
 		});
 		const carrying = (faction: FactionId) =>
-			carriesContraband({ cargo: holdings.cargo, ship: ownShip }, faction);
+			carriesContraband({ ...holdings, ship: ownShip }, faction);
 		const { started, finished } = scans.step(dt, patrols, me, !!going.scans);
 		if (started && carrying(started.faction))
 			notify(
@@ -2736,7 +3180,7 @@
 			if (isHuntedBy(holdings.standing, rules) && visitTime > PURSUIT.wait)
 				pursuit = { faction: rules, at: 0 };
 		}
-		if (!pursuit || performance.now() < pursuit.at || combat.squadsOut >= PURSUIT.most) return;
+		if (!pursuit || time.now() < pursuit.at || combat.squadsOut >= PURSUIT.most) return;
 		const squad = patrolSquad(pursuit.faction, ratingOf(holdings.record).level);
 		const arrived = combat.hunt(squad, me, HUNTER_DISTANCE[0], undefined, {
 			faction: pursuit.faction
@@ -2766,7 +3210,7 @@
 		if (!faction || faction === 'pirates' || faction !== factionOf(system)) return;
 		if (pursuit || Math.random() >= PURSUIT.reinforced) return;
 		const [soon, late] = PURSUIT.arrives;
-		pursuit = { faction, at: performance.now() + (soon + Math.random() * (late - soon)) * 1000 };
+		pursuit = { faction, at: time.now() + (soon + Math.random() * (late - soon)) * 1000 };
 	}
 
 	/** A rock the pilot broke up leaves something worth having, for a ship with a scoop. */
@@ -2778,7 +3222,7 @@
 	/** Moves the crates drifting about, and takes aboard the one the ship flew over. */
 	function stepCrates(dt: number) {
 		if (!crates.count) return;
-		const now = performance.now();
+		const now = time.now();
 		const ready = !port && !jump && !condition.derelict && now - scoopedAt > SCOOP_GAP_MS;
 		const room = (good: GoodId) => roomFor({ ship: ownShip, ...holdings }, good) - scooping;
 		const reach = lengthOf(me) / 2 + SCOOP_REACH;
@@ -3031,11 +3475,15 @@
 
 	/** Tells the pilot something in the box at the top of the view. */
 	function notify(text: string, weight?: EventWeight, speaker?: string) {
+		time.tell(speaker ? `${nameOf(speaker)}: ${text}` : text);
 		events.add(text, weight, speaker);
 	}
 
 	/** Answers a key or a click, which only needs a glance. */
-	const reply = (text: string) => events.add(text, 'quick');
+	function reply(text: string) {
+		time.hear(text);
+		events.add(text, 'quick');
+	}
 
 	function toggleMap() {
 		if (inHyperspace || sandbox) return;
@@ -3238,7 +3686,7 @@
 			scene = spare!.scene;
 			spare = left;
 			system = jump.to;
-			moveObjects(system.objects, Date.now());
+			moveObjects(system.objects, time.date());
 			// A gateway can come out somewhere that the course has nothing to do with.
 			route = route[0] === system ? route.slice(1) : [];
 			inHyperspace = false;
@@ -3500,6 +3948,8 @@
 			if (angle !== undefined) me.angle = (angle * Math.PI) / 180;
 		} else if (action.do === 'destroy') combat.destroy(action.ids);
 		else if (action.do === 'reset') clearSandboxShips();
+		else if (action.do === 'speed') time.setSpeed(action.speed);
+		else if (action.do === 'run') runAhead(action);
 		else if (action.do === 'days')
 			notify(action.count === 1 ? 'A day goes by' : `${action.count} days go by`);
 		// The server changes the pilot, and sends what they have now.
@@ -3561,6 +4011,25 @@
 		if (condition.health < condition.hull * HULL_FAILING) return 'Hull failing';
 		if (toughnessOf(ownShip).shield && condition.shield <= 0) return 'Shield down';
 		return ails.overheated ? 'Weapons overheated' : null;
+	}
+
+	/** What the system itself does to the ship: stars heat its weapons, and ion storms scramble it now and then. */
+	function stepHazards() {
+		if (condition.derelict) return;
+		const over = system.objects.some(
+			(object) => isSun(object) && Math.hypot(object.x - me.x, object.y - me.y) < object.radius
+		);
+		if (over) afflict(condition, HAZARDS.star.effect);
+		if (!effectsIn(system.id, Date.now()).interference) {
+			nextGust = null;
+			return;
+		}
+		const wait = () => visitTime + between(Math.random, HAZARDS.storm.every);
+		if (nextGust === null || nextGust > visitTime + HAZARDS.storm.every[1]) nextGust = wait();
+		if (visitTime < nextGust) return;
+		nextGust = wait();
+		const share = 1 - effectsOf(ownShip).clearsInterference;
+		if (share > 0) afflict(condition, HAZARDS.storm.effect, share);
 	}
 
 	/** Lets damaged internals knock things out, and says so for those the ship has. */
@@ -3787,7 +4256,8 @@
 
 	/** Loads the game first if it hasn't been. Without an account, goes to log in and comes back. */
 	function startGame() {
-		if (!account && !sandbox) void goto(`/login?redirectTo=${encodeURIComponent('/orbital-velocity')}`);
+		if (!account && !sandbox)
+			void goto(`/login?redirectTo=${encodeURIComponent('/orbital-velocity')}`);
 		else if (unload && loading === null) closeMenu();
 		else {
 			startWhenReady = true;
@@ -4048,7 +4518,9 @@
 		}
 		checkJump();
 		checkGate();
-		condition.step(dt, ownShip);
+		sunshine = sunshineAt(system.objects, me.x, me.y);
+		condition.step(dt, ownShip, sunshine);
+		if (!jump) stepHazards();
 		malfunction(dt);
 		if (fade.step(dt)) combat.forget();
 		stepCloak(dt);
@@ -4056,7 +4528,7 @@
 			followJump(dt);
 			return;
 		}
-		checkOwnShip(performance.now());
+		checkOwnShip(time.now());
 		if (condition.derelict) {
 			// Nobody can fly it: it drifts and turns over.
 			autopilot = null;
@@ -4345,6 +4817,18 @@
 			};
 		}
 		if (!target) return null;
+		const star = starColor(target);
+		if (star) {
+			const scoops = effectsOf(ownShip).fuelRegen > 0;
+			return {
+				name: target.name,
+				owner: starKind(target)!,
+				detail: scoops ? `Scoop at ${scoopRate(sunshine).toFixed(1)}×` : richnessText(target),
+				distance: distanceTo(target, me),
+				wire: wires.object(target),
+				tone: toHex(star)
+			};
+		}
 		const runBy = target.landable && !target.gateway ? portFaction(target, system) : null;
 		return {
 			name: target.name,
@@ -4594,31 +5078,7 @@
 		let sentClass = me.shipClass;
 		let sentJumping = false;
 		let sentSystem: string | null = null;
-		let frame = requestAnimationFrame(function loop(now) {
-			const gap = graphics.frameLimit && 1000 / graphics.frameLimit;
-			// Lets a frame through that's only just early, as a limit at the screen's own rate needs.
-			if (gap && now < due - 1) {
-				frame = requestAnimationFrame(loop);
-				return;
-			}
-			due = now - due > gap ? now + gap : due + gap;
-			stats.begin();
-			const dt = Math.min(0.05, (now - last) / 1000);
-			last = now;
-			moveObjects(system.objects, Date.now());
-			if (loading === null) {
-				step(dt);
-				shoot(dt);
-			} else loading = scene.ready && ships.ready ? null : Math.round(scene.progress * 100) / 100;
-			if (loading === null && startWhenReady) {
-				startWhenReady = false;
-				closeMenu();
-			}
-			moveCamera(dt);
-			zoom.step(dt, statsOf(ownShip).length);
-			sharpenSandbox();
-			followPointer();
-
+		tellShip = (now, changed = false) => {
 			const systemId = inHyperspace ? null : system.id;
 			const moving =
 				me.landed !== sentLanded ||
@@ -4633,7 +5093,10 @@
 				(!port && (me.thrust || autopilot || held || keys.left || keys.right || keys.reverse)) ||
 				// Still easing back after the afterburner.
 				(!port && Math.hypot(me.vx, me.vy) > statsOf(ownShip).maxSpeed + 1);
-			if (status === 'open' && now - lastSent > (moving ? SEND_MS : IDLE_SEND_MS)) {
+			const turned =
+				changed &&
+				(me.landed !== sentLanded || me.jumping !== sentJumping || systemId !== sentSystem);
+			if (status === 'open' && (turned || now - lastSent > (moving ? SEND_MS : IDLE_SEND_MS))) {
 				const { mounts, outfits } = ownShip;
 				const fit = me.landed || !fitSent ? { mounts, outfits } : undefined;
 				const spent = spentRounds.length ? Array.from(spentRounds, (n) => n ?? 0) : undefined;
@@ -4659,6 +5122,36 @@
 				sentLanded = me.landed;
 				sentClass = me.shipClass;
 			}
+		};
+		let frame = requestAnimationFrame(function loop(now) {
+			const gap = graphics.frameLimit && 1000 / graphics.frameLimit;
+			// Lets a frame through that's only just early, as a limit at the screen's own rate needs.
+			if (gap && now < due - 1) {
+				frame = requestAnimationFrame(loop);
+				return;
+			}
+			due = now - due > gap ? now + gap : due + gap;
+			stats.begin();
+			const real = Math.min(0.05, (now - last) / 1000);
+			const dt = rights.edit && loading === null ? time.frame(real) : real;
+			last = now;
+			moveObjects(system.objects, time.date());
+			if (loading === null) {
+				if (dt) {
+					step(dt);
+					shoot(dt);
+				}
+			} else loading = scene.ready && ships.ready ? null : Math.round(scene.progress * 100) / 100;
+			if (loading === null && startWhenReady) {
+				startWhenReady = false;
+				closeMenu();
+			}
+			moveCamera(real);
+			zoom.step(real, statsOf(ownShip).length);
+			sharpenSandbox();
+			followPointer();
+
+			tellShip(now);
 
 			const dpr = viewScale();
 			const w = canvas.clientWidth;
@@ -4686,7 +5179,12 @@
 			if (!inHyperspace && !inPort && probes?.busy)
 				stage.within(() => {
 					stage.zoom(near);
-					probes?.drawShells(w / near / 2 - viewX, h / near / 2 - viewY, now / 1000, isCalm());
+					probes?.drawShells(
+						w / near / 2 - viewX,
+						h / near / 2 - viewY,
+						time.now() / 1000,
+						isCalm()
+					);
 				});
 
 			// Ships and everything else in the system are drawn zoomed, with its middle at (cx, cy).
@@ -4728,22 +5226,7 @@
 				marks.lineWidth = 1;
 			}
 
-			const seen = combat.place([...others.positions(now)]).filter(([id, ship]) => {
-				if (sendsShuttle(SHIPS[ship.shipClass])) {
-					docking.set(id, 1);
-					followShuttle(id, ship);
-					return true;
-				}
-				const was = docking.get(id) ?? (ship.landed ? 0 : 1);
-				const seconds = traders.has(id) ? TRADER_LANDING_SECONDS : LANDING_SECONDS;
-				const change = (ship.landed ? -dt : dt) / seconds;
-				const scale = Math.max(0, Math.min(1, was + change));
-				docking.set(id, scale);
-				return scale > 0.01;
-			});
-			// The largest go at the bottom, so small ships always pass over big ones.
-			shown = seen.sort(([, one], [, other]) => lengthOf(other) - lengthOf(one));
-			stepNpcCloaks(dt);
+			findShips(dt, now);
 			if (targetShip && (unseen(targetShip) || !shown.some(([id]) => id === targetShip)))
 				targetShip = null;
 			effects.begin(viewX, viewY, wide, tall);
@@ -4877,7 +5360,7 @@
 			for (const [id, ship] of shown) {
 				const run = otherShuttles.get(id);
 				if (run && !inPort) drawShuttle(id, run, ship, paintOf(id), cx, cy, zoomed);
-				if (run && performance.now() - run.at > SHUTTLE_SECONDS * 1000) otherShuttles.delete(id);
+				if (run && time.now() - run.at > SHUTTLE_SECONDS * 1000) otherShuttles.delete(id);
 			}
 			if (shuttle) drawShuttle(myId, shuttle, me, ownPaint(), cx, cy, zoomed);
 			// Over the ship, so that they can be seen leaving the barrels.
@@ -4964,7 +5447,13 @@
 				);
 			}
 			// After the interference, as these have to stay readable.
-			const besides = graphics.metrics && w >= 640 ? GRAPH_WIDTH + 12 : w < 640 ? 44 : 140;
+			const icons = Math.min(effectsNow.length, w < 640 ? 2 : 6) * EFFECT_ICON;
+			const besides =
+				w < 640
+					? Math.max(44, icons)
+					: graphics.metrics
+						? GRAPH_WIDTH + 12 + (icons && icons + 24)
+						: Math.max(140, icons + 12);
 			if (events.caller && callerGone(events.caller)) events.endHail();
 			events.draw(
 				marks,
@@ -5126,6 +5615,15 @@
 				{/if}
 			</div>
 		{/if}
+		{#if effectsNow.length && hudRight}
+			<div
+				class="absolute top-14 right-(--beside) sm:right-(--clear)"
+				style:--beside="{hudRight + HUD_GAP}px"
+				style:--clear="{hudRight + HUD_GAP + (options.current.metrics ? GRAPH_WIDTH + 24 : 0)}px"
+			>
+				<EffectIcons effects={effectsNow} />
+			</div>
+		{/if}
 		<canvas
 			bind:this={overlay}
 			aria-hidden="true"
@@ -5233,6 +5731,8 @@
 		{:else if panel === 'hail' && hail}
 			<HailWindow
 				{hail}
+				{loot}
+				languages={holdings.languages}
 				day={holdings.day}
 				why={hail.offer ? cantTake({ ship: ownShip, ...holdings }, hail.offer) : null}
 				picture={drawHailed}
@@ -5277,6 +5777,8 @@
 				pilot={holdings}
 				onpilot={(change) => void changeSandbox({ do: 'pilot', ...change })}
 				now={sandboxCounts}
+				{time}
+				onrun={(order) => press(() => runAhead(order))}
 				onsend={(command) => press(() => void changeSandbox(command))}
 				others={players.length - 1}
 				onjoin={(command) =>
@@ -5426,6 +5928,7 @@
 						onswap={swapShip}
 						onhangar={(change) => ask({ type: 'hangar', ...change })}
 						onfit={refit}
+						onspares={(change) => ask({ type: 'spares', ...change })}
 						ontrade={(good, tons) => ask({ type: 'trade', good, tons })}
 						onaccept={(id) => ask({ type: 'mission', accept: id })}
 						onabandon={(id) => ask({ type: 'mission', abandon: id })}
@@ -5459,7 +5962,7 @@
 			{/if}
 			{#if sandbox}
 				{status === 'open'
-					? `Sandbox, not part of the game${players.length > 1 ? ` · ${players.length} players` : ''}`
+					? `Sandbox, not part of the game${timeNote}${players.length > 1 ? ` · ${players.length} players` : ''}`
 					: 'Sandbox, connecting…'}
 			{:else if status === 'open'}
 				<button
@@ -5471,7 +5974,7 @@
 					{#if inHyperspace}
 						In hyperspace
 					{:else}
-						{pilots} {pilots === 1 ? 'pilot' : 'pilots'} in the {system.name} system
+						{pilots} {pilots === 1 ? 'pilot' : 'pilots'} in the {system.name} system{timeNote}
 					{/if}
 				</button>
 			{:else if status === 'connecting'}

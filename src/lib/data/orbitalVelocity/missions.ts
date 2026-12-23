@@ -17,7 +17,7 @@ import { FACTIONS } from './factions';
 import { formatCredits, GOOD_IDS, GOODS } from './goods';
 import { CLASS_WORK, type BoardKind, type ClassWork } from './missionClasses';
 import { OUTLAW_NAMES } from './missionShips';
-import { effectsOf, passengerRoomOf } from './outfits';
+import { effectsOf, passengerRoomOf, spareMass } from './outfits';
 import { LICENSES } from './prices';
 import { factionOf, regionOf } from './regions';
 import { SHIPS } from './ships';
@@ -538,9 +538,14 @@ export function cargoText(cargo: MissionCargo): string {
 	return cargo.count === 1 ? '1 passenger' : `${cargo.count} passengers`;
 }
 
-/** Tons in the hold: goods, and the mission cargo that's aboard. */
-export const heldTons = ({ cargo, missions }: Pick<PilotSave, 'cargo' | 'missions'>) =>
+/** Tons in the hold: goods, spare equipment, and the mission cargo that's aboard. */
+export const heldTons = ({
+	cargo,
+	missions,
+	spares
+}: Pick<PilotSave, 'cargo' | 'missions' | 'spares'>) =>
 	Object.values(cargo).reduce((sum, tons) => sum + (tons ?? 0), 0) +
+	spares.reduce((sum, spare) => sum + spareMass(spare), 0) +
 	missions.reduce(
 		(sum, { loaded, cargo }) => sum + (loaded && cargo?.kind === 'goods' ? cargo.tons : 0),
 		0
@@ -553,16 +558,20 @@ export const passengersAboard = ({ missions }: Pick<PilotSave, 'missions'>) =>
 		0
 	);
 
-type Load = Pick<PilotSave, 'ship' | 'cargo' | 'missions'>;
+type Load = Pick<PilotSave, 'ship' | 'cargo' | 'missions' | 'spares'>;
 
 /**
  * Tons a ship's hold takes, which is `SPECIALTY_ROOM` times the usual while its specialty is all
  * that's in there. `adding` counts a good that's about to go in, or null for something that isn't
  * a market good.
  */
-export function cargoSpaceOf({ ship, cargo, missions }: Load, adding?: GoodId | null): number {
+export function cargoSpaceOf(
+	{ ship, cargo, missions, spares }: Load,
+	adding?: GoodId | null
+): number {
 	const { specs } = SHIPS[ship.shipClass];
 	const inside: (GoodId | null)[] = GOOD_IDS.filter((id) => cargo[id]);
+	if (spares.length) inside.push(null);
 	for (const { loaded, cargo: load } of missions)
 		if (loaded && load?.kind === 'goods') inside.push(load.good ?? null);
 	if (adding !== undefined) inside.push(adding);

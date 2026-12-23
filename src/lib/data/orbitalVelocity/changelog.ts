@@ -8,6 +8,20 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.53',
+		date: '2026-12-23',
+		changes: [
+			'Fuel scoops fill much faster close to a star, and some stars are better for it than others. Target a star to see what kind it is and how good it is for scooping. Stars have rays on the radar.',
+			'Ships you board have equipment aboard: weapons that can still be taken off, often damaged, and whatever is in their lockers. Take any of it that fits in your hold.',
+			'Any port with an outfitter stores spare equipment for free. Take things off your ship there without selling them, and come back for them later. Spares can also ride along in your hold.',
+			'Icons at the top right show what’s affecting your ship and how long it lasts, such as EMP, fire or a truce.',
+			'Three new guns: the corroder eats through a bare hull, the tank piercer makes a ship leak fuel, and the disruptor makes shields lose more to every hit. Repairing the hull stops acid and leaks.',
+			'Ion storms scramble your instruments now and then, and flying right over a star overheats your weapons.',
+			'Factions have their own languages. Most ships speak good Common, but some speak only a little or none. Ask them for a translation and you pick up some of the language, and understand more of it each time.',
+			'Once you know a little of a language, you can speak it to ships and ports in place of paying a bribe. It works more often the better you speak it. The Pilot tab shows what you know.'
+		]
+	},
+	{
 		version: 'v0.004.52',
 		date: '2026-12-23',
 		changes: [

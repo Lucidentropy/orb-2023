@@ -2,11 +2,19 @@
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import {
+		LANGUAGE_IDS,
+		LANGUAGES,
+		LEARNING,
+		SPEECH,
+		skillName
+	} from '$lib/data/orbitalVelocity/languages';
 	import { RATINGS, ranksOf, ratingOf, salaryOf } from '$lib/data/orbitalVelocity/law';
 	import { LICENSES } from '$lib/data/orbitalVelocity/prices';
 	import { CREDIT_COUNTS, RECORD_GROUPS } from '$lib/data/orbitalVelocity/record';
 	import { surveyCounts } from '$lib/data/orbitalVelocity/survey';
 	import type { License, LicenseId, PilotHoldings } from '$lib/types/orbitalVelocity';
+	import type { LanguageId } from '$lib/types/ovLanguages';
 
 	interface Props {
 		holdings: PilotHoldings;
@@ -20,6 +28,12 @@
 		if (price === null) return 'Earned from a mission';
 		return from ? `${FACTIONS[from.faction].name}, from +${from.standing}` : 'Sold at Port offices';
 	}
+
+	const speakers = (language: LanguageId) =>
+		Object.values(FACTIONS)
+			.filter(({ id }) => SPEECH[id].language === language)
+			.map(({ name }) => name)
+			.join(' and ');
 
 	let rating = $derived(ratingOf(holdings.record));
 	let nextRating = $derived(RATINGS[rating.level + 1]);
@@ -77,6 +91,34 @@
 			<p class="m-0 text-sm text-orb-muted">Licenses are yours, whichever ship you fly.</p>
 		</section>
 	</div>
+
+	<section class="m-0 flex flex-col gap-3">
+		<h3 class="game-heading m-0">Languages</h3>
+		<ul class="m-0 grid list-none gap-2 p-0 md:grid-cols-2">
+			{#each LANGUAGE_IDS as id (id)}
+				{@const skill = holdings.languages[id] ?? 0}
+				<li class={['game-item m-0 flex items-center gap-3', skill > 0 && 'game-item-on']}>
+					<div class="min-w-0 flex-1">
+						<div class={['leading-tight', skill ? 'text-white' : 'text-orb-muted']}>
+							{LANGUAGES[id].name}
+							<span class="text-sm text-orb-muted">· {speakers(id)}</span>
+						</div>
+						<div class="text-sm text-orb-muted">{LANGUAGES[id].about}</div>
+					</div>
+					<span
+						class={['shrink-0 text-right tabular-nums', skill ? 'text-white' : 'text-orb-muted']}
+					>
+						{skillName(skill)}{skill ? ` · ${skill}%` : ''}
+					</span>
+				</li>
+			{/each}
+		</ul>
+		<p class="m-0 text-sm text-orb-muted">
+			You speak Common, and so do most people. Hail a ship and ask its crew to teach you some of
+			their language. From {LEARNING.speaks}% you can try to win people over in it, and the more you
+			know the better that goes.
+		</p>
+	</section>
 
 	<div class="grid gap-6 md:grid-cols-3">
 		{#each RECORD_GROUPS as { heading, counts } (heading)}

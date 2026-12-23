@@ -45,12 +45,14 @@
 		massOf,
 		OUTFITS,
 		passengerRoomOf,
+		spareMass,
 		spaceOf,
 		spaceUsed,
 		toughnessOf
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { STANDING_LIMIT, standingName } from '$lib/data/orbitalVelocity/record';
+	import { spareName, stacked, storeName } from '$lib/data/orbitalVelocity/spares';
 	import { portNamed, tributeOf } from '$lib/data/orbitalVelocity/tribute';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { classLabel, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
@@ -393,7 +395,7 @@
 								hold.used > hold.most
 							)}
 						</dl>
-						{#if goods.length || freight.length}
+						{#if goods.length || freight.length || holdings.spares.length}
 							<dl class="game-facts">
 								{#each goods as [good, amount] (good)}
 									<dt>{GOODS[good].name}{GOODS[good].illegal ? ' · contraband' : ''}</dt>
@@ -414,10 +416,22 @@
 									<dt>Mission cargo</dt>
 									<dd class="tabular-nums">{cargoText(cargo)} for {mission.title}</dd>
 								{/each}
+								{#each stacked(holdings.spares) as { spare, count } (`${spare.id}:${spare.edition ?? ''}`)}
+									<dt>{spareName(spare)}{count > 1 ? ` × ${count}` : ''}</dt>
+									<dd class="tabular-nums">{tons(spareMass(spare) * count)}</dd>
+								{/each}
 							</dl>
 						{:else}
 							<p class="m-0 text-orb-muted">The hold is empty.</p>
 						{/if}
+						{#each holdings.storage as store (store.port)}
+							<p class="m-0 text-sm text-orb-muted">
+								Stored at {storeName(store)}:
+								{stacked(store.spares)
+									.map(({ spare, count }) => spareName(spare) + (count > 1 ? ` × ${count}` : ''))
+									.join(', ')}
+							</p>
+						{/each}
 						<p class="m-0 text-sm text-orb-muted">
 							Specialty: {CARGO_GROUPS[shipClass.specs.specialty].name.toLowerCase()}. It holds {tons(
 								shipClass.specs.cargo * SPECIALTY_ROOM

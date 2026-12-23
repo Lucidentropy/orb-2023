@@ -48,6 +48,7 @@ import {
 	fuelCapacityOf
 } from '$lib/data/orbitalVelocity/outfits';
 import { NEW_PILOT, newShip, readPilotSave, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+import { changeSpares, readSpareChange } from '$lib/data/orbitalVelocity/spares';
 import {
 	afterPaying,
 	canPay,
@@ -338,7 +339,10 @@ export const orbitalVelocity = {
 			surveys,
 			licenses,
 			dominated,
-			hangar
+			hangar,
+			spares,
+			storage,
+			languages
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -351,7 +355,10 @@ export const orbitalVelocity = {
 			surveys,
 			licenses,
 			dominated,
-			hangar
+			hangar,
+			spares,
+			storage,
+			languages
 		});
 
 		const postedAt = (system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] =>
@@ -867,6 +874,22 @@ export const orbitalVelocity = {
 			room.send(id, { type: 'yours', ship: next.ship, swap: account.swaps });
 		}
 
+		/** Moves equipment between a pilot's ship, their hold and their storage at the outfitter they're landed at. */
+		function spares(id: string, account: Account, update: Record<string, unknown>): void {
+			const save = account.save!;
+			const pilot = pilots.get(id);
+			const port = pilot && portOf(pilot);
+			if (!pilot?.system || !port?.outfitter) return refuse(id, 'There’s no outfitter here');
+			const change = readSpareChange(update);
+			if (!change) return;
+			const next = changeSpares(save, change, { system: pilot.system.id, port: port.id });
+			if (typeof next === 'string') return refuse(id, next);
+			const refitted = next.ship !== save.ship;
+			if (refitted) account.swaps++;
+			keep(id, account, next);
+			if (refitted) room.send(id, { type: 'yours', ship: next.ship, swap: account.swaps });
+		}
+
 		/** Whoever a mission set on the pilot has been destroyed, and won't be back. */
 		function hunterDone(id: string, account: Account, missionId: unknown): void {
 			const save = account.save!;
@@ -1108,6 +1131,7 @@ export const orbitalVelocity = {
 				if (update.type === 'survey') return survey(player.id, account, update.object);
 				if (update.type === 'ping') return ping(player.id, account);
 				if (update.type === 'hangar') return hangar(player.id, account, update);
+				if (update.type === 'spares') return spares(player.id, account, update);
 				if (update.type === 'record')
 					return report(player.id, account, update.event, update.faction, update.shipClass);
 				if (isDealing(update.type)) return dealings.handle(player.id, update);

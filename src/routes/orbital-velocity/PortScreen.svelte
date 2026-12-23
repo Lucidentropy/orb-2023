@@ -41,6 +41,7 @@
 		ShipClass,
 		ShipClassId,
 		ShipFit,
+		SpareChange,
 		StarSystem,
 		SystemObject,
 		Weapon
@@ -104,6 +105,7 @@
 		onswap: (id: ShipClassId) => void;
 		onhangar: (change: { keep: ShipClassId } | { fly: string } | { sell: string }) => void;
 		onfit: (fit: ShipFit) => void;
+		onspares: (change: SpareChange) => void;
 		ontrade: (good: GoodId, tons: number) => void;
 		onaccept: (id: string) => void;
 		onrefuse: (id: string) => void;
@@ -142,6 +144,7 @@
 		onswap,
 		onhangar,
 		onfit,
+		onspares,
 		ontrade,
 		onaccept,
 		onrefuse,
@@ -258,7 +261,7 @@
 	{#if view === 'shipyard'}
 		<Shipyard current={ship.shipClass} {port} own={ship} {holdings} {preview} {onswap} {onhangar} />
 	{:else if view === 'outfitter'}
-		<Outfitter {ship} {port} {holdings} {diagram} {previewWeapon} {onfit} />
+		<Outfitter {ship} {port} {holdings} {diagram} {previewWeapon} {onfit} {onspares} />
 	{:else if view === 'office'}
 		<PortOffice {port} {holdings} {onlicense} {onpardon} />
 	{:else if view === 'ammo'}

@@ -7,8 +7,10 @@ import {
 	toughnessOf
 } from '$lib/data/orbitalVelocity/outfits';
 import {
+	ailing,
 	isBreaking,
 	isDerelict,
+	LEAKS,
 	mend,
 	mendsOf,
 	recover,
@@ -20,6 +22,7 @@ import {
 } from '$lib/orbitalVelocity/combat';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { scoopRate } from '$lib/data/orbitalVelocity/stars';
 import type { SavedShip, Weapon } from '$lib/types/orbitalVelocity';
 
 /** Damage for each pixel per second that a collision changes the ship's speed by, past the first few. */
@@ -64,12 +67,15 @@ export class Condition implements Toughness {
 		return isBreaking(this);
 	}
 
-	step(dt: number, ship: SavedShip): void {
+	/** Moves it on by `dt` seconds, with this much `sunshine` for a scoop to work with. */
+	step(dt: number, ship: SavedShip, sunshine = 0): void {
 		const most = toughnessOf(ship);
 		this.hull = most.health;
 		this.mass = massOf(ship);
 		recover(this, most, dt);
-		this.fuel = Math.min(fuelCapacityOf(ship), this.fuel + effectsOf(ship).fuelRegen * dt);
+		const scooped = effectsOf(ship).fuelRegen * scoopRate(sunshine);
+		const leaked = LEAKS.fuel * ailing(this).leaking;
+		this.fuel = Math.max(0, Math.min(fuelCapacityOf(ship), this.fuel + (scooped - leaked) * dt));
 	}
 
 	/** Fills the tanks, as ports do. */

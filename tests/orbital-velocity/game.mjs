@@ -14,7 +14,7 @@ const kit = {
 	// Production rules matter here. Dev mode allows refitting in flight.
 	'$app/environment': 'export const dev = false, browser = false;',
 	'$app/state':
-		'export const page = { url: new URL("https://example.invalid/orbital-velocity"), data: {} };',
+		'export const page = { url: new URL("https://example.invalid/orbital-velocity"), params: {}, data: {} };',
 	'$app/navigation': 'export const goto = async () => {}, invalidate = async () => {};'
 };
 const vite = await createServer({

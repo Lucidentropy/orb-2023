@@ -103,6 +103,8 @@ export interface HudTarget {
 	owner: string;
 	/** How much shield and hull it has left, 0 to 1, for a ship that has been in a fight. */
 	condition?: { shield: number; hull: number } | null;
+	/** The color it's shown in, for stars. */
+	tone?: string;
 	/** It's shooting at the player. */
 	hostile?: boolean;
 	/** What's wrong with a ship that has lost power, which turns it gray. */
@@ -315,6 +317,7 @@ function drawSubject(
 		detail,
 		owner,
 		condition,
+		tone,
 		hostile,
 		disabled
 	}: Omit<HudTarget, 'distance' | 'wire' | 'owner'> & { owner?: string },
@@ -330,7 +333,7 @@ function drawSubject(
 	const more = owner === undefined ? 0 : OWNER_ROW;
 	const height = SUBJECT_HEIGHT + picture + more;
 	const middle = x + width / 2;
-	const mood = disabled ? palette.disabled : hostile ? low : highlight;
+	const mood = disabled ? palette.disabled : hostile ? low : (tone ?? highlight);
 	ctx.save();
 	drawBox(ctx, place, height, palette);
 	caption(ctx, title, x + PAD, y + 2 + COURSE_ROW, palette);
@@ -383,7 +386,7 @@ export function drawTarget(
 	picture: number
 ): number {
 	if (target) {
-		const { distance, detail, hostile, disabled, wire } = target;
+		const { distance, detail, hostile, disabled, wire, tone } = target;
 		const state = disabled ?? (hostile ? 'Hostile' : null);
 		return drawSubject(
 			ctx,
@@ -394,7 +397,7 @@ export function drawTarget(
 			palette,
 			picture,
 			(x, y) => {
-				ctx.strokeStyle = disabled ? palette.disabled : palette.highlight;
+				ctx.strokeStyle = disabled ? palette.disabled : (tone ?? palette.highlight);
 				if (wire) drawWire(ctx, wire, x, y, picture / 2 - 6, seconds);
 			}
 		);

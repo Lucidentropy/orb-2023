@@ -8,9 +8,10 @@ const { orbitalVelocity } = await server('orbitalVelocity');
 const { Traffic } = await server('orbitalVelocityTraffic');
 const { SHIPS } = await data('ships');
 const { SYSTEM_RADIUS } = await data('space');
-const { findSystem } = await data('systems/index');
-const { newShip } = await data('pilotSave');
-const { fuelCapacityOf } = await data('outfits');
+const { findSystem, SYSTEMS } = await data('systems/index');
+const { newShip, NEW_PILOT } = await data('pilotSave');
+const { cantBuyShip } = await data('prices');
+const { fuelCapacityOf, readFit } = await data('outfits');
 const { seededRandom } = await logic('random');
 const { classOdds, readTraffic, savedTraffic } = await data('traffic');
 const { ENCOUNTERS, shipHasJob } = await data('missionEncounters');
@@ -44,7 +45,7 @@ describe('Remote ship playback', () => {
 
 describe('NPC traffic', () => {
 	test('group weighting adds its share without losing total probability', () => {
-		const base = savedTraffic({});
+		const base = { ...savedTraffic({}), groups: {} };
 		const odds = (traffic) => new Map(classOdds(traffic).map(([s, p]) => [s.id, p]));
 		const normal = odds(base);
 		const heavy = odds({ ...base, groups: { miners: 1 } });
@@ -76,7 +77,15 @@ describe('NPC traffic', () => {
 		t.mock.method(Math, 'random', seededRandom(123));
 		const system = structuredClone(findSystem('home'));
 		const ships = Object.fromEntries(Object.keys(SHIPS).map((id) => [id, id === 'miner' ? 1 : 0]));
-		system.traffic = { ...savedTraffic({}), most: 2, every: [1, 1], pilots: 0, fleets: 0, ships };
+		system.traffic = {
+			...savedTraffic({}),
+			most: 2,
+			every: [1, 1],
+			pilots: 0,
+			fleets: 0,
+			ships,
+			groups: {}
+		};
 		const traffic = new Traffic(system, 100000);
 		assert.ok(traffic.traders.length > 0);
 		const arrived = new Set();
@@ -121,8 +130,8 @@ describe('NPC traffic', () => {
 	});
 });
 
-const pilot = { id: 'one', connected: true, guest: false };
-const guest = { id: 'two', connected: true, guest: true };
+const pilot = { id: 'one', connected: true, guest: false, rights: [] };
+const guest = { id: 'two', connected: true, guest: true, rights: [] };
 
 function createRoom() {
 	storage.reset();
@@ -140,7 +149,7 @@ function createRoom() {
 	function snapshot(player) {
 		deliveries.length = 0;
 		room.connection(player);
-		return deliveries.find((d) => d.id === player.id)?.message;
+		return deliveries.find((d) => d.id === player.id && d.message.type === 'ships')?.message;
 	}
 	return { room, update, snapshot };
 }
@@ -217,29 +226,33 @@ describe('Orbital Velocity room', () => {
 		assert.equal(snapshot(guest).system, 'ashfall');
 	});
 	test('a docked pilot stops and may swap at a shipyard but cannot refit without an outfitter', async () => {
+		const tank = 'fuel-tank';
+		const [system, yard, ship] = SYSTEMS.flatMap((system) =>
+			system.objects
+				.filter((object) => object.landable && object.shipyard && !object.outfitter)
+				.flatMap((object) =>
+					Object.values(SHIPS)
+						.filter((ship) => !cantBuyShip(object, ship, [], NEW_PILOT.day))
+						.filter(
+							({ id }) => id !== 'shuttle' && readFit(id, { ...newShip(id), outfits: [tank] })
+						)
+						.map((ship) => [system.id, object.id, ship.id])
+				)
+		)[0];
 		const { room, update, snapshot } = createRoom();
+		storage.pilots.set(pilot.id, { ...NEW_PILOT, system, landed: yard, introduced: true });
 		room.join(pilot);
 		await setImmediate();
-		update(pilot, { landed: 'orb-prime', vx: 25, vy: 50, thrust: true });
+		update(pilot, { system, landed: yard, vx: 25, vy: 50, thrust: true });
 		const [docked] = snapshot(pilot).ships;
-		assert.deepEqual([docked.vx, docked.vy, docked.thrust], [0, 0, false]);
-		update(pilot, {
-			shipClass: 'scout',
-			fit: { mounts: [], outfits: ['fuel-tank'] },
-			landed: 'orb-prime'
-		});
+		assert.deepEqual([docked.landed, docked.vx, docked.vy, docked.thrust], [yard, 0, 0, false]);
+		const { mounts } = newShip(ship);
+		update(pilot, { system, landed: yard, shipClass: ship, fit: { mounts, outfits: [tank] } });
 		room.leave(pilot);
-		assert.deepEqual(storage.writes, [
-			{
-				id: pilot.id,
-				slug: 'orbital-velocity',
-				save: {
-					system: 'home',
-					landed: 'orb-prime',
-					ship: newShip('scout')
-				}
-			}
-		]);
+		const { save } = storage.writes.at(-1);
+		assert.deepEqual([save.system, save.landed], [system, yard]);
+		assert.deepEqual(save.ship, newShip(ship));
+		assert.equal(save.record.shipsBought, 1);
 	});
 	test('a legal refit survives disconnect, with the new tank capacity applied before saving', async () => {
 		const { room, update } = createRoom();

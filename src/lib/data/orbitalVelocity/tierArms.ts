@@ -31,6 +31,7 @@ const TIERS: TierArms[] = [
 			'rotary-cannon',
 			'needler',
 			'scrambler',
+			'corroder',
 			'furnace-cannon',
 			'slag-gun'
 		],
@@ -48,6 +49,9 @@ const TIERS: TierArms[] = [
 		gun: [
 			'heavy-laser',
 			'mass-driver',
+			'corroder',
+			'tank-piercer',
+			'disruptor',
 			'rotary-cannon',
 			'ion-cannon',
 			'pulse-laser',
@@ -75,7 +79,8 @@ const TIERS: TierArms[] = [
 			'mass-driver',
 			'phase-cannon',
 			'longbow',
-			'shadow-rail'
+			'shadow-rail',
+			'disruptor'
 		],
 		turret: [
 			'beam-turret',

@@ -21,7 +21,7 @@
 	interface Props {
 		/** Null until the server has sent the board. */
 		offers: MissionOffer[] | null;
-		pilot: Pick<PilotSave, 'ship' | 'credits' | 'cargo' | 'missions' | 'day'>;
+		pilot: Pick<PilotSave, 'ship' | 'credits' | 'cargo' | 'missions' | 'spares' | 'day'>;
 		onaccept: (id: string) => void;
 		onabandon: (id: string) => void;
 	}

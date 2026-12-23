@@ -1,4 +1,5 @@
 import type { KitId } from '$lib/data/orbitalVelocity/loadouts';
+import type { LanguageId } from './ovLanguages';
 
 /** Every kind of ship. Each has an entry in `SHIPS`. */
 export type ShipClassId =
@@ -272,10 +273,35 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'hangar'; keep: ShipClassId }
 	| { type: 'hangar'; fly: string }
 	| { type: 'hangar'; sell: string }
+	/** At an outfitter: moves equipment between the ship, its hold and the pilot's storage there, or sells it. */
+	| ({ type: 'spares' } & SpareChange)
 	| OvDealing;
 
 /** What a boarding party can carry off. */
-export type PlunderKind = 'credits' | 'cargo' | 'fuel' | 'ammo';
+export type PlunderKind = 'credits' | 'cargo' | 'fuel' | 'ammo' | 'gear';
+
+/** A piece of equipment that isn't on a ship. */
+export interface Spare {
+	id: OutfitId;
+	edition?: WeaponEditionId;
+}
+
+/** What a pilot has stored with one outfitter. */
+export interface SpareStore {
+	system: string;
+	port: string;
+	spares: Spare[];
+}
+
+/** Where a spare is kept: the hold of the pilot's ship, or the port they're landed at. */
+export type SparePlace = 'hold' | 'port';
+
+/** A change to a pilot's spares. `index` is the hardpoint, for what goes on one. */
+export type SpareChange =
+	| { do: 'stow'; id: OutfitId; index?: number; to: SparePlace }
+	| { do: 'fit'; spare: Spare; from: SparePlace; index?: number }
+	| { do: 'move'; spare: Spare; from: SparePlace }
+	| { do: 'sell'; spare: Spare; from: SparePlace };
 
 /** What a pilot pays a ship for. */
 export type PayReason = 'bribe' | 'fuel' | 'repairs';
@@ -283,8 +309,9 @@ export type PayReason = 'bribe' | 'fuel' | 'repairs';
 /**
  * Dealings with ports, patrols and other ships: buying a license, paying a port to land or to
  * forget, being scanned, plundering a boarded ship, cargo put out of the hold or taken in from
- * space, paying off or robbing a ship, demanding tribute from a port, and a game in the bar. What
- * happens in space only happens in the pilot's own browser, so it's taken on trust.
+ * space, paying off or robbing a ship, demanding tribute from a port, learning and speaking other
+ * people's languages, and a game in the bar. What happens in space only happens in the pilot's own
+ * browser, so it's taken on trust.
  */
 export type OvDealing =
 	| { type: 'license'; license: string }
@@ -300,7 +327,14 @@ export type OvDealing =
 			shipClass: ShipClassId;
 			faction?: FactionId | null;
 			take: PlunderKind;
+			/** Which piece of the ship's equipment, for `gear`. */
+			piece?: number;
 	  }
+	/** Asks a ship to teach the pilot some of its crew's language. */
+	| { type: 'lesson'; ship: string; faction: FactionId }
+	/** Tries to win over a ship, or the port it names, in its own language. */
+	| { type: 'speak'; ship: string; faction: FactionId }
+	| { type: 'speak'; port: string }
 	| { type: 'jettison'; good: GoodId; tons: number }
 	| { type: 'scoop'; good: GoodId; tons: number }
 	/** Pays a ship that's attacking to leave, or a ship nobody is playing for fuel or repairs. */
@@ -338,6 +372,9 @@ export type PilotHoldings = Pick<
 	| 'licenses'
 	| 'dominated'
 	| 'hangar'
+	| 'spares'
+	| 'storage'
+	| 'languages'
 >;
 
 export type OrbitalVelocityServerMessage =
@@ -404,7 +441,24 @@ export type OvOutcome =
 	/** A patrol found contraband, took it and fined the pilot. With no tons, it found nothing. */
 	| { type: 'fined'; faction: FactionId; fine: number; tons: number }
 	/** What a boarding party came back with. `fuel` is for the game to put in its tanks. */
-	| { type: 'plundered'; ship: string; take: PlunderKind; text: string; fuel?: number }
+	| {
+			type: 'plundered';
+			ship: string;
+			take: PlunderKind;
+			text: string;
+			fuel?: number;
+			piece?: number;
+	  }
+	/** What came of a lesson: the pilot's skill in the language now, and a word they learned with what it is in it. */
+	| {
+			type: 'taught';
+			ship: string;
+			language: LanguageId;
+			skill: number;
+			word?: { word: string; said: string };
+	  }
+	/** How trying to speak their language went down with a ship or a port. */
+	| { type: 'spoke'; to: string; language: LanguageId; worked: boolean }
 	/** Cargo left the hold for space, or came in from it. */
 	| { type: 'jettisoned'; good: GoodId; tons: number }
 	| { type: 'scooped'; good: GoodId; tons: number }
@@ -740,6 +794,9 @@ export type WeaponId =
 	| 'phase-turret'
 	| 'needler'
 	| 'scrambler'
+	| 'corroder'
+	| 'tank-piercer'
+	| 'disruptor'
 	| 'breach-turret'
 	| 'shadow-rail'
 	| 'shadow-turret'
@@ -844,12 +901,21 @@ export interface ShotModel {
 }
 
 /** What a hit can do to a ship for a while, besides damage. */
-export type AilmentKind = 'emp' | 'overheat' | 'slow' | 'interdict' | 'scramble';
+export type AilmentKind =
+	| 'emp'
+	| 'overheat'
+	| 'slow'
+	| 'interdict'
+	| 'scramble'
+	| 'corrode'
+	| 'leak'
+	| 'disrupt';
 
 /**
  * What a weapon leaves a ship with. EMP takes its weapons offline, overheating makes them slow to
  * fire and drains their power, slow holds back its engines, an interdictor keeps it out of
- * hyperspace, and a scrambler fuzzes its instruments and throws off its aim.
+ * hyperspace, and a scrambler fuzzes its instruments and throws off its aim. Corrosion eats its
+ * hull, a leak loses it fuel and some thrust, and a disrupted shield loses more to each hit.
  */
 export interface WeaponEffect {
 	kind: AilmentKind;
@@ -1188,6 +1254,9 @@ export type OutfitId =
 	| 'phase-turret'
 	| 'needler'
 	| 'scrambler'
+	| 'corroder'
+	| 'tank-piercer'
+	| 'disruptor'
 	| 'breach-turret'
 	| 'shadow-rail'
 	| 'shadow-turret'
@@ -1273,7 +1342,7 @@ export interface OutfitEffects {
 	fuel?: number;
 	/** How many more passengers the ship has room for. */
 	passengers?: number;
-	/** Fuel gathered each second, from the thin gas between stars. */
+	/** Fuel gathered each second far from any star. See `scoopRate` for close to one. */
 	fuelRegen?: number;
 	/** Shares added to the ship's top speed, acceleration and turning, where 0.1 is 10% more. */
 	speed?: number;
@@ -1592,6 +1661,11 @@ export interface PilotSave {
 	dominated: string[];
 	/** The ships the pilot owns besides the one they fly. */
 	hangar: StoredShip[];
+	/** Equipment in the hold, and what the pilot has stored with outfitters. */
+	spares: Spare[];
+	storage: SpareStore[];
+	/** How much of each language the pilot knows, from 0 to 100. Everyone knows Common. */
+	languages: Partial<Record<LanguageId, number>>;
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
 }
@@ -2812,6 +2886,9 @@ export interface SandboxView {
 }
 
 /** Things that happen once in the Sandbox. Everything else about it is in its scene. */
+/** What ends running ahead: a fight being over, the player's ship losing power, or the game having something to tell. */
+export type SandboxUntil = 'fight' | 'down' | 'news';
+
 export type SandboxAction =
 	| SpawnCommand
 	/** Takes away every ship and wreck, and puts back those in the scene. */
@@ -2822,6 +2899,10 @@ export type SandboxAction =
 	| { do: 'player'; ship?: ShipClassId; x?: number; y?: number; angle?: number }
 	/** Lets days go by, for deadlines. */
 	| { do: 'days'; count: number }
+	/** How many times faster than usual the game goes, 0 to pause it. */
+	| { do: 'speed'; speed: number }
+	/** Runs ahead by some seconds as fast as it can, then pauses unless it's to `resume`. */
+	| { do: 'run'; seconds: number; until?: SandboxUntil; resume?: boolean }
 	/** Changes only what's given of the pilot. */
 	| { do: 'pilot'; pilot: Partial<SandboxPilot> };
 

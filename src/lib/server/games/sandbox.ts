@@ -80,6 +80,7 @@ import type {
 	SandboxPlayer,
 	SandboxScene,
 	SandboxShip,
+	SandboxUntil,
 	SandboxView,
 	ShipClassId,
 	SizeClassId,
@@ -963,6 +964,8 @@ function pilot(scene: SandboxScene, command: Values): void {
 	act(scene, { do: 'pilot', pilot: next });
 }
 
+const UNTIL: Record<SandboxUntil, true> = { fight: true, down: true, news: true };
+
 const COMMANDS: Record<string, (scene: SandboxScene, command: Values) => void> = {
 	add,
 	change,
@@ -984,6 +987,15 @@ const COMMANDS: Record<string, (scene: SandboxScene, command: Values) => void> =
 	restart,
 	days: (scene, { count = 1 }) =>
 		act(scene, { do: 'days', count: Math.floor(numberOf('count', count, 1, 100)) }),
+	speed: (scene, { speed = 1 }) =>
+		act(scene, { do: 'speed', speed: numberOf('speed', speed, 0, 20) }),
+	run: (scene, { seconds = 60, until, resume }) =>
+		act(scene, {
+			do: 'run',
+			seconds: numberOf('seconds', seconds, 0, 3600),
+			...(until !== undefined && { until: oneOf('"until"', until, UNTIL) as SandboxUntil }),
+			...(resume === true && { resume })
+		}),
 	reset: (scene) => act(scene, { do: 'reset' }),
 	destroy: (scene, { ids }) => act(scene, { do: 'destroy', ids: idsIn(scene, ids) }),
 	spawn: spawning,

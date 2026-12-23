@@ -1,6 +1,7 @@
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+import { starColor } from '$lib/data/orbitalVelocity/stars';
 import type { FactionId, ShipState, SystemObject } from '$lib/types/orbitalVelocity';
 import { toHex } from '$lib/orbitalVelocity/colors';
 import { drawBox, type HudPalette } from './hud';
@@ -52,6 +53,23 @@ interface RadarView {
 }
 
 export const radarSize = (viewWidth: number) => (viewWidth < 640 ? 110 : 150);
+
+/** A star: a disc in its own color with four rays, where other places are squares. */
+function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
+	ctx.save();
+	ctx.fillStyle = ctx.strokeStyle = color;
+	ctx.beginPath();
+	ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.beginPath();
+	for (let ray = 0; ray < 4; ray++) {
+		const [c, s] = [Math.cos((ray * Math.PI) / 2), Math.sin((ray * Math.PI) / 2)];
+		ctx.moveTo(x + c * 4.5, y + s * 4.5);
+		ctx.lineTo(x + c * 7, y + s * 7);
+	}
+	ctx.stroke();
+	ctx.restore();
+}
 
 /** Random numbers from 0 to 1 that stay the same until the static changes. */
 function staticNoise(): () => number {
@@ -174,7 +192,9 @@ export function drawRadar(
 		const half = object.kind === 'planet' ? 3.5 : 2;
 		if (object === target) drawBrackets(ctx, x, y, 7, 3);
 		else if (lost) continue;
-		ctx.fillRect(x - half, y - half, half * 2, half * 2);
+		const star = starColor(object);
+		if (star) drawStar(ctx, x, y, toHex(star));
+		else ctx.fillRect(x - half, y - half, half * 2, half * 2);
 	}
 	for (const { ship, trader, faction, targeted, hostile, disabled, read } of ships) {
 		const [x, y] = [ship.x * scale + wander(), ship.y * scale + wander()];

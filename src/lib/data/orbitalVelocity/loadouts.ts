@@ -1,4 +1,4 @@
-import type { Random } from '$lib/orbitalVelocity/random';
+import { seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import type {
 	DamageType,
 	FactionId,
@@ -59,7 +59,16 @@ const KITS: Record<KitId, Kit> = {
 		editions: { salvaged: 0.3, damaged: 0.2, smuggled: 0.1 }
 	},
 	hunters: {
-		gun: ['autocannon', 'pulse-laser', 'needler', 'phase-cannon', 'melter', 'scrambler'],
+		gun: [
+			'autocannon',
+			'pulse-laser',
+			'needler',
+			'phase-cannon',
+			'melter',
+			'scrambler',
+			'corroder',
+			'tank-piercer'
+		],
 		turret: ['autocannon-turret', 'melter-turret', 'prism-turret', 'helix-turret', 'phase-turret'],
 		editions: { tuned: 0.2, smuggled: 0.2, salvaged: 0.1 },
 		filled: 1,
@@ -77,7 +86,7 @@ const KITS: Record<KitId, Kit> = {
 	},
 	/** Hunters that open a shield up and put slugs through the hole. */
 	breakers: {
-		gun: ['melter', 'needler', 'phase-cannon'],
+		gun: ['melter', 'needler', 'phase-cannon', 'disruptor'],
 		turret: ['melter-turret', 'breach-turret', 'helix-turret'],
 		editions: { tuned: 0.2, smuggled: 0.2 },
 		filled: 1,
@@ -85,7 +94,7 @@ const KITS: Record<KitId, Kit> = {
 	},
 	/** Small hunters that hang on with a tractor beam and keep their quarry from leaving. */
 	tethers: {
-		gun: ['tractor-beam', 'tractor-beam', 'scrambler', 'needler'],
+		gun: ['tractor-beam', 'tractor-beam', 'scrambler', 'needler', 'tank-piercer'],
 		turret: ['tractor-turret'],
 		filled: 1,
 		secondary: ['snare-launcher', 'anchor-launcher', 'emp-mine-layer']
@@ -248,6 +257,10 @@ function poolOf(list: OutfitId[], kit: Kit): OutfitId[] {
 		: list;
 	return kept.length ? kept : list;
 }
+
+/** What a ship's weapons are picked with. It comes from its ID, so that everyone sees the same guns on it. */
+export const fitRandom = (id: string): Random =>
+	seededRandom(Number(id.replace(/\D/g, '')) * 7919 + 13);
 
 /**
  * The weapons on a ship that nobody is playing: as many and as good as its tier and role give it,

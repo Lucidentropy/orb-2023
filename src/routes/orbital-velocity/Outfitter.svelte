@@ -21,6 +21,7 @@
 	import { passengersAboard } from '$lib/data/orbitalVelocity/missions';
 	import { outfitIcon } from '$lib/data/orbitalVelocity/outfitIcons';
 	import { statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+	import { comesOff } from '$lib/data/orbitalVelocity/spares';
 	import {
 		cantBuyOutfit,
 		fitValue,
@@ -43,9 +44,11 @@
 		SavedShip,
 		ShipClass,
 		ShipFit,
+		SpareChange,
 		SystemObject,
 		Weapon
 	} from '$lib/types/orbitalVelocity';
+	import Spares from './Spares.svelte';
 	import { SHAPES } from './ui/AmmoIcon.svelte';
 	import Blocks from './ui/Blocks.svelte';
 	import Gauges, { type Gauge } from './ui/Gauges.svelte';
@@ -97,9 +100,11 @@
 			tilt?: number
 		) => void;
 		onfit: (fit: ShipFit) => void;
+		/** Moves equipment to or from the pilot's storage and hold. Left out where nothing can be stored. */
+		onspares?: (change: SpareChange) => void;
 	}
 
-	let { ship, port, holdings, diagram, previewWeapon, onfit }: Props = $props();
+	let { ship, port, holdings, diagram, previewWeapon, onfit, onspares }: Props = $props();
 
 	let discount = $derived(port ? discountAt(port, holdings.standing) : 0);
 	/** The classes outfitters in this system stock, unless that's all of them. */
@@ -378,6 +383,8 @@
 		);
 	}
 
+	const store = (id: OutfitId, index?: number) => onspares?.({ do: 'stow', id, index, to: 'port' });
+
 	const amount = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 1 });
 
 	function lookAt({ id, group: its }: Outfit) {
@@ -435,6 +442,19 @@
 	{/each}
 {/snippet}
 
+{#snippet storeButton(id: OutfitId, index?: number)}
+	{#if port && onspares && comesOff(OUTFITS[id])}
+		<button
+			class="game-btn-secondary game-btn-icon"
+			aria-label="Store the {OUTFITS[id].name.toLowerCase()}{index === undefined
+				? ''
+				: ` from ${hardpoints[index].name.toLowerCase()}`}"
+			title="Take off and store here"
+			onclick={() => store(id, index)}>⤓</button
+		>
+	{/if}
+{/snippet}
+
 <div
 	class="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 max-xl:overflow-y-auto sm:px-5 xl:grid xl:grid-cols-[17rem_minmax(0,1fr)_22rem] xl:grid-rows-[minmax(0,1fr)]"
 >
@@ -480,6 +500,7 @@
 							onclick={() => move(slot, slots[at + 1].index)}>▶</button
 						>
 					{/if}
+					{@render storeButton(fitted, slot)}
 					<button
 						class="game-btn-secondary game-btn-icon"
 						aria-label="{takeOff} what’s in slot {at + 1}"
@@ -532,6 +553,7 @@
 							{/if}
 						</button>
 						{#if fitted}
+							{@render storeButton(fitted, index)}
 							<button
 								class="game-btn-secondary game-btn-icon"
 								aria-label="{takeOff} the {OUTFITS[
@@ -551,7 +573,7 @@
 			<h3 class="game-heading">Inside</h3>
 			<ul class="m-0 flex list-none flex-col gap-1.5 p-0" aria-label="Equipment on the ship">
 				{#each ship.outfits as id (id)}
-					<li class="m-0">
+					<li class="m-0 flex gap-1.5">
 						<button
 							class="game-tile"
 							aria-pressed={id === item?.id}
@@ -560,9 +582,18 @@
 							<span class="min-w-0 flex-1">{OUTFITS[id].name}</span>
 							<span class="shrink-0 text-sm text-orb-muted">{classOf(id)}</span>
 						</button>
+						{@render storeButton(id)}
 					</li>
 				{/each}
 			</ul>
+		{/if}
+		{#if port && onspares}
+			<Spares
+				{port}
+				{holdings}
+				placeFor={(spare) => placeFor(OUTFITS[spare.id])}
+				onchange={onspares}
+			/>
 		{/if}
 	</div>
 	{#if !item}

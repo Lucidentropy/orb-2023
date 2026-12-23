@@ -28,6 +28,8 @@ import { isStoryStep } from './missionStories';
 import { SIZE_CLASSES } from './sizeClasses';
 import { effectsOf, fuelCapacityOf, moveLaunchers, OUTFITS, readFit, stockFit } from './outfits';
 import { isLicense } from './prices';
+import { readLanguages } from './languages';
+import { readSpares, readStorage } from './spares';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
 import { portNamed } from './tribute';
 import { surveyedPlanet } from './survey';
@@ -37,6 +39,9 @@ import { findSystem, STARTING_SYSTEM } from './systems';
 export function newShip(shipClass: ShipClassId): SavedShip {
 	return { shipClass, stats: {}, ...stockFit(shipClass) };
 }
+
+/** Where equipment waits that was stored at a port that has left the game. */
+const STORAGE_HOME = { system: STARTING_SYSTEM.id, port: 'orb-station' };
 
 export const NEW_PILOT: PilotSave = {
 	system: STARTING_SYSTEM.id,
@@ -54,6 +59,9 @@ export const NEW_PILOT: PilotSave = {
 	licenses: [],
 	dominated: [],
 	hangar: [],
+	spares: [],
+	storage: [],
+	languages: {},
 	introduced: false
 };
 
@@ -86,6 +94,9 @@ export function readPilotSave(value: unknown): PilotSave {
 			? [...new Set(value.dominated.filter((id): id is string => !!portNamed(id)))]
 			: [],
 		hangar: readHangar(value.hangar),
+		spares: readSpares(value.spares),
+		storage: readStorage(value.storage, STORAGE_HOME),
+		languages: readLanguages(value.languages),
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
 	};

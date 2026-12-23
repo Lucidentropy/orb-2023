@@ -5,14 +5,17 @@ import type {
 	ShipClassId,
 	SystemObject,
 	Weapon,
+	WeaponEffect,
 	WeaponGuidance,
 	WeaponId,
 	WeaponSeeker,
 	OutfitGroup,
 	OutfitId
 } from '$lib/types/orbitalVelocity';
+import { AILMENTS } from './ailments';
 import type { CodexEdit, EditableKind } from './codexEdits';
 import { FACTIONS } from './factions';
+import { LANGUAGES, SPEECH } from './languages';
 import { RELATIONS } from './law';
 import { factionOf } from './regions';
 import { SHIP_MAKERS } from './makers';
@@ -150,6 +153,7 @@ export function weaponFacts(weapon: Weapon): [string, string][] {
 					] as [string, string]
 				]
 			: []),
+		...(weapon.effect ? [['Also', effectText(weapon.effect)] as [string, string]] : []),
 		...(weapon.stall
 			? [['Stops shields recharging', `${weapon.stall} s a hit`] as [string, string]]
 			: []),
@@ -157,7 +161,22 @@ export function weaponFacts(weapon: Weapon): [string, string][] {
 	];
 }
 
+const effectText = ({ kind, seconds }: WeaponEffect) =>
+	AILMENTS[kind].does + (seconds ? `, for ${seconds} s` : '');
+
 const listed = (names: string[], none: string) => names.join(', ') || none;
+
+/** What a faction's people speak, and how far a pilot gets with them in Common. */
+function speechText(id: FactionId): string {
+	const { language, fluent } = SPEECH[id];
+	const rest =
+		fluent >= 0.88
+			? 'and nearly all of them Common'
+			: fluent >= 0.65
+				? 'and most of them Common'
+				: 'and a little over half of them good Common';
+	return `${LANGUAGES[language].name}, ${rest}`;
+}
 
 /** Who a faction is and how it treats a pilot, as label and value pairs. */
 function factionFacts({ id, kind, seat, slogan, work, law }: Faction): [string, string][] {
@@ -171,6 +190,7 @@ function factionFacts({ id, kind, seat, slogan, work, law }: Faction): [string, 
 	return [
 		['Kind', kind],
 		['Run from', seat],
+		['Speaks', speechText(id)],
 		...(slogan ? [['Slogan', `“${slogan}”`] as [string, string]] : []),
 		['Runs', runs ? `${runs} ${runs === 1 ? 'system' : 'systems'}` : 'No systems of its own'],
 		['Allies', named(allies)],

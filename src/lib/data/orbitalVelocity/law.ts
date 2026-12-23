@@ -127,15 +127,15 @@ export function repairsCost(shipClass: ShipClassId): number {
 	return Math.round(Math.max(LAW.leastRepairs, asked) / 100) * 100;
 }
 
-/** The contraband a faction's patrol would find on a pilot: goods in the hold, and outfits on the ship. */
+/** The contraband a faction's patrol would find on a pilot: goods and spares in the hold, and outfits on the ship. */
 export function contrabandFor(
-	{ cargo, ship }: Pick<PilotSave, 'cargo' | 'ship'>,
+	{ cargo, ship, spares }: Pick<PilotSave, 'cargo' | 'ship' | 'spares'>,
 	faction: FactionId
 ): { goods: [GoodId, number][]; outfits: string[]; worth: number } {
 	const goods = (Object.entries(cargo) as [GoodId, number][]).filter(
 		([good, tons]) => tons > 0 && isContraband(good, faction)
 	);
-	const outfits = [...ship.mounts, ...ship.outfits].flatMap((id) =>
+	const outfits = [...ship.mounts, ...ship.outfits, ...spares.map(({ id }) => id)].flatMap((id) =>
 		id && OUTFITS[id].illegal?.includes(faction) ? [OUTFITS[id].name] : []
 	);
 	const worth = goods.reduce((sum, [good, tons]) => sum + GOODS[good].base * tons, 0);
@@ -143,7 +143,10 @@ export function contrabandFor(
 }
 
 /** Whether a pilot is carrying anything some lawful faction would fine them for. */
-export const carriesContraband = (pilot: Pick<PilotSave, 'cargo' | 'ship'>, faction: FactionId) => {
+export const carriesContraband = (
+	pilot: Pick<PilotSave, 'cargo' | 'ship' | 'spares'>,
+	faction: FactionId
+) => {
 	const { goods, outfits } = contrabandFor(pilot, faction);
 	return goods.length > 0 || outfits.length > 0;
 };

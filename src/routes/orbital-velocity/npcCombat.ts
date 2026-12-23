@@ -2,7 +2,7 @@ import { chatterLine, type ChatterFill, type ChatterKind } from '$lib/data/orbit
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { ESCORTS, escortShipId } from '$lib/data/orbitalVelocity/hiredEscorts';
 import type { HunterSquad } from '$lib/data/orbitalVelocity/hunters';
-import { npcBays, npcFit, type KitId } from '$lib/data/orbitalVelocity/loadouts';
+import { fitRandom, npcBays, npcFit, type KitId } from '$lib/data/orbitalVelocity/loadouts';
 import { weaponsOn, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 import {
@@ -23,7 +23,6 @@ import {
 	type Toughness
 } from '$lib/orbitalVelocity/combat';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
-import { seededRandom } from '$lib/orbitalVelocity/random';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import type {
 	SpawnKill,
@@ -291,6 +290,19 @@ export interface Census {
 	shots: number;
 }
 
+/** A ship that's flown here, as the Sandbox reports it. Shield and hull are 0 to 1. */
+export interface RosterShip {
+	id: string;
+	name: string;
+	ship: ShipClassId;
+	side: 'enemy' | 'ally' | 'neutral';
+	mood: Mood;
+	shield: number;
+	hull: number;
+	x: number;
+	y: number;
+}
+
 /** The player, as the ships fighting them see them. */
 export interface Foe extends SeenShip {
 	vx: number;
@@ -399,6 +411,8 @@ export class NpcCombat {
 	private due: { spawn: ShipSpawn; near: ShipState; at: number }[] = [];
 	/** Ships spawned in the Sandbox, and ships destroyed, since the player arrived. */
 	private tally = { spawned: 0, destroyed: 0 };
+	/** In the Sandbox, hostile ships can be told to go for the player's allies only. */
+	spectated = false;
 	/** How many ships each mission brought in, and how many of them are left. */
 	private quests = new Map<string, { left: number }>();
 	private escort: Escort | null = null;
@@ -421,8 +435,7 @@ export class NpcCombat {
 	private fighter(id: string, shipClass: ShipClassId, faction?: FactionId, kit?: KitId): Fighter {
 		let known = this.fighters.get(id);
 		if (known?.shipClass === shipClass) return known;
-		// Comes from the ship's ID, so that everyone sees the same guns on it.
-		const random = seededRandom(Number(id.replace(/\D/g, '')) * 7919 + 13);
+		const random = fitRandom(id);
 		const fit = npcFit(shipClass, random, faction, kit);
 		const { shield, health, mass } = SHIPS[shipClass].specs;
 		const weapons = weaponsOn({ shipClass, ...fit });
@@ -1388,11 +1401,14 @@ export class NpcCombat {
 			return !!one?.friendly && isAngry(one);
 		});
 		if (!craft.length) return player;
-		if (this.time - fighter.marked > MARK_EVERY) {
+		const lost = this.spectated && !craft.some(([id]) => id === fighter.mark);
+		if (lost || this.time - fighter.marked > MARK_EVERY) {
 			fighter.marked = this.time;
-			let nearest = Math.hypot(player.x - from.x, player.y - from.y) - player.size / 2;
+			let nearest = this.spectated
+				? Infinity
+				: Math.hypot(player.x - from.x, player.y - from.y) - player.size / 2;
 			fighter.mark = player.id;
-			if (Math.random() >= KEEPS_TO_PLAYER)
+			if (this.spectated || Math.random() >= KEEPS_TO_PLAYER)
 				for (const [id, ship] of craft) {
 					const far = Math.hypot(ship.x - from.x, ship.y - from.y);
 					if (far < nearest) [fighter.mark, nearest] = [id, far];
@@ -2004,6 +2020,39 @@ export class NpcCombat {
 			else count.leaving++;
 		}
 		return count;
+	}
+
+	/** Every ship flown here that isn't gone, for the Sandbox's reports. */
+	roster(): RosterShip[] {
+		return [...this.fighters.values()].flatMap((one): RosterShip[] => {
+			const { id, shipClass, flown, mood, friendly, squad } = one;
+			if (!flown || mood === 'gone') return [];
+			const { shield, health } = SHIPS[shipClass].specs;
+			return [
+				{
+					id,
+					name: this.infoOf(one)?.name ?? '',
+					ship: shipClass,
+					side: friendly ? 'ally' : squad || isAngry(one) ? 'enemy' : 'neutral',
+					mood,
+					shield: shield ? Math.round((one.shield / shield) * 100) / 100 : 0,
+					hull: Math.round((one.health / health) * 100) / 100,
+					x: Math.round(flown.x),
+					y: Math.round(flown.y)
+				}
+			];
+		});
+	}
+
+	/** Who can still fight on each side, and how many are on their way in. */
+	standing(): { enemies: number; allies: number; coming: number } {
+		let [enemies, allies] = [0, 0];
+		for (const one of this.fighters.values()) {
+			if (!one.flown || isDown(one) || one.mood === 'gone') continue;
+			if (one.friendly) allies++;
+			else if (isAngry(one)) enemies++;
+		}
+		return { enemies, allies, coming: this.due.reduce((sum, { spawn }) => sum + spawn.count, 0) };
 	}
 
 	/** How many squads of hunters are around. */

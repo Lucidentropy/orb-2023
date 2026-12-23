@@ -45,6 +45,14 @@ export interface Ailment {
 }
 export type Ailments = Partial<Record<AilmentKind, Ailment>>;
 
+/** The share of its whole hull that acid eats each second, so big ships feel it as much as small ones. */
+const CORRODES = 0.006;
+/** Fuel a holed tank loses each second, and the share of its thrust the ship loses with it. */
+export const LEAKS = { fuel: 4, drive: 0.2 };
+/** How much more a hit takes off a disrupted shield, as a share. */
+const DISRUPTED = 0.5;
+/** Effects that only get to a ship where a hit reaches its hull. */
+const ON_HULL: AilmentKind[] = ['corrode', 'leak'];
 /** The most a ship can be slowed, as a share of its speed. */
 const MOST_SLOW = 0.75;
 /** The share of an ailment's strength that wears off each second, once its time is up. */
@@ -141,7 +149,8 @@ export function takeHit(
 		return 'hull';
 	}
 	// A shot that glances off keeps most of its force.
-	let onShield = damage.shield * part * (weapon.ricochet ?? 1);
+	let onShield =
+		damage.shield * part * (weapon.ricochet ?? 1) * (1 + DISRUPTED * ailing(ship).disrupted);
 	let bleed = 0;
 	if (ship.strain && zone !== undefined)
 		({ drain: onShield, bleed } = strainHit(ship.strain, zone, onShield, weapon.strain));
@@ -150,7 +159,8 @@ export function takeHit(
 	const holed = bleed * (weapon.breach ?? 1);
 	hurtHull(ship, damage.hull * part * Math.max(through, holed, weapon.bypass ?? 0));
 	if (bleed) bare();
-	else if (effect) afflict(ship, effect, part * SHIELDED);
+	else if (effect && !ON_HULL.includes(effect.kind))
+		afflict(ship, effect, part * (effect.kind === 'disrupt' ? 1 : SHIELDED));
 	return bleed ? 'hull' : 'shield';
 }
 
@@ -179,7 +189,7 @@ export function ailing({ ailments }: Pick<Toughness, 'ailments'>) {
 	const level = (kind: AilmentKind) => ailments[kind]?.level ?? 0;
 	return {
 		/** The share of its thrust and top speed it has left. */
-		drive: 1 - level('slow'),
+		drive: (1 - level('slow')) * (1 - LEAKS.drive * level('leak')),
 		/** How many times as long its weapons take to reload. None fire while `offline`. */
 		reload: level('overheat') > 0.5 ? OVERHEATED : 1,
 		overheated: level('overheat') > 0.5,
@@ -187,12 +197,19 @@ export function ailing({ ailments }: Pick<Toughness, 'ailments'>) {
 		/** Held out of hyperspace. */
 		grounded: level('interdict') > 0.5,
 		/** How badly its instruments and aim are thrown off, 0 to 1. */
-		scrambled: level('scramble')
+		scrambled: level('scramble'),
+		/** How far gone its shield is, how badly its hull is being eaten, and how fast it leaks, 0 to 1. */
+		disrupted: level('disrupt'),
+		corroding: level('corrode'),
+		leaking: level('leak')
 	};
 }
 
 /** Wears a ship's ailments off, and has whatever is burning on its hull burn on. */
 function wearOff(ship: Toughness, dt: number): void {
+	// A derelict is spared, or the acid would break it up before anyone could board it.
+	const { corroding } = ailing(ship);
+	if (corroding && !isDerelict(ship)) hurtHull(ship, ship.hull * CORRODES * corroding * dt);
 	for (const kind of Object.keys(ship.ailments) as AilmentKind[]) {
 		const one = ship.ailments[kind]!;
 		if (one.left > 0) one.left -= dt;
@@ -218,7 +235,7 @@ export function mendsOf(
 
 /**
  * Mends a ship with one hit of a repair beam, `share` of it: its shield, its hull, and its parts
- * along with the hull. A derelict is past mending this way.
+ * along with the hull. It puts out fires, washes off acid and seals leaks too. A derelict is past mending this way.
  */
 export function mend(
 	ship: Toughness,
@@ -230,6 +247,7 @@ export function mend(
 	ship.shield = Math.min(most.shield, ship.shield + shield * share);
 	ship.health += Math.max(0, Math.min(most.health - ship.health, hull * share));
 	ship.burning.left = 0;
+	for (const kind of ON_HULL) delete ship.ailments[kind];
 	for (const part of SHIP_PARTS)
 		if (part !== 'internals')
 			ship.parts[part] = Math.min(1, ship.parts[part] + (hull * share) / (ship.hull || 1));

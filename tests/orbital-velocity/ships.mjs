@@ -30,7 +30,7 @@ const {
 	fuelCapacityOf,
 	toughnessOf
 } = await data('outfits');
-const { Condition, Afterburner } = await page('shipCondition.ts');
+const { Condition } = await page('shipCondition.ts');
 const { atRest, buildShipMesh, DETAIL_LEVELS, SHIP_FLOATS } = await page('modelMesh.ts');
 
 function checkMeshes(ids, checkDesign) {
@@ -135,7 +135,12 @@ describe('Saved pilots and options', () => {
 			{},
 			{ system: 'retired', landed: 'old-port', ship: { shipClass: 'obsolete' } }
 		]) {
-			assert.deepEqual(readPilotSave(raw), { ...NEW_PILOT, landed: null, introduced: true });
+			assert.deepEqual(readPilotSave(raw), {
+				...NEW_PILOT,
+				landed: null,
+				standing: {},
+				introduced: true
+			});
 		}
 	});
 	test('the first job fits a new pilot’s ship and pays on landing at Orb Prime', () => {
@@ -154,8 +159,8 @@ describe('Saved pilots and options', () => {
 	});
 	test('a valid dock, custom stats, equipment and fuel survive a JSON round trip', () => {
 		const save = {
-			system: 'home',
-			landed: 'orb-station',
+			...NEW_PILOT,
+			introduced: true,
 			ship: { ...newShip('shuttle'), stats: { maxSpeed: 590 }, outfits: ['fuel-tank'], fuel: 455 }
 		};
 		assert.deepEqual(readPilotSave(JSON.parse(JSON.stringify(save))), save);
@@ -330,20 +335,12 @@ describe('Ship condition', () => {
 		c.burnJump();
 		assert.equal(c.fuel, BASE_FUEL - JUMP_FUEL);
 	});
-	test('afterburner cannot restart partially charged or burn past empty', () => {
-		const boost = new Afterburner();
-		boost.light();
-		boost.step(AFTERBURNER.seconds / 2);
-		boost.stop();
-		boost.light();
-		assert.equal(boost.burning, false);
-		close(boost.charge, 0.5);
-		boost.step(AFTERBURNER.recharge);
-		boost.light();
-		assert.equal(boost.burning, true);
-		boost.step(AFTERBURNER.seconds + 1);
-		assert.equal(boost.charge, 0);
-		assert.equal(boost.burning, false);
+	test('the afterburner burns the fuel jumps use, and stops at an empty tank', () => {
+		const c = new Condition({ ...newShip('scout'), fuel: AFTERBURNER.fuel * 2 });
+		assert.equal(c.burnAfterburner(1), true);
+		close(c.fuel, AFTERBURNER.fuel);
+		assert.equal(c.burnAfterburner(5), false);
+		assert.equal(c.fuel, 0);
 	});
 });
 
@@ -413,7 +410,7 @@ describe('Mission classes', () => {
 	const offers = ports.flatMap(({ system, port }, i) =>
 		[0, 1, 2].flatMap((time) => boardAt(system, port, (time + i * 7) * MISSIONS.boardMs))
 	);
-	const save = (shipClass) => ({ ship: newShip(shipClass), cargo: {}, missions: [] });
+	const save = (shipClass) => ({ ship: newShip(shipClass), cargo: {}, missions: [], spares: [] });
 	const smallest = Object.values(SHIPS)
 		.filter(({ flags }) => !flags.stationary)
 		.sort((a, b) => a.stats.length - b.stats.length);

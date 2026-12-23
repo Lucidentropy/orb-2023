@@ -15,8 +15,16 @@ import {
 	salaryOf,
 	shipBribe
 } from '$lib/data/orbitalVelocity/law';
+import {
+	afterLesson,
+	LEARNING,
+	SPEECH,
+	speakingOdds,
+	wordLearned
+} from '$lib/data/orbitalVelocity/languages';
 import { roomFor } from '$lib/data/orbitalVelocity/missions';
-import { bootyOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
+import { bootyOf, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
+import { MOST_SPARES, spareName } from '$lib/data/orbitalVelocity/spares';
 import {
 	afterPaying,
 	boughtIn,
@@ -31,7 +39,7 @@ import {
 	swapCost,
 	techOf
 } from '$lib/data/orbitalVelocity/prices';
-import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
+import { OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
 import { counted, feltBy } from '$lib/data/orbitalVelocity/record';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { cantDemand, TRIBUTE, tributeDue, wavesOf } from '$lib/data/orbitalVelocity/tribute';
@@ -55,6 +63,8 @@ const DEALINGS = [
 	'pay',
 	'robbed',
 	'tribute',
+	'lesson',
+	'speak',
 	'gamble'
 ];
 
@@ -62,7 +72,15 @@ export const isDealing = (type: unknown): boolean =>
 	typeof type === 'string' && DEALINGS.includes(type);
 
 /** The least time between two reports of a kind, in ms. */
-const GAP = { scan: 4000, plunder: 300, scoop: 120, jettison: 120, pay: 800, robbed: 2000 };
+const GAP = {
+	scan: 4000,
+	plunder: 300,
+	scoop: 120,
+	jettison: 120,
+	pay: 800,
+	robbed: 2000,
+	talk: 800
+};
 /** The most tons one crate or one load put overboard can be. */
 const MOST_SCOOP = 60;
 
@@ -127,6 +145,8 @@ export function paidForDay(save: PilotSave): PilotSave {
 export class Dealings {
 	/** What each pilot has already taken off each ship this visit. */
 	private plundered = new Map<string, Set<string>>();
+	/** Who has already taught each pilot something, or heard them try, this visit. */
+	private talked = new Map<string, Set<string>>();
 	/** The port each pilot is fighting for tribute, and since when. */
 	private sieges = new Map<string, { port: string; at: number }>();
 
@@ -134,6 +154,7 @@ export class Dealings {
 
 	forget(id: string): void {
 		this.plundered.delete(id);
+		this.talked.delete(id);
 		this.sieges.delete(id);
 	}
 
@@ -161,6 +182,10 @@ export class Dealings {
 				return this.robbed(id, save, factionOf(update.faction));
 			case 'tribute':
 				return this.tribute(id, save, update.port, update.step);
+			case 'lesson':
+				return this.lesson(id, save, update.ship, factionOf(update.faction));
+			case 'speak':
+				return this.speak(id, save, update);
 			case 'gamble':
 				return this.gamble(id, save, update.stake);
 		}
@@ -238,13 +263,14 @@ export class Dealings {
 
 	private plunder(id: string, save: PilotSave, update: Record<string, unknown>): void {
 		const { ship, shipClass, take } = update;
+		const piece = take === 'gear' ? Number(update.piece) : undefined;
+		const key = piece === undefined ? `${ship}:${take}` : `${ship}:gear:${piece}`;
 		if (typeof ship !== 'string' || ship.length > 64 || !isShipClass(shipClass)) return;
 		if (!this.room.placeOf(id)?.system || !this.room.due(id, 'plunder', GAP.plunder)) return;
 		const faction = factionOf(update.faction);
 		const taken = this.plundered.get(id) ?? new Set<string>();
 		this.plundered.set(id, taken);
-		if (taken.has(`${ship}:${take}`))
-			return this.room.refuse(id, 'There’s nothing more of that aboard');
+		if (taken.has(key)) return this.room.refuse(id, 'There’s nothing more of that aboard');
 		const first = ![...taken].some((key) => key.startsWith(`${ship}:`));
 		const booty = bootyOf(ship, shipClass, faction);
 		const say = (text: string, fuel?: number) =>
@@ -253,7 +279,8 @@ export class Dealings {
 				ship,
 				take: take as 'credits',
 				text,
-				...(fuel ? { fuel } : {})
+				...(fuel ? { fuel } : {}),
+				...(piece === undefined ? {} : { piece })
 			});
 		let next = save;
 		if (take === 'credits') {
@@ -294,8 +321,17 @@ export class Dealings {
 			next = { ...save, ship: loaded };
 			this.room.send(id, { type: 'rounds', rounds: loaded.rounds });
 			say('Carried their spare rounds across');
+		} else if (piece !== undefined) {
+			const spare = gearOf(ship, shipClass, faction)[piece];
+			if (!spare) return;
+			if (save.spares.length >= MOST_SPARES)
+				return this.room.refuse(id, 'There are too many spares in your hold already');
+			const over = spareMass(spare) - roomFor(save, null);
+			if (over > 0) return this.room.refuse(id, `Needs ${over} t more space in your hold`);
+			next = { ...save, spares: [...save.spares, spare] };
+			say(`Took the ${spareName(spare).toLowerCase()} across to your hold`);
 		} else return;
-		taken.add(`${ship}:${take}`);
+		taken.add(key);
 		if (first)
 			next = {
 				...next,
@@ -402,6 +438,59 @@ export class Dealings {
 			record: counted(save.record, { portsDominated: 1 })
 		});
 		room.send(id, { type: 'tribute', port: port.id, step: 'won' });
+	}
+
+	/** Whether a pilot hasn't talked to someone this way yet. From now on they have. */
+	private firstTalk(id: string, key: string): boolean {
+		const talked = this.talked.get(id) ?? new Set<string>();
+		this.talked.set(id, talked);
+		if (talked.has(key)) return false;
+		talked.add(key);
+		return true;
+	}
+
+	/** A ship's crew teaches the pilot a bit of their language, once each visit. */
+	private lesson(id: string, save: PilotSave, ship: unknown, faction: FactionId | null): void {
+		if (typeof ship !== 'string' || ship.length > 64 || !faction) return;
+		if (!this.room.due(id, 'talk', GAP.talk)) return;
+		const { language } = SPEECH[faction];
+		const before = save.languages[language] ?? 0;
+		if (before >= LEARNING.most)
+			return this.room.refuse(id, 'You already speak it as well as they do');
+		if (!this.firstTalk(id, `lesson:${ship}`))
+			return this.room.refuse(id, 'They’ve taught you all they have time for');
+		const skill = afterLesson(before);
+		const word = wordLearned(language, before, skill);
+		this.room.keep(id, { ...save, languages: { ...save.languages, [language]: skill } });
+		this.room.send(id, { type: 'taught', ship, language, skill, ...(word ? { word } : {}) });
+	}
+
+	/** The pilot tries to win a ship or a port over in its own language. Everyone hears them out once, ports once a day. */
+	private speak(id: string, save: PilotSave, update: Record<string, unknown>): void {
+		const system = this.room.placeOf(id)?.system;
+		const port = system?.objects.find((object) => object.landable && object.id === update.port);
+		const faction = port ? portFaction(port) : factionOf(update.faction);
+		const to = port ? port.id : update.ship;
+		if (!faction || typeof to !== 'string' || to.length > 64) return;
+		const { language } = SPEECH[faction];
+		const skill = save.languages[language] ?? 0;
+		const odds = speakingOdds(skill);
+		if (!odds) return this.room.refuse(id, 'You don’t know enough of it to say anything yet');
+		if (!this.room.due(id, 'talk', GAP.talk)) return;
+		if (!this.firstTalk(id, `speak:${to}${port ? `:${save.day}` : ''}`))
+			return this.room.refuse(id, 'They’ve heard you try already');
+		const worked = Math.random() < odds;
+		if (worked)
+			this.room.keep(id, {
+				...save,
+				languages: { ...save.languages, [language]: Math.min(LEARNING.most, skill + 1) },
+				standing:
+					(save.standing[faction] ?? 0) < LEARNING.mostFavor
+						? feltBy(save.standing, faction, LEARNING.favor)
+						: save.standing
+			});
+		this.room.send(id, { type: 'spoke', to, language, worked });
+		if (worked && port) this.room.send(id, { type: 'cleared', port: port.id });
 	}
 
 	private gamble(id: string, save: PilotSave, stake: unknown): void {

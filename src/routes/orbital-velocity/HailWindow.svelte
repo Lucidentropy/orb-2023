@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import type { MissionOffer, SystemObject } from '$lib/types/orbitalVelocity';
+	import type { Voice } from '$lib/types/ovLanguages';
 
 	/** Something to say to whoever answered, or to do aboard a ship. */
 	export interface HailOption {
@@ -9,6 +10,16 @@
 		action: () => void;
 	}
 
+	/** A piece of equipment aboard a boarded ship. */
+	export interface Loot {
+		id: string;
+		name: string;
+		tons: number;
+		/** Why it can't come along, if it can't. */
+		why: string | null;
+		take: () => void;
+	}
+
 	/** A ship or a port that answered. */
 	export interface Hail {
 		id: string;
@@ -16,6 +27,12 @@
 		/** Its class and who it flies for. */
 		detail: string;
 		text: string;
+		/** What whoever answered speaks. Left out for those there's nothing to say about. */
+		voice?: Voice | null;
+		/** They've explained what they said. */
+		translated?: boolean;
+		/** The pilot is aboard, looking through the lockers. */
+		boarded?: boolean;
 		/** What came of the last thing the pilot tried, or what's aboard. */
 		note?: string;
 		options?: HailOption[];
@@ -31,12 +48,18 @@
 </script>
 
 <script lang="ts">
+	import { heard, LANGUAGES, skillName } from '$lib/data/orbitalVelocity/languages';
+	import type { PilotHoldings } from '$lib/types/orbitalVelocity';
 	import MissionOfferCard from './MissionOfferCard.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 
 	interface Props {
 		hail: Hail;
 		day: number;
+		/** How much of each language the pilot knows. */
+		languages: PilotHoldings['languages'];
+		/** What's left to take off a boarded ship, besides what's in `options`. */
+		loot: Loot[];
 		/** Why the pilot can't take the mission on offer, if they can't. */
 		why: string | null;
 		/** Draws the ship on a square canvas this many CSS pixels wide. */
@@ -48,7 +71,17 @@
 		onclose: () => void;
 	}
 
-	let { hail, day, why, picture, onaccept, ondecline, oncapture, onclose }: Props = $props();
+	let { hail, day, languages, loot, why, picture, onaccept, ondecline, oncapture, onclose }: Props =
+		$props();
+
+	const COMMON = {
+		fluent: 'and good Common',
+		some: 'and a little Common',
+		none: 'but no Common'
+	};
+
+	let skill = $derived(hail.voice ? (languages[hail.voice.language] ?? 0) : 0);
+	let words = $derived(heard(hail.text, hail.voice, skill));
 
 	const SIZE = 120;
 
@@ -66,12 +99,49 @@
 		<div class="flex items-center gap-4">
 			<canvas class="game-well size-30 shrink-0" aria-hidden="true" {@attach draw}></canvas>
 			<div class="flex flex-col gap-2" role="status">
-				<p class="m-0 text-xl text-white">“{hail.text}”</p>
+				<p class="m-0 text-xl text-white">
+					“{#each words as { text, foreign }, at (at)}{#if foreign}<i class="text-orb-muted"
+								>{text}</i
+							>{:else}{text}{/if}{/each}”
+				</p>
+				{#if hail.voice}
+					<p class="m-0 text-sm text-orb-muted">
+						Speaks {LANGUAGES[hail.voice.language].name}, {COMMON[hail.voice.common]}. Your
+						{LANGUAGES[hail.voice.language].name}: {skillName(skill).toLowerCase()}, {skill}%.
+					</p>
+				{/if}
+				{#if hail.translated && words.some(({ foreign }) => foreign)}
+					<p class="m-0 text-orb-highlight">It means “{hail.text}”</p>
+				{/if}
 				{#if hail.note}
 					<p class="m-0 text-orb-muted">{hail.note}</p>
 				{/if}
 			</div>
 		</div>
+		{#if loot.length}
+			<section class="m-0 flex flex-col gap-2 border-t border-border-faint pt-4">
+				<h3 class="game-heading m-0">Equipment aboard</h3>
+				<ul class="m-0 grid list-none gap-1.5 p-0 sm:grid-cols-2">
+					{#each loot as { id, name, tons, why, take } (id)}
+						<li class="game-item m-0 flex items-center gap-3">
+							<span class="min-w-0 flex-1">
+								<span class="block leading-tight text-white">{name}</span>
+								<span class="text-sm text-orb-muted">{why ?? `${tons} t`}</span>
+							</span>
+							<button
+								class="game-btn-secondary game-btn-small"
+								aria-label="Take the {name}"
+								disabled={!!why}
+								onclick={take}>Take</button
+							>
+						</li>
+					{/each}
+				</ul>
+				<p class="m-0 text-sm text-orb-muted">
+					It goes in your hold. An outfitter can fit it, store it or buy it.
+				</p>
+			</section>
+		{/if}
 		{#if hail.offer}
 			{@const offer = hail.offer}
 			<div class="border-t border-border-faint pt-4">

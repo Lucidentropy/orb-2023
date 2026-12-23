@@ -15,6 +15,7 @@ import type {
 	ShipFit,
 	ShipLook,
 	ShipSpecs,
+	Spare,
 	Weapon,
 	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
@@ -273,7 +274,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'fuel-scoop',
 		group: 'engines',
 		name: 'Fuel scoop',
-		description: 'Gathers the thin gas between planets into the tanks. Slowly, but it never stops.',
+		description:
+			'Gathers the thin gas between planets into the tanks. Slowly out in the dark, and many times faster close to a star, most of all a big bright one.',
 		mass: 4,
 		price: 24000,
 		mount: null,
@@ -931,6 +933,42 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		price: 58000,
 		mount: 'gun',
 		weapon: 'scrambler',
+		effects: {}
+	},
+	corroder: {
+		id: 'corroder',
+		group: 'guns',
+		name: 'Corroder',
+		description:
+			'Spits globs of acid. On bare hull they keep eating for a while after they land, and a big hull loses as much of itself as a small one.',
+		mass: 4,
+		price: 64000,
+		mount: 'gun',
+		weapon: 'corroder',
+		effects: {}
+	},
+	'tank-piercer': {
+		id: 'tank-piercer',
+		group: 'guns',
+		name: 'Tank piercer',
+		description:
+			'A long, thin dart that goes for the fuel tanks. A holed ship leaks fuel and loses some of its thrust until it seals.',
+		mass: 5,
+		price: 72000,
+		mount: 'gun',
+		weapon: 'tank-piercer',
+		effects: {}
+	},
+	disruptor: {
+		id: 'disruptor',
+		group: 'guns',
+		name: 'Disruptor',
+		description:
+			'Does little by itself. A shield it hits gives way much faster to everything else for a few seconds.',
+		mass: 5,
+		price: 82000,
+		mount: 'gun',
+		weapon: 'disruptor',
 		effects: {}
 	},
 	'breach-turret': {
@@ -1621,6 +1659,10 @@ export function mountMass({ mounts, editions }: ShipFit, index: number): number 
 	const edition = editions?.[index];
 	return Math.round(OUTFITS[outfit].mass * (edition ? WEAPON_EDITIONS[edition].mass : 1));
 }
+
+/** Tons a piece of equipment takes up in a hold, which is never nothing. */
+export const spareMass = ({ id, edition }: Spare): number =>
+	Math.max(1, Math.round(OUTFITS[id].mass * (edition ? WEAPON_EDITIONS[edition].mass : 1)));
 
 /** Tons of upgrades on a ship. */
 export function spaceUsed(fit: ShipFit): number {
