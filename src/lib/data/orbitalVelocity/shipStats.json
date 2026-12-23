@@ -356,6 +356,27 @@
 		"lean": 0.08,
 		"length": 690
 	},
+	"nutcracker": {
+		"maxSpeed": 225,
+		"acceleration": 66,
+		"turnRate": 0.3665,
+		"lean": 0.1,
+		"length": 540
+	},
+	"truncheon": {
+		"maxSpeed": 680,
+		"acceleration": 400,
+		"turnRate": 2.5307,
+		"lean": 0.6,
+		"length": 104
+	},
+	"bellwether": {
+		"maxSpeed": 290,
+		"acceleration": 100,
+		"turnRate": 0.6458,
+		"lean": 0.18,
+		"length": 320
+	},
 	"threshold": {
 		"maxSpeed": 270,
 		"acceleration": 85,

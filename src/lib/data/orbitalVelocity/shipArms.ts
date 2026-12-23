@@ -148,6 +148,15 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 			'breach-turret'
 		]
 	},
+	nutcracker: {
+		gun: ['mass-driver', 'plasma-cannon'],
+		turret: ['plasma-turret', 'flak-turret', 'point-defense']
+	},
+	truncheon: { gun: ['autocannon', 'pulse-laser'], turret: ['tractor-turret'] },
+	bellwether: {
+		gun: ['emp-launcher'],
+		turret: ['ion-turret', 'repair-turret', 'point-defense']
+	},
 
 	threshold: { gun: ['phase-cannon'], turret: ['phase-turret', 'ion-turret'] },
 	'late-show': { gun: ['laser'], turret: ['laser-turret'] },

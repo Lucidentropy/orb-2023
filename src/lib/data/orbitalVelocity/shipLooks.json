@@ -156,6 +156,18 @@
 		"panelLines": 0.55,
 		"wear": 0.25
 	},
+	"nutcracker": {
+		"panelLines": 0.5,
+		"wear": 0.2
+	},
+	"truncheon": {
+		"panelLines": 0.5,
+		"wear": 0.15
+	},
+	"bellwether": {
+		"panelLines": 0.4,
+		"wear": 0.05
+	},
 	"threshold": {},
 	"late-show": {
 		"panelLines": 0.51,

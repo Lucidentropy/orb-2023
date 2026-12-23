@@ -246,7 +246,7 @@ These turn up on nearly every comparison chart, and players will recognize them.
 | Resource collector | *Homeworld*, 1999 | Yellow and gray slab with an open mouth | Medium | A | Yes |
 | Needleship | *Homeworld*, 1999 | Enormous thin spindle | Supercapital | A | No |
 | Rifter | *EVE Online*, 2003 | Rusty, uneven, with long blades of scrap metal | Light | A | Yes |
-| Megathron | *EVE Online*, 2003 | Heavy gray-green hull with a split, open jaw | Heavy | A | Yes |
+| Megathron (built as the Nutcracker, an ordinary ship) | *EVE Online*, 2003 | Heavy gray-green hull with a split, open jaw | Heavy | A | Yes |
 | Machariel | *EVE Online*, 2003 | Long, hunched, dark hull with a hooked nose | Heavy | A | Yes |
 | Avatar | *EVE Online*, 2005 | Bronze dome on a thick stalk, like a mushroom on its side | Supercapital | B | Yes |
 | Colossus | *FreeSpace 2*, 1999 | Dark green, thick forward body, narrow waist and heavy stern | Supercapital | A | Yes |

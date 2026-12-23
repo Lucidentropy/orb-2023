@@ -41,6 +41,9 @@ import { FAIRWIND } from './fairwind';
 import { FIELD_TRIP } from './fieldTrip';
 import * as homage from './homageShips';
 import { JAWBONE } from './jawbone';
+import { NUTCRACKER } from './nutcracker';
+import { TRUNCHEON } from './truncheon';
+import { BELLWETHER } from './bellwether';
 import { HAMBONE, KNUCKLEBONE, WISHBONE } from './jawboneEscorts';
 import { KINGFISHER } from './kingfisher';
 import { LANCET } from './lancet';
@@ -186,6 +189,9 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	mortar: shipClass(catalog.mortar),
 	caravan: shipClass(catalog.caravan),
 	crucible: shipClass(catalog.crucible),
+	nutcracker: shipClass(NUTCRACKER),
+	truncheon: shipClass(TRUNCHEON),
+	bellwether: shipClass(BELLWETHER),
 	threshold: shipClass(THRESHOLD),
 	'late-show': shipClass(LATE_SHOW),
 	'night-dial': shipClass(nightDial),

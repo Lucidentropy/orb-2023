@@ -99,6 +99,7 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 			gunboat: 2,
 			fighter: 2,
 			bailiff: 3,
+			truncheon: 2,
 			warden: 2,
 			sextant: 1,
 			doorstop: 1
@@ -108,7 +109,15 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	'capital-fleets': {
 		name: 'Capital fleets',
 		description: 'Cruisers and bigger, seldom seen outside the most important systems.',
-		ships: { cruiser: 2, battlecruiser: 2, dreadnought: 1, crucible: 1, mortar: 1 },
+		ships: {
+			cruiser: 2,
+			battlecruiser: 2,
+			dreadnought: 1,
+			crucible: 1,
+			nutcracker: 1,
+			bellwether: 1,
+			mortar: 1
+		},
 		fleets: ['cruiser', 'battlecruiser', 'dreadnought']
 	}
 };

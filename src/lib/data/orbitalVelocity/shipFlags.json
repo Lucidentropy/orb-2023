@@ -560,6 +560,39 @@
 		"allowRandomPalette": true,
 		"takesLivery": true
 	},
+	"nutcracker": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": true
+	},
+	"truncheon": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": true
+	},
+	"bellwether": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": true
+	},
 	"threshold": {
 		"canHaveHangarBay": true,
 		"fitsInHangarBay": false,

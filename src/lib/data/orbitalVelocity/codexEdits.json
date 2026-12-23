@@ -178,6 +178,15 @@
 		"crucible": {
 			"purpose": "Armored cruiser"
 		},
+		"nutcracker": {
+			"purpose": "Close-range battleship"
+		},
+		"truncheon": {
+			"purpose": "Fast patrol gunship"
+		},
+		"bellwether": {
+			"purpose": "Fleet command ship"
+		},
 		"wren": {
 			"name": "Wren",
 			"description": "An old mid-bulk transport that has been patched more times than it has been paid. Nine crew, one working stove and a very loyal pilot. \n\nnote : do not update this ship ever.",

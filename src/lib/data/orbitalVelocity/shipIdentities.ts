@@ -105,5 +105,11 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	caravan:
 		'A broad freighter with three landing pads on its roof and its sides lined with rows of small fighter bays, each closed by a glowing blue forcefield.',
 	crucible:
-		'A massive Harrow armored cruiser with a separate armored hull on each side to take the first hits, flat faces, thick plate and no wings.'
+		'A massive Harrow armored cruiser with a separate armored hull on each side to take the first hits, flat faces, thick plate and no wings.',
+	nutcracker:
+		'A heavy gray-green warship split at the bow into two tall, arched jaws full of guns, with ribbed galleries on their outer sides, a narrow waist, a blocky drive section and a small sensor tower with two ears.',
+	truncheon:
+		'A hunched olive patrol gunship: a dark bow that hooks down to a low point, a tall sensor block on its back, a stern that thins to a boom and narrow wings that sweep back and droop.',
+	bellwether:
+		'A fleet command ship like a great pale bird: a smooth curved beak over a dark jaw, two pale capsules along its back, and dark ribbed wings that end in curved blades.'
 };

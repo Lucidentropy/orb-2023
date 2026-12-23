@@ -56,7 +56,8 @@ test('Sund ships have working drives, weapon seats and finite triangles at every
 test('Catalog ships are on sale, with drives, weapon seats and three detail levels', () => {
 	checkMeshes([
 		'dinghy', 'jitney', 'handcart', 'doorstop', 'azimuth', 'zenith', 'picket', 'sledge', 'bailiff',
-		'transit', 'sextant', 'chandler', 'warden', 'drover', 'mortar', 'caravan', 'crucible'
+		'transit', 'sextant', 'chandler', 'warden', 'drover', 'mortar', 'caravan', 'crucible', 'nutcracker',
+		'truncheon', 'bellwether'
 	], ({ special, id }) => assert.notEqual(special, true, id));
 });
 
