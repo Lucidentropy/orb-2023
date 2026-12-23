@@ -577,9 +577,13 @@
 	/* A dark edge around the words, so they can be read over a bright planet. */
 	.item {
 		--edge: 0 0 2px black, 0 0 5px black, 0 0 0.75rem rgb(0 0 0 / 0.85);
-		text-shadow: var(--edge);
 		top: calc(50% + (var(--y) - 1.375) * 1rem);
 		left: calc((var(--middle) + sqrt(var(--ring) * var(--ring) - var(--y) * var(--y)) + 1) * 1rem);
+	}
+
+	.entry,
+	.item .choice {
+		text-shadow: var(--edge);
 	}
 
 	.entry {
