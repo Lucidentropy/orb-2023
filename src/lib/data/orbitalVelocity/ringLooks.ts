@@ -11,7 +11,9 @@ type NewSettings =
 	| 'rocks'
 	| 'rockSize'
 	| 'sparkle'
-	| 'glow';
+	| 'glow'
+	| 'spokes'
+	| 'shepherd';
 
 /** Rings as they may be in a system's file, where older ones have fewer settings. */
 export type SavedRings = Omit<PlanetRings, NewSettings | 'colors'> &
@@ -31,7 +33,9 @@ const PLAIN: Pick<PlanetRings, NewSettings> = {
 	rocks: 0,
 	rockSize: 0.03,
 	sparkle: 0,
-	glow: 0
+	glow: 0,
+	spokes: 0,
+	shepherd: 0
 };
 
 export function fillRings(saved: SavedRings): PlanetRings {

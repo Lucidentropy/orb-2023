@@ -1942,6 +1942,14 @@ export interface TerranSurface extends SurfaceBase {
 	water: number;
 	/** 0 is no ice caps, 1 reaches far from the poles. */
 	iceCaps: number;
+	/** How high the long mountain chains stand, 0 to 1. 0 is none. */
+	ranges: number;
+	/** How far down the mountains the snow comes, 0 to 1. */
+	snow: number;
+	/** How many rivers and lakes the land has, 0 to 1. */
+	rivers: number;
+	/** How far from the poles the cold, bare ground reaches, 0 to 1. */
+	tundra: number;
 	colors: Record<'deep' | 'shallow' | 'sand' | 'lush' | 'dry' | 'rock' | 'ice', LinearColor>;
 }
 
@@ -1956,6 +1964,12 @@ export interface GasSurface extends SurfaceBase {
 	storms: number;
 	/** How far the bands slide past each other, in radians. */
 	flow: number;
+	/** How clearly a six-sided jet and a vortex show at each pole, 0 to 1. */
+	polar: number;
+	/** How much a high haze hides the bands, 0 to 1, as on an ice giant. */
+	haze: number;
+	/** How many bright streaks of cloud ride over everything else, 0 to 1. */
+	streaks: number;
 	colors: Record<'primary' | 'secondary' | 'accent' | 'storm', LinearColor>;
 }
 
@@ -1968,6 +1982,12 @@ export interface CrateredSurface extends SurfaceBase {
 	/** Extra young craters with bright rays. */
 	fresh: number;
 	roughness: number;
+	/** Roughly how much is smooth plain that has covered its craters over, 0 to 1. */
+	smooth: number;
+	/** How much the ground shines like bare metal, 0 to 1. */
+	metal: number;
+	/** The size of one giant impact basin with rings of mountains around it, 0 to 1. 0 is none. */
+	basin: number;
 	/** Highlands, the dark plains between them, and freshly thrown dust. */
 	colors: Record<'primary' | 'secondary' | 'dust', LinearColor>;
 }
@@ -1979,6 +1999,13 @@ export interface DuneSurface extends SurfaceBase {
 	dunes: number;
 	/** Roughly how much bare rock there is, 0 to 1. */
 	rock: number;
+	craters: number;
+	/** How deep the long rifts are cut, 0 to 1. 0 is none. */
+	canyons: number;
+	/** How many wide volcanoes there are. */
+	volcanoes: number;
+	/** Roughly how much is pale, cracked salt flat where a sea dried up, 0 to 1. */
+	flats: number;
 	colors: Record<'primary' | 'secondary' | 'crest' | 'rock', LinearColor>;
 }
 
@@ -1995,6 +2022,10 @@ export interface LavaSurface extends SurfaceBase {
 export interface IceSurface extends SurfaceBase {
 	type: 'ice';
 	cracks: number;
+	/** How clearly a set of long parallel fractures shows near the south pole, 0 to 1. */
+	stripes: number;
+	/** How much of the ice is broken into jumbled blocks, 0 to 1. */
+	chaos: number;
 	colors: Record<'primary' | 'secondary' | 'crack', LinearColor>;
 }
 
@@ -2017,6 +2048,18 @@ export interface StarSurface extends SurfaceBase {
 	flareWidth: number;
 	/** Seconds a flare lasts, give or take. */
 	flareTime: number;
+	/** How much of it is dark spots, 0 to 1. */
+	spots: number;
+	/** How far spinning fast has flattened it, as a share of its height. Its poles are hotter than its middle. */
+	oblate: number;
+	/** How thick a disc of gas and dust circles it, 0 to 1, and how far out the disc reaches, in its radii. */
+	disc: number;
+	discSize: number;
+	/** The radius of a small star that circles it, in its radii, and how far out. 0 is none. */
+	companion: number;
+	companionFar: number;
+	/** How much gas the small star pulls off it, 0 to 1. */
+	stream: number;
 	colors: Record<'hot' | 'primary' | 'secondary' | 'light', LinearColor>;
 }
 
@@ -2061,6 +2104,10 @@ export interface PlanetRings {
 	sparkle: number;
 	/** How much they shine by themselves, also in the planet's shadow. */
 	glow: number;
+	/** How dark the smudges are that reach across the rings like spokes, 0 to 1. */
+	spokes: number;
+	/** How big a moon rides in the widest gap, 0 to 1, rippling the gap's edges behind it. 0 is none. */
+	shepherd: number;
 	/** Leans the rings toward the viewer, away from the planet's equator. */
 	tilt: number;
 	/** Turns them clockwise on screen. */
@@ -2076,6 +2123,60 @@ export interface PlanetLook {
 	/** Null for a planet that nobody lives on, or that keeps its lights off. */
 	cities: PlanetCities | null;
 	moonlets: PlanetMoonlets | null;
+	features: PlanetFeatures | null;
+}
+
+/**
+ * Things only some planets have, on top of any type of ground. Each one is off at 0. Stars have
+ * none of them.
+ */
+export interface PlanetFeatures {
+	seed: number;
+	/** How far caps reach from the poles toward the equator, 0 to 1. */
+	caps: number;
+	/** How large the patch is on the side that faces the sun, 0 to 1, for a planet that never turns away from it. */
+	sunSide: number;
+	/** How much that patch glows, for one that's molten rather than thawed. */
+	sunSideGlow: number;
+	/** How ragged the edges of the caps and the patch are, 0 to 1. */
+	ragged: number;
+	/** How bright the lights around the poles are. */
+	aurora: number;
+	/** How much the planet glows with its own heat. */
+	heat: number;
+	/** How often lightning flashes on the dark side, 0 to 1. */
+	lightning: number;
+	/** How many vents throw plumes up, and how high the tallest gets, in planet radii. */
+	plumes: number;
+	plumeHeight: number;
+	/** How much the poles and patches of the ground are stained, 0 to 1. */
+	stain: number;
+	/** How dark one half of the planet is next to the other, 0 to 1. */
+	twoFaced: number;
+	/** How bright the seas, or the ground where there are none, glow on the dark side. */
+	nightGlow: number;
+	/** How bright a thin glow is along the dark edge of the air. */
+	airglow: number;
+	/** How long a tail of gas streams away from the star, in planet radii. */
+	escape: number;
+	/** How many small moons circle close by, up to 3. Their shadows cross the planet. */
+	moons: number;
+	/** The radius of the largest of them, in planet radii. */
+	moonSize: number;
+	colors: Record<
+		| 'caps'
+		| 'sunSide'
+		| 'aurora'
+		| 'heat'
+		| 'plumes'
+		| 'stain'
+		| 'darkFace'
+		| 'nightGlow'
+		| 'airglow'
+		| 'escape'
+		| 'moons',
+		LinearColor
+	>;
 }
 
 /**
@@ -2124,6 +2225,14 @@ export interface PlanetAtmosphere {
 	thickness: number;
 	/** Strength of the haze, 0 to 1. */
 	haze: number;
+	/** How much the air hides the ground, 0 to 1. At 1 only the top of the air shows. */
+	veil: number;
+	/** How clearly that air shows in layers, 0 to 1. */
+	layers: number;
+	/** How much of the ground dust storms hide, 0 to 1. At 1 the whole planet is under one. */
+	dust: number;
+	/** How red the light is along the edge of day, 0 to 1. */
+	sunset: number;
 	clouds: {
 		seed: number;
 		/** 0 is nearly clear, 1 is overcast. */
@@ -2131,6 +2240,12 @@ export interface PlanetAtmosphere {
 		color: LinearColor;
 		/** Radians per second on top of the planet's own spin. */
 		drift: number;
+		/** How many spiral storms there are. */
+		cyclones: number;
+		/** How much the clouds gather into belts around the equator and the middle latitudes, 0 to 1. */
+		bands: number;
+		/** How much thin, streaky cloud rides above the rest at its own speed, 0 to 1. */
+		high: number;
 	} | null;
 	/** A see-through layer around everything else, the clouds included. */
 	shell: {

@@ -36,6 +36,18 @@ float outOfShade(vec3 point) {
 }
 `;
 
+/**
+ * The direction square to something flat around a planet, such as its rings, as seen by the viewer.
+ * It follows the equator of `basis` until it's leaned toward the viewer by `tilt` or turned by `angle`.
+ */
+export function leanedAxis(basis: number[], tilt: number, angle: number): number[] {
+	const [x, y, z] = [0, 1, 2].map(
+		(i) => basis[3 + i] * Math.cos(tilt) + basis[6 + i] * Math.sin(tilt)
+	);
+	const [c, s] = [Math.cos(angle), Math.sin(angle)];
+	return [x * c + y * s, y * c - x * s, z];
+}
+
 /** Spin axis and two directions square to it, turned around it by `turn` radians, as a column-major matrix. */
 export function axisBasis([x, y, z]: [number, number, number], turn = 0): number[] {
 	const length = Math.hypot(x, y, z);

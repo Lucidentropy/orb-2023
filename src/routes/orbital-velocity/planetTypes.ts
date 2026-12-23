@@ -15,6 +15,7 @@ import {
 	TERRAN_HEIGHT
 } from './planetBakes';
 import { seededRandom, type Random } from '$lib/orbitalVelocity/random';
+import type { DetailKind } from './planetDetail';
 
 export type UniformValue = number | readonly number[];
 export type Uniforms = Record<string, UniformValue>;
@@ -34,10 +35,31 @@ export interface PlanetRecipe {
 	floor: number;
 	/** For drawing the surface. */
 	lighting: Uniforms;
+	/** The fine ground that shows once the planet is large on screen. */
+	detail: DetailKind;
 }
 
 const NO_FLOOR = -10;
-const MATTE: Uniforms = { uGlint: 0, uGlow: [0, 0, 0], uSoftness: 0, uFlow: 0, uFlowBands: 0 };
+const MATTE: Uniforms = {
+	uSheen: 0,
+	uGlint: 0,
+	uGlow: [0, 0, 0],
+	uSoftness: 0,
+	uFlow: 0,
+	uFlowBands: 0
+};
+
+/**
+ * A type's fine ground: how often it repeats along the radius, how much its slopes and its shades
+ * show, how much the color map's mask hides it, and how far it's drawn out along the equator.
+ */
+const fine = (
+	repeats: number,
+	slopes: number,
+	shades: number,
+	masked = 0,
+	stretch = 1
+): Uniforms => ({ uDetail: [repeats, slopes, shades, masked], uDetailStretch: stretch });
 
 function direction(random: Random): [number, number, number] {
 	const y = random() * 2 - 1;
@@ -85,6 +107,10 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 					...place,
 					uWater: surface.water,
 					uIceCaps: surface.iceCaps,
+					uRanges: surface.ranges,
+					uSnow: surface.snow,
+					uRivers: surface.rivers,
+					uTundra: surface.tundra,
 					uDeep: surface.colors.deep,
 					uShallow: surface.colors.shallow,
 					uSand: surface.colors.sand,
@@ -96,7 +122,8 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 				points: [],
 				bump: 0.26,
 				floor: 0,
-				lighting: { ...MATTE, uGlint: 1 }
+				lighting: { ...MATTE, ...fine(12, 0.5, 0.25, 1), uGlint: 1 },
+				detail: 'grain'
 			};
 		case 'gas':
 			return {
@@ -106,6 +133,9 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 					...place,
 					uBands: surface.bands,
 					uTurbulence: surface.turbulence,
+					uPolar: surface.polar,
+					uGasHaze: surface.haze,
+					uStreaks: surface.streaks,
 					uPrimary: surface.colors.primary,
 					uSecondary: surface.colors.secondary,
 					uAccent: surface.colors.accent,
@@ -114,7 +144,14 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 				points: storms(random, surface.storms),
 				bump: 0,
 				floor: NO_FLOOR,
-				lighting: { ...MATTE, uSoftness: 0.12, uFlow: surface.flow, uFlowBands: surface.bands }
+				lighting: {
+					...MATTE,
+					...fine(10, 0, 0.2, 0, 0.3),
+					uSoftness: 0.12,
+					uFlow: surface.flow,
+					uFlowBands: surface.bands
+				},
+				detail: 'grain'
 			};
 		case 'cratered':
 			return {
@@ -123,6 +160,9 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 				settings: {
 					...place,
 					uRoughness: surface.roughness,
+					uSmooth: surface.smooth,
+					uMetal: surface.metal,
+					uBasin: surface.basin,
 					uFresh: surface.fresh,
 					uHighland: surface.colors.primary,
 					uPlain: surface.colors.secondary,
@@ -131,7 +171,8 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 				points: craters(random, surface.craters, surface.largest, surface.fresh),
 				bump: 0.85,
 				floor: NO_FLOOR,
-				lighting: MATTE
+				lighting: { ...MATTE, ...fine(6, 0.9, 0.2), uSheen: 1 },
+				detail: 'pits'
 			};
 		case 'dunes':
 			return {
@@ -141,15 +182,24 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 					...place,
 					uDunes: surface.dunes,
 					uRockShare: surface.rock,
+					uCanyons: surface.canyons,
+					uFlats: surface.flats,
 					uPrimary: surface.colors.primary,
 					uSecondary: surface.colors.secondary,
 					uCrest: surface.colors.crest,
 					uRock: surface.colors.rock
 				},
-				points: [],
+				points: [
+					...craters(random, surface.craters, 0.22, 0),
+					...Array.from({ length: surface.volcanoes }, () => [
+						...direction(random),
+						-0.18 - random() * 0.2
+					]).flat()
+				],
 				bump: 0.42,
 				floor: NO_FLOOR,
-				lighting: MATTE
+				lighting: { ...MATTE, ...fine(14, 0.35, 0.15) },
+				detail: 'grain'
 			};
 		case 'lava':
 			return {
@@ -164,7 +214,8 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 				points: Array.from({ length: surface.plates * 7 }, () => [...direction(random), 0]).flat(),
 				bump: 0.7,
 				floor: NO_FLOOR,
-				lighting: { ...MATTE, uGlow: surface.colors.glow }
+				lighting: { ...MATTE, ...fine(12, 0.6, 0.3, 0.8), uGlow: surface.colors.glow },
+				detail: 'grain'
 			};
 		case 'ice':
 			return {
@@ -174,7 +225,9 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 					...place,
 					uPrimary: surface.colors.primary,
 					uSecondary: surface.colors.secondary,
-					uCrack: surface.colors.crack
+					uCrack: surface.colors.crack,
+					uStripes: surface.stripes,
+					uChaos: surface.chaos
 				},
 				points: Array.from({ length: surface.cracks }, () => [
 					...direction(random),
@@ -182,7 +235,8 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 				]).flat(),
 				bump: 0.42,
 				floor: NO_FLOOR,
-				lighting: { ...MATTE, uGlint: 1 }
+				lighting: { ...MATTE, ...fine(10, 0.25, 0.1), uGlint: 1 },
+				detail: 'grain'
 			};
 		case 'star':
 			return {
@@ -194,10 +248,15 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 				floor: NO_FLOOR,
 				lighting: {
 					uCorona: surface.corona,
+					uSpots: surface.spots,
+					uOblate: surface.oblate,
+					uDisc: [surface.disc, surface.discSize],
+					uStream: surface.stream,
 					uHot: surface.colors.hot,
 					uPrimary: surface.colors.primary,
 					uSecondary: surface.colors.secondary
-				}
+				},
+				detail: 'grain'
 			};
 	}
 }

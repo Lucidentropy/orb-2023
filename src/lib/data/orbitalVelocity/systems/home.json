@@ -80,6 +80,22 @@
 				"scale": 1.3,
 				"buildings": 0.55,
 				"lights": 1.2
+			},
+			"moonlets": {
+				"seed": 4,
+				"count": 36,
+				"inner": 1.4,
+				"outer": 3.3,
+				"size": 0.024,
+				"spread": 0.04,
+				"speed": 0.0262,
+				"scrap": 0.2,
+				"tilt": 0,
+				"angle": 0,
+				"colors": {
+					"rock": [0.3, 0.29, 0.28],
+					"scrap": [0.32, 0.34, 0.38]
+				}
 			}
 		}
 	},

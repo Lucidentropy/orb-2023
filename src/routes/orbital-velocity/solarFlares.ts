@@ -13,12 +13,14 @@ export const FLARE_VERTEX = `#version 300 es
 uniform vec2 uOut;
 uniform vec2 uSize;
 uniform float uReach;
+/** The part of the star's square that's drawn: left, bottom, right and top, from -1 to 1. */
+uniform vec4 uPart;
 out vec2 vAt;
 void main() {
 	vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
 	vAt = vec2((corner.x * 2.0 - 1.0) * uSize.y, corner.y * uSize.x);
 	vec2 p = uOut * (0.97 + vAt.y) + vec2(uOut.y, -uOut.x) * vAt.x;
-	gl_Position = vec4(p / uReach, 0.0, 1.0);
+	gl_Position = vec4((p / uReach - uPart.xy) / (uPart.zw - uPart.xy) * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
 export const FLARE_FRAGMENT = `#version 300 es

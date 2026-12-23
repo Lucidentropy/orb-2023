@@ -94,7 +94,8 @@ export async function bakeMaps(
 		const buffers = maps[name];
 		if (!buffers) continue;
 		if (stopped()) break;
-		const size = name === 'cities' ? job.cities!.size : job.size;
+		const own = name === 'cities' || name === 'clouds' ? job[name] : null;
+		const size = own?.size ?? job.size;
 		made[name] = await upload(stage, buffers, size, pause, stopped);
 	}
 	if (maps.normalIsColor) made.normal = made.color;

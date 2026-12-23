@@ -1,6 +1,10 @@
 import { afterPaint } from '$lib/client/afterPaint';
-import { STARTING_CITIES, STARTING_SHELL } from '$lib/data/orbitalVelocity/lookTuning';
-import { PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
+import {
+	STARTING_CITIES,
+	STARTING_MOONLETS,
+	STARTING_SHELL
+} from '$lib/data/orbitalVelocity/lookTuning';
+import { NO_FEATURES, PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
 import type { Planet, PlanetLook } from '$lib/types/orbitalVelocity';
 import { isCalm } from './graphics';
 import { gentle, nextFrame, type Pause } from './pause';
@@ -17,6 +21,8 @@ import { easeZoom, wheelFactor } from './zoom';
 const RADIUS = 200;
 /** How much wider the planet's place in the menu is than the planet, to fit its rings and the glow around it. */
 export const MENU_PLANET_ROOM = 1.55;
+/** How many times the size of its place in the menu the planet is drawn before any zooming. */
+const START_SIZE = 2.5;
 /** How far from the middle rings, flames and flares may reach, in planet radii. */
 const REACH = 1.48;
 /** The closest rings get to the planet, in its radii. */
@@ -31,7 +37,10 @@ const CLOSEST = 6;
 export const MENU_SEEDS = 1000000;
 export const newMenuSeed = () => Math.floor(Math.random() * MENU_SEEDS);
 
-/** A random version of one of the ready-made looks, with or without air, clouds, a shell, rings and cities. */
+/**
+ * A random version of one of the ready-made looks, with or without air, clouds, a shell, rings,
+ * cities, rocks in orbit and a special feature.
+ */
 function randomMenuLook(random: Random): PlanetLook {
 	const chance = (odds: number) => random() < odds;
 	const looks: PlanetLook[] = Object.values(PLANET_LOOKS);
@@ -60,6 +69,87 @@ function randomMenuLook(random: Random): PlanetLook {
 		const width = Math.min(usual * between(random, [0.25, 0.45]), REACH - RING_START);
 		const inner = between(random, [RING_START, REACH - width]);
 		look.rings = { ...look.rings, inner, outer: inner + width };
+	}
+	// Decided last, so that seeds from before there were any still give the same planet.
+	if (chance(0.3)) {
+		const wrecked = chance(0.3);
+		const inner = between(random, [RING_START, 1.25]);
+		look.moonlets = {
+			...STARTING_MOONLETS,
+			seed: Math.floor(random() * 900) + 1,
+			count: Math.round(between(random, [8, 40])),
+			inner,
+			outer: between(random, [inner + 0.1, REACH - 0.06]),
+			size: between(random, [0.05, 0.1]),
+			spread: between(random, [0.02, 0.3]),
+			speed: (between(random, [2, 6]) * Math.PI) / 180,
+			scrap: wrecked ? between(random, [0.4, 1]) : 0,
+			tilt: look.rings?.tilt ?? between(random, [-0.5, 0.5]),
+			angle: look.rings?.angle ?? between(random, [-0.6, 0.6])
+		};
+	}
+	if (chance(0.25)) {
+		const { type } = look.surface;
+		const lights = { aurora: 1, lightning: type === 'lava' ? 0 : 0.6 };
+		const choices =
+			type === 'gas'
+				? [{ heat: 0.9 }, lights, { aurora: 0.8 }]
+				: type === 'terran'
+					? [lights, { aurora: 0.8 }]
+					: [{ caps: between(random, [0.15, 0.4]) }, lights, { plumes: 4 }];
+		const seed = Math.floor(random() * 900) + 1;
+		look.features = { ...NO_FEATURES, seed, ...choices[Math.floor(random() * choices.length)] };
+	}
+	const { surface } = look;
+	const clouds = look.atmosphere?.clouds;
+	if (clouds && surface.type === 'terran' && chance(0.6)) {
+		clouds.cyclones = Math.floor(random() * 5);
+		clouds.bands = random() * 0.8;
+	}
+	if (surface.type === 'terran' && chance(0.6)) {
+		surface.ranges = between(random, [0.4, 1]);
+		surface.snow = random();
+	}
+	if (surface.type === 'gas' && chance(0.2)) {
+		surface.haze = between(random, [0.6, 0.95]);
+		surface.streaks = random() * 0.8;
+		surface.turbulence *= 0.3;
+	}
+	if (chance(0.2))
+		look.features = { ...(look.features ?? NO_FEATURES), moons: 1 + Math.floor(random() * 3) };
+	if (look.rings) {
+		if (chance(0.3)) look.rings.spokes = between(random, [0.3, 0.9]);
+		if (look.rings.gapWidth > 0 && chance(0.4)) look.rings.shepherd = between(random, [0.2, 1]);
+	}
+	if (clouds && chance(0.5)) clouds.high = random() * 0.8;
+	if (look.atmosphere) {
+		look.atmosphere.sunset = random();
+		if (surface.type === 'dunes' && chance(0.35))
+			look.atmosphere.dust = between(random, [0.2, 0.8]);
+		if (chance(0.12))
+			look.features = { ...(look.features ?? NO_FEATURES), airglow: random() + 0.3 };
+	}
+	if (look.features?.heat) look.features.escape = between(random, [0.8, 2.2]);
+	if (surface.type === 'terran') {
+		if (chance(0.08)) look.features = { ...(look.features ?? NO_FEATURES), nightGlow: 0.8 };
+		if (chance(0.6)) surface.rivers = random();
+		if (chance(0.4)) surface.tundra = random();
+	}
+	if (surface.type === 'cratered' && chance(0.3)) surface.basin = between(random, [0.3, 1]);
+	if (surface.type === 'ice') {
+		if (chance(0.4)) surface.stripes = between(random, [0.5, 1]);
+		if (chance(0.5)) surface.chaos = random();
+	}
+	if ((surface.type === 'ice' || surface.type === 'cratered') && chance(0.2)) {
+		const marks = chance(0.3) ? { twoFaced: between(random, [0.6, 1]) } : { stain: random() };
+		look.features = { ...(look.features ?? NO_FEATURES), ...marks };
+	}
+	if (surface.type === 'dunes' && chance(0.4)) surface.flats = between(random, [0.3, 0.75]);
+	if (surface.type === 'cratered' && chance(0.3)) surface.metal = between(random, [0.4, 1]);
+	if (look.atmosphere && surface.type !== 'terran' && surface.type !== 'gas' && chance(0.12)) {
+		const [veil, layers] = [between(random, [0.85, 1]), random()];
+		look.atmosphere = { ...look.atmosphere, haze: 0.7, veil, layers, clouds: null };
+		look.cities = null;
 	}
 	return look;
 }
@@ -107,10 +197,11 @@ function planetZoom(canvas: HTMLCanvasElement, place: HTMLElement, area: HTMLEle
 	/** Where the planet's place is on the canvas, which is mirrored where only its right side shows. */
 	const home = () => {
 		const view = canvas.getBoundingClientRect();
-		const { left, top, width, height } = place.getBoundingClientRect();
+		const { left, top, width: room, height } = place.getBoundingClientRect();
+		const width = room * START_SIZE;
 		const mirrored = new DOMMatrix(getComputedStyle(canvas).transform).a < 0;
 		const across = (clientX: number) => (mirrored ? view.right - clientX : clientX - view.left);
-		const [x, y] = [across(left + width / 2), top + height / 2 - view.top];
+		const [x, y] = [across(left + room / 2), top + height / 2 - view.top];
 		return { x, y, width, radius: width / 2 / MENU_PLANET_ROOM, across, top: view.top };
 	};
 
@@ -209,7 +300,8 @@ export function menuPlanet(
 		if (canvas.width !== columns) canvas.width = columns;
 		if (canvas.height !== rows) canvas.height = rows;
 		const unit = at.width / (RADIUS * 2 * MENU_PLANET_ROOM);
-		if (at.zoomed && shown.renderer.made) shown.renderer.sharpen(RADIUS * unit * dpr);
+		if ((at.zoomed || START_SIZE > 1) && shown.renderer.made)
+			shown.renderer.sharpen(RADIUS * unit * dpr);
 		const [w, h] = [columns / dpr / unit, rows / dpr / unit];
 		stage.begin(unit * dpr);
 		shown.renderer.draw(shown.planet, w / 2 - at.x / unit, h / 2 - at.y / unit, w, h);

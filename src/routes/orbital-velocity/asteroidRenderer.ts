@@ -101,6 +101,8 @@ const UNIFORMS = [
 	'uSunColor'
 ] as const;
 
+export { VERTEX as ROCK_VERTEX, FRAGMENT as ROCK_FRAGMENT, UNIFORMS as ROCK_UNIFORMS };
+
 /** A rock that a ship ran into. */
 export interface RockHit {
 	rock: Asteroid;
@@ -116,7 +118,11 @@ interface Shape {
 }
 
 /** Column-major rotation: a turn around `axis`, then the camera's lean. */
-function setRotation(out: Float32Array, [x, y, z]: [number, number, number], angle: number): void {
+export function setRotation(
+	out: Float32Array,
+	[x, y, z]: [number, number, number],
+	angle: number
+): void {
 	const [c, s] = [Math.cos(angle), Math.sin(angle)];
 	const t = 1 - c;
 	const [ct, st] = [Math.cos(VIEW_TILT), Math.sin(VIEW_TILT)];

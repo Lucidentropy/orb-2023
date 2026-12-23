@@ -1,6 +1,7 @@
 import {
 	LOOK_CONTROLS,
 	STARTING_CITIES,
+	STARTING_MOONLETS,
 	STARTING_SHELL,
 	startingLook,
 	surfaceControls,
@@ -9,13 +10,19 @@ import {
 import { PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
 import { RING_STYLES } from '$lib/data/orbitalVelocity/ringLooks';
 import { toShown, toStored, type NumberControl } from '$lib/data/orbitalVelocity/tuning';
-import type { LinearColor, PlanetLook, PlanetRings } from '$lib/types/orbitalVelocity';
+import type {
+	LinearColor,
+	PlanetLook,
+	PlanetMoonlets,
+	PlanetRings
+} from '$lib/types/orbitalVelocity';
 import { shiftColor } from './colors';
 import { between, seededRandom, type Random } from './random';
 
 /** How far a setting strays from its ready-made value, as a share of its whole range. */
 const SPREAD = 0.35;
 const MIN_RING_WIDTH = 0.12;
+const MIN_MOONLET_WIDTH = 0.1;
 const RING_REACH = { inner: 2.5, outer: 3.25 };
 /** How many random numbers rings took before they had styles. */
 const RING_DRAWS = 23;
@@ -39,12 +46,18 @@ export function randomNumbers(
 ): Record<string, number> {
 	const from = start as Record<string, number>;
 	return Object.fromEntries(
-		Object.entries(numbers).map(([key, control]) => [
-			key,
-			key === 'seed' || 'names' in control
-				? Math.floor(range(control.min, control.max + 1, random))
-				: randomNumber(control, from[key], random)
-		])
+		Object.entries(numbers).flatMap(([key, control]) => {
+			if (control.later) return [];
+			const whole = key === 'seed' || 'names' in control;
+			return [
+				[
+					key,
+					whole
+						? Math.floor(range(control.min, control.max + 1, random))
+						: randomNumber(control, from[key], random)
+				]
+			];
+		})
 	);
 }
 
@@ -77,6 +90,25 @@ function randomRings(random: Random, recolor: Recolor): PlanetRings {
 	};
 }
 
+/** Other rocks in orbit, about as many and as far out as they start. */
+function randomMoonlets(
+	moonlets: PlanetMoonlets,
+	random: Random,
+	recolor: Recolor
+): PlanetMoonlets {
+	const next = {
+		...moonlets,
+		...randomNumbers(LOOK_CONTROLS.moonlets, STARTING_MOONLETS, random)
+	};
+	const { rock, scrap } = STARTING_MOONLETS.colors;
+	return {
+		...next,
+		scrap: moonlets.scrap && next.scrap,
+		outer: Math.max(next.outer, next.inner + MIN_MOONLET_WIDTH),
+		colors: { rock: recolor(rock, random), scrap: recolor(scrap, random) }
+	};
+}
+
 /** Other colors for a planet, with everything else about it as it was. */
 export function randomColors(look: PlanetLook, random = Math.random): PlanetLook {
 	const { surface, atmosphere, rings } = randomLook(look, random);
@@ -102,7 +134,7 @@ export function randomColors(look: PlanetLook, random = Math.random): PlanetLook
  * so they still go together and keep their light and dark.
  */
 export function randomLook(
-	{ surface, atmosphere, rings, cities }: PlanetLook,
+	{ surface, atmosphere, rings, cities, moonlets, features }: PlanetLook,
 	random = Math.random,
 	/** The most the colors turn, in degrees. */
 	turn = 360
@@ -146,6 +178,8 @@ export function randomLook(
 		cities: cities && {
 			...cities,
 			...randomNumbers(LOOK_CONTROLS.cities, STARTING_CITIES, random)
-		}
+		},
+		moonlets: moonlets && randomMoonlets(moonlets, seededRandom(random() * 2 ** 32), recolor),
+		features
 	} as PlanetLook;
 }

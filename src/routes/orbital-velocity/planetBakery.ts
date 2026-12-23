@@ -17,9 +17,13 @@ const INTEGERS = new Set([
 	'uNormalMap',
 	'uCloudMap',
 	'uCityMap',
+	'uDetailMap',
+	'uGrainMap',
 	'uPoints',
 	'uCount',
-	'uFresh'
+	'uFresh',
+	'uVentCount',
+	'uCyclones'
 ]);
 
 export interface Program {
@@ -38,7 +42,9 @@ export function setUniforms(
 		if (!locations.has(name)) locations.set(name, gl.getUniformLocation(program, name));
 		const at = locations.get(name)!;
 		if (typeof value !== 'number') {
-			if (value.length === 9) gl.uniformMatrix3fv(at, false, value);
+			if (value.length > 9) gl.uniform4fv(at, value);
+			else if (value.length === 9) gl.uniformMatrix3fv(at, false, value);
+			else if (value.length === 4) gl.uniform4fv(at, value);
 			else if (value.length === 3) gl.uniform3fv(at, value);
 			else gl.uniform2fv(at, value);
 		} else if (INTEGERS.has(name)) gl.uniform1i(at, value);
@@ -49,9 +55,9 @@ export function setUniforms(
 /** What a planet's maps are made from. Maps that are left out aren't made. */
 export interface BakeJob {
 	size: number;
-	ground: Omit<PlanetRecipe, 'lighting'> | null;
-	/** The cloud seed's offset. */
-	clouds: Uniforms | null;
+	ground: Omit<PlanetRecipe, 'lighting' | 'detail'> | null;
+	/** The cloud seed's offset, and the size of its map. */
+	clouds: { values: Uniforms; size: number } | null;
 	/** Its uniforms, and the size of its map, which is finer than the others. */
 	cities: { values: Uniforms; size: number } | null;
 }
@@ -84,7 +90,7 @@ export class Bakery {
 	async make(job: BakeJob, color: WebGLTexture | null = null): Promise<BakedMaps<WebGLTexture>> {
 		const { size } = job;
 		const ground = job.ground ? await this.ground(job.ground, size) : null;
-		const clouds = job.clouds && (await this.bake(CLOUD_BAKE, size, job.clouds));
+		const clouds = job.clouds && (await this.bake(CLOUD_BAKE, job.clouds.size, job.clouds.values));
 		const base = ground?.color ?? color;
 		const cities =
 			job.cities && base

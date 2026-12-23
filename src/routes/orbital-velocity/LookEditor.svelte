@@ -13,6 +13,7 @@
 	import {
 		LOOK_CONTROLS,
 		STARTING_CITIES,
+		STARTING_MOONLETS,
 		STARTING_SHELL,
 		startingLook,
 		SURFACE_TYPES,
@@ -20,6 +21,7 @@
 		type LookControls,
 		type SurfaceType
 	} from '$lib/data/orbitalVelocity/lookTuning';
+	import { NO_FEATURES } from '$lib/data/orbitalVelocity/planets';
 	import type { LinearColor, PlanetLook } from '$lib/types/orbitalVelocity';
 	import TuneColor from './ui/TuneColor.svelte';
 	import TuneSlider from './ui/TuneSlider.svelte';
@@ -37,7 +39,7 @@
 
 	const RING_WIDTH = 0.1;
 
-	let { surface, atmosphere, rings, cities } = $derived(look);
+	let { surface, atmosphere, rings, cities, moonlets, features } = $derived(look);
 
 	function setSurface(changes: object) {
 		onchange({ ...look, surface: { ...surface, ...changes } });
@@ -92,6 +94,30 @@
 
 	function toggleRings(on: boolean) {
 		onchange({ ...look, rings: on ? copy(saved.rings ?? startingRings()) : null });
+	}
+
+	/** Moving one edge pushes the other along, like the rings. */
+	function setMoonlets(changes: Partial<NonNullable<PlanetLook['moonlets']>>) {
+		if (!moonlets) return;
+		const next = { ...moonlets, ...changes };
+		const round = (value: number) => Number(value.toFixed(2));
+		if (changes.inner !== undefined)
+			next.outer = Math.max(next.outer, round(next.inner + RING_WIDTH));
+		if (changes.outer !== undefined)
+			next.inner = Math.min(next.inner, round(next.outer - RING_WIDTH));
+		onchange({ ...look, moonlets: next });
+	}
+
+	function toggleMoonlets(on: boolean) {
+		onchange({ ...look, moonlets: on ? copy(saved.moonlets ?? STARTING_MOONLETS) : null });
+	}
+
+	function setFeatures(changes: object) {
+		if (features) onchange({ ...look, features: { ...features, ...changes } });
+	}
+
+	function toggleFeatures(on: boolean) {
+		onchange({ ...look, features: on ? copy(saved.features ?? NO_FEATURES) : null });
 	}
 </script>
 
@@ -216,5 +242,23 @@
 			setRings({ colors: { ...ringColors, ...changes } })
 		)}
 		{@render numbers('rings', LOOK_CONTROLS.rings, rings, setRings)}
+	{/if}
+
+	{@render toggle('Rocks and wreckage in orbit', !!moonlets, toggleMoonlets)}
+	{#if moonlets}
+		{@const moonletColors = moonlets.colors}
+		{@render colors('moonlets', LOOK_CONTROLS.moonlets, moonletColors, (changes) =>
+			setMoonlets({ colors: { ...moonletColors, ...changes } })
+		)}
+		{@render numbers('moonlets', LOOK_CONTROLS.moonlets, moonlets, setMoonlets)}
+	{/if}
+
+	{@render toggle('Special features', !!features, toggleFeatures)}
+	{#if features}
+		{@const featureColors = features.colors}
+		{@render colors('features', LOOK_CONTROLS.features, featureColors, (changes) =>
+			setFeatures({ colors: { ...featureColors, ...changes } })
+		)}
+		{@render numbers('features', LOOK_CONTROLS.features, features, setFeatures)}
 	{/if}
 {/if}

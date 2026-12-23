@@ -1,5 +1,59 @@
-import type { ObjectOrbit, ObjectProps, Planet, PlanetLook } from '$lib/types/orbitalVelocity';
+import type {
+	ObjectOrbit,
+	ObjectProps,
+	Planet,
+	PlanetFeatures,
+	PlanetLook,
+	PlanetSurface
+} from '$lib/types/orbitalVelocity';
 import { fillRings, RING_STYLES, type SavedRings } from './ringLooks';
+
+/** Every special feature switched off, with the colors each starts in. */
+export const NO_FEATURES: PlanetFeatures = {
+	seed: 1,
+	caps: 0,
+	sunSide: 0,
+	sunSideGlow: 0,
+	ragged: 0.4,
+	aurora: 0,
+	heat: 0,
+	lightning: 0,
+	plumes: 0,
+	plumeHeight: 0.3,
+	stain: 0,
+	twoFaced: 0,
+	nightGlow: 0,
+	airglow: 0,
+	escape: 0,
+	moons: 0,
+	moonSize: 0.05,
+	colors: {
+		caps: [0.78, 0.84, 0.9],
+		sunSide: [0.4, 0.07, 0.02],
+		aurora: [0.1, 1, 0.45],
+		heat: [0.7, 0.12, 0.03],
+		plumes: [0.7, 0.8, 0.9],
+		stain: [0.35, 0.12, 0.06],
+		darkFace: [0.05, 0.04, 0.035],
+		nightGlow: [0.05, 0.75, 0.65],
+		airglow: [0.2, 0.9, 0.4],
+		escape: [0.5, 0.7, 1],
+		moons: [0.6, 0.57, 0.52]
+	}
+};
+
+/** Settings that types of ground have gained since the first planets were saved, all off. */
+const LATER_SETTINGS: Partial<Record<PlanetSurface['type'], object>> = {
+	terran: { ranges: 0, snow: 0, rivers: 0, tundra: 0 },
+	ice: { stripes: 0, chaos: 0 },
+	gas: { polar: 0, haze: 0, streaks: 0 },
+	cratered: { smooth: 0, metal: 0, basin: 0 },
+	dunes: { craters: 0, canyons: 0, volcanoes: 0, flats: 0 },
+	star: { spots: 0, oblate: 0, disc: 0, discSize: 2.5, companion: 0, companionFar: 2.4, stream: 0 }
+};
+
+const LATER_CLOUDS: object = { cyclones: 0, bands: 0, high: 0 };
+const LATER_AIR: object = { veil: 0, layers: 0, dust: 0, sunset: 0 };
 
 /** Puts a planet in a system from its entry in the system's data file. */
 export function placePlanet(id: string, entry: unknown): Planet {
@@ -8,13 +62,15 @@ export function placePlanet(id: string, entry: unknown): Planet {
 		orbit = null,
 		...props
 	} = entry as Omit<ObjectProps, 'outfitter'> & {
-		look: Omit<PlanetLook, 'cities' | 'rings'> &
-			Partial<Pick<PlanetLook, 'cities'>> & { rings: SavedRings | null };
+		look: Omit<PlanetLook, 'cities' | 'rings' | 'moonlets' | 'features'> &
+			Partial<Pick<PlanetLook, 'cities' | 'moonlets' | 'features'>> & { rings: SavedRings | null };
 		orbit?: ObjectOrbit;
 	};
-	// Looks saved before there were shells or cities don't mention any.
+	// Looks saved before there were shells, cities, moonlets or special features don't mention any.
 	const atmosphere = look.atmosphere && {
+		...LATER_AIR,
 		...look.atmosphere,
+		clouds: look.atmosphere.clouds && { ...LATER_CLOUDS, ...look.atmosphere.clouds },
 		shell: look.atmosphere.shell ?? null
 	};
 	// Nor do planets saved before there were outfitters mention one.
@@ -25,9 +81,18 @@ export function placePlanet(id: string, entry: unknown): Planet {
 		...props,
 		orbit,
 		...look,
+		surface: { ...LATER_SETTINGS[look.surface.type], ...look.surface },
 		atmosphere,
 		rings: look.rings && fillRings(look.rings),
-		cities: look.cities ?? null
+		cities: look.cities ?? null,
+		moonlets: look.moonlets ?? null,
+		features: look.features
+			? {
+					...NO_FEATURES,
+					...look.features,
+					colors: { ...NO_FEATURES.colors, ...look.features.colors }
+				}
+			: null
 	};
 }
 
@@ -40,6 +105,10 @@ export const PLANET_LOOKS = {
 			scale: 1.5,
 			water: 0.6,
 			iceCaps: 0.5,
+			ranges: 0,
+			snow: 0,
+			rivers: 0,
+			tundra: 0,
 			colors: {
 				deep: [0.005, 0.024, 0.08],
 				shallow: [0.014, 0.1, 0.16],
@@ -54,11 +123,25 @@ export const PLANET_LOOKS = {
 			color: [0.16, 0.42, 1],
 			thickness: 0.1,
 			haze: 0.8,
-			clouds: { seed: 4, cover: 0.48, color: [0.9, 0.92, 0.95], drift: 0.007 },
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: {
+				seed: 4,
+				cover: 0.48,
+				color: [0.9, 0.92, 0.95],
+				drift: 0.007,
+				cyclones: 0,
+				bands: 0,
+				high: 0
+			},
 			shell: null
 		},
 		rings: null,
-		cities: null
+		cities: null,
+		moonlets: null,
+		features: null
 	},
 	gasGiant: {
 		surface: {
@@ -69,6 +152,9 @@ export const PLANET_LOOKS = {
 			turbulence: 1,
 			storms: 7,
 			flow: 0.35,
+			polar: 0,
+			haze: 0,
+			streaks: 0,
 			colors: {
 				primary: [0.6, 0.42, 0.25],
 				secondary: [0.27, 0.1, 0.045],
@@ -76,9 +162,21 @@ export const PLANET_LOOKS = {
 				storm: [0.38, 0.12, 0.055]
 			}
 		},
-		atmosphere: { color: [0.75, 0.5, 0.3], thickness: 0.05, haze: 0.45, clouds: null, shell: null },
+		atmosphere: {
+			color: [0.75, 0.5, 0.3],
+			thickness: 0.05,
+			haze: 0.45,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
 		rings: null,
-		cities: null
+		cities: null,
+		moonlets: null,
+		features: null
 	},
 	ringedGiant: {
 		surface: {
@@ -89,6 +187,9 @@ export const PLANET_LOOKS = {
 			turbulence: 0.35,
 			storms: 0,
 			flow: 0.25,
+			polar: 0,
+			haze: 0,
+			streaks: 0,
 			colors: {
 				primary: [0.6, 0.46, 0.25],
 				secondary: [0.42, 0.28, 0.13],
@@ -100,11 +201,17 @@ export const PLANET_LOOKS = {
 			color: [0.85, 0.65, 0.35],
 			thickness: 0.05,
 			haze: 0.5,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
 			clouds: null,
 			shell: null
 		},
 		rings: RING_STYLES.banded.look,
-		cities: null
+		cities: null,
+		moonlets: null,
+		features: null
 	},
 	star: {
 		surface: {
@@ -119,6 +226,13 @@ export const PLANET_LOOKS = {
 			flareHeight: 0.6,
 			flareWidth: 0.1,
 			flareTime: 9,
+			spots: 0,
+			oblate: 0,
+			disc: 0,
+			discSize: 2.5,
+			companion: 0,
+			companionFar: 2.4,
+			stream: 0,
 			colors: {
 				hot: [1, 0.8, 0.36],
 				primary: [1, 0.27, 0.025],
@@ -128,7 +242,9 @@ export const PLANET_LOOKS = {
 		},
 		atmosphere: null,
 		rings: null,
-		cities: null
+		cities: null,
+		moonlets: null,
+		features: null
 	},
 	waterWorld: {
 		surface: {
@@ -137,6 +253,10 @@ export const PLANET_LOOKS = {
 			scale: 2.4,
 			water: 0.98,
 			iceCaps: 0.12,
+			ranges: 0,
+			snow: 0,
+			rivers: 0,
+			tundra: 0,
 			colors: {
 				deep: [0.003, 0.035, 0.13],
 				shallow: [0.02, 0.27, 0.32],
@@ -151,11 +271,25 @@ export const PLANET_LOOKS = {
 			color: [0.1, 0.5, 1],
 			thickness: 0.12,
 			haze: 0.9,
-			clouds: { seed: 17, cover: 0.42, color: [0.92, 0.95, 0.97], drift: 0.01 },
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: {
+				seed: 17,
+				cover: 0.42,
+				color: [0.92, 0.95, 0.97],
+				drift: 0.01,
+				cyclones: 0,
+				bands: 0,
+				high: 0
+			},
 			shell: null
 		},
 		rings: null,
-		cities: null
+		cities: null,
+		moonlets: null,
+		features: null
 	},
 	desert: {
 		surface: {
@@ -164,6 +298,10 @@ export const PLANET_LOOKS = {
 			scale: 1.5,
 			dunes: 26,
 			rock: 0.8,
+			craters: 0,
+			canyons: 0,
+			volcanoes: 0,
+			flats: 0,
 			colors: {
 				primary: [0.6, 0.33, 0.12],
 				secondary: [0.4, 0.16, 0.055],
@@ -175,11 +313,25 @@ export const PLANET_LOOKS = {
 			color: [0.85, 0.48, 0.2],
 			thickness: 0.07,
 			haze: 0.55,
-			clouds: { seed: 9, cover: 0.12, color: [0.75, 0.52, 0.3], drift: 0.012 },
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: {
+				seed: 9,
+				cover: 0.12,
+				color: [0.75, 0.52, 0.3],
+				drift: 0.012,
+				cyclones: 0,
+				bands: 0,
+				high: 0
+			},
 			shell: null
 		},
 		rings: null,
-		cities: null
+		cities: null,
+		moonlets: null,
+		features: null
 	},
 	crateredRock: {
 		surface: {
@@ -190,6 +342,9 @@ export const PLANET_LOOKS = {
 			largest: 0.34,
 			fresh: 4,
 			roughness: 1,
+			smooth: 0,
+			metal: 0,
+			basin: 0,
 			colors: {
 				primary: [0.27, 0.26, 0.245],
 				secondary: [0.105, 0.105, 0.11],
@@ -198,7 +353,9 @@ export const PLANET_LOOKS = {
 		},
 		atmosphere: null,
 		rings: null,
-		cities: null
+		cities: null,
+		moonlets: null,
+		features: null
 	},
 	lava: {
 		surface: {
@@ -217,11 +374,25 @@ export const PLANET_LOOKS = {
 			color: [0.9, 0.25, 0.08],
 			thickness: 0.08,
 			haze: 0.45,
-			clouds: { seed: 23, cover: 0.16, color: [0.13, 0.11, 0.1], drift: 0.009 },
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: {
+				seed: 23,
+				cover: 0.16,
+				color: [0.13, 0.11, 0.1],
+				drift: 0.009,
+				cyclones: 0,
+				bands: 0,
+				high: 0
+			},
 			shell: null
 		},
 		rings: null,
-		cities: null
+		cities: null,
+		moonlets: null,
+		features: null
 	},
 	ice: {
 		surface: {
@@ -229,14 +400,852 @@ export const PLANET_LOOKS = {
 			seed: 19,
 			scale: 1.5,
 			cracks: 70,
+			stripes: 0,
+			chaos: 0,
 			colors: {
 				primary: [0.46, 0.57, 0.64],
 				secondary: [0.16, 0.31, 0.43],
 				crack: [0.26, 0.12, 0.07]
 			}
 		},
-		atmosphere: { color: [0.45, 0.75, 1], thickness: 0.05, haze: 0.4, clouds: null, shell: null },
+		atmosphere: {
+			color: [0.45, 0.75, 1],
+			thickness: 0.05,
+			haze: 0.4,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
 		rings: null,
-		cities: null
+		cities: null,
+		moonlets: null,
+		features: null
 	}
 } satisfies Record<string, PlanetLook>;
+
+/**
+ * Looks that are rarer finds. They're kept apart because the looks above are picked from by number,
+ * for systems and title screen planets made from a seed, which adding to them would change.
+ */
+export const RARE_LOOKS = {
+	redPlanet: {
+		surface: {
+			type: 'dunes',
+			seed: 41,
+			scale: 1.4,
+			dunes: 18,
+			rock: 0.7,
+			craters: 320,
+			canyons: 0.8,
+			volcanoes: 3,
+			flats: 0,
+			colors: {
+				primary: [0.5, 0.2, 0.09],
+				secondary: [0.3, 0.1, 0.05],
+				crest: [0.62, 0.36, 0.2],
+				rock: [0.16, 0.07, 0.045]
+			}
+		},
+		atmosphere: {
+			color: [0.8, 0.5, 0.32],
+			thickness: 0.04,
+			haze: 0.35,
+			veil: 0,
+			layers: 0,
+			dust: 0.3,
+			sunset: 0.6,
+			clouds: null,
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: { ...NO_FEATURES, caps: 0.22, ragged: 0.5 }
+	},
+	frozenDwarf: {
+		surface: {
+			type: 'cratered',
+			seed: 33,
+			scale: 1.2,
+			craters: 700,
+			largest: 0.2,
+			fresh: 0,
+			roughness: 0.8,
+			smooth: 0.55,
+			metal: 0,
+			basin: 0,
+			colors: {
+				primary: [0.3, 0.17, 0.11],
+				secondary: [0.62, 0.58, 0.5],
+				dust: [0.7, 0.68, 0.62]
+			}
+		},
+		atmosphere: {
+			color: [0.4, 0.55, 0.9],
+			thickness: 0.03,
+			haze: 0.2,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	eyeball: {
+		surface: {
+			type: 'ice',
+			seed: 27,
+			scale: 1.5,
+			cracks: 40,
+			stripes: 0,
+			chaos: 0,
+			colors: {
+				primary: [0.6, 0.68, 0.74],
+				secondary: [0.3, 0.42, 0.52],
+				crack: [0.2, 0.3, 0.4]
+			}
+		},
+		atmosphere: {
+			color: [0.4, 0.7, 1],
+			thickness: 0.06,
+			haze: 0.5,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: {
+				seed: 11,
+				cover: 0.2,
+				color: [0.9, 0.93, 0.96],
+				drift: 0.004,
+				cyclones: 0,
+				bands: 0,
+				high: 0
+			},
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: {
+			...NO_FEATURES,
+			sunSide: 0.4,
+			ragged: 0.6,
+			colors: { ...NO_FEATURES.colors, sunSide: [0.01, 0.06, 0.16] }
+		}
+	},
+	hotGiant: {
+		surface: {
+			type: 'gas',
+			seed: 44,
+			scale: 1,
+			bands: 6,
+			turbulence: 1.4,
+			storms: 4,
+			flow: 0.6,
+			polar: 0,
+			haze: 0,
+			streaks: 0,
+			colors: {
+				primary: [0.2, 0.07, 0.05],
+				secondary: [0.06, 0.03, 0.05],
+				accent: [0.45, 0.2, 0.1],
+				storm: [0.5, 0.16, 0.05]
+			}
+		},
+		atmosphere: {
+			color: [0.9, 0.4, 0.2],
+			thickness: 0.07,
+			haze: 0.5,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: { ...NO_FEATURES, heat: 0.8, lightning: 0.5, escape: 1.6 }
+	},
+	brownDwarf: {
+		surface: {
+			type: 'gas',
+			seed: 52,
+			scale: 0.9,
+			bands: 11,
+			turbulence: 0.7,
+			storms: 2,
+			flow: 0.3,
+			polar: 0,
+			haze: 0,
+			streaks: 0,
+			colors: {
+				primary: [0.22, 0.06, 0.05],
+				secondary: [0.07, 0.02, 0.03],
+				accent: [0.4, 0.14, 0.07],
+				storm: [0.1, 0.03, 0.03]
+			}
+		},
+		atmosphere: {
+			color: [0.7, 0.15, 0.1],
+			thickness: 0.05,
+			haze: 0.3,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: {
+			...NO_FEATURES,
+			heat: 1.5,
+			aurora: 0.6,
+			colors: { ...NO_FEATURES.colors, heat: [0.8, 0.14, 0.08], aurora: [0.9, 0.2, 0.5] }
+		}
+	},
+	stormGiant: {
+		surface: {
+			type: 'gas',
+			seed: 63,
+			scale: 0.9,
+			bands: 10,
+			turbulence: 0.5,
+			storms: 3,
+			flow: 0.3,
+			polar: 1,
+			haze: 0,
+			streaks: 0,
+			colors: {
+				primary: [0.55, 0.45, 0.28],
+				secondary: [0.3, 0.22, 0.12],
+				accent: [0.72, 0.64, 0.46],
+				storm: [0.2, 0.26, 0.4]
+			}
+		},
+		atmosphere: {
+			color: [0.75, 0.65, 0.4],
+			thickness: 0.05,
+			haze: 0.45,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: { ...NO_FEATURES, moons: 3, moonSize: 0.06, aurora: 1, lightning: 0.7 }
+	},
+	volcanic: {
+		surface: {
+			type: 'cratered',
+			seed: 71,
+			scale: 1.3,
+			craters: 90,
+			largest: 0.12,
+			fresh: 0,
+			roughness: 1.6,
+			smooth: 0.3,
+			metal: 0,
+			basin: 0,
+			colors: {
+				primary: [0.55, 0.42, 0.1],
+				secondary: [0.42, 0.16, 0.05],
+				dust: [0.8, 0.75, 0.5]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: {
+			...NO_FEATURES,
+			plumes: 5,
+			plumeHeight: 0.3,
+			colors: { ...NO_FEATURES.colors, plumes: [0.75, 0.8, 0.6] }
+		}
+	},
+	hazyMoon: {
+		surface: {
+			type: 'dunes',
+			seed: 58,
+			scale: 1.3,
+			dunes: 20,
+			rock: 0.5,
+			craters: 0,
+			canyons: 0,
+			volcanoes: 0,
+			flats: 0,
+			colors: {
+				primary: [0.3, 0.2, 0.08],
+				secondary: [0.16, 0.1, 0.05],
+				crest: [0.45, 0.32, 0.15],
+				rock: [0.1, 0.07, 0.05]
+			}
+		},
+		atmosphere: {
+			color: [0.75, 0.45, 0.12],
+			thickness: 0.14,
+			haze: 0.8,
+			veil: 0.93,
+			layers: 0.5,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: { ...NO_FEATURES, airglow: 0.7 }
+	},
+	veiledWorld: {
+		surface: {
+			type: 'lava',
+			seed: 39,
+			scale: 1.2,
+			molten: 0.3,
+			plates: 9,
+			colors: { primary: [0.1, 0.08, 0.07], secondary: [0.2, 0.15, 0.1], glow: [1, 0.3, 0.04] }
+		},
+		atmosphere: {
+			color: [0.85, 0.78, 0.55],
+			thickness: 0.08,
+			haze: 0.7,
+			veil: 1,
+			layers: 0.9,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	metalWorld: {
+		surface: {
+			type: 'cratered',
+			seed: 64,
+			scale: 1.4,
+			craters: 380,
+			largest: 0.18,
+			fresh: 2,
+			roughness: 0.8,
+			smooth: 0.25,
+			metal: 0.9,
+			basin: 0,
+			colors: {
+				primary: [0.3, 0.29, 0.28],
+				secondary: [0.17, 0.16, 0.17],
+				dust: [0.6, 0.57, 0.5]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	carbonWorld: {
+		surface: {
+			type: 'cratered',
+			seed: 93,
+			scale: 1.6,
+			craters: 260,
+			largest: 0.14,
+			fresh: 0,
+			roughness: 1.4,
+			smooth: 0.15,
+			metal: 0.4,
+			basin: 0,
+			colors: {
+				primary: [0.035, 0.035, 0.04],
+				secondary: [0.012, 0.012, 0.016],
+				dust: [0.16, 0.17, 0.2]
+			}
+		},
+		atmosphere: {
+			color: [0.3, 0.3, 0.35],
+			thickness: 0.04,
+			haze: 0.3,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	oceanWorld: {
+		surface: {
+			type: 'terran',
+			seed: 21,
+			scale: 1.3,
+			water: 1,
+			iceCaps: 0.55,
+			ranges: 0,
+			snow: 0,
+			rivers: 0,
+			tundra: 0,
+			colors: {
+				deep: [0.004, 0.03, 0.13],
+				shallow: [0.02, 0.2, 0.32],
+				sand: [0.5, 0.45, 0.3],
+				lush: [0.06, 0.2, 0.05],
+				dry: [0.3, 0.25, 0.12],
+				rock: [0.2, 0.18, 0.16],
+				ice: [0.85, 0.9, 0.95]
+			}
+		},
+		atmosphere: {
+			color: [0.35, 0.6, 1],
+			thickness: 0.06,
+			haze: 0.5,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: {
+				seed: 31,
+				cover: 0.5,
+				color: [0.92, 0.95, 0.97],
+				drift: 0.008,
+				cyclones: 4,
+				bands: 0.6,
+				high: 0.5
+			},
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: { ...NO_FEATURES, nightGlow: 0.6 }
+	},
+	saltWorld: {
+		surface: {
+			type: 'dunes',
+			seed: 47,
+			scale: 1.4,
+			dunes: 22,
+			rock: 0.45,
+			craters: 40,
+			canyons: 0.3,
+			volcanoes: 0,
+			flats: 0.65,
+			colors: {
+				primary: [0.5, 0.36, 0.2],
+				secondary: [0.33, 0.22, 0.13],
+				crest: [0.72, 0.62, 0.45],
+				rock: [0.2, 0.13, 0.09]
+			}
+		},
+		atmosphere: {
+			color: [0.8, 0.7, 0.5],
+			thickness: 0.04,
+			haze: 0.3,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	twoFaced: {
+		surface: {
+			type: 'cratered',
+			seed: 37,
+			scale: 1.3,
+			craters: 520,
+			largest: 0.2,
+			fresh: 0,
+			roughness: 1,
+			smooth: 0,
+			metal: 0,
+			basin: 0.5,
+			colors: {
+				primary: [0.6, 0.58, 0.54],
+				secondary: [0.42, 0.4, 0.37],
+				dust: [0.8, 0.8, 0.78]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: { ...NO_FEATURES, twoFaced: 1, ragged: 0.7 }
+	},
+	tigerMoon: {
+		surface: {
+			type: 'ice',
+			seed: 62,
+			scale: 1.4,
+			cracks: 30,
+			stripes: 1,
+			chaos: 0.6,
+			colors: {
+				primary: [0.75, 0.8, 0.84],
+				secondary: [0.5, 0.58, 0.66],
+				crack: [0.3, 0.16, 0.1]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: { ...NO_FEATURES, stain: 0.6, plumes: 3, plumeHeight: 0.4 }
+	},
+	basinMoon: {
+		surface: {
+			type: 'cratered',
+			seed: 85,
+			scale: 1.2,
+			craters: 420,
+			largest: 0.14,
+			fresh: 3,
+			roughness: 1.1,
+			smooth: 0,
+			metal: 0,
+			basin: 0.85,
+			colors: {
+				primary: [0.33, 0.31, 0.28],
+				secondary: [0.13, 0.13, 0.14],
+				dust: [0.62, 0.6, 0.56]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	iceGiant: {
+		surface: {
+			type: 'gas',
+			seed: 76,
+			scale: 0.8,
+			bands: 5,
+			turbulence: 0.3,
+			storms: 1,
+			flow: 0.2,
+			polar: 0,
+			haze: 0.8,
+			streaks: 0.6,
+			colors: {
+				primary: [0.08, 0.2, 0.6],
+				secondary: [0.03, 0.09, 0.4],
+				accent: [0.3, 0.5, 0.85],
+				storm: [0.015, 0.04, 0.2]
+			}
+		},
+		atmosphere: {
+			color: [0.3, 0.5, 1],
+			thickness: 0.06,
+			haze: 0.5,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	paleGiant: {
+		surface: {
+			type: 'gas',
+			seed: 81,
+			scale: 0.8,
+			bands: 4,
+			turbulence: 0.15,
+			storms: 0,
+			flow: 0.15,
+			polar: 0,
+			haze: 0.95,
+			streaks: 0.2,
+			colors: {
+				primary: [0.45, 0.72, 0.74],
+				secondary: [0.3, 0.58, 0.64],
+				accent: [0.7, 0.88, 0.88],
+				storm: [0.2, 0.4, 0.5]
+			}
+		},
+		atmosphere: {
+			color: [0.5, 0.85, 0.9],
+			thickness: 0.06,
+			haze: 0.5,
+			veil: 0,
+			layers: 0,
+			dust: 0,
+			sunset: 0,
+			clouds: null,
+			shell: null
+		},
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	redGiant: {
+		surface: {
+			type: 'star',
+			seed: 15,
+			scale: 0.45,
+			corona: 1.1,
+			light: 1,
+			lightReach: 4,
+			flares: 3,
+			flarePlumes: 2,
+			flareHeight: 0.5,
+			flareWidth: 0.2,
+			flareTime: 20,
+			spots: 0.35,
+			oblate: 0,
+			disc: 0,
+			discSize: 2.5,
+			companion: 0,
+			companionFar: 2.4,
+			stream: 0,
+			colors: {
+				hot: [1, 0.5, 0.16],
+				primary: [0.8, 0.1, 0.02],
+				secondary: [0.2, 0.01, 0.004],
+				light: [1, 0.35, 0.14]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	blueGiant: {
+		surface: {
+			type: 'star',
+			seed: 71,
+			scale: 0.6,
+			corona: 0.9,
+			light: 1.6,
+			lightReach: 6,
+			flares: 6,
+			flarePlumes: 3,
+			flareHeight: 0.4,
+			flareWidth: 0.12,
+			flareTime: 10,
+			spots: 0,
+			oblate: 0,
+			disc: 0,
+			discSize: 2.5,
+			companion: 0,
+			companionFar: 2.4,
+			stream: 0,
+			colors: {
+				hot: [0.9, 0.95, 1],
+				primary: [0.3, 0.5, 1],
+				secondary: [0.05, 0.1, 0.45],
+				light: [0.7, 0.82, 1]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	redDwarf: {
+		surface: {
+			type: 'star',
+			seed: 83,
+			scale: 1.4,
+			corona: 0.3,
+			light: 0.6,
+			lightReach: 2.5,
+			flares: 30,
+			flarePlumes: 3,
+			flareHeight: 0.4,
+			flareWidth: 0.12,
+			flareTime: 10,
+			spots: 0.6,
+			oblate: 0,
+			disc: 0,
+			discSize: 2.5,
+			companion: 0,
+			companionFar: 2.4,
+			stream: 0,
+			colors: {
+				hot: [1, 0.55, 0.25],
+				primary: [0.75, 0.16, 0.05],
+				secondary: [0.2, 0.02, 0.01],
+				light: [1, 0.5, 0.3]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	youngStar: {
+		surface: {
+			type: 'star',
+			seed: 47,
+			scale: 1,
+			corona: 0.5,
+			light: 1,
+			lightReach: 4,
+			flares: 14,
+			flarePlumes: 3,
+			flareHeight: 0.4,
+			flareWidth: 0.12,
+			flareTime: 10,
+			spots: 0.2,
+			oblate: 0,
+			disc: 0.8,
+			discSize: 3.2,
+			companion: 0,
+			companionFar: 2.4,
+			stream: 0,
+			colors: {
+				hot: [1, 0.95, 0.75],
+				primary: [1, 0.6, 0.15],
+				secondary: [0.5, 0.12, 0.02],
+				light: [1, 0.85, 0.6]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	flattenedStar: {
+		surface: {
+			type: 'star',
+			seed: 53,
+			scale: 0.8,
+			corona: 0.5,
+			light: 1.3,
+			lightReach: 5,
+			flares: 4,
+			flarePlumes: 3,
+			flareHeight: 0.4,
+			flareWidth: 0.12,
+			flareTime: 10,
+			spots: 0,
+			oblate: 0.3,
+			disc: 0,
+			discSize: 2.5,
+			companion: 0,
+			companionFar: 2.4,
+			stream: 0,
+			colors: {
+				hot: [1, 1, 1],
+				primary: [0.6, 0.75, 1],
+				secondary: [0.2, 0.3, 0.7],
+				light: [0.85, 0.9, 1]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	feedingPair: {
+		surface: {
+			type: 'star',
+			seed: 19,
+			scale: 0.5,
+			corona: 0.8,
+			light: 1,
+			lightReach: 4,
+			flares: 3,
+			flarePlumes: 3,
+			flareHeight: 0.4,
+			flareWidth: 0.12,
+			flareTime: 10,
+			spots: 0.25,
+			oblate: 0,
+			disc: 0,
+			discSize: 2.5,
+			companion: 0.14,
+			companionFar: 2.3,
+			stream: 0.9,
+			colors: {
+				hot: [1, 0.6, 0.2],
+				primary: [0.85, 0.16, 0.03],
+				secondary: [0.22, 0.02, 0.005],
+				light: [1, 0.45, 0.2]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	},
+	whiteDwarf: {
+		surface: {
+			type: 'star',
+			seed: 29,
+			scale: 3.5,
+			corona: 0.25,
+			light: 1.6,
+			lightReach: 6,
+			flares: 0,
+			flarePlumes: 1,
+			flareHeight: 0.1,
+			flareWidth: 0.05,
+			flareTime: 5,
+			spots: 0,
+			oblate: 0,
+			disc: 0,
+			discSize: 2.5,
+			companion: 0,
+			companionFar: 2.4,
+			stream: 0,
+			colors: {
+				hot: [1, 1, 1],
+				primary: [0.75, 0.86, 1],
+				secondary: [0.45, 0.6, 0.95],
+				light: [0.8, 0.9, 1]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: null,
+		features: null
+	}
+} satisfies Record<string, PlanetLook>;
+
+export const EVERY_LOOK = { ...PLANET_LOOKS, ...RARE_LOOKS };

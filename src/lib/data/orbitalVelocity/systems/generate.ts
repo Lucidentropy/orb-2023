@@ -1,11 +1,13 @@
-import { between, seededRandom, type Random } from '$lib/orbitalVelocity/random';
+import { between, hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
 import type {
 	AsteroidField,
 	LinearColor,
 	ObjectOrbit,
 	Planet,
+	PlanetFeatures,
 	PlanetLook,
+	PlanetMoonlets,
 	StarSystem,
 	StationClassId,
 	SystemObject,
@@ -14,9 +16,9 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { asteroidCounts, savedCounts, type AsteroidAmount } from '../asteroids';
 import { savedLight } from '../lighting';
-import { STARTING_CITIES } from '../lookTuning';
+import { STARTING_CITIES, STARTING_MOONLETS } from '../lookTuning';
 import { isSun, placePhenomenon } from '../phenomena';
-import { PLANET_LOOKS, placePlanet } from '../planets';
+import { NO_FEATURES, PLANET_LOOKS, RARE_LOOKS, placePlanet } from '../planets';
 import { SYSTEM_RADIUS } from '../space';
 import { placeStation, STATIONS, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
@@ -181,6 +183,17 @@ export function starFor(random: Random, id: string, name: string, tone?: number)
 			corona: Number(between(random, [0.4, 0.95]).toFixed(2)),
 			colors: { hot, primary, secondary, light }
 		});
+	// Decided from the star's own id, so that the rest of the system stays as it was.
+	const odd = seededRandom(hashText(`${id}-oddity`));
+	const kind = odd();
+	if (look.surface.type === 'star') {
+		if (kind < 0.12) look.surface.oblate = round(between(odd, [0.15, 0.32]));
+		else if (kind < 0.22)
+			Object.assign(look.surface, { disc: round(between(odd, [0.4, 0.9])), discSize: 2.4 });
+		else if (kind < 0.3)
+			Object.assign(look.surface, { companion: 0.12, companionFar: 2.2, stream: round(odd()) });
+		look.surface.spots = odd() < 0.4 ? round(odd() * 0.5) : 0;
+	}
 	return placePlanet(id, {
 		name,
 		description: DESCRIPTIONS.star[0],
@@ -202,6 +215,149 @@ function planetLookFor(random: Random, kind: LookName): PlanetLook {
 		start.cities = { ...STARTING_CITIES, buildings: 0.55 };
 	// Now and then one has colors that are nothing like the usual ones.
 	return randomLook(start, random, random() < 0.25 ? 360 : 30);
+}
+
+/** A special feature for about one planet in eight, of a kind that suits its ground. */
+function featuresFor(random: Random, { surface }: PlanetLook): PlanetFeatures | null {
+	if (random() > 0.13) return null;
+	const lights = { aurora: 1, lightning: 0.6 };
+	const choices: Partial<PlanetFeatures>[] =
+		surface.type === 'gas'
+			? [lights, { aurora: 0.8 }, { heat: 0.7 }]
+			: surface.type === 'terran'
+				? [lights, { aurora: 0.8 }]
+				: surface.type === 'lava'
+					? [{ plumes: 5 }]
+					: [{ caps: Number(between(random, [0.15, 0.4]).toFixed(2)) }, { plumes: 4 }];
+	const seed = Math.floor(random() * 900) + 1;
+	return { ...NO_FEATURES, seed, ...choices[Math.floor(random() * choices.length)] };
+}
+
+const round = (value: number) => Number(value.toFixed(2));
+
+/**
+ * Fits a planet's look to where and what it is: how `far` out it is from 0 to 1, how big, and how
+ * old, which is a number of its own. Cold ones have more ice and snow, small ones lose their air,
+ * old ones have more craters and young ones more going on.
+ */
+/** Gives rings their spokes and a moon in the gap, and says how many small moons the planet has. Bigger ones hold on to more. */
+function companions(look: PlanetLook, random: Random, radius: number): number {
+	if (look.rings) {
+		look.rings.spokes = random() < 0.3 ? round(between(random, [0.3, 0.9])) : 0;
+		look.rings.shepherd =
+			look.rings.gapWidth > 0 && random() < 0.4 ? round(between(random, [0.2, 1])) : 0;
+	}
+	if (radius < 90 || random() > 0.3) return 0;
+	return 1 + Math.floor(random() * (radius > 150 ? 3 : 2));
+}
+
+function suit(look: PlanetLook, random: Random, far: number, radius: number): void {
+	const age = random();
+	const { surface } = look;
+	if (surface.type === 'gas') {
+		if (far > 0.75 && random() < 0.5) {
+			const giant = pick(random, [RARE_LOOKS.iceGiant, RARE_LOOKS.paleGiant]);
+			look.surface = randomLook(structuredClone<PlanetLook>(giant), random, 25).surface;
+			look.atmosphere = structuredClone(giant.atmosphere);
+		} else if (random() < 0.3) surface.polar = round(between(random, [0.5, 1]));
+		// One hot enough to glow is losing its air to the star.
+		if (look.features?.heat) look.features.escape = round(between(random, [0.8, 2.2]));
+		const moons = companions(look, random, radius);
+		if (moons) look.features = { ...(look.features ?? NO_FEATURES), moons };
+		return;
+	}
+	// Too small to hold on to air, or only a little of it.
+	if (radius < 50) look.atmosphere = null;
+	else if (radius < 70 && look.atmosphere) {
+		const { thickness, haze } = look.atmosphere;
+		look.atmosphere = {
+			...look.atmosphere,
+			thickness: thickness / 2,
+			haze: haze / 2,
+			clouds: null
+		};
+	}
+	// Now and then the air is too thick to see through.
+	if (look.atmosphere && radius >= 70 && surface.type !== 'terran' && random() < 0.12) {
+		const [veil, layers] = [round(between(random, [0.85, 1])), round(random())];
+		look.atmosphere = { ...look.atmosphere, haze: 0.7, veil, layers, clouds: null };
+		look.cities = null;
+	}
+	if (look.atmosphere) {
+		look.atmosphere.sunset = round(random());
+		if (surface.type === 'dunes' && random() < 0.35)
+			look.atmosphere.dust = round(between(random, [0.2, 0.8]));
+	}
+	const thin = !look.atmosphere || look.atmosphere.haze < 0.3;
+	const clouds = look.atmosphere?.clouds;
+	if (clouds && surface.type === 'terran') {
+		clouds.cyclones = Math.floor(random() * 5);
+		clouds.bands = round(random() * 0.8);
+		clouds.high = random() < 0.6 ? round(random() * 0.8) : 0;
+	}
+	if (surface.type === 'terran') {
+		surface.iceCaps = round(Math.min(1, Math.max(0, surface.iceCaps + (far - 0.5) * 0.8)));
+		surface.ranges = random() < 0.7 ? round(between(random, [0.3, 1]) * (1 - age * 0.5)) : 0;
+		surface.snow = round(Math.min(1, far * 1.2 * random() + 0.1));
+		surface.rivers = random() < 0.7 ? round(random()) : 0;
+		surface.tundra = round(Math.min(1, far * random() * 1.3));
+		if (surface.water > 0.8 && !look.cities && random() < 0.3) surface.water = 1;
+	}
+	if (surface.type === 'dunes') {
+		surface.craters = thin ? Math.round((age * 380) / 10) * 10 : 0;
+		surface.canyons = random() < 0.4 ? round(between(random, [0.3, 0.9])) : 0;
+		surface.volcanoes = age < 0.4 ? Math.floor(random() * 4) : 0;
+		surface.flats = random() < 0.35 ? round(between(random, [0.2, 0.75])) : 0;
+	}
+	if (surface.type === 'cratered') {
+		surface.craters = Math.round((surface.craters * (0.5 + age)) / 10) * 10;
+		surface.smooth = age < 0.35 || (far > 0.6 && random() < 0.4) ? round(random() * 0.6) : 0;
+		// Bare metal is what's left of a planet that formed close in and lost its crust.
+		surface.metal = far < 0.4 && random() < 0.3 ? round(between(random, [0.4, 1])) : 0;
+		surface.basin = random() < 0.25 ? round(between(random, [0.3, 1])) : 0;
+	}
+	if (surface.type === 'ice') {
+		surface.stripes = random() < 0.35 ? round(between(random, [0.5, 1])) : 0;
+		surface.chaos = round(random() * (1 - age));
+	}
+	// Cold, airless ground stains over the ages, and now and then one half is far darker.
+	const bare = !look.atmosphere && (surface.type === 'ice' || surface.type === 'cratered');
+	const stain = bare && far > 0.5 && random() < 0.3 ? round(between(random, [0.3, 0.9])) : 0;
+	const twoFaced = bare && random() < 0.07 ? round(between(random, [0.6, 1])) : 0;
+	const glow = surface.type === 'terran' && random() < 0.06 ? round(between(random, [0.4, 1])) : 0;
+	const airglow = look.atmosphere && random() < 0.1 ? round(between(random, [0.4, 1])) : 0;
+	const moons = companions(look, random, radius);
+	const marks = { stain, twoFaced, nightGlow: glow, airglow, moons };
+	if (stain + twoFaced + glow + airglow + moons > 0)
+		look.features = { ...(look.features ?? NO_FEATURES), ...marks };
+	const { features } = look;
+	if (!features) return;
+	// Frost needs cold, and a planet with no air has no lights or lightning in it.
+	if (far < 0.3) features.caps = 0;
+	if (!look.atmosphere) Object.assign(features, { aurora: 0, lightning: 0 });
+	const { caps, aurora, heat, lightning, plumes, sunSide } = features;
+	const shown = [caps, aurora, heat, lightning, plumes, sunSide, ...Object.values(marks)];
+	if (shown.every((amount) => amount === 0)) look.features = null;
+}
+
+/** Rocks around one planet in five, or wreckage around a few of those. */
+function moonletsFor(random: Random): PlanetMoonlets | null {
+	if (random() > 0.2) return null;
+	const wrecked = random() < 0.3;
+	const inner = Math.round(between(random, [1.2, 1.6]) * 20) / 20;
+	return {
+		...STARTING_MOONLETS,
+		seed: Math.floor(random() * 900) + 1,
+		count: Math.round(between(random, wrecked ? [8, 22] : [10, 45])),
+		inner,
+		outer: Number((inner + Math.round(between(random, [0.3, 1]) * 20) / 20).toFixed(2)),
+		size: Number(between(random, [0.03, 0.07]).toFixed(2)),
+		spread: Number(between(random, [0.03, 0.35]).toFixed(2)),
+		speed: Number(((between(random, [2, 7]) * Math.PI) / 180).toFixed(4)),
+		scrap: wrecked ? Number(between(random, [0.5, 1]).toFixed(2)) : 0,
+		tilt: Number(between(random, [-0.4, 0.4]).toFixed(2)),
+		angle: Number(between(random, [-0.6, 0.6]).toFixed(2))
+	};
 }
 
 /**
@@ -240,6 +396,11 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		const distance = reach + step * (i + 0.5) + between(random, [-0.12, 0.12]) * step;
 		const solid = kind !== 'gasGiant' && kind !== 'ringedGiant';
 		const look = planetLookFor(random, kind);
+		// From numbers of their own, so that everything else about the system stays as it was.
+		if (!look.rings && radius >= 45)
+			look.moonlets = moonletsFor(seededRandom(hashText(`${id}-${i}-moonlets`)));
+		look.features = featuresFor(seededRandom(hashText(`${id}-${i}-features`)), look);
+		suit(look, seededRandom(hashText(`${id}-${i}-suit`)), i / Math.max(count - 1, 1), radius);
 		const planet = {
 			name: `${name} ${NUMERALS[i]}`,
 			description: pick(random, DESCRIPTIONS[kind]),

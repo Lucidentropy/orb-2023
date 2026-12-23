@@ -3,7 +3,9 @@ import type {
 	Planet,
 	PlanetAtmosphere,
 	PlanetCities,
+	PlanetFeatures,
 	PlanetLook,
+	PlanetMoonlets,
 	PlanetRings,
 	PlanetSurface
 } from '$lib/types/orbitalVelocity';
@@ -44,12 +46,22 @@ type SurfaceControls = {
 export const SEED: NumberControl = { label: 'Seed', min: 1, max: 999, step: 1 };
 const SCALE: NumberControl = { label: 'Feature scale', min: 0.3, max: 5, step: 0.05 };
 const share = (label: string): NumberControl => ({ label, min: 0, max: 1, step: 0.01 });
+const later = (control: NumberControl): NumberControl => ({ ...control, later: true });
 
 const SURFACES: SurfaceControls = {
 	terran: {
 		name: 'Land and sea',
 		start: PLANET_LOOKS.earthlike,
-		numbers: { seed: SEED, scale: SCALE, water: share('Sea'), iceCaps: share('Ice caps') },
+		numbers: {
+			seed: SEED,
+			scale: SCALE,
+			water: share('Sea'),
+			iceCaps: share('Ice caps'),
+			ranges: later(share('Mountain chains')),
+			snow: later(share('Snow on mountains')),
+			rivers: later(share('Rivers and lakes')),
+			tundra: later(share('Tundra'))
+		},
 		colors: {
 			deep: 'Deep sea',
 			shallow: 'Shallow sea',
@@ -69,7 +81,10 @@ const SURFACES: SurfaceControls = {
 			bands: { label: 'Bands', min: 2, max: 20, step: 0.5 },
 			turbulence: { label: 'Turbulence', min: 0, max: 2, step: 0.05 },
 			storms: { label: 'Storms', min: 0, max: 12, step: 1 },
-			flow: { label: 'Band movement', min: 0, max: 1, step: 0.05 }
+			flow: { label: 'Band movement', min: 0, max: 1, step: 0.05 },
+			polar: later(share('Polar vortex')),
+			haze: later(share('High haze')),
+			streaks: later(share('Streak clouds'))
 		},
 		colors: { primary: 'Primary', secondary: 'Secondary', accent: 'Accent', storm: 'Storms' }
 	},
@@ -82,7 +97,10 @@ const SURFACES: SurfaceControls = {
 			craters: { label: 'Craters', min: 0, max: 2000, step: 10 },
 			largest: { label: 'Largest crater', min: 0.05, max: 0.6, step: 0.01 },
 			fresh: { label: 'Craters with rays', min: 0, max: 12, step: 1 },
-			roughness: { label: 'Roughness', min: 0, max: 3, step: 0.05 }
+			roughness: { label: 'Roughness', min: 0, max: 3, step: 0.05 },
+			smooth: later(share('Smooth plains')),
+			metal: later(share('Metal shine')),
+			basin: later(share('Giant basin'))
 		},
 		colors: { primary: 'Highlands', secondary: 'Plains', dust: 'Rays' }
 	},
@@ -93,7 +111,11 @@ const SURFACES: SurfaceControls = {
 			seed: SEED,
 			scale: SCALE,
 			dunes: { label: 'Dunes', min: 5, max: 50, step: 1 },
-			rock: share('Bare rock')
+			rock: share('Bare rock'),
+			craters: later({ label: 'Craters', min: 0, max: 600, step: 10 }),
+			canyons: later(share('Canyons')),
+			volcanoes: later({ label: 'Volcanoes', min: 0, max: 8, step: 1 }),
+			flats: later(share('Salt flats'))
 		},
 		colors: { primary: 'Primary sand', secondary: 'Secondary sand', crest: 'Crests', rock: 'Rock' }
 	},
@@ -114,7 +136,9 @@ const SURFACES: SurfaceControls = {
 		numbers: {
 			seed: SEED,
 			scale: SCALE,
-			cracks: { label: 'Cracks', min: 0, max: 150, step: 1 }
+			cracks: { label: 'Cracks', min: 0, max: 150, step: 1 },
+			stripes: later(share('Polar stripes')),
+			chaos: later(share('Broken ice'))
 		},
 		colors: { primary: 'Primary ice', secondary: 'Secondary ice', crack: 'Cracks' }
 	},
@@ -131,7 +155,14 @@ const SURFACES: SurfaceControls = {
 			flarePlumes: { label: 'Plumes per flare', min: 1, max: 8, step: 1 },
 			flareHeight: { label: 'Plume height', min: 0.1, max: 1.5, step: 0.05 },
 			flareWidth: { label: 'Plume width', min: 0.02, max: 0.4, step: 0.01 },
-			flareTime: { label: 'Flare length (s)', min: 2, max: 30, step: 0.5 }
+			flareTime: { label: 'Flare length (s)', min: 2, max: 30, step: 0.5 },
+			spots: later(share('Dark spots')),
+			oblate: later({ label: 'Flattened by spin', min: 0, max: 0.4, step: 0.01 }),
+			disc: later(share('Disc')),
+			discSize: later({ label: 'Disc size', min: 1.5, max: 4, step: 0.1 }),
+			companion: later({ label: 'Companion star', min: 0, max: 0.4, step: 0.01 }),
+			companionFar: later({ label: 'Companion distance', min: 1.4, max: 4, step: 0.1 }),
+			stream: later(share('Gas stream'))
 		},
 		colors: {
 			hot: 'Hottest',
@@ -150,7 +181,11 @@ export const SURFACE_TYPES = Object.entries(SURFACES).map(([type, { name }]) => 
 const ATMOSPHERE: ControlsFor<PlanetAtmosphere, { color: LinearColor }> = {
 	numbers: {
 		thickness: { label: 'Glow reach', min: 0.01, max: 0.4, step: 0.01 },
-		haze: share('Haze')
+		haze: share('Haze'),
+		veil: later(share('Hides the ground')),
+		layers: later(share('Haze layers')),
+		dust: later(share('Dust storms')),
+		sunset: later(share('Red sunsets'))
 	},
 	colors: { color: 'Air' }
 };
@@ -159,7 +194,10 @@ const CLOUDS: ControlsFor<Clouds, { color: LinearColor }> = {
 	numbers: {
 		seed: SEED,
 		cover: share('Cloud cover'),
-		drift: { label: 'Cloud drift (°/s)', min: -5, max: 5, step: 0.1, degrees: true }
+		drift: { label: 'Cloud drift (°/s)', min: -5, max: 5, step: 0.1, degrees: true },
+		cyclones: later({ label: 'Cyclones', min: 0, max: 8, step: 1 }),
+		bands: later(share('Cloud belts')),
+		high: later(share('High cloud'))
 	},
 	colors: { color: 'Clouds' }
 };
@@ -205,6 +243,8 @@ const RINGS: ControlsFor<PlanetRings, PlanetRings['colors']> = {
 		rockSize: { label: 'Rock size', min: 0.01, max: 0.08, step: 0.005 },
 		sparkle: share('Glitter'),
 		glow: share('Glow'),
+		spokes: later(share('Spokes')),
+		shepherd: later(share('Moon in the gap')),
 		tilt: { label: 'Tilt (°)', min: -90, max: 90, step: 1, degrees: true },
 		angle: { label: 'Angle (°)', min: -180, max: 180, step: 1, degrees: true }
 	},
@@ -232,7 +272,75 @@ export const STARTING_CITIES: PlanetCities = {
 	lights: 1
 };
 
+const MOONLETS: ControlsFor<PlanetMoonlets, PlanetMoonlets['colors']> = {
+	numbers: {
+		seed: SEED,
+		count: { label: 'How many', min: 1, max: 150, step: 1 },
+		inner: { label: 'Nearest', min: 1.05, max: 9.9, step: 0.05 },
+		outer: { label: 'Furthest', min: 1.15, max: 10, step: 0.05 },
+		size: { label: 'Largest size', min: 0.004, max: 0.15, step: 0.002 },
+		spread: share('Spread out of the plane'),
+		speed: { label: 'Speed (°/s)', min: -30, max: 30, step: 0.5, degrees: true },
+		scrap: share('Wreckage'),
+		tilt: { label: 'Tilt (°)', min: -90, max: 90, step: 1, degrees: true },
+		angle: { label: 'Angle (°)', min: -180, max: 180, step: 1, degrees: true }
+	},
+	colors: { rock: 'Rock', scrap: 'Wreckage' }
+};
+
+/** What moonlets start out as when they're switched on. */
+export const STARTING_MOONLETS: PlanetMoonlets = {
+	seed: 1,
+	count: 30,
+	inner: 1.3,
+	outer: 2.2,
+	size: 0.05,
+	spread: 0.15,
+	speed: (4 * Math.PI) / 180,
+	scrap: 0,
+	tilt: 0,
+	angle: 0,
+	colors: { rock: [0.3, 0.27, 0.24], scrap: [0.32, 0.34, 0.38] }
+};
+
+const FEATURES: ControlsFor<PlanetFeatures, PlanetFeatures['colors']> = {
+	numbers: {
+		seed: SEED,
+		caps: share('Polar caps'),
+		sunSide: share('Sun-facing patch'),
+		sunSideGlow: share('Patch glow'),
+		ragged: share('Ragged edges'),
+		aurora: { label: 'Aurora', min: 0, max: 2, step: 0.05 },
+		heat: { label: 'Own heat', min: 0, max: 2, step: 0.05 },
+		lightning: share('Lightning'),
+		plumes: { label: 'Plumes', min: 0, max: 12, step: 1 },
+		plumeHeight: { label: 'Plume height', min: 0.05, max: 1.5, step: 0.05 },
+		stain: share('Staining'),
+		twoFaced: share('Dark half'),
+		nightGlow: { label: 'Night glow', min: 0, max: 2, step: 0.05 },
+		airglow: { label: 'Airglow', min: 0, max: 2, step: 0.05 },
+		escape: { label: 'Gas tail', min: 0, max: 3, step: 0.1 },
+		moons: { label: 'Small moons', min: 0, max: 3, step: 1 },
+		moonSize: { label: 'Moon size', min: 0.02, max: 0.12, step: 0.005 }
+	},
+	colors: {
+		caps: 'Polar caps',
+		sunSide: 'Sun-facing patch',
+		aurora: 'Aurora',
+		heat: 'Own heat',
+		plumes: 'Plumes',
+		stain: 'Staining',
+		darkFace: 'Dark half',
+		nightGlow: 'Night glow',
+		airglow: 'Airglow',
+		escape: 'Gas tail',
+		moons: 'Small moons'
+	}
+};
+
 export const LOOK_CONTROLS = {
+	features: FEATURES,
+	moonlets: MOONLETS,
 	cities: CITIES,
 	atmosphere: ATMOSPHERE,
 	clouds: CLOUDS,
@@ -250,8 +358,9 @@ export function startingLook(type: SurfaceType): PlanetLook {
 }
 
 /** A copy of a planet's look. */
-export function planetLook({ surface, atmosphere, rings, cities }: Planet): PlanetLook {
-	return structuredClone({ surface, atmosphere, rings, cities });
+export function planetLook(planet: Planet): PlanetLook {
+	const { surface, atmosphere, rings, cities, moonlets, features } = planet;
+	return structuredClone({ surface, atmosphere, rings, cities, moonlets, features });
 }
 
 type Values = Record<string, unknown>;
@@ -326,5 +435,19 @@ export function readPlanetLook(value: unknown): PlanetLook | null {
 	const { cities: given = null } = value;
 	const cities = given === null ? null : readTinted(CITIES, given);
 	if (given !== null && !cities) return null;
-	return { surface: { type, ...surface }, atmosphere, rings, cities } as unknown as PlanetLook;
+	const { moonlets: circling = null } = value;
+	const moonlets = circling === null ? null : readColored(MOONLETS, circling);
+	if (circling !== null && (!moonlets || Number(moonlets.inner) >= Number(moonlets.outer)))
+		return null;
+	const { features: special = null } = value;
+	const features = special === null ? null : readColored(FEATURES, special);
+	if (special !== null && !features) return null;
+	return {
+		surface: { type, ...surface },
+		atmosphere,
+		rings,
+		cities,
+		moonlets,
+		features
+	} as unknown as PlanetLook;
 }

@@ -1,32 +1,53 @@
 import { afterPaint } from '$lib/client/afterPaint';
-import type { Planet, PlanetRings, PlanetSurface, StarSystem } from '$lib/types/orbitalVelocity';
+import { NO_FEATURES } from '$lib/data/orbitalVelocity/planets';
+import { seededRandom } from '$lib/orbitalVelocity/random';
+import type {
+	Planet,
+	PlanetFeatures,
+	PlanetRings,
+	PlanetSurface,
+	StarSurface,
+	StarSystem
+} from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
 import { setUniforms, type Program } from './planetBakery';
 import { bakeMaps, warmPlanetShaders } from './planetMaps';
+import { detailTexture, type DetailKind } from './planetDetail';
 import {
 	ATMOSPHERE_FRAGMENT,
-	QUAD_VERTEX,
+	PLANET_VERTEX,
+	PLUME_FRAGMENT,
 	RING_FRAGMENT,
 	STAR_FRAGMENT,
 	SURFACE_FRAGMENT
 } from './planetShaders';
 import { planetRecipe, seedOffset, type Uniforms } from './planetTypes';
 import type { BakeJob } from './planetBakery';
-import { clipCrop, cropToView, drawCrop, startCrop, type Crop } from './crop';
+import { clipCrop, cropToView, drawCrop, type Crop } from './crop';
 import { isCalm } from './graphics';
 import { PLAIN_SUNLIGHT, sunUniforms, type Sunlight } from './lighting';
 import { gentle, nextFrame, type Pause } from './pause';
 import { FLARE_FRAGMENT, FLARE_VERTEX, flareReach, plumesAt } from './solarFlares';
-import { axisBasis } from './view';
+import { axisBasis, leanedAxis } from './view';
+import { MoonletRenderer } from './moonlets';
 import { finishGpu, startGpu } from './gpuMeter';
 import type { Stage } from './stage';
 
-/** Cube map sizes for planets up to this radius, for bigger ones, and for big stars. */
-const SMALL_PLANET = 130;
+/** Cube map sizes for planets up to each radius in pixels. Each size up takes four times the graphics memory. */
+const MAP_SIZES = [
+	{ radius: 130, size: 256 },
+	{ radius: 700, size: 512 },
+	{ radius: 2400, size: 1024 }
+];
+/** Stars over this radius get maps of at least `STAR_MAP`. */
 const BIG_STAR = 400;
-const [SMALL_MAP, LARGE_MAP, STAR_MAP] = [256, 512, 1024];
-/** The largest maps that a planet looked at up close gets. */
+const STAR_MAP = 1024;
+/** The largest maps, for the largest planets and for one looked at up close. */
 const SHARPEST_MAP = 2048;
+/** Clouds are soft, so their map stops growing here unless the planet is looked at up close. */
+const CLOUD_MAP = 1024;
+/** Up close, cloud edges are the sharpest thing in view, so their map is this many times the ground's. */
+const CLOSE_CLOUDS = 2;
 /** Map pixels across a face for each pixel of the planet's radius on screen, for it to look sharp. */
 const SHARPNESS = 1.5;
 /** Seconds for a gas planet's bands, or a star's flames, to go through one cycle. */
@@ -38,12 +59,15 @@ interface Baked {
 	/** What it was made from. A planet given a new surface keeps its old one until the new one is ready. */
 	surface: PlanetSurface;
 	size: number;
+	cloudSize: number;
 	lighting: Uniforms;
+	detail: DetailKind;
 	/** Everything the ground maps depend on, to tell when they must be made again. */
 	groundKey: string;
 	color: WebGLTexture;
 	normal: WebGLTexture;
-	cloudSeed: number | null;
+	/** Everything the cloud map depends on but its size, or null without one. */
+	cloudKey: string | null;
 	clouds: WebGLTexture | null;
 	/** Everything the city map depends on, or null without one. */
 	cityKey: string | null;
@@ -55,17 +79,8 @@ interface Baked {
 }
 
 function mapSize({ radius, surface }: Planet): number {
-	if (surface.type === 'star' && radius > BIG_STAR) return STAR_MAP;
-	return radius > SMALL_PLANET ? LARGE_MAP : SMALL_MAP;
-}
-
-/** The direction square to a planet's rings, as seen by the viewer. */
-function ringAxis(basis: number[], { tilt, angle }: PlanetRings): number[] {
-	const [x, y, z] = [0, 1, 2].map(
-		(i) => basis[3 + i] * Math.cos(tilt) + basis[6 + i] * Math.sin(tilt)
-	);
-	const [c, s] = [Math.cos(angle), Math.sin(angle)];
-	return [x * c + y * s, y * c - x * s, z];
+	const size = MAP_SIZES.find((step) => radius <= step.radius)?.size ?? SHARPEST_MAP;
+	return surface.type === 'star' && radius > BIG_STAR ? Math.max(size, STAR_MAP) : size;
 }
 
 /**
@@ -79,7 +94,7 @@ function ringUniforms(
 	seconds: number
 ): Uniforms {
 	if (!rings) return { uRing: [0, 0], uRingAxis: [0, 1, 0], uRingSide: [1, 0, 0] };
-	const axis = ringAxis(basis, rings);
+	const axis = leanedAxis(basis, rings.tilt, rings.angle);
 	const across = Math.hypot(axis[0], axis[1]);
 	const hour = (seconds / 3600) % 1;
 	return {
@@ -97,21 +112,115 @@ function ringUniforms(
 		uRingClumps: rings.clumps,
 		uRingWaves: rings.waves,
 		uRingArms: rings.arms,
+		uRingSpokes: rings.spokes,
+		uRingShepherd: rings.shepherd,
 		uRingHour: spin < 0 ? -hour : hour
 	};
 }
 
-const cloudSeed = ({ atmosphere }: Planet) => atmosphere?.clouds?.seed ?? null;
+function cloudSettings({ atmosphere }: Planet): string | null {
+	const clouds = atmosphere?.clouds;
+	return clouds ? JSON.stringify([clouds.seed, clouds.cyclones, clouds.bands]) : null;
+}
 
 /** Everything about a planet's cities that's in their map, to tell when it must be made again. */
 const citySettings = ({ cities }: Planet): string | null =>
 	cities && JSON.stringify([cities.seed, cities.cover, cities.scale]);
 
 /** How far a planet and everything around it reaches from its middle, in planet radii. */
-function reachOf({ surface, atmosphere, rings }: Planet): number {
-	if (surface.type === 'star') return Math.max(1.03 + surface.corona, flareReach(surface));
+function reachOf({ surface, atmosphere, rings, features }: Planet): number {
+	if (surface.type === 'star') {
+		const disc = surface.disc ? surface.discSize + 0.05 : 0;
+		const pair = surface.companion ? surface.companionFar + surface.companion * 3 : 0;
+		return Math.max(1.03 + surface.corona, flareReach(surface), disc, pair);
+	}
 	const edge = Math.max(atmosphere?.thickness ?? 0, atmosphere?.shell?.height ?? 0);
-	return Math.max(1.03 + edge, rings ? rings.outer + 0.03 : 0);
+	return Math.max(1.03 + edge, rings ? rings.outer + 0.03 : 0, features ? thrownOf(features) : 0);
+}
+
+/** Where a star's companion is as it circles the star's middle, and its radius, both in the star's radii. */
+function companionOf(surface: StarSurface, basis: number[], seconds: number): number[] {
+	if (!surface.companion) return [0, 0, 0, 0];
+	const [x, y, z] = leanedAxis(basis, 0, 0);
+	const across = Math.hypot(x, y);
+	const side = across > 0.001 ? [y / across, -x / across, 0] : [1, 0, 0];
+	const other = [y * side[2] - z * side[1], z * side[0] - x * side[2], x * side[1] - y * side[0]];
+	const turn = surface.seed + seconds * 0.03;
+	const at = side.map(
+		(part, i) => (part * Math.cos(turn) + other[i] * Math.sin(turn)) * surface.companionFar
+	);
+	return [...at, surface.companion];
+}
+
+/** How far out the nearest small moon circles, and each one after it, in planet radii. */
+const MOON_ORBIT = 1.5;
+const MOON_STEP = 0.45;
+
+/** Where a planet's small moons are and how big, four numbers each. They circle edge on to the star, so their shadows cross it. */
+function moonsOf(
+	features: PlanetFeatures | null,
+	basis: number[],
+	sun: number[],
+	seconds: number
+): number[] {
+	const moons = new Array<number>(12).fill(0);
+	if (!features?.moons) return moons;
+	const up = leanedAxis(basis, 0, 0);
+	const lean = up[0] * sun[0] + up[1] * sun[1] + up[2] * sun[2];
+	const axis = up.map((part, i) => part - sun[i] * lean);
+	const length = Math.hypot(...axis) || 1;
+	const [x, y, z] = axis.map((part) => part / length);
+	const side = [y * sun[2] - z * sun[1], z * sun[0] - x * sun[2], x * sun[1] - y * sun[0]];
+	for (let i = 0; i < Math.min(features.moons, 3); i++) {
+		const far = MOON_ORBIT + MOON_STEP * i;
+		const turn = features.seed * (i + 1) * 2.4 + (seconds * 0.06) / far ** 1.5;
+		for (let part = 0; part < 3; part++)
+			moons[i * 4 + part] = (sun[part] * Math.cos(turn) + side[part] * Math.sin(turn)) * far;
+		moons[i * 4 + 3] = features.moonSize * (1 - 0.25 * i);
+	}
+	return moons;
+}
+
+/** How far plumes and a tail of gas reach from the middle, in planet radii, or 0 with neither. */
+function thrownOf({ plumes, plumeHeight, escape, moons, moonSize }: PlanetFeatures): number {
+	const circling = moons ? MOON_ORBIT + MOON_STEP * (moons - 1) + moonSize - 1.05 : 0;
+	const far = Math.max(plumes ? plumeHeight : 0, escape, circling);
+	return far > 0 ? 1.05 + far : 0;
+}
+
+const VENTS = 12;
+
+/** Where a planet's vents are and how high each one's plume goes, four numbers apiece, the same every time. */
+function ventsOf({ seed, plumes, plumeHeight }: PlanetFeatures): number[] {
+	const random = seededRandom(seed * 4703 + 11);
+	const vents = new Array<number>(VENTS * 4).fill(0);
+	for (let i = 0; i < Math.min(plumes, VENTS); i++) {
+		const y = random() * 2 - 1;
+		const angle = random() * FULL_TURN;
+		const across = Math.sqrt(1 - y * y);
+		const height = plumeHeight * (0.5 + 0.5 * random());
+		vents.splice(i * 4, 4, Math.cos(angle) * across, y, Math.sin(angle) * across, height);
+	}
+	return vents;
+}
+
+/** A planet's special features for its surface, all off without any. Nothing flashes for those who asked for less motion. */
+function featureUniforms(features: PlanetFeatures | null, seconds: number): Uniforms {
+	const { caps, sunSide, sunSideGlow, ragged, aurora, heat, lightning, colors, ...more } =
+		features ?? NO_FEATURES;
+	return {
+		uPatches: [caps, sunSide, ragged, sunSideGlow],
+		uCapColor: colors.caps,
+		uPatchColor: colors.sunSide,
+		uStain: [...colors.stain, more.stain],
+		uDarkFace: [...colors.darkFace, more.twoFaced],
+		uNightGlow: [...colors.nightGlow, more.nightGlow],
+		uAirglow: [...colors.airglow, more.airglow],
+		uAurora: colors.aurora.map((part) => part * aurora),
+		uHeat: colors.heat.map((part) => part * heat),
+		uLightning: isCalm() ? 0 : lightning,
+		uTime: seconds % 3600
+	};
 }
 
 /** Draws planets in 3D. Each one's ground and clouds are generated once, then turned every frame. */
@@ -122,6 +231,9 @@ export class PlanetRenderer {
 	private rings!: Program;
 	private star!: Program;
 	private flare!: Program;
+	private plume!: Program;
+	private details = new Map<DetailKind, WebGLTexture>();
+	private moonlets: MoonletRenderer;
 	/** In the same order as the planets, filling up as each one is generated. */
 	private baked: Baked[] = [];
 	private disposed = false;
@@ -138,6 +250,7 @@ export class PlanetRenderer {
 		{ objects }: Pick<StarSystem, 'objects'>
 	) {
 		this.planets = objects.filter((object) => object.kind === 'planet');
+		this.moonlets = new MoonletRenderer(stage);
 	}
 
 	get count(): number {
@@ -158,12 +271,20 @@ export class PlanetRenderer {
 			throw new Error('No float render targets');
 		const recipes = this.planets.map(({ surface }) => planetRecipe(surface));
 		warmPlanetShaders(recipes.flatMap(({ height, color }) => (height ? [height, color] : [color])));
-		[this.surface, this.atmosphere, this.rings, this.star, this.flare] = await Promise.all([
-			...[SURFACE_FRAGMENT, ATMOSPHERE_FRAGMENT, RING_FRAGMENT, STAR_FRAGMENT].map((fragment) =>
-				this.compile(fragment)
-			),
-			this.compile(FLARE_FRAGMENT, FLARE_VERTEX)
-		]);
+		[this.surface, this.atmosphere, this.rings, this.star, this.plume, this.flare] =
+			await Promise.all([
+				...[
+					SURFACE_FRAGMENT,
+					ATMOSPHERE_FRAGMENT,
+					RING_FRAGMENT,
+					STAR_FRAGMENT,
+					PLUME_FRAGMENT
+				].map((fragment) => this.compile(fragment)),
+				this.compile(FLARE_FRAGMENT, FLARE_VERTEX)
+			]);
+		await this.loadDetail('grain');
+		if (this.disposed) return;
+		if (this.planets.some((planet) => planet.moonlets)) await this.moonlets.start(this.pause);
 		for (const planet of this.planets) {
 			const baked = await this.generate(planet);
 			if (this.disposed) {
@@ -192,28 +313,43 @@ export class PlanetRenderer {
 		this.pause = gentle;
 	}
 
-	private sizeOf(planet: Planet): number {
+	/** The size of a planet's maps, and of its cloud map. */
+	private sizesOf(planet: Planet): [number, number] {
 		const close = this.closeUp?.planet === planet ? this.closeUp.size : 0;
-		return Math.max(mapSize(planet), this.finest, close);
+		const usual = mapSize(planet);
+		const closest = Math.min(SHARPEST_MAP, Math.max(this.finest, close) * CLOSE_CLOUDS);
+		return [Math.max(usual, this.finest, close), Math.max(Math.min(usual, CLOUD_MAP), closest)];
+	}
+
+	private sizeOf(planet: Planet): number {
+		return this.sizesOf(planet)[0];
+	}
+
+	/** The textures are kept by the canvas, so they aren't this renderer's to delete. */
+	private async loadDetail(kind: DetailKind): Promise<void> {
+		if (this.details.has(kind)) return;
+		this.details.set(kind, await detailTexture(this.stage.gl, kind, this.pause));
 	}
 
 	/** Makes a planet's maps, keeping those from `old` that would come out the same. */
 	private async generate(planet: Planet, old?: Baked): Promise<Baked> {
 		const { surface } = planet;
-		const size = this.sizeOf(planet);
-		const seed = cloudSeed(planet);
+		const [size, cloudSize] = this.sizesOf(planet);
+		const clouds = planet.atmosphere?.clouds ?? null;
+		const cloudKey = cloudSettings(planet);
 		const recipe = planetRecipe(surface);
-		const { lighting, ...ground } = recipe;
+		const { lighting, detail, ...ground } = recipe;
+		await this.loadDetail(detail);
 		const groundKey = JSON.stringify([size, ground]);
 		const sameGround = old?.groundKey === groundKey;
-		const sameClouds = old?.cloudSeed === seed && old.size === size;
+		const sameClouds = old?.cloudKey === cloudKey && old.cloudSize === cloudSize;
 		const cityKey = citySettings(planet);
 		const sameCities = old?.cityKey === cityKey && sameGround;
 		let cities: BakeJob['cities'] = null;
 		if (cityKey && planet.cities && !sameCities) {
 			const { seed, cover, scale } = planet.cities;
 			cities = {
-				size: Math.max(size, Math.min(size * 2, STAR_MAP)),
+				size: Math.max(cloudSize, Math.min(size * 2, STAR_MAP)),
 				values: {
 					uOffset: seedOffset(seed + 500),
 					uScale: scale,
@@ -225,19 +361,31 @@ export class PlanetRenderer {
 		const job: BakeJob = {
 			size,
 			ground: sameGround ? null : ground,
-			clouds: seed === null || sameClouds ? null : { uOffset: seedOffset(seed) },
+			clouds:
+				!clouds || sameClouds
+					? null
+					: {
+							values: {
+								uOffset: seedOffset(clouds.seed),
+								uCyclones: clouds.cyclones,
+								uBelts: clouds.bands
+							},
+							size: cloudSize
+						},
 			cities
 		};
 		const made = await bakeMaps(this.stage, job, this.pause, () => this.disposed, old?.color);
 		return {
 			surface,
 			size,
+			cloudSize,
 			lighting,
+			detail,
 			groundKey,
 			color: sameGround ? old.color : made.color!,
 			normal: sameGround ? old.normal : made.normal!,
-			cloudSeed: seed,
-			clouds: seed === null ? null : sameClouds ? old.clouds : made.clouds,
+			cloudKey,
+			clouds: !clouds ? null : sameClouds ? old.clouds : made.clouds,
 			cityKey,
 			cities: !cityKey ? null : sameCities ? old.cities : made.cities,
 			readyAt: old?.readyAt ?? performance.now(),
@@ -260,13 +408,13 @@ export class PlanetRenderer {
 		const same =
 			old.surface === planet.surface &&
 			old.size === this.sizeOf(planet) &&
-			old.cloudSeed === cloudSeed(planet) &&
+			old.cloudKey === cloudSettings(planet) &&
 			old.cityKey === citySettings(planet);
 		if (same || old.remaking) return;
 		const edit = JSON.stringify([
 			planet.surface,
 			this.sizeOf(planet),
-			cloudSeed(planet),
+			cloudSettings(planet),
 			citySettings(planet)
 		]);
 		if (old.failed === edit) return;
@@ -284,7 +432,7 @@ export class PlanetRenderer {
 		}
 	}
 
-	private compile(fragment: string, vertex = QUAD_VERTEX): Promise<Program> {
+	private compile(fragment: string, vertex = PLANET_VERTEX): Promise<Program> {
 		let program = this.programs.get(fragment);
 		if (!program) {
 			const compiled = this.pause().then(() =>
@@ -315,28 +463,46 @@ export class PlanetRenderer {
 		const size = planet.radius * reach;
 		const [cx, cy] = [w / 2 + planet.x - x, h / 2 + planet.y - y];
 		const crop = cropToView(cx, cy, size, w, h, stage.width / w);
-		if (!crop) return;
+		// Stars have nothing circling them.
+		const circled = planet.surface.type !== 'star' && !!planet.moonlets;
 		const baked = this.baked[i];
-		if (!baked) return;
-		void this.follow(i);
+		if (!baked || (!crop && !circled)) return;
 		startGpu(stage.gl, 'planets');
-		this.render(planet, baked, reach, crop, sun);
-		stage.alpha = Math.min(1, (performance.now() - baked.readyAt) / FADE_MS);
-		drawCrop(stage, crop, cx, cy, size);
+		const alpha = Math.min(1, (performance.now() - baked.readyAt) / FADE_MS);
+		const circling = (front: boolean) => {
+			if (!circled) return;
+			stage.alpha = alpha;
+			this.moonlets.draw(planet, x, y, w, h, sun, front, gentle);
+		};
+		circling(false);
+		if (crop) {
+			void this.follow(i);
+			this.render(planet, baked, reach, crop, sun);
+			stage.alpha = alpha;
+			drawCrop(stage, crop, cx, cy, size);
+		}
+		circling(true);
 		stage.alpha = 1;
 		finishGpu(stage.gl);
 	}
 
 	private render(planet: Planet, baked: Baked, reach: number, crop: Crop, sun: Sunlight): void {
-		const { atmosphere: air, rings } = planet;
+		const { atmosphere: air, rings, features } = planet;
 		const cities = baked.cities && planet.cities;
 		const { surface } = baked;
 		const { gl } = this.stage;
-		const tall = startCrop(this.stage, crop, false);
+		// Only the part in view is drawn, as a planet can be larger than any picture is allowed to be.
+		const { pixels, left, top, columns, rows } = crop;
+		const tall = this.stage.startPicture(columns, rows, false);
 		const { color, normal } = baked;
 		[color, normal, baked.clouds ?? color, baked.cities ?? color].forEach((texture, unit) => {
 			gl.activeTexture(gl.TEXTURE0 + unit);
 			gl.bindTexture(gl.TEXTURE_CUBE_MAP, texture);
+		});
+		const grain = this.details.get('grain') ?? null;
+		[this.details.get(baked.detail) ?? grain, grain].forEach((texture, i) => {
+			gl.activeTexture(gl.TEXTURE4 + i);
+			gl.bindTexture(gl.TEXTURE_3D, texture);
 		});
 		gl.activeTexture(gl.TEXTURE0);
 
@@ -347,15 +513,26 @@ export class PlanetRenderer {
 		const view = {
 			uBasis: axisBasis(planet.axis, planet.turn),
 			uReach: reach,
-			uPixel: (2 * reach) / crop.pixels
+			uPixel: (2 * reach) / pixels,
+			uPart: [
+				(left / pixels) * 2 - 1,
+				1 - ((top + rows) / pixels) * 2,
+				((left + columns) / pixels) * 2 - 1,
+				1 - (top / pixels) * 2
+			],
+			uDetailMap: 4,
+			uGrainMap: 5
 		};
 
 		gl.disable(gl.BLEND);
 		if (surface.type === 'star') {
-			clipCrop(gl, tall, crop, (1.03 + surface.corona) / reach);
+			const far = Math.max(surface.disc ? surface.discSize : 0, surface.companionFar);
+			const wide = surface.disc || surface.companion ? far + surface.companion * 3 + 0.05 : 0;
+			clipCrop(gl, tall, crop, Math.max(1.03 + surface.corona, wide) / reach);
 			this.use(this.star, {
 				...view,
 				...baked.lighting,
+				uCompanion: companionOf(surface, view.uBasis, seconds),
 				uColorMap: 0,
 				uTurns: [turned(planet.spin), turned(-planet.spin * 1.7), turned(0.02)],
 				uFlowPhase: cycle(FLOW_SECONDS.star)
@@ -368,7 +545,7 @@ export class PlanetRenderer {
 			gl.enable(gl.BLEND);
 			gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 			const { hot, primary, secondary } = surface.colors;
-			const shared = { uColorMap: 0, uReach: reach };
+			const shared = { uColorMap: 0, uReach: reach, uPart: view.uPart };
 			const colors = { uHot: hot, uPrimary: primary, uSecondary: secondary };
 			for (const plume of plumes) {
 				this.use(this.flare, { ...shared, ...colors, ...plume });
@@ -383,15 +560,23 @@ export class PlanetRenderer {
 		const sky = {
 			uCloudMap: 2,
 			uCloudTurn: [turned(cloudSpeed), turned(cloudSpeed + (clouds?.drift ?? 0) * 0.6)],
-			uCover: clouds?.cover ?? 0
+			uCover: clouds?.cover ?? 0,
+			uHigh: [clouds?.high ?? 0, turned(cloudSpeed * 1.7 + 0.004)]
 		};
 		const ring = ringUniforms(rings, view.uBasis, planet.spin, seconds);
+		const moons = moonsOf(features, view.uBasis, sun.from, seconds);
 		clipCrop(gl, tall, crop, 1 / reach);
 		this.use(this.surface, {
 			...view,
 			...sky,
 			...ring,
 			...baked.lighting,
+			...featureUniforms(features, seconds),
+			uVeil: air ? [...air.color, air.veil] : [0, 0, 0, 0],
+			uVeilLayers: air?.layers ?? 0,
+			uDust: air?.dust ?? 0,
+			uSunset: air?.sunset ?? 0,
+			uMoons: moons,
 			uTurn: turned(planet.spin),
 			uColorMap: 0,
 			uNormalMap: 1,
@@ -413,6 +598,7 @@ export class PlanetRenderer {
 				...sky,
 				uThickness: air.thickness,
 				uHaze: air.haze,
+				uSunset: air.sunset,
 				uAir: air.color,
 				uHasClouds: clouds ? 1 : 0,
 				uCloudColor: clouds?.color ?? [0, 0, 0],
@@ -421,6 +607,21 @@ export class PlanetRenderer {
 				uShellCover: [shell?.opacity ?? 0, shell?.edge ?? 0],
 				uShellSoft: shell?.softness ?? 0,
 				uShellGlow: shell?.glow ?? 0
+			});
+			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+		}
+		if (features && thrownOf(features) > 0) {
+			clipCrop(gl, tall, crop, thrownOf(features) / reach);
+			this.use(this.plume, {
+				...view,
+				uVents: ventsOf(features),
+				uVentCount: Math.min(features.plumes, VENTS),
+				uPlumeColor: features.colors.plumes,
+				uTail: [...features.colors.escape, features.escape],
+				uMoons: moons,
+				uMoonColor: features.colors.moons,
+				uTurn: turned(planet.spin),
+				uTime: seconds % 3600
 			});
 			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		}
@@ -446,5 +647,6 @@ export class PlanetRenderer {
 		this.disposed = true;
 		for (const baked of this.baked) this.discard(baked);
 		this.baked = [];
+		this.moonlets.dispose();
 	}
 }

@@ -107,8 +107,9 @@ export class SystemScene {
 		for (const object of this.system.objects) {
 			const at = [w / 2 + object.x - x, h / 2 + object.y - y] as const;
 			if (object.kind === 'planet' && object.surface.type === 'star') {
-				const { light, colors } = object.surface;
-				glare.draw(...at, object.radius * 1.05, colors.light, light * 0.55);
+				const { light, colors, oblate } = object.surface;
+				const [ax, ay] = object.axis.map((part) => part / Math.hypot(...object.axis));
+				glare.draw(...at, object.radius * 1.05, colors.light, light * 0.55, [ax, ay, oblate]);
 			}
 		}
 	}

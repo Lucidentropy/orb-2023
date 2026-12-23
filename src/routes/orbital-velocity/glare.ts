@@ -18,6 +18,8 @@ uniform vec3 uColor;
 uniform float uStrength;
 /** The object's own radius, as a share of the glare's. */
 uniform float uInner;
+/** For a flattened star: the way its axis points on screen, and how much to stretch along it. */
+uniform vec3 uSquash;
 uniform float uTime;
 out vec4 color;
 
@@ -38,7 +40,10 @@ float around(float angle, float count, float seed) {
 void main() {
 	float r = length(vPoint);
 	if (r > 1.0) discard;
-	float past = max(r - uInner, 0.0) / (1.0 - uInner);
+	// Close in, the glare takes the star's own outline, and further out it is round.
+	float edge = length(vPoint + uSquash.xy * dot(vPoint, uSquash.xy) * uSquash.z);
+	float shaped = mix(edge, r, smoothstep(uInner, uInner * 3.0, r));
+	float past = max(shaped - uInner, 0.0) / (1.0 - uInner);
 	// Many fine rays of different lengths that drift slowly, rather than a cross.
 	float angle = atan(vPoint.y, vPoint.x) + 3.14159 + uTime * 0.01;
 	float fine = pow(around(angle, 90.0, 3.0), 6.0);
@@ -47,7 +52,7 @@ void main() {
 	float length = 1.5 + 5.0 * (1.0 - broad);
 	float halo = exp(-past * 7.0) * 0.6 + exp(-past * 2.2) * 0.2;
 	// Only around it: the star itself is already as bright as it gets.
-	float outside = smoothstep(uInner * 0.97, uInner * 1.12, r);
+	float outside = smoothstep(uInner * 0.97, uInner * 1.12, edge);
 	float lit = (halo + rays * 0.9 * exp(-past * length)) * uStrength * (1.0 - past) * outside;
 	vec3 shown = 1.0 - exp(-uColor * lit * 1.6);
 	color = vec4(shown, 0.0);
@@ -64,15 +69,23 @@ export class Glare {
 	constructor(private stage: Stage) {
 		const { gl } = stage;
 		this.program = compileProgram(gl, VERTEX, FRAGMENT);
-		for (const name of ['uPlace', 'uColor', 'uStrength', 'uInner', 'uTime'])
+		for (const name of ['uPlace', 'uColor', 'uStrength', 'uInner', 'uSquash', 'uTime'])
 			this.at[name] = gl.getUniformLocation(this.program, name);
 	}
 
 	/**
 	 * Shines around (`x`, `y`) in the stage's units, from something `radius` across. `strength` is
-	 * about 1 for a bright star, and the glare reaches further the stronger it is.
+	 * about 1 for a bright star, and the glare reaches further the stronger it is. `squash` is for
+	 * something flattened: the way its axis points on screen, and how much shorter it is that way, 0 to 1.
 	 */
-	draw(x: number, y: number, radius: number, color: LinearColor, strength: number): void {
+	draw(
+		x: number,
+		y: number,
+		radius: number,
+		color: LinearColor,
+		strength: number,
+		squash: [number, number, number] = [0, 0, 0]
+	): void {
 		if (strength <= 0) return;
 		const { stage } = this;
 		const { gl } = stage;
@@ -89,6 +102,7 @@ export class Glare {
 		gl.uniform3fv(this.at.uColor, color);
 		gl.uniform1f(this.at.uStrength, strength);
 		gl.uniform1f(this.at.uInner, radius / reach);
+		gl.uniform3f(this.at.uSquash, squash[0], squash[1], 1 / (1 - squash[2]) - 1);
 		gl.uniform1f(this.at.uTime, (performance.now() / 1000) % 1000);
 		gl.blendFunc(gl.ONE, gl.ONE);
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

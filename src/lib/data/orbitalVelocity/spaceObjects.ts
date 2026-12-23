@@ -12,7 +12,7 @@ import { PLANET_STYLES, type PlanetStyle } from './addedObjects';
 import { ASTEROID_MATERIALS } from './asteroids';
 import { DEFAULT_LIGHT } from './lighting';
 import { PHENOMENA, placePhenomenon } from './phenomena';
-import { PLANET_LOOKS, placePlanet } from './planets';
+import { EVERY_LOOK, placePlanet } from './planets';
 import { placeStation, STATIONS } from './stations';
 import { savedClasses } from './systemClasses';
 import { SYSTEMS } from './systems';
@@ -84,6 +84,120 @@ const PLANETS: Record<PlanetStyle, { description: string; radius: number }> = {
 		description:
 			'A ball of burning gas. It lights everything around it, and flares up now and then.',
 		radius: 280
+	},
+	redPlanet: {
+		description:
+			'A cold desert with old craters, a rift you could lose a moon in, and frost at both poles.',
+		radius: 120
+	},
+	frozenDwarf: {
+		description:
+			'Small and far from anything. Half of it is old craters and half is a smooth, pale plain of ice.',
+		radius: 96
+	},
+	eyeball: {
+		description:
+			'One side always faces its star, and that side has thawed. The rest is ice all the way around.',
+		radius: 138
+	},
+	hotGiant: {
+		description:
+			'A gas giant far too close to its star. It glows on the dark side and the storms never stop.',
+		radius: 200
+	},
+	brownDwarf: {
+		description: 'Too big to be a planet and too small to light up. It glows a dull red anyway.',
+		radius: 230
+	},
+	stormGiant: {
+		description:
+			'A six-sided jet circles each pole, with lights above it and lightning in the clouds below.',
+		radius: 195
+	},
+	hazyMoon: {
+		description:
+			'Wrapped in orange haze so thick nobody has seen the ground from orbit. There are dunes under it.',
+		radius: 100
+	},
+	veiledWorld: {
+		description: 'All cloud, all the time, and hot enough underneath to melt a landing gear.',
+		radius: 135
+	},
+	metalWorld: {
+		description: 'The bare iron core of something bigger. It shines where the star catches it.',
+		radius: 90
+	},
+	carbonWorld: {
+		description: 'Graphite and tar, nearly black. There may be diamonds further down.',
+		radius: 105
+	},
+	oceanWorld: {
+		description: 'No land at all. Just sea, ice at the poles and storms with nothing to slow them.',
+		radius: 145
+	},
+	saltWorld: {
+		description:
+			'It had seas once. What is left is salt, cracked into plates as far as you can see.',
+		radius: 115
+	},
+	twoFaced: {
+		description: 'One half is bright ice and the other is dark as soot. Nobody agrees on why.',
+		radius: 85
+	},
+	tigerMoon: {
+		description:
+			'Long cracks near the pole vent water into space, and the ice between them is a jumble of blocks.',
+		radius: 80
+	},
+	basinMoon: {
+		description:
+			'Something very large hit it once. The rings of mountains around the scar are still there.',
+		radius: 95
+	},
+	iceGiant: {
+		description:
+			'Deep blue and cold, with its bands hidden under haze. Winds here are the fastest anywhere.',
+		radius: 170
+	},
+	paleGiant: {
+		description: 'A smooth, pale ball of cold gas with almost nothing to see on it.',
+		radius: 165
+	},
+	volcanic: {
+		description:
+			'Squeezed by a bigger neighbor until it erupts. The plumes go high enough to see from orbit.',
+		radius: 110
+	},
+	redGiant: {
+		description: 'An old star that has swollen up and cooled, with dark spots drifting across it.',
+		radius: 300
+	},
+	blueGiant: {
+		description: 'Very large, very hot and not long for this world. Stars like this burn out fast.',
+		radius: 330
+	},
+	redDwarf: {
+		description:
+			'Small, dim and covered in spots, with far more flares than a star its size should have.',
+		radius: 120
+	},
+	youngStar: {
+		description: 'Still inside the disc of gas and dust it formed from. Planets come later.',
+		radius: 170
+	},
+	flattenedStar: {
+		description:
+			'It spins so fast that it bulges at the middle, and its poles are hotter than its equator.',
+		radius: 220
+	},
+	feedingPair: {
+		description: 'A swollen old star and the small dense one that is pulling gas off it.',
+		radius: 260
+	},
+	whiteDwarf: {
+		description:
+			'What is left of a star once it has burned out: small, very hot and slowly cooling.',
+		radius: 90
 	}
 };
 
@@ -172,7 +286,7 @@ const holds = (matches: (object: SystemObject) => boolean) =>
 const yesNo = (yes: boolean) => (yes ? 'Yes' : 'No');
 
 function planets(): SpaceObject[] {
-	return (Object.keys(PLANET_LOOKS) as PlanetStyle[]).map((style) => {
+	return (Object.keys(EVERY_LOOK) as PlanetStyle[]).map((style) => {
 		const { description, radius } = PLANETS[style];
 		const shown = placePlanet(`shown-${style}`, {
 			name: PLANET_STYLES[style],
@@ -184,7 +298,7 @@ function planets(): SpaceObject[] {
 			radius,
 			spin: 0.05,
 			axis: [0.2, 0.9, 0.35],
-			look: structuredClone(PLANET_LOOKS[style])
+			look: structuredClone(EVERY_LOOK[style])
 		});
 		const { surface, rings } = shown;
 		const across = rings?.outer ?? (surface.type === 'star' ? 1.3 : 1.05);

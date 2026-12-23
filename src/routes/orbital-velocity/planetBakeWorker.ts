@@ -60,7 +60,7 @@ async function run(request: BakeRequest): Promise<BakeReply> {
 	const maps: FaceMaps = {
 		color: faces(made.color, job.size),
 		normal: normalIsColor ? null : faces(made.normal, job.size),
-		clouds: faces(made.clouds, job.size),
+		clouds: job.clouds && faces(made.clouds, job.clouds.size),
 		cities: job.cities && faces(made.cities, job.cities.size),
 		normalIsColor
 	};

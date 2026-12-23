@@ -35,7 +35,23 @@
 			},
 			"atmosphere": null,
 			"rings": null,
-			"cities": null
+			"cities": null,
+			"moonlets": {
+				"seed": 12,
+				"count": 18,
+				"inner": 1.25,
+				"outer": 1.9,
+				"size": 0.07,
+				"spread": 0.2,
+				"speed": 0.0524,
+				"scrap": 0.7,
+				"tilt": 0.2,
+				"angle": 0.4,
+				"colors": {
+					"rock": [0.3, 0.24, 0.2],
+					"scrap": [0.34, 0.35, 0.38]
+				}
+			}
 		}
 	}
 }

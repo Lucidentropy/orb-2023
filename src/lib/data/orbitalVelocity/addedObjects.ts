@@ -1,9 +1,9 @@
 import type { PhenomenonId, StationClassId, SystemObject } from '$lib/types/orbitalVelocity';
 import { PHENOMENA, placePhenomenon } from './phenomena';
-import { PLANET_LOOKS, placePlanet } from './planets';
+import { EVERY_LOOK, placePlanet } from './planets';
 import { STATIONS, placeStation, type StationPlace } from './stations';
 
-export type PlanetStyle = keyof typeof PLANET_LOOKS;
+export type PlanetStyle = keyof typeof EVERY_LOOK;
 
 export const PLANET_STYLES: Record<PlanetStyle, string> = {
 	earthlike: 'Earthlike',
@@ -14,7 +14,32 @@ export const PLANET_STYLES: Record<PlanetStyle, string> = {
 	ice: 'Ice',
 	gasGiant: 'Gas giant',
 	ringedGiant: 'Ringed giant',
-	star: 'Star'
+	star: 'Star',
+	redPlanet: 'Red planet',
+	frozenDwarf: 'Frozen dwarf',
+	eyeball: 'Eyeball planet',
+	hotGiant: 'Hot giant',
+	brownDwarf: 'Brown dwarf',
+	stormGiant: 'Storm giant',
+	hazyMoon: 'Hazy moon',
+	veiledWorld: 'Veiled world',
+	metalWorld: 'Metal world',
+	carbonWorld: 'Carbon world',
+	oceanWorld: 'Ocean world',
+	saltWorld: 'Salt world',
+	twoFaced: 'Two-faced moon',
+	tigerMoon: 'Striped ice moon',
+	basinMoon: 'Basin moon',
+	iceGiant: 'Ice giant',
+	paleGiant: 'Pale giant',
+	volcanic: 'Volcanic moon',
+	redGiant: 'Red giant',
+	blueGiant: 'Blue giant',
+	redDwarf: 'Red dwarf',
+	youngStar: 'Young star',
+	flattenedStar: 'Flattened star',
+	feedingPair: 'Feeding pair',
+	whiteDwarf: 'White dwarf'
 };
 
 /** What kind of object to add, and the style it starts with. */
@@ -56,7 +81,7 @@ export function newObjectEntry(choice: NewObject, name: string, x: number, y: nu
 		radius: star ? 400 : choice.style.endsWith('Giant') ? 220 : 120,
 		spin: 0.02,
 		axis: [0.2, 0.9, 0.35],
-		look: structuredClone(PLANET_LOOKS[choice.style]),
+		look: structuredClone(EVERY_LOOK[choice.style]),
 		added: { kind: 'planet' } as AddedMark
 	};
 }

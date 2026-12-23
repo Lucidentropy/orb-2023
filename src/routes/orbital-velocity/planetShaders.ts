@@ -7,6 +7,17 @@ void main() {
 	gl_Position = vec4(vPoint, 0.0, 1.0);
 }`;
 
+/** Draws the part of a square that's in view, so a planet far larger than the screen costs no more. */
+export const PLANET_VERTEX = `#version 300 es
+/** The part's left, bottom, right and top, where the whole square goes from -1 to 1. */
+uniform vec4 uPart;
+out vec2 vPoint;
+void main() {
+	vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+	vPoint = mix(uPart.xy, uPart.zw, corner);
+	gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
 const VIEW = `
 /** Columns are the planet's right, its spin axis and its front, as seen by the viewer. */
 uniform mat3 uBasis;
@@ -25,18 +36,80 @@ vec3 turn(vec3 p, float angle) {
 }
 `;
 
+/** Ground too fine for a planet's maps, from \`planetDetail.ts\`. It only shows on planets that are large on screen. */
+const DETAIL = `
+uniform sampler3D uDetailMap;
+/** Always rough ground, for clouds and plasma. */
+uniform sampler3D uGrainMap;
+/** How often the detail repeats along the planet's radius, how much its slopes and its shades show, and how much the color map's mask hides it. */
+uniform vec4 uDetail;
+/** Below 1 draws the detail out along the equator. */
+uniform float uDetailStretch;
+
+const mat3 DETAIL_TURN = mat3(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64);
+
+/** 0 for a planet whose maps are fine enough at the size it's drawn, up to 1. */
+float closeUp() {
+	return smoothstep(0.0045, 0.002, uPixel);
+}
+
+/** Four sizes of rough ground on top of each other, each about a quarter of the one before. */
+float grainAt(vec3 q) {
+	float sum = texture(uGrainMap, q).a - 0.5;
+	q = DETAIL_TURN * q * 3.9;
+	sum += (texture(uGrainMap, q).a - 0.5) * 0.6;
+	q = DETAIL_TURN * q * 3.9;
+	sum += (texture(uGrainMap, q).a - 0.5) * 0.4;
+	q = DETAIL_TURN * q * 3.9;
+	return sum + (texture(uGrainMap, q).a - 0.5) * 0.3;
+}
+
+/** The slope and height of the fine ground at a place on the planet. */
+vec4 detailAt(vec3 spot) {
+	float close = closeUp();
+	if (close <= 0.0) return vec4(0.0);
+	vec3 drawn = vec3(uDetailStretch, 1.0, uDetailStretch);
+	vec3 q = spot * drawn * uDetail.x;
+	vec4 sum = texture(uDetailMap, q) - 0.5;
+	q = DETAIL_TURN * q * 3.9;
+	vec4 next = texture(uDetailMap, q) - 0.5;
+	sum += vec4(next.xyz * DETAIL_TURN, next.w * 0.6);
+	q = DETAIL_TURN * q * 3.9;
+	next = texture(uDetailMap, q) - 0.5;
+	sum += vec4(next.xyz * DETAIL_TURN * DETAIL_TURN, next.w * 0.4);
+	q = DETAIL_TURN * q * 3.9;
+	next = texture(uDetailMap, q) - 0.5;
+	sum += vec4(next.xyz * DETAIL_TURN * DETAIL_TURN * DETAIL_TURN, next.w * 0.3);
+	return vec4(sum.xyz * drawn, sum.w) * close;
+}
+`;
+
 const CLOUDS = `
 uniform samplerCube uCloudMap;
 /** Turn of the cloud shapes, then of their detail, so the clouds slowly change. */
 uniform vec2 uCloudTurn;
 uniform float uCover;
+/** How much high cloud there is, and how far it has turned. */
+uniform vec2 uHigh;
 
 float cloudsAt(vec3 normal) {
 	vec3 p = normal * uBasis;
-	float shape = texture(uCloudMap, turn(p, uCloudTurn.x)).r;
+	vec3 shaped = turn(p, uCloudTurn.x);
+	float shape = texture(uCloudMap, shaped).r;
 	float detail = texture(uCloudMap, turn(p, uCloudTurn.y)).g;
+	float close = closeUp();
+	// Only the two widest sizes: finer ones make cloud look like plaster.
+	vec3 q = shaped * vec3(9.0, 15.0, 9.0);
+	float wisps = 0.0;
+	if (close > 0.0)
+		wisps = (texture(uGrainMap, q).a + texture(uGrainMap, DETAIL_TURN * q * 3.9).a * 0.6 - 0.8) * close;
 	float edge = mix(0.8, 0.1, uCover);
-	return smoothstep(edge, edge + 0.42, shape * 0.68 + detail * 0.32);
+	return smoothstep(edge, edge + 0.42, shape * 0.68 + detail * 0.32 + wisps * 0.24);
+}
+
+float highCloudAt(vec3 normal) {
+	float streaks = texture(uCloudMap, turn(normal * uBasis, uHigh.y)).b;
+	return smoothstep(1.0 - uHigh.x * 0.6, 1.25 - uHigh.x * 0.6, streaks) * 0.6 * step(0.001, uHigh.x);
 }
 `;
 
@@ -61,6 +134,10 @@ uniform float uRingWaves;
 uniform float uRingArms;
 /** How far into the hour it is, 0 to 1, or 0 to -1 for rings that turn the other way. */
 uniform float uRingHour;
+uniform float uRingSpokes;
+/** The size of the moon in the widest gap, 0 to 1, which goes around this many times an hour. */
+uniform float uRingShepherd;
+const float SHEPHERD_LAPS = 9.0;
 
 float ringHash(float x) {
 	return fract(sin(x * 127.1 + uRingSeed) * 43758.5453);
@@ -104,6 +181,8 @@ float ringPattern(vec3 spot, float blur) {
 	float bands = 0.3 + 0.9 * ringlets(at, uRinglets, blur);
 	bands *= 0.55 + 0.9 * ringlets(at, uRinglets * 3.83, blur);
 	bands *= 0.7 + 0.6 * ringlets(at, uRinglets * 15.0, blur);
+	// Too fine to show until the rings are large on screen.
+	bands *= 0.75 + 0.5 * ringlets(at, uRinglets * 61.0, blur);
 	bands *= mix(0.3, 1.0, smoothstep(0.02, 0.28, at));
 	float edge = 0.05 + blur * uRinglets * 2.0;
 	float hoops = smoothstep(0.56 - edge, 0.56 + edge, ringNoise(at * uRinglets * 2.0 + 70.0));
@@ -113,13 +192,24 @@ float ringPattern(vec3 spot, float blur) {
 		: mix(bands, hoops, uRingContrast * 2.0 - 1.0);
 
 	float gap = uRingGapWidth * 0.5;
-	if (gap > 0.0) density *= mix(0.06, 1.0, smoothstep(gap, gap + soft * 2.0, abs(at - uRingGap)));
+	if (gap > 0.0) {
+		// The moon's pull leaves ripples in the gap's edges, which die away behind it.
+		float behind = fract(fract(uRingHour * SHEPHERD_LAPS) - ringAround(spot));
+		float ripple = sin(behind * 250.0) * exp(-behind * 7.0) * gap * 0.45 * step(0.001, uRingShepherd);
+		density *= mix(0.06, 1.0, smoothstep(gap, gap + soft * 2.0, abs(at - uRingGap + ripple)));
+	}
 	for (float i = 0.0; i < 8.0; i++) {
 		if (i >= uRingGaps) break;
 		float middle = (i + 0.5 + (ringHash(i + 500.0) - 0.5) * 0.8) / uRingGaps;
 		float wide = mix(0.003, 0.014, ringHash(i + 520.0));
 		float shown = 0.9 * clamp(wide * 3.0 / max(blur, 0.0001), 0.0, 1.0);
 		density *= 1.0 - shown * (1.0 - smoothstep(wide, wide + soft, abs(at - middle)));
+	}
+
+	if (uRingSpokes > 0.0) {
+		float smudge = ringPatches(at * 2.0, ringAround(spot) - uRingHour * 14.0, 41.0);
+		smudge = smoothstep(0.58, 0.8, smudge) * smoothstep(0.15, 0.3, at) * (1.0 - smoothstep(0.6, 0.8, at));
+		density *= 1.0 - 0.75 * uRingSpokes * smudge;
 	}
 
 	if (uRingClumps + uRingWaves > 0.0) {
@@ -147,6 +237,7 @@ float ringDensity(vec3 spot, float blur) {
 /** The ground, or the cloud tops of a gas planet. */
 export const SURFACE_FRAGMENT = `#version 300 es
 precision highp float;
+precision highp sampler3D;
 in vec2 vPoint;
 uniform float uTurn;
 uniform float uCloudShadow;
@@ -158,6 +249,17 @@ uniform float uBuildings;
 uniform vec3 uCityLight;
 /** How much the color map's mask shines in sunlight, and the color it glows in the dark. */
 uniform float uGlint;
+/** 1 where the color map's mask is bare metal, which shines in its own color. */
+uniform float uSheen;
+/** The color of air thick enough to hide the ground, how much it hides, and how clear its layers are. */
+uniform vec4 uVeil;
+uniform float uVeilLayers;
+uniform float uDust;
+uniform float uSunset;
+/** Light the dark side gives off, and a glow along its edge, each a color and how bright. */
+uniform vec4 uNightGlow;
+uniform vec4 uAirglow;
+uniform vec4 uMoons[3];
 uniform vec3 uGlow;
 /** How far past the day's edge light still reaches, for planets that are gas all the way. */
 uniform float uSoftness;
@@ -165,17 +267,44 @@ uniform float uSoftness;
 uniform float uFlow;
 uniform float uFlowBands;
 uniform vec2 uFlowPhase;
+/**
+ * Special features, each 0 without it: how far the polar caps and the patch on the sun-facing side
+ * reach, how ragged their edges are, and how much the patch glows.
+ */
+uniform vec4 uPatches;
+uniform vec3 uCapColor;
+uniform vec3 uPatchColor;
+/** The color that stains the poles and patches of the ground, and the color of the dark half, each with how much. */
+uniform vec4 uStain;
+uniform vec4 uDarkFace;
+/** The lights around the poles and the planet's own heat, as colors, and how often lightning strikes. */
+uniform vec3 uAurora;
+uniform vec3 uHeat;
+uniform float uLightning;
+uniform float uTime;
 out vec4 color;
 ${VIEW}
+${DETAIL}
 ${CLOUDS}
 ${RINGS}
 /** Two copies slide apart and fade in turn, so the motion never has to rewind in sight. */
 vec4 flowing(vec3 spot) {
 	vec4 still = texture(uColorMap, spot);
 	float slide = sin(spot.y * uFlowBands * 2.4 + 1.0) * uFlow * (1.0 - still.a);
-	vec4 one = texture(uColorMap, turn(spot, slide * (uFlowPhase.x - 0.5)));
-	vec4 two = texture(uColorMap, turn(spot, slide * (uFlowPhase.y - 0.5)));
-	return vec4(mix(two.rgb, one.rgb, 1.0 - abs(uFlowPhase.x * 2.0 - 1.0)), 0.0);
+	vec3 first = turn(spot, slide * (uFlowPhase.x - 0.5));
+	vec3 second = turn(spot, slide * (uFlowPhase.y - 0.5));
+	// The fine streaks slide along with the gas they're in.
+	vec3 one = texture(uColorMap, first).rgb * (1.0 + detailAt(first).w * uDetail.z);
+	vec3 two = texture(uColorMap, second).rgb * (1.0 + detailAt(second).w * uDetail.z);
+	return vec4(mix(two, one, 1.0 - abs(uFlowPhase.x * 2.0 - 1.0)), 0.0);
+}
+
+/** How much light gets past a moon, at xyz with radius w, to a point on the ground. */
+float pastMoon(vec3 at, vec4 moon) {
+	vec3 to = moon.xyz - at;
+	float along = dot(to, uSun);
+	if (moon.w <= 0.0 || along < 0.0) return 1.0;
+	return mix(0.1, 1.0, smoothstep(moon.w * 0.7, moon.w * 1.6, length(to - uSun * along)));
 }
 
 void main() {
@@ -186,10 +315,32 @@ void main() {
 	vec3 round = vec3(p, sqrt(max(1.0 - r * r, 0.0)));
 	vec3 spot = turn(round * uBasis, uTurn);
 	vec4 ground = uFlow > 0.0 ? flowing(spot) : texture(uColorMap, spot);
+	vec4 fine = uFlow > 0.0 ? vec4(0.0) : detailAt(spot) * (1.0 - ground.a * uDetail.w);
+	ground.rgb *= 1.0 + fine.w * uDetail.z;
+	float locked = 0.0;
+	if (uPatches.x + uPatches.y + uStain.a + uDarkFace.a > 0.0) {
+		float rag = texture(uGrainMap, spot * 1.3).a + texture(uGrainMap, spot * 5.1).a * 0.5 - 0.75;
+		// The half that leads in its orbit has swept up dark dust. The ground still shows through.
+		float half_ = smoothstep(-0.1, 0.1, spot.x + rag * 0.5 * uPatches.z) * uDarkFace.a;
+		ground.rgb *= mix(vec3(1.0), sqrt(uDarkFace.rgb) * 1.1, half_);
+		float stained = smoothstep(0.5, 0.85, abs(spot.y) + rag * 0.5);
+		stained = max(stained, smoothstep(0.05, 0.4, rag - spot.x * 0.3) * 0.7) * uStain.a;
+		ground.rgb = mix(ground.rgb, sqrt(uStain.rgb) * (0.55 + 0.7 * ground.rgb), stained);
+		rag *= uPatches.z;
+		float cap = abs(spot.y) - 1.0 + uPatches.x * 0.9 + rag * 0.4;
+		ground = mix(ground, vec4(sqrt(uCapColor), 0.0), smoothstep(-0.02, 0.02, cap) * step(0.001, uPatches.x));
+		locked = smoothstep(-0.03, 0.03, dot(round, uSun) - 1.0 + uPatches.y * 1.6 + rag * 0.5);
+		locked *= step(0.001, uPatches.y);
+		ground = mix(ground, vec4(sqrt(uPatchColor), 0.0), locked);
+	}
 	vec3 city = texture(uCityMap, spot).rgb * step(0.001, uBuildings + uCityLight.r + uCityLight.b);
 	ground.rgb = mix(ground.rgb, vec3(0.42, 0.42, 0.44) + city.b * 0.22, city.g * uBuildings);
 	vec3 normal = normalize(texture(uNormalMap, spot).xyz * 2.0 - 1.0);
+	normal = normalize(normal - (fine.xyz - normal * dot(fine.xyz, normal)) * uDetail.y);
 	normal = uBasis * turn(normal, -uTurn);
+	// A patch that doesn't glow is open water: flat, and it shines.
+	float wet = locked * step(uPatches.w, 0.0);
+	normal = normalize(mix(normal, round, wet));
 
 	float facing = dot(round, uSun);
 	float sun = max((dot(normal, uSun) + uSoftness) / (1.0 + uSoftness), 0.0);
@@ -200,19 +351,140 @@ void main() {
 	if (toRing > 0.0) shadow *= 1.0 - 0.85 * ringDensity(round + uSun * toRing, uPixel);
 	shadow *= outOfShade(round);
 	float glint = pow(max(dot(round, normalize(uSun + vec3(0, 0, 1))), 0.0), 110.0);
-	glint *= ground.a * uGlint * shadow;
+	glint *= max(ground.a * uGlint, wet * 0.8) * shadow;
 
 	vec3 light = vec3(2.1, 1.98, 1.82) * uSunColor * sun * shadow + vec3(0.006, 0.009, 0.016);
+	light *= mix(vec3(1.0), vec3(1.0, 0.5, 0.26), uSunset * (1.0 - smoothstep(0.0, 0.45, facing)));
+	light *= pastMoon(round, uMoons[0]) * pastMoon(round, uMoons[1]) * pastMoon(round, uMoons[2]);
 	vec3 lit = ground.rgb * ground.rgb * light + vec3(0.3, 0.27, 0.21) * uSunColor * glint;
+	float sheen = pow(max(dot(normal, normalize(uSun + vec3(0, 0, 1))), 0.0), 18.0) * ground.a * uSheen;
+	lit += (ground.rgb * ground.rgb * 5.0 + 0.25) * uSunColor * sheen * shadow * step(0.0, facing);
 	lit += uGlow * (ground.a * 0.9 + pow(ground.a, 3.0) * vec3(1.2, 2.2, 2.0));
+	lit += uPatchColor * locked * uPatches.w * 1.5;
+	lit += uHeat * (0.04 + 5.0 * pow(dot(ground.rgb * ground.rgb, vec3(0.33)), 1.5)) * (0.45 + 0.55 * round.z);
 	float day = sun * shadow * max(uSunColor.r, max(uSunColor.g, uSunColor.b));
 	float night = 1.0 - smoothstep(0.02, 0.3, day);
 	lit += (uCityLight * city.r + vec3(0.5) * uCityLight.g * pow(city.r, 3.0)) * night;
+	float patchy = texture(uGrainMap, spot * 2.1).a * 0.5 + texture(uGrainMap, spot * 4.7).a * 0.3;
+	patchy += texture(uGrainMap, spot * 9.3).a * 0.2;
+	if (uNightGlow.a > 0.0) {
+		// In the seas where there are any, in drifts that come and go.
+		float drifts = 0.5 + 0.5 * sin(dot(spot, vec3(3.1, 4.3, -2.2)) + 2.0 * sin(dot(spot, vec3(-2.3, 1.1, 3.7))));
+		drifts *= drifts * (0.5 + patchy);
+		float dark = 1.0 - smoothstep(-0.3, -0.05, facing);
+		lit += uNightGlow.rgb * uNightGlow.a * mix(1.0, ground.a, uGlint) * drifts * 0.25 * dark;
+	}
+	float hidden = uVeil.a;
+	if (uDust > 0.0) {
+		float front = sin(dot(spot, vec3(2.1, 3.3, 1.7)) + uTime / 900.0) * cos(dot(spot, vec3(-3.1, 1.2, 2.6)));
+		float storm = 0.5 + 0.3 * front + (patchy - 0.5) * 0.5;
+		hidden = max(hidden, smoothstep(0.9 - uDust * 0.9, 1.15 - uDust * 0.9, storm) * 0.93);
+	}
+	if (hidden > 0.0) {
+		// Thick air: what shows is its own top, lit softly well past the edge of day.
+		float latitude = (round * uBasis).y;
+		float drift = texture(uGrainMap, spot * 0.35 + vec3(0.0, uTime / 1800.0, 0.0)).a - 0.5;
+		float layers = sin(latitude * 17.0 + drift * 7.0) * 0.6 + sin(latitude * 41.0 - drift * 11.0) * 0.4;
+		vec3 top = uVeil.rgb * uSunColor * (0.015 + 1.25 * smoothstep(-0.3, 0.75, facing)) * shadow;
+		top *= 1.0 + uVeilLayers * 0.22 * layers;
+		lit = mix(lit, top, 1.0 - pow(1.0 - hidden, 1.0 / max(round.z, 0.2)));
+	}
+	lit += uAirglow.rgb * uAirglow.a * pow(1.0 - round.z, 5.0) * night;
+	if (uAurora.r + uAurora.g + uAurora.b > 0.0) {
+		// Around the axis rather than on the ground, so it stays put while the planet turns under it.
+		vec3 axial = round * uBasis;
+		float around = atan(axial.z, axial.x);
+		float ring = abs(axial.y) - 0.86 - 0.025 * sin(around * 3.0 + uTime * 0.11);
+		float curtain = 0.55 + 0.45 * sin(around * 11.0 + uTime * 0.5 + 2.5 * sin(around * 4.0 - uTime * 0.17));
+		lit += uAurora * exp(-ring * ring * 520.0) * curtain * (1.0 - 0.85 * smoothstep(0.0, 0.35, day));
+	}
+	if (uLightning > 0.0) {
+		vec3 q = spot * 6.0;
+		vec3 cell = floor(q) + floor(uTime * 7.0) * 0.618;
+		float strike = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+		vec3 off = fract(q) - 0.5;
+		// A flash is seen through the clouds it lights, so it takes most of its color from them.
+		vec3 tint = ground.rgb * ground.rgb;
+		tint = mix(vec3(0.7, 0.78, 1.0), tint / max(max(tint.r, max(tint.g, tint.b)), 0.02), 0.75);
+		lit += tint * step(1.0 - 0.004 * uLightning, strike) * exp(-dot(off, off) * 16.0) * night;
+	}
 	color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0) * inside;
+}`;
+
+/** Plumes thrown up from vents on the ground, which show best where they rise past the planet's edge. */
+export const PLUME_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vPoint;
+/** Where each vent is on the planet, and how high its plume goes, in planet radii. */
+uniform vec4 uVents[12];
+uniform int uVentCount;
+uniform vec3 uPlumeColor;
+/** Gas blown off by the star: its color, and how far it trails in planet radii. */
+uniform vec4 uTail;
+uniform vec4 uMoons[3];
+uniform vec3 uMoonColor;
+uniform float uTurn;
+uniform float uTime;
+out vec4 color;
+${VIEW}
+/** A moon at xyz with radius w, drawn over \`under\` unless the planet hides it. */
+vec4 withMoon(vec4 under, vec2 p, vec4 moon) {
+	if (moon.w <= 0.0 || (moon.z < 0.0 && length(p) < 1.0)) return under;
+	vec2 off = (p - moon.xy) / max(moon.w, uPixel * 1.5);
+	float d = dot(off, off);
+	if (d >= 1.0) return under;
+	float along = dot(moon.xyz, uSun);
+	float lit = along < 0.0 ? smoothstep(0.96, 1.03, length(moon.xyz - uSun * along)) : 1.0;
+	lit *= max(dot(vec3(off, sqrt(1.0 - d)), uSun), 0.0);
+	vec3 shown = uMoonColor * (1.9 * lit * uSunColor + 0.015);
+	return mix(under, vec4(pow(min(shown, 1.0), vec3(1.0 / 2.2)), 1.0), 1.0 - smoothstep(0.8, 1.0, d));
+}
+
+void main() {
+	vec2 p = vPoint * uReach;
+	float r = length(p);
+	float cover = 0.0;
+	float bright = 0.0;
+	for (int i = 0; i < uVentCount; i++) {
+		vec3 up = uBasis * turn(uVents[i].xyz, -uTurn);
+		float lean = length(up.xy);
+		// One on the far side only shows where it rises past the edge.
+		if (lean < 0.05 || (up.z < 0.0 && r < 1.0)) continue;
+		vec2 way = up.xy / lean;
+		vec2 from = p - up.xy;
+		float along = dot(from, way) / (uVents[i].w * lean);
+		if (along < 0.0 || along > 1.0) continue;
+		float across = dot(from, vec2(-way.y, way.x)) / (uVents[i].w * (0.07 + 0.5 * along));
+		float pulse = 0.8 + 0.2 * sin(uTime * 1.7 + float(i) * 2.4 - along * 6.0);
+		float shape = exp(-across * across * 2.2) * smoothstep(0.0, 0.06, along) * (1.0 - along) * pulse * 1.6;
+		cover += shape;
+		bright += shape * smoothstep(-0.3, 0.2, dot(up, uSun) + along * uVents[i].w);
+	}
+	vec4 shown = vec4(0.0);
+	if (cover > 0.0) {
+		vec3 lit = uPlumeColor * uSunColor * (0.03 + 1.6 * bright / cover);
+		shown = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0) * min(cover, 1.0) * 0.85;
+	}
+	vec2 away = -uSun.xy;
+	float lean = length(away);
+	// The tail points away from the star, so with the star behind the viewer the planet hides it.
+	if (uTail.a > 0.0 && lean > 0.05 && (uSun.z < 0.0 || r > 1.0)) {
+		away /= lean;
+		float along = dot(p, away);
+		float across = dot(p, vec2(-away.y, away.x)) / (0.95 + 0.3 * max(along, 0.0));
+		float gas = exp(-across * across * 1.6) * smoothstep(-0.3, 0.6, along);
+		gas *= 1.0 - smoothstep(1.0, 1.0 + uTail.a * lean, along);
+		gas *= 0.85 + 0.15 * sin(across * 13.0 + sin(along * 4.0 - uTime * 0.6) * 1.5);
+		shown += vec4(pow(uTail.rgb, vec3(1.0 / 2.2)), 1.0) * gas * 0.5 * (1.0 - shown.a);
+	}
+	shown = withMoon(withMoon(withMoon(shown, p, uMoons[2]), p, uMoons[1]), p, uMoons[0]);
+	if (shown.a <= 0.0) discard;
+	color = shown;
 }`;
 
 export const ATMOSPHERE_FRAGMENT = `#version 300 es
 precision highp float;
+precision highp sampler3D;
 in vec2 vPoint;
 uniform float uThickness;
 uniform float uHaze;
@@ -226,8 +498,10 @@ uniform vec3 uShellColor;
 uniform vec2 uShellCover;
 uniform float uShellSoft;
 uniform float uShellGlow;
+uniform float uSunset;
 out vec4 color;
 ${VIEW}
+${DETAIL}
 ${CLOUDS}
 const float CLOUD_HEIGHT = 1.012;
 
@@ -240,6 +514,7 @@ void main() {
 	if (uHasClouds > 0.0 && cr < 1.0) {
 		vec3 top = vec3(p / CLOUD_HEIGHT, sqrt(1.0 - cr * cr));
 		float density = cloudsAt(top);
+		density = 1.0 - (1.0 - density) * (1.0 - highCloudAt(top));
 		// Thicker cloud on the sunward side throws shade, which gives the tops some depth.
 		float ahead = cloudsAt(normalize(top + uSun * 0.035));
 		float facing = dot(top, uSun);
@@ -262,7 +537,7 @@ void main() {
 	float depth = r < 1.0 ? 0.07 + 0.93 * pow(1.0 - z, 2.4) : pow(max(1.0 - above, 0.0), 2.6);
 	float day = smoothstep(-0.3, 0.55, facing) * light;
 	float alpha = clamp(uHaze * depth * day, 0.0, 1.0);
-	vec3 air = mix(vec3(0.75, 0.3, 0.14), uAir, smoothstep(-0.25, 0.3, facing)) * tint;
+	vec3 air = mix(vec3(0.75, 0.3, 0.14), uAir, smoothstep(-0.25, 0.3 + 0.5 * uSunset, facing)) * tint;
 	color = vec4(pow(air, vec3(1.0 / 2.2)), 1.0) * alpha + color * (1.0 - alpha);
 
 	float outer = 1.0 + uShellHeight;
@@ -417,6 +692,18 @@ void main() {
 		color = ringRocks(color, p, radius, around, uRingRockSize * 0.45, 11.0, blur);
 		color = ringRocks(color, p, radius, around, uRingRockSize, 0.0, blur);
 	}
+	if (uRingShepherd > 0.0 && uRingGapWidth > 0.0) {
+		float turn = 6.2831853 * fract(uRingHour * SHEPHERD_LAPS);
+		float far = mix(uRing.x, uRing.y, uRingGap);
+		vec3 moon = (uRingSide * cos(turn) + cross(uRingAxis, uRingSide) * sin(turn)) * far;
+		vec2 off = (p - moon.xy) / max(0.012 + 0.03 * uRingShepherd, uPixel * 1.5);
+		float d = dot(off, off);
+		if (d < 1.0 && (moon.z > 0.0 || length(p) > 1.0)) {
+			float sun = max(dot(vec3(off, sqrt(1.0 - d)), uSun), 0.0) * ringShade(moon);
+			vec3 lit = uRingPrimary * (1.9 * sun * uSunColor + 0.015);
+			color = mix(color, vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0), 1.0 - smoothstep(0.8, 1.0, d));
+		}
+	}
 	if (uRingSparkle > 0.0) {
 		float glint = ringGlitter(p, radius, around) * uRingSparkle * min(pattern * 2.5, 1.0);
 		glint *= max(shade, uRingGlow);
@@ -427,6 +714,7 @@ void main() {
 /** A ball of plasma that makes its own light, with flames streaming off the edge. */
 export const STAR_FRAGMENT = `#version 300 es
 precision highp float;
+precision highp sampler3D;
 in vec2 vPoint;
 uniform samplerCube uColorMap;
 /** Turns of three layers, which slide over each other so the surface boils. */
@@ -436,8 +724,17 @@ uniform float uCorona;
 uniform vec3 uHot;
 uniform vec3 uPrimary;
 uniform vec3 uSecondary;
+/** How much of it is dark spots, 0 to 1. */
+uniform float uSpots;
+uniform float uOblate;
+/** How thick the disc around it is, and how far out it reaches. */
+uniform vec2 uDisc;
+/** Where its companion star is, and the companion's radius. */
+uniform vec4 uCompanion;
+uniform float uStream;
 out vec4 color;
 ${VIEW}
+${DETAIL}
 float flames(vec2 around, float height, float phase) {
 	vec3 d = normalize(vec3(around, height * 1.1 - phase * 0.55));
 	vec4 plasma = texture(uColorMap, turn(d, uTurns.z));
@@ -445,7 +742,10 @@ float flames(vec2 around, float height, float phase) {
 }
 
 void main() {
-	vec2 p = vPoint * uReach;
+	vec2 raw = vPoint * uReach;
+	vec3 up = uBasis[1];
+	// Squashed along its axis as seen from here, so everything below draws a flattened star.
+	vec2 p = raw + up.xy * dot(raw, up.xy) * (1.0 / (1.0 - uOblate) - 1.0);
 	float r = length(p);
 	float inside = 1.0 - smoothstep(1.0 - uPixel, 1.0 + uPixel, r);
 
@@ -457,6 +757,16 @@ void main() {
 		vec3 bent = normalize(spot + (under.rgb - 0.5) * 0.16);
 		vec4 over = texture(uColorMap, turn(bent, uTurns.y));
 		float heat = 0.3 * under.r + 0.3 * over.r + 0.5 * max(under.g, over.g) + 0.3 * (under.b - 0.5);
+		float close = closeUp();
+		if (close > 0.0) heat += grainAt(turn(bent, uTurns.y) * 11.0) * close * 0.3;
+		if (uSpots > 0.0) {
+			// Cool areas away from the poles, each dark in the middle with a paler edge.
+			float cool = under.b + (under.r - 0.5) * 0.12 + abs(spot.y) * 0.25;
+			float edge = 0.34 * uSpots;
+			heat -= 0.5 * (1.0 - smoothstep(edge - 0.05, edge, cool));
+			heat = max(heat - 0.18 * (1.0 - smoothstep(edge, edge + 0.07, cool)), 0.02);
+		}
+		heat += uOblate * (abs(spot.y) - 0.45) * 0.9;
 		float rim = pow(1.0 - round.z, 2.2);
 		heat += rim * 0.28;
 		lit = mix(uSecondary, uPrimary, smoothstep(0.12, 0.5, heat));
@@ -466,6 +776,11 @@ void main() {
 	}
 
 	float height = max(r - 1.0, 0.0);
+	if (uOblate > 0.0) {
+		// Over the poles the flames reach as far out as they do at the middle.
+		float polar = clamp((r - length(raw)) / max(r * uOblate, 0.0001), 0.0, 1.0);
+		height *= mix(1.0, uCorona / ((1.0 + uCorona) / (1.0 - uOblate) - 1.0), polar);
+	}
 	vec2 around = p / max(r, 0.001);
 	float flame = mix(
 		flames(around, height, uFlowPhase.y),
@@ -478,6 +793,43 @@ void main() {
 	float glow = fade * (0.3 * exp(-height * 5.0) + 0.16 * fade + tongues * 0.55);
 	vec3 halo = mix(uSecondary * 1.6, uPrimary * 1.3, exp(-height * 7.0)) * glow;
 	lit = mix(halo, lit, inside);
+	float solid = inside;
+	if (uDisc.x > 0.0) {
+		float tilt = abs(up.z) < 0.06 ? 0.06 : up.z;
+		vec3 at = vec3(raw, -dot(up.xy, raw) / tilt);
+		float far = length(at);
+		float along = (far - 1.12) / (uDisc.y - 1.12);
+		if (along > 0.0 && along < 1.0 && (at.z > 0.0 || inside < 0.5)) {
+			float lanes = 0.65 + 0.35 * sin(far * 38.0 + sin(far * 11.0) * 3.0);
+			float mottle = texture(uColorMap, turn(normalize(at) * uBasis, uTurns.x * 2.0)).g;
+			float cover = uDisc.x * lanes * (0.6 + 0.8 * mottle) * smoothstep(0.0, 0.08, along);
+			cover = clamp(cover * pow(1.0 - along, 1.5), 0.0, 1.0);
+			vec3 cooler = mix(uPrimary, uSecondary * 1.5, smoothstep(0.2, 1.0, along));
+			lit = mix(lit, mix(uHot, cooler, smoothstep(0.0, 0.35, along)) * 1.2, cover);
+			solid = max(solid, cover * 0.9);
+		}
+	}
+	if (uCompanion.w > 0.0 && (uCompanion.z > 0.0 || inside < 0.5)) {
+		vec2 middle = uCompanion.xy;
+		float span = max(length(middle), 0.001);
+		vec2 way = middle / span;
+		float out_ = dot(raw, way);
+		if (uStream > 0.0 && out_ > 0.9 && out_ < span) {
+			// Gas pulled off the star in a bridge that bends and thins on its way across.
+			float t = (out_ - 0.9) / max(span - 0.9, 0.01);
+			float off = dot(raw, vec2(-way.y, way.x)) - sin(t * 3.14159) * 0.1 * span;
+			float wide = mix(0.2, 0.04, t);
+			float gas = exp(-off * off / (wide * wide)) * (0.75 + 0.25 * sin(t * 30.0 - uTurns.x * 60.0));
+			lit += mix(uPrimary, uHot, t) * gas * uStream * (1.0 - inside);
+		}
+		float d = length(raw - middle) / uCompanion.w;
+		float edge = uPixel / uCompanion.w;
+		float body = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d);
+		vec3 small = mix(uHot, vec3(1.0), 0.6);
+		lit += small * 0.6 * exp(-max(d - 1.0, 0.0) * 2.5) * (1.0 - body);
+		lit = mix(lit, small * (1.25 - 0.3 * d * d), body);
+		solid = max(solid, body);
+	}
 	vec3 shown = pow(clamp(lit, 0.0, 1.0), vec3(1.0 / 2.2));
-	color = vec4(shown, mix(max(shown.r, max(shown.g, shown.b)), 1.0, inside));
+	color = vec4(shown, mix(max(shown.r, max(shown.g, shown.b)), 1.0, solid));
 }`;
