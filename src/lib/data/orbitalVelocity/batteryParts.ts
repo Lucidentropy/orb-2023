@@ -3,8 +3,8 @@ import { block, MIRROR, plate } from './shipParts';
 
 type Span = [number, number];
 
-/** The outline of the gun house, grown a little for the skirt under it. */
-const house = (grow: number): Span[] => [
+/** The outline of the gun house from above, grown a little for the skirt under it. */
+export const batteryOutline = (grow: number): Span[] => [
 	[-0.33 - grow, -0.45 - grow],
 	[0.33 + grow, -0.45 - grow],
 	[0.46 + grow, -0.16],
@@ -29,11 +29,11 @@ const barrel = (
 /** A twin naval turret, pointing along y and turning around 0, with its foot at the bottom. */
 export const BATTERY_PARTS: { base: ModelPart[]; barrels: ModelPart[] } = {
 	base: [
-		plate('nozzles', house(0.03), [-0.02, 0.03]),
-		plate('hull', house(0), [0.02, 0.29], { top: 0.84 }),
+		plate('nozzles', batteryOutline(0.03), [-0.02, 0.03]),
+		plate('hull', batteryOutline(0), [0.02, 0.29], { top: 0.84 }),
 		plate(
 			'plating',
-			house(0).map(([x, y]): Span => [x * 0.62, y * 0.62 - 0.02]),
+			batteryOutline(0).map(([x, y]): Span => [x * 0.62, y * 0.62 - 0.02]),
 			[0.28, 0.33],
 			{ top: 0.9 }
 		),

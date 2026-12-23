@@ -124,7 +124,7 @@ function partLook(part: ModelPart, colors: ShipColors): number[] {
 	else if (part.container) material = MATERIAL.container;
 	else if (part.color === 'trim') material = MATERIAL.bare;
 	else if (part.color === 'nozzles') material = MATERIAL.machinery;
-	const light = { steady: 1, blink: 2, off: 0 }[part.light ?? 'off'];
+	const light = { steady: 1, blink: 2, pulse: 3, flow: 4, fired: 5, off: 0 }[part.light ?? 'off'];
 	return [...color, paint + material, light, part.gloss ?? 0, 0];
 }
 

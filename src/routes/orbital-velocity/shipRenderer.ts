@@ -1,4 +1,5 @@
 import { afterPaint } from '$lib/client/afterPaint';
+import { FINE_WEAPON_MODELS } from '$lib/data/orbitalVelocity/fineWeaponModels';
 import { WEAPON_MODELS } from '$lib/data/orbitalVelocity/weaponModels';
 import { fitted } from '$lib/data/orbitalVelocity/fittings';
 import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
@@ -91,6 +92,8 @@ uniform vec4 uMount;
 uniform float uAim;
 /** How far the parts that spin have turned around y. */
 uniform float uSpin;
+/** A weapon's barrels turning around their own line: radians, and where that line crosses x and z. */
+uniform vec3 uRoll;
 /** A piece that has come off a wreck: turned by uTumble around uPivot, then moved by uDrift. */
 uniform vec3 uPivot;
 uniform mat3 uTumble;
@@ -102,12 +105,19 @@ out vec3 vColor;
 out vec4 vLook;
 out vec3 vPoint;
 out vec4 vFace;
+/** How far along a weapon this is, in its own units. */
+out float vAlong;
 void main() {
 	float c = cos(uAim);
 	float s = sin(uAim);
 	mat3 aim = mat3(c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0);
-	vObject = aim * aPosition * uMount.w + uMount.xyz;
-	vObjectNormal = aim * aNormal;
+	float rc = cos(uRoll.x);
+	float rs = sin(uRoll.x);
+	mat3 roll = mat3(rc, 0.0, rs, 0.0, 1.0, 0.0, -rs, 0.0, rc);
+	vec3 line = vec3(uRoll.y, 0.0, uRoll.z);
+	vObject = aim * (roll * (aPosition - line) + line) * uMount.w + uMount.xyz;
+	vObjectNormal = aim * (roll * aNormal);
+	vAlong = aPosition.y;
 	// The hull's pattern is laid out where a part is at rest, so it turns along with it.
 	float t = cos(uSpin);
 	float u = sin(uSpin);
@@ -131,6 +141,9 @@ in vec3 vColor;
 in vec4 vLook;
 in vec3 vPoint;
 in vec4 vFace;
+in float vAlong;
+/** 1 just after a weapon fired, down to 0. */
+uniform float uFired;
 uniform vec3 uAccent;
 uniform vec3 uFaction;
 /** Hull panels for each unit of the model. */
@@ -366,7 +379,14 @@ void main() {
 	lit += (base + 0.04) * uFlame * near * uThrottle * 2.2;
 	if (material >= 4) lit = machinery(lit, material);
 
-	lit = mix(lit, vColor * mix(0.1, 1.3, uPower), vLook.y);
+	float lamp = vLook.y;
+	if (lamp > 4.5) {
+		// Dark steel that glows for a moment after each shot.
+		lit = vec3(dot(lit, vec3(0.3, 0.6, 0.1))) * 0.42;
+		lamp = 1.5 * uFired;
+	} else if (lamp > 3.5) lamp = 0.3 + 0.9 * pow(0.5 + 0.5 * sin(vAlong * 9.0 - uTime * 7.0), 3.0);
+	else if (lamp > 2.5) lamp = 0.62 + 0.38 * sin(uTime * 2.6 + vAlong * 2.0);
+	lit = mix(lit, vColor * mix(0.1, 1.3, uPower), lamp);
 	lit = mix(lit, mix(uFlame, vec3(1.0), 0.25 + 0.65 * uThrottle) * (0.35 + 1.4 * uThrottle), vLook.w);
 	if (vFace.z < 0.0) {
 		float r = length(vFace.xy);
@@ -428,8 +448,8 @@ interface BuiltShip {
 	heights?: WebGLTexture;
 	/** What other ships are shaded by, made when it's first drawn with shadows on. */
 	outline?: WebGLTexture;
-	/** Its main battery, once it has been drawn, for each kind it has carried. */
-	batteries?: Partial<Record<WeaponLook, WeaponMesh>>;
+	/** Its main battery, once it has been drawn, for each kind it has carried and how finely. */
+	batteries?: Record<string, WeaponMesh>;
 	/** Half the square it fits in however it turns, in model units. */
 	reach: number;
 	/** Made when something first hits it. */
@@ -502,7 +522,18 @@ interface Motion {
 interface WeaponMesh {
 	base: ModelMesh;
 	barrels: ModelMesh;
+	/** Barrels that turn around `axis`, where it crosses x and z. */
+	spinner?: ModelMesh;
+	axis?: [number, number];
 }
+
+const meshesOf = ({ base, barrels, spinner }: WeaponMesh) =>
+	spinner ? [base, barrels, spinner] : [base, barrels];
+
+/** A weapon gets its detailed model once one of its own units is this many pixels long. */
+const FINE_WEAPON_PIXELS = 12;
+/** Radians a second that rotary barrels turn while firing, and in a picture of the weapon alone. */
+const BARREL_SPIN = { firing: 16, shown: 2.5 };
 
 const lookOf = ({ mount, weapon }: ShownWeapon): WeaponLook =>
 	weapon?.look ?? (mount === 'heavy' ? 'battery' : mount);
@@ -655,6 +686,8 @@ export class ShipRenderer {
 			'uMount',
 			'uAim',
 			'uSpin',
+			'uRoll',
+			'uFired',
 			'uAccent',
 			'uFlame',
 			'uThrottle',
@@ -719,32 +752,46 @@ export class ShipRenderer {
 		this.state = 'ready';
 	}
 
-	private buildWeapon(look: WeaponLook, colors: ShipColors): WeaponMesh {
+	private buildWeapon(look: WeaponLook, colors: ShipColors, fine: boolean): WeaponMesh {
 		const mesh = (parts: ModelPart[]) =>
 			uploadModel(
 				this.gl,
 				buildShipMesh({ parts, engines: [], hardpoints: { guns: [], turrets: [] } }, colors)
 			);
-		const { base, barrels } = WEAPON_MODELS[look];
-		return { base: mesh(base), barrels: mesh(barrels) };
+		if (!fine) {
+			const { base, barrels } = WEAPON_MODELS[look];
+			return { base: mesh(base), barrels: mesh(barrels) };
+		}
+		const { base, barrels, spinning } = FINE_WEAPON_MODELS[look];
+		return {
+			base: mesh(base),
+			barrels: mesh(barrels),
+			spinner: spinning && mesh(spinning.parts),
+			axis: spinning?.axis
+		};
 	}
 
 	/**
 	 * Main batteries are part of the ship, so they're painted in its colors. Other weapons look the
 	 * same on every ship, with their lit parts in the color of what they fire.
 	 */
-	private weaponMesh(shown: ShownWeapon, built: BuiltShip): WeaponMesh {
+	private weaponMesh(shown: ShownWeapon, built: BuiltShip, fine: boolean): WeaponMesh {
 		const look = lookOf(shown);
+		const detail = fine ? ' fine' : '';
 		if (WEAPON_MODELS[look].painted)
-			return ((built.batteries ??= {})[look] ??= this.buildWeapon(look, built.look.colors));
+			return ((built.batteries ??= {})[look + detail] ??= this.buildWeapon(
+				look,
+				built.look.colors,
+				fine
+			));
 		const { id, color } = shown.weapon ?? {};
-		const key = id ?? look;
+		const key = (id ?? look) + detail;
 		const old = this.weapons.get(key);
 		// A tuned color is a new list, so this follows it.
 		if (old && old.color === color) return old.mesh;
-		if (old) for (const mesh of [old.mesh.base, old.mesh.barrels]) deleteModel(this.gl, mesh);
+		if (old) for (const mesh of meshesOf(old.mesh)) deleteModel(this.gl, mesh);
 		const { colors } = this.ships.shuttle.look;
-		const mesh = this.buildWeapon(look, color ? { ...colors, windows: color } : colors);
+		const mesh = this.buildWeapon(look, color ? { ...colors, windows: color } : colors, fine);
 		this.weapons.set(key, { color, mesh });
 		return mesh;
 	}
@@ -827,7 +874,7 @@ export class ShipRenderer {
 			this.gl.deleteTexture(outline);
 		}
 		if (shell) this.shields.discard(shell);
-		const guns = Object.values(batteries).flatMap(({ base, barrels }) => [base, barrels]);
+		const guns = Object.values(batteries).flatMap(meshesOf);
 		const loose = pieces.map(({ mesh }) => mesh);
 		for (const mesh of [...meshes, ...spinners, ...guns, ...loose])
 			if (mesh) deleteModel(this.gl, mesh);
@@ -1238,6 +1285,8 @@ export class ShipRenderer {
 		gl.uniform4f(this.uniforms['hull.uMount'], 0, 0, 0, 1);
 		gl.uniform1f(this.uniforms['hull.uAim'], 0);
 		gl.uniform1f(this.uniforms['hull.uSpin'], 0);
+		gl.uniform3f(this.uniforms['hull.uRoll'], 0, 0, 0);
+		gl.uniform1f(this.uniforms['hull.uFired'], 0);
 		gl.bindVertexArray(mesh.vertices);
 		if (!weaponsAlone) {
 			// A damaged hull needs its far faces visible through the holes.
@@ -1271,19 +1320,34 @@ export class ShipRenderer {
 		for (const shown of whole ? (weapons ?? resting()) : []) {
 			const scale = weaponsAlone ?? scaleOf(shown, stats.length);
 			const { at, aim: wanted, recoil = 0 } = shown;
-			const { base, barrels } = this.weaponMesh(shown, built);
+			const fine =
+				weaponsAlone !== undefined ||
+				this.finest ||
+				scale * half * stage.scale * graphics.shipDetail >= FINE_WEAPON_PIXELS;
+			const { base, barrels, spinner, axis } = this.weaponMesh(shown, built, fine);
 			const aim = modelAim(ship.angle, wanted);
 			gl.uniform1f(this.uniforms['hull.uAim'], aim);
+			gl.uniform1f(this.uniforms['hull.uFired'], powered ? recoil : 0);
+			const slid = recoil * RECOIL;
 			for (const [part, back] of [
 				[base, 0],
-				[barrels, recoil * RECOIL]
+				[barrels, slid],
+				[spinner, slid]
 			] as const) {
+				if (!part) continue;
+				if (part === spinner && axis && powered && !isCalm()) {
+					const speed = weaponsAlone ? BARREL_SPIN.shown : recoil ? BARREL_SPIN.firing : 0;
+					const turned = ((performance.now() / 1000) * speed) % (Math.PI * 2);
+					gl.uniform3f(this.uniforms['hull.uRoll'], turned, axis[0], axis[1]);
+				}
 				const place = onWeapon(at, aim, [0, -back, 0], scale);
 				gl.uniform4f(this.uniforms['hull.uMount'], ...place, scale);
 				gl.bindVertexArray(part.vertices);
 				gl.drawArrays(gl.TRIANGLES, 0, part.count);
 			}
+			if (spinner) gl.uniform3f(this.uniforms['hull.uRoll'], 0, 0, 0);
 		}
+		gl.uniform1f(this.uniforms['hull.uFired'], 0);
 
 		if (!weaponsAlone && !pieces && clearFrom < mesh.count) {
 			gl.uniform4f(this.uniforms['hull.uMount'], 0, 0, 0, 1);

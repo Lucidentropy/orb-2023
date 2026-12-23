@@ -125,11 +125,31 @@ export type ShipClassId =
 	| 'drone';
 
 /** Who a ship flies for, which sets the color of its markings. */
-export type FactionId = 'blue' | 'red' | 'gold' | 'white' | 'pirates';
+export type FactionId =
+	| 'blue'
+	| 'red'
+	| 'gold'
+	| 'white'
+	| 'pirates'
+	| 'green'
+	| 'rose'
+	| 'teal';
 
 export interface Faction {
 	id: FactionId;
 	name: string;
+	/** What sort of outfit it is, such as a trading house. */
+	kind: string;
+	/** Who they are, in a line or two. */
+	description: string;
+	/** How they came to be and what they're after. */
+	background: string;
+	/** Where it's run from. */
+	seat: string;
+	/** What it puts on its letterhead. */
+	slogan?: string;
+	/** The jobs it has for a pilot, for its missions to draw on. */
+	work: string[];
 	color: LinearColor;
 	/** The paint schemes its ships fly in. None leaves them in their own colors. */
 	liveries: Palette[];
@@ -449,8 +469,11 @@ interface PartBase {
 	color: keyof ShipColors | 'accent' | 'faction';
 	/** Adds the same piece on the other side. */
 	mirror?: boolean;
-	/** Glows on its own, like a navigation light. */
-	light?: 'steady' | 'blink';
+	/**
+	 * Glows on its own, like a navigation light. On a weapon, `pulse` swells and fades as a charge
+	 * does, `flow` runs toward the muzzle in bands, and `fired` is dark until the weapon fires.
+	 */
+	light?: 'steady' | 'blink' | 'pulse' | 'flow' | 'fired';
 	/** 0 is matte, 1 is glass. */
 	gloss?: number;
 	/** Drawn as folded sheet metal in a frame. Only for boxes. */
@@ -1119,6 +1142,9 @@ export type OutfitId =
 	| 'charts-blue'
 	| 'charts-gold'
 	| 'charts-red'
+	| 'charts-teal'
+	| 'charts-green'
+	| 'charts-rose'
 	| 'cargo-scanner'
 	| 'flare-launcher'
 	| 'radar-jammer'
