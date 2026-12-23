@@ -8,6 +8,17 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.49',
+		date: '2026-12-23',
+		changes: [
+			'You can own up to five ships. At a shipyard, a second button buys a ship at full price and keeps the one you were flying, in place of trading it in.',
+			'A ship you aren’t flying stays at the yard where you left it. Land there to fly it again, which leaves the other in its place, or to sell it.',
+			'The shipyard has a list of your ships that shows where each one is and what it’s fitted with.',
+			'Your cargo and passengers come with you when you change ships, so the other ship has to have room for them.',
+			'Red arrows at the edges of the view point at every hostile ship that’s out of sight, with how far away it is. The one you have targeted has brackets around its arrow.'
+		]
+	},
+	{
 		version: 'v0.004.48',
 		date: '2026-12-22',
 		changes: [

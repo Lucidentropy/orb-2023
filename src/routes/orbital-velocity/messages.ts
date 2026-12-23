@@ -1,3 +1,4 @@
+import type { Box } from './edgeMarkers';
 import { drawBox, type HudPalette } from './hud';
 import { drawWire } from './wireframe';
 
@@ -94,6 +95,8 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
 
 /** What has just happened, newest last, for the box at the top of the view. */
 export class EventLog {
+	/** Where the box was last drawn, if it was. */
+	area: Box | null = null;
 	private events: GameEvent[] = [];
 	private places: SpokenPlace[] = [];
 
@@ -124,6 +127,7 @@ export class EventLog {
 		const now = performance.now();
 		this.events = this.events.filter(({ until }) => until > now);
 		this.places = [];
+		this.area = null;
 		const width = Math.min(EVENTS_WIDTH, right - left);
 		if (!this.events.length || width < 120) return;
 		const x = Math.max(left, Math.min(middle - width / 2, right - width));
@@ -135,7 +139,8 @@ export class EventLog {
 			return wrap(ctx, text, width - PAD * 2).map((line) => ({ line, speaker, weight, alpha }));
 		});
 		ctx.globalAlpha = Math.max(...rows.map(({ alpha }) => alpha));
-		drawBox(ctx, { x, y: top, width }, rows.length * ROW + 20, palette);
+		this.area = { x, y: top, width, height: rows.length * ROW + 20 };
+		drawBox(ctx, this.area, this.area.height, palette);
 		const colors = { quick: palette.highlight, normal: palette.ink, alert: palette.low };
 		rows.forEach(({ line, speaker, weight, alpha }, row) => {
 			const y = top + 10 + row * ROW;
@@ -151,6 +156,8 @@ export class EventLog {
 
 /** What ships say over the radio, for the box at the bottom center of the view. */
 export class Radio {
+	/** Where the box was last drawn, if it was. */
+	area: Box | null = null;
 	private calls: (RadioCall & { until: number })[] = [];
 	private places: SpokenPlace[] = [];
 
@@ -183,6 +190,7 @@ export class Radio {
 		const now = performance.now();
 		this.calls = this.calls.filter(({ until }) => until > now);
 		this.places = [];
+		this.area = null;
 		if (!this.calls.length) return;
 		const width = Math.min(RADIO_WIDTH, right - left);
 		const x = Math.max(left, Math.min(middle - width / 2, right - width));
@@ -199,7 +207,8 @@ export class Radio {
 		const height = blocks.reduce((sum, block) => sum + block.height + gap, 14);
 		let y = bottom - height;
 		ctx.globalAlpha = Math.max(...blocks.map(({ alpha }) => alpha));
-		drawBox(ctx, { x, y, width }, height, palette);
+		this.area = { x, y, width, height };
+		drawBox(ctx, this.area, height, palette);
 		y += 10;
 		for (const block of blocks) {
 			const { speaker, name, portrait, indent, lines, height, alpha } = block;

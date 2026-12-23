@@ -22,7 +22,7 @@
 		resistedLine
 	} from '$lib/data/orbitalVelocity/hiredEscorts';
 	import { crewOf, SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import { motionOf, moveObjects, orbitThrough } from '$lib/data/orbitalVelocity/orbits';
+	import { motionOf, moveObjects, orbitThrough, setOrbit } from '$lib/data/orbitalVelocity/orbits';
 	import {
 		AFTERBURNER,
 		effectsOf,
@@ -38,6 +38,13 @@
 		type MountedWeapon
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
+	import {
+		emptySandbox,
+		SANDBOX_GAME,
+		sandboxRocks,
+		sandboxSystem
+	} from '$lib/data/orbitalVelocity/sandbox';
+	import { shipFor } from '$lib/data/orbitalVelocity/sandboxMissions';
 	import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 	import { specialLook } from '$lib/data/orbitalVelocity/specialPilots';
 	import {
@@ -45,12 +52,12 @@
 		exitsOf,
 		findSystem,
 		pathBetween,
+		setApart,
 		STARTING_SYSTEM,
 		SYSTEMS,
 		systemsWithin
 	} from '$lib/data/orbitalVelocity/systems';
-	import { ARENA_SYSTEM } from '$lib/data/orbitalVelocity/systems/arena';
-	import { VERSION } from '$lib/data/orbitalVelocity/version';
+		import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 	import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
 	import { PHENOMENA } from '$lib/data/orbitalVelocity/phenomena';
@@ -66,7 +73,11 @@
 	import { distanceToJumpRange, Jump, jumpHint } from '$lib/orbitalVelocity/jump';
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
-		ArenaCommand,
+		SpawnCommand,
+		SandboxAction,
+		SandboxScene,
+		SandboxShip,
+		Station,
 		AilmentKind,
 		GoodId,
 		OvOutcome,
@@ -106,7 +117,9 @@
 		WeaponId
 	} from '$lib/types/orbitalVelocity';
 	import { keptRounds, magazinesOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
-	import ArenaPanel, { type ArenaNow } from './ArenaPanel.svelte';
+	import { placeAdded } from '$lib/data/orbitalVelocity/addedObjects';
+	import SandboxPanel, { type SandboxCounts } from './SandboxPanel.svelte';
+	import SandboxStatusLine from './SandboxStatusLine.svelte';
 	import ChangeLog from './ChangeLog.svelte';
 	import Codex from './Codex.svelte';
 	import {
@@ -123,7 +136,7 @@
 	import { deviceWantsCalm, graphics, isCalm } from './graphics';
 	import EditSystem from './EditSystem.svelte';
 	import { hazeOver } from './haze';
-	import { shipLightAt } from './lighting';
+	import { colorLeft, shipLightAt } from './lighting';
 	import MainMenu from './MainMenu.svelte';
 	import ObjectLineup from './ObjectLineup.svelte';
 	import OnlinePilots from './OnlinePilots.svelte';
@@ -224,6 +237,7 @@
 	import { showroom, ShowroomScene } from './showroom';
 	import { Stage } from './stage';
 	import { SystemScene } from './systemScene';
+	import { drawEdgeMarkers, type Box } from './edgeMarkers';
 	import { drawRadar, radarSize } from './radar';
 	import { closestLandable, drawBrackets, objectAt, targetHint } from './targeting';
 	import { VIEW_TILT, viewScale } from './view';
@@ -259,6 +273,8 @@
 	/** Seconds out in a system before the ships a mission is about turn up. */
 	const MISSION_SHIPS_WAIT = 4;
 	/** Whoever a mission sets on the pilot: the chance they find them in each system, and how long it takes, in seconds. */
+	/** In the Sandbox they always come, this many seconds after the mission is taken. */
+	const SANDBOX_HUNTER_WAIT = 8;
 	const MISSION_HUNTER = { chance: 0.5, wait: [10, 35] };
 	/** How long before a ship with a job calls, in seconds, and from how far off, in pixels. */
 	const JOB_CALL_WAIT = 8;
@@ -298,6 +314,9 @@
 		trial: boolean;
 		/** Starts over as a new pilot, for admins. */
 		ontrial: () => void;
+		/** In the Sandbox, whose server saves nothing and lets nobody else in. */
+		sandbox: boolean;
+		onsandbox: () => void;
 		onresize: () => void;
 		/** The site's header above the game, which the player can hide, or null where it can't be. */
 		header: { hidden: boolean; toggle: () => void } | null;
@@ -305,7 +324,8 @@
 		onquit: (pilot: PilotSave) => void;
 	}
 
-	let { small, account, rights, returned, trial, ontrial, onresize, header, onquit }: Props = $props();
+	let { small, account, rights, returned, trial, ontrial, sandbox, onsandbox, onresize, header, onquit }: Props =
+		$props();
 
 	const options = new PlayerOptions();
 	/** Shown in place of the pilot's name on the dev server while Claude Code is working. */
@@ -331,10 +351,12 @@
 	let status = $state<GameSocketStatus>('connecting');
 	let statusReason = $state('');
 	let players = $state<GamePlayer[]>([]);
-	let myId = $state('');
+	let myId = $state(untrack(() => (sandbox ? 'pilot' : '')));
 	/** Where the pilot left off. */
 	const saved = untrack(() => account?.pilot ?? NEW_PILOT);
-	const home = findSystem(saved.system) ?? STARTING_SYSTEM;
+	const home = untrack(() => sandbox)
+		? sandboxSystem()
+		: (findSystem(saved.system) ?? STARTING_SYSTEM);
 	const docked = home.objects.find(({ id }) => id === saved.landed) ?? null;
 	let system = $state.raw<StarSystem>(home);
 	/** How many ships are in this system, the own one included. */
@@ -355,8 +377,6 @@
 	/** Systems that an area map has filled in, whether or not the player has been there. */
 	let charted = $state<string[]>([]);
 	let inHyperspace = $state(false);
-	/** In the dev-only system where ships only come when they're spawned, and nothing counts. */
-	let inArena = $derived(system.id === ARENA_SYSTEM && !inHyperspace);
 	let port = $state.raw<SystemObject | null>(docked);
 	let ownShip = $state.raw(saved.ship);
 	let craftName = $derived(wingOf(ownShip.shipClass).fighters ? 'Fighters' : 'Drones');
@@ -372,7 +392,8 @@
 		day: saved.day,
 		surveys: saved.surveys,
 		licenses: saved.licenses,
-		dominated: saved.dominated
+		dominated: saved.dominated,
+		hangar: saved.hangar
 	});
 	/** The market and mission board where the ship is landed. */
 	/** The last prices the pilot saw at each port, for the map. */
@@ -410,7 +431,7 @@
 		| 'report'
 		| 'status'
 		| 'online'
-		| 'arena'
+		| 'sandbox'
 		| 'outfitter'
 		| 'shipyard'
 		| null
@@ -500,23 +521,23 @@
 		const id = shipClass;
 		untrack(() => (fireModes = savedFireModes()[id] ?? []));
 	});
-	/** Whether the Arena's window was switched off. It's open whenever nothing else is until then. */
-	let arenaOff = $state(false);
+	/** Whether the Sandbox's window was switched off. It's open whenever nothing else is until then. */
+	let sandboxOff = $state(false);
 	$effect(() => {
-		if (!inArena) {
-			if (panel === 'arena') panel = null;
-		} else if (!panel && !arenaOff && rights.test && loading === null && !menuOpen && !mapOpen)
-			panel = 'arena';
+		if (!sandbox) return;
+		if (port) {
+			if (untrack(() => panel) === 'sandbox') panel = null;
+		} else if (!panel && !sandboxOff && loading === null && !menuOpen) panel = 'sandbox';
 	});
 	let frameStats: FrameStats | null = null;
-	/** What's going on in the Arena, for its window while it's open. */
-	let arenaNow = $state.raw<ArenaNow | null>(null);
+	/** What's going on in the Sandbox, for its window while it's open. */
+	let sandboxCounts = $state.raw<SandboxCounts | null>(null);
 	$effect(() => {
-		if (panel !== 'arena' || !inArena) return;
+		if (panel !== 'sandbox') return;
 		const take = () => {
 			if (!frameStats) return;
 			const census = combat.census();
-			arenaNow = {
+			sandboxCounts = {
 				...census,
 				...frameStats.summary,
 				shots: census.shots + shots.inFlight,
@@ -634,6 +655,8 @@
 	const wires = new Wireframes();
 	/** Whether the server has been told what the ship is fitted with. */
 	let fitSent = true;
+	/** The last change of ships at a yard that the server told of, which updates say they know of. */
+	let shipSwap = 0;
 	/** Jumps as soon as the next system has loaded. */
 	let jumpWhenReady = false;
 	/** Pixels from a targeted gateway where its other side starts loading. */
@@ -896,12 +919,13 @@
 	let focus: { x: number; y: number } | null = null;
 	/** From the own ship to the middle of the view. */
 	const shift = { x: 0, y: 0 };
-	const zoom = new Zoom();
+	const zoom = new Zoom(untrack(() => sandbox));
 
 	/** Slides the view to its focus. Flying, jumping or closing the editor brings it back to the ship. */
 	function moveCamera(dt: number) {
 		const flying = keys.left || keys.right || keys.thrust || keys.reverse || autopilot;
-		if (panel !== 'system' || jump || flying) focus = null;
+		if (sandbox && focus && flying) zoom.hold(null);
+		if ((panel !== 'system' && !sandbox) || jump || flying) focus = null;
 		const [x, y] = focus ? [focus.x - me.x, focus.y - me.y] : [0, 0];
 		const left = Math.hypot(x - shift.x, y - shift.y);
 		const part = jump || isCalm() || left < 0.5 ? 1 : 1 - Math.exp(-dt / 0.12);
@@ -1148,6 +1172,11 @@
 		);
 	}
 
+	/** Whether a ship's shield is up. Other players' ships say so themselves. */
+	function shieldUp(id: string, ship: ShipState): boolean {
+		return traders.has(id) ? combat.shielded(id) : !ship.unshielded;
+	}
+
 	/** Every weapon in the game, which the test weapon cycler goes through in turn. */
 	const CYCLED = Object.values(WEAPONS);
 	/** With the cycler on, Space fires only one weapon from the ship's first gun, and letting go moves on to the next. */
@@ -1215,23 +1244,23 @@
 		}
 		shots.modes = cycler ? [] : fireModes;
 		const around = inReach();
-		shots.ships = around.map(([id, { x, y, vx, vy, shipClass }]) => ({
+		shots.ships = around.map(([id, ship]) => ({
 			id,
-			x,
-			y,
-			vx,
-			vy,
-			size: SHIPS[shipClass].stats.length,
+			x: ship.x,
+			y: ship.y,
+			vx: ship.vx,
+			vy: ship.vy,
+			size: SHIPS[ship.shipClass].stats.length,
 			hostile: combat.isHostile(id),
-			shielded: !traders.has(id) || combat.shielded(id),
-			jam: traders.has(id) ? npcJamming(id, shipClass, factions.get(id)) : undefined,
+			shielded: shieldUp(id, ship),
+			jam: traders.has(id) ? npcJamming(id, ship.shipClass, factions.get(id)) : undefined,
 			mend: combat.isEscort(id) && needsMending(id)
 		}));
 		shots.locked = targetShip;
 		shots.threats = combat.threats();
 		shots.finder = (x, y) =>
 			around.find(([id, ship]) =>
-				ships.covers(ship, x - ship.x, y - ship.y, !traders.has(id) || combat.shielded(id))
+				ships.covers(ship, x - ship.x, y - ship.y, shieldUp(id, ship))
 			)?.[0] ?? null;
 		if (launcher && !weapons.some(({ weapon }) => weapon.id === launcher)) launcher = null;
 		const trigger = {
@@ -1300,21 +1329,23 @@
 		);
 		showHits(combat.step(dt, fighting, foe, shots.flying(), scene.asteroids, ships));
 		combat.keep((id) => traders.has(id));
-		const raid = system.id === HUNTER_RAID.system;
+		const raid = !!sandboxNow?.raid;
 		const room = raid ? combat.squadsOut < HUNTER_RAID.squads : !combat.hunting;
-		const arrival = hunted.step(dt, !!foe && !inHyperspace && !inArena && room, !!hostile, raid);
+		const arrival = hunted.step(dt, !!foe && !inHyperspace && (!sandbox || raid) && room, !!hostile, raid);
 		if (arrival) {
 			const hunters = combat.hunt(arrival.squad, me, arrival.distance, arrival.patience);
 			addLocalShips();
 			for (const [id, ship] of hunters) dressNpc(id, ship.shipClass);
 			notify('You are being hunted', 'alert');
 		}
-		if (foe && !inHyperspace && !inArena) {
+		if (foe && !inHyperspace) {
 			visitTime += dt;
 			bringMissionShips();
 			stepSiege();
-			callWithJob(fighting);
-			greetPlayer(fighting);
+			if (!sandbox || sandboxNow?.traffic) {
+				callWithJob(fighting);
+				greetPlayer(fighting);
+			}
 		}
 		for (const event of combat.drain()) showCombatEvent(event);
 	}
@@ -1329,7 +1360,9 @@
 			if (!hunterPlans.has(id))
 				hunterPlans.set(
 					id,
-					Math.random() < MISSION_HUNTER.chance
+					sandbox
+						? visitTime + SANDBOX_HUNTER_WAIT
+						: Math.random() < MISSION_HUNTER.chance
 						? MISSION_HUNTER.wait[0] +
 								Math.random() * (MISSION_HUNTER.wait[1] - MISSION_HUNTER.wait[0])
 						: Infinity
@@ -1817,7 +1850,7 @@
 				: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass })),
 			options: shipOptions(targetShip)
 		};
-		if (!angry && !escort && shipHasJob(targetShip)) sendToServer({ type: 'mission', hail: targetShip });
+		if (!angry && !escort && (shipHasJob(targetShip) || sandboxNow?.mission?.giver === targetShip)) sendToServer({ type: 'mission', hail: targetShip });
 		releaseKeys();
 		panel = 'hail';
 	}
@@ -1899,7 +1932,7 @@
 				if (canSurvey(object) && effectsOf(ownShip).probes)
 					items.push({ label: 'Send probe', action: () => launchProbe(object, place) });
 			}
-			if (rights.edit)
+			if (rights.edit && !sandbox)
 				items.push({
 					label: `Edit ${object.kind}`,
 					action: () => {
@@ -1930,7 +1963,7 @@
 						hunted.toggle() ? 'Hunted: pirate squads will come looking for you' : 'No longer hunted'
 					)
 			});
-		if (rights.edit && !onShip && !other && !rock)
+		if (rights.edit && !sandbox && !onShip && !other && !rock)
 			items.push({
 				label: 'Edit system',
 				action: () => {
@@ -2072,6 +2105,15 @@
 		} else aimAt(closestLandable(system.objects, me));
 	}
 
+	/** Out of port at once, without taking off. */
+	function leavePort() {
+		me.landed = null;
+		port = shuttle = null;
+		portView = 'port';
+		market = missionNews = hires = null;
+		refused = '';
+	}
+
 	/** Flies into a gateway, once the system on its other side has loaded. */
 	function enterGate(gate: SystemObject) {
 		const exits = exitsOf(gate);
@@ -2135,8 +2177,18 @@
 	/** Everything from the server other than where the ships are. */
 	function receive(data: Exclude<OrbitalVelocityServerMessage, OvShipsMessage>) {
 		if (data.type === 'pilot') {
-			const { credits, cargo, missions, standing, record, day, surveys, licenses, dominated } =
-				data;
+			const {
+				credits,
+				cargo,
+				missions,
+				standing,
+				record,
+				day,
+				surveys,
+				licenses,
+				dominated,
+				hangar
+			} = data;
 			holdings = {
 				credits,
 				cargo,
@@ -2146,7 +2198,8 @@
 				day,
 				surveys,
 				licenses,
-				dominated
+				dominated,
+				hangar
 			};
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'pinged') {
@@ -2178,7 +2231,10 @@
 			refused = data.text;
 			if (panel === 'hail' && hail) hail = { ...hail, note: data.text };
 			else if (!port) notify(data.text);
-		} else if (data.type === 'yours') takeBack(data.ship);
+		} else if (data.type === 'yours') {
+			takeBack(data.ship);
+			if (data.swap) boardShip(data.swap);
+		}
 		else outcome(data);
 	}
 
@@ -2188,6 +2244,13 @@
 		me.shipClass = ship.shipClass;
 		fitSent = true;
 		repair(ship.rounds ?? null);
+	}
+
+	/** The pilot has changed ships at a yard, which fills the tanks of whatever leaves it. */
+	function boardShip(swap: number) {
+		shipSwap = swap;
+		condition.refuel(ownShip);
+		chart();
 	}
 
 	/** What came of something the pilot asked for or did, which the server settles. */
@@ -2480,7 +2543,7 @@
 	 * faction that's hunting them sends ships.
 	 */
 	function stepLaw(dt: number, fighting: [string, ShipState][], foe: Foe | null) {
-		if (!foe || inHyperspace || inArena) return;
+		if (!foe || inHyperspace || sandbox) return;
 		const going = effectsIn(system.id, Date.now());
 		for (const faction of LAWFUL)
 			if (isHostileTo(holdings.standing, faction) && !atTruce(faction))
@@ -2522,7 +2585,7 @@
 
 	/** A ship the pilot destroyed leaves some of its cargo drifting, and its faction may send help too late. */
 	function afterKill(id: string, ship: ShipState) {
-		if (inArena) return;
+		if (sandbox && !sandboxNow?.mission) return;
 		const faction = factions.get(id) ?? null;
 		const { cargo } = bootyOf(id, ship.shipClass, faction);
 		if (cargo && !robbed.has(id) && !plundered.has(`${id}:cargo`) && Math.random() < PLUNDER.spills) {
@@ -2753,7 +2816,7 @@
 
 	/** Tells the server about something the pilot did in a fight, for their record and standing. */
 	function record(event: CombatRecord, faction?: FactionId | null, shipClass?: ShipClassId) {
-		if (cycling || inArena) return;
+		if (cycling || (sandbox && !sandboxNow?.mission)) return;
 		sendToServer({
 			type: 'record',
 			event,
@@ -2799,7 +2862,7 @@
 	const reply = (text: string) => events.add(text, 'quick');
 
 	function toggleMap() {
-		if (inHyperspace) return;
+		if (inHyperspace || sandbox) return;
 		mapOpen = !mapOpen;
 		if (!mapOpen) focusGame();
 	}
@@ -2807,7 +2870,7 @@
 	function explore(id: string) {
 		if (explored.includes(id)) return;
 		explored.push(id);
-		if (trial) return;
+		if (trial || sandbox) return;
 		try {
 			localStorage.setItem(EXPLORED_KEY, JSON.stringify(explored));
 		} catch {
@@ -2825,7 +2888,7 @@
 		].filter(({ id }, i, all) => !charted.includes(id) && all.findIndex((one) => one.id === id) === i);
 		if (!found.length) return;
 		charted.push(...found.map(({ id }) => id));
-		if (trial) return;
+		if (trial || sandbox) return;
 		try {
 			localStorage.setItem(CHARTED_KEY, JSON.stringify(charted));
 		} catch {
@@ -3032,20 +3095,20 @@
 		chart();
 	}
 
-	/** Fits the ship from the Arena, where everything is free. */
+	/** Fits the ship in the Sandbox, where everything is free. */
 	function refitFree(fit: ShipFit) {
 		gratis = true;
 		refit(fit);
 	}
 
-	/** Puts the ship back to 100% from the Arena: shield, hull, systems, fuel, power and rounds. */
+	/** Puts the ship back to 100% in the Sandbox: shield, hull, systems, fuel, power and rounds. */
 	function repairFully() {
 		repair(null);
 		condition.refuel(ownShip);
 		notify('Ship repaired');
 	}
 
-	function runArena(commands: ArenaCommand[]) {
+	function spawnShips(commands: SpawnCommand[]) {
 		for (const command of commands) {
 			if (command.do === 'kill') {
 				combat.kill(command.which, me);
@@ -3057,13 +3120,223 @@
 		}
 	}
 
-	/** Takes commands sent to `/api/orbital-velocity/arena` while the player is in the Arena. */
+	/** The ships in the Sandbox that the server flies. */
+	let trafficHere = new Set<string>();
+	/** What's in the Sandbox, as the server last said. */
+	let sandboxNow = $state.raw<SandboxScene | null>(null);
+	let hidePlayer = false;
+	const TIDY_MS = 2000;
+
+	/** Follows the Sandbox's scene, which changes through `/api/orbital-velocity/sandbox`. */
 	$effect(() => {
-		if (!inArena || !rights.edit || loading !== null) return;
-		const feed = new EventSource('/api/orbital-velocity/arena');
-		feed.onmessage = ({ data }) => runArena(JSON.parse(data));
-		return () => feed.close();
+		if (!sandbox || loading !== null) return;
+		const feed = new EventSource('/api/orbital-velocity/sandbox');
+		feed.onmessage = ({ data }) => showSandbox(JSON.parse(data));
+		const timer = setInterval(tidySandbox, TIDY_MS);
+		return () => {
+			feed.close();
+			clearInterval(timer);
+		};
 	});
+
+	async function changeSandbox(command: { do: string } & Record<string, unknown>) {
+		const res = await fetch('/api/orbital-velocity/sandbox', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ commands: [command], inGame: true })
+		}).catch(() => null);
+		if (res?.ok) return;
+		const answer = (await res?.json().catch(() => null)) as { message?: string } | null;
+		notify(answer?.message ?? 'The Sandbox could not be changed', 'alert');
+	}
+
+	/** Brings the view in line with the scene, touching only what's different, and does what's new in it. */
+	function showSandbox(next: SandboxScene) {
+		const before = sandboxNow;
+		sandboxNow = next;
+		const differs = (key: keyof SandboxScene) =>
+			JSON.stringify(next[key]) !== JSON.stringify((before ?? emptySandbox())[key]);
+		hidePlayer = next.hidePlayer;
+		if (differs('light')) Object.assign(system.light, next.light);
+		if (differs('sky')) {
+			Object.assign(system.sky, next.sky);
+			void scene.remakeSky(sceneWidth()).catch(remakeFailed);
+		}
+		const moved = differs('objects') && placeSandboxObjects(next.objects, before?.objects ?? {});
+		if (port && !(port.id in next.objects)) leavePort();
+		if (differs('rocks') || differs('asteroids') || (moved && next.asteroids)) {
+			system.asteroids = sandboxRocks(next);
+			void scene.remakeAsteroids().catch(remakeFailed);
+		}
+
+		const done = before?.actions.at(-1)?.id ?? 0;
+		const fresh = before ? next.actions.filter(({ id }) => id > done) : [];
+		const wiped = fresh.findLastIndex(({ action }) => action.do === 'reset');
+		if (wiped >= 0) clearSandboxShips();
+		placeSandboxShips(next.ships, wiped >= 0 ? [] : (before?.ships ?? []));
+		for (const { action } of fresh.slice(wiped + 1)) doInSandbox(action);
+		if (next.mission && next.mission.run !== before?.mission?.run) readyFor(next.mission.offer);
+		if (before) return;
+		const last = next.actions.findLast(({ action }) => action.do === 'player');
+		if (last) doInSandbox(last.action);
+		doInSandbox({ do: 'view', view: next.view });
+	}
+
+	/** Puts the pilot in a ship that can take a mission, if theirs can't, with the hold and tanks full. */
+	function readyFor(offer: MissionOffer) {
+		const ship = shipFor(offer, ownShip);
+		if (!ship) return notify('No ship can take this mission', 'alert');
+		if (ship !== ownShip) {
+			flyFree(ship);
+			notify(`Your ship can’t take this mission, so you’re flying a ${SHIPS[ship.shipClass].name}`);
+		} else repair(null);
+		condition.refuel(ownShip);
+	}
+
+	const remakeFailed = (err: unknown) =>
+		console.error('[orbital-velocity] remaking the Sandbox failed:', err);
+
+	/** Changes objects in place, as each keeps its maps while new ones are made. Returns whether any were different. */
+	function placeSandboxObjects(
+		entries: SandboxScene['objects'],
+		before: SandboxScene['objects']
+	): boolean {
+		const { objects } = system;
+		const sameThing = (a: SystemObject, b: SystemObject) =>
+			a.kind === b.kind &&
+			(a.kind !== 'station' || a.stationClass === (b as Station).stationClass);
+		let remake = false;
+		const next = Object.entries(entries).flatMap(([id, entry]) => {
+			const known = objects.find((object) => object.id === id);
+			if (known && JSON.stringify(entry) === JSON.stringify(before[id])) return known;
+			const placed = placeAdded(id, entry);
+			if (!placed) return [];
+			if (!known || !sameThing(known, placed)) {
+				remake = true;
+				return placed;
+			}
+			setOrbit(known, null);
+			const { orbit, ...rest } = placed;
+			if (known.kind === 'station') delete known.defenses;
+			Object.assign(known, rest);
+			setOrbit(known, orbit);
+			return known;
+		});
+		remake ||= next.length !== objects.length;
+		objects.splice(0, objects.length, ...next);
+		if (target && !objects.includes(target)) aimAt(null);
+		if (remake) void remakeSandbox();
+		return true;
+	}
+
+	let remaking = false;
+	let remakeAgain = false;
+
+	/** One at a time, as an older one could otherwise finish after a newer one. */
+	async function remakeSandbox() {
+		remakeAgain = true;
+		if (remaking) return;
+		remaking = true;
+		while (remakeAgain) {
+			remakeAgain = false;
+			await scene.updateObjects().catch(remakeFailed);
+		}
+		remaking = false;
+	}
+
+	function placeSandboxShips(next: SandboxShip[], before: SandboxShip[]) {
+		const same = (a: SandboxShip) => {
+			const b = before.find(({ id }) => id === a.id);
+			return !!b && JSON.stringify(a) === JSON.stringify(b);
+		};
+		const changed = next.filter((ship) => !same(ship));
+		const gone = before.filter(({ id }) => !next.some((ship) => ship.id === id));
+		for (const { id } of [...changed, ...gone]) {
+			combat.remove([id]);
+			wrecks.forget(id);
+			traders.delete(id);
+			factions.delete(id);
+			if (targetShip === id) targetShip = null;
+		}
+		for (const ship of changed) {
+			combat.put(ship);
+			if (ship.faction) factions.set(ship.id, ship.faction);
+			const look = ship.look ?? (ship.pilot && specialLook(ship.pilot));
+			if (look) {
+				ships.dress(ship.id, look);
+				markings.delete(ship.id);
+			} else dressNpc(ship.id, ship.ship);
+		}
+		tidySandbox();
+	}
+
+	/** Takes away every ship, wreck and shot but the player's. */
+	function clearSandboxShips() {
+		combat.clear();
+		wrecks.clear();
+		shots.clear();
+		crates.clear();
+		defenses.clear();
+		targetShip = null;
+		visitTime = 0;
+		questsHere.clear();
+		hunterPlans.clear();
+		plundered.clear();
+		robbed.clear();
+		hail = null;
+		if (panel === 'hail') panel = null;
+		siege = null;
+		truces.clear();
+		tidySandbox();
+	}
+
+	/** Forgets ships that are gone, which the server's list does for everywhere else. */
+	function tidySandbox() {
+		traders = new Map([...traders].filter(([id]) => trafficHere.has(id)));
+		addLocalShips();
+		const here = new Set([...trafficHere, ...combat.locals().map(([id]) => id)]);
+		const guards = defenses.placed(system).map(({ id }) => id);
+		ships.keep(new Set([...here, ...guards, ...wrecks.ids(), myId, 'preview', 'diagram']));
+		for (const ids of [docking, markings, factions])
+			for (const id of ids.keys()) if (!here.has(id) && !wrecks.ids().includes(id)) ids.delete(id);
+	}
+
+	function doInSandbox(action: SandboxAction) {
+		if (action.do === 'view') {
+			const { view: shown } = action;
+			zoom.hold(null);
+			focus = null;
+			if (!shown) return;
+			// Fitted in between the window on the left and the instruments on the right.
+			const open = view.querySelector('.game-sidebar')?.clientWidth ?? 0;
+			const across = canvas.clientWidth - hudRight;
+			const left = open < across * 0.65 ? open : 0;
+			const near = Math.min((across - left) / shown.width, canvas.clientHeight / shown.height);
+			zoom.hold(near);
+			focus = { x: shown.x + (hudRight - left) / 2 / near, y: shown.y };
+		} else if (action.do === 'player') {
+			const { ship, x = me.x, y = me.y, angle } = action;
+			if (ship) swapShip(ship, true);
+			autopilot = null;
+			if (port || shuttle) leavePort();
+			Object.assign(me, { x, y, vx: 0, vy: 0 });
+			if (angle !== undefined) me.angle = (angle * Math.PI) / 180;
+		} else if (action.do === 'destroy') combat.destroy(action.ids);
+		else if (action.do === 'reset') clearSandboxShips();
+		else if (action.do === 'days')
+			notify(action.count === 1 ? 'A day goes by' : `${action.count} days go by`);
+		else spawnShips([action]);
+	}
+
+	/** Makes the planet in the middle of the view sharp enough for how close it is, as the Sandbox can zoom in further. */
+	function sharpenSandbox() {
+		if (!sandbox || zoom.now <= 1 || remaking) return;
+		const [x, y] = [me.x + shift.x, me.y + shift.y];
+		const near = system.objects.find(
+			(object) => object.kind === 'planet' && Math.hypot(object.x - x, object.y - y) < object.radius
+		);
+		if (near?.kind === 'planet') scene.sharpen(near, near.radius * zoom.now * viewScale());
+	}
 
 	const SYSTEM_DOWN: Record<ShipSystem, string> = {
 		radar: 'The radar is offline',
@@ -3190,13 +3463,18 @@
 
 	/** Replaces the ship and everything on it with a test ship, which the server allows testers anywhere. */
 	function flyTestShip(test: TestShip, fit: ShipFit) {
-		ownShip = { ...newShip(test.shipClass), ...fit };
-		gratis = true;
-		me.shipClass = test.shipClass;
-		fitSent = false;
-		repair(null);
+		flyFree({ ...newShip(test.shipClass), ...fit });
 		chart();
 		notify(`Flying the ${test.name} test ship`);
+	}
+
+	/** Swaps the ship for one that costs nothing. */
+	function flyFree(ship: SavedShip) {
+		ownShip = ship;
+		gratis = true;
+		me.shipClass = ship.shipClass;
+		fitSent = false;
+		repair(null);
 	}
 
 	/** A ship without a faction has its markings in its accent color. */
@@ -3317,6 +3595,7 @@
 		menuOpen = false;
 		if (!started) {
 			started = true;
+			if (sandbox) return focusGame();
 			try {
 				if (!intro && !localStorage.getItem(HELPED_KEY)) panel = 'help';
 				localStorage.setItem(HELPED_KEY, '1');
@@ -3343,7 +3622,7 @@
 		const { target: focused } = event;
 		if (focused !== document.body && !(focused instanceof Node && view.contains(focused))) return;
 		event.preventDefault();
-		if (panel && !(panel === 'arena' && inArena)) {
+		if (panel && panel !== 'sandbox') {
 			panel = null;
 			focusGame();
 		} else if (mapOpen) toggleMap();
@@ -3405,7 +3684,7 @@
 					{
 						label: 'Map',
 						key: 'M',
-						disabled: inHyperspace,
+						disabled: inHyperspace || sandbox,
 						action: () => {
 							closeMenu();
 							toggleMap();
@@ -3414,15 +3693,20 @@
 				]
 			: []),
 		{ label: 'Options', key: 'O', ...screenItem('options') },
-		{ label: 'Help', key: 'H', ...screenItem('help') },
-		{ label: 'Ships', ...pageItem('ships') },
-		{ label: 'Space objects', ...pageItem('objects') },
-		{ label: 'Codex', ...pageItem('codex') },
-		{ label: 'Change log', ...pageItem('changes') },
+		{
+			label: 'Star guides',
+			items: [
+				{ label: 'Help', key: 'H', ...screenItem('help') },
+				{ label: 'Ships', ...pageItem('ships') },
+				{ label: 'Space objects', ...pageItem('objects') },
+				{ label: 'Codex', ...pageItem('codex') }
+			]
+		},
 		...(rights.admin ? [{ label: 'Interface', ...pageItem('interface') }] : []),
 		...(rights.admin && account && !started
 			? [{ label: 'New player start', action: ontrial }]
 			: []),
+		...(rights.edit && account && !started ? [{ label: 'Sandbox', action: onsandbox }] : []),
 		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : [])
 	]);
 
@@ -3467,9 +3751,9 @@
 		statusTab = tab;
 	}
 
-	function toggleArena() {
-		arenaOff = panel === 'arena';
-		togglePanel('arena');
+	function toggleSandbox() {
+		sandboxOff = panel === 'sandbox';
+		togglePanel('sandbox');
 	}
 
 	function press(action: () => void) {
@@ -3955,6 +4239,32 @@
 		});
 	}
 
+	/** Arrows at the edges of the view toward every hostile ship that's out of it. */
+	function pointAtHostiles(
+		ctx: CanvasRenderingContext2D,
+		palette: HudPalette,
+		onScreen: (place: { x: number; y: number }) => [number, number],
+		view: { width: number; height: number; bottom: number },
+		covers: Box[]
+	) {
+		const hostiles = shown.filter(
+			([id, ship]) => combat.isHostile(id) && canTarget(ship) && !unseen(id)
+		);
+		if (!hostiles.length) return;
+		const places = hostiles.map(([id, ship]) => {
+			const [x, y] = onScreen(ship);
+			return {
+				x,
+				y,
+				reach: (lengthOf(ship) / 2) * zoom.now,
+				distance: Math.hypot(ship.x - me.x, ship.y - me.y),
+				targeted: id === targetShip
+			};
+		});
+		const boxes = [...covers, events.area, radio.area].filter((box) => box !== null);
+		drawEdgeMarkers(ctx, places, view, boxes, palette);
+	}
+
 	/** The lines at the bottom of the view: the target, the course, and anything that just happened. */
 	function drawHints(
 		ctx: CanvasRenderingContext2D,
@@ -4013,7 +4323,7 @@
 		const marks = overlay.getContext('2d')!;
 		const palette = readHudPalette(canvas);
 
-		if (!trial)
+		if (!trial && !sandbox)
 			try {
 				const known: unknown = JSON.parse(localStorage.getItem(EXPLORED_KEY) ?? '[]');
 				if (Array.isArray(known)) for (const id of known) if (findSystem(id)) explore(id);
@@ -4038,12 +4348,16 @@
 		wrecks = new Wrecks(ships);
 		effects = new Effects(stage);
 		effects.start().catch((err) => console.error('[orbital-velocity] effects failed:', err));
+		Promise.all([stage.blasts.start(), stage.shotModels.start()]).catch((err) =>
+			console.error('[orbital-velocity] shots failed:', err)
+		);
 
+		if (sandbox) setApart(system);
 		const socket: GameSocket<OrbitalVelocityClientMessage> = connectGame<
 			OrbitalVelocityClientMessage,
 			OrbitalVelocityServerMessage
 		>(
-			'orbital-velocity',
+			sandbox ? SANDBOX_GAME : 'orbital-velocity',
 			{
 				status: (s, reason) => {
 					status = s;
@@ -4053,6 +4367,11 @@
 					myId = you.id;
 					// Every time, as the server forgets it when the connection drops.
 					if (trial) socket.send({ type: 'trial' });
+					// The Sandbox's server starts from any ship, and takes this one as it is.
+					if (sandbox) {
+						gratis = true;
+						fitSent = false;
+					}
 				},
 				room: (room) => {
 					players = room?.players ?? [];
@@ -4060,6 +4379,9 @@
 				game: (data) => {
 					if (data.type !== 'ships') return receive(data);
 					if (data.system !== system.id || inHyperspace) return;
+					// Without traffic, ships still on their way out would be in the way of a test.
+					if (sandbox && !sandboxNow?.traffic)
+						data.ships = data.ships.filter(({ id }) => id === myId);
 					pilots = data.ships.filter((ship) => ship.name === undefined).length;
 					factions = new Map(
 						data.ships.flatMap(({ id, faction }) => (faction ? [[id, faction]] : []))
@@ -4077,6 +4399,7 @@
 					);
 					addLocalShips();
 					const here = new Set(data.ships.map((ship) => ship.id));
+					if (sandbox) trafficHere = new Set([...here].filter((id) => id !== myId));
 					others.keep(here);
 					for (const [id] of combat.locals()) here.add(id);
 					const guards = defenses.placed(system).map(({ id }) => id);
@@ -4132,6 +4455,7 @@
 			}
 			moveCamera(dt);
 			zoom.step(dt, statsOf(ownShip).length);
+			sharpenSandbox();
 			followPointer();
 
 			const systemId = inHyperspace ? null : system.id;
@@ -4156,10 +4480,12 @@
 					type: 'ship',
 					system: systemId,
 					...me,
+					unshielded: condition.shield <= 0,
 					fit,
 					fuel: condition.fuel,
 					spent,
-					...(gratis ? { gratis } : {})
+					...(gratis ? { gratis } : {}),
+					...(shipSwap ? { swap: shipSwap } : {})
 				});
 				gratis = false;
 				spentRounds = [];
@@ -4266,7 +4592,7 @@
 				if (npcCloaks.shown(id, false) > 0.5) ships.exhaust(effects, id, ship);
 			for (const [id, ship] of shown) showJumpOut(id, ship);
 			const mine = showBurning && !port ? { ...me, thrust: true } : me;
-			if (shipScale > 0.01 && fade.shown > 0.5 && !cloak.on)
+			if (shipScale > 0.01 && fade.shown > 0.5 && !cloak.on && !hidePlayer)
 				ships.exhaust(effects, myId, mine);
 			// Hyperspace covers whatever is under it, the own ship's exhaust included.
 			const covered = !!jump && jump.opening.outer > 0;
@@ -4276,7 +4602,7 @@
 			if (inPort) effects.skip();
 			else if (!covered) effects.draw();
 			const drawOwn = () => {
-				if (inPort || shipScale <= 0.01 || ownGone) return;
+				if (inPort || shipScale <= 0.01 || ownGone || hidePlayer) return;
 				zoomed(() => {
 					stage.translate(cx + me.x, cy + me.y);
 					stage.zoom(shipScale * (jump?.scale ?? 1));
@@ -4339,7 +4665,7 @@
 					ships.strainShield(
 						id,
 						traders.has(id) ? heatOf(combat.strainOf(id)) : null,
-						!traders.has(id) || combat.shielded(id)
+						shieldUp(id, ship)
 					);
 					ships.draw(id, ship, 0, 0, paint, light, weapons);
 				});
@@ -4432,6 +4758,9 @@
 						weaponSize(SHIPS[me.shipClass].stats.length),
 						(weapon, shot) => ships.muzzle(myId, me, weapon, shot)
 					);
+					const { sun } = shipLightAt(system, viewX, viewY);
+					stage.shotModels.draw(sun.from, colorLeft(sun));
+					stage.blasts.draw();
 					stage.lights.draw();
 				});
 			if (!inHyperspace && !inPort) rocks += scene.drawFront(viewX, viewY, w, h, near);
@@ -4499,6 +4828,18 @@
 				palette,
 				isCalm()
 			);
+			if (!covered && !inHyperspace && !port)
+				pointAtHostiles(
+					marks,
+					palette,
+					onScreen,
+					{ width: w, height: h, bottom: h - (boxed ? 8 : barHeight) - hints },
+					[
+						{ x: w - right, y: 0, width: right, height: hud.bottom * hudSize },
+						// The buttons beside the instruments.
+						{ x: w - right - besides, y: 0, width: besides, height: HUD_GAP + 40 }
+					]
+				);
 			onMessage = !!pointer && speakerAt(pointer.x, pointer.y) !== null;
 			if (graphics.metrics && !menuOpen)
 				stats.draw(
@@ -4539,7 +4880,7 @@
 	}
 
 	onMount(() => {
-		if (trial) startGame();
+		if (trial || sandbox) startGame();
 		else if (account && options.current.autoLoad && !returned) unload = load();
 		return () => {
 			options.flush();
@@ -4748,24 +5089,26 @@
 			{:else if rights.test}
 				{@render testShips()}
 			{/if}
-		{:else if panel === 'arena' && inArena}
-			<ArenaPanel
-				now={arenaNow}
-				onspawn={(spawn) => press(() => runArena([{ do: 'spawn', ...spawn }]))}
-				onkill={(which) => press(() => runArena([{ do: 'kill', which }]))}
+		{:else if panel === 'sandbox'}
+			<SandboxPanel
+				scene={sandboxNow}
+				now={sandboxCounts}
+				onsend={(command) => press(() => void changeSandbox(command))}
+				onspawn={(spawn) => press(() => spawnShips([{ do: 'spawn', ...spawn }]))}
+				onkill={(which) => press(() => spawnShips([{ do: 'kill', which }]))}
 				onchange={() => (panel = 'shipyard')}
 				onrepair={() => press(repairFully)}
 				onoutfit={() => (panel = 'outfitter')}
-				onclose={() => press(toggleArena)}
+				onclose={() => press(toggleSandbox)}
 			/>
-		{:else if panel === 'shipyard' && inArena}
+		{:else if panel === 'shipyard'}
 			<GameWindow
 				title="Change ship"
-				kicker="Arena"
+				kicker="Sandbox"
 				size="full"
 				tall
 				flush
-				onclose={() => press(() => (panel = 'arena'))}
+				onclose={() => press(() => (panel = 'sandbox'))}
 			>
 				<Shipyard
 					current={ownShip.shipClass}
@@ -4776,14 +5119,14 @@
 					onswap={(id) => swapShip(id, true)}
 				/>
 			</GameWindow>
-		{:else if panel === 'outfitter' && inArena}
+		{:else if panel === 'outfitter'}
 			<GameWindow
 				title="Outfitter"
-				kicker="Arena"
+				kicker="Sandbox"
 				size="full"
 				tall
 				flush
-				onclose={() => press(() => (panel = 'arena'))}
+				onclose={() => press(() => (panel = 'sandbox'))}
 			>
 				<Outfitter
 					ship={ownShip}
@@ -4886,6 +5229,7 @@
 						onrefuse={(id) => ask({ type: 'mission', refuse: id })}
 						onview={(view) => press(() => (portView = view))}
 						onswap={swapShip}
+						onhangar={(change) => ask({ type: 'hangar', ...change })}
 						onfit={refit}
 						ontrade={(good, tons) => ask({ type: 'trade', good, tons })}
 						onaccept={(id) => ask({ type: 'mission', accept: id })}
@@ -4916,7 +5260,9 @@
 					{activity.line ? `Claude: ${activity.line}` : `Pilot: ${account.name}${trial ? ' (new player start, not saved)' : ''}`}
 				</div>
 			{/if}
-			{#if status === 'open'}
+			{#if sandbox}
+				{status === 'open' ? 'Sandbox, not part of the game' : 'Sandbox, connecting…'}
+			{:else if status === 'open'}
 				<button
 					class="border-0 bg-transparent p-0 text-left text-base text-orb-subtle underline decoration-dotted underline-offset-4 hover:bg-transparent"
 					aria-pressed={panel === 'online'}
@@ -4982,11 +5328,11 @@
 					onclick={() => press(() => togglePanel('report'))}>Report issue</button
 				>
 			{/if}
-			{#if inArena && rights.test}
+			{#if sandbox}
 				<button
 					class="game-btn-secondary"
-					aria-pressed={panel === 'arena'}
-					onclick={() => press(toggleArena)}>Arena</button
+					aria-pressed={panel === 'sandbox'}
+					onclick={() => press(toggleSandbox)}>Sandbox</button
 				>
 			{/if}
 			{#if rights.edit || rights.test}
@@ -4997,7 +5343,7 @@
 					>{rights.edit ? 'Tune ship' : 'Change ship'}</button
 				>
 			{/if}
-			{#if rights.edit}
+			{#if rights.edit && !sandbox}
 				<button
 					class="game-btn-secondary"
 					aria-pressed={panel === 'system'}
@@ -5015,10 +5361,14 @@
 			Orbital Velocity v{VERSION}
 		</p>
 	</div>
+	{#if sandbox && !menuOpen}
+		<SandboxStatusLine status={sandboxNow?.status ?? null} />
+	{/if}
 	{#if menuOpen}
 		<MainMenu
 			items={menuItems}
 			view={viewChoices}
+			changes={pageItem('changes')}
 			{started}
 			system={system.name}
 			loading={unload ? loading : null}
