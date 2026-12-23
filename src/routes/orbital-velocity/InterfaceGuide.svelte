@@ -6,6 +6,8 @@
 	import Meter from './ui/Meter.svelte';
 	import PrevNext from './ui/PrevNext.svelte';
 	import Segmented from './ui/Segmented.svelte';
+	import ShowRail from './ui/ShowRail.svelte';
+	import ShowStage from './ui/ShowStage.svelte';
 	import StatBars from './ui/StatBars.svelte';
 	import Toggle from './ui/Toggle.svelte';
 	import TuneColor from './ui/TuneColor.svelte';
@@ -69,6 +71,8 @@
 	let on = $state(true);
 	let at = $state(0);
 	let picked = $state(0);
+	const goods = ['One', 'Two', 'Three', 'Four', 'Five'].map((name) => ({ id: name, name }));
+	let good = $state(0);
 
 	const toHexColor = (color: string) => {
 		const context = document.createElement('canvas').getContext('2d')!;
@@ -354,6 +358,24 @@
 							{ label: 'Shield', value: 30, most: 200, was: 60 }
 						]}
 					/>
+					<h3 class="game-heading">For sale</h3>
+					<ShowStage
+						id={goods[good].id}
+						label="An empty pad"
+						wall="Maker"
+						length={150}
+						draw={() => {}}
+						class="h-48"
+					/>
+					<ShowRail
+						items={goods}
+						picked={goods[good].id}
+						label="Things for sale"
+						onpick={(item) => (good = goods.indexOf(item))}
+						picture={() => {}}
+					>
+						{#snippet note()}1,000 cr{/snippet}
+					</ShowRail>
 				</div>
 			</div>
 		{:else}

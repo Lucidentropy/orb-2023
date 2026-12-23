@@ -67,6 +67,10 @@
 			'L',
 			"Target the closest place to land. Once you're there and flying slowly, land on it. Gateways and wormholes take you somewhere far away."
 		],
+		[
+			'Left and right arrows',
+			'In a shipyard or at an outfitter, look at what’s before or after in the row.'
+		],
 		['M', 'Open the map and pick the systems to jump to, one after another.'],
 		[
 			'J',

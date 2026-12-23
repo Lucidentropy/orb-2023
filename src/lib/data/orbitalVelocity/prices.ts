@@ -147,6 +147,14 @@ function unsold(port: SystemObject, item: string, tech: number, day: number): st
 	return null;
 }
 
+/** Whether a port has a ship for sale on a day, to anyone with the license for it. */
+export const sellsShip = (port: SystemObject, ship: ShipClass, day: number): boolean =>
+	!ship.special && !unsold(port, ship.id, shipTech(ship), day);
+
+/** Whether a port has an outfit for sale on a day, to anyone with the license for it. */
+export const sellsOutfit = (port: SystemObject, outfit: Outfit, day: number): boolean =>
+	!unsold(port, outfit.id, outfitTech(outfit), day);
+
 /** Why a pilot can't buy an outfit at a port, or null if they can. */
 export function cantBuyOutfit(
 	port: SystemObject,

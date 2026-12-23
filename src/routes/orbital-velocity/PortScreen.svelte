@@ -41,7 +41,8 @@
 		ShipClassId,
 		ShipFit,
 		StarSystem,
-		SystemObject
+		SystemObject,
+		Weapon
 	} from '$lib/types/orbitalVelocity';
 	import Ammunition from './Ammunition.svelte';
 	import BarTalk from './BarTalk.svelte';
@@ -83,6 +84,13 @@
 		aside: boolean;
 		portrait: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 		preview: (ctx: CanvasRenderingContext2D, ship: ShipClass, size: number) => void;
+		previewWeapon: (
+			ctx: CanvasRenderingContext2D,
+			weapon: Weapon,
+			size: number,
+			angle: number,
+			tilt?: number
+		) => void;
 		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
 		holdings: PilotHoldings;
 		/** This port's prices, its mission board and the work people in its bar have, or null until the server has sent them. */
@@ -122,6 +130,7 @@
 		aside,
 		portrait,
 		preview,
+		previewWeapon,
 		diagram,
 		holdings,
 		market,
@@ -143,6 +152,8 @@
 	}: Props = $props();
 
 	let bar = $derived(barAt(port));
+	/** These fill the window, and buying is what they're for. */
+	let showroom = $derived(view === 'shipyard' || view === 'outfitter');
 	let pilot = $derived({ ship, ...holdings });
 	let space = $derived(cargoSpaceOf(pilot));
 	let held = $derived(heldTons(pilot));
@@ -220,13 +231,15 @@
 <GameWindow
 	title={view === 'port' ? port.name : view === 'bar' ? bar.name : TITLES[view]}
 	kicker={view === 'port' ? `${system} system · Tech ${techOf(port)}` : port.name}
-	size="wide"
+	size={showroom ? 'full' : 'wide'}
+	tall={showroom}
+	flush={showroom}
 	{aside}
 >
 	{#if view === 'shipyard'}
 		<Shipyard current={ship.shipClass} {port} own={ship} {holdings} {preview} {onswap} />
 	{:else if view === 'outfitter'}
-		<Outfitter {ship} {port} {holdings} {diagram} {onfit} />
+		<Outfitter {ship} {port} {holdings} {diagram} {previewWeapon} {onfit} />
 	{:else if view === 'office'}
 		<PortOffice {port} {holdings} {onlicense} {onpardon} />
 	{:else if view === 'ammo'}
@@ -347,7 +360,10 @@
 		{#if view !== 'port'}
 			<button class="game-btn-secondary" onclick={() => onview('port')}>Back to port</button>
 		{/if}
-		<button class="game-btn-primary" onclick={onleave}>
+		<button
+			class={showroom ? 'game-btn-secondary' : 'game-btn-primary'}
+			onclick={onleave}
+		>
 			{port.kind === 'station' ? 'Undock' : 'Take off'}
 			<kbd class="game-key">L</kbd>
 		</button>

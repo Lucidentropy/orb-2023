@@ -8,6 +8,19 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.42',
+		date: '2026-12-22',
+		changes: [
+			'Shipyards are showrooms now. The ship you pick turns on a lit pad, much larger than before, with its maker’s name behind it. Drag it to look at it from other sides.',
+			'The ships for sale are in a row under it, cheapest first. Scroll it with the mouse wheel, step through it with the left and right arrows, or show one maker at a time.',
+			'A shipyard only shows the ships it has for sale that day.',
+			'The bars also say how much more or less a ship has than yours.',
+			'The floor under a ship has squares of 1, 10 or 100 meters and a person standing on it, so you can tell how big the ship is.',
+			'Outfitters are showrooms too, with your own ship and its hardpoints beside what’s for sale. Weapons turn on the pad, and you can see how they compare to the one they’d replace.',
+			'Before you buy anything, the outfitter shows which of your ship’s numbers it changes. It only shows what it sells that day, and equipment you already have.'
+		]
+	},
+	{
 		version: 'v0.004.41',
 		date: '2026-12-22',
 		changes: [

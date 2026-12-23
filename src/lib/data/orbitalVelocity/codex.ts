@@ -97,7 +97,8 @@ function turretFacts({ turret }: Weapon): [string, string][] {
 	];
 }
 
-function weaponFacts(weapon: Weapon): [string, string][] {
+/** What there is to know about a weapon, as label and value pairs. */
+export function weaponFacts(weapon: Weapon): [string, string][] {
 	const rate = damageRate(weapon);
 	const { name, description } = DAMAGE_TYPES[weapon.type];
 	const each = weapon.pellets || weapon.salvo ? ' each' : '';

@@ -4623,8 +4623,9 @@
 			<GameWindow
 				title="Change ship"
 				kicker="Arena"
-				size="wide"
+				size="full"
 				tall
+				flush
 				onclose={() => press(() => (panel = 'arena'))}
 			>
 				<Shipyard
@@ -4640,11 +4641,19 @@
 			<GameWindow
 				title="Outfitter"
 				kicker="Arena"
-				size="wide"
+				size="full"
 				tall
+				flush
 				onclose={() => press(() => (panel = 'arena'))}
 			>
-				<Outfitter ship={ownShip} port={null} {holdings} diagram={drawDiagram} onfit={refitFree} />
+				<Outfitter
+					ship={ownShip}
+					port={null}
+					{holdings}
+					diagram={drawDiagram}
+					previewWeapon={drawWeapon}
+					onfit={refitFree}
+				/>
 			</GameWindow>
 		{:else if panel === 'system'}
 			<EditSystem
@@ -4713,6 +4722,7 @@
 						aside={panel === 'system' || panel === 'ship'}
 						portrait={(ctx, w, h) => scene.portrait(ctx, here, w, h)}
 						preview={drawPreview}
+						previewWeapon={drawWeapon}
 						diagram={drawDiagram}
 						{holdings}
 						market={market?.port === here.id ? market : null}
