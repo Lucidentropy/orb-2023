@@ -528,6 +528,44 @@
 		background: white;
 	}
 
+	/* A bar cut into blocks, like the ones on the flight instruments. */
+	.game-blocks {
+		display: grid;
+		height: 0.625rem;
+		grid-auto-columns: minmax(0, 1.25rem);
+		grid-auto-flow: column;
+		gap: 2px;
+	}
+
+	.game-blocks > i {
+		background: var(--orb-border-faint);
+	}
+
+	.game-blocks > .on {
+		background: var(--blocks-tone, var(--orb-highlight));
+	}
+
+	.game-blocks > .gain {
+		background: white;
+	}
+
+	.game-blocks > .loss {
+		background: none;
+		box-shadow: inset 0 0 0 1px var(--blocks-tone, var(--orb-highlight));
+	}
+
+	/* One number with its name over it, in a box. */
+	.game-readout {
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		gap: var(--game-gap-xs);
+		padding: var(--game-gap-sm) var(--game-gap);
+		border: 1px solid var(--orb-border-faint);
+		border-left: 2px solid var(--orb-border);
+		background: var(--game-well);
+	}
+
 	.game-ui .game-heading {
 		display: flex;
 		align-items: center;

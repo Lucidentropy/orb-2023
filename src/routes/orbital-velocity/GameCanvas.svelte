@@ -221,6 +221,7 @@
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import SystemMap from './SystemMap.svelte';
 	import TestShips from './TestShips.svelte';
+	import { showroom, ShowroomScene } from './showroom';
 	import { Stage } from './stage';
 	import { SystemScene } from './systemScene';
 	import { drawRadar, radarSize } from './radar';
@@ -3234,8 +3235,12 @@
 		});
 	}
 
+	/** Draws on a 2D canvas, or without one straight onto the game's own, from where the stage is at. */
+	const printed = (ctx: CanvasRenderingContext2D | null, draw: () => void) =>
+		ctx ? stage.print(ctx, draw) : stage.within(draw);
+
 	function drawPreview(
-		ctx: CanvasRenderingContext2D,
+		ctx: CanvasRenderingContext2D | null,
 		ship: ShipClass,
 		size: number,
 		angle = 0.6,
@@ -3247,7 +3252,7 @@
 		ships.leaning = false;
 		const state: ShipState = { ...me, shipClass: ship.id, angle, thrust: false, boost: false };
 		const zoom = (size * 0.8) / ship.stats.length;
-		stage.print(ctx, () => {
+		printed(ctx, () => {
 			stage.translate(size / 2, size / 2);
 			stage.zoom(zoom);
 			ships.draw(id, state, 0, 0, ownPaint(ship.id));
@@ -3259,7 +3264,7 @@
 
 	/** Draws one weapon on its own, turning, in the middle of a square canvas. Returns false until it can. */
 	function drawWeapon(
-		ctx: CanvasRenderingContext2D,
+		ctx: CanvasRenderingContext2D | null,
 		weapon: Weapon,
 		size: number,
 		angle: number,
@@ -3274,7 +3279,7 @@
 		const shown = [{ mount, at: [0, 0, 0] as [number, number, number], aim: 0, weapon }];
 		// Long weapons are drawn smaller, so the whole of each fits.
 		const scale = 0.9 * Math.min(1, 1.4 / weaponReach(weapon.look));
-		stage.print(ctx, () => {
+		printed(ctx, () => {
 			stage.translate(size / 2, size / 2);
 			stage.zoom((size * 0.75) / ship.stats.length);
 			ships.draw('codex-weapon', state, 0, 0, ownPaint(), undefined, shown, scale);
@@ -4021,6 +4026,7 @@
 		const hyperspace = new HyperspaceRenderer(stage);
 		hyperspace.start().catch((err) => console.error('[orbital-velocity] hyperspace failed:', err));
 		ships = new ShipRenderer(stage, SHIPS);
+		const showing = new ShowroomScene(stage);
 		ships.shadows = true;
 		ships.start().catch((err) => console.error('[orbital-velocity] ships failed:', err));
 
@@ -4426,6 +4432,14 @@
 			if (!inHyperspace && !inPort) rocks += scene.drawFront(viewX, viewY, w, h, near);
 			if (!covered && !inHyperspace && !inPort)
 				zoomed(() => pingRings?.draw(pings.waves, cx, cy, wide, tall));
+			if (showroom.now)
+				try {
+					showing.draw(showroom.now);
+				} catch (error) {
+					// A showroom that can't be drawn mustn't stop the game with it.
+					showroom.now = null;
+					console.error(error);
+				}
 			lodes = inHyperspace || inPort ? [] : lodesFound();
 			if (lodes.length) drawLodes(marks, lodes, onScreen, near, palette.fuel);
 
@@ -4488,6 +4502,12 @@
 					w < 640 ? hud.bottom * hudSize : HUD_GAP + 48,
 					palette
 				);
+			if (showroom.now) {
+				// The readouts are under the window as well, and would show through where a showroom is.
+				const { shown } = showroom.now;
+				const edge = overlay.getBoundingClientRect();
+				marks.clearRect(shown.left - edge.left, shown.top - edge.top, shown.width, shown.height);
+			}
 			stats.end(
 				() =>
 					`${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles\n` +

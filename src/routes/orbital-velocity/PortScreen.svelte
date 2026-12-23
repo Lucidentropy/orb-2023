@@ -84,9 +84,9 @@
 		/** A tool's sidebar is open. */
 		aside: boolean;
 		portrait: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
-		preview: (ctx: CanvasRenderingContext2D, ship: ShipClass, size: number) => void;
+		preview: (ctx: CanvasRenderingContext2D | null, ship: ShipClass, size: number) => void;
 		previewWeapon: (
-			ctx: CanvasRenderingContext2D,
+			ctx: CanvasRenderingContext2D | null,
 			weapon: Weapon,
 			size: number,
 			angle: number,

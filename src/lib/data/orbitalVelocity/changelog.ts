@@ -38,7 +38,9 @@ export const CHANGELOG: Release[] = [
 			'Background, beside Specs, has the full text about a ship, its maker and its class.',
 			'The price is one large number, over a bar of how much of it you have.',
 			'Ships in the showroom turn a little slower.',
-			'Human Height in the shipyard opens where the ship was, and the rest of the shipyard stays in view.'
+			'Human Height in the shipyard opens where the ship was, and the rest of the shipyard stays in view.',
+			'The turning ship in the shipyard and the weapons in the outfitter take much less work to draw, so both screens run smoother.',
+			'The outfitter shows its numbers the same way as the shipyard: block bars for a weapon next to the one it would replace, bars and boxed numbers for what changes on your ship, how much upgrade space the item takes, and one large price over a bar of how much of it you can pay.'
 		]
 	},
 	{

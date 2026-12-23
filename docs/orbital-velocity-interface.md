@@ -140,7 +140,7 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 - **Sizes:** `normal` (reading, settings), `wide` (list beside detail), `widest`, `full` (the Codex). `tall` holds the height steady when the content changes (`tall="steady"` stops at 46rem, for a window with tabs like Ship status), and `flush` lets a map reach the edges.
 - **List beside detail** is the standard shape for anything with many entries: cards or tiles on the left, and on the right a picture in a well, then `EntryDetails`, then stats. On a phone the detail goes on top.
 
-- **Showroom** is the shape for buying things (the shipyard and the outfitter): a `ShowStage` with its name and maker over it, a `ShowRail` of what's for sale under that, and on the right the text and stats, with the price and the buy button always in view at the bottom. The buy button is the window's main action, so leaving is a secondary button there. The window is `full`, `tall` and `flush`. The pad and the maker's square take the maker's drive color, which only ever stands for the maker. A weapon's pad takes the color of its shots, and other equipment the interface's blue. The outfitter adds a column on the left for the pilot's own ship.
+- **Showroom** is the shape for buying things (the shipyard and the outfitter): a `ShowStage` with its name and maker over it, a `ShowRail` of what's for sale under that, and on the right the text and stats, with the price and the buy button always in view at the bottom. The buy button is the window's main action, so leaving is a secondary button there. The window is `full`, `tall` and `flush`. The pad and the maker's square take the maker's drive color, which only ever stands for the maker. A weapon's pad takes the color of its shots, and other equipment the interface's blue. The outfitter adds a column on the left for the pilot's own ship. A showroom shouldn't read as a table of numbers: the shipyard groups a ship's numbers under a few headings as `Gauges`, shows amounts that don't suit a bar as `game-readout` boxes, keeps long text on its own Background tab, and makes the price one large number.
 
 Full-screen viewers (Ships, Space objects) use `ScreenHeader` instead: the same title, streak and ✕ over the view, a hint line under it, and a `game-frame` panel on the right for the picked entry.
 
@@ -186,8 +186,10 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `PrevNext` | Stepping through a list: ◀ 3 of 33 ▶ |
 | `Meter` | One bar, with an optional mark to compare against |
 | `StatBars` | A table of meters with labels and numbers, and the difference when there's something to compare to |
+| `Blocks` | A bar cut into blocks, like the ones on the flight instruments. Compared to something, blocks gained are white and blocks lost are hollow. `tone` gives it an instrument color |
+| `Gauges` | A table of `Blocks` with labels, numbers and an arrow for more or less. `scale: 'wide'` is for numbers that run from a few to tens of thousands (shield, hull), and `count` gives each one its own block (guns). For a showroom, where a glance should be enough; `StatBars` is for exact differences |
 | `EntryDetails` | Title, tags, description, note and facts of one thing |
-| `ShowStage` | One thing for sale, large and turning on a lit pad. Dragging turns it. With a `length`, the floor has squares to measure by, and with a `height` too, it stands on that floor |
+| `ShowStage` | One thing for sale, large and turning on a lit pad. Dragging turns it. With a `length`, the floor has squares to measure by, and with a `height` too, it stands on that floor. With `live`, in a `GameWindow`, the game draws it on its own canvas and the stage is a hole in the window (`showroom.ts`); don't put anything see-through over such a stage and expect the window behind it |
 | `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `tag` puts a few words over each picture, such as an outfit’s class |
 
 | Class | For |
@@ -207,6 +209,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `game-tag`, `game-tag-warning` | A short fact about an entry: its class, "Special" |
 | `game-well` | The dark box behind any picture or map |
 | `game-facts` | Names and values in two columns |
+| `game-readout` | One number in a box with its `game-label` over it, for a few amounts side by side |
 | `game-heading`, `game-rule` | Starting a section, and a plain line between two parts |
 | `game-error` | Something went wrong |
 | `game-menu`, `game-menu-item` | A list of actions opened on what was clicked |

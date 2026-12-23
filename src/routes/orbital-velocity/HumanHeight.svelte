@@ -10,11 +10,13 @@
 		measure: (as: Pose, detail: number) => Reach;
 		/** Draws the ship posed `as` onto `canvas`, at `scale` pixels a unit. */
 		print: (canvas: HTMLCanvasElement, reach: Reach, scale: number, as: Pose) => void;
+		/** Fills the box it's in, such as a showroom's stage, in place of a window of its own. */
+		inset?: boolean;
 		/** Esc is the caller's to handle. */
 		onclose: () => void;
 	}
 
-	let { name, measure, print, onclose }: Props = $props();
+	let { name, measure, print, inset = false, onclose }: Props = $props();
 
 	const LEVEL = Math.PI / 2;
 	/**
@@ -103,9 +105,9 @@
 	});
 </script>
 
-<GameWindow title={name} kicker="Human Height" size="full" tall flush {onclose}>
+{#snippet chart()}
 	<div
-		class="chart relative min-h-72 flex-1 overflow-hidden"
+		class={['chart relative flex-1 overflow-hidden', inset ? 'min-h-0' : 'min-h-72']}
 		bind:clientWidth={width}
 		bind:clientHeight={height}
 		style:--grid="{grid}px"
@@ -177,12 +179,36 @@
 			</div>
 		{/if}
 	</div>
-	{#snippet status()}
-		{view.name}: {heights(tall)} HH tall and {heights(wide)} HH across. Each square is {Math.round(
-			grid / person
-		)} HH.
-	{/snippet}
-</GameWindow>
+{/snippet}
+
+{#snippet status()}
+	{view.name}: {heights(tall)} HH tall and {heights(wide)} HH across. Each square is {Math.round(
+		grid / person
+	)} HH.
+{/snippet}
+
+{#if inset}
+	<div
+		class="absolute inset-0 z-10 flex flex-col bg-bg-deep"
+		role="group"
+		aria-label="The {name} next to a person"
+	>
+		<button
+			class="game-btn-secondary game-btn-icon absolute! top-3 right-3 z-10"
+			aria-label="Close"
+			title="Close (Esc)"
+			onclick={onclose}>✕</button
+		>
+		{@render chart()}
+		<p class="m-0 border-t border-border-faint px-4 py-2 text-sm text-orb-muted">
+			{@render status()}
+		</p>
+	</div>
+{:else}
+	<GameWindow title={name} kicker="Human Height" size="full" tall flush {onclose} {status}>
+		{@render chart()}
+	</GameWindow>
+{/if}
 
 <style>
 	.chart {

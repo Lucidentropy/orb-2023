@@ -48,19 +48,21 @@
 
 <div
 	class={[
-		'layer pointer-events-none! absolute inset-0 z-30 flex items-center justify-center p-2 sm:p-6',
+		'game-window-layer pointer-events-none! absolute inset-0 z-30 flex items-center justify-center p-2 sm:p-6',
 		aside === 'narrow' ? 'sm:pl-82' : aside && 'sm:pl-126'
 	]}
 >
+	<div class="game-window-back scrim" aria-hidden="true"></div>
 	<section
 		class={[
-			'game-frame pointer-events-auto m-0 max-h-full w-full rounded-none',
+			'game-frame window pointer-events-auto isolate m-0 max-h-full w-full rounded-none',
 			tall === true ? 'h-full' : tall ? 'h-[min(100%,46rem)]' : 'min-h-[min(100%,46rem)]',
 			{ normal: 'max-w-4xl', wide: 'max-w-6xl', widest: 'max-w-7xl', full: 'max-w-[112rem]' }[size],
 			extra
 		]}
 		aria-labelledby={id}
 	>
+		<div class="game-window-back surface" aria-hidden="true"></div>
 		<header class="game-window-head px-4 pt-4 sm:px-5">
 			<div class="min-w-0">
 				{#if kicker}
@@ -109,7 +111,23 @@
 </div>
 
 <style>
-	.layer {
+	/* What's behind a window and the window's own surface are boxes of their own, so that a showroom can cut its stage out of both. */
+	.game-window-back {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+
+	.scrim {
 		background: var(--game-scrim);
+	}
+
+	.window {
+		background: none;
+	}
+
+	.surface {
+		z-index: -1;
+		background: var(--game-panel);
 	}
 </style>

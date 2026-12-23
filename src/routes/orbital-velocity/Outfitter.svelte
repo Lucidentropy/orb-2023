@@ -39,14 +39,15 @@
 		OutfitId,
 		PilotHoldings,
 		SavedShip,
+		ShipClass,
 		ShipFit,
 		SystemObject,
 		Weapon
 	} from '$lib/types/orbitalVelocity';
-	import Meter from './ui/Meter.svelte';
+	import Blocks from './ui/Blocks.svelte';
+	import Gauges, { type Gauge } from './ui/Gauges.svelte';
 	import ShowRail from './ui/ShowRail.svelte';
 	import ShowStage from './ui/ShowStage.svelte';
-	import StatBars from './ui/StatBars.svelte';
 
 	/** Size of the picture of the ship, in CSS pixels. */
 	const SIZE = 220;
@@ -59,6 +60,22 @@
 	/** How far to each side a drawing swings, in radians, so it never turns edge-on. */
 	const SWING = 0.9;
 	const GROUPS = Object.keys(OUTFIT_GROUPS) as OutfitGroup[];
+	/** Blocks in the bars for upgrade space and for what the pilot can pay. */
+	const BLOCKS = 20;
+	const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
+	const highest = (read: (ship: ShipClass) => number) =>
+		Math.max(...Object.values(SHIPS).map(read));
+	/** The most any ship has of each number that gets a bar, as it's sold. */
+	const MOST = {
+		shield: highest(({ specs }) => specs.shield),
+		hull: highest(({ specs }) => specs.health),
+		speed: highest(({ stats }) => stats.maxSpeed),
+		acceleration: highest(({ stats }) => stats.acceleration),
+		turning: highest(({ stats }) => degrees(stats.turnRate))
+	};
+
+	/** One of a ship's numbers. With a `most` it's shown as a bar. */
+	type Reading = Omit<Gauge, 'most'> & { most?: number };
 
 	interface Props {
 		ship: SavedShip;
@@ -67,9 +84,9 @@
 		holdings: PilotHoldings;
 		/** Draws the ship from above in a square canvas, and returns where its hardpoints are, in the same order. */
 		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
-		/** Draws a weapon in the middle of a square canvas `size` CSS pixels wide. */
+		/** Draws a weapon in the middle of a square canvas `size` CSS pixels wide, or straight onto the game's canvas without one. */
 		previewWeapon: (
-			ctx: CanvasRenderingContext2D,
+			ctx: CanvasRenderingContext2D | null,
 			weapon: Weapon,
 			size: number,
 			angle: number,
@@ -123,28 +140,42 @@
 	/** The ship with the shown item on it, or without it if it's already on. Null where it can't go on at all. */
 	let next = $derived(item ? changed(item) : null);
 	let changes = $derived(next ? compare(ship, { ...ship, ...next }) : []);
+	let bars = $derived(changes.filter((change): change is Gauge => change.most !== undefined));
+	let readouts = $derived(changes.filter(({ most }) => most === undefined));
+	/** How much upgrade space is taken with the shown item on, or off if it's already on. */
+	let after = $derived(next ? spaceUsed({ ...ship, ...next }) : used);
+	const spaceBlocks = (taken: number) =>
+		space ? Math.min(BLOCKS, Math.ceil((taken / space) * BLOCKS)) : 0;
 	let place = $derived(item?.mount ? placeFor(item) : -1);
 	let weapon = $derived(item?.weapon ? WEAPONS[item.weapon] : null);
 	let replaced = $derived(place >= 0 ? ship.mounts[place] : null);
 
-	const ofWeapon = (read: (weapon: Weapon) => number) => Math.round(read(weapon!));
 	/** A number with the highest among all weapons, and what the one it would replace has. */
-	function row(label: string, read: (weapon: Weapon) => number) {
+	function row(label: string, read: (weapon: Weapon) => number, more?: Partial<Gauge>): Gauge {
 		const old = replaced && OUTFITS[replaced].weapon;
 		return {
 			label,
-			value: ofWeapon(read),
+			value: Math.round(read(weapon!)),
 			most: Math.max(
 				...Object.values(OUTFITS).map(({ weapon }) => (weapon ? read(WEAPONS[weapon]) : 0))
 			),
-			was: old ? Math.round(read(withEdition(WEAPONS[old], ship.editions?.[place]))) : undefined
+			was: old ? Math.round(read(withEdition(WEAPONS[old], ship.editions?.[place]))) : undefined,
+			...more
 		};
 	}
 	let stats = $derived(
 		weapon
 			? [
-					row('Shield damage a second', (shown) => damageRate(shown).shield),
-					row('Hull damage a second', (shown) => damageRate(shown).hull),
+					row('Shield damage', (shown) => damageRate(shown).shield, {
+						unit: '/s',
+						tone: 'var(--game-shield)',
+						scale: 'wide'
+					}),
+					row('Hull damage', (shown) => damageRate(shown).hull, {
+						unit: '/s',
+						tone: 'var(--game-hull)',
+						scale: 'wide'
+					}),
 					row('Range', rangeOf)
 				]
 			: []
@@ -200,6 +231,10 @@
 		if (outfit.weapon) previewWeapon(ctx, WEAPONS[outfit.weapon], size, angle, tilt);
 		else drawIcon(ctx, outfit, size, Math.sin(angle) * SWING);
 	}
+
+	/** Draws one weapon on the game's own canvas, whatever is picked by the time it's drawn. */
+	const turning = (weapon: Weapon) => (size: number, angle: number, tilt: number) =>
+		previewWeapon(null, weapon, size, angle, tilt);
 
 	/** Where a weapon would go: the picked hardpoint if it fits there, or else the first empty one. */
 	function placeFor({ mount }: Outfit): number {
@@ -260,33 +295,40 @@
 	}
 
 	/** The numbers of a ship that something could change. */
-	function numbersOf(of: SavedShip): [string, number, string?][] {
+	function numbersOf(of: SavedShip): Reading[] {
 		const { maxSpeed, acceleration, turnRate } = statsOf(of);
 		const { shield, shieldRecharge, health, healthRepair } = toughnessOf(of);
 		return [
-			['Shield', shield],
-			['Shield recharge', shieldRecharge, ' a second'],
-			['Hull', health],
-			['Hull repair', healthRepair, ' a second'],
-			['Top speed', Math.round(maxSpeed)],
-			['Acceleration', Math.round(acceleration)],
-			['Turning', Math.round((turnRate * 180) / Math.PI), '°/s'],
-			['Fuel', fuelCapacityOf(of)],
-			['Passengers', passengerRoomOf(of)],
-			['Mass', massOf(of), ' t'],
-			['Jumps from', jumpDistanceOf(of)],
-			['Free space', spaceOf(of.shipClass, of) - spaceUsed(of), ' t']
+			{
+				label: 'Shield',
+				value: shield,
+				most: MOST.shield,
+				tone: 'var(--game-shield)',
+				scale: 'wide'
+			},
+			{ label: 'Hull', value: health, most: MOST.hull, tone: 'var(--game-hull)', scale: 'wide' },
+			{ label: 'Top speed', value: Math.round(maxSpeed), most: MOST.speed },
+			{ label: 'Acceleration', value: Math.round(acceleration), most: MOST.acceleration },
+			{ label: 'Turning', value: degrees(turnRate), most: MOST.turning, unit: '°/s' },
+			{ label: 'Shield recharge', value: shieldRecharge, unit: '/s' },
+			{ label: 'Hull repair', value: healthRepair, unit: '/s' },
+			{ label: 'Fuel', value: fuelCapacityOf(of) },
+			{ label: 'Passengers', value: passengerRoomOf(of) },
+			{ label: 'Mass', value: massOf(of), unit: 't' },
+			{ label: 'Jumps from', value: jumpDistanceOf(of) },
+			{ label: 'Free space', value: spaceOf(of.shipClass, of) - spaceUsed(of), unit: 't' }
 		];
 	}
 
-	/** Only the numbers that differ between two ships, before and after. */
-	function compare(before: SavedShip, after: SavedShip) {
+	/** Only the numbers that differ between two ships, each with what it was before. */
+	function compare(before: SavedShip, after: SavedShip): Reading[] {
 		const old = numbersOf(before);
-		const text = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 1 });
-		return numbersOf(after).flatMap(([label, value, unit = ''], at) =>
-			value === old[at][1] ? [] : [{ label, from: text(old[at][1]), to: text(value) + unit }]
+		return numbersOf(after).flatMap((now, at) =>
+			now.value === old[at].value ? [] : [{ ...now, was: old[at].value }]
 		);
 	}
+
+	const amount = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 1 });
 
 	function lookAt({ id, group: its }: Outfit) {
 		chosenGroup = its;
@@ -346,7 +388,12 @@
 				<span class="game-label">Upgrade space</span>
 				<span class="text-white tabular-nums">{used} of {space} t</span>
 			</div>
-			<Meter value={used} most={space} />
+			<Blocks lit={spaceBlocks(after)} was={spaceBlocks(used)} of={BLOCKS} />
+			{#if after !== used}
+				<p class="m-0 mt-1.5 text-sm text-orb-muted tabular-nums">
+					{after} t with this {owned ? 'off' : 'on'}
+				</p>
+			{/if}
 		</div>
 		{#if hardpoints.length}
 			<h3 class="game-heading">Hardpoints</h3>
@@ -416,6 +463,7 @@
 				wall={OUTFIT_GROUPS[item.group]}
 				light={weapon ? toHex(weapon.color) : undefined}
 				draw={(ctx, size, angle, tilt) => show(ctx, item, size, angle, tilt)}
+				live={weapon && turning(weapon)}
 				class="h-72 shrink-0 sm:h-96 xl:h-auto xl:min-h-0 xl:flex-1"
 			>
 				<div class="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-2 p-4">
@@ -492,16 +540,48 @@
 							? `Next to your ${OUTFITS[replaced].name.toLowerCase()}`
 							: 'Numbers'}
 					</h4>
-					<StatBars {stats} />
+					<Gauges gauges={stats} />
 				{/if}
 				{#if changes.length}
-					<h4 class="game-heading">{owned ? 'Without it' : 'On your ship'}</h4>
-					<dl class="numbers">
-						{#each changes as { label, from, to } (label)}
-							<dt>{label}</dt>
-							<dd>{from} → <span class="text-white">{to}</span></dd>
-						{/each}
-					</dl>
+					<h4 class="game-heading">{owned ? 'Your ship without it' : 'Your ship with it'}</h4>
+					{#if bars.length}<Gauges gauges={bars} />{/if}
+					{#if readouts.length}
+						<div class="grid grid-cols-2 gap-2">
+							{#each readouts as { label, value, unit, was } (label)}
+								<div class="game-readout">
+									<span class="game-label">{label}</span>
+									<span class="flex items-baseline gap-1.5">
+										<span class="game-text text-2xl leading-none text-white tabular-nums">
+											{amount(value)}
+										</span>
+										{#if unit}<span class="text-sm text-orb-subtle">{unit}</span>{/if}
+										{#if was !== undefined}
+											<span
+												class={['ml-auto text-xs', value > was ? 'text-white' : 'text-orb-subtle']}
+												title="It’s {amount(was)}{unit ? ` ${unit}` : ''} now"
+											>
+												{value > was ? '▲' : '▼'}
+												<span class="sr-only">
+													{value > was ? 'up' : 'down'} from {amount(was)}
+												</span>
+											</span>
+										{/if}
+									</span>
+								</div>
+							{/each}
+						</div>
+					{/if}
+				{/if}
+				{#if bars.length || stats.some(({ was, value }) => was !== undefined && was !== value)}
+					<p class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-orb-subtle">
+						Next to what you have now:
+						<span class="inline-flex items-center gap-2">
+							<span class="w-3"><Blocks lit={1} was={0} of={1} /></span> more
+						</span>
+						<span class="inline-flex items-center gap-2">
+							<span class="w-3"><Blocks lit={0} was={1} of={1} /></span> less
+						</span>
+					</p>
 				{/if}
 				{#if facts.length}
 					<h4 class="game-heading">How it works</h4>
@@ -526,22 +606,36 @@
 					{@const cost = refitCost(ship, next, discount)}
 					{@const sold = item.price - (fitValue(next) - fitValue(ship))}
 					{@const share = cost > 0 ? 1 - discount : 1}
-					<dl class="numbers">
-						{#if !owned}
-							<dt>Price</dt>
-							<dd>{formatCredits(Math.round(item.price * share))}</dd>
-							{#if replaced && replaced !== item.id}
-								<dt>For your {OUTFITS[replaced].name.toLowerCase()}</dt>
-								<dd>−{formatCredits(Math.round(sold * share))}</dd>
+					{@const short = cost - holdings.credits}
+					<div class="flex items-end justify-between gap-4">
+						<div class="flex min-w-0 flex-col gap-1">
+							<span class="game-label">{cost < 0 ? 'They pay you' : 'You pay'}</span>
+							{#if !owned && replaced && replaced !== item.id}
+								<span class="text-sm text-orb-muted tabular-nums">
+									{formatCredits(Math.round(item.price * share))} less
+									{formatCredits(Math.round(sold * share))} for your
+									{OUTFITS[replaced].name.toLowerCase()}
+								</span>
 							{/if}
-						{/if}
-						<dt class="self-center text-white">{cost < 0 ? 'They pay you' : 'You pay'}</dt>
-						<dd class="text-2xl text-white">{formatCredits(Math.abs(cost))}</dd>
-					</dl>
-					{#if !blocked && cost > holdings.credits}
-						<p class="m-0 text-(--orb-warning)">
-							That’s {formatCredits(cost - holdings.credits)} more than you have.
-						</p>
+						</div>
+						<span class="game-text text-3xl leading-none whitespace-nowrap text-white tabular-nums">
+							{formatCredits(Math.abs(cost))}
+						</span>
+					</div>
+					{#if cost > 0}
+						<div class="flex flex-col gap-1.5">
+							<Blocks
+								lit={Math.min(BLOCKS, Math.floor((holdings.credits / cost) * BLOCKS))}
+								of={BLOCKS}
+								tone={short > 0 ? 'var(--orb-warning)' : undefined}
+							/>
+							<p class="m-0 flex justify-between gap-3 text-sm text-orb-muted tabular-nums">
+								You have {formatCredits(holdings.credits)}
+								{#if short > 0}
+									<span class="text-(--orb-warning)">{formatCredits(short)} short</span>
+								{/if}
+							</p>
+						</div>
 					{/if}
 				{/if}
 				{#if blocked}<p class="m-0 text-(--orb-warning)">{blocked}.</p>{/if}
@@ -562,19 +656,3 @@
 		</div>
 	{/if}
 </div>
-
-<style>
-	.numbers {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: var(--game-gap-xs) var(--game-gap-lg);
-		margin: 0;
-		color: var(--orb-muted);
-	}
-
-	.numbers dd {
-		margin: 0;
-		text-align: right;
-		font-variant-numeric: tabular-nums;
-	}
-</style>

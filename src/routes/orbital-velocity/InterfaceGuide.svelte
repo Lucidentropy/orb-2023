@@ -8,6 +8,7 @@
 	import Segmented from './ui/Segmented.svelte';
 	import ShowRail from './ui/ShowRail.svelte';
 	import ShowStage from './ui/ShowStage.svelte';
+	import Gauges from './ui/Gauges.svelte';
 	import StatBars from './ui/StatBars.svelte';
 	import Toggle from './ui/Toggle.svelte';
 	import TuneColor from './ui/TuneColor.svelte';
@@ -358,6 +359,26 @@
 							{ label: 'Shield', value: 30, most: 200, was: 60 }
 						]}
 					/>
+					<Gauges
+						gauges={[
+							{ label: 'Speed', value: 320, most: 600, was: 200 },
+							{
+								label: 'Hull',
+								value: 80,
+								most: 9000,
+								was: 400,
+								tone: 'var(--game-hull)',
+								scale: 'wide'
+							},
+							{ label: 'Guns', value: 3, most: 12, was: 1, scale: 'count' }
+						]}
+					/>
+					<div class="grid grid-cols-3 gap-2">
+						<div class="game-readout">
+							<span class="game-label">Cargo</span>
+							<span class="game-text text-2xl leading-none text-white">40</span>
+						</div>
+					</div>
 					<h3 class="game-heading">For sale</h3>
 					<ShowStage
 						id={goods[good].id}

@@ -1,0 +1,69 @@
+<script lang="ts" module>
+	export interface Gauge {
+		label: string;
+		value: number;
+		/** The value that fills the bar. */
+		most: number;
+		unit?: string;
+		/** What it's compared to. */
+		was?: number;
+		/** The color of the bar, for a quantity with an instrument color. */
+		tone?: string;
+		/** `wide` is for numbers that run from a few to tens of thousands, and `count` gives each one its own block, up to 20. */
+		scale?: 'even' | 'wide' | 'count';
+	}
+</script>
+
+<script lang="ts">
+	import Blocks from './Blocks.svelte';
+
+	/** Blocks in a bar, as on the flight instruments. */
+	const BLOCKS = 20;
+	/** The fewest blocks a `count` shows, so a small number still has empty ones beside it. */
+	const SOCKETS = 8;
+
+	interface Props {
+		gauges: Gauge[];
+	}
+
+	let { gauges }: Props = $props();
+
+	/** How many blocks an amount lights. Anything over nothing lights at least one. */
+	function blocks(amount: number, { most, scale = 'even' }: Gauge) {
+		if (scale === 'count') return Math.min(BLOCKS, amount);
+		if (amount <= 0 || most <= 0) return 0;
+		const share = scale === 'wide' ? Math.log1p(amount) / Math.log1p(most) : amount / most;
+		return Math.max(1, Math.min(BLOCKS, Math.round(share * BLOCKS)));
+	}
+
+	const amount = (value: number, unit = '') => `${value.toLocaleString('en-US')}${unit}`;
+</script>
+
+<dl class="m-0 grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-3 gap-y-2">
+	{#each gauges as gauge (gauge.label)}
+		{@const { label, value, unit, was, tone, scale } = gauge}
+		<dt class="game-label">{label}</dt>
+		<dd class="m-0">
+			<Blocks
+				lit={blocks(value, gauge)}
+				was={was === undefined ? undefined : blocks(was, gauge)}
+				of={scale === 'count' ? Math.min(BLOCKS, Math.max(SOCKETS, value, was ?? 0)) : BLOCKS}
+				{tone}
+			/>
+		</dd>
+		<dd class="game-text m-0 text-right text-lg leading-none text-white tabular-nums">
+			{amount(value, unit)}
+		</dd>
+		<dd class="m-0 w-3 text-center text-xs leading-none">
+			{#if was !== undefined && value !== was}
+				<span
+					class={value > was ? 'text-white' : 'text-orb-subtle'}
+					title="{value > was ? 'Up' : 'Down'} from {amount(was, unit)}"
+				>
+					{value > was ? '▲' : '▼'}
+					<span class="sr-only">{value > was ? 'up' : 'down'} from {amount(was, unit)}</span>
+				</span>
+			{/if}
+		</dd>
+	{/each}
+</dl>

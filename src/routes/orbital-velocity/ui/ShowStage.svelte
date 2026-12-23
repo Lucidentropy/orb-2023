@@ -2,9 +2,10 @@
 	import type { Snippet } from 'svelte';
 	import { METER } from '$lib/data/orbitalVelocity/humanHeight';
 	import { isCalm } from '../graphics';
+	import { PAD, showroom, type Box, type Showing } from '../showroom';
 
 	/** How fast what's shown turns by itself, in radians a second. */
-	const SPIN = 0.35;
+	const SPIN = 0.25;
 	/** The heading something is first shown at, in three-quarter view. */
 	const FACING = 2.3;
 	/** How far the camera leans back from overhead: at first, and at the least and most. */
@@ -19,9 +20,6 @@
 	const FINEST = 1100;
 	/** The most room it gets to turn in, as a share of the height of the stage. */
 	const WIDEST = 1.75;
-	/** Lines around the pad, as shares of its size, and the marks along the outer one. */
-	const RINGS = [0.42, 0.78, 1];
-	const MARKS = 48;
 	/** How far under the middle of what's shown the floor is, as a share of its size, without a `height`. */
 	const FLOOR = 0.07;
 	/** The share of the size that a ship's length takes up, as the game draws them. */
@@ -31,8 +29,8 @@
 	/** Sizes the squares on the floor can be, in meters, and the least pixels across one. */
 	const SQUARES = [1, 10, 100];
 	const LEAST_SQUARE = 10;
-	/** How far the squares go before they've faded out, as a share of the size. */
-	const FLOOR_REACH = 0.8;
+	/** What a stage's own black leaves of the window's surface under it. */
+	const WELL = 45;
 
 	interface Props {
 		/** What's shown, so a new one makes an entrance. */
@@ -49,12 +47,31 @@
 		height?: { above: number; below: number };
 		/** Draws it in the middle of a square `size` CSS pixels wide. */
 		draw: (ctx: CanvasRenderingContext2D, size: number, angle: number, tilt: number) => void;
+		/**
+		 * Draws it straight onto the game's canvas instead, for what the game can draw itself. The stage
+		 * is then a hole in its window, with the pad and the wall drawn by the game too.
+		 */
+		live?: Showing['draw'] | null;
+		/** Stops drawing while something covers it. */
+		paused?: boolean;
 		class?: string;
 		/** Goes over the picture. */
 		children?: Snippet;
 	}
 
-	let { id, label, wall, light, length, height, draw, class: extra, children }: Props = $props();
+	let {
+		id,
+		label,
+		wall,
+		light,
+		length,
+		height,
+		draw,
+		live = null,
+		paused = false,
+		class: extra,
+		children
+	}: Props = $props();
 
 	let angle = FACING;
 	let tilt = LEAN.start;
@@ -63,6 +80,9 @@
 	let grabbed = false;
 	/** How big the squares are now, in meters. */
 	let square = $state(0);
+	/** Whether the game is drawing it, under the window. */
+	let direct = $state(false);
+	let words = $state<HTMLElement>();
 
 	$effect(() => {
 		void id;
@@ -82,7 +102,7 @@
 
 	/** Squares that turn with what's on them, with every tenth line brighter. They fade out toward the edge. */
 	function drawSquares(ctx: CanvasRenderingContext2D, size: number, step: number, flat: number) {
-		const far = size * FLOOR_REACH;
+		const far = size * PAD.squares;
 		const lines = Math.floor(far / step);
 		const [c, s] = [Math.cos(angle), Math.sin(angle)];
 		for (const bright of [false, true]) {
@@ -110,28 +130,29 @@
 		ctx.restore();
 	}
 
-	/** `floor` is how far down the middle of the pad is, and `ink` the color of the squares. */
+	/**
+	 * `floor` is how far down the middle of the pad is, `step` how far apart the lines of the squares
+	 * are, and `ink` their color. `ShowroomScene` draws the same pad for a stage that's `live`.
+	 */
 	function drawPad(
 		ctx: CanvasRenderingContext2D,
 		w: number,
 		h: number,
 		size: number,
 		floor: number,
+		step: number,
 		light: string,
 		ink: string
 	) {
 		const flat = Math.cos(tilt);
-		const reach = size * 0.46;
+		const reach = size * PAD.reach;
 		ctx.clearRect(0, 0, w, h);
 		ctx.translate(w / 2, floor);
 
-		const unit = length ? (size * FILLS) / length : 0;
-		const meter = unit * METER;
-		square = unit ? (SQUARES.find((side) => side * meter >= LEAST_SQUARE) ?? SQUARES.at(-1)!) : 0;
-		if (square) {
+		if (step) {
 			ctx.strokeStyle = ink;
 			ctx.lineWidth = 1;
-			drawSquares(ctx, size, square * meter, flat);
+			drawSquares(ctx, size, step, flat);
 		}
 
 		ctx.save();
@@ -148,14 +169,14 @@
 
 		ctx.strokeStyle = light;
 		ctx.lineWidth = 1;
-		for (const ring of RINGS) {
+		for (const ring of PAD.rings) {
 			ctx.globalAlpha = ring === 1 ? 0.6 : 0.22;
 			ctx.beginPath();
 			ctx.ellipse(0, 0, reach * ring, reach * ring * flat, 0, 0, Math.PI * 2);
 			ctx.stroke();
 		}
-		for (let i = 0; i < MARKS; i++) {
-			const at = angle + (i / MARKS) * Math.PI * 2;
+		for (let i = 0; i < PAD.marks; i++) {
+			const at = angle + (i / PAD.marks) * Math.PI * 2;
 			const long = i % 12 === 0;
 			const [x, y] = [Math.cos(at), Math.sin(at) * flat];
 			const inner = reach * (long ? 0.86 : 0.95);
@@ -169,15 +190,74 @@
 		ctx.globalAlpha = 1;
 	}
 
+	/** The part of a box that none of the things it scrolls in have cut off. */
+	function inView(box: Box, within: HTMLElement[]): Box {
+		let [left, top, right, bottom] = [
+			box.left,
+			box.top,
+			box.left + box.width,
+			box.top + box.height
+		];
+		for (const outer of within) {
+			const { overflowX, overflowY } = getComputedStyle(outer);
+			if (overflowX === 'visible' && overflowY === 'visible') continue;
+			const edge = outer.getBoundingClientRect();
+			left = Math.max(left, edge.left);
+			top = Math.max(top, edge.top);
+			right = Math.min(right, edge.right);
+			bottom = Math.min(bottom, edge.bottom);
+		}
+		return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+	}
+
 	function show(stage: HTMLElement) {
 		const [pad, picture] = stage.querySelectorAll('canvas');
 		const ink = getComputedStyle(stage).color;
+		// A window's surface and what's behind it, which a live stage is cut out of.
+		const layer = stage.closest('.game-window-layer');
+		const backs = [...(layer?.querySelectorAll<HTMLElement>('.game-window-back') ?? [])].filter(
+			(back) => back.closest('.game-window-layer') === layer
+		);
+		const surface = backs.at(-1);
+		const ground = surface
+			? `color-mix(in srgb, ${getComputedStyle(surface).backgroundColor} ${WELL}%, black)`
+			: 'black';
+		const outside: HTMLElement[] = [];
+		for (let up = stage.parentElement; up && up !== layer; up = up.parentElement) outside.push(up);
+		const cuts = backs.map(() => '');
+		let mine: Showing | null = null;
+		let lettering = { key: '', font: '', size: 0, spacing: 0, color: '' };
+
+		/** Cuts a box out of the window, or puts the window back whole. */
+		const cut = (hole: Box | null) => {
+			backs.forEach((back, i) => {
+				let path = '';
+				if (hole && hole.width > 0 && hole.height > 0) {
+					const from = back.getBoundingClientRect();
+					const [l, t] = [hole.left - from.left, hole.top - from.top].map((at) => at.toFixed(1));
+					const [r, b] = [
+						hole.left + hole.width - from.left,
+						hole.top + hole.height - from.top
+					].map((at) => at.toFixed(1));
+					path = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l}px ${t}px, ${r}px ${t}px, ${r}px ${b}px, ${l}px ${b}px, ${l}px ${t}px)`;
+				}
+				if (cuts[i] === path) return;
+				cuts[i] = path;
+				back.style.clipPath = path;
+			});
+		};
+		const leave = () => {
+			if (showroom.now === mine) showroom.now = null;
+			mine = null;
+		};
+
 		let frame = 0;
 		let last = performance.now();
 		const next = (now: number) => {
 			frame = requestAnimationFrame(next);
 			const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
 			last = now;
+			if (paused) return leave();
 			if (!grabbed) {
 				if (!isCalm() && now > heldUntil) angle += SPIN * dt;
 				const left = arriving * Math.exp(-dt / ARRIVAL.settle);
@@ -196,10 +276,58 @@
 				middle += ((above - below) / 2) * unit;
 				floor = middle + below * unit;
 			}
+			const meter = length ? ((size * FILLS) / length) * METER : 0;
+			const side = meter
+				? (SQUARES.find((across) => across * meter >= LEAST_SQUARE) ?? SQUARES.at(-1)!)
+				: 0;
+			if (square !== side) square = side;
+
+			if (live && backs.length) {
+				if (!direct) direct = true;
+				const box = stage.getBoundingClientRect();
+				const shown = inView(box, outside);
+				cut(shown);
+				const key = `${wall}|${w}|${h}`;
+				if (words && lettering.key !== key) {
+					const { fontFamily, fontSize, letterSpacing, color } = getComputedStyle(words);
+					lettering = {
+						key,
+						font: fontFamily,
+						size: parseFloat(fontSize),
+						spacing: parseFloat(letterSpacing) || 0,
+						color
+					};
+				}
+				mine = showroom.now = {
+					box,
+					shown,
+					size,
+					middle,
+					floor,
+					angle,
+					tilt,
+					ground,
+					light: light ?? ink,
+					ink,
+					square: side * meter,
+					wall:
+						wall && words
+							? { ...lettering, text: wall.toUpperCase(), box: words.getBoundingClientRect() }
+							: null,
+					draw: live
+				};
+				return;
+			}
+			if (direct) {
+				direct = false;
+				cut(null);
+				leave();
+			}
+
 			const dpr = window.devicePixelRatio || 1;
 			const under = sized(pad, w, h, dpr);
 			under.setTransform(dpr, 0, 0, dpr, 0, 0);
-			drawPad(under, w, h, size, floor, light ?? ink, ink);
+			drawPad(under, w, h, size, floor, side * meter, light ?? ink, ink);
 
 			const fine = Math.min(dpr, FINEST / w);
 			const ctx = sized(picture, w, h, fine);
@@ -209,7 +337,11 @@
 			draw(ctx, size, angle, tilt);
 		};
 		frame = requestAnimationFrame(next);
-		return () => cancelAnimationFrame(frame);
+		return () => {
+			cancelAnimationFrame(frame);
+			cut(null);
+			leave();
+		};
 	}
 
 	function grab(event: PointerEvent & { currentTarget: HTMLElement }) {
@@ -232,9 +364,12 @@
 	}
 </script>
 
-<div class={['stage game-well relative overflow-hidden', extra]}>
+<div
+	class={['stage game-well relative overflow-hidden', extra]}
+	style:background={direct ? 'none' : undefined}
+>
 	{#if wall}
-		<div class="wall" aria-hidden="true">{wall}</div>
+		<div bind:this={words} class={['wall', direct && 'invisible']} aria-hidden="true">{wall}</div>
 	{/if}
 	<div
 		class="absolute inset-0 cursor-grab touch-pan-y active:cursor-grabbing"
@@ -247,8 +382,8 @@
 		onpointercancel={release}
 		{@attach show}
 	>
-		<canvas class="absolute inset-0 size-full"></canvas>
-		<canvas class="absolute inset-0 size-full"></canvas>
+		<canvas class={['absolute inset-0 size-full', direct && 'hidden']}></canvas>
+		<canvas class={['absolute inset-0 size-full', direct && 'hidden']}></canvas>
 	</div>
 	{#if square}
 		<p class="pointer-events-none absolute bottom-3 left-4 m-0 text-sm text-orb-muted">

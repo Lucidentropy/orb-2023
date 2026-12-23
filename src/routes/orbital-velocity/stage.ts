@@ -89,6 +89,8 @@ export class Stage {
 	/** A picture that's being printed, instead of the canvas. */
 	private output: { framebuffer: WebGLFramebuffer; width: number; height: number } | null = null;
 	private white: WebGLTexture | null = null;
+	/** The only part of the canvas that's drawn on for now: its left, bottom, width and height in pixels. */
+	private clip: [number, number, number, number] | null = null;
 	private behind: { texture: WebGLTexture; width: number; height: number } | null = null;
 
 	/** Returns null where there's no WebGL 2. */
@@ -190,6 +192,27 @@ export class Stage {
 		this.reset();
 		gl.bindFramebuffer(gl.FRAMEBUFFER, this.output?.framebuffer ?? null);
 		gl.viewport(0, 0, this.width, this.height);
+		if (this.clip && !this.output) {
+			gl.enable(gl.SCISSOR_TEST);
+			gl.scissor(...this.clip);
+		}
+	}
+
+	/**
+	 * Runs `draw` with only a box of the canvas drawn on, such as a picture's place in a window. The
+	 * box is in CSS pixels from the canvas's top left corner.
+	 */
+	clipped(x: number, y: number, w: number, h: number, draw: () => void): void {
+		const pixels = this.canvas.width / (this.canvas.clientWidth || 1);
+		const [left, right] = [Math.round(x * pixels), Math.round((x + w) * pixels)];
+		const [top, bottom] = [Math.round(y * pixels), Math.round((y + h) * pixels)];
+		this.clip = [left, this.canvas.height - bottom, right - left, bottom - top];
+		try {
+			this.within(draw);
+		} finally {
+			this.clip = null;
+			this.startFull();
+		}
 	}
 
 	/**
