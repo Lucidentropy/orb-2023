@@ -39,6 +39,11 @@ const ODILE = {
 	look: 'A relay engineer with a toolkit on the stool beside her, as if it had bought its own drink.'
 };
 
+const POSTMASTER = {
+	name: 'Ines Okoro',
+	look: 'A Mail Corps cap, a stack of forms and a pen on a chain she brought herself.'
+};
+
 export const STORY_STEPS: StoryStep[] = [
 	// The quiet relay: an engineer, a stolen part and the people who stole it.
 	{
@@ -185,6 +190,90 @@ export const STORY_STEPS: StoryStep[] = [
 				back: placeAt({ system, port }),
 				ships: { squad: 'pair', name: 'Silas Brine', system: where.system.id, goal: 'destroy' },
 				pay: 11000,
+				jumps: where.jumps
+			});
+		}
+	},
+
+	// The Mail Corps: two rounds to be hired, and the pass for its wormholes.
+	{
+		id: 'mail-1',
+		needs: [],
+		source: 'bar',
+		chance: 0.3,
+		offer({ random, system, port, places }) {
+			if (!port || !places.length) return null;
+			const to = pick(random, far(places, 1));
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'The late post',
+				description: `“Mail Corps. We’re three carriers short and I have two tons of letters for ${to.port.name} that were due last week. Get them there and I’ll put you down as a level 1 carrier. It comes with a badge. The badge is a sticker.”`,
+				done: `The clerk at ${to.port.name} stamps your form, stamps your hand by accident and gives you the sticker. You’re a level 1 carrier. Level 2 is the one with the pass, and Ines will be in a bar somewhere when she has a round for you.`,
+				giver: POSTMASTER,
+				from: placeAt({ system, port }),
+				to: placeAt(to),
+				cargo: { kind: 'goods', name: 'late letters', tons: 2, pickup: 'start' },
+				pay: 2500 + to.jumps * MISSIONS.perJump,
+				jumps: to.jumps
+			});
+		}
+	},
+	{
+		id: 'mail-2',
+		needs: ['mail-1'],
+		source: 'bar',
+		chance: 0.6,
+		offer({ random, system, port, places }) {
+			if (!port || !places.length) return null;
+			const to = pick(random, far(places, 2));
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'Registered delivery',
+				description: `“There’s my level 1. This is the level 2 test: go to ${to.port.name}, pick up a registered bag and bring it back here to me, and the clock runs the whole way. Make it and you can use our wormholes, same as any carrier.”`,
+				arrived: `The bag is aboard, signed for in triplicate. Take it back to Ines on ${port.name}.`,
+				done: 'Ines checks the seal against the clock and slides a real badge across the bar. “Level 2. The wormholes at Rivet, Muster and Shoal will let you through now. Don’t hold up the queue.”',
+				failed: 'The bag is late, so it doesn’t count. Ines says you can take the test again.',
+				giver: POSTMASTER,
+				from: placeAt({ system, port }),
+				to: placeAt(to),
+				back: placeAt({ system, port }),
+				cargo: { kind: 'goods', name: 'registered mail', tons: 1, pickup: 'travel' },
+				pay: 5000 + to.jumps * 2 * MISSIONS.perJump,
+				license: 'mail-corps',
+				jumps: to.jumps,
+				days: to.jumps * 2 + 2
+			});
+		}
+	},
+
+	// The Gutter's good books: beat somebody the pirates can't, and they leave the pilot alone.
+	{
+		id: 'gutter-1',
+		needs: [],
+		source: 'bar',
+		chance: 0.15,
+		offer({ random, system, port, systems }) {
+			if (!port || !systems.length) return null;
+			const away = systems.filter(({ jumps }) => jumps > 0 && jumps <= 2);
+			const where = pick(random, away.length ? away : systems);
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'The Gutter’s good books',
+				description: `“I speak for some people in the Gutter. One of ours, Hob Lannick, robs his own side now, and nobody at home will fly against him. He’s in the ${where.system.name} system with his crew. Deal with him and you’ll have a pass. Show it, and our lot leave you be.”`,
+				afterShips: `Hob Lannick won’t be robbing anyone. Go back to ${port.name} for your pass.`,
+				done: 'She counts out the money, then hands you half a playing card. “That’s the pass. Everyone has seen the other half. Shoot at us and it’s just a card.”',
+				giver: {
+					name: 'A woman from the Gutter',
+					look: 'Very good boots, and two friends by the door pretending not to know her.'
+				},
+				from: placeAt({ system, port }),
+				back: placeAt({ system, port }),
+				ships: { squad: 'crew', name: 'Hob Lannick', system: where.system.id, goal: 'destroy' },
+				pay: 14000,
+				license: 'gutter-pass',
 				jumps: where.jumps
 			});
 		}

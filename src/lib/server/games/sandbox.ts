@@ -702,6 +702,7 @@ const OFFER_FIELDS = [
 	'hunter',
 	'pay',
 	'favor',
+	'license',
 	'sizeClass',
 	'days',
 	'canAbort'

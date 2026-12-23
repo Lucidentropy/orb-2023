@@ -18,6 +18,7 @@ import { formatCredits, GOOD_IDS, GOODS } from './goods';
 import { CLASS_WORK, type BoardKind, type ClassWork } from './missionClasses';
 import { OUTLAW_NAMES } from './missionShips';
 import { effectsOf, passengerRoomOf } from './outfits';
+import { LICENSES } from './prices';
 import { factionOf, regionOf } from './regions';
 import { SHIPS } from './ships';
 import { bigEnough, classTag, SIZE_CLASSES, sizeClassById, sizeClassOf } from './sizeClasses';
@@ -752,6 +753,7 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 		);
 	if (mission.pay) facts.push(['Pays', formatCredits(mission.pay)]);
 	if (favor) facts.push(['Standing', `+${favor.amount} with ${FACTIONS[favor.faction].name}`]);
+	if (mission.license) facts.push(['Earns you', LICENSES[mission.license].name]);
 	if (hunter && !('hunterDone' in mission && mission.hunterDone))
 		facts.push(['Pursued by', hunter.name]);
 	facts.push(['Deadline', timeLeft(mission, day)]);

@@ -14,7 +14,8 @@
 	import {
 		LICENSE_STANDING,
 		LICENSE_TECH,
-		LICENSES,
+		licenseRefused,
+		SOLD_LICENSES,
 		techOf
 	} from '$lib/data/orbitalVelocity/prices';
 	import { standingName } from '$lib/data/orbitalVelocity/record';
@@ -39,7 +40,6 @@
 	let licensing = $derived(techOf(port) >= LICENSE_TECH);
 	let salary = $derived(salaryOf(holdings));
 	let tribute = $derived(tributeDue(holdings.dominated));
-	const licenses = Object.entries(LICENSES) as [LicenseId, (typeof LICENSES)[LicenseId]][];
 </script>
 
 {#if faction}
@@ -103,8 +103,9 @@
 					</p>
 				{/if}
 				<ul class="m-0 flex list-none flex-col gap-2 p-0">
-					{#each licenses as [id, license] (id)}
+					{#each SOLD_LICENSES.filter(({ from }) => !from || from.faction === faction) as { id, name: title, about, price, from } (id)}
 						{@const held = holdings.licenses.includes(id)}
+						{@const refused = licenseRefused(id, faction, level)}
 						<li
 							class={[
 								'game-item m-0 flex flex-wrap items-center gap-x-3 gap-y-2',
@@ -112,18 +113,21 @@
 							]}
 						>
 							<div class="min-w-0 flex-1 basis-56">
-								<div class="text-lg leading-tight text-white">{license.name}</div>
-								<div class="text-orb-highlight">{license.about}</div>
+								<div class="text-lg leading-tight text-white">{title}</div>
+								<div class="text-orb-highlight">{about}</div>
+								{#if from && refused && !held}
+									<div class="text-orb-muted">{refused}.</div>
+								{/if}
 							</div>
 							{#if held}
 								<span class="text-orb-muted">Held</span>
 							{:else}
 								<button
 									class="game-btn-secondary"
-									disabled={level < LICENSE_STANDING}
+									disabled={!!refused}
 									onclick={() => onlicense(id)}
 								>
-									Buy · {formatCredits(Math.round(license.price * (1 - discount)))}
+									Buy · {formatCredits(Math.round(price * (1 - discount)))}
 								</button>
 							{/if}
 						</li>

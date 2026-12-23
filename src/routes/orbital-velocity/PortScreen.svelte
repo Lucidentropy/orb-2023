@@ -25,7 +25,7 @@
 		roomFor
 	} from '$lib/data/orbitalVelocity/missions';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
-	import { techOf } from '$lib/data/orbitalVelocity/prices';
+	import { LICENSES, techOf } from '$lib/data/orbitalVelocity/prices';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type {
 		EscortOffer,
@@ -327,6 +327,11 @@
 							{mission.title} · {formatCredits(mission.pay)}
 						</span>
 						<span class="text-orb-highlight">{mission.done}</span>
+						{#if mission.license}
+							<span class="block text-white">
+								You now hold the {LICENSES[mission.license].name}.
+							</span>
+						{/if}
 					</li>
 				{/each}
 				{#each news.notes as note (note)}

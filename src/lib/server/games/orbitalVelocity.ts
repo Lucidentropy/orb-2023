@@ -52,6 +52,7 @@ import {
 	afterPaying,
 	canPay,
 	cantBuyShip,
+	licenseMissing,
 	shipPrice,
 	tradeInOf
 } from '$lib/data/orbitalVelocity/prices';
@@ -74,6 +75,7 @@ import type {
 } from '$lib/types/games';
 import type {
 	Gateway,
+	LicenseId,
 	MissionNews,
 	MissionOffer,
 	OnlinePilot,
@@ -212,12 +214,19 @@ function canRefit({ ship, system }: Pilot, tests: boolean): boolean {
 }
 
 /** Whether a pilot can be in a system, or in hyperspace, given where they were. Testers can jump anywhere. */
-function canMove({ ship, system, from }: Pilot, to: StarSystem | null, tests: boolean): boolean {
+function canMove(
+	{ ship, system, from }: Pilot,
+	to: StarSystem | null,
+	tests: boolean,
+	licenses: LicenseId[]
+): boolean {
 	if (to === system) return true;
 	if (!ship.jumping) return false;
 	if (tests) return true;
-	const gates = from?.objects.some((object) =>
-		exitsOf(object).some((exit) => exit.system === to?.id)
+	const gates = from?.objects.some(
+		(object) =>
+			!licenseMissing('gates', object.id, licenses) &&
+			exitsOf(object).some((exit) => exit.system === to?.id)
 	);
 	return !to || !from || to === from || gates || from.links.includes(to.id);
 }
@@ -469,11 +478,13 @@ export const orbitalVelocity = {
 				if (favor)
 					standing = shiftStanding(standing, favor.faction, -favor.amount * MISSIONS.favorLost);
 			const stories = done.flatMap(({ story }) => (story ? [story] : []));
+			const earned = done.flatMap(({ license }) => license ?? []);
 			return {
 				...save,
 				credits: save.credits + pay,
 				standing,
 				bits: stories.length ? [...new Set([...save.bits, ...stories])] : save.bits,
+				licenses: earned.length ? [...new Set([...save.licenses, ...earned])] : save.licenses,
 				record: counted(save.record, {
 					landings: landed ? 1 : 0,
 					missionsDone: done.length,
@@ -684,7 +695,15 @@ export const orbitalVelocity = {
 			const system = pilots.get(id)?.system;
 			const trader = system && traffic.get(system)?.traders.find((trader) => trader.id === shipId);
 			if (!system || !trader) return;
+			traffic.get(system)?.answered(trader.id, Date.now());
 			propose(id, account, trader.id, shipOfferFor(trader.id, trader.name, system, account.save!));
+		}
+
+		/** A ship is calling the pilot, so it stays until they answer. */
+		function calling(id: string, shipId: unknown): void {
+			const system = pilots.get(id)?.system;
+			if (system && typeof shipId === 'string')
+				traffic.get(system)?.call(shipId, id, Date.now());
 		}
 
 		/** Whether enough time has gone by since the last report of a kind. */
@@ -1097,6 +1116,7 @@ export const orbitalVelocity = {
 					if ('accept' in update) return takeMission(id, account, update.accept);
 					if ('refuse' in update) return turnDown(id, account, update.refuse);
 					if ('hail' in update) return hailed(id, account, update.hail);
+					if ('calling' in update) return calling(id, update.calling);
 					if ('boarded' in update) return boarded(id, account, update);
 					if ('ships' in update)
 						return update.lost === true
@@ -1108,7 +1128,7 @@ export const orbitalVelocity = {
 				const system = findSystem(update.system);
 				if (!system && update.system !== null) return;
 				const previous = pilots.get(player.id);
-				if (previous && !canMove(previous, system, account.tests)) return;
+				if (previous && !canMove(previous, system, account.tests, account.save?.licenses ?? [])) return;
 				const own = bought(
 					player.id,
 					account,

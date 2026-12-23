@@ -592,6 +592,7 @@ const caravanDesign = design(
 /** The Caravan's glass is the blue of its bays' forcefields. */
 export const caravan = {
 	...caravanDesign,
+	faction: 'gold',
 	model: {
 		...caravanDesign.model,
 		colors: { ...caravanDesign.model.colors, glass: [0.05, 0.3, 0.85] }

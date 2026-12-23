@@ -12,8 +12,6 @@
 		stalled: number;
 		derelict: boolean;
 		breaking: boolean;
-		/** The afterburner's charge, 0 to 1, or null with none fitted. */
-		afterburner: number | null;
 		/** Pixels per second. */
 		speed: number;
 		/** The charge energy weapons fire on, 0 to 1, or null with none fitted. */
@@ -24,7 +22,7 @@
 		escorts: Record<string, EscortNow>;
 	}
 
-	export type StatusTab = 'ship' | 'weapons' | 'missions' | 'escorts' | 'standing' | 'record';
+	export type StatusTab = 'ship' | 'weapons' | 'missions' | 'escorts' | 'standing' | 'pilot';
 </script>
 
 <script lang="ts">
@@ -41,7 +39,6 @@
 	} from '$lib/data/orbitalVelocity/missions';
 	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
 	import {
-		effectsOf,
 		fuelCapacityOf,
 		jumpDistanceOf,
 		JUMP_FUEL,
@@ -53,15 +50,7 @@
 		toughnessOf
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { statsOf } from '$lib/data/orbitalVelocity/pilotSave';
-	import {
-		CREDIT_COUNTS,
-		RECORD_GROUPS,
-		STANDING_LIMIT,
-		standingName
-	} from '$lib/data/orbitalVelocity/record';
-	import { surveyCounts } from '$lib/data/orbitalVelocity/survey';
-	import { RATINGS, ratingOf, ranksOf, salaryOf } from '$lib/data/orbitalVelocity/law';
-	import { LICENSES } from '$lib/data/orbitalVelocity/prices';
+	import { STANDING_LIMIT, standingName } from '$lib/data/orbitalVelocity/record';
 	import { portNamed, tributeOf } from '$lib/data/orbitalVelocity/tribute';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { classLabel, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
@@ -77,12 +66,15 @@
 	} from '$lib/types/orbitalVelocity';
 	import EscortList from './EscortList.svelte';
 	import MissionLog from './MissionLog.svelte';
+	import PilotTab from './PilotTab.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Meter from './ui/Meter.svelte';
 	import TuneTabs from './ui/TuneTabs.svelte';
 	import WeaponsTab from './WeaponsTab.svelte';
 
 	interface Props {
+		/** The pilot's name. */
+		pilot: string;
 		ship: SavedShip;
 		holdings: PilotHoldings;
 		now: ShipNow;
@@ -113,6 +105,7 @@
 	}
 
 	let {
+		pilot,
 		ship,
 		holdings,
 		now,
@@ -134,9 +127,6 @@
 		onclose
 	}: Props = $props();
 
-	let rating = $derived(ratingOf(holdings.record));
-	let ranks = $derived(ranksOf(holdings.standing));
-	let salary = $derived(salaryOf(holdings));
 	let paying = $derived(holdings.dominated.flatMap((id) => portNamed(id) ?? []));
 
 	let tabs = $derived<[StatusTab, string, number?][]>([
@@ -145,7 +135,7 @@
 		['missions', 'Missions', holdings.missions.length || undefined],
 		['escorts', 'Escorts'],
 		['standing', 'Standing'],
-		['record', 'Record']
+		['pilot', 'Pilot']
 	]);
 
 	let standings = $derived(
@@ -169,7 +159,6 @@
 		(Object.entries(holdings.cargo) as [GoodId, number][]).filter(([, tons]) => tons > 0)
 	);
 	let equipment = $derived(ship.outfits.map((id) => OUTFITS[id].name));
-	let afterburnerFitted = $derived(effectsOf(ship).afterburner);
 
 	const round = (value: number) => Math.round(value).toLocaleString('en-US');
 	const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -208,7 +197,13 @@
 	</dd>
 {/snippet}
 
-<GameWindow title={shipClass.name} kicker="Ship status" size="wide" tall="steady" {onclose}>
+<GameWindow
+	title={tab === 'pilot' ? pilot : shipClass.name}
+	kicker={tab === 'pilot' ? 'Pilot' : 'Ship status'}
+	size="wide"
+	tall="steady"
+	{onclose}
+>
 	{#snippet status()}
 		{#if tab === 'missions' && refused}
 			<span class="text-(--orb-warning)">{refused}</span>
@@ -273,30 +268,6 @@
 					</dd>
 				{/each}
 			</dl>
-			<dl class="game-facts">
-				<dt>Combat rating</dt>
-				<dd>
-					{rating.name}
-					{#if RATINGS[rating.level + 1]}
-						<span class="text-orb-muted tabular-nums">
-							· {rating.points} of {RATINGS[rating.level + 1].from} to {RATINGS[rating.level + 1]
-								.name}
-						</span>
-					{/if}
-				</dd>
-				<dt>Ranks</dt>
-				<dd>{ranks.length ? ranks.map(({ name }) => name).join(', ') : 'None'}</dd>
-				{#if salary}
-					<dt>Pay from ranks</dt>
-					<dd class="tabular-nums">{formatCredits(salary)} a day</dd>
-				{/if}
-				<dt>Licenses</dt>
-				<dd>
-					{holdings.licenses.length
-						? holdings.licenses.map((id) => LICENSES[id].name).join(', ')
-						: 'None'}
-				</dd>
-			</dl>
 			{#if paying.length}
 				<h3 class="game-heading m-0">Ports that pay you tribute</h3>
 				<ul class="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -312,28 +283,9 @@
 				</ul>
 			{/if}
 		</div>
-	{:else if tab === 'record'}
-		<div class="mt-4 grid gap-6 md:grid-cols-3">
-			{#each RECORD_GROUPS as { heading, counts } (heading)}
-				<section class="m-0 flex flex-col gap-3">
-					<h3 class="game-heading m-0">{heading}</h3>
-					<dl class="game-facts">
-						{#each counts as [id, label] (id)}
-							{@const amount = holdings.record[id] ?? 0}
-							<dt>{label}</dt>
-							<dd class="tabular-nums">
-								{CREDIT_COUNTS.has(id) ? formatCredits(amount) : round(amount)}
-							</dd>
-						{/each}
-						{#if heading === 'Exploration'}
-							{#each surveyCounts(holdings.surveys) as { name, count } (name)}
-								<dt>{name}</dt>
-								<dd class="tabular-nums">{count}</dd>
-							{/each}
-						{/if}
-					</dl>
-				</section>
-			{/each}
+	{:else if tab === 'pilot'}
+		<div class="mt-4">
+			<PilotTab {holdings} />
 		</div>
 	{:else}
 		<div class="mt-4 grid gap-6 lg:grid-cols-2">
@@ -369,16 +321,14 @@
 							`${Math.floor(now.fuel / JUMP_FUEL)} of ${Math.floor(fuelMost / JUMP_FUEL)} jumps`,
 							now.fuel < JUMP_FUEL
 						)}
-						{#if afterburnerFitted && now.afterburner !== null}
-							{@render bar(
-								'Afterburner',
-								now.afterburner,
-								1,
-								now.afterburner === 1 ? 'Ready' : percent(now.afterburner)
-							)}
-						{/if}
 						{#if now.power !== null}
-							{@render bar('Weapon power', now.power, 1, percent(now.power), now.power < 0.25)}
+							{@render bar(
+								'Weapon power',
+								now.power,
+								1,
+								now.power ? percent(now.power) : 'Stalled',
+								now.power < 0.25
+							)}
 						{/if}
 						{@render bar(
 							'Speed',

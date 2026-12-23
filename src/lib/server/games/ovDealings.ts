@@ -24,7 +24,7 @@ import {
 	cantBuyOutfit,
 	cantBuyShip,
 	isLicense,
-	LICENSE_STANDING,
+	licenseRefused,
 	LICENSE_TECH,
 	LICENSES,
 	refitCost,
@@ -170,15 +170,15 @@ export class Dealings {
 		const port = this.room.placeOf(id)?.port;
 		if (!port) return this.room.refuse(id, 'You need to be landed to buy a license');
 		if (!isLicense(license) || save.licenses.includes(license)) return;
+		const { price } = LICENSES[license];
+		if (price === null) return;
 		const faction = portFaction(port);
 		if (!faction || techOf(port) < LICENSE_TECH)
 			return this.room.refuse(id, 'There’s no licensing office here');
-		if ((save.standing[faction] ?? 0) < LICENSE_STANDING)
-			return this.room.refuse(
-				id,
-				`${FACTIONS[faction].name} only licenses pilots it’s on friendly terms with`
-			);
-		const cost = Math.round(LICENSES[license].price * (1 - discountAt(port, save.standing)));
+		// Rounded as the Port office shows it.
+		const refused = licenseRefused(license, faction, Math.round(save.standing[faction] ?? 0));
+		if (refused) return this.room.refuse(id, refused);
+		const cost = Math.round(price * (1 - discountAt(port, save.standing)));
 		if (!canPay(save.credits, cost)) return this.room.refuse(id, short(save.credits, cost));
 		this.room.keep(id, {
 			...save,

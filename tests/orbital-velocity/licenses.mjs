@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { data, server, ship, storage } from './game.mjs';
+
+const {
+	cantBuyShip,
+	hasTruce,
+	sellsShip,
+	LICENSE_TECH,
+	LICENSES,
+	licenseMissing,
+	shipLicenses,
+	SOLD_LICENSES,
+	techOf
+} = await data('prices');
+const { landingRefused, portFaction } = await data('law');
+const { offerOf } = await data('missions');
+const { STORY_STEPS } = await data('missionStories');
+const { NEW_PILOT, readPilotSave } = await data('pilotSave');
+const { SHIPS } = await data('ships');
+const { sizeClassOf } = await data('sizeClasses');
+const { exitsOf, findSystem, SYSTEMS } = await data('systems/index');
+const { orbitalVelocity } = await server('orbitalVelocity');
+
+const pilot = { id: 'one', name: 'One', connected: true, guest: false, rights: [] };
+const port = findSystem('home').objects.find(({ id }) => id === 'orb-prime');
+
+/** Has the Gutter pass open something for the length of a check. */
+function opening(opens, check) {
+	const before = LICENSES['gutter-pass'].opens;
+	LICENSES['gutter-pass'].opens = opens;
+	try {
+		check();
+	} finally {
+		LICENSES['gutter-pass'].opens = before;
+	}
+}
+
+async function join(save) {
+	storage.reset();
+	storage.pilots.set(pilot.id, { ...structuredClone(NEW_PILOT), introduced: true, ...save });
+	const room = orbitalVelocity.createRoom({ send() {}, sendAll() {} });
+	room.join(pilot);
+	await setImmediate();
+	const update = (system, changes) =>
+		room.message(pilot, { type: 'ship', system, ...ship(changes) });
+	/** Leaves, which saves whatever changed. */
+	const saved = () => {
+		room.leave(pilot);
+		return readPilotSave(storage.pilots.get(pilot.id));
+	};
+	return { room, update, saved };
+}
+
+describe('Licenses', () => {
+	test('everything a license opens is in the game', () => {
+		const objects = SYSTEMS.flatMap((system) => system.objects);
+		const named = (id) => objects.find((object) => object.id === id);
+		for (const { opens = {} } of Object.values(LICENSES)) {
+			for (const id of opens.ships ?? []) assert.ok(SHIPS[id], id);
+			for (const id of opens.ports ?? []) assert.ok(named(id)?.landable, id);
+			for (const id of opens.gates ?? []) assert.ok(named(id)?.gateway, id);
+		}
+	});
+
+	test('every license can be bought or earned', () => {
+		const system = findSystem('home');
+		const other = system.objects.find((object) => object.landable && object !== port);
+		const scene = {
+			random: () => 0.5,
+			system,
+			port,
+			places: [{ system, port: other, jumps: 1 }],
+			systems: [{ system, jumps: 0 }]
+		};
+		const earned = STORY_STEPS.flatMap((step) => step.offer(scene)?.license ?? []);
+		for (const id of Object.keys(LICENSES))
+			assert.ok(SOLD_LICENSES.some((sold) => sold.id === id) || earned.includes(id), id);
+	});
+
+	test('ships, ports and truces take the license that lists them', () => {
+		assert.equal(licenseMissing('ports', port.id, []), null);
+		opening({ ships: ['shuttle'], ports: [port.id], truce: ['pirates'] }, () => {
+			assert.match(cantBuyShip(port, SHIPS.shuttle, [], 1), /Gutter pass/);
+			assert.doesNotMatch(cantBuyShip(port, SHIPS.shuttle, ['gutter-pass'], 1) ?? '', /pass/);
+			assert.match(landingRefused(port, NEW_PILOT), /Gutter pass/);
+			assert.equal(landingRefused(port, { ...NEW_PILOT, licenses: ['gutter-pass'] }), null);
+			assert.equal(landingRefused(port, { ...NEW_PILOT, dominated: [port.id] }), null);
+			assert.equal(hasTruce([], 'pirates'), false);
+			assert.equal(hasTruce(['gutter-pass'], 'pirates'), true);
+			assert.equal(hasTruce(['gutter-pass'], 'blue'), false);
+		});
+	});
+
+	test('heavy ships and up take a license, and the Caravan takes its own', () => {
+		for (const each of Object.values(SHIPS)) {
+			const { letter } = sizeClassOf(each);
+			if (each.id === 'caravan') assert.deepEqual(shipLicenses(each), ['caravan']);
+			else if ('EF'.includes(letter) || each.tier >= 6)
+				assert.deepEqual(shipLicenses(each), ['capital-ships']);
+			else if (letter === 'D')
+				assert.deepEqual(shipLicenses(each), ['heavy-ships', 'capital-ships']);
+			else assert.deepEqual(shipLicenses(each), []);
+		}
+		assert.match(cantBuyShip(port, SHIPS.caravan, ['heavy-ships', 'capital-ships'], 1), /Tally/);
+		assert.doesNotMatch(cantBuyShip(port, SHIPS.caravan, ['caravan'], 1) ?? '', /Needs the/);
+	});
+
+	test('only Tally yards sell the Caravan, and each of them does on some days', () => {
+		const days = Array.from({ length: 60 }, (_, day) => day + 1);
+		const yards = SYSTEMS.flatMap(({ objects }) => objects.filter((o) => o.shipyard));
+		assert.ok(yards.some((yard) => portFaction(yard) === 'gold'));
+		for (const yard of yards)
+			assert.equal(
+				days.some((day) => sellsShip(yard, SHIPS.caravan, day)),
+				portFaction(yard) === 'gold',
+				yard.id
+			);
+	});
+
+	test('only Tally sells the Caravan license, from +50', async () => {
+		const offices = SYSTEMS.flatMap((system) =>
+			system.objects
+				.filter((o) => o.landable && !o.gateway && techOf(o) >= LICENSE_TECH)
+				.map((o) => ({ system: system.id, port: o.id, faction: portFaction(o) }))
+		);
+		const tally = offices.find(({ faction }) => faction === 'gold');
+		const crown = offices.find(({ faction }) => faction === 'white');
+		for (const [office, level, sold] of [
+			[tally, 49, false],
+			[tally, 50, true],
+			[crown, 90, false]
+		]) {
+			const { room, update, saved } = await join({
+				system: office.system,
+				landed: office.port,
+				credits: 1e9,
+				standing: { gold: level, white: 90 }
+			});
+			update(office.system, { landed: office.port });
+			room.message(pilot, { type: 'license', license: 'caravan' });
+			assert.equal(saved().licenses.includes('caravan'), sold);
+		}
+	});
+
+	test('finishing a mission gives its license once, and a saved mission keeps it', async () => {
+		const mission = {
+			...offerOf({
+				id: 'test',
+				kind: 'story',
+				title: 'A test',
+				description: 'A test',
+				done: 'Done',
+				from: { system: 'home', port: 'orb-station' },
+				to: { system: 'home', port: port.id },
+				license: 'mail-corps'
+			}),
+			deadline: null
+		};
+		const [kept] = readPilotSave({ missions: [mission] }).missions;
+		assert.equal(kept.license, 'mail-corps');
+		const [unknown] = readPilotSave({ missions: [{ ...mission, license: 'x' }] }).missions;
+		assert.equal(unknown.license, undefined);
+		for (const licenses of [[], ['mail-corps']]) {
+			const { update, saved } = await join({ landed: null, licenses, missions: [mission] });
+			update('home', { landed: null });
+			update('home', { landed: port.id });
+			const save = saved();
+			assert.deepEqual(save.licenses, ['mail-corps']);
+			assert.equal(save.missions.length, 0);
+		}
+	});
+
+	test('the Mail Corps test pays out its pass back where it was taken, not at the pickup', async () => {
+		const system = findSystem('home');
+		const other = system.objects.find((object) => object.landable && object !== port);
+		const step = STORY_STEPS.find(({ id }) => id === 'mail-2');
+		const offer = step.offer({
+			random: () => 0.5,
+			system,
+			port,
+			places: [{ system, port: other, jumps: 0 }],
+			systems: []
+		});
+		const mission = { ...offer, id: 'story:mail-2', story: 'mail-2', deadline: 9 };
+		const { update, saved } = await join({ landed: port.id, missions: [mission] });
+		update('home', { landed: port.id });
+		update('home', { landed: null });
+		update('home', { landed: other.id });
+		update('home', { landed: null });
+		assert.deepEqual(saved().licenses, []);
+		const back = await join({
+			landed: null,
+			missions: [{ ...mission, visited: true, loaded: true }]
+		});
+		back.update('home', { landed: null });
+		back.update('home', { landed: port.id });
+		const save = back.saved();
+		assert.deepEqual([save.licenses, save.bits], [['mail-corps'], ['mail-2']]);
+	});
+
+	test('a license that is only earned cannot be bought, and others can', async () => {
+		const friendly = Object.fromEntries(
+			['white', 'blue', 'gold', 'red', 'green', 'rose', 'teal'].map((id) => [id, 90])
+		);
+		const [system, office] = SYSTEMS.flatMap((system) =>
+			system.objects
+				.filter((o) => o.landable && !o.gateway && portFaction(o) && techOf(o) >= LICENSE_TECH)
+				.map((o) => [system.id, o])
+		).find(([, o]) => friendly[portFaction(o)]);
+		const { room, update, saved } = await join({
+			system,
+			landed: office.id,
+			credits: 1e9,
+			standing: friendly
+		});
+		update(system, { landed: office.id });
+		room.message(pilot, { type: 'license', license: 'mail-corps' });
+		room.message(pilot, { type: 'license', license: 'ordnance' });
+		assert.deepEqual(saved().licenses, ['ordnance']);
+	});
+
+	test('the server only lets holders of the pass through the mail wormholes', async () => {
+		const gate = findSystem('rivet').objects.find(({ id }) => id === 'rivet-mail');
+		const exits = exitsOf(gate).map(({ system }) => system);
+		assert.deepEqual(exits.sort(), ['muster', 'shoal']);
+		for (const licenses of [[], ['mail-corps']]) {
+			const { update, saved } = await join({ system: 'rivet', landed: null, licenses });
+			const at = { x: gate.x, y: gate.y };
+			update('rivet', at);
+			update('rivet', { ...at, jumping: true });
+			update('shoal', { ...at, jumping: true });
+			assert.equal(saved().system, licenses.length ? 'shoal' : 'rivet');
+		}
+	});
+});

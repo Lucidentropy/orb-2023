@@ -14,6 +14,7 @@
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { nextStep, timeLeft } from '$lib/data/orbitalVelocity/missions';
 	import { isSun } from '$lib/data/orbitalVelocity/phenomena';
+	import { licenseMissing } from '$lib/data/orbitalVelocity/prices';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 	import type {
 		FactionId,
@@ -625,8 +626,9 @@
 							<span class="text-orb-subtle">{kindOf(object)}</span>
 						</p>
 						{#if object.gateway}
+							{@const pass = licenseMissing('gates', object.id, [])}
 							<p class="m-0 text-orb-muted">
-								Leads to {leadsTo(object)}.
+								Leads to {leadsTo(object)}.{pass ? ` Takes the ${pass.name}.` : ''}
 							</p>
 						{/if}
 						{#if services.length}

@@ -8,6 +8,33 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.52',
+		date: '2026-12-23',
+		changes: [
+			'The status window has a Pilot tab with your combat rating, ranks, licenses and record. Licenses are yours whichever ship you fly.',
+			'Some missions earn you a license. The mission’s card says which.',
+			'The Mail Corps has work in bars. Its second job earns a pass for its own wormholes, which link Rivet, Muster and Shoal.',
+			'The Gutter pass keeps pirates from picking fights with you. It’s earned from a job in a bar.',
+			'Buying a class D ship takes the new heavy ship license. The capital ship license covers classes D, E and F, and anything of tier 6 or 7. Ships you already own stay yours.',
+			'The Caravan is Tally Mercantile’s own ship, sold only at its yards. Its license takes a standing of +50 with them.'
+		]
+	},
+	{
+		version: 'v0.004.51',
+		date: '2026-12-23',
+		changes: [
+			'Ships have up to four slots for secondaries: missiles, rockets, torpedoes, mines, bombs and repair bots. Shuttles have none, starter ships one or two, and big ships four.',
+			'Keys 1 to 4 use them, in place of X and Q. Boxes at the bottom of the view show what’s in each slot, how many are left and how far along it is with reloading. They can be clicked or tapped.',
+			'How much a slot holds goes by the size of the ship. A Corvette carries 17 missiles and the Spearhead 270. Ports sell more.',
+			'Repair bots are new. One circles your ship for a while and welds its hull and damaged systems.',
+			'EMP mines are new. They drain the shield of whatever sets them off and scramble its systems.',
+			'The outfitter shows your slots as numbered boxes. Pick one to see what goes in it, or pick something for sale and choose its slot. You can also move things between slots. Secondaries take no upgrade space.',
+			'Ships with fighters or drones have a fifth box. 5 launches them, a tap calls them in close or sends them back out, and holding it docks them.',
+			'Launchers used to go on gun and turret hardpoints. Those on your ships moved into the new slots, and any that didn’t fit were sold for what they cost.',
+			'Other ships carry secondaries too, and some send out repair bots when they’re hurt.'
+		]
+	},
+	{
 		version: 'v0.004.50',
 		date: '2026-12-23',
 		changes: [

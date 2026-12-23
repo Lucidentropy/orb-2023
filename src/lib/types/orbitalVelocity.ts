@@ -232,6 +232,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'mission'; refuse: string }
 	/** The pilot hailed a ship nobody is playing, which may have a job for them. */
 	| { type: 'mission'; hail: string }
+	/** A ship with a job is calling the pilot, and should wait around for an answer. */
+	| { type: 'mission'; calling: string }
 	/** The pilot boarded a ship without power. `hostile` ones had been fighting them, or are pirates. */
 	| { type: 'mission'; boarded: string; shipClass: ShipClassId; hostile: boolean }
 	/**
@@ -657,8 +659,11 @@ export interface ShipShape {
 	};
 }
 
-/** Guns fire straight ahead, and turrets turn to aim. Heavy mounts are turrets for a ship's main battery. */
-export type MountKind = 'gun' | 'turret' | 'heavy';
+/**
+ * Guns fire straight ahead, and turrets turn to aim. Heavy mounts are turrets for a ship's main
+ * battery. Secondaries are inside the hull, and take what's launched, dropped or sent out.
+ */
+export type MountKind = 'gun' | 'turret' | 'heavy' | 'secondary';
 
 /** How a pilot's hardpoint fires: with the trigger, by itself as well at what it can go after, or not at all. */
 export type FireMode = 'manual' | 'auto' | 'hold';
@@ -748,15 +753,17 @@ export type WeaponId =
 	| 'helix-turret'
 	| 'tractor-beam'
 	| 'tractor-turret'
-	| 'repair-turret';
+	| 'repair-turret'
+	| 'emp-mine'
+	| 'repair-bot';
 
 /**
  * How a shot travels, after Escape Velocity's guidance modes. A bolt flies straight at its speed, a beam
  * reaches its whole range at once, a rocket speeds up as it goes, a missile also steers for a target,
  * a torpedo is a slow and heavy one that only bothers with large targets, and a bomb drifts off with
- * the ship's speed until something comes near.
+ * the ship's speed until something comes near. A drone stays with the ship that sent it out.
  */
-export type WeaponGuidance = 'bolt' | 'beam' | 'rocket' | 'missile' | 'torpedo' | 'bomb';
+export type WeaponGuidance = 'bolt' | 'beam' | 'rocket' | 'missile' | 'torpedo' | 'bomb' | 'drone';
 
 /** What a hit is made of. Each has an entry in `DAMAGE_TYPES`, which says how shields and hulls show it. */
 export type DamageType = 'energy' | 'kinetic' | 'explosive' | 'thermal' | 'emp';
@@ -788,14 +795,15 @@ export type ShotLook =
 	| 'helix'
 	| 'tractor'
 	| 'repair'
+	| 'drone'
 	| 'dark'
 	| 'hot';
 
 /** What a missile's body looks like on its way. */
 export type MissileBody = 'standard' | 'micro' | 'dart' | 'cruise' | 'sprint' | 'warhead';
 
-/** Every model a shot can be drawn with: the missile bodies, and those of torpedoes, mines and bombs. */
-export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb';
+/** Every model a shot can be drawn with: the missile bodies, and those of torpedoes, mines, bombs and drones. */
+export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb' | 'drone';
 
 /**
  * What a part of a shot's model is painted with. `warhead` is the weapon's own color, `lamp` a light
@@ -1028,7 +1036,7 @@ export interface Weapon {
 	splits?: WeaponSplit;
 	/** Seconds that a hit keeps a shield from recharging. */
 	stall?: number;
-	/** Fired with the launcher key rather than with the guns. */
+	/** Goes on a secondary, and is fired with its key rather than with the guns. */
 	secondary?: boolean;
 	/** Fires by itself whenever it has something to go after. */
 	auto?: boolean;
@@ -1054,6 +1062,8 @@ export interface Weapon {
 	tractor?: number;
 	/** Mends the ship it's pointed at instead of harming it, this much for each hit. */
 	mends?: { shield: number; hull: number };
+	/** For drones: the share of its own ship's hull that one mends before it's spent. Less on long ships. */
+	repairs?: number;
 	/** For beams: the shares of its damage it does right at the barrel and at the end of its reach. */
 	falloff?: [near: number, far: number];
 	/** More colors for shots that have several, after `color`. */
@@ -1222,7 +1232,9 @@ export type OutfitId =
 	| 'passenger-cabin'
 	| 'cabin-block'
 	| 'passenger-deck'
-	| 'passenger-wing';
+	| 'passenger-wing'
+	| 'emp-mine-layer'
+	| 'repair-bot-bay';
 
 /** What an outfit changes about the ship it's on. */
 export interface OutfitEffects {
@@ -1352,7 +1364,9 @@ export interface Outfit {
 export type LicenseId =
 	| 'ordnance'
 	| 'heavy-weapons'
+	| 'heavy-ships'
 	| 'capital-ships'
+	| 'caravan'
 	| 'mail-corps'
 	| 'gutter-pass';
 
@@ -1361,6 +1375,8 @@ export interface License {
 	about: string;
 	/** What a Port office asks for it. Null is only earned from a mission. */
 	price: number | null;
+	/** The one faction whose Port offices sell it, and the standing it takes. Any will do if left out. */
+	from?: { faction: FactionId; standing: number };
 	/** Things that take this license, by ID. Whatever no license lists is open to everyone. */
 	opens?: {
 		/** Ships that shipyards only sell to holders. */
@@ -1458,6 +1474,8 @@ export interface ShipSpecs {
 	/** How many hardpoints it has of each kind. */
 	guns: number;
 	turrets: number;
+	/** How many secondaries it has, up to 4. */
+	secondaries: number;
 	/** In credits. */
 	price: number;
 	/** The goods it holds several times as much of, while they're all that's in the hold. */
@@ -1528,6 +1546,8 @@ export interface TestShip {
 	turret?: (OutfitId | null)[];
 	/** Left out, heavy hardpoints keep what the ship comes with. */
 	heavy?: (OutfitId | null)[];
+	/** Left out, secondaries carry what the ship comes with. */
+	secondary?: (OutfitId | null)[];
 	outfits: OutfitId[];
 }
 

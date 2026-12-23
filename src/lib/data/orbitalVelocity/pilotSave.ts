@@ -26,7 +26,7 @@ import { MISSION_KINDS, stillThere } from './missions';
 import { isMissionSquad } from './missionShips';
 import { isStoryStep } from './missionStories';
 import { SIZE_CLASSES } from './sizeClasses';
-import { effectsOf, fuelCapacityOf, readFit, stockFit } from './outfits';
+import { effectsOf, fuelCapacityOf, moveLaunchers, OUTFITS, readFit, stockFit } from './outfits';
 import { isLicense } from './prices';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
 import { portNamed } from './tribute';
@@ -68,9 +68,9 @@ export function readPilotSave(value: unknown): PilotSave {
 		landed: port?.id ?? null,
 		ship: readShip(value.ship),
 		credits:
-			typeof credits === 'number' && Number.isFinite(credits)
+			(typeof credits === 'number' && Number.isFinite(credits)
 				? Math.max(0, Math.round(credits))
-				: NEW_PILOT.credits,
+				: NEW_PILOT.credits) + launchersBack(value),
 		cargo: readCargo(value.cargo),
 		missions: Array.isArray(value.missions) ? value.missions.flatMap(readMission) : [],
 		standing: readStanding(value.standing),
@@ -141,7 +141,8 @@ function readLoad(value: unknown): MissionCargo | null {
 	const [tons, count, name] = [wholeTons(value.tons), wholeTons(value.count), text(value.name)];
 	const pickup = value.pickup === 'travel' || value.pickup === 'ship' ? value.pickup : 'start';
 	if (!name) return null;
-	if (value.kind === 'passengers') return count ? { kind: 'passengers', name, count, pickup } : null;
+	if (value.kind === 'passengers')
+		return count ? { kind: 'passengers', name, count, pickup } : null;
 	if (!tons) return null;
 	return { kind: 'goods', name, tons, pickup, ...(isGood(value.good) ? { good: value.good } : {}) };
 }
@@ -184,7 +185,9 @@ const readMission = (value: unknown): Mission[] => readMissionParts(value).filte
 /** The same, wherever it goes. */
 export function readMissionParts(value: unknown): Mission[] {
 	if (!isObject(value)) return [];
-	const [id, title, description, done] = [value.id, value.title, value.description, value.done].map(text);
+	const [id, title, description, done] = [value.id, value.title, value.description, value.done].map(
+		text
+	);
 	const from = readPlace(value.from);
 	const [pay, jumps] = [number(value.pay), number(value.jumps)];
 	if (!id || !title || description === null || done === null || !from) return [];
@@ -205,7 +208,9 @@ export function readMissionParts(value: unknown): Mission[] {
 			: null;
 	const mission: Mission = {
 		id,
-		kind: Object.hasOwn(MISSION_KINDS, String(value.kind)) ? (value.kind as MissionKind) : 'delivery',
+		kind: Object.hasOwn(MISSION_KINDS, String(value.kind))
+			? (value.kind as MissionKind)
+			: 'delivery',
 		source: SOURCES.find((source) => source === value.source) ?? 'board',
 		title,
 		description,
@@ -224,6 +229,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		scan: readScan(value.scan),
 		pay: Math.max(0, Math.round(pay)),
 		favor: readFavor(value.favor),
+		...(isLicense(value.license) ? { license: value.license } : {}),
 		sizeClass: SIZE_CLASSES.find(({ id }) => id === value.sizeClass)?.id ?? null,
 		jumps,
 		days: old ? null : number(value.days),
@@ -238,6 +244,16 @@ export function readMissionParts(value: unknown): Mission[] {
 	return [mission];
 }
 
+/** What the launchers on a pilot's ships cost that no longer have a place on them, from before there were secondaries. */
+function launchersBack({ ship, hangar }: Record<string, unknown>): number {
+	const stored = Array.isArray(hangar) ? hangar.map((one) => isObject(one) && one.ship) : [];
+	return [ship, ...stored].reduce<number>((sum, one) => {
+		if (!isObject(one) || !isShipClass(one.shipClass) || !Array.isArray(one.mounts)) return sum;
+		const { left } = moveLaunchers(one.shipClass, one.mounts);
+		return left.reduce((all, outfit) => all + OUTFITS[outfit].price, sum);
+	}, 0);
+}
+
 function readShip(value: unknown): SavedShip {
 	if (!isObject(value) || !isShipClass(value.shipClass)) return NEW_PILOT.ship;
 	const given = isObject(value.stats) ? value.stats : {};
@@ -246,7 +262,10 @@ function readShip(value: unknown): SavedShip {
 		const stat = given[key];
 		if (typeof stat === 'number' && Number.isFinite(stat) && stat > 0) stats[key] = stat;
 	}
-	const fit = readFit(value.shipClass, value) ?? stockFit(value.shipClass);
+	const mounts = Array.isArray(value.mounts)
+		? moveLaunchers(value.shipClass, value.mounts).mounts
+		: value.mounts;
+	const fit = readFit(value.shipClass, { ...value, mounts }) ?? stockFit(value.shipClass);
 	const ship: SavedShip = { shipClass: value.shipClass, stats, ...fit };
 	const { fuel } = value;
 	if (typeof fuel === 'number' && Number.isFinite(fuel))
@@ -261,7 +280,8 @@ function readHangar(value: unknown): StoredShip[] {
 	let hangar: StoredShip[] = [];
 	if (!Array.isArray(value)) return hangar;
 	for (const stored of value.slice(0, FLEET.most - 1)) {
-		if (!isObject(stored) || !isObject(stored.ship) || !isShipClass(stored.ship.shipClass)) continue;
+		if (!isObject(stored) || !isObject(stored.ship) || !isShipClass(stored.ship.shipClass))
+			continue;
 		const system = findSystem(stored.system);
 		const port = system?.objects.find(({ id, landable }) => landable && id === stored.port);
 		hangar = withStored(hangar, readShip(stored.ship), {

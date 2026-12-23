@@ -10,7 +10,7 @@ import type {
 import { FACTIONS } from './factions';
 import { GOODS, isContraband, systemOf } from './goods';
 import { OUTFITS } from './outfits';
-import { techOf } from './prices';
+import { licenseMissing, techOf } from './prices';
 import { factionOf } from './regions';
 import { SHIPS, strengthOf } from './ships';
 
@@ -87,9 +87,11 @@ export const isHuntedBy = (standing: Standing, faction: FactionId) =>
 /** Why a port won't let a pilot land, or null if it will. A port that pays them tribute always does. */
 export function landingRefused(
 	port: SystemObject,
-	{ standing, dominated }: Pick<PilotSave, 'standing' | 'dominated'>
+	{ standing, dominated, licenses }: Pick<PilotSave, 'standing' | 'dominated' | 'licenses'>
 ): string | null {
 	if (dominated.includes(port.id)) return null;
+	const missing = licenseMissing('ports', port.id, licenses);
+	if (missing) return `${port.name} only lets in pilots with the ${missing.name}`;
 	const faction = portFaction(port);
 	if (isHostileTo(standing, faction))
 		return `${port.name} won’t let you land. ${FACTIONS[faction!].name} has you down as hostile`;

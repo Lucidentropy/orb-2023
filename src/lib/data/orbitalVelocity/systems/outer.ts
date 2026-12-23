@@ -61,6 +61,26 @@ const cordon = made(CORDON);
 const gutter = made(GUTTER, { noLanding: true });
 const shoals = made(SHOALS);
 
+/** The ends of the Mail Corps' wormholes, which only holders of its pass can use. */
+const MAIL_ENDS = ['rivet', 'muster', 'shoal'];
+
+function mailWormhole(system: string, name: string, description: string, x: number, y: number) {
+	const [gateway, ...gates] = MAIL_ENDS.filter((end) => end !== system).map((end) => ({
+		system: end,
+		object: `${end}-mail`
+	}));
+	return placePhenomenon(`${system}-mail`, {
+		name,
+		description,
+		x,
+		y,
+		radius: 80,
+		gateway,
+		gates,
+		look: { phenomenon: 'wormhole' }
+	});
+}
+
 /** The systems around the Inner Run, each in a region of its own kind. */
 export const OUTER_SYSTEMS: StarSystem[] = [
 	// Hallam Reach, to the west.
@@ -93,7 +113,16 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 102,
 		planets: [2, 3],
 		stations: [1, 2],
-		asteroids: 'few'
+		asteroids: 'few',
+		extras: [
+			mailWormhole(
+				'rivet',
+				'West Sorting',
+				'The western end of the Mail Corps’ private wormholes. A buoy asks everyone who comes close for their employee number.',
+				3500,
+				-2800
+			)
+		]
 	}),
 	hallam({
 		id: 'slagheap',
@@ -208,7 +237,16 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 113,
 		planets: [2, 3],
 		stations: [1, 2],
-		asteroids: 'some'
+		asteroids: 'some',
+		extras: [
+			mailWormhole(
+				'muster',
+				'North Sorting',
+				'The northern end of the Mail Corps’ private wormholes. Bastion lets it stay because its own mail comes this way.',
+				-3400,
+				2900
+			)
+		]
 	}),
 	cordon({
 		id: 'redoubt',
@@ -366,7 +404,16 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 131,
 		planets: [2, 3],
 		stations: [1, 1],
-		asteroids: 'many'
+		asteroids: 'many',
+		extras: [
+			mailWormhole(
+				'shoal',
+				'South Sorting',
+				'The southern end of the Mail Corps’ private wormholes, and the reason anyone in the Shoals gets a birthday card on time.',
+				3300,
+				3000
+			)
+		]
 	}),
 	shoals({
 		id: 'driftwood',

@@ -1,5 +1,7 @@
 import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
 import type {
+	FactionId,
+	License,
 	LicenseId,
 	Outfit,
 	OutfitId,
@@ -13,9 +15,10 @@ import type {
 	SystemClasses,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
+import { FACTIONS } from './factions';
 import { systemOf } from './goods';
 import { OUTFITS, stockFit } from './outfits';
-import { regionOf } from './regions';
+import { factionOf, regionOf } from './regions';
 import { SHIPS } from './ships';
 import { sizeClassOf } from './sizeClasses';
 import { hasClass, outfitClass } from './systemClasses';
@@ -98,7 +101,7 @@ export function outfitTech({ tech, price }: Outfit): number {
 
 export const shipTech = ({ tier }: ShipClass): number => Math.max(1, Math.min(SHOP.levels, tier));
 
-export const LICENSES: Record<LicenseId, { name: string; price: number; about: string }> = {
+export const LICENSES: Record<LicenseId, License> = {
 	ordnance: {
 		name: 'Ordnance license',
 		price: 40_000,
@@ -109,12 +112,63 @@ export const LICENSES: Record<LicenseId, { name: string; price: number; about: s
 		price: 90_000,
 		about: 'For main batteries and the biggest guns and turrets.'
 	},
+	'heavy-ships': {
+		name: 'Heavy ship license',
+		price: 120_000,
+		about: 'For buying a class D ship.'
+	},
 	'capital-ships': {
 		name: 'Capital ship license',
 		price: 250_000,
-		about: 'For buying a ship of tier 6 or 7.'
+		about: 'For buying a class E or F ship, or any of tier 6 or 7. Covers class D as well.'
+	},
+	caravan: {
+		name: 'Caravan license',
+		price: 60_000,
+		about: 'For buying a Caravan, which Tally Mercantile only lets pilots it trusts have.',
+		from: { faction: 'gold', standing: 50 },
+		opens: { ships: ['caravan'] }
+	},
+	'mail-corps': {
+		name: 'Mail Corps pass',
+		price: null,
+		about: 'For flying through the Mail Corps’ own wormholes, at Rivet, Muster and Shoal.',
+		opens: { gates: ['rivet-mail', 'muster-mail', 'shoal-mail'] }
+	},
+	'gutter-pass': {
+		name: 'Gutter pass',
+		price: null,
+		about: 'Pirates leave you alone, unless you shoot first or somebody has paid them to find you.',
+		opens: { truce: ['pirates'] }
 	}
 };
+
+/** The licenses that Port offices sell. */
+export const SOLD_LICENSES = (Object.entries(LICENSES) as [LicenseId, License][]).flatMap(
+	([id, { price, ...license }]) => (price === null ? [] : [{ ...license, id, price }])
+);
+
+/** The licenses that open a ship, port or gateway, any of which will do. None if it takes none. */
+const licensesFor = (what: 'ships' | 'ports' | 'gates', id: string): LicenseId[] =>
+	(Object.keys(LICENSES) as LicenseId[]).filter((license) =>
+		(LICENSES[license].opens?.[what] as string[] | undefined)?.includes(id)
+	);
+
+/** The license a pilot is missing for a port or gateway, or null if nothing stops them. */
+export function licenseMissing(
+	what: 'ports' | 'gates',
+	id: string,
+	held: LicenseId[]
+): License | null {
+	const needed = licensesFor(what, id);
+	return needed.length && !needed.some((license) => held.includes(license))
+		? LICENSES[needed[0]]
+		: null;
+}
+
+/** Whether a pilot holds a license that keeps a faction's ships from starting fights with them. */
+export const hasTruce = (held: LicenseId[], faction: FactionId): boolean =>
+	held.some((license) => LICENSES[license].opens?.truce?.includes(faction));
 
 export const isLicense = (value: unknown): value is LicenseId =>
 	typeof value === 'string' && Object.hasOwn(LICENSES, value);
@@ -123,6 +177,14 @@ export const isLicense = (value: unknown): value is LicenseId =>
 export const LICENSE_STANDING = 10;
 /** The lowest tech level of a port that has an office for licenses. */
 export const LICENSE_TECH = 4;
+
+/** Why a faction's offices won't sell a license to a pilot with this standing, or null if they will. */
+export function licenseRefused(id: LicenseId, faction: FactionId, level: number): string | null {
+	const { from } = LICENSES[id];
+	if (from && from.faction !== faction) return `Only ${FACTIONS[from.faction].name} sells this one`;
+	const least = from?.standing ?? LICENSE_STANDING;
+	return level < least ? `Takes a standing of +${least} with ${FACTIONS[faction].name}` : null;
+}
 
 const ORDNANCE_FROM = 60_000;
 const HEAVY_FROM = 140_000;
@@ -135,8 +197,17 @@ export function outfitLicense(outfit: Outfit): LicenseId | null {
 	return outfit.price >= HEAVY_FROM ? 'heavy-weapons' : null;
 }
 
-export const shipLicense = ({ tier }: ShipClass): LicenseId | null =>
-	tier >= 6 ? 'capital-ships' : null;
+/**
+ * The licenses that let a pilot buy a ship, any of which will do. A ship with a license of its own
+ * takes only that one, and the rest go by class and tier. None if it takes none.
+ */
+export function shipLicenses(ship: ShipClass): LicenseId[] {
+	const own = licensesFor('ships', ship.id);
+	if (own.length) return own;
+	const { id } = sizeClassOf(ship);
+	if (ship.tier >= 6 || id === 'capital' || id === 'supercapital') return ['capital-ships'];
+	return id === 'heavy' ? ['heavy-ships', 'capital-ships'] : [];
+}
 
 /** Whether a port has something in stock on a day, for things right at its tech level. */
 function inStock(port: SystemObject, item: string, day: number): boolean {
@@ -159,10 +230,19 @@ function unsold(
 	return null;
 }
 
-const shipUnsold = (port: SystemObject, ship: ShipClass, day: number) =>
-	ship.notSold
-		? 'Not for sale'
-		: unsold(port, ship.id, 'ships', sizeClassOf(ship).id, shipTech(ship), day);
+/**
+ * Why a port doesn't sell a ship today, or null if it does. A ship licensed by one faction is sold
+ * only at that faction's yards, whatever their tech level.
+ */
+function shipUnsold(port: SystemObject, ship: ShipClass, day: number): string | null {
+	if (ship.notSold) return 'Not for sale';
+	const seller = shipLicenses(ship).flatMap((license) => LICENSES[license].from ?? [])[0]?.faction;
+	const system = systemOf(port);
+	if (seller && !(system && factionOf(system) === seller))
+		return `Only sold at ${FACTIONS[seller].name}’s yards`;
+	const tech = seller ? Math.min(shipTech(ship), techOf(port)) : shipTech(ship);
+	return unsold(port, ship.id, 'ships', sizeClassOf(ship).id, tech, day);
+}
 
 const outfitUnsold = (port: SystemObject, outfit: Outfit, day: number) =>
 	unsold(port, outfit.id, 'outfits', outfitClass(outfit), outfitTech(outfit), day);
@@ -194,9 +274,11 @@ export function cantBuyShip(
 	licenses: LicenseId[],
 	day: number
 ): string | null {
-	const license = shipLicense(ship);
-	if (license && !licenses.includes(license))
-		return `Needs the ${LICENSES[license].name.toLowerCase()}`;
+	const needed = shipLicenses(ship);
+	if (needed.length && !needed.some((license) => licenses.includes(license))) {
+		const { name, from } = LICENSES[needed[0]];
+		return `Needs the ${name}${from ? ` from ${FACTIONS[from.faction].name}` : ''}`;
+	}
 	return shipUnsold(port, ship, day);
 }
 
