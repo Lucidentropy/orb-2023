@@ -112,6 +112,7 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 					uSnow: surface.snow,
 					uRivers: surface.rivers,
 					uTundra: surface.tundra,
+					uCoasts: surface.coasts,
 					uDeep: surface.colors.deep,
 					uShallow: surface.colors.shallow,
 					uSand: surface.colors.sand,

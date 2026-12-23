@@ -61,7 +61,8 @@ const SURFACES: SurfaceControls = {
 			snow: later(share('Snow on mountains')),
 			rivers: later(share('Rivers and lakes')),
 			tundra: later(share('Tundra')),
-			shine: later(share('Sea reflections'))
+			shine: later(share('Sea reflections')),
+			coasts: later(share('Coastal water'))
 		},
 		colors: {
 			deep: 'Deep sea',
@@ -198,7 +199,10 @@ const CLOUDS: ControlsFor<Clouds, { color: LinearColor }> = {
 		drift: { label: 'Cloud drift (°/s)', min: -5, max: 5, step: 0.1, degrees: true },
 		cyclones: later({ label: 'Cyclones', min: 0, max: 8, step: 1 }),
 		bands: later(share('Cloud belts')),
-		high: later(share('High cloud'))
+		high: later(share('High cloud')),
+		churn: later(share('Churning')),
+		tones: later(share('Shades of cloud')),
+		storms: later({ label: 'Travelling storms', min: 0, max: 3, step: 1 })
 	},
 	colors: { color: 'Clouds' }
 };
@@ -322,7 +326,9 @@ const FEATURES: ControlsFor<PlanetFeatures, PlanetFeatures['colors']> = {
 		airglow: { label: 'Airglow', min: 0, max: 2, step: 0.05 },
 		escape: { label: 'Gas tail', min: 0, max: 3, step: 0.1 },
 		moons: { label: 'Small moons', min: 0, max: 3, step: 1 },
-		moonSize: { label: 'Moon size', min: 0.02, max: 0.12, step: 0.005 }
+		moonSize: { label: 'Moon size', min: 0.02, max: 0.12, step: 0.005 },
+		impacts: { label: 'Old impact craters', min: 0, max: 3, step: 1 },
+		impactSize: { label: 'Impact size', min: 0.08, max: 0.7, step: 0.01 }
 	},
 	colors: {
 		caps: 'Polar caps',

@@ -4,7 +4,7 @@
 	import { fade } from 'svelte/transition';
 	import { STAR_COLORS } from '$lib/data/orbitalVelocity/space';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
-	import { MENU_PLANET_ROOM, MENU_SEEDS, menuPlanet, newMenuSeed } from './menuPlanet';
+	import { MENU_PLANET_ROOM, MENU_SEEDS, START_SIZE, menuPlanet, newMenuSeed } from './menuPlanet';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 
 	interface Item {
@@ -212,6 +212,25 @@
 		copied = true;
 	}
 
+	/** Keeps the seed just under the planet, or at the bottom of the screen where the planet runs off it. */
+	function underPlanet(node: HTMLElement) {
+		const place = () => {
+			const spot = section.querySelector<HTMLElement>('.planet');
+			if (!spot) return;
+			const area = section.getBoundingClientRect();
+			const { left, top, width, height } = spot.getBoundingClientRect();
+			const radius = (width * START_SIZE) / 2 / MENU_PLANET_ROOM;
+			const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+			const x = left + width / 2 - area.left;
+			const y = top + height / 2 + radius + rem / 2 - area.top;
+			node.style.left = `${Math.min(area.width - 4 * rem, Math.max(4 * rem, x))}px`;
+			node.style.top = `${Math.min(area.height - 2.25 * rem, y)}px`;
+		};
+		const observer = new ResizeObserver(place);
+		observer.observe(section);
+		return () => observer.disconnect();
+	}
+
 	function stars(canvas: HTMLCanvasElement) {
 		const draw = () => {
 			const { clientWidth: w, clientHeight: h } = canvas;
@@ -372,23 +391,45 @@
 	</div>
 	{#if !started && seed !== null}
 		<div
+			{@attach underPlanet}
 			class={[
-				'absolute bottom-2 left-4 z-2 flex items-center gap-2 text-xs text-orb-subtle transition-opacity duration-200',
+				'absolute z-2 flex -translate-x-1/2 items-center gap-1 transition-opacity duration-200',
 				zoomed && 'pointer-events-none opacity-0'
 			]}
 		>
-			<label class="flex items-center gap-2">
-				Planet seed
-				<input
-					class="seed tabular-nums"
-					inputmode="numeric"
-					maxlength="6"
-					title="Type a seed and press Enter to see its planet"
-					value={seed}
-					onchange={(e) => pickSeed(e.currentTarget)}
-				/>
-			</label>
-			<button class="choice seed-copy" onclick={copySeed}>{copied ? 'Copied' : 'Copy'}</button>
+			<input
+				class="seed tabular-nums"
+				inputmode="numeric"
+				maxlength="6"
+				aria-label="Planet seed"
+				title="Planet seed. Type one and press Enter to see its planet."
+				value={seed}
+				onfocus={(e) => e.currentTarget.select()}
+				onchange={(e) => pickSeed(e.currentTarget)}
+			/>
+			<button
+				class="choice seed-copy"
+				aria-label={copied ? 'Seed copied' : 'Copy the seed'}
+				title={copied ? 'Copied' : 'Copy'}
+				onclick={copySeed}
+			>
+				<svg
+					viewBox="0 0 16 16"
+					width="14"
+					height="14"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+					aria-hidden="true"
+				>
+					{#if copied}
+						<path d="M3 8.5l3.2 3.2L13 4.8" />
+					{:else}
+						<rect x="5.5" y="5.5" width="8" height="8" />
+						<path d="M10.5 5.5v-3h-8v8h3" />
+					{/if}
+				</svg>
+			</button>
 		</div>
 	{/if}
 	<div
@@ -585,22 +626,30 @@
 	}
 
 	.choice.seed-copy {
-		font-size: 0.75rem;
+		display: flex;
+		padding: 0.25rem;
+		color: var(--orb-subtle);
 	}
 
 	.seed {
-		width: 4.5rem;
-		padding: 0.25rem 0.375rem;
+		width: 4rem;
+		padding: 0.25rem 0;
 		border: 0;
-		border-bottom: 1px solid var(--orb-border);
+		border-bottom: 1px solid transparent;
 		border-radius: 0;
 		background: none;
-		color: var(--orb-highlight);
+		color: var(--orb-subtle);
 		font-size: 0.75rem;
+		letter-spacing: 0.08em;
+		text-align: right;
+	}
+
+	.seed:hover {
+		color: var(--orb-highlight);
 	}
 
 	.seed:focus {
-		border-bottom-color: var(--orb-highlight);
+		border-bottom-color: var(--orb-border);
 		color: white;
 		outline: none;
 	}

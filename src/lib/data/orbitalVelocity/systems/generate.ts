@@ -291,7 +291,8 @@ function suit(look: PlanetLook, random: Random, far: number, radius: number): vo
 	const thin = !look.atmosphere || look.atmosphere.haze < 0.3;
 	const clouds = look.atmosphere?.clouds;
 	if (clouds && surface.type === 'terran') {
-		clouds.cyclones = Math.floor(random() * 5);
+		// Few worlds have a spiral storm at all.
+		clouds.cyclones = random() < 0.1 ? 1 : 0;
 		clouds.bands = round(random() * 0.8);
 		clouds.high = random() < 0.6 ? round(random() * 0.8) : 0;
 	}
@@ -327,9 +328,14 @@ function suit(look: PlanetLook, random: Random, far: number, radius: number): vo
 	const glow = surface.type === 'terran' && random() < 0.06 ? round(between(random, [0.4, 1])) : 0;
 	const airglow = look.atmosphere && random() < 0.1 ? round(between(random, [0.4, 1])) : 0;
 	const moons = companions(look, random, radius);
-	const marks = { stain, twoFaced, nightGlow: glow, airglow, moons };
-	if (stain + twoFaced + glow + airglow + moons > 0)
+	// Whatever the ground is, something big has hit a few of them. Molten ground keeps no mark.
+	const struck = surface.type !== 'lava' && !look.atmosphere?.veil && random() < 0.1;
+	const impacts = struck ? 1 + Math.floor(random() ** 2 * 3) : 0;
+	const marks = { stain, twoFaced, nightGlow: glow, airglow, moons, impacts };
+	if (stain + twoFaced + glow + airglow + moons + impacts > 0)
 		look.features = { ...(look.features ?? NO_FEATURES), ...marks };
+	if (impacts && look.features) look.features.impactSize = round(between(random, [0.2, 0.5]));
+	if (clouds) clouds.storms = surface.type === 'terran' && random() < 0.06 ? 1 : 0;
 	const { features } = look;
 	if (!features) return;
 	// Frost needs cold, and a planet with no air has no lights or lightning in it.
@@ -340,6 +346,12 @@ function suit(look: PlanetLook, random: Random, far: number, radius: number): vo
 	if (shown.every((amount) => amount === 0)) look.features = null;
 }
 
+/** The least a ringed planet's axis leans toward the viewer, so its rings aren't seen edge on. */
+export const OPEN_RINGS = 0.35;
+
+/** How much likelier a small planet is to have rocks around it than a big one. */
+const rockOdds = (radius: number) => Math.max(0.3, Math.min(1.2, 1.5 - radius / 120));
+
 /** The largest rock around a planet, in the same units as its radius, and a gas giant's. */
 const ROCK_SIZE: [number, number] = [2.5, 5];
 const GIANT_ROCK_SIZE: [number, number] = [1.2, 2.4];
@@ -348,8 +360,11 @@ const GIANT_ROCK_SIZE: [number, number] = [1.2, 2.4];
  * Rocks around one planet in five, or wreckage around a few of those. Rocks are a size of their own
  * and not a share of the planet's, so a big planet has small ones and more of them.
  */
-function moonletsFor(random: Random, radius: number, giant: boolean): PlanetMoonlets | null {
-	if (random() > 0.2) return null;
+function moonletsFor(random: Random, radius: number, type: string): PlanetMoonlets | null {
+	const giant = type === 'gas';
+	// Mostly small, rocky planets: a gas giant or a living world rarely has any.
+	const odds = giant ? 0.03 : (type === 'terran' ? 0.07 : 0.16) * rockOdds(radius);
+	if (random() > odds) return null;
 	const wrecked = random() < 0.3;
 	const inner = Math.round(between(random, [1.2, 1.6]) * 20) / 20;
 	const crowd = Math.max(1, Math.min(4, radius / 60)) * (giant ? 1.5 : 1);
@@ -363,8 +378,9 @@ function moonletsFor(random: Random, radius: number, giant: boolean): PlanetMoon
 		spread: Number(between(random, [0.02, 0.12]).toFixed(2)),
 		speed: Number(((between(random, [2, 7]) * Math.PI) / 180).toFixed(4)),
 		scrap: wrecked ? Number(between(random, [0.5, 1]).toFixed(2)) : 0,
-		tilt: Number(between(random, [-0.4, 0.4]).toFixed(2)),
-		angle: Number(between(random, [-0.6, 0.6]).toFixed(2))
+		// Close to the equator, as what circles a planet settles there.
+		tilt: Number(between(random, [-0.1, 0.1]).toFixed(2)),
+		angle: Number(between(random, [-0.15, 0.15]).toFixed(2))
 	};
 }
 
@@ -409,7 +425,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 			look.moonlets = moonletsFor(
 				seededRandom(hashText(`${id}-${i}-moonlets`)),
 				radius,
-				look.surface.type === 'gas'
+				look.surface.type
 			);
 		look.features = featuresFor(seededRandom(hashText(`${id}-${i}-features`)), look);
 		suit(look, seededRandom(hashText(`${id}-${i}-suit`)), i / Math.max(count - 1, 1), radius);
@@ -431,6 +447,11 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 			orbit: orbitAt(center.id, distance, paceAt(distance)),
 			look
 		};
+		// Rings circle the equator, which leans toward the viewer enough to show them open.
+		if (look.rings) {
+			look.rings = { ...look.rings, tilt: 0, angle: 0 };
+			planet.axis[2] = Math.max(planet.axis[2], OPEN_RINGS);
+		}
 		const planetId = `${id}-${i + 1}`;
 		objects.push(placePlanet(planetId, planet));
 		if (radius < 70 || random() > 0.45) continue;

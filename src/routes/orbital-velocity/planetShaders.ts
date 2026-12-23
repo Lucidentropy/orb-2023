@@ -151,30 +151,97 @@ vec4 detailAt(vec3 spot) {
 
 const CLOUDS = `
 uniform samplerCube uCloudMap;
-/** Turn of the cloud shapes, then of their detail, so the clouds slowly change. */
+/** Turn of the cloud shapes, then of their detail when no wind carries them. */
 uniform vec2 uCloudTurn;
+/**
+ * Winds that carry the clouds: how far the fastest belt gets in one cycle, how far gusts push them,
+ * and where in the cycle it is. At 0 the clouds only turn.
+ */
+uniform vec3 uWind;
 uniform float uCover;
 /** How much high cloud there is, and how far it has turned. */
 uniform vec2 uHigh;
+/** How far the clouds churn on their own, and where in its cycle the churning is. */
+uniform vec2 uChurn;
+/** Storms that travel on their own: where each is among the clouds, and how wide. */
+uniform vec4 uStorms[3];
+/** How far the storms have turned around their middles. */
+uniform float uStormSpin;
+
+/** Winds the clouds at \`d\` around a storm, the other way south of the equator, and gives the cloud its arms add. */
+float stormAt(inout vec3 d, vec4 storm) {
+	if (storm.w <= 0.0) return 0.0;
+	vec3 from = d - storm.xyz;
+	float t = length(from) / storm.w;
+	if (t > 1.0) return 0.0;
+	float way = sign(storm.y);
+	float wind = (1.0 - t) * (1.0 - t) * 4.5 * way;
+	vec3 wound = d * cos(wind) + cross(storm.xyz, d) * sin(wind) + storm.xyz * dot(storm.xyz, d) * (1.0 - cos(wind));
+	float angle = atan(dot(from, cross(storm.xyz, vec3(0.0, 1.0, 0.0))), from.y);
+	float arms = 0.5 + 0.5 * sin(angle * 2.0 * way + log(t + 0.03) * 5.0 - uStormSpin * way);
+	d = normalize(mix(d, wound, smoothstep(1.0, 0.7, t)));
+	return (1.0 - t) * (0.25 + 0.65 * arms) * smoothstep(0.05, 0.11, t) - 1.4 * (1.0 - smoothstep(0.03, 0.08, t));
+}
+
+/** Where the cloud now at \`s\` was part of a wind cycle ago. Every latitude moves, at its own speed, and all of it is calmer toward the poles. */
+vec3 upwind(vec3 s, vec3 gust, float part) {
+	float calm = 1.0 - 0.65 * s.y * s.y;
+	float belt = (0.75 + 0.25 * cos(5.5 * s.y)) * calm;
+	return normalize(turn(s, uWind.x * belt * part) + gust * (uWind.y * calm * part));
+}
+
+/** The cloud map at \`s\` carried by the wind, in two overlapping cycles that each fade out before the cloud is drawn out too far. */
+vec3 blownCloud(vec3 s, vec3 gust) {
+	float other = fract(uWind.z + 0.5);
+	vec3 one = texture(uCloudMap, upwind(s, gust, uWind.z - 0.5)).rgb;
+	vec3 two = texture(uCloudMap, upwind(s, gust, other - 0.5)).rgb;
+	float share = 1.0 - abs(uWind.z * 2.0 - 1.0);
+	// Two blended look flatter than one, so the blend is stretched back out.
+	return (mix(two, one, share) - 0.5) / sqrt(share * share + (1.0 - share) * (1.0 - share)) + 0.5;
+}
 
 float cloudsAt(vec3 normal) {
 	vec3 p = normal * uBasis;
 	vec3 shaped = turn(p, uCloudTurn.x);
-	float shape = texture(uCloudMap, shaped).r;
-	float detail = texture(uCloudMap, turn(p, uCloudTurn.y)).g;
+	vec3 gust = vec3(0.0);
+	float swell = 0.0;
+	if (uChurn.x > 0.0) {
+		// Pushed about a little by something that slowly changes, so the shapes never quite repeat.
+		vec3 flow = shaped * 0.9 + vec3(0.0, uChurn.y, 0.0);
+		vec2 push = vec2(texture(uGrainMap, flow).a, texture(uGrainMap, flow.zxy + 0.37).a) - 0.5;
+		gust = cross(shaped, vec3(0.0, 1.0, 0.0)) * push.x + vec3(0.0, push.y, 0.0);
+		shaped = normalize(shaped + gust * uChurn.x);
+		swell = push.x + push.y;
+	}
+	float storm = stormAt(shaped, uStorms[0]) + stormAt(shaped, uStorms[1]) + stormAt(shaped, uStorms[2]);
+	vec2 cloud;
+	if (uWind.x != 0.0) cloud = blownCloud(shaped, gust).rg;
+	else cloud = vec2(texture(uCloudMap, shaped).r, texture(uCloudMap, turn(p, uCloudTurn.y)).g);
+	float shape = cloud.x + storm;
+	float detail = cloud.y;
 	float close = closeUp();
-	// Only the two widest sizes: finer ones make cloud look like plaster.
+	// Wisps too fine for the cloud map, the finest of them only faintly: more makes cloud look like plaster.
 	vec3 q = shaped * vec3(9.0, 15.0, 9.0);
 	float wisps = 0.0;
-	if (close > 0.0)
-		wisps = (texture(uGrainMap, q).a + texture(uGrainMap, DETAIL_TURN * q * 3.9).a * 0.6 - 0.8) * close;
-	float edge = mix(0.8, 0.1, uCover);
-	return smoothstep(edge, edge + 0.42, shape * 0.68 + detail * 0.32 + wisps * 0.24);
+	if (close > 0.0) {
+		vec3 finer = DETAIL_TURN * q * 3.9;
+		wisps = texture(uGrainMap, q).a + texture(uGrainMap, finer).a * 0.6 - 0.8;
+		wisps = (wisps + (texture(uGrainMap, DETAIL_TURN * finer * 3.7).a - 0.5) * 0.3) * close;
+	}
+	// Cover thickens in one place and thins in another as the churning goes on.
+	float edge = mix(0.8, 0.1, uCover) - swell * 0.22 * step(0.001, abs(uWind.x));
+	return smoothstep(edge, edge + 0.46, shape * 0.62 + detail * 0.38 + wisps * 0.32);
 }
 
 float highCloudAt(vec3 normal) {
-	float streaks = texture(uCloudMap, turn(normal * uBasis, uHigh.y)).b;
-	return smoothstep(1.0 - uHigh.x * 0.6, 1.25 - uHigh.x * 0.6, streaks) * 0.6 * step(0.001, uHigh.x);
+	if (uHigh.x <= 0.0) return 0.0;
+	vec3 s = turn(normal * uBasis, uHigh.y);
+	float streaks;
+	if (uWind.x != 0.0) {
+		float push = texture(uGrainMap, s.yzx * 0.8 + vec3(uChurn.y, 0.0, 0.0)).a - 0.5;
+		streaks = blownCloud(s, cross(s, vec3(0.0, 1.0, 0.0)) * push).b;
+	} else streaks = texture(uCloudMap, s).b;
+	return smoothstep(1.0 - uHigh.x * 0.6, 1.25 - uHigh.x * 0.6, streaks) * 0.6;
 }
 `;
 
@@ -327,6 +394,8 @@ uniform float uSunset;
 uniform vec4 uNightGlow;
 uniform vec4 uAirglow;
 uniform vec4 uMoons[3];
+/** Old impact craters: where each is on the planet, and how wide, in planet radii. */
+uniform vec4 uImpacts[3];
 uniform vec3 uGlow;
 /** How far past the day's edge light still reaches, for planets that are gas all the way. */
 uniform float uSoftness;
@@ -364,6 +433,21 @@ vec4 flowing(vec3 spot) {
 	vec3 one = texture(uColorMap, first).rgb * (1.0 + detailAt(first).w * uDetail.z);
 	vec3 two = texture(uColorMap, second).rgb * (1.0 + detailAt(second).w * uDetail.z);
 	return vec4(mix(two, one, 1.0 - abs(uFlowPhase.x * 2.0 - 1.0)), 0.0);
+}
+
+/** How an old crater leans the ground at a place on the planet (xyz) and shades it (w). \`rag\` roughens its outline. */
+vec4 impactAt(vec3 spot, vec4 crater, float rag) {
+	if (crater.w <= 0.0) return vec4(0.0);
+	vec3 off = spot - crater.xyz;
+	float d = length(off) / crater.w * (1.0 + rag * 0.25);
+	if (d > 1.7) return vec4(0.0);
+	vec3 away = off - spot * dot(off, spot);
+	away /= max(length(away), 0.0001);
+	float bowl = smoothstep(0.0, 0.8, d) * (1.0 - smoothstep(0.8, 1.0, d));
+	float rim = smoothstep(0.8, 1.0, d) * (1.0 - smoothstep(1.0, 1.7, d));
+	float peak = smoothstep(0.0, 0.07, d) * (1.0 - smoothstep(0.07, 0.16, d));
+	float floor_ = 1.0 - smoothstep(0.4, 0.95, d);
+	return vec4(away * (0.45 * rim - 0.8 * bowl + 0.5 * peak), 0.16 * rim - 0.22 * floor_);
 }
 
 /** How much light gets past a moon, at xyz with radius w, to a point on the ground. */
@@ -404,6 +488,15 @@ void main() {
 	ground.rgb = mix(ground.rgb, vec3(0.42, 0.42, 0.44) + city.b * 0.22, city.g * uBuildings);
 	vec3 normal = normalize(texture(uNormalMap, spot).xyz * 2.0 - 1.0);
 	normal = normalize(normal - (fine.xyz - normal * dot(fine.xyz, normal)) * uDetail.y);
+	if (uImpacts[0].w > 0.0) {
+		float rough = texture(uGrainMap, spot * 2.7).a - 0.5;
+		vec4 dent = impactAt(spot, uImpacts[0], rough) + impactAt(spot, uImpacts[1], rough);
+		dent += impactAt(spot, uImpacts[2], rough);
+		// Not in open water.
+		dent *= 1.0 - ground.a * uGlint;
+		normal = normalize(normal + dent.xyz);
+		ground.rgb *= 1.0 + dent.w;
+	}
 	normal = uBasis * turn(normal, -uTurn);
 	// A patch that doesn't glow is open water: flat, and it shines.
 	float wet = locked * step(uPatches.w, 0.0);
@@ -412,7 +505,10 @@ void main() {
 	float facing = dot(round, uSun);
 	float sun = max((dot(normal, uSun) + uSoftness) / (1.0 + uSoftness), 0.0);
 	sun *= smoothstep(-0.04 - uSoftness, 0.16, facing);
-	float shadow = 1.0 - uCloudShadow * cloudsAt(normalize(round + uSun * 0.03));
+	// A cloud's shadow falls further from it the lower the sun is, and thin high cloud throws a faint one.
+	vec3 above = normalize(round + uSun * (0.022 / max(facing, 0.14)));
+	float shade = 1.0 - (1.0 - cloudsAt(above)) * (1.0 - 0.4 * highCloudAt(above));
+	float shadow = 1.0 - uCloudShadow * shade;
 	float sunHeight = dot(uSun, uRingAxis);
 	float toRing = abs(sunHeight) > 0.001 ? -dot(round, uRingAxis) / sunHeight : 0.0;
 	if (toRing > 0.0) shadow *= 1.0 - 0.85 * ringDensity(round + uSun * toRing, uPixel);
@@ -439,7 +535,20 @@ void main() {
 	vec3 lit = ground.rgb * ground.rgb * light + vec3(0.3, 0.27, 0.21) * uSunColor * glint + mirrored;
 	float sheen = pow(max(dot(normal, normalize(uSun + vec3(0, 0, 1))), 0.0), 18.0) * ground.a * uSheen;
 	lit += (ground.rgb * ground.rgb * 5.0 + 0.25) * uSunColor * sheen * shadow * step(0.0, facing);
-	lit += uGlow * (ground.a * 0.9 + pow(ground.a, 3.0) * vec3(1.2, 2.2, 2.0));
+	if (uGlow.r + uGlow.g + uGlow.b > 0.0) {
+		// Molten rock is never one flat color: currents in it run hotter and cooler, cooling magma is
+		// darker and deeper in color, the hottest is pale, and it lights the land beside it.
+		float currents = texture(uGrainMap, spot * 2.6 + vec3(0.0, uTime / 240.0, 0.0)).a * 0.5;
+		currents += texture(uGrainMap, spot * 7.0 - vec3(uTime / 180.0, 0.0, 0.0)).a * 0.3;
+		float heat = ground.a * (0.6 + currents);
+		float power = max(uGlow.r, max(uGlow.g, uGlow.b));
+		vec3 cooling = uGlow * uGlow * vec3(1.0, 0.55, 0.5) * 0.35;
+		vec3 palest = mix(uGlow, mix(vec3(1.0), vec3(1.0, 0.8, 0.35), 0.6) * power, 0.55) * 1.25;
+		vec3 magma = mix(cooling, uGlow * 0.85, smoothstep(0.15, 0.6, heat));
+		magma = mix(magma, palest, smoothstep(0.65, 1.0, heat));
+		lit += magma * smoothstep(0.0, 0.15, heat);
+		lit += uGlow * texture(uColorMap, spot, 5.0).a * 0.3 * (1.0 - ground.a);
+	}
 	lit += uPatchColor * locked * uPatches.w * 1.5;
 	lit += uHeat * (0.04 + 5.0 * pow(dot(ground.rgb * ground.rgb, vec3(0.33)), 1.5)) * (0.45 + 0.55 * round.z);
 	float day = sun * shadow * max(uSunColor.r, max(uSunColor.g, uSunColor.b));
@@ -585,6 +694,8 @@ uniform float uThickness;
 uniform float uHaze;
 uniform vec3 uAir;
 uniform vec3 uCloudColor;
+/** How far the clouds range from their one color. */
+uniform float uCloudTones;
 uniform float uHasClouds;
 /** Height 0 is no shell. */
 uniform float uShellHeight;
@@ -594,6 +705,9 @@ uniform vec2 uShellCover;
 uniform float uShellSoft;
 uniform float uShellGlow;
 uniform float uSunset;
+/** Aurora, which is above the clouds. */
+uniform vec3 uAurora;
+uniform float uTime;
 out vec4 color;
 ${VIEW}
 ${DETAIL}
@@ -608,15 +722,25 @@ void main() {
 	float cr = r / CLOUD_HEIGHT;
 	if (uHasClouds > 0.0 && cr < 1.0) {
 		vec3 top = vec3(p / CLOUD_HEIGHT, sqrt(1.0 - cr * cr));
-		float density = cloudsAt(top);
-		density = 1.0 - (1.0 - density) * (1.0 - highCloudAt(top));
+		float low = cloudsAt(top);
+		float high = highCloudAt(top);
+		float density = 1.0 - (1.0 - low) * (1.0 - high);
 		// Thicker cloud on the sunward side throws shade, which gives the tops some depth.
 		float ahead = cloudsAt(normalize(top + uSun * 0.035));
 		float facing = dot(top, uSun);
 		float sun = smoothstep(-0.08, 0.75, facing) * (1.0 - 0.5 * clamp(ahead - density * 0.55, 0.0, 1.0));
 		vec3 warm = mix(vec3(1.0, 0.72, 0.55), vec3(1.0), smoothstep(0.0, 0.35, facing));
 		vec3 sunny = warm * uSunColor * pow(sun, 1.4) * 1.15 * outOfShade(top);
-		vec3 lit = uCloudColor * (sunny + vec3(0.003, 0.004, 0.007));
+		// Not one white: thin cloud is greyer and a little blue, the thickest has grey in it, high cloud
+		// is icy, and whole regions lean warm or cool.
+		vec3 q = turn(top * uBasis, uCloudTurn.x);
+		float region = texture(uGrainMap, q * 1.1).a;
+		float mottle = texture(uGrainMap, q * 4.3 + 0.31).a;
+		vec3 shade = mix(vec3(0.74, 0.79, 0.88), vec3(1.0), smoothstep(0.15, 0.75, low));
+		shade *= 1.0 - 0.2 * smoothstep(0.8, 1.0, low) * smoothstep(0.45, 0.7, mottle);
+		shade *= mix(vec3(0.9, 0.93, 1.0), vec3(1.0, 0.96, 0.9), smoothstep(0.35, 0.65, region));
+		shade = mix(shade, vec3(0.9, 0.95, 1.0), high * (1.0 - low));
+		vec3 lit = uCloudColor * mix(vec3(1.0), shade, uCloudTones) * (sunny + vec3(0.003, 0.004, 0.007));
 		float alpha = density * 0.94 * (1.0 - smoothstep(1.0 - uPixel * 2.0, 1.0, cr));
 		color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0) * alpha;
 	}
@@ -634,6 +758,15 @@ void main() {
 	float alpha = clamp(uHaze * depth * day, 0.0, 1.0);
 	vec3 air = mix(vec3(0.75, 0.3, 0.14), uAir, smoothstep(-0.25, 0.3 + 0.5 * uSunset, facing)) * tint;
 	color = vec4(pow(air, vec3(1.0 / 2.2)), 1.0) * alpha + color * (1.0 - alpha);
+	if (r < 1.0 && uAurora.r + uAurora.g + uAurora.b > 0.0) {
+		// Around the axis rather than on the ground, so it stays put while the planet turns under it.
+		vec3 axial = normal * uBasis;
+		float around = atan(axial.z, axial.x);
+		float ring = abs(axial.y) - 0.86 - 0.025 * sin(around * 3.0 + uTime * 0.11);
+		float curtain = 0.55 + 0.45 * sin(around * 11.0 + uTime * 0.5 + 2.5 * sin(around * 4.0 - uTime * 0.17));
+		vec3 glow = uAurora * exp(-ring * ring * 520.0) * curtain * (1.0 - 0.85 * smoothstep(0.0, 0.5, day));
+		color.rgb += pow(min(glow, 1.0), vec3(1.0 / 2.2));
+	}
 
 	float outer = 1.0 + uShellHeight;
 	float sr = r / outer;

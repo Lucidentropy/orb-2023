@@ -5,6 +5,7 @@ import {
 	STARTING_SHELL
 } from '$lib/data/orbitalVelocity/lookTuning';
 import { NO_FEATURES, PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
+import { OPEN_RINGS } from '$lib/data/orbitalVelocity/systems/generate';
 import type { Planet, PlanetLook } from '$lib/types/orbitalVelocity';
 import { isCalm } from './graphics';
 import { gentle, nextFrame, type Pause } from './pause';
@@ -22,7 +23,7 @@ const RADIUS = 200;
 /** How much wider the planet's place in the menu is than the planet, to fit its rings and the glow around it. */
 export const MENU_PLANET_ROOM = 1.55;
 /** How many times the size of its place in the menu the planet is drawn before any zooming. */
-const START_SIZE = 2.5;
+export const START_SIZE = 2.5;
 /** How far from the middle rings, flames and flares may reach, in planet radii. */
 const REACH = 1.48;
 /** The closest rings get to the planet, in its radii. */
@@ -71,10 +72,10 @@ function randomMenuLook(random: Random): PlanetLook {
 		look.rings = { ...look.rings, inner, outer: inner + width };
 	}
 	// Decided last, so that seeds from before there were any still give the same planet.
-	if (chance(0.3)) {
+	// Big rocks make a gas giant look small, and few have any. Rocky planets have them most.
+	const giant = look.surface.type === 'gas';
+	if (chance(giant ? 0.04 : look.surface.type === 'terran' ? 0.1 : 0.22)) {
 		const wrecked = chance(0.3);
-		// Big rocks make a gas giant look small.
-		const giant = look.surface.type === 'gas';
 		const inner = between(random, [RING_START, 1.25]);
 		look.moonlets = {
 			...STARTING_MOONLETS,
@@ -86,8 +87,8 @@ function randomMenuLook(random: Random): PlanetLook {
 			spread: between(random, [0.02, 0.1]),
 			speed: (between(random, [2, 6]) * Math.PI) / 180,
 			scrap: wrecked ? between(random, [0.4, 1]) : 0,
-			tilt: look.rings?.tilt ?? between(random, [-0.5, 0.5]),
-			angle: look.rings?.angle ?? between(random, [-0.6, 0.6])
+			tilt: look.rings?.tilt ?? between(random, [-0.1, 0.1]),
+			angle: look.rings?.angle ?? between(random, [-0.15, 0.15])
 		};
 	}
 	if (chance(0.25)) {
@@ -105,7 +106,7 @@ function randomMenuLook(random: Random): PlanetLook {
 	const { surface } = look;
 	const clouds = look.atmosphere?.clouds;
 	if (clouds && surface.type === 'terran' && chance(0.6)) {
-		clouds.cyclones = Math.floor(random() * 5);
+		clouds.cyclones = random() < 0.1 ? 1 : 0;
 		clouds.bands = random() * 0.8;
 	}
 	if (surface.type === 'terran' && chance(0.6)) {
@@ -153,6 +154,13 @@ function randomMenuLook(random: Random): PlanetLook {
 		look.atmosphere = { ...look.atmosphere, haze: 0.7, veil, layers, clouds: null };
 		look.cities = null;
 	}
+	const marked = surface.type !== 'gas' && surface.type !== 'lava' && !look.atmosphere?.veil;
+	if (marked && chance(0.1)) {
+		const impacts = 1 + Math.floor(random() ** 2 * 3);
+		const impactSize = between(random, [0.2, 0.5]);
+		look.features = { ...(look.features ?? NO_FEATURES), impacts, impactSize };
+	}
+	if (clouds && surface.type === 'terran' && chance(0.06)) clouds.storms = 1;
 	return look;
 }
 
@@ -163,21 +171,30 @@ function warmEveryKind(): void {
 }
 
 /** The title screen's planet for a seed's random numbers. */
-export const randomPlanet = (random: Random): Planet => ({
-	id: 'menu',
-	kind: 'planet',
-	name: '',
-	description: '',
-	landable: false,
-	shipyard: false,
-	outfitter: false,
-	x: 0,
-	y: 0,
-	orbit: null,
-	...randomProps({ kind: 'planet' }, random),
-	...randomMenuLook(random),
-	radius: RADIUS
-});
+export function randomPlanet(random: Random): Planet {
+	const props = randomProps({ kind: 'planet' }, random);
+	const look = randomMenuLook(random);
+	// Rings circle the equator, which leans toward the viewer enough to show them open.
+	if (look.rings) {
+		look.rings = { ...look.rings, tilt: 0, angle: 0 };
+		props.axis = [props.axis[0], props.axis[1], Math.max(props.axis[2], OPEN_RINGS)];
+	}
+	return {
+		id: 'menu',
+		kind: 'planet',
+		name: '',
+		description: '',
+		landable: false,
+		shipyard: false,
+		outfitter: false,
+		x: 0,
+		y: 0,
+		orbit: null,
+		...props,
+		...look,
+		radius: RADIUS
+	};
+}
 
 function makePlanet(stage: Stage, pause: Pause, seed: number) {
 	const planet = randomPlanet(seededRandom(seed));

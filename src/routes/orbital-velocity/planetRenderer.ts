@@ -3,6 +3,7 @@ import { NO_FEATURES } from '$lib/data/orbitalVelocity/planets';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import type {
 	Planet,
+	PlanetAtmosphere,
 	PlanetFeatures,
 	PlanetRings,
 	PlanetSurface,
@@ -183,6 +184,51 @@ function moonsOf(planet: Planet, basis: number[], seconds: number): number[] {
 		moons[i * 4 + 3] = features.moonSize * (1 - 0.25 * i);
 	}
 	return moons;
+}
+
+/** How far the fastest winds carry cloud before it's drawn afresh, in radians around the planet. */
+const WIND_REACH = 0.4;
+
+/** How long a travelling storm lasts, in seconds, from forming to breaking up. */
+const STORM_LIFE = 900;
+
+/**
+ * Where a planet's travelling storms are among its clouds and how wide, four numbers each. One forms
+ * near the equator, grows, heads west and toward the pole, and breaks up, and another takes its place.
+ */
+function stormsOf(clouds: NonNullable<PlanetAtmosphere['clouds']>, seconds: number): number[] {
+	const storms = new Array<number>(12).fill(0);
+	const eased = (from: number, to: number, value: number) => {
+		const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+		return t * t * (3 - 2 * t);
+	};
+	for (let i = 0; i < Math.min(clouds.storms, 3); i++) {
+		const age = seconds / (STORM_LIFE * (1 + 0.23 * i)) + i * 0.37 + clouds.seed * 0.11;
+		const random = seededRandom(clouds.seed * 1000 + i * 37 + (Math.floor(age) % 100000));
+		const lived = age % 1;
+		const south = random() < 0.5 ? -1 : 1;
+		const around = random() * FULL_TURN - lived * 0.7;
+		const up = (0.14 + 0.16 * random() + 0.3 * lived * lived) * south;
+		const across = Math.sqrt(1 - up * up);
+		const size = (0.13 + 0.12 * random()) * eased(0, 0.2, lived) * (1 - eased(0.75, 1, lived));
+		storms.splice(i * 4, 4, across * Math.cos(around), up, across * Math.sin(around), size);
+	}
+	return storms;
+}
+
+/** Where a planet's old impact craters are on it and how wide each is, four numbers apiece, the same every time. */
+function impactsOf({ features, surface }: Planet): number[] {
+	const impacts = new Array<number>(12).fill(0);
+	if (!features?.impacts) return impacts;
+	const random = seededRandom(features.seed * 31 + surface.seed);
+	for (let i = 0; i < Math.min(features.impacts, 3); i++) {
+		const z = random() * 1.6 - 0.8;
+		const angle = random() * FULL_TURN;
+		const across = Math.sqrt(1 - z * z);
+		const size = features.impactSize * (1 - 0.3 * i) * (0.8 + 0.2 * random());
+		impacts.splice(i * 4, 4, across * Math.cos(angle), z, across * Math.sin(angle), size);
+	}
+	return impacts;
 }
 
 /** How far plumes, a tail of gas and small moons reach from the middle, in planet radii, or 0 with none. */
@@ -609,12 +655,21 @@ export class PlanetRenderer {
 
 		Object.assign(view, sunUniforms(sun));
 		const clouds = baked.clouds && air?.clouds;
-		const cloudSpeed = planet.spin + (clouds?.drift ?? 0);
+		const drift = clouds?.drift ?? 0;
+		const churn = clouds?.churn ?? 0;
+		// With churning, the drift is the speed of the winds that carry the clouds, not of one turning layer.
+		const fluid = Math.min(1, churn * 2);
+		const cloudSpeed = planet.spin + drift * (1 - fluid);
+		const windCycle = WIND_REACH / Math.max(Math.abs(drift), 0.003);
 		const sky = {
 			uCloudMap: 2,
-			uCloudTurn: [turned(cloudSpeed), turned(cloudSpeed + (clouds?.drift ?? 0) * 0.6)],
+			uCloudTurn: [turned(cloudSpeed), turned(cloudSpeed + drift * 0.6)],
 			uCover: clouds?.cover ?? 0,
-			uHigh: [clouds?.high ?? 0, turned(cloudSpeed * 1.7 + 0.004)]
+			uHigh: [clouds?.high ?? 0, turned(cloudSpeed * 1.7 + 0.004)],
+			uChurn: [churn * 0.09, (seconds / 700) % 1],
+			uWind: [WIND_REACH * fluid * (drift < 0 ? -1 : 1), 0.22 * churn, (seconds / windCycle) % 1],
+			uStorms: clouds ? stormsOf(clouds, seconds) : new Array<number>(12).fill(0),
+			uStormSpin: turned(0.012)
 		};
 		const ring = ringUniforms(rings, view.uBasis, planet.spin, seconds);
 		const moons = moonsOf(planet, view.uBasis, seconds);
@@ -625,18 +680,21 @@ export class PlanetRenderer {
 			...ring,
 			...baked.lighting,
 			...featureUniforms(features, seconds),
+			// With air, aurora is drawn with it, above the clouds.
+			...(air ? { uAurora: [0, 0, 0] } : {}),
 			uVeil: air ? [...air.color, air.veil] : [0, 0, 0, 0],
 			uVeilLayers: air?.layers ?? 0,
 			uDust: air?.dust ?? 0,
 			uSunset: air?.sunset ?? 0,
 			uMoons: moons,
+			uImpacts: impactsOf(planet),
 			uTurn: turned(planet.spin),
 			uColorMap: 0,
 			uNormalMap: 1,
 			uCityMap: 3,
 			uBuildings: cities ? cities.buildings : 0,
 			uCityLight: cities ? cities.color.map((part) => part * cities.lights) : [0, 0, 0],
-			uCloudShadow: clouds ? 0.6 : 0,
+			uCloudShadow: clouds ? 0.72 : 0,
 			uFlowPhase: cycle(FLOW_SECONDS.gas)
 		});
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -652,9 +710,12 @@ export class PlanetRenderer {
 				uThickness: air.thickness,
 				uHaze: air.haze,
 				uSunset: air.sunset,
+				uAurora: featureUniforms(features, seconds).uAurora,
+				uTime: seconds % 3600,
 				uAir: air.color,
 				uHasClouds: clouds ? 1 : 0,
 				uCloudColor: clouds?.color ?? [0, 0, 0],
+				uCloudTones: clouds?.tones ?? 0,
 				uShellHeight: shell?.height ?? 0,
 				uShellColor: shell?.color ?? [0, 0, 0],
 				uShellCover: [shell?.opacity ?? 0, shell?.edge ?? 0],

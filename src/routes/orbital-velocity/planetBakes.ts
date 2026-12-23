@@ -130,7 +130,8 @@ void main() {
 	vec3 p = d * vec3(1.9, 3.0, 1.9) + uOffset;
 	vec3 swirl = warp(p * 0.9);
 	float shape = fbm(p + swirl * 3.2, 8) + storm;
-	float detail = fbm(p * 3.1 + swirl * 4.0 + 50.0, 6);
+	// Two sizes of detail, so the edges of a cloud bank are broken up as well as its outline.
+	float detail = fbm(p * 3.1 + swirl * 4.0 + 50.0, 6) * 0.55 + fbm(p * 8.5 + swirl * 6.0 + 90.0, 6) * 0.45;
 	// Cloud along the equator and the middle latitudes, with clearer sky between and at the poles.
 	float latitude = asin(clamp(d.y + (swirl.x - 0.5) * 0.12, -1.0, 1.0));
 	shape += uBelts * 0.16 * cos(latitude * 6.0);
@@ -249,6 +250,7 @@ uniform float uIceCaps;
 uniform float uSnow;
 uniform float uRivers;
 uniform float uTundra;
+uniform float uCoasts;
 uniform vec3 uDeep;
 uniform vec3 uShallow;
 uniform vec3 uSand;
@@ -275,6 +277,20 @@ void main() {
 	ground = mix(ground, mix(uRock, uDry, 0.4), smoothstep(bare, bare + 0.18, cold) * mix(0.6, 0.95, uTundra));
 	ground *= 0.9 + detail * 1.2;
 	vec3 sea = mix(uShallow, uDeep, smoothstep(0.0, 0.045, -h + detail * 0.03));
+	if (uCoasts > 0.0) {
+		// Where the sea runs up against land: pale water over the shelf in bands that follow the shore,
+		// silt where it's shallowest, and a broken line of surf.
+		float depth = -h;
+		float lay = fbm(p * 9.0 + 210.0, 4);
+		float shelf = 1.0 - smoothstep(0.0, 0.035, depth + (lay - 0.5) * 0.02);
+		float bands = 0.5 + 0.5 * sin(depth * 700.0 + lay * 9.0);
+		sea = mix(sea, mix(uShallow, uSand, 0.3) * 1.2, shelf * (0.3 + 0.3 * bands) * uCoasts);
+		float silt = (1.0 - smoothstep(0.0, 0.012, depth)) * smoothstep(0.45, 0.6, lay);
+		sea = mix(sea, mix(uSand, uShallow, 0.45), silt * 0.6 * uCoasts);
+		float off = (depth - 0.002) / 0.0018;
+		float surf = exp(-off * off) * smoothstep(0.35, 0.55, fbm(p * 22.0 + 33.0, 3));
+		sea = mix(sea, vec3(0.9, 0.95, 0.95), surf * 0.55 * uCoasts);
+	}
 
 	float land = smoothstep(-0.001, 0.003, h);
 	vec3 shown = mix(sea, ground, land);

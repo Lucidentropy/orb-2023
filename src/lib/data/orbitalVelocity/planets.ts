@@ -27,6 +27,8 @@ export const NO_FEATURES: PlanetFeatures = {
 	escape: 0,
 	moons: 0,
 	moonSize: 0.05,
+	impacts: 0,
+	impactSize: 0.3,
 	colors: {
 		caps: [0.78, 0.84, 0.9],
 		sunSide: [0.4, 0.07, 0.02],
@@ -44,7 +46,7 @@ export const NO_FEATURES: PlanetFeatures = {
 
 /** Settings that types of ground have gained since the first planets were saved, all off. */
 const LATER_SETTINGS: Partial<Record<PlanetSurface['type'], object>> = {
-	terran: { ranges: 0, snow: 0, rivers: 0, tundra: 0, shine: 1 },
+	terran: { ranges: 0, snow: 0, rivers: 0, tundra: 0, shine: 1, coasts: 1 },
 	ice: { stripes: 0, chaos: 0 },
 	gas: { polar: 0, haze: 0, streaks: 0 },
 	cratered: { smooth: 0, metal: 0, basin: 0 },
@@ -52,7 +54,7 @@ const LATER_SETTINGS: Partial<Record<PlanetSurface['type'], object>> = {
 	star: { spots: 0, oblate: 0, disc: 0, discSize: 2.5, companion: 0, companionFar: 2.4, stream: 0 }
 };
 
-const LATER_CLOUDS: object = { cyclones: 0, bands: 0, high: 0 };
+const LATER_CLOUDS: object = { cyclones: 0, bands: 0, high: 0, churn: 0.5, storms: 0, tones: 1 };
 const LATER_AIR: object = { veil: 0, layers: 0, dust: 0, sunset: 0 };
 
 /** Puts a planet in a system from its entry in the system's data file. */
@@ -110,6 +112,7 @@ export const PLANET_LOOKS = {
 			rivers: 0,
 			tundra: 0,
 			shine: 1,
+			coasts: 1,
 			colors: {
 				deep: [0.005, 0.024, 0.08],
 				shallow: [0.014, 0.1, 0.16],
@@ -134,6 +137,9 @@ export const PLANET_LOOKS = {
 				color: [0.9, 0.92, 0.95],
 				drift: 0.007,
 				cyclones: 0,
+				churn: 0.5,
+				tones: 1,
+				storms: 0,
 				bands: 0,
 				high: 0
 			},
@@ -259,6 +265,7 @@ export const PLANET_LOOKS = {
 			rivers: 0,
 			tundra: 0,
 			shine: 1,
+			coasts: 1,
 			colors: {
 				deep: [0.003, 0.035, 0.13],
 				shallow: [0.02, 0.27, 0.32],
@@ -283,6 +290,9 @@ export const PLANET_LOOKS = {
 				color: [0.92, 0.95, 0.97],
 				drift: 0.01,
 				cyclones: 0,
+				churn: 0.5,
+				tones: 1,
+				storms: 0,
 				bands: 0,
 				high: 0
 			},
@@ -325,6 +335,9 @@ export const PLANET_LOOKS = {
 				color: [0.75, 0.52, 0.3],
 				drift: 0.012,
 				cyclones: 0,
+				churn: 0.5,
+				tones: 1,
+				storms: 0,
 				bands: 0,
 				high: 0
 			},
@@ -386,6 +399,9 @@ export const PLANET_LOOKS = {
 				color: [0.13, 0.11, 0.1],
 				drift: 0.009,
 				cyclones: 0,
+				churn: 0.5,
+				tones: 1,
+				storms: 0,
 				bands: 0,
 				high: 0
 			},
@@ -529,6 +545,9 @@ export const RARE_LOOKS = {
 				color: [0.9, 0.93, 0.96],
 				drift: 0.004,
 				cyclones: 0,
+				churn: 0.5,
+				tones: 1,
+				storms: 0,
 				bands: 0,
 				high: 0
 			},
@@ -812,6 +831,7 @@ export const RARE_LOOKS = {
 			rivers: 0,
 			tundra: 0,
 			shine: 1,
+			coasts: 1,
 			colors: {
 				deep: [0.004, 0.03, 0.13],
 				shallow: [0.02, 0.2, 0.32],
@@ -836,6 +856,9 @@ export const RARE_LOOKS = {
 				color: [0.92, 0.95, 0.97],
 				drift: 0.008,
 				cyclones: 4,
+				churn: 0.5,
+				tones: 1,
+				storms: 1,
 				bands: 0.6,
 				high: 0.5
 			},

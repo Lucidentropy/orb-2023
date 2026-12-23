@@ -1348,8 +1348,31 @@ export interface Outfit {
 	effects: OutfitEffects;
 }
 
-/** A permit to buy a class of ship or weapon. */
-export type LicenseId = 'ordnance' | 'heavy-weapons' | 'capital-ships';
+/** Something a pilot is allowed to do: buy a class of ship or weapon, or anything in `opens`. */
+export type LicenseId =
+	| 'ordnance'
+	| 'heavy-weapons'
+	| 'capital-ships'
+	| 'mail-corps'
+	| 'gutter-pass';
+
+export interface License {
+	name: string;
+	about: string;
+	/** What a Port office asks for it. Null is only earned from a mission. */
+	price: number | null;
+	/** Things that take this license, by ID. Whatever no license lists is open to everyone. */
+	opens?: {
+		/** Ships that shipyards only sell to holders. */
+		ships?: ShipClassId[];
+		/** Planets and stations that only let holders land. */
+		ports?: string[];
+		/** Gateways and wormholes that only let holders through. */
+		gates?: string[];
+		/** Factions whose ships don't start fights with holders. */
+		truce?: FactionId[];
+	};
+}
 
 /** What a ship is fitted with. */
 export interface ShipFit {
@@ -1820,6 +1843,8 @@ export interface MissionOffer {
 	pay: number;
 	/** Standing gained with a faction at the end. Failing or giving up loses half of it. */
 	favor: { faction: FactionId; amount: number } | null;
+	/** A license the pilot gets at the end. */
+	license?: LicenseId;
 	/** The class of ship it takes, which a bigger one will do for. Null is for any ship. */
 	sizeClass: SizeClassId | null;
 	/** Jumps to where it goes, or to its ships. */
@@ -2021,6 +2046,8 @@ export interface TerranSurface extends SurfaceBase {
 	tundra: number;
 	/** How much the seas mirror the sun and the sky. */
 	shine: number;
+	/** How much the sea shows where it meets land: pale shelf water, silt and surf. */
+	coasts: number;
 	colors: Record<'deep' | 'shallow' | 'sand' | 'lush' | 'dry' | 'rock' | 'ice', LinearColor>;
 }
 
@@ -2234,6 +2261,10 @@ export interface PlanetFeatures {
 	moons: number;
 	/** The radius of the largest of them, in planet radii. */
 	moonSize: number;
+	/** How many old impact craters mark the ground, up to 3, whatever the ground is. */
+	impacts: number;
+	/** How wide the largest of them is, in planet radii. */
+	impactSize: number;
 	colors: Record<
 		| 'caps'
 		| 'sunSide'
@@ -2317,6 +2348,12 @@ export interface PlanetAtmosphere {
 		bands: number;
 		/** How much thin, streaky cloud rides above the rest at its own speed, 0 to 1. */
 		high: number;
+		/** How much the clouds slowly churn on their own, 0 to 1. */
+		churn: number;
+		/** How far the clouds range from their color into greys and warmer and cooler whites, 0 to 1. */
+		tones: number;
+		/** How many storms travel across the planet at a time, each turning as it goes, up to 3. */
+		storms: number;
 	} | null;
 	/** A see-through layer around everything else, the clouds included. */
 	shell: {
