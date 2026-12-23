@@ -26,7 +26,12 @@ export const CHANGELOG: Release[] = [
 			'Iron Bettina can always be found at Low Tide.',
 			'The first station at Bastion only lets in pilots Blue is friendly with. Clearance can still be bought.',
 			'New pilots start a little out of favor with Red and the pirates.',
-			'The status window shows the date as well as the day.'
+			'The status window shows the date as well as the day.',
+			'The Breakwater is rebuilt around its guns. Four artillery turrets stand in an armored citadel amidships, two facing each side, braced back to back through the keel. The island has moved aft to make room.',
+			'The artillery battery is a class E turret that only the Breakwater can mount. It turns just a little, so the ship has to come about to aim it.',
+			'The Breakwater launches drones of four kinds: the Lane drone with a gun, the Fender drone with point defense, the Spar drone with a long beam and the Mole drone with rocket racks.',
+			'Its engines are five bells in an engine house inside the hull, and it brakes with dozens of small jets in place of a few big ones.',
+			'Ships can have things going on while they sit still: the Breakwater’s radar arrays turn, its status boards change and its gantries throw welding sparks.'
 		]
 	},
 	{

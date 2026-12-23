@@ -727,6 +727,27 @@
 		"lean": 1.2,
 		"length": 16
 	},
+	"fender-drone": {
+		"maxSpeed": 700,
+		"acceleration": 800,
+		"turnRate": 5.5,
+		"lean": 1.2,
+		"length": 18
+	},
+	"spar-drone": {
+		"maxSpeed": 760,
+		"acceleration": 600,
+		"turnRate": 4.2,
+		"lean": 1.2,
+		"length": 24
+	},
+	"mole-drone": {
+		"maxSpeed": 620,
+		"acceleration": 520,
+		"turnRate": 3.8,
+		"lean": 1.2,
+		"length": 22
+	},
 	"reprieve": {
 		"maxSpeed": 270,
 		"acceleration": 90,

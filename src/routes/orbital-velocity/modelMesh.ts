@@ -112,6 +112,15 @@ function addFace(out: number[], corners: Vec3[], middle: Vec3, look: number[]): 
 		}
 }
 
+/** A number from 0 to 0.4 that a part keeps, so lights that go on and off don't all do it together. */
+function ownPace(part: ModelPart): number {
+	if (part.light !== 'blips' && part.light !== 'arc') return 0;
+	let sum = 0;
+	for (const number of JSON.stringify(part).match(/-?\d+\.?\d*/g) ?? [])
+		sum = (sum * 31.7 + Number(number) * 977.3) % 1000;
+	return (Math.abs(sum) % 1) * 0.4;
+}
+
 function partLook(part: ModelPart, colors: ShipColors): number[] {
 	const [color, paint]: [LinearColor, number] =
 		part.color === 'accent' || part.color === 'faction'
@@ -124,8 +133,10 @@ function partLook(part: ModelPart, colors: ShipColors): number[] {
 	else if (part.container) material = MATERIAL.container;
 	else if (part.color === 'trim') material = MATERIAL.bare;
 	else if (part.color === 'nozzles') material = MATERIAL.machinery;
-	const light = { steady: 1, blink: 2, pulse: 3, flow: 4, fired: 5, off: 0 }[part.light ?? 'off'];
-	return [...color, paint + material, light, part.gloss ?? 0, 0];
+	const light = { steady: 1, blink: 2, pulse: 3, flow: 4, fired: 5, blips: 6, arc: 7, off: 0 }[
+		part.light ?? 'off'
+	];
+	return [...color, paint + material, light + ownPace(part), part.gloss ?? 0, 0];
 }
 
 /** A square with its corners cut off, by shares of its width and height. */
@@ -483,11 +494,19 @@ function breadth(part: ModelPart): number {
 }
 
 /** Turns a ship's parts into flat-shaded triangles, with a glowing disc in each engine. */
-/** A shape with the parts that spin included, where they start out. */
+/** A shape with the parts that spin or turn included, where they start out. */
 export const atRest = (shape: ShipShape): ShipShape => ({
 	...shape,
-	parts: [...shape.parts, ...(shape.spinning?.parts ?? [])]
+	parts: [
+		...shape.parts,
+		...(shape.spinning?.parts ?? []),
+		...(shape.turning ?? []).flatMap(({ parts }) => parts)
+	]
 });
+
+/** Whether some of a shape's parts are drawn apart from the rest, to move on their own. */
+export const hasMovingParts = (shape: ShipShape): boolean =>
+	!!(shape.spinning || shape.turning?.length);
 
 export function buildShipMesh(
 	{ parts, engines }: ShipShape,

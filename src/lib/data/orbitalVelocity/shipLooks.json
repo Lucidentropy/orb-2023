@@ -332,6 +332,9 @@
 	},
 	"defense-platform": {},
 	"drone": {},
+	"fender-drone": {},
+	"spar-drone": {},
+	"mole-drone": {},
 	"reprieve": {
 		"wear": 0.12,
 		"panelLines": 0.54

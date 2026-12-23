@@ -73,7 +73,8 @@ import {
 } from './traderShips';
 import { WAYBILL } from './waybill';
 import { BATTLECRUISER, CORVETTE, CRUISER, DESTROYER, DREADNOUGHT, SPEARHEAD } from './warships';
-import { BRICK, DEFENSE_PLATFORM, DRONE, THRESHOLD, WREN } from './specialShips';
+import { BRICK, DEFENSE_PLATFORM, THRESHOLD, WREN } from './specialShips';
+import { DRONE, FENDER_DRONE, MOLE_DRONE, SPAR_DRONE } from './drones';
 import { SHIP_IDENTITIES } from './shipIdentities';
 
 /** A ship's entry in `shipLooks.json`, which leaves out whatever is the same as it starts with. */
@@ -260,7 +261,10 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	'space-robot': shipClass(homage.SPACE_ROBOT),
 	brick: shipClass(BRICK),
 	'defense-platform': shipClass(DEFENSE_PLATFORM),
-	drone: shipClass(DRONE)
+	drone: shipClass(DRONE),
+	'fender-drone': shipClass(FENDER_DRONE),
+	'spar-drone': shipClass(SPAR_DRONE),
+	'mole-drone': shipClass(MOLE_DRONE)
 };
 
 /** The most a stationary ship can still move and turn, however it's tuned. */

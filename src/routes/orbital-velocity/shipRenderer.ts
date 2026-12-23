@@ -4,7 +4,13 @@ import { WEAPON_MODELS } from '$lib/data/orbitalVelocity/weaponModels';
 import { fitted } from '$lib/data/orbitalVelocity/fittings';
 import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
-import { exhaustSparks, exhaustTrail, RETRO_TRAIL } from '$lib/data/orbitalVelocity/effects';
+import {
+	exhaustSparks,
+	exhaustTrail,
+	RETRO_TRAIL,
+	WELDING_COLOR,
+	WELDING_SPARKS
+} from '$lib/data/orbitalVelocity/effects';
 import type {
 	Hardpoint,
 	LinearColor,
@@ -34,6 +40,7 @@ import { graphics, isCalm } from './graphics';
 import {
 	atRest,
 	buildShipMesh,
+	hasMovingParts,
 	deleteModel,
 	DETAIL_LEVELS,
 	SHIP_FLOATS,
@@ -69,6 +76,8 @@ const GLOW_REACH = 4.4;
 /** The fewest pixels long a ship has to be for each of `DETAIL_LEVELS`, with the detail set to high. */
 const DETAIL_PIXELS = [240, 100, 0];
 const IDLE_GLOW = 0.16;
+/** How often each of a ship's welders throws sparks, in bursts per second. */
+const SPARK_BURSTS = 0.35;
 /** Pixels across a patch of haze, and how long one takes to drift by. */
 const HAZE_PATCH = 260;
 const HAZE_DRIFT_MS = 24000;
@@ -92,6 +101,8 @@ uniform vec4 uMount;
 uniform float uAim;
 /** How far the parts that spin have turned around y. */
 uniform float uSpin;
+/** Parts that turn flat on the deck: the x and y of the line they turn around, and how far they have turned. */
+uniform vec3 uTurn;
 /** A weapon's barrels turning around their own line: radians, and where that line crosses x and z. */
 uniform vec3 uRoll;
 /** A piece that has come off a wreck: turned by uTumble around uPivot, then moved by uDrift. */
@@ -122,9 +133,11 @@ void main() {
 	float t = cos(uSpin);
 	float u = sin(uSpin);
 	mat3 spin = mat3(t, 0.0, u, 0.0, 1.0, 0.0, -u, 0.0, t);
-	vec3 loose = uTumble * (vObject - uPivot) + uPivot + uDrift;
+	mat2 turn = mat2(cos(uTurn.z), -sin(uTurn.z), sin(uTurn.z), cos(uTurn.z));
+	vec3 turned = vec3(turn * (vObject.xy - uTurn.xy) + uTurn.xy, vObject.z);
+	vec3 loose = uTumble * (turned - uPivot) + uPivot + uDrift;
 	vec3 p = uRotation * (spin * loose);
-	vNormal = uRotation * (spin * (uTumble * vObjectNormal));
+	vNormal = uRotation * (spin * (uTumble * vec3(turn * vObjectNormal.xy, vObjectNormal.z)));
 	vColor = aColor;
 	vLook = aLook;
 	vPoint = p;
@@ -182,6 +195,11 @@ ${SURFACE_GLSL}
 ${CAST_GLSL}
 
 /** Where this is on the hull, with both sides of the ship the same. */
+/** A repeatable number from 0 to 1. */
+float chance(float n) {
+	return fract(sin(n * 91.3458) * 47453.5453);
+}
+
 vec2 onHull() {
 	vec3 side = abs(vObjectNormal);
 	vec3 p = vec3(abs(vObject.x), vObject.yz);
@@ -380,7 +398,17 @@ void main() {
 	if (material >= 4) lit = machinery(lit, material);
 
 	float lamp = vLook.y;
-	if (lamp > 4.5) {
+	if (lamp > 5.5) {
+		// Each part keeps its own pace, and its twin on the other side another.
+		float own = fract(lamp) * 2.5 + step(0.0, vObject.x) * 0.37;
+		if (lamp > 6.5) {
+			float busy = step(0.55, chance(own * 17.0 + floor(uTime * 0.4 + own * 5.0)));
+			lamp = 2.2 * busy * step(0.45, chance(own * 3.0 + floor(uTime * 24.0)));
+		} else {
+			float beat = floor(uTime * (0.5 + 1.8 * chance(own)) + own * 9.0);
+			lamp = 0.05 + 0.95 * step(0.45, chance(own * 31.0 + beat));
+		}
+	} else if (lamp > 4.5) {
 		// Dark steel that glows for a moment after each shot.
 		lit = vec3(dot(lit, vec3(0.3, 0.6, 0.1))) * 0.42;
 		lamp = 1.5 * uFired;
@@ -445,6 +473,8 @@ interface BuiltShip {
 	meshes: (ModelMesh | undefined)[];
 	/** The same for the parts that spin. */
 	spinners: (ModelMesh | undefined)[];
+	/** The same for the parts that turn on the deck: one mesh, and where each group ends in it. */
+	turners: ({ mesh: ModelMesh; ends: number[] } | undefined)[];
 	heights?: WebGLTexture;
 	/** What other ships are shaded by, made when it's first drawn with shadows on. */
 	outline?: WebGLTexture;
@@ -686,6 +716,7 @@ export class ShipRenderer {
 			'uMount',
 			'uAim',
 			'uSpin',
+			'uTurn',
 			'uRoll',
 			'uFired',
 			'uAccent',
@@ -833,11 +864,11 @@ export class ShipRenderer {
 			old && old.fit === fit && JSON.stringify(old.look.details) === JSON.stringify(look.details);
 		const shape = same ? old.shape : fitted(model.build(look.details), outfits, stats);
 		const vertices = buildShipMesh(shape, look.colors);
-		const whole = shape.spinning ? buildShipMesh(atRest(shape), look.colors) : vertices;
+		const whole = hasMovingParts(shape) ? buildShipMesh(atRest(shape), look.colors) : vertices;
 		return this.store(key, look, fit, shape, vertices, whole);
 	}
 
-	/** Hands a ship's mesh to the graphics card and keeps it. `whole` has its spinning parts at rest. */
+	/** Hands a ship's mesh to the graphics card and keeps it. `whole` has the parts that spin or turn at rest. */
 	private store(
 		key: string,
 		look: ShipLook,
@@ -853,6 +884,7 @@ export class ShipRenderer {
 			reach: reachOf(whole, shape),
 			meshes: [uploadShip(this.gl, vertices)],
 			spinners: [],
+			turners: [],
 			shell: null
 		};
 		this.built.set(key, built);
@@ -862,6 +894,7 @@ export class ShipRenderer {
 	private discard({
 		meshes,
 		spinners,
+		turners,
 		shell,
 		heights,
 		outline,
@@ -876,7 +909,8 @@ export class ShipRenderer {
 		if (shell) this.shields.discard(shell);
 		const guns = Object.values(batteries).flatMap(meshesOf);
 		const loose = pieces.map(({ mesh }) => mesh);
-		for (const mesh of [...meshes, ...spinners, ...guns, ...loose])
+		const turning = turners.map((turner) => turner?.mesh);
+		for (const mesh of [...meshes, ...spinners, ...turning, ...guns, ...loose])
 			if (mesh) deleteModel(this.gl, mesh);
 	}
 
@@ -931,6 +965,24 @@ export class ShipRenderer {
 			this.gl,
 			buildShipMesh({ ...shape, parts, engines: [] }, look.colors, DETAIL_LEVELS[level])
 		));
+	}
+
+	/** The parts of a ship that turn on its deck, if it has any, all in one mesh. */
+	private turnersFor({ look, shape, turners }: BuiltShip, level: number) {
+		if (!shape.turning?.length) return null;
+		return (turners[level] ??= (() => {
+			const groups = shape.turning!.map(({ parts }) =>
+				buildShipMesh({ ...shape, parts, engines: [] }, look.colors, DETAIL_LEVELS[level])
+			);
+			const data = new Float32Array(groups.reduce((sum, group) => sum + group.length, 0));
+			let filled = 0;
+			const ends = groups.map((group) => {
+				data.set(group, filled);
+				filled += group.length;
+				return filled / SHIP_FLOATS;
+			});
+			return { mesh: uploadShip(this.gl, data), ends };
+		})());
 	}
 
 	/** Eases a ship's engines and roll. Both follow from its updates, so other players' ships get them too. */
@@ -1060,6 +1112,21 @@ export class ShipRenderer {
 			trail.push(now, x * scale, -y * scale, outX, -outY, push * flicker);
 			if (trail.lit) effects.trail(trail, ship.x, ship.y, radius * scale * 1.6, exhaust.color);
 		});
+
+		if (isCalm() || !shape.sparks) return;
+		for (const at of shape.sparks) {
+			if (Math.random() > seconds * SPARK_BURSTS) continue;
+			const [x, y] = this.place(at);
+			effects.burst(WELDING_SPARKS, {
+				x: ship.x + x * scale,
+				y: ship.y - y * scale,
+				vx: ship.vx,
+				vy: ship.vy,
+				heading: Math.random() * Math.PI * 2,
+				color: WELDING_COLOR,
+				count: 3 + Math.random() * 5
+			});
+		}
 	}
 
 	/**
@@ -1303,6 +1370,18 @@ export class ShipRenderer {
 				gl.bindVertexArray(spinner.vertices);
 				gl.drawArrays(gl.TRIANGLES, 0, spinner.count);
 				gl.uniform1f(this.uniforms['hull.uSpin'], 0);
+			}
+			const turners = whole && this.turnersFor(built, level);
+			if (turners) {
+				const seconds = isCalm() || !powered ? 0 : performance.now() / 1000;
+				gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
+				gl.bindVertexArray(turners.mesh.vertices);
+				shape.turning!.forEach(({ at, speed }, i) => {
+					const from = turners.ends[i - 1] ?? 0;
+					gl.uniform3f(this.uniforms['hull.uTurn'], ...at, (seconds * speed) % (Math.PI * 2));
+					gl.drawArrays(gl.TRIANGLES, from, turners.ends[i] - from);
+				});
+				gl.uniform3f(this.uniforms['hull.uTurn'], 0, 0, 0);
 			}
 			if (cull) gl.disable(gl.CULL_FACE);
 		}

@@ -122,7 +122,10 @@ export type ShipClassId =
 	| 'space-robot'
 	| 'brick'
 	| 'defense-platform'
-	| 'drone';
+	| 'drone'
+	| 'fender-drone'
+	| 'spar-drone'
+	| 'mole-drone';
 
 /** Who a ship flies for, which sets the color of its markings. */
 export type FactionId =
@@ -472,8 +475,10 @@ interface PartBase {
 	/**
 	 * Glows on its own, like a navigation light. On a weapon, `pulse` swells and fades as a charge
 	 * does, `flow` runs toward the muzzle in bands, and `fired` is dark until the weapon fires.
+	 * `blips` goes on and off at its own pace, like one lamp in a bank of indicators, and `arc`
+	 * flashes in fits, like welding.
 	 */
-	light?: 'steady' | 'blink' | 'pulse' | 'flow' | 'fired';
+	light?: 'steady' | 'blink' | 'pulse' | 'flow' | 'fired' | 'blips' | 'arc';
 	/** 0 is matte, 1 is glass. */
 	gloss?: number;
 	/** Drawn as folded sheet metal in a frame. Only for boxes. */
@@ -611,6 +616,10 @@ export interface ShipShape {
 	parts: ModelPart[];
 	/** Parts that turn around the ship's long axis, and how fast, in radians per second. */
 	spinning?: { parts: ModelPart[]; speed: number };
+	/** Parts that turn flat on the deck, like a radar: around a line straight up through `at`, in radians per second. */
+	turning?: { parts: ModelPart[]; at: [number, number]; speed: number }[];
+	/** Places that throw off a few sparks now and then, like a welder at work. */
+	sparks?: Hardpoint['at'][];
 	engines: ShipEngine[];
 	retros?: ShipRetro[];
 	/** Shades the underside like the decks of large ships, for one with detail there. */
@@ -1269,6 +1278,8 @@ export interface Outfit {
 	weapon: WeaponId | null;
 	/** Only fits ships with this flag. */
 	needs?: keyof ShipFlags;
+	/** The only ships it goes on, for a weapon built into one design. Any ship with the hardpoint if left out. */
+	onlyOn?: ShipClassId[];
 	/** The lowest tech level of a port that sells it. Worked out from its price if left out. */
 	tech?: number;
 	/** The class of ship it's made for. Worked out from its weight if left out. */
@@ -2064,6 +2075,32 @@ export interface PlanetLook {
 	rings: PlanetRings | null;
 	/** Null for a planet that nobody lives on, or that keeps its lights off. */
 	cities: PlanetCities | null;
+	moonlets: PlanetMoonlets | null;
+}
+
+/**
+ * Rocks and wreckage that circle a planet for show. They're part of how it looks: nothing can
+ * target, hit or land on them. Distances are in planet radii and angles in radians.
+ */
+export interface PlanetMoonlets {
+	seed: number;
+	count: number;
+	/** The nearest and the furthest any of them is from the planet's middle. */
+	inner: number;
+	outer: number;
+	/** The radius of the largest. Most are much smaller. */
+	size: number;
+	/** How far their paths lean out of one plane: 0 is a flat disc and 1 is all around the planet. */
+	spread: number;
+	/** Radians per second at the inner edge. Further out they go slower, and below 0 the other way. */
+	speed: number;
+	/** How many are wreckage rather than rock, 0 to 1. */
+	scrap: number;
+	/** Leans their plane toward the viewer, away from the planet's equator. */
+	tilt: number;
+	/** Turns it clockwise on screen. */
+	angle: number;
+	colors: Record<'rock' | 'scrap', LinearColor>;
 }
 
 /** Built-up areas on dry land, which light up at night. */

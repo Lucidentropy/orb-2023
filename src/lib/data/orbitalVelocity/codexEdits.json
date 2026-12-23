@@ -126,8 +126,12 @@
 			"purpose": "Fleet flagship"
 		},
 		"breakwater": {
-			"purpose": "Fleet carrier and artillery support"
+			"purpose": "Fleet carrier and broadside artillery ship"
 		},
+		"drone": { "purpose": "Carrier gun drone" },
+		"fender-drone": { "purpose": "Carrier point defense drone" },
+		"spar-drone": { "purpose": "Carrier beam drone" },
+		"mole-drone": { "purpose": "Carrier missile drone" },
 		"dinghy": {
 			"purpose": "Escape pod"
 		},

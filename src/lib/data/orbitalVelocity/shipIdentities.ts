@@ -69,7 +69,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	dreadnought:
 		'A fleet flagship the size of a district: two long prongs around a launch deck, stepped armored decks, gun batteries down both sides, a command tower and a massive drum-engine block.',
 	breakwater:
-		'A fleet carrier and artillery ship: launch lanes down both sides, drone works along its spine, an island crowded with radar and four huge artillery turrets.',
+		'A fleet carrier and artillery ship: launch lanes down both sides, a citadel amidships with four frighteningly large artillery turrets trained out to the sides, drone works fore and aft of it, an island crowded with radar set well aft, and a row of drive bells under an armored hood.',
 	spearhead:
 		'A colossal flying arrowhead with a long hangar down its back, crowded with deck detail and fighters, overwhelming in scale.',
 	dinghy:

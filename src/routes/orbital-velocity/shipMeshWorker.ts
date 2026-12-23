@@ -12,7 +12,7 @@ import type {
 	ShipShape,
 	ShipStats
 } from '$lib/types/orbitalVelocity';
-import { atRest, buildShipMesh } from './modelMesh';
+import { atRest, buildShipMesh, hasMovingParts } from './modelMesh';
 
 export interface MeshRequest {
 	id: number;
@@ -23,7 +23,7 @@ export interface MeshRequest {
 	stats: ShipStats;
 }
 
-/** `whole` has the spinning parts where they start out, for ships that have any. */
+/** `whole` has the parts that spin or turn where they start out, for ships that have any. */
 export type MeshReply =
 	| { id: number; shape: ShipShape; vertices: Float32Array; whole: Float32Array | null }
 	| { id: number; failed: string };
@@ -33,7 +33,7 @@ onmessage = ({ data }: MessageEvent<MeshRequest>) => {
 	try {
 		const shape = fitted(SHIPS[ship].model.build(details), outfits, stats);
 		const vertices = buildShipMesh(shape, colors);
-		const whole = shape.spinning ? buildShipMesh(atRest(shape), colors) : null;
+		const whole = hasMovingParts(shape) ? buildShipMesh(atRest(shape), colors) : null;
 		const reply: MeshReply = { id, shape, vertices, whole };
 		postMessage(reply, { transfer: [vertices.buffer, ...(whole ? [whole.buffer] : [])] });
 	} catch (err) {

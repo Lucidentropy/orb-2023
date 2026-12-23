@@ -46,6 +46,9 @@ export type KitId =
 	| 'siege'
 	| 'support'
 	| 'drones'
+	| 'screens'
+	| 'lances'
+	| 'racks'
 	| 'wing'
 	| 'guard';
 
@@ -132,6 +135,17 @@ const KITS: Record<KitId, Kit> = {
 		bays: ['repair-turret', 'repair-turret', 'point-defense']
 	},
 	drones: { gun: ['laser', 'pulse-laser', 'autocannon', 'rotary-cannon'], turret: [], launcher: 0 },
+	/** Drones that guard their carrier: a point defense turret, and interceptors in a bay. */
+	screens: {
+		gun: [],
+		turret: ['point-defense'],
+		launcher: 0,
+		bays: ['interceptor-launcher', 'point-defense']
+	},
+	/** Drones built around one beam. */
+	lances: { gun: ['particle-beam', 'heavy-laser'], turret: [], launcher: 0 },
+	/** Drones that are a pair of missile racks. */
+	racks: { gun: ['rocket-pod', 'dart-launcher', 'hornet-pod'], turret: [], launcher: 0 },
 	/** Fighters launched from a carrier. */
 	wing: {
 		gun: ['laser', 'pulse-laser', 'autocannon'],
@@ -435,6 +449,9 @@ const BAY_CLOSE: OutfitId[] = [
 	'emp-torpedo-tube'
 ];
 
+/** Craft that carry only what's on their hardpoints. */
+const NO_BAYS: KitId[] = ['drones', 'lances', 'racks', 'wing'];
+
 /**
  * The launch bays of a ship that nobody is playing: launchers in the hull, past its hardpoints, that
  * it only opens up with once it's fighting. They aren't drawn, and fire from the hull as turrets do.
@@ -450,7 +467,7 @@ export function npcBays(
 	const ship = SHIPS[id];
 	const { length } = ship.stats;
 	if (kitId === 'guard') return guardBays(random);
-	if (kitId === 'drones' || kitId === 'wing') return [];
+	if (kitId && NO_BAYS.includes(kitId)) return [];
 	const fighter = length < BAYS_FROM;
 	if (fighter && !FIGHTER_BAYS.includes(temperamentOf(ship, faction).id)) return [];
 	const large = length >= LARGE;

@@ -128,8 +128,8 @@ export const escortGreeting = ({ kind }: Pick<SavedEscort, 'kind'>) =>
 
 /** Whether a ship can fly with a pilot at all. */
 export function canEscort(shipClass: ShipClassId): boolean {
-	const { flags } = SHIPS[shipClass];
-	return shipClass !== 'drone' && !flags.stationary && !flags.untargetable;
+	const { flags, crew } = SHIPS[shipClass];
+	return crew !== 0 && !flags.stationary && !flags.untargetable;
 }
 
 /** The ships a pilot looking for work in a bar might have, each with how common it is. */

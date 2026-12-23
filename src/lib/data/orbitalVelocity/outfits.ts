@@ -591,9 +591,11 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'turrets',
 		name: 'Artillery battery',
 		description:
-			'Three very long guns in a slow turret that only turns a little way. It fires all three in a row, and the shells reach across most of a system.',
+			'Three very long guns in a slow turret that only turns a little way, so the ship has to come about to aim it. It fires all three in a row, and the shells reach across most of a system. Only the Breakwater is heavy enough to stand the recoil.',
 		mass: 70,
 		price: 1400000,
+		sizeClass: 'capital',
+		onlyOn: ['breakwater'],
 		mount: 'heavy',
 		weapon: 'artillery',
 		effects: {}
@@ -1467,8 +1469,9 @@ export const OUTFIT_GROUPS: Record<OutfitGroup, string> = {
 };
 
 /** Whether a ship is built in a way that takes an outfit, whatever room it has left. */
-export function canCarry(id: ShipClassId, { needs, effects }: Outfit): boolean {
+export function canCarry(id: ShipClassId, { needs, effects, onlyOn }: Outfit): boolean {
 	const { flags } = SHIPS[id];
+	if (onlyOn && !onlyOn.includes(id)) return false;
 	if (effects.retroThrusters && flags.hasRetroThrusters) return false;
 	if (effects.inertiaDampeners && flags.hasInertiaDampeners) return false;
 	return !needs || flags[needs];
@@ -1629,6 +1632,13 @@ export function stockFit(id: ShipClassId): ShipFit {
 	return { mounts, outfits: [] };
 }
 
+/** Whether an outfit can sit on a mount of this kind. Launchers also go on turrets, as large ships in traffic carry them. */
+function fitsMount(outfit: Outfit, mount: MountKind): boolean {
+	if (outfit.mount === mount) return true;
+	const launcher = !!outfit.weapon && !!WEAPONS[outfit.weapon].secondary;
+	return launcher && outfit.mount === 'gun' && mount === 'turret';
+}
+
 /** Reads what a ship is fitted with, or null if it isn't something the class can carry. */
 export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 	if (!isObject(value) || !Array.isArray(value.mounts) || !Array.isArray(value.outfits))
@@ -1639,7 +1649,8 @@ export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 	const mounts: (OutfitId | null)[] = [];
 	for (const [i, { mount }] of hardpoints.entries()) {
 		const outfit = given[i] ?? null;
-		if (outfit !== null && (!isOutfit(outfit) || OUTFITS[outfit].mount !== mount)) return null;
+		if (outfit !== null && (!isOutfit(outfit) || !fitsMount(OUTFITS[outfit], mount))) return null;
+		if (outfit !== null && OUTFITS[outfit].onlyOn?.includes(id) === false) return null;
 		mounts.push(outfit);
 	}
 	const outfits: OutfitId[] = [];

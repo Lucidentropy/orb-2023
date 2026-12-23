@@ -315,11 +315,25 @@ const GUARD_LEASH = 600;
  * Carriers whose craft differ from what their size gives them: smaller ships built around
  * fighters, and how many of their craft guard them.
  */
-const WINGS: Partial<Record<ShipClassId, { fighters?: boolean; guards?: number }>> = {
+const WINGS: Partial<
+	Record<ShipClassId, { fighters?: boolean; guards?: number; craft?: ShipClassId[] }>
+> = {
 	caravan: { fighters: true, guards: 0.5 },
 	caliper: { fighters: true },
 	jawbone: { fighters: true, guards: 0 },
-	'the-orb': { fighters: true }
+	'the-orb': { fighters: true },
+	// Its works turn out every kind of drone, in this order over and over.
+	breakwater: {
+		fighters: false,
+		craft: ['drone', 'fender-drone', 'drone', 'spar-drone', 'mole-drone']
+	}
+};
+
+/** What each kind of drone is armed from. Fender drones stay by their carrier as guards. */
+const DRONE_KITS: Partial<Record<ShipClassId, KitId>> = {
+	'fender-drone': 'screens',
+	'spar-drone': 'lances',
+	'mole-drone': 'racks'
 };
 
 /**
@@ -330,6 +344,7 @@ export function wingOf(shipClass: ShipClassId): {
 	most: number;
 	fighters: boolean;
 	guards: number;
+	craft?: ShipClassId[];
 } {
 	const { flags, stats } = SHIPS[shipClass];
 	if (!flags.canHaveHangarBay) return { most: 0, fighters: false, guards: 0 };
@@ -337,7 +352,7 @@ export function wingOf(shipClass: ShipClassId): {
 	const fighters = wing?.fighters ?? stats.length >= FIGHTERS_FROM;
 	const each = fighters ? FIGHTER_EVERY : DRONE_EVERY;
 	const most = Math.min(MOST_DRONES, Math.max(2, Math.round(stats.length / each)));
-	return { most, fighters, guards: wing?.guards ?? GUARDS };
+	return { most, fighters, guards: wing?.guards ?? GUARDS, craft: wing?.craft };
 }
 
 /** Where a carrier's craft wait off its side, for the bay it came out of. */
@@ -1200,7 +1215,7 @@ export class NpcCombat {
 		faction: FactionId | undefined,
 		friendly: boolean
 	): boolean {
-		const { most, fighters, guards } = wingOf(carrier.shipClass);
+		const { most, fighters, guards, craft: kinds } = wingOf(carrier.shipClass);
 		if (!most || this.time < carrier.nextLaunch) return false;
 		const craft = this.craftOf(carrier);
 		for (const one of craft)
@@ -1209,7 +1224,11 @@ export class NpcCombat {
 		if (craft.length >= most) return false;
 		carrier.nextLaunch = this.time + LAUNCH_GAP * (fighters ? 1.6 : 1);
 		const n = ++carrier.launched;
-		const shipClass = fighters ? WING[Math.floor(Math.random() * WING.length)] : 'drone';
+		const shipClass = kinds
+			? kinds[(n - 1) % kinds.length]
+			: fighters
+				? WING[Math.floor(Math.random() * WING.length)]
+				: 'drone';
 		const id = `${fighters ? 'wing' : 'drone'}-${carrier.id}-${n}`;
 		const side = n % 2 ? 1 : -1;
 		const { length } = SHIPS[carrier.shipClass].stats;
@@ -1230,13 +1249,11 @@ export class NpcCombat {
 			jumping: false
 		};
 		// Spreads the guards evenly through the launches.
-		const guard = Math.round(n * guards) > Math.round((n - 1) * guards);
-		const drone = this.fighter(
-			id,
-			shipClass,
-			faction,
-			guard ? 'guard' : fighters ? 'wing' : 'drones'
-		);
+		const guard = kinds
+			? shipClass === 'fender-drone'
+			: Math.round(n * guards) > Math.round((n - 1) * guards);
+		const kit = DRONE_KITS[shipClass] ?? (guard ? 'guard' : fighters ? 'wing' : 'drones');
+		const drone = this.fighter(id, shipClass, faction, kit);
 		const kind = `${guard ? 'guard ' : ''}${fighters ? 'fighter' : 'drone'}`;
 		drone.info = { name: `${name} ${kind} ${n}`, faction };
 		Object.assign(drone, {

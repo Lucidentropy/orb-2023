@@ -1,5 +1,10 @@
-import type { Hardpoint, ModelPart } from '$lib/types/orbitalVelocity';
-import { block, plate, slab, lathe, retroDrive, MIRROR, pair } from './shipParts';
+import type {
+	Hardpoint,
+	ModelPart,
+	ShipEngine,
+	ShipShape
+} from '$lib/types/orbitalVelocity';
+import { block, plate, slab, lathe, retroDrive, MIRROR, pair, type ShipDesign } from './shipParts';
 import { beam, sheet, type Point, type Paint } from './solidParts';
 import { design } from './sund';
 
@@ -19,23 +24,59 @@ const LAUNCH_DECKS: Span[] = [
 const LANE_FROM = 0.236;
 const EDGE = 0.448;
 const LANE_PITCH = 0.013;
-/** The forward pair of artillery turrets on the centerline, the second firing over the first. */
-const BOW_GUNS: [number, number][] = [
-	[0.845, 0.14],
-	[0.668, 0.178]
-];
-const SPONSON: Point = [0.372, 0.462, 0.136];
-const ARTILLERY = 0.06;
+/** The citadel amidships, from its forward end to its after one, and the top of its gun deck. */
+const CITADEL: Span = [0.395, -0.075];
+const GUN_DECK = DECK + 0.052;
+/**
+ * The broadside: two pairs of artillery turrets, back to back across the middle line and trained
+ * out over the launch decks. Each is `BATTERY_OUT` from the middle, at these places along the ship.
+ */
+const BATTERIES = [0.285, 0.035];
+const BATTERY_OUT = 0.088;
+const BATTERY_HIGH = DECK + 0.075;
+const ARTILLERY = 0.11;
 const ARTILLERY_ARC = 0.75;
+/** Where the stern ends and the drive bells begin. */
+const STERN = -0.905;
+/** Each drive bell: how far out, how high and how big. */
+const DRIVES: [number, number, number][] = [
+	[0, 0, 0.06],
+	[0.135, 0, 0.046],
+	[0.224, 0.026, 0.021],
+	[0.224, -0.03, 0.021]
+];
+const JET = 0.0055;
 
-export const BREAKWATER = design(
+const carrier = design(
 	'breakwater',
 	'Breakwater',
 	6,
-	'A fleet carrier with launch lanes down both sides, drone works along its spine and an island crowded with radar to keep track of the traffic. Four artillery turrets cover the bow and both beams from very far away.',
+	'A fleet carrier with launch lanes down both sides, drone works at both ends of its spine and an island crowded with radar to keep track of the traffic. Its middle is a citadel for four artillery turrets, two to a side, that reach across most of a system.\n\nNo other hull carries guns this size. A broadside shoves the ship that fires it sideways, and anything lighter than a Breakwater is pushed off its course, or turned right around. Here the two guns of a pair are braced back to back on one frame through the keel, and rows of small thrusters along the deck edge push against each salvo. The turrets only turn a little way, so the whole ship has to come about to bring them to bear.',
 	'Slots',
 	({ parts, box, panel, link, battery, finish }, e) => {
 		const turrets: Hardpoint['at'][] = [];
+		const turning: NonNullable<ShipShape['turning']> = [];
+		const sparks: Hardpoint['at'][] = [];
+		/** Something that turns on the deck at `x` and `y`, and its twin on the other side turning the other way. */
+		function turns(x: number, y: number, speed: number, make: (side: number) => ModelPart[]) {
+			for (const side of x ? [1, -1] : [1])
+				turning.push({ parts: make(side), at: [x * side, y], speed: speed * side });
+		}
+		/** A row of indicator lamps `across` the ship or along it, each going on and off at its own pace. */
+		function blips(x: number, y: number, z: number, count: number, across = true, gap = 0.0034) {
+			for (let i = 0; i < count; i++) {
+				const d = (i - (count - 1) / 2) * gap;
+				fine(
+					block(
+						i % 3 ? 'windows' : 'accent',
+						across ? [x + d, y, z] : [x, y + d, z],
+						[0.0018, 0.0018, 0.0018],
+						{ light: 'blips' }
+					),
+					x
+				);
+			}
+		}
 		const fine = (part: ModelPart, x: number) => {
 			part.closeUp = true;
 			if (x) part.mirror = true;
@@ -124,26 +165,28 @@ export const BREAKWATER = design(
 			fine(block('plating', [x, y, top - high * 0.12], [w * 1.6, w * 1.6, 0.003]), x);
 			fine(block('trim', [x, y, top - high * 0.05], [w * 5, 0.0012, 0.0012]), x);
 			fine(block('trim', [x, y, top - high * 0.3], [w * 3.6, 0.0012, 0.0012]), x);
-			// The search array leans back a little, turned to whichever way the tower watches.
-			const [c, s] = [Math.cos(face), Math.sin(face)];
-			const across = (u: number, v: number, h: number): Point => [
-				x + u * c - v * s,
-				y + u * s + v * c,
-				top + h
-			];
-			parts.push(
-				sheet(
-					'plating',
-					[
-						across(-w * 2.2, 0, 0.001),
-						across(w * 2.2, 0, 0.001),
-						across(w * 2.2, -0.0025, 0.009),
-						across(-w * 2.2, -0.0025, 0.009)
-					],
-					0.0012,
-					more
-				)
-			);
+			// The search array leans back a little, and starts out turned to `face`. Taller towers turn slower.
+			turns(x, y, 0.9 - high * 3.5, (side) => {
+				const [c, s] = [Math.cos(face * side), Math.sin(face * side)];
+				const across = (u: number, v: number, h: number): Point => [
+					x * side + u * c - v * s,
+					y + u * s + v * c,
+					top + h
+				];
+				return [
+					sheet(
+						'plating',
+						[
+							across(-w * 2.2, 0, 0.001),
+							across(w * 2.2, 0, 0.001),
+							across(w * 2.2, -0.0025, 0.009),
+							across(-w * 2.2, -0.0025, 0.009)
+						],
+						0.0012,
+						{ closeUp: true }
+					)
+				];
+			});
 			lamp(x, y, top + 0.011, 0.0022, 'blink');
 		}
 		/** A radar dome on a short tower. */
@@ -217,6 +260,17 @@ export const BREAKWATER = design(
 						block('windows', [x, a + tooth + 0.0009, z + 0.0012], [w * 0.84, 0.0006, 0.0012], {
 							light: 'steady'
 						}),
+						x
+					);
+				// A welder at work under some of the north lights.
+				else if (i % 3 === 0)
+					fine(
+						block(
+							'windows',
+							[x + w * (0.3 - (i % 4) * 0.2), a + tooth + 0.0009, z + 0.0012],
+							[w * 0.14, 0.0008, 0.0016],
+							{ light: 'arc' }
+						),
 						x
 					);
 			}
@@ -327,16 +381,19 @@ export const BREAKWATER = design(
 			DECK + 0.022,
 			0.95
 		);
-		for (const [y, z] of BOW_GUNS) {
-			parts.push(
-				plate('nozzles', ring(0, y, 0.058, 16), [DECK + 0.02, z - 0.012]),
-				plate('plating', ring(0, y, 0.054, 16), [z - 0.012, z - 0.002], { top: 0.96 }),
-				plate('trim', ring(0, y, 0.05, 16), [z - 0.002, z], { closeUp: true })
-			);
-			for (let k = 0; k < 16; k++) {
-				const [a, b] = ring(0, y, 0.057, 16)[k];
-				if (a > 0) fine(block('trim', [a, b, z - 0.008], [0.003, 0.003, 0.008]), a);
+		// A wave wall across the foredeck, and behind it rows of launch cells under armored hatches.
+		parts.push(
+			beam('plating', [0, 0.925, DECK + 0.03], [0.108, 0.8, DECK + 0.03], 0.004, 0.004, MIRROR, 2.6)
+		);
+		for (let i = 0; i < 9; i++) {
+			const y = 0.84 - i * 0.026;
+			for (const x of [0.014, 0.04, 0.066, 0.092]) {
+				if (x > 0.02 + (0.925 - y) * 0.86) continue;
+				box('nozzles', x, y, DECK + 0.023, 0.021, 0.021, 0.003, 0, true);
+				box('plating', x, y, DECK + 0.0252, 0.017, 0.017, 0.002, 0.003, true);
+				box('trim', x, y + 0.0092, DECK + 0.0258, 0.012, 0.0014, 0.0014, 0, true);
 			}
+			if (i % 3 === 1) blips(0.112, y, DECK + 0.0232, 4, false);
 		}
 		// The forward fire control tower, with its directors and search arrays.
 		parts.push(
@@ -370,11 +427,86 @@ export const BREAKWATER = design(
 			defense(x, y, DECK + 0.008);
 		radar(0.3, 0.75, DECK + 0.008, 0.045, 0.004, 0.4);
 
-		// A sponson on each beam carries the third and fourth artillery turrets.
-		const [sx, sy, sz] = SPONSON;
-		panel('hull', ring(sx, sy, 0.06, 12), DECK - 0.02, sz - 0.012, 0.92);
-		panel('plating', ring(sx, sy, 0.05, 12), sz - 0.012, sz - 0.002, 0.96);
-		fine(plate('trim', ring(sx, sy, 0.046, 12), [sz - 0.002, sz]), sx);
+		// The citadel: sloped armor around a gun deck, with the four barbettes standing out of it.
+		const [front, back] = CITADEL;
+		const walls = (w: number, inset: number, cut: number): Span[] => [
+			[0, front - inset],
+			[w - cut, front - inset],
+			[w, front - inset - cut],
+			[w, back + inset + cut],
+			[w - cut, back + inset],
+			[0, back + inset]
+		];
+		panel('hull', walls(0.186, 0, 0.036), DECK, DECK + 0.03, 0.95);
+		panel('plating', walls(0.178, 0.008, 0.03), DECK + 0.03, GUN_DECK, 0.97);
+		panel('nozzles', walls(0.172, 0.014, 0.028), GUN_DECK, GUN_DECK + 0.0012);
+		for (let y = back + 0.05; y < front - 0.04; y += 0.03) {
+			box('plating', 0.185, y, DECK + 0.015, 0.004, 0.024, 0.02, 0.001, true);
+			box('windows', 0.1875, y, DECK + 0.024, 0.001, 0.016, 0.0016, 0, true);
+		}
+		for (const y of BATTERIES) {
+			const [x, z] = [BATTERY_OUT, BATTERY_HIGH];
+			parts.push(
+				plate('nozzles', ring(x, y, 0.091, 16), [GUN_DECK, z - 0.012], MIRROR),
+				plate('plating', ring(x, y, 0.087, 16), [z - 0.012, z - 0.002], { ...MIRROR, top: 0.96 }),
+				plate('trim', ring(x, y, 0.082, 16), [z - 0.002, z], { ...MIRROR, closeUp: true })
+			);
+			for (const [a, b] of ring(x, y, 0.09, 16))
+				if (a > 0.03) fine(block('trim', [a, b, z - 0.008], [0.004, 0.004, 0.008]), a);
+			// The recoil frame: a ram across the ship ahead of and behind each pair, which the two
+			// guns push against from opposite sides, and struts carrying the rest out to the deck.
+			for (const end of [-0.098, 0.098]) {
+				const at = y + end;
+				parts.push(
+					beam('plating', [-0.166, at, GUN_DECK + 0.01], [0.166, at, GUN_DECK + 0.01], 0.008),
+					block('nozzles', [0, at, GUN_DECK + 0.01], [0.05, 0.022, 0.022], { bevel: 0.004 })
+				);
+				for (const out of [0.05, 0.095, 0.14])
+					fine(block('hull', [out, at, GUN_DECK + 0.01], [0.006, 0.02, 0.02], { bevel: 0.003 }), 1);
+				link([0.164, at, GUN_DECK + 0.006], [0.192, at, DECK + 0.002], 0.006, 'hull');
+				lamp(0.166, at, GUN_DECK + 0.02, 0.002, 'blink');
+			}
+			// Shell hoists beside each barbette, under striped hatches.
+			for (const along of [-0.05, 0.05]) {
+				box('plating', 0.02, y + along, GUN_DECK + 0.003, 0.02, 0.026, 0.006, 0.002, true);
+				box('accent', 0.02, y + along, GUN_DECK + 0.0064, 0.014, 0.003, 0.001, 0, true);
+			}
+		}
+		// The gun director between the pairs, with a rangefinder arm out to each side.
+		const director = (BATTERIES[0] + BATTERIES[1]) / 2;
+		parts.push(
+			block('hull', [0, director, GUN_DECK + 0.03], [0.056, 0.044, 0.06], { bevel: 0.005 }),
+			block('plating', [0, director, GUN_DECK + 0.068], [0.04, 0.032, 0.016], { bevel: 0.004 }),
+			block('plating', [0, director, GUN_DECK + 0.082], [0.2, 0.011, 0.011], { bevel: 0.003 })
+		);
+		fine(block('trim', [0.1, director, GUN_DECK + 0.082], [0.006, 0.015, 0.015], { bevel: 0.003 }), 1);
+		fine(
+			block('windows', [0.1035, director, GUN_DECK + 0.082], [0.001, 0.008, 0.008], {
+				light: 'steady'
+			}),
+			1
+		);
+		for (const [face, wide] of [
+			[0.0225, 0.05],
+			[-0.0225, 0.05]
+		]) {
+			fine(
+				block('windows', [0, director + face, GUN_DECK + 0.04], [wide, 0.001, 0.01], {
+					surface: 'ports'
+				}),
+				0
+			);
+			for (const z of [0.016, 0.021, 0.026]) blips(0, director + face * 1.03, GUN_DECK + z, 12);
+		}
+		for (const z of [0.018, 0.026, 0.034, 0.042]) blips(0.0287, director, GUN_DECK + z, 9, false);
+		turns(0, director, 0.7, () => [
+			block('plating', [0, director, GUN_DECK + 0.094], [0.01, 0.01, 0.014], { round: true }),
+			block('plating', [0, director, GUN_DECK + 0.108], [0.072, 0.005, 0.014], { bevel: 0.0015 }),
+			block('trim', [0, director + 0.003, GUN_DECK + 0.108], [0.068, 0.001, 0.011], {
+				surface: 'radiator',
+				closeUp: true
+			})
+		]);
 
 		// Launch decks: lanes running out to the deck edge, fed by the drone works inboard.
 		for (const [front, back] of LAUNCH_DECKS) {
@@ -444,24 +576,19 @@ export const BREAKWATER = design(
 		defense(0.42, -0.52);
 
 		// The drone works along the spine, each one beside the feed lines it supplies.
+		works(0.07, [0.52, 0.4], 0.05);
+		works(0.15, [0.52, 0.4], 0.06, 0.03);
 		for (const span of [
-			[0.52, 0.4],
-			[0.385, 0.25],
-			[0.235, 0.095],
-			[0.08, -0.03]
-		] as Span[]) {
-			works(0.07, span, 0.05);
-			works(0.15, span, 0.06, 0.03);
-		}
-		for (const span of [
-			[-0.05, -0.2],
+			[-0.09, -0.2],
 			[-0.215, -0.36],
 			[-0.375, -0.52]
 		] as Span[])
 			works(0.155, span, 0.05, 0.028);
 		// Gantries over the works carry finished frames to the feed lines.
-		for (const y of [0.395, 0.245, 0.09, -0.21, -0.37]) {
-			for (const x of [0.04, 0.188]) {
+		for (const y of [0.53, -0.21, -0.37]) {
+			const inner = y > 0 ? 0.04 : 0.118;
+			const hoist = y > 0 ? 0.12 : 0.155;
+			for (const x of [inner, 0.188]) {
 				parts.push(
 					beam('trim', [x, y, DECK], [x, y, DECK + 0.042], 0.0016, 0.0016, {
 						mirror: true,
@@ -470,16 +597,21 @@ export const BREAKWATER = design(
 				);
 			}
 			parts.push(
-				beam('trim', [0.04, y, DECK + 0.042], [0.188, y, DECK + 0.042], 0.0018, 0.0018, {
+				beam('trim', [inner, y, DECK + 0.042], [0.188, y, DECK + 0.042], 0.0018, 0.0018, {
 					mirror: true,
 					closeUp: true
 				})
 			);
-			fine(block('accent', [0.12, y, DECK + 0.039], [0.012, 0.006, 0.004]), 1);
+			fine(block('accent', [hoist, y, DECK + 0.039], [0.012, 0.006, 0.004]), 1);
+			fine(
+				block('windows', [hoist, y, DECK + 0.0355], [0.004, 0.004, 0.002], { light: 'arc' }),
+				1
+			);
+			sparks.push([hoist, y, DECK + 0.034], [-hoist, y, DECK + 0.034]);
 		}
 		// The spine itself: a service trench between the works.
-		strip('nozzles', [-0.03, 0.03], [-0.02, 0.53], DECK + 0.0006);
-		for (let i = 0; i < 18; i++) {
+		strip('nozzles', [-0.03, 0.03], [0.4, 0.53], DECK + 0.0006);
+		for (let i = 0; i < 4; i++) {
 			const y = 0.515 - i * 0.03;
 			box('plating', 0, y, DECK + 0.004, 0.036, 0.022, 0.008, 0.002, true);
 			box('trim', 0.012, y, DECK + 0.0085, 0.003, 0.018, 0.0015, 0, true);
@@ -488,11 +620,11 @@ export const BREAKWATER = design(
 
 		// The island: five tiers of offices, flight control and fleet command under the main masts.
 		const tiers: [number, Span, number, Paint][] = [
-			[0.105, [-0.03, -0.4], 0.056, 'hull'],
-			[0.084, [-0.07, -0.37], 0.063, 'plating'],
-			[0.064, [-0.11, -0.33], 0.063, 'hull'],
-			[0.046, [-0.145, -0.295], 0.056, 'plating'],
-			[0.032, [-0.175, -0.262], 0.04, 'hull']
+			[0.105, [-0.15, -0.52], 0.056, 'hull'],
+			[0.084, [-0.19, -0.49], 0.063, 'plating'],
+			[0.064, [-0.23, -0.45], 0.063, 'hull'],
+			[0.046, [-0.265, -0.415], 0.056, 'plating'],
+			[0.032, [-0.295, -0.382], 0.04, 'hull']
 		];
 		const floorOf = (n: number) => DECK + tiers.slice(0, n).reduce((sum, [, , h]) => sum + h, 0);
 		/** A tier's outline, with its front corners cut back further than its rear ones. */
@@ -532,6 +664,8 @@ export const BREAKWATER = design(
 				);
 			}
 			strip('trim', [-w + 0.006, w - 0.006], [back + 0.006, back + 0.008], z + h + 0.0006);
+			// Status boards along each roof's edge.
+			if (n < 4) blips(w - 0.007, (front + back) / 2, z + h + 0.001, 6 + n * 2, false);
 		}
 		// Fleet command's wraparound glass.
 		const [cw, [cf, cb], ch] = tiers[4];
@@ -571,27 +705,27 @@ export const BREAKWATER = design(
 			);
 		}
 		const roof = cz + ch;
-		radar(0, -0.218, roof, 0.17, 0.009);
-		radar(0.02, -0.25, roof, 0.1, 0.004, 0.6);
-		radar(0.035, -0.155, floorOf(4), 0.08, 0.004, -0.4);
-		radar(0.05, -0.31, floorOf(3), 0.09, 0.0045, 0.9);
-		radar(0.068, -0.095, floorOf(2), 0.07, 0.004, -0.2);
-		radar(0.088, -0.05, floorOf(1), 0.05, 0.004, 0.3);
+		radar(0, -0.338, roof, 0.17, 0.009);
+		radar(0.02, -0.37, roof, 0.1, 0.004, 0.6);
+		radar(0.035, -0.275, floorOf(4), 0.08, 0.004, -0.4);
+		radar(0.05, -0.43, floorOf(3), 0.09, 0.0045, 0.9);
+		radar(0.068, -0.215, floorOf(2), 0.07, 0.004, -0.2);
+		radar(0.088, -0.17, floorOf(1), 0.05, 0.004, 0.3);
 		// The long-range air search array turns on a pedestal behind the masts.
 		const search = floorOf(4);
-		parts.push(
-			block('plating', [0, -0.28, search + 0.008], [0.012, 0.012, 0.016], { round: true }),
-			block('plating', [0, -0.28, search + 0.022], [0.09, 0.006, 0.016], { bevel: 0.002 })
-		);
-		fine(
-			block('trim', [0, -0.277, search + 0.022], [0.086, 0.001, 0.012], { surface: 'radiator' }),
-			0
-		);
-		radome(0.03, -0.316, floorOf(3), 0.009);
+		parts.push(block('plating', [0, -0.4, search + 0.008], [0.012, 0.012, 0.016], { round: true }));
+		turns(0, -0.4, 0.45, () => [
+			block('plating', [0, -0.4, search + 0.022], [0.09, 0.006, 0.016], { bevel: 0.002 }),
+			block('trim', [0, -0.397, search + 0.022], [0.086, 0.001, 0.012], {
+				surface: 'radiator',
+				closeUp: true
+			})
+		]);
+		radome(0.03, -0.436, floorOf(3), 0.009);
 		// Dish antennas on the second tier's corners.
 		for (const [y, toward] of [
-			[-0.09, 1],
-			[-0.35, -1]
+			[-0.21, 1],
+			[-0.47, -1]
 		] as const) {
 			const [x, z, r] = [0.062, floorOf(2), 0.012];
 			parts.push(
@@ -614,11 +748,11 @@ export const BREAKWATER = design(
 		}
 		// Whip antennas along the lower roofs.
 		for (const [y, z] of [
-			[-0.13, floorOf(1)],
-			[-0.2, floorOf(1)],
-			[-0.27, floorOf(1)],
-			[-0.16, floorOf(2)],
-			[-0.25, floorOf(2)]
+			[-0.25, floorOf(1)],
+			[-0.32, floorOf(1)],
+			[-0.39, floorOf(1)],
+			[-0.28, floorOf(2)],
+			[-0.37, floorOf(2)]
 		])
 			for (let i = 0; i < 4; i++) {
 				const x = (z > floorOf(1) ? 0.074 : 0.095) + (i % 2) * 0.004;
@@ -630,11 +764,11 @@ export const BREAKWATER = design(
 					})
 				);
 			}
-		defense(0.07, -0.05, floorOf(1));
-		defense(0.07, -0.385, floorOf(1));
+		defense(0.07, -0.17, floorOf(1));
+		defense(0.07, -0.505, floorOf(1));
 		defense(0.19, 0.535);
-		defense(0.19, 0.0875);
-		radome(0.1, -0.455, DECK, 0.012, 0.02);
+		defense(0.06, -0.112);
+		radome(0.215, -0.5, DECK, 0.012, 0.02);
 		radome(0.22, 0.7, DECK + 0.008, 0.012, 0.016);
 		radome(0.27, -0.86, DECK, 0.011, 0.016);
 
@@ -740,34 +874,114 @@ export const BREAKWATER = design(
 		radar(0.16, -0.8, DECK, 0.06, 0.0045, 0.3);
 		radar(0, -0.86, DECK, 0.075, 0.005);
 
-		const heavy = [
-			...BOW_GUNS.map(([y, z]): Omit<Hardpoint, 'mount'> => ({ at: [0, y, z], facing: 0 })),
-			{ at: SPONSON, facing: Math.PI / 2 },
-			{ at: [-SPONSON[0], SPONSON[1], SPONSON[2]] as Point, facing: -Math.PI / 2 }
-		].map((place) => ({
-			...place,
-			size: ARTILLERY,
-			arc: ARTILLERY_ARC,
-			outfit: 'artillery-battery' as const
-		}));
-
-		const built = finish(
-			e,
-			[
-				[0.13, -0.89, 0, 0.069],
-				[0.325, -0.866, 0.016, 0.057]
-			],
-			[
-				[0.212, 0.935, -0.013, 0.022],
-				...[0.36, 0.29, -0.263, -0.324].map((y): Jets[number] => [0.445, y, 0.077, 0.012, true])
-			],
-			[0.444, 0.525, 0.098]
+		const heavy = BATTERIES.flatMap((y) =>
+			[1, -1].map((side) => ({
+				at: [side * BATTERY_OUT, y, BATTERY_HIGH] as Point,
+				facing: (side * Math.PI) / 2,
+				size: ARTILLERY,
+				arc: ARTILLERY_ARC,
+				outfit: 'artillery-battery' as const
+			}))
 		);
+
+		// The engine house: the drive bells stand in a row under an armored hood, with fins between them.
+		panel(
+			'plating',
+			[
+				[0, -0.85],
+				[0.262, -0.85],
+				[0.256, STERN],
+				[0, STERN]
+			],
+			-0.07,
+			0.075
+		);
+		panel(
+			'hull',
+			[
+				[0, -0.9],
+				[0.268, -0.9],
+				[0.256, -0.932],
+				[0, -0.94]
+			],
+			0.078,
+			0.1,
+			0.97
+		);
+		for (let i = 0; i < 9; i++) {
+			const x = 0.014 + i * 0.027;
+			box('nozzles', x, -0.919, 0.1012, 0.018, 0.028, 0.0016, 0, true);
+			if (i % 2) lamp(x, -0.906, 0.1014, 0.0022);
+		}
+		for (const [x, long] of [
+			[0.078, 0.07],
+			[0.19, 0.05]
+		]) {
+			box('plating', x, STERN - long / 2, 0.004, 0.011, long, 0.146, 0.003);
+			fine(
+				block('windows', [x, STERN - long - 0.0006, 0.004], [0.004, 0.001, 0.1], { light: 'pulse' }),
+				x
+			);
+		}
+		const engines: ShipEngine[] = [];
+		for (const [x, z, r] of DRIVES) {
+			const round = { round: true, mirror: !!x, segments: 32 };
+			const at = (back: number): Point => [x, STERN - r * back, z];
+			parts.push(
+				block('plating', at(0.2), [r * 2.25, r * 0.7, r * 2.25], round),
+				block('trim', at(0.5), [r * 2.4, r * 0.14, r * 2.4], round),
+				block('nozzles', at(0.95), [r * 2.6, r * 1.1, r * 2.6], {
+					...round,
+					front: [0.74, 0.74],
+					hollow: 0.88,
+					surface: 'bell'
+				}),
+				block('trim', at(0.85), [r * 0.26, r * 1.1, r * 0.26], { ...round, front: [3, 3] })
+			);
+			for (const [back, wide] of [
+				[0.62, 2.02],
+				[1.1, 2.36]
+			])
+				parts.push({
+					color: 'plating',
+					ring: (r * wide) / 2,
+					at: at(back),
+					tube: [r * 0.1, r * 0.09],
+					mirror: !!x,
+					closeUp: true
+				});
+			for (const side of x ? [-1, 1] : [1])
+				engines.push({ at: [x * side, STERN - r * 0.85, z], radius: r * 0.98, segments: 32 });
+		}
+
+		// Many small thrusters rather than a few big ones: across the bow and down its shoulders for
+		// slowing, and in pairs along the deck edge and the quarters for turning and for the guns' recoil.
+		const jets: Jets = [];
+		for (const x of [0.03, 0.075, 0.165, 0.2]) jets.push([x, 0.984, 0.026, JET]);
+		for (let i = 0; i < 7; i++) {
+			const t = 0.1 + i * 0.13;
+			jets.push([0.256 + 0.189 * t, 0.992 - 0.455 * t, 0.063, JET]);
+		}
+		for (const y of [0.5, 0.2, -0.03, -0.26, -0.515])
+			for (const d of [-0.012, 0.012]) jets.push([EDGE, y + d, 0.06, JET, true]);
+		for (const t of [0.2, 0.5, 0.8])
+			jets.push([EDGE - 0.136 * t, -0.56 - 0.35 * t, 0.06, JET, true]);
+
+		const built = finish(e, [], jets, [0.444, 0.525, 0.098]);
+		built.engines.push(...engines);
 		return {
 			...built,
+			turning,
+			sparks,
 			panels: 3,
 			hardpoints: { guns: built.hardpoints.guns, turrets, heavy, size: 0.009 }
 		};
 	},
 	true
 );
+
+/** Its drive is its own, so there is no engine type to pick. */
+export const BREAKWATER: ShipDesign = {
+	...carrier,
+	model: { ...carrier.model, details: {} }
+};
