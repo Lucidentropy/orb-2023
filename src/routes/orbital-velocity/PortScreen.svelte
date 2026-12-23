@@ -18,7 +18,6 @@
 	import { pardonCost, portFaction } from '$lib/data/orbitalVelocity/law';
 	import { passengerRoomOf } from '$lib/data/orbitalVelocity/outfits';
 	import {
-		cantTake,
 		cargoSpaceOf,
 		heldTons,
 		passengersAboard,
@@ -47,11 +46,9 @@
 		Weapon
 	} from '$lib/types/orbitalVelocity';
 	import Ammunition from './Ammunition.svelte';
-	import BarTalk from './BarTalk.svelte';
+	import Bar from './Bar.svelte';
 	import PortOffice from './PortOffice.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
-	import Hires from './Hires.svelte';
-	import MissionOfferCard from './MissionOfferCard.svelte';
 	import Missions from './Missions.svelte';
 	import Outfitter from './Outfitter.svelte';
 	import Shipyard, { type HangarChange } from './Shipyard.svelte';
@@ -160,6 +157,7 @@
 	let bar = $derived(barAt(port));
 	/** These fill the window, and buying is what they're for. */
 	let showroom = $derived(view === 'shipyard' || view === 'outfitter');
+	let large = $derived(showroom || view === 'bar');
 	let pilot = $derived({ ship, ...holdings });
 	let space = $derived(cargoSpaceOf(pilot));
 	let held = $derived(heldTons(pilot));
@@ -229,9 +227,8 @@
 		return open;
 	});
 
-	/** The person in the bar the pilot is talking to. */
-	let talkingTo = $state<string | null>(null);
-	let patron = $derived(market?.bar.find(({ id }) => id === talkingTo) ?? null);
+	/** What's left while a stake is on the table, so the credits don't give the throw away. */
+	let purse = $state<number | null>(null);
 
 	function picture(canvas: HTMLCanvasElement) {
 		const draw = () => {
@@ -253,9 +250,9 @@
 <GameWindow
 	title={view === 'port' ? port.name : view === 'bar' ? bar.name : TITLES[view]}
 	kicker={view === 'port' ? `${system} system · Tech ${techOf(port)}` : port.name}
-	size={showroom ? 'full' : 'wide'}
-	tall={showroom}
-	flush={showroom}
+	size={large ? 'full' : 'wide'}
+	tall={large}
+	flush={large}
 	{aside}
 >
 	{#if view === 'shipyard'}
@@ -275,52 +272,26 @@
 	{:else if view === 'missions'}
 		<Missions offers={market?.offers ?? null} {pilot} {onaccept} {onabandon} />
 	{:else if view === 'bar'}
-		<div class="flex flex-col gap-4">
-			<p class="m-0 max-w-prose text-orb-highlight">{bar.description}</p>
-			{#if !market}
-				<p class="m-0 text-orb-muted">Looking around the room.</p>
-			{:else if !market.bar.length}
-				<p class="m-0 text-orb-muted">Nobody here is looking for a pilot right now.</p>
-			{:else if patron}
-				<div class="flex flex-col gap-3 border-t border-border-faint pt-4">
-					{#if patron.giver}
-						<p class="m-0 text-orb-muted">
-							<span class="text-white">{patron.giver.name}.</span>
-							{patron.giver.look}
-						</p>
-					{/if}
-					<MissionOfferCard
-						offer={patron}
-						day={holdings.day}
-						why={cantTake(pilot, patron)}
-						onaccept={() => onaccept(patron.id)}
-						ondecline={() => onrefuse(patron.id)}
-					/>
-					{#if market.bar.length > 1}
-						<button class="game-btn-secondary game-btn-small" onclick={() => (talkingTo = null)}>
-							Back to the room
-						</button>
-					{/if}
-				</div>
-			{:else}
-				<ul class="m-0 flex max-w-prose list-none flex-col gap-1.5 p-0" aria-label="People with work">
-					{#each market.bar as offer (offer.id)}
-						<li class="m-0">
-							<button class="game-tile" onclick={() => (talkingTo = offer.id)}>
-								<span>
-									<span class="game-text block text-lg leading-tight text-white">
-										{offer.giver?.name ?? 'Someone at the bar'}
-									</span>
-									<span class="text-orb-muted">{offer.giver?.look ?? 'They wave you over.'}</span>
-								</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			<Hires pilots={hires} {escorts} credits={holdings.credits} {preview} {onhire} {ondismiss} />
-			<BarTalk system={star} {port} credits={holdings.credits} {dice} {ongamble} />
-		</div>
+		<Bar
+			description={bar.description}
+			offers={market?.bar ?? null}
+			{star}
+			{port}
+			{pilot}
+			{hires}
+			{escorts}
+			{dice}
+			{preview}
+			{onaccept}
+			{onrefuse}
+			{onhire}
+			{ondismiss}
+			ongamble={(stake) => {
+				purse = holdings.credits - stake;
+				ongamble(stake);
+			}}
+			onsettled={() => (purse = null)}
+		/>
 	{:else}
 		{#if news && (news.done.length || news.failed.length || news.notes.length)}
 			<ul class="m-0 mb-4 flex list-none flex-col gap-1.5 p-0" aria-label="Missions">
@@ -374,7 +345,7 @@
 			<span class="text-(--orb-warning)">{refused}</span>
 		{:else}
 			<span class="tabular-nums"
-				>{formatCredits(holdings.credits)} · {held} of {space} t in the hold{seats
+				>{formatCredits(purse ?? holdings.credits)} · {held} of {space} t in the hold{seats
 					? ` · ${passengersAboard(pilot)} of ${seats} passengers`
 					: ''}</span
 			>

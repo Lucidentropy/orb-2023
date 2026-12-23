@@ -8,6 +8,15 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.56',
+		date: '2026-12-23',
+		changes: [
+			'Bars have a tab for the room, the talk, pilots for hire and dice, each on a large page of its own.',
+			'Talk at the bar comes slowly over the murmur, one line after another. Stay a while to hear all of it. There’s more of it too.',
+			'Dice are thrown across a table, with a symbol on each face: Void, Moon, Comet, World, Sun and Orb, worth 1 to 6. 12 or more doubles your stake, 11 gives it back and three of a kind pays five times.'
+		]
+	},
+	{
 		version: 'v0.004.55',
 		date: '2026-12-23',
 		changes: [

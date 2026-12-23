@@ -1,58 +1,64 @@
 <script lang="ts">
-	import { GAMBLING, newsAt } from '$lib/data/orbitalVelocity/barLife';
-	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
-	import type { OvOutcome, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+	import { isCalm } from './graphics';
 
 	interface Props {
-		system: StarSystem;
-		port: SystemObject;
-		credits: number;
-		/** The last throw, as the server settled it. */
-		dice: Extract<OvOutcome, { type: 'gambled' }> | null;
-		ongamble: (stake: number) => void;
+		lines: string[];
+		/** How many letters have been overheard so far, over all the lines. */
+		heard: number;
 	}
 
-	let { system, port, credits, dice, ongamble }: Props = $props();
+	let { lines, heard = $bindable() }: Props = $props();
 
-	let news = $derived(newsAt(system, port, Date.now()));
+	/** How fast people talk, in ms a letter, and how long the murmur takes over between two lines. */
+	const LETTER = 55;
+	const MURMUR = 2600;
+
+	let starts = $derived(lines.map((_, index) => lines.slice(0, index).join('').length));
+	let total = $derived(lines.join('').length);
+	/** The line being told, or about to be. */
+	let current = $derived(lines.findIndex((line, index) => heard < starts[index] + line.length));
+	let waiting = $derived(heard < total && heard === starts[current]);
+
+	$effect(() => {
+		if (heard >= total) return;
+		const { length } = lines[current];
+		const whole = isCalm();
+		const timer = setTimeout(
+			() => (heard = whole ? starts[current] + length : heard + 1),
+			waiting ? MURMUR + (whole ? length * LETTER : 0) : LETTER
+		);
+		return () => clearTimeout(timer);
+	});
 </script>
 
-<section class="m-0 flex flex-col gap-2 border-t border-border-faint pt-4">
-	<h3 class="game-heading m-0">Talk at the bar</h3>
-	{#if news.length}
-		<ul class="m-0 flex max-w-prose list-none flex-col gap-1.5 p-0">
-			{#each news as line (line)}
-				<li class="game-item m-0 text-orb-highlight">{line}</li>
-			{/each}
-		</ul>
-	{:else}
-		<p class="m-0 text-orb-muted">Nothing anyone thinks is worth repeating.</p>
-	{/if}
-</section>
-
-<section class="m-0 flex flex-col gap-2 border-t border-border-faint pt-4">
-	<h3 class="game-heading m-0">Dice</h3>
-	<p class="m-0 max-w-prose text-orb-muted">
-		A table in the corner. Roll high and they double your stake, three sixes pays five times, and
-		the house wins a little more often than you do.
-	</p>
-	<div class="flex flex-wrap items-center gap-2">
-		{#each GAMBLING.stakes as stake (stake)}
-			<button class="game-btn-secondary" disabled={stake > credits} onclick={() => ongamble(stake)}>
-				Stake {formatCredits(stake)}
-			</button>
+{#if lines.length}
+	<ul class="m-0 flex max-w-5xl list-none flex-col gap-6 p-0" aria-label="Overheard">
+		{#each lines as line, index (line)}
+			{@const said = heard - starts[index]}
+			{#if said > 0}
+				<li
+					class={[
+						'game-text m-0 border-l-4 pl-5 text-2xl leading-snug transition-colors duration-1000 sm:text-4xl sm:leading-snug',
+						index === current
+							? 'border-orb-highlight text-white'
+							: 'border-border-faint text-orb-muted'
+					]}
+				>
+					<span class="sr-only">{line}</span>
+					<span aria-hidden="true"
+						>{line.slice(0, said)}<span class="invisible">{line.slice(said)}</span></span
+					>
+				</li>
+			{/if}
 		{/each}
-	</div>
-	<p class="m-0 text-orb-highlight" role="status">
-		{#if dice}
-			{dice.text}
-			<span class="text-white tabular-nums">
-				{dice.won > dice.stake
-					? `+${formatCredits(dice.won - dice.stake)}`
-					: dice.won < dice.stake
-						? `-${formatCredits(dice.stake - dice.won)}`
-						: 'Even'}
-			</span>
+	</ul>
+	<p class="mt-6 mb-0 min-h-8 text-xl text-orb-subtle">
+		{#if heard >= total}
+			That’s all anyone has to say for now.
+		{:else if waiting}
+			<span class="motion-safe:animate-pulse">Murmuring, and the clink of glasses.</span>
 		{/if}
 	</p>
-</section>
+{:else}
+	<p class="m-0 text-2xl text-orb-muted">Nothing anyone thinks is worth repeating.</p>
+{/if}

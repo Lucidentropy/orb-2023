@@ -65,6 +65,11 @@ export const FLAGS = {
 		description: 'Orbital Velocity: plays it before release, with free ship swaps and jumps.',
 		grants: ['ov.play', 'ov.test']
 	},
+	OV_ACCESS: {
+		label: 'OV access',
+		description: 'Orbital Velocity: plays it before release, as any player would.',
+		grants: ['ov.play']
+	},
 	OV_PLAYER: {
 		label: 'OV player',
 		description: 'Orbital Velocity: set when they start a pilot. Banned takes the game away from them.',

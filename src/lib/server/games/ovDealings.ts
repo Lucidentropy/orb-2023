@@ -497,7 +497,7 @@ export class Dealings {
 		if (!this.room.placeOf(id)?.port) return this.room.refuse(id, 'The table is in the bar');
 		if (!isStake(stake) || !this.room.due(id, 'gamble', GAMBLING.gapMs)) return;
 		if (stake > save.credits) return this.room.refuse(id, short(save.credits, stake));
-		const { won, text } = throwDice(stake);
+		const { faces, won, text } = throwDice(stake);
 		this.room.keep(id, {
 			...save,
 			credits: save.credits - stake + won,
@@ -507,6 +507,6 @@ export class Dealings {
 				gambleLost: Math.max(0, stake - won)
 			})
 		});
-		this.room.send(id, { type: 'gambled', stake, won, text });
+		this.room.send(id, { type: 'gambled', stake, faces, won, text });
 	}
 }

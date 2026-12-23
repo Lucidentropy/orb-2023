@@ -7,7 +7,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 ## Status
 
 - **Done:** game hub, home system with one planet and a ring station, flight, other players' ships shown live, reverse-thrust key, 3D ships, generated 3D asteroids and a planet (no collisions), targeting, and landing on planets and docking at stations, a shipyard and an outfitter at Orb Station, 21 ships with faction markings, lasers that break rocks, an afterburner, shield and hull bars, wireframes of what is targeted, traders that nobody plays, hailing them, a map with chained courses, gateways between far apart systems, and 38 systems to visit in five regions: Home, Ashfall (a placeholder planet and fifteen test stations), Sol, and 35 that are mostly made up from a seed, including a shipbuilder's home space, navy space and a lawless pirate stretch with nowhere to land.
-- **Hidden for now:** the nav link has `localOnly: true` (shown grey, only on localhost), and `hooks.server.ts` returns 404 for `/orbital-velocity` and `/api/games` unless the request is a local dev one (`isLocalhostRequest`). To go public, drop `localOnly` and remove `/api/games` from `LOCAL_PATHS` in `src/lib/server/adminAccess.ts`.
+- **Open to look at, not to play:** anyone can open `/orbital-velocity`, with its title screen and planet, Options, Help and the change log. Playing needs `ov.play`, which comes with the OV access, tester, creator and admin flags (`FLAGS` in `src/lib/types/auth.ts`, set per account under `/admin/dashboard/users`), and with the admin role. Signed in without it, Start game is off and the title screen says the game isn't enabled for the account yet. Ships, Space objects and Codex are hidden, by address too (`mayOpen` in `GameCanvas.svelte`), but that's only in the browser. The server keeps `/api/games`, which gives out the tokens the hub asks for, and `/api/orbital-velocity` a 404 (`PERMISSION_PATHS` in `src/lib/server/adminAccess.ts`). The dev machine may do everything, so to see what others see, open the dev server by its network address rather than localhost.
 - **Started:** credits, a market of ten goods at most ports with prices that trading moves for everyone, missions of several kinds from mission boards, people in bars, hailed ships and boarded wrecks, with deadlines in days, mission ships and hunters, and the start of mission chains. Planets can be surveyed with probes for pay and for survey missions. Ships and outfits have prices, ports have tech levels and licenses, and there is legal status with each faction, contraband and scans, bribes, plunder, tribute, cloaking and gambling (see Prices, law and piracy), all new and little tested.
 - **Not started:** running out of fuel, losing a ship for good, anything players can do to each other.
 
@@ -726,7 +726,12 @@ The rules are data in `src/lib/data/orbitalVelocity/`, the server side is `Deali
 
 ### The bar
 
-`BarTalk.svelte` under the people in a bar: news (`newsAt` in `barLife.ts`: where travelling pilots were seen, events nearby, a good price somewhere) and dice (`GAMBLING`: stakes of 100 to 10,000 cr, the house a little ahead, the throw made by the server).
+`Bar.svelte` fills the window and has a tab for each part of a bar, each with its own large page:
+
+- **The room:** what the place is like, and the people with work.
+- **Talk** (`BarTalk.svelte`): news from `newsAt` in `barLife.ts` (where travelling pilots were seen, events nearby, good prices somewhere), up to eight lines. They come one letter at a time, one line after another with some murmur in between, and only while the tab is open. `Bar` keeps how far it got, so other tabs don't start it over, but leaving the bar does. With reduced motion each line shows up whole, after the same wait.
+- **Pilots for hire** (`Hires.svelte`).
+- **Dice** (`BarDice.svelte`): stakes of 100 to 10,000 cr on three dice, with a symbol for each number (`DICE_FACES`, drawn by `ui/DieFace.svelte`). Three of a kind pays 5 times the stake, 12 or more pays 2, 11 gives it back (`settleDice`), so 98.6% comes back over time. The server rolls the faces and pays. `diceRoll.ts` then plays a real throw out in the browser (gravity, bounces, friction, the rail) and puts the symbols on the dice so the right ones are up where they stopped. The dice are CSS 3D, with no WebGL. The credits in the footer wait for the dice, so they don't give the throw away.
 
 ### Testing
 
@@ -890,6 +895,19 @@ Rough and unordered; move items up into Status when they're done.
 - Name tags with account avatars; a chat line.
 - More to say when hailing: asking for fuel, being hostile, talking to other players.
 - Lobby games on the hub: Gartic Phone style drawing, a shared Wordle, a Cards Against Humanity style game.
+
+## Background music (looking for tracks)
+
+Nothing is chosen, downloaded or built. Tracks have to allow being served from the site: CC0 is best, and CC BY 4.0 works with a credit. NonCommercial and NoDerivatives licenses are out. Searched on 2026-12-23:
+
+| Track | License | Notes |
+| --- | --- | --- |
+| [Space Ambient Theme](https://theodore-kerr.itch.io/sci-fi-space-ambient-theme), Theodore Kerr | CC BY 4.0, read on its page | 2:22, WAV. Made for space scenes. Not said to loop |
+| [Night Sky Lofi](https://holiznacc0.bandcamp.com/album/night-sky-lofi), HoliznaCC0 | Says CC0 in its text, but the license line links to CC BY 4.0 | Eight calm tracks, 27 minutes. Credit it to be safe. Suits bars and ports |
+| [night space](https://madmakingmistery.itch.io/night-space), madmakingmistery | CC0, read on its page | A comment suggests it may be loud |
+| [Sci-fi Ambient Drone](https://freesound.org/people/Niedec/sounds/534018), Freesound | CC0, read on its page | 2:45 drone, good for lawless space. Download needs a login |
+| [Tiny Plastic Video Games For Long Anxious Space Travel](https://freemusicarchive.org/music/holiznacc0/tiny-plastic-video-games-for-long-anxious-space-travel), HoliznaCC0 | CC0, read on its page | Nine chiptunes, 22 minutes. Lively, not ambient |
+| OpenGameArt: [Outer Space Loop](https://opengameart.org/content/outer-space-loop), [Cosmic Navigation](https://opengameart.org/content/cosmic-navigation), [Space Music: Out There](https://opengameart.org/content/space-music-out-there), [Floating in Space](https://opengameart.org/content/floating-in-space) | CC0 according to search results | The site blocks automated reading, so check the license on each page |
 
 ## Heat (planned, not built)
 

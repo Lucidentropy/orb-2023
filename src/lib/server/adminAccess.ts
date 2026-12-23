@@ -46,9 +46,11 @@ const LOCAL_PATHS = [
 		.flatMap((item) => (item.url ? [item.url, `/api${item.url}`] : []))
 ];
 
-// Nav links that need a permission, with their APIs. /api/games hands out tokens for Orbital Velocity.
+// Nav links that need a permission, with their APIs. Orbital Velocity's title screen is open to
+// everyone, but not its APIs or /api/games, which hands out the tokens to play it.
 const PERMISSION_PATHS: [string, Permission][] = [
 	['/api/games', 'ov.play'],
+	['/api/orbital-velocity', 'ov.play'],
 	...navItems
 		.flatMap((item) => item.subItems ?? [])
 		.flatMap((item): [string, Permission][] =>

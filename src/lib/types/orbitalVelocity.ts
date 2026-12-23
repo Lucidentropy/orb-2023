@@ -470,7 +470,14 @@ export type OvOutcome =
 	| { type: 'paid'; ship: string; why: PayReason; cost: number }
 	/** A port's answer to a demand for tribute: it sends its defenders, gives in, or is let go. */
 	| { type: 'tribute'; port: string; step: 'defended' | 'won' | 'released' }
-	| { type: 'gambled'; stake: number; won: number; text: string };
+	/** A throw of the dice in a bar, with what's on top of each, from 1 to 6. */
+	| {
+			type: 'gambled';
+			stake: number;
+			faces: [number, number, number];
+			won: number;
+			text: string;
+	  };
 
 /**
  * Every ship in the player's own system. `now` and each ship's `at` are server times in ms; `at` is

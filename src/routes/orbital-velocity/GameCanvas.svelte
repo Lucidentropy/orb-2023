@@ -395,7 +395,8 @@
 	// Only for another player: the page's data also loads again when the view changes size.
 	$effect.pre(() => {
 		void accountId;
-		untrack(() => options.load(account));
+		// Without access, options stay in the browser.
+		untrack(() => options.load(rights.play ? account : null));
 	});
 
 	let view: HTMLDivElement;
@@ -4260,6 +4261,7 @@
 
 	/** Loads the game first if it hasn't been. Without an account, goes to log in and comes back. */
 	function startGame() {
+		if (account && !rights.play) return;
 		if (!account && !sandbox)
 			void goto(`/login?redirectTo=${encodeURIComponent('/orbital-velocity')}`);
 		else if (unload && loading === null) closeMenu();
@@ -4329,7 +4331,7 @@
 		{
 			label: started ? 'Resume' : account ? 'Start game' : 'Log in to start',
 			key: started ? 'Esc' : undefined,
-			disabled: !!unload && loading !== null,
+			disabled: (!!unload && loading !== null) || (!started && !!account && !rights.play),
 			action: started ? closeMenu : startGame
 		},
 		...(started
@@ -4350,9 +4352,13 @@
 			label: 'Star guides',
 			items: [
 				{ label: 'Help', key: 'H', ...screenItem('help') },
-				{ label: 'Ships', ...pageItem('ships') },
-				{ label: 'Space objects', ...pageItem('objects') },
-				{ label: 'Codex', ...pageItem('codex') }
+				...(rights.play
+					? [
+							{ label: 'Ships', ...pageItem('ships') },
+							{ label: 'Space objects', ...pageItem('objects') },
+							{ label: 'Codex', ...pageItem('codex') }
+						]
+					: [])
 			]
 		},
 		...(rights.admin ? [{ label: 'Interface', ...pageItem('interface') }] : []),
@@ -4373,11 +4379,17 @@
 
 	const screenOf = (shown: typeof panel) => (isScreen(shown) ? shown : null);
 
+	/** Whether this visitor may open a screen. The guides would spoil the game for those who can't play yet. */
+	function mayOpen(screen: Screen): boolean {
+		if (screen === 'interface') return rights.admin;
+		return rights.play || !['ships', 'objects', 'codex'].includes(screen);
+	}
+
 	/** Opens the panel the address names, as on a link to /orbital-velocity/ships or going back. */
 	$effect(() => {
 		const named = page.params.screen;
 		untrack(() => {
-			const screen = isScreen(named) && (rights.admin || named !== 'interface') ? named : null;
+			const screen = isScreen(named) && mayOpen(named) ? named : null;
 			if (screen === screenOf(panel)) return;
 			if (screen === 'codex' && account) unload ??= load();
 			if (screen) panel = screen;
@@ -5551,7 +5563,7 @@
 
 	onMount(() => {
 		if (trial || sandbox) startGame();
-		else if (account && options.current.autoLoad && !returned) unload = load();
+		else if (account && rights.play && options.current.autoLoad && !returned) unload = load();
 		return () => {
 			options.flush();
 			unload?.();
@@ -6098,12 +6110,15 @@
 			loading={unload ? loading : null}
 			note={started
 				? 'The game keeps going while the menu is open.'
-				: account
-					? activity.line
-						? `Claude: ${activity.line}`
-						: `Pilot: ${account.name}`
-					: 'You need a Clan Orb account to play.'}
+				: account && !rights.play
+					? 'Orbital Velocity isn’t enabled for your account yet.'
+					: account
+						? activity.line
+							? `Claude: ${activity.line}`
+							: `Pilot: ${account.name}`
+						: 'You need a Clan Orb account to play.'}
 			behind={!!panel}
+			counted={rights.play}
 			calm={options.current.reducedMotion ?? deviceWantsCalm()}
 		/>
 	{/if}

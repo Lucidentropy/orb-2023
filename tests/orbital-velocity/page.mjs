@@ -41,7 +41,7 @@ describe('Page loading and title screen', () => {
 	});
 	test('small view loads the signed-in pilot and shows Start game', async () => {
 		storage.reset();
-		const user = { id: 'two', displayName: 'Lee' };
+		const user = { id: 'two', displayName: 'Lee', flags: { OV_ACCESS: true } };
 		const saved = { system: 'home', ship: newShip('scout'), landed: 'orb-station' };
 		storage.pilots.set(user.id, saved);
 		storage.options.set(user.id, { frameLimit: 60 });
@@ -62,6 +62,22 @@ describe('Page loading and title screen', () => {
 		assert.match(body, /Start game/);
 		assert.match(body, /Pilot: Lee/);
 		assert.doesNotMatch(body, /Log in to start/);
+	});
+	test('a member without access sees the title screen but cannot start', async () => {
+		storage.reset();
+		for (const flags of [{}, { OV_PLAYER: true }, { OV_ACCESS: true, OV_PLAYER: false }]) {
+			const data = await visit({ id: 'three', displayName: 'Sam', flags });
+			assert.deepEqual(data.rights, NO_RIGHTS);
+			const { body } = render(Page, { props: { data } });
+			assert.match(body, /isn’t enabled for your account yet/);
+			assert.match(body, /<button[^>]* disabled[^>]*>\s*Start game/);
+			assert.match(body, /Planet|planet/);
+		}
+	});
+	test('OV access lets a member play and nothing more', async () => {
+		storage.reset();
+		const { rights } = await visit({ id: 'four', displayName: 'Kim', flags: { OV_ACCESS: true } });
+		assert.deepEqual(rights, { ...NO_RIGHTS, play: true });
 	});
 	test('a pilot read failure keeps the account options and returns a playable default', async (t) => {
 		storage.reset();

@@ -19,7 +19,7 @@
 
 	let { pilots, escorts, credits, preview, onhire, ondismiss }: Props = $props();
 
-	const SIZE = 96;
+	const SIZE = 256;
 
 	let pickedId = $state<string | null>(null);
 	let picked = $derived(pilots?.find(({ id }) => id === pickedId) ?? pilots?.[0] ?? null);
@@ -38,17 +38,16 @@
 	const jumps = (count: number) => (count === 1 ? '1 jump' : `${count} jumps`);
 </script>
 
-<section class="m-0 flex flex-col gap-3 border-t border-border-faint pt-4">
-	<h3 class="game-heading m-0">Pilots for hire</h3>
+<div class="flex flex-col gap-6">
 	{#if !pilots}
 		<p class="m-0 text-orb-muted">Seeing who is around.</p>
 	{:else if !pilots.length}
-		<p class="m-0 text-orb-muted">
+		<p class="m-0 text-xl text-orb-muted">
 			Nobody here is looking for escort work right now. The crowd changes every
 			{Math.round(ESCORTS.crowdMs / 60_000)} minutes.
 		</p>
 	{:else}
-		<div class="grid gap-4 md:grid-cols-[20rem_1fr]">
+		<div class="grid gap-8 lg:grid-cols-[24rem_1fr]">
 			<ul class="m-0 flex list-none flex-col gap-1.5 p-0" aria-label="Pilots for hire">
 				{#each pilots as pilot (pilot.id)}
 					<li class="m-0">
@@ -57,9 +56,9 @@
 							aria-pressed={pilot.id === picked?.id}
 							onclick={() => (pickedId = pilot.id)}
 						>
-							<span class="min-w-0">
-								<span class="game-text block text-lg leading-tight text-white">{pilot.name}</span>
-								<span class="text-sm text-orb-muted">
+							<span class="min-w-0 py-2">
+								<span class="game-text block text-2xl leading-tight text-white">{pilot.name}</span>
+								<span class="text-lg text-orb-muted">
 									{SHIPS[pilot.shipClass].name} · from {formatCredits(pilot.fee)}
 								</span>
 							</span>
@@ -71,12 +70,12 @@
 				{@const ship = SHIPS[picked.shipClass]}
 				{@const offer = picked}
 				<div class="flex flex-col items-start gap-3">
-					<div class="flex items-start gap-4">
+					<div class="flex flex-col items-start gap-6 sm:flex-row">
 						{#key offer.shipClass}
-							<canvas class="game-well size-24 shrink-0" aria-hidden="true" {@attach picture(ship)}
+							<canvas class="game-well size-64 shrink-0" aria-hidden="true" {@attach picture(ship)}
 							></canvas>
 						{/key}
-						<div class="flex min-w-0 flex-col gap-3">
+						<div class="flex min-w-0 flex-col gap-4 text-lg">
 							<EntryDetails
 								name={offer.name}
 								tags={[{ label: ship.name }, { label: sizeClassOf(ship).name }]}
@@ -133,4 +132,4 @@
 			{/each}
 		</ul>
 	{/if}
-</section>
+</div>

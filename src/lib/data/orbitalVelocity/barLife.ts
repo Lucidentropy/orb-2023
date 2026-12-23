@@ -8,7 +8,7 @@ import { eventsAt } from './systemEvents';
 
 /** How far word travels to a bar, in jumps, and how many things people are talking about. */
 const NEWS_REACH = 6;
-const MOST_NEWS = 4;
+const MOST_NEWS = 8;
 /** The talk in a bar changes this often. */
 const NEWS_MS = 10 * 60_000;
 
@@ -45,7 +45,7 @@ export function newsAt(system: StarSystem, port: SystemObject, now: number): str
 		if (known.has(at.id) && random() < 0.5)
 			news.push(`${roamer.pilot.name} was seen in ${at.name} not long ago.`);
 	const places = near.filter(({ jumps }) => jumps <= 3);
-	for (let tries = 0; tries < 2 && places.length; tries++) {
+	for (let tries = 0; tries < 4 && places.length; tries++) {
 		const { system: other } = pick(places);
 		const ports = other.objects.filter((object) => Object.keys(marketOf(object)).length);
 		if (!ports.length) continue;
@@ -61,38 +61,54 @@ export function newsAt(system: StarSystem, port: SystemObject, now: number): str
 			}).replace(/^./, (first) => first.toUpperCase())
 		);
 	}
-	return news.slice(0, MOST_NEWS);
+	return [...new Set(news)].slice(0, MOST_NEWS);
 }
 
+/** What's on the faces of the dice, from the one worth 1 to the one worth 6. */
+export const DICE_FACES = ['Void', 'Moon', 'Comet', 'World', 'Sun', 'Orb'] as const;
+
 /**
- * The dice game in the bar, after the gambling in EV Nova's spaceport bars: put up a stake, and
- * the house pays a little under even over time.
+ * The dice game in the bar, after the gambling in EV Nova's spaceport bars: put up a stake and
+ * throw three dice. With these numbers about 98.6% of all stakes comes back over time.
  */
 export const GAMBLING = {
 	stakes: [100, 500, 2500, 10_000],
-	/** Chances and what each pays, as times the stake, from the top prize down. */
-	odds: [
-		{ chance: 0.04, pays: 5, text: 'Three sixes. The table goes quiet, then very loud.' },
-		{ chance: 0.38, pays: 2, text: 'High roll. They pay up, not gladly.' },
-		{ chance: 0.1, pays: 1, text: 'A tie. You get your stake back and a look.' }
-	],
+	/** The score that wins, and the one that hands the stake back. */
+	wins: 12,
+	ties: 11,
+	/** What comes back, as times the stake. */
+	pays: { triple: 5, win: 2, tie: 1 },
 	lost: [
 		'Low roll. Your stake goes across the table.',
 		'The dice don’t like you tonight.',
 		'Someone laughs. It isn’t you.'
 	],
-	/** Seconds the server makes a pilot wait between two throws. */
+	/** How long the server makes a pilot wait between two throws, in ms. */
 	gapMs: 700
 };
 
 export const isStake = (value: unknown): value is number =>
 	typeof value === 'number' && GAMBLING.stakes.includes(value);
 
-/** One throw: what comes back to the pilot, and what happened. */
-export function throwDice(stake: number, roll = Math.random()): { won: number; text: string } {
-	let left = roll;
-	for (const { chance, pays, text } of GAMBLING.odds) {
-		if ((left -= chance) < 0) return { won: stake * pays, text };
-	}
-	return { won: 0, text: GAMBLING.lost[Math.floor(Math.random() * GAMBLING.lost.length)] };
+type DiceThrow = [number, number, number];
+
+export const scoreOf = (faces: DiceThrow): number => faces[0] + faces[1] + faces[2];
+
+/** What three dice pay, as times the stake, and what the table makes of it. */
+export function settleDice(faces: DiceThrow): { pays: number; text: string } {
+	const { pays, wins, ties, lost } = GAMBLING;
+	const score = scoreOf(faces);
+	if (faces.every((face) => face === faces[0]))
+		return { pays: pays.triple, text: 'Three of a kind. The table goes quiet, then very loud.' };
+	if (score >= wins) return { pays: pays.win, text: 'High roll. They pay up, not gladly.' };
+	if (score === ties) return { pays: pays.tie, text: 'A tie. You get your stake back and a look.' };
+	return { pays: 0, text: lost[score % lost.length] };
+}
+
+/** One throw: the faces that came up, what comes back to the pilot, and what happened. */
+export function throwDice(stake: number): { faces: DiceThrow; won: number; text: string } {
+	const roll = () => 1 + Math.floor(Math.random() * DICE_FACES.length);
+	const faces: DiceThrow = [roll(), roll(), roll()];
+	const { pays, text } = settleDice(faces);
+	return { faces, won: stake * pays, text };
 }

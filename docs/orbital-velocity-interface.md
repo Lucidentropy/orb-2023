@@ -193,6 +193,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `Gauges` | A table of `Blocks` with labels, numbers and an arrow for more or less. `scale: 'wide'` is for numbers that run from a few to tens of thousands (shield, hull), and `count` gives each one its own block (guns). For a showroom, where a glance should be enough; `StatBars` is for exact differences |
 | `EntryDetails` | Title, tags, description, note and facts of one thing |
 | `ShowStage` | One thing for sale, large and turning on a lit pad. Dragging turns it. With a `length`, the floor has squares to measure by, and with a `height` too, it stands on that floor. With `live`, in a `GameWindow`, the game draws it on its own canvas and the stage is a hole in the window (`showroom.ts`); don't put anything see-through over such a stage and expect the window behind it |
+| `DieFace` | The symbol on one face of the dice in bars |
 | `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `tag` puts a few words over each picture, such as an outfit’s class |
 
 | Class | For |

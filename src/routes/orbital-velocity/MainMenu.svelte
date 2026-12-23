@@ -41,6 +41,8 @@
 		note: string;
 		/** A panel opened from the menu is in front of it. */
 		behind: boolean;
+		/** Says how many are online, which only those who can play may ask. */
+		counted: boolean;
 		calm: boolean;
 		/** How big the game is shown, in the top right corner. */
 		view: Choice[];
@@ -48,7 +50,8 @@
 		changes: Pick<Item, 'action' | 'href'>;
 	}
 
-	let { items, started, system, loading, note, behind, calm, view, changes }: Props = $props();
+	let { items, started, system, loading, note, behind, counted, calm, view, changes }: Props =
+		$props();
 
 	/** Tells the play server, which never refreshes by itself, from the usual dev server. */
 	const edition = $derived.by(() => {
@@ -61,7 +64,7 @@
 	let online = $state<number | null>(null);
 
 	$effect(() => {
-		if (started) return;
+		if (started || !counted) return;
 		const count = async () => {
 			if (document.hidden) return;
 			try {
@@ -132,7 +135,14 @@
 
 	let section: HTMLElement;
 	let list: HTMLUListElement;
-	let active = $state(0);
+	let active = $state(
+		untrack(() =>
+			Math.max(
+				items.findIndex(({ disabled }) => !disabled),
+				0
+			)
+		)
+	);
 
 	const heightOf = (index: number) => (index - (listed.length - 1) / 2) * STEP;
 
