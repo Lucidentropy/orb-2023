@@ -6,6 +6,7 @@ import { placeStation, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
 import { savedClasses } from '../systemClasses';
 import { savedTraffic } from '../traffic';
+import { hypergate } from './gates';
 import sol from './sol.json';
 
 /** Sizes and distances are in the right order, but nowhere near to scale. */
@@ -31,7 +32,7 @@ export const SOL_SYSTEM: StarSystem = {
 		}),
 		placeStation('gate', {
 			id: 'sol-gate',
-			gateway: { system: 'home', object: 'orb-gate' },
+			...hypergate('sol-gate'),
 			...(sol['sol-gate'] as StationPlace)
 		})
 	]),

@@ -17,6 +17,8 @@ export interface SpecialPilot {
 	look: SavedShipLook;
 	/** Always arrives with the escorts of its ship's fleet in `FLEETS`. */
 	escorted?: boolean;
+	/** The ID of the one system they're ever in, where they're always around. Anywhere if left out. */
+	home?: string;
 	/** Changed from the Codex. */
 	rarity: RarityId;
 }
@@ -75,6 +77,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		ship: 'gunboat',
 		rarity: 'common',
 		faction: 'red',
+		home: 'lowtide',
 		look: {
 			finish: 1,
 			wear: 0.5,

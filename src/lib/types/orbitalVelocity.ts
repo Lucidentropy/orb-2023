@@ -2,6 +2,7 @@ import type { KitId } from '$lib/data/orbitalVelocity/loadouts';
 
 /** Every kind of ship. Each has an entry in `SHIPS`. */
 export type ShipClassId =
+	| 'freelancer'
 	| 'night-dial'
 	| 'rock-auger'
 	| 'switchback'
@@ -132,6 +133,31 @@ export interface Faction {
 	color: LinearColor;
 	/** The paint schemes its ships fly in. None leaves them in their own colors. */
 	liveries: Palette[];
+	law: FactionLaw;
+}
+
+/** How a faction keeps order and how its ships fight, like the settings of EV's `gövt`. */
+export interface FactionLaw {
+	/** The standing a new pilot has with it. */
+	start: number;
+	/** At or below this standing its ports turn a pilot away and its warships open fire. */
+	hostile: number;
+	/** At or below this it sends ships after them wherever its space reaches. */
+	hunted: number;
+	/** A fine is the contraband's worth times this, and at least so much. */
+	fine: number;
+	leastFine: number;
+	/** Standing lost for each thing done to it or its ships. */
+	penalties: Record<'caught' | 'robbed' | 'disabled' | 'destroyed' | 'boarded' | 'captured', number>;
+	/**
+	 * How many times its own strength it will take on unprovoked: at 1 its ships only start a
+	 * fight they're at least even in, and at 3 they do when outmatched three to one.
+	 */
+	odds: number;
+	/** Multiplies how quickly its pilots speed up and turn. */
+	skill: number;
+	/** What every one of its warships jams, before any jammer of its own. */
+	jam: Jamming;
 }
 
 /** The parts of a ship a palette can paint, in the order they're shown. */
@@ -895,6 +921,8 @@ export interface Weapon {
 	smoke?: WeaponSmoke;
 	/** How far its blast reaches, for those that explode. */
 	blast?: number;
+	/** How many shots it takes to stop it on its way, for missiles and torpedoes. One if left out. */
+	durability?: number;
 	/** Goes off this close to what it's after, in pixels, rather than having to touch it. */
 	fuse?: number;
 	/** Shots that leave at once, each with the weapon's damage, like a shotgun. */
@@ -1085,6 +1113,12 @@ export type OutfitId =
 	| 'cargo-scoop'
 	| 'signal-filter'
 	| 'boarding-crew'
+	| 'hold-extension'
+	| 'cloak-relay'
+	| 'charts-white'
+	| 'charts-blue'
+	| 'charts-gold'
+	| 'charts-red'
 	| 'cargo-scanner'
 	| 'flare-launcher'
 	| 'radar-jammer'
@@ -1121,8 +1155,14 @@ export interface OutfitEffects {
 	jumpTime?: number;
 	/** How many jumps away the map fills systems in without the player having been there. */
 	charts?: number;
+	/** The factions whose whole space the map fills in. */
+	chartsOf?: FactionId[];
 	/** Share added to the ship's upgrade space, where 0.1 is 10% more. */
 	space?: number;
+	/** Tons added to the hold. */
+	cargo?: number;
+	/** The ship's cloak hides the escorts flying with it too. */
+	cloakEscorts?: boolean;
 	/** Extra fuel the ship can carry. */
 	fuel?: number;
 	/** How many more passengers the ship has room for. */
@@ -1780,6 +1820,12 @@ export interface ShipClass {
 	notSold?: boolean;
 	/** For ships that only one faction flies. */
 	faction?: FactionId;
+	/** What it counts for in a fight and toward a combat rating. Worked out from its tier if left out. */
+	strength?: number;
+	/** How many people fly it. A ship with none can't be boarded. Worked out from its length if left out. */
+	crew?: number;
+	/** How far its pilots' skill strays from the usual either way, where 0.1 is 10%. `SKILL.varies` if left out. */
+	skillVaries?: number;
 	/**
 	 * The ship it escorts. An escort only ever flies beside that ship, in its fleet, and is never
 	 * sold or flown alone, so it’s `special` too. The Ships screen shows it under the ship it escorts.
@@ -2067,6 +2113,11 @@ interface SystemObjectBase {
 	shipyard: boolean;
 	/** Players who land here can change what their ship is fitted with. */
 	outfitter: boolean;
+	/**
+	 * The standing a pilot needs with whoever runs it to land, like the MinStatus of EV's `spöb`.
+	 * Left out, it only turns away pilots that faction has down as hostile.
+	 */
+	standing?: number;
 	/** Pixels from the middle of the system, y down the screen. An orbit keeps changing these. */
 	x: number;
 	y: number;
@@ -2082,6 +2133,13 @@ interface SystemObjectBase {
 	turn?: number;
 	/** Where flying into it comes out. It has to lead back here. */
 	gateway?: Gateway;
+	/** For a hypergate: the other places it comes out, which the pilot picks between. */
+	gates?: Gateway[];
+	/**
+	 * A wormhole that comes out of any other one like it, a different one each time. Its `gateway`
+	 * is only where it leads when there's no other.
+	 */
+	adrift?: boolean;
 	/** Only there to be seen: Tab, clicks and L pass it by. */
 	untargetable?: boolean;
 }
@@ -2093,7 +2151,10 @@ export interface Gateway {
 }
 
 /** The properties every kind of object shares, which can be edited in the game. */
-export type ObjectProps = Omit<SystemObjectBase, 'id' | 'orbit' | 'gateway' | 'turn'>;
+export type ObjectProps = Omit<
+	SystemObjectBase,
+	'id' | 'orbit' | 'gateway' | 'gates' | 'adrift' | 'standing' | 'turn'
+>;
 
 export interface Planet extends SystemObjectBase, PlanetLook {
 	kind: 'planet';
@@ -2329,6 +2390,11 @@ export interface Fleet {
 	patrols?: boolean;
 	/** Whose it can be. Anyone's if left out. */
 	factions?: FactionId[];
+	/**
+	 * Only comes to systems that its faction has this to do with: its own, an ally's, or an
+	 * enemy's, as a raid. Like the LinkSyst of EV's `flët`. Anywhere if left out.
+	 */
+	visits?: 'own' | 'allied' | 'enemy';
 	/**
 	 * How strictly the escorts keep their places, 0 to 1. At 1 they hold the formation rigidly, and
 	 * lower they meander around the leader more and more. 1 if left out.

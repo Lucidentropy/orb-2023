@@ -5,7 +5,7 @@
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { afterPaint } from '$lib/client/afterPaint';
-	import { pathBetween, SYSTEMS } from '$lib/data/orbitalVelocity/systems';
+	import { exitsOf, pathBetween, SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 	import { factionOf, MAP_NEBULAE, regionOf, REGIONS } from '$lib/data/orbitalVelocity/regions';
 	import { EVENT_KINDS, eventsAt } from '$lib/data/orbitalVelocity/systemEvents';
 	import { roamersAt, type RoamerPlace } from '$lib/data/orbitalVelocity/roamers';
@@ -145,12 +145,25 @@
 			.map((to) => ({ from, to }))
 	);
 
-	/** Pairs of systems with a gateway between them. */
+	/** Pairs of systems with a gateway between them. Wormholes that are adrift lead nowhere in particular. */
 	const gates = SYSTEMS.flatMap((from, i) =>
 		SYSTEMS.slice(i + 1)
-			.filter(({ id }) => from.objects.some(({ gateway }) => gateway?.system === id))
+			.filter(({ id }) =>
+				from.objects.some(
+					(object) => !object.adrift && exitsOf(object).some((exit) => exit.system === id)
+				)
+			)
 			.map((to) => ({ from, to }))
 	);
+
+	/** Where a gateway comes out, in words. */
+	function leadsTo(object: SystemObject): string {
+		if (object.adrift) return 'somewhere else every time';
+		const names = exitsOf(object).flatMap(
+			(exit) => SYSTEMS.find(({ id }) => id === exit.system)?.name ?? []
+		);
+		return names.length ? new Intl.ListFormat('en', { type: 'disjunction' }).format(names) : 'somewhere else';
+	}
 
 	/** Faint stars behind everything, a little slower than the map so they seem further away. */
 	const STARS = (() => {
@@ -565,8 +578,7 @@
 						</p>
 						{#if object.gateway}
 							<p class="m-0 text-orb-muted">
-								Leads to {SYSTEMS.find(({ id }) => id === object.gateway?.system)?.name ??
-									'somewhere else'}.
+								Leads to {leadsTo(object)}.
 							</p>
 						{/if}
 						{#if services.length}

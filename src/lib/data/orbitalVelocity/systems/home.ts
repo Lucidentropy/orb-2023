@@ -8,6 +8,7 @@ import { placeStation, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
 import { savedClasses } from '../systemClasses';
 import { savedTraffic } from '../traffic';
+import { hypergate } from './gates';
 import { starFor } from './generate';
 import home from './home.json';
 
@@ -27,7 +28,7 @@ export const HOME_SYSTEM: StarSystem = {
 		}),
 		placeStation('gate', {
 			id: 'orb-gate',
-			gateway: { system: 'sol', object: 'sol-gate' },
+			...hypergate('orb-gate'),
 			...(home['orb-gate'] as StationPlace)
 		})
 	]),

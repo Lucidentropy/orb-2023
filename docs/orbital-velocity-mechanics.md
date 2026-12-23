@@ -7,7 +7,7 @@ Mechanics from space games of Escape Velocity's era (mid-1980s to early 2000s) t
 - Claims come from manuals, Wikipedia, fan guides and reviews, not from playing the games. Look a mechanic up again before copying its details.
 - **†** means written from memory, not checked.
 - **Thin sources:** Space Rangers and Independence War 2.
-- **Already in EV Nova**, so not listed here: tractor beams, cloaking, ionization, point defense, boarding and capture, hired escorts, planet domination, contraband scans and temporary "disaster" events. These are all wanted soon, and are tracked under Ideas and next steps in `docs/orbital-velocity.md`. Checked against the Bible in `data/ev-bible/`.
+- **Already in EV Nova**, so not listed here: tractor beams, cloaking, ionization, point defense, boarding and capture, hired escorts, planet domination, contraband scans and temporary "disaster" events. Most are built, and what's still missing is tracked under Parity with Escape Velocity in `docs/orbital-velocity.md`. Checked against the Bible in `data/ev-bible/`.
 
 ## First picks
 

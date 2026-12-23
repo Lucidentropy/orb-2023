@@ -41,6 +41,7 @@ export const DEFENSE_PLATFORM: ShipDesign = {
 	maker: 'corran',
 	tier: 1,
 	special: true,
+	crew: 0,
 	description:
 		'A gun on an armored platform, anchored next to a station. It never leaves: when one is destroyed, its wreck stays where it was.',
 	model: {
@@ -80,6 +81,7 @@ export const DRONE: ShipDesign = {
 	maker: 'corran',
 	tier: 1,
 	special: true,
+	crew: 0,
 	escortOf: 'breakwater',
 	description:
 		'A gun with an engine and a sensor, built by the hundred in a carrier’s drone works. Carriers put them in the air when they’re attacked, and call them back afterwards.',

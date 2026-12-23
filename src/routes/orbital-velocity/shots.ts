@@ -64,6 +64,8 @@ export interface Threat extends Place {
 	left: number;
 	/** Set by whatever stopped it. It then goes out without doing anything. */
 	dud?: boolean;
+	/** How many shots have hit it without stopping it. */
+	worn?: number;
 }
 
 /** What a missile steers for. */
@@ -1002,7 +1004,8 @@ export class Shots {
 		for (const threat of passes ? [] : this.threats) {
 			if (threat.dud || nearPath(from, shot, threat) > threat.weapon.width + weapon.width + 4)
 				continue;
-			threat.dud = true;
+			threat.worn = (threat.worn ?? 0) + 1;
+			if (threat.worn >= (threat.weapon.durability ?? 1)) threat.dud = true;
 			Object.assign(shot, { x: threat.x, y: threat.y });
 			hits.push({
 				x: threat.x,

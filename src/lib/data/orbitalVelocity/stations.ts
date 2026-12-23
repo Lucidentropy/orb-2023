@@ -172,7 +172,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		model: STATION_MODELS.drydock
 	},
 	gate: {
-		description: 'Holds one end of a wormhole open. The other end is a very long way from here.',
+		description: 'A hypergate. Fly into it and pick which of the others to come out of.',
 		landable: false,
 		shipyard: false,
 		outfitter: false,
@@ -186,7 +186,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 /** A station's own settings. Those left out come from its class. */
 export type StationPlace = Pick<ObjectProps, 'name' | 'x' | 'y'> &
 	Partial<ObjectProps> &
-	Pick<Station, 'gateway' | 'defenses'> & { orbit?: ObjectOrbit; look?: SavedStationLook };
+	Pick<Station, 'gateway' | 'gates' | 'standing' | 'defenses'> & { orbit?: ObjectOrbit; look?: SavedStationLook };
 
 /** Only what differs from the station's class. */
 export type SavedStationLook = Partial<Omit<StationLook, 'colors' | 'counts'>> & {

@@ -16,7 +16,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { readRounds } from './ammo';
 import { readEscorts } from './hiredEscorts';
-import { FACTIONS } from './factions';
+import { FACTIONS, STARTING_STANDING } from './factions';
 import { GOOD_IDS, GOODS, isGood, MARKET } from './goods';
 import { RECORD_IDS, STANDING_LIMIT } from './record';
 import { isObject } from './lookTuning';
@@ -43,7 +43,7 @@ export const NEW_PILOT: PilotSave = {
 	credits: MARKET.startingCredits,
 	cargo: {},
 	missions: [],
-	standing: {},
+	standing: STARTING_STANDING,
 	record: {},
 	day: 1,
 	bits: [],

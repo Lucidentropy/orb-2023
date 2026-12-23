@@ -7,7 +7,9 @@ import type {
 	Weapon,
 	WeaponId
 } from '$lib/types/orbitalVelocity';
+import { FACTIONS } from './factions';
 import { SHIPS } from './ships';
+import { temperamentOf } from './temperaments';
 
 export const LOCK_KINDS: LockKind[] = ['heat', 'radar', 'wake', 'field'];
 
@@ -70,16 +72,20 @@ export function npcJamming(
 	faction?: FactionId | null
 ): Jamming {
 	const { tier } = SHIPS[shipClass];
-	if (!faction || tier < NPC_JAMMERS.tier) return {};
+	if (!faction) return {};
+	const built =
+		temperamentOf(SHIPS[shipClass], faction).id === 'warship' ? FACTIONS[faction].law.jam : {};
+	if (tier < NPC_JAMMERS.tier) return built;
 	const roll = hashText(`jam:${id}`);
 	const share = faction === 'pirates' ? NPC_JAMMERS.pirates : NPC_JAMMERS.lawful;
 	const own: Jamming =
 		(roll % 1000) / 1000 < share
 			? { [LOCK_KINDS[(roll >>> 10) % LOCK_KINDS.length]]: NPC_JAMMERS.strength }
 			: {};
-	if (tier < CAPITAL.tier) return own;
+	const fitted = jamTogether(built, own);
+	if (tier < CAPITAL.tier) return fitted;
 	const suite = Object.fromEntries(LOCK_KINDS.map((kind) => [kind, CAPITAL.strength]));
-	return jamTogether(own, suite);
+	return jamTogether(fitted, suite);
 }
 
 /** What a ship jams, in words, or nothing if it doesn't. */

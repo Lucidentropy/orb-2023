@@ -9,7 +9,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { FACTIONS } from './factions';
 import { isObject } from './lookTuning';
-import { isShipClass, SHIPS } from './ships';
+import { crewOf, isShipClass, SHIPS } from './ships';
 
 /** How escorts work, much like Escape Velocity's: hired in a bar, or captured by boarding. */
 export const ESCORTS = {
@@ -179,9 +179,9 @@ export function hiresAt(port: SystemObject, now: number): EscortOffer[] {
 	return offers;
 }
 
-/** The chance that boarding a ship without power ends with it captured. */
+/** The chance that boarding a ship without power ends with it captured: one crew against the other, as in EV. */
 export function captureOdds(own: ShipClassId, theirs: ShipClassId): number {
-	const [mine, other] = [SHIPS[own].specs.mass, SHIPS[theirs].specs.mass];
+	const [mine, other] = [crewOf(own), crewOf(theirs)];
 	const { least, most, even } = ESCORTS.capture;
 	const share = mine / Math.max(1, mine + other);
 	return Math.max(least, Math.min(most, share * even * 2));

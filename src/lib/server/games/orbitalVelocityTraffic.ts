@@ -5,7 +5,8 @@ import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { landingRoom, sendsShuttle, SHUTTLE_SECONDS } from '$lib/data/orbitalVelocity/sizeClasses';
 import { bearingTo, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { RARITIES } from '$lib/data/orbitalVelocity/rarities';
-import { regionOf } from '$lib/data/orbitalVelocity/regions';
+import { RELATIONS } from '$lib/data/orbitalVelocity/law';
+import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
 import { isRoamer, roamersAt } from '$lib/data/orbitalVelocity/roamers';
 import { trafficDuring } from '$lib/data/orbitalVelocity/systemEvents';
 import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
@@ -193,6 +194,7 @@ export class Traffic {
 			(sum, [id, weight]) => sum + (SHIP_GROUPS[id].fleets?.includes(fleet.lead) ? weight : 0),
 			0
 		);
+		if (fleet.visits && !this.visitors(fleet).length) return 0;
 		const maker = regionOf(this.system.id)?.maker;
 		const theirs = !maker || SHIPS[fleet.lead].maker === maker.id;
 		return fleet.share * (1 + boost) * (theirs ? 1 : (1 - maker.share) / maker.share);
@@ -209,6 +211,19 @@ export class Traffic {
 		return pick(stations.length ? stations : ports);
 	}
 
+	/** The factions a fleet that only visits some systems can come here for. */
+	private visitors(fleet: Fleet): FactionId[] {
+		const owner = factionOf(this.system);
+		if (!owner) return [];
+		const related =
+			fleet.visits === 'own'
+				? [owner]
+				: fleet.visits === 'allied'
+					? RELATIONS[owner].allies
+					: RELATIONS[owner].enemies;
+		return related.filter((id) => !fleet.factions || fleet.factions.includes(id));
+	}
+
 	private pickFaction(only?: FactionId[]): FactionId | undefined {
 		const shares = Object.entries(this.system.traffic?.factions ?? {}) as [FactionId, number][];
 		return pickByShare(only ? shares.filter(([id]) => only.includes(id)) : shares);
@@ -219,12 +234,22 @@ export class Traffic {
 		const { fleets = 0, pilots = 0 } = this.system.traffic ?? {};
 		const taken = new Set(this.traders.map(({ name }) => name));
 		const roll = Math.random();
+		// Someone who lives here is always around: they're next in whenever they're not.
+		const resident = SPECIAL_PILOTS.find(
+			({ home, name }) => home === this.system.id && !taken.has(name)
+		);
+		if (resident) {
+			const fleet = resident.escorted
+				? FLEETS.find(({ lead }) => lead === resident.ship)
+				: undefined;
+			return { ...resident, pilot: resident.id, fleet };
+		}
 		const pilot =
 			roll < pilots
 				? pick(
 						SPECIAL_PILOTS.filter(
-							({ id, name, rarity }) =>
-								!taken.has(name) && !isRoamer(id) && RARITIES[rarity].chance > 0
+							({ id, name, rarity, home }) =>
+								!home && !taken.has(name) && !isRoamer(id) && RARITIES[rarity].chance > 0
 						)
 					)
 				: undefined;
@@ -240,7 +265,9 @@ export class Traffic {
 				: undefined;
 		const ship = fleet?.lead ?? this.pickClass().id;
 		const name = pick(TRADER_NAMES.filter((name) => !taken.has(name))) ?? SHIPS[ship].name;
-		const faction = SHIPS[ship].faction ?? this.pickFaction(fleet?.factions);
+		const faction =
+			SHIPS[ship].faction ??
+			(fleet?.visits ? pick(this.visitors(fleet)) : this.pickFaction(fleet?.factions));
 		return { ship, name, faction, fleet };
 	}
 

@@ -176,6 +176,7 @@ type PhenomenonPlace = Pick<ObjectProps, 'x' | 'y' | 'radius'> &
 		look: { phenomenon: PhenomenonId } & Partial<PhenomenonLook>;
 		orbit?: ObjectOrbit;
 		gateway?: Phenomenon['gateway'];
+		adrift?: boolean;
 	};
 
 /** Puts a phenomenon in a system. Anything left out comes from its kind. */

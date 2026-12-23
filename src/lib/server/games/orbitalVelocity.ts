@@ -50,7 +50,7 @@ import { afterPaying, canPay } from '$lib/data/orbitalVelocity/prices';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
-import { findSystem } from '$lib/data/orbitalVelocity/systems';
+import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
 import { Markets } from '$lib/server/games/ovMarkets';
@@ -194,7 +194,9 @@ function canMove({ ship, system, from }: Pilot, to: StarSystem | null, tests: bo
 	if (to === system) return true;
 	if (!ship.jumping) return false;
 	if (tests) return true;
-	const gates = from?.objects.some(({ gateway }) => gateway?.system === to?.id);
+	const gates = from?.objects.some((object) =>
+		exitsOf(object).some((exit) => exit.system === to?.id)
+	);
 	return !to || !from || to === from || gates || from.links.includes(to.id);
 }
 

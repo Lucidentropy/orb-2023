@@ -279,7 +279,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
   - `isSun` decides what lights a system: stars, neutron stars and black holes.
 - **Only the sky is drawn while landed** (`coversSpace` in `GameCanvas.svelte`): once the ship is down, the view behind the port is just the nebula and stars. Leaving out the rest saved about 7 ms of GPU time a frame on the dev machine at 1280 × 960. Everything still moves, and the instruments and messages stay. Edit system, Tune ship and screenshots still draw the view. Anything new that's drawn in space should check `inPort`.
 - **Port screen:** landing opens `PortScreen`: a picture of the port, its description and a tile for each service. Trade and Missions are there but closed. A new place to visit is a `PortView`, a service in the list and a component.
-- **Shipyard:** any object with `shipyard: true` gets a Shipyard tile (`Shipyard.svelte`), laid out as a showroom: the picked ship turns on a lit pad in its maker's drive color, with the maker's name over it and on the wall behind, a row of the ships for sale under it, cheapest first, and bars that compare it to the one you have beside the price. Dragging turns the ship, the left and right arrows step through the row, and buttons narrow it to one maker. At a port it only shows what that port sells that day (`sellsShip`), so the pilot's own ship is only there if the port sells it too. Ships that need a license they don't have stay in, with the reason. The Arena's Change ship window is the same screen with every ship. The floor under the ship has squares to measure by, 1, 10 or 100 m across so that they're never too small to see. The ship is measured from the side (`shipReach.ts`), so it stands on that floor and a tall one fits the stage. Human Height in the corner opens the same comparison with a person as on the Ships screen (`HumanHeight.svelte`). A meter is 5 of a ship's units (`METER`), from a person being 9 units and 1.8 m tall. The stage and the row (`ui/ShowStage.svelte`, `ui/ShowRail.svelte`) know nothing about ships, and the outfitter uses them too. The server only accepts a different ship class from a player who is landed at a shipyard, otherwise they keep the one they had. Outside dev, their first update after connecting has to name the ship on their account.
+- **Shipyard:** any object with `shipyard: true` gets a Shipyard tile (`Shipyard.svelte`), laid out as a showroom: the picked ship turns on a lit pad in its maker's drive color, with the maker's name over it and on the wall behind, a row of the ships for sale under it, cheapest first, and its numbers beside the price. Those are on two tabs: Specs has the first paragraph of the ship's `description` and block bars (`ui/Gauges.svelte`) under Flight, Protection, Weapons and Room, where white blocks are what it has over the pilot's ship and hollow ones what it has less. Shield and hull bars are on a log scale, since those run from 1 to tens of thousands. Background has the whole description, the maker, the size class and the yard's tech. Paragraphs in a description are split by a blank line (`\n\n`), so a ship can have a long background there. The price is one large number over a bar of how much of it the pilot has. Dragging turns the ship, the left and right arrows step through the row, and buttons narrow it to one maker. At a port it only shows what that port sells that day (`sellsShip`), so the pilot's own ship is only there if the port sells it too. Ships that need a license they don't have stay in, with the reason. The Arena's Change ship window is the same screen with every ship. The floor under the ship has squares to measure by, 1, 10 or 100 m across so that they're never too small to see. The ship is measured from the side (`shipReach.ts`), so it stands on that floor and a tall one fits the stage. Human Height in the corner shows the same comparison with a person as on the Ships screen (`HumanHeight.svelte`), here with `inset`, which fills the stage in place of a window of its own. The stage stops drawing while it's covered (`paused`). A meter is 5 of a ship's units (`METER`), from a person being 9 units and 1.8 m tall. The stage and the row (`ui/ShowStage.svelte`, `ui/ShowRail.svelte`) know nothing about ships, and the outfitter uses them too. The server only accepts a different ship class from a player who is landed at a shipyard, otherwise they keep the one they had. Outside dev, their first update after connecting has to name the ship on their account.
 - **Outfitter:** `Outfitter.svelte` is a showroom like the shipyard, in three columns: the pilot's ship with its hardpoints and what's inside it, the item on the pad with a row of its group under it, and what it does with the price. Weapons are drawn with `drawWeapon`, on a pad lit in the color of their shots. Equipment has no models, so it's a drawing picked by its effects (`outfitIcon` in `outfitIcons.ts`); a new effect needs a line there or it gets the scanner. "On your ship" compares the ship's numbers with and without the item, worked out by trying the fit, so new effects that change a number show up once `numbersOf` has it. A port only shows what it sells that day (`sellsOutfit`) and equipment on the ship, which it buys back. Weapons are sold from the list of hardpoints.
 - **Network:** clients send 15 updates a second while moving and one a second while idle. The server relays at 20 a second, stamping each update with the time it arrived. Clients draw other ships 150 ms behind, blending with velocity (Hermite).
 - **Look:** 3D shuttles, a nebula and stars on black, a planet in the centre with a station beside it, and a radar.
@@ -664,6 +664,59 @@ Five things are deliberately left loose for now: losing a ship for good, weapons
 | Persistent named pilots | A named pilot who holds a grudge everywhere, stays dead once killed, and carries loot | Part: named pilots and travelling ones exist, without grudges or loot |
 | Fighter bays as outfits | Buying a bay and replacement fighters | Part: ships with hangars launch craft for free |
 
+### How the data lines up with the Bible's resources
+
+| Bible | Here | Fit |
+| --- | --- | --- |
+| `sÿst` | `StarSystem` | Good: position, links, owner, traffic, asteroids and sky are per system |
+| `spöb` | `SystemObject` (planet, station, phenomenon) | Good: `landable`, `shipyard`, `outfitter`, a `standing` needed to land, and `gates` |
+| `gövt` | `Faction` with `FactionLaw`, and `RELATIONS` in `law.ts` | Good: law, odds, skill and jamming are per faction |
+| `düde` | `ShipGroup`, `Temperament`, `bootyOf` | Good |
+| `flët` | `Fleet` | Good |
+| `përs` | `specialPilots.ts`, `roamers.ts` | Good |
+| `shïp` | `ShipClass` (stats, specs, flags, look) | Good |
+| `oütf` | `Outfit` with `OutfitEffects` | Good: named effects in place of numbered ModTypes |
+| `wëap` | `Weapon` | Good |
+| `röid` | `AsteroidClass`, and materials per field | Good |
+| `oops`, `crön` | `SystemEventKind`, `conditions.ts` | Merged into one |
+| `ränk` | Licenses and ranks | Good |
+| `nëbu` | `MapNebula` | Good |
+| Control bits | `save.bits` | Only story steps use them |
+| `chär` | `NEW_PILOT`, `STARTING_STANDING`, `calendar.ts` | Good |
+| `jünk` | Nothing yet | Open |
+
+`spïn`, `shän`, `bööm`, `cölr`, `ïntf`, `dësc` and `STR#` are sprites, interface and text, with nothing to carry over.
+
+In EV nearly every law and combat number belongs to a government, which is what makes them differ from each other. The same is true here: they live in `Faction.law`.
+
+### Built from the Bible's checklist
+
+These were found by reading the Nova Bible against the types and data, and are built.
+
+- **Law per government:** `Faction.law` (`FactionLaw`, set in `factions.ts` over `USUAL_LAW`) has the standing a pilot starts with, the standings at which the faction turns hostile and hunts, the size of a fine and its least, and a penalty for each crime (`caught`, `robbed`, `disabled`, `destroyed`, `boarded`, `captured`). `LAW` keeps only what's the same everywhere. `isHostileTo`, `isHuntedBy`, `fineFor` and `standingAfter` all read the faction's own.
+- **Fighting per government:** `law.odds` is the most strength the faction's ships take on, as a multiple of their own nearby (`ambush` in `npcCombat.ts`). `law.skill` multiplies its pilots' turning and thrust. `law.jam` is jamming its warships have without an outfit (`npcJamming`).
+- **Strength and crew per ship:** `strengthOf` and `crewOf` in `ships.ts`, worked out from tier and length unless the class sets `strength` or `crew`. Strength feeds the odds and the combat rating (`killPointsFor`). Crew decides the odds of a capture, and a ship with a crew of 0 (drones, defense platforms) can't be boarded.
+- **Skill that varies:** `pilotSkill` in `temperaments.ts`, the faction's skill with up to 8% either way per ship, the same every time for the same ship.
+- **Hypergates:** `systems/gates.ts` lists the network (`HYPERGATES`), and `hypergate(object)` gives a gate its `gateway` and `gates`. `exitsOf` in `systems/index.ts` is every place an object leads. With more than one, flying in opens a window to pick. The server's `canMove` allows any of them.
+- **Wormholes that come out somewhere random:** an object with `adrift` comes out of any other adrift one, picked on entry. Three are in `outer.ts`. The map draws no line for them.
+- **Named pilots tied to a system:** `SpecialPilot.home`. Traffic brings a resident in as the next arrival whenever they're not there, and never picks them anywhere else. Iron Bettina lives at Low Tide.
+- **Missiles that take several hits:** `Weapon.durability`, the point defense hits a missile survives (`worn` in `shots.ts`).
+- **Outfits:** `cargo` (hold extension), `cloakEscorts` (cloak relay, which hides the ships in formation with the pilot's own cloak) and `chartsOf` (charts of one faction's space, one outfit per faction).
+- **Habits of ships nobody plays:** ships with a cloak go back under it to run or leave (`isRunning`), as well as to get close.
+- **Ports:** `standing` on an object is the standing with its owner a pilot needs to land, on top of not being hostile. A recipe's `guarded` puts it on the system's first station. Bastion has it. A bribe still clears it for the day.
+- **Fleets by relation:** `Fleet.visits` (`own`, `allied` or `enemy`) keeps a fleet to systems its faction has that to do with, and picks its faction from them: raids from an owner's enemies and visits from its allies.
+- **Calendar:** `calendar.ts` has `START_YEAR` and `dateOf(day)`, shown beside the day in the status window.
+
+Already here before the checklist, under other names: the salary cap (`SALARY_CAP`) and ranks that fall with standing, attacking from a distance (the standoff and swarm tactics in `npcPilot.ts`), leaving when out of ammunition (`rearm` breaks off), resistance to ionization (`resist.emp`), and refuelling on landing.
+
+### In the Bible and not here yet
+
+- **Hidden systems:** ones that appear, or take another's place, once a bit is set. More widely, bits deciding which ships, outfits, fleets and named pilots there are. `save.bits` isn't sent to the client or checked by `canMove` yet, and only story steps set a bit, so this needs a second way to earn one first.
+- **Ports that can only be landed on once destroyed.** Nothing in a system can be destroyed yet.
+- **A sound of its own per port.**
+- **Cloaking to jump** for ships nobody plays. They cloak to run and to get close.
+- **Escape pods leaving a liner as it breaks up.**
+
 ### Smaller effects worth having, from the Bibles
 
 Each is one flag or field in EV. None is built unless it says so.
@@ -681,7 +734,7 @@ Each is one flag or field in EV. None is built unless it says so.
 
 Rough and unordered; move items up into Status when they're done.
 
-- **Wanted soon, from EV Nova:** tractor beams, cloaking, ionization, point defense, dominating planets, contraband scans, and temporary "disaster" events. The Bible in `data/ev-bible/` describes how Nova does each.
+- **From EV Nova:** what's still missing is listed under Parity with Escape Velocity. Tractor beams, cloaking, point defense, dominating planets, contraband scans and events that move prices are built. Ionization as Nova has it (a charge that builds up and nearly stops a ship) isn't; the `slow` and `emp` ailments are the nearest.
 - **Mechanics from other games** that EV did not have are listed in `docs/orbital-velocity-mechanics.md`, with first picks and what each needs first.
 - Fuel (100 per jump in EV Nova).
 - **Tidier cities on planets**: city lights laid out in more ordered dot patterns rather than blotches, and some areas with large-scale terraforming in the generated surfaces.

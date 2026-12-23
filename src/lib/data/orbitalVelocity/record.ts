@@ -6,6 +6,7 @@ import type {
 	RecordId,
 	ShipClassId
 } from '$lib/types/orbitalVelocity';
+import { FACTIONS } from './factions';
 import { ALLY_SHARE, ENEMY_SHARE, killPointsFor, RELATIONS } from './law';
 
 /** Standing never goes past this either way. */
@@ -129,17 +130,10 @@ export function counted(record: PilotRecord, add: PilotRecord): PilotRecord {
 
 /**
  * How standing changes when a pilot does something to a faction's ship: disabling, capturing or
- * destroying one lowers it. As in EV, that faction's allies hold it against the pilot too and its
- * enemies like them the better for it, so destroying a pirate goes down well with everyone else. A
- * ship of no faction changes nothing.
+ * destroying one lowers it, by what that faction's law says. As in EV, its allies hold it against
+ * the pilot too and its enemies like them the better for it, so destroying a pirate goes down
+ * well with everyone else. A ship of no faction changes nothing.
  */
-export const STANDING_CHANGES: Partial<Record<CombatRecord, number>> = {
-	disabled: -5,
-	destroyed: -10,
-	boarded: -3,
-	captured: -8
-};
-
 /** A pilot's standing after it moves by so much with one faction. */
 export function shiftStanding(
 	standing: PilotSave['standing'],
@@ -158,9 +152,10 @@ export function standingAfter(
 	event: CombatRecord,
 	faction: FactionId | null
 ): PilotSave['standing'] {
-	const change = STANDING_CHANGES[event];
-	if (!faction || !change) return standing;
-	return feltBy(standing, faction, change);
+	if (!faction) return standing;
+	const { penalties } = FACTIONS[faction].law;
+	if (!Object.hasOwn(penalties, event)) return standing;
+	return feltBy(standing, faction, penalties[event as keyof typeof penalties]);
 }
 
 /** A pilot's standing after one faction's view of them moves, with what its allies and enemies make of that. */

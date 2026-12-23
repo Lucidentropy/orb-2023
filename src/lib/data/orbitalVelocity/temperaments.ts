@@ -1,5 +1,22 @@
+import { hashText } from '$lib/orbitalVelocity/random';
 import type { FactionId, ShipClass, ShipGroupId } from '$lib/types/orbitalVelocity';
+import { FACTIONS } from './factions';
 import { SHIP_GROUPS } from './traffic';
+
+export const SKILL = {
+	/** How far a pilot's skill strays from the usual either way, unless their ship's class says. */
+	varies: 0.08
+};
+
+/**
+ * How well the pilot of a ship nobody is playing flies: a multiplier on how quickly it speeds up
+ * and turns, from its faction's drill and its own luck. The same ship always gets the same pilot.
+ */
+export function pilotSkill(id: string, ship: ShipClass, faction?: FactionId | null): number {
+	const drill = faction ? FACTIONS[faction].law.skill : 1;
+	const luck = (hashText(`skill:${id}`) % 2001) / 1000 - 1;
+	return drill * (1 + luck * (ship.skillVaries ?? SKILL.varies));
+}
 
 /** How a ship that nobody is playing takes to a fight, like the AI types of EV's `düde`. */
 export type TemperamentId = 'warship' | 'raider' | 'trader' | 'hauler' | 'civilian';

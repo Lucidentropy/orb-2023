@@ -1,3 +1,4 @@
+import { freelancer } from './freelancer';
 import { nightDial } from './nightDial';
 import { rockAuger } from './rockAuger';
 import { switchback } from './switchback';
@@ -196,6 +197,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	bellwether: shipClass(BELLWETHER),
 	threshold: shipClass(THRESHOLD),
 	'late-show': shipClass(LATE_SHOW),
+	freelancer: shipClass(freelancer),
 	'night-dial': shipClass(nightDial),
 	'rock-auger': shipClass(rockAuger),
 	'switchback': shipClass(switchback),
@@ -277,6 +279,25 @@ export function flownStats({ flags }: Pick<ShipClass, 'flags'>, stats: ShipStats
 		acceleration: Math.min(stats.acceleration, STATIONARY.acceleration),
 		turnRate: Math.min(stats.turnRate, STATIONARY.turnRate)
 	};
+}
+
+/** A ship without guns counts for this share of its strength. */
+const UNARMED = 0.3;
+
+/**
+ * What a ship counts for in a fight, like the Strength of EV's `shïp`: it decides whether others
+ * think they can take it, and what destroying it adds to a combat rating.
+ */
+export function strengthOf(id: ShipClassId): number {
+	const { strength, tier, specs } = SHIPS[id];
+	if (strength !== undefined) return strength;
+	return Math.max(1, Math.round(tier ** 2 * (specs.guns + specs.turrets ? 1 : UNARMED)));
+}
+
+/** How many people fly a ship. Boarding parties are sized by it, and one with nobody aboard can't be boarded. */
+export function crewOf(id: ShipClassId): number {
+	const { crew, stats } = SHIPS[id];
+	return crew ?? Math.max(1, Math.round((stats.length / 20) ** 1.5));
 }
 
 /** The ships that only fly as this one's escorts. */

@@ -223,14 +223,14 @@ export class Dealings {
 		const tons = found.goods.reduce((sum, [, held]) => sum + held, 0);
 		if (!tons && !found.outfits.length)
 			return this.room.send(id, { type: 'fined', faction, fine: 0, tons: 0 });
-		const fine = Math.min(save.credits, fineFor(found));
+		const fine = Math.min(save.credits, fineFor(found, faction));
 		const cargo = { ...save.cargo };
 		for (const [good] of found.goods) delete cargo[good];
 		this.room.keep(id, {
 			...save,
 			cargo,
 			credits: save.credits - fine,
-			standing: feltBy(save.standing, faction, LAW.caught),
+			standing: feltBy(save.standing, faction, FACTIONS[faction].law.penalties.caught),
 			record: counted(save.record, { timesFined: 1, finesPaid: fine })
 		});
 		this.room.send(id, { type: 'fined', faction, fine, tons });
@@ -366,7 +366,7 @@ export class Dealings {
 			record: counted(save.record, { shipsRobbed: 1 }),
 			standing:
 				faction && faction !== 'pirates'
-					? feltBy(save.standing, faction, LAW.robbed)
+					? feltBy(save.standing, faction, FACTIONS[faction].law.penalties.robbed)
 					: save.standing
 		});
 	}

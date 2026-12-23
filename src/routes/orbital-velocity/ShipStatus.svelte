@@ -29,6 +29,7 @@
 
 <script lang="ts">
 	import type { AmmoId } from '$lib/data/orbitalVelocity/ammo';
+	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import {
@@ -212,7 +213,7 @@
 		{#if tab === 'missions' && refused}
 			<span class="text-(--orb-warning)">{refused}</span>
 		{:else if tab === 'missions'}
-			Day {holdings.day} · {holdings.missions.length} of {MISSIONS.most} missions · Every jump takes a day
+			{dateOf(holdings.day)}, day {holdings.day} · {holdings.missions.length} of {MISSIONS.most} missions · Every jump takes a day
 		{:else}
 			<span class="tabular-nums">{formatCredits(holdings.credits)}</span>
 		{/if}
@@ -248,8 +249,9 @@
 		<div class="mt-4 flex max-w-2xl flex-col gap-3">
 			<p class="m-0 text-sm text-orb-muted">
 				How each faction feels about you. Disabling, boarding or destroying their ships lowers it
-				with them and their allies, and raises it a little with their enemies. At −50 a faction’s
-				ports turn you away and its warships open fire, and at −80 it sends ships after you.
+				with them and their allies, and raises it a little with their enemies. Low enough and a
+				faction’s ports turn you away and its warships open fire, and lower still it sends ships
+				after you. Most do that at −50 and −80. Red and White have less patience, and Gold more.
 			</p>
 			<dl class="m-0 grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2">
 				{#each standings as { id, name, level } (id)}

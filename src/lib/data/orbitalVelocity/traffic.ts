@@ -289,6 +289,25 @@ export const FLEETS: Fleet[] = [
 	},
 	{ lead: 'caravan', escorts: [{ ship: 'picket', count: [2, 4] }], share: 1.5, discipline: 0.75 },
 	{ lead: 'pathfinder', escorts: [{ ship: 'scout', count: [2, 3] }], share: 1.5, discipline: 0.35 },
+	// A raid: gunboats from whoever the system's owner is at odds with.
+	{
+		lead: 'gunboat',
+		escorts: [{ ship: 'fighter', count: [2, 3] }],
+		share: 0.6,
+		patrols: true,
+		discipline: 0.5,
+		visits: 'enemy'
+	},
+	// A courtesy call from an ally's navy.
+	{
+		lead: 'destroyer',
+		escorts: [{ ship: 'corvette', count: [1, 2] }],
+		share: 0.5,
+		patrols: true,
+		discipline: 0.9,
+		factions: ['white', 'blue', 'gold'],
+		visits: 'allied'
+	},
 	// Never turns up by chance: Lefty the Dingo brings it in.
 	{
 		lead: 'jawbone',

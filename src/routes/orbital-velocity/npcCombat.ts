@@ -1,10 +1,15 @@
 import { chatterLine, type ChatterFill, type ChatterKind } from '$lib/data/orbitalVelocity/chatter';
+import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { ESCORTS, escortShipId } from '$lib/data/orbitalVelocity/hiredEscorts';
 import type { HunterSquad } from '$lib/data/orbitalVelocity/hunters';
 import { BAY_INDEX, npcBays, npcFit, type KitId } from '$lib/data/orbitalVelocity/loadouts';
 import { weaponsOn, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
-import { SHIPS } from '$lib/data/orbitalVelocity/ships';
-import { temperamentOf, type Temperament } from '$lib/data/orbitalVelocity/temperaments';
+import { SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
+import {
+	pilotSkill,
+	temperamentOf,
+	type Temperament
+} from '$lib/data/orbitalVelocity/temperaments';
 import {
 	ailing,
 	isBreaking,
@@ -475,6 +480,12 @@ export class NpcCombat {
 		return !!fighter && isEnemy(fighter);
 	}
 
+	/** Whether a ship has had enough of a fight and is getting away from it. */
+	isRunning(id: string): boolean {
+		const mood = this.fighters.get(id)?.mood;
+		return mood === 'running' || mood === 'leaving';
+	}
+
 	/** Whether a ship is a craft from any carrier. */
 	isCraft(id: string): boolean {
 		return !!this.fighters.get(id)?.carrier;
@@ -893,7 +904,12 @@ export class NpcCombat {
 		fighter.flown ??= { ...state, landed: null, jumping: false, boost: false, retro: false };
 		const tactic = tacticFor(SHIPS[fighter.shipClass].stats, fighter.armament, mood === 'running');
 		if (fighter.pilot?.tactic !== tactic)
-			fighter.pilot = new NpcPilot(fighter.shipClass, tactic, fighter.armament);
+			fighter.pilot = new NpcPilot(
+				fighter.shipClass,
+				tactic,
+				fighter.armament,
+				pilotSkill(fighter.id, SHIPS[fighter.shipClass], fighter.info?.faction)
+			);
 		fighter.mood = mood;
 		fighter.fought ||= mood === 'fighting' && !fighter.friendly;
 		fighter.chased = 0;
@@ -1033,18 +1049,30 @@ export class NpcCombat {
 	/**
 	 * Has ships of a faction that's hostile here come for the player unprovoked, each within reach
 	 * with a `chance`, and their friends close by join in. With `warships`, only those that fight
-	 * for a living start it.
+	 * for a living start it. None of them do while the player's side is more than their faction's
+	 * law has them take on, like the MaxOdds of EV's governments.
 	 */
 	ambush(
 		around: [string, ShipState][],
-		player: { x: number; y: number },
+		player: { x: number; y: number; shield: number; shipClass: ShipClassId },
 		faction: FactionId,
 		chance: number,
 		warships = false
 	): void {
+		const theirs = (id: string) =>
+			(this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction) === faction;
+		let strength = 0;
+		for (const [id, state] of around) {
+			if (!theirs(id) || Math.hypot(state.x - player.x, state.y - player.y) > AMBUSH_REACH) continue;
+			const known = this.fighters.get(id);
+			if (known && (isDown(known) || known.mood === 'gone' || known.friendly || known.wingmate))
+				continue;
+			strength += strengthOf(state.shipClass);
+		}
+		if (this.playerStrength(player) > strength * FACTIONS[faction].law.odds) return;
 		for (const [id, state] of around) {
 			if (Math.hypot(state.x - player.x, state.y - player.y) > AMBUSH_REACH) continue;
-			if ((this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction) !== faction) continue;
+			if (!theirs(id)) continue;
 			if (Math.random() >= chance) continue;
 			const fighter = this.fighter(id, state.shipClass, faction);
 			if (isAngry(fighter) || isDown(fighter) || fighter.mood === 'gone') continue;
@@ -1054,6 +1082,21 @@ export class NpcCombat {
 			this.speak(fighter, 'ambush', { always: true });
 			this.rally(fighter, state, around);
 		}
+	}
+
+	/**
+	 * What the player and their escorts count for in a fight. As in EV, a ship counts for less as
+	 * its shield goes: 30% of its strength with none left.
+	 */
+	private playerStrength({ shield, shipClass }: { shield: number; shipClass: ShipClassId }): number {
+		const fit = (share: number) => 0.3 + 0.7 * Math.max(0, Math.min(1, share));
+		let strength = strengthOf(shipClass) * fit(shield);
+		for (const mate of this.wingmates()) {
+			if (isDown(mate) || mate.mood === 'gone') continue;
+			const full = SHIPS[mate.shipClass].specs.shield;
+			strength += strengthOf(mate.shipClass) * fit(full ? mate.shield / full : 1);
+		}
+		return strength;
 	}
 
 	/** Ships of the same faction near one that was attacked, which join in as their temperament says. */

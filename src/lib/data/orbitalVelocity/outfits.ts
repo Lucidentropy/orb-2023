@@ -2,6 +2,7 @@ import { applyCodexEdits } from './codexEdits';
 import type {
 	CloakEffect,
 	DamageType,
+	FactionId,
 	Jamming,
 	Hardpoint,
 	MountKind,
@@ -17,6 +18,7 @@ import type {
 	Weapon,
 	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
+import { FACTIONS } from './factions';
 import { jamTogether } from './jamming';
 import { isObject } from './lookTuning';
 import { SHIPS } from './ships';
@@ -24,6 +26,25 @@ import { JUMP_DISTANCE } from './space';
 import { SHIP_ARMS } from './shipArms';
 import { armedCount, tierArms } from './tierArms';
 import { WEAPON_EDITIONS, WEAPONS, withEdition } from './weapons';
+
+/** Charts of everything one faction runs, like the maps of a government's space in EV Nova. */
+function factionCharts(
+	id: OutfitId,
+	faction: FactionId,
+	place: string
+): Outfit {
+	return {
+		id,
+		group: 'electronics',
+		name: `${FACTIONS[faction].name} charts`,
+		description: `Fills in every system ${FACTIONS[faction].name} runs on your map: ${place}, whether you’ve been there or not.`,
+		mass: 1,
+		price: 30000,
+		mount: null,
+		weapon: null,
+		effects: { chartsOf: [faction] }
+	};
+}
 
 /** Everything a ship can be fitted with, in the order the outfitter lists it. */
 export const OUTFITS: Record<OutfitId, Outfit> = {
@@ -1094,6 +1115,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { charts: 1 }
 	},
+	'charts-white': factionCharts('charts-white', 'white', 'the settled core'),
+	'charts-blue': factionCharts('charts-blue', 'blue', 'the navy’s space'),
+	'charts-gold': factionCharts('charts-gold', 'gold', 'the trade lanes'),
+	'charts-red': factionCharts('charts-red', 'red', 'the frontier'),
 	'survey-probes': {
 		id: 'survey-probes',
 		group: 'electronics',
@@ -1240,6 +1265,32 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		mount: null,
 		weapon: null,
 		effects: { boarding: 0.1 }
+	},
+	'hold-extension': {
+		id: 'hold-extension',
+		group: 'tools',
+		name: 'Hold extension',
+		description:
+			'Bulkheads moved and equipment bays turned over to freight. Adds 15 tons to the hold, and takes as much room as it gives.',
+		mass: 15,
+		price: 12000,
+		mount: null,
+		weapon: null,
+		effects: { cargo: 15 }
+	},
+	'cloak-relay': {
+		id: 'cloak-relay',
+		group: 'electronics',
+		name: 'Cloak relay',
+		description:
+			'Stretches your ship’s cloak over the escorts flying with you, so they go out of sight when you do. It does nothing without a cloak of your own.',
+		mass: 9,
+		price: 140000,
+		mount: null,
+		weapon: null,
+		tech: 6,
+		illegal: ['blue', 'white'],
+		effects: { cloakEscorts: true }
 	},
 	'cargo-scanner': {
 		id: 'cargo-scanner',
@@ -1645,7 +1696,10 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		runningJump: false,
 		jumpTime: 1,
 		charts: 0,
+		chartsOf: [] as FactionId[],
 		space: 0,
+		cargo: 0,
+		cloakEscorts: false,
 		resist: {} as Partial<Record<DamageType, number>>
 	};
 	for (const { effects } of fitted(ship)) {
@@ -1683,7 +1737,10 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.runningJump ||= effects.runningJump ?? false;
 		all.jumpTime *= effects.jumpTime ?? 1;
 		all.charts = Math.max(all.charts, effects.charts ?? 0);
+		all.chartsOf.push(...(effects.chartsOf ?? []));
 		all.space += effects.space ?? 0;
+		all.cargo += effects.cargo ?? 0;
+		all.cloakEscorts ||= effects.cloakEscorts ?? false;
 		// Two of the same stack as shares of what's left, so nothing ever reaches all of it.
 		for (const [type, share] of Object.entries(effects.resist ?? {}) as [DamageType, number][])
 			all.resist[type] = 1 - (1 - (all.resist[type] ?? 0)) * (1 - share);

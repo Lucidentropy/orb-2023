@@ -17,7 +17,7 @@ import { FACTIONS } from './factions';
 import { formatCredits, GOOD_IDS, GOODS } from './goods';
 import { CLASS_WORK, type BoardKind, type ClassWork } from './missionClasses';
 import { OUTLAW_NAMES } from './missionShips';
-import { passengerRoomOf } from './outfits';
+import { effectsOf, passengerRoomOf } from './outfits';
 import { factionOf, regionOf } from './regions';
 import { SHIPS } from './ships';
 import { bigEnough, classTag, SIZE_CLASSES, sizeClassById, sizeClassOf } from './sizeClasses';
@@ -567,7 +567,7 @@ export function cargoSpaceOf({ ship, cargo, missions }: Load, adding?: GoodId | 
 	if (adding !== undefined) inside.push(adding);
 	const { goods } = CARGO_GROUPS[specs.specialty];
 	const special = inside.length > 0 && inside.every((good) => good && goods.includes(good));
-	return specs.cargo * (special ? SPECIALTY_ROOM : 1);
+	return specs.cargo * (special ? SPECIALTY_ROOM : 1) + effectsOf(ship).cargo;
 }
 
 /** Tons of something that still fit in the hold: a good, or null for anything that isn't a market good. */

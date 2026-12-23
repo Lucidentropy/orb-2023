@@ -63,7 +63,8 @@ export const hasCloak = (id: string, shipClass: ShipClassId, faction?: FactionId
 
 /**
  * The cloaks on ships nobody is playing: they stay out of sight until they're close enough to a
- * pilot they're after to open fire, and anything that takes their power shows them.
+ * pilot they're after to open fire, go back out of sight to get away once they've had enough,
+ * and anything that takes their power shows them.
  */
 export class NpcCloaks {
 	private levels = new Map<string, number>();

@@ -700,6 +700,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 	},
 	torpedo: {
 		id: 'torpedo',
+		durability: 2,
 		guidance: 'torpedo',
 		look: 'tube',
 		type: 'explosive',
@@ -725,6 +726,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		guidance: 'torpedo',
 		look: 'heavy-tube',
 		type: 'explosive',
+		durability: 3,
 		shot: 'torpedo',
 		secondary: true,
 		reload: 9,
@@ -744,6 +746,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 	},
 	'emp-torpedo': {
 		id: 'emp-torpedo',
+		durability: 2,
 		guidance: 'torpedo',
 		look: 'tube',
 		type: 'emp',
@@ -974,6 +977,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 	},
 	'cruise-missile': {
 		id: 'cruise-missile',
+		durability: 2,
 		guidance: 'torpedo',
 		look: 'heavy-tube',
 		type: 'explosive',

@@ -8,6 +8,40 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.48',
+		date: '2026-12-22',
+		changes: [
+			'Factions no longer all keep the law the same way. Each has its own patience before it turns hostile, its own fines, and its own idea of how bad it is to disable, board or destroy its ships. Red is quick to anger and Gold fines smugglers hard.',
+			'Warships and pirates weigh you up before they start a fight. Pirates leave ships alone that are much stronger than they are, and Blue will take on three times its strength. Escorts count toward yours, and a low shield counts against you.',
+			'Pilots differ: some turn and speed up a little better than others in the same ship, and Blue’s are the best drilled.',
+			'Blue and White warships jam some missiles without fitting a jammer.',
+			'The chance of capturing a ship goes by the size of your crew against theirs. Drones and defense platforms have no crew and can’t be boarded.',
+			'Unarmed ships add less to your combat rating than armed ones.',
+			'The gates at Home and Sol are part of a network now, with new ones at Hallamgate and Gatehouse. Fly into one and pick where to come out.',
+			'Three new wormholes, at Washer, Last Call and Edge of the Map, come out of one another, a different one each time.',
+			'Torpedoes and cruise missiles take two or three hits to shoot down.',
+			'New at the outfitter: the hold extension (15 t more cargo), the cloak relay (your cloak covers your escorts) and charts of each faction’s space.',
+			'Pirates with a cloak use it to get away as well as to get close.',
+			'Raids from a system’s enemies and visits from its allies’ navies turn up in traffic.',
+			'Iron Bettina can always be found at Low Tide.',
+			'The first station at Bastion only lets in pilots Blue is friendly with. Clearance can still be bought.',
+			'New pilots start a little out of favor with Red and the pirates.',
+			'The status window shows the date as well as the day.'
+		]
+	},
+	{
+		version: 'v0.004.47',
+		date: '2026-12-22',
+		changes: [
+			'The shipyard shows a ship’s numbers as bars cut into blocks, in groups: flight, protection, weapons and room. White blocks are what it has over your ship, and hollow ones what it has less.',
+			'A ship’s class letter is next to its name and on every ship in the row.',
+			'Background, beside Specs, has the full text about a ship, its maker and its class.',
+			'The price is one large number, over a bar of how much of it you have.',
+			'Ships in the showroom turn a little slower.',
+			'Human Height in the shipyard opens where the ship was, and the rest of the shipyard stays in view.'
+		]
+	},
+	{
 		version: 'v0.004.46',
 		date: '2026-12-22',
 		changes: [

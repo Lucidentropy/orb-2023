@@ -1,5 +1,5 @@
 import { dev } from '$app/environment';
-import type { StarSystem } from '$lib/types/orbitalVelocity';
+import type { Gateway, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { arenaSystem } from './arena';
 import { ASHFALL_SYSTEM } from './ashfall';
 import { HOME_SYSTEM } from './home';
@@ -20,6 +20,21 @@ export const SYSTEMS: StarSystem[] = laidOut([
 ]);
 
 export const STARTING_SYSTEM = HOME_SYSTEM;
+
+/**
+ * Everywhere flying into an object can come out. A hypergate has several, for the pilot to pick
+ * from, and a wormhole that's adrift comes out of any other that is.
+ */
+export function exitsOf(object: SystemObject): Gateway[] {
+	if (!object.gateway) return [];
+	if (!object.adrift) return [object.gateway, ...(object.gates ?? [])];
+	const others = SYSTEMS.flatMap((system) =>
+		system.objects.flatMap((other) =>
+			other.adrift && other !== object ? [{ system: system.id, object: other.id }] : []
+		)
+	);
+	return others.length ? others : [object.gateway];
+}
 
 export function findSystem(id: unknown): StarSystem | null {
 	return SYSTEMS.find((system) => system.id === id) ?? null;

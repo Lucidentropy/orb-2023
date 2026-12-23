@@ -1,5 +1,7 @@
 import type { StarSystem, SystemTraffic } from '$lib/types/orbitalVelocity';
 import { placePhenomenon } from '../phenomena';
+import { placeStation } from '../stations';
+import { hypergate } from './gates';
 import { generateSystem, type SystemRecipe } from './generate';
 
 /** Each system's file, which only has what was edited in the game. */
@@ -63,7 +65,18 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 101,
 		planets: [4, 5],
 		stations: [3, 4],
-		asteroids: 'some'
+		asteroids: 'some',
+		extras: [
+			placeStation('gate', {
+				id: 'hallamgate-gate',
+				name: 'Hallam Gate',
+				description:
+					'The gate the Reach is named for. Hallam built it to get its freighters to market, and charges nobody for using it.',
+				x: -3400,
+				y: 2300,
+				...hypergate('hallamgate-gate')
+			})
+		]
 	}),
 	hallam({
 		id: 'rivet',
@@ -123,7 +136,20 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 107,
 		planets: [2, 3],
 		stations: [1, 2],
-		asteroids: 'some'
+		asteroids: 'some',
+		extras: [
+			placePhenomenon('washer-wormhole', {
+				name: 'The Spin Cycle',
+				description:
+					'A wormhole Hallam’s surveyors gave up on charting, since it never came out in the same place twice.',
+				x: 3300,
+				y: 2900,
+				radius: 90,
+				gateway: { system: 'edge', object: 'edge-wormhole' },
+				adrift: true,
+				look: { phenomenon: 'wormhole' }
+			})
+		]
 	}),
 
 	// The Cordon, to the north.
@@ -135,7 +161,18 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 111,
 		planets: [1, 2],
 		stations: [2, 2],
-		asteroids: 'none'
+		asteroids: 'none',
+		extras: [
+			placeStation('gate', {
+				id: 'gatehouse-gate',
+				name: 'Cordon Gate',
+				description:
+					'The navy’s way in and out of the Cordon. Everything that comes through it does so in front of a lot of guns.',
+				x: 3100,
+				y: -2600,
+				...hypergate('gatehouse-gate')
+			})
+		]
 	}),
 	cordon({
 		id: 'bastion',
@@ -146,6 +183,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [3, 5],
 		stations: [3, 4],
 		asteroids: 'few',
+		// Fleet headquarters, which only lets in pilots the navy is on good terms with.
+		guarded: 10,
 		traffic: { ...CORDON, most: 16, groups: { 'military-patrols': 5, 'capital-fleets': 2 } }
 	}),
 	cordon({
@@ -289,7 +328,20 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 127,
 		planets: [1, 2],
 		stations: [0, 0],
-		asteroids: 'dense'
+		asteroids: 'dense',
+		extras: [
+			placePhenomenon('lastcall-wormhole', {
+				name: 'The Back Door',
+				description:
+					'A wormhole that doesn’t stay put at the far end. People who owe money here are fond of it.',
+				x: 3000,
+				y: -3300,
+				radius: 90,
+				gateway: { system: 'edge', object: 'edge-wormhole' },
+				adrift: true,
+				look: { phenomenon: 'wormhole' }
+			})
+		]
 	}),
 
 	// The Far Shoals, to the south.
@@ -391,6 +443,19 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 			radius: 22,
 			axis: [0.5, 0.8, 0.3],
 			look: { phenomenon: 'neutron-star' }
-		})
+		}),
+		extras: [
+			placePhenomenon('edge-wormhole', {
+				name: 'And So On',
+				description:
+					'A wormhole past the last thing on the charts. Where it comes out changes from one trip to the next.',
+				x: -3200,
+				y: 3000,
+				radius: 90,
+				gateway: { system: 'lastcall', object: 'lastcall-wormhole' },
+				adrift: true,
+				look: { phenomenon: 'wormhole' }
+			})
+		]
 	})
 ];

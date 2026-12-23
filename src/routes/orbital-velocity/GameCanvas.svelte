@@ -21,7 +21,7 @@
 		ESCORTS,
 		resistedLine
 	} from '$lib/data/orbitalVelocity/hiredEscorts';
-	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { crewOf, SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { motionOf, moveObjects, orbitThrough } from '$lib/data/orbitalVelocity/orbits';
 	import {
 		AFTERBURNER,
@@ -42,9 +42,11 @@
 	import { specialLook } from '$lib/data/orbitalVelocity/specialPilots';
 	import {
 		bearingTo,
+		exitsOf,
 		findSystem,
 		pathBetween,
 		STARTING_SYSTEM,
+		SYSTEMS,
 		systemsWithin
 	} from '$lib/data/orbitalVelocity/systems';
 	import { ARENA_SYSTEM } from '$lib/data/orbitalVelocity/systems/arena';
@@ -76,6 +78,7 @@
 		EscortOrder,
 		SavedEscort,
 		FactionId,
+		Gateway,
 		FireMode,
 		LinearColor,
 		MarketPrice,
@@ -174,6 +177,7 @@
 	import {
 		carriesContraband,
 		isHostileTo,
+		isHuntedBy,
 		landingRefused,
 		LAW,
 		portBribe,
@@ -635,6 +639,8 @@
 	const GATE_PRELOAD = 1200;
 	/** The gateway that the ship goes into once the system behind it has loaded. */
 	let gateAhead: SystemObject | null = null;
+	/** Where it comes out, which the pilot picks at a hypergate. */
+	let gateExit: Gateway | null = null;
 	let scene: SystemScene;
 	/** The system the course is set for, loading while the player flies, or else the one they came from. */
 	let spare: { system: StarSystem; scene: SystemScene } | null = null;
@@ -1279,7 +1285,7 @@
 		const fighting = around.filter(([id]) => traders.has(id));
 		const hostile = regionOf(system.id)?.hostile;
 		if (hostile && foe && !inHyperspace && !atTruce('pirates'))
-			combat.ambush(fighting, foe, 'pirates', hostile.ambush * dt);
+			combat.ambush(fighting, { ...foe, shipClass: me.shipClass }, 'pirates', hostile.ambush * dt);
 		stepLaw(dt, fighting, foe);
 		combat.carry(
 			foe && !condition.derelict
@@ -1658,6 +1664,7 @@
 		const name = nameOf(targetShip);
 		if (combat.wingmateOf(targetShip))
 			return reply(`${name} is one of yours. The crew is getting the power back on`);
+		if (!crewOf(ship.shipClass)) return reply(`Nobody flies the ${name}. There’s no way aboard`);
 		const gap = Math.hypot(ship.x - me.x, ship.y - me.y) - (lengthOf(ship) + lengthOf(me)) * 0.35;
 		if (gap > BOARDING_REACH) return reply(`Get alongside the ${name} to board it`);
 		if (Math.hypot(ship.vx - me.vx, ship.vy - me.vy) > BOARDING_SPEED)
@@ -2066,11 +2073,38 @@
 
 	/** Flies into a gateway, once the system on its other side has loaded. */
 	function enterGate(gate: SystemObject) {
-		const to = findSystem(gate.gateway?.system);
-		if (!to) return reply('Nothing comes back out of this one');
+		const exits = exitsOf(gate);
+		if (gate.adrift) return goThrough(gate, exits[Math.floor(Math.random() * exits.length)]);
+		if (exits.length < 2) return goThrough(gate, exits[0]);
+		hail = {
+			id: gate.id,
+			name: gate.name,
+			detail: 'Hypergate',
+			text: 'The gate is open at this end. Where do you want to come out?',
+			leave: 'Stay here',
+			options: exits.flatMap((exit) => {
+				const to = findSystem(exit.system);
+				const other = to?.objects.find(({ id }) => id === exit.object);
+				if (!to || !other) return [];
+				return {
+					label: `${other.name}, ${to.name}`,
+					action: () => {
+						hail = null;
+						goThrough(gate, exit);
+					}
+				};
+			})
+		};
+	}
+
+	function goThrough(gate: SystemObject, exit: Gateway | undefined) {
+		const to = findSystem(exit?.system);
+		if (!to || !exit) return reply('Nothing comes back out of this one');
+		if (approach(gate, me) === 'far') return reply(`Fly back into ${gate.name} to go through`);
 		prepare(to);
 		jumpWhenReady = false;
 		gateAhead = gate;
+		gateExit = exit;
 		checkGate();
 	}
 
@@ -2080,8 +2114,8 @@
 			gateAhead = null;
 			return;
 		}
-		const to = findSystem(gateAhead.gateway?.system);
-		const exit = to?.objects.find(({ id }) => id === gateAhead?.gateway?.object);
+		const to = findSystem(gateExit?.system);
+		const exit = to?.objects.find(({ id }) => id === gateExit?.object);
 		if (!to || !exit || spare?.system !== to || !spare.scene.ready) return;
 		moveObjects(to.objects, Date.now());
 		setOff(Jump.through(system, to, me, { entry: gateAhead, exit, calm: isCalm() }));
@@ -2091,7 +2125,9 @@
 	/** Starts loading the other side of a gateway that the ship is headed for. */
 	function nearGate() {
 		if (jump || !target?.gateway || distanceTo(target, me) > GATE_PRELOAD) return;
-		const to = findSystem(target.gateway.system);
+		const exits = exitsOf(target);
+		if (target.adrift || exits.length !== 1) return;
+		const to = findSystem(exits[0].system);
 		if (to && !jumpWhenReady) prepare(to);
 	}
 
@@ -2447,10 +2483,10 @@
 		const going = effectsIn(system.id, Date.now());
 		for (const faction of LAWFUL)
 			if (isHostileTo(holdings.standing, faction) && !atTruce(faction))
-				combat.ambush(fighting, foe, faction, LAW.attack * dt, true);
+				combat.ambush(fighting, { ...foe, shipClass: me.shipClass }, faction, LAW.attack * dt, true);
 		const friend = (holdings.standing.pirates ?? 0) >= LAW.pirateFriend;
 		if (!regionOf(system.id)?.hostile && !friend && !atTruce('pirates'))
-			combat.ambush(fighting, foe, 'pirates', (going.raid ? LAW.raid : LAW.piracy) * dt);
+			combat.ambush(fighting, { ...foe, shipClass: me.shipClass }, 'pirates', (going.raid ? LAW.raid : LAW.piracy) * dt);
 		const patrols = fighting.flatMap(([id, ship]) => {
 			const faction = factions.get(id);
 			if (!faction || faction === 'pirates' || combat.isHostile(id) || combat.downOf(id)) return [];
@@ -2468,7 +2504,7 @@
 			sendToServer({ type: 'scanned', faction: finished.faction });
 		const rules = factionOf(system);
 		if (!pursuit && !pursued && rules && rules !== 'pirates' && !atTruce(rules)) {
-			if ((holdings.standing[rules] ?? 0) <= LAW.hunted && visitTime > PURSUIT.wait)
+			if (isHuntedBy(holdings.standing, rules) && visitTime > PURSUIT.wait)
 				pursuit = { faction: rules, at: 0 };
 		}
 		if (!pursuit || performance.now() < pursuit.at || combat.squadsOut >= PURSUIT.most) return;
@@ -2677,7 +2713,8 @@
 		for (const [id, ship] of shown) {
 			if (!traders.has(id) || !hasCloak(id, ship.shipClass, factions.get(id))) continue;
 			const away = Math.hypot(ship.x - me.x, ship.y - me.y);
-			npcCloaks.step(id, dt, away, combat.isHostile(id), !!combat.downOf(id));
+			const striking = combat.isHostile(id) && !combat.isRunning(id);
+			npcCloaks.step(id, dt, away, striking, !!combat.downOf(id));
 		}
 	}
 
@@ -2779,9 +2816,12 @@
 
 	/** Adds what the ship's area map shows from here to the player's own map. */
 	function chart() {
-		const { charts } = effectsOf(ownShip);
-		if (!charts) return;
-		const found = systemsWithin(system, charts).filter(({ id }) => !charted.includes(id));
+		const { charts, chartsOf } = effectsOf(ownShip);
+		if (!charts && !chartsOf.length) return;
+		const found = [
+			...(charts ? systemsWithin(system, charts) : []),
+			...SYSTEMS.filter((one) => chartsOf.includes(factionOf(one)!))
+		].filter(({ id }, i, all) => !charted.includes(id) && all.findIndex((one) => one.id === id) === i);
 		if (!found.length) return;
 		charted.push(...found.map(({ id }) => id));
 		if (trial) return;
@@ -4276,7 +4316,8 @@
 				const paint = paintOf(id);
 				const scale = (docking.get(id) ?? 1) * combat.scaleOf(id);
 				const weapons = traders.has(id) ? combat.shown(id, ship.shipClass, factions.get(id)) : [];
-				const ghost = npcCloaks.shown(id, uncovered(id));
+				const covered = cloak.on && combat.wingmateOf(id) && effectsOf(ownShip).cloakEscorts;
+				const ghost = npcCloaks.shown(id, uncovered(id)) * (covered ? cloak.shown : 1);
 				if (ghost < 0.02) continue;
 				zoomed(() => {
 					if (ghost > 0.5) addWake(stage, x, y, ship, maxSpeed, length * 0.5);

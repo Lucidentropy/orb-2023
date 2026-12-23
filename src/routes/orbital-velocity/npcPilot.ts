@@ -111,9 +111,16 @@ export class NpcPilot {
 	constructor(
 		shipClass: ShipState['shipClass'],
 		readonly tactic: Tactic,
-		private readonly armament: Armament
+		private readonly armament: Armament,
+		/** Multiplies how quickly it speeds up and turns. */
+		skill = 1
 	) {
-		this.stats = this.whole = flownStats(SHIPS[shipClass], SHIPS[shipClass].stats);
+		const stats = flownStats(SHIPS[shipClass], SHIPS[shipClass].stats);
+		this.stats = this.whole = {
+			...stats,
+			acceleration: stats.acceleration * skill,
+			turnRate: stats.turnRate * skill
+		};
 	}
 
 	/** Flies with damaged engines and steering, at these shares of the ship's thrust, top speed and turning. */

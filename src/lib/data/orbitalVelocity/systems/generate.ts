@@ -43,6 +43,8 @@ export interface SystemRecipe extends Pick<StarSystem, 'id' | 'name' | 'map' | '
 	skyFromMap?: boolean;
 	/** Nowhere in the system lets ships land or dock. */
 	noLanding?: boolean;
+	/** The standing with its owner that a pilot needs to dock at its first station. */
+	guarded?: number;
 	/** Traffic to start from, before the system's file. */
 	traffic?: Partial<SystemTraffic>;
 }
@@ -296,7 +298,8 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 			name: `${name} ${kind[0].toUpperCase()}${kind.slice(1)}`,
 			x: 0,
 			y: 0,
-			orbit: orbitAt(host.id, distance, 0.012)
+			orbit: orbitAt(host.id, distance, 0.012),
+			...(i === 0 && recipe.guarded !== undefined ? { standing: recipe.guarded } : {})
 		};
 		objects.push(placeStation(kind, { id: stationId, ...place }));
 	}
@@ -337,8 +340,12 @@ function closed(object: SystemObject): SystemObject {
 /** An object as it was last saved, if it was. */
 function reread(object: SystemObject, entry: unknown): SystemObject {
 	if (!entry) return object;
-	const { id, gateway } = object;
+	const { id, gateway, gates, adrift } = object;
 	if (object.kind === 'planet') return placePlanet(id, entry);
-	if (object.kind === 'phenomenon') return { ...placePhenomenon(id, entry), gateway };
-	return { ...placeStation(object.stationClass, { id, ...(entry as StationPlace) }), gateway };
+	if (object.kind === 'phenomenon') return { ...placePhenomenon(id, entry), gateway, adrift };
+	return {
+		...placeStation(object.stationClass, { id, ...(entry as StationPlace) }),
+		gateway,
+		gates
+	};
 }
