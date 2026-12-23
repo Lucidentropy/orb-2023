@@ -15,7 +15,7 @@ import type {
 	ShipStats,
 	StoredShip
 } from '$lib/types/orbitalVelocity';
-import { FLEET, withStored } from './hangar';
+import { FLEET, readShipName, withStored } from './hangar';
 import { readRounds } from './ammo';
 import { readEscorts } from './hiredEscorts';
 import { FACTIONS, STARTING_STANDING } from './factions';
@@ -278,6 +278,8 @@ function readShip(value: unknown): SavedShip {
 		: value.mounts;
 	const fit = readFit(value.shipClass, { ...value, mounts }) ?? stockFit(value.shipClass);
 	const ship: SavedShip = { shipClass: value.shipClass, stats, ...fit };
+	const name = readShipName(value.name);
+	if (name) ship.name = name;
 	const { fuel } = value;
 	if (typeof fuel === 'number' && Number.isFinite(fuel))
 		ship.fuel = Math.max(0, Math.min(fuelCapacityOf(ship), fuel));

@@ -1,10 +1,32 @@
 import type { PilotSave, SavedShip, StoredShip } from '$lib/types/orbitalVelocity';
 import { cargoSpaceOf, heldTons, passengersAboard } from './missions';
 import { passengerRoomOf } from './outfits';
+import { SHIPS } from './ships';
 import { findSystem } from './systems';
 
 /** How many ships a pilot can own, counting the one they fly. */
 export const FLEET = { most: 5 };
+
+/** The most characters in a ship's name. */
+export const SHIP_NAME_MOST = 24;
+
+/** A ship's name on one line, without control or invisible characters. Undefined if nothing is left. */
+export function readShipName(value: unknown): string | undefined {
+	if (typeof value !== 'string') return undefined;
+	const plain = value.slice(0, 200).replace(/\s+/g, ' ').replace(/\p{C}/gu, '');
+	return [...plain.trim()].slice(0, SHIP_NAME_MOST).join('').trim() || undefined;
+}
+
+/** What a ship is called: the name its pilot gave it, or its class. */
+export const shipNameOf = ({ name, shipClass }: Pick<SavedShip, 'name' | 'shipClass'>): string =>
+	name ?? SHIPS[shipClass].name;
+
+/** The same ship under another name, or with none. */
+export function renamed(ship: SavedShip, name: string | undefined): SavedShip {
+	const next = { ...ship, name };
+	if (!name) delete next.name;
+	return next;
+}
 
 export const fleetFull = (hangar: StoredShip[]): boolean => hangar.length + 1 >= FLEET.most;
 

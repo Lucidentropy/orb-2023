@@ -83,10 +83,11 @@ function take(save: PilotSave, spare: Spare, from: SparePlace, at: At): PilotSav
 
 /** A pilot's save with their ship fitted differently, or why it can't be. */
 function refitted(save: PilotSave, fit: ShipFit): PilotSave | string {
-	const { shipClass, stats, fuel } = save.ship;
+	const { shipClass, stats, fuel, name } = save.ship;
 	const checked = readFit(shipClass, fit);
 	if (!checked) return 'There isn’t enough upgrade space for that';
 	const ship: SavedShip = { shipClass, stats, ...checked };
+	if (name) ship.name = name;
 	if (fuel !== undefined) ship.fuel = fuel;
 	const rounds = keptRounds(save.ship, ship);
 	if (rounds) ship.rounds = rounds;

@@ -273,6 +273,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'hangar'; keep: ShipClassId }
 	| { type: 'hangar'; fly: string }
 	| { type: 'hangar'; sell: string }
+	/** Names one of the pilot's ships: `flown`, or the ID of one kept at a yard. Empty takes the name off. */
+	| { type: 'hangar'; rename: string; name: string }
 	/** At an outfitter: moves equipment between the ship, its hold and the pilot's storage there, or sells it. */
 	| ({ type: 'spares' } & SpareChange)
 	| OvDealing;
@@ -405,6 +407,8 @@ export type OrbitalVelocityServerMessage =
 	 * updates carry that `swap`.
 	 */
 	| { type: 'yours'; ship: SavedShip; swap?: number }
+	/** The ship the pilot flies has a new name, or none. */
+	| { type: 'named'; name?: string }
 	/** Everyone playing, in every system. */
 	| { type: 'online'; pilots: OnlinePilot[] }
 	/** Another pilot in the same system sent out a radar ping. */
@@ -482,6 +486,8 @@ export type OvShipsMessage = {
 		id: string;
 		at: number;
 		name?: string;
+		/** What a player calls their ship, if they've named it. */
+		shipName?: string;
 		faction?: FactionId;
 		pilot?: string;
 		plain?: boolean;
@@ -1587,6 +1593,8 @@ export interface ShipStats {
 /** A pilot's own ship. */
 export interface SavedShip extends ShipFit {
 	shipClass: ShipClassId;
+	/** What the pilot calls it. Left out, it goes by its class. */
+	name?: string;
 	/** Only those that differ from the ship's class, so that retuning a class reaches everyone who flies it. */
 	stats: Partial<Pick<ShipStats, 'maxSpeed' | 'acceleration' | 'turnRate'>>;
 	/** Fuel left. Left out means full. */

@@ -17,7 +17,14 @@ import {
 	standingAfter
 } from '$lib/data/orbitalVelocity/record';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
-import { afterSwap, cantCarry, FLEET, fleetFull } from '$lib/data/orbitalVelocity/hangar';
+import {
+	afterSwap,
+	cantCarry,
+	FLEET,
+	fleetFull,
+	readShipName,
+	renamed
+} from '$lib/data/orbitalVelocity/hangar';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import { discountAt } from '$lib/data/orbitalVelocity/law';
 import {
@@ -273,7 +280,10 @@ export const orbitalVelocity = {
 			system: system.id,
 			now: Date.now(),
 			ships: [
-				...inSystem(system).map(([id, { ship, at }]) => ({ id, ...ship, at })),
+				...inSystem(system).map(([id, { ship, at }]) => {
+					const shipName = accounts.get(id)?.save?.ship.name;
+					return { id, ...(shipName ? { shipName } : {}), ...ship, at };
+				}),
 				...(traffic.get(system)?.traders ?? []).map(
 					({ id, name, faction, pilot, plain, ship, at }) => ({
 						id,
@@ -820,7 +830,8 @@ export const orbitalVelocity = {
 		}
 
 		/**
-		 * Changes which ship a pilot flies at the yard they're landed at, or sells one they left there.
+		 * Changes which ship a pilot flies at the yard they're landed at, sells one they left there, or
+		 * gives any of their ships a name.
 		 * The ship they were flying stays at the yard.
 		 */
 		function hangar(id: string, account: Account, update: Record<string, unknown>): void {
@@ -829,6 +840,19 @@ export const orbitalVelocity = {
 			const port = pilot && portOf(pilot);
 			if (!pilot?.system || !port?.shipyard) return refuse(id, 'There’s no shipyard here');
 			const at = { system: pilot.system.id, port: port.id };
+			if ('rename' in update) {
+				const name = readShipName(update.name);
+				if (update.rename !== 'flown') {
+					const hangar = save.hangar.map((stored) =>
+						stored.id === update.rename ? { ...stored, ship: renamed(stored.ship, name) } : stored
+					);
+					return keep(id, account, { ...save, hangar });
+				}
+				keep(id, account, { ...save, ship: renamed(save.ship, name) });
+				room.send(id, { type: 'named', name });
+				changed.add(pilot.system);
+				return;
+			}
 			const here = (stored: unknown) =>
 				save.hangar.find(
 					(ship) => ship.id === stored && ship.system === at.system && ship.port === at.port

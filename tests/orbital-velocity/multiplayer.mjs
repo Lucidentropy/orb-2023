@@ -9,7 +9,8 @@ const { Traffic } = await server('orbitalVelocityTraffic');
 const { SHIPS } = await data('ships');
 const { SYSTEM_RADIUS } = await data('space');
 const { findSystem, SYSTEMS } = await data('systems/index');
-const { newShip, NEW_PILOT } = await data('pilotSave');
+const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
+const { readShipName, renamed } = await data('hangar');
 const { cantBuyShip } = await data('prices');
 const { fuelCapacityOf, readFit } = await data('outfits');
 const { seededRandom } = await logic('random');
@@ -253,6 +254,36 @@ describe('Orbital Velocity room', () => {
 		assert.deepEqual([save.system, save.landed], [system, yard]);
 		assert.deepEqual(save.ship, newShip(ship));
 		assert.equal(save.record.shipsBought, 1);
+	});
+	test('a ship named at a yard shows its name to others, and keeps it when saved', async () => {
+		const [system, yard] = SYSTEMS.flatMap(({ id, objects }) =>
+			objects.filter((object) => object.landable && object.shipyard).map((object) => [id, object.id])
+		)[0];
+		const { room, update, snapshot } = createRoom();
+		const hangar = [{ id: 'ship-1', ship: newShip('scout'), system: 'home', port: 'orb-station' }];
+		storage.pilots.set(pilot.id, { ...NEW_PILOT, system, landed: yard, hangar });
+		room.join(pilot);
+		room.join(guest);
+		await setImmediate();
+		update(guest, { system });
+		const seen = () => snapshot(guest).ships.find(({ id }) => id === pilot.id).shipName;
+		const rename = (rename, name) => room.message(pilot, { type: 'hangar', rename, name });
+		update(pilot, { system, x: 5000 });
+		rename('flown', 'Too early');
+		assert.equal(seen(), undefined);
+		update(pilot, { system, landed: yard });
+		assert.equal(seen(), undefined);
+		rename('flown', '  Long\n  Way \u202eRound  ');
+		rename('ship-1', 'x'.repeat(100));
+		update(pilot, { system, landed: yard, fuel: 85 });
+		assert.equal(seen(), 'Long Way Round');
+		room.leave(pilot);
+		const { save } = storage.writes.at(-1);
+		assert.equal(save.ship.name, 'Long Way Round');
+		assert.equal(save.hangar[0].ship.name.length, 24);
+		const read = readPilotSave(structuredClone(save));
+		assert.deepEqual([read.ship.name, read.hangar[0].ship.name], [save.ship.name, save.hangar[0].ship.name]);
+		assert.equal(renamed(save.ship, readShipName(' ')).name, undefined);
 	});
 	test('a legal refit survives disconnect, with the new tank capacity applied before saving', async () => {
 		const { room, update } = createRoom();

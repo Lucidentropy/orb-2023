@@ -37,6 +37,8 @@ const WANDER = 900;
 const DOCKED: [number, number] = [5000, 10_000];
 const AWAY: [number, number] = [4000, 9000];
 const OFFLINE: [number, number] = [2000, 6000];
+/** What they call their ships, once they've been to a shipyard. */
+const SHIP_NAMES = ['Second Breakfast', 'Mostly Harmless', 'Borrowed Time', 'Left at the Moon'];
 /** Before another try, when the server didn't let one in. */
 const RETRY_MS = 5000;
 const PING_MS = 8000;
@@ -211,6 +213,10 @@ class SimulatedPlayer {
 		this.sentAt = now;
 		this.sent = state.join();
 		this.send(now, { type: 'ship', system, ...ship, gratis: true });
+		if (changed && plan?.kind === 'docked' && plan.port.shipyard) {
+			const name = SHIP_NAMES[this.index % SHIP_NAMES.length];
+			this.send(now, { type: 'hangar', rename: 'flown', name });
+		}
 		if (!this.who.pings || !system || ship.landed || now < this.pingAt) return;
 		this.pingAt = now + PING_MS * between([0.8, 1.2]);
 		this.send(now, { type: 'ping' });

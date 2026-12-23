@@ -1,9 +1,28 @@
+<script module lang="ts">
+	import type { ShipClassId } from '$lib/types/orbitalVelocity';
+
+	/** Something to do with the pilot's ships at a yard. */
+	export type HangarChange =
+		| { keep: ShipClassId }
+		| { fly: string }
+		| { sell: string }
+		| { rename: string; name: string };
+</script>
+
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
-	import { cantCarry, FLEET, fleetFull, whereStored } from '$lib/data/orbitalVelocity/hangar';
+	import {
+		cantCarry,
+		FLEET,
+		fleetFull,
+		SHIP_NAME_MOST,
+		shipNameOf,
+		whereStored
+	} from '$lib/data/orbitalVelocity/hangar';
 	import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
 	import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 	import { discountAt } from '$lib/data/orbitalVelocity/law';
@@ -25,7 +44,6 @@
 		PilotHoldings,
 		SavedShip,
 		ShipClass,
-		ShipClassId,
 		ShipMakerId,
 		StoredShip,
 		SystemObject
@@ -70,8 +88,8 @@
 			tilt?: number
 		) => void;
 		onswap: (id: ShipClassId) => void;
-		/** Buys a ship and keeps the pilot's own at this yard, or flies or sells one that's kept here. */
-		onhangar?: (change: { keep: ShipClassId } | { fly: string } | { sell: string }) => void;
+		/** Buys a ship and keeps the pilot's own at this yard, flies or sells one that's kept here, or names one. */
+		onhangar?: (change: HangarChange) => void;
 	}
 
 	let { current, port, own, holdings, preview, onswap, onhangar }: Props = $props();
@@ -106,10 +124,10 @@
 	let hangar = $derived(port ? holdings.hangar : []);
 	let full = $derived(fleetFull(hangar));
 	let owned = $derived<Owned[]>([
-		{ id: 'flown', name: SHIPS[own.shipClass].name, ship: own, stored: null },
+		{ id: 'flown', name: shipNameOf(own), ship: own, stored: null },
 		...hangar.map((stored) => ({
 			id: stored.id,
-			name: SHIPS[stored.ship.shipClass].name,
+			name: shipNameOf(stored.ship),
 			ship: stored.ship,
 			stored
 		}))
@@ -132,6 +150,25 @@
 					ships.find(({ id }) => id !== current) ??
 					ships[0])
 	);
+
+	/** The pilot's own ship that's shown, which can be renamed. */
+	let yoursShown = $derived(kept ?? (port && ship?.id === current ? owned[0] : null));
+	/** The new name being typed, and the ID of the ship it's for. */
+	let renaming = $state<{ id: string; name: string } | null>(null);
+	let nameButton = $state<HTMLButtonElement>();
+
+	/** Closes the name field, and goes back to the name it was opened from. */
+	async function stopRenaming() {
+		renaming = null;
+		await tick();
+		nameButton?.focus();
+	}
+
+	function rename(event: SubmitEvent) {
+		event.preventDefault();
+		if (renaming) onhangar?.({ rename: renaming.id, name: renaming.name });
+		void stopRenaming();
+	}
 
 	/** Whether a ship was left at this yard. */
 	const isHere = (stored: StoredShip) =>
@@ -175,6 +212,11 @@
 
 	const askingPrice = (id: ShipClassId) => Math.round(shipPrice(id) * (1 - discount));
 
+	function focused(field: HTMLInputElement) {
+		field.focus();
+		field.select();
+	}
+
 	const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
 
 	let mine = $derived(kept ? !kept.stored : ship?.id === current);
@@ -215,6 +257,7 @@
 	]);
 
 	function step(by: number) {
+		renaming = null;
 		if (kept) {
 			keptId = owned[(owned.indexOf(kept) + by + owned.length) % owned.length].id;
 			return;
@@ -244,16 +287,17 @@
 		onhangar?.({ sell: id });
 	}
 
-	/** Esc closes the comparison first, before the game hears it. */
+	/** Esc closes the name field or the comparison first, before the game hears it. */
 	function onkeydowncapture(event: KeyboardEvent) {
-		if (event.key !== 'Escape' || !measuring) return;
+		if (event.key !== 'Escape' || !(measuring || renaming)) return;
 		event.preventDefault();
 		event.stopPropagation();
-		measuring = false;
+		if (renaming) void stopRenaming();
+		else measuring = false;
 	}
 
 	function onkeydown(event: KeyboardEvent) {
-		if (measuring) return;
+		if (measuring || event.target instanceof HTMLInputElement) return;
 		// In the Sandbox the arrows still fly the ship.
 		if (!port || !ship || event.ctrlKey || event.altKey || event.metaKey) return;
 		if (event.key === 'ArrowLeft') step(-1);
@@ -320,9 +364,42 @@
 									style:background={colorOf(ship.maker)}
 									aria-hidden="true"
 								></span>
-								{maker.name}
+								{maker.name}{yoursShown?.ship.name ? ` ${ship.name}` : ''}
 							</p>
-							<h3 class="game-title">{ship.name}</h3>
+							{#if yoursShown && renaming?.id === yoursShown.id}
+								<form class="pointer-events-auto flex flex-wrap gap-2" onsubmit={rename}>
+									<input
+										class="game-field w-64!"
+										aria-label="Name of your {ship.name.toLowerCase()}"
+										maxlength={SHIP_NAME_MOST}
+										placeholder={ship.name}
+										autocomplete="off"
+										bind:value={renaming.name}
+										{@attach focused}
+									/>
+									<button class="game-btn-primary game-btn-small">Save</button>
+									<button
+										type="button"
+										class="game-btn-secondary game-btn-small"
+										onclick={stopRenaming}>Cancel</button
+									>
+								</form>
+							{:else if yoursShown && onhangar}
+								{@const { id, name, ship: named } = yoursShown}
+								<h3 class="game-title">
+									<button
+										class="ship-name"
+										title="Rename"
+										aria-label="{name}, rename"
+										bind:this={nameButton}
+										onclick={() => (renaming = { id, name: named.name ?? '' })}
+									>
+										{name}
+									</button>
+								</h3>
+							{:else}
+								<h3 class="game-title">{ship.name}</h3>
+							{/if}
 						</div>
 					</div>
 					<div class="flex flex-wrap gap-2">
@@ -400,7 +477,8 @@
 					items={owned}
 					picked={kept.id}
 					label="Your ships"
-					tag={(option) => `Class ${sizeClassOf(SHIPS[option.ship.shipClass]).letter}`}
+					tag={({ ship: { name, shipClass } }) =>
+						name ? SHIPS[shipClass].name : `Class ${sizeClassOf(SHIPS[shipClass]).letter}`}
 					onpick={({ id }) => (keptId = id)}
 					picture={(ctx, option, size) =>
 						preview(
@@ -623,6 +701,28 @@
 {/if}
 
 <style>
+	.ship-name {
+		pointer-events: auto;
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		letter-spacing: inherit;
+		text-align: left;
+		text-transform: inherit;
+		overflow-wrap: anywhere;
+		color: inherit;
+		text-shadow: inherit;
+		cursor: text;
+	}
+
+	.ship-name:hover,
+	.ship-name:focus-visible {
+		text-decoration: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.2em;
+	}
+
 	.emblem {
 		display: flex;
 		width: 3.5rem;

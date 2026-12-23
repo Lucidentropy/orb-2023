@@ -30,6 +30,7 @@
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
+	import { shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import {
 		cargoSpaceOf,
 		cargoText,
@@ -200,8 +201,8 @@
 {/snippet}
 
 <GameWindow
-	title={tab === 'pilot' ? pilot : shipClass.name}
-	kicker={tab === 'pilot' ? 'Pilot' : 'Ship status'}
+	title={tab === 'pilot' ? pilot : shipNameOf(ship)}
+	kicker={tab === 'pilot' ? 'Pilot' : ship.name ? `Ship status · ${shipClass.name}` : 'Ship status'}
 	size="wide"
 	tall="steady"
 	{onclose}
