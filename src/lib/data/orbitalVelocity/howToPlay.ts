@@ -1,0 +1,333 @@
+import { formatCredits, GOOD_IDS, GOODS, MARKET } from './goods';
+import { FLEET } from './hangar';
+import { ESCORTS } from './hiredEscorts';
+import { RATINGS } from './law';
+import { MISSIONS } from './missions';
+import { BASE_FUEL, JUMP_FUEL } from './outfits';
+import { REGIONS } from './regions';
+import { SHIPS } from './ships';
+import { SYSTEMS } from './systems';
+import { TRIBUTE } from './tribute';
+
+export interface GuideSection {
+	id: string;
+	title: string;
+	text: string[];
+	/** Things to know, each with a short name. */
+	points?: [name: string, about: string][];
+	/** Numbers the points, for things done in order. */
+	steps?: boolean;
+	/** Shown after the points. */
+	after?: string;
+}
+
+const { cargo, passengers } = SHIPS.shuttle.specs;
+
+/** The How to Play page under Star guides. */
+export const HOW_TO_PLAY: GuideSection[] = [
+	{
+		id: 'about',
+		title: 'What this is',
+		text: [
+			'You’re the pilot of one small ship, seen from above. You fly between planets and stations, find work, buy a better ship when you can afford one, and decide what kind of pilot you want to be. You can haul freight, hunt pirates, become one, or go and look at strange stars.',
+			'There’s no main quest and no way to win. You pick your own goals, and most of them come down to money, a better ship, or seeing what’s out there. Nothing you do locks you into one kind of work.',
+			'It runs in the browser and other people are flying around in it too. It’s still a prototype, so things change often. Anyone can read these guides, but playing needs an account that has been given access.'
+		]
+	},
+	{
+		id: 'start',
+		title: 'Your first few minutes',
+		text: [
+			`You start docked at Orb Station with a used Shuttle and ${formatCredits(MARKET.startingCredits)}. The Shuttle holds ${cargo} tons and ${passengers} passengers, and has one gun.`
+		],
+		steps: true,
+		points: [
+			[
+				'Take the coffee job',
+				'The dockmaster offers you a delivery to Orb Prime, the planet right outside. It pays, and there’s nothing dangerous about it.'
+			],
+			[
+				'Undock and fly there',
+				'L undocks. Up speeds you up, and left and right turn you. Clicking a spot flies you there if you’d rather use the mouse, and double-clicking a planet or station flies you to it.'
+			],
+			[
+				'Slow down early',
+				'There’s no drag in space, so you keep drifting until you push the other way. Hold Down to turn around, then Up to brake.'
+			],
+			['Land', 'Once you’re over the planet and going slowly, press L.'],
+			[
+				'Get more work',
+				'Look at Missions and Trade in the port. Take something that goes one jump away.'
+			],
+			[
+				'Make a jump',
+				'Press M and pick a system on the map, fly away from the middle of the system you’re in, and press J.'
+			]
+		],
+		after:
+			'Landing at a port repairs your ship and fills its tanks for free. H lists every key, and right-clicking almost anything shows what you can do with it.'
+	},
+	{
+		id: 'combat',
+		title: 'Combat',
+		text: [
+			'Fights happen in real time while you fly. Your ship keeps its speed when it turns, so you can coast one way and shoot another. Ships have a shield that comes back by itself and a hull that mostly doesn’t.'
+		],
+		points: [
+			[
+				'Shooting',
+				'Hold Space for guns and turrets. Guns fire where the ship points, and turrets aim by themselves. The number keys 1 to 4 use missiles, mines and anything else in those slots.'
+			],
+			[
+				'Targeting',
+				'Tab picks the closest ship, and N picks the closest one that’s after you. What you have targeted shows at the side with its shield and hull.'
+			],
+			[
+				'Power, rounds and heat',
+				'Energy weapons run on power that comes back after a few seconds. Heavy guns and launchers use rounds, which ports sell. Lasers and plasma also heat up the ship they hit, and a hot ship turns and reloads slower.'
+			],
+			[
+				'Disabling and boarding',
+				'A ship that runs out of hull loses its power before it breaks up. Stop shooting, pull up beside it slowly and press B to take its credits, cargo, fuel or equipment, or to try to capture the ship.'
+			],
+			[
+				'Getting out of it',
+				'You can run, jump away, or hail an attacker with Y and pay them to stop. Pirates and ships with no faction can be paid off. Navies can’t.'
+			],
+			[
+				'Losing',
+				'If your ship is destroyed, you get it back at the last port you landed at. Its insides work badly until you land. For now you keep your credits, cargo and equipment.'
+			]
+		],
+		after:
+			'You can stay out of most fights. Pirates turn up anywhere now and then, but they’re only common in the Gutter, where nobody is in charge.'
+	},
+	{
+		id: 'trading',
+		title: 'Trading',
+		text: [
+			`There are ${GOOD_IDS.length} goods, from water at around ${formatCredits(GOODS.water.base)} a ton to stimulants at around ${formatCredits(GOODS.stims.base)}. A port sells some cheap and pays well for others, and most ports deal in only part of the list. Buy where the price says low and sell where it says high.`
+		],
+		points: [
+			[
+				'What’s cheap where',
+				'It follows from the place. Mines sell ore and refineries sell metals. The bigger differences are between systems and regions, so longer trips tend to pay more.'
+			],
+			[
+				'Remembering prices',
+				'The map keeps the last prices you saw at each port. In a bar, the Talk tab often mentions a good trade run nearby.'
+			],
+			[
+				'Prices move',
+				'They’re shared by everyone playing. Buying pushes a price up and selling pushes it down, and it settles back over a few hours. A small ship hardly moves it.'
+			],
+			[
+				'Smuggling',
+				'Small arms and stimulants are worth the most and are illegal in most places. A patrol that scans you takes them, fines you and thinks less of you.'
+			],
+			[
+				'Mining',
+				'With an ore scoop fitted, you can break asteroids and fly over what comes out. A mining laser makes it much quicker.'
+			]
+		]
+	},
+	{
+		id: 'exploring',
+		title: 'Exploring',
+		text: [
+			`There are ${SYSTEMS.length} systems in ${REGIONS.length} regions. The map only shows the ones you’ve been to and the ones next to them, so it fills in as you travel.`
+		],
+		points: [
+			[
+				'Fuel',
+				`A jump takes ${JUMP_FUEL} fuel, and a ship without extra tanks holds ${BASE_FUEL}, enough for ${Math.floor(BASE_FUEL / JUMP_FUEL)} jumps. An empty ship slowly gathers enough for one more, so you can’t get stuck for good.`
+			],
+			[
+				'The regions',
+				'The Inner Run is where you start and has a bit of everything. Hallam Reach builds ships, the Cordon belongs to the navy, the Far Shoals are quiet and full of rocks, and the Gutter is pirates with nowhere to land.'
+			],
+			[
+				'Surveying planets',
+				'Fit survey probes and press P to launch them at a planet. The first survey of each planet pays, and an Earth-like world pays the most.'
+			],
+			[
+				'Gateways and wormholes',
+				'These take you a long way in one go. Some wormholes don’t come out in the same place twice.'
+			],
+			[
+				'Looking around',
+				'R sends out a radar ping that shows what’s near you. There are neutron stars, black holes and comets to find, and a few rare things that we’ll leave for you to run into.'
+			]
+		]
+	},
+	{
+		id: 'missions',
+		title: 'Missions',
+		text: [
+			`Every port has a mission board, with work for each size of ship. You can have ${MISSIONS.most} missions at once, so it’s worth taking several that go the same way.`
+		],
+		points: [
+			[
+				'On the board',
+				'Deliveries, passengers, repairs, planet surveys, bounties, and work for whichever faction runs the place.'
+			],
+			[
+				'Elsewhere',
+				'People in bars have jobs of their own. So do some ships that hail you, and some that you board.'
+			],
+			[
+				'Deadlines',
+				'These are in days, and one jump is one day. You can take as long as you like inside a system.'
+			],
+			[
+				'Bounties',
+				'You have to find and beat a ship or a group of them. The board warns you when they’re more than your ship can handle.'
+			],
+			[
+				'Stories',
+				'A few jobs in bars lead on to others. These are short, and some end with something you can’t buy, like a pass for certain wormholes.'
+			]
+		],
+		after:
+			'I opens your missions, with what each one wants next and a button to set a course for it. Faction work also makes that faction like you more, and giving up on it does the opposite.'
+	},
+	{
+		id: 'else',
+		title: 'Everything else',
+		text: [
+			'Between jobs, most of what you do is improve your ship and decide who your friends are.'
+		],
+		points: [
+			[
+				'Ships and outfits',
+				`Shipyards sell everything from shuttles to capital ships, and you can own ${FLEET.most} at once. Outfitters sell weapons, shields, tanks, scanners and so on, as long as they fit. Not every port sells the same things, and the biggest ones need a license.`
+			],
+			[
+				'Escorts',
+				`Hire pilots in bars or keep ships you’ve captured. Up to ${ESCORTS.most} can fly with you, and you can tell them to fight, stay close or wait.`
+			],
+			[
+				'Factions',
+				'Each one remembers what you do to its ships, and its allies and enemies care too. Friends give you discounts, ranks and pay. If a faction dislikes you enough, its ports turn you away and its warships attack you.'
+			],
+			[
+				'Piracy',
+				'You can demand cargo from traders, or rob ships you’ve disabled. It pays, and lawful factions will hold it against you.'
+			],
+			[
+				'Taking tribute',
+				`Once your combat rating reaches ${RATINGS[TRIBUTE.rating].name}, you can hail a port and demand money. It sends out its defense fleet, and if you beat all of it, the port pays you every day.`
+			],
+			[
+				'Bars',
+				'Rumors, pilots for hire, people with jobs, music, and a dice game with a lot of rules.'
+			],
+			[
+				'Your helmet',
+				'It’s how other pilots see you. Some are there from the start and others are earned by things you do.'
+			]
+		]
+	},
+	{
+		id: 'people',
+		title: 'Other players',
+		text: [
+			'Everyone is in the same galaxy. Players in your system show up as ships with their names over them, and U lists who’s online and where they are. You share the same markets and mission boards.',
+			'That’s about as far as it goes for now. Players can’t shoot at, trade with or team up with each other, and your fights with other ships happen on your screen only. You can play the whole game alone.'
+		]
+	}
+];
+
+export interface Comparison {
+	title: string;
+	points: [name: string, about: string][];
+}
+
+/** What's the same as in Escape Velocity and what isn't. */
+export const ESCAPE_VELOCITY: { intro: string[]; groups: Comparison[] } = {
+	intro: [
+		'Escape Velocity was a series of space trading and combat games by Ambrosia Software, starting on the Mac in 1996. If you’ve played one, you already know how most of this works. This is a fan’s take on the same idea with its own ships, places and people. It isn’t a remake or a port, though there are a few nods to those games.'
+	],
+	groups: [
+		{
+			title: 'The same',
+			points: [
+				[
+					'Flying',
+					'Top-down, with momentum. Down turns you against the way you’re drifting, and you have to get clear of the middle of a system to jump.'
+				],
+				[
+					'The loop',
+					'Start in a shuttle, land, check the board, the market and the bar, and trade up. A jump takes a day and 100 fuel.'
+				],
+				[
+					'Prices and shops',
+					'Goods are at low, medium or high, ports have tech levels, and your old ship trades in for a quarter of its worth.'
+				],
+				[
+					'Law and piracy',
+					'Legal records, combat ratings, scans, bribes, boarding, capturing, hired escorts and demanding tribute from planets.'
+				]
+			]
+		},
+		{
+			title: 'Different',
+			points: [
+				[
+					'3D',
+					'Ships, stations and planets are 3D models that lean and turn, but you still fly on a flat plane.'
+				],
+				['Other people', 'It’s online, so the market and the space around you are shared.'],
+				[
+					'Fighting',
+					'Shields wear thin where they’re hit, parts of a ship get damaged, weapons cause heat, and missiles can be jammed.'
+				],
+				[
+					'Extra things',
+					'Keeping more than one ship, surveying planets, radar pings, faction languages, and helmets.'
+				]
+			]
+		},
+		{
+			title: 'Not here',
+			points: [
+				[
+					'The big storylines',
+					'There’s no long campaign for each government, only a few short chains of missions.'
+				],
+				[
+					'Fleets fighting each other',
+					'Computer pilots fight you, but they don’t go to war with each other yet.'
+				],
+				['Plug-ins', 'There’s no way to add your own ships or missions.'],
+				['Strict play', 'Losing your ship never ends your pilot’s career.']
+			]
+		}
+	]
+};
+
+/** How much there is of each part of a 4X game. */
+export const FOUR_X: { intro: string; points: [name: string, about: string][]; after: string } = {
+	intro:
+		'Not really. In a 4X game you run an empire, and here you fly one ship. Some of the same ideas show up at that scale.',
+	points: [
+		[
+			'Explore',
+			'Yes. The map starts mostly hidden, and there are things to find and get paid for.'
+		],
+		[
+			'Expand',
+			`A little. Up to ${TRIBUTE.most} ports can pay you tribute, but you don’t govern them. You can’t build stations, settle planets or claim space.`
+		],
+		[
+			'Exploit',
+			'Some. You can trade, mine and collect money from ports. There’s no production, research or supply chain to manage.'
+		],
+		[
+			'Exterminate',
+			'Only ship to ship. You can make enemies of a whole faction, but you can’t wipe one out, and its borders don’t move.'
+		]
+	],
+	after:
+		'If you’re after something like Stellaris or Master of Orion, this isn’t it. It’s closer to being one of the little ships in the background.'
+};

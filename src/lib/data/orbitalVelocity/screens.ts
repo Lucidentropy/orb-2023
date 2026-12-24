@@ -2,6 +2,7 @@
 export const SCREENS = [
 	'options',
 	'help',
+	'how-to-play',
 	'ships',
 	'objects',
 	'outfitting',

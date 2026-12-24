@@ -295,6 +295,7 @@
 	import { ImpactFlares, showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
 	import GameHelp from './GameHelp.svelte';
+	import HowToPlay from './HowToPlay.svelte';
 	import HailWindow, { type Hail, type HailOption, type Loot } from './HailWindow.svelte';
 	import './gameUi.css';
 	import ReportIssue from './ReportIssue.svelte';
@@ -523,6 +524,7 @@
 	let specialShips = $state(false);
 	let panel = $state<
 		| 'help'
+		| 'how-to-play'
 		| 'options'
 		| 'changes'
 		| 'interface'
@@ -4858,6 +4860,7 @@
 		{
 			label: 'Star guides',
 			items: [
+				{ label: 'How to Play', ...pageItem('how-to-play') },
 				{ label: 'Help', key: 'H', ...screenItem('help') },
 				{ label: 'Ships', ...pageItem('ships') },
 				{ label: 'Outfitting', ...pageItem('outfitting') },
@@ -6307,6 +6310,8 @@
 		{/if}
 		{#if panel === 'help'}
 			<GameHelp onclose={() => press(() => togglePanel('help'))} />
+		{:else if panel === 'how-to-play'}
+			<HowToPlay onclose={() => press(() => togglePanel('how-to-play'))} />
 		{:else if panel === 'codex'}
 			{#key codexStart}
 				<Codex
