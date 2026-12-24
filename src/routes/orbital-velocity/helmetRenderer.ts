@@ -225,6 +225,7 @@ interface Mesh {
  */
 class HelmetStudio {
 	private readonly meshes = new Map<HelmetId | 'shoulders', Mesh>();
+	private building: Promise<unknown> = Promise.resolve();
 
 	private constructor(
 		private readonly gl: WebGL2RenderingContext,
@@ -242,20 +243,32 @@ class HelmetStudio {
 		return this.gl.isContextLost();
 	}
 
+	/** Builds a helmet if it's new. They take turns, with room for a frame between them. */
+	ready(id: HelmetId): Promise<unknown> {
+		if (this.meshes.has(id)) return Promise.resolve();
+		return (this.building = this.building.then(async () => {
+			if (this.meshes.has(id)) return;
+			await new Promise((next) => setTimeout(next, 20));
+			this.meshOf(id);
+		}));
+	}
+
 	private meshOf(id: HelmetId | 'shoulders'): Mesh {
 		const known = this.meshes.get(id);
 		if (known) return known;
 		const { gl } = this;
-		const points = id === 'shoulders' ? shouldersShape() : helmetShape(id);
+		const model = id === 'shoulders' ? shouldersShape() : helmetShape(id);
 		const corners = gl.createVertexArray();
 		gl.bindVertexArray(corners);
 		gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-		gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
+		gl.bufferData(gl.ARRAY_BUFFER, model.corners, gl.STATIC_DRAW);
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, model.triangles, gl.STATIC_DRAW);
 		for (let part = 0; part < 3; part++) {
 			gl.enableVertexAttribArray(part);
 			gl.vertexAttribPointer(part, 3, gl.FLOAT, false, STRIDE * 4, part * 12);
 		}
-		const mesh = { corners, count: points.length / STRIDE };
+		const mesh = { corners, count: model.triangles.length };
 		this.meshes.set(id, mesh);
 		return mesh;
 	}
@@ -284,7 +297,7 @@ class HelmetStudio {
 			gl.uniform1f(uniform('uBody'), body ? 1 : 0);
 			gl.uniformMatrix3fv(uniform('uTurn'), false, turning(turn, tilt));
 			gl.bindVertexArray(corners);
-			gl.drawArrays(gl.TRIANGLES, 0, count);
+			gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
 		};
 		put(shoulders, true, pose.turn, pose.tilt);
 		put(helmet, false, pose.turn + pose.headTurn, pose.tilt + pose.headTilt);

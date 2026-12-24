@@ -59,7 +59,10 @@
 							aria-pressed={pilot.id === picked?.id}
 							onclick={() => (pickedId = pilot.id)}
 						>
-							<HelmetView helmet={crewHelmet(pilot.look)} class="size-14 shrink-0" />
+							<HelmetView
+								helmet={crewHelmet(pilot.look, null, pilot.shipClass)}
+								class="size-14 shrink-0"
+							/>
 							<span class="min-w-0 py-1">
 								<span class="game-text block text-xl leading-tight text-white">{pilot.name}</span>
 								<span class="text-orb-muted">
@@ -80,7 +83,10 @@
 								<canvas class="game-well size-30" aria-hidden="true" {@attach picture(ship)}
 								></canvas>
 							{/key}
-							<PilotShot helmet={crewHelmet(offer.look)} class="w-44 sm:w-52" />
+							<PilotShot
+								helmet={crewHelmet(offer.look, null, offer.shipClass)}
+								class="w-44 sm:w-52"
+							/>
 						</div>
 						<div class="flex min-w-0 flex-col gap-3">
 							<EntryDetails
@@ -127,7 +133,10 @@
 			{#each escorts as escort (escort.id)}
 				<li class="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
 					<div class="flex min-w-0 items-center gap-3">
-						<HelmetView helmet={crewHelmet(escort.look, escort.faction)} class="size-14 shrink-0" />
+						<HelmetView
+							helmet={crewHelmet(escort.look, escort.faction, escort.shipClass)}
+							class="size-14 shrink-0"
+						/>
 						<div class="min-w-0">
 							<div class="game-text text-white">{escort.name}</div>
 							<div class="text-sm text-orb-muted">

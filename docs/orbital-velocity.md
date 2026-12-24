@@ -119,8 +119,8 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | How rocks break | `src/routes/orbital-velocity/rockPieces.ts`, `ROCK_BREAKUP` in `asteroids.ts` |
 | Ships bouncing off rocks | `src/routes/orbital-velocity/collisions.ts`, `ROCK_HITS` in `asteroids.ts` |
 | Help panel with the controls | `src/routes/orbital-velocity/GameHelp.svelte` |
-| Helmets: names, colors that go together, random ones, reading saved ones | `src/lib/data/orbitalVelocity/helmets.ts` |
-| Helmet models, and the shapes they're built from | `src/routes/orbital-velocity/helmetModels.ts`, `helmetForms.ts` |
+| Helmets: names, what earns them, who wears which, colors that go together, random ones, reading saved ones | `src/lib/data/orbitalVelocity/helmets.ts` |
+| Helmet models, and the shapes they're built from | `src/routes/orbital-velocity/helmetModels.ts`, `helmetModelsRare.ts` (first earned ones and the reserved ones), `helmetModelsDeeds.ts`, `helmetModelsFactions.ts`, `helmetModelsCrews.ts` (made for a line of work), `helmetParts.ts`, `helmetForms.ts` |
 | Helmet drawing, the portrait, and the tab to pick one | `src/routes/orbital-velocity/helmetRenderer.ts`, `ui/HelmetView.svelte`, `ui/PilotShot.svelte`, `HelmetTab.svelte` |
 | Ship status window (C) | `src/routes/orbital-velocity/ShipStatus.svelte`, `WeaponsTab.svelte`, `PilotTab.svelte`, `ui/AmmoIcon.svelte` |
 | Ammunition list and rearming, in the status window and in port | `src/routes/orbital-velocity/Ammunition.svelte` |
@@ -522,14 +522,17 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 
 ## Helmets
 
-EV has nothing like this. A pilot's portrait is one of ten helmets on a shared pair of shoulders, with four colors: `shell`, `trim`, `visor` (lamps and screens too) and `suit`.
+EV has nothing like this. Helmets are the main way to tell who someone is. A pilot's portrait is one of 46 on a shared pair of shoulders, with four colors: `shell`, `trim`, `visor` (lamps and screens too) and `suit`.
 
 - **Picking one:** the Helmet tab of the status window. The client sends `{ type: 'helmet', helmet }`, the server checks it with `readHelmet` and keeps it as `helmet` in `PilotSave`. It's `null` until they pick one, and `helmetOf` then works one out from their name, so everyone sees the same. Others see it in the list of who's online (`helmet` on `OnlinePilot`).
+- **Which ones a player can wear** (`mayWear`): 16 from the start (`OPEN_HELMETS`), 25 that are earned (`EARNED_HELMETS`), and five never (`reserved`), which each belong to one named pilot. The server ignores a helmet the pilot may not wear.
+- **Earning one:** `unlock` in `HELMETS` goes by a count in their record, or by their standing with a faction reaching `STANDING_LIMIT`. There's one for each faction. Standing can fall again, so earned ones are kept as `helmets` in `PilotSave`: the server adds to it in `keep` (`withEarned`), and `readPilotSave` does too, so what was done before a helmet existed counts. The pilot hears about a new one once no window is open. How far each count has to go is a guess so far.
+- **The tab:** a grid of the 41 a player can wear, without names. Pointing at a gray one says what earns it and how far along they are, and clicking it shows it large with its name, without wearing it. Reserved ones aren't shown.
 - **Named pilots:** `helmet` is required on `SpecialPilot`, and a test checks that no two are the same. Wilma Tack's is in `INTRO_SPEAKER`.
-- **Everyone else who answers a hail:** `crewHelmet` works one out from the ship's ID, an escort's `look` or the port's ID, so it stays the same and everyone sees the same one. Those who fly for a faction get its color as trim over a plain helmet and suit. Ships without a crew (`crewOf`), gates and boarded ships show nobody. Mission givers in bars have none: most aren't pilots, and their `look` says what you see.
+- **Everyone else who answers a hail:** `crewHelmet` works one out from the ship's ID, an escort's `look` or the port's ID, so it stays the same and everyone sees the same one. Armed ships (`temperamentOf`) pick from `FIGHTERS` if they're small and `MILITARY` if not, everyone else in a faction from what suits its trade (`TRADES`), and those of no faction from the open ones. Freighter crews often wear the Long Hauler. Players can wear all of these too, apart from the Corsair until it's earned. Crews never wear a reserved one, nor the 20 in `helmetModelsDeeds.ts` and `helmetModelsFactions.ts`, so those only turn up on players. Those who fly for a faction get its color as trim over a plain helmet and suit. Ships without a crew (`crewOf`), gates and boarded ships show nobody. Mission givers in bars have none: most aren't pilots, and their `look` says what you see.
 - **Pilots for hire and escorts:** `crewHelmet` with their `look`, which a pilot keeps when hired, so it's the same helmet in the bar, in the Escorts tab and over the radio.
 - **In a hail or when hiring:** `PilotShot` shows them in their seat, as a camera in the cockpit would, beside the ship and what they say.
-- **Showing one:** `HelmetView`, with `live` for one that looks around, follows the pointer and turns when dragged. All of them are drawn on one hidden WebGL canvas and copied over, as a page can only have a few contexts. It's let go 10 seconds after the last portrait closes. Without WebGL the box stays empty.
+- **Showing one:** `HelmetView`, with `live` for one that looks around, follows the pointer and turns when dragged. Models are built one at a time with a frame between them (`ready`), as each takes up to 0.2 seconds. All of them are drawn on one hidden WebGL canvas and copied over, as a page can only have a few contexts. It's let go 10 seconds after the last portrait closes. Without WebGL the box stays empty.
 - **Adding a helmet:** its ID in `HelmetId`, a name and a line in `HELMETS`, and a function in `DESIGNS`. Most of a helmet is a `Form`, which says how far the surface is from the middle in each direction, with `plate`, `trimOn` and `seated` to lay visors, edges and fittings on it. Its sides are about 1 from the middle, the bottom about 0.9 below it, and nothing goes over 1.8 up or it leaves the picture.
 
 ## Surveying planets

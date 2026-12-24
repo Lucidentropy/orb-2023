@@ -9,8 +9,6 @@ import {
 	joined,
 	line,
 	moved,
-	normalOn,
-	on,
 	outline,
 	plate,
 	seated,
@@ -20,109 +18,53 @@ import {
 	whole,
 	type Form,
 	type Grid,
+	type Model,
 	type Point,
 	type Spot
 } from './helmetForms';
+import {
+	dummy,
+	boulder,
+	mailbox,
+	magnet,
+	warlord,
+	owl,
+	birdcage,
+	bulb,
+	can,
+	cone,
+	shark,
+	duck
+} from './helmetModelsDeeds';
+import {
+	riot,
+	canary,
+	safe,
+	cabinet,
+	kraken,
+	flowerpot,
+	dish,
+	drill
+} from './helmetModelsFactions';
+import { fighter, trooper, trucker, prospector, lab, cat } from './helmetModelsCrews';
+import {
+	ace,
+	admiral,
+	corsair,
+	coronet,
+	die,
+	dingo,
+	moon,
+	robot,
+	stargazer,
+	winged
+} from './helmetModelsRare';
+import { around, DISC, filter, hoop, HUB, lens, RIVET, rivets, visor } from './helmetParts';
 
 /*
  * A helmet is about 1 from its middle to its sides. x is to the right of the picture, y is up and z
  * comes out toward whoever is looking.
  */
-
-const RIVET = turned(
-	[
-		[0.034, -0.02],
-		[0.034, 0.008],
-		[0.022, 0.024],
-		[0, 0.028]
-	],
-	10
-);
-
-const DISC = turned([
-	[0.3, -0.12],
-	[0.3, 0.05],
-	[0.26, 0.1],
-	[0.17, 0.1],
-	[0.15, 0.06],
-	[0, 0.06]
-]);
-
-const HUB = turned(
-	[
-		[0.13, 0],
-		[0.13, 0.1],
-		[0.1, 0.13],
-		[0, 0.13]
-	],
-	24
-);
-
-/** A short can with a grille, for breathing through. */
-const FILTER = {
-	can: turned([
-		[0.2, -0.15],
-		[0.2, 0.16],
-		[0.17, 0.2],
-		[0.14, 0.2],
-		[0.14, 0.16]
-	]),
-	mesh: turned([
-		[0.15, 0.16],
-		[0, 0.17]
-	]),
-	band: turned([
-		[0.2, 0.0],
-		[0.215, 0.01],
-		[0.215, 0.07],
-		[0.2, 0.08]
-	])
-};
-
-const lens = (radius: number, bulge = 0.4) =>
-	turned(
-		Array.from({ length: 13 }, (_, step): [number, number] => {
-			const angle = (step / 12) * (Math.PI / 2);
-			return [Math.cos(angle) * radius, Math.sin(angle) * radius * bulge];
-		})
-	);
-
-const hoop = (radius: number, thick: number, high = thick) =>
-	turned([
-		[radius - thick, -0.08],
-		[radius - thick, high],
-		[radius - thick * 0.6, high + thick * 0.5],
-		[radius + thick * 0.5, high + thick * 0.5],
-		[radius + thick, high],
-		[radius + thick, -0.08]
-	]);
-
-/** Spots evenly around a circle on a form. */
-const around = ([across, up]: Spot, radius: number, count: number): Spot[] =>
-	Array.from({ length: count }, (_, index) => {
-		const angle = ((index + 0.5) / count) * Math.PI * 2;
-		return [across + Math.cos(angle) * radius, up + Math.sin(angle) * radius];
-	});
-
-function rivets(shape: Shape, form: Form, spots: Spot[], size = 1): void {
-	for (const spot of spots) shape.add('metal', seated(form, spot, RIVET, size));
-}
-
-function filter(shape: Shape, form: Form, spot: Spot, way?: Point, size = 1): void {
-	const at = on(form, spot);
-	const out = way ?? normalOn(form, spot);
-	const put = (grids: Grid[]) => facing(at, out, grids, size);
-	shape
-		.add('rubber', put(FILTER.can), { both: true })
-		.add('metal', put(FILTER.mesh), { both: true, lies: true })
-		.add('trim', put(FILTER.band), { both: true });
-}
-
-function visor(shape: Shape, form: Form, edge: Spot[], bulge: number, rim = 0.05): void {
-	shape
-		.add('visor', plate(form, edge, 0.02, bulge), { lies: true })
-		.add('rubber', trimOn(form, edge, rim * 0.55, rim * 1.1));
-}
 
 function standard(shape: Shape): void {
 	const shell = cut(
@@ -1044,14 +986,49 @@ const DESIGNS: Record<HelmetId, (shape: Shape) => void> = {
 	rally,
 	parade,
 	test,
-	heron
+	heron,
+	ace,
+	stargazer,
+	corsair,
+	die,
+	winged,
+	admiral,
+	dingo,
+	coronet,
+	moon,
+	robot,
+	fighter,
+	trooper,
+	trucker,
+	prospector,
+	lab,
+	cat,
+	riot,
+	canary,
+	safe,
+	cabinet,
+	kraken,
+	flowerpot,
+	dish,
+	drill,
+	dummy,
+	boulder,
+	mailbox,
+	magnet,
+	warlord,
+	owl,
+	birdcage,
+	bulb,
+	can,
+	cone,
+	shark,
+	duck
 };
 
-/** The corners of a helmet's triangles, `STRIDE` floats each. */
-export function helmetShape(id: HelmetId): Float32Array {
+export function helmetShape(id: HelmetId): Model {
 	const shape = new Shape();
 	DESIGNS[id](shape);
-	return new Float32Array(shape.corners);
+	return shape.model();
 }
 
 /** Half the width and depth of the suit at each height, from the neck down. */
@@ -1087,7 +1064,7 @@ function chest(x: number, y: number, lift = 0): Point {
 }
 
 /** The shoulders that every helmet sits on. */
-export function shouldersShape(): Float32Array {
+export function shouldersShape(): Model {
 	const shape = new Shape();
 	const rows = Array.from({ length: 41 }, (_, step) => -0.86 - (step / 40) * 2.1);
 	shape.add('suit', [
@@ -1210,5 +1187,5 @@ export function shouldersShape(): Float32Array {
 			})
 		);
 	}
-	return new Float32Array(shape.corners);
+	return shape.model();
 }

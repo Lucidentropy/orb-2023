@@ -261,9 +261,24 @@ export function facing(at: Point, way: Point, grids: Grid[], size = 1): Grid[] {
 export const seated = (form: Form, spot: Spot, grids: Grid[], size = 1): Grid[] =>
 	facing(on(form, spot), normalOn(form, spot), grids, size);
 
-/** Collects the corners of a model's triangles. */
+export interface Model {
+	/** `STRIDE` floats for each corner. */
+	corners: Float32Array<ArrayBuffer>;
+	/** Three corners for each triangle, by number. */
+	triangles: Uint32Array<ArrayBuffer>;
+}
+
+/** Collects the parts of a model. */
 export class Shape {
-	readonly corners: number[] = [];
+	private readonly corners: number[] = [];
+	private readonly triangles: number[] = [];
+
+	model(): Model {
+		return {
+			corners: new Float32Array(this.corners),
+			triangles: new Uint32Array(this.triangles)
+		};
+	}
 
 	/**
 	 * Adds a part. `lies` is for one that's open underneath and lies on something around the middle,
@@ -283,42 +298,75 @@ export class Shape {
 	/** Corners at one place share a normal within a grid, and the sign of the volume says which way is out. */
 	private put(material: Material, grids: Grid[], lies: boolean): void {
 		const all = grids.flat(2);
-		const sum = all.reduce((total, at) => add(total, at), [0, 0, 0] as Point);
-		const middle: Point = lies ? [0, 0, 0] : times(sum, 1 / all.length);
-		const key = (at: Point) => at.reduce((id, part) => id * 1e5 + Math.round(part * 5000) + 5e4, 0);
+		const sum = [0, 0, 0];
+		for (const at of all) for (let axis = 0; axis < 3; axis++) sum[axis] += at[axis];
+		const middle = sum.map((total) => (lies ? 0 : total / all.length));
+		const key = (at: Point) =>
+			((Math.round(at[0] * 5000) + 5e4) * 1e5 + Math.round(at[1] * 5000) + 5e4) * 1e5 +
+			Math.round(at[2] * 5000) +
+			5e4;
 		let outward = 0;
 		const made = grids.map((grid) => {
-			const normals = new Map<number, Point>();
-			const triangles: [row: number, column: number][][] = [];
+			const wide = grid[0].length;
+			const points = grid.flat();
+			// Which normal each point has. Points at the same place have the same one.
+			const places = new Map<number, number>();
+			const place = points.map((at) => {
+				const id = key(at);
+				const known = places.get(id);
+				if (known !== undefined) return known;
+				places.set(id, places.size);
+				return places.size - 1;
+			});
+			const normals = new Float64Array(places.size * 3);
+			const triangles: number[] = [];
 			for (let row = 1; row < grid.length; row++)
-				for (let column = 1; column < grid[row].length; column++) {
-					const [from, to]: [number, number][] = [
-						[row - 1, column - 1],
-						[row, column]
-					];
-					triangles.push([from, [row, column - 1], to], [from, to, [row - 1, column]]);
+				for (let column = 1; column < wide; column++) {
+					const to = row * wide + column;
+					const from = to - wide - 1;
+					triangles.push(from, to - 1, to, from, to, from + 1);
 				}
-			for (const triangle of triangles) {
-				const [a, b, c] = triangle.map(([row, column]) => grid[row][column]);
-				const face = cross(minus(b, a), minus(c, a));
-				outward += dot(face, minus(a, middle));
-				for (const at of [a, b, c])
-					normals.set(key(at), add(normals.get(key(at)) ?? [0, 0, 0], face));
+			for (let corner = 0; corner < triangles.length; corner += 3) {
+				const [a, b, c] = [
+					points[triangles[corner]],
+					points[triangles[corner + 1]],
+					points[triangles[corner + 2]]
+				];
+				const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+				const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+				const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+				outward += x * (a[0] - middle[0]) + y * (a[1] - middle[1]) + z * (a[2] - middle[2]);
+				for (let one = 0; one < 3; one++) {
+					const at = place[triangles[corner + one]] * 3;
+					normals[at] += x;
+					normals[at + 1] += y;
+					normals[at + 2] += z;
+				}
 			}
-			return { grid, triangles, normals };
+			return { grid, wide, points, place, triangles, normals };
 		});
 		const sign = outward < 0 ? -1 : 1;
 		const kind = MATERIALS.indexOf(material);
-		for (const { grid, triangles, normals } of made)
-			for (const [row, column] of triangles.flat()) {
-				const at = grid[row][column];
+		for (const { grid, wide, points, place, triangles, normals } of made) {
+			const first = this.corners.length / STRIDE;
+			for (let point = 0; point < points.length; point++) {
+				const [x, y, z] = points[point];
+				const at = place[point] * 3;
+				const [nx, ny, nz] = [normals[at], normals[at + 1], normals[at + 2]];
+				const by = sign / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
 				this.corners.push(
-					...at,
-					...times(unit(normals.get(key(at))!), sign),
+					x,
+					y,
+					z,
+					nx * by,
+					ny * by,
+					nz * by,
 					kind,
-					column / (grid[row].length - 1),
-					row / (grid.length - 1)
+					(point % wide) / (wide - 1),
+					Math.floor(point / wide) / (grid.length - 1)
 				);
 			}
+			for (const point of triangles) this.triangles.push(first + point);
+		}
 	}
 }

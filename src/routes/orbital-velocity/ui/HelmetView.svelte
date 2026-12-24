@@ -32,7 +32,20 @@
 	let watching = { turn: 0, tilt: 0, until: 0 };
 
 	const limit = (value: number, most: number) => Math.max(-most, Math.min(most, value));
-	const paint = () => studio?.draw(canvas, helmet, pose);
+	/** The last helmet that was built, which stays up until the next one is. */
+	let shown = $state.raw<PilotHelmet | null>(null);
+	const paint = () => {
+		if (shown && canvas) studio?.draw(canvas, shown, pose);
+	};
+
+	$effect(() => {
+		const next = helmet;
+		let gone = false;
+		void studio?.ready(next.id).then(() => {
+			if (!gone) shown = next;
+		});
+		return () => (gone = true);
+	});
 
 	$effect(() => {
 		let gone = false;

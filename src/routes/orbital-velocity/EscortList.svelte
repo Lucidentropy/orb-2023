@@ -57,7 +57,7 @@
 						<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
 							<div class="flex min-w-0 items-center gap-3">
 								<HelmetView
-									helmet={crewHelmet(escort.look, escort.faction)}
+									helmet={crewHelmet(escort.look, escort.faction, escort.shipClass)}
 									class="size-14 shrink-0"
 								/>
 								<div class="min-w-0">

@@ -109,6 +109,7 @@
 		Station,
 		AilmentKind,
 		GoodId,
+		HelmetId,
 		OvOutcome,
 		PayReason,
 		PlunderKind,
@@ -259,7 +260,7 @@
 	import { Crates } from './crates';
 	import { PatrolScans } from './patrolScans';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
-	import { crewHelmet } from '$lib/data/orbitalVelocity/helmets';
+	import { crewHelmet, HELMETS } from '$lib/data/orbitalVelocity/helmets';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
@@ -469,7 +470,8 @@
 		languages: saved.languages,
 		notes: saved.notes,
 		talk: saved.talk,
-		helmet: saved.helmet
+		helmet: saved.helmet,
+		helmets: saved.helmets
 	});
 	/** The market and mission board where the ship is landed. */
 	/** The last prices the pilot saw at each port, for the map. */
@@ -2380,7 +2382,9 @@
 			voice: escort ? null : voiceFor(targetShip),
 			helmet: crewOf(ship.shipClass)
 				? (SPECIAL_PILOTS.find(({ id }) => id === trader.pilot)?.helmet ??
-					(escort ? crewHelmet(escort.look, escort.faction) : crewHelmet(targetShip, faction)))
+					(escort
+						? crewHelmet(escort.look, escort.faction, escort.shipClass)
+						: crewHelmet(targetShip, faction, ship.shipClass)))
 				: undefined,
 			options: shipOptions(targetShip)
 		};
@@ -2735,8 +2739,11 @@
 				languages,
 				notes,
 				talk,
-				helmet
+				helmet,
+				helmets
 			} = data;
+			const had = holdings.helmets;
+			earned = [...earned, ...helmets.filter((id) => !had.includes(id))];
 			holdings = {
 				credits,
 				cargo,
@@ -2753,7 +2760,8 @@
 				languages,
 				notes,
 				talk,
-				helmet
+				helmet,
+				helmets
 			};
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'pinged') {
@@ -3582,6 +3590,18 @@
 		time.tell(speaker ? `${nameOf(speaker)}: ${text}` : text);
 		events.add(text, weight, speaker);
 	}
+
+	/** Helmets the pilot has earned and hasn't been told about, as a port's window would cover it. */
+	let earned = $state.raw<HelmetId[]>([]);
+
+	$effect(() => {
+		if (!earned.length || port || panel) return;
+		const names = earned.map((id) => HELMETS[id].name).join(' and ');
+		earned = [];
+		untrack(() =>
+			notify(`You’ve earned a helmet: ${names}. It’s on the Helmet tab of your status`)
+		);
+	});
 
 	/** Answers a key or a click, which only needs a glance. */
 	function reply(text: string) {

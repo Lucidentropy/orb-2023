@@ -67,7 +67,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'the-duchess',
 		helmet: {
-			id: 'fishbowl',
+			id: 'coronet',
 			colors: { shell: '#efe6d0', trim: '#c9993f', visor: '#a8324f', suit: '#6a1730' }
 		},
 		greeting: 'One does not usually take calls. But go on.',
@@ -106,7 +106,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'the-commodore',
 		helmet: {
-			id: 'parade',
+			id: 'admiral',
 			colors: { shell: '#22365e', trim: '#e8e2d0', visor: '#d6b35a', suit: '#1b2740' }
 		},
 		greeting: 'The Commodore speaking. Stand up straight, I can hear it.',
@@ -147,7 +147,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'doctor-lumen',
 		helmet: {
-			id: 'wasp',
+			id: 'stargazer',
 			colors: { shell: '#dfe6e4', trim: '#2a9a96', visor: '#7dffd8', suit: '#2f6f70' }
 		},
 		greeting: 'Oh, hello! Are you seeing these readings too?',
@@ -185,7 +185,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'quickstep',
 		helmet: {
-			id: 'rally',
+			id: 'winged',
 			colors: { shell: '#1fae62', trim: '#f0f0ea', visor: '#c8ff5a', suit: '#1d2321' }
 		},
 		greeting: 'Hi! Can’t stop! Bye!',
@@ -223,7 +223,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'shortcut-cass',
 		helmet: {
-			id: 'rally',
+			id: 'die',
 			colors: { shell: '#8a93a0', trim: '#e0795a', visor: '#9be0c0', suit: '#4c5560' }
 		},
 		greeting:
@@ -251,7 +251,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'lefty-the-dingo',
 		helmet: {
-			id: 'welder',
+			id: 'dingo',
 			colors: { shell: '#c98a4a', trim: '#ece0c4', visor: '#e03a2c', suit: '#3a2a22' }
 		},
 		greeting:
@@ -282,7 +282,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'station-manager-grint',
 		helmet: {
-			id: 'bucket',
+			id: 'moon',
 			colors: { shell: '#9aa0a6', trim: '#3a3f45', visor: '#ff6a5a', suit: '#2a2d31' }
 		},
 		greeting:
@@ -309,7 +309,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'red-seven',
 		helmet: {
-			id: 'standard',
+			id: 'ace',
 			colors: { shell: '#eceae2', trim: '#c8322a', visor: '#f0a43c', suit: '#d87a30' }
 		},
 		greeting: 'Red Seven standing by. Has anyone seen Red Six? He had the map.',
@@ -324,7 +324,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'pilot-4471',
 		helmet: {
-			id: 'welder',
+			id: 'ace',
 			colors: { shell: '#5c6470', trim: '#23262b', visor: '#5fe07a', suit: '#33383f' }
 		},
 		greeting:
@@ -396,7 +396,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 	{
 		id: 'kenji-blaze',
 		helmet: {
-			id: 'parade',
+			id: 'robot',
 			colors: { shell: '#f3f3ef', trim: '#d8342c', visor: '#ffd23c', suit: '#2d55b0' }
 		},
 		greeting: 'ROCKET! SALUTE! GREETING! Sorry, the robot only answers if I shout what it’s doing.',

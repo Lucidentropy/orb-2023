@@ -8,6 +8,17 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.64',
+		date: '2026-12-23',
+		changes: [
+			'There are 25 helmets to earn, among them a shark, a traffic cone, a filing cabinet and a rubber duck. Most are for things you’ve done, like jumping 100 times or having your ship destroyed 10 times, and every faction has one for getting your standing with them as high as it goes. What you’ve done already counts, and a helmet you’ve earned stays yours.',
+			'The Helmet tab shows them all in one grid. Point at a gray one to see how to earn it and how far along you are, or click it for a closer look.',
+			'The Commodore, Lefty the Dingo, The Duchess, Station Manager Grint and Kenji Blaze have helmets that nobody else does.',
+			'Helmets tell you who you’re talking to. Fighter pilots, boarding parties, freighter crews, miners and scientists each have a helmet made for their work, and pirates look like pirates.',
+			'Anyone can wear those five from the start, and there’s one with cat ears and a bow.'
+		]
+	},
+	{
 		version: 'v0.004.63',
 		date: '2026-12-23',
 		changes: [

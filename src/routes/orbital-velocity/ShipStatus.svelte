@@ -328,7 +328,7 @@
 		</div>
 	{:else if tab === 'helmet'}
 		<div class="mt-4">
-			<HelmetTab {pilot} saved={holdings.helmet} {refused} {onhelmet} />
+			<HelmetTab {pilot} {holdings} {refused} {onhelmet} />
 		</div>
 	{:else}
 		<div class="mt-4 grid gap-6 lg:grid-cols-2">

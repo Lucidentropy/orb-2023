@@ -25,7 +25,7 @@ import {
 	readShipName,
 	renamed
 } from '$lib/data/orbitalVelocity/hangar';
-import { readHelmet } from '$lib/data/orbitalVelocity/helmets';
+import { mayWear, readHelmet, withEarned } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import { discountAt } from '$lib/data/orbitalVelocity/law';
 import {
@@ -364,7 +364,8 @@ export const orbitalVelocity = {
 			languages,
 			notes,
 			talk,
-			helmet
+			helmet,
+			helmets
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -383,7 +384,8 @@ export const orbitalVelocity = {
 			languages,
 			notes,
 			talk,
-			helmet
+			helmet,
+			helmets
 		});
 
 		const postedAt = (system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] =>
@@ -412,7 +414,8 @@ export const orbitalVelocity = {
 			}
 		}
 
-		function keep(id: string, account: Account, save: PilotSave): void {
+		function keep(id: string, account: Account, next: PilotSave): void {
+			const save = withEarned(next);
 			account.save = save;
 			account.changed = account.keeps;
 			room.send(id, holdings(save));
@@ -1199,7 +1202,8 @@ export const orbitalVelocity = {
 					return introduced(player.id, account, update.job === true);
 				if (update.type === 'helmet') {
 					const helmet = readHelmet(update.helmet);
-					if (helmet) keep(player.id, account, { ...account.save, helmet });
+					if (helmet && mayWear(helmet.id, account.save.helmets))
+						keep(player.id, account, { ...account.save, helmet });
 					return;
 				}
 				if (update.type === 'who') return room.send(player.id, online());
@@ -1285,11 +1289,11 @@ export const orbitalVelocity = {
 					const played = Date.now() - account.playedAt;
 					if (account.save && played >= MINUTE && pilots.has(id)) {
 						account.playedAt += MINUTE;
-						account.save = {
-							...account.save,
-							record: counted(account.save.record, { minutesPlayed: 1 })
-						};
+						const { save } = account;
+						const next = { ...save, record: counted(save.record, { minutesPlayed: 1 }) };
+						account.save = withEarned(next);
 						account.changed = account.keeps;
+						if (account.save !== next) room.send(id, holdings(account.save));
 					}
 					if (Date.now() - account.savedAt > SAVE_MS) store(id, account);
 				}

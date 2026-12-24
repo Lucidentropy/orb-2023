@@ -392,6 +392,7 @@ export type PilotHoldings = Pick<
 	| 'notes'
 	| 'talk'
 	| 'helmet'
+	| 'helmets'
 >;
 
 export type OrbitalVelocityServerMessage =
@@ -469,11 +470,59 @@ export type HelmetId =
 	| 'rally'
 	| 'parade'
 	| 'test'
-	| 'heron';
+	| 'heron'
+	| 'fighter'
+	| 'trooper'
+	| 'trucker'
+	| 'prospector'
+	| 'lab'
+	| 'cat'
+	| 'ace'
+	| 'stargazer'
+	| 'corsair'
+	| 'die'
+	| 'winged'
+	| 'admiral'
+	| 'dingo'
+	| 'coronet'
+	| 'moon'
+	| 'robot'
+	| 'riot'
+	| 'canary'
+	| 'safe'
+	| 'cabinet'
+	| 'kraken'
+	| 'flowerpot'
+	| 'dish'
+	| 'drill'
+	| 'dummy'
+	| 'boulder'
+	| 'mailbox'
+	| 'magnet'
+	| 'warlord'
+	| 'owl'
+	| 'birdcage'
+	| 'bulb'
+	| 'can'
+	| 'cone'
+	| 'shark'
+	| 'duck';
+
+/** What a pilot has to do for a helmet: how far a count in their record or their standing with a faction has to get. */
+export interface HelmetUnlock {
+	by: { record: RecordId } | { standing: FactionId };
+	count: number;
+	/** What to do, as an instruction. */
+	how: string;
+}
 
 export interface HelmetType {
 	name: string;
 	about: string;
+	/** For one that has to be earned first. */
+	unlock?: HelmetUnlock;
+	/** Made for one of the pilots with a name of their own. Players never get to wear it. */
+	reserved?: boolean;
 }
 
 /** The parts of a pilot's portrait that have a color of their own. */
@@ -1761,6 +1810,8 @@ export interface PilotSave {
 	talk: HeardTalk[];
 	/** Null until the pilot has picked one. Until then their name decides. */
 	helmet: PilotHelmet | null;
+	/** The helmets the pilot has earned. They keep them whatever happens to their standing. */
+	helmets: HelmetId[];
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
 }
