@@ -11,6 +11,7 @@ import { FACTIONS } from './factions';
 import { GOODS, isContraband, systemOf } from './goods';
 import { OUTFITS } from './outfits';
 import { licenseMissing, techOf } from './prices';
+import { isDerelict } from './projects';
 import { factionOf } from './regions';
 import { SHIPS, strengthOf } from './ships';
 import { apartWith } from './systems';
@@ -71,12 +72,12 @@ export const factionName = (faction: FactionId) =>
 const standingOf = (standing: Standing, faction: FactionId | null | undefined) =>
 	(faction && standing[faction]) || 0;
 
-/** Who runs a port: whoever runs its system. Nobody runs a planet without cities. */
+/** Who runs a port: whoever runs its system. Nobody runs a planet without cities or a derelict station. */
 export function portFaction(
 	port: SystemObject,
 	system = systemOf(port) ?? apartWith(port)
 ): FactionId | null {
-	if (port.kind === 'planet' && !port.cities) return null;
+	if ((port.kind === 'planet' && !port.cities) || isDerelict(port)) return null;
 	return system ? factionOf(system) : null;
 }
 

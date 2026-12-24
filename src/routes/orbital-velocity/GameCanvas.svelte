@@ -279,6 +279,12 @@
 	} from '$lib/data/orbitalVelocity/law';
 	import { bootyOf, cargoLine, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
 	import { hasTruce, LICENSES, licenseMissing, techOf } from '$lib/data/orbitalVelocity/prices';
+	import {
+		PROJECT_IDS,
+		projectAt,
+		projectPort,
+		setDeliveries
+	} from '$lib/data/orbitalVelocity/projects';
 	import { temperamentOf } from '$lib/data/orbitalVelocity/temperaments';
 	import {
 		cantDemand,
@@ -3035,6 +3041,14 @@
 		} else if (data.type === 'missions') {
 			if (port) missionNews = data;
 			else notify(newsLines(data).join(' · '));
+		} else if (data.type === 'projects') {
+			for (const id of PROJECT_IDS) setDeliveries(id, data.delivered[id] ?? 0);
+			if (port && projectAt(port)) edits++;
+			const rebuilt = data.finished && projectPort(data.finished);
+			if (rebuilt)
+				notify(
+					`${rebuilt.port.name} in the ${rebuilt.system.name} system has been rebuilt and is open again`
+				);
 		} else if (data.type === 'offer') {
 			if (panel === 'hail' && hail?.id === data.ship) hail = { ...hail, offer: data.offer };
 		} else if (data.type === 'rounds') rearmed(data.rounds);

@@ -16,6 +16,7 @@
 	import { isSun } from '$lib/data/orbitalVelocity/phenomena';
 	import { placesIn, textOf } from '$lib/data/orbitalVelocity/notes';
 	import { licenseMissing } from '$lib/data/orbitalVelocity/prices';
+	import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 	import type {
 		BarNote,
@@ -397,6 +398,7 @@
 	/** What a pilot who's been there knows a place has. */
 	function servicesOf(object: SystemObject): string[] {
 		if (!object.landable || object.gateway) return [];
+		if (isDerelict(object)) return ['Landing'];
 		return [
 			'Landing',
 			...(object.shipyard ? ['Shipyard'] : []),

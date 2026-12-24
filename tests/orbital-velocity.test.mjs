@@ -8,6 +8,7 @@ describe('Orbital Velocity', async () => {
 	await import('./orbital-velocity/combat.mjs');
 	await import('./orbital-velocity/multiplayer.mjs');
 	await import('./orbital-velocity/licenses.mjs');
+	await import('./orbital-velocity/projects.mjs');
 	await import('./orbital-velocity/encounters.mjs');
 	await import('./orbital-velocity/sandbox.mjs');
 	await import('./orbital-velocity/fishing.mjs');

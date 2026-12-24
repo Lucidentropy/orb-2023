@@ -162,6 +162,8 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | Saved pilots | `src/lib/data/orbitalVelocity/pilotSave.ts`, `src/lib/server/games/saves.ts` |
 | The ships a pilot owns besides the one they fly: how many, and what can go over to another | `src/lib/data/orbitalVelocity/hangar.ts` |
 | Goods, which ports trade what at which level, and price rules | `src/lib/data/orbitalVelocity/goods.ts` |
+| Shared projects: derelict stations that everyone rebuilds, and the deliveries for them | `src/lib/data/orbitalVelocity/projects.ts`, `projectMissions.ts` |
+| Counting and saving those deliveries | `src/lib/server/games/ovProjects.ts`, table `ov_project_deliveries` (`migrations/032_ov_project_deliveries.sql`) |
 | Prices shared by everyone, and saving them | `src/lib/server/games/ovMarkets.ts`, table `ov_markets` (`migrations/029_ov_markets.sql`) |
 | Mission boards, the rules every mission follows, pay and what fits in the hold | `src/lib/data/orbitalVelocity/missions.ts` |
 | Missions for each size class: loads, groups, targets, pay and how many a board has | `src/lib/data/orbitalVelocity/missionClasses.ts` |
@@ -786,6 +788,18 @@ The rules are data in `src/lib/data/orbitalVelocity/`, the server side is `Deali
 ### System conditions
 
 `conditions.ts` gives each event effects (`EVENT_EFFECTS`): prices of some goods shift (applied in `ovMarkets.ts` on top of supply and demand), ports close, patrols scan everyone, pirates raid, the radar suffers interference (planets and ships jitter and drop out under snow that changes 20 times a second, in `radar.ts`, cleared by a signal filter; lawless space always has some), and the bars have news about it.
+
+### Shared projects
+
+A project (`PROJECTS` in `projects.ts`) is a derelict station that all players rebuild together. The first is Tidewrack Depot, one jump from Home, which takes 10 deliveries.
+
+- **Deliveries** are missions of the kind `project`, on the board of every port within `reach` jumps. Any ship can carry one. Each port has one at a time, and a new one whenever anyone's delivery comes in (the count is in the offer's ID). One pilot can make all of them.
+- **Until it's finished** pilots can dock there, but it has no services, market, bar or owner, traders stay away and no other mission goes there (`isDerelict`). It's dark and full of holes, and each delivery mends some of the damage.
+- **Once it's finished** it changes to its `rebuilt` settings and works like any other port. Tidewrack Depot then has an outfitter too, which it didn't have before. Everyone online is told. A delivery already under way still pays, but isn't counted.
+- **Counting:** the server adds a row to `ov_project_deliveries` for each delivery and sends everyone the counts (`projects` message). `setDeliveries` changes the station itself, in the server and in each browser. Pilots that aren't saved, such as guests and an admin's trial pilot, get paid but aren't counted.
+- **To run one again** on a test database, delete its rows from `ov_project_deliveries` and restart the server.
+- `projects.ts` decides a project station's description, outfitter, power, lit windows, damage and wear, so changing those in Edit system doesn't last.
+- **To add one:** add its ID to `ProjectId` and an entry to `PROJECTS`.
 
 ### Anomalies
 

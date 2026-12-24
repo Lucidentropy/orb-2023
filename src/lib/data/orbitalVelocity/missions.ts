@@ -21,6 +21,7 @@ import { CLASS_WORK, type BoardKind, type ClassWork } from './missionClasses';
 import { isMissionSquad, MISSION_SQUADS, OUTLAW_NAMES, squadStrength } from './missionShips';
 import { effectsOf, passengerRoomOf, spareMass } from './outfits';
 import { LICENSES } from './prices';
+import { deliveriesTo, isDerelict, PROJECTS } from './projects';
 import { factionOf, regionOf } from './regions';
 import { SHIPS, strengthOf } from './ships';
 import { bigEnough, classTag, SIZE_CLASSES, sizeClassById, sizeClassOf } from './sizeClasses';
@@ -70,7 +71,8 @@ export const MISSION_KINDS: Record<MissionKind, string> = {
 	salvage: 'Salvage',
 	capture: 'Capture',
 	survey: 'Survey',
-	story: 'Story'
+	story: 'Story',
+	project: 'Shared project'
 };
 
 /** Who wants each good. */
@@ -184,9 +186,9 @@ const days = (count: number) => (count === 1 ? '1 day' : `${count} days`);
 
 const rounded = (pay: number) => Math.max(50, Math.round(pay / 50) * 50);
 
-/** Ports that missions can go to: anywhere landable apart from gateways. */
+/** Ports that missions can go to: anywhere landable apart from gateways and derelict stations. */
 export const portsOf = (system: StarSystem) =>
-	system.objects.filter((object) => object.landable && !object.gateway);
+	system.objects.filter((object) => object.landable && !object.gateway && !isDerelict(object));
 
 export const boardTime = (now: number) => Math.floor(now / MISSIONS.boardMs);
 
@@ -754,7 +756,7 @@ const whereOf = (place: MissionPlace | null) => {
 
 /** A mission's details as rows of a label and a value, for the windows that show one. */
 export function factsOf(mission: MissionOffer | Mission, day: number): [string, string][] {
-	const { to, back, cargo, ships, hunter, favor } = mission;
+	const { to, back, cargo, ships, hunter, favor, project } = mission;
 	const facts: [string, string][] = [];
 	if (ships)
 		facts.push([
@@ -769,6 +771,8 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 				? ['Passengers', cargo.count === 1 ? cargo.name : `${cargo.count}, ${cargo.name}`]
 				: ['Cargo', cargoText(cargo)]
 		);
+	if (project)
+		facts.push(['Deliveries so far', `${deliveriesTo(project)} of ${PROJECTS[project].needs}`]);
 	if (mission.pay) facts.push(['Pays', formatCredits(mission.pay)]);
 	if (favor) facts.push(['Standing', `+${favor.amount} with ${FACTIONS[favor.faction].name}`]);
 	if (mission.license) facts.push(['Earns you', LICENSES[mission.license].name]);

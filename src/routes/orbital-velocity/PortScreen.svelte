@@ -25,6 +25,12 @@
 	} from '$lib/data/orbitalVelocity/missions';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import { LICENSES, techOf } from '$lib/data/orbitalVelocity/prices';
+	import {
+		deliveriesTo,
+		isDerelict,
+		projectAt,
+		PROJECTS
+	} from '$lib/data/orbitalVelocity/projects';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type {
 		EscortOffer,
@@ -55,6 +61,7 @@
 	import Outfitter from './Outfitter.svelte';
 	import Shipyard, { type HangarChange } from './Shipyard.svelte';
 	import Trade from './Trade.svelte';
+	import Meter from './ui/Meter.svelte';
 
 	/** How long things take to fade in the first time they're drawn, in ms. */
 	const SETTLED = 1000;
@@ -170,6 +177,8 @@
 	}: Props = $props();
 
 	let bar = $derived(barAt(port));
+	/** The shared project that's still rebuilding this station. */
+	let rebuilding = $derived(isDerelict(port) ? projectAt(port) : null);
 	/** These fill the window, and buying is what they're for. */
 	let showroom = $derived(view === 'shipyard' || view === 'outfitter');
 	let pilot = $derived({ ship, ...holdings });
@@ -185,6 +194,7 @@
 
 	let services = $derived.by(() => {
 		const open: Service[] = [];
+		if (rebuilding) return open;
 		if (port.shipyard) {
 			const kept = holdings.hangar.filter(
 				(stored) => stored.port === port.id && stored.system === star.id
@@ -267,7 +277,9 @@
 
 <GameWindow
 	title={view === 'port' ? port.name : view === 'bar' ? bar.name : TITLES[view]}
-	kicker={view === 'port' ? `${system} system · Tech ${techOf(port)}` : port.name}
+	kicker={view === 'port'
+		? `${system} system · ${rebuilding ? 'Derelict' : `Tech ${techOf(port)}`}`
+		: port.name}
 	prominent={view === 'bar'}
 	size={showroom ? 'full' : 'wide'}
 	tall={showroom || (view === 'bar' && 'steady')}
@@ -355,7 +367,19 @@
 				<p class="m-0 text-orb-highlight">{port.description}</p>
 			</div>
 			<div class="flex flex-col gap-1.5">
-				<h3 class="game-heading mb-1">Services</h3>
+				{#if rebuilding}
+					{@const { needs, reach } = PROJECTS[rebuilding]}
+					{@const count = deliveriesTo(rebuilding)}
+					<h3 class="game-heading mb-1">Rebuilding</h3>
+					<p class="m-0 text-white tabular-nums">{count} of {needs} deliveries</p>
+					<Meter value={count} most={needs} />
+					<p class="m-0 text-orb-muted">
+						Nothing is open here until the repair crew has its supplies. Mission boards up to {reach}
+						jumps away have them, and every pilot’s deliveries count.
+					</p>
+				{:else}
+					<h3 class="game-heading mb-1">Services</h3>
+				{/if}
 				{#each services as { label, note, view: opens } (label)}
 					<button class="game-tile" onclick={() => onview(opens)}>
 						<span>

@@ -26,6 +26,7 @@ import { isObject } from './lookTuning';
 import { MISSION_KINDS, stillThere } from './missions';
 import { isMissionSquad } from './missionShips';
 import { isStoryStep } from './missionStories';
+import { isProject } from './projects';
 import { SIZE_CLASSES } from './sizeClasses';
 import { effectsOf, fuelCapacityOf, moveLaunchers, OUTFITS, readFit, stockFit } from './outfits';
 import { isLicense } from './prices';
@@ -259,6 +260,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		...(text(value.afterShips) ? { afterShips: value.afterShips as string } : {}),
 		...(giver ? { giver } : {}),
 		...(isStoryStep(value.story) ? { story: value.story } : {}),
+		...(isProject(value.project) ? { project: value.project } : {}),
 		from,
 		to: readPlace(value.to),
 		back: readPlace(value.back),

@@ -47,6 +47,13 @@ import {
 	taken
 } from '$lib/data/orbitalVelocity/missions';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
+import { projectOffersAt } from '$lib/data/orbitalVelocity/projectMissions';
+import {
+	deliveriesTo,
+	isDerelict,
+	projectPort,
+	PROJECTS
+} from '$lib/data/orbitalVelocity/projects';
 import { BEACONS, beaconSpot, readBeaconText } from '$lib/data/orbitalVelocity/beacons';
 import { ANOMALIES, anomalyNear, rollAnomaly } from '$lib/data/orbitalVelocity/anomalies';
 import { whaleBeside } from '$lib/data/orbitalVelocity/whale';
@@ -83,6 +90,7 @@ import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
 import { Beacons } from '$lib/server/games/ovBeacons';
 import { Markets } from '$lib/server/games/ovMarkets';
+import { Projects } from '$lib/server/games/ovProjects';
 import { SandboxRoom, type SandboxNews } from '$lib/server/games/sandboxRoom';
 import { getGameSave, writeGameSave } from '$lib/server/games/saves';
 import { markOvPlayer } from '$lib/server/auth/users';
@@ -102,6 +110,7 @@ import type {
 	CombatRecord,
 	OrbitalVelocityServerMessage,
 	PilotSave,
+	ProjectId,
 	SavedShip,
 	ShipState,
 	StarSystem,
@@ -283,6 +292,7 @@ export const orbitalVelocity = {
 		let rolledAt = Date.now();
 		let ticks = 0;
 		const markets = new Markets(inSandbox);
+		const projects = inSandbox ? null : new Projects(() => sendProjects());
 		const beacons = new Beacons(inSandbox, () => {
 			for (const system of new Set([...pilots.values()].map(({ system }) => system)))
 				if (system) sendBeacons(system.id);
@@ -405,8 +415,14 @@ export const orbitalVelocity = {
 			helmets
 		});
 
-		const postedAt = (system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] =>
-			sandbox?.offersAt(port, 'board') ?? boardAt(system, port, Date.now(), save.standing);
+		function postedAt(system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] {
+			if (sandbox) return sandbox.offersAt(port, 'board');
+			if (isDerelict(port)) return [];
+			return [
+				...projectOffersAt(system, port),
+				...boardAt(system, port, Date.now(), save.standing)
+			];
+		}
 
 		/** The market where a pilot is landed, the missions on its board and the ones people in its bar have. */
 		function sendPort(id: string, account: Account, pilot: Pilot): void {
@@ -417,7 +433,8 @@ export const orbitalVelocity = {
 				!account.taken.has(offer.id) && !save.missions.some((mission) => mission.id === offer.id);
 			const offers = postedAt(pilot.system, port, save).filter(open);
 			const inBar =
-				sandbox?.offersAt(port, 'bar') ?? barOffersAt(pilot.system, port, Date.now(), save);
+				sandbox?.offersAt(port, 'bar') ??
+				(isDerelict(port) ? [] : barOffersAt(pilot.system, port, Date.now(), save));
 			const bar = inBar.filter(open);
 			for (const offer of bar) account.offered.set(offer.id, offer);
 			room.send(id, { type: 'port', port: port.id, prices: markets.pricesAt(port), offers, bar });
@@ -429,6 +446,36 @@ export const orbitalVelocity = {
 				const account = accounts.get(id);
 				if (account && pilot.ship.landed === port.id) sendPort(id, account, pilot);
 			}
+		}
+
+		const projectNews = (finished?: ProjectId): OrbitalVelocityServerMessage => ({
+			type: 'projects',
+			delivered: projects?.delivered ?? {},
+			...(finished ? { finished } : {})
+		});
+
+		/** Tells everyone how the shared projects are going, and those in port what that changes there. */
+		function sendProjects(finished?: ProjectId): void {
+			room.sendAll([...accounts.keys()], projectNews(finished));
+			for (const [id, pilot] of pilots) {
+				const account = accounts.get(id);
+				if (!account) continue;
+				sendPort(id, account, pilot);
+				sendHires(id, account, pilot);
+			}
+		}
+
+		/** Counts a pilot's delivery to a shared project, and says what came of it. */
+		function contribute(id: string, account: Account, project: ProjectId): string {
+			const name = projectPort(project)?.port.name ?? 'The station';
+			if (!account.keeps || !projects)
+				return `This pilot isn’t saved, so the delivery doesn’t count toward rebuilding ${name}.`;
+			const result = projects.deliver(project, id);
+			if (result === 'late') return `${name} was already rebuilt, but they can always use spares.`;
+			sendProjects(result === 'finished' ? project : undefined);
+			return result === 'finished'
+				? `That was the last delivery it needed. ${name} is open again.`
+				: `${name} has had ${deliveriesTo(project)} of the ${PROJECTS[project].needs} deliveries it needs.`;
 		}
 
 		function keep(id: string, account: Account, next: PilotSave): void {
@@ -462,7 +509,9 @@ export const orbitalVelocity = {
 		function sendHires(id: string, account: Account, pilot: Pilot): void {
 			const port = portOf(pilot);
 			if (!port || !account.save) return;
-			const pilots = hiresAt(port, Date.now()).filter((offer) => !account.taken.has(offer.id));
+			const pilots = isDerelict(port)
+				? []
+				: hiresAt(port, Date.now()).filter((offer) => !account.taken.has(offer.id));
 			room.send(id, { type: 'hires', port: port.id, pilots });
 		}
 
@@ -494,7 +543,9 @@ export const orbitalVelocity = {
 			}
 			const port = pilot && portOf(pilot);
 			if (!pilot || !port) return refuse(id, 'Pilots are hired in a bar');
-			const offer = hiresAt(port, Date.now()).find((offer) => offer.id === update.hire);
+			const offer = isDerelict(port)
+				? undefined
+				: hiresAt(port, Date.now()).find((offer) => offer.id === update.hire);
 			if (!offer || account.taken.has(offer.id)) {
 				refuse(id, 'They have left the bar');
 				return sendHires(id, account, pilot);
@@ -582,6 +633,8 @@ export const orbitalVelocity = {
 					: missions.map((other) => (other.id === mission.id ? after.mission : other));
 			}
 			keep(id, account, settle({ ...save, missions }, news, true));
+			for (const { project } of news.done)
+				if (project) news.notes.push(contribute(id, account, project));
 			tell(id, news);
 			sendPort(id, account, pilot);
 			sendHires(id, account, pilot);
@@ -1105,6 +1158,7 @@ export const orbitalVelocity = {
 			}
 			account.save = save;
 			if (accounts.get(player.id) !== account) return;
+			if (projects) room.send(player.id, projectNews());
 			room.send(player.id, holdings(save));
 			room.send(player.id, { type: 'escorts', escorts: save.escorts });
 		}
@@ -1260,6 +1314,7 @@ export const orbitalVelocity = {
 				if (!player.connected) return;
 				// A game that has just connected starts from the save, with no change of ship to hear of.
 				if (account) account.swaps = 0;
+				if (projects) room.send(player.id, projectNews());
 				if (pilot?.system) room.send(player.id, snapshot(pilot.system));
 				if (pilot?.system) sendBeacons(pilot.system.id, player.id);
 				if (account?.save) room.send(player.id, holdings(account.save));
@@ -1404,6 +1459,7 @@ export const orbitalVelocity = {
 				if (now - marketSavedAt > MARKET_SAVE_MS) {
 					marketSavedAt = now;
 					void markets.save();
+					void projects?.sync();
 					void beacons.retry();
 				}
 				if (boardTime(now) !== board) {

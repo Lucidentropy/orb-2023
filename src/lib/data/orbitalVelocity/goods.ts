@@ -10,6 +10,7 @@ import type {
 	StationClassId,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
+import { isDerelict } from './projects';
 import { regionOf } from './regions';
 import { SYSTEMS } from './systems';
 
@@ -189,7 +190,7 @@ export function systemOf(port: SystemObject): StarSystem | null {
  * region, so the dearer runs are between systems. Anything else it trades is at the usual price.
  */
 export function marketOf(port: SystemObject): Levels {
-	if (!port.landable || port.gateway) return {};
+	if (!port.landable || port.gateway || isDerelict(port)) return {};
 	const random = seededRandom(hashText(`market:${port.id}`));
 	const fixed =
 		port.kind === 'station'

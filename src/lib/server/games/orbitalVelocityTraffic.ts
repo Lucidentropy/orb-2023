@@ -1,6 +1,7 @@
 import { motionOf, moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { jumpDistanceOf } from '$lib/data/orbitalVelocity/outfits';
 import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
+import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { landingRoom, sendsShuttle, SHUTTLE_SECONDS } from '$lib/data/orbitalVelocity/sizeClasses';
 import { bearingTo, findSystem } from '$lib/data/orbitalVelocity/systems';
@@ -256,7 +257,7 @@ export class Traffic {
 		const maxSpeed = SHIPS[shipClass].stats.maxSpeed * CRUISE;
 		const ports = this.system.objects.filter((object) => {
 			const { vx, vy } = motionOf(object);
-			return object.landable && Math.hypot(vx, vy) < maxSpeed * CATCHABLE;
+			return object.landable && !isDerelict(object) && Math.hypot(vx, vy) < maxSpeed * CATCHABLE;
 		});
 		const stations = ports.filter(({ kind }) => kind === 'station');
 		return pick(stations.length ? stations : ports);

@@ -422,6 +422,8 @@ export type OrbitalVelocityServerMessage =
 	/** `now` is the server's time in ms. */
 	| ({ type: 'pilot'; now: number } & PilotHoldings)
 	| ({ type: 'missions' } & MissionNews)
+	/** How many deliveries each shared project has had, and the one that was just finished, if any. */
+	| { type: 'projects'; delivered: Partial<Record<ProjectId, number>>; finished?: ProjectId }
 	/** A mission offered by a ship that was hailed or boarded. */
 	| { type: 'offer'; ship: string; offer: MissionOffer }
 	/** A trade or mission that didn't go through, and why. */
@@ -2110,7 +2112,34 @@ export type MissionKind =
 	| 'salvage'
 	| 'capture'
 	| 'survey'
-	| 'story';
+	| 'story'
+	| 'project';
+
+/** Every shared project. Each has an entry in `PROJECTS`. */
+export type ProjectId = 'tidewrack-depot';
+
+/** What a project changes about its station. */
+export type ProjectStage = Pick<
+	Station,
+	'description' | 'outfitter' | 'powered' | 'litWindows' | 'damage' | 'wear'
+>;
+
+/** A derelict station that all players rebuild together. */
+export interface SharedProject {
+	/** The station's ID. */
+	port: string;
+	/** How many deliveries it takes, from anyone. */
+	needs: number;
+	/** How many jumps away ports still have deliveries for it. */
+	reach: number;
+	/** What one delivery weighs, and what it can be. */
+	tons: number;
+	supplies: string[];
+	/** Paid for a delivery on top of what any ship gets for the trip. */
+	bonus: number;
+	derelict: ProjectStage;
+	rebuilt: ProjectStage;
+}
 
 /** Where a mission is offered, like the Bible's `AvailLoc`. */
 export type MissionSource = 'board' | 'bar' | 'ship' | 'boarding' | 'capture';
@@ -2211,6 +2240,8 @@ export interface MissionOffer {
 	canAbort: boolean;
 	/** The story step this is, which is marked as done when it's finished. */
 	story?: string;
+	/** The shared project it's a delivery for. */
+	project?: ProjectId;
 }
 
 /** A mission a pilot has taken on, and how far along it is. */
