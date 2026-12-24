@@ -1002,6 +1002,11 @@ const COMMANDS: Record<string, (scene: SandboxScene, command: Values) => void> =
 	destroy: (scene, { ids }) => act(scene, { do: 'destroy', ids: idsIn(scene, ids) }),
 	anomaly: (scene, { what }) =>
 		act(scene, { do: 'anomaly', what: oneOf('"what"', what, ANOMALIES) as AnomalyId }),
+	visit: (scene, { pilot }) =>
+		act(scene, {
+			do: 'visit',
+			pilot: oneOf('pilot', pilot, Object.fromEntries(SPECIAL_PILOTS.map(({ id }) => [id, true])))
+		}),
 	spawn: spawning,
 	kill: spawning
 };

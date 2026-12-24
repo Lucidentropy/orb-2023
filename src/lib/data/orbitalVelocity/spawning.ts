@@ -9,6 +9,7 @@ import { FACTIONS } from './factions';
 import { isKit, KIT_IDS } from './loadouts';
 import { isObject } from './lookTuning';
 import { SHIPS } from './ships';
+import { SPECIAL_PILOTS } from './specialPilots';
 
 export const SPAWN_STANCES: { id: SpawnStance; label: string }[] = [
 	{ id: 'attack', label: 'Attack you' },
@@ -40,6 +41,23 @@ export const SPAWN_DEFAULTS: ShipSpawn = {
 	distance: 800
 };
 
+/** A named pilot's own ship, jumping in to say hello unless told otherwise. */
+export const spawnOfPilot = (id: string, changes: Partial<ShipSpawn> = {}): ShipSpawn | null => {
+	const pilot = SPECIAL_PILOTS.find((one) => one.id === id);
+	if (!pilot) return null;
+	return {
+		...SPAWN_DEFAULTS,
+		stance: 'idle',
+		arrival: 'jump',
+		distance: 400,
+		...changes,
+		pilot: id,
+		ship: pilot.ship,
+		faction: pilot.faction ?? null,
+		count: 1
+	};
+};
+
 const isBetween = (value: unknown, low: number, high: number): value is number =>
 	typeof value === 'number' && value >= low && value <= high;
 
@@ -51,8 +69,12 @@ function readCommand(value: unknown): SpawnCommand | string {
 		return { do: 'kill', which: which.id };
 	}
 	if (value.do !== 'spawn') return '"do" has to be "spawn" or "kill"';
-	const { ship, faction, count, stance, arrival, distance } = { ...SPAWN_DEFAULTS, ...value };
-	const { bearing, kit } = value;
+	const { bearing, kit, pilot } = value;
+	const named = pilot === undefined ? SPAWN_DEFAULTS : spawnOfPilot(String(pilot), value);
+	if (!named)
+		return `No pilot "${pilot}". Pilots: ${SPECIAL_PILOTS.map(({ id }) => id).join(', ')}`;
+	const { ship, faction, count, stance, arrival, distance } =
+		pilot === undefined ? { ...named, ...value } : named;
 	if (!Object.hasOwn(SHIPS, String(ship)))
 		return `No ship "${ship}". Ships: ${Object.keys(SHIPS).join(', ')}`;
 	if (faction !== null && !Object.hasOwn(FACTIONS, String(faction)))
@@ -68,7 +90,18 @@ function readCommand(value: unknown): SpawnCommand | string {
 	if (bearing !== undefined && !isBetween(bearing, -360, 360))
 		return '"bearing" has to be in degrees, from -360 to 360';
 	if (kit !== undefined && !isKit(kit)) return `No kit "${kit}". Kits: ${KIT_IDS.join(', ')}`;
-	return { do: 'spawn', ship, faction, count, stance, arrival, distance, bearing, kit };
+	return {
+		do: 'spawn',
+		ship,
+		faction,
+		count,
+		stance,
+		arrival,
+		distance,
+		bearing,
+		kit,
+		...(pilot !== undefined && { pilot: String(pilot) })
+	};
 }
 
 /** Commands for the Sandbox, or what's wrong with them. Anything a spawn leaves out is as in the window. */

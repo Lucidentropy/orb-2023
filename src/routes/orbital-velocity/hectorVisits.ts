@@ -41,7 +41,11 @@ export class HectorVisits {
 	private left = between(HECTOR_WAIT.first);
 	private talked = false;
 
-	constructor() {
+	/** Set while she has been sent for and hasn't come yet. */
+	summoned = false;
+
+	/** `keeps` is whether the trial is saved, which it isn't in the Sandbox. */
+	constructor(private readonly keeps = true) {
 		this.save();
 	}
 
@@ -70,6 +74,7 @@ export class HectorVisits {
 	summon(): void {
 		if (this.phase !== 'away') return;
 		this.trial.registered = false;
+		this.summoned = true;
 		this.left = 0;
 	}
 
@@ -90,6 +95,7 @@ export class HectorVisits {
 			if (!free || this.registered) return null;
 			this.left -= dt;
 			if (this.left > 0) return null;
+			this.summoned = false;
 			this.phase = 'coming';
 			this.left = HECTOR_CHASE;
 			this.talked = false;
@@ -118,6 +124,7 @@ export class HectorVisits {
 	}
 
 	private save(): void {
+		if (!this.keeps) return;
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(this.trial));
 		} catch {

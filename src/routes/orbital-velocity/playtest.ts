@@ -251,7 +251,6 @@ export function playtest(game: PlaytestGame) {
 		},
 		/** Has Cap'n Hector come to ask about registering, and runs ahead until she has called. */
 		hector: async () => {
-			if (game.sandbox) throw new Error('Hector doesn’t come to the Sandbox');
 			await game.begin();
 			await takeOff();
 			game.summonHector();

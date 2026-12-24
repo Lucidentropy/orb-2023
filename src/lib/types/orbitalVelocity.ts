@@ -3017,6 +3017,8 @@ export interface ShipSpawn {
 	bearing?: number;
 	/** What they're armed from, in place of what their class and faction give them. */
 	kit?: KitId;
+	/** The ID of one of `SPECIAL_PILOTS`, who comes alone in their own ship. */
+	pilot?: string;
 }
 
 /** How many of the Sandbox's ships to blow up: the closest one, a random half or all of them. */
@@ -3095,7 +3097,9 @@ export type SandboxAction =
 	/** Changes only what's given of the pilot. */
 	| { do: 'pilot'; pilot: Partial<SandboxPilot> }
 	/** Has an anomaly happen next to the player's ship. */
-	| { do: 'anomaly'; what: AnomalyId };
+	| { do: 'anomaly'; what: AnomalyId }
+	/** Has one of `SPECIAL_PILOTS` jump in and go about their business, as in the game. */
+	| { do: 'visit'; pilot: string };
 
 /** What the Sandbox starts its pilot with. The rest is as for any new pilot. */
 export type SandboxPilot = Pick<PilotSave, 'credits' | 'standing' | 'licenses' | 'day'>;

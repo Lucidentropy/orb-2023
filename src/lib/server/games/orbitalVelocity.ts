@@ -67,6 +67,7 @@ import {
 	shipPrice,
 	tradeInOf
 } from '$lib/data/orbitalVelocity/prices';
+import { HECTOR } from '$lib/data/orbitalVelocity/hector';
 import { SANDBOX_GAME } from '$lib/data/orbitalVelocity/sandbox';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
@@ -282,6 +283,10 @@ export const orbitalVelocity = {
 		const inSystem = (system: StarSystem) =>
 			[...pilots].filter(([, pilot]) => pilot.system === system);
 
+		/** The Sandbox can have its traffic off, and then only those who were sent for are there. */
+		const tradersIn = (system: StarSystem) =>
+			(traffic.get(system)?.traders ?? []).filter(({ invited }) => system.traffic || invited);
+
 		const snapshot = (system: StarSystem): OrbitalVelocityServerMessage => ({
 			type: 'ships',
 			system: system.id,
@@ -291,17 +296,15 @@ export const orbitalVelocity = {
 					const shipName = accounts.get(id)?.save?.ship.name;
 					return { id, ...(shipName ? { shipName } : {}), ...ship, at };
 				}),
-				...(traffic.get(system)?.traders ?? []).map(
-					({ id, name, faction, pilot, plain, ship, at }) => ({
-						id,
-						name,
-						faction,
-						pilot,
-						plain,
-						...ship,
-						at
-					})
-				)
+				...tradersIn(system).map(({ id, name, faction, pilot, plain, ship, at }) => ({
+					id,
+					name,
+					faction,
+					pilot,
+					plain,
+					...ship,
+					at
+				}))
 			]
 		});
 
@@ -337,7 +340,7 @@ export const orbitalVelocity = {
 			const visited = new Set([...pilots.values()].map(({ system }) => system));
 			for (const system of traffic.keys()) if (!visited.has(system)) traffic.delete(system);
 			for (const system of visited) {
-				if (!system?.traffic) continue;
+				if (!system || (!system.traffic && !tradersIn(system).length)) continue;
 				moveObjects(system.objects, now);
 				const ships = traffic.get(system) ?? new Traffic(system, now);
 				traffic.set(system, ships);
@@ -975,9 +978,28 @@ export const orbitalVelocity = {
 			keep(id, account, { ...save, missions });
 		}
 
+		/** Hector isn't flown here: each player's own game has her come to them. */
+		function inviteToSandbox(pilot: string): void {
+			if (pilot === HECTOR) return;
+			const { system } = sandbox!;
+			const now = Date.now();
+			const ships = traffic.get(system) ?? new Traffic(system, now);
+			traffic.set(system, ships);
+			const player = inSystem(system).find(([id]) => sandbox!.isPerson(id));
+			ships.invite(pilot, now, player?.[1].ship);
+			changed.add(system);
+		}
+
 		/** Starts everyone in the Sandbox over when its mission does, and changes them when it says so. */
 		function followSandbox({ restarted, steps }: SandboxNews): void {
-			for (const step of steps) if (step.do === 'anomaly') startAnomaly(sandbox!.system, step.what);
+			for (const step of steps) {
+				if (step.do === 'anomaly') startAnomaly(sandbox!.system, step.what);
+				else if (step.do === 'visit') inviteToSandbox(step.pilot);
+				else if (step.do === 'reset') {
+					traffic.get(sandbox!.system)?.sendAway();
+					changed.add(sandbox!.system);
+				}
+			}
 			for (const [id, account] of accounts) {
 				if (!account.save) continue;
 				if (restarted) {
@@ -987,7 +1009,7 @@ export const orbitalVelocity = {
 					keepEscorts(id, account, { ...sandbox!.pilot, ship: account.save.ship });
 				}
 				for (const step of steps) {
-					if (step.do === 'anomaly') continue;
+					if (step.do === 'anomaly' || step.do === 'visit' || step.do === 'reset') continue;
 					if (step.do === 'pilot') {
 						const standing = { ...account.save.standing, ...step.pilot.standing };
 						expire(id, account, { ...account.save, ...step.pilot, standing });

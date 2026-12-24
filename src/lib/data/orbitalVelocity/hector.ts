@@ -1,3 +1,6 @@
+/** Her ID in `SPECIAL_PILOTS`. */
+export const HECTOR = 'capn-hector';
+
 /** Days of the trial that Cap'n Hector keeps count of. */
 export const TRIAL_DAYS = 30;
 

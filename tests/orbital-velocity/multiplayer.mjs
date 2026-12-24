@@ -7,6 +7,7 @@ const { ShipPlayback } = await page('shipPlayback.ts');
 const { orbitalVelocity } = await server('orbitalVelocity');
 const { Traffic } = await server('orbitalVelocityTraffic');
 const { SHIPS } = await data('ships');
+const { SPECIAL_PILOTS } = await data('specialPilots');
 const { SYSTEM_RADIUS } = await data('space');
 const { findSystem, SYSTEMS } = await data('systems/index');
 const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
@@ -100,6 +101,31 @@ describe('NPC traffic', () => {
 			}
 		}
 		assert.ok(arrived.size > 0);
+	});
+
+	test('every named pilot sent for jumps in, passes by the player and leaves again', (t) => {
+		t.mock.method(Math, 'random', seededRandom(5));
+		for (const { id, ship: shipClass } of SPECIAL_PILOTS) {
+			const system = { ...structuredClone(findSystem('home')), objects: [], traffic: null };
+			let now = 100000;
+			const traffic = new Traffic(system, now);
+			const near = { x: 300, y: 100 };
+			traffic.invite(id, now, near);
+			traffic.invite(id, now, near);
+			const leads = traffic.traders.filter(({ leader }) => !leader);
+			assert.deepEqual(
+				leads.map(({ pilot, ship }) => [pilot, ship.shipClass, ship.jumping]),
+				[[id, shipClass, true]]
+			);
+			let closest = Infinity;
+			for (let i = 0; i < 6000 && traffic.traders.length; i++) {
+				traffic.step((now += 100), 0.1);
+				const { x, y } = leads[0].ship;
+				closest = Math.min(closest, Math.hypot(x - near.x, y - near.y));
+			}
+			assert.equal(traffic.traders.length, 0, `${id} stayed`);
+			if (!SHIPS[shipClass].flags.stationary) assert.ok(closest < 900, `${id}: ${closest}`);
+		}
 	});
 
 	test('a ship that is calling a pilot stops for the answer, once for each pilot', (t) => {

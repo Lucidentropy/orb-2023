@@ -5,6 +5,7 @@ import type { HunterSquad } from '$lib/data/orbitalVelocity/hunters';
 import { fitRandom, npcBays, npcFit, type KitId } from '$lib/data/orbitalVelocity/loadouts';
 import { heatSpecsOf, weaponsOn, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
+import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 import {
 	pilotSkill,
 	temperamentOf,
@@ -1949,10 +1950,11 @@ export class NpcCombat {
 	 * around. Those that attack or fly with the player never give up, and none has a route.
 	 */
 	private placeSpawned(
-		{ ship, faction, count, stance, arrival, distance, bearing, kit }: ShipSpawn,
+		{ ship, faction, count, stance, arrival, distance, bearing, kit, pilot }: ShipSpawn,
 		near: ShipState
 	): void {
 		const { stats, name } = SHIPS[ship];
+		const named = SPECIAL_PILOTS.find((one) => one.id === pilot)?.name;
 		const together =
 			bearing === undefined ? Math.random() * Math.PI * 2 : (bearing * Math.PI) / 180;
 		const room = stats.length + SPAWN_ROOM;
@@ -1981,7 +1983,7 @@ export class NpcCombat {
 			const id = `spawned-${++this.spawned}`;
 			const fighter = this.fighter(id, ship, faction ?? undefined, kit);
 			Object.assign(fighter, {
-				info: { name: `${name} ${this.spawned}`, faction: faction ?? undefined },
+				info: { name: named ?? `${name} ${this.spawned}`, pilot, faction: faction ?? undefined },
 				patience: Infinity,
 				friendly: stance === 'ally',
 				slot: allies + i

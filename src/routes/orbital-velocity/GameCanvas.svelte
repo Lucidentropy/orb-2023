@@ -234,6 +234,7 @@
 	import { Hunted } from './hunters';
 	import { HectorVisits } from './hectorVisits';
 	import {
+		HECTOR,
 		HECTOR_CALL,
 		HECTOR_DISTANCE,
 		HECTOR_SAYS,
@@ -631,7 +632,7 @@
 	let wake: { at: number; ship: ShipState }[] = [];
 	const combat = new NpcCombat();
 	const hunted = new Hunted();
-	const hector = new HectorVisits();
+	const hector = new HectorVisits(!sandbox);
 	/** How long the ship has been out in this system, which mission ships and job calls go by. */
 	let visitTime = 0;
 	/** The mission ships and hunters that have turned up on this visit, by quest. */
@@ -1608,12 +1609,10 @@
 			visitTime += dt;
 			bringMissionShips();
 			stepSiege();
-			if (!sandbox || sandboxNow?.traffic) {
-				callWithJob(fighting);
-				greetPlayer(fighting);
-			}
+			if (!sandbox || sandboxNow?.traffic) callWithJob(fighting);
+			greetPlayer(fighting);
 		}
-		stepHector(dt, fighting, !!foe && !inHyperspace && !sandbox);
+		stepHector(dt, fighting, !!foe && !inHyperspace && (!sandbox || hector.summoned));
 		for (const event of combat.drain()) showCombatEvent(event);
 	}
 
@@ -1718,13 +1717,13 @@
 		const quiet =
 			!combat.hunting && !events.caller && !around.some(([other]) => combat.isHostile(other));
 		const cue = hector.step(dt, {
-			free: out && !condition.derelict && quiet && !panel,
+			free: out && !condition.derelict && quiet && (!panel || panel === 'sandbox'),
 			distance: ship ? howFar(ship) : null,
 			talking: panel === 'hail' && !!id && hail?.id === id
 		});
 		if (!cue) return;
 		if (cue === 'arrive') {
-			const pilot = SPECIAL_PILOTS.find((one) => one.id === 'capn-hector')!;
+			const pilot = SPECIAL_PILOTS.find((one) => one.id === HECTOR)!;
 			hector.ship = combat.visit(pilot, me, HECTOR_DISTANCE, HECTOR_SHRUGS);
 			greeted.set(pilot.id, Date.now());
 			addLocalShips();
@@ -2081,7 +2080,9 @@
 	function showCombatEvent(event: CombatEvent) {
 		if (event.kind === 'launched') {
 			addLocalShips();
-			dressNpc(event.id, event.ship.shipClass, false, event.look);
+			const special = specialLook(traders.get(event.id)?.pilot ?? '');
+			if (special) ships.dress(event.id, special);
+			else dressNpc(event.id, event.ship.shipClass, false, event.look);
 			return;
 		}
 		if (event.kind === 'taken') {
@@ -4001,13 +4002,34 @@
 		podLent = pod;
 	}
 
+	/** There's only ever one of each named pilot, so they come again instead. */
+	function makeWayFor(pilot: string) {
+		combat.remove(combat.locals().flatMap(([id, one]) => (one.pilot === pilot ? [id] : [])));
+		tidySandbox();
+		greeted.delete(pilot);
+		nextGreeting = Math.min(nextGreeting, visitTime);
+	}
+
 	function spawnShips(commands: SpawnCommand[]) {
 		for (const command of commands) {
 			if (command.do === 'kill') {
 				combat.kill(command.which, me);
 				continue;
 			}
+			const { pilot } = command;
+			if (pilot) {
+				makeWayFor(pilot);
+				if (pilot === HECTOR) {
+					hector.summon();
+					continue;
+				}
+			}
 			combat.spawn(command, me);
+			if (pilot) {
+				const name = SPECIAL_PILOTS.find(({ id }) => id === pilot)?.name;
+				notify(command.arrival === 'jump' ? `${name} is jumping in` : `${name} is here`);
+				continue;
+			}
 			const ships = `${command.count} × ${SHIPS[command.ship].name}`;
 			notify(command.arrival === 'jump' ? `${ships} jumping in` : `Spawned ${ships}`);
 		}
@@ -4215,6 +4237,12 @@
 			if (angle !== undefined) me.angle = (angle * Math.PI) / 180;
 		} else if (action.do === 'destroy') combat.destroy(action.ids);
 		else if (action.do === 'reset') clearSandboxShips();
+		else if (action.do === 'visit') {
+			// The server flies everyone but Hector, who looks for each player herself.
+			makeWayFor(action.pilot);
+			if (action.pilot === HECTOR) hector.summon();
+			notify(`${SPECIAL_PILOTS.find(({ id }) => id === action.pilot)?.name} is jumping in`);
+		}
 		else if (action.do === 'speed') time.setSpeed(action.speed);
 		else if (action.do === 'run') runAhead(action);
 		else if (action.do === 'days')
@@ -5491,9 +5519,6 @@
 				game: (data) => {
 					if (data.type !== 'ships') return receive(data);
 					if (data.system !== system.id || inHyperspace) return;
-					// Without traffic, ships still on their way out would be in the way of a test.
-					if (sandbox && !sandboxNow?.traffic)
-						data.ships = data.ships.filter(({ name }) => name === undefined);
 					pilots = data.ships.filter((ship) => ship.name === undefined).length;
 					factions = new Map(
 						data.ships.flatMap(({ id, faction }) => (faction ? [[id, faction]] : []))

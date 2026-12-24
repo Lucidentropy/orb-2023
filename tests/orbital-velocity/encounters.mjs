@@ -32,6 +32,7 @@ const { HECTOR_CALL, HECTOR_CHASE } = await data('hector');
 const { NpcCombat } = await page('npcCombat.ts');
 const { SPECIAL_PILOTS } = await data('specialPilots');
 const { WEAPONS } = await data('weapons');
+const { readSpawnCommands } = await data('spawning');
 
 const pilot = { id: 'one', name: 'One', connected: true, guest: false, rights: [] };
 const outfitters = SYSTEMS.flatMap((system) =>
@@ -638,6 +639,21 @@ describe('Cap’n Hector', () => {
 		const visits = new HectorVisits();
 		visits.register();
 		for (let i = 0; i < 100; i++) assert.equal(visits.step(1000, quiet), null);
+	});
+	test('every named pilot can be spawned in the Sandbox, alone and in their own ship', () => {
+		for (const { id, name, ship: shipClass } of SPECIAL_PILOTS) {
+			const [command] = readSpawnCommands([{ do: 'spawn', pilot: id, count: 9, ship: 'fighter' }]);
+			assert.deepEqual([command.ship, command.count, command.stance], [shipClass, 1, 'idle']);
+			const combat = new NpcCombat();
+			combat.spawn({ ...command, arrival: 'spawn' }, ship());
+			assert.deepEqual(
+				combat.locals().map(([, info]) => [info.name, info.pilot]),
+				[[name, id]]
+			);
+		}
+		assert.match(readSpawnCommands([{ do: 'spawn', pilot: 'nobody' }]), /No pilot "nobody"/);
+		const [plain] = readSpawnCommands([{ do: 'spawn', count: 3 }]);
+		assert.deepEqual([plain.ship, plain.count, plain.pilot], ['fighter', 3, undefined]);
 	});
 	test('counts the days of the trial from 1', () => {
 		const visits = new HectorVisits();

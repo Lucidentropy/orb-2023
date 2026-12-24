@@ -62,6 +62,8 @@ const WANDER_SPEED: [number, number] = [0.12, 0.35];
 /** How many places a patrol goes by, and how far from the middle of the system those are. */
 const PATROL_STOPS: [number, number] = [2, 5];
 const PATROL_REACH: [number, number] = [250, 1300];
+/** How far from a player's ship a pilot who was sent for passes by, in pixels. */
+const PASSING_ROOM = 200;
 /** Seconds a stationary ship stays where it came out before it jumps again. */
 const HOLD_SECONDS: [number, number] = [90, 180];
 
@@ -90,6 +92,9 @@ export interface Trader {
 	/** The fastest it goes without hurrying, in pixels per second. */
 	cruise: number;
 	patrols?: boolean;
+	/** Sent for in the Sandbox, and where it goes first if it patrols. */
+	invited?: boolean;
+	first?: { x: number; y: number };
 	/** For an escort: who it flies with, and its place to the right of them and behind. */
 	leader?: Trader;
 	place?: { right: number; behind: number };
@@ -182,6 +187,32 @@ export class Traffic {
 		const trader = this.traders.find((trader) => trader.id === id);
 		const lead = trader?.leader ?? trader;
 		if (lead?.waits && lead.waits > now) lead.waits = now + ENCOUNTERS.answered * 1000;
+	}
+
+	/**
+	 * Has a special pilot jump in with any escorts, in place of themselves if they're here already.
+	 * Where there's no port to visit, they fly by `near` and look around before they go.
+	 */
+	invite(id: string, now: number, near = { x: 0, y: 0 }): void {
+		const pilot = SPECIAL_PILOTS.find((one) => one.id === id);
+		if (!pilot) return;
+		this.traders = this.traders.filter(
+			(trader) => trader.pilot !== id && trader.leader?.pilot !== id
+		);
+		const already = this.traders.length;
+		const fleet = pilot.escorted ? FLEETS.find(({ lead }) => lead === pilot.ship) : undefined;
+		this.arrive(now, { ...pilot, pilot: id, fleet });
+		for (const trader of this.traders.slice(already)) {
+			trader.invited = true;
+			if (trader.leader || this.pickPort(pilot.ship)) continue;
+			const room = SHIPS[pilot.ship].stats.length / 2 + PASSING_ROOM;
+			Object.assign(trader, { patrols: true, first: { x: near.x + room, y: near.y - room / 2 } });
+		}
+	}
+
+	/** Takes away everyone who was sent for. */
+	sendAway(): void {
+		this.traders = this.traders.filter(({ invited }) => !invited);
 	}
 
 	private get neighbors(): StarSystem[] {
@@ -299,7 +330,9 @@ export class Traffic {
 		let changed = false;
 		for (const { roamer, system, previous, phase, since, next } of roamersAt(now)) {
 			const { pilot } = roamer;
-			const ship = this.traders.find((trader) => trader.pilot === pilot.id && !trader.leader);
+			const ship = this.traders.find(
+				(trader) => trader.pilot === pilot.id && !trader.leader && !trader.invited
+			);
 			const here = system === this.system && phase !== 'jumping';
 			if (here && phase === 'staying' && !ship) {
 				const visit = `${pilot.id}:${since}`;
@@ -589,10 +622,15 @@ export class Traffic {
 		return true;
 	}
 
-	private patrol(trader: Trader, left: number, until: number): void {
+	private patrol(
+		trader: Trader,
+		left: number,
+		until: number,
+		first?: { x: number; y: number }
+	): void {
 		const angle = Math.random() * Math.PI * 2;
 		const distance = between(PATROL_REACH);
-		const spot = { x: Math.sin(angle) * distance, y: -Math.cos(angle) * distance };
+		const spot = first ?? { x: Math.sin(angle) * distance, y: -Math.cos(angle) * distance };
 		trader.plan = { kind: 'patrol', pilot: new Autopilot(spot), left, until };
 	}
 
@@ -607,7 +645,7 @@ export class Traffic {
 			return;
 		}
 		if (trader.patrols) {
-			this.patrol(trader, whole(PATROL_STOPS), now + PATIENCE * 1000);
+			this.patrol(trader, whole(PATROL_STOPS), now + PATIENCE * 1000, trader.first);
 			return;
 		}
 		this.dock(trader, now);

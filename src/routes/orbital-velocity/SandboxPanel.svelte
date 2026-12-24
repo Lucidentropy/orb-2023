@@ -7,6 +7,7 @@
 		SPAWN_LIMITS,
 		SPAWN_STANCES
 	} from '$lib/data/orbitalVelocity/spawning';
+	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import type {
 		SandboxDoing,
 		SandboxPlayer,
@@ -35,6 +36,7 @@
 		doing: 'circle',
 		link: 'good'
 	});
+	const person = $state({ id: SPECIAL_PILOTS[0].id });
 	const wanted = $state({ what: 'delivery', chased: false });
 	const rated = $state<{ faction: FactionId }>({ faction: 'blue' });
 
@@ -174,6 +176,8 @@
 		picked.count = within(picked.count, 1, SPAWN_LIMITS.count);
 		onspawn({ ...picked });
 	}
+
+	const people = SPECIAL_PILOTS.toSorted((a, b) => a.name.localeCompare(b.name));
 
 	/** The standing on the slider, until the pilot has it. */
 	let dragged = $state<number | null>(null);
@@ -398,6 +402,19 @@
 					bind:value={picked.count}
 				/>
 				<button class="game-btn-primary" type="submit">Make</button>
+			</div>
+			<div class="flex gap-2">
+				<select class="game-field min-w-0 grow" aria-label="Named pilot" bind:value={person.id}>
+					{#each people as { id, name, ship } (id)}
+						<option value={id}>{name} · {SHIPS[ship].name}</option>
+					{/each}
+				</select>
+				<button
+					class="game-btn-secondary"
+					type="button"
+					title="This pilot jumps in with any escorts and goes about their business, as in the game"
+					onclick={() => onsend({ do: 'visit', pilot: person.id })}>Bring in</button
+				>
 			</div>
 			<div class="grid grid-cols-3 gap-2">
 				{#each SPAWN_KILLS as { id, label, title } (id)}
