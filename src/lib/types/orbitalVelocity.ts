@@ -428,6 +428,10 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'online'; pilots: OnlinePilot[] }
 	/** Another pilot in the same system sent out a radar ping. */
 	| { type: 'pinged'; id: string; ping: PingStats }
+	/** An anomaly starts now. */
+	| { type: 'anomaly'; anomaly: Anomaly }
+	/** The whale was called up, which only happens in the Sandbox. */
+	| { type: 'whale'; visit: WhaleVisit }
 	| OvOutcome;
 
 /** What a ship's radar ping can do. */
@@ -3011,7 +3015,9 @@ export type SandboxAction =
 	/** Runs ahead by some seconds as fast as it can, then pauses unless it's to `resume`. */
 	| { do: 'run'; seconds: number; until?: SandboxUntil; resume?: boolean }
 	/** Changes only what's given of the pilot. */
-	| { do: 'pilot'; pilot: Partial<SandboxPilot> };
+	| { do: 'pilot'; pilot: Partial<SandboxPilot> }
+	/** Has an anomaly happen next to the player's ship. */
+	| { do: 'anomaly'; what: AnomalyId };
 
 /** What the Sandbox starts its pilot with. The rest is as for any new pilot. */
 export type SandboxPilot = Pick<PilotSave, 'credits' | 'standing' | 'licenses' | 'day'>;
@@ -3061,6 +3067,74 @@ export interface SandboxScene {
 	status: SandboxStatus | null;
 	/** The last few, so that a game can tell which it hasn't done yet. */
 	actions: { id: number; action: SandboxAction }[];
+}
+
+export type AnomalyId = 'whale' | 'fold' | 'lens' | 'whirlpool' | 'shatter' | 'wake' | 'echo';
+
+/** A rare thing to see, which changes nothing else in the game. */
+export type AnomalyKind = {
+	name: string;
+	description: string;
+} & (
+	/** It has a schedule of its own, which every browser works out from the clock. */
+	| { scheduled: true }
+	| {
+			scheduled?: false;
+			/** Only the pilot it happens to sees it, instead of everyone in the system. */
+			private?: boolean;
+			/** How long it lasts. */
+			seconds: [number, number];
+			/** Pixels from the pilot's ship. */
+			away: [number, number];
+			/** How often it's the one that happens, next to the others. */
+			weight: number;
+			/** What the pilot it happens to is told. Nothing if left out. */
+			says?: string;
+	  }
+);
+
+/** An anomaly that happens near a pilot. */
+export interface Anomaly {
+	id: AnomalyId;
+	/** Whose ship it's near. */
+	pilot: string;
+	seconds: number;
+	x: number;
+	y: number;
+	angle: number;
+}
+
+/** One time that the whale from the fourth dimension comes up into a system, and the circle it swims there. */
+export interface WhaleVisit {
+	system: string;
+	/** Milliseconds since 1970. */
+	start: number;
+	seconds: number;
+	/** The middle of its circle. */
+	x: number;
+	y: number;
+	radius: number;
+	/** Where on the circle it starts, in radians, and which way it goes around. */
+	from: number;
+	turn: 1 | -1;
+}
+
+/** Where the whale is, and how it lies in four dimensions. Angles are in radians. */
+export interface WhalePose {
+	x: number;
+	y: number;
+	/** Clockwise from up. */
+	heading: number;
+	/** How far along the fourth axis its middle is from our space, in halves of its length. */
+	depth: number;
+	/** How far its nose is turned toward the fourth axis. */
+	lean: number;
+	/** How far it has rolled between sideways and the fourth axis. */
+	roll: number;
+	/** How far along the beat of its tail is. */
+	stroke: number;
+	/** How much it's disturbing space on its way through, 0 to 1. */
+	breaking: number;
 }
 
 /** What sort of place a region is, which decides its usual traffic. */

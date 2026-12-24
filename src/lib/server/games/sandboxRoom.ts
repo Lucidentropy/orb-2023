@@ -14,12 +14,12 @@ import type {
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 
-type SandboxStep = Extract<SandboxAction, { do: 'days' | 'pilot' }>;
+type SandboxStep = Extract<SandboxAction, { do: 'days' | 'pilot' | 'anomaly' }>;
 
 export interface SandboxNews {
 	/** Its mission was started, started over or taken away. */
 	restarted: boolean;
-	/** What to do to the pilots, in order. */
+	/** What the server has to do, in order. */
 	steps: SandboxStep[];
 }
 
@@ -96,7 +96,11 @@ export class SandboxRoom {
 		this.players.follow(scene.players);
 		const done = before.actions.at(-1)?.id ?? 0;
 		const steps = scene.actions.flatMap(({ id, action }) =>
-			this.heard && id > done && (action.do === 'days' || action.do === 'pilot') ? [action] : []
+			this.heard &&
+			id > done &&
+			(action.do === 'days' || action.do === 'pilot' || action.do === 'anomaly')
+				? [action]
+				: []
 		);
 		// Anyone who came in before the scene was read started without what it says.
 		const restarted = !this.heard || scene.mission?.run !== before.mission?.run;

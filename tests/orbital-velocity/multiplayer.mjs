@@ -152,10 +152,30 @@ function createRoom() {
 		room.connection(player);
 		return deliveries.find((d) => d.id === player.id && d.message.type === 'ships')?.message;
 	}
-	return { room, update, snapshot };
+	return { room, update, snapshot, deliveries };
 }
 
 describe('Orbital Velocity room', () => {
+	test('everyone in the system sees an anomaly, near someone who is flying, and nobody elsewhere', async (t) => {
+		const { room, update, deliveries } = createRoom();
+		const others = ['three', 'four'].map((id) => ({ ...guest, id }));
+		for (const player of [guest, ...others]) room.join(player);
+		await setImmediate();
+		update(guest, { x: 500 });
+		update(others[0], { x: 500 });
+		update(others[1], { x: 500, system: 'ashfall' });
+		const later = Date.now() + 1500;
+		t.mock.method(Date, 'now', () => later);
+		t.mock.method(Math, 'random', () => 0);
+		deliveries.length = 0;
+		room.tick();
+		const told = deliveries.filter(({ message }) => message.type === 'anomaly');
+		const at = (id) => told.find((one) => one.id === id)?.message.anomaly;
+		assert.equal(at(guest.id).pilot, guest.id);
+		assert.deepEqual(at(others[0].id), at(guest.id));
+		for (const { id, message } of told)
+			if (id === others[1].id) assert.equal(message.anomaly.pilot, id);
+	});
 	test('waits for account loading, rejects malformed movement and bounds real updates', async () => {
 		const { room, update, snapshot } = createRoom();
 		storage.pilots.set(pilot.id, { ship: newShip('scout') });

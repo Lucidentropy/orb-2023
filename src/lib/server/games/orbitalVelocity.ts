@@ -47,6 +47,8 @@ import {
 	taken
 } from '$lib/data/orbitalVelocity/missions';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
+import { ANOMALIES, anomalyNear, rollAnomaly } from '$lib/data/orbitalVelocity/anomalies';
+import { whaleBeside } from '$lib/data/orbitalVelocity/whale';
 import { pingOf } from '$lib/data/orbitalVelocity/ping';
 import {
 	AFTERBURNER,
@@ -83,6 +85,7 @@ import type {
 	GameRoomHandlers
 } from '$lib/types/games';
 import type {
+	AnomalyId,
 	Gateway,
 	LicenseId,
 	MissionNews,
@@ -97,6 +100,8 @@ import type {
 } from '$lib/types/orbitalVelocity';
 
 const SLUG = 'orbital-velocity';
+/** How often a system may get an anomaly, in ms. */
+const ANOMALY_ROLL_MS = 1000;
 /** The least time between two saves of the same pilot. */
 const SAVE_MS = 1000;
 const TAU = Math.PI * 2;
@@ -266,6 +271,7 @@ export const orbitalVelocity = {
 		/** Where traders have moved since it was last sent. */
 		const moved = new Set<StarSystem>();
 		let steppedAt = Date.now();
+		let rolledAt = Date.now();
 		let ticks = 0;
 		const markets = new Markets(inSandbox);
 		const sandbox = inSandbox ? new SandboxRoom(followSandbox, room.players) : null;
@@ -728,8 +734,7 @@ export const orbitalVelocity = {
 		/** A ship is calling the pilot, so it stays until they answer. */
 		function calling(id: string, shipId: unknown): void {
 			const system = pilots.get(id)?.system;
-			if (system && typeof shipId === 'string')
-				traffic.get(system)?.call(shipId, id, Date.now());
+			if (system && typeof shipId === 'string') traffic.get(system)?.call(shipId, id, Date.now());
 		}
 
 		/** Whether enough time has gone by since the last report of a kind. */
@@ -825,6 +830,40 @@ export const orbitalVelocity = {
 				inSystem(pilot.system).flatMap(([other]) => (other === id ? [] : [other])),
 				{ type: 'pinged', id, ping: stats }
 			);
+		}
+
+		/** Has an anomaly happen near someone who's flying in a system, if anyone is. */
+		function startAnomaly(system: StarSystem, id: AnomalyId): void {
+			const here = inSystem(system);
+			const flying = here.filter(
+				([pilot, { ship }]) =>
+					!ship.landed && !ship.jumping && (!sandbox || sandbox.isPerson(pilot))
+			);
+			if (!flying.length) return;
+			const [pilot, { ship }] = flying[Math.floor(Math.random() * flying.length)];
+			const kind = ANOMALIES[id];
+			const seenBy = !kind.scheduled && kind.private ? [pilot] : here.map(([one]) => one);
+			const anomaly = anomalyNear(Math.random, id, pilot, ship);
+			if (anomaly) return room.sendAll(seenBy, { type: 'anomaly', anomaly });
+			const visit = whaleBeside(Math.random, system.id, ship, Date.now());
+			room.sendAll(seenBy, { type: 'whale', visit });
+		}
+
+		/** Very rarely starts an anomaly. Each system counts once, however many pilots are in it. */
+		function rollAnomalies(): void {
+			const now = Date.now();
+			if (sandbox || now - rolledAt < ANOMALY_ROLL_MS) return;
+			const dt = Math.min(MOST_STEP + 1, (now - rolledAt) / 1000);
+			rolledAt = now;
+			const flown = new Set(
+				[...pilots.values()].flatMap(({ system, ship }) =>
+					system && !ship.landed && !ship.jumping ? [system] : []
+				)
+			);
+			for (const system of flown) {
+				const id = rollAnomaly(Math.random, dt);
+				if (id) startAnomaly(system, id);
+			}
 		}
 
 		/** A mission's ships were lost in a way that ends it: one that was to be boarded blew up. */
@@ -935,6 +974,7 @@ export const orbitalVelocity = {
 
 		/** Starts everyone in the Sandbox over when its mission does, and changes them when it says so. */
 		function followSandbox({ restarted, steps }: SandboxNews): void {
+			for (const step of steps) if (step.do === 'anomaly') startAnomaly(sandbox!.system, step.what);
 			for (const [id, account] of accounts) {
 				if (!account.save) continue;
 				if (restarted) {
@@ -944,6 +984,7 @@ export const orbitalVelocity = {
 					keepEscorts(id, account, { ...sandbox!.pilot, ship: account.save.ship });
 				}
 				for (const step of steps) {
+					if (step.do === 'anomaly') continue;
 					if (step.do === 'pilot') {
 						const standing = { ...account.save.standing, ...step.pilot.standing };
 						expire(id, account, { ...account.save, ...step.pilot, standing });
@@ -1132,8 +1173,7 @@ export const orbitalVelocity = {
 				if (account) account.swaps = 0;
 				if (pilot?.system) room.send(player.id, snapshot(pilot.system));
 				if (account?.save) room.send(player.id, holdings(account.save));
-				if (account?.save)
-					room.send(player.id, { type: 'escorts', escorts: account.save.escorts });
+				if (account?.save) room.send(player.id, { type: 'escorts', escorts: account.save.escorts });
 				if (account && pilot) sendPort(player.id, account, pilot);
 				if (account && pilot) sendHires(player.id, account, pilot);
 			},
@@ -1190,7 +1230,8 @@ export const orbitalVelocity = {
 				const system = findSystem(update.system);
 				if (!system && update.system !== null) return;
 				const previous = pilots.get(player.id);
-				if (previous && !canMove(previous, system, account.tests, account.save?.licenses ?? [])) return;
+				if (previous && !canMove(previous, system, account.tests, account.save?.licenses ?? []))
+					return;
 				const own = bought(
 					player.id,
 					account,
@@ -1233,6 +1274,7 @@ export const orbitalVelocity = {
 			},
 			tick() {
 				moveTraffic();
+				rollAnomalies();
 				for (const system of changed)
 					room.sendAll(
 						inSystem(system).map(([id]) => id),

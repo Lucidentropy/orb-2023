@@ -48,6 +48,8 @@ interface RadarView {
 	/** The pilot's own ping on its way out, and the rocks one found ore in. */
 	ping?: { x: number; y: number; radius: number; reach: number };
 	lodes?: { x: number; y: number }[];
+	/** The whale, and how much of it is in our space, 0 to 1. */
+	whale?: { x: number; y: number; heading: number; shown: number } | null;
 	/** Static from the system itself, 0 to 1: contacts jitter and drop out, and snow lies over them. */
 	interference?: number;
 }
@@ -126,6 +128,7 @@ export function drawRadar(
 		calm,
 		ping,
 		lodes = [],
+		whale,
 		interference = 0
 	}: RadarView
 ): void {
@@ -195,6 +198,16 @@ export function drawRadar(
 		const star = starColor(object);
 		if (star) drawStar(ctx, x, y, toHex(star));
 		else ctx.fillRect(x - half, y - half, half * 2, half * 2);
+	}
+	if (whale) {
+		ctx.save();
+		ctx.translate(whale.x * scale + wander(), whale.y * scale + wander());
+		ctx.rotate(whale.heading);
+		ctx.globalAlpha = whale.shown;
+		ctx.beginPath();
+		ctx.ellipse(0, 0, 2.5, 7, 0, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.restore();
 	}
 	for (const { ship, trader, faction, targeted, hostile, disabled, read } of ships) {
 		const [x, y] = [ship.x * scale + wander(), ship.y * scale + wander()];

@@ -8,6 +8,14 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.59',
+		date: '2026-12-23',
+		changes: [
+			'There are anomalies: super rare things to see that bend and twist space, and don’t do anything to you or your ship. Everyone in the system sees the same ones, so there may be witnesses.',
+			'One of them is very large, lives in the fourth dimension and comes up for a swim now and then. It’s on the radar while it’s here.'
+		]
+	},
+	{
 		version: 'v0.004.58',
 		date: '2026-12-23',
 		changes: [

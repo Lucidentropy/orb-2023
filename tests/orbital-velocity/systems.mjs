@@ -18,6 +18,8 @@ const { randomLook } = await logic('randomLook');
 const { seededRandom } = await logic('random');
 const { randomPlanet } = await page('menuPlanet.ts');
 const { buildShipMesh, SHIP_FLOATS, DETAIL_LEVELS } = await page('modelMesh.ts');
+const { WHALE, WHALE_WINDOW, visitIn, whaleIn, whaleAt } = await data('whale');
+const { ANOMALIES, ANOMALY_HOURS, rollAnomaly, anomalyNear } = await data('anomalies');
 
 describe('System map and generation', () => {
 	test('system IDs and local object IDs are unique, and links, gates and orbit parents resolve', () => {
@@ -276,6 +278,75 @@ describe('Procedural geometry', () => {
 					assert.ok(dot >= -1e-10, `engine ${engine}, detail ${level.round}, offset ${i}`);
 				}
 			}
+		}
+	});
+});
+
+describe('Anomalies', () => {
+	test('one happens about as often as it should, and never one with its own schedule', () => {
+		const random = seededRandom(7);
+		const seen = {};
+		const [hours, dt] = [20_000, 60];
+		for (let t = 0; t < hours * 3600; t += dt) {
+			const id = rollAnomaly(random, dt);
+			if (id) seen[id] = (seen[id] ?? 0) + 1;
+		}
+		const total = Object.values(seen).reduce((a, b) => a + b, 0);
+		assert.ok(Math.abs(total / (hours / ANOMALY_HOURS) - 1) < 0.1, `${total}`);
+		for (const [id, { scheduled }] of Object.entries(ANOMALIES))
+			assert.equal(!!seen[id], !scheduled, id);
+	});
+	test('it starts near the ship and lasts as long as its kind does', () => {
+		const random = seededRandom(3);
+		for (const [id, { scheduled, seconds, away }] of Object.entries(ANOMALIES)) {
+			const started = anomalyNear(random, id, 'one', { x: 100, y: -50 });
+			if (scheduled) assert.equal(started, null);
+			else {
+				const far = Math.hypot(started.x - 100, started.y + 50);
+				assert.ok(far >= away[0] - 1e-6 && far <= away[1] + 1e-6);
+				assert.ok(started.seconds >= seconds[0] && started.seconds <= seconds[1]);
+			}
+		}
+	});
+});
+
+describe('The whale', () => {
+	const windows = Array.from({ length: 300 }, (_, i) => 2_900_000 + i);
+	test('it comes up once in each window, in a real system, and is gone before the next', () => {
+		const systems = new Set();
+		for (const window of windows) {
+			const visit = visitIn(window);
+			systems.add(visit.system);
+			assert.ok(findSystem(visit.system), visit.system);
+			assert.ok(visit.start >= window * WHALE_WINDOW);
+			assert.ok(visit.start + visit.seconds * 1000 <= (window + 1) * WHALE_WINDOW);
+			assert.deepEqual(whaleIn(visit.system, visit.start + 1000), visit);
+			assert.equal(whaleIn(visit.system, visit.start - 1), null);
+			assert.equal(whaleIn(visit.system, visit.start + visit.seconds * 1000), null);
+			assert.equal(whaleIn('nowhere', visit.start + 1000), null);
+		}
+		assert.ok(systems.size > SYSTEMS.length * 0.8, 'it gets around');
+	});
+	test('it swims smoothly, stays within reach, and starts and ends outside our space', () => {
+		for (const window of windows.slice(0, 40)) {
+			const visit = visitIn(window);
+			let before = null;
+			for (let t = 0; t < visit.seconds; t += 0.25) {
+				const pose = whaleAt(visit, visit.start + t * 1000);
+				assert.ok(Object.values(pose).every(Number.isFinite));
+				assert.ok(Math.hypot(pose.x, pose.y) < 3200);
+				if (before) {
+					const moved = Math.hypot(pose.x - before.x, pose.y - before.y);
+					assert.ok(moved > 0 && moved < WHALE.speed * 0.25 * 1.6, `${moved} px`);
+					assert.ok(Math.abs(pose.depth - before.depth) < 0.05);
+					assert.ok(Math.abs(pose.roll - before.roll) < 0.1);
+				}
+				before = pose;
+			}
+			assert.ok(whaleAt(visit, visit.start).depth >= 0.75);
+			assert.ok(before.depth < -0.9);
+			const swimming = whaleAt(visit, visit.start + 60_000);
+			assert.ok(Math.abs(swimming.depth) < 0.05 && swimming.lean === 0);
 		}
 	});
 });

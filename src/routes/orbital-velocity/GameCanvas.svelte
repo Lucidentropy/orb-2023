@@ -141,6 +141,9 @@
 		ShipState,
 		StarSystem,
 		SystemObject,
+		Anomaly,
+		WhalePose,
+		WhaleVisit,
 		TestShip,
 		Weapon
 	} from '$lib/types/orbitalVelocity';
@@ -223,6 +226,8 @@
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { effectsIn, interferenceIn } from '$lib/data/orbitalVelocity/conditions';
+	import { ANOMALIES, ECHO_DELAY } from '$lib/data/orbitalVelocity/anomalies';
+	import { isUp, whaleAt, whaleIn } from '$lib/data/orbitalVelocity/whale';
 	import {
 		carriesContraband,
 		isHostileTo,
@@ -281,6 +286,8 @@
 	import { playtest } from './playtest';
 	import { VIEW_TILT, viewScale } from './view';
 	import { Wireframes } from './wireframe';
+	import { AnomalyRenderer } from './anomalyRenderer';
+	import { WhaleRenderer } from './whaleRenderer';
 	import { Wrecks } from './wrecks';
 	import { Zoom } from './zoom';
 	import {
@@ -559,6 +566,17 @@
 	/** Made with the stage. */
 	let probes: Probes | null = null;
 	let pingRings: PingRings | null = null;
+	let whales: WhaleRenderer | null = null;
+	/** The whale that's in the system, one that was called up in the Sandbox, and where it is now. */
+	let whale: WhaleVisit | null = null;
+	let calledWhale: WhaleVisit | null = null;
+	let whaleNow: WhalePose | null = null;
+	let anomalies: AnomalyRenderer | null = null;
+	/** The anomaly going on here, when it started, how far along it is, and where its pilot has been since, for an echo. */
+	let anomaly: Anomaly | null = null;
+	let anomalySince = 0;
+	let anomalyAge = 0;
+	let wake: { at: number; ship: ShipState }[] = [];
 	const combat = new NpcCombat();
 	const hunted = new Hunted();
 	/** How long the ship has been out in this system, which mission ships and job calls go by. */
@@ -2717,7 +2735,9 @@
 		else if (data.type === 'pinged') {
 			const ship = shown.find(([id]) => id === data.id)?.[1];
 			if (ship && !inHyperspace) pings.send(data.id, ship, data.ping);
-		} else if (data.type === 'port') {
+		} else if (data.type === 'anomaly') startAnomaly(data.anomaly);
+		else if (data.type === 'whale') calledWhale = { ...data.visit, start: time.date() };
+		else if (data.type === 'port') {
 			market = data;
 			seenPrices = rememberPrices(seenPrices, data.port, data.prices, !trial);
 		} else if (data.type === 'missions') {
@@ -4013,8 +4033,8 @@
 		else if (action.do === 'run') runAhead(action);
 		else if (action.do === 'days')
 			notify(action.count === 1 ? 'A day goes by' : `${action.count} days go by`);
-		// The server changes the pilot, and sends what they have now.
-		else if (action.do === 'pilot') return;
+		// The server changes the pilot, and sends what they have now. It starts anomalies too.
+		else if (action.do === 'pilot' || action.do === 'anomaly') return;
 		else spawnShips([action]);
 	}
 
@@ -4072,6 +4092,56 @@
 		if (condition.health < condition.hull * HULL_FAILING) return 'Hull failing';
 		if (toughnessOf(ownShip).shield && condition.shield <= 0) return 'Shield down';
 		return ails.overheated ? 'Weapons overheated' : null;
+	}
+
+	/** Follows the whale, and says so when it comes up or is gone. */
+	function followWhale() {
+		const now = time.date();
+		const called = calledWhale && isUp(calledWhale, now) ? calledWhale : null;
+		const visit = inHyperspace ? null : (called ?? whaleIn(system.id, now));
+		if (visit?.start !== whale?.start) {
+			if (visit)
+				notify(
+					now - visit.start < 5000
+						? 'The instruments say something very large is coming up. They don’t say from where'
+						: 'There’s something very large on the radar, and it’s swimming'
+				);
+			else if (whale?.system === system.id && !inHyperspace)
+				notify('It has gone back under, whatever that means out here');
+			whale = visit;
+		}
+		whaleNow = whale && whaleAt(whale, now);
+	}
+
+	/** Follows the anomaly that's going on, until it's over or the pilot leaves. */
+	function followAnomaly() {
+		if (jump || inHyperspace || port) anomaly = null;
+		if (!anomaly) return;
+		const now = time.now();
+		const { id, seconds, pilot } = anomaly;
+		anomalyAge = (now - anomalySince) / 1000 / seconds;
+		if (anomalyAge >= 1) {
+			anomaly = null;
+			return;
+		}
+		if (id !== 'echo') return;
+		const ship = pilot === myId ? me : shown.find(([other]) => other === pilot)?.[1];
+		if (!ship || (pilot !== myId && unseen(pilot))) {
+			anomaly = null;
+			return;
+		}
+		wake.push({ at: now, ship: { ...ship } });
+		while (wake.length > 1 && wake[1].at <= now - ECHO_DELAY * 1000) wake.shift();
+	}
+
+	function startAnomaly(started: Anomaly) {
+		if (jump || inHyperspace || port) return;
+		anomaly = started;
+		anomalySince = time.now();
+		anomalyAge = 0;
+		wake = [];
+		const kind = ANOMALIES[started.id];
+		if (!kind.scheduled && kind.says && started.pilot === myId) notify(kind.says);
 	}
 
 	/** What the system itself does to the ship: stars heat its weapons, and ion storms scramble it now and then. */
@@ -4955,6 +5025,10 @@
 						read: pingRead.has(id) || !!combat.wingmateOf(id)
 					})),
 				ping: pings.waves.find(({ from }) => from === myId),
+				whale: whaleNow && {
+					...whaleNow,
+					shown: Math.max(0, 1 - Math.abs(whaleNow.depth) * 1.6)
+				},
 				lodes,
 				scanMass,
 				scanFaction,
@@ -5045,6 +5119,8 @@
 		stage = made;
 		probes = new Probes(made);
 		pingRings = new PingRings(made);
+		whales = new WhaleRenderer(made);
+		anomalies = new AnomalyRenderer(made);
 		const onLost = () => (trouble = 'The graphics card stopped drawing. Reload the page to go on.');
 		canvas.addEventListener('webglcontextlost', onLost);
 		const marks = overlay.getContext('2d')!;
@@ -5235,6 +5311,10 @@
 			zoom.step(real, statsOf(ownShip).length);
 			sharpenSandbox();
 			followPointer();
+			if (loading === null) {
+				followWhale();
+				followAnomaly();
+			}
 
 			tellShip(now);
 
@@ -5286,6 +5366,22 @@
 					stage.zoom(near);
 					draw();
 				});
+			if (whaleNow && !inHyperspace && !inPort) {
+				const pose = whaleNow;
+				const { sun } = shipLightAt(system, pose.x, pose.y);
+				zoomed(() => whales?.draw(pose, sun, cx, cy, wide, tall));
+			}
+			const past = anomaly?.id === 'echo' && wake[0]?.at <= time.now() - ECHO_DELAY * 1000;
+			if (past) {
+				const { ship } = wake[0];
+				const light = shipLightAt(system, ship.x, ship.y);
+				zoomed(() => {
+					stage.translate(cx + ship.x, cy + ship.y);
+					stage.alpha = 0.45 * Math.min(1, (1 - anomalyAge) * 8);
+					const paint = anomaly!.pilot === myId ? ownPaint() : paintOf(anomaly!.pilot);
+					ships.draw('echo', ship, 0, 0, paint, light);
+				});
+			}
 			marks.fillStyle = palette.highlight;
 			marks.font = `16px ${palette.letters}`;
 			marks.textAlign = 'center';
@@ -5495,6 +5591,12 @@
 			if (!inHyperspace && !inPort) rocks += scene.drawFront(viewX, viewY, w, h, near);
 			if (!covered && !inHyperspace && !inPort)
 				zoomed(() => pingRings?.draw(pings.waves, cx, cy, wide, tall));
+			if (anomaly) {
+				const bending = anomaly;
+				const { id } = bending;
+				if (id !== 'echo' && id !== 'whale')
+					zoomed(() => anomalies?.draw(id, bending, anomalyAge, cx, cy, wide, tall));
+			}
 			if (showroom.now)
 				try {
 					showing.draw(showroom.now);

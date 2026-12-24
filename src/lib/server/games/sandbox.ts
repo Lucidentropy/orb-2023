@@ -36,6 +36,7 @@ import { offerOf } from '$lib/data/orbitalVelocity/missions';
 import { MISSION_SQUADS, OUTLAW_NAMES } from '$lib/data/orbitalVelocity/missionShips';
 import { PHENOMENA, phenomenonLook, readPhenomenonLook } from '$lib/data/orbitalVelocity/phenomena';
 import { readMissionParts } from '$lib/data/orbitalVelocity/pilotSave';
+import { ANOMALIES } from '$lib/data/orbitalVelocity/anomalies';
 import { LICENSES } from '$lib/data/orbitalVelocity/prices';
 import { STANDING_LIMIT } from '$lib/data/orbitalVelocity/record';
 import { NO_FEATURES, PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
@@ -66,6 +67,7 @@ import { readTraffic, TRADER_NAMES } from '$lib/data/orbitalVelocity/traffic';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
 import type {
+	AnomalyId,
 	Asteroid,
 	AsteroidMaterial,
 	FactionId,
@@ -998,6 +1000,8 @@ const COMMANDS: Record<string, (scene: SandboxScene, command: Values) => void> =
 		}),
 	reset: (scene) => act(scene, { do: 'reset' }),
 	destroy: (scene, { ids }) => act(scene, { do: 'destroy', ids: idsIn(scene, ids) }),
+	anomaly: (scene, { what }) =>
+		act(scene, { do: 'anomaly', what: oneOf('"what"', what, ANOMALIES) as AnomalyId }),
 	spawn: spawning,
 	kill: spawning
 };

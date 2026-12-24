@@ -407,6 +407,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
     - `{"do": "restart"}` starts the mission over, and `{"do": "days", "count": 1}` lets days go by.
     - `{"do": "view", ...}` shows `ids` (a list or `"all"`) or a place (`x`, `y`, `width`), or goes back to the ship with neither. `{"do": "player", ...}` moves the player's ship (`x`, `y`, `angle`) or changes it (`ship`).
     - `{"do": "spawn", "ship": "corvette", "faction": "blue", "count": 3, "stance": "ally", "arrival": "jump", "distance": 400, "bearing": 90, "kit": "siege"}`: `stance` is `attack`, `idle` or `ally`, `arrival` is `spawn`, `jump` or `random`, `bearing` is degrees clockwise from up (unused for `random`), `faction` can be null, and `kit` is a `KitId`. Everything but `do` can be left out.
+    - `{"do": "anomaly", "what": "whale"}` has an anomaly happen beside the ship: `whale`, `fold`, `lens`, `whirlpool`, `shatter`, `wake` or `echo`.
     - `{"do": "kill"}` is Kill all. Add `"which": "one"` or `"half"` for the others.
     - For example, eight different ice giants: `{"commands": [{"do": "clear"}, {"do": "add", "things": [{"kind": "planet", "type": "iceGiant", "random": 1, "count": 8}]}]}`.
   - Edit system is off there, as it saves to the real systems.
@@ -739,6 +740,31 @@ The rules are data in `src/lib/data/orbitalVelocity/`, the server side is `Deali
 ### System conditions
 
 `conditions.ts` gives each event effects (`EVENT_EFFECTS`): prices of some goods shift (applied in `ovMarkets.ts` on top of supply and demand), ports close, patrols scan everyone, pirates raid, the radar suffers interference (planets and ships jitter and drop out under snow that changes 20 times a second, in `radar.ts`, cleared by a signal filter; lawless space always has some), and the bars have news about it.
+
+### Anomalies
+
+Super rare things to see that change nothing in the game (`ANOMALIES` in `anomalies.ts`). They can't be hit or targeted, and they get no hints beyond at most one line when they start. The maintainer likes the ones that bend and distort space. A lit door that someone looked out of was tried and taken out as too odd.
+
+- **Everyone in the system sees them.** The server rolls once a second for each system someone is flying in, for one in 10 hours on average (`ANOMALY_HOURS`) however many pilots are there. It starts near one of them, picked at random, and `weight` decides which it is. An `anomaly` message has its place, so it's the same for all, but nothing points the way for pilots who are too far off to have it in view. Landing or jumping ends it for that pilot. `private: true` on a kind shows it only to the pilot it happens to, which none use yet.
+  - **Fold:** a crease crosses the view, with everything mirrored along it. Weaker with reduced motion.
+  - **Lens:** something that can't be seen drifts past, and the stars are drawn out into a ring around it.
+  - **Whirlpool:** space twists into a spiral, holds, and snaps back with one ripple.
+  - **Shatter:** the view cracks into shards that each show space from a slightly different place, then mends from the outside in.
+  - **Wake:** a V of ripples crosses the view behind something huge that never comes up.
+  - **Echo:** the pilot's ship from three seconds ago follows them, see-through. It ends if they cloak or leave.
+- **Scheduled ones** (`scheduled: true`) follow from the clock and aren't rolled for. The whale is the only one.
+- **To add one:** add its ID to `AnomalyId` and an entry to `ANOMALIES`. One that bends space gets a shader in `LOOKS` in `anomalyRenderer.ts`, made when it first happens, and a place in the drawing order in `GameCanvas.svelte`.
+- In the Sandbox the server only starts them when called, with the buttons under Anomalies or `{"do": "anomaly", "what": "fold"}`.
+
+### The whale
+
+A whale that lives in the fourth dimension and now and then comes up into ours, swims in a circle for a few minutes and goes back under. It can't be hit, targeted or run into.
+
+- **When and where** (`whale.ts`): one visit in every 20 minutes (`WHALE_WINDOW`), in any one system, lasting 150 to 270 seconds. That's about one in every 13 hours for a pilot who's always in space. It all follows from the clock, like events, so everyone in the system sees the same whale and the server isn't involved. `whaleAt` gives its place and how it lies in four dimensions.
+- **How it's drawn** (`whaleRenderer.ts`): it's a real four-dimensional shape in a shader, and only the slice through our space shows. It leans its nose out of our space and moves through, so it comes up nose first and goes down flukes last, and parts can show up before the body they belong to. It has a second pair of flippers and flukes along the fourth axis, and a roll every 38 seconds swaps the pairs. Skin that's only just in our space shimmers. Its shaders are made when the first one turns up.
+- **Ripples:** space ripples like water where it passes through, held still and faint with reduced motion. It only bends what's behind it. Even circles with lit crests looked like a radar ping, so the waves are uneven and have no light of their own.
+- **Finding it:** a thin outline on the radar shows where it is, and a message says when it comes and goes.
+- It's drawn over planets and stations and under ships.
 
 ### The bar
 

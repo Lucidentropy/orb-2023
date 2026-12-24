@@ -50,6 +50,7 @@
 <script lang="ts">
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { ANOMALIES } from '$lib/data/orbitalVelocity/anomalies';
 	import { LICENSES } from '$lib/data/orbitalVelocity/prices';
 	import { STANDING_LIMIT, standingName } from '$lib/data/orbitalVelocity/record';
 	import { SANDBOX_DOINGS, SANDBOX_TESTS } from '$lib/data/orbitalVelocity/sandbox';
@@ -277,6 +278,17 @@
 					{title}
 					disabled={time.busy}
 					onclick={() => onrun(order)}>{label}</button
+				>
+			{/each}
+		</div>
+
+		<h3 class="game-heading mt-1 mb-0">Anomalies</h3>
+		<div class="grid grid-cols-4 gap-2">
+			{#each Object.entries(ANOMALIES) as [what, { name, description }] (what)}
+				<button
+					class="game-btn-secondary game-btn-small px-1"
+					title={description}
+					onclick={() => onsend({ do: 'anomaly', what })}>{name}</button
 				>
 			{/each}
 		</div>
