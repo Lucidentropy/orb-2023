@@ -13,7 +13,9 @@ const { SYSTEM_RADIUS } = await data('space');
 const { findSystem, SYSTEMS } = await data('systems/index');
 const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
 const { readShipName, renamed } = await data('hangar');
-const { cantBuyShip } = await data('prices');
+const { cantBuyShip, shipPrice } = await data('prices');
+const { costOfLoss } = await data('shipLoss');
+const { GAME_RULES, SANDBOX_RULES } = await data('gameRules');
 const { fuelCapacityOf, readFit } = await data('outfits');
 const { seededRandom } = await logic('random');
 const { classOdds, FLEETS, readTraffic, savedTraffic, SHIP_GROUPS } = await data('traffic');
@@ -415,7 +417,13 @@ describe('Orbital Velocity room', () => {
 			[['escape-pod'], 0.7]
 		]) {
 			const { room, update } = createRoom();
-			storage.pilots.set(pilot.id, { ...NEW_PILOT, landed: null, ship: { ...ship, outfits } });
+			const cargo = { food: 3, water: 2 };
+			storage.pilots.set(pilot.id, {
+				...NEW_PILOT,
+				landed: null,
+				cargo,
+				ship: { ...ship, outfits }
+			});
 			const visit = async (play) => {
 				room.join(pilot);
 				await setImmediate();
@@ -431,7 +439,10 @@ describe('Orbital Velocity room', () => {
 				room.message(pilot, { type: 'record', event: 'lost', report });
 				update(pilot, { x: 400, y: 300 });
 			});
-			assert.deepEqual(save.loss, { pod: internals === 0.7, x: 400, y: 300, report });
+			const fee = shipPrice('shuttle') / 10;
+			const pod = internals === 0.7;
+			assert.deepEqual(save.loss, { pod, x: 400, y: 300, report, fee, tons: 5 });
+			assert.deepEqual([save.credits, save.cargo], [NEW_PILOT.credits - fee, {}]);
 			assert.equal(save.internals, internals);
 			save = await visit(() => {
 				update(pilot);
@@ -469,6 +480,23 @@ describe('Orbital Velocity room', () => {
 		const gone = { ...save, lastPort: { system, port: 'no-such-port' } };
 		assert.deepEqual(readPilotSave(gone).lastPort, NEW_PILOT.lastPort);
 	});
+	test('losing a ship never takes more than the pilot has, and can be made free', () => {
+		const save = { credits: 40, cargo: { food: 3 } };
+		assert.deepEqual(costOfLoss(save, 'shuttle', GAME_RULES), { fee: 40, tons: 3 });
+		assert.deepEqual(costOfLoss(save, 'shuttle', SANDBOX_RULES), { fee: 0, tons: 0 });
+	});
+	test('a ship the pilot can’t pay for is refused, and they keep their own', async () => {
+		const { room, update } = createRoom();
+		const at = { system: 'home', landed: 'orb-station' };
+		storage.pilots.set(pilot.id, { ...NEW_PILOT, ...at, introduced: true, credits: 500 });
+		room.join(pilot);
+		await setImmediate();
+		update(pilot, at);
+		update(pilot, { ...at, shipClass: 'scout' });
+		room.leave(pilot);
+		const { save } = storage.writes.at(-1);
+		assert.deepEqual([save.ship.shipClass, save.credits], ['shuttle', 500]);
+	});
 	test('a docked pilot stops and may swap at a shipyard but cannot refit without an outfitter', async () => {
 		const tank = 'fuel-tank';
 		const [system, yard, ship] = SYSTEMS.flatMap((system) =>
@@ -484,7 +512,13 @@ describe('Orbital Velocity room', () => {
 				)
 		)[0];
 		const { room, update, snapshot } = createRoom();
-		storage.pilots.set(pilot.id, { ...NEW_PILOT, system, landed: yard, introduced: true });
+		storage.pilots.set(pilot.id, {
+			...NEW_PILOT,
+			system,
+			landed: yard,
+			introduced: true,
+			credits: shipPrice(ship)
+		});
 		room.join(pilot);
 		await setImmediate();
 		update(pilot, { system, landed: yard, vx: 25, vy: 50, thrust: true });
@@ -552,7 +586,7 @@ describe('Orbital Velocity room', () => {
 		update(pilot);
 		update(pilot, { shipClass: 'scout', fit: { mounts: [], outfits: ['fuel-tank'] }, fuel: 85 });
 		room.leave(pilot);
-		assert.deepEqual(storage.pilots.get(pilot.id).ship, { ...newShip('shuttle'), fuel: 85 });
+		assert.deepEqual(storage.pilots.get(pilot.id).ship, { ...NEW_PILOT.ship, fuel: 85 });
 	});
 	test('throttled saves keep the last system in hyperspace and flush the latest fuel on leave', async (t) => {
 		let now = 10000;

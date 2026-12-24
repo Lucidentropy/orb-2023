@@ -26,6 +26,8 @@ export interface HudPalette {
 	low: string;
 	/** Something damaged, but still working. */
 	warning: string;
+	/** Where a mission wants the pilot next. */
+	job: string;
 	/** A ship without power. */
 	disabled: string;
 	radarShip: string;
@@ -50,6 +52,7 @@ const TOKENS: Record<keyof HudPalette, [string, string]> = {
 	heat: ['--game-heat', '#ff9440'],
 	low: ['--orb-danger', '#e05a5a'],
 	warning: ['--orb-warning', '#ffc44d'],
+	job: ['--game-job', '#ffe14d'],
 	disabled: ['--game-disabled', '#9b9da1'],
 	radarShip: ['--game-radar-ship', '#a9bccf'],
 	radarObject: ['--game-radar-object', '#6d8fb8'],

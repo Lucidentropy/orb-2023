@@ -25,11 +25,13 @@
 	interface Props {
 		port: SystemObject;
 		holdings: PilotHoldings;
+		/** The pilot can buy what they can’t afford. */
+		freeShops: boolean;
 		onlicense: (license: LicenseId) => void;
 		onpardon: () => void;
 	}
 
-	let { port, holdings, onlicense, onpardon }: Props = $props();
+	let { port, holdings, freeShops, onlicense, onpardon }: Props = $props();
 
 	let faction = $derived(portFaction(port));
 	let level = $derived(Math.round((faction && holdings.standing[faction]) || 0));
@@ -84,7 +86,11 @@
 					A clerk will lose your file for the right fee, which puts you back to neutral with {name}.
 					What its allies and enemies think of you stays as it is.
 				</p>
-				<button class="game-btn-primary" onclick={onpardon}>
+				<button
+					class="game-btn-primary"
+					disabled={!freeShops && pardon > holdings.credits}
+					onclick={onpardon}
+				>
 					Pay {formatCredits(pardon)}
 				</button>
 			</section>
@@ -106,6 +112,7 @@
 					{#each SOLD_LICENSES.filter(({ from }) => !from || from.faction === faction) as { id, name: title, about, price, from } (id)}
 						{@const held = holdings.licenses.includes(id)}
 						{@const refused = licenseRefused(id, faction, level)}
+						{@const cost = Math.round(price * (1 - discount))}
 						<li
 							class={[
 								'game-item m-0 flex flex-wrap items-center gap-x-3 gap-y-2',
@@ -124,10 +131,10 @@
 							{:else}
 								<button
 									class="game-btn-secondary"
-									disabled={!!refused}
+									disabled={!!refused || (!freeShops && cost > holdings.credits)}
 									onclick={() => onlicense(id)}
 								>
-									Buy · {formatCredits(Math.round(price * (1 - discount)))}
+									Buy · {formatCredits(cost)}
 								</button>
 							{/if}
 						</li>

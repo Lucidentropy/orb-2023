@@ -26,6 +26,8 @@ describe('sandbox', () => {
 		});
 		assert.deepEqual([scene.law, scene.faction, scene.events], [true, 'blue', ['quarantine']]);
 		assert.throws(() => after({ do: 'setting', events: ['picnic'] }), /No event "picnic"/);
+		const { rules } = after({ do: 'setting', rules: { freeShops: false } });
+		assert.deepEqual([rules.freeShops, rules.freeLosses], [false, true]);
 		const cleared = afterCommands(scene, [{ do: 'clear' }]);
 		assert.deepEqual([cleared.law, cleared.faction, cleared.events], [false, null, []]);
 	});

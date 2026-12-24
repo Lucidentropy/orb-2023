@@ -17,6 +17,7 @@ import {
 	standingAfter
 } from '$lib/data/orbitalVelocity/record';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
+import { GAME_RULES } from '$lib/data/orbitalVelocity/gameRules';
 import {
 	afterSwap,
 	cantCarry,
@@ -78,6 +79,7 @@ import {
 import { HECTOR } from '$lib/data/orbitalVelocity/hector';
 import { changedPilot, SANDBOX_GAME } from '$lib/data/orbitalVelocity/sandbox';
 import {
+	costOfLoss,
 	internalsAfter,
 	readDeathReport,
 	WRECKED_INTERNALS
@@ -299,6 +301,7 @@ export const orbitalVelocity = {
 				if (system) sendBeacons(system.id);
 		});
 		const sandbox = inSandbox ? new SandboxRoom(followSandbox, room.players) : null;
+		const rules = () => sandbox?.scene.rules ?? GAME_RULES;
 		let marketSavedAt = Date.now();
 		let board = boardTime(Date.now());
 		let crowd = crowdTime(Date.now());
@@ -503,7 +506,8 @@ export const orbitalVelocity = {
 			due(id, kind, gap) {
 				const account = accounts.get(id);
 				return !!account && due(account, kind, gap);
-			}
+			},
+			canPay: (credits, cost) => canPay(credits, cost, rules())
 		});
 
 		/** The pilots for hire in the bar where a pilot is landed, less those they've already hired. */
@@ -733,16 +737,22 @@ export const orbitalVelocity = {
 		/** What's kept of the harm to a pilot's own ship, so that loading the game again doesn't undo it. */
 		function damageOf(
 			id: string,
-			{ ship }: PilotSave,
+			save: PilotSave,
 			event: CombatRecord,
 			killedBy: unknown
-		): Partial<Pick<PilotSave, 'loss' | 'internals'>> {
+		): Partial<Pick<PilotSave, 'loss' | 'internals' | 'credits' | 'cargo'>> {
 			if (event === 'downed') return { internals: WRECKED_INTERNALS };
 			if (event !== 'lost') return {};
-			const pod = effectsOf(ship).escapePod;
+			const pod = effectsOf(save.ship).escapePod;
+			const cost = costOfLoss(save, save.ship.shipClass, rules());
 			const { x, y } = pilots.get(id)?.ship ?? { x: 0, y: 0 };
-			const loss = { pod, x, y, report: readDeathReport(killedBy) };
-			return { loss, internals: internalsAfter(pod) };
+			const loss = { pod, x, y, report: readDeathReport(killedBy), ...cost };
+			return {
+				loss,
+				internals: internalsAfter(pod),
+				credits: save.credits - cost.fee,
+				...(cost.tons && { cargo: {} })
+			};
 		}
 
 		/** Takes a mission from the board of the port the pilot is at, or one that someone offered them. */
@@ -1053,7 +1063,7 @@ export const orbitalVelocity = {
 				const why =
 					cantBuyShip(port, SHIPS[shipClass], save.licenses, save.day) ??
 					cantCarry(save, newShip(shipClass)) ??
-					(canPay(save.credits, cost)
+					(canPay(save.credits, cost, rules())
 						? null
 						: `Costs ${formatCredits(cost)}, and you have ${formatCredits(save.credits)}`);
 				if (why) return refuse(id, why);
@@ -1272,7 +1282,7 @@ export const orbitalVelocity = {
 			const bill = billFor(save, next, portOf(previous));
 			const refused =
 				bill.refused ??
-				(bill.cost > 0 && !canPay(save.credits, bill.cost)
+				(bill.cost > 0 && !canPay(save.credits, bill.cost, rules())
 					? `Costs ${formatCredits(bill.cost)}, and you have ${formatCredits(save.credits)}`
 					: null);
 			if (refused) {

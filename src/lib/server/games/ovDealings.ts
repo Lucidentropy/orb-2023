@@ -32,7 +32,6 @@ import { MOST_SPARES, spareName } from '$lib/data/orbitalVelocity/spares';
 import {
 	afterPaying,
 	boughtIn,
-	canPay,
 	cantBuyOutfit,
 	cantBuyShip,
 	isLicense,
@@ -109,6 +108,7 @@ export interface DealingRoom {
 	refuse(id: string, text: string): void;
 	send(id: string, message: OrbitalVelocityServerMessage): void;
 	due(id: string, kind: string, gap: number): boolean;
+	canPay(credits: number, cost: number): boolean;
 }
 
 /** What a change of ship or of fit comes to, or why the port won't sell it. */
@@ -224,7 +224,8 @@ export class Dealings {
 		const refused = licenseRefused(license, faction, Math.round(save.standing[faction] ?? 0));
 		if (refused) return this.room.refuse(id, refused);
 		const cost = Math.round(price * (1 - discountAt(port, save.standing)));
-		if (!canPay(save.credits, cost)) return this.room.refuse(id, short(save.credits, cost));
+		if (!this.room.canPay(save.credits, cost))
+			return this.room.refuse(id, short(save.credits, cost));
 		this.room.keep(id, {
 			...save,
 			credits: afterPaying(save.credits, cost),
@@ -237,7 +238,8 @@ export class Dealings {
 		const port = system?.objects.find((object) => object.landable && object.id === portId);
 		if (!port || !this.room.due(id, 'pay', GAP.pay)) return;
 		const cost = portBribe(port, save.ship.shipClass);
-		if (!canPay(save.credits, cost)) return this.room.refuse(id, short(save.credits, cost));
+		if (!this.room.canPay(save.credits, cost))
+			return this.room.refuse(id, short(save.credits, cost));
 		this.room.keep(id, {
 			...save,
 			credits: afterPaying(save.credits, cost),
@@ -252,7 +254,8 @@ export class Dealings {
 		if (!port || !faction) return this.room.refuse(id, 'There’s nobody here to settle it with');
 		const cost = pardonCost(port, save.standing);
 		if (!cost) return;
-		if (!canPay(save.credits, cost)) return this.room.refuse(id, short(save.credits, cost));
+		if (!this.room.canPay(save.credits, cost))
+			return this.room.refuse(id, short(save.credits, cost));
 		this.room.keep(id, {
 			...save,
 			credits: afterPaying(save.credits, cost),
@@ -414,7 +417,8 @@ export class Dealings {
 				: why === 'fuel'
 					? LAW.fuel
 					: repairsCost(save.ship.shipClass);
-		if (!canPay(save.credits, cost)) return this.room.refuse(id, short(save.credits, cost));
+		if (!this.room.canPay(save.credits, cost))
+			return this.room.refuse(id, short(save.credits, cost));
 		const paid = Math.min(cost, save.credits);
 		this.room.keep(id, {
 			...save,

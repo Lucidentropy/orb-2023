@@ -1,6 +1,7 @@
 import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
 import type {
 	FactionId,
+	GameRules,
 	License,
 	LicenseId,
 	Outfit,
@@ -35,12 +36,6 @@ export const SHOP = {
 	inStock: 0.6,
 	levels: 7
 };
-
-/**
- * Whether a purchase needs the credits for it. While it's off, buying something a pilot can't
- * afford still goes through and leaves them with nothing, so prices can be tried out.
- */
-export const SHOPS_NEED_CREDITS = false;
 
 const STATION_TECH: Partial<Record<StationClassId, number>> = {
 	starbase: 7,
@@ -319,9 +314,9 @@ export const swapCost = (old: SavedShip, to: ShipClassId, discount = 0): number 
 export const afterPaying = (credits: number, cost: number): number =>
 	Math.max(0, Math.round(credits - cost));
 
-/** Whether a pilot can pay for something. Always, while shops don't need the credits. */
-export const canPay = (credits: number, cost: number): boolean =>
-	!SHOPS_NEED_CREDITS || credits >= cost;
+/** Whether a pilot can pay for something. */
+export const canPay = (credits: number, cost: number, { freeShops }: GameRules): boolean =>
+	freeShops || credits >= cost;
 
 /** Credits to change what a ship is fitted with. Below 0 when more is sold than bought. */
 export function refitCost(old: ShipFit, next: ShipFit, discount = 0): number {

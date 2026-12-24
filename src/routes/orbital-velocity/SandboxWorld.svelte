@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import type { SandboxTest } from '$lib/data/orbitalVelocity/sandbox';
+	import type { GameRules } from '$lib/types/orbitalVelocity';
 
 	/** On a 24 by 24 grid: a ringed planet, a station and a comet. */
 	const ICONS: Record<SandboxTest, string> = {
@@ -7,6 +8,13 @@
 		stations:
 			'M11 2h2v5h-2zM11 17h2v5h-2zM9 8h6v8H9zM1 9h6v6H1zM17 9h6v6h-6zM7 11h2v2H7zM15 11h2v2h-2z',
 		phenomena: 'M17 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 7L2 13l10-2zM13 12L4 21l11-8z'
+	};
+
+	const RULES: Record<keyof GameRules, string> = {
+		freeShops: 'Buy without the credits',
+		freeLosses: 'Lose ships for free',
+		allFade: 'Fade on every ship',
+		allFlyByClick: 'Click to fly on every ship'
 	};
 
 	const setup = $state({ name: '' });
@@ -92,6 +100,18 @@
 		/>
 	{/each}
 </div>
+
+<h3 class="game-heading mt-1 mb-0">Rules</h3>
+<div class="grid grid-cols-2 gap-x-5 gap-y-2">
+	{#each Object.entries(RULES) as [id, label] (id)}
+		<Toggle
+			{label}
+			checked={!!scene?.rules[id as keyof GameRules]}
+			onchange={(on) => onsend({ do: 'setting', rules: { [id]: on } })}
+		/>
+	{/each}
+</div>
+<p class="m-0 text-sm text-(--orb-subtle)">The real game has all of these off.</p>
 
 <h3 class="game-heading mt-1 mb-0">Anomalies</h3>
 <div class="grid grid-cols-4 gap-2">

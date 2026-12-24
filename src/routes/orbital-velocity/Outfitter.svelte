@@ -89,6 +89,8 @@
 		/** The port, whose tech level decides what's for sale. Null where everything is there for free. */
 		port: SystemObject | null;
 		holdings: PilotHoldings;
+		/** The pilot can buy what they can’t afford. */
+		freeShops?: boolean;
 		/** Draws the ship from above in a square canvas, and returns where its hardpoints are, in the same order. */
 		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
 		/** Draws a weapon in the middle of a square canvas `size` CSS pixels wide, or straight onto the game's canvas without one. */
@@ -104,7 +106,16 @@
 		onspares?: (change: SpareChange) => void;
 	}
 
-	let { ship, port, holdings, diagram, previewWeapon, onfit, onspares }: Props = $props();
+	let {
+		ship,
+		port,
+		holdings,
+		freeShops = false,
+		diagram,
+		previewWeapon,
+		onfit,
+		onspares
+	}: Props = $props();
 
 	let discount = $derived(port ? discountAt(port, holdings.standing) : 0);
 	/** The classes outfitters in this system stock, unless that's all of them. */
@@ -814,7 +825,9 @@
 				{#if blocked}<p class="m-0 text-(--orb-warning)">{blocked}.</p>{/if}
 				<button
 					class="game-btn-primary"
-					disabled={!!blocked || !next}
+					disabled={!!blocked ||
+						!next ||
+						(!!port && !freeShops && refitCost(ship, next, discount) > holdings.credits)}
 					onclick={() => next && onfit(next)}
 				>
 					{#if owned}

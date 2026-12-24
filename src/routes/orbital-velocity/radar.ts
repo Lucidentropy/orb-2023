@@ -35,6 +35,8 @@ export interface RadarShip {
 interface RadarView {
 	objects: SystemObject[];
 	target: SystemObject | null;
+	/** The ports that missions want the pilot at, by ID. */
+	jobPorts?: ReadonlySet<string>;
 	me: ShipState;
 	ships: RadarShip[];
 	/** What the ship's scanners show. */
@@ -121,6 +123,7 @@ export function drawRadar(
 	{
 		objects,
 		target,
+		jobPorts,
 		me,
 		ships,
 		scanMass,
@@ -205,8 +208,11 @@ export function drawRadar(
 		const [x, y] = [object.x * scale + wander(), object.y * scale + wander()];
 		const lost = noise() < flicker * 0.4;
 		const half = object.kind === 'planet' ? 3.5 : 2;
-		if (object === target) drawBrackets(ctx, x, y, 7, 3);
-		else if (lost) continue;
+		const wanted = jobPorts?.has(object.id);
+		if (wanted) ctx.strokeStyle = palette.job;
+		if (object === target || wanted) drawBrackets(ctx, x, y, object === target ? 7 : 5, 3);
+		ctx.strokeStyle = highlight;
+		if (lost && object !== target) continue;
 		const star = starColor(object);
 		if (star) drawStar(ctx, x, y, toHex(star));
 		else ctx.fillRect(x - half, y - half, half * 2, half * 2);

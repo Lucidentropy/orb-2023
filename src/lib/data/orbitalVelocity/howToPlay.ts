@@ -38,7 +38,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		id: 'start',
 		title: 'Your first few minutes',
 		text: [
-			`You start docked at Orb Station with a used Shuttle and ${formatCredits(MARKET.startingCredits)}. The Shuttle holds ${cargo} tons and ${passengers} passengers, and has one gun.`
+			`You start docked at Orb Station with a used Shuttle and ${formatCredits(MARKET.startingCredits)}. The Shuttle holds ${cargo} tons and ${passengers} passengers, and has one gun, a nav computer and an area map.`
 		],
 		steps: true,
 		points: [
@@ -48,7 +48,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Undock and fly there',
-				'L undocks. Up speeds you up, and left and right turn you. Clicking a spot flies you there if you’d rather use the mouse, and double-clicking a planet or station flies you to it.'
+				'L undocks. Up speeds you up, and left and right turn you. Or click a spot, or double-click a planet or station, and the nav computer flies you there.'
 			],
 			[
 				'Slow down early',
@@ -96,7 +96,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Losing',
-				'If your ship is destroyed, you get it back at the last port you landed at. Its insides work badly until you land. For now you keep your credits, cargo and equipment.'
+				'If your ship is destroyed, you get it back at the last port you landed at. Its insides work badly until you land. Getting it back costs a tenth of what a ship like it sells for, or whatever you have if that’s less, and any goods you had bought to trade are gone. You keep your equipment and your missions.'
 			]
 		],
 		after:

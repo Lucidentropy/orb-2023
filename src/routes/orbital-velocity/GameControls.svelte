@@ -29,13 +29,17 @@
 				{ keys: ['Z'], action: 'Hold to burn the afterburner, if you have one fitted.' },
 				{
 					input: 'Click in space',
-					action: 'Fly to that spot and stop there. Flying by hand takes over again.'
+					action:
+						'With a nav computer, fly to that spot and stop there. Flying by hand takes over again.'
 				},
 				{
 					input: 'Hold the mouse button',
-					action: 'Keep flying toward the pointer. Let go to coast.'
+					action: 'With a nav computer, keep flying toward the pointer. Let go to coast.'
 				},
-				{ input: 'Double-click', action: 'On a planet or station, fly there.' },
+				{
+					input: 'Double-click',
+					action: 'With a nav computer, fly to a planet or station.'
+				},
 				{ input: 'Mouse wheel', action: 'Zoom in and out.' }
 			]
 		},
@@ -45,7 +49,7 @@
 				{
 					keys: ['L'],
 					action:
-						'Target the closest place to land. Once you’re over it and flying slowly, land. In port, take off. Gateways and wormholes work the same way.'
+						'Land on the planet or station you’ve picked, once you’re over it and flying slowly. With a nav computer, the ship flies there first. With none picked, it picks the closest. In port, take off. Gateways and wormholes work the same way.'
 				},
 				{ keys: ['M'], action: 'Open the map and pick the systems to jump to, one after another.' },
 				{

@@ -44,7 +44,7 @@
 		"guns": 2,
 		"turrets": 0,
 		"secondaries": 1,
-		"price": 45000,
+		"price": 12000,
 		"specialty": "liquids"
 	},
 	"courier": {
@@ -60,7 +60,7 @@
 		"guns": 2,
 		"turrets": 1,
 		"secondaries": 1,
-		"price": 75000,
+		"price": 30000,
 		"specialty": "valuables"
 	},
 	"fighter": {
@@ -140,7 +140,7 @@
 		"guns": 1,
 		"turrets": 2,
 		"secondaries": 2,
-		"price": 190000,
+		"price": 140000,
 		"specialty": "provisions"
 	},
 	"kestrel": {
@@ -620,7 +620,7 @@
 		"guns": 1,
 		"turrets": 1,
 		"secondaries": 1,
-		"price": 55000,
+		"price": 15000,
 		"specialty": "provisions"
 	},
 	"handcart": {
@@ -636,7 +636,7 @@
 		"guns": 1,
 		"turrets": 0,
 		"secondaries": 1,
-		"price": 80000,
+		"price": 25000,
 		"specialty": "provisions"
 	},
 	"doorstop": {
@@ -652,7 +652,7 @@
 		"guns": 2,
 		"turrets": 0,
 		"secondaries": 2,
-		"price": 70000,
+		"price": 30000,
 		"specialty": "minerals"
 	},
 	"azimuth": {
@@ -668,7 +668,7 @@
 		"guns": 2,
 		"turrets": 0,
 		"secondaries": 2,
-		"price": 110000,
+		"price": 60000,
 		"specialty": "contraband"
 	},
 	"zenith": {

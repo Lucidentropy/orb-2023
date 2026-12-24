@@ -23,7 +23,7 @@ const RUN = 3600;
 const ARRIVAL_DISTANCE = 1250;
 const ARRIVAL_ROOM = 250;
 /** Speed on arrival, as a share of the ship's top speed. */
-const ARRIVAL_SPEED = 0.45;
+const ARRIVAL_SPEED = 0.2;
 
 export type JumpPhase =
 	| 'reverse'

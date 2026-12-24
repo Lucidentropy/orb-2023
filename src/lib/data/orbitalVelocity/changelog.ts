@@ -27,7 +27,15 @@ export const CHANGELOG: Release[] = [
 			'The Battlecruiser, Mantle, Nutcracker, Crucible, Longhaul and Sounding no longer launch fighters. The Picket flies only from carriers, so shipyards don’t sell it.',
 			'There are 46 more captains to run into, most of them rare, each in a ship you couldn’t meet before.',
 			'There’s a new capital ship, the Anvil. It’s Harrow Forge’s answer to the Dreadnought: the same size, with more hull and guns, less shield and fewer turrets. The Shoals Cooperative flies it, with Mortars for escorts.',
-			'How far a ship can jump on full tanks depends on the ship. Fighters manage 2 or 3 jumps, a Shuttle 4, a Scout 10 and a Pathfinder 16.'
+			'How far a ship can jump on full tanks depends on the ship. Fighters manage 2 or 3 jumps, a Shuttle 4, a Scout 10 and a Pathfinder 16.',
+			'Shops, port offices and people you pay off now need you to have the credits. Until now, buying something you couldn’t afford went through anyway. Ships and equipment you already own stay yours.',
+			'Losing your ship costs something. Getting it back takes a tenth of what a ship like it sells for, or whatever you have if that’s less, and the goods you had bought to trade are gone. You keep your equipment and your missions.',
+			'Clicking to fly needs a nav computer again, and Fade needs its own outfit. New pilots start with a nav computer and an area map in their Shuttle.',
+			'The port a mission wants you at next has yellow brackets and a yellow name, and yellow brackets on the radar.',
+			'L goes for the planet or station you’ve picked and no longer switches to a closer one. With a nav computer the ship flies there and lands.',
+			'You come out of hyperspace at less than half the speed you used to.',
+			'The Scout, Jitney, Handcart, Courier, Doorstop, Azimuth and Light freighter are cheaper, so your first few ships come sooner.',
+			'Bounties, surveys and other jobs offered in the Inner Run no longer send you into the Gutter.'
 		]
 	},
 	{

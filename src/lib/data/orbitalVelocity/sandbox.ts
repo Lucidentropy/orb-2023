@@ -11,6 +11,7 @@ import type {
 import { DEFAULT_LIGHT } from './lighting';
 import { savedClasses } from './systemClasses';
 import { FACTIONS } from './factions';
+import { SANDBOX_RULES } from './gameRules';
 import { NEW_PILOT } from './pilotSave';
 import { HOME_SYSTEM } from './systems/home';
 import { DEFAULT_TRAFFIC } from './traffic';
@@ -100,6 +101,7 @@ export const emptySandbox = (): SandboxScene => ({
 	traffic: null,
 	raid: false,
 	law: false,
+	rules: { ...SANDBOX_RULES },
 	faction: null,
 	events: [],
 	mission: null,

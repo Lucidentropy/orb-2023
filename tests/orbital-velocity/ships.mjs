@@ -4,7 +4,8 @@ import { close, data, page } from './game.mjs';
 
 const { newShip, NEW_PILOT, readPilotSave, statsOf } = await data('pilotSave');
 const { FIRST_JOB } = await data('intro');
-const { boardAt, cantTake, landWith, MISSIONS, portsOf, taken } = await data('missions');
+const { boardAt, cantTake, landWith, MISSIONS, portsOf, systemsOf, taken } = await data('missions');
+const { regionOf } = await data('regions');
 const { barOffersAt } = await data('missionEncounters');
 const { SIZE_CLASSES, sizeClassOf } = await data('sizeClasses');
 const { SYSTEMS } = await data('systems/index');
@@ -451,6 +452,20 @@ describe('Mission classes', () => {
 		.filter(({ flags }) => !flags.stationary)
 		.sort((a, b) => a.stats.length - b.stats.length);
 
+	test('nothing on the boards and in the bars of the starting region leads into pirate space', () => {
+		const start = regionOf('home');
+		for (const { system, port } of ports.filter(({ system }) => regionOf(system.id) === start)) {
+			const pilot = { ...NEW_PILOT, bits: [] };
+			for (let time = 0; time < 12; time++) {
+				const now = time * MISSIONS.boardMs;
+				for (const offer of [
+					...boardAt(system, port, now),
+					...barOffersAt(system, port, now, pilot)
+				])
+					assert.ok(!systemsOf(offer).some((id) => regionOf(id)?.hostile), offer.title);
+			}
+		}
+	});
 	test('boards have work for every class, and a stock ship of that class can do it', () => {
 		for (const { id } of SIZE_CLASSES) {
 			const own = offers.filter(({ sizeClass }) => sizeClass === id);

@@ -215,7 +215,13 @@
 		putBeside,
 		type ReturnPlace
 	} from './ownDeath';
-	import { MOST_SOURCES, WRECKED_INTERNALS } from '$lib/data/orbitalVelocity/shipLoss';
+	import {
+		costOfLoss,
+		MOST_SOURCES,
+		WRECKED_INTERNALS,
+		type LossCost
+	} from '$lib/data/orbitalVelocity/shipLoss';
+	import { GAME_RULES, SANDBOX_RULES } from '$lib/data/orbitalVelocity/gameRules';
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
@@ -251,7 +257,7 @@
 	import { GRAPH_WIDTH } from './frameGraph';
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
 	import { beaconSpot } from '$lib/data/orbitalVelocity/beacons';
-	import { cantTake, fill, fishFits, roomFor } from '$lib/data/orbitalVelocity/missions';
+	import { cantTake, fill, fishFits, nextStep, roomFor } from '$lib/data/orbitalVelocity/missions';
 	import { formatCredits, GOOD_IDS, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { holdEvents } from '$lib/data/orbitalVelocity/systemEvents';
@@ -581,9 +587,17 @@
 	const LEFT_ALONE = 20;
 	/** The own ship breaking up, and its escape pod, until the pilot respawns. */
 	let death: OwnDeath | null = null;
+	/** What losing the ship took from the pilot. */
+	let lossCost: LossCost = { fee: 0, tons: 0 };
 	/** What the window about it says, once that's open, with the port the ship comes back at. */
 	let deathReport = $state.raw<
-		(DeathReport & { pod: boolean; internals: number; place: ReturnPlace | null }) | null
+		| (DeathReport & {
+				pod: boolean;
+				internals: number;
+				place: ReturnPlace | null;
+				cost: LossCost;
+		  })
+		| null
 	>(null);
 	/** Respawn has been pressed, and the system the pilot comes back in is still loading. */
 	let returning = $state(false);
@@ -874,8 +888,6 @@
 	let dice = $state.raw<Extract<OvOutcome, { type: 'gambled' }> | null>(null);
 	/** The next change of ship isn't a purchase, which the server allows testers. */
 	let gratis = false;
-	/** Every ship has Fade for now, to test it, until it's sold somewhere. */
-	const EVERYONE_FADES = true;
 	const condition = new Condition(saved.ship);
 	condition.parts.internals = saved.internals;
 	const wires = new Wireframes();
@@ -1205,7 +1217,7 @@
 		if (panel !== 'system' && beaconAt(offsetX, offsetY)) return;
 		if (panel !== 'system') {
 			// Holding a finger down opens the right-click menu instead.
-			if (event.pointerType !== 'mouse' || !effectsOf(ownShip).clickToFly) return;
+			if (event.pointerType !== 'mouse' || !fliesByClick()) return;
 			held = { x: offsetX, y: offsetY, since: performance.now() };
 			canvas.setPointerCapture(event.pointerId);
 			return;
@@ -1284,21 +1296,21 @@
 		if (ship) aimAtShip(ship);
 		else if (beacon) openBeacon(beacon);
 		else if (object) aimAt(object);
-		else if (panel !== 'system' && effectsOf(ownShip).clickToFly)
-			flyTo(toSystem(event.offsetX, event.offsetY));
+		else if (panel !== 'system' && fliesByClick()) flyTo(toSystem(event.offsetX, event.offsetY));
 	}
 
 	function onDoubleClick(event: MouseEvent) {
 		if (speakerAt(event.offsetX, event.offsetY)) return;
 		const object = objectUnder(event);
-		if (object && panel !== 'system' && effectsOf(ownShip).clickToFly) flyTo(object);
+		if (object && panel !== 'system' && fliesByClick()) flyTo(object);
 	}
+
+	const fliesByClick = () => gameRules.allFlyByClick || effectsOf(ownShip).clickToFly;
 
 	/** Sends the ship off on its own, until a key is pressed. */
 	function flyTo(to: { x: number; y: number } | SystemObject, landThere = false) {
 		if (port || jump) return;
-		if (!effectsOf(ownShip).clickToFly)
-			return reply('Flying on its own needs a nav computer, from an outfitter');
+		if (!fliesByClick()) return reply('Flying on its own needs a nav computer, from an outfitter');
 		if ('kind' in to) aimAt(to);
 		else {
 			const reach = Math.min(1, FARTHEST / Math.max(1, Math.hypot(to.x, to.y)));
@@ -2449,7 +2461,7 @@
 		if (port || jump) return;
 		if (condition.derelict) return reply(NO_POWER);
 		if (effectsOf(ownShip).cloak) return toggleCloak();
-		if (!EVERYONE_FADES && !effectsOf(ownShip).fade) return reply('No Fade fitted');
+		if (!gameRules.allFade && !effectsOf(ownShip).fade) return reply('No Fade fitted');
 		if (fade.start()) return;
 		reply(fade.hidden ? 'Already faded' : `Fade is ready again in ${Math.ceil(fade.resting)} s`);
 	}
@@ -2714,9 +2726,8 @@
 							hailPort(object);
 						}
 					});
-				if (effectsOf(ownShip).clickToFly)
-					items.push({ label: 'Fly there', action: () => flyTo(object) });
-				if ((object.landable || object.gateway) && effectsOf(ownShip).clickToFly)
+				if (fliesByClick()) items.push({ label: 'Fly there', action: () => flyTo(object) });
+				if ((object.landable || object.gateway) && fliesByClick())
 					items.push({
 						label: object.gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
 						action: () => flyTo(object, true)
@@ -2734,8 +2745,7 @@
 					}
 				});
 		} else if (!onShip && !port) {
-			if (effectsOf(ownShip).clickToFly)
-				items.push({ label: 'Fly here', action: () => flyTo(place) });
+			if (fliesByClick()) items.push({ label: 'Fly here', action: () => flyTo(place) });
 			// Just past a planet's edge, where a probe swings around to its far side.
 			const past = effectsOf(ownShip).probes && planetNear(place.x, place.y);
 			if (past)
@@ -2797,7 +2807,7 @@
 				}))
 			}
 		];
-		if (EVERYONE_FADES || fitted.fade || fitted.cloak)
+		if (gameRules.allFade || fitted.fade || fitted.cloak)
 			items.push({
 				label: !fitted.cloak ? 'Fade' : cloak.on ? 'Drop cloak' : 'Cloak',
 				icon: RADIAL_ICONS.cloak,
@@ -2928,7 +2938,7 @@
 		});
 	}
 
-	/** Lands on the target if it's in reach, otherwise targets the closest place to land. Takes off when landed. */
+	/** Lands on the target, flying there first if it's out of reach. Without one, targets the closest place to land. Takes off when landed. */
 	function land() {
 		if (jump) return;
 		if (condition.derelict) return reply(NO_POWER);
@@ -2972,6 +2982,9 @@
 				retro: false,
 				landed: target.id
 			});
+		} else if (target?.landable || target?.gateway) {
+			if (fliesByClick()) flyTo(target, true);
+			else reply(`${target.name} is too far away. Get closer and press L again`);
 		} else aimAt(closestLandable(system.objects, me));
 	}
 
@@ -4280,6 +4293,16 @@
 	let trafficHere = new Set<string>();
 	/** What's in the Sandbox, as the server last said. */
 	let sandboxNow = $state.raw<ShownSandbox | null>(null);
+	/** The ports here that a mission wants the pilot at next. */
+	let jobPorts = $derived(
+		new Set(
+			holdings.missions.flatMap((mission) => {
+				const next = nextStep(mission);
+				return next.system === system.id && next.port ? [next.port] : [];
+			})
+		)
+	);
+	let gameRules = $derived(sandbox ? (sandboxNow?.rules ?? SANDBOX_RULES) : GAME_RULES);
 	let hidePlayer = false;
 	const TIDY_MS = 2000;
 	const SETTLE_MS = 150;
@@ -4741,6 +4764,7 @@
 	function die(dt: number) {
 		if (!death) {
 			death = new OwnDeath(me, podLent || effectsOf(ownShip).escapePod);
+			lossCost = costOfLoss(holdings, shipClass, gameRules);
 			record('lost');
 			notify(
 				death.pod ? 'The ship is breaking up. The escape pod is away' : 'The ship is breaking up',
@@ -4759,13 +4783,15 @@
 	/** Opens the window about a lost ship. */
 	function showLoss(death: OwnDeath, report: DeathReport) {
 		const place = whereToReturn(!!death.pod);
-		deathReport = { ...report, pod: !!death.pod, internals: death.internals, place };
+		const { internals } = death;
+		deathReport = { ...report, pod: !!death.pod, internals, place, cost: lossCost };
 		// It loads while the pilot reads the window.
 		if (place) prepareReturn(place);
 	}
 
 	/** Goes back to the window about a ship that was lost before the game was last closed. */
-	function resumeLoss({ pod, x, y, report }: ShipLoss) {
+	function resumeLoss({ pod, x, y, report, fee, tons }: ShipLoss) {
+		lossCost = { fee, tons };
 		Object.assign(me, { x, y });
 		condition.destroy();
 		wasDerelict = true;
@@ -5039,7 +5065,13 @@
 			system: system.id,
 			landed: port?.id ?? null,
 			lastPort: lastPort ?? saved.lastPort,
-			loss: death && { pod: !!death.pod, x: eye().x, y: eye().y, report: keptReport() },
+			loss: death && {
+				pod: !!death.pod,
+				x: eye().x,
+				y: eye().y,
+				report: keptReport(),
+				...lossCost
+			},
 			internals:
 				death?.internals ?? (condition.derelict ? WRECKED_INTERNALS : condition.parts.internals),
 			ship: { ...ownShip, fuel: Math.round(condition.fuel), rounds },
@@ -5641,6 +5673,7 @@
 				calm: isCalm(),
 				objects: system.objects,
 				target,
+				jobPorts,
 				me: eye(),
 				interference:
 					interferenceIn(system, Date.now()) * (1 - effectsOf(ownShip).clearsInterference),
@@ -6025,8 +6058,16 @@
 			marks.textAlign = 'center';
 			for (const object of inHyperspace || inPort ? [] : system.objects) {
 				const [x, y] = onScreen(object);
+				const wanted = jobPorts.has(object.id);
+				marks.fillStyle = wanted ? palette.job : palette.highlight;
 				marks.fillText(object.name, x, y + object.radius * 1.1 * near + 18);
+				if (!wanted || object === target) continue;
+				marks.strokeStyle = palette.job;
+				marks.lineWidth = 2;
+				drawBrackets(marks, x, y, object.radius * 1.1 * near + 8, 13);
+				marks.lineWidth = 1;
 			}
+			marks.fillStyle = palette.highlight;
 
 			if (!inHyperspace && !inPort)
 				crates.draw(marks, onScreen, near, palette.highlight, palette.letters);
@@ -6041,6 +6082,7 @@
 			if (!inPort) drawDestination(marks, onScreen, now);
 			if (target && !inPort) {
 				marks.lineWidth = 2;
+				if (jobPorts.has(target.id)) marks.strokeStyle = palette.job;
 				drawBrackets(marks, ...onScreen(target), target.radius * 1.1 * near + 8, 13);
 				marks.lineWidth = 1;
 			}
@@ -6540,6 +6582,7 @@
 				pod={deathReport.pod}
 				internals={deathReport.internals}
 				without={WRECKED_INTERNALS}
+				cost={deathReport.cost}
 				aside={panel === 'sandbox'}
 				port={deathReport.place?.port.name ?? null}
 				away={deathReport.place && deathReport.place.system !== system
@@ -6895,6 +6938,7 @@
 						{#snippet children(PortScreen)}
 							<PortScreen
 								port={here}
+								freeShops={gameRules.freeShops}
 								system={system.name}
 								star={system}
 								{dice}

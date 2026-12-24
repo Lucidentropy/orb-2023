@@ -1,5 +1,12 @@
-import type { DamageEntry, DeathReport, ShipLoss } from '$lib/types/orbitalVelocity';
+import type {
+	DamageEntry,
+	DeathReport,
+	GameRules,
+	PilotSave,
+	ShipLoss
+} from '$lib/types/orbitalVelocity';
 import { isObject } from './lookTuning';
+import { shipPrice } from './prices';
 
 /** How well the internals work once a ship that lost power or was destroyed is back, 0 to 1. Only a port mends them. */
 export const WRECKED_INTERNALS = 0.2;
@@ -7,6 +14,25 @@ export const WRECKED_INTERNALS = 0.2;
 export const POD_INTERNALS = 0.7;
 
 export const internalsAfter = (pod: boolean) => (pod ? POD_INTERNALS : WRECKED_INTERNALS);
+
+/** What losing a ship took: credits, and tons of trade goods. */
+export type LossCost = Pick<ShipLoss, 'fee' | 'tons'>;
+
+/** The share of what a ship like it costs that getting a destroyed one back takes. */
+export const LOSS_SHARE = 0.1;
+
+/** What losing a ship takes from its pilot: a share of its price, as far as they can pay it, and the goods in its hold. */
+export function costOfLoss(
+	{ credits, cargo }: Pick<PilotSave, 'credits' | 'cargo'>,
+	shipClass: PilotSave['ship']['shipClass'],
+	{ freeLosses }: GameRules
+): LossCost {
+	if (freeLosses) return { fee: 0, tons: 0 };
+	return {
+		fee: Math.min(credits, Math.round(shipPrice(shipClass) * LOSS_SHARE)),
+		tons: Object.values(cargo).reduce((sum, tons) => sum + (tons ?? 0), 0)
+	};
+}
 
 /** The most sources of damage kept with a lost ship, and the longest any of their names can be. */
 export const MOST_SOURCES = 12;
@@ -46,7 +72,14 @@ export function readShipLoss(value: unknown): ShipLoss | null {
 	const [x, y] = [value.x, value.y].map((at) =>
 		typeof at === 'number' && Number.isFinite(at) ? at : 0
 	);
-	return { pod: value.pod === true, x, y, report: readDeathReport(value.report) };
+	return {
+		pod: value.pod === true,
+		x,
+		y,
+		report: readDeathReport(value.report),
+		fee: amount(value.fee),
+		tons: amount(value.tons)
+	};
 }
 
 export const readInternals = (value: unknown): number =>

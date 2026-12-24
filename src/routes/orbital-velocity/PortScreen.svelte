@@ -76,6 +76,8 @@
 
 	interface Props {
 		port: SystemObject;
+		/** Buying needs no credits, which the Sandbox can have. */
+		freeShops: boolean;
 		system: string;
 		/** The system the port is in, for what its bar has heard. */
 		star: StarSystem;
@@ -136,6 +138,7 @@
 
 	let {
 		port,
+		freeShops,
 		system,
 		star,
 		dice,
@@ -289,11 +292,20 @@
 	tools={view === 'bar' ? music : undefined}
 >
 	{#if view === 'shipyard'}
-		<Shipyard current={ship.shipClass} {port} own={ship} {holdings} {preview} {onswap} {onhangar} />
+		<Shipyard
+			current={ship.shipClass}
+			{port}
+			own={ship}
+			{holdings}
+			{preview}
+			{onswap}
+			{onhangar}
+			{freeShops}
+		/>
 	{:else if view === 'outfitter'}
-		<Outfitter {ship} {port} {holdings} {diagram} {previewWeapon} {onfit} {onspares} />
+		<Outfitter {ship} {port} {holdings} {diagram} {previewWeapon} {onfit} {onspares} {freeShops} />
 	{:else if view === 'office'}
-		<PortOffice {port} {holdings} {onlicense} {onpardon} />
+		<PortOffice {port} {holdings} {onlicense} {onpardon} {freeShops} />
 	{:else if view === 'ammo'}
 		<div class="max-w-2xl">
 			<Ammunition {ship} credits={holdings.credits} {onrearm} />

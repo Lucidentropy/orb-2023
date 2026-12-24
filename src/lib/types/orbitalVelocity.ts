@@ -1845,6 +1845,9 @@ export interface ShipLoss {
 	x: number;
 	y: number;
 	report: DeathReport;
+	/** Credits that getting the ship back took, and tons of trade goods that went down with it. */
+	fee: number;
+	tons: number;
 }
 
 /** A port, by the IDs of its system and itself. */
@@ -3262,6 +3265,18 @@ export interface SandboxStatus {
 }
 
 /** Everything in the Sandbox, the dev-only space for looking at anything in the game. */
+/** What pilots are let off. */
+export interface GameRules {
+	/** Buying something a pilot can't afford goes through, and leaves them with nothing. */
+	freeShops: boolean;
+	/** Losing a ship costs nothing. */
+	freeLosses: boolean;
+	/** Every ship can fade without the outfit for it. */
+	allFade: boolean;
+	/** Every ship flies by click without a nav computer. */
+	allFlyByClick: boolean;
+}
+
 export interface SandboxScene {
 	/** Goes up with everything that's made or done, so no ID is used twice. */
 	count: number;
@@ -3281,6 +3296,7 @@ export interface SandboxScene {
 	/** Heavy squads of hunters keep coming for the player. */
 	raid: boolean;
 	law: boolean;
+	rules: GameRules;
 	faction: FactionId | null;
 	events: SystemEventId[];
 	mission: SandboxMission | null;

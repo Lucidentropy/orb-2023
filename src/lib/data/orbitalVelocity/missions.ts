@@ -28,6 +28,7 @@ import { bigEnough, classTag, SIZE_CLASSES, sizeClassById, sizeClassOf } from '.
 import { canSurvey, PLANET_CLASSES, planetClassOf, SURVEY, surveyPay } from './survey';
 import { hasClass } from './systemClasses';
 import { findSystem, pathBetween, systemsWithin } from './systems';
+import { HOME_SYSTEM } from './systems/home';
 
 /**
  * How missions work, after the `mïsn` resource in the EV Nova Bible: where one is offered, where it
@@ -219,6 +220,13 @@ export function systemsNear(system: StarSystem, reach: number): { system: StarSy
 	});
 }
 
+/** Systems to send pilots to from here, which from the region that new pilots start in leaves out pirate space. */
+export function huntingGrounds(system: StarSystem): ReturnType<typeof systemsNear> {
+	const near = systemsNear(system, 3);
+	if (regionOf(system.id) !== regionOf(HOME_SYSTEM.id)) return near;
+	return near.filter((to) => !regionOf(to.system.id)?.hostile);
+}
+
 type Draft = Pick<MissionOffer, 'id' | 'kind' | 'title' | 'description' | 'done' | 'from'> &
 	Partial<MissionOffer>;
 
@@ -358,7 +366,7 @@ function repair({ random, id, system, port, places, sizeClass, work }: ClassBoar
 
 /** A squad to go after, somewhere within reach, harder ones less often. */
 function quarry({ random, system, work }: ClassBoard) {
-	const near = systemsNear(system, 3);
+	const near = huntingGrounds(system);
 	const away = near.filter(({ jumps }) => jumps > 0);
 	const where = pick(random, away.length ? away : near);
 	const tier = work.squads[Math.floor(random() ** 1.8 * work.squads.length)];
@@ -433,7 +441,7 @@ function service(board: ClassBoard, faction: FactionId): MissionOffer | null {
 
 /** A planet or moon somewhere within reach to survey with probes, and come back from. */
 function survey({ random, id, system, port }: Board): MissionOffer | null {
-	const near = systemsNear(system, 3).flatMap((where) =>
+	const near = huntingGrounds(system).flatMap((where) =>
 		where.system.objects.flatMap((object) =>
 			canSurvey(object) && object !== port ? [{ ...where, planet: object }] : []
 		)

@@ -78,6 +78,8 @@
 		/** The pilot's own ship, which is taken in against a new one. */
 		own: SavedShip;
 		holdings: PilotHoldings;
+		/** The pilot can buy what they can’t afford. */
+		freeShops?: boolean;
 		/** Draws a ship in the middle of a square canvas `size` CSS pixels wide, or straight onto the game's canvas without one. */
 		preview: (
 			ctx: CanvasRenderingContext2D | null,
@@ -92,7 +94,16 @@
 		onhangar?: (change: HangarChange) => void;
 	}
 
-	let { current, port, own, holdings, preview, onswap, onhangar }: Props = $props();
+	let {
+		current,
+		port,
+		own,
+		holdings,
+		freeShops = false,
+		preview,
+		onswap,
+		onhangar
+	}: Props = $props();
 
 	const every = Object.values(SHIPS);
 	const tiers = Math.max(...every.map(({ tier }) => tier));
@@ -696,13 +707,19 @@
 					{:else}
 						<button
 							class="game-btn-primary"
-							disabled={!!blocked}
+							disabled={!!blocked || (short > 0 && !freeShops)}
 							onclick={() => (trading = ship.id)}
 						>
 							Buy the {ship.name.toLowerCase()}
 						</button>
 						{#if onhangar}
-							<button class="game-btn-secondary" disabled={!!blocked || !!cant} onclick={buyToo}>
+							<button
+								class="game-btn-secondary"
+								disabled={!!blocked ||
+									!!cant ||
+									(askingPrice(ship.id) > holdings.credits && !freeShops)}
+								onclick={buyToo}
+							>
 								Buy it for {formatCredits(askingPrice(ship.id))} and keep your {yours}
 							</button>
 						{/if}

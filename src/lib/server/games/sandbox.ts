@@ -46,6 +46,7 @@ import {
 } from '$lib/data/orbitalVelocity/outfits';
 import { NEW_PILOT, readMissionParts, readPilotSave } from '$lib/data/orbitalVelocity/pilotSave';
 import { ANOMALIES } from '$lib/data/orbitalVelocity/anomalies';
+import { SANDBOX_RULES } from '$lib/data/orbitalVelocity/gameRules';
 import { STANDING_LIMIT } from '$lib/data/orbitalVelocity/record';
 import { NO_FEATURES, PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
 import {
@@ -621,10 +622,11 @@ function setting(scene: SandboxScene, command: Values): void {
 		'traffic',
 		'raid',
 		'law',
+		'rules',
 		'faction',
 		'events'
 	]);
-	const { light, sky, asteroids, hidePlayer, traffic, raid, law, faction, events } = command;
+	const { light, sky, asteroids, hidePlayer, traffic, raid, law, rules, faction, events } = command;
 	if (light !== undefined)
 		scene.light =
 			readSystemLight(merged(scene.light, light)) ??
@@ -651,6 +653,14 @@ function setting(scene: SandboxScene, command: Values): void {
 	else if (traffic !== undefined) scene.traffic = traffic ? SANDBOX_TRAFFIC : null;
 	if (raid !== undefined) scene.raid = raid === true;
 	if (law !== undefined) scene.law = law === true;
+	if (rules !== undefined) {
+		if (!isObject(rules)) return refuse('"rules" has to be an object');
+		const loosened = Object.entries(rules).map(([id, on]) => [
+			oneOf('rule', id, SANDBOX_RULES),
+			on === true
+		]);
+		scene.rules = { ...scene.rules, ...Object.fromEntries(loosened) };
+	}
 	if (faction !== undefined)
 		scene.faction = faction && (oneOf('faction', faction, FACTIONS) as FactionId);
 	if (events !== undefined) {

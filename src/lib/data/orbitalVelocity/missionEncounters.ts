@@ -17,8 +17,8 @@ import {
 	offerOf,
 	pick,
 	placeAt,
+	huntingGrounds,
 	portsWithin,
-	systemsNear,
 	tonsFor,
 	type Reach
 } from './missions';
@@ -160,7 +160,7 @@ function score(
 	sizeClass: SizeClassId
 ) {
 	const { squads, perJump } = CLASS_WORK[sizeClass];
-	const near = systemsNear(from.system, 3);
+	const near = huntingGrounds(from.system);
 	const away = near.filter(({ jumps }) => jumps > 0);
 	const where = pick(random, away.length ? away : near);
 	const tier = squads[Math.floor(random() ** 2 * squads.length)];
@@ -188,7 +188,7 @@ export const sceneAt = (random: Random, system: StarSystem, port: SystemObject |
 	system,
 	port,
 	places: portsWithin(system, port, reach),
-	systems: systemsNear(system, 3)
+	systems: huntingGrounds(system)
 });
 
 export function storyOffer(step: StoryStep, scene: StoryScene): MissionOffer | null {

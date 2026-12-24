@@ -348,7 +348,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'electronics',
 		name: 'Nav computer',
 		description:
-			'Click anywhere in space, or double-click a planet, and the ship flies itself there. For now, every ship can do this without one.',
+			'Click anywhere in space, or double-click a planet, and the ship flies itself there.',
 		mass: 1,
 		price: 12000,
 		mount: null,
@@ -1891,9 +1891,6 @@ export function salvageFit(id: ShipClassId, value: unknown): { fit: ShipFit; lef
 	return { fit, left };
 }
 
-/** Temporary: every ship flies by click. Set to false to need a nav computer for it again. */
-const CLICK_TO_FLY_FOR_ALL = true;
-
 /** Everything a ship's outfits do, added up, with what its class has built in. */
 export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required<OutfitEffects> {
 	const all = {
@@ -1913,7 +1910,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		acceleration: 0,
 		turning: 0,
 		healthRepair: 0,
-		clickToFly: CLICK_TO_FLY_FOR_ALL,
+		clickToFly: false,
 		fade: false,
 		probes: 0,
 		cloak: null as CloakEffect | null,

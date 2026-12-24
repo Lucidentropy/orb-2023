@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import type { LossCost } from '$lib/data/orbitalVelocity/shipLoss';
 	import type { DamageEntry, DeathReport } from '$lib/types/orbitalVelocity';
 	import GameWindow from './ui/GameWindow.svelte';
 
@@ -11,6 +13,8 @@
 		/** How well the internals work after coming back, 0 to 1, and how well they would without a pod. */
 		internals: number;
 		without: number;
+		/** What it took to get the ship back. */
+		cost: LossCost;
 		/** The Sandbox's sidebar is open beside it. */
 		aside: boolean;
 		/** The port the ship comes back at, or null if there's none. */
@@ -30,6 +34,7 @@
 		pod,
 		internals,
 		without,
+		cost,
 		aside,
 		port,
 		away,
@@ -122,6 +127,12 @@
 			with its internals at {percent(internals)}{pod ? ` instead of ${percent(without)}` : ''}.
 			{port ? 'Land there to mend them.' : 'Landing at a port mends them.'}
 		</p>
+		{#if cost.fee || cost.tons}
+			<p class="m-0 text-(--orb-warning)">
+				{#if cost.fee}Getting it back cost you {formatCredits(cost.fee)}.{/if}
+				{#if cost.tons}You lost the {cost.tons} t of goods in your hold.{/if}
+			</p>
+		{/if}
 		{#snippet actions()}
 			{#if onhere}
 				<button
