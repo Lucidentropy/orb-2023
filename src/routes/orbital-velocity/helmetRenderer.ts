@@ -273,10 +273,14 @@ class HelmetStudio {
 		return mesh;
 	}
 
-	/** Draws a pilot on a square canvas, over whatever its box has behind it. */
-	draw(onto: HTMLCanvasElement, { id, colors }: PilotHelmet, pose: HelmetPose): void {
+	/** Draws a pilot on a square canvas, over whatever its box has behind it. `size` is for one that isn't on the page. */
+	draw(
+		onto: HTMLCanvasElement,
+		{ id, colors }: PilotHelmet,
+		pose: HelmetPose,
+		size = Math.round(onto.clientWidth * Math.min(2, window.devicePixelRatio || 1))
+	): void {
 		const { gl, program } = this;
-		const size = Math.round(onto.clientWidth * Math.min(2, window.devicePixelRatio || 1));
 		if (!size) return;
 		const stage = gl.canvas as HTMLCanvasElement;
 		if (Math.min(stage.width, stage.height) < size) stage.width = stage.height = size;

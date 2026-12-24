@@ -71,9 +71,13 @@ export interface RadioCall {
 	/** Their faction's color, where the pilot can tell. */
 	color?: string;
 	hostile: boolean;
-	/** Given for pilots worth recognizing: a line drawing of their ship. */
+	/** A line drawing of their ship, for when there's no helmet to show. */
 	portrait?: () => Float32Array | null;
+	helmet?: Head;
 }
+
+/** The helmet of someone who's talking: undefined until it's ready, and null if it can't be drawn. */
+export type Head = () => HTMLCanvasElement | null | undefined;
 
 /** What shows of something that ends at `until`, 0 to 1. */
 const shows = (until: number, now: number, fade: number, calm: boolean) =>
@@ -101,7 +105,7 @@ export class EventLog {
 	area: Box | null = null;
 	/** The right end and the middle of where the button that answers a hail goes, while there is one. */
 	answer: { x: number; y: number } | null = null;
-	private hailing: (GameEvent & { speaker: string }) | null = null;
+	private hailing: (GameEvent & { speaker: string; helmet?: Head }) | null = null;
 	private events: GameEvent[] = [];
 	private places: SpokenPlace[] = [];
 
@@ -123,9 +127,9 @@ export class EventLog {
 	}
 
 	/** Says that a ship is hailing, under everything else, until it's answered or `ms` have gone by. */
-	hail(text: string, speaker: string, ms: number): void {
+	hail(text: string, speaker: string, ms: number, helmet?: Head): void {
 		const from = performance.now();
-		this.hailing = { text, speaker, weight: 'normal', from, until: from + ms };
+		this.hailing = { text, speaker, helmet, weight: 'normal', from, until: from + ms };
 	}
 
 	/** The ship that's waiting for an answer. */
@@ -163,10 +167,12 @@ export class EventLog {
 			return wrap(ctx, text, width - PAD * 2).map((line) => ({ line, speaker, weight, alpha }));
 		});
 		const beside = width >= ANSWER.beside;
+		const face = hailing?.helmet?.();
+		const indent = hailing?.helmet && face !== null ? PORTRAIT + 10 : 0;
 		const asks = hailing
-			? wrap(ctx, hailing.text, width - PAD * 2 - (beside ? ANSWER.width : 0))
+			? wrap(ctx, hailing.text, width - PAD * 2 - indent - (beside ? ANSWER.width : 0))
 			: [];
-		const said = asks.length * ROW;
+		const said = Math.max(asks.length * ROW, indent && PORTRAIT);
 		let asking = 0;
 		if (hailing) asking = beside ? Math.max(said, ANSWER.height) : said + ANSWER.height + 6;
 		const hailAlpha = hailing ? shows(hailing.until, now, LASTS.normal.fade, calm) : 0;
@@ -184,11 +190,13 @@ export class EventLog {
 		});
 		if (hailing) {
 			const y = top + 10 + rows.length * ROW;
-			const first = beside ? y + (asking - said) / 2 : y;
+			const middleOf = y + (beside ? asking : said) / 2;
+			const first = middleOf - (asks.length * ROW) / 2;
 			this.places.push({ speaker: hailing.speaker, x, y, width, height: asking });
 			ctx.globalAlpha = hailAlpha;
+			if (face) ctx.drawImage(face, x + PAD, middleOf - PORTRAIT / 2, PORTRAIT, PORTRAIT);
 			ctx.fillStyle = palette.ink;
-			asks.forEach((line, row) => ctx.fillText(line, x + PAD, first + row * ROW + 17));
+			asks.forEach((line, row) => ctx.fillText(line, x + PAD + indent, first + row * ROW + 17));
 			this.answer = {
 				x: Math.round(x + width - 10),
 				y: Math.round(beside ? y + asking / 2 : y + asking - ANSWER.height / 2)
@@ -242,9 +250,9 @@ export class Radio {
 		ctx.font = `17px ${palette.letters}`;
 		ctx.textAlign = 'left';
 		const blocks = this.calls.map((call) => {
-			const indent = call.portrait ? PORTRAIT + 10 : 0;
+			const indent = call.portrait || call.helmet ? PORTRAIT + 10 : 0;
 			const lines = wrap(ctx, call.text, width - PAD * 2 - indent);
-			const height = Math.max((lines.length + 1) * ROW, call.portrait ? PORTRAIT : 0);
+			const height = Math.max((lines.length + 1) * ROW, indent && PORTRAIT);
 			return { ...call, indent, lines, height, alpha: shows(call.until, now, RADIO.fade, calm) };
 		});
 		const gap = 6;
@@ -255,12 +263,14 @@ export class Radio {
 		drawBox(ctx, this.area, height, palette);
 		y += 10;
 		for (const block of blocks) {
-			const { speaker, name, portrait, indent, lines, height, alpha } = block;
+			const { speaker, name, portrait, helmet, indent, lines, height, alpha } = block;
 			// With the edges of the box, so a click there doesn't go through to space.
 			this.places.push({ speaker, x, y: y - 10, width, height: height + gap + 14 });
 			const color = block.hostile ? palette.low : (block.color ?? palette.highlight);
 			ctx.globalAlpha = alpha;
-			const wire = portrait?.();
+			const face = helmet?.();
+			if (face) ctx.drawImage(face, x + PAD, y, PORTRAIT, PORTRAIT);
+			const wire = helmet && face !== null ? null : portrait?.();
 			ctx.strokeStyle = color;
 			if (wire) drawWire(ctx, wire, x + PAD + PORTRAIT / 2, y + PORTRAIT / 2, PORTRAIT / 2, 0);
 			ctx.fillStyle = color;

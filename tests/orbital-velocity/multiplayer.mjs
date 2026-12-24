@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { close, data, logic, page, server, ship, storage } from './game.mjs';
 
+const { Arrivals } = await page('arrivals.ts');
 const { ShipPlayback } = await page('shipPlayback.ts');
 const { orbitalVelocity } = await server('orbitalVelocity');
 const { Traffic } = await server('orbitalVelocityTraffic');
@@ -42,6 +43,70 @@ describe('Remote ship playback', () => {
 		assert.deepEqual([...new Map(playback.positions(1100)).keys()], ['second']);
 		playback.clear();
 		assert.deepEqual([...playback.positions(1200)], []);
+	});
+});
+
+describe('Arrival announcements', () => {
+	const LEFTY = 'Lefty the Dingo';
+	const me = ship({ id: 'me', jumping: true });
+	const lefty = ship({ id: 'trader-1', name: LEFTY, pilot: 'lefty-the-dingo', jumping: true });
+	const player = ship({ id: 'player', jumping: true });
+	const still = (one) => ({ ...one, jumping: false });
+	function watch() {
+		const arrivals = new Arrivals();
+		const see = (ships, flownHere) => {
+			arrivals.update([me, ...ships], 'me', () => 'Player', flownHere);
+			return arrivals.take();
+		};
+		return { arrivals, see };
+	}
+	test('named pilots and players are announced once as they jump in and out, and traders are not', () => {
+		const { see } = watch();
+		const trader = ship({ id: 'trader-2', name: 'Trader', jumping: true });
+		see([]);
+		const entered = [`${LEFTY} has entered the system`, 'Player has entered the system'];
+		assert.deepEqual(see([lefty, player, trader]), entered);
+		assert.deepEqual(see([lefty, player, trader]), []);
+		assert.deepEqual(see([still(lefty), player]), []);
+		assert.deepEqual(see([lefty]), ['Player has left the system']);
+		assert.deepEqual(see([]), [`${LEFTY} has left the system`]);
+	});
+	test('being there already, logging in or out and breaking up are not announced', () => {
+		const { arrivals, see } = watch();
+		assert.deepEqual(see([lefty]), []);
+		assert.deepEqual(see([lefty, still(player)]), []);
+		assert.deepEqual(see([lefty]), []);
+		assert.deepEqual(
+			see([], (id) => id === lefty.id),
+			[]
+		);
+		arrivals.clear();
+		assert.deepEqual(see([player]), []);
+	});
+	test('someone who comes and goes before it could be shown is not mentioned', () => {
+		const { arrivals } = watch();
+		arrivals.update([me], 'me', () => 'Player');
+		arrivals.update([me, player], 'me', () => 'Player');
+		arrivals.update([me], 'me', () => 'Player');
+		assert.deepEqual(arrivals.take(), []);
+	});
+	test('a pilot flown by the server is announced coming in and going out', (t) => {
+		t.mock.method(Math, 'random', seededRandom(5));
+		const system = { ...structuredClone(findSystem('home')), objects: [], traffic: null };
+		let now = 100000;
+		const traffic = new Traffic(system, now);
+		const { see } = watch();
+		const look = () =>
+			see(traffic.traders.map(({ ship: state, ...who }) => ({ ...who, ...state })));
+		look();
+		traffic.invite('lefty-the-dingo', now);
+		const news = look();
+		for (let i = 0; i < 20 * 600 && traffic.traders.length; i++) {
+			traffic.step((now += 50), 0.05);
+			if (i % 2) news.push(...look());
+		}
+		news.push(...look());
+		assert.deepEqual(news, [`${LEFTY} has entered the system`, `${LEFTY} has left the system`]);
 	});
 });
 
@@ -255,6 +320,32 @@ describe('Orbital Velocity room', () => {
 		assert.equal(snapshot(other), undefined);
 		assert.deepEqual(storage.reads, []);
 		assert.deepEqual(storage.writes, []);
+	});
+	test('a player who jumps in and out of the system is announced to those there', () => {
+		const { room, update, snapshot } = createRoom();
+		const other = { ...guest, id: 'three' };
+		const arrivals = new Arrivals();
+		const look = () => arrivals.update(snapshot(guest).ships, guest.id, () => 'Other');
+		room.join(guest);
+		room.join(other);
+		update(guest);
+		update(other, { system: 'ashfall' });
+		look();
+		update(other, { system: 'ashfall', x: 3000, jumping: true });
+		update(other, { system: null, x: 3000, jumping: true });
+		look();
+		assert.deepEqual(arrivals.take(), []);
+		update(other, { x: 3000, jumping: true });
+		look();
+		assert.deepEqual(arrivals.take(), ['Other has entered the system']);
+		update(other, { x: 2000 });
+		look();
+		assert.deepEqual(arrivals.take(), []);
+		update(other, { x: 3000, jumping: true });
+		look();
+		update(other, { system: null, x: 3000, jumping: true });
+		look();
+		assert.deepEqual(arrivals.take(), ['Other has left the system']);
 	});
 	test('a regular jump needs range and cannot exit into an unlinked system', () => {
 		const { room, update, snapshot } = createRoom();

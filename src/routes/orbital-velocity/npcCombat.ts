@@ -222,7 +222,8 @@ export interface HitResult {
 /** Something for the game to show: a line said over the radio, or the flash of a ship jumping. */
 export type CombatEvent =
 	| { kind: 'said'; id: string; name: string; text: string }
-	| { kind: 'jumped'; x: number; y: number; heading: number; length: number }
+	/** With the `id` of a ship that's leaving the system. */
+	| { kind: 'jumped'; x: number; y: number; heading: number; length: number; id?: string }
 	/** `look` is what to paint it from, when that isn't its own ID. */
 	| { kind: 'launched'; id: string; ship: ShipState; look?: string }
 	| { kind: 'disabled'; id: string }
@@ -889,6 +890,12 @@ export class NpcCombat {
 	downOf(id: string): 'derelict' | 'wrecked' | null {
 		const mood = this.fighters.get(id)?.mood;
 		return mood === 'derelict' || mood === 'wrecked' ? mood : null;
+	}
+
+	/** Whether a ship is flown here, or was until it left or was lost, so the server can't say when it goes. */
+	flies(id: string): boolean {
+		const fighter = this.fighters.get(id);
+		return !!fighter && (!!fighter.flown || fighter.mood === 'gone');
 	}
 
 	/** Takes a ship that has broken up out of the game. Whatever is left of it is no longer a ship. */
@@ -1681,7 +1688,8 @@ export class NpcCombat {
 				if (fighter.since > LEAVING) {
 					const heading = Math.atan2(ship.vx, -ship.vy);
 					const { length } = pilot.stats;
-					this.events.push({ kind: 'jumped', x: ship.x, y: ship.y, heading, length });
+					const { id } = fighter;
+					this.events.push({ kind: 'jumped', x: ship.x, y: ship.y, heading, length, id });
 					fighter.mood = 'gone';
 					fighter.flown = null;
 					fighter.pilot = null;

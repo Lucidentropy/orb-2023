@@ -161,6 +161,8 @@
 	} from '$lib/data/orbitalVelocity/ammo';
 	import { placeAdded } from '$lib/data/orbitalVelocity/addedObjects';
 	import SandboxPanel, { type SandboxCounts } from './SandboxPanel.svelte';
+	import { Arrivals } from './arrivals';
+	import { HelmetPictures } from './helmetPictures';
 	import SandboxStatusLine from './SandboxStatusLine.svelte';
 	import ChangeLog from './ChangeLog.svelte';
 	import Codex from './Codex.svelte';
@@ -646,6 +648,7 @@
 	/** When each named pilot last said hello, and the time into the visit when the next one may. */
 	const greeted = new Map<string, number>();
 	let nextGreeting = GREETING.wait;
+	const arrivals = new Arrivals();
 	/** The hardpoints of the ship's secondaries, which 1 to 4 fire in this order. */
 	let secondaries = $derived(
 		hardpointsOf(ownShip.shipClass).flatMap(({ mount }, index) =>
@@ -846,6 +849,7 @@
 	const condition = new Condition(saved.ship);
 	condition.parts.internals = saved.internals;
 	const wires = new Wireframes();
+	const helmetPictures = new HelmetPictures();
 	/** Whether the server has been told what the ship is fitted with. */
 	let fitSent = true;
 	/** The last change of ships at a yard that the server told of, which updates say they know of. */
@@ -1675,7 +1679,12 @@
 		if (!caller) return;
 		jobCalled = true;
 		const line = JOB_CALLS[Math.floor(Math.random() * JOB_CALLS.length)];
-		events.hail(`You are being hailed by ${nameOf(caller[0])}`, caller[0], ENCOUNTERS.call * 1000);
+		events.hail(
+			`You are being hailed by ${nameOf(caller[0])}`,
+			caller[0],
+			ENCOUNTERS.call * 1000,
+			headOf(caller[0])
+		);
 		sendToServer({ type: 'mission', calling: caller[0] });
 		say(caller[0], nameOf(caller[0]), fill(line, { ship: SHIPS[shipClass].name }));
 	}
@@ -1731,6 +1740,7 @@
 		if (cue === 'arrive') {
 			const pilot = SPECIAL_PILOTS.find((one) => one.id === HECTOR)!;
 			hector.ship = combat.visit(pilot, me, HECTOR_DISTANCE, HECTOR_SHRUGS);
+			arrivals.entered(hector.ship, pilot.name);
 			greeted.set(pilot.id, Date.now());
 			addLocalShips();
 			ships.dress(hector.ship, specialLook(pilot.id)!);
@@ -1738,7 +1748,7 @@
 		}
 		if (!id) return;
 		if (cue === 'call') {
-			events.hail(`You are being hailed by ${nameOf(id)}`, id, HECTOR_CALL * 1000);
+			events.hail(`You are being hailed by ${nameOf(id)}`, id, HECTOR_CALL * 1000, headOf(id));
 			say(id, nameOf(id), hectorSays(hectorCall(hector.day())));
 			return;
 		}
@@ -1784,7 +1794,7 @@
 			sendToServer({ type: 'mission', ships: mission.id, lost: true });
 	}
 
-	/** Puts what a ship says over the radio in the comm box, with a drawing of the ships of named pilots. */
+	/** Puts what a ship says over the radio in the comm box, with their helmet. */
 	function say(id: string, name: string, text: string) {
 		time.hear(`${name}: ${text}`);
 		const ship = shown.find(([other]) => other === id)?.[1];
@@ -1798,11 +1808,26 @@
 			text: heardText(text, voice, voice ? (holdings.languages[voice.language] ?? 0) : 0),
 			color: scanned && faction ? toHex(FACTIONS[faction].color) : undefined,
 			hostile: combat.isHostile(id),
-			portrait:
-				ship && traders.get(id)?.pilot
-					? () => wires.ship(ship.shipClass, ships.lookOf(id, ship.shipClass))
-					: undefined
+			portrait: ship && (() => wires.ship(ship.shipClass, ships.lookOf(id, ship.shipClass))),
+			helmet: headOf(id)
 		});
+	}
+
+	/** What whoever flies a ship wears, if there's anyone aboard. */
+	function helmetFor(id: string) {
+		const ship = shown.find(([other]) => other === id)?.[1];
+		if (!ship || !crewOf(ship.shipClass)) return undefined;
+		const pilot = SPECIAL_PILOTS.find((one) => one.id === traders.get(id)?.pilot);
+		if (pilot) return pilot.helmet;
+		const escort = escortFor(id);
+		return escort
+			? crewHelmet(escort.look, escort.faction, escort.shipClass)
+			: crewHelmet(id, factions.get(id), ship.shipClass);
+	}
+
+	function headOf(id: string) {
+		const helmet = helmetFor(id);
+		return helmet && (() => helmetPictures.of(helmet));
 	}
 
 	/** Gives the ships that are only flown here their names and factions, as the server doesn't send them. */
@@ -2101,8 +2126,9 @@
 			return;
 		}
 		if (event.kind === 'jumped') {
-			const { x, y, heading, length } = event;
+			const { x, y, heading, length, id } = event;
 			jumpOuts.add(x, y, heading, length, JUMP_OUT_COLOR);
+			if (id && traders.get(id)?.pilot) arrivals.left(id, nameOf(id));
 			return;
 		}
 		if (event.kind === 'disabled') {
@@ -2519,12 +2545,7 @@
 					? hectorSays(hector.registered ? HECTOR_SAYS.registered : hectorAnswer(hector.day()))
 					: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass })),
 			voice: escort ? null : voiceFor(targetShip),
-			helmet: crewOf(ship.shipClass)
-				? (SPECIAL_PILOTS.find(({ id }) => id === trader.pilot)?.helmet ??
-					(escort
-						? crewHelmet(escort.look, escort.faction, escort.shipClass)
-						: crewHelmet(targetShip, faction, ship.shipClass)))
-				: undefined,
+			helmet: helmetFor(targetShip),
 			options: shipOptions(targetShip)
 		};
 		if (!angry && !escort && (shipHasJob(targetShip) || sandboxNow?.mission?.giver === targetShip))
@@ -3740,6 +3761,12 @@
 		events.add(text, weight, speaker);
 	}
 
+	/** Says who has jumped in or out, once nothing covers the box that says it. */
+	function announceArrivals() {
+		if (port || menuOpen || mapOpen || (panel && panel !== 'sandbox')) return;
+		for (const news of arrivals.take()) notify(news);
+	}
+
 	/** Helmets the pilot has earned and hasn't been told about, as a port's window would cover it. */
 	let earned = $state.raw<HelmetId[]>([]);
 
@@ -3903,6 +3930,7 @@
 		aimAt(null);
 		others.clear();
 		traders.clear();
+		arrivals.clear();
 		factions.clear();
 		docking.clear();
 		shuttlesAt.clear();
@@ -4255,7 +4283,6 @@
 			// The server flies everyone but Hector, who looks for each player herself.
 			makeWayFor(action.pilot);
 			if (action.pilot === HECTOR) hector.summon();
-			notify(`${SPECIAL_PILOTS.find(({ id }) => id === action.pilot)?.name} is jumping in`);
 		}
 		else if (action.do === 'speed') time.setSpeed(action.speed);
 		else if (action.do === 'run') runAhead(action);
@@ -5574,6 +5601,7 @@
 						data.ships.flatMap(({ id, shipName }) => (shipName ? [[id, shipName]] : []))
 					);
 					addLocalShips();
+					arrivals.update(data.ships, myId, nameOf, (id) => combat.flies(id));
 					const here = new Set(data.ships.map((ship) => ship.id));
 					if (sandbox) trafficHere = new Set([...here].filter((id) => id !== myId));
 					others.keep(here);
@@ -6018,6 +6046,7 @@
 				buttonsWidth + 4,
 				w < 640 ? icons : graphics.metrics ? GRAPH_WIDTH + 12 + (icons && icons + 24) : icons + 12
 			);
+			if (!inHyperspace) announceArrivals();
 			if (events.caller && callerGone(events.caller)) events.endHail();
 			events.draw(
 				marks,
@@ -6091,6 +6120,7 @@
 			spare?.scene.dispose();
 			hyperspace.dispose();
 			ships.dispose();
+			helmetPictures.dispose();
 			effects.dispose();
 			stage.dispose();
 		};
