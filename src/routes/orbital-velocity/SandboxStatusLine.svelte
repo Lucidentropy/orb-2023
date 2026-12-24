@@ -3,9 +3,15 @@
 
 	interface Props {
 		status: SandboxStatus | null;
+		/** What Claude Code is doing, or empty when it isn't doing anything. */
+		activity: string;
+		/** Claude just came into the Sandbox. */
+		entered: boolean;
+		/** The Sandbox's sidebar is open beside it. */
+		aside: boolean;
 	}
 
-	let { status }: Props = $props();
+	let { status, activity, entered, aside }: Props = $props();
 
 	/** How long a change shows as going on, and how long a note is kept after the last one, in ms. */
 	const BUSY = 5000;
@@ -27,18 +33,27 @@
 </script>
 
 <div
-	class="pointer-events-none absolute inset-x-0 top-[20%] z-10 flex justify-center px-4"
+	class={[
+		'pointer-events-none absolute inset-x-0 top-[20%] z-10 flex justify-center px-4',
+		aside && 'lg:right-40 lg:left-[30rem]'
+	]}
 	role="status"
 >
-	{#if busy || note}
+	{#if entered || busy || activity || note}
 		<div class="game-frame max-w-[36rem] px-4 py-2 text-center">
+			{#if entered}
+				<div class="text-white">Claude entered the Sandbox</div>
+			{/if}
 			{#if busy}
 				<div class="animate-pulse text-white motion-reduce:animate-none">
 					Claude is changing the scene…
 				</div>
 			{/if}
+			{#if activity}
+				<div class="wrap-anywhere text-orb-highlight">Claude: {activity}</div>
+			{/if}
 			{#if note}
-				<div class="text-orb-highlight">{busy ? note : `Claude: ${note}`}</div>
+				<div class="text-orb-highlight">{busy || activity ? note : `Claude: ${note}`}</div>
 			{/if}
 		</div>
 	{/if}

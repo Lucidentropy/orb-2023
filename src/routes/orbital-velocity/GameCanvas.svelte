@@ -422,10 +422,10 @@
 	}: Props = $props();
 
 	const options = new PlayerOptions();
-	/** Shown in place of the pilot's name on the dev server while Claude Code is working. */
+	/** Shown in the Sandbox's status box while Claude Code is working. */
 	const activity = new DevActivity();
 	$effect(() => {
-		if (dev) return activity.watch();
+		if (dev && sandbox) return activity.watch();
 	});
 	let accountId = $derived(account?.id);
 	// Only for another player: the page's data also loads again when the view changes size.
@@ -6591,10 +6591,8 @@
 	>
 		<div class="game-text text-base text-orb-subtle">
 			{#if account}
-				<div class="truncate text-white" role={dev ? 'status' : undefined}>
-					{activity.line
-						? `Claude: ${activity.line}`
-						: `Pilot: ${account.name}${trial ? ' (new player start, not saved)' : ''}`}
+				<div class="truncate text-white">
+					Pilot: {account.name}{trial ? ' (new player start, not saved)' : ''}
 				</div>
 			{/if}
 			{#if sandbox}
@@ -6681,9 +6679,6 @@
 			Orbital Velocity v{VERSION}
 		</p>
 	</div>
-	{#if sandbox && !menuOpen}
-		<SandboxStatusLine status={sandboxNow?.status ?? null} />
-	{/if}
 	{#if sandbox && !started}
 		<div class="absolute inset-0 z-10 flex items-center justify-center bg-black p-4">
 			{#if trouble}
@@ -6713,13 +6708,19 @@
 				: account && !rights.play
 					? 'Orbital Velocity isn’t enabled for your account yet.'
 					: account
-						? activity.line
-							? `Claude: ${activity.line}`
-							: `Pilot: ${account.name}`
+						? `Pilot: ${account.name}`
 						: 'You need a Clan Orb account to play.'}
 			behind={!!panel}
 			counted={rights.play}
 			calm={options.current.reducedMotion ?? deviceWantsCalm()}
+		/>
+	{/if}
+	{#if sandbox && !menuOpen}
+		<SandboxStatusLine
+			status={sandboxNow?.status ?? null}
+			activity={activity.line}
+			entered={activity.entered}
+			aside={panel === 'sandbox'}
 		/>
 	{/if}
 </div>
