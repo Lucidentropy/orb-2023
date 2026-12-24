@@ -8,6 +8,14 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.66',
+		date: '2026-12-24',
+		changes: [
+			'If a ship is changed and can’t hold everything you’d fitted, what doesn’t fit goes into your storage instead of disappearing. You get a message about it the next time you play.',
+			'If the game starts while the market prices can’t be read, it reads them again a little later, so what everyone has traded isn’t lost.'
+		]
+	},
+	{
 		version: 'v0.004.65',
 		date: '2026-12-24',
 		changes: [

@@ -29,6 +29,9 @@ export function spareName(spare: Spare): string {
 	return edition ? `${edition.name} ${name.toLowerCase()}` : name;
 }
 
+const sparePrice = (spare: Spare): number =>
+	Math.round(OUTFITS[spare.id].price * (editionOf(spare)?.price ?? 1));
+
 /** What an outfitter gives for a spare. */
 export const spareResale = (spare: Spare): number =>
 	Math.round(OUTFITS[spare.id].price * (editionOf(spare)?.price ?? 1) * SHOP.resale);
@@ -182,6 +185,30 @@ export function readStorage(value: unknown, home: At): SpareStore[] {
 		storage = withStore(storage, at, [...storedAt(storage, at.port), ...readSpares(store.spares)]);
 	}
 	return storage;
+}
+
+/**
+ * Stores equipment that no longer fits a pilot's ships at `home`. What there's no room for there is
+ * paid back in full.
+ */
+export function storeRemoved(save: PilotSave, removed: Spare[], home: At): PilotSave {
+	if (!removed.length) return save;
+	const there = storedAt(save.storage, home.port);
+	const room = Math.max(0, MOST_SPARES - there.length);
+	const back = removed.slice(room).reduce((sum, spare) => sum + sparePrice(spare), 0);
+	return {
+		...save,
+		credits: save.credits + back,
+		storage: withStore(save.storage, home, [...there, ...removed.slice(0, room)])
+	};
+}
+
+/** Tells a pilot what no longer fits their ships and where it went. */
+export function removedNote(removed: Spare[]): string {
+	const names = stacked(removed).map(({ spare, count }) =>
+		count > 1 ? `${count} × ${spareName(spare)}` : spareName(spare)
+	);
+	return `Your ships have been changed, and some equipment no longer fits: ${names.join(', ')}. It’s in your storage at Orb Station`;
 }
 
 /** Reads a change to a pilot's spares from their game, or null if it makes no sense. */

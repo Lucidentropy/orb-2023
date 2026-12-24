@@ -65,8 +65,8 @@ import {
 	readFit,
 	fuelCapacityOf
 } from '$lib/data/orbitalVelocity/outfits';
-import { NEW_PILOT, newShip, readPilotSave, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
-import { changeSpares, readSpareChange } from '$lib/data/orbitalVelocity/spares';
+import { NEW_PILOT, newShip, readPilot, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+import { changeSpares, readSpareChange, removedNote } from '$lib/data/orbitalVelocity/spares';
 import {
 	afterPaying,
 	canPay,
@@ -113,6 +113,7 @@ import type {
 	ProjectId,
 	SavedShip,
 	ShipState,
+	Spare,
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
@@ -1141,12 +1142,14 @@ export const orbitalVelocity = {
 		async function open(player: GamePlayer, account: Account): Promise<void> {
 			if (sandbox) return keepEscorts(player.id, account, sandbox.pilot);
 			let save = NEW_PILOT;
+			let removed: Spare[] = [];
 			try {
 				if (!player.guest) {
 					while (writing.has(player.id)) await writing.get(player.id);
 					const saved = await getGameSave(player.id, SLUG);
-					save = readPilotSave(saved);
+					({ save, removed } = readPilot(saved));
 					account.keeps = true;
+					account.changed = removed.length > 0;
 					if (saved === null) await startPilot(player.id, save);
 				}
 			} catch (err) {
@@ -1154,13 +1157,15 @@ export const orbitalVelocity = {
 			}
 			if (account.trial) {
 				save = NEW_PILOT;
-				account.keeps = false;
+				account.keeps = account.changed = false;
+				removed = [];
 			}
 			account.save = save;
 			if (accounts.get(player.id) !== account) return;
 			if (projects) room.send(player.id, projectNews());
 			room.send(player.id, holdings(save));
 			room.send(player.id, { type: 'escorts', escorts: save.escorts });
+			if (removed.length) tell(player.id, { done: [], failed: [], notes: [removedNote(removed)] });
 		}
 
 		/** Puts an admin in a new pilot's place until they disconnect. Only before they've started to fly. */
@@ -1458,6 +1463,7 @@ export const orbitalVelocity = {
 				const now = Date.now();
 				if (now - marketSavedAt > MARKET_SAVE_MS) {
 					marketSavedAt = now;
+					void markets.retry();
 					void markets.save();
 					void projects?.sync();
 					void beacons.retry();

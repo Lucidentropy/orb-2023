@@ -13,6 +13,7 @@ import type {
 	SavedShip,
 	ShipClassId,
 	ShipStats,
+	Spare,
 	StoredShip
 } from '$lib/types/orbitalVelocity';
 import { FLEET, readShipName, withStored } from './hangar';
@@ -28,13 +29,13 @@ import { isMissionSquad } from './missionShips';
 import { isStoryStep } from './missionStories';
 import { isProject } from './projects';
 import { SIZE_CLASSES } from './sizeClasses';
-import { effectsOf, fuelCapacityOf, moveLaunchers, OUTFITS, readFit, stockFit } from './outfits';
+import { effectsOf, fuelCapacityOf, salvageFit, stockFit } from './outfits';
 import { isLicense } from './prices';
 import { readTalk } from './barLife';
 import { readLanguages } from './languages';
 import { readNotes } from './notes';
 import { readInternals, readShipLoss } from './shipLoss';
-import { readSpares, readStorage } from './spares';
+import { readSpares, readStorage, storeRemoved } from './spares';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
 import { portNamed } from './tribute';
 import { surveyedPlanet } from './survey';
@@ -79,22 +80,26 @@ export const NEW_PILOT: PilotSave = {
 };
 
 /** Reads a saved pilot. Anything missing, or no longer in the game, goes back to how pilots start. */
-export function readPilotSave(value: unknown): PilotSave {
-	if (!isObject(value)) return NEW_PILOT;
+export const readPilotSave = (value: unknown): PilotSave => readPilot(value).save;
+
+/** The same, with the equipment that no longer fits their ships and went into storage. */
+export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] } {
+	if (!isObject(value)) return { save: NEW_PILOT, removed: [] };
+	const removed: Spare[] = [];
 	const system = findSystem(value.system) ?? STARTING_SYSTEM;
 	const port = system.objects.find(({ id, landable }) => landable && id === value.landed);
 	const { credits } = value;
-	return withEarned({
+	const save = withEarned({
 		system: system.id,
 		landed: port?.id ?? null,
 		lastPort: port ? { system: system.id, port: port.id } : readLastPort(value.lastPort),
 		loss: port ? null : readShipLoss(value.loss),
 		internals: port ? 1 : readInternals(value.internals),
-		ship: readShip(value.ship),
+		ship: readShip(value.ship, removed),
 		credits:
-			(typeof credits === 'number' && Number.isFinite(credits)
+			typeof credits === 'number' && Number.isFinite(credits)
 				? Math.max(0, Math.round(credits))
-				: NEW_PILOT.credits) + launchersBack(value),
+				: NEW_PILOT.credits,
 		cargo: readCargo(value.cargo),
 		fish: wholeTons(value.fish),
 		missions: Array.isArray(value.missions) ? value.missions.flatMap(readMission) : [],
@@ -110,7 +115,7 @@ export function readPilotSave(value: unknown): PilotSave {
 		dominated: Array.isArray(value.dominated)
 			? [...new Set(value.dominated.filter((id): id is string => !!portNamed(id)))]
 			: [],
-		hangar: readHangar(value.hangar),
+		hangar: readHangar(value.hangar, removed),
 		spares: readSpares(value.spares),
 		storage: readStorage(value.storage, HOME_PORT),
 		languages: readLanguages(value.languages),
@@ -121,6 +126,7 @@ export function readPilotSave(value: unknown): PilotSave {
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
 	});
+	return { save: storeRemoved(save, removed, HOME_PORT), removed };
 }
 
 function readLastPort(value: unknown): PilotSave['lastPort'] {
@@ -285,17 +291,8 @@ export function readMissionParts(value: unknown): Mission[] {
 	return [mission];
 }
 
-/** What the launchers on a pilot's ships cost that no longer have a place on them, from before there were secondaries. */
-function launchersBack({ ship, hangar }: Record<string, unknown>): number {
-	const stored = Array.isArray(hangar) ? hangar.map((one) => isObject(one) && one.ship) : [];
-	return [ship, ...stored].reduce<number>((sum, one) => {
-		if (!isObject(one) || !isShipClass(one.shipClass) || !Array.isArray(one.mounts)) return sum;
-		const { left } = moveLaunchers(one.shipClass, one.mounts);
-		return left.reduce((all, outfit) => all + OUTFITS[outfit].price, sum);
-	}, 0);
-}
-
-function readShip(value: unknown): SavedShip {
+/** Reads a saved ship, adding what no longer fits it to `removed`. */
+function readShip(value: unknown, removed: Spare[]): SavedShip {
 	if (!isObject(value) || !isShipClass(value.shipClass)) return NEW_PILOT.ship;
 	const given = isObject(value.stats) ? value.stats : {};
 	const stats: SavedShip['stats'] = {};
@@ -303,23 +300,21 @@ function readShip(value: unknown): SavedShip {
 		const stat = given[key];
 		if (typeof stat === 'number' && Number.isFinite(stat) && stat > 0) stats[key] = stat;
 	}
-	const mounts = Array.isArray(value.mounts)
-		? moveLaunchers(value.shipClass, value.mounts).mounts
-		: value.mounts;
-	const fit = readFit(value.shipClass, { ...value, mounts }) ?? stockFit(value.shipClass);
+	const { fit, left } = salvageFit(value.shipClass, value);
+	removed.push(...left);
 	const ship: SavedShip = { shipClass: value.shipClass, stats, ...fit };
 	const name = readShipName(value.name);
 	if (name) ship.name = name;
 	const { fuel } = value;
 	if (typeof fuel === 'number' && Number.isFinite(fuel))
 		ship.fuel = Math.max(0, Math.min(fuelCapacityOf(ship), fuel));
-	const rounds = readRounds(ship, value.rounds);
+	const rounds = left.length ? undefined : readRounds(ship, value.rounds);
 	if (rounds) ship.rounds = rounds;
 	return ship;
 }
 
 /** A ship whose port is no longer in the game waits where new pilots start. */
-function readHangar(value: unknown): StoredShip[] {
+function readHangar(value: unknown, removed: Spare[]): StoredShip[] {
 	let hangar: StoredShip[] = [];
 	if (!Array.isArray(value)) return hangar;
 	for (const stored of value.slice(0, FLEET.most - 1)) {
@@ -327,7 +322,7 @@ function readHangar(value: unknown): StoredShip[] {
 			continue;
 		const system = findSystem(stored.system);
 		const port = system?.objects.find(({ id, landable }) => landable && id === stored.port);
-		hangar = withStored(hangar, readShip(stored.ship), {
+		hangar = withStored(hangar, readShip(stored.ship, removed), {
 			system: system && port ? system.id : NEW_PILOT.system,
 			port: port?.id ?? NEW_PILOT.landed!
 		});

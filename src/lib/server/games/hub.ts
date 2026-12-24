@@ -86,7 +86,12 @@ export function attachGameHubOnListen(): void {
 	http.Server.prototype.listen = function (this: Server, ...args: unknown[]) {
 		http.Server.prototype.listen = listen;
 		this.on('upgrade', (req, socket, head) => {
-			if (!handleGameUpgrade(req, socket, head)) socket.destroy();
+			try {
+				if (handleGameUpgrade(req, socket, head)) return;
+			} catch (err) {
+				console.error('[games] an upgrade request failed:', err);
+			}
+			socket.destroy();
 		});
 		return listen.apply(this, args as Parameters<typeof listen>);
 	} as typeof listen;
@@ -94,7 +99,7 @@ export function attachGameHubOnListen(): void {
 
 /** Takes over a WebSocket upgrade for /ws/games/<slug>. Returns false for other paths, which it leaves alone. */
 export function handleGameUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): boolean {
-	const match = PATH.exec(new URL(req.url ?? '/', 'http://localhost').pathname);
+	const match = PATH.exec((req.url ?? '/').split('?')[0]);
 	if (!match) return false;
 	noteOwnAddress(req.socket);
 	socket.on('error', () => {});

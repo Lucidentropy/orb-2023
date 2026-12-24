@@ -172,7 +172,7 @@ describe('Saved pilots and options', () => {
 			assert.equal(save.ship.shipClass, 'scout');
 		}
 	});
-	test('invalid loadout falls back to stock while valid personal stats survive', () => {
+	test('what’s valid in a loadout and in personal stats survives the rest', () => {
 		const raw = {
 			shipClass: 'scout',
 			mounts: ['laser'],
@@ -181,8 +181,11 @@ describe('Saved pilots and options', () => {
 		};
 		assert.deepEqual(readPilotSave({ ship: raw }).ship, {
 			...newShip('scout'),
+			mounts: ['laser', null, null],
 			stats: { maxSpeed: 333 }
 		});
+		const none = { shipClass: 'scout', mounts: 'laser' };
+		assert.deepEqual(readPilotSave({ ship: none }).ship, newShip('scout'));
 	});
 	test('fuel is bounded after fitting, and non-finite fuel is discarded', () => {
 		const fit = { ...newShip('scout'), outfits: ['fuel-tank'] };

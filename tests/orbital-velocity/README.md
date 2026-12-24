@@ -33,6 +33,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `systems.mjs`     | Map references, pathfinding, generated systems, orbits, object editing, asteroid placement and mesh integrity     |
 | `combat.mjs`      | Collisions, breakup, weapon tuning, turret state, reloads, hit ordering, beams, bombs and homing                  |
 | `multiplayer.mjs` | Remote interpolation, NPC traffic, room updates, travel, refitting and save behavior                              |
+| `server.mjs`      | Malformed connections, market prices while the database is down, and equipment on ships whose class has changed   |
 | `licenses.mjs`    | What licenses open, earning them from missions and the wormholes that take a pass                                 |
 | `encounters.mjs`  | Stars and scoops, spare equipment, plundered equipment, effects of hits and languages                             |
 | `bar.mjs`         | Dice odds under any house rules, dice that land on the thrown faces, five different things to overhear, how long heard talk lasts, and notes |
@@ -44,7 +45,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `projects.mjs`    | Derelict stations, deliveries from different pilots adding up, what opens after the last one, and saving them      |
 | `fishing.mjs`     | When a fishing line bites, clicks in time, early and late, how far it reaches, and space fish in the hold          |
 
-Node's built-in test runner reports results. The project's existing Vite and Svelte dependencies load the source files in memory, including JSON and Svelte components. `game.mjs` supplies the loader and shared fixtures. `storage.mjs` stands in for database reads and writes. The tests use production game rules with developer overrides disabled. They require no running site, database, account, browser, GPU or extra test framework.
+Node's built-in test runner reports results. The project's existing Vite and Svelte dependencies load the source files in memory, including JSON and Svelte components. `game.mjs` supplies the loader and shared fixtures. `storage.mjs` stands in for reading and writing pilots, and `database.mjs` for the rest of the database, so a run opens no connections to one. The tests use production game rules with developer overrides disabled. They require no running site, database, account, browser, GPU or extra test framework.
 
 Most tests exercise one rule. A few run related modules together, such as steering and movement or saving a refit on disconnect. Catalog tests automatically check newly registered ships, weapons and systems. Some examples intentionally use today's shuttle capacity, equipment bonuses, port services and map routes. When changing those rules, inspect any failure before updating the expected behavior.
 

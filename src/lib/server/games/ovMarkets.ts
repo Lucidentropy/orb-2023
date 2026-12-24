@@ -10,6 +10,9 @@ interface Pushed {
 	at: number;
 }
 
+/** How long it waits before reading the prices again after that failed, in ms. */
+const RETRY_MS = 30_000;
+
 const keyOf = (port: string, good: GoodId) => `${port}:${good}`;
 
 /**
@@ -20,7 +23,9 @@ export class Markets {
 	private pushed = new Map<string, Pushed>();
 	private unsaved = new Set<string>();
 	private writing = false;
-	/** Trades wait for this, so they never start from prices that haven't been read. */
+	private loading = false;
+	private triedAt = 0;
+	/** Trades wait for this, so they never start from prices that haven't been read, or write over them. */
 	loaded = false;
 
 	/** Ones that are `apart` start at the usual prices and are never written down. */
@@ -30,6 +35,8 @@ export class Markets {
 	}
 
 	private async load(): Promise<void> {
+		this.loading = true;
+		this.triedAt = Date.now();
 		try {
 			await runMigrations();
 			const rows = await sql<{ port: string; good: string; pressure: number; at: Date }[]>`
@@ -37,10 +44,17 @@ export class Markets {
 			`;
 			for (const { port, good, pressure, at } of rows)
 				if (isGood(good)) this.pushed.set(keyOf(port, good), { pressure, at: at.getTime() });
+			this.loaded = true;
 		} catch (err) {
 			console.error('[orbital-velocity] reading the markets failed:', err);
+		} finally {
+			this.loading = false;
 		}
-		this.loaded = true;
+	}
+
+	/** Reads the prices again if that failed a while ago. */
+	async retry(now = Date.now()): Promise<void> {
+		if (!this.loaded && !this.loading && now - this.triedAt >= RETRY_MS) await this.load();
 	}
 
 	private pressureOf(port: string, good: GoodId, now: number): number {

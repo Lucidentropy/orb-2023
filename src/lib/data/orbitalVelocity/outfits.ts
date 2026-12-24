@@ -1844,22 +1844,52 @@ export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 }
 
 /**
- * Moves launchers that were saved on guns and turrets, before ships had secondaries, to free
- * secondaries. Also returns those there was no place for.
+ * Reads a saved ship's fit one piece at a time if its class has changed since. What still fits stays
+ * aboard, the dearest first, on another hardpoint if need be, and the rest is returned in `left`.
  */
-export function moveLaunchers(id: ShipClassId, saved: unknown[]) {
+export function salvageFit(id: ShipClassId, value: unknown): { fit: ShipFit; left: Spare[] } {
+	const whole = readFit(id, value);
+	if (whole) return { fit: whole, left: [] };
+	if (!isObject(value) || !Array.isArray(value.mounts) || !Array.isArray(value.outfits))
+		return { fit: stockFit(id), left: [] };
+	const editions: unknown[] = Array.isArray(value.editions) ? value.editions : [];
+	const saved: { spare: Spare; slot: number | null }[] = [
+		...value.mounts.flatMap((outfit: unknown, slot) => {
+			if (!isOutfit(outfit) || !OUTFITS[outfit].mount) return [];
+			const edition = editions[slot];
+			const known = typeof edition === 'string' && Object.hasOwn(WEAPON_EDITIONS, edition);
+			const spare = known ? { id: outfit, edition: edition as WeaponEditionId } : { id: outfit };
+			return [{ spare, slot }];
+		}),
+		...value.outfits.flatMap((outfit: unknown) =>
+			isOutfit(outfit) && !OUTFITS[outfit].mount ? [{ spare: { id: outfit }, slot: null }] : []
+		)
+	];
+	const rank = ({ spare }: { spare: Spare }) => {
+		const { mount, effects, price } = OUTFITS[spare.id];
+		return effects.space || mount === 'heavy' ? Infinity : price;
+	};
 	const hardpoints = hardpointsOf(id);
-	const mounts = hardpoints.map((_, index) => saved[index] ?? null);
-	const left: OutfitId[] = [];
-	hardpoints.forEach(({ mount }, index) => {
-		const outfit = mounts[index];
-		if (mount === 'secondary' || !isOutfit(outfit) || OUTFITS[outfit].mount !== 'secondary') return;
-		mounts[index] = null;
-		const free = hardpoints.findIndex((to, at) => to.mount === 'secondary' && !mounts[at]);
-		if (free < 0 || mounts.includes(outfit)) left.push(outfit);
-		else mounts[free] = outfit;
-	});
-	return { mounts, left };
+	const left: Spare[] = [];
+	let fit: ShipFit = { mounts: hardpoints.map(() => null), outfits: [] };
+	const withPiece = ({ id: outfit, edition }: Spare, slot: number | null): ShipFit | null => {
+		const { mount } = OUTFITS[outfit];
+		if (!mount) return readFit(id, { ...fit, outfits: [...fit.outfits, outfit] });
+		const free = (at: number) => hardpoints[at]?.mount === mount && !fit.mounts[at];
+		const at = slot !== null && free(slot) ? slot : hardpoints.findIndex((_, i) => free(i));
+		if (at < 0) return null;
+		return readFit(id, {
+			outfits: fit.outfits,
+			mounts: fit.mounts.with(at, outfit),
+			editions: hardpoints.map((_, i) => (i === at ? edition : fit.editions?.[i]) ?? null)
+		});
+	};
+	for (const piece of saved.toSorted((a, b) => (rank(a) === rank(b) ? 0 : rank(b) - rank(a)))) {
+		const next = withPiece(piece.spare, piece.slot);
+		if (next) fit = next;
+		else left.push(piece.spare);
+	}
+	return { fit, left };
 }
 
 /** Temporary: every ship flies by click. Set to false to need a nav computer for it again. */

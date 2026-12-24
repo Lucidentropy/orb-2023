@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import http from 'node:http';
+import { connect } from 'node:net';
+import { describe, test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { data, database, server, storage } from './game.mjs';
+
+const { attachGameHubOnListen } = await server('hub');
+const { Markets } = await server('ovMarkets');
+const { orbitalVelocity } = await server('orbitalVelocity');
+const { marketOf } = await data('goods');
+const { canCarry, hardpointsOf, OUTFITS, readFit, salvageFit, spaceOf, spaceUsed } =
+	await data('outfits');
+const { NEW_PILOT, newShip, readPilot, readPilotSave } = await data('pilotSave');
+const { MOST_SPARES, storedAt } = await data('spares');
+const { SHIPS } = await data('ships');
+const { SYSTEMS } = await data('systems/index');
+
+describe('Game connections', () => {
+	test('a malformed upgrade request is closed and the server stays up', async (t) => {
+		attachGameHubOnListen();
+		const site = http.createServer((_, res) => res.end('up'));
+		t.after(() => site.close());
+		site.listen(0, '127.0.0.1');
+		await once(site, 'listening');
+		const { port } = site.address();
+		for (const address of ['//', 'http://', '/\\', '//[', '/ws/games/%', '/ws/games/none']) {
+			const socket = connect(port, '127.0.0.1');
+			socket.on('error', () => {});
+			socket.resume();
+			socket.write(
+				`GET ${address} HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`
+			);
+			await once(socket, 'close');
+		}
+		const answer = await fetch(`http://127.0.0.1:${port}/`, { headers: { connection: 'close' } });
+		assert.equal(await answer.text(), 'up');
+	});
+});
+
+describe('Saved market prices', () => {
+	const port = SYSTEMS.flatMap(({ objects }) => objects).find(
+		(object) => object.landable && Object.keys(marketOf(object)).length
+	);
+	const [good] = Object.keys(marketOf(port));
+	const row = { port: port.id, good, pressure: 0.5, at: new Date() };
+
+	test('stay as they are while the database can’t be read, and are read once it can', async (t) => {
+		t.mock.method(console, 'error', () => {});
+		t.after(() => database.reset());
+		database.reset();
+		database.rows.ov_markets = [row];
+		database.down = true;
+		const markets = new Markets();
+		await setImmediate();
+		assert.equal(markets.loaded, false);
+		await markets.save();
+		await markets.retry();
+		assert.equal(markets.loaded, false);
+		database.down = false;
+		await markets.retry(Date.now() + 60_000);
+		assert.equal(markets.loaded, true);
+		assert.deepEqual(database.writes, []);
+		const pressure = () => markets.pricesAt(port).find(({ id, good: g }) => (id ?? g) === good);
+		assert.ok(pressure().pressure > 0.4);
+		markets.trade(port, good, 1);
+		await markets.save();
+		assert.deepEqual(
+			database.writes.map(({ table }) => table),
+			['ov_markets']
+		);
+	});
+});
+
+describe('Equipment on a ship class that changes', () => {
+	const id = 'corvette';
+	/** A corvette with an outfit in every place it has, and its class then given less. */
+	function changed(t, changes) {
+		const ship = newShip(id);
+		const hardpoints = hardpointsOf(id);
+		const cheap = (mount) =>
+			Object.values(OUTFITS)
+				.filter((one) => one.mount === mount && canCarry(id, one))
+				.sort((a, b) => a.mass - b.mass)[0].id;
+		ship.mounts = hardpoints.map(({ mount }) => cheap(mount));
+		for (const one of Object.values(OUTFITS)) {
+			const more = { ...ship, outfits: [...ship.outfits, one.id] };
+			if (!one.mount && readFit(id, more)) ship.outfits.push(one.id);
+		}
+		assert.ok(readFit(id, ship) && ship.outfits.length);
+		const { specs } = SHIPS[id];
+		t.after(() => (SHIPS[id].specs = specs));
+		SHIPS[id].specs = { ...specs, ...changes(specs) };
+		return ship;
+	}
+	const pieces = ({ mounts, outfits }) => [...mounts, ...outfits].filter(Boolean).sort();
+
+	test('stays aboard where it fits, and the rest is left over', (t) => {
+		const ship = changed(t, ({ guns, upgradeSpace }) => ({
+			guns: guns - 1,
+			upgradeSpace: Math.round(upgradeSpace / 2)
+		}));
+		assert.equal(readFit(id, ship), null);
+		const { fit, left } = salvageFit(id, ship);
+		assert.ok(spaceUsed(fit) <= spaceOf(id, fit));
+		assert.ok(pieces(fit).length && left.length);
+		assert.deepEqual([...pieces(fit), ...left.map(({ id }) => id)].sort(), pieces(ship));
+	});
+	test('weapons keep their edition wherever they go', (t) => {
+		const ship = changed(t, ({ guns }) => ({ guns: guns - 1 }));
+		ship.editions = ship.mounts.map((outfit) => (outfit ? 'tuned' : null));
+		const { fit, left } = salvageFit(id, ship);
+		const aboard = fit.mounts.flatMap((outfit, i) => (outfit ? [fit.editions?.[i]] : []));
+		const loose = left.flatMap((one) => (OUTFITS[one.id].mount ? [one.edition] : []));
+		assert.ok([...aboard, ...loose].every((edition) => edition === 'tuned'));
+	});
+	test('goes into storage for the ship flown and those in a hangar, and is paid back past that', (t) => {
+		const ship = changed(t, ({ guns }) => ({ guns: guns - 1 }));
+		const at = { system: NEW_PILOT.system, port: NEW_PILOT.landed };
+		const saved = { ...NEW_PILOT, ship, hangar: [{ id: 'ship-1', ship, ...at }] };
+		const { save, removed } = readPilot(saved);
+		assert.ok(removed.length >= 2);
+		assert.equal(save.credits, NEW_PILOT.credits);
+		const all = [...pieces(save.ship), ...pieces(save.hangar[0].ship), ...removed.map((s) => s.id)];
+		assert.deepEqual(all.sort(), [...pieces(ship), ...pieces(ship)].sort());
+		assert.deepEqual(storedAt(save.storage, at.port), removed);
+		assert.deepEqual(readPilotSave(structuredClone(save)), save);
+		const full = Array.from({ length: MOST_SPARES }, () => ({ id: 'laser' }));
+		const paid = readPilotSave({ ...saved, storage: [{ ...at, spares: full }] });
+		const worth = removed.reduce((sum, spare) => sum + OUTFITS[spare.id].price, 0);
+		assert.equal(paid.credits, NEW_PILOT.credits + worth);
+		assert.equal(storedAt(paid.storage, at.port).length, MOST_SPARES);
+	});
+	test('is saved and told to the pilot once', async (t) => {
+		const ship = changed(t, ({ guns }) => ({ guns: guns - 1 }));
+		const pilot = { id: 'one', name: 'One', connected: true, guest: false, rights: [] };
+		storage.reset();
+		storage.pilots.set(pilot.id, { ...structuredClone(NEW_PILOT), introduced: true, ship });
+		const visit = async () => {
+			const sent = [];
+			const room = orbitalVelocity.createRoom({ send: (_, one) => sent.push(one), sendAll() {} });
+			room.join(pilot);
+			await setImmediate();
+			room.leave(pilot);
+			await setImmediate();
+			return sent.flatMap(({ type, notes }) => (type === 'missions' ? notes : []));
+		};
+		const [note, ...others] = await visit();
+		assert.match(note, /no longer fits/);
+		assert.deepEqual(others, []);
+		assert.deepEqual(await visit(), []);
+	});
+});
