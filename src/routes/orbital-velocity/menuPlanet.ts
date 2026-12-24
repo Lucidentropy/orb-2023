@@ -4,6 +4,7 @@ import {
 	STARTING_MOONLETS,
 	STARTING_SHELL
 } from '$lib/data/orbitalVelocity/lookTuning';
+import { MENU_SEEDS } from '$lib/data/orbitalVelocity/menuSeeds';
 import { NO_FEATURES, PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
 import { OPEN_RINGS } from '$lib/data/orbitalVelocity/systems/generate';
 import type { Planet, PlanetLook } from '$lib/types/orbitalVelocity';
@@ -34,8 +35,6 @@ const FADE_OUT_MS = 1800;
 const FADE_IN_MS = 2200;
 const CLOSEST = 6;
 
-/** Seeds go from 0 up to this, so they're short enough to write down. */
-export const MENU_SEEDS = 1000000;
 export const newMenuSeed = () => Math.floor(Math.random() * MENU_SEEDS);
 
 /**

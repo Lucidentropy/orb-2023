@@ -1,5 +1,6 @@
-import { android, barChart, car, database, film, history, sitemap, tasks, users } from 'svelte-awesome/icons';
+import { android, barChart, car, database, film, globe, history, sitemap, tasks, users } from 'svelte-awesome/icons';
 
+/** `ownerOnly` tabs are for the site's owner, not other admins or admin viewers. */
 export const DASHBOARD_TABS = [
 	{ href: '/admin/dashboard/analytics', label: 'Analytics', icon: barChart },
 	{ href: '/admin/dashboard/users', label: 'Users', icon: users },
@@ -9,5 +10,6 @@ export const DASHBOARD_TABS = [
 	{ href: '/admin/dashboard/orbot', label: 'Orbot', icon: android },
 	{ href: '/admin/dashboard/gta', label: 'GTA crew', icon: car },
 	{ href: '/admin/dashboard/pogotron', label: 'Pogotron', icon: film },
+	{ href: '/admin/dashboard/planets', label: 'Planets', icon: globe, ownerOnly: true },
 	{ href: '/admin/dashboard/sitemap', label: 'Site map', icon: sitemap }
 ];

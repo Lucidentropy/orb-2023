@@ -7,7 +7,7 @@ import { startWowRefreshSchedule } from '$lib/server/wow/schedule';
 import { startScreenshotSyncSchedule } from '$lib/server/steamScreenshots';
 import { ensureAnalyticsTable } from '$lib/server/analytics';
 import { startCachePurgeSchedule } from '$lib/server/cacheHandler';
-import { isAdminPath, isLocalOnlyPath, isLocalRequest, isLocalhostRequest, pathPermission } from '$lib/server/adminAccess';
+import { isAdminPath, isLocalOnlyPath, isLocalRequest, isLocalhostRequest, isOwner, isOwnerPath, pathPermission } from '$lib/server/adminAccess';
 import { SANDBOX_PATH } from '$lib/data/orbitalVelocity/screens';
 import { UUID } from '$lib/server/inputs';
 import { notFound } from '$lib/server/notFound';
@@ -81,6 +81,7 @@ export const handle: Handle = async ({ event, resolve }) => {
         if (!allowed) return notFound(event);
     }
 
+    if (isOwnerPath(event.route.id ?? '') && !isOwner(event)) return notFound(event);
     if (isLocalOnlyPath(event.route.id ?? '') && !isLocalhostRequest(event)) return notFound(event);
     if (pathname === SANDBOX_PATH && !isLocalhostRequest(event)) return notFound(event);
     const needed = pathPermission(event.route.id ?? '');

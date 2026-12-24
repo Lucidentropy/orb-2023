@@ -32,7 +32,7 @@
 	</PageHeader>
 
 	<nav class="tabs mb-8" aria-label="Dashboard sections">
-		{#each DASHBOARD_TABS as tab (tab.href)}
+		{#each DASHBOARD_TABS.filter((tab) => !tab.ownerOnly || data.owner) as tab (tab.href)}
 			{@const active = page.url.pathname.startsWith(tab.href)}
 			<a
 				href={tab.href}

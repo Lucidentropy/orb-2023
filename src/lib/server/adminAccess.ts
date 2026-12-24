@@ -2,6 +2,7 @@
 import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import type { RequestEvent } from '@sveltejs/kit';
+import { DASHBOARD_TABS } from '$lib/data/admin/dashboard';
 import { navItems } from '$lib/data/nav/navItems';
 import type { Permission } from '$lib/types/auth';
 
@@ -69,6 +70,19 @@ const matchesPath = (paths: string[], pathname: string) =>
 /** The permission a page or API needs beyond being signed in, if any. */
 export function pathPermission(pathname: string): Permission | null {
 	return PERMISSION_PATHS.find(([path]) => matchesPath([path], pathname))?.[1] ?? null;
+}
+
+const OWNER_PATHS = DASHBOARD_TABS.filter((tab) => tab.ownerOnly).map((tab) => tab.href);
+
+/** True for the site's owner, and for local requests with LOCAL_ADMIN on. */
+export function isOwner(
+	event: Pick<RequestEvent, 'locals' | 'request' | 'getClientAddress'>
+): boolean {
+	return event.locals.user?.role === 'owner' || isLocalRequest(event);
+}
+
+export function isOwnerPath(pathname: string): boolean {
+	return matchesPath(OWNER_PATHS, pathname);
 }
 
 export function isAdminPath(pathname: string): boolean {
