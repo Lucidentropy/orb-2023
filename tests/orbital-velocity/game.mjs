@@ -8,6 +8,7 @@ import { createServer } from 'vite';
 // config, .env, listening socket, file watcher, or connection to the site's DB.
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 const storagePath = path('./storage.mjs');
+const databasePath = path('./database.mjs');
 const kit = {
 	'$env/dynamic/private': 'export const env = {};',
 	'$env/static/private': 'export const DATABASE_URL = "";',
@@ -30,6 +31,8 @@ const vite = await createServer({
 		alias: {
 			'$lib/server/games/saves': storagePath,
 			'$lib/server/games/options': storagePath,
+			'$lib/server/db': databasePath,
+			'$lib/server/migrate': databasePath,
 			$lib: path('../../src/lib')
 		}
 	},
@@ -55,6 +58,7 @@ export const logic = (file) => load('/src/lib/orbitalVelocity/' + file + '.ts');
 export const page = (file) => load('/src/routes/orbital-velocity/' + file);
 export const server = (file) => load('/src/lib/server/games/' + file + '.ts');
 export const { storage } = await load('/tests/orbital-velocity/storage.mjs');
+export const { database } = await load('/tests/orbital-velocity/database.mjs');
 
 export function ship(changes = {}) {
 	return {

@@ -99,6 +99,11 @@
 				{ keys: ['N'], action: 'Target the closest ship that’s after you.' },
 				{ input: 'Click', action: 'Target a ship, planet or station.' },
 				{ input: 'Click a message', action: 'Target the ship it came from.' },
+				{
+					input: 'Click a message beacon',
+					action:
+						'Read what another pilot left there. Right-click open space to leave one of your own.'
+				},
 				{ input: 'Right-click', action: 'See what you can do with what’s under the pointer.' },
 				{
 					keys: ['Y'],

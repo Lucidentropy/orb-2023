@@ -48,6 +48,8 @@ interface RadarView {
 	/** The pilot's own ping on its way out, and the rocks one found ore in. */
 	ping?: { x: number; y: number; radius: number; reach: number };
 	lodes?: { x: number; y: number }[];
+	/** Message beacons. */
+	beacons?: { x: number; y: number }[];
 	/** The whale, and how much of it is in our space, 0 to 1. */
 	whale?: { x: number; y: number; heading: number; shown: number } | null;
 	/** Static from the system itself, 0 to 1: contacts jitter and drop out, and snow lies over them. */
@@ -128,6 +130,7 @@ export function drawRadar(
 		calm,
 		ping,
 		lodes = [],
+		beacons = [],
 		whale,
 		interference = 0
 	}: RadarView
@@ -184,6 +187,15 @@ export function drawRadar(
 	}
 	ctx.fillStyle = palette.fuel;
 	for (const { x, y } of lodes) ctx.fillRect(x * scale - 0.5, y * scale - 0.5, 1, 1);
+	ctx.strokeStyle = highlight;
+	for (const { x, y } of beacons) {
+		ctx.beginPath();
+		ctx.moveTo(x * scale - 2.5, y * scale);
+		ctx.lineTo(x * scale + 2.5, y * scale);
+		ctx.moveTo(x * scale, y * scale - 2.5);
+		ctx.lineTo(x * scale, y * scale + 2.5);
+		ctx.stroke();
+	}
 	const flicker = calm ? 0 : interference;
 	const noise = staticNoise();
 	const wander = () => (noise() * 2 - 1) * flicker * WANDER;

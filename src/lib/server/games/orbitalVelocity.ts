@@ -47,6 +47,7 @@ import {
 	taken
 } from '$lib/data/orbitalVelocity/missions';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
+import { BEACONS, beaconSpot, readBeaconText } from '$lib/data/orbitalVelocity/beacons';
 import { ANOMALIES, anomalyNear, rollAnomaly } from '$lib/data/orbitalVelocity/anomalies';
 import { whaleBeside } from '$lib/data/orbitalVelocity/whale';
 import { pingOf } from '$lib/data/orbitalVelocity/ping';
@@ -80,6 +81,7 @@ import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
 import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
+import { Beacons } from '$lib/server/games/ovBeacons';
 import { Markets } from '$lib/server/games/ovMarkets';
 import { SandboxRoom, type SandboxNews } from '$lib/server/games/sandboxRoom';
 import { getGameSave, writeGameSave } from '$lib/server/games/saves';
@@ -281,6 +283,10 @@ export const orbitalVelocity = {
 		let rolledAt = Date.now();
 		let ticks = 0;
 		const markets = new Markets(inSandbox);
+		const beacons = new Beacons(inSandbox, () => {
+			for (const system of new Set([...pilots.values()].map(({ system }) => system)))
+				if (system) sendBeacons(system.id);
+		});
 		const sandbox = inSandbox ? new SandboxRoom(followSandbox, room.players) : null;
 		let marketSavedAt = Date.now();
 		let board = boardTime(Date.now());
@@ -863,6 +869,37 @@ export const orbitalVelocity = {
 			);
 		}
 
+		/** Shows the message beacons in a system to everyone there, or to one pilot. */
+		function sendBeacons(system: string, only?: string): void {
+			const here = [...pilots].flatMap(([id, pilot]) => (pilot.system?.id === system ? [id] : []));
+			const message = { type: 'beacons', system, beacons: beacons.in(system) } as const;
+			room.sendAll(only ? [only] : here, message);
+		}
+
+		/** Leaves a message beacon where the pilot is, or takes one away. */
+		async function beacon(
+			{ id, name, guest, rights }: GamePlayer,
+			account: Account,
+			update: Record<string, unknown>
+		): Promise<void> {
+			if ('remove' in update) {
+				const system = await beacons.remove(update.remove, id, rights.includes('admin'));
+				return system ? sendBeacons(system) : refuse(id, 'That beacon couldn’t be removed');
+			}
+			const { system, ship } = pilots.get(id) ?? {};
+			const [x, y] = [finite(update.x), finite(update.y)];
+			if (!system || !ship || ship.landed || ship.jumping || x === null || y === null) return;
+			if (guest && !inSandbox) return refuse(id, 'Sign in to leave messages');
+			const text = readBeaconText(update.leave);
+			if (!text) return refuse(id, `Messages can be up to ${BEACONS.length} characters`);
+			if (!due(account, 'beacon', BEACONS.gap))
+				return refuse(id, 'You’ve only just left a message. Wait a few seconds');
+			const spot = beaconSpot(ship, { x, y }, statsOf(account.save!.ship).length / 2);
+			const left = await beacons.leave(system.id, { id, name }, text, spot);
+			if (typeof left === 'string') return refuse(id, left);
+			for (const changed of left) sendBeacons(changed);
+		}
+
 		/** Has an anomaly happen near someone who's flying in a system, if anyone is. */
 		function startAnomaly(system: StarSystem, id: AnomalyId): void {
 			const here = inSystem(system);
@@ -1224,6 +1261,7 @@ export const orbitalVelocity = {
 				// A game that has just connected starts from the save, with no change of ship to hear of.
 				if (account) account.swaps = 0;
 				if (pilot?.system) room.send(player.id, snapshot(pilot.system));
+				if (pilot?.system) sendBeacons(pilot.system.id, player.id);
 				if (account?.save) room.send(player.id, holdings(account.save));
 				if (account?.save) room.send(player.id, { type: 'escorts', escorts: account.save.escorts });
 				if (account && pilot) sendPort(player.id, account, pilot);
@@ -1261,6 +1299,7 @@ export const orbitalVelocity = {
 				if (update.type === 'escort') return escort(player.id, account, update);
 				if (update.type === 'survey') return survey(player.id, account, update.object);
 				if (update.type === 'ping') return ping(player.id, account);
+				if (update.type === 'beacon') return void beacon(player, account, update);
 				if (update.type === 'hangar') return hangar(player.id, account, update);
 				if (update.type === 'spares') return spares(player.id, account, update);
 				if (update.type === 'record')
@@ -1314,6 +1353,7 @@ export const orbitalVelocity = {
 				const from = system ?? previous?.from ?? null;
 				const pilot: Pilot = { ship, at: Date.now(), system, from };
 				pilots.set(player.id, pilot);
+				if (system && system !== previous?.system) sendBeacons(system.id, player.id);
 				remember(account, pilot, own);
 				// A jump takes a day, which may be one more than a mission had.
 				if (system && previous && !previous.system && previous.from && previous.from !== system) {
@@ -1364,6 +1404,7 @@ export const orbitalVelocity = {
 				if (now - marketSavedAt > MARKET_SAVE_MS) {
 					marketSavedAt = now;
 					void markets.save();
+					void beacons.retry();
 				}
 				if (boardTime(now) !== board) {
 					board = boardTime(now);

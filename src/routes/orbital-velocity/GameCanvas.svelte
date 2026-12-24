@@ -115,6 +115,7 @@
 		PayReason,
 		PlunderKind,
 		Asteroid,
+		Beacon,
 		CombatRecord,
 		EscortOffer,
 		EscortOrder,
@@ -226,6 +227,8 @@
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
 	import { Fishing } from './fishing';
+	import { BeaconField } from './beacons';
+	import BeaconWindow from './BeaconWindow.svelte';
 	import { Probes } from './probes';
 	import { lodeOf, npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
 	import { PingRings } from './pingRings';
@@ -253,6 +256,7 @@
 	import { EventLog, Radio, type EventWeight } from './messages';
 	import { GRAPH_WIDTH } from './frameGraph';
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
+	import { beaconSpot } from '$lib/data/orbitalVelocity/beacons';
 	import { cantTake, fill, fishFits, roomFor } from '$lib/data/orbitalVelocity/missions';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
@@ -540,6 +544,7 @@
 		| 'system'
 		| 'hail'
 		| 'report'
+		| 'beacon'
 		| 'status'
 		| 'online'
 		| 'sandbox'
@@ -632,6 +637,11 @@
 	const fishing = new Fishing();
 	/** How close to the bobber a click has to be, in pixels on screen. */
 	const BOBBER_REACH = 28;
+	const beacons = new BeaconField();
+	/** How close to a message beacon a click has to be, in pixels on screen. */
+	const BEACON_REACH = 24;
+	/** The beacon that's open, or null for a new one at a place. */
+	let beaconOpen = $state.raw<{ beacon: Beacon | null; x: number; y: number } | null>(null);
 	let pingRings: PingRings | null = null;
 	let whales: WhaleRenderer | null = null;
 	/** The whale that's in the system, one that was called up in the Sandbox, and where it is now. */
@@ -1134,7 +1144,7 @@
 	let dragged = false;
 	/** Where the mouse is over the view, in pixels. */
 	let pointer: { x: number; y: number } | null = null;
-	/** Whether the mouse is on a message that can be clicked to target who sent it, or on the bobber. */
+	/** Whether the mouse is on a message that can be clicked to target who sent it, on the bobber or on a beacon. */
 	let onMessage = $state(false);
 
 	/** What the view is centered on while editing, or null for the own ship. */
@@ -1187,6 +1197,7 @@
 		if (port || jump || event.button !== 0) return;
 		const { offsetX, offsetY } = event;
 		if (speakerAt(offsetX, offsetY) || onBobber(offsetX, offsetY)) return;
+		if (panel !== 'system' && beaconAt(offsetX, offsetY)) return;
 		if (panel !== 'system') {
 			// Holding a finger down opens the right-click menu instead.
 			if (event.pointerType !== 'mouse' || !effectsOf(ownShip).clickToFly) return;
@@ -1263,8 +1274,10 @@
 		if (onBobber(event.offsetX, event.offsetY)) return reelIn();
 		const { x, y } = toSystem(event.offsetX, event.offsetY);
 		const ship = shipAt(x, y);
+		const beacon = panel === 'system' ? null : beaconAt(event.offsetX, event.offsetY);
 		const object = objectUnder(event);
 		if (ship) aimAtShip(ship);
+		else if (beacon) openBeacon(beacon);
 		else if (object) aimAt(object);
 		else if (panel !== 'system' && effectsOf(ownShip).clickToFly)
 			flyTo(toSystem(event.offsetX, event.offsetY));
@@ -2390,6 +2403,34 @@
 		else reply('Nothing on the line');
 	}
 
+	const beaconAt = (x: number, y: number) =>
+		port || inHyperspace ? null : beacons.at(toSystem(x, y), BEACON_REACH / zoom.now);
+
+	function openBeacon(beacon: Beacon) {
+		beacons.markRead(beacon);
+		beaconOpen = { beacon, x: beacon.x, y: beacon.y };
+		panel = 'beacon';
+	}
+
+	/** Opens the window to write a message that's left at a place. */
+	function writeBeacon(place: { x: number; y: number }) {
+		if (port || jump) return;
+		if (condition.derelict) return reply(NO_POWER);
+		beaconOpen = { beacon: null, ...beaconSpot(me, place, lengthOf(me) / 2) };
+		panel = 'beacon';
+	}
+
+	function closeBeacon() {
+		press(() => (panel = null));
+	}
+
+	/** Reads out a message the ship has come close to, once nothing covers the box that says it. */
+	function passBeacons() {
+		if (port || menuOpen || mapOpen || (panel && panel !== 'sandbox')) return;
+		const beacon = beacons.passed(me, myId);
+		if (beacon) notify(`Message from ${beacon.name}: “${beacon.text}”`);
+	}
+
 	function stepFishing(dt: number) {
 		if (!fishing.busy) return;
 		if (port || jump || condition.derelict) return fishing.clear();
@@ -2696,6 +2737,12 @@
 				items.push({ label: `Send probe to ${past.name}`, action: () => launchProbe(past, place) });
 			if (effectsOf(ownShip).fishing)
 				items.push({ label: 'Cast line here', action: () => castLine(place) });
+			const beacon = beaconAt(x, y);
+			items.push(
+				beacon
+					? { label: 'Read message', action: () => openBeacon(beacon) }
+					: { label: 'Leave a message here', action: () => writeBeacon(place) }
+			);
 			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
 		}
 		if ((rights.edit || rights.test) && onShip)
@@ -2979,7 +3026,9 @@
 			const ship = shown.find(([id]) => id === data.id)?.[1];
 			if (ship && !inHyperspace) pings.send(data.id, ship, data.ping);
 		} else if (data.type === 'anomaly') startAnomaly(data.anomaly);
-		else if (data.type === 'whale') calledWhale = { ...data.visit, start: time.date() };
+		else if (data.type === 'beacons') {
+			if (data.system === system.id) beacons.receive(data.beacons);
+		} else if (data.type === 'whale') calledWhale = { ...data.visit, start: time.date() };
 		else if (data.type === 'port') {
 			market = data;
 			seenPrices = rememberPrices(seenPrices, data.port, data.prices, !trial);
@@ -3997,6 +4046,7 @@
 		shots.clear();
 		probes?.clear();
 		fishing.clear();
+		beacons.clear();
 		combat.clear();
 		wrecks.clear();
 		crates.clear();
@@ -5524,6 +5574,7 @@
 					shown: Math.max(0, 1 - Math.abs(whaleNow.depth) * 1.6)
 				},
 				lodes,
+				beacons: beacons.all,
 				scanMass,
 				scanFaction,
 				course: course && {
@@ -6078,6 +6129,7 @@
 					jumpOuts.addLights(stage, cx, cy, wide / 2, tall / 2);
 					probes?.addLights(stage, cx, cy, now / 1000);
 					fishing.draw(stage, cx, cy, me, near, isCalm());
+					if (!inHyperspace) beacons.draw(stage, cx, cy, near, time.now() / 1000, isCalm());
 					stage.translate(cx + me.x, cy + me.y);
 					shots.addFlashes(
 						stage,
@@ -6109,6 +6161,8 @@
 				}
 			lodes = inHyperspace || inPort ? [] : lodesFound();
 			if (lodes.length) drawLodes(marks, lodes, onScreen, near, palette.fuel);
+			if (!covered && !inHyperspace && !port)
+				beacons.drawNames(marks, onScreen, near, myId, palette);
 
 			const bars = hudBars(palette);
 			const layout = hudLayout(w, h, bars);
@@ -6142,6 +6196,7 @@
 				w < 640 ? icons : graphics.metrics ? GRAPH_WIDTH + 12 + (icons && icons + 24) : icons + 12
 			);
 			if (!inHyperspace) announceArrivals();
+			if (!inHyperspace) passBeacons();
 			if (events.caller && callerGone(events.caller)) events.endHail();
 			events.draw(
 				marks,
@@ -6182,7 +6237,10 @@
 					]
 				);
 			onMessage =
-				!!pointer && (speakerAt(pointer.x, pointer.y) !== null || onBobber(pointer.x, pointer.y));
+				!!pointer &&
+				(speakerAt(pointer.x, pointer.y) !== null ||
+					onBobber(pointer.x, pointer.y) ||
+					(panel !== 'system' && beaconAt(pointer.x, pointer.y) !== null));
 			if (graphics.metrics && !menuOpen)
 				stats.draw(
 					marks,
@@ -6475,6 +6533,22 @@
 			/>
 		{:else if panel === 'report'}
 			<ReportIssue context={reportContext} onclose={() => press(() => (panel = null))} />
+		{:else if panel === 'beacon' && beaconOpen}
+			{@const { beacon, x, y } = beaconOpen}
+			<BeaconWindow
+				{beacon}
+				mine={beacon?.by === myId}
+				admin={rights.admin}
+				onleave={(text) => {
+					ask({ type: 'beacon', leave: text, x, y });
+					closeBeacon();
+				}}
+				onremove={(id) => {
+					ask({ type: 'beacon', remove: id });
+					closeBeacon();
+				}}
+				onclose={closeBeacon}
+			/>
 		{:else if panel === 'hail' && hail}
 			<HailWindow
 				{hail}

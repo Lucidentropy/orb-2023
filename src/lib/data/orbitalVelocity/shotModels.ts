@@ -80,7 +80,7 @@ const fin = (outline: [number, number][], turns = CROSS, paint: ShotFin['paint']
 });
 
 /**
- * The model of every missile body, torpedo, mine and bomb, and of a fishing line's bobber. Along a body, 0 is the tip of the nose and
+ * The model of every missile body, torpedo, mine and bomb, and of a fishing line's bobber and a message beacon. Along a body, 0 is the tip of the nose and
  * 1 the tail, and across it 0.5 is the weapon's width, so one model suits every weapon that uses it.
  */
 export const SHOT_MODELS: Record<ShotModelId, ShotModel> = {
@@ -547,6 +547,55 @@ export const SHOT_MODELS: Record<ShotModelId, ShotModel> = {
 					sides: 5
 				};
 			})
+		]
+	},
+	beacon: {
+		centered: true,
+		roll: 0.4,
+		parts: [
+			{
+				lathe: [
+					[-0.2, 0.08],
+					[-0.16, 0.17],
+					[0.2, 0.17],
+					[0.26, 0.09]
+				],
+				paint: 'pale'
+			},
+			{
+				lathe: [
+					[-0.09, 0.185],
+					[0.03, 0.185]
+				],
+				paint: 'warhead'
+			},
+			{
+				lathe: [
+					[-0.42, 0.02],
+					[-0.2, 0.03]
+				],
+				paint: 'steel',
+				sides: 6
+			},
+			{ lathe: ball(0.075, 6), at: [0, 0.46, 0], paint: 'lamp' },
+			{
+				lathe: [
+					[0.26, 0.05],
+					[0.44, 0.02]
+				],
+				paint: 'dark',
+				sides: 6
+			},
+			fin(
+				[
+					[-0.08, 0.15],
+					[-0.08, 0.56],
+					[0.12, 0.56],
+					[0.12, 0.15]
+				],
+				[0, 90, 180, 270],
+				'steel'
+			)
 		]
 	},
 	drone: {

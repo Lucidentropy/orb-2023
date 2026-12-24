@@ -579,6 +579,16 @@ A ship with a **fishing rig** (`fishing-rig`, `effects.fishing`) can fish in spa
 - **Server:** the client sends `{ type: 'fish' }` for a catch. That's taken on trust like other things in space, with at least `FISHING.gap` ms between two. The server checks that the pilot is flying with a rig fitted and has room, and answers `{ type: 'caught', kept }`.
 - **On water worlds later:** `Fishing.cast` takes any place, so what's left is choosing where a line may land and what's caught there.
 
+## Message beacons
+
+Pilots can leave short messages in space for others to find, after the message beacons in TradeWars 2002. `BeaconField` in `beacons.ts` finds and draws them, `BeaconWindow.svelte` is for writing and reading, and the limits are in `BEACONS` (`src/lib/data/orbitalVelocity/beacons.ts`).
+
+- **Leaving one:** right-click open space, or hold a finger there, and pick **Leave a message here**. It's free, needs no outfit, and goes at most `reach` px past the ship's hull.
+- **Finding one:** they show in space with the name of who left them, and as a small cross on the radar. The first time a ship comes within `near` px, the message is read out in the box at the top. Clicking a beacon opens it at any time. Which ones have been read is kept in the browser.
+- **Limits:** 140 characters on one line, 5 out per pilot in all systems (another replaces their oldest), 20 per system, 10 seconds between two, and 30 days. Guests can read them but not leave any. `readBeaconText` takes out characters that are invisible or turn text around. Text and names are only ever drawn as text. There's no word filter.
+- **Removing one:** whoever left it gets **Take it back** in its window, and admins (`ov.admin`) get **Remove it** on anyone's.
+- **Server:** `Beacons` (`ovBeacons.ts`) keeps all of them in memory and in `ov_beacons`. The client sends `{ type: 'beacon', leave, x, y }` or `{ type: 'beacon', remove }`, and everyone in the system gets the whole list as `{ type: 'beacons', system, beacons }`, as does anyone who arrives. Removed and expired rows stay in the table, with who removed them. The Sandbox has its own, which are gone once everyone has left it.
+
 ## The player's escorts
 
 Hired and captured ships that fly with the player. Rules and numbers are in `hiredEscorts.ts` (`ESCORTS`); `escorts.ts` beside it is ship designs and has nothing to do with this.

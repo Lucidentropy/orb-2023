@@ -265,6 +265,9 @@ export type OrbitalVelocityClientMessage =
 	  }
 	/** The pilot has their ship back after losing it. */
 	| { type: 'respawned' }
+	/** Leaves a message beacon near the ship, or takes one away. */
+	| { type: 'beacon'; leave: string; x: number; y: number }
+	| { type: 'beacon'; remove: string }
 	/** The pilot's probes have covered a planet in the system they're in, which is taken on trust. */
 	| { type: 'survey'; object: string }
 	/** Asks who's playing and where they are. */
@@ -447,7 +450,22 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'anomaly'; anomaly: Anomaly }
 	/** The whale was called up, which only happens in the Sandbox. */
 	| { type: 'whale'; visit: WhaleVisit }
+	/** Every message beacon in the system the pilot is in, sent on arriving and when one changes. */
+	| { type: 'beacons'; system: string; beacons: Beacon[] }
 	| OvOutcome;
+
+/** A message that a pilot left floating in space. */
+export interface Beacon {
+	id: string;
+	/** The ID and name of who left it. */
+	by: string;
+	name: string;
+	text: string;
+	x: number;
+	y: number;
+	/** When it was left, in ms. */
+	at: number;
+}
 
 /** What a ship's radar ping can do. */
 export interface PingStats {
@@ -996,8 +1014,8 @@ export type ShotLook =
 /** What a missile's body looks like on its way. */
 export type MissileBody = 'standard' | 'micro' | 'dart' | 'cruise' | 'sprint' | 'warhead';
 
-/** Every model a shot can be drawn with: the missile bodies, and those of torpedoes, mines, bombs, drones and the bobber on a fishing line. */
-export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb' | 'drone' | 'sputnik';
+/** Every model a shot can be drawn with: the missile bodies, and those of torpedoes, mines, bombs, drones, the bobber on a fishing line and message beacons. */
+export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb' | 'drone' | 'sputnik' | 'beacon';
 
 /**
  * What a part of a shot's model is painted with. `warhead` is the weapon's own color, `lamp` a light
