@@ -760,7 +760,7 @@
 				ship: {
 					shield: condition.shield / (toughnessOf(ownShip).shield || 1),
 					hull: condition.health / (condition.hull || 1),
-					fuel: condition.fuel / fuelCapacityOf(ownShip),
+					fuel: condition.fuel / (fuelCapacityOf(ownShip) || 1),
 					heat: heatShare(condition.heat)
 				}
 			};
@@ -4202,6 +4202,7 @@
 		me.shipClass = id;
 		fitSent = false;
 		repair(null);
+		condition.refuel(ownShip);
 	}
 
 	function refit(fit: ShipFit) {

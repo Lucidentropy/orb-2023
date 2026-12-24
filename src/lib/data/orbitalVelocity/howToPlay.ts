@@ -3,7 +3,7 @@ import { FLEET } from './hangar';
 import { ESCORTS } from './hiredEscorts';
 import { RATINGS } from './law';
 import { MISSIONS } from './missions';
-import { BASE_FUEL, JUMP_FUEL } from './outfits';
+import { JUMP_FUEL } from './outfits';
 import { REGIONS } from './regions';
 import { SHIPS } from './ships';
 import { SYSTEMS } from './systems';
@@ -140,7 +140,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		points: [
 			[
 				'Fuel',
-				`A jump takes ${JUMP_FUEL} fuel, and a ship without extra tanks holds ${BASE_FUEL}, enough for ${Math.floor(BASE_FUEL / JUMP_FUEL)} jumps. An empty ship slowly gathers enough for one more, so you can’t get stuck for good.`
+				`A jump takes ${JUMP_FUEL} fuel, and how many a full ship is good for depends on the ship. Your first one is good for ${SHIPS.shuttle.specs.fuel}, fighters for fewer and explorers for a lot more, and fuel tanks add to that. An empty ship slowly gathers enough for one more, so you can’t get stuck for good.`
 			],
 			[
 				'The regions',

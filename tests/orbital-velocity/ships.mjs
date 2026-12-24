@@ -25,7 +25,6 @@ const {
 	readFit,
 	OUTFITS,
 	AFTERBURNER,
-	BASE_FUEL,
 	JUMP_FUEL,
 	fuelCapacityOf,
 	toughnessOf
@@ -52,6 +51,14 @@ function checkMeshes(ids, checkDesign) {
 		}
 	}
 }
+
+test('Every ship has a place on its model for each gun and turret it can carry', () => {
+	for (const { id, model, look, specs } of Object.values(SHIPS)) {
+		const { hardpoints } = atRest(model.build(look.details));
+		for (const kind of ['guns', 'turrets'])
+			assert.ok(hardpoints[kind].length >= specs[kind], `${id}: ${specs[kind]} ${kind}`);
+	}
+});
 
 test('Sund ships have working drives, weapon seats and finite triangles at every detail level', () => {
 	checkMeshes([
@@ -190,7 +197,7 @@ describe('Saved pilots and options', () => {
 	test('fuel is bounded after fitting, and non-finite fuel is discarded', () => {
 		const fit = { ...newShip('scout'), outfits: ['fuel-tank'] };
 		const read = (fuel) => readPilotSave({ ship: { ...fit, fuel } }).ship.fuel;
-		assert.equal(read(1e6), BASE_FUEL + OUTFITS['fuel-tank'].effects.fuel);
+		assert.equal(read(1e6), SHIPS.scout.specs.fuel * 100 + OUTFITS['fuel-tank'].effects.fuel);
 		assert.equal(read(-1), 0);
 		assert.equal(read(Infinity), undefined);
 	});
@@ -332,11 +339,29 @@ describe('Ship condition', () => {
 		c.burnJump();
 		assert.equal(c.fuel, 0);
 		c.refuel({ ...base, outfits: ['fuel-tank'] });
-		assert.ok(c.fuel > BASE_FUEL);
+		const full = SHIPS.scout.specs.fuel * 100;
+		assert.ok(c.fuel > full);
 		c.step(0, base);
-		assert.equal(c.fuel, BASE_FUEL);
+		assert.equal(c.fuel, full);
 		c.burnJump();
-		assert.equal(c.fuel, BASE_FUEL - JUMP_FUEL);
+		assert.equal(c.fuel, full - JUMP_FUEL);
+	});
+	test('a full ship makes as many jumps as its class says, and one more on each 100 of extra fuel', () => {
+		for (const id of ['shuttle', 'pathfinder']) {
+			const jumps = (fit) => {
+				const c = new Condition(fit);
+				let made = 0;
+				for (; c.canJump; made++) c.burnJump();
+				return made;
+			};
+			const { fuel } = SHIPS[id].specs;
+			assert.equal(jumps(newShip(id)), fuel);
+			const tank = { ...newShip(id), outfits: ['fuel-tank'] };
+			assert.equal(jumps(tank), fuel + OUTFITS['fuel-tank'].effects.fuel / 100);
+		}
+		assert.notEqual(SHIPS.shuttle.specs.fuel, SHIPS.pathfinder.specs.fuel);
+		for (const { id, special, specs } of Object.values(SHIPS))
+			if (!special) assert.ok(specs.fuel >= 2, id);
 	});
 	test('an empty tank gathers enough for one jump and no more', () => {
 		const ship = { ...newShip('scout'), fuel: 0 };

@@ -1600,13 +1600,12 @@ export const MOUNTS: Record<MountKind, string> = {
 	secondary: 'Secondary'
 };
 
-/** Fuel every ship carries before tanks, and what one jump burns. */
-export const BASE_FUEL = 400;
+/** What one jump burns. */
 export const JUMP_FUEL = 100;
 
-export function fuelCapacityOf(ship: ShipFit & { shipClass?: ShipClassId }): number {
-	return BASE_FUEL + effectsOf(ship).fuel;
-}
+/** The fuel a ship holds: enough for the jumps its class is good for, and whatever its tanks add. */
+export const fuelCapacityOf = (ship: ShipFit & { shipClass: ShipClassId }): number =>
+	SHIPS[ship.shipClass].specs.fuel * JUMP_FUEL + effectsOf(ship).fuel;
 
 /** How many passengers a ship has room for, cabins included. */
 export const passengerRoomOf = (ship: ShipFit & { shipClass: ShipClassId }): number =>

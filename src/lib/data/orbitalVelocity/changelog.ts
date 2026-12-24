@@ -26,7 +26,8 @@ export const CHANGELOG: Release[] = [
 			'The Cruiser has ten turrets instead of six. The Scout, Courier, Blockade runner and Battlecruiser are faster, and the Nacre and the Sounding carry fewer guns.',
 			'The Battlecruiser, Mantle, Nutcracker, Crucible, Longhaul and Sounding no longer launch fighters. The Picket flies only from carriers, so shipyards don’t sell it.',
 			'There are 46 more captains to run into, most of them rare, each in a ship you couldn’t meet before.',
-			'There’s a new capital ship, the Anvil. It’s Harrow Forge’s answer to the Dreadnought: the same size, with more hull and guns, less shield and fewer turrets. The Shoals Cooperative flies it, with Mortars for escorts.'
+			'There’s a new capital ship, the Anvil. It’s Harrow Forge’s answer to the Dreadnought: the same size, with more hull and guns, less shield and fewer turrets. The Shoals Cooperative flies it, with Mortars for escorts.',
+			'How far a ship can jump on full tanks depends on the ship. Fighters manage 2 or 3 jumps, a Shuttle 4, a Scout 10 and a Pathfinder 16.'
 		]
 	},
 	{
