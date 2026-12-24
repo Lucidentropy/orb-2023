@@ -16,6 +16,9 @@
 		speed: number;
 		/** The charge energy weapons fire on, 0 to 1, or null with none fitted. */
 		power: number | null;
+		/** How hot it is, 0 to 1. */
+		heat: number;
+		overheated: boolean;
 		/** Rounds left on each hardpoint, by its index, or null where the weapon doesn't use them. */
 		rounds: ({ left: number; most: number } | null)[];
 		/** How each escort in the system is doing, by its ID. */
@@ -370,6 +373,13 @@
 								now.power < 0.25
 							)}
 						{/if}
+						{@render bar(
+							'Heat',
+							now.heat,
+							1,
+							now.overheated ? `Overheated, ${percent(now.heat)}` : percent(now.heat),
+							now.overheated || now.heat > 0.85
+						)}
 						{@render bar(
 							'Speed',
 							now.speed,

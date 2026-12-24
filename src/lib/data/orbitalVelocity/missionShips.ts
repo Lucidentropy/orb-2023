@@ -1,4 +1,5 @@
 import type { HunterSquad } from './hunters';
+import { strengthOf } from './ships';
 
 /**
  * The ships missions bring in, like EV's `düde` classes: who a bounty is on, who has to be cleared
@@ -6,6 +7,12 @@ import type { HunterSquad } from './hunters';
  * here is only a stand-in, as each mission names its own.
  */
 export const MISSION_SQUADS = {
+	stray: {
+		id: 'stray',
+		leader: { name: 'A stray', ship: 'shuttle' },
+		wings: [],
+		callsign: 'Stray'
+	},
 	loner: {
 		id: 'loner',
 		leader: { name: 'A loner', ship: 'fighter' },
@@ -94,6 +101,14 @@ export const MISSION_SQUADS = {
 } satisfies Record<string, HunterSquad>;
 
 export type MissionSquadId = keyof typeof MISSION_SQUADS;
+
+/** What a squad counts for in a fight at the least, on the scale of `strengthOf`. */
+export function squadStrength({ leader, wings }: HunterSquad): number {
+	return wings.reduce(
+		(sum, { ship, count: [least] }) => sum + strengthOf(ship) * least,
+		strengthOf(leader.ship)
+	);
+}
 
 export const isMissionSquad = (value: unknown): value is MissionSquadId =>
 	typeof value === 'string' && Object.hasOwn(MISSION_SQUADS, value);

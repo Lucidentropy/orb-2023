@@ -298,6 +298,7 @@
 		partEffects,
 		SHIP_PARTS
 	} from '$lib/orbitalVelocity/combat';
+	import { heatEffects, heatShare, warm, warmByFiring } from '$lib/orbitalVelocity/heat';
 
 	const SEND_MS = 66;
 	const IDLE_SEND_MS = 1000;
@@ -534,11 +535,17 @@
 	const RESTORED_AFTER = 10;
 	/** Seconds a derelict own ship drifts without being hit before its power comes back. */
 	const DERELICT_FOR = 30;
+	/** Seconds that nobody goes for a ship that has just come back, unless it fires first. */
+	const LEFT_ALONE = 20;
+	/** How far off the edge of a port a tug leaves a destroyed ship. */
+	const TUG_ROOM = 60;
 	/** When the own ship started to break up, and whether its last blast has gone off. */
 	let breakingSince: number | null = null;
 	let ownGone = false;
 	/** When the own ship was last hit while derelict, and how fast it tumbles. */
 	let derelictHit = 0;
+	/** When others can go for the own ship again after it came back. */
+	let leftAloneUntil = 0;
 	const flares = new ImpactFlares();
 	/** What hits have left the ship with, as of the last frame, to say so when something new sets in. */
 	let ailed = new Set<AilmentKind>();
@@ -706,6 +713,8 @@
 				breaking: condition.breaking,
 				speed: Math.hypot(me.vx, me.vy),
 				power: magazine.capacity ? magazine.charge : null,
+				heat: heatShare(condition.heat),
+				overheated: condition.heat.over,
 				rounds: hardpointsOf(ownShip.shipClass).map((_, index) => magazine.roundsOf(index)),
 				escorts: combat.escortsNow()
 			});
@@ -742,8 +751,6 @@
 	let searchLeft = 0;
 	/** How close ships of a faction leave the pinging to one of them, in pixels. */
 	const SHARES_PING = 1500;
-	/** A cloak keeps running on empty tanks for now, like jumping does. */
-	const CLOAK_NEEDS_FUEL = false;
 	const crates = new Crates();
 	/** Tons the server has been asked to take aboard and hasn't answered for yet. */
 	let scooping = 0;
@@ -788,8 +795,6 @@
 	let gratis = false;
 	/** Every ship has Fade for now, to test it, until it's sold somewhere. */
 	const EVERYONE_FADES = true;
-	/** Running out of rounds or power doesn't stop the own ship firing yet, while how it looks is tested. */
-	const AMMO_STOPS_FIRING = false;
 	const condition = new Condition(saved.ship);
 	const wires = new Wireframes();
 	/** Whether the server has been told what the ship is fitted with. */
@@ -797,7 +802,6 @@
 	/** The last change of ships at a yard that the server told of, which updates say they know of. */
 	let shipSwap = 0;
 	/** Jumps as soon as the next system has loaded. */
-	let jumpWhenReady = false;
 	/** Pixels from a targeted gateway where its other side starts loading. */
 	const GATE_PRELOAD = 1200;
 	/** The gateway that the ship goes into once the system behind it has loaded. */
@@ -1426,9 +1430,10 @@
 		if (cycler) stepCycler(cycler);
 		const armed = cycler ? [cycler] : weaponsOn(ownShip);
 		const ails = ailing(condition);
+		const heat = heatEffects(condition.heat);
 		const idle = away || condition.derelict || ails.offline || combat.spectated;
 		const weapons = idle ? [] : armed;
-		shots.reloadScale = partEffects(condition.parts).reload * ails.reload;
+		shots.reloadScale = partEffects(condition.parts).reload * heat.reload;
 		shots.jitter = ails.scrambled * SCRAMBLED_AIM;
 		malfunctions.jammed = ails.scrambled * 0.8;
 		const kinds = new Set(Object.keys(condition.ailments) as AilmentKind[]);
@@ -1469,36 +1474,35 @@
 			guns: keys.fire,
 			secondaries: launches,
 			allows: ({ weapon }: MountedWeapon) => !(weapon.repairs && fixed),
-			loaded: (mounted: MountedWeapon) =>
-				!!cycler ||
-				(!AMMO_STOPS_FIRING && mounted.mount !== 'secondary') ||
-				magazine.loaded(mounted)
+			loaded: (mounted: MountedWeapon) => !!cycler || magazine.loaded(mounted)
 		};
 		const launching = weapons.some(
 			({ weapon, index }) => weapon.secondary && !weapon.repairs && launches(index)
 		);
+		if (keys.fire || launching) leftAloneUntil = 0;
 		if (cloak.on && (keys.fire || launching)) dropCloak('Firing gives you away');
 		shots.fire(me, weapons, trigger, dt, scene.asteroids, (weapon, shot) =>
 			ships.muzzle(myId, me, weapon, shot)
 		);
 		slotsTapped.length = 0;
 		if (!cycler) {
-			for (const index of magazine.watch(shots, weapons, dt))
+			for (const index of magazine.watch(shots, weapons, dt, heat.power))
 				if (magazine.roundsOf(index)) spentRounds[index] = (spentRounds[index] ?? 0) + 1;
+			warmByFiring(condition.heat, magazine.drawn);
 			for (const index of magazine.emptied())
-				notify(
-					`The ${(mountName(ownShip, index) ?? 'weapon').toLowerCase()} is out of rounds` +
-						(AMMO_STOPS_FIRING || secondaries.includes(index)
-							? ''
-							: '. Firing anyway while ammunition is being tested')
-				);
+				notify(`The ${(mountName(ownShip, index) ?? 'weapon').toLowerCase()} is out of rounds`);
 		}
 		showHits(shots.step(dt, scene.asteroids), true);
 		stepProbes(dt);
 		stepCrates(dt);
 		stepPings(dt);
 		const foe: Foe | null =
-			away || fade.hidden || (cloak.hidden && !spotted) || !canTarget(me) || condition.breaking
+			away ||
+			fade.hidden ||
+			(cloak.hidden && !spotted) ||
+			!canTarget(me) ||
+			condition.breaking ||
+			time.now() < leftAloneUntil
 				? null
 				: {
 						id: myId,
@@ -1739,6 +1743,7 @@
 				shield: hundredths(condition.shield / (toughnessOf(ownShip).shield || 1)),
 				hull: hundredths(condition.health / (condition.hull || 1)),
 				fuel: Math.round(condition.fuel),
+				heat: hundredths(heatShare(condition.heat)),
 				x: Math.round(me.x),
 				y: Math.round(me.y),
 				speed: Math.round(Math.hypot(me.vx, me.vy))
@@ -1756,7 +1761,7 @@
 			Object.assign(me, { vx: 0, vy: 0 });
 		},
 		spectate: (on) => (combat.spectated = on),
-		waiting: () => (jumpWhenReady || !!gateAhead) && !!spare && !spare.scene.ready
+		waiting: () => (!!jump?.waiting || !!gateAhead) && !!spare && !spare.scene.ready
 	});
 	let timeNote = $derived(
 		time.busy
@@ -1890,7 +1895,7 @@
 				},
 				jumpDistance: () => jumpDistanceOf(ownShip),
 				jump: startJump,
-				jumping: () => !!jump || jumpWhenReady || !!gateAhead,
+				jumping: () => !!jump || !!gateAhead,
 				aim: aimAtShip,
 				quarry() {
 					const ship = inReach().find(([id]) => id === targetShip)?.[1];
@@ -2105,6 +2110,7 @@
 		if (malfunctions.down('afterburner'))
 			return reply('The afterburner sputters and won’t light. The internals need fixing');
 		if (condition.fuel < 1) return reply('No fuel for the afterburner');
+		if (condition.heat.over) return reply('Too hot to light the afterburner');
 		autopilot = null;
 		boosting = true;
 	}
@@ -2113,9 +2119,27 @@
 		if (keys.boost && !boostHeld) boost();
 		boostHeld = keys.boost;
 		if (!keys.boost) boosting = false;
+		if (boosting && condition.heat.over) {
+			boosting = false;
+			notify('Too hot, and the afterburner cuts out', 'alert');
+		}
 		if (!boosting || condition.burnAfterburner(dt)) return;
 		boosting = false;
 		notify('Out of fuel, and the afterburner dies');
+	}
+
+	/** Vents the ship's coolant, and most of its heat with it. */
+	function flushCoolant() {
+		if (port || jump) return;
+		if (condition.derelict) return reply(NO_POWER);
+		const share = effectsOf(ownShip).coolantFlush;
+		if (!share) return reply('No coolant flush fitted');
+		if (!condition.heat.now) return reply('The ship is cold already');
+		reply(
+			condition.flush(share)
+				? 'Coolant vented'
+				: `The coolant flush is ready again in ${Math.ceil(condition.flushRest)} s`
+		);
 	}
 
 	/** Launches the ship's fighters or drones to fly with it, or calls them back. */
@@ -2604,7 +2628,6 @@
 				port = target;
 				condition.refuel(ownShip);
 			}
-			jumpWhenReady = false;
 			releaseKeys();
 			boosting = false;
 			repair();
@@ -2661,7 +2684,6 @@
 		if (!to || !exit) return reply('Nothing comes back out of this one');
 		if (approach(gate, me) === 'far') return reply(`Fly back into ${gate.name} to go through`);
 		prepare(to);
-		jumpWhenReady = false;
 		gateAhead = gate;
 		gateExit = exit;
 		checkGate();
@@ -2687,7 +2709,7 @@
 		const exits = exitsOf(target);
 		if (target.adrift || exits.length !== 1) return;
 		const to = findSystem(exits[0].system);
-		if (to && !jumpWhenReady) prepare(to);
+		if (to) prepare(to);
 	}
 
 	/** Everything from the server other than where the ships are. */
@@ -3338,8 +3360,7 @@
 		if (cloak.step(dt, device)) slipAway();
 		if (!cloak.on || !device) return;
 		condition.fuel = Math.max(0, condition.fuel - device.fuel * dt);
-		if (CLOAK_NEEDS_FUEL && device.fuel && condition.fuel <= 0)
-			return dropCloak('Out of fuel, and the cloak drops');
+		if (device.fuel && condition.fuel <= 0) return dropCloak('Out of fuel, and the cloak drops');
 		if (device.dropsShield) condition.shield = 0;
 		else if (device.shield) {
 			condition.shield -= toughnessOf(ownShip).shield * device.shield * dt;
@@ -3607,12 +3628,18 @@
 
 	/** Loads the next system ahead of time, so that the jump doesn't have to wait for it. */
 	function setRoute(next: StarSystem[]) {
-		if (next[0] !== route[0]) jumpWhenReady = false;
+		if (jump && next[0] !== jump.to && jump.cancel()) {
+			jump = null;
+			reply('Jump called off');
+		}
 		route = next;
-		if (next.length && !gateAhead) prepare(next[0]);
+		if (next.length && !gateAhead && !jump) prepare(next[0]);
 	}
 
-	/** Sets off on the course if the ship can jump from here, once the next system has loaded. Otherwise the course stays set. Calls off a jump that's only just begun. */
+	const NO_JUMP_FUEL =
+		'Not enough fuel to jump. Land to fill up, buy some from a ship, or wait for the drive to gather a jump’s worth';
+
+	/** Sets off on the course if the ship can jump from here. Otherwise the course stays set. Calls off a jump that's only just begun. */
 	function startJump() {
 		mapOpen = false;
 		focusGame();
@@ -3622,32 +3649,17 @@
 			reply('Jump called off');
 			return;
 		}
-		if (jumpWhenReady) {
-			jumpWhenReady = false;
-			return reply('Jump called off');
-		}
 		if (condition.derelict) return reply(NO_POWER);
 		if (ailing(condition).grounded)
 			return reply('The jump drive is being held. No hyperspace until it clears');
 		if (!course) return reply('Pick a system on the map first (M)');
 		if (port) return reply(`Course set for ${course.name}. Take off to jump`);
+		if (!condition.canJump) return reply(NO_JUMP_FUEL);
 		if (distanceToJumpRange(me, jumpDistanceOf(ownShip))) return;
-		prepare(course);
-		if (spare?.scene.ready) beginJump(course);
-		else jumpWhenReady = true;
-	}
-
-	/** Starts a jump that was waiting for the next system to load, unless the ship has left jump range. */
-	function checkJump() {
-		if (!jumpWhenReady || !course || !spare?.scene.ready) return;
-		jumpWhenReady = false;
-		if (jumpAnywhere || !distanceToJumpRange(me, jumpDistanceOf(ownShip))) beginJump(course);
-		jumpAnywhere = false;
+		beginJump(course);
 	}
 
 	/** Skips the rest of the course, from wherever the ship is, for testers. */
-	let jumpAnywhere = false;
-
 	function jumpToEnd() {
 		const end = route.at(-1);
 		if (!end || jump) return;
@@ -3655,16 +3667,12 @@
 		focusGame();
 		if (port) land();
 		route = [end];
-		prepare(end);
-		jumpAnywhere = true;
-		jumpWhenReady = true;
-		checkJump();
+		beginJump(end);
 	}
 
+	/** The ship stops and turns while the next system loads, so that it can't drift out of jump range. */
 	function beginJump(course: StarSystem) {
-		if (condition.fuel < JUMP_FUEL)
-			notify('Not enough fuel for a hyperjump. Jumping anyway while fuel is being tested');
-		condition.burnJump();
+		prepare(course);
 		const { runningJump, jumpTime } = malfunctions.down('jump')
 			? { runningJump: false, jumpTime: 1 }
 			: effectsOf(ownShip);
@@ -3673,7 +3681,8 @@
 				jumpDistance: jumpDistanceOf(ownShip),
 				calm: isCalm(),
 				running: runningJump,
-				time: jumpTime
+				time: jumpTime,
+				ready: () => spare?.system === course && spare.scene.ready
 			})
 		);
 	}
@@ -3723,6 +3732,7 @@
 		const before = jump.phase;
 		jump.step(dt, statsOf(ownShip));
 		if (jump.phase === before) return;
+		if (jump.phase === 'launch') condition.burnJump();
 		if (jump.phase === 'launch' || jump.phase === 'enter') combat.jumpOut();
 		if (jump.phase === 'tunnel') {
 			for (const id of combat.strand()) loseEscort(id, 'had no power and was left behind');
@@ -4065,11 +4075,11 @@
 	/** The systems the pilot was told are offline. */
 	let offline: ShipSystem[] = [];
 	/** What the pilot has been warned about, until it's better again. */
-	const warned = { shield: false, hull: false };
+	const warned = { shield: false, hull: false, heat: false };
 	/** The share of the hull under which it's failing. */
 	const HULL_FAILING = 0.25;
 
-	/** Warns once when the shield goes down and when the hull is nearly gone. */
+	/** Warns once when the shield goes down, when the hull is nearly gone and when the ship overheats. */
 	function warnOfDamage() {
 		const most = toughnessOf(ownShip);
 		const [shield, hull] = [condition.shield / (most.shield || 1), condition.health / most.health];
@@ -4078,6 +4088,10 @@
 			warned.shield = true;
 			notify('The shield is down', 'alert');
 		}
+		const { over } = condition.heat;
+		if (over && !warned.heat && !condition.derelict)
+			notify('Overheated. Weapon power won’t recharge until the ship cools down', 'alert');
+		warned.heat = over;
 		if (condition.derelict || hull > HULL_FAILING + 0.1) warned.hull = false;
 		else if (hull < HULL_FAILING && !warned.hull) {
 			warned.hull = true;
@@ -4090,10 +4104,11 @@
 		const ails = ailing(condition);
 		if (ails.offline) return 'Weapons offline';
 		if (ails.grounded) return 'Jump drive held';
+		if (condition.heat.over) return 'Overheated';
 		if (offline.length) return `${SYSTEM_NAMES[offline[0]]} offline`;
 		if (condition.health < condition.hull * HULL_FAILING) return 'Hull failing';
 		if (toughnessOf(ownShip).shield && condition.shield <= 0) return 'Shield down';
-		return ails.overheated ? 'Weapons overheated' : null;
+		return heatEffects(condition.heat).hot ? 'Running hot' : null;
 	}
 
 	/** Follows the whale, and says so when it comes up or is gone. */
@@ -4146,13 +4161,13 @@
 		if (!kind.scheduled && kind.says && started.pilot === myId) notify(kind.says);
 	}
 
-	/** What the system itself does to the ship: stars heat its weapons, and ion storms scramble it now and then. */
-	function stepHazards() {
+	/** What the system itself does to the ship: stars heat it, and ion storms scramble it now and then. */
+	function stepHazards(dt: number) {
 		if (condition.derelict) return;
 		const over = system.objects.some(
 			(object) => isSun(object) && Math.hypot(object.x - me.x, object.y - me.y) < object.radius
 		);
-		if (over) afflict(condition, HAZARDS.star.effect);
+		if (over) warm(condition.heat, condition.heat.base * HAZARDS.star.heat * dt);
 		if (!effectsIn(system.id, Date.now()).interference) {
 			nextGust = null;
 			return;
@@ -4223,6 +4238,36 @@
 		ownGone = false;
 	}
 
+	/** Gets the own ship going again with badly damaged internals, and whoever was after it leaves. */
+	function comeBack(now: number) {
+		repair(magazine.left, WRECKED_INTERNALS);
+		combat.callOff();
+		for (const { id, ships: wanted, shipsDone } of holdings.missions)
+			if (wanted && !shipsDone && questsHere.has(`target:${id}`))
+				notify(`${wanted.name} has gone, but will be in ${system.name} the next time you come here`);
+		leftAloneUntil = now + LEFT_ALONE * 1000;
+	}
+
+	/** Leaves the own ship beside the closest port that lets it land, if the system has one. Returns the port. */
+	function towToPort(): SystemObject | null {
+		const place = closestLandable(
+			system.objects.filter((object) => object.landable && !landingBlock(object)),
+			me
+		);
+		if (!place) return null;
+		const angle = Math.atan2(me.x - place.x, place.y - me.y);
+		const off = place.radius + lengthOf(me) / 2 + TUG_ROOM;
+		const { vx, vy } = motionOf(place);
+		Object.assign(me, {
+			x: place.x + Math.sin(angle) * off,
+			y: place.y - Math.cos(angle) * off,
+			vx,
+			vy
+		});
+		aimAt(place);
+		return place;
+	}
+
 	/** Has the own ship lose power when its hull runs out, break up when it takes more, and come back after. */
 	function checkOwnShip(now: number) {
 		if (!condition.derelict) return;
@@ -4232,12 +4277,18 @@
 				notify('The ship is breaking up', 'alert');
 			} else if (now - breakingSince > RESTORED_AFTER * 1000) {
 				record('lost');
-				repair(magazine.left, WRECKED_INTERNALS);
+				comeBack(now);
 				Object.assign(me, { vx: 0, vy: 0 });
-				notify('Your ship was destroyed. Ships can’t be lost yet, so here it is again', 'alert');
+				const place = towToPort();
+				notify(
+					place
+						? `Your ship was destroyed. Ships can’t be lost yet, so a tug has brought it to ${place.name}. Land there to repair`
+						: 'Your ship was destroyed. Ships can’t be lost yet, so here it is again',
+					'alert'
+				);
 			}
 		} else if (now - derelictHit > DERELICT_FOR * 1000) {
-			repair(magazine.left, WRECKED_INTERNALS);
+			comeBack(now);
 			notify('Power is back on, but the internals are badly damaged. Get to a port', 'alert');
 		}
 	}
@@ -4552,7 +4603,7 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, Y, B, F, G, E, R, T, P, N, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, Y, B, F, G, E, R, T, P, V, N, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (intro) return false;
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
@@ -4569,6 +4620,7 @@
 			r: sendPing,
 			t: sendEscorts,
 			p: probeAhead,
+			v: flushCoolant,
 			n: targetHostile,
 			c: () => toggleStatus('ship'),
 			i: () => toggleStatus('missions'),
@@ -4658,11 +4710,10 @@
 			me.y += vy * dt + (port.y - vy * dt - me.y) * glide;
 			return;
 		}
-		checkJump();
 		checkGate();
 		sunshine = sunshineAt(system.objects, me.x, me.y);
 		condition.step(dt, ownShip, sunshine);
-		if (!jump) stepHazards();
+		if (!jump) stepHazards(dt);
 		malfunction(dt);
 		if (fade.step(dt)) combat.forget();
 		stepCloak(dt);
@@ -4684,7 +4735,7 @@
 		}
 		stepBoost(dt);
 		const parts = partEffects(condition.parts);
-		const { turn } = parts;
+		const turn = parts.turn * heatEffects(condition.heat).turn;
 		const drive = parts.drive * ailing(condition).drive;
 		const whole = statsOf(ownShip);
 		const flown = {
@@ -4799,7 +4850,9 @@
 	 */
 	function hudLayout(w: number, h: number, bars: HudBar[]): HudLayout {
 		const wanted = Math.min(options.current.hudSize * HUD_NORMAL, w / HUD_ROOM);
-		const count = bars.filter(({ label }) => label !== 'Systems').length + 1;
+		// Room for the two that come and go, so the rest keeps its size.
+		const lasting = bars.filter(({ label }) => label !== 'Systems' && label !== 'Heat');
+		const count = lasting.length + 2;
 		return layoutHud(wanted, h - (boxed ? 0 : barHeight), radarSize(w), count, {
 			gap: HUD_GAP,
 			seam: HUD_SEAM,
@@ -4816,14 +4869,14 @@
 				value: condition.shield,
 				most: shield,
 				color: palette.shield,
-				warns: true
+				warns: 'empty'
 			},
 			{
 				label: 'Hull',
 				value: condition.health,
 				most: health,
 				color: palette.hull,
-				warns: true,
+				warns: 'empty',
 				note: condition.breaking ? 'Breaking up' : condition.derelict ? 'No power' : undefined
 			},
 			{
@@ -4842,7 +4895,7 @@
 				value: working,
 				most: 1,
 				color: palette.hull,
-				warns: true,
+				warns: 'empty',
 				note: `${PART_NAMES[worst]} ${Math.round(working * 100)}%`
 			});
 		if (magazine.capacity)
@@ -4851,7 +4904,7 @@
 				value: magazine.charge,
 				most: 1,
 				color: palette.power,
-				warns: true,
+				warns: 'empty',
 				note: magazine.charge ? `${Math.round(magazine.charge * 100)}%` : 'Stalled'
 			});
 		bars.push({
@@ -4861,6 +4914,17 @@
 			color: palette.power,
 			note: pingRest ? '' : 'R'
 		});
+		// Last, so that nothing above it moves when it comes and goes.
+		const hot = heatShare(condition.heat);
+		if (hot > 0)
+			bars.push({
+				label: 'Heat',
+				value: hot,
+				most: 1,
+				color: palette.heat,
+				warns: 'full',
+				note: condition.heat.over ? 'Overheated' : `${Math.round(hot * 100)}%`
+			});
 		return bars;
 	}
 
@@ -4909,7 +4973,9 @@
 					? 'Landed'
 					: away
 						? `${Math.round(away).toLocaleString()} to jump range`
-						: 'Ready to jump (J)'
+						: condition.canJump
+							? 'Ready to jump (J)'
+							: 'Not enough fuel'
 		};
 	}
 
@@ -5074,7 +5140,9 @@
 	): number {
 		const lines: string[] = [];
 		if (jump) {
-			if (jump.hint) lines.push(jump.hint);
+			const done = Math.floor((spare?.scene.progress ?? 0) * 100);
+			if (jump.waiting) lines.push(`Plotting the jump to ${jump.to.name} · ${done}%`);
+			else if (jump.hint) lines.push(jump.hint);
 		} else if (!port) {
 			if (target) lines.push(targetHint(target, me, reachFor(target)));
 			for (const { planet, cover } of probes?.underWay() ?? [])
@@ -5085,9 +5153,6 @@
 			if (beyond) {
 				const done = Math.floor((spare?.scene.progress ?? 0) * 100);
 				lines.push(`Opening the way to ${beyond.name} · ${done}%`);
-			} else if (course && jumpWhenReady) {
-				const done = Math.floor((spare?.scene.progress ?? 0) * 100);
-				lines.push(`Plotting the jump to ${course.name} · ${done}%`);
 			} else if (course) {
 				const later = route.length > 1 ? ` · ${route.length - 1} more after that` : '';
 				lines.push(jumpHint(course, me, jumpDistanceOf(ownShip)) + later);
@@ -6196,6 +6261,9 @@
 			<button class="game-btn-secondary" {@attach hold('fire')}>Fire</button>
 			{#if effectsOf(ownShip).afterburner}
 				<button class="game-btn-secondary" {@attach hold('boost')}>Boost</button>
+			{/if}
+			{#if effectsOf(ownShip).coolantFlush}
+				<button class="game-btn-secondary" onclick={() => press(flushCoolant)}>Cool</button>
 			{/if}
 			<button class="game-btn-secondary" onclick={() => press(sendPing)}>Ping</button>
 			<button class="game-btn-secondary" onclick={() => press(selectNext)}>Target</button>

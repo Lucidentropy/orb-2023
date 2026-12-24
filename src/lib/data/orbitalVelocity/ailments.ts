@@ -54,14 +54,6 @@ export const AILMENTS: Record<AilmentKind, EffectLook> = {
 		shape: SHAPES.bolt,
 		tone: '#73ccff'
 	},
-	overheat: {
-		name: 'Overheated',
-		about: 'Your weapons are slow to reload.',
-		starts: 'Weapons are overheating and slow to reload',
-		does: 'Overheats weapons',
-		shape: SHAPES.gauge,
-		tone: '#ff9440'
-	},
 	slow: {
 		name: 'Held back',
 		about: 'Something has hold of your ship. It’s slower and speeds up less.',
@@ -120,6 +112,20 @@ export const OTHER_EFFECTS = {
 		shape: SHAPES.flame,
 		tone: '#ff6a3d'
 	},
+	hot: {
+		name: 'Running hot',
+		about:
+			'Weapons reload slower, the ship turns slower, and the shield and weapon power are slower to come back.',
+		shape: SHAPES.gauge,
+		tone: '#ff9440'
+	},
+	overheated: {
+		name: 'Overheated',
+		about:
+			'Weapon power doesn’t come back, weapons are very slow to reload and the afterburner won’t light until the ship cools to 70%.',
+		shape: SHAPES.gauge,
+		tone: '#ff5a2a'
+	},
 	sunshine: { name: 'Close to a star', shape: SHAPES.sun, tone: '#ffd24d' },
 	truce: { name: 'Truce', shape: SHAPES.truce, tone: '#ffffff' }
 };
@@ -131,6 +137,6 @@ export const HAZARDS = {
 		every: [20, 45] as [number, number],
 		effect: { kind: 'scramble', seconds: 5, strength: 0.55 } as const
 	},
-	/** Flying right over a star heats the weapons for as long as the ship is there, and a little after. */
-	star: { effect: { kind: 'overheat', seconds: 2 } as const }
+	/** Flying right over a star heats the ship by this share of what its class holds, each second. */
+	star: { heat: 0.3 }
 };

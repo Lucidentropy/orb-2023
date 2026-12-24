@@ -2,13 +2,14 @@ import { AILMENTS, OTHER_EFFECTS, type EffectNow } from '$lib/data/orbitalVeloci
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { scoopRate } from '$lib/data/orbitalVelocity/stars';
 import type { Toughness } from '$lib/orbitalVelocity/combat';
+import { heatEffects, heatShare } from '$lib/orbitalVelocity/heat';
 import type { AilmentKind, FactionId } from '$lib/types/orbitalVelocity';
 
 /** Sunshine that's worth an icon. */
 const LEAST_SUNSHINE = 0.03;
 
 interface Circumstances {
-	ship: Pick<Toughness, 'ailments' | 'burning'>;
+	ship: Pick<Toughness, 'ailments' | 'burning' | 'heat'>;
 	/** How much light reaches a fuel scoop, or 0 without one. */
 	sunshine: number;
 	/** Factions that leave the pilot alone for a while, with the seconds left. */
@@ -40,6 +41,15 @@ export class ActiveEffects {
 				good: false,
 				left: ship.burning.left,
 				full: 0
+			});
+		if (heatEffects(ship.heat).hot)
+			effects.push({
+				id: 'heat',
+				...OTHER_EFFECTS[ship.heat.over ? 'overheated' : 'hot'],
+				good: false,
+				left: null,
+				full: 0,
+				note: `${Math.round(heatShare(ship.heat) * 100)}%`
 			});
 		if (sunshine > LEAST_SUNSHINE) {
 			const times = scoopRate(sunshine).toFixed(1);

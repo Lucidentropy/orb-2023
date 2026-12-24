@@ -8,6 +8,21 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.63',
+		date: '2026-12-23',
+		changes: [
+			'Ships heat up. Lasers heat them the most, and a hot ship reloads, recharges and turns slower. One that overheats gets no weapon power and can’t use its afterburner until it cools down. Other ships overheat too.',
+			'There are four new outfits against heat: a heat sink, radiators, reflective plating, and a coolant flush that you set off with V.',
+			'Weapons stop when they run out of power or ammo. Power that runs out stays out for 3 seconds, and weapons fire again once a quarter of it is back.',
+			'You can’t jump without the fuel for it, and a cloak that burns fuel drops when the tank is empty. A ship without enough for a jump slowly gathers enough for one.',
+			'When your ship is destroyed, whoever did it leaves and a tug brings the ship to the closest port that lets you land. Nobody goes for you for 20 seconds, unless you fire first. Ships you have a bounty on are there again the next time you come to the system.',
+			'There are easier bounties for small craft, on a single shuttle. Jobs with ships that are more than yours can handle say so.',
+			'Pressing J always starts the jump. The ship stops first and waits while the next system is plotted, so it can’t drift too close to the star to jump. Calling a jump off costs no fuel.',
+			'The shipyard asks before it takes your ship in trade, and no longer opens on the Onesie.',
+			'On a phone, nothing covers the map when it opens.'
+		]
+	},
+	{
 		version: 'v0.004.62',
 		date: '2026-12-23',
 		changes: [

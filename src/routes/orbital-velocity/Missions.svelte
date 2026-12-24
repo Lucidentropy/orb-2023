@@ -150,7 +150,7 @@
 				<div class="flex flex-col items-start gap-3">
 					<EntryDetails
 						name={picked.title}
-						tags={tagsOf(picked)}
+						tags={tagsOf(picked, pilot.ship.shipClass)}
 						description={picked.description}
 						facts={factsOf(picked, pilot.day)}
 					/>

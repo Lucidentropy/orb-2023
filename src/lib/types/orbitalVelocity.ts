@@ -975,7 +975,6 @@ export interface ShotModel {
 /** What a hit can do to a ship for a while, besides damage. */
 export type AilmentKind =
 	| 'emp'
-	| 'overheat'
 	| 'slow'
 	| 'interdict'
 	| 'scramble'
@@ -984,10 +983,10 @@ export type AilmentKind =
 	| 'disrupt';
 
 /**
- * What a weapon leaves a ship with. EMP takes its weapons offline, overheating makes them slow to
- * fire and drains their power, slow holds back its engines, an interdictor keeps it out of
- * hyperspace, and a scrambler fuzzes its instruments and throws off its aim. Corrosion eats its
- * hull, a leak loses it fuel and some thrust, and a disrupted shield loses more to each hit.
+ * What a weapon leaves a ship with. EMP takes its weapons offline, slow holds back its engines, an
+ * interdictor keeps it out of hyperspace, and a scrambler fuzzes its instruments and throws off its
+ * aim. Corrosion eats its hull, a leak loses it fuel and some thrust, and a disrupted shield loses
+ * more to each hit.
  */
 export interface WeaponEffect {
 	kind: AilmentKind;
@@ -1196,6 +1195,8 @@ export interface Weapon {
 	/** Keeps burning on a bare hull: this much hull damage in all, over `seconds`. */
 	burn?: { seconds: number; hull: number };
 	effect?: WeaponEffect;
+	/** Heat a hit adds to the ship, on top of what its damage does. */
+	heat?: number;
 	/** Pulls what it hits toward the ship that fired, in tons times pixels per second for each hit. */
 	tractor?: number;
 	/** Mends the ship it's pointed at instead of harming it, this much for each hit. */
@@ -1309,6 +1310,10 @@ export type OutfitId =
 	| 'repulsor'
 	| 'reactive-armor'
 	| 'hardened-circuits'
+	| 'heat-sink'
+	| 'radiators'
+	| 'reflective-plating'
+	| 'coolant-flush'
 	| 'inertialess-drive'
 	| 'running-start'
 	| 'fold-coil'
@@ -1450,6 +1455,13 @@ export interface OutfitEffects {
 	jam?: Jamming;
 	/** The share of each kind of damage that the ship shrugs off, where 0.25 is a quarter less. */
 	resist?: Partial<Record<DamageType, number>>;
+	/** Shares added to how much heat the ship holds and how fast it cools, where 0.1 is 10% more. */
+	heatRoom?: number;
+	cooling?: number;
+	/** The share of the heat from hits that the ship shrugs off. */
+	heatResist?: number;
+	/** V gets rid of this share of the ship's heat at once. */
+	coolantFlush?: number;
 }
 
 /** How a cloaking device works, each drawback its own switch as in EV Nova. */

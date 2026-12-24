@@ -21,6 +21,7 @@ export interface HudPalette {
 	afterburner: string;
 	/** The charge that energy weapons fire on. */
 	power: string;
+	heat: string;
 	/** A bar that's nearly empty. */
 	low: string;
 	/** Something damaged, but still working. */
@@ -46,6 +47,7 @@ const TOKENS: Record<keyof HudPalette, [string, string]> = {
 	fuel: ['--game-fuel', '#7ee08a'],
 	afterburner: ['--game-afterburner', '#ff6a3d'],
 	power: ['--game-power', '#c79bff'],
+	heat: ['--game-heat', '#ff9440'],
 	low: ['--orb-danger', '#e05a5a'],
 	warning: ['--orb-warning', '#ffc44d'],
 	disabled: ['--game-disabled', '#9b9da1'],
@@ -80,8 +82,9 @@ const ROW = 27;
 const PICTURE = 84;
 /** A bar is cut into this many blocks. */
 const BLOCKS = 20;
-/** Below this share, a bar that warns turns red. */
+/** Below this share a bar that warns when empty turns red, and above this one a bar that warns when full. */
 const LOW = 0.25;
+const HIGH = 0.85;
 
 export interface HudBar {
 	label: string;
@@ -90,8 +93,8 @@ export interface HudBar {
 	color: string;
 	/** Shown in place of the number. */
 	note?: string;
-	/** Turns red when it's nearly empty. */
-	warns?: boolean;
+	/** Which end is bad: it turns red when it's nearly empty, or nearly full. */
+	warns?: 'empty' | 'full';
 }
 
 export interface HudTarget {
@@ -101,8 +104,8 @@ export interface HudTarget {
 	wire: Float32Array | null;
 	/** Who it flies for, or who runs it. Empty for a place nobody does. */
 	owner: string;
-	/** How much shield and hull it has left, 0 to 1, for a ship that has been in a fight. */
-	condition?: { shield: number; hull: number } | null;
+	/** How much shield and hull it has left and how hot it is, 0 to 1, for a ship that has been in a fight. */
+	condition?: { shield: number; hull: number; heat?: number } | null;
 	/** The color it's shown in, for stars. */
 	tone?: string;
 	/** It's shooting at the player. */
@@ -181,7 +184,7 @@ export function drawBars(
 	bars.forEach(({ label, value, most, color, note, warns }, i) => {
 		const top = y + 6 + i * ROW;
 		const share = most ? Math.min(1, Math.max(0, value / most)) : 0;
-		const low = !!warns && share < LOW;
+		const low = (warns === 'empty' && share < LOW) || (warns === 'full' && share > HIGH);
 		caption(ctx, label, x + PAD, top + 12, palette);
 		ctx.font = `14px ${palette.letters}`;
 		ctx.textAlign = 'right';
@@ -355,7 +358,7 @@ function drawSubject(
 	ctx.fillStyle = mood;
 	ctx.fillText(detail, middle, top + picture + 42 + more, width - PAD * 2);
 	if (condition) {
-		// Its shield over its hull, as two thin bars.
+		// Its shield over its hull as two thin bars, and how hot it is as a thinner one under them.
 		const wide = width - PAD * 2;
 		const rows: [number, string][] = [
 			[condition.shield, palette.shield],
@@ -368,6 +371,10 @@ function drawSubject(
 			ctx.fillStyle = color;
 			ctx.fillRect(x + PAD, y, wide * Math.max(0, Math.min(1, share)), 4);
 		});
+		if (condition.heat) {
+			ctx.fillStyle = condition.heat > HIGH ? palette.low : palette.heat;
+			ctx.fillRect(x + PAD, top + picture + 63 + more, wide * Math.min(1, condition.heat), 2);
+		}
 	}
 	ctx.restore();
 	return height;

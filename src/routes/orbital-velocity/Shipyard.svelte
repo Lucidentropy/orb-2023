@@ -142,11 +142,15 @@
 	/** The kept ship that the pilot has asked to sell, until they say they mean it. */
 	let selling = $state<string | null>(null);
 
+	/** The ship the pilot has asked to trade theirs in for, until they say they mean it. */
+	let trading = $state<ShipClassId | null>(null);
+
 	let chosen = $state<ShipClassId | null>(null);
 	let ship = $derived(
 		kept
 			? SHIPS[kept.ship.shipClass]
 			: (ships.find(({ id }) => id === chosen) ??
+					ships.find(({ id }) => id !== current && shipPrice(id) >= shipPrice(current)) ??
 					ships.find(({ id }) => id !== current) ??
 					ships[0])
 	);
@@ -267,6 +271,7 @@
 	}
 
 	function buy() {
+		trading = null;
 		chosen = ship.id;
 		onswap(ship.id);
 	}
@@ -676,13 +681,29 @@
 					{@const cant = full
 						? `You own ${FLEET.most} ships, and can’t own more`
 						: cantCarry(holdings, newShip(ship.id))}
-					<button class="game-btn-primary" disabled={!!blocked} onclick={buy}>
-						Buy the {ship.name.toLowerCase()}
-					</button>
-					{#if onhangar}
-						<button class="game-btn-secondary" disabled={!!blocked || !!cant} onclick={buyToo}>
-							Buy it for {formatCredits(askingPrice(ship.id))} and keep your {yours}
+					{#if trading === ship.id && !blocked}
+						<p class="m-0 text-orb-highlight">
+							Trade in your {yours} and everything on it for the {ship.name.toLowerCase()}?
+						</p>
+						<div class="flex gap-2">
+							<button class="game-btn-primary flex-1" onclick={buy}>Trade it in</button>
+							<button class="game-btn-secondary flex-1" onclick={() => (trading = null)}>
+								Keep it
+							</button>
+						</div>
+					{:else}
+						<button
+							class="game-btn-primary"
+							disabled={!!blocked}
+							onclick={() => (trading = ship.id)}
+						>
+							Buy the {ship.name.toLowerCase()}
 						</button>
+						{#if onhangar}
+							<button class="game-btn-secondary" disabled={!!blocked || !!cant} onclick={buyToo}>
+								Buy it for {formatCredits(askingPrice(ship.id))} and keep your {yours}
+							</button>
+						{/if}
 					{/if}
 					<p class="m-0 text-sm text-orb-muted">
 						It comes with its own weapons. Yours go with the old ship, which the yard takes in for

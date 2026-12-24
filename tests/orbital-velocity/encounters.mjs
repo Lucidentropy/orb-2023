@@ -8,7 +8,7 @@ const { changeSpares, readSpareChange, readStorage, stacked, storedAt } = await 
 const { gearOf } = await data('plunder');
 const { cargoSpaceOf, heldTons } = await data('missions');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
-const { hardpointsOf, OUTFITS, spareMass } = await data('outfits');
+const { hardpointsOf, JUMP_FUEL, OUTFITS, spareMass } = await data('outfits');
 const { FACTIONS } = await data('factions');
 const { SHIPS } = await data('ships');
 const { SYSTEMS } = await data('systems/index');
@@ -16,6 +16,7 @@ const languages = await data('languages');
 const { turnAt } = await data('barLife');
 const { AILMENTS } = await data('ailments');
 const { afflict, ailing, mend, recover, takeHit, wholeParts } = await logic('combat');
+const { coldHeat, flushHeat, heatEffects, heatSpecs, warm } = await logic('heat');
 const { ActiveEffects } = await page('activeEffects.ts');
 const { Condition } = await page('shipCondition.ts');
 const { orbitalVelocity } = await server('orbitalVelocity');
@@ -84,9 +85,9 @@ describe('Stars', () => {
 		const own = { ...newShip('shuttle'), outfits: ['fuel-scoop'] };
 		const filled = (sunshine) => {
 			const condition = new Condition(own);
-			condition.fuel = 0;
+			condition.fuel = JUMP_FUEL;
 			condition.step(1, own, sunshine);
-			return condition.fuel;
+			return condition.fuel - JUMP_FUEL;
 		};
 		close(filled(0), OUTFITS['fuel-scoop'].effects.fuelRegen);
 		close(filled(1), filled(0) * scoopRate(1));
@@ -206,6 +207,7 @@ describe('Effects of hits', () => {
 		ailments: {},
 		burning: { left: 0, rate: 0 },
 		mass: 50,
+		heat: coldHeat(heatSpecs({ shield: 0, health: 1000 })),
 		...changes
 	});
 	const most = { shield: 0, health: 1000, shieldRecharge: 0, healthRepair: 0 };
@@ -243,6 +245,25 @@ describe('Effects of hits', () => {
 		close(shielded.shield, 90);
 		takeHit(shielded, hits('disrupt'));
 		close(shielded.shield, 75);
+	});
+	test('lasers heat a ship, half as much through its shield, and slugs do not', () => {
+		const laser = { damage: { shield: 10, hull: 10 }, type: 'energy' };
+		const [bare, shielded, shot] = [target(), target({ shield: 100 }), target()];
+		takeHit(bare, laser);
+		takeHit(shielded, laser);
+		takeHit(shot, { ...laser, type: 'kinetic' });
+		assert.ok(bare.heat.now > 0);
+		close(shielded.heat.now, bare.heat.now / 2);
+		assert.equal(shot.heat.now, 0);
+	});
+	test('an overheated ship gets no power until it has cooled well down', () => {
+		const { heat } = target();
+		warm(heat, heat.room * 2);
+		assert.ok(heat.over && heatEffects(heat).power === 0);
+		flushHeat(heat, 0.25);
+		assert.ok(heat.over);
+		flushHeat(heat, 0.25);
+		assert.ok(!heat.over && heatEffects(heat).power === 1);
 	});
 	test('icons count down from the time each effect started with', () => {
 		const active = new ActiveEffects();

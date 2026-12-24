@@ -49,6 +49,7 @@
 		['--game-fuel', 'Fuel'],
 		['--game-afterburner', 'Fuel while the afterburner burns'],
 		['--game-power', 'Weapon power'],
+		['--game-heat', 'Heat'],
 		['--game-disabled', 'Ships without power'],
 		['--game-radar-ship', 'Radar: ships'],
 		['--game-radar-object', 'Radar: planets and stations'],
@@ -130,10 +131,11 @@
 			drawBars(
 				ctx,
 				[
-					{ label: 'Shield', value: 22, most: 30, color: palette.shield, warns: true },
-					{ label: 'Hull', value: 8, most: 40, color: palette.hull, warns: true },
+					{ label: 'Shield', value: 22, most: 30, color: palette.shield, warns: 'empty' },
+					{ label: 'Hull', value: 8, most: 40, color: palette.hull, warns: 'empty' },
 					{ label: 'Fuel', value: 300, most: 400, color: palette.fuel, note: '3 jumps' },
-					{ label: 'Power', value: 0.8, most: 1, color: palette.power, warns: true }
+					{ label: 'Power', value: 0.8, most: 1, color: palette.power, warns: 'empty' },
+					{ label: 'Heat', value: 0.4, most: 1, color: palette.heat, warns: 'full', note: '40%' }
 				],
 				place,
 				palette

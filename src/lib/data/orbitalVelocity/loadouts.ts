@@ -262,6 +262,10 @@ function poolOf(list: OutfitId[], kit: Kit): OutfitId[] {
 export const fitRandom = (id: string): Random =>
 	seededRandom(Number(id.replace(/\D/g, '')) * 7919 + 13);
 
+/** Armed ships from this tier up have a heat sink this often. */
+const SINKS_FROM = 4;
+const SINKS = 0.4;
+
 /**
  * The weapons on a ship that nobody is playing: as many and as good as its tier and role give it,
  * as far as there's room. `random` should come from the ship's own ID, so that everyone sees the
@@ -355,9 +359,10 @@ export function npcFit(
 			editions[at] = (mount !== 'heavy' && edition) || null;
 		}
 	});
+	const cooled = ship.tier >= SINKS_FROM && armed.gun + armed.turret > 0 && random() < SINKS;
 	return {
 		mounts,
-		outfits: [],
+		outfits: cooled ? ['heat-sink'] : [],
 		...(editions.some(Boolean) && { editions: mounts.map((_, i) => editions[i] ?? null) })
 	};
 }

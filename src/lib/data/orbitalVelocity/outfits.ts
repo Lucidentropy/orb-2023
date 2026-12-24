@@ -1,3 +1,4 @@
+import { heatSpecs, type HeatSpecs } from '$lib/orbitalVelocity/heat';
 import { applyCodexEdits } from './codexEdits';
 import type {
 	CloakEffect,
@@ -860,7 +861,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Scorcher launcher',
 		description:
-			'Incendiary missiles. On bare hull they start a fire and leave its weapons overheated and slow to reload.',
+			'Incendiary missiles. They heat up whatever they hit, and start a fire on bare hull.',
 		mass: 0,
 		price: 88000,
 		sizeClass: 'light',
@@ -1159,6 +1160,53 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		mount: null,
 		weapon: null,
 		effects: { resist: { emp: 0.6 } }
+	},
+	'heat-sink': {
+		id: 'heat-sink',
+		group: 'defense',
+		name: 'Heat sink',
+		description:
+			'Blocks of metal that soak up heat, so the ship holds half as much again before it overheats. All of it still has to cool off afterward.',
+		mass: 4,
+		price: 24000,
+		mount: null,
+		weapon: null,
+		effects: { heatRoom: 0.5 }
+	},
+	radiators: {
+		id: 'radiators',
+		group: 'defense',
+		name: 'Radiators',
+		description: 'Fins that glow a dull red and cool the ship half as fast again.',
+		mass: 4,
+		price: 30000,
+		mount: null,
+		weapon: null,
+		effects: { cooling: 0.5 }
+	},
+	'reflective-plating': {
+		id: 'reflective-plating',
+		group: 'defense',
+		name: 'Reflective plating',
+		description:
+			'Polished plates that send a third of the heat from lasers and plasma back out. The damage still gets through.',
+		mass: 6,
+		price: 52000,
+		mount: null,
+		weapon: null,
+		effects: { heatResist: 0.35 }
+	},
+	'coolant-flush': {
+		id: 'coolant-flush',
+		group: 'defense',
+		name: 'Coolant flush',
+		description:
+			'Press V to vent hot coolant into space, and most of the ship’s heat with it. The tank takes 40 seconds to fill again.',
+		mass: 3,
+		price: 38000,
+		mount: null,
+		weapon: null,
+		effects: { coolantFlush: 0.8 }
 	},
 	'inertialess-drive': {
 		id: 'inertialess-drive',
@@ -1568,6 +1616,9 @@ export function canCarry(id: ShipClassId, { needs, effects, onlyOn }: Outfit): b
 export const AFTERBURNER = {
 	/** Fuel it burns each second, out of the same tanks as jumps. */
 	fuel: 5,
+	/** Heats the ship by this share of what its class holds each second, but never past `hottest`. */
+	heat: 0.12,
+	hottest: 0.5,
 	/** Multiplies the ship's acceleration and top speed. */
 	acceleration: 3,
 	speed: 1.7,
@@ -1830,7 +1881,11 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		space: 0,
 		cargo: 0,
 		cloakEscorts: false,
-		resist: {} as Partial<Record<DamageType, number>>
+		resist: {} as Partial<Record<DamageType, number>>,
+		heatRoom: 0,
+		cooling: 0,
+		heatResist: 0,
+		coolantFlush: 0
 	};
 	for (const { effects } of fitted(ship)) {
 		all.afterburner ||= effects.afterburner ?? false;
@@ -1871,6 +1926,10 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.space += effects.space ?? 0;
 		all.cargo += effects.cargo ?? 0;
 		all.cloakEscorts ||= effects.cloakEscorts ?? false;
+		all.heatRoom += effects.heatRoom ?? 0;
+		all.cooling += effects.cooling ?? 0;
+		all.heatResist = 1 - (1 - all.heatResist) * (1 - (effects.heatResist ?? 0));
+		all.coolantFlush = Math.max(all.coolantFlush, effects.coolantFlush ?? 0);
 		// Two of the same stack as shares of what's left, so nothing ever reaches all of it.
 		for (const [type, share] of Object.entries(effects.resist ?? {}) as [DamageType, number][])
 			all.resist[type] = 1 - (1 - (all.resist[type] ?? 0)) * (1 - share);
@@ -1891,6 +1950,10 @@ export function toughnessOf(
 		shieldRecharge: shieldRecharge + extra.shieldRecharge
 	};
 }
+
+/** How a ship deals with heat. It goes by the shield and hull of its class, so boosters and plating add no room for it. */
+export const heatSpecsOf = (ship: ShipFit & { shipClass: ShipClassId }): HeatSpecs =>
+	heatSpecs(SHIPS[ship.shipClass].specs, effectsOf(ship));
 
 /** What a pilot's ship weighs with everything on it, in tons. */
 export function massOf(ship: SavedShip): number {

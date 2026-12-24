@@ -19,6 +19,7 @@ const SHAPES = {
 	cloak:
 		'M1 12C4 7 8 4.5 12 4.5S20 7 23 12c-3 5-7 7.5-11 7.5S4 17 1 12zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
 	probe: 'M12 1l4 6v8H8V7zM1 8h5.5v6H1zM17.5 8H23v6h-5.5zM9 16.5h6L17 23H7z',
+	heat: 'M10 2h4v11.3a5.5 5.5 0 1 1-4 0zM11.3 6v8.6a3.2 3.2 0 1 0 1.4 0V6zM16 3h4v2h-4zM16 7h3v2h-3zM16 11h4v2h-4z',
 	map: 'M1 4l7-2.5v18L1 22zM9.5 1.5l5 2.5v18l-5-2.5zM16 4l7-2.5v18L16 22z',
 	crew: 'M12 1a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM4 23v-5c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5v5z',
 	crate:
@@ -38,6 +39,10 @@ const DRAWN: [keyof OutfitEffects, Shape][] = [
 	['clearsInterference', 'jammer'],
 	['health', 'armor'],
 	['resist', 'armor'],
+	['heatResist', 'armor'],
+	['heatRoom', 'heat'],
+	['cooling', 'heat'],
+	['coolantFlush', 'heat'],
 	['shield', 'shield'],
 	['shieldRecharge', 'shield'],
 	['healthRepair', 'repair'],

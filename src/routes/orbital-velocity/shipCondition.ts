@@ -2,6 +2,7 @@ import {
 	AFTERBURNER,
 	effectsOf,
 	fuelCapacityOf,
+	heatSpecsOf,
 	JUMP_FUEL,
 	massOf,
 	toughnessOf
@@ -20,6 +21,7 @@ import {
 	type PartHealth,
 	type Toughness
 } from '$lib/orbitalVelocity/combat';
+import { coldHeat, flushHeat, warm, type Heat } from '$lib/orbitalVelocity/heat';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { scoopRate } from '$lib/data/orbitalVelocity/stars';
@@ -28,6 +30,10 @@ import type { SavedShip, Weapon } from '$lib/types/orbitalVelocity';
 /** Damage for each pixel per second that a collision changes the ship's speed by, past the first few. */
 const BUMP_DAMAGE = 0.04;
 const HARMLESS_BUMP = 50;
+/** Fuel the jump drive gathers each second by itself with less than a jump's worth left, so that nobody is stranded. */
+const TRICKLE = 0.5;
+/** Seconds a coolant flush takes to be ready again. */
+const FLUSH_REST = 40;
 
 /** How much shield and hull a ship has left, and how well its parts work. */
 export class Condition implements Toughness {
@@ -42,9 +48,13 @@ export class Condition implements Toughness {
 	stalled = 0;
 	ailments: Ailments = {};
 	burning = { left: 0, rate: 0 };
+	heat: Heat;
+	/** Seconds until a coolant flush is ready. */
+	flushRest = 0;
 	mass = 1;
 
 	constructor(ship: SavedShip) {
+		this.heat = coldHeat(heatSpecsOf(ship));
 		this.restore(ship);
 		this.fuel = ship.fuel ?? fuelCapacityOf(ship);
 	}
@@ -56,6 +66,8 @@ export class Condition implements Toughness {
 		Object.assign(this, { ailments: {}, burning: { left: 0, rate: 0 }, mass: massOf(ship) });
 		this.parts = { ...wholeParts(), internals };
 		this.strain = freshStrain(shield);
+		this.heat = coldHeat(heatSpecsOf(ship));
+		this.flushRest = 0;
 	}
 
 	/** The hull is gone and the ship has no power. */
@@ -72,10 +84,13 @@ export class Condition implements Toughness {
 		const most = toughnessOf(ship);
 		this.hull = most.health;
 		this.mass = massOf(ship);
+		Object.assign(this.heat, heatSpecsOf(ship));
+		this.flushRest = Math.max(0, this.flushRest - dt);
 		recover(this, most, dt);
 		const scooped = effectsOf(ship).fuelRegen * scoopRate(sunshine);
 		const leaked = LEAKS.fuel * ailing(this).leaking;
-		this.fuel = Math.max(0, Math.min(fuelCapacityOf(ship), this.fuel + (scooped - leaked) * dt));
+		const gathered = scooped + (this.canJump ? 0 : TRICKLE);
+		this.fuel = Math.max(0, Math.min(fuelCapacityOf(ship), this.fuel + (gathered - leaked) * dt));
 	}
 
 	/** Fills the tanks, as ports do. */
@@ -83,15 +98,30 @@ export class Condition implements Toughness {
 		this.fuel = fuelCapacityOf(ship);
 	}
 
-	/** Burns a jump's fuel. Jumping on an empty tank is still allowed for now. */
+	/** Whether there's enough fuel for a jump. */
+	get canJump(): boolean {
+		return this.fuel >= JUMP_FUEL;
+	}
+
+	/** Burns a jump's fuel. */
 	burnJump(): void {
 		this.fuel = Math.max(0, this.fuel - JUMP_FUEL);
 	}
 
-	/** Burns fuel for `dt` seconds of afterburner. Returns whether there's any left. */
+	/** Burns fuel for `dt` seconds of afterburner, and heats the ship. Returns whether there's any fuel left. */
 	burnAfterburner(dt: number): boolean {
+		const { heat } = this;
+		if (heat.now < heat.base * AFTERBURNER.hottest) warm(heat, heat.base * AFTERBURNER.heat * dt);
 		this.fuel = Math.max(0, this.fuel - AFTERBURNER.fuel * dt);
 		return this.fuel > 0;
+	}
+
+	/** Vents `share` of the heat, unless the coolant isn't back yet. Returns whether it did. */
+	flush(share: number): boolean {
+		if (this.flushRest > 0) return false;
+		flushHeat(this.heat, share);
+		this.flushRest = FLUSH_REST;
+		return true;
 	}
 
 	/** Takes a weapon's hit, less whatever the ship's outfits shrug off. Returns whether the shield or the hull took it. */

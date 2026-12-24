@@ -72,6 +72,8 @@ const CHARGE = 2.5;
 const REFILL = 10;
 /** Seconds before the charge starts to refill once it has run out. */
 const STALL = 3;
+/** The share of a full charge that has to be back after running out before anything fires on it again. */
+const RESTART = 0.25;
 /** Seconds a ship sticks to holding back a weapon because others are too close to the blast. */
 const DOUBT: [number, number] = [0.6, 1.4];
 
@@ -106,7 +108,8 @@ const between = ([low, high]: [number, number]) => low + Math.random() * (high -
 /**
  * Rounds in each launcher and the charge that energy, thermal and EMP weapons fire on. A launcher
  * carries more rounds on a longer ship, and the charge holds `CHARGE` seconds of steady fire from
- * every power weapon at once and refills in `REFILL`, after a wait of `STALL` if it ran out.
+ * every power weapon at once and refills in `REFILL`. If it runs out, it waits `STALL` before it
+ * refills, and nothing fires on it until it's back to `RESTART`.
  * Weapons that need neither never run out.
  */
 export class Magazine {
@@ -121,6 +124,10 @@ export class Magazine {
 	private readonly least: number;
 	/** Seconds until the charge starts to refill. */
 	private stalled = 0;
+	/** Whether it ran out and hasn't got back to `RESTART` yet. */
+	private flat = false;
+	/** The share of a full charge that was fired off in the last `watch`. */
+	drawn = 0;
 	/** Hardpoints whose rounds ran out since `emptied` was last asked. */
 	private spent: number[] = [];
 
@@ -172,7 +179,10 @@ export class Magazine {
 	/** Whether a weapon still has something to fire. */
 	loaded({ index, weapon }: MountedWeapon): boolean {
 		if (this.rounds[index] !== undefined) return this.rounds[index] > 0;
-		return !this.capacity || !drawsPower(weapon) || this.power >= powerOf(weapon);
+		const cost = drawsPower(weapon) ? powerOf(weapon) : 0;
+		if (!this.capacity || !cost) return true;
+		// A weapon that costs more than the ship can hold fires on a full charge.
+		return !this.flat && this.power >= Math.min(cost, this.capacity);
 	}
 
 	/** The launchers that ran out since the last time. */
@@ -194,21 +204,29 @@ export class Magazine {
 		}
 		this.power = this.capacity;
 		this.stalled = 0;
+		this.flat = false;
 	}
 
 	/** Uses up charge, and stalls it when what's left can't fire anything. */
 	private draw(cost: number): void {
 		if (!cost || this.stalled) return;
+		this.drawn += Math.min(cost, this.power) / this.capacity;
 		this.power -= cost;
 		if (this.power >= this.least) return;
 		this.power = 0;
 		this.stalled = STALL;
+		this.flat = true;
 	}
 
-	/** Notices what fired since last time and uses up its rounds or power. Returns the hardpoints that fired. */
-	watch(shots: Shots, weapons: MountedWeapon[], dt: number): number[] {
+	/**
+	 * Notices what fired since last time and uses up its rounds or power, which refills at `rate` of
+	 * its usual speed. Returns the hardpoints that fired.
+	 */
+	watch(shots: Shots, weapons: MountedWeapon[], dt: number, rate = 1): number[] {
+		this.drawn = 0;
 		if (this.stalled) this.stalled = Math.max(0, this.stalled - dt);
-		else this.power = Math.min(this.capacity, this.power + this.refill * dt);
+		else this.power = Math.min(this.capacity, this.power + this.refill * rate * dt);
+		if (this.power >= this.capacity * RESTART) this.flat = false;
 		const fired: number[] = [];
 		for (const { index, weapon } of weapons) {
 			const ready = shots.readyOf(index, weapon);
@@ -251,6 +269,11 @@ export class WeaponSense {
 		return this.magazine.charge;
 	}
 
+	/** The share of a full charge that it fired off in the last `watch`. */
+	get drawn(): number {
+		return this.magazine.drawn;
+	}
+
 	/** Whether a weapon still has something to fire. */
 	loaded(mounted: MountedWeapon): boolean {
 		return this.magazine.loaded(mounted);
@@ -262,8 +285,8 @@ export class WeaponSense {
 	}
 
 	/** Notices what fired since last time, uses up its rounds or power, and spaces out launchers. */
-	watch(shots: Shots, weapons: MountedWeapon[], time: number, dt: number): void {
-		for (const index of this.magazine.watch(shots, weapons, dt)) {
+	watch(shots: Shots, weapons: MountedWeapon[], time: number, dt: number, rate = 1): void {
+		for (const index of this.magazine.watch(shots, weapons, dt, rate)) {
 			const use = useOf(weapons.find((mounted) => mounted.index === index)!.weapon);
 			if (use === 'missile') this.holds[index] = time + between(MISSILE_GAP);
 			if (use === 'torpedo') this.holds[index] = time + between(TORPEDO_GAP);

@@ -170,6 +170,18 @@ describe('Hyperspace', () => {
 		assert.ok(!s.jumping && !s.thrust);
 	});
 
+	test('a jump waits for the next system to load after the ship has stopped', () => {
+		let loaded = false;
+		const s = ship({ x: 1250, vx: -200 });
+		const jump = new Jump(west, east, s, { jumpDistance: 1000, ready: () => loaded });
+		advance(jump, 'charge');
+		const { x } = s;
+		for (let i = 0; i < 600; i++) jump.step(1 / 60, stats);
+		assert.ok(jump.waiting && jump.charge === 0 && s.x === x && s.jumping);
+		loaded = true;
+		advance(jump, 'launch');
+	});
+
 	test('launch commits the jump and reduced motion reaches the same inbound trajectory', () => {
 		const results = [false, true].map((calm) => {
 			const s = ship({ x: 2000 });

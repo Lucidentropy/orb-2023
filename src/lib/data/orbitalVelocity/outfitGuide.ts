@@ -110,7 +110,11 @@ const EFFECTS: {
 		(Object.entries(kinds) as [DamageType, number][])
 			.map(([type, share]) => `${DAMAGE_TYPES[type].name} ${percent(share)}`)
 			.join(', ')
-	]
+	],
+	heatRoom: (share) => ['Heat it can hold', more(share)],
+	cooling: (share) => ['Cooling', `${percent(share)} faster`],
+	heatResist: (share) => ['Heat from hits', more(-share)],
+	coolantFlush: (share) => ['Used with', `V, to lose ${percent(share)} of the heat`]
 };
 
 /** What an outfit does for the ship it's on, as label and value pairs. */

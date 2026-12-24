@@ -20,6 +20,7 @@ export type ChatterKind =
 	| 'out-of-everything'
 	| 'recharging'
 	| 'recharged'
+	| 'overheated'
 	| 'launches'
 	| 'launches-fighters'
 	| 'recalls'
@@ -298,6 +299,14 @@ const RECHARGING = [
 	'Stand by, recharging.'
 ];
 
+const OVERHEATED = [
+	'We’re cooking in here. Backing off.',
+	'Too hot. Give me a minute.',
+	'Everything’s glowing that shouldn’t be.',
+	'Heat’s through the roof. Breaking off to cool down.',
+	'Someone open a window.'
+];
+
 const RECHARGED = [
 	'Charged up. Going back in.',
 	'Cells are full. Round two.',
@@ -362,6 +371,7 @@ const RECIPES: Record<ChatterKind, (temperament: TemperamentId) => Recipe> = {
 	'out-of-everything': () => [OUT_OF_EVERYTHING],
 	recharging: () => [RECHARGING],
 	recharged: () => [RECHARGED],
+	overheated: () => [OVERHEATED],
 	launches: () => [LAUNCHES],
 	'launches-fighters': () => [LAUNCHES_FIGHTERS],
 	recalls: () => [RECALLS],

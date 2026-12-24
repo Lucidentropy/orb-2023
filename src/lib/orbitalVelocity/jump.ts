@@ -64,6 +64,8 @@ export interface JumpOptions {
 	running?: boolean;
 	/** Multiplies the seconds it takes to charge, and those in hyperspace. */
 	time?: number;
+	/** Whether the other system has loaded. The ship stops and turns, then waits for it before it charges. */
+	ready?: () => boolean;
 }
 
 /**
@@ -86,6 +88,7 @@ export class Jump {
 	/** Leaves out the rushing movement, for people who prefer less motion. */
 	readonly calm: boolean;
 	private readonly time: number;
+	private readonly ready: () => boolean;
 	/** The speed that a running jump keeps from before it. */
 	private drift = { x: 0, y: 0 };
 
@@ -93,12 +96,13 @@ export class Jump {
 		readonly from: StarSystem,
 		readonly to: StarSystem,
 		private ship: ShipState,
-		{ jumpDistance, calm = false, running = false, time = 1 }: JumpOptions
+		{ jumpDistance, calm = false, running = false, time = 1, ready = () => true }: JumpOptions
 	) {
 		this.bearing = bearingTo(from, to);
 		this.arrival = Math.max(ARRIVAL_DISTANCE, jumpDistance + ARRIVAL_ROOM);
 		this.calm = calm;
 		this.time = time;
+		this.ready = ready;
 		if (running) {
 			this.phase = 'turn';
 			this.drift = { x: ship.vx, y: ship.vy };
@@ -158,6 +162,11 @@ export class Jump {
 		return true;
 	}
 
+	/** Whether it's stopped and turned, and only waits for the other system to load. */
+	get waiting(): boolean {
+		return this.phase === 'charge' && !this.ready();
+	}
+
 	/** The speed that stretches the stars. They already start to while the ship is still charging. */
 	get rush(): { x: number; y: number } {
 		const { vx, vy } = this.ship;
@@ -211,7 +220,7 @@ export class Jump {
 			if (this.face(this.bearing, dt, stats)) this.next('charge');
 		} else if (this.phase === 'charge') {
 			this.coast(dt);
-			this.fill(dt);
+			if (this.ready()) this.fill(dt);
 		} else if (this.phase === 'launch') this.launch();
 		else if (this.phase === 'enter') this.enter(dt, stats);
 		else if (this.phase === 'tunnel' && this.elapsed > TUNNEL_SECONDS * this.time)

@@ -183,6 +183,7 @@
 				<MissionOfferCard
 					offer={patron}
 					day={pilot.day}
+					own={pilot.ship.shipClass}
 					why={cantTake(pilot, patron)}
 					onaccept={() => onaccept(patron.id)}
 					ondecline={() => onrefuse(patron.id)}

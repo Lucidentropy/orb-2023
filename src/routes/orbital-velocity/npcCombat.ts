@@ -3,7 +3,7 @@ import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { ESCORTS, escortShipId } from '$lib/data/orbitalVelocity/hiredEscorts';
 import type { HunterSquad } from '$lib/data/orbitalVelocity/hunters';
 import { fitRandom, npcBays, npcFit, type KitId } from '$lib/data/orbitalVelocity/loadouts';
-import { weaponsOn, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
+import { heatSpecsOf, weaponsOn, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 import {
 	pilotSkill,
@@ -22,6 +22,7 @@ import {
 	wholeParts,
 	type Toughness
 } from '$lib/orbitalVelocity/combat';
+import { coldHeat, heatEffects, heatShare, warmByFiring } from '$lib/orbitalVelocity/heat';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import type {
@@ -170,7 +171,7 @@ interface Fighter extends Toughness {
 	stays: boolean;
 	/** Whether it has ever fought the player. */
 	fought: boolean;
-	/** The share of its weapons that fire on power, and whether it has backed off to recharge. */
+	/** The share of its weapons that fire on power, and whether it has backed off to recharge or cool down. */
 	powered: number;
 	recharging: boolean;
 	/** For a carrier, how many drones it has launched. For a drone, the carrier it came from. */
@@ -466,6 +467,7 @@ export class NpcCombat {
 			stalled: 0,
 			ailments: {},
 			burning: { left: 0, rate: 0 },
+			heat: coldHeat(heatSpecsOf({ shipClass, ...fit })),
 			mass,
 			medic,
 			tends: medic && kit === 'support',
@@ -911,13 +913,14 @@ export class NpcCombat {
 	}
 
 	/** How much of its shield and hull a ship has left, 0 to 1, once it has been in a fight. */
-	conditionOf(id: string): { shield: number; hull: number } | null {
+	conditionOf(id: string): { shield: number; hull: number; heat: number } | null {
 		const fighter = this.fighters.get(id);
 		if (!fighter) return null;
 		const { shield, health } = SHIPS[fighter.shipClass].specs;
-		const whole = fighter.shield >= shield && fighter.health >= health;
+		const heat = heatShare(fighter.heat);
+		const whole = fighter.shield >= shield && fighter.health >= health && !heat;
 		if (whole && !isAngry(fighter)) return null;
-		return { shield: shield ? fighter.shield / shield : 0, hull: fighter.health / health };
+		return { shield: shield ? fighter.shield / shield : 0, hull: fighter.health / health, heat };
 	}
 
 	private infoOf(fighter: Fighter): ShipInfo | null {
@@ -1059,6 +1062,18 @@ export class NpcCombat {
 			if (!isEnemy(fighter)) continue;
 			if (lines < LOST_LINES && this.speak(fighter, 'lost', { always: true, chance: 0.8 })) lines++;
 			this.breakOff(fighter);
+		}
+	}
+
+	/**
+	 * Everyone after the player leaves, as when they've destroyed the player's ship. That goes for a
+	 * mission's ships too, which otherwise stay, but not for a siege or for ships put in the Sandbox.
+	 */
+	callOff(): void {
+		for (const fighter of this.fighters.values()) {
+			if (fighter.quest && !fighter.quest.startsWith('siege:')) fighter.stays = false;
+			fighter.grudge = 0;
+			if (isEnemy(fighter)) this.breakOff(fighter);
 		}
 	}
 
@@ -1509,22 +1524,24 @@ export class NpcCombat {
 		fighter.since += dt;
 		const { drive, turn } = partEffects(fighter.parts);
 		const ails = ailing(fighter);
-		pilot.cripple(drive * ails.drive, turn);
+		pilot.cripple(drive * ails.drive, turn * heatEffects(fighter.heat).turn);
 		const quarry: Quarry | null = foe && { ...foe };
 		const far = quarry ? Math.hypot(quarry.x - ship.x, quarry.y - ship.y) : Infinity;
 		ship.thrust = false;
 		switch (fighter.mood) {
 			case 'fighting': {
 				const { charge } = fighter.sense;
-				if (!fighter.recharging && fighter.powered >= 0.5 && charge < LOW_POWER) {
+				const { over } = fighter.heat;
+				const onPower = fighter.powered >= 0.5;
+				if (!fighter.recharging && (over || (onPower && charge < LOW_POWER))) {
 					fighter.recharging = true;
-					this.speak(fighter, 'recharging', { chance: 0.8 });
-				} else if (fighter.recharging && charge > RECHARGED) {
+					this.speak(fighter, over ? 'overheated' : 'recharging', { chance: 0.8 });
+				} else if (fighter.recharging && !over && (!onPower || charge > RECHARGED)) {
 					fighter.recharging = false;
 					this.speak(fighter, 'recharged', { chance: 0.6 });
 				}
 				const backs = fighter.recharging && !!quarry;
-				// Keeps its distance while its power comes back, without running off altogether.
+				// Keeps its distance while its power comes back or it cools down, without running off altogether.
 				if (backs && far < fighter.armament.reach * STANDOFF)
 					pilot.flee(ship, quarry, dt, this.time);
 				else if (backs) pilot.meet(ship, { ...quarry, x: ship.x, y: ship.y, size: 0 }, dt);
@@ -1720,7 +1737,9 @@ export class NpcCombat {
 				const seen = foe && this.sighting(fighter, state, foe, around);
 				const backing = fighter.mood === 'running' || fighter.recharging;
 				const all = [...fighter.weapons, ...fighter.bays];
-				fighter.sense.watch(shots, all, this.time, dt);
+				const heat = heatEffects(fighter.heat);
+				fighter.sense.watch(shots, all, this.time, dt, heat.power);
+				warmByFiring(fighter.heat, fighter.sense.drawn);
 				const emptied = fighter.sense.emptied();
 				if (emptied.length && angry) this.rearm(fighter, state);
 				if (fights) this.launchDrones(fighter, state);
@@ -1732,7 +1751,7 @@ export class NpcCombat {
 						!!seen && !(backing && mounted.mount === 'gun') && fighter.sense.wants(mounted, seen)
 				};
 				const ails = ailing(fighter);
-				shots.reloadScale = partEffects(fighter.parts).reload * ails.reload;
+				shots.reloadScale = partEffects(fighter.parts).reload * heat.reload;
 				shots.jitter = ails.scrambled * SCRAMBLED_AIM;
 				shots.fire(state, fights && !ails.offline ? all : [], trigger, dt, rocks, (weapon, shot) =>
 					renderer.muzzle(id, state, weapon, shot)

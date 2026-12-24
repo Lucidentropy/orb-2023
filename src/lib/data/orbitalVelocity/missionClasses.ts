@@ -44,6 +44,7 @@ export const CLASS_WORK: Record<SizeClassId, ClassWork> = {
 		],
 		crew: [2, 6],
 		squads: [
+			{ squad: 'stray', pay: 1500, favor: 3 },
 			{ squad: 'loner', pay: 2500, favor: 4 },
 			{ squad: 'pair', pay: 5000, favor: 6 },
 			{ squad: 'raiders', pay: 8500, favor: 8 }

@@ -1127,7 +1127,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		acceleration: 440,
 		homing: 2.8,
 		damage: { shield: 16, hull: 20 },
-		effect: { kind: 'overheat', seconds: 6 },
+		heat: 90,
 		burn: { seconds: 5, hull: 45 },
 		spread: 0.04,
 		impact: 100,

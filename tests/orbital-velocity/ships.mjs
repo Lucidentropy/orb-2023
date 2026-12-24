@@ -311,7 +311,7 @@ describe('Ship condition', () => {
 		const ship = {
 			...newShip('corvette'),
 			outfits: ['repair-drones', 'shield-booster', 'fuel-scoop'],
-			fuel: 0
+			fuel: JUMP_FUEL
 		};
 		const c = new Condition(ship);
 		const max = toughnessOf(ship);
@@ -319,7 +319,7 @@ describe('Ship condition', () => {
 		c.step(2, ship);
 		close(c.health, 1 + 2 * max.healthRepair);
 		close(c.shield, 2 * max.shieldRecharge);
-		close(c.fuel, 0.5);
+		close(c.fuel, JUMP_FUEL + 0.5);
 		c.step(1e6, ship);
 		assert.deepEqual([c.health, c.shield, c.fuel], [max.health, max.shield, fuelCapacityOf(ship)]);
 	});
@@ -334,6 +334,14 @@ describe('Ship condition', () => {
 		assert.equal(c.fuel, BASE_FUEL);
 		c.burnJump();
 		assert.equal(c.fuel, BASE_FUEL - JUMP_FUEL);
+	});
+	test('an empty tank gathers enough for one jump and no more', () => {
+		const ship = { ...newShip('scout'), fuel: 0 };
+		const c = new Condition(ship);
+		assert.equal(c.canJump, false);
+		for (let i = 0; i < 1000; i++) c.step(1, ship);
+		assert.equal(c.canJump, true);
+		assert.equal(c.fuel, JUMP_FUEL);
 	});
 	test('the afterburner burns the fuel jumps use, and stops at an empty tank', () => {
 		const c = new Condition({ ...newShip('scout'), fuel: AFTERBURNER.fuel * 2 });

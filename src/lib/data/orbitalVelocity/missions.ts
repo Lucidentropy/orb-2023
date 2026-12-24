@@ -8,6 +8,7 @@ import type {
 	MissionOffer,
 	MissionPlace,
 	PilotSave,
+	ShipClassId,
 	SizeClassId,
 	StarSystem,
 	SystemObject
@@ -16,11 +17,11 @@ import { CARGO_GROUPS, SPECIALTY_ROOM } from './cargoGroups';
 import { FACTIONS } from './factions';
 import { formatCredits, GOOD_IDS, GOODS } from './goods';
 import { CLASS_WORK, type BoardKind, type ClassWork } from './missionClasses';
-import { OUTLAW_NAMES } from './missionShips';
+import { isMissionSquad, MISSION_SQUADS, OUTLAW_NAMES, squadStrength } from './missionShips';
 import { effectsOf, passengerRoomOf, spareMass } from './outfits';
 import { LICENSES } from './prices';
 import { factionOf, regionOf } from './regions';
-import { SHIPS } from './ships';
+import { SHIPS, strengthOf } from './ships';
 import { bigEnough, classTag, SIZE_CLASSES, sizeClassById, sizeClassOf } from './sizeClasses';
 import { canSurvey, PLANET_CLASSES, planetClassOf, SURVEY, surveyPay } from './survey';
 import { hasClass } from './systemClasses';
@@ -769,13 +770,23 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 	return facts;
 }
 
-/** The labels to show on a mission: its kind, and what to watch out for. */
-export function tagsOf(mission: MissionOffer): { label: string; warning?: boolean }[] {
+/** Whether the ships in a mission are more than a ship of a class is likely to beat alone. */
+export const outmatches = ({ ships, hunter }: MissionOffer, own: ShipClassId): boolean =>
+	[ships?.squad, hunter?.squad].some(
+		(squad) => isMissionSquad(squad) && squadStrength(MISSION_SQUADS[squad]) > strengthOf(own)
+	);
+
+/** The labels to show on a mission: its kind, and what to watch out for in the pilot's `own` ship. */
+export function tagsOf(
+	mission: MissionOffer,
+	own?: ShipClassId
+): { label: string; warning?: boolean }[] {
+	const fight = own && outmatches(mission, own) ? 'Stronger than your ship' : 'Dangerous';
 	return [
 		{ label: MISSION_KINDS[mission.kind] },
 		{ label: classTag(mission.sizeClass) },
 		...(mission.days !== null ? [{ label: 'Deadline', warning: true }] : []),
-		...(mission.hunter || mission.ships ? [{ label: 'Dangerous', warning: true }] : []),
+		...(mission.hunter || mission.ships ? [{ label: fight, warning: true }] : []),
 		{ label: mission.jumps ? `${mission.jumps} ${mission.jumps === 1 ? 'jump' : 'jumps'}` : 'In system' }
 	];
 }

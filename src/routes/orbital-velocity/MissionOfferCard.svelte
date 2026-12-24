@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { factsOf, tagsOf } from '$lib/data/orbitalVelocity/missions';
-	import type { MissionOffer } from '$lib/types/orbitalVelocity';
+	import type { MissionOffer, ShipClassId } from '$lib/types/orbitalVelocity';
 	import EntryDetails from './ui/EntryDetails.svelte';
 
 	interface Props {
 		offer: MissionOffer;
 		day: number;
+		/** What the pilot flies, to warn of ships that are too much for it. */
+		own?: ShipClassId;
 		/** Why the pilot can't take it, if they can't. */
 		why: string | null;
 		/** What the two buttons say. */
@@ -18,6 +20,7 @@
 	let {
 		offer,
 		day,
+		own,
 		why,
 		accept = 'Take the job',
 		decline = 'Not interested',
@@ -29,7 +32,7 @@
 <div class="flex flex-col items-start gap-3">
 	<EntryDetails
 		name={offer.title}
-		tags={tagsOf(offer)}
+		tags={tagsOf(offer, own)}
 		description={offer.description}
 		facts={factsOf(offer, day)}
 	/>

@@ -21,7 +21,7 @@
 		['Right-click', 'See what you can do with what is under the pointer.'],
 		[
 			'Space',
-			'Hold to fire your guns, turrets and mining tools. Turrets aim by themselves, at ships that are shooting at you first. Energy weapons run on the ship’s power, which runs down in a long burst and comes back in a few seconds.'
+			'Hold to fire your guns, turrets and mining tools. Turrets aim by themselves, at ships that are shooting at you first. Energy weapons run on the ship’s power, which runs down in a long burst and comes back in a few seconds. Run it flat and it takes three seconds before it starts to come back. Heavy guns run out of rounds, which ports sell.'
 		],
 		[
 			'1 to 4',
@@ -38,7 +38,15 @@
 		['Mouse wheel', 'Zoom in on your ship, or out to see more around it.'],
 		[
 			'Z',
-			'Hold to burn the afterburner, if you have one fitted. It uses the same fuel as your jumps.'
+			'Hold to burn the afterburner, if you have one fitted. It uses the same fuel as your jumps, and heats the ship a little.'
+		],
+		[
+			'V',
+			'Vent coolant to lose most of the ship’s heat at once, if you have a coolant flush fitted. It takes 40 seconds to be ready again.'
+		],
+		[
+			'Heat',
+			'Lasers and plasma heat up the ship they hit, even through a shield. Your own energy weapons and afterburner heat yours a little. From 60% weapons reload slower, the ship turns slower, and the shield and weapon power are slower to come back. At 100% the ship overheats: weapon power stops coming back and the afterburner won’t light until it has cooled to 70%. It cools by itself once you’re out of the fire. Heat sinks, radiators, reflective plating and a coolant flush help.'
 		],
 		[
 			'F',

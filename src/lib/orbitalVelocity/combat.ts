@@ -1,4 +1,5 @@
 import type { AilmentKind, DamageType, Weapon, WeaponEffect } from '$lib/types/orbitalVelocity';
+import { cool, heatEffects, heatIn, warm, type Heat } from './heat';
 import { coolStrain, strainHit, type ShieldStrain } from './shieldStrain';
 
 /**
@@ -60,10 +61,8 @@ const WEARS_OFF = 1.4;
 /** A ship of this many tons feels all of a tractor's hold. Heavier ones feel less, never under `LEAST_HOLD`. */
 const HOLD_MASS = 60;
 const LEAST_HOLD = 0.12;
-/** How much of an effect reaches a ship through a shield that holds. */
+/** How much of an effect, or of a hit's heat, reaches a ship through a shield that holds. */
 const SHIELDED = 0.5;
-/** How many times as long overheated weapons take to reload. */
-const OVERHEATED = 2.6;
 
 /** What a hit works on: how much shield and hull are left, and how long the shield is kept from recharging. */
 export interface Toughness {
@@ -81,6 +80,7 @@ export interface Toughness {
 	ailments: Ailments;
 	/** Fire on its hull: seconds it has left, and the hull it takes off each second. */
 	burning: { left: number; rate: number };
+	heat: Heat;
 	/** In tons, for how much of a tractor's hold it feels. */
 	mass: number;
 }
@@ -88,7 +88,16 @@ export interface Toughness {
 /** The parts of a weapon that decide what its hit does. */
 export type HitWeapon = Pick<
 	Weapon,
-	'damage' | 'type' | 'stall' | 'bypass' | 'strain' | 'breach' | 'ricochet' | 'burn' | 'effect'
+	| 'damage'
+	| 'type'
+	| 'stall'
+	| 'bypass'
+	| 'strain'
+	| 'breach'
+	| 'ricochet'
+	| 'burn'
+	| 'effect'
+	| 'heat'
 >;
 
 export type Resistance = Partial<Record<DamageType, number>>;
@@ -131,8 +140,10 @@ export function takeHit(
 	const { damage, type, stall = 0, burn, effect } = weapon;
 	const part = share * (1 - (resist[type] ?? 0));
 	ship.stalled = Math.max(ship.stalled, stall * part);
-	/** What only a hit on the hull itself does: it catches fire, and gets all of the weapon's effect. */
+	const heats = heatIn(weapon) * part * (1 - ship.heat.resist);
+	/** What only a hit on the hull itself does: it catches fire, and gets all of the weapon's heat and effect. */
 	const bare = () => {
+		warm(ship.heat, heats);
 		if (burn && burn.seconds > 0) {
 			const rate = (burn.hull * part) / burn.seconds;
 			const still = ship.burning.left > 0 ? ship.burning.rate : 0;
@@ -159,8 +170,11 @@ export function takeHit(
 	const holed = bleed * (weapon.breach ?? 1);
 	hurtHull(ship, damage.hull * part * Math.max(through, holed, weapon.bypass ?? 0));
 	if (bleed) bare();
-	else if (effect && !ON_HULL.includes(effect.kind))
-		afflict(ship, effect, part * (effect.kind === 'disrupt' ? 1 : SHIELDED));
+	else {
+		warm(ship.heat, heats * SHIELDED);
+		if (effect && !ON_HULL.includes(effect.kind))
+			afflict(ship, effect, part * (effect.kind === 'disrupt' ? 1 : SHIELDED));
+	}
 	return bleed ? 'hull' : 'shield';
 }
 
@@ -190,9 +204,7 @@ export function ailing({ ailments }: Pick<Toughness, 'ailments'>) {
 	return {
 		/** The share of its thrust and top speed it has left. */
 		drive: (1 - level('slow')) * (1 - LEAKS.drive * level('leak')),
-		/** How many times as long its weapons take to reload. None fire while `offline`. */
-		reload: level('overheat') > 0.5 ? OVERHEATED : 1,
-		overheated: level('overheat') > 0.5,
+		/** None of its weapons fire. */
 		offline: level('emp') > 0.5,
 		/** Held out of hyperspace. */
 		grounded: level('interdict') > 0.5,
@@ -273,13 +285,15 @@ export function recover(
 	dt: number
 ): void {
 	wearOff(ship, dt);
+	cool(ship.heat, dt);
 	if (isDerelict(ship)) return;
 	if (ship.strain) {
 		ship.strain.full = most.shield;
 		coolStrain(ship.strain, dt);
 	}
 	ship.stalled = Math.max(0, ship.stalled - dt);
-	const recharge = most.shieldRecharge * partEffects(ship.parts).recharge;
+	const recharge =
+		most.shieldRecharge * partEffects(ship.parts).recharge * heatEffects(ship.heat).recharge;
 	if (!ship.stalled) ship.shield = Math.min(most.shield, ship.shield + recharge * dt);
 	const mended = Math.min(most.health - ship.health, most.healthRepair * dt);
 	if (mended <= 0) return;

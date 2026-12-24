@@ -154,6 +154,7 @@ export function weaponFacts(weapon: Weapon): [string, string][] {
 				]
 			: []),
 		...(weapon.effect ? [['Also', effectText(weapon.effect)] as [string, string]] : []),
+		...(weapon.heat ? [['Also', 'Heats up the ship it hits'] as [string, string]] : []),
 		...(weapon.stall
 			? [['Stops shields recharging', `${weapon.stall} s a hit`] as [string, string]]
 			: []),

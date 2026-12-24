@@ -131,7 +131,7 @@
 	const missionsAt = (system: StarSystem) => stops.filter(({ step }) => step.system === system.id);
 	/** The system whose details are shown, if not the one picked. */
 	let selected = $state.raw<StarSystem | null>(null);
-	let detailsOpen = $state(true);
+	let detailsOpen = $state(matchMedia('(min-width: 640px)').matches);
 	let shown = $derived(selected ?? picked);
 	let menu = $state<{ x: number; y: number; title: string; items: SpaceMenuItem[] } | null>(null);
 	let now = $state(Date.now());
@@ -710,7 +710,7 @@
 
 {#if live && showLive}
 	<aside
-		class="game-frame absolute! inset-y-2 left-2 z-40 hidden w-72 text-sm sm:inset-y-6 sm:left-6 sm:flex"
+		class="game-frame absolute! inset-y-6 left-6 z-40 w-72 text-sm max-sm:hidden!"
 		aria-label="Going on now"
 	>
 		<div class="flex min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto p-3">
