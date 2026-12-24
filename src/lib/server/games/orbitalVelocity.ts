@@ -69,6 +69,11 @@ import {
 } from '$lib/data/orbitalVelocity/prices';
 import { HECTOR } from '$lib/data/orbitalVelocity/hector';
 import { SANDBOX_GAME } from '$lib/data/orbitalVelocity/sandbox';
+import {
+	internalsAfter,
+	readDeathReport,
+	WRECKED_INTERNALS
+} from '$lib/data/orbitalVelocity/shipLoss';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
@@ -92,6 +97,7 @@ import type {
 	MissionNews,
 	MissionOffer,
 	OnlinePilot,
+	CombatRecord,
 	OrbitalVelocityServerMessage,
 	PilotSave,
 	SavedShip,
@@ -638,7 +644,8 @@ export const orbitalVelocity = {
 			account: Account,
 			event: unknown,
 			faction: unknown,
-			shipClass?: unknown
+			shipClass?: unknown,
+			killedBy?: unknown
 		): void {
 			if (!isCombatRecord(event)) return;
 			const now = Date.now();
@@ -652,12 +659,28 @@ export const orbitalVelocity = {
 			const save = account.save!;
 			keep(id, account, {
 				...save,
+				...damageOf(id, save, event, killedBy),
 				record: counted(
 					save.record,
 					recordOf(event, side, isShipClass(shipClass) ? shipClass : undefined)
 				),
 				standing: standingAfter(save.standing, event, side)
 			});
+		}
+
+		/** What's kept of the harm to a pilot's own ship, so that loading the game again doesn't undo it. */
+		function damageOf(
+			id: string,
+			{ ship }: PilotSave,
+			event: CombatRecord,
+			killedBy: unknown
+		): Partial<Pick<PilotSave, 'loss' | 'internals'>> {
+			if (event === 'downed') return { internals: WRECKED_INTERNALS };
+			if (event !== 'lost') return {};
+			const pod = effectsOf(ship).escapePod;
+			const { x, y } = pilots.get(id)?.ship ?? { x: 0, y: 0 };
+			const loss = { pod, x, y, report: readDeathReport(killedBy) };
+			return { loss, internals: internalsAfter(pod) };
 		}
 
 		/** Takes a mission from the board of the port the pilot is at, or one that someone offered them. */
@@ -1093,7 +1116,8 @@ export const orbitalVelocity = {
 			const at = system?.id ?? save.system;
 			if (own === save.ship && save.system === at && save.landed === landed) return;
 			const lastPort = landed ? { system: at, port: landed } : save.lastPort;
-			account.save = { ...save, system: at, landed, lastPort, ship: own };
+			const mended = landed ? { loss: null, internals: 1 } : {};
+			account.save = { ...save, ...mended, system: at, landed, lastPort, ship: own };
 			account.changed = account.keeps;
 		}
 
@@ -1238,7 +1262,16 @@ export const orbitalVelocity = {
 				if (update.type === 'hangar') return hangar(player.id, account, update);
 				if (update.type === 'spares') return spares(player.id, account, update);
 				if (update.type === 'record')
-					return report(player.id, account, update.event, update.faction, update.shipClass);
+					return report(
+						player.id,
+						account,
+						update.event,
+						update.faction,
+						update.shipClass,
+						update.report
+					);
+				if (update.type === 'respawned')
+					return keep(player.id, account, { ...account.save, loss: null });
 				if (isDealing(update.type)) return dealings.handle(player.id, update);
 				if (update.type === 'mission') {
 					const { id } = player;

@@ -136,6 +136,9 @@
 		Planet,
 		PilotSave,
 		SavedShip,
+		ShipLoss,
+		DamageSource,
+		DeathReport,
 		ShipClass,
 		ShipClassId,
 		ShipFit,
@@ -206,16 +209,16 @@
 	import PortScreen, { type PortView } from './PortScreen.svelte';
 	import { npcLook } from './npcLooks';
 	import { Condition, Fade } from './shipCondition';
-	import { DamageLog, type DamageSource, type DeathReport } from './damageLog';
+	import { DamageLog } from './damageLog';
 	import DeathWindow from './DeathWindow.svelte';
 	import {
 		OwnDeath,
 		placeToReturnTo,
 		portToReturnTo,
 		putBeside,
-		WRECKED_INTERNALS,
 		type ReturnPlace
 	} from './ownDeath';
+	import { MOST_SOURCES, WRECKED_INTERNALS } from '$lib/data/orbitalVelocity/shipLoss';
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
@@ -841,6 +844,7 @@
 	/** Every ship has Fade for now, to test it, until it's sold somewhere. */
 	const EVERYONE_FADES = true;
 	const condition = new Condition(saved.ship);
+	condition.parts.internals = saved.internals;
 	const wires = new Wireframes();
 	/** Whether the server has been told what the ship is fitted with. */
 	let fitSent = true;
@@ -2061,7 +2065,7 @@
 			const hurt = combat.conditionOf(id);
 			if (down || hurt) wrecks.show(id, ship, hurt?.hull ?? 1, down);
 		}
-		if (myId && !port && !jump) {
+		if (myId && !port && !jump && !death?.gone) {
 			const down = condition.breaking ? 'wrecked' : condition.derelict ? 'derelict' : null;
 			wrecks.show(myId, me, condition.health / (condition.hull || 1), down);
 		}
@@ -3685,8 +3689,16 @@
 			type: 'record',
 			event,
 			faction: faction ?? null,
-			...(event === 'destroyed' && shipClass ? { shipClass } : {})
+			...(event === 'destroyed' && shipClass ? { shipClass } : {}),
+			...(event === 'lost' ? { report: keptReport() } : {})
 		});
+	}
+
+	/** What did the most to a lost ship, which is all of the log that's saved. */
+	function keptReport(): DeathReport {
+		const report = deathReport ?? damageLog.report();
+		const { killer, shield, hull } = report;
+		return { killer, shield, hull, entries: report.entries.slice(0, MOST_SOURCES) };
 	}
 
 	/** Sends a trade or a mission to the server, which answers with what the pilot has afterwards. */
@@ -4483,17 +4495,27 @@
 		death.step(dt);
 		if (death.pod) keepInSystem(death.pod);
 		if (deathReport || !death.ready) return;
-		deathReport = {
-			...damageLog.report(),
-			pod: !!death.pod,
-			internals: death.internals,
-			place: whereToReturn(!!death.pod)
-		};
-		// It loads while the pilot reads the window.
-		if (deathReport.place) prepareReturn(deathReport.place);
+		showLoss(death, damageLog.report());
 		if (panel !== 'sandbox') panel = null;
 		mapOpen = false;
 		closeSpaceMenu();
+	}
+
+	/** Opens the window about a lost ship. */
+	function showLoss(death: OwnDeath, report: DeathReport) {
+		const place = whereToReturn(!!death.pod);
+		deathReport = { ...report, pod: !!death.pod, internals: death.internals, place };
+		// It loads while the pilot reads the window.
+		if (place) prepareReturn(place);
+	}
+
+	/** Goes back to the window about a ship that was lost before the game was last closed. */
+	function resumeLoss({ pod, x, y, report }: ShipLoss) {
+		Object.assign(me, { x, y });
+		condition.destroy();
+		wasDerelict = true;
+		death = OwnDeath.over(me, pod);
+		showLoss(death, report);
 	}
 
 	function whereToReturn(hasPod: boolean): ReturnPlace | null {
@@ -4525,6 +4547,7 @@
 		if (returning) return;
 		const { x, y, angle } = eye();
 		comeBack(time.now(), death.internals);
+		sendToServer({ type: 'respawned' });
 		Object.assign(me, { x, y, angle, vx: 0, vy: 0 });
 		if (place) {
 			if (place.system !== system) {
@@ -4760,6 +4783,9 @@
 			system: system.id,
 			landed: port?.id ?? null,
 			lastPort: lastPort ?? saved.lastPort,
+			loss: death && { pod: !!death.pod, x: eye().x, y: eye().y, report: keptReport() },
+			internals:
+				death?.internals ?? (condition.derelict ? WRECKED_INTERNALS : condition.parts.internals),
 			ship: { ...ownShip, fuel: Math.round(condition.fuel) },
 			...holdings,
 			bits: saved.bits,
@@ -5492,6 +5518,7 @@
 			console.error('[orbital-velocity] shots failed:', err)
 		);
 
+		if (saved.loss) resumeLoss(saved.loss);
 		if (sandbox) setApart(system);
 		const socket: GameSocket<OrbitalVelocityClientMessage> = connectGame<
 			OrbitalVelocityClientMessage,

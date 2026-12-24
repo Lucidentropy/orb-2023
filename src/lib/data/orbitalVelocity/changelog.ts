@@ -11,7 +11,7 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.65',
 		date: '2026-12-24',
 		changes: [
-			'When your ship is destroyed, a window says what killed it and how much damage everyone did to it. Respawn brings the ship back at the last port you landed at.',
+			'When your ship is destroyed, a window says what killed it and how much damage everyone did to it. Respawn brings the ship back at the last port you landed at, and the damage to its internals stays until you land, even if you leave the game in between.',
 			'There’s a new outfit, an escape pod. When the ship is destroyed, you fly clear in a Dinghy that nobody can shoot at. The ship then comes back at the closest port that lets you land, with its internals at 70% instead of 20%.',
 			'A fire that burns through the last of the hull leaves the ship without power, as a shot does.',
 			'Cap’n Hector, who asked people to register in the original Escape Velocity, flies up now and then to ask you too. Registering is free, and then the asking stops.'

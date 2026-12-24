@@ -290,6 +290,58 @@ describe('Orbital Velocity room', () => {
 		assert.deepEqual([save.system, save.landed, save.day], ['home', null, NEW_PILOT.day]);
 		assert.deepEqual(save.lastPort, lastPort);
 	});
+	test('a lost ship and its damage outlast a reload, until the pilot respawns and lands', async () => {
+		const killer = {
+			name: 'Zenith 2',
+			detail: 'Zenith · Pirates',
+			weapon: 'Missile',
+			shield: 5,
+			hull: 40
+		};
+		const report = { killer, shield: 5, hull: 40, entries: [killer] };
+		const { ship } = NEW_PILOT;
+		for (const [outfits, internals] of [
+			[ship.outfits, 0.2],
+			[['escape-pod'], 0.7]
+		]) {
+			const { room, update } = createRoom();
+			storage.pilots.set(pilot.id, { ...NEW_PILOT, landed: null, ship: { ...ship, outfits } });
+			const visit = async (play) => {
+				room.join(pilot);
+				await setImmediate();
+				play();
+				room.leave(pilot);
+				await setImmediate();
+				const save = readPilotSave(structuredClone(storage.writes.at(-1).save));
+				storage.pilots.set(pilot.id, save);
+				return save;
+			};
+			let save = await visit(() => {
+				update(pilot, { x: 400, y: 300 });
+				room.message(pilot, { type: 'record', event: 'lost', report });
+				update(pilot, { x: 400, y: 300 });
+			});
+			assert.deepEqual(save.loss, { pod: internals === 0.7, x: 400, y: 300, report });
+			assert.equal(save.internals, internals);
+			save = await visit(() => {
+				update(pilot);
+				room.message(pilot, { type: 'respawned' });
+			});
+			assert.deepEqual([save.loss, save.internals], [null, internals]);
+			save = await visit(() => update(pilot, { landed: 'orb-station' }));
+			assert.deepEqual([save.loss, save.internals], [null, 1]);
+		}
+	});
+	test('what a game says destroyed a ship is checked before it is kept', () => {
+		const entry = { name: 'x'.repeat(500), detail: 5, weapon: null, shield: -3, hull: Infinity };
+		const read = (loss) => readPilotSave({ ...NEW_PILOT, landed: null, loss }).loss;
+		const { x, pod, report } = read({ x: 'a', pod: 1, report: { entries: Array(50).fill(entry) } });
+		assert.deepEqual([x, pod, report.killer, report.entries.length], [0, false, null, 12]);
+		const checked = { name: 'x'.repeat(80), detail: '', weapon: '', shield: 0, hull: 0 };
+		assert.deepEqual(report.entries[0], checked);
+		assert.equal(read('nonsense'), null);
+		assert.equal(readPilotSave({ ...NEW_PILOT, landed: null, internals: 7 }).internals, 1);
+	});
 	test('the last port landed at is saved, and one that has left the game is where pilots start', async () => {
 		const [system, port] = SYSTEMS.filter(({ id }) => id !== 'home').flatMap(({ id, objects }) =>
 			objects.filter((object) => object.landable).map((object) => [id, object.id])

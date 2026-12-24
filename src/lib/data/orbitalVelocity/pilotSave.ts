@@ -32,6 +32,7 @@ import { isLicense } from './prices';
 import { readTalk } from './barLife';
 import { readLanguages } from './languages';
 import { readNotes } from './notes';
+import { readInternals, readShipLoss } from './shipLoss';
 import { readSpares, readStorage } from './spares';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
 import { portNamed } from './tribute';
@@ -50,6 +51,8 @@ export const NEW_PILOT: PilotSave = {
 	system: STARTING_SYSTEM.id,
 	landed: 'orb-station',
 	lastPort: HOME_PORT,
+	loss: null,
+	internals: 1,
 	ship: newShip(STARTING_SHIP),
 	credits: MARKET.startingCredits,
 	cargo: {},
@@ -83,6 +86,8 @@ export function readPilotSave(value: unknown): PilotSave {
 		system: system.id,
 		landed: port?.id ?? null,
 		lastPort: port ? { system: system.id, port: port.id } : readLastPort(value.lastPort),
+		loss: port ? null : readShipLoss(value.loss),
+		internals: port ? 1 : readInternals(value.internals),
 		ship: readShip(value.ship),
 		credits:
 			(typeof credits === 'number' && Number.isFinite(credits)

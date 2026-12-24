@@ -1,26 +1,4 @@
-/** Who or what did damage to the own ship, as it was when it did. */
-export interface DamageSource {
-	name: string;
-	/** Its class and who it flies for. */
-	detail: string;
-}
-
-/** What one weapon of one ship has taken off the own ship. */
-export interface DamageEntry extends DamageSource {
-	weapon: string;
-	shield: number;
-	hull: number;
-}
-
-/** How the own ship was lost, for the window that says so. */
-export interface DeathReport {
-	/** What did the last of the damage, if anything is known to have. */
-	killer: DamageEntry | null;
-	shield: number;
-	hull: number;
-	/** Everything that did damage, the worst first. */
-	entries: DamageEntry[];
-}
+import type { DamageEntry, DamageSource, DeathReport } from '$lib/types/orbitalVelocity';
 
 /** Hull that fire or acid has to eat after the last hit to count as what killed the ship. */
 const LINGERS = 1;

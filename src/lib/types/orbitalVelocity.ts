@@ -255,7 +255,16 @@ export type OrbitalVelocityClientMessage =
 	 * Something the pilot did in a fight, with the faction of the ship it was done to, and its class
 	 * when it was destroyed.
 	 */
-	| { type: 'record'; event: CombatRecord; faction?: FactionId | null; shipClass?: ShipClassId }
+	| {
+			type: 'record';
+			event: CombatRecord;
+			faction?: FactionId | null;
+			shipClass?: ShipClassId;
+			/** What destroyed the pilot's own ship, when it's `lost`. */
+			report?: DeathReport;
+	  }
+	/** The pilot has their ship back after losing it. */
+	| { type: 'respawned' }
 	/** The pilot's probes have covered a planet in the system they're in, which is taken on trust. */
 	| { type: 'survey'; object: string }
 	/** Asks who's playing and where they are. */
@@ -1773,6 +1782,40 @@ export interface OvRights {
 	edit: boolean;
 }
 
+/** Who or what did damage to the own ship, as it was when it did. */
+export interface DamageSource {
+	name: string;
+	/** Its class and who it flies for. */
+	detail: string;
+}
+
+/** What one weapon of one ship has taken off the own ship. */
+export interface DamageEntry extends DamageSource {
+	weapon: string;
+	shield: number;
+	hull: number;
+}
+
+/** How the own ship was lost, for the window that says so. */
+export interface DeathReport {
+	/** What did the last of the damage, if anything is known to have. */
+	killer: DamageEntry | null;
+	shield: number;
+	hull: number;
+	/** Everything that did damage, the worst first. */
+	entries: DamageEntry[];
+}
+
+/** A ship that was destroyed, until its pilot respawns. */
+export interface ShipLoss {
+	/** They left in an escape pod. */
+	pod: boolean;
+	/** Where they are now, in the system they're saved in. */
+	x: number;
+	y: number;
+	report: DeathReport;
+}
+
 /** A port, by the IDs of its system and itself. */
 export interface PortPlace {
 	system: string;
@@ -1786,6 +1829,10 @@ export interface PilotSave {
 	landed: string | null;
 	/** Where they last landed, which is where they come back after losing a ship without an escape pod. */
 	lastPort: PortPlace;
+	/** The last ship they lost, until they respawn. */
+	loss: ShipLoss | null;
+	/** How well the ship's internals work, 0 to 1, after it lost power or was destroyed. Landing mends them. */
+	internals: number;
 	ship: SavedShip;
 	credits: number;
 	/** Tons of each good in the hold, not counting mission cargo. */

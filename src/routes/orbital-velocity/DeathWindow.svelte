@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { DamageEntry, DeathReport } from './damageLog';
+	import type { DamageEntry, DeathReport } from '$lib/types/orbitalVelocity';
 	import GameWindow from './ui/GameWindow.svelte';
 
 	interface Props {

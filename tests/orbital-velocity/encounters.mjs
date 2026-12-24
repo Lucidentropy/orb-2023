@@ -21,8 +21,8 @@ const { ActiveEffects } = await page('activeEffects.ts');
 const { Condition } = await page('shipCondition.ts');
 const { DamageLog } = await page('damageLog.ts');
 const { launchPod, POD, stepPod } = await page('escapePod.ts');
-const { OwnDeath, placeToReturnTo, POD_INTERNALS, portToReturnTo, putBeside, WRECKED_INTERNALS } =
-	await page('ownDeath.ts');
+const { OwnDeath, placeToReturnTo, portToReturnTo, putBeside } = await page('ownDeath.ts');
+const { POD_INTERNALS, WRECKED_INTERNALS } = await data('shipLoss');
 const { breakupSeconds, Wrecks } = await page('wrecks.ts');
 const { effectsOf } = await data('outfits');
 const { orbitalVelocity } = await server('orbitalVelocity');
@@ -418,6 +418,16 @@ describe('Losing the ship', () => {
 			[WRECKED_INTERNALS, POD_INTERNALS]
 		);
 		assert.ok(POD_INTERNALS > WRECKED_INTERNALS);
+	});
+	test('a death from an earlier visit is over at once, with the pod where it stopped', () => {
+		const own = ship({ x: 700, y: -200, vx: 90 });
+		for (const hasPod of [false, true]) {
+			const death = OwnDeath.over(own, hasPod);
+			assert.ok(death.gone && death.ready);
+			assert.equal(!!death.pod, hasPod);
+			for (let time = 0; time < 3; time += 0.1) death.step(0.1);
+			if (death.pod) assert.deepEqual([death.pod.x, death.pod.y], [700, -200]);
+		}
 	});
 	test('a blast that never comes does not leave the pilot waiting', () => {
 		const death = new OwnDeath(ship(), false);

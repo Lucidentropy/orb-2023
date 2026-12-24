@@ -1,5 +1,6 @@
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { internalsAfter } from '$lib/data/orbitalVelocity/shipLoss';
 import type { ShipState, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { launchPod, POD, stepPod } from './escapePod';
 import { closestLandable } from './targeting';
@@ -9,10 +10,6 @@ const MOURNED = 1.6;
 const LONGEST_BREAKUP = 10;
 /** How far off the edge of a port a ship comes back. */
 const PORT_ROOM = 60;
-/** How well the internals work once the ship is back, 0 to 1. Only a port mends them. */
-export const WRECKED_INTERNALS = 0.2;
-/** The same for a pilot who left in an escape pod. */
-export const POD_INTERNALS = 0.7;
 
 /** The own ship from when it starts to break up until the pilot respawns. */
 export class OwnDeath {
@@ -26,6 +23,15 @@ export class OwnDeath {
 		this.pod = hasPod ? launchPod(ship) : null;
 	}
 
+	/** One from an earlier visit that the pilot hadn't respawned from, with the pod at rest. */
+	static over(ship: ShipState, hasPod: boolean): OwnDeath {
+		const death = new OwnDeath(ship, hasPod);
+		if (death.pod) Object.assign(death.pod, { vx: 0, vy: 0, thrust: false });
+		death.age = POD.seconds;
+		death.since = MOURNED;
+		return death;
+	}
+
 	/** The last blast has gone off, so there's no ship left. */
 	get gone(): boolean {
 		return this.since !== null;
@@ -37,7 +43,7 @@ export class OwnDeath {
 	}
 
 	get internals(): number {
-		return this.pod ? POD_INTERNALS : WRECKED_INTERNALS;
+		return internalsAfter(!!this.pod);
 	}
 
 	blast(): void {
