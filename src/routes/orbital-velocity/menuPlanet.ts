@@ -161,6 +161,16 @@ function randomMenuLook(random: Random): PlanetLook {
 		look.features = { ...(look.features ?? NO_FEATURES), impacts, impactSize };
 	}
 	if (clouds && surface.type === 'terran' && chance(0.06)) clouds.storms = 1;
+	// Seas make weather, so most worlds with any have clouds. Added last to keep each seed's planet.
+	if (!clouds && surface.type === 'terran' && chance(0.85)) {
+		const { atmosphere } = randomLook(earthlike, random);
+		if (atmosphere?.clouds) {
+			atmosphere.sunset = random();
+			atmosphere.clouds.bands = random() * 0.8;
+			if (chance(0.5)) atmosphere.clouds.high = random() * 0.8;
+			look.atmosphere = { ...atmosphere, ...look.atmosphere, clouds: atmosphere.clouds };
+		}
+	}
 	return look;
 }
 
