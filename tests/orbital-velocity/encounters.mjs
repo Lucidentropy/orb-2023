@@ -19,7 +19,19 @@ const { afflict, ailing, mend, recover, takeHit, wholeParts } = await logic('com
 const { coldHeat, flushHeat, heatEffects, heatSpecs, warm } = await logic('heat');
 const { ActiveEffects } = await page('activeEffects.ts');
 const { Condition } = await page('shipCondition.ts');
+const { DamageLog } = await page('damageLog.ts');
+const { launchPod, POD, stepPod } = await page('escapePod.ts');
+const { OwnDeath, placeToReturnTo, POD_INTERNALS, portToReturnTo, putBeside, WRECKED_INTERNALS } =
+	await page('ownDeath.ts');
+const { breakupSeconds, Wrecks } = await page('wrecks.ts');
+const { effectsOf } = await data('outfits');
 const { orbitalVelocity } = await server('orbitalVelocity');
+
+const hectorVisits = await page('hectorVisits.ts');
+const { HECTOR_CALL, HECTOR_CHASE } = await data('hector');
+const { NpcCombat } = await page('npcCombat.ts');
+const { SPECIAL_PILOTS } = await data('specialPilots');
+const { WEAPONS } = await data('weapons');
 
 const pilot = { id: 'one', name: 'One', connected: true, guest: false, rights: [] };
 const outfitters = SYSTEMS.flatMap((system) =>
@@ -282,6 +294,163 @@ describe('Effects of hits', () => {
 	});
 });
 
+describe('Losing the ship', () => {
+	const raider = { name: 'Raider', detail: 'Zenith' };
+	test('the log adds up damage by attacker and weapon, and names the last to hurt the hull', () => {
+		const log = new DamageLog();
+		log.hit(raider, 'Laser', 30, 0);
+		log.hit(raider, 'Laser', 10, 25);
+		log.accident('Asteroids', 5, 0);
+		log.hit({ name: 'Other', detail: '' }, 'Cannon', 8, 0);
+		const report = log.report();
+		assert.deepEqual([report.shield, report.hull], [53, 25]);
+		assert.deepEqual(
+			report.entries.map(({ name }) => name),
+			['Raider', 'Other', 'Asteroids']
+		);
+		assert.deepEqual([report.killer.name, report.killer.weapon], ['Raider', 'Laser']);
+		log.clear();
+		assert.deepEqual(log.report(), { killer: null, shield: 0, hull: 0, entries: [] });
+	});
+	test('a fire is put down to whoever hit the ship last, and mending counts for nothing', () => {
+		const log = new DamageLog();
+		log.hit(raider, 'Napalm', 0, 1);
+		log.lingering('Fire', 0.1);
+		assert.equal(log.report().killer.weapon, 'Napalm');
+		log.lingering('Fire', 5.9);
+		log.lingering('Fire', -4);
+		const { killer, hull } = log.report();
+		assert.deepEqual([killer.name, killer.weapon, hull], ['Raider', 'Fire', 7]);
+	});
+	test('a destroyed ship breaks up, and is whole again but for its internals', () => {
+		const own = newShip('shuttle');
+		const condition = new Condition(own);
+		condition.destroy();
+		assert.ok(condition.derelict && condition.breaking);
+		condition.restore(own, 0.7);
+		assert.ok(!condition.derelict && !condition.breaking);
+		assert.deepEqual([condition.parts.internals, condition.parts.engines], [0.7, 1]);
+	});
+	test('the pod flies straight, the way the ship was going, and coasts to a stop', () => {
+		const from = ship({ x: 10, y: 20, vx: 60, vy: 80, angle: 1 });
+		const pod = launchPod(from);
+		let farthest = 0;
+		for (let age = 0; age < 20; age += 0.05) {
+			stepPod(pod, age, 0.05);
+			const [dx, dy] = [pod.x - from.x, pod.y - from.y];
+			close(dx * 80 - dy * 60, 0, 1e-3);
+			const far = Math.hypot(dx, dy);
+			assert.ok(far >= farthest);
+			farthest = far;
+		}
+		assert.ok(farthest > POD.kick * POD.seconds);
+		assert.equal(Math.hypot(pod.vx, pod.vy), 0);
+		const still = launchPod(ship({ vx: 0, vy: 0, angle: Math.PI / 2 }));
+		assert.ok(still.vx > 0 && Math.abs(still.vy) < 1e-9);
+	});
+	/** Plays a death through as the game does, frame by frame, until the pilot can respawn. */
+	const playOut = (own, hasPod) => {
+		const death = new OwnDeath(own, hasPod);
+		const blastAt = breakupSeconds(SHIPS[own.shipClass].stats.length);
+		let time = 0;
+		while (!death.ready && time < 60) {
+			time += 1 / 60;
+			if (time >= blastAt) death.blast();
+			death.step(1 / 60);
+			if (time < blastAt) assert.ok(!death.gone && !death.ready);
+		}
+		return { death, time, blastAt };
+	};
+	test('ejecting: the pod leaves at once, gets clear of the wreck, and only then can the pilot respawn', () => {
+		for (const shipClass of ['shuttle', 'destroyer']) {
+			const own = ship({ shipClass, x: 500, y: -300, vx: 0, vy: 0, angle: 0.6 });
+			assert.ok(new OwnDeath(own, true).pod);
+			const { death, time, blastAt } = playOut(own, true);
+			assert.ok(death.ready && death.gone);
+			assert.ok(time > POD.seconds - 0.1 && time > blastAt && time < 12);
+			assert.equal(death.pod.shipClass, 'dinghy');
+			const far = Math.hypot(death.pod.x - own.x, death.pod.y - own.y);
+			assert.ok(far > SHIPS[shipClass].stats.length);
+		}
+	});
+	test('a lost ship goes up once, however long the pilot takes to respawn', () => {
+		const renderer = {
+			wreck() {},
+			covers: () => true,
+			piecesOf: () => [{ x: 5, y: 0, radius: 10 }]
+		};
+		const effects = { burst() {} };
+		for (let round = 0; round < 40; round++) {
+			const wrecks = new Wrecks(renderer);
+			const own = ship();
+			const blasts = (seconds) => {
+				let count = 0;
+				for (let time = 0; time < seconds; time += 1 / 20) {
+					wrecks.show('me', own, 0, 'wrecked');
+					count += wrecks.step(1 / 20, effects).length;
+				}
+				return count;
+			};
+			assert.equal(blasts(40), 1);
+			wrecks.forget('me');
+			assert.equal(blasts(40), 1);
+			wrecks.step(1 / 20, effects);
+			wrecks.step(1 / 20, effects);
+			assert.deepEqual(wrecks.ids(), []);
+		}
+	});
+	test('a pod makes for the closest port, and without one it is the last port landed at', () => {
+		const [closest, last] = [{ port: 'closest' }, { port: 'last' }];
+		assert.equal(placeToReturnTo(true, closest, last), closest);
+		assert.equal(placeToReturnTo(false, closest, last), last);
+		assert.equal(placeToReturnTo(true, null, last), last);
+		assert.equal(placeToReturnTo(false, closest, null), closest);
+		assert.equal(placeToReturnTo(true, null, null), null);
+	});
+	test('without a pod the wait is only for the blast, and the ship comes back worse', () => {
+		const own = ship({ vx: 0, vy: 0 });
+		const [plain, ejected] = [playOut(own, false), playOut(own, true)];
+		assert.equal(plain.death.pod, null);
+		assert.ok(plain.time > plain.blastAt && plain.time < ejected.time);
+		assert.deepEqual(
+			[plain.death.internals, ejected.death.internals],
+			[WRECKED_INTERNALS, POD_INTERNALS]
+		);
+		assert.ok(POD_INTERNALS > WRECKED_INTERNALS);
+	});
+	test('a blast that never comes does not leave the pilot waiting', () => {
+		const death = new OwnDeath(ship(), false);
+		for (let time = 0; time < 15; time += 0.1) death.step(0.1);
+		assert.ok(death.ready);
+	});
+	test('the ship comes back just off the closest port that takes the pilot in', () => {
+		const port = (id, x, more) => ({ id, name: id, x, y: 0, radius: 100, landable: true, ...more });
+		const objects = [
+			port('gate', 100, { gateway: { system: 'sol', object: 'gate' } }),
+			port('closed', 500),
+			port('open', 2000),
+			port('far', -9000)
+		];
+		const { pod } = playOut(ship({ vx: 0, vy: 0 }), true).death;
+		const back = portToReturnTo(objects, pod, ({ id }) => id !== 'closed');
+		assert.equal(back.id, 'open');
+		assert.equal(
+			portToReturnTo(objects, pod, () => false),
+			null
+		);
+		const own = ship({ x: 0, y: 0, vx: 300, vy: 0 });
+		putBeside(own, back);
+		const off = Math.hypot(own.x - back.x, own.y - back.y);
+		assert.ok(own.x < back.x && off > back.radius && off < back.radius + 200);
+		assert.deepEqual([own.vx, own.vy], [0, 0]);
+	});
+	test('only a ship fitted with a pod has one', () => {
+		const own = newShip('shuttle');
+		assert.equal(effectsOf(own).escapePod, false);
+		assert.equal(effectsOf({ ...own, outfits: ['escape-pod'] }).escapePod, true);
+	});
+});
+
 describe('Languages', () => {
 	const { heardText, voiceOf, speakingOdds, afterLesson, LANGUAGES, LEARNING, SPEECH } = languages;
 	const line = 'Good day, Captain. We have no quarrel with you, so keep your distance.';
@@ -436,5 +605,67 @@ describe('Languages', () => {
 		const save = saved();
 		assert.equal(save.standing.rose, LEARNING.favor);
 		assert.equal(save.languages.relay, 61);
+	});
+});
+
+describe('Cap’n Hector', () => {
+	const { HectorVisits } = hectorVisits;
+	const quiet = { free: true, distance: null, talking: false };
+	const summoned = () => {
+		const visits = new HectorVisits();
+		visits.summon();
+		assert.equal(visits.step(0.1, quiet), 'arrive');
+		return visits;
+	};
+	test('waits for a quiet moment, calls once she is close, and leaves after talking', () => {
+		const visits = new HectorVisits();
+		visits.summon();
+		assert.equal(visits.step(0.1, { ...quiet, free: false }), null);
+		assert.equal(visits.step(0.1, quiet), 'arrive');
+		assert.equal(visits.step(0.1, { ...quiet, distance: 1500 }), null);
+		assert.equal(visits.step(0.1, { ...quiet, distance: 300 }), 'call');
+		visits.answered();
+		assert.equal(visits.step(0.1, { ...quiet, distance: 300, talking: true }), null);
+		assert.equal(visits.step(0.1, { ...quiet, distance: 300 }), 'answered');
+	});
+	test('gives up on a pilot who doesn’t answer or can’t be caught', () => {
+		const ignored = summoned();
+		ignored.step(0.1, { ...quiet, distance: 300 });
+		assert.equal(ignored.step(HECTOR_CALL, { ...quiet, distance: 300 }), 'ignored');
+		assert.equal(summoned().step(HECTOR_CHASE, { ...quiet, distance: 5000 }), 'lost');
+	});
+	test('never comes back once the pilot has registered', () => {
+		const visits = new HectorVisits();
+		visits.register();
+		for (let i = 0; i < 100; i++) assert.equal(visits.step(1000, quiet), null);
+	});
+	test('counts the days of the trial from 1', () => {
+		const visits = new HectorVisits();
+		assert.equal(visits.day(), 1);
+		assert.equal(visits.day(Date.now() + 30 * 24 * 3600_000), 31);
+	});
+	test('flies up to the player, and nothing hurts or angers her', () => {
+		const combat = new NpcCombat();
+		const pilot = SPECIAL_PILOTS.find(({ id }) => id === 'capn-hector');
+		const id = combat.visit(pilot, ship(), 1500, ['Squawk!']);
+		const foe = {
+			...ship(),
+			id: 'one',
+			name: 'One',
+			size: 40,
+			shield: 1,
+			shielded: true,
+			covers: () => false
+		};
+		const where = () => combat.roster().find((one) => one.id === id);
+		for (let i = 0; i < 60 * 20; i++) combat.step(1 / 60, [], foe, [], [], null);
+		assert.ok(Math.hypot(where().x, where().y) < 400, 'she is beside the player');
+		const state = ship({ shipClass: pilot.ship });
+		for (let i = 0; i < 50; i++) combat.struck(id, state, WEAPONS.missile, 1, []);
+		assert.deepEqual([where().shield, where().hull, where().side], [1, 1, 'neutral']);
+		assert.equal(combat.provoke(id, state, []), false);
+		combat.dismiss(id);
+		for (let i = 0; i < 60 * 4; i++) combat.step(1 / 60, [], foe, [], [], null);
+		assert.equal(where(), undefined);
 	});
 });

@@ -108,6 +108,8 @@
 		onkill: (which: SpawnKill) => void;
 		onchange: () => void;
 		onrepair: () => void;
+		/** Destroys the pilot's ship, with an escape pod aboard or whatever it's fitted with. */
+		ondestroy: (pod: boolean) => void;
 		onoutfit: () => void;
 		onclose: () => void;
 	}
@@ -126,6 +128,7 @@
 		onkill,
 		onchange,
 		onrepair,
+		ondestroy,
 		onoutfit,
 		onclose
 	}: Props = $props();
@@ -521,6 +524,18 @@
 			<button class="game-btn-secondary game-btn-small" onclick={onchange}>Change</button>
 			<button class="game-btn-secondary game-btn-small" onclick={onrepair}>Repair</button>
 			<button class="game-btn-secondary game-btn-small" onclick={onoutfit}>Outfit</button>
+		</div>
+		<div class="grid grid-cols-2 gap-2">
+			<button
+				class="game-btn-danger game-btn-small"
+				title="Blows up your ship, as it’s fitted"
+				onclick={() => ondestroy(false)}>Destroy</button
+			>
+			<button
+				class="game-btn-danger game-btn-small"
+				title="Blows up your ship as if it had an escape pod"
+				onclick={() => ondestroy(true)}>Destroy with pod</button
+			>
 		</div>
 		<dl class="mt-auto mb-0 grid grid-cols-3 gap-x-5 pt-1">
 			{#each numbers as [label, value] (label)}

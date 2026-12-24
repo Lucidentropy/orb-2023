@@ -1070,7 +1070,8 @@ export const orbitalVelocity = {
 			const { landed } = ship;
 			const at = system?.id ?? save.system;
 			if (own === save.ship && save.system === at && save.landed === landed) return;
-			account.save = { ...save, system: at, landed, ship: own };
+			const lastPort = landed ? { system: at, port: landed } : save.lastPort;
+			account.save = { ...save, system: at, landed, lastPort, ship: own };
 			account.changed = account.keeps;
 		}
 
@@ -1234,7 +1235,12 @@ export const orbitalVelocity = {
 				const system = findSystem(update.system);
 				if (!system && update.system !== null) return;
 				const previous = pilots.get(player.id);
-				if (previous && !canMove(previous, system, account.tests, account.save?.licenses ?? []))
+				const returned = update.returned === true && system?.id === account.save.lastPort.system;
+				if (
+					previous &&
+					!returned &&
+					!canMove(previous, system, account.tests, account.save.licenses)
+				)
 					return;
 				const own = bought(
 					player.id,

@@ -60,7 +60,13 @@ export interface PlaytestGame {
 	gun(): { speed: number; reach: number };
 	press(key: PlaytestKey, down: boolean): void;
 	release(): void;
+	/** Presses Respawn, or Respawn here, once the window about a lost ship is open. */
+	respawn(here: boolean): void;
+	/** Breaks the ship up, with an escape pod or as it's fitted. */
+	destroy(pod: boolean): void;
 	hail(): void;
+	/** Has Cap'n Hector turn up at the next quiet moment. */
+	summonHector(): void;
 	/** Picks something to say to whoever answered a hail, by its label. */
 	answer(label: string): void;
 	send(message: OrbitalVelocityClientMessage): void;
@@ -219,6 +225,17 @@ export function playtest(game: PlaytestGame) {
 			}).finally(() => game.release());
 			return after(result.player.state === 'fine' && !game.quarry(), result);
 		},
+		/** Destroys the pilot's own ship in the Sandbox, and runs ahead until the window about it opens. */
+		die: async (pod = false) => {
+			if (!game.sandbox) throw new Error('The ship can only be destroyed in the Sandbox');
+			await game.begin();
+			game.destroy(pod);
+			return after(true, await time.run({ seconds: 15 }));
+		},
+		respawn: (here = false) => {
+			game.respawn(here);
+			return game.look();
+		},
 		target: (id: string) => {
 			game.aim(id);
 			return game.look();
@@ -231,6 +248,14 @@ export function playtest(game: PlaytestGame) {
 		say: (label: string) => {
 			game.answer(label);
 			return game.look();
+		},
+		/** Has Cap'n Hector come to ask about registering, and runs ahead until she has called. */
+		hector: async () => {
+			if (game.sandbox) throw new Error('Hector doesn’t come to the Sandbox');
+			await game.begin();
+			await takeOff();
+			game.summonHector();
+			return after(true, await time.run({ seconds: 20 }));
 		},
 		/** Buys tons of a good, or sells them when it's less than 0. */
 		trade: (good: string, tons: number) =>

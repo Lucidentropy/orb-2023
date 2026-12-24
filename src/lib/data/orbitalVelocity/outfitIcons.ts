@@ -22,6 +22,7 @@ const SHAPES = {
 	heat: 'M10 2h4v11.3a5.5 5.5 0 1 1-4 0zM11.3 6v8.6a3.2 3.2 0 1 0 1.4 0V6zM16 3h4v2h-4zM16 7h3v2h-3zM16 11h4v2h-4z',
 	map: 'M1 4l7-2.5v18L1 22zM9.5 1.5l5 2.5v18l-5-2.5zM16 4l7-2.5v18L16 22z',
 	crew: 'M12 1a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM4 23v-5c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5v5z',
+	pod: 'M12 1c4 2 6 6 6 11v4H6v-4C6 7 8 3 12 1zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM3 13h2v7H1zM19 13h2l2 7h-4zM8 18h8l-1.5 5h-5z',
 	crate:
 		'M2 2h20v20H2zM5 5v3.5L8.5 12 5 15.5V19h3.5l3.5-3.5 3.5 3.5H19v-3.5L15.5 12 19 8.5V5h-3.5L12 8.5 8.5 5z'
 };
@@ -43,6 +44,7 @@ const DRAWN: [keyof OutfitEffects, Shape][] = [
 	['heatRoom', 'heat'],
 	['cooling', 'heat'],
 	['coolantFlush', 'heat'],
+	['escapePod', 'pod'],
 	['shield', 'shield'],
 	['shieldRecharge', 'shield'],
 	['healthRepair', 'repair'],

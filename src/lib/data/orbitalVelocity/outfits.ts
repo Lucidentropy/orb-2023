@@ -1208,6 +1208,18 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { coolantFlush: 0.8 }
 	},
+	'escape-pod': {
+		id: 'escape-pod',
+		group: 'defense',
+		name: 'Escape pod',
+		description:
+			'A Dinghy in a tube. If the ship is destroyed it carries you clear, nobody shoots at it, and the ship comes back with less damage to its internals.',
+		mass: 2,
+		price: 18000,
+		mount: null,
+		weapon: null,
+		effects: { escapePod: true }
+	},
 	'inertialess-drive': {
 		id: 'inertialess-drive',
 		group: 'engines',
@@ -1885,7 +1897,8 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		heatRoom: 0,
 		cooling: 0,
 		heatResist: 0,
-		coolantFlush: 0
+		coolantFlush: 0,
+		escapePod: false
 	};
 	for (const { effects } of fitted(ship)) {
 		all.afterburner ||= effects.afterburner ?? false;
@@ -1930,6 +1943,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.cooling += effects.cooling ?? 0;
 		all.heatResist = 1 - (1 - all.heatResist) * (1 - (effects.heatResist ?? 0));
 		all.coolantFlush = Math.max(all.coolantFlush, effects.coolantFlush ?? 0);
+		all.escapePod ||= effects.escapePod ?? false;
 		// Two of the same stack as shares of what's left, so nothing ever reaches all of it.
 		for (const [type, share] of Object.entries(effects.resist ?? {}) as [DamageType, number][])
 			all.resist[type] = 1 - (1 - (all.resist[type] ?? 0)) * (1 - share);

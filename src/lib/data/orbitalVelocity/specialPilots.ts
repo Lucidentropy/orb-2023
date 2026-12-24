@@ -406,6 +406,22 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		rarity: 'rare',
 		faction: 'white',
 		look: {}
+	},
+	{
+		id: 'capn-hector',
+		helmet: {
+			id: 'heron',
+			colors: { shell: '#c8281e', trim: '#f2c230', visor: '#ffe9a8', suit: '#1f5fae' }
+		},
+		greeting: 'Cap’n Hector here. Have you registered yet? Squawk!',
+		opener: 'Ahoy, {player}! That’s a fine {ship}. Is it registered?',
+		name: 'Cap’n Hector',
+		ship: 'kingfisher',
+		rarity: 'never',
+		look: {
+			finish: 2,
+			colors: { hull: [0.5, 0.03, 0.02], plating: [0.03, 0.12, 0.42], trim: [0.8, 0.48, 0.03] }
+		}
 	}
 ];
 

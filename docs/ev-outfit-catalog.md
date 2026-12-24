@@ -83,8 +83,8 @@ Nova's cloak has a switch for each drawback, so several can exist: slow or fast 
 
 | Item | What it does | For us |
 | --- | --- | --- |
-| Escape pod | Survives losing the ship | Needs ships that can be destroyed. The Dinghy could be the pod |
-| Auto-eject | Launches the pod for you. Needs the pod | Same |
+| Escape pod | Survives losing the ship | Done, with the Dinghy as the pod |
+| Auto-eject | Launches the pod for you. Needs the pod | Ours always launches by itself |
 | Fake ID | Wipes your record with one faction, or all. Also wipes a good one | Needs reputation |
 | Licenses (heavy weapons, missiles, fighter bays, protective tech, capital ships, capital warships, exotic) | Allows buying a whole class of thing | Needs credits, or can be handed out |
 | Forged license | From a shady seller. Some of the forgeries are useless, or a trap | Same |

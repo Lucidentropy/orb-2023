@@ -355,6 +355,32 @@ function interference(sketch: Sketch, cleared: number) {
 		dot(sketch, w / 2 + x * w, h / 2 + y * h, 4, 'white', 0.1 + 0.9 * clearing);
 }
 
+/** The ship goes up, and its pod flies off in a straight line. */
+function podAway(sketch: Sketch) {
+	const { ctx, w, h, t, ink } = sketch;
+	const through = cycle(t, 5);
+	const reach = Math.min(w, h);
+	const [x, y] = [w * 0.3, h * 0.65];
+	const blast = clamp((through - 0.3) * 4);
+	if (blast < 0.2) diamond(sketch, x, y, reach * 0.07, ink, true);
+	if (blast > 0 && blast < 1) {
+		dot(sketch, x, y, reach * 0.16 * blast, '#ff9a4a', (1 - blast) * 0.8);
+		circle(sketch, x, y, reach * 0.3 * blast, 'white', 1 - blast);
+	}
+	const flown = clamp((through - 0.12) / 0.75);
+	if (!flown) return;
+	const [px, py] = [x + w * 0.45 * flown, y - h * 0.35 * flown];
+	ctx.globalAlpha = 0.5 * clamp((1 - through) * 10);
+	ctx.strokeStyle = ink;
+	ctx.setLineDash([3, 6]);
+	ctx.beginPath();
+	ctx.moveTo(x, y);
+	ctx.lineTo(px, py);
+	ctx.stroke();
+	ctx.setLineDash([]);
+	dot(sketch, px, py, 6, 'white', clamp((1 - through) * 10));
+}
+
 const sketch = (draw: (sketch: Sketch) => void, ship = true): Scene => ({
 	kind: 'sketch',
 	ship,
@@ -386,6 +412,7 @@ const SCENES: Record<keyof OutfitEffects, Scene> = {
 	cooling: { kind: 'guard', shield: true },
 	heatResist: { kind: 'guard', shield: true },
 	coolantFlush: { kind: 'guard', shield: true },
+	escapePod: sketch(podAway, false),
 	healthRepair: { kind: 'mend' },
 	jam: { kind: 'jam' },
 	cloak: { kind: 'hide', quick: false, escorts: false },

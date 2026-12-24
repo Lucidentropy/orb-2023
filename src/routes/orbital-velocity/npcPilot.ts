@@ -165,13 +165,21 @@ export class NpcPilot {
 	 * Burns to change its speed toward `vx`, `vy`. While that's close enough it faces `face`, or the
 	 * way it's going.
 	 */
-	private seek(ship: ShipState, vx: number, vy: number, face: number | null, dt: number): void {
+	private seek(
+		ship: ShipState,
+		vx: number,
+		vy: number,
+		face: number | null,
+		dt: number,
+		/** How far off that speed it may be before it burns, and once it does, as shares of its top speed. */
+		[start, stop] = [0.18, 0.06]
+	): void {
 		const { maxSpeed } = this.stats;
 		const want = Math.hypot(vx, vy);
 		if (want > maxSpeed) [vx, vy] = [(vx / want) * maxSpeed, (vy / want) * maxSpeed];
 		const [bx, by] = [vx - ship.vx, vy - ship.vy];
 		const off = Math.hypot(bx, by) / Math.max(maxSpeed, 50);
-		this.burning = off > (this.burning ? 0.06 : 0.18);
+		this.burning = off > (this.burning ? stop : start);
 		if (this.burning) ship.thrust = turnTo(ship, headingOf(bx, by), this.stats, dt) < BURN_AIM;
 		else {
 			ship.thrust = false;
@@ -251,6 +259,16 @@ export class NpcPilot {
 			headingOf(ship.x - from.x, ship.y - from.y) + Math.sin(time * 1.1 + this.seed) * 0.45;
 		const { maxSpeed } = this.stats;
 		this.seek(ship, Math.sin(away) * maxSpeed, -Math.cos(away) * maxSpeed, null, dt);
+	}
+
+	/** Flies up to a ship and stays `gap` pixels off its side, turned toward it, braking in good time. */
+	accompany(ship: ShipState, quarry: Quarry, gap: number, dt: number): void {
+		const [dx, dy] = [quarry.x - ship.x, quarry.y - ship.y];
+		const distance = Math.hypot(dx, dy) || 1;
+		const left = distance - (quarry.size + this.stats.length) / 2 - gap;
+		const closing = Math.sign(left) * this.pace(left);
+		const [vx, vy] = [(dx / distance) * closing, (dy / distance) * closing];
+		this.seek(ship, quarry.vx + vx, quarry.vy + vy, headingOf(dx, dy), dt, [0.04, 0.01]);
 	}
 
 	/** Flies to meet something that's moving, and returns how far off it still is. */

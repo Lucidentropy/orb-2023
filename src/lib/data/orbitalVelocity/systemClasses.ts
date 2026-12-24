@@ -68,11 +68,12 @@ export function classesNamed(system: StarSystem | null, list: keyof SystemClasse
 
 /**
  * The class of ship an outfit is made for: its own, or one worked out from its weight. Null for
- * what's the same on any ship: electronics other than cloaks, and equipment for picking up cargo
- * and finding ore. It decides where an outfit is sold, not which ships it goes on.
+ * what's the same on any ship: electronics other than cloaks, escape pods, and equipment for
+ * picking up cargo and finding ore. It decides where an outfit is sold, not which ships it goes on.
  */
 export function outfitClass({ sizeClass, group, mass, effects }: Outfit): SizeClassId | null {
 	if (sizeClass) return sizeClass;
-	if ((group === 'electronics' && !effects.cloak) || effects.scoop || effects.pingOre) return null;
+	if (group === 'electronics' && !effects.cloak) return null;
+	if (effects.scoop || effects.pingOre || effects.escapePod) return null;
 	return OUTFIT_MASS.find(([, most]) => mass <= most)![0];
 }

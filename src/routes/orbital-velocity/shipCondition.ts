@@ -15,8 +15,10 @@ import {
 	mend,
 	mendsOf,
 	recover,
+	SHIP_PARTS,
 	takeHit,
 	wholeParts,
+	WRECK_RESERVE,
 	type Ailments,
 	type PartHealth,
 	type Toughness
@@ -122,6 +124,12 @@ export class Condition implements Toughness {
 		flushHeat(this.heat, share);
 		this.flushRest = FLUSH_REST;
 		return true;
+	}
+
+	/** Breaks the ship up at once, whatever it had left. */
+	destroy(): void {
+		Object.assign(this, { shield: 0, health: 0, breach: this.hull * WRECK_RESERVE });
+		for (const part of SHIP_PARTS) this.parts[part] = 0;
 	}
 
 	/** Takes a weapon's hit, less whatever the ship's outfits shrug off. Returns whether the shield or the hull took it. */

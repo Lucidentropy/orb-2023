@@ -369,6 +369,8 @@ export type OvShipMessage = {
 	spent?: number[];
 	/** A tester's change of ship that isn't a purchase. */
 	gratis?: boolean;
+	/** The pilot lost their ship and has come back at their last port, maybe from another system. */
+	returned?: boolean;
 	/** The last change of ships at a yard that the game has heard of, from the server's `yours`. */
 	swap?: number;
 } & ShipState;
@@ -1363,6 +1365,7 @@ export type OutfitId =
 	| 'radiators'
 	| 'reflective-plating'
 	| 'coolant-flush'
+	| 'escape-pod'
 	| 'inertialess-drive'
 	| 'running-start'
 	| 'fold-coil'
@@ -1511,6 +1514,8 @@ export interface OutfitEffects {
 	heatResist?: number;
 	/** V gets rid of this share of the ship's heat at once. */
 	coolantFlush?: number;
+	/** Carries the pilot clear when the ship is destroyed, which then comes back in better shape. */
+	escapePod?: boolean;
 }
 
 /** How a cloaking device works, each drawback its own switch as in EV Nova. */
@@ -1768,11 +1773,19 @@ export interface OvRights {
 	edit: boolean;
 }
 
+/** A port, by the IDs of its system and itself. */
+export interface PortPlace {
+	system: string;
+	port: string;
+}
+
 /** What's kept on a member's account between visits. */
 export interface PilotSave {
 	system: string;
 	/** The ID of the object they're landed on or docked at. */
 	landed: string | null;
+	/** Where they last landed, which is where they come back after losing a ship without an escape pod. */
+	lastPort: PortPlace;
 	ship: SavedShip;
 	credits: number;
 	/** Tons of each good in the hold, not counting mission cargo. */

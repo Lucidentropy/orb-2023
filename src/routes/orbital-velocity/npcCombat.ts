@@ -65,6 +65,9 @@ const SAFE = 1700;
 const RUN_FOR = 25;
 /** Seconds a ship that's leaving burns away before it jumps out. */
 const LEAVING = 2;
+/** Pixels a visitor keeps between itself and the player, and seconds it stays with the player out of sight. */
+const VISIT_GAP = 110;
+const VISIT_ALONE = 15;
 /** Seconds a ship takes to settle back onto its route once it's caught up with it. */
 const SETTLE = 1.2;
 /** How much faster patience runs out while the player isn't there to fight, as when docked. */
@@ -121,6 +124,8 @@ const JUMP_IN = 2;
  */
 export type Mood =
 	| 'calm'
+	/** Keeping the player company, as someone who came to talk. */
+	| 'visiting'
 	| 'fighting'
 	| 'running'
 	| 'returning'
@@ -203,6 +208,8 @@ interface Fighter extends Toughness {
 	tends: boolean;
 	/** The ship a support ship is keeping close to. */
 	patient: ShipState | null;
+	/** What it says to being shot at, for a visitor that nothing hurts and that never fights. */
+	shrugs: string[] | null;
 }
 
 /** What a hit did to a ship: which part took it, and whether that made the ship turn on the player. */
@@ -504,7 +511,8 @@ export class NpcCombat {
 			post: null,
 			resisted: false,
 			guard: false,
-			tumble: 0
+			tumble: 0,
+			shrugs: null
 		};
 		known.shots.owner = id;
 		known.shots.ignoreRocks = true;
@@ -736,7 +744,7 @@ export class NpcCombat {
 	/** Sends the player's escorts after a ship, hostile or not. Returns whether there's anyone to send. */
 	sendAfter(id: string, ship: ShipState, faction?: FactionId): boolean {
 		const target = this.fighter(id, ship.shipClass, faction);
-		if (target.friendly || isDown(target) || target.mood === 'gone') return false;
+		if (target.friendly || target.shrugs || isDown(target) || target.mood === 'gone') return false;
 		if (!this.wingmates().some((one) => !isDown(one))) return false;
 		this.order = 'engage';
 		this.sentAfter = id;
@@ -1009,6 +1017,10 @@ export class NpcCombat {
 		const faction = this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction;
 		const fighter = this.fighter(id, ship.shipClass, faction);
 		if (fighter.mood === 'wrecked') return { on: 'hull', provoked: false };
+		if (fighter.shrugs) {
+			this.shrugOff(fighter);
+			return { on: 'shield', provoked: false };
+		}
 		const before = fighter.shield + fighter.health;
 		const on = takeHit(fighter, weapon, share, {}, zone);
 		if (this.sink(fighter, ship) || fighter.friendly) return { on, provoked: false };
@@ -1046,12 +1058,21 @@ export class NpcCombat {
 		const faction = this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction;
 		const fighter = this.fighter(id, ship.shipClass, faction);
 		if (fighter.mood === 'wrecked') return { on: 'hull', provoked: false };
+		if (fighter.shrugs) return { on: 'shield', provoked: false };
 		const on = takeHit(fighter, weapon, share, {}, zone);
 		if (this.sink(fighter, ship)) return { on, provoked: false };
 		const shooter = this.fighters.get(by);
 		if (!isAngry(fighter) && shooter)
 			this.speak(fighter, 'splashed', { friend: this.infoOf(shooter)?.name, chance: 0.7 });
 		return { on, provoked: false };
+	}
+
+	private shrugOff(fighter: Fighter): void {
+		const { shrugs, info } = fighter;
+		if (!shrugs?.length || !info || this.time - fighter.spoke < QUIET) return;
+		const text = shrugs[Math.floor(Math.random() * shrugs.length)];
+		this.events.push({ kind: 'said', id: fighter.id, name: info.name, text });
+		fighter.spoke = this.lastLine = this.time;
 	}
 
 	/** Every ship that was after the player loses them and breaks off, as when the player fades out. */
@@ -1096,6 +1117,7 @@ export class NpcCombat {
 		const fighter = this.fighter(id, ship.shipClass, faction);
 		if (isAngry(fighter) || isDown(fighter) || fighter.friendly || fighter.mood === 'gone')
 			return false;
+		if (fighter.shrugs) return false;
 		const runs = Math.random() < fighter.temperament.runs;
 		this.engage(fighter, ship, runs ? 'running' : 'fighting');
 		this.speak(fighter, runs ? 'runs' : 'provoked', { always: true });
@@ -1588,6 +1610,13 @@ export class NpcCombat {
 				} else if (fighter.chased > fighter.patience) this.giveUp(fighter);
 				break;
 			}
+			case 'visiting': {
+				fighter.chased = quarry ? 0 : fighter.chased + dt;
+				if (fighter.chased > VISIT_ALONE) this.dismiss(fighter.id);
+				if (quarry) pilot.accompany(ship, quarry, VISIT_GAP, dt);
+				else pilot.meet(ship, { x: ship.x, y: ship.y, vx: 0, vy: 0, size: 0 }, dt);
+				break;
+			}
 			case 'running':
 				if (quarry) pilot.flee(ship, quarry, dt, this.time);
 				if (far > SAFE || fighter.since > RUN_FOR) {
@@ -1765,7 +1794,7 @@ export class NpcCombat {
 					continue;
 				}
 				if (hit.ship && (friendly || hit.ship !== player?.id)) hits.push({ ...hit, by: id });
-				else hits.push(hit.ship ? { ...hit, share: hit.share * EASE } : hit);
+				else hits.push(hit.ship ? { ...hit, share: hit.share * EASE, by: id } : hit);
 			}
 		}
 		return hits;
@@ -1861,6 +1890,52 @@ export class NpcCombat {
 		this.speak(first, 'hunter-arrives', { always: true });
 		if (wing) this.speak(wing, 'hunter-joins', { always: true, chance: 0.6 });
 		return arrived;
+	}
+
+	/**
+	 * Brings someone out of hyperspace who only wants a word with the player: they fly up and stay
+	 * beside them until dismissed. Nothing hurts them, and they answer hits with one of `shrugs`.
+	 */
+	visit(
+		{ id: pilot, name, ship: shipClass }: { id: string; name: string; ship: ShipClassId },
+		near: ShipState,
+		distance: number,
+		shrugs: string[]
+	): string {
+		const id = `visitor-${pilot}-${++this.squads}`;
+		const from = Math.random() * Math.PI * 2;
+		const heading = from + Math.PI;
+		const [fx, fy] = [Math.sin(heading), -Math.cos(heading)];
+		const fighter = this.fighter(id, shipClass);
+		const flown: ShipState = {
+			shipClass,
+			x: near.x - fx * distance,
+			y: near.y - fy * distance,
+			vx: fx * ARRIVAL,
+			vy: fy * ARRIVAL,
+			angle: heading,
+			thrust: true,
+			boost: false,
+			retro: false,
+			landed: null,
+			jumping: false
+		};
+		Object.assign(fighter, {
+			info: { name, pilot },
+			shrugs,
+			mood: 'visiting',
+			flown,
+			pilot: new NpcPilot(shipClass, 'run', fighter.armament)
+		});
+		const { length } = SHIPS[shipClass].stats;
+		this.events.push({ kind: 'jumped', x: flown.x, y: flown.y, heading, length });
+		return id;
+	}
+
+	/** Has a visitor jump out. */
+	dismiss(id: string): void {
+		const fighter = this.fighters.get(id);
+		if (fighter?.mood === 'visiting') Object.assign(fighter, { mood: 'leaving', since: 0 });
 	}
 
 	/** Puts ships in the Sandbox around `near`, which is read again once those that jump in get there. */
@@ -2035,7 +2110,7 @@ export class NpcCombat {
 			else if (fighter.carrier) count.craft++;
 			else if (fighter.friendly) count.allies++;
 			else if (fighter.mood === 'fighting') count.attacking++;
-			else if (fighter.mood === 'calm') count.waiting++;
+			else if (fighter.mood === 'calm' || fighter.mood === 'visiting') count.waiting++;
 			else count.leaving++;
 		}
 		return count;

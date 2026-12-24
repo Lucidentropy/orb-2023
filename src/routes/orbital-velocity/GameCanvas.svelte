@@ -146,7 +146,8 @@
 		WhalePose,
 		WhaleVisit,
 		TestShip,
-		Weapon
+		Weapon,
+		WeaponId
 	} from '$lib/types/orbitalVelocity';
 	import {
 		AMMO,
@@ -205,6 +206,16 @@
 	import PortScreen, { type PortView } from './PortScreen.svelte';
 	import { npcLook } from './npcLooks';
 	import { Condition, Fade } from './shipCondition';
+	import { DamageLog, type DamageSource, type DeathReport } from './damageLog';
+	import DeathWindow from './DeathWindow.svelte';
+	import {
+		OwnDeath,
+		placeToReturnTo,
+		portToReturnTo,
+		putBeside,
+		WRECKED_INTERNALS,
+		type ReturnPlace
+	} from './ownDeath';
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
@@ -221,6 +232,16 @@
 	import { scrambleText } from './scrambleText';
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import { Hunted } from './hunters';
+	import { HectorVisits } from './hectorVisits';
+	import {
+		HECTOR_CALL,
+		HECTOR_DISTANCE,
+		HECTOR_SAYS,
+		HECTOR_SHRUGS,
+		hectorAnswer,
+		hectorCall,
+		TRIAL_DAYS
+	} from '$lib/data/orbitalVelocity/hector';
 	import { EventLog, Radio, type EventWeight } from './messages';
 	import { GRAPH_WIDTH } from './frameGraph';
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
@@ -297,7 +318,8 @@
 		ailing,
 		PART_NAMES,
 		partEffects,
-		SHIP_PARTS
+		SHIP_PARTS,
+		WRECK_RESERVE
 	} from '$lib/orbitalVelocity/combat';
 	import { heatEffects, heatShare, warm, warmByFiring } from '$lib/orbitalVelocity/heat';
 
@@ -351,8 +373,6 @@
 	const HELPED_KEY = 'orbital-velocity-helped';
 	/** How the pilot has each ship's hardpoints firing, by ship class. */
 	const FIRE_MODES_KEY = 'orbital-velocity:fire-modes';
-	/** How well the internals work after the ship lost power, until a port mends them. */
-	const WRECKED_INTERNALS = 0.2;
 	/** Times a second the ship status window is brought up to date. */
 	const STATUS_RATE = 4;
 
@@ -533,17 +553,27 @@
 	let ships: ShipRenderer;
 	let effects: Effects;
 	let wrecks: Wrecks;
-	/** Seconds after the own ship starts to break up that it's put back together, as ships can't be lost yet. */
-	const RESTORED_AFTER = 10;
 	/** Seconds a derelict own ship drifts without being hit before its power comes back. */
 	const DERELICT_FOR = 30;
 	/** Seconds that nobody goes for a ship that has just come back, unless it fires first. */
 	const LEFT_ALONE = 20;
-	/** How far off the edge of a port a tug leaves a destroyed ship. */
-	const TUG_ROOM = 60;
-	/** When the own ship started to break up, and whether its last blast has gone off. */
-	let breakingSince: number | null = null;
-	let ownGone = false;
+	/** The own ship breaking up, and its escape pod, until the pilot respawns. */
+	let death: OwnDeath | null = null;
+	/** What the window about it says, once that's open, with the port the ship comes back at. */
+	let deathReport = $state.raw<
+		(DeathReport & { pod: boolean; internals: number; place: ReturnPlace | null }) | null
+	>(null);
+	/** Respawn has been pressed, and the system the pilot comes back in is still loading. */
+	let returning = $state(false);
+	/** The last port landed at, or null in the Sandbox until there's been one. */
+	let lastPort = untrack(() => sandbox) ? null : saved.lastPort;
+	/** The pilot came back at a port in another system, which the server is told until they land or jump. */
+	let cameBack = false;
+	const damageLog = new DamageLog();
+	/** The Sandbox destroys the ship as if it had an escape pod. */
+	let podLent = false;
+	/** Whether the hull giving out has been dealt with. */
+	let wasDerelict = false;
 	/** When the own ship was last hit while derelict, and how fast it tumbles. */
 	let derelictHit = 0;
 	/** When others can go for the own ship again after it came back. */
@@ -565,6 +595,17 @@
 	const BOARDING_SPEED = 100;
 	const NO_POWER = 'The ship has no power';
 	const DOWN_LABELS = { derelict: 'No power', wrecked: 'Breaking up' };
+	/** What's wrong with the own ship while it's out of action. */
+	const ownDown = () =>
+		death?.pod
+			? 'In the escape pod'
+			: death?.gone
+				? 'Destroyed'
+				: condition.breaking
+					? DOWN_LABELS.wrecked
+					: condition.derelict
+						? DOWN_LABELS.derelict
+						: undefined;
 	/** How much of the own ship shows, shrinking to 0 as it lands. */
 	let shipScale = docked ? 0 : 1;
 	/** Draws the own engines as if they were on, without moving the ship. */
@@ -590,6 +631,7 @@
 	let wake: { at: number; ship: ShipState }[] = [];
 	const combat = new NpcCombat();
 	const hunted = new Hunted();
+	const hector = new HectorVisits();
 	/** How long the ship has been out in this system, which mission ships and job calls go by. */
 	let visitTime = 0;
 	/** The mission ships and hunters that have turned up on this visit, by quest. */
@@ -1073,14 +1115,16 @@
 	let focus: { x: number; y: number } | null = null;
 	/** From the own ship to the middle of the view. */
 	const shift = { x: 0, y: 0 };
+	/** What the view follows: the ship, or its escape pod once that's away. */
+	const eye = (): ShipState => death?.pod ?? me;
 	const zoom = new Zoom(untrack(() => sandbox));
 
 	/** Slides the view to its focus. Flying, jumping or closing the editor brings it back to the ship. */
 	function moveCamera(dt: number) {
 		const flying = keys.left || keys.right || keys.thrust || keys.reverse || autopilot;
-		if (sandbox && focus && flying) zoom.hold(null);
-		if ((panel !== 'system' && !sandbox) || jump || flying) focus = null;
-		const [x, y] = focus ? [focus.x - me.x, focus.y - me.y] : [0, 0];
+		if (sandbox && focus && (flying || death)) zoom.hold(null);
+		if ((panel !== 'system' && !sandbox) || jump || flying || death) focus = null;
+		const [x, y] = focus ? [focus.x - eye().x, focus.y - eye().y] : [0, 0];
 		const left = Math.hypot(x - shift.x, y - shift.y);
 		const part = jump || isCalm() || left < 0.5 ? 1 : 1 - Math.exp(-dt / 0.12);
 		shift.x += (x - shift.x) * part;
@@ -1089,8 +1133,8 @@
 
 	function toSystem(offsetX: number, offsetY: number) {
 		return {
-			x: me.x + shift.x + (offsetX - canvas.clientWidth / 2) / zoom.now,
-			y: me.y + shift.y + (offsetY - canvas.clientHeight / 2) / zoom.now
+			x: eye().x + shift.x + (offsetX - canvas.clientWidth / 2) / zoom.now,
+			y: eye().y + shift.y + (offsetY - canvas.clientHeight / 2) / zoom.now
 		};
 	}
 
@@ -1148,7 +1192,7 @@
 		const { object } = drag;
 		const from = toSystem(drag.startX, drag.startY);
 		// The view stays put, or it would run after the object being dragged.
-		focus &&= { x: me.x + shift.x, y: me.y + shift.y };
+		focus &&= { x: eye().x + shift.x, y: eye().y + shift.y };
 		drag.grab = { x: object.x - from.x, y: object.y - from.y };
 		aimAt(object);
 		dragged = true;
@@ -1251,7 +1295,9 @@
 		for (const { rock, speed } of condition.shield > 0 ? hits : [])
 			if (speed > SHIELD_SPEED)
 				ships.hitShield(myId, me, rock.x - x, rock.y - y, Math.min(1, 0.3 + speed / 500));
+		const { shield, health } = condition;
 		condition.bump(Math.hypot(body.vx - vx, body.vy - vy));
+		damageLog.accident('Asteroids', shield - condition.shield, health - condition.health);
 		const most = Math.max(maxSpeed, before);
 		const slowed = Math.min(1, most / Math.max(1, Math.hypot(body.vx, body.vy)));
 		Object.assign(me, {
@@ -1439,7 +1485,8 @@
 		shots.jitter = ails.scrambled * SCRAMBLED_AIM;
 		malfunctions.jammed = ails.scrambled * 0.8;
 		const kinds = new Set(Object.keys(condition.ailments) as AilmentKind[]);
-		for (const kind of kinds) if (!ailed.has(kind)) notify(AILMENTS[kind].starts, 'alert');
+		for (const kind of kinds)
+			if (!ailed.has(kind) && !condition.derelict) notify(AILMENTS[kind].starts, 'alert');
 		ailed = kinds;
 		if (ails.grounded && jump?.cancel()) {
 			jump = null;
@@ -1566,6 +1613,7 @@
 				greetPlayer(fighting);
 			}
 		}
+		stepHector(dt, fighting, !!foe && !inHyperspace && !sandbox);
 		for (const event of combat.drain()) showCombatEvent(event);
 	}
 
@@ -1607,7 +1655,7 @@
 
 	/** One of the few ships with a job says so over the radio, once a visit. */
 	function callWithJob(around: [string, ShipState][]) {
-		if (jobCalled || visitTime < JOB_CALL_WAIT) return;
+		if (jobCalled || events.caller || visitTime < JOB_CALL_WAIT) return;
 		const local = new Set(combat.locals().map(([id]) => id));
 		const caller = around.find(
 			([id, ship]) =>
@@ -1653,6 +1701,65 @@
 			say(id, nameOf(id), fill(pilot.opener, words));
 			return;
 		}
+	}
+
+	const hectorSays = (line: string) =>
+		fill(line, {
+			player: nameOf(myId),
+			ship: SHIPS[shipClass].name,
+			day: String(hector.day()),
+			trial: String(TRIAL_DAYS)
+		});
+
+	/** Cap'n Hector finds the pilot, calls them about registering, and leaves. */
+	function stepHector(dt: number, around: [string, ShipState][], out: boolean) {
+		const id = hector.ship;
+		const ship = shown.find(([other]) => other === id)?.[1];
+		const quiet =
+			!combat.hunting && !events.caller && !around.some(([other]) => combat.isHostile(other));
+		const cue = hector.step(dt, {
+			free: out && !condition.derelict && quiet && !panel,
+			distance: ship ? howFar(ship) : null,
+			talking: panel === 'hail' && !!id && hail?.id === id
+		});
+		if (!cue) return;
+		if (cue === 'arrive') {
+			const pilot = SPECIAL_PILOTS.find((one) => one.id === 'capn-hector')!;
+			hector.ship = combat.visit(pilot, me, HECTOR_DISTANCE, HECTOR_SHRUGS);
+			greeted.set(pilot.id, Date.now());
+			addLocalShips();
+			ships.dress(hector.ship, specialLook(pilot.id)!);
+			return;
+		}
+		if (!id) return;
+		if (cue === 'call') {
+			events.hail(`You are being hailed by ${nameOf(id)}`, id, HECTOR_CALL * 1000);
+			say(id, nameOf(id), hectorSays(hectorCall(hector.day())));
+			return;
+		}
+		if (cue !== 'answered') say(id, nameOf(id), hectorSays(HECTOR_SAYS[cue]));
+		if (events.caller === id) events.endHail();
+		combat.dismiss(id);
+	}
+
+	function hectorOptions(): HailOption[] {
+		const answer = (line: string, options: HailOption[] = []) => {
+			if (hail) hail = { ...hail, text: hectorSays(line), options };
+		};
+		const register: HailOption = {
+			label: 'Register · free',
+			title: 'Hector stops asking.',
+			action: () => {
+				hector.register();
+				answer(HECTOR_SAYS.registered);
+			}
+		};
+		const later: HailOption = { label: 'Not yet', action: () => answer(HECTOR_SAYS.later) };
+		const why: HailOption = {
+			label: 'Why do you ask?',
+			action: () => answer(HECTOR_SAYS.why, [register, later])
+		};
+		return hector.registered ? [] : [register, later, why];
 	}
 
 	/** What becomes of a mission when the ships it brought in are destroyed. */
@@ -1846,6 +1953,7 @@
 					})
 				)
 			},
+			death: death && { pod: !!death.pod, gone: death.gone, report: deathReport },
 			hail: hail && {
 				from: hail.name,
 				text: hail.text,
@@ -1922,7 +2030,10 @@
 					else slotsHeld[Number(key) - 1] = down;
 				},
 				release: releaseKeys,
+				respawn,
+				destroy: destroyOwn,
 				hail: hailTarget,
+				summonHector: () => hector.summon(),
 				answer(label) {
 					const option = hail?.options?.find((one) => one.label === label);
 					if (!option) throw new Error(`Nobody was asked "${label}"`);
@@ -1956,8 +2067,9 @@
 			wrecks.show(myId, me, condition.health / (condition.hull || 1), down);
 		}
 		for (const id of wrecks.step(dt, effects)) {
-			if (id === myId) ownGone = true;
-			else {
+			if (id === myId) {
+				death?.blast();
+			} else {
 				const escort = combat.wingmateOf(id);
 				combat.destroyed(id);
 				if (escort) loseEscort(escort, 'was destroyed');
@@ -2007,6 +2119,24 @@
 	const heatOf = (strain: ShieldStrain | null) =>
 		strain && isStrained(strain) ? strain.heat : null;
 
+	const weaponName = (id: WeaponId) =>
+		Object.values(OUTFITS).find(({ weapon }) => weapon === id)?.name ?? id.replaceAll('-', ' ');
+
+	/** Who fired something at the own ship, by the ship's or turret's ID. */
+	function sourceOf(id?: string): DamageSource {
+		if (!id) return { name: 'Stray fire', detail: '' };
+		const guard = defenses.placed(system).find((one) => one.id === id);
+		if (guard) return { name: 'Defense turret', detail: FACTIONS[guard.turret.faction].name };
+		const ship = shown.find(([other]) => other === id)?.[1];
+		const faction = factions.get(id);
+		return {
+			name: nameOf(id) || 'Someone unknown',
+			detail: [ship && SHIPS[ship.shipClass].name, faction && FACTIONS[faction].name]
+				.filter(Boolean)
+				.join(' · ')
+		};
+	}
+
 	/** The zone of a ship's shield that a hit at (`x`, `y`) in the system lands on. */
 	const zoneOf = (ship: ShipState, x: number, y: number) =>
 		zoneAt(...onShip(ship.angle, lengthOf(ship) / 2, x - ship.x, y - ship.y));
@@ -2040,8 +2170,14 @@
 			}
 			if (hit.ship === myId) {
 				// Blasts and near misses light less of the shield than a square hit.
-				const derelict = condition.derelict;
+				const { shield, health, breach } = condition;
 				const on = condition.hit(weapon, share, ownShip, zoneOf(me, x, y));
+				damageLog.hit(
+					sourceOf(hit.by),
+					weaponName(weapon.id),
+					shield - condition.shield,
+					health - condition.health + condition.breach - breach
+				);
 				if (!quiet && cloak.on && effectsOf(ownShip).cloak?.breaksOnHit)
 					dropCloak('The hit knocks the cloak off');
 				if (weapon.tractor && !condition.derelict) {
@@ -2054,13 +2190,6 @@
 				showImpact(effects, hit, on);
 				flares.add(hit, on);
 				if (condition.derelict) derelictHit = time.now();
-				if (condition.derelict && !derelict) {
-					const way = Math.random() < 0.5 ? -1 : 1;
-					tumble = way * (0.1 + Math.random() * 0.25) * Math.min(1, Math.sqrt(60 / lengthOf(me)));
-					if (jump?.cancel()) jump = null;
-					record('downed');
-					notify('The hull has given out. The ship has no power', 'alert');
-				}
 				continue;
 			}
 			const struck = shown.find(([id]) => id === hit.ship)?.[1];
@@ -2368,6 +2497,7 @@
 		const { name } = SHIPS[ship.shipClass];
 		const angry = combat.answer(targetShip);
 		if (events.caller === targetShip) events.endHail();
+		if (targetShip === hector.ship) hector.answered();
 		hail = {
 			id: targetShip,
 			name: trader.name,
@@ -2378,7 +2508,9 @@
 			].join(' · '),
 			text: escort
 				? escortGreeting(escort)
-				: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass })),
+				: targetShip === hector.ship
+					? hectorSays(hector.registered ? HECTOR_SAYS.registered : hectorAnswer(hector.day()))
+					: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass })),
 			voice: escort ? null : voiceFor(targetShip),
 			helmet: crewOf(ship.shipClass)
 				? (SPECIAL_PILOTS.find(({ id }) => id === trader.pilot)?.helmet ??
@@ -3173,6 +3305,7 @@
 	function shipOptions(id: string): HailOption[] {
 		const ship = shown.find(([other]) => other === id)?.[1];
 		if (!ship || combat.wingmateOf(id)) return [];
+		if (id === hector.ship) return hectorOptions();
 		const faction = factions.get(id) ?? null;
 		const pay = (why: PayReason) => () =>
 			ask({ type: 'pay', ship: id, shipClass: ship.shipClass, faction, why });
@@ -3545,7 +3678,8 @@
 
 	/** Tells the server about something the pilot did in a fight, for their record and standing. */
 	function record(event: CombatRecord, faction?: FactionId | null, shipClass?: ShipClassId) {
-		if (cycling || (sandbox && !sandboxNow?.mission)) return;
+		const own = event === 'downed' || event === 'lost';
+		if (cycling || (sandbox && !sandboxNow?.mission && !own)) return;
 		sendToServer({
 			type: 'record',
 			event,
@@ -3746,6 +3880,65 @@
 		return !!port && down && !editing && loading === null && !snapWanted;
 	}
 
+	/** Forgets everything in a system as the own ship leaves it. */
+	function leaveSystem() {
+		for (const id of combat.strand()) loseEscort(id, 'had no power and was left behind');
+		inHyperspace = true;
+		mapOpen = false;
+		aimAt(null);
+		others.clear();
+		traders.clear();
+		factions.clear();
+		docking.clear();
+		shuttlesAt.clear();
+		otherShuttles.clear();
+		effects.clear();
+		jumpOuts.clear();
+		shots.clear();
+		probes?.clear();
+		combat.clear();
+		wrecks.clear();
+		crates.clear();
+		scans.clear();
+		npcCloaks.clear();
+		pings.clear();
+		pingRead.clear();
+		pingShown.clear();
+		pingLodes.clear();
+		searching.clear();
+		spotted = 0;
+		plundered.clear();
+		robbed.clear();
+		cloak.drop();
+		siege = pursuit = null;
+		pursued = false;
+		scooping = 0;
+		hunted.arrived();
+		hector.leftSystem();
+		visitTime = 0;
+		questsHere.clear();
+		hunterPlans.clear();
+		jobCalled = false;
+		nextGreeting = GREETING.wait;
+		radio.clear();
+		defenses.clear();
+	}
+
+	/** Swaps in the system that `prepare` has loaded. */
+	function enterSystem(next: StarSystem) {
+		const left = { system, scene };
+		scene = spare!.scene;
+		spare = left;
+		system = next;
+		moveObjects(system.objects, time.date());
+		// A gateway can come out somewhere that the course has nothing to do with.
+		route = route[0] === system ? route.slice(1) : [];
+		inHyperspace = false;
+		pilots = 1;
+		explore(system.id);
+		chart();
+	}
+
 	/** Moves a jump on, leaving one system and entering the next as it gets there. */
 	function followJump(dt: number) {
 		if (!jump) return;
@@ -3755,57 +3948,9 @@
 		if (jump.phase === 'launch') condition.burnJump();
 		if (jump.phase === 'launch' || jump.phase === 'enter') combat.jumpOut();
 		if (jump.phase === 'tunnel') {
-			for (const id of combat.strand()) loseEscort(id, 'had no power and was left behind');
-			inHyperspace = true;
-			mapOpen = false;
-			aimAt(null);
-			others.clear();
-			traders.clear();
-			factions.clear();
-			docking.clear();
-			shuttlesAt.clear();
-			otherShuttles.clear();
-			effects.clear();
-			jumpOuts.clear();
-			shots.clear();
-			probes?.clear();
-			combat.clear();
-			wrecks.clear();
-			crates.clear();
-			scans.clear();
-			npcCloaks.clear();
-			pings.clear();
-			pingRead.clear();
-			pingShown.clear();
-			pingLodes.clear();
-			searching.clear();
-			spotted = 0;
-			plundered.clear();
-			robbed.clear();
-			cloak.drop();
-			siege = pursuit = null;
-			pursued = false;
-			scooping = 0;
-			hunted.arrived();
-			visitTime = 0;
-			questsHere.clear();
-			hunterPlans.clear();
-			jobCalled = false;
-			nextGreeting = GREETING.wait;
-			radio.clear();
-			defenses.clear();
+			leaveSystem();
 		} else if (jump.phase === 'arrive') {
-			const left = { system: jump.from, scene };
-			scene = spare!.scene;
-			spare = left;
-			system = jump.to;
-			moveObjects(system.objects, time.date());
-			// A gateway can come out somewhere that the course has nothing to do with.
-			route = route[0] === system ? route.slice(1) : [];
-			inHyperspace = false;
-			pilots = 1;
-			explore(system.id);
-			chart();
+			enterSystem(jump.to);
 		} else if (jump.phase === 'done') {
 			notify(
 				jump.gated
@@ -3845,6 +3990,15 @@
 		repair(null);
 		condition.refuel(ownShip);
 		notify('Ship repaired');
+	}
+
+	/** Breaks the own ship up in the Sandbox, with an escape pod if it's to have one whatever it's fitted with. */
+	function destroyOwn(pod: boolean) {
+		if (port || jump || death) return reply('Not just now');
+		const { shield, health, hull } = condition;
+		condition.destroy();
+		damageLog.accident('Self-destruct', shield, health + hull * WRECK_RESERVE);
+		podLent = pod;
 	}
 
 	function spawnShips(commands: SpawnCommand[]) {
@@ -4034,7 +4188,7 @@
 		addLocalShips();
 		const here = new Set([...trafficHere, ...combat.locals().map(([id]) => id)]);
 		const guards = defenses.placed(system).map(({ id }) => id);
-		ships.keep(new Set([...here, ...guards, ...wrecks.ids(), myId, 'preview', 'diagram']));
+		ships.keep(new Set([...here, ...guards, ...wrecks.ids(), myId, 'pod', 'preview', 'diagram']));
 		for (const ids of [docking, markings, factions])
 			for (const id of ids.keys()) if (!here.has(id) && !wrecks.ids().includes(id)) ids.delete(id);
 	}
@@ -4073,7 +4227,7 @@
 	/** Makes the planet in the middle of the view sharp enough for how close it is, as the Sandbox can zoom in further. */
 	function sharpenSandbox() {
 		if (!sandbox || zoom.now <= 1 || remaking) return;
-		const [x, y] = [me.x + shift.x, me.y + shift.y];
+		const [x, y] = [eye().x + shift.x, eye().y + shift.y];
 		const near = system.objects.find(
 			(object) => object.kind === 'planet' && Math.hypot(object.x - x, object.y - y) < object.radius
 		);
@@ -4254,13 +4408,14 @@
 		}
 		magazine = new Magazine(weaponsOn(ownShip), SHIPS[ownShip.shipClass].stats.length, left);
 		wrecks?.forget(myId);
-		breakingSince = null;
-		ownGone = false;
+		death = deathReport = null;
+		podLent = wasDerelict = returning = false;
+		damageLog.clear();
 	}
 
-	/** Gets the own ship going again with badly damaged internals, and whoever was after it leaves. */
-	function comeBack(now: number) {
-		repair(magazine.left, WRECKED_INTERNALS);
+	/** Gets the own ship going again with damaged internals, and whoever was after it leaves. */
+	function comeBack(now: number, internals = WRECKED_INTERNALS) {
+		repair(magazine.left, internals);
 		combat.callOff();
 		for (const { id, ships: wanted, shipsDone } of holdings.missions)
 			if (wanted && !shipsDone && questsHere.has(`target:${id}`))
@@ -4268,49 +4423,107 @@
 		leftAloneUntil = now + LEFT_ALONE * 1000;
 	}
 
-	/** Leaves the own ship beside the closest port that lets it land, if the system has one. Returns the port. */
-	function towToPort(): SystemObject | null {
-		const place = closestLandable(
-			system.objects.filter((object) => object.landable && !landingBlock(object)),
-			me
-		);
-		if (!place) return null;
-		const angle = Math.atan2(me.x - place.x, place.y - me.y);
-		const off = place.radius + lengthOf(me) / 2 + TUG_ROOM;
-		const { vx, vy } = motionOf(place);
-		Object.assign(me, {
-			x: place.x + Math.sin(angle) * off,
-			y: place.y - Math.cos(angle) * off,
-			vx,
-			vy
-		});
-		aimAt(place);
-		return place;
-	}
-
-	/** Has the own ship lose power when its hull runs out, break up when it takes more, and come back after. */
-	function checkOwnShip(now: number) {
+	/** Has the own ship lose power when its hull runs out, and get it back after a while unless it breaks up. */
+	function checkOwnShip(now: number, dt: number) {
 		if (!condition.derelict) return;
-		if (condition.breaking) {
-			if (breakingSince === null) {
-				breakingSince = now;
-				notify('The ship is breaking up', 'alert');
-			} else if (now - breakingSince > RESTORED_AFTER * 1000) {
-				record('lost');
-				comeBack(now);
-				Object.assign(me, { vx: 0, vy: 0 });
-				const place = towToPort();
-				notify(
-					place
-						? `Your ship was destroyed. Ships can’t be lost yet, so a tug has brought it to ${place.name}. Land there to repair`
-						: 'Your ship was destroyed. Ships can’t be lost yet, so here it is again',
-					'alert'
-				);
-			}
-		} else if (now - derelictHit > DERELICT_FOR * 1000) {
+		if (!wasDerelict) {
+			wasDerelict = true;
+			derelictHit = now;
+			const way = Math.random() < 0.5 ? -1 : 1;
+			tumble = way * (0.1 + Math.random() * 0.25) * Math.min(1, Math.sqrt(60 / lengthOf(me)));
+			gateAhead = null;
+			record('downed');
+			if (!condition.breaking) notify('The hull has given out. The ship has no power', 'alert');
+		}
+		if (condition.breaking) die(dt);
+		else if (now - derelictHit > DERELICT_FOR * 1000) {
 			comeBack(now);
 			notify('Power is back on, but the internals are badly damaged. Get to a port', 'alert');
 		}
+	}
+
+	/** Counts the own ship as lost once it breaks up, flies the pilot off if there's a pod, then opens the window about it. */
+	function die(dt: number) {
+		if (!death) {
+			death = new OwnDeath(me, podLent || effectsOf(ownShip).escapePod);
+			record('lost');
+			notify(
+				death.pod ? 'The ship is breaking up. The escape pod is away' : 'The ship is breaking up',
+				'alert'
+			);
+		}
+		death.step(dt);
+		if (death.pod) keepInSystem(death.pod);
+		if (deathReport || !death.ready) return;
+		deathReport = {
+			...damageLog.report(),
+			pod: !!death.pod,
+			internals: death.internals,
+			place: whereToReturn(!!death.pod)
+		};
+		// It loads while the pilot reads the window.
+		if (deathReport.place) prepareReturn(deathReport.place);
+		if (panel !== 'sandbox') panel = null;
+		mapOpen = false;
+		closeSpaceMenu();
+	}
+
+	function whereToReturn(hasPod: boolean): ReturnPlace | null {
+		const closest = portToReturnTo(system.objects, eye(), (place) => !landingBlock(place));
+		const there = lastPort?.system === system.id ? system : findSystem(lastPort?.system);
+		const last = there?.objects.find(({ id }) => id === lastPort?.port);
+		return placeToReturnTo(
+			hasPod,
+			closest && { system, port: closest },
+			there && last ? { system: there, port: last } : null
+		);
+	}
+
+	/** Starts loading the system the pilot comes back in, if it's another one, and says whether it's there. */
+	function prepareReturn({ system: next }: ReturnPlace): boolean {
+		if (next === system) return true;
+		prepare(next);
+		return !!spare?.scene.ready;
+	}
+
+	/**
+	 * Gives the pilot their ship back beside the port they return to. `here` has it where it was
+	 * destroyed or its pod got to instead, as happens anyway when there's no port to go to.
+	 */
+	function respawn(here = false) {
+		if (!deathReport || !death) return;
+		const place = here ? null : deathReport.place;
+		returning = !!place && !prepareReturn(place);
+		if (returning) return;
+		const { x, y, angle } = eye();
+		comeBack(time.now(), death.internals);
+		Object.assign(me, { x, y, angle, vx: 0, vy: 0 });
+		if (place) {
+			if (place.system !== system) {
+				leaveSystem();
+				enterSystem(place.system);
+				cameBack = true;
+			}
+			putBeside(me, place.port);
+			aimAt(place.port);
+		}
+		if (course) prepare(course);
+		notify(
+			place
+				? `Your ship is back, at ${place.port.name}. Land there to mend its internals`
+				: 'Your ship is back. Land at a port to mend its internals'
+		);
+		focusGame();
+	}
+
+	/** The escape pod on its way, with a light on it so it can be followed. */
+	function drawPod(pod: ShipState, cx: number, cy: number, zoomed: (draw: () => void) => void) {
+		zoomed(() => {
+			stage.translate(cx + pod.x, cy + pod.y);
+			stage.lights.glow(0, 0, 45, [0.6, 0.8, 1], 0.4);
+			stage.lights.draw();
+			ships.draw('pod', pod, 0, 0, ownPaint('dinghy'), shipLightAt(system, pod.x, pod.y));
+		});
 	}
 
 	/** Replaces the ship and everything on it with a test ship, which the server allows testers anywhere. */
@@ -4430,8 +4643,8 @@
 	}
 
 	function focusGame() {
-		// The introduction takes the focus itself, and the game's keys wait for it.
-		if (intro) return;
+		// The introduction and the window about a lost ship take the focus themselves, and the game's keys wait for them.
+		if (intro || deathReport) return;
 		void tick().then(() => canvas.focus({ preventScroll: true }));
 	}
 
@@ -4518,6 +4731,7 @@
 		onquit({
 			system: system.id,
 			landed: port?.id ?? null,
+			lastPort: lastPort ?? saved.lastPort,
 			ship: { ...ownShip, fuel: Math.round(condition.fuel) },
 			...holdings,
 			bits: saved.bits,
@@ -4732,7 +4946,13 @@
 		}
 		checkGate();
 		sunshine = sunshineAt(system.objects, me.x, me.y);
+		const { health, breach } = condition;
+		const kind = condition.burning.left > 0 ? 'Fire' : 'Acid';
 		condition.step(dt, ownShip, sunshine);
+		if (!death) damageLog.lingering(kind, health - condition.health + condition.breach - breach);
+		const most = toughnessOf(ownShip);
+		if (condition.health >= most.health && condition.shield >= most.shield) damageLog.clear();
+		if (jump && condition.derelict && jump.cancel()) jump = null;
 		if (!jump) stepHazards(dt);
 		malfunction(dt);
 		if (fade.step(dt)) combat.forget();
@@ -4741,16 +4961,21 @@
 			followJump(dt);
 			return;
 		}
-		checkOwnShip(time.now());
+		checkOwnShip(time.now(), dt);
 		if (condition.derelict) {
 			// Nobody can fly it: it drifts and turns over.
 			autopilot = null;
 			boosting = false;
 			Object.assign(me, { thrust: false, boost: false, retro: false });
+			if (death?.pod && death?.gone) {
+				const { x, y, vx, vy } = death.pod;
+				Object.assign(me, { x, y, vx, vy });
+				return;
+			}
 			me.angle += tumble * dt;
 			fly(me, 0, 0, dt);
-			hitRocks();
-			keepInSystem();
+			if (!death?.gone) hitRocks();
+			keepInSystem(me);
 			return;
 		}
 		stepBoost(dt);
@@ -4814,11 +5039,11 @@
 			me.vy *= kept;
 		}
 		hitRocks();
-		keepInSystem();
+		keepInSystem(me);
 	}
 
-	/** The edge of the system stops the own ship. */
-	function keepInSystem() {
+	/** The edge of the system stops the own ship, and its escape pod. */
+	function keepInSystem(me: ShipState) {
 		const distance = Math.hypot(me.x, me.y);
 		if (distance <= SYSTEM_RADIUS) return;
 		const nx = me.x / distance;
@@ -4897,7 +5122,7 @@
 				most: health,
 				color: palette.hull,
 				warns: 'empty',
-				note: condition.breaking ? 'Breaking up' : condition.derelict ? 'No power' : undefined
+				note: ownDown()
 			},
 			{
 				label: 'Fuel',
@@ -5002,15 +5227,15 @@
 	function describeOwnShip(): HudOwnShip {
 		const { shield, health } = toughnessOf(ownShip);
 		const shipClass = SHIPS[ownShip.shipClass];
-		const down = condition.breaking ? 'wrecked' : condition.derelict ? 'derelict' : null;
+		const down = ownDown();
 		const trouble = down || port ? null : troubleNow();
 		return {
 			name: shipNameOf(ownShip),
-			detail: down
-				? DOWN_LABELS[down]
-				: port
+			detail:
+				down ??
+				(port
 					? 'Landed'
-					: (trouble ?? (ownShip.name ? shipClass.name : sizeClassOf(shipClass).name)),
+					: (trouble ?? (ownShip.name ? shipClass.name : sizeClassOf(shipClass).name))),
 			trouble: !!trouble,
 			parts: condition.parts,
 			speed: port ? 0 : Math.hypot(me.vx, me.vy),
@@ -5019,7 +5244,7 @@
 				shield: shield ? condition.shield / shield : 0,
 				hull: health ? condition.health / health : 0
 			},
-			disabled: down ? DOWN_LABELS[down] : undefined
+			disabled: down
 		};
 	}
 
@@ -5095,7 +5320,7 @@
 				calm: isCalm(),
 				objects: system.objects,
 				target,
-				me,
+				me: eye(),
 				interference:
 					interferenceIn(system, Date.now()) * (1 - effectsOf(ownShip).clearsInterference),
 				ships: shown
@@ -5293,7 +5518,9 @@
 					others.keep(here);
 					for (const [id] of combat.locals()) here.add(id);
 					const guards = defenses.placed(system).map(({ id }) => id);
-					ships.keep(new Set([...here, ...guards, ...wrecks.ids(), myId, 'preview', 'diagram']));
+					ships.keep(
+						new Set([...here, ...guards, ...wrecks.ids(), myId, 'pod', 'preview', 'diagram'])
+					);
 					for (const ids of [docking, shuttlesAt, otherShuttles, markings])
 						for (const id of ids.keys()) if (!here.has(id)) ids.delete(id);
 					others.receive(
@@ -5354,6 +5581,7 @@
 					fuel: condition.fuel,
 					spent,
 					...(gratis ? { gratis } : {}),
+					...(cameBack ? { returned: true } : {}),
 					...(shipSwap ? { swap: shipSwap } : {})
 				});
 				gratis = false;
@@ -5398,8 +5626,12 @@
 			if (loading === null) {
 				followWhale();
 				followAnomaly();
+				if (returning) respawn();
 			}
 
+			if (me.landed || me.jumping) cameBack = false;
+			if (me.landed && me.landed !== lastPort?.port)
+				lastPort = { system: system.id, port: me.landed };
 			tellShip(now);
 
 			const dpr = viewScale();
@@ -5419,7 +5651,7 @@
 			}
 			marks.setTransform(sharp, 0, 0, sharp, 0, 0);
 			marks.clearRect(0, 0, w, h);
-			const [viewX, viewY] = [me.x + shift.x, me.y + shift.y];
+			const [viewX, viewY] = [eye().x + shift.x, eye().y + shift.y];
 			const rush = jump?.rush ?? { x: 0, y: 0 };
 			const near = zoom.now;
 			const inPort = coversSpace();
@@ -5503,6 +5735,7 @@
 			const mine = showBurning && !port ? { ...me, thrust: true } : me;
 			if (shipScale > 0.01 && fade.shown > 0.5 && !cloak.on && !hidePlayer)
 				ships.exhaust(effects, myId, mine);
+			if (death?.pod) ships.exhaust(effects, 'pod', death.pod);
 			// Hyperspace covers whatever is under it, the own ship's exhaust included.
 			const covered = !!jump && jump.opening.outer > 0;
 			shots.smoke(effects, now, dt);
@@ -5511,7 +5744,7 @@
 			if (inPort) effects.skip();
 			else if (!covered) effects.draw();
 			const drawOwn = () => {
-				if (inPort || shipScale <= 0.01 || ownGone || hidePlayer) return;
+				if (inPort || shipScale <= 0.01 || death?.gone || hidePlayer) return;
 				zoomed(() => {
 					stage.translate(cx + me.x, cy + me.y);
 					stage.zoom(shipScale * (jump?.scale ?? 1));
@@ -5628,6 +5861,7 @@
 				if (run && time.now() - run.at > SHUTTLE_SECONDS * 1000) otherShuttles.delete(id);
 			}
 			if (shuttle) drawShuttle(myId, shuttle, me, ownPaint(), cx, cy, zoomed);
+			if (death?.pod && !inPort) drawPod(death.pod, cx, cy, zoomed);
 			// Over the ship, so that they can be seen leaving the barrels.
 			if (!covered && !port)
 				zoomed(() => {
@@ -5931,6 +6165,23 @@
 		]}
 		inert={menuOpen && !panel}
 	>
+		{#if deathReport && !menuOpen}
+			<DeathWindow
+				ship={shipNameOf(ownShip)}
+				report={deathReport}
+				pod={deathReport.pod}
+				internals={deathReport.internals}
+				without={WRECKED_INTERNALS}
+				aside={panel === 'sandbox'}
+				port={deathReport.place?.port.name ?? null}
+				away={deathReport.place && deathReport.place.system !== system
+					? deathReport.place.system.name
+					: null}
+				{returning}
+				onrespawn={() => respawn()}
+				onhere={rights.admin && deathReport.place ? () => respawn(true) : undefined}
+			/>
+		{/if}
 		{#if panel === 'help'}
 			<GameHelp onclose={() => press(() => togglePanel('help'))} />
 		{:else if panel === 'codex'}
@@ -6070,6 +6321,7 @@
 				onkill={(which) => press(() => spawnShips([{ do: 'kill', which }]))}
 				onchange={() => (panel = 'shipyard')}
 				onrepair={() => press(repairFully)}
+				ondestroy={(pod) => press(() => destroyOwn(pod))}
 				onoutfit={() => (panel = 'outfitter')}
 				onclose={() => press(toggleSandbox)}
 			/>

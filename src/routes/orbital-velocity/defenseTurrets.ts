@@ -115,7 +115,7 @@ export class DefenseTurrets {
 				ships.muzzle(id, state, weapon, shot)
 			);
 			const hits = shots.step(dt, rocks, (x, y) => (enemy?.covers(x, y) ? enemy.id : null));
-			return hits.map((hit) => (hit.ship ? { ...hit, share: hit.share * EASE } : hit));
+			return hits.map((hit) => (hit.ship ? { ...hit, share: hit.share * EASE, by: id } : hit));
 		});
 	}
 

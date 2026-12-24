@@ -43,12 +43,13 @@ export function newShip(shipClass: ShipClassId): SavedShip {
 	return { shipClass, stats: {}, ...stockFit(shipClass) };
 }
 
-/** Where equipment waits that was stored at a port that has left the game. */
-const STORAGE_HOME = { system: STARTING_SYSTEM.id, port: 'orb-station' };
+/** Where new pilots start, which stands in for a port that has left the game. */
+const HOME_PORT = { system: STARTING_SYSTEM.id, port: 'orb-station' };
 
 export const NEW_PILOT: PilotSave = {
 	system: STARTING_SYSTEM.id,
 	landed: 'orb-station',
+	lastPort: HOME_PORT,
 	ship: newShip(STARTING_SHIP),
 	credits: MARKET.startingCredits,
 	cargo: {},
@@ -81,6 +82,7 @@ export function readPilotSave(value: unknown): PilotSave {
 	return withEarned({
 		system: system.id,
 		landed: port?.id ?? null,
+		lastPort: port ? { system: system.id, port: port.id } : readLastPort(value.lastPort),
 		ship: readShip(value.ship),
 		credits:
 			(typeof credits === 'number' && Number.isFinite(credits)
@@ -102,7 +104,7 @@ export function readPilotSave(value: unknown): PilotSave {
 			: [],
 		hangar: readHangar(value.hangar),
 		spares: readSpares(value.spares),
-		storage: readStorage(value.storage, STORAGE_HOME),
+		storage: readStorage(value.storage, HOME_PORT),
 		languages: readLanguages(value.languages),
 		notes: readNotes(value.notes),
 		talk: readTalk(value.talk),
@@ -111,6 +113,14 @@ export function readPilotSave(value: unknown): PilotSave {
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
 	});
+}
+
+function readLastPort(value: unknown): PilotSave['lastPort'] {
+	const system = isObject(value) ? findSystem(value.system) : null;
+	const port = system?.objects.find(
+		({ id, landable }) => landable && isObject(value) && id === value.port
+	);
+	return system && port ? { system: system.id, port: port.id } : HOME_PORT;
 }
 
 function readStanding(value: unknown): PilotSave['standing'] {

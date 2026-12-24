@@ -246,6 +246,41 @@ describe('Orbital Velocity room', () => {
 		update(guest, { system: 'ashfall' });
 		assert.equal(snapshot(guest).system, 'ashfall');
 	});
+	test('a pilot who lost their ship comes back in the system they last landed in, and no other', async () => {
+		const { room, update, snapshot } = createRoom();
+		const lastPort = { system: 'home', port: 'orb-station' };
+		storage.pilots.set(pilot.id, { ...NEW_PILOT, system: 'ember', landed: null, lastPort });
+		room.join(pilot);
+		await setImmediate();
+		update(pilot, { system: 'ember' });
+		update(pilot, { system: 'home' });
+		assert.equal(snapshot(pilot).system, 'ember');
+		update(pilot, { system: 'ashfall', returned: true });
+		assert.equal(snapshot(pilot).system, 'ember');
+		update(pilot, { system: 'home', returned: true });
+		assert.equal(snapshot(pilot).system, 'home');
+		room.leave(pilot);
+		const { save } = storage.writes.at(-1);
+		assert.deepEqual([save.system, save.landed, save.day], ['home', null, NEW_PILOT.day]);
+		assert.deepEqual(save.lastPort, lastPort);
+	});
+	test('the last port landed at is saved, and one that has left the game is where pilots start', async () => {
+		const [system, port] = SYSTEMS.filter(({ id }) => id !== 'home').flatMap(({ id, objects }) =>
+			objects.filter((object) => object.landable).map((object) => [id, object.id])
+		)[0];
+		const { room, update } = createRoom();
+		storage.pilots.set(pilot.id, { ...NEW_PILOT, system, landed: null });
+		room.join(pilot);
+		await setImmediate();
+		update(pilot, { system, landed: port });
+		update(pilot, { system, landed: null });
+		room.leave(pilot);
+		const { save } = storage.writes.at(-1);
+		assert.deepEqual([save.landed, save.lastPort], [null, { system, port }]);
+		assert.deepEqual(readPilotSave(save).lastPort, { system, port });
+		const gone = { ...save, lastPort: { system, port: 'no-such-port' } };
+		assert.deepEqual(readPilotSave(gone).lastPort, NEW_PILOT.lastPort);
+	});
 	test('a docked pilot stops and may swap at a shipyard but cannot refit without an outfitter', async () => {
 		const tank = 'fuel-tank';
 		const [system, yard, ship] = SYSTEMS.flatMap((system) =>

@@ -72,7 +72,8 @@ interface Piece {
 interface Wreck {
 	ship: ShipState;
 	length: number;
-	phase: 'damaged' | 'derelict' | 'breaking' | 'remains';
+	/** A ship still shown as wrecked once its remains have faded is `gone`, so that it doesn't go up again. */
+	phase: 'damaged' | 'derelict' | 'breaking' | 'remains' | 'gone';
 	hull: number;
 	since: number;
 	seconds: number;
@@ -122,7 +123,10 @@ export class Wrecks {
 			};
 			this.wrecks.set(id, wreck);
 		}
-		if (wreck.phase === 'remains') return;
+		if (wreck.phase === 'remains' || wreck.phase === 'gone') {
+			wreck.seen = true;
+			return;
+		}
 		Object.assign(wreck, { ship, hull, seen: true });
 		if (down === 'wrecked' && wreck.phase !== 'breaking') this.breakUp(id, wreck);
 		else if (down === 'derelict' && wreck.phase === 'damaged') {
@@ -412,6 +416,7 @@ export class Wrecks {
 				this.forget(id);
 				continue;
 			}
+			const { seen } = wreck;
 			wreck.seen = false;
 			wreck.since += dt;
 			switch (wreck.phase) {
@@ -468,7 +473,8 @@ export class Wrecks {
 					this.drift(effects, wreck, dt);
 					const left = REMAINS_SECONDS - wreck.since;
 					if (left <= 0 || !wreck.leaves) {
-						this.forget(id);
+						if (seen) wreck.phase = 'gone';
+						else this.forget(id);
 						continue;
 					}
 					this.renderer.wreck(id, {
@@ -491,7 +497,7 @@ export class Wrecks {
 		for (const boom of this.booms) drawBoom(stage, cx, cy, boom);
 		const flicker = () => 0.7 + Math.random() * 0.6;
 		for (const wreck of this.wrecks.values()) {
-			if (wreck.phase === 'remains') continue;
+			if (wreck.phase === 'remains' || wreck.phase === 'gone') continue;
 			const fire = wreck.phase === 'damaged' ? Math.max(0, BURNING - wreck.hull) / BURNING : 0.7;
 			if (!fire || !wreck.spots.length) continue;
 			const fires = Math.min(wreck.spots.length, Math.ceil(fire * 3));
