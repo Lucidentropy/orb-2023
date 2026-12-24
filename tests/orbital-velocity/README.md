@@ -32,6 +32,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `ships.mjs`       | Pilot saves, options, ship tuning, hardpoints, outfit limits, damage, fuel, repair and afterburner                |
 | `systems.mjs`     | Map references, pathfinding, generated systems, orbits, object editing, asteroid placement and mesh integrity     |
 | `combat.mjs`      | Collisions, breakup, weapon tuning, turret state, reloads, hit ordering, beams, bombs and homing                  |
+| `fights.mjs`      | Ships that burn out, captured mission ships, who's shot at while the player is hidden, and fighters docking       |
 | `multiplayer.mjs` | Remote interpolation, NPC traffic, room updates, travel, refitting and save behavior                              |
 | `server.mjs`      | Malformed connections, market prices while the database is down, and equipment on ships whose class has changed   |
 | `licenses.mjs`    | What licenses open, earning them from missions and the wormholes that take a pass                                 |

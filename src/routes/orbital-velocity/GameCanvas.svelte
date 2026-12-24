@@ -2290,7 +2290,7 @@
 			flares.add(hit, result.on);
 			if (result.provoked) targetShip ??= hit.ship;
 			const after = own ? combat.downOf(hit.ship) : null;
-			if (after && after !== before) {
+			if (after && after !== before && !combat.isEscort(hit.ship)) {
 				const wrecked = after === 'wrecked';
 				record(wrecked ? 'destroyed' : 'disabled', factions.get(hit.ship), struck.shipClass);
 				if (wrecked) afterKill(hit.ship, struck);
@@ -4044,6 +4044,7 @@
 			return;
 		}
 		if (condition.derelict) return reply(NO_POWER);
+		if (shuttle && !shuttle.up) return reply('Your shuttle is on its way down');
 		if (ailing(condition).grounded)
 			return reply('The jump drive is being held. No hyperspace until it clears');
 		if (!course) return reply('Pick a system on the map first (M)');
@@ -4056,7 +4057,7 @@
 	/** Skips the rest of the course, from wherever the ship is, for testers. */
 	function jumpToEnd() {
 		const end = route.at(-1);
-		if (!end || jump) return;
+		if (!end || jump || (shuttle && !shuttle.up)) return;
 		mapOpen = false;
 		focusGame();
 		if (port) land();
@@ -4619,7 +4620,7 @@
 		}
 		if (id !== 'echo') return;
 		const ship = pilot === myId ? me : shown.find(([other]) => other === pilot)?.[1];
-		if (!ship || (pilot !== myId && unseen(pilot))) {
+		if (!ship || (pilot === myId ? cloak.on : unseen(pilot))) {
 			anomaly = null;
 			return;
 		}
@@ -4629,6 +4630,7 @@
 
 	function startAnomaly(started: Anomaly) {
 		if (jump || inHyperspace || port) return;
+		if (started.id === 'echo' && started.pilot === myId && cloak.on) return;
 		anomaly = started;
 		anomalySince = time.now();
 		anomalyAge = 0;
@@ -4734,6 +4736,7 @@
 			const way = Math.random() < 0.5 ? -1 : 1;
 			tumble = way * (0.1 + Math.random() * 0.25) * Math.min(1, Math.sqrt(60 / lengthOf(me)));
 			gateAhead = null;
+			dropCloak('The cloak drops with the power');
 			record('downed');
 			if (!condition.breaking) notify('The hull has given out. The ship has no power', 'alert');
 		}
@@ -5041,6 +5044,7 @@
 		started ? { action: () => (panel = screen) } : { href: screenPath(screen) };
 
 	function quit() {
+		const rounds = magazine.left.some((left) => left !== null) ? magazine.left : undefined;
 		onquit({
 			system: system.id,
 			landed: port?.id ?? null,
@@ -5048,7 +5052,7 @@
 			loss: death && { pod: !!death.pod, x: eye().x, y: eye().y, report: keptReport() },
 			internals:
 				death?.internals ?? (condition.derelict ? WRECKED_INTERNALS : condition.parts.internals),
-			ship: { ...ownShip, fuel: Math.round(condition.fuel) },
+			ship: { ...ownShip, fuel: Math.round(condition.fuel), rounds },
 			...holdings,
 			bits: saved.bits,
 			escorts,

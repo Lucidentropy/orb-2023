@@ -232,7 +232,7 @@ export type CombatEvent =
 	/** A derelict became one of the player's escorts, under another ID. */
 	| { kind: 'taken'; id: string }
 	| { kind: 'breaks'; id: string }
-	/** Something became of the ships a mission brought in: all of them destroyed, or their leader. */
+	/** Something became of the ships a mission brought in: all of them destroyed or captured, or their leader. */
 	| { kind: 'quest'; quest: string; what: 'cleared' | 'leader' }
 	| { kind: 'escort'; out: boolean; fighters: boolean };
 
@@ -259,6 +259,8 @@ interface Escort extends Hangar {
 	kept: boolean;
 	/** Seconds since a hostile ship was last in reach. */
 	quiet: number;
+	/** Whether the player is away, so it only takes back the craft that are still out. */
+	away: boolean;
 }
 
 /** What the player's own craft are up to, and how many are out of how many there are. */
@@ -561,13 +563,14 @@ export class NpcCombat {
 	carry(player: { id: string; ship: ShipState; name: string; target: string | null } | null): void {
 		if (!player || !wingOf(player.ship.shipClass).most) {
 			this.recall();
-			this.escort = null;
+			if (this.escort) this.escort.away = true;
+			if (this.escort && !this.craftOf(this.escort).some((one) => !isDown(one))) this.escort = null;
 			return;
 		}
 		const { id, ship, name, target } = player;
 		const { escort } = this;
 		if (escort?.id === id && escort.shipClass === ship.shipClass)
-			Object.assign(escort, { ship, name, target });
+			Object.assign(escort, { ship, name, target, away: false });
 		else
 			this.escort = {
 				id,
@@ -581,7 +584,8 @@ export class NpcCombat {
 				held: false,
 				close: false,
 				kept: false,
-				quiet: 0
+				quiet: 0,
+				away: false
 			};
 	}
 
@@ -591,7 +595,7 @@ export class NpcCombat {
 	 */
 	deploy(): 'launched' | 'recalled' | null {
 		const escort = this.escort;
-		if (!escort) return null;
+		if (!escort || escort.away) return null;
 		if (escort.out) {
 			this.recall();
 			escort.kept = true;
@@ -683,6 +687,7 @@ export class NpcCombat {
 			fighter.born = -Infinity;
 			Object.assign(prize, { mood: 'gone', flown: null, pilot: null });
 			this.events.push({ kind: 'taken', id: prize.id });
+			this.dealtWith(prize);
 		} else {
 			const spot = this.spotOf(fighter, true) ?? leader;
 			const [fx, fy] = [Math.sin(leader.angle), -Math.cos(leader.angle)];
@@ -905,6 +910,11 @@ export class NpcCombat {
 		Object.assign(fighter, { mood: 'gone', flown: null, pilot: null });
 		this.tally.destroyed++;
 		if (fighter.wingmate) this.lost.add(fighter.wingmate);
+		this.dealtWith(fighter);
+	}
+
+	/** Counts a ship that a mission or siege brought in as destroyed or captured. */
+	private dealtWith(fighter: Fighter): void {
 		const quest = fighter.quest && this.quests.get(fighter.quest);
 		if (!fighter.quest || !quest) return;
 		if (fighter.leads) this.events.push({ kind: 'quest', quest: fighter.quest, what: 'leader' });
@@ -1264,10 +1274,15 @@ export class NpcCombat {
 		if (wingOf(fighter.shipClass).fighters && this.craftOf(fighter).some(isAngry))
 			this.speak(fighter, 'recalls', { always: true, chance: 0.8 });
 		const route = this.routeOf(fighter);
-		fighter.mood = route && !route.landed && !route.jumping ? 'returning' : 'leaving';
+		fighter.mood = this.canReturn(fighter, route) ? 'returning' : 'leaving';
 		fighter.since = 0;
 		fighter.settled = 0;
 		fighter.grudge = 0;
+	}
+
+	/** Whether a ship can still go back to its route or carrier. The player's own craft follow them into port. */
+	private canReturn(fighter: Fighter, route: ShipState | undefined): boolean {
+		return !!route && !route.jumping && (!route.landed || (fighter.friendly && !!fighter.carrier));
 	}
 
 	/** Where a ship goes back to once it calms down: its route, or for a drone the carrier it came from. */
@@ -1440,20 +1455,22 @@ export class NpcCombat {
 		ships: [string, ShipState][],
 		renderer: ShipRenderer
 	): Foe | null {
-		if (!player || !from || !isAngry(fighter)) return player;
+		if (!from || !isAngry(fighter)) return player;
 		const craft = ships.filter(([id]) => {
 			const one = this.fighters.get(id);
 			return !!one?.friendly && isAngry(one);
 		});
 		if (!craft.length) return player;
-		const lost = this.spectated && !craft.some(([id]) => id === fighter.mark);
+		// With the player out of sight, it goes for whoever flies with them.
+		const alone = this.spectated ? null : player;
+		const lost = !alone && !craft.some(([id]) => id === fighter.mark);
 		if (lost || this.time - fighter.marked > MARK_EVERY) {
 			fighter.marked = this.time;
-			let nearest = this.spectated
-				? Infinity
-				: Math.hypot(player.x - from.x, player.y - from.y) - player.size / 2;
-			fighter.mark = player.id;
-			if (this.spectated || Math.random() >= KEEPS_TO_PLAYER)
+			let nearest = alone
+				? Math.hypot(alone.x - from.x, alone.y - from.y) - alone.size / 2
+				: Infinity;
+			fighter.mark = alone?.id ?? null;
+			if (!alone || Math.random() >= KEEPS_TO_PLAYER)
 				for (const [id, ship] of craft) {
 					const far = Math.hypot(ship.x - from.x, ship.y - from.y);
 					if (far < nearest) [fighter.mark, nearest] = [id, far];
@@ -1634,7 +1651,7 @@ export class NpcCombat {
 				break;
 			case 'returning': {
 				const route = this.routeOf(fighter);
-				if (!route || route.landed || route.jumping) {
+				if (!route || !this.canReturn(fighter, route)) {
 					fighter.mood = 'leaving';
 					fighter.since = 0;
 					break;
@@ -1737,6 +1754,9 @@ export class NpcCombat {
 		for (const fighter of this.fighters.values()) {
 			const { shots, shipClass, id, friendly } = fighter;
 			recover(fighter, SHIPS[shipClass].specs, dt);
+			const burned = !isDown(fighter) && fighter.mood !== 'gone' && isDerelict(fighter);
+			const drifting = burned && (fighter.flown ?? here.get(id));
+			if (drifting) this.sink(fighter, drifting);
 			const carrier = fighter.carrier && this.fighters.get(fighter.carrier);
 			if (carrier && !isAngry(carrier) && isAngry(fighter)) this.calmDown(fighter);
 			const foe = friendly

@@ -230,7 +230,7 @@ export class Magazine {
 		const fired: number[] = [];
 		for (const { index, weapon } of weapons) {
 			const ready = shots.readyOf(index, weapon);
-			if (ready < (this.ready[index] ?? 1)) {
+			if (ready < (this.ready[index] ?? ready)) {
 				fired.push(index);
 				if (this.rounds[index] !== undefined) {
 					this.rounds[index] = Math.max(0, this.rounds[index] - 1);
