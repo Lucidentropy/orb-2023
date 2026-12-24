@@ -4,6 +4,7 @@ export const SCREENS = [
 	'help',
 	'ships',
 	'objects',
+	'outfitting',
 	'codex',
 	'changes',
 	'interface'

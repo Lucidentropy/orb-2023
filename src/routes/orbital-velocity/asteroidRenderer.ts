@@ -290,6 +290,12 @@ export class AsteroidRenderer {
 		return this.rocks.findLast((a) => Math.hypot(a.x - x, a.y - y) < a.radius * 0.9) ?? null;
 	}
 
+	/** Puts other rocks in place of all there are. Their shapes have to be ones the field already has. */
+	replace(rocks: Asteroid[]): void {
+		this.asteroids = rocks;
+		this.pieces = [];
+	}
+
 	/** Breaks a rock into pieces. */
 	break(rock: Asteroid): void {
 		this.remove(rock);

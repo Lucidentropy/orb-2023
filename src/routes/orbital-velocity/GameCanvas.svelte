@@ -176,6 +176,7 @@
 	import { colorLeft, shipLightAt } from './lighting';
 	import MainMenu from './MainMenu.svelte';
 	import ObjectLineup from './ObjectLineup.svelte';
+	import OutfitGuide from './OutfitGuide.svelte';
 	import OnlinePilots from './OnlinePilots.svelte';
 	import OptionsPanel from './OptionsPanel.svelte';
 	import Outfitter from './Outfitter.svelte';
@@ -499,6 +500,7 @@
 		| 'codex'
 		| 'ships'
 		| 'objects'
+		| 'outfitting'
 		| 'ship'
 		| 'system'
 		| 'hail'
@@ -4479,6 +4481,7 @@
 			items: [
 				{ label: 'Help', key: 'H', ...screenItem('help') },
 				{ label: 'Ships', ...pageItem('ships') },
+				{ label: 'Outfitting', ...pageItem('outfitting') },
 				{ label: 'Space objects', ...pageItem('objects') },
 				...(rights.play ? [{ label: 'Codex', ...pageItem('codex') }] : [])
 			]
@@ -5869,6 +5872,8 @@
 			{/key}
 		{:else if panel === 'objects'}
 			<ObjectLineup onclose={() => press(() => togglePanel('objects'))} />
+		{:else if panel === 'outfitting'}
+			<OutfitGuide onclose={() => press(() => togglePanel('outfitting'))} />
 		{:else if panel === 'changes'}
 			<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
 		{:else if panel === 'interface'}

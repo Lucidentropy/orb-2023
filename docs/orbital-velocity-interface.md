@@ -143,7 +143,7 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 
 - **Showroom** is the shape for buying things (the shipyard and the outfitter): a `ShowStage` with its name and maker over it, a `ShowRail` of what's for sale under that, and on the right the text and stats, with the price and the buy button always in view at the bottom. The buy button is the window's main action, so leaving is a secondary button there. The window is `full`, `tall` and `flush`. The pad and the maker's square take the maker's drive color, which only ever stands for the maker. A weapon's pad takes the color of its shots, and other equipment the interface's blue. The outfitter adds a column on the left for the pilot's own ship. A showroom shouldn't read as a table of numbers: the shipyard groups a ship's numbers under a few headings as `Gauges`, shows amounts that don't suit a bar as `game-readout` boxes, keeps long text on its own Background tab, and makes the price one large number.
 
-Full-screen viewers (Ships, Space objects) use `ScreenHeader` instead: the same title, streak and ✕ over the view, a hint line under it, and a `game-frame` panel on the right for the picked entry.
+Full-screen viewers (Ships, Outfitting, Space objects) use `ScreenHeader` instead: the same title, streak and ✕ over the view, a hint line under it, and a `game-frame` panel on the right for the picked entry.
 
 Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so the view stays visible. They follow the same footer rule.
 

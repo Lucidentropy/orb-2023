@@ -49,7 +49,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'laser',
 		group: 'guns',
 		name: 'Laser',
-		description: 'Fires straight ahead. Good for small rocks, and large ones with some patience.',
+		description:
+			'The plain one. Quick bolts that fly straight ahead, about as good against shields as against hulls.',
 		mass: 1,
 		price: 5000,
 		mount: 'gun',
@@ -60,7 +61,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'laser-turret',
 		group: 'turrets',
 		name: 'Laser turret',
-		description: 'Turns to face the closest rock on its own, whichever way the ship points.',
+		description:
+			'A laser that aims itself, whichever way the ship points. It goes for the ship you’re fighting, or else the closest rock.',
 		mass: 3,
 		price: 22000,
 		mount: 'turret',
@@ -72,7 +74,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'turrets',
 		name: 'Point defense gun',
 		description:
-			'A tiny, twitchy turret for close range. It goes for small rocks first and barely scratches the big ones.',
+			'A tiny, twitchy turret that shoots down missiles and torpedoes on their way in. With none around it picks at whatever is close.',
 		mass: 2,
 		price: 18000,
 		mount: 'turret',
@@ -84,7 +86,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'turrets',
 		name: 'Naval battery',
 		description:
-			'Two very large guns in one very heavy turret. It takes its time turning, picks the biggest rock around and stays on it.',
+			'Two very large guns in one very heavy turret. It takes its time turning, and hits like nothing smaller does.',
 		mass: 45,
 		price: 600000,
 		mount: 'heavy',
@@ -96,7 +98,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'guns',
 		name: 'Particle beam',
 		description:
-			'A beam that reaches its whole range the moment it fires. Hold it on a rock to cut it apart.',
+			'A beam that reaches its whole range the moment it fires, so there’s no leading a target. Hold it on something to cut it apart.',
 		mass: 4,
 		price: 38000,
 		mount: 'gun',
@@ -107,7 +109,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'rocket-pod',
 		group: 'launchers',
 		name: 'Rocket pod',
-		description: 'Rockets that leave slowly and keep speeding up. They hit hard, if you aim well.',
+		description:
+			'Rockets that leave slowly and keep speeding up. They don’t steer, but they hit hard if you aim well.',
 		mass: 0,
 		price: 26000,
 		sizeClass: 'small',
@@ -119,7 +122,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'missile-launcher',
 		group: 'launchers',
 		name: 'Missile launcher',
-		description: 'Missiles that pick the closest rock ahead and steer after it.',
+		description:
+			'Missiles that steer after the ship you’ve targeted, or else the closest rock ahead.',
 		mass: 0,
 		price: 60000,
 		sizeClass: 'light',
@@ -157,7 +161,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'bomb-rack',
 		group: 'launchers',
 		name: 'Bomb rack',
-		description: 'Drops bombs that drift along behind the ship and go off when a rock comes close.',
+		description:
+			'Drops bombs that drift along behind the ship and go off when a rock or a ship comes close.',
 		mass: 0,
 		price: 32000,
 		sizeClass: 'light',

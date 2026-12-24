@@ -8,6 +8,15 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.62',
+		date: '2026-12-23',
+		changes: [
+			'Star guides has a new page, Outfitting, with everything a ship can be fitted with in one view. Point at a weapon to see it fire at something, or at a piece of equipment to see what it does. Click to keep it, and search to find things by name or by what they do.',
+			'Generate poster on that page draws all of it on one sheet, every weapon caught as it fires.',
+			'Some weapons’ descriptions say more plainly what they’re good for.'
+		]
+	},
+	{
 		version: 'v0.004.61',
 		date: '2026-12-23',
 		changes: ['There’s a heart next to the planet’s seed on the title screen, to like the planet.']
