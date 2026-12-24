@@ -2,7 +2,8 @@ import type { ShipClassId } from '$lib/types/orbitalVelocity';
 
 /**
  * What each ordinary ship should look and feel like, in a sentence, to steer its model as it's
- * reworked. Never shown in the game. Special ships and escorts have none.
+ * reworked. The game never imports this, which keeps it out of what visitors download. Special ships
+ * and escorts have none.
  */
 export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	shuttle:

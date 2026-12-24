@@ -1,6 +1,5 @@
 <script lang="ts">
 	import {
-		DEFAULT_OPTIONS,
 		FRAME_LIMITS,
 		HUD_SIZES,
 		LEVELS,
@@ -14,7 +13,7 @@
 	import Segmented from './ui/Segmented.svelte';
 	import Toggle from './ui/Toggle.svelte';
 	import { deviceWantsCalm } from './graphics';
-	import type { PlayerOptions } from './playerOptions.svelte';
+	import { startingOptions, type PlayerOptions } from './playerOptions.svelte';
 	import TuneSlider from './ui/TuneSlider.svelte';
 
 	interface Props {
@@ -26,6 +25,8 @@
 	let { options, onrelease, onclose }: Props = $props();
 
 	let current = $derived(options.current);
+
+	const starting = startingOptions();
 
 	/** Whether the options already match these. */
 	const isSet = (wanted: Partial<GameOptions>) =>
@@ -129,8 +130,8 @@
 	{#snippet actions()}
 		<button
 			class="game-btn-secondary"
-			disabled={isSet(DEFAULT_OPTIONS)}
-			onclick={() => options.change(DEFAULT_OPTIONS)}>Reset</button
+			disabled={isSet(starting)}
+			onclick={() => options.change(starting)}>Reset</button
 		>
 	{/snippet}
 </GameWindow>

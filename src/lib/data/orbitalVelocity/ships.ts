@@ -75,7 +75,6 @@ import { WAYBILL } from './waybill';
 import { BATTLECRUISER, CORVETTE, CRUISER, DESTROYER, DREADNOUGHT, SPEARHEAD } from './warships';
 import { BRICK, DEFENSE_PLATFORM, THRESHOLD, WREN } from './specialShips';
 import { DRONE, FENDER_DRONE, MOLE_DRONE, SPAR_DRONE } from './drones';
-import { SHIP_IDENTITIES } from './shipIdentities';
 
 /** A ship's entry in `shipLooks.json`, which leaves out whatever is the same as it starts with. */
 export type SavedShipLook = Partial<Omit<ShipLook, 'colors' | 'details'>> & {
@@ -125,7 +124,6 @@ function shipClass(design: ShipDesign): ShipClass {
 	const saved = (shipLooks as unknown as Record<ShipClassId, SavedShipLook>)[id];
 	return {
 		...design,
-		identity: SHIP_IDENTITIES[id],
 		stats: shipStats[id],
 		exhaust: shipExhaust[id] as ShipExhaust,
 		look: {

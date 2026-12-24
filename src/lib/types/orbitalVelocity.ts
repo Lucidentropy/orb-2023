@@ -2318,11 +2318,6 @@ export interface ShipClass {
 	 * see it in the game, but it's on the Ships poster.
 	 */
 	purpose?: string;
-	/**
-	 * What the ship should look and feel like, in a sentence, to steer its model as it's reworked.
-	 * Never shown. Only ordinary ships have one, from `shipIdentities.ts`.
-	 */
-	identity?: string;
 	stats: ShipStats;
 	exhaust: ShipExhaust;
 	look: ShipLook;

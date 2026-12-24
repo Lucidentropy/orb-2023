@@ -1,6 +1,6 @@
-import { readOptions } from '$lib/data/orbitalVelocity/options';
+import { DEFAULT_OPTIONS, PRESETS, readOptions } from '$lib/data/orbitalVelocity/options';
 import type { GameOptions } from '$lib/types/orbitalVelocity';
-import { graphics } from './graphics';
+import { deviceWantsLight, graphics } from './graphics';
 
 const STORAGE_KEY = 'orbital-velocity-options';
 /** How long changes settle before they're sent, as dragging a slider makes many. */
@@ -10,6 +10,11 @@ const SAVE_MS = 600;
 interface Stored {
 	options?: unknown;
 	unsaved?: string | null;
+}
+
+/** What a player has before changing anything: the lowest graphics on phones and the like. */
+export function startingOptions(): GameOptions {
+	return { ...DEFAULT_OPTIONS, ...(deviceWantsLight() && PRESETS[0].quality) };
 }
 
 /** The player's options: applied at once, then saved to their account and in the browser. */
@@ -32,7 +37,8 @@ export class PlayerOptions {
 		this.failed = false;
 		const stored = this.stored();
 		const unsaved = !!account && stored.unsaved === account.id;
-		this.apply(readOptions(unsaved ? stored.options : (account?.options ?? stored.options)));
+		const saved = unsaved ? stored.options : (account?.options ?? stored.options);
+		this.apply(saved ? readOptions(saved) : startingOptions());
 		if (unsaved) void this.save();
 	}
 

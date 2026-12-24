@@ -8,7 +8,8 @@
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type { FactionId, ShipClass, ShipClassId } from '$lib/types/orbitalVelocity';
 	import CodexCards from './CodexCards.svelte';
-	import ShipTuner from './ShipTuner.svelte';
+	import { TOOLS } from './screens';
+	import Late from './ui/Late.svelte';
 	import StatBars from './ui/StatBars.svelte';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 
@@ -225,18 +226,22 @@
 	</div>
 	{#if admin && tuning}
 		<div class="min-w-0" oninputcapture={() => version++}>
-			<ShipTuner
-				inline
-				shipClass={ship.id}
-				onswap={(id) => pick(id)}
-				onrelease={() => {
-					version++;
-					onrelease();
-				}}
-				onburn={() => {}}
-				{faction}
-				onfaction={(id) => (faction = id)}
-			/>
+			<Late load={TOOLS.tuner}>
+				{#snippet children(ShipTuner)}
+					<ShipTuner
+						inline
+						shipClass={ship.id}
+						onswap={(id) => pick(id)}
+						onrelease={() => {
+							version++;
+							onrelease();
+						}}
+						onburn={() => {}}
+						{faction}
+						onfaction={(id) => (faction = id)}
+					/>
+				{/snippet}
+			</Late>
 		</div>
 	{:else}
 		<CodexCards

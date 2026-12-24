@@ -17,7 +17,9 @@ export const CHANGELOG: Release[] = [
 			'Your fighters and drones come home when you cloak or land.',
 			'Capturing a ship you were sent after counts, the same as destroying it. Shooting down your own escort isn’t counted as a kill.',
 			'Rockets and missiles you’ve fired stay fired when you go back to the title screen.',
-			'You can’t jump while your shuttle is on its way down.'
+			'You can’t jump while your shuttle is on its way down.',
+			'The title screen loads faster, and big stations take less work to draw.',
+			'Phones and tablets start on Low graphics. You can change that under Options.'
 		]
 	},
 	{

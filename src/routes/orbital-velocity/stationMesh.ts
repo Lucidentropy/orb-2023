@@ -32,7 +32,12 @@ const FLOATS = STATION_LAYOUT.reduce((sum, size) => sum + size, 0);
 /** How long to build for before letting the game draw a frame. */
 const BUILD_MS = 3;
 
-const SEGMENTS = 96;
+/** How many flat pieces a round shape can be made of. */
+const SEGMENTS = [6, 12, 24, 48, 96];
+/** The most those pieces may cut into the curve, in pixels. */
+const COARSEST = 0.25;
+/** How many pixels a station's radius can be before each of its meshes, the finest first, stops looking right. */
+export const STATION_PIXELS = [600, 100];
 const SEAM_CELLS = 4;
 /** Surfaces that narrow more than this have no windows, as they'd be squeezed together. */
 const NARROWEST = 0.8;
@@ -66,10 +71,16 @@ function addQuad(emit: Emit, corners: Vec3[], middle: Vec3, detail: number): voi
 		emit(corners[i], normal, [spots[i][0], spots[i][1], halfWide, halfTall]);
 }
 
-function addLathe(emit: Emit, shape: Shape<'lathe'>, detail: number): void {
+/** The fewest pieces that still look round on a curve with a radius of this many pixels. */
+const segmentsFor = (radius: number): number =>
+	SEGMENTS.find((segments) => radius * (1 - Math.cos(Math.PI / segments)) <= COARSEST) ??
+	SEGMENTS[SEGMENTS.length - 1];
+
+function addLathe(emit: Emit, shape: Shape<'lathe'>, detail: number, pixels: number): void {
 	const { profile, smooth, sides, arc = [0, 1] } = shape;
 	const share = arc[1] - arc[0];
-	const steps = Math.ceil((sides ?? SEGMENTS) * share);
+	const broadest = Math.max(...profile.map(([r]) => r));
+	const steps = Math.ceil((sides ?? segmentsFor(broadest * pixels)) * share);
 	const slopes = profile.slice(1).map(([r, y], i): [number, number] => {
 		const [dr, dy] = [r - profile[i][0], y - profile[i][1]];
 		const length = Math.hypot(dr, dy) || 1;
@@ -87,7 +98,6 @@ function addLathe(emit: Emit, shape: Shape<'lathe'>, detail: number): void {
 		.slice(1)
 		.map(([r, y], i) => Math.hypot(r - profile[i][0], y - profile[i][1]) * detail);
 	const total = lengths.reduce((sum, length) => sum + length, 0);
-	const broadest = Math.max(...profile.map(([r]) => r));
 	let passed = 0;
 
 	slopes.forEach((_, i) => {
@@ -179,24 +189,28 @@ function addTruss(emit: Emit, { length, width, bays }: Shape<'truss'>): void {
 	}
 }
 
-function addRock(emit: Emit, { seed, size }: Shape<'rock'>): void {
-	const { vertices, indices } = generateAsteroid(seed, ASTEROID_CLASSES.large);
+function addRock(emit: Emit, { seed, size }: Shape<'rock'>, pixels: number): void {
+	const type = ASTEROID_CLASSES[pixels < STATION_PIXELS[0] ? 'small' : 'large'];
+	const { vertices, indices } = generateAsteroid(seed, {
+		...ASTEROID_CLASSES.large,
+		detail: type.detail
+	});
 	for (const index of indices) {
 		const [x, y, z, nx, ny, nz] = vertices.subarray(index * 7);
 		emit([x * size, y * size, z * size], [nx, ny, nz], PLAIN);
 	}
 }
 
-function addShape(emit: Emit, part: StationPart, detail: number): void {
+function addShape(emit: Emit, part: StationPart, detail: number, pixels: number): void {
 	switch (part.kind) {
 		case 'lathe':
-			return addLathe(emit, part, detail);
+			return addLathe(emit, part, detail, pixels);
 		case 'block':
 			return addBlock(emit, part, detail);
 		case 'truss':
 			return addTruss(emit, part);
 		case 'rock':
-			return addRock(emit, part);
+			return addRock(emit, part, pixels);
 	}
 }
 
@@ -237,7 +251,7 @@ function partLook({
 }
 
 /** A part and its copies, ready to draw. */
-function buildPart(part: StationPart, detail: number): Float32Array {
+function buildPart(part: StationPart, detail: number, pixels: number): Float32Array {
 	const { at = [0, 0, 0], turn = [0, 0, 0], around = 1 } = part;
 	const look = partLook(part);
 	const vertices: [Vec3, Vec3, Panel][] = [];
@@ -245,7 +259,8 @@ function buildPart(part: StationPart, detail: number): Float32Array {
 		(position, normal, panel) =>
 			vertices.push([add(turned(position, turn), at), turned(normal, turn), panel]),
 		part,
-		detail
+		detail,
+		pixels
 	);
 
 	const sides = part.mirror ? [1, -1] : [1];
@@ -273,13 +288,14 @@ function buildPart(part: StationPart, detail: number): Float32Array {
 export async function buildStationMesh(
 	{ parts, detail }: Pick<StationModel, 'detail'> & { parts: StationPart[] },
 	spins: boolean,
-	pause: () => Promise<void>
+	pause: () => Promise<void>,
+	pixels = STATION_PIXELS[0]
 ): Promise<Float32Array> {
 	const built: Float32Array[] = [];
 	let since = performance.now();
 	for (const part of parts) {
 		if (!!part.spins !== spins) continue;
-		built.push(buildPart(part, detail));
+		built.push(buildPart(part, detail, pixels));
 		if (performance.now() - since < BUILD_MS) continue;
 		await pause();
 		since = performance.now();

@@ -6,7 +6,8 @@ import { compileInBackground } from './compileProgram';
 import { cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { DAMAGE_GLSL, scarOffset } from './damage';
 import { deleteModel, uploadModel, type ModelMesh } from './modelMesh';
-import { buildStationMesh, meshReach, PAINTS, STATION_LAYOUT } from './stationMesh';
+import { graphics } from './graphics';
+import { buildStationMesh, meshReach, PAINTS, STATION_LAYOUT, STATION_PIXELS } from './stationMesh';
 import { sunUniforms, type Sunlight } from './lighting';
 import { nextFrame, type Pause } from './pause';
 import { axisBasis, SHADE_GLSL, SUN_GLSL } from './view';
@@ -291,9 +292,14 @@ const UNIFORMS = [
 /** Stations with the same key share their mesh. */
 const meshKey = ({ stationClass, counts }: Station) => stationClass + JSON.stringify(counts);
 
-interface StationMeshes {
+interface StationMesh {
 	fixed: ModelMesh;
 	spinning: ModelMesh;
+}
+
+interface StationMeshes {
+	/** One for each of `STATION_PIXELS`. */
+	levels: StationMesh[];
 	/** Half the drawn square, as a share of the station's radius. */
 	reach: number;
 }
@@ -360,14 +366,20 @@ export class StationRenderer {
 		const key = meshKey(station);
 		const { detail, parts } = STATIONS[station.stationClass].model;
 		const model = { detail, parts: parts(station.counts) };
-		const fixed = await buildStationMesh(model, false, this.pause);
-		const spinning = await buildStationMesh(model, true, this.pause);
-		if (this.disposed) return;
-		this.meshes.set(key, {
-			fixed: uploadModel(this.stage.gl, fixed, STATION_LAYOUT),
-			spinning: uploadModel(this.stage.gl, spinning, STATION_LAYOUT),
-			reach: Math.max(meshReach(fixed), meshReach(spinning)) + 0.03
-		});
+		const { gl } = this.stage;
+		const levels: StationMesh[] = [];
+		let reach = 0;
+		for (const pixels of STATION_PIXELS) {
+			const fixed = await buildStationMesh(model, false, this.pause, pixels);
+			const spinning = await buildStationMesh(model, true, this.pause, pixels);
+			if (this.disposed) return levels.forEach((level) => this.drop(level));
+			reach = Math.max(reach, meshReach(fixed), meshReach(spinning));
+			levels.push({
+				fixed: uploadModel(gl, fixed, STATION_LAYOUT),
+				spinning: uploadModel(gl, spinning, STATION_LAYOUT)
+			});
+		}
+		this.meshes.set(key, { levels, reach: reach + 0.03 });
 	}
 
 	/** The station's mesh, or after an edit, its last one until the new one is built. */
@@ -391,11 +403,15 @@ export class StationRenderer {
 
 	private dropUnused(): void {
 		const used = new Set([...this.stations.map(meshKey), ...this.shown.values()]);
-		for (const [key, { fixed, spinning }] of this.meshes) {
+		for (const [key, { levels }] of this.meshes) {
 			if (used.has(key)) continue;
-			for (const mesh of [fixed, spinning]) deleteModel(this.stage.gl, mesh);
+			levels.forEach((level) => this.drop(level));
 			this.meshes.delete(key);
 		}
+	}
+
+	private drop({ fixed, spinning }: StationMesh): void {
+		for (const mesh of [fixed, spinning]) deleteModel(this.stage.gl, mesh);
 	}
 
 	/** Draws a station, if it's in view, in a view `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
@@ -411,7 +427,10 @@ export class StationRenderer {
 		const crop = cropToView(cx, cy, size, w, h, dpr);
 		if (!crop) return;
 		startGpu(stage.gl, 'stations');
-		this.render(station, meshes, reach, crop, sun);
+		// The simplest mesh that still looks right for a station this large.
+		const pixels = station.radius * dpr * graphics.shipDetail;
+		const mesh = meshes.levels.findLast((_, i) => pixels <= STATION_PIXELS[i]) ?? meshes.levels[0];
+		this.render(station, mesh, reach, crop, sun);
 		stage.alpha = Math.min(1, (performance.now() - this.readyAt) / FADE_MS);
 		drawCrop(stage, crop, cx, cy, size);
 		stage.alpha = 1;
@@ -420,7 +439,7 @@ export class StationRenderer {
 
 	private render(
 		station: Station,
-		{ fixed, spinning }: StationMeshes,
+		{ fixed, spinning }: StationMesh,
 		reach: number,
 		crop: Crop,
 		sun: Sunlight
@@ -485,8 +504,8 @@ export class StationRenderer {
 	dispose(): void {
 		this.disposed = true;
 		const { gl } = this.stage;
-		const meshes = [...this.meshes.values()].flatMap(({ fixed, spinning }) => [fixed, spinning]);
-		for (const mesh of [...meshes, ...this.debris]) deleteModel(gl, mesh);
+		for (const { levels } of this.meshes.values()) levels.forEach((level) => this.drop(level));
+		for (const mesh of this.debris) deleteModel(gl, mesh);
 		this.meshes.clear();
 		this.debris = [];
 		this.readyAt = null;

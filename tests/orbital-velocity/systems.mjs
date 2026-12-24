@@ -18,6 +18,9 @@ const { randomLook } = await logic('randomLook');
 const { seededRandom } = await logic('random');
 const { randomPlanet } = await page('menuPlanet.ts');
 const { buildShipMesh, SHIP_FLOATS, DETAIL_LEVELS } = await page('modelMesh.ts');
+const { STATIONS, startingStationLook } = await data('stations');
+const { buildStationMesh, meshReach, STATION_LAYOUT, STATION_PIXELS } =
+	await page('stationMesh.ts');
 const { WHALE, WHALE_WINDOW, visitIn, whaleIn, whaleAt } = await data('whale');
 const { ANOMALIES, ANOMALY_HOURS, rollAnomaly, anomalyNear } = await data('anomalies');
 
@@ -252,6 +255,34 @@ describe('Procedural geometry', () => {
 				assert.ok(mesh.every(Number.isFinite), id + ' detail ' + level.round);
 			}
 		}
+	});
+	test('stations far away keep their shape with a fraction of the triangles', async () => {
+		const floats = 3 * STATION_LAYOUT.reduce((sum, size) => sum + size, 0);
+		const counted = {};
+		for (const [id, { model }] of Object.entries(STATIONS)) {
+			const parts = { detail: model.detail, parts: model.parts(startingStationLook(id).counts) };
+			const levels = [];
+			for (const pixels of STATION_PIXELS) {
+				const meshes = [false, true].map((spins) =>
+					buildStationMesh(parts, spins, async () => {}, pixels)
+				);
+				const [fixed, spinning] = await Promise.all(meshes);
+				for (const mesh of [fixed, spinning]) {
+					assert.equal(mesh.length % floats, 0, id);
+					assert.ok(mesh.every(Number.isFinite), id);
+				}
+				levels.push({
+					triangles: (fixed.length + spinning.length) / floats,
+					reach: Math.max(meshReach(fixed), meshReach(spinning))
+				});
+			}
+			const [near, far] = levels;
+			assert.ok(far.triangles < near.triangles, id);
+			assert.ok(Math.abs(far.reach - near.reach) < 0.02, `${id} ${near.reach} ${far.reach}`);
+			counted[id] = far.triangles;
+		}
+		const most = Math.max(...Object.values(counted));
+		assert.ok(most < 35_000, JSON.stringify(counted));
 	});
 	test('Spearhead faces wind outward for back-face culling, including mirrored engines', () => {
 		const { model, look } = SHIPS.spearhead;
