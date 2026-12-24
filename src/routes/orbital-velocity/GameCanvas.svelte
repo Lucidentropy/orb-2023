@@ -294,7 +294,7 @@
 	import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
 	import { ImpactFlares, showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
-	import GameHelp from './GameHelp.svelte';
+	import GameControls from './GameControls.svelte';
 	import HowToPlay from './HowToPlay.svelte';
 	import HailWindow, { type Hail, type HailOption, type Loot } from './HailWindow.svelte';
 	import './gameUi.css';
@@ -523,7 +523,7 @@
 	/** Whether the ships screen shows the special ships in place of the regular ones. */
 	let specialShips = $state(false);
 	let panel = $state<
-		| 'help'
+		| 'controls'
 		| 'how-to-play'
 		| 'options'
 		| 'changes'
@@ -2011,7 +2011,7 @@
 					while (!started) await new Promise((resolve) => setTimeout(resolve, 50));
 					if (intro) finishIntro('port', false);
 					if (menuOpen) closeMenu();
-					if (panel === 'help') panel = null;
+					if (panel === 'controls') panel = null;
 				},
 				look: lookAround,
 				system: () => system.id,
@@ -4744,10 +4744,10 @@
 			started = true;
 			if (sandbox) return focusGame();
 			try {
-				if (!intro && !localStorage.getItem(HELPED_KEY)) panel = 'help';
+				if (!intro && !localStorage.getItem(HELPED_KEY)) panel = 'controls';
 				localStorage.setItem(HELPED_KEY, '1');
 			} catch {
-				// Without storage, help only opens when asked for.
+				// Without storage, the controls only open when asked for.
 			}
 		}
 		focusGame();
@@ -4861,7 +4861,7 @@
 			label: 'Star guides',
 			items: [
 				{ label: 'How to Play', ...pageItem('how-to-play') },
-				{ label: 'Help', key: 'H', ...screenItem('help') },
+				{ label: 'Controls', key: 'H', ...screenItem('controls') },
 				{ label: 'Ships', ...pageItem('ships') },
 				{ label: 'Outfitting', ...pageItem('outfitting') },
 				{ label: 'Space objects', ...pageItem('objects') },
@@ -4957,7 +4957,7 @@
 			i: () => toggleStatus('missions'),
 			u: () => togglePanel('online'),
 			o: () => togglePanel('options'),
-			h: () => togglePanel('help')
+			h: () => togglePanel('controls')
 		};
 		if (!port) commands.tab = selectNext;
 		const action = commands[event.key.toLowerCase()];
@@ -6308,8 +6308,8 @@
 				onhere={rights.admin && deathReport.place ? () => respawn(true) : undefined}
 			/>
 		{/if}
-		{#if panel === 'help'}
-			<GameHelp onclose={() => press(() => togglePanel('help'))} />
+		{#if panel === 'controls'}
+			<GameControls onclose={() => press(() => togglePanel('controls'))} />
 		{:else if panel === 'how-to-play'}
 			<HowToPlay onclose={() => press(() => togglePanel('how-to-play'))} />
 		{:else if panel === 'codex'}
