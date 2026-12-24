@@ -275,7 +275,7 @@
 		"takesLivery": true
 	},
 	"longhaul": {
-		"canHaveHangarBay": true,
+		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true,
@@ -286,7 +286,7 @@
 		"takesLivery": true
 	},
 	"battlecruiser": {
-		"canHaveHangarBay": true,
+		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true,
@@ -308,7 +308,7 @@
 		"takesLivery": true
 	},
 	"sounding": {
-		"canHaveHangarBay": true,
+		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true,
@@ -330,7 +330,7 @@
 		"takesLivery": true
 	},
 	"mantle": {
-		"canHaveHangarBay": true,
+		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true,
@@ -572,7 +572,7 @@
 		"takesLivery": true
 	},
 	"crucible": {
-		"canHaveHangarBay": true,
+		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true,
@@ -583,7 +583,7 @@
 		"takesLivery": true
 	},
 	"nutcracker": {
-		"canHaveHangarBay": true,
+		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": true,
 		"hasRetroThrusters": true,

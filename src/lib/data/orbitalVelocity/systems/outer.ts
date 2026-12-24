@@ -12,14 +12,14 @@ const HALLAM: Partial<SystemTraffic> = {
 	every: [3, 9],
 	fleets: 0.15,
 	factions: { gold: 2, white: 1, blue: 0.5 },
-	groups: { 'traders-heavy': 1.5, 'traders-light': 1, miners: 0.5 }
+	groups: { 'traders-heavy': 1.5, 'traders-light': 1, 'port-services': 0.5, miners: 0.5 }
 };
 
 const CORDON: Partial<SystemTraffic> = {
 	most: 12,
 	every: [3, 8],
 	fleets: 0.5,
-	pilots: 0.005,
+	pilots: 0.015,
 	factions: { blue: 6, white: 1 },
 	groups: { 'military-patrols': 4, 'capital-fleets': 0.8 }
 };
@@ -28,7 +28,7 @@ const GUTTER: Partial<SystemTraffic> = {
 	most: 8,
 	every: [5, 14],
 	fleets: 0.35,
-	pilots: 0.015,
+	pilots: 0.045,
 	factions: { pirates: 1 },
 	groups: { 'attack-raiders': 6, smugglers: 1 }
 };
@@ -37,7 +37,7 @@ const GUTTER: Partial<SystemTraffic> = {
 const STRATA: Partial<SystemTraffic> = {
 	...HALLAM,
 	factions: { teal: 3, gold: 1, blue: 0.5 },
-	groups: { miners: 2, 'traders-heavy': 1.5, 'traders-light': 0.5 }
+	groups: { miners: 2, 'traders-heavy': 1.5, 'traders-light': 0.5, 'capital-fleets': 0.3 }
 };
 
 const SHOALS: Partial<SystemTraffic> = {

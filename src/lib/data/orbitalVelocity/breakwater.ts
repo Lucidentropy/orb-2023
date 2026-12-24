@@ -51,7 +51,7 @@ const carrier = design(
 	'breakwater',
 	'Breakwater',
 	6,
-	'A fleet carrier with launch lanes down both sides, drone works at both ends of its spine and an island crowded with radar to keep track of the traffic. Its middle is a citadel for four artillery turrets, two to a side, that reach across most of a system.\n\nNo other hull carries guns this size. A broadside shoves the ship that fires it sideways, and anything lighter than a Breakwater is pushed off its course, or turned right around. Here the two guns of a pair are braced back to back on one frame through the keel, and rows of small thrusters along the deck edge push against each salvo. The turrets only turn a little way, so the whole ship has to come about to bring them to bear.',
+	'Bastion’s fleet carrier, with launch lanes down both sides, drone works at both ends of its spine and an island crowded with radar to keep track of the traffic. Its middle is a citadel for four artillery turrets, two to a side, that reach across most of a system.\n\nNo other hull carries guns this size. A broadside shoves the ship that fires it sideways, and anything lighter than a Breakwater is pushed off its course, or turned right around. Here the two guns of a pair are braced back to back on one frame through the keel, and rows of small thrusters along the deck edge push against each salvo. The turrets only turn a little way, so the whole ship has to come about to bring them to bear.',
 	'Slots',
 	({ parts, box, panel, link, battery, finish }, e) => {
 		const turrets: Hardpoint['at'][] = [];

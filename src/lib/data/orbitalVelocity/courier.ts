@@ -21,7 +21,8 @@ export const COURIER: ShipDesign = {
 	name: 'Courier',
 	maker: 'vey',
 	tier: 2,
-	description: 'A long-bodied runner with a cargo pod on each side.',
+	description:
+		'A long-bodied runner with a cargo pod on each side, for small things that are wanted somewhere else in a hurry.',
 	model: {
 		details: {
 			engine: engineType('Bells'),

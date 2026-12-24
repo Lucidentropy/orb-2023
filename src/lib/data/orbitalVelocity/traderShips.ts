@@ -127,7 +127,7 @@ export const TANKER: ShipDesign = {
 	name: 'Tanker',
 	maker: 'hallam',
 	tier: 4,
-	description: 'Rings of pressure tanks around one long pipe. Please don’t shoot near it.',
+	description: 'Rings of pressure tanks around one long pipe. It runs on what it carries, so it hardly ever has to stop for fuel. Please don’t shoot near it.',
 	model: {
 		colors: hallamPaint,
 		details: {

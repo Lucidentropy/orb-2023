@@ -14,16 +14,16 @@
 		"length": 29
 	},
 	"scout": {
-		"maxSpeed": 760,
-		"acceleration": 430,
-		"turnRate": 4.0143,
+		"maxSpeed": 900,
+		"acceleration": 540,
+		"turnRate": 4.2,
 		"lean": 0.85,
 		"length": 46
 	},
 	"courier": {
-		"maxSpeed": 520,
-		"acceleration": 300,
-		"turnRate": 2.618,
+		"maxSpeed": 620,
+		"acceleration": 340,
+		"turnRate": 2.6,
 		"lean": 0.4189,
 		"length": 70
 	},
@@ -98,9 +98,9 @@
 		"length": 118
 	},
 	"blockade-runner": {
-		"maxSpeed": 560,
-		"acceleration": 310,
-		"turnRate": 2.0071,
+		"maxSpeed": 620,
+		"acceleration": 350,
+		"turnRate": 2.0,
 		"lean": 0.45,
 		"length": 116
 	},
@@ -182,9 +182,9 @@
 		"length": 640
 	},
 	"battlecruiser": {
-		"maxSpeed": 270,
-		"acceleration": 85,
-		"turnRate": 0.4538,
+		"maxSpeed": 340,
+		"acceleration": 115,
+		"turnRate": 0.5,
 		"lean": 0.12,
 		"length": 480
 	},
@@ -630,9 +630,9 @@
 		"length": 88
 	},
 	"evensong": {
-		"maxSpeed": 135,
-		"acceleration": 30,
-		"turnRate": 0.2094,
+		"maxSpeed": 115,
+		"acceleration": 24,
+		"turnRate": 0.2,
 		"lean": 0.04,
 		"length": 900
 	},
@@ -749,37 +749,37 @@
 		"length": 22
 	},
 	"reprieve": {
-		"maxSpeed": 270,
-		"acceleration": 90,
-		"turnRate": 0.5585,
+		"maxSpeed": 420,
+		"acceleration": 150,
+		"turnRate": 0.8,
 		"lean": 0.18,
 		"length": 518
 	},
 	"sun-streak": {
-		"maxSpeed": 520,
+		"maxSpeed": 640,
 		"acceleration": 300,
-		"turnRate": 2.618,
+		"turnRate": 1.8,
 		"lean": 0.4189,
 		"length": 127
 	},
 	"last-watch": {
-		"maxSpeed": 600,
-		"acceleration": 360,
-		"turnRate": 2.9671,
+		"maxSpeed": 720,
+		"acceleration": 470,
+		"turnRate": 4.2,
 		"lean": 0.7,
 		"length": 71
 	},
 	"skylark": {
-		"maxSpeed": 520,
-		"acceleration": 300,
-		"turnRate": 2.618,
+		"maxSpeed": 640,
+		"acceleration": 380,
+		"turnRate": 3.0,
 		"lean": 0.4189,
 		"length": 69
 	},
 	"long-exposure": {
-		"maxSpeed": 170,
-		"acceleration": 42,
-		"turnRate": 0.2618,
+		"maxSpeed": 210,
+		"acceleration": 60,
+		"turnRate": 0.4,
 		"lean": 0.06,
 		"length": 454
 	},
@@ -791,65 +791,65 @@
 		"length": 818
 	},
 	"driftwood": {
-		"maxSpeed": 340,
-		"acceleration": 95,
-		"turnRate": 0.6981,
+		"maxSpeed": 380,
+		"acceleration": 130,
+		"turnRate": 1.0,
 		"lean": 0.15,
 		"length": 144
 	},
 	"dawn-wheel": {
-		"maxSpeed": 270,
-		"acceleration": 90,
-		"turnRate": 0.5585,
+		"maxSpeed": 240,
+		"acceleration": 75,
+		"turnRate": 0.5,
 		"lean": 0.18,
 		"length": 412
 	},
 	"night-dial": {
-		"maxSpeed": 420,
-		"acceleration": 160,
-		"turnRate": 0.9599,
+		"maxSpeed": 500,
+		"acceleration": 200,
+		"turnRate": 1.2,
 		"lean": 0.3,
 		"length": 242
 	},
 	"rock-auger": {
-		"maxSpeed": 270,
-		"acceleration": 90,
-		"turnRate": 0.5585,
+		"maxSpeed": 250,
+		"acceleration": 100,
+		"turnRate": 0.5,
 		"lean": 0.18,
 		"length": 483
 	},
 	"switchback": {
-		"maxSpeed": 520,
-		"acceleration": 300,
-		"turnRate": 2.618,
+		"maxSpeed": 420,
+		"acceleration": 220,
+		"turnRate": 1.9,
 		"lean": 0.4189,
 		"length": 122
 	},
 	"afterlight": {
-		"maxSpeed": 420,
-		"acceleration": 160,
-		"turnRate": 0.9599,
+		"maxSpeed": 440,
+		"acceleration": 130,
+		"turnRate": 0.9,
 		"lean": 0.3,
 		"length": 294
 	},
 	"red-kite": {
-		"maxSpeed": 860,
-		"acceleration": 600,
-		"turnRate": 5.1487,
+		"maxSpeed": 900,
+		"acceleration": 620,
+		"turnRate": 4.7,
 		"lean": 1.1,
 		"length": 64
 	},
 	"iron-squall": {
-		"maxSpeed": 600,
-		"acceleration": 360,
-		"turnRate": 2.9671,
+		"maxSpeed": 540,
+		"acceleration": 300,
+		"turnRate": 2.4,
 		"lean": 0.7,
 		"length": 101
 	},
 	"piggyback": {
-		"maxSpeed": 340,
-		"acceleration": 95,
-		"turnRate": 0.6981,
+		"maxSpeed": 400,
+		"acceleration": 130,
+		"turnRate": 0.9,
 		"lean": 0.15,
 		"length": 139
 	},
@@ -861,9 +861,9 @@
 		"length": 944
 	},
 	"rose-arc": {
-		"maxSpeed": 520,
-		"acceleration": 300,
-		"turnRate": 2.618,
+		"maxSpeed": 680,
+		"acceleration": 400,
+		"turnRate": 2.9,
 		"lean": 0.4189,
 		"length": 112
 	}

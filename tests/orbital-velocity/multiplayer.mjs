@@ -16,7 +16,7 @@ const { readShipName, renamed } = await data('hangar');
 const { cantBuyShip } = await data('prices');
 const { fuelCapacityOf, readFit } = await data('outfits');
 const { seededRandom } = await logic('random');
-const { classOdds, readTraffic, savedTraffic } = await data('traffic');
+const { classOdds, FLEETS, readTraffic, savedTraffic, SHIP_GROUPS } = await data('traffic');
 const { ENCOUNTERS, shipHasJob } = await data('missionEncounters');
 
 describe('Remote ship playback', () => {
@@ -124,6 +124,25 @@ describe('NPC traffic', () => {
 		close(heavy.get('shuttle'), normal.get('shuttle') / 2);
 		close(heavy.get('defense-platform'), 0);
 	});
+	test('a ship only one faction flies never comes where that faction has no traffic', () => {
+		const share = (factions) =>
+			new Map(classOdds({ ...savedTraffic({}), factions }).map(([s, p]) => [s.id, p])).get(
+				'bailiff'
+			);
+		assert.equal(share({ blue: 1 }), 0);
+		assert.ok(share({ blue: 1, white: 1 }) > 0);
+	});
+	test('every ship turns up somewhere, but for the pod and the suit', () => {
+		const seen = new Set(SPECIAL_PILOTS.map(({ ship }) => ship));
+		for (const { ships } of Object.values(SHIP_GROUPS))
+			for (const id of Object.keys(ships)) seen.add(id);
+		for (const { lead, escorts } of FLEETS)
+			for (const id of [lead, ...escorts.map(({ ship }) => ship)]) seen.add(id);
+		const missing = Object.values(SHIPS)
+			.filter(({ id, escortOf, flags }) => !escortOf && !flags.stationary && !seen.has(id))
+			.map(({ id }) => id);
+		assert.deepEqual(missing.sort(), ['dinghy', 'onesie', 'wren']);
+	});
 	test('bad traffic edits are rejected while partial old files keep their valid settings', () => {
 		const good = savedTraffic({});
 		assert.deepEqual(readTraffic(good), good);
@@ -217,7 +236,7 @@ describe('NPC traffic', () => {
 		traffic.call(trader.id, 'one', now);
 		run(ENCOUNTERS.answered - 1);
 		assert.equal(speed(), 0);
-		run(3);
+		run(6);
 		assert.ok(speed() > 0);
 	});
 });

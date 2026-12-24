@@ -188,7 +188,8 @@ export const CRUISER: ShipDesign = {
 	name: 'Cruiser',
 	maker: 'corran',
 	tier: 5,
-	description: 'A long gray wedge that other ships make way for. Turrets all over.',
+	description:
+		'A long gray wedge that other ships make way for. Turrets all over, so there’s no good side to come at it from.',
 	model: {
 		details: {
 			engine: engineType('Drums'),
@@ -261,7 +262,9 @@ export const CRUISER: ShipDesign = {
 							[0, 0.6, 0.118],
 							[0, 0.04, 0.168],
 							[side - 0.08, 0.04, 0.09],
-							[side - 0.08, -0.48, 0.09]
+							[side - 0.08, -0.48, 0.09],
+							[side - 0.08, -0.2, 0.09],
+							[0.28, -0.7, 0.146]
 						] as const
 					).map(([x, y, z]) =>
 						block('trim', [x, y, z], [0.1, 0.1, 0.016], { bevel: 0.004, mirror: x !== 0 })
@@ -393,7 +396,9 @@ export const CRUISER: ShipDesign = {
 						[0, 0.6, 0.13],
 						[0, 0.04, 0.18],
 						...pair(side - 0.08, 0.04, 0.1),
-						...pair(side - 0.08, -0.48, 0.1)
+						...pair(side - 0.08, -0.48, 0.1),
+						...pair(side - 0.08, -0.2, 0.1),
+						...pair(0.28, -0.7, 0.156)
 					]
 				}
 			};
@@ -407,7 +412,7 @@ export const DREADNOUGHT: ShipDesign = {
 	maker: 'corran',
 	tier: 6,
 	description:
-		'A shipyard spent years on this one. It has its own weather, and its own idea of when to stop.',
+		'Bastion’s flagship. A shipyard spent years on it. It has its own weather, and its own idea of when to stop.',
 	model: {
 		finish: 1,
 		details: {

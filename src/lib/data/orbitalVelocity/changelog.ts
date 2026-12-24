@@ -20,7 +20,12 @@ export const CHANGELOG: Release[] = [
 			'You can’t jump while your shuttle is on its way down.',
 			'The title screen loads faster, and big stations take less work to draw.',
 			'Phones and tablets start on Low graphics. You can change that under Options.',
-			'Ships are closer to their real sizes next to a person. The Liner is a giant cruise ship now and needs a Heavy ship license, while the Kestrel counts as small craft. Human Height in the shipyard shows the difference.'
+			'Ships are closer to their real sizes next to a person. The Liner is a giant cruise ship now and needs a Heavy ship license, while the Kestrel counts as small craft. Human Height in the shipyard shows the difference.',
+			'More kinds of ships turn up. Pilot boats and lighters work around ports, and flagships only come leading a fleet.',
+			'Some navy ships belong to one faction. Bastion flies the Dreadnought, the Spearhead and the Breakwater, for example, and only shows up with them where it has ships. You can still buy them.',
+			'The Cruiser has ten turrets instead of six. The Scout, Courier, Blockade runner and Battlecruiser are faster, and the Nacre and the Sounding carry fewer guns.',
+			'The Battlecruiser, Mantle, Nutcracker, Crucible, Longhaul and Sounding no longer launch fighters. The Picket flies only from carriers, so shipyards don’t sell it.',
+			'There are 46 more captains to run into, most of them rare, each in a ship you couldn’t meet before.'
 		]
 	},
 	{

@@ -135,8 +135,14 @@ export function canEscort(shipClass: ShipClassId): boolean {
 /** The ships a pilot looking for work in a bar might have, each with how common it is. */
 const FOR_HIRE = Object.values(SHIPS)
 	.filter(
-		({ id, special, escortOf, tier, specs }) =>
-			!special && !escortOf && canEscort(id) && tier <= ESCORTS.highestTier && specs.guns > 0
+		({ id, special, escortOf, notSold, faction, tier, specs }) =>
+			!special &&
+			!escortOf &&
+			!notSold &&
+			!faction &&
+			canEscort(id) &&
+			tier <= ESCORTS.highestTier &&
+			specs.guns > 0
 	)
 	.map((ship) => ({ ship, weight: 1 / ship.tier ** 1.5 }));
 

@@ -36,7 +36,7 @@ export const bailiff = design(
 	'corran',
 	3,
 	'Slots',
-	'A patrol cutter for customs stops and traffic duty. It can outrun most freighters and outgun most of what it cannot outrun.',
+	'The Crown Registry’s patrol cutter, for customs stops and traffic duty. It can outrun most freighters and outgun most of what it cannot outrun.',
 	(k, e, length) => {
 		const { parts, box, link, battery, station, finish } = k;
 		const hull = prismHull(HULL);

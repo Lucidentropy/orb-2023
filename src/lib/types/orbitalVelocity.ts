@@ -3036,6 +3036,7 @@ export interface SystemTraffic {
 export type ShipGroupId =
 	| 'traders-light'
 	| 'traders-heavy'
+	| 'port-services'
 	| 'passengers'
 	| 'miners'
 	| 'explorers'

@@ -42,6 +42,7 @@ export const HOME_SYSTEM: StarSystem = {
 		groups: {
 			'traders-light': 5,
 			'traders-heavy': 1.5,
+			'port-services': 1,
 			passengers: 2,
 			miners: 0.6,
 			'military-patrols': 0.3

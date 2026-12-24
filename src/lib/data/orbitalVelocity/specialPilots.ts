@@ -2,6 +2,7 @@ import { applyCodexEdits } from './codexEdits';
 import type { FactionId, PilotHelmet, ShipClassId, ShipLook } from '$lib/types/orbitalVelocity';
 import type { RarityId } from './rarities';
 import { SHIPS, type SavedShipLook } from './ships';
+import { SPECIAL_SHIP_PILOTS } from './specialShipPilots';
 
 /** Someone with a name and a ship that always looks the same. There's only ever one of each around. */
 export interface SpecialPilot {
@@ -422,7 +423,8 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			finish: 2,
 			colors: { hull: [0.5, 0.03, 0.02], plating: [0.03, 0.12, 0.42], trim: [0.8, 0.48, 0.03] }
 		}
-	}
+	},
+	...SPECIAL_SHIP_PILOTS
 ];
 
 export function specialLook(id: string): ShipLook | null {

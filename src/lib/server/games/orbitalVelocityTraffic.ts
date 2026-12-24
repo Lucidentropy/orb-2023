@@ -14,6 +14,7 @@ import { trafficDuring } from '$lib/data/orbitalVelocity/systemEvents';
 import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 import {
 	classOdds,
+	fliesIn,
 	DOCKED_SECONDS,
 	FLEETS,
 	SHIP_GROUPS,
@@ -247,6 +248,7 @@ export class Traffic {
 			0
 		);
 		if (fleet.visits && !this.visitors(fleet).length) return 0;
+		if (!fliesIn(SHIPS[fleet.lead], this.system.traffic?.factions ?? {})) return 0;
 		const maker = regionOf(this.system.id)?.maker;
 		const theirs = !maker || SHIPS[fleet.lead].maker === maker.id;
 		return fleet.share * (1 + boost) * (theirs ? 1 : (1 - maker.share) / maker.share);

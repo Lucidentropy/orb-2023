@@ -16,14 +16,23 @@ import { isAllowed, type NumberControl } from './tuning';
 export const DEFAULT_TRAFFIC: SystemTraffic = {
 	most: 7,
 	every: [4, 12],
-	// Escape pods, spacesuits and carrier fighters never travel alone.
-	ships: { dreadnought: 0, dinghy: 0, onesie: 0, picket: 0 },
+	// Escape pods, spacesuits, carrier fighters and flagships never travel alone.
+	ships: {
+		dreadnought: 0,
+		breakwater: 0,
+		spearhead: 0,
+		bellwether: 0,
+		dinghy: 0,
+		onesie: 0,
+		picket: 0
+	},
 	factions: { blue: 1, red: 1, gold: 1, white: 1 },
 	fleets: 0.12,
-	pilots: 0.01,
+	pilots: 0.03,
 	groups: {
 		'traders-light': 2.5,
 		'traders-heavy': 0.8,
+		'port-services': 0.5,
 		passengers: 0.8,
 		miners: 0.4,
 		'military-patrols': 0.4
@@ -54,9 +63,16 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 			longhaul: 1,
 			chandler: 2,
 			drover: 2,
-			caravan: 1
+			caravan: 1,
+			moth: 2,
+			waybill: 1
 		},
-		fleets: ['heavy-freighter', 'tanker', 'bulk-hauler', 'caravan']
+		fleets: ['heavy-freighter', 'tanker', 'bulk-hauler', 'caravan', 'waybill']
+	},
+	'port-services': {
+		name: 'Port services',
+		description: 'Pilot boats, lighters and shuttles that keep a port running.',
+		ships: { puffin: 3, lighter: 3, jitney: 1, handcart: 1 }
 	},
 	passengers: {
 		name: 'Passengers',
@@ -67,13 +83,14 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	miners: {
 		name: 'Miners',
 		description: 'Mining ships working the rocks, and freighters hauling the ore away.',
-		ships: { miner: 4, 'light-freighter': 1 }
+		ships: { miner: 4, 'light-freighter': 1 },
+		fleets: ['light-freighter']
 	},
 	explorers: {
 		name: 'Explorers',
 		description: 'Scouts and survey ships, mostly out at the edges.',
-		ships: { scout: 3, pathfinder: 2 },
-		fleets: ['pathfinder']
+		ships: { scout: 3, pathfinder: 2, sounding: 1 },
+		fleets: ['pathfinder', 'sounding']
 	},
 	smugglers: {
 		name: 'Smugglers',
@@ -109,9 +126,12 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 			truncheon: 2,
 			warden: 2,
 			sextant: 1,
-			doorstop: 1
+			doorstop: 1,
+			nacre: 2,
+			lancet: 1,
+			petrel: 1
 		},
-		fleets: ['corvette', 'destroyer', 'cruiser']
+		fleets: ['corvette', 'destroyer', 'cruiser', 'warden', 'petrel']
 	},
 	'capital-fleets': {
 		name: 'Capital fleets',
@@ -119,13 +139,24 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 		ships: {
 			cruiser: 2,
 			battlecruiser: 2,
-			dreadnought: 1,
 			crucible: 1,
 			nutcracker: 1,
-			bellwether: 1,
-			mortar: 1
+			mortar: 1,
+			mantle: 1,
+			caliper: 1
 		},
-		fleets: ['cruiser', 'battlecruiser', 'dreadnought']
+		fleets: [
+			'cruiser',
+			'battlecruiser',
+			'dreadnought',
+			'spearhead',
+			'breakwater',
+			'bellwether',
+			'crucible',
+			'mortar',
+			'mantle',
+			'caliper'
+		]
 	}
 };
 
@@ -145,6 +176,10 @@ export const SPECIALS_SYSTEM = 'sandbox';
 export const usualWeight = ({ special, escortOf, tier }: ShipClass, specials = false) =>
 	escortOf || (special && !specials) ? 0 : 1 / tier;
 
+/** Whether whoever flies a ship has any traffic somewhere. Ships that anyone flies always do. */
+export const fliesIn = ({ faction }: ShipClass, factions: SystemTraffic['factions']): boolean =>
+	!faction || !!factions[faction];
+
 /** A ship's share of a group, so that each group adds up to 1. */
 function groupShare({ ships }: ShipGroup, id: ShipClassId): number {
 	const total = Object.values(ships).reduce((sum, share) => sum + share, 0);
@@ -154,23 +189,31 @@ function groupShare({ ships }: ShipGroup, id: ShipClassId): number {
 /**
  * The odds of each class, adding up to 1. Everyone gets a turn in proportion to the system's
  * weights, and each group it leans toward adds its own ships on top, as often as everyone else
- * together at a weight of 1. Special ships only come where `specials` is set, whatever their weight.
+ * together at a weight of 1. Special ships only come where `specials` is set, whatever their weight,
+ * and a ship only one faction flies only where that faction does.
  */
 export function classOdds(
-	{ ships, groups = {} }: SystemTraffic,
+	{ ships, groups = {}, factions }: SystemTraffic,
 	specials = false,
 	maker?: MapRegion['maker']
 ): [ShipClass, number][] {
 	const base = Object.values(SHIPS).map((ship): [ShipClass, number] => [
 		ship,
-		ship.special && !specials ? 0 : (ships[ship.id] ?? usualWeight(ship, specials))
+		(ship.special && !specials) || !fliesIn(ship, factions)
+			? 0
+			: (ships[ship.id] ?? usualWeight(ship, specials))
 	]);
 	const total = base.reduce((sum, [, share]) => sum + share, 0) || 1;
 	const leanings = Object.entries(groups) as [ShipGroupId, number][];
 	const odds = base.map(([ship, share]): [ShipClass, number] => [
 		ship,
-		share / total +
-			leanings.reduce((sum, [id, weight]) => sum + weight * groupShare(SHIP_GROUPS[id], ship.id), 0)
+		fliesIn(ship, factions)
+			? share / total +
+				leanings.reduce(
+					(sum, [id, weight]) => sum + weight * groupShare(SHIP_GROUPS[id], ship.id),
+					0
+				)
+			: 0
 	]);
 	const all = odds.reduce((sum, [, share]) => sum + share, 0) || 1;
 	const even = odds.map(([ship, share]): [ShipClass, number] => [ship, share / all]);
@@ -296,6 +339,80 @@ export const FLEETS: Fleet[] = [
 	},
 	{ lead: 'caravan', escorts: [{ ship: 'picket', count: [2, 4] }], share: 1.5, discipline: 0.75 },
 	{ lead: 'pathfinder', escorts: [{ ship: 'scout', count: [2, 3] }], share: 1.5, discipline: 0.35 },
+	{ lead: 'sounding', escorts: [{ ship: 'scout', count: [2, 2] }], share: 0.8, discipline: 0.5 },
+	{
+		lead: 'light-freighter',
+		escorts: [{ ship: 'miner', count: [2, 2] }],
+		share: 1,
+		discipline: 0.3
+	},
+	{ lead: 'waybill', escorts: [{ ship: 'gunboat', count: [1, 2] }], share: 1, discipline: 0.55 },
+	{ lead: 'petrel', escorts: [{ ship: 'gunboat', count: [2, 2] }], share: 1, discipline: 0.85 },
+	{
+		lead: 'warden',
+		escorts: [{ ship: 'corvette', count: [1, 2] }],
+		share: 1.5,
+		patrols: true,
+		discipline: 0.85
+	},
+	{
+		lead: 'caliper',
+		escorts: [{ ship: 'picket', count: [2, 3] }],
+		share: 0.8,
+		patrols: true,
+		discipline: 0.85
+	},
+	{
+		lead: 'mantle',
+		escorts: [{ ship: 'warden', count: [1, 2] }],
+		share: 0.6,
+		patrols: true,
+		discipline: 0.95
+	},
+	{
+		lead: 'mortar',
+		escorts: [
+			{ ship: 'doorstop', count: [2, 2] },
+			{ ship: 'sledge', count: [0, 2] }
+		],
+		share: 0.6,
+		patrols: true,
+		discipline: 0.7
+	},
+	{
+		lead: 'crucible',
+		escorts: [{ ship: 'sledge', count: [2, 2] }],
+		share: 0.5,
+		patrols: true,
+		discipline: 0.8
+	},
+	{
+		lead: 'bellwether',
+		escorts: [
+			{ ship: 'warden', count: [1, 2] },
+			{ ship: 'corvette', count: [2, 2] }
+		],
+		share: 0.5,
+		patrols: true,
+		discipline: 1
+	},
+	{
+		lead: 'breakwater',
+		escorts: [{ ship: 'destroyer', count: [2, 3] }],
+		share: 0.2,
+		patrols: true,
+		discipline: 1
+	},
+	{
+		lead: 'spearhead',
+		escorts: [
+			{ ship: 'cruiser', count: [2, 2] },
+			{ ship: 'destroyer', count: [2, 2] }
+		],
+		share: 0.1,
+		patrols: true,
+		discipline: 1
+	},
 	// A raid: gunboats from whoever the system's owner is at odds with.
 	{
 		lead: 'gunboat',

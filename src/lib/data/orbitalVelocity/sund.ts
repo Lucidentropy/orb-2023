@@ -352,7 +352,7 @@ export const sound = design(
 	'sounding',
 	'Sounding',
 	5,
-	'A survey cruiser with a deep axial scanner. Two outriggers carry the drives clear of the instrument bay.',
+	'A survey cruiser with a deep axial scanner. Two outriggers carry the drives clear of the instrument bay. It goes further than any warship its size, and has fewer guns than any of them.',
 	'Drums',
 	({ parts, shell, box, panel, link, battery, station, finish }, e) => {
 		// A low, chined hull: wider than it is tall, with a squared-off brow where the fork starts.
@@ -504,7 +504,7 @@ export const pearl = design(
 	'nacre',
 	'Nacre',
 	4,
-	'A patrol ship built around a row of independent sensor balls. It can track a contact astern while closing on another.',
+	'The Crown Registry’s lookout, built around a row of independent sensor balls. It can track a contact astern while closing on another, and it’s there to watch more than to shoot.',
 	'Drums',
 	({ parts, shell, panel, box, link, battery, station, finish }, e) => {
 		const h = shell(
@@ -650,7 +650,7 @@ export const albatross = design(
 	'petrel',
 	'Petrel',
 	4,
-	'A field transport with a small flight deck, two rows of cabins, twin dorsal intakes and a broad stabilizer. The wings carry stores clear of the loading ramp.',
+	'Bastion’s field transport, with a small flight deck, two rows of cabins, twin dorsal intakes and a broad stabilizer. The wings carry stores clear of the loading ramp.',
 	'Slots',
 	({ parts, shell, box, panel, grille, battery, station, finish }, e) => {
 		const h = shell(
@@ -782,7 +782,7 @@ export const mantle = design(
 	'mantle',
 	'Mantle',
 	5,
-	'A line warship in heavy armor that runs unbroken from the command blister to the prow. The gunners work in open wells along both sides.',
+	'The Crown Registry’s line warship, in heavy armor that runs unbroken from the command blister to the prow. The gunners work in open wells along both sides.',
 	'Drums',
 	({ parts, shell, box, panel, link, grille, station, battery, finish }, e) => {
 		const spine = shell(

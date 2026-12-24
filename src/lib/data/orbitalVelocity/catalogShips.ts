@@ -355,7 +355,7 @@ export const mortar = design(
 	'harrow',
 	5,
 	'Spikes',
-	'Six long guns in two stepped galleries, and enough armor to stay in front of a station until they have finished with it.',
+	'What the Shoals Cooperative sends when talking to a station hasn’t worked. It has six long guns in two stepped galleries, and enough armor to stay in front of a station until they have finished with it.',
 	(k, e) => {
 		const { parts, hull, panel, box, pod, link, grille, station, finish } = k;
 		hull(
@@ -605,7 +605,7 @@ export const crucible = design(
 	'harrow',
 	6,
 	'Spikes',
-	'An armored cruiser with a hull on each side to take the first hits. Harrow forges one a year and has never had to advertise.',
+	'An armored cruiser with a hull on each side to take the first hits. Harrow forges one a year, and Strata buys it.',
 	(k, e) => {
 		const { parts, hull, panel, box, link, grille, battery, station, finish } = k;
 		hull(

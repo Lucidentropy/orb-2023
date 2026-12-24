@@ -30,7 +30,7 @@ export const picket = design(
 	'corran',
 	3,
 	'Slots',
-	'A carrier fighter with wings that fold to fit a launch rack. It has no jump drive and nowhere to sleep, so it never strays far from its deck.',
+	'A carrier fighter with wings that fold to fit a launch rack. It has fuel for two jumps and nowhere to sleep, so it never strays far from its deck. Yards only build them for carriers.',
 	(k, e, length) => {
 		const { parts, box, link, battery, finish } = k;
 		const body = prismHull(BODY);

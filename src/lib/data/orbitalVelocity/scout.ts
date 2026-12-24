@@ -29,7 +29,8 @@ export const SCOUT: ShipDesign = {
 	name: 'Scout',
 	maker: 'vey',
 	tier: 2,
-	description: 'A light, narrow ship that is quicker in every direction.',
+	description:
+		'A light, narrow ship that’s quicker in every direction. Most of what it carries is fuel, so it can go a long way to look at something and be gone before it looks back.',
 	model: {
 		details: {
 			engine: engineType('Spikes'),

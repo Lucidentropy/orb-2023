@@ -14,7 +14,7 @@ export const PATHFINDER: ShipDesign = {
 	maker: 'tessaly',
 	tier: 4,
 	description:
-		'Built to go and look. The ring is an antenna the size of a house, and hums a little.',
+		'Built to go and look, and to get home from further out than anything else in the shipyards. The ring is an antenna the size of a house, and hums a little.',
 	model: {
 		colors: {
 			hull: [0.5, 0.5, 0.48],

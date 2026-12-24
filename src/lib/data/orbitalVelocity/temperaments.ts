@@ -49,7 +49,7 @@ const BY_GROUP: [TemperamentId, ShipGroupId[]][] = [
 	['raider', ['attack-raiders']],
 	['hauler', ['traders-heavy']],
 	['trader', ['traders-light', 'miners', 'smugglers']],
-	['civilian', ['passengers', 'explorers']]
+	['civilian', ['passengers', 'explorers', 'port-services']]
 ];
 
 /** Goes by its traffic groups, or by its guns and cargo for ships that aren't in any. */
