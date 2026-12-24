@@ -56,6 +56,7 @@ export const { render } = await load('svelte/server');
 export const data = (file) => load('/src/lib/data/orbitalVelocity/' + file + '.ts');
 export const logic = (file) => load('/src/lib/orbitalVelocity/' + file + '.ts');
 export const page = (file) => load('/src/routes/orbital-velocity/' + file);
+export const api = (name) => load('/src/routes/api/orbital-velocity/' + name + '/+server.ts');
 export const server = (file) => load('/src/lib/server/games/' + file + '.ts');
 export const { storage } = await load('/tests/orbital-velocity/storage.mjs');
 export const { database } = await load('/tests/orbital-velocity/database.mjs');

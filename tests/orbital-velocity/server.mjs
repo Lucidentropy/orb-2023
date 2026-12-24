@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { readdir } from 'node:fs/promises';
 import http from 'node:http';
 import { connect } from 'node:net';
 import { describe, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { data, database, server, storage } from './game.mjs';
+import { api, data, database, server, storage } from './game.mjs';
 
 const { attachGameHubOnListen } = await server('hub');
 const { Markets } = await server('ovMarkets');
@@ -36,6 +37,44 @@ describe('Game connections', () => {
 		}
 		const answer = await fetch(`http://127.0.0.1:${port}/`, { headers: { connection: 'close' } });
 		assert.equal(await answer.text(), 'up');
+	});
+});
+
+describe('The editors’ addresses', () => {
+	/** Asks one of the game's addresses for something as a visitor to the live site. */
+	const ask = async (name, method, role) => {
+		const url = new URL(`https://example.invalid/api/orbital-velocity/${name}`);
+		const { [method]: answer } = await api(name);
+		return answer({
+			url,
+			request: new Request(url, {
+				method,
+				headers: { 'content-type': 'application/json' },
+				...(method === 'GET' ? {} : { body: '{}' })
+			}),
+			locals: { user: role && { id: 'one', role, displayName: 'One', flags: {} } },
+			getClientAddress: () => '127.0.0.1',
+			fetch: async () => new Response('Missing', { status: 404 })
+		});
+	};
+
+	test('the ones that change the game’s files don’t exist on the live site', async () => {
+		const open = ['online', 'options', 'reports'];
+		const names = (await readdir(new URL('../../src/routes/api/orbital-velocity', import.meta.url)))
+			.filter((name) => !open.includes(name))
+			.sort();
+		assert.ok(names.includes('sandbox') && names.includes('ships'));
+		for (const name of names)
+			for (const method of Object.keys(await api(name))) {
+				const { status } = await ask(name, method, 'owner');
+				assert.equal(status, 404, `${method} ${name}`);
+			}
+	});
+	test('only admins read and settle issue reports', async () => {
+		for (const role of [undefined, 'member'])
+			for (const method of ['GET', 'PATCH'])
+				assert.equal((await ask('reports', method, role)).status, 404);
+		assert.equal((await ask('reports', 'PATCH', 'owner')).status, 400);
 	});
 });
 

@@ -3,10 +3,10 @@
 From the Clan Orb repository root, with the project's development dependencies installed and Node 20 or newer active, run
 
 ```sh
-node --test tests/orbital-velocity.test.mjs
+npm test
 ```
 
-The command runs only the Orbital Velocity suites. A clean run ends with zero failures and exit code 0. A failure names the behavior and reports the assertion or load error. For a focused rerun, use a single file such as `node --test tests/orbital-velocity/combat.mjs`.
+That is short for `node --test tests/orbital-velocity.test.mjs`. The command runs only the Orbital Velocity suites. A clean run ends with zero failures and exit code 0. A failure names the behavior and reports the assertion or load error. For a focused rerun, use a single file such as `node --test tests/orbital-velocity/combat.mjs`.
 
 If PowerShell finds an old Node version, check `node -v`. With the local Node 22 installation used during development you can also run
 
@@ -34,8 +34,9 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `combat.mjs`      | Collisions, breakup, weapon tuning, turret state, reloads, hit ordering, beams, bombs and homing                  |
 | `fights.mjs`      | Ships that burn out, captured mission ships, who's shot at while the player is hidden, and fighters docking       |
 | `multiplayer.mjs` | Remote interpolation, NPC traffic, room updates, travel, refitting and save behavior                              |
-| `server.mjs`      | Malformed connections, market prices while the database is down, and equipment on ships whose class has changed   |
+| `server.mjs`      | Malformed connections, editors closed on the live site, market prices while the database is down, and equipment on ships whose class has changed |
 | `licenses.mjs`    | What licenses open, earning them from missions and the wormholes that take a pass                                 |
+| `money.mjs`       | Prices paid for ships, equipment, licenses, rounds and escorts, trading, mission pay, fines, bribes and plunder   |
 | `encounters.mjs`  | Stars and scoops, spare equipment, plundered equipment, effects of hits and languages                             |
 | `bar.mjs`         | Dice odds under any house rules, dice that land on the thrown faces, five different things to overhear, how long heard talk lasts, and notes |
 | `helmets.mjs`     | Random, saved and named pilots' helmets, who sees them, and models that are whole and fit the picture              |
