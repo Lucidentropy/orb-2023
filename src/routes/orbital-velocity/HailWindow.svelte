@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import type { MissionOffer, SystemObject } from '$lib/types/orbitalVelocity';
+	import type { MissionOffer, PilotHelmet, SystemObject } from '$lib/types/orbitalVelocity';
 	import type { Voice } from '$lib/types/ovLanguages';
 
 	/** Something to say to whoever answered, or to do aboard a ship. */
@@ -27,6 +27,8 @@
 		/** Its class and who it flies for. */
 		detail: string;
 		text: string;
+		/** What whoever answered wears. Left out where there's nobody aboard. */
+		helmet?: PilotHelmet;
 		/** What whoever answered speaks. Left out for those there's nothing to say about. */
 		voice?: Voice | null;
 		/** They've explained what they said. */
@@ -52,6 +54,7 @@
 	import type { PilotHoldings } from '$lib/types/orbitalVelocity';
 	import MissionOfferCard from './MissionOfferCard.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
+	import PilotShot from './ui/PilotShot.svelte';
 
 	interface Props {
 		hail: Hail;
@@ -96,8 +99,15 @@
 
 <GameWindow title={hail.name} kicker={hail.detail} size={hail.offer ? 'wide' : 'normal'} {onclose}>
 	<div class="flex flex-col gap-4">
-		<div class="flex items-center gap-4">
-			<canvas class="game-well size-30 shrink-0" aria-hidden="true" {@attach draw}></canvas>
+		<div
+			class={['flex gap-4', hail.helmet ? 'flex-col sm:flex-row sm:items-center' : 'items-center']}
+		>
+			<div class="flex shrink-0 items-end gap-2">
+				<canvas class="game-well size-30" aria-hidden="true" {@attach draw}></canvas>
+				{#if hail.helmet}
+					<PilotShot helmet={hail.helmet} class="w-44 sm:w-52" />
+				{/if}
+			</div>
 			<div class="flex flex-col gap-2" role="status">
 				<p class="m-0 text-xl text-white">
 					“{#each words as { text, foreign }, at (at)}{#if foreign}<i class="text-orb-muted"

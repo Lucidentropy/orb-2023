@@ -264,6 +264,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'ping' }
 	/** A new pilot has been through the introduction, and whether they took the job in it. */
 	| { type: 'introduced'; job: boolean }
+	/** The pilot put on another helmet, or changed its colors. */
+	| { type: 'helmet'; helmet: PilotHelmet }
 	/** An admin starts as a new pilot, with nothing saved. Sent on connecting, before anything else. */
 	| { type: 'trial' }
 	/**
@@ -389,6 +391,7 @@ export type PilotHoldings = Pick<
 	| 'languages'
 	| 'notes'
 	| 'talk'
+	| 'helmet'
 >;
 
 export type OrbitalVelocityServerMessage =
@@ -448,6 +451,34 @@ export interface OnlinePilot {
 	at: (Pick<ShipState, 'shipClass' | 'landed' | 'jumping'> & { system: string | null }) | null;
 	/** Set for someone who's in the Sandbox rather than the game. */
 	sandbox?: boolean;
+	/** Left out until they've picked one. */
+	helmet?: PilotHelmet;
+}
+
+export type HelmetId =
+	| 'standard'
+	| 'fishbowl'
+	| 'welder'
+	| 'bucket'
+	| 'wasp'
+	| 'diver'
+	| 'rally'
+	| 'parade'
+	| 'test'
+	| 'heron';
+
+export interface HelmetType {
+	name: string;
+	about: string;
+}
+
+/** The parts of a pilot's portrait that have a color of their own. */
+export type HelmetColor = 'shell' | 'trim' | 'visor' | 'suit';
+
+/** What a pilot looks like: a helmet, and the colors of it and the suit under it, as hex codes. */
+export interface PilotHelmet {
+	id: HelmetId;
+	colors: Record<HelmetColor, string>;
 }
 
 /** What came of one of the pilot's dealings, for the game to act on and to say. */
@@ -1712,6 +1743,8 @@ export interface PilotSave {
 	notes: BarNote[];
 	/** The talk the pilot has heard all of lately, and won't have to wait for again. */
 	talk: HeardTalk[];
+	/** Null until the pilot has picked one. Until then their name decides. */
+	helmet: PilotHelmet | null;
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
 }

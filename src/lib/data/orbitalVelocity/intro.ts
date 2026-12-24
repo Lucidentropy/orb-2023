@@ -1,7 +1,12 @@
-import type { IntroStep } from '$lib/types/orbitalVelocity';
+import type { IntroStep, PilotHelmet } from '$lib/types/orbitalVelocity';
 import { offerOf } from './missions';
 
-export const INTRO_SPEAKER = { name: 'Wilma Tack', role: 'Dockmaster' };
+const WILMA: PilotHelmet = {
+	id: 'standard',
+	colors: { shell: '#f0702a', trim: '#f3e36b', visor: '#8fd0ff', suit: '#38506b' }
+};
+
+export const INTRO_SPEAKER = { name: 'Wilma Tack', role: 'Dockmaster', helmet: WILMA };
 
 /** The dockmaster's own delivery: small enough for the starting ship, and without a jump. */
 export const FIRST_JOB = offerOf({

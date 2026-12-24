@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { findSystem } from '$lib/data/orbitalVelocity/systems';
 	import type { OnlinePilot } from '$lib/types/orbitalVelocity';
 	import GameWindow from './ui/GameWindow.svelte';
+	import HelmetView from './ui/HelmetView.svelte';
 
 	interface Props {
 		/** Everyone playing, or null until the server has said. */
@@ -55,12 +57,17 @@
 			<tbody>
 				{#each sorted as pilot (pilot.id)}
 					{@const { place, doing } = whereIs(pilot)}
-					<tr class="border-b border-border-faint align-top">
-						<td class="py-2 pr-3 wrap-anywhere">
-							<span class="game-text text-white">{pilot.name}</span>
-							{#if pilot.id === myId}
-								<span class="text-sm text-orb-subtle">(you)</span>
-							{/if}
+					<tr class="border-b border-border-faint align-middle">
+						<td class="py-2 pr-3">
+							<div class="flex items-center gap-3">
+								<HelmetView helmet={helmetOf(pilot.helmet, pilot.name)} class="size-16 shrink-0" />
+								<span class="wrap-anywhere">
+									<span class="game-text text-white">{pilot.name}</span>
+									{#if pilot.id === myId}
+										<span class="text-sm text-orb-subtle">(you)</span>
+									{/if}
+								</span>
+							</div>
 						</td>
 						<td class="py-2 pr-3 text-orb-highlight">
 							{pilot.at ? SHIPS[pilot.at.shipClass].name : ''}

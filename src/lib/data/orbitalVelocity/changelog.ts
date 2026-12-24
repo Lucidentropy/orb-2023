@@ -8,6 +8,16 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.58',
+		date: '2026-12-23',
+		changes: [
+			'Pilots have a portrait: a helmet and shoulders in 3D that look around and can be turned by dragging. There are ten helmets, from Standard Issue to an old television, on the new Helmet tab of your ship status. Pick one or get a random one, and choose the colors of the helmet, trim, visor and suit.',
+			'The list of who’s online shows everyone’s helmet. Until you pick yours, your name decides which one you have.',
+			'Hail a ship or a port and you see who answers, in their seat with their helmet on. Those who fly for a faction wear its color, and every pilot with a name of their own has a helmet to go with it. So does the dockmaster who greets new pilots.',
+			'Pilots for hire in bars are shown the same way, and they keep their helmet when they fly with you.'
+		]
+	},
+	{
 		version: 'v0.004.57',
 		date: '2026-12-23',
 		changes: [

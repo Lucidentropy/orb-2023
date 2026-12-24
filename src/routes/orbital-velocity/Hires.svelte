@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { crewHelmet } from '$lib/data/orbitalVelocity/helmets';
 	import { ESCORTS, termsOf } from '$lib/data/orbitalVelocity/hiredEscorts';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type { EscortOffer, SavedEscort, ShipClass } from '$lib/types/orbitalVelocity';
 	import EntryDetails from './ui/EntryDetails.svelte';
+	import HelmetView from './ui/HelmetView.svelte';
+	import PilotShot from './ui/PilotShot.svelte';
 
 	interface Props {
 		/** The pilots looking for work here, or null until the server has sent them. */
@@ -19,7 +22,7 @@
 
 	let { pilots, escorts, credits, preview, onhire, ondismiss }: Props = $props();
 
-	const SIZE = 192;
+	const SIZE = 120;
 
 	let pickedId = $state<string | null>(null);
 	let picked = $derived(pilots?.find(({ id }) => id === pickedId) ?? pilots?.[0] ?? null);
@@ -56,6 +59,7 @@
 							aria-pressed={pilot.id === picked?.id}
 							onclick={() => (pickedId = pilot.id)}
 						>
+							<HelmetView helmet={crewHelmet(pilot.look)} class="size-14 shrink-0" />
 							<span class="min-w-0 py-1">
 								<span class="game-text block text-xl leading-tight text-white">{pilot.name}</span>
 								<span class="text-orb-muted">
@@ -71,10 +75,13 @@
 				{@const offer = picked}
 				<div class="flex flex-col items-start gap-3">
 					<div class="flex flex-col items-start gap-6 sm:flex-row">
-						{#key offer.shipClass}
-							<canvas class="game-well size-48 shrink-0" aria-hidden="true" {@attach picture(ship)}
-							></canvas>
-						{/key}
+						<div class="flex shrink-0 items-end gap-2">
+							{#key offer.shipClass}
+								<canvas class="game-well size-30" aria-hidden="true" {@attach picture(ship)}
+								></canvas>
+							{/key}
+							<PilotShot helmet={crewHelmet(offer.look)} class="w-44 sm:w-52" />
+						</div>
 						<div class="flex min-w-0 flex-col gap-3">
 							<EntryDetails
 								name={offer.name}
@@ -119,10 +126,13 @@
 		<ul class="m-0 flex max-w-prose list-none flex-col gap-2 p-0">
 			{#each escorts as escort (escort.id)}
 				<li class="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-					<div class="min-w-0">
-						<div class="game-text text-white">{escort.name}</div>
-						<div class="text-sm text-orb-muted">
-							{SHIPS[escort.shipClass].name} · {termsOf(escort)}
+					<div class="flex min-w-0 items-center gap-3">
+						<HelmetView helmet={crewHelmet(escort.look, escort.faction)} class="size-14 shrink-0" />
+						<div class="min-w-0">
+							<div class="game-text text-white">{escort.name}</div>
+							<div class="text-sm text-orb-muted">
+								{SHIPS[escort.shipClass].name} · {termsOf(escort)}
+							</div>
 						</div>
 					</div>
 					<button class="game-btn-danger game-btn-small" onclick={() => ondismiss(escort.id)}>

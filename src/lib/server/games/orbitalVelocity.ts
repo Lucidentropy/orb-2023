@@ -25,6 +25,7 @@ import {
 	readShipName,
 	renamed
 } from '$lib/data/orbitalVelocity/hangar';
+import { readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import { discountAt } from '$lib/data/orbitalVelocity/law';
 import {
@@ -301,9 +302,11 @@ export const orbitalVelocity = {
 		const playing = (): OnlinePilot[] =>
 			[...room.players.values()].map(({ id, name }) => {
 				const pilot = pilots.get(id);
-				if (!pilot) return { id, name, at: null };
+				const helmet = accounts.get(id)?.save?.helmet;
+				const who = { id, name, ...(helmet ? { helmet } : {}) };
+				if (!pilot) return { ...who, at: null };
 				const { shipClass, landed, jumping } = pilot.ship;
-				return { id, name, at: { system: pilot.system?.id ?? null, shipClass, landed, jumping } };
+				return { ...who, at: { system: pilot.system?.id ?? null, shipClass, landed, jumping } };
 			});
 
 		const testing = (): OnlinePilot[] =>
@@ -354,7 +357,8 @@ export const orbitalVelocity = {
 			storage,
 			languages,
 			notes,
-			talk
+			talk,
+			helmet
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -372,7 +376,8 @@ export const orbitalVelocity = {
 			storage,
 			languages,
 			notes,
-			talk
+			talk,
+			helmet
 		});
 
 		const postedAt = (system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] =>
@@ -1152,6 +1157,11 @@ export const orbitalVelocity = {
 				if (!account.save) return;
 				if (update.type === 'introduced')
 					return introduced(player.id, account, update.job === true);
+				if (update.type === 'helmet') {
+					const helmet = readHelmet(update.helmet);
+					if (helmet) keep(player.id, account, { ...account.save, helmet });
+					return;
+				}
 				if (update.type === 'who') return room.send(player.id, online());
 				if (update.type === 'trade') return trade(player.id, account, update.good, update.tons);
 				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);

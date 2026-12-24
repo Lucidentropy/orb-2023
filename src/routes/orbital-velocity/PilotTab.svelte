@@ -2,6 +2,7 @@
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { HELMETS, helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import {
 		LANGUAGE_IDS,
 		LANGUAGES,
@@ -15,13 +16,18 @@
 	import { surveyCounts } from '$lib/data/orbitalVelocity/survey';
 	import type { License, LicenseId, PilotHoldings } from '$lib/types/orbitalVelocity';
 	import type { LanguageId } from '$lib/types/ovLanguages';
+	import HelmetView from './ui/HelmetView.svelte';
 	import Meter from './ui/Meter.svelte';
 
 	interface Props {
+		/** The pilot's name. */
+		pilot: string;
 		holdings: PilotHoldings;
+		/** Opens the tab where the helmet is changed. */
+		onchange: () => void;
 	}
 
-	let { holdings }: Props = $props();
+	let { pilot, holdings, onchange }: Props = $props();
 
 	const licenses = Object.entries(LICENSES) as [LicenseId, License][];
 
@@ -29,6 +35,8 @@
 		if (price === null) return 'Earned from a mission';
 		return from ? `${FACTIONS[from.faction].name}, from +${from.standing}` : 'Sold at Port offices';
 	}
+
+	let helmet = $derived(helmetOf(holdings.helmet, pilot));
 
 	const speakers = (language: LanguageId) =>
 		Object.values(FACTIONS)
@@ -53,6 +61,15 @@
 	<div class="grid gap-6 lg:grid-cols-2">
 		<section class="m-0 flex flex-col gap-3">
 			<h3 class="game-heading m-0">Pilot</h3>
+			<div class="flex items-end gap-4">
+				<HelmetView
+					{helmet}
+					live
+					label="{pilot} in the {HELMETS[helmet.id].name} helmet"
+					class="w-44 shrink-0"
+				/>
+				<button class="game-btn-secondary" onclick={onchange}>Change helmet</button>
+			</div>
 			<dl class="game-facts">
 				<dt>Combat rating</dt>
 				<dd>

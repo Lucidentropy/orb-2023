@@ -253,6 +253,7 @@
 	import { Crates } from './crates';
 	import { PatrolScans } from './patrolScans';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
+	import { crewHelmet } from '$lib/data/orbitalVelocity/helmets';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
@@ -458,7 +459,8 @@
 		storage: saved.storage,
 		languages: saved.languages,
 		notes: saved.notes,
-		talk: saved.talk
+		talk: saved.talk,
+		helmet: saved.helmet
 	});
 	/** The market and mission board where the ship is landed. */
 	/** The last prices the pilot saw at each port, for the map. */
@@ -2332,6 +2334,10 @@
 				? escortGreeting(escort)
 				: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass })),
 			voice: escort ? null : voiceFor(targetShip),
+			helmet: crewOf(ship.shipClass)
+				? (SPECIAL_PILOTS.find(({ id }) => id === trader.pilot)?.helmet ??
+					(escort ? crewHelmet(escort.look, escort.faction) : crewHelmet(targetShip, faction)))
+				: undefined,
 			options: shipOptions(targetShip)
 		};
 		if (!angry && !escort && (shipHasJob(targetShip) || sandboxNow?.mission?.giver === targetShip))
@@ -2686,7 +2692,8 @@
 				storage,
 				languages,
 				notes,
-				talk
+				talk,
+				helmet
 			} = data;
 			holdings = {
 				credits,
@@ -2703,7 +2710,8 @@
 				storage,
 				languages,
 				notes,
-				talk
+				talk,
+				helmet
 			};
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'pinged') {
@@ -2966,6 +2974,7 @@
 		return {
 			id: `port:${place.id}`,
 			port: place,
+			helmet: crewHelmet(place.id, faction),
 			name: place.name,
 			detail: [
 				kindOf(place),
@@ -5793,6 +5802,7 @@
 					ondismiss={dismissEscort}
 					onjettison={jettison}
 					onrelease={(id) => ask({ type: 'tribute', port: id, step: 'release' })}
+					onhelmet={(helmet) => ask({ type: 'helmet', helmet })}
 					onclose={() => press(() => (panel = null))}
 				/>
 			</div>

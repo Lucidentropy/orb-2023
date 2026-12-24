@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { crewHelmet } from '$lib/data/orbitalVelocity/helmets';
 	import { ESCORT_ORDERS, ESCORTS, termsOf } from '$lib/data/orbitalVelocity/hiredEscorts';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type { EscortOrder, SavedEscort } from '$lib/types/orbitalVelocity';
 	import type { EscortNow } from './npcCombat';
+	import HelmetView from './ui/HelmetView.svelte';
 	import Meter from './ui/Meter.svelte';
 	import Segmented from './ui/Segmented.svelte';
 
@@ -53,10 +55,16 @@
 					{@const state = now[escort.id]}
 					<li class="m-0 flex flex-col gap-1.5">
 						<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-							<div class="min-w-0">
-								<div class="game-text text-white">{escort.name}</div>
-								<div class="text-sm text-orb-muted">
-									{ship.name}, {sizeClassOf(ship).name.toLowerCase()} · {termsOf(escort)}
+							<div class="flex min-w-0 items-center gap-3">
+								<HelmetView
+									helmet={crewHelmet(escort.look, escort.faction)}
+									class="size-14 shrink-0"
+								/>
+								<div class="min-w-0">
+									<div class="game-text text-white">{escort.name}</div>
+									<div class="text-sm text-orb-muted">
+										{ship.name}, {sizeClassOf(ship).name.toLowerCase()} · {termsOf(escort)}
+									</div>
 								</div>
 							</div>
 							<button class="game-btn-danger game-btn-small" onclick={() => ondismiss(escort.id)}>

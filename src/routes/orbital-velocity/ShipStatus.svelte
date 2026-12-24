@@ -29,7 +29,8 @@
 		| 'notes'
 		| 'escorts'
 		| 'standing'
-		| 'pilot';
+		| 'pilot'
+		| 'helmet';
 </script>
 
 <script lang="ts">
@@ -69,12 +70,14 @@
 		EscortOrder,
 		FireMode,
 		GoodId,
+		PilotHelmet,
 		PilotHoldings,
 		SavedEscort,
 		SavedShip,
 		StarSystem
 	} from '$lib/types/orbitalVelocity';
 	import EscortList from './EscortList.svelte';
+	import HelmetTab from './HelmetTab.svelte';
 	import MissionLog from './MissionLog.svelte';
 	import NotesTab from './NotesTab.svelte';
 	import PilotTab from './PilotTab.svelte';
@@ -114,6 +117,8 @@
 		onjettison: (good: GoodId) => void;
 		/** Lets a port off paying tribute. */
 		onrelease: (port: string) => void;
+		/** Puts on another helmet, or other colors. */
+		onhelmet: (helmet: PilotHelmet) => void;
 		onclose: () => void;
 	}
 
@@ -138,9 +143,12 @@
 		ondismiss,
 		onjettison,
 		onrelease,
+		onhelmet,
 		onclose
 	}: Props = $props();
 
+	/** The tab is about the pilot rather than the ship. */
+	let personal = $derived(tab === 'pilot' || tab === 'helmet');
 	let paying = $derived(holdings.dominated.flatMap((id) => portNamed(id) ?? []));
 
 	let tabs = $derived<[StatusTab, string, number?][]>([
@@ -150,7 +158,8 @@
 		['notes', 'Notes', holdings.notes.length || undefined],
 		['escorts', 'Escorts'],
 		['standing', 'Standing'],
-		['pilot', 'Pilot']
+		['pilot', 'Pilot'],
+		['helmet', 'Helmet']
 	]);
 
 	let standings = $derived(
@@ -213,8 +222,8 @@
 {/snippet}
 
 <GameWindow
-	title={tab === 'pilot' ? pilot : shipNameOf(ship)}
-	kicker={tab === 'pilot' ? 'Pilot' : ship.name ? `Ship status · ${shipClass.name}` : 'Ship status'}
+	title={personal ? pilot : shipNameOf(ship)}
+	kicker={personal ? 'Pilot' : ship.name ? `Ship status · ${shipClass.name}` : 'Ship status'}
 	size="wide"
 	tall="steady"
 	{onclose}
@@ -312,7 +321,11 @@
 		</div>
 	{:else if tab === 'pilot'}
 		<div class="mt-4">
-			<PilotTab {holdings} />
+			<PilotTab {pilot} {holdings} onchange={() => (tab = 'helmet')} />
+		</div>
+	{:else if tab === 'helmet'}
+		<div class="mt-4">
+			<HelmetTab {pilot} saved={holdings.helmet} {refused} {onhelmet} />
 		</div>
 	{:else}
 		<div class="mt-4 grid gap-6 lg:grid-cols-2">

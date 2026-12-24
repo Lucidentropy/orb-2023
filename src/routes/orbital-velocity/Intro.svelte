@@ -6,6 +6,7 @@
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type { IntroChoice, SavedShip, ShipClass } from '$lib/types/orbitalVelocity';
 	import GameWindow from './ui/GameWindow.svelte';
+	import HelmetView from './ui/HelmetView.svelte';
 
 	interface Props {
 		/** The pilot's name. */
@@ -97,8 +98,11 @@
 			{/key}
 		</div>
 		<div class="flex flex-col gap-4">
-			<div class="flex flex-col gap-3" aria-live="polite">
-				<p class="m-0 max-w-prose text-xl text-white">“{spoken}”</p>
+			<div class="flex items-start gap-4">
+				<HelmetView helmet={INTRO_SPEAKER.helmet} live class="w-28 shrink-0 sm:w-36" />
+				<p class="m-0 max-w-prose text-xl text-white" aria-live="polite">“{spoken}”</p>
+			</div>
+			<div class="flex flex-col gap-3 empty:hidden" aria-live="polite">
 				{#if now.note}
 					<p class="m-0 max-w-prose text-orb-muted">{now.note}</p>
 				{/if}

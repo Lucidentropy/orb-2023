@@ -36,6 +36,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `licenses.mjs`    | What licenses open, earning them from missions and the wormholes that take a pass                                 |
 | `encounters.mjs`  | Stars and scoops, spare equipment, plundered equipment, effects of hits and languages                             |
 | `bar.mjs`         | Dice odds under any house rules, dice that land on the thrown faces, five different things to overhear, how long heard talk lasts, and notes |
+| `helmets.mjs`     | Random, saved and named pilots' helmets, who sees them, and models that are whole and fit the picture              |
 | `page.mjs`        | Page loading, signed-in and anonymous title screens, port services, shipyard and outfitter controls               |
 
 Node's built-in test runner reports results. The project's existing Vite and Svelte dependencies load the source files in memory, including JSON and Svelte components. `game.mjs` supplies the loader and shared fixtures. `storage.mjs` stands in for database reads and writes. The tests use production game rules with developer overrides disabled. They require no running site, database, account, browser, GPU or extra test framework.
