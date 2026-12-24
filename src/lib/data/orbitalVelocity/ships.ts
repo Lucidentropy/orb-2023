@@ -26,6 +26,7 @@ import { CALIPER } from './caliper';
 import { CAMPER } from './camper';
 import * as catalog from './catalogShips';
 import { onesie } from './onesie';
+import { ANVIL } from './anvil';
 import { applyCodexEdits } from './codexEdits';
 import type {
 	LinearColor,
@@ -173,6 +174,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	mantle: shipClass({ ...sund.mantle, faction: 'white' }),
 	caliper: shipClass(CALIPER),
 	dreadnought: shipClass({ ...DREADNOUGHT, faction: 'blue' }),
+	anvil: shipClass(ANVIL),
 	breakwater: shipClass({ ...BREAKWATER, faction: 'blue' }),
 	spearhead: shipClass({ ...SPEARHEAD, faction: 'blue' }),
 	dinghy: shipClass(catalog.dinghy),

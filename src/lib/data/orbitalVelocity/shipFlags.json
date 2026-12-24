@@ -362,6 +362,17 @@
 		"allowRandomPalette": true,
 		"takesLivery": true
 	},
+	"anvil": {
+		"canHaveHangarBay": true,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": true
+	},
 	"breakwater": {
 		"canHaveHangarBay": true,
 		"fitsInHangarBay": false,

@@ -19,6 +19,7 @@ export const DEFAULT_TRAFFIC: SystemTraffic = {
 	// Escape pods, spacesuits, carrier fighters and flagships never travel alone.
 	ships: {
 		dreadnought: 0,
+		anvil: 0,
 		breakwater: 0,
 		spearhead: 0,
 		bellwether: 0,
@@ -149,6 +150,7 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 			'cruiser',
 			'battlecruiser',
 			'dreadnought',
+			'anvil',
 			'spearhead',
 			'breakwater',
 			'bellwether',
@@ -276,6 +278,13 @@ export const FLEETS: Fleet[] = [
 	{
 		lead: 'dreadnought',
 		escorts: [{ ship: 'destroyer', count: [2, 3] }],
+		share: 0.5,
+		discipline: 1,
+		patrols: true
+	},
+	{
+		lead: 'anvil',
+		escorts: [{ ship: 'mortar', count: [2, 3] }],
 		share: 0.5,
 		discipline: 1,
 		patrols: true

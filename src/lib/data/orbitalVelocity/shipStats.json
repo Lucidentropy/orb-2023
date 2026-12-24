@@ -230,6 +230,13 @@
 		"lean": 0.04,
 		"length": 1000
 	},
+	"anvil": {
+		"maxSpeed": 120,
+		"acceleration": 25,
+		"turnRate": 0.1833,
+		"lean": 0.04,
+		"length": 1000
+	},
 	"breakwater": {
 		"maxSpeed": 125,
 		"acceleration": 26,

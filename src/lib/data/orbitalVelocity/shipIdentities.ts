@@ -69,6 +69,8 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 		'An assault warship with hooked jaws: bow batteries on separate spars reaching forward, and recessed service bays sheltering flight crews behind them.',
 	dreadnought:
 		'A fleet flagship the size of a district: two long prongs around a launch deck, stepped armored decks, gun batteries down both sides, a command tower and a massive drum-engine block.',
+	anvil:
+		'Harrow’s flagship, as long as the Dreadnought and nothing like it: a rust-red fortress with a ram at the bow and five gun decks stepping back from it on each side, two tiers of broadside guns run out down each flank, a slot of furnace light along the spine, a stepped citadel amidships with lit stacks behind it, and a wide engine block between two tail blades.',
 	breakwater:
 		'A fleet carrier and artillery ship: launch lanes down both sides, a citadel amidships with four frighteningly large artillery turrets trained out to the sides, drone works fore and aft of it, an island crowded with radar set well aft, and a row of drive bells under an armored hood.',
 	spearhead:

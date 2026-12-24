@@ -38,6 +38,7 @@ export const SHIP_METERS: Record<ShipClassId, number> = {
 	mantle: 380,
 	caliper: 240,
 	dreadnought: 1000,
+	anvil: 1000,
 	breakwater: 1200,
 	spearhead: 1600,
 	dinghy: 5,

@@ -25,7 +25,8 @@ export const CHANGELOG: Release[] = [
 			'Some navy ships belong to one faction. Bastion flies the Dreadnought, the Spearhead and the Breakwater, for example, and only shows up with them where it has ships. You can still buy them.',
 			'The Cruiser has ten turrets instead of six. The Scout, Courier, Blockade runner and Battlecruiser are faster, and the Nacre and the Sounding carry fewer guns.',
 			'The Battlecruiser, Mantle, Nutcracker, Crucible, Longhaul and Sounding no longer launch fighters. The Picket flies only from carriers, so shipyards don’t sell it.',
-			'There are 46 more captains to run into, most of them rare, each in a ship you couldn’t meet before.'
+			'There are 46 more captains to run into, most of them rare, each in a ship you couldn’t meet before.',
+			'There’s a new capital ship, the Anvil. It’s Harrow Forge’s answer to the Dreadnought: the same size, with more hull and guns, less shield and fewer turrets. The Shoals Cooperative flies it, with Mortars for escorts.'
 		]
 	},
 	{

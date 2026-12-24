@@ -9,7 +9,8 @@ const WARSHIPS: ShipClassId[] = [
 	'destroyer',
 	'cruiser',
 	'battlecruiser',
-	'dreadnought'
+	'dreadnought',
+	'anvil'
 ];
 
 const PATROL = [

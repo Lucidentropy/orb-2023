@@ -148,6 +148,18 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		],
 		secondary: ['heavy-torpedo-tube', 'cruise-launcher', 'deluge-rack', 'repair-bot-bay']
 	},
+	anvil: {
+		gun: ['furnace-cannon', 'railgun'],
+		turret: [
+			'furnace-turret',
+			'plasma-turret',
+			'breach-turret',
+			'flak-turret',
+			'point-defense',
+			'rail-turret'
+		],
+		secondary: ['heavy-torpedo-tube', 'breaker-launcher', 'scorcher-launcher', 'repair-bot-bay']
+	},
 	breakwater: {
 		gun: ['heavy-laser'],
 		turret: [

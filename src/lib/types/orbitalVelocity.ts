@@ -93,6 +93,7 @@ export type ShipClassId =
 	| 'battlecruiser'
 	| 'cruiser'
 	| 'dreadnought'
+	| 'anvil'
 	| 'spearhead'
 	| 'threshold'
 	| 'wren'

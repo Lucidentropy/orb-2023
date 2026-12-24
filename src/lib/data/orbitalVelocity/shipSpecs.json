@@ -527,6 +527,22 @@
 		"price": 20000000,
 		"specialty": "equipment"
 	},
+	"anvil": {
+		"health": 7400,
+		"healthRepair": 5,
+		"shield": 4800,
+		"shieldRecharge": 34,
+		"cargo": 360,
+		"passengers": 170,
+		"fuel": 9,
+		"mass": 6000,
+		"upgradeSpace": 680,
+		"guns": 10,
+		"turrets": 20,
+		"secondaries": 4,
+		"price": 20000000,
+		"specialty": "minerals"
+	},
 	"breakwater": {
 		"health": 5400,
 		"healthRepair": 4,

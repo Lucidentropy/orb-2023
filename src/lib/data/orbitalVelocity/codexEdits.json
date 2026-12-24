@@ -161,6 +161,9 @@
 		"dreadnought": {
 			"purpose": "Fleet flagship"
 		},
+		"anvil": {
+			"purpose": "Armored flagship"
+		},
 		"breakwater": {
 			"purpose": "Fleet carrier and broadside artillery ship"
 		},

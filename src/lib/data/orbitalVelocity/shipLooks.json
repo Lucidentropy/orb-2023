@@ -92,6 +92,10 @@
 			"hull": [0.0582, 0.0564, 0.0511]
 		}
 	},
+	"anvil": {
+		"panelLines": 0.55,
+		"wear": 0.25
+	},
 	"breakwater": {
 		"finish": 4,
 		"panelLines": 0.58,
