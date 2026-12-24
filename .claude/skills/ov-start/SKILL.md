@@ -36,7 +36,7 @@ Work on exactly one issue at a time, in this chat, without parallel sessions or 
 
 1. Mark it Working and run `node .claude/skills/ov-start/cost.mjs work <number>`, which counts tokens towards that issue from here on. Do this again when returning to an issue. Read its earlier attempts and feedback before touching code.
 2. Make the smallest change that settles it. If it needs a decision only the user can make, write the question on the issue, mark it Needs you and take the next one.
-3. Check it: run the test files covering the change, as separate parallel runs when there are several, and try visible changes in the Sandbox at `/orbital-velocity/test`. Run the whole suite before the queue empties. Say so if something could not be checked.
+3. Check it: run the test files covering the change, one after another, then try visible changes in the Sandbox at `/orbital-velocity/test`. Save the whole suite for before a commit. Say so if something could not be checked.
 4. Record what changed, the files touched and what to try, then mark it Review. Only the user marks an issue Done.
 5. Report it in one or two lines: number, what changed, what to try. Then reread `docs/ov-issues.md` and start the next queued issue in the same turn.
 

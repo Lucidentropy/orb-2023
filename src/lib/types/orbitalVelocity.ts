@@ -2249,6 +2249,8 @@ export type ShipTuning = Pick<ShipClass, 'stats' | 'exhaust' | 'look' | 'specs' 
 /** A player's own settings. Amounts are percentages, where 100 is how the game is meant to look. */
 export interface GameOptions {
 	resolution: number;
+	/** Millions of pixels drawn at most, however large or sharp the screen is, or 0 for no limit. */
+	pixelLimit: number;
 	/** Draws at half the screen's resolution, whatever `resolution` says, and shows the pixels. */
 	pixelated: boolean;
 	/** Smooths the edges of ships, stations and rocks. */

@@ -4,6 +4,7 @@
 		FRAME_LIMITS,
 		HUD_SIZES,
 		LEVELS,
+		PIXEL_LIMITS,
 		PRESETS,
 		SHIP_DETAIL,
 		type LevelKey
@@ -42,7 +43,7 @@
 {/snippet}
 
 {#snippet choice(
-	key: 'shipDetail' | 'frameLimit' | 'hudSize',
+	key: 'pixelLimit' | 'shipDetail' | 'frameLimit' | 'hudSize',
 	label: string,
 	choices: { value: number; label: string }[]
 )}
@@ -93,6 +94,7 @@
 	{@render flag('pixelated', 'Half resolution with big pixels, which runs faster')}
 	{#if !current.pixelated}
 		{@render level('resolution')}
+		{@render choice('pixelLimit', 'Most pixels drawn', PIXEL_LIMITS)}
 	{/if}
 	{@render flag('smoothing', 'Smooth edges')}
 	{@render choice('shipDetail', 'Ship detail', SHIP_DETAIL)}

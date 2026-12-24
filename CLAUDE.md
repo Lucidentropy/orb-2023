@@ -48,6 +48,9 @@ Some components are finished, faithful recreations of a game's own UI: the Tribe
 - **Keep diffs small.** Do what was asked. Ask before adding a dependency, refactoring nearby code or adding extra features. The one standing exception is older Svelte syntax (below).
 - **Update older Svelte syntax.** When editing a file that has it (`export let`, `$:`, `on:click`, `<slot />` and the like), convert that file to current Svelte 5 syntax.
 - **Formatting:** follow `.prettierrc` (tabs, single quotes, no trailing commas, width 100). Many older files use 4 spaces: keep their style when editing them, and don't reformat unless asked. Don't run `npm run format`, which rewrites the whole project.
+- **Plan order:** docs and changelog go last in the task list, after testing. Keep the current step accurate, so testing and fixes never run under a docs step.
+- **Testing:** run only the test files that cover the change, and save the full suite for before a commit. Run the type check, tests and browser playtest one after another, not at the same time, since together they overload the MacBook.
+- **Playtesting Orbital Velocity:** use the `play` server (5175), which doesn't reload when another session saves a file.
 - **Audits:** when asked to audit or review changes, follow `audits/audit_instructions.md` and also write the results to a new numbered file in `audits/` (`001-topic.md`, `002-topic.md`, …), using `audits/001-login-and-account-popup.md` as the template: scope and checks run, what was found and fixed, what was left and why, mistakes to avoid, and inconsistencies. Read the earlier audits' "Mistakes to avoid" before starting work that they cover.
 
 ## Git
@@ -179,6 +182,6 @@ SvelteKit 2, Svelte 5, TypeScript (strict), Tailwind 4, Postgres (cache), `adapt
 - `npm run check`: type check
 - `npm run lint`: ESLint and Prettier
 
-There are no tests. `check` and ESLint already report errors on the existing code, so don't expect a clean run: make sure your changes add no new ones.
+Tests are in `tests/` and run with `node --test <file>`. Most cover Orbital Velocity (see `tests/orbital-velocity/README.md`); the rest of the site has very few. `check` and ESLint already report errors on the existing code, so don't expect a clean run: make sure your changes add no new ones.
 
 Environment variables live in `.env` (never commit it): `DATABASE_URL`, `STEAM`, `BLIZZARD_CLIENT_ID`, `BLIZZARD_CLIENT_SECRET`, `NODE_ENV`.

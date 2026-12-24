@@ -5,6 +5,7 @@ export type LevelKey = 'resolution' | 'nebula' | 'stars' | 'fog' | 'sparks' | 'm
 
 const HIGH: GraphicsQuality = {
 	resolution: 100,
+	pixelLimit: 0,
 	smoothing: true,
 	shipDetail: 1,
 	nebula: 100,
@@ -20,7 +21,7 @@ export const PRESETS: { name: string; quality: GraphicsQuality }[] = [
 		name: 'Low',
 		quality: {
 			...HIGH,
-			resolution: 60,
+			pixelLimit: 0.5,
 			smoothing: false,
 			shipDetail: 0.35,
 			stars: 50,
@@ -29,7 +30,7 @@ export const PRESETS: { name: string; quality: GraphicsQuality }[] = [
 			twinkle: false
 		}
 	},
-	{ name: 'Medium', quality: { ...HIGH, resolution: 80, shipDetail: 0.6, sparks: 60 } },
+	{ name: 'Medium', quality: { ...HIGH, pixelLimit: 1.2, shipDetail: 0.6, sparks: 60 } },
 	{ name: 'High', quality: HIGH }
 ];
 
@@ -71,6 +72,11 @@ export const SHIP_DETAIL: Choice[] = [
 	{ value: 1, label: 'High' }
 ];
 
+export const PIXEL_LIMITS: Choice[] = [
+	{ value: 0, label: 'No limit' },
+	...[2, 1.2, 0.8, 0.5].map((value) => ({ value, label: `${value} million` }))
+];
+
 export const FRAME_LIMITS: Choice[] = [
 	{ value: 0, label: 'None' },
 	...[120, 60, 30].map((value) => ({ value, label: `${value} FPS` }))
@@ -89,6 +95,7 @@ const flag = (value: unknown) => typeof value === 'boolean';
 
 const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	resolution: level('resolution'),
+	pixelLimit: oneOf(PIXEL_LIMITS),
 	nebula: level('nebula'),
 	stars: level('stars'),
 	fog: level('fog'),

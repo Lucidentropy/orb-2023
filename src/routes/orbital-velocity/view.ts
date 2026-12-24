@@ -10,7 +10,11 @@ export const VIEW_TILT = (35 * Math.PI) / 180;
 /** Canvas pixels for each CSS pixel of the game view. */
 export function viewScale(): number {
 	const dpr = window.devicePixelRatio || 1;
-	return graphics.pixelated ? dpr / 2 : (dpr * graphics.resolution) / 100;
+	if (graphics.pixelated) return dpr / 2;
+	const wanted = (dpr * graphics.resolution) / 100;
+	if (!graphics.pixelLimit) return wanted;
+	const area = window.innerWidth * window.innerHeight || 1;
+	return Math.min(wanted, Math.sqrt((graphics.pixelLimit * 1e6) / area));
 }
 
 /** Sunlight, for every model. */
