@@ -147,8 +147,21 @@ export function eventsAt(now: number): SystemEvent[] {
 		.filter(({ start, end }) => start <= now && now < end);
 }
 
+const setEvents = new Map<string, SystemEventId[]>();
+
+export function holdEvents(systemId: string, kinds: SystemEventId[]): void {
+	setEvents.set(systemId, kinds);
+}
+
 export function eventsIn(systemId: string, now: number): SystemEvent[] {
-	return eventsAt(now).filter(({ system }) => system === systemId);
+	const held = (setEvents.get(systemId) ?? []).map((kind) => ({
+		id: `held-${kind}`,
+		kind,
+		system: systemId,
+		start: now,
+		end: Infinity
+	}));
+	return [...held, ...eventsAt(now).filter(({ system }) => system === systemId)];
 }
 
 /** A system's traffic with what its events bring. */

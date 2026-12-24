@@ -34,6 +34,10 @@
 	--game-lit: color-mix(in srgb, var(--orb-highlight) 14%, transparent);
 	--game-lit-strong: color-mix(in srgb, var(--orb-highlight) 24%, transparent);
 	--game-glow: 0 0 0.75rem var(--orb-highlight);
+	--game-on: var(--orb-highlight);
+	--game-heading: #fff;
+	/* The Sandbox window's second color. */
+	--game-tool: #f2c98a;
 	/* A plotted course, on the map and anywhere else it shows. */
 	--game-course: #34d399;
 	/* A travelling named pilot on the map: where they are, and where they're off to. */
@@ -297,8 +301,8 @@
 	}
 
 	.game-ui .game-tab[aria-selected='true'] {
-		border-bottom-color: var(--orb-highlight);
-		background: linear-gradient(transparent, var(--game-lit));
+		border-bottom-color: var(--game-on);
+		background: linear-gradient(transparent, color-mix(in srgb, var(--game-on) 14%, transparent));
 		color: white;
 	}
 
@@ -339,8 +343,8 @@
 
 	.game-ui .game-btn-filter[aria-pressed='true'],
 	.game-ui .game-btn-filter[aria-checked='true'] {
-		background: var(--game-lit-strong);
-		box-shadow: inset 0 -2px var(--orb-highlight);
+		background: color-mix(in srgb, var(--game-on) 24%, transparent);
+		box-shadow: inset 0 -2px var(--game-on);
 		color: white;
 	}
 
@@ -468,7 +472,7 @@
 	.game-check-box::before,
 	.game-switch::before {
 		content: '';
-		background: var(--orb-highlight);
+		background: var(--game-on);
 	}
 
 	.game-check-box::before {
@@ -493,14 +497,14 @@
 	}
 
 	.game-switch:checked::before {
-		background: var(--orb-highlight);
+		background: var(--game-on);
 		transform: translateX(1rem);
 	}
 
 	.game-check-box:checked,
 	.game-switch:checked {
-		border-color: var(--orb-highlight);
-		background: var(--game-lit);
+		border-color: var(--game-on);
+		background: color-mix(in srgb, var(--game-on) 14%, transparent);
 	}
 
 	.game-check-box:focus-visible,
@@ -573,7 +577,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--game-gap);
-		color: white;
+		color: var(--game-heading);
 		font-size: 1rem;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
@@ -1012,4 +1016,11 @@
 	width: 30rem;
 	max-width: 85%;
 	padding: 1rem;
+}
+
+.game-sandbox {
+	--game-on: var(--game-tool);
+	--game-heading: var(--game-tool);
+	--orb-muted: color-mix(in srgb, white 45%, #8f9bab);
+	--orb-subtle: color-mix(in srgb, white 20%, #8f9bab);
 }

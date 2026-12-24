@@ -8,6 +8,7 @@ import {
 	toughnessOf
 } from '$lib/data/orbitalVelocity/outfits';
 import {
+	afflict,
 	ailing,
 	isBreaking,
 	isDerelict,
@@ -27,7 +28,7 @@ import { coldHeat, flushHeat, warm, type Heat } from '$lib/orbitalVelocity/heat'
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { scoopRate } from '$lib/data/orbitalVelocity/stars';
-import type { SavedShip, Weapon } from '$lib/types/orbitalVelocity';
+import type { AilmentKind, SandboxCondition, SavedShip, Weapon } from '$lib/types/orbitalVelocity';
 
 /** Damage for each pixel per second that a collision changes the ship's speed by, past the first few. */
 const BUMP_DAMAGE = 0.04;
@@ -36,6 +37,7 @@ const HARMLESS_BUMP = 50;
 const TRICKLE = 0.5;
 /** Seconds a coolant flush takes to be ready again. */
 const FLUSH_REST = 40;
+const SET_ON_FIRE = 0.02;
 
 /** How much shield and hull a ship has left, and how well its parts work. */
 export class Condition implements Toughness {
@@ -124,6 +126,30 @@ export class Condition implements Toughness {
 		flushHeat(this.heat, share);
 		this.flushRest = FLUSH_REST;
 		return true;
+	}
+
+	set(
+		{ shield, hull, fuel, heat, parts, ailments, fire }: SandboxCondition,
+		ship: SavedShip
+	): void {
+		const most = toughnessOf(ship);
+		if (shield !== undefined) this.shield = most.shield * shield;
+		if (hull !== undefined) {
+			this.health = most.health * hull;
+			if (!hull) for (const part of SHIP_PARTS) this.parts[part] = 0;
+		}
+		if (fuel !== undefined) this.fuel = fuelCapacityOf(ship) * fuel;
+		if (heat !== undefined) {
+			Object.assign(this.heat, { now: 0, over: false });
+			warm(this.heat, this.heat.room * heat);
+		}
+		Object.assign(this.parts, parts);
+		for (const [kind, seconds] of Object.entries(ailments ?? {}) as [AilmentKind, number][]) {
+			delete this.ailments[kind];
+			if (seconds) afflict(this, { kind, seconds });
+		}
+		if (fire !== undefined)
+			this.burning = { left: fire, rate: fire ? most.health * SET_ON_FIRE : 0 };
 	}
 
 	/** Breaks the ship up at once, whatever it had left. */

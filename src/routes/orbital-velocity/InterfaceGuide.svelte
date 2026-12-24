@@ -43,6 +43,7 @@
 		['--orb-warning', 'Warning'],
 		['--orb-danger', 'Danger and low bars'],
 		['--game-course', 'Plotted course'],
+		['--game-tool', 'Sandbox: headings and what’s on'],
 		['--game-ink', 'Instrument numbers'],
 		['--game-shield', 'Shield'],
 		['--game-hull', 'Hull'],

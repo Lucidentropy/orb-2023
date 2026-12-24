@@ -13,6 +13,7 @@ import { OUTFITS } from './outfits';
 import { licenseMissing, techOf } from './prices';
 import { factionOf } from './regions';
 import { SHIPS, strengthOf } from './ships';
+import { apartWith } from './systems';
 
 type Standing = PilotSave['standing'];
 
@@ -71,14 +72,19 @@ const standingOf = (standing: Standing, faction: FactionId | null | undefined) =
 	(faction && standing[faction]) || 0;
 
 /** Who runs a port: whoever runs its system. Nobody runs a planet without cities. */
-export function portFaction(port: SystemObject, system = systemOf(port)): FactionId | null {
+export function portFaction(
+	port: SystemObject,
+	system = systemOf(port) ?? apartWith(port)
+): FactionId | null {
 	if (port.kind === 'planet' && !port.cities) return null;
 	return system ? factionOf(system) : null;
 }
 
 /** Whether a faction's ports and warships treat a pilot as an enemy. */
 export const isHostileTo = (standing: Standing, faction: FactionId | null | undefined) =>
-	!!faction && faction !== 'pirates' && standingOf(standing, faction) <= FACTIONS[faction].law.hostile;
+	!!faction &&
+	faction !== 'pirates' &&
+	standingOf(standing, faction) <= FACTIONS[faction].law.hostile;
 
 /** Whether a faction sends ships after a pilot. */
 export const isHuntedBy = (standing: Standing, faction: FactionId) =>

@@ -104,7 +104,8 @@
 	import type {
 		SpawnCommand,
 		SandboxAction,
-		SandboxScene,
+		SandboxCondition,
+		ShownSandbox,
 		SandboxShip,
 		Station,
 		AilmentKind,
@@ -254,6 +255,7 @@
 	import { cantTake, fill, roomFor } from '$lib/data/orbitalVelocity/missions';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
+	import { holdEvents } from '$lib/data/orbitalVelocity/systemEvents';
 	import { effectsIn, interferenceIn } from '$lib/data/orbitalVelocity/conditions';
 	import { ANOMALIES, ECHO_DELAY } from '$lib/data/orbitalVelocity/anomalies';
 	import { isUp, whaleAt, whaleIn } from '$lib/data/orbitalVelocity/whale';
@@ -734,7 +736,13 @@
 				...census,
 				...frameStats.summary,
 				shots: census.shots + shots.inFlight,
-				particles: effects.count
+				particles: effects.count,
+				ship: {
+					shield: condition.shield / (toughnessOf(ownShip).shield || 1),
+					hull: condition.health / (condition.hull || 1),
+					fuel: condition.fuel / fuelCapacityOf(ownShip),
+					heat: heatShare(condition.heat)
+				}
 			};
 		};
 		take();
@@ -3414,7 +3422,7 @@
 	 * faction that's hunting them sends ships.
 	 */
 	function stepLaw(dt: number, fighting: [string, ShipState][], foe: Foe | null) {
-		if (!foe || inHyperspace || sandbox) return;
+		if (!foe || inHyperspace || (sandbox && !sandboxNow?.law)) return;
 		const going = effectsIn(system.id, Date.now());
 		for (const faction of LAWFUL)
 			if (isHostileTo(holdings.standing, faction) && !atTruce(faction))
@@ -3470,7 +3478,7 @@
 
 	/** A ship the pilot destroyed leaves some of its cargo drifting, and its faction may send help too late. */
 	function afterKill(id: string, ship: ShipState) {
-		if (sandbox && !sandboxNow?.mission) return;
+		if (sandbox && !sandboxNow?.mission && !sandboxNow?.law) return;
 		const faction = factions.get(id) ?? null;
 		const { cargo } = bootyOf(id, ship.shipClass, faction);
 		if (
@@ -3709,7 +3717,7 @@
 	/** Tells the server about something the pilot did in a fight, for their record and standing. */
 	function record(event: CombatRecord, faction?: FactionId | null, shipClass?: ShipClassId) {
 		const own = event === 'downed' || event === 'lost';
-		if (cycling || (sandbox && !sandboxNow?.mission && !own)) return;
+		if (cycling || (sandbox && !sandboxNow?.mission && !sandboxNow?.law && !own)) return;
 		sendToServer({
 			type: 'record',
 			event,
@@ -4037,6 +4045,14 @@
 		notify('Ship repaired');
 	}
 
+	function setCondition(change: SandboxCondition) {
+		if (change.repair) {
+			repair(null);
+			condition.refuel(ownShip);
+		}
+		condition.set(change, ownShip);
+	}
+
 	/** Breaks the own ship up in the Sandbox, with an escape pod if it's to have one whatever it's fitted with. */
 	function destroyOwn(pod: boolean) {
 		if (port || jump || death) return reply('Not just now');
@@ -4082,9 +4098,10 @@
 	/** The ships in the Sandbox that the server flies. */
 	let trafficHere = new Set<string>();
 	/** What's in the Sandbox, as the server last said. */
-	let sandboxNow = $state.raw<SandboxScene | null>(null);
+	let sandboxNow = $state.raw<ShownSandbox | null>(null);
 	let hidePlayer = false;
 	const TIDY_MS = 2000;
+	const SETTLE_MS = 150;
 
 	/** Follows the Sandbox's scene, which changes through `/api/orbital-velocity/sandbox`. */
 	$effect(() => {
@@ -4110,12 +4127,14 @@
 	}
 
 	/** Brings the view in line with the scene, touching only what's different, and does what's new in it. */
-	function showSandbox(next: SandboxScene) {
+	function showSandbox(next: ShownSandbox) {
 		const before = sandboxNow;
 		sandboxNow = next;
-		const differs = (key: keyof SandboxScene) =>
+		const differs = (key: Exclude<keyof ShownSandbox, 'saved'>) =>
 			JSON.stringify(next[key]) !== JSON.stringify((before ?? emptySandbox())[key]);
 		hidePlayer = next.hidePlayer;
+		system.faction = next.faction ?? undefined;
+		holdEvents(system.id, next.events);
 		if (differs('light')) Object.assign(system.light, next.light);
 		if (differs('sky')) {
 			Object.assign(system.sky, next.sky);
@@ -4133,12 +4152,31 @@
 		const wiped = fresh.findLastIndex(({ action }) => action.do === 'reset');
 		if (wiped >= 0) clearSandboxShips();
 		placeSandboxShips(next.ships, wiped >= 0 ? [] : (before?.ships ?? []));
-		for (const { action } of fresh.slice(wiped + 1)) doInSandbox(action);
+		for (const { id, action } of fresh.slice(wiped + 1)) {
+			if (action.do === 'play') void playFor(id, action.command, action.args);
+			else doInSandbox(action);
+		}
 		if (next.mission && next.mission.run !== before?.mission?.run) readyFor(next.mission.offer);
 		if (before) return;
 		const last = next.actions.findLast(({ action }) => action.do === 'player');
 		if (last) doInSandbox(last.action);
 		doInSandbox({ do: 'view', view: next.view });
+	}
+
+	async function playFor(id: number, command: string, args: unknown[]) {
+		const { playtest: commands = {} } = window as { playtest?: object };
+		const known = commands as Record<string, (...args: unknown[]) => unknown>;
+		await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+		const result = await (async () => {
+			if (!Object.hasOwn(known, command))
+				throw new Error(`No command "${command}". There are: ${Object.keys(known).join(', ')}`);
+			return known[command](...args);
+		})().catch((err: Error) => ({ error: err.message }));
+		await fetch('/api/orbital-velocity/sandbox', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ answer: id, result })
+		}).catch(() => {});
 	}
 
 	/** Puts the pilot in a ship that can take a mission, if theirs can't, with the hold and tanks full. */
@@ -4157,8 +4195,8 @@
 
 	/** Changes objects in place, as each keeps its maps while new ones are made. Returns whether any were different. */
 	function placeSandboxObjects(
-		entries: SandboxScene['objects'],
-		before: SandboxScene['objects']
+		entries: ShownSandbox['objects'],
+		before: ShownSandbox['objects']
 	): boolean {
 		const { objects } = system;
 		const sameThing = (a: SystemObject, b: SystemObject) =>
@@ -4243,7 +4281,8 @@
 		robbed.clear();
 		hail = null;
 		if (panel === 'hail') panel = null;
-		siege = null;
+		siege = pursuit = null;
+		pursued = false;
 		truces.clear();
 		tidySandbox();
 	}
@@ -4273,8 +4312,9 @@
 			zoom.hold(near);
 			focus = { x: shown.x + (hudRight - left) / 2 / near, y: shown.y };
 		} else if (action.do === 'player') {
-			const { ship, x = me.x, y = me.y, angle } = action;
-			if (ship) swapShip(ship, true);
+			const { ship, fit, x = me.x, y = me.y, angle } = action;
+			if (ship && fit) flyFree({ ...newShip(ship), ...fit });
+			else if (ship) swapShip(ship, true);
 			autopilot = null;
 			if (port || shuttle) leavePort();
 			Object.assign(me, { x, y, vx: 0, vy: 0 });
@@ -4285,7 +4325,8 @@
 			// The server flies everyone but Hector, who looks for each player herself.
 			makeWayFor(action.pilot);
 			if (action.pilot === HECTOR) hector.summon();
-		}
+		} else if (action.do === 'condition') setCondition(action.condition);
+		else if (action.do === 'play') return;
 		else if (action.do === 'speed') time.setSpeed(action.speed);
 		else if (action.do === 'run') runAhead(action);
 		else if (action.do === 'days')
@@ -6428,7 +6469,8 @@
 		{:else if panel === 'sandbox'}
 			<SandboxPanel
 				scene={sandboxNow}
-				pilot={holdings}
+				pilot={{ ...holdings, escorts, bits: sandboxNow?.pilot.bits ?? [] }}
+				oncondition={setCondition}
 				onpilot={(change) => void changeSandbox({ do: 'pilot', ...change })}
 				now={sandboxCounts}
 				{time}

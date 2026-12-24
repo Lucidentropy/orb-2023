@@ -1,11 +1,14 @@
 import { watch } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { emptySandbox } from '$lib/data/orbitalVelocity/sandbox';
+import { emptySandbox, usualPilot } from '$lib/data/orbitalVelocity/sandbox';
 import type { SandboxScene } from '$lib/types/orbitalVelocity';
 import { afterCommands } from './sandbox';
 
 const FOLDER = 'data/orbital-velocity';
 const NAME = 'sandbox.json';
+const ANSWER = 'sandbox-answer.json';
+const PATIENCE = 90_000;
+const LOOK = 150;
 const FILE = `${FOLDER}/${NAME}`;
 /** Milliseconds that a change to the file is left to settle. */
 const SETTLE = 40;
@@ -15,7 +18,8 @@ export async function readSandbox(): Promise<SandboxScene> {
 		if (err.code === 'ENOENT') return '{}';
 		throw err;
 	});
-	return { ...emptySandbox(), ...JSON.parse(text) };
+	const scene = { ...emptySandbox(), ...JSON.parse(text) };
+	return { ...scene, pilot: { ...usualPilot(), ...scene.pilot } };
 }
 
 /** Windows won't replace a file while another dev server is reading it, which is over in a moment. */
@@ -91,4 +95,22 @@ export async function watchSandbox(listener: (scene: SandboxScene) => void): Pro
 		clearTimeout(timer);
 		watcher.close();
 	};
+}
+
+export async function answerSandbox(id: number, result: unknown): Promise<void> {
+	await mkdir(FOLDER, { recursive: true });
+	const spare = `${FOLDER}/${ANSWER}.${id}`;
+	await writeFile(spare, JSON.stringify({ id, result: result ?? null }));
+	await rename(spare, `${FOLDER}/${ANSWER}`);
+}
+
+/** Waits for a game that's open in the Sandbox to carry out a `play` command. Null if none did. */
+export async function sandboxAnswer(id: number): Promise<{ result: unknown } | null> {
+	for (const end = Date.now() + PATIENCE; Date.now() < end; ) {
+		const text = await readFile(`${FOLDER}/${ANSWER}`, 'utf8').catch(() => 'null');
+		const answer = JSON.parse(text) as { id: number; result: unknown } | null;
+		if (answer?.id === id) return { result: answer.result };
+		await new Promise((resolve) => setTimeout(resolve, LOOK));
+	}
+	return null;
 }

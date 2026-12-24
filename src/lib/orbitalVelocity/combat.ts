@@ -1,4 +1,10 @@
-import type { AilmentKind, DamageType, Weapon, WeaponEffect } from '$lib/types/orbitalVelocity';
+import type {
+	AilmentKind,
+	DamageType,
+	ShipPart,
+	Weapon,
+	WeaponEffect
+} from '$lib/types/orbitalVelocity';
 import { cool, heatEffects, heatIn, warm, type Heat } from './heat';
 import { coolStrain, strainHit, type ShieldStrain } from './shieldStrain';
 
@@ -7,7 +13,7 @@ import { coolStrain, strainHit, type ShieldStrain } from './shieldStrain';
  * else, the wiring and electronics, and unlike the rest they don't mend in flight.
  */
 export const SHIP_PARTS = ['engines', 'steering', 'weapons', 'generator', 'internals'] as const;
-export type ShipPart = (typeof SHIP_PARTS)[number];
+export type { ShipPart };
 /** How well each part still works, 0 to 1. */
 export type PartHealth = Record<ShipPart, number>;
 

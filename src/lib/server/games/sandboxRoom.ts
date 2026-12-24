@@ -1,6 +1,7 @@
 import { placeAdded } from '$lib/data/orbitalVelocity/addedObjects';
 import { NEW_PILOT } from '$lib/data/orbitalVelocity/pilotSave';
 import { emptySandbox, SANDBOX_SYSTEM, sandboxSystem } from '$lib/data/orbitalVelocity/sandbox';
+import { holdEvents } from '$lib/data/orbitalVelocity/systemEvents';
 import { setApart } from '$lib/data/orbitalVelocity/systems';
 import { HOME_SYSTEM } from '$lib/data/orbitalVelocity/systems/home';
 import { watchSandbox } from '$lib/server/games/sandboxFile';
@@ -87,6 +88,8 @@ export class SandboxRoom {
 		const before = this.scene;
 		this.scene = scene;
 		this.system.traffic = scene.traffic;
+		this.system.faction = scene.faction ?? undefined;
+		holdEvents(this.system.id, scene.events);
 		if (JSON.stringify(scene.objects) !== JSON.stringify(before.objects))
 			this.system.objects.splice(
 				0,

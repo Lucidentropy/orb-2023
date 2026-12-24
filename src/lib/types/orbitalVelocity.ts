@@ -1033,6 +1033,8 @@ export interface ShotModel {
 }
 
 /** What a hit can do to a ship for a while, besides damage. */
+export type ShipPart = 'engines' | 'steering' | 'weapons' | 'generator' | 'internals';
+
 export type AilmentKind =
 	| 'emp'
 	| 'slow'
@@ -3134,22 +3136,53 @@ export type SandboxAction =
 	| { do: 'destroy'; ids: string[] }
 	/** Null goes back to the player's ship. */
 	| { do: 'view'; view: SandboxView | null }
-	| { do: 'player'; ship?: ShipClassId; x?: number; y?: number; angle?: number }
+	| { do: 'player'; ship?: ShipClassId; fit?: ShipFit; x?: number; y?: number; angle?: number }
+	| { do: 'condition'; condition: SandboxCondition }
+	| { do: 'play'; command: string; args: unknown[] }
 	/** Lets days go by, for deadlines. */
 	| { do: 'days'; count: number }
 	/** How many times faster than usual the game goes, 0 to pause it. */
 	| { do: 'speed'; speed: number }
 	/** Runs ahead by some seconds as fast as it can, then pauses unless it's to `resume`. */
 	| { do: 'run'; seconds: number; until?: SandboxUntil; resume?: boolean }
-	/** Changes only what's given of the pilot. */
-	| { do: 'pilot'; pilot: Partial<SandboxPilot> }
+	| { do: 'pilot'; pilot: Partial<SandboxPilot>; reset?: boolean }
 	/** Has an anomaly happen next to the player's ship. */
 	| { do: 'anomaly'; what: AnomalyId }
 	/** Has one of `SPECIAL_PILOTS` jump in and go about their business, as in the game. */
 	| { do: 'visit'; pilot: string };
 
 /** What the Sandbox starts its pilot with. The rest is as for any new pilot. */
-export type SandboxPilot = Pick<PilotSave, 'credits' | 'standing' | 'licenses' | 'day'>;
+export type SandboxPilot = Pick<
+	PilotSave,
+	| 'credits'
+	| 'standing'
+	| 'licenses'
+	| 'day'
+	| 'cargo'
+	| 'record'
+	| 'escorts'
+	| 'surveys'
+	| 'dominated'
+	| 'languages'
+	| 'spares'
+	| 'helmets'
+	| 'bits'
+>;
+
+export interface SandboxCondition {
+	repair?: boolean;
+	shield?: number;
+	hull?: number;
+	fuel?: number;
+	heat?: number;
+	parts?: Partial<Record<ShipPart, number>>;
+	ailments?: Partial<Record<AilmentKind, number>>;
+	fire?: number;
+}
+
+export type SavedSandbox = Omit<SandboxScene, 'count' | 'status' | 'actions' | 'saved'>;
+
+export type ShownSandbox = Omit<SandboxScene, 'saved'> & { saved: string[] };
 
 /** A mission being tried out in the Sandbox, with copies of its places standing there. */
 export interface SandboxMission {
@@ -3189,11 +3222,15 @@ export interface SandboxScene {
 	traffic: SystemTraffic | null;
 	/** Heavy squads of hunters keep coming for the player. */
 	raid: boolean;
+	law: boolean;
+	faction: FactionId | null;
+	events: SystemEventId[];
 	mission: SandboxMission | null;
 	players: SandboxPlayer[];
 	/** Who the pilot is at the start and each time a mission starts over. */
 	pilot: SandboxPilot;
 	status: SandboxStatus | null;
+	saved: Record<string, SavedSandbox>;
 	/** The last few, so that a game can tell which it hasn't done yet. */
 	actions: { id: number; action: SandboxAction }[];
 }

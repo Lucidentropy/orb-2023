@@ -68,7 +68,7 @@ import {
 	tradeInOf
 } from '$lib/data/orbitalVelocity/prices';
 import { HECTOR } from '$lib/data/orbitalVelocity/hector';
-import { SANDBOX_GAME } from '$lib/data/orbitalVelocity/sandbox';
+import { changedPilot, SANDBOX_GAME } from '$lib/data/orbitalVelocity/sandbox';
 import {
 	internalsAfter,
 	readDeathReport,
@@ -1034,8 +1034,8 @@ export const orbitalVelocity = {
 				for (const step of steps) {
 					if (step.do === 'anomaly' || step.do === 'visit' || step.do === 'reset') continue;
 					if (step.do === 'pilot') {
-						const standing = { ...account.save.standing, ...step.pilot.standing };
-						expire(id, account, { ...account.save, ...step.pilot, standing });
+						expire(id, account, { ...account.save, ...changedPilot(account.save, step) });
+						if (step.pilot.escorts) keepEscorts(id, account, account.save);
 						continue;
 					}
 					for (let i = 0; i < step.count; i++)

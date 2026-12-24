@@ -39,6 +39,10 @@ export function setApart(system: StarSystem): void {
 	apart = system;
 }
 
+/** The Sandbox, if a port that isn't in any other system is there. */
+export const apartWith = (port: SystemObject): StarSystem | null =>
+	apart?.objects.some(({ id }) => id === port.id) ? apart : null;
+
 export function findSystem(id: unknown): StarSystem | null {
 	return SYSTEMS.find((system) => system.id === id) ?? (apart?.id === id ? apart : null);
 }

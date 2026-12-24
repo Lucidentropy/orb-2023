@@ -104,6 +104,7 @@
 	}
 
 	.amount {
+		grid-area: 1 / -2 / auto / -1;
 		display: flex;
 		align-items: baseline;
 		gap: 0.25rem;
@@ -154,7 +155,7 @@
 		margin: 0;
 		appearance: none;
 		background:
-			linear-gradient(var(--orb-highlight), var(--orb-highlight)) no-repeat left center /
+			linear-gradient(var(--game-on), var(--game-on)) no-repeat left center /
 				calc(var(--filled) * (100% - var(--thumb)) + var(--thumb) / 2) 3px,
 			linear-gradient(var(--orb-border-faint), var(--orb-border-faint)) no-repeat center / 100% 3px;
 		cursor: ew-resize;
@@ -167,7 +168,7 @@
 		border: 0;
 		border-radius: 0;
 		appearance: none;
-		background: var(--orb-highlight);
+		background: var(--game-on);
 	}
 
 	input[type='range']::-moz-range-thumb {
@@ -175,7 +176,7 @@
 		height: 1rem;
 		border: 0;
 		border-radius: 0;
-		background: var(--orb-highlight);
+		background: var(--game-on);
 	}
 
 	input[type='range']:is(:hover, :focus-visible)::-webkit-slider-thumb {

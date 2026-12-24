@@ -8,6 +8,7 @@ import type {
 import { systemOf } from './goods';
 import { regionOf } from './regions';
 import { eventsIn } from './systemEvents';
+import { apartWith } from './systems';
 
 /**
  * What an event does to the system it's in, beyond the ships it brings: prices it pushes, like
@@ -103,7 +104,7 @@ export function effectsIn(systemId: string, now: number): Omit<EventEffects, 'ne
 
 /** How far an event has pushed a good's price at a port, as a share. */
 export function priceShift(port: SystemObject, good: GoodId, now: number): number {
-	const system = systemOf(port);
+	const system = systemOf(port) ?? apartWith(port);
 	return system ? (effectsIn(system.id, now).prices?.[good] ?? 0) : 0;
 }
 

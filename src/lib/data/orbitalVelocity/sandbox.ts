@@ -4,6 +4,7 @@ import type {
 	SandboxDoing,
 	SandboxPilot,
 	SandboxScene,
+	ShownSandbox,
 	StarSystem,
 	SystemTraffic
 } from '$lib/types/orbitalVelocity';
@@ -57,7 +58,33 @@ export const usualPilot = (): SandboxPilot => ({
 		Object.keys(FACTIONS).map((id) => [id, NEW_PILOT.standing[id as FactionId] ?? 0])
 	),
 	licenses: [],
-	day: NEW_PILOT.day
+	day: NEW_PILOT.day,
+	cargo: {},
+	record: {},
+	escorts: [],
+	surveys: [],
+	dominated: [],
+	languages: {},
+	spares: [],
+	helmets: [],
+	bits: []
+});
+
+/** What a change to the pilot leaves them with. Counts and levels that aren't in it stay as they are. */
+export function changedPilot(
+	before: SandboxPilot,
+	{ pilot, reset }: { pilot: Partial<SandboxPilot>; reset?: boolean }
+): Partial<SandboxPilot> {
+	if (reset) return pilot;
+	const after = { ...pilot };
+	for (const key of ['standing', 'cargo', 'record', 'languages'] as const)
+		if (pilot[key]) Object.assign(after, { [key]: { ...before[key], ...pilot[key] } });
+	return after;
+}
+
+export const shownSandbox = (scene: SandboxScene): ShownSandbox => ({
+	...scene,
+	saved: Object.keys(scene.saved)
 });
 
 export const emptySandbox = (): SandboxScene => ({
@@ -72,15 +99,22 @@ export const emptySandbox = (): SandboxScene => ({
 	hidePlayer: false,
 	traffic: null,
 	raid: false,
+	law: false,
+	faction: null,
+	events: [],
 	mission: null,
 	players: [],
 	pilot: usualPilot(),
 	status: null,
+	saved: {},
 	actions: []
 });
 
 /** The rocks in the Sandbox: those put in a place, or else those scattered about. */
-export function sandboxRocks({ rocks, asteroids }: SandboxScene): AsteroidField | null {
+export function sandboxRocks({
+	rocks,
+	asteroids
+}: Pick<SandboxScene, 'rocks' | 'asteroids'>): AsteroidField | null {
 	const placed = Object.values(rocks);
 	if (!placed.length) return asteroids;
 	return { seed: 5, counts: { large: 1, medium: 1, small: 1 }, materials: {}, placed };

@@ -7,6 +7,7 @@ import {
 	type NewObject,
 	type PlanetStyle
 } from '$lib/data/orbitalVelocity/addedObjects';
+import { AILMENTS } from '$lib/data/orbitalVelocity/ailments';
 import { SPAWN_STANCES, readSpawnCommands } from '$lib/data/orbitalVelocity/spawning';
 import {
 	ASTEROID_CLASSES,
@@ -16,6 +17,7 @@ import {
 import { readDefenses } from '$lib/data/orbitalVelocity/defenses';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { readSystemLight } from '$lib/data/orbitalVelocity/lighting';
+import { ESCORTS, readCapture } from '$lib/data/orbitalVelocity/hiredEscorts';
 import { isKit, KIT_IDS } from '$lib/data/orbitalVelocity/loadouts';
 import {
 	isColor,
@@ -35,12 +37,19 @@ import { readOrbit } from '$lib/data/orbitalVelocity/orbits';
 import { offerOf } from '$lib/data/orbitalVelocity/missions';
 import { MISSION_SQUADS, OUTLAW_NAMES } from '$lib/data/orbitalVelocity/missionShips';
 import { PHENOMENA, phenomenonLook, readPhenomenonLook } from '$lib/data/orbitalVelocity/phenomena';
-import { readMissionParts } from '$lib/data/orbitalVelocity/pilotSave';
+import {
+	hardpointsOf,
+	OUTFITS,
+	readFit,
+	spaceOf,
+	stockFit
+} from '$lib/data/orbitalVelocity/outfits';
+import { NEW_PILOT, readMissionParts, readPilotSave } from '$lib/data/orbitalVelocity/pilotSave';
 import { ANOMALIES } from '$lib/data/orbitalVelocity/anomalies';
-import { LICENSES } from '$lib/data/orbitalVelocity/prices';
 import { STANDING_LIMIT } from '$lib/data/orbitalVelocity/record';
 import { NO_FEATURES, PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
 import {
+	changedPilot,
 	emptySandbox,
 	MOST_SIMULATED,
 	SANDBOX_DOINGS,
@@ -63,7 +72,10 @@ import { objectLine } from '$lib/data/orbitalVelocity/spaceObjects';
 import { SPECIAL_PILOTS, specialLook } from '$lib/data/orbitalVelocity/specialPilots';
 import { STATIONS } from '$lib/data/orbitalVelocity/stations';
 import { readStationLook, stationLook } from '$lib/data/orbitalVelocity/stationTuning';
+import { EVENT_KINDS } from '$lib/data/orbitalVelocity/systemEvents';
+import { TEST_SHIPS, testShipFit } from '$lib/data/orbitalVelocity/testShips';
 import { readTraffic, TRADER_NAMES } from '$lib/data/orbitalVelocity/traffic';
+import { SHIP_PARTS } from '$lib/orbitalVelocity/combat';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
 import type {
@@ -71,12 +83,12 @@ import type {
 	Asteroid,
 	AsteroidMaterial,
 	FactionId,
-	LicenseId,
 	Mission,
 	MissionOffer,
 	MissionPlace,
 	PhenomenonId,
 	SandboxAction,
+	SandboxCondition,
 	SandboxDoing,
 	SandboxPilot,
 	SandboxPlayer,
@@ -84,9 +96,13 @@ import type {
 	SandboxShip,
 	SandboxUntil,
 	SandboxView,
+	SavedEscort,
+	SavedSandbox,
 	ShipClassId,
+	ShipFit,
 	SizeClassId,
 	StationClassId,
+	SystemEventId,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { copyOf, findMission, realObject, setMission, type FoundMission } from './sandboxMissions';
@@ -562,8 +578,8 @@ function remove(scene: SandboxScene, given: unknown): void {
 
 /** Empties the scene and puts its light and sky back. Its numbers go on from where they were. */
 function clear(scene: SandboxScene): void {
-	const { count, actions, status, pilot } = scene;
-	Object.assign(scene, emptySandbox(), { count, actions, status, pilot });
+	const { count, actions, status, pilot, saved } = scene;
+	Object.assign(scene, emptySandbox(), { count, actions, status, pilot, saved });
 	act(scene, { do: 'reset' });
 	lookAt(scene, null);
 }
@@ -596,8 +612,19 @@ function test(scene: SandboxScene, what: SandboxTest): void {
 
 /** Changes what's around everything: its light, sky and scattered rocks, and who turns up. */
 function setting(scene: SandboxScene, command: Values): void {
-	onlyKeys(command, ['do', 'light', 'sky', 'asteroids', 'hidePlayer', 'traffic', 'raid']);
-	const { light, sky, asteroids, hidePlayer, traffic, raid } = command;
+	onlyKeys(command, [
+		'do',
+		'light',
+		'sky',
+		'asteroids',
+		'hidePlayer',
+		'traffic',
+		'raid',
+		'law',
+		'faction',
+		'events'
+	]);
+	const { light, sky, asteroids, hidePlayer, traffic, raid, law, faction, events } = command;
 	if (light !== undefined)
 		scene.light =
 			readSystemLight(merged(scene.light, light)) ??
@@ -623,6 +650,15 @@ function setting(scene: SandboxScene, command: Values): void {
 			refuse(`That traffic isn’t allowed. The usual is ${JSON.stringify(SANDBOX_TRAFFIC)}`);
 	else if (traffic !== undefined) scene.traffic = traffic ? SANDBOX_TRAFFIC : null;
 	if (raid !== undefined) scene.raid = raid === true;
+	if (law !== undefined) scene.law = law === true;
+	if (faction !== undefined)
+		scene.faction = faction && (oneOf('faction', faction, FACTIONS) as FactionId);
+	if (events !== undefined) {
+		if (!Array.isArray(events)) return refuse('"events" has to be a list');
+		scene.events = [
+			...new Set(events.map((id) => oneOf('event', id, EVENT_KINDS) as SystemEventId))
+		];
+	}
 	if (hidePlayer !== undefined) scene.hidePlayer = hidePlayer === true;
 }
 
@@ -657,11 +693,66 @@ function view(scene: SandboxScene, command: Values): void {
 	});
 }
 
+function fitFor(ship: unknown, asked: Values): ShipFit | null {
+	const { mounts, outfits, editions } = asked;
+	if ([mounts, outfits, editions].every((one) => one === undefined)) return null;
+	const id = oneOf('ship', ship, SHIPS) as ShipClassId;
+	for (const outfit of [mounts, outfits].flat())
+		if (outfit !== undefined && outfit !== null) oneOf('outfit', outfit, OUTFITS);
+	const usual = stockFit(id);
+	const fit = {
+		...usual,
+		...(mounts !== undefined && { mounts }),
+		...(outfits !== undefined && { outfits })
+	};
+	const places = hardpointsOf(id).map(({ mount }) => mount);
+	return (
+		readFit(id, { ...fit, ...(editions !== undefined && { editions }) }) ??
+		refuse(
+			`That doesn’t fit a ${id}, which has ${spaceOf(id, usual)} t of space. "mounts" goes by place: ${places.join(', ')}`
+		)
+	);
+}
+
+const CONDITION_SHARES = ['shield', 'hull', 'fuel', 'heat'] as const;
+const LONGEST_EFFECT = 600;
+
+function condition(scene: SandboxScene, command: Values): void {
+	onlyKeys(command, ['do', 'repair', ...CONDITION_SHARES, 'parts', 'ailments', 'fire']);
+	const { parts, ailments, fire } = command;
+	const next: SandboxCondition = command.repair === true ? { repair: true } : {};
+	for (const key of CONDITION_SHARES)
+		if (command[key] !== undefined) next[key] = numberOf(key, command[key], 0, 1);
+	const known = Object.fromEntries(SHIP_PARTS.map((part) => [part, true]));
+	const numbers = (what: string, value: unknown, among: object, most: number) => {
+		if (!isObject(value)) return refuse(`"${what}" has to be an object`);
+		return Object.fromEntries(
+			Object.entries(value).map(([id, level]) => [
+				oneOf(what, id, among),
+				numberOf(id, level, 0, most)
+			])
+		);
+	};
+	if (parts !== undefined) next.parts = numbers('parts', parts, known, 1);
+	if (ailments !== undefined)
+		next.ailments = numbers('ailments', ailments, AILMENTS, LONGEST_EFFECT);
+	if (fire !== undefined) next.fire = numberOf('fire', fire, 0, LONGEST_EFFECT);
+	act(scene, { do: 'condition', condition: next });
+}
+
 function player(scene: SandboxScene, command: Values): void {
-	onlyKeys(command, ['do', 'ship', 'x', 'y', 'angle']);
-	const { ship, x, y, angle } = command;
+	onlyKeys(command, ['do', 'ship', 'test', 'mounts', 'outfits', 'editions', 'x', 'y', 'angle']);
+	const { ship: given, test: tested, mounts, outfits, editions, x, y, angle } = command;
+	const known = TEST_SHIPS.find(({ id }) => id === tested);
+	if (tested !== undefined && !known)
+		refuse(`No test ship "${tested}". There are: ${TEST_SHIPS.map(({ id }) => id).join(', ')}`);
+	const ship = known?.shipClass ?? given;
+	const fit = known
+		? (testShipFit(known) ?? refuse(`${known.name} doesn’t fit its ship`))
+		: fitFor(ship, { mounts, outfits, editions });
 	act(scene, {
 		do: 'player',
+		...(fit && { fit }),
 		...(ship !== undefined && { ship: oneOf('ship', ship, SHIPS) as ShipClassId }),
 		...(x !== undefined && { x: placeOf('x', x) }),
 		...(y !== undefined && { y: placeOf('y', y) }),
@@ -936,34 +1027,119 @@ function leave(scene: SandboxScene, { ids = 'all' }: Values): void {
 	scene.players = scene.players.filter(({ id }) => !going.includes(id));
 }
 
+const PILOT_FIELDS = Object.keys(usualPilot());
+
+function escortsFrom(scene: SandboxScene, given: unknown): SavedEscort[] {
+	if (!Array.isArray(given) || !given.every(isObject) || given.length > ESCORTS.most)
+		return refuse(`"escorts" has to be a list of ${ESCORTS.most} at most`);
+	return given.reduce<SavedEscort[]>((escorts, one) => {
+		onlyKeys(one, ['ship', 'name', 'faction', 'jumps']);
+		const { ship, name, faction, jumps } = one;
+		const shipClass = oneOf('ship', ship, SHIPS);
+		if (faction !== undefined) oneOf('faction', faction, FACTIONS);
+		const escort =
+			readCapture({ shipClass, name, faction, look: `sandbox-${++scene.count}` }, escorts) ??
+			refuse(`A ${shipClass} can’t be an escort`);
+		if (jumps !== undefined)
+			Object.assign(escort, {
+				kind: 'contract',
+				jumps: Math.floor(numberOf('jumps', jumps, 1, 100))
+			});
+		return [...escorts, escort];
+	}, []);
+}
+
 /** Changes who the pilot is, now and whenever a mission starts over. */
 function pilot(scene: SandboxScene, command: Values): void {
-	onlyKeys(command, ['do', 'credits', 'standing', 'licenses', 'day', 'reset']);
-	const { credits, standing, licenses, day, reset } = command;
-	const next: Partial<SandboxPilot> = reset === true ? usualPilot() : {};
-	if (credits !== undefined) next.credits = Math.round(numberOf('credits', credits, 0, 1e9));
-	if (day !== undefined) next.day = Math.floor(numberOf('day', day, 1, 1e5));
-	if (standing !== undefined) {
-		if (!isObject(standing)) return refuse('"standing" has to be an object');
-		next.standing = { ...next.standing };
-		for (const [id, level] of Object.entries(standing))
-			next.standing[oneOf('faction', id, FACTIONS) as FactionId] = numberOf(
-				id,
-				level,
-				-STANDING_LIMIT,
-				STANDING_LIMIT
+	onlyKeys(command, ['do', 'reset', ...PILOT_FIELDS]);
+	const asked: Values = { ...command };
+	const reset = command.reset === true;
+	delete asked.do;
+	delete asked.reset;
+	if (asked.credits !== undefined) numberOf('credits', asked.credits, 0, 1e9);
+	if (asked.day !== undefined) numberOf('day', asked.day, 1, 1e5);
+	if (asked.standing !== undefined) {
+		if (!isObject(asked.standing)) return refuse('"standing" has to be an object');
+		for (const [id, level] of Object.entries(asked.standing))
+			numberOf(oneOf('faction', id, FACTIONS), level, -STANDING_LIMIT, STANDING_LIMIT);
+	}
+	if (asked.escorts !== undefined) asked.escorts = escortsFrom(scene, asked.escorts);
+	const read = readPilotSave({ ...NEW_PILOT, ...asked });
+	const next: Partial<SandboxPilot> = {};
+	for (const key of Object.keys(asked) as (keyof SandboxPilot)[]) {
+		const [wanted, got]: [unknown, unknown] = [asked[key], read[key]];
+		if (Array.isArray(wanted) !== Array.isArray(got) || isObject(wanted) !== isObject(got))
+			refuse(
+				`"${key}" has to be ${Array.isArray(got) ? 'a list' : isObject(got) ? 'an object' : 'a number'}`
 			);
+		if (Array.isArray(wanted)) {
+			const lost = wanted.filter(
+				(one) => !(got as unknown[]).some((other) => JSON.stringify(other) === JSON.stringify(one))
+			);
+			if (lost.length) refuse(`Not allowed in "${key}": ${JSON.stringify(lost)}`);
+			Object.assign(next, { [key]: key === 'helmets' ? [...new Set(wanted)] : got });
+		} else if (isObject(wanted)) {
+			const kept = got as Values;
+			const lost = Object.keys(wanted).filter((id) => wanted[id] !== 0 && !(id in kept));
+			if (lost.length) refuse(`Not allowed in "${key}": ${lost.join(', ')}`);
+			const levels = Object.keys(wanted).map((id) => [id, kept[id] ?? 0]);
+			Object.assign(next, { [key]: Object.fromEntries(levels) });
+		} else Object.assign(next, { [key]: got });
 	}
-	if (licenses !== undefined) {
-		if (!Array.isArray(licenses)) return refuse('"licenses" has to be a list');
-		next.licenses = [...new Set(licenses.map((id) => oneOf('license', id, LICENSES) as LicenseId))];
-	}
-	scene.pilot = {
-		...scene.pilot,
-		...next,
-		standing: { ...scene.pilot.standing, ...next.standing }
-	};
-	act(scene, { do: 'pilot', pilot: next });
+	setPilot(
+		scene,
+		reset ? { ...usualPilot(), ...changedPilot(usualPilot(), { pilot: next }) } : next,
+		reset
+	);
+}
+
+function setPilot(scene: SandboxScene, next: Partial<SandboxPilot>, reset: boolean): void {
+	const change = { pilot: next, ...(reset && { reset }) };
+	scene.pilot = { ...scene.pilot, ...changedPilot(scene.pilot, change) };
+	act(scene, { do: 'pilot', ...change });
+}
+
+const MOST_SAVED = 30;
+const NAME_LENGTH = 40;
+
+const nameOf = (value: unknown) =>
+	(typeof value === 'string' && value.trim().slice(0, NAME_LENGTH)) || refuse('It needs a "name"');
+
+function savedAs(scene: SandboxScene, given: unknown): string {
+	const name = nameOf(given);
+	if (Object.hasOwn(scene.saved, name)) return name;
+	return refuse(`Nothing is saved as "${name}". There are: ${Object.keys(scene.saved).join(', ')}`);
+}
+
+function save(scene: SandboxScene, { name: given }: Values): void {
+	const name = nameOf(given);
+	if (!Object.hasOwn(scene.saved, name) && Object.keys(scene.saved).length >= MOST_SAVED)
+		refuse(`${MOST_SAVED} setups can be saved at most. Forget one first`);
+	const kept: Partial<SandboxScene> = structuredClone(scene);
+	for (const key of ['count', 'status', 'actions', 'saved'] as const) delete kept[key];
+	scene.saved = Object.fromEntries([...Object.entries(scene.saved), [name, kept as SavedSandbox]]);
+}
+
+function load(scene: SandboxScene, { name }: Values): void {
+	const kept = structuredClone(scene.saved[savedAs(scene, name)]);
+	clear(scene);
+	Object.assign(scene, kept);
+	setPilot(scene, { ...usualPilot(), ...kept.pilot }, true);
+	act(scene, { do: 'condition', condition: { repair: true } });
+	if (scene.mission) restart(scene);
+	else lookAt(scene, kept.view);
+}
+
+function forget(scene: SandboxScene, { name }: Values): void {
+	delete scene.saved[savedAs(scene, name)];
+}
+
+/** Has an open game carry out something from `window.playtest`. */
+function play(scene: SandboxScene, { command, args = [] }: Values): void {
+	if (typeof command !== 'string')
+		return refuse('"command" has to be the name of a playtest command');
+	if (!Array.isArray(args)) return refuse('"args" has to be a list');
+	act(scene, { do: 'play', command, args });
 }
 
 const UNTIL: Record<SandboxUntil, true> = { fight: true, down: true, news: true };
@@ -987,6 +1163,11 @@ const COMMANDS: Record<string, (scene: SandboxScene, command: Values) => void> =
 	leave,
 	mission,
 	restart,
+	condition,
+	save,
+	load,
+	forget,
+	play,
 	days: (scene, { count = 1 }) =>
 		act(scene, { do: 'days', count: Math.floor(numberOf('count', count, 1, 100)) }),
 	speed: (scene, { speed = 1 }) =>
