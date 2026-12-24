@@ -869,6 +869,8 @@
 	let barHeight = $state(0);
 	/** Pixels from the right of the view to the left edge of the radar and what's under it. */
 	let hudRight = $state(0);
+	/** How wide the row of buttons beside the instruments is. */
+	let buttonsWidth = $state(0);
 	/** Where the button that answers a hail goes, while a ship is waiting for an answer. */
 	let answerAt = $state.raw<EventLog['answer']>(null);
 	/** In the small view the buttons are under the game instead of on top of it. */
@@ -4814,6 +4816,17 @@
 					}
 				]
 			: []),
+		...(started && sandbox
+			? [
+					{
+						label: 'Sandbox',
+						action: () => {
+							closeMenu();
+							toggleSandbox();
+						}
+					}
+				]
+			: []),
 		{ label: 'Options', key: 'O', ...screenItem('options') },
 		{
 			label: 'Star guides',
@@ -6005,12 +6018,10 @@
 			}
 			// After the interference, as these have to stay readable.
 			const icons = Math.min(effectsNow.length, w < 640 ? 2 : 6) * EFFECT_ICON;
-			const besides =
-				w < 640
-					? Math.max(44, icons)
-					: graphics.metrics
-						? GRAPH_WIDTH + 12 + (icons && icons + 24)
-						: Math.max(140, icons + 12);
+			const besides = Math.max(
+				buttonsWidth + 4,
+				w < 640 ? icons : graphics.metrics ? GRAPH_WIDTH + 12 + (icons && icons + 24) : icons + 12
+			);
 			if (events.caller && callerGone(events.caller)) events.endHail();
 			events.draw(
 				marks,
@@ -6147,7 +6158,41 @@
 			onblur={releaseKeys}
 		></canvas>
 		{#if hudRight}
-			<div class="absolute top-2.5 flex gap-2" style:right="{hudRight + HUD_GAP}px">
+			<div
+				bind:clientWidth={buttonsWidth}
+				class="absolute top-2.5 flex gap-2"
+				style:right="{hudRight + HUD_GAP}px"
+			>
+				<button
+					class="game-btn-secondary game-btn-icon hidden sm:inline-flex"
+					aria-label="Reload"
+					title="Reload the page"
+					onclick={() => location.reload()}
+				>
+					<svg
+						class="size-4"
+						viewBox="0 0 16 16"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.75"
+						aria-hidden="true"
+					>
+						<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.7M13.5 1.8v3.9H9.6" />
+					</svg>
+				</button>
+				<button
+					class="game-btn-secondary game-btn-icon"
+					aria-label="Screenshot"
+					title="Save the view as a picture"
+					onclick={() => press(() => (snapWanted = true))}
+				>
+					<svg class="size-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+						<path
+							fill-rule="evenodd"
+							d="M5.5 2h5L12 4h3v10H1V4h3zM8 5.5a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5zM8 7a1.75 1.75 0 1 1 0 3.5A1.75 1.75 0 0 1 8 7z"
+						/>
+					</svg>
+				</button>
 				<button
 					class="game-btn-secondary hidden sm:inline-flex"
 					aria-expanded={options.current.metrics}
@@ -6603,23 +6648,11 @@
 				onclick={() => press(() => toggleStatus('ship'))}>Status</button
 			>
 			<button class="game-btn-secondary" onclick={() => press(() => openCodex())}>Codex</button>
-			<button
-				class="game-btn-secondary"
-				title="Saves the view as a picture"
-				onclick={() => press(() => (snapWanted = true))}>Screenshot</button
-			>
 			{#if rights.test}
 				<button
 					class="game-btn-secondary"
 					aria-pressed={panel === 'report'}
 					onclick={() => press(() => togglePanel('report'))}>Report issue</button
-				>
-			{/if}
-			{#if sandbox}
-				<button
-					class="game-btn-secondary"
-					aria-pressed={panel === 'sandbox'}
-					onclick={() => press(toggleSandbox)}>Sandbox</button
 				>
 			{/if}
 			{#if rights.edit || rights.test}
