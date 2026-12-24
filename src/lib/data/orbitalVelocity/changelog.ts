@@ -8,6 +8,15 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.60',
+		date: '2026-12-23',
+		changes: [
+			'Ships and Space objects, under Star guides on the title screen, are open to everyone, logged in or not.',
+			'The menu has an arrow next to the view sizes that hides the site’s header, or brings it back.',
+			'The circles on the title screen are centered on the planet.'
+		]
+	},
+	{
 		version: 'v0.004.59',
 		date: '2026-12-23',
 		changes: [

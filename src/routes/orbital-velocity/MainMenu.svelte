@@ -46,12 +46,25 @@
 		calm: boolean;
 		/** How big the game is shown, in the top right corner. */
 		view: Choice[];
+		/** The site's header above the game, or null where it can't be hidden. */
+		header: { hidden: boolean; toggle: () => void } | null;
 		/** Opens the change log, from the corner of the menu. */
 		changes: Pick<Item, 'action' | 'href'>;
 	}
 
-	let { items, started, system, loading, note, behind, counted, calm, view, changes }: Props =
-		$props();
+	let {
+		items,
+		started,
+		system,
+		loading,
+		note,
+		behind,
+		counted,
+		calm,
+		view,
+		header,
+		changes
+	}: Props = $props();
 
 	/** Tells the play server, which never refreshes by itself, from the usual dev server. */
 	const edition = $derived.by(() => {
@@ -398,6 +411,15 @@
 		{#each view as { label, on, pick } (label)}
 			<button class="choice game-text" class:on aria-pressed={on} onclick={pick}>{label}</button>
 		{/each}
+		{#if header}
+			{@const label = header.hidden ? 'Show header' : 'Hide header'}
+			<button
+				class={['choice game-text ml-1', !header.hidden && 'hidden md:block']}
+				aria-label={label}
+				title={label}
+				onclick={header.toggle}><span aria-hidden="true">{header.hidden ? '▼' : '▲'}</span></button
+			>
+		{/if}
 	</div>
 	{#if !started && seed !== null}
 		<div
@@ -732,14 +754,10 @@
 	/* Wide enough for the whole planet: everything sits in the middle. */
 	@container (width >= 70rem) {
 		.layout {
-			--ring: 21;
-			--middle: var(--planet);
+			--ring: 25;
+			--middle: 7.5;
 			--bleed: 100cqw;
 			justify-content: center;
-		}
-
-		.planet {
-			margin-left: -4rem;
 		}
 
 		.layout > header {

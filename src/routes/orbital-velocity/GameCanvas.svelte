@@ -4478,13 +4478,9 @@
 			label: 'Star guides',
 			items: [
 				{ label: 'Help', key: 'H', ...screenItem('help') },
-				...(rights.play
-					? [
-							{ label: 'Ships', ...pageItem('ships') },
-							{ label: 'Space objects', ...pageItem('objects') },
-							{ label: 'Codex', ...pageItem('codex') }
-						]
-					: [])
+				{ label: 'Ships', ...pageItem('ships') },
+				{ label: 'Space objects', ...pageItem('objects') },
+				...(rights.play ? [{ label: 'Codex', ...pageItem('codex') }] : [])
 			]
 		},
 		...(rights.admin ? [{ label: 'Interface', ...pageItem('interface') }] : []),
@@ -4505,10 +4501,10 @@
 
 	const screenOf = (shown: typeof panel) => (isScreen(shown) ? shown : null);
 
-	/** Whether this visitor may open a screen. The guides would spoil the game for those who can't play yet. */
+	/** Whether this visitor may open a screen. The Codex would spoil the game for those who can't play yet. */
 	function mayOpen(screen: Screen): boolean {
 		if (screen === 'interface') return rights.admin;
-		return rights.play || !['ships', 'objects', 'codex'].includes(screen);
+		return rights.play || screen !== 'codex';
 	}
 
 	/** Opens the panel the address names, as on a link to /orbital-velocity/ships or going back. */
@@ -6277,6 +6273,7 @@
 		<MainMenu
 			items={menuItems}
 			view={viewChoices}
+			header={full ? null : header}
 			changes={pageItem('changes')}
 			{started}
 			system={system.name}
