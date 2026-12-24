@@ -35,7 +35,8 @@ export const CHANGELOG: Release[] = [
 			'L goes for the planet or station you’ve picked and no longer switches to a closer one. With a nav computer the ship flies there and lands.',
 			'You come out of hyperspace at less than half the speed you used to.',
 			'The Scout, Jitney, Handcart, Courier, Doorstop, Azimuth and Light freighter are cheaper, so your first few ships come sooner.',
-			'Bounties, surveys and other jobs offered in the Inner Run no longer send you into the Gutter.'
+			'Bounties, surveys and other jobs offered in the Inner Run no longer send you into the Gutter.',
+			'You can say which country you’re from on the Pilot tab of your status: USA, Mexico, Canada or UK. Raise flag in the Q menu then puts its flag up at your cockpit for a few seconds, for everyone in the system to see. Nobody sees your country otherwise.'
 		]
 	},
 	{

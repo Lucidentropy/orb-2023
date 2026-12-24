@@ -26,6 +26,7 @@ import {
 	readShipName,
 	renamed
 } from '$lib/data/orbitalVelocity/hangar';
+import { FLAG_SECONDS, readCountry } from '$lib/data/orbitalVelocity/flags';
 import { mayWear, readHelmet, withEarned } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import { discountAt } from '$lib/data/orbitalVelocity/law';
@@ -181,6 +182,8 @@ const CAPTURE_GAP = 3000;
 const SURVEY_GAP = 1500;
 /** The share of a ship's wait between pings that has to have passed, as messages don't arrive evenly. */
 const PING_SLACK = 0.9;
+/** The least time between two flags from one pilot, in ms. */
+const FLAG_GAP = FLAG_SECONDS * 1000 * PING_SLACK;
 const MINUTE = 60_000;
 
 function finite(value: unknown): number | null {
@@ -395,7 +398,8 @@ export const orbitalVelocity = {
 			notes,
 			talk,
 			helmet,
-			helmets
+			helmets,
+			country
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -416,7 +420,8 @@ export const orbitalVelocity = {
 			notes,
 			talk,
 			helmet,
-			helmets
+			helmets,
+			country
 		});
 
 		function postedAt(system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] {
@@ -933,6 +938,18 @@ export const orbitalVelocity = {
 			);
 		}
 
+		/** Shows a pilot's flag to everyone in their system, themselves included. */
+		function raiseFlag(id: string, account: Account): void {
+			const pilot = pilots.get(id);
+			const { country } = account.save!;
+			if (!country || !pilot?.system || pilot.ship.landed || pilot.ship.jumping) return;
+			if (!due(account, 'flag', FLAG_GAP)) return;
+			room.sendAll(
+				inSystem(pilot.system).map(([other]) => other),
+				{ type: 'flag', id, country }
+			);
+		}
+
 		/** Shows the message beacons in a system to everyone there, or to one pilot. */
 		function sendBeacons(system: string, only?: string): void {
 			const here = [...pilots].flatMap(([id, pilot]) => (pilot.system?.id === system ? [id] : []));
@@ -1363,6 +1380,13 @@ export const orbitalVelocity = {
 						keep(player.id, account, { ...account.save, helmet });
 					return;
 				}
+				if (update.type === 'country') {
+					const country = readCountry(update.country);
+					if (country || update.country === null)
+						keep(player.id, account, { ...account.save, country });
+					return;
+				}
+				if (update.type === 'flag') return raiseFlag(player.id, account);
 				if (update.type === 'who') return room.send(player.id, online());
 				if (update.type === 'trade') return trade(player.id, account, update.good, update.tons);
 				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);

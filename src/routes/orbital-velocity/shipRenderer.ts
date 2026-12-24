@@ -48,6 +48,7 @@ import {
 	uploadShip,
 	type ModelMesh
 } from './modelMesh';
+import { cockpitOf } from './cockpit';
 import { colorLeft, PLAIN_SUNLIGHT, type ShipLight } from './lighting';
 import {
 	MOST_SPOT,
@@ -476,6 +477,8 @@ interface BuiltShip {
 	spinners: (ModelMesh | undefined)[];
 	/** The same for the parts that turn on the deck: one mesh, and where each group ends in it. */
 	turners: ({ mesh: ModelMesh; ends: number[] } | undefined)[];
+	/** The top of its cockpit on the model, found when it first raises a flag. */
+	cockpit?: Hardpoint['at'];
 	heights?: WebGLTexture;
 	/** What other ships are shaded by, made when it's first drawn with shadows on. */
 	outline?: WebGLTexture;
@@ -1241,6 +1244,15 @@ export class ShipRenderer {
 		this.setRotation(ship.angle, this.leaning && !this.wrecks.has(id) ? lean * stats.lean : 0);
 		const [px, py] = this.place([x, y, z]);
 		return [(px * stats.length) / 2, (-py * stats.length) / 2];
+	}
+
+	/** Where the top of a ship's cockpit is on screen, in pixels from the middle of the ship. */
+	cockpit(id: string, ship: ShipState): [number, number] {
+		if (this.state !== 'ready') return [0, 0];
+		const shipClass = this.ships[ship.shipClass];
+		const built = this.builtFor(id, shipClass);
+		built.cockpit ??= cockpitOf(shipClass, built.shape, built.look.colors);
+		return this.spot(id, ship, built.cockpit);
 	}
 
 	/** Where the end of a weapon's barrel is, in pixels from the middle of the ship. `shot` picks one if it has several. */

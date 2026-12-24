@@ -18,6 +18,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { FLEET, readShipName, withStored } from './hangar';
 import { readRounds } from './ammo';
+import { readCountry } from './flags';
 import { readEarned, readHelmet, withEarned } from './helmets';
 import { readEscorts } from './hiredEscorts';
 import { FACTIONS, STARTING_STANDING } from './factions';
@@ -76,6 +77,7 @@ export const NEW_PILOT: PilotSave = {
 	talk: [],
 	helmet: null,
 	helmets: [],
+	country: null,
 	introduced: false
 };
 
@@ -123,6 +125,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		talk: readTalk(value.talk),
 		helmet: readHelmet(value.helmet),
 		helmets: readEarned(value.helmets),
+		country: readCountry(value.country),
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
 	});

@@ -71,6 +71,7 @@
 	import { classLabel, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import { PART_NAMES, partEffects, SHIP_PARTS, type ShipPart } from '$lib/orbitalVelocity/combat';
 	import type {
+		CountryId,
 		EscortOrder,
 		FireMode,
 		GoodId,
@@ -123,6 +124,7 @@
 		onrelease: (port: string) => void;
 		/** Puts on another helmet, or other colors. */
 		onhelmet: (helmet: PilotHelmet) => void;
+		oncountry: (country: CountryId | null) => void;
 		onclose: () => void;
 	}
 
@@ -148,6 +150,7 @@
 		onjettison,
 		onrelease,
 		onhelmet,
+		oncountry,
 		onclose
 	}: Props = $props();
 
@@ -325,7 +328,7 @@
 		</div>
 	{:else if tab === 'pilot'}
 		<div class="mt-4">
-			<PilotTab {pilot} {holdings} onchange={() => (tab = 'helmet')} />
+			<PilotTab {pilot} {holdings} {oncountry} onchange={() => (tab = 'helmet')} />
 		</div>
 	{:else if tab === 'helmet'}
 		<div class="mt-4">

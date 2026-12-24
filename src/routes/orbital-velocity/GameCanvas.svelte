@@ -227,6 +227,7 @@
 	import { Shots, type ShotHit } from './shots';
 	import { Fishing } from './fishing';
 	import { BeaconField } from './beacons';
+	import { Flags } from './flags';
 	import BeaconWindow from './BeaconWindow.svelte';
 	import { Probes } from './probes';
 	import { lodeOf, npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
@@ -509,7 +510,8 @@
 		notes: saved.notes,
 		talk: saved.talk,
 		helmet: saved.helmet,
-		helmets: saved.helmets
+		helmets: saved.helmets,
+		country: saved.country
 	});
 	/** The market and mission board where the ship is landed. */
 	/** The last prices the pilot saw at each port, for the map. */
@@ -657,6 +659,7 @@
 	/** How close to the bobber a click has to be, in pixels on screen. */
 	const BOBBER_REACH = 28;
 	const beacons = new BeaconField();
+	const flags = new Flags();
 	/** How close to a message beacon a click has to be, in pixels on screen. */
 	const BEACON_REACH = 24;
 	/** The beacon that's open, or null for a new one at a place. */
@@ -2837,6 +2840,7 @@
 					{ label: 'Attack target', icon: RADIAL_ICONS.aim, action: sendEscorts }
 				]
 			});
+		items.push({ label: 'Raise flag', icon: RADIAL_ICONS.flag, action: raiseFlag });
 		return items;
 	}
 
@@ -3083,7 +3087,8 @@
 				notes,
 				talk,
 				helmet,
-				helmets
+				helmets,
+				country
 			} = data;
 			const had = holdings.helmets;
 			earned = [...earned, ...helmets.filter((id) => !had.includes(id))];
@@ -3105,12 +3110,15 @@
 				notes,
 				talk,
 				helmet,
-				helmets
+				helmets,
+				country
 			};
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'pinged') {
 			const ship = shown.find(([id]) => id === data.id)?.[1];
 			if (ship && !inHyperspace) pings.send(data.id, ship, data.ping);
+		} else if (data.type === 'flag') {
+			if (!inHyperspace) flags.raise(data.id, data.country);
 		} else if (data.type === 'anomaly') startAnomaly(data.anomaly);
 		else if (data.type === 'beacons') {
 			if (data.system === system.id) beacons.receive(data.beacons);
@@ -3767,6 +3775,25 @@
 		}
 	}
 
+	/** Raises the flag of the pilot's country, for everyone in the system to see. */
+	function raiseFlag() {
+		if (port || jump || inHyperspace || death || flags.isUp(myId)) return;
+		if (!holdings.country)
+			return reply('Pick your country first, on the Pilot tab of your status (C)');
+		if (!sendToServer({ type: 'flag' })) reply('Not connected to the server');
+	}
+
+	/** Where on screen a ship's cockpit is, or null while the ship can't be seen. */
+	function cockpitAt(
+		id: string,
+		onScreen: (place: { x: number; y: number }) => [number, number]
+	): [number, number] | null {
+		const ship = id === myId ? me : shown.find(([other]) => other === id)?.[1];
+		if (!ship || ship.landed || unseen(id)) return null;
+		const [x, y] = ships.cockpit(id, ship);
+		return onScreen({ x: ship.x + x, y: ship.y + y });
+	}
+
 	/** Whether a ship is the one that pings for those of its faction around it: the one that finds the most. */
 	function leadsSearch(id: string, ship: ShipState): boolean {
 		if (combat.isCraft(id)) return false;
@@ -4142,6 +4169,7 @@
 		probes?.clear();
 		fishing.clear();
 		beacons.clear();
+		flags.clear();
 		combat.clear();
 		wrecks.clear();
 		crates.clear();
@@ -6189,8 +6217,10 @@
 					hostile ||
 					down ||
 					combat.wingmateOf(id)
-				)
-					marks.fillText(`${nameOf(id)} · ${kind}`, sx, sy - Math.max(38, length * 0.6 * near));
+				) {
+					const above = Math.max(38, length * 0.6 * near) + flags.heightOf(id, near);
+					marks.fillText(`${nameOf(id)} · ${kind}`, sx, sy - above);
+				}
 				if (id !== targetShip) continue;
 				marks.lineWidth = 2;
 				marks.strokeStyle = mood;
@@ -6293,6 +6323,9 @@
 			if (lodes.length) drawLodes(marks, lodes, onScreen, near, palette.fuel);
 			if (!covered && !inHyperspace && !port)
 				beacons.drawNames(marks, onScreen, near, myId, palette);
+			flags.step(dt);
+			if (!covered && !inHyperspace && !port)
+				flags.draw(marks, (id) => cockpitAt(id, onScreen), near, isCalm());
 
 			const bars = hudBars(palette);
 			const layout = hudLayout(w, h, bars);
@@ -6682,6 +6715,7 @@
 							onjettison={jettison}
 							onrelease={(id) => ask({ type: 'tribute', port: id, step: 'release' })}
 							onhelmet={(helmet) => ask({ type: 'helmet', helmet })}
+							oncountry={(country) => ask({ type: 'country', country })}
 							onclose={() => press(() => (panel = null))}
 						/>
 					{/snippet}

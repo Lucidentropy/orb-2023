@@ -279,6 +279,10 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'introduced'; job: boolean }
 	/** The pilot put on another helmet, or changed its colors. */
 	| { type: 'helmet'; helmet: PilotHelmet }
+	/** The pilot said which country they're from, or took it off again. */
+	| { type: 'country'; country: CountryId | null }
+	/** The pilot raised their country's flag for everyone in the system to see. */
+	| { type: 'flag' }
 	/** An admin starts as a new pilot, with nothing saved. Sent on connecting, before anything else. */
 	| { type: 'trial' }
 	/**
@@ -411,6 +415,7 @@ export type PilotHoldings = Pick<
 	| 'talk'
 	| 'helmet'
 	| 'helmets'
+	| 'country'
 >;
 
 export type OrbitalVelocityServerMessage =
@@ -449,6 +454,8 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'online'; pilots: OnlinePilot[] }
 	/** Another pilot in the same system sent out a radar ping. */
 	| { type: 'pinged'; id: string; ping: PingStats }
+	/** A pilot in the same system raised their flag. The only time anyone is told another pilot's country. */
+	| { type: 'flag'; id: string; country: CountryId }
 	/** An anomaly starts now. */
 	| { type: 'anomaly'; anomaly: Anomaly }
 	/** The whale was called up, which only happens in the Sandbox. */
@@ -494,6 +501,9 @@ export interface OnlinePilot {
 	/** Left out until they've picked one. */
 	helmet?: PilotHelmet;
 }
+
+/** A country in the real world. */
+export type CountryId = 'us' | 'mx' | 'ca' | 'gb';
 
 export type HelmetId =
 	| 'standard'
@@ -1908,6 +1918,8 @@ export interface PilotSave {
 	helmet: PilotHelmet | null;
 	/** The helmets the pilot has earned. They keep them whatever happens to their standing. */
 	helmets: HelmetId[];
+	/** The country the player is from, or null if they haven't said. Others only see it when they raise its flag. */
+	country: CountryId | null;
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
 }

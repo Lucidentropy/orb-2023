@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { COUNTRIES, COUNTRY_IDS } from '$lib/data/orbitalVelocity/flags';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { HELMETS, helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import {
@@ -14,7 +15,7 @@
 	import { LICENSES } from '$lib/data/orbitalVelocity/prices';
 	import { CREDIT_COUNTS, RECORD_GROUPS } from '$lib/data/orbitalVelocity/record';
 	import { surveyCounts } from '$lib/data/orbitalVelocity/survey';
-	import type { License, LicenseId, PilotHoldings } from '$lib/types/orbitalVelocity';
+	import type { CountryId, License, LicenseId, PilotHoldings } from '$lib/types/orbitalVelocity';
 	import type { LanguageId } from '$lib/types/ovLanguages';
 	import HelmetView from './ui/HelmetView.svelte';
 	import Meter from './ui/Meter.svelte';
@@ -25,9 +26,10 @@
 		holdings: PilotHoldings;
 		/** Opens the tab where the helmet is changed. */
 		onchange: () => void;
+		oncountry: (country: CountryId | null) => void;
 	}
 
-	let { pilot, holdings, onchange }: Props = $props();
+	let { pilot, holdings, onchange, oncountry }: Props = $props();
 
 	const licenses = Object.entries(LICENSES) as [LicenseId, License][];
 
@@ -91,6 +93,30 @@
 				<dt>Date</dt>
 				<dd class="tabular-nums">{dateOf(holdings.day)}, day {holdings.day}</dd>
 			</dl>
+			<h3 class="game-heading m-0">Country</h3>
+			<div class="flex flex-wrap gap-2" role="group" aria-label="Country">
+				{#each COUNTRY_IDS as id (id)}
+					<button
+						class="game-btn-secondary inline-flex items-center gap-2"
+						aria-pressed={holdings.country === id}
+						onclick={() => oncountry(id)}
+					>
+						<img src={COUNTRIES[id].flag} alt="" class="h-4 w-auto" />
+						{COUNTRIES[id].name}
+					</button>
+				{/each}
+				<button
+					class="game-btn-secondary"
+					aria-pressed={!holdings.country}
+					onclick={() => oncountry(null)}
+				>
+					Not set
+				</button>
+			</div>
+			<p class="m-0 text-sm text-orb-muted">
+				Where you’re from in real life, if you want to say. Other players only find out when you
+				raise your flag, and only those in the same system.
+			</p>
 		</section>
 
 		<section class="m-0 flex flex-col gap-3">

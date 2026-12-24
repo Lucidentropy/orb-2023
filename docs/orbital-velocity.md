@@ -124,6 +124,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | Helmets: names, what earns them, who wears which, colors that go together, random ones, reading saved ones | `src/lib/data/orbitalVelocity/helmets.ts` |
 | Helmet models, and the shapes they're built from | `src/routes/orbital-velocity/helmetModels.ts`, `helmetModelsRare.ts` (first earned ones and the reserved ones), `helmetModelsDeeds.ts`, `helmetModelsFactions.ts`, `helmetModelsCrews.ts` (made for a line of work), `helmetParts.ts`, `helmetForms.ts` |
 | Helmet drawing, the portrait, and the tab to pick one | `src/routes/orbital-velocity/helmetRenderer.ts`, `ui/HelmetView.svelte`, `ui/PilotShot.svelte`, `HelmetTab.svelte` |
+| Country flags: the countries, drawing them, and where a ship's cockpit is | `src/lib/data/orbitalVelocity/flags.ts`, `src/routes/orbital-velocity/flags.ts`, `cockpit.ts` |
 | Ship status window (C) | `src/routes/orbital-velocity/ShipStatus.svelte`, `WeaponsTab.svelte`, `PilotTab.svelte`, `ui/AmmoIcon.svelte` |
 | Ammunition list and rearming, in the status window and in port | `src/routes/orbital-velocity/Ammunition.svelte` |
 | What each weapon fires, round counts and prices | `src/lib/data/orbitalVelocity/ammo.ts` |
@@ -561,6 +562,15 @@ EV has nothing like this. Helmets are the main way to tell who someone is. A pil
 - **In a hail or when hiring:** `PilotShot` shows them in their seat, as a camera in the cockpit would, beside the ship and what they say.
 - **Showing one:** `HelmetView`, with `live` for one that looks around, follows the pointer and turns when dragged. Models are built one at a time with a frame between them (`ready`), as each takes up to 0.2 seconds. All of them are drawn on one hidden WebGL canvas and copied over, as a page can only have a few contexts. It's let go 10 seconds after the last portrait closes. Without WebGL the box stays empty.
 - **Adding a helmet:** its ID in `HelmetId`, a name and a line in `HELMETS`, and a function in `DESIGNS`. Most of a helmet is a `Form`, which says how far the surface is from the middle in each direction, with `plate`, `trimOn` and `seated` to lay visors, edges and fittings on it. Its sides are about 1 from the middle, the bottom about 0.9 below it, and nothing goes over 1.8 up or it leaves the picture.
+
+## Country flags
+
+- **Picking one:** Country on the Pilot tab of the status window. It's the player's real country, so it's optional and starts out as not set. The client sends `{ type: 'country', country }`, with null to take it off, and the server keeps it as `country` in `PilotSave`.
+- **Who can see it:** nobody, until the pilot raises the flag. It isn't in the `ships` or `online` messages. Raising it sends `{ type: 'flag', id, country }` to everyone in the system, the pilot included, so nothing shows without a connection.
+- **Raising it:** Raise flag in the radial menu (Q), in flight. A pilot can't raise it again until it's down (`FLAG_SECONDS`), which the server checks too.
+- **How it looks:** `Flags` draws it on the overlay canvas. The pole swings up like the flag on a mailbox, the flag flies for about three seconds, and it drops again. With calm effects it fades in and out instead.
+- **Where it stands:** `cockpitOf` finds the largest piece of glass on a ship's model, or the highest window on ships from 200 px long. Ships with larger glass elsewhere are listed in `PLACED`.
+- **Adding a country:** its ID in `CountryId`, an entry in `COUNTRIES`, and an SVG in `static/images/orbital-velocity/flags/`.
 
 ## Surveying planets
 
