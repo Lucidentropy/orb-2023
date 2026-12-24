@@ -6379,7 +6379,7 @@
 						? activity.line
 							? `Claude: ${activity.line}`
 							: `Pilot: ${account.name}`
-						: 'You need a Clan Orb account to play.'}
+						: 'You need a Clan Orb account to play!'}
 			behind={!!panel}
 			counted={rights.play}
 			calm={options.current.reducedMotion ?? deviceWantsCalm()}
