@@ -258,7 +258,7 @@
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
 	import { beaconSpot } from '$lib/data/orbitalVelocity/beacons';
 	import { cantTake, fill, fishFits, roomFor } from '$lib/data/orbitalVelocity/missions';
-	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
+	import { formatCredits, GOOD_IDS, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { holdEvents } from '$lib/data/orbitalVelocity/systemEvents';
 	import { effectsIn, interferenceIn } from '$lib/data/orbitalVelocity/conditions';
@@ -316,6 +316,8 @@
 	import Shipyard from './Shipyard.svelte';
 	import ShipStatus, { type ShipNow, type StatusTab } from './ShipStatus.svelte';
 	import ShipTuner from './ShipTuner.svelte';
+	import RadialMenu from './RadialMenu.svelte';
+	import { RADIAL_ICONS, type RadialItem } from './radialMenu';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import SystemMap from './SystemMap.svelte';
 	import TestShips from './TestShips.svelte';
@@ -568,6 +570,14 @@
 		title: string;
 		items: SpaceMenuItem[];
 	} | null>(null);
+	let radial = $state.raw<{
+		at: { x: number; y: number } | null;
+		items: RadialItem[];
+		held: boolean;
+	} | null>(null);
+	$effect(() => {
+		if (!mayOpenRadial()) radial = null;
+	});
 	let target = $state.raw<SystemObject | null>(null);
 	/** The ID of a targeted ship. Either this or `target` is null. */
 	let targetShip: string | null = null;
@@ -2368,8 +2378,8 @@
 	}
 
 	/** P: a probe at the planet under the mouse, where the mouse is, or else at the targeted planet. */
-	function probeAhead() {
-		const spot = pointer && toSystem(pointer.x, pointer.y);
+	function probeAhead(at = pointer) {
+		const spot = at && toSystem(at.x, at.y);
 		const under = spot && planetNear(spot.x, spot.y);
 		if (under && spot) return launchProbe(under, spot);
 		if (canSurvey(target)) return launchProbe(target);
@@ -2778,6 +2788,74 @@
 				? nameOf(other)
 				: (object?.name ?? (rock ? 'Asteroid' : 'Open space'));
 		if (items.length) spaceMenu = { x, y, title, items };
+	}
+
+	/** What the radial menu offers, for things that are done less often. The most common come first. */
+	function radialItems(at: { x: number; y: number } | null): RadialItem[] {
+		const fitted = effectsOf(ownShip);
+		const goods = GOOD_IDS.filter((good) => holdings.cargo[good]);
+		const items: RadialItem[] = [
+			{
+				label: 'Jettison cargo',
+				icon: RADIAL_ICONS.crate,
+				disabled: !goods.length,
+				note: goods.length ? undefined : 'Nothing to jettison',
+				items: goods.map((good) => ({
+					label: GOODS[good].name,
+					icon: RADIAL_ICONS.crate,
+					note: `Drop all ${holdings.cargo[good]} t`,
+					action: () => jettison(good)
+				}))
+			}
+		];
+		if (EVERYONE_FADES || fitted.fade || fitted.cloak)
+			items.push({
+				label: !fitted.cloak ? 'Fade' : cloak.on ? 'Drop cloak' : 'Cloak',
+				icon: RADIAL_ICONS.cloak,
+				action: fadeOut
+			});
+		if (fitted.coolantFlush)
+			items.push({ label: 'Vent heat', icon: RADIAL_ICONS.vent, action: flushCoolant });
+		if (fitted.probes)
+			items.push({ label: 'Survey probe', icon: RADIAL_ICONS.probe, action: () => probeAhead(at) });
+		if (fitted.fishing)
+			items.push({
+				label: 'Cast line',
+				icon: RADIAL_ICONS.fish,
+				action: () => castLine(at ? toSystem(at.x, at.y) : undefined)
+			});
+		if (escorts.length)
+			items.push({
+				label: 'Escorts',
+				icon: RADIAL_ICONS.escorts,
+				items: [
+					...ESCORT_ORDERS.map(({ id, label }) => ({
+						label,
+						icon: RADIAL_ICONS.escorts,
+						note: id === escortOrder ? 'Their orders now' : undefined,
+						action: () => setEscortOrder(id)
+					})),
+					{ label: 'Attack target', icon: RADIAL_ICONS.aim, action: sendEscorts }
+				]
+			});
+		return items;
+	}
+
+	function mayOpenRadial() {
+		if (port || inHyperspace || menuOpen || mapOpen || deathReport) return false;
+		return !panel || panel === 'sandbox';
+	}
+
+	function openRadial(keyDown: boolean) {
+		if (!mayOpenRadial() || jump) return;
+		drag = held = null;
+		spaceMenu = null;
+		radial = { at: pointer, items: radialItems(pointer), held: keyDown };
+	}
+
+	function closeRadial() {
+		radial = null;
+		focusGame();
 	}
 
 	function closeSpaceMenu() {
@@ -4008,7 +4086,7 @@
 		boosting = false;
 		drag = null;
 		autopilot = null;
-		spaceMenu = null;
+		spaceMenu = radial = null;
 	}
 
 	/** Only two systems are ever kept, as each takes a lot of memory on the graphics card. */
@@ -5087,7 +5165,7 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, Y, B, F, G, E, R, T, P, X, V, N, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, Y, B, F, G, E, R, T, P, X, V, Q, N, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (intro) return false;
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
@@ -5106,6 +5184,7 @@
 			p: probeAhead,
 			x: () => castLine(pointer ? toSystem(pointer.x, pointer.y) : undefined),
 			v: flushCoolant,
+			q: () => openRadial(true),
 			n: targetHostile,
 			c: () => toggleStatus('ship'),
 			i: () => toggleStatus('missions'),
@@ -6448,6 +6527,9 @@
 		{#if spaceMenu}
 			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />
 		{/if}
+		{#if radial}
+			<RadialMenu {...radial} key="q" onclose={closeRadial} />
+		{/if}
 	</div>
 	<div
 		class={[
@@ -6853,6 +6935,7 @@
 			<button class="game-btn-secondary" onclick={hailTarget}>Hail</button>
 			<button class="game-btn-secondary" onclick={() => press(land)}>Land</button>
 			<button class="game-btn-secondary" onclick={startJump}>Jump</button>
+			<button class="game-btn-secondary" onclick={() => openRadial(false)}>More</button>
 		</div>
 		<div class="flex flex-wrap justify-end gap-2">
 			<button

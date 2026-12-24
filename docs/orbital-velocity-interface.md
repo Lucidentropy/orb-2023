@@ -187,6 +187,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `ScreenHeader` | The title, hint and ✕ of a full-screen viewer |
 | `TunePanel` | A tool's sidebar with a picker, Save, Reset and Randomize |
 | `TuneTabs` | Tabs, with a count on each if wanted. Left and right move between them |
+| `RadialMenu` | The ring of less common actions, opened with Q around the pointer |
 | `Segmented` | Two to four choices where one is always on (quality, view angle) |
 | `Toggle` | A switch (applies at once) or a box (saved with the rest), with its label |
 | `TuneSlider` | A number: label, slider, exact value and unit in one row |

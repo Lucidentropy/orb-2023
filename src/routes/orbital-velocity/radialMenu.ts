@@ -1,0 +1,65 @@
+/** One thing in the radial menu: an action, or a ring of more things. */
+export interface RadialItem {
+	label: string;
+	/** An SVG path on a 24 by 24 grid, such as one from `RADIAL_ICONS`. */
+	icon?: string;
+	/** A few words in the middle of the ring while it's pointed at. */
+	note?: string;
+	/** Can't be used just now. The note says why. */
+	disabled?: boolean;
+	action?: () => void;
+	items?: RadialItem[];
+}
+
+export const RADIAL_ICONS = {
+	crate: 'M3 5h18v14H3zM5 7v10h14V7zM7 8.5h2v7H7zM11 8.5h2v7h-2zM15 8.5h2v7h-2z',
+	cloak:
+		'M12 4c5 0 8.5 4 10 8-1.5 4-5 8-10 8S3.5 16 2 12c1.5-4 5-8 10-8zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3.5 2L22 20.5 20.5 22 2 3.5z',
+	vent: 'M11 1h2v5l3-3 1.5 1.5L13 9v2h2l4.5-4.5L21 8l-3 3h5v2h-5l3 3-1.5 1.5L15 13h-2v2l4.5 4.5L16 21l-3-3v5h-2v-5l-3 3-1.5-1.5L11 15v-2H9l-4.5 4.5L3 16l3-3H1v-2h5L3 8l1.5-1.5L9 11h2V9L6.5 4.5 8 3l3 3z',
+	probe:
+		'M12 2a3 3 0 0 1 3 3v3h-6V5a3 3 0 0 1 3-3zM9 9.5h6V13H9zM2 9h5v4H2zM17 9h5v4h-5zM11 14.5h2V18h-2zM6 19.5h12V22H6z',
+	fish: 'M2 6l5 4c2-2.5 4.5-4 8-4 3.5 0 6 3 7 6-1 3-3.5 6-7 6-3.5 0-6-1.5-8-4l-5 4 2-6zM16.5 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
+	escorts: 'M12 2l4 9-4-2-4 2zM5 12l4 9-4-2-4 2zM19 12l4 9-4-2-4 2z',
+	aim: 'M11 1h2v4.1A7 7 0 0 1 18.9 11H23v2h-4.1A7 7 0 0 1 13 18.9V23h-2v-4.1A7 7 0 0 1 5.1 13H1v-2h4.1A7 7 0 0 1 11 5.1zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
+	more: 'M3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4z'
+};
+
+/** The ring in pixels: where it starts and ends, and where its labels sit. */
+export const RING = { inner: 58, outer: 160, label: 110 };
+/** The most a ring holds, one for each of the keys 1 to 8, and the fewest places it's cut into. */
+export const MOST = 8;
+const FEWEST = 4;
+
+export const placesFor = (count: number) => Math.max(FEWEST, count);
+
+/** Which place a pointer this far from the middle is in, or null inside the ring. The first is at the top. */
+export function placeAt(dx: number, dy: number, places: number): number | null {
+	if (Math.hypot(dx, dy) < RING.inner) return null;
+	const turn = Math.atan2(dx, -dy) / (Math.PI * 2);
+	return ((Math.round(turn * places) % places) + places) % places;
+}
+
+/** Where the middle of a place is from the middle of the ring. */
+export function spotOf(place: number, places: number, far = RING.label): [x: number, y: number] {
+	const angle = (place / places) * Math.PI * 2;
+	return [Math.sin(angle) * far, -Math.cos(angle) * far];
+}
+
+/** The outline of a place, with a gap to the ones beside it. */
+export function wedge(place: number, places: number, gap = 4): string {
+	const at = (far: number, side: number) => {
+		const angle = (place / places) * Math.PI * 2 + side * (Math.PI / places - gap / 2 / far);
+		return `${(Math.sin(angle) * far).toFixed(2)} ${(-Math.cos(angle) * far).toFixed(2)}`;
+	};
+	const { inner, outer } = RING;
+	return `M${at(outer, -1)}A${outer} ${outer} 0 0 1 ${at(outer, 1)}L${at(inner, 1)}A${inner} ${inner} 0 0 0 ${at(inner, -1)}Z`;
+}
+
+/** Puts whatever doesn't fit in one ring under More. */
+export function fitted(items: RadialItem[]): RadialItem[] {
+	if (items.length <= MOST) return items;
+	return [
+		...items.slice(0, MOST - 1),
+		{ label: 'More', icon: RADIAL_ICONS.more, items: items.slice(MOST - 1) }
+	];
+}

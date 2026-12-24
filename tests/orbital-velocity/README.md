@@ -39,6 +39,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `helmets.mjs`     | Random, saved and named pilots' helmets, who sees them, and models that are whole and fit the picture              |
 | `page.mjs`        | Page loading, signed-in and anonymous title screens, port services, shipyard and outfitter controls               |
 | `sandbox.mjs`     | Sandbox commands that set the law, owner, events, pilot and ship, saved setups, and a game's answer to `play`      |
+| `radial.mjs`      | The radial menu: which place is pointed at, and what goes under More when a ring is full                             |
 | `beacons.mjs`     | Message beacons: allowed text, limits, storage, who can remove one, who sees them and reading them out            |
 | `projects.mjs`    | Derelict stations, deliveries from different pilots adding up, what opens after the last one, and saving them      |
 | `fishing.mjs`     | When a fishing line bites, clicks in time, early and late, how far it reaches, and space fish in the hold          |

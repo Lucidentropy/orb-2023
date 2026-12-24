@@ -83,6 +83,11 @@
 						'Launch survey probes at the planet under the mouse, or at the targeted one, if you have them fitted.'
 				},
 				{
+					keys: ['Q'],
+					action:
+						'Open a ring of things you do less often, such as jettisoning cargo or giving escorts orders. Click one or press its number. Or hold Q, point at one and let go.'
+				},
+				{
 					keys: ['X'],
 					action:
 						'Cast a fishing line toward the mouse, if you have a fishing rig fitted. Click the bobber when something drags it off.'
