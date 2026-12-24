@@ -13,7 +13,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 
 /** What's written by hand for each ship. The rest is tuned in the game and kept in the JSON files. */
-export type ShipDesign = Omit<ShipClass, keyof ShipTuning>;
+export type ShipDesign = Omit<ShipClass, keyof ShipTuning | 'meters'>;
 
 type Paint = ModelPart['color'];
 type Point = [number, number, number];

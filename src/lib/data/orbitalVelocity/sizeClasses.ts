@@ -1,15 +1,15 @@
 import type { ShipClass, SizeClassId } from '$lib/types/orbitalVelocity';
 
 /**
- * How big a kind of ship is, and what that means in the game. A ship's class follows from its
- * length, so making a ship longer in Tune ship moves it up a class. New sizes go at the end.
+ * How big a kind of ship is, and what that means in the game. A ship's class follows from its real
+ * length in `shipMeters.ts`, not from how big it's drawn. New sizes go at the end.
  */
 export interface SizeClass {
 	id: SizeClassId;
 	/** What it goes by on mission boards, from A for the smallest. */
 	letter: string;
 	name: string;
-	/** Ships shorter than this, and at least as long as the class before, are in it. */
+	/** Ships shorter than this in meters, and at least as long as the class before, are in it. */
 	below: number;
 	/** Whether it lands itself, or sends a shuttle down and stays where it is. */
 	lands: 'itself' | 'shuttle';
@@ -26,7 +26,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 		id: 'small',
 		letter: 'A',
 		name: 'Small craft',
-		below: 75,
+		below: 30,
 		lands: 'itself',
 		landingReach: 0,
 		sideThrusters: 0,
@@ -37,7 +37,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 		id: 'light',
 		letter: 'B',
 		name: 'Light',
-		below: 150,
+		below: 70,
 		lands: 'itself',
 		landingReach: 0,
 		sideThrusters: 0,
@@ -47,23 +47,23 @@ export const SIZE_CLASSES: SizeClass[] = [
 		id: 'medium',
 		letter: 'C',
 		name: 'Medium',
-		below: 350,
+		below: 250,
 		lands: 'itself',
 		landingReach: 0,
 		sideThrusters: 1,
 		description:
-			'Liners, freighters, destroyers and cruisers. Crews of dozens, with retro thrusters.'
+			'Freighters, frigates, destroyers and cruisers. Crews of dozens, with retro thrusters.'
 	},
 	{
 		id: 'heavy',
 		letter: 'D',
 		name: 'Heavy',
-		below: 700,
+		below: 600,
 		lands: 'shuttle',
 		landingReach: 1,
 		sideThrusters: 2,
 		description:
-			'Bulk haulers and battlecruisers: slow to turn, and too big for docks, so they send a shuttle down.'
+			'Cruise liners, bulk haulers and battlecruisers: slow to turn, and too big for docks, so they send a shuttle down.'
 	},
 	{
 		id: 'capital',
@@ -91,9 +91,17 @@ export const SIZE_CLASSES: SizeClass[] = [
 /** How long a big ship's shuttle takes to go down or come back up. */
 export const SHUTTLE_SECONDS = 2.4;
 
-/** The class of a ship, from how long it is now. */
-export function sizeClassOf({ stats }: Pick<ShipClass, 'stats'>): SizeClass {
-	return SIZE_CLASSES.find(({ below }) => stats.length < below) ?? SIZE_CLASSES.at(-1)!;
+/** The lengths of the ships in a class, for labels: "30 to 70 m". */
+export function classRange({ below }: SizeClass): string {
+	const from = SIZE_CLASSES[SIZE_CLASSES.findIndex((other) => other.below === below) - 1]?.below;
+	if (!from) return `Under ${below} m`;
+	if (below === Infinity) return `${from.toLocaleString('en-US')} m and up`;
+	return `${from.toLocaleString('en-US')} to ${below.toLocaleString('en-US')} m`;
+}
+
+/** The class of a ship, from its real length. */
+export function sizeClassOf({ meters }: Pick<ShipClass, 'meters'>): SizeClass {
+	return SIZE_CLASSES.find(({ below }) => meters < below) ?? SIZE_CLASSES.at(-1)!;
 }
 
 /** A class with its letter, for labels: "Class A · Small craft". */
@@ -110,16 +118,16 @@ export const shortClassTag = (id: SizeClassId | null) =>
 	id ? `Class ${sizeClassById(id).letter}` : 'Any ship';
 
 /** Whether a ship is big enough for work meant for a class. */
-export const bigEnough = (ship: Pick<ShipClass, 'stats'>, id: SizeClassId) =>
+export const bigEnough = (ship: Pick<ShipClass, 'meters'>, id: SizeClassId) =>
 	SIZE_CLASSES.indexOf(sizeClassOf(ship)) >= SIZE_CLASSES.indexOf(sizeClassById(id));
 
 /** Whether a ship is too big to land, and sends its shuttle down instead. */
-export const sendsShuttle = (ship: Pick<ShipClass, 'stats'>) =>
+export const sendsShuttle = (ship: Pick<ShipClass, 'meters'>) =>
 	sizeClassOf(ship).lands === 'shuttle';
 
 /** How far past a port's edge, as a share of its length, a ship that sends a shuttle stops. */
 const STAND_OFF = 0.75;
 
 /** How far from the middle of a port a ship stops to land there: on it, or well clear if it sends a shuttle. */
-export const landingRoom = (ship: Pick<ShipClass, 'stats'>, port: { radius: number }) =>
+export const landingRoom = (ship: Pick<ShipClass, 'stats' | 'meters'>, port: { radius: number }) =>
 	sendsShuttle(ship) ? port.radius + ship.stats.length * STAND_OFF : 0;

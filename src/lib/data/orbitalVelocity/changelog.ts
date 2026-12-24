@@ -19,7 +19,8 @@ export const CHANGELOG: Release[] = [
 			'Rockets and missiles you’ve fired stay fired when you go back to the title screen.',
 			'You can’t jump while your shuttle is on its way down.',
 			'The title screen loads faster, and big stations take less work to draw.',
-			'Phones and tablets start on Low graphics. You can change that under Options.'
+			'Phones and tablets start on Low graphics. You can change that under Options.',
+			'Ships are closer to their real sizes next to a person. The Liner is a giant cruise ship now and needs a Heavy ship license, while the Kestrel counts as small craft. Human Height in the shipyard shows the difference.'
 		]
 	},
 	{

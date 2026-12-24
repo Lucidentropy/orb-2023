@@ -77,7 +77,7 @@ export const CLASS_WORK: Record<SizeClassId, ClassWork> = {
 		tons: [80, 400],
 		parties: [
 			{ share: 0.75, size: [12, 45] },
-			{ share: 0.25, size: [60, 250] }
+			{ share: 0.25, size: [50, 80] }
 		],
 		crew: [10, 25],
 		squads: [
@@ -93,7 +93,10 @@ export const CLASS_WORK: Record<SizeClassId, ClassWork> = {
 		fee: 12000,
 		perJump: 12000,
 		tons: [400, 1500],
-		parties: [{ share: 1, size: [40, 110] }],
+		parties: [
+			{ share: 0.75, size: [40, 110] },
+			{ share: 0.25, size: [120, 380] }
+		],
 		crew: [25, 45],
 		squads: [
 			{ squad: 'warband', pay: 95000, favor: 18 },

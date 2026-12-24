@@ -35,7 +35,7 @@
 		techOf,
 		tradeInOf
 	} from '$lib/data/orbitalVelocity/prices';
-	import { METER } from '$lib/data/orbitalVelocity/humanHeight';
+	import { humanHeight, metersLong } from '$lib/data/orbitalVelocity/humanHeight';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import { systemOf } from '$lib/data/orbitalVelocity/goods';
 	import { classesNamed } from '$lib/data/orbitalVelocity/systemClasses';
@@ -350,6 +350,7 @@
 				wall={maker.name}
 				light={colorOf(ship.maker)}
 				length={ship.stats.length}
+				meters={ship.meters}
 				height={sides ? { above: sides.top, below: sides.bottom } : undefined}
 				paused={measuring}
 				draw={(ctx, size, angle, tilt) => preview(ctx, ship, size, angle, 'showroom', tilt)}
@@ -413,7 +414,7 @@
 							Tier {ship.tier}
 							<div class="w-14"><Blocks lit={ship.tier} of={tiers} /></div>
 						</div>
-						<span class="game-tag">{Math.round(ship.stats.length / METER)} m long</span>
+						<span class="game-tag">{metersLong(ship)} long</span>
 						{#if mine}
 							<span class="game-tag">Your ship</span>
 						{:else if kept?.stored}
@@ -447,6 +448,7 @@
 					<HumanHeight
 						inset
 						name={ship.name}
+						human={humanHeight(ship)}
 						{measure}
 						{print}
 						onclose={() => (measuring = false)}

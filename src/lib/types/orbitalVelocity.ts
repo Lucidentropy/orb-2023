@@ -2318,6 +2318,8 @@ export interface ShipClass {
 	 * see it in the game, but it's on the Ships poster.
 	 */
 	purpose?: string;
+	/** How long it really is, in meters, from `shipMeters.ts`. `stats.length` is how big it's drawn. */
+	meters: number;
 	stats: ShipStats;
 	exhaust: ShipExhaust;
 	look: ShipLook;

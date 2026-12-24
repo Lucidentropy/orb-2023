@@ -1,3 +1,4 @@
+import { metersLong } from '$lib/data/orbitalVelocity/humanHeight';
 import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 import type { ShipClass } from '$lib/types/orbitalVelocity';
 import {
@@ -74,7 +75,7 @@ function captionOf({ ship, lead }: PosterShip): string[] {
 	].filter(Boolean);
 	return [
 		lead ? `${lead} escort` : SHIP_MAKERS[ship.maker].name,
-		`Length ${number(stats.length)}  ·  Speed ${number(stats.maxSpeed)}`,
+		`Length ${metersLong(ship)}  ·  Speed ${number(stats.maxSpeed)}`,
 		`Shield ${number(specs.shield)}  ·  Hull ${number(specs.health)}`,
 		[...(arms.length ? arms : ['Unarmed']), `${number(specs.cargo)} t cargo`].join('  ·  ')
 	];

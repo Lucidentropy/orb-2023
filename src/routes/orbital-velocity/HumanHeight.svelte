@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { HUMAN_HEIGHT } from '$lib/data/orbitalVelocity/humanHeight';
 	import type { Pose, Reach } from './shipReach';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Human from './ui/Human.svelte';
 
 	interface Props {
 		name: string;
+		/** How tall a person is next to it, in the units of its length. */
+		human: number;
 		/** Measures the ship posed `as`, with `detail` pixels to its length. */
 		measure: (as: Pose, detail: number) => Reach;
 		/** Draws the ship posed `as` onto `canvas`, at `scale` pixels a unit. */
@@ -16,7 +17,7 @@
 		onclose: () => void;
 	}
 
-	let { name, measure, print, inset = false, onclose }: Props = $props();
+	let { name, human, measure, print, inset = false, onclose }: Props = $props();
 
 	const LEVEL = Math.PI / 2;
 	/**
@@ -66,25 +67,25 @@
 
 	const wide = $derived(reach.left + reach.right);
 	const tall = $derived(reach.top + reach.bottom);
-	const gap = HUMAN_HEIGHT * 0.6;
+	const gap = $derived(human * 0.6);
 
 	/** Pixels a unit, so that the person and the ship both fit. */
 	const unit = $derived(
 		Math.max(
 			0,
 			Math.min(
-				(width - PAD.left - PAD.right) / (HUMAN_HEIGHT + gap + wide),
-				(height - PAD.top - PAD.bottom) / Math.max(tall, HUMAN_HEIGHT)
+				(width - PAD.left - PAD.right) / (human + gap + wide),
+				(height - PAD.top - PAD.bottom) / Math.max(tall, human)
 			)
 		)
 	);
-	const person = $derived(HUMAN_HEIGHT * unit);
+	const person = $derived(human * unit);
 	/** Where the ship's left side and the ground are, in pixels. */
 	const start = $derived(
-		PAD.left + (width - PAD.left - PAD.right - (HUMAN_HEIGHT + gap + wide) * unit) / 2
+		PAD.left + (width - PAD.left - PAD.right - (human + gap + wide) * unit) / 2
 	);
 	const ground = $derived(
-		PAD.top + (height - PAD.top - PAD.bottom + Math.max(tall, HUMAN_HEIGHT) * unit) / 2
+		PAD.top + (height - PAD.top - PAD.bottom + Math.max(tall, human) * unit) / 2
 	);
 	const personLeft = $derived(start + (wide + gap) * unit);
 	const grid = $derived.by(() => {
@@ -94,7 +95,7 @@
 	});
 
 	const heights = (units: number) =>
-		(units / HUMAN_HEIGHT).toLocaleString('en-US', { maximumFractionDigits: 1 });
+		(units / human).toLocaleString('en-US', { maximumFractionDigits: 1 });
 
 	$effect(() => {
 		if (canvas && unit) print(canvas, reach, unit * (window.devicePixelRatio || 1), view.pose);

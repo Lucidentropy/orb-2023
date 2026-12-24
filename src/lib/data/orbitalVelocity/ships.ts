@@ -58,6 +58,7 @@ import { BULK_HAULER, PATHFINDER } from './ringShips';
 import shipExhaust from './shipExhaust.json';
 import shipFlags from './shipFlags.json';
 import shipLooks from './shipLooks.json';
+import { SHIP_METERS } from './shipMeters';
 import type { ShipDesign } from './shipParts';
 import shipSpecs from './shipSpecs.json';
 import shipStats from './shipStats.json';
@@ -124,6 +125,7 @@ function shipClass(design: ShipDesign): ShipClass {
 	const saved = (shipLooks as unknown as Record<ShipClassId, SavedShipLook>)[id];
 	return {
 		...design,
+		meters: SHIP_METERS[id],
 		stats: shipStats[id],
 		exhaust: shipExhaust[id] as ShipExhaust,
 		look: {

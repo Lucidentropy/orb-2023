@@ -9,10 +9,11 @@
 	import { fade, fly } from 'svelte/transition';
 	import { codexSections } from '$lib/data/orbitalVelocity/codex';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { humanHeight, metersLong } from '$lib/data/orbitalVelocity/humanHeight';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
 	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import { SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import { classRange, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type { ShipClassId, ShipState } from '$lib/types/orbitalVelocity';
 	import { isCalm } from './graphics';
 	import { nextFrame } from './pause';
@@ -112,7 +113,7 @@
 				({ ship }) =>
 					!!(ship.escortOf ? (SHIPS[ship.escortOf] ?? ship) : ship).special === special
 			)
-			.sort((a, b) => a.ship.stats.length - b.ship.stats.length)
+			.sort((a, b) => a.ship.meters - b.ship.meters)
 	);
 	type Slot = (typeof slots)[number];
 	/** What each ship is for, by its ID. */
@@ -228,16 +229,11 @@
 			...shown.map(roomFor)
 		);
 		let y = 0;
-		SIZE_CLASSES.forEach(({ id, name, below }, at) => {
+		SIZE_CLASSES.forEach((sizeClass) => {
+			const { id, name } = sizeClass;
 			const members = shown.filter((i) => sizeClassOf(slots[i].ship).id === id);
 			if (!members.length) return;
-			const from = SIZE_CLASSES[at - 1]?.below;
-			const lengths = !from
-				? `Under ${below}`
-				: below === Infinity
-					? `${from.toLocaleString('en-US')} and up`
-					: `${from.toLocaleString('en-US')} to ${below.toLocaleString('en-US')}`;
-			groups.push({ id, name, lengths, x: GAP, y, width: most });
+			groups.push({ id, name, lengths: classRange(sizeClass), x: GAP, y, width: most });
 			y = fill(members, GAP, most, y + HEADING) + BETWEEN;
 		});
 		return { width: most + GAP * 2, height: y - BETWEEN, places, groups };
@@ -324,7 +320,7 @@
 	const facts = $derived(
 		slot
 			? [
-					['Length', slot.ship.stats.length.toLocaleString('en-US')],
+					['Length', metersLong(slot.ship)],
 					...slot.entry.facts.filter(([label]) =>
 						['Flies with', 'Escorts', 'Tier', 'Price', 'Retro thrusters'].includes(label)
 					),
@@ -967,7 +963,7 @@
 			dragging ? 'cursor-grabbing' : 'cursor-grab'
 		]}
 		role="group"
-		aria-label="Every ship at the same scale, grouped by size class"
+		aria-label="Every ship at the size it flies at, grouped by size class"
 		{onwheel}
 		{onpointerdown}
 		{onpointermove}
@@ -1019,7 +1015,7 @@
 						style:top="{y - top}px"
 						style:width="{room}px"
 						style:height="{top + bottom + under}px"
-						aria-label="{entry.name}, {sizeClassOf(ship).name}, {ship.stats.length} long{lead
+						aria-label="{entry.name}, {sizeClassOf(ship).name}, {metersLong(ship)} long{lead
 							? `, escort of the ${lead}`
 							: ''}{ship.special ? ', special' : ''}"
 						aria-pressed={picked === i}
@@ -1102,7 +1098,7 @@
 				? 'Loading…'
 				: picked !== null
 					? 'Drag to turn the ship, scroll to zoom.'
-					: `Every ship at the same scale. Each square is ${SQUARE} across. Drag to move, scroll to zoom.`)}
+					: 'Every ship at the size it flies at, where big ones are shrunk the most. Drag to move, scroll to zoom.')}
 		alert={!!trouble}
 		{onclose}
 	>
@@ -1201,6 +1197,7 @@
 	{#if measuring && slot && picked !== null}
 		<HumanHeight
 			name={slot.entry.name}
+			human={humanHeight(slot.ship)}
 			measure={measurePicked}
 			print={printPicked}
 			onclose={() => (measuring = false)}

@@ -53,7 +53,7 @@
 		"acceleration": 130,
 		"turnRate": 1.4835,
 		"lean": 0.25,
-		"length": 88
+		"length": 96
 	},
 	"light-freighter": {
 		"maxSpeed": 290,
@@ -109,7 +109,7 @@
 		"acceleration": 220,
 		"turnRate": 1.7453,
 		"lean": 0.35,
-		"length": 112
+		"length": 122
 	},
 	"lancet": {
 		"maxSpeed": 440,
@@ -130,21 +130,21 @@
 		"acceleration": 85,
 		"turnRate": 0.7854,
 		"lean": 0.12,
-		"length": 184
+		"length": 204
 	},
 	"liner": {
 		"maxSpeed": 340,
 		"acceleration": 95,
 		"turnRate": 0.6981,
 		"lean": 0.15,
-		"length": 190
+		"length": 240
 	},
 	"tanker": {
 		"maxSpeed": 240,
 		"acceleration": 62,
 		"turnRate": 0.5934,
 		"lean": 0.12,
-		"length": 200
+		"length": 220
 	},
 	"heavy-freighter": {
 		"maxSpeed": 220,

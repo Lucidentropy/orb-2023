@@ -19,7 +19,7 @@ import { LANGUAGES, SPEECH } from './languages';
 import { RELATIONS } from './law';
 import { factionOf } from './regions';
 import { SHIP_MAKERS } from './makers';
-import { classLabel, classTag, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
+import { classLabel, classRange, classTag, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { outfitClass } from './systemClasses';
 import { CARGO_GROUPS, SPECIALTY_ROOM } from './cargoGroups';
 import { OUTFIT_GROUPS, WEAPON_GROUPS, MOUNTS, OUTFITS } from './outfits';
@@ -234,14 +234,14 @@ export function codexSections(admin = false): CodexSection[] {
 			id: 'ships',
 			title: 'Ships',
 			entries: ships.map(
-				({ id, name, description, purpose, maker, tier, specs, stats, flags }) => ({
+				({ id, name, description, purpose, maker, tier, meters, specs, stats, flags }) => ({
 					id,
 					name,
 					description,
 					edit: 'ship',
 					values: { name, description, tier, maker, ...(admin && purpose ? { purpose } : {}) },
 					facts: [
-						['Class', classLabel(sizeClassOf({ stats }))],
+						['Class', classLabel(sizeClassOf({ meters }))],
 						['Maker', SHIP_MAKERS[maker].name],
 						...flownBy(id),
 						...company(id),
@@ -276,19 +276,12 @@ export function codexSections(admin = false): CodexSection[] {
 		{
 			id: 'classes',
 			title: 'Classes',
-			entries: SIZE_CLASSES.map((sizeClass, at) => ({
+			entries: SIZE_CLASSES.map((sizeClass) => ({
 				id: sizeClass.id,
 				name: classLabel(sizeClass),
 				description: sizeClass.description,
 				facts: [
-					[
-						'Length',
-						at === 0
-							? `Under ${sizeClass.below}`
-							: sizeClass.below === Infinity
-								? `${SIZE_CLASSES[at - 1].below} and up`
-								: `${SIZE_CLASSES[at - 1].below} to ${sizeClass.below}`
-					],
+					['Length', classRange(sizeClass)],
 					['Lands', sizeClass.lands === 'itself' ? 'Itself' : 'Sends a shuttle down'],
 					[
 						'Ships',

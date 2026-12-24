@@ -386,7 +386,7 @@
 						id={goods[good].id}
 						label="An empty pad"
 						wall="Maker"
-						length={150}
+						meters={30}
 						draw={() => {}}
 						class="h-48"
 					/>

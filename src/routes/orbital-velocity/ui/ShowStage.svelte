@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { METER } from '$lib/data/orbitalVelocity/humanHeight';
 	import { isCalm } from '../graphics';
 	import { PAD, showroom, type Box, type Showing } from '../showroom';
 
@@ -41,8 +40,10 @@
 		wall?: string;
 		/** The color of the pad's lights. The interface's own if left out. */
 		light?: string;
-		/** How long what's shown is, in a ship's units. With it, the floor has squares to measure by. */
+		/** How long what's shown is, in a ship's units. */
 		length?: number;
+		/** How long it really is, in meters. With it, the floor has squares to measure by. */
+		meters?: number;
 		/** How far it reaches over and under its middle, in the same units, so that it stands on the floor. */
 		height?: { above: number; below: number };
 		/** Draws it in the middle of a square `size` CSS pixels wide. */
@@ -65,6 +66,7 @@
 		wall,
 		light,
 		length,
+		meters,
 		height,
 		draw,
 		live = null,
@@ -276,7 +278,7 @@
 				middle += ((above - below) / 2) * unit;
 				floor = middle + below * unit;
 			}
-			const meter = length ? ((size * FILLS) / length) * METER : 0;
+			const meter = meters ? (size * FILLS) / meters : 0;
 			const side = meter
 				? (SQUARES.find((across) => across * meter >= LEAST_SQUARE) ?? SQUARES.at(-1)!)
 				: 0;
