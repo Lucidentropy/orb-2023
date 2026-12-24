@@ -492,10 +492,14 @@ export type OvOutcome =
 			seed: number;
 			stake: number;
 			faces: [number, number, number];
+			/** The symbols on any more dice that came in, one list for each time some did. */
+			late: number[][];
+			/** Which of the first three dice didn't stay, from 0 to 2, if one went, and what took it. */
+			lost: { die: number; how: 'exploded' | 'beamed' | 'portal' } | null;
 			won: number;
 			/** What the table made of it, and how it was worked out. */
 			tally: number;
-			steps: string[];
+			reckoning: string;
 			text: string;
 	  };
 
@@ -1715,11 +1719,10 @@ export interface PilotSave {
 /** What something written down from the talk in a bar is about. `talk` is of no use to anyone. */
 export type NoteKind = 'sighting' | 'event' | 'price' | 'run' | 'talk';
 
-/** The talk in a port's bar, by the turn it's from, and the date the pilot heard it. */
+/** The talk in a port's bar, by the turn it's from. */
 export interface HeardTalk {
 	port: string;
 	turn: number;
-	day: number;
 }
 
 export interface BarNote {

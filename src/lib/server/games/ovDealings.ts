@@ -1,6 +1,6 @@
 import { magazinesOf, readRounds } from '$lib/data/orbitalVelocity/ammo';
 import { GAMBLING, isStake, isTable, throwDice } from '$lib/data/orbitalVelocity/barDice';
-import { hearOut, noteFrom, remembered } from '$lib/data/orbitalVelocity/barLife';
+import { hearOut, noteFrom } from '$lib/data/orbitalVelocity/barLife';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
 import {
@@ -545,9 +545,7 @@ export class Dealings {
 		}
 		const place = this.room.placeOf(id);
 		if (!place?.system || !place.port) return;
-		const now = Date.now();
-		const talk = remembered(save.talk, save.day, now);
-		const note = noteFrom(place.system, place.port, { turn, line }, now, talk);
+		const note = noteFrom(place.system, place.port, { turn, line }, Date.now());
 		if (!note) return this.room.refuse(id, 'Nobody remembers saying that');
 		if (save.notes.some((kept) => kept.id === note.id)) return;
 		if (save.notes.length >= NOTES.most)
@@ -555,11 +553,11 @@ export class Dealings {
 		this.room.keep(id, { ...save, notes: [...save.notes, { ...note, day: save.day }] });
 	}
 
-	/** The pilot has heard everything in the bar, and it stays the same for them for a while. */
+	/** The pilot has heard everything in the bar, and won't have to wait for it again. */
 	private heard(id: string, save: PilotSave, turn: unknown): void {
 		const port = this.room.placeOf(id)?.port;
 		if (!port) return;
-		const talk = hearOut(save.talk, { port: port.id, turn, day: save.day }, Date.now());
+		const talk = hearOut(save.talk, { port: port.id, turn }, Date.now());
 		if (talk) this.room.keep(id, { ...save, talk });
 	}
 
@@ -569,7 +567,7 @@ export class Dealings {
 		if (!isStake(stake) || !isTable(table) || !this.room.due(id, 'gamble', GAMBLING.gapMs)) return;
 		if (stake > save.credits) return this.room.refuse(id, short(save.credits, stake));
 		const { pays, ...thrown } = throwDice(table);
-		const won = stake * pays;
+		const won = Math.round(stake * pays);
 		this.room.keep(id, {
 			...save,
 			credits: save.credits - stake + won,

@@ -172,7 +172,6 @@
 	let bar = $derived(barAt(port));
 	/** These fill the window, and buying is what they're for. */
 	let showroom = $derived(view === 'shipyard' || view === 'outfitter');
-	let large = $derived(showroom || view === 'bar');
 	let pilot = $derived({ ship, ...holdings });
 	let space = $derived(cargoSpaceOf(pilot));
 	let held = $derived(heldTons(pilot));
@@ -269,9 +268,11 @@
 <GameWindow
 	title={view === 'port' ? port.name : view === 'bar' ? bar.name : TITLES[view]}
 	kicker={view === 'port' ? `${system} system · Tech ${techOf(port)}` : port.name}
-	size={large ? 'full' : 'wide'}
-	tall={large}
-	flush={large}
+	prominent={view === 'bar'}
+	size={showroom ? 'full' : 'wide'}
+	tall={showroom || (view === 'bar' && 'steady')}
+	flush={showroom || view === 'bar'}
+	class={view === 'bar' ? 'h-[min(100%,51rem)]!' : undefined}
 	{aside}
 	tools={view === 'bar' ? music : undefined}
 >

@@ -57,7 +57,7 @@ export const LEVELS: Record<LevelKey, NumberControl> = {
 	stars: percent('Stars', 0, 100),
 	fog: percent('Fog', 0, 200),
 	sparks: percent('Engine sparks', 0, 100),
-	music: percent('Music in bars', 0, 100)
+	music: percent('Music and murmur in bars', 0, 100)
 };
 
 interface Choice {

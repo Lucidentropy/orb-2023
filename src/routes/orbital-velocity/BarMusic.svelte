@@ -4,8 +4,9 @@
 </script>
 
 <script lang="ts">
-	import { BAR_MUSIC } from '$lib/data/orbitalVelocity/barMusic';
+	import { BAR_MURMUR, BAR_MUSIC } from '$lib/data/orbitalVelocity/barMusic';
 	import { onMount } from 'svelte';
+	import { startMurmur, type Murmur } from './barMurmur';
 
 	interface Props {
 		/** From 0 to 100. */
@@ -18,12 +19,15 @@
 	const { tracks, album, artist, license, href } = BAR_MUSIC;
 	/** How loud 100 is. It's there to be talked over. */
 	const LOUDEST = 0.5;
+	/** The same for the people in the bar, whose recording is quieter than the music. */
+	const LOUDEST_MURMUR = 0.7;
 
 	let track = $state(left?.track ?? Math.floor(Math.random() * tracks.length));
 	let playing = $state(false);
 	/** Tracks in a row that wouldn't load. With all of them gone there's no player. */
 	let missing = $state(0);
 	let audio: HTMLAudioElement | null = null;
+	let murmur: Murmur | null = null;
 
 	function play(time = 0) {
 		if (!audio) return;
@@ -34,8 +38,11 @@
 
 	function resume() {
 		playing = true;
+		murmur?.play();
 		audio?.play().catch((error: DOMException) => {
-			if (error.name === 'NotAllowedError') playing = false;
+			if (error.name !== 'NotAllowedError') return;
+			playing = false;
+			murmur?.pause();
 		});
 	}
 
@@ -43,6 +50,7 @@
 		if (!playing) return resume();
 		playing = false;
 		audio?.pause();
+		murmur?.pause();
 	}
 
 	function step(by: number) {
@@ -53,13 +61,17 @@
 	onMount(() => {
 		const player = new Audio();
 		audio = player;
+		murmur = startMurmur(BAR_MURMUR, (volume / 100) * LOUDEST_MURMUR);
 		player.volume = (volume / 100) * LOUDEST;
 		player.onended = () => step(1);
 		player.onplaying = () => (missing = 0);
 		player.onerror = () => {
 			missing++;
 			if (missing < tracks.length) step(1);
-			else playing = false;
+			else {
+				playing = false;
+				murmur?.pause();
+			}
 		};
 		play(left?.time);
 		return () => {
@@ -69,12 +81,15 @@
 			player.removeAttribute('src');
 			player.load();
 			audio = null;
+			murmur?.dispose();
+			murmur = null;
 		};
 	});
 
 	$effect(() => {
-		const level = (volume / 100) * LOUDEST;
-		if (audio) audio.volume = level;
+		const share = volume / 100;
+		if (audio) audio.volume = share * LOUDEST;
+		murmur?.setVolume(share * LOUDEST_MURMUR);
 	});
 </script>
 
@@ -102,8 +117,8 @@
 		</button>
 		<button
 			class="game-btn-secondary game-btn-icon game-btn-small"
-			aria-label={playing ? 'Pause music' : 'Play music'}
-			title={playing ? 'Pause music' : 'Play music'}
+			aria-label={playing ? 'Pause sound' : 'Play sound'}
+			title={playing ? 'Pause sound' : 'Play sound'}
 			onclick={toggle}
 		>
 			<svg class="size-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -127,8 +142,8 @@
 			max="100"
 			step="5"
 			value={volume}
-			aria-label="Music volume"
-			title="Music volume"
+			aria-label="Volume"
+			title="Volume"
 			oninput={(event) => onvolume(event.currentTarget.valueAsNumber)}
 		/>
 	</div>

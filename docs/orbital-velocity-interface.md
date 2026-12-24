@@ -82,6 +82,7 @@ One family: **Ropa Sans**, for everything, including on the canvas. Hierarchy co
 | Style | Size | Case and spacing | Class |
 | --- | --- | --- | --- |
 | Window title | 36px, slanted | uppercase, 0.02em | `game-title` |
+| Name of a place to linger in, such as a bar | 48px, or 36px on a phone, slanted | uppercase | `game-title game-title-large` (`prominent` on `GameWindow`) |
 | Panel or entry title | 24px, slanted | uppercase | `game-title game-title-small` |
 | Kicker over a title | 14px | uppercase, 0.3em | `game-kicker` |
 | Section heading | 16px, with a line after it | uppercase, 0.12em | `game-heading` |

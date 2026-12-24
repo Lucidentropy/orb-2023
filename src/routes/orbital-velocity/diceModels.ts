@@ -1,6 +1,7 @@
 import { afterPaint } from '$lib/client/afterPaint';
-import { ROOM, type DieFrame } from '$lib/orbitalVelocity/diceRoll';
+import { ROOM } from '$lib/orbitalVelocity/diceRoll';
 import { compileProgram } from './compileProgram';
+import type { ShownDie } from './diceBurst';
 
 /** How far the page leans back under the dice. */
 const LEAN = 0.32;
@@ -13,6 +14,12 @@ const ABOVE = 3;
 const BELOW = 2.2;
 /** How rounded the edges of a die are. */
 const ROUNDING = 0.11;
+/** The color of a die that's about to burst. */
+const HOT = [2.2, 0.85, 0.25];
+/** The color of a beam that takes one away, and of the die in it. */
+const BEAM = [0.55, 1, 0.9];
+/** Half the long side of a portal. Half its short side is 1. */
+const LONG = 1.3;
 /** The symbols' texture: how many across and down, and the size of each in pixels. */
 const SHEET = { across: 6, down: 3, cell: 256 };
 
@@ -112,6 +119,9 @@ uniform float uDie;
 uniform vec3 uBody;
 uniform vec3 uInk;
 uniform vec3 uEye;
+uniform float uHere;
+uniform vec4 uHole; // The middle of the portal it's falling into, and the way its short side points.
+uniform float uOpen;
 out vec4 color;
 
 float raised(vec2 face) {
@@ -122,6 +132,12 @@ float raised(vec2 face) {
 }
 
 void main() {
+	// Below the page, only what's seen through the portal shows.
+	if (uOpen > 0.0 && vAt.z < 0.0) {
+		vec2 seen = mix(vAt, uEye, -vAt.z / (uEye.z - vAt.z)).xy - uHole.xy;
+		vec2 off = vec2(dot(seen, uHole.zw), dot(seen, vec2(-uHole.w, uHole.z)) / ${LONG});
+		if (length(off) > uOpen * 0.93) discard;
+	}
 	// The slope of the symbol's bevel, from how much of it there is on every side.
 	vec2 slope = vec2(0.0);
 	float around = 0.0;
@@ -153,18 +169,20 @@ void main() {
 	shine += uBody * symbol * lit * length(slope) * 0.5;
 	// Darker close to the page.
 	shine *= 0.62 + 0.38 * smoothstep(0.0, 0.55, vAt.z);
-	color = vec4(shine, 1.0);
+	if (uOpen > 0.0) shine *= 1.0 - smoothstep(0.0, 2.4, -vAt.z);
+	color = vec4(shine, 1.0) * uHere;
 }`;
 
 const SHADOW_VERTEX = `#version 300 es
 layout(location = 0) in vec2 aAt;
 uniform vec3 uAt;
+uniform float uSize;
 ${PROJECT}
 out vec2 vAt;
 void main() {
 	vAt = aAt;
 	vec2 under = uAt.xy + vec2(0.18, 0.22) * uAt.z;
-	gl_Position = project(vec3(under + aAt * (0.85 + 0.3 * uAt.z), 0.0));
+	gl_Position = project(vec3(under + aAt * (0.85 + 0.3 * uAt.z) * uSize, 0.0));
 }`;
 
 const SHADOW_FRAGMENT = `#version 300 es
@@ -175,6 +193,64 @@ out vec4 color;
 void main() {
 	float dark = 1.0 - smoothstep(0.45, 1.0, length(vAt));
 	color = vec4(0.0, 0.0, 0.0, dark * clamp(1.05 - uAt.z * 0.3, 0.15, 0.9));
+}`;
+
+const BEAM_VERTEX = `#version 300 es
+layout(location = 0) in vec2 aAt;
+uniform vec3 uAt;
+${PROJECT}
+out vec2 vAt;
+void main() {
+	vec4 foot = project(vec3(uAt.xy, 0.0));
+	vec2 at = foot.xy / foot.w;
+	float low = at.y - 0.6 / uView.z;
+	vAt = vec2(aAt.x, (aAt.y * 0.5 + 0.5) * (1.0 - low) * uView.z);
+	gl_Position = vec4(at.x + aAt.x * 0.95 / uView.y, mix(low, 1.0, aAt.y * 0.5 + 0.5), 0.0, 1.0);
+}`;
+
+const BEAM_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vAt;
+uniform float uBeam;
+uniform float uRise;
+uniform vec3 uColor;
+out vec4 color;
+void main() {
+	float side = abs(vAt.x) / max(uBeam, 0.01);
+	float foot = 0.45 * (1.0 - sqrt(max(0.0, 1.0 - side * side)));
+	float inside = (1.0 - smoothstep(0.75, 1.0, side)) * smoothstep(foot, foot + 0.12, vAt.y);
+	float rings = 0.75 + 0.25 * sin((vAt.y - uRise * 5.0) * 16.0);
+	float strength = inside * uBeam * (0.28 + 0.3 * side * side) * rings;
+	color = vec4(uColor * strength, strength);
+}`;
+
+const PORTAL_VERTEX = `#version 300 es
+layout(location = 0) in vec2 aAt;
+uniform vec4 uHole;
+${PROJECT}
+out vec2 vAt;
+void main() {
+	vAt = aAt * 1.4;
+	vec2 off = uHole.zw * vAt.x + vec2(-uHole.w, uHole.z) * vAt.y * ${LONG};
+	gl_Position = project(vec3(uHole.xy + off, 0.0));
+}`;
+
+const PORTAL_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vAt;
+uniform float uOpen;
+uniform float uTime;
+out vec4 color;
+void main() {
+	float angle = atan(vAt.y, vAt.x);
+	float wave = sin(angle * 5.0 + uTime * 5.0) * 0.6 + sin(angle * 9.0 - uTime * 7.0) * 0.4;
+	float out_ = length(vAt) - uOpen * (0.95 + 0.015 * wave);
+	float hole = 1.0 - smoothstep(-0.02, 0.01, out_);
+	float rim = exp(-abs(out_) * (out_ < 0.0 ? 13.0 : 24.0 - 6.0 * wave));
+	float halo = exp(-max(out_, 0.0) * 8.0) * 0.35 * (1.0 - smoothstep(0.2, 0.4, out_));
+	vec3 glow = vec3(1.0, 0.45, 0.08) * (rim + halo) + vec3(0.5, 0.45, 0.3) * pow(rim, 5.0);
+	float fade = min(1.0, uOpen * 4.0);
+	color = vec4(glow, max(hole, min(1.0, rim + halo))) * fade;
 }`;
 
 /** A solid cube with rounded edges, as [place, normal, right, down, place on the face, face]. */
@@ -238,7 +314,7 @@ function colorOf(element: Element, name: string): number[] {
 }
 
 export interface DiceModels {
-	draw(dice: DieFrame[], view: DiceView): void;
+	draw(dice: ShownDie[], view: DiceView): void;
 	dispose(): void;
 }
 
@@ -256,6 +332,8 @@ export async function diceModels(
 
 	const die = compileProgram(gl, DIE_VERTEX, DIE_FRAGMENT);
 	const shadow = compileProgram(gl, SHADOW_VERTEX, SHADOW_FRAGMENT);
+	const light = compileProgram(gl, BEAM_VERTEX, BEAM_FRAGMENT);
+	const hole = compileProgram(gl, PORTAL_VERTEX, PORTAL_FRAGMENT);
 	const uniform = (program: WebGLProgram, name: string) => gl.getUniformLocation(program, name);
 
 	const mesh = dieMesh();
@@ -307,23 +385,56 @@ export async function diceModels(
 			use(shadow);
 			gl.disable(gl.DEPTH_TEST);
 			gl.bindVertexArray(ground);
-			for (const { at } of dice) {
+			for (const { at, size: part = 1, here = 1 } of dice) {
+				gl.uniform1f(uniform(shadow, 'uSize'), part * here);
 				gl.uniform3fv(uniform(shadow, 'uAt'), at);
+				if (at[2] > 0) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+			}
+
+			for (const { portal } of dice) {
+				if (!portal) continue;
+				use(hole);
+				gl.uniform4f(uniform(hole, 'uHole'), ...portal.at, ...portal.way);
+				gl.uniform1f(uniform(hole, 'uOpen'), portal.open);
+				gl.uniform1f(uniform(hole, 'uTime'), (performance.now() / 1000) % 1000);
 				gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 			}
 
 			use(die);
 			gl.enable(gl.DEPTH_TEST);
 			gl.bindVertexArray(solid);
-			gl.uniform3fv(uniform(die, 'uBody'), body);
 			gl.uniform3fv(uniform(die, 'uInk'), ink);
 			gl.uniform3f(uniform(die, 'uEye'), middle, eye * Math.sin(LEAN), eye * Math.cos(LEAN));
-			dice.forEach(({ at, turn }, index) => {
+			for (const { at, turn, kind, size: part = 1, heat = 0, beam = 0, here = 1, portal } of dice) {
+				if (!here) continue;
+				const glow = body
+					.map((color, index) => color + (HOT[index] - color) * heat)
+					.map((color, index) => color + BEAM[index] * beam * (1.2 - here * 0.8));
+				gl.uniform1f(uniform(die, 'uHere'), here);
+				gl.uniform1f(uniform(die, 'uOpen'), portal?.open ?? 0);
+				if (portal) gl.uniform4f(uniform(die, 'uHole'), ...portal.at, ...portal.way);
+				gl.uniform3fv(uniform(die, 'uBody'), glow);
 				gl.uniform3fv(uniform(die, 'uAt'), at);
-				gl.uniformMatrix3fv(uniform(die, 'uTurn'), false, turn.flat());
-				gl.uniform1f(uniform(die, 'uDie'), index);
+				gl.uniformMatrix3fv(
+					uniform(die, 'uTurn'),
+					false,
+					turn.flat().map((way) => way * part)
+				);
+				gl.uniform1f(uniform(die, 'uDie'), kind);
 				gl.drawElements(gl.TRIANGLES, mesh.order.length, gl.UNSIGNED_SHORT, 0);
-			});
+			}
+
+			for (const { at, beam = 0, here = 1 } of dice) {
+				if (!beam) continue;
+				use(light);
+				gl.disable(gl.DEPTH_TEST);
+				gl.bindVertexArray(ground);
+				gl.uniform3fv(uniform(light, 'uAt'), at);
+				gl.uniform3fv(uniform(light, 'uColor'), BEAM);
+				gl.uniform1f(uniform(light, 'uBeam'), beam);
+				gl.uniform1f(uniform(light, 'uRise'), 1 - here);
+				gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+			}
 		},
 		dispose() {
 			afterPaint().then(() => gl.getExtension('WEBGL_lose_context')?.loseContext());

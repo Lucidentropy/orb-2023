@@ -26,6 +26,11 @@ const BOUNCE = 0.5;
 /** Dice push each other apart as balls that reach their upright edges, so they never overlap. */
 const APART = 1.42;
 const TRIES = 60;
+/** The same with a table full of them, where corners may overlap a little, or they’d never fit. */
+const CROWDED = 1.15;
+const CROWD = 6;
+/** How often late dice are thrown at the usual distance before they may lie that close too. */
+const ROOMY_TRIES = 20;
 
 /** Which way each face points on the die, from 1 to 6. Opposite faces add up to 7. */
 const FACE_WAYS: Vec[] = [
@@ -112,23 +117,33 @@ function collide(die: Die) {
 	}
 }
 
-function knock(a: Die, b: Die) {
+function knock(a: Die, b: Die, apart: number) {
 	const between = add(b.at, a.at, -1);
 	const gap = lengthOf(between);
-	if (gap >= APART) return;
+	if (gap >= apart) return;
 	const way = unit(between);
-	a.at = add(a.at, way, (gap - APART) / 2);
-	b.at = add(b.at, way, (APART - gap) / 2);
+	a.at = add(a.at, way, (gap - apart) / 2);
+	b.at = add(b.at, way, (apart - gap) / 2);
 	const into = dot(add(b.speed, a.speed, -1), way);
 	if (into >= 0) return;
 	a.speed = add(a.speed, way, into * 0.7);
 	b.speed = add(b.speed, way, -into * 0.7);
 }
 
+/** Bounces a die off one that's lying there already, which doesn't budge. */
+function glance(die: Die, lying: Vec, apart: number) {
+	const between = add(die.at, lying, -1);
+	if (lengthOf(between) >= apart) return;
+	const way = unit(between);
+	die.at = add(lying, way, apart);
+	const into = dot(die.speed, way);
+	if (into < 0) die.speed = add(die.speed, way, -into * 1.4);
+}
+
 function thrown(index: number, random: () => number): Die {
 	const spread = (size: number) => (random() - 0.5) * size;
 	return {
-		at: [-2.2 - index * 0.9 + spread(0.4), (index - 1) * 1.05, 1.2 + random() * 0.8],
+		at: [-2.2 - index * 0.9 + spread(0.4), ((index % 3) - 1) * 1.05, 1.2 + random() * 0.8],
 		speed: [18 + spread(5), spread(4), 1 + spread(3)],
 		spin: [spread(24), 14 + spread(16), spread(24)],
 		turn: squared([
@@ -159,8 +174,16 @@ function bring(from: Vec, to: Vec): Turn {
 	return [column(0), column(1), column(2)];
 }
 
-/** One throw played out until every die is still, or null if one ends up leaning, rolls back out or never stops. */
-function attempt(faces: readonly number[], random: () => number): DieFrame[][] | null {
+/**
+ * One throw played out until every die is still, or null if one ends up leaning, rolls back out,
+ * gets stuck against a die that's `lying` there or never stops.
+ */
+function attempt(
+	faces: readonly number[],
+	random: () => number,
+	lying: Vec[] = [],
+	apart = APART
+): DieFrame[][] | null {
 	const dice = faces.map((_, index) => thrown(index, random));
 	const frames: DieFrame[][] = [];
 	let still = 0;
@@ -175,7 +198,8 @@ function attempt(faces: readonly number[], random: () => number): DieFrame[][] |
 			die.spin = scaled(die.spin, drag);
 		}
 		for (let a = 0; a < dice.length; a++)
-			for (let b = a + 1; b < dice.length; b++) knock(dice[a], dice[b]);
+			for (let b = a + 1; b < dice.length; b++) knock(dice[a], dice[b], apart);
+		for (const die of dice) for (const at of lying) glance(die, at, apart);
 		if (step % 4 === 0) frames.push(dice.map(({ at, turn }) => ({ at, turn })));
 		const calm = dice.every(
 			(die) => topOf(die) && lengthOf(die.speed) < 0.35 && lengthOf(die.spin) < 0.5
@@ -183,6 +207,8 @@ function attempt(faces: readonly number[], random: () => number): DieFrame[][] |
 		still = calm ? still + 1 : 0;
 		if (still < 24) continue;
 		if (dice.some((die) => die.at[0] < 0.9)) return null;
+		if (dice.some((die) => lying.some((at) => lengthOf(add(die.at, at, -1)) < apart * 0.92)))
+			return null;
 		const fixes = dice.map((die, index) => bring(FACE_WAYS[faces[index] - 1], topOf(die)!));
 		return frames.map((frame) =>
 			frame.map(({ at, turn }, index) => ({
@@ -206,6 +232,25 @@ export function rollDice(faces: readonly number[], seed: number): DieFrame[][] {
 		if (frames) return frames;
 	}
 	return [restingDice(faces)];
+}
+
+/**
+ * More dice thrown in among those that have stopped, which stay as they are. Each frame has all of
+ * them, the new ones last. Null in the odd case that there's no room.
+ */
+export function rollLate(
+	lying: DieFrame[],
+	faces: readonly number[],
+	seed: number
+): DieFrame[][] | null {
+	const random = seededRandom(seed);
+	const taken = lying.map(({ at }) => at);
+	for (let tries = 0; tries < TRIES; tries++) {
+		const tight = tries >= ROOMY_TRIES || lying.length + faces.length > CROWD;
+		const frames = attempt(faces, random, taken, tight ? CROWDED : APART);
+		if (frames) return frames.map((frame) => [...lying, ...frame]);
+	}
+	return null;
 }
 
 /** Dice lying in a row with the given faces up. */

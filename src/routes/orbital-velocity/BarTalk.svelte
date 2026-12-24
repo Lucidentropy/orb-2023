@@ -18,27 +18,45 @@
 		onkeep: (line: number) => void;
 		/** They've heard everything. */
 		onheard: () => void;
+		/** Until everyone has something new to say, which they have at 0 or less. */
+		minutes: number;
+		/** The pilot wants to hear what's new. */
+		onlisten: () => void;
 		/** How many letters have been overheard so far, over all the lines. Infinity once that's all. */
 		heard: number;
 	}
 
-	let { lines, languages, onlanguage, onkeep, onheard, heard = $bindable() }: Props = $props();
+	let {
+		lines,
+		languages,
+		onlanguage,
+		onkeep,
+		onheard,
+		minutes,
+		onlisten,
+		heard = $bindable()
+	}: Props = $props();
 
-	/** How long it takes to hear everything, and how long the murmur takes over between two lines, in ms. */
-	const ALL_OF_IT = 60_000;
-	const MURMUR = 6000;
-	/** The first line doesn't take as long to come. */
+	/** From the start of one line to the start of the next, in ms. The murmur fills what the line leaves. */
+	const EACH = 6000;
+	/** How long a letter takes, and the longest a whole line may, so there's always some murmur after it. */
+	const LETTER = 20;
+	const LONGEST = 4000;
+	/** How long the first line takes to come. */
 	const SITTING_DOWN = 3000;
 
 	let texts = $derived(lines.map(({ parts }) => parts.map(({ text }) => text).join('')));
 	let starts = $derived(texts.map((_, index) => texts.slice(0, index).join('').length));
 	let total = $derived(texts.join('').length);
-	/** How long each letter takes, so that however much there is to say fills the time. */
-	let letter = $derived((ALL_OF_IT - SITTING_DOWN - MURMUR * (lines.length - 1)) / total);
 	/** The line being told, or about to be. */
 	let current = $derived(texts.findIndex((text, index) => heard < starts[index] + text.length));
 	let waiting = $derived(heard < total && heard === starts[current]);
 	let done = $derived(heard >= total ? lines.length : current);
+
+	const paceOf = (line: number) => Math.min(LETTER, LONGEST / texts[line].length);
+
+	/** When the last line started, or null until one has while this tab is open. */
+	let began: number | null = null;
 
 	$effect(() => {
 		if (heard === Infinity) return;
@@ -48,12 +66,22 @@
 			return;
 		}
 		const { length } = texts[current];
-		const whole = isCalm();
-		const pause = heard ? MURMUR : SITTING_DOWN;
-		const timer = setTimeout(
-			() => (heard = whole ? starts[current] + length : heard + 1),
-			waiting ? pause + (whole ? length * letter : 0) : letter
-		);
+		const start = starts[current];
+		const pace = paceOf(current);
+		const now = performance.now();
+		const first = waiting;
+		let wait = pace;
+		if (!heard) wait = SITTING_DOWN;
+		else if (first) {
+			began ??= now - texts[current - 1].length * paceOf(current - 1);
+			wait = began + EACH - now;
+		} else began ??= now - (heard - start) * pace;
+		const timer = setTimeout(() => {
+			const at = performance.now();
+			if (first || began === null) began = at;
+			const said = Math.max(heard - start + 1, Math.floor((at - began) / pace));
+			heard = start + (isCalm() ? length : Math.min(length, said));
+		}, wait);
 		return () => clearTimeout(timer);
 	});
 
@@ -95,14 +123,16 @@
 			>{/each}</span
 	>
 	{#if language}
-		<span class={['mt-2 block text-lg text-orb-muted', said < texts[index].length && 'invisible']}>
+		<span
+			class={['mt-1 block text-base text-orb-muted', said < texts[index].length && 'invisible']}
+		>
 			{caption(language)}
 		</span>
 	{/if}
 	{#if worthKeeping}
 		<span
 			class={[
-				'mt-2 block text-lg',
+				'mt-1 block text-base',
 				kept ? 'text-orb-muted' : 'text-orb-highlight',
 				said < texts[index].length && 'invisible'
 			]}
@@ -112,13 +142,13 @@
 	{/if}
 {/snippet}
 
-<div class="mb-8 flex items-center gap-4">
+<div class="mb-4 flex min-h-7 flex-wrap items-center gap-x-4 gap-y-2">
 	<div class="flex gap-2" aria-hidden="true">
 		{#each texts.keys() as index (index)}
 			<span class={['h-1.5 w-8', index < done ? 'bg-orb-highlight' : 'bg-border-faint']}></span>
 		{/each}
 	</div>
-	<p class="m-0 text-xl text-orb-subtle">
+	<p class="m-0 text-orb-subtle">
 		<span class="sr-only">Heard {done} of {lines.length}.</span>
 		{#if heard >= total}
 			That’s all anyone has to say for now.
@@ -128,16 +158,25 @@
 			You can just make this out.
 		{/if}
 	</p>
+	<div class="ml-auto text-orb-muted">
+		{#if minutes > 0}
+			New talk in {minutes === 1 ? 'a minute' : `${minutes} minutes`}
+		{:else}
+			<button class="game-btn-secondary game-btn-small" onclick={onlisten}>
+				Hear the new talk
+			</button>
+		{/if}
+	</div>
 </div>
-<ul class="m-0 flex list-none flex-col gap-6 p-0" aria-label="Overheard">
+<ul class="m-0 flex list-none flex-col gap-4 p-0" aria-label="Overheard">
 	{#each lines as { worthKeeping, kept }, index (index)}
 		{@const said = heard - starts[index]}
 		{#if said > 0}
 			<li
 				{@attach index === current && intoView}
 				class={[
-					'game-text m-0 w-full max-w-4xl text-2xl leading-snug transition-colors duration-1000 sm:text-3xl sm:leading-snug',
-					index % 2 ? 'self-end border-r-4 pr-5 text-right' : 'border-l-4 pl-5',
+					'game-text m-0 w-full max-w-3xl text-xl leading-snug transition-colors duration-1000',
+					index % 2 ? 'self-end border-r-2 pr-4 text-right' : 'border-l-2 pl-4',
 					index === current || worthKeeping
 						? 'border-orb-highlight text-white'
 						: 'border-border-faint text-orb-muted'

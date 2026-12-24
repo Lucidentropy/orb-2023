@@ -19,7 +19,7 @@
 
 	let { pilots, escorts, credits, preview, onhire, ondismiss }: Props = $props();
 
-	const SIZE = 256;
+	const SIZE = 192;
 
 	let pickedId = $state<string | null>(null);
 	let picked = $derived(pilots?.find(({ id }) => id === pickedId) ?? pilots?.[0] ?? null);
@@ -38,16 +38,16 @@
 	const jumps = (count: number) => (count === 1 ? '1 jump' : `${count} jumps`);
 </script>
 
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-4">
 	{#if !pilots}
 		<p class="m-0 text-orb-muted">Seeing who is around.</p>
 	{:else if !pilots.length}
-		<p class="m-0 text-xl text-orb-muted">
+		<p class="m-0 text-orb-muted">
 			Nobody here is looking for escort work right now. The crowd changes every
 			{Math.round(ESCORTS.crowdMs / 60_000)} minutes.
 		</p>
 	{:else}
-		<div class="grid gap-8 lg:grid-cols-[24rem_1fr]">
+		<div class="grid gap-6 lg:grid-cols-[18rem_1fr]">
 			<ul class="m-0 flex list-none flex-col gap-1.5 p-0" aria-label="Pilots for hire">
 				{#each pilots as pilot (pilot.id)}
 					<li class="m-0">
@@ -56,9 +56,9 @@
 							aria-pressed={pilot.id === picked?.id}
 							onclick={() => (pickedId = pilot.id)}
 						>
-							<span class="min-w-0 py-2">
-								<span class="game-text block text-2xl leading-tight text-white">{pilot.name}</span>
-								<span class="text-lg text-orb-muted">
+							<span class="min-w-0 py-1">
+								<span class="game-text block text-xl leading-tight text-white">{pilot.name}</span>
+								<span class="text-orb-muted">
 									{SHIPS[pilot.shipClass].name} · from {formatCredits(pilot.fee)}
 								</span>
 							</span>
@@ -72,10 +72,10 @@
 				<div class="flex flex-col items-start gap-3">
 					<div class="flex flex-col items-start gap-6 sm:flex-row">
 						{#key offer.shipClass}
-							<canvas class="game-well size-64 shrink-0" aria-hidden="true" {@attach picture(ship)}
+							<canvas class="game-well size-48 shrink-0" aria-hidden="true" {@attach picture(ship)}
 							></canvas>
 						{/key}
-						<div class="flex min-w-0 flex-col gap-4 text-lg">
+						<div class="flex min-w-0 flex-col gap-3">
 							<EntryDetails
 								name={offer.name}
 								tags={[{ label: ship.name }, { label: sizeClassOf(ship).name }]}

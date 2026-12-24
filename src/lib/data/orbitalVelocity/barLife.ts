@@ -22,13 +22,13 @@ const NEWS_REACH = 6;
 const TRADE_REACH = 3;
 /** How many things there are to overhear, the most useful one last. */
 export const THINGS_HEARD = 5;
-/** The talk in a bar changes this often. */
-const NEWS_MS = 10 * 60_000;
+/** The talk changes this often, in every bar and for everyone at once: on the hour and at half past. */
+const NEWS_MS = 30 * 60_000;
 export const turnAt = (now: number): number => Math.floor(now / NEWS_MS);
+/** How long until there's something else to hear than in this turn, in ms. Less than 0 once there is. */
+export const newTalkIn = (turn: number, now: number): number => (turn + 1) * NEWS_MS - now;
 /** How many turns ago something can have been said and still be written down. */
-const NOTE_TURNS = 6;
-/** How many days a pilot goes on hearing what they've sat through. */
-const TALK_DAYS = 2;
+const NOTE_TURNS = 2;
 /** The last thing heard is one of this many of the best trade runs around. */
 const BEST_RUNS = 3;
 
@@ -225,30 +225,28 @@ const isLately = (turn: number, now: number) =>
 	// A pilot's clock can be a little ahead of the server's.
 	turn <= turnAt(now) + 1 && turn >= turnAt(now) - NOTE_TURNS;
 
-/** The talk a pilot still remembers. It lasts two days, or longer if nobody has said anything new. */
-export const remembered = (talk: HeardTalk[], day: number, now: number): HeardTalk[] =>
-	talk.filter((heard) => day - heard.day < TALK_DAYS || heard.turn >= turnAt(now));
+/** The talk a pilot has sat through that's still going around. */
+export const remembered = (talk: HeardTalk[], now: number): HeardTalk[] =>
+	talk.filter(({ turn }) => turn >= turnAt(now) && isLately(turn, now));
 
 /** What a pilot remembers once they've heard all the talk in a bar, or null if that can't be. */
 export function hearOut(
 	talk: HeardTalk[],
-	{ port, turn, day }: { port: string; turn: unknown; day: number },
+	{ port, turn }: { port: string; turn: unknown },
 	now: number
 ): HeardTalk[] | null {
-	const still = remembered(talk, day, now);
+	const still = remembered(talk, now);
 	if (!Number.isInteger(turn) || !isLately(turn as number, now)) return null;
 	if (still.some((heard) => heard.port === port)) return null;
-	return [...still, { port, turn: turn as number, day }];
+	return [...still, { port, turn: turn as number }];
 }
 
 /** Reads the talk a saved pilot has heard. */
 export const readTalk = (value: unknown): HeardTalk[] =>
 	Array.isArray(value)
 		? value.flatMap((heard) =>
-				typeof heard?.port === 'string' &&
-				Number.isInteger(heard.turn) &&
-				Number.isInteger(heard.day)
-					? [{ port: heard.port, turn: heard.turn, day: heard.day }]
+				typeof heard?.port === 'string' && Number.isInteger(heard.turn)
+					? [{ port: heard.port, turn: heard.turn }]
 					: []
 			)
 		: [];
@@ -257,21 +255,18 @@ export const noteId = (port: SystemObject, turn: number, line: number): string =
 	`${port.id}:${turn}:${line}`;
 
 /**
- * Something said in a port's bar as a note, or null if it wasn't said lately and isn't part of the
- * talk the pilot remembers. Small talk only makes
+ * Something said in a port's bar as a note, or null if it wasn't said lately. Small talk only makes
  * one in another language, as the pilot can't tell that it's small talk.
  */
 export function noteFrom(
 	system: StarSystem,
 	port: SystemObject,
 	{ turn, line }: { turn: unknown; line: unknown },
-	now: number,
-	talk: HeardTalk[] = []
+	now: number
 ): Omit<BarNote, 'day'> | null {
 	if (!Number.isInteger(turn) || !Number.isInteger(line)) return null;
 	const [said, index] = [turn as number, line as number];
-	const known = talk.some((heard) => heard.port === port.id && heard.turn === said);
-	if (!known && !isLately(said, now)) return null;
+	if (!isLately(said, now)) return null;
 	const news = newsAt(system, port, said)[index];
 	const language = tonguesAt(port, said)[index];
 	if (!news || (!news.kind && !language)) return null;

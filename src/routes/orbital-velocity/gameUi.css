@@ -888,6 +888,12 @@
 	font-size: 1.5rem;
 }
 
+@media (min-width: 40rem) {
+	.game-title-large {
+		font-size: 3rem;
+	}
+}
+
 .game-kicker {
 	margin: 0 0 0.25rem;
 	font-family: var(--font-display);

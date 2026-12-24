@@ -3,6 +3,8 @@
 
 	interface Props {
 		title: string;
+		/** A larger title, for the name of a place. */
+		prominent?: boolean;
 		/** A short line over the title. */
 		kicker?: string;
 		size?: 'normal' | 'wide' | 'widest' | 'full';
@@ -30,6 +32,7 @@
 
 	let {
 		title,
+		prominent = false,
 		kicker,
 		size = 'normal',
 		aside = false,
@@ -68,7 +71,7 @@
 				{#if kicker}
 					<p class="game-kicker">{kicker}</p>
 				{/if}
-				<h2 {id} class="game-title">{title}</h2>
+				<h2 {id} class={['game-title', prominent && 'game-title-large']}>{title}</h2>
 			</div>
 			{#if tools || onclose}
 				<div class="game-window-tools">
