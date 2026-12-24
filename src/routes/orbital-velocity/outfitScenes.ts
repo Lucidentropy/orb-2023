@@ -239,6 +239,25 @@ function probes(sketch: Sketch, grade: number) {
 	circle(sketch, cx, cy, radius, ink, 0.9);
 }
 
+/** A bobber on a line, until something pulls it under. */
+function angle(sketch: Sketch) {
+	const { ctx, w, h, t, ink } = sketch;
+	const at = cycle(t, 5) * 5;
+	const out = clamp(at / 0.9);
+	const bite = clamp((at - 3.6) / 0.2) * (at < 4.6 ? 1 : 0);
+	const far = w * 0.32 * out + bite * 9;
+	const [x, y] = [w / 2 + far, h / 2 - far * 0.45];
+	ctx.globalAlpha = 0.7;
+	ctx.strokeStyle = 'white';
+	ctx.lineWidth = 1;
+	ctx.beginPath();
+	ctx.moveTo(w / 2, h / 2);
+	ctx.quadraticCurveTo(w / 2 + far / 2, h / 2 + (bite ? -far * 0.225 : 14), x, y);
+	ctx.stroke();
+	dot(sketch, x, y, 5, 'white');
+	if (bite) circle(sketch, x, y, 8 + cycle(at - 3.6, 0.5) * 18, ink, 0.9);
+}
+
 /** The tanks as blocks, with the ones this adds in white. */
 function tanks(sketch: Sketch, extra: number) {
 	const { ctx, w, h, t } = sketch;
@@ -458,6 +477,7 @@ const SCENES: Record<keyof OutfitEffects, Scene> = {
 	),
 	clearsInterference: sketch((s) => interference(s, s.outfit.effects.clearsInterference ?? 0)),
 	scoop: sketch(gather),
+	fishing: sketch(angle),
 	probes: sketch((s) => probes(s, s.outfit.effects.probes ?? 1), false),
 	charts: sketch((s) => map(s, s.ink, s.outfit.effects.charts ?? 1), false),
 	chartsOf: sketch(

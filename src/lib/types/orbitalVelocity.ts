@@ -356,6 +356,8 @@ export type OvDealing =
 	| { type: 'speak'; port: string }
 	| { type: 'jettison'; good: GoodId; tons: number }
 	| { type: 'scoop'; good: GoodId; tons: number }
+	/** The pilot clicked the bobber while something was on the line. */
+	| { type: 'fish' }
 	/** Pays a ship that's attacking to leave, or a ship nobody is playing for fuel or repairs. */
 	| { type: 'pay'; ship: string; shipClass: ShipClassId; faction?: FactionId | null; why: PayReason }
 	/** The pilot made a ship hand over its cargo. */
@@ -389,6 +391,7 @@ export type PilotHoldings = Pick<
 	PilotSave,
 	| 'credits'
 	| 'cargo'
+	| 'fish'
 	| 'missions'
 	| 'standing'
 	| 'record'
@@ -575,6 +578,8 @@ export type OvOutcome =
 	/** Cargo left the hold for space, or came in from it. */
 	| { type: 'jettisoned'; good: GoodId; tons: number }
 	| { type: 'scooped'; good: GoodId; tons: number }
+	/** A space fish came aboard, or there was no room for it. */
+	| { type: 'caught'; kept: boolean }
 	/** A ship took the pilot's money for something. */
 	| { type: 'paid'; ship: string; why: PayReason; cost: number }
 	/** A port's answer to a demand for tribute: it sends its defenders, gives in, or is let go. */
@@ -991,8 +996,8 @@ export type ShotLook =
 /** What a missile's body looks like on its way. */
 export type MissileBody = 'standard' | 'micro' | 'dart' | 'cruise' | 'sprint' | 'warhead';
 
-/** Every model a shot can be drawn with: the missile bodies, and those of torpedoes, mines, bombs and drones. */
-export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb' | 'drone';
+/** Every model a shot can be drawn with: the missile bodies, and those of torpedoes, mines, bombs, drones and the bobber on a fishing line. */
+export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb' | 'drone' | 'sputnik';
 
 /**
  * What a part of a shot's model is painted with. `warhead` is the weapon's own color, `lamp` a light
@@ -1421,6 +1426,7 @@ export type OutfitId =
 	| 'ping-capacitor'
 	| 'ore-pinger'
 	| 'cargo-scoop'
+	| 'fishing-rig'
 	| 'signal-filter'
 	| 'boarding-crew'
 	| 'hold-extension'
@@ -1508,6 +1514,8 @@ export interface OutfitEffects {
 	pingOre?: boolean;
 	/** Picks up what broken rocks leave behind. */
 	scoop?: boolean;
+	/** X casts a line to fish in space. */
+	fishing?: boolean;
 	/** The share of a system's sensor interference this takes away, 0 to 1. */
 	clearsInterference?: number;
 	/** Added to the chance of capturing a boarded ship, where 0.1 is ten points more. */
@@ -1839,6 +1847,8 @@ export interface PilotSave {
 	credits: number;
 	/** Tons of each good in the hold, not counting mission cargo. */
 	cargo: Partial<Record<GoodId, number>>;
+	/** How many space fish are in the hold. */
+	fish: number;
 	missions: Mission[];
 	/** How each faction feels about the pilot, from -100 to 100. Left out is 0. */
 	standing: Partial<Record<FactionId, number>>;

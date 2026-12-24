@@ -56,6 +56,7 @@ export const NEW_PILOT: PilotSave = {
 	ship: newShip(STARTING_SHIP),
 	credits: MARKET.startingCredits,
 	cargo: {},
+	fish: 0,
 	missions: [],
 	standing: STARTING_STANDING,
 	record: {},
@@ -94,6 +95,7 @@ export function readPilotSave(value: unknown): PilotSave {
 				? Math.max(0, Math.round(credits))
 				: NEW_PILOT.credits) + launchersBack(value),
 		cargo: readCargo(value.cargo),
+		fish: wholeTons(value.fish),
 		missions: Array.isArray(value.missions) ? value.missions.flatMap(readMission) : [],
 		standing: readStanding(value.standing),
 		record: readRecord(value.record),

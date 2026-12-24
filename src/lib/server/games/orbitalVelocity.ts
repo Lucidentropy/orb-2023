@@ -360,6 +360,7 @@ export const orbitalVelocity = {
 		const holdings = ({
 			credits,
 			cargo,
+			fish,
 			missions,
 			standing,
 			record,
@@ -380,6 +381,7 @@ export const orbitalVelocity = {
 			now: Date.now(),
 			credits,
 			cargo,
+			fish,
 			missions,
 			standing,
 			record,

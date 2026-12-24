@@ -63,6 +63,7 @@
 		toughnessOf
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+	import { fishTons } from '$lib/data/orbitalVelocity/fishing';
 	import { STANDING_LIMIT, standingName } from '$lib/data/orbitalVelocity/record';
 	import { spareName, stacked, storeName } from '$lib/data/orbitalVelocity/spares';
 	import { portNamed, tributeOf } from '$lib/data/orbitalVelocity/tribute';
@@ -439,11 +440,11 @@
 								'Hold',
 								hold.used,
 								hold.most,
-								`${round(hold.used)} of ${tons(hold.most)}`,
+								`${hold.used.toLocaleString('en-US', { maximumFractionDigits: 1 })} of ${tons(hold.most)}`,
 								hold.used > hold.most
 							)}
 						</dl>
-						{#if goods.length || freight.length || holdings.spares.length}
+						{#if goods.length || freight.length || holdings.spares.length || holdings.fish}
 							<dl class="game-facts">
 								{#each goods as [good, amount] (good)}
 									<dt>{GOODS[good].name}{GOODS[good].illegal ? ' · contraband' : ''}</dt>
@@ -460,6 +461,10 @@
 										{/if}
 									</dd>
 								{/each}
+								{#if holdings.fish}
+									<dt>Space fish × {holdings.fish}</dt>
+									<dd class="tabular-nums">{fishTons(holdings.fish)} t</dd>
+								{/if}
 								{#each freight as { mission, cargo } (mission.id)}
 									<dt>Mission cargo</dt>
 									<dd class="tabular-nums">{cargoText(cargo)} for {mission.title}</dd>

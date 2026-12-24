@@ -2,6 +2,7 @@ import { magazinesOf, readRounds } from '$lib/data/orbitalVelocity/ammo';
 import { GAMBLING, isStake, isTable, throwDice } from '$lib/data/orbitalVelocity/barDice';
 import { hearOut, noteFrom } from '$lib/data/orbitalVelocity/barLife';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+import { FISHING } from '$lib/data/orbitalVelocity/fishing';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
 import {
 	contrabandFor,
@@ -25,7 +26,7 @@ import {
 	wordLearned,
 	voiceOf
 } from '$lib/data/orbitalVelocity/languages';
-import { roomFor } from '$lib/data/orbitalVelocity/missions';
+import { fishFits, roomFor } from '$lib/data/orbitalVelocity/missions';
 import { bootyOf, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
 import { MOST_SPARES, spareName } from '$lib/data/orbitalVelocity/spares';
 import {
@@ -43,7 +44,7 @@ import {
 	techOf
 } from '$lib/data/orbitalVelocity/prices';
 import { NOTES, toTranslate } from '$lib/data/orbitalVelocity/notes';
-import { OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
+import { effectsOf, OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
 import { counted, feltBy } from '$lib/data/orbitalVelocity/record';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { cantDemand, TRIBUTE, tributeDue, wavesOf } from '$lib/data/orbitalVelocity/tribute';
@@ -64,6 +65,7 @@ const DEALINGS = [
 	'plunder',
 	'jettison',
 	'scoop',
+	'fish',
 	'pay',
 	'robbed',
 	'tribute',
@@ -184,6 +186,8 @@ export class Dealings {
 				return this.jettison(id, save, update.good, update.tons);
 			case 'scoop':
 				return this.scoop(id, save, update.good, update.tons);
+			case 'fish':
+				return this.fish(id, save);
 			case 'pay':
 				return this.pay(id, save, update);
 			case 'robbed':
@@ -387,6 +391,15 @@ export class Dealings {
 			record: counted(save.record, { tonsScooped: taken })
 		});
 		this.room.send(id, { type: 'scooped', good, tons: taken });
+	}
+
+	private fish(id: string, save: PilotSave): void {
+		const place = this.room.placeOf(id);
+		if (!place?.system || place.port || !effectsOf(save.ship).fishing) return;
+		if (!this.room.due(id, 'fish', FISHING.gap)) return;
+		const kept = fishFits(save);
+		if (kept) this.room.keep(id, { ...save, fish: save.fish + 1 });
+		this.room.send(id, { type: 'caught', kept });
 	}
 
 	/** Pays a ship to break off, for a jump of fuel, or to patch the hull up. */

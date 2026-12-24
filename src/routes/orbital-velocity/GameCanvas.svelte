@@ -225,6 +225,7 @@
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
+	import { Fishing } from './fishing';
 	import { Probes } from './probes';
 	import { lodeOf, npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
 	import { PingRings } from './pingRings';
@@ -252,7 +253,7 @@
 	import { EventLog, Radio, type EventWeight } from './messages';
 	import { GRAPH_WIDTH } from './frameGraph';
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
-	import { cantTake, fill, roomFor } from '$lib/data/orbitalVelocity/missions';
+	import { cantTake, fill, fishFits, roomFor } from '$lib/data/orbitalVelocity/missions';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { holdEvents } from '$lib/data/orbitalVelocity/systemEvents';
@@ -486,6 +487,7 @@
 	let holdings = $state.raw<PilotHoldings>({
 		credits: saved.credits,
 		cargo: saved.cargo,
+		fish: saved.fish,
 		missions: saved.missions,
 		standing: saved.standing,
 		record: saved.record,
@@ -627,6 +629,9 @@
 	const shots = new Shots();
 	/** Made with the stage. */
 	let probes: Probes | null = null;
+	const fishing = new Fishing();
+	/** How close to the bobber a click has to be, in pixels on screen. */
+	const BOBBER_REACH = 28;
 	let pingRings: PingRings | null = null;
 	let whales: WhaleRenderer | null = null;
 	/** The whale that's in the system, one that was called up in the Sandbox, and where it is now. */
@@ -1129,7 +1134,7 @@
 	let dragged = false;
 	/** Where the mouse is over the view, in pixels. */
 	let pointer: { x: number; y: number } | null = null;
-	/** Whether the mouse is on a message that can be clicked to target who sent it. */
+	/** Whether the mouse is on a message that can be clicked to target who sent it, or on the bobber. */
 	let onMessage = $state(false);
 
 	/** What the view is centered on while editing, or null for the own ship. */
@@ -1181,7 +1186,7 @@
 		dragged = false;
 		if (port || jump || event.button !== 0) return;
 		const { offsetX, offsetY } = event;
-		if (speakerAt(offsetX, offsetY)) return;
+		if (speakerAt(offsetX, offsetY) || onBobber(offsetX, offsetY)) return;
 		if (panel !== 'system') {
 			// Holding a finger down opens the right-click menu instead.
 			if (event.pointerType !== 'mouse' || !effectsOf(ownShip).clickToFly) return;
@@ -1255,6 +1260,7 @@
 		if (port || dragged || inHyperspace) return;
 		const speaker = speakerAt(event.offsetX, event.offsetY);
 		if (speaker) return aimAtSpeaker(speaker);
+		if (onBobber(event.offsetX, event.offsetY)) return reelIn();
 		const { x, y } = toSystem(event.offsetX, event.offsetY);
 		const ship = shipAt(x, y);
 		const object = objectUnder(event);
@@ -2361,6 +2367,37 @@
 		}
 	}
 
+	const onBobber = (x: number, y: number) =>
+		!port && !jump && fishing.covers(toSystem(x, y), BOBBER_REACH / zoom.now);
+
+	/** Casts a fishing line toward a place, or to somewhere in view. */
+	function castLine(place?: { x: number; y: number }) {
+		if (port || jump) return;
+		if (condition.derelict) return reply(NO_POWER);
+		if (!effectsOf(ownShip).fishing) return reply('Fishing needs a fishing rig, from an outfitter');
+		if (!fishFits({ ship: ownShip, ...holdings }))
+			return reply('There’s no room in the hold for a fish');
+		const way = Math.random() * Math.PI * 2;
+		const view = Math.min(canvas.clientWidth, canvas.clientHeight) / 2 / zoom.now;
+		const far = view * (0.45 + Math.random() * 0.3);
+		const spot = place ?? { x: me.x + Math.sin(way) * far, y: me.y - Math.cos(way) * far };
+		fishing.cast(me, spot, lengthOf(me) / 2);
+	}
+
+	/** A click on the bobber, which catches whatever is on the line. */
+	function reelIn() {
+		if (fishing.reel()) sendToServer({ type: 'fish' });
+		else reply('Nothing on the line');
+	}
+
+	function stepFishing(dt: number) {
+		if (!fishing.busy) return;
+		if (port || jump || condition.derelict) return fishing.clear();
+		const news = fishing.step(dt, me, lengthOf(me) / 2);
+		if (news === 'missed') reply('It got away');
+		else if (news === 'snapped') reply('The line snapped, as you were too far from the bobber');
+	}
+
 	/** Fades the ship out for a moment, so that everyone after it loses track of it. */
 	function fadeOut() {
 		if (port || jump) return;
@@ -2657,6 +2694,8 @@
 			const past = effectsOf(ownShip).probes && planetNear(place.x, place.y);
 			if (past)
 				items.push({ label: `Send probe to ${past.name}`, action: () => launchProbe(past, place) });
+			if (effectsOf(ownShip).fishing)
+				items.push({ label: 'Cast line here', action: () => castLine(place) });
 			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
 		}
 		if ((rights.edit || rights.test) && onShip)
@@ -2896,6 +2935,7 @@
 			const {
 				credits,
 				cargo,
+				fish,
 				missions,
 				standing,
 				record,
@@ -2917,6 +2957,7 @@
 			holdings = {
 				credits,
 				cargo,
+				fish,
 				missions,
 				standing,
 				record,
@@ -3021,7 +3062,13 @@
 					? `Picked up ${data.tons} t of ${GOODS[data.good].name.toLowerCase()}`
 					: 'The hold is full'
 			);
-		} else if (data.type === 'paid') paidShip(data);
+		} else if (data.type === 'caught')
+			notify(
+				data.kept
+					? `Caught a space fish · ${holdings.fish} aboard`
+					: 'There’s no room in the hold for the fish'
+			);
+		else if (data.type === 'paid') paidShip(data);
 		else if (data.type === 'taught') taught(data);
 		else if (data.type === 'spoke') spoke(data);
 		else if (data.type === 'tribute') tributeNews(data);
@@ -3949,6 +3996,7 @@
 		jumpOuts.clear();
 		shots.clear();
 		probes?.clear();
+		fishing.clear();
 		combat.clear();
 		wrecks.clear();
 		crates.clear();
@@ -4975,7 +5023,7 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, Y, B, F, G, E, R, T, P, V, N, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, Y, B, F, G, E, R, T, P, X, V, N, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (intro) return false;
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
@@ -4992,6 +5040,7 @@
 			r: sendPing,
 			t: sendEscorts,
 			p: probeAhead,
+			x: () => castLine(pointer ? toSystem(pointer.x, pointer.y) : undefined),
 			v: flushCoolant,
 			n: targetHostile,
 			c: () => toggleStatus('ship'),
@@ -5064,6 +5113,7 @@
 
 	function step(dt: number) {
 		moveShuttle();
+		stepFishing(dt);
 		if (shuttle && !shuttle.up) releaseKeys();
 		const shrink = dt / LANDING_SECONDS;
 		const away = port && !sendsShuttle(SHIPS[shipClass]);
@@ -6027,6 +6077,7 @@
 					}
 					jumpOuts.addLights(stage, cx, cy, wide / 2, tall / 2);
 					probes?.addLights(stage, cx, cy, now / 1000);
+					fishing.draw(stage, cx, cy, me, near, isCalm());
 					stage.translate(cx + me.x, cy + me.y);
 					shots.addFlashes(
 						stage,
@@ -6130,7 +6181,8 @@
 						{ x: w - right - besides, y: 0, width: besides, height: HUD_GAP + 40 }
 					]
 				);
-			onMessage = !!pointer && speakerAt(pointer.x, pointer.y) !== null;
+			onMessage =
+				!!pointer && (speakerAt(pointer.x, pointer.y) !== null || onBobber(pointer.x, pointer.y));
 			if (graphics.metrics && !menuOpen)
 				stats.draw(
 					marks,
@@ -6704,6 +6756,9 @@
 			{/if}
 			{#if effectsOf(ownShip).coolantFlush}
 				<button class="game-btn-secondary" onclick={() => press(flushCoolant)}>Cool</button>
+			{/if}
+			{#if effectsOf(ownShip).fishing}
+				<button class="game-btn-secondary" onclick={() => press(() => castLine())}>Cast</button>
 			{/if}
 			<button class="game-btn-secondary" onclick={() => press(sendPing)}>Ping</button>
 			<button class="game-btn-secondary" onclick={() => press(selectNext)}>Target</button>

@@ -268,7 +268,7 @@ export class ShotModels {
 		id: ShotModelId,
 		x: number,
 		y: number,
-		{ length, width }: Weapon,
+		{ length, width }: Pick<Weapon, 'length' | 'width'>,
 		color: LinearColor,
 		pose: ShotPose
 	): void {

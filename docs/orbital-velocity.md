@@ -568,6 +568,17 @@ A ship with a **survey probes** outfit (`survey-probes`, `survey-probes-2` or `s
 - **Survey missions** (`survey` in `missions.ts`, kind `'survey'`): boards offer surveys of a planet up to three jumps away, paid on landing back at the port that offered it. The offer's `scan` names the planet and the mission's `scanDone` is set by the server's survey handler, so a planet the pilot surveyed before has to be surveyed again for the job. Taking one doesn't need the outfit; doing it does.
 - **Testing:** the **Survey** test ship (Tune ship, Tests) has the launcher fitted. Orb Prime in the Home system is a big planet; its moons are quick.
 
+## Fishing
+
+A ship with a **fishing rig** (`fishing-rig`, `effects.fishing`) can fish in space, much as in World of Warcraft: cast a bobber, wait, and click it at the right moment. `Fishing` in `fishing.ts` has the whole thing, and only the pilot's own browser sees it. The numbers are in `FISHING` (`src/lib/data/orbitalVelocity/fishing.ts`).
+
+- **Casting:** `X` casts toward the pointer, right-clicking open space gives **Cast line here**, and phones get a **Cast** button that picks a spot in view. The line reaches `range` px past the hull, and aiming further casts as far as it goes. Casting again replaces the line. It takes room in the hold for a fish.
+- **The bobber** is a small Sputnik (`sputnik` in `SHOT_MODELS`). It burns halfway out, brakes the rest and stays where it settles, so the ship can drift, but past `snaps` px the line breaks. Landing, jumping or losing power drops it.
+- **Nibbles and the bite:** one to three times, at random, something ripples space, shoves the bobber or darts past it. Then it bites: the bobber is dragged out, the line goes taut and rings spread for `bite` seconds. A click within that catches a fish, one before it pulls in an empty line, and after it the line and bobber vanish.
+- **Space fish** are a count in the save (`PilotSave.fish`) and not a market good, as goods come in whole tons. Ten make a ton, and they don't cost a ship its specialty's extra room. The status window lists them under Cargo. Nobody buys them yet.
+- **Server:** the client sends `{ type: 'fish' }` for a catch. That's taken on trust like other things in space, with at least `FISHING.gap` ms between two. The server checks that the pilot is flying with a rig fitted and has room, and answers `{ type: 'caught', kept }`.
+- **On water worlds later:** `Fishing.cast` takes any place, so what's left is choosing where a line may land and what's caught there.
+
 ## The player's escorts
 
 Hired and captured ships that fly with the player. Rules and numbers are in `hiredEscorts.ts` (`ESCORTS`); `escorts.ts` beside it is ship designs and has nothing to do with this.

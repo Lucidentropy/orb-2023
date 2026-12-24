@@ -23,6 +23,7 @@ const SHAPES = {
 	map: 'M1 4l7-2.5v18L1 22zM9.5 1.5l5 2.5v18l-5-2.5zM16 4l7-2.5v18L16 22z',
 	crew: 'M12 1a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM4 23v-5c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5v5z',
 	pod: 'M12 1c4 2 6 6 6 11v4H6v-4C6 7 8 3 12 1zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM3 13h2v7H1zM19 13h2l2 7h-4zM8 18h8l-1.5 5h-5z',
+	fish: 'M1 12c3-5 7-7 11-7 3 0 5.5 1.6 7 4l4-4v14l-4-4c-1.5 2.4-4 4-7 4-4 0-8-2-11-7zM7.5 9a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z',
 	crate:
 		'M2 2h20v20H2zM5 5v3.5L8.5 12 5 15.5V19h3.5l3.5-3.5 3.5 3.5H19v-3.5L15.5 12 19 8.5V5h-3.5L12 8.5 8.5 5z'
 };
@@ -60,6 +61,7 @@ const DRAWN: [keyof OutfitEffects, Shape][] = [
 	['charts', 'map'],
 	['clickToFly', 'map'],
 	['scoop', 'crate'],
+	['fishing', 'fish'],
 	['space', 'crate'],
 	['speed', 'engine'],
 	['acceleration', 'engine'],

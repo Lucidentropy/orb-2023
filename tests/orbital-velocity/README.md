@@ -39,6 +39,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `helmets.mjs`     | Random, saved and named pilots' helmets, who sees them, and models that are whole and fit the picture              |
 | `page.mjs`        | Page loading, signed-in and anonymous title screens, port services, shipyard and outfitter controls               |
 | `sandbox.mjs`     | Sandbox commands that set the law, owner, events, pilot and ship, saved setups, and a game's answer to `play`      |
+| `fishing.mjs`     | When a fishing line bites, clicks in time, early and late, how far it reaches, and space fish in the hold          |
 
 Node's built-in test runner reports results. The project's existing Vite and Svelte dependencies load the source files in memory, including JSON and Svelte components. `game.mjs` supplies the loader and shared fixtures. `storage.mjs` stands in for database reads and writes. The tests use production game rules with developer overrides disabled. They require no running site, database, account, browser, GPU or extra test framework.
 

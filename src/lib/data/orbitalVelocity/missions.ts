@@ -15,6 +15,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { CARGO_GROUPS, SPECIALTY_ROOM } from './cargoGroups';
 import { FACTIONS } from './factions';
+import { fishTons } from './fishing';
 import { formatCredits, GOOD_IDS, GOODS } from './goods';
 import { CLASS_WORK, type BoardKind, type ClassWork } from './missionClasses';
 import { isMissionSquad, MISSION_SQUADS, OUTLAW_NAMES, squadStrength } from './missionShips';
@@ -539,18 +540,20 @@ export function cargoText(cargo: MissionCargo): string {
 	return cargo.count === 1 ? '1 passenger' : `${cargo.count} passengers`;
 }
 
-/** Tons in the hold: goods, spare equipment, and the mission cargo that's aboard. */
+/** Tons in the hold: goods, space fish, spare equipment, and the mission cargo that's aboard. */
 export const heldTons = ({
 	cargo,
 	missions,
-	spares
-}: Pick<PilotSave, 'cargo' | 'missions' | 'spares'>) =>
+	spares,
+	fish = 0
+}: Pick<PilotSave, 'cargo' | 'missions' | 'spares'> & Partial<Pick<PilotSave, 'fish'>>) =>
 	Object.values(cargo).reduce((sum, tons) => sum + (tons ?? 0), 0) +
 	spares.reduce((sum, spare) => sum + spareMass(spare), 0) +
 	missions.reduce(
 		(sum, { loaded, cargo }) => sum + (loaded && cargo?.kind === 'goods' ? cargo.tons : 0),
 		0
-	);
+	) +
+	fishTons(fish);
 
 /** How many passengers are aboard. */
 export const passengersAboard = ({ missions }: Pick<PilotSave, 'missions'>) =>
@@ -559,12 +562,13 @@ export const passengersAboard = ({ missions }: Pick<PilotSave, 'missions'>) =>
 		0
 	);
 
-type Load = Pick<PilotSave, 'ship' | 'cargo' | 'missions' | 'spares'>;
+type Load = Pick<PilotSave, 'ship' | 'cargo' | 'missions' | 'spares'> &
+	Partial<Pick<PilotSave, 'fish'>>;
 
 /**
  * Tons a ship's hold takes, which is `SPECIALTY_ROOM` times the usual while its specialty is all
- * that's in there. `adding` counts a good that's about to go in, or null for something that isn't
- * a market good.
+ * that's in there, not counting space fish. `adding` counts a good that's about to go in, or null for
+ * something that isn't a market good.
  */
 export function cargoSpaceOf(
 	{ ship, cargo, missions, spares }: Load,
@@ -581,15 +585,19 @@ export function cargoSpaceOf(
 	return specs.cargo * (special ? SPECIALTY_ROOM : 1) + effectsOf(ship).cargo;
 }
 
-/** Tons of something that still fit in the hold: a good, or null for anything that isn't a market good. */
+/** Whole tons of something that still fit in the hold: a good, or null for anything that isn't a market good. */
 export const roomFor = (load: Load, good: GoodId | null): number =>
-	Math.max(0, cargoSpaceOf(load, good) - heldTons(load));
+	Math.max(0, Math.floor(cargoSpaceOf(load, good) - heldTons(load)));
+
+/** Whether one more space fish fits in the hold. */
+export const fishFits = (load: Load): boolean =>
+	heldTons({ ...load, fish: (load.fish ?? 0) + 1 }) <= cargoSpaceOf(load);
 
 /** The room a ship is short of to take something aboard, in words, or null if it fits. */
 function shortOf(cargo: MissionCargo, load: Load): string | null {
 	if (cargo.kind === 'goods') {
 		const good = cargo.good ?? null;
-		const over = heldTons(load) + cargo.tons - cargoSpaceOf(load, good);
+		const over = Math.ceil(heldTons(load) + cargo.tons - cargoSpaceOf(load, good));
 		return over > 0 ? `${over} t more space` : null;
 	}
 	const over = cargo.count - Math.max(0, passengerRoomOf(load.ship) - passengersAboard(load));

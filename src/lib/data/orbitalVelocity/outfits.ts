@@ -1396,6 +1396,18 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { scoop: true }
 	},
+	'fishing-rig': {
+		id: 'fishing-rig',
+		group: 'tools',
+		name: 'Fishing rig',
+		description:
+			'Casts a bobber on a long line with X, or Cast line here in the right-click menu. Wait for something to pull it under, then click the bobber before it lets go. Nobody can say what space fish eat, or breathe.',
+		mass: 1,
+		price: 3000,
+		mount: null,
+		weapon: null,
+		effects: { fishing: true }
+	},
 	'signal-filter': {
 		id: 'signal-filter',
 		group: 'electronics',
@@ -1881,6 +1893,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		pingRest: 1,
 		pingOre: false,
 		scoop: false,
+		fishing: false,
 		clearsInterference: 0,
 		boarding: 0,
 		scanCargo: false,
@@ -1927,6 +1940,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.pingRest *= effects.pingRest ?? 1;
 		all.pingOre ||= effects.pingOre ?? false;
 		all.scoop ||= effects.scoop ?? false;
+		all.fishing ||= effects.fishing ?? false;
 		all.clearsInterference = Math.max(all.clearsInterference, effects.clearsInterference ?? 0);
 		all.boarding += effects.boarding ?? 0;
 		all.scanCargo ||= effects.scanCargo ?? false;

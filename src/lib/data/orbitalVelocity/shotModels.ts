@@ -80,7 +80,7 @@ const fin = (outline: [number, number][], turns = CROSS, paint: ShotFin['paint']
 });
 
 /**
- * The model of every missile body, torpedo, mine and bomb. Along a body, 0 is the tip of the nose and
+ * The model of every missile body, torpedo, mine and bomb, and of a fishing line's bobber. Along a body, 0 is the tip of the nose and
  * 1 the tail, and across it 0.5 is the weapon's width, so one model suits every weapon that uses it.
  */
 export const SHOT_MODELS: Record<ShotModelId, ShotModel> = {
@@ -511,6 +511,42 @@ export const SHOT_MODELS: Record<ShotModelId, ShotModel> = {
 				sides: 16
 			},
 			...HORNS.flatMap(([axis, lit]) => horn(axis, lit))
+		]
+	},
+	sputnik: {
+		centered: true,
+		roll: 0.5,
+		parts: [
+			{ lathe: ball(0.3, 10), paint: 'pale', sides: 16 },
+			{
+				lathe: [
+					[-0.035, 0.31],
+					[0.035, 0.31]
+				],
+				paint: 'warhead',
+				sides: 16
+			},
+			{
+				lathe: [
+					[-0.335, 0],
+					[-0.3, 0.07],
+					[-0.27, 0.13]
+				],
+				paint: 'lamp'
+			},
+			...[45, 135, 225, 315].map((degrees): ShotLathe => {
+				const turn = (degrees * Math.PI) / 180;
+				return {
+					lathe: [
+						[0.24, 0.03],
+						[1.25, 0.018]
+					],
+					paint: 'pale',
+					at: [0, 0, 0],
+					axis: [Math.cos(turn) * 0.56, -0.83, Math.sin(turn) * 0.56],
+					sides: 5
+				};
+			})
 		]
 	},
 	drone: {
