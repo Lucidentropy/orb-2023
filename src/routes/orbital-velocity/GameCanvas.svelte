@@ -28,6 +28,7 @@
 		SPEECH,
 		voiceOf
 	} from '$lib/data/orbitalVelocity/languages';
+	import { toTranslate } from '$lib/data/orbitalVelocity/notes';
 	import { spareName } from '$lib/data/orbitalVelocity/spares';
 	import {
 		richnessText,
@@ -36,7 +37,7 @@
 		starKind,
 		sunshineAt
 	} from '$lib/data/orbitalVelocity/stars';
-	import type { Voice } from '$lib/types/ovLanguages';
+	import type { LanguageId, Voice } from '$lib/types/ovLanguages';
 	import { between } from '$lib/orbitalVelocity/random';
 	import { ActiveEffects } from './activeEffects';
 	import EffectIcons, { EFFECT_ICON } from './EffectIcons.svelte';
@@ -455,7 +456,9 @@
 		hangar: saved.hangar,
 		spares: saved.spares,
 		storage: saved.storage,
-		languages: saved.languages
+		languages: saved.languages,
+		notes: saved.notes,
+		talk: saved.talk
 	});
 	/** The market and mission board where the ship is landed. */
 	/** The last prices the pilot saw at each port, for the map. */
@@ -740,6 +743,8 @@
 	const plundered = new Set<string>();
 	/** Who has given the pilot a lesson, and who has heard them try their own language. */
 	const taughtBy = new Set<string>();
+	/** Who has been through the pilot's notes. */
+	const translatedBy = new Set<string>();
 	const spokenTo = new Set<string>();
 	const robbed = new Set<string>();
 	/** The port the pilot is fighting for tribute: the wave they're on, and when the next comes out. */
@@ -1646,6 +1651,7 @@
 		const faction = factions.get(id);
 		const scanned = effectsOf(ownShip).scanFaction && !malfunctions.down('scanners');
 		const voice = traders.has(id) ? voiceFor(id) : null;
+		if (voice && voice.common !== 'fluent') meetLanguage(voice.language);
 		radio.add({
 			speaker: id,
 			name,
@@ -2285,6 +2291,16 @@
 			: voice;
 	}
 
+	/** Adds a language to the ones the pilot has come across. */
+	function meetLanguage(language: LanguageId) {
+		if (holdings.languages[language] === undefined) sendToServer({ type: 'met', language });
+	}
+
+	$effect(() => {
+		const language = hail?.voice?.language;
+		if (language) untrack(() => meetLanguage(language));
+	});
+
 	/** Calls the targeted ship. Those that nobody is playing always answer. */
 	function hailTarget() {
 		if (port || inHyperspace) return;
@@ -2668,7 +2684,9 @@
 				hangar,
 				spares,
 				storage,
-				languages
+				languages,
+				notes,
+				talk
 			} = data;
 			holdings = {
 				credits,
@@ -2683,7 +2701,9 @@
 				hangar,
 				spares,
 				storage,
-				languages
+				languages,
+				notes,
+				talk
 			};
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'pinged') {
@@ -2789,8 +2809,20 @@
 	}
 
 	/** A crew taught the pilot some of their language. */
-	function taught({ ship: id, language, skill, word }: Extract<OvOutcome, { type: 'taught' }>) {
+	function taught({
+		ship: id,
+		language,
+		skill,
+		word,
+		notes
+	}: Extract<OvOutcome, { type: 'taught' }>) {
 		const { name } = LANGUAGES[language];
+		if (notes) {
+			const note = `They put ${notes === 1 ? 'one of your notes' : `${notes} of your notes`} into Common. Your ${name} is at ${skill}%`;
+			if (hail?.id === id) hail = { ...hail, note, options: shipOptions(id) };
+			else notify(note);
+			return;
+		}
 		const learned = word ? `“${word.said}” means ${word.word}. ` : 'Mostly practice this time. ';
 		const note = `${learned}Your ${name} is at ${skill}%`;
 		if (hail?.id === id) hail = { ...hail, note, translated: true, options: shipOptions(id) };
@@ -3056,6 +3088,21 @@
 				action: () => {
 					taughtBy.add(id);
 					ask({ type: 'lesson', ship: id, faction });
+				}
+			});
+		const waiting = toTranslate(holdings, language).length;
+		if (
+			waiting &&
+			!combat.isHostile(id) &&
+			!translatedBy.has(id) &&
+			voiceFor(id)?.common !== 'none'
+		)
+			options.push({
+				label: waiting === 1 ? 'Show them a note' : `Show them ${waiting} notes`,
+				title: `They put your notes in ${name} into Common, and you pick up some of it along the way. Each ship does this once.`,
+				action: () => {
+					translatedBy.add(id);
+					ask({ type: 'translate', ship: id, faction });
 				}
 			});
 		return options;
@@ -5735,6 +5782,7 @@
 					{refused}
 					oncourse={courseTo}
 					onabandon={(id) => ask({ type: 'mission', abandon: id })}
+					onforget={(id) => ask({ type: 'note', forget: id })}
 					modes={fireModes}
 					onmode={setFireMode}
 					landed={!!port}
@@ -5903,6 +5951,8 @@
 					live={rights.admin}
 					prices={seenPrices}
 					missions={holdings.missions}
+					notes={holdings.notes}
+					languages={holdings.languages}
 					day={holdings.day}
 					pilots={online?.filter(({ id }) => id !== myId)}
 					onskip={rights.test ? jumpToEnd : undefined}
@@ -5914,7 +5964,13 @@
 				/>
 			</div>
 		{/if}
-		<div aria-live="polite">
+		<div
+			class={[
+				'pointer-events-none! absolute inset-0 z-25',
+				(mapOpen || panel === 'status' || panel === 'codex') && 'invisible'
+			]}
+			aria-live="polite"
+		>
 			{#key edits}{#if port && intro}
 					{@const here = port}
 					{#if !menuOpen && !panel && !mapOpen}
@@ -5937,7 +5993,12 @@
 						system={system.name}
 						star={system}
 						{dice}
-						ongamble={(stake) => ask({ type: 'gamble', stake })}
+						ongamble={(stake, table) => ask({ type: 'gamble', stake, table })}
+						onlanguage={meetLanguage}
+						onnote={(turn, line) => ask({ type: 'note', turn, line })}
+						onheard={(turn) => ask({ type: 'heard', turn })}
+						volume={options.current.music}
+						onvolume={(music) => options.change({ music })}
 						onlicense={(license) => ask({ type: 'license', license })}
 						onpardon={() => ask({ type: 'pardon' })}
 						ship={ownShip}

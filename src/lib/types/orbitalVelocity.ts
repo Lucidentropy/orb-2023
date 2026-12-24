@@ -332,8 +332,14 @@ export type OvDealing =
 			/** Which piece of the ship's equipment, for `gear`. */
 			piece?: number;
 	  }
+	/** The pilot came across a language for the first time. */
+	| { type: 'met'; language: LanguageId }
+	/** The pilot has sat through all the talk in the bar they're in. */
+	| { type: 'heard'; turn: number }
 	/** Asks a ship to teach the pilot some of its crew's language. */
 	| { type: 'lesson'; ship: string; faction: FactionId }
+	/** Asks a ship to put the pilot's notes in its crew's language into Common. */
+	| { type: 'translate'; ship: string; faction: FactionId }
 	/** Tries to win over a ship, or the port it names, in its own language. */
 	| { type: 'speak'; ship: string; faction: FactionId }
 	| { type: 'speak'; port: string }
@@ -345,7 +351,11 @@ export type OvDealing =
 	| { type: 'robbed'; faction?: FactionId | null }
 	/** Demands tribute from a port, says its defenders are beaten, or lets it go again. */
 	| { type: 'tribute'; port: string; step: 'demand' | 'won' | 'release' }
-	| { type: 'gamble'; stake: number };
+	/** Throws the dice at a table in the bar. Its number is what the rules there follow from. */
+	| { type: 'gamble'; stake: number; table: number }
+	/** Writes down something heard in the bar of the port they're at, or throws a note away. */
+	| { type: 'note'; turn: number; line: number }
+	| { type: 'note'; forget: string };
 
 export type OvShipMessage = {
 	type: 'ship';
@@ -377,6 +387,8 @@ export type PilotHoldings = Pick<
 	| 'spares'
 	| 'storage'
 	| 'languages'
+	| 'notes'
+	| 'talk'
 >;
 
 export type OrbitalVelocityServerMessage =
@@ -460,6 +472,8 @@ export type OvOutcome =
 			language: LanguageId;
 			skill: number;
 			word?: { word: string; said: string };
+			/** How many of the pilot's notes they put into Common, if that's what was asked. */
+			notes?: number;
 	  }
 	/** How trying to speak their language went down with a ship or a port. */
 	| { type: 'spoke'; to: string; language: LanguageId; worked: boolean }
@@ -473,9 +487,15 @@ export type OvOutcome =
 	/** A throw of the dice in a bar, with what's on top of each, from 1 to 6. */
 	| {
 			type: 'gambled';
+			table: number;
+			/** What the dice roll by, which decides how they land. */
+			seed: number;
 			stake: number;
 			faces: [number, number, number];
 			won: number;
+			/** What the table made of it, and how it was worked out. */
+			tally: number;
+			steps: string[];
 			text: string;
 	  };
 
@@ -1679,10 +1699,44 @@ export interface PilotSave {
 	/** Equipment in the hold, and what the pilot has stored with outfitters. */
 	spares: Spare[];
 	storage: SpareStore[];
-	/** How much of each language the pilot knows, from 0 to 100. Everyone knows Common. */
+	/**
+	 * How much of each language the pilot knows, from 0 to 100. Those they've never come across
+	 * aren't in it. Everyone knows Common.
+	 */
 	languages: Partial<Record<LanguageId, number>>;
+	/** What the pilot wrote down from the talk in bars, oldest first. */
+	notes: BarNote[];
+	/** The talk the pilot has heard all of lately, and won't have to wait for again. */
+	talk: HeardTalk[];
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
+}
+
+/** What something written down from the talk in a bar is about. `talk` is of no use to anyone. */
+export type NoteKind = 'sighting' | 'event' | 'price' | 'run' | 'talk';
+
+/** The talk in a port's bar, by the turn it's from, and the date the pilot heard it. */
+export interface HeardTalk {
+	port: string;
+	turn: number;
+	day: number;
+}
+
+export interface BarNote {
+	id: string;
+	kind: NoteKind;
+	/** In Common. What the pilot gets to read depends on how much of the language they know. */
+	text: string;
+	/** What it was said in, or null for Common. */
+	language: LanguageId | null;
+	/** Someone has put it into Common for the pilot. */
+	translated: boolean;
+	/** The IDs of the systems it's about. */
+	systems: string[];
+	/** The port and system it was heard in, by name. */
+	where: string;
+	/** The date it was heard. */
+	day: number;
 }
 
 /** Something a new pilot can say to the dockmaster. */
@@ -2101,12 +2155,14 @@ export interface GameOptions {
 	autoLoad: boolean;
 	/** Null follows the device. */
 	reducedMotion: boolean | null;
+	/** How loud the music in bars is, 0 to 100. */
+	music: number;
 }
 
 /** The options that a quality preset decides. */
 export type GraphicsQuality = Omit<
 	GameOptions,
-	'pixelated' | 'frameLimit' | 'metrics' | 'hudSize' | 'autoLoad' | 'reducedMotion'
+	'pixelated' | 'frameLimit' | 'metrics' | 'hudSize' | 'autoLoad' | 'reducedMotion' | 'music'
 >;
 
 /** What the space behind a system looks like. The same settings always give the same sky. */

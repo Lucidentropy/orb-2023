@@ -1,7 +1,7 @@
 import type { GameOptions, GraphicsQuality } from '$lib/types/orbitalVelocity';
 import { isAllowed, type NumberControl } from './tuning';
 
-export type LevelKey = 'resolution' | 'nebula' | 'stars' | 'fog' | 'sparks';
+export type LevelKey = 'resolution' | 'nebula' | 'stars' | 'fog' | 'sparks' | 'music';
 
 const HIGH: GraphicsQuality = {
 	resolution: 100,
@@ -40,7 +40,8 @@ export const DEFAULT_OPTIONS: GameOptions = {
 	metrics: true,
 	hudSize: 1,
 	autoLoad: false,
-	reducedMotion: null
+	reducedMotion: null,
+	music: 50
 };
 
 const percent = (label: string, min: number, max: number): NumberControl => ({
@@ -55,7 +56,8 @@ export const LEVELS: Record<LevelKey, NumberControl> = {
 	nebula: percent('Nebula brightness', 0, 100),
 	stars: percent('Stars', 0, 100),
 	fog: percent('Fog', 0, 200),
-	sparks: percent('Engine sparks', 0, 100)
+	sparks: percent('Engine sparks', 0, 100),
+	music: percent('Music in bars', 0, 100)
 };
 
 interface Choice {
@@ -91,6 +93,7 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	stars: level('stars'),
 	fog: level('fog'),
 	sparks: level('sparks'),
+	music: level('music'),
 	smoothing: flag,
 	shipDetail: oneOf(SHIP_DETAIL),
 	frameLimit: oneOf(FRAME_LIMITS),

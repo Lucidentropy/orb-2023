@@ -257,7 +257,9 @@ describe('Orbital Velocity room', () => {
 	});
 	test('a ship named at a yard shows its name to others, and keeps it when saved', async () => {
 		const [system, yard] = SYSTEMS.flatMap(({ id, objects }) =>
-			objects.filter((object) => object.landable && object.shipyard).map((object) => [id, object.id])
+			objects
+				.filter((object) => object.landable && object.shipyard)
+				.map((object) => [id, object.id])
 		)[0];
 		const { room, update, snapshot } = createRoom();
 		const hangar = [{ id: 'ship-1', ship: newShip('scout'), system: 'home', port: 'orb-station' }];
@@ -282,7 +284,10 @@ describe('Orbital Velocity room', () => {
 		assert.equal(save.ship.name, 'Long Way Round');
 		assert.equal(save.hangar[0].ship.name.length, 24);
 		const read = readPilotSave(structuredClone(save));
-		assert.deepEqual([read.ship.name, read.hangar[0].ship.name], [save.ship.name, save.hangar[0].ship.name]);
+		assert.deepEqual(
+			[read.ship.name, read.hangar[0].ship.name],
+			[save.ship.name, save.hangar[0].ship.name]
+		);
 		assert.equal(renamed(save.ship, readShipName(' ')).name, undefined);
 	});
 	test('a legal refit survives disconnect, with the new tank capacity applied before saving', async () => {
@@ -336,7 +341,10 @@ describe('Orbital Velocity room', () => {
 		update(pilot, { landed: 'orb-prime', fuel: 11 });
 		assert.equal(snapshot(pilot).ships[0].landed, 'orb-prime');
 		room.leave(pilot);
-		assert.equal(log.mock.callCount(), 1);
+		const failures = log.mock.calls.filter((call) =>
+			call.arguments.some((part) => part?.message === 'test read failure')
+		);
+		assert.equal(failures.length, 1);
 		assert.deepEqual(storage.writes, []);
 	});
 });

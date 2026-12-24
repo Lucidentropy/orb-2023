@@ -22,7 +22,14 @@
 		escorts: Record<string, EscortNow>;
 	}
 
-	export type StatusTab = 'ship' | 'weapons' | 'missions' | 'escorts' | 'standing' | 'pilot';
+	export type StatusTab =
+		| 'ship'
+		| 'weapons'
+		| 'missions'
+		| 'notes'
+		| 'escorts'
+		| 'standing'
+		| 'pilot';
 </script>
 
 <script lang="ts">
@@ -69,6 +76,7 @@
 	} from '$lib/types/orbitalVelocity';
 	import EscortList from './EscortList.svelte';
 	import MissionLog from './MissionLog.svelte';
+	import NotesTab from './NotesTab.svelte';
 	import PilotTab from './PilotTab.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Meter from './ui/Meter.svelte';
@@ -89,6 +97,8 @@
 		/** Sets a course to a system. */
 		oncourse: (system: string) => void;
 		onabandon: (mission: string) => void;
+		/** Throws a note away. */
+		onforget: (note: string) => void;
 		/** How each hardpoint fires, by its index. */
 		modes: FireMode[];
 		onmode: (indexes: number[], mode: FireMode) => void;
@@ -117,6 +127,7 @@
 		refused,
 		oncourse,
 		onabandon,
+		onforget,
 		modes,
 		onmode,
 		landed,
@@ -136,6 +147,7 @@
 		['ship', 'Ship'],
 		['weapons', 'Weapons'],
 		['missions', 'Missions', holdings.missions.length || undefined],
+		['notes', 'Notes', holdings.notes.length || undefined],
 		['escorts', 'Escorts'],
 		['standing', 'Standing'],
 		['pilot', 'Pilot']
@@ -211,7 +223,8 @@
 		{#if tab === 'missions' && refused}
 			<span class="text-(--orb-warning)">{refused}</span>
 		{:else if tab === 'missions'}
-			{dateOf(holdings.day)}, day {holdings.day} · {holdings.missions.length} of {MISSIONS.most} missions · Every jump takes a day
+			{dateOf(holdings.day)}, day {holdings.day} · {holdings.missions.length} of {MISSIONS.most} missions
+			· Every jump takes a day
 		{:else}
 			<span class="tabular-nums">{formatCredits(holdings.credits)}</span>
 		{/if}
@@ -237,6 +250,17 @@
 				{current}
 				{oncourse}
 				{onabandon}
+			/>
+		</div>
+	{:else if tab === 'notes'}
+		<div class="mt-4">
+			<NotesTab
+				notes={holdings.notes}
+				languages={holdings.languages}
+				day={holdings.day}
+				{current}
+				{oncourse}
+				{onforget}
 			/>
 		</div>
 	{:else if tab === 'escorts'}

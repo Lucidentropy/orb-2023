@@ -352,7 +352,9 @@ export const orbitalVelocity = {
 			hangar,
 			spares,
 			storage,
-			languages
+			languages,
+			notes,
+			talk
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -368,7 +370,9 @@ export const orbitalVelocity = {
 			hangar,
 			spares,
 			storage,
-			languages
+			languages,
+			notes,
+			talk
 		});
 
 		const postedAt = (system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] =>

@@ -28,7 +28,9 @@ import { isStoryStep } from './missionStories';
 import { SIZE_CLASSES } from './sizeClasses';
 import { effectsOf, fuelCapacityOf, moveLaunchers, OUTFITS, readFit, stockFit } from './outfits';
 import { isLicense } from './prices';
+import { readTalk } from './barLife';
 import { readLanguages } from './languages';
+import { readNotes } from './notes';
 import { readSpares, readStorage } from './spares';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
 import { portNamed } from './tribute';
@@ -62,6 +64,8 @@ export const NEW_PILOT: PilotSave = {
 	spares: [],
 	storage: [],
 	languages: {},
+	notes: [],
+	talk: [],
 	introduced: false
 };
 
@@ -97,6 +101,8 @@ export function readPilotSave(value: unknown): PilotSave {
 		spares: readSpares(value.spares),
 		storage: readStorage(value.storage, STORAGE_HOME),
 		languages: readLanguages(value.languages),
+		notes: readNotes(value.notes),
+		talk: readTalk(value.talk),
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
 	};

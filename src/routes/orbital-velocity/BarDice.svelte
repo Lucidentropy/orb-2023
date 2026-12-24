@@ -1,43 +1,44 @@
 <script lang="ts">
-	import { DICE_FACES, GAMBLING, scoreOf } from '$lib/data/orbitalVelocity/barLife';
+	import { count, GAMBLING, houseAt, SYMBOLS } from '$lib/data/orbitalVelocity/barDice';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { FRAME_MS, rollDice, type DieFrame } from '$lib/orbitalVelocity/diceRoll';
 	import type { OvOutcome } from '$lib/types/orbitalVelocity';
 	import { onDestroy } from 'svelte';
-	import { FRAME_MS, restingDice, rollDice, TABLE, type DieFrame } from './diceRoll';
+	import { diceModels, viewOf, type DiceModels } from './diceModels';
 	import { isCalm } from './graphics';
 	import DieFace from './ui/DieFace.svelte';
 
 	interface Props {
+		/** Which table it is, as each has its own rules. */
+		table: number;
 		credits: number;
 		/** The last throw, as the server settled it. */
 		dice: Extract<OvOutcome, { type: 'gambled' }> | null;
-		ongamble: (stake: number) => void;
+		ongamble: (stake: number, table: number) => void;
 		/** The dice have stopped, or there won't be a throw after all. */
 		onsettled: () => void;
 	}
 
-	let { credits, dice, ongamble, onsettled }: Props = $props();
+	let { table, credits, dice, ongamble, onsettled }: Props = $props();
 
 	/** How long to wait for the server's throw before the table opens again, in ms. */
 	const NO_ANSWER = 4000;
-	/** Each face from 1 to 6, turned to its side of the die as in `diceRoll.ts`. */
-	const SIDES = [
-		{ turn: '', axis: 2, sign: 1 },
-		{ turn: 'rotateY(90deg)', axis: 0, sign: 1 },
-		{ turn: 'rotateX(-90deg)', axis: 1, sign: 1 },
-		{ turn: 'rotateX(90deg)', axis: 1, sign: -1 },
-		{ turn: 'rotateY(-90deg)', axis: 0, sign: -1 },
-		{ turn: 'rotateY(180deg)', axis: 2, sign: -1 }
-	];
-	const LIGHT = [-0.35, 0.5, 0.79];
 
 	// svelte-ignore state_referenced_locally
-	let settled = $state.raw(dice);
+	let settled = $state.raw(dice?.table === table ? dice : null);
 	let rolling = $state(false);
-	// svelte-ignore state_referenced_locally
-	let frame = $state.raw<DieFrame[]>(restingDice(settled?.faces ?? [6, 6, 6]));
+	/** The last throw never got an answer. */
+	let unanswered = $state(false);
+	let house = $derived(houseAt(table));
+	/** Where the dice are, once there has been a throw. */
+	let frame = $state.raw<DieFrame[]>([]);
 	let width = $state(0);
-	let size = $derived(width / (TABLE.width + 0.8));
+	/** Where the die furthest left stops. */
+	let leftmost = $state(0);
+	let view = $derived(viewOf(width, leftmost));
+	let models = $state.raw<DiceModels | null>(null);
+	let canvas = $state<HTMLCanvasElement>();
+	let symbols = $state<HTMLElement>();
 	let net = $derived(settled ? settled.won - settled.stake : 0);
 
 	let animation = 0;
@@ -51,15 +52,20 @@
 
 	function bet(stake: number) {
 		rolling = true;
-		giveUp = setTimeout(finish, NO_ANSWER);
-		ongamble(stake);
+		unanswered = false;
+		giveUp = setTimeout(() => {
+			unanswered = true;
+			finish();
+		}, NO_ANSWER);
+		ongamble(stake, table);
 	}
 
 	function play(thrown: NonNullable<typeof dice>) {
 		clearTimeout(giveUp);
 		cancelAnimationFrame(animation);
 		rolling = true;
-		const frames = rollDice(thrown.faces);
+		const frames = rollDice(thrown.faces, thrown.seed);
+		leftmost = Math.min(...frames[frames.length - 1].map(({ at }) => at[0]));
 		const start = performance.now();
 		const show = () => {
 			const at = isCalm() ? Infinity : Math.floor((performance.now() - start) / FRAME_MS);
@@ -82,194 +88,150 @@
 		play(dice);
 	});
 
+	$effect(() => {
+		if (!canvas || !symbols) return;
+		let gone = false;
+		diceModels(canvas, [...symbols.querySelectorAll('svg')]).then((made) => {
+			if (gone) made?.dispose();
+			else models = made;
+		});
+		return () => {
+			gone = true;
+			models?.dispose();
+		};
+	});
+
+	$effect(() => {
+		if (width) models?.draw(frame, view);
+	});
+
 	onDestroy(() => {
 		clearTimeout(giveUp);
 		if (animation) cancelAnimationFrame(animation);
 		if (rolling) onsettled();
 	});
-
-	function placed({ at, turn }: DieFrame): string {
-		const place = at.map((part) => `${(part * size).toFixed(2)}px`).join(',');
-		const columns = turn.map((way) => `${way.map((part) => part.toFixed(5)).join(',')},0`);
-		return `translate3d(${place}) matrix3d(${columns.join(',')},0,0,0,1)`;
-	}
-
-	/** How dark a side of a die is, from the way it faces. */
-	function shade({ turn }: DieFrame, { axis, sign }: (typeof SIDES)[number]): number {
-		const lit = turn[axis].reduce((sum, part, index) => sum + part * LIGHT[index], 0) * sign;
-		return 0.6 - 0.6 * Math.max(0, lit);
-	}
 </script>
 
-<div class="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
-	<div class="table" bind:clientWidth={width} style:--die="{size}px">
-		<div class="felt">
-			{#each frame as { at }, index (index)}
-				<div
-					class="shadow"
-					style:transform="translate3d({at[0] * size}px, {at[1] * size}px, 1px) scale({1 +
-						at[2] * 0.2})"
-					style:opacity={Math.max(0.15, 0.95 - at[2] * 0.25)}
-				></div>
-			{/each}
-			{#each frame as die, index (index)}
-				<div class="die" style:transform={placed(die)}>
-					{#each SIDES as side, at (at)}
-						<div class="core" style:transform="{side.turn} translateZ({size * 0.47}px)"></div>
-						<div
-							class="face"
-							style:transform="{side.turn} translateZ({size * 0.5}px)"
-							style:--shade={shade(die, side)}
-						>
-							<DieFace value={at + 1} class="size-[70%]" />
-						</div>
-					{/each}
-				</div>
-			{/each}
-		</div>
-	</div>
-	<div class="flex flex-col gap-4">
-		<div class="flex min-h-28 flex-col gap-1" role="status">
-			{#if rolling}
-				<p class="m-0 text-xl text-orb-muted">The dice are out.</p>
-			{:else if settled}
-				<div class="game-text flex flex-wrap items-baseline gap-x-6">
-					<span class="text-5xl text-white tabular-nums">{scoreOf(settled.faces)}</span>
-					<span
-						class={[
-							'text-3xl tabular-nums',
-							net > 0
-								? 'text-(--orb-success)'
-								: net < 0
-									? 'text-(--orb-danger-muted)'
-									: 'text-white'
-						]}
-					>
-						{net > 0 ? `+${formatCredits(net)}` : net < 0 ? `-${formatCredits(-net)}` : 'Even'}
-					</span>
-				</div>
-				<p class="m-0 text-xl text-orb-highlight">
-					<span class="sr-only">
-						{settled.faces.map((face) => DICE_FACES[face - 1]).join(', ')}.
-					</span>
-					{settled.text}
-				</p>
-			{:else}
-				<p class="m-0 text-xl text-orb-muted">Three dice, and someone waiting for your stake.</p>
-			{/if}
-		</div>
-		<div class="grid grid-cols-2 gap-2">
-			{#each GAMBLING.stakes as stake (stake)}
-				<button
-					class="game-btn-secondary"
-					disabled={rolling || stake > credits}
-					onclick={() => bet(stake)}
-				>
-					Stake {formatCredits(stake)}
-				</button>
-			{/each}
-		</div>
-		<h4 class="game-heading m-0">What it pays</h4>
-		<dl class="game-facts">
-			<dt>Three of a kind</dt>
-			<dd>{GAMBLING.pays.triple}× your stake</dd>
-			<dt>{GAMBLING.wins} or more</dt>
-			<dd>{GAMBLING.pays.win}× your stake</dd>
-			<dt>{GAMBLING.ties}</dt>
-			<dd>Your stake back</dd>
-			<dt>Anything less</dt>
-			<dd>Nothing</dd>
-		</dl>
-		<p class="m-0 text-orb-muted">The house comes out slightly ahead over a long enough night.</p>
-	</div>
-</div>
-<div class="flex flex-col gap-3">
-	<h4 class="game-heading m-0">Faces</h4>
-	<ul class="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-6">
-		{#each DICE_FACES as name, index (name)}
-			<li class="game-well m-0 flex flex-col items-center gap-1 p-2 text-orb-highlight">
-				<DieFace value={index + 1} class="size-10" />
-				<span class="game-text text-white">{name} {index + 1}</span>
-			</li>
+<div class="fine flex shrink-0 grow flex-col gap-2">
+	<div
+		class="stakes grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4"
+		role="group"
+		aria-label="Throw the dice"
+	>
+		{#each GAMBLING.stakes as stake (stake)}
+			<button
+				class="game-btn-primary stake"
+				disabled={rolling || stake > credits}
+				onclick={() => bet(stake)}
+			>
+				Stake {formatCredits(stake)}
+			</button>
 		{/each}
-	</ul>
+	</div>
+	<div class="flex min-h-24 shrink-0 flex-col sm:min-h-16" role="status">
+		{#if rolling}
+			<p class="m-0 text-xl text-orb-muted">The dice are out.</p>
+		{:else if unanswered}
+			<p class="m-0 text-xl text-(--orb-warning)">
+				Nobody was looking, so that one didn’t count. Throw again.
+			</p>
+		{:else if settled}
+			<div class="game-text flex flex-wrap items-baseline gap-x-5">
+				<span class="text-3xl leading-none text-white tabular-nums">{count(settled.tally)}</span>
+				<span
+					class={[
+						'text-2xl leading-none tabular-nums',
+						net > 0 ? 'text-(--orb-success)' : net < 0 ? 'text-(--orb-danger-muted)' : 'text-white'
+					]}
+				>
+					{net > 0 ? `+${formatCredits(net)}` : net < 0 ? `-${formatCredits(-net)}` : 'Even'}
+				</span>
+				<span class="text-lg leading-tight text-orb-highlight">{settled.text}</span>
+			</div>
+			<p class="m-0 leading-tight text-orb-muted">{settled.steps.join(' ')}</p>
+		{:else}
+			<p class="m-0 text-xl text-orb-muted">
+				Pick a stake to throw. The rules are below. They’ll explain afterwards, they say.
+			</p>
+		{/if}
+	</div>
+	<section class="relative m-0 flex grow flex-col gap-2">
+		<div
+			class="pointer-events-none absolute -inset-x-4 bottom-0 z-1 overflow-clip sm:-inset-x-10"
+			style:top="{-view.above}px"
+			bind:clientWidth={width}
+			aria-hidden="true"
+		>
+			<canvas
+				bind:this={canvas}
+				style:height="{view.height}px"
+				class={[
+					'block w-full transition-opacity duration-300 motion-reduce:transition-none',
+					!(models && frame.length) && 'opacity-0'
+				]}
+			></canvas>
+		</div>
+		<div class="flex flex-wrap items-baseline gap-x-4">
+			<h4 class="game-title game-title-small">{house.name}</h4>
+			<p class="m-0 text-orb-muted">
+				Official rules, {house.edition}. Read them before you throw.
+			</p>
+		</div>
+		<div class="gap-6 sm:columns-2 lg:columns-3 2xl:columns-4">
+			{#each house.articles as { title, clauses }, index (title)}
+				<div class="mb-2">
+					<h5 class="game-heading m-0 mb-1 break-after-avoid">Article {index + 1}. {title}</h5>
+					<ul class="m-0 list-none p-0 leading-tight text-orb-highlight">
+						{#each clauses as { number, text } (number)}
+							<li class="m-0 mb-0.5 flex break-inside-avoid gap-2">
+								<span class="w-7 shrink-0 text-right text-orb-subtle tabular-nums">§ {number}</span>
+								<span>{text}</span>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/each}
+		</div>
+		<p class="m-0 leading-tight text-orb-muted">
+			<span class="text-white">Schedule A.</span> Exactly, near enough, pays {GAMBLING.prizes[0]
+				.pays}× your stake, and close pays {GAMBLING.prizes[1].pays}×. As near as it is far gets
+			your stake back. The house called {count(house.called)}.
+			<span class="ml-2 text-white">Schedule B.</span> What the symbols are worth before the rules, and
+			what kind they are.
+		</p>
+		<ul
+			bind:this={symbols}
+			class="m-0 grid list-none grid-cols-3 gap-x-3 gap-y-1 p-0 leading-tight sm:grid-cols-6 lg:grid-cols-9"
+		>
+			{#each SYMBOLS as name, symbol (name)}
+				<li class="m-0 flex items-center gap-2 text-orb-highlight">
+					<DieFace {symbol} class="size-6 shrink-0" />
+					<span>
+						<span class="block text-white">{name}</span>
+						<span class="block text-orb-muted tabular-nums">
+							{count(house.worth[symbol])}, {house.kinds[symbol]}
+						</span>
+					</span>
+				</li>
+			{/each}
+		</ul>
+	</section>
 </div>
 
 <style>
-	.table {
-		position: relative;
-		z-index: 1;
-		width: 100%;
-		/* Short enough to leave the stakes in view, on any screen. */
-		max-width: clamp(20rem, (100dvh - 31rem) * 1.77, 60rem);
-		aspect-ratio: 7.8 / 4.4;
-		margin-inline: auto;
-		perspective: 70rem;
+	.stakes .stake {
+		min-height: 3.25rem;
+		font-size: 1.375rem;
 	}
 
-	.felt {
-		position: absolute;
-		top: 48%;
-		left: 50%;
-		width: calc(var(--die) * 7.16);
-		height: calc(var(--die) * 4.36);
-		border: calc(var(--die) * 0.08) solid var(--orb-accent);
-		background: radial-gradient(
-			circle at 45% 35%,
-			color-mix(in srgb, var(--orb-accent) 45%, var(--orb-bg-deep)),
-			var(--orb-bg-mid) 75%
-		);
-		transform: translate(-50%, -50%) rotateX(28deg);
-		transform-style: preserve-3d;
+	/* Small enough on most screens for the stakes, the rules and the symbols to be in view together. */
+	.fine {
+		font-size: 0.75rem;
 	}
 
-	.die,
-	.shadow {
-		position: absolute;
-		top: 50%;
-		left: 50%;
-		width: 0;
-		height: 0;
-		transform-style: preserve-3d;
-	}
-
-	.shadow::before {
-		content: '';
-		position: absolute;
-		inset: calc(var(--die) * -0.78);
-		background: radial-gradient(closest-side, black 50%, transparent);
-	}
-
-	.face,
-	.core {
-		position: absolute;
-		width: var(--die);
-		height: var(--die);
-		margin: calc(var(--die) / -2);
-		backface-visibility: hidden;
-	}
-
-	.face {
-		display: grid;
-		place-items: center;
-		border-radius: 14%;
-		background: color-mix(in srgb, var(--orb-link) 85%, white);
-		color: var(--orb-bg-mid);
-	}
-
-	.face::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		border-radius: inherit;
-		background: var(--orb-bg-deep);
-		opacity: var(--shade);
-	}
-
-	.core {
-		width: calc(var(--die) * 0.94);
-		height: calc(var(--die) * 0.94);
-		margin: calc(var(--die) * -0.47);
-		background: color-mix(in srgb, var(--orb-accent) 70%, var(--orb-link));
+	@media (min-width: 80rem) and (min-height: 56rem) {
+		.fine {
+			font-size: 0.875rem;
+		}
 	}
 </style>

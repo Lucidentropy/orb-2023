@@ -1,5 +1,6 @@
 import { magazinesOf, readRounds } from '$lib/data/orbitalVelocity/ammo';
-import { GAMBLING, isStake, throwDice } from '$lib/data/orbitalVelocity/barLife';
+import { GAMBLING, isStake, isTable, throwDice } from '$lib/data/orbitalVelocity/barDice';
+import { hearOut, noteFrom, remembered } from '$lib/data/orbitalVelocity/barLife';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
 import {
@@ -17,10 +18,12 @@ import {
 } from '$lib/data/orbitalVelocity/law';
 import {
 	afterLesson,
+	isLanguage,
 	LEARNING,
 	SPEECH,
 	speakingOdds,
-	wordLearned
+	wordLearned,
+	voiceOf
 } from '$lib/data/orbitalVelocity/languages';
 import { roomFor } from '$lib/data/orbitalVelocity/missions';
 import { bootyOf, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
@@ -39,6 +42,7 @@ import {
 	swapCost,
 	techOf
 } from '$lib/data/orbitalVelocity/prices';
+import { NOTES, toTranslate } from '$lib/data/orbitalVelocity/notes';
 import { OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
 import { counted, feltBy } from '$lib/data/orbitalVelocity/record';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
@@ -63,9 +67,13 @@ const DEALINGS = [
 	'pay',
 	'robbed',
 	'tribute',
+	'met',
 	'lesson',
 	'speak',
-	'gamble'
+	'gamble',
+	'note',
+	'heard',
+	'translate'
 ];
 
 export const isDealing = (type: unknown): boolean =>
@@ -182,12 +190,20 @@ export class Dealings {
 				return this.robbed(id, save, factionOf(update.faction));
 			case 'tribute':
 				return this.tribute(id, save, update.port, update.step);
+			case 'met':
+				return this.met(id, save, update.language);
 			case 'lesson':
 				return this.lesson(id, save, update.ship, factionOf(update.faction));
+			case 'translate':
+				return this.translate(id, save, update.ship, factionOf(update.faction));
 			case 'speak':
 				return this.speak(id, save, update);
 			case 'gamble':
-				return this.gamble(id, save, update.stake);
+				return this.gamble(id, save, update.stake, update.table);
+			case 'note':
+				return this.note(id, save, update);
+			case 'heard':
+				return this.heard(id, save, update.turn);
 		}
 	}
 
@@ -449,6 +465,12 @@ export class Dealings {
 		return true;
 	}
 
+	/** The pilot came across a language, which they can hear without knowing any of it. */
+	private met(id: string, save: PilotSave, language: unknown): void {
+		if (!isLanguage(language) || save.languages[language] !== undefined) return;
+		this.room.keep(id, { ...save, languages: { ...save.languages, [language]: 0 } });
+	}
+
 	/** A ship's crew teaches the pilot a bit of their language, once each visit. */
 	private lesson(id: string, save: PilotSave, ship: unknown, faction: FactionId | null): void {
 		if (typeof ship !== 'string' || ship.length > 64 || !faction) return;
@@ -463,6 +485,28 @@ export class Dealings {
 		const word = wordLearned(language, before, skill);
 		this.room.keep(id, { ...save, languages: { ...save.languages, [language]: skill } });
 		this.room.send(id, { type: 'taught', ship, language, skill, ...(word ? { word } : {}) });
+	}
+
+	/** A crew that has some Common goes through the pilot's notes in its language, once each visit. */
+	private translate(id: string, save: PilotSave, ship: unknown, faction: FactionId | null): void {
+		if (typeof ship !== 'string' || ship.length > 64 || !faction) return;
+		if (!this.room.due(id, 'talk', GAP.talk)) return;
+		const { language } = SPEECH[faction];
+		if (voiceOf(ship, faction)?.common === 'none')
+			return this.room.refuse(id, 'They don’t have the Common for it');
+		const chosen = toTranslate(save, language);
+		if (!chosen.length) return this.room.refuse(id, 'You have no notes for them to translate');
+		if (!this.firstTalk(id, `translate:${ship}`))
+			return this.room.refuse(id, 'They’ve been through enough of your notes');
+		const skill = chosen.reduce((sum) => afterLesson(sum), save.languages[language] ?? 0);
+		this.room.keep(id, {
+			...save,
+			languages: { ...save.languages, [language]: skill },
+			notes: save.notes.map((note) =>
+				chosen.includes(note) ? { ...note, translated: true } : note
+			)
+		});
+		this.room.send(id, { type: 'taught', ship, language, skill, notes: chosen.length });
 	}
 
 	/** The pilot tries to win a ship or a port over in its own language. Everyone hears them out once, ports once a day. */
@@ -493,11 +537,39 @@ export class Dealings {
 		if (worked && port) this.room.send(id, { type: 'cleared', port: port.id });
 	}
 
-	private gamble(id: string, save: PilotSave, stake: unknown): void {
-		if (!this.room.placeOf(id)?.port) return this.room.refuse(id, 'The table is in the bar');
-		if (!isStake(stake) || !this.room.due(id, 'gamble', GAMBLING.gapMs)) return;
+	private note(id: string, save: PilotSave, { forget, turn, line }: Record<string, unknown>): void {
+		if (forget !== undefined) {
+			const notes = save.notes.filter((note) => note.id !== forget);
+			if (notes.length < save.notes.length) this.room.keep(id, { ...save, notes });
+			return;
+		}
+		const place = this.room.placeOf(id);
+		if (!place?.system || !place.port) return;
+		const now = Date.now();
+		const talk = remembered(save.talk, save.day, now);
+		const note = noteFrom(place.system, place.port, { turn, line }, now, talk);
+		if (!note) return this.room.refuse(id, 'Nobody remembers saying that');
+		if (save.notes.some((kept) => kept.id === note.id)) return;
+		if (save.notes.length >= NOTES.most)
+			return this.room.refuse(id, 'Your notes are full. Throw some away first');
+		this.room.keep(id, { ...save, notes: [...save.notes, { ...note, day: save.day }] });
+	}
+
+	/** The pilot has heard everything in the bar, and it stays the same for them for a while. */
+	private heard(id: string, save: PilotSave, turn: unknown): void {
+		const port = this.room.placeOf(id)?.port;
+		if (!port) return;
+		const talk = hearOut(save.talk, { port: port.id, turn, day: save.day }, Date.now());
+		if (talk) this.room.keep(id, { ...save, talk });
+	}
+
+	private gamble(id: string, save: PilotSave, stake: unknown, table: unknown): void {
+		const port = this.room.placeOf(id)?.port;
+		if (!port) return this.room.refuse(id, 'The table is in the bar');
+		if (!isStake(stake) || !isTable(table) || !this.room.due(id, 'gamble', GAMBLING.gapMs)) return;
 		if (stake > save.credits) return this.room.refuse(id, short(save.credits, stake));
-		const { faces, won, text } = throwDice(stake);
+		const { pays, ...thrown } = throwDice(table);
+		const won = stake * pays;
 		this.room.keep(id, {
 			...save,
 			credits: save.credits - stake + won,
@@ -507,6 +579,6 @@ export class Dealings {
 				gambleLost: Math.max(0, stake - won)
 			})
 		});
-		this.room.send(id, { type: 'gambled', stake, faces, won, text });
+		this.room.send(id, { type: 'gambled', table, stake, won, ...thrown });
 	}
 }

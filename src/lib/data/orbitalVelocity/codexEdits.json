@@ -1,23 +1,59 @@
 {
 	"ship": {
-		"freelancer": { "purpose": "Starliner from Freelancer" },
-		"night-dial": { "purpose": "Orion from Raumpatrouille" },
-		"rock-auger": { "purpose": "Gohten from The War in Space" },
-		"switchback": { "purpose": "Swift from Space: 1999" },
-		"afterlight": { "purpose": "Altares from The Day After Tomorrow" },
-		"red-kite": { "purpose": "Starwolf from Starcom" },
-		"iron-squall": { "purpose": "Tornado Gunship from Starcom" },
-		"piggyback": { "purpose": "Orbital Transport from Estes" },
-		"blue-sound": { "purpose": "Blue Noah from Space Carrier Blue Noah" },
-		"rose-arc": { "purpose": "Lovely Angel from Dirty Pair" },
-		"reprieve": { "purpose": "Liberator from Blake’s 7" },
-		"sun-streak": { "purpose": "Fireball XL5 from Fireball XL5" },
-		"last-watch": { "purpose": "Gunstar from The Last Starfighter" },
-		"skylark": { "purpose": "Star Bird from Milton Bradley" },
-		"long-exposure": { "purpose": "Pilgrim Observer from MPC" },
-		"cleft": { "purpose": "Nadesico from Martian Successor Nadesico" },
-		"driftwood": { "purpose": "USS Palomino from The Black Hole" },
-		"dawn-wheel": { "purpose": "Zarya from Moscow-Cassiopeia" },
+		"freelancer": {
+			"purpose": "Starliner from Freelancer"
+		},
+		"night-dial": {
+			"purpose": "Orion from Raumpatrouille"
+		},
+		"rock-auger": {
+			"purpose": "Gohten from The War in Space"
+		},
+		"switchback": {
+			"purpose": "Swift from Space: 1999"
+		},
+		"afterlight": {
+			"purpose": "Altares from The Day After Tomorrow"
+		},
+		"red-kite": {
+			"purpose": "Starwolf from Starcom"
+		},
+		"iron-squall": {
+			"purpose": "Tornado Gunship from Starcom"
+		},
+		"piggyback": {
+			"purpose": "Orbital Transport from Estes"
+		},
+		"blue-sound": {
+			"purpose": "Blue Noah from Space Carrier Blue Noah"
+		},
+		"rose-arc": {
+			"purpose": "Lovely Angel from Dirty Pair"
+		},
+		"reprieve": {
+			"purpose": "Liberator from Blake’s 7"
+		},
+		"sun-streak": {
+			"purpose": "Fireball XL5 from Fireball XL5"
+		},
+		"last-watch": {
+			"purpose": "Gunstar from The Last Starfighter"
+		},
+		"skylark": {
+			"purpose": "Star Bird from Milton Bradley"
+		},
+		"long-exposure": {
+			"purpose": "Pilgrim Observer from MPC"
+		},
+		"cleft": {
+			"purpose": "Nadesico from Martian Successor Nadesico"
+		},
+		"driftwood": {
+			"purpose": "USS Palomino from The Black Hole"
+		},
+		"dawn-wheel": {
+			"purpose": "Zarya from Moscow-Cassiopeia"
+		},
 		"spearhead": {
 			"name": "Spearhead",
 			"description": "A flying arrowhead with a hangar down its back. It carries more fighters than some systems have pilots. Dorito.",
@@ -128,10 +164,18 @@
 		"breakwater": {
 			"purpose": "Fleet carrier and broadside artillery ship"
 		},
-		"drone": { "purpose": "Carrier gun drone" },
-		"fender-drone": { "purpose": "Carrier point defense drone" },
-		"spar-drone": { "purpose": "Carrier beam drone" },
-		"mole-drone": { "purpose": "Carrier missile drone" },
+		"drone": {
+			"purpose": "Carrier gun drone"
+		},
+		"fender-drone": {
+			"purpose": "Carrier point defense drone"
+		},
+		"spar-drone": {
+			"purpose": "Carrier beam drone"
+		},
+		"mole-drone": {
+			"purpose": "Carrier missile drone"
+		},
 		"dinghy": {
 			"purpose": "Escape pod"
 		},
@@ -193,7 +237,11 @@
 			"purpose": "Fast patrol gunship"
 		},
 		"bellwether": {
-			"purpose": "Fleet command ship"
+			"purpose": "Fleet command ship",
+			"name": "Bellwether",
+			"description": "A command ship with more radios than guns. Fleets follow it around, partly for the orders and partly because it has the good kitchen. The snoot went droop, the snoop is drooped you would say.",
+			"tier": 6,
+			"maker": "sund"
 		},
 		"wren": {
 			"name": "Wren",

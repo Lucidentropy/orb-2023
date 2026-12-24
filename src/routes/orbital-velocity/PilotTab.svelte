@@ -15,6 +15,7 @@
 	import { surveyCounts } from '$lib/data/orbitalVelocity/survey';
 	import type { License, LicenseId, PilotHoldings } from '$lib/types/orbitalVelocity';
 	import type { LanguageId } from '$lib/types/ovLanguages';
+	import Meter from './ui/Meter.svelte';
 
 	interface Props {
 		holdings: PilotHoldings;
@@ -35,6 +36,13 @@
 			.map(({ name }) => name)
 			.join(' and ');
 
+	/** The languages the pilot has come across, the ones they speak best first. */
+	let met = $derived(
+		LANGUAGE_IDS.flatMap((id) => {
+			const skill = holdings.languages[id];
+			return skill === undefined ? [] : [{ id, skill }];
+		}).sort((a, b) => b.skill - a.skill)
+	);
 	let rating = $derived(ratingOf(holdings.record));
 	let nextRating = $derived(RATINGS[rating.level + 1]);
 	let ranks = $derived(ranksOf(holdings.standing));
@@ -94,25 +102,34 @@
 
 	<section class="m-0 flex flex-col gap-3">
 		<h3 class="game-heading m-0">Languages</h3>
-		<ul class="m-0 grid list-none gap-2 p-0 md:grid-cols-2">
-			{#each LANGUAGE_IDS as id (id)}
-				{@const skill = holdings.languages[id] ?? 0}
-				<li class={['game-item m-0 flex items-center gap-3', skill > 0 && 'game-item-on']}>
-					<div class="min-w-0 flex-1">
-						<div class={['leading-tight', skill ? 'text-white' : 'text-orb-muted']}>
-							{LANGUAGES[id].name}
-							<span class="text-sm text-orb-muted">· {speakers(id)}</span>
+		{#if met.length}
+			<ul class="m-0 grid list-none gap-2 p-0 md:grid-cols-2">
+				{#each met as { id, skill } (id)}
+					<li class={['game-item m-0 flex flex-col gap-2', skill > 0 && 'game-item-on']}>
+						<div class="flex items-baseline justify-between gap-3">
+							<span class="text-white">
+								{LANGUAGES[id].name}
+								<span class="text-sm text-orb-muted">· {speakers(id)}</span>
+							</span>
+							<span
+								class={[
+									'shrink-0 text-right tabular-nums',
+									skill ? 'text-white' : 'text-orb-muted'
+								]}
+							>
+								{skill ? `${skillName(skill)} · ${skill}%` : 'Only heard it'}
+							</span>
 						</div>
+						<Meter value={skill} most={LEARNING.most} />
 						<div class="text-sm text-orb-muted">{LANGUAGES[id].about}</div>
-					</div>
-					<span
-						class={['shrink-0 text-right tabular-nums', skill ? 'text-white' : 'text-orb-muted']}
-					>
-						{skillName(skill)}{skill ? ` · ${skill}%` : ''}
-					</span>
-				</li>
-			{/each}
-		</ul>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="m-0 text-orb-muted">
+				You haven’t come across any yet. Hail a few ships, or listen in at a bar.
+			</p>
+		{/if}
 		<p class="m-0 text-sm text-orb-muted">
 			You speak Common, and so do most people. Hail a ship and ask its crew to teach you some of
 			their language. From {LEARNING.speaks}% you can try to win people over in it, and the more you

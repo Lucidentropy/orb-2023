@@ -45,8 +45,10 @@
 		SystemObject,
 		Weapon
 	} from '$lib/types/orbitalVelocity';
+	import type { LanguageId } from '$lib/types/ovLanguages';
 	import Ammunition from './Ammunition.svelte';
 	import Bar from './Bar.svelte';
+	import BarMusic from './BarMusic.svelte';
 	import PortOffice from './PortOffice.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Missions from './Missions.svelte';
@@ -72,7 +74,15 @@
 		star: StarSystem;
 		/** The last throw of the dice in the bar. */
 		dice: Extract<OvOutcome, { type: 'gambled' }> | null;
-		ongamble: (stake: number) => void;
+		ongamble: (stake: number, table: number) => void;
+		/** The pilot overheard a language. */
+		onlanguage: (language: LanguageId) => void;
+		/** Writes down one of the things said in this turn of the talk in the bar. */
+		onnote: (turn: number, line: number) => void;
+		onheard: (turn: number) => void;
+		/** How loud the music in the bar is, 0 to 100. */
+		volume: number;
+		onvolume: (volume: number) => void;
 		onlicense: (license: LicenseId) => void;
 		onpardon: () => void;
 		ship: SavedShip;
@@ -123,6 +133,11 @@
 		star,
 		dice,
 		ongamble,
+		onlanguage,
+		onnote,
+		onheard,
+		volume,
+		onvolume,
 		onlicense,
 		onpardon,
 		ship,
@@ -247,6 +262,10 @@
 	}
 </script>
 
+{#snippet music()}
+	<BarMusic {volume} {onvolume} />
+{/snippet}
+
 <GameWindow
 	title={view === 'port' ? port.name : view === 'bar' ? bar.name : TITLES[view]}
 	kicker={view === 'port' ? `${system} system · Tech ${techOf(port)}` : port.name}
@@ -254,6 +273,7 @@
 	tall={large}
 	flush={large}
 	{aside}
+	tools={view === 'bar' ? music : undefined}
 >
 	{#if view === 'shipyard'}
 		<Shipyard current={ship.shipClass} {port} own={ship} {holdings} {preview} {onswap} {onhangar} />
@@ -278,6 +298,12 @@
 			{star}
 			{port}
 			{pilot}
+			languages={holdings.languages}
+			{onlanguage}
+			notes={holdings.notes}
+			{onnote}
+			talk={holdings.talk}
+			{onheard}
 			{hires}
 			{escorts}
 			{dice}
@@ -286,9 +312,9 @@
 			{onrefuse}
 			{onhire}
 			{ondismiss}
-			ongamble={(stake) => {
+			ongamble={(stake, table) => {
 				purse = holdings.credits - stake;
-				ongamble(stake);
+				ongamble(stake, table);
 			}}
 			onsettled={() => (purse = null)}
 		/>

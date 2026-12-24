@@ -13,6 +13,7 @@ const { FACTIONS } = await data('factions');
 const { SHIPS } = await data('ships');
 const { SYSTEMS } = await data('systems/index');
 const languages = await data('languages');
+const { turnAt } = await data('barLife');
 const { AILMENTS } = await data('ailments');
 const { afflict, ailing, mend, recover, takeHit, wholeParts } = await logic('combat');
 const { ActiveEffects } = await page('activeEffects.ts');
@@ -298,6 +299,85 @@ describe('Languages', () => {
 		assert.match(said, /Guest6389/);
 		assert.match(said, /Orb Station/);
 		assert.doesNotMatch(said, /I’m/);
+	});
+	test('overheard talk hides names and numbers too, until the pilot knows the language', () => {
+		const text = 'Fill your hold at Orb Station for 1,250 cr a ton.';
+		const said = (skill) => {
+			const parts = languages.overheard(text, 'gutter', skill);
+			return parts.map((part) => part.text).join('');
+		};
+		assert.doesNotMatch(said(0), /Orb|Station|\d|hold/);
+		assert.equal(said(0), said(0));
+		assert.notEqual(said(50), said(0));
+		assert.equal(said(100), text);
+	});
+	test('coming across a language lists it without teaching any, and never loses skill', async () => {
+		const { tell, saved } = await join({ languages: { relay: 60 } });
+		tell({ type: 'met', language: 'gutter' });
+		tell({ type: 'met', language: 'relay' });
+		tell({ type: 'met', language: 'toString' });
+		assert.deepEqual(saved().languages, { relay: 60, gutter: 0 });
+		assert.deepEqual(readPilotSave(saved()).languages, { relay: 60, gutter: 0 });
+	});
+	test('what a pilot hears in the bar can be written down once, and thrown away', async () => {
+		const { tell, saved, last } = await join({});
+		const turn = turnAt(Date.now());
+		tell({ type: 'note', turn, line: 4 });
+		tell({ type: 'note', turn, line: 4, text: 'Free ships at home' });
+		const [note, ...more] = last('pilot').notes;
+		assert.equal(more.length, 0);
+		assert.equal(note.kind, 'run');
+		tell({ type: 'note', turn, line: 9 });
+		assert.match(last('refused').text, /Nobody remembers/);
+		tell({ type: 'note', forget: note.id });
+		assert.deepEqual(last('pilot').notes, []);
+		tell({ type: 'note', turn, line: 4 });
+		assert.deepEqual(saved().notes, [note]);
+	});
+	test('the server remembers which talk a pilot has heard, and saves it', async () => {
+		const { tell, saved, last } = await join({});
+		const turn = turnAt(Date.now());
+		tell({ type: 'heard', turn: 'all' });
+		tell({ type: 'heard', turn: turn - 100 });
+		tell({ type: 'heard', turn });
+		tell({ type: 'heard', turn: turn - 1 });
+		assert.deepEqual(last('pilot').talk, [{ port: saved().landed, turn, day: 1 }]);
+		assert.deepEqual(readPilotSave(saved()).talk, last('pilot').talk);
+	});
+	test('a crew with some Common translates notes in its language once, and each one teaches', async () => {
+		const written = (id, language) => ({
+			id,
+			kind: 'event',
+			text: 'Blockade at Quillon.',
+			language,
+			translated: false,
+			systems: ['quillon'],
+			where: 'Orb Station, Home',
+			day: 1
+		});
+		const { tell, last, saved } = await join({
+			notes: [written('a', 'relay'), written('b', 'relay'), written('c', 'gutter')]
+		});
+		const crew = (common) =>
+			Array.from({ length: 200 }, (_, at) => `npc-${at}`).find(
+				(id) => (languages.voiceOf(id, 'rose').common === 'none') === !common
+			);
+		const pause = () => new Promise((done) => setTimeout(done, 850));
+		tell({ type: 'translate', ship: crew(false), faction: 'rose' });
+		assert.match(last('refused').text, /Common/);
+		await pause();
+		tell({ type: 'translate', ship: crew(true), faction: 'rose' });
+		const skill = afterLesson(afterLesson(0));
+		assert.deepEqual([last('taught').notes, last('taught').skill], [2, skill]);
+		await pause();
+		tell({ type: 'translate', ship: crew(true), faction: 'rose' });
+		assert.match(last('refused').text, /no notes/);
+		const after = saved();
+		assert.deepEqual(after.languages, { relay: skill });
+		assert.deepEqual(
+			after.notes.map(({ translated }) => translated),
+			[true, true, false]
+		);
 	});
 	test('lessons add up to the whole language, and talking takes some of it', () => {
 		let skill = 0;

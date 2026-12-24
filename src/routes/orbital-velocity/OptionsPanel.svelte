@@ -104,6 +104,8 @@
 	{@render level('sparks')}
 	{@render flag('twinkle', 'Twinkling stars')}
 	{@render flag('asteroids', 'Asteroids')}
+	<h3 class="game-heading mt-2">Sound</h3>
+	{@render level('music')}
 	<h3 class="game-heading mt-2">Display</h3>
 	{@render choice('hudSize', 'Radar and instruments', HUD_SIZES)}
 	{@render flag('metrics', 'Performance numbers')}

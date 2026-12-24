@@ -172,6 +172,34 @@ export const heardText = (text: string, voice: Voice | null | undefined, skill: 
 		.map((part) => part.text)
 		.join('');
 
+const NUMBER = /^\d[\d,]*$/;
+/** Digits as letters, so that every number gets a word of its own. */
+const spelled = (number: string) =>
+	number.replace(/\D/g, '').replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)]);
+
+/**
+ * What a pilot makes of something they overhear in another language. Unlike with `heard`, nobody
+ * is slowing down for them, so names and numbers are lost on them too until they know enough.
+ */
+export function overheard(text: string, language: LanguageId, skill: number): Heard[] {
+	const parts: Heard[] = [];
+	for (const piece of text.split(/(\d[\d,]*|[\p{L}’]+)/u)) {
+		if (!piece) continue;
+		const last = parts.at(-1);
+		const word = NUMBER.test(piece) ? spelled(piece) : piece;
+		if (!/\p{L}/u.test(word)) {
+			if (last) last.text += piece;
+			else parts.push({ text: piece, foreign: false });
+			continue;
+		}
+		const foreign = hardnessOf(language, word) > skill;
+		const said = foreign ? translated(language, word) : piece;
+		if (last?.foreign === foreign) last.text += said;
+		else parts.push({ text: said, foreign });
+	}
+	return parts;
+}
+
 /** Words people out here use, for lessons to teach. */
 const VOCABULARY =
 	'hello ship cargo fuel friend trouble station planet moon star captain money price water ore food pirate navy home danger help safe quiet far near fast slow good bad day night work drink engine hull shield gun war peace trade buy sell yes no please thanks sorry behind ahead rock ice fire metal medicine passenger letter secret road gate storm luck family story song'.split(
@@ -191,12 +219,16 @@ export function wordLearned(
 	return word ? { word, said: translated(language, word) } : null;
 }
 
+export const isLanguage = (value: unknown): value is LanguageId =>
+	typeof value === 'string' && Object.hasOwn(LANGUAGES, value);
+
+/** How well a pilot speaks each language they've come across, from 0 for one they've only heard. */
 export function readLanguages(value: unknown): PilotSave['languages'] {
 	const known: PilotSave['languages'] = {};
 	if (!isObject(value)) return known;
 	for (const id of LANGUAGE_IDS) {
 		const skill = value[id];
-		if (typeof skill === 'number' && Number.isFinite(skill) && skill > 0)
+		if (typeof skill === 'number' && Number.isFinite(skill) && skill >= 0)
 			known[id] = Math.min(LEARNING.most, Math.round(skill));
 	}
 	return known;

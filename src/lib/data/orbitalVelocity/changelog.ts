@@ -11,9 +11,15 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.56',
 		date: '2026-12-23',
 		changes: [
-			'Bars have a tab for the room, the talk, pilots for hire and dice, each on a large page of its own.',
-			'Talk at the bar comes slowly over the murmur, one line after another. Stay a while to hear all of it. There’s more of it too.',
-			'Dice are thrown across a table, with a symbol on each face: Void, Moon, Comet, World, Sun and Orb, worth 1 to 6. 12 or more doubles your stake, 11 gives it back and three of a kind pays five times.'
+			'Bars have a tab for the room, the talk, pilots for hire and Space dice, each on a large page of its own.',
+			'There are five things to overhear at any bar. They come slowly, over the murmur, and take a minute to hear. The last one is usually the one worth waiting for. Once you’ve heard them all, they’re still there for you for two days.',
+			'Some of the talk in bars is in other languages, and the last thing you hear nearly always is. The more of a language you know, the more of it you catch. Small talk fades once it’s said, if you can tell it’s small talk.',
+			'Click anything useful you overhear in a bar to write it down. Your ship status has a Notes tab to read it back and set a course from, with how old each note is, and the map marks the systems your notes are about with a ✎.',
+			'You can write down talk in languages you don’t know, though it may turn out to be about someone’s cat. Hail a ship whose crew speaks it and has some Common, and they’ll translate up to three of your notes. Each one teaches you some of the language.',
+			'The Status, Codex and map windows open in front of a port instead of behind it.',
+			'The Pilot tab lists the languages you’ve come across and how well you speak each one.',
+			'Space dice: pick a stake, and three solid dice with eighteen raised symbols come rolling in over the official rules, which are different every time you walk in.',
+			'Bars play music: Night Sky Lofi by HoliznaCC0. The player is at the top right of the bar, and the volume is in Options too.'
 		]
 	},
 	{

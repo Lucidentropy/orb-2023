@@ -1,3 +1,5 @@
+import { seededRandom } from './random';
+
 type Vec = [number, number, number];
 /** Column vectors: where a die's own x, y and z point on the table. */
 type Turn = [Vec, Vec, Vec];
@@ -7,8 +9,11 @@ export interface DieFrame {
 	turn: Turn;
 }
 
-/** Everything is in die widths. The table's middle is 0, 0, and z is up from it. */
-export const TABLE = { width: 7, depth: 4.2 };
+/**
+ * Everything is in die widths. The dice come in over the left edge, which is at 0, and stay within
+ * these bounds, with `depth` around the middle. Up is z.
+ */
+export const ROOM = { width: 10, depth: 3.4 };
 export const FRAME_MS = 1000 / 60;
 
 const STEP = 1 / 240;
@@ -17,7 +22,7 @@ const GRAVITY = 30;
 /** A cube's moment of inertia, for a mass of 1. */
 const INERTIA = 1 / 6;
 const FRICTION = 0.35;
-const BOUNCE = 0.42;
+const BOUNCE = 0.5;
 /** Dice push each other apart as balls that reach their upright edges, so they never overlap. */
 const APART = 1.42;
 const TRIES = 60;
@@ -39,8 +44,10 @@ const cross = (a: Vec, b: Vec): Vec => [
 	a[2] * b[0] - a[0] * b[2],
 	a[0] * b[1] - a[1] * b[0]
 ];
+/** Not `Math.hypot`, which isn't the same to the last digit in every browser. */
+const lengthOf = (a: Vec) => Math.sqrt(dot(a, a));
 const scaled = (a: Vec, by: number): Vec => [a[0] * by, a[1] * by, a[2] * by];
-const unit = (a: Vec): Vec => scaled(a, 1 / (Math.hypot(...a) || 1));
+const unit = (a: Vec): Vec => scaled(a, 1 / (lengthOf(a) || 1));
 const apply = (turn: Turn, v: Vec): Vec =>
 	add(add(scaled(turn[0], v[0]), turn[1], v[1]), turn[2], v[2]);
 
@@ -55,13 +62,17 @@ const CORNERS: Vec[] = [-0.5, 0.5].flatMap((x) =>
 	[-0.5, 0.5].flatMap((y) => [-0.5, 0.5].map((z): Vec => [x, y, z]))
 );
 
-/** The table and the rail around it: which way each pushes, and how far it is from the middle. */
-const SIDES: { way: Vec; off: number }[] = [
+/** What the dice bounce off: which way it pushes, and how far it is from the start. */
+interface Side {
+	way: Vec;
+	off: number;
+}
+
+const EDGES: Side[] = [
 	{ way: [0, 0, 1], off: 0 },
-	{ way: [1, 0, 0], off: -TABLE.width / 2 },
-	{ way: [-1, 0, 0], off: -TABLE.width / 2 },
-	{ way: [0, 1, 0], off: -TABLE.depth / 2 },
-	{ way: [0, -1, 0], off: -TABLE.depth / 2 }
+	{ way: [-1, 0, 0], off: -ROOM.width },
+	{ way: [0, 1, 0], off: -ROOM.depth / 2 },
+	{ way: [0, -1, 0], off: -ROOM.depth / 2 }
 ];
 
 interface Die {
@@ -71,9 +82,9 @@ interface Die {
 	turn: Turn;
 }
 
-/** Pushes a die away from the table or the rail at each corner that has gone into it. */
+/** Pushes a die away from whatever its corners have gone into. */
 function collide(die: Die) {
-	for (const { way, off } of SIDES) {
+	for (const { way, off } of EDGES) {
 		let deepest = 0;
 		for (const corner of CORNERS) {
 			const arm = apply(die.turn, corner);
@@ -91,7 +102,7 @@ function collide(die: Die) {
 			const dragged = cross(arm, along);
 			const grip = Math.min(
 				FRICTION * push,
-				Math.hypot(...slide) / (1 + dot(dragged, dragged) / INERTIA)
+				lengthOf(slide) / (1 + dot(dragged, dragged) / INERTIA)
 			);
 			const hit = add(scaled(way, push), along, -grip);
 			die.speed = add(die.speed, hit);
@@ -103,7 +114,7 @@ function collide(die: Die) {
 
 function knock(a: Die, b: Die) {
 	const between = add(b.at, a.at, -1);
-	const gap = Math.hypot(...between);
+	const gap = lengthOf(between);
 	if (gap >= APART) return;
 	const way = unit(between);
 	a.at = add(a.at, way, (gap - APART) / 2);
@@ -117,8 +128,8 @@ function knock(a: Die, b: Die) {
 function thrown(index: number, random: () => number): Die {
 	const spread = (size: number) => (random() - 0.5) * size;
 	return {
-		at: [-2.3 + index * 0.4 + spread(0.2), (index - 1) * 1.3, 1.8 + index * 0.9],
-		speed: [11 + spread(5), spread(7), 1 + spread(3)],
+		at: [-2.2 - index * 0.9 + spread(0.4), (index - 1) * 1.05, 1.2 + random() * 0.8],
+		speed: [18 + spread(5), spread(4), 1 + spread(3)],
 		spin: [spread(24), 14 + spread(16), spread(24)],
 		turn: squared([
 			[spread(1), spread(1), spread(1)],
@@ -148,7 +159,7 @@ function bring(from: Vec, to: Vec): Turn {
 	return [column(0), column(1), column(2)];
 }
 
-/** One throw played out until every die is still, or null if one ends up leaning or never stops. */
+/** One throw played out until every die is still, or null if one ends up leaning, rolls back out or never stops. */
 function attempt(faces: readonly number[], random: () => number): DieFrame[][] | null {
 	const dice = faces.map((_, index) => thrown(index, random));
 	const frames: DieFrame[][] = [];
@@ -167,10 +178,11 @@ function attempt(faces: readonly number[], random: () => number): DieFrame[][] |
 			for (let b = a + 1; b < dice.length; b++) knock(dice[a], dice[b]);
 		if (step % 4 === 0) frames.push(dice.map(({ at, turn }) => ({ at, turn })));
 		const calm = dice.every(
-			(die) => topOf(die) && Math.hypot(...die.speed) < 0.35 && Math.hypot(...die.spin) < 0.5
+			(die) => topOf(die) && lengthOf(die.speed) < 0.35 && lengthOf(die.spin) < 0.5
 		);
 		still = calm ? still + 1 : 0;
 		if (still < 24) continue;
+		if (dice.some((die) => die.at[0] < 0.9)) return null;
 		const fixes = dice.map((die, index) => bring(FACE_WAYS[faces[index] - 1], topOf(die)!));
 		return frames.map((frame) =>
 			frame.map(({ at, turn }, index) => ({
@@ -184,9 +196,11 @@ function attempt(faces: readonly number[], random: () => number): DieFrame[][] |
 
 /**
  * A throw of the dice that comes up with the given faces. The dice roll freely, and then the
- * symbols are put on them so that the right ones are on top where they stopped.
+ * symbols are put on them so that the right ones are on top where they stopped. The same seed always
+ * rolls the same way, on the server and in every browser, whatever comes up.
  */
-export function rollDice(faces: readonly number[], random = Math.random): DieFrame[][] {
+export function rollDice(faces: readonly number[], seed: number): DieFrame[][] {
+	const random = seededRandom(seed);
 	for (let tries = 0; tries < TRIES; tries++) {
 		const frames = attempt(faces, random);
 		if (frames) return frames;
@@ -197,6 +211,6 @@ export function rollDice(faces: readonly number[], random = Math.random): DieFra
 /** Dice lying in a row with the given faces up. */
 export const restingDice = (faces: readonly number[]): DieFrame[] =>
 	faces.map((face, index) => ({
-		at: [(index - 1) * 1.9, (index % 2) * 0.35, 0.5],
+		at: [1.6 + index * 1.9, (index % 2) * 0.35, 0.5],
 		turn: bring(FACE_WAYS[face - 1], [0, 0, 1])
 	}));

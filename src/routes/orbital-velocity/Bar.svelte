@@ -1,16 +1,20 @@
 <script lang="ts">
-	import { newsAt } from '$lib/data/orbitalVelocity/barLife';
+	import { newTable } from '$lib/data/orbitalVelocity/barDice';
+	import { newsAt, noteId, remembered, tonguesAt, turnAt } from '$lib/data/orbitalVelocity/barLife';
 	import { cantTake } from '$lib/data/orbitalVelocity/missions';
+	import { madeOut } from '$lib/data/orbitalVelocity/notes';
 	import type {
 		EscortOffer,
 		MissionOffer,
 		OvOutcome,
+		PilotHoldings,
 		SavedEscort,
 		ShipClass,
 		StarSystem,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
-	import type { ComponentProps } from 'svelte';
+	import type { LanguageId } from '$lib/types/ovLanguages';
+	import { untrack, type ComponentProps } from 'svelte';
 	import BarDice from './BarDice.svelte';
 	import BarTalk from './BarTalk.svelte';
 	import Hires from './Hires.svelte';
@@ -25,6 +29,15 @@
 		star: StarSystem;
 		port: SystemObject;
 		pilot: ComponentProps<typeof Missions>['pilot'];
+		languages: PilotHoldings['languages'];
+		/** The pilot overheard a language. */
+		onlanguage: (language: LanguageId) => void;
+		notes: PilotHoldings['notes'];
+		/** Writes down one of the things said in this turn of the talk. */
+		onnote: (turn: number, line: number) => void;
+		talk: PilotHoldings['talk'];
+		/** The pilot has heard all of this turn of the talk. */
+		onheard: (turn: number) => void;
 		hires: EscortOffer[] | null;
 		escorts: SavedEscort[];
 		dice: Extract<OvOutcome, { type: 'gambled' }> | null;
@@ -33,7 +46,7 @@
 		onrefuse: (id: string) => void;
 		onhire: (id: string, keep: boolean) => void;
 		ondismiss: (id: string) => void;
-		ongamble: (stake: number) => void;
+		ongamble: (stake: number, table: number) => void;
 		/** The dice have stopped. */
 		onsettled: () => void;
 	}
@@ -44,6 +57,12 @@
 		star,
 		port,
 		pilot,
+		languages,
+		onlanguage,
+		notes,
+		onnote,
+		talk,
+		onheard,
 		hires,
 		escorts,
 		dice,
@@ -61,12 +80,31 @@
 		room: 'The room',
 		talk: 'Talk at the bar',
 		pilots: 'Pilots for hire',
-		dice: 'Dice'
+		dice: 'Space dice'
 	};
 
 	let page = $state<Page>('room');
-	let news = $derived(newsAt(star, port, Date.now()));
-	let heard = $state(0);
+	const now = Date.now();
+	const before = untrack(() =>
+		remembered(talk, pilot.day, now).find((heard) => heard.port === port.id)
+	);
+	const turn = before?.turn ?? turnAt(now);
+	let tongues = $derived(tonguesAt(port, turn));
+	let news = $derived(
+		newsAt(star, port, turn).map(({ text, kind }, index) => {
+			const language = tongues[index];
+			const parts = madeOut({ text, language }, languages);
+			return {
+				language,
+				worthKeeping: !!kind || parts.some(({ foreign }) => foreign),
+				kept: notes.some(({ id }) => id === noteId(port, turn, index)),
+				parts
+			};
+		})
+	);
+	let heard = $state(before ? Infinity : 0);
+	/** The dice table they sit down at. Its rules last until they leave the bar. */
+	const table = newTable();
 
 	/** The person the pilot is talking to. */
 	let talkingTo = $state<string | null>(null);
@@ -79,7 +117,7 @@
 			['room', 'The room', offers?.length || undefined],
 			['talk', 'Talk'],
 			['pilots', 'Pilots for hire', hires?.length || undefined],
-			['dice', 'Dice']
+			['dice', 'Space dice']
 		]}
 		bind:tab={page}
 		label="Around the bar"
@@ -87,11 +125,17 @@
 	/>
 </div>
 <div
-	class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-5 sm:px-10 sm:py-6"
+	class={[
+		'flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 sm:px-10',
+		page === 'dice' ? 'py-3' : 'py-5 sm:py-6'
+	]}
 	role="tabpanel"
 	aria-label={TITLES[page]}
+	{@attach (panel) => {
+		if (page) panel.scrollTop = 0;
+	}}
 >
-	<h3 class="game-title title">{TITLES[page]}</h3>
+	<h3 class={page === 'dice' ? 'sr-only' : 'game-title title'}>{TITLES[page]}</h3>
 	{#if page === 'room'}
 		<p class="m-0 max-w-4xl text-xl text-orb-highlight sm:text-2xl">{description}</p>
 		{#if !offers}
@@ -139,11 +183,20 @@
 			</ul>
 		{/if}
 	{:else if page === 'talk'}
-		<div><BarTalk lines={news} bind:heard /></div>
+		<div>
+			<BarTalk
+				lines={news}
+				{languages}
+				{onlanguage}
+				onkeep={(line) => onnote(turn, line)}
+				onheard={() => onheard(turn)}
+				bind:heard
+			/>
+		</div>
 	{:else if page === 'pilots'}
 		<Hires pilots={hires} {escorts} credits={pilot.credits} {preview} {onhire} {ondismiss} />
 	{:else}
-		<BarDice credits={pilot.credits} {dice} {ongamble} {onsettled} />
+		<BarDice {table} credits={pilot.credits} {dice} {ongamble} {onsettled} />
 	{/if}
 </div>
 

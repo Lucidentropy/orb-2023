@@ -14,13 +14,16 @@
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { nextStep, timeLeft } from '$lib/data/orbitalVelocity/missions';
 	import { isSun } from '$lib/data/orbitalVelocity/phenomena';
+	import { placesIn, textOf } from '$lib/data/orbitalVelocity/notes';
 	import { licenseMissing } from '$lib/data/orbitalVelocity/prices';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 	import type {
+		BarNote,
 		FactionId,
 		MapRegion,
 		Mission,
 		OnlinePilot,
+		PilotHoldings,
 		StarSystem,
 		SystemEvent,
 		SystemObject
@@ -45,6 +48,9 @@
 		prices?: Record<string, SeenMarket>;
 		/** The pilot's missions, whose next stops are marked. */
 		missions?: Mission[];
+		/** What the pilot wrote down in bars, shown at the systems it's about. */
+		notes?: BarNote[];
+		languages?: PilotHoldings['languages'];
 		/** The date, which their deadlines count from. */
 		day?: number;
 		/** The other players online, who are marked where they are. */
@@ -66,6 +72,8 @@
 		live = false,
 		prices = {},
 		missions = [],
+		notes = [],
+		languages = {},
 		day = 1,
 		pilots = [],
 		onroute,
@@ -112,6 +120,14 @@
 	let picked = $derived<StarSystem>(route.at(-1) ?? current);
 	/** What each mission wants done next, which is where it's marked. */
 	let stops = $derived(missions.map((mission) => ({ mission, step: nextStep(mission) })));
+	let noted = $derived(
+		notes.map((note) => ({
+			id: note.id,
+			places: placesIn(note, languages),
+			text: textOf(note, languages)
+		}))
+	);
+	const notesOn = (system: StarSystem) => noted.filter(({ places }) => places.includes(system));
 	const missionsAt = (system: StarSystem) => stops.filter(({ step }) => step.system === system.id);
 	/** The system whose details are shown, if not the one picked. */
 	let selected = $state.raw<StarSystem | null>(null);
@@ -163,7 +179,9 @@
 		const names = exitsOf(object).flatMap(
 			(exit) => SYSTEMS.find(({ id }) => id === exit.system)?.name ?? []
 		);
-		return names.length ? new Intl.ListFormat('en', { type: 'disjunction' }).format(names) : 'somewhere else';
+		return names.length
+			? new Intl.ListFormat('en', { type: 'disjunction' }).format(names)
+			: 'somewhere else';
 	}
 
 	/** Faint stars behind everything, a little slower than the map so they seem further away. */
@@ -201,14 +219,20 @@
 
 	/**
 	 * The systems a pilot has on their map: those they've been to or charted, the ones a jump or a
-	 * gateway away from somewhere they've been, and wherever a course or a mission leads.
+	 * gateway away from somewhere they've been, and wherever a course, a mission or a note leads.
 	 */
 	let visible = $derived.by(() => {
 		if (live && showWhole) return SYSTEMS;
 		const ids = new Set<string>();
 		for (const system of SYSTEMS) {
 			const here = system === current;
-			if (here || seen(system) || route.includes(system) || missionsAt(system).length)
+			if (
+				here ||
+				seen(system) ||
+				route.includes(system) ||
+				missionsAt(system).length ||
+				notesOn(system).length
+			)
 				ids.add(system.id);
 			if (!here && !known(system)) continue;
 			for (const id of system.links) ids.add(id);
@@ -608,6 +632,10 @@
 				</p>
 			{/each}
 
+			{#each notesOn(system) as { id, text } (id)}
+				<p class="m-0 text-white">✎ {text}</p>
+			{/each}
+
 			{#if !seen(system)}
 				<p class="m-0 text-orb-muted">Not explored yet.</p>
 			{:else if !known(system)}
@@ -979,7 +1007,7 @@
 			{/each}
 		{/if}
 		{#if mode === 'regions'}
-			{#each regionCenters.filter(({ members }) => members.some(onMap)) as { region, x: rx, y: ry } (region.id)}
+			{#each regionCenters.filter( ({ members }) => members.some(onMap) ) as { region, x: rx, y: ry } (region.id)}
 				{@const { x, y } = place({ x: rx, y: ry })}
 				<span
 					class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-lg tracking-[0.25em] whitespace-nowrap uppercase opacity-70"
@@ -1056,6 +1084,12 @@
 						<span
 							class="absolute -top-2.5 left-1/2 -translate-x-1/2 text-xs leading-none text-(--game-mission)"
 							aria-hidden="true">▼</span
+						>
+					{/if}
+					{#if notesOn(system).length}
+						<span
+							class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 text-sm leading-none text-white"
+							aria-hidden="true">✎</span
 						>
 					{/if}
 					{#if route.length > 1 && onRoute}

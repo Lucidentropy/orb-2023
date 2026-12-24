@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { data, page } from './game.mjs';
+import { data, logic } from './game.mjs';
 
-const { DICE_FACES, GAMBLING, newsAt, settleDice, throwDice } = await data('barLife');
-const { findSystem } = await data('systems/index');
-const { restingDice, rollDice, TABLE } = await page('diceRoll.ts');
+const { count, houseAt, landingOf, settleDice, throwDice } = await data('barDice');
+const { hearOut, newsAt, noteFrom, remembered, THINGS_HEARD, tonguesAt, turnAt } =
+	await data('barLife');
+const { ageOf, labelOf, NOTES, placesIn, readNotes, textOf, toTranslate } = await data('notes');
+const { LANGUAGES } = await data('languages');
+const { findSystem, SYSTEMS } = await data('systems/index');
+const { restingDice, rollDice, ROOM } = await logic('diceRoll');
 
 const FACES = [1, 2, 3, 4, 5, 6];
 const throws = FACES.flatMap((a) => FACES.flatMap((b) => FACES.map((c) => [a, b, c])));
+const HOUR = 3_600_000;
 /** Which of a die's own directions each face is on, from 1 to 6. */
 const SIDES = [
 	[2, 1],
@@ -19,39 +24,209 @@ const SIDES = [
 ];
 const faceUp = (value, { turn }) => turn[SIDES[value - 1][0]][2] * SIDES[value - 1][1] > 0.99;
 
+const landingFrom = (seed) => landingOf(rollDice([1, 1, 1], seed).at(-1));
+
 describe('Dice in the bar', () => {
-	test('the house keeps a little of what is staked, and never more than 5%', () => {
-		assert.equal(DICE_FACES.length, FACES.length);
-		const back = throws.reduce((sum, faces) => sum + settleDice(faces).pays, 0) / throws.length;
-		assert.ok(back < 1 && back > 0.95, `${back} of a stake comes back`);
+	test('whatever the rules are and however the dice land, the house keeps a little', () => {
+		for (let table = 0; table < 12; table++) {
+			const [house, landing] = [houseAt(table), landingFrom(table)];
+			const settled = throws.map((faces) => settleDice(house, faces, landing));
+			const back = settled.reduce((sum, { pays }) => sum + pays, 0);
+			assert.equal(back, 213, 'of 216 staked');
+			const off = (paid) =>
+				settled.filter(({ pays }) => paid(pays)).map(({ tally }) => Math.abs(tally - house.called));
+			const furthestWin = Math.max(...off((pays) => pays > 1));
+			assert.ok(furthestWin <= Math.min(...off((pays) => pays <= 1)));
+			for (const { tally, steps } of settled) {
+				assert.ok(Number.isInteger(tally * 4), 'nothing smaller than quarters');
+				assert.ok(steps.at(-1).includes(count(tally)));
+				assert.doesNotMatch(steps.join(), /undefined|NaN/);
+			}
+		}
 	});
-	test('the score decides what a throw pays', () => {
-		const { pays } = GAMBLING;
-		assert.equal(settleDice([1, 1, 1]).pays, pays.triple);
-		assert.equal(settleDice([6, 5, 1]).pays, pays.win);
-		assert.equal(settleDice([6, 4, 1]).pays, pays.tie);
-		assert.equal(settleDice([5, 4, 1]).pays, 0);
-		const { faces, won } = throwDice(500);
-		assert.equal(won, settleDice(faces).pays * 500);
+	test('a table keeps its rules for good, and another has quite different ones', () => {
+		const wording = (table) =>
+			houseAt(table).articles.flatMap(({ clauses }) => clauses.map(({ text }) => text));
+		let shared = 0;
+		for (let table = 0; table < 40; table++) {
+			const rules = wording(table);
+			throwDice(table);
+			assert.deepEqual(wording(table), rules);
+			assert.equal(new Set(rules).size, 22);
+			assert.doesNotMatch(rules.join(), /undefined|NaN/);
+			shared += rules.filter((text) => wording(table + 1).includes(text)).length;
+		}
+		assert.ok(shared / 40 < 10, `${shared / 40} clauses the same`);
 	});
-	test('the dice stop flat on the table with the thrown faces up', () => {
-		for (const faces of throws.filter((_, index) => index % 9 === 0)) {
-			const frames = rollDice(faces);
+	test('every rule that counts is on the page', () => {
+		for (let table = 0; table < 40; table++) {
+			const house = houseAt(table);
+			const wording = JSON.stringify(house.articles);
+			for (const { text } of [...house.sides, ...house.totals])
+				assert.ok(wording.includes(JSON.stringify(text).slice(1, -1)), text);
+			assert.doesNotMatch(wording, /comes up on 0 throws/);
+		}
+	});
+	test('a throw is settled by how its dice lie on the page', () => {
+		const { faces, seed, steps } = throwDice(7);
+		const landing = landingOf(rollDice(faces, seed).at(-1));
+		assert.deepEqual(settleDice(houseAt(7), faces, landing).steps, steps);
+		assert.deepEqual(landingFrom(seed), landing);
+		const landings = Array.from({ length: 60 }, (_, at) => landingFrom(at));
+		const share = (is) => landings.filter(is).length / landings.length;
+		assert.ok(share(({ crooked }) => crooked[0]) > 0.2 && share(({ crooked }) => crooked[0]) < 0.8);
+		assert.ok(share(({ spread }) => spread < 2) > 0.02, 'some huddle');
+		assert.ok(share(({ spread }) => spread > 3) > 0.02, 'some scatter');
+		assert.ok(new Set(landings.map(({ order }) => order.join())).size > 3);
+	});
+	test('numbers are said with halves and quarters', () => {
+		assert.deepEqual([0, 7, -2, 0.5, -0.25, 3.75].map(count), ['0', '7', '−2', '½', '−¼', '3¾']);
+	});
+	test('the dice come in from the left and stop flat with the thrown faces up', () => {
+		for (const [index, faces] of throws.filter((_, index) => index % 9 === 0).entries()) {
+			const frames = rollDice(faces, index);
 			assert.ok(frames.length > 1);
+			assert.ok(frames[0].every(({ at }) => at[0] < -0.8));
 			for (const [index, die] of frames.at(-1).entries()) {
 				assert.ok(faceUp(faces[index], die), `${faces} shows the wrong face`);
-				assert.ok(Math.abs(die.at[0]) < TABLE.width / 2 && Math.abs(die.at[1]) < TABLE.depth / 2);
+				assert.ok(
+					die.at[0] > 0.5 && die.at[0] < ROOM.width && Math.abs(die.at[1]) < ROOM.depth / 2
+				);
 			}
 			restingDice(faces).forEach((die, index) => assert.ok(faceUp(faces[index], die)));
 		}
 	});
 });
 
-test('nobody in a bar says the same thing twice', () => {
+describe('Talk in the bar', () => {
+	const ports = SYSTEMS.flatMap((star) =>
+		star.objects.filter(({ landable, gateway }) => landable && !gateway).map((port) => [star, port])
+	);
+	test('there are always five different things to hear', () => {
+		for (const [star, port] of ports.filter((_, index) => index % 8 === 0)) {
+			for (let hour = 0; hour < 5; hour++) {
+				const news = newsAt(star, port, turnAt(hour * HOUR)).map(({ text }) => text);
+				assert.equal(news.length, THINGS_HEARD);
+				assert.equal(new Set(news).size, THINGS_HEARD);
+				assert.doesNotMatch(news.join(), /undefined|NaN|\{/);
+			}
+		}
+	});
+	test('the last one is in another language nine times in ten, and the first ones seldom are', () => {
+		const foreign = Array(THINGS_HEARD).fill(0);
+		let all = 0;
+		for (const [, port] of ports)
+			for (let hour = 0; hour < 20; hour++) {
+				all++;
+				tonguesAt(port, turnAt(hour * HOUR)).forEach((language, index) => {
+					if (!language) return;
+					assert.ok(LANGUAGES[language]);
+					foreign[index]++;
+				});
+			}
+		assert.ok(Math.abs(foreign.at(-1) / all - 0.9) < 0.04, `${foreign.at(-1)} of ${all}`);
+		assert.ok(foreign[0] / all < 0.2);
+	});
+	test('the last one is a trade run with prices', () => {
+		const star = findSystem('home');
+		const port = star.objects.find(({ id }) => id === 'orb-station');
+		for (let hour = 0; hour < 24; hour++)
+			assert.match(newsAt(star, port, turnAt(hour * HOUR)).at(-1).text, /\d+ cr.* \d*,?\d+ cr/);
+	});
+	test('small talk isn’t useful, and the trade run is', () => {
+		const star = findSystem('home');
+		const port = star.objects.find(({ id }) => id === 'orb-station');
+		const useful = newsAt(star, port, 0).map(({ kind }) => !!kind);
+		assert.deepEqual([useful[0], useful[1], useful.at(-1)], [false, false, true]);
+	});
+});
+
+describe('Notes from the bar', () => {
+	const ports = SYSTEMS.flatMap((star) =>
+		star.objects.filter(({ landable, gateway }) => landable && !gateway).map((port) => [star, port])
+	);
 	const star = findSystem('home');
 	const port = star.objects.find(({ id }) => id === 'orb-station');
-	for (let hour = 0; hour < 48; hour++) {
-		const news = newsAt(star, port, hour * 3_600_000);
-		assert.equal(new Set(news).size, news.length);
-	}
+	const now = 50 * HOUR;
+	const turn = turnAt(now);
+	const note = (line, at = turn) => noteFrom(star, port, { turn: at, line }, now);
+
+	test('only things said lately can be written down', () => {
+		assert.equal(note(4).kind, 'run');
+		assert.equal(note(4).text, newsAt(star, port, turn)[4].text);
+		assert.ok(note(4, turn - 1));
+		for (const at of [turn - 50, turn + 5, 0.5, '1', null]) assert.equal(note(4, at), null);
+		for (const line of [5, -1, 'length', undefined]) assert.equal(note(line), null);
+	});
+	test('small talk can only be written down when it may be anything', () => {
+		const said = { null: 0, talk: 0 };
+		for (let at = turn - 6; at <= turn; at++)
+			for (const [star, port] of ports)
+				for (const line of [0, 1]) {
+					const written = noteFrom(star, port, { turn: at, line }, now);
+					assert.equal(written?.language ?? null, tonguesAt(port, at)[line]);
+					said[written ? written.kind : 'null']++;
+					if (!written) continue;
+					assert.match(labelOf(written, {}), /^Something in/);
+					assert.equal(labelOf({ ...written, translated: true }, {}), 'Small talk');
+				}
+		assert.ok(said.null && said.talk);
+	});
+	test('a note only leads somewhere once the pilot can read the name', () => {
+		const kept = { ...note(4), language: 'gutter', day: 3 };
+		assert.ok(kept.systems.length);
+		assert.deepEqual(placesIn(kept, {}), []);
+		assert.match(labelOf(kept, {}), /^Something in/);
+		assert.deepEqual(
+			placesIn(kept, { gutter: 100 }).map(({ id }) => id),
+			kept.systems
+		);
+		assert.equal(labelOf(kept, { gutter: 100 }), 'Trade run');
+	});
+	test('a translated note reads in full, and needs no translating again', () => {
+		const kept = { ...note(4), language: 'gutter', day: 3 };
+		const done = { ...kept, translated: true };
+		assert.notEqual(textOf(kept, {}), kept.text);
+		assert.equal(textOf(done, {}), kept.text);
+		assert.ok(placesIn(done, {}).length);
+		const waiting = (notes, languages = {}) => toTranslate({ notes, languages }, 'gutter');
+		assert.deepEqual(waiting([done, { ...kept, language: 'relay' }]), []);
+		assert.deepEqual(waiting([kept], { gutter: 100 }), []);
+		const five = [1, 2, 3, 4, 5].map((id) => ({ ...kept, id: `n${id}` }));
+		assert.deepEqual(
+			waiting(five).map(({ id }) => id),
+			['n5', 'n4', 'n3']
+		);
+	});
+	test('the systems a note is about are always named in it', () => {
+		for (let at = 0; at < 60; at++)
+			for (const said of newsAt(star, port, at))
+				for (const id of said.systems)
+					assert.ok(said.text.includes(findSystem(id).name), said.text);
+	});
+	test('talk stays the same for two days once a pilot has heard it all', () => {
+		const later = now + 5 * HOUR;
+		const talk = hearOut([], { port: port.id, turn, day: 3 }, now);
+		assert.deepEqual(talk, [{ port: port.id, turn, day: 3 }]);
+		assert.equal(hearOut(talk, { port: port.id, turn, day: 4 }, now), null, 'not renewed');
+		assert.equal(hearOut([], { port: port.id, turn: turn + 40, day: 3 }, now), null);
+		assert.deepEqual(remembered(talk, 4, later), talk);
+		assert.deepEqual(remembered(talk, 5, later), []);
+		assert.deepEqual(remembered(talk, 5, now), talk, 'nobody has said anything new');
+		const old = { turn, line: 4 };
+		assert.equal(noteFrom(star, port, old, later), null);
+		assert.equal(noteFrom(star, port, old, later, talk).kind, 'run');
+	});
+	test('a note says how old it is', () => {
+		const ages = [4, 5, 6, 1204].map((day) => ageOf({ ...note(4), day: 4 }, day));
+		assert.deepEqual(ages, ['Today', 'Yesterday', '2 days ago', '1,200 days ago']);
+	});
+	test('saved notes are read back, and nonsense is left out', () => {
+		const kept = { ...note(4), day: 3 };
+		assert.deepEqual(readNotes([kept, kept]), [kept]);
+		assert.deepEqual(readNotes([null, 4, {}, { ...kept, kind: 'toString' }]), []);
+		assert.deepEqual(readNotes('notes'), []);
+		const many = Array.from({ length: NOTES.most + 5 }, (_, id) => ({ ...kept, id: `n${id}` }));
+		assert.equal(readNotes(many).length, NOTES.most);
+	});
 });
