@@ -1004,7 +1004,7 @@ Every ship heats up and cools down. Its own weapons and afterburner heat it a li
 - **What it does** (`heatEffects`): from 60%, and worse towards 100%, weapons reload slower, the shield and weapon power recharge slower, and the ship turns slower. It never damages the hull.
 - **Overheated** at 100%, until it's back to 70%: weapon power doesn't refill, the afterburner goes out and won't light, and reloading takes 2.6 times as long. Engines keep working.
 - **Outfits:** heat sink (`heatRoom`), radiators (`cooling`), reflective plating (`heatResist`) and coolant flush (`coolantFlush`, V, or Cool on a phone), which vents 80% and takes 40 s to be ready again (`FLUSH_REST`).
-- **Showing it:** a Heat bar at the end of the instruments while there's any, an icon from 60%, messages, a line in the status window, and a thin bar under the target's shield and hull. `HudBar.warns` says which end of a bar is bad.
+- **Showing it:** a Heat bar at the end of the instruments, an icon from 60%, messages, a line in the status window, and a thin bar under the target's shield and hull. `HudBar.warns` says which end of a bar is bad.
 - **NPCs** heat, cool and suffer the same. One that overheats backs off until it has cooled down, as one low on power does. 40% of armed ships from tier 4 up have a heat sink (`npcFit`). Hits from NPCs land at `EASE` on the player, and their heat with them.
 - **Tuning:** a fighter with four lasers that hit 80% of the time overheats another in about 2 seconds, as its shield goes down. Misses count for a lot, as a ship cools the whole time.
 

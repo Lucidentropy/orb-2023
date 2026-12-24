@@ -5162,9 +5162,7 @@
 	 */
 	function hudLayout(w: number, h: number, bars: HudBar[]): HudLayout {
 		const wanted = Math.min(options.current.hudSize * HUD_NORMAL, w / HUD_ROOM);
-		// Room for the two that come and go, so the rest keeps its size.
-		const lasting = bars.filter(({ label }) => label !== 'Systems' && label !== 'Heat');
-		const count = lasting.length + 2;
+		const count = bars.filter(({ label }) => label !== 'Systems').length + 1;
 		return layoutHud(wanted, h - (boxed ? 0 : barHeight), radarSize(w), count, {
 			gap: HUD_GAP,
 			seam: HUD_SEAM,
@@ -5226,17 +5224,15 @@
 			color: palette.power,
 			note: pingRest ? '' : 'R'
 		});
-		// Last, so that nothing above it moves when it comes and goes.
 		const hot = heatShare(condition.heat);
-		if (hot > 0)
-			bars.push({
-				label: 'Heat',
-				value: hot,
-				most: 1,
-				color: palette.heat,
-				warns: 'full',
-				note: condition.heat.over ? 'Overheated' : `${Math.round(hot * 100)}%`
-			});
+		bars.push({
+			label: 'Heat',
+			value: hot,
+			most: 1,
+			color: palette.heat,
+			warns: 'full',
+			note: condition.heat.over ? 'Overheated' : `${Math.round(hot * 100)}%`
+		});
 		return bars;
 	}
 
