@@ -5,7 +5,7 @@
 
 <script lang="ts">
 	// routes/gta/vehicles/+page.svelte
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { slide } from 'svelte/transition';
@@ -244,7 +244,7 @@
 		}
 	}
 
-	const hint = data.checklist;
+	const hint = untrack(() => data.checklist);
 	const owned = new SvelteSet<string>(hint ? decodeHint(hint) : []);
 	let checklist = $state(hint?.startsWith('1') ?? false);
 	let loaded = false;
@@ -511,6 +511,7 @@
 				</h2>
 				<ul class="columns-1 sm:columns-2 md:columns-3 gap-4 list-none pl-0" style="column-fill: balance;">
 					{#each list as vehicle, index (vehicle.label)}
+						<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 						<li
 							class="grid items-center gap-2 break-inside-avoid mb-1 text-sm whitespace-nowrap text-left rounded"
 							class:grid-cols-[5rem_1.5rem_minmax(0,1fr)]={!checklist}

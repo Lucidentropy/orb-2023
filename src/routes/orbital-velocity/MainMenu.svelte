@@ -398,6 +398,7 @@
 			<ul bind:this={list} class="m-0 list-none p-0">
 				{#each shown as { label, key, disabled, choices, action, href }, i (i)}
 					<li class="item absolute m-0 flex items-center p-0" style:--y={heightOf(i)}>
+						<!-- svelte-ignore a11y_no_static_element_interactions -->
 						<svelte:element
 							this={href ? 'a' : 'button'}
 							{href}
@@ -531,6 +532,7 @@
 			zoomed && 'pointer-events-none opacity-0'
 		]}
 	>
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<svelte:element
 			this={changes.href ? 'a' : 'button'}
 			href={changes.href}

@@ -35,7 +35,7 @@
 	style:width={width === undefined ? undefined : `${width}px`}
 >
 	<div class="messages" bind:this={scroll}>
-		{#each messages.slice(0, end) as [, text, sender]}
+		{#each messages.slice(0, end) as [, text, sender], i (i)}
 			<div class:player={sender}>{sender ? `${sender}: ${text}` : text}</div>
 		{/each}
 	</div>

@@ -315,13 +315,13 @@
 		</div>
 		<div
 			class="armor-glow pointer-events-none aspect-[4/3] w-full lg:absolute lg:-inset-x-6 lg:-top-16 lg:-bottom-10 lg:aspect-auto lg:w-auto"
+			role="img"
+			aria-label="Orb's light and heavy armors running together in the clan skin"
 		>
 			<canvas
 				bind:this={armorCanvas}
 				class="pointer-events-auto block h-full w-full cursor-grab touch-pan-y transition-opacity duration-1000 active:cursor-grabbing motion-reduce:transition-none"
 				class:opacity-0={!armorShown}
-				role="img"
-				aria-label="Orb's light and heavy armors running together in the clan skin"
 			></canvas>
 		</div>
 		<a

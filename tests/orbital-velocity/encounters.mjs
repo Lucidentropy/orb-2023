@@ -542,7 +542,7 @@ describe('Languages', () => {
 		tell({ type: 'heard', turn: turn - 100 });
 		tell({ type: 'heard', turn });
 		tell({ type: 'heard', turn: turn - 1 });
-		assert.deepEqual(last('pilot').talk, [{ port: saved().landed, turn, day: 1 }]);
+		assert.deepEqual(last('pilot').talk, [{ port: saved().landed, turn }]);
 		assert.deepEqual(readPilotSave(saved()).talk, last('pilot').talk);
 	});
 	test('a crew with some Common translates notes in its language once, and each one teaches', async () => {

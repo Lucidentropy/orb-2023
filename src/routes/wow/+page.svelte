@@ -526,7 +526,6 @@ async function refreshAll() {
 								<Cache
 									fetchedAt={wowData?.meta?.fetchedAt ?? null}
 									memberCount={rosterMembers.filter((m) => m.active !== false).length}
-									onBack={() => openPanel('roster')}
 									onRefresh={refreshRoster}
 								/>
 

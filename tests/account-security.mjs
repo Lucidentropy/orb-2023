@@ -246,16 +246,17 @@ try {
 	const protectedEvent = event();
 	protectedEvent.route = { id: '/api/admin/analytics/live' };
 	protectedEvent.params = {};
+	protectedEvent.fetch = async () => new Response('Not found', { status: 404 });
 	const guarded = () =>
 		handle({ event: protectedEvent, resolve: async () => new Response('allowed') });
-	await assert.rejects(guarded, (e) => e.status === 404);
+	assert.equal((await guarded()).status, 404);
 	protectedEvent.cookies.set(sessions.SESSION_COOKIE, adminSession.token);
 	for (const role of ['guest', 'member', 'officer', 'admin', 'owner']) {
 		await sql`UPDATE users SET role = ${role} WHERE id = ${guest.id}`;
 		for (const route of ['/admin/dashboard/users', '/api/admin/cache/tree', '/styleguide']) {
 			protectedEvent.route.id = route;
 			if (role === 'admin' || role === 'owner') assert.equal((await guarded()).status, 200);
-			else await assert.rejects(guarded, (e) => e.status === 404);
+			else assert.equal((await guarded()).status, 404, `${role} at ${route}`);
 		}
 	}
 	const change = await load('routes/api/account/+server');
@@ -289,7 +290,8 @@ try {
 		sub: user.id,
 		name: user.displayName,
 		game: 'fixture',
-		guest: false
+		guest: false,
+		rights: []
 	});
 	assert(game.verifyGameToken(minted.token, 'fixture'));
 	assert.equal(game.verifyGameToken(minted.token, 'another-game'), null);

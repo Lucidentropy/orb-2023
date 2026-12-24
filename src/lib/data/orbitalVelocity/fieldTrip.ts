@@ -1,6 +1,6 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { blade, curve, skin, steps } from './parcel';
-import { block, GLASS, lathe, MIRROR, pair, type ShipDesign } from './shipParts';
+import { block, GLASS, MIRROR, pair, type ShipDesign } from './shipParts';
 import { add, blend, minus, type Paint, type Point } from './solidParts';
 
 type Span = [number, number];

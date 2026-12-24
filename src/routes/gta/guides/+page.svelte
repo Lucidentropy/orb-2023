@@ -221,7 +221,7 @@
 </script>
 
 {#snippet payout(value: string)}
-	{#each value.split('\n') as line}
+	{#each value.split('\n') as line, i (i)}
 		{@const amount = line.match(/^[+~]?\$\S+/)?.[0] ?? ''}
 		<div>{#if amount}<span class="text-emerald-300 font-semibold tabular-nums whitespace-nowrap">{amount}</span>{/if}{line.slice(amount.length)}</div>
 	{/each}
@@ -233,14 +233,14 @@
 	<div class="overflow-x-auto">
 		<table aria-label={title} class="w-full text-sm text-left text-slate-300">
 			<thead><tr>
-				{#each headers as header}
+				{#each headers as header, i (i)}
 					<th class="p-2 text-xs text-orb-muted">{header}</th>
 				{/each}
 			</tr></thead>
 			<tbody>
-				{#each rows as cells}
+				{#each rows as cells, i (i)}
 					<tr class="border-t border-border-faint hover:bg-orb-highlight/5">
-						{#each cells as cell}
+						{#each cells as cell, i (i)}
 							<td class="p-2">{@render payout(cell)}</td>
 						{/each}
 					</tr>
@@ -264,7 +264,7 @@
 			['stash-codes', 'Stash House Codes'],
 			['phone-contacts', 'Phone Contacts'],
 			['garage-space', 'Garage Space']
-		] as [id, title]}
+		] as [id, title] (id)}
 			<a href={'#' + id} class="rounded border border-border-faint px-3 py-2 text-orb-highlight hover:bg-orb-highlight/10 focus-visible:underline">{title}</a>
 		{/each}
 	</nav>
@@ -391,7 +391,7 @@
 						</div>
 						<ul class="mt-2 space-y-1 text-sm text-slate-300">
 							{#if heist.elite}<li>Finish in under {heist.elite}.</li>{/if}
-							{#each heist.eliteGoals as goal}
+							{#each heist.eliteGoals as goal (goal)}
 								<li>{goal}</li>
 							{/each}
 						</ul>
@@ -406,12 +406,12 @@
 									<th rowspan="2" scope="col" class="p-2">Players</th>
 									<th rowspan="2" scope="col" class="p-2">Setup</th>
 								{/if}
-								{#each ['Normal', 'Hard'] as difficulty}
+								{#each ['Normal', 'Hard'] as difficulty (difficulty)}
 									<th colspan="2" class="p-2 text-center border-l border-border-faint">{difficulty}</th>
 								{/each}
 							</tr>
 							<tr>
-								{#each ['Normal', 'Hard'] as difficulty}
+								{#each ['Normal', 'Hard'] as difficulty (difficulty)}
 									<th class="p-2 whitespace-nowrap border-l border-border-faint">First weekly</th>
 									<th class="p-2">Repeat</th>
 								{/each}
@@ -427,7 +427,7 @@
 										<td class="p-2 text-slate-300">{req?.players}</td>
 										<td class="p-2 font-semibold text-emerald-300">{req?.setup}</td>
 									{/if}
-									{#each [normal, hard] as amount}
+									{#each [normal, hard] as amount, i (i)}
 										<td class="p-2 border-l border-border-faint">{@render payout(formatTake(amount, heist.multiplier))}</td>
 										<td class="p-2">{@render payout(formatTake(amount))}</td>
 									{/each}

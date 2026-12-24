@@ -8,7 +8,6 @@
 	}: {
 		fetchedAt?: string | null;
 		memberCount?: number;
-		onBack?: () => void;
 		onRefresh?: () => void;
 	} = $props();
 

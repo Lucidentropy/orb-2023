@@ -661,7 +661,7 @@
 	let wake: { at: number; ship: ShipState }[] = [];
 	const combat = new NpcCombat();
 	const hunted = new Hunted();
-	const hector = new HectorVisits(!sandbox);
+	const hector = new HectorVisits(!untrack(() => sandbox));
 	/** How long the ship has been out in this system, which mission ships and job calls go by. */
 	let visitTime = 0;
 	/** The mission ships and hunters that have turned up on this visit, by quest. */

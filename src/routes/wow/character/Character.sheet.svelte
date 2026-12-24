@@ -173,6 +173,7 @@
 	}
 
 	const hover = (stat: WowStatTip | null) => ({
+		tabindex: 0,
 		onmouseenter: (e: MouseEvent) => show(stat, e.currentTarget as HTMLElement),
 		onmouseleave: hide,
 		onfocus: (e: FocusEvent) => show(stat, e.currentTarget as HTMLElement),
@@ -184,7 +185,6 @@
 	<div
 		class="stat-hover leading-tight {right ? 'text-right' : ''}"
 		role="note"
-		tabindex="0"
 		{...hover(stat.tip)}
 	>
 		<p class="mb-0 text-xs uppercase tracking-wider text-orb-muted">{stat.label}</p>
@@ -199,7 +199,6 @@
 		<div
 			class="stat-hover leading-tight {right ? 'text-right' : ''}"
 			role="note"
-			tabindex="0"
 			{...hover(stat.tip)}
 		>
 			<p class="mb-0 text-xs uppercase tracking-wider text-orb-muted">{stat.label}</p>
@@ -216,7 +215,6 @@
 					<div
 						class="stat-hover flex items-center justify-between px-3 py-1"
 						role="note"
-						tabindex="0"
 						{...hover(row.tip)}
 					>
 						<dt class="text-xs uppercase tracking-wider text-orb-muted">{row.label}</dt>
@@ -247,7 +245,6 @@
 					<div
 						class="armor stat-hover col-start-2 row-span-2 row-start-1 grid h-24 w-24 place-items-center text-center"
 						role="note"
-						tabindex="0"
 						{...hover(sheet.armor.tip)}
 					>
 						<span class="leading-tight">
@@ -268,7 +265,6 @@
 					class:has-tip={maxLevel}
 					viewBox="0 0 {SIZE} {SIZE}"
 					role="img"
-					tabindex={maxLevel ? 0 : undefined}
 					aria-label="Secondary stats: {radar.stats
 						.map((s) => `${s.label} ${s.percent.toFixed(2)}%`)
 						.join(', ')}"
@@ -290,7 +286,6 @@
 					<div
 						class="stat-hover flex items-center justify-between px-3 py-1"
 						role="note"
-						tabindex="0"
 						{...hover(row.tip)}
 					>
 						<dt class="text-xs uppercase tracking-wider text-orb-muted">{row.label}</dt>
@@ -305,7 +300,7 @@
 		{#if sheet.tertiary.length}
 			<dl class="mb-0 grid grid-cols-3 gap-2 text-center">
 				{#each sheet.tertiary as row (row.label)}
-					<div class="stat-hover" role="note" tabindex="0" {...hover(row.tip)}>
+					<div class="stat-hover" role="note" {...hover(row.tip)}>
 						<dt class="text-xs uppercase tracking-wider text-orb-subtle">{row.label}</dt>
 						<dd class="mb-0 text-sm text-orb-highlight tabular-nums">{row.value}</dd>
 					</div>

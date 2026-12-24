@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { data, logic } from './game.mjs';
 
-const { count, houseAt, landingOf, settleDice, throwDice } = await data('barDice');
+const { count, houseAt, landingOf, settleDice, settleLate, throwDice } = await data('barDice');
 const { hearOut, newsAt, noteFrom, remembered, THINGS_HEARD, tonguesAt, turnAt } =
 	await data('barLife');
 const { ageOf, labelOf, NOTES, placesIn, readNotes, textOf, toTranslate } = await data('notes');
@@ -37,40 +37,41 @@ describe('Dice in the bar', () => {
 				settled.filter(({ pays }) => paid(pays)).map(({ tally }) => Math.abs(tally - house.called));
 			const furthestWin = Math.max(...off((pays) => pays > 1));
 			assert.ok(furthestWin <= Math.min(...off((pays) => pays <= 1)));
-			for (const { tally, steps } of settled) {
+			for (const { tally, reckoning } of settled) {
 				assert.ok(Number.isInteger(tally * 4), 'nothing smaller than quarters');
-				assert.ok(steps.at(-1).includes(count(tally)));
-				assert.doesNotMatch(steps.join(), /undefined|NaN/);
+				assert.ok(reckoning.includes(`${count(tally)}. The house called`));
+				assert.doesNotMatch(reckoning, /undefined|NaN/);
 			}
 		}
 	});
 	test('a table keeps its rules for good, and another has quite different ones', () => {
 		const wording = (table) =>
-			houseAt(table).articles.flatMap(({ clauses }) => clauses.map(({ text }) => text));
+			houseAt(table).phases.flatMap(({ rules }) => rules.map(({ text }) => text));
 		let shared = 0;
 		for (let table = 0; table < 40; table++) {
 			const rules = wording(table);
 			throwDice(table);
 			assert.deepEqual(wording(table), rules);
-			assert.equal(new Set(rules).size, 22);
+			assert.equal(new Set(rules).size, 19);
 			assert.doesNotMatch(rules.join(), /undefined|NaN/);
 			shared += rules.filter((text) => wording(table + 1).includes(text)).length;
 		}
-		assert.ok(shared / 40 < 10, `${shared / 40} clauses the same`);
+		assert.ok(shared / 40 < 8, `${shared / 40} rules the same`);
 	});
 	test('every rule that counts is on the page', () => {
 		for (let table = 0; table < 40; table++) {
 			const house = houseAt(table);
-			const wording = JSON.stringify(house.articles);
+			const wording = JSON.stringify(house.phases);
 			for (const { text } of [...house.sides, ...house.totals])
 				assert.ok(wording.includes(JSON.stringify(text).slice(1, -1)), text);
-			assert.doesNotMatch(wording, /comes up on 0 throws/);
+			assert.doesNotMatch(wording, /\(0 throws/);
 		}
 	});
 	test('a throw is settled by how its dice lie on the page', () => {
-		const { faces, seed, steps } = throwDice(7);
+		const { faces, seed, late, lost, pays, reckoning } = throwDice(7);
 		const landing = landingOf(rollDice(faces, seed).at(-1));
-		assert.deepEqual(settleDice(houseAt(7), faces, landing).steps, steps);
+		const settled = settleLate(settleDice(houseAt(7), faces, landing, lost), late);
+		assert.deepEqual([settled.pays, settled.reckoning], [pays, reckoning]);
 		assert.deepEqual(landingFrom(seed), landing);
 		const landings = Array.from({ length: 60 }, (_, at) => landingFrom(at));
 		const share = (is) => landings.filter(is).length / landings.length;
@@ -160,7 +161,7 @@ describe('Notes from the bar', () => {
 	});
 	test('small talk can only be written down when it may be anything', () => {
 		const said = { null: 0, talk: 0 };
-		for (let at = turn - 6; at <= turn; at++)
+		for (let at = turn - 2; at <= turn; at++)
 			for (const [star, port] of ports)
 				for (const line of [0, 1]) {
 					const written = noteFrom(star, port, { turn: at, line }, now);
@@ -204,18 +205,16 @@ describe('Notes from the bar', () => {
 				for (const id of said.systems)
 					assert.ok(said.text.includes(findSystem(id).name), said.text);
 	});
-	test('talk stays the same for two days once a pilot has heard it all', () => {
-		const later = now + 5 * HOUR;
-		const talk = hearOut([], { port: port.id, turn, day: 3 }, now);
-		assert.deepEqual(talk, [{ port: port.id, turn, day: 3 }]);
-		assert.equal(hearOut(talk, { port: port.id, turn, day: 4 }, now), null, 'not renewed');
-		assert.equal(hearOut([], { port: port.id, turn: turn + 40, day: 3 }, now), null);
-		assert.deepEqual(remembered(talk, 4, later), talk);
-		assert.deepEqual(remembered(talk, 5, later), []);
-		assert.deepEqual(remembered(talk, 5, now), talk, 'nobody has said anything new');
+	test('talk a pilot has heard stays until the half hour is over, and can be written down for an hour more', () => {
+		const talk = hearOut([], { port: port.id, turn }, now);
+		assert.deepEqual(talk, [{ port: port.id, turn }]);
+		assert.equal(hearOut(talk, { port: port.id, turn }, now), null, 'not renewed');
+		assert.equal(hearOut([], { port: port.id, turn: turn + 40 }, now), null);
+		assert.deepEqual(remembered(talk, now + HOUR / 2 - 1), talk);
+		assert.deepEqual(remembered(talk, now + HOUR / 2), []);
 		const old = { turn, line: 4 };
-		assert.equal(noteFrom(star, port, old, later), null);
-		assert.equal(noteFrom(star, port, old, later, talk).kind, 'run');
+		assert.equal(noteFrom(star, port, old, now + 1.5 * HOUR - 1).kind, 'run');
+		assert.equal(noteFrom(star, port, old, now + 1.5 * HOUR), null);
 	});
 	test('a note says how old it is', () => {
 		const ages = [4, 5, 6, 1204].map((day) => ageOf({ ...note(4), day: 4 }, day));
