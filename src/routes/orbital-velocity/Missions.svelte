@@ -30,7 +30,10 @@
 	interface Props {
 		/** Null until the server has sent the board. */
 		offers: MissionOffer[] | null;
-		pilot: Pick<PilotSave, 'ship' | 'credits' | 'cargo' | 'missions' | 'spares' | 'day'>;
+		pilot: Pick<
+			PilotSave,
+			'ship' | 'credits' | 'cargo' | 'missions' | 'spares' | 'escorts' | 'day'
+		>;
 		onaccept: (id: string) => void;
 		onabandon: (id: string) => void;
 	}

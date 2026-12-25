@@ -3,11 +3,13 @@ import type {
 	EscortOffer,
 	EscortOrder,
 	FactionId,
+	OutfitId,
 	SavedEscort,
 	ShipClassId,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { FACTIONS } from './factions';
+import { fitRandom, npcFit } from './loadouts';
 import { isObject } from './lookTuning';
 import { crewOf, isShipClass, SHIPS } from './ships';
 
@@ -23,6 +25,8 @@ export const ESCORTS = {
 	contractJumps: 10,
 	contractShare: 0.03,
 	leastFee: 400,
+	/** The least a ton of hold costs for a contract, and for good. */
+	leastPerTon: { contract: 50, keep: 200 },
 	/** Taking a pilot on for good costs this share of their ship's price. */
 	keepShare: 0.25,
 	/** Nobody with a ship above this tier is looking for work in a bar. */
@@ -150,10 +154,11 @@ const roundTo = (value: number, step: number) => Math.round(value / step) * step
 
 /** What a pilot with this ship charges for a contract, and to be taken on for good. */
 export function feesFor(shipClass: ShipClassId): { fee: number; keep: number } {
-	const { price } = SHIPS[shipClass].specs;
+	const { price, cargo } = SHIPS[shipClass].specs;
+	const { leastFee, leastPerTon, contractShare, keepShare } = ESCORTS;
 	return {
-		fee: Math.max(ESCORTS.leastFee, roundTo(price * ESCORTS.contractShare, 50)),
-		keep: Math.max(ESCORTS.leastFee * 4, roundTo(price * ESCORTS.keepShare, 100))
+		fee: Math.max(leastFee, cargo * leastPerTon.contract, roundTo(price * contractShare, 50)),
+		keep: Math.max(leastFee * 4, cargo * leastPerTon.keep, roundTo(price * keepShare, 100))
 	};
 }
 
@@ -196,6 +201,18 @@ export function captureOdds(own: ShipClassId, theirs: ShipClassId): number {
 /** The ID an escort's ship has among the ships in a system. Its digits are those of its `look`. */
 export const escortShipId = ({ id, look }: Pick<SavedEscort, 'id' | 'look'>) =>
 	`escort-${id}:${look}`;
+
+/** The weapons an escort has in a fight, each once with how many there are. */
+export function escortWeapons({
+	shipClass,
+	look,
+	faction
+}: Pick<SavedEscort, 'shipClass' | 'look' | 'faction'>): { id: OutfitId; count: number }[] {
+	const counts = new Map<OutfitId, number>();
+	for (const id of npcFit(shipClass, fitRandom(look), faction).mounts)
+		if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+	return [...counts].map(([id, count]) => ({ id, count }));
+}
 
 const cleanName = (value: unknown) =>
 	typeof value === 'string'

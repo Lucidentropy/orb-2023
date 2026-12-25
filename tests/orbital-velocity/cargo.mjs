@@ -7,22 +7,29 @@ const { dayAboard } = await data('cargoAging');
 const { mixedAge, tonsNextDay, turnsText } = await data('cargoTraits');
 const { CARGO_GROUPS } = await data('cargoGroups');
 const { GOODS, MARKET, marketOf, onlyBought } = await data('goods');
+const { ESCORTS, feesFor } = await data('hiredEscorts');
 const { CLASS_WORK } = await data('missionClasses');
 const {
 	boardAt,
 	cantTake,
+	cargoSpaceOf,
+	escortSpaceOf,
 	factsOf,
 	landWith,
 	LATE_PAY,
 	MISSIONS,
 	offerOf,
 	portsOf,
+	roomFor,
+	shortWith,
 	tagsOf,
-	taken
+	taken,
+	withoutRoom
 } = await data('missions');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { SPECIAL, specialOffersAt } = await data('specialMissions');
 const { effectsOf } = await data('outfits');
+const { SHIPS } = await data('ships');
 const { SYSTEMS, findSystem } = await data('systems/index');
 const { orbitalVelocity } = await server('orbitalVelocity');
 
@@ -195,6 +202,7 @@ describe('In a game', () => {
 		update('home');
 		return {
 			game,
+			player,
 			update,
 			say: (more) => game.message(player, { type: 'mission', ...more }),
 			last: (type) => sent.findLast((message) => message.type === type)
@@ -247,5 +255,73 @@ describe('In a game', () => {
 		update(to, { jumping: true });
 		const { cargo, missions: after, day } = last('pilot');
 		assert.deepEqual([cargo, after[0].cargo.tons, day], [{ compost: 3 }, 9, 2]);
+	});
+
+	const escort = (id, shipClass, jumps = null) => ({
+		id,
+		shipClass,
+		name: id,
+		look: `hire-${id}`,
+		kind: jumps ? 'contract' : 'permanent',
+		jumps
+	});
+	const own = SHIPS[hauler.shipClass].specs.cargo;
+	const extra = SHIPS.handcart.specs.cargo;
+
+	test('escorts add their holds, and only the pilot’s own ship has its specialty’s room', () => {
+		const save = { ...NEW_PILOT, ship: hauler, cargo: { water: 1, medical: 1 } };
+		const escorts = [escort('a', 'handcart'), escort('b', 'handcart')];
+		assert.equal(escortSpaceOf(escorts), extra * 2);
+		assert.equal(cargoSpaceOf({ ...save, escorts }), cargoSpaceOf(save) + extra * 2);
+		const good = CARGO_GROUPS[SHIPS[hauler.shipClass].specs.specialty].goods[0];
+		const alone = { ...save, cargo: {} };
+		assert.equal(roomFor({ ...alone, escorts }, good), roomFor(alone, good) + extra * 2);
+	});
+	test('without an escort the cheapest goods go first, and mission cargo stays', () => {
+		const missions = [taken(load({}), 1)];
+		const escorts = [escort('a', 'handcart')];
+		const base = { ...NEW_PILOT, ship: hauler, missions, escorts };
+		const full = { ...base, cargo: { medical: roomFor(base, 'medical') - 5, water: 5 } };
+		assert.equal(roomFor(full, 'medical'), 0);
+		assert.equal(shortWith(full, []), extra);
+		const { save, spilled } = withoutRoom(full, []);
+		assert.deepEqual(spilled, [
+			{ good: 'water', tons: 5 },
+			{ good: 'medical', tons: extra - 5 }
+		]);
+		assert.equal(save.missions, missions);
+		assert.equal(shortWith(save, []), 0);
+		assert.deepEqual(withoutRoom({ ...full, cargo: { medical: 1 } }, []).spilled, []);
+	});
+	test('hiring a hauler costs by the ton at least', () => {
+		assert.equal(feesFor('handcart').fee, extra * ESCORTS.leastPerTon.contract);
+		assert.equal(feesFor('handcart').keep, extra * ESCORTS.leastPerTon.keep);
+	});
+	test('an escort can’t be let go with cargo aboard, and a lost one leaves it adrift', async () => {
+		const escorts = [escort('a', 'handcart'), escort('b', 'handcart')];
+		const cargo = { water: 1, medical: own + extra * 2 - 1 };
+		const { game, last, player } = await join({ missions: [], cargo, escorts });
+		game.message(player, { type: 'escort', release: 'a' });
+		assert.match(last('refused').text, new RegExp(`${extra} t`));
+		game.message(player, { type: 'escort', release: 'a', lost: true });
+		assert.equal(last('escorts').spilled, extra);
+		assert.deepEqual(last('pilot').cargo, { medical: own + extra });
+		assert.deepEqual(
+			last('pilot').escorts.map(({ id }) => id),
+			['b']
+		);
+		const adrift = last('crates').crates;
+		assert.ok(adrift.length && adrift.every(({ good }) => good === 'medical'));
+	});
+	test('a contract that runs out leaves what doesn’t fit adrift where the pilot arrives', async () => {
+		const escorts = [escort('a', 'handcart', 1)];
+		const { update, last } = await join({ missions: [], cargo: { medical: own + extra }, escorts });
+		const [to] = home.links;
+		update('home', { x: 0, y: -4900, jumping: true });
+		update(null, { jumping: true });
+		update(to, { jumping: true });
+		assert.deepEqual([last('escorts').left, last('escorts').spilled], [['a'], extra]);
+		assert.deepEqual(last('pilot').cargo, { medical: own });
+		assert.equal(last('crates').system, to);
 	});
 });

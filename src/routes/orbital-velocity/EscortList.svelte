@@ -89,7 +89,7 @@
 					<div>
 						<div class="game-text text-lg leading-tight text-white">{escort.name}</div>
 						<div class="text-sm text-orb-highlight">
-							{ship.name}, {sizeClassOf(ship).name.toLowerCase()}
+							{ship.name}, {sizeClassOf(ship).name.toLowerCase()} · {ship.specs.cargo} t hold
 						</div>
 					</div>
 					{#if state?.down}

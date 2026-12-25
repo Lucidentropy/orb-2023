@@ -6,6 +6,7 @@
 	import {
 		cargoSpaceOf,
 		cargoText,
+		escortSpaceOf,
 		heldTons,
 		passengersAboard
 	} from '$lib/data/orbitalVelocity/missions';
@@ -48,6 +49,7 @@
 
 	let specialty = $derived(SHIPS[ship.shipClass].specs.specialty);
 	let hold = $derived({ used: heldTons(holdings), most: cargoSpaceOf({ ship, ...holdings }) });
+	let escorted = $derived(escortSpaceOf(holdings.escorts));
 	let seats = $derived({ used: passengersAboard(holdings), most: passengerRoomOf(ship) });
 	let loaded = $derived(
 		holdings.missions.flatMap((mission) =>
@@ -134,6 +136,13 @@
 		{@render room('cargo', 'Hold', hold, ' t')}
 		{@render room('passengers', 'Passengers', seats)}
 	</div>
+	{#if escorted}
+		<p class="m-0 flex items-center gap-2 text-sm text-orb-muted">
+			<StatusIcon icon="escorts" class="size-5 text-orb-highlight" />
+			{amount(escorted)} t of the hold is aboard your escorts. Lose one, and what no longer fits goes
+			adrift.
+		</p>
+	{/if}
 
 	<div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">
 		<section class="m-0 flex min-w-0 flex-col gap-3">

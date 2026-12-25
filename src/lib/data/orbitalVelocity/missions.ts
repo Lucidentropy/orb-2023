@@ -8,6 +8,7 @@ import type {
 	MissionOffer,
 	MissionPlace,
 	PilotSave,
+	SavedEscort,
 	ShipClassId,
 	SizeClassId,
 	StarSystem,
@@ -574,16 +575,21 @@ export const passengersAboard = ({ missions }: Pick<PilotSave, 'missions'>) =>
 		0
 	);
 
-type Load = Pick<PilotSave, 'ship' | 'cargo' | 'missions' | 'spares'> &
+type Load = Pick<PilotSave, 'ship' | 'cargo' | 'missions' | 'spares' | 'escorts'> &
 	Partial<Pick<PilotSave, 'fish'>>;
 
+/** Tons the ships flying with a pilot hold for them. */
+export const escortSpaceOf = (escorts: Pick<SavedEscort, 'shipClass'>[]): number =>
+	escorts.reduce((sum, { shipClass }) => sum + SHIPS[shipClass].specs.cargo, 0);
+
 /**
- * Tons a ship's hold takes, which is `SPECIALTY_ROOM` times the usual while its specialty is all
- * that's in there, not counting space fish. `adding` counts a good that's about to go in, or null for
+ * Tons a pilot has room for: their ship's hold and their escorts'. Their own ship's is
+ * `SPECIALTY_ROOM` times the usual while its specialty is all that's aboard, not counting space
+ * fish. `adding` counts a good that's about to go in, or null for
  * something that isn't a market good.
  */
 export function cargoSpaceOf(
-	{ ship, cargo, missions, spares }: Load,
+	{ ship, cargo, missions, spares, escorts }: Load,
 	adding?: GoodId | null
 ): number {
 	const { specs } = SHIPS[ship.shipClass];
@@ -594,12 +600,44 @@ export function cargoSpaceOf(
 	if (adding !== undefined) inside.push(adding);
 	const { goods } = CARGO_GROUPS[specs.specialty];
 	const special = inside.length > 0 && inside.every((good) => good && goods.includes(good));
-	return specs.cargo * (special ? SPECIALTY_ROOM : 1) + effectsOf(ship).cargo;
+	const own = specs.cargo * (special ? SPECIALTY_ROOM : 1) + effectsOf(ship).cargo;
+	return own + escortSpaceOf(escorts);
 }
 
 /** Whole tons of something that still fit in the hold: a good, or null for anything that isn't a market good. */
 export const roomFor = (load: Load, good: GoodId | null): number =>
 	Math.max(0, Math.floor(cargoSpaceOf(load, good) - heldTons(load)));
+
+/** Tons a pilot carries over what they have room for. */
+const overBy = (load: Load): number => Math.max(0, Math.ceil(heldTons(load) - cargoSpaceOf(load)));
+
+/** How many more tons a pilot would have no room for if only `escorts` flew with them. */
+export const shortWith = (load: Load, escorts: SavedEscort[]): number =>
+	Math.max(0, overBy({ ...load, escorts }) - overBy(load));
+
+/**
+ * A pilot's save once only `escorts` fly with them, and the trade goods they have no room for any
+ * more, cheapest first. Mission cargo and spares stay aboard.
+ */
+export function withoutRoom(
+	save: PilotSave,
+	escorts: SavedEscort[]
+): { save: PilotSave; spilled: { good: GoodId; tons: number }[] } {
+	const allowed = overBy(save);
+	const spilled: { good: GoodId; tons: number }[] = [];
+	let next = { ...save, escorts };
+	const goods = GOOD_IDS.filter((id) => save.cargo[id]);
+	for (const good of goods.toSorted((a, b) => GOODS[a].base - GOODS[b].base)) {
+		const held = save.cargo[good]!;
+		const tons = Math.min(held, overBy(next) - allowed);
+		if (tons <= 0) break;
+		const cargo = { ...next.cargo, [good]: held - tons };
+		if (!cargo[good]) delete cargo[good];
+		next = { ...next, cargo };
+		spilled.push({ good, tons });
+	}
+	return { save: next, spilled };
+}
 
 /** Whether one more space fish fits in the hold. */
 export const fishFits = (load: Load): boolean =>

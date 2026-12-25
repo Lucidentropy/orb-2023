@@ -58,8 +58,10 @@ import {
 	roomFor,
 	MISSIONS,
 	shipsDealt,
+	shortWith,
 	surveyed,
-	taken
+	taken,
+	withoutRoom
 } from '$lib/data/orbitalVelocity/missions';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { projectOffersAt } from '$lib/data/orbitalVelocity/projectMissions';
@@ -489,7 +491,8 @@ export const orbitalVelocity = {
 			visited,
 			country,
 			crew,
-			mail
+			mail,
+			escorts
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -517,7 +520,8 @@ export const orbitalVelocity = {
 			visited,
 			country,
 			crew,
-			mail
+			mail,
+			escorts
 		});
 
 		function postedAt(system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] {
@@ -602,6 +606,14 @@ export const orbitalVelocity = {
 
 		const refuse = (id: string, text: string) => room.send(id, { type: 'refused', text });
 
+		/** Sets goods from a pilot's hold adrift behind their ship. */
+		function putOverboard(id: string, good: GoodId, loads: number[]): void {
+			const { system, ship } = pilots.get(id) ?? {};
+			if (!system || !ship) return;
+			const at = { ...ship, length: statsOf(accounts.get(id)!.save!.ship).length };
+			setAdrift(system, putAstern(at, good, loads), id);
+		}
+
 		const dealings = new Dealings({
 			saveOf: (id) => accounts.get(id)?.save ?? null,
 			placeOf(id) {
@@ -619,12 +631,7 @@ export const orbitalVelocity = {
 				return !!account && due(account, kind, gap);
 			},
 			canPay: (credits, cost) => canPay(credits, cost, rules()),
-			jettison(id, good, loads) {
-				const { system, ship } = pilots.get(id) ?? {};
-				if (!system || !ship) return;
-				const at = { ...ship, length: statsOf(accounts.get(id)!.save!.ship).length };
-				setAdrift(system, putAstern(at, good, loads), id);
-			},
+			jettison: putOverboard,
 			crate: (id, crate) => adrift.find(pilots.get(id)?.system?.id ?? '', crate),
 			settle(id, crate, taken) {
 				const { system } = pilots.get(id) ?? {};
@@ -664,6 +671,12 @@ export const orbitalVelocity = {
 			room.send(id, { type: 'escorts', escorts: save.escorts, ...(left?.length ? { left } : {}) });
 		}
 
+		/** Sets the goods adrift that a pilot has no room for without an escort. Returns how many tons. */
+		function spill(id: string, goods: { good: GoodId; tons: number }[]): number {
+			for (const { good, tons } of goods) putOverboard(id, good, cratesOf(tons));
+			return goods.reduce((sum, { tons }) => sum + tons, 0);
+		}
+
 		/** Hires a pilot from the bar, takes on a captured ship, or lets an escort go. */
 		function escort(id: string, account: Account, update: Record<string, unknown>): void {
 			const save = account.save!;
@@ -671,8 +684,17 @@ export const orbitalVelocity = {
 			if (typeof update.release === 'string') {
 				const escorts = save.escorts.filter((one) => one.id !== update.release);
 				if (escorts.length === save.escorts.length) return;
-				const record = counted(save.record, { escortsLost: update.lost === true ? 1 : 0 });
-				return keepEscorts(id, account, { ...save, escorts, record });
+				if (update.lost !== true) {
+					const short = shortWith(save, escorts);
+					if (short)
+						return refuse(id, `You’d have no room for ${short} t of your cargo without them`);
+					return keepEscorts(id, account, { ...save, escorts });
+				}
+				const after = withoutRoom(save, escorts);
+				const record = counted(save.record, { escortsLost: 1 });
+				keep(id, account, { ...after.save, record });
+				const spilled = spill(id, after.spilled);
+				return room.send(id, { type: 'escorts', escorts, ...(spilled ? { spilled } : {}) });
 			}
 			const full = save.escorts.length >= ESCORTS.most;
 			if ('capture' in update) {
@@ -1822,16 +1844,18 @@ export const orbitalVelocity = {
 				if (system && previous && !previous.system && previous.from && previous.from !== system) {
 					const { escorts, left } = afterJump(account.save.escorts);
 					const changed = escorts !== account.save.escorts;
+					const after = withoutRoom(account.save, escorts);
 					nextDay(player.id, account, {
-						...account.save,
-						escorts,
+						...after.save,
 						record: counted(account.save.record, { jumps: 1 })
 					});
+					const spilled = spill(player.id, after.spilled);
 					if (changed)
 						room.send(player.id, {
 							type: 'escorts',
 							escorts,
-							...(left.length ? { left: left.map(({ name }) => name) } : {})
+							...(left.length ? { left: left.map(({ name }) => name) } : {}),
+							...(spilled ? { spilled } : {})
 						});
 				}
 				if (ship.landed && (ship.landed !== previous?.ship.landed || system !== previous.system))

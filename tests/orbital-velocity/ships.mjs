@@ -474,7 +474,13 @@ describe('Mission classes', () => {
 	const offers = ports.flatMap(({ system, port }, i) =>
 		[0, 1, 2].flatMap((time) => boardAt(system, port, (time + i * 7) * MISSIONS.boardMs))
 	);
-	const save = (shipClass) => ({ ship: newShip(shipClass), cargo: {}, missions: [], spares: [] });
+	const save = (shipClass) => ({
+		ship: newShip(shipClass),
+		cargo: {},
+		missions: [],
+		spares: [],
+		escorts: []
+	});
 	const smallest = Object.values(SHIPS)
 		.filter(({ flags }) => !flags.stationary)
 		.sort((a, b) => a.stats.length - b.stats.length);

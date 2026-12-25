@@ -458,6 +458,7 @@ export type PilotHoldings = Pick<
 	| 'country'
 	| 'crew'
 	| 'mail'
+	| 'escorts'
 >;
 
 export type OrbitalVelocityServerMessage =
@@ -489,8 +490,11 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'rounds'; rounds: SavedShip['rounds'] }
 	/** A planet's survey was taken, and what it paid: nothing if the pilot had surveyed it before. */
 	| { type: 'surveyed'; object: string; pay: number }
-	/** The ships that fly with the pilot, and the names of those whose contracts just ran out. */
-	| { type: 'escorts'; escorts: SavedEscort[]; left?: string[] }
+	/**
+	 * The ships that fly with the pilot, the names of those whose contracts just ran out, and the tons
+	 * of cargo there's no room for without the ones that are gone.
+	 */
+	| { type: 'escorts'; escorts: SavedEscort[]; left?: string[]; spilled?: number }
 	/** Someone has joined the pilot's crew for good. */
 	| { type: 'joined'; crew: CrewId }
 	/** Letters have been sent to the pilot. */

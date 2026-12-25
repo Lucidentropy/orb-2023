@@ -213,7 +213,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Escorts',
-				`Hire pilots in bars or keep ships you’ve captured. Up to ${ESCORTS.most} can fly with you, and you can tell them to fight, stay close or wait.`
+				`Hire pilots in bars or keep ships you’ve captured. Up to ${ESCORTS.most} can fly with you, and you can tell them to fight, stay close or wait. Their holds are added to yours, but if you lose one, whatever no longer fits goes adrift.`
 			],
 			[
 				'Crew',

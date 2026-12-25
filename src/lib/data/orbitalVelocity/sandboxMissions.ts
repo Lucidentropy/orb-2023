@@ -36,7 +36,7 @@ export const SET_MISSIONS: Record<string, string> = {
 /** The ship to try a mission in: `own` if it can do it, or else the cheapest that can, if any. */
 export function shipFor(offer: MissionOffer, own: SavedShip): SavedShip | undefined {
 	const can = (ship: SavedShip) =>
-		!cantTake({ ship, cargo: {}, missions: [], spares: [] }, offer) &&
+		!cantTake({ ship, cargo: {}, missions: [], spares: [], escorts: [] }, offer) &&
 		(!offer.scan || !!effectsOf(ship).probes) &&
 		(!offer.ships || weaponsOn(ship).length > 0);
 	if (can(own)) return own;

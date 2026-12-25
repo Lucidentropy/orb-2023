@@ -280,7 +280,14 @@
 	import { GRAPH_WIDTH } from './frameGraph';
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
 	import { beaconSpot } from '$lib/data/orbitalVelocity/beacons';
-	import { cantTake, fill, fishFits, nextStep, roomFor } from '$lib/data/orbitalVelocity/missions';
+	import {
+		cantTake,
+		fill,
+		fishFits,
+		nextStep,
+		roomFor,
+		shortWith
+	} from '$lib/data/orbitalVelocity/missions';
 	import { VOLATILE_BLAST } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { checkedPrices, formatCredits, GOOD_IDS, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
@@ -568,7 +575,8 @@
 		visited: saved.visited,
 		country: saved.country,
 		crew: saved.crew,
-		mail: saved.mail
+		mail: saved.mail,
+		escorts: saved.escorts ?? []
 	});
 	/** Seconds since the server last sent the holdings, for the clocks of timed deliveries. */
 	let sinceHeard = $state(0);
@@ -3609,7 +3617,8 @@
 				visited,
 				country,
 				crew,
-				mail
+				mail,
+				escorts: carriers
 			} = data;
 			const had = holdings.deeds;
 			earned = [...earned, ...deeds.filter((id) => !had.includes(id))];
@@ -3638,7 +3647,8 @@
 				visited,
 				country,
 				crew,
-				mail
+				mail,
+				escorts: carriers
 			};
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'pinged') {
@@ -3703,6 +3713,15 @@
 			if (left.length)
 				notify(
 					`${left.join(' and ')} ${left.length > 1 ? 'have' : 'has'} flown the last jump of the contract`
+				);
+			if (data.spilled)
+				notify(`${data.spilled} t of your cargo went adrift. Nobody has room for it now`, 'alert');
+			const staying = escorts.filter(({ jumps }) => jumps !== 1);
+			const short = shortWith({ ship: ownShip, ...holdings, escorts }, staying);
+			if (short)
+				notify(
+					`An escort’s contract ends on your next jump, and ${short} t of your cargo won’t fit without them`,
+					'alert'
 				);
 		} else if (data.type === 'refused') {
 			refused = data.text;

@@ -58,7 +58,8 @@ export function afterSwap(
 
 /** Why what a pilot has aboard can't go over to another ship, or null if it all fits. */
 export function cantCarry(
-	load: Pick<PilotSave, 'cargo' | 'missions' | 'spares'> & Partial<Pick<PilotSave, 'fish'>>,
+	load: Pick<PilotSave, 'cargo' | 'missions' | 'spares' | 'escorts'> &
+		Partial<Pick<PilotSave, 'fish'>>,
 	ship: SavedShip
 ): string | null {
 	const tons = Math.ceil(heldTons(load) - cargoSpaceOf({ ...load, ship }));
