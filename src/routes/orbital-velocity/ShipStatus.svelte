@@ -33,6 +33,7 @@
 		| 'escorts'
 		| 'standing'
 		| 'pilot'
+		| 'achievements'
 		| 'helmet';
 </script>
 
@@ -81,6 +82,7 @@
 		SavedShip,
 		StarSystem
 	} from '$lib/types/orbitalVelocity';
+	import AchievementsTab from './AchievementsTab.svelte';
 	import EscortList from './EscortList.svelte';
 	import HelmetTab from './HelmetTab.svelte';
 	import MissionLog from './MissionLog.svelte';
@@ -155,7 +157,7 @@
 	}: Props = $props();
 
 	/** The tab is about the pilot rather than the ship. */
-	let personal = $derived(tab === 'pilot' || tab === 'helmet');
+	let personal = $derived(['pilot', 'achievements', 'helmet'].includes(tab));
 	let paying = $derived(holdings.dominated.flatMap((id) => portNamed(id) ?? []));
 
 	let tabs = $derived<[StatusTab, string, number?][]>([
@@ -166,6 +168,7 @@
 		['escorts', 'Escorts'],
 		['standing', 'Standing'],
 		['pilot', 'Pilot'],
+		['achievements', 'Achievements'],
 		['helmet', 'Helmet']
 	]);
 
@@ -329,6 +332,10 @@
 	{:else if tab === 'pilot'}
 		<div class="mt-4">
 			<PilotTab {pilot} {holdings} {oncountry} onchange={() => (tab = 'helmet')} />
+		</div>
+	{:else if tab === 'achievements'}
+		<div class="mt-4">
+			<AchievementsTab {pilot} {holdings} />
 		</div>
 	{:else if tab === 'helmet'}
 		<div class="mt-4">

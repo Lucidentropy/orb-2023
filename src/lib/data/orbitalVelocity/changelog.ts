@@ -40,7 +40,11 @@ export const CHANGELOG: Release[] = [
 			'You come out of hyperspace at less than half the speed you used to.',
 			'The Scout, Jitney, Handcart, Courier, Doorstop, Azimuth and Light freighter are cheaper, so your first few ships come sooner.',
 			'Bounties, surveys and other jobs offered in the Inner Run no longer send you into the Gutter.',
-			'You can say which country you’re from on the Pilot tab of your status: USA, Mexico, Canada or UK. Raise flag in the Q menu then puts its flag up at your cockpit for a few seconds, for everyone in the system to see. Nobody sees your country otherwise.'
+			'You can say which country you’re from on the Pilot tab of your status: USA, Mexico, Canada or UK. Raise flag in the Q menu then puts its flag up at your cockpit for a few seconds, for everyone in the system to see. Nobody sees your country otherwise.',
+			'There are achievements, for things that are hard to pull off, like surviving 20 days without losing your ship or destroying 30 pirates in a row. Milestones are separate and add up as you play. Both are on the new Achievements tab of your status. What you’ve done already counts toward milestones, and achievements start from zero.',
+			'There are 20 new helmets. Three are there from the start: a pumpkin, a frog and a burger. Five are for milestones and twelve for achievements, among them a dragon, a teapot and a piggy bank. Helmets you’ve earned stay yours.',
+			'Star guides has a Helmets page with every helmet and how to earn it. On the Helmet tab, the colors are under the helmet’s name, and Random helmet keeps the colors you’ve picked.',
+			'Your combat rating no longer starts over every time you load the game.'
 		]
 	},
 	{

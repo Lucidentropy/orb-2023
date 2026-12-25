@@ -415,6 +415,9 @@ export type PilotHoldings = Pick<
 	| 'talk'
 	| 'helmet'
 	| 'helmets'
+	| 'deeds'
+	| 'runs'
+	| 'visited'
 	| 'country'
 >;
 
@@ -551,21 +554,101 @@ export type HelmetId =
 	| 'can'
 	| 'cone'
 	| 'shark'
-	| 'duck';
+	| 'duck'
+	| 'pumpkin'
+	| 'frog'
+	| 'burger'
+	| 'globe'
+	| 'tophat'
+	| 'angler'
+	| 'raccoon'
+	| 'dragon'
+	| 'roach'
+	| 'skull'
+	| 'lighthouse'
+	| 'underdog'
+	| 'clock'
+	| 'snail'
+	| 'eightball'
+	| 'teapot'
+	| 'crate'
+	| 'gramophone'
+	| 'twoface'
+	| 'piggy';
 
-/** What a pilot has to do for a helmet: how far a count in their record or their standing with a faction has to get. */
-export interface HelmetUnlock {
-	by: { record: RecordId } | { standing: FactionId };
-	count: number;
+/** Milestones add up while playing. */
+export type MilestoneId =
+	| 'destroy-ships'
+	| 'survey-planets'
+	| 'plunder-ships'
+	| 'play-dice'
+	| 'make-jumps'
+	| 'lose-ships'
+	| 'break-rocks'
+	| 'finish-missions'
+	| 'scoop-cargo'
+	| 'take-tribute'
+	| 'fly-minutes'
+	| 'get-fined'
+	| 'disable-ships'
+	| 'sell-goods'
+	| 'land'
+	| 'capture-ships'
+	| 'hire-escorts'
+	| 'visit-systems'
+	| 'mission-pay'
+	| 'catch-fish'
+	| 'rob-ships'
+	| 'combat-rating'
+	| `standing-${FactionId}`;
+
+/** Achievements that are counted as they go, most of which start over when something goes wrong. */
+export type RunId =
+	| 'days-alive'
+	| 'pirates-in-a-row'
+	| 'never-dark'
+	| 'giant-killer'
+	| 'on-time'
+	| 'no-stops'
+	| 'hot-hand'
+	| 'no-harm'
+	| 'smuggler'
+	| 'shuttle-pay'
+	| 'escorts-home'
+	| 'solo-tribute'
+	| 'big-sale';
+
+/** Achievements are hard to pull off, however long someone plays. */
+export type AchievementId = RunId | 'polyglot' | 'both-sides';
+
+export type DeedId = MilestoneId | AchievementId;
+
+/** Something a pilot can get done, and how far they have to get. */
+export interface Deed {
+	id: DeedId;
+	kind: 'milestone' | 'achievement';
+	/** Only achievements have one. */
+	name?: string;
 	/** What to do, as an instruction. */
 	how: string;
+	count: number;
+	/** Where it's counted. `state` works it out from what the pilot has. */
+	by:
+		| { record: RecordId }
+		| { standing: FactionId }
+		| { run: RunId }
+		| { state: (pilot: Pick<PilotSave, 'standing' | 'languages' | 'visited'>) => number };
+	/** The helmet that comes with it. */
+	helmet?: HelmetId;
 }
 
 export interface HelmetType {
 	name: string;
 	about: string;
-	/** For one that has to be earned first. */
-	unlock?: HelmetUnlock;
+	/** What earns it, for one that has to be earned first. */
+	unlock?: DeedId;
+	/** Nobody has it on without picking it, crews included. */
+	picked?: boolean;
 	/** Made for one of the pilots with a name of their own. Players never get to wear it. */
 	reserved?: boolean;
 }
@@ -1918,6 +2001,12 @@ export interface PilotSave {
 	helmet: PilotHelmet | null;
 	/** The helmets the pilot has earned. They keep them whatever happens to their standing. */
 	helmets: HelmetId[];
+	/** The milestones and achievements the pilot has reached, for good. */
+	deeds: DeedId[];
+	/** How far along the pilot is with the achievements that are counted as they go. */
+	runs: Partial<Record<RunId, number>>;
+	/** The IDs of the systems the pilot has been to. */
+	visited: string[];
 	/** The country the player is from, or null if they haven't said. Others only see it when they raise its flag. */
 	country: CountryId | null;
 	/** False until a new pilot has been through the introduction. */
@@ -2050,7 +2139,8 @@ export type RecordId =
 	| 'outfitSpend'
 	| 'gamesPlayed'
 	| 'gambleWon'
-	| 'gambleLost';
+	| 'gambleLost'
+	| 'fishCaught';
 
 export type PilotRecord = Partial<Record<RecordId, number>>;
 
@@ -3252,6 +3342,8 @@ export type SandboxPilot = Pick<
 	| 'languages'
 	| 'spares'
 	| 'helmets'
+	| 'deeds'
+	| 'runs'
 	| 'bits'
 >;
 

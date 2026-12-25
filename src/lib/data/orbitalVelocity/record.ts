@@ -69,6 +69,7 @@ export const RECORD_GROUPS: { heading: string; counts: [RecordId, string][] }[] 
 			['tradeSpent', 'Spent on goods'],
 			['tradeEarned', 'Earned from goods'],
 			['tonsScooped', 'Tons picked up in space'],
+			['fishCaught', 'Space fish caught'],
 			['tonsJettisoned', 'Tons put out of the hold'],
 			['plunderTaken', 'Taken from boarded ships'],
 			['tributePaid', 'Tribute collected'],

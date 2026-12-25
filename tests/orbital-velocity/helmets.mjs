@@ -11,13 +11,11 @@ const {
 	helmetOf,
 	mayWear,
 	OPEN_HELMETS,
-	progressOf,
 	randomHelmet,
 	readHelmet,
-	RESERVED_HELMETS,
-	withEarned
+	RESERVED_HELMETS
 } = await data('helmets');
-const { RECORD_IDS, STANDING_LIMIT } = await data('record');
+const { DEEDS } = await data('deeds');
 const { NEW_PILOT, readPilotSave } = await data('pilotSave');
 const { SPECIAL_PILOTS } = await data('specialPilots');
 const { INTRO_SPEAKER } = await data('intro');
@@ -39,30 +37,18 @@ describe('Helmets', () => {
 			assert.deepEqual(readHelmet(helmet), helmet);
 			seen.add(helmet.id);
 		}
-		assert.deepEqual([...seen].sort(), [...OPEN_HELMETS].sort());
+		const usual = OPEN_HELMETS.filter((id) => !HELMETS[id].picked);
+		assert.deepEqual([...seen].sort(), usual.sort());
 	});
 	test('some helmets have to be earned, and some are never for players', () => {
 		assert.deepEqual(
 			[OPEN_HELMETS, EARNED_HELMETS, RESERVED_HELMETS].map(({ length }) => length),
-			[16, 25, 5]
+			[19, 42, 5]
 		);
 		for (const id of OPEN_HELMETS) assert.ok(mayWear(id, []));
-		const pilot = { record: {}, standing: {}, helmets: [] };
 		for (const id of EARNED_HELMETS) {
-			const { by, count } = HELMETS[id].unlock;
-			const at = (level) =>
-				'record' in by
-					? { ...pilot, record: { [by.record]: level } }
-					: { ...pilot, standing: { [by.standing]: level } };
-			assert.ok('record' in by ? RECORD_IDS.includes(by.record) : count === STANDING_LIMIT, id);
 			assert.ok(!mayWear(id, []) && mayWear(id, [id]));
-			assert.equal(progressOf(id, at(-20)), 0);
-			assert.equal(progressOf(id, at(count - 1)), count - 1);
-			assert.deepEqual(withEarned(at(count - 1)).helmets, []);
-			const earned = withEarned(at(count));
-			assert.deepEqual(earned.helmets, [id]);
-			assert.equal(withEarned(earned), earned, 'it is only earned once');
-			assert.deepEqual(withEarned({ ...at(0), helmets: [id] }).helmets, [id], 'it is kept');
+			assert.equal(DEEDS[HELMETS[id].unlock].helmet, id);
 		}
 		for (const id of RESERVED_HELMETS) {
 			assert.ok(!mayWear(id, [...HELMET_IDS]));
@@ -70,7 +56,9 @@ describe('Helmets', () => {
 		}
 	});
 	test('every faction has a helmet for the best standing with it', () => {
-		const factions = EARNED_HELMETS.map((id) => HELMETS[id].unlock.by.standing).filter(Boolean);
+		const factions = EARNED_HELMETS.map((id) => DEEDS[HELMETS[id].unlock].by.standing).filter(
+			Boolean
+		);
 		assert.deepEqual(factions.sort(), Object.keys(FACTIONS).sort());
 	});
 	test('earned helmets are saved, and what was done before they existed counts', () => {
@@ -85,6 +73,15 @@ describe('Helmets', () => {
 		const later = readPilotSave({ ...read, standing: { blue: -50 } });
 		assert.ok(later.helmets.includes('riot'));
 		assert.deepEqual(readPilotSave({ ...NEW_PILOT, helmets: ['moon', 'none', 7] }).helmets, []);
+	});
+	test('nobody has on one of the newer helmets without picking it', () => {
+		const looks = Array.from({ length: 60 }, (_, at) => `Pilot ${at}`);
+		const worn = [
+			...looks.map((name) => helmetOf(null, name)),
+			...looks.map((look) => crewHelmet(look))
+		];
+		for (const { id } of worn) assert.ok(!HELMETS[id].picked && !HELMETS[id].unlock);
+		assert.equal(helmetOf(null, 'Lucid').id, 'parade', 'pilots keep the one their name gave them');
 	});
 	test('crews are dressed for what they do', () => {
 		const worn = (faction, ship) =>

@@ -6,6 +6,7 @@ export const SCREENS = [
 	'ships',
 	'objects',
 	'outfitting',
+	'helmets',
 	'codex',
 	'changes',
 	'interface'

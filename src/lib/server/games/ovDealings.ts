@@ -401,7 +401,8 @@ export class Dealings {
 		if (!place?.system || place.port || !effectsOf(save.ship).fishing) return;
 		if (!this.room.due(id, 'fish', FISHING.gap)) return;
 		const kept = fishFits(save);
-		if (kept) this.room.keep(id, { ...save, fish: save.fish + 1 });
+		const record = counted(save.record, { fishCaught: 1 });
+		this.room.keep(id, { ...save, record, fish: save.fish + (kept ? 1 : 0) });
 		this.room.send(id, { type: 'caught', kept });
 	}
 

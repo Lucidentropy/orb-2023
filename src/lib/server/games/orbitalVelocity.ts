@@ -27,7 +27,8 @@ import {
 	renamed
 } from '$lib/data/orbitalVelocity/hangar';
 import { FLAG_SECONDS, readCountry } from '$lib/data/orbitalVelocity/flags';
-import { mayWear, readHelmet, withEarned } from '$lib/data/orbitalVelocity/helmets';
+import { withDeeds } from '$lib/data/orbitalVelocity/deeds';
+import { mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import { discountAt } from '$lib/data/orbitalVelocity/law';
 import {
@@ -115,6 +116,7 @@ import type {
 	PilotSave,
 	ProjectId,
 	SavedShip,
+	ShipClassId,
 	ShipState,
 	Spare,
 	StarSystem,
@@ -399,6 +401,9 @@ export const orbitalVelocity = {
 			talk,
 			helmet,
 			helmets,
+			deeds,
+			runs,
+			visited,
 			country
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
@@ -421,6 +426,9 @@ export const orbitalVelocity = {
 			talk,
 			helmet,
 			helmets,
+			deeds,
+			runs,
+			visited,
 			country
 		});
 
@@ -487,8 +495,9 @@ export const orbitalVelocity = {
 				: `${name} has had ${deliveriesTo(project)} of the ${PROJECTS[project].needs} deliveries it needs.`;
 		}
 
-		function keep(id: string, account: Account, next: PilotSave): void {
-			const save = withEarned(next);
+		/** `destroyed` is the class of a ship the pilot just destroyed. */
+		function keep(id: string, account: Account, next: PilotSave, destroyed?: ShipClassId): void {
+			const save = withDeeds(account.save ?? next, next, destroyed);
 			account.save = save;
 			account.changed = account.keeps;
 			room.send(id, holdings(save));
@@ -728,15 +737,14 @@ export const orbitalVelocity = {
 					? (faction as keyof typeof FACTIONS)
 					: null;
 			const save = account.save!;
-			keep(id, account, {
+			const known = isShipClass(shipClass) ? shipClass : undefined;
+			const next = {
 				...save,
 				...damageOf(id, save, event, killedBy),
-				record: counted(
-					save.record,
-					recordOf(event, side, isShipClass(shipClass) ? shipClass : undefined)
-				),
+				record: counted(save.record, recordOf(event, side, known)),
 				standing: standingAfter(save.standing, event, side)
-			});
+			};
+			keep(id, account, next, event === 'destroyed' ? known : undefined);
 		}
 
 		/** What's kept of the harm to a pilot's own ship, so that loading the game again doesn't undo it. */
@@ -1154,7 +1162,8 @@ export const orbitalVelocity = {
 				for (const step of steps) {
 					if (step.do === 'anomaly' || step.do === 'visit' || step.do === 'reset') continue;
 					if (step.do === 'pilot') {
-						expire(id, account, { ...account.save, ...changedPilot(account.save, step) });
+						account.save = { ...account.save, ...changedPilot(account.save, step) };
+						expire(id, account, account.save);
 						if (step.pilot.escorts) keepEscorts(id, account, account.save);
 						continue;
 					}
@@ -1488,7 +1497,7 @@ export const orbitalVelocity = {
 						account.playedAt += MINUTE;
 						const { save } = account;
 						const next = { ...save, record: counted(save.record, { minutesPlayed: 1 }) };
-						account.save = withEarned(next);
+						account.save = withDeeds(save, next);
 						account.changed = account.keeps;
 						if (account.save !== next) room.send(id, holdings(account.save));
 					}

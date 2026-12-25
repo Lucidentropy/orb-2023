@@ -16,6 +16,7 @@
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { GOODS } from '$lib/data/orbitalVelocity/goods';
+	import { ACHIEVEMENTS, DEEDS, MILESTONES } from '$lib/data/orbitalVelocity/deeds';
 	import { EARNED_HELMETS, HELMETS } from '$lib/data/orbitalVelocity/helmets';
 	import { canEscort, ESCORTS } from '$lib/data/orbitalVelocity/hiredEscorts';
 	import { LANGUAGES } from '$lib/data/orbitalVelocity/languages';
@@ -105,7 +106,13 @@
 		...RECORD_GROUPS.map(({ heading, counts }) => ({
 			group: heading,
 			items: counts.map(([id, label]): [string, string] => [`record:${id}`, label])
-		}))
+		})),
+		{
+			group: 'Achievements so far',
+			items: Object.values(DEEDS).flatMap(({ by, name }): [string, string][] =>
+				'run' in by ? [[`runs:${by.run}`, name ?? by.run]] : []
+			)
+		}
 	];
 
 	const places = SYSTEMS.flatMap((system) =>
@@ -119,6 +126,13 @@
 		{
 			group: 'Helmets',
 			items: EARNED_HELMETS.map((id) => [`helmets:${id}`, HELMETS[id].name])
+		},
+		{
+			group: 'Achievements and milestones',
+			items: [...ACHIEVEMENTS, ...MILESTONES].map(({ id, name, how }) => [
+				`deeds:${id}`,
+				name ?? how
+			])
 		},
 		{
 			group: 'Story steps done',

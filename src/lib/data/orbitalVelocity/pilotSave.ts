@@ -10,6 +10,7 @@ import type {
 	MissionSource,
 	PilotRecord,
 	PilotSave,
+	RecordId,
 	SavedShip,
 	ShipClassId,
 	ShipStats,
@@ -19,7 +20,8 @@ import type {
 import { FLEET, readShipName, withStored } from './hangar';
 import { readRounds } from './ammo';
 import { readCountry } from './flags';
-import { readEarned, readHelmet, withEarned } from './helmets';
+import { readDeeds } from './deeds';
+import { readEarned, readHelmet } from './helmets';
 import { readEscorts } from './hiredEscorts';
 import { FACTIONS, STARTING_STANDING } from './factions';
 import { GOOD_IDS, GOODS, isGood, MARKET } from './goods';
@@ -77,6 +79,9 @@ export const NEW_PILOT: PilotSave = {
 	talk: [],
 	helmet: null,
 	helmets: [],
+	deeds: [],
+	runs: {},
+	visited: [STARTING_SYSTEM.id],
 	country: null,
 	introduced: false
 };
@@ -91,7 +96,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 	const system = findSystem(value.system) ?? STARTING_SYSTEM;
 	const port = system.objects.find(({ id, landable }) => landable && id === value.landed);
 	const { credits } = value;
-	const save = withEarned({
+	const save = readDeeds(value, {
 		system: system.id,
 		landed: port?.id ?? null,
 		lastPort: port ? { system: system.id, port: port.id } : readLastPort(value.lastPort),
@@ -125,6 +130,9 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		talk: readTalk(value.talk),
 		helmet: readHelmet(value.helmet),
 		helmets: readEarned(value.helmets),
+		deeds: [],
+		runs: {},
+		visited: [],
 		country: readCountry(value.country),
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
@@ -154,7 +162,7 @@ function readStanding(value: unknown): PilotSave['standing'] {
 function readRecord(value: unknown): PilotRecord {
 	const record: PilotRecord = {};
 	if (!isObject(value)) return record;
-	for (const id of RECORD_IDS) {
+	for (const id of [...RECORD_IDS, 'killPoints'] as RecordId[]) {
 		const count = value[id];
 		if (typeof count === 'number' && Number.isFinite(count) && count > 0)
 			record[id] = Math.round(count);

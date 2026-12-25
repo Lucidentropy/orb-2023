@@ -1,14 +1,12 @@
 <script lang="ts">
+	import { DEEDS, progressOf } from '$lib/data/orbitalVelocity/deeds';
 	import {
 		HELMET_COLORS,
 		HELMETS,
 		helmetOf,
 		mayWear,
-		PLAYER_HELMETS,
-		progressOf,
-		randomHelmet
+		PLAYER_HELMETS
 	} from '$lib/data/orbitalVelocity/helmets';
-	import { fromHex, toHex } from '$lib/orbitalVelocity/colors';
 	import type {
 		HelmetColor,
 		HelmetId,
@@ -17,7 +15,6 @@
 	} from '$lib/types/orbitalVelocity';
 	import HelmetView from './ui/HelmetView.svelte';
 	import Meter from './ui/Meter.svelte';
-	import TuneColor from './ui/TuneColor.svelte';
 
 	interface Props {
 		/** The pilot's name. */
@@ -30,11 +27,14 @@
 
 	let { pilot, holdings, refused, onhelmet }: Props = $props();
 
-	const id = $props.id();
 	const parts = Object.entries(HELMET_COLORS) as [HelmetColor, string][];
 	/** Half the width of the note on a locked helmet, in pixels. */
 	const NOTE = 104;
 
+	const deedFor = (one: HelmetId) => {
+		const { unlock } = HELMETS[one];
+		return unlock && DEEDS[unlock];
+	};
 	const owns = (one: HelmetId) => mayWear(one, holdings.helmets);
 
 	/** What the pilot has changed since the tab opened, ahead of the server's answer. */
@@ -45,6 +45,7 @@
 	let locked = $derived(tried !== null && !owns(tried));
 	let shown = $derived(tried ? { ...helmet, id: tried } : helmet);
 	let about = $derived(HELMETS[shown.id]);
+	let goal = $derived(locked ? deedFor(shown.id) : undefined);
 
 	let grid: HTMLDivElement;
 	let note = $state.raw<{ of: HelmetId; x: number; y: number; under: boolean } | null>(null);
@@ -60,10 +61,10 @@
 		else tried = one;
 	}
 
-	/** Always a different helmet from the one they have on. */
+	/** Always a different helmet from the one they have on, in the same colors. */
 	function surprise() {
 		const others = PLAYER_HELMETS.filter((one) => one !== helmet.id && owns(one));
-		wear(randomHelmet(Math.random, others));
+		wear({ ...helmet, id: others[Math.floor(Math.random() * others.length)] });
 	}
 
 	function paint(part: HelmetColor, color: string) {
@@ -85,11 +86,11 @@
 </script>
 
 {#snippet task(one: HelmetId)}
-	{@const { unlock } = HELMETS[one]}
-	{#if unlock}
-		<div class="text-white">{unlock.how}</div>
+	{@const deed = deedFor(one)}
+	{#if deed}
+		<div class="text-white">{deed.how}</div>
 		<div class="text-sm text-orb-muted tabular-nums">
-			{progressOf(one, holdings).toLocaleString('en-US')} of {unlock.count.toLocaleString('en-US')}
+			{progressOf(deed, holdings).toLocaleString('en-US')} of {deed.count.toLocaleString('en-US')}
 		</div>
 	{/if}
 {/snippet}
@@ -104,14 +105,28 @@
 				: `${pilot} in the ${about.name} helmet`}
 			class={['mx-auto w-full max-w-56 md:max-w-none', locked && 'grayscale']}
 		/>
-		<div>
-			<h3 class="game-title game-title-small m-0">{about.name}</h3>
-			<p class="m-0 text-orb-highlight">{about.about}</p>
+		<h3 class="game-title game-title-small m-0">{about.name}</h3>
+		<div class="grid grid-cols-4 gap-2">
+			{#each parts as [part, label] (part)}
+				<label
+					class="flex min-w-0 cursor-pointer flex-col gap-1 text-center text-sm text-orb-muted"
+				>
+					<input
+						type="color"
+						class="swatch"
+						value={helmet.colors[part]}
+						oninput={(event) => paint(part, event.currentTarget.value)}
+						onchange={() => onhelmet(helmet)}
+					/>
+					{label}
+				</label>
+			{/each}
 		</div>
-		{#if locked && about.unlock}
+		<p class="m-0 text-orb-highlight">{about.about}</p>
+		{#if goal}
 			<div class="flex flex-col gap-1.5" role="status">
 				{@render task(shown.id)}
-				<Meter value={progressOf(shown.id, holdings)} most={about.unlock.count} />
+				<Meter value={progressOf(goal, holdings)} most={goal.count} />
 			</div>
 		{/if}
 		<button class="game-btn-primary" onclick={surprise}>Random helmet</button>
@@ -127,12 +142,12 @@
 			</h3>
 			<div bind:this={grid} class="relative grid grid-cols-4 gap-1.5 sm:grid-cols-5 lg:grid-cols-7">
 				{#each PLAYER_HELMETS as one (one)}
-					{@const { name, unlock } = HELMETS[one]}
+					{@const { name } = HELMETS[one]}
 					{@const mine = owns(one)}
 					<button
 						class="game-tile game-card p-0!"
 						aria-pressed={one === shown.id}
-						aria-label={mine ? name : `${name}, locked. ${unlock?.how}`}
+						aria-label={mine ? name : `${name}, locked. ${deedFor(one)?.how}`}
 						onclick={() => pick(one)}
 						onpointerenter={(event) => explain(one, event)}
 						onpointerleave={() => (note = null)}
@@ -161,22 +176,35 @@
 				{/if}
 			</div>
 		</section>
-		<section class="m-0 flex flex-col gap-3">
-			<h3 class="game-heading m-0">Colors</h3>
-			<div class="grid gap-x-6 gap-y-2 lg:grid-cols-2">
-				{#each parts as [part, label] (part)}
-					<TuneColor
-						id="{id}-{part}"
-						{label}
-						value={fromHex(helmet.colors[part])}
-						onchange={(color) => paint(part, toHex(color))}
-						onrelease={() => onhelmet(helmet)}
-					/>
-				{/each}
-			</div>
-			<p class="m-0 text-sm text-orb-muted">
-				Other pilots see your helmet in the list of who’s online.
-			</p>
-		</section>
+		<p class="m-0 text-sm text-orb-muted">
+			Other pilots see your helmet in the list of who’s online.
+		</p>
 	</div>
 </div>
+
+<style>
+	.swatch {
+		width: 100%;
+		height: 2.25rem;
+		padding: 0;
+		border: 1px solid var(--orb-border);
+		border-radius: 0;
+		background: none;
+		cursor: pointer;
+	}
+
+	.swatch:is(:hover, :focus-visible) {
+		border-color: white;
+		outline: none;
+	}
+
+	.swatch::-webkit-color-swatch-wrapper {
+		padding: 0;
+	}
+
+	.swatch::-webkit-color-swatch,
+	.swatch::-moz-color-swatch {
+		border: 0;
+		border-radius: 0;
+	}
+</style>

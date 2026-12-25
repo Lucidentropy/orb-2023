@@ -109,7 +109,6 @@
 		Station,
 		AilmentKind,
 		GoodId,
-		HelmetId,
 		OvOutcome,
 		PayReason,
 		PlunderKind,
@@ -140,6 +139,7 @@
 		ShipLoss,
 		DamageSource,
 		DeathReport,
+		DeedId,
 		ShipClass,
 		ShipClassId,
 		ShipFit,
@@ -302,6 +302,7 @@
 	import { Crates } from './crates';
 	import { PatrolScans } from './patrolScans';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
+	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
 	import { crewHelmet, HELMETS } from '$lib/data/orbitalVelocity/helmets';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
@@ -512,6 +513,9 @@
 		talk: saved.talk,
 		helmet: saved.helmet,
 		helmets: saved.helmets,
+		deeds: saved.deeds,
+		runs: saved.runs,
+		visited: saved.visited,
 		country: saved.country
 	});
 	/** The market and mission board where the ship is landed. */
@@ -546,6 +550,7 @@
 		| 'ships'
 		| 'objects'
 		| 'outfitting'
+		| 'helmets'
 		| 'ship'
 		| 'system'
 		| 'hail'
@@ -3089,10 +3094,13 @@
 				talk,
 				helmet,
 				helmets,
+				deeds,
+				runs,
+				visited,
 				country
 			} = data;
-			const had = holdings.helmets;
-			earned = [...earned, ...helmets.filter((id) => !had.includes(id))];
+			const had = holdings.deeds;
+			earned = [...earned, ...deeds.filter((id) => !had.includes(id))];
 			holdings = {
 				credits,
 				cargo,
@@ -3112,6 +3120,9 @@
 				talk,
 				helmet,
 				helmets,
+				deeds,
+				runs,
+				visited,
 				country
 			};
 		} else if (data.type === 'online') online = data.pilots;
@@ -4005,16 +4016,20 @@
 		for (const news of arrivals.take()) notify(news);
 	}
 
-	/** Helmets the pilot has earned and hasn't been told about, as a port's window would cover it. */
-	let earned = $state.raw<HelmetId[]>([]);
+	/** What the pilot has done and hasn't been told about, as a port's window would cover it. */
+	let earned = $state.raw<DeedId[]>([]);
 
 	$effect(() => {
 		if (!earned.length || port || panel) return;
-		const names = earned.map((id) => HELMETS[id].name).join(' and ');
+		const news = earned.map((id) => {
+			const { name, how, helmet } = DEEDS[id];
+			const done = name ? `Achievement: ${name}` : `Milestone: ${how}`;
+			return helmet ? `${done}. You’ve earned the ${HELMETS[helmet].name} helmet` : done;
+		});
 		earned = [];
-		untrack(() =>
-			notify(`You’ve earned a helmet: ${names}. It’s on the Helmet tab of your status`)
-		);
+		untrack(() => {
+			for (const text of news) notify(text);
+		});
 	});
 
 	/** Answers a key or a click, which only needs a glance. */
@@ -5161,6 +5176,7 @@
 				{ label: 'Ships', ...pageItem('ships') },
 				{ label: 'Outfitting', ...pageItem('outfitting') },
 				{ label: 'Space objects', ...pageItem('objects') },
+				{ label: 'Helmets', ...pageItem('helmets') },
 				...(rights.play ? [{ label: 'Codex', ...pageItem('codex') }] : [])
 			]
 		},
@@ -6690,6 +6706,12 @@
 			<Late load={SCREENS.outfitting} onclose={() => press(() => togglePanel('outfitting'))}>
 				{#snippet children(OutfitGuide)}
 					<OutfitGuide onclose={() => press(() => togglePanel('outfitting'))} />
+				{/snippet}
+			</Late>
+		{:else if panel === 'helmets'}
+			<Late load={SCREENS.helmets} onclose={() => press(() => togglePanel('helmets'))}>
+				{#snippet children(HelmetGuide)}
+					<HelmetGuide onclose={() => press(() => togglePanel('helmets'))} />
 				{/snippet}
 			</Late>
 		{:else if panel === 'changes'}

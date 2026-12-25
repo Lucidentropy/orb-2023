@@ -46,6 +46,21 @@ import {
 	dish,
 	drill
 } from './helmetModelsFactions';
+import {
+	clock,
+	crate,
+	eightball,
+	gramophone,
+	lighthouse,
+	piggy,
+	roach,
+	skull,
+	snail,
+	teapot,
+	twoface,
+	underdog
+} from './helmetModelsFeats';
+import { angler, burger, dragon, frog, globe, pumpkin, raccoon, tophat } from './helmetModelsMore';
 import { fighter, trooper, trucker, prospector, lab, cat } from './helmetModelsCrews';
 import {
 	ace,
@@ -1022,7 +1037,27 @@ const DESIGNS: Record<HelmetId, (shape: Shape) => void> = {
 	can,
 	cone,
 	shark,
-	duck
+	duck,
+	pumpkin,
+	frog,
+	burger,
+	globe,
+	tophat,
+	angler,
+	raccoon,
+	dragon,
+	roach,
+	skull,
+	lighthouse,
+	underdog,
+	clock,
+	snail,
+	eightball,
+	teapot,
+	crate,
+	gramophone,
+	twoface,
+	piggy
 };
 
 export function helmetShape(id: HelmetId): Model {

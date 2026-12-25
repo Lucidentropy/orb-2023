@@ -4,14 +4,12 @@ import type {
 	HelmetId,
 	HelmetType,
 	PilotHelmet,
-	PilotSave,
 	ShipClassId
 } from '$lib/types/orbitalVelocity';
 import { toHex } from '$lib/orbitalVelocity/colors';
 import { hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import { FACTIONS } from './factions';
 import { isObject } from './lookTuning';
-import { STANDING_LIMIT } from './record';
 import { SHIPS } from './ships';
 import { temperamentOf } from './temperaments';
 
@@ -89,190 +87,253 @@ export const HELMETS: Record<HelmetId, HelmetType> = {
 		name: 'Wing Leader',
 		about:
 			'What fighter pilots wear, with a mask that makes everything you say sound like an order.',
-		unlock: { by: { record: 'shipsDestroyed' }, count: 25, how: 'Destroy 25 ships' }
+		unlock: 'destroy-ships'
 	},
 	stargazer: {
 		name: 'Stargazer',
 		about:
 			'A telescope with room for a head. You see other galaxies fine, and doorframes not at all.',
-		unlock: { by: { record: 'planetsSurveyed' }, count: 10, how: 'Survey 10 planets' }
+		unlock: 'survey-planets'
 	},
 	corsair: {
 		name: 'Corsair',
 		about: 'Made to frighten freighter crews. The odd tooth cost more than the rest of it.',
-		unlock: { by: { record: 'shipsPlundered' }, count: 5, how: 'Plunder 5 boarded ships' }
+		unlock: 'plunder-ships'
 	},
 	die: {
 		name: 'Lucky Six',
 		about: 'Always lands six side forward, which is why the bars ask you to take it off.',
-		unlock: { by: { record: 'gamesPlayed' }, count: 20, how: 'Play 20 games in bars' }
+		unlock: 'play-dice'
 	},
 	winged: {
 		name: 'Wingfoot',
 		about: 'The wings do nothing in space. You still get there faster, or it feels like it.',
-		unlock: { by: { record: 'jumps' }, count: 100, how: 'Make 100 jumps' }
+		unlock: 'make-jumps'
 	},
 	dummy: {
 		name: 'Crash Test',
 		about: 'You are the leading expert on what a ship can’t take.',
-		unlock: {
-			by: { record: 'timesDestroyed' },
-			count: 10,
-			how: 'Have your ship destroyed 10 times'
-		}
+		unlock: 'lose-ships'
 	},
 	boulder: {
 		name: 'Boulder',
 		about: 'Sit still in an asteroid field and nobody will ever find you.',
-		unlock: { by: { record: 'rocksBroken' }, count: 100, how: 'Break 100 rocks' }
+		unlock: 'break-rocks'
 	},
 	mailbox: {
 		name: 'Return to Sender',
 		about: 'People keep putting things in it. Some of them are even addressed.',
-		unlock: { by: { record: 'missionsDone' }, count: 50, how: 'Finish 50 missions' }
+		unlock: 'finish-missions'
 	},
 	magnet: {
 		name: 'Magnet',
 		about: 'Keep it away from the instruments, the cutlery and other people’s belts.',
-		unlock: { by: { record: 'tonsScooped' }, count: 100, how: 'Pick up 100 tons in space' }
+		unlock: 'scoop-cargo'
 	},
 	warlord: {
 		name: 'Warlord',
 		about: 'The horns don’t fit through most airlocks. That’s the airlock’s problem.',
-		unlock: { by: { record: 'portsDominated' }, count: 3, how: 'Make 3 ports pay you tribute' }
+		unlock: 'take-tribute'
 	},
 	owl: {
 		name: 'Night Owl',
 		about: 'Out here it’s always night, so there was never a good time to stop.',
-		unlock: { by: { record: 'minutesPlayed' }, count: 1200, how: 'Fly for 1,200 minutes' }
+		unlock: 'fly-minutes'
 	},
 	birdcage: {
 		name: 'Jailbird',
 		about: 'Issued by customs after the fifth time. The key is in evidence.',
-		unlock: { by: { record: 'timesFined' }, count: 5, how: 'Get caught with contraband 5 times' }
+		unlock: 'get-fined'
 	},
 	bulb: {
 		name: 'Bright Spark',
 		about: 'Everyone else’s lights went out. The sunglasses are for you.',
-		unlock: { by: { record: 'shipsDisabled' }, count: 50, how: 'Disable 50 ships' }
+		unlock: 'disable-ships'
 	},
 	can: {
 		name: 'Canned Goods',
 		about: 'Best before the date on the bottom, which you can’t read from in there.',
-		unlock: { by: { record: 'tonsSold' }, count: 1000, how: 'Sell 1,000 tons of goods' }
+		unlock: 'sell-goods'
 	},
 	cone: {
 		name: 'Road Works',
 		about: 'Nobody parks near it. Nobody asks where it came from either.',
-		unlock: { by: { record: 'landings' }, count: 200, how: 'Land 200 times' }
+		unlock: 'land'
 	},
 	shark: {
 		name: 'Big Fish',
 		about: 'It smells one drop of coolant from half a system away.',
-		unlock: { by: { record: 'shipsCaptured' }, count: 5, how: 'Capture 5 ships' }
+		unlock: 'capture-ships'
 	},
 	duck: {
 		name: 'Rubber Duck',
 		about: 'Wherever it goes, a line of smaller ships follows.',
-		unlock: { by: { record: 'escortsHired' }, count: 10, how: 'Hire 10 escorts' }
+		unlock: 'hire-escorts'
 	},
 	riot: {
 		name: 'Riot Act',
 		about: 'Bastion hands these to people it would rather have on its side of the shield.',
-		unlock: {
-			by: { standing: 'blue' },
-			count: STANDING_LIMIT,
-			how: 'Get your standing with Bastion Fleet Services as high as it goes'
-		}
+		unlock: 'standing-blue'
 	},
 	canary: {
 		name: 'Canary',
 		about: 'If the bird stops singing, leave. If it starts complaining, that’s only the Shoals.',
-		unlock: {
-			by: { standing: 'red' },
-			count: STANDING_LIMIT,
-			how: 'Get your standing with the Shoals Cooperative as high as it goes'
-		}
+		unlock: 'standing-red'
 	},
 	safe: {
 		name: 'Strongbox',
 		about: 'Tally keeps the combination, and charges a small fee to let you out for lunch.',
-		unlock: {
-			by: { standing: 'gold' },
-			count: STANDING_LIMIT,
-			how: 'Get your standing with Tally Mercantile as high as it goes'
-		}
+		unlock: 'standing-gold'
 	},
 	cabinet: {
 		name: 'Filing Cabinet',
 		about: 'The Registry’s highest honor. Your medal is in the second drawer, under M.',
-		unlock: {
-			by: { standing: 'white' },
-			count: STANDING_LIMIT,
-			how: 'Get your standing with the Crown Registry as high as it goes'
-		}
+		unlock: 'standing-white'
 	},
 	kraken: {
 		name: 'Kraken',
 		about: 'Every arm has a pocket in mind. They say it used to be a hat.',
-		unlock: {
-			by: { standing: 'pirates' },
-			count: STANDING_LIMIT,
-			how: 'Get your standing with the pirates as high as it goes'
-		}
+		unlock: 'standing-pirates'
 	},
 	flowerpot: {
 		name: 'Late Bloomer',
 		about: 'Ostrander owns the flower. You only own the pot.',
-		unlock: {
-			by: { standing: 'green' },
-			count: STANDING_LIMIT,
-			how: 'Get your standing with Ostrander Life Sciences as high as it goes'
-		}
+		unlock: 'standing-green'
 	},
 	dish: {
 		name: 'Good Reception',
 		about: 'Farcall can hear you anywhere now. It could before, but now it’s polite about it.',
-		unlock: {
-			by: { standing: 'rose' },
-			count: STANDING_LIMIT,
-			how: 'Get your standing with Farcall Relay as high as it goes'
-		}
+		unlock: 'standing-rose'
 	},
 	drill: {
 		name: 'Face First',
 		about: 'How Strata does everything, and what it calls a warm welcome.',
-		unlock: {
-			by: { standing: 'teal' },
-			count: STANDING_LIMIT,
-			how: 'Get your standing with Strata Consolidated as high as it goes'
-		}
+		unlock: 'standing-teal'
+	},
+	pumpkin: {
+		name: 'Out of Season',
+		about: 'Carved for one night a year and worn for the rest of it. It’s starting to go soft.',
+		picked: true
+	},
+	frog: {
+		name: 'Bullfrog',
+		about:
+			'Sees behind you without turning around. The mouth isn’t a smile, it just goes that way.',
+		picked: true
+	},
+	burger: {
+		name: 'Quarter Pounder',
+		about: 'Two buns, one pilot. The sesame seeds are load-bearing.',
+		picked: true
+	},
+	globe: {
+		name: 'Globetrotter',
+		about: 'Shows a planet nobody can place. It still spins if you sneeze.',
+		unlock: 'visit-systems'
+	},
+	tophat: {
+		name: 'Old Money',
+		about: 'The money is as new as everyone else’s. The monocle is prescription.',
+		unlock: 'mission-pay'
+	},
+	angler: {
+		name: 'Anglerfish',
+		about: 'The light is for the fish. Please don’t follow it.',
+		unlock: 'catch-fish'
+	},
+	raccoon: {
+		name: 'Finders Keepers',
+		about: 'Nothing was locked, and nobody said not to.',
+		unlock: 'rob-ships'
+	},
+	dragon: {
+		name: 'Here Be Dragons',
+		about: 'What old maps drew where nobody came back from. You came back.',
+		unlock: 'combat-rating'
+	},
+	roach: {
+		name: 'Roach',
+		about: 'Whatever happens to everyone else, this will still be here, looking for crumbs.',
+		unlock: 'days-alive'
+	},
+	skull: {
+		name: 'Bad to the Bone',
+		about: 'Pirates put this on their flag. It’s different when it’s looking back at them.',
+		unlock: 'pirates-in-a-row'
+	},
+	lighthouse: {
+		name: 'Lighthouse',
+		about: 'The light has never gone out. Ships keep coming anyway.',
+		unlock: 'never-dark'
+	},
+	underdog: {
+		name: 'Underdog',
+		about: 'The ears flap in a turn. Nobody bet on it, and somebody got rich.',
+		unlock: 'giant-killer'
+	},
+	clock: {
+		name: 'On the Dot',
+		about: 'Rings at six, whatever six means out here. There’s no snooze.',
+		unlock: 'on-time'
+	},
+	snail: {
+		name: 'Homebody',
+		about: 'Why land when you’ve brought the house?',
+		unlock: 'no-stops'
+	},
+	eightball: {
+		name: 'Ask Again Later',
+		about: 'Knows how every throw will land, and answers in the vaguest way it can.',
+		unlock: 'hot-hand'
+	},
+	teapot: {
+		name: 'Storm in a Teacup',
+		about: 'Whistles when it’s upset, which is as far as it ever goes.',
+		unlock: 'no-harm'
+	},
+	crate: {
+		name: 'This Side Up',
+		about: 'It’s a box. There’s nothing in it, officer.',
+		unlock: 'smuggler'
+	},
+	gramophone: {
+		name: 'On Repeat',
+		about: 'Says everything twice, and the second time in another language.',
+		unlock: 'polyglot'
+	},
+	twoface: {
+		name: 'Two Sides',
+		about: 'One half smiles for the police and the other for the people they’re after.',
+		unlock: 'both-sides'
+	},
+	piggy: {
+		name: 'Piggy Bank',
+		about: 'There’s a slot in the top. Shaking you for change is considered rude.',
+		unlock: 'shuttle-pay'
 	},
 	admiral: {
 		name: 'Flag Officer',
-		about:
-			'A cap for a helmet that already has a top. The moustache is brass and regulation length.',
+		about: 'Finely crafted for a special someone. It’s out there somewhere.',
 		reserved: true
 	},
 	dingo: {
-		name: 'Dingo',
-		about: 'The bite out of the ear was there when he got it. The teeth he added.',
+		name: 'Stray',
+		about: 'Only one was ever made, and it’s still flying around out there.',
 		reserved: true
 	},
 	coronet: {
 		name: 'Coronet',
-		about:
-			'Airtight to nine points. The pearls are real and there is a list of who has touched them.',
+		about: 'Made to measure, for one head only. You’ll know it when you see it.',
 		reserved: true
 	},
 	moon: {
 		name: 'Not a Moon',
-		about: 'Fully operational, with a trench at eye height that is not to be discussed.',
+		about: 'Not sold anywhere. Somebody out there has it on right now.',
 		reserved: true
 	},
 	robot: {
 		name: 'Rocket Head',
-		about: 'Matches the robot. If it’s lost, the robot has a bigger one.',
+		about: 'One of a kind. Keep flying and you might run into it.',
 		reserved: true
 	}
 };
@@ -281,6 +342,8 @@ export const HELMET_IDS = Object.keys(HELMETS) as HelmetId[];
 
 /** The ones anybody can wear from the start. */
 export const OPEN_HELMETS = HELMET_IDS.filter((id) => !HELMETS[id].unlock && !HELMETS[id].reserved);
+/** What people wear who haven't picked one, and crews that fly for nobody. */
+const USUAL_HELMETS = OPEN_HELMETS.filter((id) => !HELMETS[id].picked);
 export const EARNED_HELMETS = HELMET_IDS.filter((id) => HELMETS[id].unlock);
 export const RESERVED_HELMETS = HELMET_IDS.filter((id) => HELMETS[id].reserved);
 
@@ -291,33 +354,13 @@ export const PLAYER_HELMETS = [...OPEN_HELMETS, ...EARNED_HELMETS];
 export const mayWear = (id: HelmetId, earned: HelmetId[]): boolean =>
 	!HELMETS[id].reserved && (!HELMETS[id].unlock || earned.includes(id));
 
-type Deeds = Pick<PilotSave, 'record' | 'standing' | 'helmets'>;
-
-/** How far a pilot is toward a helmet, up to what it takes. */
-export function progressOf(id: HelmetId, { record, standing, helmets }: Deeds): number {
-	const { unlock } = HELMETS[id];
-	if (!unlock) return 0;
-	if (helmets.includes(id)) return unlock.count;
-	const { by } = unlock;
-	const so = ('record' in by ? record[by.record] : standing[by.standing]) ?? 0;
-	return Math.max(0, Math.min(unlock.count, Math.floor(so)));
-}
-
-/** Gives a pilot the helmets they've done enough for. */
-export function withEarned<Save extends Deeds>(save: Save): Save {
-	const earned = EARNED_HELMETS.filter(
-		(id) => !save.helmets.includes(id) && progressOf(id, save) >= HELMETS[id].unlock!.count
-	);
-	return earned.length ? { ...save, helmets: [...save.helmets, ...earned] } : save;
-}
-
 export const readEarned = (value: unknown): HelmetId[] =>
 	Array.isArray(value) ? EARNED_HELMETS.filter((id) => value.includes(id)) : [];
 
 export const HELMET_COLORS: Record<HelmetColor, string> = {
 	shell: 'Helmet',
 	trim: 'Trim',
-	visor: 'Visor and lights',
+	visor: 'Visor',
 	suit: 'Suit'
 };
 
@@ -344,7 +387,7 @@ const SCHEMES: [shell: string, trim: string, visor: string, suit: string][] = [
 /** Any of these helmets, in colors that go together. */
 export function randomHelmet(
 	random: Random = Math.random,
-	from: HelmetId[] = OPEN_HELMETS
+	from: HelmetId[] = USUAL_HELMETS
 ): PilotHelmet {
 	const id = from[Math.floor(random() * from.length)];
 	const [shell, trim, visor, suit] = SCHEMES[Math.floor(random() * SCHEMES.length)];
@@ -382,7 +425,7 @@ const TRADES: Record<FactionId, HelmetId[]> = {
 };
 
 function wornBy(faction?: FactionId | null, shipClass?: ShipClassId): HelmetId[] {
-	const usual = faction ? TRADES[faction] : OPEN_HELMETS;
+	const usual = faction ? TRADES[faction] : USUAL_HELMETS;
 	if (faction === 'pirates' || !shipClass) return usual;
 	const ship = SHIPS[shipClass];
 	const { id } = temperamentOf(ship, faction);

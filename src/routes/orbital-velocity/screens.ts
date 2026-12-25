@@ -3,6 +3,7 @@ export const SCREENS = {
 	changes: () => import('./ChangeLog.svelte'),
 	codex: () => import('./Codex.svelte'),
 	hail: () => import('./HailWindow.svelte'),
+	helmets: () => import('./HelmetGuide.svelte'),
 	intro: () => import('./Intro.svelte'),
 	map: () => import('./SystemMap.svelte'),
 	objects: () => import('./ObjectLineup.svelte'),

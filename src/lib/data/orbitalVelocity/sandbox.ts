@@ -68,6 +68,8 @@ export const usualPilot = (): SandboxPilot => ({
 	languages: {},
 	spares: [],
 	helmets: [],
+	deeds: [],
+	runs: {},
 	bits: []
 });
 
@@ -78,7 +80,7 @@ export function changedPilot(
 ): Partial<SandboxPilot> {
 	if (reset) return pilot;
 	const after = { ...pilot };
-	for (const key of ['standing', 'cargo', 'record', 'languages'] as const)
+	for (const key of ['standing', 'cargo', 'record', 'runs', 'languages'] as const)
 		if (pilot[key]) Object.assign(after, { [key]: { ...before[key], ...pilot[key] } });
 	return after;
 }

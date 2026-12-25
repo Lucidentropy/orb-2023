@@ -225,6 +225,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			[
 				'Your helmet',
 				'It’s how other pilots see you. Some are there from the start and others are earned by things you do.'
+			],
+			[
+				'Achievements and milestones',
+				'Milestones add up as you play, like landing 200 times. Achievements are harder, like surviving 20 days without losing your ship. Most of them earn you a helmet, and the Achievements tab of your status shows how far along you are.'
 			]
 		]
 	},
@@ -284,7 +288,7 @@ export const ESCAPE_VELOCITY: { intro: string[]; groups: Comparison[] } = {
 				],
 				[
 					'Extra things',
-					'Keeping more than one ship, surveying planets, radar pings, faction languages, and helmets.'
+					'Keeping more than one ship, surveying planets, radar pings, faction languages, achievements, and helmets.'
 				]
 			]
 		},
