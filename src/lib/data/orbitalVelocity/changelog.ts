@@ -191,7 +191,7 @@ export const CHANGELOG: Release[] = [
 			'The bar’s window is smaller, with text the size it is everywhere else, and the bar’s name stands out more.',
 			'Talk in bars comes faster, with something new said every six seconds.',
 			'The talk in every bar changes every half hour, for everyone at once, and the Talk tab says how long that is from now. Until then, what you’ve heard is still there when you come back. When there’s something new, you choose when to hear it.',
-			'Space dice has fewer rules at a time. Each play has a name, and they’re applied in an order that nearly makes sense. The room has more ways to react to a throw.',
+			'Space dice has fewer rules at a time. Each play has a name, and they’re applied in order. The room has more ways to react to a throw.',
 			'More dice get thrown in after the first three: up to three of them, now and then ten, and sometimes more after that. Nobody will say why.',
 			'Rarely, a die explodes, is beamed up by someone or falls into a portal. This affects your score.',
 			'You can hear the other people in a bar under the music.'
