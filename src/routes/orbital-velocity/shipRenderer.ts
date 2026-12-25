@@ -97,6 +97,8 @@ layout(location = 4) in vec4 aFace;
 uniform mat3 uRotation;
 /** Half the drawn square, in model units. */
 uniform float uReach;
+/** How far the middle is from that of the square, as a share of half of it. */
+uniform vec2 uNudge;
 /** Where a weapon is on the ship and how large it is. The hull itself is at 0 with a size of 1. */
 uniform vec4 uMount;
 /** Radians a weapon is turned from the nose. */
@@ -144,7 +146,7 @@ void main() {
 	vLook = aLook;
 	vPoint = p;
 	vFace = aFace;
-	gl_Position = vec4(p.xy / uReach, -p.z / 4.0, 1.0);
+	gl_Position = vec4(p.xy / uReach + uNudge, -p.z / 4.0, 1.0);
 }`;
 
 const HULL_FRAGMENT = `#version 300 es
@@ -440,10 +442,11 @@ const GLOW_VERTEX = `#version 300 es
 uniform vec3 uPlace;
 uniform float uRadius;
 uniform float uReach;
+uniform vec2 uNudge;
 out vec2 vPoint;
 void main() {
 	vPoint = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
-	gl_Position = vec4((uPlace.xy + vPoint * uRadius) / uReach, -uPlace.z / 4.0, 1.0);
+	gl_Position = vec4((uPlace.xy + vPoint * uRadius) / uReach + uNudge, -uPlace.z / 4.0, 1.0);
 }`;
 
 const GLOW_FRAGMENT = `#version 300 es
@@ -637,15 +640,45 @@ function reachOf(mesh: Float32Array, { engines }: ShipShape): number {
 	return most + 0.04;
 }
 
-/** The part of a ship that shows on the stage, whatever scale that's drawn at. Null if none of it does. */
-function cropFor(stage: Stage, x: number, y: number, size: number): Crop | null {
+/** A square picture of a ship on the stage: its middle and half its side, and the part of it that shows. */
+interface Placement {
+	crop: Crop;
+	x: number;
+	y: number;
+	size: number;
+	/** From the picture's middle to the ship's, right and up, as a share of half the picture. */
+	nudge: [number, number];
+}
+
+/**
+ * Places a ship's picture exactly on the stage's pixels. Anywhere between them it's blended with its
+ * neighbors, so a moving ship would keep going from sharp to blurry. Null if none of it shows.
+ */
+function placementFor(stage: Stage, x: number, y: number, size: number): Placement | null {
 	const { scale, width, height } = stage;
 	const [left, top] = stage.origin;
 	if (!scale) return null;
 	const across = Math.min(size * 2 * scale, Math.max(width, height));
-	const smooth = Math.min(1, MOST_PIXELS / across);
-	const [w, h] = [width / scale, height / scale];
-	return cropToView(left / scale + x, top / scale + y, size, w, h, scale * smooth);
+	if (across > MOST_PIXELS) {
+		const [w, h] = [width / scale, height / scale];
+		const detail = (scale * MOST_PIXELS) / across;
+		const crop = cropToView(left / scale + x, top / scale + y, size, w, h, detail);
+		return crop && { crop, x, y, size, nudge: [0, 0] };
+	}
+	const [atX, atY] = [left + x * scale, top + y * scale];
+	const half = (Math.ceil(size * 2 * scale) + 1) / 2;
+	const middleX = Math.floor(atX - size * scale) + half;
+	const middleY = Math.floor(atY - size * scale) + half;
+	const crop = cropToView(middleX, middleY, half, width, height, 1);
+	return (
+		crop && {
+			crop,
+			x: (middleX - left) / scale,
+			y: (middleY - top) / scale,
+			size: half / scale,
+			nudge: [(atX - middleX) / half, (middleY - atY) / half]
+		}
+	);
 }
 
 /** How much of a ship's speed is toward its nose, -1 for flying straight backward. */
@@ -714,6 +747,7 @@ export class ShipRenderer {
 		for (const name of [
 			'uRotation',
 			'uReach',
+			'uNudge',
 			'uPanels',
 			'uFinish',
 			'uTexture',
@@ -753,7 +787,7 @@ export class ShipRenderer {
 		gl.useProgram(this.hull);
 		for (let i = 0; i < MOST_CASTERS; i++)
 			gl.uniform1i(gl.getUniformLocation(this.hull, `uCastMap${i}`), i + 1);
-		for (const name of ['uPlace', 'uRadius', 'uReach', 'uFlame', 'uStrength'])
+		for (const name of ['uPlace', 'uRadius', 'uReach', 'uNudge', 'uFlame', 'uStrength'])
 			this.uniforms[`glow.${name}`] = gl.getUniformLocation(this.glow, name);
 
 		this.empty = gl.createVertexArray();
@@ -1302,9 +1336,10 @@ export class ShipRenderer {
 		let reach = Math.max(built.reach, shell?.reach ?? 0);
 		for (const [i, { dx, dy }] of pieces ? wreck!.loose! : [])
 			reach = Math.max(reach, Math.hypot(dx, dy) / half + (pieces![i]?.radius ?? 0) + 0.05);
-		const size = half * reach;
-		const crop = cropFor(stage, x, y, size);
-		if (!crop) return;
+		const placement = placementFor(stage, x, y, half * reach);
+		if (!placement) return;
+		const { crop, nudge } = placement;
+		reach = placement.size / half;
 		// The simplest meshes that still look right for a ship this many pixels long.
 		const pixels = stats.length * stage.scale * graphics.shipDetail;
 		const level = this.finest ? 0 : DETAIL_PIXELS.findIndex((least) => pixels >= least);
@@ -1335,6 +1370,7 @@ export class ShipRenderer {
 		else gl.uniform1i(this.uniforms['hull.uCasters'], 0);
 		gl.uniformMatrix3fv(this.uniforms['hull.uRotation'], false, this.rotation);
 		gl.uniform1f(this.uniforms['hull.uReach'], reach);
+		gl.uniform2fv(this.uniforms['hull.uNudge'], nudge);
 		gl.uniform1f(this.uniforms['hull.uPanels'], panelsFor(stats.length) * (shape.panels ?? 1));
 		gl.uniform3fv(this.uniforms['hull.uAccent'], accent);
 		gl.uniform3fv(this.uniforms['hull.uFaction'], faction);
@@ -1457,7 +1493,7 @@ export class ShipRenderer {
 			gl.disable(gl.BLEND);
 		}
 
-		if (!weaponsAlone && !wreck?.dark) this.drawGlow(shape, reach, exhaust, throttle);
+		if (!weaponsAlone && !wreck?.dark) this.drawGlow(shape, reach, nudge, exhaust, throttle);
 		if (shell) {
 			const seconds = isCalm() ? 0 : performance.now() / 1000;
 			motion.hits = this.shields.draw(
@@ -1465,6 +1501,7 @@ export class ShipRenderer {
 				motion.hits,
 				this.rotation,
 				reach,
+				nudge,
 				half,
 				seconds,
 				strain,
@@ -1473,7 +1510,7 @@ export class ShipRenderer {
 		}
 		const alpha = stage.alpha;
 		stage.alpha *= wreck?.shown ?? 1;
-		drawCrop(stage, crop, x, y, size);
+		drawCrop(stage, crop, placement.x, placement.y, placement.size);
 		stage.alpha = alpha;
 		finishGpu(gl);
 	}
@@ -1536,6 +1573,7 @@ export class ShipRenderer {
 	private drawGlow(
 		{ engines }: ShipShape,
 		reach: number,
+		nudge: [number, number],
 		exhaust: ShipExhaust,
 		throttle: number
 	): void {
@@ -1547,6 +1585,7 @@ export class ShipRenderer {
 		gl.depthMask(false);
 		gl.uniform3fv(at('uFlame'), exhaust.color);
 		gl.uniform1f(at('uReach'), reach);
+		gl.uniform2fv(at('uNudge'), nudge);
 		const strength = IDLE_GLOW + (1 - IDLE_GLOW) * throttle;
 		gl.disable(gl.DEPTH_TEST);
 		for (const { at: engine, radius } of engines) {

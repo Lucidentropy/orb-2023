@@ -39,13 +39,14 @@ layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 uniform mat3 uRotation;
 uniform float uReach;
+uniform vec2 uNudge;
 out vec3 vPlace;
 out vec3 vNormal;
 void main() {
 	vPlace = aPosition;
 	vNormal = uRotation * aNormal;
 	vec3 at = uRotation * aPosition;
-	gl_Position = vec4(at.xy / uReach, 0.0, 1.0);
+	gl_Position = vec4(at.xy / uReach + uNudge, 0.0, 1.0);
 }`;
 
 const FRAGMENT = `#version 300 es
@@ -397,6 +398,7 @@ export class Shields {
 			[
 				'uRotation',
 				'uReach',
+				'uNudge',
 				'uHits',
 				'uLooks',
 				'uTints',
@@ -487,6 +489,7 @@ export class Shields {
 		hits: ShieldHit[],
 		rotation: Float32Array,
 		reach: number,
+		nudge: [number, number],
 		half: number,
 		seconds: number,
 		strain: number[] | null = null,
@@ -513,6 +516,7 @@ export class Shields {
 		gl.enable(gl.BLEND);
 		gl.uniformMatrix3fv(at.uRotation, false, rotation);
 		gl.uniform1f(at.uReach, reach);
+		gl.uniform2fv(at.uNudge, nudge);
 		gl.uniform4fv(at.uHits, places);
 		gl.uniform3fv(at.uLooks, looks);
 		gl.uniform3fv(at.uTints, tints);
