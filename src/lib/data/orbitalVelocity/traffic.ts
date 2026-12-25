@@ -78,8 +78,8 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	passengers: {
 		name: 'Passengers',
 		description: 'Liners and shuttles carrying people around.',
-		ships: { liner: 3, shuttle: 2, clipper: 1, jitney: 2 },
-		fleets: ['liner']
+		ships: { liner: 3, petrel: 3, shuttle: 2, clipper: 1, jitney: 2 },
+		fleets: ['liner', 'petrel']
 	},
 	miners: {
 		name: 'Miners',
@@ -129,10 +129,9 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 			sextant: 1,
 			doorstop: 1,
 			nacre: 2,
-			lancet: 1,
-			petrel: 1
+			lancet: 1
 		},
-		fleets: ['corvette', 'destroyer', 'cruiser', 'warden', 'petrel']
+		fleets: ['corvette', 'destroyer', 'cruiser', 'warden']
 	},
 	'capital-fleets': {
 		name: 'Capital fleets',
@@ -366,7 +365,7 @@ export const FLEETS: Fleet[] = [
 		discipline: 0.4
 	},
 	{ lead: 'waybill', escorts: [{ ship: 'gunboat', count: [1, 2] }], share: 1, discipline: 0.55 },
-	{ lead: 'petrel', escorts: [{ ship: 'gunboat', count: [2, 2] }], share: 1, discipline: 0.85 },
+	{ lead: 'petrel', escorts: [{ ship: 'fighter', count: [1, 2] }], share: 1, discipline: 0.45 },
 	{
 		lead: 'warden',
 		escorts: [{ ship: 'corvette', count: [1, 2] }],

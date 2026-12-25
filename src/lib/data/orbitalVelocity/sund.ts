@@ -10,7 +10,19 @@ import {
 	pair,
 	type ShipDesign
 } from './shipParts';
-import { form, cab, lamps, near, nearBoth, tailFin, dressed, type Form } from './hullForms';
+import {
+	form,
+	cab,
+	dice,
+	lamps,
+	LIT,
+	near,
+	nearBoth,
+	steps,
+	tailFin,
+	dressed,
+	type Form
+} from './hullForms';
 import { tower } from './escorts';
 import { capitalDrive } from './capitalParts';
 import { beam, solid, type Point, type Paint } from './solidParts';
@@ -417,7 +429,12 @@ export const sound = design(
 				const r = 0.05 - i * 0.006;
 				return [
 					{ ring: r, tube: [0.03, 0.012], at: [0, y, 0], color: 'plating' } as ModelPart,
-					{ ring: r - 0.008, tube: [0.012, 0.016], at: [0, y + 0.002, 0], color: 'trim' } as ModelPart,
+					{
+						ring: r - 0.008,
+						tube: [0.012, 0.016],
+						at: [0, y + 0.002, 0],
+						color: 'trim'
+					} as ModelPart,
 					{
 						ring: r + 0.01,
 						tube: [0.006, 0.016],
@@ -646,22 +663,167 @@ export const pearl = design(
 	}
 );
 
+function gardenRoof(hull: Form, [from, to]: Span): ModelPart[] {
+	const random = dice(661);
+	const bays = 16;
+	const rows = steps(bays * 2).map((share): Point[] => {
+		const y = from + (to - from) * share;
+		const [wide, , sill] = hull.on(y, 48, 0.003);
+		const top = hull.on(y, 90)[2] + 0.006 + 0.064 * Math.sin(Math.PI * share) ** 0.5;
+		return steps(5).map((at): Point => {
+			const angle = (at * Math.PI) / 2;
+			return [wide * Math.cos(angle) ** 0.85, y, sill + (top - sill) * Math.sin(angle) ** 0.85];
+		});
+	});
+	const tree = (y: number, angle: number): ModelPart[] => {
+		const [x, , z] = hull.on(y, angle, 0.008);
+		const tall = 0.026 + random() * 0.018;
+		const ring = (r: number, up: number) =>
+			steps(6)
+				.slice(1)
+				.map((at): Point => {
+					const turn = at * Math.PI * 2;
+					return [x + Math.cos(turn) * r, y + Math.sin(turn) * r, z + up];
+				});
+		return [
+			beam('crates', [x, y, z], [x, y, z + tall * 0.4], 0.0016, undefined, near),
+			solid('otherCrates', ring(tall * 0.2, tall * 0.28), ring(tall * 0.27, tall * 0.62)),
+			solid('otherCrates', ring(tall * 0.27, tall * 0.62), ring(tall * 0.08, tall))
+		];
+	};
+	const spots = steps(17).map((share) => from + (to - from) * (0.08 + share * 0.84));
+	return [
+		hull.patch('otherCrates', [from, to], [49, 131], 0.009),
+		hull.patch('trim', [from + 0.03, to - 0.03], [85, 95], 0.0105),
+		...spots.flatMap((y, i): ModelPart[] => {
+			if (i % 6 === 3)
+				return [
+					hull.patch('hull', [y - 0.024, y + 0.024], [60, 120], 0.0112),
+					hull.patch('glass', [y - 0.017, y + 0.017], [66, 114], 0.0125, LIT)
+				];
+			const [bench, , up] = hull.on(y, 80, 0.008);
+			return [
+				...tree(y, 66 + random() * 7),
+				...tree(y + 0.012, 107 + random() * 7),
+				block('crates', [bench, y + 0.02, up + 0.006], [0.006, 0.02, 0.006], nearBoth),
+				block('windows', [bench, y - 0.012, up + 0.03], [0.003, 0.003, 0.004], {
+					...nearBoth,
+					...LIT
+				})
+			];
+		}),
+		{ color: 'glass', skin: rows, clear: true, mirror: true },
+		...rows.flatMap((row, i) =>
+			row.slice(1).map((point, n) =>
+				beam('trim', row[n], point, i % 2 ? 0.0012 : 0.003, undefined, {
+					mirror: true,
+					closeUp: i % 2 > 0
+				})
+			)
+		),
+		...rows
+			.slice(1)
+			.map((row, i) => beam('trim', rows[i][5], row[5], 0.003, undefined, { mirror: false })),
+		hull.plate('trim', [from, to], [44, 49], 0.011, MIRROR)
+	];
+}
+
+function noseLounge(hull: Form): ModelPart[] {
+	const nose = form([
+		[1, 0.014, -0.004, -0.018, -0.034, 0.9],
+		[0.993, 0.034, 0.02, -0.012, -0.056, 0.86],
+		[0.974, 0.055, 0.047, -0.004, -0.08, 0.82],
+		[0.93, 0.072, 0.07, 0, -0.097, 0.81]
+	]);
+	const tiers: Span[] = [
+		[0.936, 0.954],
+		[0.958, 0.974],
+		[0.978, 0.991]
+	];
+	return [
+		...nose.body('hull'),
+		nose.patch('trim', [0.933, 0.994], [-12, 192], 0.002),
+		...tiers.flatMap((ys, tier) => {
+			const panes = 12 - tier * 2;
+			const wide = 200 / panes;
+			return Array.from({ length: panes }, (_, i) => {
+				const from = -10 + i * wide;
+				const lit = (i + tier * 2) % 5 === 1;
+				return nose.patch(
+					lit ? 'windows' : 'glass',
+					ys,
+					[from + 1.4, from + wide - 1.4],
+					0.0035,
+					lit ? LIT : {}
+				);
+			});
+		}),
+		nose.plate('plating', [0.94, 0.982], [-64, -28], 0.004, MIRROR),
+		...[-55, -46, -37].map((angle) =>
+			nose.patch('windows', [0.962, 0.976], [angle - 2.5, angle + 2.5], 0.0055, {
+				...MIRROR,
+				...LIT
+			})
+		),
+		nose.plate('plating', [0.945, 0.985], [-112, -68], 0.006),
+		hull.hoop('trim', [0.917, 0.934], 0.006),
+		hull.hoop('accent', [0.9, 0.913], 0.004),
+		hull.patch('plating', [0.838, 0.9], [66, 114], 0.0035),
+		hull.plate('trim', [0.836, 0.842], [64, 116], 0.006),
+		hull.plate('hull', [0.8, 0.886], [48, 62], 0.007, MIRROR),
+		...hull.louvre(5, [0.765, 0.828], [66, 80], { ...MIRROR, ...near }),
+		hull.plate('plating', [0.76, 0.89], [-42, -20], 0.006, MIRROR),
+		...hull.louvre(6, [0.79, 0.87], [-38, -24], { ...MIRROR, ...near }),
+		...hull.works(663, 9, [0.765, 0.835], [82, 98], 0.009),
+		block('trim', [0, 0.996, -0.018], [0.05, 0.012, 0.042], { round: true }),
+		block('plating', [0, 1, -0.018], [0.038, 0.01, 0.031], { round: true }),
+		block('windows', [0, 1.004, -0.018], [0.018, 0.006, 0.014], { round: true, ...LIT })
+	];
+}
+
+function sternGallery(): ModelPart[] {
+	const stern = form([
+		[-0.94, 0.0585, 0.0545, 0, -0.0545, 0.81],
+		[-0.985, 0.054, 0.051, 0, -0.051, 0.84],
+		[-1.015, 0.044, 0.042, 0, -0.042, 0.92],
+		[-1.03, 0.034, 0.033, 0, -0.033, 1]
+	]);
+	const ring = (color: Paint, y: number, r: number, long: number, more = {}) =>
+		block(color, [0, y, 0], [r * 2, long, r * 2], { round: true, ...more });
+	return [
+		...stern.body('hull', { back: 0.8, depth: 0.018 }),
+		stern.hoop('trim', [-0.958, -0.946], 0.006),
+		stern.hoop('accent', [-0.972, -0.962], 0.004),
+		stern.patch('nozzles', [-1.002, -0.98], [0, 360], 0.002),
+		...Array.from({ length: 24 }, (_, i) =>
+			stern.patch('windows', [-0.999, -0.983], [i * 15 + 3, i * 15 + 12], 0.004, LIT)
+		),
+		stern.hoop('plating', [-1.02, -1.008], 0.004),
+		ring('plating', -1.014, 0.025, 0.012),
+		ring('crates', -1.02, 0.018, 0.008),
+		ring('nozzles', -1.024, 0.013, 0.006),
+		block('trim', [0, -1.028, 0], [0.004, 0.004, 0.026], near),
+		block('trim', [0, -1.028, 0], [0.026, 0.004, 0.004], near),
+		...tailFin(0.15, { z: 0.045, rear: -0.95, front: -0.78, sweep: 0.1, thick: 0.014, seed: 667 })
+	];
+}
+
 export const albatross = design(
 	'petrel',
 	'Petrel',
 	4,
-	'Bastion’s field transport, with a small flight deck, two rows of cabins, twin dorsal intakes and a broad stabilizer. The wings carry stores clear of the loading ramp.',
+	'Seats 150, with a garden under glass for the ones who booked early. It was a troop transport once, and nobody misses the bunks.',
 	'Slots',
-	({ parts, shell, box, panel, grille, battery, station, finish }, e) => {
+	({ parts, shell, panel, grille, station, finish }, e) => {
 		const h = shell(
 			[
-				[0.986, 0.047, 0.04, 0.076],
+				[0.93, 0.072, 0.07, 0.097],
 				[0.89, 0.086, 0.086, 0.107],
 				[0.66, 0.119, 0.104, 0.126],
 				[0.29, 0.121, 0.119],
 				[-0.28, 0.107, 0.098],
 				[-0.76, 0.084, 0.075],
-				[-0.971, 0.056, 0.052]
+				[-0.95, 0.058, 0.054]
 			],
 			0,
 			0,
@@ -669,7 +831,6 @@ export const albatross = design(
 		);
 		parts.push(
 			...flightDeck(h, 0.912, 380),
-			h.hoop('trim', [0.925, 0.937], 0.003),
 			...[34, 30.5, 27].flatMap((angle, i) =>
 				h.windows(110, [-0.5, 0.84], [angle, angle + 2.4], { ...MIRROR, closeUp: i > 0 })
 			),
@@ -682,9 +843,11 @@ export const albatross = design(
 			),
 			...h.windows(9, [0.872, 0.908], [40, 44], MIRROR),
 			// Aerials and hatches along the back.
-			mast([0, 0.7, 0.1], 0.05),
-			mast([0, 0.62, 0.11], 0.035),
-			...h.works(659, 26, [-0.7, 0.84], [78, 102], 0.012)
+			mast([0, 0.8, 0.096], 0.05),
+			...h.works(659, 14, [-0.7, -0.3], [78, 102], 0.012),
+			...gardenRoof(h, [-0.24, 0.74]),
+			...noseLounge(h),
+			...sternGallery()
 		);
 		for (const [a, b, c, d, w] of [
 			[0.736, 0.39, -0.259, -0.046, 0.824],
@@ -707,7 +870,7 @@ export const albatross = design(
 				)
 			);
 		}
-		// Fairings along the wings, with a store slung under each end.
+		// Fairings along the wings.
 		panel(
 			'plating',
 			[
@@ -732,22 +895,6 @@ export const albatross = design(
 			0.054,
 			0.95
 		);
-		for (const [x, y] of [
-			[0.38, 0.4],
-			[0.6, 0.3]
-		]) {
-			box('plating', x, y - 0.06, -0.035, 0.016, 0.2, 0.05);
-			const store = form(
-				[
-					[y + 0.2, 0.006, -0.063, -0.07, -0.077, 1],
-					[y + 0.13, 0.03, -0.04, -0.07, -0.1, 1],
-					[y - 0.2, 0.032, -0.038, -0.07, -0.102, 1],
-					[y - 0.29, 0.014, -0.056, -0.07, -0.084, 1]
-				],
-				x
-			);
-			parts.push(...store.body('trim'), store.hoop('accent', [y + 0.08, y + 0.1], 0.003));
-		}
 		shell(
 			[
 				[0.556, 0.071, 0.043],
@@ -762,9 +909,6 @@ export const albatross = design(
 			0.81
 		);
 		grille(0.194, -0.179, 0.136, 0.113, 0.194);
-		battery(0, 1, -0.079);
-		battery(0.352, 0.64, 0);
-		station(0, 0.432, 0.134);
 		station(0.456, 0.265, 0.08);
 		return finish(
 			e,

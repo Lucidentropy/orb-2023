@@ -161,7 +161,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	corvette: shipClass(CORVETTE),
 	lancet: shipClass(LANCET),
 	nacre: shipClass({ ...sund.pearl, faction: 'white' }),
-	petrel: shipClass({ ...sund.albatross, faction: 'blue' }),
+	petrel: shipClass(sund.albatross),
 	liner: shipClass(LINER),
 	tanker: shipClass(TANKER),
 	'heavy-freighter': shipClass(HEAVY_FREIGHTER),

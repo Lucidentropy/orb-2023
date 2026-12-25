@@ -126,9 +126,9 @@
 		"length": 139
 	},
 	"petrel": {
-		"maxSpeed": 270,
-		"acceleration": 85,
-		"turnRate": 0.7854,
+		"maxSpeed": 370,
+		"acceleration": 125,
+		"turnRate": 0.9599,
 		"lean": 0.12,
 		"length": 204
 	},

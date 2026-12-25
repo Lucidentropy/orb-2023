@@ -16,8 +16,7 @@ export interface ShipPath {
 	after: string;
 }
 
-const { shuttle, tanker, drover, chandler, longhaul, dreadnought, anvil, petrel, truncheon } =
-	SHIPS;
+const { shuttle, tanker, drover, chandler, longhaul, dreadnought, anvil, truncheon } = SHIPS;
 
 /** Which ships suit a kind of work, for the Suggested paths part of How to Play. */
 export const SHIP_PATHS: ShipPath[] = [
@@ -128,8 +127,12 @@ export const SHIP_PATHS: ShipPath[] = [
 		ships: [
 			['shuttle', `It already seats ${shuttle.specs.passengers}, so you can start right away.`],
 			['jitney', 'A stretched shuttle. Cabins from an outfitter make room for more.'],
+			[
+				'petrel',
+				'Room for two or three groups at once. It’s still fairly quick and doesn’t need a license.'
+			],
 			['liner', 'A cruise ship, for the biggest groups there are.']
 		],
-		after: `It’s a long way from the second to the third. The ${petrel.name} seats ${petrel.specs.passengers} and doesn’t need a license, but it costs more than the ${SHIPS.liner.name}.`
+		after: `The ${SHIPS.liner.name} needs a license, so look into that while you save up. More cabins fit in any of these.`
 	}
 ];

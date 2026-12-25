@@ -40,7 +40,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	nacre:
 		'A sleek patrol ship with a row of independent, pearl-like sensor balls along its back, each free to swivel, pale and watchful.',
 	petrel:
-		'A military field transport with a small flight deck, two rows of cabins, twin dorsal intakes and a broad tail stabilizer, wings carrying stores pods clear of the loading ramp.',
+		'A mid-size passenger ship: a long pale cabin with rows of small windows and a garden under a glass roof along its back, twin intakes on its shoulders, wide wings and a broad tail stabilizer.',
 	liner:
 		'A gleaming luxury cruise ship with stacked white decks, rows of lit windows, a pool and a long glass roof, more resort than vessel.',
 	tanker:

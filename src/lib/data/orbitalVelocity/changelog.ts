@@ -87,7 +87,8 @@ export const CHANGELOG: Release[] = [
 			'In Space dice, the three dice that counted stay next to the result, each with what the table thinks it had to do with it. The dice are still there when you come back from another tab.',
 			'Rare captains and their ships turn up far less often, and so does Cap’n Hector.',
 			'Ships stay sharp while they move. They used to go blurry and sharp again several times a second.',
-			'You can tell which asteroids you can hit: they’re the bright, colorful ones. Rocks above and below you are dark and gray, and you can see your ship through the ones that pass over it.'
+			'You can tell which asteroids you can hit: they’re the bright, colorful ones. Rocks above and below you are dark and gray, and you can see your ship through the ones that pass over it.',
+			'The Petrel is a passenger ship for everyone now, between the Jitney and the Liner. It seats 150, costs 260,000 cr instead of 780,000 and has a garden under a glass roof. It’s faster, but has no guns, one turret less and a smaller hold. If you own one, anything that no longer fits goes into your storage.'
 		]
 	},
 	{
