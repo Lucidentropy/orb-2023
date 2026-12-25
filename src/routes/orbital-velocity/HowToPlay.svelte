@@ -6,6 +6,7 @@
 		type GuideSection
 	} from '$lib/data/orbitalVelocity/howToPlay';
 	import { isCalm } from './graphics';
+	import ShipPaths from './ShipPaths.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 
 	interface Props {
@@ -17,7 +18,16 @@
 	const id = $props.id();
 	const EV = { id: 'ev', title: 'Is it like Escape Velocity?' };
 	const EMPIRE = { id: '4x', title: 'Is it a 4X game?' };
-	const CONTENTS = [...HOW_TO_PLAY, EV, EMPIRE];
+	const PATHS = { id: 'paths', title: 'Suggested paths' };
+	/** The section that the suggested paths come after. */
+	const BEFORE_PATHS = 'start';
+	const CONTENTS = [
+		...HOW_TO_PLAY.flatMap((section) =>
+			section.id === BEFORE_PATHS ? [section, PATHS] : [section]
+		),
+		EV,
+		EMPIRE
+	];
 
 	function show(section: string) {
 		const heading = document.getElementById(`${id}-${section}`);
@@ -87,6 +97,17 @@
 			<div class="flex max-w-3xl flex-col gap-8 text-orb-highlight">
 				{#each HOW_TO_PLAY as section (section.id)}
 					<div class="flex flex-col gap-3">{@render part(section)}</div>
+					{#if section.id === BEFORE_PATHS}
+						<div class="flex flex-col gap-3">
+							{@render heading(PATHS)}
+							<p class="m-0">
+								Ships to work toward for a few kinds of work. These are only ideas: you can skip
+								steps, mix them or switch whenever you like. Prices are before your old ship is
+								traded in.
+							</p>
+							<ShipPaths />
+						</div>
+					{/if}
 				{/each}
 				<div class="flex flex-col gap-3">
 					{@render heading(EV)}

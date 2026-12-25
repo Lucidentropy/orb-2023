@@ -49,6 +49,7 @@ export const CHANGELOG: Release[] = [
 			'You can have a crew. There are 20 people to find, each with their own bonus, and they stay with you for good once they’ve joined. Small craft have one seat for them and capital ships have five. A bonus starts small and grows over 60 days in a seat. Sam the ex-pirate, for example, is hiding on a pirate ship that has lost power, and pirates leave you alone while he’s aboard. The new Crew tab of your status says where to look for everyone.',
 			'You have a mailbox. Most stations and planets with people on them have a post office where you can read your mail, and the map lists it with the other services. Letters come from people you’ve met or worked for, and the game tells you when there’s a new one.',
 			'New pilots get a letter welcoming them to the alpha test, with 10,000 cr in it. It’s at the post office on Orb Station, where they start.',
+			'How to Play has suggested paths: which ships to work toward if you want to be a miner, trader, bounty hunter, smuggler, explorer or passenger pilot, and what they cost.',
 			'You can write down letters and what ships and ports tell you over a hail, the same way as talk in a bar. Click it, and it’s on the Notes tab of your status.',
 			'Rockets, torpedoes and the bigger missiles are long and slim now, and the largest are a good deal smaller. They fly and hit the same as before.',
 			'The sky glows toward the nearest star, so you can tell which way the sun is. It shows on Medium and High, wherever a system has fog.',

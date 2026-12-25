@@ -10,10 +10,12 @@ const { barOffersAt } = await data('missionEncounters');
 const { SIZE_CLASSES, sizeClassOf } = await data('sizeClasses');
 const { SYSTEMS } = await data('systems/index');
 const { outfitClass, readClasses } = await data('systemClasses');
-const { cantBuyOutfit, cantBuyShip, LICENSES, sellsOutfit, sellsShip } = await data('prices');
+const { cantBuyOutfit, cantBuyShip, LICENSES, sellsOutfit, sellsShip, shipPrice } =
+	await data('prices');
 const shipData = await data('ships');
 const { SHIPS } = shipData;
 const { FLEETS } = await data('traffic');
+const { SHIP_PATHS } = await data('shipPaths');
 const { readShipTuning } = await data('shipTuning');
 const { readOptions, DEFAULT_OPTIONS, PRESETS } = await data('options');
 const {
@@ -52,6 +54,17 @@ function checkMeshes(ids, checkDesign) {
 		}
 	}
 }
+
+test('Suggested paths start in the first ship and go up in price through ships that are for sale', () => {
+	for (const { id, ships } of SHIP_PATHS) {
+		const classes = ships.map(([ship]) => ship);
+		assert.equal(classes[0], shipData.STARTING_SHIP, id);
+		for (const [at, ship] of classes.entries()) {
+			assert.ok(!SHIPS[ship].special && !SHIPS[ship].notSold, `${id}: ${ship}`);
+			if (at) assert.ok(shipPrice(ship) > shipPrice(classes[at - 1]), `${id}: ${ship}`);
+		}
+	}
+});
 
 test('Every ship has a place on its model for each gun and turret it can carry', () => {
 	for (const { id, model, look, specs } of Object.values(SHIPS)) {
