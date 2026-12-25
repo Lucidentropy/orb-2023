@@ -17,6 +17,7 @@
 	import {
 		drawBars,
 		drawCourse,
+		drawCredits,
 		drawOwnShip,
 		drawSystemName,
 		drawTarget,
@@ -157,21 +158,23 @@
 				0,
 				60
 			) + 4;
-		drawOwnShip(
-			ctx,
-			{
-				name: 'Meridian Courier',
-				detail: 'Light',
-				trouble: false,
-				speed: 180,
-				wire: null,
-				condition: { shield: 0.7, hull: 0.2 },
-				parts: { engines: 1, steering: 1, weapons: 1, generator: 1, internals: 1 }
-			},
-			place,
-			palette,
-			60
-		);
+		place.y +=
+			drawOwnShip(
+				ctx,
+				{
+					name: 'Meridian Courier',
+					detail: 'Light',
+					trouble: false,
+					speed: 180,
+					wire: null,
+					condition: { shield: 0.7, hull: 0.2 },
+					parts: { engines: 1, steering: 1, weapons: 1, generator: 1, internals: 1 }
+				},
+				place,
+				palette,
+				60
+			) + 4;
+		drawCredits(ctx, 12_450, place, palette);
 	};
 </script>
 
@@ -406,15 +409,15 @@
 				<canvas
 					class="block"
 					width="200"
-					height="590"
+					height="620"
 					aria-label="Sample instruments"
 					{@attach instruments}
 				></canvas>
 				<div class="flex flex-col gap-3 text-orb-muted">
 					<p class="m-0">
 						The column at the top right of the flight view: the system’s name, radar, bars,
-						hyperspace, target and your ship, each in the same box with the bright corner that
-						windows have.
+						hyperspace, target, your ship and credits, each in the same box with the bright corner
+						that windows have. Each can be clicked, and has a lit left edge to show it.
 					</p>
 					<p class="m-0">
 						Shield and hull turn red under a quarter. When the view is too short, the wireframes

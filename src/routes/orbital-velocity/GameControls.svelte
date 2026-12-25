@@ -51,7 +51,11 @@
 					action:
 						'Land on the planet or station you’ve picked, once you’re over it and flying slowly. With a nav computer, the ship flies there first. With none picked, it picks the closest. In port, take off. Gateways and wormholes work the same way.'
 				},
-				{ keys: ['M'], action: 'Open the map and pick the systems to jump to, one after another.' },
+				{
+					keys: ['M'],
+					action:
+						'Open the map and pick the systems to jump to, one after another. Clicking the Hyperspace box opens it too.'
+				},
 				{
 					keys: ['J'],
 					action:
@@ -107,6 +111,15 @@
 						'Go through the ships, closest first, then the closest crate, then planets and stations.'
 				},
 				{ keys: ['N'], action: 'Target the closest ship that’s after you.' },
+				{
+					keys: ['K'],
+					action:
+						'Pick a target from a list of everything here. Clicking the Target box does the same.'
+				},
+				{
+					input: 'Click the radar',
+					action: 'Target what’s there, or fly there with a nav computer.'
+				},
 				{ input: 'Click', action: 'Target a ship, crate, planet or station.' },
 				{ input: 'Click a message', action: 'Target the ship it came from.' },
 				{

@@ -72,6 +72,7 @@
 		| 'asteroids'
 		| 'pauseUnfocused'
 		| 'metrics'
+		| 'ownRing'
 		| 'autoLoad'
 		| 'reducedMotion',
 	label: string
@@ -120,8 +121,10 @@
 	{@render flag('asteroids', 'Asteroids')}
 	<h3 class="game-heading mt-2">Sound</h3>
 	{@render level('music')}
+	{@render level('crowd')}
 	<h3 class="game-heading mt-2">Display</h3>
 	{@render choice('hudSize', 'Radar and instruments', HUD_SIZES)}
+	{@render flag('ownRing', 'Ring around your own ship')}
 	{@render flag('metrics', 'Performance numbers')}
 	{@render flag('autoLoad', 'Load the game when the page opens')}
 	{@render flag('reducedMotion', 'Reduced motion')}

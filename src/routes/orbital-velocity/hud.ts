@@ -127,6 +127,18 @@ export interface HudCourse {
 	status: string;
 }
 
+/** The instruments, from top to bottom. */
+export type HudPart = 'system' | 'radar' | 'bars' | 'course' | 'target' | 'own' | 'credits';
+
+/** Where an instrument was drawn. */
+export interface HudBox {
+	part: HudPart;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
 interface Place {
 	x: number;
 	y: number;
@@ -209,6 +221,32 @@ export function drawBars(
 	});
 	ctx.restore();
 	return height;
+}
+
+const CREDITS_HEIGHT = 25;
+
+/** What the pilot has to spend. Returns how tall it is. */
+export function drawCredits(
+	ctx: CanvasRenderingContext2D,
+	credits: number,
+	place: Place,
+	palette: HudPalette
+): number {
+	const { x, y, width } = place;
+	ctx.save();
+	drawBox(ctx, place, CREDITS_HEIGHT, palette);
+	caption(ctx, 'Credits', x + PAD, y + 17, palette);
+	ctx.textAlign = 'right';
+	ctx.fillStyle = palette.ink;
+	ctx.font = `14px ${palette.letters}`;
+	ctx.fillText(
+		Math.round(credits).toLocaleString('en-US'),
+		x + width - PAD,
+		y + 17,
+		width - PAD * 2 - 62
+	);
+	ctx.restore();
+	return CREDITS_HEIGHT;
 }
 
 const COURSE_ROW = 17;
@@ -301,7 +339,9 @@ export function layoutHud(
 	bars: number,
 	{ gap, seam, own }: { gap: number; seam: number; own: boolean }
 ): HudLayout {
-	const above = gap * 2 + HUD_NAME_HEIGHT + radar + bars * ROW + 9 + COURSE_ROW * 4 + 12 + seam * 4;
+	const instruments =
+		HUD_NAME_HEIGHT + radar + bars * ROW + 9 + CREDITS_HEIGHT + COURSE_ROW * 4 + 12;
+	const above = gap * 2 + instruments + seam * 5;
 	const boxes = own ? 2 : 1;
 	const fixed = above + boxes * SUBJECT_HEIGHT + OWNER_ROW + (boxes - 1) * seam;
 	const scale = Math.max(1, Math.min(wanted, room / (fixed + boxes * LEAST_PICTURE)));
@@ -420,7 +460,7 @@ export function drawTarget(
 	ctx.textAlign = 'center';
 	ctx.fillStyle = palette.highlight;
 	ctx.font = `14px ${palette.letters}`;
-	ctx.fillText('Tab to pick one', x + width / 2, y + height / 2 + 12, width - PAD * 2);
+	ctx.fillText('Click or Tab to pick one', x + width / 2, y + height / 2 + 12, width - PAD * 2);
 	ctx.restore();
 	return height;
 }

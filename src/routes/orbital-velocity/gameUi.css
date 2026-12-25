@@ -769,6 +769,20 @@
 		color: var(--orb-highlight);
 	}
 
+	/* Over an instrument that's drawn on the canvas, so that it can be pressed. */
+	.game-ui .game-instrument {
+		padding: 0;
+		border-color: transparent;
+		border-left: 2px solid var(--orb-border);
+		background: none;
+	}
+
+	.game-ui .game-instrument:hover {
+		border-color: var(--orb-border);
+		border-left-color: var(--orb-highlight);
+		background: var(--game-lit);
+	}
+
 	/* A list of things to do, opened on what was clicked. */
 	.game-menu {
 		min-width: 12rem;

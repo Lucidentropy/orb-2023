@@ -63,6 +63,23 @@ interface RadarView {
 
 export const radarSize = (viewWidth: number) => (viewWidth < 640 ? 110 : 150);
 
+const radarScale = (size: number) => (size / 2 - EDGE) / SYSTEM_RADIUS;
+
+/**
+ * What a point of the radar stands for, as pixels from its middle: the place in the system, and how
+ * far `reach` pixels of the radar go there. Null outside its circle.
+ */
+export function placeOnRadar(
+	[dx, dy]: [number, number],
+	size: number,
+	me: { x: number; y: number },
+	reach: number
+): { x: number; y: number; reach: number } | null {
+	if (Math.hypot(dx, dy) > size / 2 - EDGE) return null;
+	const scale = radarScale(size);
+	return { x: me.x + dx / scale, y: me.y + dy / scale, reach: reach / scale };
+}
+
 /** A star: a disc in its own color with four rays, where other places are squares. */
 function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
 	ctx.save();
@@ -145,7 +162,7 @@ export function drawRadar(
 ): void {
 	const { highlight, muted, line, ink, radarShip, radarObject, radarPlayer } = palette;
 	const radius = size / 2 - EDGE;
-	const scale = radius / SYSTEM_RADIUS;
+	const scale = radarScale(size);
 	ctx.save();
 	drawBox(ctx, { x: rx - size / 2, y: ry - size / 2, width: size }, size, palette);
 	ctx.translate(rx, ry);

@@ -99,6 +99,9 @@
 		/** How loud the music in the bar is, 0 to 100. */
 		volume: number;
 		onvolume: (volume: number) => void;
+		/** The same for the people in it. */
+		crowd: number;
+		oncrowd: (volume: number) => void;
 		onlicense: (license: LicenseId) => void;
 		onpardon: () => void;
 		ship: SavedShip;
@@ -163,6 +166,8 @@
 		onheard,
 		volume,
 		onvolume,
+		crowd,
+		oncrowd,
 		onlicense,
 		onpardon,
 		ship,
@@ -305,8 +310,14 @@
 	}
 </script>
 
-{#snippet music()}
-	<BarMusic {volume} {onvolume} />
+{#snippet tools()}
+	{#if view === 'bar'}
+		<BarMusic {volume} {onvolume} {crowd} {oncrowd} />
+	{/if}
+	<div class="game-readout">
+		<span class="game-label">Credits</span>
+		<span class="text-lg text-white tabular-nums">{formatCredits(purse ?? holdings.credits)}</span>
+	</div>
 {/snippet}
 
 <GameWindow
@@ -318,7 +329,7 @@
 	size={showroom ? 'full' : 'medium'}
 	flush={showroom || view === 'bar'}
 	{aside}
-	tools={view === 'bar' ? music : undefined}
+	{tools}
 >
 	{#if view === 'shipyard'}
 		<Shipyard
@@ -447,7 +458,7 @@
 			<span class="text-(--orb-warning)">{refused}</span>
 		{:else}
 			<span class="tabular-nums"
-				>{formatCredits(purse ?? holdings.credits)} · {held} of {space} t in the hold{seats
+				>{held} of {space} t in the hold{seats
 					? ` · ${passengersAboard(pilot)} of ${seats} passengers`
 					: ''}</span
 			>

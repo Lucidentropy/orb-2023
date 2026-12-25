@@ -2799,12 +2799,16 @@ export interface GameOptions {
 	metrics: boolean;
 	/** How big the radar and everything under it are, 1 for the normal size. */
 	hudSize: number;
+	/** Draws a ring around the pilot's own ship. */
+	ownRing: boolean;
 	/** Loads the game as soon as the page opens, rather than when it's started. */
 	autoLoad: boolean;
 	/** Null follows the device. */
 	reducedMotion: boolean | null;
 	/** How loud the music in bars is, 0 to 100. */
 	music: number;
+	/** How loud the people in bars are, 0 to 100. */
+	crowd: number;
 }
 
 /** The options that a quality preset decides. */
@@ -2815,9 +2819,11 @@ export type GraphicsQuality = Omit<
 	| 'pauseUnfocused'
 	| 'metrics'
 	| 'hudSize'
+	| 'ownRing'
 	| 'autoLoad'
 	| 'reducedMotion'
 	| 'music'
+	| 'crowd'
 >;
 
 /** What the space behind a system looks like. The same settings always give the same sky. */

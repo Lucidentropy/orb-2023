@@ -1,6 +1,7 @@
 import { approach, distanceTo } from '$lib/orbitalVelocity/flight';
 import { occluderOf } from '$lib/orbitalVelocity/occlusion';
 import type { ShipState, SystemObject } from '$lib/types/orbitalVelocity';
+import type { HudPalette } from './hud';
 
 /** How far outside an object a click still counts, in pixels. */
 const CLICK_MARGIN = 8;
@@ -70,4 +71,33 @@ export function drawBrackets(
 		ctx.lineTo(x + sx * half, y + sy * (half - arm));
 	}
 	ctx.stroke();
+}
+
+/** A ring around the own ship, `reach` pixels from its middle to its nose, with a notch where it's pointing. */
+export function drawOwnRing(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	reach: number,
+	heading: number,
+	{ highlight, outline }: Pick<HudPalette, 'highlight' | 'outline'>
+): void {
+	const radius = Math.max(20, reach + 10);
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.rotate(heading);
+	ctx.beginPath();
+	ctx.arc(0, 0, radius, 0, Math.PI * 2);
+	ctx.moveTo(-5, -radius - 2);
+	ctx.lineTo(0, -radius - 9);
+	ctx.lineTo(5, -radius - 2);
+	for (const [color, width] of [
+		[outline, 4],
+		[highlight, 1.5]
+	] as const) {
+		ctx.strokeStyle = color;
+		ctx.lineWidth = width;
+		ctx.stroke();
+	}
+	ctx.restore();
 }

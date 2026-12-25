@@ -12,9 +12,12 @@
 		/** From 0 to 100. */
 		volume: number;
 		onvolume: (volume: number) => void;
+		/** The same for the people in the bar. */
+		crowd: number;
+		oncrowd: (volume: number) => void;
 	}
 
-	let { volume, onvolume }: Props = $props();
+	let { volume, onvolume, crowd, oncrowd }: Props = $props();
 
 	const { tracks, album, artist, license, href } = BAR_MUSIC;
 	/** How loud 100 is. It's there to be talked over. */
@@ -61,7 +64,7 @@
 	onMount(() => {
 		const player = new Audio();
 		audio = player;
-		murmur = startMurmur(BAR_MURMUR, (volume / 100) * LOUDEST_MURMUR);
+		murmur = startMurmur(BAR_MURMUR, (crowd / 100) * LOUDEST_MURMUR);
 		player.volume = (volume / 100) * LOUDEST;
 		player.onended = () => step(1);
 		player.onplaying = () => (missing = 0);
@@ -87,11 +90,29 @@
 	});
 
 	$effect(() => {
-		const share = volume / 100;
-		if (audio) audio.volume = share * LOUDEST;
-		murmur?.setVolume(share * LOUDEST_MURMUR);
+		if (audio) audio.volume = (volume / 100) * LOUDEST;
+	});
+
+	$effect(() => {
+		murmur?.setVolume((crowd / 100) * LOUDEST_MURMUR);
 	});
 </script>
+
+{#snippet level(label: string, value: number, onchange: (volume: number) => void)}
+	<label class="contents">
+		<span class="game-label">{label}</span>
+		<input
+			class="volume w-full"
+			type="range"
+			min="0"
+			max="100"
+			step="5"
+			{value}
+			title="{label} volume"
+			oninput={(event) => onchange(event.currentTarget.valueAsNumber)}
+		/>
+	</label>
+{/snippet}
 
 {#if missing < tracks.length}
 	<div class="flex items-center gap-2" role="group" aria-label="Music">
@@ -135,17 +156,10 @@
 				<path d="M12 2h2v12h-2zM2 2v12l9-6z" />
 			</svg>
 		</button>
-		<input
-			class="volume hidden w-24 sm:block"
-			type="range"
-			min="0"
-			max="100"
-			step="5"
-			value={volume}
-			aria-label="Volume"
-			title="Volume"
-			oninput={(event) => onvolume(event.currentTarget.valueAsNumber)}
-		/>
+		<div class="hidden grid-cols-[auto_6rem] items-center gap-x-2 sm:grid">
+			{@render level('Music', volume, onvolume)}
+			{@render level('Crowd', crowd, oncrowd)}
+		</div>
 	</div>
 {/if}
 

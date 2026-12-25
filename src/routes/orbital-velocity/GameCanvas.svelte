@@ -205,6 +205,7 @@
 	import {
 		drawBars,
 		drawCourse,
+		drawCredits,
 		drawOwnShip,
 		drawSystemName,
 		drawTarget,
@@ -212,9 +213,11 @@
 		layoutHud,
 		readHudPalette,
 		type HudBar,
+		type HudBox,
 		type HudLayout,
 		type HudOwnShip,
 		type HudPalette,
+		type HudPart,
 		type HudCourse,
 		type HudTarget
 	} from './hud';
@@ -336,14 +339,17 @@
 	import RadialMenu from './RadialMenu.svelte';
 	import { RADIAL_ICONS, type RadialItem } from './radialMenu';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
+	import HudButtons from './HudButtons.svelte';
+	import TargetList, { type TargetEntry } from './TargetList.svelte';
 	import { showroom, ShowroomScene } from './showroom';
 	import { Stage } from './stage';
 	import { SystemScene } from './systemScene';
 	import { drawEdgeMarkers, type Box } from './edgeMarkers';
-	import { drawRadar, radarSize } from './radar';
+	import { drawRadar, placeOnRadar, radarSize } from './radar';
 	import {
 		closestLandable,
 		drawBrackets,
+		drawOwnRing,
 		isOccluded,
 		objectAt,
 		OCCLUDED,
@@ -635,13 +641,17 @@
 		title: string;
 		items: SpaceMenuItem[];
 	} | null>(null);
+	/** Whether the list of everything to target is open. */
+	let targetsOpen = $state(false);
 	let radial = $state.raw<{
 		at: { x: number; y: number } | null;
 		items: RadialItem[];
 		held: boolean;
 	} | null>(null);
 	$effect(() => {
-		if (!mayOpenRadial()) radial = null;
+		if (mayOpenRadial()) return;
+		radial = null;
+		targetsOpen = false;
 	});
 	let target = $state.raw<SystemObject | null>(null);
 	/** The ID of a targeted ship. Either this or `target` is null. */
@@ -1004,6 +1014,23 @@
 	let barHeight = $state(0);
 	/** Pixels from the right of the view to the left edge of the radar and what's under it. */
 	let hudRight = $state(0);
+	/** Where each instrument is, in pixels of the view. */
+	let hudBoxes = $state.raw<HudBox[]>([]);
+	/** What clicking each instrument does. */
+	let hudTitles = $derived.by((): Partial<Record<HudPart, string>> => {
+		if (inHyperspace || intro) return {};
+		return {
+			bars: 'How your ship is doing (C)',
+			credits: 'Your pilot',
+			own: 'How your ship is doing (C)',
+			...(sandbox
+				? {}
+				: { system: 'Look this system up in the Codex', course: 'Open the map (M)' }),
+			...(port
+				? {}
+				: { radar: 'Target or fly to a spot on the radar', target: 'Pick a target (K)' })
+		};
+	});
 	/** How wide the row of buttons beside the instruments is. */
 	let buttonsWidth = $state(0);
 	/** Where the button that answers a hail goes, while a ship is waiting for an answer. */
@@ -2993,6 +3020,130 @@
 		if (items.length) spaceMenu = { x, y, title, items };
 	}
 
+	/** The longest edges of a ship that its small outline in the list has room for. */
+	const LIST_EDGES = 260;
+
+	/** Everything that can be targeted, for the list and the radar. */
+	function targetables(): TargetEntry[] {
+		const away = ({ x, y }: { x: number; y: number }) => ({
+			x,
+			y,
+			distance: Math.hypot(x - me.x, y - me.y)
+		});
+		const others = shown
+			.filter(([id, ship]) => canTarget(ship) && !unseen(id))
+			.map(([id, ship]): TargetEntry => {
+				const down = combat.downOf(id);
+				const hostile = combat.isHostile(id);
+				const player = !traders.has(id);
+				const state = down ? DOWN_LABELS[down] : hostile ? 'Hostile' : null;
+				return {
+					key: id,
+					group: 'Ships',
+					name: nameOf(id),
+					detail: [player && 'Player', SHIPS[ship.shipClass].name, state]
+						.filter(Boolean)
+						.join(' · '),
+					...away(ship),
+					tone: down ? 'disabled' : hostile ? 'hostile' : player ? 'player' : undefined,
+					on: id === targetShip,
+					wire: () =>
+						wires
+							.ship(ship.shipClass, ships.lookOf(id, ship.shipClass))
+							?.subarray(0, LIST_EDGES * 6) ?? null,
+					pick: () => aimAtShip(id)
+				};
+			});
+		const places = system.objects
+			.filter(({ untargetable }) => !untargetable)
+			.map(
+				(object): TargetEntry => ({
+					key: object,
+					group: 'Places',
+					name: object.name,
+					detail: kindOf(object),
+					...away(object),
+					on: object === target,
+					wire: () => wires.object(object),
+					pick: () => aimAt(object)
+				})
+			);
+		const adrift = crates.crates.map(
+			(crate): TargetEntry => ({
+				key: crate,
+				group: 'Cargo',
+				name: GOODS[crate.good].name,
+				detail: `Crate of ${crate.tons} t`,
+				...away(crate),
+				on: crate === targetCrate,
+				wire: () => CRATE_WIRE,
+				pick: () => aimAtCrate(crate)
+			})
+		);
+		return [...others, ...places, ...adrift];
+	}
+
+	function openTargets() {
+		if (!mayOpenRadial() || jump) return;
+		held = null;
+		spaceMenu = null;
+		targetsOpen = true;
+	}
+
+	/** Pixels from something on the radar that a click still counts as on it. */
+	const RADAR_CLICK = 5;
+
+	/** Offers what can be done with the spot on the radar that was clicked. */
+	function pressRadar({
+		clientX,
+		clientY,
+		detail,
+		type,
+		currentTarget
+	}: MouseEvent & { currentTarget: HTMLElement }) {
+		if (jump) return;
+		if (malfunctions.down('radar')) return reply(SYSTEM_DOWN.radar);
+		if (!detail && type === 'click') return openTargets();
+		const size = radarSize(canvas.clientWidth);
+		const box = currentTarget.getBoundingClientRect();
+		const from = (at: number, start: number) => ((at - start) / box.width - 0.5) * size;
+		const spot = placeOnRadar(
+			[from(clientX, box.left), from(clientY, box.top)],
+			size,
+			eye(),
+			RADAR_CLICK
+		);
+		if (!spot) return openTargets();
+		const away = ({ x, y }: TargetEntry) => Math.hypot(x - spot.x, y - spot.y);
+		const [near] = targetables()
+			.filter((entry) => away(entry) <= spot.reach)
+			.toSorted((a, b) => away(a) - away(b));
+		const object = system.objects.find((one) => one === near?.key);
+		const edge = canvas.getBoundingClientRect();
+		spaceMenu = {
+			x: clientX - edge.left,
+			y: clientY - edge.top,
+			title: near?.name ?? 'Open space',
+			items: [
+				...(near ? [{ label: 'Target', action: near.pick }] : []),
+				object
+					? { label: 'Fly there', action: () => flyTo(object) }
+					: { label: 'Fly here', action: () => flyTo({ x: spot.x, y: spot.y }) },
+				{ label: 'List everything here', action: () => void tick().then(openTargets) }
+			]
+		};
+	}
+
+	function pressInstrument(part: HudPart, event: MouseEvent & { currentTarget: HTMLElement }) {
+		if (part === 'radar') return pressRadar(event);
+		if (part === 'target') return openTargets();
+		press(() => {
+			if (part === 'system') openCodex({ tab: 'systems', id: system.id });
+			else if (part === 'course') toggleMap();
+			else toggleStatus(part === 'credits' ? 'pilot' : 'ship');
+		});
+	}
+
 	const crateText = ({ good, tons }: Crate) => `${GOODS[good].name} · ${tons} t`;
 
 	function rockName({ material, mixed }: Asteroid): string {
@@ -4441,6 +4592,7 @@
 		drag = null;
 		autopilot = null;
 		spaceMenu = radial = null;
+		targetsOpen = false;
 	}
 
 	/** Only two systems are ever kept, as each takes a lot of memory on the graphics card. */
@@ -5599,7 +5751,7 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, Y, B, F, G, E, R, T, P, X, V, Q, N, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Tab, L, M, J, Y, B, F, G, E, R, T, P, X, V, Q, N, K, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (intro) return false;
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
@@ -5620,6 +5772,7 @@
 			v: flushCoolant,
 			q: () => openRadial(true),
 			n: targetHostile,
+			k: openTargets,
 			c: () => toggleStatus('ship'),
 			i: () => toggleStatus('missions'),
 			u: () => togglePanel('online'),
@@ -5950,7 +6103,7 @@
 		return bars;
 	}
 
-	/** The system's name and everything under the radar. Returns where its left edge and its bottom are. */
+	/** The system's name and everything under the radar. Returns where its left edge and its bottom are, and each box. */
 	function drawHud(
 		ctx: CanvasRenderingContext2D,
 		palette: HudPalette,
@@ -5958,21 +6111,27 @@
 		now: number,
 		bars: HudBar[],
 		{ picture, ownPicture, own }: HudLayout
-	): { left: number; bottom: number } {
+	): { left: number; bottom: number; boxes: HudBox[] } {
 		const size = radarSize(w);
 		const width = w < 640 ? size : HUD_WIDTH;
 		const place = { x: w - width - HUD_GAP, y: HUD_GAP, width };
+		const boxes: HudBox[] = [];
+		const add = (part: HudPart, height: number) => {
+			boxes.push({ part, ...place, height });
+			place.y += height + HUD_SEAM;
+		};
 		if (!inHyperspace) drawSystemName(ctx, system.name, place, palette);
-		place.y += HUD_NAME_HEIGHT + HUD_SEAM + size + HUD_SEAM;
+		add('system', HUD_NAME_HEIGHT);
+		add('radar', size);
 		const seconds = isCalm() ? 0 : now / 1000;
-		place.y += drawBars(ctx, bars, place, palette) + HUD_SEAM;
-		place.y += drawCourse(ctx, describeCourse(), place, palette) + HUD_SEAM;
+		add('bars', drawBars(ctx, bars, place, palette));
+		add('course', drawCourse(ctx, describeCourse(), place, palette));
 		const aimed = describeTarget();
-		if (aimed || w >= 640)
-			place.y += drawTarget(ctx, aimed, place, palette, seconds, picture) + HUD_SEAM;
-		if (own) place.y += drawOwnShip(ctx, describeOwnShip(), place, palette, ownPicture) + HUD_SEAM;
+		if (aimed || w >= 640) add('target', drawTarget(ctx, aimed, place, palette, seconds, picture));
+		if (own) add('own', drawOwnShip(ctx, describeOwnShip(), place, palette, ownPicture));
+		add('credits', drawCredits(ctx, holdings.credits, place, palette));
 		place.y += HUD_GAP - HUD_SEAM;
-		return { left: place.x, bottom: place.y };
+		return { left: place.x, bottom: place.y, boxes };
 	}
 
 	function kindOf(object: SystemObject): string {
@@ -6038,10 +6197,12 @@
 			return {
 				name: shipName ?? nameOf(targetShip),
 				owner: shipName
-					? `Pilot: ${nameOf(targetShip)}`
+					? `${traders.has(targetShip) ? 'Pilot' : 'Player'}: ${nameOf(targetShip)}`
 					: faction
 						? FACTIONS[faction].name
-						: 'Independent',
+						: traders.has(targetShip)
+							? 'Independent'
+							: 'Player',
 				detail:
 					`${SHIPS[ship.shipClass].name} · ${sizeClassOf(SHIPS[ship.shipClass]).name}` +
 					(effectsOf(ownShip).scanCargo && traders.has(targetShip) && !combat.wingmateOf(targetShip)
@@ -6703,6 +6864,8 @@
 				drawChargeRing(marks, w / 2, h / 2, jump, chargeRing(length) * near);
 			}
 			if (!ownDrawn) drawOwn();
+			if (options.current.ownRing && !inPort && !jump && !inHyperspace && !death && !hidePlayer)
+				drawOwnRing(marks, ...onScreen(me), (lengthOf(me) / 2) * near, me.angle, palette);
 			for (const [id, ship] of shown) {
 				const run = otherShuttles.get(id);
 				if (run && !inPort) drawShuttle(id, run, ship, paintOf(id), cx, cy, zoomed);
@@ -6795,6 +6958,14 @@
 			marks.restore();
 			const right = Math.round((w - hud.left) * hudSize);
 			if (right !== hudRight) hudRight = right;
+			const boxes = hud.boxes.map(({ part, x, y, width, height }) => ({
+				part,
+				x: Math.round(w - (w - x) * hudSize),
+				y: Math.round(y * hudSize),
+				width: Math.round(width * hudSize),
+				height: Math.round(height * hudSize)
+			}));
+			if (JSON.stringify(boxes) !== JSON.stringify(hudBoxes)) hudBoxes = boxes;
 			const hints = drawHints(marks, palette, w, h);
 			if (garbled) {
 				ungarble(marks);
@@ -7029,6 +7200,7 @@
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 h-full w-full"
 		></canvas>
+		<HudButtons boxes={hudBoxes} titles={hudTitles} onpress={pressInstrument} onwheel={onWheel} />
 		{#if answerAt && !port && !inHyperspace && panel !== 'hail'}
 			<button
 				class="game-btn-primary game-btn-small absolute inline-flex -translate-x-full -translate-y-1/2"
@@ -7054,6 +7226,17 @@
 		{/if}
 		{#if spaceMenu}
 			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />
+		{/if}
+		{#if targetsOpen}
+			<TargetList
+				list={targetables}
+				right={hudRight + HUD_GAP}
+				top={hudBoxes.find(({ part }) => part === 'target')?.y ?? HUD_GAP}
+				onclose={() => {
+					targetsOpen = false;
+					focusGame();
+				}}
+			/>
 		{/if}
 		{#if radial}
 			<RadialMenu {...radial} key="q" onclose={closeRadial} />
@@ -7449,6 +7632,8 @@
 								onheard={(turn) => ask({ type: 'heard', turn })}
 								volume={options.current.music}
 								onvolume={(music) => options.change({ music })}
+								crowd={options.current.crowd}
+								oncrowd={(crowd) => options.change({ crowd })}
 								onlicense={(license) => ask({ type: 'license', license })}
 								onpardon={() => ask({ type: 'pardon' })}
 								ship={ownShip}

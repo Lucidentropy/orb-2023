@@ -141,7 +141,7 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 
 - **Closing** is the ✕ at the top right and Esc, on every window. Don't add a Close button to the footer.
 - **Footer:** status on the left (what's picked, whether it saved), buttons on the right with the main one last and the only `game-btn-primary` in the window. A window with nothing to do has no footer.
-- **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕.
+- **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕. The pilot's credits are at the top right instead, on every screen of a port.
 - **Sizes:** there are three, set with `size`, and `GameWindow` gives each its width and height. Don't add others or override them.
   - `small` (42rem wide) is only as high as what's inside, for something short that comes up while playing: a hail, a boarded ship, the ship being destroyed, a message beacon, who's online, reporting an issue.
   - `medium` (64rem wide, 53rem high) is what a window is if nothing is set: ports, the bar, Ship status, Options, How to Play. The height doesn't change with what's inside, so nothing jumps between tabs, and longer content scrolls.
@@ -163,13 +163,15 @@ Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so th
                                               ├ bars       ┤
    3D view                                    ├ hyperspace ┤
                                               ├ target     ┤
-                                              └ your ship  ┘
+                                              ├ your ship  ┤
+                                              └ credits    ┘
 [radio]       hint lines, centered
               [1][2][3][4][5]
  pilot · system status                    [commands] [Menu]
 ```
 
-- **The instrument column** is top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and rounds if fitted, afterburner if fitted), hyperspace, target, your ship. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
+- **The instrument column** is top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and rounds if fitted, afterburner if fitted), hyperspace, target, your ship, credits. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
+- **Every instrument can be clicked** (`HudButtons`, a see-through `game-instrument` button over each one): the system's name opens the Codex, the radar a menu for that spot, hyperspace the map, target the list of targets, credits the Pilot tab, and the bars and your ship the status window. A new instrument needs something to open too, and its button's title says what, with the key.
 - Each instrument has a caption in small capitals at its top left and its main number at the top right. Bars are cut into 20 blocks, so a glance gives a rough count.
 - The target box is always there on a wide view, at the same height, and says how to pick a target when there is none, so the column doesn't jump.
 - The column never runs under the command bar. Where the view is too short for all of it, the wireframes shrink, then the column does, then the target's wireframe goes and then your ship's, and the names and numbers stay. Your ship is the last to go. Instruments give up pictures before they shrink text.
@@ -191,6 +193,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `ScreenHeader` | The title, hint and ✕ of a full-screen viewer |
 | `TunePanel` | A tool's sidebar with a picker, Save, Reset and Randomize |
 | `TuneTabs` | Tabs, with a count on each if wanted. Left and right move between them |
+| `TargetList` | Everything in the system that can be targeted, with outlines and distances, beside the target box |
 | `RadialMenu` | The ring of less common actions, opened with Q around the pointer |
 | `Segmented` | Two to four choices where one is always on (quality, view angle) |
 | `Toggle` | A switch (applies at once) or a box (saved with the rest), with its label |
@@ -229,6 +232,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `game-readout` | One number in a box with its `game-label` over it, for a few amounts side by side |
 | `game-heading`, `game-rule` | Starting a section, and a plain line between two parts |
 | `game-error` | Something went wrong |
+| `game-instrument` | The see-through button over an instrument drawn on the canvas |
 | `game-menu`, `game-menu-item` | A list of actions opened on what was clicked |
 | `game-frame` | The panel with the bracket corners, under everything above |
 

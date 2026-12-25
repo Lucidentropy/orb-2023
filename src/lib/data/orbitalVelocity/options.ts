@@ -1,7 +1,7 @@
 import type { GameOptions, GraphicsQuality } from '$lib/types/orbitalVelocity';
 import { isAllowed, type NumberControl } from './tuning';
 
-export type LevelKey = 'resolution' | 'nebula' | 'stars' | 'fog' | 'sparks' | 'music';
+export type LevelKey = 'resolution' | 'nebula' | 'stars' | 'fog' | 'sparks' | 'music' | 'crowd';
 
 const HIGH: GraphicsQuality = {
 	resolution: 100,
@@ -48,9 +48,11 @@ export const DEFAULT_OPTIONS: GameOptions = {
 	pauseUnfocused: false,
 	metrics: true,
 	hudSize: 1,
+	ownRing: false,
 	autoLoad: false,
 	reducedMotion: null,
-	music: 50
+	music: 50,
+	crowd: 50
 };
 
 const percent = (label: string, min: number, max: number): NumberControl => ({
@@ -66,7 +68,8 @@ export const LEVELS: Record<LevelKey, NumberControl> = {
 	stars: percent('Stars', 0, 100),
 	fog: percent('Fog', 0, 200),
 	sparks: percent('Engine sparks', 0, 100),
-	music: percent('Music and murmur in bars', 0, 100)
+	music: percent('Music in bars', 0, 100),
+	crowd: percent('Crowd in bars', 0, 100)
 };
 
 interface Choice {
@@ -115,6 +118,7 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	fog: level('fog'),
 	sparks: level('sparks'),
 	music: level('music'),
+	crowd: level('crowd'),
 	smoothing: flag,
 	shipDetail: oneOf(SHIP_DETAIL),
 	shadows: flag,
@@ -126,6 +130,7 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	asteroids: flag,
 	metrics: flag,
 	hudSize: oneOf(HUD_SIZES),
+	ownRing: flag,
 	autoLoad: flag,
 	reducedMotion: (value) => value === null || flag(value)
 };
@@ -133,6 +138,7 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 /**
  * Reads saved options. Anything missing or not allowed gets its default, so old saves keep working.
  * Where the saved ones can only be one preset, what that preset has gained since comes from it instead.
+ * The crowd starts as loud as the music, which used to set both.
  */
 export function readOptions(value: unknown): GameOptions {
 	const given = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
@@ -145,5 +151,6 @@ export function readOptions(value: unknown): GameOptions {
 		Object.entries(quality).every(([key, value]) => !(key in fine) || fine[key] === value)
 	);
 	const preset = matching.length === 1 ? matching[0].quality : null;
-	return { ...DEFAULT_OPTIONS, ...preset, ...fine };
+	const crowd = 'music' in fine ? { crowd: fine.music as number } : null;
+	return { ...DEFAULT_OPTIONS, ...preset, ...crowd, ...fine };
 }

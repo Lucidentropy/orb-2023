@@ -244,6 +244,10 @@ describe('Saved pilots and options', () => {
 		);
 		assert.deepEqual(readOptions(null), DEFAULT_OPTIONS);
 	});
+	test('the bar crowd starts as loud as the music saved before it had its own volume', () => {
+		assert.equal(readOptions({ music: 10 }).crowd, 10);
+		assert.equal(readOptions({ music: 10, crowd: 80 }).crowd, 80);
+	});
 });
 
 describe('Shipyard and equipment', () => {
