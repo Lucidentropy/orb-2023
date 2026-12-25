@@ -107,6 +107,7 @@
 		fly,
 		shortestTurn
 	} from '$lib/orbitalVelocity/flight';
+	import { pullShip } from '$lib/orbitalVelocity/gravity';
 	import { distanceToJumpRange, Jump, jumpHint } from '$lib/orbitalVelocity/jump';
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
@@ -5734,6 +5735,7 @@
 		if (coasting && inertiaDampeners) {
 			brake(me, acceleration * INERTIA_DAMPENING, dt);
 		}
+		if (!autopilot && !shuttle && !fishing.busy) pullShip(me, system.objects, acceleration, dt);
 		const push = me.boost ? AFTERBURNER : { acceleration: 1, speed: 1 };
 		fly(me, acceleration * push.acceleration, maxSpeed * push.speed, dt);
 		const speed = Math.hypot(me.vx, me.vy);

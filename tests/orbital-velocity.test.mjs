@@ -3,6 +3,7 @@ import { describe } from 'node:test';
 // Keep the shared Vite loader alive until every suite has registered its tests.
 describe('Orbital Velocity', async () => {
 	await import('./orbital-velocity/flight.mjs');
+	await import('./orbital-velocity/gravity.mjs');
 	await import('./orbital-velocity/ships.mjs');
 	await import('./orbital-velocity/systems.mjs');
 	await import('./orbital-velocity/combat.mjs');

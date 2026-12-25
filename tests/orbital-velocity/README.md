@@ -29,6 +29,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | File              | Coverage                                                                                                          |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `flight.mjs`      | Flight, docking against moving targets, hidden ports, target selection, autopilot convergence, jumps and gateways |
+| `gravity.mjs`     | What pulls on ships, how the pull fades, and that any ship can get away from it                                   |
 | `ships.mjs`       | Pilot saves, options, ship tuning, hardpoints, outfit limits, damage, fuel, repair and afterburner                |
 | `systems.mjs`     | Map references, pathfinding, generated systems, orbits, object editing, asteroid placement and mesh integrity     |
 | `combat.mjs`      | Collisions, breakup, weapon tuning, turret state, reloads, hit ordering, beams, bombs and homing                  |

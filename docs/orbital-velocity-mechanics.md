@@ -25,7 +25,7 @@ Judged for 4 to 10 players and traders flown by the server.
 
 ## Be careful with
 
-- **Planet gravity:** the EV Nova Bible calls its own gravity setting "mostly here for laughs", because it confuses the AI. Keep it to special systems, such as the one with the black hole.
+- **Planet gravity:** the EV Nova Bible calls its own gravity setting "mostly here for laughs", because it confuses the AI. The game has a light pull near large objects, on the player's ship only, for that reason.
 - **Full power management:** a player review of Solar Winds complains about how many keys it takes.
 - **Cargo only in hired freighters:** a player review of Privateer 2 calls its routine repetitive. Keep it optional.
 

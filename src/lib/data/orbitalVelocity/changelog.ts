@@ -66,6 +66,7 @@ export const CHANGELOG: Release[] = [
 			'Windows come in three sizes now. Hails and other short ones are small, ports, Options and your status are medium, and the shipyard, outfitter, map and Codex take up the whole view.',
 			'Stations are up to twice the size they were, with a lot more to see up close. They have moving parts too: trams, cranes, dishes, robot arms and small craft on their rounds.',
 			'You can’t land at a station or planet while it’s behind something bigger, like Orb Station on the far side of Orb Prime. Wait for it to come back around. With a nav computer the ship waits and lands by itself. Other ships line up beside the planet until they can land.',
+			'Stars, big planets, neutron stars and black holes pull on your ship a little when you fly close to them. Any ship can fly away again, and the nav computer handles it for you.',
 			'Freighters leave a lot more cargo behind when they blow up. Crates are turning cubes now, and you can target them, fly over them or pull them in with a tractor beam.',
 			'Jettisoning a lot of cargo at once no longer loses some of it.',
 			'Escape pods pour out of capital ships just before they blow up.',

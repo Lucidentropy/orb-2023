@@ -53,7 +53,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Slow down early',
-				'There’s no drag in space, so you keep drifting until you push the other way. Hold Down to turn around, then Up to brake.'
+				'There’s no drag in space, so you keep drifting until you push the other way. Hold Down to turn around, then Up to brake. Stars, big planets and black holes also pull on your ship a little when you’re close.'
 			],
 			['Land', 'Once you’re over the planet and going slowly, press L.'],
 			[

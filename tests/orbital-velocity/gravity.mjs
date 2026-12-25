@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { close, data, logic, ship } from './game.mjs';
+
+const { pullShip, MOST_PULL } = await logic('gravity');
+const { fly } = await logic('flight');
+const { SHIPS } = await data('ships');
+const { SYSTEMS } = await data('systems/index');
+
+const planet = (radius, place = {}) => ({
+	kind: 'planet',
+	radius,
+	x: 0,
+	y: 0,
+	surface: { type: 'terran' },
+	...place
+});
+const star = planet(400, {
+	surface: { type: 'star', light: 1.2, lightReach: 4, colors: { light: [1, 1, 1] } }
+});
+const pulled = (objects, place, acceleration = 1000) => {
+	const s = ship(place);
+	pullShip(s, objects, acceleration, 1);
+	return s;
+};
+
+describe('Gravity', () => {
+	test('pulls toward a planet, hardest at its edge and not at all at its middle or far away', () => {
+		const world = [planet(100)];
+		const at = (x) => -pulled(world, { x }).vx;
+		assert.ok(at(100) > at(150) && at(150) > at(250) && at(250) > 0);
+		assert.ok(at(100) > at(50) && at(50) > 0);
+		close(at(0), 0);
+		close(at(300), 0);
+		close(pulled(world, { x: 150 }).vy, 0);
+	});
+
+	test('bigger planets pull harder, stars harder still, and pulls from both sides cancel out', () => {
+		assert.ok(pulled([planet(400)], { x: 400 }).vx < pulled([planet(100)], { x: 100 }).vx);
+		assert.ok(pulled([star], { x: 400 }).vx < pulled([planet(400)], { x: 400 }).vx);
+		close(pulled([planet(100, { x: -150 }), planet(100, { x: 150 })], {}).vx, 0);
+	});
+
+	test('moons, stations and wormholes do not pull, black holes and neutron stars do', () => {
+		const phenomenon = (id) => ({ kind: 'phenomenon', phenomenon: id, radius: 25, x: 0, y: 0 });
+		const still = [planet(60), planet(275, { kind: 'station' }), phenomenon('wormhole')];
+		for (const object of still) assert.equal(pulled([object], { x: 70 }).vx, 0);
+		for (const id of ['black-hole', 'neutron-star'])
+			assert.ok(pulled([phenomenon(id)], { x: 200 }).vx < 0);
+	});
+
+	test('never takes more than its share of a ship’s acceleration, anywhere', () => {
+		const { acceleration } = SHIPS.spearhead.stats;
+		for (const { objects } of SYSTEMS)
+			for (const { x, y, radius } of objects) {
+				const s = pulled(objects, { x: x + radius, y }, acceleration);
+				assert.ok(Math.hypot(s.vx, s.vy) <= acceleration * MOST_PULL + 1e-9);
+			}
+	});
+
+	test('a pass at speed bends a little, and a ship at rest at the edge can fly away', () => {
+		const { acceleration, maxSpeed } = SHIPS.shuttle.stats;
+		const passing = ship({ x: -1200, y: 500, vx: 400 });
+		while (passing.x < 1200) {
+			pullShip(passing, [star], acceleration, 1 / 60);
+			fly(passing, acceleration, maxSpeed, 1 / 60);
+		}
+		const bend = Math.atan2(-passing.vy, passing.vx);
+		assert.ok(bend > 0.04 && bend < 0.2, `bent by ${bend}`);
+		const leaving = ship({ y: -400, thrust: true });
+		for (let i = 0; i < 60 * 6; i++) {
+			pullShip(leaving, [star], acceleration, 1 / 60);
+			fly(leaving, acceleration, maxSpeed, 1 / 60);
+		}
+		assert.ok(leaving.y < -1200);
+	});
+});
