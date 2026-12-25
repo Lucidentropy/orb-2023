@@ -14,6 +14,7 @@
 <script lang="ts">
 	import { AILMENTS } from '$lib/data/orbitalVelocity/ailments';
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
+	import { CREW, CREW_IDS, SEASONED } from '$lib/data/orbitalVelocity/crew';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { ACHIEVEMENTS, DEEDS, MILESTONES } from '$lib/data/orbitalVelocity/deeds';
@@ -29,6 +30,7 @@
 	import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 	import type {
 		AilmentKind,
+		CrewId,
 		LicenseId,
 		SandboxCondition,
 		SandboxPilot,
@@ -103,6 +105,10 @@
 			group: 'Languages, 0 to 100',
 			items: Object.entries(LANGUAGES).map(([id, { name }]) => [`languages:${id}`, name])
 		},
+		{
+			group: 'Crew, in days aboard',
+			items: CREW_IDS.map((id) => [`crew:${id}`, CREW[id].name])
+		},
 		...RECORD_GROUPS.map(({ heading, counts }) => ({
 			group: heading,
 			items: counts.map(([id, label]): [string, string] => [`record:${id}`, label])
@@ -126,6 +132,10 @@
 		{
 			group: 'Helmets',
 			items: EARNED_HELMETS.map((id) => [`helmets:${id}`, HELMETS[id].name])
+		},
+		{
+			group: 'Crew',
+			items: CREW_IDS.map((id) => [`crew:${id}`, CREW[id].name])
 		},
 		{
 			group: 'Achievements and milestones',
@@ -167,17 +177,35 @@
 
 	let count = $derived.by(() => {
 		const [key, id] = split(more.counted);
-		return (pilot[key] as Record<string, number>)[id] ?? 0;
+		const counts = key === 'crew' ? pilot.crew.days : pilot[key];
+		return (counts as Record<string, number>)[id] ?? 0;
 	});
 
 	function setCount(input: HTMLInputElement) {
 		const [key, id] = split(more.counted);
 		if (Number.isNaN(input.valueAsNumber)) input.value = String(count);
+		else if (key === 'crew')
+			setCrew(id as CrewId, Math.max(0, Math.min(SEASONED, Math.round(input.valueAsNumber))));
 		else onpilot({ [key]: { [id]: Math.max(0, Math.round(input.valueAsNumber)) } });
 	}
 
 	const idOf = (one: string | { id: string }) => (typeof one === 'string' ? one : one.id);
-	const listOf = (key: keyof SandboxPilot) => pilot[key] as (string | { id: string })[];
+	const listOf = (key: keyof SandboxPilot) =>
+		(key === 'crew' ? Object.keys(pilot.crew.days) : pilot[key]) as (string | { id: string })[];
+
+	/** Has someone in the crew with this many days behind them, or not at all. */
+	function setCrew(id: CrewId, days: number | null) {
+		const { crew } = pilot;
+		const others = { ...crew.days };
+		delete others[id];
+		const seats = crew.seats.filter((one) => one !== id);
+		onpilot({
+			crew:
+				days === null
+					? { ...crew, days: others, seats }
+					: { ...crew, days: { ...others, [id]: days }, seats: [...seats, id].slice(0, 5) }
+		});
+	}
 	let has = $derived.by(() => {
 		const [key, id] = split(more.had);
 		return !!id && listOf(key).some((one) => idOf(one) === id);
@@ -185,6 +213,7 @@
 
 	function setHas(on: boolean) {
 		const [key, id] = split(more.had);
+		if (key === 'crew') return setCrew(id as CrewId, on ? 0 : null);
 		const others = listOf(key).filter((one) => idOf(one) !== id);
 		onpilot({ [key]: on ? [...others, key === 'spares' ? { id } : id] : others });
 	}

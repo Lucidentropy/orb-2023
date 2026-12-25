@@ -40,6 +40,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `encounters.mjs`  | Stars and scoops, spare equipment, plundered equipment, effects of hits and languages                             |
 | `bar.mjs`         | Dice odds under any house rules, dice that land on the thrown faces, five different things to overhear, how long heard talk lasts, and notes |
 | `helmets.mjs`     | Random, saved and named pilots' helmets, who sees them, and models that are whole and fit the picture              |
+| `crew.mjs`        | Crew: finding people, seats, how bonuses grow and what they do, profit on goods, and saves                         |
 | `deeds.mjs`       | Achievements and milestones: what counts, what starts a run over, old saves, and helmets given for them            |
 | `flags.mjs`       | Pilots’ countries, who sees a raised flag and when, how it swings up, and its place on every ship                  |
 | `page.mjs`        | Page loading, signed-in and anonymous title screens, port services, shipyard and outfitter controls               |

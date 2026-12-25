@@ -1,3 +1,4 @@
+import { CREW_IDS } from './crew';
 import { formatCredits, GOOD_IDS, GOODS, MARKET } from './goods';
 import { FLEET } from './hangar';
 import { ESCORTS } from './hiredEscorts';
@@ -100,7 +101,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			]
 		],
 		after:
-			'You can stay out of most fights. Pirates turn up anywhere now and then, but they’re only common in the Gutter, where nobody is in charge.'
+			'You can stay out of most fights. Pirates turn up anywhere now and then, but they’re only common in the Gutter, where nobody is in charge. They stop picking fights with you while Sam the ex-pirate has a seat in your crew, if you can find him.'
 	},
 	{
 		id: 'trading',
@@ -207,6 +208,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 				`Hire pilots in bars or keep ships you’ve captured. Up to ${ESCORTS.most} can fly with you, and you can tell them to fight, stay close or wait.`
 			],
 			[
+				'Crew',
+				`There are ${CREW_IDS.length} people out there who can join you for good, each with a bonus of their own, like faster reloading or better mission pay. Some drink in a certain bar, some turn up on missions, and some are hiding on ships you board. They need a seat to be of use, and get better the longer they have one. Small craft have one seat and capital ships have five. The Crew tab of your status says where to look.`
+			],
+			[
 				'Factions',
 				'Each one remembers what you do to its ships, and its allies and enemies care too. Friends give you discounts, ranks and pay. If a faction dislikes you enough, its ports turn you away and its warships attack you.'
 			],
@@ -288,7 +293,7 @@ export const ESCAPE_VELOCITY: { intro: string[]; groups: Comparison[] } = {
 				],
 				[
 					'Extra things',
-					'Keeping more than one ship, surveying planets, radar pings, faction languages, achievements, and helmets.'
+					'Keeping more than one ship, surveying planets, radar pings, faction languages, a crew with names, achievements, and helmets.'
 				]
 			]
 		},

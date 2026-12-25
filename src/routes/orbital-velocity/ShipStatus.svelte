@@ -30,6 +30,7 @@
 		| 'weapons'
 		| 'missions'
 		| 'notes'
+		| 'crew'
 		| 'escorts'
 		| 'standing'
 		| 'pilot'
@@ -63,6 +64,7 @@
 		spaceUsed,
 		toughnessOf
 	} from '$lib/data/orbitalVelocity/outfits';
+	import { crewedStats } from '$lib/data/orbitalVelocity/crew';
 	import { statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { fishTons } from '$lib/data/orbitalVelocity/fishing';
 	import { STANDING_LIMIT, standingName } from '$lib/data/orbitalVelocity/record';
@@ -73,6 +75,7 @@
 	import { PART_NAMES, partEffects, SHIP_PARTS, type ShipPart } from '$lib/orbitalVelocity/combat';
 	import type {
 		CountryId,
+		CrewId,
 		EscortOrder,
 		FireMode,
 		GoodId,
@@ -83,6 +86,7 @@
 		StarSystem
 	} from '$lib/types/orbitalVelocity';
 	import AchievementsTab from './AchievementsTab.svelte';
+	import CrewTab from './CrewTab.svelte';
 	import EscortList from './EscortList.svelte';
 	import HelmetTab from './HelmetTab.svelte';
 	import MissionLog from './MissionLog.svelte';
@@ -127,6 +131,9 @@
 		/** Puts on another helmet, or other colors. */
 		onhelmet: (helmet: PilotHelmet) => void;
 		oncountry: (country: CountryId | null) => void;
+		/** Gives one of the crew a seat, or takes them out of it. */
+		onseat: (id: CrewId) => void;
+		onrest: (id: CrewId) => void;
 		onclose: () => void;
 	}
 
@@ -153,6 +160,8 @@
 		onrelease,
 		onhelmet,
 		oncountry,
+		onseat,
+		onrest,
 		onclose
 	}: Props = $props();
 
@@ -165,6 +174,7 @@
 		['weapons', 'Weapons'],
 		['missions', 'Missions', holdings.missions.length || undefined],
 		['notes', 'Notes', holdings.notes.length || undefined],
+		['crew', 'Crew'],
 		['escorts', 'Escorts'],
 		['standing', 'Standing'],
 		['pilot', 'Pilot'],
@@ -184,7 +194,7 @@
 
 	let shipClass = $derived(SHIPS[ship.shipClass]);
 	let most = $derived(toughnessOf(ship));
-	let stats = $derived(statsOf(ship));
+	let stats = $derived(crewedStats(statsOf(ship), holdings.crew, ship.shipClass));
 	let effects = $derived(partEffects(now.parts));
 	let fuelMost = $derived(fuelCapacityOf(ship));
 	let space = $derived({ used: spaceUsed(ship), most: spaceOf(ship.shipClass, ship) });
@@ -239,7 +249,7 @@
 	{onclose}
 >
 	{#snippet status()}
-		{#if tab === 'missions' && refused}
+		{#if (tab === 'missions' || tab === 'crew') && refused}
 			<span class="text-(--orb-warning)">{refused}</span>
 		{:else if tab === 'missions'}
 			{dateOf(holdings.day)}, day {holdings.day} · {holdings.missions.length} of {MISSIONS.most} missions
@@ -281,6 +291,10 @@
 				{oncourse}
 				{onforget}
 			/>
+		</div>
+	{:else if tab === 'crew'}
+		<div class="mt-4">
+			<CrewTab {ship} {holdings} {landed} {onseat} {onrest} />
 		</div>
 	{:else if tab === 'escorts'}
 		<div class="mt-4">

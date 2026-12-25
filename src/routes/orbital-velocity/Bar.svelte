@@ -13,9 +13,11 @@
 		tonguesAt,
 		turnAt
 	} from '$lib/data/orbitalVelocity/barLife';
+	import { bonusText, CREW, crewInBar } from '$lib/data/orbitalVelocity/crew';
 	import { cantTake } from '$lib/data/orbitalVelocity/missions';
 	import { madeOut } from '$lib/data/orbitalVelocity/notes';
 	import type {
+		CrewId,
 		EscortOffer,
 		MissionOffer,
 		OvOutcome,
@@ -32,6 +34,7 @@
 	import Hires from './Hires.svelte';
 	import MissionOfferCard from './MissionOfferCard.svelte';
 	import type Missions from './Missions.svelte';
+	import PilotShot from './ui/PilotShot.svelte';
 	import TuneTabs from './ui/TuneTabs.svelte';
 
 	interface Props {
@@ -40,7 +43,8 @@
 		offers: MissionOffer[] | null;
 		star: StarSystem;
 		port: SystemObject;
-		pilot: ComponentProps<typeof Missions>['pilot'];
+		pilot: ComponentProps<typeof Missions>['pilot'] &
+			Pick<PilotHoldings, 'crew' | 'record' | 'languages'>;
 		languages: PilotHoldings['languages'];
 		/** The pilot overheard a language. */
 		onlanguage: (language: LanguageId) => void;
@@ -57,6 +61,7 @@
 		onaccept: (id: string) => void;
 		onrefuse: (id: string) => void;
 		onhire: (id: string, keep: boolean) => void;
+		onjoin: (id: CrewId) => void;
 		ondismiss: (id: string) => void;
 		ongamble: (stake: number, table: number) => void;
 		/** The dice have stopped. */
@@ -82,6 +87,7 @@
 		onaccept,
 		onrefuse,
 		onhire,
+		onjoin,
 		ondismiss,
 		ongamble,
 		onsettled
@@ -139,12 +145,16 @@
 	/** The person the pilot is talking to. */
 	let talkingTo = $state<string | null>(null);
 	let patron = $derived(offers?.find(({ id }) => id === talkingTo) ?? null);
+	let recruits = $derived(crewInBar(port.id, pilot));
+	let recruiting = $state<CrewId | null>(null);
+	let joined = $derived(!!recruiting && recruiting in pilot.crew.days);
+	let ready = $derived(joined || recruits.some(({ id, ready }) => id === recruiting && ready));
 </script>
 
 <div class="px-4 sm:px-5">
 	<TuneTabs
 		tabs={[
-			['room', 'The room', offers?.length || undefined],
+			['room', 'The room', (offers?.length ?? 0) + recruits.length || undefined],
 			['talk', 'Talk'],
 			['pilots', 'Pilots for hire', hires?.length || undefined],
 			['dice', 'Space dice']
@@ -170,7 +180,42 @@
 		<p class="m-0 max-w-prose text-orb-highlight">{description}</p>
 		{#if !offers}
 			<p class="m-0 text-orb-muted">Looking around the room.</p>
-		{:else if !offers.length}
+		{:else if recruiting}
+			{@const { name, role, about, helmet, quote, find, bonus } = CREW[recruiting]}
+			<div class="flex max-w-3xl flex-col items-start gap-4">
+				<div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+					<PilotShot {helmet} class="w-44 shrink-0 sm:w-52" />
+					<div class="flex flex-col gap-2">
+						<div>
+							<p class="game-text m-0 text-2xl leading-tight text-white">{name}</p>
+							<p class="m-0 text-orb-muted">{role}</p>
+						</div>
+						<p class="m-0 text-xl text-white" role="status">
+							“{ready || find.in !== 'bar' ? quote : find.waits}”
+						</p>
+						<p class="m-0 text-orb-muted">{about}</p>
+						<p class="m-0 text-orb-highlight">
+							{bonusText(recruiting, 0)}, growing to {Math.round(bonus.to * 100)}%.
+						</p>
+					</div>
+				</div>
+				{#if joined}
+					<p class="m-0 text-white">
+						{name} is in your crew. The Crew tab in Ship status has who sits where.
+					</p>
+				{/if}
+				<div class="flex flex-wrap gap-2">
+					{#if ready && !joined}
+						<button class="game-btn-primary" onclick={() => recruiting && onjoin(recruiting)}>
+							Take {name.split(' ')[0]} aboard
+						</button>
+					{/if}
+					<button class="game-btn-secondary" onclick={() => (recruiting = null)}>
+						Back to the room
+					</button>
+				</div>
+			</div>
+		{:else if !offers.length && !recruits.length}
 			<p class="m-0 text-orb-muted">Nobody here is looking for a pilot right now.</p>
 		{:else if patron}
 			<div class="flex max-w-3xl flex-col items-start gap-4">
@@ -195,8 +240,18 @@
 		{:else}
 			<ul
 				class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3"
-				aria-label="People with work"
+				aria-label="People to talk to"
 			>
+				{#each recruits as { id } (id)}
+					<li class="m-0">
+						<button class="game-tile h-full" onclick={() => (recruiting = id)}>
+							<span class="flex flex-col gap-1 py-1.5">
+								<span class="game-text text-xl leading-tight text-white">{CREW[id].name}</span>
+								<span class="text-orb-muted">{CREW[id].role}. Could join your crew.</span>
+							</span>
+						</button>
+					</li>
+				{/each}
 				{#each offers as offer (offer.id)}
 					<li class="m-0">
 						<button class="game-tile h-full" onclick={() => (talkingTo = offer.id)}>

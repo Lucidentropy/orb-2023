@@ -70,7 +70,8 @@ export const usualPilot = (): SandboxPilot => ({
 	helmets: [],
 	deeds: [],
 	runs: {},
-	bits: []
+	bits: [],
+	crew: NEW_PILOT.crew
 });
 
 /** What a change to the pilot leaves them with. Counts and levels that aren't in it stay as they are. */

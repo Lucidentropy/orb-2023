@@ -13,6 +13,7 @@
 <script lang="ts">
 	import { magazinesOf, rearmOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
+	import { crewInBar } from '$lib/data/orbitalVelocity/crew';
 	import { formatCredits, marketOf } from '$lib/data/orbitalVelocity/goods';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { pardonCost, portFaction } from '$lib/data/orbitalVelocity/law';
@@ -35,6 +36,7 @@
 	import type {
 		EscortOffer,
 		SavedEscort,
+		CrewId,
 		GoodId,
 		LicenseId,
 		MarketPrice,
@@ -132,6 +134,8 @@
 		/** The ships that fly with the pilot. */
 		escorts: SavedEscort[];
 		onhire: (id: string, keep: boolean) => void;
+		/** Takes on someone in the bar as crew. */
+		onjoin: (id: CrewId) => void;
 		ondismiss: (id: string) => void;
 		onleave: () => void;
 	}
@@ -175,6 +179,7 @@
 		hires,
 		escorts,
 		onhire,
+		onjoin,
 		ondismiss,
 		onleave
 	}: Props = $props();
@@ -234,7 +239,7 @@
 			note: offers ? `${suited} for your class of ship, ${offers} in all` : 'The mission board',
 			view: 'missions'
 		});
-		const people = market?.bar.length;
+		const people = market?.bar.length || crewInBar(port.id, holdings).some(({ ready }) => ready);
 		open.push({
 			label: 'Bar',
 			note: people ? `${bar.name} · Someone wants a word` : bar.name,
@@ -311,9 +316,14 @@
 			<Ammunition {ship} credits={holdings.credits} {onrearm} />
 		</div>
 	{:else if view === 'trade'}
-		<Trade prices={market?.prices ?? null} {holdings} specialty={SHIPS[ship.shipClass].specs.specialty}
+		<Trade
+			prices={market?.prices ?? null}
+			{holdings}
+			specialty={SHIPS[ship.shipClass].specs.specialty}
 			room={(good) => roomFor(pilot, good)}
-		 {ontrade} />
+			{ontrade}
+			ship={ship.shipClass}
+		/>
 	{:else if view === 'missions'}
 		<Missions offers={market?.offers ?? null} {pilot} {onaccept} {onabandon} />
 	{:else if view === 'bar'}
@@ -336,6 +346,7 @@
 			{onaccept}
 			{onrefuse}
 			{onhire}
+			{onjoin}
 			{ondismiss}
 			ongamble={(stake, table) => {
 				purse = holdings.credits - stake;

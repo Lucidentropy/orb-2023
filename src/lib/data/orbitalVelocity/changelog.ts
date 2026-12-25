@@ -44,7 +44,8 @@ export const CHANGELOG: Release[] = [
 			'There are achievements, for things that are hard to pull off, like surviving 20 days without losing your ship or destroying 30 pirates in a row. Milestones are separate and add up as you play. Both are on the new Achievements tab of your status. What you’ve done already counts toward milestones, and achievements start from zero.',
 			'There are 20 new helmets. Three are there from the start: a pumpkin, a frog and a burger. Five are for milestones and twelve for achievements, among them a dragon, a teapot and a piggy bank. Helmets you’ve earned stay yours.',
 			'Star guides has a Helmets page with every helmet and how to earn it. On the Helmet tab, the colors are under the helmet’s name, and Random helmet keeps the colors you’ve picked.',
-			'Your combat rating no longer starts over every time you load the game.'
+			'Your combat rating no longer starts over every time you load the game.',
+			'You can have a crew. There are 20 people to find, each with their own bonus, and they stay with you for good once they’ve joined. Small craft have one seat for them and capital ships have five. A bonus starts small and grows over 60 days in a seat. Sam the ex-pirate, for example, is hiding on a pirate ship that has lost power, and pirates leave you alone while he’s aboard. The new Crew tab of your status says where to look for everyone.'
 		]
 	},
 	{

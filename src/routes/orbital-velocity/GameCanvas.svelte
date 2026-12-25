@@ -48,6 +48,14 @@
 		ESCORTS,
 		resistedLine
 	} from '$lib/data/orbitalVelocity/hiredEscorts';
+	import {
+		aboard,
+		CREW,
+		crewBonus,
+		crewedStats,
+		pirateTruce,
+		plunderedCredits
+	} from '$lib/data/orbitalVelocity/crew';
 	import { crewOf, SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { motionOf, moveObjects, orbitThrough, setOrbit } from '$lib/data/orbitalVelocity/orbits';
 	import {
@@ -139,6 +147,8 @@
 		ShipLoss,
 		DamageSource,
 		DeathReport,
+		CrewBonusId,
+		CrewId,
 		DeedId,
 		ShipClass,
 		ShipClassId,
@@ -516,7 +526,8 @@
 		deeds: saved.deeds,
 		runs: saved.runs,
 		visited: saved.visited,
-		country: saved.country
+		country: saved.country,
+		crew: saved.crew
 	});
 	/** The market and mission board where the ship is landed. */
 	/** The last prices the pilot saw at each port, for the map. */
@@ -1352,7 +1363,7 @@
 
 	/** Runs the ship into any asteroids it touches. */
 	function hitRocks() {
-		const { length, maxSpeed } = statsOf(ownShip);
+		const { length, maxSpeed } = ownStats();
 		const { x, y, vx, vy } = me;
 		const before = Math.hypot(vx, vy);
 		const body = { x, y, vx, vy, radius: length * HULL, mass: massOf(ownShip) };
@@ -1547,7 +1558,7 @@
 		const heat = heatEffects(condition.heat);
 		const idle = away || condition.derelict || ails.offline || combat.spectated;
 		const weapons = idle ? [] : armed;
-		shots.reloadScale = partEffects(condition.parts).reload * heat.reload;
+		shots.reloadScale = (partEffects(condition.parts).reload * heat.reload) / (1 + bonus('reload'));
 		shots.jitter = ails.scrambled * SCRAMBLED_AIM;
 		malfunctions.jammed = ails.scrambled * 0.8;
 		const kinds = new Set(Object.keys(condition.ailments) as AilmentKind[]);
@@ -1601,7 +1612,7 @@
 		);
 		slotsTapped.length = 0;
 		if (!cycler) {
-			for (const index of magazine.watch(shots, weapons, dt, heat.power))
+			for (const index of magazine.watch(shots, weapons, dt, heat.power * (1 + bonus('power'))))
 				if (magazine.roundsOf(index)) spentRounds[index] = (spentRounds[index] ?? 0) + 1;
 			warmByFiring(condition.heat, magazine.drawn);
 			for (const index of magazine.emptied())
@@ -2475,6 +2486,25 @@
 		reply(fade.hidden ? 'Already faded' : `Fade is ready again in ${Math.ceil(fade.resting)} s`);
 	}
 
+	const bonus = (kind: CrewBonusId) => crewBonus(holdings.crew, ownShip.shipClass, kind);
+	const ownStats = () => crewedStats(statsOf(ownShip), holdings.crew, ownShip.shipClass);
+
+	/** Says who has joined the crew: in person on a boarded ship, and in passing anywhere else. */
+	function welcome(id: CrewId) {
+		const { name, role, quote, helmet } = CREW[id];
+		const seated = aboard(holdings.crew, ownShip.shipClass).includes(id);
+		const joins = `${name} (${role.toLowerCase()}) has joined your crew`;
+		const text = seated ? joins : `${joins}, but every seat is taken for now`;
+		if (panel === 'hail' && hail?.boarded) hail = { ...hail, helmet, text: quote, note: text };
+		else if (port)
+			missionNews = {
+				done: missionNews?.done ?? [],
+				failed: missionNews?.failed ?? [],
+				notes: [...(missionNews?.notes ?? []), `${text}. “${quote}”`]
+			};
+		else notify(`${text}. “${quote}”`);
+	}
+
 	/** Boards the targeted derelict, once the own ship is alongside it and moving with it. */
 	function board() {
 		if (port || inHyperspace) return;
@@ -2508,7 +2538,8 @@
 				? {
 						capture: Math.min(
 							0.95,
-							captureOdds(ownShip.shipClass, ship.shipClass) + effectsOf(ownShip).boarding
+							captureOdds(ownShip.shipClass, ship.shipClass) * (1 + bonus('capture')) +
+								effectsOf(ownShip).boarding
 						)
 					}
 				: {}),
@@ -2528,6 +2559,7 @@
 				shipClass: ship.shipClass,
 				hostile: faction === 'pirates' || combat.fought(targetShip)
 			});
+		sendToServer({ type: 'crew', searched: targetShip, faction: faction ?? null });
 		releaseKeys();
 		panel = 'hail';
 	}
@@ -3097,7 +3129,8 @@
 				deeds,
 				runs,
 				visited,
-				country
+				country,
+				crew
 			} = data;
 			const had = holdings.deeds;
 			earned = [...earned, ...deeds.filter((id) => !had.includes(id))];
@@ -3123,7 +3156,8 @@
 				deeds,
 				runs,
 				visited,
-				country
+				country,
+				crew
 			};
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'pinged') {
@@ -3155,6 +3189,7 @@
 		else if (data.type === 'surveyed') {
 			if (data.pay) notify(`Survey data sold for ${formatCredits(data.pay)}`);
 		} else if (data.type === 'hires') hires = data;
+		else if (data.type === 'joined') welcome(data.crew);
 		else if (data.type === 'escorts') {
 			escorts = data.escorts;
 			const left = data.left ?? [];
@@ -3444,7 +3479,10 @@
 			ask({ type: 'plunder', ship: id, shipClass: ship.shipClass, faction, take: kind });
 		const options: HailOption[] = [];
 		if (booty.credits && left('credits'))
-			options.push({ label: `Take ${formatCredits(booty.credits)}`, action: take('credits') });
+			options.push({
+				label: `Take ${formatCredits(plunderedCredits(booty.credits, holdings.crew, ownShip.shipClass))}`,
+				action: take('credits')
+			});
 		if (booty.cargo && left('cargo') && !robbed.has(id))
 			options.push({
 				label: `Take ${cargoLine(booty.cargo).toLowerCase()}`,
@@ -3624,7 +3662,9 @@
 	}
 
 	const atTruce = (faction: FactionId) =>
-		hasTruce(holdings.licenses, faction) || (truces.get(faction) ?? 0) > time.now();
+		hasTruce(holdings.licenses, faction) ||
+		(faction === 'pirates' && pirateTruce(holdings.crew, ownShip.shipClass)) ||
+		(truces.get(faction) ?? 0) > time.now();
 
 	/**
 	 * What the pilot's standing brings on them: warships of a faction that has them down as
@@ -3661,7 +3701,12 @@
 		});
 		const carrying = (faction: FactionId) =>
 			carriesContraband({ ...holdings, ship: ownShip }, faction);
-		const { started, finished } = scans.step(dt, patrols, me, !!going.scans);
+		const { started, finished } = scans.step(
+			dt,
+			patrols,
+			me,
+			going.scans ? 1 : LAW.scans * (1 - bonus('scans'))
+		);
 		if (started && carrying(started.faction))
 			notify(
 				`${nameOf(started.id)} is scanning your hold. Get clear of it, or pay the fine`,
@@ -4243,7 +4288,7 @@
 	function followJump(dt: number) {
 		if (!jump) return;
 		const before = jump.phase;
-		jump.step(dt, statsOf(ownShip));
+		jump.step(dt, ownStats());
 		if (jump.phase === before) return;
 		if (jump.phase === 'launch') condition.burnJump();
 		if (jump.phase === 'launch' || jump.phase === 'enter') combat.jumpOut();
@@ -5360,6 +5405,14 @@
 		sunshine = sunshineAt(system.objects, me.x, me.y);
 		const { health, breach } = condition;
 		const kind = condition.burning.left > 0 ? 'Fire' : 'Acid';
+		condition.crew = {
+			shields: bonus('shields'),
+			hull: bonus('hull'),
+			armor: bonus('armor'),
+			cooling: bonus('cooling'),
+			fuel: bonus('fuel'),
+			afterburner: bonus('afterburner')
+		};
 		condition.step(dt, ownShip, sunshine);
 		if (!death) damageLog.lingering(kind, health - condition.health + condition.breach - breach);
 		const most = toughnessOf(ownShip);
@@ -5394,7 +5447,7 @@
 		const parts = partEffects(condition.parts);
 		const turn = parts.turn * heatEffects(condition.heat).turn;
 		const drive = parts.drive * ailing(condition).drive;
-		const whole = statsOf(ownShip);
+		const whole = ownStats();
 		const flown = {
 			...whole,
 			maxSpeed: whole.maxSpeed * drive,
@@ -5975,7 +6028,7 @@
 				me.thrust !== sentThrust ||
 				(!port && (me.thrust || autopilot || held || keys.left || keys.right || keys.reverse)) ||
 				// Still easing back after the afterburner.
-				(!port && Math.hypot(me.vx, me.vy) > statsOf(ownShip).maxSpeed + 1);
+				(!port && Math.hypot(me.vx, me.vy) > ownStats().maxSpeed + 1);
 			const turned =
 				changed &&
 				(me.landed !== sentLanded || me.jumping !== sentJumping || systemId !== sentSystem);
@@ -6758,6 +6811,8 @@
 							onrelease={(id) => ask({ type: 'tribute', port: id, step: 'release' })}
 							onhelmet={(helmet) => ask({ type: 'helmet', helmet })}
 							oncountry={(country) => ask({ type: 'country', country })}
+							onseat={(id) => ask({ type: 'crew', seat: id })}
+							onrest={(id) => ask({ type: 'crew', rest: id })}
 							onclose={() => press(() => (panel = null))}
 						/>
 					{/snippet}
@@ -7051,6 +7106,7 @@
 								hires={hires?.port === here.id ? hires.pilots : []}
 								{escorts}
 								onhire={(id, keep) => ask({ type: 'escort', hire: id, keep })}
+								onjoin={(id) => ask({ type: 'crew', join: id })}
 								ondismiss={dismissEscort}
 								onleave={() => press(land)}
 							/>

@@ -56,6 +56,8 @@ export class Condition implements Toughness {
 	/** Seconds until a coolant flush is ready. */
 	flushRest = 0;
 	mass = 1;
+	/** What the crew adds, as shares. */
+	crew = { shields: 0, hull: 0, armor: 0, cooling: 0, fuel: 0, afterburner: 0 };
 
 	constructor(ship: SavedShip) {
 		this.heat = coldHeat(heatSpecsOf(ship));
@@ -85,10 +87,14 @@ export class Condition implements Toughness {
 
 	/** Moves it on by `dt` seconds, with this much `sunshine` for a scoop to work with. */
 	step(dt: number, ship: SavedShip, sunshine = 0): void {
+		const { crew } = this;
 		const most = toughnessOf(ship);
+		most.shieldRecharge *= 1 + crew.shields;
+		most.healthRepair += (most.health * crew.hull) / 60;
 		this.hull = most.health;
 		this.mass = massOf(ship);
 		Object.assign(this.heat, heatSpecsOf(ship));
+		this.heat.cooling *= 1 + crew.cooling;
 		this.flushRest = Math.max(0, this.flushRest - dt);
 		recover(this, most, dt);
 		const scooped = effectsOf(ship).fuelRegen * scoopRate(sunshine);
@@ -109,14 +115,14 @@ export class Condition implements Toughness {
 
 	/** Burns a jump's fuel. */
 	burnJump(): void {
-		this.fuel = Math.max(0, this.fuel - JUMP_FUEL);
+		this.fuel = Math.max(0, this.fuel - JUMP_FUEL * (1 - this.crew.fuel));
 	}
 
 	/** Burns fuel for `dt` seconds of afterburner, and heats the ship. Returns whether there's any fuel left. */
 	burnAfterburner(dt: number): boolean {
 		const { heat } = this;
 		if (heat.now < heat.base * AFTERBURNER.hottest) warm(heat, heat.base * AFTERBURNER.heat * dt);
-		this.fuel = Math.max(0, this.fuel - AFTERBURNER.fuel * dt);
+		this.fuel = Math.max(0, this.fuel - AFTERBURNER.fuel * (1 - this.crew.afterburner) * dt);
 		return this.fuel > 0;
 	}
 
@@ -161,7 +167,7 @@ export class Condition implements Toughness {
 	/** Takes a weapon's hit, less whatever the ship's outfits shrug off. Returns whether the shield or the hull took it. */
 	hit(weapon: Weapon, share: number, ship: SavedShip, zone?: number): 'shield' | 'hull' {
 		if (this.breaking) return 'hull';
-		return takeHit(this, weapon, share, effectsOf(ship).resist, zone);
+		return takeHit(this, weapon, share * (1 - this.crew.armor), effectsOf(ship).resist, zone);
 	}
 
 	/** Takes one hit of a repair beam, `share` of it. */

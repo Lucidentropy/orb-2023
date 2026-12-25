@@ -1,7 +1,14 @@
 <script lang="ts">
 	import { formatCredits, GOODS, tradeAt } from '$lib/data/orbitalVelocity/goods';
 	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
-	import type { CargoGroupId, GoodId, MarketPrice, PilotHoldings } from '$lib/types/orbitalVelocity';
+	import type {
+		CargoGroupId,
+		GoodId,
+		MarketPrice,
+		PilotHoldings,
+		ShipClassId
+	} from '$lib/types/orbitalVelocity';
+	import { aboard, bonusText, CREW } from '$lib/data/orbitalVelocity/crew';
 	import Segmented from './ui/Segmented.svelte';
 
 	const LEVELS = { low: 'Low', medium: 'Medium', high: 'High' };
@@ -21,9 +28,10 @@
 		room: (good: GoodId) => number;
 		/** Buys tons, or sells them when it's below 0. */
 		ontrade: (good: GoodId, tons: number) => void;
+		ship: ShipClassId;
 	}
 
-	let { prices, holdings, specialty, room, ontrade }: Props = $props();
+	let { prices, holdings, specialty, room, ontrade, ship }: Props = $props();
 
 	/** Tons per trade. 0 is as many as can be bought or sold. */
 	let amount = $state(1);
@@ -51,6 +59,7 @@
 
 	const percent = (pressure: number) => `${pressure > 0 ? '+' : ''}${Math.round(pressure * 100)}%`;
 
+	let trader = $derived(aboard(holdings.crew, ship).find((id) => CREW[id].bonus.kind === 'profit'));
 	let full = $derived(!!prices?.length && prices.every(({ good }) => !room(good)));
 
 	/** Goods in the hold that this port doesn't deal in. */
@@ -132,6 +141,12 @@
 				</li>
 			{/each}
 		</ul>
+		{#if trader}
+			<p class="m-0 text-orb-muted">
+				{CREW[trader].name} is with you: {bonusText(trader, holdings.crew.days[trader] ?? 0)}. That
+				goes by what you paid for them.
+			</p>
+		{/if}
 		{#if full}
 			<p class="m-0 text-orb-muted">The hold is full. Sell something to make room.</p>
 		{/if}

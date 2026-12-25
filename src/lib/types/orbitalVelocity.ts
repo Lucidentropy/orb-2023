@@ -252,6 +252,12 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'escort'; capture: Pick<SavedEscort, 'shipClass' | 'name' | 'faction' | 'look'> }
 	/** Lets an escort go, or says that one was lost. */
 	| { type: 'escort'; release: string; lost?: boolean }
+	/** Takes on someone in the bar, or in port puts one of the crew in a seat or takes them out of it. */
+	| { type: 'crew'; join: CrewId }
+	| { type: 'crew'; seat: CrewId }
+	| { type: 'crew'; rest: CrewId }
+	/** A boarding party looked around a ship without power, which may have had someone aboard. */
+	| { type: 'crew'; searched: string; faction: FactionId | null }
 	/**
 	 * Something the pilot did in a fight, with the faction of the ship it was done to, and its class
 	 * when it was destroyed.
@@ -419,6 +425,7 @@ export type PilotHoldings = Pick<
 	| 'runs'
 	| 'visited'
 	| 'country'
+	| 'crew'
 >;
 
 export type OrbitalVelocityServerMessage =
@@ -443,6 +450,8 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'surveyed'; object: string; pay: number }
 	/** The ships that fly with the pilot, and the names of those whose contracts just ran out. */
 	| { type: 'escorts'; escorts: SavedEscort[]; left?: string[] }
+	/** Someone has joined the pilot's crew for good. */
+	| { type: 'joined'; crew: CrewId }
 	/** The pilots for hire in the bar of the port the pilot is landed at. */
 	| { type: 'hires'; port: string; pilots: EscortOffer[] }
 	/**
@@ -2009,8 +2018,97 @@ export interface PilotSave {
 	visited: string[];
 	/** The country the player is from, or null if they haven't said. Others only see it when they raise its flag. */
 	country: CountryId | null;
+	crew: CrewBook;
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
+}
+
+export type CrewId =
+	| 'sam'
+	| 'marta'
+	| 'greta'
+	| 'milo'
+	| 'ingrid'
+	| 'bruno'
+	| 'fenn'
+	| 'hattie'
+	| 'dill'
+	| 'ada'
+	| 'per'
+	| 'bo'
+	| 'lev'
+	| 'oona'
+	| 'perpetua'
+	| 'benno'
+	| 'wes'
+	| 'cora'
+	| 'oswin'
+	| 'alder';
+
+export type CrewBonusId =
+	| 'reload'
+	| 'power'
+	| 'shields'
+	| 'hull'
+	| 'armor'
+	| 'cooling'
+	| 'speed'
+	| 'acceleration'
+	| 'turning'
+	| 'fuel'
+	| 'afterburner'
+	| 'capture'
+	| 'plunder'
+	| 'scans'
+	| 'fines'
+	| 'profit'
+	| 'missions'
+	| 'surveys'
+	| 'lessons'
+	| 'income';
+
+/** How a crew member is found: in a bar, or by chance each time, and for certain by the `sure`th. */
+export type CrewFind =
+	| {
+			in: 'bar';
+			port: string;
+			/** Whether they'd join this pilot, and what they say if not. */
+			when: (pilot: Pick<PilotSave, 'record' | 'languages'>) => boolean;
+			waits: string;
+	  }
+	| ({ chance: number; sure: number } & (
+			| { in: 'boarding'; faction: FactionId }
+			| { in: 'missions'; kinds: MissionKind[] }
+			| { in: 'record'; count: RecordId }
+	  ));
+
+/** One of the fixed set of people who can join a pilot's crew. */
+export interface CrewMember {
+	name: string;
+	role: string;
+	about: string;
+	helmet: PilotHelmet;
+	/** A share that grows from `from` to `to` with the days they spend in a seat. */
+	bonus: { kind: CrewBonusId; from: number; to: number };
+	/** With them aboard, pirates leave the pilot alone. */
+	truce?: boolean;
+	find: CrewFind;
+	/** How to find them, for the Crew tab. */
+	hint: string;
+	/** What they say on joining. */
+	quote: string;
+}
+
+/** The crew members a pilot has found, and what it takes to keep track of them. */
+export interface CrewBook {
+	/** Everyone found, with the days they've spent in a seat. */
+	days: Partial<Record<CrewId, number>>;
+	/** Who has a seat, in order. A smaller ship only has room for the first of them. */
+	seats: CrewId[];
+	/** How often the pilot has missed each of those still out there. */
+	tries: Partial<Record<CrewId, number>>;
+	/** What the pilot paid for the goods in the hold, which profit is counted from. */
+	paid: Partial<Record<GoodId, number>>;
 }
 
 /** What something written down from the talk in a bar is about. `talk` is of no use to anyone. */
@@ -3345,6 +3443,7 @@ export type SandboxPilot = Pick<
 	| 'deeds'
 	| 'runs'
 	| 'bits'
+	| 'crew'
 >;
 
 export interface SandboxCondition {

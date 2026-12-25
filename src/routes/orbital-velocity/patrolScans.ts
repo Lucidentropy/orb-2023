@@ -18,20 +18,20 @@ export class PatrolScans {
 
 	/**
 	 * Moves the scans on. `started` is a patrol that has just begun, and `finished` one that has
-	 * seen everything in the hold. With `every`, no patrol lets the pilot by.
+	 * seen everything in the hold. `odds` is the share of them that look.
 	 */
 	step(
 		dt: number,
 		patrols: Patrol[],
 		me: { x: number; y: number },
-		every: boolean
+		odds: number
 	): { started: Patrol | null; finished: Patrol | null } {
 		let started: Patrol | null = null;
 		let finished: Patrol | null = null;
 		for (const patrol of patrols) {
 			const { id, ship } = patrol;
 			if (this.done.has(id)) continue;
-			if (!every && (hashText(`scan:${id}`) % 100) / 100 >= LAW.scans) continue;
+			if ((hashText(`scan:${id}`) % 100) / 100 >= odds) continue;
 			if (Math.hypot(ship.x - me.x, ship.y - me.y) > LAW.scanReach) {
 				this.watching.delete(id);
 				continue;

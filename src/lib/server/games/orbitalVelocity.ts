@@ -27,6 +27,15 @@ import {
 	renamed
 } from '$lib/data/orbitalVelocity/hangar';
 import { FLAG_SECONDS, readCountry } from '$lib/data/orbitalVelocity/flags';
+import {
+	CREW,
+	crewAfterMissions,
+	crewBonus,
+	crewedStats,
+	newCrew,
+	profitOn,
+	withFound
+} from '$lib/data/orbitalVelocity/crew';
 import { withDeeds } from '$lib/data/orbitalVelocity/deeds';
 import { mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
@@ -93,6 +102,7 @@ import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
 import { Beacons } from '$lib/server/games/ovBeacons';
+import { Crews } from '$lib/server/games/ovCrew';
 import { Markets } from '$lib/server/games/ovMarkets';
 import { Projects } from '$lib/server/games/ovProjects';
 import { SandboxRoom, type SandboxNews } from '$lib/server/games/sandboxRoom';
@@ -106,6 +116,7 @@ import type {
 } from '$lib/types/games';
 import type {
 	AnomalyId,
+	CrewBook,
 	Gateway,
 	LicenseId,
 	MissionNews,
@@ -203,7 +214,8 @@ function readShip(
 	data: Record<string, unknown>,
 	system: StarSystem | null,
 	previous: ShipState | undefined,
-	own: SavedShip
+	own: SavedShip,
+	crew: CrewBook
 ): ShipState | null {
 	if (data.type !== 'ship') return null;
 	let [x, y, vx, vy, angle] = [data.x, data.y, data.vx, data.vy, data.angle].map(finite);
@@ -218,7 +230,8 @@ function readShip(
 	const edge = jumping ? SYSTEM_RADIUS * 2 : SYSTEM_RADIUS;
 	if (distance > edge) [x, y] = [(x / distance) * edge, (y / distance) * edge];
 	const { afterburner, retroThrusters } = effectsOf(own);
-	const top = statsOf(own).maxSpeed * (afterburner ? AFTERBURNER.speed : 1);
+	const crewed = crewedStats(statsOf(own), crew, own.shipClass);
+	const top = crewed.maxSpeed * (afterburner ? AFTERBURNER.speed : 1);
 	const maxSpeed = jumping ? JUMP_SPEED : top;
 	const speed = Math.hypot(vx, vy);
 	if (speed > maxSpeed) [vx, vy] = [(vx / speed) * maxSpeed, (vy / speed) * maxSpeed];
@@ -404,7 +417,8 @@ export const orbitalVelocity = {
 			deeds,
 			runs,
 			visited,
-			country
+			country,
+			crew
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -429,7 +443,8 @@ export const orbitalVelocity = {
 			deeds,
 			runs,
 			visited,
-			country
+			country,
+			crew
 		});
 
 		function postedAt(system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] {
@@ -497,10 +512,15 @@ export const orbitalVelocity = {
 
 		/** `destroyed` is the class of a ship the pilot just destroyed. */
 		function keep(id: string, account: Account, next: PilotSave, destroyed?: ShipClassId): void {
-			const save = withDeeds(account.save ?? next, next, destroyed);
+			const before = account.save ?? next;
+			const save = withFound(before, withDeeds(before, next, destroyed));
 			account.save = save;
 			account.changed = account.keeps;
 			room.send(id, holdings(save));
+			// After whatever is said about the missions or the fight that made them turn up.
+			queueMicrotask(() => {
+				for (const crew of newCrew(before, save)) room.send(id, { type: 'joined', crew });
+			});
 		}
 
 		const refuse = (id: string, text: string) => room.send(id, { type: 'refused', text });
@@ -522,6 +542,19 @@ export const orbitalVelocity = {
 				return !!account && due(account, kind, gap);
 			},
 			canPay: (credits, cost) => canPay(credits, cost, rules())
+		});
+
+		const crews = new Crews({
+			saveOf: (id) => accounts.get(id)?.save ?? null,
+			portOf(id) {
+				const pilot = pilots.get(id);
+				return (pilot && portOf(pilot)) ?? null;
+			},
+			keep(id, save) {
+				const account = accounts.get(id);
+				if (account) keep(id, account, save);
+			},
+			refuse
 		});
 
 		/** The pilots for hire in the bar where a pilot is landed, less those they've already hired. */
@@ -591,8 +624,16 @@ export const orbitalVelocity = {
 		 * A pilot's save once missions have finished or failed. Finishing pays, raises standing and
 		 * marks a story step as done; failing costs a share of the standing it would have earned.
 		 */
-		function settle(save: PilotSave, { done, failed }: MissionNews, landed = false): PilotSave {
-			const pay = done.reduce((sum, mission) => sum + mission.pay, 0);
+		function settle(
+			save: PilotSave,
+			{ done, failed, notes }: MissionNews,
+			landed = false
+		): PilotSave {
+			const { shipClass } = save.ship;
+			const agreed = done.reduce((sum, mission) => sum + mission.pay, 0);
+			const extra = Math.round(agreed * crewBonus(save.crew, shipClass, 'missions'));
+			if (extra) notes.push(`${CREW.wes.name} got ${formatCredits(extra)} more out of them.`);
+			const pay = agreed + extra;
 			let { standing } = save;
 			for (const { favor } of done)
 				if (favor) standing = shiftStanding(standing, favor.faction, favor.amount);
@@ -605,6 +646,7 @@ export const orbitalVelocity = {
 				...save,
 				credits: save.credits + pay,
 				standing,
+				crew: crewAfterMissions(save.crew, shipClass, done),
 				bits: stories.length ? [...new Set([...save.bits, ...stories])] : save.bits,
 				licenses: earned.length ? [...new Set([...save.licenses, ...earned])] : save.licenses,
 				record: counted(save.record, {
@@ -679,7 +721,16 @@ export const orbitalVelocity = {
 						`Costs ${formatCredits(quote.credits)}, and you have ${formatCredits(save.credits)}`
 					);
 			} else if (-tons > held) return refuse(id, `You only have ${held} t to sell`);
-			const credits = markets.trade(port, good, tons)!;
+			let credits = markets.trade(port, good, tons)!;
+			let crew = save.crew;
+			if (tons > 0) {
+				const paid = { ...crew.paid, [good]: (crew.paid[good] ?? 0) + credits };
+				crew = { ...crew, paid };
+			} else {
+				const { profit, paid } = profitOn(crew.paid, good, { sold: -tons, held, credits });
+				credits += Math.round(profit * crewBonus(crew, save.ship.shipClass, 'profit'));
+				crew = { ...crew, paid };
+			}
 			const cargo = { ...save.cargo, [good]: held + tons };
 			if (!cargo[good]) delete cargo[good];
 			const record = counted(
@@ -692,6 +743,7 @@ export const orbitalVelocity = {
 				...save,
 				credits: save.credits + (tons > 0 ? -credits : credits),
 				cargo,
+				crew,
 				record
 			});
 			sendPrices(port);
@@ -907,7 +959,8 @@ export const orbitalVelocity = {
 			if (!pilot || pilot.ship.landed || !canSurvey(planet)) return;
 			if (!effectsOf(save.ship).probes || !due(account, 'survey', SURVEY_GAP)) return;
 			const first = !save.surveys.includes(planet.id);
-			const pay = first ? surveyPay(planet) : 0;
+			const more = 1 + crewBonus(save.crew, save.ship.shipClass, 'surveys');
+			const pay = first ? Math.round(surveyPay(planet) * more) : 0;
 			const news: MissionNews = { done: [], failed: [], notes: [] };
 			const missions = save.missions.flatMap((mission) => {
 				if (mission.scan?.object !== planet.id || mission.scanDone) return [mission];
@@ -1370,6 +1423,7 @@ export const orbitalVelocity = {
 				const account = accounts.get(player.id);
 				accounts.delete(player.id);
 				dealings.forget(player.id);
+				crews.forget(player.id);
 				if (!account) return;
 				const last = writing.get(player.id);
 				if (last) void last.then(() => store(player.id, account));
@@ -1400,6 +1454,7 @@ export const orbitalVelocity = {
 				if (update.type === 'trade') return trade(player.id, account, update.good, update.tons);
 				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);
 				if (update.type === 'escort') return escort(player.id, account, update);
+				if (update.type === 'crew') return crews.handle(player.id, update);
 				if (update.type === 'survey') return survey(player.id, account, update.object);
 				if (update.type === 'ping') return ping(player.id, account);
 				if (update.type === 'beacon') return void beacon(player, account, update);
@@ -1448,7 +1503,7 @@ export const orbitalVelocity = {
 					shipOf(account, previous, update),
 					update.gratis === true
 				);
-				const ship = readShip(update, system, previous?.ship, own);
+				const ship = readShip(update, system, previous?.ship, own, account.save.crew);
 				if (!ship) return;
 
 				if (previous?.system) changed.add(previous.system);

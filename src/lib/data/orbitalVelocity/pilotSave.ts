@@ -17,6 +17,7 @@ import type {
 	Spare,
 	StoredShip
 } from '$lib/types/orbitalVelocity';
+import { NEW_CREW, readCrew } from './crew';
 import { FLEET, readShipName, withStored } from './hangar';
 import { readRounds } from './ammo';
 import { readCountry } from './flags';
@@ -83,6 +84,7 @@ export const NEW_PILOT: PilotSave = {
 	runs: {},
 	visited: [STARTING_SYSTEM.id],
 	country: null,
+	crew: NEW_CREW,
 	introduced: false
 };
 
@@ -134,6 +136,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		runs: {},
 		visited: [],
 		country: readCountry(value.country),
+		crew: readCrew(value.crew),
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
 	});

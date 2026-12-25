@@ -1,6 +1,7 @@
 import { magazinesOf, readRounds } from '$lib/data/orbitalVelocity/ammo';
 import { GAMBLING, isStake, isTable, throwDice } from '$lib/data/orbitalVelocity/barDice';
 import { hearOut, noteFrom } from '$lib/data/orbitalVelocity/barLife';
+import { crewAfterDay, crewBonus, plunderedCredits } from '$lib/data/orbitalVelocity/crew';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { FISHING } from '$lib/data/orbitalVelocity/fishing';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
@@ -137,11 +138,15 @@ export function billFor(
 
 /** A pilot's save once a day has gone by: the ports that pay them tribute do, and so do their ranks. */
 export function paidForDay(save: PilotSave): PilotSave {
-	const tribute = tributeDue(save.dominated);
-	const salary = salaryOf(save);
-	if (!tribute && !salary) return save;
+	const { shipClass } = save.ship;
+	const more = 1 + crewBonus(save.crew, shipClass, 'income');
+	const tribute = Math.round(tributeDue(save.dominated) * more);
+	const salary = Math.round(salaryOf(save) * more);
+	const crew = crewAfterDay(save.crew, shipClass);
+	if (!tribute && !salary) return crew === save.crew ? save : { ...save, crew };
 	return {
 		...save,
+		crew,
 		credits: save.credits + tribute + salary,
 		record: counted(save.record, { tributePaid: tribute, salaryPaid: salary })
 	};
@@ -271,7 +276,8 @@ export class Dealings {
 		const tons = found.goods.reduce((sum, [, held]) => sum + held, 0);
 		if (!tons && !found.outfits.length)
 			return this.room.send(id, { type: 'fined', faction, fine: 0, tons: 0 });
-		const fine = Math.min(save.credits, fineFor(found, faction));
+		const less = 1 - crewBonus(save.crew, save.ship.shipClass, 'fines');
+		const fine = Math.min(save.credits, Math.round(fineFor(found, faction) * less));
 		const cargo = { ...save.cargo };
 		for (const [good] of found.goods) delete cargo[good];
 		this.room.keep(id, {
@@ -308,12 +314,13 @@ export class Dealings {
 		let next = save;
 		if (take === 'credits') {
 			if (!booty.credits) return this.room.refuse(id, 'The safe is empty');
+			const credits = plunderedCredits(booty.credits, save.crew, save.ship.shipClass);
 			next = {
 				...save,
-				credits: save.credits + booty.credits,
-				record: counted(save.record, { plunderTaken: booty.credits })
+				credits: save.credits + credits,
+				record: counted(save.record, { plunderTaken: credits })
 			};
-			say(`Took ${formatCredits(booty.credits)} from the safe`);
+			say(`Took ${formatCredits(credits)} from the safe`);
 		} else if (take === 'cargo') {
 			if (!booty.cargo) return this.room.refuse(id, 'The hold is empty');
 			const { good } = booty.cargo;
@@ -499,7 +506,9 @@ export class Dealings {
 			return this.room.refuse(id, 'You already speak it as well as they do');
 		if (!this.firstTalk(id, `lesson:${ship}`))
 			return this.room.refuse(id, 'They’ve taught you all they have time for');
-		const skill = afterLesson(before);
+		const more = 1 + crewBonus(save.crew, save.ship.shipClass, 'lessons');
+		const taught = Math.round((afterLesson(before) - before) * more);
+		const skill = Math.min(LEARNING.most, before + taught);
 		const word = wordLearned(language, before, skill);
 		this.room.keep(id, { ...save, languages: { ...save.languages, [language]: skill } });
 		this.room.send(id, { type: 'taught', ship, language, skill, ...(word ? { word } : {}) });
