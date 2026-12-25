@@ -70,6 +70,7 @@
 		| 'shadows'
 		| 'twinkle'
 		| 'asteroids'
+		| 'pauseUnfocused'
 		| 'metrics'
 		| 'autoLoad'
 		| 'reducedMotion',
@@ -104,6 +105,12 @@
 	{@render choice('planetDetail', 'Planet detail', PLANET_DETAIL)}
 	{@render flag('shadows', 'Shadows of ships on each other')}
 	{@render choice('frameLimit', 'Frame rate limit', FRAME_LIMITS)}
+	{@render flag('pauseUnfocused', "Stop drawing when the window isn't in focus")}
+	{#if current.pauseUnfocused}
+		<p class="m-0 text-orb-muted">
+			The game holds still until you're back, the same as in a tab you can't see.
+		</p>
+	{/if}
 	<h3 class="game-heading mt-2">Space</h3>
 	{@render level('stars')}
 	{@render level('nebula')}

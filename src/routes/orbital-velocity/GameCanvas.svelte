@@ -5980,6 +5980,12 @@
 			}
 		};
 		let frame = requestAnimationFrame(function loop(now) {
+			// As in a hidden tab, where the browser stops the frames by itself.
+			if (graphics.pauseUnfocused && loading === null && !document.hasFocus()) {
+				last = now;
+				frame = requestAnimationFrame(loop);
+				return;
+			}
 			const gap = graphics.frameLimit && 1000 / graphics.frameLimit;
 			// Lets a frame through that's only just early, as a limit at the screen's own rate needs.
 			if (gap && now < due - 1) {

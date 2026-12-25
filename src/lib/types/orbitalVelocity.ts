@@ -2384,6 +2384,8 @@ export interface GameOptions {
 	planetDetail: number;
 	/** Frames per second at most, or 0 for as many as the screen shows. */
 	frameLimit: number;
+	/** Holds the game still and draws nothing while its window isn't the one in use. */
+	pauseUnfocused: boolean;
 	nebula: number;
 	stars: number;
 	fog: number;
@@ -2405,7 +2407,14 @@ export interface GameOptions {
 /** The options that a quality preset decides. */
 export type GraphicsQuality = Omit<
 	GameOptions,
-	'pixelated' | 'frameLimit' | 'metrics' | 'hudSize' | 'autoLoad' | 'reducedMotion' | 'music'
+	| 'pixelated'
+	| 'frameLimit'
+	| 'pauseUnfocused'
+	| 'metrics'
+	| 'hudSize'
+	| 'autoLoad'
+	| 'reducedMotion'
+	| 'music'
 >;
 
 /** What the space behind a system looks like. The same settings always give the same sky. */
