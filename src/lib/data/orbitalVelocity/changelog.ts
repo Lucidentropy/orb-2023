@@ -106,6 +106,9 @@ export const CHANGELOG: Release[] = [
 			'The game opens faster. It gets your own ship ready first and the others as they turn up, instead of every ship there is.',
 			'Ships on the title screen opens faster and stays sharp however far you zoom in. Click a ship to turn it in 3D. Top and Side are gone, since the ships on the sheet are pictures now.',
 			'The rows of ships and weapons in the shipyard, the outfitter and the Codex show their pictures right away.',
+			'The status window (C) has a new look. You and your ship are down the left side, with everything else grouped under them. The Pilot page is where you pick your helmet, colors and flag, and it shows you up close.',
+			'Your ship turns on a stand in the status window, with its damage and numbers around it. Weapons are numbered on a picture of the ship, and cargo has a page of its own.',
+			'Career has your combat rating, what you’ve earned and spent, and what you’ve done. Licenses and languages are on the Skills page.',
 			'Options is easier to read. The settings are in groups, with graphics on the left and everything else on the right, and you can see every choice without opening a list.'
 		]
 	},

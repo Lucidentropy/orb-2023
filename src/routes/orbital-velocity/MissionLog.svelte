@@ -10,6 +10,7 @@
 	} from '$lib/data/orbitalVelocity/missions';
 	import type { Mission, StarSystem } from '$lib/types/orbitalVelocity';
 	import EntryDetails from './ui/EntryDetails.svelte';
+	import StatusIcon from './ui/StatusIcon.svelte';
 
 	interface Props {
 		missions: Mission[];
@@ -40,10 +41,13 @@
 </script>
 
 {#if !sorted.length}
-	<p class="m-0 text-orb-muted">
-		No missions. Ports have a mission board, people in bars sometimes have work, and now and then a
-		ship has a job for whoever hails it.
-	</p>
+	<div class="flex flex-col items-center gap-4 py-16 text-center">
+		<StatusIcon icon="missions" class="size-20 text-orb-subtle opacity-50" />
+		<p class="m-0 max-w-prose text-orb-muted">
+			No missions. Ports have a mission board, people in bars sometimes have work, and now and then
+			a ship has a job for whoever hails it.
+		</p>
+	</div>
 {:else}
 	<div class="grid gap-4 md:grid-cols-[20rem_1fr]">
 		<ul

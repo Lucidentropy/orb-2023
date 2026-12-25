@@ -144,12 +144,14 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 - **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕. The pilot's credits are at the top right instead, on every screen of a port.
 - **Sizes:** there are three, set with `size`, and `GameWindow` gives each its width and height. Don't add others or override them.
   - `small` (42rem wide) is only as high as what's inside, for something short that comes up while playing: a hail, a boarded ship, the ship being destroyed, a message beacon, who's online, reporting an issue.
-  - `medium` (64rem wide, 53rem high) is what a window is if nothing is set: ports, the bar, Ship status, Options, How to Play. The height doesn't change with what's inside, so nothing jumps between tabs, and longer content scrolls.
+  - `medium` (64rem wide, 53rem high) is what a window is if nothing is set: ports, the bar, the status window, Options, How to Play. The height doesn't change with what's inside, so nothing jumps between tabs, and longer content scrolls.
   - `full` takes all the room there is, up to 112rem wide: the shipyard, the outfitter, the map, the Codex.
 - **Edges:** `flush` lets what's inside, such as a map, reach the edges and scroll by itself.
 - **List beside detail** is the standard shape for anything with many entries: cards or tiles on the left, and on the right a picture in a well, then `EntryDetails`, then stats. On a phone the detail goes on top.
 
 - **Showroom** is the shape for buying things (the shipyard and the outfitter): a `ShowStage` with its name and maker over it, a `ShowRail` of what's for sale under that, and on the right the text and stats, with the price and the buy button always in view at the bottom. The buy button is the window's main action, so leaving is a secondary button there. The window is `full` and `flush`. The pad and the maker's mark take the maker's drive color, which only ever stands for the maker. A weapon's pad takes the color of its shots, and other equipment the interface's blue. The outfitter adds a column on the left for the pilot's own ship. A showroom shouldn't read as a table of numbers: the shipyard groups a ship's numbers under a few headings as `Gauges`, shows amounts that don't suit a bar as `game-readout` boxes, keeps long text on its own Background tab, and makes the price one large number.
+
+- **Status** is a rail beside a page: cards with a picture for the pilot and the ship, and the other pages under short headings, each with an icon. The pages read at a glance, like an inventory: pictures, large numbers, `Blocks` and squares with dashed ones for what's free, rather than lists of names and values. On a phone the rail lies flat along the top.
 
 Full-screen viewers (Ships, Outfitting, Space objects) use `ScreenHeader` instead: the same title, streak and ✕ over the view, a hint line under it, and a `game-frame` panel on the right for the picked entry.
 
@@ -211,6 +213,8 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `ShowStage` | One thing for sale, large and turning on a lit pad. Dragging turns it. With a `length` and `meters`, the floor has squares to measure by, and with a `reach` it stands on that floor and fills the same share of the stage whatever its shape. With `live`, in a `GameWindow`, the game draws it on its own canvas and the stage is a hole in the window (`showroom.ts`); don't put anything see-through over such a stage and expect the window behind it |
 | `HelmetView` | A pilot's portrait, their helmet and shoulders in 3D. `live` for the one that's being looked at or is talking, still in lists. Square, sized by its class |
 | `PilotShot` | Someone talking over the radio: their `HelmetView` in a cockpit, seen by its camera |
+| `StatusIcon` | Line pictures for the status window: its pages, kinds of cargo, the ship's systems and a lock |
+| `RatingBadge` | The mark of a combat rating, by its level: chevrons, then stars |
 | `DieFace` | One of the 18 symbols on the dice in bars |
 | `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `image` gives the address of a ready-made picture and `picture` draws one. `tag` puts a few words over each picture, such as an outfit’s class |
 

@@ -117,6 +117,18 @@ export const CREDIT_COUNTS = new Set<RecordId>([
 	'gambleLost'
 ]);
 
+/** The counts of credits that went out rather than in. */
+export const SPENT_COUNTS = new Set<RecordId>([
+	'tradeSpent',
+	'shipSpend',
+	'outfitSpend',
+	'ammoSpent',
+	'escortPay',
+	'finesPaid',
+	'bribesPaid',
+	'gambleLost'
+]);
+
 export const isCombatRecord = (value: unknown): value is CombatRecord =>
 	typeof value === 'string' &&
 	['destroyed', 'disabled', 'boarded', 'captured', 'rock', 'downed', 'lost'].includes(value);

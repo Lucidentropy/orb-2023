@@ -338,7 +338,8 @@
 	import type { Hail, HailOption, Loot } from './HailWindow.svelte';
 	import './gameUi.css';
 	import ReportIssue from './ReportIssue.svelte';
-	import type { ShipNow, StatusTab } from './ShipStatus.svelte';
+	import type { ShipNow } from './ShipStatus.svelte';
+	import type { StatusTab } from './StatusRail.svelte';
 	import RadialMenu from './RadialMenu.svelte';
 	import { RADIAL_ICONS, type RadialItem } from './radialMenu';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
@@ -7521,6 +7522,8 @@
 							oncountry={(country) => ask({ type: 'country', country })}
 							onseat={(id) => ask({ type: 'crew', seat: id })}
 							onrest={(id) => ask({ type: 'crew', rest: id })}
+							preview={drawPreview}
+							diagram={drawDiagram}
 							onclose={() => press(() => (panel = null))}
 						/>
 					{/snippet}

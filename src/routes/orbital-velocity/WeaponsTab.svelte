@@ -10,6 +10,7 @@
 	} from '$lib/data/orbitalVelocity/ammo';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { hardpointsOf, MOUNTS, mountName, weaponsOn } from '$lib/data/orbitalVelocity/outfits';
+	import { weaponPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { damageRate, rangeOf } from '$lib/data/orbitalVelocity/weapons';
 	import type { FireMode, SavedShip } from '$lib/types/orbitalVelocity';
 	import { drawsPower } from './npcWeapons';
@@ -27,9 +28,11 @@
 		/** Landed at a port, where rounds can be bought. */
 		landed: boolean;
 		onrearm: (ammo: AmmoId | null) => void;
+		/** Draws the ship from above in a square canvas, and returns where its hardpoints are, in the same order. */
+		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
 	}
 
-	let { ship, rounds, modes, onmode, credits, landed, onrearm }: Props = $props();
+	let { ship, rounds, modes, onmode, credits, landed, onrearm, diagram }: Props = $props();
 
 	let fitted = $derived(weaponsOn(ship));
 	let hardpoints = $derived(
@@ -85,11 +88,24 @@
 
 	const round = (value: number) => Math.round(value).toLocaleString('en-US');
 
-	function describe(weapon: NonNullable<Mounted['weapon']>): string {
-		if (weapon.repairs) return 'Welds your hull and systems';
-		const rate = damageRate(weapon);
-		const damage = `${round(rate.shield)} shield and ${round(rate.hull)} hull a second`;
-		return `Range ${round(rangeOf(weapon))} px · ${damage}`;
+	/** Size of the picture of the ship, in CSS pixels. */
+	const SIZE = 288;
+	let spots = $state.raw<[number, number][]>([]);
+	let picked = $state<number | null>(null);
+	let list = $state<HTMLUListElement>();
+
+	function picture(canvas: HTMLCanvasElement) {
+		void ship;
+		const dpr = window.devicePixelRatio || 1;
+		canvas.width = canvas.height = Math.round(SIZE * dpr);
+		const ctx = canvas.getContext('2d')!;
+		ctx.scale(dpr, dpr);
+		spots = diagram(ctx, SIZE);
+	}
+
+	function find(index: number) {
+		picked = index;
+		list?.children[index]?.scrollIntoView({ block: 'nearest' });
 	}
 </script>
 
@@ -120,11 +136,33 @@
 	</span>
 {/snippet}
 
+{#snippet number(label: string, value: string, tone = 'text-white')}
+	<div>
+		<dt class="game-label">{label}</dt>
+		<dd class={['game-text m-0 text-xl leading-none tabular-nums', tone]}>{value}</dd>
+	</div>
+{/snippet}
+
 {#if !hardpoints.length}
 	<p class="m-0 text-orb-muted">This ship has nowhere to put a weapon.</p>
 {:else}
-	<div class="flex flex-col gap-5">
-		<div class="flex flex-wrap items-start gap-x-10 gap-y-4">
+	<div class="grid gap-5 lg:h-full lg:grid-cols-[19rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+		<div class="flex flex-col gap-4 lg:overflow-y-auto">
+			<div class="game-well relative mx-auto size-72 shrink-0">
+				<canvas class="size-full" aria-hidden="true" {@attach picture}></canvas>
+				{#each hardpoints as { index, name, mount, weapon } (index)}
+					{#if spots[index] && mount !== 'secondary'}
+						<button
+							class={['game-pin absolute! -translate-1/2', !weapon && 'game-pin-empty']}
+							style:left="{spots[index][0]}px"
+							style:top="{spots[index][1]}px"
+							aria-pressed={index === picked}
+							aria-label="Hardpoint {index + 1}: {name ?? 'empty'}"
+							onclick={() => find(index)}>{index + 1}</button
+						>
+					{/if}
+				{/each}
+			</div>
 			{#if turrets.length}
 				<section class="m-0 flex flex-col gap-2">
 					<h3 class="game-heading m-0">All turrets</h3>
@@ -171,49 +209,82 @@
 			{/if}
 		</div>
 
-		<section class="m-0 flex flex-col gap-2">
+		<section class="m-0 flex min-w-0 flex-col gap-3 lg:overflow-y-auto lg:pr-2">
 			<h3 class="game-heading m-0">Hardpoints</h3>
-			<p class="m-0 text-sm text-orb-muted">
-				Manual weapons fire when you do. Auto turrets fire by themselves at missiles and at ships
-				fighting you, and mining turrets at rocks. Held weapons don't fire at all. Secondaries have
-				keys of their own, 1 to 4.
-			</p>
-			<ul class="m-0 grid list-none gap-x-8 gap-y-2 p-0 lg:grid-cols-2">
+			<ul bind:this={list} class="hardpoints m-0 grid list-none gap-2 p-0">
 				{#each hardpoints as hardpoint (hardpoint.index)}
 					{@const { index, weapon } = hardpoint}
 					{@const ammo = weapon && ammoOf(weapon)}
 					{@const held = rounds[index]}
-					<li class="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-						<div class="min-w-0">
-							<div class="game-text flex flex-wrap items-center gap-x-2 text-white">
-								<span class="text-orb-subtle tabular-nums">{index + 1}</span>
-								{hardpoint.name ?? 'Empty'}
-								{#if ammo && held}
-									{@render supply(ammo, held.left, held.most)}
-								{:else if weapon && drawsPower(weapon)}
-									<span class="text-(--game-power)" title="Fires on power">
-										<span class="sr-only">Fires on power</span>
-										<AmmoIcon shape="power" class="size-4" />
-									</span>
-								{/if}
+					<li
+						class={[
+							'game-item m-0 flex flex-col gap-2',
+							index === picked && 'game-item-on',
+							!weapon && 'opacity-60'
+						]}
+						onpointerenter={() => (picked = index)}
+					>
+						<div class="flex items-center gap-3">
+							{#if weapon}
+								<img
+									src={weaponPicture(weapon.id)}
+									alt=""
+									class="game-well size-14 shrink-0 object-contain"
+									draggable="false"
+								/>
+							{/if}
+							<div class="min-w-0 flex-1">
+								<div class="game-label">
+									{index + 1} · {hardpoint.mount === 'secondary'
+										? `Key ${keyOf(index)}`
+										: MOUNTS[hardpoint.mount]}
+								</div>
+								<div class="game-text text-lg leading-tight text-white">
+									{hardpoint.name ?? 'Empty'}
+								</div>
 							</div>
-							<div class="text-sm text-orb-muted">
-								{hardpoint.mount === 'secondary'
-									? `Key ${keyOf(index)}`
-									: MOUNTS[hardpoint.mount]}{weapon ? ` · ${describe(weapon)}` : ''}
-							</div>
+							{#if ammo && held}
+								{@render supply(ammo, held.left, held.most)}
+							{:else if weapon && drawsPower(weapon)}
+								<span class="text-(--game-power)" title="Fires on power">
+									<span class="sr-only">Fires on power</span>
+									<AmmoIcon shape="power" class="size-5" />
+								</span>
+							{/if}
 						</div>
+						{#if weapon?.repairs}
+							<div class="text-sm text-orb-highlight">Welds your hull and systems</div>
+						{:else if weapon}
+							{@const rate = damageRate(weapon)}
+							<dl class="m-0 grid grid-cols-3 gap-2">
+								{@render number('Range', round(rangeOf(weapon)))}
+								{@render number('Shield/s', round(rate.shield), 'text-(--game-shield)')}
+								{@render number('Hull/s', round(rate.hull), 'text-(--game-hull)')}
+							</dl>
+						{/if}
 						{#if weapon && (hardpoint.mount !== 'secondary' || weapon.auto)}
-							<Segmented
-								label={`How hardpoint ${index + 1} fires`}
-								options={modesFor(hardpoint)}
-								value={modeOf(hardpoint)}
-								onpick={(mode) => onmode([index], mode)}
-							/>
+							<div class="mt-auto">
+								<Segmented
+									label={`How hardpoint ${index + 1} fires`}
+									options={modesFor(hardpoint)}
+									value={modeOf(hardpoint)}
+									onpick={(mode) => onmode([index], mode)}
+								/>
+							</div>
 						{/if}
 					</li>
 				{/each}
 			</ul>
+			<p class="m-0 text-sm text-orb-muted">
+				Manual weapons fire when you do. Auto turrets fire by themselves at missiles and at ships
+				fighting you, and mining turrets at rocks. Held weapons don't fire at all.
+			</p>
 		</section>
 	</div>
 {/if}
+
+<style>
+	.hardpoints {
+		grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+	}
+</style>

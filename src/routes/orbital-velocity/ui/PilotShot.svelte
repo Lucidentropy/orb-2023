@@ -5,10 +5,12 @@
 
 	interface Props {
 		helmet: PilotHelmet;
+		/** Who it is, for screen readers. Left out where their name is beside it. */
+		label?: string;
 		class?: ClassValue;
 	}
 
-	let { helmet, class: extra }: Props = $props();
+	let { helmet, label, class: extra }: Props = $props();
 
 	const STARS = [
 		[21, 9, 0.5],
@@ -52,7 +54,7 @@
 		{/each}
 		<path class="seat" d="M27 100V34Q27 24 37 24H63Q73 24 73 34V100Z" />
 	</svg>
-	<HelmetView {helmet} live bare class="relative w-full" />
+	<HelmetView {helmet} {label} live bare class="relative w-full" />
 	<div class="scan pointer-events-none absolute inset-0" aria-hidden="true"></div>
 </div>
 

@@ -347,7 +347,7 @@ const USUAL_HELMETS = OPEN_HELMETS.filter((id) => !HELMETS[id].picked);
 export const EARNED_HELMETS = HELMET_IDS.filter((id) => HELMETS[id].unlock);
 export const RESERVED_HELMETS = HELMET_IDS.filter((id) => HELMETS[id].reserved);
 
-/** All that a player could ever wear, in the order the Helmet tab has them. */
+/** All that a player could ever wear, in the order the Pilot page has them. */
 export const PLAYER_HELMETS = [...OPEN_HELMETS, ...EARNED_HELMETS];
 
 /** Whether a player who has earned these may wear a helmet. */

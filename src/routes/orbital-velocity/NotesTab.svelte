@@ -12,6 +12,7 @@
 	} from '$lib/data/orbitalVelocity/notes';
 	import type { BarNote, NoteKind, PilotHoldings, StarSystem } from '$lib/types/orbitalVelocity';
 	import type { LanguageId } from '$lib/types/ovLanguages';
+	import StatusIcon from './ui/StatusIcon.svelte';
 
 	interface Props {
 		notes: BarNote[];
@@ -45,10 +46,14 @@
 </script>
 
 {#if !picked}
-	<p class="m-0 max-w-prose text-orb-muted">
-		No notes. When someone in a bar says something you could use, or something you can’t understand,
-		click it to write it down. The same goes for letters and for ships that answer a hail.
-	</p>
+	<div class="flex flex-col items-center gap-4 py-16 text-center">
+		<StatusIcon icon="notes" class="size-20 text-orb-subtle opacity-50" />
+		<p class="m-0 max-w-prose text-orb-muted">
+			No notes. When someone in a bar says something you could use, or something you can’t
+			understand, click it to write it down. The same goes for letters and for ships that answer a
+			hail.
+		</p>
+	</div>
 {:else}
 	<div class="grid gap-4 md:grid-cols-[20rem_1fr]">
 		<ul

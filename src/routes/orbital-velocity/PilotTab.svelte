@@ -1,207 +1,274 @@
 <script lang="ts">
-	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
-	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { DEEDS, progressOf } from '$lib/data/orbitalVelocity/deeds';
 	import { COUNTRIES, COUNTRY_IDS } from '$lib/data/orbitalVelocity/flags';
-	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
-	import { HELMETS, helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import {
-		LANGUAGE_IDS,
-		LANGUAGES,
-		LEARNING,
-		SPEECH,
-		skillName
-	} from '$lib/data/orbitalVelocity/languages';
-	import { RATINGS, ranksOf, ratingOf, salaryOf } from '$lib/data/orbitalVelocity/law';
-	import { LICENSES } from '$lib/data/orbitalVelocity/prices';
-	import { CREDIT_COUNTS, RECORD_GROUPS } from '$lib/data/orbitalVelocity/record';
-	import { surveyCounts } from '$lib/data/orbitalVelocity/survey';
-	import type { CountryId, License, LicenseId, PilotHoldings } from '$lib/types/orbitalVelocity';
-	import type { LanguageId } from '$lib/types/ovLanguages';
+		HELMET_COLORS,
+		HELMETS,
+		helmetOf,
+		mayWear,
+		PLAYER_HELMETS
+	} from '$lib/data/orbitalVelocity/helmets';
+	import type {
+		CountryId,
+		HelmetColor,
+		HelmetId,
+		PilotHelmet,
+		PilotHoldings
+	} from '$lib/types/orbitalVelocity';
 	import HelmetView from './ui/HelmetView.svelte';
 	import Meter from './ui/Meter.svelte';
+	import PilotShot from './ui/PilotShot.svelte';
 
 	interface Props {
 		/** The pilot's name. */
 		pilot: string;
 		holdings: PilotHoldings;
-		/** Opens the tab where the helmet is changed. */
-		onchange: () => void;
+		/** Why the last change didn't go through. */
+		refused: string;
+		onhelmet: (helmet: PilotHelmet) => void;
 		oncountry: (country: CountryId | null) => void;
 	}
 
-	let { pilot, holdings, onchange, oncountry }: Props = $props();
+	let { pilot, holdings, refused, onhelmet, oncountry }: Props = $props();
 
-	const licenses = Object.entries(LICENSES) as [LicenseId, License][];
+	const parts = Object.entries(HELMET_COLORS) as [HelmetColor, string][];
+	/** Half the width of the note on a locked helmet, in pixels. */
+	const NOTE = 104;
 
-	function whereFrom({ price, from }: License): string {
-		if (price === null) return 'Earned from a mission';
-		return from ? `${FACTIONS[from.faction].name}, from +${from.standing}` : 'Sold at Port offices';
+	const deedFor = (one: HelmetId) => {
+		const { unlock } = HELMETS[one];
+		return unlock && DEEDS[unlock];
+	};
+	const owns = (one: HelmetId) => mayWear(one, holdings.helmets);
+
+	/** What the pilot has changed since the tab opened, ahead of the server's answer. */
+	let picked = $state.raw<PilotHelmet | null>(null);
+	let helmet = $derived(picked ?? helmetOf(holdings.helmet, pilot));
+	let heldColors = $state.raw<PilotHelmet['colors'] | null>(null);
+	let gridColors = $derived(heldColors ?? helmet.colors);
+	/** A locked helmet the pilot is having a look at. */
+	let tried = $state<HelmetId | null>(null);
+	let locked = $derived(tried !== null && !owns(tried));
+	let shown = $derived(tried ? { ...helmet, id: tried } : helmet);
+	let about = $derived(HELMETS[shown.id]);
+	let goal = $derived(locked ? deedFor(shown.id) : undefined);
+
+	let grid: HTMLDivElement;
+	let note = $state.raw<{ of: HelmetId; x: number; y: number; under: boolean } | null>(null);
+
+	function wear(next: PilotHelmet) {
+		tried = null;
+		picked = next;
+		onhelmet(next);
 	}
 
-	let helmet = $derived(helmetOf(holdings.helmet, pilot));
+	function pick(one: HelmetId) {
+		if (owns(one)) wear({ ...helmet, id: one });
+		else tried = one;
+	}
 
-	const speakers = (language: LanguageId) =>
-		Object.values(FACTIONS)
-			.filter(({ id }) => SPEECH[id].language === language)
-			.map(({ name }) => name)
-			.join(' and ');
+	/** Always a different helmet from the one they have on, in the same colors. */
+	function surprise() {
+		const others = PLAYER_HELMETS.filter((one) => one !== helmet.id && owns(one));
+		wear({ ...helmet, id: others[Math.floor(Math.random() * others.length)] });
+	}
 
-	/** The languages the pilot has come across, the ones they speak best first. */
-	let met = $derived(
-		LANGUAGE_IDS.flatMap((id) => {
-			const skill = holdings.languages[id];
-			return skill === undefined ? [] : [{ id, skill }];
-		}).sort((a, b) => b.skill - a.skill)
-	);
-	let rating = $derived(ratingOf(holdings.record));
-	let nextRating = $derived(RATINGS[rating.level + 1]);
-	let ranks = $derived(ranksOf(holdings.standing));
-	let salary = $derived(salaryOf(holdings));
+	function paint(part: HelmetColor, color: string) {
+		heldColors ??= helmet.colors;
+		picked = { ...helmet, colors: { ...helmet.colors, [part]: color } };
+	}
+
+	function keepPaint() {
+		heldColors = null;
+		onhelmet(helmet);
+	}
+
+	/** Puts a locked helmet's note over it, or under it in the first row, inside the grid. */
+	function explain(of: HelmetId, { currentTarget }: { currentTarget: HTMLElement }) {
+		if (owns(of)) return;
+		const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = currentTarget;
+		const under = offsetTop < offsetHeight;
+		note = {
+			of,
+			x: Math.max(NOTE, Math.min(grid.clientWidth - NOTE, offsetLeft + offsetWidth / 2)),
+			y: under ? offsetTop + offsetHeight + 6 : offsetTop - 6,
+			under
+		};
+	}
 </script>
 
-<div class="flex flex-col gap-6">
-	<div class="grid gap-6 lg:grid-cols-2">
-		<section class="m-0 flex flex-col gap-3">
-			<h3 class="game-heading m-0">Pilot</h3>
-			<div class="flex items-end gap-4">
-				<HelmetView
-					{helmet}
-					live
-					label="{pilot} in the {HELMETS[helmet.id].name} helmet"
-					class="w-44 shrink-0"
+{#snippet task(one: HelmetId)}
+	{@const deed = deedFor(one)}
+	{#if deed}
+		<div class="text-white">{deed.how}</div>
+		<div class="text-sm text-orb-muted tabular-nums">
+			{progressOf(deed, holdings).toLocaleString('en-US')} of {deed.count.toLocaleString('en-US')}
+		</div>
+	{/if}
+{/snippet}
+
+<div
+	class="grid gap-5 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] lg:h-full lg:grid-rows-[minmax(0,1fr)]"
+>
+	<div class="flex flex-col gap-3 lg:overflow-y-auto">
+		<div class="relative mx-auto w-full max-w-104 shrink-0">
+			<PilotShot
+				helmet={shown}
+				label={locked
+					? `The ${about.name} helmet, which you haven’t earned`
+					: `${pilot} in the ${about.name} helmet`}
+				class={['w-full', locked && 'grayscale']}
+			/>
+			{#if holdings.country}
+				<img
+					src={COUNTRIES[holdings.country].flag}
+					alt={COUNTRIES[holdings.country].name}
+					class="pointer-events-none absolute right-3 bottom-3 h-7 w-auto"
 				/>
-				<button class="game-btn-secondary" onclick={onchange}>Change helmet</button>
+			{/if}
+		</div>
+		<div class="flex items-baseline justify-between gap-3">
+			<h3 class="game-title game-title-small m-0">{about.name}</h3>
+			{#if locked}<span class="game-tag game-tag-warning">Locked</span>{/if}
+		</div>
+		<p class="m-0 text-orb-highlight">{about.about}</p>
+		{#if goal}
+			<div class="flex flex-col gap-1.5" role="status">
+				{@render task(shown.id)}
+				<Meter value={progressOf(goal, holdings)} most={goal.count} />
 			</div>
-			<dl class="game-facts">
-				<dt>Combat rating</dt>
-				<dd>
-					{rating.name}
-					{#if nextRating}
-						<span class="text-orb-muted tabular-nums">
-							· {rating.points} of {nextRating.from} to {nextRating.name}
-						</span>
-					{/if}
-				</dd>
-				<dt>Ranks</dt>
-				<dd>{ranks.length ? ranks.map(({ name }) => name).join(', ') : 'None'}</dd>
-				{#if salary}
-					<dt>Pay from ranks</dt>
-					<dd class="tabular-nums">{formatCredits(salary)} a day</dd>
-				{/if}
-				<dt>Ships owned</dt>
-				<dd class="tabular-nums">{holdings.hangar.length + 1}</dd>
-				<dt>Date</dt>
-				<dd class="tabular-nums">{dateOf(holdings.day)}, day {holdings.day}</dd>
-			</dl>
-			<h3 class="game-heading m-0">Country</h3>
-			<div class="flex flex-wrap gap-2" role="group" aria-label="Country">
-				{#each COUNTRY_IDS as id (id)}
+		{/if}
+		{#if picked && refused}
+			<p class="game-error m-0" role="status">{refused}</p>
+		{/if}
+	</div>
+
+	<div class="flex min-w-0 flex-col gap-5 lg:overflow-x-hidden lg:overflow-y-auto lg:pr-2">
+		<div class="flex flex-wrap items-end gap-x-8 gap-y-4">
+			<section class="m-0 flex flex-1 basis-72 flex-col gap-2">
+				<h3 class="game-heading m-0">Your colors</h3>
+				<div class="grid grid-cols-4 gap-2">
+					{#each parts as [part, label] (part)}
+						<label
+							class="flex min-w-0 cursor-pointer flex-col gap-1 text-center text-sm text-orb-muted"
+						>
+							<input
+								type="color"
+								class="swatch"
+								value={helmet.colors[part]}
+								oninput={(event) => paint(part, event.currentTarget.value)}
+								onchange={keepPaint}
+							/>
+							{label}
+						</label>
+					{/each}
+				</div>
+			</section>
+			<section class="m-0 flex flex-1 basis-60 flex-col gap-2">
+				<h3 class="game-heading m-0">Your flag</h3>
+				<div class="grid grid-cols-5 gap-2" role="group" aria-label="Country">
+					{#each COUNTRY_IDS as id (id)}
+						<button
+							class="game-tile flag"
+							aria-pressed={holdings.country === id}
+							title={COUNTRIES[id].name}
+							onclick={() => oncountry(id)}
+						>
+							<img src={COUNTRIES[id].flag} alt={COUNTRIES[id].name} class="h-5 w-auto" />
+						</button>
+					{/each}
 					<button
-						class="game-btn-secondary inline-flex items-center gap-2"
-						aria-pressed={holdings.country === id}
-						onclick={() => oncountry(id)}
+						class="game-tile flag"
+						aria-pressed={!holdings.country}
+						title="Not set"
+						aria-label="Not set"
+						onclick={() => oncountry(null)}>–</button
 					>
-						<img src={COUNTRIES[id].flag} alt="" class="h-4 w-auto" />
-						{COUNTRIES[id].name}
+				</div>
+				<p class="m-0 text-sm text-orb-muted">Only seen when you raise it (Q).</p>
+			</section>
+		</div>
+		<section class="m-0 flex flex-col gap-3">
+			<div class="flex items-center gap-3">
+				<h3 class="game-heading m-0 flex-1">
+					Your helmet, {PLAYER_HELMETS.filter(owns).length} of {PLAYER_HELMETS.length} earned
+				</h3>
+				<button class="game-btn-secondary game-btn-small" onclick={surprise}>Random</button>
+			</div>
+			<div bind:this={grid} class="wardrobe relative grid gap-1.5">
+				{#each PLAYER_HELMETS as one (one)}
+					{@const { name } = HELMETS[one]}
+					{@const mine = owns(one)}
+					<button
+						class="game-tile game-card p-0!"
+						aria-pressed={one === shown.id}
+						aria-label={mine ? name : `${name}, locked. ${deedFor(one)?.how}`}
+						onclick={() => pick(one)}
+						onpointerenter={(event) => explain(one, event)}
+						onpointerleave={() => (note = null)}
+						onfocus={(event) => explain(one, event)}
+						onblur={() => (note = null)}
+					>
+						<HelmetView
+							helmet={{ id: one, colors: gridColors }}
+							bare
+							class={['w-full', !mine && 'opacity-60 brightness-150 grayscale']}
+						/>
 					</button>
 				{/each}
-				<button
-					class="game-btn-secondary"
-					aria-pressed={!holdings.country}
-					onclick={() => oncountry(null)}
-				>
-					Not set
-				</button>
+				{#if note}
+					<div
+						class={[
+							'pointer-events-none absolute z-10 w-52 -translate-x-1/2 border border-border-strong bg-bg-deep px-3 py-2 text-center leading-tight',
+							!note.under && '-translate-y-full'
+						]}
+						style:left="{note.x}px"
+						style:top="{note.y}px"
+						aria-hidden="true"
+					>
+						{@render task(note.of)}
+					</div>
+				{/if}
 			</div>
-			<p class="m-0 text-sm text-orb-muted">
-				Where you’re from in real life, if you want to say. Other players only find out when you
-				raise your flag, and only those in the same system.
-			</p>
 		</section>
-
-		<section class="m-0 flex flex-col gap-3">
-			<h3 class="game-heading m-0">Licenses</h3>
-			<ul class="m-0 flex list-none flex-col gap-2 p-0">
-				{#each licenses as [id, license] (id)}
-					{@const held = holdings.licenses.includes(id)}
-					<li class={['game-item m-0 flex items-center gap-3', held && 'game-item-on']}>
-						<div class="min-w-0 flex-1">
-							<div class={['leading-tight', held ? 'text-white' : 'text-orb-muted']}>
-								{license.name}
-							</div>
-							<div class={['text-sm', held ? 'text-orb-highlight' : 'text-orb-muted']}>
-								{license.about}
-							</div>
-						</div>
-						<span class={['shrink-0', held ? 'text-white' : 'text-orb-muted']}>
-							{held ? 'Held' : whereFrom(license)}
-						</span>
-					</li>
-				{/each}
-			</ul>
-			<p class="m-0 text-sm text-orb-muted">Licenses are yours, whichever ship you fly.</p>
-		</section>
-	</div>
-
-	<section class="m-0 flex flex-col gap-3">
-		<h3 class="game-heading m-0">Languages</h3>
-		{#if met.length}
-			<ul class="m-0 grid list-none gap-2 p-0 md:grid-cols-2">
-				{#each met as { id, skill } (id)}
-					<li class={['game-item m-0 flex flex-col gap-2', skill > 0 && 'game-item-on']}>
-						<div class="flex items-baseline justify-between gap-3">
-							<span class="text-white">
-								{LANGUAGES[id].name}
-								<span class="text-sm text-orb-muted">· {speakers(id)}</span>
-							</span>
-							<span
-								class={[
-									'shrink-0 text-right tabular-nums',
-									skill ? 'text-white' : 'text-orb-muted'
-								]}
-							>
-								{skill ? `${skillName(skill)} · ${skill}%` : 'Only heard it'}
-							</span>
-						</div>
-						<Meter value={skill} most={LEARNING.most} />
-						<div class="text-sm text-orb-muted">{LANGUAGES[id].about}</div>
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<p class="m-0 text-orb-muted">
-				You haven’t come across any yet. Hail a few ships, or listen in at a bar.
-			</p>
-		{/if}
 		<p class="m-0 text-sm text-orb-muted">
-			You speak Common, and so do most people. Hail a ship and ask its crew to teach you some of
-			their language. From {LEARNING.speaks}% you can try to win people over in it, and the more you
-			know the better that goes.
+			Other pilots see your helmet in the list of who’s online.
 		</p>
-	</section>
-
-	<div class="grid gap-6 md:grid-cols-3">
-		{#each RECORD_GROUPS as { heading, counts } (heading)}
-			<section class="m-0 flex flex-col gap-3">
-				<h3 class="game-heading m-0">{heading}</h3>
-				<dl class="game-facts">
-					{#each counts as [id, label] (id)}
-						{@const amount = holdings.record[id] ?? 0}
-						<dt>{label}</dt>
-						<dd class="tabular-nums">
-							{CREDIT_COUNTS.has(id)
-								? formatCredits(amount)
-								: Math.round(amount).toLocaleString('en-US')}
-						</dd>
-					{/each}
-					{#if heading === 'Exploration'}
-						{#each surveyCounts(holdings.surveys) as { name, count } (name)}
-							<dt>{name}</dt>
-							<dd class="tabular-nums">{count}</dd>
-						{/each}
-					{/if}
-				</dl>
-			</section>
-		{/each}
 	</div>
 </div>
+
+<style>
+	.wardrobe {
+		grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+	}
+
+	.flag.flag {
+		justify-content: center;
+		padding: 0.25rem;
+	}
+
+	.swatch {
+		width: 100%;
+		height: 2.25rem;
+		padding: 0;
+		border: 1px solid var(--orb-border);
+		border-radius: 0;
+		background: none;
+		cursor: pointer;
+	}
+
+	.swatch:is(:hover, :focus-visible) {
+		border-color: white;
+		outline: none;
+	}
+
+	.swatch::-webkit-color-swatch-wrapper {
+		padding: 0;
+	}
+
+	.swatch::-webkit-color-swatch,
+	.swatch::-moz-color-swatch {
+		border: 0;
+		border-radius: 0;
+	}
+</style>
