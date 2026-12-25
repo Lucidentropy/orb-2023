@@ -4,6 +4,7 @@ import type { LinearColor, Planet } from '$lib/types/orbitalVelocity';
 import { ROCK_FRAGMENT, ROCK_UNIFORMS, ROCK_VERTEX, setRotation } from './asteroidRenderer';
 import { asteroidSteps, type AsteroidMesh } from './asteroids';
 import { compileInBackground } from './compileProgram';
+import { patchesFor } from './crop';
 import { colorLeft, type Sunlight } from './lighting';
 import type { Pause } from './pause';
 import type { Stage } from './stage';
@@ -232,7 +233,7 @@ export class MoonletRenderer {
 		const [cx, cy] = [planet.x - x, y - planet.y];
 
 		const shown: { one: Moonlet; at: Vec3; radius: number; lit: number }[] = [];
-		const box = { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity };
+		const circles: [number, number, number][] = [];
 		for (const one of this.listFor(planet)) {
 			const radius = one.radius * planet.radius;
 			if (radius * scale * 2 < SMALLEST) continue;
@@ -253,39 +254,34 @@ export class MoonletRenderer {
 			const along = at[0] * sun.from[0] + at[1] * sun.from[1] + at[2] * sun.from[2];
 			const off = Math.hypot(...at.map((part, i) => part - sun.from[i] * along));
 			shown.push({ one, at, radius, lit: along < 0 ? smoothstep(0.96, 1.03, off) : 1 });
-			box.left = Math.min(box.left, px - radius);
-			box.right = Math.max(box.right, px + radius);
-			box.bottom = Math.min(box.bottom, py - radius);
-			box.top = Math.max(box.top, py + radius);
+			circles.push([(px + w / 2) * scale, (h / 2 - py) * scale, radius * scale]);
 		}
 		if (!shown.length) return;
 
-		// Only the box they're in is drawn, in pixels from the view's top left.
-		const left = Math.max(0, Math.floor((box.left + w / 2) * scale) - 1);
-		const top = Math.max(0, Math.floor((h / 2 - box.top) * scale) - 1);
-		const columns = Math.min(stage.width, Math.ceil((box.right + w / 2) * scale) + 1) - left;
-		const rows = Math.min(stage.height, Math.ceil((h / 2 - box.bottom) * scale) + 1) - top;
-		if (columns <= 0 || rows <= 0) return;
-		const tall = stage.startPicture(columns, rows, true);
-		gl.viewport(-left, tall + top - stage.height, stage.width, stage.height);
-		gl.enable(gl.CULL_FACE);
-		gl.useProgram(this.program);
-		gl.uniform2f(uniforms.uHalfView, w / 2, h / 2);
-		gl.uniform3fv(uniforms.uSun, sun.from);
-		for (const { one, at, radius, lit } of shown) {
-			const shape = this.shapes[one.shape];
-			setRotation(this.rotation, one.axis, (one.phase + one.spin * seconds) % FULL_TURN);
-			gl.uniformMatrix3fv(uniforms.uRotation, false, this.rotation);
-			gl.uniform2f(uniforms.uCenter, cx + at[0] * planet.radius, cy + at[1] * planet.radius);
-			gl.uniform1f(uniforms.uRadius, radius);
-			// Nearer ones cover those further away.
-			gl.uniform1f(uniforms.uLayer, (-at[2] / moonlets.outer) * 0.6);
-			gl.uniform3fv(uniforms.uColor, one.color);
-			gl.uniform3f(uniforms.uSunColor, light[0] * lit, light[1] * lit, light[2] * lit);
-			gl.bindVertexArray(shape.vao);
-			gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
+		// Only the boxes they're in are drawn.
+		for (const { left, top, columns, rows, members } of patchesFor(stage, circles)) {
+			const tall = stage.startPicture(columns, rows, true);
+			gl.viewport(-left, tall + top - stage.height, stage.width, stage.height);
+			gl.enable(gl.CULL_FACE);
+			gl.useProgram(this.program);
+			gl.uniform2f(uniforms.uHalfView, w / 2, h / 2);
+			gl.uniform3fv(uniforms.uSun, sun.from);
+			for (const member of members) {
+				const { one, at, radius, lit } = shown[member];
+				const shape = this.shapes[one.shape];
+				setRotation(this.rotation, one.axis, (one.phase + one.spin * seconds) % FULL_TURN);
+				gl.uniformMatrix3fv(uniforms.uRotation, false, this.rotation);
+				gl.uniform2f(uniforms.uCenter, cx + at[0] * planet.radius, cy + at[1] * planet.radius);
+				gl.uniform1f(uniforms.uRadius, radius);
+				// Nearer ones cover those further away.
+				gl.uniform1f(uniforms.uLayer, (-at[2] / moonlets.outer) * 0.6);
+				gl.uniform3fv(uniforms.uColor, one.color);
+				gl.uniform3f(uniforms.uSunColor, light[0] * lit, light[1] * lit, light[2] * lit);
+				gl.bindVertexArray(shape.vao);
+				gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
+			}
+			stage.paint(columns, rows, left / scale, top / scale, columns / scale, rows / scale);
 		}
-		stage.paint(columns, rows, left / scale, top / scale, columns / scale, rows / scale);
 	}
 
 	dispose(): void {

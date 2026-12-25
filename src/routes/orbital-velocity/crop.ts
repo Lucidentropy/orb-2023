@@ -1,4 +1,7 @@
-import type { Stage } from './stage';
+import { pictureSide, type Stage } from './stage';
+
+/** The most small pictures that are still less work than one of the whole view. */
+const MOST_PATCHES = 8;
 
 /** The part of a square picture that's inside the view, in the picture's own pixels from its top left. */
 export interface Crop {
@@ -82,4 +85,67 @@ export function drawCrop(
 		columns * unit,
 		rows * unit
 	);
+}
+
+/** A box on the stage, in its pixels from the top left, and which of the things given are in it. */
+export interface Patch {
+	left: number;
+	top: number;
+	columns: number;
+	rows: number;
+	members: number[];
+}
+
+/**
+ * Sorts round things into boxes that don't touch, so each box can be a small picture of its own
+ * rather than all of them sharing one the size of the view. Each is its middle and radius in stage
+ * pixels. Gives one box of the whole view when that's less work.
+ */
+export function patchesFor(
+	stage: Stage,
+	circles: [x: number, y: number, radius: number][]
+): Patch[] {
+	const { width, height } = stage;
+	let boxes: { left: number; top: number; right: number; bottom: number; members: number[] }[] = [];
+	circles.forEach(([x, y, radius], i) => {
+		let box = {
+			left: Math.max(0, Math.floor(x - radius) - 1),
+			top: Math.max(0, Math.floor(y - radius) - 1),
+			right: Math.min(width, Math.ceil(x + radius) + 1),
+			bottom: Math.min(height, Math.ceil(y + radius) + 1),
+			members: [i]
+		};
+		if (box.right <= box.left || box.bottom <= box.top) return;
+		const touching = (other: typeof box) =>
+			other.left < box.right &&
+			box.left < other.right &&
+			other.top < box.bottom &&
+			box.top < other.bottom;
+		// Joining two boxes can make them reach a third.
+		for (let at = boxes.findIndex(touching); at >= 0; at = boxes.findIndex(touching)) {
+			const [other] = boxes.splice(at, 1);
+			box = {
+				left: Math.min(box.left, other.left),
+				top: Math.min(box.top, other.top),
+				right: Math.max(box.right, other.right),
+				bottom: Math.max(box.bottom, other.bottom),
+				members: [...other.members, ...box.members].sort((a, b) => a - b)
+			};
+		}
+		boxes.push(box);
+	});
+	const work = boxes.reduce(
+		(sum, { left, top, right, bottom }) =>
+			sum + (pictureSide(right - left, bottom - top) ?? Infinity) ** 2,
+		0
+	);
+	if (boxes.length > MOST_PATCHES || work > (width * height) / 2)
+		boxes = [{ left: 0, top: 0, right: width, bottom: height, members: circles.map((_, i) => i) }];
+	return boxes.map(({ left, top, right, bottom, members }) => ({
+		left,
+		top,
+		columns: right - left,
+		rows: bottom - top,
+		members
+	}));
 }

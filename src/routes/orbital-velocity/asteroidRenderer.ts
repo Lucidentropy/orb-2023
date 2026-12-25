@@ -6,6 +6,7 @@ import type { Asteroid, AsteroidField, StarSystem } from '$lib/types/orbitalVelo
 import { fieldClasses, asteroidSteps, scatterAsteroids } from './asteroids';
 import { compileInBackground } from './compileProgram';
 import { collide, type Body } from './collisions';
+import { patchesFor } from './crop';
 import { graphics } from './graphics';
 import { colorLeft, sunlightAt } from './lighting';
 import { SUN_GLSL, VIEW_TILT } from './view';
@@ -242,31 +243,47 @@ export class AsteroidRenderer {
 		if (!visible.length) return 0;
 
 		startGpu(gl, 'asteroids');
-		stage.startPicture(width, height, true);
-		gl.enable(gl.CULL_FACE);
-		gl.useProgram(this.program);
-		gl.uniform2f(uniforms.uHalfView, w / 2, h / 2);
+		const scale = width / w;
+		const patches = patchesFor(
+			stage,
+			visible.map((a) => {
+				const depth = a.depth ?? 1;
+				return [
+					(w / 2 + (a.x - x) * depth) * scale,
+					(h / 2 + (a.y - y) * depth) * scale,
+					a.radius * depth * scale
+				];
+			})
+		);
 		// The wall clock, so everyone sees a rock at about the same point in its turn.
 		const seconds = Date.now() / 1000;
-		for (const a of visible) {
-			const shape = this.shapes[a.shape];
-			setRotation(this.rotation, a.axis, (a.phase + a.spin * seconds) % (Math.PI * 2));
-			gl.uniformMatrix3fv(uniforms.uRotation, false, this.rotation);
-			const depth = a.depth ?? 1;
-			gl.uniform2f(uniforms.uCenter, (a.x - x) * depth, (y - a.y) * depth);
-			gl.uniform1f(uniforms.uRadius, a.radius * depth);
-			// Keeps rocks of different layers from cutting into each other where they overlap.
-			gl.uniform1f(uniforms.uLayer, depth < 1 ? 0.6 : depth > 1 ? -0.6 : 0);
-			gl.uniform3fv(uniforms.uColor, a.color);
-			const sun = sunlightAt(this.system, a);
-			gl.uniform3fv(uniforms.uSun, sun.from);
-			gl.uniform3fv(uniforms.uSunColor, colorLeft(sun));
-			gl.bindVertexArray(shape.vao);
-			gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
+		const fade = Math.min(1, (performance.now() - this.readyAt) / FADE_MS);
+		for (const { left, top, columns, rows, members } of patches) {
+			const tall = stage.startPicture(columns, rows, true);
+			gl.viewport(-left, tall + top - height, width, height);
+			gl.enable(gl.CULL_FACE);
+			gl.useProgram(this.program);
+			gl.uniform2f(uniforms.uHalfView, w / 2, h / 2);
+			for (const member of members) {
+				const a = visible[member];
+				const shape = this.shapes[a.shape];
+				setRotation(this.rotation, a.axis, (a.phase + a.spin * seconds) % (Math.PI * 2));
+				gl.uniformMatrix3fv(uniforms.uRotation, false, this.rotation);
+				const depth = a.depth ?? 1;
+				gl.uniform2f(uniforms.uCenter, (a.x - x) * depth, (y - a.y) * depth);
+				gl.uniform1f(uniforms.uRadius, a.radius * depth);
+				// Keeps rocks of different layers from cutting into each other where they overlap.
+				gl.uniform1f(uniforms.uLayer, depth < 1 ? 0.6 : depth > 1 ? -0.6 : 0);
+				gl.uniform3fv(uniforms.uColor, a.color);
+				const sun = sunlightAt(this.system, a);
+				gl.uniform3fv(uniforms.uSun, sun.from);
+				gl.uniform3fv(uniforms.uSunColor, colorLeft(sun));
+				gl.bindVertexArray(shape.vao);
+				gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
+			}
+			stage.alpha = fade;
+			stage.paint(columns, rows, left / scale, top / scale, columns / scale, rows / scale);
 		}
-
-		stage.alpha = Math.min(1, (performance.now() - this.readyAt) / FADE_MS);
-		stage.paint(width, height, 0, 0, w, h);
 		stage.alpha = 1;
 		finishGpu(gl);
 		return visible.length;

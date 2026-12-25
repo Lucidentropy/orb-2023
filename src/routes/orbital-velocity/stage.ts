@@ -7,6 +7,17 @@ import { Lights } from './lights';
 import { ShotModels } from './shotModels';
 
 const SAMPLES = 4;
+/**
+ * Sides of the square pictures that small things are drawn in. A graphics card takes as long over
+ * a picture as over all of what it's part of, so a small ship isn't drawn in one sized for the view.
+ */
+const PICTURE_SIDES = [256, 512, 1024];
+/** How many times the canvas's pixels a picture may have before it's made again to fit. */
+const ROOMY = 1.5;
+
+/** The side of the square that a picture this size is drawn in, or null if it's too large for one. */
+export const pictureSide = (columns: number, rows: number): number | null =>
+	PICTURE_SIDES.find((side) => columns <= side && rows <= side) ?? null;
 
 const IMAGE_VERTEX = `#version 300 es
 /** Left, top, right and bottom, where the output goes from -1 to 1. */
@@ -86,8 +97,9 @@ export class Stage {
 	readonly blasts: Blasts;
 	readonly shotModels: ShotModels;
 	private view: View = { scale: 1, left: 0, top: 0, alpha: 1 };
-	private models: Workbench | null = null;
-	private flats: Workbench | null = null;
+	/** One for each of `PICTURE_SIDES`, then one that grows to fit anything larger. */
+	private models: (Workbench | null)[] = [];
+	private flats: (Workbench | null)[] = [];
 	private bench: Workbench | null = null;
 	private image: WebGLProgram;
 	private at: Record<string, WebGLUniformLocation | null>;
@@ -159,9 +171,21 @@ export class Stage {
 	begin(scale: number, left = 0, top = 0): void {
 		this.view = { scale, left, top, alpha: 1 };
 		const { gl } = this;
+		if (!this.output) this.trim();
 		this.startFull();
 		gl.clearColor(0, 0, 0, 0);
 		gl.clear(gl.COLOR_BUFFER_BIT);
+	}
+
+	/** Lets go of pictures made for a much larger canvas, as after the resolution is turned down. */
+	private trim(): void {
+		const { width, height } = this.canvas;
+		for (const benches of [this.models, this.flats]) {
+			const large = benches[PICTURE_SIDES.length];
+			if (!large || large.width * large.height <= width * height * ROOMY) continue;
+			this.discard(large);
+			benches[PICTURE_SIDES.length] = null;
+		}
 	}
 
 	/** Runs `draw`, then puts the place, scale and alpha back. */
@@ -230,19 +254,21 @@ export class Stage {
 		const { gl } = this;
 		this.reset();
 		const samples = models && graphics.smoothing ? SAMPLES : 0;
-		const old = models ? this.models : this.flats;
+		const benches = models ? this.models : this.flats;
+		const side = pictureSide(columns, rows);
+		const slot = side ? PICTURE_SIDES.indexOf(side) : PICTURE_SIDES.length;
+		const old = benches[slot];
 		let bench = old;
 		if (!old || old.width < columns || old.height < rows || old.samples !== samples) {
 			const grown = old?.samples === samples ? old : null;
 			if (old) this.discard(old);
 			bench = this.build(
-				Math.max(columns, grown?.width ?? 0),
-				Math.max(rows, grown?.height ?? 0),
+				side ?? Math.max(columns, grown?.width ?? 0),
+				side ?? Math.max(rows, grown?.height ?? 0),
 				samples,
 				models
 			);
-			if (models) this.models = bench;
-			else this.flats = bench;
+			benches[slot] = bench;
 		}
 		this.bench = bench;
 		const { smooth, plain, height } = bench!;
