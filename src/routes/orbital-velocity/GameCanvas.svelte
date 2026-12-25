@@ -1995,7 +1995,8 @@
 		};
 		const register: HailOption = {
 			label: 'Register · free',
-			title: 'Hector stops asking.',
+			icon: 'held',
+			note: 'Hector stops asking',
 			action: () => {
 				hector.register();
 				answer(HECTOR_SAYS.registered);
@@ -3919,7 +3920,8 @@
 		if (blocked && !licenseMissing('ports', place.id, holdings.licenses))
 			options.push({
 				label: `Pay for clearance · ${formatCredits(portBribe(place, shipClass))}`,
-				title: 'They let you land for the rest of the day.',
+				icon: 'valuables',
+				note: 'Good for the rest of the day',
 				action: () => ask({ type: 'bribe', port: place.id })
 			});
 		if (blocked && faction && !licenseMissing('ports', place.id, holdings.licenses))
@@ -3929,11 +3931,15 @@
 		if (pays)
 			options.push({
 				label: 'Stop taking tribute',
+				icon: 'standing',
+				note: `It pays you ${formatCredits(tributeOf(place))} a day`,
 				action: () => ask({ type: 'tribute', port: place.id, step: 'release' })
 			});
 		else if (place.kind === 'station' && !fighting)
 			options.push({
 				label: 'Demand tribute',
+				icon: 'standing',
+				note: `Beat ${wavesOf(place)} waves of defenders first`,
 				title: `It sends out ${wavesOf(place)} waves of defenders. Beat them all without landing or losing power, and it pays you ${formatCredits(tributeOf(place))} a day.`,
 				action: () => {
 					const why = cantDemand(place, holdings, ratingOf(holdings.record).level);
@@ -3986,20 +3992,23 @@
 		if (booty.credits && left('credits'))
 			options.push({
 				label: `Take ${formatCredits(plunderedCredits(booty.credits, holdings.crew, ownShip.shipClass))}`,
+				icon: 'valuables',
 				action: take('credits')
 			});
 		if (booty.cargo && left('cargo') && !robbed.has(id))
 			options.push({
 				label: `Take ${cargoLine(booty.cargo).toLowerCase()}`,
+				icon: 'cargo',
 				action: take('cargo')
 			});
 		if (left('fuel'))
 			options.push({
 				label: `Take ${booty.fuel / JUMP_FUEL} jumps of fuel`,
+				icon: 'liquids',
 				action: take('fuel')
 			});
 		if (booty.rounds && left('ammo') && magazinesOf(ownShip).length)
-			options.push({ label: 'Take ammunition', action: take('ammo') });
+			options.push({ label: 'Take ammunition', icon: 'weapons', action: take('ammo') });
 		return options;
 	}
 
@@ -4046,6 +4055,8 @@
 		return [
 			{
 				label: `Speak ${LANGUAGES[language].name} · ${Math.round(odds * 100)}%`,
+				icon: 'talk',
+				note: 'It may win them over. You get one try',
 				title: 'The more of it you know, the likelier it goes down well. You get one try.',
 				action: () => {
 					spokenTo.add(to);
@@ -4068,6 +4079,8 @@
 		)
 			options.push({
 				label: voiceFor(id)?.common === 'fluent' ? `Ask for some ${name}` : 'Ask for a translation',
+				icon: 'talk',
+				note: `You pick up a bit of ${name}`,
 				title: `They explain what they’re saying, and you pick up a bit of ${name}. Each ship teaches you once.`,
 				action: () => {
 					taughtBy.add(id);
@@ -4083,6 +4096,8 @@
 		)
 			options.push({
 				label: waiting === 1 ? 'Show them a note' : `Show them ${waiting} notes`,
+				icon: 'notes',
+				note: `They put ${waiting === 1 ? 'it' : 'them'} into Common for you`,
 				title: `They put your notes in ${name} into Common, and you pick up some of it along the way. Each ship does this once.`,
 				action: () => {
 					translatedBy.add(id);
@@ -4107,6 +4122,8 @@
 							? [
 									{
 										label: `Pay them off · ${formatCredits(shipBribe(ship.shipClass))}`,
+										icon: 'valuables' as const,
+										note: 'They leave you alone for a while',
 										title: 'They break off, and so do the others with them, for a while.',
 										action: pay('bribe')
 									}
@@ -4119,16 +4136,22 @@
 		if (condition.fuel <= fuelCapacityOf(ownShip) - JUMP_FUEL)
 			options.push({
 				label: `Buy a jump of fuel · ${formatCredits(LAW.fuel)}`,
+				icon: 'liquids',
+				note: 'They pump it across',
 				action: pay('fuel')
 			});
 		if (condition.health < condition.hull * 0.98)
 			options.push({
 				label: `Ask for repairs · ${formatCredits(repairsCost(shipClass))}`,
+				icon: 'equipmentSpare',
+				note: 'They patch up your hull',
 				action: pay('repairs')
 			});
 		if (!robbed.has(id))
 			options.push({
 				label: 'Demand their cargo',
+				icon: 'cargo',
+				note: 'They may shoot instead',
 				title:
 					'A bigger ship and a name for fighting make them likelier to hand it over. Warships never do, and whoever refuses may shoot.',
 				action: () => demandCargo(id)

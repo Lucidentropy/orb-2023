@@ -50,8 +50,8 @@
 		<StatusIcon icon="notes" class="size-20 text-orb-subtle opacity-50" />
 		<p class="m-0 max-w-prose text-orb-muted">
 			No notes. When someone in a bar says something you could use, or something you can’t
-			understand, click it to write it down. The same goes for letters and for ships that answer a
-			hail.
+			understand, click it to write it down. The same goes for letters, and for answers to a hail in
+			another language.
 		</p>
 	</div>
 {:else}

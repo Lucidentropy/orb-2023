@@ -225,7 +225,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Notes',
-				'Click a letter, something said in a bar or an answer to a hail to write it down. It goes on the Notes tab of your status.'
+				'Click a letter, something said in a bar or an answer to a hail in another language to write it down. It goes on the Notes tab of your status.'
 			],
 			[
 				'Factions',

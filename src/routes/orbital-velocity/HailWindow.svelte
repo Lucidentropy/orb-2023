@@ -1,11 +1,15 @@
 <script lang="ts" module>
 	import type { MissionOffer, PilotHelmet, SystemObject } from '$lib/types/orbitalVelocity';
 	import type { Voice } from '$lib/types/ovLanguages';
+	import type { StatusIconId } from './ui/StatusIcon.svelte';
 
 	/** Something to say to whoever answered, or to do aboard a ship. */
 	export interface HailOption {
 		label: string;
-		/** What it does, for the tooltip. */
+		icon?: StatusIconId;
+		/** What comes of it, in a few words. */
+		note?: string;
+		/** The same in full, for the tooltip. */
 		title?: string;
 		action: () => void;
 	}
@@ -50,12 +54,14 @@
 </script>
 
 <script lang="ts">
-	import { heard, LANGUAGES, skillName } from '$lib/data/orbitalVelocity/languages';
+	import { heard, LANGUAGES, LEARNING, skillName } from '$lib/data/orbitalVelocity/languages';
 	import { hailNoteId } from '$lib/data/orbitalVelocity/notes';
 	import type { PilotHoldings } from '$lib/types/orbitalVelocity';
 	import MissionOfferCard from './MissionOfferCard.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
+	import Meter from './ui/Meter.svelte';
 	import PilotShot from './ui/PilotShot.svelte';
+	import StatusIcon from './ui/StatusIcon.svelte';
 	import WriteDown from './ui/WriteDown.svelte';
 
 	interface Props {
@@ -105,6 +111,8 @@
 
 	/** Someone answered, rather than a gate or whoever is aboard a wreck. */
 	let answered = $derived((!!hail.helmet || !!hail.port) && !hail.boarded);
+	/** Small talk in plain Common isn't worth a note. */
+	let foreign = $derived(words.some((word) => word.foreign));
 	let noteId = $derived(hailNoteId({ from: hail.name, said: hail.text }));
 	let kept = $derived(notes.some(({ id }) => id === noteId));
 
@@ -114,6 +122,45 @@
 	function withoutTake(label: string) {
 		const what = label.replace(/^Take /, '');
 		return what[0].toUpperCase() + what.slice(1);
+	}
+
+	interface Choice extends HailOption {
+		id: string;
+		/** On the right: a price, a chance or what it weighs. */
+		worth?: string;
+		/** Why it can't be picked, if it can't. */
+		why?: string | null;
+	}
+
+	let choices = $derived<Choice[]>([
+		...options.map((option) => {
+			const [what, worth] = option.label.split(' · ');
+			const label = hail.boarded ? withoutTake(what) : what;
+			return { ...option, id: option.label, label, worth };
+		}),
+		...loot.map(
+			({ id, name, tons, why, take }): Choice => ({
+				id,
+				label: name,
+				icon: 'equipmentSpare',
+				worth: `${tons} t`,
+				why,
+				action: take
+			})
+		)
+	]);
+
+	/** The number of a choice picks it. */
+	function onKey(event: KeyboardEvent) {
+		if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+		if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
+			return;
+		const wanted = Number(/^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1]);
+		const choice = choices[wanted - 1];
+		if (!choice) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (!choice.why) choice.action();
 	}
 
 	const SIZE = 96;
@@ -132,21 +179,7 @@
 			>{:else}{text}{/if}{/each}”
 {/snippet}
 
-{#snippet row(name: string, tons: string, why: string | null, label: string, take: () => void)}
-	<li class="game-item m-0 flex items-center gap-3 py-1.5">
-		<span class="min-w-0 flex-1 leading-tight">
-			<span class="text-white">{name}</span>
-			{#if tons}<span class="ml-1 text-sm text-orb-muted">{tons}</span>{/if}
-			{#if why}<span class="block text-sm text-(--orb-warning)">{why}</span>{/if}
-		</span>
-		<button
-			class="game-btn-secondary game-btn-small"
-			aria-label={label}
-			disabled={!!why}
-			onclick={take}>Take</button
-		>
-	</li>
-{/snippet}
+<svelte:window onkeydowncapture={onKey} />
 
 <GameWindow title={hail.name} kicker={hail.detail} size="small" {onclose}>
 	<div class="flex flex-wrap items-start gap-3 sm:flex-nowrap sm:gap-4">
@@ -159,54 +192,70 @@
 			{@attach draw}
 		></canvas>
 		<div class="flex min-w-0 basis-full flex-col gap-2 sm:flex-1 sm:basis-0" role="status">
-			<div class="text-lg leading-snug text-white">
-				{#if answered}
+			<div class="text-xl leading-snug text-white">
+				{#if answered && (foreign || kept)}
 					<WriteDown {kept} {onkeep}>{@render said()}</WriteDown>
 				{:else}
-					{@render said()}
+					<p class="m-0 border-l-2 border-orb-highlight pl-4">{@render said()}</p>
 				{/if}
 			</div>
-			{#if hail.translated && words.some(({ foreign }) => foreign)}
-				<p class="m-0 text-orb-highlight">It means “{hail.text}”</p>
-			{/if}
-			{#if hail.note}
-				<p class="m-0 text-orb-highlight">{hail.note}</p>
+			{#if hail.translated && foreign}
+				<p class="m-0 pl-4.5 text-orb-highlight">It means “{hail.text}”</p>
 			{/if}
 			{#if hail.voice}
-				<p class="m-0 text-sm text-pretty text-orb-muted">
-					Speaks {LANGUAGES[hail.voice.language].name}, {COMMON[hail.voice.common]}. Your
-					{LANGUAGES[hail.voice.language].name}: {skillName(skill).toLowerCase()}, {skill}%.
-				</p>
+				{@const { name } = LANGUAGES[hail.voice.language]}
+				<div class="mt-auto text-sm text-orb-muted">
+					<p class="m-0">Speaks {name}, {COMMON[hail.voice.common]}</p>
+					<div class="flex items-center gap-2">
+						<span>Your {name}: {skillName(skill).toLowerCase()}</span>
+						<div class="max-w-32 flex-1"><Meter value={skill} most={LEARNING.most} /></div>
+						<span class="tabular-nums">{skill}%</span>
+					</div>
+				</div>
 			{/if}
 		</div>
 	</div>
-	{#if hail.boarded && (options.length || loot.length)}
-		<h3 class="game-heading mt-1">Aboard</h3>
-		<ul class="m-0 grid list-none gap-1.5 p-0 sm:grid-cols-2">
-			{#each options as { label, action } (label)}
-				{@render row(withoutTake(label), '', null, label, action)}
-			{/each}
-			{#each loot as { id, name, tons, why, take } (id)}
-				{@render row(name, why ? '' : `${tons} t`, why, `Take the ${name}`, take)}
-			{/each}
-		</ul>
-		{#if loot.length}
-			<p class="m-0 text-sm text-orb-muted">
-				Equipment goes in your hold. An outfitter can fit it, store it or buy it.
-			</p>
-		{/if}
-	{:else if options.length}
-		<ul class="game-rule m-0 grid list-none gap-1.5 p-0 pt-3 sm:grid-cols-2">
-			{#each options as { label, title, action } (label)}
-				{@const [what, price] = label.split(' · ')}
-				<li class="m-0">
-					<button class="game-tile h-full justify-between" {title} onclick={action}>
-						<span class="text-white">{what}</span>
-						{#if price}<span class="shrink-0 tabular-nums">{price}</span>{/if}
-					</button>
-				</li>
-			{/each}
-		</ul>
+	{#if hail.note}
+		<p class="game-item game-item-on m-0 text-white" role="status">{hail.note}</p>
+	{/if}
+	{#if choices.length}
+		<section class="flex flex-col gap-1.5">
+			{#if hail.boarded}<h3 class="game-heading mb-1">What you can take</h3>{/if}
+			<ul class="m-0 grid list-none gap-1.5 p-0 sm:grid-cols-2">
+				{#each choices as { id, label, icon, note, title, worth, why, action }, at (id)}
+					<li class="m-0">
+						<button
+							class="game-tile h-full disabled:opacity-100!"
+							{title}
+							disabled={!!why}
+							onclick={action}
+						>
+							{#if icon}<StatusIcon {icon} class={['size-6', why && 'opacity-50']} />{/if}
+							<span class="min-w-0 flex-1">
+								<span
+									class={[
+										'game-text block text-lg leading-tight',
+										why ? 'text-orb-subtle' : 'text-white'
+									]}>{label}</span
+								>
+								{#if why || note}
+									<span class={['block text-sm', why ? 'text-(--orb-warning)' : 'text-orb-muted']}
+										>{why ?? note}</span
+									>
+								{/if}
+							</span>
+							{#if worth && !why}<span class="shrink-0 tabular-nums">{worth}</span>{/if}
+							{#if at < 9 && !why}<kbd class="game-key max-md:hidden">{at + 1}</kbd>{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
+			{#if loot.length}
+				<p class="m-0 text-sm text-orb-muted">
+					Equipment goes in your hold. An outfitter can fit it, store it or buy it.
+				</p>
+			{/if}
+		</section>
 	{/if}
 	{#if hail.offer}
 		{@const offer = hail.offer}

@@ -76,13 +76,14 @@ describe('Mail', () => {
 		assert.match(html, /New/);
 		assert.doesNotMatch(screen([{ id: 'welcome', day: 1, read: true }]), /New/);
 	});
-	test('an answered hail offers to be written down, until it is', () => {
-		const hail = { id: 'x', name: 'Skiff', detail: 'Trader', text: 'Hello.', port: {} };
-		const hailed = (notes, more) => {
+	test('an answered hail in another language offers to be written down, until it is', () => {
+		const voice = { language: 'gutter', common: 'none' };
+		const hail = { id: 'x', name: 'Skiff', detail: 'Trader', text: 'Hello.', port: {}, voice };
+		const hailed = (notes, more, languages = {}) => {
 			const props = {
 				hail: { ...hail, ...more },
 				day: 1,
-				languages: {},
+				languages,
 				notes,
 				loot: [],
 				why: null
@@ -94,6 +95,9 @@ describe('Mail', () => {
 		assert.match(hailed([hailNote]), /In your notes/);
 		assert.doesNotMatch(hailed([hailNote]), /Write it down/);
 		assert.doesNotMatch(hailed([], { port: undefined }), /Write it down/);
+		assert.doesNotMatch(hailed([], { voice: null }), /Write it down/);
+		assert.doesNotMatch(hailed([], { voice: { ...voice, common: 'fluent' } }), /Write it down/);
+		assert.doesNotMatch(hailed([], {}, { gutter: 100 }), /Write it down/);
 	});
 });
 
