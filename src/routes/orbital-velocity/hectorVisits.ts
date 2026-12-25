@@ -1,6 +1,7 @@
 import {
 	HECTOR_CALL,
 	HECTOR_CHASE,
+	HECTOR_FOLLOW,
 	HECTOR_REACH,
 	HECTOR_WAIT
 } from '$lib/data/orbitalVelocity/hector';
@@ -8,24 +9,32 @@ import {
 /** Kept in this browser only, as registering is a joke and not part of a pilot's save. */
 const STORAGE_KEY = 'orbital-velocity-hector';
 const DAY_MS = 24 * 3600_000;
+const SAVE_EVERY = 60;
 
 const between = ([low, high]: [number, number]) => low + Math.random() * (high - low);
+const waitFor = (wait: keyof typeof HECTOR_WAIT) => between(HECTOR_WAIT[wait]) * 3600;
 
 interface Trial {
 	/** When the trial started, in milliseconds since 1970. */
 	since: number;
 	registered: boolean;
+	/** Seconds of quiet flying until her next visit. */
+	wait: number;
 }
 
 function stored(): Trial {
 	try {
 		const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
 		if (Number.isFinite(saved?.since))
-			return { since: saved.since, registered: saved.registered === true };
+			return {
+				since: saved.since,
+				registered: saved.registered === true,
+				wait: Number.isFinite(saved.wait) ? saved.wait : waitFor('first')
+			};
 	} catch {
 		// Then the trial starts today.
 	}
-	return { since: Date.now(), registered: false };
+	return { since: Date.now(), registered: false, wait: waitFor('first') };
 }
 
 /** What Hector does next: drop into the system, call the pilot, or leave for one of three reasons. */
@@ -38,8 +47,9 @@ export class HectorVisits {
 	private trial = stored();
 	private phase: 'away' | 'coming' | 'calling' = 'away';
 	/** Seconds left of whichever phase it is. */
-	private left = between(HECTOR_WAIT.first);
+	private left = this.trial.wait;
 	private talked = false;
+	private followed = false;
 
 	/** Set while she has been sent for and hasn't come yet. */
 	summoned = false;
@@ -78,9 +88,9 @@ export class HectorVisits {
 		this.left = 0;
 	}
 
-	/** The pilot left the system. If Hector hadn't had her say yet, she comes after them. */
+	/** The pilot left the system. If Hector hadn't had her say yet, she comes after them once. */
 	leftSystem(): void {
-		if (this.phase !== 'away') this.leave(this.talked ? 'again' : 'soon');
+		if (this.phase !== 'away') this.leave(!this.talked);
 	}
 
 	/**
@@ -94,19 +104,23 @@ export class HectorVisits {
 		if (this.phase === 'away') {
 			if (!free || this.registered) return null;
 			this.left -= dt;
-			if (this.left > 0) return null;
+			if (this.left > 0) {
+				if (!this.followed && this.trial.wait - this.left >= SAVE_EVERY) this.keepWait(this.left);
+				return null;
+			}
 			this.summoned = false;
+			this.keepWait(waitFor('again'));
 			this.phase = 'coming';
 			this.left = HECTOR_CHASE;
 			this.talked = false;
 			return 'arrive';
 		}
 		if (distance === null) {
-			this.leave(this.talked ? 'again' : 'soon');
+			this.leave(!this.talked);
 			return null;
 		}
 		if (talking) return null;
-		if (this.talked) return this.leave('again', 'answered');
+		if (this.talked) return this.leave(false, 'answered');
 		this.left -= dt;
 		if (this.phase === 'coming' && distance < HECTOR_REACH) {
 			this.phase = 'calling';
@@ -114,13 +128,19 @@ export class HectorVisits {
 			return 'call';
 		}
 		if (this.left > 0) return null;
-		return this.phase === 'coming' ? this.leave('soon', 'lost') : this.leave('again', 'ignored');
+		return this.phase === 'coming' ? this.leave(true, 'lost') : this.leave(false, 'ignored');
 	}
 
-	private leave(wait: keyof typeof HECTOR_WAIT, cue: HectorCue | null = null): HectorCue | null {
+	private leave(missed: boolean, cue: HectorCue | null = null): HectorCue | null {
 		this.phase = 'away';
-		this.left = between(HECTOR_WAIT[wait]);
+		this.followed = missed && !this.followed;
+		this.left = this.followed ? between(HECTOR_FOLLOW) : this.trial.wait;
 		return cue;
+	}
+
+	private keepWait(wait: number): void {
+		this.trial.wait = wait;
+		this.save();
 	}
 
 	private save(): void {

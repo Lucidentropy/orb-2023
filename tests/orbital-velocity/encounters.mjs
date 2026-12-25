@@ -28,7 +28,7 @@ const { effectsOf } = await data('outfits');
 const { orbitalVelocity } = await server('orbitalVelocity');
 
 const hectorVisits = await page('hectorVisits.ts');
-const { HECTOR_CALL, HECTOR_CHASE } = await data('hector');
+const { HECTOR_CALL, HECTOR_CHASE, HECTOR_FOLLOW, HECTOR_WAIT } = await data('hector');
 const { NpcCombat } = await page('npcCombat.ts');
 const { SPECIAL_PILOTS } = await data('specialPilots');
 const { WEAPONS } = await data('weapons');
@@ -644,6 +644,36 @@ describe('Cap’n Hector', () => {
 		ignored.step(0.1, { ...quiet, distance: 300 });
 		assert.equal(ignored.step(HECTOR_CALL, { ...quiet, distance: 300 }), 'ignored');
 		assert.equal(summoned().step(HECTOR_CHASE, { ...quiet, distance: 5000 }), 'lost');
+	});
+	test('follows a pilot who gets away once, then stays away for hours', () => {
+		const visits = summoned();
+		visits.leftSystem();
+		assert.equal(visits.step(1, quiet), null);
+		assert.equal(visits.step(HECTOR_FOLLOW[1], quiet), 'arrive');
+		visits.leftSystem();
+		assert.equal(visits.step(HECTOR_WAIT.again[0] * 3600 - 1, quiet), null);
+		assert.equal(visits.step(HECTOR_WAIT.again[1] * 3600, quiet), 'arrive');
+	});
+	test('counts the wait across page loads', (t) => {
+		const kept = new Map();
+		const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+		Object.defineProperty(globalThis, 'localStorage', {
+			configurable: true,
+			value: {
+				getItem: (key) => kept.get(key) ?? null,
+				setItem: (key, text) => kept.set(key, text)
+			}
+		});
+		t.after(() => {
+			if (before) Object.defineProperty(globalThis, 'localStorage', before);
+			else delete globalThis.localStorage;
+		});
+		const hour = 3600;
+		const [soonest, latest] = HECTOR_WAIT.first;
+		for (let i = 0; i < soonest * 2 - 1; i++)
+			assert.equal(new HectorVisits().step(hour / 2, quiet), null);
+		assert.equal(new HectorVisits().step((latest - soonest + 0.5) * hour, quiet), 'arrive');
+		assert.equal(new HectorVisits().step(HECTOR_WAIT.again[0] * hour - 1, quiet), null);
 	});
 	test('never comes back once the pilot has registered', () => {
 		const visits = new HectorVisits();

@@ -13,17 +13,17 @@ export const RARITIES: Record<RarityId, Rarity> = {
 	common: { name: 'Common', chance: 1, description: 'Turns up like any other named pilot.' },
 	rare: {
 		name: 'Rare',
-		chance: 0.25,
+		chance: 0.05,
 		description: 'Most players will have seen them, but nobody could find them on purpose.'
 	},
 	mythical: {
 		name: 'Mythical',
-		chance: 0.04,
+		chance: 0.01,
 		description: 'Quite rare. Anyone who has played for a long time should have seen them once.'
 	},
 	'time-lost': {
 		name: 'Time-Lost',
-		chance: 0.004,
+		chance: 0.002,
 		description: 'So rare that most will never see them, and the lucky ones only once.'
 	},
 	never: { name: 'Never', chance: 0, description: 'Never picked to turn up.' }

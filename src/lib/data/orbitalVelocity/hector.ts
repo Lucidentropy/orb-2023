@@ -4,12 +4,13 @@ export const HECTOR = 'capn-hector';
 /** Days of the trial that Cap'n Hector keeps count of. */
 export const TRIAL_DAYS = 30;
 
-/** Seconds of quiet flying before Hector first turns up, before the next time, and after losing the pilot. */
-export const HECTOR_WAIT: Record<'first' | 'again' | 'soon', [number, number]> = {
-	first: [300, 600],
-	again: [1200, 2400],
-	soon: [20, 45]
+/** Hours of quiet flying before Hector first turns up and before the next time. */
+export const HECTOR_WAIT: Record<'first' | 'again', [number, number]> = {
+	first: [2, 4],
+	again: [6, 12]
 };
+/** Seconds before she comes after a pilot who got away, which she does once a visit. */
+export const HECTOR_FOLLOW: [number, number] = [20, 45];
 /** How far off Hector drops out of hyperspace, and how close she comes before she calls, in pixels. */
 export const HECTOR_DISTANCE = 1500;
 export const HECTOR_REACH = 650;
