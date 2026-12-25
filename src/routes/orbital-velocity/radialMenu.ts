@@ -22,6 +22,12 @@ export const RADIAL_ICONS = {
 	escorts: 'M12 2l4 9-4-2-4 2zM5 12l4 9-4-2-4 2zM19 12l4 9-4-2-4 2z',
 	aim: 'M11 1h2v4.1A7 7 0 0 1 18.9 11H23v2h-4.1A7 7 0 0 1 13 18.9V23h-2v-4.1A7 7 0 0 1 5.1 13H1v-2h4.1A7 7 0 0 1 11 5.1zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
 	flag: 'M4 2h2v1h14l-3 5 3 5H6v9H4z',
+	sliders:
+		'M3 5h8v2H3zM12 3h3v6h-3zM16 5h5v2h-5zM3 11h3v2H3zM7 9h3v6H7zM11 11h10v2H11zM3 17h11v2H3zM15 15h3v6h-3zM19 17h2v2h-2z',
+	flask: 'M8 2h8v2h-1v5l6 11v2H3v-2l6-11V4H8zM11 4v5.5L7.7 15.5h8.6L13 9.5V4z',
+	ship: 'M12 2l7 19-7-4-7 4z',
+	system:
+		'M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z',
 	more: 'M3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4z'
 };
 

@@ -4,8 +4,6 @@
 
 	interface Props {
 		items: RadialItem[];
-		/** Where to put it, in pixels from the view's top left, or null for the middle. */
-		at: { x: number; y: number } | null;
 		/** The key that opened it. Letting go of it uses what's pointed at. */
 		key: string;
 		/** Whether that key is still down. */
@@ -14,18 +12,17 @@
 		onclose: () => void;
 	}
 
-	let { items, at, key, held, onclose }: Props = $props();
+	let { items, key, held, onclose }: Props = $props();
 
-	/** Milliseconds after which letting go of the key closes the menu, rather than leaving it open. */
+	/** Milliseconds after which letting go of the key uses what's pointed at or closes the menu. */
 	const HOLD_MS = 300;
 	/** Pixels the pointer moves before it points at anything, as it may start out over the ring. */
 	const NUDGE = 10;
-	const MARGIN = RING.outer + 8;
 
 	let width = $state(0);
 	let height = $state(0);
-	let x = $derived(within(at?.x, width));
-	let y = $derived(within(at?.y, height));
+	let x = $derived(width / 2);
+	let y = $derived(height / 2);
 	let opened = $state.raw<RadialItem[]>([]);
 	let ring = $derived(fitted(opened.at(-1)?.items ?? items));
 	let places = $derived(placesFor(ring.length));
@@ -39,11 +36,6 @@
 		holding = held;
 		since = performance.now();
 	});
-
-	function within(place: number | undefined, room: number) {
-		if (place === undefined || room < MARGIN * 2) return room / 2;
-		return Math.max(MARGIN, Math.min(place, room - MARGIN));
-	}
 
 	function under({ offsetX, offsetY }: MouseEvent) {
 		const place = placeAt(offsetX - x, offsetY - y, places);
@@ -99,8 +91,9 @@
 	function onkeyup(event: KeyboardEvent) {
 		if (!holding || event.key.toLowerCase() !== key) return;
 		holding = false;
+		if (performance.now() - since <= HOLD_MS) return;
 		if (pointed) pick(lit);
-		else if (performance.now() - since > HOLD_MS) onclose();
+		else onclose();
 	}
 </script>
 

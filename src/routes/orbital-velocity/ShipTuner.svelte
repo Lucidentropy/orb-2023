@@ -49,6 +49,7 @@
 		inline?: boolean;
 		/** The test ships, shown in a tab of their own. */
 		tests?: Snippet;
+		onclose?: () => void;
 	}
 
 	let {
@@ -59,7 +60,8 @@
 		faction,
 		onfaction,
 		inline = false,
-		tests
+		tests,
+		onclose
 	}: Props = $props();
 
 	const keysOf = <T extends object>(record: T) => Object.keys(record) as (keyof T)[];
@@ -112,6 +114,7 @@
 	title="Tune ship"
 	noun="ship"
 	{inline}
+	{onclose}
 	options={Object.values(SHIPS)}
 	selected={shipClass}
 	onselect={(id) => {

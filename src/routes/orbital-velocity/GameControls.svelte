@@ -98,7 +98,7 @@
 				{
 					keys: ['X'],
 					action:
-						'Cast a fishing line toward the mouse, if you have a fishing rig fitted. Click the bobber when something drags it off.'
+						'Cast a fishing line toward the mouse, if you have a fishing rig fitted. From the Q ring, you click where to cast it. Click the bobber when something drags it off.'
 				}
 			]
 		},

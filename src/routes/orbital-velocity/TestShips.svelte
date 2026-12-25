@@ -14,9 +14,10 @@
 		/** Whether Space fires every weapon in the game in turn, one each time it's held. */
 		cycling: boolean;
 		oncycle: (on: boolean) => void;
+		onclose?: () => void;
 	}
 
-	let { ship, onpick, alone = false, cycling, oncycle }: Props = $props();
+	let { ship, onpick, alone = false, cycling, oncycle, onclose }: Props = $props();
 
 	const tests = TEST_SHIPS.map((test) => ({ test, fit: testShipFit(test) }));
 
@@ -67,7 +68,17 @@
 
 {#if alone}
 	<div class="game-frame game-sidebar flex flex-col" role="region" aria-label="Change ship">
-		<h2 class="game-title game-title-small">Change ship</h2>
+		<div class="flex items-center justify-between gap-2">
+			<h2 class="game-title game-title-small">Change ship</h2>
+			{#if onclose}
+				<button
+					class="game-btn-secondary game-btn-icon"
+					aria-label="Close"
+					title="Close"
+					onclick={onclose}>✕</button
+				>
+			{/if}
+		</div>
 		<div class="game-streak mb-3" aria-hidden="true"></div>
 		<div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-2">
 			{@render grid()}

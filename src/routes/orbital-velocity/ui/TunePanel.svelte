@@ -19,6 +19,8 @@
 		onrandomize?: () => void;
 		/** Part of the page around it, rather than a panel at the side of the game. */
 		inline?: boolean;
+		/** Closes the panel at the side of the game. */
+		onclose?: () => void;
 		children: Snippet;
 	}
 
@@ -35,6 +37,7 @@
 		onreset,
 		onrandomize,
 		inline = false,
+		onclose,
 		children
 	}: Props = $props();
 
@@ -73,7 +76,17 @@
 	{#if inline}
 		<h3 class="game-heading mb-3">{title}</h3>
 	{:else}
-		<h2 class="game-title game-title-small">{title}</h2>
+		<div class="flex items-center justify-between gap-2">
+			<h2 class="game-title game-title-small">{title}</h2>
+			{#if onclose}
+				<button
+					class="game-btn-secondary game-btn-icon"
+					aria-label="Close"
+					title="Close"
+					onclick={onclose}>✕</button
+				>
+			{/if}
+		</div>
 		<div class="game-streak mb-3" aria-hidden="true"></div>
 	{/if}
 	{#if options.length > 1}<div class="mb-3 flex gap-1">

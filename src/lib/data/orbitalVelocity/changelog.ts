@@ -11,6 +11,8 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.66',
 		date: '2026-12-24',
 		changes: [
+			'The Q menu always opens in the middle of the view. Cast line in it, and the Cast button on phones, wait for you to pick the spot.',
+			'For testers, Change ship is under Tester in the Q menu now, while you’re flying.',
 			'Landing looks different. You see the planet from its landing field with your ship on the pad, and every planet has its own view. Stations are shown up close.',
 			'The places to visit in a port are grouped, and each has a number key. Missions are at the Mission center, and mail, licenses and pardons are together at the Port authority.',
 			'If a ship is changed and can’t hold everything you’d fitted, what doesn’t fit goes into your storage instead of disappearing. You get a message about it the next time you play.',

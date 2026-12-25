@@ -633,6 +633,7 @@
 		| 'outfitting'
 		| 'helmets'
 		| 'ship'
+		| 'tests'
 		| 'system'
 		| 'hail'
 		| 'report'
@@ -659,16 +660,18 @@
 	/** Whether the map of the system the pilot is in is open. */
 	let localMapOpen = $state(false);
 	let radial = $state.raw<{
-		at: { x: number; y: number } | null;
 		items: RadialItem[];
 		held: boolean;
 	} | null>(null);
 	$effect(() => {
 		if (mayOpenRadial()) return;
 		radial = null;
+		casting = false;
 		targetsOpen = false;
 		localMapOpen = false;
 	});
+	/** Whether the next click says where to cast the fishing line. */
+	let casting = $state(false);
 	let target = $state.raw<SystemObject | null>(null);
 	/** The ID of a targeted ship. Either this or `target` is null. */
 	let targetShip: string | null = null;
@@ -1383,7 +1386,7 @@
 
 	function startDrag(event: PointerEvent) {
 		dragged = false;
-		if (port || jump || event.button !== 0) return;
+		if (port || jump || casting || event.button !== 0) return;
 		const { offsetX, offsetY } = event;
 		if (speakerAt(offsetX, offsetY) || onBobber(offsetX, offsetY)) return;
 		if (panel !== 'system' && beaconAt(offsetX, offsetY)) return;
@@ -1465,6 +1468,7 @@
 
 	function onClick(event: MouseEvent) {
 		if (port || dragged || inHyperspace) return;
+		if (casting) return castLine(toSystem(event.offsetX, event.offsetY));
 		const speaker = speakerAt(event.offsetX, event.offsetY);
 		if (speaker) return aimAtSpeaker(speaker);
 		if (onBobber(event.offsetX, event.offsetY)) return reelIn();
@@ -2650,18 +2654,16 @@
 	const onBobber = (x: number, y: number) =>
 		!port && !jump && fishing.covers(toSystem(x, y), BOBBER_REACH / zoom.now);
 
-	/** Casts a fishing line toward a place, or to somewhere in view. */
+	/** Casts a fishing line toward a place, or waits for a click on one. */
 	function castLine(place?: { x: number; y: number }) {
+		casting = false;
 		if (port || jump) return;
 		if (condition.derelict) return reply(NO_POWER);
 		if (!effectsOf(ownShip).fishing) return reply('Fishing needs a fishing rig, from an outfitter');
 		if (!fishFits({ ship: ownShip, ...holdings }))
 			return reply('There’s no room in the hold for a fish');
-		const way = Math.random() * Math.PI * 2;
-		const view = Math.min(canvas.clientWidth, canvas.clientHeight) / 2 / zoom.now;
-		const far = view * (0.45 + Math.random() * 0.3);
-		const spot = place ?? { x: me.x + Math.sin(way) * far, y: me.y - Math.cos(way) * far };
-		fishing.cast(me, spot, lengthOf(me) / 2);
+		if (place) fishing.cast(me, place, lengthOf(me) / 2);
+		else casting = true;
 	}
 
 	/** A click on the bobber, which catches whatever is on the line. */
@@ -2960,6 +2962,10 @@
 	function openSpaceMenu(event: MouseEvent) {
 		event.preventDefault();
 		held = null;
+		if (casting) {
+			casting = false;
+			return;
+		}
 		if (jump) return;
 		const { offsetX: x, offsetY: y } = event;
 		const place = toSystem(x, y);
@@ -3047,27 +3053,6 @@
 			);
 			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
 		}
-		if ((rights.edit || rights.test) && onShip)
-			items.push({
-				label: rights.edit ? 'Tune ship' : 'Test ships',
-				action: () => (panel = 'ship')
-			});
-		if (rights.admin && onShip)
-			items.push({
-				label: hunted.on ? 'Stop being hunted' : 'Be hunted',
-				action: () =>
-					notify(
-						hunted.toggle() ? 'Hunted: pirate squads will come looking for you' : 'No longer hunted'
-					)
-			});
-		if (rights.edit && !sandbox && !onShip && !other && !rock)
-			items.push({
-				label: 'Edit system',
-				action: () => {
-					editTab = 'system';
-					panel = 'system';
-				}
-			});
 		const title = onShip
 			? SHIPS[shipClass].name
 			: other
@@ -3219,7 +3204,7 @@
 		return [material, mixed].flatMap((id) => (id ? [ROCK_KINDS[id].name] : [])).join(' and ') || 'Asteroid';
 	}
 
-	/** What the radial menu offers, for things that are done less often. The most common come first. */
+	/** What the radial menu offers, for things that are done less often. The most common come first. `at` is where the mouse was. */
 	function radialItems(at: { x: number; y: number } | null): RadialItem[] {
 		const fitted = effectsOf(ownShip);
 		const goods = GOOD_IDS.filter((good) => holdings.cargo[good]);
@@ -3251,7 +3236,7 @@
 			items.push({
 				label: 'Cast line',
 				icon: RADIAL_ICONS.fish,
-				action: () => castLine(at ? toSystem(at.x, at.y) : undefined)
+				action: () => castLine()
 			});
 		if (escorts.length)
 			items.push({
@@ -3268,6 +3253,41 @@
 				]
 			});
 		items.push({ label: 'Raise flag', icon: RADIAL_ICONS.flag, action: raiseFlag });
+		if (rights.test)
+			items.push({
+				label: 'Tester',
+				icon: RADIAL_ICONS.flask,
+				items: [{ label: 'Change ship', icon: RADIAL_ICONS.ship, action: () => togglePanel('tests') }]
+			});
+		if (rights.edit || rights.admin)
+			items.push({ label: 'Admin', icon: RADIAL_ICONS.sliders, items: adminItems() });
+		return items;
+	}
+
+	/** What's under Admin in the radial menu. Tuning and editing are only for the dev machine. */
+	function adminItems(): RadialItem[] {
+		const items: RadialItem[] = [];
+		if (rights.edit)
+			items.push({
+				label: 'Tune ship',
+				icon: RADIAL_ICONS.ship,
+				action: () => togglePanel('ship')
+			});
+		if (rights.edit && !sandbox)
+			items.push({
+				label: 'Edit system',
+				icon: RADIAL_ICONS.system,
+				action: () => togglePanel('system')
+			});
+		if (rights.admin)
+			items.push({
+				label: hunted.on ? 'Stop being hunted' : 'Be hunted',
+				icon: RADIAL_ICONS.aim,
+				action: () =>
+					notify(
+						hunted.toggle() ? 'Hunted: pirate squads will come looking for you' : 'No longer hunted'
+					)
+			});
 		return items;
 	}
 
@@ -3280,7 +3300,8 @@
 		if (!mayOpenRadial() || jump) return;
 		drag = held = null;
 		spaceMenu = null;
-		radial = { at: pointer, items: radialItems(pointer), held: keyDown };
+		casting = false;
+		radial = { items: radialItems(pointer), held: keyDown };
 	}
 
 	function closeRadial() {
@@ -4661,6 +4682,7 @@
 		drag = null;
 		autopilot = null;
 		spaceMenu = radial = null;
+		casting = false;
 		targetsOpen = false;
 	}
 
@@ -4691,7 +4713,7 @@
 	/** Whether the port covers the view, so only the sky has to be drawn. */
 	function coversSpace(): boolean {
 		const down = shipScale <= 0.01 || sendsShuttle(SHIPS[shipClass]);
-		const editing = panel === 'system' || panel === 'ship';
+		const editing = panel === 'system' || panel === 'ship' || panel === 'tests';
 		return !!port && down && !editing && loading === null && !snapWanted;
 	}
 
@@ -5665,6 +5687,7 @@
 			panel = null;
 			focusGame();
 		} else if (mapOpen) toggleMap();
+		else if (casting) casting = false;
 		else if (localMapOpen) toggleLocalMap();
 		else if (!menuOpen && intro) openMenu();
 		else if (!menuOpen && port && portView !== 'port') portView = 'port';
@@ -6478,6 +6501,7 @@
 			if (jump.waiting) lines.push(`Plotting the jump to ${jump.to.name} · ${done}%`);
 			else if (jump.hint) lines.push(jump.hint);
 		} else if (!port) {
+			if (casting) lines.push('Pick a spot to cast the line');
 			if (target) lines.push(targetHint(target, me, system.objects, reachFor(target)));
 			for (const { planet, cover } of probes?.underWay() ?? [])
 				lines.push(
@@ -7243,7 +7267,11 @@
 			class={[
 				'absolute inset-0 block h-full w-full touch-manipulation outline-none',
 				options.current.pixelated && '[image-rendering:pixelated]',
-				onMessage ? 'cursor-pointer' : panel === 'system' && 'cursor-grab active:cursor-grabbing'
+				casting
+					? 'cursor-crosshair'
+					: onMessage
+						? 'cursor-pointer'
+						: panel === 'system' && 'cursor-grab active:cursor-grabbing'
 			]}
 			onclick={onClick}
 			onpointerdown={startDrag}
@@ -7264,23 +7292,25 @@
 				class="absolute top-2.5 flex gap-2"
 				style:right="{hudRight + HUD_GAP}px"
 			>
-				<button
-					class="game-btn-secondary game-btn-icon hidden sm:inline-flex"
-					aria-label="Reload"
-					title="Reload the page"
-					onclick={() => location.reload()}
-				>
-					<svg
-						class="size-4"
-						viewBox="0 0 16 16"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.75"
-						aria-hidden="true"
+				{#if rights.edit}
+					<button
+						class="game-btn-secondary game-btn-icon hidden sm:inline-flex"
+						aria-label="Reload"
+						title="Reload the page"
+						onclick={() => location.reload()}
 					>
-						<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.7M13.5 1.8v3.9H9.6" />
-					</svg>
-				</button>
+						<svg
+							class="size-4"
+							viewBox="0 0 16 16"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.75"
+							aria-hidden="true"
+						>
+							<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.7M13.5 1.8v3.9H9.6" />
+						</svg>
+					</button>
+				{/if}
 				<button
 					class="game-btn-secondary game-btn-icon"
 					aria-label="Screenshot"
@@ -7580,21 +7610,22 @@
 				onrelease={focusGame}
 				onclose={() => press(() => togglePanel('options'))}
 			/>
-		{:else if panel === 'ship'}
+		{:else if panel === 'ship' || panel === 'tests'}
 			{#snippet testShips()}
 				<Late load={TOOLS.tests}>
 					{#snippet children(TestShips)}
 						<TestShips
 							ship={ownShip}
 							onpick={flyTestShip}
-							alone={!rights.edit}
+							alone={panel === 'tests'}
 							{cycling}
 							oncycle={setCycling}
+							onclose={() => press(() => (panel = null))}
 						/>
 					{/snippet}
 				</Late>
 			{/snippet}
-			{#if rights.edit}
+			{#if panel === 'ship' && rights.edit}
 				<Late load={TOOLS.tuner}>
 					{#snippet children(ShipTuner)}
 						<ShipTuner
@@ -7605,10 +7636,11 @@
 							faction={triedFaction}
 							onfaction={(id) => (triedFaction = id)}
 							tests={testShips}
+							onclose={() => press(() => (panel = null))}
 						/>
 					{/snippet}
 				</Late>
-			{:else if rights.test}
+			{:else if panel === 'tests' && rights.test}
 				{@render testShips()}
 			{/if}
 		{:else if panel === 'sandbox'}
@@ -7695,6 +7727,7 @@
 						revision={edits}
 						here={me}
 						bind:tab={editTab}
+						onclose={() => press(() => (panel = null))}
 						onselect={(object) => {
 							aimAt(object);
 							focus = object;
@@ -7797,7 +7830,7 @@
 								ship={ownShip}
 								view={portView}
 								ready={loading === null}
-								aside={panel === 'system' || panel === 'ship'}
+								aside={panel === 'system' || panel === 'ship' || panel === 'tests'}
 								covered={!!panel || mapOpen}
 								portrait={(ctx, ...framing) => scene.portrait(ctx, here, ...framing)}
 								preview={drawPreview}
@@ -7908,21 +7941,6 @@
 					class="game-btn-secondary"
 					aria-pressed={panel === 'report'}
 					onclick={() => press(() => togglePanel('report'))}>Report issue</button
-				>
-			{/if}
-			{#if rights.edit || rights.test}
-				<button
-					class="game-btn-secondary"
-					aria-pressed={panel === 'ship'}
-					onclick={() => press(() => togglePanel('ship'))}
-					>{rights.edit ? 'Tune ship' : 'Change ship'}</button
-				>
-			{/if}
-			{#if rights.edit && !sandbox}
-				<button
-					class="game-btn-secondary"
-					aria-pressed={panel === 'system'}
-					onclick={() => press(() => togglePanel('system'))}>Edit system</button
 				>
 			{/if}
 			<button class="game-btn-secondary" onclick={openMenu}>Menu</button>
