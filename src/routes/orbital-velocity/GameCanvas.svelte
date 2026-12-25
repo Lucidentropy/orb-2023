@@ -3367,7 +3367,8 @@
 				icon: RADIAL_ICONS.flask,
 				items: [
 					{ label: 'Change ship', icon: RADIAL_ICONS.ship, action: () => togglePanel('tests') },
-					giftItem('test')
+					giftItem('test'),
+					...(sandbox ? [] : [homeItem()])
 				]
 			});
 		if (rights.edit || rights.admin)
@@ -3423,6 +3424,17 @@
 					: 'Not connected to the server'
 			)
 	});
+
+	function homeItem(): RadialItem {
+		const here = system === STARTING_SYSTEM;
+		return {
+			label: 'Return to home system',
+			icon: RADIAL_ICONS.home,
+			note: here ? 'You’re in it' : STARTING_SYSTEM.name,
+			disabled: here,
+			action: () => jumpStraightTo(STARTING_SYSTEM)
+		};
+	}
 
 	/** What's under Admin in the radial menu. Tuning and editing are only for the dev machine. */
 	function adminItems(): RadialItem[] {
@@ -4866,7 +4878,12 @@
 	/** Skips the rest of the course, from wherever the ship is, for testers. */
 	function jumpToEnd() {
 		const end = route.at(-1);
-		if (!end || jump || (shuttle && !shuttle.up)) return;
+		if (end) jumpStraightTo(end);
+	}
+
+	function jumpStraightTo(end: StarSystem) {
+		if (jump) return;
+		if (shuttle && !shuttle.up) return reply('Your shuttle is on its way down');
 		mapOpen = false;
 		focusGame();
 		if (port) land();
