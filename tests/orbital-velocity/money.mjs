@@ -182,6 +182,33 @@ describe('Test ships', () => {
 	});
 });
 
+describe('Give credits', () => {
+	test('admins and testers get theirs each time, and it is saved', async () => {
+		for (const [from, credits] of [
+			['admin', 200_100],
+			['test', 20_100]
+		]) {
+			const { say, saved } = await join({ credits: 100 }, [from]);
+			say('gift', { from });
+			say('gift', { from });
+			assert.equal(saved().credits, credits);
+		}
+	});
+	test('nobody gets any without the right to it', async () => {
+		for (const [rights, from] of [
+			[[], 'admin'],
+			[[], 'test'],
+			[['test'], 'admin'],
+			[['create'], 'test'],
+			[['admin'], 'toString']
+		]) {
+			const { say, saved } = await join({ credits: 100 }, rights);
+			say('gift', { from });
+			assert.equal(saved().credits, 100);
+		}
+	});
+});
+
 describe('Buying equipment', () => {
 	calmly();
 	const extra = Object.values(OUTFITS).find(

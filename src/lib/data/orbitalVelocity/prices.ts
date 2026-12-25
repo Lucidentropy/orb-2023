@@ -37,6 +37,8 @@ export const SHOP = {
 	levels: 7
 };
 
+export const GIFTS = { admin: 100_000, test: 10_000 };
+
 const STATION_TECH: Partial<Record<StationClassId, number>> = {
 	starbase: 7,
 	shipyard: 6,

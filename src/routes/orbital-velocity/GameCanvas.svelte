@@ -302,7 +302,7 @@
 		takesBribes
 	} from '$lib/data/orbitalVelocity/law';
 	import { bootyOf, cargoLine, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
-	import { hasTruce, LICENSES, licenseMissing, techOf } from '$lib/data/orbitalVelocity/prices';
+	import { GIFTS, hasTruce, LICENSES, licenseMissing, techOf } from '$lib/data/orbitalVelocity/prices';
 	import {
 		PROJECT_IDS,
 		projectAt,
@@ -3267,7 +3267,10 @@
 			items.push({
 				label: 'Tester',
 				icon: RADIAL_ICONS.flask,
-				items: [{ label: 'Change ship', icon: RADIAL_ICONS.ship, action: () => togglePanel('tests') }]
+				items: [
+					{ label: 'Change ship', icon: RADIAL_ICONS.ship, action: () => togglePanel('tests') },
+					giftItem('test')
+				]
 			});
 		if (rights.edit || rights.admin)
 			items.push({ label: 'Admin', icon: RADIAL_ICONS.sliders, items: adminItems() });
@@ -3311,6 +3314,18 @@
 		return items;
 	}
 
+	const giftItem = (from: keyof typeof GIFTS): RadialItem => ({
+		label: 'Give credits',
+		icon: RADIAL_ICONS.credits,
+		note: formatCredits(GIFTS[from]),
+		action: () =>
+			notify(
+				sendToServer({ type: 'gift', from })
+					? `Given ${formatCredits(GIFTS[from])}`
+					: 'Not connected to the server'
+			)
+	});
+
 	/** What's under Admin in the radial menu. Tuning and editing are only for the dev machine. */
 	function adminItems(): RadialItem[] {
 		const items: RadialItem[] = [];
@@ -3335,6 +3350,7 @@
 						hunted.toggle() ? 'Hunted: pirate squads will come looking for you' : 'No longer hunted'
 					)
 			});
+		if (rights.admin) items.push(giftItem('admin'));
 		return items;
 	}
 

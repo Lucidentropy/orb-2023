@@ -409,6 +409,8 @@ export type OvDealing =
 	| { type: 'note'; forget: string }
 	/** Asks whether the server has the pilot and can save them. */
 	| { type: 'check' }
+	/** Asks for the credits that admins or testers can give themselves. */
+	| { type: 'gift'; from: 'admin' | 'test' }
 	/** Asks for the market of the port they're at. */
 	| { type: 'market' };
 

@@ -89,6 +89,7 @@ import {
 	afterPaying,
 	canPay,
 	cantBuyShip,
+	GIFTS,
 	licenseMissing,
 	shipPrice,
 	tradeInOf
@@ -1539,6 +1540,12 @@ export const orbitalVelocity = {
 			keep(id, account, { ...save, mail, credits });
 		}
 
+		function gift({ id, rights }: GamePlayer, account: Account, from: unknown): void {
+			if ((from !== 'admin' && from !== 'test') || !rights.includes(from)) return;
+			const save = account.save!;
+			keep(id, account, { ...save, credits: save.credits + GIFTS[from] });
+		}
+
 		/** Ends a pilot's introduction, with the dockmaster's delivery aboard if they took it. */
 		function introduced(id: string, account: Account, job: boolean): void {
 			const save = account.save!;
@@ -1736,6 +1743,7 @@ export const orbitalVelocity = {
 				if (update.type === 'escort') return escort(player.id, account, update);
 				if (update.type === 'crew') return crews.handle(player.id, update);
 				if (update.type === 'mail') return readLetter(player.id, account, update.read);
+				if (update.type === 'gift') return gift(player, account, update.from);
 				if (update.type === 'survey') return survey(player.id, account, update.object);
 				if (update.type === 'ping') return ping(player.id, account);
 				if (update.type === 'beacon') return void beacon(player, account, update);
