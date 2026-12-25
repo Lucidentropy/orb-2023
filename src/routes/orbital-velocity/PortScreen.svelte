@@ -418,9 +418,7 @@
 			{/if}
 		</div>
 	{:else if view === 'ammo'}
-		<div class="max-w-2xl">
-			<Ammunition {ship} credits={holdings.credits} {onrearm} />
-		</div>
+		<Ammunition {ship} credits={holdings.credits} {onrearm} {diagram} />
 	{:else if view === 'trade'}
 		<Trade
 			prices={market?.prices ?? null}
