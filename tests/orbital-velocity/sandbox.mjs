@@ -90,7 +90,7 @@ describe('sandbox', () => {
 		const fitted = lastOf(after({ do: 'player', ship: 'fighter', outfits: ['afterburner'] }));
 		assert.deepEqual(fitted.fit.outfits, ['afterburner']);
 		assert.ok(fitted.fit.mounts.some(Boolean));
-		assert.equal(lastOf(after({ do: 'player', test: 'dogfight' })).ship, 'fighter');
+		assert.equal(lastOf(after({ do: 'player', test: 'fighter' })).ship, 'fighter');
 		assert.throws(() => after({ do: 'player', outfits: ['afterburner'] }), /No ship/);
 		assert.throws(
 			() => after({ do: 'player', ship: 'fighter', outfits: ['toaster'] }),

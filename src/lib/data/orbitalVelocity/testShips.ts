@@ -1,20 +1,12 @@
 import type { ShipFit, TestShip } from '$lib/types/orbitalVelocity';
 import { hardpointsOf, readFit, stockFit } from './outfits';
 
-/** Picked from Tune ship by testers. Each has to fit in its ship's outfit space, or it can't be picked. */
+/** One ship for each way to play, picked by testers with Change ship. Each has to fit in its ship's outfit space, or it can't be picked. */
 export const TEST_SHIPS: TestShip[] = [
 	{
-		id: 'survey',
-		name: 'Survey',
-		purpose: 'A pathfinder with Mk I survey probes, for surveying planets and survey missions.',
-		shipClass: 'pathfinder',
-		outfits: ['survey-probes', 'nav-computer', 'area-map', 'afterburner']
-	},
-	{
-		id: 'dogfight',
-		name: 'Dogfight',
-		purpose:
-			'A fighter with four forward guns and an afterburner, for dogfights and fighter passes.',
+		id: 'fighter',
+		name: 'Fighter',
+		purpose: 'Small, quick and all guns, for dogfights and flying up close.',
 		shipClass: 'fighter',
 		gun: ['pulse-laser', 'autocannon'],
 		outfits: [
@@ -27,205 +19,140 @@ export const TEST_SHIPS: TestShip[] = [
 		]
 	},
 	{
-		id: 'missile-boat',
-		name: 'Missile boat',
-		purpose:
-			'A corvette with missiles, stilettos, swarms and interceptors, and point defense and flak turrets to shoot missiles down.',
+		id: 'bounty-hunter',
+		name: 'Bounty hunter',
+		purpose: 'Guns and missiles for bounties, with scanners to find who you’re after.',
 		shipClass: 'corvette',
-		gun: ['pulse-laser'],
-		secondary: ['missile-launcher', 'stiletto-launcher', 'swarm-rack', 'interceptor-launcher'],
-		turret: ['point-defense', 'flak-turret', 'missile-turret'],
+		gun: ['heavy-laser', 'ion-cannon'],
+		secondary: ['missile-launcher', 'stiletto-launcher', 'snare-launcher', 'repair-bot-bay'],
+		turret: ['autocannon-turret', 'point-defense'],
 		outfits: [
-			'extra-racking',
 			'afterburner',
 			'shield-booster',
-			'retro-thrusters',
-			'nav-computer',
 			'mass-scanner',
-			'faction-scanner'
-		]
-	},
-	{
-		id: 'gun-line',
-		name: 'Gun line',
-		purpose:
-			'A destroyer with one of each heavy gun and turret, and armor against every damage type.',
-		shipClass: 'destroyer',
-		gun: ['heavy-laser', 'railgun', 'plasma-cannon', 'ion-cannon'],
-		turret: [
-			'beam-turret',
-			'autocannon-turret',
-			'flak-turret',
-			'ion-turret',
-			'plasma-turret',
-			'rail-turret'
-		],
-		outfits: [
-			'extra-racking',
-			'shield-booster',
-			'shield-capacitor',
-			'hull-plating',
-			'reactive-armor',
-			'hardened-circuits',
-			'repair-drones',
-			'nav-computer',
-			'mass-scanner',
-			'faction-scanner'
-		]
-	},
-	{
-		id: 'new-missiles',
-		name: 'Special missiles',
-		purpose:
-			'A corvette with hornets, javelins, breakers and snares, and a repair and a tractor turret.',
-		shipClass: 'corvette',
-		gun: ['pulse-laser'],
-		secondary: ['hornet-pod', 'javelin-launcher', 'breaker-launcher', 'snare-launcher'],
-		turret: ['repair-turret', 'tractor-turret', 'point-defense'],
-		outfits: ['extra-racking', 'afterburner', 'shield-booster', 'nav-computer']
-	},
-	{
-		id: 'beam-line',
-		name: 'Beams and breakers',
-		purpose:
-			'A destroyer with the melter, longbow, phase cannon and needler, every new turret, and EMP, scorcher, anchor and cruise missiles to switch between.',
-		shipClass: 'destroyer',
-		gun: ['melter', 'longbow', 'phase-cannon', 'needler'],
-		secondary: ['emp-launcher', 'scorcher-launcher', 'anchor-launcher', 'cruise-launcher'],
-		turret: [
-			'melter-turret',
-			'breach-turret',
-			'prism-turret',
-			'helix-turret',
-			'phase-turret',
-			'tractor-turret'
-		],
-		outfits: ['extra-racking', 'shield-booster', 'shield-capacitor', 'nav-computer']
-	},
-	{
-		id: 'slug-line',
-		name: 'Slugs and hot rounds',
-		purpose:
-			'A destroyer with the shadow rail, furnace cannon and slag gun, and shadow rail and furnace turrets.',
-		shipClass: 'destroyer',
-		gun: ['shadow-rail', 'furnace-cannon', 'slag-gun', 'railgun'],
-		turret: ['furnace-turret', 'shadow-turret', 'furnace-turret'],
-		outfits: ['extra-racking', 'shield-booster', 'nav-computer']
-	},
-	{
-		id: 'mining-rig',
-		name: 'Mining rig',
-		purpose: 'A miner with mining lasers and turrets and an ore scoop, for breaking up rocks.',
-		shipClass: 'miner',
-		gun: ['mining-laser'],
-		turret: ['mining-turret'],
-		outfits: [
-			'extra-racking',
-			'hull-plating',
-			'cargo-scoop',
-			'ore-pinger',
+			'faction-scanner',
+			'cloak-scanner',
 			'nav-computer',
 			'area-map'
 		]
 	},
 	{
-		id: 'long-range',
-		name: 'Long range',
-		purpose:
-			'A pathfinder with every drive and fuel upgrade, for jumps, hyperspace and long trips.',
-		shipClass: 'pathfinder',
-		gun: ['pulse-laser', 'laser'],
-		turret: ['laser-turret'],
+		id: 'trader',
+		name: 'Trader',
+		purpose: 'A big hold and a few turrets, for buying, selling and deliveries.',
+		shipClass: 'heavy-freighter',
+		turret: ['autocannon-turret', 'point-defense'],
+		outfits: ['hold-extension', 'fuel-tank', 'shield-booster', 'nav-computer', 'area-map']
+	},
+	{
+		id: 'miner',
+		name: 'Miner',
+		purpose: 'Heavy mining lasers and a bulk scoop, for breaking up rocks and selling the ore.',
+		shipClass: 'grizzly',
+		gun: ['heavy-mining-laser', 'heavy-mining-laser', 'mining-laser', 'mining-laser'],
+		turret: ['mining-turret', 'mining-turret', 'point-defense', 'point-defense'],
+		outfits: ['bulk-scoop', 'ore-pinger', 'hull-plating', 'nav-computer', 'area-map']
+	},
+	{
+		id: 'smuggler',
+		name: 'Smuggler',
+		purpose: 'Fast, and hard to scan or hit with missiles, for running illegal goods past patrols.',
+		shipClass: 'blockade-runner',
+		gun: ['scrambler'],
+		turret: ['point-defense', 'laser-turret'],
 		outfits: [
-			'extra-racking',
+			'signal-filter',
+			'afterburner',
+			'radar-jammer',
+			'wake-masker',
+			'engine-tune',
+			'nav-computer',
+			'area-map'
+		]
+	},
+	{
+		id: 'pirate',
+		name: 'Pirate',
+		purpose:
+			'A cloak, ion weapons and a boarding crew, for disabling ships and taking what they carry.',
+		shipClass: 'destroyer',
+		gun: ['heavy-laser', 'ion-cannon'],
+		turret: ['beam-turret', 'ion-turret'],
+		outfits: [
+			'cloaking-device',
+			'boarding-crew',
+			'cargo-scanner',
+			'cargo-scoop',
+			'signal-filter',
+			'faction-scanner',
+			'nav-computer',
+			'area-map'
+		]
+	},
+	{
+		id: 'explorer',
+		name: 'Explorer',
+		purpose: 'The best survey probes and the longest range, for scanning planets and long trips.',
+		shipClass: 'pathfinder',
+		gun: ['pulse-laser'],
+		turret: ['laser-turret', 'point-defense'],
+		outfits: [
+			'survey-probes-3',
 			'fuel-tank',
 			'fuel-scoop',
 			'mass-damper',
 			'fold-coil',
-			'running-start',
-			'inertialess-drive',
-			'overdrive',
-			'engine-tune',
 			'shield-booster',
-			'fade',
-			'area-map',
 			'nav-computer',
-			'mass-scanner',
-			'faction-scanner'
+			'area-map'
 		]
 	},
 	{
-		id: 'fighter-carrier',
-		name: 'Fighter carrier',
+		id: 'passengers',
+		name: 'Passenger pilot',
 		purpose:
-			'The Old Bulwark, the smallest ship with fighters, with point defense and a few guns, for trying out its wing: 5 launches them and calls them back.',
-		shipClass: 'bulwark',
-		gun: ['pulse-laser'],
-		turret: ['point-defense', 'flak-turret', 'laser-turret'],
-		outfits: ['shield-booster', 'hull-plating', 'repair-drones', 'afterburner', 'nav-computer']
+			'A cruise ship with an extra deck of cabins, for the biggest groups on the mission boards.',
+		shipClass: 'liner',
+		turret: ['point-defense'],
+		outfits: ['passenger-deck', 'fuel-tank', 'shield-booster', 'nav-computer', 'area-map']
+	},
+	{
+		id: 'warship',
+		name: 'Warship',
+		purpose:
+			'Heavy guns, turrets on every side and torpedoes, for big fights and demanding tribute.',
+		shipClass: 'cruiser',
+		gun: ['plasma-cannon', 'railgun'],
+		secondary: ['torpedo-tube', 'swarm-rack', 'interceptor-launcher', 'repair-bot-bay'],
+		turret: ['beam-turret', 'flak-turret', 'plasma-turret', 'point-defense'],
+		outfits: [
+			'shield-booster',
+			'shield-capacitor',
+			'hull-plating',
+			'reactive-armor',
+			'repair-drones',
+			'faction-scanner',
+			'nav-computer',
+			'area-map'
+		]
 	},
 	{
 		id: 'carrier',
 		name: 'Carrier',
-		purpose:
-			'The Dreadnought with heavy guns, launchers and a ring of defense turrets, for flying a carrier.',
+		purpose: 'A capital ship with fighters aboard. 5 launches them and calls them back.',
 		shipClass: 'dreadnought',
 		gun: ['lance', 'plasma-cannon'],
 		secondary: ['swarm-rack', 'torpedo-tube', 'mine-layer', 'repair-bot-bay'],
 		turret: ['point-defense', 'flak-turret', 'missile-turret', 'beam-turret', 'plasma-turret'],
 		outfits: [
-			'extra-racking',
 			'shield-booster',
 			'shield-capacitor',
 			'hull-plating',
 			'reactive-armor',
 			'repair-drones',
+			'faction-scanner',
 			'nav-computer',
-			'mass-scanner',
-			'faction-scanner',
 			'area-map'
-		]
-	},
-	{
-		id: 'capital-batteries',
-		name: 'Capital batteries',
-		purpose:
-			'The Breakwater with its four artillery batteries and 48 mixed turrets, for capital ship fights.',
-		shipClass: 'breakwater',
-		gun: ['lance'],
-		turret: ['flak-turret', 'point-defense', 'beam-turret', 'autocannon-turret'],
-		outfits: [
-			'extra-racking',
-			'shield-booster',
-			'shield-capacitor',
-			'hull-plating',
-			'reactive-armor',
-			'repair-drones',
-			'nav-computer',
-			'mass-scanner',
-			'faction-scanner',
-			'area-map'
-		]
-	},
-	{
-		id: 'raider',
-		name: 'Raider',
-		purpose:
-			'A destroyer with a cloaking device, a cargo scoop, a boarding crew and both scanners, for plunder, piracy and tribute.',
-		shipClass: 'destroyer',
-		gun: ['heavy-laser', 'ion-cannon'],
-		turret: ['beam-turret', 'ion-turret'],
-		outfits: [
-			'extra-racking',
-			'cloaking-device',
-			'cloak-scanner',
-			'cargo-scoop',
-			'boarding-crew',
-			'cargo-scanner',
-			'signal-filter',
-			'ecm-suite',
-			'faction-scanner',
-			'nav-computer'
 		]
 	}
 ];

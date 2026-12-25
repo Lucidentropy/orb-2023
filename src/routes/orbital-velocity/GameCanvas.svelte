@@ -5204,6 +5204,7 @@
 		me.shipClass = ship.shipClass;
 		fitSent = false;
 		repair(null);
+		condition.refuel(ownShip);
 	}
 
 	/** A ship without a faction has its markings in its accent color. */

@@ -14,6 +14,7 @@ const { canCarry, OUTFITS, readFit } = await data('outfits');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { cantBuyOutfit, cantBuyShip, LICENSES, techOf } = await data('prices');
 const { SHIPS } = await data('ships');
+const { TEST_SHIPS, testShipFit } = await data('testShips');
 const { factionOf } = await data('regions');
 const { MINERS } = await data('mining');
 const { findSystem, SYSTEMS } = await data('systems/index');
@@ -42,26 +43,27 @@ const calm = (() => {
 			return now;
 })();
 
-async function join(save = {}) {
+async function join(save = {}, rights = []) {
+	const player = { ...pilot, rights };
 	storage.reset();
 	const start = { ...structuredClone(NEW_PILOT), ship: bare, introduced: true };
 	storage.pilots.set(pilot.id, { ...start, ...save });
 	const sent = [];
 	const room = orbitalVelocity.createRoom({ send: (_, one) => sent.push(one), sendAll() {} });
-	room.join(pilot);
+	room.join(player);
 	await setImmediate();
 	const update = (system, changes) =>
-		room.message(pilot, { type: 'ship', system, ...ship({ shipClass: undefined, ...changes }) });
+		room.message(player, { type: 'ship', system, ...ship({ shipClass: undefined, ...changes }) });
 	const landed = save.landed === undefined ? NEW_PILOT.landed : save.landed;
 	update(save.system ?? 'home', { landed });
 	return {
 		sent,
 		update,
-		say: (type, changes) => room.message(pilot, { type, ...changes }),
+		say: (type, changes) => room.message(player, { type, ...changes }),
 		refused: () => sent.filter(({ type }) => type === 'refused').map(({ text }) => text),
 		/** Leaves, which saves whatever changed. */
 		saved() {
-			room.leave(pilot);
+			room.leave(player);
 			return readPilotSave(storage.pilots.get(pilot.id));
 		}
 	};
@@ -144,6 +146,39 @@ describe('Buying and selling ships', () => {
 		say('hangar', { keep: bought.id });
 		assert.match(refused()[0], /more than 5/);
 		assert.equal(saved().credits, asked * 2);
+	});
+});
+
+describe('Test ships', () => {
+	calmly();
+	const pick = (test) => ({ shipClass: test.shipClass, fit: testShipFit(test), gratis: true });
+
+	test('every one of them fits its ship, and each is a ship of its own', () => {
+		for (const test of TEST_SHIPS) assert.ok(testShipFit(test), test.name);
+		assert.equal(new Set(TEST_SHIPS.map(({ shipClass }) => shipClass)).size, TEST_SHIPS.length);
+	});
+	test('a tester flies any of them for nothing, in space or landed, and keeps it', async () => {
+		for (const landed of [null, station.id])
+			for (const test of TEST_SHIPS) {
+				const { update, refused, saved } = await join({ credits: 100, landed }, ['test']);
+				update('home', { landed, ...pick(test) });
+				const { ship: flown, credits } = saved();
+				const { mounts, outfits } = flown;
+				assert.deepEqual(refused(), []);
+				assert.deepEqual([flown.shipClass, credits], [test.shipClass, 100]);
+				assert.deepEqual({ mounts, outfits }, testShipFit(test), test.name);
+			}
+	});
+	test('anyone else keeps the ship they have, whatever their game asks for', async () => {
+		for (const landed of [null, station.id])
+			for (const rights of [[], ['create']])
+				for (const test of TEST_SHIPS) {
+					const { update, saved } = await join({ credits: 100, landed }, rights);
+					update('home', { landed, ...pick(test) });
+					const { ship: flown, credits } = saved();
+					assert.deepEqual([flown.shipClass, credits], ['shuttle', 100], test.name);
+					assert.deepEqual(flown.outfits, bare.outfits);
+				}
 	});
 });
 
