@@ -8,6 +8,7 @@ import { sunlightAt } from './lighting';
 import { gentle, nextFrame, type Pause } from './pause';
 import { PhenomenonRenderer } from './phenomenonRenderer';
 import { PlanetRenderer } from './planetRenderer';
+import { raySeed } from './rays';
 import { SpaceBackdrop } from './spaceBackdrop';
 import type { Stage } from './stage';
 import { StationRenderer } from './stationRenderer';
@@ -117,7 +118,9 @@ export class SystemScene {
 			if (object.kind === 'planet' && object.surface.type === 'star') {
 				const { light, colors, oblate } = object.surface;
 				const [ax, ay] = object.axis.map((part) => part / Math.hypot(...object.axis));
-				glare.draw(...at, object.radius * 1.05, colors.light, light * 0.55, [ax, ay, oblate]);
+				const own = raySeed(object.id);
+				const squash: [number, number, number] = [ax, ay, oblate];
+				glare.draw(...at, object.radius * 1.05, colors.light, light * 0.55, own, squash);
 			}
 		}
 	}

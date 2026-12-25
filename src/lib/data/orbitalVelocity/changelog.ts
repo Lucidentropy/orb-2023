@@ -52,6 +52,8 @@ export const CHANGELOG: Release[] = [
 			'Rockets, torpedoes and the bigger missiles are long and slim now, and the largest are a good deal smaller. They fly and hit the same as before.',
 			'The sky glows toward the nearest star, so you can tell which way the sun is. It shows on Medium and High, wherever a system has fog.',
 			'The shaded side of ships, stations and asteroids takes a little of the color of the system’s sky. A ship close to a planet is also lit from the planet’s side, in the planet’s color.',
+			'The two jets of a neutron star swing together, as one beam through the star.',
+			'The rays around stars and neutron stars are uneven and turn slowly, and every star has its own.',
 			'There are more asteroids and more kinds of them: bare metal, copper and crystal, slabs, splinters, rocks stuck together, and some as big as a station. Many are two kinds of rock in one. Each system has its own sort of field, and a few are rocky all around you.',
 			'With an ore scoop, what was in a rock falls out when you break it and gets pulled into your hold. Without one it’s all gravel. There’s a bulk scoop with a longer reach, and a heavy mining laser and turret.',
 			'Seven minerals only come out of rocks, from copper at around 340 cr a ton to voidglass at around 6,500 cr. Ports buy them but never sell them. The Shoals Cooperative pays the most, and likes you better for every load.',

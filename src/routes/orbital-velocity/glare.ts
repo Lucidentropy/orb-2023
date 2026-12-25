@@ -1,5 +1,7 @@
 import type { LinearColor } from '$lib/types/orbitalVelocity';
 import { compileProgram } from './compileProgram';
+import { isCalm } from './graphics';
+import { RAYS } from './rays';
 import type { Stage } from './stage';
 
 const VERTEX = `#version 300 es
@@ -21,10 +23,14 @@ uniform float uInner;
 /** For a flattened star: the way its axis points on screen, and how much to stretch along it. */
 uniform vec3 uSquash;
 uniform float uTime;
+/** Sets its rays apart from those of other stars. */
+uniform float uOwn;
 out vec4 color;
-
+${RAYS}
 float hash(float n) {
-	return fract(sin(n) * 43758.5453);
+	n = fract(n * 0.1031);
+	n *= n + 33.33;
+	return fract(n * (n + n));
 }
 
 /** Smooth random values around the circle, count of them to a full turn. */
@@ -42,18 +48,20 @@ void main() {
 	if (r > 1.0) discard;
 	// Close in, the glare takes the star's own outline, and further out it is round.
 	float edge = length(vPoint + uSquash.xy * dot(vPoint, uSquash.xy) * uSquash.z);
+	if (edge < uInner * 0.97) discard;
 	float shaped = mix(edge, r, smoothstep(uInner, uInner * 3.0, r));
 	float past = max(shaped - uInner, 0.0) / (1.0 - uInner);
-	// Many fine rays of different lengths that drift slowly, rather than a cross.
-	float angle = atan(vPoint.y, vPoint.x) + 3.14159 + uTime * 0.01;
-	float fine = pow(around(angle, 90.0, 3.0), 6.0);
-	float broad = around(angle - uTime * 0.015, 14.0, 11.0);
-	float rays = fine * (0.4 + 0.6 * broad);
-	float length = 1.5 + 5.0 * (1.0 - broad);
+	// Many fine rays and a few long ones, in sets that turn at their own speeds, so the pattern keeps changing.
+	float angle = atan(vPoint.y, vPoint.x) + 3.14159 + uOwn;
+	float fine = pow(around(angle + uTime * 0.02, 90.0, 3.0 + uOwn), 6.0);
+	float broad = around(angle - uTime * 0.03, 9.0, 11.0 + uOwn);
+	float length = 1.5 + 6.0 * (1.0 - broad);
+	float shine = fine * (0.2 + 0.8 * broad) * exp(-past * length);
+	shine += 0.7 * rays(angle + uTime * 0.035, past * 2.5, 9.0, 0.035, uOwn, uTime);
 	float halo = exp(-past * 7.0) * 0.6 + exp(-past * 2.2) * 0.2;
 	// Only around it: the star itself is already as bright as it gets.
 	float outside = smoothstep(uInner * 0.97, uInner * 1.12, edge);
-	float lit = (halo + rays * 0.9 * exp(-past * length)) * uStrength * (1.0 - past) * outside;
+	float lit = (halo + shine * 0.9) * uStrength * (1.0 - past) * outside;
 	vec3 shown = 1.0 - exp(-uColor * lit * 1.6);
 	color = vec4(shown, 0.0);
 }`;
@@ -69,7 +77,7 @@ export class Glare {
 	constructor(private stage: Stage) {
 		const { gl } = stage;
 		this.program = compileProgram(gl, VERTEX, FRAGMENT);
-		for (const name of ['uPlace', 'uColor', 'uStrength', 'uInner', 'uSquash', 'uTime'])
+		for (const name of ['uPlace', 'uColor', 'uStrength', 'uInner', 'uSquash', 'uTime', 'uOwn'])
 			this.at[name] = gl.getUniformLocation(this.program, name);
 	}
 
@@ -77,6 +85,7 @@ export class Glare {
 	 * Shines around (`x`, `y`) in the stage's units, from something `radius` across. `strength` is
 	 * about 1 for a bright star, and the glare reaches further the stronger it is. `squash` is for
 	 * something flattened: the way its axis points on screen, and how much shorter it is that way, 0 to 1.
+	 * `own` sets its rays apart from those of other objects.
 	 */
 	draw(
 		x: number,
@@ -84,6 +93,7 @@ export class Glare {
 		radius: number,
 		color: LinearColor,
 		strength: number,
+		own: number,
 		squash: [number, number, number] = [0, 0, 0]
 	): void {
 		if (strength <= 0) return;
@@ -103,7 +113,8 @@ export class Glare {
 		gl.uniform1f(this.at.uStrength, strength);
 		gl.uniform1f(this.at.uInner, radius / reach);
 		gl.uniform3f(this.at.uSquash, squash[0], squash[1], 1 / (1 - squash[2]) - 1);
-		gl.uniform1f(this.at.uTime, (performance.now() / 1000) % 1000);
+		gl.uniform1f(this.at.uTime, (performance.now() / 1000) * (isCalm() ? 0.2 : 1));
+		gl.uniform1f(this.at.uOwn, own);
 		gl.blendFunc(gl.ONE, gl.ONE);
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

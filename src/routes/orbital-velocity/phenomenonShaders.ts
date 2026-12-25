@@ -1,4 +1,5 @@
 import type { PhenomenonId } from '$lib/types/orbitalVelocity';
+import { RAYS } from './rays';
 
 export const PHENOMENON_VERTEX = `#version 300 es
 /** Its middle, then half its size, where the view goes from -1 to 1. */
@@ -71,6 +72,9 @@ vec3 behind(vec2 at, vec2 from) {
 `;
 
 const NEUTRON_STAR = `${COMMON}
+${RAYS}
+/** Sets its rays and the timing of its beam apart from those of other neutron stars. */
+uniform float uOwn;
 uniform float uJets;
 uniform float uWidth;
 uniform float uWobble;
@@ -107,7 +111,7 @@ void main() {
 		float sheath = exp(-e * e * 1.2);
 		lit += hue * sheath * (0.18 + flow * 0.7) * fade;
 		// A whip of light: each wave starts at the pole and travels out, swinging wider as it goes.
-		float wave = uTime * uTurn * 2.4 - along * 0.045 + side * 1.7;
+		float wave = uTime * uTurn * 2.4 - along * 0.045 + uOwn;
 		float swing = (0.75 * sin(wave) + 0.25 * sin(wave * 2.3 + 1.0)) * uSwing * min(along * 0.12, 1.0);
 		float b = e - swing;
 		float beam = exp(-b * b * 16.0);
@@ -117,11 +121,12 @@ void main() {
 	lit += uSecondary * (0.8 * exp(-past * 1.1 / uOrb) + 0.1 * exp(-past * 0.2 / uOrb)) * smoothstep(uReach, uReach * 0.5, r);
 	// The shine: a hard glare with spikes, as a camera sees something far too bright.
 	if (uShine > 0.0) {
-		float angle = atan(p.y, p.x) + 0.3;
-		float spikes = pow(abs(cos(angle * 2.0)), 140.0) + 0.2 * pow(abs(sin(angle * 2.0)), 200.0);
-		float flicker = 0.85 + 0.15 * noise(vec3(angle * 3.0, uTime * 2.0, uSeed));
-		float reach = uOrb * 3.5 * uShine;
-		lit += uCore * spikes * flicker * exp(-past / reach) * uShine * 0.9;
+		float angle = atan(p.y, p.x) + uOwn;
+		float share = past / (uOrb * 5.0 * uShine);
+		// Two sets that turn opposite ways, so the pattern keeps changing.
+		float spikes = rays(angle + uTime * 0.03, share, 7.0, 0.05, uOwn, uTime);
+		spikes += 0.6 * rays(angle - uTime * 0.02, share * 1.6, 11.0, 0.03, uOwn + 31.0, uTime);
+		lit += uCore * spikes * uShine * 0.9 * smoothstep(uReach, uReach * 0.5, r);
 		lit += uCore * exp(-past / (uOrb * 1.4)) * uShine * 0.9;
 	}
 	color = glowing(lit);
