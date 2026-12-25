@@ -296,14 +296,21 @@ export function codexSections(admin = false): CodexSection[] {
 		{
 			id: 'makers',
 			title: 'Makers',
-			entries: Object.entries(SHIP_MAKERS).map(([id, { name, description }]) => ({
+			entries: Object.entries(SHIP_MAKERS).map(([id, maker]) => ({
 				id,
-				name,
-				description,
+				name: maker.name,
+				description: maker.description,
+				note: maker.background,
 				edit: 'maker',
-				values: { name, description },
+				values: {
+					name: maker.name,
+					description: maker.description,
+					background: maker.background
+				},
 				facts: [
-					['Drive color', SHIP_MAKERS[id as keyof typeof SHIP_MAKERS].drive.name],
+					['Run from', maker.seat],
+					['Slogan', `“${maker.slogan}”`],
+					['Drive color', maker.drive.name],
 					[
 						'Builds',
 						listed(

@@ -2712,7 +2712,14 @@ export type ShipMakerId = 'hallam' | 'vey' | 'corran' | 'tessaly' | 'nightjar' |
 
 export interface ShipMaker {
 	name: string;
+	/** What its ships are like, in a line or two. */
 	description: string;
+	/** How it came to be, and who buys from it. */
+	background: string;
+	/** Where it builds. */
+	seat: string;
+	/** What it puts on its brochures. */
+	slogan: string;
 	/** The color of the drives it fits, so its ships can be told apart by their trails. */
 	drive: { name: string; color: LinearColor };
 }

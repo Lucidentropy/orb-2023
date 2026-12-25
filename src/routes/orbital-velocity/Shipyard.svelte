@@ -53,6 +53,7 @@
 	import Blocks from './ui/Blocks.svelte';
 	import Gauges, { type Gauge } from './ui/Gauges.svelte';
 	import Human from './ui/Human.svelte';
+	import MakerMark from './ui/MakerMark.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import ShowRail from './ui/ShowRail.svelte';
 	import ShowStage from './ui/ShowStage.svelte';
@@ -323,6 +324,32 @@
 
 <svelte:window {onkeydown} {onkeydowncapture} />
 
+{#snippet brands()}
+	<div class="flex flex-wrap items-center gap-1" role="group" aria-label="Maker">
+		<button
+			class="game-btn-secondary game-btn-small"
+			aria-pressed={!from}
+			onclick={() => (from = null)}>All {sold.length}</button
+		>
+		{#each makers as id (id)}
+			<button
+				class="game-btn-secondary game-btn-small game-btn-icon"
+				title={SHIP_MAKERS[id].name}
+				aria-label={SHIP_MAKERS[id].name}
+				aria-pressed={from === id}
+				onclick={() => (from = id)}
+			>
+				<MakerMark maker={id} class="size-4.5" />
+			</button>
+		{/each}
+		{#if from}
+			<span class="game-label ml-1 max-sm:hidden" aria-hidden="true">
+				{SHIP_MAKERS[from].name} · {ships.length}
+			</span>
+		{/if}
+	</div>
+{/snippet}
+
 {#snippet modes()}
 	{#if port}
 		<div class="shrink-0">
@@ -354,11 +381,17 @@
 		class="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 max-lg:overflow-y-auto sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[minmax(0,1fr)]"
 	>
 		<div class="flex min-w-0 flex-col gap-3 lg:min-h-0">
-			{@render modes()}
+			{#if port || makers.length > 1}
+				<div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+					{@render modes()}
+					{#if !kept && makers.length > 1}
+						{@render brands()}
+					{/if}
+				</div>
+			{/if}
 			<ShowStage
 				id={ship.id}
 				label="The {ship.name}, turning"
-				wall={maker.name}
 				light={colorOf(ship.maker)}
 				length={ship.stats.length}
 				meters={ship.meters}
@@ -376,11 +409,7 @@
 						</div>
 						<div class="min-w-0">
 							<p class="game-kicker m-0 flex items-center gap-2">
-								<span
-									class="size-3 shrink-0"
-									style:background={colorOf(ship.maker)}
-									aria-hidden="true"
-								></span>
+								<MakerMark maker={ship.maker} />
 								{maker.name}{yoursShown?.ship.name ? ` ${ship.name}` : ''}
 							</p>
 							{#if yoursShown && renaming?.id === yoursShown.id}
@@ -466,30 +495,6 @@
 					/>
 				{/if}
 			</ShowStage>
-			{#if !kept && makers.length > 1}
-				<div
-					class="flex shrink-0 gap-1.5 max-lg:overflow-x-auto max-lg:pb-2 max-lg:*:shrink-0 lg:flex-wrap"
-					role="group"
-					aria-label="Maker"
-				>
-					<button
-						class="game-btn-secondary game-btn-small"
-						aria-pressed={!from}
-						onclick={() => (from = null)}>All {sold.length}</button
-					>
-					{#each makers as id (id)}
-						<button
-							class="game-btn-secondary game-btn-small"
-							aria-pressed={from === id}
-							onclick={() => (from = id)}
-						>
-							<span class="size-2 shrink-0" style:background={colorOf(id)} aria-hidden="true"
-							></span>
-							{SHIP_MAKERS[id].name}
-						</button>
-					{/each}
-				</div>
-			{/if}
 			{#if kept}
 				<ShowRail
 					items={owned}
@@ -597,11 +602,12 @@
 						<p class="m-0 text-orb-highlight">{paragraph}</p>
 					{/each}
 					<h4 class="game-heading">
-						<span class="size-3 shrink-0" style:background={colorOf(ship.maker)} aria-hidden="true"
-						></span>
+						<MakerMark maker={ship.maker} />
 						{maker.name}
 					</h4>
+					<p class="m-0 text-orb-highlight">“{maker.slogan}”</p>
 					<p class="m-0 text-orb-muted">{maker.description}</p>
+					<p class="m-0 text-orb-muted">{maker.background}</p>
 					<h4 class="game-heading">{size.name}</h4>
 					<p class="m-0 text-orb-muted">{size.description}</p>
 					{#if port}

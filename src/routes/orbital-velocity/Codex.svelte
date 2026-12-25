@@ -4,11 +4,18 @@
 	import { codexSections, type CodexEntry } from '$lib/data/orbitalVelocity/codex';
 	import type { CodexEdit } from '$lib/data/orbitalVelocity/codexEdits';
 	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
-	import type { FactionId, ShipClass, StarSystem, Weapon } from '$lib/types/orbitalVelocity';
+	import type {
+		FactionId,
+		ShipClass,
+		ShipMakerId,
+		StarSystem,
+		Weapon
+	} from '$lib/types/orbitalVelocity';
 	import CodexBrowser from './CodexBrowser.svelte';
 	import CodexMap from './CodexMap.svelte';
 	import CodexShips from './CodexShips.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
+	import MakerMark from './ui/MakerMark.svelte';
 	import { planetView } from './planetView';
 	import { saveCodexEdit } from './saveTuning';
 	import WeaponTuner from './WeaponTuner.svelte';
@@ -147,6 +154,12 @@
 	{/if}
 {/snippet}
 
+{#snippet makerMark({ id, edit }: CodexEntry)}
+	{#if edit === 'maker'}
+		<MakerMark maker={id as ShipMakerId} class="size-12" />
+	{/if}
+{/snippet}
+
 {#snippet planetPicture(entry: CodexEntry)}
 	{#if entry.planet}
 		{#key entry.id}
@@ -197,7 +210,14 @@
 	/>
 	{#if search.trim()}
 		{#key search}
-			<CodexBrowser entries={found} noun="entry" {admin} onsave={send} visual={weaponPicture} />
+			<CodexBrowser
+				entries={found}
+				noun="entry"
+				{admin}
+				onsave={send}
+				visual={weaponPicture}
+				mark={makerMark}
+			/>
 		{/key}
 	{:else if shown === 'ships'}
 		<CodexShips
@@ -230,6 +250,7 @@
 						? planetPicture
 						: undefined}
 				thumb={shown === 'weapons' ? weaponThumb : undefined}
+				mark={makerMark}
 				tuner={!admin
 					? undefined
 					: shown === 'weapons'

@@ -21,11 +21,13 @@
 		visual?: Snippet<[CodexEntry]>;
 		/** A small picture of the entry on its card. */
 		thumb?: Snippet<[CodexEntry]>;
+		/** A small mark over an entry's name, such as a maker's. */
+		mark?: Snippet<[CodexEntry]>;
 		/** Controls for the picked entry, under everything else about it. */
 		tuner?: Snippet<[CodexEntry]>;
 	}
 
-	let { entries, noun, admin, start, onsave, visual, thumb, tuner }: Props = $props();
+	let { entries, noun, admin, start, onsave, visual, thumb, mark, tuner }: Props = $props();
 
 	let picked = $state(untrack(() => start) ?? '');
 	const index = $derived(
@@ -106,6 +108,7 @@
 			</div>
 		</form>
 	{:else}
+		{@render mark?.(item)}
 		<EntryDetails
 			name={item.name}
 			description={item.description}

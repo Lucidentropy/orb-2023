@@ -26,7 +26,7 @@ export const EDITABLE = {
 		purpose: 'text'
 	},
 	outfit: { name: 'text', description: 'long', mass: 'number', price: 'number' },
-	maker: { name: 'text', description: 'long' },
+	maker: { name: 'text', description: 'long', background: 'long' },
 	faction: { name: 'text', description: 'long', background: 'long' },
 	pilot: { name: 'text', greeting: 'long', rarity: 'rarity' }
 } as const satisfies Record<
