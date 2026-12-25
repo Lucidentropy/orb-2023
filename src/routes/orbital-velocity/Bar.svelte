@@ -307,9 +307,10 @@
 			</ul>
 		{/if}
 	{:else if page === 'talk'}
-		<div>
+		<div class="flex flex-1 flex-col md:min-h-0">
 			{#key turn}
 				<BarTalk
+					seed={`${port.id}:${turn}`}
 					lines={news}
 					{languages}
 					{onlanguage}

@@ -20,6 +20,7 @@ export const CHANGELOG: Release[] = [
 			'The Port authority keeps your record beside its licenses, with a scale of what whoever runs the port thinks of you, and letters have a page of their own to be read on.',
 			'The Ammo depot shows your ship and a rack for each kind of ammunition, with what’s left and what’s missing.',
 			'The tabs in a bar are large buttons now, and each says what’s there. Talking to someone shows what they say beside the job, with its route.',
+			'Listening in at a bar looks different. You take a seat in the corner, what you overhear comes in speech bubbles from around the room, and what you write down goes in a notebook beside it.',
 			'The Mission center shows the jobs for your class of ship first, and the other classes are behind a button. Each job has its route drawn out, and passengers are on the same board as the rest.',
 			'When you hail or board a ship, everything you can ask for or take has a picture, says what comes of it and has a number key.',
 			'You can only write down an answer to a hail if some of it is in a language you don’t know. Small talk you understood stays out of your notes.',
