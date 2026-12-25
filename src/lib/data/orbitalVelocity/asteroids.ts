@@ -46,17 +46,22 @@ export function readAsteroidCounts(value: unknown): AsteroidField['counts'] | nu
 
 /**
  * The layers a field is spread over, far to near, with their share of its rocks. Only the one at
- * depth 1 is level with the ships; the others pass behind or in front of them.
+ * depth 1 is level with the ships; the others pass behind or in front of them, and are duller so
+ * it's plain which rocks can be hit. `gray` is the share of a rock's color that's lost, `sunlight`
+ * the share of the light that reaches it.
  */
 export const ASTEROID_LAYERS: {
 	id: AsteroidLayerId;
 	depth: number;
 	share: number;
 	shade: number;
+	gray: number;
+	sunlight: number;
+	opacity: number;
 }[] = [
-	{ id: 'back', depth: 0.82, share: 0.3, shade: 0.7 },
-	{ id: 'level', depth: 1, share: 0.52, shade: 1 },
-	{ id: 'front', depth: 1.18, share: 0.18, shade: 0.8 }
+	{ id: 'back', depth: 0.82, share: 0.3, shade: 0.7, gray: 0.8, sunlight: 0.14, opacity: 1 },
+	{ id: 'level', depth: 1, share: 0.52, shade: 1, gray: 0, sunlight: 1, opacity: 1 },
+	{ id: 'front', depth: 1.18, share: 0.18, shade: 0.8, gray: 0.8, sunlight: 0.12, opacity: 0.45 }
 ];
 
 export const ASTEROID_LAYER_AMOUNTS: Record<AsteroidLayerId, NumberControl> = {

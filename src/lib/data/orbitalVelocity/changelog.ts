@@ -86,7 +86,8 @@ export const CHANGELOG: Release[] = [
 			'Turrets and missiles go for ships and leave asteroids alone, so they no longer shoot at rocks in the middle of a fight. Mining turrets still find rocks by themselves, and any gun still breaks the rocks it hits.',
 			'In Space dice, the three dice that counted stay next to the result, each with what the table thinks it had to do with it. The dice are still there when you come back from another tab.',
 			'Rare captains and their ships turn up far less often, and so does Cap’n Hector.',
-			'Ships stay sharp while they move. They used to go blurry and sharp again several times a second.'
+			'Ships stay sharp while they move. They used to go blurry and sharp again several times a second.',
+			'You can tell which asteroids you can hit: they’re the bright, colorful ones. Rocks above and below you are dark and gray, and you can see your ship through the ones that pass over it.'
 		]
 	},
 	{

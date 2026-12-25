@@ -1,5 +1,10 @@
 import { afterPaint } from '$lib/client/afterPaint';
-import { ROCK_HITS, ROCK_KINDS, ROCK_STRENGTH } from '$lib/data/orbitalVelocity/asteroids';
+import {
+	ASTEROID_LAYERS,
+	ROCK_HITS,
+	ROCK_KINDS,
+	ROCK_STRENGTH
+} from '$lib/data/orbitalVelocity/asteroids';
 import { sweptAreas } from '$lib/data/orbitalVelocity/orbits';
 import type { Obstacle } from '$lib/orbitalVelocity/autopilot';
 import type { Asteroid, AsteroidField, AsteroidMaterial, StarSystem } from '$lib/types/orbitalVelocity';
@@ -155,6 +160,9 @@ export function setRotation(
 	column(6, t * x * z + s * y, t * y * z - s * x, t * z * z + c);
 }
 
+const layerOf = ({ depth = 1 }: Asteroid) =>
+	ASTEROID_LAYERS.find((layer) => layer.depth === depth) ?? ASTEROID_LAYERS[1];
+
 /** Small pieces on their way out, which nothing hits anymore. */
 const crumbling = (rock: Asteroid) => 'left' in rock && rock.left !== null;
 
@@ -307,12 +315,15 @@ export class AsteroidRenderer {
 				gl.uniform2f(uniforms.uGloss, gloss, a.mixed ? ROCK_KINDS[a.mixed].gloss : gloss);
 				const sun = sunlightAt(this.system, a);
 				gl.uniform3fv(uniforms.uSun, sun.from);
-				gl.uniform3fv(uniforms.uSunColor, colorLeft(sun));
+				gl.uniform3fv(
+					uniforms.uSunColor,
+					colorLeft(sun).map((part) => part * layerOf(a).sunlight)
+				);
 				gl.uniform3fv(uniforms.uSky, sun.sky);
 				gl.bindVertexArray(shape.vao);
 				gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
 			}
-			stage.alpha = fade;
+			stage.alpha = front ? fade * layerOf(visible[members[0]]).opacity : fade;
 			stage.paint(columns, rows, left / scale, top / scale, columns / scale, rows / scale);
 		}
 		stage.alpha = 1;

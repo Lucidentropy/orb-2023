@@ -283,8 +283,11 @@ export function shapeOf(random: Random, { styles }: AsteroidClass, material: Ast
 	return from[Math.floor(random() * from.length)];
 }
 
-const shaded = (material: AsteroidMaterial, shade: number) =>
-	ASTEROID_MATERIALS[material].map((part) => part * shade) as LinearColor;
+function shaded(material: AsteroidMaterial, shade: number, gray: number): LinearColor {
+	const color = ASTEROID_MATERIALS[material];
+	const dull = color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
+	return color.map((part) => (part + (dull - part) * gray) * shade) as LinearColor;
+}
 
 /** Scatters asteroids over the system's layers without overlaps in a layer, clear of the obstacles. `shape` indexes the classes' shapes end to end. */
 export function scatterAsteroids(
@@ -334,9 +337,9 @@ export function scatterAsteroids(
 					axis: direction(random),
 					spin: between(random, type.spin) * (random() < 0.5 ? -1 : 1),
 					phase: random() * Math.PI * 2,
-					color: shaded(material, shade),
+					color: shaded(material, shade, layer.gray),
 					material,
-					...(mixed && { mixed, vein: shaded(mixed, shade) }),
+					...(mixed && { mixed, vein: shaded(mixed, shade, layer.gray) }),
 					depth: layer.depth
 				});
 				break;
