@@ -544,12 +544,38 @@ export function buildShipMesh(
 	return new Float32Array(out);
 }
 
+/** Heights this far apart in model units count as the same, and nothing is this far from the middle. */
+const HEIGHT_STEP = 1 / 4096;
+const HIGHEST = 16;
+
+/**
+ * The first `solid` vertices' triangles with the highest first. Ships are seen from above, so what's
+ * underneath then fails the depth test, where it would have been shaded and painted over.
+ */
+function topFirst(data: Float32Array, solid: number): Float32Array {
+	const size = SHIP_FLOATS * 3;
+	const count = Math.floor(solid / 3);
+	// How far down each is in steps, then its place, so those at one height keep their order.
+	const keys = new Float64Array(count);
+	for (let t = 0; t < count; t++) {
+		const z = t * size + 2;
+		const top = Math.max(data[z], data[z + SHIP_FLOATS], data[z + SHIP_FLOATS * 2]);
+		keys[t] = Math.max(0, Math.round((HIGHEST - top) / HEIGHT_STEP)) * count + t;
+	}
+	keys.sort();
+	const sorted = data.slice();
+	keys.forEach((key, to) => {
+		const from = (key % count) * size;
+		sorted.set(data.subarray(from, from + size), to * size);
+	});
+	return sorted;
+}
+
 /** A ship's mesh on the GPU, with its see-through parts marked. */
 export function uploadShip(gl: WebGL2RenderingContext, data: Float32Array): ModelMesh {
-	const mesh = uploadModel(gl, data);
-	let clearFrom = mesh.count;
+	let clearFrom = data.length / SHIP_FLOATS;
 	while (clearFrom && data[(clearFrom - 1) * SHIP_FLOATS + 9] >= MATERIAL.sail) clearFrom--;
-	return { ...mesh, clearFrom };
+	return { ...uploadModel(gl, topFirst(data, clearFrom)), clearFrom };
 }
 
 /** `layout` is how many floats each attribute has, in order. */
