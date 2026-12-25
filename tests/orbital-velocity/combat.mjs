@@ -136,8 +136,9 @@ function battle(id, overrides = {}) {
 }
 
 /** A turret among some rocks, with every shot it fires counted. */
-function turretBattle(id, seen, mounted = {}) {
+function turretBattle(id, seen, mounted = {}, clearsRocks = true) {
 	const shots = new Shots();
+	shots.clearsRocks = clearsRocks;
 	const weapon = { ...WEAPONS[id], spread: 0 };
 	const gun = { index: 0, mount: 'turret', at: [0, 0, 0], weapon, ...mounted };
 	const rocks = {
@@ -211,6 +212,20 @@ describe('Turret handling', () => {
 		slow.seen.splice(slow.seen.indexOf(large), 1);
 		slow.run(8);
 		close(slow.shots.aimOf(0), 0.5, 1e-3);
+	});
+	test('turrets leave rocks alone and go for ships, and mining turrets do the opposite', () => {
+		const foe = { id: 'foe', ...at(-1, 400), size: 60 };
+		for (const id of ['laser-turret', 'naval-gun', 'point-defense']) {
+			const { shots, run } = turretBattle(id, [at(1, 100)], {}, false);
+			assert.equal(run(10).fired, null, id);
+			shots.ships = [{ ...foe, hostile: true }];
+			assert.notEqual(run(10).fired, null, id);
+			close(shots.aimOf(0), -1, 1e-2);
+		}
+		const { shots, run } = turretBattle('mining-turret', [at(1, 100)], {}, false);
+		shots.ships = [{ ...foe, hostile: true }];
+		assert.notEqual(run(10).fired, null);
+		close(shots.aimOf(0), 1, 1e-2);
 	});
 	test('only heavy mounts take a naval battery, and Evensong comes with all of its own', async () => {
 		const { hardpointsOf, readFit, stockFit } = await data('outfits');
@@ -295,14 +310,20 @@ describe('Weapons in flight', () => {
 		assert.ok(damage[0].amount > damage[1].amount && damage[1].amount > 0);
 		assert.deepEqual(step(1), []);
 	});
-	test('missiles prefer a valid locked ship and fall back to a rock for an undersized ship', () => {
-		for (const size of [5, 50]) {
+	test('missiles go for a locked ship that is big enough, and for a rock only when clearing them', () => {
+		for (const [size, clearsRocks, side] of [
+			[5, true, -1],
+			[5, false, 0],
+			[50, true, 1],
+			[50, false, 1]
+		]) {
 			const { shots, rocks, fire, step } = battle('missile', {
 				seeker: { smallest: 10, rocks: true, ships: true, view: 1 },
 				homing: 2
 			});
 			shots.ships = [{ id: 'target', x: 50, y: -100, size }];
 			shots.locked = 'target';
+			shots.clearsRocks = clearsRocks;
 			rocks.within = () => [{ ...rock, x: -20 }];
 			rocks.has = () => true;
 			let endX;
@@ -312,7 +333,7 @@ describe('Weapons in flight', () => {
 			};
 			fire();
 			step(0.05);
-			assert.equal(Math.sign(endX), size === 5 ? -1 : 1);
+			assert.equal(Math.sign(endX), side);
 		}
 	});
 });

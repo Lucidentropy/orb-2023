@@ -93,6 +93,7 @@ export class DefenseTurrets {
 			shots.ships = enemy ? [{ ...enemy, hostile: true }] : [];
 			shots.locked = enemy?.id ?? null;
 			shots.ignoreRocks = !!enemy;
+			shots.clearsRocks = true;
 			let sense = this.senses.get(id);
 			if (!sense) this.senses.set(id, (sense = new WeaponSense()));
 			sense.watch(shots, weapons, this.time, dt);

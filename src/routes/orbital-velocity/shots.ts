@@ -285,6 +285,8 @@ export class Shots {
 	finder: ShipFinder = () => null;
 	/** Leaves rocks alone when picking what to aim at, as a ship in a fight does. */
 	ignoreRocks = false;
+	/** Aims at rocks with every weapon that can, as station defenses do. Without it only mining turrets do. */
+	clearsRocks = false;
 	/** Only fires fixed guns when something is in front of them, as a ship that flies itself has to. */
 	careful = false;
 	/** How much longer than usual every weapon takes to reload, as when they're damaged. */
@@ -354,9 +356,9 @@ export class Shots {
 	}
 
 	/**
-	 * What a turret goes for: something it can reach, turn to, and likes best. Firing by itself
-	 * (`alone`), it only goes for what it's meant for: missiles, ships in a fight with this one, or
-	 * rocks for a mining turret.
+	 * What a turret goes for: something it can reach, turn to, and likes best. That's missiles, the
+	 * targeted ship or ships in a fight with this one, or rocks for a mining turret. Firing by itself
+	 * (`alone`), it leaves the targeted ship out.
 	 */
 	private pick(
 		mounted: MountedWeapon,
@@ -408,7 +410,8 @@ export class Shots {
 				);
 			if (ship) return shipMark(ship);
 		}
-		if (targets === 'ships' || this.ignoreRocks || (alone && targets !== 'rocks')) return null;
+		if (targets === 'ships' || this.ignoreRocks || (targets !== 'rocks' && !this.clearsRocks))
+			return null;
 		const still = (rock: Asteroid | null): Mark | null => rock && { ...rock, vx: 0, vy: 0, rock };
 		if (!prefers && arc >= Math.PI) return still(rocks.nearest(from.x, from.y, range));
 		const rim = (rock: Asteroid) => away(from, rock) - rock.radius;
@@ -914,7 +917,7 @@ export class Shots {
 		return Math.abs(shortestTurn(angle, off)) <= (weapon.seeker?.view ?? Math.PI);
 	}
 
-	/** Picks what a missile goes after: something coming in if it's made for that, the targeted ship or a hostile one if it can follow those, or else the closest rock. */
+	/** Picks what a missile goes after: something coming in if it's made for that, the targeted ship or a hostile one if it can follow those, or else the closest rock if it clears them. */
 	private seek(shot: Shot, rocks: AsteroidRenderer): ShotTarget | null {
 		const { weapon } = shot;
 		const { seeker } = weapon;
@@ -936,7 +939,7 @@ export class Shots {
 				nearest(able.filter(({ hostile }) => hostile));
 			if (ship) return { ship: ship.id };
 		}
-		if (!seeker.rocks || this.ignoreRocks) return null;
+		if (!seeker.rocks || !this.clearsRocks || this.ignoreRocks) return null;
 		let rock: Asteroid | null = null;
 		for (const one of rocks.within(shot.x, shot.y, range))
 			if (one.radius * 2 >= seeker.smallest && this.inView(shot, one))

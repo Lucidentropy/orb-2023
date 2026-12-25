@@ -63,7 +63,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'turrets',
 		name: 'Laser turret',
 		description:
-			'A laser that aims itself, whichever way the ship points. It goes for the ship you’re fighting, or else the closest rock.',
+			'A laser that aims itself, whichever way the ship points. It goes for the ship you’ve targeted, or else the closest one you’re fighting.',
 		mass: 3,
 		price: 22000,
 		mount: 'turret',
@@ -124,7 +124,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'launchers',
 		name: 'Missile launcher',
 		description:
-			'Missiles that steer after the ship you’ve targeted, or else the closest rock ahead.',
+			'Missiles that steer after the ship you’ve targeted, or else the closest one you’re fighting.',
 		mass: 0,
 		price: 60000,
 		sizeClass: 'light',
@@ -507,8 +507,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'flak-turret',
 		group: 'turrets',
 		name: 'Flak turret',
-		description:
-			'Shells that burst near what they’re aimed at. For missiles, fighters and small rocks.',
+		description: 'Shells that burst near what they’re aimed at. For missiles and fighters.',
 		mass: 5,
 		price: 40000,
 		mount: 'turret',

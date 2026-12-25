@@ -1361,7 +1361,7 @@ export type WeaponLook =
 
 /** What a missile or torpedo can go after. */
 export interface WeaponSeeker {
-	/** The closest rock ahead. */
+	/** The closest rock ahead, when station defenses fire it. */
 	rocks: boolean;
 	/** The ship that's targeted. It never picks one by itself. */
 	ships: boolean;
@@ -1391,7 +1391,7 @@ export interface TurretHandling {
 	aim: number;
 	/** Goes for small rocks first, or stays on the largest one. The closest if left out. */
 	prefers?: 'small' | 'large';
-	/** What it aims at: only rocks, as mining tools do, or only ships. Whatever comes first if left out. */
+	/** What it aims at: only rocks, as mining tools do, or only ships. Left out, it's ships, and rocks too on station defenses. */
 	targets?: 'rocks' | 'ships';
 	/** Shoots at missiles and torpedoes coming in, before anything else. */
 	intercepts?: boolean;
