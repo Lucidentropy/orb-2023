@@ -24,9 +24,13 @@ function stored(): boolean {
 
 /** Whether the pilot has a price on them, and when the next squad of hunters may come for them. */
 export class Hunted {
-	on = stored();
+	on: boolean;
 	private wait = between(HUNTER_FIRST_WAIT);
 	private raids = Math.floor(Math.random() * RAID_SQUADS.length);
+
+	constructor(allowed: boolean) {
+		this.on = allowed && stored();
+	}
 
 	/** Turns it on or off. Returns whether it's on now. */
 	toggle(): boolean {

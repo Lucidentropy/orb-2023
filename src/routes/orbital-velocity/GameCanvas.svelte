@@ -739,7 +739,7 @@
 	let anomalyAge = 0;
 	let wake: { at: number; ship: ShipState }[] = [];
 	const combat = new NpcCombat();
-	const hunted = new Hunted();
+	const hunted = untrack(() => new Hunted(rights.admin));
 	const hector = new HectorVisits(!untrack(() => sandbox));
 	/** How long the ship has been out in this system, which mission ships and job calls go by. */
 	let visitTime = 0;
@@ -2951,7 +2951,7 @@
 				label: rights.edit ? 'Tune ship' : 'Test ships',
 				action: () => (panel = 'ship')
 			});
-		if (rights.test && onShip)
+		if (rights.admin && onShip)
 			items.push({
 				label: hunted.on ? 'Stop being hunted' : 'Be hunted',
 				action: () =>
@@ -7027,8 +7027,8 @@
 					{#snippet children(ShipLineup)}
 						<ShipLineup
 							admin={rights.admin}
-							special={rights.test && specialShips}
-							onspecial={rights.test ? (on) => (specialShips = on) : undefined}
+							special={rights.admin && specialShips}
+							onspecial={rights.admin ? (on) => (specialShips = on) : undefined}
 							onclose={() => press(() => togglePanel('ships'))}
 						/>
 					{/snippet}
