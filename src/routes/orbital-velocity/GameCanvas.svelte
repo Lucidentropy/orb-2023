@@ -343,6 +343,8 @@
 	import { RADIAL_ICONS, type RadialItem } from './radialMenu';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import HudButtons from './HudButtons.svelte';
+	import LocalMap from './LocalMap.svelte';
+	import type { LocalMapView } from './localMap';
 	import TargetList, { type TargetEntry } from './TargetList.svelte';
 	import { showroom, ShowroomScene } from './showroom';
 	import { Stage } from './stage';
@@ -653,6 +655,8 @@
 	} | null>(null);
 	/** Whether the list of everything to target is open. */
 	let targetsOpen = $state(false);
+	/** Whether the map of the system the pilot is in is open. */
+	let localMapOpen = $state(false);
 	let radial = $state.raw<{
 		at: { x: number; y: number } | null;
 		items: RadialItem[];
@@ -662,6 +666,7 @@
 		if (mayOpenRadial()) return;
 		radial = null;
 		targetsOpen = false;
+		localMapOpen = false;
 	});
 	let target = $state.raw<SystemObject | null>(null);
 	/** The ID of a targeted ship. Either this or `target` is null. */
@@ -1065,9 +1070,7 @@
 			...(sandbox
 				? {}
 				: { system: 'Look this system up in the Codex', course: 'Open the map (M)' }),
-			...(port
-				? {}
-				: { radar: 'Target or fly to a spot on the radar', target: 'Pick a target (K)' })
+			...(port ? {} : { radar: 'Open a map of this system', target: 'Pick a target (K)' })
 		};
 	});
 	/** How wide the row of buttons beside the instruments is. */
@@ -3147,17 +3150,18 @@
 	/** Pixels from something on the radar that a click still counts as on it. */
 	const RADAR_CLICK = 5;
 
-	/** Offers what can be done with the spot on the radar that was clicked. */
-	function pressRadar({
-		clientX,
-		clientY,
-		detail,
-		type,
-		currentTarget
-	}: MouseEvent & { currentTarget: HTMLElement }) {
-		if (jump) return;
+	function toggleLocalMap() {
+		localMapOpen = !localMapOpen && mayOpenRadial();
+		focusGame();
+	}
+
+	/** Opens the local map, or with the right button offers what can be done with that spot. */
+	function pressRadar(event: MouseEvent & { currentTarget: HTMLElement }) {
+		const { clientX, clientY, type, currentTarget } = event;
+		if (type === 'click' && localMapOpen) return toggleLocalMap();
 		if (malfunctions.down('radar')) return reply(SYSTEM_DOWN.radar);
-		if (!detail && type === 'click') return openTargets();
+		if (type === 'click') return toggleLocalMap();
+		if (jump) return;
 		const size = radarSize(canvas.clientWidth);
 		const box = currentTarget.getBoundingClientRect();
 		const from = (at: number, start: number) => ((at - start) / box.width - 0.5) * size;
@@ -3168,6 +3172,15 @@
 			RADAR_CLICK
 		);
 		if (!spot) return openTargets();
+		offerSpot(spot, event);
+	}
+
+	/** Opens a menu of what can be done with a spot in the system. */
+	function offerSpot(
+		spot: { x: number; y: number; reach: number },
+		{ clientX, clientY }: MouseEvent
+	) {
+		if (jump || malfunctions.down('radar')) return;
 		const away = ({ x, y }: TargetEntry) => Math.hypot(x - spot.x, y - spot.y);
 		const [near] = targetables()
 			.filter((entry) => away(entry) <= spot.reach)
@@ -5651,6 +5664,7 @@
 			panel = null;
 			focusGame();
 		} else if (mapOpen) toggleMap();
+		else if (localMapOpen) toggleLocalMap();
 		else if (!menuOpen && intro) openMenu();
 		else if (!menuOpen && port && portView !== 'port') portView = 'port';
 		else if (!menuOpen && port) press(land);
@@ -6340,52 +6354,57 @@
 
 	function showRadar(ctx: CanvasRenderingContext2D, palette: HudPalette, w: number) {
 		const size = radarSize(w);
-		const scanned = !malfunctions.down('scanners');
-		const scanMass = scanned && effectsOf(ownShip).scanMass;
-		const scanFaction = scanned && effectsOf(ownShip).scanFaction;
 		drawRadar(
 			ctx,
 			w - size / 2 - HUD_GAP,
 			HUD_GAP + HUD_NAME_HEIGHT + HUD_SEAM + size / 2,
 			size,
 			palette,
-			{
-				jammed: malfunctions.down('radar'),
-				calm: isCalm(),
-				objects: system.objects,
-				target,
-				jobPorts,
-				me: eye(),
-				interference:
-					interferenceIn(system, Date.now()) * (1 - effectsOf(ownShip).clearsInterference),
-				ships: shown
-					.filter(([id]) => !unseen(id))
-					.map(([id, ship]) => ({
-						ship,
-						trader: traders.has(id),
-						faction: factions.get(id),
-						targeted: id === targetShip,
-						hostile: combat.isHostile(id),
-						disabled: !!combat.downOf(id),
-						read: pingRead.has(id) || !!combat.wingmateOf(id)
-					})),
-				ping: pings.waves.find(({ from }) => from === myId),
-				whale: whaleNow && {
-					...whaleNow,
-					shown: Math.max(0, 1 - Math.abs(whaleNow.depth) * 1.6)
-				},
-				lodes,
-				crates: crates.crates,
-				crate: targetCrate,
-				beacons: beacons.all,
-				scanMass,
-				scanFaction,
-				course: course && {
-					bearing: bearingTo(system, course),
-					jumpDistance: jumpDistanceOf(ownShip)
-				}
-			}
+			radarView()
 		);
+	}
+
+	/** What the ship's radar and scanners pick up, for the radar and the local map. */
+	function radarView(): LocalMapView {
+		const scanned = !malfunctions.down('scanners');
+		return {
+			jammed: malfunctions.down('radar'),
+			calm: isCalm(),
+			objects: system.objects,
+			target,
+			jobPorts,
+			me: eye(),
+			interference:
+				interferenceIn(system, Date.now()) * (1 - effectsOf(ownShip).clearsInterference),
+			ships: shown
+				.filter(([id]) => !unseen(id))
+				.map(([id, ship]) => ({
+					ship,
+					trader: traders.has(id),
+					faction: factions.get(id),
+					targeted: id === targetShip,
+					hostile: combat.isHostile(id),
+					disabled: !!combat.downOf(id),
+					name: id === targetShip || !traders.has(id) ? nameOf(id) : undefined,
+					read: pingRead.has(id) || !!combat.wingmateOf(id)
+				})),
+			ping: pings.waves.find(({ from }) => from === myId),
+			whale: whaleNow && {
+				...whaleNow,
+				shown: Math.max(0, 1 - Math.abs(whaleNow.depth) * 1.6)
+			},
+			lodes,
+			crates: crates.crates,
+			crate: targetCrate,
+			beacons: beacons.all,
+			scanMass: scanned && effectsOf(ownShip).scanMass,
+			scanFaction: scanned && effectsOf(ownShip).scanFaction,
+			next: course?.name,
+			course: course && {
+				bearing: bearingTo(system, course),
+				jumpDistance: jumpDistanceOf(ownShip)
+			}
+		};
 	}
 
 	/** Says what's in the crate that's targeted, pointed at or closest to the ship, and marks the target. */
@@ -7335,6 +7354,16 @@
 		{/if}
 		{#if !port && !mapOpen && (!panel || panel === 'sandbox')}
 			<JobClock missions={missionsNow} />
+		{/if}
+		{#if localMapOpen}
+			<LocalMap
+				name={system.name}
+				read={radarView}
+				right={hudRight + HUD_GAP}
+				bottom={floorOf() + 8}
+				onpick={offerSpot}
+				onclose={toggleLocalMap}
+			/>
 		{/if}
 		{#if spaceMenu}
 			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />

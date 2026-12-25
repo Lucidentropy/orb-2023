@@ -32,7 +32,7 @@ export interface RadarShip {
 	read: boolean;
 }
 
-interface RadarView {
+export interface RadarView {
 	objects: SystemObject[];
 	target: SystemObject | null;
 	/** The ports that missions want the pilot at, by ID. */
@@ -81,24 +81,30 @@ export function placeOnRadar(
 }
 
 /** A star: a disc in its own color with four rays, where other places are squares. */
-function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
+export function drawStar(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	color: string,
+	half = 3.2
+): void {
 	ctx.save();
 	ctx.fillStyle = ctx.strokeStyle = color;
 	ctx.beginPath();
-	ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+	ctx.arc(x, y, half, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.beginPath();
 	for (let ray = 0; ray < 4; ray++) {
 		const [c, s] = [Math.cos((ray * Math.PI) / 2), Math.sin((ray * Math.PI) / 2)];
-		ctx.moveTo(x + c * 4.5, y + s * 4.5);
-		ctx.lineTo(x + c * 7, y + s * 7);
+		ctx.moveTo(x + c * (half + 1.3), y + s * (half + 1.3));
+		ctx.lineTo(x + c * (half + 3.8), y + s * (half + 3.8));
 	}
 	ctx.stroke();
 	ctx.restore();
 }
 
 /** Random numbers from 0 to 1 that stay the same until the static changes. */
-function staticNoise(): () => number {
+export function staticNoise(): () => number {
 	let seed = Math.imul(Math.floor(performance.now() / STATIC_MS), 0x9e3779b1);
 	return () => {
 		seed = (seed + 0x6d2b79f5) | 0;
@@ -109,7 +115,7 @@ function staticNoise(): () => number {
 }
 
 /** Specks and short streaks over the radar, more of them the higher `amount` is. */
-function drawSnow(
+export function drawSnow(
 	ctx: CanvasRenderingContext2D,
 	radius: number,
 	amount: number,
@@ -127,6 +133,19 @@ function dotSize({ shipClass }: ShipState): number {
 	const { mass } = SHIPS[shipClass].specs;
 	const [least, most] = DOT_SIZES;
 	return Math.min(most, Math.max(least, Math.cbrt(mass) * 0.31));
+}
+
+/** The color of a ship's square and half its size, going by what the scanners can tell about it. */
+export function contactLook(
+	{ ship, trader, faction, hostile, read }: RadarShip,
+	{ scanMass, scanFaction }: Pick<RadarView, 'scanMass' | 'scanFaction'>,
+	palette: HudPalette
+): { color: string; half: number } {
+	const half = scanMass && read ? dotSize(ship) : DOT_SIZE;
+	if (hostile) return { color: palette.low, half };
+	if (!trader) return { color: palette.radarPlayer, half };
+	const known = scanFaction && read && faction;
+	return { color: known ? toHex(FACTIONS[faction].color) : palette.radarShip, half };
 }
 
 /**
@@ -160,7 +179,7 @@ export function drawRadar(
 		interference = 0
 	}: RadarView
 ): void {
-	const { highlight, muted, line, ink, radarShip, radarObject, radarPlayer } = palette;
+	const { highlight, muted, line, ink, radarObject } = palette;
 	const radius = size / 2 - EDGE;
 	const scale = radarScale(size);
 	ctx.save();
@@ -252,14 +271,12 @@ export function drawRadar(
 		ctx.stroke();
 		ctx.restore();
 	}
-	for (const { ship, trader, faction, targeted, hostile, disabled, read } of ships) {
+	for (const contact of ships) {
+		const { ship, targeted, disabled } = contact;
 		const [x, y] = [ship.x * scale + wander(), ship.y * scale + wander()];
 		if (noise() < flicker * 0.5 && !targeted) continue;
-		const half = scanMass && read ? dotSize(ship) : DOT_SIZE;
-		ctx.fillStyle = radarShip;
-		if (!trader) ctx.fillStyle = radarPlayer;
-		else if (scanFaction && read && faction) ctx.fillStyle = toHex(FACTIONS[faction].color);
-		if (hostile) ctx.fillStyle = palette.low;
+		const { color, half } = contactLook(contact, { scanMass, scanFaction }, palette);
+		ctx.fillStyle = color;
 		ctx.fillRect(x - half, y - half, half * 2, half * 2);
 		if (!targeted) continue;
 		ctx.strokeStyle = disabled ? palette.disabled : highlight;
@@ -290,7 +307,7 @@ export function drawRadar(
 }
 
 /** What a knocked-out radar shows: snow, and what's wrong. */
-function drawStatic(
+export function drawStatic(
 	ctx: CanvasRenderingContext2D,
 	radius: number,
 	{ muted, low, letters }: HudPalette,
