@@ -5,6 +5,7 @@
 	import { MENU_SEEDS } from '$lib/data/orbitalVelocity/menuSeeds';
 	import { STAR_COLORS } from '$lib/data/orbitalVelocity/space';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
+	import type { OnlinePilot } from '$lib/types/orbitalVelocity';
 	import { MENU_PLANET_ROOM, START_SIZE, menuPlanet, newMenuSeed } from './menuPlanet';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 
@@ -46,6 +47,10 @@
 		behind: boolean;
 		/** Says how many are online, which only those who can play may ask. */
 		counted: boolean;
+		/** Everyone playing, as last asked from the title screen, or null while that isn't known. */
+		online: OnlinePilot[] | null;
+		/** Opens the list of who's online. */
+		ononline: () => void;
 		calm: boolean;
 		/** How big the game is shown, in the top right corner. */
 		view: Choice[];
@@ -64,6 +69,8 @@
 		problem,
 		behind,
 		counted,
+		online = $bindable(),
+		ononline,
 		calm,
 		view,
 		header,
@@ -77,8 +84,6 @@
 	});
 
 	const ONLINE_MS = 15_000;
-	/** How many are playing, or null while that isn't known. */
-	let online = $state<number | null>(null);
 
 	$effect(() => {
 		if (started || !counted) return;
@@ -88,7 +93,7 @@
 				const res = await fetch('/api/orbital-velocity/online', {
 					signal: AbortSignal.timeout(5000)
 				});
-				online = res.ok ? (await res.json()).players : null;
+				online = res.ok ? (await res.json()).pilots : null;
 			} catch {
 				online = null;
 			}
@@ -382,7 +387,12 @@
 					<div class="game-text flex justify-between gap-4 text-lg">
 						<span class="text-white">{note}</span>
 						{#if !started && online !== null}
-							<span class="shrink-0">{online} {online === 1 ? 'player' : 'players'} online</span>
+							{@const count = `${online.length} ${online.length === 1 ? 'player' : 'players'} online`}
+							{#if online.length}
+								<button class="text-btn shrink-0" onclick={ononline}>{count}</button>
+							{:else}
+								<span class="shrink-0">{count}</span>
+							{/if}
 						{/if}
 					</div>
 				{/if}
@@ -543,7 +553,7 @@
 			href={changes.href}
 			data-sveltekit-noscroll={changes.href ? '' : undefined}
 			data-sveltekit-keepfocus={changes.href ? '' : undefined}
-			class="changes"
+			class="text-btn"
 			onclick={changes.action}>Change log</svelte:element
 		>
 		<span>v{VERSION}</span>
@@ -840,7 +850,7 @@
 		outline: none;
 	}
 
-	.changes {
+	.text-btn {
 		padding: 0;
 		border: 0;
 		border-radius: 0;
@@ -851,7 +861,7 @@
 		outline: none;
 	}
 
-	.changes:is(:hover, :focus-visible) {
+	.text-btn:is(:hover, :focus-visible) {
 		color: white;
 	}
 

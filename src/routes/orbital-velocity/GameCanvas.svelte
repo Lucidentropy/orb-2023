@@ -860,8 +860,10 @@
 	});
 	/** Everyone playing, for the list of pilots and the map while either is open. */
 	let online = $state.raw<OnlinePilot[] | null>(null);
+	/** The same on the title screen, which asks without a connection to the game. */
+	let titleOnline = $state.raw<OnlinePilot[] | null>(null);
 	$effect(() => {
-		if ((panel !== 'online' && !mapOpen) || status !== 'open') return;
+		if (!started || (panel !== 'online' && !mapOpen) || status !== 'open') return;
 		online = null;
 		const askWho = () => sendToServer({ type: 'who' });
 		askWho();
@@ -7187,9 +7189,9 @@
 			</div>
 		{:else if panel === 'online'}
 			<OnlinePilots
-				pilots={online}
-				{myId}
-				connected={status === 'open'}
+				pilots={started ? online : titleOnline}
+				myId={started ? myId : (account?.id ?? '')}
+				connected={started ? status === 'open' : titleOnline !== null}
 				onclose={() => press(() => (panel = null))}
 			/>
 		{:else if panel === 'report'}
@@ -7626,6 +7628,8 @@
 			problem={started ? '' : blocked || trouble}
 			behind={!!panel}
 			counted={rights.play}
+			bind:online={titleOnline}
+			ononline={() => (panel = 'online')}
 			calm={options.current.reducedMotion ?? deviceWantsCalm()}
 		/>
 	{/if}

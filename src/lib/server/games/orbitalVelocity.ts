@@ -336,6 +336,16 @@ const portOf = ({ ship, system }: Pilot): SystemObject | null =>
 /** Say who's in the Sandbox, simulated players aside, for the game's list of who's online. */
 const sandboxes = new Set<() => OnlinePilot[]>();
 
+/** The same for each room of the game itself. */
+const games = new Set<() => OnlinePilot[]>();
+
+/** Someone with both the game and the Sandbox open is only listed in the game. */
+export function pilotsOnline(): OnlinePilot[] {
+	const playing = [...games].flatMap((list) => list());
+	const away = [...sandboxes].flatMap((list) => list());
+	return [...playing, ...away.filter(({ id }) => !playing.some((one) => one.id === id))];
+}
+
 /** Everyone flies in one shared room, and sees only the ships in their own system. */
 export const orbitalVelocity = {
 	slug: SLUG,
@@ -418,6 +428,7 @@ export const orbitalVelocity = {
 		const testing = (): OnlinePilot[] =>
 			playing().flatMap((one) => (sandbox!.isPerson(one.id) ? [{ ...one, sandbox: true }] : []));
 		if (sandbox) sandboxes.add(testing);
+		else games.add(playing);
 
 		/** Someone with both the game and the Sandbox open is only listed in the game. */
 		const online = (): OrbitalVelocityServerMessage => {
@@ -1860,6 +1871,7 @@ export const orbitalVelocity = {
 			dispose() {
 				sandbox?.stop();
 				sandboxes.delete(testing);
+				games.delete(playing);
 			}
 		};
 		return handlers;
