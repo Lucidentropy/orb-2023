@@ -130,7 +130,7 @@ export const PHENOMENA: Record<PhenomenonId, PhenomenonKind> = {
 	remnant: {
 		name: 'Supernova remnant',
 		description: 'A bubble of gas that’s still on its way out, long after the bang.',
-		colors: { primary: 'Outer gas', secondary: 'Inner gas', light: 'Haze' },
+		colors: { primary: 'Gas', secondary: 'Gas, other color', light: 'Haze' },
 		controls: {
 			seed: SEED,
 			threads: { label: 'Threads', min: 0.5, max: 6, step: 0.1 },
@@ -138,8 +138,12 @@ export const PHENOMENA: Record<PhenomenonId, PhenomenonKind> = {
 			ragged: { label: 'Raggedness', min: 0, max: 1, step: 0.01 }
 		},
 		start: {
-			settings: { seed: 1, threads: 2.2, glow: 0.55, ragged: 0.5 },
-			colors: { primary: [0.75, 0.1, 0.06], secondary: [0.05, 0.4, 0.5], light: [0.08, 0.06, 0.2] }
+			settings: { seed: 1, threads: 2.8, glow: 0.9, ragged: 0.5 },
+			colors: {
+				primary: [0.62, 0.22, 0.17],
+				secondary: [0.14, 0.38, 0.42],
+				light: [0.1, 0.1, 0.16]
+			}
 		},
 		reach: () => 1.3,
 		soft: true

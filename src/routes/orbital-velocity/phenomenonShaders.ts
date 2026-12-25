@@ -238,10 +238,13 @@ uniform float uGlow;
 uniform float uTurn;
 uniform float uBend;
 
-float stars(vec3 d) {
-	vec3 cell = floor(d * 26.0);
-	vec3 away = fract(d * 26.0) - 0.5;
-	return step(0.93, hash(cell)) * smoothstep(0.32, 0.0, length(away)) * hash(cell + 5.0);
+/** The stars of the far side. \`d\` is where in its sky, and \`fine\` is how close together they are. */
+float stars(vec3 d, float fine) {
+	vec3 at = d * fine;
+	vec3 cell = floor(at);
+	float own = hash(cell + 5.0);
+	float away = length(at - cell - 0.5 - (vec3(own, hash(cell + 9.0), hash(cell + 13.0)) - 0.5) * 0.5);
+	return step(0.9, hash(cell)) * smoothstep(0.24, 0.0, away) * (0.15 + own * own * own);
 }
 
 void main() {
@@ -250,24 +253,48 @@ void main() {
 	if (r > uReach) discard;
 	float fade = 1.0 - smoothstep(uReach * 0.5, uReach, r);
 	vec3 space = behind(p * (1.0 - uBend * uBend / max(r * r, 1.0) * fade), p);
+	vec3 lit = pow(space, vec3(2.2));
 
-	// The far side, seen through the hole as if through a glass ball, and twisted toward its edge.
-	float twist = uSwirl * pow(min(r, 1.0), 3.0) + uTime * uTurn * 0.12;
-	vec2 turned = mat2(cos(twist), sin(twist), -sin(twist), cos(twist)) * p;
-	vec3 d = normalize(vec3(turned * (1.0 + 1.4 * r * r), sqrt(max(1.0 - r * r, 0.0)) + 0.12));
-	float cloud = fbm(d * 2.6 + vec3(uSeed, 0.0, uTime * 0.02));
-	float wisps = fbm(d * 5.0 + cloud * 3.0 + uSeed * 2.0);
-	vec3 there = mix(uSecondary * 0.35, uSecondary, smoothstep(0.25, 0.55, cloud));
-	there = mix(there, uPrimary, smoothstep(0.42, 0.75, wisps) * 0.85);
-	there += vec3(0.9, 0.95, 1.0) * stars(d) * 0.9;
+	float pixel = 1.0 / uUnit;
+	float inside = 1.0 - smoothstep(1.0 - pixel, 1.0 + pixel, r);
+	if (inside > 0.0) {
+		// Light that goes in near the edge is turned the most, so the rest of the far sky is squeezed in there.
+		float rr = min(r, 0.995);
+		float turned = rr * 0.9 - 0.3 * log(1.0 - rr * rr);
+		float twist = uSwirl * 0.35 * rr * rr;
+		vec2 way = mat2(cos(twist), sin(twist), -sin(twist), cos(twist)) * p / max(r, 0.001);
+		vec3 d = vec3(way * sin(turned), cos(turned));
+		float drift = uTime * uTurn * 0.03;
+		d.xz = mat2(cos(drift), sin(drift), -sin(drift), cos(drift)) * d.xz;
 
+		vec3 at = d * 1.7 + uSeed * 3.7;
+		float warp = noise(at * 1.4 + 4.0) - 0.5;
+		float gas = fbm(at * 1.5 + warp * 1.6);
+		float wisps = fbm(at * 3.4 + gas * 2.4 + 17.0);
+		// A river of gas across a mostly empty sky, with dust in front of it.
+		float across = dot(d, vec3(0.42, 0.86, -0.29)) + warp * 0.7;
+		float river = exp(-across * across * 9.0);
+		float cloud = smoothstep(0.3, 0.75, gas) * (0.05 + 0.95 * river);
+		float dust = smoothstep(0.48, 0.68, wisps) * river;
+		vec3 there = uSecondary * (0.04 + 0.6 * cloud);
+		there += uPrimary * cloud * smoothstep(0.38, 0.72, wisps * 0.5 + gas * 0.6) * 0.8;
+		there += mix(uPrimary, vec3(1.0, 0.8, 0.6), 0.85) * pow(cloud, 3.0) * 0.8;
+		there *= 1.0 - 0.8 * dust;
+		float sharp = 1.0 - smoothstep(0.88, 1.0, r);
+		there = mix(uSecondary * 0.05, there, sharp);
+		there += vec3(0.92, 0.95, 1.0) * (stars(d, 15.0) * 2.0 + stars(d + 3.0, 34.0) * (0.6 + 1.2 * river)) * sharp;
+		lit = mix(lit, there, inside);
+	}
+
+	// Starlight from both sides that has gone around the hole, more of it in some places than others.
 	float angle = atan(p.y, p.x);
-	float arms = noise(vec3(cos(angle + r * 5.0) * 2.2, sin(angle + r * 5.0) * 2.2, uTime * uTurn * 0.9 + uSeed));
-	float rim = exp(-abs(r - 0.985) * 16.0) * (0.45 + arms) + exp(-max(r - 1.0, 0.0) * 5.0) * step(1.0, r) * 0.22 * arms;
-	rim += pow(min(r, 1.0), 9.0) * step(r, 1.0) * 0.35;
-	float inside = 1.0 - smoothstep(1.0 - 2.0 / uUnit, 1.0 + 2.0 / uUnit, r);
-	vec3 glow = uLight * rim * uGlow + vec3(0.6) * pow(rim, 3.0) * uGlow;
-	color = vec4(min(mix(space, shown(there), inside) + shown(glow), 1.0), 1.0);
+	float uneven = noise(vec3(cos(angle) * 1.6, sin(angle) * 1.6, uTime * uTurn * 0.15 + uSeed));
+	uneven = 0.12 + 1.6 * uneven * uneven;
+	float off = r - 1.0;
+	float ring = exp(-off * off / (0.00006 + pixel * pixel));
+	float halo = off > 0.0 ? 0.1 * exp(-off * 9.0) : 0.1 * exp(off * 14.0);
+	lit += (mix(uLight, vec3(1.0), 0.35) * ring * 0.75 + uLight * halo) * uneven * uGlow;
+	color = vec4(shown(lit), 1.0);
 }`;
 
 const REMNANT = `${COMMON}
@@ -275,35 +302,47 @@ uniform float uThreads;
 uniform float uGlow;
 uniform float uRagged;
 
-/** Thin bright threads where the gas has piled up. */
-float threads(vec3 p) {
-	vec3 bent = p + (vec3(noise(p * 1.3), noise(p * 1.3 + 7.0), noise(p * 1.3 + 13.0)) - 0.5) * 1.1;
-	float one = 1.0 - abs(noise(bent * 1.6) * 2.0 - 1.0);
-	float two = 1.0 - abs(noise(bent * 3.7 + 21.0) * 2.0 - 1.0);
-	return pow(one, 7.0) + 0.6 * pow(two, 8.0) * one;
+/**
+ * Fronts of glowing gas, seen edge on. Each is sharp on the side it's moving to and trails off on the
+ * other, and has finer ones along it.
+ */
+float fronts(vec3 p) {
+	vec3 bent = p + (vec3(noise(p * 1.7), noise(p * 1.7 + 7.0), noise(p * 1.7 + 13.0)) - 0.5) * 1.4;
+	vec3 side = vec3(noise(bent), noise(bent * 2.7 + 19.0), noise(bent * 7.3 + 38.0));
+	vec3 ahead = side * 2.0 - 1.0;
+	vec3 front = exp(mix(ahead * 6.0, ahead * -16.0, step(0.0, ahead)));
+	// Each one is bright in some places and nearly gone in others.
+	vec2 bright = 0.12 + 1.1 * smoothstep(0.3, 0.7, side.yz);
+	float finer = 0.9 * sqrt(front.x) * front.y;
+	return front.x * bright.x + finer * bright.y + 0.8 * finer * front.z;
 }
 
 void main() {
 	vec2 p = vPoint;
 	float r = length(p);
 	vec2 around = p / max(r, 0.001);
-	float edge = 1.0 + uRagged * 0.3 * (fbm(vec3(around * 1.6, uSeed)) - 0.5);
+	float edge = 1.0 + uRagged * 0.4 * (fbm(vec3(around * 2.2, uSeed)) - 0.5);
 	float q = r / edge;
-	float past = smoothstep(1.06, 0.98, q);
+	float past = smoothstep(1.04, 0.93, q);
 	if (past <= 0.0) discard;
 	float z = sqrt(max(1.0 - q * q, 0.0));
 	float slow = uTime * 0.004;
-	vec3 near = uBasis * vec3(p / edge, z) * uThreads + uSeed * 3.1 + slow;
-	vec3 far = uBasis * vec3(p / edge, -z) * uThreads + uSeed * 3.1 - slow;
+	vec3 near = uBasis * vec3(p / edge, z) * uThreads + uSeed * 4.3 + slow;
+	vec3 far = uBasis * vec3(p / edge, -z) * uThreads + uSeed * 4.3 - slow;
 	// Looking along the shell near its edge, there's more gas in the way.
-	float thick = min(1.0 / max(z, 0.22), 3.2);
-	float front = threads(near);
-	float back = threads(far) * 0.6;
-	float patchy = smoothstep(0.3, 0.65, noise(near * 0.7 + 40.0));
-	vec3 lit = uPrimary * (front + back) * thick * (0.25 + patchy) * 0.32;
-	lit += uSecondary * threads(near * 0.8 + 60.0) * smoothstep(1.0, 0.3, q) * 0.5;
-	lit += uLight * (0.1 + 0.25 * fbm(near * 1.4)) * thick * 0.5;
-	color = glowing(lit * uGlow * past);
+	float thick = min(1.0 / max(z, 0.3), 2.6);
+	float patchy = smoothstep(0.3, 0.75, noise(near * 0.8 + 40.0));
+	float sparse = smoothstep(0.35, 0.8, noise(far * 0.6 + 40.0));
+	float front = fronts(near);
+	float back = fronts(far);
+	// Most of the gas glows in both colors at once, which leaves it close to gray.
+	float hue = smoothstep(0.3, 0.7, noise(near * 0.9 + 80.0));
+	vec3 gas = mix(uSecondary, uPrimary, hue);
+	vec3 pale = mix(gas, vec3(dot(gas, vec3(0.33))), 0.35);
+	vec3 lit = pale * front * front * (0.03 + patchy) * 0.26;
+	lit += mix(uPrimary, uSecondary, hue) * back * back * (0.05 + sparse) * 0.08;
+	lit += uLight * fbm(near * 1.4) * (0.3 + patchy) * 0.11;
+	color = glowing(lit * thick * uGlow * past);
 }`;
 
 const COMET = `${COMMON}
