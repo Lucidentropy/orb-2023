@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { data, server, ship, storage } from './game.mjs';
+
+const { dayAboard } = await data('cargoAging');
+const { mixedAge, tonsNextDay, turnsText } = await data('cargoTraits');
+const { CARGO_GROUPS } = await data('cargoGroups');
+const { GOODS, MARKET, marketOf, onlyBought } = await data('goods');
+const { CLASS_WORK } = await data('missionClasses');
+const {
+	boardAt,
+	cantTake,
+	factsOf,
+	landWith,
+	LATE_PAY,
+	MISSIONS,
+	offerOf,
+	portsOf,
+	tagsOf,
+	taken
+} = await data('missions');
+const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
+const { SPECIAL, specialOffersAt } = await data('specialMissions');
+const { effectsOf } = await data('outfits');
+const { SYSTEMS, findSystem } = await data('systems/index');
+const { orbitalVelocity } = await server('orbitalVelocity');
+
+const PORTS = SYSTEMS.flatMap((system) => portsOf(system).map((port) => ({ system, port })));
+const home = findSystem('home');
+const start = home.objects.find(({ id }) => id === 'orb-station');
+const other = portsOf(home).find(({ id }) => id !== start.id);
+const at = { system: 'home', port: other.id };
+const hauler = newShip('light-freighter');
+const BOARDS = 200;
+const special = PORTS.slice(0, 30).flatMap(({ system, port }) =>
+	Array.from({ length: BOARDS }, (_, i) => specialOffersAt(system, port, i * MISSIONS.boardMs))
+		.flat()
+		.map((offer) => ({ system, offer }))
+);
+
+const load = (cargo, more = {}) =>
+	offerOf({
+		id: 'job',
+		kind: 'delivery',
+		title: 'A job',
+		description: '',
+		done: '',
+		from: { system: 'home', port: start.id },
+		to: at,
+		cargo: { kind: 'goods', name: 'things', tons: 10, start: 10, pickup: 'start', ...cargo },
+		pay: 1000,
+		...more
+	});
+const flying = (changes) => ({ ...NEW_PILOT, ship: hauler, ...changes });
+const daysLater = (save, days) => {
+	for (let i = 0; i < days; i++) save = dayAboard(save).save;
+	return save;
+};
+
+describe('Goods that turn into something else', () => {
+	test('fruit spoils and wine ages, then sours', () => {
+		const save = flying({ cargo: { fruit: 10, wine: 5, ore: 2 } });
+		assert.deepEqual(daysLater(save, 4).cargo, save.cargo);
+		assert.deepEqual(daysLater(save, 5).cargo, { compost: 10, wine: 5, ore: 2 });
+		assert.deepEqual(daysLater(save, 8).cargo, { compost: 10, vintage: 5, ore: 2 });
+		assert.deepEqual(daysLater(save, 18).cargo, { compost: 10, vinegar: 5, ore: 2 });
+		assert.equal(dayAboard(daysLater(save, 4)).notes.length, 1);
+	});
+	test('fresh goods bring the average age down, and only by their share', () => {
+		assert.equal(mixedAge(10, 4, 10), 2);
+		assert.equal(mixedAge(0, 4, 10), 0);
+		assert.equal(turnsText('fruit', { fruit: 4 }), 'Spoils in 1 day');
+		assert.equal(turnsText('ore', {}), null);
+	});
+	test('what was paid for goods goes over to what they turn into', () => {
+		const crew = { ...NEW_PILOT.crew, paid: { wine: 900 } };
+		assert.deepEqual(daysLater(flying({ cargo: { wine: 2 }, crew }), 8).crew.paid, {
+			vintage: 900
+		});
+	});
+	test('ages are kept in the save, for goods that have one', () => {
+		const save = readPilotSave({ ...NEW_PILOT, ages: { fruit: 2.5, ore: 3, wine: -1 } });
+		assert.deepEqual(save.ages, { fruit: 2.5 });
+	});
+	test('each has somewhere to buy it, somewhere to sell it and a kind of hold', () => {
+		for (const id of ['fruit', 'compost', 'wine', 'vintage', 'vinegar']) {
+			assert.ok(CARGO_GROUPS.provisions.goods.includes(id));
+			const levels = PORTS.map(({ port }) => marketOf(port)[id]).filter(Boolean);
+			assert.ok(levels.length > 5, id);
+			if (!onlyBought(id)) assert.ok(levels.includes('low'), id);
+		}
+	});
+	test('waiting for wine pays, and waiting for fruit doesn’t', () => {
+		const { low, high } = MARKET.levels;
+		assert.ok(GOODS.vintage.base > GOODS.wine.base * 1.5);
+		assert.ok(GOODS.compost.base * high < GOODS.fruit.base * low);
+		assert.ok(GOODS.vinegar.base * high < GOODS.wine.base * low);
+	});
+});
+
+describe('Cargo with a catch', () => {
+	test('live cargo grows to twice as much and ice melts to a fifth', () => {
+		let [up, down] = [100, 100];
+		for (let i = 0; i < 40; i++) {
+			up = tonsNextDay('breeds', up, 100);
+			down = tonsNextDay('melts', down, 100);
+		}
+		assert.deepEqual([up, down], [200, 20]);
+		assert.equal(tonsNextDay('volatile', 100, 100), 100);
+	});
+	test('the pay goes by the tons, and growth stops when the hold is full', () => {
+		const breeding = taken(load({ trait: 'breeds' }), 1);
+		const next = dayAboard(flying({ missions: [breeding] })).save.missions[0];
+		assert.deepEqual([next.cargo.tons, next.pay], [12, 1200]);
+		const small = { ...newShip('shuttle') };
+		const full = flying({ ship: small, missions: [breeding], cargo: { ore: 1000 } });
+		assert.equal(dayAboard(full).save.missions[0].cargo.tons, 10);
+	});
+	test('a mission keeps all of it in the save', () => {
+		const timed = { ...taken(load({ trait: 'melts' }, { seconds: 90 }), 1), secondsLeft: 40 };
+		const calm = { ...taken(load({}, { calm: 500 }), 1), id: 'two', disturbed: true };
+		const { missions } = readPilotSave({ ...NEW_PILOT, missions: [timed, calm] });
+		assert.deepEqual(
+			[missions[0].cargo.trait, missions[0].cargo.start, missions[0].secondsLeft],
+			['melts', 10, 40]
+		);
+		assert.deepEqual([missions[1].calm, missions[1].disturbed], [500, true]);
+	});
+	test('late deliveries pay less, and a quiet trip pays more', () => {
+		const pay = (changes, more) =>
+			landWith({ ...taken(load({}, changes), 1), ...more }, at, flying({})).mission.pay;
+		assert.equal(pay({ seconds: 60 }), 1000);
+		assert.equal(pay({ seconds: 60 }, { secondsLeft: 0 }), 1000 * LATE_PAY);
+		assert.equal(pay({ calm: 500 }), 1500);
+		assert.equal(pay({ calm: 500 }, { disturbed: true }), 1000);
+	});
+});
+
+describe('The jobs on the board', () => {
+	test('every kind comes up, is the same for everyone and says what the catch is', () => {
+		const kinds = new Set();
+		for (const { offer } of special) {
+			kinds.add(offer.cargo.trait ?? (offer.seconds ? 'timed' : 'calm'));
+			assert.ok(!/[{}]|undefined/.test(offer.description + offer.title), offer.description);
+			assert.ok(factsOf(offer, 1).length > 3 && tagsOf(offer).length > 2);
+			if (offer.seconds) assert.ok(!SPECIAL.hidden.includes(offer.to.port));
+			if (offer.calm) assert.ok(offer.scan && offer.back);
+			else assert.ok(offer.cargo.tons <= CLASS_WORK[offer.sizeClass].tons[1]);
+		}
+		assert.deepEqual([...kinds].sort(), ['breeds', 'calm', 'melts', 'timed', 'volatile']);
+		assert.deepEqual(specialOffersAt(home, start, 5e9), specialOffersAt(home, start, 5e9));
+		const ids = special.map(({ offer }) => offer.id);
+		assert.equal(new Set(ids).size, ids.length);
+	});
+	test('the usual board is as it was, with these next to it', () => {
+		const usual = boardAt(home, start, 5e9).map(({ id }) => id);
+		assert.ok(specialOffersAt(home, start, 5e9).every(({ id }) => !usual.includes(id)));
+	});
+	test('scientists fit in a ship with probes', () => {
+		const { offer } = special.find(({ offer }) => offer.calm);
+		assert.equal(cantTake({ ...NEW_PILOT, missions: [] }, offer), null);
+		assert.ok('probes' in effectsOf(hauler));
+	});
+});
+
+describe('In a game', () => {
+	async function join(changes) {
+		storage.reset();
+		storage.pilots.set('pilot', {
+			...structuredClone(NEW_PILOT),
+			ship: hauler,
+			introduced: true,
+			system: 'home',
+			landed: null,
+			...changes
+		});
+		const sent = [];
+		const room = {
+			players: new Map(),
+			send: (_, message) => sent.push(structuredClone(message)),
+			sendAll: (_, message) => sent.push(structuredClone(message))
+		};
+		const player = { id: 'pilot', name: 'Pilot', connected: true, guest: false, rights: [] };
+		room.players.set('pilot', player);
+		const game = orbitalVelocity.createRoom(room);
+		game.join(player);
+		await setImmediate();
+		const update = (system, more = {}) =>
+			game.message(player, {
+				type: 'ship',
+				system,
+				...ship({ shipClass: hauler.shipClass, ...more })
+			});
+		update('home');
+		return {
+			game,
+			update,
+			say: (more) => game.message(player, { type: 'mission', ...more }),
+			last: (type) => sent.findLast((message) => message.type === type)
+		};
+	}
+
+	test('volatile cargo goes off in space and is a failed mission', async () => {
+		const missions = [taken(load({ trait: 'volatile' }), 1), { ...taken(load({}), 1), id: 'safe' }];
+		const { say, last } = await join({ missions });
+		say({ blown: true });
+		assert.deepEqual(
+			last('pilot').missions.map(({ id }) => id),
+			['safe']
+		);
+		assert.equal(last('missions').failed.length, 1);
+		assert.equal(last('pilot').record.missionsFailed, 1);
+	});
+	test('it’s safe in port', async () => {
+		const { say, update, last } = await join({ missions: [taken(load({ trait: 'volatile' }), 1)] });
+		update('home', { landed: start.id });
+		say({ blown: true });
+		assert.equal(last('pilot').missions.length, 1);
+	});
+	test('a fight loses the extra pay once', async () => {
+		const { say, last } = await join({ missions: [taken(load({}, { calm: 500 }), 1)] });
+		say({ fought: true });
+		const news = last('missions');
+		say({ fought: true });
+		assert.equal(last('missions'), news);
+		assert.equal(last('pilot').missions[0].disturbed, true);
+	});
+	test('the clock runs while the pilot plays and pays a share once it’s up', async (t) => {
+		t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+		const { game, update, last } = await join({ missions: [taken(load({}, { seconds: 60 }), 1)] });
+		t.mock.timers.tick(20_000);
+		game.tick();
+		t.mock.timers.tick(41_000);
+		game.tick();
+		assert.equal(last('pilot').missions[0].secondsLeft, 0);
+		assert.equal(last('missions').notes.length, 1);
+		update('home', { landed: other.id });
+		assert.equal(last('missions').done[0].pay, 1000 * LATE_PAY);
+	});
+	test('a jump ages what’s in the hold', async () => {
+		const missions = [taken(load({ trait: 'melts' }), 1)];
+		const { update, last } = await join({ missions, cargo: { fruit: 3 }, ages: { fruit: 4 } });
+		const [to] = home.links;
+		update('home', { x: 0, y: -4900, jumping: true });
+		update(null, { jumping: true });
+		update(to, { jumping: true });
+		const { cargo, missions: after, day } = last('pilot');
+		assert.deepEqual([cargo, after[0].cargo.tons, day], [{ compost: 3 }, 9, 2]);
+	});
+});

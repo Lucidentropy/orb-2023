@@ -192,7 +192,7 @@ export class Wrecks {
 	}
 
 	/** A blast of light, embers and smoke. */
-	private boom(effects: Effects, x: number, y: number, blast: number, vx = 0, vy = 0): void {
+	boom(effects: Effects, x: number, y: number, blast: number, vx = 0, vy = 0): void {
 		const seconds = boomSeconds(blast);
 		this.booms.push({ x, y, weapon: BLAST, blast, left: seconds, seconds, seed: Math.random() });
 		effects.burst(BLAST_EMBERS, {

@@ -42,6 +42,7 @@
 	import type { AmmoId } from '$lib/data/orbitalVelocity/ammo';
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { turnsText } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import {
@@ -469,7 +470,12 @@
 						{#if goods.length || freight.length || holdings.spares.length || holdings.fish}
 							<dl class="game-facts">
 								{#each goods as [good, amount] (good)}
-									<dt>{GOODS[good].name}{GOODS[good].illegal ? ' · contraband' : ''}</dt>
+									{@const turns = turnsText(good, holdings.ages)}
+									<dt>
+										{GOODS[good].name}{GOODS[good].illegal ? ' · contraband' : ''}{turns
+											? ` · ${turns.toLowerCase()}`
+											: ''}
+									</dt>
 									<dd class="flex items-center justify-end gap-2 tabular-nums">
 										{tons(amount)}
 										{#if !landed}

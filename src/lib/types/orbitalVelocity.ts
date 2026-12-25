@@ -246,6 +246,10 @@ export type OrbitalVelocityClientMessage =
 	 */
 	| { type: 'mission'; ships: string; lost?: boolean }
 	| { type: 'mission'; hunter: string }
+	/** The hull took damage with volatile cargo aboard, and it all went off. */
+	| { type: 'mission'; blown: true }
+	/** There was fighting around passengers who pay more for a trip without any. */
+	| { type: 'mission'; fought: true }
 	/** Buys rounds in port to fill up one kind of ammunition, or every kind. */
 	| { type: 'rearm'; ammo?: string }
 	/** Hires a pilot from the bar of the port the pilot is landed at, for a contract or for good. */
@@ -414,6 +418,7 @@ export type PilotHoldings = Pick<
 	PilotSave,
 	| 'credits'
 	| 'cargo'
+	| 'ages'
 	| 'fish'
 	| 'missions'
 	| 'standing'
@@ -2032,6 +2037,8 @@ export interface PilotSave {
 	credits: number;
 	/** Tons of each good in the hold, not counting mission cargo. */
 	cargo: Partial<Record<GoodId, number>>;
+	/** How many days old the goods that turn into something else are, on average. */
+	ages: Partial<Record<GoodId, number>>;
 	/** How many space fish are in the hold. */
 	fish: number;
 	missions: Mission[];
@@ -2360,7 +2367,10 @@ export type MineralId =
 	| 'platinum'
 	| 'voidglass';
 
-export type GoodId = TradeGoodId | MineralId;
+export type GoodId = TradeGoodId | MineralId | AgingGoodId;
+
+/** Goods that turn into something else in the hold after a while, and what they turn into. */
+export type AgingGoodId = 'fruit' | 'compost' | 'wine' | 'vintage' | 'vinegar';
 
 /** The goods that are bought as well as sold, which missions and freighters carry. */
 export type TradeGoodId =
@@ -2395,6 +2405,10 @@ export interface Good {
 	/** Factions whose patrols fine a pilot they find carrying it. Only a few ports deal in it. */
 	illegal?: FactionId[];
 	mined?: boolean;
+	/** Only comes from another good that turned into it. Ports buy it but never sell it. */
+	made?: boolean;
+	/** What it turns into after so many days in the hold, and the word for that: "Spoils". */
+	turns?: { into: GoodId; days: number; label: string };
 }
 
 /** How a port's price for a good compares to the usual one: low where it's made, high where it's wanted. */
@@ -2474,9 +2488,15 @@ export type MissionCargo = {
 			/** For goods that markets deal in. */
 			good?: GoodId;
 			tons: number;
+			trait?: CargoTrait;
+			/** Tons when it came aboard, for cargo that grows or shrinks. */
+			start?: number;
 	  }
 	| { kind: 'passengers'; count: number }
 );
+
+/** What some mission cargo does on the way (`CARGO_TRAITS`). */
+export type CargoTrait = 'breeds' | 'melts' | 'volatile';
 
 /** What has to happen to a mission's ships. The Bible has more goals than these two. */
 export type MissionShipGoal = 'destroy' | 'board';
@@ -2551,6 +2571,10 @@ export interface MissionOffer {
 	jumps: number;
 	/** Days the pilot has once they take it. A jump takes a day. Null has no deadline. */
 	days: number | null;
+	/** Seconds of play to get there in for the full pay, for timed deliveries. */
+	seconds?: number;
+	/** Paid on top if there's no fighting while the passengers are aboard. */
+	calm?: number;
 	/** False for missions that can't be given up. */
 	canAbort: boolean;
 	/** The story step this is, which is marked as done when it's finished. */
@@ -2573,6 +2597,10 @@ export interface Mission extends MissionOffer {
 	scanDone: boolean;
 	/** Whether whoever was after the pilot has been dealt with for good. */
 	hunterDone: boolean;
+	/** Seconds left for the full pay. At 0 it's late. */
+	secondsLeft?: number;
+	/** Whether the passengers have been through a fight, so there's no `calm` pay. */
+	disturbed?: boolean;
 }
 
 /** What happened to a pilot's missions: on landing, after a jump or when their ships are dealt with. */

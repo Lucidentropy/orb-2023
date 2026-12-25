@@ -16,7 +16,7 @@ import {
 	shiftStanding,
 	standingAfter
 } from '$lib/data/orbitalVelocity/record';
-import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
+import { formatCredits, GOODS, isGood, onlyBought } from '$lib/data/orbitalVelocity/goods';
 import { MINERS } from '$lib/data/orbitalVelocity/mining';
 import { GAME_RULES } from '$lib/data/orbitalVelocity/gameRules';
 import {
@@ -62,6 +62,9 @@ import {
 } from '$lib/data/orbitalVelocity/missions';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { projectOffersAt } from '$lib/data/orbitalVelocity/projectMissions';
+import { specialOffersAt } from '$lib/data/orbitalVelocity/specialMissions';
+import { dayAboard } from '$lib/data/orbitalVelocity/cargoAging';
+import { mixedAge } from '$lib/data/orbitalVelocity/cargoTraits';
 import {
 	deliveriesTo,
 	isDerelict,
@@ -122,6 +125,7 @@ import type {
 	Gateway,
 	GoodId,
 	LicenseId,
+	Mission,
 	MissionNews,
 	MissionOffer,
 	OnlinePilot,
@@ -181,6 +185,8 @@ interface Account {
 	reported: Map<string, number>;
 	/** When their time flown was last counted. */
 	playedAt: number;
+	/** When the clocks of timed deliveries last ran, in ms. */
+	clockedAt: number;
 	/** An admin trying the game as a new pilot, which leaves their own pilot alone. */
 	trial: boolean;
 	/**
@@ -401,6 +407,7 @@ export const orbitalVelocity = {
 		const holdings = ({
 			credits,
 			cargo,
+			ages,
 			fish,
 			missions,
 			standing,
@@ -428,6 +435,7 @@ export const orbitalVelocity = {
 			now: Date.now(),
 			credits,
 			cargo,
+			ages,
 			fish,
 			missions,
 			standing,
@@ -457,6 +465,7 @@ export const orbitalVelocity = {
 			if (isDerelict(port)) return [];
 			return [
 				...projectOffersAt(system, port),
+				...specialOffersAt(system, port, Date.now()),
 				...boardAt(system, port, Date.now(), save.standing)
 			];
 		}
@@ -675,12 +684,68 @@ export const orbitalVelocity = {
 		};
 
 		/** Keeps a save whose date has moved on, less the missions that have run out of days. */
-		function expire(id: string, account: Account, save: PilotSave): void {
+		function expire(id: string, account: Account, save: PilotSave, notes: string[] = []): void {
 			const failed = save.missions.filter((mission) => isLate(mission, save.day));
+			const news = { done: [], failed, notes };
+			const missions = save.missions.filter((mission) => !failed.includes(mission));
+			keep(id, account, settle({ ...save, missions }, news));
+			tell(id, news);
+		}
+
+		/** Lets a day go by for a pilot, their hold and their missions. */
+		function nextDay(id: string, account: Account, save: PilotSave): void {
+			const after = dayAboard(paidForDay({ ...save, day: save.day + 1 }));
+			expire(id, account, after.save, after.notes);
+		}
+
+		/** Runs the clocks of timed deliveries, which only go while the pilot is playing. */
+		function runClocks(id: string, account: Account): void {
+			const passed = Math.floor((Date.now() - account.clockedAt) / 1000);
+			if (!passed) return;
+			account.clockedAt += passed * 1000;
+			const { save } = account;
+			if (!save?.missions.some(({ secondsLeft }) => secondsLeft)) return;
+			if (!pilots.has(id) || !room.players.get(id)?.connected) return;
+			const late: string[] = [];
+			const missions = save.missions.map((mission) => {
+				if (!mission.secondsLeft) return mission;
+				const secondsLeft = Math.max(0, mission.secondsLeft - passed);
+				if (!secondsLeft) late.push(`Time’s up for “${mission.title}”. It still pays a little.`);
+				return { ...mission, secondsLeft };
+			});
+			account.save = { ...save, missions };
+			account.changed = account.keeps;
+			if (!late.length) return;
+			room.send(id, holdings(account.save));
+			tell(id, { done: [], failed: [], notes: late });
+		}
+
+		/** The hull took damage, which the pilot's browser reports, and sets off volatile cargo. */
+		function blown(id: string, account: Account): void {
+			const save = account.save!;
+			const pilot = pilots.get(id);
+			if (!pilot || portOf(pilot)) return;
+			const failed = save.missions.filter(
+				({ loaded, cargo }) => loaded && cargo?.kind === 'goods' && cargo.trait === 'volatile'
+			);
+			if (!failed.length) return;
 			const news = { done: [], failed, notes: [] };
 			const missions = save.missions.filter((mission) => !failed.includes(mission));
 			keep(id, account, settle({ ...save, missions }, news));
 			tell(id, news);
+		}
+
+		/** There was fighting around the pilot, which loses them what some passengers pay for a quiet trip. */
+		function fought(id: string, account: Account): void {
+			const save = account.save!;
+			const upset = ({ loaded, calm, disturbed }: Mission) => loaded && !!calm && !disturbed;
+			if (!save.missions.some(upset)) return;
+			const missions = save.missions.map((mission) =>
+				upset(mission) ? { ...mission, disturbed: true } : mission
+			);
+			keep(id, account, { ...save, missions });
+			const notes = ['Your passengers didn’t enjoy the fight. They won’t pay extra now.'];
+			tell(id, { done: [], failed: [], notes });
 		}
 
 		/** Moves on the missions that go to the port a pilot has landed at, and pays for the ones that end there. */
@@ -734,7 +799,7 @@ export const orbitalVelocity = {
 			if (!quote) return refuse(id, `Nobody here deals in ${GOODS[good].name.toLowerCase()}`);
 			const held = save.cargo[good] ?? 0;
 			if (tons > 0) {
-				if (GOODS[good].mined)
+				if (onlyBought(good))
 					return refuse(id, `They only buy ${GOODS[good].name.toLowerCase()} here`);
 				const free = roomFor(save, good);
 				if (tons > free) return refuse(id, `Needs ${tons - free} t more space`);
@@ -756,6 +821,10 @@ export const orbitalVelocity = {
 			}
 			const cargo = { ...save.cargo, [good]: held + tons };
 			if (!cargo[good]) delete cargo[good];
+			const ages =
+				tons > 0 && GOODS[good].turns
+					? { ...save.ages, [good]: mixedAge(held, save.ages[good] ?? 0, tons) }
+					: save.ages;
 			const record = counted(
 				save.record,
 				tons > 0
@@ -766,6 +835,7 @@ export const orbitalVelocity = {
 				...save,
 				credits: save.credits + (tons > 0 ? -credits : credits),
 				cargo,
+				ages,
 				crew,
 				record,
 				standing: thanked(save.standing, port, good, credits)
@@ -1244,8 +1314,7 @@ export const orbitalVelocity = {
 						if (step.pilot.escorts) keepEscorts(id, account, account.save);
 						continue;
 					}
-					for (let i = 0; i < step.count; i++)
-						expire(id, account, paidForDay({ ...account.save, day: account.save.day + 1 }));
+					for (let i = 0; i < step.count; i++) nextDay(id, account, account.save);
 				}
 				const pilot = pilots.get(id);
 				if (pilot) sendPort(id, account, pilot);
@@ -1431,6 +1500,7 @@ export const orbitalVelocity = {
 					offered: new Map<string, MissionOffer>(),
 					reported: new Map<string, number>(),
 					playedAt: Date.now(),
+					clockedAt: Date.now(),
 					trial: false,
 					swaps: 0
 				};
@@ -1520,6 +1590,8 @@ export const orbitalVelocity = {
 							? shipsLost(id, account, update.ships)
 							: shipsDone(id, account, update.ships);
 					if ('hunter' in update) return hunterDone(id, account, update.hunter);
+					if ('blown' in update) return blown(id, account);
+					if ('fought' in update) return fought(id, account);
 					return abandon(id, account, update.abandon);
 				}
 				const system = findSystem(update.system);
@@ -1553,16 +1625,11 @@ export const orbitalVelocity = {
 				if (system && previous && !previous.system && previous.from && previous.from !== system) {
 					const { escorts, left } = afterJump(account.save.escorts);
 					const changed = escorts !== account.save.escorts;
-					expire(
-						player.id,
-						account,
-						paidForDay({
-							...account.save,
-							escorts,
-							day: account.save.day + 1,
-							record: counted(account.save.record, { jumps: 1 })
-						})
-					);
+					nextDay(player.id, account, {
+						...account.save,
+						escorts,
+						record: counted(account.save.record, { jumps: 1 })
+					});
 					if (changed)
 						room.send(player.id, {
 							type: 'escorts',
@@ -1583,6 +1650,7 @@ export const orbitalVelocity = {
 					);
 				changed.clear();
 				for (const [id, account] of accounts) {
+					runClocks(id, account);
 					const played = Date.now() - account.playedAt;
 					if (account.save && played >= MINUTE && pilots.has(id)) {
 						account.playedAt += MINUTE;

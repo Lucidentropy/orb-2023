@@ -27,6 +27,7 @@ import { readEscorts } from './hiredEscorts';
 import { FACTIONS, STARTING_STANDING } from './factions';
 import { GOOD_IDS, GOODS, isGood, MARKET } from './goods';
 import { RECORD_IDS, STANDING_LIMIT } from './record';
+import { isTrait } from './cargoTraits';
 import { isObject } from './lookTuning';
 import { isLetter, readMail } from './mail';
 import { MISSION_KINDS, stillThere } from './missions';
@@ -63,6 +64,7 @@ export const NEW_PILOT: PilotSave = {
 	ship: { ...newShip(STARTING_SHIP), outfits: ['nav-computer', 'area-map'] },
 	credits: MARKET.startingCredits,
 	cargo: {},
+	ages: {},
 	fish: 0,
 	missions: [],
 	standing: STARTING_STANDING,
@@ -112,6 +114,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 				? Math.max(0, Math.round(credits))
 				: NEW_PILOT.credits,
 		cargo: readCargo(value.cargo),
+		ages: readAges(value.ages),
 		fish: wholeTons(value.fish),
 		missions: Array.isArray(value.missions) ? value.missions.flatMap(readMission) : [],
 		standing: readStanding(value.standing),
@@ -189,6 +192,17 @@ function readCargo(value: unknown): PilotSave['cargo'] {
 	return cargo;
 }
 
+function readAges(value: unknown): PilotSave['ages'] {
+	const ages: PilotSave['ages'] = {};
+	if (!isObject(value)) return ages;
+	for (const id of GOOD_IDS) {
+		const days = value[id];
+		if (GOODS[id].turns && typeof days === 'number' && Number.isFinite(days) && days > 0)
+			ages[id] = days;
+	}
+	return ages;
+}
+
 const text = (value: unknown) => (typeof value === 'string' ? value : null);
 const number = (value: unknown) =>
 	typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -207,7 +221,14 @@ function readLoad(value: unknown): MissionCargo | null {
 	if (value.kind === 'passengers')
 		return count ? { kind: 'passengers', name, count, pickup } : null;
 	if (!tons) return null;
-	return { kind: 'goods', name, tons, pickup, ...(isGood(value.good) ? { good: value.good } : {}) };
+	return {
+		kind: 'goods',
+		name,
+		tons,
+		pickup,
+		...(isGood(value.good) ? { good: value.good } : {}),
+		...(isTrait(value.trait) ? { trait: value.trait, start: wholeTons(value.start) || tons } : {})
+	};
 }
 
 /** The ships a mission brings in, or whoever it sets on the pilot. */
@@ -298,13 +319,17 @@ export function readMissionParts(value: unknown): Mission[] {
 		sizeClass: SIZE_CLASSES.find(({ id }) => id === value.sizeClass)?.id ?? null,
 		jumps,
 		days: old ? null : number(value.days),
+		...(wholeTons(value.seconds) ? { seconds: wholeTons(value.seconds) } : {}),
+		...(wholeTons(value.calm) ? { calm: wholeTons(value.calm) } : {}),
 		canAbort: value.canAbort !== false,
 		deadline: old ? null : number(value.deadline),
 		loaded: old ? true : value.loaded === true,
 		visited: value.visited === true,
 		shipsDone: value.shipsDone === true,
 		scanDone: value.scanDone === true,
-		hunterDone: value.hunterDone === true
+		hunterDone: value.hunterDone === true,
+		...(wholeTons(value.seconds) ? { secondsLeft: wholeTons(value.secondsLeft) } : {}),
+		...(value.disturbed === true ? { disturbed: true } : {})
 	};
 	return [mission];
 }

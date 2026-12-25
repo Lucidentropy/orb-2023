@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
-	import { formatCredits, GOODS, tradeAt } from '$lib/data/orbitalVelocity/goods';
+	import { formatCredits, GOODS, onlyBought, tradeAt } from '$lib/data/orbitalVelocity/goods';
 	import { MINERS } from '$lib/data/orbitalVelocity/mining';
 	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
 	import type {
@@ -11,6 +11,7 @@
 		PilotHoldings,
 		ShipClassId
 	} from '$lib/types/orbitalVelocity';
+	import { turnsText } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { aboard, bonusText, CREW } from '$lib/data/orbitalVelocity/crew';
 	import Segmented from './ui/Segmented.svelte';
 
@@ -114,7 +115,14 @@
 								>
 							{/if}
 						</span>
-						<span class="text-sm text-orb-muted">{good.description}</span>
+						<span class="text-sm text-orb-muted">
+							{good.description}
+							{#if good.turns}
+								{good.turns.label} after {good.turns.days} days, and turns into {GOODS[
+									good.turns.into
+								].name.toLowerCase()}.
+							{/if}
+						</span>
 					</span>
 					<span class="game-tag w-20 justify-center">{LEVELS[price.level]}</span>
 					<span class="w-28 text-right tabular-nums">
@@ -125,9 +133,14 @@
 					</span>
 					<span class="w-20 text-right text-orb-muted tabular-nums">
 						{held ? `${held} t held` : 'None held'}
+						{#if held && good.turns}
+							<span class="block text-sm text-(--orb-warning)">
+								{turnsText(good.id, holdings.ages)}
+							</span>
+						{/if}
 					</span>
 					<span class="flex min-w-32 justify-end gap-2">
-						{#if !good.mined}
+						{#if !onlyBought(good.id)}
 							<button
 								class="game-btn-secondary game-btn-small"
 								disabled={!buy}

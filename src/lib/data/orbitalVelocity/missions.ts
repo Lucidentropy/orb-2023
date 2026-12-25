@@ -15,6 +15,7 @@ import type {
 	TradeGoodId
 } from '$lib/types/orbitalVelocity';
 import { CARGO_GROUPS, SPECIALTY_ROOM } from './cargoGroups';
+import { CARGO_TRAITS, clockText } from './cargoTraits';
 import { FACTIONS } from './factions';
 import { fishTons } from './fishing';
 import { formatCredits, GOOD_IDS, GOODS, TRADE_GOODS } from './goods';
@@ -638,8 +639,27 @@ export const taken = (offer: MissionOffer, day: number): Mission => ({
 	visited: false,
 	shipsDone: false,
 	scanDone: false,
-	hunterDone: false
+	hunterDone: false,
+	...(offer.seconds ? { secondsLeft: offer.seconds } : {})
 });
+
+/** The share of the pay that a timed delivery still gets when it's late. */
+export const LATE_PAY = 0.4;
+
+/** A finished mission with its pay as it turned out: less if its time ran out, more if its passengers had a quiet trip. */
+function asPaid(mission: Mission): { mission: Mission; notes: string[] } {
+	if (mission.seconds && !mission.secondsLeft)
+		return {
+			mission: { ...mission, pay: Math.round(mission.pay * LATE_PAY) },
+			notes: [`“${mission.title}” was late, so it paid less.`]
+		};
+	if (mission.calm && !mission.disturbed)
+		return {
+			mission: { ...mission, pay: mission.pay + mission.calm },
+			notes: [`Nobody got shot at, so they paid ${formatCredits(mission.calm)} more.`]
+		};
+	return { mission, notes: [] };
+}
 
 export const isLate = ({ deadline }: Mission, day: number) => deadline !== null && day > deadline;
 
@@ -687,7 +707,9 @@ export function landWith(
 		(!next.ships || next.shipsDone) &&
 		(!next.scan || next.scanDone) &&
 		(!cargo || cargo.pickup === 'start' || next.loaded);
-	return { mission: next, done: ready && samePlace(end, at), notes };
+	if (!ready || !samePlace(end, at)) return { mission: next, done: false, notes };
+	const paid = asPaid(next);
+	return { mission: paid.mission, done: true, notes: [...notes, ...paid.notes] };
 }
 
 /** A mission once its ships have been dealt with. It's `done` if that was all it asked for. */
@@ -782,12 +804,26 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 		);
 	if (project)
 		facts.push(['Deliveries so far', `${deliveriesTo(project)} of ${PROJECTS[project].needs}`]);
+	if (cargo?.kind === 'goods' && cargo.trait)
+		facts.push([CARGO_TRAITS[cargo.trait].label, CARGO_TRAITS[cargo.trait].about]);
 	if (mission.pay) facts.push(['Pays', formatCredits(mission.pay)]);
+	if (mission.calm)
+		facts.push([
+			'Without fighting',
+			'disturbed' in mission && mission.disturbed
+				? 'There was a fight, so no extra'
+				: `+${formatCredits(mission.calm)}`
+		]);
+	if (mission.seconds) {
+		const left = 'secondsLeft' in mission ? (mission.secondsLeft ?? 0) : mission.seconds;
+		facts.push(['Time', left ? `${clockText(left)}${'loaded' in mission ? ' left' : ''}` : 'Up']);
+		facts.push(['Pays when late', formatCredits(mission.pay * LATE_PAY)]);
+	}
 	if (favor) facts.push(['Standing', `+${favor.amount} with ${FACTIONS[favor.faction].name}`]);
 	if (mission.license) facts.push(['Earns you', LICENSES[mission.license].name]);
 	if (hunter && !('hunterDone' in mission && mission.hunterDone))
 		facts.push(['Pursued by', hunter.name]);
-	facts.push(['Deadline', timeLeft(mission, day)]);
+	if (!mission.seconds) facts.push(['Deadline', timeLeft(mission, day)]);
 	return facts;
 }
 
@@ -807,6 +843,10 @@ export function tagsOf(
 		{ label: MISSION_KINDS[mission.kind] },
 		{ label: classTag(mission.sizeClass) },
 		...(mission.days !== null ? [{ label: 'Deadline', warning: true }] : []),
+		...(mission.seconds ? [{ label: 'Timed', warning: true }] : []),
+		...(mission.cargo?.kind === 'goods' && mission.cargo.trait
+			? [CARGO_TRAITS[mission.cargo.trait]].map(({ label, warning }) => ({ label, warning }))
+			: []),
 		...(mission.hunter || mission.ships ? [{ label: fight, warning: true }] : []),
 		{ label: mission.jumps ? `${mission.jumps} ${mission.jumps === 1 ? 'jump' : 'jumps'}` : 'In system' }
 	];

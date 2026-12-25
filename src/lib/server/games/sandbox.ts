@@ -895,7 +895,9 @@ function offerIn(mission: Mission): MissionOffer {
 		'visited',
 		'shipsDone',
 		'scanDone',
-		'hunterDone'
+		'hunterDone',
+		'secondsLeft',
+		'disturbed'
 	] as const)
 		delete offer[key];
 	return offer as MissionOffer;

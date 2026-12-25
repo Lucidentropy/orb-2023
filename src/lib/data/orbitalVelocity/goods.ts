@@ -1,5 +1,6 @@
 import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
 import type {
+	AgingGoodId,
 	FactionId,
 	Good,
 	GoodId,
@@ -148,7 +149,49 @@ const MINERALS: Record<MineralId, Good> = {
 	}
 };
 
-export const GOODS: Record<GoodId, Good> = { ...TRADED, ...MINERALS };
+const AGING: Record<AgingGoodId, Good> = {
+	fruit: {
+		id: 'fruit',
+		name: 'Fresh fruit',
+		base: 320,
+		description: 'Picked this morning. Sell it before it can walk off by itself.',
+		turns: { into: 'compost', days: 5, label: 'Spoils' }
+	},
+	compost: {
+		id: 'compost',
+		name: 'Compost',
+		base: 25,
+		description: 'It used to be fruit. Some farms will take it off your hands.',
+		made: true
+	},
+	wine: {
+		id: 'wine',
+		name: 'Young wine',
+		base: 420,
+		description: 'Sharp enough to clean a hull with. Give it a week or so.',
+		turns: { into: 'vintage', days: 8, label: 'Ready' }
+	},
+	vintage: {
+		id: 'vintage',
+		name: 'Aged wine',
+		base: 800,
+		description: 'Worth the wait, but don’t wait too long.',
+		made: true,
+		turns: { into: 'vinegar', days: 10, label: 'Goes sour' }
+	},
+	vinegar: {
+		id: 'vinegar',
+		name: 'Vinegar',
+		base: 70,
+		description: 'You held on to the wine for too long. Good on chips.',
+		made: true
+	}
+};
+
+export const GOODS: Record<GoodId, Good> = { ...TRADED, ...MINERALS, ...AGING };
+
+/** Whether ports only buy a good and never sell it. */
+export const onlyBought = (good: GoodId): boolean => !!(GOODS[good].mined || GOODS[good].made);
 
 export const TRADE_GOODS = Object.keys(TRADED) as TradeGoodId[];
 export const GOOD_IDS = Object.keys(GOODS) as GoodId[];
@@ -229,6 +272,22 @@ const ALL_MINERALS_HIGH = Object.fromEntries(
 	Object.keys(MINERALS).map((id) => [id, 'high'])
 ) as Levels;
 
+/** Who buys and sells goods that turn into something else. Planets with cities grow the fruit and make the wine. */
+const STATION_AGING: Partial<Record<StationClassId, Levels>> = {
+	mine: { fruit: 'high', vinegar: 'medium' },
+	habitat: { fruit: 'high', vintage: 'medium', vinegar: 'medium' },
+	market: { fruit: 'medium', wine: 'low', vintage: 'high', vinegar: 'medium', compost: 'low' },
+	observatory: { fruit: 'high' },
+	fortress: { fruit: 'high', vintage: 'medium' },
+	outpost: { fruit: 'high', compost: 'high' },
+	ring: { fruit: 'medium', vintage: 'high', compost: 'medium' },
+	spaceport: { fruit: 'medium', wine: 'medium', vintage: 'medium' },
+	wheel: { fruit: 'high', vintage: 'high' },
+	starbase: { fruit: 'high', vintage: 'high' }
+};
+const PLANET_AGING: Levels = { fruit: 'low', compost: 'high', vinegar: 'medium' };
+const WINERIES = 0.6;
+
 /** Goods that inhabited planets tend to make. */
 const PLANET_GOODS: Levels = { food: 'low', water: 'low', textiles: 'low' };
 
@@ -273,6 +332,13 @@ function mineralsAt(port: SystemObject): Levels {
 	return port.kind === 'planet' ? PLANET_MINERALS : {};
 }
 
+function agingAt(port: SystemObject): Levels {
+	if (port.kind === 'station') return STATION_AGING[port.stationClass] ?? {};
+	if (port.kind !== 'planet' || !port.cities) return {};
+	const makesWine = seededRandom(hashText(`wine:${port.id}`))() < WINERIES;
+	return { ...PLANET_AGING, ...(makesWine ? { wine: 'low' } : { vintage: 'high' }) };
+}
+
 /**
  * Which goods a port trades and at what level. Its kind decides first, then its system, then its
  * region, so the dearer runs are between systems. Anything else it trades is at the usual price.
@@ -301,7 +367,7 @@ export function marketOf(port: SystemObject): Levels {
 			if (pick < SHARE.region) market[id] = regional[id];
 		} else if (pick < SHARE.other && !GOODS[id].illegal) market[id] = 'medium';
 	}
-	return { ...market, ...mineralsAt(port) };
+	return { ...market, ...mineralsAt(port), ...agingAt(port) };
 }
 
 /** Pressure that's had time to ease back toward nothing. */

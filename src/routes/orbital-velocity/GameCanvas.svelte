@@ -175,6 +175,7 @@
 	import type { SandboxCounts } from './SandboxPanel.svelte';
 	import { Arrivals } from './arrivals';
 	import { HelmetPictures } from './helmetPictures';
+	import JobClock from './JobClock.svelte';
 	import SandboxStatusLine from './SandboxStatusLine.svelte';
 	import {
 		landingRoom,
@@ -272,6 +273,7 @@
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
 	import { beaconSpot } from '$lib/data/orbitalVelocity/beacons';
 	import { cantTake, fill, fishFits, nextStep, roomFor } from '$lib/data/orbitalVelocity/missions';
+	import { VOLATILE_BLAST } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { formatCredits, GOOD_IDS, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { holdEvents } from '$lib/data/orbitalVelocity/systemEvents';
@@ -516,6 +518,7 @@
 	let holdings = $state.raw<PilotHoldings>({
 		credits: saved.credits,
 		cargo: saved.cargo,
+		ages: saved.ages,
 		fish: saved.fish,
 		missions: saved.missions,
 		standing: saved.standing,
@@ -538,6 +541,30 @@
 		country: saved.country,
 		crew: saved.crew,
 		mail: saved.mail
+	});
+	/** Seconds since the server last sent the holdings, for the clocks of timed deliveries. */
+	let sinceHeard = $state(0);
+	let timed = $derived(holdings.missions.some(({ secondsLeft }) => secondsLeft));
+	/** The pilot's missions, with their clocks as they are now. */
+	let missionsNow = $derived(
+		timed
+			? holdings.missions.map((mission) =>
+					mission.secondsLeft
+						? { ...mission, secondsLeft: Math.max(0, mission.secondsLeft - sinceHeard) }
+						: mission
+				)
+			: holdings.missions
+	);
+	$effect(() => {
+		void holdings;
+		sinceHeard = 0;
+		if (!timed) return;
+		const heard = performance.now();
+		const timer = setInterval(
+			() => (sinceHeard = Math.floor((performance.now() - heard) / 1000)),
+			250
+		);
+		return () => clearInterval(timer);
 	});
 	/** The market and mission board where the ship is landed. */
 	/** The last prices the pilot saw at each port, for the map. */
@@ -2248,6 +2275,50 @@
 		};
 	}
 
+	/** When the server was last told about a fight or a blast that missions go by, in ms. */
+	let toldOf = { fought: -Infinity, blown: -Infinity };
+
+	/** Tells the server about something that happened to the missions, no more than once a second. */
+	function tellMissions(what: 'fought' | 'blown') {
+		const now = performance.now();
+		if (now - toldOf[what] < 1000) return;
+		toldOf[what] = now;
+		sendToServer(
+			what === 'blown' ? { type: 'mission', blown: true } : { type: 'mission', fought: true }
+		);
+	}
+
+	/** There was a shot between the own ship and another, which some passengers mind. */
+	function sawFight() {
+		if (holdings.missions.some(({ loaded, calm, disturbed }) => loaded && calm && !disturbed))
+			tellMissions('fought');
+	}
+
+	/** The ship and its hull a moment ago, to notice damage by. */
+	let hullBefore = { shipClass: '', health: 0 };
+
+	/** Sets off volatile cargo once the hull takes damage, and takes a good part of the hull with it. */
+	function checkCargo() {
+		const { shipClass } = ownShip;
+		const struck =
+			hullBefore.shipClass === shipClass && condition.health < hullBefore.health - 0.01;
+		if (struck && !port && !death) {
+			const volatile = holdings.missions.some(
+				({ loaded, cargo }) => loaded && cargo?.kind === 'goods' && cargo.trait === 'volatile'
+			);
+			if (volatile && performance.now() - toldOf.blown > 3000) {
+				tellMissions('blown');
+				const { shield, health } = condition;
+				condition.shield = 0;
+				condition.health = Math.max(0, health - condition.hull * VOLATILE_BLAST);
+				damageLog.accident('Volatile cargo', shield, health - condition.health);
+				wrecks.boom(effects, me.x, me.y, lengthOf(me), me.vx, me.vy);
+				notify('The volatile cargo went off', 'alert');
+			}
+		}
+		hullBefore = { shipClass, health: condition.health };
+	}
+
 	/** The zone of a ship's shield that a hit at (`x`, `y`) in the system lands on. */
 	const zoneOf = (ship: ShipState, x: number, y: number) =>
 		zoneAt(...onShip(ship.angle, lengthOf(ship) / 2, x - ship.x, y - ship.y));
@@ -2297,6 +2368,7 @@
 					me.vy += Math.cos(hit.angle) * pull;
 				}
 				if (quiet) continue;
+				if (hit.by) sawFight();
 				if (on === 'shield') ships.hitShield(myId, me, x - me.x, y - me.y, 0.5 + share / 2, weapon);
 				showImpact(effects, hit, on);
 				flares.add(hit, on);
@@ -2317,6 +2389,7 @@
 					: combat.struck(hit.ship, struck, weapon, share, inReach(), zoneOf(struck, x, y));
 			if (weapon.tractor) combat.tug(hit.ship, hit.angle, weapon.tractor * share);
 			if (quiet) continue;
+			if (own) sawFight();
 			if (result.on === 'shield')
 				ships.hitShield(hit.ship, struck, x - struck.x, y - struck.y, 0.5 + share / 2, weapon);
 			showImpact(effects, hit, result.on);
@@ -3135,6 +3208,7 @@
 			const {
 				credits,
 				cargo,
+				ages,
 				fish,
 				missions,
 				standing,
@@ -3163,6 +3237,7 @@
 			holdings = {
 				credits,
 				cargo,
+				ages,
 				fish,
 				missions,
 				standing,
@@ -5463,6 +5538,7 @@
 			followJump(dt);
 			return;
 		}
+		checkCargo();
 		checkOwnShip(time.now(), dt);
 		if (condition.derelict) {
 			// Nobody can fly it: it drifts and turns over.
@@ -6726,6 +6802,9 @@
 		{#if trouble}
 			<p class="absolute inset-x-4 top-1/2 m-0 text-center text-white" role="alert">{trouble}</p>
 		{/if}
+		{#if !port && !mapOpen && (!panel || panel === 'sandbox')}
+			<JobClock missions={missionsNow} />
+		{/if}
 		{#if spaceMenu}
 			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />
 		{/if}
@@ -6834,7 +6913,7 @@
 						<ShipStatus
 							pilot={nameOf(myId)}
 							ship={ownShip}
-							{holdings}
+							holdings={{ ...holdings, missions: missionsNow }}
 							{now}
 							bind:tab={statusTab}
 							current={system}
@@ -7064,7 +7143,7 @@
 							onjump={startJump}
 							live={rights.admin}
 							prices={seenPrices}
-							missions={holdings.missions}
+							missions={missionsNow}
 							notes={holdings.notes}
 							languages={holdings.languages}
 							day={holdings.day}

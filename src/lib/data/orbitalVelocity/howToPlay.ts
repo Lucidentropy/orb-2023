@@ -127,6 +127,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 				'Small arms and stimulants are worth the most and are illegal in most places. A patrol that scans you takes them, fines you and thinks less of you.'
 			],
 			[
+				'Goods that don’t keep',
+				`Fresh fruit spoils after ${GOODS.fruit.turns!.days} days in the hold. Young wine is ready after ${GOODS.wine.turns!.days} and sells for nearly twice as much, but turns to vinegar ${GOODS.vintage.turns!.days} days after that. A day is a jump. The status window says how long each has left.`
+			],
+			[
 				'Mining',
 				'Fit an ore scoop, then break asteroids and fly close. What was in them drops out and gets pulled into your hold. Without a scoop you only get gravel. A mining laser makes it much quicker, and an ore pinger tells you which rocks are worth it. Ports only buy the rarer minerals, they never sell them, and the Shoals Cooperative in the Far Shoals pays best and likes you for it.'
 			]
@@ -171,6 +175,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			[
 				'On the board',
 				'Deliveries, passengers, repairs, planet surveys, bounties, and work for whichever faction runs the place.'
+			],
+			[
+				'Jobs with a catch',
+				'Some live cargo grows on the way and some ice melts, and you’re paid for what arrives. Volatile cargo pays well but blows up if your hull takes damage. Timed deliveries have a clock and pay less than half when it runs out. Scientists going to a survey pay more if nobody fights on the way.'
 			],
 			[
 				'Elsewhere',

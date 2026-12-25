@@ -11,6 +11,7 @@ import {
 } from '$lib/data/orbitalVelocity/missionEncounters';
 import { boardAt, MISSIONS, portsOf } from '$lib/data/orbitalVelocity/missions';
 import { STORY_STEPS } from '$lib/data/orbitalVelocity/missionStories';
+import { specialOffersAt } from '$lib/data/orbitalVelocity/specialMissions';
 import { objectProps } from '$lib/data/orbitalVelocity/objectTuning';
 import { phenomenonLook } from '$lib/data/orbitalVelocity/phenomena';
 import { NEW_PILOT, newShip } from '$lib/data/orbitalVelocity/pilotSave';
@@ -19,6 +20,7 @@ import type { RandomMission } from '$lib/data/orbitalVelocity/sandboxMissions';
 import { stationLook } from '$lib/data/orbitalVelocity/stationTuning';
 import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 import type {
+	CargoTrait,
 	MissionOffer,
 	ShipClassId,
 	SizeClassId,
@@ -86,6 +88,17 @@ export function findMission(what: RandomMission, wish: MissionWish): FoundMissio
 	return null;
 }
 
+const carries = (trait: CargoTrait) => (offer: MissionOffer) =>
+	offer.cargo?.kind === 'goods' && offer.cargo.trait === trait;
+
+const SPECIAL_KINDS: Partial<Record<RandomMission, (offer: MissionOffer) => boolean>> = {
+	scientists: ({ calm }) => !!calm,
+	breeds: carries('breeds'),
+	melts: carries('melts'),
+	volatile: carries('volatile'),
+	timed: ({ seconds }) => !!seconds
+};
+
 function offersFrom(
 	what: RandomMission,
 	system: StarSystem,
@@ -106,6 +119,10 @@ function offersFrom(
 		const offer = boardingOfferFor(`sandbox-${time}`, ship, hostile, system, 1);
 		return offer ? [{ offer, ship, derelict: true }] : [];
 	}
+	if (Object.hasOwn(SPECIAL_KINDS, what))
+		return specialOffersAt(system, port, time)
+			.filter(SPECIAL_KINDS[what]!)
+			.map((offer) => ({ offer }));
 	return boardAt(system, port, time)
 		.filter(({ kind }) => kind === what)
 		.map((offer) => ({ offer }));
