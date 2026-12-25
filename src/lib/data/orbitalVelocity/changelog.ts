@@ -12,6 +12,7 @@ export const CHANGELOG: Release[] = [
 		date: '2026-12-24',
 		changes: [
 			'The Q menu always opens in the middle of the view. Cast line in it, and the Cast button on phones, wait for you to pick the spot.',
+			'More of the right-click menu is in the Q menu too. Leave a message puts one where your ship is, and Target lets you pick a target from a list, hail or board it, land there or fly there.',
 			'For testers, Change ship is under Tester in the Q menu now, while you’re flying.',
 			'Landing looks different. You see the planet from its landing field with your ship on the pad, and every planet has its own view. Stations are shown up close.',
 			'The places to visit in a port are grouped, and each has a number key. Missions are at the Mission center, and mail, licenses and pardons are together at the Port authority.',

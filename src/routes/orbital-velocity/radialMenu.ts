@@ -22,6 +22,11 @@ export const RADIAL_ICONS = {
 	escorts: 'M12 2l4 9-4-2-4 2zM5 12l4 9-4-2-4 2zM19 12l4 9-4-2-4 2z',
 	aim: 'M11 1h2v4.1A7 7 0 0 1 18.9 11H23v2h-4.1A7 7 0 0 1 13 18.9V23h-2v-4.1A7 7 0 0 1 5.1 13H1v-2h4.1A7 7 0 0 1 11 5.1zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
 	flag: 'M4 2h2v1h14l-3 5 3 5H6v9H4z',
+	message: 'M3 4h18v12H11l-5 5v-5H3zM7 7.5v1.5h10V7.5zM7 11v1.5h7V11z',
+	hail: 'M12 8a2.5 2.5 0 0 1 1 4.8V22h-2v-9.2A2.5 2.5 0 0 1 12 8zM6.3 4.8l1.4 1.4a6 6 0 0 0 0 8.6l-1.4 1.4a8 8 0 0 1 0-11.4zM17.7 4.8l-1.4 1.4a6 6 0 0 1 0 8.6l1.4 1.4a8 8 0 0 0 0-11.4z',
+	land: 'M11 2h2v9h4l-5 6-5-6h4zM4 19h16v2H4z',
+	fly: 'M3 11h9V7l7 5-7 5v-4H3z',
+	list: 'M3 5h3v3H3zM8 5h13v3H8zM3 10.5h3v3H3zM8 10.5h13v3H8zM3 16h3v3H3zM8 16h13v3H8z',
 	sliders:
 		'M3 5h8v2H3zM12 3h3v6h-3zM16 5h5v2h-5zM3 11h3v2H3zM7 9h3v6H7zM11 11h10v2H11zM3 17h11v2H3zM15 15h3v6h-3zM19 17h2v2h-2z',
 	flask: 'M8 2h8v2h-1v5l6 11v2H3v-2l6-11V4H8zM11 4v5.5L7.7 15.5h8.6L13 9.5V4z',

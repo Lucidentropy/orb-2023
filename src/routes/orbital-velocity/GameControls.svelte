@@ -126,7 +126,7 @@
 				{
 					input: 'Click a message beacon',
 					action:
-						'Read what another pilot left there. Right-click open space to leave one of your own.'
+						'Read what another pilot left there. Right-click open space to leave one of your own, or pick Leave a message in the Q ring.'
 				},
 				{ input: 'Right-click', action: 'See what you can do with what’s under the pointer.' },
 				{

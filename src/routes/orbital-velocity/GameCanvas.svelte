@@ -3252,7 +3252,16 @@
 					{ label: 'Attack target', icon: RADIAL_ICONS.aim, action: sendEscorts }
 				]
 			});
-		items.push({ label: 'Raise flag', icon: RADIAL_ICONS.flag, action: raiseFlag });
+		items.push(
+			{
+				label: 'Target',
+				icon: RADIAL_ICONS.aim,
+				note: targetName() ?? undefined,
+				items: targetItems()
+			},
+			{ label: 'Leave a message', icon: RADIAL_ICONS.message, action: () => writeBeacon(me) },
+			{ label: 'Raise flag', icon: RADIAL_ICONS.flag, action: raiseFlag }
+		);
 		if (rights.test)
 			items.push({
 				label: 'Tester',
@@ -3350,6 +3359,43 @@
 		}
 		shuttle = null;
 	}
+	const targetName = () =>
+		targetShip
+			? nameOf(targetShip)
+			: (target?.name ?? (targetCrate ? crateText(targetCrate) : null));
+
+	/** What's under Target in the radial menu: picking one, and what can be done with the one there is. */
+	function targetItems(): RadialItem[] {
+		const items: RadialItem[] = [
+			{
+				label: 'Pick from list',
+				icon: RADIAL_ICONS.list,
+				action: () => void tick().then(openTargets)
+			}
+		];
+		const [object, crate] = [target, targetCrate];
+		if (targetShip)
+			items.push(
+				combat.downOf(targetShip) === 'derelict'
+					? { label: 'Board', icon: RADIAL_ICONS.ship, action: board }
+					: { label: 'Hail', icon: RADIAL_ICONS.hail, action: hailTarget }
+			);
+		else if (object) {
+			if (object.landable && !object.gateway && portFaction(object, system))
+				items.push({ label: 'Hail', icon: RADIAL_ICONS.hail, action: hailTarget });
+			if (object.landable || object.gateway)
+				items.push({
+					label: object.gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
+					icon: RADIAL_ICONS.land,
+					action: land
+				});
+		}
+		const place = object ?? (crate && { x: crate.x, y: crate.y });
+		if (!targetShip && place && fliesByClick())
+			items.push({ label: 'Fly there', icon: RADIAL_ICONS.fly, action: () => flyTo(place) });
+		return items;
+	}
+
 
 	/** Draws the shuttle on its way, getting smaller as it goes down. */
 	function drawShuttle(
