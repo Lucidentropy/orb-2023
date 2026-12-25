@@ -16,7 +16,7 @@ export interface Box {
 	height: number;
 }
 
-/** A ship to point at if it's out of view. */
+/** A ship, place or crate to point at if it's out of view. */
 export interface EdgeMark {
 	/** Its middle on screen. */
 	x: number;
@@ -26,6 +26,7 @@ export interface EdgeMark {
 	/** How far it is from the player. */
 	distance: number;
 	targeted: boolean;
+	color: string;
 }
 
 /** How far along a line from `from` toward (`dx`, `dy`) a box begins, if the line is inside it at `at`. */
@@ -49,7 +50,7 @@ function entry(
 }
 
 /**
- * Points at every ship that's out of view with an arrow at the edge and its distance. Arrows stay
+ * Points at everything in `marks` that's out of view with an arrow at the edge and its distance. Arrows stay
  * above the view's `bottom` and clear of `covers`, the boxes drawn over it.
  */
 export function drawEdgeMarkers(
@@ -66,7 +67,7 @@ export function drawEdgeMarkers(
 				x + reach < 0 || x - reach > view.width || y + reach < 0 || y - reach > view.height
 		)
 		.toSorted((one, other) => one.distance - other.distance)
-		.map(({ x, y, distance, targeted }) => {
+		.map(({ x, y, distance, targeted, color }) => {
 			const away = Math.hypot(x - middle.x, y - middle.y);
 			const [dx, dy] = [(x - middle.x) / away, (y - middle.y) / away];
 			const tall = dy > 0 ? view.bottom - middle.y : middle.y;
@@ -76,16 +77,25 @@ export function drawEdgeMarkers(
 			for (let tries = 0; tries < covers.length; tries++)
 				for (const box of covers) at = entry(middle, [dx, dy], at, box) ?? at;
 			const size = LARGE - (LARGE - SMALL) * Math.min(1, Math.max(0, away - edge) / FAR);
-			return { x: middle.x + dx * at, y: middle.y + dy * at, dx, dy, size, distance, targeted };
+			return {
+				x: middle.x + dx * at,
+				y: middle.y + dy * at,
+				dx,
+				dy,
+				size,
+				distance,
+				targeted,
+				color
+			};
 		});
 
 	ctx.save();
 	ctx.lineJoin = 'round';
 	ctx.strokeStyle = palette.outline;
-	ctx.fillStyle = palette.low;
 	ctx.lineWidth = 3;
 	// The closest go on top.
-	for (const { x, y, dx, dy, size } of placed.toReversed()) {
+	for (const { x, y, dx, dy, size, color } of placed.toReversed()) {
+		ctx.fillStyle = color;
 		ctx.beginPath();
 		for (const [along, across] of [
 			[1, 0],
@@ -104,9 +114,10 @@ export function drawEdgeMarkers(
 	ctx.textBaseline = 'middle';
 	const written: { x: number; y: number; half: number }[] = [];
 	const inOrder = placed.toSorted((one, other) => Number(other.targeted) - Number(one.targeted));
-	for (const { x, y, dx, dy, size, distance, targeted } of inOrder) {
+	for (const { x, y, dx, dy, size, distance, targeted, color } of inOrder) {
+		ctx.fillStyle = color;
 		if (targeted) {
-			ctx.strokeStyle = palette.low;
+			ctx.strokeStyle = color;
 			ctx.lineWidth = 2;
 			drawBrackets(ctx, x, y, size + 5, 5);
 			ctx.strokeStyle = palette.outline;

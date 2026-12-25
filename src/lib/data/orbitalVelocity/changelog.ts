@@ -86,6 +86,7 @@ export const CHANGELOG: Release[] = [
 			'Your credits are under your ship while you fly, and at the top right on every screen of a port.',
 			'Options has a ring you can put around your own ship, for when it’s hard to find on screen.',
 			'The crowd in bars has its own volume, apart from the music.',
+			'When your target is out of view, an arrow at the edge of the screen points to it and says how far away it is.',
 			'Choosing a color on the Helmet tab no longer lags. The small helmets change once you’ve chosen it.',
 			'Click the number of players online on the title screen to see who’s playing and where they are.',
 			'Turrets and missiles go for ships and leave asteroids alone, so they no longer shoot at rocks in the middle of a fight. Mining turrets still find rocks by themselves, and any gun still breaks the rocks it hits.',

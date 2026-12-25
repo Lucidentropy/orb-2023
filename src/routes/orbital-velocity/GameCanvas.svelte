@@ -6322,28 +6322,40 @@
 		ctx.restore();
 	}
 
-	/** Arrows at the edges of the view toward every hostile ship that's out of it. */
-	function pointAtHostiles(
+	/** Arrows at the edges of the view toward every hostile ship that's out of it, and the target. */
+	function pointOutOfView(
 		ctx: CanvasRenderingContext2D,
 		palette: HudPalette,
 		onScreen: (place: { x: number; y: number }) => [number, number],
 		view: { width: number; height: number; bottom: number },
 		covers: Box[]
 	) {
-		const hostiles = shown.filter(
-			([id, ship]) => combat.isHostile(id) && canTarget(ship) && !unseen(id)
-		);
-		if (!hostiles.length) return;
-		const places = hostiles.map(([id, ship]) => {
-			const [x, y] = onScreen(ship);
-			return {
-				x,
-				y,
-				reach: (lengthOf(ship) / 2) * zoom.now,
-				distance: Math.hypot(ship.x - me.x, ship.y - me.y),
-				targeted: id === targetShip
-			};
-		});
+		const markOf = (
+			place: { x: number; y: number },
+			radius: number,
+			targeted: boolean,
+			color: string
+		) => {
+			const [x, y] = onScreen(place);
+			const distance = Math.hypot(place.x - me.x, place.y - me.y);
+			return { x, y, reach: radius * zoom.now, distance, targeted, color };
+		};
+		const places = shown
+			.filter(
+				([id, ship]) =>
+					(combat.isHostile(id) || id === targetShip) && canTarget(ship) && !unseen(id)
+			)
+			.map(([id, ship]) => {
+				const calm = combat.downOf(id) ? palette.disabled : palette.highlight;
+				const color = combat.isHostile(id) ? palette.low : calm;
+				return markOf(ship, lengthOf(ship) / 2, id === targetShip, color);
+			});
+		if (target) {
+			const color = jobPorts.has(target.id) ? palette.job : palette.highlight;
+			const mark = markOf(target, target.radius, true, color);
+			places.push({ ...mark, distance: distanceTo(target, me) });
+		} else if (targetCrate) places.push(markOf(targetCrate, 0, true, palette.highlight));
+		if (!places.length) return;
 		const boxes = [...covers, events.area, radio.area].filter((box) => box !== null);
 		drawEdgeMarkers(ctx, places, view, boxes, palette);
 	}
@@ -7013,7 +7025,7 @@
 				isCalm()
 			);
 			if (!covered && !inHyperspace && !port)
-				pointAtHostiles(
+				pointOutOfView(
 					marks,
 					palette,
 					onScreen,
