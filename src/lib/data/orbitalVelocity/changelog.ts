@@ -15,6 +15,7 @@ export const CHANGELOG: Release[] = [
 			'For testers, Change ship is under Tester in the Q menu now, while you’re flying.',
 			'Landing looks different. You see the planet from its landing field with your ship on the pad, and every planet has its own view. Stations are shown up close.',
 			'The places to visit in a port are grouped, and each has a number key. Missions are at the Mission center, and mail, licenses and pardons are together at the Port authority.',
+			'The market is a commodities board now. Every price shows how far it is over or under the usual one, and the top of the board has the best thing to buy, the best to sell and what your cargo would bring.',
 			'The Port authority keeps your record beside its licenses, with a scale of what whoever runs the port thinks of you, and letters have a page of their own to be read on.',
 			'The Ammo depot shows your ship and a rack for each kind of ammunition, with what’s left and what’s missing.',
 			'The Mission center shows the jobs for your class of ship first, and the other classes are behind a button. Each job has its route drawn out, and passengers are on the same board as the rest.',

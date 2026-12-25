@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
-	import { formatCredits, GOODS, onlyBought, tradeAt } from '$lib/data/orbitalVelocity/goods';
+	import {
+		formatCredits,
+		GOODS,
+		MARKET,
+		onlyBought,
+		tradeAt
+	} from '$lib/data/orbitalVelocity/goods';
 	import { MINERS } from '$lib/data/orbitalVelocity/mining';
 	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
 	import type {
@@ -15,12 +21,21 @@
 	import { aboard, bonusText, CREW } from '$lib/data/orbitalVelocity/crew';
 	import Segmented from './ui/Segmented.svelte';
 
-	const LEVELS = { low: 'Low', medium: 'Medium', high: 'High' };
 	const AMOUNTS = [
 		{ id: 1, label: '1 t' },
 		{ id: 10, label: '10 t' },
 		{ id: 0, label: 'Most' }
 	];
+	const SECTIONS: { id: CargoGroupId; name: string }[] = [
+		{ id: 'provisions', name: 'Provisions' },
+		{ id: 'liquids', name: 'Liquids' },
+		{ id: 'equipment', name: 'Equipment' },
+		{ id: 'valuables', name: 'Valuables' },
+		{ id: 'contraband', name: 'Contraband' },
+		{ id: 'minerals', name: 'Metals and minerals' }
+	];
+	/** The most a price's bar shows, as a share of the usual price. */
+	const WIDEST = 0.3;
 
 	interface Props {
 		/** Null until the server has said. */
@@ -42,6 +57,7 @@
 
 	/** Tons per trade. 0 is as many as can be bought or sold. */
 	let amount = $state(1);
+	let wanted = $state<GoodId | null>(null);
 
 	/** The most tons that fit and can be paid for, found by halving as the price rises with each ton. */
 	function mostToBuy(price: MarketPrice): number {
@@ -64,7 +80,48 @@
 		return amount ? Math.min(amount, held) : held;
 	}
 
-	const percent = (pressure: number) => `${pressure > 0 ? '+' : ''}${Math.round(pressure * 100)}%`;
+	/** How far a price is from what the good usually costs, as a share. */
+	const changeOf = ({ good, price }: MarketPrice) => price / GOODS[good].base - 1;
+
+	const percent = (share: number) => {
+		const rounded = Math.round(share * 100);
+		return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${Math.abs(rounded)}%`;
+	};
+
+	const trendOf = (share: number) =>
+		Math.round(share * 100) > 0 ? 'up' : Math.round(share * 100) < 0 ? 'down' : 'flat';
+
+	const ARROWS = { up: '▲', down: '▼', flat: '' };
+
+	let sections = $derived(
+		SECTIONS.map((section) => ({
+			...section,
+			goods: CARGO_GROUPS[section.id].goods.flatMap(
+				(id) => prices?.find(({ good }) => good === id) ?? []
+			)
+		})).filter(({ goods }) => goods.length)
+	);
+
+	/** What stands out here: the best good to buy, the best to sell, and what the hold would bring. */
+	let headlines = $derived.by(() => {
+		const byChange = [...(prices ?? [])].sort((a, b) => changeOf(a) - changeOf(b));
+		const low = byChange.find(({ good }) => !onlyBought(good));
+		const high = byChange.at(-1);
+		return {
+			low: low && trendOf(changeOf(low)) === 'down' ? low : null,
+			high: high && trendOf(changeOf(high)) === 'up' ? high : null,
+			hold: (prices ?? []).reduce(
+				(sum, price) => sum + tradeAt(price, -(holdings.cargo[price.good] ?? 0)).credits,
+				0
+			)
+		};
+	});
+
+	let picked = $derived(
+		prices?.find(({ good }) => good === wanted) ??
+			prices?.find(({ good }) => holdings.cargo[good]) ??
+			sections[0]?.goods[0]
+	);
 
 	let trader = $derived(aboard(holdings.crew, ship).find((id) => CREW[id].bonus.kind === 'profit'));
 	let full = $derived(!!prices?.length && prices.every(({ good }) => !room(good)));
@@ -77,10 +134,183 @@
 	);
 </script>
 
-<div class="flex flex-col gap-3">
-	{#if !offline}
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<p class="m-0 text-orb-muted">Prices are per ton, and move as people buy and sell.</p>
+{#snippet change(share: number)}
+	{@const trend = trendOf(share)}
+	<span class={['tabular-nums', trend]}>
+		<span aria-hidden="true">{ARROWS[trend]}</span>
+		{percent(share)}
+	</span>
+{/snippet}
+
+{#snippet headline(label: string, price: MarketPrice | null, none: string)}
+	<div class="game-readout">
+		<dt class="game-label">{label}</dt>
+		<dd class="m-0 flex items-baseline justify-between gap-2">
+			{#if price}
+				<span class="truncate text-lg leading-tight text-white">{GOODS[price.good].name}</span>
+				{@render change(changeOf(price))}
+			{:else}
+				<span class="text-lg leading-tight text-orb-muted">{none}</span>
+			{/if}
+		</dd>
+	</div>
+{/snippet}
+
+{#if offline}
+	<p class="game-error m-0" role="status">
+		The market is offline. The server isn’t sending prices, so you can’t buy or sell for now. It
+		opens again by itself once they’re back.
+	</p>
+{:else if !prices}
+	<p class="m-0 text-orb-muted">Waiting for the market's prices.</p>
+{:else if !picked}
+	<p class="m-0 text-orb-muted">Nobody here buys or sells anything.</p>
+{:else}
+	<dl class="m-0 grid gap-2 max-md:hidden md:grid-cols-3">
+		{@render headline('Cheapest to buy', headlines.low, 'Nothing under the usual')}
+		{@render headline('Pays the most over usual', headlines.high, 'Nothing over the usual')}
+		<div class="game-readout">
+			<dt class="game-label">Your cargo sells here for</dt>
+			<dd class="m-0 text-lg leading-tight text-white tabular-nums">
+				{formatCredits(headlines.hold)}
+			</dd>
+		</div>
+	</dl>
+	<div class="grid items-start gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_19rem]">
+		<div class="flex min-w-0 flex-col gap-3">
+			<div class="board">
+				<div class="line columns game-label" aria-hidden="true">
+					<span>Goods</span>
+					<span class="text-right">Held</span>
+					<span class="text-right">Price a ton</span>
+					<span class="text-right">Against usual</span>
+					<span class="max-md:hidden"></span>
+				</div>
+				{#each sections as { id, name, goods } (id)}
+					<section aria-label={name}>
+						<h3 class="group">{name}</h3>
+						{#each goods as price (price.good)}
+							{@const held = holdings.cargo[price.good] ?? 0}
+							{@const share = changeOf(price)}
+							<button
+								class="line quote"
+								aria-pressed={price.good === picked.good}
+								onclick={() => (wanted = price.good)}
+							>
+								<span class="truncate text-lg leading-tight">{GOODS[price.good].name}</span>
+								<span class={['text-right tabular-nums', !held && 'none']}>
+									{held ? `${held} t` : '–'}
+								</span>
+								<span class="price text-right text-lg leading-tight tabular-nums">
+									{formatCredits(price.price)}
+								</span>
+								<span class="text-right">{@render change(share)}</span>
+								<span class="swing max-md:hidden" aria-hidden="true">
+									<i
+										class={trendOf(share)}
+										style:width="{(Math.min(WIDEST, Math.abs(share)) / WIDEST) * 50}%"
+									></i>
+								</span>
+							</button>
+						{/each}
+					</section>
+				{/each}
+			</div>
+			<div class="flex flex-col gap-1 text-orb-muted *:m-0">
+				{#if faction === MINERS.faction}
+					<p>
+						{FACTIONS[faction].name} pays well for minerals, and thinks more of you for every load.
+					</p>
+				{/if}
+				{#if trader}
+					<p>
+						{CREW[trader].name} is with you: {bonusText(trader, holdings.crew.days[trader] ?? 0)}.
+						That goes by what you paid for them.
+					</p>
+				{/if}
+				{#if unsold.length}
+					<p>
+						Nobody here buys your {unsold
+							.map(([good, tons]) => `${GOODS[good].name.toLowerCase()} (${tons} t)`)
+							.join(', ')}.
+					</p>
+				{/if}
+			</div>
+		</div>
+		{@render order(picked)}
+	</div>
+{/if}
+
+{#snippet order(price: MarketPrice)}
+	{@const good = GOODS[price.good]}
+	{@const held = holdings.cargo[good.id] ?? 0}
+	{@const buy = buyTons(price)}
+	{@const sell = sellTons(price)}
+	{@const share = changeOf(price)}
+	{@const least = Math.min(price.price, good.base * MARKET.levels.low)}
+	{@const most = Math.max(price.price, good.base * MARKET.levels.high)}
+	{@const along = (credits: number) =>
+		`${(Math.log(credits / least) / Math.log(most / least)) * 100}%`}
+	<section class="game-frame order" aria-label="Buy or sell">
+		<h3 class="game-title game-title-small max-md:hidden">{good.name}</h3>
+		<div class="flex items-baseline justify-between gap-3">
+			<span class="truncate text-lg text-white md:hidden">{good.name}</span>
+			<span class="now text-white tabular-nums">{formatCredits(price.price)}</span>
+			<span class="text-lg">{@render change(share)}</span>
+		</div>
+		<div class="max-md:hidden">
+			<div class="range" aria-hidden="true">
+				<i class="usual" style:left={along(good.base)}></i>
+				<i class={['here', trendOf(share)]} style:left={along(price.price)}></i>
+			</div>
+			<dl class="scale tabular-nums">
+				<div>
+					<dt class="game-label">Low</dt>
+					<dd>{formatCredits(least)}</dd>
+				</div>
+				<div class="text-center">
+					<dt class="game-label">Usual</dt>
+					<dd>{formatCredits(good.base)}</dd>
+				</div>
+				<div class="text-right">
+					<dt class="game-label">High</dt>
+					<dd>{formatCredits(most)}</dd>
+				</div>
+			</dl>
+		</div>
+		<p class="m-0 text-orb-highlight max-md:hidden">
+			{good.description}
+			{#if good.turns}
+				{good.turns.label} after {good.turns.days} days, and turns into {GOODS[
+					good.turns.into
+				].name.toLowerCase()}.
+			{/if}
+		</p>
+		<dl class="game-facts tabular-nums max-md:hidden">
+			<dt>In your hold</dt>
+			<dd>{held} t</dd>
+			<dt>Room for</dt>
+			<dd>
+				{room(good.id)} t
+				{#if CARGO_GROUPS[specialty].goods.includes(good.id)}
+					<span
+						class="game-tag ml-1"
+						title="Your ship is built for {CARGO_GROUPS[
+							specialty
+						].name.toLowerCase()}. It holds {SPECIALTY_ROOM} times as much while there’s nothing else in the hold."
+						>Specialty</span
+					>
+				{/if}
+			</dd>
+			{#if Math.abs(price.pressure) >= 0.01}
+				<dt>From trading</dt>
+				<dd>{percent(price.pressure)}</dd>
+			{/if}
+		</dl>
+		{#if held && good.turns}
+			<p class="m-0 text-(--orb-warning)">{turnsText(good.id, holdings.ages)}</p>
+		{/if}
+		<div class="amounts">
 			<Segmented
 				label="Tons per trade"
 				options={AMOUNTS}
@@ -88,109 +318,230 @@
 				onpick={(id) => (amount = id)}
 			/>
 		</div>
-	{/if}
-	{#if offline}
-		<p class="game-error m-0" role="status">
-			The market is offline. The server isn’t sending prices, so you can’t buy or sell for now. It
-			opens again by itself once they’re back.
-		</p>
-	{:else if !prices}
-		<p class="m-0 text-orb-muted">Waiting for the market's prices.</p>
-	{:else if !prices.length}
-		<p class="m-0 text-orb-muted">Nobody here buys or sells anything.</p>
-	{:else}
-		<ul class="m-0 flex list-none flex-col gap-1.5 p-0" aria-label="Goods">
-			{#each prices as price (price.good)}
-				{@const good = GOODS[price.good]}
-				{@const held = holdings.cargo[price.good] ?? 0}
-				{@const buy = buyTons(price)}
-				{@const sell = sellTons(price)}
-				<li
-					class={[
-						'game-item m-0 flex flex-wrap items-center gap-x-4 gap-y-2',
-						held && 'game-item-on'
-					]}
+		<div class="flex gap-2 md:flex-col">
+			{#if !onlyBought(good.id)}
+				<button
+					class="game-btn-primary deal"
+					disabled={!buy}
+					onclick={() => ontrade(price.good, buy)}
 				>
-					<span class="min-w-0 flex-1 basis-52">
-						<span class="game-text block text-lg leading-tight text-white">
-							{good.name}
-							{#if CARGO_GROUPS[specialty].goods.includes(good.id)}
-								<span
-									class="game-tag ml-1 align-middle"
-									title="Your ship is built for {CARGO_GROUPS[
-										specialty
-									].name.toLowerCase()}. It holds {SPECIALTY_ROOM} times as much while there’s nothing else in the hold."
-									>Specialty</span
-								>
-							{/if}
-						</span>
-						<span class="text-sm text-orb-muted">
-							{good.description}
-							{#if good.turns}
-								{good.turns.label} after {good.turns.days} days, and turns into {GOODS[
-									good.turns.into
-								].name.toLowerCase()}.
-							{/if}
-						</span>
-					</span>
-					<span class="game-tag w-20 justify-center">{LEVELS[price.level]}</span>
-					<span class="w-28 text-right tabular-nums">
-						<span class="block text-white">{formatCredits(price.price)}</span>
-						{#if Math.abs(price.pressure) >= 0.01}
-							<span class="text-sm text-orb-subtle">{percent(price.pressure)} from trading</span>
-						{/if}
-					</span>
-					<span class="w-20 text-right text-orb-muted tabular-nums">
-						{held ? `${held} t held` : 'None held'}
-						{#if held && good.turns}
-							<span class="block text-sm text-(--orb-warning)">
-								{turnsText(good.id, holdings.ages)}
-							</span>
-						{/if}
-					</span>
-					<span class="flex min-w-32 justify-end gap-2">
-						{#if !onlyBought(good.id)}
-							<button
-								class="game-btn-secondary game-btn-small"
-								disabled={!buy}
-								title={buy
-									? `${buy} t for ${formatCredits(tradeAt(price, buy).credits)}`
-									: undefined}
-								onclick={() => ontrade(price.good, buy)}>Buy</button
-							>
-						{/if}
-						<button
-							class="game-btn-secondary game-btn-small"
-							disabled={!sell}
-							title={sell
-								? `${sell} t for ${formatCredits(tradeAt(price, -sell).credits)}`
-								: undefined}
-							onclick={() => ontrade(price.good, -sell)}>Sell</button
-						>
-					</span>
-				</li>
-			{/each}
-		</ul>
-		{#if faction === MINERS.faction}
+					<span>Buy {buy ? `${buy} t` : ''}</span>
+					{#if buy}<span class="cost">{formatCredits(tradeAt(price, buy).credits)}</span>{/if}
+				</button>
+			{/if}
+			<button
+				class="game-btn-secondary deal"
+				disabled={!sell}
+				onclick={() => ontrade(price.good, -sell)}
+			>
+				<span>Sell {sell ? `${sell} t` : ''}</span>
+				{#if sell}<span class="cost">{formatCredits(tradeAt(price, -sell).credits)}</span>{/if}
+			</button>
+		</div>
+		{#if onlyBought(good.id)}
+			<p class="m-0 text-orb-muted">They buy this here, but don’t sell it.</p>
+		{:else if !buy}
 			<p class="m-0 text-orb-muted">
-				{FACTIONS[faction].name} pays well for minerals, and thinks more of you for every load.
+				{full
+					? 'The hold is full. Sell something to make room.'
+					: room(good.id)
+						? 'You can’t afford a ton of this.'
+						: 'There’s no room for this in your hold.'}
 			</p>
 		{/if}
-		{#if trader}
-			<p class="m-0 text-orb-muted">
-				{CREW[trader].name} is with you: {bonusText(trader, holdings.crew.days[trader] ?? 0)}. That
-				goes by what you paid for them.
-			</p>
-		{/if}
-		{#if full}
-			<p class="m-0 text-orb-muted">The hold is full. Sell something to make room.</p>
-		{/if}
-		{#if unsold.length}
-			<p class="m-0 text-orb-muted">
-				Nobody here buys your {unsold
-					.map(([good, tons]) => `${GOODS[good].name.toLowerCase()} (${tons} t)`)
-					.join(', ')}.
-			</p>
-		{/if}
-	{/if}
-</div>
+	</section>
+{/snippet}
+
+<style>
+	.up {
+		color: var(--orb-success);
+	}
+
+	.down {
+		color: var(--orb-danger);
+	}
+
+	.flat {
+		color: var(--orb-subtle);
+	}
+
+	.board {
+		border: 1px solid var(--orb-border-faint);
+		background: var(--game-well);
+	}
+
+	.line {
+		display: grid;
+		width: 100%;
+		grid-template-columns: minmax(0, 1fr) 3.5rem 6rem 6.5rem 7rem;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0 0.75rem;
+	}
+
+	.columns {
+		min-height: 1.75rem;
+		border-bottom: 1px solid var(--orb-border);
+	}
+
+	.group {
+		padding: 0.125rem 0.75rem;
+		background: var(--game-lit);
+		color: var(--orb-highlight);
+		font-size: 0.875rem;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+	}
+
+	.quote {
+		min-height: 1.875rem;
+		border: 0;
+		border-bottom: 1px solid var(--orb-border-faint);
+		background: none;
+		color: white;
+		font-size: 1rem;
+		text-align: left;
+	}
+
+	.quote .none {
+		color: var(--orb-subtle);
+	}
+
+	.quote[aria-pressed='true'] {
+		background: var(--orb-highlight);
+		color: black;
+	}
+
+	.quote[aria-pressed='true'] :is(.up, .down, .flat, .none):not(i) {
+		color: black;
+	}
+
+	.swing {
+		position: relative;
+		height: 0.625rem;
+		background: linear-gradient(var(--orb-subtle), var(--orb-subtle)) center / 1px 100% no-repeat;
+	}
+
+	.swing > i {
+		position: absolute;
+		inset-block: 0.125rem;
+		left: 50%;
+		background: currentColor;
+	}
+
+	.swing > .down {
+		right: 50%;
+		left: auto;
+	}
+
+	.quote[aria-pressed='true'] .swing,
+	.quote[aria-pressed='true'] .swing > i {
+		background-color: transparent;
+		color: black;
+	}
+
+	.quote[aria-pressed='true'] .swing > i {
+		background: black;
+	}
+
+	.order {
+		position: sticky;
+		z-index: 1;
+		bottom: 0;
+		gap: 0.5rem;
+		padding: 0.5rem;
+		background: var(--orb-bg-deep);
+	}
+
+	.now {
+		font-size: 1.125rem;
+		line-height: 1;
+	}
+
+	.range {
+		position: relative;
+		height: 0.375rem;
+		margin: 0.375rem 0 0.625rem;
+		background: var(--orb-border-faint);
+	}
+
+	.range > i {
+		position: absolute;
+		width: 2px;
+		transform: translateX(-50%);
+	}
+
+	.usual {
+		inset-block: -0.125rem;
+		background: var(--orb-subtle);
+	}
+
+	.here {
+		inset-block: -0.375rem;
+		background: currentColor;
+	}
+
+	.range > .here {
+		width: 0.375rem;
+	}
+
+	.here.flat {
+		color: white;
+	}
+
+	.scale {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		margin: 0;
+	}
+
+	.scale dd {
+		margin: 0;
+		color: var(--orb-highlight);
+	}
+
+	.amounts :global(.game-segmented) {
+		width: 100%;
+	}
+
+	.amounts :global(.game-btn-filter) {
+		flex: 1;
+		justify-content: center;
+	}
+
+	.deal {
+		flex: 1;
+	}
+
+	.cost {
+		letter-spacing: 0.02em;
+		text-transform: none;
+		font-variant-numeric: tabular-nums;
+	}
+
+	@media (width < 48rem) {
+		.line {
+			grid-template-columns: minmax(0, 1fr) 2.75rem 4.75rem 4rem;
+			gap: 0.375rem;
+			padding: 0 0.5rem;
+		}
+	}
+
+	@media (width >= 48rem) {
+		.order {
+			top: 0;
+			bottom: auto;
+			gap: 0.75rem;
+			padding: 1rem;
+		}
+
+		.now {
+			font-size: 2rem;
+		}
+
+		.deal {
+			flex: none;
+			justify-content: space-between;
+		}
+	}
+</style>
