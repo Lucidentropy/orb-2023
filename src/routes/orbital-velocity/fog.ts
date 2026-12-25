@@ -10,6 +10,19 @@ const SPREAD = 2600;
 const DEPTH = 0.1;
 /** How much of the background the thickest fog covers, at a strength of 1. */
 const THICKEST = 0.3;
+/** How bright the sky gets right beside a star, of full white. */
+const GLOW = 0.16;
+
+/** A star's light on the sky around it: where its middle is in the view, in CSS pixels. */
+export interface SkyGlow {
+	x: number;
+	y: number;
+	/** Pixels from its middle at which the light is down to a quarter. */
+	reach: number;
+	color: LinearColor;
+	/** 1 for a bright star. */
+	strength: number;
+}
 
 /** Two sheets of noise, turned so their grids don't show, that bend each other and drift apart, so the fog changes shape as it moves. */
 const FRAGMENT = `#version 300 es
@@ -22,6 +35,9 @@ uniform float uPixel;
 uniform float uStrength;
 uniform vec3 uCloud;
 uniform vec3 uAccent;
+uniform vec2 uGlowAt;
+/** The star's color, and one over its reach. */
+uniform vec4 uGlow;
 out vec4 color;
 
 float hash(vec2 p) {
@@ -35,12 +51,18 @@ void main() {
 	vec2 uv = at / ${SPREAD}.0 + uPlace;
 	float bend = texture(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * uv + uDrift).r;
 	float gas = texture(uNoise, mat2(-0.9, 1.8, -1.8, -0.9) * uv - uDrift + bend * 0.35).r;
-	float density = smoothstep(0.38, 0.85, bend * 0.55 + gas * 0.45);
+	float thick = bend * 0.55 + gas * 0.45;
+	float density = smoothstep(0.38, 0.85, thick);
 	vec3 tint = mix(uCloud, uAccent, smoothstep(0.35, 0.65, gas));
 	float alpha = density * uStrength;
 	// Hides the bands that such faint gradients get in 8 bits.
 	float grain = (hash(gl_FragCoord.xy) - 0.5) / 255.0;
-	color = vec4(clamp(tint * alpha + grain, 0.0, alpha), alpha);
+	// Starlight shows on the gas it passes through, so the gaps in the fog stay dark. Anything
+	// costlier here, even a square root, shows in the frame time of a weak graphics chip.
+	vec2 off = (at - uGlowAt) * uGlow.a;
+	float fall = 1.0 / (1.0 + dot(off, off));
+	vec3 glow = uGlow.rgb * fall * fall * (0.12 + 1.5 * thick * thick);
+	color = vec4(clamp(tint * alpha + glow + grain, 0.0, 1.0), alpha);
 }`;
 
 const VERTEX = `#version 300 es
@@ -48,7 +70,17 @@ void main() {
 	gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
 }`;
 
-const UNIFORMS = ['uView', 'uPlace', 'uDrift', 'uPixel', 'uStrength', 'uCloud', 'uAccent'] as const;
+const UNIFORMS = [
+	'uView',
+	'uPlace',
+	'uDrift',
+	'uPixel',
+	'uStrength',
+	'uCloud',
+	'uAccent',
+	'uGlowAt',
+	'uGlow'
+] as const;
 
 /** Soft noise that repeats without a seam, stretched to use the whole range. */
 function makeNoise(seed: number): Uint8Array {
@@ -127,8 +159,19 @@ export class Fog {
 		return new Fog(stage, program, sky.fog * THICKEST, sky.seed + 2, sky.nebula);
 	}
 
-	/** Draws over what's on the stage, for a view `w` by `h` CSS pixels around (`x`, `y`). Time is in seconds. */
-	draw(x: number, y: number, w: number, h: number, time: number, fade: number): void {
+	/**
+	 * Draws over what's on the stage, for a view `w` by `h` CSS pixels around (`x`, `y`). Time is in
+	 * seconds. `glow` is the star that lights the sky.
+	 */
+	draw(
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		time: number,
+		fade: number,
+		glow: SkyGlow | null = null
+	): void {
 		if (!graphics.fog) return;
 		const { uniforms, colors } = this;
 		const { gl, width } = this.stage;
@@ -142,6 +185,13 @@ export class Fog {
 		gl.uniform2f(uniforms.uPlace, (x * DEPTH - w / 2) / SPREAD, (y * DEPTH - h / 2) / SPREAD);
 		gl.uniform2f(uniforms.uDrift, (time / 420) % 1, (time / 660) % 1);
 		gl.uniform1f(uniforms.uStrength, (this.strength * fade * graphics.fog) / 100);
+		const bright = glow ? GLOW * fade * Math.min(glow.strength, 1.5) : 0;
+		gl.uniform2f(uniforms.uGlowAt, glow?.x ?? 0, glow?.y ?? 0);
+		gl.uniform4f(
+			uniforms.uGlow,
+			...(glowOf(glow?.color ?? [0, 0, 0]).map((part) => part * bright) as LinearColor),
+			1 / (glow?.reach ?? 1)
+		);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
 

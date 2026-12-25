@@ -75,6 +75,7 @@ uniform float uPower;
 /** Makes lamps and windows brighter in the dark. 1 is as they are by day. */
 uniform float uGlow;
 uniform float uLitWindows;
+uniform vec3 uSky;
 uniform float uDamage;
 uniform vec3 uScar;
 uniform float uSeconds;
@@ -246,13 +247,13 @@ void main() {
 	float reaches = outOfShade(vPoint);
 	float sun = max(dot(normal, uSun), 0.0) * (1.0 - inside) * reaches;
 	float shine = pow(max(dot(normal, normalize(uSun + vec3(0, 0, 1))), 0.0), 24.0) * (1.0 - burnt);
-	vec3 around = vec3(0.16, 0.2, 0.29) * (0.6 + 0.4 * normal.z) * (0.6 + 0.4 * reaches);
+	vec3 around = vec3(0.16, 0.2, 0.29) * uSky * (0.6 + 0.4 * normal.z) * (0.6 + 0.4 * reaches);
 	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * uSunColor * sun + around);
 	lit *= 1.0 - 0.6 * inside;
 	lit += shine * reaches * uSunColor * mix(0.06 + 0.14 * uTexture * surface.shine, 0.8, max(vLook.z, 0.0));
 	// Light off the hull's edges, from the sky and whatever is nearby.
 	float rim = pow(1.0 - max(normal.z, 0.0), 3.0) * (1.0 - inside) * (1.0 - burnt);
-	lit += base * vec3(0.22, 0.27, 0.36) * rim * 0.5;
+	lit += base * vec3(0.22, 0.27, 0.36) * uSky * rim * 0.5;
 	// Some rooms have warmer lamps than others.
 	vec3 tint = mix(vec3(1.0), vec3(1.12, 0.92, 0.75), hash(floor(vCell + 0.5) + 3.0) * 0.5);
 	lit += uWindows * tint * window * power * uGlow * (1.0 - inside);
@@ -275,6 +276,7 @@ const UNIFORMS = [
 	'uGlow',
 	'uSun',
 	'uSunColor',
+	'uSky',
 	'uShadeAt',
 	'uShadeSize',
 	'uShadeFrom',
@@ -463,6 +465,7 @@ export class StationRenderer {
 		for (const [name, value] of Object.entries(sunUniforms(sun)))
 			if (typeof value === 'number') gl.uniform1f(uniforms[name], value);
 			else gl.uniform3fv(uniforms[name], value);
+		gl.uniform3fv(uniforms.uSky, sun.sky);
 		const daylight = Math.min(1, Math.max(...sun.color)) * sun.lit;
 		gl.uniform1f(uniforms.uGlow, 1 + DARK_GLOW * (1 - daylight));
 		gl.uniform1f(uniforms.uPower, powered ? 1 : 0);

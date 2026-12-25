@@ -9,7 +9,7 @@ import {
 } from '$lib/data/orbitalVelocity/space';
 import type { StarLayer, SystemSky } from '$lib/types/orbitalVelocity';
 import { compileInBackground, compileProgram } from './compileProgram';
-import { Fog } from './fog';
+import { Fog, type SkyGlow } from './fog';
 import { graphics, isCalm } from './graphics';
 import type { Pause } from './pause';
 import { between, seededRandom, type Random } from '$lib/orbitalVelocity/random';
@@ -320,9 +320,16 @@ export class SpaceBackdrop {
 
 	/**
 	 * Fills a view `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. Stars stretch into
-	 * lines at high speed, given in pixels per second.
+	 * lines at high speed, given in pixels per second. `glow` is the star that lights the sky.
 	 */
-	draw(x: number, y: number, w: number, h: number, velocity: { x: number; y: number }): void {
+	draw(
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		velocity: { x: number; y: number },
+		glow?: SkyGlow | null
+	): void {
 		const { stage } = this;
 		if (!this.nebula || this.readyAt === null) return;
 		const now = performance.now();
@@ -345,7 +352,7 @@ export class SpaceBackdrop {
 		);
 
 		stage.alpha = 1;
-		this.stars?.draw(x, y, w, h, velocity, fade, this.time);
+		this.stars?.draw(x, y, w, h, velocity, fade, this.time, glow);
 		finishGpu(stage.gl);
 	}
 

@@ -1,6 +1,8 @@
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
+import { isSun, lightSourceOf } from '$lib/data/orbitalVelocity/phenomena';
 import type { Planet, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { AsteroidRenderer } from './asteroidRenderer';
+import type { SkyGlow } from './fog';
 import { Glare } from './glare';
 import { sunlightAt } from './lighting';
 import { gentle, nextFrame, type Pause } from './pause';
@@ -9,6 +11,9 @@ import { PlanetRenderer } from './planetRenderer';
 import { SpaceBackdrop } from './spaceBackdrop';
 import type { Stage } from './stage';
 import { StationRenderer } from './stationRenderer';
+
+/** Pixels past a star's edge at which its light on the sky is down to a quarter. */
+const GLOW_REACH = 1300;
 
 /** Everything that's drawn for one system: its sky, asteroids, planets and stations. */
 export class SystemScene {
@@ -117,6 +122,35 @@ export class SystemScene {
 		}
 	}
 
+	/**
+	 * The star that lights the sky of a view around (`x`, `y`): the brightest one from there, less
+	 * whatever the next one gives, so that the light never jumps from one star to another.
+	 */
+	private skyGlow(x: number, y: number, w: number, h: number, zoom: number): SkyGlow | null {
+		let best: SkyGlow | null = null;
+		let [most, next] = [0, 0];
+		for (const object of this.system.objects) {
+			const source = isSun(object) && lightSourceOf(object);
+			if (!source) continue;
+			const reach = object.radius + GLOW_REACH;
+			const away = Math.hypot(object.x - x, object.y - y) / reach;
+			const seen = source.light / (1 + away * away) ** 2;
+			if (seen <= most) {
+				next = Math.max(next, seen);
+				continue;
+			}
+			[most, next] = [seen, most];
+			best = {
+				x: w / 2 + (object.x - x) * zoom,
+				y: h / 2 + (object.y - y) * zoom,
+				reach: reach * zoom,
+				color: source.color,
+				strength: source.light
+			};
+		}
+		return best && { ...best, strength: best.strength * (1 - next / most) };
+	}
+
 	/** How much has been generated, 0 to 1. Each planet counts as much as the whole sky. */
 	get progress(): number {
 		if (this.ready) return 1;
@@ -150,7 +184,7 @@ export class SystemScene {
 		zoom = 1,
 		sky = true
 	): number {
-		if (sky) this.backdrop.draw(x, y, w, h, velocity);
+		if (sky) this.backdrop.draw(x, y, w, h, velocity, this.skyGlow(x, y, w, h, zoom));
 		const [wide, tall] = [w / zoom, h / zoom];
 		let rocks = 0;
 		this.stage.within(() => {

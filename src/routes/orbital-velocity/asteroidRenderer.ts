@@ -57,6 +57,7 @@ uniform float uRadius;
 uniform vec3 uColor;
 uniform vec4 uVein;
 uniform vec2 uGloss;
+uniform vec3 uSky;
 out vec4 color;
 
 ${SUN_GLSL}
@@ -94,7 +95,8 @@ void main() {
 	float edge = pow(1.0 - max(normal.z, 0.0), 3.0);
 	float vein = uVein.a * smoothstep(0.0, 0.08, vVein + (g - 0.5) * 0.5 - 0.02);
 	vec3 rock = mix(uColor, uVein.rgb, vein) * (0.7 + 0.6 * g) * (1.0 - 0.45 * vPit);
-	vec3 light = vec3(2.1, 1.98, 1.82) * uSunColor * sun + vec3(0.05, 0.065, 0.1) + vec3(0.05, 0.08, 0.14) * edge;
+	vec3 around = vec3(0.05, 0.065, 0.1) + vec3(0.05, 0.08, 0.14) * edge;
+	vec3 light = vec3(2.1, 1.98, 1.82) * uSunColor * sun + around * uSky;
 	vec3 lit = rock * light;
 	float gloss = mix(uGloss.x, uGloss.y, vein);
 	if (gloss > 0.0) {
@@ -114,7 +116,8 @@ const UNIFORMS = [
 	'uVein',
 	'uGloss',
 	'uSun',
-	'uSunColor'
+	'uSunColor',
+	'uSky'
 ] as const;
 
 export { VERTEX as ROCK_VERTEX, FRAGMENT as ROCK_FRAGMENT, UNIFORMS as ROCK_UNIFORMS };
@@ -305,6 +308,7 @@ export class AsteroidRenderer {
 				const sun = sunlightAt(this.system, a);
 				gl.uniform3fv(uniforms.uSun, sun.from);
 				gl.uniform3fv(uniforms.uSunColor, colorLeft(sun));
+				gl.uniform3fv(uniforms.uSky, sun.sky);
 				gl.bindVertexArray(shape.vao);
 				gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
 			}

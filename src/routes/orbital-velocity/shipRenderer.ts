@@ -179,7 +179,8 @@ uniform bool uBellyShade;
 uniform sampler2D uHeights;
 uniform mat3 uRotation;
 uniform vec3 uScar;
-/** Light from a star nearby, black where there is none. */
+uniform vec3 uSky;
+/** Light from a star or a planet nearby, black where there is none. */
 uniform vec3 uStarFrom;
 uniform vec3 uStarLight;
 /** Its color as shown on screen, and its strength. */
@@ -371,7 +372,7 @@ void main() {
 		sun *= unshaded;
 		shine *= unshaded;
 	}
-	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * uSunColor * sun + vec3(0.2, 0.24, 0.33) * (0.6 + 0.4 * normal.z));
+	vec3 lit = base * (vec3(2.3, 2.15, 1.95) * uSunColor * sun + vec3(0.2, 0.24, 0.33) * uSky * (0.6 + 0.4 * normal.z));
 	lit += uSunColor * shine * mix(0.08, 0.9, vLook.z) * uShine * gleam * (1.0 - matte);
 	// A star is so big and close that its light wraps some way around the ship.
 	float starlit = max((dot(normal, uStarFrom) + 0.25) / 1.25, 0.0) * (1.0 - inside);
@@ -741,6 +742,7 @@ export class ShipRenderer {
 			'uScar',
 			'uSun',
 			'uSunColor',
+			'uSky',
 			'uStarFrom',
 			'uStarLight',
 			'uHaze',
@@ -1353,6 +1355,7 @@ export class ShipRenderer {
 		gl.uniform3fv(this.uniforms['hull.uScar'], scarOffset(look.seed));
 		gl.uniform3fv(this.uniforms['hull.uSun'], light.sun.from);
 		gl.uniform3fv(this.uniforms['hull.uSunColor'], colorLeft(light.sun));
+		gl.uniform3fv(this.uniforms['hull.uSky'], light.sun.sky);
 		gl.uniform3fv(this.uniforms['hull.uStarFrom'], light.star?.from ?? [0, 0, 1]);
 		gl.uniform3fv(this.uniforms['hull.uStarLight'], light.star?.color ?? [0, 0, 0]);
 		const { haze } = light;

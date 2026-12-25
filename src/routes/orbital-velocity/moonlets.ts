@@ -266,6 +266,7 @@ export class MoonletRenderer {
 			gl.useProgram(this.program);
 			gl.uniform2f(uniforms.uHalfView, w / 2, h / 2);
 			gl.uniform3fv(uniforms.uSun, sun.from);
+			gl.uniform3fv(uniforms.uSky, sun.sky);
 			for (const member of members) {
 				const { one, at, radius, lit } = shown[member];
 				const shape = this.shapes[one.shape];

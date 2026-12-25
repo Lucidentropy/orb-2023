@@ -1,6 +1,6 @@
 import { STAR_FIELD } from '$lib/data/orbitalVelocity/space';
 import { compileProgram } from './compileProgram';
-import type { Fog } from './fog';
+import type { Fog, SkyGlow } from './fog';
 import { graphics, isCalm } from './graphics';
 import type { Stage } from './stage';
 
@@ -151,7 +151,7 @@ export class StarField {
 
 	/**
 	 * Draws the stars around (`x`, `y`), and the fog over them, on a stage that shows `w` by `h` CSS pixels.
-	 * `velocity` stretches the stars. `time` is in seconds.
+	 * `velocity` stretches the stars. `time` is in seconds. `glow` lights the fog.
 	 */
 	draw(
 		x: number,
@@ -160,7 +160,8 @@ export class StarField {
 		h: number,
 		velocity: { x: number; y: number },
 		fade: number,
-		time: number
+		time: number,
+		glow?: SkyGlow | null
 	): void {
 		const { stage, uniforms } = this;
 		const { gl, width } = stage;
@@ -189,7 +190,7 @@ export class StarField {
 				}
 			}
 		}
-		this.fog?.draw(x, y, w, h, time, fade);
+		this.fog?.draw(x, y, w, h, time, fade, glow);
 	}
 
 	dispose(): void {
