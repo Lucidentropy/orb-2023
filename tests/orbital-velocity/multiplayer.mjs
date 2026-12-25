@@ -166,6 +166,7 @@ describe('NPC traffic', () => {
 		assert.deepEqual(kept.every, good.every);
 	});
 	test('a seeded single-class system respects the arrival cap and keeps ships moving', (t) => {
+		t.mock.method(Date, 'now', () => 100000);
 		t.mock.method(Math, 'random', seededRandom(123));
 		const system = structuredClone(findSystem('home'));
 		const ships = Object.fromEntries(Object.keys(SHIPS).map((id) => [id, id === 'miner' ? 1 : 0]));
