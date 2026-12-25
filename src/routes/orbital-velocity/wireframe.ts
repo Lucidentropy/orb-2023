@@ -143,6 +143,26 @@ export class Wireframes {
 	}
 }
 
+/** A crate: a cube, with a smaller square on each side. */
+export const CRATE_WIRE: Wire = toWire(
+	[0, 1, 2].flatMap((axis) =>
+		[-1, 1].flatMap((side) =>
+			[1, 0.6].flatMap((half) =>
+				[0, 1, 2, 3].map((corner): [Point, Point] => {
+					const at = (turn: number): Point => {
+						const point: Point = [0, 0, 0];
+						point[axis] = side;
+						point[(axis + 1) % 3] = turn % 4 < 2 ? half : -half;
+						point[(axis + 2) % 3] = (turn + 1) % 4 < 2 ? half : -half;
+						return point;
+					};
+					return [at(corner), at(corner + 1)];
+				})
+			)
+		)
+	)
+);
+
 /** Draws a wireframe around (`x`, `y`), reaching `size` from it. `seconds` turns it. */
 export function drawWire(
 	ctx: CanvasRenderingContext2D,

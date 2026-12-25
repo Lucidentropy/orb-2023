@@ -1,6 +1,7 @@
 import { SHOT_MODELS } from '$lib/data/orbitalVelocity/shotModels';
 import type {
 	LinearColor,
+	ShotBox,
 	ShotFin,
 	ShotLathe,
 	ShotModelId,
@@ -22,6 +23,8 @@ const SHOT_FLOATS = 12;
 const LATHE_SIDES = 12;
 /** Pixels kept free around the shots, for the smoothing of their edges. */
 const MARGIN = 3;
+/** Shots far apart are each drawn in a square of their own, where those come to less than this share of what's around them all. */
+const APART = 0.5;
 
 /** Each paint's color, the share of the weapon's color in it, and its glow: 1 for a lamp, -1 for a motor. */
 const PAINTS: Record<ShotPaint, [LinearColor, number, number]> = {
@@ -164,6 +167,29 @@ function addFin(out: number[], { fin, turns, paint }: ShotFin): void {
 	}
 }
 
+function addBox(out: number[], { box, at = [0, 0, 0], paint }: ShotBox): void {
+	const [color, tint, glow] = PAINTS[paint];
+	for (let axis = 0; axis < 3; axis++)
+		for (const side of [-0.5, 0.5])
+			for (const [u, v] of [
+				[-0.5, -0.5],
+				[0.5, -0.5],
+				[0.5, 0.5],
+				[-0.5, -0.5],
+				[0.5, 0.5],
+				[-0.5, 0.5]
+			]) {
+				const corner: Vec3 = [0, 0, 0];
+				const normal: Vec3 = [0, 0, 0];
+				corner[axis] = side;
+				corner[(axis + 1) % 3] = u;
+				corner[(axis + 2) % 3] = v;
+				normal[axis] = side * 2;
+				out.push(...corner.map((part, i) => at[i] + part * box[i]), ...normal);
+				out.push(...color, tint, glow);
+			}
+}
+
 /** Which model a weapon's shots are drawn with, or null where they're only light. */
 export function shotModelOf({ shot, body }: Weapon): ShotModelId | null {
 	if (shot === 'torpedo' || shot === 'mine' || shot === 'bomb' || shot === 'drone') return shot;
@@ -208,6 +234,8 @@ export class ShotModels {
 	private shots: WebGLBuffer | null = null;
 	/** The pixels that the waiting shots cover: left, top, right and bottom. */
 	private box = [Infinity, Infinity, -Infinity, -Infinity];
+	/** Pixels from the middle of the largest waiting shot to its edge. */
+	private largest = 0;
 	private started = false;
 
 	constructor(private stage: Stage) {}
@@ -236,6 +264,7 @@ export class ShotModels {
 		const out: number[] = [];
 		for (const part of SHOT_MODELS[id].parts)
 			if ('fin' in part) addFin(out, part);
+			else if ('box' in part) addBox(out, part);
 			else addLathe(out, part);
 		const array = gl.createVertexArray();
 		gl.bindVertexArray(array);
@@ -276,7 +305,8 @@ export class ShotModels {
 		const { stage } = this;
 		const { scale, origin } = stage;
 		const [px, py] = [x * scale + origin[0], y * scale + origin[1]];
-		const reach = Math.max(length, width * 3) * scale + MARGIN;
+		const { reach: own } = SHOT_MODELS[id];
+		const reach = (own ? length * own : Math.max(length, width * 3)) * scale + MARGIN;
 		if (px < -reach || py < -reach || px > stage.width + reach || py > stage.height + reach) return;
 		let batch = this.batches.get(id);
 		if (!batch)
@@ -304,11 +334,36 @@ export class ShotModels {
 			batch.count * SHOT_FLOATS
 		);
 		batch.count++;
+		this.largest = Math.max(this.largest, reach);
 		const { box } = this;
 		box[0] = Math.min(box[0], px - reach);
 		box[1] = Math.min(box[1], py - reach);
 		box[2] = Math.max(box[2], px + reach);
 		box[3] = Math.max(box[3], py + reach);
+	}
+
+	/** Moves the waiting shots next to each other, or returns null where one picture around them all is smaller. */
+	private pack(columns: number, rows: number) {
+		const cell = Math.ceil(this.largest) * 2 + 1;
+		const waiting = [...this.batches.values()];
+		const count = waiting.reduce((sum, batch) => sum + batch.count, 0);
+		const across = Math.min(Math.ceil(Math.sqrt(count)), Math.floor(this.stage.width / cell));
+		if (count < 2 || across < 1) return null;
+		const down = Math.ceil(count / across);
+		if (across * down * cell * cell > columns * rows * APART) return null;
+		if (down * cell > this.stage.height) return null;
+		const cells: [number, number, number, number][] = [];
+		for (const { data, count } of waiting)
+			for (let at = 0; at < count * SHOT_FLOATS; at += SHOT_FLOATS) {
+				const u = (cells.length % across) * cell;
+				const v = Math.floor(cells.length / across) * cell;
+				const x = Math.floor(data[at] - cell / 2);
+				const y = Math.floor(data[at + 1] - cell / 2);
+				data[at] += u - x;
+				data[at + 1] += v - y;
+				cells.push([u, v, x, y]);
+			}
+		return { cell, cells, columns: across * cell, rows: down * cell };
 	}
 
 	/** Draws the waiting shots onto the stage, lit from `sun`, which points at the light with z toward the viewer. */
@@ -322,11 +377,15 @@ export class ShotModels {
 		this.box = [Infinity, Infinity, -Infinity, -Infinity];
 		if (!program || columns <= 0 || rows <= 0) {
 			for (const batch of this.batches.values()) batch.count = 0;
+			this.largest = 0;
 			return;
 		}
-		stage.startPicture(columns, rows, true);
+		const sheet = this.pack(columns, rows);
+		this.largest = 0;
+		stage.startPicture(sheet?.columns ?? columns, sheet?.rows ?? rows, true);
 		gl.useProgram(program);
-		gl.uniform4f(this.uniforms.uBox, left, top, columns, rows);
+		if (sheet) gl.uniform4f(this.uniforms.uBox, 0, 0, sheet.columns, sheet.rows);
+		else gl.uniform4f(this.uniforms.uBox, left, top, columns, rows);
 		gl.uniform3fv(this.uniforms.uSun, sun);
 		gl.uniform3fv(this.uniforms.uSunColor, sunColor);
 		for (const [id, batch] of this.batches) {
@@ -342,6 +401,7 @@ export class ShotModels {
 			gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.count, batch.count);
 			batch.count = 0;
 		}
+		if (sheet) return stage.paintCells(sheet.columns, sheet.rows, sheet.cell, sheet.cells);
 		const { scale, origin } = stage;
 		stage.paint(
 			columns,

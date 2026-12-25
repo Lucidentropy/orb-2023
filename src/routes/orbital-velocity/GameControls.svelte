@@ -103,10 +103,11 @@
 			controls: [
 				{
 					keys: ['Tab'],
-					action: 'Go through the ships, closest first, then planets and stations.'
+					action:
+						'Go through the ships, closest first, then the closest crate, then planets and stations.'
 				},
 				{ keys: ['N'], action: 'Target the closest ship that’s after you.' },
-				{ input: 'Click', action: 'Target a ship, planet or station.' },
+				{ input: 'Click', action: 'Target a ship, crate, planet or station.' },
 				{ input: 'Click a message', action: 'Target the ship it came from.' },
 				{
 					input: 'Click a message beacon',

@@ -18,11 +18,18 @@ export const PLUNDER = {
 	fuel: [1, 3] as [number, number],
 	/** The share of each of the pilot's magazines its stores fill. */
 	rounds: [0.2, 0.5] as [number, number],
-	/** The chance that a destroyed ship leaves some of its cargo drifting, and the share of it. */
+	/** The chance that a destroyed ship that isn't a freighter leaves some of its cargo drifting, and the share of it. */
 	spills: 0.6,
 	spilled: [0.2, 0.5] as [number, number],
-	/** The most tons one crate holds. */
+	/** The most tons of it that a wreck spills or a ship hands over. */
+	mostSpilled: 160,
+	/** Tons a crate usually holds, and the most that fit in one. */
 	crate: 20,
+	largestCrate: 60,
+	/** The most crates a load is split into, unless it takes more to hold it all. */
+	mostCrates: 40,
+	/** A freighter's wreck leaves a crate for each this many pixels of its length, up to the most. */
+	debris: { every: 14, most: 36 },
 	/** The chance that a weapon can still be taken off its mount, and that it's damaged when it is. */
 	salvage: 0.5,
 	damaged: 0.6,
@@ -124,9 +131,31 @@ export function gearOf(
 export const cargoLine = (cargo: Booty['cargo']) =>
 	cargo ? `${cargo.tons} t of ${GOODS[cargo.good].name.toLowerCase()}` : 'An empty hold';
 
-/** Splits a load into crates of a sensible size. */
-export function cratesOf(tons: number): number[] {
-	const crates: number[] = [];
-	for (let left = tons; left > 0; left -= PLUNDER.crate) crates.push(Math.min(PLUNDER.crate, left));
-	return crates.slice(0, 8);
+/** Splits a load into crates of about the same size, `wanted` of them where that's possible. */
+export function cratesOf(tons: number, wanted = Math.ceil(tons / PLUNDER.crate)): number[] {
+	if (tons <= 0) return [];
+	const least = Math.ceil(tons / PLUNDER.largestCrate);
+	const count = Math.min(tons, Math.max(least, Math.min(wanted, PLUNDER.mostCrates)));
+	return Array.from({ length: count }, (_, i) => Math.floor((tons + i) / count));
+}
+
+/**
+ * The crates a destroyed ship leaves behind. Ships that carry freight always leave some, and the
+ * longer they are the more pieces it's in.
+ */
+export function spillOf(shipId: string, shipClass: ShipClassId, faction?: FactionId | null) {
+	const { cargo } = bootyOf(shipId, shipClass, faction);
+	if (!cargo) return null;
+	const ship = SHIPS[shipClass];
+	const { id: temper } = temperamentOf(ship, faction);
+	const hauls = temper === 'trader' || temper === 'hauler';
+	if (!hauls && Math.random() >= PLUNDER.spills) return null;
+	const share = within(Math.random, PLUNDER.spilled);
+	const tons = Math.max(1, Math.min(PLUNDER.mostSpilled, Math.round(cargo.tons * share)));
+	const { every, most } = PLUNDER.debris;
+	const pieces = hauls ? Math.min(most, Math.round(ship.stats.length / every)) : 0;
+	return {
+		good: cargo.good,
+		crates: cratesOf(tons, Math.max(pieces, Math.ceil(tons / PLUNDER.crate)))
+	};
 }

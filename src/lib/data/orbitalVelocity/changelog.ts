@@ -66,6 +66,11 @@ export const CHANGELOG: Release[] = [
 			'Windows come in three sizes now. Hails and other short ones are small, ports, Options and your status are medium, and the shipyard, outfitter, map and Codex take up the whole view.',
 			'Stations are up to twice the size they were, with a lot more to see up close. They have moving parts too: trams, cranes, dishes, robot arms and small craft on their rounds.',
 			'You can’t land at a station or planet while it’s behind something bigger, like Orb Station on the far side of Orb Prime. Wait for it to come back around. With a nav computer the ship waits and lands by itself. Other ships line up beside the planet until they can land.',
+			'Freighters leave a lot more cargo behind when they blow up. Crates are turning cubes now, and you can target them, fly over them or pull them in with a tractor beam.',
+			'Jettisoning a lot of cargo at once no longer loses some of it.',
+			'Escape pods pour out of capital ships just before they blow up.',
+			'Some of the cargo from a destroyed ship gets flung far out in all directions, so you have to chase it.',
+			'Everyone in a system sees the same crates now, and whoever reaches one first gets it. You also see the ships other players destroy blow up.',
 			'Demanding tribute is something for late in the game now, and only stations can be made to pay. If a planet was paying you, it has stopped. It takes a combat rating of Noted for the smallest stations and Dreaded for the best one. The defense fleets are a lot bigger, and you have to beat every wave without landing or losing power. In return stations pay 2,600 to 11,300 cr a day, more the higher their tech and the harder the fight, and take 15% off their ships for you. Their systems are purple on the map.'
 		]
 	},

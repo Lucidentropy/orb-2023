@@ -1,4 +1,10 @@
-import type { ShotFin, ShotLathe, ShotModel, ShotModelId } from '$lib/types/orbitalVelocity';
+import type {
+	ShotBox,
+	ShotFin,
+	ShotLathe,
+	ShotModel,
+	ShotModelId
+} from '$lib/types/orbitalVelocity';
 
 type Vec3 = [number, number, number];
 
@@ -103,7 +109,34 @@ const fin = (outline: [number, number][], turns = CROSS, paint: ShotFin['paint']
  * The model of every missile body, torpedo, mine and bomb, and of a fishing line's bobber and a message beacon. Along a body, 0 is the tip of the nose and
  * 1 the tail, and across it 0.5 is the weapon's width, so one model suits every weapon that uses it.
  */
+/** The twelve bars along the edges of a cube. */
+const FRAME: ShotBox[] = [0, 1, 2].flatMap((axis) =>
+	[-0.45, 0.45].flatMap((a) =>
+		[-0.45, 0.45].map((b): ShotBox => {
+			const box: Vec3 = [0.1, 0.1, 0.1];
+			const at: Vec3 = [a, a, a];
+			box[axis] = 1;
+			at[axis] = 0;
+			at[(axis + 1) % 3] = a;
+			at[(axis + 2) % 3] = b;
+			return { box, at, paint: 'steel' };
+		})
+	)
+);
+
 export const SHOT_MODELS: Record<ShotModelId, ShotModel> = {
+	crate: {
+		centered: true,
+		reach: 0.88,
+		tumble: 0.7,
+		roll: 0.45,
+		parts: [
+			{ box: [0.88, 0.88, 0.88], paint: 'warhead' },
+			{ box: [0.36, 0.2, 0.9], paint: 'pale' },
+			{ box: [0.9, 0.2, 0.36], paint: 'pale' },
+			...FRAME
+		]
+	},
 	standard: {
 		roll: 2.4,
 		girth: 0.62,

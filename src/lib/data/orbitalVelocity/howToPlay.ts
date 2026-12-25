@@ -236,6 +236,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 				'You can demand cargo from traders, or rob ships you’ve disabled. It pays, and lawful factions will hold it against you.'
 			],
 			[
+				'Cargo in space',
+				'Destroyed freighters leave crates behind, and so do you if you jettison cargo. Fly over a crate to pick it up. With a tractor beam you can target one and it’s pulled in to you. Other players see the same crates and can grab them first, and they’re gone after a couple of minutes.'
+			],
+			[
 				'Taking tribute',
 				`Something for late in the game. Once your combat rating reaches ${RATINGS[TRIBUTE.ratings[0]].name}, you can hail a small station and demand money. High tech ones only listen to better ratings. It sends out its defense fleet in waves, and landing or losing power means starting over. Beat all of it and the station pays you every day and takes ${TRIBUTE_DISCOUNT * 100}% off its ships.`
 			],

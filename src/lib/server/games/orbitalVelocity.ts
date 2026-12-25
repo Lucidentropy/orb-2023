@@ -1,3 +1,4 @@
+import { type LooseCrate, putAstern, scatter } from '$lib/orbitalVelocity/drift';
 import { approach } from '$lib/orbitalVelocity/flight';
 import { AMMO, isAmmo, keptRounds, rearmOf, spendRounds } from '$lib/data/orbitalVelocity/ammo';
 import {
@@ -100,13 +101,15 @@ import {
 	readDeathReport,
 	WRECKED_INTERNALS
 } from '$lib/data/orbitalVelocity/shipLoss';
+import { cratesOf, bootyOf, PLUNDER, spillOf } from '$lib/data/orbitalVelocity/plunder';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
 import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
-import { Traffic } from '$lib/server/games/orbitalVelocityTraffic';
+import { isTrader, Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
 import { Beacons } from '$lib/server/games/ovBeacons';
+import { AdriftCargo } from '$lib/server/games/ovCrates';
 import { Crews } from '$lib/server/games/ovCrew';
 import { Markets } from '$lib/server/games/ovMarkets';
 import { Projects } from '$lib/server/games/ovProjects';
@@ -121,10 +124,13 @@ import type {
 } from '$lib/types/games';
 import type {
 	AnomalyId,
+	CrateMotion,
 	CrewBook,
+	FactionId,
 	Gateway,
 	GoodId,
 	LicenseId,
+	LostShip,
 	Mission,
 	MissionNews,
 	MissionOffer,
@@ -198,6 +204,8 @@ interface Account {
 
 /** The least time between two fight reports of a kind, in ms. */
 const REPORT_GAP = { rock: 150, other: 400 };
+/** How many reports of lost traders are remembered before starting over. */
+const MOST_REPORTED = 2000;
 /** The least time between two captured ships, in ms. */
 const CAPTURE_GAP = 3000;
 /** The least time between two surveys, in ms. */
@@ -210,6 +218,32 @@ const MINUTE = 60_000;
 
 function finite(value: unknown): number | null {
 	return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function readMotion(data: Record<string, unknown>): CrateMotion | null {
+	const [x, y, vx, vy] = [data.x, data.y, data.vx, data.vy].map(finite);
+	if (x === null || y === null || vx === null || vy === null) return null;
+	return Math.hypot(x, y) > SYSTEM_RADIUS * 2 || Math.hypot(vx, vy) > JUMP_SPEED
+		? null
+		: { x, y, vx, vy };
+}
+
+function readLostShip(data: Record<string, unknown>): LostShip | null {
+	const { ship, shipClass, faction } = data;
+	const motion = readMotion(data);
+	const angle = finite(data.angle);
+	if (!motion || angle === null || !isShipClass(shipClass)) return null;
+	if (typeof ship !== 'string' || !ship || ship.length > 60) return null;
+	const flag = typeof faction === 'string' && Object.hasOwn(FACTIONS, faction);
+	const name = typeof data.name === 'string' ? data.name.slice(0, 60) : '';
+	return {
+		...motion,
+		ship,
+		name,
+		shipClass,
+		angle,
+		faction: flag ? (faction as FactionId) : null
+	};
 }
 
 /** The gateways that a ship is close enough to fly into. */
@@ -327,6 +361,9 @@ export const orbitalVelocity = {
 			for (const system of new Set([...pilots.values()].map(({ system }) => system)))
 				if (system) sendBeacons(system.id);
 		});
+		const adrift = new AdriftCargo();
+		/** Traders that a pilot has destroyed or robbed, which the others may still see. */
+		const reported = new Set<string>();
 		const sandbox = inSandbox ? new SandboxRoom(followSandbox, room.players) : null;
 		const rules = () => sandbox?.scene.rules ?? GAME_RULES;
 		let marketSavedAt = Date.now();
@@ -557,7 +594,21 @@ export const orbitalVelocity = {
 				const account = accounts.get(id);
 				return !!account && due(account, kind, gap);
 			},
-			canPay: (credits, cost) => canPay(credits, cost, rules())
+			canPay: (credits, cost) => canPay(credits, cost, rules()),
+			jettison(id, good, loads) {
+				const { system, ship } = pilots.get(id) ?? {};
+				if (!system || !ship) return;
+				const at = { ...ship, length: statsOf(accounts.get(id)!.save!.ship).length };
+				setAdrift(system, putAstern(at, good, loads), id);
+			},
+			crate: (id, crate) => adrift.find(pilots.get(id)?.system?.id ?? '', crate),
+			settle(id, crate, taken) {
+				const { system } = pilots.get(id) ?? {};
+				if (!system) return;
+				if (!taken) return room.send(id, { type: 'crates', system: system.id, crates: [crate] });
+				adrift.take(system.id, crate.id);
+				tellOthers(id, { type: 'crate', id: crate.id, to: null });
+			}
 		});
 
 		const crews = new Crews({
@@ -1105,6 +1156,85 @@ export const orbitalVelocity = {
 			);
 		}
 
+		/** Tells everyone else in a pilot's system something. */
+		function tellOthers(id: string, message: OrbitalVelocityServerMessage): void {
+			const system = pilots.get(id)?.system;
+			if (!system) return;
+			room.sendAll(
+				inSystem(system).flatMap(([other]) => (other === id ? [] : [other])),
+				message
+			);
+		}
+
+		function setAdrift(system: StarSystem, loads: LooseCrate[], by?: string): void {
+			room.sendAll(
+				inSystem(system).map(([id]) => id),
+				{ type: 'crates', system: system.id, crates: adrift.add(system.id, loads, by) }
+			);
+		}
+
+		/** Shows a pilot all the crates adrift in their system. */
+		function sendCrates(id: string, system: StarSystem): void {
+			room.send(id, {
+				type: 'crates',
+				system: system.id,
+				crates: adrift.in(system.id),
+				all: true
+			});
+		}
+
+		/**
+		 * The first word of something happening to a ship. Everyone sees the same traders, so two pilots
+		 * can say it of one. Other ships are only in the browser of the pilot who fights them.
+		 */
+		function isNews(what: string, ship: string): boolean {
+			if (!isTrader(ship)) return true;
+			const key = `${what}:${ship}`;
+			if (reported.has(key)) return false;
+			if (reported.size > MOST_REPORTED) reported.clear();
+			reported.add(key);
+			return true;
+		}
+
+		/**
+		 * Shows everyone in the system a ship that breaks up, and the cargo one leaves. Fights only
+		 * happen in the pilot's own browser, so which ship it was and where are taken on trust.
+		 */
+		function lost(id: string, update: Record<string, unknown>): void {
+			const { system, ship: own } = pilots.get(id) ?? {};
+			if (!system || !own || own.landed || own.jumping) return;
+			if (update.type === 'breakup' && !('ship' in update))
+				return tellOthers(id, { type: 'fallen', id, back: false });
+			const ship = readLostShip(update);
+			if (!ship) return;
+			if (update.type === 'breakup') {
+				if (!isNews('breakup', ship.ship)) return;
+				tellOthers(id, { type: 'breakup', by: id, lost: ship });
+				traffic.get(system)?.lose(ship.ship);
+				return;
+			}
+			if (!isNews('spill', ship.ship)) return;
+			const handed = update.handed === true;
+			const { cargo } = bootyOf(ship.ship, ship.shipClass, ship.faction);
+			const spill = handed
+				? cargo && {
+						good: cargo.good,
+						crates: cratesOf(Math.min(cargo.tons, PLUNDER.mostSpilled))
+					}
+				: spillOf(ship.ship, ship.shipClass, ship.faction);
+			if (!spill) return;
+			const { length } = SHIPS[ship.shipClass].stats;
+			setAdrift(system, scatter({ ...ship, length }, spill.good, spill.crates, !handed));
+		}
+
+		/** Passes on where a pilot's tractor beam has pulled a crate. */
+		function haul(id: string, update: Record<string, unknown>): void {
+			const system = pilots.get(id)?.system;
+			const to = readMotion(update);
+			if (!system || !to || !adrift.pull(system.id, update.crate, to)) return;
+			tellOthers(id, { type: 'crate', id: update.crate as string, to });
+		}
+
 		/** Shows the message beacons in a system to everyone there, or to one pilot. */
 		function sendBeacons(system: string, only?: string): void {
 			const here = [...pilots].flatMap(([id, pilot]) => (pilot.system?.id === system ? [id] : []));
@@ -1517,6 +1647,7 @@ export const orbitalVelocity = {
 				if (projects) room.send(player.id, projectNews());
 				if (pilot?.system) room.send(player.id, snapshot(pilot.system));
 				if (pilot?.system) sendBeacons(pilot.system.id, player.id);
+				if (pilot?.system) sendCrates(player.id, pilot.system);
 				if (account?.save) room.send(player.id, holdings(account.save));
 				if (account?.save) room.send(player.id, { type: 'escorts', escorts: account.save.escorts });
 				if (account && pilot) sendPort(player.id, account, pilot);
@@ -1576,8 +1707,19 @@ export const orbitalVelocity = {
 						update.shipClass,
 						update.report
 					);
-				if (update.type === 'respawned')
+				if (update.type === 'breakup' || update.type === 'spill') return lost(player.id, update);
+				if (update.type === 'haul') return haul(player.id, update);
+				if (update.type === 'sweep') {
+					const system = pilots.get(player.id)?.system;
+					if (!inSandbox || !system) return;
+					adrift.clear(system.id);
+					for (const [id] of inSystem(system)) sendCrates(id, system);
+					return;
+				}
+				if (update.type === 'respawned') {
+					tellOthers(player.id, { type: 'fallen', id: player.id, back: true });
 					return keep(player.id, account, { ...account.save, loss: null });
+				}
 				if (isDealing(update.type)) return dealings.handle(player.id, update);
 				if (update.type === 'mission') {
 					const { id } = player;
@@ -1620,7 +1762,10 @@ export const orbitalVelocity = {
 				const from = system ?? previous?.from ?? null;
 				const pilot: Pilot = { ship, at: Date.now(), system, from };
 				pilots.set(player.id, pilot);
-				if (system && system !== previous?.system) sendBeacons(system.id, player.id);
+				if (system && system !== previous?.system) {
+					sendBeacons(system.id, player.id);
+					sendCrates(player.id, system);
+				}
 				remember(account, pilot, own);
 				// A jump takes a day, which may be one more than a mission had.
 				if (system && previous && !previous.system && previous.from && previous.from !== system) {

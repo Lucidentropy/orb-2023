@@ -1,6 +1,7 @@
 import { BLAST_EMBERS, BLAST_SMOKE, SHOT_SPARKS } from '$lib/data/orbitalVelocity/weaponEffects';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { bigEnough } from '$lib/data/orbitalVelocity/sizeClasses';
 import type { LinearColor, ShipState, Weapon } from '$lib/types/orbitalVelocity';
 import { rotation } from './debris';
 import type { Effects } from './effects/effects';
@@ -27,6 +28,13 @@ const EARLY_PIECES = 0.4;
 const KEPT_PIECES = 0.7;
 /** Share of their speed away from the wreck that loose pieces lose each second. */
 const PIECE_DRAG = 0.4;
+
+/** Escape pods leave a capital ship from this many seconds before its last blast until just before it. */
+const PODS = { from: 4.2, until: 0.25, least: 14, every: 14, most: 80, inAll: 200 };
+/** How a pod flies: how hard it's thrown out, how fast it speeds up, and the seconds it's seen for. */
+const POD_FLIGHT = { kick: 120, acceleration: 230, seconds: [2.2, 4], fades: 0.6 };
+const POD_PAINT: LinearColor = [1, 0.72, 0.4];
+const POD_FLAME: LinearColor = [1, 0.62, 0.28];
 
 const FIRE: LinearColor = [1, 0.45, 0.12];
 const SMOKE: LinearColor = [0.16, 0.15, 0.14];
@@ -69,6 +77,18 @@ interface Piece {
 	radius: number;
 }
 
+interface Pod {
+	x: number;
+	y: number;
+	vx: number;
+	vy: number;
+	angle: number;
+	age: number;
+	seconds: number;
+	size: number;
+	seed: number;
+}
+
 interface Wreck {
 	ship: ShipState;
 	length: number;
@@ -84,6 +104,8 @@ interface Wreck {
 	seen: boolean;
 	/** Whether it has flashed red ahead of its last blast. */
 	warned: boolean;
+	/** How many escape pods have left it. */
+	pods: number;
 }
 
 const random = (low: number, high: number) => low + Math.random() * (high - low);
@@ -97,6 +119,7 @@ const happens = (perSecond: number, dt: number) => Math.random() < perSecond * d
 export class Wrecks {
 	private wrecks = new Map<string, Wreck>();
 	private booms: DrawnBoom[] = [];
+	private pods: Pod[] = [];
 
 	constructor(private renderer: ShipRenderer) {}
 
@@ -119,7 +142,8 @@ export class Wrecks {
 				pieces: [],
 				leaves: Math.random() < LEAVES_PIECES,
 				seen: true,
-				warned: false
+				warned: false,
+				pods: 0
 			};
 			this.wrecks.set(id, wreck);
 		}
@@ -146,6 +170,7 @@ export class Wrecks {
 		for (const id of this.wrecks.keys()) this.renderer.wreck(id, null);
 		this.wrecks.clear();
 		this.booms = [];
+		this.pods = [];
 	}
 
 	/** Every ship it's keeping up with, so the renderer keeps their looks. */
@@ -230,6 +255,7 @@ export class Wrecks {
 		wreck.phase = 'breaking';
 		wreck.since = 0;
 		wreck.warned = false;
+		wreck.pods = 0;
 		wreck.seconds = breakupSeconds(wreck.length);
 		const centers = this.renderer.piecesOf(id, wreck.ship);
 		const { x, y, vx, vy, angle } = wreck.ship;
@@ -252,6 +278,48 @@ export class Wrecks {
 				radius
 			};
 		});
+	}
+
+	/** Sends out the escape pods that should have left a capital ship by now, off to both sides of it. */
+	private bail(wreck: Wreck): void {
+		const { ship, length, seconds, since } = wreck;
+		if (!bigEnough(SHIPS[ship.shipClass], 'capital')) return;
+		const start = Math.max(0, seconds - PODS.from);
+		const share = Math.min(1, (since - start) / (seconds - PODS.until - start));
+		if (share <= 0) return;
+		const all = Math.min(PODS.most, PODS.least + Math.round(length / PODS.every));
+		for (; wreck.pods < Math.floor(all * share); wreck.pods++) {
+			if (this.pods.length >= PODS.inAll) continue;
+			const spots = this.spotsOf(wreck);
+			const spot = spots[Math.floor(Math.random() * spots.length)];
+			const side = spot.right < 0 || (!spot.right && Math.random() < 0.5) ? -1 : 1;
+			const angle = ship.angle + side * (Math.PI / 2 + random(-0.7, 0.7));
+			const kick = POD_FLIGHT.kick * random(0.6, 1.4);
+			this.pods.push({
+				...this.placeOf(wreck, { ...spot, ahead: spot.ahead + random(-0.08, 0.08) * length }),
+				vx: ship.vx + Math.sin(angle) * kick,
+				vy: ship.vy - Math.cos(angle) * kick,
+				angle,
+				age: 0,
+				seconds: random(POD_FLIGHT.seconds[0], POD_FLIGHT.seconds[1]),
+				size: random(0.8, 1.2) * (8 + length / 130),
+				seed: Math.random()
+			});
+		}
+	}
+
+	private flyPods(dt: number): void {
+		if (!this.pods.length) return;
+		for (const pod of this.pods) {
+			pod.age += dt;
+			pod.angle += Math.sin(pod.age * 3 + pod.seed * 6.28) * 0.25 * dt;
+			const push = POD_FLIGHT.acceleration * (0.7 + pod.seed * 0.6) * dt;
+			pod.vx += Math.sin(pod.angle) * push;
+			pod.vy -= Math.cos(pod.angle) * push;
+			pod.x += pod.vx * dt;
+			pod.y += pod.vy * dt;
+		}
+		this.pods = this.pods.filter(({ age, seconds }) => age < seconds);
 	}
 
 	/** Lets a piece fly off from the middle of the ship, at about `speed` pixels per second. */
@@ -411,6 +479,7 @@ export class Wrecks {
 		const ended: string[] = [];
 		for (const boom of this.booms) boom.left -= dt;
 		this.booms = this.booms.filter(({ left }) => left > 0);
+		this.flyPods(dt);
 		for (const [id, wreck] of this.wrecks) {
 			if (wreck.phase !== 'remains' && !wreck.seen) {
 				this.forget(id);
@@ -449,6 +518,7 @@ export class Wrecks {
 							this.boom(effects, piece.x, piece.y, Math.max(10, piece.radius * 0.8));
 						}
 					this.drift(effects, wreck, dt);
+					this.bail(wreck);
 					if (!wreck.warned && wreck.since >= wreck.seconds - FAIL_WARNING) {
 						wreck.warned = true;
 						this.failFlash(wreck, 1);
@@ -495,6 +565,18 @@ export class Wrecks {
 	addLights(stage: Stage, cx: number, cy: number): void {
 		const { lights } = stage;
 		for (const boom of this.booms) drawBoom(stage, cx, cy, boom);
+		for (const { x, y, angle, age, seconds, size, seed } of this.pods) {
+			const left = Math.min(1, (seconds - age) / POD_FLIGHT.fades);
+			const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+			const [px, py] = [cx + x, cy + y];
+			const back = (far: number): [number, number] => [px - sin * far, py + cos * far];
+			const shape = { length: size * left, width: size * 0.4 * left };
+			const pose = { heading: angle, age, seed, lamp: 1, motor: left };
+			stage.shotModels.add('standard', px, py, shape, POD_PAINT, pose);
+			const trail = size * Math.min(6, 1 + age * 4);
+			lights.add('haze', ...back(size), ...back(size + trail), size * 0.3, POD_FLAME, 0.4 * left);
+			lights.add('tongue', ...back(size), ...back(size * 2.2), size * 0.28, POD_FLAME, 0.9 * left);
+		}
 		const flicker = () => 0.7 + Math.random() * 0.6;
 		for (const wreck of this.wrecks.values()) {
 			if (wreck.phase === 'remains' || wreck.phase === 'gone') continue;

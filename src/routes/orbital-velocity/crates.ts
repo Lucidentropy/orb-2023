@@ -1,17 +1,28 @@
 import { GOODS } from '$lib/data/orbitalVelocity/goods';
 import { LODE_COLORS } from '$lib/data/orbitalVelocity/mining';
-import { cratesOf } from '$lib/data/orbitalVelocity/plunder';
-import type { GoodId } from '$lib/types/orbitalVelocity';
+import { fromHex } from '$lib/orbitalVelocity/colors';
+import { CRATE_DRAG, CRATE_LIFE, MOST_ADRIFT } from '$lib/orbitalVelocity/drift';
+import { hashText } from '$lib/orbitalVelocity/random';
+import type { AdriftCrate, CrateMotion, GoodId, LinearColor } from '$lib/types/orbitalVelocity';
+import { shownAs } from './shotDrawing';
+import type { Stage } from './stage';
 
-/** Seconds a crate drifts before it's lost, and the last of them it spends fading. */
-const LIFE = 150;
+/** The last seconds of a crate, which it spends fading. */
 const FADING = 12;
 /** Seconds before a crate the pilot put out themselves can be picked up again. */
 const OWN_WAIT = 4;
-/** How fast crates are thrown out, in pixels per second, and how quickly they slow. */
+/** How fast lumps are thrown out of a rock, in pixels per second. */
 const THROW = 70;
-const DRAG = 0.35;
+/** The share of the way a crate goes at once to where another pilot has it. */
+const CATCH_UP = 0.6;
 const SIZE = 9;
+/** The size of a crate with next to nothing in it and of a full one, and the least of it there is on screen, in pixels. */
+const CRATE_SIZES = [9, 19];
+const FULL = 40;
+const SMALLEST = 7;
+/** How long a tractor beam's pull lasts after it lets go, in seconds, and how fast it brings a crate in. */
+const HAUL_SECONDS = 0.3;
+const HAUL = { speed: 140, perPull: 1 / 12, gives: 4 };
 const LOOSE_LIFE = 75;
 const LOOSE_WAIT = 0.6;
 const LUMP = 2;
@@ -26,7 +37,9 @@ const LUMP_SHAPE = [
 	[-0.8, 0.6]
 ];
 
-interface Crate {
+export interface Crate {
+	/** What the server knows it by. Lumps out of rocks are only here, and have none. */
+	id?: string;
 	x: number;
 	y: number;
 	vx: number;
@@ -36,6 +49,8 @@ interface Crate {
 	age: number;
 	turn: number;
 	loose?: boolean;
+	/** The pull of the tractor beam it's in, and the seconds until that wears off. */
+	hauled?: { pull: number; left: number };
 }
 
 interface Scooper {
@@ -46,6 +61,36 @@ interface Scooper {
 	reach: number;
 	pull: number;
 }
+
+const COLORS: Partial<Record<GoodId, string>> = {
+	...LODE_COLORS,
+	water: '#4d9de0',
+	food: '#7fb653',
+	textiles: '#c56f9d',
+	chemicals: '#e0c341',
+	machinery: '#d9822b',
+	electronics: '#3fb8a5',
+	medical: '#e8e8ec',
+	luxuries: '#9a6bd6',
+	arms: '#6f7d4e',
+	stims: '#d64550',
+	fruit: '#f0a030',
+	compost: '#7a5c3c',
+	wine: '#96304f',
+	vintage: '#7a1f3d',
+	vinegar: '#c9b46b'
+};
+const PLAIN: LinearColor = [0.6, 0.6, 0.62];
+const paints = new Map<GoodId, LinearColor>();
+
+function paintOf(good: GoodId): LinearColor {
+	let paint = paints.get(good);
+	if (!paint) paints.set(good, (paint = COLORS[good] ? shownAs(fromHex(COLORS[good])) : PLAIN));
+	return paint;
+}
+
+const sizeOf = ({ tons }: Crate) =>
+	CRATE_SIZES[0] + (CRATE_SIZES[1] - CRATE_SIZES[0]) * Math.cbrt(Math.min(1, tons / FULL));
 
 function lump(ctx: CanvasRenderingContext2D, { good, tons }: Crate, size: number, usual: string) {
 	const half = size * (0.35 + Math.min(tons, 8) * 0.06);
@@ -59,31 +104,34 @@ function lump(ctx: CanvasRenderingContext2D, { good, tons }: Crate, size: number
 	ctx.stroke();
 }
 
-/** Cargo drifting in space: put out of a hold, spilled from a wreck, or broken off a rock. Only in this browser. */
+/** Cargo drifting in space. Crates are the server's and the same for everyone, and lumps out of rocks are only in this browser. */
 export class Crates {
 	private drifting: Crate[] = [];
 
-	/** Throws a load out around a place, split into crates. `own` ones can't be picked straight back up. */
-	spill(
-		at: { x: number; y: number; vx?: number; vy?: number },
-		good: GoodId,
-		tons: number,
-		own = false
-	): void {
-		for (const load of cratesOf(tons)) {
-			const way = Math.random() * Math.PI * 2;
-			const speed = THROW * (0.4 + Math.random() * 0.6);
-			this.drifting.push({
-				x: at.x,
-				y: at.y,
-				vx: (at.vx ?? 0) * 0.6 + Math.sin(way) * speed,
-				vy: (at.vy ?? 0) * 0.6 - Math.cos(way) * speed,
-				good,
-				tons: load,
-				age: own ? -OWN_WAIT : 0,
-				turn: Math.random() * Math.PI
-			});
+	/** Adds crates the server says are adrift, in place of the ones known so far if it's `all` of them. */
+	receive(crates: AdriftCrate[], all: boolean, me: string): void {
+		if (all) this.drifting = this.drifting.filter(({ loose }) => loose);
+		for (const { id, by, age, good, tons, x, y, vx, vy } of crates) {
+			this.remove(id);
+			const turn = ((hashText(id) % 1000) / 1000) * Math.PI;
+			const waited = by === me ? age - OWN_WAIT : age;
+			this.drifting.push({ id, good, tons, x, y, vx, vy, age: waited, turn });
 		}
+		if (this.drifting.length > MOST_ADRIFT)
+			this.drifting.splice(0, this.drifting.length - MOST_ADRIFT);
+	}
+
+	remove(id: string): void {
+		this.drifting = this.drifting.filter((crate) => crate.id !== id);
+	}
+
+	/** Moves a crate toward where another pilot's tractor beam has it. */
+	move(id: string, { x, y, vx, vy }: CrateMotion): void {
+		const crate = this.drifting.find((one) => one.id === id);
+		if (!crate) return;
+		crate.x += (x - crate.x) * CATCH_UP;
+		crate.y += (y - crate.y) * CATCH_UP;
+		Object.assign(crate, { vx, vy });
 	}
 
 	drop({ x, y, radius }: { x: number; y: number; radius: number }, good: GoodId, tons: number) {
@@ -103,6 +151,49 @@ export class Crates {
 				loose: true
 			});
 		}
+	}
+
+	/** Has a tractor beam of this strength hold on to a crate for a moment. */
+	haul(crate: Crate, pull: number): void {
+		crate.hauled = { pull, left: HAUL_SECONDS };
+	}
+
+	private reel(crate: Crate, me: Scooper, dt: number): void {
+		const { hauled } = crate;
+		if (!hauled) return;
+		hauled.left -= dt;
+		if (hauled.left <= 0) crate.hauled = undefined;
+		const [dx, dy] = [me.x - crate.x, me.y - crate.y];
+		const far = Math.hypot(dx, dy) || 1;
+		const speed = far > me.reach ? HAUL.speed + hauled.pull * HAUL.perPull : 0;
+		const gives = Math.min(1, HAUL.gives * dt);
+		crate.vx += (me.vx + (dx / far) * speed - crate.vx) * gives;
+		crate.vy += (me.vy + (dy / far) * speed - crate.vy) * gives;
+	}
+
+	/** Whether a crate is still adrift. */
+	has(crate: Crate): boolean {
+		return this.drifting.includes(crate);
+	}
+
+	/** The crate closest to a place, within `reach`, of those that `fits` says yes to. */
+	nearest(
+		{ x, y }: { x: number; y: number },
+		reach = Infinity,
+		fits: (crate: Crate) => boolean = () => true
+	): Crate | null {
+		let found: Crate | null = null;
+		for (const crate of this.drifting) {
+			if (crate.loose) continue;
+			const far = Math.hypot(crate.x - x, crate.y - y);
+			if (far <= reach && fits(crate)) [found, reach] = [crate, far];
+		}
+		return found;
+	}
+
+	/** Every crate, for the radar. */
+	get crates(): Crate[] {
+		return this.drifting.filter(({ loose }) => !loose);
 	}
 
 	private suck(lump: Crate, me: Scooper, dt: number): void {
@@ -125,22 +216,23 @@ export class Crates {
 		me: Scooper | null,
 		ready: boolean,
 		room: (good: GoodId) => number
-	): { taken: { good: GoodId; tons: number }[]; full: boolean } {
-		const taken: { good: GoodId; tons: number }[] = [];
+	): { taken: Crate[]; full: boolean } {
+		const taken: Crate[] = [];
 		let full = false;
 		this.drifting = this.drifting.filter((crate) => {
 			crate.age += dt;
 			const { loose, good, tons } = crate;
 			if (loose && me?.pull && crate.age > LOOSE_WAIT && tons <= room(good))
 				this.suck(crate, me, dt);
+			if (me) this.reel(crate, me, dt);
 			crate.x += crate.vx * dt;
 			crate.y += crate.vy * dt;
-			const slow = Math.max(0, 1 - DRAG * dt);
+			const slow = Math.max(0, 1 - CRATE_DRAG * dt);
 			crate.vx *= slow;
 			crate.vy *= slow;
-			crate.turn += dt * 0.6;
-			if (crate.age > (loose ? LOOSE_LIFE : LIFE)) return false;
-			if (!me || !ready || crate.age < (loose ? LOOSE_WAIT : 0)) return true;
+			if (loose) crate.turn += dt * 0.6;
+			if (crate.age > (loose ? LOOSE_LIFE : CRATE_LIFE)) return false;
+			if (!me || !ready || (crate.age < (loose ? LOOSE_WAIT : 0) && !crate.hauled)) return true;
 			if (Math.hypot(crate.x - me.x, crate.y - me.y) > me.reach) return true;
 			// One at a time, as the server takes them.
 			if (taken.length) return true;
@@ -148,49 +240,66 @@ export class Crates {
 				full = true;
 				return true;
 			}
-			taken.push({ good, tons });
+			taken.push(crate);
 			return false;
 		});
 		return { taken, full };
 	}
 
-	/** Draws them over the game, with what's in the ones close to the middle of the view. */
+	/** Adds the crates to a stage whose system origin is at (`cx`, `cy`), seen at a zoom of `near`. */
+	addModels(stage: Stage, cx: number, cy: number, near: number, calm: boolean): void {
+		for (const crate of this.drifting) {
+			if (crate.loose) continue;
+			const size =
+				Math.max(sizeOf(crate), SMALLEST / near) * Math.min(1, (CRATE_LIFE - crate.age) / FADING);
+			const seed = crate.turn / Math.PI;
+			stage.shotModels.add(
+				'crate',
+				cx + crate.x,
+				cy + crate.y,
+				{ length: size, width: size },
+				paintOf(crate.good),
+				{
+					heading: crate.turn,
+					age: calm ? 0 : (crate.age + OWN_WAIT) * (0.6 + seed),
+					seed,
+					lamp: 0,
+					motor: 0
+				}
+			);
+		}
+	}
+
+	/** Draws the lumps out of rocks over the game, and what's in the `named` crates under them. */
 	draw(
 		ctx: CanvasRenderingContext2D,
 		onScreen: (place: { x: number; y: number }) => [number, number],
 		near: number,
 		color: string,
-		letters: string
+		letters: string,
+		named: ReadonlySet<Crate | null>
 	): void {
 		if (!this.drifting.length) return;
 		ctx.save();
-		ctx.strokeStyle = ctx.fillStyle = color;
-		ctx.lineWidth = 1.5;
+		ctx.fillStyle = color;
 		ctx.font = `12px ${letters}`;
 		ctx.textAlign = 'center';
 		const size = Math.max(4, SIZE * Math.min(1.5, near * 1.6));
 		for (const crate of this.drifting) {
+			if (!crate.loose && !named.has(crate)) continue;
 			const [x, y] = onScreen(crate);
 			if (x < -40 || y < -40 || x > ctx.canvas.width + 40 || y > ctx.canvas.height + 40) continue;
-			ctx.globalAlpha = Math.max(
-				0.15,
-				Math.min(1, ((crate.loose ? LOOSE_LIFE : LIFE) - crate.age) / FADING)
-			);
-			ctx.save();
-			ctx.translate(x, y);
-			ctx.rotate(crate.turn);
-			if (crate.loose) {
-				lump(ctx, crate, size, color);
-				ctx.restore();
+			if (!crate.loose) {
+				const below = Math.max(sizeOf(crate) * near, SMALLEST) + 14;
+				ctx.fillText(`${GOODS[crate.good].name} · ${crate.tons} t`, x, y + below);
 				continue;
 			}
-			ctx.strokeRect(-size / 2, -size / 2, size, size);
-			ctx.beginPath();
-			ctx.moveTo(-size / 2, 0);
-			ctx.lineTo(size / 2, 0);
-			ctx.stroke();
+			ctx.save();
+			ctx.globalAlpha = Math.max(0.15, Math.min(1, (LOOSE_LIFE - crate.age) / FADING));
+			ctx.translate(x, y);
+			ctx.rotate(crate.turn);
+			lump(ctx, crate, size, color);
 			ctx.restore();
-			ctx.fillText(`${GOODS[crate.good].name} · ${crate.tons} t`, x, y + size + 12);
 		}
 		ctx.restore();
 	}

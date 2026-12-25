@@ -377,7 +377,18 @@ export type OvDealing =
 	| { type: 'speak'; ship: string; faction: FactionId }
 	| { type: 'speak'; port: string }
 	| { type: 'jettison'; good: GoodId; tons: number }
+	/** Takes aboard what came out of a rock, or one of the crates that everyone in the system sees. */
 	| { type: 'scoop'; good: GoodId; tons: number }
+	| { type: 'scoop'; crate: string }
+	/** Where a crate is that the pilot's tractor beam has hold of. */
+	| ({ type: 'haul'; crate: string } & CrateMotion)
+	/** A ship leaves its cargo adrift: some of it once it has blown up, or all it hands over. */
+	| ({ type: 'spill'; handed: boolean } & LostShip)
+	/** A ship starts to break up, or the pilot's own does when it doesn't say which. */
+	| ({ type: 'breakup' } & LostShip)
+	| { type: 'breakup' }
+	/** Clears away the crates, which only the Sandbox can do. */
+	| { type: 'sweep' }
 	/** The pilot clicked the bobber while something was on the line. */
 	| { type: 'fish' }
 	/** Pays a ship that's attacking to leave, or a ship nobody is playing for fuel or repairs. */
@@ -491,7 +502,37 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'whale'; visit: WhaleVisit }
 	/** Every message beacon in the system the pilot is in, sent on arriving and when one changes. */
 	| { type: 'beacons'; system: string; beacons: Beacon[] }
+	/** Crates set adrift in the system the pilot is in, or with `all`, every one that's there. */
+	| { type: 'crates'; system: string; crates: AdriftCrate[]; all?: boolean }
+	/** Someone took a crate aboard, or has it in a tractor beam. */
+	| { type: 'crate'; id: string; to: CrateMotion | null }
+	/** A ship that another pilot sees is breaking up. */
+	| { type: 'breakup'; by: string; lost: LostShip }
+	/** Another pilot's ship is breaking up, or they have it back. */
+	| { type: 'fallen'; id: string; back: boolean }
 	| OvOutcome;
+
+export type CrateMotion = Pick<ShipState, 'x' | 'y' | 'vx' | 'vy'>;
+
+/** A crate drifting in space, which everyone in the system sees. */
+export interface AdriftCrate extends CrateMotion {
+	id: string;
+	good: GoodId;
+	tons: number;
+	/** Seconds since it was set adrift. */
+	age: number;
+	/** The ID of the pilot who put it out of their hold. */
+	by?: string;
+}
+
+/** A computer-flown ship that was destroyed or robbed, as the pilot who did it saw it. */
+export interface LostShip extends CrateMotion {
+	ship: string;
+	name: string;
+	shipClass: ShipClassId;
+	faction: FactionId | null;
+	angle: number;
+}
 
 /** A message that a pilot left floating in space. */
 export interface Beacon {
@@ -718,6 +759,8 @@ export type OvOutcome =
 	/** Cargo left the hold for space, or came in from it. */
 	| { type: 'jettisoned'; good: GoodId; tons: number }
 	| { type: 'scooped'; good: GoodId; tons: number }
+	/** Someone else already had the crate. */
+	| { type: 'missed' }
 	/** A space fish came aboard, or there was no room for it. */
 	| { type: 'caught'; kept: boolean }
 	/** A ship took the pilot's money for something. */
@@ -1179,7 +1222,7 @@ export type ShotLook =
 export type MissileBody = 'standard' | 'micro' | 'dart' | 'cruise' | 'sprint' | 'warhead';
 
 /** Every model a shot can be drawn with: the missile bodies, and those of torpedoes, mines, bombs, drones, the bobber on a fishing line and message beacons. */
-export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb' | 'drone' | 'sputnik' | 'beacon';
+export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb' | 'drone' | 'sputnik' | 'beacon' | 'crate';
 
 /**
  * What a part of a shot's model is painted with. `warhead` is the weapon's own color, `lamp` a light
@@ -1209,12 +1252,21 @@ export interface ShotFin {
 	turns: number[];
 }
 
+/** A block, by its width, length and height, with its middle at `at`. */
+export interface ShotBox {
+	box: [number, number, number];
+	paint: ShotPaint;
+	at?: [number, number, number];
+}
+
 export interface ShotModel {
-	parts: (ShotLathe | ShotFin)[];
+	parts: (ShotLathe | ShotFin | ShotBox)[];
 	/** Whether the shot's place is its middle, as for things that are dropped, and not the tip of its nose. */
 	centered?: boolean;
 	/** How wide it's drawn, as a share of the weapon's `width`, which also decides how easily it's shot down. */
 	girth?: number;
+	/** How far it reaches from its middle at most, in its lengths, for things that aren't shaped like a missile. */
+	reach?: number;
 	/** Radians a second that it rolls around its length on its way. */
 	roll?: number;
 	/** Radians a second that it turns end over end, for things that drift. */

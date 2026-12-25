@@ -50,6 +50,9 @@ interface RadarView {
 	/** The pilot's own ping on its way out, and the rocks one found ore in. */
 	ping?: { x: number; y: number; radius: number; reach: number };
 	lodes?: { x: number; y: number }[];
+	/** Crates adrift, and the one that's targeted. */
+	crates?: { x: number; y: number }[];
+	crate?: { x: number; y: number } | null;
 	/** Message beacons. */
 	beacons?: { x: number; y: number }[];
 	/** The whale, and how much of it is in our space, 0 to 1. */
@@ -133,6 +136,8 @@ export function drawRadar(
 		calm,
 		ping,
 		lodes = [],
+		crates = [],
+		crate,
 		beacons = [],
 		whale,
 		interference = 0
@@ -190,7 +195,10 @@ export function drawRadar(
 	}
 	ctx.fillStyle = palette.fuel;
 	for (const { x, y } of lodes) ctx.fillRect(x * scale - 0.5, y * scale - 0.5, 1, 1);
+	ctx.fillStyle = muted;
+	for (const { x, y } of crates) ctx.fillRect(x * scale - 0.75, y * scale - 0.75, 1.5, 1.5);
 	ctx.strokeStyle = highlight;
+	if (crate) drawBrackets(ctx, crate.x * scale, crate.y * scale, 5, 3);
 	for (const { x, y } of beacons) {
 		ctx.beginPath();
 		ctx.moveTo(x * scale - 2.5, y * scale);

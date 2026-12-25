@@ -141,7 +141,10 @@ function pickByShare<T>(choices: [T, number][]): T | undefined {
 	return choices.find(([, share]) => (left -= share) < 0)?.[0];
 }
 
+const TRADER = 'trader-';
 let count = 0;
+
+export const isTrader = (id: string) => id.startsWith(TRADER);
 
 /** Flies a system's traders: each jumps in, docks somewhere for a while, and jumps out again. */
 export class Traffic {
@@ -223,6 +226,11 @@ export class Traffic {
 			const room = SHIPS[pilot.ship].stats.length / 2 + PASSING_ROOM;
 			Object.assign(trader, { patrols: true, first: { x: near.x + room, y: near.y - room / 2 } });
 		}
+	}
+
+	/** Takes a ship away that a pilot destroyed. Its escorts leave by themselves. */
+	lose(id: string): void {
+		this.traders = this.traders.filter((trader) => trader.id !== id);
 	}
 
 	/** Takes away everyone who was sent for. */
@@ -470,7 +478,7 @@ export class Traffic {
 		const jump = Jump.arriving(from, this.system, ship, distance, beside);
 		const trader: Trader = {
 			...rest,
-			id: `trader-${++count}`,
+			id: `${TRADER}${++count}`,
 			ship,
 			plan: { kind: 'jump', jump },
 			at: now,

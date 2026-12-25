@@ -1132,7 +1132,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'tools',
 		name: 'Tractor beam',
 		description:
-			'Holds on to a ship and drags at it. It slows small ships a lot and big ones a little, and never stops anything outright.',
+			'Holds on to a ship and drags at it. It slows small ships a lot and big ones a little, and never stops anything outright. Target a crate and it pulls that in instead.',
 		mass: 4,
 		price: 48000,
 		mount: 'gun',
@@ -1143,7 +1143,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'tractor-turret',
 		group: 'tools',
 		name: 'Tractor turret',
-		description: 'A stronger tractor beam that aims itself.',
+		description: 'A stronger tractor beam that aims itself. It reaches further for crates too.',
 		mass: 9,
 		price: 130000,
 		mount: 'turret',

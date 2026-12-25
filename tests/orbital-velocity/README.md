@@ -49,6 +49,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `sandbox.mjs`     | Sandbox commands that set the law, owner, events, pilot and ship, saved setups, and a game's answer to `play`      |
 | `mining.mjs`      | Rock setups, layers, styles and mixed rocks, what rocks hold, what a scoop pulls in, and who buys minerals          |
 | `cargo.mjs`       | Goods that spoil or age, cargo that grows, melts or blows up, timed deliveries, and pay for a trip without fighting |
+| `debris.mjs`      | Crates adrift: what ships leave, sharing them between players, tractor beams, breakups others see, escape pods      |
 | `radial.mjs`      | The radial menu: which place is pointed at, and what goes under More when a ring is full                             |
 | `beacons.mjs`     | Message beacons: allowed text, limits, storage, who can remove one, who sees them and reading them out            |
 | `projects.mjs`    | Derelict stations, deliveries from different pilots adding up, what opens after the last one, and saving them      |

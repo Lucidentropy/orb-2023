@@ -2094,6 +2094,14 @@ export class NpcCombat {
 			if (ids.includes(one.id) && one.mood !== 'wrecked') this.blowUp(one);
 	}
 
+	/** Has a ship break up that another pilot destroyed, whether or not it was here before. */
+	breakUp(id: string, state: ShipState, info: ShipInfo): void {
+		if (this.downOf(id) === 'wrecked' || this.fighters.get(id)?.mood === 'gone') return;
+		const fighter = this.fighter(id, state.shipClass, info.faction);
+		fighter.info ??= info;
+		this.blowUp(Object.assign(fighter, { flown: state }));
+	}
+
 	private blowUp(fighter: Fighter & { flown: ShipState }): void {
 		const { flown, hull } = fighter;
 		Object.assign(flown, { thrust: false, boost: false, retro: false });

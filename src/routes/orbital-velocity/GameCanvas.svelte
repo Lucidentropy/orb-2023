@@ -136,6 +136,7 @@
 		MissionOffer,
 		ObjectOrbit,
 		OnlinePilot,
+		LostShip,
 		OrbitalVelocityClientMessage,
 		OrbitalVelocityServerMessage,
 		MountKind,
@@ -313,7 +314,7 @@
 	} from '$lib/data/orbitalVelocity/tribute';
 	import { Cloak, hasCloak, NpcCloaks } from './cloak';
 	import { jammingText, npcJamming } from '$lib/data/orbitalVelocity/jamming';
-	import { Crates } from './crates';
+	import { type Crate, Crates } from './crates';
 	import { PatrolScans } from './patrolScans';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
@@ -349,7 +350,7 @@
 	import { TimeControl, type RunOrder } from './timeControl.svelte';
 	import { playtest } from './playtest';
 	import { VIEW_TILT, viewScale } from './view';
-	import { Wireframes } from './wireframe';
+	import { CRATE_WIRE, Wireframes } from './wireframe';
 	import { AnomalyRenderer } from './anomalyRenderer';
 	import { WhaleRenderer } from './whaleRenderer';
 	import { Wrecks } from './wrecks';
@@ -483,6 +484,8 @@
 	let status = $state<GameSocketStatus>('connecting');
 	let statusReason = $state('');
 	let players = $state<GamePlayer[]>([]);
+	/** Every ship the server says is in the system. */
+	let trafficIds = new Set<string>();
 	let myId = $state(untrack(() => (sandbox ? 'pilot' : '')));
 	/** Where the pilot left off. */
 	const saved = untrack(() => account?.pilot ?? NEW_PILOT);
@@ -632,6 +635,8 @@
 	let target = $state.raw<SystemObject | null>(null);
 	/** The ID of a targeted ship. Either this or `target` is null. */
 	let targetShip: string | null = null;
+	/** The crate that's targeted, while neither a ship nor an object is. */
+	let targetCrate: Crate | null = null;
 	/** Counts changes to the system's objects, to redraw the editor and the port card. */
 	let edits = $state(0);
 	let ships: ShipRenderer;
@@ -909,10 +914,18 @@
 	/** Tons the server has been asked to take aboard and hasn't answered for yet. */
 	let scooping = 0;
 	let scoopedAt = 0;
+	let hauledAt = 0;
+	/** Ships breaking up that another pilot destroyed, and the other pilots whose own ship is breaking up or gone. */
+	const lostElsewhere = new Set<string>();
+	const fallen = new Map<string, 'breaking' | 'gone'>();
 	let fullSaidAt = 0;
 	/** How close past its hull a ship picks a crate up, and the least time between two, in ms. */
 	const SCOOP_REACH = 28;
 	const SCOOP_GAP_MS = 250;
+	/** The least time between two reports of where a tractor beam has a crate, in ms. */
+	const HAUL_GAP_MS = 400;
+	/** How far off the next crate can be to be targeted once one is aboard, in pixels. */
+	const NEXT_CRATE = 900;
 	const scans = new PatrolScans();
 	const LAWFUL = (Object.keys(FACTIONS) as FactionId[]).filter((id) => id !== 'pirates');
 	/** The ports that took money to let the pilot land, and the day they did. */
@@ -1089,13 +1102,23 @@
 		targetShip = id;
 	}
 
+	function aimAtCrate(crate: Crate) {
+		target = targetShip = null;
+		targetCrate = crate;
+	}
+
+	/** How close to a crate a click counts, in pixels of the view. */
+	const CRATE_CLICK = 16;
+	const crateAt = (place: { x: number; y: number }) =>
+		port || inHyperspace ? null : crates.nearest(place, CRATE_CLICK / Math.min(1, zoom.now));
+
 	/** The ships Tab has been through since it last started over. */
 	const tabbed = new Set<string>();
 
-	/** Goes through the ships from the closest on, then the system's objects, then no target. */
+	/** Goes through the ships from the closest on, then the closest crate, the system's objects, then no target. */
 	function selectNext() {
 		if (port || inHyperspace) return;
-		if (!target) {
+		if (!target && !targetCrate) {
 			if (targetShip) tabbed.add(targetShip);
 			else tabbed.clear();
 			const away = ([, { x, y }]: [string, ShipState]) => Math.hypot(x - me.x, y - me.y);
@@ -1103,7 +1126,10 @@
 				.filter(([id, ship]) => !tabbed.has(id) && canTarget(ship) && !unseen(id))
 				.toSorted((one, other) => away(one) - away(other));
 			if (next) return aimAtShip(next[0]);
+			const crate = crates.nearest(me);
+			if (crate) return aimAtCrate(crate);
 		}
+		targetCrate = null;
 		const objects = system.objects.filter(({ untargetable }) => !untargetable);
 		aimAt(objects[target ? objects.indexOf(target) + 1 : 0] ?? null);
 	}
@@ -1351,9 +1377,11 @@
 		const { x, y } = toSystem(event.offsetX, event.offsetY);
 		const ship = shipAt(x, y);
 		const beacon = panel === 'system' ? null : beaconAt(event.offsetX, event.offsetY);
+		const crate = panel === 'system' ? null : crateAt({ x, y });
 		const object = objectUnder(event);
 		if (ship) aimAtShip(ship);
 		else if (beacon) openBeacon(beacon);
+		else if (crate) aimAtCrate(crate);
 		else if (object) aimAt(object);
 		else if (panel !== 'system' && fliesByClick()) flyTo(toSystem(event.offsetX, event.offsetY));
 	}
@@ -1623,6 +1651,7 @@
 			mend: combat.isEscort(id) && needsMending(id)
 		}));
 		shots.locked = targetShip;
+		shots.haul = cloak.on ? null : targetCrate;
 		shots.owner = myId;
 		shots.threats = combat.threats();
 		shots.finder = (x, y) =>
@@ -1946,6 +1975,7 @@
 	/** Works out which ships are around and where, the largest first so that small ones are drawn over them. */
 	function findShips(dt: number, now: number) {
 		const seen = combat.place([...others.positions(now)]).filter(([id, ship]) => {
+			if (fallen.get(id) === 'gone') return false;
 			if (sendsShuttle(SHIPS[ship.shipClass])) {
 				docking.set(id, 1);
 				followShuttle(id, ship);
@@ -2055,6 +2085,14 @@
 				away: howFar(ship)
 			})),
 			target: targetShip ?? target?.id ?? null,
+			adrift: crates.crates.map((crate) => ({
+				good: crate.good,
+				tons: crate.tons,
+				x: Math.round(crate.x),
+				y: Math.round(crate.y),
+				away: howFar(crate),
+				targeted: crate === targetCrate
+			})),
 			objects: system.objects.map(({ id, name, kind, landable, gateway, ...at }) => ({
 				id,
 				name,
@@ -2192,6 +2230,7 @@
 	/** Smoke, fire and pieces coming off for every damaged ship, the own one included, and the end of those that break up. */
 	function showDamage(dt: number) {
 		for (const [id, ship] of shown) {
+			if (fallen.get(id) === 'breaking') wrecks.show(id, ship, 0, 'wrecked');
 			if (!traders.has(id)) continue;
 			const down = combat.downOf(id);
 			const hurt = combat.conditionOf(id);
@@ -2204,8 +2243,11 @@
 		for (const id of wrecks.step(dt, effects)) {
 			if (id === myId) {
 				death?.blast();
+			} else if (fallen.has(id)) {
+				fallen.set(id, 'gone');
 			} else {
 				const escort = combat.wingmateOf(id);
+				if (!lostElsewhere.has(id)) spillCargo(id);
 				combat.destroyed(id);
 				if (escort) loseEscort(escort, 'was destroyed');
 			}
@@ -2242,7 +2284,11 @@
 			else notify(`${titleOf(event.id)} has lost power`);
 			return;
 		}
-		if (event.kind === 'breaks') return;
+		if (event.kind === 'breaks') {
+			const lost = !lostElsewhere.has(event.id) && !combat.isCraft(event.id) && lostShip(event.id);
+			if (lost) sendToServer({ type: 'breakup', ...lost });
+			return;
+		}
 		if (event.kind === 'quest') return questEvent(event.quest, event.what);
 		if (event.kind === 'escort') {
 			const craft = event.fighters ? 'Fighters' : 'Drones';
@@ -2334,6 +2380,10 @@
 		for (const hit of hits) {
 			const { x, y, rock, weapon, broke, share } = hit;
 			if (hit.ship) time.hit(weapon.id);
+			if (hit.hauls) {
+				if (targetCrate) crates.haul(targetCrate, weapon.tractor ?? 0);
+				continue;
+			}
 			// Tractor and repair beams do no harm, so they throw nothing up where they land.
 			const quiet = !weapon.damage.shield && !weapon.damage.hull;
 			if (weapon.mends || weapon.repairs) {
@@ -2399,7 +2449,7 @@
 			if (after && after !== before && !combat.isEscort(hit.ship)) {
 				const wrecked = after === 'wrecked';
 				record(wrecked ? 'destroyed' : 'disabled', factions.get(hit.ship), struck.shipClass);
-				if (wrecked) afterKill(hit.ship, struck);
+				if (wrecked) afterKill(hit.ship);
 			}
 		}
 	}
@@ -2814,8 +2864,10 @@
 		const onShip =
 			!port && Math.hypot(place.x - me.x, place.y - me.y) < statsOf(ownShip).length / 2;
 		const other = onShip ? null : shipAt(place.x, place.y);
-		const object = onShip || other ? null : objectUnder(event);
-		const rock = onShip || other || object ? null : scene.asteroids.rockAt(place.x, place.y);
+		const crate = onShip || other ? null : crateAt(place);
+		const object = onShip || other || crate ? null : objectUnder(event);
+		const rock =
+			onShip || other || object || crate ? null : scene.asteroids.rockAt(place.x, place.y);
 
 		const items: SpaceMenuItem[] = [];
 		if (other)
@@ -2877,6 +2929,7 @@
 					}
 				});
 		} else if (!onShip && !port) {
+			if (crate) items.push({ label: 'Target', action: () => aimAtCrate(crate) });
 			if (fliesByClick()) items.push({ label: 'Fly here', action: () => flyTo(place) });
 			// Just past a planet's edge, where a probe swings around to its far side.
 			const past = effectsOf(ownShip).probes && planetNear(place.x, place.y);
@@ -2917,9 +2970,13 @@
 			? SHIPS[shipClass].name
 			: other
 				? nameOf(other)
-				: (object?.name ?? (rock ? rockName(rock) : 'Open space'));
+				: crate
+					? crateText(crate)
+					: (object?.name ?? (rock ? rockName(rock) : 'Open space'));
 		if (items.length) spaceMenu = { x, y, title, items };
 	}
+
+	const crateText = ({ good, tons }: Crate) => `${GOODS[good].name} · ${tons} t`;
 
 	function rockName({ material, mixed }: Asteroid): string {
 		if (!effectsOf(ownShip).scoop) return 'Asteroid';
@@ -3272,6 +3329,16 @@
 		} else if (data.type === 'anomaly') startAnomaly(data.anomaly);
 		else if (data.type === 'beacons') {
 			if (data.system === system.id) beacons.receive(data.beacons);
+		} else if (data.type === 'crates') {
+			if (data.system === system.id && !inHyperspace) crates.receive(data.crates, !!data.all, myId);
+		} else if (data.type === 'crate') {
+			if (data.to) crates.move(data.id, data.to);
+			else crates.remove(data.id);
+		} else if (data.type === 'breakup') {
+			if (!inHyperspace) breakUpHere(data.by, data.lost);
+		} else if (data.type === 'fallen') {
+			if (!data.back) fallen.set(data.id, 'breaking');
+			else if (fallen.delete(data.id)) wrecks.forget(data.id);
 		} else if (data.type === 'whale') calledWhale = { ...data.visit, start: time.date() };
 		else if (data.type === 'port') {
 			market = data;
@@ -3361,7 +3428,6 @@
 				hail = { ...hail, note: data.text, options: plunderOptions(data.ship) };
 			else notify(data.text);
 		} else if (data.type === 'jettisoned') {
-			crates.spill(me, data.good, data.tons, true);
 			notify(`${data.tons} t of ${GOODS[data.good].name.toLowerCase()} put out of the hold`);
 		} else if (data.type === 'scooped') {
 			scooping = 0;
@@ -3370,6 +3436,9 @@
 					? `Picked up ${data.tons} t of ${GOODS[data.good].name.toLowerCase()}`
 					: 'The hold is full'
 			);
+		} else if (data.type === 'missed') {
+			scooping = 0;
+			notify('Someone else got to that crate first');
 		} else if (data.type === 'caught')
 			notify(
 				data.kept
@@ -3773,9 +3842,11 @@
 			focusGame();
 			return reply(`${nameOf(id)} won’t hand anything over`);
 		}
-		const { cargo } = bootyOf(id, ship.shipClass, faction);
+		const booty = bootyOf(id, ship.shipClass, faction).cargo;
+		const cargo = booty && { ...booty, tons: Math.min(booty.tons, PLUNDER.mostSpilled) };
 		sendToServer({ type: 'robbed', faction });
-		if (cargo) crates.spill(ship, cargo.good, cargo.tons);
+		const handed = cargo && lostShip(id);
+		if (handed) sendToServer({ type: 'spill', handed: true, ...handed });
 		hail = {
 			...hail,
 			text: cargo ? 'Take it. Just leave us the ship.' : 'Look for yourself. We’re running empty.',
@@ -3854,21 +3925,38 @@
 		for (const [id, ship] of arrived) dressNpc(id, ship.shipClass);
 	}
 
-	/** A ship the pilot destroyed leaves some of its cargo drifting, and its faction may send help too late. */
-	function afterKill(id: string, ship: ShipState) {
+	/** Leaves some of a ship's cargo drifting where it blew up, whoever destroyed it. */
+	function spillCargo(id: string) {
+		if (combat.isCraft(id) || robbed.has(id) || plundered.has(`${id}:cargo`)) return;
+		const lost = lostShip(id);
+		if (lost) sendToServer({ type: 'spill', handed: false, ...lost });
+	}
+
+	function lostShip(id: string): LostShip | null {
+		const ship = shown.find(([other]) => other === id)?.[1];
+		if (!ship) return null;
+		const { shipClass, x, y, vx, vy, angle } = ship;
+		const faction = factions.get(id) ?? null;
+		return { ship: id, name: nameOf(id), shipClass, faction, x, y, vx, vy, angle };
+	}
+
+	const RESTING = { thrust: false, boost: false, retro: false, landed: null, jumping: false };
+
+	/** Shows a ship breaking up that another pilot destroyed. Only traders are here already. */
+	function breakUpHere(by: string, { ship, name, shipClass, faction, ...at }: LostShip) {
+		const id = trafficIds.has(ship) ? ship : `${by}:${ship}`;
+		lostElsewhere.add(id);
+		const info = { name, faction: faction ?? undefined };
+		combat.breakUp(id, { ...RESTING, ...at, shipClass }, info);
+		const isNew = !traders.has(id);
+		addLocalShips();
+		if (isNew) dressNpc(id, shipClass);
+	}
+
+	/** The faction of a ship the pilot destroyed may send help too late. */
+	function afterKill(id: string) {
 		if (sandbox && !sandboxNow?.mission && !sandboxNow?.law) return;
 		const faction = factions.get(id) ?? null;
-		const { cargo } = bootyOf(id, ship.shipClass, faction);
-		if (
-			cargo &&
-			!robbed.has(id) &&
-			!plundered.has(`${id}:cargo`) &&
-			Math.random() < PLUNDER.spills
-		) {
-			const [low, high] = PLUNDER.spilled;
-			const tons = Math.max(1, Math.round(cargo.tons * (low + Math.random() * (high - low))));
-			crates.spill(ship, cargo.good, tons);
-		}
 		if (!faction || faction === 'pirates' || faction !== factionOf(system)) return;
 		if (pursuit || Math.random() >= PURSUIT.reinforced) return;
 		const [soon, late] = PURSUIT.arrives;
@@ -3892,10 +3980,22 @@
 		const pull = effectsOf(ownShip).scoop;
 		const scooper = port || jump ? null : { x, y, vx, vy, reach, pull };
 		const { taken, full } = crates.step(dt, scooper, ready, room);
-		for (const { good, tons } of taken) {
+		if (targetCrate && !crates.has(targetCrate)) {
+			// On to the next one, so that a tractor beam clears up what's around by itself.
+			const next = taken.length
+				? crates.nearest(me, NEXT_CRATE, ({ good, tons }) => tons <= room(good) - taken[0].tons)
+				: null;
+			targetCrate = next;
+		}
+		if (targetCrate?.id && targetCrate.hauled && now - hauledAt > HAUL_GAP_MS) {
+			hauledAt = now;
+			const { id, x, y, vx, vy } = targetCrate;
+			sendToServer({ type: 'haul', crate: id, x, y, vx, vy });
+		}
+		for (const { id, good, tons } of taken) {
 			scooping += tons;
 			scoopedAt = now;
-			sendToServer({ type: 'scoop', good, tons });
+			sendToServer(id ? { type: 'scoop', crate: id } : { type: 'scoop', good, tons });
 		}
 		if (full && now - fullSaidAt > 6000) {
 			fullSaidAt = now;
@@ -4371,6 +4471,8 @@
 		combat.clear();
 		wrecks.clear();
 		crates.clear();
+		lostElsewhere.clear();
+		fallen.clear();
 		scans.clear();
 		npcCloaks.clear();
 		pings.clear();
@@ -4702,6 +4804,7 @@
 		wrecks.clear();
 		shots.clear();
 		crates.clear();
+		sendToServer({ type: 'sweep' });
 		defenses.clear();
 		targetShip = null;
 		visitTime = 0;
@@ -4991,6 +5094,7 @@
 	function die(dt: number) {
 		if (!death) {
 			death = new OwnDeath(me, podLent || effectsOf(ownShip).escapePod);
+			sendToServer({ type: 'breakup' });
 			lossCost = costOfLoss(holdings, shipClass, gameRules);
 			record('lost');
 			notify(
@@ -5874,6 +5978,17 @@
 				disabled: down ? DOWN_LABELS[down] : undefined
 			};
 		}
+		if (targetCrate) {
+			const { good, tons } = targetCrate;
+			const room = roomFor({ ship: ownShip, ...holdings }, good);
+			return {
+				name: GOODS[good].name,
+				owner: 'Adrift',
+				detail: `Crate of ${tons} t${tons > room ? ' · No room for it' : ''}`,
+				distance: Math.hypot(targetCrate.x - me.x, targetCrate.y - me.y),
+				wire: CRATE_WIRE
+			};
+		}
 		if (!target) return null;
 		const star = starColor(target);
 		if (star) {
@@ -5937,6 +6052,8 @@
 					shown: Math.max(0, 1 - Math.abs(whaleNow.depth) * 1.6)
 				},
 				lodes,
+				crates: crates.crates,
+				crate: targetCrate,
 				beacons: beacons.all,
 				scanMass,
 				scanFaction,
@@ -5946,6 +6063,25 @@
 				}
 			}
 		);
+	}
+
+	/** Says what's in the crate that's targeted, pointed at or closest to the ship, and marks the target. */
+	function nameCrates(
+		ctx: CanvasRenderingContext2D,
+		onScreen: (place: { x: number; y: number }) => [number, number],
+		near: number,
+		{ highlight, letters }: HudPalette
+	) {
+		if (!crates.count) return;
+		const under = pointer && crateAt(toSystem(pointer.x, pointer.y));
+		const named = new Set([targetCrate, under, crates.nearest(me, lengthOf(me) / 2 + 250)]);
+		crates.draw(ctx, onScreen, near, highlight, letters, named);
+		if (!targetCrate) return;
+		ctx.save();
+		ctx.strokeStyle = highlight;
+		ctx.lineWidth = 2;
+		drawBrackets(ctx, ...onScreen(targetCrate), Math.max(11, 13 * near), 5);
+		ctx.restore();
 	}
 
 	/** Arrows at the edges of the view toward every hostile ship that's out of it. */
@@ -6112,6 +6248,8 @@
 					addLocalShips();
 					arrivals.update(data.ships, myId, nameOf, (id) => combat.flies(id));
 					const here = new Set(data.ships.map((ship) => ship.id));
+					trafficIds = new Set(here);
+					for (const id of fallen.keys()) if (!here.has(id)) fallen.delete(id);
 					if (sandbox) trafficHere = new Set([...here].filter((id) => id !== myId));
 					others.keep(here);
 					for (const [id] of combat.locals()) here.add(id);
@@ -6321,8 +6459,7 @@
 			}
 			marks.fillStyle = palette.highlight;
 
-			if (!inHyperspace && !inPort)
-				crates.draw(marks, onScreen, near, palette.highlight, palette.letters);
+			if (!inHyperspace && !inPort) nameCrates(marks, onScreen, near, palette);
 			const orbit = panel === 'system' && !inHyperspace && target?.orbit;
 			if (orbit) {
 				marks.save();
@@ -6342,6 +6479,7 @@
 			findShips(dt, now);
 			if (targetShip && (unseen(targetShip) || !shown.some(([id]) => id === targetShip)))
 				targetShip = null;
+			if (target || targetShip) targetCrate = null;
 			effects.begin(viewX, viewY, wide, tall);
 			jumpOuts.step(dt);
 			showDamage(dt);
@@ -6370,6 +6508,12 @@
 					ships.draw(myId, mine, 0, 0, ownPaint(), light, ownWeapons());
 				});
 			};
+			if (crates.count && !covered && !inHyperspace && !inPort)
+				zoomed(() => {
+					crates.addModels(stage, cx, cy, near, isCalm());
+					const { sun } = shipLightAt(system, viewX, viewY);
+					stage.shotModels.draw(sun.from, colorLeft(sun));
+				});
 			const spot = pointer && toSystem(pointer.x, pointer.y);
 			const hovered = spot && shipAt(spot.x, spot.y);
 			const guards = inPort ? [] : defenses.placed(system);

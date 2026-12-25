@@ -313,10 +313,11 @@ export class Stage {
 		for (const buffer of buffers) gl.deleteRenderbuffer(buffer);
 	}
 
-	/** Puts the picture that was just drawn at (`x`, `y`), stretched to `w` by `h`. */
-	paint(columns: number, rows: number, x: number, y: number, w: number, h: number): void {
+	/** Smooths the edges in the picture that was just drawn, where they are. */
+	private finish(columns: number, rows: number): Workbench {
 		const { gl } = this;
-		const { width, height, smooth, plain, texture } = this.bench!;
+		const bench = this.bench!;
+		const { width, height, smooth, plain } = bench;
 		if (smooth) {
 			gl.disable(gl.SCISSOR_TEST);
 			gl.bindFramebuffer(gl.READ_FRAMEBUFFER, smooth);
@@ -329,7 +330,35 @@ export class Stage {
 			] as const;
 			gl.blitFramebuffer(...area, ...area, gl.COLOR_BUFFER_BIT, gl.NEAREST);
 		}
+		return bench;
+	}
+
+	/** Puts the picture that was just drawn at (`x`, `y`), stretched to `w` by `h`. */
+	paint(columns: number, rows: number, x: number, y: number, w: number, h: number): void {
+		const { width, height, texture } = this.finish(columns, rows);
 		this.put(texture, x, y, w, h, [0, 1, columns / width, 1 - rows / height]);
+	}
+
+	/**
+	 * Puts squares cut out of the picture that was just drawn all over the stage, `cell` pixels to a
+	 * side. Each of `cells` is where its left top corner is in the picture, and then on the canvas.
+	 */
+	paintCells(
+		columns: number,
+		rows: number,
+		cell: number,
+		cells: [number, number, number, number][]
+	): void {
+		const { width, height, texture } = this.finish(columns, rows);
+		const { scale, left, top } = this.view;
+		const side = cell / scale;
+		for (const [u, v, x, y] of cells)
+			this.put(texture, (x - left) / scale, (y - top) / scale, side, side, [
+				u / width,
+				1 - v / height,
+				(u + cell) / width,
+				1 - (v + cell) / height
+			]);
 	}
 
 	/** Draws a texture, or `part` of it: its left, top, right and bottom, where up is 1. */

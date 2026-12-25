@@ -108,7 +108,7 @@ describe('What comes out of rocks', () => {
 	test('lumps are only pulled in by a scoop, and only with room for them', () => {
 		const run = (pull, room) => {
 			const crates = new Crates();
-			crates.drop({ x: 150, y: 0, radius: 40 }, 'copper', 5);
+			crates.drop({ x: 300, y: 0, radius: 40 }, 'copper', 5);
 			const me = { x: 0, y: 0, vx: 0, vy: 0, reach: 30, pull };
 			let tons = 0;
 			for (let i = 0; i < 60 * 8; i++)

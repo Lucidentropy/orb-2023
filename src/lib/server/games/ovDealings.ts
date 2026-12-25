@@ -29,7 +29,7 @@ import {
 	voiceOf
 } from '$lib/data/orbitalVelocity/languages';
 import { fishFits, roomFor } from '$lib/data/orbitalVelocity/missions';
-import { bootyOf, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
+import { bootyOf, cratesOf, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
 import { MOST_SPARES, spareName } from '$lib/data/orbitalVelocity/spares';
 import {
 	afterPaying,
@@ -52,8 +52,10 @@ import { counted, feltBy } from '$lib/data/orbitalVelocity/record';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { cantDemand, TRIBUTE, tributeDue, wavesOf } from '$lib/data/orbitalVelocity/tribute';
 import type {
+	AdriftCrate,
 	BarNote,
 	FactionId,
+	GoodId,
 	OrbitalVelocityServerMessage,
 	PilotSave,
 	SavedShip,
@@ -114,6 +116,12 @@ export interface DealingRoom {
 	send(id: string, message: OrbitalVelocityServerMessage): void;
 	due(id: string, kind: string, gap: number): boolean;
 	canPay(credits: number, cost: number): boolean;
+	/** Sets cargo from a pilot's hold adrift behind their ship. */
+	jettison(id: string, good: GoodId, loads: number[]): void;
+	/** A crate adrift where the pilot is. */
+	crate(id: string, crate: unknown): AdriftCrate | null;
+	/** Takes a crate away for everyone, or shows it again to a pilot who couldn't take it. */
+	settle(id: string, crate: AdriftCrate, taken: boolean): void;
 }
 
 /** What a change of ship or of fit comes to, or why the port won't sell it. */
@@ -195,7 +203,9 @@ export class Dealings {
 			case 'jettison':
 				return this.jettison(id, save, update.good, update.tons);
 			case 'scoop':
-				return this.scoop(id, save, update.good, update.tons);
+				return 'crate' in update
+					? this.grab(id, save, update.crate)
+					: this.scoop(id, save, update.good, update.tons);
 			case 'fish':
 				return this.fish(id, save);
 			case 'pay':
@@ -393,6 +403,21 @@ export class Dealings {
 			record: counted(save.record, { tonsJettisoned: out })
 		});
 		this.room.send(id, { type: 'jettisoned', good, tons: out });
+		this.room.jettison(id, good, cratesOf(out));
+	}
+
+	/** Takes a crate aboard whole, for the first pilot who reaches it. */
+	private grab(id: string, save: PilotSave, which: unknown): void {
+		const crate = this.room.crate(id, which);
+		if (!crate) return this.room.send(id, { type: 'missed' });
+		const { good, tons } = crate;
+		const fits = tons <= roomFor(save, good);
+		if (!fits || !this.room.due(id, 'scoop', GAP.scoop)) {
+			this.room.settle(id, crate, false);
+			return this.room.send(id, { type: 'scooped', good, tons: 0 });
+		}
+		this.room.settle(id, crate, true);
+		this.load(id, save, good, tons);
 	}
 
 	private scoop(id: string, save: PilotSave, good: unknown, tons: unknown): void {
@@ -400,12 +425,16 @@ export class Dealings {
 		if (tons > MOST_SCOOP || !this.room.due(id, 'scoop', GAP.scoop)) return;
 		const taken = Math.min(tons, roomFor(save, good));
 		if (taken <= 0) return this.room.send(id, { type: 'scooped', good, tons: 0 });
+		this.load(id, save, good, taken);
+	}
+
+	private load(id: string, save: PilotSave, good: GoodId, tons: number): void {
 		this.room.keep(id, {
 			...save,
-			cargo: { ...save.cargo, [good]: (save.cargo[good] ?? 0) + taken },
-			record: counted(save.record, { tonsScooped: taken })
+			cargo: { ...save.cargo, [good]: (save.cargo[good] ?? 0) + tons },
+			record: counted(save.record, { tonsScooped: tons })
 		});
-		this.room.send(id, { type: 'scooped', good, tons: taken });
+		this.room.send(id, { type: 'scooped', good, tons });
 	}
 
 	private fish(id: string, save: PilotSave): void {
