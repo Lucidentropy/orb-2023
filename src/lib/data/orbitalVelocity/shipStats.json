@@ -137,7 +137,7 @@
 		"acceleration": 95,
 		"turnRate": 0.6981,
 		"lean": 0.15,
-		"length": 240
+		"length": 660
 	},
 	"tanker": {
 		"maxSpeed": 240,
