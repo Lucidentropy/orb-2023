@@ -114,8 +114,8 @@ function dotSize({ shipClass }: ShipState): number {
 
 /**
  * Draws the radar around (`rx`, `ry`), with the ship in the middle and as far around it as the
- * system's edge is from the system's middle. Every ship is the same square until a ping has read it
- * and a scanner can tell what it is.
+ * system's edge is from the system's middle. Other players always have their own color. Every other
+ * ship is the same square until a ping has read it and a scanner can tell what it is.
  */
 export function drawRadar(
 	ctx: CanvasRenderingContext2D,
@@ -240,7 +240,7 @@ export function drawRadar(
 		if (noise() < flicker * 0.5 && !targeted) continue;
 		const half = scanMass && read ? dotSize(ship) : DOT_SIZE;
 		ctx.fillStyle = radarShip;
-		if (scanFaction && read && !trader) ctx.fillStyle = radarPlayer;
+		if (!trader) ctx.fillStyle = radarPlayer;
 		else if (scanFaction && read && faction) ctx.fillStyle = toHex(FACTIONS[faction].color);
 		if (hostile) ctx.fillStyle = palette.low;
 		ctx.fillRect(x - half, y - half, half * 2, half * 2);

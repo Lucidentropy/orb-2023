@@ -233,8 +233,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'faction-scanner',
 		group: 'electronics',
 		name: 'Faction scanner',
-		description:
-			'After a ping (R), colors ships on the radar by who they fly for. Other pilots are bright green.',
+		description: 'After a ping (R), colors ships on the radar by who they fly for.',
 		mass: 1,
 		price: 16000,
 		mount: null,

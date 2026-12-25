@@ -75,8 +75,27 @@ describe('Arrival announcements', () => {
 		assert.deepEqual(see([lefty]), ['Player has left the system']);
 		assert.deepEqual(see([]), [`${LEFTY} has left the system`]);
 	});
-	test('being there already, logging in or out and breaking up are not announced', () => {
-		const { arrivals, see } = watch();
+	test('players who are there already are named in one line, and named pilots are not', () => {
+		const { arrivals } = watch();
+		const names = { a: 'Ann', b: 'Bob', c: 'Cy' };
+		const players = Object.keys(names).map((id) => ship({ id }));
+		const arrive = (ships) => {
+			arrivals.clear();
+			arrivals.update([me, lefty, ...ships], 'me', (id) => names[id] ?? '');
+		};
+		arrive(players.slice(0, 1));
+		assert.deepEqual(arrivals.take(), ['Ann is already in this system']);
+		assert.deepEqual(arrivals.take(), []);
+		arrive(players);
+		assert.deepEqual(arrivals.take(), ['Ann, Bob and Cy are already in this system']);
+		arrive([]);
+		assert.deepEqual(arrivals.take(), []);
+		arrive(players);
+		arrivals.update([me, lefty, players[1]], 'me', (id) => names[id] ?? '');
+		assert.deepEqual(arrivals.take(), ['Bob is already in this system']);
+	});
+	test('logging in or out and breaking up are not announced', () => {
+		const { see } = watch();
 		assert.deepEqual(see([lefty]), []);
 		assert.deepEqual(see([lefty, still(player)]), []);
 		assert.deepEqual(see([lefty]), []);
@@ -84,8 +103,6 @@ describe('Arrival announcements', () => {
 			see([], (id) => id === lefty.id),
 			[]
 		);
-		arrivals.clear();
-		assert.deepEqual(see([player]), []);
 	});
 	test('someone who comes and goes before it could be shown is not mentioned', () => {
 		const { arrivals } = watch();

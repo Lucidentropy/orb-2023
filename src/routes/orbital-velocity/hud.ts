@@ -56,7 +56,7 @@ const TOKENS: Record<keyof HudPalette, [string, string]> = {
 	disabled: ['--game-disabled', '#9b9da1'],
 	radarShip: ['--game-radar-ship', '#a9bccf'],
 	radarObject: ['--game-radar-object', '#6d8fb8'],
-	radarPlayer: ['--game-radar-player', '#5dffb0']
+	radarPlayer: ['--game-radar-player', '#1fffe0']
 };
 
 /**

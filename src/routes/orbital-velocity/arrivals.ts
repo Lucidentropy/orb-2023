@@ -11,11 +11,18 @@ interface Pilot {
 	jumping: boolean;
 }
 
-/** Notices named pilots and other players jumping in and out, and keeps the news until it can be shown. */
+const listed = new Intl.ListFormat('en-GB');
+
+/**
+ * Notices which players are in a system on arrival, and named pilots and players jumping in and out
+ * after that, and keeps the news until it can be shown.
+ */
 export class Arrivals {
 	/** Those worth announcing who are in the system, or null until the first look around after arriving. */
 	private here: Map<string, Pilot> | null = null;
 	private news: { id: string; entered: boolean; text: string }[] = [];
+	/** The names of the players who were in the system first, until they've been told. */
+	private already = new Map<string, string>();
 
 	/** `nameOf` gives a player's name. `flownHere` is for ships that `left` is called for instead. */
 	update(
@@ -32,7 +39,13 @@ export class Arrivals {
 					: []
 			)
 		);
-		if (!here) return;
+		if (!here) {
+			for (const { id, name } of ships) {
+				const player = id !== ownId && name === undefined && nameOf(id);
+				if (player) this.already.set(id, player);
+			}
+			return;
+		}
 		for (const [id, { name, jumping }] of this.here)
 			if (jumping && !here.has(id)) this.entered(id, name);
 		for (const [id, { name, jumping }] of here) {
@@ -54,18 +67,26 @@ export class Arrivals {
 
 	/** Everything that hasn't been shown yet, oldest first. */
 	take(): string[] {
+		const names = [...this.already.values()];
 		const news = this.news.map(({ text }) => text);
+		if (names.length)
+			news.unshift(
+				`${listed.format(names)} ${names.length > 1 ? 'are' : 'is'} already in this system`
+			);
+		this.already.clear();
 		this.news = [];
 		return news;
 	}
 
 	clear(): void {
 		this.here = null;
+		this.already.clear();
 		this.news = [];
 	}
 
-	/** Drops the news that a ship came in. Returns whether there was any. */
+	/** Drops the news that a ship came in or was there already. Returns whether there was any. */
 	private forget(id: string): boolean {
+		if (this.already.delete(id)) return true;
 		const before = this.news.length;
 		this.news = this.news.filter((one) => one.id !== id || !one.entered);
 		return this.news.length < before;
