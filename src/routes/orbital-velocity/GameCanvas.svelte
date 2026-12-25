@@ -12,7 +12,7 @@
 	import type { PublicUser } from '$lib/types/auth';
 	import { afterPaint } from '$lib/client/afterPaint';
 	import { connectGame, type GameSocket, type GameSocketStatus } from '$lib/client/gameSocket';
-	import { ROCK_BREAKUP, ROCK_HITS } from '$lib/data/orbitalVelocity/asteroids';
+	import { ROCK_BREAKUP, ROCK_HITS, ROCK_KINDS } from '$lib/data/orbitalVelocity/asteroids';
 	import { ROCK_DUST } from '$lib/data/orbitalVelocity/effects';
 	import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 	import { NEW_PILOT, newShip, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
@@ -242,7 +242,8 @@
 	import { Flags } from './flags';
 	import BeaconWindow from './BeaconWindow.svelte';
 	import { Probes } from './probes';
-	import { lodeOf, npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
+	import { LODE_COLORS, lodeOf, MINING_SHIPS } from '$lib/data/orbitalVelocity/mining';
+	import { npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
 	import { PingRings } from './pingRings';
 	import { Found, passes, Pings } from './pings';
 	import { canSurvey, SURVEY, surveyText } from '$lib/data/orbitalVelocity/survey';
@@ -2834,8 +2835,13 @@
 			? SHIPS[shipClass].name
 			: other
 				? nameOf(other)
-				: (object?.name ?? (rock ? 'Asteroid' : 'Open space'));
+				: (object?.name ?? (rock ? rockName(rock) : 'Open space'));
 		if (items.length) spaceMenu = { x, y, title, items };
+	}
+
+	function rockName({ material, mixed }: Asteroid): string {
+		if (!effectsOf(ownShip).scoop) return 'Asteroid';
+		return [material, mixed].flatMap((id) => (id ? [ROCK_KINDS[id].name] : [])).join(' and ') || 'Asteroid';
 	}
 
 	/** What the radial menu offers, for things that are done less often. The most common come first. */
@@ -3771,7 +3777,7 @@
 	/** A rock the pilot broke up leaves something worth having, for a ship with a scoop. */
 	function mineRock(rock: Asteroid) {
 		const lode = effectsOf(ownShip).scoop && lodeOf(rock);
-		if (lode) crates.spill(rock, lode.good, lode.tons);
+		if (lode) crates.drop(rock, lode.good, lode.tons);
 	}
 
 	/** Moves the crates drifting about, and takes aboard the one the ship flew over. */
@@ -3781,7 +3787,10 @@
 		const ready = !port && !jump && !condition.derelict && now - scoopedAt > SCOOP_GAP_MS;
 		const room = (good: GoodId) => roomFor({ ship: ownShip, ...holdings }, good) - scooping;
 		const reach = lengthOf(me) / 2 + SCOOP_REACH;
-		const { taken, full } = crates.step(dt, ready ? me : null, reach, room);
+		const { x, y, vx, vy } = me;
+		const pull = effectsOf(ownShip).scoop;
+		const scooper = port || jump ? null : { x, y, vx, vy, reach, pull };
+		const { taken, full } = crates.step(dt, scooper, ready, room);
 		for (const { good, tons } of taken) {
 			scooping += tons;
 			scoopedAt = now;
@@ -3887,7 +3896,7 @@
 			return null;
 		if (searching.has(id)) return leadsSearch(id, ship) ? 'hunt' : null;
 		if (combat.isHostile(id) || combat.wingmateOf(id)) return null;
-		return ship.shipClass === 'miner' ? 'ore' : null;
+		return MINING_SHIPS.includes(ship.shipClass) ? 'ore' : null;
 	}
 
 	/** Moves every ping on, has other ships send theirs, and acts on whatever the waves go over. */
@@ -3934,7 +3943,7 @@
 					.filter(({ phase }) => pingLodes.has(phase))
 			: [];
 
-	/** Marks rocks with something in them: an open diamond for ore, a filled one for metals. */
+	/** Marks rocks with something in them: an open diamond for ore, a filled one for anything better. */
 	function drawLodes(
 		ctx: CanvasRenderingContext2D,
 		rocks: Asteroid[],
@@ -3943,7 +3952,6 @@
 		color: string
 	) {
 		ctx.save();
-		ctx.strokeStyle = ctx.fillStyle = color;
 		ctx.lineWidth = 1.5;
 		for (const rock of rocks) {
 			const [x, y] = onScreen(rock);
@@ -3955,7 +3963,9 @@
 			ctx.lineTo(x, top + 5);
 			ctx.lineTo(x - 5, top);
 			ctx.closePath();
-			if (lodeOf(rock)?.good === 'metals') ctx.fill();
+			const good = lodeOf(rock)?.good;
+			ctx.strokeStyle = ctx.fillStyle = (good && LODE_COLORS[good]) ?? color;
+			if (good !== 'ore') ctx.fill();
 			ctx.stroke();
 		}
 		ctx.restore();

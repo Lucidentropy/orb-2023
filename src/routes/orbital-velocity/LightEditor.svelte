@@ -1,21 +1,28 @@
 <script module lang="ts">
 	import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
-	import type { AsteroidField, StarSystem, SystemLight } from '$lib/types/orbitalVelocity';
+	import type { RockSettings, StarSystem, SystemLight } from '$lib/types/orbitalVelocity';
 
-	type Counts = AsteroidField['counts'];
-	const NO_ASTEROIDS: Counts = { large: 0, medium: 0, small: 0 };
-	const countsOf = ({ asteroids }: StarSystem) => ({ ...(asteroids?.counts ?? NO_ASTEROIDS) });
+	type Rocks = Required<RockSettings>;
+	const rocksOf = ({ asteroids }: StarSystem): Rocks | null =>
+		asteroids && {
+			counts: { ...asteroids.counts },
+			layers: { back: 1, level: 1, front: 1, ...asteroids.layers },
+			materials: { ...asteroids.materials }
+		};
 
 	/** What's in the files, as the systems themselves change while editing. */
-	const saved = $state<Record<string, { light: SystemLight; counts: Counts }>>(
+	const saved = $state<Record<string, { light: SystemLight; rocks: Rocks | null }>>(
 		Object.fromEntries(
-			SYSTEMS.map((system) => [system.id, { light: system.light, counts: countsOf(system) }])
+			SYSTEMS.map((system) => [system.id, { light: system.light, rocks: rocksOf(system) }])
 		)
 	);
 </script>
 
 <script lang="ts">
-	import { ASTEROID_COUNTS } from '$lib/data/orbitalVelocity/asteroids';
+	import { ASTEROID_COUNTS, ASTEROID_LAYER_AMOUNTS } from '$lib/data/orbitalVelocity/asteroids';
+	import { ASTEROID_SETUPS, rocksFrom, setupOf } from '$lib/data/orbitalVelocity/asteroidSetups';
+	import type { AsteroidSetupId } from '$lib/types/orbitalVelocity';
+	import type { NumberControl } from '$lib/data/orbitalVelocity/tuning';
 	import { isSun } from '$lib/data/orbitalVelocity/phenomena';
 	import { LIGHT_NUMBERS } from '$lib/data/orbitalVelocity/lighting';
 	import { saveTuning } from './saveTuning';
@@ -27,7 +34,7 @@
 		system: StarSystem;
 		/** Called when a control is let go, so the keys fly the ship again. */
 		onrelease: () => void;
-		/** Called when the number of asteroids has changed. */
+		/** Called when the asteroids have changed. */
 		onasteroids: () => void;
 		/** Shown in the Codex rather than at the side of the game. */
 		inline?: boolean;
@@ -36,21 +43,32 @@
 	let { system, onrelease, onasteroids, inline = false }: Props = $props();
 
 	let light = $derived(system.light);
-	let counts = $derived(countsOf(system));
+	let rocks = $derived(rocksOf(system));
+	let setup = $derived(rocks && setupOf(rocks));
 	let starless = $derived(!system.objects.some(isSun));
-	let changed = $derived(JSON.stringify({ light, counts }) !== JSON.stringify(saved[system.id]));
-	const sizes = Object.entries(ASTEROID_COUNTS) as [
-		keyof Counts,
-		(typeof ASTEROID_COUNTS)['large']
-	][];
+	let changed = $derived(JSON.stringify({ light, rocks }) !== JSON.stringify(saved[system.id]));
+	const sliders: { part: 'counts' | 'layers'; id: string; control: NumberControl }[] = [
+		...Object.entries(ASTEROID_COUNTS).map(([id, control]) => ({
+			part: 'counts' as const,
+			id,
+			control
+		})),
+		...Object.entries(ASTEROID_LAYER_AMOUNTS).map(([id, control]) => ({
+			part: 'layers' as const,
+			id,
+			control
+		}))
+	];
+	const valueOf = (from: Rocks, part: 'counts' | 'layers', id: string) =>
+		(from[part] as Record<string, number>)[id];
 
 	/** Earlier settings, for Undo, newest last. A slider's whole drag counts as one step. */
-	let history = $state.raw<{ light: SystemLight; counts: Counts }[]>([]);
+	let history = $state.raw<{ light: SystemLight; rocks: Rocks | null }[]>([]);
 	let lastStep = 0;
 
 	function remember() {
 		const now = performance.now();
-		if (now - lastStep > 600) history = [...history.slice(-49), $state.snapshot({ light, counts })];
+		if (now - lastStep > 600) history = [...history.slice(-49), $state.snapshot({ light, rocks })];
 		lastStep = now;
 	}
 
@@ -60,7 +78,7 @@
 		history = history.slice(0, -1);
 		lastStep = 0;
 		change(last.light, false);
-		scatter(last.counts, false);
+		scatter(last.rocks, false);
 		onrelease();
 	}
 
@@ -72,28 +90,29 @@
 	}
 
 	/** Only scattered again once the slider is let go, as that takes a moment. */
-	function scatter(next: Counts, undoable = true) {
-		if (undoable && JSON.stringify(next) !== JSON.stringify(counts)) remember();
-		counts = next;
-		if (!system.asteroids) return;
-		if (JSON.stringify(system.asteroids.counts) === JSON.stringify(next)) return;
-		system.asteroids.counts = { ...next };
+	function scatter(next: Rocks | null, undoable = true) {
+		if (undoable && JSON.stringify(next) !== JSON.stringify(rocks)) remember();
+		if (!system.asteroids || !next) return;
+		const same = JSON.stringify(rocksOf(system)) === JSON.stringify(next);
+		rocks = next;
+		if (same) return;
+		Object.assign(system.asteroids, $state.snapshot(next));
 		onasteroids();
 	}
 
 	async function save() {
 		const { id } = system;
-		const sent = { light, counts };
-		await saveTuning('lighting', { id, light, asteroids: counts });
+		const sent = { light, rocks };
+		await saveTuning('lighting', { id, light, asteroids: rocks });
 		saved[id] = sent;
 	}
 
 	function reset() {
-		const { light, counts } = $state.snapshot(saved[system.id]) as (typeof saved)[string];
+		const { light, rocks } = $state.snapshot(saved[system.id]) as (typeof saved)[string];
 		remember();
 		lastStep = 0;
 		change(light, false);
-		scatter(counts, false);
+		scatter(rocks, false);
 	}
 </script>
 
@@ -155,18 +174,36 @@
 		onchange={(strength) => change({ strength })}
 		{onrelease}
 	/>
-	{#if system.asteroids}
-		{#each sizes as [size, control] (size)}
+	{#if rocks}
+		<label class="flex flex-col gap-1 text-white">
+			Asteroids
+			<select
+				class="game-field"
+				value={setup ?? ''}
+				onchange={(e) => {
+					const picked = e.currentTarget.value;
+					if (picked) scatter(rocksFrom(picked as AsteroidSetupId, 'many') as Rocks);
+					onrelease();
+				}}
+			>
+				{#if !setup}<option value="">Its own</option>{/if}
+				{#each Object.entries(ASTEROID_SETUPS) as [id, { name }] (id)}
+					<option value={id}>{name}</option>
+				{/each}
+			</select>
+		</label>
+		{#each sliders as { part, id, control } (id)}
 			<TuneSlider
-				id="asteroids-{size}"
+				id="asteroids-{id}"
 				{control}
-				value={counts[size]}
+				value={valueOf(rocks, part, id)}
 				onchange={(value) => {
+					if (!rocks) return;
 					remember();
-					counts = { ...counts, [size]: value };
+					rocks = { ...rocks, [part]: { ...rocks[part], [id]: value } };
 				}}
 				onrelease={() => {
-					scatter(counts);
+					scatter(rocks);
 					onrelease();
 				}}
 			/>

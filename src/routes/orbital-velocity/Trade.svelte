@@ -1,8 +1,11 @@
 <script lang="ts">
+	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS, tradeAt } from '$lib/data/orbitalVelocity/goods';
+	import { MINERS } from '$lib/data/orbitalVelocity/mining';
 	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
 	import type {
 		CargoGroupId,
+		FactionId,
 		GoodId,
 		MarketPrice,
 		PilotHoldings,
@@ -29,9 +32,10 @@
 		/** Buys tons, or sells them when it's below 0. */
 		ontrade: (good: GoodId, tons: number) => void;
 		ship: ShipClassId;
+		faction: FactionId | null;
 	}
 
-	let { prices, holdings, specialty, room, ontrade, ship }: Props = $props();
+	let { prices, holdings, specialty, room, ontrade, ship, faction }: Props = $props();
 
 	/** Tons per trade. 0 is as many as can be bought or sold. */
 	let amount = $state(1);
@@ -122,13 +126,17 @@
 					<span class="w-20 text-right text-orb-muted tabular-nums">
 						{held ? `${held} t held` : 'None held'}
 					</span>
-					<span class="flex gap-2">
-						<button
-							class="game-btn-secondary game-btn-small"
-							disabled={!buy}
-							title={buy ? `${buy} t for ${formatCredits(tradeAt(price, buy).credits)}` : undefined}
-							onclick={() => ontrade(price.good, buy)}>Buy</button
-						>
+					<span class="flex min-w-32 justify-end gap-2">
+						{#if !good.mined}
+							<button
+								class="game-btn-secondary game-btn-small"
+								disabled={!buy}
+								title={buy
+									? `${buy} t for ${formatCredits(tradeAt(price, buy).credits)}`
+									: undefined}
+								onclick={() => ontrade(price.good, buy)}>Buy</button
+							>
+						{/if}
 						<button
 							class="game-btn-secondary game-btn-small"
 							disabled={!sell}
@@ -141,6 +149,11 @@
 				</li>
 			{/each}
 		</ul>
+		{#if faction === MINERS.faction}
+			<p class="m-0 text-orb-muted">
+				{FACTIONS[faction].name} pays well for minerals, and thinks more of you for every load.
+			</p>
+		{/if}
 		{#if trader}
 			<p class="m-0 text-orb-muted">
 				{CREW[trader].name} is with you: {bonusText(trader, holdings.crew.days[trader] ?? 0)}. That

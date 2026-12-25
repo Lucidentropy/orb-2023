@@ -1,11 +1,4 @@
-import { hashText } from '$lib/orbitalVelocity/random';
-import type {
-	Asteroid,
-	GoodId,
-	PingStats,
-	SavedShip,
-	ShipClassId
-} from '$lib/types/orbitalVelocity';
+import type { PingStats, SavedShip, ShipClassId } from '$lib/types/orbitalVelocity';
 import { effectsOf } from './outfits';
 import { SHIPS } from './ships';
 
@@ -48,16 +41,3 @@ export function pingOf(ship: Pick<SavedShip, 'shipClass' | 'mounts' | 'outfits'>
 /** The ping of a ship nobody is playing. */
 export const npcPing = (shipClass: ShipClassId, ore: boolean): PingStats =>
 	stats(shipClass, 0, PING.rest, ore);
-
-/** What breaking a rock leaves for a ship with a scoop: how often, how often it's metals, and the most tons. */
-const ROCK_YIELD = { chance: 0.45, metals: 0.25, most: 3 };
-
-/** What's in a rock, if anything. It's always the same for the same rock, so a ping can find it first. */
-export function lodeOf({ phase }: Pick<Asteroid, 'phase'>): { good: GoodId; tons: number } | null {
-	const roll = (what: string) => (hashText(`${phase}:${what}`) % 10007) / 10007;
-	if (roll('lode') >= ROCK_YIELD.chance) return null;
-	return {
-		good: roll('good') < ROCK_YIELD.metals ? 'metals' : 'ore',
-		tons: 1 + Math.floor(roll('tons') * ROCK_YIELD.most)
-	};
-}

@@ -758,15 +758,51 @@ export type OvShipsMessage = {
 	})[];
 };
 
-export type AsteroidSize = 'large' | 'medium' | 'small';
+export type AsteroidSize = 'huge' | 'large' | 'medium' | 'small';
 
-export type AsteroidMaterial = 'stone' | 'brown' | 'rust' | 'carbon' | 'ice';
+export type AsteroidMaterial =
+	| 'stone'
+	| 'brown'
+	| 'rust'
+	| 'carbon'
+	| 'ice'
+	| 'metal'
+	| 'copper'
+	| 'crystal';
+
+export type AsteroidStyle = 'lumpy' | 'smooth' | 'faceted' | 'double' | 'slab' | 'long';
+
+export interface RockKind {
+	name: string;
+	gloss: number;
+	tough: number;
+	styles: AsteroidStyle[];
+}
+
+export type AsteroidLayerId = 'back' | 'level' | 'front';
+
+export type AsteroidSetupId =
+	| 'mixed'
+	| 'stony'
+	| 'iron'
+	| 'copper'
+	| 'coal'
+	| 'icy'
+	| 'crystal'
+	| 'boulders'
+	| 'rubble'
+	| 'thick'
+	| 'distant'
+	| 'passing';
+
+export type RockSettings = Pick<AsteroidField, 'counts' | 'materials' | 'layers'>;
 
 /** A system's asteroids. The same settings always give the same field. */
 export interface AsteroidField {
 	seed: number;
-	/** How many of each size to scatter over the system. */
+	/** How many of each size to scatter over the system, before `layers`. */
 	counts: Record<AsteroidSize, number>;
+	layers?: Record<AsteroidLayerId, number>;
 	/** Keeps them between two distances from the middle, in pixels. Anywhere if left out. */
 	belt?: [number, number];
 	/** Relative share of each material. Ones left out don't appear. */
@@ -781,6 +817,7 @@ export interface AsteroidClass {
 	radius: [number, number];
 	/** Different shapes to generate. Asteroids of the class share them, each with its own size, spin and color. */
 	shapes: number;
+	styles: AsteroidStyle[];
 	/** Icosphere subdivisions. Each step has four times the triangles. */
 	detail: number;
 	/** Height of the large lumps, as a share of the radius. */
@@ -804,6 +841,9 @@ export interface Asteroid {
 	spin: number;
 	phase: number;
 	color: [number, number, number];
+	material?: AsteroidMaterial;
+	mixed?: AsteroidMaterial;
+	vein?: LinearColor;
 	/** How far it moves for each pixel the ship does. Only rocks at 1, the default, can be hit. */
 	depth?: number;
 }
@@ -1050,6 +1090,8 @@ export type WeaponId =
 	| 'mine'
 	| 'mining-laser'
 	| 'mining-turret'
+	| 'heavy-mining-laser'
+	| 'heavy-mining-turret'
 	| 'breaching-charge'
 	| 'repulsor'
 	| 'hornet'
@@ -1508,6 +1550,8 @@ export type OutfitId =
 	| 'mine-layer'
 	| 'mining-laser'
 	| 'mining-turret'
+	| 'heavy-mining-laser'
+	| 'heavy-mining-turret'
 	| 'breaching-charges'
 	| 'repulsor'
 	| 'reactive-armor'
@@ -1561,6 +1605,7 @@ export type OutfitId =
 	| 'ping-capacitor'
 	| 'ore-pinger'
 	| 'cargo-scoop'
+	| 'bulk-scoop'
 	| 'fishing-rig'
 	| 'signal-filter'
 	| 'boarding-crew'
@@ -1647,8 +1692,8 @@ export interface OutfitEffects {
 	pingRest?: number;
 	/** Pings mark the rocks that have ore in them. */
 	pingOre?: boolean;
-	/** Picks up what broken rocks leave behind. */
-	scoop?: boolean;
+	/** Rocks the ship breaks leave what's in them, which it pulls in from this many pixels off its hull. */
+	scoop?: number;
 	/** X casts a line to fish in space. */
 	fishing?: boolean;
 	/** The share of a system's sensor interference this takes away, 0 to 1. */
@@ -2303,8 +2348,20 @@ export type CombatRecord =
 	| 'downed'
 	| 'lost';
 
-/** The goods every market deals in. */
-export type GoodId =
+/** What's only ever mined. Ports buy these and don't sell them. */
+export type MineralId =
+	| 'copper'
+	| 'titanium'
+	| 'helium'
+	| 'earths'
+	| 'gemstones'
+	| 'platinum'
+	| 'voidglass';
+
+export type GoodId = TradeGoodId | MineralId;
+
+/** The goods that are bought as well as sold, which missions and freighters carry. */
+export type TradeGoodId =
 	| 'food'
 	| 'water'
 	| 'textiles'
@@ -2335,6 +2392,7 @@ export interface Good {
 	description: string;
 	/** Factions whose patrols fine a pilot they find carrying it. Only a few ports deal in it. */
 	illegal?: FactionId[];
+	mined?: boolean;
 }
 
 /** How a port's price for a good compares to the usual one: low where it's made, high where it's wanted. */

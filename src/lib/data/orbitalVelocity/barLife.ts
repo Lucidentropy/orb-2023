@@ -107,7 +107,8 @@ function runsNear(systems: StarSystem[], now: number): Run[] {
 		for (const port of system.objects)
 			for (const [id, level] of Object.entries(marketOf(port))) {
 				const good = id as GoodId;
-				if (isContraband(good, system.faction) || GOODS[good].illegal) continue;
+				if (isContraband(good, system.faction) || GOODS[good].illegal || GOODS[good].mined)
+					continue;
 				const quote = { system, port, price: priceOf(good, level, priceShift(port, good, now)) };
 				if (quote.price < (cheapest.get(good)?.price ?? Infinity)) cheapest.set(good, quote);
 				if (quote.price > (dearest.get(good)?.price ?? 0)) dearest.set(good, quote);

@@ -17,6 +17,7 @@ import {
 	standingAfter
 } from '$lib/data/orbitalVelocity/record';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
+import { MINERS } from '$lib/data/orbitalVelocity/mining';
 import { GAME_RULES } from '$lib/data/orbitalVelocity/gameRules';
 import {
 	afterSwap,
@@ -40,7 +41,7 @@ import { withDeeds } from '$lib/data/orbitalVelocity/deeds';
 import { isLetter, newMail, withLetter, withMail } from '$lib/data/orbitalVelocity/mail';
 import { mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
-import { discountAt } from '$lib/data/orbitalVelocity/law';
+import { discountAt, portFaction } from '$lib/data/orbitalVelocity/law';
 import {
 	barOffersAt,
 	boardingOfferFor,
@@ -119,6 +120,7 @@ import type {
 	AnomalyId,
 	CrewBook,
 	Gateway,
+	GoodId,
 	LicenseId,
 	MissionNews,
 	MissionOffer,
@@ -710,6 +712,16 @@ export const orbitalVelocity = {
 			sendHires(id, account, pilot);
 		}
 
+		function thanked(
+			standing: PilotSave['standing'],
+			port: SystemObject,
+			good: GoodId,
+			credits: number
+		): PilotSave['standing'] {
+			if (!GOODS[good].mined || portFaction(port) !== MINERS.faction) return standing;
+			return shiftStanding(standing, MINERS.faction, credits / MINERS.perPoint);
+		}
+
 		function trade(id: string, account: Account, good: unknown, tons: unknown): void {
 			const pilot = pilots.get(id);
 			const port = pilot && portOf(pilot);
@@ -722,6 +734,8 @@ export const orbitalVelocity = {
 			if (!quote) return refuse(id, `Nobody here deals in ${GOODS[good].name.toLowerCase()}`);
 			const held = save.cargo[good] ?? 0;
 			if (tons > 0) {
+				if (GOODS[good].mined)
+					return refuse(id, `They only buy ${GOODS[good].name.toLowerCase()} here`);
 				const free = roomFor(save, good);
 				if (tons > free) return refuse(id, `Needs ${tons - free} t more space`);
 				if (quote.credits > save.credits)
@@ -753,7 +767,8 @@ export const orbitalVelocity = {
 				credits: save.credits + (tons > 0 ? -credits : credits),
 				cargo,
 				crew,
-				record
+				record,
+				standing: thanked(save.standing, port, good, credits)
 			});
 			sendPrices(port);
 		}

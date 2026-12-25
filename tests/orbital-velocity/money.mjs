@@ -14,7 +14,9 @@ const { canCarry, OUTFITS, readFit } = await data('outfits');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { cantBuyOutfit, cantBuyShip, LICENSES, techOf } = await data('prices');
 const { SHIPS } = await data('ships');
-const { findSystem } = await data('systems/index');
+const { factionOf } = await data('regions');
+const { MINERS } = await data('mining');
+const { findSystem, SYSTEMS } = await data('systems/index');
 const { Markets } = await server('ovMarkets');
 const { orbitalVelocity } = await server('orbitalVelocity');
 const { paidForDay } = await server('ovDealings');
@@ -247,6 +249,22 @@ describe('Trading', () => {
 		for (const tons of [0, 0.5, NaN, '3', 1e9]) say('trade', { good, tons });
 		const save = saved();
 		assert.deepEqual([save.credits, save.cargo], [Math.floor(low), {}]);
+	});
+	test('minerals are only ever sold, and the miners like whoever brings them', async () => {
+		const shoal = SYSTEMS.find(
+			(system) =>
+				factionOf(system) === MINERS.faction && system.objects.some((port) => marketOf(port).copper)
+		);
+		const port = shoal.objects.find((one) => marketOf(one).copper);
+		const cargo = { copper: 30 };
+		const { say, refused, saved } = await join({ cargo, system: shoal.id, landed: port.id });
+		say('trade', { good: 'copper', tons: 1 });
+		assert.equal(refused().length, 1);
+		say('trade', { good: 'copper', tons: -30 });
+		const save = saved();
+		assert.ok(save.credits > NEW_PILOT.credits + 30 * GOODS.copper.base);
+		const before = NEW_PILOT.standing[MINERS.faction] ?? 0;
+		assert.ok(save.standing[MINERS.faction] > before);
 	});
 	test('trading moves the price, which comes halfway back in four hours', async () => {
 		const markets = new Markets(true);

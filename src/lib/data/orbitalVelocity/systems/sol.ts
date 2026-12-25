@@ -1,5 +1,5 @@
 import type { StarSystem } from '$lib/types/orbitalVelocity';
-import { savedCounts } from '../asteroids';
+import { savedRocks } from '../asteroidSetups';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
 import { placeStation, type StationPlace } from '../stations';
@@ -54,8 +54,10 @@ export const SOL_SYSTEM: StarSystem = {
 	},
 	asteroids: {
 		seed: 6100,
-		counts: savedCounts(sol) ?? { large: 10, medium: 120, small: 420 },
-		materials: { stone: 2, brown: 1, carbon: 2, ice: 0.2 },
+		...(savedRocks(sol) ?? {
+			counts: { huge: 0, large: 14, medium: 160, small: 520 },
+			materials: { stone: 2, brown: 1, carbon: 2, ice: 0.2, metal: 0.5 }
+		}),
 		belt: [2030, 2400]
 	}
 };

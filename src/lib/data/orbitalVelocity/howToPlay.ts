@@ -1,5 +1,5 @@
 import { CREW_IDS } from './crew';
-import { formatCredits, GOOD_IDS, GOODS, MARKET } from './goods';
+import { formatCredits, GOODS, MARKET, TRADE_GOODS } from './goods';
 import { FLEET } from './hangar';
 import { ESCORTS } from './hiredEscorts';
 import { RATINGS } from './law';
@@ -107,7 +107,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		id: 'trading',
 		title: 'Trading',
 		text: [
-			`There are ${GOOD_IDS.length} goods, from water at around ${formatCredits(GOODS.water.base)} a ton to stimulants at around ${formatCredits(GOODS.stims.base)}. A port sells some cheap and pays well for others, and most ports deal in only part of the list. Buy where the price says low and sell where it says high.`
+			`There are ${TRADE_GOODS.length} goods, from water at around ${formatCredits(GOODS.water.base)} a ton to stimulants at around ${formatCredits(GOODS.stims.base)}. A port sells some cheap and pays well for others, and most ports deal in only part of the list. Buy where the price says low and sell where it says high.`
 		],
 		points: [
 			[
@@ -128,7 +128,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Mining',
-				'With an ore scoop fitted, you can break asteroids and fly over what comes out. A mining laser makes it much quicker.'
+				'Fit an ore scoop, then break asteroids and fly close. What was in them drops out and gets pulled into your hold. Without a scoop you only get gravel. A mining laser makes it much quicker, and an ore pinger tells you which rocks are worth it. Ports only buy the rarer minerals, they never sell them, and the Shoals Cooperative in the Far Shoals pays best and likes you for it.'
 			]
 		]
 	},

@@ -768,6 +768,29 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: 'mining-turret',
 		effects: {}
 	},
+	'heavy-mining-laser': {
+		id: 'heavy-mining-laser',
+		group: 'tools',
+		name: 'Heavy mining laser',
+		description:
+			'About three mining lasers’ worth of cutting in one housing. It’s for ships that do nothing else.',
+		mass: 10,
+		price: 95000,
+		mount: 'gun',
+		weapon: 'heavy-mining-laser',
+		effects: {}
+	},
+	'heavy-mining-turret': {
+		id: 'heavy-mining-turret',
+		group: 'tools',
+		name: 'Heavy mining turret',
+		description: 'A heavy mining laser on a turntable. It finds the nearest big rock on its own.',
+		mass: 16,
+		price: 160000,
+		mount: 'turret',
+		weapon: 'heavy-mining-turret',
+		effects: {}
+	},
 	'breaching-charges': {
 		id: 'breaching-charges',
 		group: 'launchers',
@@ -1377,7 +1400,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'tools',
 		name: 'Ore pinger',
 		description:
-			'Tunes the radar ping to rock. It still picks up ships, and for a while after it the rocks worth breaking are marked: an open diamond for ore, a filled one for metals. You need an ore scoop to pick any of it up.',
+			'Tunes the radar ping to rock. It still picks up ships, and for a while after it the rocks worth breaking are marked: an open diamond for ore, a filled one for anything better, in its own color. You need an ore scoop to pick any of it up.',
 		mass: 2,
 		price: 14000,
 		mount: null,
@@ -1389,12 +1412,24 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'tools',
 		name: 'Ore scoop',
 		description:
-			'Rocks you break leave ore and metals drifting. Fly over them and they go in the hold. Without one, the pieces are too small to catch.',
+			'Rocks you break drop whatever was in them, and it’s pulled into the hold when you’re close. Without one it’s all just gravel.',
 		mass: 3,
 		price: 12000,
 		mount: null,
 		weapon: null,
-		effects: { scoop: true }
+		effects: { scoop: 240 }
+	},
+	'bulk-scoop': {
+		id: 'bulk-scoop',
+		group: 'tools',
+		name: 'Bulk scoop',
+		description:
+			'An ore scoop for big ships. It pulls in what falls out of rocks from three times as far, so the ship can stay where it is.',
+		mass: 10,
+		price: 60000,
+		mount: null,
+		weapon: null,
+		effects: { scoop: 720 }
 	},
 	'fishing-rig': {
 		id: 'fishing-rig',
@@ -1918,7 +1953,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		pingPower: 0,
 		pingRest: 1,
 		pingOre: false,
-		scoop: false,
+		scoop: 0,
 		fishing: false,
 		clearsInterference: 0,
 		boarding: 0,
@@ -1965,7 +2000,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.pingPower += effects.pingPower ?? 0;
 		all.pingRest *= effects.pingRest ?? 1;
 		all.pingOre ||= effects.pingOre ?? false;
-		all.scoop ||= effects.scoop ?? false;
+		all.scoop = Math.max(all.scoop, effects.scoop ?? 0);
 		all.fishing ||= effects.fishing ?? false;
 		all.clearsInterference = Math.max(all.clearsInterference, effects.clearsInterference ?? 0);
 		all.boarding += effects.boarding ?? 0;

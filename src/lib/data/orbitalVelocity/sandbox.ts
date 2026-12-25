@@ -123,7 +123,7 @@ export function sandboxRocks({
 }: Pick<SandboxScene, 'rocks' | 'asteroids'>): AsteroidField | null {
 	const placed = Object.values(rocks);
 	if (!placed.length) return asteroids;
-	return { seed: 5, counts: { large: 1, medium: 1, small: 1 }, materials: {}, placed };
+	return { seed: 5, counts: { huge: 0, large: 1, medium: 1, small: 1 }, materials: {}, placed };
 }
 
 /**

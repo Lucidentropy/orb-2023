@@ -254,6 +254,21 @@ const ASTEROIDS: Record<AsteroidMaterial, { name: string; description: string; r
 		name: 'Icy asteroid',
 		description: 'Dirty ice, left over from the cold end of a system.',
 		radius: 96
+	},
+	metal: {
+		name: 'Metal asteroid',
+		description: 'Bare iron and nickel, melted smooth. Hard to cut and worth it.',
+		radius: 100
+	},
+	copper: {
+		name: 'Copper asteroid',
+		description: 'So much copper that it has gone green.',
+		radius: 104
+	},
+	crystal: {
+		name: 'Crystal asteroid',
+		description: 'Mostly gemstones nobody has cut yet.',
+		radius: 108
 	}
 };
 
@@ -377,7 +392,8 @@ function asteroids(): SpaceObject[] {
 				axis: [0.25, 0.9, 0.35],
 				spin: 0.12,
 				phase: shape,
-				color: ASTEROID_MATERIALS[id]
+				color: ASTEROID_MATERIALS[id],
+				material: id
 			},
 			width: radius * 2,
 			height: radius * 2
@@ -415,7 +431,12 @@ export function objectLine(withAsteroids: boolean) {
 		classes: savedClasses({}),
 		sky: HOME_SYSTEM.sky,
 		asteroids: placed.length
-			? { seed: 5, counts: { large: placed.length, medium: 0, small: 0 }, materials: {}, placed }
+			? {
+					seed: 5,
+					counts: { huge: 0, large: placed.length, medium: 0, small: 0 },
+					materials: {},
+					placed
+				}
 			: null
 	};
 	return { slots, length, system };

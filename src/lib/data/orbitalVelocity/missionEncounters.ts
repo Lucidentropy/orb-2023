@@ -8,7 +8,7 @@ import type {
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
-import { GOOD_IDS, GOODS } from './goods';
+import { GOODS, TRADE_GOODS } from './goods';
 import { CLASS_WORK } from './missionClasses';
 import {
 	boardTime,
@@ -119,7 +119,7 @@ function hotCargo(
 ) {
 	const work = CLASS_WORK[sizeClass];
 	const to = pick(random, places);
-	const good = pick(random, GOOD_IDS);
+	const good = pick(random, TRADE_GOODS);
 	const name = GOODS[good].name.toLowerCase();
 	const tons = tonsFor(random, work);
 	const hunter = pick(random, OUTLAW_NAMES);
@@ -291,7 +291,7 @@ export function shipOfferFor(
 			jumps: to.jumps
 		});
 	}
-	const good = pick(random, GOOD_IDS);
+	const good = pick(random, TRADE_GOODS);
 	const name = GOODS[good].name.toLowerCase();
 	const tons = 2 + Math.floor(random() * 10);
 	return offerOf({
@@ -332,7 +332,7 @@ export function boardingOfferFor(
 	const id = `boarded:${shipId}:${day}`;
 	const crew = Math.max(1, Math.min(8, Math.round(SHIPS[shipClass].stats.length / 40)));
 	const freight = Math.max(1, Math.min(25, Math.round(SHIPS[shipClass].specs.cargo / 6) || 2));
-	const good = pick(random, GOOD_IDS);
+	const good = pick(random, TRADE_GOODS);
 	const name = GOODS[good].name.toLowerCase();
 	if (hostile) {
 		// Prisoners go to whoever keeps order nearby, who thinks well of the pilot for it.

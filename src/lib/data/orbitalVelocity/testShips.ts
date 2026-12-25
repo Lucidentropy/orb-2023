@@ -115,16 +115,16 @@ export const TEST_SHIPS: TestShip[] = [
 	{
 		id: 'mining-rig',
 		name: 'Mining rig',
-		purpose: 'A miner with mining lasers and turrets, for breaking up rocks.',
+		purpose: 'A miner with mining lasers and turrets and an ore scoop, for breaking up rocks.',
 		shipClass: 'miner',
 		gun: ['mining-laser'],
 		turret: ['mining-turret'],
 		outfits: [
 			'extra-racking',
 			'hull-plating',
-			'fuel-tank',
+			'cargo-scoop',
+			'ore-pinger',
 			'nav-computer',
-			'mass-scanner',
 			'area-map'
 		]
 	},

@@ -12,8 +12,10 @@ import { SPAWN_STANCES, readSpawnCommands } from '$lib/data/orbitalVelocity/spaw
 import {
 	ASTEROID_CLASSES,
 	ASTEROID_MATERIALS,
-	readAsteroidCounts
+	readAsteroidCounts,
+	readAsteroidLayers
 } from '$lib/data/orbitalVelocity/asteroids';
+import { ASTEROID_SETUPS, rocksFrom } from '$lib/data/orbitalVelocity/asteroidSetups';
 import { readDefenses } from '$lib/data/orbitalVelocity/defenses';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { readSystemLight } from '$lib/data/orbitalVelocity/lighting';
@@ -83,6 +85,7 @@ import type {
 	AnomalyId,
 	Asteroid,
 	AsteroidMaterial,
+	AsteroidSetupId,
 	FactionId,
 	Mission,
 	MissionOffer,
@@ -308,8 +311,16 @@ function changedShip(ship: SandboxShip, change: Values): SandboxShip {
 
 /** A rock in one of the shapes that suit its size, picked by `count`. */
 function newRock(count: number, given: Values): Asteroid {
-	onlyKeys(given, ['type', 'radius', 'x', 'y', 'spin', 'axis']);
-	const { type, radius: size = 80, x = 0, y = 0, spin = 0.12, axis = [0.25, 0.9, 0.35] } = given;
+	onlyKeys(given, ['type', 'mixed', 'radius', 'x', 'y', 'spin', 'axis']);
+	const {
+		type,
+		mixed,
+		radius: size = 80,
+		x = 0,
+		y = 0,
+		spin = 0.12,
+		axis = [0.25, 0.9, 0.35]
+	} = given;
 	const radius = numberOf('radius', size, 6, 400);
 	const { large, medium, small } = ASTEROID_CLASSES;
 	const [first, shapes] =
@@ -320,6 +331,11 @@ function newRock(count: number, given: Values): Asteroid {
 				: [large.shapes + medium.shapes, small.shapes];
 	if (!Array.isArray(axis) || axis.length !== 3 || !axis.some(Number))
 		return refuse('"axis" has to be three numbers');
+	const material = oneOf('rock', type, ASTEROID_MATERIALS) as AsteroidMaterial;
+	const second =
+		mixed === undefined || mixed === null
+			? null
+			: (oneOf('rock', mixed, ASTEROID_MATERIALS) as AsteroidMaterial);
 	return {
 		x: placeOf('x', x),
 		y: placeOf('y', y),
@@ -328,7 +344,9 @@ function newRock(count: number, given: Values): Asteroid {
 		axis: axis.map(Number) as Asteroid['axis'],
 		spin: numberOf('spin', spin, -10, 10),
 		phase: count,
-		color: ASTEROID_MATERIALS[oneOf('rock', type, ASTEROID_MATERIALS) as AsteroidMaterial]
+		color: ASTEROID_MATERIALS[material],
+		material,
+		...(second && { mixed: second, vein: ASTEROID_MATERIALS[second] })
 	};
 }
 
@@ -557,11 +575,20 @@ function change(scene: SandboxScene, command: Values): void {
 	else if (id in scene.objects)
 		scene.objects[id] = changedEntry(scene, id, scene.objects[id], changes);
 	else {
-		const { x, y, radius, spin, axis, color, phase } = scene.rocks[id];
+		const { x, y, radius, spin, axis, color, phase, material, mixed } = scene.rocks[id];
 		const type = Object.entries(ASTEROID_MATERIALS).find(
 			([, one]) => String(one) === String(color)
 		);
-		scene.rocks[id] = newRock(phase, { type: type?.[0], x, y, radius, spin, axis, ...changes });
+		scene.rocks[id] = newRock(phase, {
+			type: material ?? type?.[0],
+			mixed,
+			x,
+			y,
+			radius,
+			spin,
+			axis,
+			...changes
+		});
 	}
 }
 
@@ -634,7 +661,12 @@ function setting(scene: SandboxScene, command: Values): void {
 	if (sky !== undefined) scene.sky = readSky(merged(scene.sky, sky, emptySandbox().sky));
 	if (asteroids === null) scene.asteroids = null;
 	else if (isObject(asteroids)) {
-		const { seed = 5, materials = { stone: 1 }, counts } = asteroids;
+		const { seed = 5, setup, layers } = asteroids;
+		const ready =
+			setup === undefined
+				? null
+				: rocksFrom(oneOf('asteroid setup', setup, ASTEROID_SETUPS) as AsteroidSetupId, 'many');
+		const { materials = ready?.materials ?? { stone: 1 }, counts = ready?.counts } = asteroids;
 		if (!isObject(materials)) return refuse('"materials" has to be an object');
 		for (const [material, share] of Object.entries(materials))
 			numberOf(oneOf('rock', material, ASTEROID_MATERIALS), share, 0, 100);
@@ -642,7 +674,10 @@ function setting(scene: SandboxScene, command: Values): void {
 			seed: numberOf('seed', seed, 0, 2 ** 31),
 			counts:
 				readAsteroidCounts(counts) ??
-				refuse('"counts" needs numbers of "large", "medium" and "small"'),
+				refuse('"counts" needs numbers of "huge", "large", "medium" and "small"'),
+			layers:
+				readAsteroidLayers({ back: 1, level: 1, front: 1, ...ready?.layers, ...(layers ?? {}) }) ??
+				refuse('"layers" are "back", "level" and "front", each 0 to 3'),
 			materials
 		};
 	}

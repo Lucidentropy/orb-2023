@@ -1,9 +1,9 @@
 import { afterPaint } from '$lib/client/afterPaint';
-import { ROCK_HITS, ROCK_STRENGTH } from '$lib/data/orbitalVelocity/asteroids';
+import { ROCK_HITS, ROCK_KINDS, ROCK_STRENGTH } from '$lib/data/orbitalVelocity/asteroids';
 import { sweptAreas } from '$lib/data/orbitalVelocity/orbits';
 import type { Obstacle } from '$lib/orbitalVelocity/autopilot';
-import type { Asteroid, AsteroidField, StarSystem } from '$lib/types/orbitalVelocity';
-import { fieldClasses, asteroidSteps, scatterAsteroids } from './asteroids';
+import type { Asteroid, AsteroidField, AsteroidMaterial, StarSystem } from '$lib/types/orbitalVelocity';
+import { fieldClasses, asteroidSteps, scatterAsteroids, shapeOf } from './asteroids';
 import { compileInBackground } from './compileProgram';
 import { collide, type Body } from './collisions';
 import { patchesFor } from './crop';
@@ -27,6 +27,7 @@ const VERTEX = `#version 300 es
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in float aPit;
+layout(location = 3) in float aVein;
 uniform mat3 uRotation;
 uniform vec2 uCenter;
 uniform vec2 uHalfView;
@@ -35,11 +36,13 @@ uniform float uLayer;
 out vec3 vObject;
 out vec3 vNormal;
 out float vPit;
+out float vVein;
 void main() {
 	vec3 p = uRotation * aPosition;
 	vObject = aPosition;
 	vNormal = aNormal;
 	vPit = aPit;
+	vVein = aVein;
 	gl_Position = vec4((uCenter + p.xy * uRadius) / uHalfView, -p.z * 0.3 + uLayer, 1.0);
 }`;
 
@@ -48,9 +51,12 @@ precision highp float;
 in vec3 vObject;
 in vec3 vNormal;
 in float vPit;
+in float vVein;
 uniform mat3 uRotation;
 uniform float uRadius;
 uniform vec3 uColor;
+uniform vec4 uVein;
+uniform vec2 uGloss;
 out vec4 color;
 
 ${SUN_GLSL}
@@ -86,9 +92,16 @@ void main() {
 
 	float sun = max(dot(normal, uSun), 0.0);
 	float edge = pow(1.0 - max(normal.z, 0.0), 3.0);
-	vec3 rock = uColor * (0.7 + 0.6 * g) * (1.0 - 0.45 * vPit);
+	float vein = uVein.a * smoothstep(0.0, 0.08, vVein + (g - 0.5) * 0.5 - 0.02);
+	vec3 rock = mix(uColor, uVein.rgb, vein) * (0.7 + 0.6 * g) * (1.0 - 0.45 * vPit);
 	vec3 light = vec3(2.1, 1.98, 1.82) * uSunColor * sun + vec3(0.05, 0.065, 0.1) + vec3(0.05, 0.08, 0.14) * edge;
-	color = vec4(pow(rock * light, vec3(1.0 / 2.2)), 1.0);
+	vec3 lit = rock * light;
+	float gloss = mix(uGloss.x, uGloss.y, vein);
+	if (gloss > 0.0) {
+		float glint = max(dot(normal, normalize(uSun + vec3(0.0, 0.0, 1.0))), 0.0);
+		lit += (rock + 0.06) * uSunColor * gloss * (pow(glint, 28.0) * 3.5 + edge * 0.5);
+	}
+	color = vec4(pow(lit, vec3(1.0 / 2.2)), 1.0);
 }`;
 
 const UNIFORMS = [
@@ -98,6 +111,8 @@ const UNIFORMS = [
 	'uRadius',
 	'uLayer',
 	'uColor',
+	'uVein',
+	'uGloss',
 	'uSun',
 	'uSunColor'
 ] as const;
@@ -195,7 +210,11 @@ export class AsteroidRenderer {
 			for (let i = 0; i < type.shapes; i++) {
 				await this.pause();
 				if (this.disposed) return;
-				const steps = asteroidSteps(field.seed * 1000 + this.shapes.length, type);
+				const steps = asteroidSteps(
+					field.seed * 1000 + this.shapes.length,
+					type,
+					type.styles[i]
+				);
 				let step = steps.next();
 				while (!step.done) {
 					if (this.pause.gentle) await this.pause();
@@ -205,7 +224,7 @@ export class AsteroidRenderer {
 				if (this.disposed) return;
 				const vao = gl.createVertexArray();
 				gl.bindVertexArray(vao);
-				const buffers = [gl.createBuffer(), gl.createBuffer()];
+				const buffers = [gl.createBuffer(), gl.createBuffer(), gl.createBuffer()];
 				gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]);
 				gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
 				gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]);
@@ -214,6 +233,10 @@ export class AsteroidRenderer {
 					gl.enableVertexAttribArray(location);
 					gl.vertexAttribPointer(location, size, gl.FLOAT, false, 28, location * 12);
 				});
+				gl.bindBuffer(gl.ARRAY_BUFFER, buffers[2]);
+				gl.bufferData(gl.ARRAY_BUFFER, mesh.veins, gl.STATIC_DRAW);
+				gl.enableVertexAttribArray(3);
+				gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0);
 				gl.bindVertexArray(null);
 				this.shapes.push({ vao, buffers, count: mesh.indices.length });
 			}
@@ -275,6 +298,10 @@ export class AsteroidRenderer {
 				// Keeps rocks of different layers from cutting into each other where they overlap.
 				gl.uniform1f(uniforms.uLayer, depth < 1 ? 0.6 : depth > 1 ? -0.6 : 0);
 				gl.uniform3fv(uniforms.uColor, a.color);
+				const [red, green, blue] = a.vein ?? a.color;
+				gl.uniform4f(uniforms.uVein, red, green, blue, a.vein ? 1 : 0);
+				const { gloss } = ROCK_KINDS[a.material ?? 'stone'];
+				gl.uniform2f(uniforms.uGloss, gloss, a.mixed ? ROCK_KINDS[a.mixed].gloss : gloss);
 				const sun = sunlightAt(this.system, a);
 				gl.uniform3fv(uniforms.uSun, sun.from);
 				gl.uniform3fv(uniforms.uSunColor, colorLeft(sun));
@@ -316,7 +343,7 @@ export class AsteroidRenderer {
 	/** Breaks a rock into pieces. */
 	break(rock: Asteroid): void {
 		this.remove(rock);
-		this.pieces.push(...breakRock(rock, (radius) => this.shapeFor(radius)));
+		this.pieces.push(...breakRock(rock, (...piece) => this.shapeFor(...piece)));
 		this.pieces.splice(0, this.pieces.length - MOST_PIECES);
 	}
 
@@ -390,7 +417,8 @@ export class AsteroidRenderer {
 		}
 		const worn = (this.wear.get(hurt) ?? 0) + amount;
 		this.wear.set(hurt, worn);
-		if (worn < ROCK_STRENGTH.share * rock.radius ** ROCK_STRENGTH.growth) return false;
+		const { tough } = ROCK_KINDS[rock.material ?? 'stone'];
+		if (worn < tough * ROCK_STRENGTH.share * rock.radius ** ROCK_STRENGTH.growth) return false;
 		this.break(hurt);
 		return true;
 	}
@@ -451,13 +479,14 @@ export class AsteroidRenderer {
 		return closest;
 	}
 
-	/** One of the shapes of the smallest size class that a radius fits in. */
-	private shapeFor(radius: number): number {
+	/** One of the shapes of the smallest size class that a radius fits in, of those that suit its material. */
+	private shapeFor(radius: number, material: AsteroidMaterial): number {
 		let first = 0;
 		let pick = 0;
-		for (const { shapes, radius: range } of fieldClasses(this.field!)) {
-			if (first === 0 || radius <= range[1]) pick = first + Math.floor(Math.random() * shapes);
-			first += shapes;
+		for (const type of fieldClasses(this.field!)) {
+			if (first === 0 || radius <= type.radius[1])
+				pick = first + shapeOf(Math.random, type, material);
+			first += type.shapes;
 		}
 		return pick;
 	}

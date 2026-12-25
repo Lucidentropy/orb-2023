@@ -3,9 +3,11 @@ import type { NumberControl } from './tuning';
 import type {
 	AsteroidClass,
 	AsteroidField,
+	AsteroidLayerId,
 	AsteroidMaterial,
 	AsteroidSize,
-	LinearColor
+	LinearColor,
+	RockKind
 } from '$lib/types/orbitalVelocity';
 
 export type AsteroidAmount = 'none' | 'few' | 'some' | 'many' | 'dense';
@@ -17,12 +19,13 @@ const AMOUNTS: Record<AsteroidAmount, number> = {
 	many: 1,
 	dense: 1.8
 };
-const MANY: AsteroidField['counts'] = { large: 45, medium: 190, small: 480 };
+const MANY: AsteroidField['counts'] = { huge: 6, large: 60, medium: 250, small: 620 };
 
 /** The usual mix of sizes, for this many rocks. */
 export function asteroidCounts(amount: AsteroidAmount): AsteroidField['counts'] {
 	const share = AMOUNTS[amount];
 	return {
+		huge: Math.round(MANY.huge * share),
 		large: Math.round(MANY.large * share),
 		medium: Math.round(MANY.medium * share),
 		small: Math.round(MANY.small * share)
@@ -30,37 +33,63 @@ export function asteroidCounts(amount: AsteroidAmount): AsteroidField['counts'] 
 }
 
 export const ASTEROID_COUNTS: Record<AsteroidSize, NumberControl> = {
+	huge: { label: 'Huge asteroids', min: 0, max: 30, step: 1 },
 	large: { label: 'Large asteroids', min: 0, max: 120, step: 1 },
 	medium: { label: 'Medium asteroids', min: 0, max: 500, step: 5 },
 	small: { label: 'Small asteroids', min: 0, max: 1200, step: 10 }
 };
 
 export function readAsteroidCounts(value: unknown): AsteroidField['counts'] | null {
-	return isObject(value) ? (readNumbers(ASTEROID_COUNTS, value) as AsteroidField['counts']) : null;
+	if (!isObject(value)) return null;
+	return readNumbers(ASTEROID_COUNTS, { huge: 0, ...value }) as AsteroidField['counts'] | null;
 }
-
-/** The numbers in a system's file, which only has them after they were edited. */
-export const savedCounts = (file: object): AsteroidField['counts'] | null =>
-	'asteroids' in file ? readAsteroidCounts(file.asteroids) : null;
 
 /**
  * The layers a field is spread over, far to near, with their share of its rocks. Only the one at
  * depth 1 is level with the ships; the others pass behind or in front of them.
  */
-export const ASTEROID_LAYERS: { depth: number; share: number; shade: number }[] = [
-	{ depth: 0.82, share: 0.35, shade: 0.7 },
-	{ depth: 1, share: 0.45, shade: 1 },
-	{ depth: 1.18, share: 0.2, shade: 0.8 }
+export const ASTEROID_LAYERS: {
+	id: AsteroidLayerId;
+	depth: number;
+	share: number;
+	shade: number;
+}[] = [
+	{ id: 'back', depth: 0.82, share: 0.3, shade: 0.7 },
+	{ id: 'level', depth: 1, share: 0.52, shade: 1 },
+	{ id: 'front', depth: 1.18, share: 0.18, shade: 0.8 }
 ];
+
+export const ASTEROID_LAYER_AMOUNTS: Record<AsteroidLayerId, NumberControl> = {
+	back: { label: 'Rocks behind (times)', min: 0, max: 3, step: 0.1 },
+	level: { label: 'Rocks level with you (times)', min: 0, max: 3, step: 0.1 },
+	front: { label: 'Rocks in front (times)', min: 0, max: 3, step: 0.1 }
+};
+
+export const readAsteroidLayers = (value: unknown): AsteroidField['layers'] | null =>
+	isObject(value)
+		? (readNumbers(ASTEROID_LAYER_AMOUNTS, value) as AsteroidField['layers'] | null)
+		: null;
 
 /** Gap kept between the edge of any object in the system and the asteroids. */
 export const ASTEROID_CLEARANCE = 220;
 
 /** Largest first, so big rocks get placed before the space fills up. */
 export const ASTEROID_CLASSES: Record<AsteroidSize, AsteroidClass> = {
+	huge: {
+		radius: [135, 215],
+		shapes: 3,
+		styles: ['lumpy', 'double', 'faceted'],
+		detail: 5,
+		lumps: [0.3, 0.5],
+		cuts: [3, 6],
+		craters: [12, 20],
+		squash: [0.65, 0.9],
+		spin: [0.015, 0.05]
+	},
 	large: {
 		radius: [60, 115],
-		shapes: 6,
+		shapes: 8,
+		styles: ['lumpy', 'faceted', 'smooth', 'double', 'lumpy', 'slab', 'long', 'lumpy'],
 		detail: 4,
 		lumps: [0.3, 0.5],
 		cuts: [2, 5],
@@ -71,6 +100,7 @@ export const ASTEROID_CLASSES: Record<AsteroidSize, AsteroidClass> = {
 	medium: {
 		radius: [24, 52],
 		shapes: 9,
+		styles: ['lumpy', 'faceted', 'smooth', 'double', 'lumpy', 'slab', 'long', 'faceted', 'lumpy'],
 		detail: 4,
 		lumps: [0.4, 0.7],
 		cuts: [3, 7],
@@ -81,6 +111,7 @@ export const ASTEROID_CLASSES: Record<AsteroidSize, AsteroidClass> = {
 	small: {
 		radius: [6, 19],
 		shapes: 9,
+		styles: ['lumpy', 'faceted', 'smooth', 'lumpy', 'slab', 'long', 'faceted', 'lumpy', 'lumpy'],
 		detail: 3,
 		lumps: [0.5, 0.9],
 		cuts: [4, 9],
@@ -130,5 +161,27 @@ export const ASTEROID_MATERIALS: Record<AsteroidMaterial, LinearColor> = {
 	brown: [0.19, 0.145, 0.105],
 	rust: [0.2, 0.12, 0.085],
 	carbon: [0.1, 0.098, 0.105],
-	ice: [0.25, 0.27, 0.3]
+	ice: [0.25, 0.27, 0.3],
+	metal: [0.27, 0.26, 0.25],
+	copper: [0.075, 0.2, 0.15],
+	crystal: [0.17, 0.1, 0.33]
+};
+
+export const ROCK_KINDS: Record<AsteroidMaterial, RockKind> = {
+	stone: { name: 'Stone', gloss: 0, tough: 1, styles: ['lumpy', 'double', 'slab', 'long'] },
+	brown: { name: 'Clay', gloss: 0, tough: 0.9, styles: ['lumpy', 'double', 'slab'] },
+	rust: { name: 'Iron rock', gloss: 0, tough: 1.2, styles: ['lumpy', 'slab', 'long'] },
+	carbon: { name: 'Carbon', gloss: 0, tough: 0.8, styles: ['lumpy', 'double'] },
+	ice: { name: 'Ice', gloss: 0.35, tough: 0.7, styles: ['faceted', 'lumpy', 'long'] },
+	metal: { name: 'Bare metal', gloss: 0.8, tough: 1.8, styles: ['smooth'] },
+	copper: { name: 'Copper', gloss: 0.3, tough: 1.3, styles: ['smooth', 'lumpy', 'slab'] },
+	crystal: { name: 'Crystal', gloss: 1.1, tough: 1.1, styles: ['faceted'] }
+};
+
+export const MIXED_SHARE = 0.3;
+
+export const VEINS: Partial<Record<AsteroidMaterial, number>> = {
+	metal: 0.7,
+	copper: 0.7,
+	crystal: 0.3
 };

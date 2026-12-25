@@ -1,5 +1,5 @@
 import type { StarSystem } from '$lib/types/orbitalVelocity';
-import { savedCounts } from '../asteroids';
+import { savedRocks } from '../asteroidSetups';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
@@ -38,7 +38,9 @@ export const ASHFALL_SYSTEM: StarSystem = {
 	},
 	asteroids: {
 		seed: 3100,
-		counts: savedCounts(ashfall) ?? { large: 30, medium: 120, small: 300 },
-		materials: { rust: 2, carbon: 2, brown: 1 }
+		...(savedRocks(ashfall) ?? {
+			counts: { huge: 5, large: 40, medium: 150, small: 380 },
+			materials: { rust: 2, carbon: 2, brown: 1, metal: 0.8, crystal: 0.3 }
+		})
 	}
 };

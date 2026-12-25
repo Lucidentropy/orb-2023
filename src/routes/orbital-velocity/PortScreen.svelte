@@ -344,6 +344,7 @@
 			room={(good) => roomFor(pilot, good)}
 			{ontrade}
 			ship={ship.shipClass}
+			faction={portFaction(port)}
 		/>
 	{:else if view === 'missions'}
 		<Missions offers={market?.offers ?? null} {pilot} {onaccept} {onabandon} />

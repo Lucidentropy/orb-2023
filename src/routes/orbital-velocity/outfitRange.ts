@@ -178,7 +178,7 @@ export class OutfitRange {
 			objects: [],
 			asteroids: {
 				seed: 5,
-				counts: { large: 1, medium: 1, small: 1 },
+				counts: { huge: 0, large: 1, medium: 1, small: 1 },
 				materials: {},
 				placed: []
 			}

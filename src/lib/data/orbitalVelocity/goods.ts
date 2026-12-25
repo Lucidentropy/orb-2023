@@ -4,18 +4,21 @@ import type {
 	Good,
 	GoodId,
 	MarketPrice,
+	MineralId,
 	PriceLevel,
 	RegionKind,
 	StarSystem,
 	StationClassId,
-	SystemObject
+	SystemObject,
+	TradeGoodId
 } from '$lib/types/orbitalVelocity';
+import { MINERS } from './mining';
 import { isDerelict } from './projects';
-import { regionOf } from './regions';
-import { SYSTEMS } from './systems';
+import { factionOf, regionOf } from './regions';
+import { apartWith, SYSTEMS } from './systems';
 
-/** Every good, cheapest first, much as Escape Velocity lists its commodities. */
-export const GOODS: Record<GoodId, Good> = {
+/** The goods ports buy and sell, cheapest first, much as Escape Velocity lists its commodities. */
+const TRADED: Record<TradeGoodId, Good> = {
 	water: {
 		id: 'water',
 		name: 'Water',
@@ -93,10 +96,65 @@ export const GOODS: Record<GoodId, Good> = {
 	}
 };
 
+const MINERALS: Record<MineralId, Good> = {
+	copper: {
+		id: 'copper',
+		name: 'Copper',
+		base: 340,
+		description: 'Green on the outside, wiring on the inside.',
+		mined: true
+	},
+	helium: {
+		id: 'helium',
+		name: 'Helium-3 ice',
+		base: 620,
+		description: 'Reactors run on it. Keep it cold or it leaves.',
+		mined: true
+	},
+	titanium: {
+		id: 'titanium',
+		name: 'Titanium',
+		base: 780,
+		description: 'Light, strong and in every hull worth flying.',
+		mined: true
+	},
+	earths: {
+		id: 'earths',
+		name: 'Rare earths',
+		base: 1300,
+		description: 'Seventeen metals nobody can tell apart, all of them in your scanner.',
+		mined: true
+	},
+	gemstones: {
+		id: 'gemstones',
+		name: 'Raw gemstones',
+		base: 2400,
+		description: 'They look like gravel until somebody cuts them.',
+		mined: true
+	},
+	platinum: {
+		id: 'platinum',
+		name: 'Platinum',
+		base: 3600,
+		description: 'Heavy, dull and worth more than the ship that found it.',
+		mined: true
+	},
+	voidglass: {
+		id: 'voidglass',
+		name: 'Voidglass',
+		base: 6500,
+		description: 'A black glass that’s warm in the dark. Labs buy it and won’t say why.',
+		mined: true
+	}
+};
+
+export const GOODS: Record<GoodId, Good> = { ...TRADED, ...MINERALS };
+
+export const TRADE_GOODS = Object.keys(TRADED) as TradeGoodId[];
 export const GOOD_IDS = Object.keys(GOODS) as GoodId[];
 
 /** The goods any market might deal in. The rest are contraband, sold only where a port's kind says so. */
-const OPEN_GOODS = GOOD_IDS.filter((id) => !GOODS[id].illegal);
+const OPEN_GOODS = TRADE_GOODS.filter((id) => !GOODS[id].illegal);
 
 /** Whether a faction's patrols mind a good. */
 export const isContraband = (good: GoodId, faction: FactionId | null | undefined): boolean =>
@@ -149,6 +207,28 @@ const STATION_GOODS: Partial<Record<StationClassId, Levels>> = {
 	starbase: { food: 'high', metals: 'medium', machinery: 'high', medical: 'medium' }
 };
 
+const STATION_MINERALS: Partial<Record<StationClassId, Levels>> = {
+	mine: { copper: 'low', helium: 'low', titanium: 'low', earths: 'low' },
+	refinery: {
+		copper: 'medium',
+		helium: 'high',
+		titanium: 'medium',
+		earths: 'medium',
+		platinum: 'medium'
+	},
+	shipyard: { copper: 'medium', titanium: 'high' },
+	drydock: { titanium: 'high', platinum: 'medium' },
+	market: { copper: 'medium', gemstones: 'medium', platinum: 'medium', voidglass: 'medium' },
+	observatory: { earths: 'high', voidglass: 'high' },
+	depot: { copper: 'low', helium: 'medium', titanium: 'low', earths: 'low', gemstones: 'low' },
+	spaceport: { copper: 'medium', helium: 'medium', gemstones: 'medium' },
+	starbase: { helium: 'high', titanium: 'medium', earths: 'medium' }
+};
+const PLANET_MINERALS: Levels = { copper: 'medium', helium: 'medium', gemstones: 'high' };
+const ALL_MINERALS_HIGH = Object.fromEntries(
+	Object.keys(MINERALS).map((id) => [id, 'high'])
+) as Levels;
+
 /** Goods that inhabited planets tend to make. */
 const PLANET_GOODS: Levels = { food: 'low', water: 'low', textiles: 'low' };
 
@@ -185,6 +265,14 @@ export function systemOf(port: SystemObject): StarSystem | null {
 	return systemOfPort.get(port.id) ?? null;
 }
 
+function mineralsAt(port: SystemObject): Levels {
+	if (port.kind === 'planet' && !port.cities) return {};
+	const system = systemOf(port) ?? apartWith(port);
+	if (system && factionOf(system) === MINERS.faction) return ALL_MINERALS_HIGH;
+	if (port.kind === 'station') return STATION_MINERALS[port.stationClass] ?? {};
+	return port.kind === 'planet' ? PLANET_MINERALS : {};
+}
+
 /**
  * Which goods a port trades and at what level. Its kind decides first, then its system, then its
  * region, so the dearer runs are between systems. Anything else it trades is at the usual price.
@@ -204,7 +292,7 @@ export function marketOf(port: SystemObject): Levels {
 	const local = system ? systemGoods(system) : {};
 	const regional = system ? REGION_GOODS[regionOf(system.id)?.kind ?? 'lawless'] : {};
 	const market: Levels = {};
-	for (const id of GOOD_IDS) {
+	for (const id of TRADE_GOODS) {
 		const pick = random();
 		if (fixed[id]) market[id] = fixed[id];
 		else if (local[id]) {
@@ -213,7 +301,7 @@ export function marketOf(port: SystemObject): Levels {
 			if (pick < SHARE.region) market[id] = regional[id];
 		} else if (pick < SHARE.other && !GOODS[id].illegal) market[id] = 'medium';
 	}
-	return market;
+	return { ...market, ...mineralsAt(port) };
 }
 
 /** Pressure that's had time to ease back toward nothing. */

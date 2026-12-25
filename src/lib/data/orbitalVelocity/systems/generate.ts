@@ -1,7 +1,7 @@
 import { between, hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
 import type {
-	AsteroidField,
+	AsteroidSetupId,
 	LinearColor,
 	ObjectOrbit,
 	Planet,
@@ -14,7 +14,8 @@ import type {
 	SystemSky,
 	SystemTraffic
 } from '$lib/types/orbitalVelocity';
-import { asteroidCounts, savedCounts, type AsteroidAmount } from '../asteroids';
+import type { AsteroidAmount } from '../asteroids';
+import { rocksFrom, savedRocks } from '../asteroidSetups';
 import { savedLight } from '../lighting';
 import { STARTING_CITIES, STARTING_MOONLETS } from '../lookTuning';
 import { isSun, placePhenomenon } from '../phenomena';
@@ -33,6 +34,7 @@ export interface SystemRecipe extends Pick<StarSystem, 'id' | 'name' | 'map' | '
 	planets: [number, number];
 	stations: [number, number];
 	asteroids: AsteroidAmount;
+	rocks?: AsteroidSetupId;
 	/**
 	 * What's in the middle: always something that shines, a star, a neutron star or a black hole. A
 	 * random star if left out. Planets and stations are only ever added around it.
@@ -497,9 +499,6 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		objects.push(placeStation(kind, { id: stationId, ...place }));
 	}
 
-	const materials: AsteroidField['materials'] = { stone: 1 };
-	for (const material of ['brown', 'rust', 'carbon', 'ice'] as const)
-		if (random() < 0.5) materials[material] = Number(between(random, [0.3, 2]).toFixed(1));
 	// Planets with nowhere among them to set down, and no station either: the last one gets a moon
 	// that has. From numbers of its own, and only now, so that nothing else in the system moves.
 	const worlds = objects.filter((object) => object.kind === 'planet' && object !== center);
@@ -548,8 +547,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		sky,
 		asteroids: {
 			seed: seed + 5000,
-			counts: savedCounts(saved) ?? asteroidCounts(recipe.asteroids),
-			materials
+			...(savedRocks(saved) ?? rocksFrom(recipe.rocks ?? 'mixed', recipe.asteroids))
 		}
 	};
 }

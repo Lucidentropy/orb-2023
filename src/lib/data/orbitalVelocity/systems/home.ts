@@ -1,5 +1,5 @@
 import type { StarSystem } from '$lib/types/orbitalVelocity';
-import { asteroidCounts, savedCounts } from '../asteroids';
+import { rocksFrom, savedRocks } from '../asteroidSetups';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import { savedLight } from '../lighting';
 import { placePlanet } from '../planets';
@@ -64,7 +64,6 @@ export const HOME_SYSTEM: StarSystem = {
 	},
 	asteroids: {
 		seed: 2000,
-		counts: savedCounts(home) ?? asteroidCounts('many'),
-		materials: { stone: 1, brown: 1, rust: 1, carbon: 1, ice: 1 }
+		...(savedRocks(home) ?? rocksFrom('mixed', 'many'))
 	}
 };

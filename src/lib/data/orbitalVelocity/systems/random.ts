@@ -21,7 +21,8 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 			seed: 12,
 			planets: [3, 5],
 			stations: [1, 2],
-			asteroids: 'dense'
+			asteroids: 'dense',
+			rocks: 'thick'
 		},
 		tidewrack
 	),
@@ -37,6 +38,7 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 			planets: [2, 4],
 			stations: [1, 3],
 			asteroids: 'few',
+			rocks: 'distant',
 			extras: [
 				placePhenomenon('quillon-wormhole', {
 					name: 'The Sinkhole',
@@ -63,6 +65,7 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 			planets: [1, 3],
 			stations: [1, 1],
 			asteroids: 'some',
+			rocks: 'coal',
 			extras: [
 				placePhenomenon('ember-comet', {
 					name: 'Old Faithless',
@@ -89,6 +92,7 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 			planets: [2, 3],
 			stations: [1, 1],
 			asteroids: 'some',
+			rocks: 'passing',
 			middle: placePhenomenon('lantern-star', {
 				name: 'Lantern',
 				description: 'A neutron star. It weighs more than the Sun and would fit inside a city.',
@@ -121,6 +125,7 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 			planets: [1, 2],
 			stations: [0, 0],
 			asteroids: 'many',
+			rocks: 'distant',
 			middle: placePhenomenon('crown-hole', {
 				name: 'Hollow Crown',
 				description: 'A black hole wearing a ring of glowing gas. Looking is free.',

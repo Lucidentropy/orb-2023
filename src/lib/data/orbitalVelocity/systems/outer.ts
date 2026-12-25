@@ -93,6 +93,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [4, 5],
 		stations: [3, 4],
 		asteroids: 'some',
+		rocks: 'iron',
 		extras: [
 			placeStation('gate', {
 				id: 'hallamgate-gate',
@@ -114,6 +115,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [2, 3],
 		stations: [1, 2],
 		asteroids: 'few',
+		rocks: 'rubble',
 		extras: [
 			mailWormhole(
 				'rivet',
@@ -134,7 +136,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 103,
 		planets: [1, 3],
 		stations: [1, 2],
-		asteroids: 'many'
+		asteroids: 'many',
+		rocks: 'iron'
 	}),
 	hallam({
 		id: 'boltwell',
@@ -146,7 +149,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 104,
 		planets: [2, 4],
 		stations: [1, 2],
-		asteroids: 'some'
+		asteroids: 'some',
+		rocks: 'stony'
 	}),
 	hallam({
 		id: 'foundry',
@@ -158,7 +162,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 105,
 		planets: [2, 3],
 		stations: [2, 3],
-		asteroids: 'dense'
+		asteroids: 'dense',
+		rocks: 'copper'
 	}),
 	hallam({
 		id: 'tally',
@@ -168,7 +173,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 106,
 		planets: [1, 3],
 		stations: [1, 1],
-		asteroids: 'few'
+		asteroids: 'few',
+		rocks: 'distant'
 	}),
 	hallam({
 		id: 'washer',
@@ -179,6 +185,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [2, 3],
 		stations: [1, 2],
 		asteroids: 'some',
+		rocks: 'icy',
 		extras: [
 			placePhenomenon('washer-wormhole', {
 				name: 'The Spin Cycle',
@@ -204,6 +211,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [1, 2],
 		stations: [2, 2],
 		asteroids: 'none',
+		rocks: 'stony',
 		extras: [
 			placeStation('gate', {
 				id: 'gatehouse-gate',
@@ -225,6 +233,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [3, 5],
 		stations: [3, 4],
 		asteroids: 'few',
+		rocks: 'distant',
 		// Fleet headquarters, which only lets in pilots the navy is on good terms with.
 		guarded: 10,
 		traffic: { ...CORDON, most: 16, groups: { 'military-patrols': 5, 'capital-fleets': 2 } }
@@ -238,6 +247,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [2, 3],
 		stations: [1, 2],
 		asteroids: 'some',
+		rocks: 'boulders',
 		extras: [
 			mailWormhole(
 				'muster',
@@ -257,6 +267,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [1, 3],
 		stations: [1, 2],
 		asteroids: 'few',
+		rocks: 'iron',
 		middle: placePhenomenon('redoubt-star', {
 			name: 'Redoubt',
 			description:
@@ -276,7 +287,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 115,
 		planets: [2, 3],
 		stations: [1, 2],
-		asteroids: 'none'
+		asteroids: 'none',
+		rocks: 'stony'
 	}),
 	cordon({
 		id: 'sentry',
@@ -286,7 +298,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 116,
 		planets: [1, 2],
 		stations: [1, 1],
-		asteroids: 'some'
+		asteroids: 'some',
+		rocks: 'passing'
 	}),
 	cordon({
 		id: 'quartermaster',
@@ -296,7 +309,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 117,
 		planets: [2, 4],
 		stations: [2, 3],
-		asteroids: 'few'
+		asteroids: 'few',
+		rocks: 'stony'
 	}),
 
 	// The Gutter, to the east. Nowhere to land.
@@ -308,7 +322,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 121,
 		planets: [1, 2],
 		stations: [0, 0],
-		asteroids: 'many'
+		asteroids: 'many',
+		rocks: 'rubble'
 	}),
 	gutter({
 		id: 'gutter',
@@ -319,6 +334,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [2, 3],
 		stations: [0, 1],
 		asteroids: 'dense',
+		rocks: 'thick',
 		traffic: { ...GUTTER, most: 11 }
 	}),
 	gutter({
@@ -329,7 +345,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 123,
 		planets: [1, 2],
 		stations: [0, 0],
-		asteroids: 'many'
+		asteroids: 'many',
+		rocks: 'boulders'
 	}),
 	gutter({
 		id: 'sorrow',
@@ -339,7 +356,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 124,
 		planets: [1, 3],
 		stations: [0, 0],
-		asteroids: 'some'
+		asteroids: 'some',
+		rocks: 'coal'
 	}),
 	gutter({
 		id: 'redeye',
@@ -349,7 +367,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 125,
 		planets: [1, 2],
 		stations: [0, 1],
-		asteroids: 'some'
+		asteroids: 'some',
+		rocks: 'coal'
 	}),
 	gutter({
 		id: 'blackwater',
@@ -360,6 +379,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [0, 1],
 		stations: [0, 0],
 		asteroids: 'many',
+		rocks: 'icy',
 		middle: placePhenomenon('blackwater-hole', {
 			name: 'Blackwater',
 			description:
@@ -380,6 +400,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [1, 2],
 		stations: [0, 0],
 		asteroids: 'dense',
+		rocks: 'rubble',
 		extras: [
 			placePhenomenon('lastcall-wormhole', {
 				name: 'The Back Door',
@@ -405,6 +426,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [2, 3],
 		stations: [1, 1],
 		asteroids: 'many',
+		rocks: 'mixed',
 		extras: [
 			mailWormhole(
 				'shoal',
@@ -423,7 +445,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 132,
 		planets: [1, 3],
 		stations: [0, 1],
-		asteroids: 'dense'
+		asteroids: 'dense',
+		rocks: 'thick'
 	}),
 	shoals({
 		id: 'saltmarsh',
@@ -433,7 +456,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 133,
 		planets: [2, 4],
 		stations: [1, 1],
-		asteroids: 'some'
+		asteroids: 'some',
+		rocks: 'crystal'
 	}),
 	shoals({
 		id: 'lowtide',
@@ -443,7 +467,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 134,
 		planets: [1, 2],
 		stations: [0, 1],
-		asteroids: 'many'
+		asteroids: 'many',
+		rocks: 'copper'
 	}),
 	shoals({
 		id: 'longquiet',
@@ -453,7 +478,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 135,
 		planets: [0, 1],
 		stations: [0, 0],
-		asteroids: 'few'
+		asteroids: 'few',
+		rocks: 'icy'
 	}),
 	shoals({
 		id: 'cinderlight',
@@ -463,7 +489,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 136,
 		planets: [2, 3],
 		stations: [0, 1],
-		asteroids: 'some'
+		asteroids: 'some',
+		rocks: 'coal'
 	}),
 	shoals({
 		id: 'gull',
@@ -473,7 +500,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 137,
 		planets: [1, 3],
 		stations: [0, 1],
-		asteroids: 'dense'
+		asteroids: 'dense',
+		rocks: 'crystal'
 	}),
 	shoals({
 		id: 'farthing',
@@ -483,7 +511,8 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		seed: 138,
 		planets: [1, 2],
 		stations: [0, 1],
-		asteroids: 'many'
+		asteroids: 'many',
+		rocks: 'boulders'
 	}),
 	shoals({
 		id: 'edge',
@@ -494,6 +523,7 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 		planets: [0, 2],
 		stations: [0, 0],
 		asteroids: 'some',
+		rocks: 'icy',
 		middle: placePhenomenon('edge-star', {
 			name: 'Edge of the Map',
 			description:

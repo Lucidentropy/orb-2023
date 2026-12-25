@@ -11,12 +11,13 @@ import type {
 	ShipClassId,
 	SizeClassId,
 	StarSystem,
-	SystemObject
+	SystemObject,
+	TradeGoodId
 } from '$lib/types/orbitalVelocity';
 import { CARGO_GROUPS, SPECIALTY_ROOM } from './cargoGroups';
 import { FACTIONS } from './factions';
 import { fishTons } from './fishing';
-import { formatCredits, GOOD_IDS, GOODS } from './goods';
+import { formatCredits, GOOD_IDS, GOODS, TRADE_GOODS } from './goods';
 import { CLASS_WORK, type BoardKind, type ClassWork } from './missionClasses';
 import { isMissionSquad, MISSION_SQUADS, OUTLAW_NAMES, squadStrength } from './missionShips';
 import { effectsOf, passengerRoomOf, spareMass } from './outfits';
@@ -77,7 +78,7 @@ export const MISSION_KINDS: Record<MissionKind, string> = {
 };
 
 /** Who wants each good. */
-const CLIENTS: Record<GoodId, string[]> = {
+const CLIENTS: Record<TradeGoodId, string[]> = {
 	water: ['a hydroponics farm', 'the station', 'a work camp', 'a brewery'],
 	ore: ['a smelter', 'a refinery crew', 'an assay office'],
 	food: ['a work camp', 'the colony stores', 'a relief group', 'a canteen'],
@@ -277,7 +278,7 @@ export function tonsFor(random: Random, { tons: [low, high] }: ClassWork): numbe
 function delivery({ random, id, system, port, places, sizeClass, work }: ClassBoard): MissionOffer | null {
 	if (!places.length) return null;
 	const to = pick(random, places);
-	const good = pick(random, GOOD_IDS);
+	const good = pick(random, TRADE_GOODS);
 	const rush = random() < MISSIONS.rushShare;
 	const tons = tonsFor(random, work);
 	const value = tons * GOODS[good].base * MISSIONS.perValue;

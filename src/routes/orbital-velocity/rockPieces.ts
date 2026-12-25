@@ -1,5 +1,5 @@
 import { ROCK_BREAKUP } from '$lib/data/orbitalVelocity/asteroids';
-import type { Asteroid } from '$lib/types/orbitalVelocity';
+import type { Asteroid, AsteroidMaterial } from '$lib/types/orbitalVelocity';
 import { between } from '$lib/orbitalVelocity/random';
 
 const { pieces, volume, speed, spin, smallest, drag, crumbleSeconds } = ROCK_BREAKUP;
@@ -14,10 +14,17 @@ export interface RockPiece extends Asteroid {
 	full: number;
 }
 
-/** Picks a shape that suits a size, as an index into the field's shapes. */
-export type ShapeFor = (radius: number) => number;
+/** Picks a shape that suits a size and a material, as an index into the field's shapes. */
+export type ShapeFor = (radius: number, material: AsteroidMaterial) => number;
 
 const random = Math.random;
+
+function stuffOf({ color, material = 'stone', mixed, vein }: Asteroid) {
+	if (!mixed || !vein) return { color, material };
+	const luck = random();
+	if (luck < 0.35) return { color, material };
+	return luck < 0.7 ? { color: vein, material: mixed } : { color, material, mixed, vein };
+}
 
 /** Breaks a rock into pieces of the same stuff, which fly apart from its middle. Pieces that are too small just crumble. */
 export function breakRock(rock: Asteroid & Partial<RockPiece>, shapeFor: ShapeFor): RockPiece[] {
@@ -36,6 +43,9 @@ export function breakRock(rock: Asteroid & Partial<RockPiece>, shapeFor: ShapeFo
 		const z = random() * 2 - 1;
 		const flat = Math.sqrt(1 - z * z);
 		const around = random() * Math.PI * 2;
+		const { color, material, mixed, vein } = stuffOf(rock);
+		const tint = (parts: Asteroid['color']) =>
+			parts.map((part) => part * shade) as Asteroid['color'];
 		return {
 			x: rock.x + dx * out,
 			y: rock.y + dy * out,
@@ -43,11 +53,13 @@ export function breakRock(rock: Asteroid & Partial<RockPiece>, shapeFor: ShapeFo
 			vy: (rock.vy ?? 0) + dy * pace,
 			radius,
 			full: radius,
-			shape: shapeFor(radius),
+			shape: shapeFor(radius, material),
 			axis: [flat * Math.cos(around), flat * Math.sin(around), z],
 			spin: between(random, spin) * (random() < 0.5 ? -1 : 1),
 			phase: random() * Math.PI * 2,
-			color: rock.color.map((part) => part * shade) as Asteroid['color'],
+			color: tint(color),
+			material,
+			...(mixed && vein && { mixed, vein: tint(vein) }),
 			left: radius < smallest ? between(random, crumbleSeconds) : null
 		};
 	});

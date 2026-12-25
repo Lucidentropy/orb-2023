@@ -2,7 +2,20 @@ import type { CargoGroupId, GoodId } from '$lib/types/orbitalVelocity';
 
 /** Goods that need the same kind of hold. Every ship is built for one group, its specialty. */
 export const CARGO_GROUPS: Record<CargoGroupId, { name: string; goods: GoodId[] }> = {
-	minerals: { name: 'Ore and metals', goods: ['ore', 'metals'] },
+	minerals: {
+		name: 'Ore, metals and minerals',
+		goods: [
+			'ore',
+			'metals',
+			'copper',
+			'helium',
+			'titanium',
+			'earths',
+			'gemstones',
+			'platinum',
+			'voidglass'
+		]
+	},
 	liquids: { name: 'Water and chemicals', goods: ['water', 'chemicals'] },
 	provisions: { name: 'Food and textiles', goods: ['food', 'textiles'] },
 	equipment: { name: 'Machinery and electronics', goods: ['machinery', 'electronics'] },

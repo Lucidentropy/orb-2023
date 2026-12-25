@@ -2,7 +2,10 @@ import {
 	ASTEROID_CLASSES,
 	ASTEROID_CLEARANCE,
 	ASTEROID_LAYERS,
-	ASTEROID_MATERIALS
+	ASTEROID_MATERIALS,
+	MIXED_SHARE,
+	ROCK_KINDS,
+	VEINS
 } from '$lib/data/orbitalVelocity/asteroids';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import type {
@@ -10,7 +13,9 @@ import type {
 	AsteroidClass,
 	AsteroidField,
 	AsteroidMaterial,
-	AsteroidSize
+	AsteroidSize,
+	AsteroidStyle,
+	LinearColor
 } from '$lib/types/orbitalVelocity';
 import { between, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 
@@ -20,6 +25,10 @@ export interface AsteroidMesh {
 	/** x, y, z, normal x, y, z, then how deep in a crater (0 to 1), per vertex. */
 	vertices: Float32Array;
 	indices: Uint16Array;
+}
+
+export interface RockMesh extends AsteroidMesh {
+	veins: Float32Array;
 }
 
 const SPACING = 30;
@@ -114,11 +123,39 @@ function softMin(a: number, b: number, k: number): number {
 	return Math.min(a, b) - h * h * k * 0.25;
 }
 
+const STYLES: Record<
+	AsteroidStyle,
+	Partial<Pick<AsteroidClass, 'lumps' | 'cuts' | 'craters' | 'squash'>> & {
+		edge?: number;
+		deep?: number;
+		lobes?: boolean;
+	}
+> = {
+	lumpy: {},
+	smooth: { lumps: [0.2, 0.35], cuts: [0, 1], craters: [10, 18], squash: [0.65, 0.9], deep: 0.45 },
+	faceted: { lumps: [0.1, 0.2], cuts: [16, 24], craters: [0, 0], squash: [0.45, 0.75], edge: 0.012 },
+	double: { lumps: [0.15, 0.3], cuts: [0, 2], squash: [0.75, 0.95], lobes: true },
+	slab: { squash: [0.26, 0.4] },
+	long: { lumps: [0.25, 0.45], squash: [0.28, 0.4] }
+};
+
+function lobed(x: number): number {
+	const reach = (at: number, size: number) =>
+		x * at + Math.sqrt(Math.max(0, size ** 2 - at ** 2 * (1 - x * x)));
+	return Math.max(reach(0.46, 0.6), reach(-0.42, 0.5)) * 1.25;
+}
+
 /**
  * Builds one random rock of a size class: a sphere that gets lumps, sheared faces, craters and a squash.
  * Yields between parts of the work, for whoever wants a break there.
  */
-export function* asteroidSteps(seed: number, type: AsteroidClass): Generator<void, AsteroidMesh> {
+export function* asteroidSteps(
+	seed: number,
+	size: AsteroidClass,
+	style: AsteroidStyle = 'lumpy'
+): Generator<void, RockMesh> {
+	const { edge = 0.06, deep = 1, lobes = false, ...changes } = STYLES[style];
+	const type = { ...size, ...changes };
 	const random = seededRandom(seed);
 	const noise = noise3(random);
 	const { points, indices } = icosphere(type.detail);
@@ -130,21 +167,24 @@ export function* asteroidSteps(seed: number, type: AsteroidClass): Generator<voi
 	}));
 	const craters = Array.from({ length: wholeBetween(random, type.craters) }, () => {
 		const size = 0.16 + random() ** 2.5 * 0.45;
-		return { center: direction(random), size, depth: size * (0.34 + random() * 0.2) };
+		return { center: direction(random), size, depth: size * (0.34 + random() * 0.2) * deep };
 	});
 	const short = between(random, type.squash);
-	const scale: Vec3 = [1, short + random() * (1 - short), short];
+	const wide = style === 'long' ? short * 1.2 : short + random() * (1 - short);
+	const scale: Vec3 = [1, wide, short];
 
 	const pits: number[] = [];
+	const veins: number[] = [];
 	let longest = 0;
 	const shape = (p: Vec3): Vec3 => {
-		let r = 1 + noise(p[0] * 1.2, p[1] * 1.2, p[2] * 1.2) * lumps;
+		let r = lobes ? lobed(p[0]) : 1;
+		r += noise(p[0] * 1.2, p[1] * 1.2, p[2] * 1.2) * lumps;
 		r += noise(p[0] * 2.7 + 9, p[1] * 2.7, p[2] * 2.7) * lumps * 0.35;
 		r += (0.5 - Math.abs(noise(p[0] * 5 + 31, p[1] * 5, p[2] * 5))) * lumps * 0.12;
 
 		for (const cut of cuts) {
 			const facing = dot(p, cut.normal);
-			if (facing > 0.1) r = softMin(r, cut.distance / facing, 0.06);
+			if (facing > 0.1) r = softMin(r, cut.distance / facing, edge);
 		}
 
 		let pit = 0;
@@ -156,6 +196,7 @@ export function* asteroidSteps(seed: number, type: AsteroidClass): Generator<voi
 			pit = Math.max(pit, bowl);
 		}
 		pits.push(pit);
+		veins.push(noise(p[0] * 1.9 + 53, p[1] * 1.9, p[2] * 1.9));
 
 		r = Math.max(r, 0.25);
 		const point: Vec3 = [p[0] * r * scale[0], p[1] * r * scale[1], p[2] * r * scale[2]];
@@ -189,12 +230,16 @@ export function* asteroidSteps(seed: number, type: AsteroidClass): Generator<voi
 		const normal = normals[i].map((value) => value / length);
 		vertices.set([...position, ...normal, pits[i]], i * 7);
 	});
-	return { vertices, indices: new Uint16Array(indices) };
+	return { vertices, veins: new Float32Array(veins), indices: new Uint16Array(indices) };
 }
 
 /** Builds a rock in one go. */
-export function generateAsteroid(seed: number, type: AsteroidClass): AsteroidMesh {
-	const steps = asteroidSteps(seed, type);
+export function generateAsteroid(
+	seed: number,
+	type: AsteroidClass,
+	style?: AsteroidStyle
+): AsteroidMesh {
+	const steps = asteroidSteps(seed, type, style);
 	let step = steps.next();
 	while (!step.done) step = steps.next();
 	return step.value;
@@ -207,13 +252,19 @@ export function fieldClasses(field: AsteroidField): (AsteroidClass & { count: nu
 		.map((size) => ({ ...ASTEROID_CLASSES[size], count: field.counts[size] }));
 }
 
-function pickLayer(random: Random): (typeof ASTEROID_LAYERS)[number] {
-	let left = random();
-	for (const layer of ASTEROID_LAYERS) {
+const layersOf = ({ layers }: AsteroidField) =>
+	ASTEROID_LAYERS.map((layer) => ({ ...layer, share: layer.share * (layers?.[layer.id] ?? 1) }));
+
+const totalOf = (layers: { share: number }[]) =>
+	layers.reduce((sum, { share }) => sum + share, 0);
+
+function pickLayer(random: Random, layers: typeof ASTEROID_LAYERS): (typeof layers)[number] {
+	let left = random() * totalOf(layers);
+	for (const layer of layers) {
 		left -= layer.share;
 		if (left < 0) return layer;
 	}
-	return ASTEROID_LAYERS[ASTEROID_LAYERS.length - 1];
+	return layers[layers.length - 1];
 }
 
 function pickMaterial(random: Random, materials: AsteroidField['materials']): AsteroidMaterial {
@@ -226,6 +277,15 @@ function pickMaterial(random: Random, materials: AsteroidField['materials']): As
 	return shares[0]?.[0] ?? 'stone';
 }
 
+export function shapeOf(random: Random, { styles }: AsteroidClass, material: AsteroidMaterial) {
+	const suits = [...styles.keys()].filter((i) => ROCK_KINDS[material].styles.includes(styles[i]));
+	const from = suits.length ? suits : [...styles.keys()];
+	return from[Math.floor(random() * from.length)];
+}
+
+const shaded = (material: AsteroidMaterial, shade: number) =>
+	ASTEROID_MATERIALS[material].map((part) => part * shade) as LinearColor;
+
 /** Scatters asteroids over the system's layers without overlaps in a layer, clear of the obstacles. `shape` indexes the classes' shapes end to end. */
 export function scatterAsteroids(
 	field: AsteroidField,
@@ -235,14 +295,17 @@ export function scatterAsteroids(
 	const random = seededRandom(field.seed);
 	const [inner, outer] = field.belt ?? [0, SYSTEM_RADIUS];
 	const asteroids: Asteroid[] = [];
+	const layers = layersOf(field);
+	const total = totalOf(layers);
 	let firstShape = 0;
 	for (const type of fieldClasses(field)) {
-		for (let i = 0; i < type.count; i++) {
+		for (let i = 0; i < Math.round(type.count * total); i++) {
 			// Squared, so small ones of each class are the most common.
 			const radius = type.radius[0] + random() ** 2 * (type.radius[1] - type.radius[0]);
 			const inside = field.belt ? inner + radius : 0;
 			const outside = outer - radius;
-			const layer = pickLayer(random);
+			if (inside > outside) continue;
+			const layer = pickLayer(random, layers);
 			for (let attempt = 0; attempt < 20; attempt++) {
 				const angle = random() * Math.PI * 2;
 				const distance = Math.sqrt(between(random, [inside ** 2, outside ** 2]));
@@ -251,24 +314,29 @@ export function scatterAsteroids(
 				const crowded = asteroids.some(
 					(a) =>
 						a.depth === layer.depth &&
-						Math.hypot(a.x - x, a.y - y) < a.radius + radius + SPACING
+						(a.x - x) ** 2 + (a.y - y) ** 2 < (a.radius + radius + SPACING) ** 2
 				);
 				const blocked = obstacles.some(
 					(p) => Math.hypot(p.x - x, p.y - y) < p.radius + radius + ASTEROID_CLEARANCE
 				);
 				if (crowded || blocked) continue;
 
-				const base = ASTEROID_MATERIALS[pickMaterial(random, field.materials)];
+				const material = pickMaterial(random, field.materials);
+				const other =
+					random() < MIXED_SHARE && pickMaterial(random, { ...VEINS, ...field.materials });
+				const mixed = other && other !== material ? other : null;
 				const shade = (0.8 + random() * 0.4) * layer.shade;
 				asteroids.push({
 					x,
 					y,
 					radius,
-					shape: firstShape + Math.floor(random() * type.shapes),
+					shape: firstShape + shapeOf(random, type, material),
 					axis: direction(random),
 					spin: between(random, type.spin) * (random() < 0.5 ? -1 : 1),
 					phase: random() * Math.PI * 2,
-					color: [base[0] * shade, base[1] * shade, base[2] * shade],
+					color: shaded(material, shade),
+					material,
+					...(mixed && { mixed, vein: shaded(mixed, shade) }),
 					depth: layer.depth
 				});
 				break;

@@ -121,6 +121,18 @@ export const OBJECT_SCIENCE: Partial<Record<ObjectGroup, Record<string, Science>
 		ice: {
 			text: 'Far enough from the star, water freezes into the rock. Icy bodies like this may have brought some of Earth’s water.',
 			numbers: ['Ceres: up to a quarter water ice']
+		},
+		metal: {
+			text: 'Iron meteorites are nearly pure iron and nickel. They cooled so slowly inside larger bodies that the metal grew into crystals centimeters long.',
+			numbers: ['Hoba meteorite: about 60 tons, the largest in one piece']
+		},
+		copper: {
+			text: 'Copper turns green when it reacts with air and water over the years. Small grains of native copper have been found in meteorites, never a whole asteroid of it.',
+			numbers: ['Statue of Liberty: green after about 30 years']
+		},
+		crystal: {
+			text: 'Some meteorites really do carry gems. Pallasites are metal full of olivine crystals, the gemstone peridot, and others hold tiny diamonds made by impacts.',
+			numbers: ['Fukang meteorite: about 1 ton, half of it olivine']
 		}
 	}
 };
