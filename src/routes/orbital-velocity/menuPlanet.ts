@@ -9,6 +9,7 @@ import { NO_FEATURES, PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
 import { OPEN_RINGS } from '$lib/data/orbitalVelocity/systems/generate';
 import type { Planet, PlanetLook } from '$lib/types/orbitalVelocity';
 import { graphics, isCalm } from './graphics';
+import { loadingScreen } from './loadingScreen.svelte';
 import { gentle, nextFrame, type Pause } from './pause';
 import { warmPlanetShaders } from './planetMaps';
 import { PlanetRenderer } from './planetRenderer';
@@ -298,6 +299,7 @@ export function menuPlanet(
 	let frame = requestAnimationFrame(function loop(now) {
 		frame = requestAnimationFrame(loop);
 		if (graphics.pauseUnfocused && madeAt !== Infinity && !document.hasFocus()) return;
+		if (loadingScreen.hiding && madeAt !== Infinity) return;
 		const elapsed = Math.min(50, now - last);
 		last = now;
 		if (next) {

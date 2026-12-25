@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import { fade } from 'svelte/transition';
 	import { afterPaint } from '$lib/client/afterPaint';
 	import { AMMO, ammoOf } from '$lib/data/orbitalVelocity/ammo';
 	import { outfitGuide, type GuideEntry } from '$lib/data/orbitalVelocity/outfitGuide';
@@ -11,6 +10,7 @@
 	import { isCalm } from './graphics';
 	import { drawOutfitPoster } from './outfitPoster';
 	import { OutfitRange } from './outfitRange';
+	import type { Cover } from './loadingScreen.svelte';
 	import { nextFrame } from './pause';
 	import { Stage } from './stage';
 	import { SHAPES } from './ui/AmmoIcon.svelte';
@@ -41,10 +41,17 @@
 	const REST = 90;
 
 	interface Props {
+		/** Hides the screen until it's lifted. */
+		cover: Cover | null;
 		onclose: () => void;
 	}
 
-	let { onclose }: Props = $props();
+	let { cover, onclose }: Props = $props();
+
+	$effect(() => {
+		if (progress === 1 || trouble) cover?.lift();
+		else cover?.report(progress);
+	});
 
 	const groups = outfitGuide();
 	const entries = groups.flatMap((group) => group.entries);
@@ -480,28 +487,6 @@
 			</div>
 		</aside>
 	</div>
-
-	{#if progress < 1 && !trouble}
-		<div
-			class="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-black/70"
-			out:fade={{ duration: isCalm() ? 0 : 300 }}
-		>
-			<div class="flex w-72 max-w-[80%] flex-col gap-2 text-sm text-orb-muted">
-				<div class="flex justify-between gap-4">
-					<span>Loading the outfitting</span>
-					<span>{Math.round(progress * 100)}%</span>
-				</div>
-				<div
-					class="game-progress"
-					role="progressbar"
-					aria-label="Loading the outfitting"
-					aria-valuenow={Math.round(progress * 100)}
-				>
-					<div class="game-progress-bar" style:width="{progress * 100}%"></div>
-				</div>
-			</div>
-		</div>
-	{/if}
 
 	{#if wanted.length && !found.size}
 		<p class="pointer-events-none absolute top-1/2 left-6 z-10 m-0 text-orb-muted">

@@ -200,6 +200,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `TuneSlider` | A number: label, slider, exact value and unit in one row |
 | `TuneColor` | A color with its hex value |
 | `PrevNext` | Stepping through a list: ◀ 3 of 33 ▶ |
+| `LoadingBar` | How far along loading is, with what's loading under it |
 | `Meter` | One bar, with an optional mark to compare against |
 | `StatBars` | A table of meters with labels and numbers, and the difference when there's something to compare to |
 | `Blocks` | A bar cut into blocks, like the ones on the flight instruments. Compared to something, blocks gained are white and blocks lost are hollow. `tone` gives it an instrument color |
@@ -245,7 +246,8 @@ The site's classes (`btn-*`, `tab`, `field-*`, `badge-*`, `orb-card`) and `Modal
 - **Selected, pressed and focused** each look the same everywhere: selected is a lit fill with a bright edge, hover is the same but fainter with white text, focus is a 1px bright outline. State is never shown by color alone, since the edge or fill changes too.
 - **Settings apply as they change.** Player options have no Save button, only Reset. Tools that write game data do have Save, and say "Not saved" until it's pressed.
 - **Disabled** controls are 45% see-through and say why nearby, in muted text ("Needs 12 t of space").
-- **Empty and loading states** are one plain line in muted text where the content would be.
+- **Empty states** are one plain line in muted text where the content would be.
+- **Loading** anything slow enough to make the picture stutter happens behind the loading screen (`loadingScreen`). Don't make another one. Something small that's only waiting for a download shows a `LoadingBar`.
 - **Damage is the one exception to steady instruments.** While the ship's internals are damaged, HUD text (but not the event and comm boxes) and the status window's text scramble for a moment and settle back, the instrument column tears sideways, and the radar can show static with NO SIGNAL (`malfunctions.ts`, `scrambleText.ts`, `game-glitch`). It's meant to look broken, and it's the only place the interface flickers. All of it stops under reduced motion, apart from the still radar message.
 - **Touch:** anything pressable is at least 28px high, and 36px where it's a main control. The flight buttons at the bottom of a phone screen are full height.
 

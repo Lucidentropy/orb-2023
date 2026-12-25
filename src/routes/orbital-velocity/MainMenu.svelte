@@ -36,12 +36,11 @@
 		items: Item[];
 		/** The title screen hides the game. Later on, the menu lies over it. */
 		started: boolean;
-		system: string;
-		/** How much of the game has loaded, 0 to 1, or null when it isn't loading. */
-		loading: number | null;
-		/** Shown in place of the loading bar. */
+		/** The loading screen is in front of the menu. */
+		loading: boolean;
+		/** Shown under the title. */
 		note: string;
-		/** Why the game can't start, shown in place of both, or empty. */
+		/** Why the game can't start, shown in place of the note, or empty. */
 		problem: string;
 		/** A panel opened from the menu is in front of it. */
 		behind: boolean;
@@ -63,7 +62,6 @@
 	let {
 		items,
 		started,
-		system,
 		loading,
 		note,
 		problem,
@@ -149,8 +147,8 @@
 		)
 	);
 
-	/** The title screen takes a moment to clear, while the menu in the game is quick to get out of. */
-	const fadeMs = untrack(() => (started ? 150 : 500));
+	/** The title screen goes away at once, behind the loading screen. */
+	const fadeMs = untrack(() => (started ? 150 : 0));
 
 	/** Rem from one item to the next. */
 	const STEP = 2.75;
@@ -169,7 +167,7 @@
 	const heightOf = (index: number) => (index - (listed.length - 1) / 2) * STEP;
 
 	$effect(() => {
-		if (behind || loading !== null) return;
+		if (behind || loading) return;
 		untrack(() => {
 			// Leaves the focus alone if it's somewhere else on the page by now.
 			if (started || document.activeElement === document.body) focusItem(active);
@@ -338,7 +336,7 @@
 		calm && 'calm'
 	]}
 	aria-label="Main menu"
-	inert={behind}
+	inert={behind || loading}
 	out:fade={{ duration: calm ? 0 : fadeMs }}
 >
 	{#if !started}
@@ -370,19 +368,6 @@
 			<div class="mt-4 flex min-h-10 max-w-xl flex-col gap-2 text-sm text-orb-muted">
 				{#if problem}
 					<p class="m-0 text-base text-(--orb-warning)" role="alert">{problem}</p>
-				{:else if loading !== null}
-					<div class="flex justify-between gap-4">
-						<span>Loading the {system} system</span>
-						<span>{Math.round(loading * 100)}%</span>
-					</div>
-					<div
-						class="game-progress"
-						role="progressbar"
-						aria-label="Loading the game"
-						aria-valuenow={Math.round(loading * 100)}
-					>
-						<div class="game-progress-bar" style:width="{loading * 100}%"></div>
-					</div>
 				{:else}
 					<div class="game-text flex justify-between gap-4 text-lg">
 						<span class="text-white">{note}</span>

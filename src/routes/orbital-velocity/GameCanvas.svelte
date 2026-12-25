@@ -200,6 +200,8 @@
 	import OptionsPanel from './OptionsPanel.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Late from './ui/Late.svelte';
+	import LoadingScreen from './ui/LoadingScreen.svelte';
+	import { loadingScreen, type Cover } from './loadingScreen.svelte';
 	import { gentle, nextFrame } from './pause';
 	import { PlayerOptions } from './playerOptions.svelte';
 	import { addCharge, addWake, chargeRing, drawChargeRing, HyperspaceRenderer } from './hyperspace';
@@ -1012,6 +1014,34 @@
 	const emptied = untrack(() => (browser && session ? emptySession() : null));
 	/** Goes into the game as soon as it has loaded. */
 	let startWhenReady = $state(false);
+	/** The game should be loaded, which waits until the loading screen hides the view. */
+	let loadWanted = $state(false);
+	let loadHidden = $derived(!trouble && (startWhenReady || (loadWanted && loading !== null)));
+	let cover = $state.raw<Cover | null>(null);
+	$effect(() => {
+		if (!loadHidden) return;
+		const mine = untrack(() =>
+			loadingScreen.cover(sandbox ? 'Loading the Sandbox' : `Loading the ${system.name} system`)
+		);
+		cover = mine;
+		let gone = false;
+		void Promise.all([mine.black, emptied]).then(() => {
+			if (gone) return;
+			const why = startWhenReady && !sandbox && browserTrouble();
+			if (why) {
+				loadWanted = false;
+				refuseStart(why);
+			} else if (loadWanted) unload ??= load();
+		});
+		return () => {
+			gone = true;
+			mine.lift();
+		};
+	});
+	$effect(() => {
+		if (loading !== null) cover?.report(loading * 0.95);
+		else if (startWhenReady) cover?.report(0.97, 'Checking the server…');
+	});
 	/** How long the server has to answer before the game doesn't start, in ms. */
 	const SERVER_WAIT_MS = 15_000;
 	let serverWait: ReturnType<typeof setTimeout> | undefined;
@@ -5564,7 +5594,7 @@
 	function startGame() {
 		if (account && !rights.play) return;
 		const again = !!blocked;
-		blocked = sandbox ? '' : (browserTrouble() ?? trouble);
+		blocked = trouble;
 		if (blocked) return;
 		if (!account && !sandbox)
 			void goto(`/login?redirectTo=${encodeURIComponent('/orbital-velocity')}`);
@@ -5573,12 +5603,12 @@
 			ready = false;
 			clearTimeout(serverWait);
 			serverWait = setTimeout(() => {
-				if (!ready) refuseStart('The multiplayer server isn’t answering. Try again in a moment.');
+				if (ready) return;
+				loadWanted = false;
+				refuseStart('The multiplayer server isn’t answering. Try again in a moment.');
 			}, SERVER_WAIT_MS);
-			if (!unload) {
-				if (emptied) void emptied.then(() => (unload ??= load()));
-				else unload = load();
-			} else if (again || !sendToServer({ type: 'check' })) reconnect();
+			if (!unload) loadWanted = true;
+			else if (again || !sendToServer({ type: 'check' })) reconnect();
 		}
 	}
 
@@ -5732,11 +5762,20 @@
 		untrack(() => {
 			const screen = isScreen(named) && mayOpen(named) ? named : null;
 			if (screen === screenOf(panel)) return;
-			if (screen === 'codex' && account) unload ??= load();
+			if (screen === 'codex' && account) loadWanted = true;
 			if (screen) panel = screen;
 			else if (screenOf(panel)) panel = null;
 		});
 	});
+
+	/** Changes between the regular and the special ships while the loading screen hides it. */
+	async function showSpecial(on: boolean) {
+		const change = loadingScreen.cover('Loading the ships');
+		await change.black;
+		specialShips = on;
+		await tick();
+		change.lift();
+	}
 
 	/** Keeps the address on the open panel, so it can be linked to and reloaded. */
 	$effect(() => {
@@ -6461,7 +6500,11 @@
 		ships = new ShipRenderer(stage, SHIPS);
 		const showing = new ShowroomScene(stage);
 		ships.shadows = true;
-		ships.start().catch((err) => console.error('[orbital-velocity] ships failed:', err));
+		ships.start().catch((err) => {
+			console.error('[orbital-velocity] ships failed:', err);
+			trouble = "The ships couldn't be drawn. Reload the page to try again.";
+			refuseStart(trouble);
+		});
 
 		wrecks = new Wrecks(ships);
 		effects = new Effects(stage);
@@ -6636,7 +6679,12 @@
 					shoot(dt);
 				}
 			} else loading = scene.ready && ships.ready ? null : Math.round(scene.progress * 100) / 100;
-			if (loading === null && startWhenReady && (ready || sandbox)) {
+			if (
+				loading === null &&
+				startWhenReady &&
+				(ready || sandbox) &&
+				loadingScreen.phase === 'black'
+			) {
 				startWhenReady = false;
 				closeMenu();
 			}
@@ -7099,7 +7147,7 @@
 
 	onMount(() => {
 		if (trial || sandbox) startGame();
-		else if (account && rights.play && options.current.autoLoad && !returned) unload = load();
+		else if (account && rights.play && options.current.autoLoad && !returned) loadWanted = true;
 		return () => {
 			clearTimeout(serverWait);
 			options.flush();
@@ -7302,44 +7350,59 @@
 			<HowToPlay onclose={() => press(() => togglePanel('how-to-play'))} />
 		{:else if panel === 'codex'}
 			{#key codexStart}
-				<Late load={SCREENS.codex} onclose={() => press(() => togglePanel('codex'))}>
-					{#snippet children(Codex)}
-						<Codex
-							admin={rights.edit}
-							start={codexStart}
-							current={system}
-							{explored}
-							preview={drawPreview}
-							previewWeapon={drawWeapon}
-							onrelease={focusGame}
-							onclose={() => press(() => togglePanel('codex'))}
-						/>
-					{/snippet}
-				</Late>
+				{#if !loadHidden || loadingScreen.phase === 'black'}
+					<Late load={SCREENS.codex} onclose={() => press(() => togglePanel('codex'))}>
+						{#snippet children(Codex)}
+							<Codex
+								admin={rights.edit}
+								start={codexStart}
+								current={system}
+								{explored}
+								preview={drawPreview}
+								previewWeapon={drawWeapon}
+								onrelease={focusGame}
+								onclose={() => press(() => togglePanel('codex'))}
+							/>
+						{/snippet}
+					</Late>
+				{/if}
 			{/key}
 		{:else if panel === 'ships'}
 			{#key specialShips}
-				<Late load={SCREENS.ships} onclose={() => press(() => togglePanel('ships'))}>
-					{#snippet children(ShipLineup)}
+				<Late
+					load={SCREENS.ships}
+					cover="Loading the ships"
+					onclose={() => press(() => togglePanel('ships'))}
+				>
+					{#snippet children(ShipLineup, cover)}
 						<ShipLineup
+							{cover}
 							admin={rights.admin}
 							special={rights.admin && specialShips}
-							onspecial={rights.admin ? (on) => (specialShips = on) : undefined}
+							onspecial={rights.admin ? showSpecial : undefined}
 							onclose={() => press(() => togglePanel('ships'))}
 						/>
 					{/snippet}
 				</Late>
 			{/key}
 		{:else if panel === 'objects'}
-			<Late load={SCREENS.objects} onclose={() => press(() => togglePanel('objects'))}>
-				{#snippet children(ObjectLineup)}
-					<ObjectLineup onclose={() => press(() => togglePanel('objects'))} />
+			<Late
+				load={SCREENS.objects}
+				cover="Loading the space objects"
+				onclose={() => press(() => togglePanel('objects'))}
+			>
+				{#snippet children(ObjectLineup, cover)}
+					<ObjectLineup {cover} onclose={() => press(() => togglePanel('objects'))} />
 				{/snippet}
 			</Late>
 		{:else if panel === 'outfitting'}
-			<Late load={SCREENS.outfitting} onclose={() => press(() => togglePanel('outfitting'))}>
-				{#snippet children(OutfitGuide)}
-					<OutfitGuide onclose={() => press(() => togglePanel('outfitting'))} />
+			<Late
+				load={SCREENS.outfitting}
+				cover="Loading the outfitting"
+				onclose={() => press(() => togglePanel('outfitting'))}
+			>
+				{#snippet children(OutfitGuide, cover)}
+					<OutfitGuide {cover} onclose={() => press(() => togglePanel('outfitting'))} />
 				{/snippet}
 			</Late>
 		{:else if panel === 'helmets'}
@@ -7810,15 +7873,6 @@
 		<div class="absolute inset-0 z-10 flex items-center justify-center bg-black p-4">
 			{#if trouble}
 				<p class="m-0 text-center text-white" role="alert">{trouble}</p>
-			{:else}
-				<div
-					class="game-progress max-w-xs"
-					role="progressbar"
-					aria-label="Loading the Sandbox"
-					aria-valuenow={Math.round((loading ?? 1) * 100)}
-				>
-					<div class="game-progress-bar" style:width="{(loading ?? 1) * 100}%"></div>
-				</div>
 			{/if}
 		</div>
 	{:else if menuOpen}
@@ -7828,17 +7882,14 @@
 			header={full ? null : header}
 			changes={pageItem('changes')}
 			{started}
-			system={system.name}
-			loading={unload ? loading : null}
+			loading={loadHidden}
 			note={started
 				? 'The game keeps going while the menu is open.'
 				: account && !rights.play
 					? 'Orbital Velocity isn’t enabled for your account yet.'
-					: startWhenReady
-						? 'Checking the server…'
-						: account
-							? `Pilot: ${account.name}`
-							: 'You need a Clan Orb account to play.'}
+					: account
+						? `Pilot: ${account.name}`
+						: 'You need a Clan Orb account to play.'}
 			problem={started ? '' : blocked || trouble}
 			behind={!!panel}
 			counted={rights.play}
@@ -7855,4 +7906,5 @@
 			aside={panel === 'sandbox'}
 		/>
 	{/if}
+	<LoadingScreen />
 </div>

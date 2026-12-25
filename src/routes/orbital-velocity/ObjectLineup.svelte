@@ -14,6 +14,7 @@
 	import type { Planet, PlanetLook } from '$lib/types/orbitalVelocity';
 	import { graphics, isCalm } from './graphics';
 	import LookEditor from './LookEditor.svelte';
+	import type { Cover } from './loadingScreen.svelte';
 	import { nextFrame } from './pause';
 	import PrevNext from './ui/PrevNext.svelte';
 	import { drawObjectPoster } from './objectPoster';
@@ -48,10 +49,17 @@
 	const SEED_WAIT = 300;
 
 	interface Props {
+		/** Hides the screen until it's lifted. */
+		cover: Cover | null;
 		onclose: () => void;
 	}
 
-	let { onclose }: Props = $props();
+	let { cover, onclose }: Props = $props();
+
+	$effect(() => {
+		if (progress === 1 || trouble) cover?.lift();
+		else cover?.report(progress);
+	});
 
 	const { slots, length, system } = objectLine(graphics.asteroids);
 	type Slot = (typeof slots)[number];
@@ -387,7 +395,7 @@
 			follow(dt);
 			turn(dt);
 			progress = scene.progress;
-			draw(stage, scene);
+			if (progress === 1) draw(stage, scene);
 		});
 		return () => {
 			clearTimeout(seedTimer);
@@ -495,28 +503,6 @@
 			>
 		{/each}
 	</ScreenHeader>
-
-	{#if progress < 1 && !trouble}
-		<div
-			class="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-black/70"
-			out:fade={{ duration: isCalm() ? 0 : 300 }}
-		>
-			<div class="flex w-72 max-w-[80%] flex-col gap-2 text-sm text-orb-muted">
-				<div class="flex justify-between gap-4">
-					<span>Loading the space objects</span>
-					<span>{Math.round(progress * 100)}%</span>
-				</div>
-				<div
-					class="game-progress"
-					role="progressbar"
-					aria-label="Loading the space objects"
-					aria-valuenow={Math.round(progress * 100)}
-				>
-					<div class="game-progress-bar" style:width="{progress * 100}%"></div>
-				</div>
-			</div>
-		</div>
-	{/if}
 
 	{#if slot && picked !== null}
 		<aside

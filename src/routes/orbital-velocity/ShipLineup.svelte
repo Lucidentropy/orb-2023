@@ -16,6 +16,7 @@
 	import { classRange, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type { ShipClassId, ShipState } from '$lib/types/orbitalVelocity';
 	import { isCalm } from './graphics';
+	import type { Cover } from './loadingScreen.svelte';
 	import { nextFrame } from './pause';
 	import PrevNext from './ui/PrevNext.svelte';
 	import { saveCodexEdit } from './saveTuning';
@@ -94,6 +95,8 @@
 	const WHEEL_ZOOM = [0.6, 8];
 
 	interface Props {
+		/** Hides the screen until it's lifted. */
+		cover: Cover | null;
 		/** Lets the special ships be shown in place of the regular ones. */
 		admin: boolean;
 		/** Shows only the special ships, and their escorts. */
@@ -102,7 +105,12 @@
 		onclose: () => void;
 	}
 
-	let { admin, special = false, onspecial, onclose }: Props = $props();
+	let { cover, admin, special = false, onspecial, onclose }: Props = $props();
+
+	$effect(() => {
+		if (opened || trouble) cover?.lift();
+		else cover?.report(progress);
+	});
 
 	/** Every ship shown from shortest to longest, each escort with the ship it flies with. */
 	const slots = untrack(() =>
@@ -1068,28 +1076,6 @@
 			aria-hidden="true"
 		></canvas>
 	</div>
-
-	{#if !opened && !trouble}
-		<div
-			class="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-black/70"
-			out:fade={{ duration: isCalm() ? 0 : 300 }}
-		>
-			<div class="flex w-72 max-w-[80%] flex-col gap-2 text-sm text-orb-muted">
-				<div class="flex justify-between gap-4">
-					<span>Loading the {special ? 'special ' : ''}ships</span>
-					<span>{Math.round(progress * 100)}%</span>
-				</div>
-				<div
-					class="game-progress"
-					role="progressbar"
-					aria-label="Loading the ships"
-					aria-valuenow={Math.round(progress * 100)}
-				>
-					<div class="game-progress-bar" style:width="{progress * 100}%"></div>
-				</div>
-			</div>
-		</div>
-	{/if}
 
 	<ScreenHeader
 		title="Ships"

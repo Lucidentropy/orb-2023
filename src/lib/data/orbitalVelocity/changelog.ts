@@ -76,6 +76,7 @@ export const CHANGELOG: Release[] = [
 			'Demanding tribute is something for late in the game now, and only stations can be made to pay. If a planet was paying you, it has stopped. It takes a combat rating of Noted for the smallest stations and Dreaded for the best one. The defense fleets are a lot bigger, and you have to beat every wave without landing or losing power. In return stations pay 2,600 to 11,300 cr a day, more the higher their tech and the harder the fight, and take 15% off their ships for you. Their systems are purple on the map.',
 			'Start game checks that your browser can run the game, and that the server is online and can save your progress. If something’s wrong it says what, and you can try again.',
 			'When the server isn’t sending prices, the Trade screen says the market is offline. It opens again by itself.',
+			'All the loading screens look the same now. The screen fades to black first, loads behind that, and fades back in when it’s ready, so you no longer see the title screen stutter.',
 			'Other players are always bright teal on the radar, whatever you have fitted.',
 			'When you jump into a system, you’re told which other players are already there.',
 			'The Liner is drawn almost three times as big, to match its real size, with a slimmer hull and longer wings. The city under its glass roof has taller hotels, a theater, a fairground and people walking around.',
