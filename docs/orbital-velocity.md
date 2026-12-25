@@ -813,7 +813,7 @@ The rules are data in `src/lib/data/orbitalVelocity/`, the server side is `Deali
 
 ### Hailing
 
-`HailWindow.svelte` takes a list of `options` and a `note`. Y hails the target, ship or port.
+`HailWindow.svelte` takes a list of `options` and a `note`. Y hails the target, ship or port. The options are a list under what was said, with whatever follows a ` · ` in a label, such as a price, on the right. On a boarded ship they're listed with its equipment under Aboard, each with a Take button and without the "Take" their labels start with.
 
 - **Ships** (`shipOptions`): ask for fuel or repairs (`LAW.fuel`, `LAW.repairs`), demand their cargo (they hand it over or turn on you, by their size against yours and your combat rating; warships and raiders never give in; robbing costs 5 standing), and with a ship that's attacking, pay it off (`shipBribe`, 5% of its price, pirates and independents only) for a truce with its whole faction that lasts 90 seconds (`TRUCE_MS`). Firing on them doesn't end it early yet.
 - **Languages** (`languages.ts`): every faction has one (`SPEECH`, some share), and most of its ships also speak good Common, some a little and some none. `voiceOf` works that out from the ship's ID. What the pilot can't follow is shown in the speaker's language, in italics, word by word (`heard`): each word has a fixed difficulty, so more of them come through as skill rises. Asking for a translation, or for some of the language from someone who speaks Common, is a lesson: 7% at first and less as skill grows, once for each ship. From 10% on, a ship or port that wants something from the pilot can be spoken to in its own language, next to the bribe. That's a roll (`speakingOdds`) that saves the bribe and earns 2 standing, up to 25, once for each ship, or once a day for each port. Skill is in `PilotSave.languages`. A language gets there at 0 the first time the pilot hails, gets a call from or overhears someone who speaks it (`met`), and the Pilot tab lists only those. Independents only speak Common. Still to come: factions whose hints are only worth much to those who speak their language.
@@ -904,7 +904,7 @@ A whale that lives in the fourth dimension and now and then comes up into ours, 
 
 ### The bar
 
-`Bar.svelte` has a tab for each part of a bar, in a window as wide as the port's own page and a little taller, so that Space dice fits, that keeps its height from tab to tab. The bar's name is the window's title, larger than on other windows (`prominent`). Text is in the interface's usual sizes:
+`Bar.svelte` has a tab for each part of a bar, in a `medium` window like the port's own page. That size is just high enough for Space dice. The bar's name is the window's title, larger than on other windows (`prominent`). Text is in the interface's usual sizes:
 
 - **The room:** what the place is like, and the people with work.
 - **Talk** (`BarTalk.svelte`): always five different things from `newsAt` in `barLife.ts`, the most useful last: two bits of small talk, where a travelling pilot was seen, an event or a price nearby, and one of the three best legal trade runs within three jumps, with its prices. Small talk fills in for whatever there isn't. A line starts every six seconds (`EACH`), on the left and right in turn, and only while the tab is open. It's told quickly, a letter at a time and in four seconds at most, and murmur fills the rest. With reduced motion each line shows up whole, at the same times.

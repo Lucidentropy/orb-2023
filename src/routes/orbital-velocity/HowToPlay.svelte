@@ -70,7 +70,7 @@
 	{/if}
 {/snippet}
 
-<GameWindow title="How to Play" size="wide" tall flush {onclose}>
+<GameWindow title="How to Play" flush {onclose}>
 	<div class="flex min-h-0 flex-1 flex-col sm:flex-row">
 		<nav
 			class="flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-3 sm:w-60 sm:flex-col sm:overflow-y-auto sm:pr-0 sm:pl-5"

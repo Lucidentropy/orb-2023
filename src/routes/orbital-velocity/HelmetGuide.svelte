@@ -39,7 +39,7 @@
 	const lookOf = (id: HelmetId) => randomHelmet(seededRandom(hashText(id)), [id]);
 </script>
 
-<GameWindow title="Helmets" size="wide" tall {onclose}>
+<GameWindow title="Helmets" {onclose}>
 	{#each groups as [title, note, entries] (title)}
 		<section class="m-0 flex flex-col gap-3">
 			<h3 class="game-heading m-0">{title}, {entries.length}</h3>

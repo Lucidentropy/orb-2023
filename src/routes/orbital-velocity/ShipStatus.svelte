@@ -244,8 +244,6 @@
 <GameWindow
 	title={personal ? pilot : shipNameOf(ship)}
 	kicker={personal ? 'Pilot' : ship.name ? `Ship status · ${shipClass.name}` : 'Ship status'}
-	size="wide"
-	tall="steady"
 	{onclose}
 >
 	{#snippet status()}

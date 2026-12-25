@@ -54,7 +54,9 @@ export const CHANGELOG: Release[] = [
 			'The shaded side of ships, stations and asteroids takes a little of the color of the system’s sky. A ship close to a planet is also lit from the planet’s side, in the planet’s color.',
 			'There are more asteroids and more kinds of them: bare metal, copper and crystal, slabs, splinters, rocks stuck together, and some as big as a station. Many are two kinds of rock in one. Each system has its own sort of field, and a few are rocky all around you.',
 			'With an ore scoop, what was in a rock falls out when you break it and gets pulled into your hold. Without one it’s all gravel. There’s a bulk scoop with a longer reach, and a heavy mining laser and turret.',
-			'Seven minerals only come out of rocks, from copper at around 340 cr a ton to voidglass at around 6,500 cr. Ports buy them but never sell them. The Shoals Cooperative pays the most, and likes you better for every load.'
+			'Seven minerals only come out of rocks, from copper at around 340 cr a ton to voidglass at around 6,500 cr. Ports buy them but never sell them. The Shoals Cooperative pays the most, and likes you better for every load.',
+			'The windows for hailing, boarding and losing your ship are smaller. What you can say or ask is a list with the prices on the right, and everything you can take off a boarded ship is in one list.',
+			'Windows come in three sizes now. Hails and other short ones are small, ports, Options and your status are medium, and the shipyard, outfitter, map and Codex take up the whole view.'
 		]
 	},
 	{

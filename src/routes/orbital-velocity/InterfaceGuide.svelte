@@ -175,7 +175,7 @@
 	};
 </script>
 
-<GameWindow title="Interface" kicker="Every part, in one place" size="widest" tall {onclose}>
+<GameWindow title="Interface" kicker="Every part, in one place" size="full" {onclose}>
 	{#snippet status()}
 		{Object.keys(changed).length
 			? 'Changes here last until the page reloads. Copy them into gameUi.css to keep them.'

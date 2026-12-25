@@ -7,20 +7,17 @@
 		prominent?: boolean;
 		/** A short line over the title. */
 		kicker?: string;
-		size?: 'normal' | 'wide' | 'widest' | 'full';
+		/**
+		 * `small` is as high as what's inside, `medium` always has the same height, and `full` takes
+		 * all the room there is.
+		 */
+		size?: 'small' | 'medium' | 'full';
 		/** A tool's sidebar is open, so the window moves over, or less for a narrow list beside it. */
 		aside?: boolean | 'narrow';
-		/**
-		 * Every window is at least a comfortable height, and grows with what's inside. This takes all the
-		 * height there is instead, so it holds its size as what's inside changes. `steady` does
-		 * the same but stops at a comfortable height on a big screen.
-		 */
-		tall?: boolean | 'steady';
 		/** What's inside reaches the edges and scrolls by itself, such as a map. */
 		flush?: boolean;
 		/** Adds the cross in the corner. Esc is the caller's to handle. */
 		onclose?: () => void;
-		class?: string;
 		children: Snippet;
 		/** Controls beside the cross. */
 		tools?: Snippet;
@@ -34,12 +31,10 @@
 		title,
 		prominent = false,
 		kicker,
-		size = 'normal',
+		size = 'medium',
 		aside = false,
-		tall = false,
 		flush = false,
 		onclose,
-		class: extra,
 		children,
 		tools,
 		status,
@@ -59,9 +54,11 @@
 	<section
 		class={[
 			'game-frame window pointer-events-auto isolate m-0 max-h-full w-full rounded-none',
-			tall === true ? 'h-full' : tall ? 'h-[min(100%,46rem)]' : 'min-h-[min(100%,46rem)]',
-			{ normal: 'max-w-4xl', wide: 'max-w-6xl', widest: 'max-w-7xl', full: 'max-w-[112rem]' }[size],
-			extra
+			{
+				small: 'max-w-2xl',
+				medium: 'h-[min(100%,53rem)] max-w-5xl',
+				full: 'h-full max-w-[112rem]'
+			}[size]
 		]}
 		aria-labelledby={id}
 	>
@@ -95,7 +92,7 @@
 					? 'mt-3 flex flex-1 flex-col'
 					: 'mt-4 flex flex-col gap-3 overflow-y-auto px-4 pb-4 sm:px-5',
 				!flush && 'flex-1',
-				tall === 'steady' && '[scrollbar-gutter:stable]'
+				size === 'medium' && '[scrollbar-gutter:stable]'
 			]}
 		>
 			{@render children()}

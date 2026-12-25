@@ -175,7 +175,7 @@
 	{/if}
 {/snippet}
 
-<GameWindow title="Codex" size="full" tall {onclose}>
+<GameWindow title="Codex" size="full" {onclose}>
 	{#snippet tools()}
 		<input
 			class="game-field w-36 sm:w-56"

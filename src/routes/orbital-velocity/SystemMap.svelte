@@ -785,15 +785,7 @@
 	</aside>
 {/if}
 
-<GameWindow
-	title="Map"
-	size="full"
-	tall
-	flush
-	class="max-h-176"
-	aside={live && showLive ? 'narrow' : false}
-	{onclose}
->
+<GameWindow title="Map" size="full" flush aside={live && showLive ? 'narrow' : false} {onclose}>
 	{#snippet tools()}
 		<div class="hidden items-center gap-3 sm:flex">
 			{#if live}

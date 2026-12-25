@@ -19,7 +19,7 @@
 {:then { default: Screen }}
 	{@render children(Screen)}
 {:catch}
-	<GameWindow title="This didn't load" {onclose}>
+	<GameWindow title="This didn't load" size="small" {onclose}>
 		<p class="m-0" role="alert">
 			Your connection dropped, or the site was updated since you opened the game. Reload the page to
 			fix it.

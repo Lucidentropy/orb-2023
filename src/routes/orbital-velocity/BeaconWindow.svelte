@@ -31,6 +31,7 @@
 <GameWindow
 	title={!beacon ? 'Leave a message' : mine ? 'Your message' : `Message from ${beacon.name}`}
 	kicker="Message beacon"
+	size="small"
 	{onclose}
 >
 	{#if beacon}

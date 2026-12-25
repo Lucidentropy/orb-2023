@@ -308,10 +308,8 @@
 		? `${system} system · ${rebuilding ? 'Derelict' : `Tech ${techOf(port)}`}`
 		: port.name}
 	prominent={view === 'bar'}
-	size={showroom ? 'full' : 'wide'}
-	tall={showroom || (view === 'bar' && 'steady')}
+	size={showroom ? 'full' : 'medium'}
 	flush={showroom || view === 'bar'}
-	class={view === 'bar' ? 'h-[min(100%,51rem)]!' : undefined}
 	{aside}
 	tools={view === 'bar' ? music : undefined}
 >
@@ -402,7 +400,7 @@
 				{/each}
 			</ul>
 		{/if}
-		<div class="grid gap-4 md:grid-cols-[1fr_17rem]">
+		<div class="grid gap-4 md:grid-cols-[1fr_21rem]">
 			<div class="flex flex-col gap-3">
 				<div class="game-well aspect-[5/2]">
 					{#if ready}

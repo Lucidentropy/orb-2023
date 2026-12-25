@@ -206,7 +206,7 @@
 		</p>
 	</div>
 {:else}
-	<GameWindow title={name} kicker="Human Height" size="full" tall flush {onclose} {status}>
+	<GameWindow title={name} kicker="Human Height" size="full" flush {onclose} {status}>
 		{@render chart()}
 	</GameWindow>
 {/if}

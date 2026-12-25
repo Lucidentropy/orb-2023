@@ -44,7 +44,7 @@
 	}: Props = $props();
 
 	/** How many sources of damage are listed. */
-	const LISTED = 6;
+	const LISTED = 4;
 
 	const points = (amount: number) => Math.round(amount).toLocaleString('en-US');
 	const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -56,9 +56,9 @@
 	let listed = $derived(entries.slice(0, LISTED));
 	let others = $derived(entries.slice(LISTED));
 	let totals = $derived<[string, number][]>([
-		['Damage taken', report.shield + report.hull],
-		['To the shield', report.shield],
-		['To the hull', report.hull]
+		['Damage', report.shield + report.hull],
+		['Shield', report.shield],
+		['Hull', report.hull]
 	]);
 
 	function onkeydown(event: KeyboardEvent) {
@@ -77,47 +77,50 @@
 	{onkeydown}
 	{@attach (node) => node.focus({ preventScroll: true })}
 >
-	<GameWindow title="Your ship was destroyed" kicker={ship} {aside} class="min-h-0!">
-		{#if report.killer}
-			<div>
-				<p class="game-label m-0">Killed by</p>
-				<p class="m-0 text-2xl text-white">{report.killer.name}</p>
-				{#if about(report.killer)}
-					<p class="m-0 text-orb-highlight">{about(report.killer)}</p>
-				{/if}
-			</div>
-		{/if}
-		<dl class="m-0 grid grid-cols-3 gap-2">
-			{#each totals as [label, amount] (label)}
-				<div class="game-item">
-					<dt class="game-label">{label}</dt>
-					<dd class="m-0 text-2xl text-white tabular-nums">{points(amount)}</dd>
+	<GameWindow title="Your ship was destroyed" kicker={ship} size="small" {aside}>
+		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+			{#if report.killer}
+				<div class="min-w-0">
+					<p class="game-label m-0">Killed by</p>
+					<p class="m-0 text-xl leading-tight text-white">{report.killer.name}</p>
+					{#if about(report.killer)}
+						<p class="m-0 text-sm text-orb-muted">{about(report.killer)}</p>
+					{/if}
 				</div>
-			{/each}
-		</dl>
+			{/if}
+			<dl class="game-item m-0 grid shrink-0 grid-cols-3 gap-4">
+				{#each totals as [label, amount] (label)}
+					<div>
+						<dt class="game-label">{label}</dt>
+						<dd class="m-0 text-lg leading-tight text-white tabular-nums">{points(amount)}</dd>
+					</div>
+				{/each}
+			</dl>
+		</div>
 		{#if listed.length > 1}
-			<h3 class="game-heading mt-1 mb-0">What hit you</h3>
-			<ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+			<h3 class="game-heading">What hit you</h3>
+			<ul class="m-0 flex list-none flex-col gap-1 p-0">
 				{#each listed as entry (`${entry.name}|${entry.detail}|${entry.weapon}`)}
-					<li class="game-item m-0 flex items-center justify-between gap-3">
+					<li class="m-0 flex items-baseline justify-between gap-3 leading-tight">
 						<span class="min-w-0">
-							<span class="block leading-tight text-white">{entry.name}</span>
+							<span class="text-white">{entry.name}</span>
 							{#if about(entry)}
-								<span class="text-sm text-orb-muted">{about(entry)}</span>
+								<span class="ml-1 text-sm text-orb-muted">{about(entry)}</span>
 							{/if}
 						</span>
 						<span class="shrink-0 text-white tabular-nums">{points(entry.shield + entry.hull)}</span
 						>
 					</li>
 				{/each}
+				{#if others.length}
+					<li class="m-0 flex justify-between gap-3 text-sm text-orb-muted">
+						<span>{others.length} more</span>
+						<span class="tabular-nums"
+							>{points(others.reduce((sum, { shield, hull }) => sum + shield + hull, 0))}</span
+						>
+					</li>
+				{/if}
 			</ul>
-			{#if others.length}
-				<p class="m-0 text-sm text-orb-muted">
-					And {others.length} more, for {points(
-						others.reduce((sum, { shield, hull }) => sum + shield + hull, 0)
-					)}
-				</p>
-			{/if}
 		{/if}
 		<p class="m-0 text-orb-highlight">
 			{#if pod}You got out in the escape pod.{/if}

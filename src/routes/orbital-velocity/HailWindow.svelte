@@ -108,7 +108,15 @@
 	let noteId = $derived(hailNoteId({ from: hail.name, said: hail.text }));
 	let kept = $derived(notes.some(({ id }) => id === noteId));
 
-	const SIZE = 120;
+	let options = $derived(hail.options ?? []);
+
+	/** What there is to take, from the label of the option that takes it. */
+	function withoutTake(label: string) {
+		const what = label.replace(/^Take /, '');
+		return what[0].toUpperCase() + what.slice(1);
+	}
+
+	const SIZE = 96;
 
 	function draw(canvas: HTMLCanvasElement) {
 		const dpr = window.devicePixelRatio || 1;
@@ -124,82 +132,101 @@
 			>{:else}{text}{/if}{/each}”
 {/snippet}
 
-<GameWindow title={hail.name} kicker={hail.detail} size={hail.offer ? 'wide' : 'normal'} {onclose}>
-	<div class="flex flex-col gap-4">
-		<div
-			class={['flex gap-4', hail.helmet ? 'flex-col sm:flex-row sm:items-center' : 'items-center']}
+{#snippet row(name: string, tons: string, why: string | null, label: string, take: () => void)}
+	<li class="game-item m-0 flex items-center gap-3 py-1.5">
+		<span class="min-w-0 flex-1 leading-tight">
+			<span class="text-white">{name}</span>
+			{#if tons}<span class="ml-1 text-sm text-orb-muted">{tons}</span>{/if}
+			{#if why}<span class="block text-sm text-(--orb-warning)">{why}</span>{/if}
+		</span>
+		<button
+			class="game-btn-secondary game-btn-small"
+			aria-label={label}
+			disabled={!!why}
+			onclick={take}>Take</button
 		>
-			<div class="flex shrink-0 items-end gap-2">
-				<canvas class="game-well size-30" aria-hidden="true" {@attach draw}></canvas>
-				{#if hail.helmet}
-					<PilotShot helmet={hail.helmet} class="w-44 sm:w-52" />
+	</li>
+{/snippet}
+
+<GameWindow title={hail.name} kicker={hail.detail} size="small" {onclose}>
+	<div class="flex flex-wrap items-start gap-3 sm:flex-nowrap sm:gap-4">
+		{#if hail.helmet}
+			<PilotShot helmet={hail.helmet} class="w-32 shrink-0 sm:w-36" />
+		{/if}
+		<canvas
+			class={['game-well size-24 shrink-0', hail.helmet && 'sm:order-last']}
+			aria-hidden="true"
+			{@attach draw}
+		></canvas>
+		<div class="flex min-w-0 basis-full flex-col gap-2 sm:flex-1 sm:basis-0" role="status">
+			<div class="text-lg leading-snug text-white">
+				{#if answered}
+					<WriteDown {kept} {onkeep}>{@render said()}</WriteDown>
+				{:else}
+					{@render said()}
 				{/if}
 			</div>
-			<div class="flex flex-col gap-2" role="status">
-				<div class="text-xl text-white">
-					{#if answered}
-						<WriteDown {kept} {onkeep}>{@render said()}</WriteDown>
-					{:else}
-						{@render said()}
-					{/if}
-				</div>
-				{#if hail.voice}
-					<p class="m-0 text-sm text-orb-muted">
-						Speaks {LANGUAGES[hail.voice.language].name}, {COMMON[hail.voice.common]}. Your
-						{LANGUAGES[hail.voice.language].name}: {skillName(skill).toLowerCase()}, {skill}%.
-					</p>
-				{/if}
-				{#if hail.translated && words.some(({ foreign }) => foreign)}
-					<p class="m-0 text-orb-highlight">It means “{hail.text}”</p>
-				{/if}
-				{#if hail.note}
-					<p class="m-0 text-orb-muted">{hail.note}</p>
-				{/if}
-			</div>
-		</div>
-		{#if loot.length}
-			<section class="m-0 flex flex-col gap-2 border-t border-border-faint pt-4">
-				<h3 class="game-heading m-0">Equipment aboard</h3>
-				<ul class="m-0 grid list-none gap-1.5 p-0 sm:grid-cols-2">
-					{#each loot as { id, name, tons, why, take } (id)}
-						<li class="game-item m-0 flex items-center gap-3">
-							<span class="min-w-0 flex-1">
-								<span class="block leading-tight text-white">{name}</span>
-								<span class="text-sm text-orb-muted">{why ?? `${tons} t`}</span>
-							</span>
-							<button
-								class="game-btn-secondary game-btn-small"
-								aria-label="Take the {name}"
-								disabled={!!why}
-								onclick={take}>Take</button
-							>
-						</li>
-					{/each}
-				</ul>
-				<p class="m-0 text-sm text-orb-muted">
-					It goes in your hold. An outfitter can fit it, store it or buy it.
+			{#if hail.translated && words.some(({ foreign }) => foreign)}
+				<p class="m-0 text-orb-highlight">It means “{hail.text}”</p>
+			{/if}
+			{#if hail.note}
+				<p class="m-0 text-orb-highlight">{hail.note}</p>
+			{/if}
+			{#if hail.voice}
+				<p class="m-0 text-sm text-pretty text-orb-muted">
+					Speaks {LANGUAGES[hail.voice.language].name}, {COMMON[hail.voice.common]}. Your
+					{LANGUAGES[hail.voice.language].name}: {skillName(skill).toLowerCase()}, {skill}%.
 				</p>
-			</section>
-		{/if}
-		{#if hail.offer}
-			{@const offer = hail.offer}
-			<div class="border-t border-border-faint pt-4">
-				<MissionOfferCard
-					{offer}
-					{day}
-					{why}
-					onaccept={() => onaccept(offer.id)}
-					ondecline={() => ondecline(offer.id)}
-				/>
-			</div>
-		{/if}
+			{/if}
+		</div>
 	</div>
+	{#if hail.boarded && (options.length || loot.length)}
+		<h3 class="game-heading mt-1">Aboard</h3>
+		<ul class="m-0 grid list-none gap-1.5 p-0 sm:grid-cols-2">
+			{#each options as { label, action } (label)}
+				{@render row(withoutTake(label), '', null, label, action)}
+			{/each}
+			{#each loot as { id, name, tons, why, take } (id)}
+				{@render row(name, why ? '' : `${tons} t`, why, `Take the ${name}`, take)}
+			{/each}
+		</ul>
+		{#if loot.length}
+			<p class="m-0 text-sm text-orb-muted">
+				Equipment goes in your hold. An outfitter can fit it, store it or buy it.
+			</p>
+		{/if}
+	{:else if options.length}
+		<ul class="game-rule m-0 grid list-none gap-1.5 p-0 pt-3 sm:grid-cols-2">
+			{#each options as { label, title, action } (label)}
+				{@const [what, price] = label.split(' · ')}
+				<li class="m-0">
+					<button class="game-tile h-full justify-between" {title} onclick={action}>
+						<span class="text-white">{what}</span>
+						{#if price}<span class="shrink-0 tabular-nums">{price}</span>{/if}
+					</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	{#if hail.offer}
+		{@const offer = hail.offer}
+		<div class="game-rule">
+			<MissionOfferCard
+				{offer}
+				{day}
+				{why}
+				onaccept={() => onaccept(offer.id)}
+				ondecline={() => ondecline(offer.id)}
+			/>
+		</div>
+	{/if}
 	{#snippet actions()}
-		{#each hail.options ?? [] as option (option.label)}
-			<button class="game-btn-primary" title={option.title} onclick={option.action}>
-				{option.label}
-			</button>
-		{/each}
+		<button
+			class="game-btn-secondary"
+			onclick={onclose}
+			{@attach (node) => node.focus({ preventScroll: true })}
+			>{hail.leave ?? 'Close channel'}</button
+		>
 		{#if hail.capture !== undefined}
 			<button
 				class="game-btn-primary"
@@ -209,11 +236,5 @@
 				Try to capture it · {Math.round(hail.capture * 100)}%
 			</button>
 		{/if}
-		<button
-			class="game-btn-secondary"
-			onclick={onclose}
-			{@attach (node) => node.focus({ preventScroll: true })}
-			>{hail.leave ?? 'Close channel'}</button
-		>
 	{/snippet}
 </GameWindow>

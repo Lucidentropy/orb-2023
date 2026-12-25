@@ -6965,7 +6965,6 @@
 				title="Change ship"
 				kicker="Sandbox"
 				size="full"
-				tall
 				flush
 				onclose={() => press(() => (panel = 'sandbox'))}
 			>
@@ -6987,7 +6986,6 @@
 				title="Outfitter"
 				kicker="Sandbox"
 				size="full"
-				tall
 				flush
 				onclose={() => press(() => (panel = 'sandbox'))}
 			>

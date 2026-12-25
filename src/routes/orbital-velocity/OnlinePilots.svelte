@@ -38,6 +38,7 @@
 
 <GameWindow
 	title="Pilots online"
+	size="small"
 	kicker={connected && pilots ? `${pilots.length} playing` : undefined}
 	{onclose}
 >
