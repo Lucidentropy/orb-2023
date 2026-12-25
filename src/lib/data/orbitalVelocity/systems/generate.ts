@@ -146,6 +146,8 @@ const FULL_TURN = Math.PI * 2;
 const PACE = { speed: 0.0035, distance: 1500 };
 /** Gap between a planet's orbit and the next, on each side. */
 const ROOM = 170;
+/** The space between a planet and a station around it. */
+const STATION_GAP = 60;
 const CLEAR_OF_MIDDLE = 750;
 
 const pick = <T>(random: Random, list: readonly T[]): T => list[Math.floor(random() * list.length)];
@@ -484,16 +486,30 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		taken.add(kind);
 		const host = pick(random, hosts.slice(center.kind === 'planet' ? 1 : 0)) ?? center;
 		const stationId = `${id}-station-${i + 1}`;
-		const size = STATIONS[kind].radius;
 		const rings = host.kind === 'planet' && host.rings ? host.rings.outer : 1.1;
 		// Out of reach of whatever is in the middle, jets included.
 		const near = host === center ? Math.max(host.radius * 3, CLEAR_OF_MIDDLE) : host.radius * rings;
-		const distance = near + size + 60 + i * 40;
+		// Smaller where a full-size one would swing over whatever its planet circles.
+		const flat = Math.cos(tilt);
+		const room = host.orbit
+			? (host.orbit.distance - near - STATION_GAP) * flat - center.radius - STATION_GAP
+			: Infinity;
+		const radius = Math.round(Math.min(STATIONS[kind].radius, room / (1 + flat)));
+		const orbit = orbitAt(host.id, near + radius + STATION_GAP + i * 40, 0.012);
+		// They all go around at one speed, so those that share a planet start on opposite sides of it.
+		const others = objects.filter(
+			(object) => object.kind === 'station' && object.orbit?.parent === host.id
+		);
+		if (others.length)
+			orbit.start = Number(
+				((others[0].orbit!.start + Math.PI / others.length) % FULL_TURN).toFixed(4)
+			);
 		const place = {
 			name: `${name} ${kind[0].toUpperCase()}${kind.slice(1)}`,
 			x: 0,
 			y: 0,
-			orbit: orbitAt(host.id, distance, 0.012),
+			radius,
+			orbit,
 			...(i === 0 && recipe.guarded !== undefined ? { standing: recipe.guarded } : {})
 		};
 		objects.push(placeStation(kind, { id: stationId, ...place }));

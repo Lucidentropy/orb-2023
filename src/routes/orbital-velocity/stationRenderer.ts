@@ -1,15 +1,16 @@
 import { afterPaint } from '$lib/client/afterPaint';
 import { DEBRIS } from '$lib/data/orbitalVelocity/stationModels';
 import { STATIONS } from '$lib/data/orbitalVelocity/stations';
-import type { StarSystem, Station } from '$lib/types/orbitalVelocity';
+import type { StarSystem, Station, StationMove } from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
 import { cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { DAMAGE_GLSL, scarOffset } from './damage';
 import { deleteModel, uploadModel, type ModelMesh } from './modelMesh';
 import { graphics } from './graphics';
-import { buildStationMesh, meshReach, PAINTS, STATION_LAYOUT, STATION_PIXELS } from './stationMesh';
+import { buildStationMesh, PAINTS, STATION_LAYOUT, STATION_PIXELS } from './stationMesh';
+import { moveAt, movedReach, stationGroups } from './stationMoves';
 import { sunUniforms, type Sunlight } from './lighting';
-import { nextFrame, type Pause } from './pause';
+import { gentle, nextFrame, type Pause } from './pause';
 import { axisBasis, SHADE_GLSL, SUN_GLSL } from './view';
 import { finishGpu, startGpu } from './gpuMeter';
 import type { Stage } from './stage';
@@ -27,6 +28,8 @@ layout(location = 2) in vec3 aColor;
 layout(location = 3) in vec4 aLook;
 layout(location = 4) in vec4 aPanel;
 uniform mat3 uBasis;
+/** Where a part that moves on its own is by now. */
+uniform mat4 uMove;
 uniform float uTurn;
 uniform float uReach;
 /** Where a loose piece floats, then its size, or 0 for the station itself. */
@@ -39,6 +42,8 @@ out vec3 vColor;
 out vec4 vLook;
 out vec2 vCell;
 flat out vec2 vHalf;
+/** The depth pass has to land on exactly the same places. */
+invariant gl_Position;
 
 vec3 turn(vec3 p) {
 	float c = cos(uTurn);
@@ -48,15 +53,23 @@ vec3 turn(vec3 p) {
 
 void main() {
 	bool loose = uChunk.w > 0.0;
-	vec3 p = loose ? uTumble * aPosition * uChunk.w + uChunk.xyz : uBasis * turn(aPosition);
+	vec3 p = loose ? uTumble * aPosition * uChunk.w + uChunk.xyz : uBasis * turn((uMove * vec4(aPosition, 1.0)).xyz);
 	vPlace = loose ? aPosition * 0.5 + uChunk.xyz * 9.0 : aPosition;
 	vPoint = p;
-	vNormal = loose ? uTumble * aNormal : uBasis * turn(aNormal);
+	vNormal = loose ? uTumble * aNormal : uBasis * turn(mat3(uMove) * aNormal);
 	vColor = aColor;
 	vLook = aLook;
 	vCell = aPanel.xy;
 	vHalf = aPanel.zw;
 	gl_Position = vec4(p.xy, -p.z, uReach);
+}`;
+
+/** Only fills in the depth, so that what's hidden behind something nearer is never shaded. */
+const DEPTH_FRAGMENT = `#version 300 es
+precision mediump float;
+out vec4 color;
+void main() {
+	color = vec4(0.0);
 }`;
 
 const FRAGMENT = `#version 300 es
@@ -103,7 +116,10 @@ float windowsAt(float share) {
 	vec2 off = vCell - cell;
 	// Windows fade to an even glow before they get too small to tell apart.
 	float clear = 1.0 - smoothstep(0.3, 0.5, max(soft.x, soft.y));
-	float window = band(off.x, 0.0, 0.27, soft.x) * band(off.y, 0.0, 0.2, soft.y);
+	// Some decks have one long window, and here and there a bay has none, as whatever is inside needs no view.
+	float deck = hash(vec2(cell.y, 61.0));
+	float window = band(off.x, 0.0, deck < 0.14 ? 0.46 : 0.27, soft.x) * band(off.y, 0.0, 0.2, soft.y);
+	if (hash(floor(cell / vec2(9.0, 4.0)) + 71.0) < 0.2) share = 0.0;
 	// Rooms are lit a few windows at a time along a deck, rather than one here and one there.
 	float room = hash(vec2(floor(cell.x / 3.0), cell.y) + 40.0);
 	float lit = step(mix(room, hash(cell + 40.0), 0.3), share);
@@ -141,8 +157,20 @@ Surface hull() {
 	vec2 inside = fract(big);
 	float hatch = step(hash(id + 31.0), 0.3) * band(inside.x, 0.18, 0.05, soft.x / 8.0)
 		* band(inside.y, 0.7, 0.1, soft.y / 4.0);
-	float tone = 1.0 + (hash(id + 5.0) - 0.5) * 0.07 + (noise(vPlace * 3.0) - 0.5) * 0.08;
-	return Surface(seam * 0.45 + hatch * 0.6, tone, 1.4, vec2(0.0));
+	// Each panel is one sheet, or two to eight smaller ones, and a few of those are vents.
+	float kind = hash(id + 51.0);
+	vec2 sheets = kind < 0.3 ? vec2(2.0, 1.0) : kind < 0.5 ? vec2(2.0) : kind < 0.66 ? vec2(4.0, 2.0) : vec2(1.0);
+	vec2 at = inside * sheets;
+	vec2 sheet = id * 7.0 + floor(at);
+	at = fract(at);
+	vec2 fine = soft * sheets / vec2(8.0, 4.0);
+	vec2 rim = abs(at - 0.5);
+	float joint = max(band(rim.x, 0.5, 0.012 * sheets.x, fine.x), band(rim.y, 0.5, 0.016 * sheets.y, fine.y));
+	joint *= step(0.001, 0.66 - kind) * (1.0 - smoothstep(0.1, 0.4, max(fine.x, fine.y)));
+	float vent = step(hash(sheet + 13.0), 0.07) * band(at.x, 0.5, 0.34, fine.x) * band(at.y, 0.5, 0.32, fine.y);
+	vent *= mix(0.5, band(fract(at.y * 7.0), 0.5, 0.25, min(fine.y * 7.0, 0.5)), 1.0 - smoothstep(0.05, 0.12, fine.y));
+	float tone = 1.0 + (hash(id + 5.0) - 0.5) * 0.07 + (hash(sheet + 3.0) - 0.5) * 0.13 + (noise(vPlace * 3.0) - 0.5) * 0.08;
+	return Surface(max(seam * 0.45, joint * 0.3) + hatch * 0.6 + vent * 0.7, tone, 1.4, vec2(0.0));
 }
 
 /** Quilted insulation blanket, puffed up between the stitching. */
@@ -237,10 +265,12 @@ void main() {
 	base *= 1.0 - 0.7 * surface.seam * (glassy ? 1.0 : uTexture);
 	if (!glassy && !lamp) {
 		normal = tilted(normal, vPoint, laid, surface.slope * uTexture);
-		float grime = noise(vPlace * 5.0 + uScar) * 0.65 + noise(vPlace * 23.0 + uScar) * 0.35;
-		float worn = smoothstep(1.0 - 0.85 * uWear, 1.25 - 0.85 * uWear, grime) * step(0.001, uWear);
-		base = mix(base, vec3(0.075, 0.058, 0.045), worn * 0.8);
-		base = mix(base, vec3(dot(base, vec3(0.33))), uWear * 0.35);
+		if (uWear > 0.001) {
+			float grime = noise(vPlace * 5.0 + uScar) * 0.65 + noise(vPlace * 23.0 + uScar) * 0.35;
+			float worn = smoothstep(1.0 - 0.85 * uWear, 1.25 - 0.85 * uWear, grime);
+			base = mix(base, vec3(0.075, 0.058, 0.045), worn * 0.8);
+			base = mix(base, vec3(dot(base, vec3(0.33))), uWear * 0.35);
+		}
 	}
 	base = mix(base, vec3(0.03), window * 0.8);
 	base = mix(base, vec3(0.012, 0.011, 0.01), burnt * 0.88);
@@ -257,7 +287,9 @@ void main() {
 	// Some rooms have warmer lamps than others.
 	vec3 tint = mix(vec3(1.0), vec3(1.12, 0.92, 0.75), hash(floor(vCell + 0.5) + 3.0) * 0.5);
 	lit += uWindows * tint * window * power * uGlow * (1.0 - inside);
-	float glow = vLook.y > 2.5
+	float glow = vLook.y > 3.5
+		? 0.62 + 0.38 * noise(vec3(vPlace.xz * 3.0, uSeconds * 2.2 - vPlace.y * 9.0))
+		: vLook.y > 2.5
 		? pow(1.0 - fract(uSeconds * 0.7 + length(vPlace) * 1.6), 6.0)
 		: vLook.y > 1.5 ? uBlink : 1.0;
 	if (lamp) lit = mix(lit, glowing * mix(0.15, 1.4, glow) * uGlow, power);
@@ -265,10 +297,10 @@ void main() {
 	color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
 
+/** What the vertex shader needs, whichever fragment shader it's with. */
+const PLACING = ['uBasis', 'uTurn', 'uReach', 'uMove', 'uChunk', 'uTumble'];
 const UNIFORMS = [
-	'uBasis',
-	'uTurn',
-	'uReach',
+	...PLACING,
 	'uPaint',
 	'uWindows',
 	'uBlink',
@@ -286,22 +318,18 @@ const UNIFORMS = [
 	'uSeconds',
 	'uWear',
 	'uFinish',
-	'uTexture',
-	'uChunk',
-	'uTumble'
+	'uTexture'
 ];
 
 /** Stations with the same key share their mesh. */
 const meshKey = ({ stationClass, counts }: Station) => stationClass + JSON.stringify(counts);
 
-interface StationMesh {
-	fixed: ModelMesh;
-	spinning: ModelMesh;
-}
+type StationMesh = { mesh: ModelMesh; spins: boolean; moves?: StationMove }[];
+type Uniforms = Record<string, WebGLUniformLocation | null>;
 
 interface StationMeshes {
-	/** One for each of `STATION_PIXELS`. */
-	levels: StationMesh[];
+	/** One for each of `STATION_PIXELS`. The finest is made the first time a station is seen that close. */
+	levels: (StationMesh | undefined)[];
 	/** Half the drawn square, as a share of the station's radius. */
 	reach: number;
 }
@@ -309,7 +337,9 @@ interface StationMeshes {
 /** Draws space stations in 3D, with some parts turning and the rest fixed. */
 export class StationRenderer {
 	private program: WebGLProgram | null = null;
-	private uniforms: Record<string, WebGLUniformLocation | null> = {};
+	private uniforms: Uniforms = {};
+	private depth: WebGLProgram | null = null;
+	private depthUniforms: Uniforms = {};
 	/** By `meshKey`. */
 	private meshes = new Map<string, StationMeshes>();
 	/** The mesh each station was last drawn with, by its ID. */
@@ -317,6 +347,7 @@ export class StationRenderer {
 	/** A mesh for each of `DEBRIS`. */
 	private debris: ModelMesh[] = [];
 	private rebuilding = false;
+	private refining = false;
 	private readyAt: number | null = null;
 	private disposed = false;
 	private pause: Pause = afterPaint;
@@ -346,8 +377,11 @@ export class StationRenderer {
 		if (this.disposed) return;
 		const { gl } = this.stage;
 		const program = await compileInBackground(gl, VERTEX, FRAGMENT);
+		const depth = await compileInBackground(gl, VERTEX, DEPTH_FRAGMENT);
 		if (this.disposed) return;
 		this.program = program;
+		this.depth = depth;
+		for (const name of PLACING) this.depthUniforms[name] = gl.getUniformLocation(depth, name);
 		for (const name of UNIFORMS) this.uniforms[name] = gl.getUniformLocation(program, name);
 		for (const station of this.stations) {
 			if (this.meshes.has(meshKey(station))) continue;
@@ -365,23 +399,53 @@ export class StationRenderer {
 	}
 
 	private async build(station: Station): Promise<void> {
-		const key = meshKey(station);
-		const { detail, parts } = STATIONS[station.stationClass].model;
-		const model = { detail, parts: parts(station.counts) };
-		const { gl } = this.stage;
-		const levels: StationMesh[] = [];
+		const levels: StationMeshes['levels'] = [undefined];
 		let reach = 0;
-		for (const pixels of STATION_PIXELS) {
-			const fixed = await buildStationMesh(model, false, this.pause, pixels);
-			const spinning = await buildStationMesh(model, true, this.pause, pixels);
-			if (this.disposed) return levels.forEach((level) => this.drop(level));
-			reach = Math.max(reach, meshReach(fixed), meshReach(spinning));
-			levels.push({
-				fixed: uploadModel(gl, fixed, STATION_LAYOUT),
-				spinning: uploadModel(gl, spinning, STATION_LAYOUT)
-			});
+		for (const pixels of STATION_PIXELS.slice(1)) {
+			const made = await this.buildLevel(station, pixels, this.pause);
+			if (!made) return this.drop(levels);
+			reach = Math.max(reach, made.reach);
+			levels.push(made.level);
 		}
-		this.meshes.set(key, { levels, reach: reach + 0.03 });
+		this.meshes.set(meshKey(station), { levels, reach: reach + 0.03 });
+	}
+
+	/** Returns null once there's nothing left to make it for. */
+	private async buildLevel(
+		{ stationClass, counts }: Station,
+		pixels: number,
+		pause: Pause
+	): Promise<{ level: StationMesh; reach: number } | null> {
+		const { detail, parts: partsFor } = STATIONS[stationClass].model;
+		const { gl } = this.stage;
+		const level: StationMesh = [];
+		let reach = 0;
+		for (const { parts, spins, moves } of stationGroups(partsFor(counts))) {
+			const mesh = await buildStationMesh({ detail, parts }, spins, pause, pixels);
+			if (this.disposed) {
+				this.drop([level]);
+				return null;
+			}
+			if (!mesh.length) continue;
+			reach = Math.max(reach, movedReach(mesh, moves));
+			level.push({ mesh: uploadModel(gl, mesh, STATION_LAYOUT), spins, moves });
+		}
+		return { level, reach };
+	}
+
+	/** Makes a station's finest mesh in the background, while the next one stands in for it. */
+	private refine(station: Station, meshes: StationMeshes): void {
+		if (this.refining) return;
+		this.refining = true;
+		void this.buildLevel(station, STATION_PIXELS[0], gentle)
+			.then((made) => {
+				if (!made) return;
+				// An edit may have thrown out the rest of them by now.
+				if ([...this.meshes.values()].includes(meshes)) meshes.levels[0] = made.level;
+				else this.drop([made.level]);
+			})
+			.catch((err) => console.error('[orbital-velocity] station failed:', err))
+			.finally(() => (this.refining = false));
 	}
 
 	/** The station's mesh, or after an edit, its last one until the new one is built. */
@@ -407,13 +471,13 @@ export class StationRenderer {
 		const used = new Set([...this.stations.map(meshKey), ...this.shown.values()]);
 		for (const [key, { levels }] of this.meshes) {
 			if (used.has(key)) continue;
-			levels.forEach((level) => this.drop(level));
+			this.drop(levels);
 			this.meshes.delete(key);
 		}
 	}
 
-	private drop({ fixed, spinning }: StationMesh): void {
-		for (const mesh of [fixed, spinning]) deleteModel(this.stage.gl, mesh);
+	private drop(levels: StationMeshes['levels']): void {
+		for (const { mesh } of levels.flatMap((level) => level ?? [])) deleteModel(this.stage.gl, mesh);
 	}
 
 	/** Draws a station, if it's in view, in a view `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
@@ -431,7 +495,12 @@ export class StationRenderer {
 		startGpu(stage.gl, 'stations');
 		// The simplest mesh that still looks right for a station this large.
 		const pixels = station.radius * dpr * graphics.shipDetail;
-		const mesh = meshes.levels.findLast((_, i) => pixels <= STATION_PIXELS[i]) ?? meshes.levels[0];
+		const wanted = Math.max(
+			0,
+			STATION_PIXELS.findLastIndex((most) => pixels <= most)
+		);
+		const mesh = meshes.levels[wanted] ?? meshes.levels[1]!;
+		if (!meshes.levels[wanted]) this.refine(station, meshes);
 		this.render(station, mesh, reach, crop, sun);
 		stage.alpha = Math.min(1, (performance.now() - this.readyAt) / FADE_MS);
 		drawCrop(stage, crop, cx, cy, size);
@@ -441,7 +510,7 @@ export class StationRenderer {
 
 	private render(
 		station: Station,
-		{ fixed, spinning }: StationMesh,
+		parts: StationMesh,
 		reach: number,
 		crop: Crop,
 		sun: Sunlight
@@ -450,13 +519,29 @@ export class StationRenderer {
 		const { colors, powered, litWindows, damage, seed, finish, texture, wear } = station;
 		const { gl } = this.stage;
 		startCrop(this.stage, crop, true);
-		gl.useProgram(this.program);
-
 		// The wall clock, so everyone sees it at the same point.
 		const seconds = Date.now() / 1000;
 		const basis = axisBasis(station.axis, station.turn);
-		gl.uniformMatrix3fv(uniforms.uBasis, false, basis);
-		gl.uniform1f(uniforms.uReach, reach);
+		const drawParts = (at: Uniforms) => {
+			gl.uniformMatrix3fv(at.uBasis, false, basis);
+			gl.uniform1f(at.uReach, reach);
+			gl.uniform4f(at.uChunk, 0, 0, 0, 0);
+			for (const { mesh, spins, moves } of parts) {
+				gl.uniform1f(at.uTurn, spins ? (station.spin * seconds) % (Math.PI * 2) : 0);
+				gl.uniformMatrix4fv(at.uMove, false, moveAt(moves, seconds));
+				gl.bindVertexArray(mesh.vertices);
+				gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+			}
+		};
+		// Holes from damage let what's behind them show, so a damaged station goes without.
+		if (!damage) {
+			gl.useProgram(this.depth);
+			gl.colorMask(false, false, false, false);
+			drawParts(this.depthUniforms);
+			gl.colorMask(true, true, true, true);
+			gl.depthFunc(gl.LEQUAL);
+		}
+		gl.useProgram(this.program);
 		gl.uniform3fv(
 			uniforms.uPaint,
 			PAINTS.flatMap((paint) => colors[paint])
@@ -474,18 +559,11 @@ export class StationRenderer {
 		gl.uniform1f(uniforms.uWear, wear);
 		gl.uniform1f(uniforms.uFinish, finish);
 		gl.uniform1f(uniforms.uTexture, texture);
-		gl.uniform4f(uniforms.uChunk, 0, 0, 0, 0);
 		gl.uniform3fv(uniforms.uScar, scarOffset(seed));
 		gl.uniform1f(uniforms.uSeconds, seconds % 1000);
 		gl.uniform1f(uniforms.uBlink, seconds % 1.6 < 0.25 ? 1 : 0);
-		for (const [mesh, turn] of [
-			[fixed, 0],
-			[spinning, (station.spin * seconds) % (Math.PI * 2)]
-		] as const) {
-			gl.uniform1f(uniforms.uTurn, turn);
-			gl.bindVertexArray(mesh.vertices);
-			gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
-		}
+		drawParts(uniforms);
+		gl.depthFunc(gl.LESS);
 		if (damage > 0) this.drawDebris(debrisAround(seed, damage, basis, seconds));
 	}
 
@@ -507,7 +585,7 @@ export class StationRenderer {
 	dispose(): void {
 		this.disposed = true;
 		const { gl } = this.stage;
-		for (const { levels } of this.meshes.values()) levels.forEach((level) => this.drop(level));
+		for (const { levels } of this.meshes.values()) this.drop(levels);
 		for (const mesh of this.debris) deleteModel(gl, mesh);
 		this.meshes.clear();
 		this.debris = [];

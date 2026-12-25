@@ -105,7 +105,7 @@
 		"y": 285,
 		"orbit": {
 			"parent": "orb-prime",
-			"distance": 757,
+			"distance": 850,
 			"speed": 0.01745,
 			"start": 1.29832,
 			"tilt": 0.99484,

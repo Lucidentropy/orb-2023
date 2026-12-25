@@ -56,7 +56,8 @@ export const CHANGELOG: Release[] = [
 			'With an ore scoop, what was in a rock falls out when you break it and gets pulled into your hold. Without one it’s all gravel. There’s a bulk scoop with a longer reach, and a heavy mining laser and turret.',
 			'Seven minerals only come out of rocks, from copper at around 340 cr a ton to voidglass at around 6,500 cr. Ports buy them but never sell them. The Shoals Cooperative pays the most, and likes you better for every load.',
 			'The windows for hailing, boarding and losing your ship are smaller. What you can say or ask is a list with the prices on the right, and everything you can take off a boarded ship is in one list.',
-			'Windows come in three sizes now. Hails and other short ones are small, ports, Options and your status are medium, and the shipyard, outfitter, map and Codex take up the whole view.'
+			'Windows come in three sizes now. Hails and other short ones are small, ports, Options and your status are medium, and the shipyard, outfitter, map and Codex take up the whole view.',
+			'Stations are up to twice the size they were, with a lot more to see up close. They have moving parts too: trams, cranes, dishes, robot arms and small craft on their rounds.'
 		]
 	},
 	{

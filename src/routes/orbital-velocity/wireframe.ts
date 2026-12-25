@@ -9,7 +9,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { atRest, buildShipMesh, SHIP_FLOATS } from './modelMesh';
 import { nextFrame } from './pause';
-import { buildStationMesh, STATION_LAYOUT } from './stationMesh';
+import { buildStationMesh, STATION_LAYOUT, STATION_PIXELS } from './stationMesh';
 
 type Point = [number, number, number];
 
@@ -86,10 +86,10 @@ async function stationWire({ stationClass, counts }: Station): Promise<Wire> {
 	const { model } = STATIONS[stationClass];
 	const source = { parts: model.parts(counts), detail: model.detail };
 	const edges: [Point, Point][] = [];
-	for (const spins of [false, true])
-		edges.push(
-			...(await edgesOf(await buildStationMesh(source, spins, nextFrame), STATION_FLOATS))
-		);
+	for (const spins of [false, true]) {
+		const mesh = await buildStationMesh(source, spins, nextFrame, STATION_PIXELS.at(-1));
+		edges.push(...(await edgesOf(mesh, STATION_FLOATS)));
+	}
 	return toWire(edges);
 }
 

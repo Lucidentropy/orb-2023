@@ -3190,8 +3190,8 @@ export type StationShape =
 export type StationPart = StationShape & {
 	/** A name takes the station's own color. */
 	color: LinearColor | StationPaint;
-	/** Glows on its own, like a navigation light. `chase` runs in pulses toward the middle of the station, like approach lights. */
-	light?: 'steady' | 'blink' | 'chase';
+	/** Glows on its own, like a navigation light. `chase` runs in pulses toward the middle of the station, like approach lights. `flame` wavers. */
+	light?: 'steady' | 'blink' | 'chase' | 'flame';
 	/** 0 is matte, 1 is glass. */
 	gloss?: number;
 	/** Panel seams, with this share of the windows between them lit. 0 is only the panels. */
@@ -3211,7 +3211,28 @@ export type StationPart = StationShape & {
 	around?: number;
 	/** Turns with the station's spin instead of staying still. */
 	spins?: boolean;
+	/**
+	 * Moves on its own, on top of any spin. Parts given the same object move as one, and each object
+	 * is another draw call. `around` and `mirror` copies would move with the first, so leave them out.
+	 */
+	moves?: StationMove;
 };
+
+/** How a dish, a crane or a tug on a station moves while nothing else happens. */
+export type StationMove =
+	/** Round and round. `speed` is in radians per second. */
+	| { kind: 'turn'; at: [number, number, number]; axis: [number, number, number]; speed: number }
+	/** Back and forth by `angle`, resting at both ends. `seconds` is there and back. */
+	| {
+			kind: 'sway';
+			at: [number, number, number];
+			axis: [number, number, number];
+			angle: number;
+			seconds: number;
+			phase?: number;
+	  }
+	/** The same in a straight line, as far as `by`. */
+	| { kind: 'slide'; by: [number, number, number]; seconds: number; phase?: number };
 
 /** A station along the y axis. 1 is the station's radius, though thin pieces can reach further. */
 export interface StationModel {

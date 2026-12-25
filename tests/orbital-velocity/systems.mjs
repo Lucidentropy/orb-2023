@@ -276,7 +276,7 @@ describe('Procedural geometry', () => {
 					reach: Math.max(meshReach(fixed), meshReach(spinning))
 				});
 			}
-			const [near, far] = levels;
+			const [near, , far] = levels;
 			assert.ok(far.triangles < near.triangles, id);
 			assert.ok(Math.abs(far.reach - near.reach) < 0.02, `${id} ${near.reach} ${far.reach}`);
 			counted[id] = far.triangles;

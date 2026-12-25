@@ -240,7 +240,7 @@ describe('NPC traffic', () => {
 		traffic.call(trader.id, 'one', now);
 		run(ENCOUNTERS.answered - 1);
 		assert.equal(speed(), 0);
-		run(6);
+		run(3);
 		assert.ok(speed() > 0);
 	});
 });

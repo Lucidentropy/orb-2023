@@ -33,11 +33,13 @@ const FLOATS = STATION_LAYOUT.reduce((sum, size) => sum + size, 0);
 const BUILD_MS = 3;
 
 /** How many flat pieces a round shape can be made of. */
-const SEGMENTS = [6, 12, 24, 48, 96];
+const SEGMENTS = [6, 12, 24, 48, 96, 144];
 /** The most those pieces may cut into the curve, in pixels. */
 const COARSEST = 0.25;
 /** How many pixels a station's radius can be before each of its meshes, the finest first, stops looking right. */
-export const STATION_PIXELS = [600, 100];
+export const STATION_PIXELS = [1000, 400, 100];
+/** Pieces narrower than this many pixels are left out of all but the finest. */
+const LEAST = 1.2;
 const SEAM_CELLS = 4;
 /** Surfaces that narrow more than this have no windows, as they'd be squeezed together. */
 const NARROWEST = 0.8;
@@ -190,7 +192,7 @@ function addTruss(emit: Emit, { length, width, bays }: Shape<'truss'>): void {
 }
 
 function addRock(emit: Emit, { seed, size }: Shape<'rock'>, pixels: number): void {
-	const type = ASTEROID_CLASSES[pixels < STATION_PIXELS[0] ? 'small' : 'large'];
+	const type = ASTEROID_CLASSES[pixels <= STATION_PIXELS[2] ? 'small' : 'large'];
 	const { vertices, indices } = generateAsteroid(seed, {
 		...ASTEROID_CLASSES.large,
 		detail: type.detail
@@ -239,7 +241,7 @@ function partLook({
 }: StationPart): number[] {
 	const [own, paint] =
 		typeof color === 'string' ? [[0, 0, 0], PAINTS.indexOf(color) + 1] : [color, 0];
-	const glow = { steady: 1, blink: 2, chase: 3, off: 0 }[light ?? 'off'];
+	const glow = { steady: 1, blink: 2, chase: 3, flame: 4, off: 0 }[light ?? 'off'];
 	// Rock is too solid for damage to make holes in.
 	return [
 		...own,
@@ -248,6 +250,20 @@ function partLook({
 		kind === 'rock' ? -1 : gloss,
 		windows ?? -1
 	];
+}
+
+/** The second largest side of a piece, as one that's narrow in two directions can't be seen from afar. */
+function breadth(part: StationPart): number {
+	if (part.kind === 'truss') return part.width;
+	if (part.kind === 'rock') return part.size;
+	if (part.kind === 'block') return part.size.toSorted((a, b) => b - a)[1];
+	const [rs, ys] = [0, 1].map((axis) => part.profile.map((point) => point[axis]));
+	const span = (values: number[]) => Math.max(...values) - Math.min(...values);
+	const wide = Math.max(...rs) * 2;
+	// A hoop is as broad as its section.
+	return Math.min(...rs) > 0
+		? Math.max(span(rs), span(ys))
+		: Math.min(wide, Math.max(span(ys), wide));
 }
 
 /** A part and its copies, ready to draw. */
@@ -292,9 +308,10 @@ export async function buildStationMesh(
 	pixels = STATION_PIXELS[0]
 ): Promise<Float32Array> {
 	const built: Float32Array[] = [];
+	const least = pixels < STATION_PIXELS[0] ? LEAST / pixels : 0;
 	let since = performance.now();
 	for (const part of parts) {
-		if (!!part.spins !== spins) continue;
+		if (!!part.spins !== spins || breadth(part) < least) continue;
 		built.push(buildPart(part, detail, pixels));
 		if (performance.now() - since < BUILD_MS) continue;
 		await pause();
@@ -309,10 +326,13 @@ export async function buildStationMesh(
 	return mesh;
 }
 
-/** How far a mesh reaches from the station's middle. */
-export function meshReach(mesh: Float32Array): number {
+/** How far a mesh reaches from the station's middle, or from another point. */
+export function meshReach(mesh: Float32Array, [x, y, z]: Vec3 = [0, 0, 0]): number {
 	let furthest = 0;
 	for (let i = 0; i < mesh.length; i += FLOATS)
-		furthest = Math.max(furthest, mesh[i] ** 2 + mesh[i + 1] ** 2 + mesh[i + 2] ** 2);
+		furthest = Math.max(
+			furthest,
+			(mesh[i] - x) ** 2 + (mesh[i + 1] - y) ** 2 + (mesh[i + 2] - z) ** 2
+		);
 	return Math.sqrt(furthest);
 }

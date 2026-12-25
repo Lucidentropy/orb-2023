@@ -15,7 +15,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: true,
 		postOffice: true,
-		radius: 75,
+		radius: 150,
 		axis: [0.34, 0.72, 0.6],
 		spin: 0.22,
 		model: STATION_MODELS.ring
@@ -26,7 +26,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: false,
 		postOffice: false,
-		radius: 60,
+		radius: 110,
 		axis: [-0.45, 0.75, 0.48],
 		spin: 0,
 		model: STATION_MODELS.outpost
@@ -38,7 +38,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: false,
 		postOffice: false,
-		radius: 90,
+		radius: 170,
 		axis: [0.3, 0.8, 0.5],
 		spin: 0,
 		model: STATION_MODELS.depot
@@ -49,7 +49,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: true,
 		postOffice: true,
-		radius: 125,
+		radius: 230,
 		axis: [-0.22, 0.72, 0.62],
 		spin: 0.03,
 		model: STATION_MODELS.market
@@ -60,7 +60,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: true,
 		outfitter: true,
 		postOffice: false,
-		radius: 145,
+		radius: 270,
 		axis: [0.82, 0.36, 0.42],
 		spin: 0,
 		model: STATION_MODELS.shipyard
@@ -71,7 +71,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: false,
 		postOffice: false,
-		radius: 115,
+		radius: 210,
 		axis: [0.25, 0.8, 0.5],
 		spin: 0.04,
 		model: STATION_MODELS.mine
@@ -83,7 +83,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: false,
 		postOffice: true,
-		radius: 160,
+		radius: 300,
 		axis: [-0.62, 0.62, 0.4],
 		spin: 0.12,
 		model: STATION_MODELS.habitat
@@ -94,7 +94,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: true,
 		postOffice: false,
-		radius: 125,
+		radius: 230,
 		axis: [0.2, 0.68, 0.7],
 		spin: 0.02,
 		model: STATION_MODELS.fortress
@@ -105,7 +105,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: false,
 		postOffice: false,
-		radius: 85,
+		radius: 160,
 		axis: [0.42, 0.66, 0.62],
 		spin: 0.35,
 		model: STATION_MODELS.observatory
@@ -116,7 +116,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: true,
 		postOffice: true,
-		radius: 180,
+		radius: 340,
 		axis: [-0.12, 0.74, 0.66],
 		spin: 0.015,
 		model: STATION_MODELS.spaceport
@@ -127,7 +127,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: false,
 		postOffice: false,
-		radius: 140,
+		radius: 230,
 		axis: [0.8, 0.5, 0.34],
 		spin: 0,
 		model: STATION_MODELS.hulk
@@ -138,7 +138,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: true,
 		postOffice: true,
-		radius: 140,
+		radius: 260,
 		axis: [0.3, 0.6, 0.74],
 		spin: 0.1,
 		model: STATION_MODELS.wheel
@@ -149,7 +149,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: false,
 		postOffice: true,
-		radius: 100,
+		radius: 180,
 		axis: [-0.35, 0.84, 0.42],
 		spin: 0,
 		model: STATION_MODELS.relay
@@ -160,7 +160,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: false,
 		outfitter: false,
 		postOffice: false,
-		radius: 140,
+		radius: 260,
 		axis: [0.28, 0.78, 0.56],
 		spin: 0,
 		model: STATION_MODELS.refinery
@@ -171,7 +171,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: true,
 		outfitter: true,
 		postOffice: true,
-		radius: 245,
+		radius: 420,
 		axis: [0.16, 0.86, 0.48],
 		spin: 0.012,
 		model: STATION_MODELS.starbase
@@ -182,7 +182,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		shipyard: true,
 		outfitter: true,
 		postOffice: false,
-		radius: 190,
+		radius: 340,
 		axis: [0.3, 0.55, 0.78],
 		spin: 0,
 		model: STATION_MODELS.drydock
