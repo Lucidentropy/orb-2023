@@ -557,7 +557,13 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 /** An object that nobody can land on or dock with. */
 function closed(object: SystemObject): SystemObject {
 	if (!('landable' in object)) return object;
-	return { ...object, landable: false, shipyard: false, outfitter: false } as SystemObject;
+	return {
+		...object,
+		landable: false,
+		shipyard: false,
+		outfitter: false,
+		postOffice: false
+	} as SystemObject;
 }
 
 /** An object as it was last saved, if it was. */

@@ -976,6 +976,29 @@
 	opacity: 0.5;
 }
 
+/* Something said or written that a click puts in the pilot's notes. */
+.game-ui .game-keep {
+	display: block;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-align: inherit;
+	text-shadow: inherit;
+}
+
+.game-ui .game-keep:not([aria-disabled='true']):hover {
+	color: var(--orb-highlight);
+}
+
+.game-ui .game-keep[aria-disabled='true'] {
+	cursor: default;
+	transform: none;
+}
+
 /* A window breaking up from damage to the ship's internals. */
 .game-glitch {
 	animation: game-glitch 90ms steps(2) infinite;

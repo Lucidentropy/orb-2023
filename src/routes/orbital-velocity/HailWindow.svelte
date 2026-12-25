@@ -51,16 +51,19 @@
 
 <script lang="ts">
 	import { heard, LANGUAGES, skillName } from '$lib/data/orbitalVelocity/languages';
+	import { hailNoteId } from '$lib/data/orbitalVelocity/notes';
 	import type { PilotHoldings } from '$lib/types/orbitalVelocity';
 	import MissionOfferCard from './MissionOfferCard.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import PilotShot from './ui/PilotShot.svelte';
+	import WriteDown from './ui/WriteDown.svelte';
 
 	interface Props {
 		hail: Hail;
 		day: number;
 		/** How much of each language the pilot knows. */
 		languages: PilotHoldings['languages'];
+		notes: PilotHoldings['notes'];
 		/** What's left to take off a boarded ship, besides what's in `options`. */
 		loot: Loot[];
 		/** Why the pilot can't take the mission on offer, if they can't. */
@@ -71,11 +74,25 @@
 		ondecline: (id: string) => void;
 		/** Tries to take the boarded ship. */
 		oncapture: () => void;
+		/** Writes down what they said. */
+		onkeep: () => void;
 		onclose: () => void;
 	}
 
-	let { hail, day, languages, loot, why, picture, onaccept, ondecline, oncapture, onclose }: Props =
-		$props();
+	let {
+		hail,
+		day,
+		languages,
+		notes,
+		loot,
+		why,
+		picture,
+		onaccept,
+		ondecline,
+		oncapture,
+		onkeep,
+		onclose
+	}: Props = $props();
 
 	const COMMON = {
 		fluent: 'and good Common',
@@ -85,6 +102,11 @@
 
 	let skill = $derived(hail.voice ? (languages[hail.voice.language] ?? 0) : 0);
 	let words = $derived(heard(hail.text, hail.voice, skill));
+
+	/** Someone answered, rather than a gate or whoever is aboard a wreck. */
+	let answered = $derived((!!hail.helmet || !!hail.port) && !hail.boarded);
+	let noteId = $derived(hailNoteId({ from: hail.name, said: hail.text }));
+	let kept = $derived(notes.some(({ id }) => id === noteId));
 
 	const SIZE = 120;
 
@@ -96,6 +118,11 @@
 		picture(ctx, SIZE);
 	}
 </script>
+
+{#snippet said()}
+	“{#each words as { text, foreign }, at (at)}{#if foreign}<i class="text-orb-muted">{text}</i
+			>{:else}{text}{/if}{/each}”
+{/snippet}
 
 <GameWindow title={hail.name} kicker={hail.detail} size={hail.offer ? 'wide' : 'normal'} {onclose}>
 	<div class="flex flex-col gap-4">
@@ -109,11 +136,13 @@
 				{/if}
 			</div>
 			<div class="flex flex-col gap-2" role="status">
-				<p class="m-0 text-xl text-white">
-					“{#each words as { text, foreign }, at (at)}{#if foreign}<i class="text-orb-muted"
-								>{text}</i
-							>{:else}{text}{/if}{/each}”
-				</p>
+				<div class="text-xl text-white">
+					{#if answered}
+						<WriteDown {kept} {onkeep}>{@render said()}</WriteDown>
+					{:else}
+						{@render said()}
+					{/if}
+				</div>
 				{#if hail.voice}
 					<p class="m-0 text-sm text-orb-muted">
 						Speaks {LANGUAGES[hail.voice.language].name}, {COMMON[hail.voice.common]}. Your

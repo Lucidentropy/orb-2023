@@ -315,7 +315,7 @@ function planets(): SpaceObject[] {
 
 function stations(): SpaceObject[] {
 	return (Object.keys(STATIONS) as StationClassId[]).map((id) => {
-		const { description, landable, shipyard, outfitter, radius } = STATIONS[id];
+		const { description, landable, shipyard, outfitter, postOffice, radius } = STATIONS[id];
 		const shown = placeStation(id, { id: `shown-${id}`, name: STATION_NAMES[id], x: 0, y: 0 });
 		// Only so that there's a wormhole in it.
 		if (id === 'gate') shown.gateway = { system: '', object: '' };
@@ -328,7 +328,8 @@ function stations(): SpaceObject[] {
 				holds((object) => object.kind === 'station' && object.stationClass === id),
 				['Docking', yesNo(landable)],
 				['Shipyard', yesNo(shipyard)],
-				['Outfitter', yesNo(outfitter)]
+				['Outfitter', yesNo(outfitter)],
+				['Post office', yesNo(postOffice)]
 			],
 			shown,
 			width: radius * 2,

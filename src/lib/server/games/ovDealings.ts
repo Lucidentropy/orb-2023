@@ -43,12 +43,15 @@ import {
 	swapCost,
 	techOf
 } from '$lib/data/orbitalVelocity/prices';
-import { NOTES, toTranslate } from '$lib/data/orbitalVelocity/notes';
+import { NOTES, noteFromHail, noteFromLetter, toTranslate } from '$lib/data/orbitalVelocity/notes';
+import { isLetter } from '$lib/data/orbitalVelocity/mail';
+import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { effectsOf, OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
 import { counted, feltBy } from '$lib/data/orbitalVelocity/record';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { cantDemand, TRIBUTE, tributeDue, wavesOf } from '$lib/data/orbitalVelocity/tribute';
 import type {
+	BarNote,
 	FactionId,
 	OrbitalVelocityServerMessage,
 	PilotSave,
@@ -564,15 +567,32 @@ export class Dealings {
 		if (worked && port) this.room.send(id, { type: 'cleared', port: port.id });
 	}
 
-	private note(id: string, save: PilotSave, { forget, turn, line }: Record<string, unknown>): void {
+	/** What a pilot asked to write down, or null if it isn't there to be. */
+	private noteOf(
+		id: string,
+		save: PilotSave,
+		update: Record<string, unknown>
+	): Omit<BarNote, 'day'> | null {
+		const { system, port } = this.room.placeOf(id) ?? {};
+		if (!system) return null;
+		if ('said' in update) return noteFromHail(update, system);
+		if (!port) return null;
+		const { letter, turn, line } = update;
+		if (letter === undefined) return noteFrom(system, port, { turn, line }, Date.now());
+		const here = port.postOffice && !isDerelict(port);
+		return here && isLetter(letter) && save.mail.some((had) => had.id === letter)
+			? noteFromLetter(letter, port, system)
+			: null;
+	}
+
+	private note(id: string, save: PilotSave, update: Record<string, unknown>): void {
+		const { forget } = update;
 		if (forget !== undefined) {
 			const notes = save.notes.filter((note) => note.id !== forget);
 			if (notes.length < save.notes.length) this.room.keep(id, { ...save, notes });
 			return;
 		}
-		const place = this.room.placeOf(id);
-		if (!place?.system || !place.port) return;
-		const note = noteFrom(place.system, place.port, { turn, line }, Date.now());
+		const note = this.noteOf(id, save, update);
 		if (!note) return this.room.refuse(id, 'Nobody remembers saying that');
 		if (save.notes.some((kept) => kept.id === note.id)) return;
 		if (save.notes.length >= NOTES.most)

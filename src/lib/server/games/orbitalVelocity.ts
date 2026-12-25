@@ -37,6 +37,7 @@ import {
 	withFound
 } from '$lib/data/orbitalVelocity/crew';
 import { withDeeds } from '$lib/data/orbitalVelocity/deeds';
+import { isLetter, newMail, withLetter, withMail } from '$lib/data/orbitalVelocity/mail';
 import { mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import { discountAt } from '$lib/data/orbitalVelocity/law';
@@ -418,7 +419,8 @@ export const orbitalVelocity = {
 			runs,
 			visited,
 			country,
-			crew
+			crew,
+			mail
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -444,7 +446,8 @@ export const orbitalVelocity = {
 			runs,
 			visited,
 			country,
-			crew
+			crew,
+			mail
 		});
 
 		function postedAt(system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] {
@@ -513,13 +516,15 @@ export const orbitalVelocity = {
 		/** `destroyed` is the class of a ship the pilot just destroyed. */
 		function keep(id: string, account: Account, next: PilotSave, destroyed?: ShipClassId): void {
 			const before = account.save ?? next;
-			const save = withFound(before, withDeeds(before, next, destroyed));
+			const save = withMail(withFound(before, withDeeds(before, next, destroyed)));
 			account.save = save;
 			account.changed = account.keeps;
 			room.send(id, holdings(save));
 			// After whatever is said about the missions or the fight that made them turn up.
 			queueMicrotask(() => {
 				for (const crew of newCrew(before, save)) room.send(id, { type: 'joined', crew });
+				const letters = newMail(before, save);
+				if (letters.length) room.send(id, { type: 'mail', letters });
 			});
 		}
 
@@ -647,6 +652,10 @@ export const orbitalVelocity = {
 				credits: save.credits + pay,
 				standing,
 				crew: crewAfterMissions(save.crew, shipClass, done),
+				mail: done.reduce(
+					(mail, { letter }) => (letter ? withLetter(mail, letter, save.day) : mail),
+					save.mail
+				),
 				bits: stories.length ? [...new Set([...save.bits, ...stories])] : save.bits,
 				licenses: earned.length ? [...new Set([...save.licenses, ...earned])] : save.licenses,
 				record: counted(save.record, {
@@ -1269,6 +1278,17 @@ export const orbitalVelocity = {
 			room.send(player.id, { type: 'escorts', escorts: NEW_PILOT.escorts });
 		}
 
+		/** Marks a letter as read, at a post office. */
+		function readLetter(id: string, account: Account, letter: unknown): void {
+			const save = account.save!;
+			const pilot = pilots.get(id);
+			const port = pilot && portOf(pilot);
+			if (!port?.postOffice || isDerelict(port)) return refuse(id, 'There’s no post office here');
+			if (!isLetter(letter) || !save.mail.some((had) => had.id === letter && !had.read)) return;
+			const mail = save.mail.map((had) => (had.id === letter ? { ...had, read: true } : had));
+			keep(id, account, { ...save, mail });
+		}
+
 		/** Ends a pilot's introduction, with the dockmaster's delivery aboard if they took it. */
 		function introduced(id: string, account: Account, job: boolean): void {
 			const save = account.save!;
@@ -1455,6 +1475,7 @@ export const orbitalVelocity = {
 				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);
 				if (update.type === 'escort') return escort(player.id, account, update);
 				if (update.type === 'crew') return crews.handle(player.id, update);
+				if (update.type === 'mail') return readLetter(player.id, account, update.read);
 				if (update.type === 'survey') return survey(player.id, account, update.object);
 				if (update.type === 'ping') return ping(player.id, account);
 				if (update.type === 'beacon') return void beacon(player, account, update);

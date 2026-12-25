@@ -192,6 +192,7 @@ export function placePhenomenon(id: string, entry: unknown): Phenomenon {
 		landable: false,
 		shipyard: false,
 		outfitter: false,
+		postOffice: false,
 		axis: [0.2, 0.9, 0.38],
 		spin: 0,
 		...props,

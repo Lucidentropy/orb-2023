@@ -807,6 +807,7 @@ const OFFER_FIELDS = [
 	'pay',
 	'favor',
 	'license',
+	'letter',
 	'sizeClass',
 	'days',
 	'canAbort'

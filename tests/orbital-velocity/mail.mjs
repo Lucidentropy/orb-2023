@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { data, page, render, server, ship, storage } from './game.mjs';
+
+const { LETTERS, newMail, readMail, unreadIn, withLetter, withMail } = await data('mail');
+const { FIRST_JOB } = await data('intro');
+const { STORY_STEPS } = await data('missionStories');
+const { taken } = await data('missions');
+const { objectProps, readObjectProps } = await data('objectTuning');
+const { NEW_PILOT, readPilotSave } = await data('pilotSave');
+const { hailNoteId, labelOf, letterNoteId, readNotes, textOf } = await data('notes');
+const { placePlanet } = await data('planets');
+const { isDerelict } = await data('projects');
+const { SYSTEMS } = await data('systems/index');
+const { orbitalVelocity } = await server('orbitalVelocity');
+const { default: PostOffice } = await page('PostOffice.svelte');
+const { default: HailWindow } = await page('HailWindow.svelte');
+
+const OBJECTS = SYSTEMS.flatMap(({ objects }) => objects);
+const pilot = { ...NEW_PILOT, introduced: true };
+const ids = (mail) => mail.map(({ id }) => id);
+
+describe('Mail', () => {
+	test('letters say who they’re from, and story ones wait for a step that exists', () => {
+		for (const [id, { from, role, subject, text }] of Object.entries(LETTERS))
+			assert.ok(from && role && subject && text.length && text.every(Boolean), id);
+		const bits = STORY_STEPS.map(({ id }) => id);
+		const sent = ids(withMail({ ...pilot, bits }).mail);
+		assert.deepEqual(sent, ['welcome', 'relay', 'pip']);
+	});
+	test('each letter comes once, on the day it’s due', () => {
+		assert.equal(withMail(NEW_PILOT), NEW_PILOT);
+		const first = withMail({ ...pilot, day: 7 });
+		assert.deepEqual(first.mail, [{ id: 'welcome', day: 7, read: false }]);
+		assert.deepEqual(newMail(pilot, first), ['welcome']);
+		assert.equal(withMail(first), first);
+		const lost = withMail({ ...first, record: { timesDestroyed: 1 }, day: 9 });
+		assert.deepEqual(newMail(first, lost), ['first-loss']);
+		assert.equal(withLetter(lost.mail, 'welcome', 12), lost.mail);
+		assert.equal(unreadIn(lost.mail), 2);
+	});
+	test('saves keep mail, and leave out what makes no sense', () => {
+		assert.deepEqual(readPilotSave({}).mail, []);
+		const mail = [{ id: 'pip', day: 3, read: true }];
+		assert.deepEqual(readPilotSave({ ...NEW_PILOT, mail }).mail, mail);
+		const read = readMail([{ id: 'nobody', day: 1 }, 4, { id: 'relay', day: 'x', read: 'yes' }]);
+		assert.deepEqual(read, [{ id: 'relay', day: 1, read: false }]);
+		const missions = [{ ...taken(FIRST_JOB, 1) }];
+		assert.equal(readPilotSave({ ...NEW_PILOT, missions }).missions[0].letter, 'first-job');
+	});
+	test('post offices are where people live, and can be turned on or off', () => {
+		const open = OBJECTS.filter(({ postOffice }) => postOffice);
+		assert.ok(open.some(({ id }) => id === 'orb-station'));
+		assert.ok(open.some(({ id }) => id === 'orb-prime'));
+		assert.ok(open.every((port) => port.landable && !port.gateway && !isDerelict(port)));
+		const entry = OBJECTS.find(({ id }) => id === 'orb-prime');
+		const look = { surface: entry.surface, atmosphere: null, rings: null, cities: entry.cities };
+		const planet = (more) => placePlanet('x', { ...entry, postOffice: undefined, look, ...more });
+		assert.equal(planet({ postOffice: false }).postOffice, false);
+		assert.equal(readObjectProps(objectProps(planet({ postOffice: true }))).postOffice, true);
+	});
+	test('the screen lists letters, or says there are none', () => {
+		const screen = (mail) =>
+			render(PostOffice, { props: { mail, notes: [], onread() {}, onkeep() {} } }).body;
+		assert.match(screen([]), /Nothing for you today/);
+		const html = screen([{ id: 'welcome', day: 1, read: false }]);
+		assert.match(html, /Your mailbox/);
+		assert.match(html, /New/);
+		assert.doesNotMatch(screen([{ id: 'welcome', day: 1, read: true }]), /New/);
+	});
+	test('an answered hail offers to be written down, until it is', () => {
+		const hail = { id: 'x', name: 'Skiff', detail: 'Trader', text: 'Hello.', port: {} };
+		const hailed = (notes, more) => {
+			const props = {
+				hail: { ...hail, ...more },
+				day: 1,
+				languages: {},
+				notes,
+				loot: [],
+				why: null
+			};
+			return render(HailWindow, { props: { ...props, picture: () => {} } }).body;
+		};
+		const hailNote = { id: hailNoteId({ from: 'Skiff', said: 'Hello.' }) };
+		assert.match(hailed([]), /Write it down/);
+		assert.match(hailed([hailNote]), /In your notes/);
+		assert.doesNotMatch(hailed([hailNote]), /Write it down/);
+		assert.doesNotMatch(hailed([], { port: undefined }), /Write it down/);
+	});
+});
+
+describe('Mail on the server', () => {
+	async function fly(save) {
+		const player = { id: 'mail-pilot', name: 'Pilot', guest: false, rights: [], connected: true };
+		storage.reset();
+		storage.pilots.set(player.id, { ...pilot, ...save });
+		const sent = [];
+		const room = orbitalVelocity.createRoom({ send: (_, one) => sent.push(one), sendAll() {} });
+		room.join(player);
+		await setImmediate();
+		const land = async (landed, system = 'home') => {
+			room.message(player, { type: 'ship', system, ...ship({ landed }) });
+			await setImmediate();
+		};
+		return {
+			land,
+			read: (id) => room.message(player, { type: 'mail', read: id }),
+			note: (what) => room.message(player, { type: 'note', ...what }),
+			notes: () => sent.findLast(({ type }) => type === 'pilot').notes,
+			mail: () => sent.findLast(({ type }) => type === 'pilot').mail,
+			told: () => sent.filter(({ type }) => type === 'mail').flatMap(({ letters }) => letters),
+			refused: () => sent.filter(({ type }) => type === 'refused').length
+		};
+	}
+
+	test('a pilot is told of a letter once, and reads it at a post office', async () => {
+		const one = await fly({});
+		await one.land('orb-station');
+		assert.deepEqual(one.told(), ['welcome']);
+		assert.deepEqual(one.mail(), [{ id: 'welcome', day: 1, read: false }]);
+		await one.land(null);
+		one.read('welcome');
+		assert.equal(one.refused(), 1);
+		assert.equal(one.mail()[0].read, false);
+		await one.land('orb-prime');
+		one.read('pip');
+		one.read('welcome');
+		assert.deepEqual(one.mail(), [{ id: 'welcome', day: 1, read: true }]);
+		assert.deepEqual(one.told(), ['welcome']);
+	});
+	test('finishing a mission with a letter sends it', async () => {
+		const mission = { ...taken(FIRST_JOB, 1), loaded: true };
+		const one = await fly({ landed: 'orb-station', missions: [mission] });
+		await one.land('orb-prime');
+		assert.deepEqual(ids(one.mail()).sort(), ['first-job', 'welcome']);
+	});
+	test('a port without a post office has no mail', async () => {
+		const one = await fly({ system: 'crown', landed: 'crown-observatory' });
+		await one.land('crown-observatory', 'crown');
+		one.read('welcome');
+		assert.equal(one.refused(), 1);
+		assert.equal(one.mail()[0].read, false);
+	});
+	test('a letter goes in the notes once, only at a post office and only if they have it', async () => {
+		const one = await fly({});
+		await one.land('orb-station');
+		await one.land(null);
+		one.note({ letter: 'welcome' });
+		await one.land('orb-prime');
+		one.note({ letter: 'pip' });
+		assert.equal(one.refused(), 2);
+		one.note({ letter: 'welcome' });
+		one.note({ letter: 'welcome' });
+		const [kept, ...more] = one.notes();
+		assert.equal(more.length, 0);
+		assert.equal(kept.text, LETTERS.welcome.text.join('\n\n'));
+		assert.equal(labelOf(kept, {}), `Letter from ${LETTERS.welcome.from}`);
+		assert.deepEqual(readNotes([kept]), [kept]);
+		one.note({ forget: kept.id });
+		assert.deepEqual(one.notes(), []);
+	});
+	test('what a hailed ship said goes in the notes, as the pilot understands it', async () => {
+		const one = await fly({});
+		await one.land(null);
+		const voice = { language: 'gutter', common: 'none' };
+		const hail = {
+			said: 'Stay away from the reef tonight.',
+			from: 'Skiff',
+			voice,
+			translated: false
+		};
+		one.note(hail);
+		one.note(hail);
+		const [kept, ...more] = one.notes();
+		assert.equal(more.length, 0);
+		assert.equal(kept.id, hailNoteId(hail));
+		assert.equal(labelOf(kept, {}), 'Hail from Skiff');
+		assert.notEqual(textOf(kept, {}), hail.said);
+		assert.equal(textOf(kept, { gutter: 100 }), hail.said);
+		assert.deepEqual(readNotes([kept]), [kept]);
+		for (const said of ['', 4, 'x'.repeat(2000)]) one.note({ ...hail, said });
+		assert.equal(one.refused(), 3);
+		one.note({ ...hail, from: 'Orb Station', voice: null });
+		assert.equal(one.notes()[1].language, null);
+	});
+	test('every letter fits in a note', () => {
+		for (const [id, { from, text }] of Object.entries(LETTERS)) {
+			const kept = { id: letterNoteId(id), kind: 'letter', from, text: text.join('\n\n') };
+			const more = { language: null, translated: false, systems: [], where: 'Here', day: 1 };
+			assert.deepEqual(readNotes([{ ...kept, ...more }]), [{ ...kept, ...more }], id);
+		}
+	});
+});

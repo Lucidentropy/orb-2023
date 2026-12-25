@@ -7,6 +7,7 @@
 		| 'trade'
 		| 'missions'
 		| 'bar'
+		| 'post'
 		| 'office';
 </script>
 
@@ -15,6 +16,7 @@
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { crewInBar } from '$lib/data/orbitalVelocity/crew';
 	import { formatCredits, marketOf } from '$lib/data/orbitalVelocity/goods';
+	import { unreadIn } from '$lib/data/orbitalVelocity/mail';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { pardonCost, portFaction } from '$lib/data/orbitalVelocity/law';
 	import { passengerRoomOf } from '$lib/data/orbitalVelocity/outfits';
@@ -38,6 +40,7 @@
 		SavedEscort,
 		CrewId,
 		GoodId,
+		LetterId,
 		LicenseId,
 		MarketPrice,
 		MissionNews,
@@ -58,6 +61,7 @@
 	import Bar from './Bar.svelte';
 	import BarMusic from './BarMusic.svelte';
 	import PortOffice from './PortOffice.svelte';
+	import PostOffice from './PostOffice.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Missions from './Missions.svelte';
 	import Outfitter from './Outfitter.svelte';
@@ -73,6 +77,7 @@
 		ammo: 'Ammunition',
 		trade: 'Trade',
 		missions: 'Missions',
+		post: 'Post office',
 		office: 'Port office'
 	};
 
@@ -136,6 +141,10 @@
 		onhire: (id: string, keep: boolean) => void;
 		/** Takes on someone in the bar as crew. */
 		onjoin: (id: CrewId) => void;
+		/** Opens a letter for the first time. */
+		onread: (id: LetterId) => void;
+		/** Copies a letter into the pilot's notes. */
+		oncopy: (id: LetterId) => void;
 		ondismiss: (id: string) => void;
 		onleave: () => void;
 	}
@@ -180,6 +189,8 @@
 		escorts,
 		onhire,
 		onjoin,
+		onread,
+		oncopy,
 		ondismiss,
 		onleave
 	}: Props = $props();
@@ -245,6 +256,14 @@
 			note: people ? `${bar.name} · Someone wants a word` : bar.name,
 			view: 'bar'
 		});
+		if (port.postOffice) {
+			const unread = unreadIn(holdings.mail);
+			open.push({
+				label: 'Post office',
+				note: unread ? `${unread} new ${unread === 1 ? 'letter' : 'letters'}` : 'No new mail',
+				view: 'post'
+			});
+		}
 		const faction = portFaction(port);
 		if (faction) {
 			const fee = pardonCost(port, holdings.standing);
@@ -309,6 +328,8 @@
 		/>
 	{:else if view === 'outfitter'}
 		<Outfitter {ship} {port} {holdings} {diagram} {previewWeapon} {onfit} {onspares} {freeShops} />
+	{:else if view === 'post'}
+		<PostOffice mail={holdings.mail} notes={holdings.notes} {onread} onkeep={oncopy} />
 	{:else if view === 'office'}
 		<PortOffice {port} {holdings} {onlicense} {onpardon} {freeShops} />
 	{:else if view === 'ammo'}

@@ -10,7 +10,7 @@
 		placesIn,
 		textOf
 	} from '$lib/data/orbitalVelocity/notes';
-	import type { BarNote, PilotHoldings, StarSystem } from '$lib/types/orbitalVelocity';
+	import type { BarNote, NoteKind, PilotHoldings, StarSystem } from '$lib/types/orbitalVelocity';
 	import type { LanguageId } from '$lib/types/ovLanguages';
 
 	interface Props {
@@ -33,6 +33,10 @@
 	let words = $derived(picked ? madeOut(picked, languages) : []);
 	let partly = $derived(words.some(({ foreign }) => foreign));
 
+	const PLACES: Partial<Record<NoteKind, string>> = { letter: 'Read at', hail: 'Heard in' };
+	/** Kinds that don't go out of date. */
+	const TIMELESS: NoteKind[] = ['talk', 'letter', 'hail'];
+
 	const speakersOf = (language: LanguageId) =>
 		Object.values(FACTIONS)
 			.filter(({ id }) => SPEECH[id].language === language)
@@ -43,7 +47,7 @@
 {#if !picked}
 	<p class="m-0 max-w-prose text-orb-muted">
 		No notes. When someone in a bar says something you could use, or something you can’t understand,
-		click it to write it down.
+		click it to write it down. The same goes for letters and for ships that answer a hail.
 	</p>
 {:else}
 	<div class="grid gap-4 md:grid-cols-[20rem_1fr]">
@@ -73,7 +77,9 @@
 		</ul>
 		<div class="flex flex-col items-start gap-4">
 			<h3 class="game-title game-title-small">{labelOf(picked, languages)}</h3>
-			<p class="game-text m-0 max-w-prose border-l-4 border-orb-highlight pl-4 text-2xl text-white">
+			<p
+				class="game-text m-0 max-w-prose border-l-4 border-orb-highlight pl-4 text-2xl whitespace-pre-line text-white"
+			>
 				{#each words as { text, foreign }, index (index)}<span class={foreign ? 'italic' : ''}
 						>{text}</span
 					>{/each}
@@ -82,7 +88,11 @@
 				<p class="m-0 max-w-prose text-lg text-orb-highlight">In Common: “{picked.text}”</p>
 			{/if}
 			<dl class="game-facts">
-				<dt>Heard at</dt>
+				{#if picked.from}
+					<dt>From</dt>
+					<dd>{picked.from}</dd>
+				{/if}
+				<dt>{PLACES[picked.kind] ?? 'Heard at'}</dt>
 				<dd>{picked.where}</dd>
 				<dt>Got this note</dt>
 				<dd>{ageOf(picked, day)}, {dateOf(picked.day)}</dd>
@@ -109,7 +119,7 @@
 				{/each}
 				<button class="game-btn-danger" onclick={() => onforget(picked.id)}>Throw away</button>
 			</div>
-			{#if !isUnclear(picked, languages) && picked.kind !== 'talk'}
+			{#if !isUnclear(picked, languages) && !TIMELESS.includes(picked.kind)}
 				<p class="m-0 text-orb-muted">
 					{picked.kind === 'run' || picked.kind === 'price'
 						? 'Prices move as people trade, so check before you fill up.'

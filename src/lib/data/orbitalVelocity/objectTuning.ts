@@ -18,6 +18,7 @@ const FIELDS: Record<keyof ObjectProps, ObjectField> = {
 	landable: { kind: 'flag', label: 'Can be landed on' },
 	shipyard: { kind: 'flag', label: 'Shipyard' },
 	outfitter: { kind: 'flag', label: 'Outfitter' },
+	postOffice: { kind: 'flag', label: 'Post office' },
 	untargetable: { kind: 'flag', label: 'Can’t be targeted', optional: true },
 	x: { kind: 'number', label: 'Across', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },
 	y: { kind: 'number', label: 'Down', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },

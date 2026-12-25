@@ -56,6 +56,7 @@
 		pirateTruce,
 		plunderedCredits
 	} from '$lib/data/orbitalVelocity/crew';
+	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import { crewOf, SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { motionOf, moveObjects, orbitThrough, setOrbit } from '$lib/data/orbitalVelocity/orbits';
 	import {
@@ -527,7 +528,8 @@
 		runs: saved.runs,
 		visited: saved.visited,
 		country: saved.country,
-		crew: saved.crew
+		crew: saved.crew,
+		mail: saved.mail
 	});
 	/** The market and mission board where the ship is landed. */
 	/** The last prices the pilot saw at each port, for the map. */
@@ -2700,6 +2702,12 @@
 		panel = 'hail';
 	}
 
+	function writeDownHail() {
+		if (!hail) return;
+		const { text, name, voice = null, translated = false } = hail;
+		ask({ type: 'note', said: text, from: name, voice, translated });
+	}
+
 	/** The hailed ship as it was when it answered. */
 	function drawHailed(ctx: CanvasRenderingContext2D, size: number) {
 		if (hail?.port) return scene.portrait(ctx, hail.port, size, size);
@@ -3130,7 +3138,8 @@
 				runs,
 				visited,
 				country,
-				crew
+				crew,
+				mail
 			} = data;
 			const had = holdings.deeds;
 			earned = [...earned, ...deeds.filter((id) => !had.includes(id))];
@@ -3157,7 +3166,8 @@
 				runs,
 				visited,
 				country,
-				crew
+				crew,
+				mail
 			};
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'pinged') {
@@ -3190,7 +3200,13 @@
 			if (data.pay) notify(`Survey data sold for ${formatCredits(data.pay)}`);
 		} else if (data.type === 'hires') hires = data;
 		else if (data.type === 'joined') welcome(data.crew);
-		else if (data.type === 'escorts') {
+		else if (data.type === 'mail') {
+			const note = mailNote(data.letters);
+			if (port) {
+				const { done = [], failed = [], notes = [] } = missionNews ?? {};
+				missionNews = { done, failed, notes: [...notes, note] };
+			} else notify(note);
+		} else if (data.type === 'escorts') {
 			escorts = data.escorts;
 			const left = data.left ?? [];
 			if (left.length)
@@ -6851,12 +6867,14 @@
 						hail={answered}
 						{loot}
 						languages={holdings.languages}
+						notes={holdings.notes}
 						day={holdings.day}
 						why={answered.offer ? cantTake({ ship: ownShip, ...holdings }, answered.offer) : null}
 						picture={drawHailed}
 						onaccept={(id) => answerOffer(id, true)}
 						ondecline={(id) => answerOffer(id, false)}
 						oncapture={tryCapture}
+						onkeep={writeDownHail}
 						onclose={() => press(() => (panel = null))}
 					/>
 				{/snippet}
@@ -7107,6 +7125,8 @@
 								{escorts}
 								onhire={(id, keep) => ask({ type: 'escort', hire: id, keep })}
 								onjoin={(id) => ask({ type: 'crew', join: id })}
+								onread={(id) => ask({ type: 'mail', read: id })}
+								oncopy={(letter) => ask({ type: 'note', letter })}
 								ondismiss={dismissEscort}
 								onleave={() => press(land)}
 							/>

@@ -212,6 +212,14 @@ export const HOW_TO_PLAY: GuideSection[] = [
 				`There are ${CREW_IDS.length} people out there who can join you for good, each with a bonus of their own, like faster reloading or better mission pay. Some drink in a certain bar, some turn up on missions, and some are hiding on ships you board. They need a seat to be of use, and get better the longer they have one. Small craft have one seat and capital ships have five. The Crew tab of your status says where to look.`
 			],
 			[
+				'Mail',
+				'People you’ve met or worked for sometimes write to you. You can read your letters at any port with a post office, whichever one they were sent to. The map says which ports have one.'
+			],
+			[
+				'Notes',
+				'Click a letter, something said in a bar or an answer to a hail to write it down. It goes on the Notes tab of your status.'
+			],
+			[
 				'Factions',
 				'Each one remembers what you do to its ships, and its allies and enemies care too. Friends give you discounts, ranks and pay. If a faction dislikes you enough, its ports turn you away and its warships attack you.'
 			],

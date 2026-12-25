@@ -1,5 +1,5 @@
 import type { KitId } from '$lib/data/orbitalVelocity/loadouts';
-import type { LanguageId } from './ovLanguages';
+import type { LanguageId, Voice } from './ovLanguages';
 
 /** Every kind of ship. Each has an entry in `SHIPS`. */
 export type ShipClassId =
@@ -277,6 +277,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'beacon'; remove: string }
 	/** The pilot's probes have covered a planet in the system they're in, which is taken on trust. */
 	| { type: 'survey'; object: string }
+	/** The pilot opened a letter at a post office. */
+	| { type: 'mail'; read: LetterId }
 	/** Asks who's playing and where they are. */
 	| { type: 'who' }
 	/** The pilot's ship sent out a radar ping. */
@@ -380,8 +382,13 @@ export type OvDealing =
 	| { type: 'tribute'; port: string; step: 'demand' | 'won' | 'release' }
 	/** Throws the dice at a table in the bar. Its number is what the rules there follow from. */
 	| { type: 'gamble'; stake: number; table: number }
-	/** Writes down something heard in the bar of the port they're at, or throws a note away. */
+	/**
+	 * Writes down something heard in the bar of the port they're at, a letter at its post office, or
+	 * what a ship or a port said when it was hailed, or throws a note away.
+	 */
 	| { type: 'note'; turn: number; line: number }
+	| { type: 'note'; letter: LetterId }
+	| ({ type: 'note' } & HailSaid)
 	| { type: 'note'; forget: string };
 
 export type OvShipMessage = {
@@ -426,6 +433,7 @@ export type PilotHoldings = Pick<
 	| 'visited'
 	| 'country'
 	| 'crew'
+	| 'mail'
 >;
 
 export type OrbitalVelocityServerMessage =
@@ -452,6 +460,8 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'escorts'; escorts: SavedEscort[]; left?: string[] }
 	/** Someone has joined the pilot's crew for good. */
 	| { type: 'joined'; crew: CrewId }
+	/** Letters have been sent to the pilot. */
+	| { type: 'mail'; letters: LetterId[] }
 	/** The pilots for hire in the bar of the port the pilot is landed at. */
 	| { type: 'hires'; port: string; pilots: EscortOffer[] }
 	/**
@@ -2021,8 +2031,31 @@ export interface PilotSave {
 	/** The country the player is from, or null if they haven't said. Others only see it when they raise its flag. */
 	country: CountryId | null;
 	crew: CrewBook;
+	/** The letters the pilot has had, oldest first. They can read them at a post office. */
+	mail: ReceivedLetter[];
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
+}
+
+/** Every letter there is. Each has an entry in `LETTERS`. */
+export type LetterId = 'welcome' | 'first-job' | 'first-loss' | 'relay' | 'pip';
+
+export interface Letter {
+	from: string;
+	/** What they do, or where. */
+	role: string;
+	subject: string;
+	/** Its paragraphs. */
+	text: string[];
+	/** Whether this pilot should have it by now. Left out, only a mission sends it. */
+	when?: (save: PilotSave) => boolean;
+}
+
+/** A letter in a pilot's mailbox, and the day it was sent. */
+export interface ReceivedLetter {
+	id: LetterId;
+	day: number;
+	read: boolean;
 }
 
 export type CrewId =
@@ -2113,8 +2146,20 @@ export interface CrewBook {
 	paid: Partial<Record<GoodId, number>>;
 }
 
-/** What something written down from the talk in a bar is about. `talk` is of no use to anyone. */
-export type NoteKind = 'sighting' | 'event' | 'price' | 'run' | 'talk';
+/**
+ * What a note is about, or where it came from: a letter, or an answer to a hail. `talk` is of no use
+ * to anyone.
+ */
+export type NoteKind = 'sighting' | 'event' | 'price' | 'run' | 'talk' | 'letter' | 'hail';
+
+/** What a ship or a port said when it was hailed, and what it speaks. */
+export interface HailSaid {
+	said: string;
+	from: string;
+	voice: Voice | null;
+	/** The pilot has been told what it means. */
+	translated: boolean;
+}
 
 /** The talk in a port's bar, by the turn it's from. */
 export interface HeardTalk {
@@ -2125,10 +2170,14 @@ export interface HeardTalk {
 export interface BarNote {
 	id: string;
 	kind: NoteKind;
+	/** Who wrote or said it, where that's known. */
+	from?: string;
 	/** In Common. What the pilot gets to read depends on how much of the language they know. */
 	text: string;
 	/** What it was said in, or null for Common. */
 	language: LanguageId | null;
+	/** How much Common a hailed crew mixed in. Left out for talk that wasn't meant for the pilot. */
+	common?: Voice['common'];
 	/** Someone has put it into Common for the pilot. */
 	translated: boolean;
 	/** The IDs of the systems it's about. */
@@ -2448,6 +2497,8 @@ export interface MissionOffer {
 	story?: string;
 	/** The shared project it's a delivery for. */
 	project?: ProjectId;
+	/** A letter the pilot gets once it's finished. */
+	letter?: LetterId;
 }
 
 /** A mission a pilot has taken on, and how far along it is. */
@@ -3006,6 +3057,8 @@ interface SystemObjectBase {
 	shipyard: boolean;
 	/** Players who land here can change what their ship is fitted with. */
 	outfitter: boolean;
+	/** Players who land here can read their mail. */
+	postOffice: boolean;
 	/**
 	 * The standing a pilot needs with whoever runs it to land, like the MinStatus of EV's `spöb`.
 	 * Left out, it only turns away pilots that faction has down as hostile.
@@ -3172,7 +3225,14 @@ export type StationClassId =
 export interface StationClass
 	extends Pick<
 		SystemObjectBase,
-		'description' | 'landable' | 'shipyard' | 'outfitter' | 'radius' | 'axis' | 'spin'
+		| 'description'
+		| 'landable'
+		| 'shipyard'
+		| 'outfitter'
+		| 'postOffice'
+		| 'radius'
+		| 'axis'
+		| 'spin'
 	> {
 	model: StationModel;
 }
@@ -3446,6 +3506,7 @@ export type SandboxPilot = Pick<
 	| 'runs'
 	| 'bits'
 	| 'crew'
+	| 'mail'
 >;
 
 export interface SandboxCondition {

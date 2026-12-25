@@ -1,26 +1,41 @@
-import type { BarNote, NoteKind, PilotSave, StarSystem } from '$lib/types/orbitalVelocity';
-import type { Heard, LanguageId } from '$lib/types/ovLanguages';
-import { isLanguage, LANGUAGES, overheard } from './languages';
+import { hashText } from '$lib/orbitalVelocity/random';
+import type {
+	BarNote,
+	HailSaid,
+	LetterId,
+	NoteKind,
+	PilotSave,
+	StarSystem,
+	SystemObject
+} from '$lib/types/orbitalVelocity';
+import type { Heard, LanguageId, Voice } from '$lib/types/ovLanguages';
+import { heard, isLanguage, LANGUAGES, overheard } from './languages';
 import { isObject } from './lookTuning';
+import { LETTERS } from './mail';
 import { findSystem } from './systems';
 
 /** How many notes a pilot can keep, how long one can be, and how many a crew translates. */
-export const NOTES = { most: 40, longest: 400, atOnce: 3 };
+export const NOTES = { most: 40, longest: 1000, atOnce: 3 };
 
 export const NOTE_KINDS: Record<NoteKind, string> = {
 	run: 'Trade run',
 	price: 'Price',
 	event: 'Event',
 	sighting: 'Sighting',
-	talk: 'Small talk'
+	talk: 'Small talk',
+	letter: 'Letter',
+	hail: 'Hail'
 };
 
-/** What someone in a bar said, as a pilot who knows this much of its language makes it out. */
-export const madeOut = (
-	{ text, language }: Pick<BarNote, 'text' | 'language'>,
+/** What someone said, as a pilot who knows this much of its language makes it out. */
+export function madeOut(
+	{ text, language, common }: Pick<BarNote, 'text' | 'language' | 'common'>,
 	languages: PilotSave['languages']
-): Heard[] =>
-	language ? overheard(text, language, languages[language] ?? 0) : [{ text, foreign: false }];
+): Heard[] {
+	if (!language) return [{ text, foreign: false }];
+	const skill = languages[language] ?? 0;
+	return common ? heard(text, { language, common }, skill) : overheard(text, language, skill);
+}
 
 /** What the pilot can read in a note, all of it once someone has translated it. */
 export const textOf = (note: BarNote, languages: PilotSave['languages']): string =>
@@ -61,13 +76,64 @@ export const isUnclear = (note: BarNote, languages: PilotSave['languages']): boo
 	textOf(note, languages) !== note.text && !placesIn(note, languages).length;
 
 /** A note's label, which doesn't give away what the pilot can't read yet. */
-export const labelOf = (note: BarNote, languages: PilotSave['languages']): string =>
-	note.language && isUnclear(note, languages)
+export function labelOf(note: BarNote, languages: PilotSave['languages']): string {
+	if (note.from) return `${NOTE_KINDS[note.kind]} from ${note.from}`;
+	return note.language && isUnclear(note, languages)
 		? `Something in ${LANGUAGES[note.language].name}`
 		: NOTE_KINDS[note.kind];
+}
 
 const short = (value: unknown, most: number): value is string =>
 	typeof value === 'string' && !!value && value.length <= most;
+
+const isCommon = (value: unknown): value is Voice['common'] =>
+	value === 'fluent' || value === 'some' || value === 'none';
+
+export const letterNoteId = (letter: LetterId): string => `letter:${letter}`;
+
+/** A letter as a note, copied down at a port's post office. */
+export const noteFromLetter = (
+	letter: LetterId,
+	port: SystemObject,
+	system: StarSystem
+): Omit<BarNote, 'day'> => ({
+	id: letterNoteId(letter),
+	kind: 'letter',
+	from: LETTERS[letter].from,
+	text: LETTERS[letter].text.join('\n\n'),
+	language: null,
+	translated: false,
+	systems: [],
+	where: `${port.name}, ${system.name}`
+});
+
+/** The same for everyone with this name who says the same thing. */
+export const hailNoteId = ({ from, said }: Pick<HailSaid, 'from' | 'said'>): string =>
+	`hail:${hashText(`${from}:${said}`)}`;
+
+/**
+ * What a ship or a port said when it was hailed as a note, or null if it makes no sense. Only the
+ * pilot's own browser knows what was said, and nobody else sees their notes, so it's taken on trust.
+ */
+export function noteFromHail(
+	{ said, from, voice, translated }: Record<string, unknown>,
+	system: StarSystem
+): Omit<BarNote, 'day'> | null {
+	if (!short(said, NOTES.longest) || !short(from, 100)) return null;
+	const { language, common } = isObject(voice) ? voice : {};
+	const foreign = isLanguage(language) && isCommon(common) && common !== 'fluent';
+	return {
+		id: hailNoteId({ from, said }),
+		kind: 'hail',
+		from,
+		text: said,
+		language: foreign ? language : null,
+		...(foreign ? { common } : {}),
+		translated: translated === true,
+		systems: [],
+		where: system.name
+	};
+}
 
 /** Reads saved notes. Any that don't make sense are left out. */
 export function readNotes(value: unknown): BarNote[] {
@@ -75,14 +141,16 @@ export function readNotes(value: unknown): BarNote[] {
 	const notes = new Map<string, BarNote>();
 	for (const note of value) {
 		if (!isObject(note)) continue;
-		const { id, kind, text, language, translated, systems, where, day } = note;
+		const { id, kind, from, text, language, common, translated, systems, where, day } = note;
 		if (!short(id, 100) || !short(text, NOTES.longest) || !short(where, 100)) continue;
 		if (typeof kind !== 'string' || !Object.hasOwn(NOTE_KINDS, kind)) continue;
 		notes.set(id, {
 			id,
 			kind: kind as NoteKind,
+			...(short(from, 100) ? { from } : {}),
 			text,
 			language: isLanguage(language) ? language : null,
+			...(isCommon(common) ? { common } : {}),
 			translated: translated === true,
 			systems: Array.isArray(systems)
 				? systems.filter((system): system is string => short(system, 100)).slice(0, 4)

@@ -77,6 +77,7 @@ export function newObjectEntry(choice: NewObject, name: string, x: number, y: nu
 		description: `A new ${PLANET_STYLES[choice.style].toLowerCase()}.`,
 		shipyard: false,
 		outfitter: false,
+		postOffice: false,
 		radius: star ? 400 : choice.style.endsWith('Giant') ? 220 : 120,
 		spin: 0.02,
 		axis: [0.2, 0.9, 0.35],

@@ -81,7 +81,7 @@ export function placePlanet(id: string, entry: unknown): Planet {
 		look,
 		orbit = null,
 		...props
-	} = entry as Omit<ObjectProps, 'outfitter' | 'landable'> & {
+	} = entry as Omit<ObjectProps, 'outfitter' | 'postOffice' | 'landable'> & {
 		landable?: boolean;
 		look: Omit<PlanetLook, 'cities' | 'rings' | 'moonlets' | 'features'> &
 			Partial<Pick<PlanetLook, 'cities' | 'moonlets' | 'features'>> & { rings: SavedRings | null };
@@ -94,14 +94,16 @@ export function placePlanet(id: string, entry: unknown): Planet {
 		clouds: look.atmosphere.clouds && { ...LATER_CLOUDS, ...look.atmosphere.clouds },
 		shell: look.atmosphere.shell ?? null
 	};
-	// Nor do planets saved before there were outfitters mention one.
+	const landable = props.landable ?? landableLook(look);
+	// Nor do planets saved before there were outfitters or post offices mention one.
 	return {
 		id,
 		kind: 'planet',
 		outfitter: false,
+		postOffice: landable && !!look.cities,
 		...props,
 		radius: props.radius * sizeOf(look),
-		landable: props.landable ?? landableLook(look),
+		landable,
 		orbit,
 		...look,
 		surface: { ...LATER_SETTINGS[look.surface.type], ...look.surface },

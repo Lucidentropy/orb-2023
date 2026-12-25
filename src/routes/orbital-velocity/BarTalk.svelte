@@ -183,7 +183,7 @@
 				]}
 			>
 				{#if worthKeeping && said >= texts[index].length}
-					<button class="keep" aria-disabled={kept} onclick={() => kept || onkeep(index)}>
+					<button class="game-keep" aria-disabled={kept} onclick={() => kept || onkeep(index)}>
 						{@render line(index, said)}
 					</button>
 				{:else}
@@ -193,27 +193,3 @@
 		{/if}
 	{/each}
 </ul>
-
-<style>
-	.keep {
-		display: block;
-		width: 100%;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: inherit;
-		font: inherit;
-		letter-spacing: inherit;
-		text-align: inherit;
-		text-shadow: inherit;
-	}
-
-	.keep:not([aria-disabled='true']):hover {
-		color: var(--orb-highlight);
-	}
-
-	.keep[aria-disabled='true'] {
-		cursor: default;
-		transform: none;
-	}
-</style>

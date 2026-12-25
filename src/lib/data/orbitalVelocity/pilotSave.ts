@@ -28,6 +28,7 @@ import { FACTIONS, STARTING_STANDING } from './factions';
 import { GOOD_IDS, GOODS, isGood, MARKET } from './goods';
 import { RECORD_IDS, STANDING_LIMIT } from './record';
 import { isObject } from './lookTuning';
+import { isLetter, readMail } from './mail';
 import { MISSION_KINDS, stillThere } from './missions';
 import { isMissionSquad } from './missionShips';
 import { isStoryStep } from './missionStories';
@@ -85,6 +86,7 @@ export const NEW_PILOT: PilotSave = {
 	visited: [STARTING_SYSTEM.id],
 	country: null,
 	crew: NEW_CREW,
+	mail: [],
 	introduced: false
 };
 
@@ -137,6 +139,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		visited: [],
 		country: readCountry(value.country),
 		crew: readCrew(value.crew),
+		mail: readMail(value.mail),
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
 	});
@@ -281,6 +284,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		...(giver ? { giver } : {}),
 		...(isStoryStep(value.story) ? { story: value.story } : {}),
 		...(isProject(value.project) ? { project: value.project } : {}),
+		...(isLetter(value.letter) ? { letter: value.letter } : {}),
 		from,
 		to: readPlace(value.to),
 		back: readPlace(value.back),

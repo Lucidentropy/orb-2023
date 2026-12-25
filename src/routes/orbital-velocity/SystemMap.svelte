@@ -405,7 +405,8 @@
 			...(object.outfitter ? ['Outfitter'] : []),
 			...(Object.keys(marketOf(object)).length ? ['Trade'] : []),
 			'Missions',
-			'Bar'
+			'Bar',
+			...(object.postOffice ? ['Post office'] : [])
 		];
 	}
 

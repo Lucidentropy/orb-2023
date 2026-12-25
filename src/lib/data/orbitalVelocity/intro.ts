@@ -21,7 +21,8 @@ export const FIRST_JOB = offerOf({
 	from: { system: 'home', port: 'orb-station' },
 	to: { system: 'home', port: 'orb-prime' },
 	cargo: { kind: 'goods', name: 'coffee', tons: 4, pickup: 'start' },
-	pay: 1500
+	pay: 1500,
+	letter: 'first-job'
 });
 
 /**

@@ -196,6 +196,7 @@ export function randomPlanet(random: Random): Planet {
 		landable: false,
 		shipyard: false,
 		outfitter: false,
+		postOffice: false,
 		x: 0,
 		y: 0,
 		orbit: null,
