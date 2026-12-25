@@ -10,6 +10,7 @@ import { HOME_SYSTEM } from '$lib/data/orbitalVelocity/systems/home';
 import { Autopilot } from '$lib/orbitalVelocity/autopilot';
 import { brake, fly, shortestTurn } from '$lib/orbitalVelocity/flight';
 import { Jump } from '$lib/orbitalVelocity/jump';
+import { occluderOf } from '$lib/orbitalVelocity/occlusion';
 import { mintGameToken } from '$lib/server/auth/gameTokens';
 import type {
 	OrbitalVelocityClientMessage,
@@ -311,7 +312,7 @@ class SimulatedPlayer {
 		}
 		const arrived = plan.pilot.steer(ship, stats, dt, () => null, hasRetroThrusters);
 		fly(ship, stats.acceleration, stats.maxSpeed, dt);
-		if (!arrived) return;
+		if (!arrived || (plan.then === 'dock' && port && occluderOf(port, this.system.objects))) return;
 		ship.thrust = ship.retro = false;
 		if (plan.then === 'dock' && port) {
 			ship.landed = port.id;

@@ -1,4 +1,5 @@
 import { approach, distanceTo } from '$lib/orbitalVelocity/flight';
+import { occluderOf } from '$lib/orbitalVelocity/occlusion';
 import type { ShipState, SystemObject } from '$lib/types/orbitalVelocity';
 
 /** How far outside an object a click still counts, in pixels. */
@@ -29,9 +30,21 @@ export function objectAt(objects: SystemObject[], x: number, y: number): SystemO
 	);
 }
 
-export function targetHint(object: SystemObject, ship: ShipState, extra = 0): string {
+export const OCCLUDED = 'Landing zone is occluded';
+
+/** Whether a port is behind something, so nobody can land there for now. Gateways always let ships in. */
+export const isOccluded = (object: SystemObject, objects: SystemObject[]): boolean =>
+	!object.gateway && !!occluderOf(object, objects);
+
+export function targetHint(
+	object: SystemObject,
+	ship: ShipState,
+	objects: SystemObject[],
+	extra = 0
+): string {
 	const state = object.landable || object.gateway ? approach(object, ship, extra) : 'far';
 	const land = object.gateway ? 'enter' : object.kind === 'station' ? 'dock at' : 'land on';
+	if (state !== 'far' && isOccluded(object, objects)) return OCCLUDED;
 	if (state === 'ready') return `Ready to ${land} ${object.name} (L)`;
 	if (state === 'fast') return `Slow down to ${land} ${object.name}`;
 	return `${object.name} · ${Math.round(distanceTo(object, ship))} away`;

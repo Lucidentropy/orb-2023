@@ -57,7 +57,8 @@ export const CHANGELOG: Release[] = [
 			'Seven minerals only come out of rocks, from copper at around 340 cr a ton to voidglass at around 6,500 cr. Ports buy them but never sell them. The Shoals Cooperative pays the most, and likes you better for every load.',
 			'The windows for hailing, boarding and losing your ship are smaller. What you can say or ask is a list with the prices on the right, and everything you can take off a boarded ship is in one list.',
 			'Windows come in three sizes now. Hails and other short ones are small, ports, Options and your status are medium, and the shipyard, outfitter, map and Codex take up the whole view.',
-			'Stations are up to twice the size they were, with a lot more to see up close. They have moving parts too: trams, cranes, dishes, robot arms and small craft on their rounds.'
+			'Stations are up to twice the size they were, with a lot more to see up close. They have moving parts too: trams, cranes, dishes, robot arms and small craft on their rounds.',
+			'You can’t land at a station or planet while it’s behind something bigger, like Orb Station on the far side of Orb Prime. Wait for it to come back around. With a nav computer the ship waits and lands by itself. Other ships line up beside the planet until they can land.'
 		]
 	},
 	{

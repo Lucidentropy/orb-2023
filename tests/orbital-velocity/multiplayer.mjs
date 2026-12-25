@@ -17,6 +17,8 @@ const { cantBuyShip, shipPrice } = await data('prices');
 const { costOfLoss } = await data('shipLoss');
 const { GAME_RULES, SANDBOX_RULES } = await data('gameRules');
 const { fuelCapacityOf, readFit } = await data('outfits');
+const { moveObjects } = await data('orbits');
+const { occluderOf } = await logic('occlusion');
 const { seededRandom } = await logic('random');
 const { classOdds, FLEETS, readTraffic, savedTraffic, SHIP_GROUPS } = await data('traffic');
 const { ENCOUNTERS, shipHasJob } = await data('missionEncounters');
@@ -189,6 +191,45 @@ describe('NPC traffic', () => {
 			}
 		}
 		assert.ok(arrived.size > 0);
+	});
+
+	test('traders line up beside a planet that hides their port, and dock once it’s in view', (t) => {
+		t.mock.method(Math, 'random', seededRandom(7));
+		const system = structuredClone(findSystem('home'));
+		system.objects = system.objects.filter(({ id }) => ['orb-prime', 'orb-station'].includes(id));
+		const [planet, port] = ['orb-prime', 'orb-station'].map((id) =>
+			system.objects.find((object) => object.id === id)
+		);
+		system.traffic = { ...savedTraffic({}), most: 6, every: [1, 1], pilots: 0, fleets: 0 };
+		let now = 100000;
+		const traffic = new Traffic(system, now);
+		const waited = new Set();
+		const docked = new Set();
+		let most = 0;
+		for (let i = 0; i < 20 * 900; i++) {
+			const before = new Set(traffic.traders.filter(({ ship }) => ship.landed));
+			moveObjects(system.objects, (now += 50));
+			traffic.step(now, 0.05);
+			const hidden = !!occluderOf(port, system.objects);
+			const inLine = traffic.traders.filter(({ plan }) => plan.queue);
+			assert.ok(hidden || !inLine.length);
+			most = Math.max(most, inLine.length);
+			for (const trader of inLine) {
+				const { x, y, vx, vy } = trader.ship;
+				if (Math.hypot(vx, vy) > 0) continue;
+				waited.add(trader);
+				assert.ok(Math.hypot(x - planet.x, y - planet.y) > planet.radius);
+			}
+			for (const trader of traffic.traders) {
+				if (trader.ship.landed !== port.id || before.has(trader)) continue;
+				assert.ok(!hidden, 'docked at a hidden port');
+				if (waited.has(trader)) docked.add(trader);
+			}
+			const places = inLine.map(({ plan }) => plan.queue.out);
+			assert.equal(new Set(places).size, places.length);
+		}
+		assert.ok(most > 1, `${most} in line`);
+		assert.ok(docked.size > 1, `${docked.size} of ${waited.size} docked after waiting`);
 	});
 
 	test('every named pilot sent for jumps in, passes by the player and leaves again', (t) => {

@@ -6,7 +6,8 @@ const { fly, brake, approach, shortestTurn, distanceTo } = await logic('flight')
 const { Autopilot, lead } = await logic('autopilot');
 const { Jump, distanceToJumpRange } = await logic('jump');
 const { moveObjects, motionOf } = await data('orbits');
-const { closestLandable, objectAt } = await page('targeting.ts');
+const { occluderOf, wayOut } = await logic('occlusion');
+const { closestLandable, isOccluded, objectAt, OCCLUDED, targetHint } = await page('targeting.ts');
 const stats = { acceleration: 200, maxSpeed: 400, length: 34, turnRate: 3 };
 const clear = () => null;
 
@@ -87,6 +88,77 @@ describe('Flight and docking', () => {
 		assert.equal(objectAt([planet, cloud], 1, 1), cloud);
 		assert.equal(objectAt([planet, cloud], 150, 0), planet);
 		assert.equal(objectAt([planet, cloud], 400, 0), null);
+	});
+});
+
+describe('Ports behind something', () => {
+	const planet = { id: 'planet', kind: 'planet', x: 100, y: 0, radius: 600 };
+	const station = (changes = {}) => ({
+		id: 'station',
+		kind: 'station',
+		landable: true,
+		x: 0,
+		y: 0,
+		radius: 75,
+		orbit: { parent: 'planet', distance: 800, speed: 0.02, start: 0, tilt: 1.2, angle: 0 },
+		...changes
+	});
+	/** Seconds for the station to turn this far around the planet. */
+	const at = (turned) => (turned / 0.02) * 1000;
+	const behind = at(Math.PI * 1.5);
+
+	test('a port is hidden behind a planet and in the open in front of it or beside it', () => {
+		const port = station();
+		const objects = [planet, port];
+		moveObjects(objects, behind);
+		assert.equal(occluderOf(port, objects), planet);
+		assert.equal(occluderOf(planet, objects), null);
+		for (const turned of [0, Math.PI / 2, Math.PI]) {
+			moveObjects(objects, at(turned));
+			assert.equal(occluderOf(port, objects), null);
+		}
+	});
+
+	test('stations, small moons and what lies flat with a port don’t hide it', () => {
+		const port = station();
+		for (const front of [
+			{ ...planet, kind: 'station' },
+			{ ...planet, radius: 40 },
+			{ ...planet, kind: 'phenomenon', phenomenon: 'remnant' }
+		]) {
+			moveObjects([front, port], behind);
+			assert.equal(occluderOf(port, [front, port]), null);
+		}
+		const still = { ...station({ orbit: null }), x: 100 };
+		assert.equal(occluderOf(still, [planet, still]), null);
+	});
+
+	test('the hint says so within reach, whatever the speed, but never for a gateway', () => {
+		const port = station();
+		const objects = [planet, port];
+		moveObjects(objects, behind);
+		const { x, y } = port;
+		assert.equal(targetHint(port, ship({ x, y }), objects), OCCLUDED);
+		assert.equal(targetHint(port, ship({ x, y, vx: 300 }), objects), OCCLUDED);
+		assert.match(targetHint(port, ship({ x: x + 900, y }), objects), /away$/);
+		assert.equal(isOccluded({ ...port, gateway: { system: 'sol' } }, objects), false);
+		moveObjects(objects, 0);
+		assert.match(targetHint(port, ship({ x: port.x, y: port.y }), objects), /^Ready|^Slow/);
+	});
+
+	test('the way out is where the port comes back into view', () => {
+		const port = station();
+		const objects = [planet, port];
+		moveObjects(objects, behind);
+		const way = wayOut(port, planet, objects, behind);
+		let time = behind;
+		while (occluderOf(port, objects)) moveObjects(objects, (time += 1000));
+		close(way.x, (port.x - planet.x) / Math.hypot(port.x - planet.x, port.y - planet.y), 0.01);
+		assert.ok(way.x > 0);
+		const stuck = station({ orbit: { ...station().orbit, speed: 0, start: Math.PI * 1.5 } });
+		moveObjects([planet, stuck], 0);
+		assert.equal(occluderOf(stuck, [planet, stuck]), planet);
+		assert.equal(wayOut(stuck, planet, [planet, stuck], 0), null);
 	});
 });
 

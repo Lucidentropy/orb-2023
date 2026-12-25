@@ -103,6 +103,27 @@ export function moveObjects(objects: SystemObject[], time: number): void {
 	objects.forEach(move);
 }
 
+/** A place in the system, and how far in front of its plane it is. */
+export interface Place {
+	x: number;
+	y: number;
+	depth: number;
+}
+
+/** Where an object is at a time in ms, without moving it there. */
+export function placeAt(object: SystemObject, objects: SystemObject[], time: number): Place {
+	const { orbit } = object;
+	if (!orbit) return { x: object.x, y: object.y, depth: 0 };
+	const parent = parentOf(object, objects);
+	const around = parent ? placeAt(parent, objects, time) : { x: 0, y: 0, depth: 0 };
+	const place = pointOn(orbit, (orbit.start + (orbit.speed * time) / 1000) % FULL_TURN);
+	return {
+		x: around.x + place.x,
+		y: around.y + place.y,
+		depth: around.depth + place.depth
+	};
+}
+
 /** The orbit changed to go through a point in the system at a time in ms. */
 export function orbitThrough(
 	orbit: ObjectOrbit,

@@ -336,7 +336,14 @@
 	import { SystemScene } from './systemScene';
 	import { drawEdgeMarkers, type Box } from './edgeMarkers';
 	import { drawRadar, radarSize } from './radar';
-	import { closestLandable, drawBrackets, objectAt, targetHint } from './targeting';
+	import {
+		closestLandable,
+		drawBrackets,
+		isOccluded,
+		objectAt,
+		OCCLUDED,
+		targetHint
+	} from './targeting';
 	import { TimeControl, type RunOrder } from './timeControl.svelte';
 	import { playtest } from './playtest';
 	import { VIEW_TILT, viewScale } from './view';
@@ -672,6 +679,8 @@
 	let triedFaction = $state<FactionId | null>(null);
 	let jump: Jump | null = null;
 	let autopilot: Autopilot | null = null;
+	/** The autopilot that's holding at a port until it comes back into view. */
+	let holding: Autopilot | null = null;
 	const shots = new Shots();
 	/** Made with the stage. */
 	let probes: Probes | null = null;
@@ -3012,7 +3021,8 @@
 			(target?.landable || target?.gateway) &&
 			approach(target, me, reachFor(target)) !== 'far'
 		) {
-			if (approach(target, me, reachFor(target)) === 'fast') return;
+			const occluded = isOccluded(target, system.objects);
+			if (!occluded && approach(target, me, reachFor(target)) === 'fast') return;
 			if (target.gateway) return enterGate(target);
 			const blocked = landingBlock(target);
 			if (blocked)
@@ -3021,6 +3031,7 @@
 						? blocked
 						: `${blocked}. Hail it (Y) to pay for clearance`
 				);
+			if (occluded) return fliesByClick() ? flyTo(target, true) : reply(OCCLUDED);
 			cloak.drop();
 			if (sendsShuttle(SHIPS[shipClass])) shuttle = { place: target, up: false, at: time.now() };
 			else {
@@ -5509,12 +5520,18 @@
 				straight
 			);
 			me.retro &&= hasRetros;
-			if (landing && object && approach(object, me, reachFor(object)) === 'ready') {
+			const near = landing && object && approach(object, me, reachFor(object)) === 'ready';
+			const waiting = near && isOccluded(object, system.objects);
+			if (waiting && holding !== autopilot) {
+				holding = autopilot;
+				reply(OCCLUDED);
+			}
+			if (near && !waiting) {
 				aimAt(object);
 				land();
 				return;
 			}
-			if (arrived) autopilot = null;
+			if (arrived && !waiting) autopilot = null;
 		}
 		if (inertialess && !autopilot) alignMomentum(me, { acceleration, turnRate }, dt);
 		const coasting = !autopilot && !leadTo && !me.thrust && !slowing;
@@ -5878,7 +5895,7 @@
 			if (jump.waiting) lines.push(`Plotting the jump to ${jump.to.name} · ${done}%`);
 			else if (jump.hint) lines.push(jump.hint);
 		} else if (!port) {
-			if (target) lines.push(targetHint(target, me, reachFor(target)));
+			if (target) lines.push(targetHint(target, me, system.objects, reachFor(target)));
 			for (const { planet, cover } of probes?.underWay() ?? [])
 				lines.push(
 					`Surveying ${planet.name} · ${Math.floor(cover * 100)}% of ${SURVEY.cover * 100}% covered`

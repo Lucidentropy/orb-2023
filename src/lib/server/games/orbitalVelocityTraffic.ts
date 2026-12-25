@@ -24,6 +24,7 @@ import {
 import { Autopilot } from '$lib/orbitalVelocity/autopilot';
 import { brake, fly, shortestTurn } from '$lib/orbitalVelocity/flight';
 import { Jump } from '$lib/orbitalVelocity/jump';
+import { occluderOf, wayOut } from '$lib/orbitalVelocity/occlusion';
 import type {
 	FactionId,
 	Fleet,
@@ -69,10 +70,22 @@ const PASSING_ROOM = 200;
 /** Seconds a stationary ship stays where it came out before it jumps again. */
 const HOLD_SECONDS: [number, number] = [90, 180];
 
+/** Room between the ships waiting for a port to come into view, in pixels. */
+const QUEUE_ROOM = 60;
+
+/** A place in line beside whatever a port is behind: which way from the middle of it, and how far. */
+interface Queue {
+	front: SystemObject;
+	way: { x: number; y: number };
+	out: number;
+	spot: { x: number; y: number };
+	pilot: Autopilot;
+}
+
 /** What a trader is up to. Times are in ms. */
 type Plan =
 	| { kind: 'jump'; jump: Jump }
-	| { kind: 'dock'; port: SystemObject; pilot: Autopilot; until: number }
+	| { kind: 'dock'; port: SystemObject; pilot: Autopilot; until: number; queue?: Queue }
 	| { kind: 'wait'; port: SystemObject; until: number }
 	| { kind: 'leave'; to: StarSystem; pilot: Autopilot }
 	| { kind: 'patrol'; pilot: Autopilot; left: number; until: number }
@@ -519,13 +532,21 @@ export class Traffic {
 		}
 
 		const docking = plan.kind === 'dock';
+		if (docking && !this.lineUp(trader, plan, now)) return this.leave(trader);
+		const queue = docking ? plan.queue : undefined;
 		const stats = {
 			...full,
 			maxSpeed: trader.cruise,
 			acceleration: full.acceleration * (docking ? GENTLE : 1)
 		};
 		const { hasRetroThrusters } = SHIPS[ship.shipClass].flags;
-		const arrived = plan.pilot.steer(ship, stats, dt, () => null, hasRetroThrusters);
+		const arrived = (queue?.pilot ?? plan.pilot).steer(
+			ship,
+			stats,
+			dt,
+			() => null,
+			hasRetroThrusters
+		);
 		fly(ship, stats.acceleration, stats.maxSpeed, dt);
 		const speed = Math.hypot(ship.vx, ship.vy);
 		if (speed > 20) {
@@ -541,6 +562,8 @@ export class Traffic {
 			if (arrived && plan.left <= 1)
 				return sendsShuttle(SHIPS[ship.shipClass]) ? this.dock(trader, now) : this.leave(trader);
 			if (arrived) this.patrol(trader, plan.left - 1, plan.until);
+		} else if (queue) {
+			return true;
 		} else if (arrived || this.canDock(plan.port, ship)) {
 			const { vx, vy } = motionOf(plan.port);
 			Object.assign(ship, { vx, vy, thrust: false, retro: false, landed: plan.port.id });
@@ -555,6 +578,37 @@ export class Traffic {
 		const slowing = brake(ship, deceleration, dt);
 		Object.assign(ship, { x: ship.x + ship.vx * dt, y: ship.y + ship.vy * dt, thrust: false });
 		ship.retro = slowing && SHIPS[ship.shipClass].flags.hasRetroThrusters;
+	}
+
+	/**
+	 * Gives a ship a place in line while its port is out of view, on the side where it will come out,
+	 * and sends it on once it does. Returns false if that would take too long.
+	 */
+	private lineUp({ ship }: Trader, plan: Extract<Plan, { kind: 'dock' }>, now: number): boolean {
+		const { port } = plan;
+		const { objects } = this.system;
+		const front = occluderOf(port, objects);
+		if (!front) {
+			plan.queue = undefined;
+			return true;
+		}
+		plan.until = now + PATIENCE * 1000;
+		if (plan.queue?.front !== front) {
+			const way = wayOut(port, front, objects, now);
+			if (!way) return false;
+			const half = SHIPS[ship.shipClass].stats.length / 2;
+			const ahead = this.traders.flatMap(({ plan: other, ship: { shipClass } }) =>
+				other !== plan && other.kind === 'dock' && other.queue?.front === front
+					? [other.queue.out + SHIPS[shipClass].stats.length / 2 + QUEUE_ROOM]
+					: []
+			);
+			const out = Math.max(front.radius + port.radius * 2, ...ahead) + half;
+			const spot = { x: 0, y: 0 };
+			plan.queue = { front, way, out, spot, pilot: new Autopilot(spot) };
+		}
+		const { way, out, spot } = plan.queue;
+		Object.assign(spot, { x: front.x + way.x * out, y: front.y + way.y * out });
+		return true;
 	}
 
 	/** Well over the port and as good as stopped next to it. */
