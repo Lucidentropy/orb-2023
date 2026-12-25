@@ -1,4 +1,5 @@
 import type { Letter, LetterId, PilotSave, ReceivedLetter } from '$lib/types/orbitalVelocity';
+import { formatCredits } from './goods';
 import { isObject } from './lookTuning';
 
 const INES = { from: 'Ines Okoro', role: 'Postmaster, Mail Corps' };
@@ -18,6 +19,18 @@ export const LETTERS: Record<LetterId, Letter> = {
 			'We don’t deliver to ships. We tried it once and the carrier is still out there.'
 		],
 		when: ({ introduced }) => introduced
+	},
+	alpha: {
+		from: 'Clan Orb',
+		role: 'the people making this',
+		subject: 'Welcome to the alpha test',
+		text: [
+			'Thanks for trying the game this early. It’s an alpha test, so some of it is unfinished, some of it is broken, and ships and prices will keep changing.',
+			'There’s 10,000 cr in with this letter, on top of what you started with. Spend it on whatever you like. Losing it all at dice counts as testing.',
+			'If something breaks, or just isn’t any fun, tell whoever told you about the game, or anyone in Orb. We’d like to know.'
+		],
+		credits: 10_000,
+		when: ({ introduced, day }) => introduced && day === 1
 	},
 	'first-job': {
 		...WILMA,
@@ -84,10 +97,13 @@ export const newMail = (before: PilotSave, after: PilotSave): LetterId[] =>
 export const unreadIn = (mail: ReceivedLetter[]): number => mail.filter(({ read }) => !read).length;
 
 /** What a pilot hears when letters have been sent to them. */
-export const mailNote = (letters: LetterId[]): string =>
-	letters.length === 1
-		? `There’s a letter for you from ${LETTERS[letters[0]].from}. Any post office has it.`
-		: `There are ${letters.length} letters for you. Any post office has them.`;
+export function mailNote(letters: LetterId[]): string {
+	const credits = letters.reduce((sum, id) => sum + (LETTERS[id].credits ?? 0), 0);
+	const enclosed = credits ? `, with ${formatCredits(credits)} inside` : '';
+	return letters.length === 1
+		? `There’s a letter for you from ${LETTERS[letters[0]].from}${enclosed}. Any post office has it.`
+		: `There are ${letters.length} letters for you${enclosed}. Any post office has them.`;
+}
 
 /** Reads saved mail. Letters that are no longer in the game are left out. */
 export function readMail(value: unknown): ReceivedLetter[] {

@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { data, page, render, server, ship, storage } from './game.mjs';
 
-const { LETTERS, newMail, readMail, unreadIn, withLetter, withMail } = await data('mail');
+const { LETTERS, mailNote, newMail, readMail, unreadIn, withLetter, withMail } = await data('mail');
 const { FIRST_JOB } = await data('intro');
 const { STORY_STEPS } = await data('missionStories');
 const { taken } = await data('missions');
@@ -27,7 +27,7 @@ describe('Mail', () => {
 			assert.ok(from && role && subject && text.length && text.every(Boolean), id);
 		const bits = STORY_STEPS.map(({ id }) => id);
 		const sent = ids(withMail({ ...pilot, bits }).mail);
-		assert.deepEqual(sent, ['welcome', 'relay', 'pip']);
+		assert.deepEqual(sent, ['welcome', 'alpha', 'relay', 'pip']);
 	});
 	test('each letter comes once, on the day it’s due', () => {
 		assert.equal(withMail(NEW_PILOT), NEW_PILOT);
@@ -39,6 +39,13 @@ describe('Mail', () => {
 		assert.deepEqual(newMail(first, lost), ['first-loss']);
 		assert.equal(withLetter(lost.mail, 'welcome', 12), lost.mail);
 		assert.equal(unreadIn(lost.mail), 2);
+	});
+	test('only new pilots get the alpha letter, and hear there’s money in it', () => {
+		assert.deepEqual(ids(withMail(pilot).mail), ['welcome', 'alpha']);
+		assert.deepEqual(ids(withMail({ ...pilot, day: 2 }).mail), ['welcome']);
+		assert.equal(LETTERS.alpha.credits, 10_000);
+		assert.match(mailNote(['welcome', 'alpha']), /10,000 cr inside/);
+		assert.doesNotMatch(mailNote(['welcome']), /inside/);
 	});
 	test('saves keep mail, and leave out what makes no sense', () => {
 		assert.deepEqual(readPilotSave({}).mail, []);
@@ -105,20 +112,26 @@ describe('Mail on the server', () => {
 		};
 		return {
 			land,
+			introduce: () => room.message(player, { type: 'introduced', job: false }),
+			leave() {
+				room.leave(player);
+				return readPilotSave(storage.pilots.get(player.id));
+			},
 			read: (id) => room.message(player, { type: 'mail', read: id }),
 			note: (what) => room.message(player, { type: 'note', ...what }),
 			notes: () => sent.findLast(({ type }) => type === 'pilot').notes,
 			mail: () => sent.findLast(({ type }) => type === 'pilot').mail,
+			credits: () => sent.findLast(({ type }) => type === 'pilot').credits,
 			told: () => sent.filter(({ type }) => type === 'mail').flatMap(({ letters }) => letters),
 			refused: () => sent.filter(({ type }) => type === 'refused').length
 		};
 	}
 
 	test('a pilot is told of a letter once, and reads it at a post office', async () => {
-		const one = await fly({});
+		const one = await fly({ day: 2 });
 		await one.land('orb-station');
 		assert.deepEqual(one.told(), ['welcome']);
-		assert.deepEqual(one.mail(), [{ id: 'welcome', day: 1, read: false }]);
+		assert.deepEqual(one.mail(), [{ id: 'welcome', day: 2, read: false }]);
 		await one.land(null);
 		one.read('welcome');
 		assert.equal(one.refused(), 1);
@@ -126,14 +139,41 @@ describe('Mail on the server', () => {
 		await one.land('orb-prime');
 		one.read('pip');
 		one.read('welcome');
-		assert.deepEqual(one.mail(), [{ id: 'welcome', day: 1, read: true }]);
+		assert.deepEqual(one.mail(), [{ id: 'welcome', day: 2, read: true }]);
 		assert.deepEqual(one.told(), ['welcome']);
+	});
+	test('the money in a letter is paid once, when it’s first opened at a post office', async () => {
+		const one = await fly({ introduced: false });
+		await one.land('orb-station');
+		one.read('alpha');
+		assert.equal(one.credits(), NEW_PILOT.credits);
+		one.introduce();
+		await setImmediate();
+		assert.deepEqual(one.told(), ['welcome', 'alpha']);
+		one.read('welcome');
+		assert.equal(one.credits(), NEW_PILOT.credits);
+		await one.land(null);
+		one.read('alpha');
+		assert.equal(one.refused(), 1);
+		assert.equal(one.credits(), NEW_PILOT.credits);
+		await one.land('orb-station');
+		one.read('alpha');
+		one.read('alpha');
+		one.introduce();
+		one.read('alpha');
+		assert.equal(one.credits(), NEW_PILOT.credits + 10_000);
+		const save = one.leave();
+		assert.equal(save.credits, NEW_PILOT.credits + 10_000);
+		const again = await fly(save);
+		await again.land('orb-station');
+		again.read('alpha');
+		assert.ok(again.credits() === undefined || again.credits() === save.credits);
 	});
 	test('finishing a mission with a letter sends it', async () => {
 		const mission = { ...taken(FIRST_JOB, 1), loaded: true };
 		const one = await fly({ landed: 'orb-station', missions: [mission] });
 		await one.land('orb-prime');
-		assert.deepEqual(ids(one.mail()).sort(), ['first-job', 'welcome']);
+		assert.deepEqual(ids(one.mail()).sort(), ['alpha', 'first-job', 'welcome']);
 	});
 	test('a port without a post office has no mail', async () => {
 		const one = await fly({ system: 'crown', landed: 'crown-observatory' });

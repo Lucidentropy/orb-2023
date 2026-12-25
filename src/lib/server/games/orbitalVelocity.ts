@@ -38,7 +38,7 @@ import {
 	withFound
 } from '$lib/data/orbitalVelocity/crew';
 import { withDeeds } from '$lib/data/orbitalVelocity/deeds';
-import { isLetter, newMail, withLetter, withMail } from '$lib/data/orbitalVelocity/mail';
+import { isLetter, LETTERS, newMail, withLetter, withMail } from '$lib/data/orbitalVelocity/mail';
 import { mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import { portFaction, shipDiscountAt } from '$lib/data/orbitalVelocity/law';
@@ -1362,7 +1362,7 @@ export const orbitalVelocity = {
 			room.send(player.id, { type: 'escorts', escorts: NEW_PILOT.escorts });
 		}
 
-		/** Marks a letter as read, at a post office. */
+		/** Marks a letter as read, at a post office, and pays out the money in it. */
 		function readLetter(id: string, account: Account, letter: unknown): void {
 			const save = account.save!;
 			const pilot = pilots.get(id);
@@ -1370,7 +1370,8 @@ export const orbitalVelocity = {
 			if (!port?.postOffice || isDerelict(port)) return refuse(id, 'There’s no post office here');
 			if (!isLetter(letter) || !save.mail.some((had) => had.id === letter && !had.read)) return;
 			const mail = save.mail.map((had) => (had.id === letter ? { ...had, read: true } : had));
-			keep(id, account, { ...save, mail });
+			const credits = save.credits + (LETTERS[letter].credits ?? 0);
+			keep(id, account, { ...save, mail, credits });
 		}
 
 		/** Ends a pilot's introduction, with the dockmaster's delivery aboard if they took it. */

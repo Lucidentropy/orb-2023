@@ -601,6 +601,8 @@ Each pilot has a mailbox (`PilotSave.mail`) that they read at a post office. The
 
 - **Post offices** are ports with `postOffice: true`, which is a checkbox in Edit system. The bigger kinds of station have one unless told otherwise (`STATIONS`), and so do planets with cities that can be landed on. Any of them has all of a pilot's mail. A derelict station has none until it's rebuilt.
 - **Sending a letter:** add an ID to `LetterId` and an entry to `LETTERS`. With `when`, it's sent as soon as that's true of the pilot, such as after a story step, and pilots who are already past that point get it too. Without `when`, a mission sends it: put its ID in the mission's `letter`, and it comes when the mission is finished.
+- **Money in a letter:** `credits` in `LETTERS`. The server pays it when the letter is first opened (`readLetter`), in the same change that marks it as read, so it's only paid once. `mailNote` tells the pilot how much there is.
+- **The alpha test letter** (`alpha`) welcomes new pilots with 10,000 cr, once they've been through the introduction. It only goes to pilots on day 1, so those who were already further along don't get it.
 - **Server:** `keep` adds the letters a pilot is due (`withMail`) and tells them with `{ type: 'mail', letters }`. The browser sends `{ type: 'mail', read }` when one is opened, which only counts while landed at a post office.
 - **Players writing to each other** isn't built. Their letters need text of their own and have to reach pilots who aren't online, so they'd go in a table rather than in the save, and the post office would list both.
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
+	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { LETTERS } from '$lib/data/orbitalVelocity/mail';
 	import { letterNoteId } from '$lib/data/orbitalVelocity/notes';
 	import type { BarNote, LetterId, ReceivedLetter } from '$lib/types/orbitalVelocity';
@@ -65,7 +66,7 @@
 			{/each}
 		</ul>
 		{#if open}
-			{@const { from, role, subject, text } = LETTERS[open.id]}
+			{@const { from, role, subject, text, credits } = LETTERS[open.id]}
 			<article class="flex flex-col gap-4">
 				<h3 class="game-title game-title-small">{subject}</h3>
 				<dl class="game-facts">
@@ -73,6 +74,10 @@
 					<dd>{from}, {role}</dd>
 					<dt>Sent</dt>
 					<dd>{dateOf(open.day)}</dd>
+					{#if credits}
+						<dt>Enclosed</dt>
+						<dd>{formatCredits(credits)}, now in your account</dd>
+					{/if}
 				</dl>
 				<div class="max-w-prose text-lg text-white">
 					<WriteDown
