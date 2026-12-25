@@ -8,6 +8,8 @@ const HIGH: GraphicsQuality = {
 	pixelLimit: 0,
 	smoothing: true,
 	shipDetail: 1,
+	shadows: true,
+	planetDetail: 1,
 	nebula: 100,
 	stars: 100,
 	fog: 100,
@@ -24,13 +26,18 @@ export const PRESETS: { name: string; quality: GraphicsQuality }[] = [
 			pixelLimit: 0.5,
 			smoothing: false,
 			shipDetail: 0.35,
+			shadows: false,
+			planetDetail: 0.5,
 			stars: 50,
 			fog: 0,
 			sparks: 25,
 			twinkle: false
 		}
 	},
-	{ name: 'Medium', quality: { ...HIGH, pixelLimit: 1.2, shipDetail: 0.6, sparks: 60 } },
+	{
+		name: 'Medium',
+		quality: { ...HIGH, pixelLimit: 1.2, shipDetail: 0.6, planetDetail: 0.75, sparks: 60 }
+	},
 	{ name: 'High', quality: HIGH }
 ];
 
@@ -72,6 +79,12 @@ export const SHIP_DETAIL: Choice[] = [
 	{ value: 1, label: 'High' }
 ];
 
+export const PLANET_DETAIL: Choice[] = [
+	{ value: 0.5, label: 'Low' },
+	{ value: 0.75, label: 'Medium' },
+	{ value: 1, label: 'High' }
+];
+
 export const PIXEL_LIMITS: Choice[] = [
 	{ value: 0, label: 'No limit' },
 	...[2, 1.2, 0.8, 0.5].map((value) => ({ value, label: `${value} million` }))
@@ -103,6 +116,8 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	music: level('music'),
 	smoothing: flag,
 	shipDetail: oneOf(SHIP_DETAIL),
+	shadows: flag,
+	planetDetail: oneOf(PLANET_DETAIL),
 	frameLimit: oneOf(FRAME_LIMITS),
 	pixelated: flag,
 	twinkle: flag,
@@ -113,9 +128,20 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	reducedMotion: (value) => value === null || flag(value)
 };
 
-/** Reads saved options. Anything missing or not allowed gets its default, so old saves keep working. */
+/**
+ * Reads saved options. Anything missing or not allowed gets its default, so old saves keep working.
+ * Where the saved ones can only be one preset, what that preset has gained since comes from it instead.
+ */
 export function readOptions(value: unknown): GameOptions {
 	const given = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-	const fine = Object.entries(CHECKS).filter(([key, isFine]) => isFine(given[key]));
-	return { ...DEFAULT_OPTIONS, ...Object.fromEntries(fine.map(([key]) => [key, given[key]])) };
+	const fine = Object.fromEntries(
+		Object.entries(CHECKS)
+			.filter(([key, isFine]) => isFine(given[key]))
+			.map(([key]) => [key, given[key]])
+	);
+	const matching = PRESETS.filter(({ quality }) =>
+		Object.entries(quality).every(([key, value]) => !(key in fine) || fine[key] === value)
+	);
+	const preset = matching.length === 1 ? matching[0].quality : null;
+	return { ...DEFAULT_OPTIONS, ...preset, ...fine };
 }

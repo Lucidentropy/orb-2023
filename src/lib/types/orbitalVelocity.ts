@@ -2378,6 +2378,10 @@ export interface GameOptions {
 	smoothing: boolean;
 	/** How detailed ships stay as they get smaller on screen, 1 for the most. */
 	shipDetail: number;
+	/** Whether ships cast shadows on each other. */
+	shadows: boolean;
+	/** How sharp planets and stars are drawn, as a share of the view's own sharpness. */
+	planetDetail: number;
 	/** Frames per second at most, or 0 for as many as the screen shows. */
 	frameLimit: number;
 	nebula: number;

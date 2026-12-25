@@ -206,6 +206,16 @@ describe('Saved pilots and options', () => {
 		for (const { quality } of PRESETS)
 			assert.deepEqual(readOptions(quality), { ...DEFAULT_OPTIONS, ...quality });
 	});
+	test('options saved on a preset take what that preset has gained since', () => {
+		const older = (quality) =>
+			Object.fromEntries(
+				Object.entries(quality).filter(([key]) => key !== 'planetDetail' && key !== 'shadows')
+			);
+		for (const { quality } of PRESETS)
+			assert.deepEqual(readOptions(older(quality)), { ...DEFAULT_OPTIONS, ...quality });
+		const custom = older({ ...PRESETS[0].quality, fog: 50 });
+		assert.deepEqual(readOptions(custom), { ...DEFAULT_OPTIONS, ...custom });
+	});
 	test('bad options fall back individually and legacy keys do not persist', () => {
 		assert.deepEqual(
 			readOptions({

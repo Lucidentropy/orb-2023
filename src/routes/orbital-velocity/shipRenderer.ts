@@ -1313,7 +1313,8 @@ export class ShipRenderer {
 		const capital = !!shape.engines[0]?.segments;
 		const shade = capital && !shape.upright && mesh === built.meshes[0] && !weaponsAlone;
 		if (shade) built.heights ??= deckHeights(gl, mesh);
-		const casting = this.shadows && !weaponsAlone && !pieces && (wreck?.shown ?? 1) > 0.5;
+		const shadows = this.shadows && graphics.shadows && !weaponsAlone;
+		const casting = shadows && !pieces && (wreck?.shown ?? 1) > 0.5;
 		if (casting) built.outline ??= bakeOutline(gl, mesh, built.reach, stats.length >= 400);
 		startCrop(stage, crop, true);
 		this.setRotation(ship.angle, this.leaning && !wreck ? motion.lean * stats.lean : 0);
@@ -1328,7 +1329,7 @@ export class ShipRenderer {
 		gl.uniform1i(this.uniforms['hull.uDeckShade'], shade ? 1 : 0);
 		gl.uniform1i(this.uniforms['hull.uBellyShade'], shape.bellyShade ? 1 : 0);
 		gl.bindTexture(gl.TEXTURE_2D, shade ? built.heights! : null);
-		if (this.shadows && !weaponsAlone) this.casts.use(gl, this.uniforms, id, placed, light.sun);
+		if (shadows) this.casts.use(gl, this.uniforms, id, placed, light.sun);
 		else gl.uniform1i(this.uniforms['hull.uCasters'], 0);
 		gl.uniformMatrix3fv(this.uniforms['hull.uRotation'], false, this.rotation);
 		gl.uniform1f(this.uniforms['hull.uReach'], reach);

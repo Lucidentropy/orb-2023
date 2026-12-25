@@ -4,6 +4,7 @@
 		HUD_SIZES,
 		LEVELS,
 		PIXEL_LIMITS,
+		PLANET_DETAIL,
 		PRESETS,
 		SHIP_DETAIL,
 		type LevelKey
@@ -44,7 +45,7 @@
 {/snippet}
 
 {#snippet choice(
-	key: 'pixelLimit' | 'shipDetail' | 'frameLimit' | 'hudSize',
+	key: 'pixelLimit' | 'shipDetail' | 'planetDetail' | 'frameLimit' | 'hudSize',
 	label: string,
 	choices: { value: number; label: string }[]
 )}
@@ -66,6 +67,7 @@
 	key:
 		| 'pixelated'
 		| 'smoothing'
+		| 'shadows'
 		| 'twinkle'
 		| 'asteroids'
 		| 'metrics'
@@ -99,6 +101,8 @@
 	{/if}
 	{@render flag('smoothing', 'Smooth edges')}
 	{@render choice('shipDetail', 'Ship detail', SHIP_DETAIL)}
+	{@render choice('planetDetail', 'Planet detail', PLANET_DETAIL)}
+	{@render flag('shadows', 'Shadows of ships on each other')}
 	{@render choice('frameLimit', 'Frame rate limit', FRAME_LIMITS)}
 	<h3 class="game-heading mt-2">Space</h3>
 	{@render level('stars')}

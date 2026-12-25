@@ -26,7 +26,7 @@ import {
 import { planetRecipe, seedOffset, type Uniforms } from './planetTypes';
 import type { BakeJob } from './planetBakery';
 import { clipCrop, cropToView, drawCrop, type Crop } from './crop';
-import { isCalm } from './graphics';
+import { graphics, isCalm } from './graphics';
 import { PLAIN_SUNLIGHT, sunUniforms, type Sunlight } from './lighting';
 import { gentle, nextFrame, type Pause } from './pause';
 import { FLARE_FRAGMENT, FLARE_VERTEX, flareReach, plumesAt } from './solarFlares';
@@ -81,7 +81,8 @@ interface Baked {
 }
 
 function mapSize({ radius, surface }: Planet): number {
-	const size = MAP_SIZES.find((step) => radius <= step.radius)?.size ?? SHARPEST_MAP;
+	const shown = radius * graphics.planetDetail;
+	const size = MAP_SIZES.find((step) => shown <= step.radius)?.size ?? SHARPEST_MAP;
 	return surface.type === 'star' && radius > BIG_STAR ? Math.max(size, STAR_MAP) : size;
 }
 
@@ -561,7 +562,7 @@ export class PlanetRenderer {
 		const reach = reachOf(planet);
 		const size = planet.radius * reach;
 		const [cx, cy] = [w / 2 + planet.x - x, h / 2 + planet.y - y];
-		const crop = cropToView(cx, cy, size, w, h, stage.width / w);
+		const crop = cropToView(cx, cy, size, w, h, (stage.width / w) * graphics.planetDetail);
 		// Stars have nothing circling them.
 		const circled = planet.surface.type !== 'star' && !!planet.moonlets;
 		const baked = this.baked[i];
