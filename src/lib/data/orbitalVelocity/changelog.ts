@@ -104,7 +104,8 @@ export const CHANGELOG: Release[] = [
 			'Ships stay sharp while they move. They used to go blurry and sharp again several times a second.',
 			'The game opens faster. It gets your own ship ready first and the others as they turn up, instead of every ship there is.',
 			'Ships on the title screen opens faster and stays sharp however far you zoom in. Click a ship to turn it in 3D. Top and Side are gone, since the ships on the sheet are pictures now.',
-			'The rows of ships and weapons in the shipyard, the outfitter and the Codex show their pictures right away.'
+			'The rows of ships and weapons in the shipyard, the outfitter and the Codex show their pictures right away.',
+			'Options is easier to read. The settings are in groups, with graphics on the left and everything else on the right, and you can see every choice without opening a list.'
 		]
 	},
 	{

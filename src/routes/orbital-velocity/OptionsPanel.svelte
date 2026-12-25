@@ -10,9 +10,9 @@
 		type LevelKey
 	} from '$lib/data/orbitalVelocity/options';
 	import type { GameOptions } from '$lib/types/orbitalVelocity';
+	import Blocks from './ui/Blocks.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Segmented from './ui/Segmented.svelte';
-	import Toggle from './ui/Toggle.svelte';
 	import { deviceWantsCalm } from './graphics';
 	import { startingOptions, type PlayerOptions } from './playerOptions.svelte';
 	import TuneSlider from './ui/TuneSlider.svelte';
@@ -32,16 +32,28 @@
 	/** Whether the options already match these. */
 	const isSet = (wanted: Partial<GameOptions>) =>
 		Object.entries(wanted).every(([key, value]) => current[key as keyof GameOptions] === value);
+
+	const QUALITY_NOTES: Record<string, string> = {
+		Low: 'For phones and older computers',
+		Medium: 'Nearly everything, drawn a little softer',
+		High: 'How the game is meant to look'
+	};
+
+	let preset = $derived(PRESETS.find(({ quality }) => isSet(quality))?.name ?? null);
 </script>
 
 {#snippet level(key: LevelKey)}
-	<TuneSlider
-		id="option-{key}"
-		control={LEVELS[key]}
-		value={current[key]}
-		onchange={(value) => options.change({ [key]: value })}
-		{onrelease}
-	/>
+	<div class="setting">
+		<div class="flex-1">
+			<TuneSlider
+				id="option-{key}"
+				control={LEVELS[key]}
+				value={current[key]}
+				onchange={(value) => options.change({ [key]: value })}
+				{onrelease}
+			/>
+		</div>
+	</div>
 {/snippet}
 
 {#snippet choice(
@@ -49,18 +61,15 @@
 	label: string,
 	choices: { value: number; label: string }[]
 )}
-	<label class="game-row">
-		{label}
-		<select
-			class="game-field w-40"
+	<div class="setting">
+		<span>{label}</span>
+		<Segmented
+			{label}
+			options={choices.map(({ value, label }) => ({ id: value, label }))}
 			value={current[key]}
-			onchange={(e) => options.change({ [key]: Number(e.currentTarget.value) })}
-		>
-			{#each choices as { value, label } (value)}
-				<option {value}>{label}</option>
-			{/each}
-		</select>
-	</label>
+			onpick={(value) => options.change({ [key]: value })}
+		/>
+	</div>
 {/snippet}
 
 {#snippet flag(
@@ -75,63 +84,110 @@
 		| 'ownRing'
 		| 'autoLoad'
 		| 'reducedMotion',
-	label: string
+	label: string,
+	note?: string
 )}
-	<Toggle
-		kind="switch"
-		{label}
-		checked={current[key] ?? deviceWantsCalm()}
-		onchange={(checked) => options.change({ [key]: checked })}
-	/>
+	<label class="setting cursor-pointer">
+		<span>
+			{label}
+			{#if note}
+				<span id="option-{key}-note" class="block text-sm text-orb-subtle">{note}</span>
+			{/if}
+		</span>
+		<input
+			type="checkbox"
+			role="switch"
+			class="game-switch"
+			aria-label={label}
+			aria-describedby={note && `option-${key}-note`}
+			checked={current[key] ?? deviceWantsCalm()}
+			onchange={(e) => options.change({ [key]: e.currentTarget.checked })}
+		/>
+	</label>
 {/snippet}
 
 <GameWindow title="Options" {onclose}>
-	<h3 class="game-heading">Graphics</h3>
-	<div class="game-row">
-		Quality
-		<Segmented
-			label="Graphics quality"
-			options={PRESETS.map(({ name }) => ({ id: name, label: name }))}
-			value={PRESETS.find(({ quality }) => isSet(quality))?.name ?? null}
-			onpick={(name) => options.change(PRESETS.find((preset) => preset.name === name)!.quality)}
-		/>
+	<div>
+		<h3 class="game-heading">
+			Graphics quality
+			{#if !preset}<span class="game-tag">Custom</span>{/if}
+		</h3>
+		<div class="mt-2 grid grid-cols-3 gap-2 sm:gap-3" role="group" aria-label="Graphics quality">
+			{#each PRESETS as { name, quality }, at (name)}
+				<button
+					class="game-tile game-card"
+					aria-pressed={preset === name}
+					onclick={() => options.change(quality)}
+				>
+					<span class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+						<span class="game-text text-xl leading-none text-white uppercase">{name}</span>
+						<span class="w-16"><Blocks lit={at + 1} of={PRESETS.length} /></span>
+					</span>
+					<span class="text-sm text-orb-muted max-sm:hidden">{QUALITY_NOTES[name]}</span>
+				</button>
+			{/each}
+		</div>
 	</div>
-	{@render flag('pixelated', 'Half resolution with big pixels, which runs faster')}
-	{#if !current.pixelated}
-		{@render level('resolution')}
-		{@render choice('pixelLimit', 'Most pixels drawn', PIXEL_LIMITS)}
-	{/if}
-	{@render flag('smoothing', 'Smooth edges')}
-	{@render choice('shipDetail', 'Ship detail', SHIP_DETAIL)}
-	{@render choice('planetDetail', 'Planet detail', PLANET_DETAIL)}
-	{@render flag('shadows', 'Shadows of ships on each other')}
-	{@render choice('frameLimit', 'Frame rate limit', FRAME_LIMITS)}
-	{@render flag('pauseUnfocused', "Stop drawing when the window isn't in focus")}
-	{#if current.pauseUnfocused}
-		<p class="m-0 text-orb-muted">
-			The game holds still until you're back, the same as in a tab you can't see.
-		</p>
-	{/if}
-	<h3 class="game-heading mt-2">Space</h3>
-	{@render level('stars')}
-	{@render level('nebula')}
-	{@render level('fog')}
-	{@render level('sparks')}
-	{@render flag('twinkle', 'Twinkling stars')}
-	{@render flag('asteroids', 'Asteroids')}
-	<h3 class="game-heading mt-2">Sound</h3>
-	{@render level('music')}
-	{@render level('crowd')}
-	<h3 class="game-heading mt-2">Display</h3>
-	{@render choice('hudSize', 'Radar and instruments', HUD_SIZES)}
-	{@render flag('ownRing', 'Ring around your own ship')}
-	{@render flag('metrics', 'Performance numbers')}
-	{@render flag('autoLoad', 'Load the game when the page opens')}
-	{@render flag('reducedMotion', 'Reduced motion')}
-	<p class="m-0 text-orb-muted">
-		With reduced motion, the stars and fog hold still and jumps fade instead of streaking past. It
-		matches your device's setting until you change it.
-	</p>
+
+	<div class="grid gap-x-6 gap-y-3 lg:grid-cols-2">
+		<div class="flex min-w-0 flex-col gap-3">
+			<section class="group">
+				<h3 class="game-heading">Sharpness</h3>
+				{@render flag('pixelated', 'Big pixels, at half resolution')}
+				{#if !current.pixelated}
+					{@render level('resolution')}
+					{@render choice('pixelLimit', 'Most pixels drawn', PIXEL_LIMITS)}
+					{@render flag('smoothing', 'Smooth edges')}
+				{/if}
+			</section>
+			<section class="group">
+				<h3 class="game-heading">Ships</h3>
+				{@render choice('shipDetail', 'Ship detail', SHIP_DETAIL)}
+				{@render flag('shadows', 'Shadows of ships on each other')}
+				{@render level('sparks')}
+			</section>
+			<section class="group">
+				<h3 class="game-heading">Space</h3>
+				{@render choice('planetDetail', 'Planet detail', PLANET_DETAIL)}
+				{@render level('stars')}
+				{@render flag('twinkle', 'Twinkling stars')}
+				{@render level('nebula')}
+				{@render level('fog')}
+				{@render flag('asteroids', 'Asteroids')}
+			</section>
+		</div>
+		<div class="flex min-w-0 flex-col gap-3">
+			<section class="group">
+				<h3 class="game-heading">Frame rate</h3>
+				{@render choice('frameLimit', 'Limit (FPS)', FRAME_LIMITS)}
+				{@render flag(
+					'pauseUnfocused',
+					'Stop drawing when the window isn’t in focus',
+					'The game holds still until you’re back'
+				)}
+				{@render flag('metrics', 'Show performance numbers')}
+			</section>
+			<section class="group">
+				<h3 class="game-heading">Display</h3>
+				{@render choice('hudSize', 'Radar and instruments', HUD_SIZES)}
+				{@render flag('ownRing', 'Ring around your own ship')}
+				{@render flag(
+					'reducedMotion',
+					'Reduced motion',
+					'Stars and fog hold still, and jumps fade instead of streaking past. Matches your device until you change it'
+				)}
+			</section>
+			<section class="group">
+				<h3 class="game-heading">Sound</h3>
+				{@render level('music')}
+				{@render level('crowd')}
+			</section>
+			<section class="group">
+				<h3 class="game-heading">Starting up</h3>
+				{@render flag('autoLoad', 'Load the game when the page opens')}
+			</section>
+		</div>
+	</div>
 	{#snippet status()}
 		{#if options.failed}
 			Couldn't save your last change
@@ -149,3 +205,38 @@
 		>
 	{/snippet}
 </GameWindow>
+
+<style>
+	.group {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.setting {
+		display: flex;
+		min-height: 2rem;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.25rem var(--game-gap);
+		padding: 1px 0.625rem;
+		border-left: 2px solid var(--orb-border);
+		background: var(--game-bar);
+		color: var(--orb-highlight);
+		line-height: 1.25;
+		transition:
+			color var(--game-quick),
+			background-color var(--game-quick);
+	}
+
+	label.setting {
+		flex-wrap: nowrap;
+	}
+
+	.setting:is(:hover, :focus-within) {
+		border-left-color: white;
+		background: var(--game-lit);
+		color: white;
+	}
+</style>

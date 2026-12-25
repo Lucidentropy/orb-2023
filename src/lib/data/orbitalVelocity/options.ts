@@ -90,13 +90,13 @@ export const PLANET_DETAIL: Choice[] = [
 ];
 
 export const PIXEL_LIMITS: Choice[] = [
-	{ value: 0, label: 'No limit' },
-	...[2, 1.2, 0.8, 0.5].map((value) => ({ value, label: `${value} million` }))
+	{ value: 0, label: 'All' },
+	...[2, 1.2, 0.8, 0.5].map((value) => ({ value, label: `${value}M` }))
 ];
 
 export const FRAME_LIMITS: Choice[] = [
 	{ value: 0, label: 'None' },
-	...[120, 60, 30].map((value) => ({ value, label: `${value} FPS` }))
+	...[120, 60, 30].map((value) => ({ value, label: String(value) }))
 ];
 
 export const HUD_SIZES: Choice[] = [
