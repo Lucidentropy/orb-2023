@@ -131,6 +131,9 @@
 		"heavy-freighter": {
 			"purpose": "Heavy hauler"
 		},
+		"grizzly": {
+			"purpose": "Medium asteroid miner"
+		},
 		"pathfinder": {
 			"purpose": "Long-range explorer"
 		},
@@ -151,6 +154,9 @@
 		},
 		"waybill": {
 			"purpose": "Container train tractor"
+		},
+		"overburden": {
+			"purpose": "Large asteroid miner"
 		},
 		"mantle": {
 			"purpose": "Broadside warship"

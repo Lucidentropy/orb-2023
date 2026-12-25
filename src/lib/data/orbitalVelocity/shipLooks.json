@@ -63,6 +63,10 @@
 	"liner": {},
 	"tanker": {},
 	"heavy-freighter": {},
+	"grizzly": {
+		"panelLines": 0.55,
+		"wear": 0.4
+	},
 	"pathfinder": {},
 	"destroyer": {},
 	"bulk-hauler": {},
@@ -76,6 +80,10 @@
 	"waybill": {
 		"panelLines": 0.58,
 		"wear": 0.12
+	},
+	"overburden": {
+		"panelLines": 0.55,
+		"wear": 0.4
 	},
 	"mantle": {
 		"panelLines": 0.58,

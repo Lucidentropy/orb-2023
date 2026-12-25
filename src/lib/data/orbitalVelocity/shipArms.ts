@@ -34,6 +34,16 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		turret: ['mining-turret'],
 		secondary: ['breaching-charges', 'repair-bot-bay']
 	},
+	grizzly: {
+		gun: ['heavy-mining-laser', 'mining-laser'],
+		turret: ['mining-turret'],
+		secondary: ['breaching-charges', 'breaching-charges', 'repair-bot-bay']
+	},
+	overburden: {
+		gun: ['heavy-mining-laser'],
+		turret: ['heavy-mining-turret', 'heavy-mining-turret', 'mining-turret'],
+		secondary: ['breaching-charges', 'breaching-charges', 'mine-layer', 'repair-bot-bay']
+	},
 	'light-freighter': { gun: ['laser'], turret: ['laser-turret'], secondary: ['mine-layer'] },
 	kestrel: {
 		gun: ['needler'],

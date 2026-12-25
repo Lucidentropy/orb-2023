@@ -153,6 +153,13 @@
 		"lean": 0.12,
 		"length": 240
 	},
+	"grizzly": {
+		"maxSpeed": 225,
+		"acceleration": 70,
+		"turnRate": 0.6109,
+		"lean": 0.12,
+		"length": 215
+	},
 	"pathfinder": {
 		"maxSpeed": 420,
 		"acceleration": 160,
@@ -208,6 +215,13 @@
 		"turnRate": 0.2618,
 		"lean": 0.06,
 		"length": 448
+	},
+	"overburden": {
+		"maxSpeed": 150,
+		"acceleration": 34,
+		"turnRate": 0.2094,
+		"lean": 0.05,
+		"length": 560
 	},
 	"mantle": {
 		"maxSpeed": 260,

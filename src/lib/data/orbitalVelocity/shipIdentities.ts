@@ -47,6 +47,8 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 		'A long central pipe threaded through rings of round pressure tanks, with a faceted stern, three shrouded engines and radiator fins: hazardous and careful.',
 	'heavy-freighter':
 		'A huge, slow hauler: a long open ribcage of frames packed with stacks of real-sized containers, a loading crane on top and a small cab at the front.',
+	grizzly:
+		'A quarry machine that happens to fly: a toothed bucket under a gantry of cutting lasers, sloping bars that sort the rock, spiked rollers, and six open bins of ore down the sides of a belt, with the cab stuck on one corner and a crane on the other.',
 	pathfinder:
 		'A long-range explorer built around a giant antenna ring the size of a house, with a compact habitat hull through its middle, green-lit and curious.',
 	destroyer:
@@ -63,6 +65,8 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 		'A science and survey cruiser with a deep scanner running down its axis and two outriggers carrying the drives clear of the instrument bay.',
 	waybill:
 		'A container train: four tractor pods at the front pulling a long row of sealed cassettes that unload sideways, practical and railway-like.',
+	overburden:
+		'A whole mine in one hull: two long booms that hold a rock against a turning drum of picks, twenty open bins under a travelling crane, tanks, lit stacks and a furnace at the back, and an off-center tower of bunks with a glazed bridge on top.',
 	mantle:
 		'A broadside warship in heavy armor: flat, sharp-edged plating, an armor belt along its decks, stepped plates down its spine and open gun wells down both sides.',
 	caliper:

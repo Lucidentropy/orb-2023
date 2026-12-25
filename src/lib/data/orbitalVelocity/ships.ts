@@ -27,6 +27,8 @@ import { CAMPER } from './camper';
 import * as catalog from './catalogShips';
 import { onesie } from './onesie';
 import { ANVIL } from './anvil';
+import { GRIZZLY } from './grizzly';
+import { OVERBURDEN } from './overburden';
 import { applyCodexEdits } from './codexEdits';
 import type {
 	LinearColor,
@@ -163,6 +165,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	liner: shipClass(LINER),
 	tanker: shipClass(TANKER),
 	'heavy-freighter': shipClass(HEAVY_FREIGHTER),
+	grizzly: shipClass(GRIZZLY),
 	pathfinder: shipClass(PATHFINDER),
 	destroyer: shipClass(DESTROYER),
 	'bulk-hauler': shipClass(BULK_HAULER),
@@ -171,6 +174,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	cruiser: shipClass(CRUISER),
 	sounding: shipClass(sund.sound),
 	waybill: shipClass(WAYBILL),
+	overburden: shipClass(OVERBURDEN),
 	mantle: shipClass({ ...sund.mantle, faction: 'white' }),
 	caliper: shipClass(CALIPER),
 	dreadnought: shipClass({ ...DREADNOUGHT, faction: 'blue' }),

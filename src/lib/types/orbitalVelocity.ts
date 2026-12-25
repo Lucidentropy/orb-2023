@@ -79,6 +79,8 @@ export type ShipClassId =
 	| 'heavy-fighter'
 	| 'kestrel'
 	| 'miner'
+	| 'grizzly'
+	| 'overburden'
 	| 'gunboat'
 	| 'clipper'
 	| 'blockade-runner'

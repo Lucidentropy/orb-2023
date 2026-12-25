@@ -72,7 +72,7 @@ test('Catalog ships are on sale, with drives, weapon seats and three detail leve
 	checkMeshes([
 		'dinghy', 'onesie', 'jitney', 'handcart', 'doorstop', 'azimuth', 'zenith', 'picket', 'sledge', 'bailiff',
 		'transit', 'sextant', 'chandler', 'warden', 'drover', 'mortar', 'caravan', 'crucible', 'nutcracker',
-		'truncheon', 'bellwether', 'anvil'
+		'truncheon', 'bellwether', 'anvil', 'grizzly', 'overburden'
 	], ({ special, id }) => assert.notEqual(special, true, id));
 });
 

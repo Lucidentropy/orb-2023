@@ -351,6 +351,22 @@
 		"price": 900000,
 		"specialty": "minerals"
 	},
+	"grizzly": {
+		"health": 1050,
+		"healthRepair": 0,
+		"shield": 180,
+		"shieldRecharge": 3,
+		"cargo": 420,
+		"passengers": 24,
+		"fuel": 5,
+		"mass": 820,
+		"upgradeSpace": 72,
+		"guns": 4,
+		"turrets": 4,
+		"secondaries": 3,
+		"price": 1250000,
+		"specialty": "minerals"
+	},
 	"pathfinder": {
 		"health": 460,
 		"healthRepair": 1,
@@ -478,6 +494,22 @@
 		"secondaries": 4,
 		"price": 2700000,
 		"specialty": "equipment"
+	},
+	"overburden": {
+		"health": 3000,
+		"healthRepair": 0,
+		"shield": 480,
+		"shieldRecharge": 6,
+		"cargo": 800,
+		"passengers": 90,
+		"fuel": 6,
+		"mass": 2900,
+		"upgradeSpace": 210,
+		"guns": 6,
+		"turrets": 10,
+		"secondaries": 4,
+		"price": 4200000,
+		"specialty": "minerals"
 	},
 	"mantle": {
 		"health": 2900,

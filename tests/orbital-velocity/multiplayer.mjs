@@ -122,7 +122,9 @@ describe('NPC traffic', () => {
 			[...heavy.values()].reduce((a, b) => a + b, 0),
 			1
 		);
-		close(heavy.get('miner'), (normal.get('miner') + 0.8) / 2);
+		const { ships } = SHIP_GROUPS.miners;
+		const share = ships.miner / Object.values(ships).reduce((sum, weight) => sum + weight, 0);
+		close(heavy.get('miner'), (normal.get('miner') + share) / 2);
 		close(heavy.get('shuttle'), normal.get('shuttle') / 2);
 		close(heavy.get('defense-platform'), 0);
 	});

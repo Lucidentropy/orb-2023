@@ -241,6 +241,17 @@
 		"allowRandomPalette": true,
 		"takesLivery": true
 	},
+	"grizzly": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": false,
+		"takesLivery": true
+	},
 	"pathfinder": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
@@ -327,6 +338,17 @@
 		"stationary": false,
 		"untargetable": false,
 		"allowRandomPalette": true,
+		"takesLivery": true
+	},
+	"overburden": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": false,
 		"takesLivery": true
 	},
 	"mantle": {
