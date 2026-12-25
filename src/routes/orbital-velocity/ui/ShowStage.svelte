@@ -19,12 +19,13 @@
 	const FINEST = 1100;
 	/** The most room it gets to turn in, as a share of the height of the stage. */
 	const WIDEST = 1.75;
-	/** How far under the middle of what's shown the floor is, as a share of its size, without a `height`. */
+	/** How far under the middle of what's shown the floor is, as a share of its size, without a `reach`. */
 	const FLOOR = 0.07;
 	/** The share of the size that a ship's length takes up, as the game draws them. */
 	const FILLS = 0.8;
-	/** The most of the stage's height that something standing on the floor takes up. */
-	const TALLEST = 0.8;
+	/** The most of the stage's width and height that something with a `reach` takes up, whichever way it's turned. */
+	const WIDE = 0.86;
+	const TALL = 0.9;
 	/** Sizes the squares on the floor can be, in meters, and the least pixels across one. */
 	const SQUARES = [1, 10, 100];
 	const LEAST_SQUARE = 10;
@@ -44,8 +45,11 @@
 		length?: number;
 		/** How long it really is, in meters. With it, the floor has squares to measure by. */
 		meters?: number;
-		/** How far it reaches over and under its middle, in the same units, so that it stands on the floor. */
-		height?: { above: number; below: number };
+		/**
+		 * How far it reaches from its middle, in the same units: `around` it seen from above, and over
+		 * and under it. With it, everything fills the same share of the stage and stands on the floor.
+		 */
+		reach?: { around: number; above: number; below: number };
 		/** Draws it in the middle of a square `size` CSS pixels wide. */
 		draw: (ctx: CanvasRenderingContext2D, size: number, angle: number, tilt: number) => void;
 		/**
@@ -67,7 +71,7 @@
 		light,
 		length,
 		meters,
-		height,
+		reach,
 		draw,
 		live = null,
 		paused = false,
@@ -213,7 +217,7 @@
 	}
 
 	function show(stage: HTMLElement) {
-		const [pad, picture] = stage.querySelectorAll('canvas');
+		const [under, picture] = stage.querySelectorAll('canvas');
 		const ink = getComputedStyle(stage).color;
 		// A window's surface and what's behind it, which a live stage is cut out of.
 		const layer = stage.closest('.game-window-layer');
@@ -271,12 +275,16 @@
 			let size = Math.min(w, h * WIDEST);
 			let middle = h / 2;
 			let floor = middle + size * FLOOR * Math.sin(tilt);
-			if (length && height) {
-				const { above, below } = height;
-				size = Math.min(size, (h * TALLEST * length) / (FILLS * (above + below)));
-				const unit = ((size * FILLS) / length) * Math.sin(tilt);
-				middle += ((above - below) / 2) * unit;
-				floor = middle + below * unit;
+			let pad = size;
+			if (length && reach) {
+				const { around, above, below } = reach;
+				const tall = 2 * around * Math.cos(LEAN.start) + (above + below) * Math.sin(LEAN.start);
+				const unit = Math.min((w * WIDE) / (2 * around), (h * TALL) / tall);
+				size = (unit * length) / FILLS;
+				pad = (unit * 2 * around) / FILLS;
+				const upright = unit * Math.sin(tilt);
+				middle += ((above - below) / 2) * upright;
+				floor = middle + below * upright;
 			}
 			const meter = meters ? (size * FILLS) / meters : 0;
 			const side = meter
@@ -305,6 +313,7 @@
 					shown,
 					size,
 					middle,
+					pad,
 					floor,
 					angle,
 					tilt,
@@ -327,9 +336,9 @@
 			}
 
 			const dpr = window.devicePixelRatio || 1;
-			const under = sized(pad, w, h, dpr);
-			under.setTransform(dpr, 0, 0, dpr, 0, 0);
-			drawPad(under, w, h, size, floor, side * meter, light ?? ink, ink);
+			const base = sized(under, w, h, dpr);
+			base.setTransform(dpr, 0, 0, dpr, 0, 0);
+			drawPad(base, w, h, pad, floor, side * meter, light ?? ink, ink);
 
 			const fine = Math.min(dpr, FINEST / w);
 			const ctx = sized(picture, w, h, fine);

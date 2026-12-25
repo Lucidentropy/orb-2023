@@ -31,6 +31,8 @@ export interface Showing {
 	/** How wide and high its picture is, and how far down the stage the middle of it is. */
 	size: number;
 	middle: number;
+	/** The size the pad goes by, which is wider than the picture's for a ship that's wider than it's long. */
+	pad: number;
 	/** How far down the stage the middle of the pad is. */
 	floor: number;
 	angle: number;
@@ -186,7 +188,7 @@ export class ShowroomScene {
 		const { stage, floor } = this;
 		const { gl } = stage;
 		const pixels = stage.scale;
-		const reach = showing.size * PAD.reach * pixels;
+		const reach = showing.pad * PAD.reach * pixels;
 		stage.startFull();
 		gl.useProgram(floor);
 		const set = (name: string, ...values: number[]) => {
@@ -203,7 +205,7 @@ export class ShowroomScene {
 		set('uAngle', showing.angle);
 		set('uReach', reach);
 		set('uSquare', showing.square * pixels);
-		set('uFar', showing.size * PAD.squares * pixels);
+		set('uFar', showing.pad * PAD.squares * pixels);
 		set('uRings', ...PAD.rings);
 		set('uMarks', PAD.marks);
 		set('uLight', ...colorOf(showing.light));

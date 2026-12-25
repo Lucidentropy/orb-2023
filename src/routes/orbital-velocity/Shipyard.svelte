@@ -197,7 +197,7 @@
 
 	/** Whether the ship is being compared to a person. */
 	let measuring = $state(false);
-	let stand = $derived(ship && PICTURES.ships[ship.id]?.stand);
+	let reach = $derived(ship && PICTURES.ships[ship.id]?.stand);
 
 	/** Draws the ship posed `as` onto a canvas cut to its `reach`, at `scale` pixels a unit. */
 	function print(canvas: HTMLCanvasElement, reach: Reach, scale: number, as: Pose) {
@@ -392,7 +392,7 @@
 				light={colorOf(ship.maker)}
 				length={ship.stats.length}
 				meters={ship.meters}
-				height={stand}
+				{reach}
 				paused={measuring}
 				draw={(ctx, size, angle, tilt) => preview(ctx, ship, size, angle, 'showroom', tilt)}
 				live={turning(ship)}

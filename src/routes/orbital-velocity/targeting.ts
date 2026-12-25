@@ -31,6 +31,16 @@ export function objectAt(objects: SystemObject[], x: number, y: number): SystemO
 	);
 }
 
+/**
+ * Whether a click on both a ship and an object goes to the object: when the object is the smaller
+ * one, or when the ship is already the target, so clicking again reaches what's behind it.
+ */
+export const clicksThrough = (
+	shipLength: number,
+	object: SystemObject,
+	targeted: 'ship' | 'object' | null
+): boolean => (targeted ? targeted === 'ship' : object.radius * 2 < shipLength);
+
 export const OCCLUDED = 'Landing zone is occluded';
 
 /** Whether a port is behind something, so nobody can land there for now. Gateways always let ships in. */

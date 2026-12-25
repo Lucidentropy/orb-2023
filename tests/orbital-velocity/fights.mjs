@@ -145,6 +145,14 @@ describe('The player’s own fighters', () => {
 		combat.carry(player);
 		assert.equal(combat.deploy(), 'launched');
 	});
+	test('are gone once the player flies another ship', () => {
+		for (const shipClass of ['caravan', 'shuttle']) {
+			const combat = launch();
+			combat.carry({ ...player, ship: ship({ shipClass }) });
+			assert.deepEqual(flown(combat), []);
+			assert.equal(combat.craftNow()?.out ?? 0, 0);
+		}
+	});
 });
 
 describe('Rounds', () => {

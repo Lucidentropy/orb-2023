@@ -7,7 +7,10 @@ const { Autopilot, lead } = await logic('autopilot');
 const { Jump, distanceToJumpRange } = await logic('jump');
 const { moveObjects, motionOf } = await data('orbits');
 const { occluderOf, wayOut } = await logic('occlusion');
-const { closestLandable, isOccluded, objectAt, OCCLUDED, targetHint } = await page('targeting.ts');
+const { clicksThrough, closestLandable, isOccluded, objectAt, OCCLUDED, targetHint } =
+	await page('targeting.ts');
+const { Zoom } = await page('zoom.ts');
+const { SHIPS } = await data('ships');
 const stats = { acceleration: 200, maxSpeed: 400, length: 34, turnRate: 3 };
 const clear = () => null;
 
@@ -88,6 +91,35 @@ describe('Flight and docking', () => {
 		assert.equal(objectAt([planet, cloud], 1, 1), cloud);
 		assert.equal(objectAt([planet, cloud], 150, 0), planet);
 		assert.equal(objectAt([planet, cloud], 400, 0), null);
+	});
+
+	test('a click reaches a station behind a ship, at once or the second time', () => {
+		const station = { x: 0, y: 0, radius: 150 };
+		assert.equal(clicksThrough(1000, station, null), true);
+		assert.equal(clicksThrough(1000, station, 'object'), false);
+		assert.equal(clicksThrough(50, station, null), false);
+		assert.equal(clicksThrough(50, station, 'ship'), true);
+	});
+
+	test('the view goes by size without jumps, and every ship gets the same room to zoom', () => {
+		const zoomOf = (length, deltaY) => {
+			const zoom = new Zoom();
+			zoom.wheel({ deltaY, deltaMode: 0 });
+			for (let i = 0; i < 300; i++) zoom.step(1 / 30, length);
+			return zoom.now;
+		};
+		const lengths = Object.values(SHIPS)
+			.map(({ stats }) => stats.length)
+			.toSorted((a, b) => a - b);
+		for (const [i, length] of lengths.entries()) {
+			const start = zoomOf(length, 0);
+			assert.ok(Math.abs(zoomOf(length, 5000) * 1.6 - start) < 0.02 * start);
+			assert.ok(Math.abs(zoomOf(length, -5000) / 2.25 - start) < 0.02 * start);
+			if (!i) continue;
+			const before = zoomOf(lengths[i - 1], 0);
+			assert.ok(start <= before, 'a bigger ship is seen from farther away');
+			assert.ok(start * length >= before * lengths[i - 1], 'and still looks bigger');
+		}
 	});
 });
 

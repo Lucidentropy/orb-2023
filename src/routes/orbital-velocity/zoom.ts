@@ -1,23 +1,15 @@
 import { isCalm } from './graphics';
 
-/** How many times closer than where the view starts the wheel can get. */
-const CLOSEST = 2;
-/** Big ships can't get closer than this many pixels long, or the view is all hull. */
-const LONGEST_LENGTH = 1700;
-const FARTHEST = 0.5;
-/** Big ships can't go farther than this many pixels long, so they still fill the view. */
-const FARTHEST_LENGTH = 700;
-/** Ships that start zoomed in can only go out to this share of where they start. */
-const FARTHEST_FROM_START = 0.6;
+/** A ship this long starts at normal size. */
+const NORMAL_LENGTH = 150;
+/** How strongly the view makes up for a ship's size: 0 not at all, and 1 until all look equally long. */
+const EVENING = 0.15;
+/** How many times closer and farther than where the view starts the wheel can get. */
+const CLOSER = 2.25;
+const FARTHER = 1.6;
 /** How much each pixel the wheel scrolls zooms, and how many pixels a line and a page of it are. */
 const SPEED = 0.0015;
 const UNIT_PIXELS = [1, 33, 400];
-/** Ships at least this long start zoomed in until they're `START_LENGTH` pixels long. */
-const START_FROM = 100;
-const START_LENGTH = 550;
-/** Ships shorter than this start zoomed in until they're `TINY_LENGTH` pixels long, or they'd be a speck. */
-const TINY_BELOW = 15;
-const TINY_LENGTH = 80;
 /** Anything this close to the starting zoom is shown at it, so that it's easy to get back to. */
 const SNAP = 0.06;
 /** How far past either end the wheel can stretch the view, as a log of the zoom. */
@@ -43,10 +35,7 @@ export function easeZoom(now: number, goal: number, dt: number, ease = EASE): nu
 }
 
 /** How close the view starts to a ship `length` long, which the wheel snaps back to. */
-function startZoom(length: number): number {
-	if (length < TINY_BELOW) return TINY_LENGTH / length;
-	return length < START_FROM ? 1 : Math.max(1, START_LENGTH / length);
-}
+const startZoom = (length: number): number => (NORMAL_LENGTH / length) ** EVENING;
 
 /** How close the view is to the ship. 1 is normal size. */
 export class Zoom {
@@ -72,17 +61,14 @@ export class Zoom {
 		this.sinceWheel = 0;
 	}
 
-	/** `length` is how long the ship is at normal size, which limits how close the view can get. */
+	/** `length` is how long the ship is at normal size, which sets where the view starts and its limits. */
 	step(dt: number, length: number): void {
 		if (this.held !== null) {
 			this.now = easeZoom(this.now, this.held, dt, SETTLE_EASE);
 			return;
 		}
 		const start = startZoom(length);
-		const nearest = Math.log(Math.min(CLOSEST * start, LONGEST_LENGTH / length) / start);
-		const out =
-			start > 1 ? start * FARTHEST_FROM_START : Math.min(FARTHEST, FARTHEST_LENGTH / length);
-		const farthest = Math.log(out / start);
+		const [nearest, farthest] = [Math.log(CLOSER), -Math.log(FARTHER)];
 		this.sinceWheel += dt;
 		const settling = this.sinceWheel > SETTLE_AFTER || isCalm();
 		const room = settling ? 0 : 2 * STRETCH;
@@ -91,7 +77,7 @@ export class Zoom {
 		const past =
 			this.wanted > nearest ? this.wanted - nearest : Math.min(0, this.wanted - farthest);
 		const shown = this.wanted - past + STRETCH * Math.tanh(past / (2 * STRETCH));
-		const snaps = Math.abs(shown) < SNAP && farthest <= 0 && nearest >= 0;
+		const snaps = Math.abs(shown) < SNAP;
 		const goal = start * Math.exp(snaps ? 0 : shown);
 		this.now = easeZoom(this.now, goal, dt, settling ? SETTLE_EASE : EASE);
 	}

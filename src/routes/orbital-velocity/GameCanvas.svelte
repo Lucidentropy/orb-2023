@@ -350,6 +350,7 @@
 	import { drawEdgeMarkers, type Box } from './edgeMarkers';
 	import { drawRadar, placeOnRadar, radarSize } from './radar';
 	import {
+		clicksThrough,
 		closestLandable,
 		drawBrackets,
 		drawOwnRing,
@@ -1449,6 +1450,13 @@
 		else reply('That ship can’t be targeted any more');
 	}
 
+	/** Whether a click on both goes to the object rather than the ship. */
+	function passesShip(id: string, object: SystemObject): boolean {
+		const [, ship] = shown.find(([other]) => other === id)!;
+		const targeted = targetShip === id ? 'ship' : target === object ? 'object' : null;
+		return clicksThrough(lengthOf(ship), object, targeted);
+	}
+
 	function onClick(event: MouseEvent) {
 		if (port || dragged || inHyperspace) return;
 		const speaker = speakerAt(event.offsetX, event.offsetY);
@@ -1459,7 +1467,7 @@
 		const beacon = panel === 'system' ? null : beaconAt(event.offsetX, event.offsetY);
 		const crate = panel === 'system' ? null : crateAt({ x, y });
 		const object = objectUnder(event);
-		if (ship) aimAtShip(ship);
+		if (ship && !(object && panel !== 'system' && passesShip(ship, object))) aimAtShip(ship);
 		else if (beacon) openBeacon(beacon);
 		else if (crate) aimAtCrate(crate);
 		else if (object) aimAt(object);
@@ -2922,6 +2930,13 @@
 		ask({ type: 'note', said: text, from: name, voice, translated });
 	}
 
+	/** Draws a ship on its own, without the shadows of the ships flying around. */
+	function alone(draw: () => void) {
+		ships.shadows = false;
+		draw();
+		ships.shadows = true;
+	}
+
 	/** The hailed ship as it was when it answered. */
 	function drawHailed(ctx: CanvasRenderingContext2D, size: number) {
 		if (hail?.port) return scene.portrait(ctx, hail.port, size, size);
@@ -2932,7 +2947,7 @@
 		stage.print(ctx, () => {
 			stage.translate(size / 2, size / 2);
 			stage.zoom(zoom);
-			ships.draw(id, ship, 0, 0, paintOf(id));
+			alone(() => ships.draw(id, ship, 0, 0, paintOf(id)));
 		});
 	}
 
@@ -5458,7 +5473,7 @@
 		stage.print(ctx, () => {
 			stage.translate(size / 2, size / 2);
 			stage.zoom(zoom);
-			ships.draw('diagram', state, 0, 0, ownPaint(), undefined, weapons);
+			alone(() => ships.draw('diagram', state, 0, 0, ownPaint(), undefined, weapons));
 		});
 		return hardpointsOf(shipClass).map(({ at }) => {
 			const [x, y] = ships.spot('diagram', state, at);
@@ -5491,7 +5506,7 @@
 		printed(ctx, () => {
 			stage.translate(size / 2, size / 2);
 			stage.zoom(zoom);
-			ships.draw(id, state, 0, 0, ownPaint(ship.id));
+			alone(() => ships.draw(id, state, 0, 0, ownPaint(ship.id)));
 		});
 		ships.viewTilt = VIEW_TILT;
 		ships.leaning = true;

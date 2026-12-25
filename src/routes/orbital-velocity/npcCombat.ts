@@ -561,6 +561,7 @@ export class NpcCombat {
 	 * while hostile ships are close and calls them back once it's quiet. Null while the player is away.
 	 */
 	carry(player: { id: string; ship: ShipState; name: string; target: string | null } | null): void {
+		if (player && this.escort && this.escort.shipClass !== player.ship.shipClass) this.disband();
 		if (!player || !wingOf(player.ship.shipClass).most) {
 			this.recall();
 			if (this.escort) this.escort.away = true;
@@ -622,6 +623,13 @@ export class NpcCombat {
 		const out = this.craftOf(escort).filter((one) => !isDown(one)).length;
 		const doing = escort.out ? (escort.close ? 'close' : 'out') : out ? 'docking' : 'docked';
 		return { doing, out, most, fighters };
+	}
+
+	/** Takes the player's craft away with the ship they came from, once the player flies another. */
+	private disband(): void {
+		for (const craft of this.craftOf(this.escort!))
+			Object.assign(craft, { mood: 'gone', flown: null, pilot: null, docking: null });
+		Object.assign(this.escort!, { out: false, held: false, close: false });
 	}
 
 	/** Calls the player's craft back to their carrier. */
