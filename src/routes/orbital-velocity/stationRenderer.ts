@@ -480,6 +480,12 @@ export class StationRenderer {
 		for (const { mesh } of levels.flatMap((level) => level ?? [])) deleteModel(this.stage.gl, mesh);
 	}
 
+	/** Whether a station has been made and has finished fading in. */
+	shows(station: Station): boolean {
+		const since = this.readyAt === null ? 0 : performance.now() - this.readyAt;
+		return since >= FADE_MS && this.meshes.has(meshKey(station));
+	}
+
 	/** Draws a station, if it's in view, in a view `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
 	draw(station: Station, x: number, y: number, w: number, h: number, sun: Sunlight): void {
 		const { stage } = this;

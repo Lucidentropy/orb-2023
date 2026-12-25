@@ -141,7 +141,7 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 
 - **Closing** is the ✕ at the top right and Esc, on every window. Don't add a Close button to the footer.
 - **Footer:** status on the left (what's picked, whether it saved), buttons on the right with the main one last and the only `game-btn-primary` in the window. A window with nothing to do has no footer.
-- **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕. The pilot's credits are at the top right instead, on every screen of a port.
+- **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕. Every screen of a port has `PortStats` in the footer: credits, the ship, and how full its hold, seats and magazines are.
 - **Sizes:** there are three, set with `size`, and `GameWindow` gives each its width and height. Don't add others or override them.
   - `small` (42rem wide) is only as high as what's inside, for something short that comes up while playing: a hail, a boarded ship, the ship being destroyed, a message beacon, who's online, reporting an issue.
   - `medium` (64rem wide, 53rem high) is what a window is if nothing is set: ports, the bar, the status window, Options, How to Play. The height doesn't change with what's inside, so nothing jumps between tabs, and longer content scrolls.
@@ -211,6 +211,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `MakerMark` | A shipbuilder's mark in its drive color. Next to the maker's name, or alone on a button with the name as its `title` and `aria-label` |
 | `EntryDetails` | Title, tags, description, note and facts of one thing |
 | `ShowStage` | One thing for sale, large and turning on a lit pad. Dragging turns it. With a `length` and `meters`, the floor has squares to measure by, and with a `reach` it stands on that floor and fills the same share of the stage whatever its shape. With `live`, in a `GameWindow`, the game draws it on its own canvas and the stage is a hole in the window (`showroom.ts`); don't put anything see-through over such a stage and expect the window behind it |
+| `PlaceIcon` | A place to visit in a port |
 | `HelmetView` | A pilot's portrait, their helmet and shoulders in 3D. `live` for the one that's being looked at or is talking, still in lists. Square, sized by its class |
 | `PilotShot` | Someone talking over the radio: their `HelmetView` in a cockpit, seen by its camera |
 | `StatusIcon` | Line pictures for the status window: its pages, kinds of cargo, the ship's systems and a lock |

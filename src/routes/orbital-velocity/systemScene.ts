@@ -214,13 +214,28 @@ export class SystemScene {
 		return rocks;
 	}
 
-	/** Draws one object close up, with whatever is behind it, on a 2D canvas scaled to `w` by `h` CSS pixels. */
-	portrait(ctx: CanvasRenderingContext2D, object: SystemObject, w: number, h: number): void {
-		const zoom = (h * 0.34) / object.radius;
+	/**
+	 * Draws one object close up, with whatever is behind it, on a 2D canvas scaled to `w` by `h` CSS
+	 * pixels. `share` is its radius against the height, and `across` and `down` are where its middle is.
+	 * Returns false while the object is still being made or fading in.
+	 */
+	portrait(
+		ctx: CanvasRenderingContext2D,
+		object: SystemObject,
+		w: number,
+		h: number,
+		share = 0.34,
+		across = 0.5,
+		down = 0.5
+	): boolean {
+		const zoom = (h * share) / object.radius;
+		const [x, y] = [object.x + ((0.5 - across) * w) / zoom, object.y + ((0.5 - down) * h) / zoom];
 		this.stage.print(ctx, () => {
 			this.stage.zoom(zoom);
-			this.draw(object.x, object.y, w / zoom, h / zoom, { x: 0, y: 0 });
+			this.draw(x, y, w / zoom, h / zoom, { x: 0, y: 0 });
 		});
+		if (object.kind === 'planet') return this.planets.shows(object);
+		return object.kind !== 'station' || this.stations.shows(object);
 	}
 
 	/** Makes every planet's maps fine enough for a radius of this many pixels, even before they're first made. */

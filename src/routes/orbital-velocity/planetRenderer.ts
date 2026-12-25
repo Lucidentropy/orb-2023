@@ -548,6 +548,12 @@ export class PlanetRenderer {
 		setUniforms(this.stage.gl, program, values);
 	}
 
+	/** Whether a planet has been made and has finished fading in. */
+	shows(planet: Planet): boolean {
+		const baked = this.baked[this.planets.indexOf(planet)];
+		return !!baked && performance.now() - baked.readyAt >= FADE_MS;
+	}
+
 	/** Draws a planet, if it's in view, in a view `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
 	draw(
 		planet: Planet,

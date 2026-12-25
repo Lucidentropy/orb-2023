@@ -411,7 +411,7 @@
 			...(Object.keys(marketOf(object)).length ? ['Trade'] : []),
 			'Missions',
 			'Bar',
-			...(object.postOffice ? ['Post office'] : [])
+			...(object.postOffice ? ['Mail'] : [])
 		];
 	}
 

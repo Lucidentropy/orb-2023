@@ -15,7 +15,7 @@ export const LETTERS: Record<LetterId, Letter> = {
 		subject: 'Your mailbox',
 		text: [
 			'You have a mailbox now. Every pilot gets one, including the ones who tell us they don’t want one.',
-			'Ask for your mail at any post office and they’ll have it, whichever one it was sent to. Please don’t ask how. The answer is forms.',
+			'Ask for your mail at any Port authority that takes it and they’ll have yours, whichever one it was sent to. Please don’t ask how. The answer is forms.',
 			'We don’t deliver to ships. We tried it once and the carrier is still out there.'
 		],
 		when: ({ introduced }) => introduced
@@ -101,8 +101,8 @@ export function mailNote(letters: LetterId[]): string {
 	const credits = letters.reduce((sum, id) => sum + (LETTERS[id].credits ?? 0), 0);
 	const enclosed = credits ? `, with ${formatCredits(credits)} inside` : '';
 	return letters.length === 1
-		? `There’s a letter for you from ${LETTERS[letters[0]].from}${enclosed}. Any post office has it.`
-		: `There are ${letters.length} letters for you${enclosed}. Any post office has them.`;
+		? `There’s a letter for you from ${LETTERS[letters[0]].from}${enclosed}. Any Port authority that takes mail has it.`
+		: `There are ${letters.length} letters for you${enclosed}. Any Port authority that takes mail has them.`;
 }
 
 /** Reads saved mail. Letters that are no longer in the game are left out. */

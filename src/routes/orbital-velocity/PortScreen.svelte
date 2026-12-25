@@ -7,7 +7,6 @@
 		| 'trade'
 		| 'missions'
 		| 'bar'
-		| 'post'
 		| 'office';
 </script>
 
@@ -19,13 +18,7 @@
 	import { unreadIn } from '$lib/data/orbitalVelocity/mail';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { pardonCost, portFaction } from '$lib/data/orbitalVelocity/law';
-	import { passengerRoomOf } from '$lib/data/orbitalVelocity/outfits';
-	import {
-		cargoSpaceOf,
-		heldTons,
-		passengersAboard,
-		roomFor
-	} from '$lib/data/orbitalVelocity/missions';
+	import { roomFor } from '$lib/data/orbitalVelocity/missions';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import { LICENSES, techOf } from '$lib/data/orbitalVelocity/prices';
 	import {
@@ -48,7 +41,6 @@
 		OvOutcome,
 		PilotHoldings,
 		SavedShip,
-		ShipClass,
 		ShipClassId,
 		ShipFit,
 		SpareChange,
@@ -57,10 +49,13 @@
 		Weapon
 	} from '$lib/types/orbitalVelocity';
 	import type { LanguageId } from '$lib/types/ovLanguages';
+	import type { ComponentProps } from 'svelte';
 	import Ammunition from './Ammunition.svelte';
 	import Bar from './Bar.svelte';
 	import BarMusic from './BarMusic.svelte';
 	import PortOffice from './PortOffice.svelte';
+	import PortScene from './PortScene.svelte';
+	import PortStats from './PortStats.svelte';
 	import PostOffice from './PostOffice.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Missions from './Missions.svelte';
@@ -68,17 +63,16 @@
 	import Shipyard, { type HangarChange } from './Shipyard.svelte';
 	import Trade from './Trade.svelte';
 	import Meter from './ui/Meter.svelte';
+	import PlaceIcon, { type Place } from './ui/PlaceIcon.svelte';
+	import TuneTabs from './ui/TuneTabs.svelte';
 
-	/** How long things take to fade in the first time they're drawn, in ms. */
-	const SETTLED = 1000;
 	const TITLES: Record<Exclude<PortView, 'port' | 'bar'>, string> = {
 		shipyard: 'Shipyard',
 		outfitter: 'Outfitter',
-		ammo: 'Ammunition',
-		trade: 'Trade',
-		missions: 'Missions',
-		post: 'Post office',
-		office: 'Port office'
+		ammo: 'Ammo depot',
+		trade: 'Market',
+		missions: 'Mission center',
+		office: 'Port authority'
 	};
 
 	interface Props {
@@ -110,8 +104,10 @@
 		ready: boolean;
 		/** A tool's sidebar is open. */
 		aside: boolean;
-		portrait: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
-		preview: (ctx: CanvasRenderingContext2D | null, ship: ShipClass, size: number) => void;
+		/** Another window is over this one, so keys aren't for the port. */
+		covered: boolean;
+		portrait: ComponentProps<typeof PortScene>['portrait'];
+		preview: ComponentProps<typeof PortScene>['preview'];
 		previewWeapon: (
 			ctx: CanvasRenderingContext2D | null,
 			weapon: Weapon,
@@ -174,6 +170,7 @@
 		view,
 		ready,
 		aside,
+		covered,
 		portrait,
 		preview,
 		previewWeapon,
@@ -208,116 +205,145 @@
 	let rebuilding = $derived(isDerelict(port) ? projectAt(port) : null);
 	/** These fill the window, and buying is what they're for. */
 	let showroom = $derived(view === 'shipyard' || view === 'outfitter');
+	/** The main page has a picture of the place all over it. */
+	let outside = $derived(view === 'port');
 	let pilot = $derived({ ship, ...holdings });
-	let space = $derived(cargoSpaceOf(pilot));
-	let held = $derived(heldTons(pilot));
-	let seats = $derived(passengerRoomOf(ship));
 
-	interface Service {
-		label: string;
-		note: string;
-		view: PortView;
+	let unread = $derived(port.postOffice ? unreadIn(holdings.mail) : 0);
+	/** What the Port authority does here. */
+	let desks = $derived.by(() => {
+		const open: ['mail' | 'licenses', string, number?][] = [];
+		if (port.postOffice) open.push(['mail', 'Mail', unread || undefined]);
+		if (portFaction(port)) open.push(['licenses', 'Licenses and record']);
+		return open;
+	});
+	let desk = $state<'mail' | 'licenses'>('mail');
+	let deskOpen = $derived(desks.some(([id]) => id === desk) ? desk : desks[0]?.[0]);
+
+	/** Mail comes first at the Port authority only when there's some to read. */
+	function visit(place: Place) {
+		if (place === 'office') desk = unread ? 'mail' : 'licenses';
+		onview(place);
 	}
 
-	let services = $derived.by(() => {
-		const open: Service[] = [];
-		if (rebuilding) return open;
-		if (port.shipyard) {
-			const kept = holdings.hangar.filter(
-				(stored) => stored.port === port.id && stored.system === star.id
-			).length;
-			open.push({
-				label: 'Shipyard',
-				note: !kept
-					? 'Buy a ship, and trade yours in or keep it here'
-					: kept > 1
-						? `${kept} of your ships are kept here`
-						: 'One of your ships is kept here',
-				view: 'shipyard'
-			});
-		}
-		if (port.outfitter)
-			open.push({ label: 'Outfitter', note: 'Weapons and equipment', view: 'outfitter' });
-		if (magazinesOf(ship).length) {
-			const cost = rearmOf(ship).cost;
-			open.push({
-				label: 'Ammunition',
-				note: cost ? `Fill up for ${formatCredits(cost)}` : 'Every magazine is full',
-				view: 'ammo'
-			});
-		}
-		if (Object.keys(marketOf(port)).length)
-			open.push({
-				label: 'Trade',
-				note: marketOffline ? 'The market is offline' : 'Buy and sell goods',
-				view: 'trade'
-			});
+	interface Stop {
+		place: Place;
+		label: string;
+		note: string;
+		/** There's something here for the pilot. */
+		news?: boolean;
+	}
+
+	/** The places to go here, by what they're for. */
+	let districts = $derived.by(() => {
+		const open: [name: string, stops: (Stop | false | 0)[]][] = [];
+		if (rebuilding) return [];
+		const kept = holdings.hangar.filter(
+			(stored) => stored.port === port.id && stored.system === star.id
+		).length;
+		const rearming = magazinesOf(ship).length && rearmOf(ship).cost;
+		open.push([
+			'Your ship',
+			[
+				port.shipyard && {
+					place: 'shipyard',
+					label: 'Shipyard',
+					note: !kept
+						? 'Buy a ship, or trade yours in'
+						: kept > 1
+							? `${kept} of your ships are kept here`
+							: 'One of your ships is kept here'
+				},
+				port.outfitter && {
+					place: 'outfitter',
+					label: 'Outfitter',
+					note: 'Weapons and equipment'
+				},
+				magazinesOf(ship).length && {
+					place: 'ammo',
+					label: TITLES.ammo,
+					note: rearming ? `Fill up for ${formatCredits(rearming)}` : 'Every magazine is full',
+					news: !!rearming
+				}
+			]
+		]);
 		const offers = market?.offers.length;
 		const mine = sizeClassOf(SHIPS[ship.shipClass]).id;
 		const suited = market?.offers.filter(
 			({ sizeClass }) => !sizeClass || sizeClass === mine
 		).length;
-		open.push({
-			label: 'Missions',
-			note: offers ? `${suited} for your class of ship, ${offers} in all` : 'The mission board',
-			view: 'missions'
-		});
+		open.push([
+			'Work and trade',
+			[
+				{
+					place: 'missions',
+					label: TITLES.missions,
+					note: offers ? `${suited} for your class of ship, ${offers} in all` : 'The mission board'
+				},
+				!!Object.keys(marketOf(port)).length && {
+					place: 'trade',
+					label: TITLES.trade,
+					note: marketOffline ? 'The market is offline' : 'Buy and sell goods'
+				}
+			]
+		]);
 		const people = market?.bar.length || crewInBar(port.id, holdings).some(({ ready }) => ready);
-		open.push({
-			label: 'Bar',
-			note: people ? `${bar.name} · Someone wants a word` : bar.name,
-			view: 'bar'
-		});
-		if (port.postOffice) {
-			const unread = unreadIn(holdings.mail);
-			open.push({
-				label: 'Post office',
-				note: unread ? `${unread} new ${unread === 1 ? 'letter' : 'letters'}` : 'No new mail',
-				view: 'post'
-			});
-		}
 		const faction = portFaction(port);
-		if (faction) {
-			const fee = pardonCost(port, holdings.standing);
-			open.push({
-				label: 'Port office',
-				note: fee
-					? `Settle with ${FACTIONS[faction].name} for ${formatCredits(fee)}`
-					: 'Licenses, and your record here',
-				view: 'office'
-			});
-		}
-		return open;
+		const fee = faction && pardonCost(port, holdings.standing);
+		open.push([
+			port.kind === 'station' ? 'On board' : 'In town',
+			[
+				{
+					place: 'bar',
+					label: 'Bar',
+					note: people ? `${bar.name} · Someone wants a word` : bar.name,
+					news: !!people
+				},
+				!!desks.length && {
+					place: 'office',
+					label: TITLES.office,
+					note: unread
+						? `${unread} new ${unread === 1 ? 'letter' : 'letters'}`
+						: faction && fee
+							? `Settle with ${FACTIONS[faction].name} for ${formatCredits(fee)}`
+							: desks.length > 1
+								? 'Mail, licenses and your record'
+								: faction
+									? 'Licenses and your record'
+									: 'Your mail',
+					news: !!unread || !!fee
+				}
+			]
+		]);
+		let key = 0;
+		return open
+			.map(([name, stops]) => ({
+				name,
+				stops: stops.filter((stop) => !!stop).map((stop) => ({ ...stop, key: ++key }))
+			}))
+			.filter(({ stops }) => stops.length);
 	});
+
+	/** The number of a place goes there. */
+	function onKey(event: KeyboardEvent) {
+		if (!outside || covered || event.repeat) return;
+		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+		const wanted = Number(/^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1]);
+		const stop = districts.flatMap(({ stops }) => stops).find(({ key }) => key === wanted);
+		if (!stop) return;
+		event.preventDefault();
+		event.stopPropagation();
+		visit(stop.place);
+	}
 
 	/** What's left while a stake is on the table, so the credits don't give the throw away. */
 	let purse = $state<number | null>(null);
-
-	function picture(canvas: HTMLCanvasElement) {
-		const draw = () => {
-			const dpr = window.devicePixelRatio || 1;
-			const { clientWidth: w, clientHeight: h } = canvas;
-			if (!w || !h) return;
-			canvas.width = Math.round(w * dpr);
-			canvas.height = Math.round(h * dpr);
-			const ctx = canvas.getContext('2d')!;
-			ctx.scale(dpr, dpr);
-			portrait(ctx, w, h);
-		};
-		draw();
-		const timer = setTimeout(draw, SETTLED);
-		return () => clearTimeout(timer);
-	}
 </script>
 
-{#snippet tools()}
-	{#if view === 'bar'}
-		<BarMusic {volume} {onvolume} {crowd} {oncrowd} />
-	{/if}
-	<div class="game-readout">
-		<span class="game-label">Credits</span>
-		<span class="text-lg text-white tabular-nums">{formatCredits(purse ?? holdings.credits)}</span>
-	</div>
+<svelte:window onkeydowncapture={onKey} />
+
+{#snippet music()}
+	<BarMusic {volume} {onvolume} {crowd} {oncrowd} />
 {/snippet}
 
 <GameWindow
@@ -325,11 +351,11 @@
 	kicker={view === 'port'
 		? `${system} system · ${rebuilding ? 'Derelict' : `Tech ${techOf(port)}`}`
 		: port.name}
-	prominent={view === 'bar'}
+	prominent={outside || view === 'bar'}
 	size={showroom ? 'full' : 'medium'}
-	flush={showroom || view === 'bar'}
+	flush={showroom || outside || view === 'bar'}
 	{aside}
-	{tools}
+	tools={view === 'bar' ? music : undefined}
 >
 	{#if view === 'shipyard'}
 		<Shipyard
@@ -344,10 +370,17 @@
 		/>
 	{:else if view === 'outfitter'}
 		<Outfitter {ship} {port} {holdings} {diagram} {previewWeapon} {onfit} {onspares} {freeShops} />
-	{:else if view === 'post'}
-		<PostOffice mail={holdings.mail} notes={holdings.notes} {onread} onkeep={oncopy} />
 	{:else if view === 'office'}
-		<PortOffice {port} {holdings} {onlicense} {onpardon} {freeShops} />
+		<div class="flex flex-col gap-4">
+			{#if desks.length > 1}
+				<TuneTabs tabs={desks} bind:tab={desk} label="Port authority" />
+			{/if}
+			{#if deskOpen === 'mail'}
+				<PostOffice mail={holdings.mail} notes={holdings.notes} {onread} onkeep={oncopy} />
+			{:else}
+				<PortOffice {port} {holdings} {onlicense} {onpardon} {freeShops} />
+			{/if}
+		</div>
 	{:else if view === 'ammo'}
 		<div class="max-w-2xl">
 			<Ammunition {ship} credits={holdings.credits} {onrearm} />
@@ -393,78 +426,79 @@
 			onsettled={() => (purse = null)}
 		/>
 	{:else}
-		{#if news && (news.done.length || news.failed.length || news.notes.length)}
-			<ul class="m-0 mb-4 flex list-none flex-col gap-1.5 p-0" aria-label="Missions">
-				{#each news.done as mission (mission.id)}
-					<li class="game-item game-item-on m-0">
-						<span class="game-text block text-lg text-white">
-							{mission.title} · {formatCredits(mission.pay)}
-						</span>
-						<span class="text-orb-highlight">{mission.done}</span>
-						{#if mission.license}
-							<span class="block text-white">
-								You now hold the {LICENSES[mission.license].name}.
-							</span>
-						{/if}
-					</li>
-				{/each}
-				{#each news.notes as note (note)}
-					<li class="game-item m-0 text-orb-highlight">{note}</li>
-				{/each}
-				{#each news.failed as mission (mission.id)}
-					<li class="game-error m-0">
-						Too late for “{mission.title}”. {mission.failed ?? 'Nobody pays for this one.'}
-					</li>
-				{/each}
-			</ul>
+		{#if ready}
+			<PortScene {port} {star} ship={ship.shipClass} {portrait} {preview} />
 		{/if}
-		<div class="grid gap-4 md:grid-cols-[1fr_21rem]">
-			<div class="flex flex-col gap-3">
-				<div class="game-well aspect-[5/2]">
-					{#if ready}
-						<canvas class="size-full" aria-hidden="true" {@attach picture}></canvas>
-					{/if}
-				</div>
-				<p class="m-0 text-orb-highlight">{port.description}</p>
-			</div>
-			<div class="flex flex-col gap-1.5">
-				{#if rebuilding}
-					{@const { needs, reach } = PROJECTS[rebuilding]}
-					{@const count = deliveriesTo(rebuilding)}
+		<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 sm:px-5">
+			<p class="about m-0 max-w-md text-lg text-white">{port.description}</p>
+			{#if news && (news.done.length || news.failed.length || news.notes.length)}
+				<ul
+					class="m-0 flex max-w-xl list-none flex-col gap-1.5 p-0 *:bg-bg-deep/90"
+					aria-label="Missions"
+				>
+					{#each news.done as mission (mission.id)}
+						<li class="game-item game-item-on m-0">
+							<span class="game-text block text-lg text-white">
+								{mission.title} · {formatCredits(mission.pay)}
+							</span>
+							<span class="text-orb-highlight">{mission.done}</span>
+							{#if mission.license}
+								<span class="block text-white">
+									You now hold the {LICENSES[mission.license].name}.
+								</span>
+							{/if}
+						</li>
+					{/each}
+					{#each news.notes as note (note)}
+						<li class="game-item m-0 text-orb-highlight">{note}</li>
+					{/each}
+					{#each news.failed as mission (mission.id)}
+						<li class="game-error m-0">
+							Too late for “{mission.title}”. {mission.failed ?? 'Nobody pays for this one.'}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			{#if rebuilding}
+				{@const { needs, reach } = PROJECTS[rebuilding]}
+				{@const count = deliveriesTo(rebuilding)}
+				<section class="mt-auto flex max-w-xl flex-col gap-1.5">
 					<h3 class="game-heading mb-1">Rebuilding</h3>
 					<p class="m-0 text-white tabular-nums">{count} of {needs} deliveries</p>
 					<Meter value={count} most={needs} />
-					<p class="m-0 text-orb-muted">
+					<p class="m-0 text-orb-highlight">
 						Nothing is open here until the repair crew has its supplies. Mission boards up to {reach}
 						jumps away have them, and every pilot’s deliveries count.
 					</p>
-				{:else}
-					<h3 class="game-heading mb-1">Services</h3>
-				{/if}
-				{#each services as { label, note, view: opens } (label)}
-					<button class="game-tile" onclick={() => onview(opens)}>
-						<span>
-							<span class="game-text block text-xl leading-tight text-white">{label}</span>
-							<span class="text-orb-muted">{note}</span>
-						</span>
-					</button>
-				{/each}
-			</div>
+				</section>
+			{:else}
+				<nav class="mt-auto grid gap-x-5 gap-y-4 pt-32 md:grid-cols-3" aria-label="Places to go">
+					{#each districts as { name, stops } (name)}
+						<section class="flex flex-col gap-1.5">
+							<h3 class="game-heading mb-1">{name}</h3>
+							{#each stops as { place, label, note, news: waiting, key } (place)}
+								<button class="game-tile place" onclick={() => visit(place)}>
+									<PlaceIcon {place} class="size-8" />
+									<span class="min-w-0 flex-1">
+										<span class="game-text block text-xl leading-tight text-white">{label}</span>
+										<span class={['block truncate', waiting ? 'text-white' : 'text-orb-muted']}>
+											{#if waiting}<span class="news" aria-hidden="true"></span>{/if}{note}
+										</span>
+									</span>
+									<kbd class="game-key max-md:hidden">{key}</kbd>
+								</button>
+							{/each}
+						</section>
+					{/each}
+				</nav>
+			{/if}
 		</div>
 	{/if}
 	{#snippet status()}
 		{#if refused}
-			<span class="text-(--orb-warning)">{refused}</span>
-		{:else}
-			<span class="tabular-nums"
-				>{held} of {space} t in the hold{seats
-					? ` · ${passengersAboard(pilot)} of ${seats} passengers`
-					: ''}</span
-			>
-			{#if view === 'port'}
-				· Your {SHIPS[ship.shipClass].name.toLowerCase()} gets patched up while you're here.
-			{/if}
+			<p class="m-0 mb-2 text-(--orb-warning)">{refused}</p>
 		{/if}
+		<PortStats {ship} {holdings} credits={purse ?? holdings.credits} />
 	{/snippet}
 	{#snippet actions()}
 		{#if view !== 'port'}
@@ -477,3 +511,22 @@
 		{/if}
 	{/snippet}
 </GameWindow>
+
+<style>
+	.about {
+		text-shadow: 0 0 0.75rem var(--orb-bg-deep);
+	}
+
+	/* Over a picture, a tile needs more of its own background. */
+	.place:not(:hover, :focus-visible) {
+		background: color-mix(in srgb, var(--orb-bg-deep) 78%, transparent);
+	}
+
+	.news {
+		display: inline-block;
+		width: 0.5rem;
+		height: 0.5rem;
+		margin-right: 0.5rem;
+		background: var(--game-on);
+	}
+</style>

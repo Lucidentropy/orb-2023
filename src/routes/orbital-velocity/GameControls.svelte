@@ -154,6 +154,7 @@
 				{ keys: ['U'], action: 'Who’s online. Clicking the pilot count does the same.' },
 				{ keys: ['O'], action: 'Options.' },
 				{ keys: ['H'], action: 'These controls.' },
+				{ input: '1 to 9', action: 'In port, go to the place with that number.' },
 				{
 					keys: ['←', '→'],
 					action: 'In a shipyard or at an outfitter, go to the one before or after.'

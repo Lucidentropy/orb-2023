@@ -221,7 +221,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Mail',
-				'People you’ve met or worked for sometimes write to you. You can read your letters at any port with a post office, whichever one they were sent to. The map says which ports have one.'
+				'People you’ve met or worked for sometimes write to you. You can read your letters at the Port authority of any port that takes mail, whichever one they were sent to. The map says which ports do.'
 			],
 			[
 				'Notes',

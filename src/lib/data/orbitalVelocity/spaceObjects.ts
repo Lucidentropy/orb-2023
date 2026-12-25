@@ -344,7 +344,7 @@ function stations(): SpaceObject[] {
 				['Docking', yesNo(landable)],
 				['Shipyard', yesNo(shipyard)],
 				['Outfitter', yesNo(outfitter)],
-				['Post office', yesNo(postOffice)]
+				['Mail', yesNo(postOffice)]
 			],
 			shown,
 			width: radius * 2,

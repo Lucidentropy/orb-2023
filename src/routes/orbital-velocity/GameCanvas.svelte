@@ -7798,7 +7798,8 @@
 								view={portView}
 								ready={loading === null}
 								aside={panel === 'system' || panel === 'ship'}
-								portrait={(ctx, w, h) => scene.portrait(ctx, here, w, h)}
+								covered={!!panel || mapOpen}
+								portrait={(ctx, ...framing) => scene.portrait(ctx, here, ...framing)}
 								preview={drawPreview}
 								previewWeapon={drawWeapon}
 								diagram={drawDiagram}
