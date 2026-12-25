@@ -23,6 +23,26 @@ const nozzle = (from: number, radius: number): ShotLathe[] => [
 	}
 ];
 
+/** A rounded nose this long, tipped in the weapon's color for the first `tip` of its 8 rings. */
+function nose(long: number, tip: number): ShotLathe[] {
+	const rings = Array.from({ length: 9 }, (_, ring): [number, number] => {
+		const back = (ring / 8) ** 1.6;
+		return [back * long, 0.5 * Math.sqrt(1 - (1 - back) ** 2) ** 1.15];
+	});
+	const parts: ShotLathe[] = [{ lathe: rings.slice(0, tip + 1), paint: 'warhead' }];
+	if (tip < 8) parts.push({ lathe: rings.slice(tip), paint: 'pale' });
+	return parts;
+}
+
+/** A straight stretch of body, or a band around it where `radius` is a little more than the body's. */
+const tube = (from: number, to: number, paint: ShotLathe['paint'], radius = 0.5): ShotLathe => ({
+	lathe: [
+		[from, radius],
+		[to, radius]
+	],
+	paint
+});
+
 /** A contact horn on a mine: a short stalk with a rounded cap, pointing out from its middle. */
 function horn(axis: Vec3, lit: boolean): ShotLathe[] {
 	const length = Math.hypot(...axis);
@@ -86,65 +106,24 @@ const fin = (outline: [number, number][], turns = CROSS, paint: ShotFin['paint']
 export const SHOT_MODELS: Record<ShotModelId, ShotModel> = {
 	standard: {
 		roll: 2.4,
+		girth: 0.62,
 		parts: [
-			{
-				lathe: [
-					[0, 0],
-					[0.02, 0.1],
-					[0.07, 0.24],
-					[0.15, 0.38],
-					[0.24, 0.47],
-					[0.3, 0.5]
-				],
-				paint: 'warhead'
-			},
-			{
-				lathe: [
-					[0, 0],
-					[0.025, 0.12]
-				],
-				paint: 'lamp'
-			},
-			{
-				lathe: [
-					[0.3, 0.5],
-					[0.36, 0.5]
-				],
-				paint: 'pale'
-			},
-			{
-				lathe: [
-					[0.36, 0.5],
-					[0.66, 0.5]
-				],
-				paint: 'steel'
-			},
-			{
-				lathe: [
-					[0.66, 0.54],
-					[0.7, 0.54]
-				],
-				paint: 'warhead'
-			},
-			{
-				lathe: [
-					[0.7, 0.5],
-					[0.92, 0.5]
-				],
-				paint: 'steel'
-			},
-			...nozzle(0.92, 0.46),
+			...nose(0.2, 5),
+			tube(0.2, 0.5, 'pale'),
+			tube(0.5, 0.53, 'warhead', 0.52),
+			tube(0.53, 0.94, 'steel'),
+			...nozzle(0.94, 0.46),
 			fin([
-				[0.4, 0.5],
-				[0.47, 0.82],
-				[0.54, 0.82],
-				[0.56, 0.5]
+				[0.44, 0.5],
+				[0.54, 1.05],
+				[0.58, 1.05],
+				[0.6, 0.5]
 			]),
 			fin([
-				[0.7, 0.5],
-				[0.9, 1.5],
-				[1.02, 1.5],
-				[0.96, 0.5]
+				[0.82, 0.5],
+				[0.92, 1.35],
+				[0.99, 1.35],
+				[0.98, 0.5]
 			])
 		]
 	},
@@ -234,64 +213,49 @@ export const SHOT_MODELS: Record<ShotModelId, ShotModel> = {
 		]
 	},
 	cruise: {
+		girth: 0.34,
 		parts: [
+			...nose(0.1, 5),
+			tube(0.1, 0.24, 'pale'),
+			tube(0.24, 0.25, 'black', 0.505),
+			tube(0.25, 0.275, 'warhead', 0.51),
+			tube(0.275, 0.8, 'pale'),
 			{
 				lathe: [
-					[0, 0],
-					[0.015, 0.2],
-					[0.05, 0.36],
-					[0.11, 0.46],
-					[0.22, 0.5]
-				],
-				paint: 'warhead'
-			},
-			{
-				lathe: [
-					[0.22, 0.5],
-					[0.27, 0.5]
-				],
-				paint: 'pale'
-			},
-			{
-				lathe: [
-					[0.27, 0.5],
-					[0.86, 0.5],
-					[0.95, 0.4]
+					[0.8, 0.5],
+					[0.95, 0.36]
 				],
 				paint: 'steel'
 			},
-			...nozzle(0.95, 0.4),
+			...nozzle(0.95, 0.36),
 			// The air scoop of its engine, on its back.
 			{
 				lathe: [
-					[0, 0.2],
-					[0.05, 0.26],
-					[0.3, 0.26],
-					[0.42, 0.1]
+					[0, 0.1],
+					[0.03, 0.2],
+					[0.12, 0.2],
+					[0.2, 0.05]
 				],
 				paint: 'dark',
-				at: [0, -0.5, 0.42],
+				at: [0, -0.62, 0.42],
 				axis: [0, -1, 0]
 			},
 			fin(
 				[
-					[0.4, 0.4],
-					[0.62, 2.6],
-					[0.72, 2.6],
-					[0.62, 0.4]
+					[0.45, 0.4],
+					[0.5, 2.9],
+					[0.55, 2.9],
+					[0.55, 0.4]
 				],
 				[90, 270],
 				'steel'
 			),
-			fin(
-				[
-					[0.84, 0.4],
-					[0.95, 1.3],
-					[1.02, 1.3],
-					[0.99, 0.4]
-				],
-				[0, 115, 245]
-			)
+			fin([
+				[0.86, 0.38],
+				[0.92, 1.35],
+				[0.97, 1.35],
+				[0.96, 0.34]
+			])
 		]
 	},
 	sprint: {
@@ -359,131 +323,63 @@ export const SHOT_MODELS: Record<ShotModelId, ShotModel> = {
 	},
 	warhead: {
 		roll: 3.2,
+		girth: 0.5,
 		parts: [
-			{
-				lathe: [
-					[0, 0],
-					[0.015, 0.22],
-					[0.05, 0.42],
-					[0.1, 0.56],
-					[0.18, 0.62],
-					[0.26, 0.62],
-					[0.3, 0.5]
-				],
-				paint: 'warhead'
-			},
-			{
-				lathe: [
-					[0.3, 0.5],
-					[0.9, 0.5]
-				],
-				paint: 'steel'
-			},
-			{
-				lathe: [
-					[0.34, 0.53],
-					[0.38, 0.53]
-				],
-				paint: 'black'
-			},
-			...nozzle(0.9, 0.5),
+			...nose(0.22, 8),
+			tube(0.22, 0.25, 'black'),
+			tube(0.25, 0.62, 'pale'),
+			tube(0.62, 0.66, 'warhead', 0.52),
+			tube(0.66, 0.94, 'steel'),
+			...nozzle(0.94, 0.46),
 			fin([
-				[0.76, 0.5],
-				[0.8, 1.6],
-				[1, 1.6],
-				[0.98, 0.5]
+				[0.8, 0.5],
+				[0.92, 1.4],
+				[1, 1.4],
+				[0.97, 0.5]
 			])
 		]
 	},
 	torpedo: {
 		roll: 0.7,
+		girth: 0.31,
 		parts: [
+			...nose(0.14, 6),
 			{
 				lathe: [
 					[0, 0],
-					[0.01, 0.16],
-					[0.035, 0.3],
-					[0.075, 0.41],
-					[0.13, 0.48],
-					[0.2, 0.5]
-				],
-				paint: 'warhead'
-			},
-			{
-				lathe: [
-					[0, 0],
-					[0.012, 0.17]
+					[0.008, 0.13]
 				],
 				paint: 'lamp'
 			},
+			tube(0.14, 0.36, 'pale'),
+			tube(0.36, 0.38, 'warhead', 0.52),
+			tube(0.38, 0.72, 'steel'),
+			tube(0.72, 0.74, 'black', 0.52),
 			{
 				lathe: [
-					[0.2, 0.53],
-					[0.24, 0.53]
-				],
-				paint: 'black'
-			},
-			{
-				lathe: [
-					[0.24, 0.5],
-					[0.5, 0.5]
-				],
-				paint: 'steel'
-			},
-			{
-				lathe: [
-					[0.5, 0.53],
-					[0.54, 0.53]
-				],
-				paint: 'dark'
-			},
-			{
-				lathe: [
-					[0.54, 0.5],
 					[0.74, 0.5],
-					[0.9, 0.3]
+					[0.9, 0.5],
+					[0.93, 0.42]
 				],
 				paint: 'steel'
 			},
-			// The shroud around its drive, held off the tail by four fins.
-			{
-				lathe: [
-					[0.8, 0.6],
-					[0.84, 0.66],
-					[1, 0.62]
-				],
-				paint: 'dark'
-			},
-			{
-				lathe: [
-					[0.9, 0.3],
-					[1, 0.24]
-				],
-				paint: 'dark'
-			},
-			{
-				lathe: [
-					[1, 0.58],
-					[0.9, 0.3]
-				],
-				paint: 'motor'
-			},
-			fin([
-				[0.72, 0.48],
-				[0.8, 0.66],
-				[0.98, 0.64],
-				[0.98, 0.26]
-			]),
+			...nozzle(0.93, 0.42),
 			fin(
 				[
-					[0.3, 0.5],
-					[0.33, 0.58],
-					[0.7, 0.58],
-					[0.73, 0.5]
+					[0.46, 0.5],
+					[0.52, 0.85],
+					[0.64, 0.85],
+					[0.66, 0.5]
 				],
 				[0, 90, 180, 270],
 				'steel'
-			)
+			),
+			fin([
+				[0.83, 0.5],
+				[0.91, 1.5],
+				[0.97, 1.5],
+				[0.965, 0.45]
+			])
 		]
 	},
 	mine: {

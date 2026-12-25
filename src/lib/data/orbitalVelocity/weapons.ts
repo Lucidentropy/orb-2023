@@ -573,7 +573,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		spread: 0.015,
 		impact: 600,
 		color: [1, 0.35, 0.06],
-		length: 18,
+		length: 16,
 		width: 6,
 		blast: 60,
 		smoke: { life: 1, width: 2.4, endWidth: 9, density: 0.75, color: [0.2, 0.18, 0.17] }
@@ -715,11 +715,11 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		spread: 0,
 		impact: 2600,
 		color: [1, 0.5, 0.2],
-		length: 30,
+		length: 22,
 		width: 9,
 		blast: 150,
 		seeker: { rocks: true, ships: true, smallest: 90, view: 1.2 },
-		smoke: { life: 4.5, width: 4, endWidth: 20, density: 0.85, color: [0.2, 0.18, 0.17] }
+		smoke: { life: 4.5, width: 2.6, endWidth: 14, density: 0.85, color: [0.2, 0.18, 0.17] }
 	},
 	'heavy-torpedo': {
 		id: 'heavy-torpedo',
@@ -738,11 +738,11 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		spread: 0,
 		impact: 6000,
 		color: [1, 0.35, 0.15],
-		length: 44,
+		length: 28,
 		width: 13,
 		blast: 240,
 		seeker: { rocks: true, ships: true, smallest: 200, view: 1 },
-		smoke: { life: 6, width: 6, endWidth: 28, density: 0.9, color: [0.2, 0.18, 0.17] }
+		smoke: { life: 6, width: 3.4, endWidth: 19, density: 0.9, color: [0.2, 0.18, 0.17] }
 	},
 	'emp-torpedo': {
 		id: 'emp-torpedo',
@@ -761,12 +761,12 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		spread: 0,
 		impact: 400,
 		color: [0.5, 0.8, 1],
-		length: 28,
+		length: 21,
 		width: 8,
 		blast: 200,
 		stall: 6,
 		seeker: { rocks: false, ships: true, smallest: 60, view: 1.2 },
-		smoke: { life: 3.5, width: 3, endWidth: 14, density: 0.5, color: [0.2, 0.26, 0.34] }
+		smoke: { life: 3.5, width: 2.2, endWidth: 11, density: 0.5, color: [0.2, 0.26, 0.34] }
 	},
 	interceptor: {
 		id: 'interceptor',
@@ -810,7 +810,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		spread: 0.03,
 		impact: 200,
 		color: [1, 0.75, 0.35],
-		length: 18,
+		length: 16,
 		width: 5,
 		blast: 40,
 		splits: { into: 'bomblet', count: 7, near: 150, fan: 1.1 },
@@ -1033,11 +1033,11 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		spread: 0,
 		impact: 8000,
 		color: [1, 0.3, 0.1],
-		length: 58,
+		length: 34,
 		width: 11,
 		blast: 260,
 		seeker: { rocks: false, ships: true, smallest: 150, view: 1.1 },
-		smoke: { life: 7, width: 5, endWidth: 30, density: 0.9, color: [0.26, 0.24, 0.23] }
+		smoke: { life: 7, width: 3, endWidth: 20, density: 0.9, color: [0.26, 0.24, 0.23] }
 	},
 	javelin: {
 		id: 'javelin',

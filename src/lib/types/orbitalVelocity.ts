@@ -1154,6 +1154,8 @@ export interface ShotModel {
 	parts: (ShotLathe | ShotFin)[];
 	/** Whether the shot's place is its middle, as for things that are dropped, and not the tip of its nose. */
 	centered?: boolean;
+	/** How wide it's drawn, as a share of the weapon's `width`, which also decides how easily it's shot down. */
+	girth?: number;
 	/** Radians a second that it rolls around its length on its way. */
 	roll?: number;
 	/** Radians a second that it turns end over end, for things that drift. */

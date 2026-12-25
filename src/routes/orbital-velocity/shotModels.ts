@@ -286,14 +286,14 @@ export class ShotModels {
 			larger.set(batch.data);
 			batch.data = larger;
 		}
-		const { roll = 0, tumble = 0 } = SHOT_MODELS[id];
+		const { roll = 0, tumble = 0, girth = 1 } = SHOT_MODELS[id];
 		const { age, seed, bank = 0 } = pose;
 		batch.data.set(
 			[
 				px,
 				py,
 				length * scale,
-				width * scale,
+				width * girth * scale,
 				pose.heading,
 				tumble * age + (tumble ? seed * 6.28 : 0),
 				roll * age + seed * 6.28 * (roll ? 1 : 0) + bank,

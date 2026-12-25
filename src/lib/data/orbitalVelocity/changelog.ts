@@ -45,7 +45,8 @@ export const CHANGELOG: Release[] = [
 			'There are 20 new helmets. Three are there from the start: a pumpkin, a frog and a burger. Five are for milestones and twelve for achievements, among them a dragon, a teapot and a piggy bank. Helmets you’ve earned stay yours.',
 			'Star guides has a Helmets page with every helmet and how to earn it. On the Helmet tab, the colors are under the helmet’s name, and Random helmet keeps the colors you’ve picked.',
 			'Your combat rating no longer starts over every time you load the game.',
-			'You can have a crew. There are 20 people to find, each with their own bonus, and they stay with you for good once they’ve joined. Small craft have one seat for them and capital ships have five. A bonus starts small and grows over 60 days in a seat. Sam the ex-pirate, for example, is hiding on a pirate ship that has lost power, and pirates leave you alone while he’s aboard. The new Crew tab of your status says where to look for everyone.'
+			'You can have a crew. There are 20 people to find, each with their own bonus, and they stay with you for good once they’ve joined. Small craft have one seat for them and capital ships have five. A bonus starts small and grows over 60 days in a seat. Sam the ex-pirate, for example, is hiding on a pirate ship that has lost power, and pirates leave you alone while he’s aboard. The new Crew tab of your status says where to look for everyone.',
+			'Rockets, torpedoes and the bigger missiles are long and slim now, and the largest are a good deal smaller. They fly and hit the same as before.'
 		]
 	},
 	{

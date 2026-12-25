@@ -1,3 +1,4 @@
+import { SHOT_MODELS } from '$lib/data/orbitalVelocity/shotModels';
 import { MUZZLES } from '$lib/data/orbitalVelocity/weaponEffects';
 import type { LinearColor, MissileBody, Weapon } from '$lib/types/orbitalVelocity';
 import type { Lights } from './lights';
@@ -79,6 +80,10 @@ const FLAMES: Record<MissileBody, number> = {
 	warhead: 1.2
 };
 
+/** How wide a missile, torpedo, mine or bomb is drawn, which can be less than what's needed to hit it. */
+const drawnWidth = (weapon: Weapon) =>
+	weapon.width * (SHOT_MODELS[shotModelOf(weapon) ?? 'standard'].girth ?? 1);
+
 /** Blasts at least this far across send out a shockwave. */
 const HEAVY_BLAST = 90;
 
@@ -93,12 +98,14 @@ function drawMotor(
 	shot: DrawnShot
 ): void {
 	const { weapon, age, seed } = shot;
-	const { length, width, color, shot: look } = weapon;
+	const { length, color, shot: look } = weapon;
 	const angle = shot.angle + shot.sway;
 	const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
 	const tint = shownAs(color);
 	const heavy = look === 'torpedo';
 	const model = shotModelOf(weapon) ?? 'standard';
+	const width = drawnWidth(weapon);
+	const flameWidth = width * (SHOT_MODELS[model].girth ? 0.55 : 0.8);
 	const waiting = !!weapon.sprint && !shot.lit;
 	const back = (far: number, out = 0): [number, number] => [
 		x0 - sin * far + cos * out,
@@ -122,8 +129,8 @@ function drawMotor(
 		const flame = length * (0.7 + Math.random() * 0.15);
 		const [fx, fy] = back(length + flame);
 		const [gx, gy] = back(length + width * 1.5);
-		lights.add('tongue', bx, by, fx, fy, width * 0.8, tint, 1);
-		lights.add('tongue', bx, by, (bx + fx) / 2, (by + fy) / 2, width * 0.4, WHITE, 0.8);
+		lights.add('tongue', bx, by, fx, fy, flameWidth, tint, 1);
+		lights.add('tongue', bx, by, (bx + fx) / 2, (by + fy) / 2, flameWidth / 2, WHITE, 0.8);
 		lights.glow(gx, gy, width * 3, tint, 0.5);
 		lights.glow(x0, y0, width * 1.4, tint, 0.1 + 0.4 * lamp);
 		return;
@@ -147,8 +154,8 @@ function drawMotor(
 	const flame = length * FLAMES[weapon.body ?? (look === 'rocket' ? 'warhead' : 'standard')];
 	const [fx, fy] = back(length + flame * (1 + Math.random() * 0.35));
 	const [gx, gy] = back(length + width * 1.5);
-	lights.add('tongue', bx, by, fx, fy, width * 0.8, tint, 1);
-	lights.add('tongue', bx, by, (bx + fx) / 2, (by + fy) / 2, width * 0.4, WHITE, 0.8);
+	lights.add('tongue', bx, by, fx, fy, flameWidth, tint, 1);
+	lights.add('tongue', bx, by, (bx + fx) / 2, (by + fy) / 2, flameWidth / 2, WHITE, 0.8);
 	lights.glow(gx, gy, width * 2.4, tint, 0.45);
 }
 
@@ -602,7 +609,8 @@ function drawPieces(
 		const far = (45 + 150 * chance(seed, 230 + piece)) * since;
 		const spin = chance(seed, 250 + piece) * 6.3 + (chance(seed, 270 + piece) - 0.5) * 18 * since;
 		const long = weapon.length * (0.07 + 0.11 * chance(seed, 290 + piece));
-		const wide = Math.max(0.8, weapon.width * (0.16 + 0.2 * chance(seed, 310 + piece))) * shrink;
+		const wide =
+			Math.max(0.8, drawnWidth(weapon) * (0.16 + 0.2 * chance(seed, 310 + piece))) * shrink;
 		const [px, py] = [x + Math.sin(turn) * far, y - Math.cos(turn) * far];
 		const [dx, dy] = [Math.sin(spin) * long, -Math.cos(spin) * long];
 		// It catches the light as it turns over.
