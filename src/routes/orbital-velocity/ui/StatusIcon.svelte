@@ -13,6 +13,8 @@
 		escorts: 'M12 1l4 10-4-2-4 2zM5.5 12l4 10-4-2-4 2zM18.5 12l4 10-4-2-4 2z',
 		standing: 'M4 1h2v2h13l-3.5 5 3.5 5H6v10H4z',
 		missions: 'M12 1l11 11-11 11L1 12zM12 4L4 12l8 8 8-8zM11 7h2v6h-2zM11 15h2v2h-2z',
+		survey:
+			'M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM1 1h5v2H3v3H1zM18 1h5v5h-2V3h-3zM1 18h2v3h3v2H1zM21 18h2v5h-5v-2h3z',
 		notes: 'M4 2h11l5 5v15H4zM6 4v16h12V8h-4V4zM8 11h8v1.5H8zM8 15h6v1.5H8z',
 		lock: 'M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zM9 10h6V7a3 3 0 0 0-6 0zM11 14v4h2v-4z',
 		held: 'M9 16.2L4.8 12 3 13.8l6 6L21 7.8 19.2 6z',

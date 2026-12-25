@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { clockText } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import {
 		cantTake,
@@ -8,15 +9,23 @@
 		MISSION_KINDS,
 		MISSIONS,
 		nextStep,
-		passengersAboard,
-		tagsOf
+		outmatches,
+		tagsOf,
+		timeLeft
 	} from '$lib/data/orbitalVelocity/missions';
-	import { passengerRoomOf } from '$lib/data/orbitalVelocity/outfits';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import { classLabel, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
-	import type { Mission, MissionOffer, PilotSave, SizeClassId } from '$lib/types/orbitalVelocity';
-	import EntryDetails from './ui/EntryDetails.svelte';
-	import TuneTabs from './ui/TuneTabs.svelte';
+	import {
+		classLabel,
+		classTag,
+		SIZE_CLASSES,
+		sizeClassOf
+	} from '$lib/data/orbitalVelocity/sizeClasses';
+	import type { Mission, MissionKind, MissionOffer, PilotSave } from '$lib/types/orbitalVelocity';
+	import { tick } from 'svelte';
+	import MissionRoute from './MissionRoute.svelte';
+	import StatusIcon, { type StatusIconId } from './ui/StatusIcon.svelte';
+	import PlaceIcon from './ui/PlaceIcon.svelte';
+	import PlaceTabs, { type PlaceTab } from './ui/PlaceTabs.svelte';
 
 	interface Props {
 		/** Null until the server has sent the board. */
@@ -28,151 +37,316 @@
 
 	let { offers, pilot, onaccept, onabandon }: Props = $props();
 
-	let tab = $state<'board' | 'passengers' | 'taken'>('board');
+	const ICONS: Record<MissionKind, StatusIconId> = {
+		delivery: 'freight',
+		passengers: 'passengers',
+		repair: 'equipmentSpare',
+		project: 'equipment',
+		bounty: 'weapons',
+		strike: 'weapons',
+		capture: 'escorts',
+		salvage: 'cargo',
+		service: 'standing',
+		survey: 'survey',
+		story: 'notes'
+	};
+	const KINDS = Object.keys(ICONS);
+	/** Facts that the route and the price already show. */
+	const SHOWN = ['Destroy', 'Board', 'Pick up at', 'Goes to', 'Paid at', 'Pays'];
+	/** Facts to hurry for, which stand out. Their tags aren't needed next to them. */
+	const HURRY = ['Deadline', 'Time'];
+	const HURRY_TAGS = ['Deadline', 'Timed'];
+	/** Longer facts than this get a row to themselves. */
+	const LONG = 30;
+	const boardMinutes = Math.round(MISSIONS.boardMs / 60_000);
+
+	let tab = $state<'board' | 'taken'>('board');
 	let pickedId = $state<string | null>(null);
+	/** Whether the jobs for other classes of ship show too. */
+	let everything = $state(false);
 
 	let own = $derived(sizeClassOf(SHIPS[pilot.ship.shipClass]));
-	/** The class whose jobs are showing, which is the ship's own until another is picked. */
-	let chosen = $state<SizeClassId | null>(null);
-	let shown = $derived(SIZE_CLASSES.find(({ id }) => id === chosen) ?? own);
 
-	const suits = (offer: MissionOffer, id: SizeClassId) => !offer.sizeClass || offer.sizeClass === id;
-	let posted = $derived((offers ?? []).filter((offer) => suits(offer, shown.id)));
-	let fares = $derived(posted.filter(({ kind }) => kind === 'passengers'));
-	let jobs = $derived(posted.filter(({ kind }) => kind !== 'passengers'));
-	const countFor = (id: SizeClassId) =>
-		(offers ?? []).filter(
-			(offer) => suits(offer, id) && (offer.kind === 'passengers') === (tab === 'passengers')
-		).length;
-	let list = $derived<(MissionOffer | Mission)[]>(
-		tab === 'taken' ? pilot.missions : tab === 'passengers' ? fares : jobs
+	/** Jobs of a kind together, the ones that can be taken now first. */
+	const sorted = (list: MissionOffer[]) =>
+		list.toSorted(
+			(a, b) =>
+				Number(!!cantTake(pilot, a)) - Number(!!cantTake(pilot, b)) ||
+				KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind)
+		);
+	const madeFor = (sizeClass: MissionOffer['sizeClass']) =>
+		sorted((offers ?? []).filter((offer) => offer.sizeClass === sizeClass));
+
+	interface Group {
+		name: string;
+		list: (MissionOffer | Mission)[];
+	}
+
+	let fitting = $derived<Group[]>(
+		[
+			{ name: `For class ${own.letter} ships`, list: madeFor(own.id) },
+			{ name: 'For any ship', list: madeFor(null) }
+		].filter(({ list }) => list.length)
 	);
-	let seats = $derived(passengerRoomOf(pilot.ship));
+	let others = $derived<Group[]>(
+		SIZE_CLASSES.filter(({ id }) => id !== own.id)
+			.map((sizeClass) => ({ name: classLabel(sizeClass), list: madeFor(sizeClass.id) }))
+			.filter(({ list }) => list.length)
+	);
+	const countOf = (groups: Group[]) => groups.reduce((sum, { list }) => sum + list.length, 0);
+
+	let tabs = $derived<PlaceTab<typeof tab>[]>([
+		{
+			id: 'board',
+			label: 'Job board',
+			note: offers ? `${countOf(fitting)} for your ship` : 'Work from this port'
+		},
+		{
+			id: 'taken',
+			label: 'Your missions',
+			note: `${pilot.missions.length} of ${MISSIONS.most} taken`
+		}
+	]);
+
+	let shown = $derived<Group[]>(
+		tab === 'taken'
+			? [{ name: 'Your missions', list: pilot.missions }]
+			: everything
+				? [...fitting, ...others]
+				: fitting
+	);
+	let list = $derived(shown.flatMap((group) => group.list));
 	let picked = $derived(list.find(({ id }) => id === pickedId) ?? list[0] ?? null);
 	let mine = $derived(pilot.missions.find(({ id }) => id === picked?.id) ?? null);
+	let why = $derived(picked && tab === 'board' ? cantTake(pilot, picked) : null);
+	let facts = $derived(
+		picked
+			? factsOf(picked, pilot.day).filter(
+					([label, value]) => !SHOWN.includes(label) && value !== 'No deadline'
+				)
+			: []
+	);
+	let warnings = $derived(
+		picked
+			? tagsOf(picked, pilot.ship.shipClass).filter(
+					({ label, warning }) => warning && !HURRY_TAGS.includes(label)
+				)
+			: []
+	);
+
+	let contract = $state<HTMLElement>();
+
+	/** On a phone the job shows over the list, which can be scrolled past it. */
+	async function pick(id: string) {
+		pickedId = id;
+		await tick();
+		contract?.scrollIntoView({ block: 'nearest' });
+	}
 
 	const late = (mission: MissionOffer | Mission) =>
 		'deadline' in mission && isLate(mission, pilot.day);
 
-	/** A mission in a line: what it carries or who it's after, and what it pays. */
-	function summary(mission: MissionOffer): string {
-		const what = mission.cargo
-			? cargoText(mission.cargo)
-			: mission.ships
-				? mission.ships.name
-				: MISSION_KINDS[mission.kind];
-		return [MISSION_KINDS[mission.kind], what, formatCredits(mission.pay)]
-			.filter((part, i, parts) => parts.indexOf(part) === i)
-			.join(' · ');
-	}
+	/** What a job carries or who it's after, and how far it is. */
+	const summary = ({ cargo, ships, kind, jumps }: MissionOffer) =>
+		[
+			cargo ? cargoText(cargo) : ships ? ships.name : MISSION_KINDS[kind],
+			jumps ? `${jumps} ${jumps === 1 ? 'jump' : 'jumps'}` : 'Same system'
+		].join(' · ');
 
-	let why = $derived(picked && tab !== 'taken' ? cantTake(pilot, picked) : null);
-	const boardMinutes = Math.round(MISSIONS.boardMs / 60_000);
+	/** How long there is for a job, or nothing if there's no hurry. */
+	function hurry(mission: MissionOffer | Mission): string | null {
+		if (mission.seconds)
+			return clockText('secondsLeft' in mission ? (mission.secondsLeft ?? 0) : mission.seconds);
+		return mission.days === null ? null : timeLeft(mission, pilot.day).replace(' once taken', '');
+	}
 </script>
 
-<div class="flex flex-col gap-3">
-	<TuneTabs
-		label="Missions"
-		sticky={false}
-		tabs={[
-			['board', 'Jobs', jobs.length],
-			['passengers', 'Passengers', fares.length],
-			['taken', 'Yours', pilot.missions.length]
-		]}
-		bind:tab
-	/>
-	{#if tab !== 'taken' && offers}
-		<div class="flex flex-wrap gap-1.5" role="group" aria-label="Class of ship">
-			{#each SIZE_CLASSES as { id, letter, name } (id)}
-				<button
-					class="game-btn-secondary game-btn-small"
-					aria-pressed={id === shown.id}
-					title={name}
-					onclick={() => (chosen = id)}
-				>
-					Class {letter}
-					<span class="game-tab-count">{countFor(id)}</span>
-				</button>
-			{/each}
-		</div>
-		<p class="m-0 text-orb-muted">
-			{classLabel(shown)}.
-			{shown.id === own.id
-				? 'That’s your ship’s class.'
-				: shown.below < own.below
-					? `Your ship is class ${own.letter}, so it can do these too, but they pay less.`
-					: `Your ship is class ${own.letter}, which is too small for these.`}
-			Jobs for any ship are in every class.
-		</p>
-	{/if}
-	{#if tab === 'passengers'}
-		<p class="m-0 text-orb-muted">
-			{seats
-				? `Your ship has ${passengersAboard(pilot)} of ${seats} passengers aboard. They don’t take up the hold.`
-				: 'Your ship has no room for passengers. Outfitters sell cabins.'}
-		</p>
-	{/if}
-	{#if tab !== 'taken' && !offers}
-		<p class="m-0 text-orb-muted">Waiting for the mission board.</p>
-	{:else if !list.length}
-		<p class="m-0 text-orb-muted">
-			{tab === 'taken'
-				? "You haven't taken any missions."
-				: tab === 'passengers'
-					? `Nobody here needs a class ${shown.letter} ship for a ride right now. The board changes every ${boardMinutes} minutes.`
-					: `Nothing on the board for class ${shown.letter}. It changes every ${boardMinutes} minutes. The bar may have work too.`}
-		</p>
+{#snippet tabIcon(id: typeof tab)}
+	{#if id === 'board'}
+		<PlaceIcon place="missions" class="size-7" />
 	{:else}
-		<div class="grid gap-4 md:grid-cols-[20rem_1fr]">
-			<ul
-				class="m-0 flex list-none flex-col gap-1.5 p-0 max-md:max-h-56 max-md:overflow-y-auto"
-				aria-label={tab === 'taken' ? 'Your missions' : 'Missions on offer'}
-			>
-				{#each list as mission (mission.id)}
-					<li class="m-0">
-						<button
-							class="game-tile"
-							aria-pressed={mission.id === picked?.id}
-							onclick={() => (pickedId = mission.id)}
-						>
-							<span class="min-w-0">
-								<span class="game-text block text-lg leading-tight text-white">{mission.title}</span
-								>
-								<span class="text-sm text-orb-muted">
-									{summary(mission)}{late(mission) ? ' · Too late' : ''}
-								</span>
-							</span>
-						</button>
-					</li>
-				{/each}
-			</ul>
-			{#if picked}
-				<div class="flex flex-col items-start gap-3">
-					<EntryDetails
-						name={picked.title}
-						tags={tagsOf(picked, pilot.ship.shipClass)}
-						description={picked.description}
-						facts={factsOf(picked, pilot.day)}
-					/>
-					{#if tab !== 'taken'}
-						<button class="game-btn-primary" disabled={!!why} onclick={() => onaccept(picked.id)}>
-							Take this mission
-						</button>
-						{#if why}<p class="m-0 text-orb-muted">{why}</p>{/if}
-					{:else if mine}
+		<StatusIcon icon="missions" class="size-7" />
+	{/if}
+{/snippet}
+
+{#snippet job(mission: MissionOffer | Mission, fits: boolean)}
+	{@const no = tab === 'board' ? cantTake(pilot, mission) : null}
+	{@const time = hurry(mission)}
+	<li class="m-0">
+		<button
+			class="game-tile"
+			aria-pressed={mission.id === picked?.id}
+			onclick={() => pick(mission.id)}
+		>
+			<StatusIcon
+				icon={ICONS[mission.kind]}
+				class={['size-7', no ? 'opacity-40' : outmatches(mission, pilot.ship.shipClass) && 'risky']}
+			/>
+			<span class="min-w-0 flex-1">
+				<span
+					class={['game-text block text-lg leading-tight', no ? 'text-orb-muted' : 'text-white']}
+				>
+					{mission.title}
+				</span>
+				<span class="flex items-baseline justify-between gap-3 text-sm">
+					<span class="min-w-0 text-orb-muted">
+						{summary(mission)}{#if time}&nbsp;· <span
+								class={late(mission) ? 'text-(--orb-danger)' : 'text-(--orb-warning)'}>{time}</span
+							>{/if}
+					</span>
+					<span
+						class={[
+							'text-base whitespace-nowrap tabular-nums',
+							no ? 'text-orb-muted' : 'text-white'
+						]}
+					>
+						{formatCredits(mission.pay)}
+					</span>
+				</span>
+				{#if no && fits}<span class="block text-sm text-orb-subtle">{no}</span>{/if}
+			</span>
+		</button>
+	</li>
+{/snippet}
+
+{#snippet jobs({ name, list }: Group, fits = true)}
+	<section class="flex flex-col gap-1.5">
+		{#if tab === 'board'}<h3 class="game-heading mb-1">{name}</h3>{/if}
+		<ul class="m-0 flex list-none flex-col gap-1.5 p-0" aria-label={name}>
+			{#each list as mission (mission.id)}
+				{@render job(mission, fits)}
+			{/each}
+		</ul>
+	</section>
+{/snippet}
+
+<div class="flex flex-col gap-4">
+	<PlaceTabs {tabs} bind:tab label="Missions" icon={tabIcon} />
+	{#if tab === 'board' && !offers}
+		<p class="m-0 text-orb-muted">Waiting for the mission board.</p>
+	{:else}
+		<div class="grid items-start gap-5 md:grid-cols-[22rem_1fr]">
+			<div class="flex min-w-0 flex-col gap-4 max-md:order-last">
+				{#if tab === 'taken'}
+					{#if pilot.missions.length}{@render jobs(shown[0])}{/if}
+				{:else}
+					{#each fitting as group (group.name)}
+						{@render jobs(group)}
+					{:else}
 						<p class="m-0 text-orb-muted">
-							{late(mine)
-								? 'This one ran out of time. It goes off your list the next time you land or jump.'
-								: `Next: ${nextStep(mine).text}.`}
+							Nothing for a class {own.letter} ship right now. The board changes every {boardMinutes}
+							minutes, and the bar may have work too.
 						</p>
-						{#if mine.canAbort}
-							<button class="game-btn-danger" onclick={() => onabandon(mine.id)}>
+					{/each}
+					{#if others.length}
+						<button
+							class="game-btn-secondary game-btn-small self-start"
+							aria-expanded={everything}
+							onclick={() => (everything = !everything)}
+						>
+							{everything ? 'Hide other classes' : 'Other classes of ship'}
+							<span class="game-tab-count">{countOf(others)}</span>
+						</button>
+					{/if}
+					{#if everything}
+						{#each others as group (group.name)}
+							{@render jobs(group, false)}
+						{/each}
+					{/if}
+				{/if}
+			</div>
+			{#if picked}
+				<article bind:this={contract} class="contract game-well flex flex-col md:sticky md:top-0">
+					<header class="flex items-center gap-4 p-4">
+						<StatusIcon icon={ICONS[picked.kind]} class="size-12 text-orb-highlight" />
+						<div class="min-w-0">
+							<p class="game-label m-0">
+								{MISSION_KINDS[picked.kind]} · {classTag(picked.sizeClass)}
+							</p>
+							<h3 class="game-text text-2xl leading-tight text-white">{picked.title}</h3>
+						</div>
+					</header>
+					<div class="route p-4"><MissionRoute mission={picked} /></div>
+					<div class="flex flex-col gap-4 p-4">
+						{#if warnings.length}
+							<div class="flex flex-wrap gap-2">
+								{#each warnings as { label } (label)}
+									<span class="game-tag game-tag-warning">{label}</span>
+								{/each}
+							</div>
+						{/if}
+						<p class="m-0 text-lg text-orb-highlight">{picked.description}</p>
+						{#if mine && tab === 'taken'}
+							<p class="m-0 text-white">
+								{late(mine)
+									? 'This one ran out of time. It goes off your list the next time you land or jump.'
+									: `Next: ${nextStep(mine).text}.`}
+							</p>
+						{/if}
+						{#if facts.length}
+							<dl class="m-0 grid grid-cols-2 gap-2">
+								{#each facts as [label, value] (label)}
+									<div class={['game-readout', value.length > LONG && 'col-span-full']}>
+										<dt class="game-label">{label}</dt>
+										<dd
+											class={[
+												'm-0 leading-tight',
+												HURRY.includes(label) ? 'text-(--orb-warning)' : 'text-white'
+											]}
+										>
+											{value}
+										</dd>
+									</div>
+								{/each}
+							</dl>
+						{/if}
+					</div>
+					<footer class="game-window-foot p-4">
+						<div>
+							<p class="game-label m-0">Pays</p>
+							<p class="m-0 text-3xl leading-tight text-white tabular-nums">
+								{formatCredits(picked.pay)}
+							</p>
+						</div>
+						{#if tab === 'board'}
+							<div class="ml-auto flex flex-col items-end gap-1.5">
+								<button
+									class="game-btn-primary"
+									disabled={!!why}
+									onclick={() => onaccept(picked.id)}
+								>
+									Take this mission
+								</button>
+								{#if why}<p class="m-0 text-right text-sm text-orb-muted">{why}</p>{/if}
+							</div>
+						{:else if mine?.canAbort}
+							<button class="game-btn-danger ml-auto" onclick={() => onabandon(picked.id)}>
 								Give up this mission
 							</button>
 						{/if}
-					{/if}
+					</footer>
+				</article>
+			{:else if tab === 'taken'}
+				<div class="col-span-full flex flex-col items-center gap-4 py-16 text-center">
+					<StatusIcon icon="missions" class="size-20 text-orb-subtle opacity-50" />
+					<p class="m-0 text-orb-muted">You haven't taken any missions.</p>
 				</div>
 			{/if}
 		</div>
 	{/if}
 </div>
+
+<style>
+	.contract {
+		border-top: 2px solid var(--orb-highlight);
+	}
+
+	.route {
+		border-block: 1px solid var(--orb-border-faint);
+		background: var(--game-bar);
+	}
+
+	button :global(.risky) {
+		color: var(--orb-warning);
+	}
+</style>

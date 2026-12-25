@@ -302,7 +302,11 @@
 				{
 					place: 'missions',
 					label: TITLES.missions,
-					note: offers ? `${suited} for your class of ship, ${offers} in all` : 'The mission board'
+					note: suited
+						? `${suited} ${suited === 1 ? 'job' : 'jobs'} for your ship`
+						: offers
+							? 'Nothing for your ship right now'
+							: 'The mission board'
 				},
 				!!Object.keys(marketOf(port)).length && {
 					place: 'trade',
