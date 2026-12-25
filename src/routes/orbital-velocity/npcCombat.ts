@@ -1106,11 +1106,13 @@ export class NpcCombat {
 
 	/**
 	 * Everyone after the player leaves, as when they've destroyed the player's ship. That goes for a
-	 * mission's ships too, which otherwise stay, but not for a siege or for ships put in the Sandbox.
+	 * mission's ships too, which otherwise stay, but not for ships put in the Sandbox. With a `quest`, only the ships it
+	 * brought in.
 	 */
-	callOff(): void {
+	callOff(quest?: string): void {
 		for (const fighter of this.fighters.values()) {
-			if (fighter.quest && !fighter.quest.startsWith('siege:')) fighter.stays = false;
+			if (quest && fighter.quest !== quest) continue;
+			if (fighter.quest) fighter.stays = false;
 			fighter.grudge = 0;
 			if (isEnemy(fighter)) this.breakOff(fighter);
 		}

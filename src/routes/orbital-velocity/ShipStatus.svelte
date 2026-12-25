@@ -328,7 +328,7 @@
 				{/each}
 			</dl>
 			{#if paying.length}
-				<h3 class="game-heading m-0">Ports that pay you tribute</h3>
+				<h3 class="game-heading m-0">Stations that pay you tribute</h3>
 				<ul class="m-0 flex list-none flex-col gap-1.5 p-0">
 					{#each paying as port (port.id)}
 						<li class="game-item m-0 flex items-center gap-3">

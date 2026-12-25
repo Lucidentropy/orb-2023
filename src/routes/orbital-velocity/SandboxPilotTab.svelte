@@ -122,8 +122,9 @@
 	];
 
 	const places = SYSTEMS.flatMap((system) =>
-		system.objects.map(({ id, name, landable }) => ({
+		system.objects.map(({ id, kind, name, landable }) => ({
 			id,
+			kind,
 			landable,
 			name: `${name}, ${system.name}`
 		}))
@@ -155,9 +156,9 @@
 				.map(({ id, name }) => [`surveys:${id}`, name])
 		},
 		{
-			group: 'Ports that pay tribute',
+			group: 'Stations that pay tribute',
 			items: places
-				.filter(({ landable }) => landable)
+				.filter(({ kind, landable }) => kind === 'station' && landable)
 				.map(({ id, name }) => [`dominated:${id}`, name])
 		},
 		{

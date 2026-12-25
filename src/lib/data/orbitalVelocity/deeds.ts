@@ -87,7 +87,7 @@ export const MILESTONES = (
 		},
 		{
 			id: 'take-tribute',
-			how: 'Make 3 ports pay you tribute',
+			how: 'Make 3 stations pay you tribute',
 			count: 3,
 			by: { record: 'portsDominated' }
 		},
@@ -242,7 +242,7 @@ export const ACHIEVEMENTS = (
 		{
 			id: 'solo-tribute',
 			name: 'You and Whose Army',
-			how: 'Make a port pay you tribute with no escorts',
+			how: 'Make a station pay you tribute with no escorts',
 			count: 1,
 			by: { run: 'solo-tribute' }
 		},

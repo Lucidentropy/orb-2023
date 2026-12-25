@@ -48,6 +48,7 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 | Behind a window | `--game-scrim` | black at 40% | |
 | Hover, selected | `--game-lit`, `--game-lit-strong` | highlight at 14 and 24% | |
 | A plotted course | `--game-course` | `#34d399` | `text-(--game-course)` |
+| Systems with a station that pays the pilot, on the map | `--game-tribute` | `#b36bff` | `text-(--game-tribute)` |
 | The Sandbox window's second color | `--game-tool` | `#f2c98a` | |
 | Section headings | `--game-heading` | white | |
 | Edge and fill of whatever is on | `--game-on` | `--orb-highlight` | |

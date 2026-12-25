@@ -17,6 +17,7 @@
 	import { placesIn, textOf } from '$lib/data/orbitalVelocity/notes';
 	import { licenseMissing } from '$lib/data/orbitalVelocity/prices';
 	import { isDerelict } from '$lib/data/orbitalVelocity/projects';
+	import { tributeOf } from '$lib/data/orbitalVelocity/tribute';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 	import type {
 		BarNote,
@@ -52,6 +53,8 @@
 		/** What the pilot wrote down in bars, shown at the systems it's about. */
 		notes?: BarNote[];
 		languages?: PilotHoldings['languages'];
+		/** IDs of the stations that pay the pilot tribute, whose systems get a color of their own. */
+		dominated?: string[];
 		/** The date, which their deadlines count from. */
 		day?: number;
 		/** The other players online, who are marked where they are. */
@@ -75,6 +78,7 @@
 		missions = [],
 		notes = [],
 		languages = {},
+		dominated = [],
 		day = 1,
 		pilots = [],
 		onroute,
@@ -314,8 +318,11 @@
 		SYSTEMS.filter(({ objects }) => !objects.some((one) => one.landable && !one.gateway))
 	);
 	const portless = (system: StarSystem) => seen(system) && PORTLESS.has(system);
+	const payersIn = (system: StarSystem) =>
+		system.objects.filter(({ id }) => dominated.includes(id));
 	const colorOf = (system: StarSystem) => {
 		if (mode === 'factions') return factionColor(factionOf(system));
+		if (payersIn(system).length) return 'var(--game-tribute)';
 		if (portless(system)) return 'white';
 		const region = regionOf(system.id);
 		return region ? toHex(region.color) : 'var(--orb-highlight)';
@@ -632,6 +639,12 @@
 					▼ {mission.title}: {step.text}{mission.deadline === null
 						? ''
 						: `, ${timeLeft(mission, day).toLowerCase()}`}.
+				</p>
+			{/each}
+
+			{#each payersIn(system) as station (station.id)}
+				<p class="m-0 text-(--game-tribute)">
+					{station.name} pays you {formatCredits(tributeOf(station))} a day.
 				</p>
 			{/each}
 
@@ -1033,7 +1046,10 @@
 					style:left="{x}px"
 					style:top="{y}px"
 					aria-pressed={onRoute}
-					aria-label="{system.name}{system === current ? ', you are here' : ''}"
+					aria-label="{system.name}{system === current ? ', you are here' : ''}{payersIn(system)
+						.length
+						? ', pays you tribute'
+						: ''}"
 					onclick={() => {
 						if (travel > CLICK_SLOP) return;
 						showDetails(system);

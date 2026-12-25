@@ -46,6 +46,8 @@
 	--game-pilot: #fde047;
 	/* Where a mission wants the pilot to go, on the map. */
 	--game-mission: #f27fd6;
+	/* Systems with a station that pays the pilot tribute, on the map. */
+	--game-tribute: #b36bff;
 
 	/* The flight instruments, which are drawn on the game's canvas and read these when the game starts. */
 	--game-ink: #fff;

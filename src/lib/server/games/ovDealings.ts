@@ -8,6 +8,7 @@ import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
 import {
 	contrabandFor,
 	discountAt,
+	shipDiscountAt,
 	fineFor,
 	LAW,
 	pardonCost,
@@ -123,11 +124,12 @@ export function billFor(
 ): { cost: number; ship: boolean; refused: string | null } {
 	const old = save.ship;
 	const swapped = next.shipClass !== old.shipClass;
-	const discount = port ? discountAt(port, save.standing) : 0;
 	if (swapped) {
+		const discount = port ? shipDiscountAt(port, save) : 0;
 		const refused = port ? cantBuyShip(port, SHIPS[next.shipClass], save.licenses, save.day) : null;
 		return { cost: swapCost(old, next.shipClass, discount), ship: true, refused };
 	}
+	const discount = port ? discountAt(port, save.standing) : 0;
 	const refused = port
 		? (boughtIn(old, next)
 				.map((id) => {

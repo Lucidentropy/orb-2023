@@ -162,7 +162,7 @@ describe('Crew', () => {
 		assert.ok(crewed.heat.cooling > plain.heat.cooling);
 	});
 	test('a day pays more with a collector aboard, and counts for those in their seats', () => {
-		const save = { ...NEW_PILOT, dominated: ['orb-prime'], crew: with_({ alder: SEASONED }) };
+		const save = { ...NEW_PILOT, dominated: ['orb-station'], crew: with_({ alder: SEASONED }) };
 		const plain = paidForDay({ ...save, crew: NEW_CREW }).credits - save.credits;
 		assert.ok(plain > 0);
 		assert.equal(paidForDay(save).credits - save.credits, Math.round(plain * 1.5));

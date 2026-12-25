@@ -41,7 +41,7 @@ import { withDeeds } from '$lib/data/orbitalVelocity/deeds';
 import { isLetter, newMail, withLetter, withMail } from '$lib/data/orbitalVelocity/mail';
 import { mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
-import { discountAt, portFaction } from '$lib/data/orbitalVelocity/law';
+import { portFaction, shipDiscountAt } from '$lib/data/orbitalVelocity/law';
 import {
 	barOffersAt,
 	boardingOfferFor,
@@ -1231,7 +1231,7 @@ export const orbitalVelocity = {
 				if (!isShipClass(shipClass) || SHIPS[shipClass].special) return;
 				if (fleetFull(save.hangar))
 					return refuse(id, `You can’t own more than ${FLEET.most} ships`);
-				const cost = Math.round(shipPrice(shipClass) * (1 - discountAt(port, save.standing)));
+				const cost = Math.round(shipPrice(shipClass) * (1 - shipDiscountAt(port, save)));
 				const why =
 					cantBuyShip(port, SHIPS[shipClass], save.licenses, save.day) ??
 					cantCarry(save, newShip(shipClass)) ??

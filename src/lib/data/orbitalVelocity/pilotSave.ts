@@ -127,7 +127,11 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 			: [],
 		licenses: Array.isArray(value.licenses) ? [...new Set(value.licenses.filter(isLicense))] : [],
 		dominated: Array.isArray(value.dominated)
-			? [...new Set(value.dominated.filter((id): id is string => !!portNamed(id)))]
+			? [
+					...new Set(
+						value.dominated.filter((id): id is string => portNamed(id)?.kind === 'station')
+					)
+				]
 			: [],
 		hangar: readHangar(value.hangar, removed),
 		spares: readSpares(value.spares),

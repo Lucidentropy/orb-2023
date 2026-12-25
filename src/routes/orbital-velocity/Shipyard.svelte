@@ -25,7 +25,7 @@
 	} from '$lib/data/orbitalVelocity/hangar';
 	import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
 	import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
-	import { discountAt } from '$lib/data/orbitalVelocity/law';
+	import { shipDiscountAt } from '$lib/data/orbitalVelocity/law';
 	import {
 		cantBuyShip,
 		sellsShip,
@@ -110,7 +110,7 @@
 	const colorOf = (id: ShipMakerId) => toHex(SHIP_MAKERS[id].drive.color);
 
 	let tech = $derived(port ? techOf(port) : Infinity);
-	let discount = $derived(port ? discountAt(port, holdings.standing) : 0);
+	let discount = $derived(port ? shipDiscountAt(port, holdings) : 0);
 	/** The classes yards in this system build, unless that's all of them. */
 	let builds = $derived(port && classesNamed(systemOf(port), 'ships'));
 	let sold = $derived(

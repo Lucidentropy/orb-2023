@@ -62,7 +62,8 @@ export const CHANGELOG: Release[] = [
 			'The windows for hailing, boarding and losing your ship are smaller. What you can say or ask is a list with the prices on the right, and everything you can take off a boarded ship is in one list.',
 			'Windows come in three sizes now. Hails and other short ones are small, ports, Options and your status are medium, and the shipyard, outfitter, map and Codex take up the whole view.',
 			'Stations are up to twice the size they were, with a lot more to see up close. They have moving parts too: trams, cranes, dishes, robot arms and small craft on their rounds.',
-			'You can’t land at a station or planet while it’s behind something bigger, like Orb Station on the far side of Orb Prime. Wait for it to come back around. With a nav computer the ship waits and lands by itself. Other ships line up beside the planet until they can land.'
+			'You can’t land at a station or planet while it’s behind something bigger, like Orb Station on the far side of Orb Prime. Wait for it to come back around. With a nav computer the ship waits and lands by itself. Other ships line up beside the planet until they can land.',
+			'Demanding tribute is something for late in the game now, and only stations can be made to pay. If a planet was paying you, it has stopped. It takes a combat rating of Noted for the smallest stations and Dreaded for the best one. The defense fleets are a lot bigger, and you have to beat every wave without landing or losing power. In return stations pay 2,600 to 11,300 cr a day, more the higher their tech and the harder the fight, and take 15% off their ships for you. Their systems are purple on the map.'
 		]
 	},
 	{

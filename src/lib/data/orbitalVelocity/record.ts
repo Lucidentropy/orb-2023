@@ -36,7 +36,7 @@ export const RECORD_GROUPS: { heading: string; counts: [RecordId, string][] }[] 
 			['shipsCaptured', 'Ships captured'],
 			['shipsPlundered', 'Ships plundered'],
 			['shipsRobbed', 'Ships made to hand over cargo'],
-			['portsDominated', 'Ports made to pay tribute'],
+			['portsDominated', 'Stations made to pay tribute'],
 			['escortsLost', 'Escorts lost'],
 			['rocksBroken', 'Rocks broken'],
 			['timesDisabled', 'Times your ship lost power'],

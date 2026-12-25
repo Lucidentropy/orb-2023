@@ -368,7 +368,7 @@ export const CREW: Record<CrewId, CrewMember> = {
 		},
 		bonus: { kind: 'income', from: 0.1, to: 0.5 },
 		find: { in: 'record', count: 'portsDominated', chance: 1, sure: 1 },
-		hint: 'Works for whoever is owed the most. Make a port pay you tribute and he’ll offer his services.',
+		hint: 'Works for whoever is owed the most. Make a station pay you tribute and he’ll offer his services.',
 		quote: 'I understand this port pays you now. Allow me to make sure that it does.'
 	}
 };

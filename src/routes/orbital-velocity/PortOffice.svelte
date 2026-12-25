@@ -9,7 +9,8 @@
 		rankWith,
 		ratingOf,
 		salaryOf,
-		SALARY_CAP
+		SALARY_CAP,
+		TRIBUTE_DISCOUNT
 	} from '$lib/data/orbitalVelocity/law';
 	import {
 		LICENSE_STANDING,
@@ -58,6 +59,10 @@
 					<dt>Off ships and outfits here</dt>
 					<dd class="tabular-nums">{Math.round(discount * 100)}%</dd>
 				{/if}
+				{#if holdings.dominated.includes(port.id) && discount < TRIBUTE_DISCOUNT}
+					<dt>Off ships here, for paying you tribute</dt>
+					<dd class="tabular-nums">{Math.round(TRIBUTE_DISCOUNT * 100)}%</dd>
+				{/if}
 				<dt>Combat rating</dt>
 				<dd>{ratingOf(holdings.record).name}</dd>
 				{#if salary}
@@ -65,7 +70,11 @@
 					<dd class="tabular-nums">{formatCredits(salary)} a day</dd>
 				{/if}
 				{#if tribute}
-					<dt>Tribute from {holdings.dominated.length} ports</dt>
+					<dt>
+						Tribute from {holdings.dominated.length === 1
+							? '1 station'
+							: `${holdings.dominated.length} stations`}
+					</dt>
 					<dd class="tabular-nums">{formatCredits(tribute)} a day</dd>
 				{/if}
 			</dl>

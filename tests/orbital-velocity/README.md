@@ -37,6 +37,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `server.mjs`      | Malformed connections, editors closed on the live site, market prices while the database is down, and equipment on ships whose class has changed |
 | `licenses.mjs`    | What licenses open, earning them from missions and the wormholes that take a pass                                 |
 | `money.mjs`       | Prices paid for ships, equipment, licenses, rounds and escorts, trading, mission pay, fines, bribes and plunder   |
+| `tribute.mjs`     | Which stations can be made to pay, the rating it takes, their defenders, pay and discount, and the server’s checks |
 | `encounters.mjs`  | Stars and scoops, spare equipment, plundered equipment, effects of hits and languages                             |
 | `bar.mjs`         | Dice odds under any house rules, dice that land on the thrown faces, five different things to overhear, how long heard talk lasts, and notes |
 | `helmets.mjs`     | Random, saved and named pilots' helmets, who sees them, and models that are whole and fit the picture              |

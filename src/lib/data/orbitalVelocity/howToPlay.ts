@@ -2,7 +2,7 @@ import { CREW_IDS } from './crew';
 import { formatCredits, GOODS, MARKET, TRADE_GOODS } from './goods';
 import { FLEET } from './hangar';
 import { ESCORTS } from './hiredEscorts';
-import { RATINGS } from './law';
+import { RATINGS, TRIBUTE_DISCOUNT } from './law';
 import { MISSIONS } from './missions';
 import { JUMP_FUEL } from './outfits';
 import { REGIONS } from './regions';
@@ -237,7 +237,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Taking tribute',
-				`Once your combat rating reaches ${RATINGS[TRIBUTE.rating].name}, you can hail a port and demand money. It sends out its defense fleet, and if you beat all of it, the port pays you every day.`
+				`Something for late in the game. Once your combat rating reaches ${RATINGS[TRIBUTE.ratings[0]].name}, you can hail a small station and demand money. High tech ones only listen to better ratings. It sends out its defense fleet in waves, and landing or losing power means starting over. Beat all of it and the station pays you every day and takes ${TRIBUTE_DISCOUNT * 100}% off its ships.`
 			],
 			[
 				'Bars',
@@ -291,7 +291,7 @@ export const ESCAPE_VELOCITY: { intro: string[]; groups: Comparison[] } = {
 				],
 				[
 					'Law and piracy',
-					'Legal records, combat ratings, scans, bribes, boarding, capturing, hired escorts and demanding tribute from planets.'
+					'Legal records, combat ratings, scans, bribes, boarding, capturing, hired escorts and demanding tribute from stations.'
 				]
 			]
 		},
@@ -342,11 +342,11 @@ export const FOUR_X: { intro: string; points: [name: string, about: string][]; a
 		],
 		[
 			'Expand',
-			`A little. Up to ${TRIBUTE.most} ports can pay you tribute, but you don’t govern them. You can’t build stations, settle planets or claim space.`
+			`A little. Up to ${TRIBUTE.most} stations can pay you tribute, but you don’t govern them. You can’t build stations, settle planets or claim space.`
 		],
 		[
 			'Exploit',
-			'Some. You can trade, mine and collect money from ports. There’s no production, research or supply chain to manage.'
+			'Some. You can trade, mine and collect money from stations. There’s no production, research or supply chain to manage.'
 		],
 		[
 			'Exterminate',

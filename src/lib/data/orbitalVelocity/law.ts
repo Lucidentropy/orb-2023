@@ -223,6 +223,19 @@ export const salaryOf = ({ standing, credits }: Pick<PilotSave, 'standing' | 'cr
 export const discountAt = (port: SystemObject, standing: Standing): number =>
 	rankWith(standing, portFaction(port))?.discount ?? 0;
 
+/** The share a station that pays a pilot tribute takes off its ships. */
+export const TRIBUTE_DISCOUNT = 0.15;
+
+/**
+ * The share a port takes off its ships: for a rank or for paying tribute, whichever is more.
+ * Equipment sells back at full price, so tribute doesn't make that cheaper.
+ */
+export const shipDiscountAt = (
+	port: SystemObject,
+	{ standing, dominated }: Pick<PilotSave, 'standing' | 'dominated'>
+): number =>
+	Math.max(discountAt(port, standing), dominated.includes(port.id) ? TRIBUTE_DISCOUNT : 0);
+
 /** How a system's own faction feels about a pilot, for the port's office to say. */
 export function standingHere(system: StarSystem, standing: Standing): number {
 	return standingOf(standing, factionOf(system));

@@ -3105,6 +3105,8 @@
 						: `${blocked}. Hail it (Y) to pay for clearance`
 				);
 			if (occluded) return fliesByClick() ? flyTo(target, true) : reply(OCCLUDED);
+			if (siege) combat.callOff(`siege:${sieges}`);
+			loseSiege();
 			cloak.drop();
 			if (sendsShuttle(SHIPS[shipClass])) shuttle = { place: target, up: false, at: time.now() };
 			else {
@@ -3469,7 +3471,10 @@
 			panel = null;
 			focusGame();
 		}
-		notify(`${place.name} is sending out its defenders`, 'alert');
+		notify(
+			`${place.name} is sending out its defenders. Destroy or capture every one of them`,
+			'alert'
+		);
 	}
 
 	/** Brings out the next wave of the defenders of a port the pilot demanded tribute from. */
@@ -3504,6 +3509,13 @@
 		notify(`Wave ${siege.wave} of ${siege.waves} is beaten. ${siege.port.name} is sending another`);
 	}
 
+	/** Ends a fight for tribute, which only counts if it's won in one go. */
+	function loseSiege() {
+		if (!siege) return;
+		notify(`${siege.port.name} has held out. You’d have to start over`);
+		siege = null;
+	}
+
 	/** Why a port won't let the pilot land just now, or null if it will. */
 	function landingBlock(place: SystemObject): string | null {
 		if (cleared.get(place.id) === holdings.day || holdings.dominated.includes(place.id))
@@ -3520,6 +3532,7 @@
 		const faction = portFaction(place, system);
 		const blocked = landingBlock(place);
 		const pays = holdings.dominated.includes(place.id);
+		const fighting = siege?.port.id === place.id;
 		const options: HailOption[] = [];
 		if (blocked && !licenseMissing('ports', place.id, holdings.licenses))
 			options.push({
@@ -3536,10 +3549,10 @@
 				label: 'Stop taking tribute',
 				action: () => ask({ type: 'tribute', port: place.id, step: 'release' })
 			});
-		else
+		else if (place.kind === 'station' && !fighting)
 			options.push({
 				label: 'Demand tribute',
-				title: `It sends out ${wavesOf(place)} waves of defenders. Beat them all and it pays you ${formatCredits(tributeOf(place))} a day.`,
+				title: `It sends out ${wavesOf(place)} waves of defenders. Beat them all without landing or losing power, and it pays you ${formatCredits(tributeOf(place))} a day.`,
 				action: () => {
 					const why = cantDemand(place, holdings, ratingOf(holdings.record).level);
 					if (why && hail) hail = { ...hail, note: why };
@@ -3558,11 +3571,13 @@
 			].join(' · '),
 			text:
 				text ??
-				(pays
-					? 'Your tribute is ready, as always.'
-					: blocked
-						? 'You are not welcome here. Turn around.'
-						: `You’re clear to land. Welcome to ${place.name}.`),
+				(fighting
+					? 'You’ll have to get through all of us first.'
+					: pays
+						? 'Your tribute is ready, as always.'
+						: blocked
+							? 'You are not welcome here. Turn around.'
+							: `You’re clear to land. Welcome to ${place.name}.`),
 			note: blocked && !text ? blocked : undefined,
 			options
 		};
@@ -4962,6 +4977,7 @@
 			gateAhead = null;
 			dropCloak('The cloak drops with the power');
 			record('downed');
+			loseSiege();
 			if (!condition.breaking) notify('The hull has given out. The ship has no power', 'alert');
 		}
 		if (condition.breaking) die(dt);
@@ -7146,6 +7162,7 @@
 							missions={missionsNow}
 							notes={holdings.notes}
 							languages={holdings.languages}
+							dominated={holdings.dominated}
 							day={holdings.day}
 							pilots={online?.filter(({ id }) => id !== myId)}
 							onskip={rights.test ? jumpToEnd : undefined}
