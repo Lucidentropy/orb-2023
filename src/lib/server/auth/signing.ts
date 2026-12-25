@@ -1,14 +1,17 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
+import { DATABASE_URL } from '$env/static/private';
 
 // Without AUTH_SECRET, development signs with a key that lasts until the server restarts.
 const devKey = randomBytes(32);
 
+/** AUTH_SECRET, or in production without one, a key derived from the database URL so sign-in still works. */
 function secret(): Buffer | string {
 	if (env.AUTH_SECRET) return env.AUTH_SECRET;
 	if (dev) return devKey;
-	throw new Error('AUTH_SECRET is not set');
+	if (!DATABASE_URL) throw new Error('Set AUTH_SECRET or DATABASE_URL to sign data');
+	return Buffer.from(hkdfSync('sha256', DATABASE_URL, '', 'clanorb/signing/v1', 32));
 }
 
 function sign(payload: string): string {
