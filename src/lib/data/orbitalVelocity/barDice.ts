@@ -38,12 +38,14 @@ const undersideOf = (faces: DiceThrow): number[] =>
 /**
  * The dice game in the bar, after the gambling in EV Nova's spaceport bars. The house calls a
  * number and the throws that come closest to it win, so the rules can be as odd as they like:
- * however the dice land, this many of the 216 throws win, and 98.6% of all stakes comes back over
- * time.
+ * however the dice land, 98.6% of all stakes comes back over time.
  */
 export const GAMBLING = {
 	stakes: [100, 500, 2500, 10_000],
-	/** How many throws pay what, as times the stake, from the closest down, and how the room takes it. */
+	/**
+	 * How many of the 216 throws pay what, as times the stake, from the closest down, and how the room
+	 * takes it. Each table differs a little, by its `shift`.
+	 */
 	prizes: [
 		{
 			throws: 6,
@@ -80,6 +82,8 @@ export const GAMBLING = {
 			]
 		}
 	],
+	/** The most throws a table moves out of the second prize for two each in the third, or back. */
+	shift: 12,
 	/** How the room takes a throw that pays nothing. */
 	lost: [
 		'Someone laughs. It isn’t you.',
@@ -522,6 +526,8 @@ export interface House {
 	totals: Rule[];
 	/** The number the house called. */
 	called: number;
+	/** How many throws win each of the prizes. */
+	paid: number[];
 }
 
 const EVERY_THROW: DiceThrow[] = Array.from({ length: SIDES ** 3 }, (_, index) => [
@@ -622,11 +628,14 @@ export function houseAt(table: number): House {
 		.map((kind) => ({ kind, many: found(kinds, kind).length }))
 		.sort((a, b) => b.many - a.many)[0];
 	const called = reckon(rules, pick(EVERY_THROW), IN_A_ROW).tally;
+	const shift = number(-GAMBLING.shift, GAMBLING.shift);
+	const [best, second, third] = GAMBLING.prizes.map(({ throws }) => throws);
+	const paid = [best, second - shift, third + 2 * shift];
 	const figures = [
 		`The house has called ${count(called)}. The throws that finish nearest to it are paid.`,
 		`Three symbols come to ${average.toFixed(1)} on average before these rules. That is not a hint.`,
 		`${most.many} of the ${SYMBOLS.length} symbols are ${most.kind}, so ${most.kind} is considered normal.`,
-		`Of the ${EVERY_THROW.length} throws there are, ${GAMBLING.prizes.reduce((sum, { throws }) => sum + throws, 0)} give you something back. Which ones depends on how the dice landed.`
+		`Of the ${EVERY_THROW.length} throws there are, ${paid.reduce((sum, throws) => sum + throws, 0)} give you something back. Which ones depends on how the dice landed.`
 	];
 
 	const sections: [string, string[]][] = [
@@ -645,7 +654,7 @@ export function houseAt(table: number): House {
 			rules: texts.map((text) => ({ number: `${index + 1}.${(last += number(1, 4))}`, text }))
 		};
 	});
-	return { table, name, edition, phases, ...rules, called };
+	return { table, name, edition, phases, ...rules, called, paid };
 }
 
 export interface Settled {
@@ -715,7 +724,7 @@ export function settleDice(
 		.sort((a, b) => a.off - b.off || a.tie - b.tie)
 		.findIndex(({ mine }) => mine);
 	let upTo = 0;
-	const prize = GAMBLING.prizes.find(({ throws }) => place < (upTo += throws));
+	const prize = GAMBLING.prizes.find((_, index) => place < (upTo += house.paid[index]));
 	const reactions = prize?.reactions ?? GAMBLING.lost;
 	return {
 		pays: prize?.pays ?? 0,

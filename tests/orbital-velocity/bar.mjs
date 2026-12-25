@@ -37,11 +37,15 @@ describe('Dice in the bar', () => {
 			}
 	});
 	test('whatever the rules are and however the dice land, the house keeps a little', () => {
+		const counts = new Set();
 		for (let table = 0; table < 12; table++) {
 			const [house, landing] = [houseAt(table), landingFrom(table)];
 			const settled = throws.map((faces) => settleDice(house, faces, landing));
 			const back = settled.reduce((sum, { pays }) => sum + pays, 0);
 			assert.equal(back, 213, 'of 216 staked');
+			const paid = settled.filter(({ pays }) => pays).length;
+			assert.ok(JSON.stringify(house.phases).includes(`${paid} give you something back`));
+			counts.add(paid);
 			const off = (paid) =>
 				settled.filter(({ pays }) => paid(pays)).map(({ tally }) => Math.abs(tally - house.called));
 			const furthestWin = Math.max(...off((pays) => pays > 1));
@@ -52,6 +56,7 @@ describe('Dice in the bar', () => {
 				assert.doesNotMatch(reckoning, /undefined|NaN/);
 			}
 		}
+		assert.ok(counts.size > 3, 'tables pay different numbers of throws');
 	});
 	test('a table keeps its rules for good, and another has quite different ones', () => {
 		const wording = (table) =>
