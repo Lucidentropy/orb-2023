@@ -101,8 +101,6 @@
 	const NAMES_FROM = 0.6;
 	/** Room kept around everything, in map units. */
 	const MARGIN = 220;
-	/** How far a press can move and still count as a click, in pixels. */
-	const CLICK_SLOP = 5;
 	/** Milliseconds between updates of the live view, unless a pilot is moving between systems. */
 	const LIVE_EVERY = 1000;
 
@@ -498,13 +496,11 @@
 
 	// Dragging pans, and two fingers pinch to zoom.
 	const pointers = new Map<number, { x: number; y: number }>();
-	let travel = 0;
 
 	function onpointerdown(event: PointerEvent & { currentTarget: HTMLElement }) {
 		if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
 		event.currentTarget.setPointerCapture(event.pointerId);
 		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-		travel = 0;
 	}
 
 	function onpointermove(event: PointerEvent & { currentTarget: HTMLElement }) {
@@ -524,7 +520,6 @@
 		} else {
 			middle = { x: middle.x - (next.x - last.x) / zoom, y: middle.y - (next.y - last.y) / zoom };
 		}
-		travel += Math.hypot(next.x - last.x, next.y - last.y);
 		pointers.set(event.pointerId, next);
 	}
 
@@ -1051,7 +1046,6 @@
 						? ', pays you tribute'
 						: ''}"
 					onclick={() => {
-						if (travel > CLICK_SLOP) return;
 						showDetails(system);
 						pick(system);
 					}}
