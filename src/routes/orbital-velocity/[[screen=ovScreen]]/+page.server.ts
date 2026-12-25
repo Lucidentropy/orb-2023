@@ -10,6 +10,7 @@ import { SESSION_RULE, sessionIn } from '$lib/data/orbitalVelocity/sandbox';
 import { SANDBOX_SCREEN } from '$lib/data/orbitalVelocity/screens';
 import { isLocalhostRequest } from '$lib/server/adminAccess';
 import { getGameOptions } from '$lib/server/games/options';
+import { readLocalGuest, type LocalGuest } from '$lib/server/games/localGuest';
 import { ovRights } from '$lib/server/games/ovRights';
 import { getGameSave } from '$lib/server/games/saves';
 import type { User } from '$lib/types/auth';
@@ -31,18 +32,19 @@ async function loadAccount({ id, displayName, flags }: User) {
 		})
 	]);
 	// Null until they've started a pilot, so the game can show them how to begin.
-	return { id, name: displayName, options, pilot: readPilotSave(pilot), player: flags.OV_PLAYER ?? null };
+	return { id, name: displayName, guest: false, options, pilot: readPilotSave(pilot), player: flags.OV_PLAYER ?? null };
 }
 
 /** On the dev machine a guest can start the game too, with nothing saved, so it can be tried without logging in. */
-function localGuest({ id, displayName }: User) {
-	return { id, name: displayName, options: null, pilot: readPilotSave(null), player: null };
+function guestAccount({ id, displayName }: LocalGuest) {
+	return { id, name: displayName, guest: true, options: null, pilot: readPilotSave(null), player: null };
 }
 
 export const load: PageServerLoad = async (event) => {
 	const { cookies, depends, locals, params, url } = event;
 	depends('orbital-velocity:view');
 	const { user } = locals;
+	const guest = !isLocalhostRequest(event) ? null : user?.anonymous ? user : readLocalGuest(cookies);
 	const fillPage = cookies.get(VIEW_COOKIE) !== SMALL_VIEW;
 	const session = params.screen === SANDBOX_SCREEN ? sessionIn(url) : null;
 	if (session === undefined) error(400, SESSION_RULE);
@@ -51,12 +53,6 @@ export const load: PageServerLoad = async (event) => {
 		fillPage,
 		hideHeader: fillPage && cookies.get(HEADER_COOKIE) === HIDDEN_HEADER,
 		rights: ovRights(event),
-		account: !user
-			? null
-			: !user.anonymous
-				? await loadAccount(user)
-				: isLocalhostRequest(event)
-					? localGuest(user)
-					: null
+		account: user && !user.anonymous ? await loadAccount(user) : guest && guestAccount(guest)
 	};
 };

@@ -438,6 +438,8 @@
 		account: {
 			id: string;
 			name: string;
+			/** On the dev machine, someone playing signed out. */
+			guest: boolean;
 			options: unknown;
 			pilot: PilotSave;
 			player: boolean | null;
@@ -485,8 +487,8 @@
 	// Only for another player: the page's data also loads again when the view changes size.
 	$effect.pre(() => {
 		void accountId;
-		// Without access, options stay in the browser.
-		untrack(() => options.load(rights.play && !session ? account : null));
+		// Without access, or as a guest, options stay in the browser.
+		untrack(() => options.load(rights.play && !account?.guest && !session ? account : null));
 	});
 
 	let view: HTMLDivElement;
@@ -5303,7 +5305,9 @@
 		combat.callOff();
 		for (const { id, ships: wanted, shipsDone } of holdings.missions)
 			if (wanted && !shipsDone && questsHere.has(`target:${id}`))
-				notify(`${wanted.name} has gone, but will be in ${system.name} the next time you come here`);
+				notify(
+					`${wanted.name} has gone, but will be in ${system.name} the next time you come here`
+				);
 		leftAloneUntil = now + LEFT_ALONE * 1000;
 	}
 

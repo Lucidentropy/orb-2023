@@ -126,7 +126,7 @@ export class Beacons {
 
 	private async take(id: string, by: string): Promise<void> {
 		if (!this.apart)
-			await sql`UPDATE ov_beacons SET removed_at = now(), removed_by = ${by} WHERE id = ${id}`;
+			await sql`UPDATE ov_beacons SET removed_at = now(), removed_by = (SELECT id FROM users WHERE id = ${by}) WHERE id = ${id}`;
 		this.standing.delete(id);
 	}
 }

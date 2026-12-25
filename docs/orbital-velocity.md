@@ -15,7 +15,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 
 | Decision | Why |
 | --- | --- |
-| Identity is the site account; starting needs one | Uses the existing auth and `/api/games/token`. The hub can still give guests an account automatically, but the title screen asks for a login first. That's only checked in the browser. On the dev machine a guest can start too, with nothing saved (`localGuest` in `+page.server.ts`), so the game can be tried without logging in. |
+| Identity is the site account; starting needs one | Uses the existing auth and `/api/games/token`. On the live site a token needs an account that's allowed to play. On the dev machine someone signed out can play as a temporary guest (`$lib/server/games/localGuest.ts`), known only by a cookie: nothing about them goes in the database, and their options stay in the browser. |
 | One Node process, socket attached from the init hook | No new pm2 process or server config. Caddy passes WebSocket upgrades through as is. Expected load is 4–10 players, maybe 10+. |
 | One hub for every game | Token checks, rooms, limits and heartbeats are written once; each game only writes its own logic. |
 | Orbital Velocity is a relay for now | Clients fly their own ship and the server checks and passes on positions. No server physics until there's interaction (combat, collisions). Only the traders are flown by the server. |

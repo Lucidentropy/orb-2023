@@ -52,6 +52,7 @@ describe('Page loading and title screen', () => {
 		assert.deepEqual(data.account, {
 			id: user.id,
 			name: 'Lee',
+			guest: false,
 			options: { frameLimit: 60 },
 			pilot: readPilotSave(saved),
 			player: null

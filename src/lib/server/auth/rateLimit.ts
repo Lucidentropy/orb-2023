@@ -7,7 +7,6 @@ export const securityByUser = rateLimiter(10, 15 * MINUTE);
 export const loginByEmail = rateLimiter(8, 15 * MINUTE);
 export const providerStarts = rateLimiter(30, 15 * MINUTE);
 export const signupByIp = rateLimiter(5, 60 * MINUTE);
-export const guestByIp = rateLimiter(10, 60 * MINUTE);
 export const emailByIp = rateLimiter(10, 60 * MINUTE);
 export const emailByAddress = rateLimiter(3, 60 * MINUTE);
 
