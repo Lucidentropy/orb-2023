@@ -176,6 +176,7 @@
 	import { JumpOuts } from './jumpOuts';
 	import { Effects } from './effects/effects';
 	import { FrameStats } from './frameStats';
+	import { QualityWatch, type QualityChange } from './qualityWatch';
 	import { deviceWantsCalm, graphics, isCalm } from './graphics';
 	import { hazeOver } from './haze';
 	import { colorLeft, shipLightAt } from './lighting';
@@ -3988,6 +3989,16 @@
 		events.add(text, weight, speaker);
 	}
 
+	/** Changes the graphics preset for a player who hasn't picked one, and says so once it has settled. */
+	function fitGraphics(change: QualityChange | null) {
+		if (!change) return;
+		options.change(change.quality, false);
+		if (change.tell)
+			notify(
+				`Graphics are on ${change.name} now, as the game was running slowly. Options has more`
+			);
+	}
+
 	/** Says who has jumped in or out, once nothing covers the box that says it. */
 	function announceArrivals() {
 		if (port || menuOpen || mapOpen || (panel && panel !== 'sandbox')) return;
@@ -5923,6 +5934,7 @@
 
 		const stats = new FrameStats();
 		frameStats = stats;
+		const quality = new QualityWatch();
 		let last = performance.now();
 		/** When the next frame may be drawn, if the frame rate is limited. */
 		let due = 0;
@@ -5994,6 +6006,8 @@
 			}
 			due = now - due > gap ? now + gap : due + gap;
 			stats.begin();
+			if (options.untouched && loading === null && document.hasFocus())
+				fitGraphics(quality.frame(now, now - last));
 			const real = Math.min(0.05, (now - last) / 1000);
 			const dt = rights.edit && loading === null ? time.frame(real) : real;
 			last = now;

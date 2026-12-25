@@ -21,6 +21,8 @@ export function startingOptions(): GameOptions {
 export class PlayerOptions {
 	current = $state.raw<GameOptions>(readOptions(null));
 	failed = $state(false);
+	/** Whether the player has yet to choose any options, here or on their account. */
+	untouched = false;
 	private accountId = $state<string | null>(null);
 	signedIn = $derived(this.accountId !== null);
 	private timer: ReturnType<typeof setTimeout> | null = null;
@@ -38,11 +40,14 @@ export class PlayerOptions {
 		const stored = this.stored();
 		const unsaved = !!account && stored.unsaved === account.id;
 		const saved = unsaved ? stored.options : (account?.options ?? stored.options);
+		this.untouched = !saved;
 		this.apply(saved ? readOptions(saved) : startingOptions());
 		if (unsaved) void this.save();
 	}
 
-	change(changes: Partial<GameOptions>): void {
+	/** `chosen` is false for changes the player didn't ask for, which leaves them still to choose. */
+	change(changes: Partial<GameOptions>, chosen = true): void {
+		if (chosen) this.untouched = false;
 		this.apply({ ...this.current, ...changes });
 		const kept = this.store(this.accountId);
 		if (!this.signedIn) {
