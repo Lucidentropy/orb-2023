@@ -381,7 +381,6 @@
 			{hires}
 			{escorts}
 			{dice}
-			{preview}
 			{onaccept}
 			{onrefuse}
 			{onhire}

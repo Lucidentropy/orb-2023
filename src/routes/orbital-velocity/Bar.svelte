@@ -23,7 +23,6 @@
 		OvOutcome,
 		PilotHoldings,
 		SavedEscort,
-		ShipClass,
 		StarSystem,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
@@ -57,7 +56,6 @@
 		hires: EscortOffer[] | null;
 		escorts: SavedEscort[];
 		dice: Extract<OvOutcome, { type: 'gambled' }> | null;
-		preview: (ctx: CanvasRenderingContext2D, ship: ShipClass, size: number) => void;
 		onaccept: (id: string) => void;
 		onrefuse: (id: string) => void;
 		onhire: (id: string, keep: boolean) => void;
@@ -83,7 +81,6 @@
 		hires,
 		escorts,
 		dice,
-		preview,
 		onaccept,
 		onrefuse,
 		onhire,
@@ -284,7 +281,7 @@
 			{/key}
 		</div>
 	{:else if page === 'pilots'}
-		<Hires pilots={hires} {escorts} credits={pilot.credits} {preview} {onhire} {ondismiss} />
+		<Hires pilots={hires} {escorts} credits={pilot.credits} {onhire} {ondismiss} />
 	{:else}
 		<BarDice {table} credits={pilot.credits} {dice} {ongamble} {onsettled} />
 	{/if}

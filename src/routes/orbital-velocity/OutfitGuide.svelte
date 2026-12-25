@@ -4,14 +4,14 @@
 	import { AMMO, ammoOf } from '$lib/data/orbitalVelocity/ammo';
 	import { outfitGuide, type GuideEntry } from '$lib/data/orbitalVelocity/outfitGuide';
 	import { outfitIcon } from '$lib/data/orbitalVelocity/outfitIcons';
+	import { weaponPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { damageRate, rangeOf } from '$lib/data/orbitalVelocity/weapons';
 	import { toHex } from '$lib/orbitalVelocity/colors';
-	import type { OutfitId, Weapon } from '$lib/types/orbitalVelocity';
+	import type { Weapon } from '$lib/types/orbitalVelocity';
 	import { isCalm } from './graphics';
 	import { drawOutfitPoster } from './outfitPoster';
 	import { OutfitRange } from './outfitRange';
 	import type { Cover } from './loadingScreen.svelte';
-	import { nextFrame } from './pause';
 	import { Stage } from './stage';
 	import { SHAPES } from './ui/AmmoIcon.svelte';
 	import EntryDetails from './ui/EntryDetails.svelte';
@@ -32,11 +32,6 @@
 	const GAP = 4;
 	const BETWEEN = 9;
 	const LABEL = 88;
-	/** Pixels across the pictures of weapons are drawn, whatever size they're shown at. */
-	const PICTURE = 120;
-	/** Share of loading that comes before those pictures, and how many of them are drawn in a frame. */
-	const LOADED = 0.6;
-	const AT_ONCE = 3;
 	/** Milliseconds the pointer rests on a tile before it's shown, so crossing others on the way doesn't count. */
 	const REST = 90;
 
@@ -256,25 +251,6 @@
 		untrack(restart);
 	});
 
-	/** Draws the weapons on their tiles, a few at a time. */
-	async function drawTiles(from: OutfitRange, gone: () => boolean) {
-		const dpr = Math.min(2, window.devicePixelRatio || 1);
-		const canvases = wall.querySelectorAll<HTMLCanvasElement>('canvas[data-id]');
-		for (const [index, canvas] of canvases.entries()) {
-			const { weapon } = entries[places.get(canvas.dataset.id as OutfitId)!];
-			canvas.width = canvas.height = PICTURE * dpr;
-			const pen = canvas.getContext('2d')!;
-			pen.scale(dpr, dpr);
-			from.portrait(pen, weapon!, PICTURE);
-			canvas.classList.remove('opacity-0');
-			progress = LOADED + (1 - LOADED) * ((index + 1) / canvases.length);
-			if (index % AT_ONCE < AT_ONCE - 1) continue;
-			await nextFrame();
-			if (gone()) return;
-		}
-		progress = 1;
-	}
-
 	/** How far along the poster is, from 0 to 1, or null when none is being drawn. */
 	let printing = $state<number | null>(null);
 	/** A finished poster that the browser wouldn't open by itself. */
@@ -316,7 +292,7 @@
 				return;
 			}
 			const made = (range = new OutfitRange(stage));
-			await made.start((share) => (progress = share * LOADED));
+			await made.start((share) => (progress = share));
 			if (gone) return;
 			ready = true;
 			let last = performance.now();
@@ -328,7 +304,6 @@
 				made.step(dt);
 				draw(dt);
 			});
-			await drawTiles(made, () => gone);
 		};
 		start().catch((err) => {
 			console.error('[orbital-velocity] outfitting failed:', err);
@@ -436,7 +411,12 @@
 								onclick={() => pick(index)}
 							>
 								{#if hasModel(item)}
-									<canvas data-id={id} class="picture opacity-0" aria-hidden="true"></canvas>
+									<img
+										class="picture"
+										src={weaponPicture(item.outfit.weapon!)}
+										alt=""
+										draggable="false"
+									/>
 								{:else}
 									<svg viewBox="-6 -6 36 36" class="picture" fill="currentColor" aria-hidden="true">
 										<path d={drawingOf(item)} fill-rule="evenodd" />
@@ -571,7 +551,6 @@
 		min-height: 0;
 		flex: 1;
 		object-fit: contain;
-		transition: opacity 0.3s;
 	}
 
 	.name {
@@ -588,8 +567,7 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.tile,
-		.picture {
+		.tile {
 			transition: none;
 		}
 	}

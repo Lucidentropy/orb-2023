@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { codexSections, type CodexEntry } from '$lib/data/orbitalVelocity/codex';
 	import type { CodexEdit } from '$lib/data/orbitalVelocity/codexEdits';
+	import { weaponPicture as savedPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 	import type {
 		FactionId,
@@ -21,9 +22,6 @@
 	import WeaponTuner from './WeaponTuner.svelte';
 	import LiveryEditor from './LiveryEditor.svelte';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
-
-	/** Size of the weapon pictures on the cards, in CSS pixels. */
-	const THUMB = 80;
 
 	/** How fast weapons turn in their pictures, in radians a second. */
 	const SPIN = 0.6;
@@ -84,22 +82,6 @@
 		changed++;
 	}
 
-	function still(weapon: Weapon) {
-		return (canvas: HTMLCanvasElement) => {
-			const dpr = window.devicePixelRatio || 1;
-			canvas.width = canvas.height = Math.round(THUMB * dpr);
-			const ctx = canvas.getContext('2d')!;
-			ctx.scale(dpr, dpr);
-			// The models may still be loading, on the title screen.
-			let frame = 0;
-			const draw = () => {
-				if (!previewWeapon(ctx, weapon, THUMB, 2.3, 1.0)) frame = requestAnimationFrame(draw);
-			};
-			draw();
-			return () => cancelAnimationFrame(frame);
-		};
-	}
-
 	function turning(weapon: Weapon) {
 		return (canvas: HTMLCanvasElement) => {
 			const ctx = canvas.getContext('2d')!;
@@ -122,8 +104,13 @@
 
 {#snippet weaponThumb(entry: CodexEntry)}
 	{#if entry.weapon}
-		<canvas class="mx-auto block size-20" aria-hidden="true" {@attach still(WEAPONS[entry.weapon])}
-		></canvas>
+		<img
+			class="mx-auto block size-20"
+			src={savedPicture(entry.weapon)}
+			alt=""
+			loading="lazy"
+			draggable="false"
+		/>
 	{/if}
 {/snippet}
 

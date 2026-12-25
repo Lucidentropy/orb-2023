@@ -66,7 +66,6 @@ import { SURFACE_GLSL } from './surface';
 import { SUN_GLSL, VIEW_TILT } from './view';
 import { finishGpu, startGpu } from './gpuMeter';
 import type { Stage } from './stage';
-import { nextFrame } from './pause';
 import { buildShipInWorker } from './shipMeshes';
 import { splitMesh } from './wreckMesh';
 import { bakeOutline, CAST_GLSL, CAST_UNIFORMS, MOST_CASTERS, ShipShadows } from './shipShadows';
@@ -621,8 +620,8 @@ function onWeapon(
 /** Hull panels for each unit of a ship's model. They get larger with the ship, but less than it does. */
 const panelsFor = (length: number) => length / (10 + length * 0.024);
 
-/** Milliseconds of ship building before letting the browser draw a frame, while loading. */
-const BUILD_MS = 12;
+/** How wide a ship that isn't built yet counts as when it's shot at, against its length. */
+const UNBUILT_WIDTH = 0.45;
 
 /** Built-in retro thrusters get nozzles too, on models that don't have their own. */
 const withRetros = ({ hasRetroThrusters }: ShipFlags, fitting: OutfitId[]): OutfitId[] =>
@@ -695,6 +694,8 @@ export class ShipRenderer {
 	private uniforms: Uniforms = {};
 	/** By ship ID for those with a look of their own, and by class for the rest. */
 	private built = new Map<string, BuiltShip>();
+	/** What's being built in the background, by the same keys. */
+	private building = new Map<string, Promise<void>>();
 	private looks = new Map<string, ShipLook>();
 	private fits = new Map<string, OutfitId[]>();
 	private empty!: WebGLVertexArrayObject;
@@ -725,6 +726,8 @@ export class ShipRenderer {
 	leaning = true;
 	/** Whether ships get their full detail however small they are, for pictures rather than the game. */
 	finest = false;
+	/** Whether ships that aren't built yet are built in the background, and left out until then. */
+	lazy = false;
 	/** Whether ships cast shadows on each other, which only makes sense where they share a system. */
 	shadows = false;
 
@@ -732,7 +735,7 @@ export class ShipRenderer {
 		return this.state !== 'loading';
 	}
 
-	/** Compiles the shaders and builds the ships in `only`, or every ship. Others are built when first drawn. */
+	/** Compiles the shaders and builds the ships in `only`, or every ship. Others are built when they're first needed. */
 	async start(only?: readonly ShipClassId[]): Promise<void> {
 		await afterPaint();
 		if (this.disposed) return;
@@ -792,35 +795,56 @@ export class ShipRenderer {
 
 		this.empty = gl.createVertexArray();
 		this.shields = new Shields(gl);
-		const list = only ? only.map((id) => this.ships[id]) : Object.values(this.ships);
-		const left: ShipClass[] = [];
-		await Promise.all(
-			list.map(async (ship) => {
-				const { look, flags, stats } = ship;
-				const outfits = withRetros(flags, []);
-				const made = await buildShipInWorker({
-					ship: ship.id,
-					details: look.details,
-					colors: look.colors,
-					outfits,
-					stats
-				});
-				if (this.disposed || this.built.has(ship.id)) return;
-				if (!made) return void left.push(ship);
-				const { shape, vertices, whole } = made;
-				this.store(ship.id, look, outfits.join(), shape, vertices, whole ?? vertices);
-			})
-		);
+		const ids = only ?? (Object.keys(this.ships) as ShipClassId[]);
+		await Promise.all(ids.map((id) => this.prepare(id)));
 		if (this.disposed) return;
-		let since = performance.now();
-		for (const ship of left) {
-			this.build(ship.id, ship.look, ship, []);
-			if (performance.now() - since < BUILD_MS) continue;
-			await nextFrame();
-			if (this.disposed) return;
-			since = performance.now();
-		}
 		this.state = 'ready';
+	}
+
+	/** Whether a class is built. */
+	has(id: ShipClassId): boolean {
+		return this.built.has(id);
+	}
+
+	/** Builds a class in the background, unless it's built already. */
+	async prepare(id: ShipClassId): Promise<void> {
+		if (!this.has(id)) await this.buildLater(id, this.ships[id].look, this.ships[id], []);
+	}
+
+	/** Builds a class at once, for a picture that's only drawn one time. */
+	ensure(id: ShipClassId): void {
+		this.build(id, this.ships[id].look, this.ships[id], []);
+	}
+
+	/** Lets go of a class until it's needed again. */
+	forget(id: ShipClassId): void {
+		const built = this.built.get(id);
+		if (built) this.discard(built);
+		this.built.delete(id);
+	}
+
+	private buildLater(
+		key: string,
+		look: ShipLook,
+		ship: ShipClass,
+		fitting: OutfitId[]
+	): Promise<void> {
+		const known = this.building.get(key);
+		if (known) return known;
+		const { id, flags, stats } = ship;
+		const outfits = withRetros(flags, fitting);
+		const { details, colors } = look;
+		const work = buildShipInWorker({ ship: id, details, colors, outfits, stats }).then((made) => {
+			this.building.delete(key);
+			if (this.disposed || this.built.has(key)) return;
+			// It may have left in the meantime.
+			if (key !== id && !this.looks.has(key) && !this.fits.has(key)) return;
+			if (!made) return void this.build(key, look, ship, fitting);
+			const { shape, vertices, whole } = made;
+			this.store(key, look, outfits.join(), shape, vertices, whole ?? vertices);
+		});
+		this.building.set(key, work);
+		return work;
 	}
 
 	private buildWeapon(look: WeaponLook, colors: ShipColors, fine: boolean): WeaponMesh {
@@ -882,10 +906,21 @@ export class ShipRenderer {
 	}
 
 	private builtFor(id: string, ship: ShipClass): BuiltShip {
+		return this.build(...this.wanted(id, ship));
+	}
+
+	/** The same, or its class without what sets it apart while it's being built in the background, or null. */
+	private builtYet(id: string, ship: ShipClass): BuiltShip | null {
+		const wanted = this.wanted(id, ship);
+		if (!this.lazy || this.built.has(wanted[0])) return this.build(...wanted);
+		void this.buildLater(...wanted);
+		return this.built.get(ship.id) ?? null;
+	}
+
+	private wanted(id: string, ship: ShipClass): [string, ShipLook, ShipClass, OutfitId[]] {
 		const own = this.looks.get(id);
 		const outfits = this.fits.get(id) ?? [];
-		const key = own || outfits.length ? id : ship.id;
-		return this.build(key, own ?? ship.look, ship, outfits);
+		return [own || outfits.length ? id : ship.id, own ?? ship.look, ship, outfits];
 	}
 
 	/** The shape and mesh for a look, made again when it's replaced. */
@@ -1088,7 +1123,8 @@ export class ShipRenderer {
 		if (this.wrecks.get(id)?.dark) return;
 		const shipClass = this.ships[ship.shipClass];
 		const { stats, exhaust } = shipClass;
-		const { shape } = this.builtFor(id, shipClass);
+		const shape = this.builtYet(id, shipClass)?.shape;
+		if (!shape) return;
 		const styles = this.stylesFor(shipClass);
 		const motion = this.move(id, ship, stats.turnRate);
 		if (motion.trailsFor !== shape) {
@@ -1249,14 +1285,17 @@ export class ShipRenderer {
 	 * when the shield is down.
 	 */
 	covers(ship: ShipState, dx: number, dy: number, shielded = true): boolean {
-		const { stats, look } = this.ships[ship.shipClass];
+		const shipClass = this.ships[ship.shipClass];
+		const { stats, look } = shipClass;
 		const half = stats.length / 2;
 		const [c, s] = [Math.cos(ship.angle), Math.sin(ship.angle)];
 		const [x, y] = [(dx * c + dy * s) / half, (dx * s - dy * c) / half];
 		if (Math.abs(y) > 1.05) return false;
-		const { shell } = this.withShell(
-			this.build(ship.shipClass, look, this.ships[ship.shipClass], [])
-		);
+		if (this.lazy && !this.has(ship.shipClass)) {
+			void this.prepare(ship.shipClass);
+			return Math.hypot(x / UNBUILT_WIDTH, y) < 1;
+		}
+		const { shell } = this.withShell(this.build(ship.shipClass, look, shipClass, []));
 		const [tail, nose] = shell.ends;
 		if (!shielded) return onHull(shell.hull, x, y);
 		const { widths } = shell;
@@ -1286,7 +1325,8 @@ export class ShipRenderer {
 	cockpit(id: string, ship: ShipState): [number, number] {
 		if (this.state !== 'ready') return [0, 0];
 		const shipClass = this.ships[ship.shipClass];
-		const built = this.builtFor(id, shipClass);
+		const built = this.builtYet(id, shipClass);
+		if (!built) return [0, 0];
 		built.cockpit ??= cockpitOf(shipClass, built.shape, built.look.colors);
 		return this.spot(id, ship, built.cockpit);
 	}
@@ -1319,7 +1359,8 @@ export class ShipRenderer {
 		if (this.state !== 'ready') return;
 		const shipClass = this.ships[ship.shipClass];
 		const { stats, exhaust } = shipClass;
-		const built = this.builtFor(id, shipClass);
+		const built = this.builtYet(id, shipClass);
+		if (!built) return;
 		const { look, shape } = built;
 		const motion = this.move(id, ship, stats.turnRate);
 		const wreck = this.wrecks.get(id);

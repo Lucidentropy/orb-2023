@@ -12,14 +12,16 @@
 		label: string;
 		onpick: (item: Item) => void;
 		/** Draws an item in a square canvas `size` CSS pixels wide. */
-		picture: (ctx: CanvasRenderingContext2D, item: Item, size: number) => void;
+		picture?: (ctx: CanvasRenderingContext2D, item: Item, size: number) => void;
+		/** The address of an item's ready-made picture, for those that have one. */
+		image?: (item: Item) => string | undefined;
 		/** The line under an item's name, such as its price. */
 		note: Snippet<[Item]>;
 		/** A few words over an item's picture, such as its class. */
 		tag?: (item: Item) => string;
 	}
 
-	let { items, picked, label, onpick, picture, note, tag }: Props = $props();
+	let { items, picked, label, onpick, picture, image, note, tag }: Props = $props();
 
 	/** Draws an item the first time it scrolls into view. */
 	const drawn = (item: Item) => (canvas: HTMLCanvasElement) => {
@@ -30,7 +32,7 @@
 			canvas.width = canvas.height = Math.round(PICTURE * dpr);
 			const ctx = canvas.getContext('2d')!;
 			ctx.scale(dpr, dpr);
-			picture(ctx, item, PICTURE);
+			picture?.(ctx, item, PICTURE);
 		});
 		watcher.observe(canvas);
 		return () => watcher.disconnect();
@@ -63,6 +65,7 @@
 	{@attach sideways}
 >
 	{#each items as item (item.id)}
+		{@const src = image?.(item)}
 		<li class="m-0 w-36 shrink-0">
 			<button
 				class="game-tile game-card"
@@ -71,7 +74,11 @@
 				{@attach centered(item.id === picked)}
 			>
 				{#if tag}<span class="block text-xs text-orb-muted">{tag(item)}</span>{/if}
-				<canvas class="mx-auto block size-16" aria-hidden="true" {@attach drawn(item)}></canvas>
+				{#if src}
+					<img class="mx-auto block size-16" {src} alt="" loading="lazy" draggable="false" />
+				{:else}
+					<canvas class="mx-auto block size-16" aria-hidden="true" {@attach drawn(item)}></canvas>
+				{/if}
 				<span class="min-w-0">
 					<span class="game-text block truncate leading-tight text-white">{item.name}</span>
 					<span class="block truncate text-sm text-orb-muted">{@render note(item)}</span>

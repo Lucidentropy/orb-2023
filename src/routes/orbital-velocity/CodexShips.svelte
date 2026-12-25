@@ -5,6 +5,7 @@
 	import { MAKERS, type CodexEdit } from '$lib/data/orbitalVelocity/codexEdits';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
+	import { shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type { FactionId, ShipClass, ShipClassId } from '$lib/types/orbitalVelocity';
 	import CodexCards from './CodexCards.svelte';
@@ -13,10 +14,6 @@
 	import StatBars from './ui/StatBars.svelte';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 
-	/** Size of the pictures in the list, in CSS pixels. */
-	const TILE = 80;
-	/** The heading and camera lean of the pictures on the cards. */
-	const THREE_QUARTER = { angle: 2.3, tilt: 1.0 };
 	/** How fast the large picture turns, in radians a second. */
 	const SPIN = 0.45;
 
@@ -71,23 +68,6 @@
 		problem = '';
 	}
 
-	function picture(shown: ShipClass) {
-		return (canvas: HTMLCanvasElement) => {
-			const dpr = window.devicePixelRatio || 1;
-			canvas.width = canvas.height = Math.round(TILE * dpr);
-			const ctx = canvas.getContext('2d')!;
-			ctx.scale(dpr, dpr);
-			// The ships may still be loading, on the title screen.
-			let frame = 0;
-			const draw = () => {
-				if (!preview(ctx, shown, TILE, THREE_QUARTER.angle, 'preview', THREE_QUARTER.tilt))
-					frame = requestAnimationFrame(draw);
-			};
-			draw();
-			return () => cancelAnimationFrame(frame);
-		};
-	}
-
 	/** Keeps the large picture turning at the canvas's own size, redrawn every frame so changes show at once. */
 	function spinning(canvas: HTMLCanvasElement) {
 		const ctx = canvas.getContext('2d')!;
@@ -122,11 +102,13 @@
 </script>
 
 {#snippet shipThumb(option: CodexEntry)}
-	<canvas
+	<img
 		class="mx-auto block size-20"
-		aria-hidden="true"
-		{@attach picture(SHIPS[option.id as ShipClassId])}
-	></canvas>
+		src={shipPicture(option.id as ShipClassId)}
+		alt=""
+		loading="lazy"
+		draggable="false"
+	/>
 {/snippet}
 
 <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_30rem]">

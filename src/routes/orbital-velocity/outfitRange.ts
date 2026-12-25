@@ -25,7 +25,6 @@ import { nextFrame } from './pause';
 import { ShipRenderer, type ShipPaint, type ShownWeapon } from './shipRenderer';
 import { Shots, type SeenShip } from './shots';
 import type { Stage } from './stage';
-import { VIEW_TILT } from './view';
 
 /** Half the length of the weapon that's shown, as a share of the view's height. */
 const WEAPON_SHARE = 0.14;
@@ -200,23 +199,6 @@ export class OutfitRange {
 		];
 		let done = 0;
 		await Promise.all(parts.map((part) => part.then(() => progress(++done / parts.length))));
-	}
-
-	/** Draws a weapon on its own, in the middle of a square canvas `size` CSS pixels across. */
-	portrait(ctx: CanvasRenderingContext2D, weapon: Weapon, size: number): void {
-		const { ships, stage } = this;
-		const { length } = HOLDER.stats;
-		const scale = 0.9 * Math.min(1, 1.4 / weaponReach(weapon.look));
-		const shown: ShownWeapon = { mount: 'gun', at: [0, 0, 0], aim: 0, weapon };
-		ships.viewTilt = 1;
-		ships.leaning = false;
-		stage.print(ctx, () => {
-			stage.translate(size / 2, size / 2);
-			stage.zoom((size * 0.85) / length);
-			ships.draw('portrait', still(HOLDER.id, 0, 0, 0.7), 0, 0, PAINT.own, LIGHT, [shown], scale);
-		});
-		ships.viewTilt = VIEW_TILT;
-		ships.leaning = true;
 	}
 
 	/** Whether the shown weapon fires faster here than it does in the game. */

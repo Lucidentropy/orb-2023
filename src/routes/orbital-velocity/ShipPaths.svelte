@@ -1,15 +1,11 @@
 <script lang="ts">
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { LICENSES, shipLicenses, shipPrice } from '$lib/data/orbitalVelocity/prices';
 	import { SHIP_PATHS, type PathFact } from '$lib/data/orbitalVelocity/shipPaths';
 	import { SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
-	import type { ShipClass, ShipClassId } from '$lib/types/orbitalVelocity';
-	import { SvelteMap } from 'svelte/reactivity';
-	import { drawShipPictures } from './shipPictures';
+	import type { ShipClass } from '$lib/types/orbitalVelocity';
 	import TuneTabs from './ui/TuneTabs.svelte';
-
-	/** Size of the pictures, in CSS pixels. */
-	const PICTURE = 88;
 
 	const TABS = SHIP_PATHS.map(({ id, name }) => [id, name] as const);
 	let tab = $state<string | null>(SHIP_PATHS[0].id);
@@ -35,44 +31,9 @@
 		const [license] = shipLicenses(ship);
 		return license ? LICENSES[license].name : null;
 	}
-
-	const pictures = new SvelteMap<ShipClassId, HTMLCanvasElement>();
-
-	/** Draws every path's ships once the section is about to scroll into view. */
-	function drawn(section: HTMLElement) {
-		const stop = new AbortController();
-		const watcher = new IntersectionObserver(
-			(entries) => {
-				if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
-				watcher.disconnect();
-				const ids = [...new Set(SHIP_PATHS.flatMap(({ ships }) => ships.map(([id]) => id)))];
-				const pixels = Math.round(PICTURE * (window.devicePixelRatio || 1));
-				drawShipPictures(
-					ids,
-					pixels,
-					(id, picture) => pictures.set(id, picture),
-					stop.signal
-				).catch((err) => console.error('[orbital-velocity] path pictures failed:', err));
-			},
-			{ rootMargin: '50%' }
-		);
-		watcher.observe(section);
-		return () => {
-			watcher.disconnect();
-			stop.abort();
-		};
-	}
-
-	/** Shows a ship's picture once it's drawn. */
-	const show = (id: ShipClassId) => (canvas: HTMLCanvasElement) => {
-		const picture = pictures.get(id);
-		if (!picture) return;
-		canvas.width = canvas.height = picture.width;
-		canvas.getContext('2d')!.drawImage(picture, 0, 0);
-	};
 </script>
 
-<div class="flex flex-col gap-3" {@attach drawn}>
+<div class="flex flex-col gap-3">
 	<TuneTabs tabs={TABS} bind:tab label="Paths" sticky={false} />
 	<p class="m-0">{path.about}</p>
 	{#key path.id}
@@ -84,11 +45,13 @@
 					<span class="game-text w-4 shrink-0 text-xl leading-tight" aria-hidden="true"
 						>{at + 1}</span
 					>
-					<canvas
+					<img
 						class="block size-22 shrink-0 max-sm:size-16"
-						aria-hidden="true"
-						{@attach show(id)}
-					></canvas>
+						src={shipPicture(id)}
+						alt=""
+						loading="lazy"
+						draggable="false"
+					/>
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
 						<div class="flex flex-wrap items-baseline justify-between gap-x-4">
 							<span class="game-text text-lg leading-tight text-white">{ship.name}</span>

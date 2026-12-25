@@ -25,6 +25,7 @@
 	} from '$lib/data/orbitalVelocity/hangar';
 	import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
 	import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
+	import { PICTURES, shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { shipDiscountAt } from '$lib/data/orbitalVelocity/law';
 	import {
 		cantBuyShip,
@@ -59,10 +60,6 @@
 	import ShowStage from './ui/ShowStage.svelte';
 	import TuneTabs from './ui/TuneTabs.svelte';
 
-	/** The heading and camera lean of the pictures in the row. */
-	const THREE_QUARTER = { angle: 2.3, tilt: 1.0 };
-	/** Level with a ship, looking at its side. */
-	const SIDE: Pose = { angle: Math.PI / 2, tilt: Math.PI / 2 };
 	/** The share of its picture's size that `preview` makes a ship's length. */
 	const FILLS = 0.8;
 	/** Blocks in the bar that shows how much of the price the pilot has. */
@@ -200,7 +197,7 @@
 
 	/** Whether the ship is being compared to a person. */
 	let measuring = $state(false);
-	let sides = $derived(ship ? measure(SIDE, 160) : null);
+	let stand = $derived(ship && PICTURES.ships[ship.id]?.stand);
 
 	/** Draws the ship posed `as` onto a canvas cut to its `reach`, at `scale` pixels a unit. */
 	function print(canvas: HTMLCanvasElement, reach: Reach, scale: number, as: Pose) {
@@ -395,7 +392,7 @@
 				light={colorOf(ship.maker)}
 				length={ship.stats.length}
 				meters={ship.meters}
-				height={sides ? { above: sides.top, below: sides.bottom } : undefined}
+				height={stand}
 				paused={measuring}
 				draw={(ctx, size, angle, tilt) => preview(ctx, ship, size, angle, 'showroom', tilt)}
 				live={turning(ship)}
@@ -503,15 +500,7 @@
 					tag={({ ship: { name, shipClass } }) =>
 						name ? SHIPS[shipClass].name : `Class ${sizeClassOf(SHIPS[shipClass]).letter}`}
 					onpick={({ id }) => (keptId = id)}
-					picture={(ctx, option, size) =>
-						preview(
-							ctx,
-							SHIPS[option.ship.shipClass],
-							size,
-							THREE_QUARTER.angle,
-							'preview',
-							THREE_QUARTER.tilt
-						)}
+					image={({ ship: { shipClass } }) => shipPicture(shipClass)}
 				>
 					{#snippet note(option)}
 						{#if !option.stored}
@@ -530,8 +519,7 @@
 					label={port ? 'Ships for sale' : 'Ships'}
 					tag={(option) => `Class ${sizeClassOf(option).letter}`}
 					onpick={({ id }) => (chosen = id)}
-					picture={(ctx, option, size) =>
-						preview(ctx, option, size, THREE_QUARTER.angle, 'preview', THREE_QUARTER.tilt)}
+					image={({ id }) => shipPicture(id)}
 				>
 					{#snippet note(option)}
 						{#if option.id === current}

@@ -5454,6 +5454,7 @@
 		const state: ShipState = { ...me, angle: 0, thrust: false, boost: false };
 		const zoom = (size * 0.86) / SHIPS[shipClass].stats.length;
 		const weapons = weaponsOn(ownShip).map((weapon) => ({ ...weapon, aim: 0 }));
+		ships.ensure(shipClass);
 		stage.print(ctx, () => {
 			stage.translate(size / 2, size / 2);
 			stage.zoom(zoom);
@@ -5478,6 +5479,11 @@
 		tilt = VIEW_TILT
 	): boolean {
 		if (!stage || !ships?.ready) return false;
+		if (id === 'measured') ships.ensure(ship.id);
+		else if (!ships.has(ship.id)) {
+			void ships.prepare(ship.id);
+			return false;
+		}
 		ships.viewTilt = tilt;
 		ships.leaning = false;
 		const state: ShipState = { ...me, shipClass: ship.id, angle, thrust: false, boost: false };
@@ -5501,9 +5507,13 @@
 		tilt = VIEW_TILT
 	) {
 		if (!stage || !ships?.ready) return false;
+		const ship = SHIPS.shuttle;
+		if (!ships.has(ship.id)) {
+			void ships.prepare(ship.id);
+			return false;
+		}
 		ships.viewTilt = tilt;
 		ships.leaning = false;
-		const ship = SHIPS.shuttle;
 		const state: ShipState = { ...me, shipClass: ship.id, angle, thrust: false, boost: false };
 		const mount: MountKind = weapon.turret ? 'turret' : 'gun';
 		const shown = [{ mount, at: [0, 0, 0] as [number, number, number], aim: 0, weapon }];
@@ -6500,7 +6510,8 @@
 		ships = new ShipRenderer(stage, SHIPS);
 		const showing = new ShowroomScene(stage);
 		ships.shadows = true;
-		ships.start().catch((err) => {
+		ships.lazy = true;
+		ships.start([ownShip.shipClass]).catch((err) => {
 			console.error('[orbital-velocity] ships failed:', err);
 			trouble = "The ships couldn't be drawn. Reload the page to try again.";
 			refuseStart(trouble);
@@ -6678,7 +6689,12 @@
 					step(dt);
 					shoot(dt);
 				}
-			} else loading = scene.ready && ships.ready ? null : Math.round(scene.progress * 100) / 100;
+			} else {
+				const { shipClass } = ownShip;
+				if (ships.ready && !ships.has(shipClass)) void ships.prepare(shipClass);
+				const ready = scene.ready && ships.ready && ships.has(shipClass);
+				loading = ready ? null : Math.round(scene.progress * 100) / 100;
+			}
 			if (
 				loading === null &&
 				startWhenReady &&
@@ -7519,7 +7535,6 @@
 					{#snippet children(TestShips)}
 						<TestShips
 							ship={ownShip}
-							preview={drawPreview}
 							onpick={flyTestShip}
 							alone={!rights.edit}
 							{cycling}

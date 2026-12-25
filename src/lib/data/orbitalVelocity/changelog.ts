@@ -96,7 +96,10 @@ export const CHANGELOG: Release[] = [
 			'Rare captains and their ships turn up far less often, and so does Cap’n Hector.',
 			'Ships stay sharp while they move. They used to go blurry and sharp again several times a second.',
 			'You can tell which asteroids you can hit: they’re the bright, colorful ones. Rocks above and below you are dark and gray, and you can see your ship through the ones that pass over it.',
-			'The Petrel is a passenger ship for everyone now, between the Jitney and the Liner. It seats 150, costs 260,000 cr instead of 780,000 and has a garden under a glass roof. It’s faster, but has no guns, one turret less and a smaller hold. If you own one, anything that no longer fits goes into your storage.'
+			'The Petrel is a passenger ship for everyone now, between the Jitney and the Liner. It seats 150, costs 260,000 cr instead of 780,000 and has a garden under a glass roof. It’s faster, but has no guns, one turret less and a smaller hold. If you own one, anything that no longer fits goes into your storage.',
+			'The game opens faster. It gets your own ship ready first and the others as they turn up, instead of every ship there is.',
+			'Ships on the title screen opens faster and stays sharp however far you zoom in. Click a ship to turn it in 3D. Top and Side are gone, since the ships on the sheet are pictures now.',
+			'The rows of ships and weapons in the shipyard, the outfitter and the Codex show their pictures right away.'
 		]
 	},
 	{

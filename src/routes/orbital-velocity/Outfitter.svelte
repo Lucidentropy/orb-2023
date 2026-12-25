@@ -21,6 +21,7 @@
 	import { passengersAboard } from '$lib/data/orbitalVelocity/missions';
 	import { outfitIcon } from '$lib/data/orbitalVelocity/outfitIcons';
 	import { statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+	import { weaponPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { comesOff } from '$lib/data/orbitalVelocity/spares';
 	import {
 		cantBuyOutfit,
@@ -58,8 +59,6 @@
 
 	/** Size of the picture of the ship, in CSS pixels. */
 	const SIZE = 220;
-	/** The heading and camera lean of the pictures in the row. */
-	const THREE_QUARTER = { angle: 2.3, tilt: 1.0 };
 	/** The share of its square that a drawing of equipment fills, and how thick it is next to that. */
 	const ICON = { fills: 0.3, thick: 0.12, layers: 10 };
 	/** The same for the pictures in the row. */
@@ -668,10 +667,9 @@
 				label={OUTFIT_GROUPS[group]}
 				onpick={({ id }) => (chosen = id)}
 				tag={(outfit) => shortClassTag(outfitClass(outfit))}
-				picture={(ctx, outfit, size) =>
-					outfit.weapon && outfit.mount !== 'secondary'
-						? show(ctx, outfit, size, THREE_QUARTER.angle, THREE_QUARTER.tilt)
-						: drawIcon(ctx, outfit, size, 0, SMALL_ICON)}
+				image={({ weapon, mount }) =>
+					weapon && mount !== 'secondary' ? weaponPicture(weapon) : undefined}
+				picture={(ctx, outfit, size) => drawIcon(ctx, outfit, size, 0, SMALL_ICON)}
 			>
 				{#snippet note(outfit)}
 					{#if outfit.mount === 'secondary' && ship.mounts.includes(outfit.id)}

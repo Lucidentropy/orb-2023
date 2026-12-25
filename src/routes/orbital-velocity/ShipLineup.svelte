@@ -3,24 +3,24 @@
 	import Human from './ui/Human.svelte';
 	import HumanHeight from './HumanHeight.svelte';
 	import { reachOfPicture, type Reach } from './shipReach';
-	import Segmented from './ui/Segmented.svelte';
 	import ScreenHeader from './ui/ScreenHeader.svelte';
+	import { dev } from '$app/environment';
 	import { onMount, tick, untrack } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { codexSections } from '$lib/data/orbitalVelocity/codex';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { humanHeight, metersLong } from '$lib/data/orbitalVelocity/humanHeight';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
+	import { PICTURES, SHEET_SCALES, shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
 	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { classRange, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type { ShipClassId, ShipState } from '$lib/types/orbitalVelocity';
 	import { isCalm } from './graphics';
 	import type { Cover } from './loadingScreen.svelte';
-	import { nextFrame } from './pause';
 	import PrevNext from './ui/PrevNext.svelte';
 	import { saveCodexEdit } from './saveTuning';
-	import { loadSheet, saveSheet, sheetKey } from './shipPictureCache';
+	import { SHEET_POSE } from './shipPoses';
 	import { drawPoster, POSTER_WIDER, posterRoom } from './shipPoster';
 	import ShipSky from './ShipSky.svelte';
 	import { ShipRenderer } from './shipRenderer';
@@ -64,20 +64,6 @@
 	/** Width of the details beside the ships, and how wide the view has to be for them to fit there. */
 	const DETAILS = 400;
 	const WIDE = 900;
-	/** The heading of ships that point right. */
-	const RIGHT = Math.PI / 2;
-	/** The angles the sheet can show ships from. The camera leans by `tilt` from straight above. */
-	const ANGLES = [
-		{ id: 'top', name: 'Top', pose: { angle: RIGHT, tilt: 0 } },
-		{
-			id: 'quarter',
-			name: 'Three-quarter',
-			pose: { angle: RIGHT + (35 * Math.PI) / 180, tilt: (55 * Math.PI) / 180 }
-		},
-		{ id: 'side', name: 'Side', pose: { angle: RIGHT, tilt: Math.PI / 2 } }
-	];
-	/** Seconds the ships take to turn from one angle to another. */
-	const TURN_TIME = 1.1;
 	/** Radians a second a picked ship turns, and radians it turns for each pixel of a drag. */
 	const SPIN = 0.45;
 	const DRAG_TURN = 0.009;
@@ -93,6 +79,11 @@
 	const REST = 1.5;
 	/** How far the wheel zooms a picked ship out and in, against the size it opens at. */
 	const WHEEL_ZOOM = [0.6, 8];
+	/** How much a picture is enlarged before a sharper one takes its place, and how many load at once. */
+	const SOFTEST = 1.05;
+	const LOADING = 4;
+	/** Milliseconds to wait for the pictures before opening without them. */
+	const PATIENCE = 6000;
 
 	interface Props {
 		/** Hides the screen until it's lifted. */
@@ -118,8 +109,7 @@
 			.find(({ id }) => id === 'ships')!
 			.entries.map((entry) => ({ entry, ship: SHIPS[entry.id as ShipClassId] }))
 			.filter(
-				({ ship }) =>
-					!!(ship.escortOf ? (SHIPS[ship.escortOf] ?? ship) : ship).special === special
+				({ ship }) => !!(ship.escortOf ? (SHIPS[ship.escortOf] ?? ship) : ship).special === special
 			)
 			.sort((a, b) => a.ship.meters - b.ship.meters)
 	);
@@ -232,10 +222,7 @@
 			return y;
 		};
 
-		const most = Math.max(
-			SHEET * wider - GAP * 2,
-			...shown.map(roomFor)
-		);
+		const most = Math.max(SHEET * wider - GAP * 2, ...shown.map(roomFor));
 		let y = 0;
 		SIZE_CLASSES.forEach((sizeClass) => {
 			const { id, name } = sizeClass;
@@ -247,36 +234,6 @@
 		return { width: most + GAP * 2, height: y - BETWEEN, places, groups };
 	}
 
-	/** A sheet part of the way from one layout to another. */
-	function blend(from: Sheet, to: Sheet, share: number): Sheet {
-		const mix = (a: number, b: number) => a + (b - a) * share;
-		return {
-			width: mix(from.width, to.width),
-			height: mix(from.height, to.height),
-			places: to.places.map((place, i) => {
-				const old = from.places[i];
-				return {
-					x: mix(old.x, place.x),
-					y: mix(old.y, place.y),
-					left: mix(old.left, place.left),
-					right: mix(old.right, place.right),
-					top: mix(old.top, place.top),
-					bottom: mix(old.bottom, place.bottom),
-					room: mix(old.room, place.room)
-				};
-			}),
-			groups: to.groups.map((group, i) => {
-				const old = from.groups[i];
-				return {
-					...group,
-					x: mix(old.x, group.x),
-					y: mix(old.y, group.y),
-					width: mix(old.width, group.width)
-				};
-			})
-		};
-	}
-
 	let root: HTMLElement;
 	let width = $state(0);
 	let height = $state(0);
@@ -285,10 +242,12 @@
 	/** How far the screen is through loading, from 0 to 1, and whether it's done and showing the ships. */
 	let progress = $state(0);
 	let opened = $state(false);
-	/** Whether the ships can be drawn, which can be after the sheet opens from saved pictures. */
+	/** Whether ships can be drawn in 3D, and the picked ship once it can be. */
 	let drawable = $state(false);
-	/** Ships whose pictures were drawn in full detail, for the closest the sheet zooms. */
-	let fine: boolean[] = [];
+	let solid = $state<number | null>(null);
+	/** Ships that have their large picture up, and those it's loading for. */
+	const sharp = $state<Record<number, boolean>>({});
+	const sharpening = new Set<number>();
 	let picked = $state<number | null>(null);
 	let dragging = $state(false);
 	/** Whether the picked ship is shown from the front next to a person. */
@@ -296,20 +255,7 @@
 
 	/** The ship that's drawn live, which stays so until it lies on the sheet again. */
 	let turning = $state<number | null>(null);
-	let angle = $state.raw(ANGLES[1]);
-	/** How the ships on the sheet are posed now, which changes while they turn to another angle. */
-	let lying = untrack(() => ({ ...angle.pose }));
-	let pose = { ...lying };
-	/** Ships whose pictures don't show how they lie now, so they're drawn live instead. */
-	let stale = $state.raw<boolean[]>([]);
-	/** All the ships turning to another angle, and how far along that is from 0 to 1. */
-	let change: {
-		from: { sheet: Sheet; pose: typeof lying };
-		to: { sheet: Sheet; pose: typeof lying };
-		done: number;
-		/** The ship that stays at the same height in the view, unless the sheet is at its top. */
-		anchor: number | null;
-	} | null = null;
+	let pose = { ...SHEET_POSE };
 	/** Seconds it has turned by itself, how fast it does from 0 to 1, and seconds left before it starts again. */
 	let turned = 0;
 	let pace = 0;
@@ -406,6 +352,14 @@
 		speed = [0, 0];
 		const { x, y } = sheet.places[index];
 		goal = { x, y, zoom: zoomFor(slots[index]) };
+		void build(index);
+	}
+
+	/** Builds the picked ship in 3D. Its picture stays up until that's done. */
+	async function build(index: number) {
+		if (!drawable) return;
+		await ships!.prepare(slots[index].ship.id);
+		if (!gone && picked === index) solid = index;
 	}
 
 	/** What's in the field for the picked ship's purpose. */
@@ -445,8 +399,7 @@
 			if (key === 'Escape') {
 				if (measuring) measuring = false;
 				else close();
-			}
-			else if (key === 'ArrowRight' || key === 'ArrowLeft')
+			} else if (key === 'ArrowRight' || key === 'ArrowLeft')
 				pick((picked + ARROWS[key][0] + slots.length) % slots.length);
 			else return;
 		} else if (key in ARROWS) {
@@ -544,7 +497,6 @@
 				speed = speed.map((value) => value * Math.exp(-dt * 3));
 				if (Math.hypot(...speed) * goal.zoom < 8) speed = [0, 0];
 			}
-			turnAll(dt);
 			const open = picked !== null;
 			const goals = {
 				...goal,
@@ -558,78 +510,32 @@
 			}
 			turn(dt);
 			drawLive();
-			if (!change) refresh();
+			sharpen();
 			frame = requestAnimationFrame(move);
 		};
 		frame = requestAnimationFrame(move);
 		return () => cancelAnimationFrame(frame);
 	}
 
-	/** Turns every ship toward the angle that was chosen, moving them to their new places on the way. */
-	function turnAll(dt: number) {
-		if (!change || !sheet) return;
-		const { from, to, anchor } = change;
-		change.done = isCalm() ? 1 : Math.min(1, change.done + dt / TURN_TIME);
-		const share = 0.5 - 0.5 * Math.cos(change.done * Math.PI);
-		const before = anchor === null ? 0 : sheet.places[anchor].y;
-		sheet = change.done < 1 ? blend(from.sheet, to.sheet, share) : to.sheet;
-		lying = {
-			angle: from.pose.angle + (to.pose.angle - from.pose.angle) * share,
-			tilt: from.pose.tilt + (to.pose.tilt - from.pose.tilt) * share
-		};
-		if (picked !== null) {
-			const { x, y } = sheet.places[picked];
-			goal = { ...goal, x, y };
-		} else {
-			const moved = anchor === null ? -Infinity : sheet.places[anchor].y - before;
-			goal = within({ ...goal, y: goal.y + moved }, anchor === null);
-			view.y = anchor === null ? goal.y : view.y + moved;
+	/** Puts up the large pictures of the ships in view once the sheet is enlarged past what the usual ones have. */
+	function sharpen() {
+		if (!sheet || picked !== null) return;
+		const pixels = view.zoom * (window.devicePixelRatio || 1);
+		if (pixels < SHEET_SCALES.sheet * SOFTEST) return;
+		for (let i = 0; i < slots.length && sharpening.size < LOADING; i++) {
+			const url = shipPicture(slots[i].ship.id, 'large');
+			if (!url || sharp[i] !== undefined || sharpening.has(i) || !inView(i)) continue;
+			sharpening.add(i);
+			const image = new Image();
+			image.src = url;
+			image
+				.decode()
+				.then(
+					() => (sharp[i] = true),
+					() => (sharp[i] = false)
+				)
+				.finally(() => sharpening.delete(i));
 		}
-		if (change.done === 1) change = null;
-	}
-
-	/**
-	 * Draws a picture that's out of date again, as many as fit in a frame while loading. Zoomed in all
-	 * the way, it then redraws the ships in view one at a time in full detail.
-	 */
-	function refresh() {
-		if (!sheet || !ships?.ready) return;
-		const scale = window.devicePixelRatio || 1;
-		const until = performance.now() + (opened ? 0 : 12);
-		let index = stale.indexOf(true);
-		if (index >= 0) {
-			const drawn = new Set<number>();
-			do {
-				if (!pictures[index]) break;
-				print(pictures[index], index, sheet.places[index], scale, lying);
-				fine[index] = false;
-				drawn.add(index);
-				index = stale.findIndex((is, i) => is && !drawn.has(i));
-			} while (index >= 0 && performance.now() < until);
-			stale = stale.map((is, i) => is && !drawn.has(i));
-			if (!opened) {
-				const left = stale.filter(Boolean).length;
-				progress = 0.6 + 0.4 * (1 - left / slots.length);
-				opened = !left;
-				if (opened && angle === ANGLES[1] && !change) {
-					const reaches = sheet.places.map(({ left, right, top, bottom }) => ({
-						left,
-						right,
-						top,
-						bottom
-					}));
-					saveSheet(savedName, savedKey(), reaches, pictures);
-				}
-			}
-			return;
-		}
-		if (goal.zoom < LARGEST - 0.001 || Math.abs(view.zoom - goal.zoom) > 0.01) return;
-		const sharpen = slots.findIndex((_, i) => !fine[i] && pictures[i] && inView(i));
-		if (sharpen < 0) return;
-		ships.finest = true;
-		print(pictures[sharpen], sharpen, sheet.places[sharpen], scale * LARGEST, lying);
-		ships.finest = false;
-		fine[sharpen] = true;
 	}
 
 	/** Whether any of a ship's picture is on the screen. */
@@ -646,22 +552,26 @@
 
 	/** Moves the live ship: around by itself while it's picked, and back into place once it isn't. */
 	function turn(dt: number) {
-		if (!stage || !ships?.ready) return;
+		if (picked !== null && solid !== picked) {
+			turning = null;
+			return;
+		}
 		if (picked !== null && turning !== picked) {
-			pose = { ...lying };
-			turned = swingAt(lying.tilt);
+			pose = { ...SHEET_POSE };
+			turned = swingAt(SHEET_POSE.tilt);
 			pace = rest = 0;
 		}
 		const index = picked ?? turning;
 		if (index === null) return;
 		if (picked === null) {
 			const share = isCalm() ? 1 : 1 - Math.exp(-dt * 9);
-			const around = lying.angle - pose.angle;
+			const around = SHEET_POSE.angle - pose.angle;
 			pose.angle += (around - Math.round(around / (Math.PI * 2)) * Math.PI * 2) * share;
-			pose.tilt += (lying.tilt - pose.tilt) * share;
+			pose.tilt += (SHEET_POSE.tilt - pose.tilt) * share;
 			const off =
-				Math.abs(Math.sin((pose.angle - lying.angle) / 2)) + Math.abs(view.zoom / goal.zoom - 1);
-			if (off + Math.abs(pose.tilt - lying.tilt) < 0.02) {
+				Math.abs(Math.sin((pose.angle - SHEET_POSE.angle) / 2)) +
+				Math.abs(view.zoom / goal.zoom - 1);
+			if (off + Math.abs(pose.tilt - SHEET_POSE.tilt) < 0.02) {
 				turning = null;
 				return;
 			}
@@ -683,7 +593,6 @@
 	let screen: HTMLCanvasElement;
 	let stage: Stage | null = null;
 	let ships: ShipRenderer | null = null;
-	const pictures: HTMLCanvasElement[] = [];
 
 	/**
 	 * Draws a ship in the middle of what's being drawn, leaned as it's posed. The live one is kept
@@ -714,7 +623,7 @@
 		ships!.draw(live ? 'live' : ship.id, state, 0, 0, paint);
 	}
 
-	/** Draws a ship as it lies on the sheet, onto a canvas of its own. */
+	/** Draws a ship onto a canvas of its own. */
 	function print(
 		canvas: HTMLCanvasElement,
 		index: number,
@@ -751,32 +660,20 @@
 		return reachOfPicture(ctx, half, scale);
 	}
 
-	/** Draws the ships that are moving straight on the screen, right over their pictures. */
+	/** Draws the picked ship straight on the screen, in place of its picture. */
 	function drawLive() {
-		if (!stage || !ships?.ready || !sheet || !opened) return;
-		if (turning === null && !stale.includes(true)) return;
+		if (!stage || !sheet || turning === null) return;
 		const scale = window.devicePixelRatio || 1;
 		const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
 		if (screen.width !== w) screen.width = w;
 		if (screen.height !== h) screen.height = h;
 		stage.begin(scale);
-		const draw = (index: number, as: typeof pose, live: boolean) => {
-			const { x, y, left, right, top, bottom } = sheet!.places[index];
-			const [atX, atY] = [corner[0] + x * view.zoom, corner[1] + y * view.zoom];
-			const reach = Math.max(left, right, top, bottom) * view.zoom;
-			if (!live && (atX + reach < 0 || atX - reach > width)) return;
-			if (!live && (atY + reach < 0 || atY - reach > height)) return;
-			stage!.within(() => {
-				stage!.translate(atX, atY);
-				stage!.zoom(view.zoom);
-				if (!live && picked !== null) stage!.alpha = 0.15;
-				drawShip(slots[index], as, live);
-			});
-		};
-		stale.forEach((is, i) => {
-			if (is && i !== turning) draw(i, lying, false);
+		const { x, y } = sheet.places[turning];
+		stage.within(() => {
+			stage!.translate(corner[0] + x * view.zoom, corner[1] + y * view.zoom);
+			stage!.zoom(view.zoom);
+			drawShip(slots[turning!], pose, true);
 		});
-		if (turning !== null) draw(turning, pose, true);
 	}
 
 	/** Measures the picked ship posed `as`, with `detail` pixels to its length. */
@@ -793,76 +690,15 @@
 		ships!.finest = false;
 	}
 
-	let arranged = 0;
+	const pictures: HTMLImageElement[] = [];
 	let gone = false;
 
-	/** Lays out the sheet for an angle, then turns the ships to it. */
-	async function arrange({ pose: to }: (typeof ANGLES)[number]) {
-		const run = ++arranged;
-		const small = document.createElement('canvas');
-		small.getContext('2d', { willReadFrequently: true });
-		const reaches: Reach[] = [];
-		for (let i = 0; i < slots.length; i++) {
-			reaches.push(measure(small, i, to));
-			if (!sheet) progress = 0.2 + 0.4 * ((i + 1) / slots.length);
-			if (i % 4 === 3) await nextFrame();
-			if (gone || run !== arranged) return;
-		}
-		const laid = layOut(reaches);
-		stale = slots.map(() => true);
-		if (!sheet) {
-			sheet = laid;
-			goal = within({ x: 0, y: -Infinity, zoom: opening(laid.width) }, true);
-			Object.assign(view, goal);
-			return;
-		}
-		const atTop = goal.y <= within({ ...goal, y: -Infinity }, true).y + 1;
-		const away = ({ x, y }: Place) => Math.hypot(x - goal.x, y - goal.y);
-		const { places } = sheet;
-		const anchor = places.reduce(
-			(best, place, i) => (away(place) < away(places[best]) ? i : best),
-			0
+	/** How far a ship's picture reaches from its middle, or about how far for one that hasn't any yet. */
+	function reachOf({ ship: { id, stats } }: Slot): Reach {
+		const half = stats.length * 0.45;
+		return (
+			PICTURES.ships[id]?.reach ?? { left: half, right: half, top: half / 2, bottom: half / 2 }
 		);
-		change = {
-			from: { sheet, pose: { ...lying } },
-			to: { sheet: laid, pose: to },
-			done: 0,
-			anchor: atTop ? null : anchor
-		};
-	}
-
-	/** Which sheet is saved in the browser, and what it has to match to be used again. */
-	const savedName = untrack(() => (special ? 'special' : 'ships'));
-	const savedKey = () =>
-		sheetKey([ANGLES[1].pose, SHIP_ACCENTS, FACTIONS, slots.map(({ ship }) => ship)]);
-
-	/** Opens the sheet from pictures saved by an earlier visit, if they're still good. */
-	async function restore(): Promise<boolean> {
-		const saved = await loadSheet<Reach>(savedName, savedKey());
-		if (!saved || saved.pictures.length !== slots.length || angle !== ANGLES[1]) return false;
-		const images = await Promise.all(saved.pictures.map((blob) => createImageBitmap(blob)));
-		if (gone || sheet) return true;
-		sheet = layOut(saved.reaches);
-		stale = slots.map(() => false);
-		goal = within({ x: 0, y: -Infinity, zoom: opening(sheet.width) }, true);
-		Object.assign(view, goal);
-		await tick();
-		images.forEach((image, i) => {
-			const canvas = pictures[i];
-			canvas.width = image.width;
-			canvas.height = image.height;
-			canvas.getContext('2d')!.drawImage(image, 0, 0);
-			image.close();
-		});
-		progress = 1;
-		opened = true;
-		return true;
-	}
-
-	function look(from: (typeof ANGLES)[number]) {
-		if (from === angle) return;
-		angle = from;
-		if (ships?.ready) arrange(from).catch(failed);
 	}
 
 	function failed(err: unknown) {
@@ -874,7 +710,7 @@
 	let skyReady = $state(false);
 	let printing = $state(false);
 
-	/** Opens a PNG of every ship as it is now, in three-quarter view, in a new window. */
+	/** Opens a PNG of every ship in a new window. */
 	async function openPoster() {
 		// Opened before the drawing starts, as browsers block windows that open long after a click.
 		const opened = window.open('', '_blank');
@@ -888,10 +724,10 @@
 		opened.document.body.style.cssText = 'background:#000;color:#efe2c0;font:1.25rem sans-serif';
 		opened.document.body.textContent = 'Drawing the poster…';
 		try {
-			const { pose: as } = ANGLES[1];
+			await Promise.all(slots.map(({ ship }) => ships!.prepare(ship.id)));
 			const small = document.createElement('canvas');
 			small.getContext('2d', { willReadFrequently: true });
-			const reaches = slots.map((_, i) => measure(small, i, as));
+			const reaches = slots.map((_, i) => measure(small, i, SHEET_POSE));
 			const laid = layOut(reaches.map(posterRoom), POSTER_WIDER);
 			const blob = await drawPoster({
 				...laid,
@@ -909,7 +745,7 @@
 				print: (canvas, i, scale) => {
 					if (gone || !stage || stage.lost) throw new Error('The Ships screen was closed');
 					ships!.finest = true;
-					print(canvas, i, reaches[i], scale, as);
+					print(canvas, i, reaches[i], scale, SHEET_POSE);
 					ships!.finest = false;
 				},
 				sky: (ctx) => sky.paint(ctx)
@@ -926,22 +762,41 @@
 
 	onMount(() => {
 		root.focus({ preventScroll: true });
+		const open = async () => {
+			await tick();
+			sheet = layOut(slots.map(reachOf));
+			goal = within({ x: 0, y: -Infinity, zoom: opening(sheet.width) }, true);
+			Object.assign(view, goal);
+			await tick();
+			const shown = slots.flatMap((_, i) => (inView(i) && pictures[i] ? [pictures[i]] : []));
+			let loaded = 0;
+			const loading = shown.map((picture) =>
+				picture
+					.decode()
+					.catch(() => {})
+					.then(() => (progress = ++loaded / shown.length))
+			);
+			await Promise.race([
+				Promise.all(loading),
+				new Promise((resolve) => setTimeout(resolve, PATIENCE))
+			]);
+			progress = 1;
+			opened = true;
+		};
 		const start = async () => {
+			await open();
+			if (gone) return;
 			stage = Stage.create(screen, true);
 			if (!stage) {
 				trouble =
-					"Showing the ships needs WebGL 2, which this browser has turned off or doesn't have.";
+					"Turning the ships needs WebGL 2, which this browser has turned off or doesn't have.";
 				return;
 			}
 			ships = new ShipRenderer(stage, SHIPS);
-			progress = 0.05;
-			const restored = await restore().catch(() => false);
+			await ships.start([]);
 			if (gone) return;
-			await ships.start(slots.map(({ ship }) => ship.id));
-			if (!restored) progress = 0.2;
-			if (gone || !ships.ready) return;
 			drawable = true;
-			if (!restored || angle !== ANGLES[1]) await arrange(angle);
+			if (picked !== null) await build(picked);
 		};
 		start().catch(failed);
 		return () => {
@@ -1033,16 +888,18 @@
 								goal = within({ ...goal, x, y });
 						}}
 					>
-						<canvas
+						<img
 							class={[
-								'absolute top-0 left-1/2 max-w-none -translate-x-1/2',
-								(turning === i || stale[i]) && 'invisible'
+								'pointer-events-none absolute top-0 left-1/2 max-w-none -translate-x-1/2',
+								turning === i && 'invisible'
 							]}
 							style:width="{left + right}px"
 							style:height="{top + bottom}px"
-							aria-hidden="true"
-							{@attach (canvas) => void (pictures[i] = canvas)}
-						></canvas>
+							src={shipPicture(ship.id, sharp[i] ? 'large' : 'sheet')}
+							alt=""
+							draggable="false"
+							{@attach (picture) => void (pictures[i] = picture)}
+						/>
 						<span
 							class={[
 								'name pointer-events-none absolute left-1/2 text-lg leading-tight whitespace-nowrap',
@@ -1069,10 +926,7 @@
 		{/if}
 		<canvas
 			bind:this={screen}
-			class={[
-				'pointer-events-none absolute inset-0 size-full',
-				turning === null && !stale.includes(true) && 'invisible'
-			]}
+			class={['pointer-events-none absolute inset-0 size-full', turning === null && 'invisible']}
 			aria-hidden="true"
 		></canvas>
 	</div>
@@ -1083,12 +937,19 @@
 			(!opened
 				? 'Loading…'
 				: picked !== null
-					? 'Drag to turn the ship, scroll to zoom.'
+					? solid !== picked && !drawable
+						? 'Loading…'
+						: 'Drag to turn the ship, scroll to zoom.'
 					: 'Every ship at the size it flies at, where big ones are shrunk the most. Drag to move, scroll to zoom.')}
 		alert={!!trouble}
 		{onclose}
 	>
 		{#snippet tools()}
+			{#if dev && admin}
+				{#await import('./RebuildPictures.svelte') then { default: RebuildPictures }}
+					<RebuildPictures />
+				{/await}
+			{/if}
 			{#if onspecial}
 				<button
 					class="game-btn-secondary"
@@ -1098,7 +959,7 @@
 			{/if}
 			<button
 				class="game-btn-secondary"
-				disabled={!sheet || !drawable || !skyReady || printing}
+				disabled={!drawable || !skyReady || printing}
 				onclick={openPoster}>{printing ? 'Drawing poster…' : 'Generate poster'}</button
 			>
 		{/snippet}
@@ -1154,18 +1015,7 @@
 		</aside>
 	{/if}
 
-	{#if sheet && picked === null}
-		<div class="absolute bottom-4 left-4 z-10">
-			<Segmented
-				label="Angle"
-				options={ANGLES.map(({ id, name }) => ({ id, label: name }))}
-				value={angle.id}
-				onpick={(id) => look(ANGLES.find((option) => option.id === id)!)}
-			/>
-		</div>
-	{/if}
-
-	{#if slot && picked !== null && opened && drawable}
+	{#if slot && picked !== null && solid === picked}
 		<button
 			class={[
 				'human-height absolute z-10 flex items-end gap-3 text-base text-orb-highlight',
@@ -1278,7 +1128,7 @@
 		transition: opacity 0.25s ease;
 	}
 
-	.ship:hover canvas {
+	.ship:hover img {
 		filter: brightness(1.25);
 	}
 

@@ -2,9 +2,10 @@
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { crewHelmet } from '$lib/data/orbitalVelocity/helmets';
 	import { ESCORTS, termsOf } from '$lib/data/orbitalVelocity/hiredEscorts';
+	import { shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
-	import type { EscortOffer, SavedEscort, ShipClass } from '$lib/types/orbitalVelocity';
+	import type { EscortOffer, SavedEscort } from '$lib/types/orbitalVelocity';
 	import EntryDetails from './ui/EntryDetails.svelte';
 	import HelmetView from './ui/HelmetView.svelte';
 	import PilotShot from './ui/PilotShot.svelte';
@@ -15,28 +16,15 @@
 		/** The ships that fly with the pilot already. */
 		escorts: SavedEscort[];
 		credits: number;
-		preview: (ctx: CanvasRenderingContext2D, ship: ShipClass, size: number) => void;
 		onhire: (id: string, keep: boolean) => void;
 		ondismiss: (id: string) => void;
 	}
 
-	let { pilots, escorts, credits, preview, onhire, ondismiss }: Props = $props();
-
-	const SIZE = 120;
+	let { pilots, escorts, credits, onhire, ondismiss }: Props = $props();
 
 	let pickedId = $state<string | null>(null);
 	let picked = $derived(pilots?.find(({ id }) => id === pickedId) ?? pilots?.[0] ?? null);
 	let full = $derived(escorts.length >= ESCORTS.most);
-
-	function picture(shipClass: ShipClass) {
-		return (canvas: HTMLCanvasElement) => {
-			const dpr = window.devicePixelRatio || 1;
-			canvas.width = canvas.height = Math.round(SIZE * dpr);
-			const ctx = canvas.getContext('2d')!;
-			ctx.scale(dpr, dpr);
-			preview(ctx, shipClass, SIZE);
-		};
-	}
 
 	const jumps = (count: number) => (count === 1 ? '1 jump' : `${count} jumps`);
 </script>
@@ -79,10 +67,12 @@
 				<div class="flex flex-col items-start gap-3">
 					<div class="flex flex-col items-start gap-6 sm:flex-row">
 						<div class="flex shrink-0 items-end gap-2">
-							{#key offer.shipClass}
-								<canvas class="game-well size-30" aria-hidden="true" {@attach picture(ship)}
-								></canvas>
-							{/key}
+							<img
+								class="game-well size-30"
+								src={shipPicture(offer.shipClass)}
+								alt=""
+								draggable="false"
+							/>
 							<PilotShot
 								helmet={crewHelmet(offer.look, null, offer.shipClass)}
 								class="w-44 sm:w-52"

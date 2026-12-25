@@ -1,0 +1,59 @@
+import type { HelmetId, WeaponId, PilotHelmet, ShipClassId } from '$lib/types/orbitalVelocity';
+import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
+import { randomHelmet } from './helmets';
+import saved from './pictures.json';
+
+/** What there are ready-made pictures of, each kind in a folder of its own. */
+export const PICTURE_KINDS = ['ships', 'weapons', 'helmets'] as const;
+export type PictureKind = (typeof PICTURE_KINDS)[number];
+
+/**
+ * A `tile` is a small square that its subject fills. Ships also have a `sheet` and a `large` one
+ * for the Ships screen, where they're all at the same scale.
+ */
+export const PICTURE_SIZES = ['tile', 'sheet', 'large'] as const;
+export type PictureSize = (typeof PICTURE_SIZES)[number];
+
+/** Pixels for each unit of a ship's length. The large ones are for a sheet zoomed in all the way. */
+export const SHEET_SCALES = { sheet: 1.25, large: 3 };
+
+export const PICTURE_FOLDER = '/images/orbital-velocity/pictures';
+
+export interface SavedPicture {
+	/** Changes with the shape and paint of what's in the picture. */
+	key: string;
+	/** Changes with the picture itself, so browsers fetch a new one. */
+	version: string;
+}
+
+export interface ShipPicture extends SavedPicture {
+	/** How far the ship reaches from its middle on the sheet, in the units of its length. */
+	reach: { left: number; right: number; top: number; bottom: number };
+	/** The same from straight above, and over and under it seen from the side. */
+	stand: { around: number; above: number; below: number };
+}
+
+export interface SavedPictures {
+	ships: Partial<Record<ShipClassId, ShipPicture>>;
+	weapons: Partial<Record<WeaponId, SavedPicture>>;
+	helmets: Partial<Record<HelmetId, SavedPicture>>;
+}
+
+export const PICTURES: SavedPictures = saved;
+
+export const pictureFile = (kind: PictureKind, id: string, size: PictureSize = 'tile') =>
+	`${kind}/${id}${size === 'tile' ? '' : `-${size}`}.webp`;
+
+function urlOf(kind: PictureKind, id: string, made?: SavedPicture, size?: PictureSize) {
+	return made && `${PICTURE_FOLDER}/${pictureFile(kind, id, size)}?${made.version}`;
+}
+
+/** Undefined for a ship that no picture has been made of yet, as are the others. */
+export const shipPicture = (id: ShipClassId, size?: PictureSize) =>
+	urlOf('ships', id, PICTURES.ships[id], size);
+export const weaponPicture = (id: WeaponId) => urlOf('weapons', id, PICTURES.weapons[id]);
+export const helmetPicture = (id: HelmetId) => urlOf('helmets', id, PICTURES.helmets[id]);
+
+/** The colors a helmet has where nobody is wearing it. */
+export const helmetOnShow = (id: HelmetId): PilotHelmet =>
+	randomHelmet(seededRandom(hashText(id)), [id]);

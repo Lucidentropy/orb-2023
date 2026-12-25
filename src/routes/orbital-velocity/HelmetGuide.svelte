@@ -1,15 +1,9 @@
 <script lang="ts">
 	import { ACHIEVEMENTS, MILESTONES } from '$lib/data/orbitalVelocity/deeds';
-	import {
-		HELMETS,
-		OPEN_HELMETS,
-		randomHelmet,
-		RESERVED_HELMETS
-	} from '$lib/data/orbitalVelocity/helmets';
-	import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
+	import { HELMETS, OPEN_HELMETS, RESERVED_HELMETS } from '$lib/data/orbitalVelocity/helmets';
+	import { helmetPicture } from '$lib/data/orbitalVelocity/pictures';
 	import type { Deed, HelmetId } from '$lib/types/orbitalVelocity';
 	import GameWindow from './ui/GameWindow.svelte';
-	import HelmetView from './ui/HelmetView.svelte';
 
 	interface Props {
 		onclose: () => void;
@@ -35,8 +29,6 @@
 			RESERVED_HELMETS.map((id) => ({ id }))
 		]
 	];
-
-	const lookOf = (id: HelmetId) => randomHelmet(seededRandom(hashText(id)), [id]);
 </script>
 
 <GameWindow title="Helmets" {onclose}>
@@ -48,7 +40,13 @@
 				{#each entries as { id, deed } (id)}
 					{@const { name, about } = HELMETS[id]}
 					<li class="game-item m-0 flex items-center gap-3">
-						<HelmetView helmet={lookOf(id)} bare class="size-24 shrink-0" />
+						<img
+							class="block size-24 shrink-0"
+							src={helmetPicture(id)}
+							alt=""
+							loading="lazy"
+							draggable="false"
+						/>
 						<div class="flex min-w-0 flex-1 flex-col gap-1 leading-tight">
 							<div class="text-lg leading-tight text-white">{name}</div>
 							<div class="text-sm text-orb-muted">{about}</div>

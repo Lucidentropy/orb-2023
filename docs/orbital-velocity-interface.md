@@ -211,7 +211,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `HelmetView` | A pilot's portrait, their helmet and shoulders in 3D. `live` for the one that's being looked at or is talking, still in lists. Square, sized by its class |
 | `PilotShot` | Someone talking over the radio: their `HelmetView` in a cockpit, seen by its camera |
 | `DieFace` | One of the 18 symbols on the dice in bars |
-| `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `tag` puts a few words over each picture, such as an outfit’s class |
+| `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `image` gives the address of a ready-made picture and `picture` draws one. `tag` puts a few words over each picture, such as an outfit’s class |
 
 | Class | For |
 | --- | --- |

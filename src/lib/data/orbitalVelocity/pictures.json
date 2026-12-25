@@ -1,0 +1,2485 @@
+{
+	"ships": {
+		"shuttle": {
+			"key": "1x6s419",
+			"version": "1p6ttkj",
+			"reach": {
+				"left": 18.7775,
+				"right": 13.630000000000003,
+				"top": 12.6875,
+				"bottom": 9.207500000000003
+			},
+			"stand": {
+				"around": 18.7164215965955,
+				"above": 6.1625,
+				"below": 4.857500000000002
+			}
+		},
+		"petrel": {
+			"key": "uziyp7",
+			"version": "ojcsb3",
+			"reach": {
+				"left": 119.34,
+				"right": 85.68,
+				"top": 64.77,
+				"bottom": 53.55000000000001
+			},
+			"stand": {
+				"around": 119.20969250170786,
+				"above": 20.400000000000006,
+				"below": 13.77000000000001
+			}
+		},
+		"liner": {
+			"key": "mruos3",
+			"version": "15x4ouv",
+			"reach": {
+				"left": 353.1,
+				"right": 270.6,
+				"top": 207.90000000000003,
+				"bottom": 118.79999999999995
+			},
+			"stand": {
+				"around": 354.3681346344415,
+				"above": 122.10000000000002,
+				"below": 41.25
+			}
+		},
+		"onesie": {
+			"key": "kqrl2a",
+			"version": "c1tymz",
+			"reach": {
+				"left": 2.8499999999999996,
+				"right": 2.9000000000000004,
+				"top": 4.05,
+				"bottom": 4.65
+			},
+			"stand": {
+				"around": 4.558348651934902,
+				"above": 4.45,
+				"below": 4.725
+			}
+		},
+		"scout": {
+			"key": "1osus5p",
+			"version": "3io4aj",
+			"reach": {
+				"left": 20.585,
+				"right": 19.090000000000003,
+				"top": 11.73,
+				"bottom": 8.280000000000001
+			},
+			"stand": {
+				"around": 23.11528749820315,
+				"above": 4.715,
+				"below": 2.414999999999999
+			}
+		},
+		"courier": {
+			"key": "gygzbn",
+			"version": "cakn8v",
+			"reach": {
+				"left": 29.05,
+				"right": 28.52499999999999,
+				"top": 19.075000000000003,
+				"bottom": 12.774999999999991
+			},
+			"stand": {
+				"around": 34.47901762184714,
+				"above": 9.975000000000001,
+				"below": 3.3249999999999957
+			}
+		},
+		"fighter": {
+			"key": "g8yvkw",
+			"version": "ntwv7d",
+			"reach": {
+				"left": 23,
+				"right": 20.375,
+				"top": 19.25,
+				"bottom": 13.125
+			},
+			"stand": {
+				"around": 24.626275477003233,
+				"above": 10.25,
+				"below": 4.875
+			}
+		},
+		"heavy-fighter": {
+			"key": "1yd2xzv",
+			"version": "i4r4i",
+			"reach": {
+				"left": 33.9,
+				"right": 33.599999999999994,
+				"top": 25.35,
+				"bottom": 18.299999999999997
+			},
+			"stand": {
+				"around": 33.73459468268152,
+				"above": 12.300000000000004,
+				"below": 5.25
+			}
+		},
+		"gunboat": {
+			"key": "1tnu69y",
+			"version": "1js66s7",
+			"reach": {
+				"left": 33.28,
+				"right": 30.560000000000002,
+				"top": 23.84,
+				"bottom": 19.36
+			},
+			"stand": {
+				"around": 33.53716584732742,
+				"above": 9.920000000000002,
+				"below": 4.640000000000001
+			}
+		},
+		"miner": {
+			"key": "1aj92ch",
+			"version": "1fh17v4",
+			"reach": {
+				"left": 46.8,
+				"right": 45.599999999999994,
+				"top": 28.080000000000005,
+				"bottom": 29.279999999999987
+			},
+			"stand": {
+				"around": 49.20117645645374,
+				"above": 19.440000000000005,
+				"below": 18.47999999999999
+			}
+		},
+		"light-freighter": {
+			"key": "1b4a7zt",
+			"version": "1x4b4y9",
+			"reach": {
+				"left": 67.275,
+				"right": 53.1875,
+				"top": 38.2375,
+				"bottom": 31.049999999999997
+			},
+			"stand": {
+				"around": 70.46400626277999,
+				"above": 25.5875,
+				"below": 13.512500000000003
+			}
+		},
+		"kestrel": {
+			"key": "2t4izg",
+			"version": "1mpnshj",
+			"reach": {
+				"left": 38.8,
+				"right": 33.2,
+				"top": 26,
+				"bottom": 13.599999999999994
+			},
+			"stand": {
+				"around": 41.801923032475315,
+				"above": 10.399999999999999,
+				"below": 10.400000000000006
+			}
+		},
+		"lighter": {
+			"key": "my4v2a",
+			"version": "dmhx2c",
+			"reach": {
+				"left": 44.64,
+				"right": 39.292500000000004,
+				"top": 36.735,
+				"bottom": 19.995000000000005
+			},
+			"stand": {
+				"around": 46.25810510194298,
+				"above": 20.924999999999997,
+				"below": 8.137500000000003
+			}
+		},
+		"moth": {
+			"key": "1kuy6g6",
+			"version": "1daydrq",
+			"reach": {
+				"left": 91.69,
+				"right": 91.2575,
+				"top": 51.03500000000001,
+				"bottom": 52.764999999999986
+			},
+			"stand": {
+				"around": 93.27807191918201,
+				"above": 25.517500000000013,
+				"below": 16.86749999999998
+			}
+		},
+		"puffin": {
+			"key": "oc2ofp",
+			"version": "1ep9ww4",
+			"reach": {
+				"left": 41.5425,
+				"right": 37.62750000000001,
+				"top": 28.71,
+				"bottom": 20.66250000000001
+			},
+			"stand": {
+				"around": 44.52988906897258,
+				"above": 20.662499999999994,
+				"below": 12.615000000000009
+			}
+		},
+		"clipper": {
+			"key": "1g06cxr",
+			"version": "xyakdf",
+			"reach": {
+				"left": 65.785,
+				"right": 48.379999999999995,
+				"top": 36.58,
+				"bottom": 22.715000000000003
+			},
+			"stand": {
+				"around": 66.26230345405973,
+				"above": 23.599999999999994,
+				"below": 8.850000000000009
+			}
+		},
+		"blockade-runner": {
+			"key": "11z9opu",
+			"version": "wgcon4",
+			"reach": {
+				"left": 57.42,
+				"right": 47.27000000000001,
+				"top": 34.22,
+				"bottom": 25.230000000000004
+			},
+			"stand": {
+				"around": 57.42294408657759,
+				"above": 21.17,
+				"below": 8.990000000000009
+			}
+		},
+		"corvette": {
+			"key": "ttflie",
+			"version": "1b37bz0",
+			"reach": {
+				"left": 63.745000000000005,
+				"right": 63.745000000000005,
+				"top": 32.025,
+				"bottom": 32.63499999999999
+			},
+			"stand": {
+				"around": 68.02599009908226,
+				"above": 24.400000000000006,
+				"below": 9.454999999999998
+			}
+		},
+		"lancet": {
+			"key": "1v8p4v4",
+			"version": "zpzbjm",
+			"reach": {
+				"left": 89.65,
+				"right": 69.275,
+				"top": 62.347500000000004,
+				"bottom": 31.377499999999998
+			},
+			"stand": {
+				"around": 89.57088388037997,
+				"above": 18.337500000000006,
+				"below": 12.632499999999993
+			}
+		},
+		"nacre": {
+			"key": "1gf7rue",
+			"version": "14zw3ak",
+			"reach": {
+				"left": 70.195,
+				"right": 59.07500000000002,
+				"top": 38.57249999999999,
+				"bottom": 29.537499999999994
+			},
+			"stand": {
+				"around": 73.95272506079307,
+				"above": 24.325000000000003,
+				"below": 11.120000000000005
+			}
+		},
+		"tanker": {
+			"key": "hfwlyd",
+			"version": "1cwjgoj",
+			"reach": {
+				"left": 113.85,
+				"right": 96.25,
+				"top": 74.25,
+				"bottom": 50.05000000000001
+			},
+			"stand": {
+				"around": 124.86946750207709,
+				"above": 50.599999999999994,
+				"below": 35.75
+			}
+		},
+		"heavy-freighter": {
+			"key": "18vnky4",
+			"version": "55aje9",
+			"reach": {
+				"left": 129.6,
+				"right": 106.19999999999999,
+				"top": 87,
+				"bottom": 61.19999999999999
+			},
+			"stand": {
+				"around": 136.1322839769182,
+				"above": 61.80000000000001,
+				"below": 24.599999999999994
+			}
+		},
+		"grizzly": {
+			"key": "6gyvv3",
+			"version": "w3cgek",
+			"reach": {
+				"left": 106.425,
+				"right": 112.875,
+				"top": 56.974999999999994,
+				"bottom": 69.875
+			},
+			"stand": {
+				"around": 116.42454427695964,
+				"above": 49.9875,
+				"below": 24.1875
+			}
+		},
+		"pathfinder": {
+			"key": "1g375ei",
+			"version": "ws9d8d",
+			"reach": {
+				"left": 108.9,
+				"right": 96.25,
+				"top": 77,
+				"bottom": 46.75
+			},
+			"stand": {
+				"around": 113.9580795181719,
+				"above": 60.5,
+				"below": 60.5
+			}
+		},
+		"destroyer": {
+			"key": "z99qc2",
+			"version": "1nqa93g",
+			"reach": {
+				"left": 125.4,
+				"right": 106.69999999999999,
+				"top": 86.89999999999999,
+				"bottom": 64.35
+			},
+			"stand": {
+				"around": 125.45934712822736,
+				"above": 61.05,
+				"below": 37.400000000000006
+			}
+		},
+		"bulk-hauler": {
+			"key": "1yglya1",
+			"version": "a35s39",
+			"reach": {
+				"left": 228.85,
+				"right": 202.39999999999998,
+				"top": 133.4,
+				"bottom": 125.35000000000002
+			},
+			"stand": {
+				"around": 250.74239271259847,
+				"above": 93.15,
+				"below": 90.85000000000002
+			}
+		},
+		"longhaul": {
+			"key": "mjsply",
+			"version": "yltjbk",
+			"reach": {
+				"left": 291.2,
+				"right": 272,
+				"top": 200,
+				"bottom": 225.60000000000002
+			},
+			"stand": {
+				"around": 321.99975031201257,
+				"above": 131.2,
+				"below": 156.79999999999995
+			}
+		},
+		"battlecruiser": {
+			"key": "zjz3up",
+			"version": "16nfw2p",
+			"reach": {
+				"left": 218.4,
+				"right": 199.19999999999993,
+				"top": 116.4,
+				"bottom": 114
+			},
+			"stand": {
+				"around": 242.9218235906721,
+				"above": 72,
+				"below": 42
+			}
+		},
+		"cruiser": {
+			"key": "m1naty",
+			"version": "16ldw82",
+			"reach": {
+				"left": 186.15,
+				"right": 142.8,
+				"top": 99.45000000000002,
+				"bottom": 75.64999999999998
+			},
+			"stand": {
+				"around": 196.18362485757538,
+				"above": 68.85,
+				"below": 42.5
+			}
+		},
+		"sounding": {
+			"key": "lg9cb5",
+			"version": "1i33rbr",
+			"reach": {
+				"left": 180.79,
+				"right": 167.365,
+				"top": 99.345,
+				"bottom": 84.13
+			},
+			"stand": {
+				"around": 188.56563762080634,
+				"above": 68.01999999999998,
+				"below": 24.16500000000002
+			}
+		},
+		"waybill": {
+			"key": "1oh4dh9",
+			"version": "3xsa5v",
+			"reach": {
+				"left": 216.16000000000003,
+				"right": 218.39999999999998,
+				"top": 120.96000000000001,
+				"bottom": 142.23999999999995
+			},
+			"stand": {
+				"around": 229.0338082697053,
+				"above": 76.16000000000003,
+				"below": 51.51999999999998
+			}
+		},
+		"overburden": {
+			"key": "1oq2ati",
+			"version": "1p7p5j9",
+			"reach": {
+				"left": 288.4,
+				"right": 289.79999999999995,
+				"top": 168,
+				"bottom": 152.60000000000002
+			},
+			"stand": {
+				"around": 302.1785231694577,
+				"above": 106.40000000000003,
+				"below": 56
+			}
+		},
+		"mantle": {
+			"key": "4f2jts",
+			"version": "4u75jm",
+			"reach": {
+				"left": 238.07999999999998,
+				"right": 209.56000000000006,
+				"top": 125.23999999999998,
+				"bottom": 105.40000000000003
+			},
+			"stand": {
+				"around": 251.7691040977076,
+				"above": 81.83999999999997,
+				"below": 44.64000000000004
+			}
+		},
+		"caliper": {
+			"key": "bndc1o",
+			"version": "fzd0g7",
+			"reach": {
+				"left": 169.91250000000002,
+				"right": 161.28749999999997,
+				"top": 111.26250000000002,
+				"bottom": 75.03749999999997
+			},
+			"stand": {
+				"around": 175.50543930760557,
+				"above": 66.4125,
+				"below": 30.1875
+			}
+		},
+		"dreadnought": {
+			"key": "1b2eh6j",
+			"version": "13nvhq6",
+			"reach": {
+				"left": 492.5,
+				"right": 440,
+				"top": 270,
+				"bottom": 217.5
+			},
+			"stand": {
+				"around": 529.4013190342191,
+				"above": 155,
+				"below": 95
+			}
+		},
+		"anvil": {
+			"key": "w1apsx",
+			"version": "6dp1g6",
+			"reach": {
+				"left": 502.5,
+				"right": 415,
+				"top": 280,
+				"bottom": 230
+			},
+			"stand": {
+				"around": 519.5348150753487,
+				"above": 165,
+				"below": 82.5
+			}
+		},
+		"breakwater": {
+			"key": "p5gkz2",
+			"version": "snkon3",
+			"reach": {
+				"left": 660.8,
+				"right": 610.3999999999999,
+				"top": 526.4000000000001,
+				"bottom": 347.20000000000005
+			},
+			"stand": {
+				"around": 806.4048780339751,
+				"above": 319.20000000000005,
+				"below": 140
+			}
+		},
+		"spearhead": {
+			"key": "45ztc6",
+			"version": "1tzue79",
+			"reach": {
+				"left": 936,
+				"right": 747,
+				"top": 499.5,
+				"bottom": 382.5
+			},
+			"stand": {
+				"around": 987.3148350528701,
+				"above": 364.5,
+				"below": 252
+			}
+		},
+		"dinghy": {
+			"key": "159walu",
+			"version": "3ssjkq",
+			"reach": {
+				"left": 9,
+				"right": 9,
+				"top": 7.35,
+				"bottom": 6.199999999999999
+			},
+			"stand": {
+				"around": 10.00314020799466,
+				"above": 7.15,
+				"below": 3.9499999999999993
+			}
+		},
+		"jitney": {
+			"key": "kn65vh",
+			"version": "992gav",
+			"reach": {
+				"left": 29.54,
+				"right": 23.659999999999997,
+				"top": 16.1,
+				"bottom": 12.739999999999995
+			},
+			"stand": {
+				"around": 29.8862938868021,
+				"above": 7.420000000000002,
+				"below": 5.18
+			}
+		},
+		"handcart": {
+			"key": "1xnn3bm",
+			"version": "1lkq4hy",
+			"reach": {
+				"left": 38.480000000000004,
+				"right": 33.67,
+				"top": 20.35,
+				"bottom": 19.24000000000001
+			},
+			"stand": {
+				"around": 40.38793055238635,
+				"above": 12.024999999999999,
+				"below": 7.399999999999999
+			}
+		},
+		"doorstop": {
+			"key": "edzgeu",
+			"version": "1sy2zxy",
+			"reach": {
+				"left": 20,
+				"right": 16.700000000000003,
+				"top": 16.3,
+				"bottom": 9.100000000000001
+			},
+			"stand": {
+				"around": 22.705530296810117,
+				"above": 8.100000000000001,
+				"below": 5
+			}
+		},
+		"azimuth": {
+			"key": "13i2tb5",
+			"version": "vm042c",
+			"reach": {
+				"left": 22.655,
+				"right": 18.975,
+				"top": 16.445,
+				"bottom": 7.82
+			},
+			"stand": {
+				"around": 23.582045510673044,
+				"above": 8.395,
+				"below": 2.760000000000005
+			}
+		},
+		"zenith": {
+			"key": "bw3irz",
+			"version": "xxn5sk",
+			"reach": {
+				"left": 31.65,
+				"right": 24.599999999999994,
+				"top": 21.3,
+				"bottom": 10.199999999999996
+			},
+			"stand": {
+				"around": 32.419180342859654,
+				"above": 10.050000000000004,
+				"below": 3.5999999999999943
+			}
+		},
+		"picket": {
+			"key": "1cfd9j3",
+			"version": "t1vl6v",
+			"reach": {
+				"left": 19.634999999999998,
+				"right": 17.22,
+				"top": 15.329999999999998,
+				"bottom": 7.979999999999997
+			},
+			"stand": {
+				"around": 22.026626308282882,
+				"above": 8.925,
+				"below": 4.619999999999997
+			}
+		},
+		"sledge": {
+			"key": "1w96pzo",
+			"version": "1rieng7",
+			"reach": {
+				"left": 47.74,
+				"right": 36.739999999999995,
+				"top": 32.120000000000005,
+				"bottom": 23.099999999999994
+			},
+			"stand": {
+				"around": 48.4923316196763,
+				"above": 16.060000000000002,
+				"below": 9.459999999999994
+			}
+		},
+		"bailiff": {
+			"key": "n9hxar",
+			"version": "oalctx",
+			"reach": {
+				"left": 55.44,
+				"right": 46.47999999999999,
+				"top": 31.36,
+				"bottom": 22.11999999999999
+			},
+			"stand": {
+				"around": 57.07308408600469,
+				"above": 19.320000000000007,
+				"below": 9.239999999999995
+			}
+		},
+		"transit": {
+			"key": "72p4ze",
+			"version": "13ao09l",
+			"reach": {
+				"left": 65.72,
+				"right": 51.46000000000001,
+				"top": 46.5,
+				"bottom": 25.110000000000014
+			},
+			"stand": {
+				"around": 65.98392252637268,
+				"above": 23.25,
+				"below": 11.16000000000001
+			}
+		},
+		"sextant": {
+			"key": "h7701q",
+			"version": "8bjjhg",
+			"reach": {
+				"left": 77.69999999999999,
+				"right": 65.12,
+				"top": 53.65,
+				"bottom": 33.30000000000001
+			},
+			"stand": {
+				"around": 78.74015758565247,
+				"above": 25.53,
+				"below": 12.210000000000008
+			}
+		},
+		"chandler": {
+			"key": "fkdj2l",
+			"version": "h9clv5",
+			"reach": {
+				"left": 109.675,
+				"right": 89.17500000000001,
+				"top": 69.1875,
+				"bottom": 49.712500000000006
+			},
+			"stand": {
+				"around": 115.99343254407846,
+				"above": 55.8625,
+				"below": 24.599999999999994
+			}
+		},
+		"warden": {
+			"key": "11m8q2c",
+			"version": "1bbkwn",
+			"reach": {
+				"left": 135.8125,
+				"right": 109.97499999999997,
+				"top": 71.55000000000001,
+				"bottom": 50.349999999999994
+			},
+			"stand": {
+				"around": 138.9410261031155,
+				"above": 55.650000000000006,
+				"below": 21.19999999999999
+			}
+		},
+		"drover": {
+			"key": "15sfi9c",
+			"version": "1orwig0",
+			"reach": {
+				"left": 155.875,
+				"right": 120.34999999999997,
+				"top": 89.17500000000001,
+				"bottom": 54.375
+			},
+			"stand": {
+				"around": 155.0410413728916,
+				"above": 54.375,
+				"below": 15.949999999999989
+			}
+		},
+		"mortar": {
+			"key": "1rbzv6v",
+			"version": "x2oj9t",
+			"reach": {
+				"left": 182.85000000000002,
+				"right": 155.25,
+				"top": 97.4625,
+				"bottom": 100.91249999999997
+			},
+			"stand": {
+				"around": 186.25987938075068,
+				"above": 85.38750000000002,
+				"below": 45.71249999999998
+			}
+		},
+		"caravan": {
+			"key": "1jjinv9",
+			"version": "haevob",
+			"reach": {
+				"left": 223.25,
+				"right": 198.57500000000005,
+				"top": 143.35,
+				"bottom": 117.5
+			},
+			"stand": {
+				"around": 242.90822718443152,
+				"above": 110.44999999999999,
+				"below": 58.75
+			}
+		},
+		"crucible": {
+			"key": "111lf29",
+			"version": "dx2ky0",
+			"reach": {
+				"left": 327.75,
+				"right": 288.07499999999993,
+				"top": 174.22500000000002,
+				"bottom": 143.17499999999995
+			},
+			"stand": {
+				"around": 350.5206824919139,
+				"above": 141.45,
+				"below": 55.19999999999993
+			}
+		},
+		"nutcracker": {
+			"key": "1seb6h4",
+			"version": "1imajy7",
+			"reach": {
+				"left": 249.75,
+				"right": 244.35000000000002,
+				"top": 148.5,
+				"bottom": 144.45000000000005
+			},
+			"stand": {
+				"around": 277.1533810525172,
+				"above": 89.09999999999997,
+				"below": 55.35000000000002
+			}
+		},
+		"truncheon": {
+			"key": "1n8twb",
+			"version": "103n8ap",
+			"reach": {
+				"left": 54.86,
+				"right": 42.64,
+				"top": 22.880000000000003,
+				"bottom": 29.64
+			},
+			"stand": {
+				"around": 54.61492617969414,
+				"above": 15.86,
+				"below": 15.86
+			}
+		},
+		"bellwether": {
+			"key": "jlvdk1",
+			"version": "rbu3w3",
+			"reach": {
+				"left": 173.6,
+				"right": 131.2,
+				"top": 76.80000000000001,
+				"bottom": 93.60000000000002
+			},
+			"stand": {
+				"around": 175.03478412762473,
+				"above": 57.599999999999994,
+				"below": 50.39999999999998
+			}
+		},
+		"threshold": {
+			"key": "1tsd43b",
+			"version": "z02a7s",
+			"reach": {
+				"left": 181.35000000000002,
+				"right": 167.245,
+				"top": 103.77250000000001,
+				"bottom": 73.54749999999996
+			},
+			"stand": {
+				"around": 213.12154545963003,
+				"above": 63.4725,
+				"below": 57.42750000000001
+			}
+		},
+		"late-show": {
+			"key": "1y1r0ka",
+			"version": "1y7x5uy",
+			"reach": {
+				"left": 115.9,
+				"right": 117.73000000000002,
+				"top": 68.93,
+				"bottom": 70.15
+			},
+			"stand": {
+				"around": 125.39190774306986,
+				"above": 42.09,
+				"below": 29.28
+			}
+		},
+		"freelancer": {
+			"key": "sujcl",
+			"version": "15rs4z6",
+			"reach": {
+				"left": 17.29,
+				"right": 11.244999999999997,
+				"top": 14.365,
+				"bottom": 11.114999999999998
+			},
+			"stand": {
+				"around": 17.34534504863835,
+				"above": 5.98,
+				"below": 7.995000000000001
+			}
+		},
+		"night-dial": {
+			"key": "1g108zr",
+			"version": "4uizyx",
+			"reach": {
+				"left": 124.63,
+				"right": 124.63,
+				"top": 79.86,
+				"bottom": 70.785
+			},
+			"stand": {
+				"around": 127.79464944129691,
+				"above": 47.19,
+				"below": 22.38499999999999
+			}
+		},
+		"rock-auger": {
+			"key": "96k6ee",
+			"version": "is3cog",
+			"reach": {
+				"left": 214.935,
+				"right": 200.44499999999994,
+				"top": 105.05250000000001,
+				"bottom": 84.52499999999998
+			},
+			"stand": {
+				"around": 254.85436481652002,
+				"above": 99.01499999999999,
+				"below": 44.67749999999995
+			}
+		},
+		"switchback": {
+			"key": "1i6zvwa",
+			"version": "1mqne5f",
+			"reach": {
+				"left": 56.12,
+				"right": 52.46000000000001,
+				"top": 30.805,
+				"bottom": 31.72
+			},
+			"stand": {
+				"around": 63.17126380659184,
+				"above": 16.47,
+				"below": 16.77499999999999
+			}
+		},
+		"afterlight": {
+			"key": "1ajt5so",
+			"version": "1ca1q2g",
+			"reach": {
+				"left": 156.555,
+				"right": 124.21500000000003,
+				"top": 85.995,
+				"bottom": 69.09000000000003
+			},
+			"stand": {
+				"around": 158.64885626347046,
+				"above": 20.579999999999984,
+				"below": 20.580000000000013
+			}
+		},
+		"red-kite": {
+			"key": "c18y1o",
+			"version": "1l4xteh",
+			"reach": {
+				"left": 31.52,
+				"right": 27.040000000000006,
+				"top": 18.24,
+				"bottom": 11.520000000000003
+			},
+			"stand": {
+				"around": 32.329948709937355,
+				"above": 8.32,
+				"below": 3.8400000000000034
+			}
+		},
+		"iron-squall": {
+			"key": "lod2l2",
+			"version": "16n1xj8",
+			"reach": {
+				"left": 53.53,
+				"right": 45.197500000000005,
+				"top": 27.269999999999996,
+				"bottom": 23.4825
+			},
+			"stand": {
+				"around": 54.4277269261514,
+				"above": 12.119999999999997,
+				"below": 13.887500000000003
+			}
+		},
+		"piggyback": {
+			"key": "b65pyr",
+			"version": "tgt4ua",
+			"reach": {
+				"left": 68.4575,
+				"right": 57.337500000000006,
+				"top": 44.8275,
+				"bottom": 23.63000000000001
+			},
+			"stand": {
+				"around": 71.59855968510222,
+				"above": 20.502499999999998,
+				"below": 8.340000000000003
+			}
+		},
+		"blue-sound": {
+			"key": "6vwbfm",
+			"version": "59w528",
+			"reach": {
+				"left": 438.96,
+				"right": 401.20000000000005,
+				"top": 217.12,
+				"bottom": 205.32000000000005
+			},
+			"stand": {
+				"around": 485.35347407599625,
+				"above": 184.07999999999993,
+				"below": 82.60000000000002
+			}
+		},
+		"rose-arc": {
+			"key": "1d6ssfk",
+			"version": "1ee3jfk",
+			"reach": {
+				"left": 53.760000000000005,
+				"right": 47.03999999999999,
+				"top": 30.520000000000003,
+				"bottom": 24.919999999999987
+			},
+			"stand": {
+				"around": 55.03199357101073,
+				"above": 14.280000000000001,
+				"below": 18.47999999999999
+			}
+		},
+		"reprieve": {
+			"key": "14irsgz",
+			"version": "xbmzx2",
+			"reach": {
+				"left": 218.855,
+				"right": 265.475,
+				"top": 165.76,
+				"bottom": 174.82500000000005
+			},
+			"stand": {
+				"around": 275.34894473533853,
+				"above": 137.27,
+				"below": 85.46999999999997
+			}
+		},
+		"sun-streak": {
+			"key": "lq277p",
+			"version": "2xfk28",
+			"reach": {
+				"left": 59.690000000000005,
+				"right": 52.704999999999984,
+				"top": 35.24250000000001,
+				"bottom": 22.54249999999999
+			},
+			"stand": {
+				"around": 66.06760289915903,
+				"above": 20.637500000000003,
+				"below": 9.207499999999996
+			}
+		},
+		"last-watch": {
+			"key": "1tuy09w",
+			"version": "khkura",
+			"reach": {
+				"left": 39.405,
+				"right": 30.352500000000006,
+				"top": 28.044999999999998,
+				"bottom": 20.057500000000005
+			},
+			"stand": {
+				"around": 39.9509687008815,
+				"above": 12.07,
+				"below": 11.537500000000009
+			}
+		},
+		"skylark": {
+			"key": "qgzoaa",
+			"version": "fxxql4",
+			"reach": {
+				"left": 37.4325,
+				"right": 30.015,
+				"top": 23.9775,
+				"bottom": 13.799999999999997
+			},
+			"stand": {
+				"around": 37.60539746332763,
+				"above": 9.659999999999997,
+				"below": 7.935000000000002
+			}
+		},
+		"long-exposure": {
+			"key": "ae2se",
+			"version": "7c3el8",
+			"reach": {
+				"left": 205.435,
+				"right": 190.68000000000006,
+				"top": 106.69,
+				"bottom": 167.98000000000002
+			},
+			"stand": {
+				"around": 234.95601915781654,
+				"above": 147.54999999999998,
+				"below": 129.39000000000004
+			}
+		},
+		"cleft": {
+			"key": "18h7dxv",
+			"version": "6lv3au",
+			"reach": {
+				"left": 435.585,
+				"right": 390.595,
+				"top": 265.84999999999997,
+				"bottom": 190.18500000000006
+			},
+			"stand": {
+				"around": 442.2523289087768,
+				"above": 163.59999999999997,
+				"below": 106.34000000000003
+			}
+		},
+		"driftwood": {
+			"key": "zv2ezp",
+			"version": "dqelcs",
+			"reach": {
+				"left": 74.52,
+				"right": 65.88,
+				"top": 54.36,
+				"bottom": 38.16
+			},
+			"stand": {
+				"around": 75.06412036829026,
+				"above": 38.519999999999996,
+				"below": 23.039999999999992
+			}
+		},
+		"dawn-wheel": {
+			"key": "iu0ytr",
+			"version": "1oegse8",
+			"reach": {
+				"left": 195.7,
+				"right": 173.04000000000002,
+				"top": 114.33000000000001,
+				"bottom": 131.83999999999997
+			},
+			"stand": {
+				"around": 216.69143837042355,
+				"above": 89.61000000000001,
+				"below": 89.61000000000001
+			}
+		},
+		"hall-pass": {
+			"key": "1cabndj",
+			"version": "1ux4zbt",
+			"reach": {
+				"left": 55.59,
+				"right": 45.64500000000001,
+				"top": 33.915,
+				"bottom": 26.265
+			},
+			"stand": {
+				"around": 65.02951755899075,
+				"above": 21.674999999999997,
+				"below": 13.00500000000001
+			}
+		},
+		"double-lift": {
+			"key": "12dqlxc",
+			"version": "4m4047",
+			"reach": {
+				"left": 193.72,
+				"right": 207.64,
+				"top": 128.76,
+				"bottom": 102.08000000000004
+			},
+			"stand": {
+				"around": 236.5142521391955,
+				"above": 73.07999999999998,
+				"below": 20.879999999999995
+			}
+		},
+		"crossjack": {
+			"key": "afes14",
+			"version": "1r0pkg4",
+			"reach": {
+				"left": 117.25,
+				"right": 112.56,
+				"top": 97.82000000000001,
+				"bottom": 64.32
+			},
+			"stand": {
+				"around": 135.38166022286268,
+				"above": 50.25,
+				"below": 50.24999999999997
+			}
+		},
+		"turnstone": {
+			"key": "6bpd3n",
+			"version": "1fsrjfh",
+			"reach": {
+				"left": 107.64,
+				"right": 97.11000000000001,
+				"top": 57.33,
+				"bottom": 45.045000000000016
+			},
+			"stand": {
+				"around": 117.5908498537573,
+				"above": 28.079999999999984,
+				"below": 22.814999999999998
+			}
+		},
+		"brass-tacks": {
+			"key": "bnxdok",
+			"version": "6dwvop",
+			"reach": {
+				"left": 86.36749999999999,
+				"right": 80.57750000000001,
+				"top": 42.942499999999995,
+				"bottom": 33.775000000000006
+			},
+			"stand": {
+				"around": 97.0017980703859,
+				"above": 27.502499999999984,
+				"below": 7.720000000000027
+			}
+		},
+		"snowline": {
+			"key": "1v2pboz",
+			"version": "1fnz172",
+			"reach": {
+				"left": 97.2875,
+				"right": 89.225,
+				"top": 74.175,
+				"bottom": 40.3125
+			},
+			"stand": {
+				"around": 108.0428748656317,
+				"above": 35.474999999999994,
+				"below": 8.599999999999994
+			}
+		},
+		"lockbox": {
+			"key": "1chrifj",
+			"version": "14ygdgk",
+			"reach": {
+				"left": 89.69999999999999,
+				"right": 85.10000000000002,
+				"top": 45.53999999999999,
+				"bottom": 42.32000000000002
+			},
+			"stand": {
+				"around": 96.90764175447735,
+				"above": 13.33999999999999,
+				"below": 9.200000000000017
+			}
+		},
+		"offcut": {
+			"key": "i11w58",
+			"version": "o5bhxy",
+			"reach": {
+				"left": 54.905,
+				"right": 76.63,
+				"top": 36.34,
+				"bottom": 44.63499999999999
+			},
+			"stand": {
+				"around": 84.94437861983374,
+				"above": 27.650000000000006,
+				"below": 22.514999999999986
+			}
+		},
+		"quill": {
+			"key": "1i5stt1",
+			"version": "1mqu3k0",
+			"reach": {
+				"left": 507.78,
+				"right": 411.84000000000015,
+				"top": 259.73999999999995,
+				"bottom": 177.84000000000003
+			},
+			"stand": {
+				"around": 519.8663262868856,
+				"above": 77.22000000000003,
+				"below": 67.86000000000001
+			}
+		},
+		"long-weekend": {
+			"key": "1m2ow6l",
+			"version": "10iz7ni",
+			"reach": {
+				"left": 59.85,
+				"right": 52.60500000000002,
+				"top": 29.924999999999997,
+				"bottom": 22.36500000000001
+			},
+			"stand": {
+				"around": 65.80167421697334,
+				"above": 9.449999999999989,
+				"below": 8.50500000000001
+			}
+		},
+		"far-shore": {
+			"key": "1azugme",
+			"version": "1swhk45",
+			"reach": {
+				"left": 151.8,
+				"right": 114.54000000000002,
+				"top": 88.32,
+				"bottom": 46.91999999999999
+			},
+			"stand": {
+				"around": 152.2922803258579,
+				"above": 46.22999999999999,
+				"below": 19.319999999999993
+			}
+		},
+		"paperweight": {
+			"key": "nf7gaf",
+			"version": "1ypox9m",
+			"reach": {
+				"left": 47.53,
+				"right": 39.69,
+				"top": 29.4,
+				"bottom": 24.5
+			},
+			"stand": {
+				"around": 50.16010492826796,
+				"above": 19.355000000000004,
+				"below": 15.435000000000002
+			}
+		},
+		"long-way-home": {
+			"key": "1va5qqu",
+			"version": "1xoboqb",
+			"reach": {
+				"left": 416.745,
+				"right": 368.2349999999999,
+				"top": 224.91000000000003,
+				"bottom": 227.115
+			},
+			"stand": {
+				"around": 465.2759995238311,
+				"above": 138.91500000000008,
+				"below": 103.63499999999999
+			}
+		},
+		"allotment": {
+			"key": "1n8cwz1",
+			"version": "rnjnot",
+			"reach": {
+				"left": 331.295,
+				"right": 319.80499999999995,
+				"top": 157.03000000000003,
+				"bottom": 183.83999999999992
+			},
+			"stand": {
+				"around": 382.1015854583772,
+				"above": 135.96500000000003,
+				"below": 135.96499999999992
+			}
+		},
+		"lost-property": {
+			"key": "13imp12",
+			"version": "1ptic7h",
+			"reach": {
+				"left": 666.05,
+				"right": 639.1000000000001,
+				"top": 315.69999999999993,
+				"bottom": 300.3000000000002
+			},
+			"stand": {
+				"around": 750.7896896671111,
+				"above": 115.5,
+				"below": 53.90000000000009
+			}
+		},
+		"high-water": {
+			"key": "ci1gwe",
+			"version": "15gs0kh",
+			"reach": {
+				"left": 58.46,
+				"right": 61.420000000000016,
+				"top": 36.25999999999999,
+				"bottom": 29.97
+			},
+			"stand": {
+				"around": 74.37369990750462,
+				"above": 19.239999999999995,
+				"below": 19.24000000000001
+			}
+		},
+		"hazard-pay": {
+			"key": "10dq2xs",
+			"version": "kyoi42",
+			"reach": {
+				"left": 196.85999999999999,
+				"right": 169.84000000000003,
+				"top": 144.75,
+				"bottom": 92.64000000000004
+			},
+			"stand": {
+				"around": 203.67243233784006,
+				"above": 86.85,
+				"below": 70.44500000000005
+			}
+		},
+		"wren": {
+			"key": "1jqzyk6",
+			"version": "14x1g1a",
+			"reach": {
+				"left": 50.050000000000004,
+				"right": 53.625,
+				"top": 28.60000000000001,
+				"bottom": 22.75
+			},
+			"stand": {
+				"around": 64.67828274455002,
+				"above": 12.675000000000011,
+				"below": 12.674999999999997
+			}
+		},
+		"parcel": {
+			"key": "lu5amh",
+			"version": "1rpje4a",
+			"reach": {
+				"left": 57.75,
+				"right": 58.44999999999999,
+				"top": 44.800000000000004,
+				"bottom": 28.69999999999999
+			},
+			"stand": {
+				"around": 71.05346526161217,
+				"above": 27.650000000000006,
+				"below": 27.299999999999983
+			}
+		},
+		"pigeon": {
+			"key": "hqrvsw",
+			"version": "id37al",
+			"reach": {
+				"left": 72.52,
+				"right": 68.45000000000002,
+				"top": 42.17999999999999,
+				"bottom": 37.370000000000005
+			},
+			"stand": {
+				"around": 75.49457986571373,
+				"above": 22.939999999999998,
+				"below": 13.689999999999998
+			}
+		},
+		"field-trip": {
+			"key": "6abqp",
+			"version": "3xfpha",
+			"reach": {
+				"left": 180.2,
+				"right": 140.25,
+				"top": 105.4,
+				"bottom": 59.5
+			},
+			"stand": {
+				"around": 184.73507960136408,
+				"above": 26.349999999999994,
+				"below": 21.25
+			}
+		},
+		"milk-run": {
+			"key": "1rpp3yp",
+			"version": "18cysur",
+			"reach": {
+				"left": 55.2,
+				"right": 41.519999999999996,
+				"top": 30.96,
+				"bottom": 24.239999999999995
+			},
+			"stand": {
+				"around": 56.14506238257855,
+				"above": 10.320000000000007,
+				"below": 7.439999999999998
+			}
+		},
+		"night-mail": {
+			"key": "il6o7x",
+			"version": "ddd8gx",
+			"reach": {
+				"left": 103.5,
+				"right": 74.25,
+				"top": 64.8,
+				"bottom": 31.5
+			},
+			"stand": {
+				"around": 103.60115122963971,
+				"above": 19.35000000000001,
+				"below": 13.5
+			}
+		},
+		"slow-goods": {
+			"key": "hvv2ox",
+			"version": "1erez63",
+			"reach": {
+				"left": 160.8,
+				"right": 140,
+				"top": 82.4,
+				"bottom": 71.19999999999999
+			},
+			"stand": {
+				"around": 170.57538101856818,
+				"above": 37.599999999999994,
+				"below": 29.600000000000023
+			}
+		},
+		"kingfisher": {
+			"key": "6n4qel",
+			"version": "1i189gd",
+			"reach": {
+				"left": 68.15,
+				"right": 59.8125,
+				"top": 53.650000000000006,
+				"bottom": 26.099999999999994
+			},
+			"stand": {
+				"around": 74.95739028244495,
+				"above": 29.36250000000001,
+				"below": 12.687499999999986
+			}
+		},
+		"bulwark": {
+			"key": "1t6hb84",
+			"version": "san9gg",
+			"reach": {
+				"left": 291.4,
+				"right": 265.05000000000007,
+				"top": 155,
+				"bottom": 127.10000000000002
+			},
+			"stand": {
+				"around": 308.68866982195516,
+				"above": 58.89999999999998,
+				"below": 34.10000000000002
+			}
+		},
+		"camper": {
+			"key": "i2c3kr",
+			"version": "nniifd",
+			"reach": {
+				"left": 18.525,
+				"right": 17.86,
+				"top": 11.780000000000001,
+				"bottom": 10.924999999999997
+			},
+			"stand": {
+				"around": 19.4528672637251,
+				"above": 8.075000000000003,
+				"below": 5.509999999999998
+			}
+		},
+		"jawbone": {
+			"key": "bl1my7",
+			"version": "niatfh",
+			"reach": {
+				"left": 198.89999999999998,
+				"right": 161.85000000000002,
+				"top": 147.225,
+				"bottom": 79.95000000000005
+			},
+			"stand": {
+				"around": 204.47924596307567,
+				"above": 114.07499999999999,
+				"below": 45.825000000000045
+			}
+		},
+		"knucklebone": {
+			"key": "te00vp",
+			"version": "13padns",
+			"reach": {
+				"left": 52.519999999999996,
+				"right": 42.64,
+				"top": 35.36,
+				"bottom": 21.58
+			},
+			"stand": {
+				"around": 52.718825758874935,
+				"above": 22.880000000000003,
+				"below": 13.259999999999991
+			}
+		},
+		"wishbone": {
+			"key": "6vddks",
+			"version": "10rqeku",
+			"reach": {
+				"left": 46.56,
+				"right": 41.519999999999996,
+				"top": 26.880000000000003,
+				"bottom": 17.039999999999992
+			},
+			"stand": {
+				"around": 47.54922954350451,
+				"above": 21.840000000000003,
+				"below": 10.079999999999998
+			}
+		},
+		"hambone": {
+			"key": "irsemn",
+			"version": "r1snlt",
+			"reach": {
+				"left": 66.465,
+				"right": 55.754999999999995,
+				"top": 55.754999999999995,
+				"bottom": 28.03500000000001
+			},
+			"stand": {
+				"around": 67.99383310164265,
+				"above": 56.385,
+				"below": 18.585000000000008
+			}
+		},
+		"fairwind": {
+			"key": "1jiuejd",
+			"version": "lsxanh",
+			"reach": {
+				"left": 38.5,
+				"right": 36.3,
+				"top": 35.64,
+				"bottom": 12.539999999999992
+			},
+			"stand": {
+				"around": 44.22054999656254,
+				"above": 38.28,
+				"below": 12.319999999999993
+			}
+		},
+		"evensong": {
+			"key": "1hpnzw5",
+			"version": "131rog3",
+			"reach": {
+				"left": 461.25,
+				"right": 371.25,
+				"top": 357.75,
+				"bottom": 207
+			},
+			"stand": {
+				"around": 467.4072314820012,
+				"above": 353.25,
+				"below": 83.25
+			}
+		},
+		"blargh-cube": {
+			"key": "l778e8",
+			"version": "1kuyi47",
+			"reach": {
+				"left": 276.15,
+				"right": 279.30000000000007,
+				"top": 309.75,
+				"bottom": 316.05000000000007
+			},
+			"stand": {
+				"around": 282.7965217176603,
+				"above": 212.1,
+				"below": 212.10000000000002
+			}
+		},
+		"the-orb": {
+			"key": "phcisv",
+			"version": "uzvvch",
+			"reach": {
+				"left": 245,
+				"right": 243.60000000000002,
+				"top": 247.8,
+				"bottom": 242.19999999999993
+			},
+			"stand": {
+				"around": 267.95205870523677,
+				"above": 247.8,
+				"below": 246.39999999999998
+			}
+		},
+		"chaperone": {
+			"key": "16oqi31",
+			"version": "dhoi7l",
+			"reach": {
+				"left": 199.1,
+				"right": 201.30000000000007,
+				"top": 211.2,
+				"bottom": 179.3
+			},
+			"stand": {
+				"around": 221.14399560087978,
+				"above": 233.2,
+				"below": 183.70000000000005
+			}
+		},
+		"extra-wing": {
+			"key": "fwcovl",
+			"version": "1urh1b7",
+			"reach": {
+				"left": 32.4,
+				"right": 22.275,
+				"top": 19.71,
+				"bottom": 11.475000000000001
+			},
+			"stand": {
+				"around": 32.88884901045982,
+				"above": 4.454999999999998,
+				"below": 3.780000000000001
+			}
+		},
+		"toe-stubber": {
+			"key": "1aseo8b",
+			"version": "b24dc9",
+			"reach": {
+				"left": 25.1,
+				"right": 25.1,
+				"top": 18.4,
+				"bottom": 18.4
+			},
+			"stand": {
+				"around": 25.040128307609006,
+				"above": 12.5,
+				"below": 12.5
+			}
+		},
+		"toe-fighter": {
+			"key": "o3q2zt",
+			"version": "ntkg50",
+			"reach": {
+				"left": 18.6,
+				"right": 18.6,
+				"top": 17.625,
+				"bottom": 17.625
+			},
+			"stand": {
+				"around": 18.602428990553438,
+				"above": 12.450000000000001,
+				"below": 12.449999999999996
+			}
+		},
+		"toe-biter": {
+			"key": "1w8vlqq",
+			"version": "1t48fu",
+			"reach": {
+				"left": 18.615000000000002,
+				"right": 19.549999999999997,
+				"top": 16.32,
+				"bottom": 17.339999999999996
+			},
+			"stand": {
+				"around": 19.610778473597406,
+				"above": 11.305000000000001,
+				"below": 11.305
+			}
+		},
+		"spring-clean": {
+			"key": "802gnv",
+			"version": "1uu3f8v",
+			"reach": {
+				"left": 329,
+				"right": 348.25,
+				"top": 180.25,
+				"bottom": 183.75
+			},
+			"stand": {
+				"around": 364.2197401163303,
+				"above": 64.75,
+				"below": 54.25
+			}
+		},
+		"maiden-voyage": {
+			"key": "tfdfes",
+			"version": "5wtj8n",
+			"reach": {
+				"left": 411.4,
+				"right": 363,
+				"top": 189.2,
+				"bottom": 191.39999999999998
+			},
+			"stand": {
+				"around": 442.20549996562545,
+				"above": 151.8,
+				"below": 123.20000000000005
+			}
+		},
+		"space-robot": {
+			"key": "kib7nj",
+			"version": "1r5pesm",
+			"reach": {
+				"left": 141.75,
+				"right": 136.5,
+				"top": 73.5,
+				"bottom": 89.25
+			},
+			"stand": {
+				"around": 168.9524449881749,
+				"above": 36,
+				"below": 18.75
+			}
+		},
+		"brick": {
+			"key": "1yzlc5t",
+			"version": "1pckpni",
+			"reach": {
+				"left": 40.26,
+				"right": 36.3,
+				"top": 26.73,
+				"bottom": 26.730000000000004
+			},
+			"stand": {
+				"around": 41.96083860864619,
+				"above": 17.985,
+				"below": 13.200000000000003
+			}
+		},
+		"defense-platform": {
+			"key": "26fwi7",
+			"version": "1vin4ks",
+			"reach": {
+				"left": 32.025000000000006,
+				"right": 32.02499999999999,
+				"top": 20.125,
+				"bottom": 23.799999999999997
+			},
+			"stand": {
+				"around": 32.472339286696666,
+				"above": 19.425000000000004,
+				"below": 7.524999999999999
+			}
+		},
+		"drone": {
+			"key": "1nakyzj",
+			"version": "1rwpr3o",
+			"reach": {
+				"left": 9.36,
+				"right": 7.559999999999999,
+				"top": 6.44,
+				"bottom": 3.7200000000000006
+			},
+			"stand": {
+				"around": 9.602091821353735,
+				"above": 2.5999999999999996,
+				"below": 1.8399999999999999
+			}
+		},
+		"fender-drone": {
+			"key": "1qh330s",
+			"version": "o4p2tl",
+			"reach": {
+				"left": 9,
+				"right": 9,
+				"top": 5.265000000000001,
+				"bottom": 5.580000000000002
+			},
+			"stand": {
+				"around": 9.151136667105321,
+				"above": 3.375,
+				"below": 1.8450000000000006
+			}
+		},
+		"spar-drone": {
+			"key": "1u76aer",
+			"version": "a15pbe",
+			"reach": {
+				"left": 13.5,
+				"right": 9.839999999999996,
+				"top": 8.040000000000001,
+				"bottom": 4.5
+			},
+			"stand": {
+				"around": 13.597281854198057,
+				"above": 3.66,
+				"below": 1.9799999999999969
+			}
+		},
+		"mole-drone": {
+			"key": "1aulgy1",
+			"version": "16yihzw",
+			"reach": {
+				"left": 10.945,
+				"right": 9.679999999999996,
+				"top": 6.985000000000001,
+				"bottom": 7.039999999999999
+			},
+			"stand": {
+				"around": 11.34983620952513,
+				"above": 4.235000000000001,
+				"below": 1.9249999999999972
+			}
+		}
+	},
+	"weapons": {
+		"laser": {
+			"key": "1hhl8gu",
+			"version": "cstv45"
+		},
+		"pulse-laser": {
+			"key": "rrnk6d",
+			"version": "2r5xf"
+		},
+		"heavy-laser": {
+			"key": "1tv8d3h",
+			"version": "b70eg6"
+		},
+		"particle-beam": {
+			"key": "1rokii4",
+			"version": "15c15fy"
+		},
+		"lance": {
+			"key": "10waxb9",
+			"version": "1myyr0t"
+		},
+		"ion-cannon": {
+			"key": "vw2de4",
+			"version": "12yna6"
+		},
+		"plasma-cannon": {
+			"key": "whaapp",
+			"version": "1yrupq9"
+		},
+		"autocannon": {
+			"key": "75un31",
+			"version": "prqt72"
+		},
+		"rotary-cannon": {
+			"key": "cwhtf8",
+			"version": "x7jt84"
+		},
+		"mass-driver": {
+			"key": "1aa7ot6",
+			"version": "116smc8"
+		},
+		"scatter-gun": {
+			"key": "1ebl25r",
+			"version": "1p5p7o6"
+		},
+		"railgun": {
+			"key": "1i02im8",
+			"version": "1wwp1ig"
+		},
+		"laser-turret": {
+			"key": "14rlgkw",
+			"version": "8u4rfq"
+		},
+		"point-defense": {
+			"key": "1fsowzi",
+			"version": "13mknkt"
+		},
+		"autocannon-turret": {
+			"key": "1tks08y",
+			"version": "1tw650a"
+		},
+		"beam-turret": {
+			"key": "duaqm",
+			"version": "ru0p1f"
+		},
+		"flak-turret": {
+			"key": "18mjg2q",
+			"version": "o8ha6w"
+		},
+		"ion-turret": {
+			"key": "165fp2r",
+			"version": "ant1ro"
+		},
+		"plasma-turret": {
+			"key": "ui532n",
+			"version": "7djakp"
+		},
+		"missile-turret": {
+			"key": "kf6eed",
+			"version": "rcboaw"
+		},
+		"rail-turret": {
+			"key": "eo2e12",
+			"version": "1foj6nw"
+		},
+		"naval-gun": {
+			"key": "4laqbn",
+			"version": "zw8amt"
+		},
+		"rail-battery": {
+			"key": "1b8smrq",
+			"version": "19qzom8"
+		},
+		"lance-battery": {
+			"key": "1x5igmj",
+			"version": "15ntho4"
+		},
+		"mortar-battery": {
+			"key": "1e4k4n8",
+			"version": "1kd1mxa"
+		},
+		"artillery": {
+			"key": "yutd5k",
+			"version": "1mlxv3"
+		},
+		"rocket": {
+			"key": "18p4apr",
+			"version": "1wetw6g"
+		},
+		"hammer-rocket": {
+			"key": "3mivsw",
+			"version": "qfuaku"
+		},
+		"missile": {
+			"key": "1kiueys",
+			"version": "176jpgb"
+		},
+		"dart-missile": {
+			"key": "140qa1n",
+			"version": "1domnnw"
+		},
+		"stiletto": {
+			"key": "nraq02",
+			"version": "83fibg"
+		},
+		"swarm": {
+			"key": "17ngrin",
+			"version": "153h4pb"
+		},
+		"deluge": {
+			"key": "1iszm25",
+			"version": "po9211"
+		},
+		"torpedo": {
+			"key": "1i19yeh",
+			"version": "ikghf6"
+		},
+		"heavy-torpedo": {
+			"key": "1lxv2dc",
+			"version": "1amqadg"
+		},
+		"emp-torpedo": {
+			"key": "104m0sv",
+			"version": "ktq3qh"
+		},
+		"interceptor": {
+			"key": "1k0d3n3",
+			"version": "1bmv3pk"
+		},
+		"cluster": {
+			"key": "fptdw",
+			"version": "djs1xe"
+		},
+		"bomblet": {
+			"key": "kdzxn0",
+			"version": "1y41cpe"
+		},
+		"bomb": {
+			"key": "r6pwz1",
+			"version": "g4yzyj"
+		},
+		"mine": {
+			"key": "jwq2iz",
+			"version": "1v0rs2t"
+		},
+		"emp-mine": {
+			"key": "14lys98",
+			"version": "vgy99l"
+		},
+		"mining-laser": {
+			"key": "u4k2tk",
+			"version": "1sa6fmy"
+		},
+		"mining-turret": {
+			"key": "gdtaf9",
+			"version": "1hf6sjh"
+		},
+		"heavy-mining-laser": {
+			"key": "15wnjlq",
+			"version": "358sgn"
+		},
+		"heavy-mining-turret": {
+			"key": "14a4vcx",
+			"version": "128f429"
+		},
+		"breaching-charge": {
+			"key": "1512ppy",
+			"version": "7vdcnb"
+		},
+		"repulsor": {
+			"key": "10f47vu",
+			"version": "11os1jk"
+		},
+		"hornet": {
+			"key": "wep7lb",
+			"version": "fmmevl"
+		},
+		"cruise-missile": {
+			"key": "h4morg",
+			"version": "on5vlt"
+		},
+		"javelin": {
+			"key": "11ug0n",
+			"version": "1i9vyft"
+		},
+		"breaker": {
+			"key": "1w02bx7",
+			"version": "1chu1k4"
+		},
+		"emp-missile": {
+			"key": "10k869z",
+			"version": "prdq12"
+		},
+		"scorcher": {
+			"key": "hdqurw",
+			"version": "r20oze"
+		},
+		"snare": {
+			"key": "cw36l7",
+			"version": "1tomuj1"
+		},
+		"anchor": {
+			"key": "accwye",
+			"version": "17djrki"
+		},
+		"phase-cannon": {
+			"key": "1fdi90z",
+			"version": "11afjfj"
+		},
+		"phase-turret": {
+			"key": "1pkcmqc",
+			"version": "gkz377"
+		},
+		"needler": {
+			"key": "13nciyw",
+			"version": "1vq2wf2"
+		},
+		"corroder": {
+			"key": "1tufngy",
+			"version": "19xcdx0"
+		},
+		"tank-piercer": {
+			"key": "k43grh",
+			"version": "28o0s1"
+		},
+		"disruptor": {
+			"key": "hn3tqx",
+			"version": "1nckksk"
+		},
+		"scrambler": {
+			"key": "g36yd9",
+			"version": "1e6cz51"
+		},
+		"breach-turret": {
+			"key": "10jtiy",
+			"version": "fomnfk"
+		},
+		"shadow-rail": {
+			"key": "1ly3bgs",
+			"version": "1vxlnkj"
+		},
+		"shadow-turret": {
+			"key": "sj2bfm",
+			"version": "oig49y"
+		},
+		"furnace-cannon": {
+			"key": "1vp2mx4",
+			"version": "bnm0ky"
+		},
+		"furnace-turret": {
+			"key": "15oru2r",
+			"version": "1v47tai"
+		},
+		"slag-gun": {
+			"key": "bnwlej",
+			"version": "1mfsasr"
+		},
+		"melter": {
+			"key": "ron89",
+			"version": "16xb2dh"
+		},
+		"melter-turret": {
+			"key": "1fuaaep",
+			"version": "1e4s933"
+		},
+		"prism-turret": {
+			"key": "2pgfel",
+			"version": "41rb04"
+		},
+		"longbow": {
+			"key": "zkwesb",
+			"version": "198w23b"
+		},
+		"helix-turret": {
+			"key": "efprzo",
+			"version": "1ibw571"
+		},
+		"tractor-beam": {
+			"key": "9zqwyu",
+			"version": "uxzjo8"
+		},
+		"tractor-turret": {
+			"key": "f4w1y0",
+			"version": "1402irp"
+		},
+		"repair-turret": {
+			"key": "1cfoo89",
+			"version": "1hdml4p"
+		}
+	},
+	"helmets": {
+		"standard": {
+			"key": "1serh8o",
+			"version": "1jtssgf"
+		},
+		"fishbowl": {
+			"key": "1cicaiv",
+			"version": "wsts8b"
+		},
+		"welder": {
+			"key": "13htj2p",
+			"version": "1m24vho"
+		},
+		"bucket": {
+			"key": "o1oxvk",
+			"version": "npgaxx"
+		},
+		"wasp": {
+			"key": "15er7pk",
+			"version": "124lv8w"
+		},
+		"diver": {
+			"key": "fmite0",
+			"version": "1qfgxlk"
+		},
+		"rally": {
+			"key": "qi9y99",
+			"version": "133e1f0"
+		},
+		"parade": {
+			"key": "1g2c5n4",
+			"version": "p3a9m3"
+		},
+		"test": {
+			"key": "7nyt5o",
+			"version": "2y0eml"
+		},
+		"heron": {
+			"key": "1bpqcfm",
+			"version": "1e34lcw"
+		},
+		"fighter": {
+			"key": "yy3voo",
+			"version": "18xzpdu"
+		},
+		"trooper": {
+			"key": "1mftp12",
+			"version": "sfm5mi"
+		},
+		"trucker": {
+			"key": "1u1znmx",
+			"version": "1dmb1ke"
+		},
+		"prospector": {
+			"key": "15ds4x7",
+			"version": "1c2be05"
+		},
+		"lab": {
+			"key": "17vgspy",
+			"version": "1y87l6v"
+		},
+		"cat": {
+			"key": "3dkted",
+			"version": "plnqsw"
+		},
+		"ace": {
+			"key": "13pwraj",
+			"version": "8vj763"
+		},
+		"stargazer": {
+			"key": "16ler4w",
+			"version": "1yw5lo2"
+		},
+		"corsair": {
+			"key": "13vtjld",
+			"version": "12um4sc"
+		},
+		"die": {
+			"key": "1ek78lm",
+			"version": "2786j2"
+		},
+		"winged": {
+			"key": "7v23be",
+			"version": "q92s3i"
+		},
+		"dummy": {
+			"key": "6qg5mx",
+			"version": "1fddbch"
+		},
+		"boulder": {
+			"key": "110s6ad",
+			"version": "1esarcx"
+		},
+		"mailbox": {
+			"key": "dsi4k0",
+			"version": "1wxafaw"
+		},
+		"magnet": {
+			"key": "1kvpc83",
+			"version": "12itfiu"
+		},
+		"warlord": {
+			"key": "4lllql",
+			"version": "1kopes7"
+		},
+		"owl": {
+			"key": "96dtui",
+			"version": "359cvv"
+		},
+		"birdcage": {
+			"key": "10gnos0",
+			"version": "94zht4"
+		},
+		"bulb": {
+			"key": "1qhg2cm",
+			"version": "1mdbvoo"
+		},
+		"can": {
+			"key": "1z68og",
+			"version": "1ktv3u"
+		},
+		"cone": {
+			"key": "16aamga",
+			"version": "18alfu7"
+		},
+		"shark": {
+			"key": "1gw2uvx",
+			"version": "cndlwd"
+		},
+		"duck": {
+			"key": "9g8sk5",
+			"version": "d8slxn"
+		},
+		"riot": {
+			"key": "1hm963n",
+			"version": "1oofhri"
+		},
+		"canary": {
+			"key": "s3ihrr",
+			"version": "1lhptdh"
+		},
+		"safe": {
+			"key": "o7gr70",
+			"version": "cvjuat"
+		},
+		"cabinet": {
+			"key": "g7nh7w",
+			"version": "1rldmol"
+		},
+		"kraken": {
+			"key": "1drcno7",
+			"version": "ijcwy5"
+		},
+		"flowerpot": {
+			"key": "x18aap",
+			"version": "742p0j"
+		},
+		"dish": {
+			"key": "1xocbh5",
+			"version": "1jqpn6"
+		},
+		"drill": {
+			"key": "mhm646",
+			"version": "1g24xfr"
+		},
+		"pumpkin": {
+			"key": "1dnedb0",
+			"version": "1yaflvh"
+		},
+		"frog": {
+			"key": "199a0yc",
+			"version": "e30zt6"
+		},
+		"burger": {
+			"key": "10gdah1",
+			"version": "997g27"
+		},
+		"globe": {
+			"key": "1kh9ux9",
+			"version": "1iwdxpi"
+		},
+		"tophat": {
+			"key": "135cpgg",
+			"version": "1xl5jzj"
+		},
+		"angler": {
+			"key": "14wihrx",
+			"version": "158tcja"
+		},
+		"raccoon": {
+			"key": "1yqb01h",
+			"version": "dc9ks6"
+		},
+		"dragon": {
+			"key": "lbfcv9",
+			"version": "85tqph"
+		},
+		"roach": {
+			"key": "1hyvy2x",
+			"version": "1s5n0as"
+		},
+		"skull": {
+			"key": "1v941qw",
+			"version": "1p1qevx"
+		},
+		"lighthouse": {
+			"key": "zipetu",
+			"version": "1jlmha2"
+		},
+		"underdog": {
+			"key": "5c47s5",
+			"version": "1r57h7t"
+		},
+		"clock": {
+			"key": "zg5fj",
+			"version": "5pruer"
+		},
+		"snail": {
+			"key": "11bii81",
+			"version": "17314f6"
+		},
+		"eightball": {
+			"key": "soodwn",
+			"version": "j9s6lh"
+		},
+		"teapot": {
+			"key": "1h1l2u1",
+			"version": "99ls64"
+		},
+		"crate": {
+			"key": "drdyu8",
+			"version": "jzb9fn"
+		},
+		"gramophone": {
+			"key": "ujfwk5",
+			"version": "icmste"
+		},
+		"twoface": {
+			"key": "1km9trw",
+			"version": "oms7xp"
+		},
+		"piggy": {
+			"key": "dsiqx7",
+			"version": "fo4eo8"
+		},
+		"admiral": {
+			"key": "12p1v3j",
+			"version": "1afgl9w"
+		},
+		"dingo": {
+			"key": "1kc8e7c",
+			"version": "146wd0a"
+		},
+		"coronet": {
+			"key": "jct94p",
+			"version": "n7y5vu"
+		},
+		"moon": {
+			"key": "1umh3lr",
+			"version": "18csk50"
+		},
+		"robot": {
+			"key": "1ou3ze0",
+			"version": "rjlgcj"
+		}
+	}
+}
