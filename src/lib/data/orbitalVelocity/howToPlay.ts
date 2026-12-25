@@ -32,7 +32,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		text: [
 			'You’re the pilot of one small ship, seen from above. You fly between planets and stations, find work, buy a better ship when you can afford one, and decide what kind of pilot you want to be. You can haul freight, hunt pirates, become one, or go and look at strange stars.',
 			'There’s no main quest and no way to win. You pick your own goals, and most of them come down to money, a better ship, or seeing what’s out there. Nothing you do locks you into one kind of work.',
-			'It runs in the browser and other people are flying around in it too. It’s still a prototype, so things change often. Anyone can read these guides, but playing needs an account that has been given access.'
+			'It runs in the browser and other people are flying around in it too. It’s still in alpha, so things change often. Anyone can read these guides, but playing needs an account that has been given access.'
 		]
 	},
 	{
