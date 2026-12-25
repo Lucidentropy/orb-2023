@@ -4,13 +4,14 @@ import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { landingRoom, sendsShuttle, SHUTTLE_SECONDS } from '$lib/data/orbitalVelocity/sizeClasses';
-import { bearingTo, findSystem } from '$lib/data/orbitalVelocity/systems';
+import { bearingTo, findSystem, STARTING_SYSTEM } from '$lib/data/orbitalVelocity/systems';
 import { RARITIES } from '$lib/data/orbitalVelocity/rarities';
 import { RELATIONS } from '$lib/data/orbitalVelocity/law';
 import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
 import { isRoamer, roamersAt } from '$lib/data/orbitalVelocity/roamers';
 import { ENCOUNTERS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 import { trafficDuring } from '$lib/data/orbitalVelocity/systemEvents';
+import { temperamentOf } from '$lib/data/orbitalVelocity/temperaments';
 import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 import {
 	classOdds,
@@ -67,6 +68,12 @@ const PATROL_STOPS: [number, number] = [2, 5];
 const PATROL_REACH: [number, number] = [250, 1300];
 /** How far from a player's ship a pilot who was sent for passes by, in pixels. */
 const PASSING_ROOM = 200;
+/** Seconds until enemies of whoever runs a system raid it, after the first player arrives and after the last raid. */
+const FIRST_RAID: [number, number] = [60, 360];
+const RAID_EVERY: [number, number] = [300, 720];
+/** The fewest of their warships a system's owners meet a raid with, and how close to it they come, in pixels. */
+const DEFENDERS = 3;
+const MEETING_ROOM = 500;
 /** Seconds a stationary ship stays where it came out before it jumps again. */
 const HOLD_SECONDS: [number, number] = [90, 180];
 
@@ -152,12 +159,16 @@ export class Traffic {
 	private nextAt: number;
 	/** Stays of travelling pilots that already had a ship here, by pilot and when they arrived. */
 	private visits = new Set<string>();
+	private raidAt: number;
 
 	constructor(
 		private system: StarSystem,
-		now: number
+		now: number,
+		/** Whether a travelling pilot isn't where the clock says. */
+		private missing: (pilot: string) => boolean = () => false
 	) {
 		this.nextAt = now - HEAD_START * 1000;
+		this.raidAt = now + between(FIRST_RAID) * 1000;
 		for (let left = HEAD_START; left > 0; left -= STEP * 3) {
 			const then = now - left * 1000;
 			moveObjects(system.objects, then);
@@ -176,6 +187,10 @@ export class Traffic {
 			this.nextAt = now + between(traffic.every) * 1000;
 			const groups = this.traders.filter(({ leader }) => !leader);
 			if (groups.length < traffic.most) changed = this.arrive(now);
+		}
+		if (traffic && now >= this.raidAt) {
+			this.raidAt = now + between(RAID_EVERY) * 1000;
+			if (this.raid(now)) changed = true;
 		}
 		if (this.followRoamers(now)) changed = true;
 		const before = this.traders.length;
@@ -226,6 +241,50 @@ export class Traffic {
 			const room = SHIPS[pilot.ship].stats.length / 2 + PASSING_ROOM;
 			Object.assign(trader, { patrols: true, first: { x: near.x + room, y: near.y - room / 2 } });
 		}
+	}
+
+	/**
+	 * Brings in a fleet from a faction the system's owner is at odds with, and a patrol of theirs to
+	 * meet it unless enough of their warships are around. The fighting is up to the players' browsers.
+	 * Never where new pilots start.
+	 */
+	private raid(now: number): boolean {
+		const owner = factionOf(this.system);
+		const raiders = FLEETS.find(({ visits }) => visits === 'enemy');
+		const faction = raiders && pick(this.visitors(raiders));
+		if (!owner || !faction || this.system === STARTING_SYSTEM) return false;
+		const out = between(PATROL_REACH);
+		const angle = Math.random() * Math.PI * 2;
+		const spot = { x: Math.sin(angle) * out, y: -Math.cos(angle) * out };
+		const guards = this.traders.filter(
+			({ faction, ship }) =>
+				faction === owner && temperamentOf(SHIPS[ship.shipClass], faction).id === 'warship'
+		);
+		const patrol = FLEETS.find(({ lead, patrols }) => patrols && lead === 'corvette');
+		this.send(now, raiders, faction, spot);
+		if (patrol && guards.length < DEFENDERS)
+			this.send(now, patrol, owner, { x: spot.x + MEETING_ROOM, y: spot.y });
+		return true;
+	}
+
+	/** Has a fleet of a faction jump in and go to a place first. */
+	private send(
+		now: number,
+		fleet: Fleet,
+		faction: FactionId,
+		first: { x: number; y: number }
+	): void {
+		const already = this.traders.length;
+		const taken = new Set(this.traders.map(({ name }) => name));
+		const name = pick(TRADER_NAMES.filter((name) => !taken.has(name))) ?? SHIPS[fleet.lead].name;
+		this.arrive(now, { ship: fleet.lead, name, faction, fleet });
+		const lead = this.traders[already];
+		if (lead) lead.first = first;
+	}
+
+	/** Has the server's copy of a ship stay put for a while, as a player's browser flies it in a fight. */
+	hold(trader: Trader, until: number): void {
+		(trader.leader ?? trader).waits = until;
 	}
 
 	/** Takes a ship away that a pilot destroyed. Its escorts leave by themselves. */
@@ -357,6 +416,7 @@ export class Traffic {
 			const ship = this.traders.find(
 				(trader) => trader.pilot === pilot.id && !trader.leader && !trader.invited
 			);
+			if (this.missing(pilot.id) || (ship?.waits && now < ship.waits)) continue;
 			const here = system === this.system && phase !== 'jumping';
 			if (here && phase === 'staying' && !ship) {
 				const visit = `${pilot.id}:${since}`;

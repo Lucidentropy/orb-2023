@@ -8,7 +8,8 @@
 	import { exitsOf, pathBetween, SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 	import { factionOf, MAP_NEBULAE, regionOf, REGIONS } from '$lib/data/orbitalVelocity/regions';
 	import { EVENT_KINDS, eventsAt } from '$lib/data/orbitalVelocity/systemEvents';
-	import { roamersAt, type RoamerPlace } from '$lib/data/orbitalVelocity/roamers';
+	import { eliteOf, travellersAt, type ElitesAway } from '$lib/data/orbitalVelocity/elites';
+	import type { RoamerPlace } from '$lib/data/orbitalVelocity/roamers';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS, marketOf } from '$lib/data/orbitalVelocity/goods';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
@@ -46,6 +47,8 @@
 		charted: string[];
 		/** Shows what's going on right now: events and where the roaming pilots are. Admins only. */
 		live?: boolean;
+		/** What the server says about the elite ships, which everyone sees on the map. */
+		elitesAway?: ElitesAway;
 		/** The last prices the pilot saw at each port, by port ID. */
 		prices?: Record<string, SeenMarket>;
 		/** The pilot's missions, whose next stops are marked. */
@@ -74,6 +77,7 @@
 		explored,
 		charted,
 		live = false,
+		elitesAway = {},
 		prices = {},
 		missions = [],
 		notes = [],
@@ -222,7 +226,8 @@
 
 	/**
 	 * The systems a pilot has on their map: those they've been to or charted, the ones a jump or a
-	 * gateway away from somewhere they've been, and wherever a course, a mission or a note leads.
+	 * gateway away from somewhere they've been, wherever a course, a mission or a note leads, and
+	 * where an elite ship is being fought.
 	 */
 	let visible = $derived.by(() => {
 		if (live && showWhole) return SYSTEMS;
@@ -234,7 +239,8 @@
 				seen(system) ||
 				route.includes(system) ||
 				missionsAt(system).length ||
-				notesOn(system).length
+				notesOn(system).length ||
+				foughtIn(system)
 			)
 				ids.add(system.id);
 			if (!here && !known(system)) continue;
@@ -247,7 +253,9 @@
 	const onMap = (system: StarSystem) => visible.includes(system);
 
 	let events = $derived(live && showLive ? eventsAt(now) : []);
-	let roamers = $derived(live && showLive ? roamersAt(now) : []);
+	let roamers = $derived(travellersAt(now, elitesAway, live && showLive));
+	const foughtIn = (system: StarSystem) =>
+		roamers.some((one) => one.fighting && one.system === system);
 	const eventsOf = (system: StarSystem): SystemEvent[] =>
 		events.filter((event) => event.system === system.id);
 	/** Travelling pilots in a system, not counting any on their way out. */
@@ -616,12 +624,20 @@
 						.description}
 				</p>
 			{/each}
-			{#each visiting as { roamer, next, until } (roamer.pilot.id)}
-				<p class="m-0 text-(--game-roamer)">
-					★ {roamer.pilot.name} is here{next
+			{#each visiting as { roamer, next, until, fighting } (roamer.pilot.id)}
+				<p class={['m-0', fighting ? 'map-fight' : 'text-(--game-roamer)']}>
+					★ {roamer.pilot.name} is here{fighting ? ', in a fight' : ''}{next
 						? `, leaving for ${next.name} in ${secondsLeft(until)}`
 						: ''}.
 				</p>
+				{@const elite = eliteOf(roamer.pilot.id)}
+				{#if elite}
+					<p class="m-0">
+						An elite ship, too much for one player. Everyone who helps bring it down gets {formatCredits(
+							elite.bounty
+						)}.
+					</p>
+				{/if}
 			{/each}
 			{#each playing as pilot (pilot.id)}
 				<p class="m-0 text-(--game-pilot)">
@@ -745,7 +761,7 @@
 				<p class="m-0 text-orb-muted">Nothing unusual.</p>
 			{/each}
 			<p class="game-label m-0 mt-3 mb-1">Travelling pilots</p>
-			{#each roamers as { roamer, system, next, phase, until } (roamer.pilot.id)}
+			{#each roamers as { roamer, system, next, phase, until, fighting } (roamer.pilot.id)}
 				<button
 					class="game-menu-item flex h-auto! w-full flex-col items-start! py-1! leading-snug"
 					onclick={() => {
@@ -753,14 +769,14 @@
 						showDetails(phase === 'jumping' && next ? next : system);
 					}}
 				>
-					<span class="text-(--game-roamer)">★ {roamer.pilot.name}</span>
+					<span class={fighting ? 'map-fight' : 'text-(--game-roamer)'}>★ {roamer.pilot.name}</span>
 					<span class="text-orb-subtle">
 						{#if phase === 'jumping' && next}
 							Jumping from {system.name} to {next.name}
 						{:else if next}
 							In {system.name}, off to {next.name} in {secondsLeft(until)}
 						{:else}
-							In {system.name}
+							In {system.name}{fighting ? ', in a fight' : ''}
 						{/if}
 					</span>
 				</button>
@@ -1028,8 +1044,11 @@
 			{@const happening = eventsOf(system)}
 			{@const visiting = roamersOf(system)}
 			{@const playing = pilotsOf(system)}
+			{@const fought = foughtIn(system)}
 			{@const mark = visiting.length
-				? 'var(--game-roamer)'
+				? fought
+					? 'var(--orb-danger)'
+					: 'var(--game-roamer)'
 				: playing.length
 					? 'var(--game-pilot)'
 					: null}
@@ -1055,7 +1074,7 @@
 						class={[
 							'block rounded-full border-2',
 							system === current ? 'h-4 w-4' : 'h-3 w-3',
-							fogged && 'opacity-40'
+							fought ? 'map-fight' : fogged && 'opacity-40'
 						]}
 						style:border-color={mark
 							? mark
@@ -1109,7 +1128,7 @@
 						<span
 							class={[
 								'absolute top-1/2 left-full -ml-1 flex -translate-y-1/2 flex-col items-start text-left text-sm leading-tight tracking-wider whitespace-nowrap',
-								fogged && 'opacity-40'
+								fogged && !fought && 'opacity-40'
 							]}
 						>
 							<span
@@ -1127,8 +1146,10 @@
 							{#each happening as event (event.id)}
 								<span style:color={toneOf(event)}>{EVENT_KINDS[event.kind].name}</span>
 							{/each}
-							{#each visiting as { roamer } (roamer.pilot.id)}
-								<span class="text-(--game-roamer)">★ {roamer.pilot.name}</span>
+							{#each visiting as { roamer, fighting } (roamer.pilot.id)}
+								<span class={fighting ? 'map-fight' : 'text-(--game-roamer)'}
+									>★ {roamer.pilot.name}{fighting ? ', in a fight' : ''}</span
+								>
 							{/each}
 							{#each playing as pilot (pilot.id)}
 								<span class="text-(--game-pilot)">★ {pilot.name}</span>
@@ -1281,6 +1302,11 @@
 		animation: map-pulse 2.4s ease-in-out infinite;
 	}
 
+	.map-fight {
+		color: var(--orb-danger);
+		animation: map-pulse 1s ease-in-out infinite;
+	}
+
 	@keyframes map-pulse {
 		50% {
 			opacity: 0.25;
@@ -1288,7 +1314,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.map-pulse {
+		.map-pulse,
+		.map-fight {
 			animation: none;
 		}
 	}

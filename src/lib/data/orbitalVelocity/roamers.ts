@@ -31,7 +31,8 @@ export const ROAMERS: Roamer[] = [
 	...travelling('the-duchess', ['inner', 'hallam-reach']),
 	...travelling('the-commodore', ['cordon', 'inner']),
 	...travelling('doctor-lumen', ['shoals', 'inner']),
-	...travelling('two-penny-joe')
+	...travelling('two-penny-joe'),
+	...travelling('admiral-merrow')
 ];
 
 export interface RoamerPlace {

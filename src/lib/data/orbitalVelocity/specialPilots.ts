@@ -424,6 +424,25 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			colors: { hull: [0.5, 0.03, 0.02], plating: [0.03, 0.12, 0.42], trim: [0.8, 0.48, 0.03] }
 		}
 	},
+	{
+		id: 'admiral-merrow',
+		helmet: {
+			id: 'standard',
+			colors: { shell: '#1d2024', trim: '#8c2f22', visor: '#e8ecef', suit: '#3a3f45' }
+		},
+		greeting: 'Bastion wants this ship back. Bastion is welcome to come and ask.',
+		opener: 'Small ship, {player}. Bring friends if you mean to try anything.',
+		name: 'Admiral Merrow',
+		ship: 'dreadnought',
+		rarity: 'never',
+		look: {
+			finish: 1,
+			wear: 0.7,
+			damage: 0.1,
+			seed: 71,
+			colors: { hull: [0.05, 0.055, 0.06], plating: [0.13, 0.13, 0.14], trim: [0.42, 0.06, 0.03] }
+		}
+	},
 	...SPECIAL_SHIP_PILOTS
 ];
 

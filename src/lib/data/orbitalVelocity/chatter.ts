@@ -24,7 +24,9 @@ export type ChatterKind =
 	| 'launches'
 	| 'launches-fighters'
 	| 'recalls'
-	| 'lost';
+	| 'lost'
+	| 'feud'
+	| 'feud-runs';
 
 /** Words put into a line: `{player}` is the player's name and `{friend}` the ship being helped, or the one whose blast hit. */
 export interface ChatterFill {
@@ -352,6 +354,25 @@ const LOST = [
 	'What were we shooting at again?'
 ];
 
+const FEUD = [
+	'{friend}, you’re a long way from home.',
+	'There they are. Open fire.',
+	'{friend}, turn around or lose the ship.',
+	'Not in this system. Not today.',
+	'I know that paint job. Guns up.',
+	'We’ve got company, and it’s the wrong kind.',
+	'{friend}, this is your only warning. That was it.',
+	'All ships, engage {friend}.'
+];
+
+const FEUD_RUNS = [
+	'They’re shooting at us! Anyone out there?',
+	'We’re under attack! Could use some help here.',
+	'Get us out of here!',
+	'Hostiles! Full burn, go, go!',
+	'Any ship in range, we’re taking fire!'
+];
+
 const RECIPES: Record<ChatterKind, (temperament: TemperamentId) => Recipe> = {
 	stray: (temperament) => [OPENERS, STRAY[temperament], TAILS],
 	warning: (temperament) => [OPENERS, [...WARNINGS, ...STRAY[temperament]], WARNINGS],
@@ -375,7 +396,9 @@ const RECIPES: Record<ChatterKind, (temperament: TemperamentId) => Recipe> = {
 	launches: () => [LAUNCHES],
 	'launches-fighters': () => [LAUNCHES_FIGHTERS],
 	recalls: () => [RECALLS],
-	lost: () => [LOST]
+	lost: () => [LOST],
+	feud: () => [FEUD],
+	'feud-runs': () => [FEUD_RUNS]
 };
 
 /** A line for a ship to say, put together at random. */

@@ -98,6 +98,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			[
 				'Losing',
 				'If your ship is destroyed, you get it back at the last port you landed at. Its insides work badly until you land. Getting it back costs a tenth of what a ship like it sells for, or whatever you have if that’s less, and any goods you had bought to trade are gone. You keep your equipment and your missions.'
+			],
+			[
+				'Other people’s wars',
+				'Governments that don’t get along fight each other, and send fleets to raid each other’s systems. They leave you out of it unless you keep hitting them.'
 			]
 		],
 		after:
@@ -262,7 +266,8 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		title: 'Other players',
 		text: [
 			'Everyone is in the same galaxy. Players in your system show up as ships with their names over them, and U lists who’s online and where they are. You share the same markets and mission boards.',
-			'That’s about as far as it goes for now. Players can’t shoot at, trade with or team up with each other, and your fights with other ships happen on your screen only. You can play the whole game alone.'
+			'Fights are shared too. You see other players’ fights in your system and can join in, and everyone who hits a ship gets the kill. Players can’t hurt each other or trade with each other.',
+			'Elite ships are too much for one player, and each has an elite captain. The first is Admiral Merrow’s Dreadnought. It roams from system to system, the map shows it when it’s in a system you have on yours, and the captain’s name flashes there while someone is fighting it. Everyone who helps bring it down gets a mission that pays the whole bounty at a port nearby. It also leaves crates of special weapons behind, including a gold one. First to reach a crate gets it, and any outfitter can fit, store or sell what’s in it. You can play the rest of the game alone.'
 		]
 	}
 ];
@@ -323,10 +328,6 @@ export const ESCAPE_VELOCITY: { intro: string[]; groups: Comparison[] } = {
 				[
 					'The big storylines',
 					'There’s no long campaign for each government, only a few short chains of missions.'
-				],
-				[
-					'Fleets fighting each other',
-					'Computer pilots fight you, but they don’t go to war with each other yet.'
 				],
 				['Plug-ins', 'There’s no way to add your own ships or missions.'],
 				['Strict play', 'Losing your ship never ends your pilot’s career.']

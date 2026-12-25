@@ -20,6 +20,7 @@ const { fuelCapacityOf, readFit } = await data('outfits');
 const { moveObjects } = await data('orbits');
 const { occluderOf } = await logic('occlusion');
 const { seededRandom } = await logic('random');
+const { withMoves } = await logic('shipMoves');
 const { classOdds, FLEETS, readTraffic, savedTraffic, SHIP_GROUPS } = await data('traffic');
 const { ENCOUNTERS, shipHasJob } = await data('missionEncounters');
 
@@ -402,6 +403,53 @@ describe('Orbital Velocity room', () => {
 		assert.equal(snapshot(other), undefined);
 		assert.deepEqual(storage.reads, []);
 		assert.deepEqual(storage.writes, []);
+	});
+	test('ships are listed in full when who is there changes and now and then, and only move in between', (t) => {
+		let now = 100000;
+		t.mock.method(Date, 'now', () => now);
+		const { room, update, deliveries } = createRoom();
+		const other = { ...guest, id: 'three' };
+		let roster;
+		const seen = new Map();
+		const tick = () => {
+			now += 50;
+			deliveries.length = 0;
+			room.tick();
+			const news = deliveries.filter(
+				({ id, message }) => id === guest.id && ['ships', 'moves'].includes(message.type)
+			);
+			for (const { message } of news) {
+				if (message.type === 'ships') roster = message;
+				else assert.equal(message.roster, roster.roster);
+				const ships = message.type === 'ships' ? message.ships : withMoves(roster.ships, message);
+				for (const one of ships) seen.set(one.id, one);
+			}
+			return news.map(({ message }) => message.type);
+		};
+		room.join(guest);
+		room.join(other);
+		update(guest);
+		tick();
+		update(other, { x: 500 });
+		assert.deepEqual(tick(), ['ships']);
+		update(other, { x: 512.34, vy: -20.06, angle: 1.23456, thrust: true, unshielded: true });
+		const at = now;
+		assert.deepEqual(tick(), ['moves']);
+		const { x, vy, angle, thrust, retro, unshielded, shipClass, at: movedAt } = seen.get('three');
+		assert.deepEqual(
+			[x, vy, angle, thrust, retro, unshielded, shipClass, movedAt],
+			[512.3, -20.1, 1.235, true, false, true, 'shuttle', at]
+		);
+		update(other, { landed: 'orb-station' });
+		assert.deepEqual(tick(), ['ships']);
+		assert.equal(seen.get('three').landed, 'orb-station');
+		update(other, { system: 'ashfall' });
+		const kinds = Array.from({ length: 70 }, tick).flat();
+		assert.ok(kinds.includes('moves'));
+		assert.ok(kinds.filter((kind) => kind === 'ships').length >= 1);
+		room.leave(other);
+		tick();
+		assert.ok(!roster.ships.some(({ id }) => id === 'three'));
 	});
 	test('a player who jumps in and out of the system is announced to those there', () => {
 		const { room, update, snapshot } = createRoom();

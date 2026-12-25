@@ -1737,6 +1737,19 @@ export const WEAPON_EDITIONS: Record<WeaponEditionId, WeaponEdition> = {
 		handling: 0.85,
 		mass: 1.3,
 		price: 4
+	},
+	gold: {
+		id: 'gold',
+		name: 'Gold',
+		description:
+			'Made for an admiral, plated and all. Nobody sells these, so someone had to lose it.',
+		damage: 1.4,
+		reload: 0.85,
+		range: 1.15,
+		spread: 0.7,
+		handling: 1.2,
+		mass: 1.3,
+		price: 4
 	}
 };
 

@@ -33,6 +33,12 @@ export const RELATIONS: Record<FactionId, { allies: FactionId[]; enemies: Factio
 	teal: { allies: ['blue'], enemies: ['pirates', 'red'] }
 };
 
+/** Whether ships of two factions fight each other where they meet. */
+export const atOdds = (one?: FactionId, other?: FactionId): boolean =>
+	!!one &&
+	!!other &&
+	(RELATIONS[one].enemies.includes(other) || RELATIONS[other].enemies.includes(one));
+
 /** The share of a change in standing with a faction that its allies feel too, and its enemies the other way. */
 export const ALLY_SHARE = 0.4;
 export const ENEMY_SHARE = 0.2;

@@ -28,7 +28,7 @@
 		voiceOf
 	} from '$lib/data/orbitalVelocity/languages';
 	import { toTranslate } from '$lib/data/orbitalVelocity/notes';
-	import { spareName } from '$lib/data/orbitalVelocity/spares';
+	import { MOST_SPARES, spareName } from '$lib/data/orbitalVelocity/spares';
 	import {
 		richnessText,
 		scoopRate,
@@ -57,6 +57,7 @@
 		plunderedCredits
 	} from '$lib/data/orbitalVelocity/crew';
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
+	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
 	import { crewOf, SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { motionOf, moveObjects, orbitThrough, setOrbit } from '$lib/data/orbitalVelocity/orbits';
 	import {
@@ -143,6 +144,8 @@
 		OrbitalVelocityServerMessage,
 		MountKind,
 		OvRights,
+		OvFightMessage,
+		OvMovesMessage,
 		OvShipsMessage,
 		PilotHoldings,
 		Planet,
@@ -328,7 +331,7 @@
 	} from '$lib/data/orbitalVelocity/tribute';
 	import { Cloak, hasCloak, NpcCloaks } from './cloak';
 	import { jammingText, npcJamming } from '$lib/data/orbitalVelocity/jamming';
-	import { type Crate, Crates } from './crates';
+	import { type Crate, crateName, Crates } from './crates';
 	import { PatrolScans } from './patrolScans';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
@@ -387,6 +390,9 @@
 		WRECK_RESERVE
 	} from '$lib/orbitalVelocity/combat';
 	import { heatEffects, heatShare, warm, warmByFiring } from '$lib/orbitalVelocity/heat';
+	import { withMoves } from '$lib/orbitalVelocity/shipMoves';
+	import { FightReports } from './fightReports';
+	import { OtherShots } from './otherShots';
 
 	const SEND_MS = 66;
 	const IDLE_SEND_MS = 1000;
@@ -786,6 +792,9 @@
 	let anomalyAge = 0;
 	let wake: { at: number; ship: ShipState }[] = [];
 	const combat = new NpcCombat();
+	const otherShots = new OtherShots();
+	/** The other players who can't be fought just now, as while docked. */
+	const outOfFights = new Set<string>();
 	const hunted = untrack(() => new Hunted(rights.admin));
 	const hector = new HectorVisits(!untrack(() => sandbox));
 	/** How long the ship has been out in this system, which mission ships and job calls go by. */
@@ -897,6 +906,8 @@
 	});
 	/** Everyone playing, for the list of pilots and the map while either is open. */
 	let online = $state.raw<OnlinePilot[] | null>(null);
+	/** What the server last said about the elite ships, for the map. */
+	let elitesAway = $state.raw<ElitesAway>({});
 	/** The same on the title screen, which asks without a connection to the game. */
 	let titleOnline = $state.raw<OnlinePilot[] | null>(null);
 	$effect(() => {
@@ -1120,6 +1131,7 @@
 		const trader = traders.get(id);
 		return trader && { ...trader, faction: factions.get(id) };
 	};
+	combat.isTraffic = (id) => trafficIds.has(id);
 	/** How much of each other ship shows, shrinking to 0 as it docks. */
 	const docking = new Map<string, number>();
 	moveObjects(home.objects, Date.now());
@@ -1721,6 +1733,26 @@
 		return [...fitted.filter(({ index }) => index !== cycler.index), cycler];
 	}
 
+	/** Whether anything can fight the pilot just now. */
+	let fightable = false;
+
+	/** Another player, as the ships that fight them here see them. */
+	function otherFoe(id: string, ship: ShipState): Foe {
+		const shielded = shieldUp(id, ship);
+		return {
+			id,
+			x: ship.x,
+			y: ship.y,
+			vx: ship.vx,
+			vy: ship.vy,
+			size: lengthOf(ship),
+			name: nameOf(id),
+			shield: shielded ? 1 : 0,
+			shielded,
+			covers: (x, y) => ships.covers(ship, x - ship.x, y - ship.y, shielded)
+		};
+	}
+
 	/** Turns the turrets, fires while Space or a secondary's key is held, moves the shots on, and lets whoever was provoked fire back. */
 	function shoot(dt: number) {
 		const away = !!port || !!jump || shipScale < 0.5;
@@ -1796,6 +1828,12 @@
 		stepProbes(dt);
 		stepCrates(dt);
 		stepPings(dt);
+		const others = around.filter(([id]) => !traders.has(id));
+		combat.players = new Map(
+			others.flatMap(([id, ship]): [string, Foe][] =>
+				outOfFights.has(id) ? [] : [[id, otherFoe(id, ship)]]
+			)
+		);
 		const foe: Foe | null =
 			away ||
 			fade.hidden ||
@@ -1821,6 +1859,25 @@
 						covers: (x: number, y: number) =>
 							ships.covers(me, x - me.x, y - me.y, condition.shield > 0)
 					};
+		fightable = !!foe;
+		if (others.length)
+			showHits(
+				otherShots.step(
+					dt,
+					others,
+					(by) =>
+						shots.ships
+							.filter(({ id }) => id !== by)
+							.map((ship) => ({ ...ship, hostile: combat.isAfter(ship.id, by) })),
+					(by) => (x, y) =>
+						around.find(
+							([id, ship]) =>
+								id !== by && ships.covers(ship, x - ship.x, y - ship.y, shieldUp(id, ship))
+						)?.[0] ?? null,
+					scene.asteroids,
+					ships
+				)
+			);
 		const placed = defenses.placed(system);
 		const angry = combat.angryFactions();
 		showHits(defenses.step(placed, dt, scene.asteroids, ships, foe, angry));
@@ -1839,6 +1896,7 @@
 			{ ship: me, target: targetShip },
 			port ? 'port' : jump || inHyperspace ? 'away' : 'space'
 		);
+		combat.feuds = !sandbox || !!sandboxNow?.law;
 		showHits(combat.step(dt, fighting, foe, shots.flying(), scene.asteroids, ships));
 		combat.keep((id) => traders.has(id));
 		const raid = !!sandboxNow?.raid;
@@ -2194,6 +2252,7 @@
 			target: targetShip ?? target?.id ?? null,
 			adrift: crates.crates.map((crate) => ({
 				good: crate.good,
+				spare: crate.spare,
 				tons: crate.tons,
 				x: Math.round(crate.x),
 				y: Math.round(crate.y),
@@ -2355,7 +2414,7 @@
 				fallen.set(id, 'gone');
 			} else {
 				const escort = combat.wingmateOf(id);
-				if (!lostElsewhere.has(id)) spillCargo(id);
+				if (!lostElsewhere.has(id) && !combat.isRemote(id)) spillCargo(id);
 				combat.destroyed(id);
 				if (escort) loseEscort(escort, 'was destroyed');
 			}
@@ -2389,7 +2448,13 @@
 		if (event.kind === 'disabled') {
 			if (combat.wingmateOf(event.id))
 				notify(`Your escort ${nameOf(event.id)} has lost power`, 'alert');
-			else notify(`${titleOf(event.id)} has lost power`);
+			else if (!event.aside) notify(`${titleOf(event.id)} has lost power`);
+			return;
+		}
+		if (event.kind === 'felled') {
+			const wrecked = event.down === 'wrecked';
+			record(wrecked ? 'destroyed' : 'disabled', factions.get(event.id), event.shipClass);
+			if (wrecked) afterKill(event.id);
 			return;
 		}
 		if (event.kind === 'breaks') {
@@ -2483,10 +2548,31 @@
 		return !!left && (left.shield < 0.97 || left.hull < 1);
 	}
 
+	/** Shows where a shot landed that another player's browser works out. */
+	function showSeenHit(hit: ShotHit) {
+		const { x, y, rock, weapon, share, ship: id } = hit;
+		if (!weapon.damage.shield && !weapon.damage.hull) return;
+		if (rock) {
+			showImpact(effects, hit, 'rock');
+			dustOff(rock, { x, y }, 0.06);
+			return;
+		}
+		const struck = shown.find(([other]) => other === id)?.[1];
+		const on = id && struck && shieldUp(id, struck) ? 'shield' : 'hull';
+		if (id && struck && on === 'shield')
+			ships.hitShield(id, struck, x - struck.x, y - struck.y, 0.5 + share / 2, weapon);
+		showImpact(effects, hit, on);
+		flares.add(hit, on);
+	}
+
 	/** Shows where shots landed. `own` ones count toward the pilot's record. */
 	function showHits(hits: ShotHit[], own = false) {
 		for (const hit of hits) {
 			const { x, y, rock, weapon, broke, share } = hit;
+			if (hit.seen) {
+				showSeenHit(hit);
+				continue;
+			}
 			if (hit.ship) time.hit(weapon.id);
 			if (hit.hauls) {
 				if (targetCrate) crates.haul(targetCrate, weapon.tractor ?? 0);
@@ -2539,6 +2625,7 @@
 				continue;
 			}
 			const before = own ? combat.downOf(hit.ship) : null;
+			if (own) combat.credit(hit.ship);
 			// Other players can't be hurt yet, so their shields always hold.
 			const result = !traders.has(hit.ship)
 				? { on: 'shield' as const, provoked: false }
@@ -2553,7 +2640,7 @@
 			showImpact(effects, hit, result.on);
 			flares.add(hit, result.on);
 			if (result.provoked) targetShip ??= hit.ship;
-			const after = own ? combat.downOf(hit.ship) : null;
+			const after = own && !combat.isRemote(hit.ship) ? combat.downOf(hit.ship) : null;
 			if (after && after !== before && !combat.isEscort(hit.ship)) {
 				const wrecked = after === 'wrecked';
 				record(wrecked ? 'destroyed' : 'disabled', factions.get(hit.ship), struck.shipClass);
@@ -2761,6 +2848,9 @@
 		if (gap > BOARDING_REACH) return reply(`Get alongside the ${name} to board it`);
 		if (Math.hypot(ship.vx - me.vx, ship.vy - me.vy) > BOARDING_SPEED)
 			return reply(`Match the ${name}’s speed to board it`);
+		const aboard = combat.goAboard(targetShip, ship);
+		if (aboard === 'stripped') return reply(`Someone has already been aboard the ${name}`);
+		if (aboard === 'theirs') return reply(`The ${name} is another pilot’s to deal with`);
 		const faction = factions.get(targetShip);
 		hail = {
 			id: targetShip,
@@ -3124,7 +3214,7 @@
 			(crate): TargetEntry => ({
 				key: crate,
 				group: 'Cargo',
-				name: GOODS[crate.good].name,
+				name: crateName(crate),
 				detail: `Crate of ${crate.tons} t`,
 				...away(crate),
 				on: crate === targetCrate,
@@ -3206,7 +3296,7 @@
 		});
 	}
 
-	const crateText = ({ good, tons }: Crate) => `${GOODS[good].name} · ${tons} t`;
+	const crateText = (crate: Crate) => `${crateName(crate)} · ${crate.tons} t`;
 
 	function rockName({ material, mixed }: Asteroid): string {
 		if (!effectsOf(ownShip).scoop) return 'Asteroid';
@@ -3589,7 +3679,18 @@
 	/** How many messages the server has sent, apart from where ships are. */
 	let serverAnswers = 0;
 
-	function receive(data: Exclude<OrbitalVelocityServerMessage, OvShipsMessage>) {
+	function receive(
+		data: Exclude<OrbitalVelocityServerMessage, OvShipsMessage | OvMovesMessage | OvFightMessage>
+	) {
+		if (data.type === 'hits') {
+			if (inHyperspace) return;
+			for (const hit of data.hits) combat.hitFrom(data.by, hit, inReach());
+			return;
+		}
+		if (data.type === 'inherit') {
+			if (!inHyperspace) combat.adopt(data.from, data.ships, shown);
+			return;
+		}
 		serverAnswers++;
 		if (data.type === 'pilot') {
 			const {
@@ -3651,7 +3752,10 @@
 				escorts: carriers
 			};
 		} else if (data.type === 'online') online = data.pilots;
-		else if (data.type === 'pinged') {
+		else if (data.type === 'elites') {
+			elitesAway = data.away;
+			if (data.news && !port) notify(data.news);
+		} else if (data.type === 'pinged') {
 			const ship = shown.find(([id]) => id === data.id)?.[1];
 			if (ship && !inHyperspace) pings.send(data.id, ship, data.ping);
 		} else if (data.type === 'flag') {
@@ -3666,7 +3770,7 @@
 			if (data.to) crates.move(data.id, data.to);
 			else crates.remove(data.id);
 		} else if (data.type === 'breakup') {
-			if (!inHyperspace) breakUpHere(data.by, data.lost);
+			if (!inHyperspace) breakUpHere(data.lost);
 		} else if (data.type === 'fallen') {
 			if (!data.back) fallen.set(data.id, 'breaking');
 			else if (fallen.delete(data.id)) wrecks.forget(data.id);
@@ -3782,7 +3886,9 @@
 			scooping = 0;
 			notify(
 				data.tons
-					? `Picked up ${data.tons} t of ${GOODS[data.good].name.toLowerCase()}`
+					? data.spare
+						? `Picked up: ${spareName(data.spare)}`
+						: `Picked up ${data.tons} t of ${GOODS[data.good].name.toLowerCase()}`
 					: 'The hold is full'
 			);
 		} else if (data.type === 'missed') {
@@ -4313,15 +4419,14 @@
 
 	const RESTING = { thrust: false, boost: false, retro: false, landed: null, jumping: false };
 
-	/** Shows a ship breaking up that another pilot destroyed. Only traders are here already. */
-	function breakUpHere(by: string, { ship, name, shipClass, faction, ...at }: LostShip) {
-		const id = trafficIds.has(ship) ? ship : `${by}:${ship}`;
-		lostElsewhere.add(id);
+	/** Shows a ship breaking up that another pilot destroyed. */
+	function breakUpHere({ ship, name, shipClass, faction, ...at }: LostShip) {
+		lostElsewhere.add(ship);
 		const info = { name, faction: faction ?? undefined };
-		combat.breakUp(id, { ...RESTING, ...at, shipClass }, info);
-		const isNew = !traders.has(id);
+		combat.breakUp(ship, { ...RESTING, ...at, shipClass }, info);
+		const isNew = !traders.has(ship);
 		addLocalShips();
-		if (isNew) dressNpc(id, shipClass);
+		if (isNew) dressNpc(ship, shipClass);
 	}
 
 	/** The faction of a ship the pilot destroyed may send help too late. */
@@ -4340,12 +4445,18 @@
 		if (lode) crates.drop(rock, lode.good, lode.tons);
 	}
 
+	/** Tons of what's in a crate that still fit in the hold. */
+	const roomForCrate = ({ good, spare }: Crate) =>
+		spare && holdings.spares.length >= MOST_SPARES
+			? 0
+			: roomFor({ ship: ownShip, ...holdings }, spare ? null : good);
+
 	/** Moves the crates drifting about, and takes aboard the one the ship flew over. */
 	function stepCrates(dt: number) {
 		if (!crates.count) return;
 		const now = time.now();
 		const ready = !port && !jump && !condition.derelict && now - scoopedAt > SCOOP_GAP_MS;
-		const room = (good: GoodId) => roomFor({ ship: ownShip, ...holdings }, good) - scooping;
+		const room = (crate: Crate) => roomForCrate(crate) - scooping;
 		const reach = lengthOf(me) / 2 + SCOOP_REACH;
 		const { x, y, vx, vy } = me;
 		const pull = effectsOf(ownShip).scoop;
@@ -4354,7 +4465,7 @@
 		if (targetCrate && !crates.has(targetCrate)) {
 			// On to the next one, so that a tractor beam clears up what's around by itself.
 			const next = taken.length
-				? crates.nearest(me, NEXT_CRATE, ({ good, tons }) => tons <= room(good) - taken[0].tons)
+				? crates.nearest(me, NEXT_CRATE, (crate) => crate.tons <= room(crate) - taken[0].tons)
 				: null;
 			targetCrate = next;
 		}
@@ -4842,6 +4953,8 @@
 		beacons.clear();
 		flags.clear();
 		combat.clear();
+		otherShots.clear();
+		outOfFights.clear();
 		wrecks.clear();
 		crates.clear();
 		lostElsewhere.clear();
@@ -6444,10 +6557,10 @@
 			};
 		}
 		if (targetCrate) {
-			const { good, tons } = targetCrate;
-			const room = roomFor({ ship: ownShip, ...holdings }, good);
+			const { tons } = targetCrate;
+			const room = roomForCrate(targetCrate);
 			return {
-				name: GOODS[good].name,
+				name: crateName(targetCrate),
 				owner: 'Adrift',
 				detail: `Crate of ${tons} t${tons > room ? ' · No room for it' : ''}`,
 				distance: Math.hypot(targetCrate.x - me.x, targetCrate.y - me.y),
@@ -6693,6 +6806,14 @@
 
 		if (saved.loss) resumeLoss(saved.loss);
 		if (sandbox) setApart(system);
+		let roster: OvShipsMessage | null = null;
+		const playBack = (now: number, ships: OvShipsMessage['ships']) =>
+			others.receive(
+				now,
+				performance.now(),
+				ships.filter((ship) => ship.id !== myId && !combat.isRemote(ship.id))
+			);
+		const reports = new FightReports();
 		const socket: GameSocket<OrbitalVelocityClientMessage> = connectGame<
 			OrbitalVelocityClientMessage,
 			OrbitalVelocityServerMessage
@@ -6708,6 +6829,7 @@
 				failed: () => refuseStart('The multiplayer server is offline. Try again in a moment.'),
 				welcome: (you) => {
 					myId = you.id;
+					combat.me = you.id;
 					// Every time, as the server forgets it when the connection drops.
 					if (trial) socket.send({ type: 'trial' });
 					if (!sandbox) socket.send({ type: 'check' });
@@ -6721,8 +6843,26 @@
 					players = room?.players ?? [];
 				},
 				game: (data) => {
-					if (data.type !== 'ships') return receive(data);
+					if (data.type !== 'ships' && data.type !== 'moves' && data.type !== 'fight')
+						return receive(data);
 					if (data.system !== system.id || inHyperspace) return;
+					if (data.type === 'fight') {
+						const { by, now, news } = data;
+						const flown = combat.heard(by, news).map((ship) => ({ ...ship, at: now }));
+						others.receive(now, performance.now(), flown);
+						otherShots.heard(by, news);
+						if (!news.out) outOfFights.delete(by);
+						else if (!outOfFights.has(by)) {
+							outOfFights.add(by);
+							combat.lose(by);
+						}
+						return;
+					}
+					if (data.type === 'moves') {
+						if (data.roster === roster?.roster) playBack(data.now, withMoves(roster.ships, data));
+						return;
+					}
+					roster = data;
 					pilots = data.ships.filter((ship) => ship.name === undefined).length;
 					factions = new Map(
 						data.ships.flatMap(({ id, faction }) => (faction ? [[id, faction]] : []))
@@ -6741,13 +6881,27 @@
 					shipNames = new Map(
 						data.ships.flatMap(({ id, shipName }) => (shipName ? [[id, shipName]] : []))
 					);
+					trafficIds = new Set(data.ships.map(({ id }) => id));
+					const playersHere = data.ships.filter(
+						({ id, name }) => name === undefined && id !== myId
+					);
+					for (const { id, shipClass, fit, fight } of playersHere) {
+						if (fit) {
+							otherShots.fit(id, shipClass, fit);
+							ships.fit(id, fit.outfits);
+						}
+						combat.watch(id, fight?.list ?? 0, fight?.ships ?? []);
+					}
+					const playerIds = new Set(playersHere.map(({ id }) => id));
+					combat.watchOnly(playerIds);
+					otherShots.keep(playerIds);
+					for (const id of outOfFights) if (!playerIds.has(id)) outOfFights.delete(id);
 					addLocalShips();
 					arrivals.update(data.ships, myId, nameOf, (id) => combat.flies(id));
 					const here = new Set(data.ships.map((ship) => ship.id));
-					trafficIds = new Set(here);
 					for (const id of fallen.keys()) if (!here.has(id)) fallen.delete(id);
 					if (sandbox) trafficHere = new Set([...here].filter((id) => id !== myId));
-					others.keep(here);
+					others.keep(new Set([...here, ...combat.remotes]));
 					for (const [id] of combat.locals()) here.add(id);
 					const guards = defenses.placed(system).map(({ id }) => id);
 					ships.keep(
@@ -6755,11 +6909,7 @@
 					);
 					for (const ids of [docking, shuttlesAt, otherShuttles, markings])
 						for (const id of ids.keys()) if (!here.has(id)) ids.delete(id);
-					others.receive(
-						data.now,
-						performance.now(),
-						data.ships.filter((ship) => ship.id !== myId)
-					);
+					playBack(data.now, data.ships);
 				}
 			},
 			{ guest: true }
@@ -6786,7 +6936,9 @@
 		let sentSystem: string | null = null;
 		tellShip = (now, changed = false) => {
 			const systemId = inHyperspace ? null : system.id;
+			const watched = (pilots > 1 || combat.againstElite) && systemId === sentSystem && !!systemId;
 			const moving =
+				(watched && (combat.active || shots.busy)) ||
 				me.landed !== sentLanded ||
 				me.retro !== sentRetro ||
 				me.jumping !== sentJumping ||
@@ -6805,6 +6957,10 @@
 			if (status === 'open' && (turned || now - lastSent > (moving ? SEND_MS : IDLE_SEND_MS))) {
 				const { mounts, outfits } = ownShip;
 				const fit = me.landed || !fitSent ? { mounts, outfits } : undefined;
+				if (!watched) reports.forget(combat, shots);
+				const fight = watched
+					? reports.next(now, combat, shots, targetShip, !fightable)
+					: undefined;
 				const spent = spentRounds.length ? Array.from(spentRounds, (n) => n ?? 0) : undefined;
 				socket.send({
 					type: 'ship',
@@ -6816,7 +6972,8 @@
 					spent,
 					...(gratis ? { gratis } : {}),
 					...(cameBack ? { returned: true } : {}),
-					...(shipSwap ? { swap: shipSwap } : {})
+					...(shipSwap ? { swap: shipSwap } : {}),
+					...(fight ? { fight } : {})
 				});
 				gratis = false;
 				spentRounds = [];
@@ -7001,6 +7158,7 @@
 			const covered = !!jump && jump.opening.outer > 0;
 			shots.smoke(effects, now, dt);
 			combat.smoke(effects, now, dt);
+			otherShots.smoke(effects, now, dt);
 			defenses.smoke(effects, now, dt);
 			if (inPort) effects.skip();
 			else if (!covered) effects.draw();
@@ -7061,7 +7219,9 @@
 				};
 				const paint = paintOf(id);
 				const scale = (docking.get(id) ?? 1) * combat.scaleOf(id);
-				const weapons = traders.has(id) ? combat.shown(id, ship.shipClass, factions.get(id)) : [];
+				const weapons = traders.has(id)
+					? combat.shown(id, ship.shipClass, factions.get(id))
+					: otherShots.shown(id);
 				const covered = cloak.on && combat.wingmateOf(id) && effectsOf(ownShip).cloakEscorts;
 				const ghost = npcCloaks.shown(id, uncovered(id)) * (covered ? cloak.shown : 1);
 				if (ghost < 0.02) continue;
@@ -7138,10 +7298,11 @@
 				zoomed(() => {
 					shots.addShots(stage, cx, cy);
 					combat.addShots(stage, cx, cy);
+					otherShots.addShots(stage, cx, cy);
 					flares.draw(stage.lights, cx, cy);
 					wrecks.addLights(stage, cx, cy);
 					for (const [id, ship] of shown) {
-						const theirs = combat.shotsOf(id);
+						const theirs = traders.has(id) ? combat.shotsOf(id) : otherShots.shotsOf(id);
 						if (!theirs?.busy && !combat.isHostile(id)) continue;
 						stage.translate(cx + ship.x, cy + ship.y);
 						theirs?.addFlashes(
@@ -7867,6 +8028,7 @@
 							onroute={setRoute}
 							onjump={startJump}
 							live={rights.admin}
+							{elitesAway}
 							prices={seenPrices}
 							missions={missionsNow}
 							notes={holdings.notes}

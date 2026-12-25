@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { data, page, server, ship } from './game.mjs';
+
+const { NpcCombat } = await page('npcCombat.ts');
+const { Traffic } = await server('orbitalVelocityTraffic');
+const { Fights } = await server('ovFights');
+const { SYSTEMS } = await data('systems/index');
+const { factionOf } = await data('regions');
+const { atOdds, RELATIONS } = await data('law');
+const { WEAPONS } = await data('weapons');
+
+const covers = (_, x, y) => Math.hypot(x, y) < 40;
+const renderer = { covers, muzzle: () => [0, 0] };
+const rocks = { strike: () => null, hit: () => null, within: () => [], nearest: () => null };
+const DT = 1 / 30;
+
+/** One browser with a player who only watches, and ships that the server has in one place. */
+function scene(ships, feuds = true) {
+	const combat = new NpcCombat();
+	Object.assign(combat, { me: 'ann', feuds });
+	const known = new Map(ships.map((one) => [one.id, one]));
+	combat.who = (id) => known.get(id) && { name: id, faction: known.get(id).faction };
+	const served = ships.map(({ id, shipClass, x = 0, y = 0 }) => [id, ship({ shipClass, x, y })]);
+	const me = { id: 'ann', name: 'ann', x: 0, y: 900, vx: 0, vy: 0, size: 60 };
+	const player = { ...me, shield: 1, shielded: true, covers: () => false };
+	const events = [];
+	const around = () => combat.place(served);
+	const run = (seconds, until = () => false) => {
+		for (let i = 0; i < seconds / DT && !until(); i++) {
+			for (const { ship: id, by, weapon, share } of combat.step(
+				DT,
+				around(),
+				player,
+				[],
+				rocks,
+				renderer
+			)) {
+				assert.notEqual(id, 'ann');
+				const at = around().find(([other]) => other === id)?.[1];
+				if (at && by) combat.splashed(id, at, weapon, share, by);
+			}
+			events.push(...combat.drain());
+		}
+	};
+	const target = (id) => combat.report().ships.find((one) => one.id === id);
+	const strike = (id, share) => {
+		const at = around().find(([other]) => other === id)[1];
+		return combat.struck(id, at, WEAPONS.laser, share, around());
+	};
+	return { combat, run, events, target, strike };
+}
+
+const navy = { id: 'navy', shipClass: 'corvette', faction: 'blue' };
+const raider = { id: 'raider', shipClass: 'corvette', faction: 'pirates', x: 600 };
+
+describe('Factions that are at odds', () => {
+	test('being at odds goes both ways', () => {
+		for (const one of Object.keys(RELATIONS))
+			for (const other of Object.keys(RELATIONS))
+				assert.equal(atOdds(one, other), atOdds(other, one));
+		assert.ok(atOdds('blue', 'red'));
+		assert.ok(!atOdds('blue', 'white'));
+		assert.ok(!atOdds(undefined, 'pirates'));
+	});
+	test('their warships fight each other until one is down, and leave the player alone', () => {
+		const { combat, run, events } = scene([navy, raider]);
+		run(240, () => ['navy', 'raider'].some((id) => combat.downOf(id)));
+		assert.ok(['navy', 'raider'].some((id) => combat.downOf(id)));
+		assert.ok(!combat.isHostile('navy') && !combat.isHostile('raider'));
+		assert.deepEqual([...combat.angryFactions()], []);
+		assert.ok(events.find(({ kind }) => kind === 'disabled').aside);
+		run(100);
+		assert.ok(events.some(({ kind }) => kind === 'breaks'));
+		assert.equal(combat.active && combat.report().moves.length > 1, false);
+	});
+	test('friends, ships too far apart and a Sandbox without law stay calm', () => {
+		for (const [other, feuds] of [
+			[{ ...raider, faction: 'white' }, true],
+			[{ ...raider, x: 3000 }, true],
+			[raider, false]
+		]) {
+			const { combat, run } = scene([navy, other], feuds);
+			run(60);
+			assert.equal(combat.active, false);
+		}
+	});
+	test('a player’s stray shot doesn’t turn one on them, but going on does', () => {
+		const { combat, run, target, strike } = scene([navy, raider]);
+		run(60, () => target('raider')?.feuding);
+		assert.equal(strike('raider', 0.1).provoked, false);
+		assert.ok(!combat.isHostile('raider'));
+		let turned = false;
+		for (let i = 0; i < 60 && !turned; i++) turned = strike('raider', 1).provoked;
+		assert.ok(turned && combat.isHostile('raider'));
+		assert.ok(!combat.isHostile('navy'));
+	});
+	test('somebody else goes on with one when the browser that runs it goes quiet', (t) => {
+		let now = 1000;
+		t.mock.method(Date, 'now', () => now);
+		const sent = [];
+		const fights = new Fights({
+			playersIn: () => ['ann', 'bob'],
+			sendAll: (ids, message) => sent.push({ ids, message }),
+			changed: () => {}
+		});
+		const base = { shipClass: 'corvette', name: 'x' };
+		const ships = [
+			{ ...base, id: 'feud', foes: [], feuding: true },
+			{ ...base, id: 'mine', foes: ['ann'], feuding: true },
+			{ ...base, id: 'calm', foes: [] }
+		];
+		fights.heard('ann', 'home', { list: 1, ships, moves: [], shots: [], own: [], aim: null });
+		now += 2000;
+		fights.step();
+		const given = sent.filter(({ message }) => message.type === 'inherit');
+		assert.deepEqual(
+			given.map(({ ids, message }) => [ids, message.ships]),
+			[[['bob'], ['feud']]]
+		);
+	});
+	test('raids bring rivals to systems whose owner has any, but not to the first one', (t) => {
+		const now = Date.UTC(2026, 0, 2, 12);
+		t.mock.method(Date, 'now', () => now);
+		const raided = (id) => {
+			const system = SYSTEMS.find((one) => one.id === id);
+			const traffic = new Traffic(system, now);
+			const before = traffic.traders.length;
+			const came = traffic.raid(now);
+			const enemies = traffic.traders
+				.slice(before)
+				.filter(({ faction }) => atOdds(faction, factionOf(system)));
+			assert.equal(came, enemies.length > 1, id);
+			return came;
+		};
+		for (const id of ['foundry', 'gutter', 'saltmarsh']) assert.ok(raided(id), id);
+		assert.ok(!raided('home'));
+	});
+	test('one comes by itself within six minutes of the first player', (t) => {
+		let now = Date.UTC(2026, 0, 2, 12);
+		t.mock.method(Date, 'now', () => now);
+		const traffic = new Traffic(
+			SYSTEMS.find(({ id }) => id === 'foundry'),
+			now
+		);
+		const raid = t.mock.method(traffic, 'raid');
+		for (let i = 0; i < 6 * 60 * 5 + 5; i++) traffic.step((now += 200), 0.2);
+		assert.ok(raid.mock.callCount() >= 1);
+	});
+});

@@ -1,9 +1,16 @@
 import { GOODS } from '$lib/data/orbitalVelocity/goods';
 import { LODE_COLORS } from '$lib/data/orbitalVelocity/mining';
+import { spareName } from '$lib/data/orbitalVelocity/spares';
 import { fromHex } from '$lib/orbitalVelocity/colors';
 import { CRATE_DRAG, CRATE_LIFE, MOST_ADRIFT } from '$lib/orbitalVelocity/drift';
 import { hashText } from '$lib/orbitalVelocity/random';
-import type { AdriftCrate, CrateMotion, GoodId, LinearColor } from '$lib/types/orbitalVelocity';
+import type {
+	AdriftCrate,
+	CrateMotion,
+	GoodId,
+	LinearColor,
+	Spare
+} from '$lib/types/orbitalVelocity';
 import { shownAs } from './shotDrawing';
 import type { Stage } from './stage';
 
@@ -46,6 +53,8 @@ export interface Crate {
 	vy: number;
 	good: GoodId;
 	tons: number;
+	/** Equipment, for a crate that has that in it and none of the good. */
+	spare?: Spare;
 	age: number;
 	turn: number;
 	loose?: boolean;
@@ -81,7 +90,12 @@ const COLORS: Partial<Record<GoodId, string>> = {
 	vinegar: '#c9b46b'
 };
 const PLAIN: LinearColor = [0.6, 0.6, 0.62];
+const GEAR = shownAs(fromHex('#ffc83d'));
 const paints = new Map<GoodId, LinearColor>();
+
+/** What's in a crate, by name. */
+export const crateName = ({ good, spare }: Pick<Crate, 'good' | 'spare'>): string =>
+	spare ? spareName(spare) : GOODS[good].name;
 
 function paintOf(good: GoodId): LinearColor {
 	let paint = paints.get(good);
@@ -111,11 +125,11 @@ export class Crates {
 	/** Adds crates the server says are adrift, in place of the ones known so far if it's `all` of them. */
 	receive(crates: AdriftCrate[], all: boolean, me: string): void {
 		if (all) this.drifting = this.drifting.filter(({ loose }) => loose);
-		for (const { id, by, age, good, tons, x, y, vx, vy } of crates) {
+		for (const { id, by, age, good, tons, spare, x, y, vx, vy } of crates) {
 			this.remove(id);
 			const turn = ((hashText(id) % 1000) / 1000) * Math.PI;
 			const waited = by === me ? age - OWN_WAIT : age;
-			this.drifting.push({ id, good, tons, x, y, vx, vy, age: waited, turn });
+			this.drifting.push({ id, good, tons, spare, x, y, vx, vy, age: waited, turn });
 		}
 		if (this.drifting.length > MOST_ADRIFT)
 			this.drifting.splice(0, this.drifting.length - MOST_ADRIFT);
@@ -215,14 +229,14 @@ export class Crates {
 		dt: number,
 		me: Scooper | null,
 		ready: boolean,
-		room: (good: GoodId) => number
+		room: (crate: Crate) => number
 	): { taken: Crate[]; full: boolean } {
 		const taken: Crate[] = [];
 		let full = false;
 		this.drifting = this.drifting.filter((crate) => {
 			crate.age += dt;
-			const { loose, good, tons } = crate;
-			if (loose && me?.pull && crate.age > LOOSE_WAIT && tons <= room(good))
+			const { loose, tons } = crate;
+			if (loose && me?.pull && crate.age > LOOSE_WAIT && tons <= room(crate))
 				this.suck(crate, me, dt);
 			if (me) this.reel(crate, me, dt);
 			crate.x += crate.vx * dt;
@@ -236,7 +250,7 @@ export class Crates {
 			if (Math.hypot(crate.x - me.x, crate.y - me.y) > me.reach) return true;
 			// One at a time, as the server takes them.
 			if (taken.length) return true;
-			if (tons > room(good)) {
+			if (tons > room(crate)) {
 				full = true;
 				return true;
 			}
@@ -258,7 +272,7 @@ export class Crates {
 				cx + crate.x,
 				cy + crate.y,
 				{ length: size, width: size },
-				paintOf(crate.good),
+				crate.spare ? GEAR : paintOf(crate.good),
 				{
 					heading: crate.turn,
 					age: calm ? 0 : (crate.age + OWN_WAIT) * (0.6 + seed),
@@ -291,7 +305,7 @@ export class Crates {
 			if (x < -40 || y < -40 || x > ctx.canvas.width + 40 || y > ctx.canvas.height + 40) continue;
 			if (!crate.loose) {
 				const below = Math.max(sizeOf(crate) * near, SMALLEST) + 14;
-				ctx.fillText(`${GOODS[crate.good].name} · ${crate.tons} t`, x, y + below);
+				ctx.fillText(`${crateName(crate)} · ${crate.tons} t`, x, y + below);
 				continue;
 			}
 			ctx.save();

@@ -1,5 +1,7 @@
 import { type LooseCrate, putAstern, scatter } from '$lib/orbitalVelocity/drift';
 import { approach } from '$lib/orbitalVelocity/flight';
+import { readFight } from '$lib/orbitalVelocity/sharedFights';
+import { packMove, rosterOf } from '$lib/orbitalVelocity/shipMoves';
 import { AMMO, isAmmo, keptRounds, rearmOf, spendRounds } from '$lib/data/orbitalVelocity/ammo';
 import {
 	afterJump,
@@ -60,9 +62,11 @@ import {
 	shipsDealt,
 	shortWith,
 	surveyed,
+	portAt,
 	taken,
 	withoutRoom
 } from '$lib/data/orbitalVelocity/missions';
+import { bountyFor } from '$lib/data/orbitalVelocity/elites';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { projectOffersAt } from '$lib/data/orbitalVelocity/projectMissions';
 import { specialOffersAt } from '$lib/data/orbitalVelocity/specialMissions';
@@ -83,7 +87,8 @@ import {
 	effectsOf,
 	jumpDistanceOf,
 	readFit,
-	fuelCapacityOf
+	fuelCapacityOf,
+	spareMass
 } from '$lib/data/orbitalVelocity/outfits';
 import { NEW_PILOT, newShip, readPilot, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 import { changeSpares, readSpareChange, removedNote } from '$lib/data/orbitalVelocity/spares';
@@ -113,8 +118,10 @@ import { isTrader, Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
 import { Beacons } from '$lib/server/games/ovBeacons';
 import { AdriftCargo } from '$lib/server/games/ovCrates';
+import { Fights } from '$lib/server/games/ovFights';
 import { Crews } from '$lib/server/games/ovCrew';
 import { Markets } from '$lib/server/games/ovMarkets';
+import { Elites } from '$lib/server/games/ovElites';
 import { Projects } from '$lib/server/games/ovProjects';
 import { SandboxRoom, type SandboxNews } from '$lib/server/games/sandboxRoom';
 import { getGameSave, touchGameSave, writeGameSave } from '$lib/server/games/saves';
@@ -130,6 +137,7 @@ import type {
 	CrateMotion,
 	CrewBook,
 	FactionId,
+	FightReport,
 	Gateway,
 	GoodId,
 	LicenseId,
@@ -140,6 +148,7 @@ import type {
 	OnlinePilot,
 	CombatRecord,
 	OrbitalVelocityServerMessage,
+	OvShipsMessage,
 	PilotSave,
 	ProjectId,
 	SavedShip,
@@ -166,6 +175,17 @@ const MOST_STEP = 0.25;
 const MARKET_SAVE_MS = 5000;
 /** The most tons one trade can move. */
 const MOST_TONS = 10_000;
+
+/** The longest a system goes without a full list of its ships, for anyone who missed the last one. */
+const ROSTER_MS = 3000;
+
+/** The last full list of a system's ships that was sent, and when each ship in it had last moved. */
+interface Roster {
+	id: number;
+	who: string;
+	sentAt: number;
+	moved: number[];
+}
 
 interface Pilot {
 	ship: ShipState;
@@ -209,6 +229,8 @@ interface Account {
 
 /** The least time between two fight reports of a kind, in ms. */
 const REPORT_GAP = { rock: 150, other: 400 };
+/** How long the server's copy of an elite ship waits after each word of a fight with it, in ms. */
+const ELITE_WAITS = 15_000;
 /** How many reports of lost traders are remembered before starting over. */
 const MOST_REPORTED = 2000;
 /** The least time between two captured ships, in ms. */
@@ -371,6 +393,10 @@ export const orbitalVelocity = {
 		const traffic = new Map<StarSystem, Traffic>();
 		/** Where traders have moved since it was last sent. */
 		const moved = new Set<StarSystem>();
+		/** Where they've moved and it's time to send that. */
+		const flown = new Set<StarSystem>();
+		const rosters = new Map<StarSystem, Roster>();
+		let rosterCount = 0;
 		let steppedAt = Date.now();
 		let rolledAt = Date.now();
 		let ticks = 0;
@@ -397,30 +423,124 @@ export const orbitalVelocity = {
 		const inSystem = (system: StarSystem) =>
 			[...pilots].filter(([, pilot]) => pilot.system === system);
 
+		const fights = new Fights({
+			playersIn: (id, flying) =>
+				[...pilots].flatMap(([player, { system, ship }]) =>
+					system?.id === id && !(flying && (ship.landed || ship.jumping)) ? [player] : []
+				),
+			sendAll: (ids, message) => room.sendAll(ids, message),
+			changed(id) {
+				const system = findSystem(id);
+				if (system) changed.add(system);
+			}
+		});
+
+		const elites = new Elites(() => tellElites());
+
+		const eliteNews = (news?: string): OrbitalVelocityServerMessage => ({
+			type: 'elites',
+			away: elites.away,
+			...(news ? { news } : {})
+		});
+
+		const tellElites = (news?: string) => room.sendAll([...accounts.keys()], eliteNews(news));
+
+		/** Follows a player's fights with the ships that take several, and tells everyone when one begins. */
+		function followElites(id: string, system: StarSystem, fight: FightReport): void {
+			const traders = traffic.get(system)?.traders ?? [];
+			const runs = fights.of(id)?.ships ?? [];
+			for (const { trader, begun, beaten } of elites.heard(id, system.id, fight, runs, traders)) {
+				if (beaten) {
+					endElite(system, trader.id);
+					continue;
+				}
+				traffic.get(system)?.hold(trader, Date.now() + ELITE_WAITS);
+				if (begun) tellElites(`${trader.name} is under attack in the ${system.name} system`);
+			}
+		}
+
+		/** Gives everyone who hit a ship that takes several the mission that pays the bounty, and tells the rest. */
+		function endElite(system: StarSystem, ship: string): void {
+			const trader = traffic.get(system)?.traders.find(({ id }) => id === ship);
+			const fallen = trader && elites.fell(trader);
+			if (!fallen) return;
+			const offer = bountyFor(fallen.elite, trader.name, system, Date.now());
+			const { port, system: there } = portAt(offer.to)!;
+			const names = fallen.winners.flatMap((id) => {
+				const account = accounts.get(id);
+				if (!account?.save) return [];
+				const { save } = account;
+				keep(id, account, { ...save, missions: [...save.missions, taken(offer, save.day)] });
+				room.send(
+					id,
+					eliteNews(
+						`${trader.name} is finished. Land at ${port.name}, ${there.name} system, for your ${formatCredits(offer.pay)}`
+					)
+				);
+				return [room.players.get(id)?.name ?? 'Someone'];
+			});
+			if (!names.length) return tellElites();
+			const others = [...accounts.keys()].filter((id) => !fallen.winners.includes(id));
+			const by = new Intl.ListFormat('en-GB').format(names);
+			room.sendAll(
+				others,
+				eliteNews(`${by} brought down ${trader.name} in the ${system.name} system`)
+			);
+		}
+
 		/** The Sandbox can have its traffic off, and then only those who were sent for are there. */
 		const tradersIn = (system: StarSystem) =>
 			(traffic.get(system)?.traders ?? []).filter(({ invited }) => system.traffic || invited);
 
-		const snapshot = (system: StarSystem): OrbitalVelocityServerMessage => ({
-			type: 'ships',
-			system: system.id,
-			now: Date.now(),
-			ships: [
-				...inSystem(system).map(([id, { ship, at }]) => {
-					const shipName = accounts.get(id)?.save?.ship.name;
-					return { id, ...(shipName ? { shipName } : {}), ...ship, at };
-				}),
-				...tradersIn(system).map(({ id, name, faction, pilot, plain, ship, at }) => ({
+		const shipsIn = (system: StarSystem): OvShipsMessage['ships'] => [
+			...inSystem(system).map(([id, { ship, at }]) => {
+				const own = accounts.get(id)?.save?.ship;
+				const fight = fights.of(id);
+				return {
 					id,
-					name,
-					faction,
-					pilot,
-					plain,
+					...(own?.name ? { shipName: own.name } : {}),
+					...(own && { fit: { mounts: own.mounts, outfits: own.outfits, editions: own.editions } }),
+					...(fight ? { fight } : {}),
 					...ship,
 					at
-				}))
-			]
-		});
+				};
+			}),
+			...tradersIn(system).map(({ id, name, faction, pilot, plain, ship, at }) => ({
+				id,
+				name,
+				faction,
+				pilot,
+				plain,
+				...ship,
+				at
+			}))
+		];
+
+		/** Tells everyone in a system which of its ships have moved, or all about them if anything else has changed. */
+		function sendShips(system: StarSystem): void {
+			const here = inSystem(system).map(([id]) => id);
+			if (!here.length) {
+				rosters.delete(system);
+				return;
+			}
+			const now = Date.now();
+			const ships = shipsIn(system);
+			const who = rosterOf(ships);
+			const last = rosters.get(system);
+			if (!last || last.who !== who || now - last.sentAt >= ROSTER_MS) {
+				const id = ++rosterCount;
+				rosters.set(system, { id, who, sentAt: now, moved: ships.map(({ at }) => at) });
+				room.sendAll(here, { type: 'ships', system: system.id, now, roster: id, ships });
+				return;
+			}
+			const moves = ships.flatMap((ship, n) => {
+				if (ship.at === last.moved[n] || (isTrader(ship.id) && !flown.has(system))) return [];
+				last.moved[n] = ship.at;
+				return [packMove(n, ship, now)];
+			});
+			if (moves.length)
+				room.sendAll(here, { type: 'moves', system: system.id, now, roster: last.id, moves });
+		}
 
 		const playing = (): OnlinePilot[] =>
 			[...room.players.values()].map(({ id, name }) => {
@@ -457,12 +577,17 @@ export const orbitalVelocity = {
 			for (const system of visited) {
 				if (!system || (!system.traffic && !tradersIn(system).length)) continue;
 				moveObjects(system.objects, now);
-				const ships = traffic.get(system) ?? new Traffic(system, now);
+				const ships =
+					traffic.get(system) ??
+					new Traffic(system, now, (pilot) => elites.missing(pilot, system.id));
 				traffic.set(system, ships);
 				if (ships.step(now, dt)) moved.add(system);
 			}
 			if (ticks % 2) return;
-			for (const system of moved) changed.add(system);
+			for (const system of moved) {
+				changed.add(system);
+				flown.add(system);
+			}
 			moved.clear();
 		}
 
@@ -1256,6 +1381,8 @@ export const orbitalVelocity = {
 			if (update.type === 'breakup') {
 				if (!isNews('breakup', ship.ship)) return;
 				tellOthers(id, { type: 'breakup', by: id, lost: ship });
+				endElite(system, ship.ship);
+				dropGear(system, ship);
 				traffic.get(system)?.lose(ship.ship);
 				return;
 			}
@@ -1271,6 +1398,19 @@ export const orbitalVelocity = {
 			if (!spill) return;
 			const { length } = SHIPS[ship.shipClass].stats;
 			setAdrift(system, scatter({ ...ship, length }, spill.good, spill.crates, !handed));
+		}
+
+		/** Leaves the weapons of a ship that takes several adrift, for whoever gets to them first. */
+		function dropGear(system: StarSystem, lost: LostShip): void {
+			const trader = traffic.get(system)?.traders.find(({ id }) => id === lost.ship);
+			const spares = trader ? elites.drops(trader) : [];
+			if (!spares.length) return;
+			const { length } = SHIPS[lost.shipClass].stats;
+			const crates = scatter({ ...lost, length }, 'machinery', spares.map(spareMass), true);
+			setAdrift(
+				system,
+				crates.map((crate, i) => ({ ...crate, spare: spares[i] }))
+			);
 		}
 
 		/** Passes on where a pilot's tractor beam has pulled a crate. */
@@ -1457,9 +1597,12 @@ export const orbitalVelocity = {
 			if (pilot === HECTOR) return;
 			const { system } = sandbox!;
 			const now = Date.now();
-			const ships = traffic.get(system) ?? new Traffic(system, now);
+			const ships =
+				traffic.get(system) ??
+				new Traffic(system, now, (pilot) => elites.missing(pilot, system.id));
 			traffic.set(system, ships);
 			const player = inSystem(system).find(([id]) => sandbox!.isPerson(id));
+			elites.back(pilot);
 			ships.invite(pilot, now, player?.[1].ship);
 			changed.add(system);
 		}
@@ -1712,7 +1855,20 @@ export const orbitalVelocity = {
 				// A game that has just connected starts from the save, with no change of ship to hear of.
 				if (account) account.swaps = 0;
 				if (projects) room.send(player.id, projectNews());
-				if (pilot?.system) room.send(player.id, snapshot(pilot.system));
+				room.send(player.id, eliteNews());
+				if (pilot?.system) {
+					const { system } = pilot;
+					const ships = shipsIn(system);
+					room.send(player.id, {
+						type: 'ships',
+						system: system.id,
+						now: Date.now(),
+						roster: 0,
+						ships
+					});
+					rosters.delete(system);
+					changed.add(system);
+				}
 				if (pilot?.system) sendBeacons(pilot.system.id, player.id);
 				if (pilot?.system) sendCrates(player.id, pilot.system);
 				if (account?.save) room.send(player.id, holdings(account.save));
@@ -1724,6 +1880,7 @@ export const orbitalVelocity = {
 				const system = pilots.get(player.id)?.system;
 				if (system) changed.add(system);
 				pilots.delete(player.id);
+				fights.left(player.id);
 				const account = accounts.get(player.id);
 				accounts.delete(player.id);
 				dealings.forget(player.id);
@@ -1835,6 +1992,12 @@ export const orbitalVelocity = {
 				const from = system ?? previous?.from ?? null;
 				const pilot: Pilot = { ship, at: Date.now(), system, from };
 				pilots.set(player.id, pilot);
+				if (system !== previous?.system) fights.left(player.id);
+				const fight = system && readFight(update.fight);
+				if (fight) {
+					fights.heard(player.id, system.id, fight);
+					followElites(player.id, system, fight);
+				}
 				if (system && system !== previous?.system) {
 					sendBeacons(system.id, player.id);
 					sendCrates(player.id, system);
@@ -1864,12 +2027,11 @@ export const orbitalVelocity = {
 			tick() {
 				moveTraffic();
 				rollAnomalies();
-				for (const system of changed)
-					room.sendAll(
-						inSystem(system).map(([id]) => id),
-						snapshot(system)
-					);
+				fights.step();
+				elites.step();
+				for (const system of changed) sendShips(system);
 				changed.clear();
+				flown.clear();
 				for (const [id, account] of accounts) {
 					runClocks(id, account);
 					const played = Date.now() - account.playedAt;

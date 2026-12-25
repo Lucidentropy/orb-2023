@@ -11,10 +11,12 @@ import { Autopilot } from '$lib/orbitalVelocity/autopilot';
 import { brake, fly, shortestTurn } from '$lib/orbitalVelocity/flight';
 import { Jump } from '$lib/orbitalVelocity/jump';
 import { occluderOf } from '$lib/orbitalVelocity/occlusion';
+import { withMoves } from '$lib/orbitalVelocity/shipMoves';
 import { mintGameToken } from '$lib/server/auth/gameTokens';
 import type {
 	OrbitalVelocityClientMessage,
 	OrbitalVelocityServerMessage,
+	OvShipsMessage,
 	SandboxPlayer,
 	ShipState,
 	ShipStats,
@@ -77,6 +79,7 @@ class SimulatedPlayer {
 	private pingAt = 0;
 	/** The person being followed, as the server last said. */
 	private leader: { ship: ShipState; at: number } | null = null;
+	private roster: OvShipsMessage | null = null;
 
 	constructor(
 		public who: SandboxPlayer,
@@ -191,9 +194,13 @@ class SimulatedPlayer {
 		} else if (message.type === 'error') this.ws?.close();
 		else if (message.type === 'game') {
 			const data = message.data as OrbitalVelocityServerMessage;
-			if (data.type !== 'ships') return;
-			const person = data.ships.find(({ id, name }) => name === undefined && this.isPerson(id));
-			this.leader = person ? { ship: person, at: Date.now() } : null;
+			if (data.type === 'ships') {
+				this.roster = data;
+				this.leader = null;
+			} else if (data.type !== 'moves' || data.roster !== this.roster?.roster) return;
+			const ships = data.type === 'ships' ? data.ships : withMoves(this.roster!.ships, data);
+			const person = ships.find(({ id, name }) => name === undefined && this.isPerson(id));
+			if (person) this.leader = { ship: person, at: Date.now() };
 		}
 	}
 

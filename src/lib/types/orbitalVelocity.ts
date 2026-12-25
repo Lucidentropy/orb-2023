@@ -1,4 +1,5 @@
 import type { KitId } from '$lib/data/orbitalVelocity/loadouts';
+import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
 import type { LanguageId, Voice } from './ovLanguages';
 
 /** Every kind of ship. Each has an entry in `SHIPS`. */
@@ -225,7 +226,7 @@ export interface ShipState {
  * `system` is null in hyperspace, where nobody sees anyone. `fit` is only sent while landed. A trade
  * buys `tons`, or sells them when it's below 0. Missions are taken from the board or the bar of the
  * port the pilot is landed at, or from a ship that offered one, and can be given up anywhere. Fights
- * only happen in the pilot's own browser, so what became of a mission's ships is taken on trust.
+ * run in the pilots' browsers, so what became of a mission's ships is taken on trust.
  */
 export type OrbitalVelocityClientMessage =
 	| OvShipMessage
@@ -254,7 +255,7 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'rearm'; ammo?: string }
 	/** Hires a pilot from the bar of the port the pilot is landed at, for a contract or for good. */
 	| { type: 'escort'; hire: string; keep: boolean }
-	/** A boarded ship was taken over. Fights only happen in the pilot's own browser, so it's taken on trust. */
+	/** A boarded ship was taken over. Fights run in the pilots' browsers, so it's taken on trust. */
 	| { type: 'escort'; capture: Pick<SavedEscort, 'shipClass' | 'name' | 'faction' | 'look'> }
 	/** Lets an escort go, or says that one was lost. */
 	| { type: 'escort'; release: string; lost?: boolean }
@@ -428,7 +429,84 @@ export type OvShipMessage = {
 	returned?: boolean;
 	/** The last change of ships at a yard that the game has heard of, from the server's `yours`. */
 	swap?: number;
+	/** What's going on in the pilot's fights, while there's anyone else to see them. */
+	fight?: FightReport;
 } & ShipState;
+
+/** A ship nobody is playing that's in a fight, as the browser that runs it tells the others. */
+export interface FightShip {
+	id: string;
+	shipClass: ShipClassId;
+	name: string;
+	faction?: FactionId;
+	pilot?: string;
+	kit?: KitId;
+	/** What to paint it from, when that isn't its own ID. */
+	look?: string;
+	/** For a craft, the ship it came from. */
+	carrier?: string;
+	/** Whether it's one of the pilot's own or their mission's, which nobody takes over. */
+	own?: boolean;
+	/** Whether it fights on the pilot's side. */
+	friend?: boolean;
+	/** The players it's fighting. */
+	foes: string[];
+	/** Whether it's fighting ships of factions its own is at odds with. */
+	feuding?: boolean;
+	/** Taken over from whoever ran it, as when the pilot boards it. */
+	taken?: boolean;
+}
+
+/**
+ * How one of those ships is doing. `ship` is its place in the list of them and `flags` has a bit for
+ * each of `FIGHT_FLAGS` in `sharedFights.ts`. Shield and hull are 0 to 1, and `target` is who it's going for.
+ */
+export type FightMove = [
+	ship: number,
+	x: number,
+	y: number,
+	vx: number,
+	vy: number,
+	angle: number,
+	flags: number,
+	shield: number,
+	hull: number,
+	target: string | null
+];
+
+/** A ship's place in the list, then the hardpoints it has fired since the last report. */
+export type FightShots = [ship: number, ...hardpoints: number[]];
+
+/** What a pilot's shots did to a ship that another browser runs, whose ID is `to`. */
+export interface FightHit {
+	to: string;
+	id: string;
+	weapon: WeaponId;
+	share: number;
+	/** The zone of its shield. */
+	zone: number | null;
+	/** The ship nobody is playing that fired it, if it wasn't the pilot's side. */
+	from?: string;
+}
+
+/** What happened in one pilot's fights since their last report. */
+export interface FightNews {
+	/** The list of ships that this goes by. */
+	list: number;
+	moves: FightMove[];
+	shots: FightShots[];
+	/** The hardpoints the pilot's own ship has fired, and the ship it has targeted. */
+	own: number[];
+	aim: string | null;
+	/** Whether the pilot can't be fought just now, as while docked or faded out. */
+	out: boolean;
+}
+
+export interface FightReport extends FightNews {
+	/** The ships the pilot's browser runs, when that has changed and now and then. */
+	ships?: FightShip[];
+	hits?: FightHit[];
+}
 
 /** What a pilot has that only the server changes. */
 export type PilotHoldings = Pick<
@@ -463,6 +541,14 @@ export type PilotHoldings = Pick<
 
 export type OrbitalVelocityServerMessage =
 	| OvShipsMessage
+	| OvMovesMessage
+	| OvFightMessage
+	/** Another player hit ships that this browser runs. */
+	| { type: 'hits'; by: string; hits: FightHit[] }
+	/** The player `from`, who ran these ships, has gone, and this browser goes on with them. */
+	| { type: 'inherit'; from: string; ships: string[] }
+	/** What the clock doesn't tell about the elite ships, and any news of one. */
+	| { type: 'elites'; away: ElitesAway; news?: string }
 	/**
 	 * The market and mission board of the port the pilot is landed at, and the missions people in its
 	 * bar have, sent on landing, when any of them changes and when asked for. `prices` is null while
@@ -540,6 +626,8 @@ export interface AdriftCrate extends CrateMotion {
 	id: string;
 	good: GoodId;
 	tons: number;
+	/** Equipment, for a crate that has that in it and none of the good. */
+	spare?: Spare;
 	/** Seconds since it was set adrift. */
 	age: number;
 	/** The ID of the pilot who put it out of their hold. */
@@ -779,7 +867,7 @@ export type OvOutcome =
 	| { type: 'spoke'; to: string; language: LanguageId; worked: boolean }
 	/** Cargo left the hold for space, or came in from it. */
 	| { type: 'jettisoned'; good: GoodId; tons: number }
-	| { type: 'scooped'; good: GoodId; tons: number }
+	| { type: 'scooped'; good: GoodId; tons: number; spare?: Spare }
 	/** Someone else already had the crate. */
 	| { type: 'missed' }
 	/** A space fish came aboard, or there was no room for it. */
@@ -811,12 +899,14 @@ export type OvOutcome =
  * Every ship in the player's own system. `now` and each ship's `at` are server times in ms; `at` is
  * when that update arrived. Only ships that nobody is playing come with a `name`, and
  * maybe a `faction`. Those with a `pilot` are one of `SPECIAL_PILOTS`, and `plain` ones look like
- * any other ship of their class.
+ * any other ship of their class. It's sent when anything but their movement changes, and now and
+ * then anyway. `OvMovesMessage` has the rest, for the list with the same `roster`.
  */
 export type OvShipsMessage = {
 	type: 'ships';
 	system: string;
 	now: number;
+	roster: number;
 	ships: (ShipState & {
 		id: string;
 		at: number;
@@ -826,8 +916,42 @@ export type OvShipsMessage = {
 		faction?: FactionId;
 		pilot?: string;
 		plain?: boolean;
+		/** What's on a player's ship. */
+		fit?: ShipFit;
+		/** The ships a player's browser runs. Null ones are run by someone else already. */
+		fight?: { list: number; ships: (FightShip | null)[] };
 	})[];
 };
+
+/** What happened in another player's fights, as it comes in. */
+export type OvFightMessage = {
+	type: 'fight';
+	system: string;
+	now: number;
+	by: string;
+	news: FightNews;
+};
+
+/** The ships that have moved since the last message. */
+export type OvMovesMessage = {
+	type: 'moves';
+	system: string;
+	now: number;
+	roster: number;
+	moves: ShipMove[];
+};
+
+/** `ship` is its place in the last list, `flags` has a bit for each of `FLAGS` in `shipMoves.ts`, and `ago` is in ms before `now`. */
+export type ShipMove = [
+	ship: number,
+	x: number,
+	y: number,
+	vx: number,
+	vy: number,
+	angle: number,
+	flags: number,
+	ago: number
+];
 
 export type AsteroidSize = 'huge' | 'large' | 'medium' | 'small';
 
@@ -1545,6 +1669,7 @@ export interface DamageKind {
 
 /** A weapon that isn't quite like the others of its kind. Each has an entry in `WEAPON_EDITIONS`. */
 export type WeaponEditionId =
+	| 'gold'
 	| 'damaged'
 	| 'salvaged'
 	| 'smuggled'

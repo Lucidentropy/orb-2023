@@ -2,7 +2,7 @@ import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import type { ShipState } from '$lib/types/orbitalVelocity';
 
 /** How far behind the newest updates other ships are drawn, so there is usually an update on each side. */
-const DELAY_MS = 150;
+export const PLAYBACK_DELAY_MS = 150;
 const MAX_EXTRAPOLATE_MS = 1000;
 const KEEP_MS = 2000;
 
@@ -42,10 +42,10 @@ export class ShipPlayback {
 		this.samples.clear();
 	}
 
-	/** Each ship's position at `localNow`, played back DELAY_MS behind. */
+	/** Each ship's position at `localNow`, played back PLAYBACK_DELAY_MS behind. */
 	*positions(localNow: number): Generator<[string, ShipState]> {
 		if (this.offset === null) return;
-		const t = localNow - this.offset - DELAY_MS;
+		const t = localNow - this.offset - PLAYBACK_DELAY_MS;
 		for (const [id, list] of this.samples) {
 			const state = sampleAt(list, t);
 			if (state) yield [id, state];

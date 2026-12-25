@@ -410,14 +410,17 @@ export class Dealings {
 	private grab(id: string, save: PilotSave, which: unknown): void {
 		const crate = this.room.crate(id, which);
 		if (!crate) return this.room.send(id, { type: 'missed' });
-		const { good, tons } = crate;
-		const fits = tons <= roomFor(save, good);
+		const { good, tons, spare } = crate;
+		const fits =
+			tons <= roomFor(save, spare ? null : good) && (!spare || save.spares.length < MOST_SPARES);
 		if (!fits || !this.room.due(id, 'scoop', GAP.scoop)) {
 			this.room.settle(id, crate, false);
 			return this.room.send(id, { type: 'scooped', good, tons: 0 });
 		}
 		this.room.settle(id, crate, true);
-		this.load(id, save, good, tons);
+		if (!spare) return this.load(id, save, good, tons);
+		this.room.keep(id, { ...save, spares: [...save.spares, spare] });
+		this.room.send(id, { type: 'scooped', good, tons, spare });
 	}
 
 	private scoop(id: string, save: PilotSave, good: unknown, tons: unknown): void {

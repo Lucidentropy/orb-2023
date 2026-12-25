@@ -25,7 +25,7 @@ export interface CrateSource {
 	length: number;
 }
 
-export type LooseCrate = Pick<AdriftCrate, 'good' | 'tons' | 'x' | 'y' | 'vx' | 'vy'>;
+export type LooseCrate = Pick<AdriftCrate, 'good' | 'tons' | 'spare' | 'x' | 'y' | 'vx' | 'vy'>;
 
 const thrown = ({ vx, vy }: CrateSource, way: number, speed: number) => ({
 	vx: vx * 0.6 + Math.sin(way) * speed,

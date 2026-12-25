@@ -187,6 +187,8 @@ export interface Trigger {
 	allows?: (mounted: MountedWeapon) => boolean;
 	/** Whether a weapon has rounds or power left, for everything it fires, by itself or not. */
 	loaded?: (mounted: MountedWeapon) => boolean;
+	/** Whether a hardpoint fires now, for ships that another browser flies. Nothing else has them fire. */
+	told?: (index: number) => boolean;
 }
 
 /** Where a shot landed. */
@@ -203,11 +205,15 @@ export interface ShotHit extends Place {
 	share: number;
 	/** The ship nobody is playing or turret that fired it, when it hit the player or a ship it isn't fighting. */
 	by?: string;
+	/** Set when another browser works out what it did, so it only shows. */
+	seen?: boolean;
 }
 
 /** Finds the ship at a place, if there is one. */
 export type ShipFinder = (x: number, y: number) => string | null;
 
+/** The most shots that are kept to tell the others about. */
+const MOST_TOLD = 60;
 /** Pixels between the places along a shot's way that are checked for ships. */
 const CHECK_EVERY = 9;
 /** Pixels between the places checked from a blast toward a ship, to find how far off its shield is. */
@@ -252,8 +258,8 @@ function leadTo(from: Place, to: Mark, { vx, vy }: ShipState, speed: number): nu
 
 /**
  * Everything one ship has fired. Each ship that shoots has its own, and they only know of each other
- * through `ships`, which they can hit, and `threats`, which they can shoot down. None of it is sent
- * to other players yet.
+ * through `ships`, which they can hit, and `threats`, which they can shoot down. Other players are
+ * only told which hardpoints fired, and fly the shots themselves.
  */
 export class Shots {
 	private shots: Shot[] = [];
@@ -306,6 +312,15 @@ export class Shots {
 	owner: string | null = null;
 	/** Beams that hit something, for `step` to hand on. */
 	private beamHits: ShotHit[] = [];
+	/** The hardpoints that have fired since the others were last told. */
+	private untold: number[] = [];
+
+	/** The hardpoints that have fired since this was last asked, once for each time. */
+	takeFired(): number[] {
+		const fired = this.untold;
+		this.untold = [];
+		return fired;
+	}
 
 	/** Radians from the ship's nose that a hardpoint's weapon points. */
 	aimOf(index: number): number {
@@ -498,7 +513,7 @@ export class Shots {
 		muzzle: Muzzle
 	): void {
 		const trigger = typeof firing === 'boolean' ? { guns: firing, secondaries: firing } : firing;
-		const { guns, secondaries } = trigger;
+		const { guns, secondaries, told } = trigger;
 		this.home = ship;
 		for (const flash of this.flashes) flash.left -= dt;
 		this.flashes = this.flashes.filter(({ left }) => left > 0);
@@ -514,10 +529,13 @@ export class Shots {
 			);
 			this.reload[index] = Math.max(0, (this.reload[index] ?? 0) - dt);
 			const turret = mount === 'turret' || mount === 'heavy';
+			const due = !!told?.(index);
+			if (told && !turret && !due) continue;
 			const mode = this.modes[index] ?? 'manual';
 			const loaded = mode !== 'hold' && (trigger.loaded?.(mounted) ?? true);
 			const allowed = loaded && (trigger.allows?.(mounted) ?? true);
-			const from = place(mounted, this.fired[index] ?? 0);
+			// Barrels take a while to work out, so a turret that's only turning here goes by the ship.
+			const from = told && !due ? ship : place(mounted, this.fired[index] ?? 0);
 			const hauls = allowed && !!weapon.tractor && this.canHaul(mounted, from, ship.angle);
 			this.hauling[index] = hauls;
 			if (weapon.tractor && !turret) this.aims[index] = 0;
@@ -539,7 +557,8 @@ export class Shots {
 				const wanted = mark
 					? leadTo(from, mark, ship, Math.max(weapon.speed, 1)) - ship.angle
 					: (mounted.facing ?? 0);
-				const off = this.turn(mounted, wanted, dt);
+				const off = this.turn(mounted, wanted, due ? 1 : dt);
+				if (told && !(due && mark)) continue;
 				aimed = !!mark && Math.abs(off) < (weapon.turret ?? PLAIN_TURRET).aim;
 			} else {
 				const toward = mount === 'secondary' ? this.toward(from, ship, weapon) : null;
@@ -550,8 +569,14 @@ export class Shots {
 				if (this.careful && !weapon.auto && !dropped && toward === null)
 					aimed = this.linedUp(from, ship.angle, weapon);
 			}
-			const wanted = weapon.auto ? loaded && this.called(from, weapon) : pulled || (alone && aimed);
-			if (!wanted || !aimed || this.reload[index] > 0) continue;
+			if (!told) {
+				const wanted = weapon.auto
+					? loaded && this.called(from, weapon)
+					: pulled || (alone && aimed);
+				if (!wanted || !aimed || this.reload[index] > 0) continue;
+				if (!weapon.mends && !weapon.repairs && this.untold.length < MOST_TOLD)
+					this.untold.push(index);
+			}
 			this.reload[index] = weapon.reload * this.reloadScale;
 			const count = weapon.salvo?.count ?? 1;
 			this.launch(mounted, ship, place, rocks, 0, count);
