@@ -15,6 +15,11 @@
 	import type { PilotSave } from '$lib/types/orbitalVelocity';
 	import GameCanvas from '../GameCanvas.svelte';
 
+	const TITLE_FONTS = [
+		'https://fonts.gstatic.com/s/ropasans/v16/EYqxmaNOzLlWtsZSScy6XTNpcZGf2w.woff2',
+		'https://fonts.gstatic.com/s/notosans/v42/o-0bIpQlx3QUlC5A4PNB6Ryti20_6n1iPHjc5a7du3mhPy0.woff2'
+	];
+
 	let { data } = $props();
 
 	/** Goes up each time a player returns to the title screen, which starts over with a fresh game. */
@@ -85,6 +90,9 @@
 />
 
 <svelte:head>
+	{#each TITLE_FONTS as href (href)}
+		<link rel="preload" as="font" type="font/woff2" crossorigin="anonymous" {href} />
+	{/each}
 	<link
 		href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600&display=swap"
 		rel="stylesheet"
