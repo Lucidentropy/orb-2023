@@ -29,12 +29,13 @@
 	import type { LanguageId } from '$lib/types/ovLanguages';
 	import { onDestroy, type ComponentProps } from 'svelte';
 	import BarDice from './BarDice.svelte';
+	import BarJob from './BarJob.svelte';
 	import BarTalk from './BarTalk.svelte';
 	import Hires from './Hires.svelte';
-	import MissionOfferCard from './MissionOfferCard.svelte';
 	import type Missions from './Missions.svelte';
 	import PilotShot from './ui/PilotShot.svelte';
-	import TuneTabs from './ui/TuneTabs.svelte';
+	import PlaceTabs, { type PlaceTab } from './ui/PlaceTabs.svelte';
+	import StatusIcon, { type StatusIconId } from './ui/StatusIcon.svelte';
 
 	interface Props {
 		description: string;
@@ -97,6 +98,12 @@
 		pilots: 'Pilots for hire',
 		dice: 'Space dice'
 	};
+	const ICONS: Record<Page, StatusIconId> = {
+		room: 'crew',
+		talk: 'talk',
+		pilots: 'escorts',
+		dice: 'dice'
+	};
 
 	let page = $state<Page>('room');
 	/** How much of a turn of the talk the pilot has heard already. */
@@ -146,25 +153,62 @@
 	let recruiting = $state<CrewId | null>(null);
 	let joined = $derived(!!recruiting && recruiting in pilot.crew.days);
 	let ready = $derived(joined || recruits.some(({ id, ready }) => id === recruiting && ready));
+
+	let people = $derived((offers?.length ?? 0) + recruits.length);
+	let tabs = $derived<PlaceTab<Page>[]>([
+		{
+			id: 'room',
+			label: 'The room',
+			note: !offers
+				? 'Looking around'
+				: people
+					? `${people} ${people === 1 ? 'person' : 'people'} to talk to`
+					: 'Nobody needs a pilot',
+			news: !!offers?.length || recruits.some(({ ready }) => ready)
+		},
+		{ id: 'talk', label: 'Talk', note: 'Listen in at the bar' },
+		{
+			id: 'pilots',
+			label: 'Pilots for hire',
+			note: !hires
+				? 'Asking around'
+				: hires.length
+					? `${hires.length} looking for work`
+					: 'Nobody today'
+		},
+		{ id: 'dice', label: 'Space dice', note: 'Play for credits' }
+	]);
 </script>
 
+{#snippet icon(id: Page)}
+	<StatusIcon icon={ICONS[id]} class="size-8" />
+{/snippet}
+
+{#snippet personHead(name: string, about: string)}
+	<header
+		class="flex items-center gap-4 p-4 max-sm:flex-col-reverse max-sm:items-start max-sm:gap-2"
+	>
+		<StatusIcon icon="talk" class="size-10 text-orb-highlight max-sm:hidden" />
+		<div class="min-w-0 flex-1">
+			<h4 class="game-title game-title-small">{name}</h4>
+			<p class="m-0 mt-1 text-orb-muted">{about}</p>
+		</div>
+		<button
+			class="game-btn-secondary game-btn-small shrink-0 self-start"
+			onclick={() => (talkingTo = recruiting = null)}
+		>
+			Back to the room
+		</button>
+	</header>
+{/snippet}
+
 <div class="px-4 sm:px-5">
-	<TuneTabs
-		tabs={[
-			['room', 'The room', (offers?.length ?? 0) + recruits.length || undefined],
-			['talk', 'Talk'],
-			['pilots', 'Pilots for hire', hires?.length || undefined],
-			['dice', 'Space dice']
-		]}
-		bind:tab={page}
-		label="Around the bar"
-		sticky={false}
-	/>
+	<PlaceTabs {tabs} bind:tab={page} label="Around the bar" {icon} />
 </div>
 <div
 	class={[
 		'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 sm:px-5',
-		page === 'dice' ? 'py-3' : 'py-4'
+		page === 'dice' ? 'py-2' : 'py-4'
 	]}
 	role="tabpanel"
 	aria-label={TITLES[page]}
@@ -174,55 +218,55 @@
 >
 	<h3 class="sr-only">{TITLES[page]}</h3>
 	{#if page === 'room'}
-		<p class="m-0 max-w-prose text-orb-highlight">{description}</p>
+		{#if !recruiting && !patron}
+			<p class="m-0 max-w-prose text-orb-highlight">{description}</p>
+		{/if}
 		{#if !offers}
 			<p class="m-0 text-orb-muted">Looking around the room.</p>
 		{:else if recruiting}
 			{@const { name, role, about, helmet, quote, find, bonus } = CREW[recruiting]}
-			<div class="flex max-w-3xl flex-col items-start gap-4">
-				<div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+			<article class="person game-well flex flex-col">
+				{@render personHead(name, role)}
+				<div class="flex flex-col items-start gap-4 px-4 pb-4 sm:flex-row sm:items-center">
 					<PilotShot {helmet} class="w-44 shrink-0 sm:w-52" />
-					<div class="flex flex-col gap-2">
-						<div>
-							<p class="game-text m-0 text-2xl leading-tight text-white">{name}</p>
-							<p class="m-0 text-orb-muted">{role}</p>
-						</div>
-						<p class="m-0 text-xl text-white" role="status">
+					<div class="flex max-w-prose flex-col gap-2">
+						<p class="m-0 text-xl leading-snug text-white" role="status">
 							“{ready || find.in !== 'bar' ? quote : find.waits}”
 						</p>
 						<p class="m-0 text-orb-muted">{about}</p>
-						<p class="m-0 text-orb-highlight">
+						{#if joined}
+							<p class="m-0 text-white">
+								{name} is in your crew. The Crew tab in Ship status has who sits where.
+							</p>
+						{/if}
+					</div>
+				</div>
+				<footer class="game-window-foot px-4 py-3">
+					<div>
+						<p class="game-label m-0">Aboard your ship</p>
+						<p class="m-0 text-white">
 							{bonusText(recruiting, 0)}, growing to {Math.round(bonus.to * 100)}%.
 						</p>
 					</div>
-				</div>
-				{#if joined}
-					<p class="m-0 text-white">
-						{name} is in your crew. The Crew tab in Ship status has who sits where.
-					</p>
-				{/if}
-				<div class="flex flex-wrap gap-2">
 					{#if ready && !joined}
-						<button class="game-btn-primary" onclick={() => recruiting && onjoin(recruiting)}>
+						<button
+							class="game-btn-primary ml-auto"
+							onclick={() => recruiting && onjoin(recruiting)}
+						>
 							Take {name.split(' ')[0]} aboard
 						</button>
 					{/if}
-					<button class="game-btn-secondary" onclick={() => (recruiting = null)}>
-						Back to the room
-					</button>
-				</div>
-			</div>
+				</footer>
+			</article>
 		{:else if !offers.length && !recruits.length}
 			<p class="m-0 text-orb-muted">Nobody here is looking for a pilot right now.</p>
 		{:else if patron}
-			<div class="flex max-w-3xl flex-col items-start gap-4">
-				{#if patron.giver}
-					<div class="flex flex-col gap-1">
-						<p class="game-text m-0 text-2xl leading-tight text-white">{patron.giver.name}</p>
-						<p class="m-0 text-orb-muted">{patron.giver.look}</p>
-					</div>
-				{/if}
-				<MissionOfferCard
+			<article class="person game-well flex flex-col">
+				{@render personHead(
+					patron.giver?.name ?? 'Someone at the bar',
+					patron.giver?.look ?? 'They wave you over.'
+				)}
+				<BarJob
 					offer={patron}
 					day={pilot.day}
 					own={pilot.ship.shipClass}
@@ -230,10 +274,7 @@
 					onaccept={() => onaccept(patron.id)}
 					ondecline={() => onrefuse(patron.id)}
 				/>
-				<button class="game-btn-secondary game-btn-small" onclick={() => (talkingTo = null)}>
-					Back to the room
-				</button>
-			</div>
+			</article>
 		{:else}
 			<ul
 				class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3"
@@ -286,3 +327,9 @@
 		<BarDice {table} credits={pilot.credits} {dice} {ongamble} {onsettled} />
 	{/if}
 </div>
+
+<style>
+	.person {
+		border-top: 2px solid var(--orb-highlight);
+	}
+</style>

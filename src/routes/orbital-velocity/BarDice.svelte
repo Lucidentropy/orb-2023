@@ -169,33 +169,15 @@
 </script>
 
 <div class="flex shrink-0 grow flex-col gap-2 text-xs">
-	<div class="flex shrink-0 flex-col gap-0.5 text-base leading-tight">
-		<p class="m-0 text-white">
-			Space dice is a deep game of skill and strategy. Every rule was crafted by hand for a
-			perfectly skill-based experience, and the rules never change.
-		</p>
-		<p class="m-0 text-orb-highlight">
-			To play, pick a stake below. The dice are thrown for you, and then you’re told if you won.
-		</p>
-	</div>
 	<div
-		class="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4"
-		role="group"
-		aria-label="Throw the dice"
+		class={[
+			'play flex min-h-32 shrink-0 grow flex-col justify-center px-4 py-1 sm:min-h-18',
+			(rolling || settled) && 'play-on'
+		]}
+		role="status"
 	>
-		{#each GAMBLING.stakes as stake (stake)}
-			<button
-				class="game-btn-primary"
-				disabled={rolling || stake > credits}
-				onclick={() => bet(stake)}
-			>
-				Stake {formatCredits(stake)}
-			</button>
-		{/each}
-	</div>
-	<div class="flex min-h-28 shrink-0 flex-col sm:min-h-16" role="status">
 		{#if rolling}
-			<p class="m-0 text-base text-orb-muted">
+			<p class="game-text m-0 text-2xl leading-none text-white">
 				{happening}
 			</p>
 		{:else if unanswered}
@@ -233,12 +215,42 @@
 			</div>
 			<p class="m-0 mt-1.5 text-base leading-tight text-orb-highlight">{settled.reckoning}</p>
 		{:else}
-			<p class="m-0 text-base text-orb-muted">The table is ready when you are.</p>
+			<p class="m-0 text-center text-base leading-tight text-white">
+				Space dice is a deep game of skill and strategy. Every rule was crafted by hand for a
+				perfectly skill-based experience, and the rules never change.
+			</p>
+			<p class="m-0 mt-0.5 text-center text-base leading-tight text-orb-highlight">
+				To play, pick a stake below. The dice are thrown for you, and then you’re told if you won.
+			</p>
 		{/if}
 	</div>
-	<section class="relative m-0 flex grow flex-col gap-2">
+	<div class="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+		<div>
+			<h4 class="game-title game-title-small">{house.name}</h4>
+			<p class="m-0 text-orb-muted">
+				Official rules, never changed ({house.edition}).
+			</p>
+		</div>
 		<div
-			class="pointer-events-none absolute -inset-x-4 bottom-0 z-1 overflow-clip sm:-inset-x-5"
+			class="grid grid-cols-2 items-center gap-2 max-sm:w-full sm:flex"
+			role="group"
+			aria-label="Throw the dice"
+		>
+			<span class="game-label max-sm:col-span-2 sm:mr-1">Your stake</span>
+			{#each GAMBLING.stakes as stake (stake)}
+				<button
+					class="game-btn-primary"
+					disabled={rolling || stake > credits}
+					onclick={() => bet(stake)}
+				>
+					{formatCredits(stake)}
+				</button>
+			{/each}
+		</div>
+	</div>
+	<section class="relative m-0 flex shrink-0 flex-col gap-1">
+		<div
+			class="pointer-events-none absolute -inset-x-4 -bottom-2 z-1 overflow-clip sm:-inset-x-5"
 			style:top="{-view.above}px"
 			bind:clientWidth={width}
 			aria-hidden="true"
@@ -252,29 +264,20 @@
 				]}
 			></canvas>
 		</div>
-		<div
-			class="flex items-center gap-3 text-orb-muted before:h-px before:grow before:bg-border-faint after:h-px after:grow after:bg-border-faint"
-		>
-			Rules
-		</div>
-		<div class="flex flex-wrap items-baseline gap-x-4">
-			<h4 class="game-title game-title-small">{house.name}</h4>
-			<p class="m-0 text-orb-muted">
-				Official rules, never changed ({house.edition}).
-			</p>
-		</div>
-		<div class="gap-6 sm:columns-2 lg:columns-3">
+		<div class="gap-4 sm:columns-2 lg:columns-3">
 			{#each house.phases as { title, rules }, index (title)}
-				<div class="mb-2">
-					<h5 class="game-heading m-0 mb-1 break-after-avoid">Phase {index + 1}: {title}</h5>
-					<ul class="m-0 list-none p-0 leading-tight text-orb-highlight">
-						{#each rules as { number, text } (number)}
-							<li class="m-0 mb-0.5 flex break-inside-avoid gap-2">
-								<span class="w-7 shrink-0 text-right text-orb-subtle tabular-nums">{number}</span>
+				<div class="mb-1 leading-tight text-orb-highlight" role="list" aria-label={title}>
+					{#each rules as { number, text }, at (number)}
+						<div class="break-inside-avoid" role="listitem">
+							{#if !at}
+								<h5 class="game-heading m-0 mb-0.5 leading-tight">Phase {index + 1}: {title}</h5>
+							{/if}
+							<p class="m-0 mb-0.5 flex gap-1.5">
+								<span class="w-6 shrink-0 text-right text-orb-subtle tabular-nums">{number}</span>
 								<span>{text}</span>
-							</li>
-						{/each}
-					</ul>
+							</p>
+						</div>
+					{/each}
 				</div>
 			{/each}
 		</div>
@@ -282,18 +285,17 @@
 			<span class="text-white">Payouts.</span> Exactly, near enough, pays {GAMBLING.prizes[0].pays}×
 			your stake, and close pays {GAMBLING.prizes[1].pays}×. As near as it is far gets your stake
 			back. The house called {count(house.called)}.
-			<span class="ml-2 text-white">Symbols.</span> What the symbols are worth before the rules, and
-			what kind they are.
+			<span class="ml-2 text-white">Symbols.</span> What each is worth before the rules, and its kind.
 		</p>
 		<ul
 			bind:this={symbols}
-			class="m-0 grid list-none grid-cols-3 gap-x-3 gap-y-1 p-0 leading-tight sm:grid-cols-6 lg:grid-cols-9"
+			class="m-0 grid list-none grid-cols-3 gap-x-2 gap-y-1 p-0 leading-tight sm:grid-cols-6 lg:grid-cols-9"
 		>
 			{#each SYMBOLS as name, symbol (name)}
-				<li class="m-0 flex items-center gap-2 text-orb-highlight">
-					<DieFace {symbol} class="size-6 shrink-0" />
+				<li class="m-0 flex items-center gap-1.5 text-orb-highlight">
+					<DieFace {symbol} class="size-5 shrink-0" />
 					<span>
-						<span class="block text-white">{name}</span>
+						<span class="block whitespace-nowrap text-white">{name}</span>
 						<span class="block text-orb-muted tabular-nums">
 							{count(house.worth[symbol])}, {house.kinds[symbol]}
 						</span>
@@ -303,3 +305,19 @@
 		</ul>
 	</section>
 </div>
+
+<style>
+	.play {
+		border: 1px solid var(--orb-border);
+		background: var(--game-scrim);
+		box-shadow: inset 0 0 1.5rem color-mix(in srgb, var(--orb-highlight) 8%, transparent);
+		transition:
+			border-color 0.3s,
+			box-shadow 0.3s;
+	}
+
+	.play-on {
+		border-color: var(--orb-highlight);
+		box-shadow: inset 0 0 2.5rem color-mix(in srgb, var(--orb-highlight) 22%, transparent);
+	}
+</style>
