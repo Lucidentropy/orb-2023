@@ -14,6 +14,7 @@
 	import { SANDBOX_SCREEN } from '$lib/data/orbitalVelocity/screens';
 	import type { PilotSave } from '$lib/types/orbitalVelocity';
 	import GameCanvas from '../GameCanvas.svelte';
+	import { isCalm } from '../graphics';
 
 	const TITLE_FONTS = [
 		'https://fonts.gstatic.com/s/ropasans/v16/EYqxmaNOzLlWtsZSScy6XTNpcZGf2w.woff2',
@@ -44,30 +45,27 @@
 		return { ...NEW_PILOT, system: SANDBOX_SYSTEM, landed: null, introduced: true, ship };
 	}
 
-	/** Set while reloading after a code change, which only happens on the dev server. */
-	const RELOADED = 'ov-reloaded';
-	const FADE_MS = 600;
+	const FADE_MS = 1500;
+	/** How long the message stays once the screen is black. */
+	const READ_MS = 2500;
 	let curtain = $state<HTMLDivElement>();
 
-	/** Fades to black before the dev server reloads the page, and back in after, instead of a sudden jump. */
+	/** Fades to black with a message before the dev server reloads the page, which it also does after a restart. */
 	$effect(() => {
 		const hot = import.meta.hot;
 		if (!hot || !curtain) return;
 		const shade = curtain;
-		const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		if (sessionStorage.getItem(RELOADED)) {
-			sessionStorage.removeItem(RELOADED);
-			shade.style.opacity = '1';
-			requestAnimationFrame(() => requestAnimationFrame(() => (shade.style.opacity = '0')));
-		}
-		const leave = () => {
-			sessionStorage.setItem(RELOADED, '1');
-			if (calm) return;
-			shade.style.opacity = '1';
-			return new Promise<void>((resolve) => setTimeout(resolve, FADE_MS));
-		};
-		hot.on('vite:beforeFullReload', leave);
-		return () => hot.off('vite:beforeFullReload', leave);
+		let left: Promise<void> | null = null;
+		const leave = () =>
+			(left ??= new Promise((resolve) => {
+				const fade = isCalm() ? 0 : FADE_MS;
+				shade.showPopover();
+				shade.animate({ opacity: [0, 1] }, fade);
+				setTimeout(resolve, fade + READ_MS);
+			}));
+		const events = ['vite:beforeFullReload', 'vite:ws:disconnect'];
+		for (const event of events) hot.on(event, leave);
+		return () => events.forEach((event) => hot.off(event, leave));
 	});
 
 	function resize() {
@@ -141,9 +139,17 @@
 	</div>
 </main>
 {#if import.meta.hot}
+	<!-- A popover, so it lies over the site's header and works in full screen too. -->
 	<div
 		bind:this={curtain}
-		class="pointer-events-none fixed inset-0 z-50 bg-black opacity-0 transition-opacity duration-600 motion-reduce:transition-none"
-		aria-hidden="true"
-	></div>
+		class="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-black p-6"
+		popover="manual"
+		role="alert"
+	>
+		<p
+			class="m-0 flex h-full items-center justify-center text-center font-display text-2xl text-balance text-white"
+		>
+			Server has updated to new version and is restarting. Returning you to menu
+		</p>
+	</div>
 {/if}
