@@ -18,6 +18,7 @@ import { between, seededRandom, type Random } from '$lib/orbitalVelocity/random'
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
 import { randomProps } from './randomize';
 import { Stage } from './stage';
+import { viewScale } from './view';
 import { easeZoom, wheelFactor } from './zoom';
 
 /** Only its shape matters, not its place. The size is enough for the detailed maps. */
@@ -296,10 +297,14 @@ export function menuPlanet(
 	let madeAt = Infinity;
 	let warmed = false;
 	let last = performance.now();
+	let due = 0;
 	let frame = requestAnimationFrame(function loop(now) {
 		frame = requestAnimationFrame(loop);
 		if (graphics.pauseUnfocused && madeAt !== Infinity && !document.hasFocus()) return;
 		if (loadingScreen.hiding && madeAt !== Infinity) return;
+		const gap = graphics.frameLimit && 1000 / graphics.frameLimit;
+		if (gap && now < due - 1) return;
+		due = now - due > gap ? now + gap : due + gap;
 		const elapsed = Math.min(50, now - last);
 		last = now;
 		if (next) {
@@ -316,9 +321,9 @@ export function menuPlanet(
 
 		const at = zoom.step(elapsed / 1000);
 		if (at.zoomed !== zoomed) onzoom((zoomed = at.zoomed));
-		const dpr = window.devicePixelRatio || 1;
-		const columns = Math.round(canvas.clientWidth * dpr);
-		const rows = Math.round(canvas.clientHeight * dpr);
+		const scale = viewScale();
+		const columns = Math.round(canvas.clientWidth * scale);
+		const rows = Math.round(canvas.clientHeight * scale);
 		if (!columns || !rows || !at.width || opacity === 0) return;
 		if (madeAt === Infinity && shown.renderer.made) {
 			if (!warmed) warmEveryKind();
@@ -326,16 +331,16 @@ export function menuPlanet(
 			madeAt = now;
 		}
 		const still = isCalm() && now - madeAt > SETTLE_MS;
-		const wanted = [columns, rows, at.x, at.y, at.width].join();
+		const wanted = [columns, rows, at.x, at.y, at.width, graphics.planetDetail].join();
 		if (still && drawn === wanted) return;
 		drawn = wanted;
 		if (canvas.width !== columns) canvas.width = columns;
 		if (canvas.height !== rows) canvas.height = rows;
 		const unit = at.width / (RADIUS * 2 * MENU_PLANET_ROOM);
 		if ((at.zoomed || START_SIZE > 1) && shown.renderer.made)
-			shown.renderer.sharpen(RADIUS * unit * dpr);
-		const [w, h] = [columns / dpr / unit, rows / dpr / unit];
-		stage.begin(unit * dpr);
+			shown.renderer.sharpen(RADIUS * unit * scale * graphics.planetDetail);
+		const [w, h] = [columns / scale / unit, rows / scale / unit];
+		stage.begin(unit * scale);
 		shown.renderer.draw(shown.planet, w / 2 - at.x / unit, h / 2 - at.y / unit, w, h);
 	});
 
