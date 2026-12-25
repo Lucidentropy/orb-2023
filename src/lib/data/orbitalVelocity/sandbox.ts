@@ -21,6 +21,33 @@ export const SANDBOX_SYSTEM = 'sandbox';
 /** The game on the hub that the Sandbox connects to, with the real one's rules but nothing saved. */
 export const SANDBOX_GAME = 'orbital-velocity-sandbox';
 
+/** In the address of the Sandbox and its API, names a session of its own instead of the shared one. */
+export const SESSION_PARAM = 'session';
+const SESSION_GAME = 'ov-sandbox-';
+const SESSION_NAME = /^[a-z0-9-]{1,20}$/;
+export const SESSION_RULE = `"${SESSION_PARAM}" has to be 1 to 20 of a-z, 0-9 and -`;
+
+/** The session an address names, null for the shared Sandbox, or undefined if the name isn't allowed. */
+export function sessionIn({ searchParams }: URL): string | null | undefined {
+	const name = searchParams.get(SESSION_PARAM);
+	return name === null || SESSION_NAME.test(name) ? name : undefined;
+}
+
+/** The game on the hub for a session, which has its own server room, or for the shared Sandbox. */
+export const sandboxGame = (session: string | null) =>
+	session === null ? SANDBOX_GAME : SESSION_GAME + session;
+
+/** The session a game on the hub is for, null for the shared Sandbox, or undefined for other games. */
+export function sessionOf(game: string): string | null | undefined {
+	if (game === SANDBOX_GAME) return null;
+	const name = game.startsWith(SESSION_GAME) ? game.slice(SESSION_GAME.length) : '';
+	return SESSION_NAME.test(name) ? name : undefined;
+}
+
+/** Where the Sandbox's scene is read and changed. */
+export const sandboxApi = (session: string | null) =>
+	`/api/orbital-velocity/sandbox${session === null ? '' : `?${SESSION_PARAM}=${session}`}`;
+
 export type SandboxTest = 'planets' | 'stations' | 'phenomena';
 
 export const SANDBOX_TESTS: { id: SandboxTest; label: string; title: string }[] = [

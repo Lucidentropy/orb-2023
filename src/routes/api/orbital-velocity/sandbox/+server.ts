@@ -1,41 +1,32 @@
 import { json } from '@sveltejs/kit';
 import { isLocalhostRequest } from '$lib/server/adminAccess';
 import { SandboxError } from '$lib/server/games/sandbox';
-import { shownSandbox } from '$lib/data/orbitalVelocity/sandbox';
+import { SESSION_RULE, sessionIn, shownSandbox } from '$lib/data/orbitalVelocity/sandbox';
 import {
 	answerSandbox,
 	changeSandbox,
+	emptySession,
 	readSandbox,
-	sandboxAnswer,
-	watchSandbox
+	sandboxAnswer
 } from '$lib/server/games/sandboxFile';
 import { jsonObject } from '$lib/server/inputs';
 import { notFound } from '$lib/server/notFound';
 
-/** The Sandbox's scene, or a stream of it as it changes for a game that's there. Only on the dev machine. */
+/** The scene of the Sandbox, or of the session that the address names. Only on the dev machine. */
 export const GET = async (event) => {
 	if (!isLocalhostRequest(event)) return notFound(event);
-	if (!event.request.headers.get('accept')?.includes('text/event-stream'))
-		return json(shownSandbox(await readSandbox()));
-	const encoder = new TextEncoder();
-	let stop = () => {};
-	let gone = false;
-	const stream = new ReadableStream<Uint8Array>({
-		async start(controller) {
-			stop = await watchSandbox((scene) => {
-				if (!gone)
-					controller.enqueue(encoder.encode(`data: ${JSON.stringify(shownSandbox(scene))}\n\n`));
-			});
-			if (gone) stop();
-		},
-		cancel() {
-			gone = true;
-			stop();
-		}
-	});
-	return new Response(stream, {
-		headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }
-	});
+	const session = sessionIn(event.url);
+	if (session === undefined) return json({ message: SESSION_RULE }, { status: 400 });
+	return json(shownSandbox(await readSandbox(session)));
+};
+
+/** Empties a session, which a game does when it opens one. Only on the dev machine. */
+export const DELETE = async (event) => {
+	if (!isLocalhostRequest(event)) return notFound(event);
+	const session = sessionIn(event.url);
+	if (!session) return json({ message: SESSION_RULE }, { status: 400 });
+	await emptySession(session);
+	return json({});
 };
 
 /**
@@ -45,17 +36,19 @@ export const GET = async (event) => {
  */
 export const POST = async (event) => {
 	if (!isLocalhostRequest(event)) return notFound(event);
+	const session = sessionIn(event.url);
+	if (session === undefined) return json({ message: SESSION_RULE }, { status: 400 });
 	const { commands, note, inGame, answer, result } = await jsonObject(event.request);
 	if (typeof answer === 'number') {
-		await answerSandbox(answer, result);
+		await answerSandbox(session, answer, result);
 		return json({});
 	}
 	try {
-		const scene = await changeSandbox(commands, { note, inGame: inGame === true });
+		const scene = await changeSandbox(session, commands, { note, inGame: inGame === true });
 		const last = scene.actions.at(-1);
 		if (!Array.isArray(commands) || commands.at(-1)?.do !== 'play' || !last)
 			return json(shownSandbox(scene));
-		const played = await sandboxAnswer(last.id);
+		const played = await sandboxAnswer(session, last.id);
 		if (played) return json(played);
 		return json({ message: 'No game that’s open in the Sandbox answered' }, { status: 504 });
 	} catch (err) {

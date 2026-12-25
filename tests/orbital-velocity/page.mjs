@@ -16,6 +16,7 @@ const NO_RIGHTS = { play: false, test: false, create: false, admin: false, edit:
 
 function visit(user, view) {
 	return load({
+		params: {},
 		locals: { user: { role: 'member', flags: {}, ...user } },
 		request: new Request('https://example.invalid/orbital-velocity'),
 		getClientAddress: () => '192.0.2.1',
@@ -30,6 +31,7 @@ describe('Page loading and title screen', () => {
 		const data = await visit({ id: 'guest', anonymous: true });
 		assert.deepEqual(storage.reads, []);
 		assert.deepEqual(data, {
+			session: null,
 			fillPage: true,
 			hideHeader: false,
 			rights: NO_RIGHTS,

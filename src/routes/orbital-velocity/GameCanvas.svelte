@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { dev } from '$app/environment';
+	import { browser, dev } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
@@ -77,7 +77,8 @@
 	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 	import {
 		emptySandbox,
-		SANDBOX_GAME,
+		sandboxApi,
+		sandboxGame,
 		sandboxRocks,
 		sandboxSystem
 	} from '$lib/data/orbitalVelocity/sandbox';
@@ -356,6 +357,7 @@
 		targetHint
 	} from './targeting';
 	import { TimeControl, type RunOrder } from './timeControl.svelte';
+	import { browserStorage } from './browserStorage';
 	import { playtest } from './playtest';
 	import { VIEW_TILT, viewScale } from './view';
 	import { CRATE_WIRE, Wireframes } from './wireframe';
@@ -447,6 +449,8 @@
 		ontrial: () => void;
 		/** In the Sandbox, whose server saves nothing and only runs in development. */
 		sandbox: boolean;
+		/** The Sandbox session it's in, which starts out empty, or null in the shared one. */
+		session: string | null;
 		onresize: () => void;
 		/** The site's header above the game, which the player can hide, or null where it can't be. */
 		header: { hidden: boolean; toggle: () => void } | null;
@@ -462,6 +466,7 @@
 		trial,
 		ontrial,
 		sandbox,
+		session,
 		onresize,
 		header,
 		onquit
@@ -478,7 +483,7 @@
 	$effect.pre(() => {
 		void accountId;
 		// Without access, options stay in the browser.
-		untrack(() => options.load(rights.play ? account : null));
+		untrack(() => options.load(rights.play && !session ? account : null));
 	});
 
 	let view: HTMLDivElement;
@@ -1004,6 +1009,7 @@
 	/** How much of the first system has been generated, 0 to 1, or null once the game is ready. */
 	let loading = $state<number | null>(0);
 	let unload = $state.raw<(() => void) | null>(null);
+	const emptied = untrack(() => (browser && session ? emptySession() : null));
 	/** Goes into the game as soon as it has loaded. */
 	let startWhenReady = $state(false);
 	/** How long the server has to answer before the game doesn't start, in ms. */
@@ -1571,7 +1577,7 @@
 
 	function savedFireModes(): Partial<Record<ShipClassId, FireMode[]>> {
 		try {
-			const saved: unknown = JSON.parse(localStorage.getItem(FIRE_MODES_KEY) ?? '{}');
+			const saved: unknown = JSON.parse(browserStorage().getItem(FIRE_MODES_KEY) ?? '{}');
 			return saved && typeof saved === 'object' ? saved : {};
 		} catch {
 			return {};
@@ -1583,7 +1589,7 @@
 		for (const index of indexes) modes[index] = mode;
 		fireModes = modes;
 		try {
-			localStorage.setItem(
+			browserStorage().setItem(
 				FIRE_MODES_KEY,
 				JSON.stringify({ ...savedFireModes(), [shipClass]: modes })
 			);
@@ -2193,7 +2199,8 @@
 				async begin() {
 					if (!started && !startWhenReady) startGame();
 					await loaded.promise;
-					while (!started) await new Promise((resolve) => setTimeout(resolve, 50));
+					while (!started || (session && !sandboxNow))
+						await new Promise((resolve) => setTimeout(resolve, 50));
 					if (intro) finishIntro('port', false);
 					if (menuOpen) closeMenu();
 					if (panel === 'controls') panel = null;
@@ -3495,6 +3502,7 @@
 		} else if (data.type === 'flag') {
 			if (!inHyperspace) flags.raise(data.id, data.country);
 		} else if (data.type === 'anomaly') startAnomaly(data.anomaly);
+		else if (data.type === 'sandbox') sandboxSent = data.scene;
 		else if (data.type === 'beacons') {
 			if (data.system === system.id) beacons.receive(data.beacons);
 		} else if (data.type === 'crates') {
@@ -4813,20 +4821,27 @@
 	const TIDY_MS = 2000;
 	const SETTLE_MS = 150;
 
-	/** Follows the Sandbox's scene, which changes through `/api/orbital-velocity/sandbox`. */
+	/** The Sandbox's scene as it last came, which isn't shown until the game has loaded. */
+	let sandboxSent = $state.raw<ShownSandbox | null>(null);
+	$effect(() => {
+		const next = sandboxSent;
+		if (next && loading === null) untrack(() => showSandbox(next));
+	});
 	$effect(() => {
 		if (!sandbox || loading !== null) return;
-		const feed = new EventSource('/api/orbital-velocity/sandbox');
-		feed.onmessage = ({ data }) => showSandbox(JSON.parse(data));
 		const timer = setInterval(tidySandbox, TIDY_MS);
-		return () => {
-			feed.close();
-			clearInterval(timer);
-		};
+		return () => clearInterval(timer);
 	});
 
+	/** Clears away what an earlier visit to this session left. The game loads after that. */
+	async function emptySession() {
+		const res = await fetch(sandboxApi(session), { method: 'DELETE' }).catch(() => null);
+		if (!res?.ok)
+			trouble = 'The Sandbox session could not be emptied. Reload the page to try again.';
+	}
+
 	async function changeSandbox(command: { do: string } & Record<string, unknown>) {
-		const res = await fetch('/api/orbital-velocity/sandbox', {
+		const res = await fetch(sandboxApi(session), {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({ commands: [command], inGame: true })
@@ -4882,7 +4897,7 @@
 				throw new Error(`No command "${command}". There are: ${Object.keys(known).join(', ')}`);
 			return known[command](...args);
 		})().catch((err: Error) => ({ error: err.message }));
-		await fetch('/api/orbital-velocity/sandbox', {
+		await fetch(sandboxApi(session), {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({ answer: id, result })
@@ -5560,8 +5575,10 @@
 			serverWait = setTimeout(() => {
 				if (!ready) refuseStart('The multiplayer server isn’t answering. Try again in a moment.');
 			}, SERVER_WAIT_MS);
-			if (!unload) unload = load();
-			else if (again || !sendToServer({ type: 'check' })) reconnect();
+			if (!unload) {
+				if (emptied) void emptied.then(() => (unload ??= load()));
+				else unload = load();
+			} else if (again || !sendToServer({ type: 'check' })) reconnect();
 		}
 	}
 
@@ -6459,7 +6476,7 @@
 			OrbitalVelocityClientMessage,
 			OrbitalVelocityServerMessage
 		>(
-			sandbox ? SANDBOX_GAME : 'orbital-velocity',
+			sandbox ? sandboxGame(session) : 'orbital-velocity',
 			{
 				status: (s, reason) => {
 					status = s;
@@ -6607,7 +6624,7 @@
 			}
 			due = now - due > gap ? now + gap : due + gap;
 			stats.begin();
-			if (options.untouched && loading === null && document.hasFocus())
+			if (options.untouched && !session && loading === null && document.hasFocus())
 				fitGraphics(quality.frame(now, now - last));
 			const real = Math.min(0.05, (now - last) / 1000);
 			const dt = rights.edit && loading === null ? time.frame(real) : real;
@@ -7703,7 +7720,7 @@
 			{/if}
 			{#if sandbox}
 				{status === 'open'
-					? `Sandbox, not part of the game${timeNote}${players.length > 1 ? ` · ${players.length} players` : ''}`
+					? `${session ? `Sandbox session “${session}”` : 'Sandbox'}, not part of the game${timeNote}${players.length > 1 ? ` · ${players.length} players` : ''}`
 					: 'Sandbox, connecting…'}
 			{:else if status === 'open'}
 				<button

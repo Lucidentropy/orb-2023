@@ -8,6 +8,7 @@ import {
 	RAID_SQUADS,
 	type HunterSquad
 } from '$lib/data/orbitalVelocity/hunters';
+import { browserStorage } from './browserStorage';
 
 /** Kept in this browser only, as it's for trying out fights. */
 const STORAGE_KEY = 'orbital-velocity-hunted';
@@ -16,7 +17,7 @@ const between = ([low, high]: [number, number]) => low + Math.random() * (high -
 
 function stored(): boolean {
 	try {
-		return localStorage.getItem(STORAGE_KEY) === '1';
+		return browserStorage().getItem(STORAGE_KEY) === '1';
 	} catch {
 		return false;
 	}
@@ -36,8 +37,8 @@ export class Hunted {
 	toggle(): boolean {
 		this.on = !this.on;
 		try {
-			if (this.on) localStorage.setItem(STORAGE_KEY, '1');
-			else localStorage.removeItem(STORAGE_KEY);
+			if (this.on) browserStorage().setItem(STORAGE_KEY, '1');
+			else browserStorage().removeItem(STORAGE_KEY);
 		} catch {
 			// Then it only lasts until the page closes.
 		}

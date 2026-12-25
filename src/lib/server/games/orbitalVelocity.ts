@@ -94,7 +94,7 @@ import {
 	tradeInOf
 } from '$lib/data/orbitalVelocity/prices';
 import { HECTOR } from '$lib/data/orbitalVelocity/hector';
-import { changedPilot, SANDBOX_GAME } from '$lib/data/orbitalVelocity/sandbox';
+import { changedPilot, sandboxGame } from '$lib/data/orbitalVelocity/sandbox';
 import {
 	costOfLoss,
 	internalsAfter,
@@ -354,7 +354,11 @@ export const orbitalVelocity = {
 	allowGuests: true,
 	tickMs: 50,
 	/** In the Sandbox nothing is read from an account or saved, and its scene has the missions. */
-	createRoom(room: GameRoomContext<OrbitalVelocityServerMessage>, inSandbox = false) {
+	createRoom(
+		room: GameRoomContext<OrbitalVelocityServerMessage>,
+		inSandbox = false,
+		session: string | null = null
+	) {
 		const pilots = new Map<string, Pilot>();
 		const accounts = new Map<string, Account>();
 		/** Saves on their way to the database. */
@@ -381,7 +385,7 @@ export const orbitalVelocity = {
 		const adrift = new AdriftCargo();
 		/** Traders that a pilot has destroyed or robbed, which the others may still see. */
 		const reported = new Set<string>();
-		const sandbox = inSandbox ? new SandboxRoom(followSandbox, room.players) : null;
+		const sandbox = inSandbox ? new SandboxRoom(followSandbox, room, session) : null;
 		const rules = () => sandbox?.scene.rules ?? GAME_RULES;
 		let marketSavedAt = Date.now();
 		let board = boardTime(Date.now());
@@ -427,8 +431,8 @@ export const orbitalVelocity = {
 
 		const testing = (): OnlinePilot[] =>
 			playing().flatMap((one) => (sandbox!.isPerson(one.id) ? [{ ...one, sandbox: true }] : []));
-		if (sandbox) sandboxes.add(testing);
-		else games.add(playing);
+		if (!sandbox) games.add(playing);
+		else if (session === null) sandboxes.add(testing);
 
 		/** Someone with both the game and the Sandbox open is only listed in the game. */
 		const online = (): OrbitalVelocityServerMessage => {
@@ -1669,11 +1673,13 @@ export const orbitalVelocity = {
 				};
 				accounts.set(player.id, account);
 				account.opened = open(player, account);
+				sandbox?.show(player.id);
 			},
 			connection(player) {
 				const pilot = pilots.get(player.id);
 				const account = accounts.get(player.id);
 				if (!player.connected) return;
+				sandbox?.show(player.id);
 				// A game that has just connected starts from the save, with no change of ship to hear of.
 				if (account) account.swaps = 0;
 				if (projects) room.send(player.id, projectNews());
@@ -1874,13 +1880,15 @@ export const orbitalVelocity = {
 				games.delete(playing);
 			}
 		};
-		return handlers;
+		return sandbox ? sandbox.enclose(handlers) : handlers;
 	}
 } satisfies GameDefinition<OrbitalVelocityServerMessage>;
 
-/** The same game for the dev-only Sandbox, in a room of its own. */
-export const orbitalVelocitySandbox: GameDefinition<OrbitalVelocityServerMessage> = {
+/** The same game for the dev-only Sandbox, in a room of its own, as is each session of it. */
+export const orbitalVelocitySandbox = (
+	session: string | null
+): GameDefinition<OrbitalVelocityServerMessage> => ({
 	...orbitalVelocity,
-	slug: SANDBOX_GAME,
-	createRoom: (room) => orbitalVelocity.createRoom(room, true)
-};
+	slug: sandboxGame(session),
+	createRoom: (room) => orbitalVelocity.createRoom(room, true, session)
+});

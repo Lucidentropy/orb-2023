@@ -515,6 +515,8 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'whale'; visit: WhaleVisit }
 	/** Every message beacon in the system the pilot is in, sent on arriving and when one changes. */
 	| { type: 'beacons'; system: string; beacons: Beacon[] }
+	/** What's in the Sandbox, sent to everyone there on arriving and after every change. */
+	| { type: 'sandbox'; scene: ShownSandbox }
 	/** Crates set adrift in the system the pilot is in, or with `all`, every one that's there. */
 	| { type: 'crates'; system: string; crates: AdriftCrate[]; all?: boolean }
 	/** Someone took a crate aboard, or has it in a tractor beam. */

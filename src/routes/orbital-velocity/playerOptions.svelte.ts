@@ -1,5 +1,6 @@
 import { DEFAULT_OPTIONS, PRESETS, readOptions } from '$lib/data/orbitalVelocity/options';
 import type { GameOptions } from '$lib/types/orbitalVelocity';
+import { browserStorage } from './browserStorage';
 import { deviceWantsLight, graphics } from './graphics';
 
 const STORAGE_KEY = 'orbital-velocity-options';
@@ -70,7 +71,7 @@ export class PlayerOptions {
 
 	private stored(): Stored {
 		try {
-			return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') ?? {};
+			return JSON.parse(browserStorage().getItem(STORAGE_KEY) ?? 'null') ?? {};
 		} catch {
 			return {};
 		}
@@ -79,7 +80,7 @@ export class PlayerOptions {
 	/** Returns whether the browser allowed it. */
 	private store(unsaved: string | null): boolean {
 		try {
-			localStorage.setItem(STORAGE_KEY, JSON.stringify({ options: this.current, unsaved }));
+			browserStorage().setItem(STORAGE_KEY, JSON.stringify({ options: this.current, unsaved }));
 			return true;
 		} catch {
 			return false;

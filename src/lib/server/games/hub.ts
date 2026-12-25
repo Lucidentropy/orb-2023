@@ -4,7 +4,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { verifyGameToken } from '$lib/server/auth/gameTokens';
 import { noteOwnAddress } from '$lib/server/games/ownAddress';
-import { gameDefinitions } from '$lib/server/games/registry';
+import { findGame } from '$lib/server/games/registry';
 import {
 	GameCloseCode,
 	type GameDefinition,
@@ -103,7 +103,7 @@ export function handleGameUpgrade(req: IncomingMessage, socket: Duplex, head: Bu
 	if (!match) return false;
 	noteOwnAddress(req.socket);
 	socket.on('error', () => {});
-	const game = gameDefinitions.get(match[1]);
+	const game = findGame(match[1]);
 	if (!game || connections.size >= MAX_CONNECTIONS) {
 		const status = game ? '503 Service Unavailable' : '404 Not Found';
 		socket.once('finish', () => socket.destroy());

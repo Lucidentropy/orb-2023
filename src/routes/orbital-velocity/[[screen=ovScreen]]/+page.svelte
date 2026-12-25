@@ -37,7 +37,7 @@
 	/** Who's playing: the saved pilot, a new one, or whoever visits the Sandbox. */
 	function pilotNow(own: PilotSave): PilotSave {
 		if (trial) return NEW_PILOT;
-		const pilot = left ?? own;
+		const pilot = data.session ? NEW_PILOT : (left ?? own);
 		if (!sandbox) return pilot;
 		const ship = { ...pilot.ship };
 		delete ship.fuel;
@@ -111,7 +111,7 @@
 		{:else}
 			<PageHeader title="Orbital Velocity" effect="orbits" />
 		{/if}
-		{#key `${visit} ${sandbox}`}
+		{#key `${visit} ${sandbox} ${data.session}`}
 			<GameCanvas
 				account={data.account && { ...data.account, pilot: pilotNow(data.account.pilot) }}
 				rights={data.rights}
@@ -123,6 +123,7 @@
 					visit++;
 				}}
 				{sandbox}
+				session={data.session}
 				onresize={resize}
 				header={data.fillPage ? { hidden: data.hideHeader, toggle: toggleHeader } : null}
 				onquit={(pilot) => {

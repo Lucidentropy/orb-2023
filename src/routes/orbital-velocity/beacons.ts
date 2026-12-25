@@ -1,5 +1,6 @@
 import { BEACONS } from '$lib/data/orbitalVelocity/beacons';
 import type { Beacon, LinearColor } from '$lib/types/orbitalVelocity';
+import { browserStorage } from './browserStorage';
 import type { HudPalette } from './hud';
 import type { Stage } from './stage';
 
@@ -22,7 +23,7 @@ interface Spot {
 
 function loadRead(): string[] {
 	try {
-		const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+		const saved: unknown = JSON.parse(browserStorage().getItem(STORAGE_KEY) ?? '[]');
 		return Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : [];
 	} catch {
 		return [];
@@ -51,7 +52,7 @@ export class BeaconField {
 		if (this.hasRead(beacon)) return;
 		this.read!.add(beacon.id);
 		try {
-			localStorage.setItem(STORAGE_KEY, JSON.stringify([...this.read!].slice(-MOST_READ)));
+			browserStorage().setItem(STORAGE_KEY, JSON.stringify([...this.read!].slice(-MOST_READ)));
 		} catch {
 			// Then it's only remembered until the page closes.
 		}

@@ -47,7 +47,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `deeds.mjs`       | Achievements and milestones: what counts, what starts a run over, old saves, and helmets given for them            |
 | `flags.mjs`       | Pilots’ countries, who sees a raised flag and when, how it swings up, and its place on every ship                  |
 | `page.mjs`        | Page loading, signed-in and anonymous title screens, port services, shipyard and outfitter controls               |
-| `sandbox.mjs`     | Sandbox commands that set the law, owner, events, pilot and ship, saved setups, and a game's answer to `play`      |
+| `sandbox.mjs`     | Sandbox commands that set the law, owner, events, pilot and ship, saved setups, a game's answer to `play`, and sessions kept apart |
 | `mining.mjs`      | Rock setups, layers, styles and mixed rocks, what rocks hold, what a scoop pulls in, and who buys minerals          |
 | `cargo.mjs`       | Goods that spoil or age, cargo that grows, melts or blows up, timed deliveries, and pay for a trip without fighting |
 | `debris.mjs`      | Crates adrift: what ships leave, sharing them between players, tractor beams, breakups others see, escape pods      |

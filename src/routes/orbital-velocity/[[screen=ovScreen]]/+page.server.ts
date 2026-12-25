@@ -1,3 +1,4 @@
+import { error } from '@sveltejs/kit';
 import {
 	HEADER_COOKIE,
 	HIDDEN_HEADER,
@@ -5,6 +6,8 @@ import {
 	VIEW_COOKIE
 } from '$lib/data/orbitalVelocity/viewSize';
 import { NEW_PILOT, readPilotSave } from '$lib/data/orbitalVelocity/pilotSave';
+import { SESSION_RULE, sessionIn } from '$lib/data/orbitalVelocity/sandbox';
+import { SANDBOX_SCREEN } from '$lib/data/orbitalVelocity/screens';
 import { isLocalhostRequest } from '$lib/server/adminAccess';
 import { getGameOptions } from '$lib/server/games/options';
 import { ovRights } from '$lib/server/games/ovRights';
@@ -37,11 +40,14 @@ function localGuest({ id, displayName }: User) {
 }
 
 export const load: PageServerLoad = async (event) => {
-	const { cookies, depends, locals } = event;
+	const { cookies, depends, locals, params, url } = event;
 	depends('orbital-velocity:view');
 	const { user } = locals;
 	const fillPage = cookies.get(VIEW_COOKIE) !== SMALL_VIEW;
+	const session = params.screen === SANDBOX_SCREEN ? sessionIn(url) : null;
+	if (session === undefined) error(400, SESSION_RULE);
 	return {
+		session,
 		fillPage,
 		hideHeader: fillPage && cookies.get(HEADER_COOKIE) === HIDDEN_HEADER,
 		rights: ovRights(event),

@@ -2,7 +2,7 @@ import { WebSocket } from 'ws';
 import { motionOf, moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { jumpDistanceOf } from '$lib/data/orbitalVelocity/outfits';
 import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
-import { SANDBOX_GAME } from '$lib/data/orbitalVelocity/sandbox';
+import { sandboxGame } from '$lib/data/orbitalVelocity/sandbox';
 import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { landingRoom } from '$lib/data/orbitalVelocity/sizeClasses';
 import { bearingTo } from '$lib/data/orbitalVelocity/systems';
@@ -82,7 +82,8 @@ class SimulatedPlayer {
 		public who: SandboxPlayer,
 		private index: number,
 		private system: StarSystem,
-		private isPerson: (id: string) => boolean
+		private isPerson: (id: string) => boolean,
+		private game: string
 	) {
 		this.ship = {
 			shipClass: who.ship,
@@ -151,13 +152,13 @@ class SimulatedPlayer {
 	private connect(): void {
 		const address = ownAddress();
 		if (!address) return;
-		const ws = new WebSocket(`ws://${address}/ws/games/${SANDBOX_GAME}`);
+		const ws = new WebSocket(`ws://${address}/ws/games/${this.game}`);
 		this.ws = ws;
 		const { id, name } = this.who;
 		ws.on('open', () => {
 			const { token } = mintGameToken({
 				sub: id,
-				game: SANDBOX_GAME,
+				game: this.game,
 				name,
 				guest: true,
 				rights: []
@@ -377,7 +378,8 @@ export class SimulatedPlayers {
 	constructor(
 		private system: StarSystem,
 		/** Everyone connected, by ID. */
-		private room: ReadonlyMap<string, unknown>
+		private room: ReadonlyMap<string, unknown>,
+		private session: string | null
 	) {}
 
 	follow(players: SandboxPlayer[]): void {
@@ -411,7 +413,10 @@ export class SimulatedPlayers {
 		wanted.forEach((who, i) => {
 			const player = this.here.get(who.id);
 			if (!player) {
-				this.here.set(who.id, new SimulatedPlayer(who, i, this.system, isPerson));
+				this.here.set(
+					who.id,
+					new SimulatedPlayer(who, i, this.system, isPerson, sandboxGame(this.session))
+				);
 				return;
 			}
 			if (player.who !== who) player.change(who);

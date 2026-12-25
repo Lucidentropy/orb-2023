@@ -1,4 +1,4 @@
-import { SANDBOX_GAME } from '$lib/data/orbitalVelocity/sandbox';
+import { sessionOf } from '$lib/data/orbitalVelocity/sandbox';
 import { jsonObject } from '$lib/server/inputs';
 import { json } from '@sveltejs/kit';
 import { GAME_SLUG, mintGameToken } from '$lib/server/auth/gameTokens';
@@ -18,9 +18,10 @@ export const POST = async (event) => {
 	const game = typeof body.game === 'string' ? body.game : '';
 	if (!GAME_SLUG.test(game)) return json({ message: 'Unknown game.' }, { status: 400 });
 	// Orbital Velocity is the only game, and it's open only to accounts flagged for it.
-	if (game !== 'orbital-velocity' && game !== SANDBOX_GAME) return json({ message: 'Unknown game.' }, { status: 400 });
+	const inSandbox = sessionOf(game) !== undefined;
+	if (game !== 'orbital-velocity' && !inSandbox) return json({ message: 'Unknown game.' }, { status: 400 });
 	const allowed = ovRights(event);
-	if (!allowed.play || (game === SANDBOX_GAME && !allowed.edit)) return notFound(event);
+	if (!allowed.play || (inSandbox && !allowed.edit)) return notFound(event);
 	const rights = (['test', 'create', 'admin', 'edit'] as const).filter((right) => allowed[right]);
 
 	let user = event.locals.user;

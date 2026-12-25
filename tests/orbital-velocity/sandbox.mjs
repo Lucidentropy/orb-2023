@@ -3,12 +3,23 @@ import { describe, test } from 'node:test';
 import { data, page, server } from './game.mjs';
 
 const { afterCommands } = await server('sandbox');
-const { changedPilot, emptySandbox, SANDBOX_SYSTEM, sandboxSystem, shownSandbox } =
-	await data('sandbox');
+const {
+	changedPilot,
+	emptySandbox,
+	SANDBOX_GAME,
+	SANDBOX_SYSTEM,
+	sandboxApi,
+	sandboxGame,
+	sandboxSystem,
+	sessionIn,
+	sessionOf,
+	shownSandbox
+} = await data('sandbox');
+const { SandboxRoom } = await server('sandboxRoom');
 const { holdEvents, eventsIn } = await data('systemEvents');
 const { effectsIn, priceShift } = await data('conditions');
 const { portFaction } = await data('law');
-const { setApart } = await data('systems/index');
+const { findSystem, setApart } = await data('systems/index');
 const { placeAdded } = await data('addedObjects');
 const { newShip } = await data('pilotSave');
 const { Condition } = await page('shipCondition.ts');
@@ -157,5 +168,40 @@ describe('sandbox', () => {
 		const loaded = afterCommands(saved, [{ do: 'clear' }, { do: 'load', name: 'job' }]);
 		assert.equal(loaded.mission.offer.id, saved.mission.offer.id);
 		assert.ok(loaded.mission.run > saved.mission.run);
+	});
+
+	test('each session has an address and a game of its own', () => {
+		const at = (search) => sessionIn(new URL(`https://example.invalid/test${search}`));
+		assert.deepEqual([at(''), at('?session=flak-2')], [null, 'flak-2']);
+		for (const name of ['', 'Flak', 'a/b', '../sandbox', 'a'.repeat(21)])
+			assert.equal(at(`?session=${encodeURIComponent(name)}`), undefined, name);
+		assert.equal(sandboxGame(null), SANDBOX_GAME);
+		for (const session of [null, 'flak-2', 'a'.repeat(20)]) {
+			assert.equal(sessionOf(sandboxGame(session)), session);
+			assert.match(sandboxGame(session), /^[a-z0-9-]{1,32}$/);
+			assert.equal(sessionIn(new URL(sandboxApi(session), 'https://example.invalid')), session);
+		}
+		assert.equal(sessionOf('orbital-velocity'), undefined);
+	});
+
+	test('rooms that are open together each have their own ports and events', (t) => {
+		const people = { players: new Map(), send() {}, broadcast() {} };
+		const roomWith = (...commands) => {
+			const room = new SandboxRoom(() => {}, people, 'test');
+			t.after(() => room.stop());
+			room.follow(after(...commands));
+			return room;
+		};
+		const quiet = roomWith({ do: 'add', things: [{ kind: 'station', type: 'ring' }] });
+		const busy = roomWith({ do: 'setting', events: ['quarantine'] });
+		const seen = [];
+		const look = () =>
+			seen.push([findSystem(SANDBOX_SYSTEM).objects.length, eventsIn(SANDBOX_SYSTEM, 0).length]);
+		for (const room of [quiet, busy, quiet]) room.enclose({ tick: look }).tick(50);
+		assert.deepEqual(seen, [
+			[1, 0],
+			[0, 1],
+			[1, 0]
+		]);
 	});
 });
