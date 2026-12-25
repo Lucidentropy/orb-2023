@@ -82,7 +82,8 @@ export const CHANGELOG: Release[] = [
 			'Every shipbuilder has its own logo and a history. You can read it on a ship’s Background tab in the shipyard, or under Makers in the Codex.',
 			'The list of shipbuilders in the shipyard is a row of small logos now, so the ship has more room.',
 			'Choosing a color on the Helmet tab no longer lags. The small helmets change once you’ve chosen it.',
-			'Turrets and missiles go for ships and leave asteroids alone, so they no longer shoot at rocks in the middle of a fight. Mining turrets still find rocks by themselves, and any gun still breaks the rocks it hits.'
+			'Turrets and missiles go for ships and leave asteroids alone, so they no longer shoot at rocks in the middle of a fight. Mining turrets still find rocks by themselves, and any gun still breaks the rocks it hits.',
+			'In Space dice, the three dice that counted stay next to the result, each with what the table thinks it had to do with it. The dice are still there when you come back from another tab.'
 		]
 	},
 	{

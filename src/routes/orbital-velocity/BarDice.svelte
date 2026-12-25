@@ -1,9 +1,17 @@
 <script lang="ts">
-	import { count, GAMBLING, houseAt, sideOf, SYMBOLS } from '$lib/data/orbitalVelocity/barDice';
+	import {
+		count,
+		GAMBLING,
+		houseAt,
+		sideOf,
+		SYMBOLS,
+		symbolsOf,
+		verdictsOf
+	} from '$lib/data/orbitalVelocity/barDice';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { FRAME_MS, rollDice, rollLate } from '$lib/orbitalVelocity/diceRoll';
 	import type { OvOutcome } from '$lib/types/orbitalVelocity';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { beamUp, burst, dropIn, type ShownDie } from './diceBurst';
 	import { diceModels, viewOf, type DiceModels } from './diceModels';
 	import { isCalm } from './graphics';
@@ -45,6 +53,7 @@
 	let canvas = $state<HTMLCanvasElement>();
 	let symbols = $state<HTMLElement>();
 	let net = $derived(settled ? settled.won - settled.stake : 0);
+	let verdicts = $derived(settled ? verdictsOf(settled.seed, net) : []);
 
 	let animation = 0;
 	let giveUp: ReturnType<typeof setTimeout> | undefined;
@@ -72,7 +81,7 @@
 		portal: (dice: ShownDie[], die: number) => [dropIn(dice, die), 'That wasn’t there before.']
 	} satisfies Record<string, (dice: ShownDie[], die: number) => [ShownDie[][], string]>;
 
-	function play(thrown: NonNullable<typeof dice>) {
+	function play(thrown: NonNullable<typeof dice>, atRest = false) {
 		clearTimeout(giveUp);
 		cancelAnimationFrame(animation);
 		rolling = true;
@@ -110,7 +119,7 @@
 		leftmost = Math.min(...landed.concat(lying).map(({ at }) => at[0]));
 		const start = performance.now();
 		const show = () => {
-			const at = isCalm() ? Infinity : Math.floor((performance.now() - start) / FRAME_MS);
+			const at = atRest || isCalm() ? Infinity : Math.floor((performance.now() - start) / FRAME_MS);
 			frame = frames[Math.min(at, frames.length - 1)];
 			happening = news.findLast(([from]) => at >= from)?.[1] ?? '';
 			if (at < frames.length - 1) {
@@ -146,6 +155,10 @@
 
 	$effect(() => {
 		if (width) models?.draw(frame, view);
+	});
+
+	onMount(() => {
+		if (settled) play(settled, true);
 	});
 
 	onDestroy(() => {
@@ -190,7 +203,7 @@
 				Nobody was looking, so that one didn’t count. Throw again.
 			</p>
 		{:else if settled}
-			<div class="game-text flex flex-wrap items-baseline gap-x-4 gap-y-1">
+			<div class="game-text flex flex-wrap items-center gap-x-4 gap-y-1">
 				<span
 					class={[
 						'text-4xl leading-none tabular-nums',
@@ -200,6 +213,23 @@
 					{net > 0 ? `+${formatCredits(net)}` : net < 0 ? `-${formatCredits(-net)}` : 'Even'}
 				</span>
 				<span class="text-2xl leading-none text-white">{settled.text}</span>
+				<ul
+					class="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-base leading-none text-white sm:ml-auto"
+					aria-label="The dice that counted"
+				>
+					{#each symbolsOf(settled.faces) as symbol, die (die)}
+						<li class="m-0 flex items-center gap-2">
+							<DieFace
+								{symbol}
+								class={['size-8 shrink-0', settled.lost?.die === die && 'opacity-40']}
+							/>
+							<span>
+								<span class="block">{SYMBOLS[symbol]}</span>
+								<span class="block text-sm leading-tight text-orb-muted">{verdicts[die]}</span>
+							</span>
+						</li>
+					{/each}
+				</ul>
 			</div>
 			<p class="m-0 mt-1.5 text-base leading-tight text-orb-highlight">{settled.reckoning}</p>
 		{:else}

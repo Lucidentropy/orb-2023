@@ -785,6 +785,18 @@ export function settleLate(settled: Settled, late: number[][]): Settled {
 	return { ...settled, pays, reckoning: [settled.reckoning, ...said].join(' ') };
 }
 
+const VERDICTS = {
+	won: ['won it', 'helped', 'was against it', 'a witness', 'won last time', 'takes the credit'],
+	even: ['abstained', 'undecided', 'a witness', 'under review', 'asked to stay', 'agrees'],
+	lost: ['at fault', 'did its best', 'looked away', 'won, separately', 'excused', 'a witness']
+};
+
+/** What the table says each of the three dice had to do with the result, which means nothing. */
+export function verdictsOf(seed: number, net: number): string[] {
+	const list = net > 0 ? VERDICTS.won : net < 0 ? VERDICTS.lost : VERDICTS.even;
+	return some(list, 3, seededRandom(hashText(`verdicts:${seed}`)));
+}
+
 export interface Thrown extends Settled {
 	faces: DiceThrow;
 	seed: number;

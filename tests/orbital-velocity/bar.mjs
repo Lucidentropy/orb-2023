@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { data, logic } from './game.mjs';
 
-const { count, houseAt, landingOf, settleDice, settleLate, throwDice } = await data('barDice');
+const { count, houseAt, landingOf, settleDice, settleLate, throwDice, verdictsOf } =
+	await data('barDice');
 const { hearOut, newsAt, noteFrom, remembered, THINGS_HEARD, tonguesAt, turnAt } =
 	await data('barLife');
 const { ageOf, labelOf, NOTES, placesIn, readNotes, textOf, toTranslate } = await data('notes');
@@ -27,6 +28,14 @@ const faceUp = (value, { turn }) => turn[SIDES[value - 1][0]][2] * SIDES[value -
 const landingFrom = (seed) => landingOf(rollDice([1, 1, 1], seed).at(-1));
 
 describe('Dice in the bar', () => {
+	test('each die gets its own verdict, the same each time the throw is shown', () => {
+		for (const net of [100, 0, -100])
+			for (let seed = 0; seed < 50; seed++) {
+				const verdicts = verdictsOf(seed, net);
+				assert.equal(new Set(verdicts).size, 3);
+				assert.deepEqual(verdictsOf(seed, net), verdicts);
+			}
+	});
 	test('whatever the rules are and however the dice land, the house keeps a little', () => {
 		for (let table = 0; table < 12; table++) {
 			const [house, landing] = [houseAt(table), landingFrom(table)];
