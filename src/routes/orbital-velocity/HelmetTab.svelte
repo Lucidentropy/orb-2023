@@ -40,6 +40,8 @@
 	/** What the pilot has changed since the tab opened, ahead of the server's answer. */
 	let picked = $state.raw<PilotHelmet | null>(null);
 	let helmet = $derived(picked ?? helmetOf(holdings.helmet, pilot));
+	let heldColors = $state.raw<PilotHelmet['colors'] | null>(null);
+	let gridColors = $derived(heldColors ?? helmet.colors);
 	/** A locked helmet the pilot is having a look at. */
 	let tried = $state<HelmetId | null>(null);
 	let locked = $derived(tried !== null && !owns(tried));
@@ -68,7 +70,13 @@
 	}
 
 	function paint(part: HelmetColor, color: string) {
+		heldColors ??= helmet.colors;
 		picked = { ...helmet, colors: { ...helmet.colors, [part]: color } };
+	}
+
+	function keepPaint() {
+		heldColors = null;
+		onhelmet(helmet);
 	}
 
 	/** Puts a locked helmet's note over it, or under it in the first row, inside the grid. */
@@ -116,7 +124,7 @@
 						class="swatch"
 						value={helmet.colors[part]}
 						oninput={(event) => paint(part, event.currentTarget.value)}
-						onchange={() => onhelmet(helmet)}
+						onchange={keepPaint}
 					/>
 					{label}
 				</label>
@@ -155,7 +163,7 @@
 						onblur={() => (note = null)}
 					>
 						<HelmetView
-							helmet={{ id: one, colors: helmet.colors }}
+							helmet={{ id: one, colors: gridColors }}
 							bare
 							class={['w-full', !mine && 'opacity-60 brightness-150 grayscale']}
 						/>

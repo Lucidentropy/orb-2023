@@ -80,7 +80,8 @@ export const CHANGELOG: Release[] = [
 			'When you jump into a system, you’re told which other players are already there.',
 			'The Liner is drawn almost three times as big, to match its real size, with a slimmer hull and longer wings. The city under its glass roof has taller hotels, a theater, a fairground and people walking around.',
 			'Every shipbuilder has its own logo and a history. You can read it on a ship’s Background tab in the shipyard, or under Makers in the Codex.',
-			'The list of shipbuilders in the shipyard is a row of small logos now, so the ship has more room.'
+			'The list of shipbuilders in the shipyard is a row of small logos now, so the ship has more room.',
+			'Choosing a color on the Helmet tab no longer lags. The small helmets change once you’ve chosen it.'
 		]
 	},
 	{
