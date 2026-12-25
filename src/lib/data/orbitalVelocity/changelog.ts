@@ -15,6 +15,7 @@ export const CHANGELOG: Release[] = [
 			'For testers, Change ship is under Tester in the Q menu now, while you’re flying.',
 			'Landing looks different. You see the planet from its landing field with your ship on the pad, and every planet has its own view. Stations are shown up close.',
 			'The places to visit in a port are grouped, and each has a number key. Missions are at the Mission center, and mail, licenses and pardons are together at the Port authority.',
+			'The Port authority keeps your record beside its licenses, with a scale of what whoever runs the port thinks of you, and letters have a page of their own to be read on.',
 			'If a ship is changed and can’t hold everything you’d fitted, what doesn’t fit goes into your storage instead of disappearing. You get a message about it the next time you play.',
 			'If the game starts while the market prices can’t be read, it reads them again a little later, so what everyone has traded isn’t lost.',
 			'While you’re cloaked, hostile ships go for your escorts, or leave if there’s nobody else to fight. Your cloak drops when the ship loses power, and an echo doesn’t give you away while you’re cloaked.',

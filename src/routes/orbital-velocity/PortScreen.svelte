@@ -63,8 +63,10 @@
 	import Shipyard, { type HangarChange } from './Shipyard.svelte';
 	import Trade from './Trade.svelte';
 	import Meter from './ui/Meter.svelte';
+	import MailIcon from './ui/MailIcon.svelte';
 	import PlaceIcon, { type Place } from './ui/PlaceIcon.svelte';
-	import TuneTabs from './ui/TuneTabs.svelte';
+	import PlaceTabs, { type PlaceTab } from './ui/PlaceTabs.svelte';
+	import StatusIcon from './ui/StatusIcon.svelte';
 
 	const TITLES: Record<Exclude<PortView, 'port' | 'bar'>, string> = {
 		shipyard: 'Shipyard',
@@ -209,16 +211,38 @@
 	let outside = $derived(view === 'port');
 	let pilot = $derived({ ship, ...holdings });
 
+	type Desk = 'mail' | 'licenses';
 	let unread = $derived(port.postOffice ? unreadIn(holdings.mail) : 0);
 	/** What the Port authority does here. */
 	let desks = $derived.by(() => {
-		const open: ['mail' | 'licenses', string, number?][] = [];
-		if (port.postOffice) open.push(['mail', 'Mail', unread || undefined]);
-		if (portFaction(port)) open.push(['licenses', 'Licenses and record']);
+		const open: PlaceTab<Desk>[] = [];
+		if (port.postOffice) {
+			const letters = holdings.mail.length;
+			open.push({
+				id: 'mail',
+				label: 'Mail',
+				note: unread
+					? `${unread} new ${unread === 1 ? 'letter' : 'letters'}`
+					: letters
+						? `${letters} ${letters === 1 ? 'letter' : 'letters'}, all read`
+						: 'Nothing for you',
+				news: !!unread
+			});
+		}
+		const faction = portFaction(port);
+		if (faction) {
+			const fee = pardonCost(port, holdings.standing);
+			open.push({
+				id: 'licenses',
+				label: 'Licenses',
+				note: fee ? `Settle up for ${formatCredits(fee)}` : 'And your record here',
+				news: !!fee
+			});
+		}
 		return open;
 	});
-	let desk = $state<'mail' | 'licenses'>('mail');
-	let deskOpen = $derived(desks.some(([id]) => id === desk) ? desk : desks[0]?.[0]);
+	let desk = $state<Desk>('mail');
+	let deskOpen = $derived(desks.some(({ id }) => id === desk) ? desk : desks[0]?.id);
 
 	/** Mail comes first at the Port authority only when there's some to read. */
 	function visit(place: Place) {
@@ -346,6 +370,14 @@
 	<BarMusic {volume} {onvolume} {crowd} {oncrowd} />
 {/snippet}
 
+{#snippet deskIcon(id: Desk)}
+	{#if id === 'mail'}
+		<MailIcon opened={!unread} class="size-8" />
+	{:else}
+		<StatusIcon icon="skills" class="size-8" />
+	{/if}
+{/snippet}
+
 <GameWindow
 	title={view === 'port' ? port.name : view === 'bar' ? bar.name : TITLES[view]}
 	kicker={view === 'port'
@@ -371,9 +403,9 @@
 	{:else if view === 'outfitter'}
 		<Outfitter {ship} {port} {holdings} {diagram} {previewWeapon} {onfit} {onspares} {freeShops} />
 	{:else if view === 'office'}
-		<div class="flex flex-col gap-4">
+		<div class="flex min-h-full flex-col gap-4">
 			{#if desks.length > 1}
-				<TuneTabs tabs={desks} bind:tab={desk} label="Port authority" />
+				<PlaceTabs tabs={desks} bind:tab={desk} label="Port authority" icon={deskIcon} />
 			{/if}
 			{#if deskOpen === 'mail'}
 				<PostOffice mail={holdings.mail} notes={holdings.notes} {onread} onkeep={oncopy} />
