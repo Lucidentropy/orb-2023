@@ -5,12 +5,12 @@ import http from 'node:http';
 import { connect } from 'node:net';
 import { describe, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { api, data, database, server, storage } from './game.mjs';
+import { api, data, database, server, ship as flying, storage } from './game.mjs';
 
 const { attachGameHubOnListen } = await server('hub');
 const { Markets } = await server('ovMarkets');
 const { orbitalVelocity } = await server('orbitalVelocity');
-const { marketOf } = await data('goods');
+const { checkedPrices, marketOf } = await data('goods');
 const { canCarry, hardpointsOf, OUTFITS, readFit, salvageFit, spaceOf, spaceUsed } =
 	await data('outfits');
 const { NEW_PILOT, newShip, readPilot, readPilotSave } = await data('pilotSave');
@@ -109,6 +109,78 @@ describe('Saved market prices', () => {
 			database.writes.map(({ table }) => table),
 			['ov_markets']
 		);
+	});
+});
+
+describe('What the server says it can do', () => {
+	const landed = (id) => ({
+		type: 'ship',
+		system: NEW_PILOT.system,
+		...flying({ id, shipClass: NEW_PILOT.ship.shipClass, landed: NEW_PILOT.landed })
+	});
+	function open(t) {
+		t.mock.method(console, 'error', () => {});
+		t.after(() => {
+			storage.reset();
+			database.reset();
+		});
+		storage.reset();
+		database.reset();
+		const sent = [];
+		const start = () =>
+			orbitalVelocity.createRoom({ send: (_, one) => sent.push(one), sendAll() {} });
+		const last = (type) => sent.findLast((one) => one.type === type);
+		return { start, last };
+	}
+	const pilot = (guest = false) => ({ id: 'one', name: 'One', connected: true, guest, rights: [] });
+
+	test('a pilot who can be saved is told so, and told when that stops', async (t) => {
+		const { start, last } = open(t);
+		const room = start();
+		const player = pilot();
+		room.join(player);
+		room.message(player, { type: 'check' });
+		await setImmediate();
+		assert.equal(last('ready').saves, true);
+		storage.down = true;
+		room.message(player, { type: 'check' });
+		await setImmediate();
+		assert.equal(last('ready').saves, false);
+	});
+	test('a pilot who couldn’t be read isn’t ready, and a guest has nothing to save', async (t) => {
+		const { start, last } = open(t);
+		storage.down = true;
+		for (const guest of [false, true]) {
+			const room = start();
+			const player = pilot(guest);
+			room.join(player);
+			room.message(player, { type: 'check' });
+			await setImmediate();
+			assert.equal(last('ready').saves, guest);
+		}
+	});
+	test('a port has no prices until the market is read, and then they come by themselves', async (t) => {
+		const { start, last } = open(t);
+		database.down = true;
+		let now = Date.now();
+		t.mock.method(Date, 'now', () => now);
+		const room = start();
+		const player = pilot();
+		room.join(player);
+		await setImmediate();
+		room.message(player, landed('one'));
+		assert.equal(last('port').prices, null);
+		database.down = false;
+		now += 60_000;
+		room.tick(50);
+		await setImmediate();
+		assert.ok(checkedPrices(last('port').prices).length);
+	});
+	test('prices that make no sense count as none', () => {
+		const fine = { good: 'food', level: 'low', pressure: 0, price: 80 };
+		assert.deepEqual(checkedPrices([fine]), [fine]);
+		for (const price of [null, NaN, 0, -5]) assert.equal(checkedPrices([{ ...fine, price }]), null);
+		assert.equal(checkedPrices(null), null);
 	});
 });
 

@@ -17,6 +17,8 @@ export interface GameSocketHandlers<S> {
 	error?(message: string): void;
 	/** 'closed' comes with the reason and means it won't reconnect. */
 	status?(status: GameSocketStatus, reason?: string): void;
+	/** An attempt to connect failed or the connection dropped, and it will try again. */
+	failed?(): void;
 }
 
 export interface GameSocket<C> {
@@ -25,8 +27,12 @@ export interface GameSocket<C> {
 	join(code: string): void;
 	leave(): void;
 	listRooms(): void;
+	/** Connects afresh right away, even after 'closed'. */
+	retry(): void;
 	close(): void;
 }
+
+const TOKEN_TIMEOUT_MS = 10_000;
 
 const FINAL_CODES = new Set<number>([
 	GameCloseCode.AuthFailed,
@@ -47,6 +53,8 @@ export function connectGame<C = unknown, S = unknown>(
 	let stopped = false;
 	let attempt = 0;
 	let retry: ReturnType<typeof setTimeout> | null = null;
+	/** Goes up with each attempt, so one that was overtaken stops. */
+	let latest = 0;
 
 	const stop = (reason: string) => {
 		stopped = true;
@@ -55,26 +63,31 @@ export function connectGame<C = unknown, S = unknown>(
 
 	const reconnect = () => {
 		if (stopped) return;
+		handlers.failed?.();
 		retry = setTimeout(open, Math.min(15_000, 1000 * 2 ** attempt++));
 	};
 
 	async function open() {
 		retry = null;
 		if (stopped) return;
+		const turn = ++latest;
 		handlers.status?.('connecting');
 		let token: string;
 		try {
 			const res = await fetch('/api/games/token', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ game, guest })
+				body: JSON.stringify({ game, guest }),
+				signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS)
 			});
 			const body = await res.json().catch(() => ({}));
+			if (turn !== latest) return;
 			if (res.status === 400 || res.status === 401) return stop(body.message ?? 'Sign in to play.');
 			if (!res.ok || typeof body.token !== 'string') return reconnect();
 			token = body.token;
 		} catch {
-			return reconnect();
+			if (turn === latest) reconnect();
+			return;
 		}
 		if (stopped) return;
 
@@ -122,6 +135,15 @@ export function connectGame<C = unknown, S = unknown>(
 		join: (code) => sendHub({ type: 'join', code }),
 		leave: () => sendHub({ type: 'leave' }),
 		listRooms: () => sendHub({ type: 'rooms' }),
+		retry: () => {
+			if (retry) clearTimeout(retry);
+			const old = ws;
+			ws = null;
+			old?.close(1000);
+			stopped = false;
+			attempt = 0;
+			void open();
+		},
 		close: () => {
 			stopped = true;
 			if (retry) clearTimeout(retry);

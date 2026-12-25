@@ -29,7 +29,10 @@ export class Markets {
 	loaded = false;
 
 	/** Ones that are `apart` start at the usual prices and are never written down. */
-	constructor(private apart = false) {
+	constructor(
+		private apart = false,
+		private onload: () => void = () => {}
+	) {
 		if (apart) this.loaded = true;
 		else void this.load();
 	}
@@ -45,6 +48,7 @@ export class Markets {
 			for (const { port, good, pressure, at } of rows)
 				if (isGood(good)) this.pushed.set(keyOf(port, good), { pressure, at: at.getTime() });
 			this.loaded = true;
+			this.onload();
 		} catch (err) {
 			console.error('[orbital-velocity] reading the markets failed:', err);
 		} finally {

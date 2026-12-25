@@ -40,6 +40,8 @@
 		loading: number | null;
 		/** Shown in place of the loading bar. */
 		note: string;
+		/** Why the game can't start, shown in place of both, or empty. */
+		problem: string;
 		/** A panel opened from the menu is in front of it. */
 		behind: boolean;
 		/** Says how many are online, which only those who can play may ask. */
@@ -59,6 +61,7 @@
 		system,
 		loading,
 		note,
+		problem,
 		behind,
 		counted,
 		calm,
@@ -359,8 +362,10 @@
 				<span class="velocity block">Velocity</span>
 			</div>
 			<div class="streak mt-3 max-w-xl" aria-hidden="true"></div>
-			<div class="mt-4 flex h-10 max-w-xl flex-col gap-2 text-sm text-orb-muted">
-				{#if loading !== null}
+			<div class="mt-4 flex min-h-10 max-w-xl flex-col gap-2 text-sm text-orb-muted">
+				{#if problem}
+					<p class="m-0 text-base text-(--orb-warning)" role="alert">{problem}</p>
+				{:else if loading !== null}
 					<div class="flex justify-between gap-4">
 						<span>Loading the {system} system</span>
 						<span>{Math.round(loading * 100)}%</span>

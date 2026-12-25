@@ -276,7 +276,7 @@
 	import { beaconSpot } from '$lib/data/orbitalVelocity/beacons';
 	import { cantTake, fill, fishFits, nextStep, roomFor } from '$lib/data/orbitalVelocity/missions';
 	import { VOLATILE_BLAST } from '$lib/data/orbitalVelocity/cargoTraits';
-	import { formatCredits, GOOD_IDS, GOODS } from '$lib/data/orbitalVelocity/goods';
+	import { checkedPrices, formatCredits, GOOD_IDS, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { holdEvents } from '$lib/data/orbitalVelocity/systemEvents';
 	import { effectsIn, interferenceIn } from '$lib/data/orbitalVelocity/conditions';
@@ -322,6 +322,7 @@
 	import { crewHelmet, HELMETS } from '$lib/data/orbitalVelocity/helmets';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
+	import { browserTrouble } from './browserCheck';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
 	import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
 	import { ImpactFlares, showImpact } from './impacts';
@@ -482,6 +483,10 @@
 	/** Why nothing can be drawn. */
 	let trouble = $state('');
 	let full = $state(false);
+	/** Why the game can't start, as far as the browser or the server goes. */
+	let blocked = $state('');
+	/** The server has the pilot and can save them. */
+	let ready = false;
 	let status = $state<GameSocketStatus>('connecting');
 	let statusReason = $state('');
 	let players = $state<GamePlayer[]>([]);
@@ -575,10 +580,15 @@
 	let seenPrices = $state.raw<Record<string, SeenMarket>>({});
 	let market = $state.raw<{
 		port: string;
-		prices: MarketPrice[];
+		prices: MarketPrice[] | null;
 		offers: MissionOffer[];
 		bar: MissionOffer[];
 	} | null>(null);
+	/** The server hasn't answered when it was asked for the market. */
+	let marketSilent = $state(false);
+	let marketOffline = $derived(
+		status !== 'open' || marketSilent || (market?.port === port?.id && market?.prices === null)
+	);
 	/** Missions finished, or failed, on the latest landing. */
 	let missionNews = $state.raw<MissionNews | null>(null);
 	/** Why the last trade or mission didn't go through. */
@@ -983,7 +993,11 @@
 	let loading = $state<number | null>(0);
 	let unload = $state.raw<(() => void) | null>(null);
 	/** Goes into the game as soon as it has loaded. */
-	let startWhenReady = false;
+	let startWhenReady = $state(false);
+	/** How long the server has to answer before the game doesn't start, in ms. */
+	const SERVER_WAIT_MS = 15_000;
+	let serverWait: ReturnType<typeof setTimeout> | undefined;
+	let reconnect = () => {};
 	/** How much of the bottom of the view the buttons take up. */
 	let barHeight = $state(0);
 	/** Pixels from the right of the view to the left edge of the radar and what's under it. */
@@ -2114,7 +2128,7 @@
 				visited
 			})),
 			market: market && {
-				prices: Object.fromEntries(market.prices.map(({ good, price }) => [good, price])),
+				prices: Object.fromEntries((market.prices ?? []).map(({ good, price }) => [good, price])),
 				offers: [...market.offers, ...market.bar].map(
 					({ id, title, to, pay, source, jumps, sizeClass }) => ({
 						id,
@@ -3342,8 +3356,17 @@
 			else if (fallen.delete(data.id)) wrecks.forget(data.id);
 		} else if (data.type === 'whale') calledWhale = { ...data.visit, start: time.date() };
 		else if (data.type === 'port') {
-			market = data;
-			seenPrices = rememberPrices(seenPrices, data.port, data.prices, !trial);
+			const prices = checkedPrices(data.prices);
+			market = { ...data, prices };
+			marketSilent = false;
+			clearTimeout(marketWait);
+			if (prices) seenPrices = rememberPrices(seenPrices, data.port, prices, !trial);
+		} else if (data.type === 'ready') {
+			ready = data.saves;
+			if (!ready)
+				refuseStart(
+					'The server is online but can’t save your progress right now. Try again in a few minutes.'
+				);
 		} else if (data.type === 'missions') {
 			if (port) missionNews = data;
 			else notify(newsLines(data).join(' · '));
@@ -5336,15 +5359,55 @@
 		focusGame();
 	}
 
-	/** Loads the game first if it hasn't been. Without an account, goes to log in and comes back. */
+	/** How often the Trade screen asks for the market, and how long the server has to answer, in ms. */
+	const MARKET_ASK_MS = 10_000;
+	const MARKET_WAIT_MS = 5000;
+	let marketWait: ReturnType<typeof setTimeout> | undefined;
+
+	$effect(() => {
+		if (!port || portView !== 'trade' || status !== 'open') return;
+		const check = () => {
+			sendToServer({ type: 'market' });
+			clearTimeout(marketWait);
+			marketWait = setTimeout(() => (marketSilent = true), MARKET_WAIT_MS);
+		};
+		check();
+		const timer = setInterval(check, MARKET_ASK_MS);
+		return () => {
+			clearInterval(timer);
+			clearTimeout(marketWait);
+			marketSilent = false;
+		};
+	});
+
+	/** Stays on the title screen, saying why, if the game was about to start. */
+	function refuseStart(why: string) {
+		if (!startWhenReady || sandbox) return;
+		clearTimeout(serverWait);
+		startWhenReady = false;
+		blocked = why;
+	}
+
+	/**
+	 * Checks the browser, loads the game if it hasn't been, and goes in once the server says it can save
+	 * the pilot. Without an account, goes to log in and comes back.
+	 */
 	function startGame() {
 		if (account && !rights.play) return;
+		const again = !!blocked;
+		blocked = sandbox ? '' : (browserTrouble() ?? trouble);
+		if (blocked) return;
 		if (!account && !sandbox)
 			void goto(`/login?redirectTo=${encodeURIComponent('/orbital-velocity')}`);
-		else if (unload && loading === null) closeMenu();
 		else {
 			startWhenReady = true;
-			unload ??= load();
+			ready = false;
+			clearTimeout(serverWait);
+			serverWait = setTimeout(() => {
+				if (!ready) refuseStart('The multiplayer server isn’t answering. Try again in a moment.');
+			}, SERVER_WAIT_MS);
+			if (!unload) unload = load();
+			else if (again || !sendToServer({ type: 'check' })) reconnect();
 		}
 	}
 
@@ -5417,9 +5480,18 @@
 
 	let menuItems = $derived([
 		{
-			label: started ? 'Resume' : account ? 'Start game' : 'Log in to start',
+			label: started
+				? 'Resume'
+				: blocked
+					? 'Try again'
+					: account
+						? 'Start game'
+						: 'Log in to start',
 			key: started ? 'Esc' : undefined,
-			disabled: (!!unload && loading !== null) || (!started && !!account && !rights.play),
+			disabled:
+				(!!unload && loading !== null && !blocked) ||
+				startWhenReady ||
+				(!started && !!account && !rights.play),
 			action: started ? closeMenu : startGame
 		},
 		...(started
@@ -6160,6 +6232,7 @@
 		const made = Stage.create(canvas);
 		if (!made) {
 			trouble = "This game needs WebGL 2, which this browser has turned off or doesn't have.";
+			refuseStart(trouble);
 			return () => {};
 		}
 		stage = made;
@@ -6168,7 +6241,10 @@
 		pingRings = new PingRings(made);
 		whales = new WhaleRenderer(made);
 		anomalies = new AnomalyRenderer(made);
-		const onLost = () => (trouble = 'The graphics card stopped drawing. Reload the page to go on.');
+		const onLost = () => {
+			trouble = 'The graphics card stopped drawing. Reload the page to go on.';
+			refuseStart(trouble);
+		};
 		canvas.addEventListener('webglcontextlost', onLost);
 		const marks = overlay.getContext('2d')!;
 		const palette = readHudPalette(canvas);
@@ -6213,11 +6289,15 @@
 				status: (s, reason) => {
 					status = s;
 					statusReason = reason ?? '';
+					if (s !== 'open') ready = false;
+					if (s === 'closed') refuseStart(`The server ended the connection: ${reason}`);
 				},
+				failed: () => refuseStart('The multiplayer server is offline. Try again in a moment.'),
 				welcome: (you) => {
 					myId = you.id;
 					// Every time, as the server forgets it when the connection drops.
 					if (trial) socket.send({ type: 'trial' });
+					if (!sandbox) socket.send({ type: 'check' });
 					// The Sandbox's server starts from any ship, and takes this one as it is.
 					if (sandbox) {
 						gratis = true;
@@ -6271,6 +6351,7 @@
 			},
 			{ guest: true }
 		);
+		reconnect = socket.retry;
 		sendToServer = (message) => {
 			if (status !== 'open') return false;
 			socket.send(message);
@@ -6363,7 +6444,7 @@
 					shoot(dt);
 				}
 			} else loading = scene.ready && ships.ready ? null : Math.round(scene.progress * 100) / 100;
-			if (loading === null && startWhenReady) {
+			if (loading === null && startWhenReady && (ready || sandbox)) {
 				startWhenReady = false;
 				closeMenu();
 			}
@@ -6818,6 +6899,7 @@
 		if (trial || sandbox) startGame();
 		else if (account && rights.play && options.current.autoLoad && !returned) unload = load();
 		return () => {
+			clearTimeout(serverWait);
 			options.flush();
 			unload?.();
 		};
@@ -7377,6 +7459,7 @@
 								diagram={drawDiagram}
 								{holdings}
 								market={market?.port === here.id ? market : null}
+								{marketOffline}
 								news={missionNews}
 								{refused}
 								onrefuse={(id) => ask({ type: 'mission', refuse: id })}
@@ -7535,9 +7618,12 @@
 				? 'The game keeps going while the menu is open.'
 				: account && !rights.play
 					? 'Orbital Velocity isn’t enabled for your account yet.'
-					: account
-						? `Pilot: ${account.name}`
-						: 'You need a Clan Orb account to play.'}
+					: startWhenReady
+						? 'Checking the server…'
+						: account
+							? `Pilot: ${account.name}`
+							: 'You need a Clan Orb account to play.'}
+			problem={started ? '' : blocked || trouble}
 			behind={!!panel}
 			counted={rights.play}
 			calm={options.current.reducedMotion ?? deviceWantsCalm()}

@@ -406,7 +406,11 @@ export type OvDealing =
 	| { type: 'note'; turn: number; line: number }
 	| { type: 'note'; letter: LetterId }
 	| ({ type: 'note' } & HailSaid)
-	| { type: 'note'; forget: string };
+	| { type: 'note'; forget: string }
+	/** Asks whether the server has the pilot and can save them. */
+	| { type: 'check' }
+	/** Asks for the market of the port they're at. */
+	| { type: 'market' };
 
 export type OvShipMessage = {
 	type: 'ship';
@@ -458,9 +462,18 @@ export type OrbitalVelocityServerMessage =
 	| OvShipsMessage
 	/**
 	 * The market and mission board of the port the pilot is landed at, and the missions people in its
-	 * bar have, sent on landing and when any of them changes.
+	 * bar have, sent on landing, when any of them changes and when asked for. `prices` is null while
+	 * the server can't read them.
 	 */
-	| { type: 'port'; port: string; prices: MarketPrice[]; offers: MissionOffer[]; bar: MissionOffer[] }
+	| {
+			type: 'port';
+			port: string;
+			prices: MarketPrice[] | null;
+			offers: MissionOffer[];
+			bar: MissionOffer[];
+	  }
+	/** The answer to `check`. `saves` is false if the pilot's progress would be lost. */
+	| { type: 'ready'; saves: boolean }
 	/** `now` is the server's time in ms. */
 	| ({ type: 'pilot'; now: number } & PilotHoldings)
 	| ({ type: 'missions' } & MissionNews)

@@ -206,6 +206,12 @@ export const isContraband = (good: GoodId, faction: FactionId | null | undefined
 export const isGood = (value: unknown): value is GoodId =>
 	typeof value === 'string' && Object.hasOwn(GOODS, value);
 
+/** A market's prices as the server sent them, or null if it has none or any of them makes no sense. */
+export const checkedPrices = (prices: MarketPrice[] | null): MarketPrice[] | null =>
+	prices?.every(({ good, price }) => isGood(good) && Number.isFinite(price) && price > 0)
+		? prices
+		: null;
+
 /** How markets behave. Escape Velocity's levels are 80%, 100% and 125% of a good's usual price. */
 export const MARKET = {
 	levels: { low: 0.8, medium: 1, high: 1.25 } satisfies Record<PriceLevel, number>,

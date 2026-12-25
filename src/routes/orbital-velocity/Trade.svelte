@@ -25,6 +25,8 @@
 	interface Props {
 		/** Null until the server has said. */
 		prices: MarketPrice[] | null;
+		/** The server isn't giving prices, so nothing can be traded. */
+		offline: boolean;
 		holdings: PilotHoldings;
 		/** What the pilot's ship holds more of. */
 		specialty: CargoGroupId;
@@ -36,7 +38,7 @@
 		faction: FactionId | null;
 	}
 
-	let { prices, holdings, specialty, room, ontrade, ship, faction }: Props = $props();
+	let { prices, offline, holdings, specialty, room, ontrade, ship, faction }: Props = $props();
 
 	/** Tons per trade. 0 is as many as can be bought or sold. */
 	let amount = $state(1);
@@ -76,16 +78,23 @@
 </script>
 
 <div class="flex flex-col gap-3">
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<p class="m-0 text-orb-muted">Prices are per ton, and move as people buy and sell.</p>
-		<Segmented
-			label="Tons per trade"
-			options={AMOUNTS}
-			value={amount}
-			onpick={(id) => (amount = id)}
-		/>
-	</div>
-	{#if !prices}
+	{#if !offline}
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<p class="m-0 text-orb-muted">Prices are per ton, and move as people buy and sell.</p>
+			<Segmented
+				label="Tons per trade"
+				options={AMOUNTS}
+				value={amount}
+				onpick={(id) => (amount = id)}
+			/>
+		</div>
+	{/if}
+	{#if offline}
+		<p class="game-error m-0" role="status">
+			The market is offline. The server isn’t sending prices, so you can’t buy or sell for now. It
+			opens again by itself once they’re back.
+		</p>
+	{:else if !prices}
 		<p class="m-0 text-orb-muted">Waiting for the market's prices.</p>
 	{:else if !prices.length}
 		<p class="m-0 text-orb-muted">Nobody here buys or sells anything.</p>

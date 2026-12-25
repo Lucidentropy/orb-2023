@@ -114,7 +114,7 @@ import { Crews } from '$lib/server/games/ovCrew';
 import { Markets } from '$lib/server/games/ovMarkets';
 import { Projects } from '$lib/server/games/ovProjects';
 import { SandboxRoom, type SandboxNews } from '$lib/server/games/sandboxRoom';
-import { getGameSave, writeGameSave } from '$lib/server/games/saves';
+import { getGameSave, touchGameSave, writeGameSave } from '$lib/server/games/saves';
 import { markOvPlayer } from '$lib/server/auth/users';
 import type {
 	GameDefinition,
@@ -177,6 +177,8 @@ interface Pilot {
 interface Account {
 	/** Null until it's been read. */
 	save: PilotSave | null;
+	/** Settles once that has been tried. */
+	opened: Promise<void>;
 	/** False for guests, and where reading failed, so that nothing gets overwritten. */
 	keeps: boolean;
 	changed: boolean;
@@ -355,7 +357,12 @@ export const orbitalVelocity = {
 		let steppedAt = Date.now();
 		let rolledAt = Date.now();
 		let ticks = 0;
-		const markets = new Markets(inSandbox);
+		const markets = new Markets(inSandbox, () => {
+			for (const [id, pilot] of pilots) {
+				const account = accounts.get(id);
+				if (account) sendPort(id, account, pilot);
+			}
+		});
 		const projects = inSandbox ? null : new Projects(() => sendProjects());
 		const beacons = new Beacons(inSandbox, () => {
 			for (const system of new Set([...pilots.values()].map(({ system }) => system)))
@@ -520,7 +527,8 @@ export const orbitalVelocity = {
 				(isDerelict(port) ? [] : barOffersAt(pilot.system, port, Date.now(), save));
 			const bar = inBar.filter(open);
 			for (const offer of bar) account.offered.set(offer.id, offer);
-			room.send(id, { type: 'port', port: port.id, prices: markets.pricesAt(port), offers, bar });
+			const prices = markets.loaded ? markets.pricesAt(port) : null;
+			room.send(id, { type: 'port', port: port.id, prices, offers, bar });
 		}
 
 		/** Tells everyone landed at a port what it's selling for now. */
@@ -1480,6 +1488,18 @@ export const orbitalVelocity = {
 			if (removed.length) tell(player.id, { done: [], failed: [], notes: [removedNote(removed)] });
 		}
 
+		/** Tells a pilot whether the server can save them. Guests and trials have nothing to save. */
+		async function sayReady({ id, guest }: GamePlayer, account: Account): Promise<void> {
+			await account.opened;
+			let saves = guest || account.trial || account.keeps;
+			if (account.keeps)
+				await touchGameSave(id, SLUG).catch((err) => {
+					saves = false;
+					console.error('[orbital-velocity] saving isn’t working:', err);
+				});
+			if (accounts.get(id) === account) room.send(id, { type: 'ready', saves });
+		}
+
 		/** Puts an admin in a new pilot's place until they disconnect. Only before they've started to fly. */
 		function startTrial(player: GamePlayer, account: Account): void {
 			if (!player.rights.includes('admin') || account.trial || pilots.has(player.id)) return;
@@ -1621,8 +1641,9 @@ export const orbitalVelocity = {
 
 		const handlers: GameRoomHandlers = {
 			join(player) {
-				const account = {
+				const account: Account = {
 					save: null,
+					opened: Promise.resolve(),
 					keeps: false,
 					changed: false,
 					savedAt: 0,
@@ -1636,7 +1657,7 @@ export const orbitalVelocity = {
 					swaps: 0
 				};
 				accounts.set(player.id, account);
-				void open(player, account);
+				account.opened = open(player, account);
 			},
 			connection(player) {
 				const pilot = pilots.get(player.id);
@@ -1671,6 +1692,7 @@ export const orbitalVelocity = {
 				if (!account || !data || typeof data !== 'object') return;
 				const update = data as Record<string, unknown>;
 				if (update.type === 'trial') return startTrial(player, account);
+				if (update.type === 'check') return void sayReady(player, account);
 				if (!account.save) return;
 				if (update.type === 'introduced')
 					return introduced(player.id, account, update.job === true);
@@ -1688,6 +1710,10 @@ export const orbitalVelocity = {
 				}
 				if (update.type === 'flag') return raiseFlag(player.id, account);
 				if (update.type === 'who') return room.send(player.id, online());
+				if (update.type === 'market') {
+					const pilot = pilots.get(player.id);
+					return pilot && sendPort(player.id, account, pilot);
+				}
 				if (update.type === 'trade') return trade(player.id, account, update.good, update.tons);
 				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);
 				if (update.type === 'escort') return escort(player.id, account, update);

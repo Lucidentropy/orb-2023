@@ -35,7 +35,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `combat.mjs`      | Collisions, breakup, weapon tuning, turret state, reloads, hit ordering, beams, bombs and homing                  |
 | `fights.mjs`      | Ships that burn out, captured mission ships, who's shot at while the player is hidden, and fighters docking       |
 | `multiplayer.mjs` | Remote interpolation, NPC traffic, room updates, travel, refitting and save behavior                              |
-| `server.mjs`      | Malformed connections, editors closed on the live site, market prices while the database is down, and equipment on ships whose class has changed |
+| `server.mjs`      | Malformed connections, editors closed on the live site, market prices while the database is down, whether a pilot can be saved, and equipment on ships whose class has changed |
 | `licenses.mjs`    | What licenses open, earning them from missions and the wormholes that take a pass                                 |
 | `money.mjs`       | Prices paid for ships, equipment, licenses, rounds and escorts, trading, mission pay, fines, bribes and plunder   |
 | `tribute.mjs`     | Which stations can be made to pay, the rating it takes, their defenders, pay and discount, and the server’s checks |

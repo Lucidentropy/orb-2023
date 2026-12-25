@@ -119,7 +119,9 @@
 		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
 		holdings: PilotHoldings;
 		/** This port's prices, its mission board and the work people in its bar have, or null until the server has sent them. */
-		market: { prices: MarketPrice[]; offers: MissionOffer[]; bar: MissionOffer[] } | null;
+		market: { prices: MarketPrice[] | null; offers: MissionOffer[]; bar: MissionOffer[] } | null;
+		/** The server isn't giving this port's prices. */
+		marketOffline: boolean;
 		/** What happened to the pilot's missions on landing here, and since. */
 		news: MissionNews | null;
 		/** Why the last trade or mission didn't go through. */
@@ -173,6 +175,7 @@
 		diagram,
 		holdings,
 		market,
+		marketOffline,
 		news,
 		refused,
 		onview,
@@ -239,7 +242,11 @@
 			});
 		}
 		if (Object.keys(marketOf(port)).length)
-			open.push({ label: 'Trade', note: 'Buy and sell goods', view: 'trade' });
+			open.push({
+				label: 'Trade',
+				note: marketOffline ? 'The market is offline' : 'Buy and sell goods',
+				view: 'trade'
+			});
 		const offers = market?.offers.length;
 		const mine = sizeClassOf(SHIPS[ship.shipClass]).id;
 		const suited = market?.offers.filter(
@@ -337,6 +344,7 @@
 	{:else if view === 'trade'}
 		<Trade
 			prices={market?.prices ?? null}
+			offline={marketOffline}
 			{holdings}
 			specialty={SHIPS[ship.shipClass].specs.specialty}
 			room={(good) => roomFor(pilot, good)}

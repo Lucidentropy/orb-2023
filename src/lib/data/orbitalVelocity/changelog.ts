@@ -73,7 +73,9 @@ export const CHANGELOG: Release[] = [
 			'Escape pods pour out of capital ships just before they blow up.',
 			'Some of the cargo from a destroyed ship gets flung far out in all directions, so you have to chase it.',
 			'Everyone in a system sees the same crates now, and whoever reaches one first gets it. You also see the ships other players destroy blow up.',
-			'Demanding tribute is something for late in the game now, and only stations can be made to pay. If a planet was paying you, it has stopped. It takes a combat rating of Noted for the smallest stations and Dreaded for the best one. The defense fleets are a lot bigger, and you have to beat every wave without landing or losing power. In return stations pay 2,600 to 11,300 cr a day, more the higher their tech and the harder the fight, and take 15% off their ships for you. Their systems are purple on the map.'
+			'Demanding tribute is something for late in the game now, and only stations can be made to pay. If a planet was paying you, it has stopped. It takes a combat rating of Noted for the smallest stations and Dreaded for the best one. The defense fleets are a lot bigger, and you have to beat every wave without landing or losing power. In return stations pay 2,600 to 11,300 cr a day, more the higher their tech and the harder the fight, and take 15% off their ships for you. Their systems are purple on the map.',
+			'Start game checks that your browser can run the game, and that the server is online and can save your progress. If something’s wrong it says what, and you can try again.',
+			'When the server isn’t sending prices, the Trade screen says the market is offline. It opens again by itself.'
 		]
 	},
 	{
