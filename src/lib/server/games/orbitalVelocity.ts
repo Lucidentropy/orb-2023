@@ -11,7 +11,7 @@ import {
 	hiresAt,
 	readCapture
 } from '$lib/data/orbitalVelocity/hiredEscorts';
-import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+import { FACTIONS, STARTING_STANDING } from '$lib/data/orbitalVelocity/factions';
 import {
 	counted,
 	isCombatRecord,
@@ -1711,6 +1711,11 @@ export const orbitalVelocity = {
 			keep(id, account, { ...save, credits: save.credits + GIFTS[from] });
 		}
 
+		function resetStanding({ id, rights }: GamePlayer, account: Account): void {
+			if (rights.includes('test'))
+				keep(id, account, { ...account.save!, standing: STARTING_STANDING });
+		}
+
 		/** Ends a pilot's introduction, with the dockmaster's delivery aboard if they took it. */
 		function introduced(id: string, account: Account, job: boolean): void {
 			const save = account.save!;
@@ -1923,6 +1928,7 @@ export const orbitalVelocity = {
 				if (update.type === 'crew') return crews.handle(player.id, update);
 				if (update.type === 'mail') return readLetter(player.id, account, update.read);
 				if (update.type === 'gift') return gift(player, account, update.from);
+				if (update.type === 'reset-standing') return resetStanding(player, account);
 				if (update.type === 'survey') return survey(player.id, account, update.object);
 				if (update.type === 'ping') return ping(player.id, account);
 				if (update.type === 'beacon') return void beacon(player, account, update);

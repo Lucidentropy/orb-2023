@@ -1248,12 +1248,13 @@ export class NpcCombat {
 	}
 
 	/** Every ship that was after the player loses them and breaks off, as when the player fades out. */
-	forget(): void {
+	forget(quiet = false): void {
 		let lines = 0;
 		for (const fighter of this.fighters.values()) {
 			fighter.grudge = 0;
 			if (!isEnemy(fighter) || fighter.remote || this.leaveToOthers(fighter)) continue;
-			if (lines < LOST_LINES && this.speak(fighter, 'lost', { always: true, chance: 0.8 })) lines++;
+			if (!quiet && lines < LOST_LINES)
+				if (this.speak(fighter, 'lost', { always: true, chance: 0.8 })) lines++;
 			this.breakOff(fighter);
 		}
 	}

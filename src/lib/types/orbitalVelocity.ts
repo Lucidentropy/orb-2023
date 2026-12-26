@@ -412,6 +412,7 @@ export type OvDealing =
 	| { type: 'check' }
 	/** Asks for the credits that admins or testers can give themselves. */
 	| { type: 'gift'; from: 'admin' | 'test' }
+	| { type: 'reset-standing' }
 	/** Asks for the market of the port they're at. */
 	| { type: 'market' };
 

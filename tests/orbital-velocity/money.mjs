@@ -209,6 +209,24 @@ describe('Give credits', () => {
 	});
 });
 
+describe('Reset factions', () => {
+	const standing = { white: 60, blue: -80, pirates: 20 };
+	test('puts a tester’s standing back to a new pilot’s, and nothing else', async () => {
+		const { say, saved } = await join({ credits: 100, standing }, ['test']);
+		say('reset-standing');
+		const save = saved();
+		assert.deepEqual(save.standing, NEW_PILOT.standing);
+		assert.equal(save.credits, 100);
+	});
+	test('does nothing without the right to it', async () => {
+		for (const rights of [[], ['create'], ['admin']]) {
+			const { say, saved } = await join({ standing }, rights);
+			say('reset-standing');
+			assert.deepEqual(saved().standing, standing);
+		}
+	});
+});
+
 describe('Buying equipment', () => {
 	calmly();
 	const extra = Object.values(OUTFITS).find(

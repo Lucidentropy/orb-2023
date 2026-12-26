@@ -16,7 +16,7 @@
 	import { ROCK_DUST } from '$lib/data/orbitalVelocity/effects';
 	import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 	import { NEW_PILOT, newShip, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
-	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { FACTIONS, STARTING_STANDING } from '$lib/data/orbitalVelocity/factions';
 	import { AILMENTS, HAZARDS, type EffectNow } from '$lib/data/orbitalVelocity/ailments';
 	import { boardedLine, greetingFrom } from '$lib/data/orbitalVelocity/hails';
 	import {
@@ -3368,6 +3368,12 @@
 				items: [
 					{ label: 'Change ship', icon: RADIAL_ICONS.ship, action: () => togglePanel('tests') },
 					giftItem('test'),
+					{
+						label: 'Reset factions',
+						icon: RADIAL_ICONS.reset,
+						note: 'As for a new pilot',
+						action: resetFactions
+					},
 					...(sandbox ? [] : [homeItem()])
 				]
 			});
@@ -3424,6 +3430,16 @@
 					: 'Not connected to the server'
 			)
 	});
+
+	function resetFactions() {
+		if (!sendToServer({ type: 'reset-standing' })) return notify('Not connected to the server');
+		holdings = { ...holdings, standing: STARTING_STANDING };
+		truces.clear();
+		pursuit = null;
+		pursued = false;
+		combat.forget(true);
+		notify('Every faction thinks of you as they do of a new pilot');
+	}
 
 	function homeItem(): RadialItem {
 		const here = system === STARTING_SYSTEM;
