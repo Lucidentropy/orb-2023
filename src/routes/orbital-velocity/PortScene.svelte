@@ -180,15 +180,18 @@
 				const fromSpace = () => {
 					if (!landed && !portrait(sized(under, w, h), w, h)) later(fromSpace, RETRY);
 				};
-				fromSpace();
 				later(() => {
 					drawGround(planet, star, lightHere(), w, h, stop.signal)
 						.then((picture) => {
-							if (!picture || stop.signal.aborted) return;
+							if (stop.signal.aborted) return;
+							if (!picture) return fromSpace();
 							kept = { key, picture };
 							show(picture);
 						})
-						.catch((err) => console.error('[orbital-velocity] ground view failed:', err));
+						.catch((err) => {
+							console.error('[orbital-velocity] ground view failed:', err);
+							if (!stop.signal.aborted) fromSpace();
+						});
 				}, STEADY);
 			}
 		} else {

@@ -14,6 +14,7 @@ export const CHANGELOG: Release[] = [
 			'The list of who’s online (U) says what everyone’s up to in port, like browsing the shipyard or eavesdropping at the bar.',
 			'The Planet Creator has buttons on each side of the type to go to the previous or next one.',
 			'The game does less work while you’re landed. The stars behind the landing screen hold still, so your graphics card gets a break there.',
+			'Landing on a planet goes straight to the view from the ground. It used to show the planet from space for a moment first.',
 			'The strip with your name and the Status and Menu buttons is as dark as the rest of the view when a window is open. It used to have a visible edge across it.',
 			'In the Small view, the bar at the bottom of the landing screen and other windows is its normal height again, so the places to visit fit.',
 			'The Shuttle is called the Shuttlecraft now. It’s the same size and flies the same, but it has a lot more on it: a cab you can see into, a roof rack, a sliding door, back doors, working lights and jets that fire when it turns.',
