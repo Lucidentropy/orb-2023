@@ -320,7 +320,8 @@ function createRoom() {
 	function update(player, changes = {}) {
 		room.message(player, { type: 'ship', system: 'home', ...ship(changes) });
 	}
-	// A reconnect requests the same snapshot as a tick without advancing NPC time.
+	// A reconnect requests the same snapshot as a tick without advancing NPC time. The first update
+	// after one may come from anywhere.
 	function snapshot(player) {
 		deliveries.length = 0;
 		room.connection(player);
@@ -482,14 +483,17 @@ describe('Orbital Velocity room', () => {
 		room.join(guest);
 		update(guest, { jumping: true });
 		assert.equal(snapshot(guest).ships[0].jumping, false);
+		update(guest);
 		update(guest, { system: 'ashfall' });
 		assert.equal(snapshot(guest).system, 'home');
 		update(guest, { x: 3000, jumping: true });
 		assert.equal(snapshot(guest).ships[0].jumping, true);
 		update(guest, { system: null, jumping: true, x: 3000 });
 		assert.equal(snapshot(guest), undefined);
+		update(guest, { system: null, jumping: true, x: 3000 });
 		update(guest, { system: 'ember' });
 		assert.equal(snapshot(guest), undefined);
+		update(guest, { system: null, jumping: true, x: 3000 });
 		update(guest, { system: 'ashfall' });
 		assert.equal(snapshot(guest).system, 'ashfall');
 	});
@@ -502,8 +506,10 @@ describe('Orbital Velocity room', () => {
 		update(pilot, { system: 'ember' });
 		update(pilot, { system: 'home' });
 		assert.equal(snapshot(pilot).system, 'ember');
+		update(pilot, { system: 'ember' });
 		update(pilot, { system: 'ashfall', returned: true });
 		assert.equal(snapshot(pilot).system, 'ember');
+		update(pilot, { system: 'ember' });
 		update(pilot, { system: 'home', returned: true });
 		assert.equal(snapshot(pilot).system, 'home');
 		room.leave(pilot);
@@ -696,6 +702,35 @@ describe('Orbital Velocity room', () => {
 		update(pilot, { shipClass: 'scout', fit: { mounts: [], outfits: ['fuel-tank'] }, fuel: 85 });
 		room.leave(pilot);
 		assert.deepEqual(storage.pilots.get(pilot.id).ship, { ...NEW_PILOT.ship, fuel: 85 });
+	});
+	test('a ship that can’t be where its game says is told so, and reconnecting puts that right', async (t) => {
+		const { room, update, deliveries } = createRoom();
+		let now = Date.now();
+		t.mock.method(Date, 'now', () => now);
+		const told = () => deliveries.filter(({ message }) => message.type === 'astray').length;
+		const ports = () => deliveries.filter(({ message }) => message.type === 'port').length;
+		const landed = { system: 'tidewrack', landed: 'tidewrack-station-1' };
+		room.join(pilot);
+		await setImmediate();
+		update(pilot);
+		deliveries.length = 0;
+		for (let i = 0; i < 5; i++) update(pilot, landed);
+		assert.equal(told(), 1);
+		now += 5000;
+		update(pilot, landed);
+		assert.equal(told(), 2);
+		assert.equal(ports(), 0);
+
+		room.connection(pilot);
+		deliveries.length = 0;
+		update(pilot, landed);
+		assert.equal(told(), 0);
+		assert.equal(ports(), 1);
+		update(pilot, { system: 'sol' });
+		assert.equal(told(), 0);
+		now += 5000;
+		update(pilot, { system: 'sol' });
+		assert.equal(told(), 1);
 	});
 	test('throttled saves keep the last system in hyperspace and flush the latest fuel on leave', async (t) => {
 		let now = 10000;

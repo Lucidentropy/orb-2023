@@ -636,6 +636,8 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'offer'; ship: string; offer: MissionOffer }
 	/** A trade or mission that didn't go through, and why. */
 	| { type: 'refused'; text: string }
+	/** The ship can't have got to where the game says it is, so its updates are ignored until it reconnects. */
+	| { type: 'astray' }
 	/** Rounds left on each hardpoint, after buying more. */
 	| { type: 'rounds'; rounds: SavedShip['rounds'] }
 	/** A planet's survey was taken, and what it paid: nothing if the pilot had surveyed it before. */

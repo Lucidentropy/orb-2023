@@ -272,6 +272,8 @@ interface Account {
 	swaps: number;
 	/** The hidden signals there are for them in the system they're in. */
 	signals: Signal[];
+	/** Their game has just connected again, and may have flown on without the server. */
+	reconnected: boolean;
 }
 
 /** The least time between two fight reports of a kind, in ms. */
@@ -288,6 +290,8 @@ const SURVEY_GAP = 1500;
 const SIGHT_GAP = 1500;
 /** The least time between two ships searched on a patrol, in ms. */
 const SEARCH_GAP = 3000;
+/** The least time between two times a game hears that its ship can't be where it says, in ms. */
+const ASTRAY_GAP = 5000;
 /** The share of a ship's wait between pings that has to have passed, as messages don't arrive evenly. */
 const PING_SLACK = 0.9;
 /** How much further off than it has to be a ship may be when it picks something up, in pixels, as its place lags behind. */
@@ -2152,7 +2156,8 @@ export const orbitalVelocity = {
 					clockedAt: Date.now(),
 					trial: false,
 					swaps: 0,
-					signals: []
+					signals: [],
+					reconnected: false
 				};
 				accounts.set(player.id, account);
 				account.opened = open(player, account);
@@ -2164,7 +2169,7 @@ export const orbitalVelocity = {
 				if (!player.connected) return;
 				sandbox?.show(player.id);
 				// A game that has just connected starts from the save, with no change of ship to hear of.
-				if (account) account.swaps = 0;
+				if (account) Object.assign(account, { swaps: 0, reconnected: true });
 				if (projects) room.send(player.id, projectNews());
 				room.send(player.id, eliteNews());
 				if (pilot?.system) {
@@ -2314,9 +2319,13 @@ export const orbitalVelocity = {
 				if (
 					previous &&
 					!returned &&
+					!account.reconnected &&
 					!canMove(previous, system, account.tests, account.save.licenses)
-				)
+				) {
+					if (due(account, 'astray', ASTRAY_GAP)) room.send(player.id, { type: 'astray' });
 					return;
+				}
+				account.reconnected = false;
 				const own = bought(
 					player.id,
 					account,

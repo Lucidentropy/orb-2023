@@ -214,6 +214,7 @@
 	import GameWindow from './ui/GameWindow.svelte';
 	import Late from './ui/Late.svelte';
 	import LoadingScreen from './ui/LoadingScreen.svelte';
+	import ConnectionNotice from './ui/ConnectionNotice.svelte';
 	import UpdateNotice from './ui/UpdateNotice.svelte';
 	import { loadingScreen, type Cover } from './loadingScreen.svelte';
 	import { gentle, nextFrame } from './pause';
@@ -1158,6 +1159,27 @@
 	const SERVER_WAIT_MS = 15_000;
 	let serverWait: ReturnType<typeof setTimeout> | undefined;
 	let reconnect = () => {};
+	/** How long the connection can be gone before the pilot hears about it, in ms. */
+	const CUT_OFF_MS = 4000;
+	let cutOff = $state(false);
+	$effect(() => {
+		cutOff = false;
+		if (sandbox || !started || status === 'open') return;
+		const timer = setTimeout(() => (cutOff = true), status === 'closed' ? 0 : CUT_OFF_MS);
+		return () => clearTimeout(timer);
+	});
+	/** The least time between two times the game reconnects by itself because the server lost track of the ship, in ms. */
+	const ASTRAY_MS = 60_000;
+	let foundAt = -Infinity;
+	/** The server lost track of the ship again, so soon that reconnecting is up to the pilot. */
+	let astray = $state(false);
+	function findShip() {
+		const now = performance.now();
+		astray = now - foundAt < ASTRAY_MS;
+		if (astray) return;
+		foundAt = now;
+		reconnect();
+	}
 	/** The site has a newer version of the game than this page, and the pilot hasn't put it off. */
 	let outdated = $state(false);
 	/** How much of the bottom of the view the buttons take up. */
@@ -4205,7 +4227,8 @@
 			refused = data.text;
 			if (panel === 'hail' && hail) hail = { ...hail, note: data.text };
 			else if (!port) notify(data.text);
-		} else if (data.type === 'yours') {
+		} else if (data.type === 'astray') findShip();
+		else if (data.type === 'yours') {
 			takeBack(data.ship);
 			if (data.swap) boardShip(data.swap);
 			if (data.note) addNews(data.note);
@@ -7355,7 +7378,7 @@
 				status: (s, reason) => {
 					status = s;
 					statusReason = reason ?? '';
-					if (s !== 'open') ready = false;
+					if (s !== 'open') ready = astray = false;
 					if (s !== 'open' && bout) {
 						bout = null;
 						notify('The connection dropped, so the bout is over', 'alert');
@@ -8872,7 +8895,16 @@
 			aside={panel === 'sandbox'}
 		/>
 	{/if}
-	{#if outdated}
+	{#if cutOff || astray}
+		<ConnectionNotice
+			{astray}
+			ended={status === 'closed' ? statusReason : null}
+			onreconnect={() => {
+				reconnect();
+				focusGame();
+			}}
+		/>
+	{:else if outdated}
 		<UpdateNotice
 			onlater={() => {
 				outdated = false;
