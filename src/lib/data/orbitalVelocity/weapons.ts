@@ -1740,9 +1740,9 @@ export const WEAPON_EDITIONS: Record<WeaponEditionId, WeaponEdition> = {
 	},
 	gold: {
 		id: 'gold',
-		name: 'Gold',
+		name: 'Custom',
 		description:
-			'Made for an admiral, plated and all. Nobody sells these, so someone had to lose it.',
+			'Engineered for one captain’s ship and nobody else’s. Nobody sells these, so someone had to lose it.',
 		damage: 1.4,
 		reload: 0.85,
 		range: 1.15,

@@ -41,7 +41,7 @@ export const ELITE = {
 
 /** The least a weapon it drops costs without its edition, so that nobody gets a point defense gun for their trouble. */
 const DROPS_FROM = 75_000;
-/** What its weapons can be, all of it better than ports sell. The first one it drops is always gold. */
+/** What its weapons can be, all of it better than ports sell. The first one it drops is always custom. */
 const DROPS: WeaponEditionId[] = ['gold', 'military', 'military', 'experimental', 'experimental'];
 
 /** What the clock alone doesn't tell about elites, by pilot: where a fight keeps one, or until when it's gone. */

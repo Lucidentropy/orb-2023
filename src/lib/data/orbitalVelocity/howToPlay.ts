@@ -267,7 +267,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		text: [
 			'Everyone is in the same galaxy. Players in your system show up as ships with their names over them, and U lists who’s online and where they are. You share the same markets and mission boards.',
 			'Fights are shared too. You see other players’ fights in your system and can join in, and everyone who hits a ship gets the kill. Players can’t hurt each other or trade with each other.',
-			'Elite ships are too much for one player, and each has an elite captain. The first is Admiral Merrow’s Dreadnought. It roams from system to system, the map shows it when it’s in a system you have on yours, and the captain’s name flashes there while someone is fighting it. Everyone who helps bring it down gets a mission that pays the whole bounty at a port nearby. It also leaves crates of special weapons behind, including a gold one. First to reach a crate gets it, and any outfitter can fit, store or sell what’s in it. You can play the rest of the game alone.'
+			'Elite ships are too much for one player, and each has an elite captain. The first is Admiral Merrow’s Dreadnought. It roams from system to system, the map shows it when it’s in a system you have on yours, and the captain’s name flashes there while someone is fighting it. Everyone who helps bring it down gets a mission that pays the whole bounty at a port nearby. It also leaves crates of special weapons behind, including a custom one. First to reach a crate gets it, and any outfitter can fit, store or sell what’s in it. You can play the rest of the game alone.'
 		]
 	}
 ];

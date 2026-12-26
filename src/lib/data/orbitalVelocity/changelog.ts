@@ -13,7 +13,7 @@ export const CHANGELOG: Release[] = [
 		changes: [
 			'Fights are shared. If someone in your system is in a fight, you see the same ships, shots and damage they do, and you can join in. Everyone who hits a ship gets the kill. Players still can’t hurt each other.',
 			'Elite ships roam the galaxy, each with an elite captain, and take two or more players to bring down. The first is Admiral Merrow’s Dreadnought. The map shows it when it’s in a system you have on it, and everyone who helps gets a mission that pays 900,000 credits at a port nearby. The captain’s name flashes on everyone’s map while someone is fighting the ship. It leaves you alone unless you shoot first.',
-			'When an elite ship breaks up, it drops crates with special weapons in them, including a new gold edition. Fly over one to take it, then fit, store or sell it at an outfitter.',
+			'When an elite ship breaks up, it drops crates with special weapons in them, including a new custom edition. Fly over one to take it, then fit, store or sell it at an outfitter.',
 			'Rival governments fight each other now, and send fleets to raid each other’s systems. They leave you out of it unless you keep hitting them.',
 			'The Q menu always opens in the middle of the view. Cast line in it, and the Cast button on phones, wait for you to pick the spot.',
 			'More of the right-click menu is in the Q menu too. Leave a message puts one where your ship is, and Target lets you pick a target from a list, hail or board it, land there or fly there.',
