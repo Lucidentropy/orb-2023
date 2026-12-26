@@ -3103,6 +3103,77 @@
 		});
 	}
 
+	/** What the right-click menu has for a ship. */
+	function shipActions(id: string): SpaceMenuItem[] {
+		const items: SpaceMenuItem[] = [
+			{ label: 'Target', action: () => aimAtShip(id) },
+			combat.downOf(id) === 'derelict'
+				? {
+						label: 'Board',
+						action: () => {
+							aimAtShip(id);
+							board();
+						}
+					}
+				: {
+						label: 'Hail',
+						action: () => {
+							aimAtShip(id);
+							hailTarget();
+						}
+					}
+		];
+		const own = combat.wingmateOf(id);
+		if (own) items.push({ label: 'Let go', action: () => dismissEscort(own) });
+		else if (escorts.length && traders.has(id))
+			items.push({
+				label: 'Send escorts after it',
+				action: () => {
+					aimAtShip(id);
+					sendEscorts();
+				}
+			});
+		return items;
+	}
+
+	/** What the right-click menu has for a place. A probe goes to `at`, or else to its middle. */
+	function objectActions(object: SystemObject, at?: { x: number; y: number }): SpaceMenuItem[] {
+		const items: SpaceMenuItem[] = [];
+		if (!port) {
+			items.push({ label: 'Target', action: () => aimAt(object) });
+			if (object.landable && !object.gateway && portFaction(object, system))
+				items.push({
+					label: 'Hail',
+					action: () => {
+						aimAt(object);
+						hailPort(object);
+					}
+				});
+			if (fliesByClick()) items.push({ label: 'Fly there', action: () => flyTo(object) });
+			if (object.landable || object.gateway)
+				items.push({
+					label: object.gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
+					action: () => {
+						if (fliesByClick()) return flyTo(object, true);
+						aimAt(object);
+						land();
+					}
+				});
+			if (canSurvey(object) && effectsOf(ownShip).probes)
+				items.push({ label: 'Send probe', action: () => launchProbe(object, at) });
+		}
+		if (rights.edit && !sandbox)
+			items.push({
+				label: `Edit ${object.kind}`,
+				action: () => {
+					aimAt(object);
+					editTab = 'objects';
+					panel = 'system';
+				}
+			});
+		return items;
+	}
+
 	function openSpaceMenu(event: MouseEvent) {
 		event.preventDefault();
 		held = null;
@@ -3122,65 +3193,9 @@
 			onShip || other || object || crate ? null : scene.asteroids.rockAt(place.x, place.y);
 
 		const items: SpaceMenuItem[] = [];
-		if (other)
-			items.push(
-				{ label: 'Target', action: () => aimAtShip(other) },
-				combat.downOf(other) === 'derelict'
-					? {
-							label: 'Board',
-							action: () => {
-								aimAtShip(other);
-								board();
-							}
-						}
-					: {
-							label: 'Hail',
-							action: () => {
-								aimAtShip(other);
-								hailTarget();
-							}
-						}
-			);
-		const own = other ? combat.wingmateOf(other) : null;
-		if (other && own) items.push({ label: 'Let go', action: () => dismissEscort(own) });
-		else if (other && escorts.length && traders.has(other))
-			items.push({
-				label: 'Send escorts after it',
-				action: () => {
-					aimAtShip(other);
-					sendEscorts();
-				}
-			});
-		if (!other && object) {
-			if (!port) {
-				items.push({ label: 'Target', action: () => aimAt(object) });
-				if (object.landable && !object.gateway && portFaction(object, system))
-					items.push({
-						label: 'Hail',
-						action: () => {
-							aimAt(object);
-							hailPort(object);
-						}
-					});
-				if (fliesByClick()) items.push({ label: 'Fly there', action: () => flyTo(object) });
-				if ((object.landable || object.gateway) && fliesByClick())
-					items.push({
-						label: object.gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
-						action: () => flyTo(object, true)
-					});
-				if (canSurvey(object) && effectsOf(ownShip).probes)
-					items.push({ label: 'Send probe', action: () => launchProbe(object, place) });
-			}
-			if (rights.edit && !sandbox)
-				items.push({
-					label: `Edit ${object.kind}`,
-					action: () => {
-						aimAt(object);
-						editTab = 'objects';
-						panel = 'system';
-					}
-				});
-		} else if (!onShip && !port) {
+		if (other) items.push(...shipActions(other));
+		else if (object) items.push(...objectActions(object, place));
+		else if (!onShip && !port) {
 			if (crate) items.push({ label: 'Target', action: () => aimAtCrate(crate) });
 			if (fliesByClick()) items.push({ label: 'Fly here', action: () => flyTo(place) });
 			// Just past a planet's edge, where a probe swings around to its far side.
@@ -3294,6 +3309,45 @@
 		held = null;
 		spaceMenu = null;
 		targetsOpen = true;
+	}
+
+	/** The row of the target list that the menu was opened from. */
+	let menuRow: HTMLElement | null = null;
+
+	/** Opens a menu of what can be done with something in the target list, which stays open behind it. */
+	function offerTarget(
+		{ key, name, pick }: TargetEntry,
+		{ clientX, clientY, currentTarget }: MouseEvent & { currentTarget: HTMLElement }
+	) {
+		const object = system.objects.find((one) => one === key);
+		const crate = crates.crates.find((one) => one === key);
+		const items =
+			typeof key === 'string'
+				? shipActions(key)
+				: object
+					? objectActions(object)
+					: [{ label: 'Target', action: pick }];
+		if (crate && fliesByClick())
+			items.push({ label: 'Fly there', action: () => flyTo({ x: crate.x, y: crate.y }) });
+		const edge = canvas.getBoundingClientRect();
+		menuRow = currentTarget;
+		spaceMenu = {
+			x: clientX - edge.left,
+			y: clientY - edge.top,
+			title: name,
+			items: items.map(({ label, action }) => ({
+				label,
+				action: () => {
+					closeTargets();
+					action();
+				}
+			}))
+		};
+	}
+
+	function closeTargets() {
+		targetsOpen = false;
+		focusGame();
 	}
 
 	/** Pixels from something on the radar that a click still counts as on it. */
@@ -3564,7 +3618,8 @@
 
 	function closeSpaceMenu() {
 		spaceMenu = null;
-		focusGame();
+		if (targetsOpen && menuRow?.isConnected) menuRow.focus({ preventScroll: true });
+		else focusGame();
 	}
 
 	/** A shuttle going down to a place or coming back up from it, for ships too big to land. */
@@ -7883,19 +7938,17 @@
 				onclose={toggleLocalMap}
 			/>
 		{/if}
-		{#if spaceMenu}
-			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />
-		{/if}
 		{#if targetsOpen}
 			<TargetList
 				list={targetables}
 				right={hudRight + HUD_GAP}
 				top={hudBoxes.find(({ part }) => part === 'target')?.y ?? HUD_GAP}
-				onclose={() => {
-					targetsOpen = false;
-					focusGame();
-				}}
+				onmenu={offerTarget}
+				onclose={closeTargets}
 			/>
+		{/if}
+		{#if spaceMenu}
+			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />
 		{/if}
 		{#if radial}
 			<RadialMenu {...radial} key="q" onclose={closeRadial} />

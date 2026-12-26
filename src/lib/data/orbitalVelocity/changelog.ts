@@ -17,6 +17,7 @@ export const CHANGELOG: Release[] = [
 			'Rival governments fight each other now, and send fleets to raid each other’s systems. They leave you out of it unless you keep hitting them.',
 			'The Q menu always opens in the middle of the view. Cast line in it, and the Cast button on phones, wait for you to pick the spot.',
 			'More of the right-click menu is in the Q menu too. Leave a message puts one where your ship is, and Target lets you pick a target from a list, hail or board it, land there or fly there.',
+			'You can right-click anything in the target list (K) to hail it, board it, land there or fly there. Land and Dock are in the right-click menu without a nav computer too, for when you’re close enough.',
 			'For testers, Change ship is under Tester in the Q menu now, while you’re flying. So is Give credits, which gives you 10,000 credits each time, Return to home system, which jumps you back to where new pilots start, and Reset factions, which puts your standing with every faction back to a new pilot’s.',
 			'Landing looks different. You see the planet from its landing field with your ship on the pad, and every planet has its own view. Stations are shown up close.',
 			'The places to visit in a port are grouped, and each has a number key. Missions are at the Mission center, and mail, licenses and pardons are together at the Port authority.',

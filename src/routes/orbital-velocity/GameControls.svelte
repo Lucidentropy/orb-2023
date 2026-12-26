@@ -114,7 +114,7 @@
 				{
 					keys: ['K'],
 					action:
-						'Pick a target from a list of everything here. Clicking the Target box does the same.'
+						'Pick a target from a list of everything here. Clicking the Target box does the same. Right-click something in the list to hail it, land there and so on.'
 				},
 				{
 					input: 'Click the radar',

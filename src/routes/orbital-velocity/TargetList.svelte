@@ -28,11 +28,13 @@
 		/** Pixels from the right of the view to the list, and from its top. */
 		right: number;
 		top: number;
+		/** Called when one is right-clicked. */
+		onmenu: (entry: TargetEntry, event: MouseEvent & { currentTarget: HTMLElement }) => void;
 		/** Also called before a target is picked. */
 		onclose: () => void;
 	}
 
-	let { list, right, top, onclose }: Props = $props();
+	let { list, right, top, onmenu, onclose }: Props = $props();
 
 	const GROUPS = ['Ships', 'Places', 'Cargo'] as const;
 	const TONES = {
@@ -164,7 +166,8 @@
 				{@const inGroup = entries.filter((entry) => entry.group === group)}
 				{#if inGroup.length}
 					<h3 class="game-heading mx-3 mt-2 mb-1">{group}</h3>
-					{#each inGroup as { key, name, detail, job, distance, tone, on, pick } (key)}
+					{#each inGroup as entry (entry.key)}
+						{@const { key, name, detail, job, distance, tone, on, pick } = entry}
 						{@const color = tone ? TONES[tone] : job ? 'var(--game-job)' : null}
 						<button
 							class="game-menu-item shrink-0 gap-3"
@@ -172,6 +175,11 @@
 							onclick={() => {
 								onclose();
 								pick();
+							}}
+							oncontextmenu={(event) => {
+								event.preventDefault();
+								event.stopPropagation();
+								onmenu(entry, event);
 							}}
 						>
 							<canvas
