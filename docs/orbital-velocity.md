@@ -488,7 +488,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
     - `{"do": "visit", "pilot": "captain-vesper"}` has a named pilot, any ID in `SPECIAL_PILOTS`, jump in with any escorts and do what they do in the game: the server flies them as traffic (`Traffic.invite`), so they dock, wait and leave. Where there's no port, they fly by the player, look around and jump out. Works with traffic off, always runs at normal speed, and `reset` sends them away. Bring in does the same.
     - `{"do": "spawn", "pilot": "captain-vesper"}` puts a named pilot in place for a test, without their usual behavior. They jump in 400 px off and wait there, and say their opener. `stance`, `arrival`, `distance`, `bearing` and `kit` change that. There's only one of each, so asking again brings them in anew. Hector always makes her usual visit instead.
     - `{"do": "spawn", "ship": "corvette", "faction": "blue", "count": 3, "stance": "ally", "arrival": "jump", "distance": 400, "bearing": 90, "kit": "siege"}`: `stance` is `attack`, `idle` or `ally`, `arrival` is `spawn`, `jump` or `random`, `bearing` is degrees clockwise from up (unused for `random`), `faction` can be null, and `kit` is a `KitId`. Everything but `do` can be left out.
-    - `{"do": "anomaly", "what": "whale"}` has an anomaly happen beside the ship: `whale`, `fold`, `lens`, `whirlpool`, `shatter`, `wake` or `echo`.
+    - `{"do": "anomaly", "what": "whale"}` has an anomaly happen beside the ship: `whale`, `fold`, `lens`, `whirlpool`, `shatter`, `wake`, `echo` or `delorean`.
     - `{"do": "kill"}` is Kill all. Add `"which": "one"` or `"half"` for the others.
     - For example, eight different ice giants: `{"commands": [{"do": "clear"}, {"do": "add", "things": [{"kind": "planet", "type": "iceGiant", "random": 1, "count": 8}]}]}`.
   - Edit system is off there, as it saves to the real systems.
@@ -1039,6 +1039,7 @@ Super rare things to see that change nothing in the game (`ANOMALIES` in `anomal
   - **Shatter:** the view cracks into shards that each show space from a slightly different place, then mends from the outside in.
   - **Wake:** a V of ripples crosses the view behind something huge that never comes up.
   - **Echo:** the pilot's ship from three seconds ago follows them, see-through. It ends if they cloak or leave.
+  - **DeLorean:** space shivers in one spot, a small car flashes in, speeds up for about a second and flashes out again. Its two tire tracks burn for some eight seconds more. Instruments only feel it until the car is gone (`FELT` in `distortion.ts`). With reduced motion the flashes and the bending are weaker.
 - **Scheduled ones** (`scheduled: true`) follow from the clock and aren't rolled for. The whale is the only one.
 - **To add one:** add its ID to `AnomalyId` and an entry to `ANOMALIES`. One that bends space gets a shader in `LOOKS` in `anomalyRenderer.ts`, made when it first happens, and a place in the drawing order in `GameCanvas.svelte`.
 - In the Sandbox the server only starts them when called, with the buttons under Anomalies or `{"do": "anomaly", "what": "fold"}`.

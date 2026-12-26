@@ -54,6 +54,14 @@ export const ANOMALIES: Record<AnomalyId, AnomalyKind> = {
 		away: [0, 0],
 		weight: 2,
 		says: 'There’s a ship behind you. It’s yours'
+	},
+	delorean: {
+		name: 'DeLorean',
+		description:
+			'A small car warps in, speeds off and is gone again, leaving two burning tire tracks',
+		seconds: [12, 12],
+		away: [130, 220],
+		weight: 2
 	}
 };
 

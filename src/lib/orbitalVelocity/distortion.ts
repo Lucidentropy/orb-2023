@@ -16,7 +16,9 @@ const PHENOMENA: Partial<Record<PhenomenonId, (radius: number) => Distorting>> =
 const CURVE = 1.5;
 
 const ANOMALY: Distorting = { strength: 0.65, reach: 1500 };
-const MILD: Partial<Record<AnomalyId, number>> = { echo: 0.35, whale: 0.45 };
+const MILD: Partial<Record<AnomalyId, number>> = { echo: 0.35, whale: 0.45, delorean: 0.5 };
+/** The share of an anomaly that instruments feel, for those that are mostly over before they end. */
+const FELT: Partial<Record<AnomalyId, number>> = { delorean: 0.38 };
 /** The share of an anomaly that it takes to build up, and to fade again. */
 const EASE = 0.25;
 
@@ -40,6 +42,7 @@ export function distortionNear(ship: Place, objects: SystemObject[]): number {
 
 /** The same for an anomaly at `from` that's `age` of the way through, 0 to 1. */
 export function distortionOf(id: AnomalyId, ship: Place, from: Place, age: number): number {
-	const now = Math.max(0, Math.min(1, age / EASE, (1 - age) / EASE));
+	const through = age / (FELT[id] ?? 1);
+	const now = Math.max(0, Math.min(1, through / EASE, (1 - through) / EASE));
 	return now * felt(ship, from, { ...ANOMALY, strength: MILD[id] ?? ANOMALY.strength });
 }

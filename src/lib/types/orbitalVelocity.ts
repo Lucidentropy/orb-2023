@@ -4148,7 +4148,15 @@ export interface SandboxScene {
 	actions: { id: number; action: SandboxAction }[];
 }
 
-export type AnomalyId = 'whale' | 'fold' | 'lens' | 'whirlpool' | 'shatter' | 'wake' | 'echo';
+export type AnomalyId =
+	| 'whale'
+	| 'fold'
+	| 'lens'
+	| 'whirlpool'
+	| 'shatter'
+	| 'wake'
+	| 'echo'
+	| 'delorean';
 
 /** A rare thing to see, which changes nothing else in the game. */
 export type AnomalyKind = {
