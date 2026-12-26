@@ -2898,7 +2898,8 @@ export interface SharedProject {
 	port: string;
 	/** How many deliveries it takes, from anyone. */
 	needs: number;
-	/** How many jumps away ports still have deliveries for it. */
+	/** How many jumps away a port has to be to have deliveries for it, and how many it can be at most. */
+	nearest: number;
 	reach: number;
 	/** What one delivery weighs, and what it can be. */
 	tons: number;

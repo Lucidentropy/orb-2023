@@ -11,7 +11,7 @@ const { NEW_PILOT, readPilotSave } = await data('pilotSave');
 const { projectOffersAt } = await data('projectMissions');
 const { deliveriesTo, isDerelict, isFinished, PROJECT_IDS, projectPort, PROJECTS, setDeliveries } =
 	await data('projects');
-const { findSystem, SYSTEMS } = await data('systems/index');
+const { findSystem, pathBetween, SYSTEMS } = await data('systems/index');
 const { orbitalVelocity } = await server('orbitalVelocity');
 
 const id = 'tidewrack-depot';
@@ -19,9 +19,11 @@ const { needs } = PROJECTS[id];
 const { system, port } = projectPort(id);
 const home = findSystem('home');
 const orbStation = home.objects.find((object) => object.id === 'orb-station');
+const quillon = findSystem('quillon');
+const supplier = quillon.objects.find((object) => object.id === 'quillon-station-1');
 
 const pilotNamed = (name) => ({ id: name, name, connected: true, guest: false, rights: [] });
-const carrying = () => ({ ...taken(projectOffersAt(home, orbStation)[0], 1) });
+const carrying = () => ({ ...taken(projectOffersAt(quillon, supplier)[0], 1) });
 const rows = (count) => Array.from({ length: count }, () => ({ project: id, pilot: 'someone' }));
 
 function start(t, delivered = 0) {
@@ -72,6 +74,30 @@ describe('Shared projects', () => {
 		}
 	});
 
+	test('only ports the right number of jumps away have deliveries', () => {
+		for (const each of PROJECT_IDS) {
+			const { nearest, reach } = PROJECTS[each];
+			const to = projectPort(each).system;
+			assert.ok(nearest >= 1 && nearest <= reach);
+			for (const from of SYSTEMS) {
+				const jumps = from === to ? 0 : (pathBetween(from, to)?.length ?? Infinity);
+				for (const at of portsOf(from))
+					assert.equal(
+						projectOffersAt(from, at).some(({ project }) => project === each),
+						jumps >= nearest && jumps <= reach,
+						`${at.id}, ${jumps} jumps`
+					);
+			}
+		}
+	});
+
+	test('a pilot can carry one delivery at a time', () => {
+		const other = quillon.objects.find((object) => object.id === 'quillon-station-2');
+		const [offer] = projectOffersAt(quillon, other);
+		assert.equal(cantTake(NEW_PILOT, offer), null);
+		assert.match(cantTake({ ...NEW_PILOT, missions: [carrying()] }, offer), /one community goal/);
+	});
+
 	test('a derelict station has nothing to offer, and opens after the last delivery', (t) => {
 		t.after(() => setDeliveries(id, 0));
 		const places = () =>
@@ -97,7 +123,7 @@ describe('Shared projects', () => {
 		assert.ok(Object.keys(marketOf(port)).length);
 		assert.equal(portFaction(port), system.faction);
 		assert.ok(places() > 0);
-		assert.deepEqual(projectOffersAt(home, orbStation), []);
+		assert.deepEqual(projectOffersAt(quillon, supplier), []);
 	});
 
 	test('a delivery under way is kept in the save and says how far along the project is', (t) => {

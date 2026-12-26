@@ -12,17 +12,17 @@ import {
 import { pathBetween } from './systems';
 
 /**
- * The deliveries for unfinished projects on a port's board. Every port close enough has one, and a
- * new one each time any pilot's delivery comes in.
+ * The deliveries for unfinished projects on a port's board. Every port within its range of jumps has
+ * one, and a new one each time any pilot's delivery comes in.
  */
 export function projectOffersAt(system: StarSystem, port: SystemObject): MissionOffer[] {
 	if (isDerelict(port)) return [];
 	return PROJECT_IDS.flatMap((id) => {
 		const to = projectPort(id);
 		if (!to || isFinished(id)) return [];
-		const { needs, reach, supplies, tons, bonus } = PROJECTS[id];
+		const { needs, nearest, reach, supplies, tons, bonus } = PROJECTS[id];
 		const jumps = to.system === system ? 0 : (pathBetween(system, to.system)?.length ?? Infinity);
-		if (jumps > reach) return [];
+		if (jumps < nearest || jumps > reach) return [];
 		const count = deliveriesTo(id);
 		const name = supplies[(hashText(port.id) + count) % supplies.length];
 		return offerOf({

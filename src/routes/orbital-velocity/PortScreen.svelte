@@ -539,14 +539,15 @@
 				{/if}
 			</div>
 			{#if rebuilding}
-				{@const { needs, reach } = PROJECTS[rebuilding]}
+				{@const { needs, nearest, reach } = PROJECTS[rebuilding]}
+				{@const range = nearest === reach ? reach : `${nearest} to ${reach}`}
 				{@const count = deliveriesTo(rebuilding)}
 				<section class="flex max-w-xl flex-col gap-1.5">
 					<h3 class="game-heading mb-1">Rebuilding</h3>
 					<p class="m-0 text-white tabular-nums">{count} of {needs} deliveries</p>
 					<Meter value={count} most={needs} />
 					<p class="m-0 text-orb-highlight">
-						Nothing is open here until the repair crew has its supplies. Mission boards up to {reach}
+						Nothing is open here until the repair crew has its supplies. Mission boards {range}
 						jumps away have them, and every pilot’s deliveries count.
 					</p>
 				</section>

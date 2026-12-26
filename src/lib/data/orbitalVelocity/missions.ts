@@ -774,6 +774,8 @@ export function cantTake(
 		? { ship: lentShip(offer.lends), cargo: {}, missions: [], spares: [], escorts: [] }
 		: pilot;
 	if (save.missions.some(({ id }) => id === offer.id)) return 'You already have this one';
+	if (offer.project && save.missions.some(({ project }) => project))
+		return 'You can only carry one community goal delivery at a time';
 	if (save.missions.length >= MISSIONS.most) return `You can only take ${MISSIONS.most} at a time`;
 	const ship = SHIPS[save.ship.shipClass];
 	if (offer.sizeClass && !bigEnough(ship, offer.sizeClass))

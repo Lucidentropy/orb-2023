@@ -6,6 +6,7 @@ export const PROJECTS: Record<ProjectId, SharedProject> = {
 	'tidewrack-depot': {
 		port: 'tidewrack-station-2',
 		needs: 10,
+		nearest: 2,
 		reach: 2,
 		tons: 5,
 		supplies: ['hull plating', 'air scrubbers', 'pipes and valves', 'power cable', 'airlock seals'],
