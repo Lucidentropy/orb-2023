@@ -7,14 +7,17 @@ const SOUND = 0.8;
 const STEADY = 0.95;
 /** Outages a second at the worst, and how long they last there, in seconds. */
 const OUTAGES: Record<ShipSystem, { rate: number; seconds: [number, number] }> = {
-	radar: { rate: 0.12, seconds: [1.5, 6] },
-	scanners: { rate: 0.1, seconds: [2, 8] },
+	radar: { rate: 0.035, seconds: [1, 2.5] },
+	scanners: { rate: 0.035, seconds: [1, 3] },
 	afterburner: { rate: 0.08, seconds: [2, 7] },
 	jump: { rate: 0.05, seconds: [5, 15] }
 };
 /** Bursts of scrambled instruments a second at the worst, and how long each lasts. */
 const BURSTS = 0.9;
 const BURST_SECONDS: [number, number] = [0.1, 0.6];
+/** How fast a distortion comes and goes, a second, and how strong it is before text scrambles. */
+const EASE = 2.5;
+const LEGIBLE = 0.4;
 /** Characters scrambled text is made of. */
 const NOISE = '#%&*+/<=>?@[]\\^_{|}~0123456789ABCDEFGHJKLMNPRSTUVWXYZ▒░▓';
 /** How often a scrambled character changes, in seconds. */
@@ -39,10 +42,15 @@ export class Malfunctions {
 	damage = 0;
 	/** Interference from outside, as from a weapon that scrambles instruments, 0 to 1. */
 	jammed = 0;
+	/** How badly a black hole, or something like it, throws the instruments off, 0 to 1. It eases toward `strain`. */
+	distortion = 0;
+	strain = 0;
 
 	/** Moves outages and interference on, for internals working at `internals`, 0 to 1. */
 	step(dt: number, internals: number): void {
 		this.clock += dt;
+		this.distortion += (this.strain - this.distortion) * Math.min(1, dt * EASE);
+		if (this.distortion < 0.01 && !this.strain) this.distortion = 0;
 		this.damage = Math.max(0, Math.min(1, (SOUND - internals) / SOUND));
 		for (const [system, left] of this.out) {
 			if (left - dt > 0) this.out.set(system, left - dt);
@@ -79,13 +87,15 @@ export class Malfunctions {
 
 	/** How strong the interference across the instruments is now, 0 for none, up to 1. */
 	get interference(): number {
-		return Math.max(this.burst ? this.strength : 0, this.jammed);
+		const garbled = Math.max(0, (this.distortion - LEGIBLE) / (1 - LEGIBLE)) * 0.6;
+		return Math.max(this.burst ? this.strength : 0, this.jammed, garbled);
 	}
 
 	/** Puts everything right, as a port does. */
 	clear(): void {
 		this.out.clear();
 		this.burst = 0;
+		this.distortion = this.strain = 0;
 		this.damage = 0;
 	}
 

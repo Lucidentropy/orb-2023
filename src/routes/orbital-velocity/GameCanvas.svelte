@@ -111,6 +111,7 @@
 		fly,
 		shortestTurn
 	} from '$lib/orbitalVelocity/flight';
+	import { distortionNear, distortionOf } from '$lib/orbitalVelocity/distortion';
 	import { pullShip } from '$lib/orbitalVelocity/gravity';
 	import { distanceToJumpRange, Jump, jumpHint } from '$lib/orbitalVelocity/jump';
 	import type { GamePlayer } from '$lib/types/games';
@@ -272,6 +273,7 @@
 	import { fetchScreens, SCREENS, TOOLS } from './screens';
 	import SecondaryBar, { type SlotNow } from './SecondaryBar.svelte';
 	import { isStrained, onShip, zoneAt, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
+	import { distort } from './hudDistortion';
 	import { drawInterference, Malfunctions, type ShipSystem } from './malfunctions';
 	import { Magazine } from './npcWeapons';
 	import { scrambleText } from './scrambleText';
@@ -5863,8 +5865,19 @@
 		if (share > 0) afflict(condition, HAZARDS.storm.effect, share);
 	}
 
+	/** How badly what's around the ship throws its instruments off, 0 to 1. */
+	function strainNow(): number {
+		if (jump || inHyperspace || port) return 0;
+		const place = eye();
+		const strange = anomaly ? distortionOf(anomaly.id, place, anomaly, anomalyAge) : 0;
+		const deep = whale && whaleNow ? (time.date() - whale.start) / 1000 / whale.seconds : 0;
+		const whales = whaleNow ? distortionOf('whale', place, whaleNow, deep) : 0;
+		return Math.max(distortionNear(place, system.objects), strange, whales);
+	}
+
 	/** Lets damaged internals knock things out, and says so for those the ship has. */
 	function malfunction(dt: number) {
+		malfunctions.strain = strainNow();
 		malfunctions.step(dt, condition.parts.internals);
 		warnOfDamage();
 		const back = offline.filter((system) => !malfunctions.down(system));
@@ -7048,7 +7061,9 @@
 			jobPorts,
 			me: eye(),
 			interference:
-				interferenceIn(system, Date.now()) * (1 - effectsOf(ownShip).clearsInterference),
+				Math.max(interferenceIn(system, Date.now()), malfunctions.distortion) *
+				(1 - effectsOf(ownShip).clearsInterference),
+			distortion: malfunctions.distortion,
 			ships: shown
 				.filter(([id]) => !unseen(id))
 				.map(([id, ship]) => ({
@@ -7551,6 +7566,8 @@
 			marks.fillStyle = palette.highlight;
 			marks.font = `16px ${palette.letters}`;
 			marks.textAlign = 'center';
+			const distorted = !isCalm() && malfunctions.distortion > 0;
+			if (distorted) garble(marks);
 			for (const object of inHyperspace || inPort ? [] : system.objects) {
 				const [x, y] = onScreen(object);
 				const wanted = jobPorts.has(object.id);
@@ -7562,6 +7579,7 @@
 				drawBrackets(marks, x, y, object.radius * 1.1 * near + 8, 13);
 				marks.lineWidth = 1;
 			}
+			ungarble(marks);
 			marks.fillStyle = palette.highlight;
 
 			if (!inHyperspace && !inPort) nameCrates(marks, onScreen, near, palette);
@@ -7829,16 +7847,13 @@
 			}));
 			if (JSON.stringify(boxes) !== JSON.stringify(hudBoxes)) hudBoxes = boxes;
 			const hints = drawHints(marks, palette, w, h);
+			const left = w - (w - hud.left) * hudSize;
+			const column = { x: left, y: 0, width: w - left, height: hud.bottom * hudSize };
 			if (garbled) {
 				ungarble(marks);
-				const left = w - (w - hud.left) * hudSize;
-				drawInterference(
-					marks,
-					{ x: left, y: 0, width: w - left, height: hud.bottom * hudSize },
-					malfunctions.interference,
-					palette.muted
-				);
+				if (!distorted) drawInterference(marks, column, malfunctions.interference, palette.muted);
 			}
+			if (distorted) distort(marks, column, malfunctions.distortion, now / 1000, palette.muted);
 			// After the interference, as these have to stay readable.
 			const icons = Math.min(effectsNow.length, w < 640 ? 2 : 6) * EFFECT_ICON;
 			const besides = Math.max(
@@ -8086,6 +8101,7 @@
 		{#if slotsShown}
 			<div
 				bind:clientHeight={slotsHeight}
+				{@attach scrambleText(() => 1 - malfunctions.distortion)}
 				class="pointer-events-none absolute inset-x-0"
 				style:bottom="{boxed ? 8 : barHeight}px"
 			>
@@ -8606,6 +8622,7 @@
 
 	<div
 		bind:clientHeight={barHeight}
+		{@attach scrambleText(() => 1 - malfunctions.distortion)}
 		inert={menuOpen || !!eventShown}
 		class={[
 			menuOpen && (boxed ? 'invisible' : 'hidden'),

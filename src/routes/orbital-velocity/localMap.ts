@@ -2,6 +2,7 @@ import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { starColor } from '$lib/data/orbitalVelocity/stars';
 import { toHex } from '$lib/orbitalVelocity/colors';
 import type { HudPalette } from './hud';
+import { distort } from './hudDistortion';
 import {
 	contactLook,
 	drawSnow,
@@ -32,6 +33,8 @@ export interface LocalMapView extends Omit<RadarView, 'ships'> {
 	ships: (RadarShip & { name?: string })[];
 	/** The next system on the course. */
 	next?: string;
+	/** How badly something nearby bends the picture, 0 to 1. */
+	distortion?: number;
 }
 
 interface Area {
@@ -271,6 +274,10 @@ export function drawLocalMap(
 	}
 	drawSelf(ctx, me.x * scale, me.y * scale, me.angle, palette);
 	ctx.restore();
+	if (view.distortion && !view.calm) {
+		const all = { x: 0, y: 0, width: size, height: size };
+		distort(ctx, all, view.distortion, performance.now() / 1000, muted);
+	}
 }
 
 /** The pilot's own ship: an arrow the way it points, in a ring, with a label that no name covers. */

@@ -95,6 +95,8 @@ export const CHANGELOG: Release[] = [
 			'Fresh fruit and young wine are new on the market. Fruit spoils after five days in the hold. Wine is worth nearly twice as much after eight, and is vinegar ten days later.',
 			'You can’t land at a station or planet while it’s behind something bigger, like Orb Station on the far side of Orb Prime. Wait for it to come back around. With a nav computer the ship waits and lands by itself. Other ships line up beside the planet until they can land.',
 			'Black holes pull on your ship a little when you fly close to them. Any ship can fly away again. Stars and planets no longer do.',
+			'Your instruments go haywire near black holes and neutron stars. The closer you get to the middle, the more they bend, blur and fill with static. Anomalies do it for a moment too.',
+			'A damaged ship loses its radar and scanners less often than before, and only for a second or two at a time.',
 			'The windows for hailing, boarding and losing your ship are smaller. What you can say or ask is a list with the prices on the right, and everything you can take off a boarded ship is in one list.',
 			'Windows come in three sizes now. Hails and other short ones are small, ports, Options and your status are medium, and the shipyard, outfitter, map and Codex take up the whole view.',
 			'Stations are up to twice the size they were, with a lot more to see up close. They have moving parts too: trams, cranes, dishes, robot arms and small craft on their rounds.',

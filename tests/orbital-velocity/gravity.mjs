@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import { close, data, logic, ship } from './game.mjs';
 
 const { pullShip, savedGravity, GRAVITY, MOST_PULL } = await logic('gravity');
+const { distortionNear, distortionOf } = await logic('distortion');
 const { fly } = await logic('flight');
 const { SHIPS } = await data('ships');
 const { SYSTEMS } = await data('systems/index');
@@ -90,5 +91,29 @@ describe('Gravity', () => {
 			fly(leaving, acceleration, maxSpeed, 1 / 60);
 		}
 		assert.ok(leaving.y < -1200);
+	});
+});
+
+describe('Distortion', () => {
+	const place = (phenomenon, radius) => [{ kind: 'phenomenon', phenomenon, radius, x: 0, y: 0 }];
+
+	test('grows toward the middle of a black hole or neutron star, and nothing else has any', () => {
+		for (const objects of [place('black-hole', 400), place('neutron-star', 25)]) {
+			const at = (x) => distortionNear({ x, y: 0 }, objects);
+			assert.equal(at(1200), 0);
+			assert.ok(at(800) > 0 && at(400) > at(800) && at(0) > at(400) && at(0) <= 1);
+		}
+		const hole = (radius, x) => distortionNear({ x, y: 0 }, place('black-hole', radius));
+		close(hole(1200, 1200), hole(110, 110));
+		assert.equal(hole(110, 330), 0);
+		assert.equal(distortionNear({ x: 0, y: 0 }, [planet(400), star, ...place('comet', 14)]), 0);
+	});
+
+	test('comes and goes with an anomaly', () => {
+		const at = (age, x = 0) => distortionOf('fold', { x, y: 0 }, { x: 0, y: 0 }, age);
+		assert.equal(at(0), 0);
+		assert.equal(at(1), 0);
+		assert.ok(at(0.5) > at(0.1) && at(0.1) > 0);
+		assert.equal(at(0.5, 2000), 0);
 	});
 });

@@ -1,0 +1,45 @@
+import type { AnomalyId, PhenomenonId, SystemObject } from '$lib/types/orbitalVelocity';
+
+/** How badly something throws a ship's instruments off at its middle, 0 to 1, and how far out it starts, in pixels. */
+interface Distorting {
+	strength: number;
+	reach: number;
+}
+
+/** How far a black hole's effect reaches from its middle, in its radii. */
+const HOLE_REACH = 3;
+const PHENOMENA: Partial<Record<PhenomenonId, (radius: number) => Distorting>> = {
+	'black-hole': (radius) => ({ strength: 1, reach: radius * HOLE_REACH }),
+	'neutron-star': () => ({ strength: 0.75, reach: 900 })
+};
+/** How much faster than evenly it grows on the way in, so that it's only bad up close. */
+const CURVE = 1.5;
+
+const ANOMALY: Distorting = { strength: 0.65, reach: 1500 };
+const MILD: Partial<Record<AnomalyId, number>> = { echo: 0.35, whale: 0.45 };
+/** The share of an anomaly that it takes to build up, and to fade again. */
+const EASE = 0.25;
+
+interface Place {
+	x: number;
+	y: number;
+}
+
+const felt = (ship: Place, from: Place, { strength, reach }: Distorting) =>
+	strength * Math.max(0, 1 - Math.hypot(from.x - ship.x, from.y - ship.y) / reach) ** CURVE;
+
+/** How badly black holes and neutron stars throw a ship's instruments off where it is, 0 to 1. */
+export function distortionNear(ship: Place, objects: SystemObject[]): number {
+	let most = 0;
+	for (const object of objects) {
+		const distorting = object.kind === 'phenomenon' && PHENOMENA[object.phenomenon];
+		if (distorting) most = Math.max(most, felt(ship, object, distorting(object.radius)));
+	}
+	return most;
+}
+
+/** The same for an anomaly at `from` that's `age` of the way through, 0 to 1. */
+export function distortionOf(id: AnomalyId, ship: Place, from: Place, age: number): number {
+	const now = Math.max(0, Math.min(1, age / EASE, (1 - age) / EASE));
+	return now * felt(ship, from, { ...ANOMALY, strength: MILD[id] ?? ANOMALY.strength });
+}
