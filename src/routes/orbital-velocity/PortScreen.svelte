@@ -42,6 +42,7 @@
 		MissionOffer,
 		OvOutcome,
 		PilotHoldings,
+		PortSpot,
 		SavedShip,
 		ShipClassId,
 		ShipFit,
@@ -159,6 +160,8 @@
 		/** Copies a letter into the pilot's notes. */
 		oncopy: (id: LetterId) => void;
 		ondismiss: (id: string) => void;
+		/** What the pilot is up to here, for the list of who's online. */
+		onspot: (spot: PortSpot | null) => void;
 		onleave: () => void;
 	}
 
@@ -210,6 +213,7 @@
 		onread,
 		oncopy,
 		ondismiss,
+		onspot,
 		onleave
 	}: Props = $props();
 
@@ -254,6 +258,12 @@
 	});
 	let desk = $state<Desk>('mail');
 	let deskOpen = $derived(desks.some(({ id }) => id === desk) ? desk : desks[0]?.id);
+
+	$effect(() => {
+		if (view === 'bar') return;
+		if (view === 'office') onspot(deskOpen === 'mail' ? 'mail' : 'office');
+		else onspot(view === 'port' ? null : view);
+	});
 
 	/** Mail comes first at the Port authority only when there's some to read. */
 	function visit(place: Place) {
@@ -496,6 +506,7 @@
 				ongamble(stake, table);
 			}}
 			onsettled={() => counter.release()}
+			{onspot}
 		/>
 	{:else}
 		{#if ready}

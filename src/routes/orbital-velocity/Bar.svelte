@@ -22,6 +22,7 @@
 		MissionOffer,
 		OvOutcome,
 		PilotHoldings,
+		PortSpot,
 		SavedEscort,
 		StarSystem,
 		SystemObject
@@ -65,6 +66,7 @@
 		ongamble: (stake: number, table: number) => void;
 		/** The dice have stopped. */
 		onsettled: () => void;
+		onspot: (spot: PortSpot) => void;
 	}
 
 	let {
@@ -88,7 +90,8 @@
 		onjoin,
 		ondismiss,
 		ongamble,
-		onsettled
+		onsettled,
+		onspot
 	}: Props = $props();
 
 	type Page = 'room' | 'talk' | 'pilots' | 'dice';
@@ -153,6 +156,11 @@
 	let recruiting = $state<CrewId | null>(null);
 	let joined = $derived(!!recruiting && recruiting in pilot.crew.days);
 	let ready = $derived(joined || recruits.some(({ id, ready }) => id === recruiting && ready));
+
+	$effect(() => {
+		if (page === 'room') onspot(patron || recruiting ? 'person' : 'room');
+		else onspot(page);
+	});
 
 	let people = $derived((offers?.length ?? 0) + recruits.length);
 	let tabs = $derived<PlaceTab<Page>[]>([

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { helmetOf } from '$lib/data/orbitalVelocity/helmets';
+	import { PORT_SPOTS } from '$lib/data/orbitalVelocity/portSpots';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { findSystem } from '$lib/data/orbitalVelocity/systems';
 	import { titled } from '$lib/data/orbitalVelocity/titles';
@@ -78,6 +79,9 @@
 							<div class="text-orb-highlight">{place}</div>
 							{#if doing}
 								<div class="text-sm text-orb-muted">{doing}</div>
+							{/if}
+							{#if pilot.spot && !pilot.sandbox}
+								<div class="text-sm text-orb-muted">{PORT_SPOTS[pilot.spot]}</div>
 							{/if}
 						</td>
 					</tr>

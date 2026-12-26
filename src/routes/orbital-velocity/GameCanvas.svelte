@@ -159,6 +159,7 @@
 		PilotHoldings,
 		Planet,
 		PilotSave,
+		PortSpot,
 		SavedShip,
 		ShipLoss,
 		DamageSource,
@@ -581,6 +582,7 @@
 	let craftName = $derived(wingOf(ownShip.shipClass).fighters ? 'Fighters' : 'Drones');
 	let shipClass = $derived(ownShip.shipClass);
 	let portView = $state<PortView>('port');
+	let portSpot = $state<PortSpot | null>(null);
 	/** Credits, cargo, missions, standing and lifetime counts, as the server last said. */
 	let holdings = $state.raw<PilotHoldings>({
 		credits: saved.credits,
@@ -986,6 +988,9 @@
 		take();
 		const timer = setInterval(take, 500);
 		return () => clearInterval(timer);
+	});
+	$effect(() => {
+		if (started && status === 'open') sendToServer({ type: 'spot', spot: port && portSpot });
 	});
 	/** Everyone playing, for the list of pilots and the map while either is open. */
 	let online = $state.raw<OnlinePilot[] | null>(null);
@@ -8854,6 +8859,7 @@
 								{refused}
 								onrefuse={(id) => ask({ type: 'mission', refuse: id })}
 								onview={(view) => press(() => (portView = view))}
+								onspot={(spot) => (portSpot = spot)}
 								onswap={swapShip}
 								onhangar={(change) => ask({ type: 'hangar', ...change })}
 								onfit={refit}

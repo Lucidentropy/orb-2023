@@ -11,6 +11,7 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.69',
 		date: '2026-12-26',
 		changes: [
+			'The list of who’s online (U) says what everyone’s up to in port, like browsing the shipyard or eavesdropping at the bar.',
 			'The Planet Creator has buttons on each side of the type to go to the previous or next one.',
 			'The game does less work while you’re landed. The stars behind the landing screen hold still, so your graphics card gets a break there.',
 			'The strip with your name and the Status and Menu buttons is as dark as the rest of the view when a window is open. It used to have a visible edge across it.',

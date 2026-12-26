@@ -2,6 +2,7 @@
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { COUNTRIES } from '$lib/data/orbitalVelocity/flags';
 	import { helmetOf } from '$lib/data/orbitalVelocity/helmets';
+	import { PORT_SPOTS } from '$lib/data/orbitalVelocity/portSpots';
 	import { stationAt } from '$lib/data/orbitalVelocity/projects';
 	import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { EVENT_KINDS } from '$lib/data/orbitalVelocity/systemEvents';
@@ -203,10 +204,11 @@
 		return placeOf(at.system, at.landed);
 	}
 
-	function doing({ at, live }: ServerStatus['online'][number]): string {
+	function doing({ at, live, spot }: ServerStatus['online'][number]): string {
 		if (live && !live.connected) return 'Lost connection';
 		if (live?.arena) return 'In the arena';
 		if (!at?.system) return '';
+		if (spot) return PORT_SPOTS[spot];
 		return at.landed ? 'In port' : at.jumping ? 'Jumping' : 'Flying';
 	}
 

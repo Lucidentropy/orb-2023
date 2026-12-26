@@ -651,6 +651,37 @@ describe('Orbital Velocity room', () => {
 		assert.deepEqual(save.ship, newShip(ship));
 		assert.equal(save.record.shipsBought, 1);
 	});
+	test('the list of who’s online says what a pilot is up to in port, and only there', async () => {
+		storage.reset();
+		const sent = [];
+		const room = orbitalVelocity.createRoom({
+			players: new Map([[pilot.id, pilot]]),
+			send: (_, message) => sent.push(message),
+			sendAll() {}
+		});
+		const spotted = () => {
+			room.message(pilot, { type: 'who' });
+			return sent.at(-1).pilots[0].spot;
+		};
+		const fly = (landed) =>
+			room.message(pilot, { type: 'ship', system: 'home', ...ship({ landed }) });
+		room.join(pilot);
+		room.message(pilot, { type: 'spot', spot: 'talk' });
+		await setImmediate();
+		assert.equal(spotted(), undefined);
+		fly('orb-station');
+		assert.equal(spotted(), 'talk', 'kept from before the pilot was read');
+		room.message(pilot, { type: 'spot', spot: 'dice' });
+		assert.equal(spotted(), 'dice');
+		fly(null);
+		assert.equal(spotted(), undefined);
+		fly('orb-station');
+		for (const spot of [null, 'nowhere', 'toString', 7, undefined]) {
+			room.message(pilot, { type: 'spot', spot: 'dice' });
+			room.message(pilot, { type: 'spot', spot });
+			assert.equal(spotted(), undefined);
+		}
+	});
 	test('a ship named at a yard shows its name to others, and keeps it when saved', async () => {
 		const [system, yard] = SYSTEMS.flatMap(({ id, objects }) =>
 			objects

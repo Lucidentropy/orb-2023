@@ -145,6 +145,7 @@ import {
 	WRECKED_INTERNALS
 } from '$lib/data/orbitalVelocity/shipLoss';
 import { cratesOf, bootyOf, PLUNDER, spillOf } from '$lib/data/orbitalVelocity/plunder';
+import { readSpot } from '$lib/data/orbitalVelocity/portSpots';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
@@ -194,6 +195,7 @@ import type {
 	OrbitalVelocityServerMessage,
 	OvShipsMessage,
 	PilotSave,
+	PortSpot,
 	ProjectId,
 	SavedShip,
 	Signal,
@@ -278,6 +280,8 @@ interface Account {
 	signals: Signal[];
 	/** Their game has just connected again, and may have flown on without the server. */
 	reconnected: boolean;
+	/** What their game says they're up to in port. */
+	spot: PortSpot | null;
 }
 
 /** The least time between two fight reports of a kind, in ms. */
@@ -625,11 +629,14 @@ export const orbitalVelocity = {
 		const playing = (): OnlinePilot[] =>
 			[...room.players.values()].map(({ id, name }) => {
 				const pilot = pilots.get(id);
-				const { helmet, title } = accounts.get(id)?.save ?? {};
+				const { save, spot: told } = accounts.get(id) ?? {};
+				const { helmet, title } = save ?? {};
 				const who = { id, name, ...(helmet ? { helmet } : {}), ...(title ? { title } : {}) };
 				if (!pilot) return { ...who, at: null };
 				const { shipClass, landed, jumping } = pilot.ship;
-				return { ...who, at: { system: pilot.system?.id ?? null, shipClass, landed, jumping } };
+				const at = { system: pilot.system?.id ?? null, shipClass, landed, jumping };
+				const spot = landed && (save && isHeld(save) ? 'cell' : arena.fighting(id) ? 'bout' : told);
+				return { ...who, at, ...(spot ? { spot } : {}) };
 			});
 
 		const testing = (): OnlinePilot[] =>
@@ -2263,7 +2270,8 @@ export const orbitalVelocity = {
 					trial: false,
 					swaps: 0,
 					signals: [],
-					reconnected: false
+					reconnected: false,
+					spot: null
 				};
 				accounts.set(player.id, account);
 				account.opened = open(player, account);
@@ -2324,6 +2332,10 @@ export const orbitalVelocity = {
 				const update = data as Record<string, unknown>;
 				if (update.type === 'trial') return startTrial(player, account);
 				if (update.type === 'check') return void sayReady(player, account);
+				if (update.type === 'spot') {
+					account.spot = readSpot(update.spot);
+					return;
+				}
 				if (!account.save) return;
 				if (update.type === 'introduced')
 					return introduced(player.id, account, update.job === true);

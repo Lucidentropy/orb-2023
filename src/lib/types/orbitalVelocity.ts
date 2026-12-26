@@ -473,7 +473,9 @@ export type OvDealing =
 	| { type: 'gift'; from: 'admin' | 'test' }
 	| { type: 'reset-standing' }
 	/** Asks for the market of the port they're at. */
-	| { type: 'market' };
+	| { type: 'market' }
+	/** What the pilot is up to in port, or null on its main page and out of port. */
+	| { type: 'spot'; spot: PortSpot | null };
 
 export type OvShipMessage = {
 	type: 'ship';
@@ -772,12 +774,32 @@ export interface PingStats {
 	ore: boolean;
 }
 
+/** What a pilot can be up to in port. */
+export type PortSpot =
+	| 'shipyard'
+	| 'outfitter'
+	| 'ammo'
+	| 'trade'
+	| 'missions'
+	| 'arena'
+	| 'bout'
+	| 'mail'
+	| 'office'
+	| 'room'
+	| 'person'
+	| 'talk'
+	| 'pilots'
+	| 'dice'
+	| 'cell';
+
 /** Someone playing, for the list of who's online. */
 export interface OnlinePilot {
 	id: string;
 	name: string;
 	/** Null until their game has said where they are. Their `system` is null in hyperspace. */
 	at: (Pick<ShipState, 'shipClass' | 'landed' | 'jumping'> & { system: string | null }) | null;
+	/** What they're up to in port. Left out on its main page and out of port. */
+	spot?: PortSpot;
 	/** Set for someone who's in the Sandbox rather than the game. */
 	sandbox?: boolean;
 	/** Left out until they've picked one. */
