@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { isCalm } from '../graphics';
 	import { CLEAR_MS, DARKEN_MS, loadingScreen } from '../loadingScreen.svelte';
-	import LoadingBar from './LoadingBar.svelte';
+	import LoadingOrbit from './LoadingOrbit.svelte';
 
 	const { phase, label, progress } = $derived(loadingScreen);
 
@@ -28,20 +28,14 @@
 	<div
 		bind:this={screen}
 		class={[
-			'screen fixed inset-0 z-50 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-black p-6 text-sm opacity-0',
+			'screen fixed inset-0 z-50 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden border-0 bg-black p-6 text-sm opacity-0',
 			phase === 'clearing' && 'pointer-events-none'
 		]}
 		popover="manual"
 		{@attach (node) => node.showPopover()}
 	>
-		<div
-			class={['inside flex h-full flex-col items-center justify-center gap-10', isCalm() && 'calm']}
-		>
-			<div class="title font-display text-white uppercase">
-				<span class="orbital block">Orbital</span>
-				<span class="velocity block">Velocity</span>
-			</div>
-			<div class="w-full max-w-md"><LoadingBar {label} {progress} /></div>
+		<div class={['inside flex h-full items-center justify-center', isCalm() && 'calm']}>
+			<LoadingOrbit {label} {progress} />
 		</div>
 	</div>
 {/if}
@@ -71,23 +65,5 @@
 		from {
 			opacity: 0;
 		}
-	}
-
-	.title {
-		line-height: 0.9;
-		text-shadow: 0 0 2.5rem color-mix(in srgb, var(--orb-highlight) 55%, transparent);
-	}
-
-	.orbital {
-		font-size: clamp(1rem, 2.2vw, 1.75rem);
-		letter-spacing: 0.62em;
-		color: var(--orb-highlight);
-	}
-
-	.velocity {
-		font-size: clamp(3rem, 7vw, 5.5rem);
-		letter-spacing: 0.02em;
-		transform: skewX(-12deg);
-		transform-origin: 0 100%;
 	}
 </style>
