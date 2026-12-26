@@ -281,6 +281,7 @@ describe('NPC traffic', () => {
 		const system = structuredClone(findSystem('home'));
 		system.traffic = { ...savedTraffic({}), most: 1, every: [1, 1], pilots: 0, fleets: 0 };
 		let now = 100000;
+		t.mock.method(Date, 'now', () => now);
 		const traffic = new Traffic(system, now);
 		const [trader] = traffic.traders;
 		trader.id = Array.from({ length: 200 }, (_, i) => `trader-${i}`).find(shipHasJob);
@@ -288,7 +289,10 @@ describe('NPC traffic', () => {
 			for (let i = 0; i < seconds * 20; i++) traffic.step((now += 50), 0.05);
 		};
 		const speed = () => Math.hypot(trader.ship.vx, trader.ship.vy);
-		while (trader.plan.kind === 'jump') run(1);
+		while (trader.plan.kind === 'jump') {
+			run(1);
+			assert.ok(traffic.traders.includes(trader), 'it left before it could call');
+		}
 		traffic.leave(trader);
 
 		traffic.call(trader.id, 'one', now);
