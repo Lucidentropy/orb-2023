@@ -1118,7 +1118,7 @@ export const pilot = design(
 	'puffin',
 	'Puffin',
 	3,
-	'A harbor pilot boat with a glass observation deck and a rack of tools under the belly. It often leaves port with more mechanics than crew.',
+	'A fishing boat with a glass deck for spotting the catch, two long outriggers and a net on a drum at the stern. The hold is kept cold, which does nothing for the smell.',
 	'Drums',
 	({ parts, shell, box, link, battery, station, finish }, e) => {
 		const h = shell(
@@ -1138,6 +1138,8 @@ export const pilot = design(
 		);
 		parts.push(
 			...flightDeck(h, 0.83, 87),
+			h.hoop('crates', [0.885, 0.955], 0.01),
+			h.hoop('trim', [0.868, 0.88], 0.012),
 			// The observation deck, a gallery of framed panes around the bow.
 			h.patch('nozzles', [0.5, 0.735], [19, 49], 0.006, MIRROR),
 			...[0, 1, 2, 3, 4, 5].flatMap((i) =>
@@ -1148,32 +1150,93 @@ export const pilot = design(
 					})
 				)
 			),
-			h.hoop('crates', [0.241, 0.266], 0.012),
-			...[14, 28].flatMap((angle) => h.windows(12, [-0.432, 0.2], [angle, angle + 6], MIRROR)),
-			...island(-0.09, 0.16, [0.21, 0.26, 0.12]),
-			mast([0, -0.168, 0.261], 0.207),
-			mast([0.09, -0.01, 0.259], 0.117),
-			...tailFin(0.344, {
-				rear: -0.91,
-				front: -0.51,
-				z: 0.064,
-				sweep: 0.084,
-				thick: 0.022,
-				seed: 331
-			}),
-			slab(
-				'hull',
-				[
-					[-0.595, -0.039],
-					[-0.814, -0.032],
-					[-0.991, -0.211],
-					[-0.884, -0.201]
-				],
-				0.048,
-				0.027,
-				{ lean: -0.85, ...MIRROR }
-			)
+			h.hoop('faction', [0.44, 0.47], 0.012),
+			...h.windows(6, [0.0, 0.2], [14, 20], MIRROR),
+			...island(0.3, 0.18, [0.21, 0.22, 0.12]),
+			mast([0, 0.24, 0.28], 0.2),
+			mast([0.09, 0.34, 0.28], 0.1)
 		);
+
+		const [deck, bow, stern] = [0.2, 0.15, -0.72];
+		box('plating', 0, (bow + stern) / 2, deck - 0.05, 0.44, bow - stern, 0.09, 0.02);
+		box('trim', 0, (bow + stern) / 2, deck - 0.002, 0.4, bow - stern - 0.04, 0.008);
+		link([0.215, bow, deck + 0.045], [0.215, stern, deck + 0.045], 0.008, 'trim');
+		for (let i = 0; i < 9; i++) {
+			const y = bow - 0.01 - i * 0.106;
+			link([0.215, y, deck - 0.01], [0.215, y, deck + 0.045], 0.006, 'trim');
+			if (i % 2)
+				parts.push(
+					block('crates', [0.236, y - 0.053, deck + 0.012], [0.036, 0.06, 0.06], {
+						...MIRROR,
+						round: true
+					})
+				);
+		}
+		for (const y of [0.02, -0.16]) {
+			box('nozzles', 0, y, deck + 0.008, 0.22, 0.14, 0.016);
+			box('hull', 0, y, deck + 0.02, 0.19, 0.11, 0.02, 0.006);
+			box('crates', 0, y, deck + 0.032, 0.03, 0.11, 0.008);
+		}
+
+		const drum = [-0.36, deck + 0.075] as const;
+		const roll = (color: Paint, from: number, to: number, r: number) => {
+			const around = (x: number) =>
+				steps(12)
+					.slice(1)
+					.map((turn): Point => {
+						const angle = turn * Math.PI * 2;
+						return [x, drum[0] + r * Math.cos(angle), drum[1] + r * Math.sin(angle)];
+					});
+			parts.push(solid(color, around(from), around(to)));
+		};
+		roll('otherCrates', -0.12, 0.12, 0.078);
+		for (const x of [-0.09, -0.045, 0, 0.045, 0.09]) roll('crates', x - 0.004, x + 0.004, 0.083);
+		box('plating', 0.13, drum[0], drum[1] - 0.01, 0.018, 0.17, 0.17, 0.02);
+		const top: Point = [0.16, -0.78, 0.47];
+		link([0.2, -0.6, deck - 0.02], top, 0.02, 'hull');
+		link([0.2, -0.72, deck - 0.03], top, 0.014, 'trim');
+		box('hull', 0, top[1], top[2], 0.36, 0.045, 0.045, 0.008);
+		box('faction', 0, top[1], top[2] + 0.024, 0.2, 0.047, 0.008);
+		const mesh = (x: number, share: number): Point => [
+			x * (1 - share * 0.3),
+			top[1] + (drum[0] - top[1]) * share,
+			top[2] - 0.02 + (drum[1] + 0.07 - top[2]) * share - 0.24 * share * (1 - share)
+		];
+		for (let i = 0; i <= 8; i++) {
+			for (let k = 0; k < 5; k++)
+				parts.push(
+					beam(
+						'otherCrates',
+						mesh((i - 4) * 0.034, k / 5),
+						mesh((i - 4) * 0.034, (k + 1) / 5),
+						0.004
+					)
+				);
+		}
+		for (let k = 1; k < 9; k++)
+			parts.push(beam('otherCrates', mesh(-0.136, k / 9), mesh(0.136, k / 9), 0.004));
+
+		const foot: Point = [0.2, 0.12, deck + 0.02];
+		const tip: Point = [0.72, -0.2, 0.4];
+		const along = (share: number): Point => [
+			foot[0] + (tip[0] - foot[0]) * share,
+			foot[1] + (tip[1] - foot[1]) * share,
+			foot[2] + (tip[2] - foot[2]) * share
+		];
+		box('plating', foot[0], foot[1], foot[2], 0.06, 0.08, 0.06, 0.01);
+		parts.push(
+			beam('hull', foot, along(0.82), 0.017, 0.011, MIRROR),
+			beam('crates', along(0.82), tip, 0.012, 0.008, MIRROR)
+		);
+		link([0.09, 0.3, 0.33], along(0.62), 0.004, 'trim');
+		link([0.2, -0.3, deck + 0.045], along(0.62), 0.004, 'trim');
+		for (const share of [0.45, 0.72, 0.99]) {
+			const from = along(share);
+			const end: Point = [from[0] + 0.015, from[1] - 0.34, from[2] - 0.2];
+			link(from, end, 0.003, 'trim');
+			parts.push(block('crates', end, [0.034, 0.05, 0.034], { ...MIRROR, round: true }));
+		}
+
 		shell(
 			[
 				[-0.356, 0.062, 0.063],
@@ -1189,7 +1252,7 @@ export const pilot = design(
 		box('plating', 0, 0.173, -0.187, 0.315, 0.796, 0.14, 0.043);
 		for (let i = 0; i < 8; i++) {
 			const y = 0.469 - i * 0.09;
-			box(i % 3 ? 'nozzles' : 'crates', 0.113, y, -0.243, 0.102, 0.072, 0.082, 0.014);
+			box('hull', 0.082, y, -0.243, 0.14, 0.078, 0.06, 0.012);
 			link([0.176, y, -0.214], [0.18, y - 0.09, -0.16], 0.012, 'trim');
 		}
 		link([0.151, 0.62, -0.176], [0.151, -0.329, -0.156], 0.017);

@@ -3852,7 +3852,7 @@
 			const short = shortWith({ ship: ownShip, ...holdings, escorts }, staying);
 			if (short)
 				notify(
-					`An escort’s contract ends on your next jump, and ${short} t of your cargo won’t fit without them`,
+					`An escort’s contract ends on your next jump, and you’ll be ${short} t of space short without them`,
 					'alert'
 				);
 		} else if (data.type === 'refused') {

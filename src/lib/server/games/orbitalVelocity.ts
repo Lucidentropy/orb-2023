@@ -61,6 +61,7 @@ import {
 	MISSIONS,
 	shipsDealt,
 	shortWith,
+	spaceShort,
 	surveyed,
 	portAt,
 	taken,
@@ -812,7 +813,7 @@ export const orbitalVelocity = {
 				if (update.lost !== true) {
 					const short = shortWith(save, escorts);
 					if (short)
-						return refuse(id, `You’d have no room for ${short} t of your cargo without them`);
+						return refuse(id, `You’d be ${short} t of space short without them`);
 					return keepEscorts(id, account, { ...save, escorts });
 				}
 				const after = withoutRoom(save, escorts);
@@ -1023,8 +1024,8 @@ export const orbitalVelocity = {
 			if (tons > 0) {
 				if (onlyBought(good))
 					return refuse(id, `They only buy ${GOODS[good].name.toLowerCase()} here`);
-				const free = roomFor(save, good);
-				if (tons > free) return refuse(id, `Needs ${tons - free} t more space`);
+				const short = spaceShort(save, good, tons);
+				if (short) return refuse(id, `Needs ${short} t more space`);
 				if (quote.credits > save.credits)
 					return refuse(
 						id,

@@ -129,6 +129,12 @@ export const SPEC_NUMBERS: Record<Exclude<keyof ShipSpecs, 'specialty'>, NumberC
 	guns: { label: 'Most guns', min: 0, max: 64, step: 1 },
 	turrets: { label: 'Most turrets', min: 0, max: 64, step: 1 },
 	secondaries: { label: 'Secondaries', min: 0, max: 4, step: 1 },
+	specialtyRoom: {
+		label: 'Tons of its specialty that take 1 t of space',
+		min: 1,
+		max: 10,
+		step: 0.5
+	},
 	price: { label: 'Price (credits)', min: 0, max: 100000000, step: 1000 }
 };
 

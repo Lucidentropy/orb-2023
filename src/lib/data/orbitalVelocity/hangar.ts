@@ -1,5 +1,5 @@
 import type { PilotSave, SavedShip, StoredShip } from '$lib/types/orbitalVelocity';
-import { cargoSpaceOf, heldTons, passengersAboard } from './missions';
+import { passengersAboard, spaceShort } from './missions';
 import { passengerRoomOf } from './outfits';
 import { SHIPS } from './ships';
 import { findSystem } from './systems';
@@ -62,7 +62,7 @@ export function cantCarry(
 		Partial<Pick<PilotSave, 'fish'>>,
 	ship: SavedShip
 ): string | null {
-	const tons = Math.ceil(heldTons(load) - cargoSpaceOf({ ...load, ship }));
+	const tons = spaceShort({ ...load, ship }, null, 0);
 	if (tons > 0) return `Its hold is ${tons} t too small for what you’re carrying`;
 	const seats = passengersAboard(load) - passengerRoomOf(ship);
 	if (seats > 0)

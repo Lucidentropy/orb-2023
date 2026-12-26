@@ -21,7 +21,7 @@ import { factionOf } from './regions';
 import { SHIP_MAKERS } from './makers';
 import { classLabel, classRange, classTag, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { outfitClass } from './systemClasses';
-import { CARGO_GROUPS, SPECIALTY_ROOM } from './cargoGroups';
+import { CARGO_GROUPS, specialtyTons } from './cargoGroups';
 import { OUTFIT_GROUPS, WEAPON_GROUPS, MOUNTS, OUTFITS } from './outfits';
 import { PHENOMENA } from './phenomena';
 import { escortsOf, SHIPS } from './ships';
@@ -255,7 +255,7 @@ export function codexSections(admin = false): CodexSection[] {
 							? [
 									[
 										'Specialty cargo',
-										`${CARGO_GROUPS[specs.specialty].name}, ${specs.cargo * SPECIALTY_ROOM} t`
+										`${CARGO_GROUPS[specs.specialty].name}, up to ${specialtyTons(specs)} t`
 									] as [string, string]
 								]
 							: []),

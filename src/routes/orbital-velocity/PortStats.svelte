@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { suppliesOf } from '$lib/data/orbitalVelocity/ammo';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
-	import { cargoSpaceOf, heldTons, passengersAboard } from '$lib/data/orbitalVelocity/missions';
+	import { cargoSpaceOf, passengersAboard, spaceTaken } from '$lib/data/orbitalVelocity/missions';
 	import { passengerRoomOf } from '$lib/data/orbitalVelocity/outfits';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type { PilotHoldings, SavedShip } from '$lib/types/orbitalVelocity';
@@ -16,19 +16,20 @@
 	let { ship, holdings, credits }: Props = $props();
 
 	const BLOCKS = 12;
+	const tenths = (tons: number) => Math.round(tons * 10) / 10;
 
 	let pilot = $derived({ ship, ...holdings });
 
 	/** What the ship has aboard, against how much it has room for. */
 	let gauges = $derived.by(() => {
 		const space = cargoSpaceOf(pilot);
-		const held = heldTons(pilot);
+		const held = spaceTaken(pilot);
 		const seats = passengerRoomOf(ship);
 		const aboard = passengersAboard(pilot);
 		const supplies = suppliesOf(ship);
 		const ammo = supplies.reduce((sum, { left, most }) => sum + left / most, 0) / supplies.length;
 		return [
-			{ label: 'Cargo', text: `${held} / ${space} t`, share: space ? held / space : 0 },
+			{ label: 'Cargo', text: `${tenths(held)} / ${space} t`, share: space ? held / space : 0 },
 			...(seats
 				? [{ label: 'Passengers', text: `${aboard} / ${seats}`, share: aboard / seats }]
 				: []),

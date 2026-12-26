@@ -6,7 +6,7 @@ import { close, data, logic, page, server, ship, storage } from './game.mjs';
 const { starKind, starColor, sunshineAt, scoopRate } = await data('stars');
 const { changeSpares, readSpareChange, readStorage, stacked, storedAt } = await data('spares');
 const { gearOf } = await data('plunder');
-const { cargoSpaceOf, heldTons } = await data('missions');
+const { cargoSpaceOf, spaceTaken } = await data('missions');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { hardpointsOf, JUMP_FUEL, OUTFITS, spareMass } = await data('outfits');
 const { FACTIONS } = await data('factions');
@@ -136,8 +136,8 @@ describe('Spare equipment', () => {
 	test('takes up room in the hold, and is refused when there isn’t any', () => {
 		const start = saveWith({ storage: [{ ...here, spares: [spare] }] });
 		const move = { do: 'move', spare, from: 'port' };
-		assert.equal(heldTons(changeSpares(start, move, here)), spareMass(spare));
-		const full = { ...start, cargo: { water: cargoSpaceOf(start, null) } };
+		assert.equal(spaceTaken(changeSpares(start, move, here)), spareMass(spare));
+		const full = { ...start, cargo: { water: cargoSpaceOf(start) } };
 		assert.match(changeSpares(full, move, here), /more space/);
 	});
 	test('is only there at the port that has it', () => {

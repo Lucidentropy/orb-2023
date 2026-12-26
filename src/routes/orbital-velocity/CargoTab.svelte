@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
+	import { CARGO_GROUPS } from '$lib/data/orbitalVelocity/cargoGroups';
 	import { turnsText } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { fishTons } from '$lib/data/orbitalVelocity/fishing';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
@@ -7,8 +7,10 @@
 		cargoSpaceOf,
 		cargoText,
 		escortSpaceOf,
-		heldTons,
-		passengersAboard
+		isSpecialty,
+		passengersAboard,
+		spaceOf,
+		spaceTaken
 	} from '$lib/data/orbitalVelocity/missions';
 	import { OUTFITS, passengerRoomOf, spareMass } from '$lib/data/orbitalVelocity/outfits';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
@@ -32,6 +34,8 @@
 		icon: StatusIconId;
 		name: string;
 		amount: string;
+		/** The space it takes, if that's less than its tons. */
+		takes?: string;
 		about: string;
 		/** What to look out for, such as when it spoils. */
 		warning?: string;
@@ -47,8 +51,12 @@
 		groups.find(([, { goods }]) => goods.includes(good))?.[0] ?? 'cargo';
 	const amount = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 1 });
 
-	let specialty = $derived(SHIPS[ship.shipClass].specs.specialty);
-	let hold = $derived({ used: heldTons(holdings), most: cargoSpaceOf({ ship, ...holdings }) });
+	let specs = $derived(SHIPS[ship.shipClass].specs);
+	let specialty = $derived(specs.specialty);
+	let hold = $derived({
+		used: spaceTaken({ ship, ...holdings }),
+		most: cargoSpaceOf({ ship, ...holdings })
+	});
 	let escorted = $derived(escortSpaceOf(holdings.escorts));
 	let seats = $derived({ used: passengersAboard(holdings), most: passengerRoomOf(ship) });
 	let loaded = $derived(
@@ -58,6 +66,11 @@
 	);
 	let travellers = $derived(loaded.filter(({ cargo }) => cargo.kind === 'passengers'));
 
+	const takes = (good: GoodId | 'fish' | null, tons: number) =>
+		isSpecialty(ship, good)
+			? `Takes ${amount(spaceOf({ ship, ...holdings }, good, tons))} t of space`
+			: undefined;
+
 	let stacks = $derived<Stack[]>([
 		...(Object.entries(holdings.cargo) as [GoodId, number][])
 			.filter(([, tons]) => tons > 0)
@@ -66,6 +79,7 @@
 				icon: iconOf(good),
 				name: GOODS[good].name,
 				amount: `${amount(tons)} t`,
+				takes: takes(good, tons),
 				about: GOODS[good].description,
 				warning:
 					[GOODS[good].illegal && 'Contraband', turnsText(good, holdings.ages)]
@@ -81,6 +95,7 @@
 				icon: 'freight' as const,
 				name: mission.title,
 				amount: cargo.kind === 'goods' ? `${amount(cargo.tons)} t` : '',
+				takes: cargo.kind === 'goods' ? takes(cargo.good ?? null, cargo.tons) : undefined,
 				about: `Mission cargo: ${cargoText(cargo)}.`
 			})),
 		...stacked(holdings.spares).map(({ spare, count }) => ({
@@ -97,6 +112,7 @@
 						icon: 'fish' as const,
 						name: `Space fish × ${holdings.fish}`,
 						amount: `${fishTons(holdings.fish)} t`,
+						takes: takes('fish', fishTons(holdings.fish)),
 						about: 'Caught by you.'
 					}
 				]
@@ -164,6 +180,9 @@
 							{stack.amount}
 						</span>
 						<span class="line-clamp-2 text-sm leading-tight">{stack.name}</span>
+						{#if stack.takes}
+							<span class="text-xs leading-tight text-orb-muted">{stack.takes}</span>
+						{/if}
 					</button>
 				{/each}
 				{#each { length: Math.max(0, SQUARES - stacks.length) }, at (at)}
@@ -180,6 +199,9 @@
 				<div class="game-text text-3xl leading-none text-white tabular-nums">
 					{picked.amount}
 				</div>
+				{#if picked.takes}
+					<p class="m-0 text-sm text-orb-muted">{picked.takes}, as your ship is built for it.</p>
+				{/if}
 				{#if picked.warning}
 					<span class="game-tag game-tag-warning whitespace-normal!">{picked.warning}</span>
 				{/if}
@@ -243,9 +265,9 @@
 
 	<p class="m-0 flex items-center gap-2 text-sm text-orb-muted">
 		<StatusIcon icon={specialty} class="size-5 text-orb-highlight" />
-		Built for {CARGO_GROUPS[specialty].name.toLowerCase()}. It holds {amount(
-			SHIPS[ship.shipClass].specs.cargo * SPECIALTY_ROOM
-		)} t of that while there’s nothing else in the hold.
+		Built for {CARGO_GROUPS[specialty].name.toLowerCase()}: {specs.specialtyRoom} t takes 1 t of space{escorted
+			? ' in your own ship. Escorts have ordinary holds'
+			: ''}.
 	</p>
 </div>
 

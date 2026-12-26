@@ -22,6 +22,8 @@ const {
 	portsOf,
 	roomFor,
 	shortWith,
+	spaceShort,
+	spaceTaken,
 	tagsOf,
 	taken,
 	withoutRoom
@@ -276,6 +278,49 @@ describe('In a game', () => {
 		const good = CARGO_GROUPS[SHIPS[hauler.shipClass].specs.specialty].goods[0];
 		const alone = { ...save, cargo: {} };
 		assert.equal(roomFor({ ...alone, escorts }, good), roomFor(alone, good) + extra * 2);
+	});
+	test('a ship’s specialty takes a share of the space, whatever else is aboard', () => {
+		const good = CARGO_GROUPS[SHIPS[hauler.shipClass].specs.specialty].goods[0];
+		const save = { ...NEW_PILOT, ship: { ...hauler, outfits: [] } };
+		const { specialtyRoom: times } = SHIPS[hauler.shipClass].specs;
+		assert.equal(roomFor(save, good), own * times);
+		assert.equal(roomFor(save, 'medical'), own);
+		const half = { ...save, cargo: { medical: own / 2 } };
+		assert.equal(roomFor(half, good), (own / 2) * times);
+		const both = { ...save, cargo: { medical: own / 2, [good]: (own / 2) * times } };
+		assert.equal(spaceTaken(both), own);
+		assert.equal(roomFor(both, good), 0);
+		assert.equal(spaceShort(both, good, 1), 1);
+		assert.equal(spaceShort(both, 'medical', 5), 5);
+		assert.equal(spaceShort(save, good, own * times + 30 * times), 30);
+	});
+	test('every load that roomFor allows fits, and a ton more doesn’t', () => {
+		const good = CARGO_GROUPS[SHIPS[hauler.shipClass].specs.specialty].goods[0];
+		for (const escorts of [[], [escort('a', 'handcart')]])
+			for (let special = 0; special <= own * 3; special += 7)
+				for (let medical = 0; medical <= own; medical += 11) {
+					const cargo = { [good]: special, medical };
+					const save = { ...NEW_PILOT, ship: hauler, escorts, cargo };
+					if (spaceShort(save, null, 0)) continue;
+					for (const more of [good, 'medical']) {
+						const tons = roomFor(save, more);
+						const filled = { ...save, cargo: { ...cargo, [more]: cargo[more] + tons } };
+						assert.equal(spaceShort(filled, null, 0), 0);
+						assert.equal(spaceShort(save, more, tons), 0);
+						assert.ok(spaceShort(save, more, tons + 1) > 0);
+						assert.equal(roomFor(filled, more), 0);
+					}
+				}
+	});
+	test('losing an escort spills enough of a specialty to fit the rest', () => {
+		const good = CARGO_GROUPS[SHIPS[hauler.shipClass].specs.specialty].goods[0];
+		const base = { ...NEW_PILOT, ship: hauler, escorts: [escort('a', 'handcart')] };
+		const cargo = { [good]: 100, medical: 0 };
+		cargo.medical = roomFor({ ...base, cargo }, 'medical');
+		const { save, spilled } = withoutRoom({ ...base, cargo }, []);
+		assert.equal(shortWith(save, []), 0);
+		assert.equal(spilled[0].good, good);
+		assert.equal(save.cargo.medical + (save.cargo[good] ?? 0) < cargo.medical + 100, true);
 	});
 	test('without an escort the cheapest goods go first, and mission cargo stays', () => {
 		const missions = [taken(load({}), 1)];

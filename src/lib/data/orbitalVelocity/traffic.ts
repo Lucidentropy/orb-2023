@@ -72,7 +72,7 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	},
 	'port-services': {
 		name: 'Port services',
-		description: 'Pilot boats, lighters and shuttles that keep a port running.',
+		description: 'Lighters and shuttles that keep a port running, and the fishing boats that work around it.',
 		ships: { puffin: 3, lighter: 3, jitney: 1, handcart: 1 }
 	},
 	passengers: {

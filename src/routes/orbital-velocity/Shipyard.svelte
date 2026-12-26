@@ -12,7 +12,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
+	import { CARGO_GROUPS, specialtyTons } from '$lib/data/orbitalVelocity/cargoGroups';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import {
@@ -569,9 +569,10 @@
 					<p class="m-0 text-sm text-orb-muted">
 						{ship.specs.mass.toLocaleString('en-US')} t empty.
 						{#if ship.specs.cargo}
-							Holds {(ship.specs.cargo * SPECIALTY_ROOM).toLocaleString('en-US')} t of
-							{CARGO_GROUPS[ship.specs.specialty].name.toLowerCase()}, its specialty, while there’s
-							nothing else aboard.
+							Built for {CARGO_GROUPS[ship.specs.specialty].name.toLowerCase()}: {ship.specs
+								.specialtyRoom} t takes 1 t of space, so it holds up to {specialtyTons(
+								ship.specs
+							).toLocaleString('en-US')} t.
 						{/if}
 					</p>
 					{#if !mine}

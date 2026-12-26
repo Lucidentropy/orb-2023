@@ -4,9 +4,9 @@ import { setImmediate } from 'node:timers/promises';
 import { data, logic, page, server, ship, storage } from './game.mjs';
 
 const { FISH_PER_TON, FISHING } = await data('fishing');
-const { cargoSpaceOf, fishFits, heldTons, roomFor } = await data('missions');
+const { cargoSpaceOf, fishFits, roomFor, spaceTaken } = await data('missions');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
-const { STARTING_SHIP } = await data('ships');
+const { SHIPS, STARTING_SHIP } = await data('ships');
 const { seededRandom } = await logic('random');
 const { Fishing } = await page('fishing.ts');
 const { orbitalVelocity } = await server('orbitalVelocity');
@@ -78,7 +78,7 @@ describe('Space fish', () => {
 
 	test('stack in the hold at ten to the ton, and leave whole tons for the rest', () => {
 		const room = roomFor(load(), 'water');
-		assert.equal(heldTons(load({ fish: 3 })), 3 / FISH_PER_TON);
+		assert.equal(spaceTaken(load({ fish: 3 })), 3 / FISH_PER_TON);
 		assert.equal(roomFor(load({ fish: 1 }), 'water'), room - 1);
 		assert.equal(roomFor(load({ fish: FISH_PER_TON }), 'water'), room - 1);
 		assert.equal(cargoSpaceOf(load({ fish: 5 })), cargoSpaceOf(load()));
@@ -87,6 +87,19 @@ describe('Space fish', () => {
 		const most = cargoSpaceOf(load()) * FISH_PER_TON;
 		assert.ok(fishFits(load({ fish: most - 1 })));
 		assert.ok(!fishFits(load({ fish: most })));
+	});
+	test('take a fifth of the space on the Puffin, whatever else is aboard', () => {
+		const ship = { ...newShip('puffin'), outfits: [] };
+		const { cargo, specialtyRoom } = SHIPS.puffin.specs;
+		const most = cargo * 5 * FISH_PER_TON;
+		assert.equal(specialtyRoom, 5);
+		assert.ok(fishFits(load({ ship, fish: most - 1 })));
+		assert.ok(!fishFits(load({ ship, fish: most })));
+		assert.equal(roomFor(load({ ship, fish: most }), 'water'), 0);
+		assert.equal(roomFor(load({ ship, fish: most / 2 }), 'water'), cargo / 2);
+		const mixed = { ship, cargo: { water: cargo / 2 } };
+		assert.ok(fishFits(load({ ...mixed, fish: most / 2 - 1 })));
+		assert.ok(!fishFits(load({ ...mixed, fish: most / 2 })));
 	});
 	test('are saved, and older saves have none', () => {
 		assert.equal(readPilotSave({ fish: 7 }).fish, 7);

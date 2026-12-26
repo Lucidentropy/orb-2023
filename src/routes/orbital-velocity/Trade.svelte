@@ -8,7 +8,8 @@
 		tradeAt
 	} from '$lib/data/orbitalVelocity/goods';
 	import { MINERS } from '$lib/data/orbitalVelocity/mining';
-	import { CARGO_GROUPS, SPECIALTY_ROOM } from '$lib/data/orbitalVelocity/cargoGroups';
+	import { CARGO_GROUPS } from '$lib/data/orbitalVelocity/cargoGroups';
+	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type {
 		CargoGroupId,
 		FactionId,
@@ -293,13 +294,7 @@
 			<dd>
 				{room(good.id)} t
 				{#if CARGO_GROUPS[specialty].goods.includes(good.id)}
-					<span
-						class="game-tag ml-1"
-						title="Your ship is built for {CARGO_GROUPS[
-							specialty
-						].name.toLowerCase()}. It holds {SPECIALTY_ROOM} times as much while there’s nothing else in the hold."
-						>Specialty</span
-					>
+					<span class="game-tag ml-1">Specialty</span>
 				{/if}
 			</dd>
 			{#if Math.abs(price.pressure) >= 0.01}
@@ -307,6 +302,11 @@
 				<dd>{percent(price.pressure)}</dd>
 			{/if}
 		</dl>
+		{#if CARGO_GROUPS[specialty].goods.includes(good.id)}
+			<p class="m-0 text-sm text-orb-muted max-md:hidden">
+				Your ship is built for this: {SHIPS[ship].specs.specialtyRoom} t takes 1 t of space.
+			</p>
+		{/if}
 		{#if held && good.turns}
 			<p class="m-0 text-(--orb-warning)">{turnsText(good.id, holdings.ages)}</p>
 		{/if}

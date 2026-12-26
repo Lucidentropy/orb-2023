@@ -28,7 +28,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 		'A harbor freight lighter: a small pressure cabin and two tall drives straddling an open cradle that holds one detachable cargo block, pale shell over dark frame.',
 	moth: 'Two long, pale pressure bottles strapped side by side ahead of a tiny tug, joined by an open dark truss with the pilot peering through the gap.',
 	puffin:
-		'A stubby, cheerful harbor pilot boat with a rounded glass observation deck on top, tool racks and winches slung under the belly, pale with a blue drive band.',
+		'A stubby, cheerful fishing boat with an orange nose, two long outriggers, a net on a big drum under a stern gantry and fish hatches in the deck, pale with a blue drive band.',
 	clipper:
 		'A long, slim, elegant trader with a sharp prow and swept lines, like an old sailing clipper turned into a starship.',
 	'blockade-runner':

@@ -2090,8 +2090,10 @@ export interface ShipSpecs {
 	secondaries: number;
 	/** In credits. */
 	price: number;
-	/** The goods it holds several times as much of, while they're all that's in the hold. */
+	/** The goods that take less space in its hold. */
 	specialty: CargoGroupId;
+	/** How many tons of them take the space of one. */
+	specialtyRoom: number;
 }
 
 export interface ShipFlags {
@@ -2595,7 +2597,8 @@ export type CargoGroupId =
 	| 'provisions'
 	| 'equipment'
 	| 'valuables'
-	| 'contraband';
+	| 'contraband'
+	| 'fish';
 
 export interface Good {
 	id: GoodId;

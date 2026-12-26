@@ -26,6 +26,8 @@ export const CHANGELOG: Release[] = [
 			'The tabs in a bar are large buttons now, and each says what’s there. Talking to someone shows what they say beside the job, with its route.',
 			'Pilots for hire in a bar show what you’d get: their ship’s shield, hull and speed, the cargo it holds and the weapons it carries. The ship has its own place now, away from the pilot’s picture.',
 			'Escorts carry cargo for you, hired or captured. Their holds are added to yours, so a freighter is worth having along. If you lose one, or its contract runs out, whatever no longer fits goes adrift, cheapest first. Small haulers cost more to hire than they did.',
+			'The Puffin is a fishing boat now, with outriggers and a net on a drum. It’s built for space fish instead of water and chemicals, so 5 t of them takes 1 t of space, and up to 200 t fits: 2,000 fish.',
+			'What your ship is built for always takes less space now, even with other things in the hold. On most ships 3 t of it takes 1 t. A full hold of it is as big as before, and hold extensions count too. Escorts have ordinary holds, so it goes in your own ship first. The market, the shipyard and your Cargo page show how it adds up.',
 			'Listening in at a bar looks different. You take a seat in the corner, what you overhear comes in speech bubbles from around the room, and what you write down goes in a notebook beside it.',
 			'The Mission center shows the jobs for your class of ship first, and the other classes are behind a button. Each job has its route drawn out, and passengers are on the same board as the rest.',
 			'When you hail or board a ship, everything you can ask for or take has a picture, says what comes of it and has a number key.',

@@ -1,6 +1,9 @@
-import type { CargoGroupId, GoodId } from '$lib/types/orbitalVelocity';
+import type { CargoGroupId, GoodId, ShipSpecs } from '$lib/types/orbitalVelocity';
 
-/** Goods that need the same kind of hold. Every ship is built for one group, its specialty. */
+/**
+ * Goods that need the same kind of hold. Every ship is built for one group, its specialty. Space
+ * fish aren't a market good, so theirs lists none.
+ */
 export const CARGO_GROUPS: Record<CargoGroupId, { name: string; goods: GoodId[] }> = {
 	minerals: {
 		name: 'Ore, metals and minerals',
@@ -23,11 +26,12 @@ export const CARGO_GROUPS: Record<CargoGroupId, { name: string; goods: GoodId[] 
 	},
 	equipment: { name: 'Machinery and electronics', goods: ['machinery', 'electronics'] },
 	valuables: { name: 'Medical supplies and luxury goods', goods: ['medical', 'luxuries'] },
-	contraband: { name: 'Small arms and stimulants', goods: ['arms', 'stims'] }
+	contraband: { name: 'Small arms and stimulants', goods: ['arms', 'stims'] },
+	fish: { name: 'Space fish', goods: [] }
 };
 
-/** How many times its usual cargo a ship holds while its specialty is all that's in there. */
-export const SPECIALTY_ROOM = 3;
+/** Tons of its specialty that fill a ship's hold. */
+export const specialtyTons = ({ cargo, specialtyRoom }: ShipSpecs) => cargo * specialtyRoom;
 
 export const isCargoGroup = (value: unknown): value is CargoGroupId =>
 	typeof value === 'string' && Object.hasOwn(CARGO_GROUPS, value);

@@ -13,7 +13,8 @@
 		"turrets": 1,
 		"secondaries": 1,
 		"price": 58000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"shuttle": {
 		"health": 40,
@@ -29,7 +30,8 @@
 		"turrets": 0,
 		"secondaries": 0,
 		"price": 10000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"scout": {
 		"health": 45,
@@ -45,7 +47,8 @@
 		"turrets": 0,
 		"secondaries": 1,
 		"price": 12000,
-		"specialty": "liquids"
+		"specialty": "liquids",
+		"specialtyRoom": 3
 	},
 	"courier": {
 		"health": 80,
@@ -61,7 +64,8 @@
 		"turrets": 1,
 		"secondaries": 1,
 		"price": 30000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"fighter": {
 		"health": 100,
@@ -77,7 +81,8 @@
 		"turrets": 0,
 		"secondaries": 3,
 		"price": 170000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"heavy-fighter": {
 		"health": 190,
@@ -93,7 +98,8 @@
 		"turrets": 0,
 		"secondaries": 3,
 		"price": 230000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"gunboat": {
 		"health": 200,
@@ -109,7 +115,8 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 290000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"miner": {
 		"health": 320,
@@ -125,7 +132,8 @@
 		"turrets": 2,
 		"secondaries": 2,
 		"price": 150000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"light-freighter": {
 		"health": 220,
@@ -141,7 +149,8 @@
 		"turrets": 2,
 		"secondaries": 2,
 		"price": 140000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"kestrel": {
 		"health": 160,
@@ -157,7 +166,8 @@
 		"turrets": 1,
 		"secondaries": 4,
 		"price": 680000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"lighter": {
 		"health": 180,
@@ -173,7 +183,8 @@
 		"turrets": 2,
 		"secondaries": 2,
 		"price": 150000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"moth": {
 		"health": 320,
@@ -189,7 +200,8 @@
 		"turrets": 3,
 		"secondaries": 3,
 		"price": 420000,
-		"specialty": "liquids"
+		"specialty": "liquids",
+		"specialtyRoom": 3
 	},
 	"puffin": {
 		"health": 190,
@@ -205,7 +217,8 @@
 		"turrets": 2,
 		"secondaries": 3,
 		"price": 150000,
-		"specialty": "liquids"
+		"specialty": "fish",
+		"specialtyRoom": 5
 	},
 	"clipper": {
 		"health": 150,
@@ -221,7 +234,8 @@
 		"turrets": 2,
 		"secondaries": 4,
 		"price": 340000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"blockade-runner": {
 		"health": 240,
@@ -237,7 +251,8 @@
 		"turrets": 3,
 		"secondaries": 4,
 		"price": 640000,
-		"specialty": "contraband"
+		"specialty": "contraband",
+		"specialtyRoom": 3
 	},
 	"corvette": {
 		"health": 360,
@@ -253,7 +268,8 @@
 		"turrets": 3,
 		"secondaries": 4,
 		"price": 800000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"lancet": {
 		"health": 400,
@@ -269,7 +285,8 @@
 		"turrets": 3,
 		"secondaries": 4,
 		"price": 1000000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"nacre": {
 		"health": 380,
@@ -285,7 +302,8 @@
 		"turrets": 3,
 		"secondaries": 4,
 		"price": 900000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"petrel": {
 		"health": 300,
@@ -301,7 +319,8 @@
 		"turrets": 2,
 		"secondaries": 2,
 		"price": 260000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"liner": {
 		"health": 340,
@@ -317,7 +336,8 @@
 		"turrets": 2,
 		"secondaries": 4,
 		"price": 700000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"tanker": {
 		"health": 420,
@@ -333,7 +353,8 @@
 		"turrets": 3,
 		"secondaries": 4,
 		"price": 520000,
-		"specialty": "liquids"
+		"specialty": "liquids",
+		"specialtyRoom": 3
 	},
 	"heavy-freighter": {
 		"health": 560,
@@ -349,7 +370,8 @@
 		"turrets": 3,
 		"secondaries": 4,
 		"price": 900000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"grizzly": {
 		"health": 1050,
@@ -365,7 +387,8 @@
 		"turrets": 4,
 		"secondaries": 3,
 		"price": 1250000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"pathfinder": {
 		"health": 460,
@@ -381,7 +404,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 1200000,
-		"specialty": "liquids"
+		"specialty": "liquids",
+		"specialtyRoom": 3
 	},
 	"destroyer": {
 		"health": 800,
@@ -397,7 +421,8 @@
 		"turrets": 6,
 		"secondaries": 4,
 		"price": 2300000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"bulk-hauler": {
 		"health": 1250,
@@ -413,7 +438,8 @@
 		"turrets": 5,
 		"secondaries": 4,
 		"price": 2800000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"longhaul": {
 		"health": 2200,
@@ -429,7 +455,8 @@
 		"turrets": 20,
 		"secondaries": 4,
 		"price": 6000000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"battlecruiser": {
 		"health": 2200,
@@ -445,7 +472,8 @@
 		"turrets": 8,
 		"secondaries": 4,
 		"price": 8000000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"cruiser": {
 		"health": 1400,
@@ -461,7 +489,8 @@
 		"turrets": 10,
 		"secondaries": 4,
 		"price": 4500000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"sounding": {
 		"health": 1250,
@@ -477,7 +506,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 4300000,
-		"specialty": "liquids"
+		"specialty": "liquids",
+		"specialtyRoom": 3
 	},
 	"waybill": {
 		"health": 1200,
@@ -493,7 +523,8 @@
 		"turrets": 5,
 		"secondaries": 4,
 		"price": 2700000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"overburden": {
 		"health": 3000,
@@ -509,7 +540,8 @@
 		"turrets": 10,
 		"secondaries": 4,
 		"price": 4200000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"mantle": {
 		"health": 2900,
@@ -525,7 +557,8 @@
 		"turrets": 8,
 		"secondaries": 4,
 		"price": 7800000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"caliper": {
 		"health": 1300,
@@ -541,7 +574,8 @@
 		"turrets": 6,
 		"secondaries": 4,
 		"price": 4400000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"dreadnought": {
 		"health": 6000,
@@ -557,7 +591,8 @@
 		"turrets": 24,
 		"secondaries": 4,
 		"price": 20000000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"anvil": {
 		"health": 7400,
@@ -573,7 +608,8 @@
 		"turrets": 20,
 		"secondaries": 4,
 		"price": 20000000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"breakwater": {
 		"health": 5400,
@@ -589,7 +625,8 @@
 		"turrets": 48,
 		"secondaries": 4,
 		"price": 22000000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"spearhead": {
 		"health": 9000,
@@ -605,7 +642,8 @@
 		"turrets": 32,
 		"secondaries": 4,
 		"price": 40000000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"dinghy": {
 		"health": 20,
@@ -621,7 +659,8 @@
 		"turrets": 0,
 		"secondaries": 0,
 		"price": 4000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"onesie": {
 		"health": 1,
@@ -637,7 +676,8 @@
 		"turrets": 0,
 		"secondaries": 0,
 		"price": 250,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"jitney": {
 		"health": 100,
@@ -653,7 +693,8 @@
 		"turrets": 1,
 		"secondaries": 1,
 		"price": 15000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"handcart": {
 		"health": 90,
@@ -669,7 +710,8 @@
 		"turrets": 0,
 		"secondaries": 1,
 		"price": 25000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"doorstop": {
 		"health": 160,
@@ -685,7 +727,8 @@
 		"turrets": 0,
 		"secondaries": 2,
 		"price": 30000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"azimuth": {
 		"health": 85,
@@ -701,7 +744,8 @@
 		"turrets": 0,
 		"secondaries": 2,
 		"price": 60000,
-		"specialty": "contraband"
+		"specialty": "contraband",
+		"specialtyRoom": 3
 	},
 	"zenith": {
 		"health": 90,
@@ -717,7 +761,8 @@
 		"turrets": 0,
 		"secondaries": 3,
 		"price": 250000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"picket": {
 		"health": 65,
@@ -733,7 +778,8 @@
 		"turrets": 0,
 		"secondaries": 2,
 		"price": 130000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"sledge": {
 		"health": 340,
@@ -749,7 +795,8 @@
 		"turrets": 1,
 		"secondaries": 4,
 		"price": 420000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"bailiff": {
 		"health": 200,
@@ -765,7 +812,8 @@
 		"turrets": 3,
 		"secondaries": 3,
 		"price": 480000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"transit": {
 		"health": 220,
@@ -781,7 +829,8 @@
 		"turrets": 2,
 		"secondaries": 4,
 		"price": 600000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"sextant": {
 		"health": 360,
@@ -797,7 +846,8 @@
 		"turrets": 2,
 		"secondaries": 4,
 		"price": 950000,
-		"specialty": "contraband"
+		"specialty": "contraband",
+		"specialtyRoom": 3
 	},
 	"chandler": {
 		"health": 560,
@@ -813,7 +863,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 1000000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"warden": {
 		"health": 700,
@@ -829,7 +880,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 1900000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"drover": {
 		"health": 520,
@@ -845,7 +897,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 2100000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"mortar": {
 		"health": 1700,
@@ -861,7 +914,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 3800000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"caravan": {
 		"health": 1300,
@@ -877,7 +931,8 @@
 		"turrets": 6,
 		"secondaries": 4,
 		"price": 4200000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"crucible": {
 		"health": 5000,
@@ -893,7 +948,8 @@
 		"turrets": 11,
 		"secondaries": 4,
 		"price": 12000000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"nutcracker": {
 		"health": 3400,
@@ -909,7 +965,8 @@
 		"turrets": 6,
 		"secondaries": 4,
 		"price": 8800000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"truncheon": {
 		"health": 230,
@@ -925,7 +982,8 @@
 		"turrets": 1,
 		"secondaries": 4,
 		"price": 590000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"bellwether": {
 		"health": 1150,
@@ -941,7 +999,8 @@
 		"turrets": 6,
 		"secondaries": 4,
 		"price": 4600000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"threshold": {
 		"health": 1300,
@@ -957,7 +1016,8 @@
 		"turrets": 3,
 		"secondaries": 4,
 		"price": 4800000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"late-show": {
 		"health": 420,
@@ -973,7 +1033,8 @@
 		"turrets": 2,
 		"secondaries": 4,
 		"price": 620000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"hall-pass": {
 		"health": 190,
@@ -989,7 +1050,8 @@
 		"turrets": 2,
 		"secondaries": 3,
 		"price": 190000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"double-lift": {
 		"health": 1500,
@@ -1005,7 +1067,8 @@
 		"turrets": 6,
 		"secondaries": 4,
 		"price": 4200000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"crossjack": {
 		"health": 900,
@@ -1021,7 +1084,8 @@
 		"turrets": 6,
 		"secondaries": 4,
 		"price": 2500000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"turnstone": {
 		"health": 520,
@@ -1037,7 +1101,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 950000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"brass-tacks": {
 		"health": 600,
@@ -1053,7 +1118,8 @@
 		"turrets": 3,
 		"secondaries": 3,
 		"price": 650000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"snowline": {
 		"health": 380,
@@ -1069,7 +1135,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 1150000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"lockbox": {
 		"health": 700,
@@ -1085,7 +1152,8 @@
 		"turrets": 6,
 		"secondaries": 4,
 		"price": 1900000,
-		"specialty": "contraband"
+		"specialty": "contraband",
+		"specialtyRoom": 3
 	},
 	"offcut": {
 		"health": 420,
@@ -1101,7 +1169,8 @@
 		"turrets": 2,
 		"secondaries": 3,
 		"price": 420000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"quill": {
 		"health": 3600,
@@ -1117,7 +1186,8 @@
 		"turrets": 16,
 		"secondaries": 4,
 		"price": 13000000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"long-weekend": {
 		"health": 170,
@@ -1133,7 +1203,8 @@
 		"turrets": 2,
 		"secondaries": 3,
 		"price": 360000,
-		"specialty": "liquids"
+		"specialty": "liquids",
+		"specialtyRoom": 3
 	},
 	"far-shore": {
 		"health": 620,
@@ -1149,7 +1220,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 1700000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"paperweight": {
 		"health": 180,
@@ -1165,7 +1237,8 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 650000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"long-way-home": {
 		"health": 3600,
@@ -1181,7 +1254,8 @@
 		"turrets": 16,
 		"secondaries": 4,
 		"price": 11000000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"allotment": {
 		"health": 1800,
@@ -1197,7 +1271,8 @@
 		"turrets": 5,
 		"secondaries": 4,
 		"price": 4000000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"lost-property": {
 		"health": 5600,
@@ -1213,7 +1288,8 @@
 		"turrets": 16,
 		"secondaries": 4,
 		"price": 16000000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"high-water": {
 		"health": 300,
@@ -1229,7 +1305,8 @@
 		"turrets": 2,
 		"secondaries": 3,
 		"price": 360000,
-		"specialty": "liquids"
+		"specialty": "liquids",
+		"specialtyRoom": 3
 	},
 	"hazard-pay": {
 		"health": 1100,
@@ -1245,7 +1322,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 1500000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"wren": {
 		"health": 260,
@@ -1261,7 +1339,8 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 190000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"parcel": {
 		"health": 130,
@@ -1277,7 +1356,8 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 140000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"pigeon": {
 		"health": 300,
@@ -1293,7 +1373,8 @@
 		"turrets": 2,
 		"secondaries": 4,
 		"price": 700000,
-		"specialty": "contraband"
+		"specialty": "contraband",
+		"specialtyRoom": 3
 	},
 	"field-trip": {
 		"health": 820,
@@ -1309,7 +1390,8 @@
 		"turrets": 3,
 		"secondaries": 4,
 		"price": 4200000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"milk-run": {
 		"health": 150,
@@ -1325,7 +1407,8 @@
 		"turrets": 1,
 		"secondaries": 2,
 		"price": 120000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"night-mail": {
 		"health": 320,
@@ -1341,7 +1424,8 @@
 		"turrets": 2,
 		"secondaries": 4,
 		"price": 900000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"slow-goods": {
 		"health": 760,
@@ -1357,7 +1441,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 1350000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"kingfisher": {
 		"health": 300,
@@ -1373,7 +1458,8 @@
 		"turrets": 3,
 		"secondaries": 4,
 		"price": 900000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"bulwark": {
 		"health": 3000,
@@ -1389,7 +1475,8 @@
 		"turrets": 24,
 		"secondaries": 4,
 		"price": 9500000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"camper": {
 		"health": 60,
@@ -1405,7 +1492,8 @@
 		"turrets": 1,
 		"secondaries": 1,
 		"price": 14000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"jawbone": {
 		"health": 2700,
@@ -1421,7 +1509,8 @@
 		"turrets": 8,
 		"secondaries": 4,
 		"price": 7500000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"knucklebone": {
 		"health": 420,
@@ -1437,7 +1526,8 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 460000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"wishbone": {
 		"health": 140,
@@ -1453,7 +1543,8 @@
 		"turrets": 0,
 		"secondaries": 2,
 		"price": 240000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"hambone": {
 		"health": 360,
@@ -1469,7 +1560,8 @@
 		"turrets": 2,
 		"secondaries": 3,
 		"price": 380000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"fairwind": {
 		"health": 110,
@@ -1485,7 +1577,8 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 240000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"evensong": {
 		"health": 8200,
@@ -1501,7 +1594,8 @@
 		"turrets": 16,
 		"secondaries": 4,
 		"price": 17000000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"blargh-cube": {
 		"health": 5200,
@@ -1517,7 +1611,8 @@
 		"turrets": 9,
 		"secondaries": 4,
 		"price": 12000000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"the-orb": {
 		"health": 4600,
@@ -1533,7 +1628,8 @@
 		"turrets": 8,
 		"secondaries": 4,
 		"price": 18000000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"chaperone": {
 		"health": 3400,
@@ -1549,7 +1645,8 @@
 		"turrets": 6,
 		"secondaries": 4,
 		"price": 11000000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"extra-wing": {
 		"health": 110,
@@ -1565,7 +1662,8 @@
 		"turrets": 0,
 		"secondaries": 3,
 		"price": 210000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"toe-stubber": {
 		"health": 70,
@@ -1581,7 +1679,8 @@
 		"turrets": 0,
 		"secondaries": 2,
 		"price": 60000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"toe-fighter": {
 		"health": 45,
@@ -1597,7 +1696,8 @@
 		"turrets": 0,
 		"secondaries": 1,
 		"price": 35000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"toe-biter": {
 		"health": 55,
@@ -1613,7 +1713,8 @@
 		"turrets": 0,
 		"secondaries": 2,
 		"price": 95000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"spring-clean": {
 		"health": 3800,
@@ -1629,7 +1730,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 10000000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"maiden-voyage": {
 		"health": 3200,
@@ -1645,7 +1747,8 @@
 		"turrets": 2,
 		"secondaries": 4,
 		"price": 9000000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"space-robot": {
 		"health": 1500,
@@ -1661,7 +1764,8 @@
 		"turrets": 3,
 		"secondaries": 4,
 		"price": 5200000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"brick": {
 		"health": 400,
@@ -1677,7 +1781,8 @@
 		"turrets": 0,
 		"secondaries": 0,
 		"price": 1000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"defense-platform": {
 		"health": 40,
@@ -1693,7 +1798,8 @@
 		"turrets": 1,
 		"secondaries": 2,
 		"price": 0,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"drone": {
 		"health": 22,
@@ -1709,7 +1815,8 @@
 		"turrets": 0,
 		"secondaries": 0,
 		"price": 15000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"fender-drone": {
 		"health": 34,
@@ -1725,7 +1832,8 @@
 		"turrets": 1,
 		"secondaries": 1,
 		"price": 22000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"spar-drone": {
 		"health": 20,
@@ -1741,7 +1849,8 @@
 		"turrets": 0,
 		"secondaries": 0,
 		"price": 30000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"mole-drone": {
 		"health": 40,
@@ -1757,7 +1866,8 @@
 		"turrets": 0,
 		"secondaries": 2,
 		"price": 36000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"reprieve": {
 		"health": 1250,
@@ -1773,7 +1883,8 @@
 		"turrets": 6,
 		"secondaries": 4,
 		"price": 6000000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"sun-streak": {
 		"health": 190,
@@ -1789,7 +1900,8 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 360000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"last-watch": {
 		"health": 240,
@@ -1805,7 +1917,8 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 480000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"skylark": {
 		"health": 120,
@@ -1821,7 +1934,8 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 180000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"long-exposure": {
 		"health": 900,
@@ -1837,7 +1951,8 @@
 		"turrets": 2,
 		"secondaries": 4,
 		"price": 2400000,
-		"specialty": "liquids"
+		"specialty": "liquids",
+		"specialtyRoom": 3
 	},
 	"cleft": {
 		"health": 3600,
@@ -1853,7 +1968,8 @@
 		"turrets": 16,
 		"secondaries": 4,
 		"price": 17000000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"driftwood": {
 		"health": 320,
@@ -1869,7 +1985,8 @@
 		"turrets": 2,
 		"secondaries": 4,
 		"price": 700000,
-		"specialty": "liquids"
+		"specialty": "liquids",
+		"specialtyRoom": 3
 	},
 	"dawn-wheel": {
 		"health": 1250,
@@ -1885,7 +2002,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 4300000,
-		"specialty": "provisions"
+		"specialty": "provisions",
+		"specialtyRoom": 3
 	},
 	"night-dial": {
 		"health": 460,
@@ -1901,7 +2019,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 1200000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"rock-auger": {
 		"health": 2400,
@@ -1917,7 +2036,8 @@
 		"turrets": 6,
 		"secondaries": 4,
 		"price": 4300000,
-		"specialty": "minerals"
+		"specialty": "minerals",
+		"specialtyRoom": 3
 	},
 	"switchback": {
 		"health": 160,
@@ -1933,7 +2053,8 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 210000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"afterlight": {
 		"health": 460,
@@ -1949,7 +2070,8 @@
 		"turrets": 4,
 		"secondaries": 4,
 		"price": 1200000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	},
 	"red-kite": {
 		"health": 100,
@@ -1965,7 +2087,8 @@
 		"turrets": 0,
 		"secondaries": 2,
 		"price": 170000,
-		"specialty": "contraband"
+		"specialty": "contraband",
+		"specialtyRoom": 3
 	},
 	"iron-squall": {
 		"health": 300,
@@ -1981,7 +2104,8 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 420000,
-		"specialty": "equipment"
+		"specialty": "equipment",
+		"specialtyRoom": 3
 	},
 	"piggyback": {
 		"health": 300,
@@ -1997,7 +2121,8 @@
 		"turrets": 2,
 		"secondaries": 4,
 		"price": 700000,
-		"specialty": "liquids"
+		"specialty": "liquids",
+		"specialtyRoom": 3
 	},
 	"blue-sound": {
 		"health": 5200,
@@ -2013,7 +2138,8 @@
 		"turrets": 16,
 		"secondaries": 4,
 		"price": 17000000,
-		"specialty": "liquids"
+		"specialty": "liquids",
+		"specialtyRoom": 3
 	},
 	"rose-arc": {
 		"health": 150,
@@ -2029,6 +2155,7 @@
 		"turrets": 1,
 		"secondaries": 3,
 		"price": 420000,
-		"specialty": "valuables"
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	}
 }

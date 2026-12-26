@@ -1,7 +1,7 @@
 import type { GoodId, Mission, PilotSave } from '$lib/types/orbitalVelocity';
 import { mixedAge, tonsNextDay } from './cargoTraits';
 import { GOODS } from './goods';
-import { cargoSpaceOf, cargoText, heldTons } from './missions';
+import { cargoText, roomFor } from './missions';
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
@@ -43,8 +43,7 @@ function missionsAged(save: PilotSave): { save: PilotSave; notes: string[] } {
 		const { cargo } = mission;
 		if (!mission.loaded || cargo?.kind !== 'goods' || !cargo.trait) continue;
 		const wanted = tonsNextDay(cargo.trait, cargo.tons, cargo.start ?? cargo.tons);
-		const free = Math.max(0, Math.floor(cargoSpaceOf(next) - heldTons(next)));
-		const tons = Math.min(wanted, cargo.tons + free);
+		const tons = Math.min(wanted, cargo.tons + roomFor(next, cargo.good ?? null));
 		if (tons === cargo.tons) continue;
 		const aged: Mission = {
 			...mission,

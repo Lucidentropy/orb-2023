@@ -1,5 +1,5 @@
 import type { ShipClassId } from '$lib/types/orbitalVelocity';
-import { CARGO_GROUPS, SPECIALTY_ROOM } from './cargoGroups';
+import { CARGO_GROUPS } from './cargoGroups';
 import { SHIPS } from './ships';
 
 /** What a path's ships are compared by. */
@@ -37,7 +37,7 @@ export const SHIP_PATHS: ShipPath[] = [
 			],
 			[
 				'miner',
-				`Comes with mining lasers and turrets, and holds ${SPECIALTY_ROOM} times as much when it’s only carrying ${CARGO_GROUPS.minerals.name.toLowerCase()}.`
+				`Comes with mining lasers and turrets, and has ${SHIPS.miner.specs.specialtyRoom} times as much room for ${CARGO_GROUPS.minerals.name.toLowerCase()}.`
 			],
 			[
 				'grizzly',
@@ -95,7 +95,7 @@ export const SHIP_PATHS: ShipPath[] = [
 			['clipper', 'About as fast with twice the hold, and it can shoot back.'],
 			[
 				'blockade-runner',
-				`Made for this. It holds ${SPECIALTY_ROOM} times as much when it’s only carrying ${CARGO_GROUPS.contraband.name.toLowerCase()}.`
+				`Made for this. It has ${SHIPS['blockade-runner'].specs.specialtyRoom} times as much room for ${CARGO_GROUPS.contraband.name.toLowerCase()}.`
 			]
 		],
 		after: `The ${truncheon.name} is faster still and well armed, but there’s hardly any room in it.`
