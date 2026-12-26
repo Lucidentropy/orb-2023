@@ -8,6 +8,32 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.67',
+		date: '2026-12-25',
+		changes: [
+			'You can right-click anything in the target list (K) to hail it, board it, land there or fly there. Land and Dock are in the right-click menu without a nav computer too, for when you’re close enough.',
+			'The FPS button at the top right shows your current FPS.',
+			'The Puffin is a fishing boat now, with outriggers and a net on a drum. It’s built for space fish instead of water and chemicals, so 5 t of them takes 1 t of space, and up to 200 t fits: 2,000 fish.',
+			'What your ship is built for always takes less space now, even with other things in the hold. On most ships 3 t of it takes 1 t. A full hold of it is as big as before, and hold extensions count too. Escorts have ordinary holds, so it goes in your own ship first. The market, the shipyard and your Cargo page show how it adds up.',
+			'Missions that every pilot works on together, like rebuilding Tidewrack Depot, are called community goals now. They’re at the top of the board in green, with a bar that shows how many deliveries have come in.',
+			'Some patrols carry a contraband scanner, which isn’t for sale, and some pirates carry a cargo scanner. Those pirates leave you alone while your hold is empty, except in pirate space. With a faction scanner, the target readout shows which ships have one.',
+			'Mission boards have patrols. A faction rents you a Bailiff with a contraband scanner, and you scan ships in one of its systems until you find one with something illegal aboard. Your own ship waits for you, and you get it back when the mission is over. Leaving the game for more than 3 minutes calls it off.',
+			'Orb Station has an arena. Pick one of three ships it lends you and fight one wave after another, while your own ship stays in port. You get points for each wave, more if you’re quick, and credits you keep even if you lose. The ten best scores are on the wall.',
+			'You can get arrested. If you land with contraband at a port whose owners already think badly of you, they look through your hold, and you wake up at a prison colony where you can’t undock. Work off your sentence, pay the fine, or make some friends and find another way out. Your ship and everything else in it waits for you.',
+			'Most large ships have two forward guns at most now and as many turrets as before, since they’re too slow to turn and aim. That’s the Battlecruiser, Mantle, Crucible, Dreadnought, Anvil, Spearhead and a few special ships. Guns that no longer fit go into your storage. Other captains keep the side of a ship like that to you instead of its nose, which lets the Breakwater use its artillery.',
+			'If the game is updated while you’re playing, a notice tells you there’s a new version and has a button to reload. Later puts it off.',
+			'Your instruments go haywire near black holes and neutron stars. The closer you get to the middle, the more they bend, blur and fill with static. Anomalies do it for a moment too.',
+			'A damaged ship loses its radar and scanners less often than before, and only for a second or two at a time.',
+			'The star guides are easier to use on a phone. Ships and Space objects zoom with two fingers, and what they say about something no longer covers it up.',
+			'You can zoom in much closer on the Ships page, close enough to see the smallest ones.',
+			'A note stays in view while you scroll through your list of notes, and throwing one away goes on to the next.',
+			'You can keep 100 notes instead of 40. When they’re full, a new one replaces the oldest, and you can pin the ones you want to keep.',
+			'The list of notes shows the date you got each one and how many days ago that was.',
+			'The map shows how many of your notes mention a system or one of its ports, letters and hails included. Click the system to read them.',
+			'Black holes bend the light, so places near one aren’t where they seem. The map and the welcome message say so now. The radar has it right, and a nav computer can fly you there and land.'
+		]
+	},
+	{
 		version: 'v0.004.66',
 		date: '2026-12-24',
 		changes: [
@@ -17,8 +43,6 @@ export const CHANGELOG: Release[] = [
 			'Rival governments fight each other now, and send fleets to raid each other’s systems. They leave you out of it unless you keep hitting them.',
 			'The Q menu always opens in the middle of the view. Cast line in it, and the Cast button on phones, wait for you to pick the spot.',
 			'More of the right-click menu is in the Q menu too. Leave a message puts one where your ship is, and Target lets you pick a target from a list, hail or board it, land there or fly there.',
-			'You can right-click anything in the target list (K) to hail it, board it, land there or fly there. Land and Dock are in the right-click menu without a nav computer too, for when you’re close enough.',
-			'The FPS button at the top right shows your current FPS.',
 			'For testers, Change ship is under Tester in the Q menu now, while you’re flying. So is Give credits, which gives you 10,000 credits each time, Return to home system, which jumps you back to where new pilots start, and Reset factions, which puts your standing with every faction back to a new pilot’s.',
 			'Landing looks different. You see the planet from its landing field with your ship on the pad, and every planet has its own view. Stations are shown up close.',
 			'The places to visit in a port are grouped, and each has a number key. Missions are at the Mission center, and mail, licenses and pardons are together at the Port authority.',
@@ -28,16 +52,8 @@ export const CHANGELOG: Release[] = [
 			'The tabs in a bar are large buttons now, and each says what’s there. Talking to someone shows what they say beside the job, with its route.',
 			'Pilots for hire in a bar show what you’d get: their ship’s shield, hull and speed, the cargo it holds and the weapons it carries. The ship has its own place now, away from the pilot’s picture.',
 			'Escorts carry cargo for you, hired or captured. Their holds are added to yours, so a freighter is worth having along. If you lose one, or its contract runs out, whatever no longer fits goes adrift, cheapest first. Small haulers cost more to hire than they did.',
-			'The Puffin is a fishing boat now, with outriggers and a net on a drum. It’s built for space fish instead of water and chemicals, so 5 t of them takes 1 t of space, and up to 200 t fits: 2,000 fish.',
-			'What your ship is built for always takes less space now, even with other things in the hold. On most ships 3 t of it takes 1 t. A full hold of it is as big as before, and hold extensions count too. Escorts have ordinary holds, so it goes in your own ship first. The market, the shipyard and your Cargo page show how it adds up.',
 			'Listening in at a bar looks different. You take a seat in the corner, what you overhear comes in speech bubbles from around the room, and what you write down goes in a notebook beside it.',
 			'The Mission center shows the jobs for your class of ship first, and the other classes are behind a button. Each job has its route drawn out, and passengers are on the same board as the rest.',
-			'Missions that every pilot works on together, like rebuilding Tidewrack Depot, are called community goals now. They’re at the top of the board in green, with a bar that shows how many deliveries have come in.',
-			'Some patrols carry a contraband scanner, which isn’t for sale, and some pirates carry a cargo scanner. Those pirates leave you alone while your hold is empty, except in pirate space. With a faction scanner, the target readout shows which ships have one.',
-			'Mission boards have patrols. A faction rents you a Bailiff with a contraband scanner, and you scan ships in one of its systems until you find one with something illegal aboard. Your own ship waits for you, and you get it back when the mission is over. Leaving the game for more than 3 minutes calls it off.',
-			'Orb Station has an arena. Pick one of three ships it lends you and fight one wave after another, while your own ship stays in port. You get points for each wave, more if you’re quick, and credits you keep even if you lose. The ten best scores are on the wall.',
-			'You can get arrested. If you land with contraband at a port whose owners already think badly of you, they look through your hold, and you wake up at a prison colony where you can’t undock. Work off your sentence, pay the fine, or make some friends and find another way out. Your ship and everything else in it waits for you.',
-			'Most large ships have two forward guns at most now and as many turrets as before, since they’re too slow to turn and aim. That’s the Battlecruiser, Mantle, Crucible, Dreadnought, Anvil, Spearhead and a few special ships. Guns that no longer fit go into your storage. Other captains keep the side of a ship like that to you instead of its nose, which lets the Breakwater use its artillery.',
 			'When you hail or board a ship, everything you can ask for or take has a picture, says what comes of it and has a number key.',
 			'You can only write down an answer to a hail if some of it is in a language you don’t know. Small talk you understood stays out of your notes.',
 			'If a ship is changed and can’t hold everything you’d fitted, what doesn’t fit goes into your storage instead of disappearing. You get a message about it the next time you play.',
@@ -46,7 +62,6 @@ export const CHANGELOG: Release[] = [
 			'Your fighters and drones come home when you cloak or land.',
 			'Capturing a ship you were sent after counts, the same as destroying it. Shooting down your own escort isn’t counted as a kill.',
 			'Rockets and missiles you’ve fired stay fired when you go back to the title screen.',
-			'If the game is updated while you’re playing, a notice tells you there’s a new version and has a button to reload. Later puts it off.',
 			'You can’t jump while your shuttle is on its way down.',
 			'The title screen loads faster, and big stations take less work to draw.',
 			'Phones and tablets start on Low graphics. You can change that under Options.',
@@ -95,8 +110,6 @@ export const CHANGELOG: Release[] = [
 			'Fresh fruit and young wine are new on the market. Fruit spoils after five days in the hold. Wine is worth nearly twice as much after eight, and is vinegar ten days later.',
 			'You can’t land at a station or planet while it’s behind something bigger, like Orb Station on the far side of Orb Prime. Wait for it to come back around. With a nav computer the ship waits and lands by itself. Other ships line up beside the planet until they can land.',
 			'Black holes pull on your ship a little when you fly close to them. Any ship can fly away again. Stars and planets no longer do.',
-			'Your instruments go haywire near black holes and neutron stars. The closer you get to the middle, the more they bend, blur and fill with static. Anomalies do it for a moment too.',
-			'A damaged ship loses its radar and scanners less often than before, and only for a second or two at a time.',
 			'The windows for hailing, boarding and losing your ship are smaller. What you can say or ask is a list with the prices on the right, and everything you can take off a boarded ship is in one list.',
 			'Windows come in three sizes now. Hails and other short ones are small, ports, Options and your status are medium, and the shipyard, outfitter, map and Codex take up the whole view.',
 			'Stations are up to twice the size they were, with a lot more to see up close. They have moving parts too: trams, cranes, dishes, robot arms and small craft on their rounds.',
@@ -141,14 +154,7 @@ export const CHANGELOG: Release[] = [
 			'The status window (C) has a new look. You and your ship are down the left side, with everything else grouped under them. The Pilot page is where you pick your helmet, colors and flag, and it shows you up close.',
 			'Your ship turns on a stand in the status window, with its damage and numbers around it. Weapons are numbered on a picture of the ship, and cargo has a page of its own.',
 			'Career has your combat rating, what you’ve earned and spent, and what you’ve done. Licenses and languages are on the Skills page.',
-			'Options is easier to read. The settings are in groups, with graphics on the left and everything else on the right, and you can see every choice without opening a list.',
-			'The star guides are easier to use on a phone. Ships and Space objects zoom with two fingers, and what they say about something no longer covers it up.',
-			'You can zoom in much closer on the Ships page, close enough to see the smallest ones.',
-			'A note stays in view while you scroll through your list of notes, and throwing one away goes on to the next.',
-			'You can keep 100 notes instead of 40. When they’re full, a new one replaces the oldest, and you can pin the ones you want to keep.',
-			'The list of notes shows the date you got each one and how many days ago that was.',
-			'The map shows how many of your notes mention a system or one of its ports, letters and hails included. Click the system to read them.',
-			'Black holes bend the light, so places near one aren’t where they seem. The map and the welcome message say so now. The radar has it right, and a nav computer can fly you there and land.'
+			'Options is easier to read. The settings are in groups, with graphics on the left and everything else on the right, and you can see every choice without opening a list.'
 		]
 	},
 	{
