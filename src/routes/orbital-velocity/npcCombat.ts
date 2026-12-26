@@ -27,7 +27,7 @@ import {
 	type Toughness
 } from '$lib/orbitalVelocity/combat';
 import { coldHeat, heatEffects, heatShare, warmByFiring } from '$lib/orbitalVelocity/heat';
-import { shortestTurn } from '$lib/orbitalVelocity/flight';
+import { coast, shortestTurn } from '$lib/orbitalVelocity/flight';
 import { hasFlag, MOST_HITS, MOST_SHARED, packFlags } from '$lib/orbitalVelocity/sharedFights';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import type {
@@ -1817,10 +1817,9 @@ export class NpcCombat {
 			return;
 		}
 		if (ship && isDown(fighter)) {
-			// Nobody is flying it, so it only drifts and turns over.
+			// Nobody is flying it, so it only slows to a stop and turns over.
 			fighter.since += dt;
-			ship.x += ship.vx * dt;
-			ship.y += ship.vy * dt;
+			coast(ship, dt);
 			ship.angle += fighter.tumble * dt;
 			this.meltDown(fighter);
 			const restarts = fighter.wingmate && fighter.mood === 'derelict';

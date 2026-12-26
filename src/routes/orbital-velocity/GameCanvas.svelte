@@ -107,6 +107,7 @@
 		INERTIA_DAMPENING,
 		approach,
 		brake,
+		coast,
 		distanceTo,
 		fly,
 		shortestTurn
@@ -6742,7 +6743,7 @@
 		if (!condition.derelict) showSights(dt);
 		checkOwnShip(time.now(), dt);
 		if (condition.derelict) {
-			// Nobody can fly it: it drifts and turns over.
+			// Nobody can fly it: it slows to a stop and turns over.
 			autopilot = null;
 			boosting = false;
 			Object.assign(me, { thrust: false, boost: false, retro: false });
@@ -6752,7 +6753,7 @@
 				return;
 			}
 			me.angle += tumble * dt;
-			fly(me, 0, 0, dt);
+			coast(me, dt);
 			if (!death?.gone) hitRocks();
 			keepInSystem(me);
 			return;

@@ -41,6 +41,14 @@ export function brake(ship: ShipState, deceleration: number, dt: number): boolea
 	return true;
 }
 
+const POWERLESS = { drag: 0.7, settle: 10 };
+
+export function coast(ship: ShipState, dt: number): void {
+	brake(ship, Math.hypot(ship.vx, ship.vy) * POWERLESS.drag + POWERLESS.settle, dt);
+	ship.x += ship.vx * dt;
+	ship.y += ship.vy * dt;
+}
+
 /** How many times faster than its ship an inertialess drive turns the way it moves. */
 const MOMENTUM_TURN = 4;
 

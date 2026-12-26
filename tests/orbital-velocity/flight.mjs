@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { close, data, logic, page, ship } from './game.mjs';
 
-const { fly, brake, approach, shortestTurn, distanceTo } = await logic('flight');
+const { fly, brake, coast, approach, shortestTurn, distanceTo } = await logic('flight');
 const { Autopilot, lead } = await logic('autopilot');
 const { Jump, distanceToJumpRange } = await logic('jump');
 const { moveObjects, motionOf } = await data('orbits');
@@ -24,6 +24,15 @@ describe('Flight and docking', () => {
 		const s = ship({ thrust: true, vx: 5 });
 		fly(s, 100, 200, 0.5);
 		assert.deepEqual([s.x, s.y, s.vx, s.vy], [2.5, -25, 5, -50]);
+	});
+
+	test('a ship without power slows to a stop within two screens, even a fast one', () => {
+		for (const speed of [120, 440, 900, 1600]) {
+			const s = ship({ vx: speed });
+			for (let i = 0; i < 60 * 9; i++) coast(s, 1 / 60);
+			assert.deepEqual([s.vx, s.vy, s.y], [0, 0, 0]);
+			assert.ok(s.x > 0 && s.x < 2300, `${speed}: ${s.x}`);
+		}
 	});
 
 	test('speed is capped on the vector, preserving overspeed from an earlier boost', () => {
