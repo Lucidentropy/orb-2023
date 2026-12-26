@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.69',
+		date: '2026-12-26',
+		changes: [
+			'The Planet Creator has buttons on each side of the type to go to the previous or next one.'
+		]
+	},
+	{
 		version: 'v0.004.68',
 		date: '2026-12-26',
 		changes: [

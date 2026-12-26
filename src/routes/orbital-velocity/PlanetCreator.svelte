@@ -124,6 +124,11 @@
 	const kindOf = (type: string): Kind =>
 		isPhenomenon(type) ? 'phenomenon' : type === 'star' ? 'star' : 'planet';
 	const kind = $derived(kindOf(type));
+	const types = $derived<[string, string][]>(
+		kind === 'phenomenon'
+			? PHENOMENON_TYPES.map(([id, { name }]) => [id, name])
+			: PLANET_TYPES.map(({ type, name }) => [type, name])
+	);
 	const lastSeeds: Partial<Record<Kind, string>> = {};
 	const firstPhenomenon = $derived(
 		phenomenon && withSeed(startingPhenomenon(phenomenon.phenomenon), phenomenon.settings.seed)
@@ -268,6 +273,11 @@
 		if (isPhenomenon(wanted)) return showPhenomenon(startingPhenomenon(wanted));
 		keepType = true;
 		showPlanet(seedOf(wanted as SurfaceType));
+	}
+
+	function stepType(by: number) {
+		const at = types.findIndex(([id]) => id === type);
+		once(() => pickType(types[(at + by + types.length) % types.length][0]));
 	}
 
 	function newSeed() {
@@ -628,27 +638,34 @@
 				/>
 			{:else}
 				{#if kind !== 'star'}
-					<label class="game-labelled">
-						Type
+					<label class="game-label" for="creator-type">Type</label>
+					<div class="flex items-center gap-2">
+						<button
+							class="game-btn-secondary game-btn-icon"
+							aria-label="Previous type"
+							title="Previous type"
+							onclick={() => stepType(-1)}>◀</button
+						>
 						<select
-							class="game-field"
+							id="creator-type"
+							class="game-field min-w-0 flex-1"
 							value={type}
 							onchange={(e) => {
 								const { value } = e.currentTarget;
 								once(() => pickType(value));
 							}}
 						>
-							{#if kind === 'planet'}
-								{#each PLANET_TYPES as { type, name } (type)}
-									<option value={type}>{name}</option>
-								{/each}
-							{:else}
-								{#each PHENOMENON_TYPES as [id, { name }] (id)}
-									<option value={id}>{name}</option>
-								{/each}
-							{/if}
+							{#each types as [id, name] (id)}
+								<option value={id}>{name}</option>
+							{/each}
 						</select>
-					</label>
+						<button
+							class="game-btn-secondary game-btn-icon"
+							aria-label="Next type"
+							title="Next type"
+							onclick={() => stepType(1)}>▶</button
+						>
+					</div>
 				{/if}
 				{#if phenomenon}
 					<PhenomenonEditor
