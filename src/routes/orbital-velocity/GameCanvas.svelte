@@ -920,6 +920,7 @@
 		} else if (!panel && !sandboxOff && loading === null && !menuOpen) panel = 'sandbox';
 	});
 	let frameStats: FrameStats | null = null;
+	let fps = $state(0);
 	/** What's going on in the Sandbox, for its window while it's open. */
 	let sandboxCounts = $state.raw<SandboxCounts | null>(null);
 	$effect(() => {
@@ -7746,6 +7747,7 @@
 					`${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles\n` +
 					`zoom ${near.toFixed(2)}× · ship ${Math.round(statsOf(ownShip).length * near)} px long`
 			);
+			fps = stats.summary.fps;
 			if (snapWanted) {
 				snapWanted = false;
 				saveScreenshot();
@@ -7868,13 +7870,18 @@
 					</svg>
 				</button>
 				<button
-					class="game-btn-secondary hidden sm:inline-flex"
+					class="game-btn-secondary hidden px-2.5! sm:inline-flex"
 					aria-expanded={options.current.metrics}
 					title={options.current.metrics
 						? 'Hide the performance numbers'
 						: 'Show the performance numbers'}
 					onclick={() => press(() => options.change({ metrics: !options.current.metrics }))}
-					>FPS <span aria-hidden="true">{options.current.metrics ? '▴' : '▾'}</span></button
+					><span
+						><span class="inline-block w-[3ch] text-right tracking-normal tabular-nums"
+							>{fps || ''}</span
+						> FPS</span
+					>
+					<span aria-hidden="true">{options.current.metrics ? '▴' : '▾'}</span></button
 				>
 				{#if header && !full}
 					{@const label = header.hidden ? 'Show header' : 'Hide header'}
