@@ -5,8 +5,10 @@ import { data, page, render, storage } from './game.mjs';
 const { load } = await page('[[screen=ovScreen]]/+page.server.ts');
 const { default: Page } = await page('[[screen=ovScreen]]/+page.svelte');
 const { default: Port } = await page('PortScreen.svelte');
+const { CreditCounter, shareCredits } = await page('creditCounter.svelte.ts');
 const { default: Outfitter } = await page('Outfitter.svelte');
 const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
+const { formatCredits } = await data('goods');
 const { sellsShip } = await data('prices');
 const { findSystem } = await data('systems/index');
 const { hardpointsOf, OUTFITS, spaceOf } = await data('outfits');
@@ -98,8 +100,15 @@ describe('Page loading and title screen', () => {
 const star = findSystem('home');
 const yard = star.objects.find(({ id }) => id === 'orb-prime');
 
+/** The port screen inside something that keeps the pilot's credits, as the game does. */
+function PortInGame(renderer, props) {
+	shareCredits(new CreditCounter(NEW_PILOT.credits));
+	Port(renderer, props);
+}
+
 function screen(view, services = {}) {
-	return render(Port, {
+	return render(PortInGame, {
+		context: new Map(),
 		props: {
 			view,
 			system: star.name,
@@ -133,6 +142,7 @@ describe('Port components', () => {
 		assert.match(shop, /Outfitter/);
 		assert.doesNotMatch(shop, /Shipyard/);
 		assert.match(screen('port'), /Take off/);
+		assert.ok(screen('port').includes(formatCredits(NEW_PILOT.credits)));
 		for (const view of ['trade', 'missions', 'bar', 'office']) {
 			assert.doesNotMatch(screen(view), /Take off/);
 			assert.match(screen(view), /Back to port/);
