@@ -271,18 +271,20 @@ interface MenuPlanetOptions {
 	/** Where the wheel zooms. */
 	area: HTMLElement;
 	seed: number;
+	onshown: () => void;
 	onseed: (seed: number) => void;
 	onzoom: (zoomed: boolean) => void;
 }
 
 /**
  * Draws the title screen's planet on a canvas that covers the menu, until it's disposed. A seed always
- * gives the same planet. Double-clicking its place fades it out, and a new one in once that has been
- * made, which `onseed` hears of. `show` does the same for a given seed.
+ * gives the same planet, and `onshown` hears when the first has faded in. Double-clicking its place fades
+ * it out, and a new one in once that has been made, which `onseed` hears of. `show` does the same for
+ * a given seed.
  */
 export function menuPlanet(
 	canvas: HTMLCanvasElement,
-	{ place, area, seed, onseed, onzoom }: MenuPlanetOptions
+	{ place, area, seed, onshown, onseed, onzoom }: MenuPlanetOptions
 ): { show: (seed: number) => void; dispose: () => void } {
 	const stage = Stage.create(canvas, true);
 	if (!stage) return { show: () => {}, dispose: () => {} };
@@ -296,6 +298,7 @@ export function menuPlanet(
 	let drawn = '';
 	let madeAt = Infinity;
 	let warmed = false;
+	let heard = false;
 	let last = performance.now();
 	let due = 0;
 	let frame = requestAnimationFrame(function loop(now) {
@@ -329,6 +332,10 @@ export function menuPlanet(
 			if (!warmed) warmEveryKind();
 			warmed = true;
 			madeAt = now;
+		}
+		if (!heard && shown.renderer.shows(shown.planet)) {
+			heard = true;
+			onshown();
 		}
 		const still = isCalm() && now - madeAt > SETTLE_MS;
 		const wanted = [columns, rows, at.x, at.y, at.width, graphics.planetDetail].join();

@@ -207,6 +207,7 @@
 
 	/** The title screen's planet, or null until it's picked in the browser. */
 	let seed = $state<number | null>(null);
+	let planetShown = $state(false);
 	let copied = $state(false);
 	/** The menu makes way while the planet is zoomed in on. */
 	let zoomed = $state(false);
@@ -215,11 +216,13 @@
 	function planet(canvas: HTMLCanvasElement) {
 		const first = newMenuSeed();
 		seed = first;
+		planetShown = false;
 		const area = canvas.closest('section')!;
 		const { show, dispose } = menuPlanet(canvas, {
 			place: area.querySelector<HTMLElement>('.planet')!,
 			area,
 			seed: first,
+			onshown: () => (planetShown = true),
 			onseed: (now) => {
 				seed = now;
 				copied = false;
@@ -464,9 +467,10 @@
 			>
 		{/if}
 	</div>
-	{#if !started && seed !== null}
+	{#if !started && planetShown}
 		<div
 			{@attach underPlanet}
+			in:fade={{ duration: calm ? 0 : 800 }}
 			class={[
 				'absolute z-2 flex -translate-x-1/2 items-center gap-1 transition-opacity duration-200',
 				zoomed && 'pointer-events-none opacity-0'
