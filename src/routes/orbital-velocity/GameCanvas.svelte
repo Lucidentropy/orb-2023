@@ -351,7 +351,7 @@
 	import { TargetScan } from './targetScan';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
-	import { TITLES } from '$lib/data/orbitalVelocity/titles';
+	import { titled, TITLES } from '$lib/data/orbitalVelocity/titles';
 	import { crewHelmet, HELMETS } from '$lib/data/orbitalVelocity/helmets';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
@@ -1200,6 +1200,8 @@
 	let traders = new Map<string, { name: string; pilot?: string }>();
 	/** What other players in the system call their ships, by the player's ID. */
 	let shipNames = new Map<string, string>();
+	/** The titles that other players in the system go by, by their ID. */
+	let titles = new Map<string, DeedId>();
 	let factions = new Map<string, FactionId>();
 	/** Marking colors that ships' liveries set, by ID. */
 	const markings = new Map<string, LinearColor>();
@@ -1388,6 +1390,9 @@
 	function nameOf(id: string): string {
 		return traders.get(id)?.name ?? players.find((player) => player.id === id)?.name ?? '';
 	}
+
+	/** What other players are called on their ships and at the edges of the view. */
+	const playerLabel = (id: string) => titled(nameOf(id), titles.get(id));
 
 	/** A ship by name and class, such as "The Long Way Round jitney", or just the name of someone known. */
 	function titleOf(id: string): string {
@@ -7152,7 +7157,7 @@
 		ctx.restore();
 	}
 
-	/** Arrows at the edges of the view toward every hostile ship that's out of it, and the target. */
+	/** Arrows at the edges of the view toward every hostile ship and player out of it, and the target. */
 	function pointOutOfView(
 		ctx: CanvasRenderingContext2D,
 		palette: HudPalette,
@@ -7164,21 +7169,26 @@
 			place: { x: number; y: number },
 			radius: number,
 			targeted: boolean,
-			color: string
+			color: string,
+			name?: string
 		) => {
 			const [x, y] = onScreen(place);
 			const distance = Math.hypot(place.x - me.x, place.y - me.y);
-			return { x, y, reach: radius * zoom.now, distance, targeted, color };
+			return { x, y, reach: radius * zoom.now, distance, targeted, color, name };
 		};
 		const places = shown
 			.filter(
 				([id, ship]) =>
-					(combat.isHostile(id) || id === targetShip) && canTarget(ship) && !unseen(id)
+					!unseen(id) &&
+					(!traders.has(id) || ((combat.isHostile(id) || id === targetShip) && canTarget(ship)))
 			)
 			.map(([id, ship]) => {
-				const calm = combat.downOf(id) ? palette.disabled : palette.highlight;
+				const player = !traders.has(id);
+				const up = player ? palette.radarPlayer : palette.highlight;
+				const calm = combat.downOf(id) ? palette.disabled : up;
 				const color = combat.isHostile(id) ? palette.low : calm;
-				return markOf(ship, lengthOf(ship) / 2, id === targetShip, color);
+				const name = player ? playerLabel(id) : undefined;
+				return markOf(ship, lengthOf(ship) / 2, id === targetShip, color, name);
 			});
 		if (target) {
 			const color = jobPorts.has(target.id) ? palette.job : palette.highlight;
@@ -7373,6 +7383,7 @@
 					shipNames = new Map(
 						data.ships.flatMap(({ id, shipName }) => (shipName ? [[id, shipName]] : []))
 					);
+					titles = new Map(data.ships.flatMap(({ id, title }) => (title ? [[id, title]] : [])));
 					trafficIds = new Set(data.ships.map(({ id }) => id));
 					const playersHere = data.ships.filter(
 						({ id, name }) => name === undefined && id !== myId
@@ -7741,9 +7752,9 @@
 				const down = combat.downOf(id);
 				const mood = down ? palette.disabled : hostile ? palette.low : palette.highlight;
 				marks.fillStyle = mood;
-				const kind = down ? DOWN_LABELS[down] : sizeClassOf(SHIPS[ship.shipClass]).name;
+				const player = !traders.has(id);
 				if (
-					!traders.has(id) ||
+					player ||
 					id === targetShip ||
 					id === hovered ||
 					hostile ||
@@ -7751,7 +7762,19 @@
 					combat.wingmateOf(id)
 				) {
 					const above = Math.max(38, length * 0.6 * near) + flags.heightOf(id, near);
-					marks.fillText(`${nameOf(id)} · ${kind}`, sx, sy - above);
+					const name = player ? playerLabel(id) : nameOf(id);
+					const text = down ? `${name} · ${DOWN_LABELS[down]}` : name;
+					const half = marks.measureText(text).width / 2 + HUD_GAP;
+					const [tx, ty] = player
+						? [Math.max(half, Math.min(w - half, sx)), Math.max(HUD_GAP + 16, sy - above)]
+						: [sx, sy - above];
+					marks.lineJoin = 'round';
+					marks.lineWidth = 3;
+					marks.strokeStyle = palette.outline;
+					marks.strokeText(text, tx, ty);
+					marks.fillText(text, tx, ty);
+					marks.lineWidth = 1;
+					marks.strokeStyle = palette.highlight;
 				}
 				if (id !== targetShip) continue;
 				marks.lineWidth = 2;

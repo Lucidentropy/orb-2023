@@ -13,6 +13,8 @@ const DOT_SIZE = 1.75;
 const DOT_SIZES = [1, 5];
 /** Between the radar's box and its circle. */
 const EDGE = 7;
+/** From the point of the arrow for a player out of the radar's reach to its back. */
+const ARROW = 7;
 /** How long static holds still before it changes, in milliseconds. */
 const STATIC_MS = 50;
 /** How far interference throws a contact off at most, in pixels. */
@@ -150,8 +152,9 @@ export function contactLook(
 
 /**
  * Draws the radar around (`rx`, `ry`), with the ship in the middle and as far around it as the
- * system's edge is from the system's middle. Other players always have their own color. Every other
- * ship is the same square until a ping has read it and a scanner can tell what it is.
+ * system's edge is from the system's middle. Other players always have their own color, and an
+ * arrow at the edge when they're out of its reach. Every other ship is the same square until a ping has
+ * read it and a scanner can tell what it is.
  */
 export function drawRadar(
 	ctx: CanvasRenderingContext2D,
@@ -277,6 +280,10 @@ export function drawRadar(
 		if (noise() < flicker * 0.5 && !targeted) continue;
 		const { color, half } = contactLook(contact, { scanMass, scanFaction }, palette);
 		ctx.fillStyle = color;
+		if (!contact.trader && Math.hypot(ship.x - me.x, ship.y - me.y) * scale > radius) {
+			drawArrow(ctx, me, ship, scale, radius);
+			continue;
+		}
 		ctx.fillRect(x - half, y - half, half * 2, half * 2);
 		if (!targeted) continue;
 		ctx.strokeStyle = disabled ? palette.disabled : highlight;
@@ -303,6 +310,25 @@ export function drawRadar(
 		ctx.lineTo(-5, -radius + 6);
 		ctx.fill();
 	}
+	ctx.restore();
+}
+
+/** An arrow inside the radar's circle that points from the pilot's ship to one out of its reach. */
+function drawArrow(
+	ctx: CanvasRenderingContext2D,
+	me: { x: number; y: number },
+	ship: { x: number; y: number },
+	scale: number,
+	radius: number
+): void {
+	ctx.save();
+	ctx.translate(me.x * scale, me.y * scale);
+	ctx.rotate(Math.atan2(ship.y - me.y, ship.x - me.x));
+	ctx.beginPath();
+	ctx.moveTo(radius - 1, 0);
+	ctx.lineTo(radius - 1 - ARROW, ARROW * 0.6);
+	ctx.lineTo(radius - 1 - ARROW, -ARROW * 0.6);
+	ctx.fill();
 	ctx.restore();
 }
 
