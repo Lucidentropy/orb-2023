@@ -2,7 +2,7 @@
 	import { browser, dev } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { page, updated } from '$app/state';
-	import { onMount, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import {
 		isScreen,
 		SANDBOX_PATH,
@@ -240,6 +240,7 @@
 	} from './hud';
 	import type { PortView } from './PortScreen.svelte';
 	import { npcLook } from './npcLooks';
+	import { CreditCounter, shareCredits } from './creditCounter.svelte';
 	import { Condition, Fade } from './shipCondition';
 	import { DamageLog } from './damageLog';
 	import DeathWindow from './DeathWindow.svelte';
@@ -639,6 +640,9 @@
 	let eventOpen = $state<StoryEventId | null>(null);
 	/** Why their last answer didn't go through. */
 	let eventRefused = $state('');
+	const counter = new CreditCounter(saved.credits);
+	shareCredits(counter);
+	onDestroy(() => counter.stop());
 	/** Seconds since the server last sent the holdings, for the clocks of timed deliveries. */
 	let sinceHeard = $state(0);
 	let timed = $derived(holdings.missions.some(({ secondsLeft }) => secondsLeft));
@@ -4117,6 +4121,7 @@
 				sentence,
 				escorts: carriers
 			};
+			counter.set(credits);
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'elites') {
 			elitesAway = data.away;
@@ -6983,7 +6988,7 @@
 		const aimed = describeTarget();
 		if (aimed || w >= 640) add('target', drawTarget(ctx, aimed, place, palette, seconds, picture));
 		if (own) add('own', drawOwnShip(ctx, describeOwnShip(), place, palette, ownPicture));
-		add('credits', drawCredits(ctx, holdings.credits, place, palette));
+		add('credits', drawCredits(ctx, counter, place, palette));
 		place.y += HUD_GAP - HUD_SEAM;
 		return { left: place.x, bottom: place.y, boxes };
 	}

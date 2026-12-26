@@ -6,6 +6,7 @@
 	import { onDestroy, type ComponentProps } from 'svelte';
 	import PortScene from './PortScene.svelte';
 	import Blocks from './ui/Blocks.svelte';
+	import Credits from './ui/Credits.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Meter from './ui/Meter.svelte';
 
@@ -144,7 +145,7 @@
 		<dl class="m-0 flex flex-wrap items-end gap-x-6 gap-y-2">
 			<div>
 				<dt class="game-label">Credits</dt>
-				<dd class="m-0 text-lg leading-tight text-white tabular-nums">{formatCredits(credits)}</dd>
+				<dd class="m-0 text-lg leading-tight text-white"><Credits /></dd>
 			</div>
 			<div>
 				<dt class="game-label">Favors owed to you</dt>

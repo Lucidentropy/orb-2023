@@ -57,6 +57,7 @@
 	import Arena from './Arena.svelte';
 	import Bar from './Bar.svelte';
 	import BarMusic from './BarMusic.svelte';
+	import { sharedCredits } from './creditCounter.svelte';
 	import PortOffice from './PortOffice.svelte';
 	import PortScene from './PortScene.svelte';
 	import PortStats from './PortStats.svelte';
@@ -400,8 +401,7 @@
 		visit(stop.place);
 	}
 
-	/** What's left while a stake is on the table, so the credits don't give the throw away. */
-	let purse = $state<number | null>(null);
+	const counter = sharedCredits();
 </script>
 
 <svelte:window onkeydowncapture={onKey} />
@@ -492,10 +492,10 @@
 			{onjoin}
 			{ondismiss}
 			ongamble={(stake, table) => {
-				purse = holdings.credits - stake;
+				counter.hold();
 				ongamble(stake, table);
 			}}
-			onsettled={() => (purse = null)}
+			onsettled={() => counter.release()}
 		/>
 	{:else}
 		{#if ready}
@@ -577,7 +577,7 @@
 		{#if refused}
 			<p class="m-0 mb-2 text-(--orb-warning)">{refused}</p>
 		{/if}
-		<PortStats {ship} {holdings} credits={purse ?? holdings.credits} />
+		<PortStats {ship} {holdings} />
 	{/snippet}
 	{#snippet actions()}
 		{#if view !== 'port'}

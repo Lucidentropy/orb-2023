@@ -52,6 +52,7 @@
 	import HumanHeight from './HumanHeight.svelte';
 	import { reachOfPicture, type Pose, type Reach } from './shipReach';
 	import Blocks from './ui/Blocks.svelte';
+	import Credits from './ui/Credits.svelte';
 	import Gauges, { type Gauge } from './ui/Gauges.svelte';
 	import Human from './ui/Human.svelte';
 	import MakerMark from './ui/MakerMark.svelte';
@@ -676,7 +677,7 @@
 								tone={short > 0 ? 'var(--orb-warning)' : undefined}
 							/>
 							<p class="m-0 flex justify-between gap-3 text-sm text-orb-muted tabular-nums">
-								You have {formatCredits(holdings.credits)}
+								<span>You have <Credits /></span>
 								{#if short > 0}
 									<span class="text-(--orb-warning)">{formatCredits(short)} short</span>
 								{/if}

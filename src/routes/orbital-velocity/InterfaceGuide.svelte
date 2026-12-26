@@ -175,7 +175,7 @@
 				palette,
 				60
 			) + 4;
-		drawCredits(ctx, 12_450, place, palette);
+		drawCredits(ctx, { shown: 12_450, gained: false, glow: 0 }, place, palette);
 	};
 </script>
 

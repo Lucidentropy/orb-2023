@@ -1,19 +1,18 @@
 <script lang="ts">
 	import { suppliesOf } from '$lib/data/orbitalVelocity/ammo';
-	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { cargoSpaceOf, passengersAboard, spaceTaken } from '$lib/data/orbitalVelocity/missions';
 	import { passengerRoomOf } from '$lib/data/orbitalVelocity/outfits';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type { PilotHoldings, SavedShip } from '$lib/types/orbitalVelocity';
 	import Blocks from './ui/Blocks.svelte';
+	import Credits from './ui/Credits.svelte';
 
 	interface Props {
 		ship: SavedShip;
 		holdings: PilotHoldings;
-		credits: number;
 	}
 
-	let { ship, holdings, credits }: Props = $props();
+	let { ship, holdings }: Props = $props();
 
 	const BLOCKS = 12;
 	const tenths = (tons: number) => Math.round(tons * 10) / 10;
@@ -46,7 +45,7 @@
 <dl class="m-0 flex flex-wrap items-end gap-x-6 gap-y-2">
 	<div>
 		<dt class="game-label">Credits</dt>
-		<dd class="m-0 text-lg leading-tight text-white tabular-nums">{formatCredits(credits)}</dd>
+		<dd class="m-0 text-lg leading-tight text-white"><Credits /></dd>
 	</div>
 	<div class="max-md:hidden">
 		<dt class="game-label">Your ship</dt>

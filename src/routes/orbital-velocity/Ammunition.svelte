@@ -13,6 +13,7 @@
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import type { SavedShip } from '$lib/types/orbitalVelocity';
 	import AmmoIcon from './ui/AmmoIcon.svelte';
+	import Credits from './ui/Credits.svelte';
 
 	interface Props {
 		ship: SavedShip;
@@ -120,7 +121,7 @@
 				</span>
 				{#if total > credits}
 					<span class="text-sm text-(--orb-warning)">
-						You have {formatCredits(credits)}.
+						You have <Credits />.
 					</span>
 				{/if}
 			</div>

@@ -31,7 +31,6 @@
 	import { ARTIFACT_IDS } from '$lib/data/orbitalVelocity/artifacts';
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { aboard, seatsOn } from '$lib/data/orbitalVelocity/crew';
-	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import { ratingOf } from '$lib/data/orbitalVelocity/law';
@@ -65,6 +64,7 @@
 	import SkillsTab from './SkillsTab.svelte';
 	import StandingTab from './StandingTab.svelte';
 	import StatusRail, { type StatusTab } from './StatusRail.svelte';
+	import Credits from './ui/Credits.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import WeaponsTab from './WeaponsTab.svelte';
 
@@ -193,7 +193,7 @@
 		{:else}
 			<span class="flex flex-wrap items-baseline justify-between gap-x-6">
 				<span class="game-text text-xl leading-none text-white tabular-nums">
-					{formatCredits(holdings.credits)}
+					<Credits />
 				</span>
 				<span title="Every jump takes a day">{dateOf(holdings.day)}, day {holdings.day}</span>
 			</span>

@@ -19,6 +19,7 @@ export const CHANGELOG: Release[] = [
 			'If you have nothing targeted and a ship hits you, it becomes your target.',
 			'The title screen shows how many players are online even if you’re not logged in.',
 			'The FPS button at the top right shows your current FPS.',
+			'When your credits change, the number rolls to the new amount and turns green for a moment if you gained some, or red if you lost some. That goes for everywhere they’re shown, and at a dice table it waits until the dice stop.',
 			'When you land, news about your missions shows in the middle of the view, over the planet or station, and fades out after a while.',
 			'The Puffin is a fishing boat now, with outriggers and a net on a drum. It’s built for space fish instead of water and chemicals, so 5 t of them takes 1 t of space, and up to 200 t fits: 2,000 fish.',
 			'What your ship is built for always takes less space now, even with other things in the hold. On most ships 3 t of it takes 1 t. A full hold of it is as big as before, and hold extensions count too. Escorts have ordinary holds, so it goes in your own ship first. The market, the shipyard and your Cargo page show how it adds up.',

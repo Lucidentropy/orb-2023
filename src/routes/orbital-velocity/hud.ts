@@ -22,8 +22,10 @@ export interface HudPalette {
 	/** The charge that energy weapons fire on. */
 	power: string;
 	heat: string;
-	/** A bar that's nearly empty. */
+	/** A bar that's nearly empty, or credits going down. */
 	low: string;
+	/** Credits going up. */
+	gain: string;
 	/** Something damaged, but still working. */
 	warning: string;
 	/** Where a mission wants the pilot next. */
@@ -51,6 +53,7 @@ const TOKENS: Record<keyof HudPalette, [string, string]> = {
 	power: ['--game-power', '#c79bff'],
 	heat: ['--game-heat', '#ff9440'],
 	low: ['--orb-danger', '#e05a5a'],
+	gain: ['--orb-success', '#63d363'],
 	warning: ['--orb-warning', '#ffc44d'],
 	job: ['--game-job', '#ffe14d'],
 	disabled: ['--game-disabled', '#9b9da1'],
@@ -230,7 +233,7 @@ const CREDITS_HEIGHT = 25;
 /** What the pilot has to spend. Returns how tall it is. */
 export function drawCredits(
 	ctx: CanvasRenderingContext2D,
-	credits: number,
+	{ shown, gained, glow }: { shown: number; gained: boolean; glow: number },
 	place: Place,
 	palette: HudPalette
 ): number {
@@ -239,14 +242,21 @@ export function drawCredits(
 	drawBox(ctx, place, CREDITS_HEIGHT, palette);
 	caption(ctx, 'Credits', x + PAD, y + 17, palette);
 	ctx.textAlign = 'right';
-	ctx.fillStyle = palette.ink;
 	ctx.font = `14px ${palette.letters}`;
-	ctx.fillText(
-		Math.round(credits).toLocaleString('en-US'),
-		x + width - PAD,
-		y + 17,
-		width - PAD * 2 - 62
-	);
+	const write = (color: string) => {
+		ctx.fillStyle = color;
+		ctx.fillText(
+			Math.round(shown).toLocaleString('en-US'),
+			x + width - PAD,
+			y + 17,
+			width - PAD * 2 - 62
+		);
+	};
+	write(palette.ink);
+	if (glow) {
+		ctx.globalAlpha = glow;
+		write(gained ? palette.gain : palette.low);
+	}
 	ctx.restore();
 	return CREDITS_HEIGHT;
 }
