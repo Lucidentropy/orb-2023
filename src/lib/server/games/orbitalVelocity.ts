@@ -41,11 +41,12 @@ import {
 	profitOn,
 	withFound
 } from '$lib/data/orbitalVelocity/crew';
+import { newCards, withHalfTheCards, withStrays } from '$lib/data/orbitalVelocity/arcadian';
 import { DEEDS, isDone, withDeeds } from '$lib/data/orbitalVelocity/deeds';
 import { isLetter, LETTERS, newMail, withLetter, withMail } from '$lib/data/orbitalVelocity/mail';
 import { mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
-import { portFaction, shipDiscountAt } from '$lib/data/orbitalVelocity/law';
+import { landingRefused, portFaction, shipDiscountAt } from '$lib/data/orbitalVelocity/law';
 import {
 	barOffersAt,
 	boardingOfferFor,
@@ -160,6 +161,7 @@ import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { readTitle } from '$lib/data/orbitalVelocity/titles';
 import { isTrader, Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
+import { CardTables } from '$lib/server/games/ovArcadian';
 import { Arena } from '$lib/server/games/ovArena';
 import { Beacons } from '$lib/server/games/ovBeacons';
 import { AdriftCargo } from '$lib/server/games/ovCrates';
@@ -753,6 +755,7 @@ export const orbitalVelocity = {
 			visited,
 			country,
 			crew,
+			cards,
 			mail,
 			events,
 			sentence,
@@ -787,6 +790,7 @@ export const orbitalVelocity = {
 			visited,
 			country,
 			crew,
+			cards,
 			mail,
 			events,
 			sentence,
@@ -894,7 +898,9 @@ export const orbitalVelocity = {
 		/** `destroyed` is the class of a ship the pilot just destroyed. */
 		function keep(id: string, account: Account, next: PilotSave, destroyed?: ShipClassId): void {
 			const before = account.save ?? next;
-			const reached = withMail(withFound(before, withDeeds(before, next, destroyed)));
+			const reached = withMail(
+				withStrays(before, withFound(before, withDeeds(before, next, destroyed)))
+			);
 			const over = questOver(reached);
 			const save = over ? leaveQuestShip(reached) : reached;
 			account.save = save;
@@ -905,6 +911,8 @@ export const orbitalVelocity = {
 				for (const crew of newCrew(before, save)) room.send(id, { type: 'joined', crew });
 				const letters = newMail(before, save);
 				if (letters.length) room.send(id, { type: 'mail', letters });
+				const cards = newCards(before, save);
+				if (cards.length) room.send(id, { type: 'found', cards });
 			});
 			if (over) changeShips(id, account, ownShipNote(save));
 		}
@@ -983,6 +991,33 @@ export const orbitalVelocity = {
 				if (account) keep(id, account, save);
 			},
 			refuse
+		});
+
+		const tables = new CardTables({
+			saveOf: (id) => accounts.get(id)?.save ?? null,
+			placeOf(id) {
+				const pilot = pilots.get(id);
+				const port = pilot && portOf(pilot);
+				return pilot?.system && port ? { system: pilot.system, port } : null;
+			},
+			flierOf(id, ship) {
+				const { system } = pilots.get(id) ?? {};
+				const trader = system && traffic.get(system)?.traders.find((one) => one.id === ship);
+				return trader && !trader.leader ? trader.pilot : undefined;
+			},
+			meetAt(id, ship, until) {
+				const { system } = pilots.get(id) ?? {};
+				const save = accounts.get(id)?.save;
+				if (!system || !save) return null;
+				const open = (port: SystemObject) => !landingRefused(port, save);
+				return traffic.get(system)?.meet(ship, until, Date.now(), open) ?? null;
+			},
+			keep(id, save) {
+				const account = accounts.get(id);
+				if (account) keep(id, account, save);
+			},
+			refuse,
+			send: (id, message) => room.send(id, message)
 		});
 
 		const arena = new Arena(
@@ -2119,10 +2154,18 @@ export const orbitalVelocity = {
 			keep(id, account, withEvent(after, paying ? 'fine-paid' : 'escaped'));
 		}
 
-		function gift({ id, rights }: GamePlayer, account: Account, from: unknown): void {
+		function gift(
+			{ id, rights }: GamePlayer,
+			account: Account,
+			{ from, what }: Record<string, unknown>
+		): void {
 			if ((from !== 'admin' && from !== 'test') || !rights.includes(from)) return;
 			const save = account.save!;
-			keep(id, account, { ...save, credits: save.credits + GIFTS[from] });
+			const next =
+				what === 'cards'
+					? withHalfTheCards(save)
+					: { ...save, credits: save.credits + GIFTS[from] };
+			keep(id, account, next);
 		}
 
 		function resetStanding({ id, rights }: GamePlayer, account: Account): void {
@@ -2319,6 +2362,7 @@ export const orbitalVelocity = {
 				accounts.delete(player.id);
 				dealings.forget(player.id);
 				crews.forget(player.id);
+				tables.forget(player.id);
 				if (!account) return;
 				if (account.save) account.save = arena.dropped(player.id, account.save);
 				if (account.save?.quest) account.changed = account.keeps;
@@ -2377,8 +2421,9 @@ export const orbitalVelocity = {
 				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);
 				if (update.type === 'escort') return escort(player.id, account, update);
 				if (update.type === 'crew') return crews.handle(player.id, update);
+				if (update.type === 'cards') return tables.handle(player.id, update);
 				if (update.type === 'mail') return readLetter(player.id, account, update.read);
-				if (update.type === 'gift') return gift(player, account, update.from);
+				if (update.type === 'gift') return gift(player, account, update);
 				if (update.type === 'reset-standing') return resetStanding(player, account);
 				if (update.type === 'survey') return survey(player.id, account, update.object);
 				if (update.type === 'ping') return ping(player.id, account);
@@ -2474,6 +2519,7 @@ export const orbitalVelocity = {
 				}
 				if (system && (system !== previous?.system || (previous.ship.landed && !ship.landed)))
 					sendSignals(player.id, account, system);
+				if (previous?.ship.landed && ship.landed !== previous.ship.landed) tables.left(player.id);
 				remember(account, pilot, own);
 				// A jump takes a day, which may be one more than a mission had.
 				if (system && previous && !previous.system && previous.from && previous.from !== system) {

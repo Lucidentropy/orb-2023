@@ -93,7 +93,9 @@ export const RECORD_GROUPS: { heading: string; counts: [RecordId, string][] }[] 
 			['bribesPaid', 'Paid in bribes'],
 			['gamesPlayed', 'Games played in bars'],
 			['gambleWon', 'Won at dice'],
-			['gambleLost', 'Lost at dice']
+			['gambleLost', 'Lost at dice'],
+			['duelsWon', 'Card battles won'],
+			['duelsLost', 'Card battles lost']
 		]
 	}
 ];

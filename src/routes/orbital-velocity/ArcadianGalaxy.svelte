@@ -1,0 +1,294 @@
+<script lang="ts" module>
+	/** Who has been beaten, and in which turn of the bar's talk, as they won't play again until the next. */
+	const beaten = new Set<string>();
+</script>
+
+<script lang="ts">
+	import {
+		askedTo,
+		CAPTAIN_CARD_IDS,
+		cardsOf,
+		chanceOf,
+		deckOf,
+		OPPONENTS,
+		opponentsAt
+	} from '$lib/data/orbitalVelocity/arcadian';
+	import { ACES, CARD_GAME, CARD_IDS, DECK_SIZE } from '$lib/data/orbitalVelocity/arcadianCards';
+	import { newTalkIn, turnAt } from '$lib/data/orbitalVelocity/barLife';
+	import { shipPicture } from '$lib/data/orbitalVelocity/pictures';
+	import { isDerelict } from '$lib/data/orbitalVelocity/projects';
+	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { BATTLE } from '$lib/orbitalVelocity/arcadian';
+	import type {
+		OrbitalVelocityClientMessage,
+		PilotHelmet,
+		PilotHoldings,
+		ShipClassId,
+		StarSystem,
+		SystemObject
+	} from '$lib/types/orbitalVelocity';
+	import type { CardInvite, CardTable } from '$lib/types/ovArcadian';
+	import ArcadianBattle from './ArcadianBattle.svelte';
+	import ArcadianDeck from './ArcadianDeck.svelte';
+	import Difficulty from './ui/Difficulty.svelte';
+	import HelmetView from './ui/HelmetView.svelte';
+	import HoverTip from './ui/HoverTip.svelte';
+	import PrizeChance from './ui/PrizeChance.svelte';
+
+	type Change = Extract<OrbitalVelocityClientMessage, { type: 'cards' }>;
+	type Ask = Change extends infer One ? (One extends Change ? Omit<One, 'type'> : never) : never;
+
+	interface Props {
+		star: StarSystem;
+		port: SystemObject;
+		holdings: Pick<PilotHoldings, 'cards' | 'crew' | 'record'>;
+		shipClass: ShipClassId;
+		helmet: PilotHelmet;
+		/** The game that's on, or how the last one ended. */
+		table: CardTable | null;
+		/** Who said they'd come to a bar for a game. */
+		invites: CardInvite[];
+		/** Why the last thing the pilot tried didn't work. */
+		refused: string;
+		onask: (change: Ask) => void;
+		/** The pilot has seen how the game ended. */
+		ondone: () => void;
+		now: number;
+		/** Puts the game aside for the rest of the bar. */
+		onleave: () => void;
+		/** The pilot is building their deck. */
+		sorting: boolean;
+	}
+
+	let {
+		star,
+		port,
+		holdings,
+		shipClass,
+		helmet,
+		table,
+		invites,
+		refused,
+		onask,
+		ondone,
+		now,
+		onleave,
+		sorting = $bindable()
+	}: Props = $props();
+
+	$effect(() => () => (sorting = false));
+
+	let turn = $derived(turnAt(now));
+	let players = $derived(
+		isDerelict(port) ? [] : opponentsAt(star, port, turn, now, askedTo(invites, port.id, now))
+	);
+	let owned = $derived(cardsOf(holdings));
+	let found = $derived(Object.keys(owned).length);
+	let met = $derived(CAPTAIN_CARD_IDS.filter((id) => owned[id]).length);
+	let changed = $derived(holdings.cards.deck && deckOf(holdings) === holdings.cards.deck);
+	const gameOf = (id: string) => `${port.id}:${turn}:${id}`;
+
+	$effect(() => {
+		if (table?.over?.won) beaten.add(gameOf(table.over.opponent));
+	});
+</script>
+
+{#if table}
+	<ArcadianBattle
+		{table}
+		{holdings}
+		{shipClass}
+		{helmet}
+		{refused}
+		{onask}
+		{ondone}
+		{onleave}
+		canRepeat={(id) => !beaten.has(gameOf(id)) && players.includes(OPPONENTS[id])}
+	/>
+{:else if sorting}
+	<ArcadianDeck {holdings} onchange={(deck) => onask({ deck })} />
+{:else}
+	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+		<div class="max-w-prose flex-1 basis-96">
+			<h4 class="game-title game-title-small">{CARD_GAME}</h4>
+			<p class="m-0 mt-2 text-orb-highlight">
+				Two captains, two ships and a lot of guns. Everybody starts with {DECK_SIZE} cards. The rest
+				are out there: in wrecks, in with your pay and at tables like this one. A few captains have a
+				card that’s all their own, and the strongest ones belong to card sharks.
+			</p>
+		</div>
+		<div class="flex items-center gap-4">
+			<p class="m-0 text-right">
+				<span class="game-label block">Your cards</span>
+				<span class="text-white"
+					>{found} of {CARD_IDS.length} found, {met} of {CAPTAIN_CARD_IDS.length} captain cards</span
+				>
+			</p>
+			<button class="game-btn-secondary" onclick={() => (sorting = true)}>
+				{changed ? 'Change deck' : 'Build a deck'}
+			</button>
+		</div>
+	</div>
+	{#if !players.length}
+		<p class="m-0 text-orb-muted">There’s nobody here to play with.</p>
+	{:else}
+		<ul class="m-0 grid list-none gap-3 p-0 md:grid-cols-2" aria-label="People to play with">
+			{#each players as player (player.id)}
+				{@const { id, name, about, level, helmet, shipClass, prize, shark, ace } = player}
+				{@const chance = chanceOf(holdings, player)}
+				{@const done = beaten.has(gameOf(id))}
+				<li class="game-item m-0 flex gap-3">
+					{#if prize && chance}
+						<PrizeChance id={prize} {chance} {helmet} class="shrink-0 self-start" />
+					{:else}
+						<HelmetView {helmet} class="size-24 shrink-0" />
+					{/if}
+					<div class="flex min-w-0 flex-1 flex-col gap-1">
+						<div class="flex items-start justify-between gap-2">
+							<span class="game-text text-xl leading-tight text-white">{name}</span>
+							<div class="-mt-2 -mb-8 flex shrink-0 flex-col items-center">
+								{#if shipPicture(shipClass)}
+									<img src={shipPicture(shipClass)} alt="" class="h-14 -scale-x-100" />
+								{/if}
+								<span class="text-sm leading-tight text-orb-muted">{SHIPS[shipClass].name}</span>
+							</div>
+						</div>
+						{#if shark}
+							<HoverTip class="flex w-fit items-center gap-x-2 text-white">
+								<Difficulty {level} /> *
+								<span class="sr-only">Card shark</span>
+								{#snippet tip()}
+									<span class="about">
+										<span class="game-text block text-lg text-(--orb-warning)">Card shark</span>
+										A unique player at this bar, and much harder to beat than usual. Their card is stronger
+										too, and they play it.
+										{#if ace}
+											<span class="mt-2 block">
+												<span class="text-(--orb-warning)">Their ace: {ACES[ace].name}.</span>
+												{ACES[ace].text}
+											</span>
+										{/if}
+									</span>
+								{/snippet}
+							</HoverTip>
+						{:else}
+							<Difficulty {level} />
+						{/if}
+						<span>{about}</span>
+						{#if prize && chance}
+							<span>
+								<span class="text-(--orb-warning) tabular-nums">{Math.round(chance * 100)}%</span> chance
+								to win their captain card
+							</span>
+						{:else if prize && owned[prize]}
+							<span class="text-orb-muted">You have their captain card</span>
+						{/if}
+						<div class="mt-auto flex items-center justify-end gap-3 pt-1">
+							{#if done}
+								<span class="text-orb-muted">
+									Has had enough. Ask again in {Math.ceil(newTalkIn(turn, now) / 60_000)} min
+								</span>
+							{:else}
+								<button class="game-btn-secondary" onclick={() => onask({ play: id })}>
+									Play {name}
+								</button>
+							{/if}
+						</div>
+					</div>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	<section>
+		<h4 class="game-heading">How it goes</h4>
+		<ul class="m-0 grid list-none gap-x-6 gap-y-2 p-0 md:grid-cols-2">
+			<li class="m-0">
+				You and your three crew each get one order a turn, each in a round of its own. Drag a card
+				or an action to a square, or click both. Then both ships carry theirs out at once. Anyone
+				without an order charges.
+			</li>
+			<li class="m-0">
+				<span class="text-white">Who does it matters.</span> Shots from the captain and the gunner do
+				more, the engineer is better at repairs and cover, and electronics are cheaper from comms. The
+				captain also has a way with captains, crew and tricks. Point at a name to see what they’re good
+				at. Some cards make one of them better for the rest of the battle.
+			</li>
+			<li class="m-0">
+				Everyone can always charge, brace, repair, or fire the lasers, autocannons and torpedoes.
+				Those never run out.
+			</li>
+			<li class="m-0">
+				Your hand is up to {BATTLE.hand} cards from your own deck of {DECK_SIZE}, which do much
+				more. You draw one a turn while you have fewer than that, and used ones don’t come back.
+				Once your deck runs out, you’re down to the usual orders. You can only play one of the same
+				card a turn.
+			</li>
+			<li class="m-0">
+				<span class="text-white">Captain cards</span> have a helmet on them. Each belongs to one pilot
+				and bends the rules in its own way, often for both ships. There’s only one of each, so use it
+				when it counts.
+			</li>
+			<li class="m-0">
+				Right-click cards you don’t want to discard them. They go when the turn ends, which makes
+				room to draw others.
+			</li>
+			<li class="m-0">
+				Orders cost charge, and what you charge in one round can be spent in the next. If the other
+				ship drains it before then, the order comes to nothing.
+			</li>
+			<li class="m-0">
+				The color of a square is how much fire is coming at you in that round:
+				<span class="strip" style:--tone="var(--orb-success)">green</span> is hardly any,
+				<span class="strip" style:--tone="var(--orb-warning)">yellow</span> is some and
+				<span class="strip" style:--tone="var(--orb-danger)">red</span> is a lot. Bracing halves what
+				hits you. Point at a square to see all it means.
+			</li>
+			<li class="m-0">
+				<span class="text-white">EMP missiles</span> do little damage, but a hit knocks out their shield,
+				and in the round after it they can’t do anything. What’s already on its way still lands.
+			</li>
+			<li class="m-0">
+				<span class="text-white">Everything has an answer.</span> Guns miss a ship that’s hard to hit,
+				but torpedoes don’t. Decoys stop torpedoes, but not guns. Mirrors send cannon fire back, but
+				not the small shots of a repeater. Fires go out with any repair. Point at a status under a ship
+				to see what gets around it.
+			</li>
+			<li class="m-0">
+				A dashed white border is a <span class="text-white">target lock</span>. Whatever lands then
+				always hits and does half as much again. Torpedoes take a while, so you can fire one now to
+				land in a lock later.
+			</li>
+			<li class="m-0">
+				An <span class="strip" style:--tone="var(--game-afterburner)">orange</span> corner is a round
+				for big guns, the only ones in which cards like the Naval battery can fire. They’re expensive,
+				and they never miss.
+			</li>
+			<li class="m-0">
+				Every third turn you pick a <span class="text-white">maneuver</span>. Close in and all
+				damage goes up, theirs and yours. Pull away and it all goes down. Getting behind them gives
+				you target locks, but watch what they’re doing first, as they lock on to you if it fails.
+			</li>
+		</ul>
+	</section>
+{/if}
+
+<style>
+	.about {
+		display: block;
+		max-width: 18rem;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--orb-highlight);
+		border-radius: 0.375rem;
+		background: var(--orb-bg-deep);
+		color: white;
+		line-height: 1.25;
+	}
+
+	.strip {
+		display: inline-block;
+		padding: 0 0.375rem;
+		background: var(--tone);
+		color: black;
+		text-align: center;
+	}
+</style>

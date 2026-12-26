@@ -125,6 +125,8 @@ export interface Trader {
 	wander?: { speeds: [number, number]; phases: [number, number] };
 	/** For a leader: which way the formation points, which changes slower than the ship turns. */
 	heading: number;
+	/** The port where someone asked it to come for a game, and until when it stays there. */
+	meets?: { port: SystemObject; until: number };
 	/** Until when it stops for a pilot it's calling, and the players it has called. */
 	waits?: number;
 	called?: Set<string>;
@@ -213,6 +215,38 @@ export class Traffic {
 		(trader.called ??= new Set()).add(player);
 		// Escorts go where their leader goes, so it's the leader that has to stop.
 		(trader.leader ?? trader).waits = now + ENCOUNTERS.call * 1000;
+	}
+
+	/**
+	 * Sends a ship to a port with a bar and has it stay there until a time, or returns null if there's
+	 * no port for it that's `open`. One that's already heading for such a port keeps to it.
+	 */
+	meet(
+		id: string,
+		until: number,
+		now: number,
+		open: (port: SystemObject) => boolean
+	): SystemObject | null {
+		const trader = this.traders.find((trader) => trader.id === id);
+		if (!trader || trader.leader || SHIPS[trader.ship.shipClass].flags.stationary) return null;
+		const { plan, ship } = trader;
+		if (plan.kind === 'jump' && plan.jump.to !== this.system) return null;
+		const ports = this.portsFor(ship.shipClass).filter((port) => !port.gateway && open(port));
+		const inView = ports.filter((port) => !occluderOf(port, this.system.objects));
+		const headed = 'port' in plan ? plan.port : trader.meets?.port;
+		const away = ({ x, y }: SystemObject) => Math.hypot(x - ship.x, y - ship.y);
+		const port =
+			ports.find((one) => one === headed) ??
+			(inView.length ? inView : ports).sort((a, b) => away(a) - away(b))[0];
+		if (!port) return null;
+		trader.meets = { port, until };
+		trader.waits = undefined;
+		if (plan.kind === 'wait' && plan.port === port) plan.until = Math.max(plan.until, until);
+		else if (plan.kind !== 'jump') {
+			ship.landed = null;
+			this.dock(trader, now);
+		}
+		return port;
 	}
 
 	/** Lets a ship that got its answer go on its way soon. */
@@ -334,13 +368,18 @@ export class Traffic {
 		return fleet.share * (1 + boost) * (theirs ? 1 : (1 - maker.share) / maker.share);
 	}
 
-	/** Somewhere to dock: a station if the system has any, or else a planet. */
-	private pickPort(shipClass: ShipClassId): SystemObject | undefined {
+	/** The ports a ship can dock at. */
+	private portsFor(shipClass: ShipClassId): SystemObject[] {
 		const maxSpeed = SHIPS[shipClass].stats.maxSpeed * CRUISE;
-		const ports = this.system.objects.filter((object) => {
+		return this.system.objects.filter((object) => {
 			const { vx, vy } = motionOf(object);
 			return object.landable && !isDerelict(object) && Math.hypot(vx, vy) < maxSpeed * CATCHABLE;
 		});
+	}
+
+	/** Somewhere to dock: a station if the system has any, or else a planet. */
+	private pickPort(shipClass: ShipClassId): SystemObject | undefined {
+		const ports = this.portsFor(shipClass);
 		const stations = ports.filter(({ kind }) => kind === 'station');
 		return pick(stations.length ? stations : ports);
 	}
@@ -413,8 +452,9 @@ export class Traffic {
 		let changed = false;
 		const places = roamersAt(now);
 		for (const trader of this.traders) {
-			const { pilot, leader, invited, waits = 0 } = trader;
-			if (!pilot || leader || invited || !isRoamer(pilot) || now < waits) continue;
+			const { pilot, leader, invited, meets, waits = 0 } = trader;
+			if (!pilot || leader || invited || !isRoamer(pilot)) continue;
+			if (now < Math.max(waits, meets?.until ?? 0)) continue;
 			if (!places.some(({ roamer }) => roamer.pilot.id === pilot))
 				changed = this.depart(trader, null) || changed;
 		}
@@ -423,7 +463,8 @@ export class Traffic {
 			const ship = this.traders.find(
 				(trader) => trader.pilot === pilot.id && !trader.leader && !trader.invited
 			);
-			if (this.missing(pilot.id) || (ship?.waits && now < ship.waits)) continue;
+			if (this.missing(pilot.id) || now < Math.max(ship?.waits ?? 0, ship?.meets?.until ?? 0))
+				continue;
 			const here = system === this.system && phase !== 'jumping';
 			if (here && phase === 'staying' && !ship) {
 				const visit = `${pilot.id}:${since}`;
@@ -643,7 +684,8 @@ export class Traffic {
 			const { vx, vy } = motionOf(plan.port);
 			Object.assign(ship, { vx, vy, thrust: false, retro: false, landed: plan.port.id });
 			const trips = sendsShuttle(SHIPS[ship.shipClass]) ? SHUTTLE_SECONDS * 2 : 0;
-			const until = now + (between(DOCKED_SECONDS) + trips) * 1000;
+			const stay = now + (between(DOCKED_SECONDS) + trips) * 1000;
+			const until = Math.max(stay, trader.meets?.until ?? 0);
 			trader.plan = { kind: 'wait', port: plan.port, until };
 		} else if (now > plan.until) return this.leave(trader);
 		return true;
@@ -777,7 +819,7 @@ export class Traffic {
 			trader.plan = { kind: 'hold', until: now + between(HOLD_SECONDS) * 1000 };
 			return;
 		}
-		if (trader.patrols) {
+		if (trader.patrols && !trader.meets) {
 			this.patrol(trader, whole(PATROL_STOPS), now + PATIENCE * 1000, trader.first);
 			return;
 		}
@@ -787,7 +829,8 @@ export class Traffic {
 	/** Heads for a port. Ships too big to land stop next to it. Returns false if there's nowhere to go. */
 	private dock(trader: Trader, now: number): boolean {
 		const { shipClass } = trader.ship;
-		const port = this.pickPort(shipClass);
+		const { port: asked, until = 0 } = trader.meets ?? {};
+		const port = until > now ? asked : this.pickPort(shipClass);
 		if (!port) return this.leave(trader);
 		const ship = SHIPS[shipClass];
 		const room = landingRoom(ship, port);
@@ -795,7 +838,7 @@ export class Traffic {
 			kind: 'dock',
 			port,
 			pilot: new Autopilot(port, true, room),
-			until: now + PATIENCE * 1000
+			until: Math.max(until, now + PATIENCE * 1000)
 		};
 		return true;
 	}

@@ -28,6 +28,7 @@
 		SPEECH,
 		voiceOf
 	} from '$lib/data/orbitalVelocity/languages';
+	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { toTranslate } from '$lib/data/orbitalVelocity/notes';
 	import { MOST_SPARES, spareName } from '$lib/data/orbitalVelocity/spares';
 	import {
@@ -37,6 +38,7 @@
 		starKind,
 		sunshineAt
 	} from '$lib/data/orbitalVelocity/stars';
+	import type { CardInvite, CardTable } from '$lib/types/ovArcadian';
 	import type { LanguageId, Voice } from '$lib/types/ovLanguages';
 	import { between } from '$lib/orbitalVelocity/random';
 	import { ActiveEffects } from './activeEffects';
@@ -97,6 +99,15 @@
 		SYSTEMS,
 		systemsWithin
 	} from '$lib/data/orbitalVelocity/systems';
+	import {
+		CAPTAIN_CARD_IDS,
+		cardNote,
+		OPPONENTS,
+		playerOf,
+		SHARKS,
+		tableOf
+	} from '$lib/data/orbitalVelocity/arcadian';
+	import { CARD_GAME, CARDS } from '$lib/data/orbitalVelocity/arcadianCards';
 	import { ARENA, ARENA_SYSTEM, waveAt, waveSquad } from '$lib/data/orbitalVelocity/arena';
 	import { backInGame } from '$lib/data/orbitalVelocity/questShip';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
@@ -360,7 +371,7 @@
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
 	import { titled, TITLES } from '$lib/data/orbitalVelocity/titles';
-	import { crewHelmet, HELMETS } from '$lib/data/orbitalVelocity/helmets';
+	import { crewHelmet, HELMETS, helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
 	import { browserTrouble } from './browserCheck';
@@ -614,6 +625,7 @@
 		visited: saved.visited,
 		country: saved.country,
 		crew: saved.crew,
+		cards: saved.cards,
 		mail: saved.mail,
 		events: saved.events,
 		sentence: saved.sentence,
@@ -705,6 +717,10 @@
 	let waveIn = $state(0);
 	let arenaScores = $state.raw<ArenaScore[] | null>(null);
 	let arenaResult = $state.raw<ArenaResult | null>(null);
+	/** The card game in the bar, or how the last one ended until the pilot has seen it. */
+	let cardTable = $state.raw<CardTable | null>(null);
+	/** Who said they'd meet the pilot in a bar for a game. */
+	let cardInvites = $state.raw<CardInvite[]>([]);
 	let inArena = $derived(system === ARENA_SYSTEM);
 	/** What waits in port during a bout. */
 	let waiting: {
@@ -3326,6 +3342,11 @@
 			helmet: helmetFor(targetShip),
 			options: shipOptions(targetShip)
 		};
+		const shark = SHARKS.find(({ id }) => id === trader.pilot);
+		if (shark?.prize && !angry && !escort && !holdings.cards.found[shark.prize])
+			hail.note = `Has an ${CARD_GAME} card. ${tableOf(shark)}`;
+		else if (trader.pilot && !angry && !escort)
+			sendToServer({ type: 'cards', hailed: targetShip === hector.ship ? HECTOR : targetShip });
 		if (!angry && !escort && (shipHasJob(targetShip) || sandboxNow?.mission?.giver === targetShip))
 			sendToServer({ type: 'mission', hail: targetShip });
 		releaseKeys();
@@ -3742,6 +3763,7 @@
 				items: [
 					{ label: 'Change ship', icon: RADIAL_ICONS.ship, action: () => togglePanel('shipyard') },
 					giftItem('test'),
+					cardsItem('test'),
 					{
 						label: 'Reset factions',
 						icon: RADIAL_ICONS.reset,
@@ -3805,6 +3827,15 @@
 			)
 	});
 
+	const cardsItem = (from: keyof typeof GIFTS): RadialItem => ({
+		label: 'Give cards',
+		icon: RADIAL_ICONS.cards,
+		note: `Half of ${CARD_GAME}`,
+		action: () => {
+			if (!sendToServer({ type: 'gift', from, what: 'cards' })) notify('Not connected to the server');
+		}
+	});
+
 	function resetFactions() {
 		if (!sendToServer({ type: 'reset-standing' })) return notify('Not connected to the server');
 		holdings = { ...holdings, standing: STARTING_STANDING };
@@ -3850,7 +3881,7 @@
 						hunted.toggle() ? 'Hunted: pirate squads will come looking for you' : 'No longer hunted'
 					)
 			});
-		if (rights.admin) items.push(giftItem('admin'));
+		if (rights.admin) items.push(giftItem('admin'), cardsItem('admin'));
 		return items;
 	}
 
@@ -3967,6 +3998,7 @@
 			port = null;
 			portView = 'port';
 			market = missionNews = hires = null;
+			leaveTable();
 			refused = '';
 		} else if (
 			(target?.landable || target?.gateway) &&
@@ -4014,7 +4046,33 @@
 		port = shuttle = null;
 		portView = 'port';
 		market = missionNews = hires = null;
+		leaveTable();
 		refused = '';
+	}
+
+	/** A named pilot's answer to being asked for a game. */
+	function meetingFor({ ship, invite }: { ship: string; invite: CardInvite | null }) {
+		const place = invite && system.objects.find(({ id }) => id === invite.port);
+		if (invite)
+			cardInvites = [
+				...cardInvites.filter(({ opponent }) => opponent !== invite.opponent),
+				invite
+			];
+		if (panel !== 'hail' || hail?.id !== ship) return;
+		hail = {
+			...hail,
+			text: place
+				? `Sure, meet you at ${barAt(place).name} on ${place.name}.`
+				: 'I would, but there’s no bar around here for us.',
+			note: place ? 'They’re on their way there now' : undefined,
+			options: shipOptions(ship).filter(({ label }) => label !== ASK_FOR_GAME)
+		};
+	}
+
+	function leaveTable() {
+		if (cardTable?.view?.turn)
+			notify(`You left your card game with ${OPPONENTS[cardTable.view.opponent].name}, so you lose it`);
+		cardTable = null;
 	}
 
 	/** Flies into a gateway, once the system on its other side has loaded. */
@@ -4124,6 +4182,7 @@
 				visited,
 				country,
 				crew,
+				cards,
 				mail,
 				events: waiting,
 				sentence,
@@ -4159,6 +4218,7 @@
 				visited,
 				country,
 				crew,
+				cards,
 				mail,
 				events: waiting,
 				sentence,
@@ -4233,6 +4293,20 @@
 			addNews(mailNote(data.letters));
 		} else if (data.type === 'arena') {
 			arenaNews(data);
+		} else if (data.type === 'battle') {
+			cardTable = 'off' in data ? null : data;
+		} else if (data.type === 'meet') {
+			meetingFor(data);
+		} else if (data.type === 'found') {
+			const found = data.cards.filter((id) => id !== cardTable?.over?.card);
+			const captains = CAPTAIN_CARD_IDS.filter((id) => holdings.cards.found[id]).length;
+			const gift = found.find((id) => CARDS[id].pilot === traders.get(hail?.id ?? '')?.pilot);
+			if (panel === 'hail' && hail && gift && CARDS[gift].pilot)
+				hail = {
+					...hail,
+					note: `${hail.name} gave you their ${CARD_GAME} card. That’s ${captains} of ${CAPTAIN_CARD_IDS.length} captains`
+				};
+			else if (found.length) addNews(cardNote(found));
 		} else if (data.type === 'escorts') {
 			escorts = data.escorts;
 			const left = data.left ?? [];
@@ -4683,6 +4757,8 @@
 		return options;
 	}
 
+	const ASK_FOR_GAME = `Request a game of ${CARD_GAME}`;
+
 	/** What the pilot can ask of a ship that answered a hail. */
 	function shipOptions(id: string): HailOption[] {
 		const ship = shown.find(([other]) => other === id)?.[1];
@@ -4709,6 +4785,14 @@
 					]
 				: [];
 		const options = languageOptions(id, faction);
+		const player = playerOf(traders.get(id)?.pilot);
+		if (player && !cardInvites.some((one) => one.opponent === player.id && one.until > Date.now()))
+			options.unshift({
+				label: ASK_FOR_GAME,
+				icon: 'cards',
+				note: 'In a bar around here',
+				action: () => sendToServer({ type: 'cards', meet: id })
+			});
 		if (condition.fuel <= fuelCapacityOf(ownShip) - JUMP_FUEL)
 			options.push({
 				label: `Buy a jump of fuel · ${formatCredits(LAW.fuel)}`,
@@ -8843,6 +8927,13 @@
 								system={system.name}
 								star={system}
 								{dice}
+								cards={{
+									table: cardTable,
+									invites: cardInvites,
+									helmet: helmetOf(holdings.helmet, nameOf(myId)),
+									onask: (change) => ask({ type: 'cards', ...change }),
+									ondone: () => (cardTable = null)
+								}}
 								arena={{
 									me: myId,
 									scores: arenaScores,

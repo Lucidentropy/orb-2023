@@ -1,5 +1,15 @@
 import type { KitId } from '$lib/data/orbitalVelocity/loadouts';
 import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
+import type {
+	BattleEvent,
+	BattleOrder,
+	BattleResult,
+	BattleView,
+	CardBook,
+	CardId,
+	CardInvite,
+	ManeuverId
+} from './ovArcadian';
 import type { LanguageId, Voice } from './ovLanguages';
 
 /** Every kind of ship. Each has an entry in `SHIPS`. */
@@ -343,6 +353,19 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'arena'; cleared: number }
 	| { type: 'arena'; leave: true }
 	| { type: 'arena'; scores: true }
+	/**
+	 * The card game in bars: sits down with someone, gives a turn's orders, picks a maneuver, gives up,
+	 * or changes the deck. A deck of null goes back to the starter cards.
+	 */
+	| { type: 'cards'; play: string }
+	| { type: 'cards'; orders: BattleOrder[]; discard?: number[] }
+	| { type: 'cards'; maneuver: ManeuverId }
+	| { type: 'cards'; concede: true }
+	| { type: 'cards'; deck: CardId[] | null }
+	/** A named pilot answered a hail: the ID of their ship, or Hector's own, as the server doesn't fly her. */
+	| { type: 'cards'; hailed: string }
+	/** Asks the named pilot of a ship to a game in the nearest bar. */
+	| { type: 'cards'; meet: string }
 	| OvDealing;
 
 /** A ship the arena lends, and what it's like to fight in. */
@@ -469,8 +492,8 @@ export type OvDealing =
 	| { type: 'note'; pin: string; on: boolean }
 	/** Asks whether the server has the pilot and can save them. */
 	| { type: 'check' }
-	/** Asks for the credits that admins or testers can give themselves. */
-	| { type: 'gift'; from: 'admin' | 'test' }
+	/** Asks for the credits or cards that admins or testers can give themselves. */
+	| { type: 'gift'; from: 'admin' | 'test'; what?: 'cards' }
 	| { type: 'reset-standing' }
 	/** Asks for the market of the port they're at. */
 	| { type: 'market' }
@@ -600,6 +623,7 @@ export type PilotHoldings = Pick<
 	| 'visited'
 	| 'country'
 	| 'crew'
+	| 'cards'
 	| 'mail'
 	| 'events'
 	| 'sentence'
@@ -670,6 +694,14 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'arena'; bout: ArenaBout }
 	| { type: 'arena'; over: ArenaResult }
 	| { type: 'arena'; scores: ArenaScore[] }
+	/** How the pilot's card game stands, with what happened in the turn just played, or how it ended. */
+	| { type: 'battle'; view: BattleView; events?: BattleEvent[] }
+	| { type: 'battle'; over: BattleResult; events: BattleEvent[] }
+	| { type: 'battle'; off: true }
+	/** What a named pilot said to a game: where they'll be, or null if there's no bar for it. */
+	| { type: 'meet'; ship: string; invite: CardInvite | null }
+	/** Cards the pilot has just got. */
+	| { type: 'found'; cards: CardId[] }
 	/** Everyone playing, in every system. */
 	| { type: 'online'; pilots: OnlinePilot[] }
 	/** Every hidden signal there is for the pilot in the system they're in, sent on arriving and when one changes. */
@@ -790,6 +822,8 @@ export type PortSpot =
 	| 'talk'
 	| 'pilots'
 	| 'dice'
+	| 'cards'
+	| 'deck'
 	| 'cell';
 
 /** Someone playing, for the list of who's online. */
@@ -2445,6 +2479,7 @@ export interface PilotSave {
 	/** The country the player is from, or null if they haven't said. Others only see it when they raise its flag. */
 	country: CountryId | null;
 	crew: CrewBook;
+	cards: CardBook;
 	/** The letters the pilot has had, oldest first. They can read them at a post office. */
 	mail: ReceivedLetter[];
 	/** What the pilot has yet to answer, the first one first. */
@@ -2815,6 +2850,8 @@ export type RecordId =
 	| 'gamesPlayed'
 	| 'gambleWon'
 	| 'gambleLost'
+	| 'duelsWon'
+	| 'duelsLost'
 	| 'fishCaught'
 	| 'arenaScore'
 	| 'arenaWave';

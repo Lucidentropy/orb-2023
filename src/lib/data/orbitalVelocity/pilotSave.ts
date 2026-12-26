@@ -23,6 +23,7 @@ import type {
 	StoredShip,
 	TourComplaint
 } from '$lib/types/orbitalVelocity';
+import { NEW_CARDS, readCards } from './arcadian';
 import { NEW_CREW, readCrew } from './crew';
 import { FLEET, readShipName, withStored } from './hangar';
 import { readRounds } from './ammo';
@@ -104,6 +105,7 @@ export const NEW_PILOT: PilotSave = {
 	visited: [STARTING_SYSTEM.id],
 	country: null,
 	crew: NEW_CREW,
+	cards: NEW_CARDS,
 	mail: [],
 	events: [],
 	sentence: null,
@@ -171,6 +173,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		visited: [],
 		country: readCountry(value.country),
 		crew: readCrew(value.crew),
+		cards: readCards(value.cards),
 		mail: readMail(value.mail),
 		events: readEvents(value.events),
 		sentence: readSentence(value.sentence),

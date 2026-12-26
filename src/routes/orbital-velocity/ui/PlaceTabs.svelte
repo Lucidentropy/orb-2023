@@ -36,7 +36,10 @@
 </script>
 
 <div
-	class="grid shrink-0 grid-cols-2 gap-2 md:auto-cols-fr md:grid-flow-col md:grid-cols-none"
+	class={[
+		'grid shrink-0 grid-cols-2 gap-2 md:auto-cols-fr md:grid-flow-col md:grid-cols-none',
+		tabs.length > 4 && 'lg:auto-cols-auto'
+	]}
 	role="tablist"
 	tabindex="-1"
 	aria-label={label}

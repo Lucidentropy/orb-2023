@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+	import { CARD_GAME } from '$lib/data/orbitalVelocity/arcadianCards';
 	import { newTable } from '$lib/data/orbitalVelocity/barDice';
 	import {
 		newsAt,
@@ -29,6 +30,7 @@
 	} from '$lib/types/orbitalVelocity';
 	import type { LanguageId } from '$lib/types/ovLanguages';
 	import { onDestroy, type ComponentProps } from 'svelte';
+	import ArcadianGalaxy from './ArcadianGalaxy.svelte';
 	import BarDice from './BarDice.svelte';
 	import BarJob from './BarJob.svelte';
 	import BarTalk from './BarTalk.svelte';
@@ -45,7 +47,11 @@
 		star: StarSystem;
 		port: SystemObject;
 		pilot: ComponentProps<typeof Missions>['pilot'] &
-			Pick<PilotHoldings, 'crew' | 'record' | 'languages'>;
+			Pick<PilotHoldings, 'cards' | 'crew' | 'record' | 'languages'>;
+		cards: Omit<
+			ComponentProps<typeof ArcadianGalaxy>,
+			'star' | 'port' | 'holdings' | 'shipClass' | 'now' | 'onleave' | 'sorting'
+		>;
 		languages: PilotHoldings['languages'];
 		/** The pilot overheard a language. */
 		onlanguage: (language: LanguageId) => void;
@@ -67,6 +73,10 @@
 		/** The dice have stopped. */
 		onsettled: () => void;
 		onspot: (spot: PortSpot) => void;
+		/** The pilot is on the card game's page. */
+		atCards: boolean;
+		/** The pilot is building their deck there. */
+		sorting: boolean;
 	}
 
 	let {
@@ -75,6 +85,7 @@
 		star,
 		port,
 		pilot,
+		cards,
 		languages,
 		onlanguage,
 		notes,
@@ -91,24 +102,32 @@
 		ondismiss,
 		ongamble,
 		onsettled,
-		onspot
+		onspot,
+		atCards = $bindable(),
+		sorting = $bindable()
 	}: Props = $props();
 
-	type Page = 'room' | 'talk' | 'pilots' | 'dice';
+	type Page = 'room' | 'talk' | 'pilots' | 'dice' | 'cards';
 	const TITLES: Record<Page, string> = {
 		room: 'The room',
 		talk: 'Talk at the bar',
 		pilots: 'Pilots for hire',
-		dice: 'Space dice'
+		dice: 'Space dice',
+		cards: CARD_GAME
 	};
 	const ICONS: Record<Page, StatusIconId> = {
 		room: 'crew',
 		talk: 'talk',
 		pilots: 'escorts',
-		dice: 'dice'
+		dice: 'dice',
+		cards: 'cards'
 	};
 
 	let page = $state<Page>('room');
+	$effect(() => {
+		atCards = page === 'cards';
+		return () => (atCards = false);
+	});
 	/** How much of a turn of the talk the pilot has heard already. */
 	function heardOf(turn: number): number {
 		if (remembered(talk, Date.now()).some((past) => past.port === port.id && past.turn === turn))
@@ -159,6 +178,7 @@
 
 	$effect(() => {
 		if (page === 'room') onspot(patron || recruiting ? 'person' : 'room');
+		else if (page === 'cards') onspot(cards.table ? 'cards' : 'deck');
 		else onspot(page);
 	});
 
@@ -184,7 +204,13 @@
 					? `${hires.length} looking for work`
 					: 'Nobody today'
 		},
-		{ id: 'dice', label: 'Space dice', note: 'Play for credits' }
+		{ id: 'dice', label: 'Space dice', note: 'Play for credits' },
+		{
+			id: 'cards',
+			label: CARD_GAME,
+			note: cards.table?.view ? 'Your game is waiting' : 'Ship battles with cards',
+			news: !!cards.table?.view
+		}
 	]);
 </script>
 
@@ -210,13 +236,15 @@
 	</header>
 {/snippet}
 
-<div class="px-4 sm:px-5">
-	<PlaceTabs {tabs} bind:tab={page} label="Around the bar" {icon} />
-</div>
+{#if page !== 'cards' || !cards.table}
+	<div class="px-4 sm:px-5">
+		<PlaceTabs {tabs} bind:tab={page} label="Around the bar" {icon} />
+	</div>
+{/if}
 <div
 	class={[
 		'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 sm:px-5',
-		page === 'dice' ? 'py-2' : 'py-4'
+		page === 'dice' || (page === 'cards' && cards.table) ? 'py-2' : 'py-4'
 	]}
 	role="tabpanel"
 	aria-label={TITLES[page]}
@@ -332,6 +360,17 @@
 		</div>
 	{:else if page === 'pilots'}
 		<Hires pilots={hires} {escorts} credits={pilot.credits} {onhire} {ondismiss} />
+	{:else if page === 'cards'}
+		<ArcadianGalaxy
+			{star}
+			{port}
+			holdings={pilot}
+			shipClass={pilot.ship.shipClass}
+			{now}
+			onleave={() => (page = 'room')}
+			bind:sorting
+			{...cards}
+		/>
 	{:else}
 		<BarDice {table} credits={pilot.credits} {dice} {ongamble} {onsettled} />
 	{/if}

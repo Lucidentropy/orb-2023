@@ -5,6 +5,7 @@
 		| 'skills'
 		| 'achievements'
 		| 'artifacts'
+		| 'cards'
 		| 'ship'
 		| 'weapons'
 		| 'cargo'
@@ -47,6 +48,7 @@
 		skills: 'Skills',
 		achievements: 'Achievements',
 		artifacts: 'Artifacts',
+		cards: 'Cards',
 		weapons: 'Weapons',
 		cargo: 'Cargo',
 		crew: 'Crew',
@@ -122,7 +124,7 @@
 			<span class="block truncate text-sm text-orb-highlight max-lg:hidden">{rating}</span>
 		</span>
 	</button>
-	{@render pages(['career', 'skills', 'achievements', 'artifacts'])}
+	{@render pages(['career', 'skills', 'achievements', 'artifacts', 'cards'])}
 
 	<button
 		class="game-tile card lg:mt-2"

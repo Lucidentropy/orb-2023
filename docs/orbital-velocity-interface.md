@@ -200,6 +200,9 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `LikePlanet` | Like for a planet's seed, with a tooltip that says where it goes |
 | `TuneTabs` | Tabs, with a count on each if wanted. Left and right move between them |
 | `PlaceTabs` | The parts of a place in a port, such as the bar, as a row of large buttons with an icon and a line about what's there. `icon` draws each picture, and `news` marks one with something for the pilot. For editors and long lists, use `TuneTabs` |
+| `GalaxyCard` | An Arcadian Galaxy card. With `missing`, dashed and gray, for one the pilot hasn’t got |
+| `HoverTip` | Shows its `tip` next to it while the pointer is on it, in front of everything |
+| `CardPicture` | The picture on a card: a weapon, a helmet or an icon |
 | `TargetList` | Everything in the system that can be targeted, with outlines and distances, beside the target box |
 | `LocalMap` | The square map of the system beside the instruments. Flying goes on while it's open, so it isn't a `GameWindow` |
 | `RadialMenu` | The ring of less common actions, opened with Q around the pointer |

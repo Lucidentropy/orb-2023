@@ -13,6 +13,8 @@
 
 <script lang="ts">
 	import { magazinesOf, rearmOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
+	import { OPPONENTS } from '$lib/data/orbitalVelocity/arcadian';
+	import { CARD_GAME } from '$lib/data/orbitalVelocity/arcadianCards';
 	import { ARENA } from '$lib/data/orbitalVelocity/arena';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { crewInBar } from '$lib/data/orbitalVelocity/crew';
@@ -96,6 +98,7 @@
 		star: StarSystem;
 		/** The last throw of the dice in the bar. */
 		dice: Extract<OvOutcome, { type: 'gambled' }> | null;
+		cards: Omit<ComponentProps<typeof Bar>['cards'], 'refused'>;
 		arena: Omit<ComponentProps<typeof Arena>, 'record' | 'preview'>;
 		ongamble: (stake: number, table: number) => void;
 		/** The pilot overheard a language. */
@@ -171,6 +174,7 @@
 		system,
 		star,
 		dice,
+		cards,
 		arena,
 		ongamble,
 		onlanguage,
@@ -218,6 +222,11 @@
 	}: Props = $props();
 
 	let bar = $derived(barAt(port));
+	let atCards = $state(false);
+	let sorting = $state(false);
+	let battling = $derived(view === 'bar' && atCards && !!cards.table);
+	/** Who's waiting for the pilot's turn in a card game. */
+	let rival = $derived(cards.table?.view && OPPONENTS[cards.table.view.opponent].name);
 	/** The shared project that's still rebuilding this station. */
 	let rebuilding = $derived(isDerelict(port) ? projectAt(port) : null);
 	/** These fill the window, and buying is what they're for. */
@@ -291,20 +300,22 @@
 		open.push([
 			'Your ship',
 			[
-				own && port.shipyard && {
-					place: 'shipyard',
-					label: 'Shipyard',
-					note: !kept
-						? 'Buy a ship, or trade yours in'
-						: kept > 1
-							? `${kept} of your ships are kept here`
-							: 'One of your ships is kept here'
-				},
-				own && port.outfitter && {
-					place: 'outfitter',
-					label: 'Outfitter',
-					note: 'Weapons and equipment'
-				},
+				own &&
+					port.shipyard && {
+						place: 'shipyard',
+						label: 'Shipyard',
+						note: !kept
+							? 'Buy a ship, or trade yours in'
+							: kept > 1
+								? `${kept} of your ships are kept here`
+								: 'One of your ships is kept here'
+					},
+				own &&
+					port.outfitter && {
+						place: 'outfitter',
+						label: 'Outfitter',
+						note: 'Weapons and equipment'
+					},
 				magazinesOf(ship).length && {
 					place: 'ammo',
 					label: TITLES.ammo,
@@ -346,8 +357,12 @@
 				{
 					place: 'bar',
 					label: 'Bar',
-					note: people ? `${bar.name} · Someone wants a word` : bar.name,
-					news: !!people
+					note: rival
+						? `${rival} is waiting for your turn`
+						: people
+							? `${bar.name} · Someone wants a word`
+							: bar.name,
+					news: !!people || !!rival
 				},
 				own &&
 					ARENA.ports.includes(port.id) && {
@@ -401,6 +416,11 @@
 
 	/** The number of a place goes there. */
 	function onKey(event: KeyboardEvent) {
+		if (sorting && !covered && event.key === 'Escape') {
+			event.stopPropagation();
+			sorting = false;
+			return;
+		}
 		if (!outside || covered || event.repeat) return;
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
 		const wanted = Number(/^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1]);
@@ -428,16 +448,49 @@
 	{/if}
 {/snippet}
 
+{#snippet status()}
+	{#if refused}
+		<p class="m-0 mb-2 text-(--orb-warning)">{refused}</p>
+	{:else if rival && cards.table?.view?.turn && view === 'port'}
+		<p class="m-0 mb-2 text-(--orb-warning)">
+			Leaving now gives up your card game with {rival}
+		</p>
+	{/if}
+	<PortStats {ship} {holdings} />
+{/snippet}
+{#snippet actions()}
+	{#if view === 'bar' && sorting}
+		<button class="game-btn-secondary" onclick={() => (sorting = false)}>Back to card game</button>
+	{:else if view !== 'port'}
+		<button class="game-btn-secondary" onclick={() => onview('port')}>Back to port</button>
+	{:else}
+		<button class="game-btn-primary" onclick={onleave}>
+			{port.kind === 'station' ? 'Undock' : 'Take off'}
+			<kbd class="game-key">L</kbd>
+		</button>
+	{/if}
+{/snippet}
+
 <GameWindow
-	title={view === 'port' ? port.name : view === 'bar' ? bar.name : TITLES[view]}
+	title={battling
+		? CARD_GAME
+		: view === 'port'
+			? port.name
+			: view === 'bar'
+				? bar.name
+				: TITLES[view]}
 	kicker={view === 'port'
 		? `${system} system · ${rebuilding ? 'Derelict' : `Tech ${techOf(port)}`}`
-		: port.name}
-	prominent={outside || view === 'bar'}
+		: battling
+			? bar.name
+			: port.name}
+	prominent={!battling && (outside || view === 'bar')}
 	size={showroom ? 'full' : 'medium'}
 	flush={showroom || outside || view === 'bar'}
 	{aside}
 	tools={view === 'bar' ? music : undefined}
+	status={battling ? undefined : status}
+	actions={battling ? undefined : actions}
 >
 	{#if view === 'shipyard'}
 		<Shipyard
@@ -496,6 +549,7 @@
 			{hires}
 			{escorts}
 			{dice}
+			cards={{ ...cards, refused }}
 			{onaccept}
 			{onrefuse}
 			{onhire}
@@ -507,6 +561,8 @@
 			}}
 			onsettled={() => counter.release()}
 			{onspot}
+			bind:atCards
+			bind:sorting
 		/>
 	{:else}
 		{#if ready}
@@ -585,22 +641,6 @@
 			{/if}
 		</div>
 	{/if}
-	{#snippet status()}
-		{#if refused}
-			<p class="m-0 mb-2 text-(--orb-warning)">{refused}</p>
-		{/if}
-		<PortStats {ship} {holdings} />
-	{/snippet}
-	{#snippet actions()}
-		{#if view !== 'port'}
-			<button class="game-btn-secondary" onclick={() => onview('port')}>Back to port</button>
-		{:else}
-			<button class="game-btn-primary" onclick={onleave}>
-				{port.kind === 'station' ? 'Undock' : 'Take off'}
-				<kbd class="game-key">L</kbd>
-			</button>
-		{/if}
-	{/snippet}
 </GameWindow>
 
 <style>

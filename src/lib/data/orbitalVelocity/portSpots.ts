@@ -16,6 +16,8 @@ export const PORT_SPOTS: Record<PortSpot, string> = {
 	talk: 'Eavesdropping at the bar',
 	pilots: 'Meeting pilots for hire at the bar',
 	dice: 'Playing Space dice at the bar',
+	cards: 'Playing Arcadian Galaxy at the bar',
+	deck: 'Looking for a card game at the bar',
 	cell: 'Locked up'
 };
 

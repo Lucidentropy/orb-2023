@@ -120,6 +120,7 @@ function screen(view, services = {}) {
 			news: null,
 			hires: null,
 			dice: null,
+			cards: { table: null, onask() {}, ondone() {} },
 			escorts: [],
 			refused: '',
 			preview() {},

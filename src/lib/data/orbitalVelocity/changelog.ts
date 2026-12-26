@@ -11,6 +11,11 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.69',
 		date: '2026-12-26',
 		changes: [
+			'There’s a card game in every bar now, called Arcadian Galaxy. Two ships fight it out in turns: you and three crew each get an order, and then both sides fire. Captain, gunner, engineer and comms are each better at their own kinds of card. The usual guns, repairs and cover are always there, and your hand has stronger moves from your own deck. You start with a deck of 20.',
+			'There are 78 cards to find, and they’re yours for good. They turn up on missions, in wrecks and with artifacts. The Cards page of your status (C) shows what each one does, and where to look for the ones you’re missing.',
+			'19 captains have a card of their own, with a rule nobody else’s has. There’s only one of each. Hail them or beat them at the table to get it.',
+			'Eight card sharks play at bars around the galaxy, and they’re a lot harder to beat than everyone else. Winning is the only way to get their cards, which are the strongest there are. They play that card themselves, and each has an ace up their sleeve, such as chaff that stops half of all torpedoes. One of them is Jim, on Earth, and Red Seven is always at the bar on Orb Prime.',
+			'Hail a named pilot who plays and you can ask for a game. If there’s a bar around, they fly there and wait for you.',
 			'The list of who’s online (U) says what everyone’s up to in port, like browsing the shipyard or eavesdropping at the bar.',
 			'The Planet Creator has buttons on each side of the type to go to the previous or next one.',
 			'The game does less work while you’re landed. The stars behind the landing screen hold still, so your graphics card gets a break there.',

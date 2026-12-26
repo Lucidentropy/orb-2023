@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { ClassValue } from 'svelte/elements';
 	import type { PilotHelmet } from '$lib/types/orbitalVelocity';
 	import { isCalm } from '../graphics';
@@ -12,10 +13,19 @@
 		live?: boolean;
 		/** Without the dark box behind it, for one that has a picture of its own there. */
 		bare?: boolean;
+		/** Turned to the other side. */
+		mirrored?: boolean;
 		class?: ClassValue;
 	}
 
-	let { helmet, label, live = false, bare = false, class: extra }: Props = $props();
+	let {
+		helmet,
+		label,
+		live = false,
+		bare = false,
+		mirrored = false,
+		class: extra
+	}: Props = $props();
 
 	const FRAME_MS = 1000 / 40;
 	/** How far the head turns and nods by itself, in radians. */
@@ -28,7 +38,12 @@
 	let canvas: HTMLCanvasElement;
 	let studio = $state.raw<HelmetStudio | null>(null);
 	let dragged = $state(false);
-	const pose = { ...PORTRAIT };
+	const side = untrack(() => (mirrored ? -1 : 1));
+	const pose = {
+		...PORTRAIT,
+		turn: PORTRAIT.turn * side,
+		headTurn: PORTRAIT.headTurn * side
+	};
 	let watching = { turn: 0, tilt: 0, until: 0 };
 
 	const limit = (value: number, most: number) => Math.max(-most, Math.min(most, value));

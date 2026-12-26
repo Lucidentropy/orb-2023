@@ -28,6 +28,8 @@
 
 <script lang="ts">
 	import type { AmmoId } from '$lib/data/orbitalVelocity/ammo';
+	import { cardsOf } from '$lib/data/orbitalVelocity/arcadian';
+	import { CARD_GAME, CARD_IDS } from '$lib/data/orbitalVelocity/arcadianCards';
 	import { ARTIFACT_IDS } from '$lib/data/orbitalVelocity/artifacts';
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { aboard, seatsOn } from '$lib/data/orbitalVelocity/crew';
@@ -53,6 +55,7 @@
 	} from '$lib/types/orbitalVelocity';
 	import AchievementsTab from './AchievementsTab.svelte';
 	import ArtifactsTab from './ArtifactsTab.svelte';
+	import CardsTab from './CardsTab.svelte';
 	import CareerTab from './CareerTab.svelte';
 	import CargoTab from './CargoTab.svelte';
 	import CrewTab from './CrewTab.svelte';
@@ -158,6 +161,7 @@
 		skills: 'Skills',
 		achievements: 'Achievements',
 		artifacts: 'Artifacts',
+		cards: CARD_GAME,
 		weapons: 'Weapons',
 		cargo: 'Cargo',
 		crew: 'Crew',
@@ -179,6 +183,7 @@
 		artifacts: holdings.artifacts.length
 			? `${holdings.artifacts.length}/${ARTIFACT_IDS.length}`
 			: '',
+		cards: `${Object.keys(cardsOf(holdings)).length}/${CARD_IDS.length}`,
 		crew: `${aboard(holdings.crew, ship.shipClass).length}/${seatsOn(ship.shipClass)}`,
 		escorts: escorts.length ? String(escorts.length) : '',
 		missions: holdings.missions.length ? `${holdings.missions.length}/${MISSIONS.most}` : '',
@@ -222,6 +227,8 @@
 					<AchievementsTab {pilot} {holdings} />
 				{:else if tab === 'artifacts'}
 					<ArtifactsTab {holdings} />
+				{:else if tab === 'cards'}
+					<CardsTab {holdings} />
 				{:else if tab === 'ship'}
 					<ShipTab {ship} {holdings} {now} {preview} />
 				{:else if tab === 'weapons'}
