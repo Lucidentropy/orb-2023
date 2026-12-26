@@ -15,6 +15,7 @@ export const CHANGELOG: Release[] = [
 			'You can always tell where other players are. A teal arrow at the edge of the screen has their name, title and how far away they are, and the radar has an arrow at its edge for anyone out of its reach.',
 			'Ships in space show just their name, without their size.',
 			'You can go by a title, like “the Feared”. Every achievement and milestone earns you one, 45 in all, and what you’ve already done counts. Pick yours on the Pilot page of your status (C).',
+			'If you have nothing targeted and a ship hits you, it becomes your target.',
 			'The FPS button at the top right shows your current FPS.',
 			'When you land, news about your missions shows in the middle of the view, over the planet or station, and fades out after a while.',
 			'The Puffin is a fishing boat now, with outriggers and a net on a drum. It’s built for space fish instead of water and chemicals, so 5 t of them takes 1 t of space, and up to 200 t fits: 2,000 fish.',

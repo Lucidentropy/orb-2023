@@ -81,7 +81,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Targeting',
-				'Tab picks the closest ship, and N picks the closest one that’s after you. What you have targeted shows at the side with its shield and hull.'
+				'Tab picks the closest ship, and N picks the closest one that’s after you. If you have no target, the first hostile ship to hit you becomes it. What you have targeted shows at the side with its shield and hull.'
 			],
 			[
 				'Power, rounds and heat',

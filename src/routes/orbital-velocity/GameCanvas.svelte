@@ -2788,6 +2788,14 @@
 		flares.add(hit, on);
 	}
 
+	/** Targets a ship that hit the own ship, if nothing is targeted yet. */
+	function aimBack(id: string) {
+		if (target || targetShip || targetCrate) return;
+		if (!combat.isHostile(id) || combat.downOf(id) || unseen(id)) return;
+		const ship = shown.find(([other]) => other === id)?.[1];
+		if (ship && canTarget(ship)) aimAtShip(id);
+	}
+
 	/** Shows where shots landed. `own` ones count toward the pilot's record. */
 	function showHits(hits: ShotHit[], own = false) {
 		for (const hit of hits) {
@@ -2835,7 +2843,10 @@
 					me.vy += Math.cos(hit.angle) * pull;
 				}
 				if (quiet) continue;
-				if (hit.by) sawFight();
+				if (hit.by) {
+					sawFight();
+					aimBack(hit.by);
+				}
 				if (on === 'shield') ships.hitShield(myId, me, x - me.x, y - me.y, 0.5 + share / 2, weapon);
 				showImpact(effects, hit, on);
 				flares.add(hit, on);
