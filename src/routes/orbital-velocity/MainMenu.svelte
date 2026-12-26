@@ -73,6 +73,25 @@
 		changes
 	}: Props = $props();
 
+	/** By label, what each view size does and its icon: solid where the game is, in the outline of a screen. */
+	const VIEW_LOOKS: Record<string, { title: string; outline: string; game: string }> = {
+		Small: {
+			title: 'A small view, with the page around it',
+			outline: 'M1.5 2.5h13v11h-13z',
+			game: 'M5 6h6v4H5z'
+		},
+		Screen: {
+			title: 'Fill the browser window',
+			outline: 'M1.5 2.5h13v11h-13z',
+			game: 'M3.5 6h9v5.5h-9z'
+		},
+		Full: {
+			title: 'Fill the whole screen',
+			outline: 'M1.5 5.5v-3h3M11.5 2.5h3v3M14.5 10.5v3h-3M4.5 13.5h-3v-3',
+			game: 'M3.5 4.5h9v7h-9z'
+		}
+	};
+
 	/** Tells the play server, which never refreshes by itself, from the usual dev server. */
 	const edition = $derived.by(() => {
 		if (!['localhost', '127.0.0.1', '[::1]'].includes(page.url.hostname)) return null;
@@ -452,20 +471,29 @@
 	</div>
 	<div
 		class={[
-			'absolute top-3 right-4 z-2 flex items-center gap-1 transition-opacity duration-200',
+			'absolute top-3 right-4 z-2 flex gap-2 transition-opacity duration-200',
 			zoomed && 'pointer-events-none opacity-0'
 		]}
-		role="group"
-		aria-label="View"
 	>
-		<span class="game-text mr-1 text-orb-muted">View</span>
-		{#each view as { label, on, pick } (label)}
-			<button class="choice game-text" class:on aria-pressed={on} onclick={pick}>{label}</button>
-		{/each}
+		<div class="game-segmented font-display" role="group" aria-label="View size">
+			{#each view as { label, on, pick } (label)}
+				{@const { title, outline, game } = VIEW_LOOKS[label]}
+				<button class="game-btn-filter" aria-label={label} aria-pressed={on} {title} onclick={pick}>
+					<svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+						<path d={outline} stroke="currentColor" />
+						<path d={game} fill="currentColor" />
+					</svg>
+					<span class="view-label">{label}</span>
+				</button>
+			{/each}
+		</div>
 		{#if header}
 			{@const label = header.hidden ? 'Show header' : 'Hide header'}
 			<button
-				class={['choice game-text ml-1', !header.hidden && 'hidden md:block']}
+				class={[
+					'game-btn-secondary game-btn-icon game-btn-small',
+					header.hidden ? 'inline-flex' : 'hidden md:inline-flex'
+				]}
 				aria-label={label}
 				title={label}
 				onclick={header.toggle}><span aria-hidden="true">{header.hidden ? '▼' : '▲'}</span></button
@@ -868,6 +896,10 @@
 		color: white;
 	}
 
+	.view-label {
+		display: none;
+	}
+
 	.calm .outer {
 		animation: none;
 	}
@@ -880,6 +912,12 @@
 	@keyframes circle {
 		to {
 			transform: rotate(1turn);
+		}
+	}
+
+	@container (width >= 40rem) {
+		.view-label {
+			display: inline;
 		}
 	}
 

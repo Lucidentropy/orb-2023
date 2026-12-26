@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.68',
+		date: '2026-12-26',
+		changes: [
+			'The view size buttons on the title screen and in the menu have icons and match the rest of the game’s buttons.'
+		]
+	},
+	{
 		version: 'v0.004.67',
 		date: '2026-12-25',
 		changes: [
