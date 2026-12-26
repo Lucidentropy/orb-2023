@@ -5,8 +5,16 @@ import { SHIPS } from './ships';
 /** What a path's ships are compared by. */
 export type PathFact = 'cargo' | 'passengers' | 'jumps' | 'speed' | 'guns' | 'armor';
 
+export type ShipPathId =
+	| 'miner'
+	| 'trader'
+	| 'bounty-hunter'
+	| 'smuggler'
+	| 'explorer'
+	| 'passengers';
+
 export interface ShipPath {
-	id: string;
+	id: ShipPathId;
 	name: string;
 	about: string;
 	facts: PathFact[];

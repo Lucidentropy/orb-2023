@@ -1,5 +1,6 @@
 <script module lang="ts">
-	import type { ShipClassId } from '$lib/types/orbitalVelocity';
+	import type { ShipPathId } from '$lib/data/orbitalVelocity/shipPaths';
+	import type { ShipClassId, ShipFit, TestShip } from '$lib/types/orbitalVelocity';
 
 	/** Something to do with the pilot's ships at a yard. */
 	export type HangarChange =
@@ -7,6 +8,17 @@
 		| { fly: string }
 		| { sell: string }
 		| { rename: string; name: string };
+
+	/** What testers can do beyond picking a ship of any class. */
+	export interface ShipTests {
+		onpick: (test: TestShip, fit: ShipFit) => void;
+		/** Whether Space fires every weapon in the game in turn, one each time it's held. */
+		cycling: boolean;
+		oncycle: (on: boolean) => void;
+	}
+
+	/** Which ships were shown last, kept while the window is closed. */
+	const last = $state<{ tests: boolean; kind: ShipPathId | 'all' }>({ tests: true, kind: 'all' });
 </script>
 
 <script lang="ts">
@@ -40,6 +52,9 @@
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import { systemOf } from '$lib/data/orbitalVelocity/goods';
 	import { classesNamed } from '$lib/data/orbitalVelocity/systemClasses';
+	import { SHIP_KINDS } from '$lib/data/orbitalVelocity/shipKinds';
+	import { SHIP_PATHS } from '$lib/data/orbitalVelocity/shipPaths';
+	import { TEST_SHIPS, testShipFit } from '$lib/data/orbitalVelocity/testShips';
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import type {
 		PilotHoldings,
@@ -59,6 +74,7 @@
 	import Segmented from './ui/Segmented.svelte';
 	import ShowRail from './ui/ShowRail.svelte';
 	import ShowStage from './ui/ShowStage.svelte';
+	import Toggle from './ui/Toggle.svelte';
 	import TuneTabs from './ui/TuneTabs.svelte';
 
 	/** The share of its picture's size that `preview` makes a ship's length. */
@@ -91,6 +107,8 @@
 		onswap: (id: ShipClassId) => void;
 		/** Buys a ship and keeps the pilot's own at this yard, flies or sells one that's kept here, or names one. */
 		onhangar?: (change: HangarChange) => void;
+		/** Adds the test ships, for those who may fly them. */
+		tests?: ShipTests;
 	}
 
 	let {
@@ -101,7 +119,8 @@
 		freeShops = false,
 		preview,
 		onswap,
-		onhangar
+		onhangar,
+		tests
 	}: Props = $props();
 
 	const every = Object.values(SHIPS);
@@ -119,9 +138,18 @@
 	);
 	let makers = $derived([...new Set(sold.map(({ maker }) => maker))]);
 
-	/** The maker whose ships are shown, or null for everyone's. */
+	/** The maker whose ships are shown, whatever kind they are, or null for everyone's. */
 	let from = $state<ShipMakerId | null>(null);
-	let ships = $derived(sold.filter(({ maker }) => !from || maker === from));
+	let classes = $derived(
+		tests && last.tests ? TEST_SHIPS.map(({ shipClass }) => shipClass) : sold.map(({ id }) => id)
+	);
+	/** The kinds of ship there are to pick from here. */
+	let kinds = $derived(
+		SHIP_PATHS.filter(({ id }) => classes.some((ship) => SHIP_KINDS[ship].includes(id)))
+	);
+	let kind = $derived(kinds.some(({ id }) => id === last.kind) ? last.kind : 'all');
+	const ofKind = (ship: ShipClassId) => kind === 'all' || SHIP_KINDS[ship].includes(kind);
+	let ships = $derived(sold.filter(({ id, maker }) => (from ? maker === from : ofKind(id))));
 
 	/** One of the pilot's ships: the one they fly, or one `stored` at a yard. */
 	interface Owned {
@@ -149,6 +177,19 @@
 	let kept = $derived(
 		showing === 'yours' ? (owned.find(({ id }) => id === keptId) ?? owned[0]) : null
 	);
+	const testShips = TEST_SHIPS.map((test) => ({ ...test, fit: testShipFit(test) }));
+	let testShipsShown = $derived(testShips.filter(({ shipClass }) => ofKind(shipClass)));
+	const flying = ({ shipClass, fit }: (typeof testShips)[number]) =>
+		!!fit &&
+		own.shipClass === shipClass &&
+		JSON.stringify([own.mounts, own.outfits]) === JSON.stringify([fit.mounts, fit.outfits]);
+	let testId = $state(testShips.find(flying)?.id);
+	/** The test ship that's shown, or null while other ships are. */
+	let tested = $derived(
+		tests && last.tests
+			? (testShipsShown.find(({ id }) => id === testId) ?? testShipsShown[0])
+			: null
+	);
 	/** The kept ship that the pilot has asked to sell, until they say they mean it. */
 	let selling = $state<string | null>(null);
 
@@ -157,8 +198,8 @@
 
 	let chosen = $state<ShipClassId | null>(null);
 	let ship = $derived(
-		kept
-			? SHIPS[kept.ship.shipClass]
+		kept || tested
+			? SHIPS[kept?.ship.shipClass ?? tested!.shipClass]
 			: (ships.find(({ id }) => id === chosen) ??
 					ships.find(({ id }) => id !== current && shipPrice(id) >= shipPrice(current)) ??
 					ships.find(({ id }) => id !== current) ??
@@ -189,7 +230,7 @@
 		!!port && stored.port === port.id && stored.system === systemOf(port)?.id;
 
 	/** What a ship is fitted with, each thing once with how many there are. */
-	function fittings({ mounts, outfits }: SavedShip): string {
+	function fittings({ mounts, outfits }: ShipFit): string {
 		const counts = new Map<string, number>();
 		for (const id of [...mounts, ...outfits])
 			if (id) counts.set(OUTFITS[id].name, (counts.get(OUTFITS[id].name) ?? 0) + 1);
@@ -233,7 +274,7 @@
 
 	const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
 
-	let mine = $derived(kept ? !kept.stored : ship?.id === current);
+	let mine = $derived(kept ? !kept.stored : tested ? flying(tested) : ship?.id === current);
 	let page = $state<(typeof PAGES)[number][0]>('specs');
 	/** The description's paragraphs. The first is all the specs page has room for. */
 	let story = $derived(ship ? ship.description.split(/\n{2,}/) : []);
@@ -274,6 +315,11 @@
 		renaming = null;
 		if (kept) {
 			keptId = owned[(owned.indexOf(kept) + by + owned.length) % owned.length].id;
+			return;
+		}
+		if (tested) {
+			const at = testShipsShown.indexOf(tested) + by + testShipsShown.length;
+			testId = testShipsShown[at % testShipsShown.length].id;
 			return;
 		}
 		const at = ships.indexOf(ship);
@@ -361,6 +407,18 @@
 				onpick={(id) => (showing = id)}
 			/>
 		</div>
+	{:else if tests}
+		<div class="shrink-0">
+			<Segmented
+				label="Which ships"
+				options={[
+					{ id: 'tests', label: 'Test ships' },
+					{ id: 'all', label: 'All ships' }
+				]}
+				value={last.tests ? 'tests' : 'all'}
+				onpick={(id) => (last.tests = id === 'tests')}
+			/>
+		</div>
 	{/if}
 {/snippet}
 
@@ -379,11 +437,21 @@
 		class="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 max-lg:overflow-y-auto sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[minmax(0,1fr)]"
 	>
 		<div class="flex min-w-0 flex-col gap-3 lg:min-h-0">
-			{#if port || makers.length > 1}
+			{#if port || tests || makers.length > 1}
 				<div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
 					{@render modes()}
-					{#if !kept && makers.length > 1}
+					{#if !kept && !tested && from}
 						{@render brands()}
+					{:else if !kept && kinds.length > 1}
+						<Segmented
+							label="Kind of ship"
+							options={[
+								{ id: 'all', label: `All ${classes.length}` },
+								...kinds.map(({ id, name }) => ({ id, label: name }))
+							]}
+							value={kind}
+							onpick={(id) => (last.kind = id)}
+						/>
 					{/if}
 				</div>
 			{/if}
@@ -408,7 +476,20 @@
 						<div class="min-w-0">
 							<p class="game-kicker m-0 flex items-center gap-2">
 								<MakerMark maker={ship.maker} />
-								{maker.name}{yoursShown?.ship.name ? ` ${ship.name}` : ''}
+								{#if !kept && !tested && makers.length > 1}
+									<button
+										class="ship-name maker-name"
+										title={from ? 'Show every maker’s ships' : 'Show only their ships'}
+										aria-pressed={!!from}
+										onclick={() => {
+											chosen = ship.id;
+											from = from ? null : ship.maker;
+										}}>{maker.name}</button
+									>
+								{:else}
+									{maker.name}
+								{/if}
+								{yoursShown?.ship.name || tested ? ship.name : ''}
 							</p>
 							{#if yoursShown && renaming?.id === yoursShown.id}
 								<form class="pointer-events-auto flex flex-wrap gap-2" onsubmit={rename}>
@@ -442,7 +523,7 @@
 									</button>
 								</h3>
 							{:else}
-								<h3 class="game-title">{ship.name}</h3>
+								<h3 class="game-title">{tested?.name ?? ship.name}</h3>
 							{/if}
 						</div>
 					</div>
@@ -462,7 +543,7 @@
 						{/if}
 					</div>
 				</div>
-				{#if (kept ? owned : ships).length > 1}
+				{#if (kept ? owned : tested ? testShipsShown : ships).length > 1}
 					<button
 						class="game-btn-secondary game-btn-icon absolute! top-1/2 left-3"
 						aria-label="Previous ship"
@@ -513,6 +594,19 @@
 						{/if}
 					{/snippet}
 				</ShowRail>
+			{:else if tested}
+				<ShowRail
+					items={testShipsShown}
+					picked={tested.id}
+					label="Test ships"
+					tag={({ shipClass }) => `Class ${sizeClassOf(SHIPS[shipClass]).letter}`}
+					onpick={({ id }) => (testId = id)}
+					image={({ shipClass }) => shipPicture(shipClass)}
+				>
+					{#snippet note(option)}
+						{flying(option) ? 'Your ship' : SHIPS[option.shipClass].name}
+					{/snippet}
+				</ShowRail>
 			{:else}
 				<ShowRail
 					items={ships}
@@ -538,7 +632,13 @@
 			<TuneTabs tabs={PAGES} bind:tab={page} label="About the {ship.name}" sticky={false} />
 			<div class="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-2">
 				{#if page === 'specs'}
-					<p class="m-0 line-clamp-3 shrink-0 text-orb-highlight">{story[0]}</p>
+					<p class="m-0 line-clamp-3 shrink-0 text-orb-highlight">
+						{tested?.purpose ?? story[0]}
+					</p>
+					{#if tested?.fit}
+						<h4 class="game-heading">Fitted with</h4>
+						<p class="m-0 text-orb-muted">{fittings(tested.fit)}</p>
+					{/if}
 					<h4 class="game-heading">Flight</h4>
 					<Gauges gauges={flight} />
 					<h4 class="game-heading">Protection</h4>
@@ -650,6 +750,19 @@
 							Your {yours} stays at this yard, and what’s in its hold comes with you.
 						</p>
 					{/if}
+				{:else if tests && tested}
+					{@const { fit } = tested}
+					<p class="m-0 text-orb-muted">
+						{fit
+							? 'It replaces your ship and everything on it.'
+							: 'What it’s fitted with doesn’t fit on its ship.'}
+					</p>
+					<button
+						class="game-btn-primary"
+						disabled={!fit}
+						onclick={() => fit && tests.onpick(tested, fit)}
+						>Fly the {tested.name.toLowerCase()}</button
+					>
 				{:else if !port}
 					<p class="m-0 text-orb-muted">It replaces your ship and everything on it.</p>
 					<button class="game-btn-primary" onclick={buy}>Fly the {ship.name.toLowerCase()}</button>
@@ -731,6 +844,20 @@
 						{/if}
 					</p>
 				{/if}
+				{#if tests && tested}
+					<div>
+						<Toggle
+							kind="switch"
+							label="Weapon cycler"
+							checked={tests.cycling}
+							onchange={tests.oncycle}
+						/>
+						<p class="m-0 text-sm text-orb-subtle">
+							Space fires one weapon from your first gun, and letting go puts on the next, through
+							every weapon and launcher in the game.
+						</p>
+					</div>
+				{/if}
 			</div>
 		</div>
 	</div>
@@ -750,6 +877,10 @@
 		color: inherit;
 		text-shadow: inherit;
 		cursor: text;
+	}
+
+	.maker-name {
+		cursor: pointer;
 	}
 
 	.ship-name:hover,

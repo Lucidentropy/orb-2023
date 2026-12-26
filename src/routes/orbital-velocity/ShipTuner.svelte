@@ -25,7 +25,6 @@
 	} from '$lib/data/orbitalVelocity/shipTuning';
 	import { CARGO_GROUPS, isCargoGroup } from '$lib/data/orbitalVelocity/cargoGroups';
 	import type { NumberControl } from '$lib/data/orbitalVelocity/tuning';
-	import type { Snippet } from 'svelte';
 	import type { FactionId } from '$lib/types/orbitalVelocity';
 	import { randomShipLook } from './randomize';
 	import { saveTuning } from './saveTuning';
@@ -47,8 +46,6 @@
 		onfaction: (id: FactionId | null) => void;
 		/** Shown in the Codex rather than at the side of the game. */
 		inline?: boolean;
-		/** The test ships, shown in a tab of their own. */
-		tests?: Snippet;
 		onclose?: () => void;
 	}
 
@@ -60,20 +57,17 @@
 		faction,
 		onfaction,
 		inline = false,
-		tests,
 		onclose
 	}: Props = $props();
 
 	const keysOf = <T extends object>(record: T) => Object.keys(record) as (keyof T)[];
 
-	let tab = $state<keyof ShipTuning | 'tests'>('stats');
+	let tab = $state<keyof ShipTuning>('stats');
 	let burn = $state(true);
 	let current = $derived(tuned(shipClass));
 	let changed = $derived(JSON.stringify(current) !== JSON.stringify(saved[shipClass]));
 	/** Reset only changes the open tab. */
-	let resettable = $derived(
-		tab !== 'tests' && JSON.stringify(current[tab]) !== JSON.stringify(saved[shipClass][tab])
-	);
+	let resettable = $derived(JSON.stringify(current[tab]) !== JSON.stringify(saved[shipClass][tab]));
 
 	$effect(() => {
 		onburn(tab === 'exhaust' && burn);
@@ -124,14 +118,11 @@
 	{changed}
 	{resettable}
 	onsave={save}
-	onreset={() => {
-		if (tab !== 'tests') set(tab, $state.snapshot(saved[shipClass][tab]) as ShipTuning[typeof tab]);
-	}}
+	onreset={() => set(tab, $state.snapshot(saved[shipClass][tab]) as ShipTuning[typeof tab])}
 	onrandomize={tab === 'look' ? () => set('look', randomShipLook(SHIPS[shipClass])) : undefined}
 >
 	<TuneTabs
 		tabs={[
-			...(tests ? [['tests', 'Tests'] as const] : []),
 			['stats', 'Ship'],
 			['exhaust', 'Engines'],
 			['look', 'Visual'],
@@ -140,9 +131,7 @@
 		]}
 		bind:tab
 	/>
-	{#if tab === 'tests'}
-		{@render tests?.()}
-	{:else if tab === 'stats'}
+	{#if tab === 'stats'}
 		{@render sliders('stats', STAT_NUMBERS)}
 	{:else if tab === 'exhaust'}
 		<label class="game-check text-white">

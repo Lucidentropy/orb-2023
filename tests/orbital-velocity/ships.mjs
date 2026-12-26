@@ -16,6 +16,7 @@ const shipData = await data('ships');
 const { SHIPS } = shipData;
 const { FLEETS } = await data('traffic');
 const { SHIP_PATHS } = await data('shipPaths');
+const { SHIP_KINDS } = await data('shipKinds');
 const { readShipTuning } = await data('shipTuning');
 const { readOptions, DEFAULT_OPTIONS, PRESETS } = await data('options');
 const {
@@ -67,6 +68,12 @@ test('Suggested paths start in the first ship and go up in price through ships t
 			if (at) assert.ok(shipPrice(ship) > shipPrice(classes[at - 1]), `${id}: ${ship}`);
 		}
 	}
+});
+
+test('Every ship suits a path, and those on a path are listed under it', () => {
+	for (const id of Object.keys(SHIPS)) assert.ok(SHIP_KINDS[id]?.length, id);
+	for (const { id, ships } of SHIP_PATHS)
+		for (const [ship] of ships) assert.ok(SHIP_KINDS[ship].includes(id), `${id}: ${ship}`);
 });
 
 test('Every ship has a place on its model for each gun and turret it can carry', () => {

@@ -21,7 +21,6 @@ export const TOOLS = {
 	interface: () => import('./InterfaceGuide.svelte'),
 	sandbox: () => import('./SandboxPanel.svelte'),
 	system: () => import('./EditSystem.svelte'),
-	tests: () => import('./TestShips.svelte'),
 	tuner: () => import('./ShipTuner.svelte')
 };
 

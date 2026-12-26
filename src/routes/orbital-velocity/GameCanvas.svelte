@@ -723,7 +723,6 @@
 		| 'outfitting'
 		| 'helmets'
 		| 'ship'
-		| 'tests'
 		| 'system'
 		| 'hail'
 		| 'report'
@@ -3697,7 +3696,7 @@
 				label: 'Tester',
 				icon: RADIAL_ICONS.flask,
 				items: [
-					{ label: 'Change ship', icon: RADIAL_ICONS.ship, action: () => togglePanel('tests') },
+					{ label: 'Change ship', icon: RADIAL_ICONS.ship, action: () => togglePanel('shipyard') },
 					giftItem('test'),
 					{
 						label: 'Reset factions',
@@ -5368,7 +5367,7 @@
 	/** Whether the port covers the view, so only the sky has to be drawn. */
 	function coversSpace(): boolean {
 		const down = shipScale <= 0.01 || sendsShuttle(SHIPS[shipClass]);
-		const editing = panel === 'system' || panel === 'ship' || panel === 'tests';
+		const editing = panel === 'system' || panel === 'ship';
 		return !!port && down && !editing && loading === null && !snapWanted;
 	}
 
@@ -8459,22 +8458,8 @@
 				onrelease={focusGame}
 				onclose={() => press(() => togglePanel('options'))}
 			/>
-		{:else if panel === 'ship' || panel === 'tests'}
-			{#snippet testShips()}
-				<Late load={TOOLS.tests}>
-					{#snippet children(TestShips)}
-						<TestShips
-							ship={ownShip}
-							onpick={flyTestShip}
-							alone={panel === 'tests'}
-							{cycling}
-							oncycle={setCycling}
-							onclose={() => press(() => (panel = null))}
-						/>
-					{/snippet}
-				</Late>
-			{/snippet}
-			{#if panel === 'ship' && rights.edit}
+		{:else if panel === 'ship'}
+			{#if rights.edit}
 				<Late load={TOOLS.tuner}>
 					{#snippet children(ShipTuner)}
 						<ShipTuner
@@ -8484,13 +8469,10 @@
 							onburn={(on) => (showBurning = on)}
 							faction={triedFaction}
 							onfaction={(id) => (triedFaction = id)}
-							tests={testShips}
 							onclose={() => press(() => (panel = null))}
 						/>
 					{/snippet}
 				</Late>
-			{:else if panel === 'tests' && rights.test}
-				{@render testShips()}
 			{/if}
 		{:else if panel === 'sandbox'}
 			<Late load={TOOLS.sandbox} onclose={() => press(toggleSandbox)}>
@@ -8525,13 +8507,13 @@
 					/>
 				{/snippet}
 			</Late>
-		{:else if panel === 'shipyard'}
+		{:else if panel === 'shipyard' && rights.test}
 			<GameWindow
 				title="Change ship"
-				kicker="Sandbox"
+				kicker={sandbox ? 'Sandbox' : 'Tester'}
 				size="full"
 				flush
-				onclose={() => press(() => (panel = 'sandbox'))}
+				onclose={() => press(() => (panel = null))}
 			>
 				<Late load={SCREENS.shipyard}>
 					{#snippet children(Shipyard)}
@@ -8541,7 +8523,18 @@
 							own={ownShip}
 							{holdings}
 							preview={drawPreview}
-							onswap={(id) => swapShip(id, true)}
+							onswap={(id) => {
+								swapShip(id, true);
+								press(() => (panel = null));
+							}}
+							tests={{
+								onpick: (test, fit) => {
+									flyTestShip(test, fit);
+									press(() => (panel = null));
+								},
+								cycling,
+								oncycle: setCycling
+							}}
 						/>
 					{/snippet}
 				</Late>
@@ -8703,7 +8696,7 @@
 								ship={ownShip}
 								view={portView}
 								ready={loading === null}
-								aside={panel === 'system' || panel === 'ship' || panel === 'tests'}
+								aside={panel === 'system' || panel === 'ship'}
 								covered={!!panel || mapOpen || !!eventShown}
 								portrait={(ctx, ...framing) => scene.portrait(ctx, here, ...framing)}
 								preview={drawPreview}

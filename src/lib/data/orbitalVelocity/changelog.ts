@@ -41,7 +41,9 @@ export const CHANGELOG: Release[] = [
 			'The list of notes shows the date you got each one and how many days ago that was.',
 			'The map shows how many of your notes mention a system or one of its ports, letters and hails included. Click the system to read them.',
 			'Black holes bend the light, so places near one aren’t where they seem. The map and the welcome message say so now. The radar has it right, and a nav computer can fly you there and land.',
-			'Mission boards have searches: a ship’s cat, a missing captain, a stolen fiddle or a prize winner to find. They go on for many jumps and nothing is marked on the map. You get a clue about the next port, and landing there gets you another, until you find what you’re after and get paid.'
+			'Mission boards have searches: a ship’s cat, a missing captain, a stolen fiddle or a prize winner to find. They go on for many jumps and nothing is marked on the map. You get a clue about the next port, and landing there gets you another, until you find what you’re after and get paid.',
+			'For testers, Change ship in the Q menu is the same screen as the shipyard now. It opens on the test ships, and every other ship is behind a button.',
+			'Shipyards sort their ships by what they’re good for, with a button for each of the suggested paths: miner, trader, bounty hunter, smuggler, explorer and passenger pilot. Click the maker’s name over a ship to see everything they build.'
 		]
 	},
 	{
