@@ -118,8 +118,14 @@
 		pointer-events: none;
 	}
 
+	/* Goes on under the buttons at the bottom of the game, which stay in front of it. */
 	.scrim {
+		bottom: calc(-1 * var(--game-foot, 0px));
 		background: var(--game-scrim);
+	}
+
+	:global(.game-ui:has(.game-window-layer) > .game-foot) {
+		z-index: 31;
 	}
 
 	.window {

@@ -209,6 +209,11 @@ export class SpaceBackdrop {
 		this.readyAt = performance.now();
 	}
 
+	/** Whether it has finished fading in. */
+	get shown(): boolean {
+		return this.readyAt !== null && performance.now() - this.readyAt >= FADE_MS;
+	}
+
 	skipFade(): void {
 		if (this.readyAt !== null) this.readyAt -= FADE_MS;
 	}

@@ -1,12 +1,6 @@
 
 <svelte:head>
 	<style lang="scss">
-		footer {
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-		}
-
 		.tagline {
 			display: flex;
 			align-items: center;

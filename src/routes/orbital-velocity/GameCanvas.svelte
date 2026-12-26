@@ -7537,6 +7537,10 @@
 		let last = performance.now();
 		/** When the next frame may be drawn, if the frame rate is limited. */
 		let due = 0;
+		/** What the sky kept while landed was drawn for, or empty without one. */
+		let keptSky = '';
+		/** There's nothing but that sky on the canvas. */
+		let onlySky = false;
 		let lastSent = 0;
 		let sentThrust = false;
 		let sentRetro = false;
@@ -7663,7 +7667,14 @@
 				canvas.width = columns;
 				canvas.height = rows;
 			}
-			stage.begin(dpr);
+			const inPort = coversSpace();
+			const still = inPort && scene.skyShown;
+			const sky = still ? JSON.stringify([system.id, columns, rows, graphics]) : '';
+			const kept = still && sky === keptSky;
+			const unchanged = kept && onlySky && !showroom.now;
+			keptSky = sky;
+			onlySky = still && !showroom.now;
+			if (!unchanged) stage.begin(dpr);
 			const sharp = window.devicePixelRatio || 1;
 			const [across, down] = [Math.round(w * sharp), Math.round(h * sharp)];
 			if (overlay.width !== across || overlay.height !== down) {
@@ -7675,9 +7686,13 @@
 			const [viewX, viewY] = [eye().x + shift.x, eye().y + shift.y];
 			const rush = jump?.rush ?? { x: 0, y: 0 };
 			const near = zoom.now;
-			const inPort = coversSpace();
 			let rocks = inHyperspace || inPort ? 0 : scene.draw(viewX, viewY, w, h, rush, near);
-			if (inPort) scene.drawSky(viewX, viewY, w, h);
+			if (!inPort) stage.forget();
+			else if (kept && !unchanged) stage.putBack();
+			else if (!kept) {
+				scene.drawSky(viewX, viewY, w, h);
+				if (still) stage.keep();
+			}
 			if (!inHyperspace && !inPort && probes?.busy)
 				stage.within(() => {
 					stage.zoom(near);
@@ -7929,7 +7944,7 @@
 				if (run && !inPort) drawShuttle(id, run, ship, paintOf(id), cx, cy, zoomed);
 				if (run && time.now() - run.at > SHUTTLE_SECONDS * 1000) otherShuttles.delete(id);
 			}
-			if (shuttle) drawShuttle(myId, shuttle, me, ownPaint(), cx, cy, zoomed);
+			if (shuttle && !inPort) drawShuttle(myId, shuttle, me, ownPaint(), cx, cy, zoomed);
 			if (death?.pod && !inPort) drawPod(death.pod, cx, cy, zoomed);
 			// Over the ship, so that they can be seen leaving the barrels.
 			if (!covered && !port)
@@ -8152,6 +8167,7 @@
 				: 'relative h-full'
 	]}
 	style:height={boxed ? `calc(max(65vh, 20rem) + ${barHeight}px)` : null}
+	style:--game-foot={boxed ? null : `${barHeight}px`}
 >
 	<div
 		class={[
@@ -8819,7 +8835,7 @@
 		inert={menuOpen || !!eventShown}
 		class={[
 			menuOpen && (boxed ? 'invisible' : 'hidden'),
-			'pointer-events-none relative flex flex-wrap items-center justify-between gap-2 text-sm *:pointer-events-auto',
+			'game-foot pointer-events-none relative flex flex-wrap items-center justify-between gap-2 text-sm *:pointer-events-auto',
 			boxed ? 'pt-2' : 'bg-linear-to-t from-black/80 to-transparent px-3 pt-4 pb-2'
 		]}
 	>

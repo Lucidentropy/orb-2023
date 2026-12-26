@@ -54,6 +54,12 @@ interface Workbench {
 	buffers: WebGLRenderbuffer[];
 }
 
+interface Copy {
+	texture: WebGLTexture;
+	width: number;
+	height: number;
+}
+
 /** Pixels for each unit, where the units start from in pixels, and how solid things are. */
 interface View {
 	scale: number;
@@ -108,7 +114,8 @@ export class Stage {
 	private white: WebGLTexture | null = null;
 	/** The only part of the canvas that's drawn on for now: its left, bottom, width and height in pixels. */
 	private clip: [number, number, number, number] | null = null;
-	private behind: { texture: WebGLTexture; width: number; height: number } | null = null;
+	private behind: Copy | null = null;
+	private kept: Copy | null = null;
 
 	/** Returns null where there's no WebGL 2. The canvas is hidden then or once it's lost, as some browsers paint a white one. */
 	static create(canvas: HTMLCanvasElement, alpha = false): Stage | null {
@@ -417,17 +424,44 @@ export class Stage {
 
 	/** A copy of everything on the stage so far, for things that bend what's behind them. */
 	copy(): WebGLTexture {
+		this.behind = this.copyTo(this.behind);
+		return this.behind.texture;
+	}
+
+	/** Copies the stage into `old`, or into a new one if that has another size. */
+	private copyTo(old: Copy | null): Copy {
 		const { gl, width, height } = this;
-		if (this.behind?.width !== width || this.behind.height !== height) {
-			if (this.behind) gl.deleteTexture(this.behind.texture);
+		let copy = old;
+		if (copy?.width !== width || copy.height !== height) {
+			if (copy) gl.deleteTexture(copy.texture);
 			const { texture, framebuffer } = textureTarget(gl, width, height, gl.RGB8);
 			gl.deleteFramebuffer(framebuffer);
-			this.behind = { texture, width, height };
+			copy = { texture, width, height };
 		}
 		this.startFull();
-		gl.bindTexture(gl.TEXTURE_2D, this.behind.texture);
+		gl.bindTexture(gl.TEXTURE_2D, copy.texture);
 		gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-		return this.behind.texture;
+		return copy;
+	}
+
+	/** Keeps a copy of everything on the stage so far, for `putBack` in later frames. */
+	keep(): void {
+		this.kept = this.copyTo(this.kept);
+	}
+
+	putBack(): void {
+		const { kept } = this;
+		if (!kept) return;
+		this.within(() => {
+			this.view = { scale: 1, left: 0, top: 0, alpha: 1 };
+			this.put(kept.texture, 0, 0, kept.width, kept.height);
+		});
+	}
+
+	/** Lets go of what `keep` kept. */
+	forget(): void {
+		if (this.kept) this.gl.deleteTexture(this.kept.texture);
+		this.kept = null;
 	}
 
 	/** Draws something out of sight, then puts it on a 2D canvas, at the scale that has. */

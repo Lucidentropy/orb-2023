@@ -199,6 +199,11 @@ export class SystemScene {
 		return rocks;
 	}
 
+	/** Whether the nebula and stars have finished fading in. */
+	get skyShown(): boolean {
+		return this.backdrop.shown;
+	}
+
 	/** Draws only the nebula and stars around (`x`, `y`). */
 	drawSky(x: number, y: number, w: number, h: number): void {
 		this.backdrop.draw(x, y, w, h, { x: 0, y: 0 });

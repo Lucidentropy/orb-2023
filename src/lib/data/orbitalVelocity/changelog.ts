@@ -12,6 +12,9 @@ export const CHANGELOG: Release[] = [
 		date: '2026-12-26',
 		changes: [
 			'The Planet Creator has buttons on each side of the type to go to the previous or next one.',
+			'The game does less work while you’re landed. The stars behind the landing screen hold still, so your graphics card gets a break there.',
+			'The strip with your name and the Status and Menu buttons is as dark as the rest of the view when a window is open. It used to have a visible edge across it.',
+			'In the Small view, the bar at the bottom of the landing screen and other windows is its normal height again, so the places to visit fit.',
 			'The Shuttle is the same size and flies the same, but it has a lot more on it: a cab you can see into, a roof rack, a sliding door, back doors, working lights and jets that fire when it turns.',
 			'The Shuttle doesn’t have a gun anymore. If yours had one fitted, it’s in storage at Orb Station. The easiest bounties and the first arena waves are other ships now.'
 		]
