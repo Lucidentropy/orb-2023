@@ -6,6 +6,7 @@ import { data, server, ship, storage } from './game.mjs';
 const { ACHIEVEMENTS, DEEDS, isDone, MILESTONES, progressOf, withDeeds } = await data('deeds');
 const { EARNED_HELMETS, HELMETS } = await data('helmets');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
+const { readTitle, titled, TITLES } = await data('titles');
 const { counted, RECORD_IDS, STANDING_LIMIT } = await data('record');
 const { SYSTEMS } = await data('systems/index');
 const { orbitalVelocity } = await server('orbitalVelocity');
@@ -195,5 +196,53 @@ describe('Milestones and achievements', () => {
 		} finally {
 			mock.timers.reset();
 		}
+	});
+	test('each earns a title of its own', () => {
+		assert.deepEqual(Object.keys(TITLES).sort(), Object.keys(DEEDS).sort());
+		assert.equal(new Set(Object.values(TITLES)).size, Object.keys(TITLES).length);
+		assert.equal(titled('Lucid', 'combat-rating'), 'Lucid the Feared');
+		assert.equal(titled('Lucid', 'hire-escorts'), 'Commander Lucid');
+		assert.equal(titled('$&', 'land'), '$& the Grounded');
+		for (const title of Object.values(TITLES)) assert.equal(title.split('<Pilot>').length, 2);
+		assert.equal(titled('Lucid', null), 'Lucid');
+		for (const bad of [undefined, null, 7, 'none', 'toString']) assert.equal(readTitle(bad), null);
+		assert.equal(readPilotSave({ ...start, title: undefined }).title, null);
+		assert.equal(readPilotSave({ ...start, title: 'land' }).title, 'land');
+	});
+	test('a pilot goes by a title they have earned, and others see it', async () => {
+		storage.reset();
+		const pilot = { id: 'one', name: 'One', connected: true, guest: false, rights: [] };
+		const sent = [];
+		const room = orbitalVelocity.createRoom({
+			players: new Map([[pilot.id, pilot]]),
+			send: (_, one) => sent.push(one),
+			sendAll() {}
+		});
+		storage.pilots.set(pilot.id, { ...start, landed: null, introduced: true, deeds: ['land'] });
+		room.join(pilot);
+		await setImmediate();
+		room.message(pilot, { type: 'ship', system: 'home', ...ship() });
+		const seen = () => {
+			room.message(pilot, { type: 'who' });
+			const listed = sent.at(-1).pilots.find(({ id }) => id === pilot.id).title;
+			room.connection(pilot);
+			const { ships } = sent.findLast(({ type }) => type === 'ships');
+			assert.equal(ships.find(({ id }) => id === pilot.id).title, listed);
+			return listed;
+		};
+		assert.equal(seen(), undefined);
+		room.message(pilot, { type: 'title', title: 'land' });
+		assert.equal(seen(), 'land');
+		for (const title of ['make-jumps', 'none', undefined]) {
+			room.message(pilot, { type: 'title', title });
+			assert.equal(seen(), 'land', 'one that is locked or unknown changes nothing');
+		}
+		room.leave(pilot);
+		assert.equal(storage.writes.at(-1).save.title, 'land');
+		room.join(pilot);
+		await setImmediate();
+		room.message(pilot, { type: 'title', title: null });
+		room.leave(pilot);
+		assert.equal(storage.writes.at(-1).save.title, null);
 	});
 });

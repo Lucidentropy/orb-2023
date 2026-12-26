@@ -55,6 +55,7 @@ import { COMPLAINTS } from './tours';
 import { portNamed } from './tribute';
 import { surveyedPlanet } from './survey';
 import { findSystem, STARTING_SYSTEM } from './systems';
+import { readTitle } from './titles';
 
 /** A ship straight from the shipyard. */
 export function newShip(shipClass: ShipClassId): SavedShip {
@@ -93,6 +94,7 @@ export const NEW_PILOT: PilotSave = {
 	talk: [],
 	helmet: null,
 	helmets: [],
+	title: null,
 	deeds: [],
 	runs: {},
 	visited: [STARTING_SYSTEM.id],
@@ -156,6 +158,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		talk: readTalk(value.talk),
 		helmet: readHelmet(value.helmet),
 		helmets: readEarned(value.helmets),
+		title: readTitle(value.title),
 		deeds: [],
 		runs: {},
 		visited: [],

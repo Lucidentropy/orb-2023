@@ -2,6 +2,7 @@
 	import { helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { findSystem } from '$lib/data/orbitalVelocity/systems';
+	import { titled } from '$lib/data/orbitalVelocity/titles';
 	import type { OnlinePilot } from '$lib/types/orbitalVelocity';
 	import GameWindow from './ui/GameWindow.svelte';
 	import HelmetView from './ui/HelmetView.svelte';
@@ -63,7 +64,7 @@
 							<div class="flex items-center gap-3">
 								<HelmetView helmet={helmetOf(pilot.helmet, pilot.name)} class="size-16 shrink-0" />
 								<span class="wrap-anywhere">
-									<span class="game-text text-white">{pilot.name}</span>
+									<span class="game-text text-white">{titled(pilot.name, pilot.title)}</span>
 									{#if pilot.id === myId}
 										<span class="text-sm text-orb-subtle">(you)</span>
 									{/if}

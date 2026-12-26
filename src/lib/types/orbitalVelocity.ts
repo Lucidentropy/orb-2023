@@ -311,6 +311,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'introduced'; job: boolean }
 	/** The pilot put on another helmet, or changed its colors. */
 	| { type: 'helmet'; helmet: PilotHelmet }
+	/** The pilot picked one of the titles they've earned, or none. */
+	| { type: 'title'; title: DeedId | null }
 	/** The pilot said which country they're from, or took it off again. */
 	| { type: 'country'; country: CountryId | null }
 	/** The pilot raised their country's flag for everyone in the system to see. */
@@ -586,6 +588,7 @@ export type PilotHoldings = Pick<
 	| 'talk'
 	| 'helmet'
 	| 'helmets'
+	| 'title'
 	| 'deeds'
 	| 'runs'
 	| 'visited'
@@ -741,6 +744,8 @@ export interface OnlinePilot {
 	sandbox?: boolean;
 	/** Left out until they've picked one. */
 	helmet?: PilotHelmet;
+	/** What earned the title they go by, if they do. */
+	title?: DeedId;
 }
 
 /** A country in the real world. */
@@ -975,6 +980,8 @@ export type OvShipsMessage = {
 		name?: string;
 		/** What a player calls their ship, if they've named it. */
 		shipName?: string;
+		/** What earned the title a player goes by, if they do. */
+		title?: DeedId;
 		faction?: FactionId;
 		pilot?: string;
 		plain?: boolean;
@@ -2345,6 +2352,8 @@ export interface PilotSave {
 	helmet: PilotHelmet | null;
 	/** The helmets the pilot has earned. They keep them whatever happens to their standing. */
 	helmets: HelmetId[];
+	/** The milestone or achievement whose title the pilot goes by, if any. */
+	title: DeedId | null;
 	/** The milestones and achievements the pilot has reached, for good. */
 	deeds: DeedId[];
 	/** How far along the pilot is with the achievements that are counted as they go. */

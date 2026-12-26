@@ -12,6 +12,7 @@ export const CHANGELOG: Release[] = [
 		date: '2026-12-25',
 		changes: [
 			'You can right-click anything in the target list (K) to hail it, board it, land there or fly there. Land and Dock are in the right-click menu without a nav computer too, for when you’re close enough.',
+			'You can go by a title, like “the Feared”. Every achievement and milestone earns you one, 45 in all, and what you’ve already done counts. Pick yours on the Pilot page of your status (C).',
 			'The FPS button at the top right shows your current FPS.',
 			'When you land, news about your missions shows in the middle of the view, over the planet or station, and fades out after a while.',
 			'The Puffin is a fishing boat now, with outriggers and a net on a drum. It’s built for space fish instead of water and chemicals, so 5 t of them takes 1 t of space, and up to 200 t fits: 2,000 fish.',

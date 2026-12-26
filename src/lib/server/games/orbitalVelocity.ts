@@ -41,7 +41,7 @@ import {
 	profitOn,
 	withFound
 } from '$lib/data/orbitalVelocity/crew';
-import { withDeeds } from '$lib/data/orbitalVelocity/deeds';
+import { DEEDS, isDone, withDeeds } from '$lib/data/orbitalVelocity/deeds';
 import { isLetter, LETTERS, newMail, withLetter, withMail } from '$lib/data/orbitalVelocity/mail';
 import { mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
@@ -153,6 +153,7 @@ import {
 	withMissionEvents
 } from '$lib/data/orbitalVelocity/storyEvents';
 import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
+import { readTitle } from '$lib/data/orbitalVelocity/titles';
 import { isTrader, Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
 import { Arena } from '$lib/server/games/ovArena';
@@ -539,11 +540,12 @@ export const orbitalVelocity = {
 
 		const shipsIn = (system: StarSystem): OvShipsMessage['ships'] => [
 			...inSystem(system).map(([id, { ship, at }]) => {
-				const own = accounts.get(id)?.save?.ship;
+				const { ship: own, title } = accounts.get(id)?.save ?? {};
 				const fight = fights.of(id);
 				return {
 					id,
 					...(own?.name ? { shipName: own.name } : {}),
+					...(title ? { title } : {}),
 					...(own && { fit: { mounts: own.mounts, outfits: own.outfits, editions: own.editions } }),
 					...(fight ? { fight } : {}),
 					...ship,
@@ -590,8 +592,8 @@ export const orbitalVelocity = {
 		const playing = (): OnlinePilot[] =>
 			[...room.players.values()].map(({ id, name }) => {
 				const pilot = pilots.get(id);
-				const helmet = accounts.get(id)?.save?.helmet;
-				const who = { id, name, ...(helmet ? { helmet } : {}) };
+				const { helmet, title } = accounts.get(id)?.save ?? {};
+				const who = { id, name, ...(helmet ? { helmet } : {}), ...(title ? { title } : {}) };
 				if (!pilot) return { ...who, at: null };
 				const { shipClass, landed, jumping } = pilot.ship;
 				return { ...who, at: { system: pilot.system?.id ?? null, shipClass, landed, jumping } };
@@ -657,6 +659,7 @@ export const orbitalVelocity = {
 			talk,
 			helmet,
 			helmets,
+			title,
 			deeds,
 			runs,
 			visited,
@@ -689,6 +692,7 @@ export const orbitalVelocity = {
 			talk,
 			helmet,
 			helmets,
+			title,
 			deeds,
 			runs,
 			visited,
@@ -2166,6 +2170,14 @@ export const orbitalVelocity = {
 					const helmet = readHelmet(update.helmet);
 					if (helmet && mayWear(helmet.id, account.save.helmets))
 						keep(player.id, account, { ...account.save, helmet });
+					return;
+				}
+				if (update.type === 'title') {
+					const title = readTitle(update.title);
+					if (title ? !isDone(DEEDS[title], account.save) : update.title !== null) return;
+					keep(player.id, account, { ...account.save, title });
+					const system = pilots.get(player.id)?.system;
+					if (system) changed.add(system);
 					return;
 				}
 				if (update.type === 'country') {

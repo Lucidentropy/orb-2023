@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DEEDS, progressOf } from '$lib/data/orbitalVelocity/deeds';
+	import { DEEDS, isDone, progressOf } from '$lib/data/orbitalVelocity/deeds';
 	import { COUNTRIES, COUNTRY_IDS } from '$lib/data/orbitalVelocity/flags';
 	import {
 		HELMET_COLORS,
@@ -8,8 +8,10 @@
 		mayWear,
 		PLAYER_HELMETS
 	} from '$lib/data/orbitalVelocity/helmets';
+	import { TITLES } from '$lib/data/orbitalVelocity/titles';
 	import type {
 		CountryId,
+		DeedId,
 		HelmetColor,
 		HelmetId,
 		PilotHelmet,
@@ -26,10 +28,14 @@
 		/** Why the last change didn't go through. */
 		refused: string;
 		onhelmet: (helmet: PilotHelmet) => void;
+		ontitle: (title: DeedId | null) => void;
 		oncountry: (country: CountryId | null) => void;
 	}
 
-	let { pilot, holdings, refused, onhelmet, oncountry }: Props = $props();
+	let { pilot, holdings, refused, onhelmet, ontitle, oncountry }: Props = $props();
+
+	const TITLE_IDS = Object.keys(TITLES) as DeedId[];
+	let titles = $derived(TITLE_IDS.filter((id) => isDone(DEEDS[id], holdings)));
 
 	const parts = Object.entries(HELMET_COLORS) as [HelmetColor, string][];
 	/** Half the width of the note on a locked helmet, in pixels. */
@@ -188,6 +194,29 @@
 				<p class="m-0 text-sm text-orb-muted">Only seen when you raise it (Q).</p>
 			</section>
 		</div>
+		<section class="m-0 flex flex-col gap-2">
+			<h3 class="game-heading m-0">
+				Your title, {titles.length} of {TITLE_IDS.length} earned
+			</h3>
+			{#if titles.length}
+				<select
+					class="game-field"
+					aria-label="Title"
+					value={holdings.title ?? ''}
+					onchange={(event) =>
+						ontitle(titles.find((id) => id === event.currentTarget.value) ?? null)}
+				>
+					<option value="">No title</option>
+					{#each titles as id (id)}
+						<option value={id}>{TITLES[id]}</option>
+					{/each}
+				</select>
+			{/if}
+			<p class="m-0 text-sm text-orb-muted">
+				Other pilots see it with your name. Every achievement and milestone earns you one, and the
+				Achievements page says which.
+			</p>
+		</section>
 		<section class="m-0 flex flex-col gap-3">
 			<div class="flex items-center gap-3">
 				<h3 class="game-heading m-0 flex-1">
@@ -232,7 +261,7 @@
 			</div>
 		</section>
 		<p class="m-0 text-sm text-orb-muted">
-			Other pilots see your helmet in the list of who’s online.
+			Other pilots see your helmet and title in the list of who’s online.
 		</p>
 	</div>
 </div>

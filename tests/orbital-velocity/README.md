@@ -44,7 +44,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `helmets.mjs`     | Random, saved and named pilots' helmets, who sees them, and models that are whole and fit the picture              |
 | `crew.mjs`        | Crew: finding people, seats, how bonuses grow and what they do, profit on goods, and saves                         |
 | `mail.mjs`        | Mail: when letters are sent, where post offices are, reading at one, letters from missions, and saves              |
-| `deeds.mjs`       | Achievements and milestones: what counts, what starts a run over, old saves, and helmets given for them            |
+| `deeds.mjs`       | Achievements and milestones: what counts, what starts a run over, old saves, and the helmets and titles they give  |
 | `flags.mjs`       | Pilots’ countries, who sees a raised flag and when, how it swings up, and its place on every ship                  |
 | `page.mjs`        | Page loading, signed-in and anonymous title screens, port services, shipyard and outfitter controls               |
 | `sandbox.mjs`     | Sandbox commands that set the law, owner, events, pilot and ship, saved setups, a game's answer to `play`, and sessions kept apart |

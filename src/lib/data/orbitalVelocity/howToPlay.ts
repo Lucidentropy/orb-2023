@@ -273,7 +273,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Achievements and milestones',
-				'Milestones add up as you play, like landing 200 times. Achievements are harder, like surviving 20 days without losing your ship. Most of them earn you a helmet, and the Achievements tab of your status shows how far along you are.'
+				'Milestones add up as you play, like landing 200 times. Achievements are harder, like surviving 20 days without losing your ship. Each earns you a title to go by, and most earn you a helmet too. The Achievements tab of your status shows how far along you are, and you pick your title on its Pilot page.'
 			]
 		]
 	},

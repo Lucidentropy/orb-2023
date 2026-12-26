@@ -351,6 +351,7 @@
 	import { TargetScan } from './targetScan';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
+	import { TITLES } from '$lib/data/orbitalVelocity/titles';
 	import { crewHelmet, HELMETS } from '$lib/data/orbitalVelocity/helmets';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
@@ -593,6 +594,7 @@
 		talk: saved.talk,
 		helmet: saved.helmet,
 		helmets: saved.helmets,
+		title: saved.title,
 		deeds: saved.deeds,
 		runs: saved.runs,
 		visited: saved.visited,
@@ -4038,6 +4040,7 @@
 				talk,
 				helmet,
 				helmets,
+				title,
 				deeds,
 				runs,
 				visited,
@@ -4071,6 +4074,7 @@
 				talk,
 				helmet,
 				helmets,
+				title,
 				deeds,
 				runs,
 				visited,
@@ -5165,7 +5169,10 @@
 		const news = earned.map((id) => {
 			const { name, how, helmet } = DEEDS[id];
 			const done = name ? `Achievement: ${name}` : `Milestone: ${how}`;
-			return helmet ? `${done}. You’ve earned the ${HELMETS[helmet].name} helmet` : done;
+			const title = `the title “${TITLES[id]}”`;
+			return helmet
+				? `${done}. You’ve earned the ${HELMETS[helmet].name} helmet and ${title}`
+				: `${done}. You’ve earned ${title}`;
 		});
 		earned = [];
 		untrack(() => {
@@ -8310,6 +8317,7 @@
 							onjettison={jettison}
 							onrelease={(id) => ask({ type: 'tribute', port: id, step: 'release' })}
 							onhelmet={(helmet) => ask({ type: 'helmet', helmet })}
+							ontitle={(title) => ask({ type: 'title', title })}
 							oncountry={(country) => ask({ type: 'country', country })}
 							onseat={(id) => ask({ type: 'crew', seat: id })}
 							onrest={(id) => ask({ type: 'crew', rest: id })}

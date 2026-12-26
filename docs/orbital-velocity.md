@@ -129,6 +129,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | Crew: who there is, where to find them, seats and bonuses | `src/lib/data/orbitalVelocity/crew.ts`, `src/lib/server/games/ovCrew.ts`, shown by `src/routes/orbital-velocity/CrewTab.svelte` |
 | Mail: every letter and when it's sent | `src/lib/data/orbitalVelocity/mail.ts`, read in `src/routes/orbital-velocity/PostOffice.svelte` |
 | Achievements and milestones: what each takes and how it's counted | `src/lib/data/orbitalVelocity/deeds.ts`, shown by `src/routes/orbital-velocity/AchievementsTab.svelte` |
+| Titles: what each achievement and milestone lets a pilot go by, and reading a saved one | `src/lib/data/orbitalVelocity/titles.ts` |
 | Helmets: names, which deed earns them, who wears which, colors that go together, random ones, reading saved ones | `src/lib/data/orbitalVelocity/helmets.ts` |
 | Helmet models, and the shapes they're built from | `src/routes/orbital-velocity/helmetModels.ts`, `helmetModelsRare.ts` (first earned ones and the reserved ones), `helmetModelsDeeds.ts`, `helmetModelsFactions.ts`, `helmetModelsFeats.ts` (for achievements), `helmetModelsMore.ts`, `helmetModelsCrews.ts` (made for a line of work), `helmetParts.ts`, `helmetForms.ts` |
 | Helmet drawing, the portrait, and the tab to pick one | `src/routes/orbital-velocity/helmetRenderer.ts`, `ui/HelmetView.svelte`, `ui/PilotShot.svelte`, `PilotTab.svelte` |
@@ -686,7 +687,8 @@ Both are a `Deed` in `deeds.ts`, listed on the Achievements tab of the status wi
 - **Achievements** (`ACHIEVEMENTS`, 15) take doing something well, such as 20 days without losing the ship or 30 pirates in a row. Most go by a counter in `runs` in `PilotSave`, starting at 0 for pilots from before. `RUNS` says what adds to each and what sends it back to 0, by comparing the save before and after a change.
 - **When they're checked:** the server calls `withDeeds(before, next, destroyed)` in `keep` and once a minute. Done ones go in `deeds` and stay done, even when a run starts over or standing falls. The pilot hears about it once no window is open.
 - **A day** passes with each jump, so 20 days is 20 jumps.
-- **Adding one:** its ID in `MilestoneId` or `AchievementId`, an entry in the list, and for an achievement that isn't in the record, a `RunId` and an entry in `RUNS`. To give a helmet for it, put its ID as `unlock` on the helmet.
+- **Adding one:** its ID in `MilestoneId` or `AchievementId`, an entry in the list, and for an achievement that isn't in the record, a `RunId` and an entry in `RUNS`. It needs a title in `TITLES` too. To give a helmet for it, put its ID as `unlock` on the helmet.
+- **Titles** (`titles.ts`): each one earns a title, such as `<Pilot> the Feared` or `Commander <Pilot>`, and `titled` puts the pilot's name in it. They pick it, or none, from a list on the Pilot page of the status window. The client sends `{ type: 'title', title }` with the deed's ID or null, and the server keeps it as `title` in `PilotSave` if the pilot has done that deed. Others get it as `title` on `OnlinePilot` and on the player's ship in the `ships` message.
 
 ## Helmets
 

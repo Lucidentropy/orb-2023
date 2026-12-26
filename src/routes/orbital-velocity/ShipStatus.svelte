@@ -36,9 +36,11 @@
 	import { ratingOf } from '$lib/data/orbitalVelocity/law';
 	import { MISSIONS } from '$lib/data/orbitalVelocity/missions';
 	import { toughnessOf } from '$lib/data/orbitalVelocity/outfits';
+	import { titled } from '$lib/data/orbitalVelocity/titles';
 	import type {
 		CountryId,
 		CrewId,
+		DeedId,
 		EscortOrder,
 		FireMode,
 		GoodId,
@@ -98,6 +100,7 @@
 		onrelease: (port: string) => void;
 		/** Puts on another helmet, or other colors. */
 		onhelmet: (helmet: PilotHelmet) => void;
+		ontitle: (title: DeedId | null) => void;
 		oncountry: (country: CountryId | null) => void;
 		/** Gives one of the crew a seat, or takes them out of it. */
 		onseat: (id: CrewId) => void;
@@ -139,6 +142,7 @@
 		onjettison,
 		onrelease,
 		onhelmet,
+		ontitle,
 		oncountry,
 		onseat,
 		onrest,
@@ -161,7 +165,13 @@
 	};
 
 	let toughness = $derived(toughnessOf(ship));
-	let title = $derived(tab === 'pilot' ? pilot : tab === 'ship' ? shipNameOf(ship) : TITLES[tab]);
+	let title = $derived(
+		tab === 'pilot'
+			? titled(pilot, holdings.title)
+			: tab === 'ship'
+				? shipNameOf(ship)
+				: TITLES[tab]
+	);
 	let counts = $derived({
 		crew: `${aboard(holdings.crew, ship.shipClass).length}/${seatsOn(ship.shipClass)}`,
 		escorts: escorts.length ? String(escorts.length) : '',
@@ -197,7 +207,7 @@
 		{#key tab}
 			<div class="min-h-0 min-w-0 flex-1 overflow-y-auto pb-4" role="tabpanel" aria-label={title}>
 				{#if tab === 'pilot'}
-					<PilotTab {pilot} {holdings} {refused} {onhelmet} {oncountry} />
+					<PilotTab {pilot} {holdings} {refused} {onhelmet} {ontitle} {oncountry} />
 				{:else if tab === 'career'}
 					<CareerTab {holdings} />
 				{:else if tab === 'skills'}

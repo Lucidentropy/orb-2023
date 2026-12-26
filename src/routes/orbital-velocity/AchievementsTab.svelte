@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ACHIEVEMENTS, isDone, MILESTONES, progressOf } from '$lib/data/orbitalVelocity/deeds';
 	import { HELMETS, helmetOf } from '$lib/data/orbitalVelocity/helmets';
+	import { TITLES } from '$lib/data/orbitalVelocity/titles';
 	import type { Deed, PilotHoldings } from '$lib/types/orbitalVelocity';
 	import Blocks from './ui/Blocks.svelte';
 	import HelmetView from './ui/HelmetView.svelte';
@@ -77,6 +78,7 @@
 						>
 							{how}
 						</div>
+						<div class="text-sm leading-tight text-orb-subtle">Title: {TITLES[deed.id]}</div>
 					</div>
 					{#if !done}
 						<div class="flex flex-col gap-1">
