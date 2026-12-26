@@ -197,6 +197,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `GameWindow` | Every window: header, ✕, body, status and actions |
 | `ScreenHeader` | The title, hint and ✕ of a full-screen viewer |
 | `TunePanel` | A tool's sidebar with a picker, Save, Reset and Randomize |
+| `LikePlanet` | Like for a planet's seed, with a tooltip that says where it goes |
 | `TuneTabs` | Tabs, with a count on each if wanted. Left and right move between them |
 | `PlaceTabs` | The parts of a place in a port, such as the bar, as a row of large buttons with an icon and a line about what's there. `icon` draws each picture, and `news` marks one with something for the pilot. For editors and long lists, use `TuneTabs` |
 | `TargetList` | Everything in the system that can be targeted, with outlines and distances, beside the target box |

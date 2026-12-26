@@ -1,18 +1,19 @@
 import { json } from '@sveltejs/kit';
-import { MENU_SEEDS } from '$lib/data/orbitalVelocity/menuSeeds';
+import { readCreationSeed } from '$lib/orbitalVelocity/creationSeed';
 import { jsonObject } from '$lib/server/inputs';
-import { likePlanet } from '$lib/server/planetLikes';
+import { likeCreation, likePlanet } from '$lib/server/planetLikes';
 import { rateLimiter } from '$lib/server/rateLimit';
 
 const withinLimit = rateLimiter(30, 60_000);
 
-/** Counts a like for a title screen planet. It sits outside /api/orbital-velocity, which needs `ov.play`. */
+/** Counts a like for a seed from the title screen or the Planet Creator. It sits outside /api/orbital-velocity, which needs `ov.play`. */
 export const POST = async (event) => {
 	if (!withinLimit(event.getClientAddress()))
 		return json({ message: 'Too many likes for now.' }, { status: 429 });
 	const { seed } = await jsonObject(event.request);
-	if (typeof seed !== 'number' || !Number.isInteger(seed) || seed < 0 || seed >= MENU_SEEDS)
-		return json({ message: 'Unknown seed.' }, { status: 400 });
-	await likePlanet(seed);
+	const wanted = readCreationSeed(String(seed));
+	if (!wanted) return json({ message: 'Unknown seed.' }, { status: 400 });
+	if (wanted.phenomenon || wanted.changes) await likeCreation(String(seed));
+	else await likePlanet(wanted.seed);
 	return new Response(null, { status: 204 });
 };

@@ -9,22 +9,25 @@
 		onchange: (look: PhenomenonLook) => void;
 		/** Called when a control is let go. */
 		onrelease: () => void;
+		fixedKind?: boolean;
 	}
 
-	let { look, onchange, onrelease }: Props = $props();
+	let { look, onchange, onrelease, fixedKind = false }: Props = $props();
 
 	let kind = $derived(PHENOMENA[look.phenomenon]);
 	let labels = $derived(Object.entries(kind.colors) as [keyof PhenomenonColors, string][]);
 </script>
 
-<p class="m-0 text-white">{kind.name}</p>
-<button
-	class="game-btn-secondary self-start"
-	onclick={() => {
-		onchange(startingPhenomenon(look.phenomenon as PhenomenonId));
-		onrelease();
-	}}>Back to how they start out</button
->
+{#if !fixedKind}
+	<p class="m-0 text-white">{kind.name}</p>
+	<button
+		class="game-btn-secondary self-start"
+		onclick={() => {
+			onchange(startingPhenomenon(look.phenomenon as PhenomenonId));
+			onrelease();
+		}}>Back to how they start out</button
+	>
+{/if}
 {#each labels as [key, label] (key)}
 	<TuneColor
 		id="phenomenon-{key}"

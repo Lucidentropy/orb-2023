@@ -222,7 +222,7 @@ const STATION_NAMES: Record<StationClassId, string> = {
 };
 
 /** Sizes that show each one well. Jets and tails are shorter than in the game, or they'd go far out of view. */
-const PHENOMENON_SIZES: Record<
+export const PHENOMENON_SIZES: Record<
 	PhenomenonId,
 	{ radius: number; width: number; height: number; settings?: PhenomenonLook['settings'] }
 > = {

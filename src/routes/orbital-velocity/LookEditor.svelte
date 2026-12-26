@@ -33,9 +33,10 @@
 		onchange: (look: PlanetLook) => void;
 		/** Called when a control is let go. */
 		onrelease: () => void;
+		fixedType?: boolean;
 	}
 
-	let { look, saved, onchange, onrelease }: Props = $props();
+	let { look, saved, onchange, onrelease, fixedType = false }: Props = $props();
 
 	const RING_WIDTH = 0.1;
 
@@ -167,21 +168,23 @@
 	</label>
 {/snippet}
 
-<label class="game-labelled">
-	Type
-	<select
-		class="game-field"
-		value={surface.type}
-		onchange={(e) => {
-			onchange(startingLook(e.currentTarget.value as SurfaceType));
-			onrelease();
-		}}
-	>
-		{#each SURFACE_TYPES as { type, name } (type)}
-			<option value={type}>{name}</option>
-		{/each}
-	</select>
-</label>
+{#if !fixedType}
+	<label class="game-labelled">
+		Type
+		<select
+			class="game-field"
+			value={surface.type}
+			onchange={(e) => {
+				onchange(startingLook(e.currentTarget.value as SurfaceType));
+				onrelease();
+			}}
+		>
+			{#each SURFACE_TYPES as { type, name } (type)}
+				<option value={type}>{name}</option>
+			{/each}
+		</select>
+	</label>
+{/if}
 
 {#key surface.type}
 	{@const controls = surfaceControls(surface.type)}

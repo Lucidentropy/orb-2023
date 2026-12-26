@@ -1,5 +1,5 @@
 export interface PlanetLikes {
-	seed: number;
+	seed: string;
 	likes: number;
 	firstLikedAt: Date;
 	lastLikedAt: Date;

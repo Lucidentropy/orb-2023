@@ -209,6 +209,10 @@ export class SpaceBackdrop {
 		this.readyAt = performance.now();
 	}
 
+	skipFade(): void {
+		if (this.readyAt !== null) this.readyAt -= FADE_MS;
+	}
+
 	/** Draws into a picture of the sky. Frames are drawn in between, so everything is set again each time. */
 	private into(framebuffer: WebGLFramebuffer, width: number, height: number): void {
 		const { gl } = this.stage;

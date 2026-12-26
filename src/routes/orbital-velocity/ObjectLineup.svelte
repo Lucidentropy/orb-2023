@@ -9,21 +9,15 @@
 		objectLine,
 		type ObjectGroup
 	} from '$lib/data/orbitalVelocity/spaceObjects';
-	import { planetLook } from '$lib/data/orbitalVelocity/lookTuning';
-	import { AXIS_CONTROL, OBJECT_FIELDS } from '$lib/data/orbitalVelocity/objectTuning';
-	import { randomColors, randomLook } from '$lib/orbitalVelocity/randomLook';
-	import type { Planet, PlanetLook } from '$lib/types/orbitalVelocity';
 	import { graphics, isCalm } from './graphics';
-	import LookEditor from './LookEditor.svelte';
 	import type { Cover } from './loadingScreen.svelte';
 	import { nextFrame } from './pause';
 	import { Pinch } from './pinch';
+	import { dragPose, posedAxis, restingPose } from './pose';
 	import PrevNext from './ui/PrevNext.svelte';
 	import { drawObjectPoster } from './objectPoster';
-	import { randomProps } from './randomize';
 	import { Stage } from './stage';
 	import { SystemScene } from './systemScene';
-	import TuneSlider from './ui/TuneSlider.svelte';
 	import { viewScale } from './view';
 
 	/** Pixels the pointer moves before a click becomes a drag. */
@@ -35,11 +29,8 @@
 	/** Width of the details beside the objects, and how wide the view has to be for them to fit there. */
 	const DETAILS = 400;
 	const WIDE = 900;
-	/** Radians a second a picked object turns, and radians it turns for each pixel of a drag. */
+	/** Radians a second a picked object turns. */
 	const SPIN = 0.25;
-	const DRAG_TURN = 0.009;
-	/** The furthest an axis can lean to or from the viewer. */
-	const STEEPEST = 1.55;
 	/** Seconds after a drag before an object turns by itself again. */
 	const REST = 1.5;
 	/** How far the wheel zooms a picked object out and in, against the size it opens at. */
@@ -47,8 +38,6 @@
 	/** How tall a part of the line the view shows, and the least and most that enlarges it. */
 	const LINE_HEIGHT = 900;
 	const LINE_ZOOM = [0.6, 3];
-	/** Milliseconds a new seed waits before the planet is drawn with it, so sliding through seeds stays smooth. */
-	const SEED_WAIT = 300;
 
 	interface Props {
 		/** Hides the screen until it's lifted. */
@@ -69,40 +58,9 @@
 
 	/** How far each object is turned by hand, with the axis or phase it started with. */
 	const poses = slots.map(({ shown }) => ({
-		turn: 0,
 		...restingPose(shown.axis),
 		phase: 'phase' in shown ? shown.phase : 0
 	}));
-
-	function restingPose([x, y, z]: Planet['axis']) {
-		const flat = Math.hypot(x, y);
-		const across = flat ? [x / flat, y / flat] : [0, 1];
-		return { lean: 0, start: Math.atan2(z, flat), across };
-	}
-
-	interface Tuned {
-		look: PlanetLook;
-		spin: number;
-		axis: Planet['axis'];
-	}
-
-	const planetAt = (index: number | null): Planet | null => {
-		const shown = index === null ? null : slots[index].shown;
-		return shown && 'kind' in shown && shown.kind === 'planet' ? shown : null;
-	};
-	const SPIN_CONTROL = OBJECT_FIELDS.flatMap(([key, field]) =>
-		key === 'spin' && field.kind === 'number' ? [field] : []
-	)[0];
-	const AXES = OBJECT_FIELDS.flatMap(([, field]) =>
-		field.kind === 'direction' ? field.labels : []
-	);
-
-	/** How each planet started out, and how it's set now. Null for everything else. */
-	const starting = slots.map((_, i): Tuned | null => {
-		const planet = planetAt(i);
-		return planet && { look: planetLook(planet), spin: planet.spin, axis: [...planet.axis] };
-	});
-	let tuned = $state.raw([...starting]);
 
 	let root: HTMLElement;
 	let screen: HTMLCanvasElement;
@@ -125,39 +83,6 @@
 
 	const wide = $derived(width >= WIDE);
 	const slot = $derived(picked === null ? null : slots[picked]);
-	const now = $derived(picked === null ? null : tuned[picked]);
-	const start = $derived(picked === null ? null : starting[picked]);
-	const changed = $derived(JSON.stringify(now) !== JSON.stringify(start));
-
-	let seedTimer: ReturnType<typeof setTimeout> | undefined;
-
-	/** Changes the picked planet, only for as long as the line-up is open. */
-	function tune(changes: Partial<Tuned>) {
-		const planet = planetAt(picked);
-		if (picked === null || !planet || !now) return;
-		const next = { ...now, ...changes };
-		tuned = tuned.with(picked, next);
-		const reseeded = next.look.surface.seed !== planet.surface.seed;
-		const apply = () => Object.assign(planet, structuredClone(next.look), { spin: next.spin });
-		clearTimeout(seedTimer);
-		if (reseeded) seedTimer = setTimeout(apply, SEED_WAIT);
-		else apply();
-		if (changes.axis) Object.assign(poses[picked], restingPose(changes.axis));
-	}
-
-	/** Leaves the axis alone if it would end up pointing nowhere. */
-	function turnAxis(index: number, value: number) {
-		const axis = now?.axis.with(index, value) as Planet['axis'];
-		if (axis.some((part) => part !== 0)) tune({ axis });
-	}
-
-	function randomize() {
-		if (!now) return;
-		const { spin, axis } = randomProps({ kind: 'planet' });
-		tune({ look: randomLook(now.look), spin, axis });
-	}
-
-	const refocus = () => root.focus({ preventScroll: true });
 
 	/** Keeps the ends of the line at the edges of the view, or all of it in the middle if it fits. */
 	function within(x: number): number {
@@ -275,10 +200,7 @@
 		const [lastX, lastY] = drag.last;
 		drag.last = [event.clientX, event.clientY];
 		if (picked !== null) {
-			const pose = poses[picked];
-			pose.turn += (event.clientX - lastX) * DRAG_TURN;
-			const lean = pose.start + pose.lean + (event.clientY - lastY) * DRAG_TURN;
-			pose.lean = Math.max(-STEEPEST, Math.min(STEEPEST, lean)) - pose.start;
+			dragPose(poses[picked], event.clientX - lastX, event.clientY - lastY);
 			return;
 		}
 		const moved = (lastX - event.clientX) / view.zoom;
@@ -341,9 +263,7 @@
 				pose.lean = Math.abs(pose.lean) < 0.002 ? 0 : pose.lean * (1 - share);
 			} else return;
 			const { shown } = slots[i];
-			const up = pose.start + pose.lean;
-			const flat = Math.cos(up);
-			shown.axis = [pose.across[0] * flat, pose.across[1] * flat, Math.sin(up)];
+			shown.axis = posedAxis(pose);
 			if ('kind' in shown) shown.turn = pose.turn;
 			else shown.phase = pose.phase + pose.turn;
 		});
@@ -418,7 +338,6 @@
 			if (progress === 1) draw(stage, scene);
 		});
 		return () => {
-			clearTimeout(seedTimer);
 			cancelAnimationFrame(frame);
 			scene.dispose();
 			stage.dispose();
@@ -481,14 +400,6 @@
 						style:scale={1 / view.zoom}
 						aria-hidden="true">{entry.name}</span
 					>
-					{#if picked === i && tuned[i]}
-						<span
-							class="seed pointer-events-none absolute left-1/2 font-mono text-xs whitespace-nowrap text-orb-muted"
-							style:top="calc(50% + {nameAt(entry) / view.zoom}px)"
-							style:scale={1 / view.zoom}
-							aria-hidden="true">Seed {tuned[i].look.surface.seed}</span
-						>
-					{/if}
 				</button>
 			{/each}
 		</div>
@@ -530,8 +441,7 @@
 				'z-10',
 				wide
 					? 'game-frame absolute! top-18 right-4 w-96 p-4'
-					: 'absolute inset-x-0 bottom-0 flex max-h-1/2 flex-col bg-linear-to-t from-black/90 from-60% to-transparent px-4 pt-6 pb-16 [text-shadow:0_0_4px_black,0_0_10px_black]',
-				wide && now && 'bottom-16'
+					: 'absolute inset-x-0 bottom-0 flex max-h-1/2 flex-col bg-linear-to-t from-black/90 from-60% to-transparent px-4 pt-6 pb-16 [text-shadow:0_0_4px_black,0_0_10px_black]'
 			]}
 			aria-label="About the {slot.name}"
 			transition:fly={{ x: wide ? 40 : 0, y: wide ? 0 : 40, duration: isCalm() ? 0 : 200 }}
@@ -544,57 +454,7 @@
 					description={slot.description}
 					facts={slot.facts}
 				/>
-				{#if now && start}
-					<div class="flex flex-col gap-2 game-rule">
-						<LookEditor
-							look={now.look}
-							saved={start.look}
-							onchange={(look) => tune({ look })}
-							onrelease={refocus}
-						/>
-						<h4 class="game-heading mt-2 game-rule">Turning</h4>
-						<TuneSlider
-							id="shown-spin"
-							control={SPIN_CONTROL}
-							value={now.spin}
-							onchange={(spin) => tune({ spin })}
-							onrelease={refocus}
-						/>
-						{#each AXES as label, i (label)}
-							<TuneSlider
-								id="shown-axis-{i}"
-								control={{ label, ...AXIS_CONTROL }}
-								value={now.axis[i]}
-								onchange={(value) => turnAxis(i, value)}
-								onrelease={refocus}
-							/>
-						{/each}
-					</div>
-				{/if}
 			</div>
-			{#if now && start}
-				<div
-					class={[
-						'game-window-foot mt-3',
-						wide
-							? '-mx-4 -mb-4 justify-end! px-4 py-3'
-							: 'border-0! bg-none! bg-transparent! p-0! pb-2!'
-					]}
-				>
-					<button class="game-btn-secondary game-btn-small" onclick={randomize}
-						>Randomize all</button
-					>
-					<button
-						class="game-btn-secondary game-btn-small"
-						onclick={() => tune({ look: randomColors(now.look) })}>Randomize colors</button
-					>
-					<button
-						class="game-btn-secondary game-btn-small"
-						disabled={!changed}
-						onclick={() => tune(start)}>Reset</button
-					>
-				</div>
-			{/if}
 		</aside>
 	{/if}
 
@@ -629,12 +489,6 @@
 		color: var(--orb-highlight);
 		text-shadow: 0 0 4px black;
 		transition: opacity 0.2s ease;
-	}
-
-	.seed {
-		transform: translate(-50%, 1.75rem);
-		transform-origin: 0 0;
-		text-shadow: 0 0 4px black;
 	}
 
 	.object:hover .name {

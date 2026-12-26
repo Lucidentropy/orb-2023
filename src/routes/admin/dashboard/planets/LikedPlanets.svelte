@@ -48,7 +48,7 @@
 	<AdminSectionTitle
 		icon={globe}
 		title="Liked planets"
-		about="Planets from Orbital Velocity's title screen that visitors liked. Type a seed there to see its planet up close."
+		about="Seeds that visitors liked on Orbital Velocity's title screen or in the Planet Creator. Pick one to see it up close."
 	/>
 
 	<div class="flex flex-wrap items-center gap-2">
@@ -87,7 +87,11 @@
 						aria-hidden="true"
 					></canvas>
 					<div class="mt-2 flex items-center justify-between gap-2">
-						<span class="text-white tabular-nums">{seed}</span>
+						<a
+							class="min-w-0 truncate tabular-nums"
+							href="/orbital-velocity/planet-creator?seed={seed}"
+							title={seed}>{seed}</a
+						>
 						<span class="inline-flex items-center gap-2 text-danger tabular-nums">
 							<Icon data={heart} aria-hidden="true" />
 							{likes.toLocaleString()}

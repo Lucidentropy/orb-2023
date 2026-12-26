@@ -310,11 +310,12 @@ export class SystemScene {
 		await Promise.all(remakes);
 	}
 
-	/** Makes the sky again, once it has changed. `width` is as for the constructor. */
-	async remakeSky(width: number): Promise<void> {
+	/** Makes the sky again, once it has changed. `width` is as for the constructor. It fades in unless it's `atOnce`. */
+	async remakeSky(width: number, atOnce = false): Promise<void> {
 		const next = new SpaceBackdrop(this.stage, this.system.sky);
 		await next.start(width, gentle);
 		if (this.disposed) return next.dispose();
+		if (atOnce) next.skipFade();
 		this.backdrop.dispose();
 		this.backdrop = next;
 	}

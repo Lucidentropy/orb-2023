@@ -6593,6 +6593,7 @@
 				...(rights.play ? [{ label: 'Codex', ...pageItem('codex') }] : [])
 			]
 		},
+		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
 		...(rights.admin ? [{ label: 'Server status', ...pageItem('server-status') }] : []),
 		...(rights.admin && account && !started
 			? [{ label: 'New player start', action: ontrial }]

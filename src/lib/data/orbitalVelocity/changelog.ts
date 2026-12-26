@@ -11,6 +11,7 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.68',
 		date: '2026-12-26',
 		changes: [
+			'There’s a Planet Creator on the title screen, and you don’t need an account for it. Every slider and color is there for planets, stars, black holes, comets and more, along with the sky and asteroids around them. You can randomize all of it or just the colors, surface or effects, and undo. The seed has everything you changed in it, and so does the page’s address, so you can bookmark what you made or send it to someone. The sliders on the Space objects page moved there.',
 			'Whatever a mission wants from you is yellow everywhere now. A planet to survey has a yellow name and brackets in space, on the radar and on the system map, like a port you’re sent to. Ships to destroy or board have yellow names, arrows at the edge of the screen and brackets on the radar.',
 			'Supplies for a community goal only come from ports 2 jumps away now, so they aren’t on the boards next door anymore. You can carry one delivery at a time.',
 			'The view size buttons on the title screen and in the menu have icons and match the rest of the game’s buttons.'
