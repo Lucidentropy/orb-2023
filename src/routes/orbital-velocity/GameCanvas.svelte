@@ -5236,11 +5236,7 @@
 			);
 			if (hasBlackHole(system))
 				notify(
-					`The black hole bends the light here, so places aren’t where they seem. The radar has it right, and ${
-						fliesByClick()
-							? 'your nav computer can land you: pick a place from the target list (K), then press L'
-							: 'a nav computer from an outfitter could fly you there'
-					}`
+					'Captain, a stellar anomaly is bending the light in this system. Don’t trust your eyes here. You may need your sensors to navigate.'
 				);
 			jump = null;
 			if (course) prepare(course);
