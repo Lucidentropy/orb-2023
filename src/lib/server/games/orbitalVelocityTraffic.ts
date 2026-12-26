@@ -692,7 +692,8 @@ export class Traffic {
 	private jumpTo(trader: Trader, to: StarSystem): void {
 		const { ship } = trader;
 		const jump = new Jump(this.system, to, ship, {
-			jumpDistance: jumpDistanceOf(newShip(ship.shipClass))
+			jumpDistance: jumpDistanceOf(newShip(ship.shipClass)),
+			straight: SHIPS[ship.shipClass].flags.hasRetroThrusters
 		});
 		trader.plan = { kind: 'jump', jump };
 	}

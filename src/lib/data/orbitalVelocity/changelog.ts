@@ -11,6 +11,9 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.67',
 		date: '2026-12-25',
 		changes: [
+			'Jumping looks different for each size of ship. Bigger ships take longer to charge, and space ripples in front of the largest while they do. Every ship leaves a dent in space as it flashes out, and the bigger the ship, the bigger the dent. Every ship’s engines light up all the way, without any exhaust.',
+			'Ships with retro thrusters don’t turn around to stop for a jump anymore.',
+			'Getting ready to jump doesn’t keep you safe. You can be hit until your ship takes off, and so can everyone else.',
 			'You can right-click anything in the target list (K) to hail it, board it, land there or fly there. Land and Dock are in the right-click menu without a nav computer too, for when you’re close enough.',
 			'You can always tell where other players are. Their names are teal, an arrow at the edge of the screen shows how far away they are, and the radar has an arrow at its edge for anyone out of its reach. They’re always on the system map too.',
 			'Ships in space show just their name, without their size.',

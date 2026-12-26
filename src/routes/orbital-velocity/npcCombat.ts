@@ -282,8 +282,16 @@ export interface HitResult {
 /** Something for the game to show: a line said over the radio, or the flash of a ship jumping. */
 export type CombatEvent =
 	| { kind: 'said'; id: string; name: string; text: string }
-	/** With the `id` of a ship that's leaving the system. */
-	| { kind: 'jumped'; x: number; y: number; heading: number; length: number; id?: string }
+	/** With the `id` and class of a ship that's leaving the system. */
+	| {
+			kind: 'jumped';
+			x: number;
+			y: number;
+			heading: number;
+			length: number;
+			id?: string;
+			shipClass?: ShipClassId;
+	  }
 	/** `look` is what to paint it from, when that isn't its own ID. */
 	| { kind: 'launched'; id: string; ship: ShipState; look?: string }
 	/** `aside` is when the player had nothing to do with it. */
@@ -1972,8 +1980,9 @@ export class NpcCombat {
 				if (fighter.since > LEAVING) {
 					const heading = Math.atan2(ship.vx, -ship.vy);
 					const { length } = pilot.stats;
-					const { id } = fighter;
-					this.events.push({ kind: 'jumped', x: ship.x, y: ship.y, heading, length, id });
+					const { id, shipClass } = fighter;
+					const { x, y } = ship;
+					this.events.push({ kind: 'jumped', x, y, heading, length, id, shipClass });
 					fighter.mood = 'gone';
 					fighter.flown = null;
 					fighter.pilot = null;
@@ -2798,9 +2807,11 @@ export class NpcCombat {
 			return;
 		}
 		if (mood === 'leaving' && last) {
-			const { length } = SHIPS[fighter.shipClass].stats;
+			const { shipClass } = fighter;
+			const { length } = SHIPS[shipClass].stats;
+			const { x, y } = last;
 			const heading = Math.atan2(last.vx, -last.vy);
-			this.events.push({ kind: 'jumped', x: last.x, y: last.y, heading, length, id });
+			this.events.push({ kind: 'jumped', x, y, heading, length, id, shipClass });
 		}
 		fighter.mood = 'gone';
 	}

@@ -1,6 +1,6 @@
 import { afterPaint } from '$lib/client/afterPaint';
 import type { Jump } from '$lib/orbitalVelocity/jump';
-import type { LinearColor, ShipState, StarSystem } from '$lib/types/orbitalVelocity';
+import type { LinearColor, StarSystem } from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
 import { QUAD_VERTEX } from './planetShaders';
 import { finishGpu, startGpu } from './gpuMeter';
@@ -224,21 +224,4 @@ export function drawChargeRing(
 	ctx.arc(x, y, radius, -Math.PI / 2, (charge * 2 - 0.5) * Math.PI);
 	ctx.stroke();
 	ctx.restore();
-}
-
-/** The light a ship leaves behind it while going faster than its engines could take it. */
-export function addWake(
-	{ lights }: Stage,
-	x: number,
-	y: number,
-	ship: ShipState,
-	maxSpeed: number,
-	width: number
-): void {
-	const speed = Math.hypot(ship.vx, ship.vy);
-	const length = Math.min(900, (speed - maxSpeed) * 0.07);
-	if (!ship.jumping || length < 4) return;
-	const [x1, y1] = [x - (ship.vx / speed) * length, y - (ship.vy / speed) * length];
-	lights.add('tongue', x, y, x1, y1, width / 2, [0.3, 0.55, 0.95], 0.6);
-	lights.glow(x, y, width * 0.8, [0.6, 0.8, 1], 0.5);
 }

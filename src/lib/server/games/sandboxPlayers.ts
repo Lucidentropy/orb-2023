@@ -5,8 +5,6 @@ import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 import { sandboxGame } from '$lib/data/orbitalVelocity/sandbox';
 import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { landingRoom } from '$lib/data/orbitalVelocity/sizeClasses';
-import { bearingTo } from '$lib/data/orbitalVelocity/systems';
-import { HOME_SYSTEM } from '$lib/data/orbitalVelocity/systems/home';
 import { Autopilot } from '$lib/orbitalVelocity/autopilot';
 import { brake, fly, shortestTurn } from '$lib/orbitalVelocity/flight';
 import { Jump } from '$lib/orbitalVelocity/jump';
@@ -47,7 +45,8 @@ const RETRY_MS = 5000;
 const PING_MS = 8000;
 /** Seconds a ship takes to close in on where it should be. */
 const CLOSE_IN = 1.5;
-const JUMP_ROOM = 150;
+/** How far from their spot they still jump from, in pixels. */
+const JUMP_ROOM = 400;
 
 const between = ([min, max]: [number, number]) => min + Math.random() * (max - min);
 
@@ -59,10 +58,10 @@ interface Spot {
 }
 
 type Plan =
-	| { kind: 'fly'; pilot: Autopilot; then: 'dock' | 'jump' | 'next' }
+	| { kind: 'fly'; pilot: Autopilot; then: 'dock' | 'next' }
 	| { kind: 'docked'; port: SystemObject; until: number }
 	| { kind: 'jump'; jump: Jump }
-	| { kind: 'away'; until: number };
+	| { kind: 'away'; jump: Jump; until: number };
 
 /** Someone who plays the way a real visitor's browser does: over a connection, a message at a time. */
 class SimulatedPlayer {
@@ -241,14 +240,15 @@ class SimulatedPlayer {
 		const { ship, plan, stats } = this;
 		if (plan?.kind === 'away') {
 			if (now < plan.until) return;
-			const jump = Jump.arriving(HOME_SYSTEM, this.system, ship, this.jumpDistance);
-			this.plan = { kind: 'jump', jump };
+			plan.jump.step(dt, stats);
+			if (plan.jump.phase !== 'tunnel') this.plan = { kind: 'jump', jump: plan.jump };
 			return;
 		}
 		if (plan?.kind === 'jump') {
 			plan.jump.step(dt, stats);
-			if (plan.jump.phase === 'tunnel') this.plan = { kind: 'away', until: now + between(AWAY) };
-			else if (plan.jump.phase === 'done') this.plan = this.flyTo(this.who);
+			const { jump } = plan;
+			if (jump.phase === 'tunnel') this.plan = { kind: 'away', jump, until: now + between(AWAY) };
+			else if (jump.phase === 'done') this.plan = null;
 			return;
 		}
 		if (plan?.kind === 'docked') {
@@ -298,10 +298,14 @@ class SimulatedPlayer {
 				this.plan = { kind: 'fly', pilot, then: 'dock' };
 			}
 		} else if (who.doing === 'jump') {
-			const bearing = bearingTo(this.system, HOME_SYSTEM);
-			const distance = this.jumpDistance + JUMP_ROOM;
-			const spot = { x: Math.sin(bearing) * distance, y: -Math.cos(bearing) * distance };
-			this.plan = { kind: 'fly', pilot: new Autopilot(spot), then: 'jump' };
+			if (Math.hypot(ship.x - who.x, ship.y - who.y) > JUMP_ROOM) this.plan = this.flyTo(who);
+			else {
+				const jump = new Jump(this.system, this.system, ship, {
+					jumpDistance: jumpDistanceOf(newShip(ship.shipClass)),
+					straight: SHIPS[ship.shipClass].flags.hasRetroThrusters
+				});
+				this.plan = { kind: 'jump', jump };
+			}
 		} else if (who.doing === 'wander') this.plan = this.wander();
 		else {
 			ship.thrust = ship.retro = false;
@@ -325,14 +329,7 @@ class SimulatedPlayer {
 		if (plan.then === 'dock' && port) {
 			ship.landed = port.id;
 			this.plan = { kind: 'docked', port, until: now + between(DOCKED) };
-		} else if (plan.then === 'jump') {
-			const jump = new Jump(this.system, HOME_SYSTEM, ship, { jumpDistance: this.jumpDistance });
-			this.plan = { kind: 'jump', jump };
 		} else this.plan = null;
-	}
-
-	private get jumpDistance(): number {
-		return jumpDistanceOf(newShip(this.ship.shipClass));
 	}
 
 	private flyTo({ x, y }: Spot): Plan {

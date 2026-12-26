@@ -47,13 +47,24 @@
 		oncondition: (condition: SandboxCondition) => void;
 		onchange: () => void;
 		onrepair: () => void;
+		/** Jumps out and back, or calls that off. */
+		onjump: () => void;
 		/** Destroys the pilot's ship, with an escape pod aboard or whatever it's fitted with. */
 		ondestroy: (pod: boolean) => void;
 		onoutfit: () => void;
 	}
 
-	let { pilot, onpilot, ship, oncondition, onchange, onrepair, ondestroy, onoutfit }: Props =
-		$props();
+	let {
+		pilot,
+		onpilot,
+		ship,
+		oncondition,
+		onchange,
+		onrepair,
+		onjump,
+		ondestroy,
+		onoutfit
+	}: Props = $props();
 
 	const STATES = [
 		{ id: 'shield', label: 'Shield (%)' },
@@ -237,10 +248,15 @@
 	{/each}
 {/snippet}
 
-<div class="grid grid-cols-3 gap-2">
+<div class="grid grid-cols-4 gap-2">
 	<button class="game-btn-secondary game-btn-small" onclick={onchange}>Change</button>
 	<button class="game-btn-secondary game-btn-small" onclick={onrepair}>Repair</button>
 	<button class="game-btn-secondary game-btn-small" onclick={onoutfit}>Outfit</button>
+	<button
+		class="game-btn-secondary game-btn-small"
+		title="Jumps to hyperspace and back to where you are, without using fuel. Again calls it off"
+		onclick={onjump}>Jump</button
+	>
 </div>
 <div class="grid grid-cols-2 gap-2">
 	<button

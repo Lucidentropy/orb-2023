@@ -342,7 +342,8 @@ function readShip(
 	system: StarSystem | null,
 	previous: ShipState | undefined,
 	own: SavedShip,
-	crew: CrewBook
+	crew: CrewBook,
+	jumpsAnywhere: boolean
 ): ShipState | null {
 	if (data.type !== 'ship') return null;
 	let [x, y, vx, vy, angle] = [data.x, data.y, data.vx, data.vy, data.angle].map(finite);
@@ -351,7 +352,8 @@ function readShip(
 	const distance = Math.hypot(x, y);
 	const jumping =
 		data.jumping === true &&
-		(previous?.jumping ||
+		(jumpsAnywhere ||
+			previous?.jumping ||
 			distance >= jumpDistanceOf(own) - JUMP_SLACK ||
 			(!!system && !!previous && gatesBy(system, previous).length > 0));
 	const edge = jumping ? SYSTEM_RADIUS * 2 : SYSTEM_RADIUS;
@@ -377,6 +379,7 @@ function readShip(
 		retro: data.retro === true && retroThrusters && !port,
 		landed: port?.id ?? null,
 		jumping,
+		enginesLit: data.enginesLit === true && jumping,
 		unshielded: data.unshielded === true && !port
 	};
 }
@@ -2333,7 +2336,7 @@ export const orbitalVelocity = {
 					shipOf(account, previous, update),
 					update.gratis === true
 				);
-				const ship = readShip(update, system, previous?.ship, own, account.save.crew);
+				const ship = readShip(update, system, previous?.ship, own, account.save.crew, !!sandbox);
 				if (!ship) return;
 
 				if (previous?.system) changed.add(previous.system);

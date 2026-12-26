@@ -202,6 +202,7 @@
 
 	import { DevActivity } from '$lib/client/devActivity.svelte';
 	import { JumpOuts } from './jumpOuts';
+	import { JumpRipples, type Ripple } from './jumpRipples';
 	import { Effects } from './effects/effects';
 	import { FrameStats } from './frameStats';
 	import { QualityWatch, type QualityChange } from './qualityWatch';
@@ -219,7 +220,7 @@
 	import { loadingScreen, type Cover } from './loadingScreen.svelte';
 	import { gentle, nextFrame } from './pause';
 	import { PlayerOptions } from './playerOptions.svelte';
-	import { addCharge, addWake, chargeRing, drawChargeRing, HyperspaceRenderer } from './hyperspace';
+	import { addCharge, chargeRing, drawChargeRing, HyperspaceRenderer } from './hyperspace';
 	import {
 		drawBars,
 		drawCourse,
@@ -272,7 +273,7 @@
 	import { LODE_COLORS, lodeOf, MINING_SHIPS } from '$lib/data/orbitalVelocity/mining';
 	import { npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
 	import { PingRings } from './pingRings';
-	import { Found, passes, Pings } from './pings';
+	import { Found, passes, Pings, type Ping } from './pings';
 	import { canSurvey, SURVEY, surveyText } from '$lib/data/orbitalVelocity/survey';
 	import { NpcCombat, wingOf, type CombatEvent, type CraftNow, type Foe } from './npcCombat';
 	import { fetchScreens, SCREENS, TOOLS } from './screens';
@@ -432,6 +433,7 @@
 	const JUMP_OUT_SPEED = 2000;
 	const JUMP_OUT_COLOR: LinearColor = [0.65, 0.82, 1];
 	const jumpOuts = new JumpOuts();
+	const jumpRipples = new JumpRipples();
 	const LANDING_SECONDS = 0.4;
 	/** Slower for ships that nobody is playing, so that it shows where they went. */
 	const TRADER_LANDING_SECONDS = 1.6;
@@ -1776,12 +1778,15 @@
 		}
 	}
 
+	const hasLaunched = ({ jumping, shipClass, vx, vy }: ShipState) =>
+		jumping && Math.hypot(vx, vy) > SHIPS[shipClass].stats.maxSpeed * AFTERBURNER.speed * 1.1;
+
 	/** The ships around that can be hit just now. */
 	function inReach(): [string, ShipState][] {
 		return shown.filter(
 			([id, ship]) =>
 				docking.get(id) === 1 &&
-				!ship.jumping &&
+				!hasLaunched(ship) &&
 				!ship.landed &&
 				canTarget(ship) &&
 				combat.downOf(id) !== 'wrecked'
@@ -1945,8 +1950,9 @@
 				outOfFights.has(id) ? [] : [[id, otherFoe(id, ship)]]
 			)
 		);
+		const gone = !!port || (!!jump && !jump.preparing) || shipScale < 0.5;
 		const foe: Foe | null =
-			away ||
+			gone ||
 			fade.hidden ||
 			(cloak.hidden && !spotted) ||
 			!canTarget(me) ||
@@ -1971,6 +1977,7 @@
 							ships.covers(me, x - me.x, y - me.y, condition.shield > 0)
 					};
 		fightable = !!foe;
+		const settled = jump ? null : foe;
 		if (others.length)
 			showHits(
 				otherShots.step(
@@ -1993,13 +2000,19 @@
 		const angry = combat.angryFactions();
 		showHits(defenses.step(placed, dt, scene.asteroids, ships, foe, angry));
 		const fighting = around.filter(([id]) => traders.has(id));
+		const staying = fighting.filter(([, ship]) => !ship.jumping);
 		const hostile = regionOf(system.id)?.hostile;
-		if (hostile && foe && !inHyperspace && !atTruce('pirates'))
-			combat.ambush(fighting, { ...foe, shipClass: me.shipClass }, 'pirates', hostile.ambush * dt);
-		stepLaw(dt, fighting, foe);
+		if (hostile && settled && !inHyperspace && !atTruce('pirates'))
+			combat.ambush(
+				staying,
+				{ ...settled, shipClass: me.shipClass },
+				'pirates',
+				hostile.ambush * dt
+			);
+		stepLaw(dt, staying, settled);
 		scanTarget(dt);
 		combat.carry(
-			foe && !condition.derelict && !combat.spectated
+			settled && !condition.derelict && !combat.spectated
 				? { id: myId, ship: me, name: nameOf(myId), target: targetShip }
 				: null
 		);
@@ -2015,7 +2028,7 @@
 		const room = raid ? combat.squadsOut < HUNTER_RAID.squads : !combat.hunting;
 		const arrival = hunted.step(
 			dt,
-			!!foe && !inHyperspace && !inArena && (!sandbox || raid) && room,
+			!!settled && !inHyperspace && !inArena && (!sandbox || raid) && room,
 			!!hostile,
 			raid
 		);
@@ -2026,14 +2039,18 @@
 			notify('You are being hunted', 'alert');
 		}
 		if (inArena) stepArena(dt);
-		else if (foe && !inHyperspace) {
+		else if (settled && !inHyperspace) {
 			visitTime += dt;
 			bringMissionShips();
 			stepSiege();
-			if (!sandbox || sandboxNow?.traffic) callWithJob(fighting);
-			greetPlayer(fighting);
+			if (!sandbox || sandboxNow?.traffic) callWithJob(staying);
+			greetPlayer(staying);
 		}
-		stepHector(dt, fighting, !!foe && !inHyperspace && !inArena && (!sandbox || hector.summoned));
+		stepHector(
+			dt,
+			staying,
+			!!settled && !inHyperspace && !inArena && (!sandbox || hector.summoned)
+		);
 		for (const event of combat.drain()) showCombatEvent(event);
 	}
 
@@ -2630,7 +2647,7 @@
 			const hurt = combat.conditionOf(id);
 			if (down || hurt) wrecks.show(id, ship, hurt?.hull ?? 1, down);
 		}
-		if (myId && !port && !jump && !death?.gone) {
+		if (myId && !port && (!jump || jump.preparing) && !death?.gone) {
 			const down = condition.breaking ? 'wrecked' : condition.derelict ? 'derelict' : null;
 			wrecks.show(myId, me, condition.health / (condition.hull || 1), down);
 		}
@@ -2667,8 +2684,9 @@
 			return;
 		}
 		if (event.kind === 'jumped') {
-			const { x, y, heading, length, id } = event;
+			const { x, y, heading, length, id, shipClass } = event;
 			jumpOuts.add(x, y, heading, length, JUMP_OUT_COLOR);
+			if (shipClass) jumpRipples.leave(x, y, shipClass);
 			if (id && traders.get(id)?.pilot) arrivals.left(id, nameOf(id));
 			return;
 		}
@@ -5336,19 +5354,32 @@
 		beginJump(end);
 	}
 
+	/** Jumps out of the Sandbox and back to the same spot, or calls that off. */
+	function tryJump() {
+		if (jump) return startJump();
+		if (port || shuttle || death || condition.derelict || ailing(condition).grounded)
+			return reply('Not just now');
+		focusGame();
+		beginJump(system);
+	}
+
+	const outOfSystem = () => inHyperspace && !jump?.returns;
+
 	/** The ship stops and turns while the next system loads, so that it can't drift out of jump range. */
 	function beginJump(course: StarSystem) {
-		prepare(course);
+		if (course !== system) prepare(course);
 		const { runningJump, jumpTime } = malfunctions.down('jump')
 			? { runningJump: false, jumpTime: 1 }
 			: effectsOf(ownShip);
+		const { retroThrusters, inertialess } = effectsOf(ownShip);
 		setOff(
 			new Jump(system, course, me, {
 				jumpDistance: jumpDistanceOf(ownShip),
 				calm: isCalm(),
 				running: runningJump,
+				straight: retroThrusters || inertialess,
 				time: jumpTime,
-				ready: () => spare?.system === course && spare.scene.ready
+				ready: () => course === system || (spare?.system === course && spare.scene.ready)
 			})
 		);
 	}
@@ -5385,6 +5416,7 @@
 		jumpedOut.add(id);
 		const heading = Math.atan2(ship.vx, -ship.vy);
 		jumpOuts.add(ship.x, ship.y, heading, SHIPS[ship.shipClass].stats.length, JUMP_OUT_COLOR);
+		jumpRipples.left(id, ship);
 	}
 
 	/** Whether the port covers the view, so only the sky has to be drawn. */
@@ -5409,6 +5441,7 @@
 		otherShuttles.clear();
 		effects.clear();
 		jumpOuts.clear();
+		jumpRipples.clear();
 		shots.clear();
 		probes?.clear();
 		fishing.clear();
@@ -5469,8 +5502,17 @@
 		if (!jump) return;
 		const before = jump.phase;
 		jump.step(dt, ownStats());
+		me.retro &&= effectsOf(ownShip).retroThrusters;
 		if (jump.phase === before) return;
-		if (jump.phase === 'launch') condition.burnJump();
+		if (jump.phase === 'launch') {
+			if (!jump.returns) condition.burnJump();
+			jumpRipples.left(myId, me);
+		}
+		if (jump.returns) {
+			inHyperspace = jump.phase === 'tunnel';
+			if (jump.phase === 'done') jump = null;
+			return;
+		}
 		if (jump.phase === 'launch' || jump.phase === 'enter') combat.jumpOut();
 		if (jump.phase === 'tunnel') {
 			leaveSystem();
@@ -7342,6 +7384,7 @@
 		scene = new SystemScene(stage, system, sceneWidth(), () => settled.then(nextFrame));
 		const hyperspace = new HyperspaceRenderer(stage);
 		hyperspace.start().catch((err) => console.error('[orbital-velocity] hyperspace failed:', err));
+		pingRings.start().catch((err) => console.error('[orbital-velocity] pings failed:', err));
 		ships = new ShipRenderer(stage, SHIPS);
 		const showing = new ShowroomScene(stage);
 		ships.shadows = true;
@@ -7407,7 +7450,7 @@
 				game: (data) => {
 					if (data.type !== 'ships' && data.type !== 'moves' && data.type !== 'fight')
 						return receive(data);
-					if (data.system !== system.id || inHyperspace) return;
+					if (data.system !== system.id || outOfSystem()) return;
 					if (data.type === 'fight') {
 						const { by, now, news } = data;
 						const flown = combat.heard(by, news).map((ship) => ({ ...ship, at: now }));
@@ -7499,7 +7542,7 @@
 		let sentSystem: string | null = null;
 		tellShip = (now, changed = false) => {
 			if (bout || inArena) return;
-			const systemId = inHyperspace ? null : system.id;
+			const systemId = outOfSystem() ? null : system.id;
 			const watched = (pilots > 1 || combat.againstElite) && systemId === sentSystem && !!systemId;
 			const moving =
 				(watched && (combat.active || shots.busy)) ||
@@ -7507,7 +7550,7 @@
 				me.retro !== sentRetro ||
 				me.jumping !== sentJumping ||
 				systemId !== sentSystem ||
-				(jump && !inHyperspace) ||
+				(jump && !outOfSystem()) ||
 				!fitSent ||
 				spentRounds.length > 0 ||
 				me.shipClass !== sentClass ||
@@ -7718,6 +7761,10 @@
 			for (const [id, ship] of shown)
 				if (npcCloaks.shown(id, false) > 0.5) ships.exhaust(effects, id, ship);
 			for (const [id, ship] of shown) showJumpOut(id, ship);
+			jumpRipples.step(dt);
+			for (const [id, ship] of shown)
+				if (npcCloaks.shown(id, false) > 0.5) jumpRipples.follow(id, ship, dt);
+			if (jump?.preparing && !cloak.on) jumpRipples.follow(myId, me, dt, jump.charge);
 			const mine = showBurning && !port ? { ...me, thrust: true } : me;
 			if (shipScale > 0.01 && fade.shown > 0.5 && !cloak.on && !hidePlayer)
 				ships.exhaust(effects, myId, mine);
@@ -7747,6 +7794,11 @@
 					const { sun } = shipLightAt(system, viewX, viewY);
 					stage.shotModels.draw(sun.from, colorLeft(sun));
 				});
+			const drawRings = (waves: Ping[], ripples: Ripple[]) => {
+				if (!covered && !inHyperspace && !inPort)
+					zoomed(() => pingRings?.draw(waves, ripples, cx, cy, wide, tall));
+			};
+			drawRings([], jumpRipples.shown);
 			const spot = pointer && toSystem(pointer.x, pointer.y);
 			const hovered = spot && shipAt(spot.x, spot.y);
 			const guards = inPort ? [] : defenses.placed(system);
@@ -7778,7 +7830,7 @@
 				}
 				const x = cx + ship.x;
 				const y = cy + ship.y;
-				const { maxSpeed, length } = SHIPS[ship.shipClass].stats;
+				const { length } = SHIPS[ship.shipClass].stats;
 				const margin = length + 60;
 				if (x < -margin || x > wide + margin || y < -margin || y > tall + margin) continue;
 				const light = {
@@ -7794,7 +7846,6 @@
 				const ghost = npcCloaks.shown(id, uncovered(id)) * (covered ? cloak.shown : 1);
 				if (ghost < 0.02) continue;
 				zoomed(() => {
-					if (ghost > 0.5) addWake(stage, x, y, ship, maxSpeed, length * 0.5);
 					stage.lights.draw();
 					stage.translate(x, y);
 					stage.zoom(scale);
@@ -7854,12 +7905,11 @@
 				});
 			}
 			if (jump) {
-				const { maxSpeed, length } = SHIPS[me.shipClass].stats;
+				const { length } = SHIPS[me.shipClass].stats;
 				hyperspace.draw(jump, dt, w, h);
 				if (covered) effects.draw();
 				zoomed(() => {
 					addCharge(stage, wide / 2, tall / 2, jump!, length);
-					addWake(stage, wide / 2, tall / 2, me, maxSpeed, length * 0.5);
 					stage.lights.draw();
 				});
 				drawChargeRing(marks, w / 2, h / 2, jump, chargeRing(length) * near);
@@ -7923,8 +7973,7 @@
 					stage.lights.draw();
 				});
 			if (!inHyperspace && !inPort) rocks += scene.drawFront(viewX, viewY, w, h, near);
-			if (!covered && !inHyperspace && !inPort)
-				zoomed(() => pingRings?.draw(pings.waves, cx, cy, wide, tall));
+			drawRings(pings.waves, []);
 			if (anomaly) {
 				const bending = anomaly;
 				const { id } = bending;
@@ -8524,6 +8573,7 @@
 						onkill={(which) => press(() => spawnShips([{ do: 'kill', which }]))}
 						onchange={() => (panel = 'shipyard')}
 						onrepair={() => press(repairFully)}
+						onjump={() => press(tryJump)}
 						ondestroy={(pod) => press(() => destroyOwn(pod))}
 						onoutfit={() => (panel = 'outfitter')}
 						onclose={() => press(toggleSandbox)}

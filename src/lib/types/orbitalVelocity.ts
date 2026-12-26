@@ -218,6 +218,7 @@ export interface ShipState {
 	landed: string | null;
 	/** From starting to slow down for a jump until arriving, when it can go far past its top speed. */
 	jumping: boolean;
+	enginesLit?: boolean;
 	/** Whether its shield is down, so that shots reach its hull. Only players' ships say. */
 	unshielded?: boolean;
 }

@@ -82,6 +82,7 @@ function sampleAt(list: Sample[], t: number): ShipState | null {
 			retro: s < 0.5 ? a.retro : b.retro,
 			landed: s < 0.5 ? a.landed : b.landed,
 			jumping: b.jumping,
+			enginesLit: b.enginesLit,
 			unshielded: b.unshielded
 		};
 	}

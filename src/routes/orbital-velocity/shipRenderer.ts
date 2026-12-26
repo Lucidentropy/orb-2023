@@ -84,6 +84,7 @@ const HAZE_PATCH = 260;
 const HAZE_DRIFT_MS = 24000;
 /** Seconds for the engines to mostly light up or die down. */
 const THROTTLE_TIME = 0.12;
+const LIGHT_TIME = 0.35;
 /** Seconds to mostly roll into a turn or back out. */
 const LEAN_TIME = 0.16;
 
@@ -686,6 +687,8 @@ function alongNose({ vx, vy, angle }: ShipState): number {
 	return speed ? (vx * Math.sin(angle) - vy * Math.cos(angle)) / speed : 0;
 }
 
+const glowsOnly = ({ jumping, enginesLit }: ShipState) => jumping && !!enginesLit;
+
 /** Draws ships in 3D. */
 export class ShipRenderer {
 	private gl: WebGL2RenderingContext;
@@ -1081,8 +1084,10 @@ export class ShipRenderer {
 		if (seconds > 0) {
 			const turning = shortestTurn(motion.heading, ship.angle) / seconds / turnRate;
 			const ease = (time: number) => 1 - Math.exp(-seconds / time);
-			const burning = ship.thrust || (ship.retro && alongNose(ship) < -0.3);
-			motion.throttle += ((burning ? 1 : 0) - motion.throttle) * ease(THROTTLE_TIME);
+			const lit = glowsOnly(ship);
+			const burning = lit || ship.thrust || (ship.retro && alongNose(ship) < -0.3);
+			const time = lit ? LIGHT_TIME : THROTTLE_TIME;
+			motion.throttle += ((burning ? 1 : 0) - motion.throttle) * ease(time);
 			motion.lean += (Math.max(-1, Math.min(1, turning)) - motion.lean) * ease(LEAN_TIME);
 			motion.at = now;
 			motion.heading = ship.angle;
@@ -1139,7 +1144,7 @@ export class ShipRenderer {
 		const speed = (exhaust.length * scale * boost) / exhaust.life;
 		const [backX, backY] = this.place([0, -speed, 0]);
 		const strength =
-			motion.throttle < 0.01
+			motion.throttle < 0.01 || glowsOnly(ship)
 				? 0
 				: motion.throttle * boost * (1 + (Math.random() * 2 - 1) * exhaust.flicker);
 
@@ -1149,7 +1154,8 @@ export class ShipRenderer {
 		const sparks = Math.floor(motion.sparks);
 		motion.sparks -= sparks;
 		// A jumping ship moves too fast for its sparks to be seen.
-		const sparking = sparks > 0 && Math.hypot(ship.vx, ship.vy) <= stats.maxSpeed * 1.8;
+		const sparking =
+			sparks > 0 && !glowsOnly(ship) && Math.hypot(ship.vx, ship.vy) <= stats.maxSpeed * 1.8;
 
 		shape.engines.forEach(({ at, radius }, i) => {
 			// Starts a little inside the engine, so no gap shows while turning.

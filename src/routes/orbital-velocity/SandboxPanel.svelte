@@ -71,6 +71,8 @@
 		onkill: (which: SpawnKill) => void;
 		onchange: () => void;
 		onrepair: () => void;
+		/** Jumps out and back, or calls that off. */
+		onjump: () => void;
 		/** Destroys the pilot's ship, with an escape pod aboard or whatever it's fitted with. */
 		ondestroy: (pod: boolean) => void;
 		onoutfit: () => void;
@@ -92,6 +94,7 @@
 		onkill,
 		onchange,
 		onrepair,
+		onjump,
 		ondestroy,
 		onoutfit,
 		onclose
@@ -210,6 +213,7 @@
 					{oncondition}
 					{onchange}
 					{onrepair}
+					{onjump}
 					{ondestroy}
 					{onoutfit}
 				/>

@@ -1,10 +1,11 @@
+import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 import { bearingTo } from '$lib/data/orbitalVelocity/systems';
 import type { ShipState, ShipStats, StarSystem } from '$lib/types/orbitalVelocity';
 import { shortestTurn } from './flight';
 
 /** Pixels per second that count as already stopped. */
 const STILL = 2;
-const CHARGE_SECONDS = 1.4;
 /** How fast the stars look like they're going by once the ship is charged, in pixels per second. */
 const PULL = 2600;
 const LAUNCH_SECONDS = 1.5;
@@ -37,7 +38,6 @@ export type JumpPhase =
 	| 'done';
 
 const BEFORE_LAUNCH: JumpPhase[] = ['reverse', 'brake', 'turn', 'charge'];
-const THRUSTING: JumpPhase[] = ['brake', 'launch', 'enter', 'tunnel', 'arrive'];
 
 /** How much further out a ship has to go before it can jump. */
 export function distanceToJumpRange(ship: ShipState, jumpDistance: number): number {
@@ -62,6 +62,7 @@ export interface JumpOptions {
 	calm?: boolean;
 	/** Leaves without stopping first, and drifts on while it turns and charges. */
 	running?: boolean;
+	straight?: boolean;
 	/** Multiplies the seconds it takes to charge, and those in hyperspace. */
 	time?: number;
 	/** Whether the other system has loaded. The ship stops and turns, then waits for it before it charges. */
@@ -69,9 +70,9 @@ export interface JumpOptions {
 }
 
 /**
- * Flies a ship from one system to another. It turns against its momentum, brakes to a stop, faces
- * the other system and charges. Then it rushes off into hyperspace, and comes out on the near side of
- * the next system heading for its middle.
+ * Flies a ship from one system to another. It turns against its momentum unless it can brake without
+ * that, stops, faces the other system and charges, which takes larger ships longer. Then it rushes
+ * off into hyperspace, and comes out on the near side of the next system heading for its middle.
  */
 export class Jump {
 	phase: JumpPhase = 'reverse';
@@ -88,26 +89,39 @@ export class Jump {
 	/** Leaves out the rushing movement, for people who prefer less motion. */
 	readonly calm: boolean;
 	private readonly time: number;
+	private readonly straight: boolean;
 	private readonly ready: () => boolean;
-	/** The speed that a running jump keeps from before it. */
+	/** The speed it still had as it left, as after a running start. */
 	private drift = { x: 0, y: 0 };
 
 	constructor(
 		readonly from: StarSystem,
 		readonly to: StarSystem,
 		private ship: ShipState,
-		{ jumpDistance, calm = false, running = false, time = 1, ready = () => true }: JumpOptions
+		{
+			jumpDistance,
+			calm = false,
+			running = false,
+			straight = false,
+			time = 1,
+			ready = () => true
+		}: JumpOptions
 	) {
-		this.bearing = bearingTo(from, to);
+		this.bearing = this.returns ? ship.angle : bearingTo(from, to);
 		this.arrival = Math.max(ARRIVAL_DISTANCE, jumpDistance + ARRIVAL_ROOM);
 		this.calm = calm;
 		this.time = time;
+		this.straight = straight;
 		this.ready = ready;
-		if (running) {
-			this.phase = 'turn';
-			this.drift = { x: ship.vx, y: ship.vy };
-		}
-		Object.assign(ship, { thrust: false, boost: false, retro: false, jumping: true });
+		if (running) this.phase = 'turn';
+		else if (straight) this.phase = 'brake';
+		Object.assign(ship, {
+			thrust: false,
+			boost: false,
+			retro: false,
+			enginesLit: false,
+			jumping: true
+		});
 	}
 
 	/** A trip through a gateway, which needs no charging and can be at any distance. */
@@ -124,6 +138,11 @@ export class Jump {
 		jump.origin = { x: ship.x, y: ship.y };
 		jump.next('enter');
 		return jump;
+	}
+
+	/** Whether it only goes out and back to the same spot, as when it's tried in the Sandbox. */
+	get returns(): boolean {
+		return this.from === this.to;
 	}
 
 	/** Whether it goes through a gateway. */
@@ -155,10 +174,14 @@ export class Jump {
 		return jump;
 	}
 
+	get preparing(): boolean {
+		return BEFORE_LAUNCH.includes(this.phase);
+	}
+
 	/** Once the ship has left, there's no turning back. */
 	cancel(): boolean {
-		if (!BEFORE_LAUNCH.includes(this.phase)) return false;
-		Object.assign(this.ship, { jumping: false, thrust: false });
+		if (!this.preparing) return false;
+		Object.assign(this.ship, { jumping: false, thrust: false, retro: false, enginesLit: false });
 		return true;
 	}
 
@@ -227,7 +250,17 @@ export class Jump {
 			this.next('arrive');
 		if (this.phase === 'arrive' && this.gates) this.leaveGate(this.gates.exit);
 		else if (this.phase === 'arrive') this.arrive(stats);
-		ship.thrust = THRUSTING.includes(this.phase);
+		const braking = this.phase === 'brake';
+		const leavingGate = this.phase === 'arrive' && this.gated;
+		ship.thrust = (braking && !this.straight) || this.phase === 'enter' || leavingGate;
+		ship.retro = braking && this.straight;
+		ship.enginesLit = this.enginesLit;
+	}
+
+	private get enginesLit(): boolean {
+		if (this.phase === 'charge') return !this.waiting;
+		if (this.phase === 'launch' || this.phase === 'arrive') return !this.gated;
+		return this.phase === 'tunnel';
 	}
 
 	private next(phase: JumpPhase): void {
@@ -266,14 +299,17 @@ export class Jump {
 	}
 
 	private coast(dt: number): void {
-		this.ship.x += this.drift.x * dt;
-		this.ship.y += this.drift.y * dt;
+		this.ship.x += this.ship.vx * dt;
+		this.ship.y += this.ship.vy * dt;
 	}
 
 	private fill(dt: number): void {
-		this.charge = Math.min(1, this.charge + dt / (CHARGE_SECONDS * this.time));
+		const { chargeSeconds } = sizeClassOf(SHIPS[this.ship.shipClass]).jump;
+		this.charge = Math.min(1, this.charge + dt / (chargeSeconds * this.time));
 		if (this.charge < 1) return;
-		this.origin = { x: this.ship.x, y: this.ship.y };
+		const { x, y, vx, vy } = this.ship;
+		this.origin = { x, y };
+		this.drift = { x: vx, y: vy };
 		this.next('launch');
 	}
 
@@ -320,10 +356,9 @@ export class Jump {
 		const run = this.calm ? 0 : RUN;
 		const cruise = maxSpeed * ARRIVAL_SPEED;
 		const [dx, dy] = this.direction;
-		const end = {
-			x: -dx * this.arrival + this.beside.x,
-			y: -dy * this.arrival + this.beside.y
-		};
+		const end = this.returns
+			? this.origin
+			: { x: -dx * this.arrival + this.beside.x, y: -dy * this.arrival + this.beside.y };
 		const behind = cruise * ARRIVE_SECONDS * left + run * left ** 4;
 		this.place(end, -behind, cruise + ((run * 4) / ARRIVE_SECONDS) * left ** 3);
 		if (left) return;

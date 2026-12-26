@@ -315,6 +315,56 @@ describe('Hyperspace', () => {
 		assert.deepEqual(results[0], results[1]);
 	});
 
+	test('retro thrusters stop a ship for a jump without turning it away first', () => {
+		const flights = [false, true].map((straight) => {
+			const s = ship({ x: 2000, vx: 200, angle: Math.PI / 2 });
+			const jump = new Jump(west, east, s, { jumpDistance: 1800, straight });
+			let furthest = 0;
+			let retro = false;
+			for (let i = 0; i < 1200 && jump.phase !== 'charge'; i++) {
+				jump.step(1 / 60, stats);
+				furthest = Math.max(furthest, Math.abs(shortestTurn(Math.PI / 2, s.angle)));
+				retro ||= s.retro;
+				assert.ok(!(s.retro && s.thrust));
+			}
+			assert.equal(jump.phase, 'charge');
+			assert.equal(Math.hypot(s.vx, s.vy), 0);
+			return { furthest, retro };
+		});
+		assert.ok(flights[0].furthest > 3 && !flights[0].retro);
+		close(flights[1].furthest, 0);
+		assert.ok(flights[1].retro);
+	});
+
+	test('larger ships charge longer, and engines glow without thrust until the ship arrives', () => {
+		const seconds = ['shuttle', 'cruiser', 'dreadnought', 'spearhead'].map((shipClass) => {
+			const s = ship({ x: 3000, shipClass });
+			const jump = new Jump(west, east, s, { jumpDistance: 1800 });
+			advance(jump, 'charge');
+			let steps = 0;
+			for (; jump.phase === 'charge'; steps++) jump.step(1 / 60, stats);
+			for (; jump.phase !== 'done'; jump.step(1 / 60, stats)) assert.ok(s.enginesLit && !s.thrust);
+			assert.ok(!s.enginesLit && !s.jumping);
+			return steps / 60;
+		});
+		assert.deepEqual(
+			seconds,
+			seconds.toSorted((one, other) => one - other)
+		);
+		assert.ok(seconds[2] > seconds[0] * 2);
+	});
+
+	test('a jump to the same system comes back out where the ship left, facing the same way', () => {
+		const s = ship({ x: 300, y: -40, angle: 1.2 });
+		const jump = new Jump(west, west, s, { jumpDistance: 1800 });
+		advance(jump, 'tunnel');
+		assert.ok(Math.hypot(s.x - 300, s.y + 40) > 1000);
+		advance(jump, 'done');
+		close(s.x, 300);
+		close(s.y, -40);
+		close(s.angle, 1.2);
+	});
+
 	test('gateway bypasses charging, shrinks on entry and clears the exit rim', () => {
 		const entry = { x: 0, y: 0, radius: 100 };
 		const exit = { x: -300, y: 200, radius: 120 };

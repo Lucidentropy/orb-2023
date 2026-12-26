@@ -2,7 +2,7 @@ import type { OvMovesMessage, OvShipsMessage, ShipMove } from '$lib/types/orbita
 
 type SeenShip = OvShipsMessage['ships'][number];
 
-const FLAGS = ['thrust', 'boost', 'retro', 'unshielded'] as const;
+const FLAGS = ['thrust', 'boost', 'retro', 'unshielded', 'enginesLit'] as const;
 const MOTION = new Set<string>(['x', 'y', 'vx', 'vy', 'angle', 'at', ...FLAGS]);
 
 const tenths = (value: number) => Math.round(value * 10) / 10;
@@ -24,7 +24,10 @@ export function withMoves(ships: SeenShip[], { now, moves }: OvMovesMessage): Se
 	return moves.flatMap(([n, x, y, vx, vy, angle, flags, ago]) => {
 		const ship = ships[n];
 		if (!ship) return [];
-		const [thrust, boost, retro, unshielded] = FLAGS.map((_, i) => !!(flags & (1 << i)));
-		return [{ ...ship, x, y, vx, vy, angle, thrust, boost, retro, unshielded, at: now - ago }];
+		const [thrust, boost, retro, unshielded, enginesLit] = FLAGS.map(
+			(_, i) => !!(flags & (1 << i))
+		);
+		const at = now - ago;
+		return [{ ...ship, x, y, vx, vy, angle, thrust, boost, retro, unshielded, enginesLit, at }];
 	});
 }
