@@ -263,7 +263,7 @@ export const CREW: Record<CrewId, CrewMember> = {
 		role: 'Smuggler',
 		about: 'Knows where every patrol eats lunch.',
 		helmet: {
-			id: 'cat',
+			id: 'crate',
 			colors: { shell: '#2b2d33', trim: '#7a2f45', visor: '#9be08a', suit: '#3b3340' }
 		},
 		bonus: { kind: 'scans', from: 0.1, to: 0.5 },

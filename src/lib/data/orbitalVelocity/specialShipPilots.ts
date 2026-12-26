@@ -158,16 +158,15 @@ export const SPECIAL_SHIP_PILOTS: SpecialPilot[] = [
 		look: {}
 	},
 	{
-		id: 'the-aunties',
+		id: 'karinasaurus',
 		helmet: {
 			id: 'cat',
-			colors: { shell: '#d98a9e', trim: '#f4efe6', visor: '#ffb648', suit: '#5b4a5c' }
+			colors: { shell: '#f2a7c3', trim: '#fff4f7', visor: '#7de3d8', suit: '#8c3f5e' }
 		},
 		greeting:
-			'We solve problems. The last planet was barely our fault, and most of it is still there.',
-		opener:
-			'Relax, {player}, we’re not here about you. If we were, you’d have heard the insurance people.',
-		name: 'The Aunties',
+			'Rawr! That’s dinosaur for hello. Yes, the ears are a cat’s. Nobody makes the other kind.',
+		opener: 'Rawr, {player}! Did I scare you? Be honest. I’ve been practicing on {ship}s all week.',
+		name: 'Karinasaurus',
 		ship: 'rose-arc',
 		rarity: 'rare',
 		look: {}

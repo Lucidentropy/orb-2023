@@ -79,10 +79,6 @@ export const HELMETS: Record<HelmetId, HelmetType> = {
 		about:
 			'Keeps you away from the experiment, or the experiment away from you. It depends on the day.'
 	},
-	cat: {
-		name: 'Here Kitty',
-		about: 'The whiskers are said to be for docking. The bow is just a bow.'
-	},
 	ace: {
 		name: 'Wing Leader',
 		about:
@@ -335,6 +331,11 @@ export const HELMETS: Record<HelmetId, HelmetType> = {
 		name: 'Rocket Head',
 		about: 'One of a kind. Keep flying and you might run into it.',
 		reserved: true
+	},
+	cat: {
+		name: 'Here Kitty',
+		about: 'The whiskers are said to be for docking. Only one pilot out there would know.',
+		reserved: true
 	}
 };
 
@@ -342,8 +343,9 @@ export const HELMET_IDS = Object.keys(HELMETS) as HelmetId[];
 
 /** The ones anybody can wear from the start. */
 export const OPEN_HELMETS = HELMET_IDS.filter((id) => !HELMETS[id].unlock && !HELMETS[id].reserved);
+const CAT_STAND_IN: HelmetId = 'fishbowl';
 /** What people wear who haven't picked one, and crews that fly for nobody. */
-const USUAL_HELMETS = OPEN_HELMETS.filter((id) => !HELMETS[id].picked);
+const USUAL_HELMETS = [...OPEN_HELMETS.filter((id) => !HELMETS[id].picked), CAT_STAND_IN];
 export const EARNED_HELMETS = HELMET_IDS.filter((id) => HELMETS[id].unlock);
 export const RESERVED_HELMETS = HELMET_IDS.filter((id) => HELMETS[id].reserved);
 

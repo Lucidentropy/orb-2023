@@ -29,7 +29,7 @@ import { readRounds } from './ammo';
 import { readArtifacts } from './artifacts';
 import { readCountry } from './flags';
 import { readDeeds } from './deeds';
-import { readEarned, readHelmet } from './helmets';
+import { HELMETS, readEarned, readHelmet } from './helmets';
 import { readEscorts } from './hiredEscorts';
 import { FACTIONS, STARTING_STANDING } from './factions';
 import { GOOD_IDS, GOODS, isGood, MARKET } from './goods';
@@ -120,6 +120,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 	const system = findSystem(value.system) ?? STARTING_SYSTEM;
 	const port = system.objects.find(({ id, landable }) => landable && id === value.landed);
 	const { credits } = value;
+	const helmet = readHelmet(value.helmet);
 	const quest = readQuest(value.quest, removed);
 	const save = readDeeds(value, {
 		system: system.id,
@@ -162,7 +163,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		languages: readLanguages(value.languages),
 		notes: readNotes(value.notes),
 		talk: readTalk(value.talk),
-		helmet: readHelmet(value.helmet),
+		helmet: helmet && !HELMETS[helmet.id].reserved ? helmet : null,
 		helmets: readEarned(value.helmets),
 		title: readTitle(value.title),
 		deeds: [],

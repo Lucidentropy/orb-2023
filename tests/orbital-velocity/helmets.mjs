@@ -43,7 +43,7 @@ describe('Helmets', () => {
 	test('some helmets have to be earned, and some are never for players', () => {
 		assert.deepEqual(
 			[OPEN_HELMETS, EARNED_HELMETS, RESERVED_HELMETS].map(({ length }) => length),
-			[19, 42, 5]
+			[18, 42, 6]
 		);
 		for (const id of OPEN_HELMETS) assert.ok(mayWear(id, []));
 		for (const id of EARNED_HELMETS) {
@@ -106,6 +106,7 @@ describe('Helmets', () => {
 		const helmet = { id: 'diver', colors };
 		assert.deepEqual(readPilotSave({ ...NEW_PILOT, helmet }).helmet, helmet);
 		assert.equal(readPilotSave({ ...NEW_PILOT, helmet: undefined }).helmet, null);
+		assert.equal(readPilotSave({ ...NEW_PILOT, helmet: { id: 'cat', colors } }).helmet, null);
 		for (const bad of [
 			null,
 			'diver',
