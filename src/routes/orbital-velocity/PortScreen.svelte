@@ -7,11 +7,13 @@
 		| 'trade'
 		| 'missions'
 		| 'bar'
+		| 'arena'
 		| 'office';
 </script>
 
 <script lang="ts">
 	import { magazinesOf, rearmOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
+	import { ARENA } from '$lib/data/orbitalVelocity/arena';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { crewInBar } from '$lib/data/orbitalVelocity/crew';
 	import { formatCredits, marketOf } from '$lib/data/orbitalVelocity/goods';
@@ -51,6 +53,7 @@
 	import type { LanguageId } from '$lib/types/ovLanguages';
 	import type { ComponentProps } from 'svelte';
 	import Ammunition from './Ammunition.svelte';
+	import Arena from './Arena.svelte';
 	import Bar from './Bar.svelte';
 	import BarMusic from './BarMusic.svelte';
 	import PortOffice from './PortOffice.svelte';
@@ -74,6 +77,7 @@
 		ammo: 'Ammo depot',
 		trade: 'Market',
 		missions: 'Mission center',
+		arena: 'Arena',
 		office: 'Port authority'
 	};
 
@@ -86,6 +90,7 @@
 		star: StarSystem;
 		/** The last throw of the dice in the bar. */
 		dice: Extract<OvOutcome, { type: 'gambled' }> | null;
+		arena: Omit<ComponentProps<typeof Arena>, 'record' | 'preview'>;
 		ongamble: (stake: number, table: number) => void;
 		/** The pilot overheard a language. */
 		onlanguage: (language: LanguageId) => void;
@@ -158,6 +163,7 @@
 		system,
 		star,
 		dice,
+		arena,
 		ongamble,
 		onlanguage,
 		onnote,
@@ -328,6 +334,14 @@
 					note: people ? `${bar.name} · Someone wants a word` : bar.name,
 					news: !!people
 				},
+				own &&
+					ARENA.ports.includes(port.id) && {
+						place: 'arena',
+						label: TITLES.arena,
+						note: holdings.record.arenaScore
+							? `Your best is ${holdings.record.arenaScore.toLocaleString('en-GB')} points`
+							: 'Fight waves of ships'
+					},
 				!!desks.length && {
 					place: 'office',
 					label: TITLES.office,
@@ -431,6 +445,8 @@
 			ship={ship.shipClass}
 			faction={portFaction(port)}
 		/>
+	{:else if view === 'arena'}
+		<Arena {...arena} record={holdings.record} {preview} />
 	{:else if view === 'missions'}
 		<Missions offers={market?.offers ?? null} {pilot} {onaccept} {onabandon} />
 	{:else if view === 'bar'}

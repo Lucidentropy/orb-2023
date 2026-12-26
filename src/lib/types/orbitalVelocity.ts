@@ -324,7 +324,43 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'hangar'; rename: string; name: string }
 	/** At an outfitter: moves equipment between the ship, its hold and the pilot's storage there, or sells it. */
 	| ({ type: 'spares' } & SpareChange)
+	/**
+	 * At a port with an arena: starts a bout in a lent ship, says that the next wave is dealt with, ends
+	 * the bout, or asks for the high scores.
+	 */
+	| { type: 'arena'; enter: ShipClassId }
+	/** The arena has loaded, so the time counts from now. */
+	| { type: 'arena'; began: true }
+	| { type: 'arena'; cleared: number }
+	| { type: 'arena'; leave: true }
+	| { type: 'arena'; scores: true }
 	| OvDealing;
+
+/** A ship the arena lends, and what it's like to fight in. */
+export interface ArenaShip {
+	shipClass: ShipClassId;
+	about: string;
+}
+
+/** A pilot's bout in the arena: the last wave they cleared, their points, and the credits they've won. */
+export interface ArenaBout {
+	wave: number;
+	score: number;
+	prize: number;
+}
+
+/** `best` is when it beat the pilot's own best score. */
+export interface ArenaResult extends ArenaBout {
+	best: boolean;
+}
+
+/** A line of the arena's high scores. */
+export interface ArenaScore {
+	id: string;
+	name: string;
+	score: number;
+	wave: number;
+}
 
 /** What a boarding party can carry off. */
 export type PlunderKind = 'credits' | 'cargo' | 'fuel' | 'ammo' | 'gear';
@@ -613,6 +649,10 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'yours'; ship: SavedShip; swap?: number; note?: string }
 	/** The ship the pilot flies has a new name, or none. */
 	| { type: 'named'; name?: string }
+	/** How the pilot's bout in the arena is going, how it ended, or the high scores. */
+	| { type: 'arena'; bout: ArenaBout }
+	| { type: 'arena'; over: ArenaResult }
+	| { type: 'arena'; scores: ArenaScore[] }
 	/** Everyone playing, in every system. */
 	| { type: 'online'; pilots: OnlinePilot[] }
 	/** Another pilot in the same system sent out a radar ping. */
@@ -2676,7 +2716,9 @@ export type RecordId =
 	| 'gamesPlayed'
 	| 'gambleWon'
 	| 'gambleLost'
-	| 'fishCaught';
+	| 'fishCaught'
+	| 'arenaScore'
+	| 'arenaWave';
 
 export type PilotRecord = Partial<Record<RecordId, number>>;
 

@@ -8,7 +8,7 @@ import type {
 	ShipFit,
 	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
-import { hardpointsOf, OUTFITS, partnersOf, type MountedWeapon } from './outfits';
+import { hardpointsOf, OUTFITS, partnersOf, stockFit, type MountedWeapon } from './outfits';
 import { SHIPS } from './ships';
 import { temperamentOf, type TemperamentId } from './temperaments';
 import { SHIP_ARMS } from './shipArms';
@@ -49,7 +49,8 @@ export type KitId =
 	| 'lances'
 	| 'racks'
 	| 'wing'
-	| 'guard';
+	| 'guard'
+	| 'stock';
 
 const KITS: Record<KitId, Kit> = {
 	energy: { damage: ['energy', 'thermal', 'emp'] },
@@ -162,7 +163,9 @@ const KITS: Record<KitId, Kit> = {
 		filled: 1,
 		secondary: ['interceptor-launcher', 'dart-launcher'],
 		bays: ['point-defense']
-	}
+	},
+	/** Whatever the class comes with, the same on every one. */
+	stock: {}
 };
 
 export const KIT_IDS = Object.keys(KITS) as KitId[];
@@ -277,6 +280,7 @@ export function npcFit(
 	faction?: FactionId,
 	kitId?: KitId
 ): ShipFit {
+	if (kitId === 'stock') return stockFit(id);
 	const ship = SHIPS[id];
 	const tries =
 		FIGHTERS_TRY_EVERYTHING &&

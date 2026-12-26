@@ -145,6 +145,7 @@ import {
 import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { isTrader, Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
+import { Arena } from '$lib/server/games/ovArena';
 import { Beacons } from '$lib/server/games/ovBeacons';
 import { AdriftCargo } from '$lib/server/games/ovCrates';
 import { Fights } from '$lib/server/games/ovFights';
@@ -844,6 +845,26 @@ export const orbitalVelocity = {
 			},
 			refuse
 		});
+
+		const arena = new Arena(
+			{
+				saveOf: (id) => accounts.get(id)?.save ?? null,
+				portOf(id) {
+					const pilot = pilots.get(id);
+					return (pilot && portOf(pilot)) ?? null;
+				},
+				board(id, save, note) {
+					const account = accounts.get(id);
+					if (!account) return;
+					keep(id, account, save);
+					changeShips(id, account, note);
+				},
+				refuse,
+				send: (id, message) => room.send(id, message),
+				members: () => [...room.players.values()].filter(({ guest }) => !guest)
+			},
+			inSandbox
+		);
 
 		/** The pilots for hire in the bar where a pilot is landed, less those they've already hired. */
 		function sendHires(id: string, account: Account, pilot: Pilot): void {
@@ -1781,11 +1802,13 @@ export const orbitalVelocity = {
 			let save = NEW_PILOT;
 			let removed: Spare[] = [];
 			let left = false;
+			let inArena = false;
 			try {
 				if (!player.guest) {
 					while (writing.has(player.id)) await writing.get(player.id);
 					const saved = await getGameSave(player.id, SLUG);
 					({ save, removed } = readPilot(saved));
+					inArena = save.quest?.mission === null;
 					({ save, left } = backInGame(save, Date.now()));
 					account.keeps = true;
 					account.changed = left || removed.length > 0;
@@ -1812,7 +1835,7 @@ export const orbitalVelocity = {
 			changeShips(
 				player.id,
 				account,
-				`You left the game in a borrowed ship, so that mission is off. ${ownShipNote(save)}`
+				`${inArena ? 'You left the game, so your bout in the arena is over.' : 'You left the game in a borrowed ship, so that mission is off.'} ${ownShipNote(save)}`
 			);
 		}
 
@@ -2073,6 +2096,7 @@ export const orbitalVelocity = {
 				dealings.forget(player.id);
 				crews.forget(player.id);
 				if (!account) return;
+				if (account.save) account.save = arena.dropped(player.id, account.save);
 				if (account.save?.quest) account.changed = account.keeps;
 				const last = writing.get(player.id);
 				if (last) void last.then(() => store(player.id, account));
@@ -2107,6 +2131,8 @@ export const orbitalVelocity = {
 					if (update.type !== 'ship') return refuse(player.id, 'Not while you’re locked up');
 					if ((update.landed ?? null) !== account.save.landed) return;
 				}
+				if (update.type === 'arena') return arena.handle(player.id, update);
+				if (arena.fighting(player.id)) return;
 				if (update.type === 'market') {
 					const pilot = pilots.get(player.id);
 					return pilot && sendPort(player.id, account, pilot);

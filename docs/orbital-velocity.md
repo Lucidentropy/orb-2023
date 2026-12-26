@@ -178,6 +178,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | Screens that are downloaded when they're needed | `src/routes/orbital-velocity/screens.ts`, `ui/Late.svelte` |
 | Saved pilots | `src/lib/data/orbitalVelocity/pilotSave.ts`, `src/lib/server/games/saves.ts` |
 | Ships that pilots only have for a while, with their own set aside | `src/lib/data/orbitalVelocity/questShip.ts` |
+| The arena: where it is, ships to pick from, waves, points and prizes | `src/lib/data/orbitalVelocity/arena.ts`, counted in `src/lib/server/games/ovArena.ts`, shown by `src/routes/orbital-velocity/Arena.svelte` and `ArenaBout.svelte` |
 | The prison colony: what gets a pilot arrested, the work there and the ways out | `src/lib/data/orbitalVelocity/prison.ts`, shown by `src/routes/orbital-velocity/PrisonScreen.svelte` |
 | The ships a pilot owns besides the one they fly: how many, and what can go over to another | `src/lib/data/orbitalVelocity/hangar.ts` |
 | Goods, which ports trade what at which level, and price rules | `src/lib/data/orbitalVelocity/goods.ts` |
@@ -769,11 +770,23 @@ A mission, or anything else on the server, can put a pilot in a ship that isn't 
 
 - **Save:** `PilotSave.ship` is always the ship being flown. `PilotSave.quest` (`QuestFlight`) is null, or has what waits in `kept`: the pilot's ship, cargo, spares, fish, escorts and other missions. It has no place in the hangar and doesn't count toward `FLEET.most`.
 - **From a mission:** give the offer `lends`, with a `shipClass` and, if wanted, a `name`, `mounts` and `outfits`. Taking it calls `boardQuestShip`, and `keep` gives the own ship back as soon as the mission is no longer among the pilot's, however it ended. `cantTake` goes by the lent ship's class and room. In the Sandbox, `lends` works in an `offer`.
-- **From anything else,** such as an arena: call `boardQuestShip` with null for the mission, then `changeShips`, and `endQuest` when it's over.
+- **From anything else,** such as the arena: call `boardQuestShip` with null for the mission, then `changeShips`, and `endQuest` when it's over. It has no mission to come back to, so leaving the game, or even a reload, ends it at once.
 - **While it lasts:** crew come along. The ship can't be sold, swapped or refitted, by testers either, the shipyard and outfitter aren't shown in port, no escorts join, and no other mission can be taken. Days go by, but missions that wait get theirs back.
 - **Getting out:** the pilot is in their own ship where they are. What they picked up comes along as far as it fits, spares first.
 - **Losing it** costs no fee. The mission fails, and the pilot respawns in their own ship.
 - **Leaving the game** calls the mission off, at no cost in standing, and puts the pilot back in their own ship at the port they last landed at in it. The server can't tell a closed game from a reload or a lost connection, so this happens once they've been gone for `QUEST_SHIP.awayMs` (3 minutes). `seenAt` is written with each save, and `backInGame` checks it, for the page and the server alike.
+
+## The arena
+
+Orb Station has an arena, where a pilot picks one of three lent ships and fights one wave of ships after another until they lose or leave. Everything to tune is in `arena.ts`.
+
+- **A bout:** entering is free. Each wave turns up `ARENA.pause` seconds after the last one is cleared, and a ship that loses power blows up right away. Between waves the lent ship is as good as new, except that only half of its hull damage (`ARENA.mended`) is repaired. The first 15 waves are in `WAVES`, and after that the last three come around again and again. The first five are slow, weak ships that any of the lent ones can catch, and fast ones come after that. The ships carry what their class comes with (the `stock` kit), so waves are the same for everyone and scores compare.
+- **Points:** each ship is worth ten times its strength (`strengthOf`), and a wave cleared quickly is worth up to twice that, down to nothing extra after 90 seconds.
+- **Prizes:** 500 cr times the wave's number for each one cleared, kept however the bout ends. There's no fee and no standing lost.
+- **The lent ship** uses the quest ship slot. Losing it, or leaving, puts the pilot back in port in their own ship. Dropping out of the game ends the bout and keeps what was won.
+- **Where it is:** `ARENA_SYSTEM` is a system of its own that's on no map. To the server and the other pilots, whoever is fighting is still in port, and `Arena` (`ovArena.ts`) ignores anything else they send. The map, jumping, hails, landing, hunters, the law and beacons are off, and none of the ships there have a cloak, since a hidden one would hold up the wave.
+- **Trust:** the fight runs in the pilot's browser, like other fights. The server works out the points and prizes, and turns down a wave cleared before it could have started.
+- **High scores:** `record.arenaScore` and `record.arenaWave` have a pilot's best. The arena's page lists the top ten from everyone's saves, read at most every 30 seconds. Guests aren't on it.
 
 ## The prison colony
 

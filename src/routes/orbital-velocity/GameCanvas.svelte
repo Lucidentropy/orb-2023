@@ -96,6 +96,8 @@
 		SYSTEMS,
 		systemsWithin
 	} from '$lib/data/orbitalVelocity/systems';
+	import { ARENA, ARENA_SYSTEM, waveAt, waveSquad } from '$lib/data/orbitalVelocity/arena';
+	import { backInGame } from '$lib/data/orbitalVelocity/questShip';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 	import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
@@ -122,6 +124,9 @@
 		AilmentKind,
 		GoodId,
 		OvOutcome,
+		ArenaBout,
+		ArenaResult,
+		ArenaScore,
 		PayReason,
 		PlunderKind,
 		Asteroid,
@@ -182,6 +187,7 @@
 	import type { SandboxCounts } from './SandboxPanel.svelte';
 	import { Arrivals } from './arrivals';
 	import { HelmetPictures } from './helmetPictures';
+	import ArenaBoutLine from './ArenaBout.svelte';
 	import JobClock from './JobClock.svelte';
 	import SandboxStatusLine from './SandboxStatusLine.svelte';
 	import {
@@ -671,6 +677,23 @@
 	let escortOrder = $state<EscortOrder>('engage');
 	/** The pilots for hire in the bar where the ship is landed. */
 	let hires = $state.raw<{ port: string; pilots: EscortOffer[] } | null>(null);
+	/** The pilot's bout in the arena, and the seconds until its next wave, or 0 while one is out. */
+	let bout = $state.raw<ArenaBout | null>(null);
+	let waveIn = $state(0);
+	let arenaScores = $state.raw<ArenaScore[] | null>(null);
+	let arenaResult = $state.raw<ArenaResult | null>(null);
+	let inArena = $derived(system === ARENA_SYSTEM);
+	/** What waits in port during a bout. */
+	let waiting: {
+		ship: SavedShip;
+		system: StarSystem;
+		port: SystemObject;
+		route: StarSystem[];
+		hires: typeof hires;
+	} | null = null;
+	let nextWave = 0;
+	let waveOut = false;
+	let leavingArena = false;
 	/** False when there's no connection to send it on. */
 	let sendToServer: (message: OrbitalVelocityClientMessage) => boolean = () => false;
 	/** Whether the ships screen shows the special ships in place of the regular ones. */
@@ -1951,7 +1974,7 @@
 		const room = raid ? combat.squadsOut < HUNTER_RAID.squads : !combat.hunting;
 		const arrival = hunted.step(
 			dt,
-			!!foe && !inHyperspace && (!sandbox || raid) && room,
+			!!foe && !inHyperspace && !inArena && (!sandbox || raid) && room,
 			!!hostile,
 			raid
 		);
@@ -1961,14 +1984,15 @@
 			for (const [id, ship] of hunters) dressNpc(id, ship.shipClass);
 			notify('You are being hunted', 'alert');
 		}
-		if (foe && !inHyperspace) {
+		if (inArena) stepArena(dt);
+		else if (foe && !inHyperspace) {
 			visitTime += dt;
 			bringMissionShips();
 			stepSiege();
 			if (!sandbox || sandboxNow?.traffic) callWithJob(fighting);
 			greetPlayer(fighting);
 		}
-		stepHector(dt, fighting, !!foe && !inHyperspace && (!sandbox || hector.summoned));
+		stepHector(dt, fighting, !!foe && !inHyperspace && !inArena && (!sandbox || hector.summoned));
 		for (const event of combat.drain()) showCombatEvent(event);
 	}
 
@@ -1992,6 +2016,118 @@
 			if (visitTime >= hunterPlans.get(id)!)
 				bringSquad(`hunter:${id}`, hunter.squad, hunter.name, false);
 		}
+	}
+
+	/** Asks for a bout, which starts once the server has put the pilot in the arena's ship. */
+	function askForBout(ship: ShipClassId) {
+		if (loadingScreen.phase === 'off') ask({ type: 'arena', enter: ship });
+	}
+
+	function arenaNews(data: Extract<OrbitalVelocityServerMessage, { type: 'arena' }>) {
+		if ('scores' in data) arenaScores = data.scores;
+		else if ('over' in data) arenaResult = data.over;
+		else {
+			const { bout: now } = data;
+			if (bout) notify(`Wave ${now.wave} cleared · ${now.score - bout.score} points`);
+			else void enterArena();
+			bout = now;
+		}
+	}
+
+	/** Goes to another system behind the loading screen, with the ships that are wanted there built. */
+	async function loadBehind(cover: Cover, next: StarSystem, classes: ShipClassId[]) {
+		await cover.black;
+		await Promise.all(classes.map((id) => ships.prepare(id)));
+		for (prepare(next); !spare!.scene.ready; prepare(next)) {
+			cover.report(spare!.scene.progress);
+			await nextFrame();
+		}
+	}
+
+	async function enterArena() {
+		if (!port) return;
+		waiting = { ship: ownShip, system, port, route, hires };
+		arenaResult = null;
+		const cover = loadingScreen.cover('Loading the arena');
+		try {
+			await loadBehind(cover, ARENA_SYSTEM, waveAt(1));
+			if (!bout) return takeBack(waiting.ship);
+			leavePort();
+			leaveSystem();
+			enterSystem(ARENA_SYSTEM);
+			repair(null);
+			Object.assign(me, { x: 0, y: 0, vx: 0, vy: 0, angle: 0 });
+			shipScale = 1;
+			waveOut = false;
+			nextWave = ARENA.pause;
+			sendToServer({ type: 'arena', began: true });
+		} finally {
+			cover.lift();
+		}
+	}
+
+	/** Ends the bout and puts the pilot back in port, in their own ship. */
+	async function leaveArena() {
+		if (!inArena || leavingArena || !waiting) return;
+		leavingArena = true;
+		const { ship, system: back, port: place, route: planned, hires: crowd } = waiting;
+		const cover = loadingScreen.cover(`Loading the ${back.name} system`);
+		try {
+			await loadBehind(cover, back, [ship.shipClass]);
+			bout = null;
+			sendToServer({ type: 'arena', leave: true });
+			leaveSystem();
+			enterSystem(back);
+			takeBack(ship);
+			spentRounds = [];
+			condition.refuel(ownShip);
+			const { id: landed, x, y } = place;
+			Object.assign(me, { x, y, vx: 0, vy: 0, thrust: false, boost: false, retro: false, landed });
+			shipScale = 0;
+			port = place;
+			portView = 'arena';
+			hires = crowd;
+			setRoute(planned);
+			sendToServer({ type: 'market' });
+			waiting = null;
+		} finally {
+			cover.lift();
+			leavingArena = false;
+		}
+	}
+
+	/** Sends in the next wave when it's time, and blows up the ships of this one that have lost power. */
+	function stepArena(dt: number) {
+		if (waveOut)
+			return combat.destroy(
+				shown.flatMap(([id]) => (combat.downOf(id) === 'derelict' ? [id] : []))
+			);
+		if (!bout || leavingArena || condition.derelict) return;
+		nextWave -= dt;
+		waveIn = Math.max(0, Math.ceil(nextWave));
+		if (waveIn) return;
+		waveOut = true;
+		traders.clear();
+		const wave = bout.wave + 1;
+		const arrived = combat.hunt(waveSquad(wave), me, ARENA.distance, undefined, {
+			quest: `arena:${wave}`,
+			stays: true
+		});
+		addLocalShips();
+		for (const [id, ship] of arrived) dressNpc(id, ship.shipClass);
+		for (const id of waveAt(wave + 1)) void ships.prepare(id);
+	}
+
+	/** The ship is put right again before the next wave, apart from some of the damage to its hull. */
+	function waveCleared() {
+		if (!bout) return;
+		sendToServer({ type: 'arena', cleared: bout.wave + 1 });
+		waveOut = false;
+		nextWave = ARENA.pause;
+		if (condition.derelict) return;
+		const hull = condition.health / condition.hull;
+		repair(null);
+		condition.set({ hull: hull + (1 - hull) * ARENA.mended, fuel: 1 }, ownShip);
 	}
 
 	function bringSquad(quest: string, squad: string, name: string, stays: boolean) {
@@ -2127,6 +2263,7 @@
 	/** What becomes of a mission when the ships it brought in are destroyed. */
 	function questEvent(quest: string, what: 'cleared' | 'leader') {
 		if (quest.startsWith('siege:')) return siegeEvent(what);
+		if (quest.startsWith('arena:')) return what === 'cleared' ? waveCleared() : undefined;
 		const at = quest.indexOf(':');
 		const role = quest.slice(0, at);
 		const mission = holdings.missions.find(({ id }) => id === quest.slice(at + 1));
@@ -2517,7 +2654,7 @@
 			reply(event.out ? `${craft} launched` : `${craft} called back`);
 			return;
 		}
-		say(event.id, event.name, event.text);
+		if (!inArena) say(event.id, event.name, event.text);
 	}
 
 	/** What shots throw up where they land, the light of shields that stopped them, and dust off rocks. */
@@ -2828,7 +2965,7 @@
 
 	/** Opens the window to write a message that's left at a place. */
 	function writeBeacon(place: { x: number; y: number }) {
-		if (port || jump) return;
+		if (port || jump || inArena) return;
 		if (condition.derelict) return reply(NO_POWER);
 		beaconOpen = { beacon: null, ...beaconSpot(me, place, lengthOf(me) / 2) };
 		panel = 'beacon';
@@ -3412,7 +3549,7 @@
 		if (part === 'radar') return pressRadar(event);
 		if (part === 'target') return openTargets();
 		press(() => {
-			if (part === 'system') openCodex({ tab: 'systems', id: system.id });
+			if (part === 'system' && !inArena) openCodex({ tab: 'systems', id: system.id });
 			else if (part === 'course') toggleMap();
 			else toggleStatus(part === 'credits' ? 'pilot' : 'ship');
 		});
@@ -3483,7 +3620,13 @@
 			{ label: 'Leave a message', icon: RADIAL_ICONS.message, action: () => writeBeacon(me) },
 			{ label: 'Raise flag', icon: RADIAL_ICONS.flag, action: raiseFlag }
 		);
-		if (rights.test)
+		if (inArena)
+			items.push({
+				label: 'Leave the arena',
+				icon: RADIAL_ICONS.home,
+				action: () => void leaveArena()
+			});
+		if (rights.test && !inArena)
 			items.push({
 				label: 'Tester',
 				icon: RADIAL_ICONS.flask,
@@ -3964,6 +4107,8 @@
 		else if (data.type === 'joined') welcome(data.crew);
 		else if (data.type === 'mail') {
 			addNews(mailNote(data.letters));
+		} else if (data.type === 'arena') {
+			arenaNews(data);
 		} else if (data.type === 'escorts') {
 			escorts = data.escorts;
 			const left = data.left ?? [];
@@ -4508,7 +4653,7 @@
 	 * faction that's hunting them sends ships.
 	 */
 	function stepLaw(dt: number, fighting: [string, ShipState][], foe: Foe | null) {
-		if (!foe || inHyperspace || (sandbox && !sandboxNow?.law)) return;
+		if (!foe || inHyperspace || inArena || (sandbox && !sandboxNow?.law)) return;
 		const going = effectsIn(system.id, Date.now());
 		for (const faction of LAWFUL)
 			if (isHostileTo(holdings.standing, faction) && !atTruce(faction))
@@ -4867,6 +5012,7 @@
 
 	/** Moves on the cloaks of the ships nobody is playing that have one. */
 	function stepNpcCloaks(dt: number) {
+		if (inArena) return;
 		cloakScanner = effectsOf(ownShip).seesCloaked;
 		for (const [id, ship] of shown) {
 			if (!traders.has(id) || !hasCloak(id, ship.shipClass, factions.get(id))) continue;
@@ -5004,13 +5150,13 @@
 	}
 
 	function toggleMap() {
-		if (inHyperspace || sandbox) return;
+		if (inHyperspace || sandbox || inArena) return;
 		mapOpen = !mapOpen;
 		if (!mapOpen) focusGame();
 	}
 
 	function explore(id: string) {
-		if (explored.includes(id)) return;
+		if (explored.includes(id) || id === ARENA_SYSTEM.id) return;
 		explored.push(id);
 		if (trial || sandbox) return;
 		try {
@@ -5057,6 +5203,7 @@
 	function startJump() {
 		mapOpen = false;
 		focusGame();
+		if (inArena) return reply('You can’t jump out of the arena. Leave it first');
 		if (jump) {
 			if (!jump.cancel()) return;
 			jump = null;
@@ -5792,6 +5939,7 @@
 		if (!condition.derelict) return;
 		if (!wasDerelict) {
 			wasDerelict = true;
+			if (inArena) condition.destroy();
 			derelictHit = now;
 			const way = Math.random() < 0.5 ? -1 : 1;
 			tumble = way * (0.1 + Math.random() * 0.25) * Math.min(1, Math.sqrt(60 / lengthOf(me)));
@@ -5810,6 +5958,13 @@
 
 	/** Counts the own ship as lost once it breaks up, flies the pilot off if there's a pod, then opens the window about it. */
 	function die(dt: number) {
+		if (inArena) {
+			if (!death) notify('The ship is breaking up. The bout is over', 'alert');
+			death ??= new OwnDeath(me, false);
+			death.step(dt);
+			if (death.ready) void leaveArena();
+			return;
+		}
 		if (!death) {
 			death = new OwnDeath(me, podLent || effectsOf(ownShip).escapePod);
 			sendToServer({ type: 'breakup' });
@@ -6210,7 +6365,7 @@
 
 	function quit() {
 		const rounds = magazine.left.some((left) => left !== null) ? magazine.left : undefined;
-		onquit({
+		const save: PilotSave = {
 			system: system.id,
 			landed: port?.id ?? null,
 			lastPort: lastPort ?? saved.lastPort,
@@ -6228,7 +6383,8 @@
 			bits: saved.bits,
 			escorts,
 			introduced: !intro
-		});
+		};
+		onquit(inArena ? backInGame(save, Date.now()).save : save);
 	}
 
 	let menuItems = $derived([
@@ -6252,7 +6408,7 @@
 					{
 						label: 'Map',
 						key: 'M',
-						disabled: inHyperspace || sandbox,
+						disabled: inHyperspace || sandbox || inArena,
 						action: () => {
 							closeMenu();
 							toggleMap();
@@ -7100,6 +7256,11 @@
 					status = s;
 					statusReason = reason ?? '';
 					if (s !== 'open') ready = false;
+					if (s !== 'open' && bout) {
+						bout = null;
+						notify('The connection dropped, so the bout is over', 'alert');
+						void leaveArena();
+					}
 					if (s === 'closed') refuseStart(`The server ended the connection: ${reason}`);
 				},
 				failed: () => refuseStart('The multiplayer server is offline. Try again in a moment.'),
@@ -7213,6 +7374,7 @@
 		let sentJumping = false;
 		let sentSystem: string | null = null;
 		tellShip = (now, changed = false) => {
+			if (bout || inArena) return;
 			const systemId = inHyperspace ? null : system.id;
 			const watched = (pilots > 1 || combat.againstElite) && systemId === sentSystem && !!systemId;
 			const moving =
@@ -7935,6 +8097,9 @@
 		{/if}
 		{#if !port && !mapOpen && (!panel || panel === 'sandbox')}
 			<JobClock missions={missionsNow} />
+			{#if bout && inArena}
+				<ArenaBoutLine {bout} next={waveIn} onleave={() => press(() => void leaveArena())} />
+			{/if}
 		{/if}
 		{#if localMapOpen}
 			<LocalMap
@@ -8383,6 +8548,13 @@
 								system={system.name}
 								star={system}
 								{dice}
+								arena={{
+									me: myId,
+									scores: arenaScores,
+									result: arenaResult,
+									onscores: () => sendToServer({ type: 'arena', scores: true }),
+									onenter: askForBout
+								}}
 								ongamble={(stake, table) => ask({ type: 'gamble', stake, table })}
 								onlanguage={meetLanguage}
 								onnote={(turn, line) => ask({ type: 'note', turn, line })}

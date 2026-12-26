@@ -256,6 +256,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 				'Rumors, pilots for hire, people with jobs, music, and a dice game with a lot of rules.'
 			],
 			[
+				'The arena',
+				'Orb Station lends you a ship to fight waves of others in, for points and credits. Yours stays in port, so there’s nothing to lose. Shields, ammunition and half of the hull damage are put right between waves, and clearing one quickly is worth more points.'
+			],
+			[
 				'Your helmet',
 				'It’s how other pilots see you. Some are there from the start and others are earned by things you do.'
 			],

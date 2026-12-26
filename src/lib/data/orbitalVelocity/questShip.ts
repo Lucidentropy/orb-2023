@@ -98,12 +98,13 @@ export const ownShipNote = ({ ship }: Pick<PilotSave, 'ship'>): string =>
 
 /**
  * A pilot's save as they come back to the game. One who left the game in a quest ship is in their
- * own again, where they left it, and the mission is off. `left` says whether that happened.
+ * own again, where they left it, and the mission is off. `left` says whether that happened. A ship
+ * lent for something other than a mission, such as the arena, doesn't wait for them at all.
  */
 export function backInGame(save: PilotSave, now: number): { save: PilotSave; left: boolean } {
 	const { quest } = save;
-	if (!quest || (now - quest.seenAt <= QUEST_SHIP.awayMs && !questOver(save)))
-		return { save, left: false };
+	const waits = quest?.mission && now - quest.seenAt <= QUEST_SHIP.awayMs && !questOver(save);
+	if (!quest || waits) return { save, left: false };
 	const { lastPort } = quest.kept;
 	return {
 		save: {

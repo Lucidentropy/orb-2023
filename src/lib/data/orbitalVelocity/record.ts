@@ -40,7 +40,9 @@ export const RECORD_GROUPS: { heading: string; counts: [RecordId, string][] }[] 
 			['escortsLost', 'Escorts lost'],
 			['rocksBroken', 'Rocks broken'],
 			['timesDisabled', 'Times your ship lost power'],
-			['timesDestroyed', 'Times your ship was destroyed']
+			['timesDestroyed', 'Times your ship was destroyed'],
+			['arenaScore', 'Best arena score'],
+			['arenaWave', 'Most arena waves cleared']
 		]
 	},
 	{
