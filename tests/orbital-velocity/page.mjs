@@ -17,6 +17,7 @@ const NO_RIGHTS = { play: false, test: false, create: false, admin: false, edit:
 function visit(user, view) {
 	return load({
 		params: {},
+		untrack: (read) => read(),
 		locals: { user: { role: 'member', flags: {}, ...user } },
 		request: new Request('https://example.invalid/orbital-velocity'),
 		getClientAddress: () => '192.0.2.1',

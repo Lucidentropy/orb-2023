@@ -43,12 +43,12 @@ function guestAccount({ id, displayName }: LocalGuest) {
 }
 
 export const load: PageServerLoad = async (event) => {
-	const { cookies, depends, locals, params, url } = event;
+	const { cookies, depends, locals, params, untrack, url } = event;
 	depends('orbital-velocity:view');
 	const { user } = locals;
 	const guest = !isLocalhostRequest(event) ? null : user?.anonymous ? user : readLocalGuest(cookies);
 	const fillPage = cookies.get(VIEW_COOKIE) !== SMALL_VIEW;
-	const session = params.screen === SANDBOX_SCREEN ? sessionIn(url) : null;
+	const session = untrack(() => params.screen) === SANDBOX_SCREEN ? sessionIn(url) : null;
 	if (session === undefined) error(400, SESSION_RULE);
 	return {
 		session,
