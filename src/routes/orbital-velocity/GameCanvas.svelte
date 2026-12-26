@@ -3178,6 +3178,21 @@
 	/** The longest edges of a ship that its small outline in the list has room for. */
 	const LIST_EDGES = 260;
 
+	/** Whether a mission is about this ship: any of a squad to destroy, or the one to board. */
+	function isMissionShip(id: string): boolean {
+		const quest = combat.questOf(id);
+		if (!quest?.startsWith('target:')) return false;
+		const mission = holdings.missions.find((one) => one.id === quest.slice(7));
+		if (!mission?.ships || mission.shipsDone) return false;
+		return mission.ships.goal === 'destroy' || combat.leaderOf(id) === quest;
+	}
+
+	const isMissionPlace = ({ id }: SystemObject): boolean =>
+		jobPorts.has(id) ||
+		holdings.missions.some(
+			({ scan, scanDone }) => scan && !scanDone && scan.system === system.id && scan.object === id
+		);
+
 	/** Everything that can be targeted, for the list and the radar. */
 	function targetables(): TargetEntry[] {
 		const away = ({ x, y }: { x: number; y: number }) => ({
@@ -3192,11 +3207,13 @@
 				const hostile = combat.isHostile(id);
 				const player = !traders.has(id);
 				const state = down ? DOWN_LABELS[down] : hostile ? 'Hostile' : null;
+				const job = isMissionShip(id);
 				return {
 					key: id,
 					group: 'Ships',
 					name: nameOf(id),
-					detail: [player && 'Player', SHIPS[ship.shipClass].name, state]
+					job,
+					detail: [job && 'Mission', player && 'Player', SHIPS[ship.shipClass].name, state]
 						.filter(Boolean)
 						.join(' · '),
 					...away(ship),
@@ -3211,18 +3228,20 @@
 			});
 		const places = system.objects
 			.filter(({ untargetable }) => !untargetable)
-			.map(
-				(object): TargetEntry => ({
+			.map((object): TargetEntry => {
+				const job = isMissionPlace(object);
+				return {
 					key: object,
 					group: 'Places',
 					name: object.name,
-					detail: kindOf(object),
+					job,
+					detail: job ? `Mission · ${kindOf(object)}` : kindOf(object),
 					...away(object),
 					on: object === target,
 					wire: () => wires.object(object),
 					pick: () => aimAt(object)
-				})
-			);
+				};
+			});
 		const adrift = crates.crates.map(
 			(crate): TargetEntry => ({
 				key: crate,

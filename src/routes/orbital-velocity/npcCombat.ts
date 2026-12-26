@@ -1029,6 +1029,11 @@ export class NpcCombat {
 			this.events.push({ kind: 'quest', quest: fighter.quest, what: 'cleared' });
 	}
 
+	/** The mission a ship was brought in by. */
+	questOf(id: string): string | null {
+		return this.fighters.get(id)?.quest ?? null;
+	}
+
 	/** The mission a ship was brought in by, if it leads the ships that mission brought. */
 	leaderOf(id: string): string | null {
 		const fighter = this.fighters.get(id);

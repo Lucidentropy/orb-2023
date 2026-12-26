@@ -4,6 +4,8 @@
 		group: 'Ships' | 'Places' | 'Cargo';
 		name: string;
 		detail: string;
+		/** A mission wants the pilot there. */
+		job?: boolean;
 		x: number;
 		y: number;
 		distance: number;
@@ -46,8 +48,8 @@
 	const MOST_LOOKS = 500;
 
 	const id = $props.id();
-	const urgency = ({ tone, distance }: TargetEntry) =>
-		tone === 'hostile' ? distance - 1e9 : distance;
+	const urgency = ({ job, tone, distance }: TargetEntry) =>
+		distance - (job ? 2e9 : tone === 'hostile' ? 1e9 : 0);
 	let entries = $state.raw<TargetEntry[]>(
 		untrack(() => list()).toSorted((a, b) => urgency(a) - urgency(b))
 	);
@@ -162,7 +164,8 @@
 				{@const inGroup = entries.filter((entry) => entry.group === group)}
 				{#if inGroup.length}
 					<h3 class="game-heading mx-3 mt-2 mb-1">{group}</h3>
-					{#each inGroup as { key, name, detail, distance, tone, on, pick } (key)}
+					{#each inGroup as { key, name, detail, job, distance, tone, on, pick } (key)}
+						{@const color = tone ? TONES[tone] : job ? 'var(--game-job)' : null}
 						<button
 							class="game-menu-item shrink-0 gap-3"
 							aria-current={on}
@@ -177,14 +180,14 @@
 									return () => pictures.delete(key);
 								}}
 								class="h-10 w-12 shrink-0"
-								style:color={tone ? TONES[tone] : 'var(--orb-highlight)'}
+								style:color={color ?? 'var(--orb-highlight)'}
 								aria-hidden="true"
 							></canvas>
 							<span class="min-w-0 flex-1 leading-tight">
-								<span class="block truncate text-white">{name}</span>
-								<span
-									class="block truncate text-sm"
-									style:color={tone ? TONES[tone] : 'var(--orb-muted)'}>{detail}</span
+								<span class="block truncate {job ? 'text-(--game-job)' : 'text-white'}">{name}</span
+								>
+								<span class="block truncate text-sm" style:color={color ?? 'var(--orb-muted)'}
+									>{detail}</span
 								>
 							</span>
 							<span class="text-sm text-orb-muted tabular-nums"

@@ -106,7 +106,7 @@ export const CHANGELOG: Release[] = [
 			'The list of shipbuilders in the shipyard is a row of small logos now, so the ship has more room.',
 			'You can click everything in the column on the right. Hyperspace opens the map, and right-clicking the radar lets you fly to that spot or target what’s there.',
 			'Clicking the radar opens a map of the whole system with the names of its planets and stations and where you are. It holds still while you fly. You can click a spot on it to fly there or target what’s there. Ships show on it the way they do on your radar.',
-			'Click the Target box or press K for a list of every ship, place and crate in the system, with how far away each one is.',
+			'Click the Target box or press K for a list of every ship, place and crate in the system, with how far away each one is. What a mission wants comes first, in yellow.',
 			'Your credits are under your ship while you fly, and at the top right on every screen of a port.',
 			'Options has a ring you can put around your own ship, for when it’s hard to find on screen.',
 			'The crowd in bars has its own volume, apart from the music.',
