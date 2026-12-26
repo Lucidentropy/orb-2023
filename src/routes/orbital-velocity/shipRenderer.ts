@@ -3,6 +3,7 @@ import { FINE_WEAPON_MODELS } from '$lib/data/orbitalVelocity/fineWeaponModels';
 import { WEAPON_MODELS } from '$lib/data/orbitalVelocity/weaponModels';
 import { fitted } from '$lib/data/orbitalVelocity/fittings';
 import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
+import { COLORS } from '$lib/data/orbitalVelocity/ships';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import {
 	exhaustSparks,
@@ -178,6 +179,8 @@ uniform float uBurning;
 uniform float uTime;
 uniform bool uDeckShade;
 uniform bool uBellyShade;
+/** Whether upright walls are left out of the deck shading. */
+uniform bool uFlatShade;
 uniform sampler2D uHeights;
 uniform mat3 uRotation;
 uniform vec3 uScar;
@@ -395,7 +398,9 @@ void main() {
 	}
 
 	if (uDeckShade && (uBellyShade || vObject.z > 0.0) && vObject.y > -0.92 && painted) {
-		lit *= mix(1.0, deckLight(), smoothstep(0.0, 0.04, abs(vObject.z)));
+		float shaded = smoothstep(0.0, 0.04, abs(vObject.z));
+		if (uFlatShade) shaded *= smoothstep(0.3, 0.8, abs(vObjectNormal.z));
+		lit *= mix(1.0, deckLight(), shaded);
 	}
 	// The engines light up whatever is near them and facing back.
 	float near = (1.0 - smoothstep(-1.1, 0.1, vObject.y)) * (0.25 + 0.75 * max(-vObjectNormal.y, 0.0));
@@ -779,6 +784,7 @@ export class ShipRenderer {
 			'uTime',
 			'uDeckShade',
 			'uBellyShade',
+			'uFlatShade',
 			'uScar',
 			'uSun',
 			'uSunColor',
@@ -888,8 +894,7 @@ export class ShipRenderer {
 		// A tuned color is a new list, so this follows it.
 		if (old && old.color === color) return old.mesh;
 		if (old) for (const mesh of meshesOf(old.mesh)) deleteModel(this.gl, mesh);
-		const { colors } = this.ships.shuttle.look;
-		const mesh = this.buildWeapon(look, color ? { ...colors, windows: color } : colors, fine);
+		const mesh = this.buildWeapon(look, color ? { ...COLORS, windows: color } : COLORS, fine);
 		this.weapons.set(key, { color, mesh });
 		return mesh;
 	}
@@ -1412,6 +1417,7 @@ export class ShipRenderer {
 		gl.useProgram(this.hull);
 		gl.uniform1i(this.uniforms['hull.uDeckShade'], shade ? 1 : 0);
 		gl.uniform1i(this.uniforms['hull.uBellyShade'], shape.bellyShade ? 1 : 0);
+		gl.uniform1i(this.uniforms['hull.uFlatShade'], shape.flatShade ? 1 : 0);
 		gl.bindTexture(gl.TEXTURE_2D, shade ? built.heights! : null);
 		if (shadows) this.casts.use(gl, this.uniforms, id, placed, light.sun);
 		else gl.uniform1i(this.uniforms['hull.uCasters'], 0);
@@ -1540,7 +1546,8 @@ export class ShipRenderer {
 			gl.disable(gl.BLEND);
 		}
 
-		if (!weaponsAlone && !wreck?.dark) this.drawGlow(shape, reach, nudge, exhaust, throttle);
+		if (!weaponsAlone && !wreck?.dark)
+			this.drawGlow(shape, reach, nudge, exhaust, throttle, powered);
 		if (shell) {
 			const seconds = isCalm() ? 0 : performance.now() / 1000;
 			motion.hits = this.shields.draw(
@@ -1618,11 +1625,12 @@ export class ShipRenderer {
 	}
 
 	private drawGlow(
-		{ engines }: ShipShape,
+		{ engines, lamps = [] }: ShipShape,
 		reach: number,
 		nudge: [number, number],
 		exhaust: ShipExhaust,
-		throttle: number
+		throttle: number,
+		powered: boolean
 	): void {
 		const { gl } = this;
 		const at = (name: string) => this.uniforms[`glow.${name}`];
@@ -1641,6 +1649,18 @@ export class ShipRenderer {
 			gl.uniform1f(at('uStrength'), exhaust.glow * strength * 0.55 * (0.88 + Math.random() * 0.24));
 			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		}
+		if (!powered || !lamps.length) return;
+		gl.enable(gl.DEPTH_TEST);
+		const seconds = isCalm() ? 0 : performance.now() / 1000;
+		for (const { at: lamp, radius, color, strength = 1, turns } of lamps) {
+			const swept = turns ? 0.15 + 0.85 * Math.max(0, Math.cos(seconds * turns)) ** 3 : 1;
+			gl.uniform3fv(at('uFlame'), color);
+			gl.uniform3fv(at('uPlace'), this.place(lamp));
+			gl.uniform1f(at('uRadius'), radius);
+			gl.uniform1f(at('uStrength'), strength * swept);
+			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+		}
+		gl.disable(gl.DEPTH_TEST);
 	}
 
 	dispose(): void {

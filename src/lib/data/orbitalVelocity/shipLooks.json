@@ -9,7 +9,9 @@
 		},
 		"panelLines": 0.19
 	},
-	"shuttle": {},
+	"shuttle": {
+		"wear": 0.15
+	},
 	"scout": {
 		"panelLines": 0.3
 	},

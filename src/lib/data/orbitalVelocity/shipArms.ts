@@ -16,7 +16,6 @@ export interface ShipArms {
  * its tier gives it (`tierArms`).
  */
 export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
-	shuttle: { gun: ['laser'] },
 	scout: { gun: ['pulse-laser'], secondary: ['rocket-pod'] },
 	courier: { gun: ['laser'], turret: ['point-defense'], secondary: ['repair-bot-bay'] },
 	fighter: { gun: ['pulse-laser'], secondary: ['dart-launcher', 'rocket-pod'] },

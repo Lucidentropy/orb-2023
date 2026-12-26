@@ -13,7 +13,7 @@ import {
 	type SavedPicture,
 	type ShipPicture
 } from '$lib/data/orbitalVelocity/pictures';
-import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { COLORS, SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import { hashText } from '$lib/orbitalVelocity/random';
@@ -70,7 +70,7 @@ function shipKey(id: ShipClassId): string {
 
 function weaponKey(id: WeaponId): string {
 	const { look, color } = WEAPONS[id];
-	return keyOf([FINE_WEAPON_MODELS[look], color, HOLDER.look.colors]);
+	return keyOf([FINE_WEAPON_MODELS[look], color, COLORS]);
 }
 
 function helmetKey(id: HelmetId): string {

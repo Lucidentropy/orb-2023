@@ -39,7 +39,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		id: 'start',
 		title: 'Your first few minutes',
 		text: [
-			`You start docked at Orb Station with a used Shuttle and ${formatCredits(MARKET.startingCredits)}. The Shuttle holds ${cargo} tons and ${passengers} passengers, and has one gun, a nav computer and an area map.`
+			`You start docked at Orb Station with a used Shuttle and ${formatCredits(MARKET.startingCredits)}. The Shuttle holds ${cargo} tons and ${passengers} passengers, and has a nav computer and an area map, but no guns.`
 		],
 		steps: true,
 		points: [

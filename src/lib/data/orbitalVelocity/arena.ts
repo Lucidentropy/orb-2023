@@ -39,10 +39,10 @@ export const ARENA_SHIPS: ArenaShip[] = [
 
 /** Which ships each wave has, the leader first. */
 const WAVES: ShipClassId[][] = [
-	['shuttle', 'shuttle'],
 	['jitney'],
-	['doorstop', 'shuttle', 'shuttle'],
-	['light-freighter', 'shuttle'],
+	['handcart'],
+	['doorstop', 'jitney'],
+	['light-freighter', 'jitney'],
 	['sledge', 'jitney'],
 	['gunboat', 'doorstop', 'doorstop'],
 	['heavy-fighter', 'gunboat'],

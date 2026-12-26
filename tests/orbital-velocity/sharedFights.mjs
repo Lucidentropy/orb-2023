@@ -284,7 +284,7 @@ describe('Shared fights', () => {
 			strike: (x0, y0) => ({ rock: { x: 0, y: -50, radius: 10 }, at: { x: x0, y: y0 } }),
 			damage: (rock) => broken.push(rock)
 		};
-		others.fit('two', 'shuttle', { mounts: ['laser'], outfits: [] });
+		others.fit('two', 'jitney', { mounts: ['laser'], outfits: [] });
 		others.heard('two', { own: [0], aim: null });
 		const step = () =>
 			others.step(

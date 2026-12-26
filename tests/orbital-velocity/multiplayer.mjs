@@ -687,7 +687,7 @@ describe('Orbital Velocity room', () => {
 		room.join(pilot);
 		await setImmediate();
 		update(pilot, { landed: 'orb-station' });
-		const fit = { mounts: ['laser'], outfits: ['fuel-tank'] };
+		const fit = { mounts: [], outfits: ['fuel-tank'] };
 		update(pilot, { landed: 'orb-station', fit, fuel: 9999 });
 		room.leave(pilot);
 		assert.equal(storage.writes.length, 1);

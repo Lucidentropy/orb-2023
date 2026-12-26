@@ -86,7 +86,7 @@ export type SavedShipLook = Partial<Omit<ShipLook, 'colors' | 'details'>> & {
 	details?: Record<string, number>;
 };
 
-const COLORS: ShipColors = {
+export const COLORS: ShipColors = {
 	hull: [0.3, 0.295, 0.275],
 	plating: [0.12, 0.125, 0.14],
 	trim: [0.42, 0.41, 0.385],

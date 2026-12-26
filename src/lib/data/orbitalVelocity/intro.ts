@@ -41,7 +41,7 @@ export const INTRO: IntroStep[] = [
 	},
 	{
 		shows: 'ship',
-		says: 'That’s your shuttle, out there on the clamps. It’s had four owners, and three of them liked it. There’s a gun on the front for rocks and rude people.',
+		says: 'That’s your shuttle, out there on the clamps. It’s had four owners, and three of them liked it. There’s no gun on it, so be nice to people.',
 		choices: [
 			{ label: 'What happened to the fourth?', reply: 'Bought a bigger one. They all do.' },
 			{ label: 'What do I owe you?', reply: 'Nothing. It was taking up a dock.' }

@@ -11,7 +11,9 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.69',
 		date: '2026-12-26',
 		changes: [
-			'The Planet Creator has buttons on each side of the type to go to the previous or next one.'
+			'The Planet Creator has buttons on each side of the type to go to the previous or next one.',
+			'The Shuttle is the same size and flies the same, but it has a lot more on it: a cab you can see into, a roof rack, a sliding door, back doors, working lights and jets that fire when it turns.',
+			'The Shuttle doesn’t have a gun anymore. If yours had one fitted, it’s in storage at Orb Station. The easiest bounties and the first arena waves are other ships now.'
 		]
 	},
 	{

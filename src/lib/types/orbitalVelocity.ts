@@ -1295,6 +1295,18 @@ export interface ShipRetro {
 	heading: number;
 }
 
+/** A soft glow around a lamp, hidden by whatever is in front of it. */
+export interface ShipLamp {
+	at: [number, number, number];
+	/** How far its light reaches, in the model's units. */
+	radius: number;
+	color: LinearColor;
+	/** 1 if left out. */
+	strength?: number;
+	/** For a lamp that sweeps around, how fast, in radians per second. */
+	turns?: number;
+}
+
 export interface ShipShape {
 	/** Drawn 2 units long, from -1 at the tail to 1 at the nose. */
 	parts: ModelPart[];
@@ -1306,6 +1318,9 @@ export interface ShipShape {
 	sparks?: Hardpoint['at'][];
 	engines: ShipEngine[];
 	retros?: ShipRetro[];
+	lamps?: ShipLamp[];
+	/** Shades only what lies flat, for a boxy ship whose walls would look smudged. */
+	flatShade?: boolean;
 	/** Shades the underside like the decks of large ships, for one with detail there. */
 	bellyShade?: boolean;
 	/** Taller than it is long, like someone standing up, so its lower parts aren’t shaded as a deck would be. */

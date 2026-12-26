@@ -174,16 +174,16 @@ describe('Port components', () => {
 			.filter(({ group }) => group === 'guns')
 			.sort((a, b) => a.price - b.price);
 		const button = (html) => html.match(/<button[^>]*game-btn-primary[^>]*>/)[0];
-		const shuttle = newShip('shuttle');
+		const handcart = newShip('handcart');
 
-		const twice = outfitter({ ...shuttle, mounts: [guns[0].id] });
+		const twice = outfitter({ ...handcart, mounts: [guns[0].id] });
 		assert.match(button(twice), / disabled/);
 		assert.match(twice, /Already on gun 1/);
 
 		const other = guns.find(
-			({ id, mass }) => id !== guns[0].id && mass <= spaceOf('shuttle', shuttle)
+			({ id, mass }) => id !== guns[0].id && mass <= spaceOf('handcart', handcart)
 		);
-		const swapped = outfitter({ ...shuttle, mounts: [other.id] });
+		const swapped = outfitter({ ...handcart, mounts: [other.id] });
 		assert.doesNotMatch(button(swapped), / disabled/);
 		assert.match(swapped, /Fit to[^<]*(<!--.*?-->)*\s*gun 1/);
 		assert.match(swapped, /aria-label="Take off the [^"]+ from gun 1"/);
@@ -191,7 +191,7 @@ describe('Port components', () => {
 		const heaviest = Object.values(OUTFITS)
 			.filter(({ mount, group }) => !mount && group !== 'cabins')
 			.sort((a, b) => b.mass - a.mass)[0];
-		const full = outfitter({ ...shuttle, mounts: [null], outfits: [heaviest.id] });
+		const full = outfitter({ ...handcart, mounts: [null], outfits: [heaviest.id] });
 		assert.match(button(full), / disabled/);
 		assert.match(full, /t of space, and 0 t is free/);
 

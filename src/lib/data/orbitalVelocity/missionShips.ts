@@ -9,7 +9,7 @@ import { strengthOf } from './ships';
 export const MISSION_SQUADS = {
 	stray: {
 		id: 'stray',
-		leader: { name: 'A stray', ship: 'shuttle' },
+		leader: { name: 'A stray', ship: 'handcart' },
 		wings: [],
 		callsign: 'Stray'
 	},

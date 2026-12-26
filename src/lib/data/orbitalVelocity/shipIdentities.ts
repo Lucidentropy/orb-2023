@@ -7,7 +7,7 @@ import type { ShipClassId } from '$lib/types/orbitalVelocity';
  */
 export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	shuttle:
-		'A boxy, bolted-together starter craft with a big square cockpit window, chunky landing skids and scuffed orange-trimmed panels: humble, friendly and a little toy-like.',
+		'A used cargo van that flies: a square box with a two-seat cab, a sliding door from another van, a loaded roof rack, back doors with a step, and an engine bolted to each side. Hyper practical, a bit scuffed, and somebody’s first ship.',
 	scout:
 		'A narrow, needle-light explorer with a slim teardrop cockpit, thin swept fins and oversized sensor tips, built to look quick from every angle.',
 	courier:

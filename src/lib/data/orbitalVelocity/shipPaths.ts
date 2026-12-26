@@ -82,7 +82,7 @@ export const SHIP_PATHS: ShipPath[] = [
 			'Take bounties from mission boards and fight for a living. Bigger ships can take bigger bounties.',
 		facts: ['guns', 'armor'],
 		ships: [
-			['shuttle', 'One small gun. Leave the bounties alone and do deliveries first.'],
+			['shuttle', 'No guns, so leave the bounties alone and do deliveries first.'],
 			['azimuth', 'A cheap fighter that turns quickly. Good for pirates who fly alone.'],
 			['gunboat', 'Tougher, and its turret covers you while you turn around.'],
 			['corvette', 'A small warship that can take on a group.'],
