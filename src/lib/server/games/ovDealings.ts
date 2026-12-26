@@ -44,7 +44,12 @@ import {
 	swapCost,
 	techOf
 } from '$lib/data/orbitalVelocity/prices';
-import { NOTES, noteFromHail, noteFromLetter, toTranslate } from '$lib/data/orbitalVelocity/notes';
+import {
+	noteFromHail,
+	noteFromLetter,
+	toTranslate,
+	withNote
+} from '$lib/data/orbitalVelocity/notes';
 import { isLetter } from '$lib/data/orbitalVelocity/mail';
 import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { effectsOf, OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
@@ -620,7 +625,13 @@ export class Dealings {
 	}
 
 	private note(id: string, save: PilotSave, update: Record<string, unknown>): void {
-		const { forget } = update;
+		const { forget, pin, on } = update;
+		if (pin !== undefined) {
+			const notes = save.notes.map((note) =>
+				note.id === pin ? { ...note, pinned: on === true || undefined } : note
+			);
+			return this.room.keep(id, { ...save, notes });
+		}
 		if (forget !== undefined) {
 			const notes = save.notes.filter((note) => note.id !== forget);
 			if (notes.length < save.notes.length) this.room.keep(id, { ...save, notes });
@@ -629,9 +640,13 @@ export class Dealings {
 		const note = this.noteOf(id, save, update);
 		if (!note) return this.room.refuse(id, 'Nobody remembers saying that');
 		if (save.notes.some((kept) => kept.id === note.id)) return;
-		if (save.notes.length >= NOTES.most)
-			return this.room.refuse(id, 'Your notes are full. Throw some away first');
-		this.room.keep(id, { ...save, notes: [...save.notes, { ...note, day: save.day }] });
+		const notes = withNote(save.notes, { ...note, day: save.day });
+		if (!notes)
+			return this.room.refuse(
+				id,
+				'Your notes are full and all of them are pinned. Unpin one first'
+			);
+		this.room.keep(id, { ...save, notes });
 	}
 
 	/** The pilot has heard everything in the bar, and won't have to wait for it again. */

@@ -99,7 +99,7 @@
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 	import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
-	import { isSun, PHENOMENA } from '$lib/data/orbitalVelocity/phenomena';
+	import { hasBlackHole, isSun, PHENOMENA } from '$lib/data/orbitalVelocity/phenomena';
 	import {
 		alignMomentum,
 		INERTIA_DAMPENING,
@@ -5176,6 +5176,14 @@
 					? `Out of the gateway, in the ${system.name} system`
 					: `Welcome to the ${system.name} system`
 			);
+			if (hasBlackHole(system))
+				notify(
+					`The black hole bends the light here, so places aren’t where they seem. The radar has it right, and ${
+						fliesByClick()
+							? 'your nav computer can land you: pick a place from the target list (K), then press L'
+							: 'a nav computer from an outfitter could fly you there'
+					}`
+				);
 			jump = null;
 			if (course) prepare(course);
 		}
@@ -8017,6 +8025,7 @@
 							oncourse={courseTo}
 							onabandon={(id) => ask({ type: 'mission', abandon: id })}
 							onforget={(id) => ask({ type: 'note', forget: id })}
+							onpin={(id, on) => ask({ type: 'note', pin: id, on })}
 							modes={fireModes}
 							onmode={setFireMode}
 							landed={!!port}

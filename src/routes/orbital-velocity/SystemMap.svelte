@@ -14,7 +14,7 @@
 	import { formatCredits, GOODS, marketOf } from '$lib/data/orbitalVelocity/goods';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { nextStep, timeLeft } from '$lib/data/orbitalVelocity/missions';
-	import { isSun } from '$lib/data/orbitalVelocity/phenomena';
+	import { hasBlackHole, isSun } from '$lib/data/orbitalVelocity/phenomena';
 	import { placesIn, textOf } from '$lib/data/orbitalVelocity/notes';
 	import { licenseMissing } from '$lib/data/orbitalVelocity/prices';
 	import { isDerelict } from '$lib/data/orbitalVelocity/projects';
@@ -618,6 +618,12 @@
 			{#if region?.hostile}
 				<p class="m-0 text-(--orb-danger)">Nowhere to land, and pirates attack on sight.</p>
 			{/if}
+			{#if hasBlackHole(system) && seen(system)}
+				<p class="m-0 text-(--orb-warning)">
+					A black hole bends the light here, so places aren’t where they seem. Bring a nav computer,
+					which can fly and land you anyway.
+				</p>
+			{/if}
 			{#each happening as event (event.id)}
 				<p class="m-0" style:color={toneOf(event)}>
 					{EVENT_KINDS[event.kind].name}, {minutesLeft(event.end)} left. {EVENT_KINDS[event.kind]
@@ -660,7 +666,7 @@
 			{/each}
 
 			{#each notesOn(system) as { id, text } (id)}
-				<p class="m-0 text-white">✎ {text}</p>
+				<p class="m-0 line-clamp-3 shrink-0 text-white">✎ {text}</p>
 			{/each}
 
 			{#if !seen(system)}
@@ -1053,6 +1059,7 @@
 					? 'var(--game-pilot)'
 					: null}
 			{@const wanted = missionsAt(system)}
+			{@const noteCount = notesOn(system).length}
 			{@const fogged = mode === 'explored' && !seen(system)}
 			{#if x > -60 && y > -40 && x < width + 160 && y < height + 40}
 				<button
@@ -1110,12 +1117,6 @@
 							aria-hidden="true">▼</span
 						>
 					{/if}
-					{#if notesOn(system).length}
-						<span
-							class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 text-sm leading-none text-white"
-							aria-hidden="true">✎</span
-						>
-					{/if}
 					{#if route.length > 1 && onRoute}
 						<span
 							class="absolute -top-1.5 -right-1 text-sm text-(--game-course) tabular-nums"
@@ -1124,7 +1125,7 @@
 							{route.indexOf(system) + 1}
 						</span>
 					{/if}
-					{#if zoom >= NAMES_FROM || system === current || system === picked || onRoute || happening.length || visiting.length || playing.length || wanted.length}
+					{#if zoom >= NAMES_FROM || system === current || system === picked || onRoute || happening.length || visiting.length || playing.length || wanted.length || noteCount}
 						<span
 							class={[
 								'absolute top-1/2 left-full -ml-1 flex -translate-y-1/2 flex-col items-start text-left text-sm leading-tight tracking-wider whitespace-nowrap',
@@ -1157,6 +1158,10 @@
 							{#each wanted as { mission } (mission.id)}
 								<span class="text-(--game-mission)">{mission.title}</span>
 							{/each}
+							{#if noteCount}
+								<span class="text-white">✎ {noteCount === 1 ? '1 note' : `${noteCount} notes`}</span
+								>
+							{/if}
 						</span>
 					{/if}
 				</button>

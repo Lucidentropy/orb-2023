@@ -6,7 +6,8 @@ const { count, houseAt, landingOf, settleDice, settleLate, throwDice, verdictsOf
 	await data('barDice');
 const { hearOut, newsAt, noteFrom, remembered, THINGS_HEARD, tonguesAt, turnAt } =
 	await data('barLife');
-const { ageOf, labelOf, NOTES, placesIn, readNotes, textOf, toTranslate } = await data('notes');
+const { ageOf, labelOf, NOTES, placesIn, readNotes, textOf, toTranslate, withNote } =
+	await data('notes');
 const { LANGUAGES } = await data('languages');
 const { findSystem, SYSTEMS } = await data('systems/index');
 const { restingDice, rollDice, ROOM } = await logic('diceRoll');
@@ -219,6 +220,16 @@ describe('Notes from the bar', () => {
 				for (const id of said.systems)
 					assert.ok(said.text.includes(findSystem(id).name), said.text);
 	});
+	test('a note marks every system it names, or names a port of', () => {
+		const told = { ...note(4), language: null, systems: [] };
+		const said = (text) => placesIn({ ...told, text }, {}).map(({ id }) => id);
+		assert.deepEqual(said('Meet me at Event Desk, then Orb Station. Not Orb Stationary.'), [
+			'crown',
+			'home'
+		]);
+		assert.deepEqual(said('Hollow Crown, or Event Desk in Hollow Crown.'), ['crown']);
+		assert.deepEqual(said('I just want to go home to my lantern.'), []);
+	});
 	test('talk a pilot has heard stays until the half hour is over, and can be written down for an hour more', () => {
 		const talk = hearOut([], { port: port.id, turn }, now);
 		assert.deepEqual(talk, [{ port: port.id, turn }]);
@@ -234,6 +245,22 @@ describe('Notes from the bar', () => {
 		const ages = [4, 5, 6, 1204].map((day) => ageOf({ ...note(4), day: 4 }, day));
 		assert.deepEqual(ages, ['Today', 'Yesterday', '2 days ago', '1,200 days ago']);
 	});
+	test('a new note replaces the oldest that isn’t pinned once they’re full', () => {
+		const ids = (notes) => notes.map(({ id }) => id);
+		const full = Array.from({ length: NOTES.most }, (_, id) => ({ id: `n${id}` }));
+		const fresh = { id: 'new' };
+		assert.deepEqual(ids(withNote(full.slice(1), fresh)), [...ids(full.slice(1)), 'new']);
+		assert.deepEqual(ids(withNote(full, fresh)), [...ids(full.slice(1)), 'new']);
+		const pinned = full.map((note, at) => ({ ...note, pinned: at < 2 }));
+		assert.deepEqual(ids(withNote(pinned, fresh)), ['n0', 'n1', ...ids(full.slice(3)), 'new']);
+		assert.equal(
+			withNote(
+				full.map((note) => ({ ...note, pinned: true })),
+				fresh
+			),
+			null
+		);
+	});
 	test('saved notes are read back, and nonsense is left out', () => {
 		const kept = { ...note(4), day: 3 };
 		assert.deepEqual(readNotes([kept, kept]), [kept]);
@@ -241,5 +268,6 @@ describe('Notes from the bar', () => {
 		assert.deepEqual(readNotes('notes'), []);
 		const many = Array.from({ length: NOTES.most + 5 }, (_, id) => ({ ...kept, id: `n${id}` }));
 		assert.equal(readNotes(many).length, NOTES.most);
+		assert.equal(readNotes([{ ...kept, pinned: true }])[0].pinned, true);
 	});
 });

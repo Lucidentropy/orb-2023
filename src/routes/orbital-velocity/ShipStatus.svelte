@@ -80,6 +80,7 @@
 		onabandon: (mission: string) => void;
 		/** Throws a note away. */
 		onforget: (note: string) => void;
+		onpin: (note: string, on: boolean) => void;
 		/** How each hardpoint fires, by its index. */
 		modes: FireMode[];
 		onmode: (indexes: number[], mode: FireMode) => void;
@@ -126,6 +127,7 @@
 		oncourse,
 		onabandon,
 		onforget,
+		onpin,
 		modes,
 		onmode,
 		landed,
@@ -239,6 +241,7 @@
 						{current}
 						{oncourse}
 						{onforget}
+						{onpin}
 					/>
 				{/if}
 			</div>

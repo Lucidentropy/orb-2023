@@ -6,6 +6,7 @@ import type {
 	PhenomenonColors,
 	PhenomenonId,
 	PhenomenonLook,
+	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { isColor, isObject, readNumbers, SEED } from './lookTuning';
@@ -246,3 +247,7 @@ export function lightSourceOf(object: SystemObject): LightSource | null {
 /** Whether a system's light can come from an object. Wormholes only light what's next to them. */
 export const isSun = (object: SystemObject): boolean =>
 	!!lightSourceOf(object) && !(object.kind === 'phenomenon' && object.phenomenon === 'wormhole');
+
+/** Whether a system has a black hole, which bends the light so that what's near it seems to be somewhere else. */
+export const hasBlackHole = ({ objects }: StarSystem): boolean =>
+	objects.some((object) => object.kind === 'phenomenon' && object.phenomenon === 'black-hole');

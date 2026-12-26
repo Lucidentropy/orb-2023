@@ -530,6 +530,10 @@ describe('Languages', () => {
 		assert.equal(note.kind, 'run');
 		tell({ type: 'note', turn, line: 9 });
 		assert.match(last('refused').text, /Nobody remembers/);
+		tell({ type: 'note', pin: note.id, on: true });
+		assert.equal(last('pilot').notes[0].pinned, true);
+		tell({ type: 'note', pin: note.id, on: false });
+		assert.ok(!last('pilot').notes[0].pinned);
 		tell({ type: 'note', forget: note.id });
 		assert.deepEqual(last('pilot').notes, []);
 		tell({ type: 'note', turn, line: 4 });

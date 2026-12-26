@@ -415,12 +415,13 @@ export type OvDealing =
 	| { type: 'gamble'; stake: number; table: number }
 	/**
 	 * Writes down something heard in the bar of the port they're at, a letter at its post office, or
-	 * what a ship or a port said when it was hailed, or throws a note away.
+	 * what a ship or a port said when it was hailed, throws a note away, or pins or unpins one.
 	 */
 	| { type: 'note'; turn: number; line: number }
 	| { type: 'note'; letter: LetterId }
 	| ({ type: 'note' } & HailSaid)
 	| { type: 'note'; forget: string }
+	| { type: 'note'; pin: string; on: boolean }
 	/** Asks whether the server has the pilot and can save them. */
 	| { type: 'check' }
 	/** Asks for the credits that admins or testers can give themselves. */
@@ -2570,6 +2571,8 @@ export interface BarNote {
 	where: string;
 	/** The date it was heard. */
 	day: number;
+	/** Stays when the notes are full, where the oldest of the others makes room for a new one. */
+	pinned?: boolean;
 }
 
 /** Something a new pilot can say to the dockmaster. */

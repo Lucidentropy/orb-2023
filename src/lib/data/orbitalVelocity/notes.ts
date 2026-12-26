@@ -12,10 +12,10 @@ import type { Heard, LanguageId, Voice } from '$lib/types/ovLanguages';
 import { heard, isLanguage, LANGUAGES, overheard } from './languages';
 import { isObject } from './lookTuning';
 import { LETTERS } from './mail';
-import { findSystem } from './systems';
+import { SYSTEMS } from './systems';
 
 /** How many notes a pilot can keep, how long one can be, and how many a crew translates. */
-export const NOTES = { most: 40, longest: 1000, atOnce: 3 };
+export const NOTES = { most: 100, longest: 1000, atOnce: 3 };
 
 export const NOTE_KINDS: Record<NoteKind, string> = {
 	run: 'Trade run',
@@ -45,13 +45,39 @@ export const textOf = (note: BarNote, languages: PilotSave['languages']): string
 				.map(({ text }) => text)
 				.join('');
 
-/** The systems a note is about that the pilot can make out the name of. */
+/** Every system by its name and the names of its ports. */
+const PLACES = new Map(
+	SYSTEMS.flatMap((system) =>
+		[system, ...system.objects.filter(({ landable }) => landable)].map(
+			({ name }) => [name, system] as const
+		)
+	)
+);
+const PLACE_NAMES = new RegExp(
+	`(?<![\\p{L}\\p{N}])(?:${[...PLACES.keys()]
+		.toSorted((a, b) => b.length - a.length)
+		.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+		.join('|')})(?![\\p{L}\\p{N}])`,
+	'gu'
+);
+
+/**
+ * The systems a note mentions, by their own name or a port's, that the pilot can make out. The ones
+ * it's about come first, in the order they were meant.
+ */
 export function placesIn(note: BarNote, languages: PilotSave['languages']): StarSystem[] {
-	const said = textOf(note, languages);
-	return note.systems.flatMap((id) => {
-		const system = findSystem(id);
-		return system && said.includes(system.name) ? [system] : [];
-	});
+	const named = (textOf(note, languages).match(PLACE_NAMES) ?? []).map((name) => PLACES.get(name)!);
+	const about = named
+		.filter(({ id }) => note.systems.includes(id))
+		.toSorted((a, b) => note.systems.indexOf(a.id) - note.systems.indexOf(b.id));
+	return [...new Set([...about, ...named])];
+}
+
+/** The notes with a new one added. When they're full the oldest that isn't pinned goes, or null if all of them are. */
+export function withNote(notes: BarNote[], note: BarNote): BarNote[] | null {
+	if (notes.length < NOTES.most) return [...notes, note];
+	const oldest = notes.find(({ pinned }) => !pinned);
+	return oldest ? [...notes.filter((kept) => kept !== oldest), note] : null;
 }
 
 /** The notes in a language that someone who speaks it would translate, newest first. */
@@ -141,7 +167,8 @@ export function readNotes(value: unknown): BarNote[] {
 	const notes = new Map<string, BarNote>();
 	for (const note of value) {
 		if (!isObject(note)) continue;
-		const { id, kind, from, text, language, common, translated, systems, where, day } = note;
+		const { id, kind, from, text, language, common, translated, systems, where, day, pinned } =
+			note;
 		if (!short(id, 100) || !short(text, NOTES.longest) || !short(where, 100)) continue;
 		if (typeof kind !== 'string' || !Object.hasOwn(NOTE_KINDS, kind)) continue;
 		notes.set(id, {
@@ -156,7 +183,8 @@ export function readNotes(value: unknown): BarNote[] {
 				? systems.filter((system): system is string => short(system, 100)).slice(0, 4)
 				: [],
 			where,
-			day: typeof day === 'number' && day >= 1 ? Math.floor(day) : 1
+			day: typeof day === 'number' && day >= 1 ? Math.floor(day) : 1,
+			...(pinned === true ? { pinned } : {})
 		});
 	}
 	return [...notes.values()].slice(0, NOTES.most);

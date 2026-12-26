@@ -136,7 +136,12 @@ export const CHANGELOG: Release[] = [
 			'Career has your combat rating, what you’ve earned and spent, and what you’ve done. Licenses and languages are on the Skills page.',
 			'Options is easier to read. The settings are in groups, with graphics on the left and everything else on the right, and you can see every choice without opening a list.',
 			'The star guides are easier to use on a phone. Ships and Space objects zoom with two fingers, and what they say about something no longer covers it up.',
-			'You can zoom in much closer on the Ships page, close enough to see the smallest ones.'
+			'You can zoom in much closer on the Ships page, close enough to see the smallest ones.',
+			'A note stays in view while you scroll through your list of notes, and throwing one away goes on to the next.',
+			'You can keep 100 notes instead of 40. When they’re full, a new one replaces the oldest, and you can pin the ones you want to keep.',
+			'The list of notes shows the date you got each one and how many days ago that was.',
+			'The map shows how many of your notes mention a system or one of its ports, letters and hails included. Click the system to read them.',
+			'Black holes bend the light, so places near one aren’t where they seem. The map and the welcome message say so now. The radar has it right, and a nav computer can fly you there and land.'
 		]
 	},
 	{
