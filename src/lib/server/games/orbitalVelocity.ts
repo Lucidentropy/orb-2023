@@ -64,11 +64,13 @@ import {
 	shipsDealt,
 	shortWith,
 	spaceShort,
+	shipSearched,
 	surveyed,
 	portAt,
 	taken,
 	withoutRoom
 } from '$lib/data/orbitalVelocity/missions';
+import { contrabandFound, isSuspect } from '$lib/data/orbitalVelocity/patrols';
 import { bountyFor } from '$lib/data/orbitalVelocity/elites';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { projectOffersAt } from '$lib/data/orbitalVelocity/projectMissions';
@@ -102,6 +104,7 @@ import {
 	ownShipNote,
 	questOver
 } from '$lib/data/orbitalVelocity/questShip';
+import { factionOf } from '$lib/data/orbitalVelocity/regions';
 import {
 	caughtWith,
 	escaped,
@@ -263,6 +266,8 @@ const MOST_REPORTED = 2000;
 const CAPTURE_GAP = 3000;
 /** The least time between two surveys, in ms. */
 const SURVEY_GAP = 1500;
+/** The least time between two ships searched on a patrol, in ms. */
+const SEARCH_GAP = 3000;
 /** The share of a ship's wait between pings that has to have passed, as messages don't arrive evenly. */
 const PING_SLACK = 0.9;
 /** The least time between two flags from one pilot, in ms. */
@@ -1392,6 +1397,41 @@ export const orbitalVelocity = {
 			tell(id, news);
 		}
 
+		/**
+		 * A pilot on a patrol has been through a ship's hold, which their browser reports. What was in
+		 * it is worked out here.
+		 */
+		function searchedShip(id: string, account: Account, update: Record<string, unknown>): void {
+			const save = account.save!;
+			const pilot = pilots.get(id);
+			const { patrol, searched: shipId, shipClass } = update;
+			const mission = save.missions.find((mission) => mission.id === patrol);
+			if (!pilot?.system || pilot.ship.landed || !mission?.patrol || mission.patrolDone) return;
+			if (mission.patrol.system !== pilot.system.id || !effectsOf(save.ship).scanContraband) return;
+			if (typeof shipId !== 'string' || shipId.length > 64 || !isShipClass(shipClass)) return;
+			const trader = traffic.get(pilot.system)?.traders.find((trader) => trader.id === shipId);
+			const given =
+				typeof update.faction === 'string' && Object.hasOwn(FACTIONS, update.faction)
+					? (update.faction as FactionId)
+					: null;
+			const faction = trader ? trader.faction : given;
+			const ship = trader?.ship.shipClass ?? shipClass;
+			if (!isSuspect(ship, faction) || mission.searched?.includes(shipId)) return;
+			if (!due(account, 'search', SEARCH_GAP)) return;
+			const found = contrabandFound(mission, shipId, ship, faction, factionOf(pilot.system));
+			const after = shipSearched(mission, shipId, !!found);
+			const news: MissionNews = {
+				done: after.done ? [after.mission] : [],
+				failed: [],
+				notes: found && !after.done && mission.arrived ? [mission.arrived] : []
+			};
+			const missions = save.missions.flatMap((other) =>
+				other !== mission ? [other] : after.done ? [] : [after.mission]
+			);
+			keep(id, account, settle({ ...save, missions }, news));
+			tell(id, news);
+		}
+
 		/** Shows a pilot's radar ping to everyone else in their system. */
 		function ping(id: string, account: Account): void {
 			const pilot = pilots.get(id);
@@ -2119,6 +2159,7 @@ export const orbitalVelocity = {
 						return update.lost === true
 							? shipsLost(id, account, update.ships)
 							: shipsDone(id, account, update.ships);
+					if ('searched' in update) return searchedShip(id, account, update);
 					if ('hunter' in update) return hunterDone(id, account, update.hunter);
 					if ('blown' in update) return blown(id, account);
 					if ('fought' in update) return fought(id, account);

@@ -336,6 +336,7 @@
 	import { type Crate, crateName, Crates } from './crates';
 	import { PatrolScans } from './patrolScans';
 	import { contrabandIn, npcScanner } from '$lib/data/orbitalVelocity/scanners';
+	import { contrabandFound, isSuspect } from '$lib/data/orbitalVelocity/patrols';
 	import { TargetScan } from './targetScan';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
@@ -1027,6 +1028,9 @@
 	const NEXT_CRATE = 900;
 	const scans = new PatrolScans();
 	const targetScan = new TargetScan();
+	/** Contraband found on ships here, by ship. */
+	const smugglers = new Map<string, NonNullable<ReturnType<typeof contrabandFound>>>();
+	let lastPatrol: string | undefined;
 	const LAWFUL = (Object.keys(FACTIONS) as FactionId[]).filter((id) => id !== 'pirates');
 	/** The ports that took money to let the pilot land, and the day they did. */
 	const cleared = new Map<string, number>();
@@ -4511,6 +4515,7 @@
 	}
 
 	const contrabandOn = (id: string, ship: ShipState) =>
+		smugglers.get(id) ??
 		contrabandIn(bootyOf(id, ship.shipClass, factions.get(id)).cargo, factionOf(system));
 
 	/** Whether the pilot can go through a ship's hold with a contraband scanner. */
@@ -4518,12 +4523,26 @@
 		effectsOf(ownShip).scanContraband && traders.has(id) && !combat.wingmateOf(id);
 
 	function scanTarget(dt: number) {
+		const job = holdings.missions.find(({ patrol }) => patrol);
+		if (job && job.id !== lastPatrol) {
+			lastPatrol = job.id;
+			targetScan.clear();
+			smugglers.clear();
+		}
 		const id = targetShip && canSearch(targetShip) ? targetShip : null;
 		const ship = id ? shown.find(([other]) => other === id)?.[1] : null;
 		const distance = ship && !inHyperspace ? Math.hypot(ship.x - me.x, ship.y - me.y) : Infinity;
 		if (!targetScan.step(dt, id, distance) || !id || !ship) return;
-		const found = contrabandOn(id, ship);
-		if (found) notify(`${nameOf(id)} is carrying contraband: ${cargoLine(found)}`);
+		const { shipClass } = ship;
+		const faction = factions.get(id) ?? null;
+		const patrol = job?.patrol?.system === system.id && !job.patrolDone ? job : null;
+		const found = contrabandFound(patrol, id, shipClass, faction, factionOf(system));
+		if (found) {
+			smugglers.set(id, found);
+			notify(`${nameOf(id)} is carrying contraband: ${cargoLine(found)}`);
+		}
+		if (patrol && isSuspect(shipClass, faction) && !patrol.searched?.includes(id))
+			sendToServer({ type: 'mission', patrol: patrol.id, searched: id, shipClass, faction });
 	}
 
 	/** What the pilot's contraband scanner says about a ship, for the target readout. */
@@ -5099,6 +5118,7 @@
 		fallen.clear();
 		scans.clear();
 		targetScan.clear();
+		smugglers.clear();
 		npcCloaks.clear();
 		pings.clear();
 		pingRead.clear();

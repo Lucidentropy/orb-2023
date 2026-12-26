@@ -7,6 +7,7 @@ import type {
 	MissionHunter,
 	MissionKind,
 	MissionPlace,
+	MissionPatrol,
 	MissionShips,
 	MissionSource,
 	PilotRecord,
@@ -265,6 +266,12 @@ const readScan = (value: unknown): Mission['scan'] =>
 		? { system: value.system, object: value.object }
 		: null;
 
+function readPatrol(value: unknown): MissionPatrol | null {
+	if (!isObject(value) || typeof value.system !== 'string') return null;
+	const searches = wholeTons(value.searches);
+	return searches ? { system: value.system, searches } : null;
+}
+
 function readFavor(value: unknown): Mission['favor'] {
 	if (!isObject(value) || typeof value.faction !== 'string') return null;
 	const amount = number(value.amount);
@@ -308,6 +315,7 @@ export function readMissionParts(value: unknown): Mission[] {
 			: null;
 	const events = readMissionEvents(value.events);
 	const lends = readLent(value.lends);
+	const patrol = readPatrol(value.patrol);
 	const mission: Mission = {
 		id,
 		kind: Object.hasOwn(MISSION_KINDS, String(value.kind))
@@ -333,6 +341,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		ships: readShips(value.ships),
 		hunter: readSquad(value.hunter),
 		scan: readScan(value.scan),
+		...(patrol ? { patrol } : {}),
 		pay: Math.max(0, Math.round(pay)),
 		favor: readFavor(value.favor),
 		...(isLicense(value.license) ? { license: value.license } : {}),
@@ -347,6 +356,10 @@ export function readMissionParts(value: unknown): Mission[] {
 		visited: value.visited === true,
 		shipsDone: value.shipsDone === true,
 		scanDone: value.scanDone === true,
+		...(patrol && Array.isArray(value.searched)
+			? { searched: value.searched.filter((id): id is string => typeof id === 'string') }
+			: {}),
+		...(value.patrolDone === true ? { patrolDone: true } : {}),
 		hunterDone: value.hunterDone === true,
 		...(wholeTons(value.seconds) ? { secondsLeft: wholeTons(value.secondsLeft) } : {}),
 		...(value.disturbed === true ? { disturbed: true } : {})

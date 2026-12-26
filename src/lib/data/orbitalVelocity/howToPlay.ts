@@ -185,6 +185,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 				'Some live cargo grows on the way and some ice melts, and you’re paid for what arrives. Volatile cargo pays well but blows up if your hull takes damage. Timed deliveries have a clock and pay less than half when it runs out. Scientists going to a survey pay more if nobody fights on the way.'
 			],
 			[
+				'Patrols',
+				'Some factions rent you a ship with a contraband scanner. Target ships in the system they name and stay close to each for a few seconds, until you find one with something illegal aboard. Navy ships don’t count. Then take the ship back for the pay. Your own ship waits for you.'
+			],
+			[
 				'Elsewhere',
 				'People in bars have jobs of their own. So do some ships that hail you, and some that you board.'
 			],

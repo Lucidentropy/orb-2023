@@ -25,6 +25,7 @@ import { formatCredits, GOOD_IDS, GOODS, TRADE_GOODS } from './goods';
 import { CLASS_WORK, type BoardKind, type ClassWork } from './missionClasses';
 import { isMissionSquad, MISSION_SQUADS, OUTLAW_NAMES, squadStrength } from './missionShips';
 import { effectsOf, passengerRoomOf, readFit, spareMass, stockFit } from './outfits';
+import { bannedBy, PATROL_WORK } from './patrols';
 import { LICENSES } from './prices';
 import { deliveriesTo, isDerelict, PROJECTS } from './projects';
 import { factionOf, regionOf } from './regions';
@@ -77,6 +78,7 @@ export const MISSION_KINDS: Record<MissionKind, string> = {
 	salvage: 'Salvage',
 	capture: 'Capture',
 	survey: 'Survey',
+	patrol: 'Patrol',
 	story: 'Story',
 	project: 'Shared project'
 };
@@ -172,6 +174,11 @@ const SURVEYS = [
 	'Nobody has surveyed {planet} in the {system} system properly in years, and an insurer wants it done. You’ll need survey probes.',
 	'A prospector is paying for a probe survey of {planet}, out in the {system} system, before they stake a claim.',
 	'The charts for {planet} in the {system} system are older than the port. Someone with a probe launcher is wanted to redo them.'
+];
+
+const PATROLS = [
+	'{Faction} is a ship short in the {system} system and will rent you a {ship} with a contraband scanner. Target ships and stay close to each for a few seconds, until you find one with something illegal aboard.',
+	'Somebody is moving contraband through the {system} system, and {faction} wants another pair of eyes on it. The {ship} they rent out has the scanner. Target a ship, stay close for a few seconds, and keep at it until you find some.'
 ];
 
 const capital = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : '');
@@ -470,6 +477,36 @@ function survey({ random, id, system, port }: Board): MissionOffer | null {
 	});
 }
 
+/** Looking through holds for a faction, in a ship and with a scanner that are only rented. */
+function patrol({ random, id, system, port }: Board, faction: FactionId): MissionOffer | null {
+	const near = systemsNear(system, PATROL_WORK.reach).filter(
+		({ system: to }) => factionOf(to) === faction && (to.traffic?.most ?? 0) >= PATROL_WORK.traffic
+	);
+	if (!near.length) return null;
+	const where = pick(random, near);
+	const searches = whole(random, PATROL_WORK.searches);
+	const name = FACTIONS[faction].name;
+	const ship = SHIPS[PATROL_WORK.ship].name;
+	const words = { faction: name, ship, system: where.system.name };
+	const fit = stockFit(PATROL_WORK.ship);
+	return offerOf({
+		id,
+		kind: 'patrol',
+		title: `Patrol the ${where.system.name} system`,
+		description: `${fill(pick(random, PATROLS), words)} Navy ships don’t count. The rent is already taken off the pay.`,
+		arrived: `${name} takes it from here. Bring the ${ship} back to ${port.name} for the pay.`,
+		done: `The ${ship} goes back to its dock, and ${name} pays what’s left after the rent.`,
+		failed: `${name} has its ship back, and nothing to show for it.`,
+		from: placeAt({ system, port }),
+		back: placeAt({ system, port }),
+		patrol: { system: where.system.id, searches },
+		lends: { shipClass: PATROL_WORK.ship, ...fit, outfits: [...fit.outfits, 'contraband-scanner'] },
+		pay: rounded(PATROL_WORK.fee + where.jumps * PATROL_WORK.perJump + searches * PATROL_WORK.perSearch),
+		favor: { faction, amount: PATROL_WORK.favor },
+		jumps: where.jumps
+	});
+}
+
 /**
  * The missions on a port's board: some for each class of ship, then surveys, which any ship can do.
  * Everyone who lands there between two changes sees the same ones, apart from a faction's own work, which it keeps from pilots it can't stand.
@@ -515,6 +552,8 @@ export function boardAt(
 	}
 	const surveys = whole(random, MISSIONS.offers);
 	for (let i = 0; i < surveys; i++) add(survey(boardFor(`any${i}`)));
+	if (faction && bannedBy(faction).length && random() < PATROL_WORK.offered)
+		add(patrol(boardFor('patrol'), faction));
 	return offers.filter(
 		({ favor, sizeClass }) =>
 			hasClass(system, 'missions', sizeClass) &&
@@ -540,6 +579,7 @@ export function stillThere(mission: MissionOffer): boolean {
 	if (mission.to && !portAt(mission.to)) return false;
 	if (mission.back && !portAt(mission.back)) return false;
 	if (mission.scan && !planetAt(mission.scan)) return false;
+	if (mission.patrol && !findSystem(mission.patrol.system)) return false;
 	return !mission.ships || !!findSystem(mission.ships.system);
 }
 
@@ -793,6 +833,7 @@ export function landWith(
 		(!next.to || next.visited) &&
 		(!next.ships || next.shipsDone) &&
 		(!next.scan || next.scanDone) &&
+		(!next.patrol || next.patrolDone) &&
 		(!cargo || cargo.pickup === 'start' || next.loaded);
 	if (!ready || !samePlace(end, at)) return { mission: next, done: false, notes };
 	const paid = asPaid(next);
@@ -813,6 +854,20 @@ export function shipsDealt(mission: Mission): { mission: Mission; done: boolean 
 export function surveyed(mission: Mission): { mission: Mission; done: boolean } {
 	const next = { ...mission, scanDone: true };
 	return { mission: next, done: !endOf(next) };
+}
+
+/** A patrol once another ship has been searched. It's `done` if that was all it asked for. */
+export function shipSearched(
+	mission: Mission,
+	ship: string,
+	found: boolean
+): { mission: Mission; done: boolean } {
+	const next = {
+		...mission,
+		searched: [...(mission.searched ?? []), ship],
+		...(found ? { patrolDone: true } : {})
+	};
+	return { mission: next, done: found && !endOf(next) };
 }
 
 /** What a mission wants done next, and where. */
@@ -839,6 +894,15 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 			port: null
 		};
 	}
+	if (mission.patrol && !mission.patrolDone) {
+		const system = findSystem(mission.patrol.system);
+		const count = mission.searched?.length;
+		return {
+			text: `Scan ships in the ${system?.name ?? 'lost'} system until you find contraband${count ? ` (${count} searched so far)` : ''}`,
+			system: mission.patrol.system,
+			port: null
+		};
+	}
 	const going = mission.to && !mission.visited;
 	const place = going ? mission.to : endOf(mission);
 	const there = portAt(place);
@@ -861,9 +925,9 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 }
 
 /** The systems an offer would send the pilot to, for the map. */
-export const systemsOf = ({ to, back, ships, scan }: MissionOffer): string[] => [
+export const systemsOf = ({ to, back, ships, scan, patrol }: MissionOffer): string[] => [
 	...new Set(
-		[ships?.system, scan?.system, to?.system, back?.system].filter((id): id is string => !!id)
+		[ships?.system, scan?.system, patrol?.system, to?.system, back?.system].filter((id): id is string => !!id)
 	)
 ];
 
@@ -874,13 +938,16 @@ const whereOf = (place: MissionPlace | null) => {
 
 /** A mission's details as rows of a label and a value, for the windows that show one. */
 export function factsOf(mission: MissionOffer | Mission, day: number): [string, string][] {
-	const { to, back, cargo, ships, hunter, favor, project } = mission;
+	const { to, back, cargo, ships, hunter, favor, project, patrol, lends } = mission;
 	const facts: [string, string][] = [];
 	if (ships)
 		facts.push([
 			ships.goal === 'board' ? 'Board' : 'Destroy',
 			`${ships.name}, ${findSystem(ships.system)?.name ?? 'an unknown'} system`
 		]);
+	if (patrol)
+		facts.push(['Patrol', `${findSystem(patrol.system)?.name ?? 'An unknown'} system`]);
+	if (lends) facts.push(['You fly', `${SHIPS[lends.shipClass].name}, only for this`]);
 	if (to) facts.push([cargo?.pickup === 'travel' ? 'Pick up at' : 'Goes to', whereOf(to)]);
 	if (back) facts.push(['Paid at', whereOf(back)]);
 	if (cargo)

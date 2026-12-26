@@ -14,6 +14,7 @@ export const RANDOM_MISSIONS = {
 	service: 'Faction work',
 	bounty: 'Bounty',
 	survey: 'Survey a planet',
+	patrol: 'Patrol for contraband',
 	scientists: 'Scientists to a survey',
 	breeds: 'Cargo that grows',
 	melts: 'Cargo that melts',

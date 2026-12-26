@@ -18,7 +18,7 @@
 
 	/** Everywhere the mission goes, in order, starting where it's taken. */
 	let stops = $derived.by(() => {
-		const { from, to, back, ships, scan, cargo } = mission;
+		const { from, to, back, ships, scan, patrol, cargo } = mission;
 		const taken = 'deadline' in mission ? mission : null;
 		const list: Stop[] = [];
 		const add = (what: string, place: MissionPlace | null, done: boolean) => {
@@ -40,6 +40,14 @@
 				system: findSystem(scan.system)?.name ?? 'Unknown',
 				done: !!taken?.scanDone
 			});
+		if (patrol) {
+			list.push({
+				what: 'Scan',
+				name: 'Passing ships',
+				system: findSystem(patrol.system)?.name ?? 'Unknown',
+				done: !!taken?.patrolDone
+			});
+		}
 		add(
 			cargo?.pickup === 'travel'
 				? 'Pick up'

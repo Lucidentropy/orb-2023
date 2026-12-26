@@ -51,11 +51,12 @@
 		salvage: 'cargo',
 		service: 'standing',
 		survey: 'survey',
+		patrol: 'contraband',
 		story: 'notes'
 	};
 	const KINDS = Object.keys(ICONS);
 	/** Facts that the route and the price already show. */
-	const SHOWN = ['Destroy', 'Board', 'Pick up at', 'Goes to', 'Paid at', 'Pays'];
+	const SHOWN = ['Destroy', 'Board', 'Patrol', 'Pick up at', 'Goes to', 'Paid at', 'Pays'];
 	/** Facts to hurry for, which stand out. Their tags aren't needed next to them. */
 	const HURRY = ['Deadline', 'Time'];
 	const HURRY_TAGS = ['Deadline', 'Timed'];

@@ -764,7 +764,7 @@ A pilot can own up to five ships (`FLEET.most` in `hangar.ts`, counting the one 
 
 ## The quest ship slot
 
-A mission, or anything else on the server, can put a pilot in a ship that isn't theirs. Their own is set aside until it's over, so nothing has to be traded or stored (`questShip.ts`). No mission in the game uses it yet.
+A mission, or anything else on the server, can put a pilot in a ship that isn't theirs. Their own is set aside until it's over, so nothing has to be traded or stored (`questShip.ts`). Patrol missions use it (see Scanners).
 
 - **Save:** `PilotSave.ship` is always the ship being flown. `PilotSave.quest` (`QuestFlight`) is null, or has what waits in `kept`: the pilot's ship, cargo, spares, fish, escorts and other missions. It has no place in the hangar and doesn't count toward `FLEET.most`.
 - **From a mission:** give the offer `lends`, with a `shipClass` and, if wanted, a `name`, `mounts` and `outfits`. Taking it calls `boardQuestShip`, and `keep` gives the own ship back as soon as the mission is no longer among the pilot's, however it ended. `cantTake` goes by the lent ship's class and room. In the Sandbox, `lends` works in an `offer`.
@@ -924,6 +924,7 @@ The rules are data in `src/lib/data/orbitalVelocity/`, the server side is `Deali
 - **For sale:** the mass and faction scanners read ships a ping has passed, the cloak scanner shows cloaked ones, and the cargo scanner puts what a targeted ship carries on the target readout.
 - **Contraband scanner** (`scanContraband`): only patrols get it. An outfit with `notSold` is never sold at a port or found in a boarded ship's lockers, but any ship can carry one. On the pilot's ship it works as a patrol's does (`targetScan.ts`): within `LAW.scanReach` of the target for `LAW.scanSeconds`, and then the target readout says whether anything aboard is illegal, by the law of whoever runs the system, or of any lawful faction where nobody lawful does (`contrabandIn`). It remembers each ship until the pilot leaves the system.
 - **On other ships** (`npcScanner` in `scanners.ts`): the 30% of patrols that scan pilots carry a contraband scanner, and 35% of pirates a cargo scanner. Those pirates don't come for a pilot whose hold is empty, except in pirate space. A faction scanner shows a ship's scanner on the target readout, as it does a jammer.
+- **Patrol missions** (`patrols.ts`, `patrol` in `missions.ts`, kind `'patrol'`): half the boards of factions that ban any goods (`bannedBy`) offer one, in a system of theirs up to two jumps away. The offer `lends` a Bailiff with a contraband scanner, and `patrol` has the system and `searches`, how many ships it takes at the most. Lawful warships don't count (`isSuspect`). Traders never have contraband of their own, so the ship that makes up the number is a smuggler (`contrabandFound`); a pirate with real contraband ends it sooner. The browser reports each ship searched, and the server works out what was in it and keeps `searched` and `patrolDone` on the mission. A smuggler's goods only show in the scan: boarding or robbing it still finds its usual cargo.
 - **Target readout:** what scanners find is on lines of its own over the target's picture (`scans` in `HudTarget`), which gets smaller to make room. With no room for a picture they follow the ship's class instead.
 
 ### Hailing

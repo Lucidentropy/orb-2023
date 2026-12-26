@@ -247,6 +247,14 @@ export type OrbitalVelocityClientMessage =
 	 */
 	| { type: 'mission'; ships: string; lost?: boolean }
 	| { type: 'mission'; hunter: string }
+	/** The pilot has been through a ship's hold for a patrol mission. `faction` is whose ship it is. */
+	| {
+			type: 'mission';
+			patrol: string;
+			searched: string;
+			shipClass: ShipClassId;
+			faction: FactionId | null;
+	  }
 	/** The hull took damage with volatile cargo aboard, and it all went off. */
 	| { type: 'mission'; blown: true }
 	/** There was fighting around passengers who pay more for a trip without any. */
@@ -2764,6 +2772,7 @@ export type MissionKind =
 	| 'salvage'
 	| 'capture'
 	| 'survey'
+	| 'patrol'
 	| 'story'
 	| 'project';
 
@@ -2847,6 +2856,13 @@ export interface MissionScan {
 	object: string;
 }
 
+/** Ships to go through with a contraband scanner until one is carrying something illegal. */
+export interface MissionPatrol {
+	system: string;
+	/** How many it takes at the most. The last of them is always carrying something. */
+	searches: number;
+}
+
 /** Someone offering a mission in person: in a bar, over the radio or aboard a ship. */
 export interface MissionGiver {
 	name: string;
@@ -2882,6 +2898,7 @@ export interface MissionOffer {
 	ships: MissionShips | null;
 	hunter: MissionHunter | null;
 	scan: MissionScan | null;
+	patrol?: MissionPatrol;
 	/** Paid at the end, in credits. */
 	pay: number;
 	/** Standing gained with a faction at the end. Failing or giving up loses half of it. */
@@ -2922,6 +2939,9 @@ export interface Mission extends MissionOffer {
 	visited: boolean;
 	shipsDone: boolean;
 	scanDone: boolean;
+	/** The ships that have been searched for a patrol, by ID, and whether one had contraband. */
+	searched?: string[];
+	patrolDone?: boolean;
 	/** Whether whoever was after the pilot has been dealt with for good. */
 	hunterDone: boolean;
 	/** Seconds left for the full pay. At 0 it's late. */

@@ -903,6 +903,8 @@ function offerIn(mission: Mission): MissionOffer {
 		'visited',
 		'shipsDone',
 		'scanDone',
+		'searched',
+		'patrolDone',
 		'hunterDone',
 		'secondsLeft',
 		'disturbed'
@@ -988,6 +990,7 @@ function mission(scene: SandboxScene, command: Values): void {
 			to: here(offer.to),
 			back: here(offer.back),
 			scan: offer.scan && { ...offer.scan, system: SANDBOX_SYSTEM },
+			...(offer.patrol && { patrol: { ...offer.patrol, system: SANDBOX_SYSTEM } }),
 			ships: offer.ships && { ...offer.ships, system: SANDBOX_SYSTEM },
 			hunter: squad ? { squad, name } : hunter === undefined ? offer.hunter : null,
 			days: days === undefined ? offer.days : days === null ? null : numberOf('days', days, 1, 100),
