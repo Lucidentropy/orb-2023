@@ -1077,6 +1077,13 @@
 	padding: 1rem;
 }
 
+.game-sandbox-open {
+	position: absolute;
+	top: calc(1rem + 1px);
+	left: calc(min(30rem, 85%) - 1rem - 1px - var(--game-control));
+	z-index: 10;
+}
+
 .game-sandbox {
 	--game-on: var(--game-tool);
 	--game-heading: var(--game-tool);

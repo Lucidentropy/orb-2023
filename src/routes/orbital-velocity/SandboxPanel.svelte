@@ -145,8 +145,8 @@
 		{/if}
 		<button
 			class="game-btn-secondary game-btn-icon"
-			aria-label="Close"
-			title="Close"
+			aria-label="Shrink to a button"
+			title="Shrink to a button"
 			onclick={onclose}>✕</button
 		>
 	</div>

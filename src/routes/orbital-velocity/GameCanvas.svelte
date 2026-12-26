@@ -8267,6 +8267,22 @@
 				onhere={rights.admin && deathReport.place ? () => respawn(true) : undefined}
 			/>
 		{/if}
+		{#if sandbox && sandboxOff && !panel && !port && !menuOpen && !mapOpen && loading === null}
+			<button
+				class="game-btn-secondary game-btn-icon game-sandbox-open"
+				aria-label="Expand the Sandbox window"
+				title="Expand the Sandbox window"
+				onclick={() => press(toggleSandbox)}
+			>
+				<svg
+					viewBox="0 0 16 16"
+					class="size-4 fill-none stroke-current stroke-2"
+					aria-hidden="true"
+				>
+					<path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" />
+				</svg>
+			</button>
+		{/if}
 		{#if panel === 'controls'}
 			<GameControls onclose={() => press(() => togglePanel('controls'))} />
 		{:else if panel === 'how-to-play'}
