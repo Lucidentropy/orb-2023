@@ -3,7 +3,7 @@
 
 	interface Props {
 		name: string;
-		tags?: { label: string; warning?: boolean }[];
+		tags?: { label: string; warning?: boolean; community?: boolean }[];
 		description?: string;
 		/** A second, quieter paragraph, such as who built it. */
 		note?: string;
@@ -18,8 +18,10 @@
 <h3 class="game-title game-title-small">{name}</h3>
 {#if tags.length}
 	<div class="flex flex-wrap gap-2">
-		{#each tags as { label, warning } (label)}
-			<span class={['game-tag', warning && 'game-tag-warning']}>{label}</span>
+		{#each tags as { label, warning, community } (label)}
+			<span class={['game-tag', warning && 'game-tag-warning', community && 'game-tag-community']}
+				>{label}</span
+			>
 		{/each}
 	</div>
 {/if}

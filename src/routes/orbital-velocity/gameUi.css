@@ -46,6 +46,8 @@
 	--game-pilot: #fde047;
 	/* Where a mission wants the pilot to go, on the map. */
 	--game-mission: #f27fd6;
+	/* A mission that every pilot works on together. */
+	--game-community: #a4ec3f;
 	/* Systems with a station that pays the pilot tribute, on the map. */
 	--game-tribute: #b36bff;
 
@@ -618,6 +620,12 @@
 		color: var(--orb-warning);
 	}
 
+	.game-tag-community {
+		border-color: var(--game-community);
+		background: var(--game-community);
+		color: black;
+	}
+
 	.game-error {
 		padding: 0.5rem 0.75rem;
 		border-left: 2px solid var(--orb-danger);
@@ -969,6 +977,17 @@
 	border-left-color: var(--orb-highlight);
 	background: var(--game-lit-strong);
 	color: white;
+}
+
+.game-ui .game-tile.game-tile-community {
+	border-color: color-mix(in srgb, var(--game-community) 45%, transparent);
+	border-left: 4px solid var(--game-community);
+	background: color-mix(in srgb, var(--game-community) 10%, transparent);
+}
+
+.game-ui .game-tile.game-tile-community:is(:hover, :focus-visible, [aria-pressed='true']) {
+	border-color: var(--game-community);
+	background: color-mix(in srgb, var(--game-community) 22%, transparent);
 }
 
 .game-ui .game-tile.game-card {

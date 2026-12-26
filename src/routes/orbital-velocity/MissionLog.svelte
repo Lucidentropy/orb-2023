@@ -59,7 +59,7 @@
 				{@const next = nextStep(mission)}
 				<li class="m-0">
 					<button
-						class="game-tile"
+						class={['game-tile', mission.kind === 'project' && 'game-tile-community']}
 						aria-pressed={mission.id === picked?.id}
 						onclick={() => {
 							pickedId = mission.id;
@@ -69,9 +69,10 @@
 						<span class="min-w-0">
 							<span class="game-text block text-lg leading-tight text-white">{mission.title}</span>
 							<span class="block text-sm text-orb-muted">
-								{MISSION_KINDS[mission.kind]} · {formatCredits(
-									mission.pay
-								)}{#if mission.deadline !== null}
+								<span class={[mission.kind === 'project' && 'text-(--game-community)']}
+									>{MISSION_KINDS[mission.kind]}</span
+								>
+								· {formatCredits(mission.pay)}{#if mission.deadline !== null}
 									· <span class={late ? 'text-(--orb-danger)' : 'text-(--orb-warning)'}
 										>{timeLeft(mission, day)}</span
 									>{/if}

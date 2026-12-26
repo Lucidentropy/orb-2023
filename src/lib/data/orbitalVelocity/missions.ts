@@ -80,7 +80,7 @@ export const MISSION_KINDS: Record<MissionKind, string> = {
 	survey: 'Survey',
 	patrol: 'Patrol',
 	story: 'Story',
-	project: 'Shared project'
+	project: 'Community goal'
 };
 
 /** Who wants each good. */
@@ -991,10 +991,10 @@ export const outmatches = ({ ships, hunter }: MissionOffer, own: ShipClassId): b
 export function tagsOf(
 	mission: MissionOffer,
 	own?: ShipClassId
-): { label: string; warning?: boolean }[] {
+): { label: string; warning?: boolean; community?: boolean }[] {
 	const fight = own && outmatches(mission, own) ? 'Stronger than your ship' : 'Dangerous';
 	return [
-		{ label: MISSION_KINDS[mission.kind] },
+		{ label: MISSION_KINDS[mission.kind], community: mission.kind === 'project' },
 		{ label: classTag(mission.sizeClass) },
 		...(mission.days !== null ? [{ label: 'Deadline', warning: true }] : []),
 		...(mission.seconds ? [{ label: 'Timed', warning: true }] : []),

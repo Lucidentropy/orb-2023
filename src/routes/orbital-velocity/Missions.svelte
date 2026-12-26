@@ -13,6 +13,7 @@
 		tagsOf,
 		timeLeft
 	} from '$lib/data/orbitalVelocity/missions';
+	import { deliveriesTo, PROJECTS } from '$lib/data/orbitalVelocity/projects';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import {
 		classLabel,
@@ -23,6 +24,7 @@
 	import type { Mission, MissionKind, MissionOffer, PilotSave } from '$lib/types/orbitalVelocity';
 	import { tick } from 'svelte';
 	import MissionRoute from './MissionRoute.svelte';
+	import Meter from './ui/Meter.svelte';
 	import StatusIcon, { type StatusIconId } from './ui/StatusIcon.svelte';
 	import PlaceIcon from './ui/PlaceIcon.svelte';
 	import PlaceTabs, { type PlaceTab } from './ui/PlaceTabs.svelte';
@@ -44,7 +46,7 @@
 		delivery: 'freight',
 		passengers: 'passengers',
 		repair: 'equipmentSpare',
-		project: 'equipment',
+		project: 'crew',
 		bounty: 'weapons',
 		strike: 'weapons',
 		capture: 'escorts',
@@ -55,8 +57,17 @@
 		story: 'notes'
 	};
 	const KINDS = Object.keys(ICONS);
-	/** Facts that the route and the price already show. */
-	const SHOWN = ['Destroy', 'Board', 'Patrol', 'Pick up at', 'Goes to', 'Paid at', 'Pays'];
+	/** Facts that the route, the price and a community goal's bar already show. */
+	const SHOWN = [
+		'Destroy',
+		'Board',
+		'Patrol',
+		'Pick up at',
+		'Goes to',
+		'Paid at',
+		'Pays',
+		'Deliveries so far'
+	];
 	/** Facts to hurry for, which stand out. Their tags aren't needed next to them. */
 	const HURRY = ['Deadline', 'Time'];
 	const HURRY_TAGS = ['Deadline', 'Timed'];
@@ -79,7 +90,10 @@
 				KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind)
 		);
 	const madeFor = (sizeClass: MissionOffer['sizeClass']) =>
-		sorted((offers ?? []).filter((offer) => offer.sizeClass === sizeClass));
+		sorted(
+			(offers ?? []).filter((offer) => offer.sizeClass === sizeClass && offer.kind !== 'project')
+		);
+	let community = $derived(sorted((offers ?? []).filter(({ kind }) => kind === 'project')));
 
 	interface Group {
 		name: string;
@@ -88,6 +102,7 @@
 
 	let fitting = $derived<Group[]>(
 		[
+			{ name: community.length > 1 ? 'Community goals' : 'Community goal', list: community },
 			{ name: `For class ${own.letter} ships`, list: madeFor(own.id) },
 			{ name: 'For any ship', list: madeFor(null) }
 		].filter(({ list }) => list.length)
@@ -178,15 +193,22 @@
 	{@const time = hurry(mission)}
 	<li class="m-0">
 		<button
-			class="game-tile"
+			class={['game-tile', mission.kind === 'project' && 'game-tile-community']}
 			aria-pressed={mission.id === picked?.id}
 			onclick={() => pick(mission.id)}
 		>
 			<StatusIcon
 				icon={ICONS[mission.kind]}
-				class={['size-7', no ? 'opacity-40' : outmatches(mission, pilot.ship.shipClass) && 'risky']}
+				class={[
+					'size-7',
+					mission.kind === 'project' && 'text-(--game-community)',
+					no ? 'opacity-40' : outmatches(mission, pilot.ship.shipClass) && 'risky'
+				]}
 			/>
 			<span class="min-w-0 flex-1">
+				{#if mission.kind === 'project' && tab === 'taken'}
+					<span class="block text-sm text-(--game-community)">{MISSION_KINDS.project}</span>
+				{/if}
 				<span
 					class={['game-text block text-lg leading-tight', no ? 'text-orb-muted' : 'text-white']}
 				>
@@ -260,16 +282,42 @@
 				{/if}
 			</div>
 			{#if picked}
-				<article bind:this={contract} class="contract game-well flex flex-col md:sticky md:top-0">
+				<article
+					bind:this={contract}
+					class={[
+						'contract game-well flex flex-col md:sticky md:top-0',
+						picked.kind === 'project' && 'community'
+					]}
+				>
 					<header class="flex items-center gap-4 p-4">
-						<StatusIcon icon={ICONS[picked.kind]} class="size-12 text-orb-highlight" />
+						<StatusIcon
+							icon={ICONS[picked.kind]}
+							class={[
+								'size-12',
+								picked.kind === 'project' ? 'text-(--game-community)' : 'text-orb-highlight'
+							]}
+						/>
 						<div class="min-w-0">
-							<p class="game-label m-0">
-								{MISSION_KINDS[picked.kind]} · {classTag(picked.sizeClass)}
+							<p class="game-label m-0 flex flex-wrap items-center gap-2">
+								{#if picked.kind === 'project'}
+									<span class="game-tag game-tag-community">{MISSION_KINDS.project}</span>
+									{classTag(picked.sizeClass)}
+								{:else}
+									{MISSION_KINDS[picked.kind]} · {classTag(picked.sizeClass)}
+								{/if}
 							</p>
 							<h3 class="game-text text-2xl leading-tight text-white">{picked.title}</h3>
 						</div>
 					</header>
+					{#if picked.project}
+						{@const { needs } = PROJECTS[picked.project]}
+						{@const count = deliveriesTo(picked.project)}
+						<div class="community-bar flex flex-col gap-1.5 p-4">
+							<p class="game-label m-0">So far, from all pilots</p>
+							<p class="m-0 text-white tabular-nums">{count} of {needs} deliveries</p>
+							<Meter value={count} most={needs} />
+						</div>
+					{/if}
 					<div class="route p-4"><MissionRoute mission={picked} /></div>
 					<div class="flex flex-col gap-4 p-4">
 						{#if warnings.length}
@@ -343,6 +391,18 @@
 <style>
 	.contract {
 		border-top: 2px solid var(--orb-highlight);
+	}
+
+	.community {
+		border-top: 4px solid var(--game-community);
+	}
+
+	.community > header {
+		background: color-mix(in srgb, var(--game-community) 14%, transparent);
+	}
+
+	.community-bar {
+		--orb-highlight: var(--game-community);
 	}
 
 	.route {
