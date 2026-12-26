@@ -571,11 +571,42 @@ function topFirst(data: Float32Array, solid: number): Float32Array {
 	return sorted;
 }
 
-/** A ship's mesh on the GPU, with its see-through parts marked. */
-export function uploadShip(gl: WebGL2RenderingContext, data: Float32Array): ModelMesh {
+/** A ship's vertices in the order they're drawn in. */
+export interface SortedMesh {
+	data: Float32Array;
+	/** The first vertex of its see-through parts, which come last. */
+	clearFrom: number;
+}
+
+export function sortShip(data: Float32Array): SortedMesh {
 	let clearFrom = data.length / SHIP_FLOATS;
 	while (clearFrom && data[(clearFrom - 1) * SHIP_FLOATS + 9] >= MATERIAL.sail) clearFrom--;
-	return { ...uploadModel(gl, topFirst(data, clearFrom)), clearFrom };
+	return { data: topFirst(data, clearFrom), clearFrom };
+}
+
+export function uploadSorted(
+	gl: WebGL2RenderingContext,
+	{ data, clearFrom }: SortedMesh
+): ModelMesh {
+	return { ...uploadModel(gl, data), clearFrom };
+}
+
+/** A ship's mesh on the GPU, with its see-through parts marked. */
+export function uploadShip(gl: WebGL2RenderingContext, data: Float32Array): ModelMesh {
+	return uploadSorted(gl, sortShip(data));
+}
+
+/** How much of the light around an engine has to fit in the picture, in its radii. */
+const GLOW_REACH = 4.4;
+
+/** How far a ship reaches from its middle, the light around its engines included. */
+export function reachOf(mesh: Float32Array, { engines }: ShipShape): number {
+	let most = 1;
+	for (let i = 0; i < mesh.length; i += SHIP_FLOATS)
+		most = Math.max(most, Math.hypot(mesh[i], mesh[i + 1], mesh[i + 2]));
+	for (const { at, radius } of engines)
+		most = Math.max(most, Math.hypot(...at) + radius * GLOW_REACH);
+	return most + 0.04;
 }
 
 /** `layout` is how many floats each attribute has, in order. */

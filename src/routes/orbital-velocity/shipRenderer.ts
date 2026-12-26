@@ -44,10 +44,14 @@ import {
 	hasMovingParts,
 	deleteModel,
 	DETAIL_LEVELS,
+	reachOf,
 	SHIP_FLOATS,
+	sortShip,
 	uploadModel,
 	uploadShip,
-	type ModelMesh
+	uploadSorted,
+	type ModelMesh,
+	type SortedMesh
 } from './modelMesh';
 import { cockpitOf } from './cockpit';
 import { colorLeft, PLAIN_SUNLIGHT, type ShipLight } from './lighting';
@@ -73,8 +77,6 @@ import { bakeOutline, CAST_GLSL, CAST_UNIFORMS, MOST_CASTERS, ShipShadows } from
 
 /** The most canvas pixels across a ship is drawn with, unless that many of it are on screen. */
 const MOST_PIXELS = 2048;
-/** How much of the light around an engine has to fit in the picture, in its radii. */
-const GLOW_REACH = 4.4;
 /** The fewest pixels long a ship has to be for each of `DETAIL_LEVELS`, with the detail set to high. */
 const DETAIL_PIXELS = [240, 100, 0];
 const IDLE_GLOW = 0.16;
@@ -482,6 +484,8 @@ interface BuiltShip {
 	shape: ShipShape;
 	/** One for each of `DETAIL_LEVELS`, made when it's first needed. */
 	meshes: (ModelMesh | undefined)[];
+	/** The finest of them until it's first drawn. */
+	unsent: SortedMesh | null;
 	/** The same for the parts that spin. */
 	spinners: (ModelMesh | undefined)[];
 	/** The same for the parts that turn on the deck: one mesh, and where each group ends in it. */
@@ -634,16 +638,6 @@ const withRetros = ({ hasRetroThrusters }: ShipFlags, fitting: OutfitId[]): Outf
 	hasRetroThrusters && !fitting.includes('retro-thrusters')
 		? [...fitting, 'retro-thrusters']
 		: fitting;
-
-/** How far a ship reaches from its middle, the light around its engines included. */
-function reachOf(mesh: Float32Array, { engines }: ShipShape): number {
-	let most = 1;
-	for (let i = 0; i < mesh.length; i += SHIP_FLOATS)
-		most = Math.max(most, Math.hypot(mesh[i], mesh[i + 1], mesh[i + 2]));
-	for (const { at, radius } of engines)
-		most = Math.max(most, Math.hypot(...at) + radius * GLOW_REACH);
-	return most + 0.04;
-}
 
 /** A square picture of a ship on the stage: its middle and half its side, and the part of it that shows. */
 interface Placement {
@@ -849,8 +843,8 @@ export class ShipRenderer {
 			// It may have left in the meantime.
 			if (key !== id && !this.looks.has(key) && !this.fits.has(key)) return;
 			if (!made) return void this.build(key, look, ship, fitting);
-			const { shape, vertices, whole } = made;
-			this.store(key, look, outfits.join(), shape, vertices, whole ?? vertices);
+			const { shape, mesh, reach } = made;
+			this.store(key, look, outfits.join(), shape, mesh, reach);
 		});
 		this.building.set(key, work);
 		return work;
@@ -948,24 +942,25 @@ export class ShipRenderer {
 		const shape = same ? old.shape : fitted(model.build(look.details), outfits, stats);
 		const vertices = buildShipMesh(shape, look.colors);
 		const whole = hasMovingParts(shape) ? buildShipMesh(atRest(shape), look.colors) : vertices;
-		return this.store(key, look, fit, shape, vertices, whole);
+		return this.store(key, look, fit, shape, sortShip(vertices), reachOf(whole, shape));
 	}
 
-	/** Hands a ship's mesh to the graphics card and keeps it. `whole` has the parts that spin or turn at rest. */
+	/** Keeps a ship's mesh, which goes to the graphics card when it's first drawn. */
 	private store(
 		key: string,
 		look: ShipLook,
 		fit: string,
 		shape: ShipShape,
-		vertices: Float32Array,
-		whole: Float32Array
+		mesh: SortedMesh,
+		reach: number
 	): BuiltShip {
 		const built = {
 			look,
 			fit,
 			shape,
-			reach: reachOf(whole, shape),
-			meshes: [uploadShip(this.gl, vertices)],
+			reach,
+			unsent: mesh,
+			meshes: [],
 			spinners: [],
 			turners: [],
 			shell: null
@@ -1033,7 +1028,12 @@ export class ShipRenderer {
 		return [c * x - s * y, s * x + c * y, 0];
 	}
 
-	private meshFor({ look, shape, meshes }: BuiltShip, level: number): ModelMesh {
+	private meshFor(built: BuiltShip, level: number): ModelMesh {
+		const { look, shape, meshes, unsent } = built;
+		if (!level && unsent) {
+			meshes[0] = uploadSorted(this.gl, unsent);
+			built.unsent = null;
+		}
 		return (meshes[level] ??= uploadShip(
 			this.gl,
 			buildShipMesh(shape, look.colors, DETAIL_LEVELS[level])

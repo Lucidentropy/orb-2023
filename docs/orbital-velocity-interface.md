@@ -175,7 +175,7 @@ Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so th
  pilot · system status                    [commands] [Menu]
 ```
 
-- **The instrument column** is top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and rounds if fitted, afterburner if fitted), hyperspace, target, your ship, credits. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
+- **The instrument column** is hidden while landed. Otherwise it's top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and rounds if fitted, afterburner if fitted), hyperspace, target, your ship, credits. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
 - **Every instrument can be clicked** (`HudButtons`, a see-through `game-instrument` button over each one): the system's name opens the Codex, the radar a map of the system (or with the right button a menu for that spot), hyperspace the map, target the list of targets, credits the Pilot tab, and the bars and your ship the status window. A new instrument needs something to open too, and its button's title says what, with the key.
 - Each instrument has a caption in small capitals at its top left and its main number at the top right. Bars are cut into 20 blocks, so a glance gives a rough count.
 - The target box is always there on a wide view, at the same height, and says how to pick a target when there is none, so the column doesn't jump.

@@ -12,7 +12,14 @@ import type {
 	ShipShape,
 	ShipStats
 } from '$lib/types/orbitalVelocity';
-import { atRest, buildShipMesh, hasMovingParts } from './modelMesh';
+import {
+	atRest,
+	buildShipMesh,
+	hasMovingParts,
+	reachOf,
+	sortShip,
+	type SortedMesh
+} from './modelMesh';
 
 export interface MeshRequest {
 	id: number;
@@ -23,9 +30,8 @@ export interface MeshRequest {
 	stats: ShipStats;
 }
 
-/** `whole` has the parts that spin or turn where they start out, for ships that have any. */
 export type MeshReply =
-	| { id: number; shape: ShipShape; vertices: Float32Array; whole: Float32Array | null }
+	| { id: number; shape: ShipShape; mesh: SortedMesh; reach: number }
 	| { id: number; failed: string };
 
 onmessage = ({ data }: MessageEvent<MeshRequest>) => {
@@ -33,9 +39,10 @@ onmessage = ({ data }: MessageEvent<MeshRequest>) => {
 	try {
 		const shape = fitted(SHIPS[ship].model.build(details), outfits, stats);
 		const vertices = buildShipMesh(shape, colors);
-		const whole = hasMovingParts(shape) ? buildShipMesh(atRest(shape), colors) : null;
-		const reply: MeshReply = { id, shape, vertices, whole };
-		postMessage(reply, { transfer: [vertices.buffer, ...(whole ? [whole.buffer] : [])] });
+		const whole = hasMovingParts(shape) ? buildShipMesh(atRest(shape), colors) : vertices;
+		const mesh = sortShip(vertices);
+		const reply: MeshReply = { id, shape, mesh, reach: reachOf(whole, shape) };
+		postMessage(reply, { transfer: [mesh.data.buffer] });
 	} catch (err) {
 		postMessage({ id, failed: String(err) } satisfies MeshReply);
 	}

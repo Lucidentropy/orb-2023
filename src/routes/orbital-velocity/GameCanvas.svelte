@@ -426,6 +426,8 @@
 	const HUD_GAP = 10;
 	/** Between one instrument and the next. */
 	const HUD_SEAM = 4;
+	/** How often messages and the metrics are drawn behind a landing screen, which hides the rest. */
+	const LANDED_HUD_MS = 100;
 	const HUD_WIDTH = 150;
 	/** The least width of the view, in pixels, for each time the instruments' drawn size. */
 	const HUD_ROOM = 480;
@@ -7083,12 +7085,15 @@
 		w: number,
 		now: number,
 		bars: HudBar[],
-		{ picture, ownPicture, own }: HudLayout
+		{ picture, ownPicture, own }: HudLayout,
+		/** Keeps the column's place without drawing it. */
+		hidden: boolean
 	): { left: number; bottom: number; boxes: HudBox[] } {
 		const size = radarSize(w);
 		const width = w < 640 ? size : HUD_WIDTH;
 		const place = { x: w - width - HUD_GAP, y: HUD_GAP, width };
 		const boxes: HudBox[] = [];
+		if (hidden) return { left: place.x, bottom: HUD_GAP, boxes };
 		const add = (part: HudPart, height: number) => {
 			boxes.push({ part, ...place, height });
 			place.y += height + HUD_SEAM;
@@ -7594,6 +7599,8 @@
 		let keptSky = '';
 		/** There's nothing but that sky on the canvas. */
 		let onlySky = false;
+		/** When the HUD's canvas is drawn again while landed. */
+		let marksDue = 0;
 		let lastSent = 0;
 		let sentThrust = false;
 		let sentRetro = false;
@@ -7733,9 +7740,14 @@
 			if (overlay.width !== across || overlay.height !== down) {
 				overlay.width = across;
 				overlay.height = down;
+				marksDue = 0;
 			}
-			marks.setTransform(sharp, 0, 0, sharp, 0, 0);
-			marks.clearRect(0, 0, w, h);
+			const resting = unchanged && now < marksDue;
+			if (!resting) {
+				marksDue = now + LANDED_HUD_MS;
+				marks.setTransform(sharp, 0, 0, sharp, 0, 0);
+				marks.clearRect(0, 0, w, h);
+			}
 			const [viewX, viewY] = [eye().x + shift.x, eye().y + shift.y];
 			const rush = jump?.rush ?? { x: 0, y: 0 };
 			const near = zoom.now;
@@ -7790,7 +7802,7 @@
 			marks.fillStyle = palette.highlight;
 			marks.font = `16px ${palette.letters}`;
 			marks.textAlign = 'center';
-			const distorted = !isCalm() && malfunctions.distortion > 0;
+			const distorted = !isCalm() && !inPort && malfunctions.distortion > 0;
 			if (distorted) garble(marks);
 			for (const object of inHyperspace || inPort ? [] : system.objects) {
 				const [x, y] = onScreen(object);
@@ -8071,18 +8083,27 @@
 			flags.step(dt);
 			if (!covered && !inHyperspace && !port)
 				flags.draw(marks, (id) => cockpitAt(id, onScreen), near, isCalm());
+			const detail = () =>
+				`${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles\n` +
+				`zoom ${near.toFixed(2)}× · ship ${Math.round(statsOf(ownShip).length * near)} px long`;
+			if (resting) {
+				stats.end(detail);
+				fps = stats.summary.fps;
+				frame = requestAnimationFrame(loop);
+				return;
+			}
 
 			const bars = hudBars(palette);
 			const layout = hudLayout(w, h, bars);
 			const hudSize = layout.scale;
-			const garbled = !isCalm() && malfunctions.interference > 0;
+			const garbled = !isCalm() && !inPort && malfunctions.interference > 0;
 			if (garbled) garble(marks);
 			marks.save();
 			marks.translate(w, 0);
 			marks.scale(hudSize, hudSize);
 			marks.translate(-w, 0);
-			if (!inHyperspace) showRadar(marks, palette, w);
-			const hud = drawHud(marks, palette, w, now, bars, layout);
+			if (!inHyperspace && !inPort) showRadar(marks, palette, w);
+			const hud = drawHud(marks, palette, w, now, bars, layout, inPort);
 			marks.restore();
 			const right = Math.round((w - hud.left) * hudSize);
 			if (right !== hudRight) hudRight = right;
@@ -8167,11 +8188,7 @@
 				const edge = overlay.getBoundingClientRect();
 				marks.clearRect(shown.left - edge.left, shown.top - edge.top, shown.width, shown.height);
 			}
-			stats.end(
-				() =>
-					`${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles\n` +
-					`zoom ${near.toFixed(2)}× · ship ${Math.round(statsOf(ownShip).length * near)} px long`
-			);
+			stats.end(detail);
 			fps = stats.summary.fps;
 			if (snapWanted) {
 				snapWanted = false;
