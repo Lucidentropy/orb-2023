@@ -76,6 +76,7 @@ import { contrabandFound, isSuspect } from '$lib/data/orbitalVelocity/patrols';
 import { bountyFor } from '$lib/data/orbitalVelocity/elites';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { projectOffersAt } from '$lib/data/orbitalVelocity/projectMissions';
+import { searchOffersAt } from '$lib/data/orbitalVelocity/searches';
 import { specialOffersAt } from '$lib/data/orbitalVelocity/specialMissions';
 import { dayAboard } from '$lib/data/orbitalVelocity/cargoAging';
 import { mixedAge } from '$lib/data/orbitalVelocity/cargoTraits';
@@ -705,6 +706,7 @@ export const orbitalVelocity = {
 			return [
 				...projectOffersAt(system, port),
 				...specialOffersAt(system, port, Date.now()),
+				...searchOffersAt(system, port, Date.now()),
 				...boardAt(system, port, Date.now(), save.standing)
 			];
 		}
@@ -1148,6 +1150,7 @@ export const orbitalVelocity = {
 			keep(id, account, flewIn ? throughCustoms(settled, pilot) : settled);
 			for (const { project } of news.done)
 				if (project) news.notes.push(contribute(id, account, project));
+			news.notes = [...new Set(news.notes)];
 			tell(id, news);
 			sendPort(id, account, pilot);
 			sendHires(id, account, pilot);

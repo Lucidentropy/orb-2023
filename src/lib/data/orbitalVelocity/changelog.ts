@@ -31,7 +31,8 @@ export const CHANGELOG: Release[] = [
 			'You can keep 100 notes instead of 40. When they’re full, a new one replaces the oldest, and you can pin the ones you want to keep.',
 			'The list of notes shows the date you got each one and how many days ago that was.',
 			'The map shows how many of your notes mention a system or one of its ports, letters and hails included. Click the system to read them.',
-			'Black holes bend the light, so places near one aren’t where they seem. The map and the welcome message say so now. The radar has it right, and a nav computer can fly you there and land.'
+			'Black holes bend the light, so places near one aren’t where they seem. The map and the welcome message say so now. The radar has it right, and a nav computer can fly you there and land.',
+			'Mission boards have searches: a ship’s cat, a missing captain, a stolen fiddle or a prize winner to find. They go on for many jumps and nothing is marked on the map. You get a clue about the next port, and landing there gets you another, until you find what you’re after and get paid.'
 		]
 	},
 	{

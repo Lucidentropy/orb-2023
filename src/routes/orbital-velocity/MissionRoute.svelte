@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { endOf, planetAt, portAt } from '$lib/data/orbitalVelocity/missions';
+	import { distanceOf, endOf, planetAt, portAt } from '$lib/data/orbitalVelocity/missions';
 	import { findSystem } from '$lib/data/orbitalVelocity/systems';
 	import { sightAt } from '$lib/data/orbitalVelocity/tours';
 	import type { Mission, MissionOffer, MissionPlace } from '$lib/types/orbitalVelocity';
@@ -13,13 +13,14 @@
 	interface Stop {
 		what: string;
 		name: string;
-		system: string;
+		/** Null where nobody knows. */
+		system: string | null;
 		done: boolean;
 	}
 
 	/** Everywhere the mission goes, in order, starting where it's taken. */
 	let stops = $derived.by(() => {
-		const { from, to, back, ships, scan, patrol, tour, cargo } = mission;
+		const { from, to, back, ships, scan, patrol, search, tour, cargo } = mission;
 		const taken = 'deadline' in mission ? mission : null;
 		const list: Stop[] = [];
 		const add = (what: string, place: MissionPlace | null, done: boolean) => {
@@ -49,6 +50,17 @@
 				done: !!taken?.patrolDone
 			});
 		}
+		if (search) {
+			const found = taken?.found ?? 0;
+			if (found) add('Last seen', search.trail[found - 1], true);
+			if (found < search.trail.length)
+				list.push({
+					what: 'Find',
+					name: search.who[0].toUpperCase() + search.who.slice(1),
+					system: null,
+					done: false
+				});
+		}
 		for (const stop of tour?.stops ?? [])
 			list.push({
 				what: 'See',
@@ -69,9 +81,7 @@
 		return list;
 	});
 	let next = $derived('deadline' in mission ? stops.findIndex(({ done }) => !done) : -1);
-	let jumps = $derived(
-		mission.jumps ? `${mission.jumps} ${mission.jumps === 1 ? 'jump' : 'jumps'}` : 'Same system'
-	);
+	let jumps = $derived(distanceOf(mission, 'Same system'));
 </script>
 
 <ol class="m-0 flex list-none p-0" aria-label="Route">
@@ -89,7 +99,9 @@
 				{/if}
 			</span>
 			<span class="game-text pr-3 text-lg leading-tight text-white">{name}</span>
-			<span class="pr-3 text-sm text-orb-muted">{system} system</span>
+			<span class="pr-3 text-sm text-orb-muted"
+				>{system ? `${system} system` : 'Nobody knows where'}</span
+			>
 		</li>
 	{/each}
 </ol>

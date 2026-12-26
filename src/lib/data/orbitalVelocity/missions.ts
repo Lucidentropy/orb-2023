@@ -11,6 +11,7 @@ import type {
 	PilotSave,
 	SavedEscort,
 	SavedShip,
+	SearchStop,
 	ShipClassId,
 	SizeClassId,
 	StarSystem,
@@ -80,6 +81,7 @@ export const MISSION_KINDS: Record<MissionKind, string> = {
 	capture: 'Capture',
 	survey: 'Survey',
 	patrol: 'Patrol',
+	search: 'Search',
 	tour: 'Sightseeing',
 	story: 'Story',
 	project: 'Community goal'
@@ -582,6 +584,7 @@ export function stillThere(mission: MissionOffer): boolean {
 	if (mission.back && !portAt(mission.back)) return false;
 	if (mission.scan && !planetAt(mission.scan)) return false;
 	if (mission.patrol && !findSystem(mission.patrol.system)) return false;
+	if (mission.search && !mission.search.trail.every(portAt)) return false;
 	if (mission.tour && !mission.tour.stops.every(sightAt)) return false;
 	return !mission.ships || !!findSystem(mission.ships.system);
 }
@@ -591,6 +594,25 @@ export const endOf = ({ to, back }: MissionOffer): MissionPlace | null => back ?
 
 const samePlace = (a: MissionPlace | null, b: MissionPlace) =>
 	!!a && a.system === b.system && a.port === b.port;
+
+/** The port a search has to find next, or null once it has found them all. */
+const nextFind = ({ search, found = 0 }: Mission): SearchStop | null =>
+	search?.trail[found] ?? null;
+
+/** How many jumps away someone at a port can still have seen what a search is after. */
+const SEARCH_NEAR = 2;
+
+/** What people at a port that isn't on the trail say to someone on a search, or null if they know nothing. */
+function askedAround({ search }: Mission, next: SearchStop, at: MissionPlace): string | null {
+	const [here, there] = [findSystem(at.system), findSystem(next.system)];
+	if (!search || !here || !there) return null;
+	if (here === there)
+		return `Someone here has seen ${search.who} in this system, but not at this port.`;
+	const jumps = pathBetween(here, there)?.length ?? Infinity;
+	return jumps <= SEARCH_NEAR
+		? `Someone here has heard about ${search.who}. It can’t be far from here.`
+		: null;
+}
 
 /** A mission's cargo in a few words: "12 t of ore", "3 passengers". */
 export function cargoText(cargo: MissionCargo): string {
@@ -844,15 +866,29 @@ export function landWith(
 		next = { ...next, visited: true };
 		if (next.back && next.arrived) notes.push(next.arrived);
 	}
+	const sought = nextFind(next);
+	if (sought && samePlace(sought, at)) {
+		next = { ...next, found: (next.found ?? 0) + 1 };
+		const further = nextFind(next);
+		if (further) {
+			next = { ...next, description: further.clue };
+			notes.push(further.clue);
+		}
+	} else if (sought) {
+		const heard = askedAround(next, sought, at);
+		if (heard) notes.push(heard);
+	}
 	const end = endOf(next);
+	const ended = end ? samePlace(end, at) : !!next.search;
 	const ready =
 		(!next.to || next.visited) &&
 		(!next.ships || next.shipsDone) &&
 		(!next.scan || next.scanDone) &&
 		(!next.patrol || next.patrolDone) &&
+		!nextFind(next) &&
 		!sightsLeft(next).length &&
 		(!cargo || cargo.pickup === 'start' || next.loaded);
-	if (!ready || !samePlace(end, at)) return { mission: next, done: false, notes };
+	if (!ready || !ended) return { mission: next, done: false, notes };
 	const paid = asPaid(next);
 	return { mission: paid.mission, done: true, notes: [...notes, ...paid.notes] };
 }
@@ -926,6 +962,8 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 			port: null
 		};
 	}
+	if (mission.search && nextFind(mission))
+		return { text: `Find ${mission.search.who} by the clues`, system: null, port: null };
 	const [sight] = sightsLeft(mission);
 	if (sight)
 		return {
@@ -954,7 +992,7 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 	return { text, system: place.system, port: place.port };
 }
 
-/** The systems an offer would send the pilot to, for the map. */
+/** The systems an offer says it would send the pilot to, for the map. */
 export const systemsOf = ({ to, back, ships, scan, patrol, tour }: MissionOffer): string[] => [
 	...new Set(
 		[
@@ -975,7 +1013,7 @@ const whereOf = (place: MissionPlace | null) => {
 
 /** A mission's details as rows of a label and a value, for the windows that show one. */
 export function factsOf(mission: MissionOffer | Mission, day: number): [string, string][] {
-	const { to, back, cargo, ships, hunter, favor, project, patrol, tour, lends } = mission;
+	const { to, back, cargo, ships, hunter, favor, project, patrol, search, tour, lends } = mission;
 	const facts: [string, string][] = [];
 	if (ships)
 		facts.push([
@@ -984,6 +1022,11 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 		]);
 	if (patrol)
 		facts.push(['Patrol', `${findSystem(patrol.system)?.name ?? 'An unknown'} system`]);
+	if (search) {
+		const found = 'found' in mission ? (mission.found ?? 0) : 0;
+		if (found) facts.push(['Ports found', `${found}`]);
+		facts.push(['On the map', 'Not marked. Go by the clues']);
+	}
 	if (tour)
 		facts.push(['Sights', tour.stops.map((stop) => sightAt(stop)?.name ?? 'Unknown').join(', ')]);
 	if (lends) facts.push(['You fly', `${SHIPS[lends.shipClass].name}, only for this`]);
@@ -1034,6 +1077,12 @@ export const outmatches = ({ ships, hunter }: MissionOffer, own: ShipClassId): b
 		(squad) => isMissionSquad(squad) && squadStrength(MISSION_SQUADS[squad]) > strengthOf(own)
 	);
 
+/** How far a mission goes, in words. A search keeps that to itself. */
+export const distanceOf = ({ jumps, search }: MissionOffer, near = 'In system'): string => {
+	if (search) return 'Many jumps';
+	return jumps ? `${jumps} ${jumps === 1 ? 'jump' : 'jumps'}` : near;
+};
+
 /** The labels to show on a mission: its kind, and what to watch out for in the pilot's `own` ship. */
 export function tagsOf(
 	mission: MissionOffer,
@@ -1049,6 +1098,6 @@ export function tagsOf(
 			? [CARGO_TRAITS[mission.cargo.trait]].map(({ label, warning }) => ({ label, warning }))
 			: []),
 		...(mission.hunter || mission.ships ? [{ label: fight, warning: true }] : []),
-		{ label: mission.jumps ? `${mission.jumps} ${mission.jumps === 1 ? 'jump' : 'jumps'}` : 'In system' }
+		{ label: distanceOf(mission) }
 	];
 }

@@ -819,6 +819,7 @@ function spawning(scene: SandboxScene, command: Values): void {
 
 /** Between the edges of a mission's places, which is about a screen, and how close the player starts. */
 const MISSION_GAP = 1400;
+const SEARCH_GAP = 500;
 const MISSION_START = 160;
 const MISSION_FIELDS = [
 	'do',
@@ -905,6 +906,7 @@ function offerIn(mission: Mission): MissionOffer {
 		'scanDone',
 		'searched',
 		'patrolDone',
+		'found',
 		'seen',
 		'complaints',
 		'homeBy',
@@ -939,11 +941,12 @@ function askedMission(scene: SandboxScene, { what, offer, from, to, sizeClass }:
  */
 function mission(scene: SandboxScene, command: Values): void {
 	onlyKeys(command, MISSION_FIELDS);
-	const { hunter, days, distance = MISSION_GAP, keep } = command;
-	const gap = numberOf('distance', distance, 100, SYSTEM_RADIUS);
+	const { hunter, days, distance, keep } = command;
+	const asked = distance === undefined ? null : numberOf('distance', distance, 100, SYSTEM_RADIUS);
 	if (keep !== true) clear(scene);
 	scene.count++;
 	const { offer, ship, derelict = false, ...found } = askedMission(scene, command);
+	const gap = asked ?? (offer.search ? SEARCH_GAP : MISSION_GAP);
 
 	const there = viewOf(boxesOf(scene));
 	let right = there && there.x + there.width / 2 - GAP / 2;
@@ -971,6 +974,7 @@ function mission(scene: SandboxScene, command: Values): void {
 		offer.to?.port,
 		offer.back?.port,
 		offer.scan?.object,
+		...(offer.search?.trail.map(({ port }) => port) ?? []),
 		...sights.map(({ object }) => object)
 	];
 	for (const id of new Set(places)) {
@@ -1001,6 +1005,12 @@ function mission(scene: SandboxScene, command: Values): void {
 			back: here(offer.back),
 			scan: offer.scan && { ...offer.scan, system: SANDBOX_SYSTEM },
 			...(offer.patrol && { patrol: { ...offer.patrol, system: SANDBOX_SYSTEM } }),
+			...(offer.search && {
+				search: {
+					...offer.search,
+					trail: offer.search.trail.map((stop) => ({ ...stop, system: SANDBOX_SYSTEM }))
+				}
+			}),
 			...(offer.tour && {
 				tour: {
 					...offer.tour,

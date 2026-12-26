@@ -11,6 +11,7 @@ import {
 } from '$lib/data/orbitalVelocity/missionEncounters';
 import { boardAt, MISSIONS, portsOf } from '$lib/data/orbitalVelocity/missions';
 import { STORY_STEPS } from '$lib/data/orbitalVelocity/missionStories';
+import { searchOffersAt } from '$lib/data/orbitalVelocity/searches';
 import { specialOffersAt } from '$lib/data/orbitalVelocity/specialMissions';
 import { objectProps } from '$lib/data/orbitalVelocity/objectTuning';
 import { phenomenonLook } from '$lib/data/orbitalVelocity/phenomena';
@@ -124,6 +125,7 @@ function offersFrom(
 		return specialOffersAt(system, port, time)
 			.filter(SPECIAL_KINDS[what]!)
 			.map((offer) => ({ offer }));
+	if (what === 'search') return searchOffersAt(system, port, time).map((offer) => ({ offer }));
 	return boardAt(system, port, time)
 		.filter(({ kind }) => kind === what)
 		.map((offer) => ({ offer }));

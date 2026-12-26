@@ -57,6 +57,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `questShip.mjs`   | Borrowed ships: what waits with the pilot’s own, getting it back, losing the borrowed one and leaving the game      |
 | `arena.mjs`       | The arena: getting in and out, counting waves, points and prizes, high scores, and dropping out of a bout            |
 | `patrols.mjs`     | Patrol missions: who offers them, which ships carry contraband, counting searches and getting paid                |
+| `searches.mjs`    | Search missions: how far trails go, that nothing shows or names the next port, clues in turn, and getting paid     |
 | `tours.mjs`       | Sightseeing tours: which sights and groups come up, showing them, complaints, the tip, and saves                    |
 | `prison.mjs`      | The prison colony: who gets arrested, that everyone gets out, the ways to leave, and what’s closed to them meanwhile |
 | `events.mjs`      | Event dialogs: what each choice does, saving the ones still waiting, and missions that bring them up               |

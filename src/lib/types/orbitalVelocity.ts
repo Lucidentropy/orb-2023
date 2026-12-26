@@ -2822,6 +2822,7 @@ export type MissionKind =
 	| 'capture'
 	| 'survey'
 	| 'patrol'
+	| 'search'
 	| 'tour'
 	| 'story'
 	| 'project';
@@ -2913,6 +2914,22 @@ export interface MissionPatrol {
 	searches: number;
 }
 
+/** A port on the trail of a search, and what's said to send the pilot there. */
+export interface SearchStop extends MissionPlace {
+	/** Never names the port or its system. */
+	clue: string;
+}
+
+/**
+ * Someone or something to look for from port to port. Nothing in the game shows where the next one
+ * is: the pilot only has its clue. The mission is over at the last.
+ */
+export interface MissionSearch {
+	/** What to look for, as it's called in a sentence. */
+	who: string;
+	trail: SearchStop[];
+}
+
 /** Sights that passengers want to be flown past, in any order, before going back. */
 export interface MissionTour {
 	stops: MissionScan[];
@@ -2961,6 +2978,7 @@ export interface MissionOffer {
 	hunter: MissionHunter | null;
 	scan: MissionScan | null;
 	patrol?: MissionPatrol;
+	search?: MissionSearch;
 	tour?: MissionTour;
 	/** Paid at the end, in credits. */
 	pay: number;
@@ -3005,6 +3023,8 @@ export interface Mission extends MissionOffer {
 	/** The ships that have been searched for a patrol, by ID, and whether one had contraband. */
 	searched?: string[];
 	patrolDone?: boolean;
+	/** How many ports on the trail of a search the pilot has found. */
+	found?: number;
 	/** The sights a tour's passengers have been shown, by ID, what they've complained about, and the last day they're happy to be away. */
 	seen?: string[];
 	complaints?: TourComplaint[];

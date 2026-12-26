@@ -8,6 +8,7 @@ import type {
 	MissionKind,
 	MissionPlace,
 	MissionPatrol,
+	MissionSearch,
 	MissionShips,
 	MissionSource,
 	MissionTour,
@@ -275,6 +276,15 @@ function readPatrol(value: unknown): MissionPatrol | null {
 	return searches ? { system: value.system, searches } : null;
 }
 
+function readSearch(value: unknown): MissionSearch | null {
+	if (!isObject(value) || typeof value.who !== 'string' || !Array.isArray(value.trail)) return null;
+	const trail = value.trail.flatMap((stop) => {
+		const place = readPlace(stop);
+		return place && typeof stop.clue === 'string' ? [{ ...place, clue: stop.clue }] : [];
+	});
+	return trail.length ? { who: value.who, trail } : null;
+}
+
 function readTour(value: unknown): MissionTour | null {
 	if (!isObject(value) || !Array.isArray(value.stops)) return null;
 	const stops = value.stops.flatMap((stop) => readScan(stop) ?? []);
@@ -327,6 +337,7 @@ export function readMissionParts(value: unknown): Mission[] {
 	const events = readMissionEvents(value.events);
 	const lends = readLent(value.lends);
 	const patrol = readPatrol(value.patrol);
+	const search = readSearch(value.search);
 	const tour = readTour(value.tour);
 	const mission: Mission = {
 		id,
@@ -354,6 +365,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		hunter: readSquad(value.hunter),
 		scan: readScan(value.scan),
 		...(patrol ? { patrol } : {}),
+		...(search ? { search } : {}),
 		...(tour ? { tour } : {}),
 		pay: Math.max(0, Math.round(pay)),
 		favor: readFavor(value.favor),
@@ -373,6 +385,7 @@ export function readMissionParts(value: unknown): Mission[] {
 			? { searched: value.searched.filter((id): id is string => typeof id === 'string') }
 			: {}),
 		...(value.patrolDone === true ? { patrolDone: true } : {}),
+		...(search && wholeTons(value.found) ? { found: wholeTons(value.found) } : {}),
 		...(tour && wholeTons(value.homeBy) ? { homeBy: wholeTons(value.homeBy) } : {}),
 		...(tour && Array.isArray(value.seen)
 			? { seen: value.seen.filter((id): id is string => typeof id === 'string') }

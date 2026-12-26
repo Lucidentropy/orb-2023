@@ -193,6 +193,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 				'Some factions rent you a ship with a contraband scanner. Target ships in the system they name and stay close to each for a few seconds, until you find one with something illegal aboard. Navy ships don’t count. Then take the ship back for the pay. Your own ship waits for you.'
 			],
 			[
+				'Searches',
+				'Someone or something has gone missing, and nothing marks where. You get a clue about the next port, such as what kind of world it is and which part of the map it’s in. Land there to hear where to go next, usually several jumps away. Your missions keep the newest clue, and people in ports close by may have heard something. The last port pays.'
+			],
+			[
 				'Elsewhere',
 				'People in bars have jobs of their own. So do some ships that hail you, and some that you board.'
 			],

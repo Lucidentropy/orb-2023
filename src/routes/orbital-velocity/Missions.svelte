@@ -4,6 +4,7 @@
 	import {
 		cantTake,
 		cargoText,
+		distanceOf,
 		factsOf,
 		isLate,
 		MISSION_KINDS,
@@ -54,6 +55,7 @@
 		service: 'standing',
 		survey: 'survey',
 		patrol: 'contraband',
+		search: 'missions',
 		tour: 'passengers',
 		story: 'notes'
 	};
@@ -168,11 +170,13 @@
 		'deadline' in mission && isLate(mission, pilot.day);
 
 	/** What a job carries or who it's after, and how far it is. */
-	const summary = ({ cargo, ships, kind, jumps }: MissionOffer) =>
-		[
+	const summary = (mission: MissionOffer) => {
+		const { cargo, ships, kind } = mission;
+		return [
 			cargo ? cargoText(cargo) : ships ? ships.name : MISSION_KINDS[kind],
-			jumps ? `${jumps} ${jumps === 1 ? 'jump' : 'jumps'}` : 'Same system'
+			distanceOf(mission, 'Same system')
 		].join(' · ');
+	};
 
 	/** How long there is for a job, or nothing if there's no hurry. */
 	function hurry(mission: MissionOffer | Mission): string | null {
