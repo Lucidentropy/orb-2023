@@ -44,7 +44,7 @@ const anvilDesign = design(
 	'harrow',
 	6,
 	'Spikes',
-	'Harrow’s flagship, and its answer to the Dreadnought. Ten guns step back from a ram at the bow, the broadsides are stacked two decks deep, and a furnace burns down the middle where you can see it from the next planet over.',
+	'Harrow’s flagship, and its answer to the Dreadnought. The bow steps back from a ram, the broadsides are stacked two decks deep, and a furnace burns down the middle where you can see it from the next planet over.',
 	(k, e) => {
 		const { parts, hull, panel, box, link, battery, station, finish } = k;
 		hull(

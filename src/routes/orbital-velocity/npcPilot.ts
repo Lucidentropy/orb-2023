@@ -3,7 +3,7 @@ import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
 import { fly, shortestTurn } from '$lib/orbitalVelocity/flight';
-import type { ShipState, ShipStats } from '$lib/types/orbitalVelocity';
+import type { ShipClass, ShipState, ShipStats } from '$lib/types/orbitalVelocity';
 import { useOf } from './npcWeapons';
 
 /**
@@ -66,15 +66,22 @@ const TETHER_LENGTH = 160;
 /** How far along its tractor beam a ship that's holding on keeps its target. */
 const TETHER_AT = 0.6;
 const DRONE_LENGTH = 25;
+/** Ships from this length up, with places for this many turrets to a gun, don't turn to aim the guns. */
+const BROADSIDE_LENGTH = 300;
+const TURRETS_PER_GUN = 3;
 
-export function tacticFor(stats: ShipStats, armament: Armament, runs: boolean): Tactic {
+const firesBroadside = ({ stats, specs }: ShipClass) =>
+	stats.length >= BROADSIDE_LENGTH && specs.turrets >= specs.guns * TURRETS_PER_GUN;
+
+export function tacticFor(ship: ShipClass, armament: Armament, runs: boolean): Tactic {
+	const { stats } = ship;
 	const { guns, turrets, launchers } = armament;
 	if (runs || !(guns + turrets + launchers)) return 'run';
 	if (!guns && !turrets) return 'standoff';
 	if (armament.tractors && stats.length < TETHER_LENGTH) return 'tether';
 	if (stats.length < DRONE_LENGTH && guns) return 'swarm';
 	if (stats.length < FIGHTER_LENGTH && guns >= turrets) return 'dogfight';
-	return turrets > guns ? 'circle' : 'joust';
+	return turrets > guns || (turrets && firesBroadside(ship)) ? 'circle' : 'joust';
 }
 
 /** Something to fly at or away from. */
@@ -211,7 +218,9 @@ export class NpcPilot {
 			const sway = Math.sin(time * 0.9 + this.seed) * this.stats.maxSpeed * 0.3;
 			[vx, vy] = [vx - uy * sway, vy + ux * sway];
 		}
-		this.seek(ship, vx, vy, this.tactic === 'circle' && !this.armament.guns ? null : aim, dt);
+		const broadside =
+			this.tactic === 'circle' && (!this.armament.guns || firesBroadside(SHIPS[ship.shipClass]));
+		this.seek(ship, vx, vy, broadside ? null : aim, dt);
 	}
 
 	/**

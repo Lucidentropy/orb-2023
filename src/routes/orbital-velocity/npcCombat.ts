@@ -1141,7 +1141,7 @@ export class NpcCombat {
 	private engage(fighter: Fighter, state: ShipState, mood: 'fighting' | 'running'): void {
 		fighter.info = this.infoOf(fighter);
 		fighter.flown ??= { ...state, landed: null, jumping: false, boost: false, retro: false };
-		const tactic = tacticFor(SHIPS[fighter.shipClass].stats, fighter.armament, mood === 'running');
+		const tactic = tacticFor(SHIPS[fighter.shipClass], fighter.armament, mood === 'running');
 		if (fighter.pilot?.tactic !== tactic)
 			fighter.pilot = new NpcPilot(
 				fighter.shipClass,
