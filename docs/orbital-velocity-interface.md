@@ -185,7 +185,7 @@ Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so th
 - **Events** are the box at the top center: what just happened, one plain sentence each without a full stop ("The radar is offline"). Up to eight stack in the box (three on a phone). Answers to a key fade after about 2.5 seconds, news after 4.5, and trouble, which is red, after 6. The box is only there while there's something in it.
 - **The radio** is the box at the bottom left: the speaker's name, then what they say in white.
 - **The command bar** is the bottom edge: who and where on the left, buttons on the right, Menu last.
-- **Edge markers** are arrows at the edges of the view, a red one toward each hostile ship out of sight, a teal one with a name toward each other player, and one in brackets toward the target, with the distance in 14px. The target's is blue, or yellow for a port a mission wants, gray without power and red if it's hostile. They stay clear of the instruments and boxes.
+- **Edge markers** are arrows at the edges of the view, a red one toward each hostile ship out of sight, a teal one toward each other player, and one in brackets toward the target, with the distance in 14px. The target's is blue, or yellow for a port a mission wants, gray without power and red if it's hostile. They stay clear of the instruments and boxes.
 - Nothing else is drawn over the view, and the two message boxes stay at its edges. The middle of the screen belongs to the ship.
 
 ## Components

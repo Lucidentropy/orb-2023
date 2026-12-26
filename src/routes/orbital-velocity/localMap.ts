@@ -80,7 +80,8 @@ function drawName(
 
 /**
  * Draws the whole system in a square of `size` pixels, with its middle in the middle. Places are
- * always on it. Everything else is only there while the radar has it, and looks the way it does there.
+ * always on it, and so are other players. Everything else is only there while the radar has it, and
+ * looks the way it does there.
  */
 export function drawLocalMap(
 	ctx: CanvasRenderingContext2D,
@@ -256,9 +257,10 @@ export function drawLocalMap(
 	}
 
 	for (const contact of ships) {
-		if (!inReach(contact.ship)) continue;
-		if (noise() < flicker * 0.5 && !contact.targeted) continue;
-		const [x, y] = [contact.ship.x * scale, contact.ship.y * scale];
+		if (contact.trader && !inReach(contact.ship)) continue;
+		if (noise() < flicker * 0.5 && !contact.targeted && contact.trader) continue;
+		const inside = (at: number) => Math.max(EDGE - size / 2, Math.min(size / 2 - EDGE, at * scale));
+		const [x, y] = [inside(contact.ship.x), inside(contact.ship.y)];
 		const { color, half } = contactLook(contact, view, palette);
 		const dot = half * 1.3;
 		ctx.fillStyle = color;

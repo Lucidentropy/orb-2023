@@ -1395,7 +1395,7 @@
 		return traders.get(id)?.name ?? players.find((player) => player.id === id)?.name ?? '';
 	}
 
-	/** What other players are called on their ships and at the edges of the view. */
+	/** What other players are called on their ships. */
 	const playerLabel = (id: string) => titled(nameOf(id), titles.get(id));
 
 	/** A ship by name and class, such as "The Long Way Round jitney", or just the name of someone known. */
@@ -7204,12 +7204,11 @@
 			place: { x: number; y: number },
 			radius: number,
 			targeted: boolean,
-			color: string,
-			name?: string
+			color: string
 		) => {
 			const [x, y] = onScreen(place);
 			const distance = Math.hypot(place.x - me.x, place.y - me.y);
-			return { x, y, reach: radius * zoom.now, distance, targeted, color, name };
+			return { x, y, reach: radius * zoom.now, distance, targeted, color };
 		};
 		const places = shown
 			.filter(
@@ -7218,12 +7217,10 @@
 					(!traders.has(id) || ((combat.isHostile(id) || id === targetShip) && canTarget(ship)))
 			)
 			.map(([id, ship]) => {
-				const player = !traders.has(id);
-				const up = player ? palette.radarPlayer : palette.highlight;
+				const up = traders.has(id) ? palette.highlight : palette.radarPlayer;
 				const calm = combat.downOf(id) ? palette.disabled : up;
 				const color = combat.isHostile(id) ? palette.low : calm;
-				const name = player ? playerLabel(id) : undefined;
-				return markOf(ship, lengthOf(ship) / 2, id === targetShip, color, name);
+				return markOf(ship, lengthOf(ship) / 2, id === targetShip, color);
 			});
 		if (target) {
 			const color = jobPorts.has(target.id) ? palette.job : palette.highlight;
@@ -7786,9 +7783,10 @@
 				const [sx, sy] = [x * near, y * near];
 				const hostile = combat.isHostile(id);
 				const down = combat.downOf(id);
-				const mood = down ? palette.disabled : hostile ? palette.low : palette.highlight;
-				marks.fillStyle = mood;
 				const player = !traders.has(id);
+				const calm = player ? palette.radarPlayer : palette.highlight;
+				const mood = down ? palette.disabled : hostile ? palette.low : calm;
+				marks.fillStyle = mood;
 				if (
 					player ||
 					id === targetShip ||

@@ -12,7 +12,7 @@ export const CHANGELOG: Release[] = [
 		date: '2026-12-25',
 		changes: [
 			'You can right-click anything in the target list (K) to hail it, board it, land there or fly there. Land and Dock are in the right-click menu without a nav computer too, for when you’re close enough.',
-			'You can always tell where other players are. A teal arrow at the edge of the screen has their name, title and how far away they are, and the radar has an arrow at its edge for anyone out of its reach.',
+			'You can always tell where other players are. Their names are teal, an arrow at the edge of the screen shows how far away they are, and the radar has an arrow at its edge for anyone out of its reach. They’re always on the system map too.',
 			'Ships in space show just their name, without their size.',
 			'Ships that lose power slow to a stop within a screen or two instead of drifting off forever. Yours does too.',
 			'You can go by a title, like “the Feared”. Every achievement and milestone earns you one, 45 in all, and what you’ve already done counts. Pick yours on the Pilot page of your status (C).',

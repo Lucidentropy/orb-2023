@@ -10,8 +10,6 @@ const LARGE = 11;
 const FAR = 2500;
 /** The least room there is for arrows under the ship. On a phone the buttons can leave none. */
 const LEAST_UNDER = 90;
-/** The height of a line of text. */
-const LINE = 16;
 
 export interface Box {
 	x: number;
@@ -31,8 +29,6 @@ export interface EdgeMark {
 	distance: number;
 	targeted: boolean;
 	color: string;
-	/** Written over the distance, for players. */
-	name?: string;
 }
 
 /** How far along a line from `from` toward (`dx`, `dy`) a box begins, if the line is inside it at `at`. */
@@ -56,8 +52,8 @@ function entry(
 }
 
 /**
- * Points at everything in `marks` that's out of view with an arrow at the edge, its distance and any name.
- * Arrows stay above the view's `bottom` and clear of `covers`, the boxes drawn over it.
+ * Points at everything in `marks` that's out of view with an arrow at the edge and its distance. Arrows stay
+ * above the view's `bottom` and clear of `covers`, the boxes drawn over it.
  */
 export function drawEdgeMarkers(
 	ctx: CanvasRenderingContext2D,
@@ -73,7 +69,7 @@ export function drawEdgeMarkers(
 				x + reach < 0 || x - reach > view.width || y + reach < 0 || y - reach > view.height
 		)
 		.toSorted((one, other) => one.distance - other.distance)
-		.map(({ x, y, distance, targeted, color, name }) => {
+		.map(({ x, y, distance, targeted, color }) => {
 			const away = Math.hypot(x - middle.x, y - middle.y);
 			const [dx, dy] = [(x - middle.x) / away, (y - middle.y) / away];
 			const tall = dy > 0 ? Math.max(LEAST_UNDER, view.bottom - middle.y) : middle.y;
@@ -91,8 +87,7 @@ export function drawEdgeMarkers(
 				size,
 				distance,
 				targeted,
-				color,
-				name
+				color
 			};
 		});
 
@@ -119,11 +114,9 @@ export function drawEdgeMarkers(
 	ctx.font = `14px ${palette.letters}`;
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
-	const written: { x: number; y: number; half: number; tall: number }[] = [];
-	const rank = ({ targeted, name }: { targeted: boolean; name?: string }) =>
-		targeted ? 2 : name ? 1 : 0;
-	const inOrder = placed.toSorted((one, other) => rank(other) - rank(one));
-	for (const { x, y, dx, dy, size, distance, targeted, color, name } of inOrder) {
+	const written: { x: number; y: number; half: number }[] = [];
+	const inOrder = placed.toSorted((one, other) => Number(other.targeted) - Number(one.targeted));
+	for (const { x, y, dx, dy, size, distance, targeted, color } of inOrder) {
 		ctx.fillStyle = color;
 		if (targeted) {
 			ctx.strokeStyle = color;
@@ -132,28 +125,18 @@ export function drawEdgeMarkers(
 			ctx.strokeStyle = palette.outline;
 			ctx.lineWidth = 3;
 		}
-		const lines = [...(name ? [name] : []), Math.round(distance).toLocaleString()];
-		const half = Math.max(...lines.map((line) => ctx.measureText(line).width)) / 2;
-		const tall = lines.length * LINE;
-		const inward = size + (targeted ? 12 : 6) + Math.abs(dx) * half + Math.abs(dy) * (tall / 2 - 1);
-		const tx = Math.max(half + 4, Math.min(view.width - half - 4, x - dx * inward));
-		let ty = y - dy * inward;
-		const crowded = () =>
-			written.some(
-				(one) =>
-					Math.abs(one.x - tx) < one.half + half + 4 && Math.abs(one.y - ty) < (one.tall + tall) / 2
-			);
-		// In a crowd, names move up or down toward the middle until there's room. Of the distances without
-		// a name, only the target's and the closest are written.
-		for (let tries = 0; name && tries < placed.length * 2 && crowded(); tries++)
-			ty += dy > 0 ? -LINE : LINE;
-		if (!name && crowded()) continue;
-		written.push({ x: tx, y: ty, half, tall });
-		lines.forEach((line, row) => {
-			const at = ty + (row - (lines.length - 1) / 2) * LINE;
-			ctx.strokeText(line, tx, at);
-			ctx.fillText(line, tx, at);
-		});
+		const text = Math.round(distance).toLocaleString();
+		const half = ctx.measureText(text).width / 2;
+		const inward = size + (targeted ? 12 : 6) + Math.abs(dx) * half + Math.abs(dy) * 7;
+		const [tx, ty] = [x - dx * inward, y - dy * inward];
+		// In a crowd, only the target and the closest get their distance written.
+		if (
+			written.some((one) => Math.abs(one.x - tx) < one.half + half + 4 && Math.abs(one.y - ty) < 16)
+		)
+			continue;
+		written.push({ x: tx, y: ty, half });
+		ctx.strokeText(text, tx, ty);
+		ctx.fillText(text, tx, ty);
 	}
 	ctx.restore();
 }

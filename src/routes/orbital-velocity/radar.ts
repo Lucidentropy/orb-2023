@@ -285,7 +285,7 @@ export function drawRadar(
 	for (const contact of ships) {
 		const { ship, targeted, disabled } = contact;
 		const [x, y] = [ship.x * scale + wander(), ship.y * scale + wander()];
-		if (noise() < flicker * 0.5 && !targeted) continue;
+		if (noise() < flicker * 0.5 && !targeted && contact.trader) continue;
 		const { color, half } = contactLook(contact, { scanMass, scanFaction }, palette);
 		ctx.fillStyle = color;
 		if (!contact.trader && Math.hypot(ship.x - me.x, ship.y - me.y) * scale > radius) {
