@@ -64,11 +64,15 @@ const PERMISSION_PATHS: [string, Permission][] = [
 		)
 ];
 
+// Open to everyone even though a path above covers them.
+const OPEN_PATHS = ['/api/orbital-velocity/online'];
+
 const matchesPath = (paths: string[], pathname: string) =>
 	paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
 /** The permission a page or API needs beyond being signed in, if any. */
 export function pathPermission(pathname: string): Permission | null {
+	if (OPEN_PATHS.includes(pathname)) return null;
 	return PERMISSION_PATHS.find(([path]) => matchesPath([path], pathname))?.[1] ?? null;
 }
 

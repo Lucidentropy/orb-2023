@@ -45,9 +45,7 @@
 		problem: string;
 		/** A panel opened from the menu is in front of it. */
 		behind: boolean;
-		/** Says how many are online, which only those who can play may ask. */
-		counted: boolean;
-		/** Everyone playing, as last asked from the title screen, or null while that isn't known. */
+		/** Everyone playing, as last asked from the title screen. Null while that isn't known, or for those who can't play. */
 		online: OnlinePilot[] | null;
 		/** Opens the list of who's online. */
 		ononline: () => void;
@@ -67,7 +65,6 @@
 		note,
 		problem,
 		behind,
-		counted,
 		online = $bindable(),
 		ononline,
 		calm,
@@ -83,18 +80,21 @@
 	});
 
 	const ONLINE_MS = 15_000;
+	/** How many are playing, or null while that isn't known. */
+	let playing = $state<number | null>(null);
 
 	$effect(() => {
-		if (started || !counted) return;
+		if (started) return;
 		const count = async () => {
 			if (document.hidden) return;
 			try {
 				const res = await fetch('/api/orbital-velocity/online', {
 					signal: AbortSignal.timeout(5000)
 				});
-				online = res.ok ? (await res.json()).pilots : null;
+				if (!res.ok) throw new Error(`Status ${res.status}`);
+				({ count: playing, pilots: online } = await res.json());
 			} catch {
-				online = null;
+				playing = online = null;
 			}
 		};
 		void count();
@@ -379,9 +379,9 @@
 				{:else}
 					<div class="game-text flex justify-between gap-4 text-lg">
 						<span class="text-white">{note}</span>
-						{#if !started && online !== null}
-							{@const count = `${online.length} ${online.length === 1 ? 'player' : 'players'} online`}
-							{#if online.length}
+						{#if !started && playing !== null}
+							{@const count = `${playing} ${playing === 1 ? 'player' : 'players'} online`}
+							{#if online?.length}
 								<button class="text-btn shrink-0" onclick={ononline}>{count}</button>
 							{:else}
 								<span class="shrink-0">{count}</span>

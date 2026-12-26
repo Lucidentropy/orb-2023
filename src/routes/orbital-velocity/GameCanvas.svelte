@@ -8847,7 +8847,6 @@
 						: 'You need a Clan Orb account to play.'}
 			problem={started ? '' : blocked || trouble}
 			behind={!!panel}
-			counted={rights.play}
 			bind:online={titleOnline}
 			ononline={() => (panel = 'online')}
 			calm={options.current.reducedMotion ?? deviceWantsCalm()}
