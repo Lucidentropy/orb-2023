@@ -19,7 +19,7 @@
 		/** Settings to pick from, shown next to the label. */
 		choices?: { label: string; on: boolean; pick: () => void }[];
 		/** With choices, only the label does this, and Left and Right go through the choices. */
-		action?: () => void;
+		action?: (event?: MouseEvent) => void;
 		/** Makes the item a link, which opens in a new tab on a middle-click too. */
 		href?: string;
 		/** Asked first, with Yes and No to pick from, before it does anything. */
@@ -391,6 +391,7 @@
 							{href}
 							data-sveltekit-noscroll={href ? '' : undefined}
 							data-sveltekit-keepfocus={href ? '' : undefined}
+							data-sveltekit-preload-data={href && action ? 'false' : undefined}
 							class="entry font-display uppercase"
 							class:active={i === active}
 							disabled={href ? undefined : disabled}
@@ -517,6 +518,7 @@
 			href={changes.href}
 			data-sveltekit-noscroll={changes.href ? '' : undefined}
 			data-sveltekit-keepfocus={changes.href ? '' : undefined}
+			data-sveltekit-preload-data={changes.href ? 'false' : undefined}
 			class="text-btn"
 			onclick={changes.action}>Change log</svelte:element
 		>

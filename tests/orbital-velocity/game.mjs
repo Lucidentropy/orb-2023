@@ -16,7 +16,8 @@ const kit = {
 	'$app/environment': 'export const dev = false, browser = false;',
 	'$app/state':
 		'export const page = { url: new URL("https://example.invalid/orbital-velocity"), params: {}, data: {} };',
-	'$app/navigation': 'export const goto = async () => {}, invalidate = async () => {};'
+	'$app/navigation':
+		'export const goto = async () => {}, invalidate = async () => {}, afterNavigate = () => {};'
 };
 const vite = await createServer({
 	root: path('../../'),

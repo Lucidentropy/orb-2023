@@ -20,5 +20,13 @@ export type Screen = (typeof SCREENS)[number];
 
 export const isScreen = (name: unknown): name is Screen => SCREENS.includes(name as Screen);
 
-export const screenPath = (screen: Screen | null) =>
-	screen ? `/orbital-velocity/${screen}` : '/orbital-velocity';
+const HOME = '/orbital-velocity';
+
+export const screenPath = (screen: Screen | null) => (screen ? `${HOME}/${screen}` : HOME);
+
+/** The screen an address names, null on the title screen, or undefined on any other page. */
+export function screenAt(pathname: string): Screen | null | undefined {
+	if (pathname === HOME) return null;
+	const name = pathname.slice(HOME.length + 1);
+	return isScreen(name) && pathname === screenPath(name) ? name : undefined;
+}

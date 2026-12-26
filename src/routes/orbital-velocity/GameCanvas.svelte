@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { browser, dev } from '$app/environment';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto, pushState, replaceState } from '$app/navigation';
 	import { page, updated } from '$app/state';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import {
 		isScreen,
 		SANDBOX_PATH,
+		screenAt,
 		screenPath,
 		type Screen
 	} from '$lib/data/orbitalVelocity/screens';
@@ -6524,13 +6525,24 @@
 		togglePanel(which);
 	}
 
+	/** Opens a panel in place, so nothing the server does can put the site's error page over the game. */
+	const titleLink = (screen: Screen) => ({
+		href: screenPath(screen),
+		action: async (event?: MouseEvent) => {
+			if (!event || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+			event.preventDefault();
+			if (await updated.check()) location.href = screenPath(screen);
+			else setAddress(screen);
+		}
+	});
+
 	/** On the title screen a panel is a link to its address. In the game it opens in place. */
 	const screenItem = (screen: Screen) =>
-		started ? { action: () => showPanel(screen) } : { href: screenPath(screen) };
+		started ? { action: () => showPanel(screen) } : titleLink(screen);
 
 	/** A screen of its own, such as Ships, which opens in front of the menu and goes back to it. */
 	const pageItem = (screen: Screen) =>
-		started ? { action: () => (panel = screen) } : { href: screenPath(screen) };
+		started ? { action: () => (panel = screen) } : titleLink(screen);
 
 	function quit() {
 		const rounds = magazine.left.some((left) => left !== null) ? magazine.left : undefined;
@@ -6635,11 +6647,26 @@
 		return rights.play || screen !== 'codex';
 	}
 
+	/** The screen the address names. Panels change the address without SvelteKit loading a page. */
+	let named = $state.raw(screenAt(browser ? location.pathname : page.url.pathname) ?? null);
+
+	function setAddress(screen: Screen | null) {
+		named = screen;
+		(started ? replaceState : pushState)(screenPath(screen), page.state);
+	}
+
+	function readAddress() {
+		const screen = screenAt(location.pathname);
+		if (screen !== undefined) named = screen;
+	}
+
+	afterNavigate(readAddress);
+
 	/** Opens the panel the address names, as on a link to /orbital-velocity/ships or going back. */
 	$effect(() => {
-		const named = page.params.screen;
+		const wanted = named;
 		untrack(() => {
-			const screen = isScreen(named) && mayOpen(named) ? named : null;
+			const screen = wanted && mayOpen(wanted) ? wanted : null;
 			if (screen === screenOf(panel)) return;
 			if (screen === 'codex' && account) loadWanted = true;
 			if (screen) panel = screen;
@@ -6661,8 +6688,12 @@
 		const screen = screenOf(panel);
 		if (sandbox) return;
 		untrack(() => {
-			if (screen === (page.params.screen ?? null)) return;
-			void goto(screenPath(screen), { noScroll: true, keepFocus: true, replaceState: started });
+			if (screen === named) return;
+			if (named && !mayOpen(named)) {
+				void goto(screenPath(screen), { noScroll: true, keepFocus: true, replaceState: true });
+				return;
+			}
+			setAddress(screen);
 		});
 	});
 
@@ -8169,7 +8200,7 @@
 	});
 </script>
 
-<svelte:window onpagehide={() => options.flush()} onkeydown={onEscape} />
+<svelte:window onpagehide={() => options.flush()} onkeydown={onEscape} onpopstate={readAddress} />
 
 <div
 	bind:this={view}
