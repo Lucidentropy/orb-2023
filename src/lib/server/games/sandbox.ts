@@ -70,6 +70,7 @@ import {
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { readShipLook } from '$lib/data/orbitalVelocity/shipTuning';
 import { SIZE_CLASSES } from '$lib/data/orbitalVelocity/sizeClasses';
+import { STORY_EVENTS } from '$lib/data/orbitalVelocity/storyEvents';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { objectLine } from '$lib/data/orbitalVelocity/spaceObjects';
 import { SPECIAL_PILOTS, specialLook } from '$lib/data/orbitalVelocity/specialPilots';
@@ -106,6 +107,7 @@ import type {
 	ShipFit,
 	SizeClassId,
 	StationClassId,
+	StoryEventId,
 	SystemEventId,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
@@ -843,6 +845,7 @@ const OFFER_FIELDS = [
 	'favor',
 	'license',
 	'letter',
+	'events',
 	'sizeClass',
 	'days',
 	'canAbort'
@@ -1231,6 +1234,8 @@ const COMMANDS: Record<string, (scene: SandboxScene, command: Values) => void> =
 	destroy: (scene, { ids }) => act(scene, { do: 'destroy', ids: idsIn(scene, ids) }),
 	anomaly: (scene, { what }) =>
 		act(scene, { do: 'anomaly', what: oneOf('"what"', what, ANOMALIES) as AnomalyId }),
+	event: (scene, { what }) =>
+		act(scene, { do: 'event', what: oneOf('"what"', what, STORY_EVENTS) as StoryEventId }),
 	visit: (scene, { pilot }) =>
 		act(scene, {
 			do: 'visit',

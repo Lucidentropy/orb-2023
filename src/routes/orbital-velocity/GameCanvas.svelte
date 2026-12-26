@@ -162,6 +162,7 @@
 		ShipFit,
 		ShipState,
 		StarSystem,
+		StoryEventId,
 		SystemObject,
 		Anomaly,
 		WhalePose,
@@ -232,6 +233,7 @@
 	import { Condition, Fade } from './shipCondition';
 	import { DamageLog } from './damageLog';
 	import DeathWindow from './DeathWindow.svelte';
+	import EventDialog from './EventDialog.svelte';
 	import {
 		OwnDeath,
 		placeToReturnTo,
@@ -582,8 +584,13 @@
 		country: saved.country,
 		crew: saved.crew,
 		mail: saved.mail,
+		events: saved.events,
 		escorts: saved.escorts ?? []
 	});
+	/** The event the pilot is being asked about, until they've answered it. */
+	let eventOpen = $state<StoryEventId | null>(null);
+	/** Why their last answer didn't go through. */
+	let eventRefused = $state('');
 	/** Seconds since the server last sent the holdings, for the clocks of timed deliveries. */
 	let sinceHeard = $state(0);
 	let timed = $derived(holdings.missions.some(({ secondsLeft }) => secondsLeft));
@@ -2299,6 +2306,7 @@
 				offer: hail.offer?.id,
 				options: hail.options?.map(({ label }) => label) ?? []
 			},
+			event: eventShown,
 			refused,
 			heard: time.heard
 		};
@@ -3747,6 +3755,7 @@
 				country,
 				crew,
 				mail,
+				events: waiting,
 				escorts: carriers
 			} = data;
 			const had = holdings.deeds;
@@ -3777,6 +3786,7 @@
 				country,
 				crew,
 				mail,
+				events: waiting,
 				escorts: carriers
 			};
 		} else if (data.type === 'online') online = data.pilots;
@@ -3856,6 +3866,10 @@
 					'alert'
 				);
 		} else if (data.type === 'refused') {
+			if (eventShown) {
+				eventRefused = data.text;
+				return;
+			}
 			refused = data.text;
 			if (panel === 'hail' && hail) hail = { ...hail, note: data.text };
 			else if (!port) notify(data.text);
@@ -5391,7 +5405,7 @@
 		else if (action.do === 'days')
 			notify(action.count === 1 ? 'A day goes by' : `${action.count} days go by`);
 		// The server changes the pilot, and sends what they have now. It starts anomalies too.
-		else if (action.do === 'pilot' || action.do === 'anomaly') return;
+		else if (action.do === 'pilot' || action.do === 'anomaly' || action.do === 'event') return;
 		else spawnShips([action]);
 	}
 
@@ -5849,6 +5863,49 @@
 		if (intro || deathReport) return;
 		void tick().then(() => canvas.focus({ preventScroll: true }));
 	}
+
+	/** The dialog over everything else. It makes way for the menu, and comes back after a dropped connection. */
+	let eventShown = $derived(
+		!menuOpen &&
+			!inHyperspace &&
+			!deathReport &&
+			status === 'open' &&
+			holdings.events[0]?.id === eventOpen
+			? (holdings.events[0] ?? null)
+			: null
+	);
+
+	/** Asks the pilot about the next event at a quiet moment, so it never takes the controls away in a fight. */
+	function offerEvent() {
+		const next = holdings.events[0]?.id ?? null;
+		if (next === eventOpen) return;
+		const talking = panel === 'hail' || !!radial;
+		const fighting =
+			!port &&
+			(combat.squadsOut > 0 ||
+				inReach().some(([id]) => combat.isHostile(id) && !combat.downOf(id)));
+		if (next && (intro || menuOpen || death || inHyperspace || talking || fighting)) return;
+		eventOpen = next;
+		eventRefused = '';
+	}
+
+	function answerEvent(choice: number) {
+		if (!eventShown) return;
+		eventRefused = '';
+		sendToServer({ type: 'event', answer: eventShown.id, choice });
+	}
+
+	$effect.pre(() => {
+		if (!eventShown) return;
+		const before = document.activeElement;
+		untrack(releaseKeys);
+		return () =>
+			void tick().then(() => {
+				if (before instanceof HTMLElement && before !== document.body && before.isConnected)
+					before.focus({ preventScroll: true });
+				else focusGame();
+			});
+	});
 
 	function openMenu() {
 		releaseKeys();
@@ -7069,6 +7126,7 @@
 				followWhale();
 				followAnomaly();
 				if (returning) respawn();
+				offerEvent();
 			}
 
 			if (me.landed || me.jumping) cameBack = false;
@@ -7556,7 +7614,7 @@
 				'overflow-hidden border border-border-faint bg-black focus-within:border-orb-highlight'
 		]}
 		style:bottom={boxed ? `${barHeight}px` : null}
-		inert={menuOpen}
+		inert={menuOpen || !!eventShown}
 	>
 		<canvas
 			bind:this={canvas}
@@ -7717,7 +7775,7 @@
 			'pointer-events-none relative min-h-0 flex-1 *:pointer-events-auto',
 			menuOpen && panel && 'z-20'
 		]}
-		inert={menuOpen && !panel}
+		inert={(menuOpen && !panel) || !!eventShown}
 	>
 		{#if deathReport && !menuOpen}
 			<DeathWindow
@@ -8130,7 +8188,7 @@
 								view={portView}
 								ready={loading === null}
 								aside={panel === 'system' || panel === 'ship' || panel === 'tests'}
-								covered={!!panel || mapOpen}
+								covered={!!panel || mapOpen || !!eventShown}
 								portrait={(ctx, ...framing) => scene.portrait(ctx, here, ...framing)}
 								preview={drawPreview}
 								previewWeapon={drawWeapon}
@@ -8167,7 +8225,7 @@
 
 	<div
 		bind:clientHeight={barHeight}
-		inert={menuOpen}
+		inert={menuOpen || !!eventShown}
 		class={[
 			menuOpen && (boxed ? 'invisible' : 'hidden'),
 			'pointer-events-none relative flex flex-wrap items-center justify-between gap-2 text-sm *:pointer-events-auto',
@@ -8253,6 +8311,13 @@
 			Orbital Velocity v{VERSION}
 		</p>
 	</div>
+	{#if eventShown}
+		{#key eventShown.id}
+			<div class="absolute inset-0 z-40">
+				<EventDialog event={eventShown} refused={eventRefused} onpick={answerEvent} />
+			</div>
+		{/key}
+	{/if}
 	{#if sandbox && !started}
 		<div class="absolute inset-0 z-10 flex items-center justify-center bg-black p-4">
 			{#if trouble}

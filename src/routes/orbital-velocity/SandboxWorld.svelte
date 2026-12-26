@@ -24,6 +24,7 @@
 	import { ANOMALIES } from '$lib/data/orbitalVelocity/anomalies';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { SANDBOX_TESTS } from '$lib/data/orbitalVelocity/sandbox';
+	import { STORY_EVENTS } from '$lib/data/orbitalVelocity/storyEvents';
 	import { EVENT_KINDS } from '$lib/data/orbitalVelocity/systemEvents';
 	import type { ShownSandbox, SystemEventId } from '$lib/types/orbitalVelocity';
 	import Toggle from './ui/Toggle.svelte';
@@ -120,6 +121,17 @@
 			class="game-btn-secondary game-btn-small px-1"
 			title={description}
 			onclick={() => onsend({ do: 'anomaly', what })}>{name}</button
+		>
+	{/each}
+</div>
+
+<h3 class="game-heading mt-1 mb-0">Event dialog</h3>
+<div class="grid grid-cols-2 gap-2">
+	{#each Object.entries(STORY_EVENTS) as [what, { title }] (what)}
+		<button
+			class="game-btn-secondary game-btn-small px-1"
+			title={what}
+			onclick={() => onsend({ do: 'event', what })}>{title}</button
 		>
 	{/each}
 </div>

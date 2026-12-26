@@ -41,6 +41,7 @@ import { readTalk } from './barLife';
 import { readLanguages } from './languages';
 import { readNotes } from './notes';
 import { readInternals, readShipLoss } from './shipLoss';
+import { readEvents, readMissionEvents } from './storyEvents';
 import { readSpares, readStorage, storeRemoved } from './spares';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
 import { portNamed } from './tribute';
@@ -89,6 +90,7 @@ export const NEW_PILOT: PilotSave = {
 	country: null,
 	crew: NEW_CREW,
 	mail: [],
+	events: [],
 	introduced: false
 };
 
@@ -147,6 +149,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		country: readCountry(value.country),
 		crew: readCrew(value.crew),
 		mail: readMail(value.mail),
+		events: readEvents(value.events),
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
 	});
@@ -294,6 +297,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		isObject(value.giver) && typeof value.giver.name === 'string'
 			? { name: value.giver.name, look: text(value.giver.look) ?? '' }
 			: null;
+	const events = readMissionEvents(value.events);
 	const mission: Mission = {
 		id,
 		kind: Object.hasOwn(MISSION_KINDS, String(value.kind))
@@ -310,6 +314,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		...(isStoryStep(value.story) ? { story: value.story } : {}),
 		...(isProject(value.project) ? { project: value.project } : {}),
 		...(isLetter(value.letter) ? { letter: value.letter } : {}),
+		...(events ? { events } : {}),
 		from,
 		to: readPlace(value.to),
 		back: readPlace(value.back),

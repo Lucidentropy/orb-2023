@@ -654,6 +654,17 @@ Each pilot has a mailbox (`PilotSave.mail`) that they read at a Port authority. 
 - **Server:** `keep` adds the letters a pilot is due (`withMail`) and tells them with `{ type: 'mail', letters }`. The browser sends `{ type: 'mail', read }` when one is opened, which only counts while landed at a post office.
 - **Players writing to each other** isn't built. Their letters need text of their own and have to reach pilots who aren't online, so they'd go in a table rather than in the save, and the post office would list both.
 
+## Event dialogs
+
+Something that happens to a pilot and that they have to acknowledge or decide, with one to three choices (`EventDialog.svelte`). They're written ahead of time in `STORY_EVENTS` (`storyEvents.ts`). A save only has the IDs of those the pilot hasn't answered (`PilotSave.events`) and the words for the gaps in their text, so closing the game doesn't get anyone out of one.
+
+- **Adding one:** an ID in `StoryEventId` and an entry in `STORY_EVENTS`: `title`, `text`, `choices`, and if someone is talking, the `helmet` they wear. A choice's `does` gets the pilot's save and gives back the changed one, or a sentence saying why they can't pick it, which the dialog shows. It can hand out credits, take on a mission (`taken`), or ask something else with `withEvent`. Without `does`, a choice only closes the dialog. At least one choice always has to work, or the pilot is stuck.
+- **From a mission:** `events` in the offer, such as `{ failed: 'some-id' }`. The moments are `taken` (accepted from a board, a bar or a ship), `arrived` (first landing at `to`), `late` (a timed delivery's clock ran out), `done` and `failed` (not when it's given up). `{mission}` and `{cargo}` in the text become its title and cargo.
+- **From anywhere else on the server:** `withEvent(save, 'some-id', words)` before `keep`. An event that's already waiting isn't added twice.
+- **When it opens:** `offerEvent` in `GameCanvas.svelte` waits for a quiet moment: not in hyperspace, during a hail or the introduction, while the ship is lost, or in flight with someone attacking. In port it opens right away. The game keeps going behind it, but its keys wait. Several come one after the other.
+- **Server:** the browser sends `{ type: 'event', answer, choice }`, which only counts for the first one waiting. `does` runs on the server.
+- **Trying them:** the buttons under Event dialog on the Sandbox's Scene tab, or `{"do": "event", "what": "sample-choice"}`. The `sample` ones are only for that.
+
 ## Achievements and milestones
 
 Both are a `Deed` in `deeds.ts`, listed on the Achievements tab of the status window (`AchievementsTab.svelte`). How far each has to go is a guess so far.

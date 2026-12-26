@@ -22,7 +22,10 @@ import type {
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 
-type SandboxStep = Extract<SandboxAction, { do: 'days' | 'pilot' | 'anomaly' | 'visit' | 'reset' }>;
+type SandboxStep = Extract<
+	SandboxAction,
+	{ do: 'days' | 'pilot' | 'anomaly' | 'visit' | 'event' | 'reset' }
+>;
 
 export interface SandboxNews {
 	/** Its mission was started, started over or taken away. */
@@ -143,6 +146,7 @@ export class SandboxRoom {
 				action.do === 'pilot' ||
 				action.do === 'anomaly' ||
 				action.do === 'visit' ||
+				action.do === 'event' ||
 				action.do === 'reset')
 				? [action]
 				: []

@@ -54,6 +54,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `radial.mjs`      | The radial menu: which place is pointed at, and what goes under More when a ring is full                             |
 | `beacons.mjs`     | Message beacons: allowed text, limits, storage, who can remove one, who sees them and reading them out            |
 | `projects.mjs`    | Derelict stations, deliveries from different pilots adding up, what opens after the last one, and saving them      |
+| `events.mjs`      | Event dialogs: what each choice does, saving the ones still waiting, and missions that bring them up               |
 | `fishing.mjs`     | When a fishing line bites, clicks in time, early and late, how far it reaches, and space fish in the hold          |
 
 Node's built-in test runner reports results. The project's existing Vite and Svelte dependencies load the source files in memory, including JSON and Svelte components. `game.mjs` supplies the loader and shared fixtures. `storage.mjs` stands in for reading and writing pilots, and `database.mjs` for the rest of the database, so a run opens no connections to one. The tests use production game rules with developer overrides disabled. They require no running site, database, account, browser, GPU or extra test framework.

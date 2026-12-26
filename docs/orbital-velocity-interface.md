@@ -140,10 +140,11 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 ```
 
 - **Closing** is the ✕ at the top right and Esc, on every window. Don't add a Close button to the footer.
+- **Event dialog** (`EventDialog`): the one window without a ✕, as it's for what the pilot has to acknowledge or decide. It opens over whatever is open, which stays there and waits. One choice is a main button in the footer, which Enter and Esc press too. Two or three are tiles in the body with number keys, and Esc does nothing. News that needs no answer goes in the events box at the top center instead.
 - **Footer:** status on the left (what's picked, whether it saved), buttons on the right with the main one last and the only `game-btn-primary` in the window. A window with nothing to do has no footer.
 - **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕. Every screen of a port has `PortStats` in the footer: credits, the ship, and how full its hold, seats and magazines are.
 - **Sizes:** there are three, set with `size`, and `GameWindow` gives each its width and height. Don't add others or override them.
-  - `small` (42rem wide) is only as high as what's inside, for something short that comes up while playing: a hail, a boarded ship, the ship being destroyed, a message beacon, who's online, reporting an issue.
+  - `small` (42rem wide) is only as high as what's inside, for something short that comes up while playing: a hail, a boarded ship, the ship being destroyed, a message beacon, who's online, reporting an issue, an event dialog.
   - `medium` (64rem wide, 53rem high) is what a window is if nothing is set: ports, the bar, the status window, Options, How to Play. The height doesn't change with what's inside, so nothing jumps between tabs, and longer content scrolls.
   - `full` takes all the room there is, up to 112rem wide: the shipyard, the outfitter, the map, the Codex.
 - **Edges:** `flush` lets what's inside, such as a map, reach the edges and scroll by itself.

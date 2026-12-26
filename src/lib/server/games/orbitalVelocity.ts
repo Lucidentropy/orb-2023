@@ -114,6 +114,7 @@ import { cratesOf, bootyOf, PLUNDER, spillOf } from '$lib/data/orbitalVelocity/p
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
+import { answered, withEvent, withMissionEvents } from '$lib/data/orbitalVelocity/storyEvents';
 import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { isTrader, Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
@@ -618,6 +619,7 @@ export const orbitalVelocity = {
 			country,
 			crew,
 			mail,
+			events,
 			escorts
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
@@ -647,6 +649,7 @@ export const orbitalVelocity = {
 			country,
 			crew,
 			mail,
+			events,
 			escorts
 		});
 
@@ -881,7 +884,7 @@ export const orbitalVelocity = {
 					standing = shiftStanding(standing, favor.faction, -favor.amount * MISSIONS.favorLost);
 			const stories = done.flatMap(({ story }) => (story ? [story] : []));
 			const earned = done.flatMap(({ license }) => license ?? []);
-			return {
+			const settled = {
 				...save,
 				credits: save.credits + pay,
 				standing,
@@ -899,6 +902,7 @@ export const orbitalVelocity = {
 					missionPay: pay
 				})
 			};
+			return withMissionEvents(withMissionEvents(settled, failed, 'failed'), done, 'done');
 		}
 
 		const tell = (id: string, news: MissionNews) => {
@@ -929,18 +933,19 @@ export const orbitalVelocity = {
 			const { save } = account;
 			if (!save?.missions.some(({ secondsLeft }) => secondsLeft)) return;
 			if (!pilots.has(id) || !room.players.get(id)?.connected) return;
-			const late: string[] = [];
+			const late: Mission[] = [];
 			const missions = save.missions.map((mission) => {
 				if (!mission.secondsLeft) return mission;
 				const secondsLeft = Math.max(0, mission.secondsLeft - passed);
-				if (!secondsLeft) late.push(`Time’s up for “${mission.title}”. It still pays a little.`);
+				if (!secondsLeft) late.push(mission);
 				return { ...mission, secondsLeft };
 			});
-			account.save = { ...save, missions };
+			account.save = withMissionEvents({ ...save, missions }, late, 'late');
 			account.changed = account.keeps;
 			if (!late.length) return;
 			room.send(id, holdings(account.save));
-			tell(id, { done: [], failed: [], notes: late });
+			const notes = late.map(({ title }) => `Time’s up for “${title}”. It still pays a little.`);
+			tell(id, { done: [], failed: [], notes });
 		}
 
 		/** The hull took damage, which the pilot's browser reports, and sets off volatile cargo. */
@@ -976,6 +981,7 @@ export const orbitalVelocity = {
 			const save = account.save!;
 			const at = { system: pilot.system?.id ?? '', port: pilot.ship.landed ?? '' };
 			const news: MissionNews = { done: [], failed: [], notes: [] };
+			const reached: Mission[] = [];
 			// One at a time, so that what comes off makes room for what comes aboard.
 			let missions = save.missions;
 			for (const mission of save.missions) {
@@ -987,12 +993,14 @@ export const orbitalVelocity = {
 				}
 				const after = landWith(mission, at, { ...save, missions });
 				news.notes.push(...after.notes);
+				if (after.mission.visited && !mission.visited) reached.push(mission);
 				if (after.done) news.done.push(after.mission);
 				missions = after.done
 					? others
 					: missions.map((other) => (other.id === mission.id ? after.mission : other));
 			}
-			keep(id, account, settle({ ...save, missions }, news, true));
+			const there = withMissionEvents({ ...save, missions }, reached, 'arrived');
+			keep(id, account, settle(there, news, true));
 			for (const { project } of news.done)
 				if (project) news.notes.push(contribute(id, account, project));
 			tell(id, news);
@@ -1160,7 +1168,8 @@ export const orbitalVelocity = {
 			account.taken.add(offer.id);
 			account.offered.delete(offer.id);
 			const mission = taken(offer, save.day);
-			keep(id, account, { ...save, missions: [...save.missions, mission] });
+			const next = { ...save, missions: [...save.missions, mission] };
+			keep(id, account, withMissionEvents(next, [mission], 'taken'));
 			const { cargo } = mission;
 			if (cargo && mission.loaded && offer.source !== 'board') {
 				const name = cargo.name[0].toUpperCase() + cargo.name.slice(1);
@@ -1183,7 +1192,7 @@ export const orbitalVelocity = {
 			const failed = mission.favor ? [mission] : [];
 			const settled = settle({ ...save, missions }, { done: [], failed, notes: [] });
 			// Giving up isn't running out of time, so it isn't counted as that.
-			keep(id, account, { ...settled, record: save.record });
+			keep(id, account, { ...settled, record: save.record, events: save.events });
 		}
 
 		/** Turns down a mission someone offered, so they don't ask again this visit. */
@@ -1628,6 +1637,10 @@ export const orbitalVelocity = {
 				}
 				for (const step of steps) {
 					if (step.do === 'anomaly' || step.do === 'visit' || step.do === 'reset') continue;
+					if (step.do === 'event') {
+						keep(id, account, withEvent(account.save, step.what));
+						continue;
+					}
 					if (step.do === 'pilot') {
 						account.save = { ...account.save, ...changedPilot(account.save, step) };
 						expire(id, account, account.save);
@@ -1704,6 +1717,16 @@ export const orbitalVelocity = {
 			const mail = save.mail.map((had) => (had.id === letter ? { ...had, read: true } : had));
 			const credits = save.credits + (LETTERS[letter].credits ?? 0);
 			keep(id, account, { ...save, mail, credits });
+		}
+
+		/** Does what the pilot picked for the event that was waiting for them. */
+		function answerEvent(id: string, account: Account, update: Record<string, unknown>): void {
+			const save = account.save!;
+			const after = answered(save, update.answer, update.choice);
+			if (typeof after === 'string') return refuse(id, after);
+			if (!after) return;
+			if (after.escorts !== save.escorts) return keepEscorts(id, account, after);
+			keep(id, account, after);
 		}
 
 		function gift({ id, rights }: GamePlayer, account: Account, from: unknown): void {
@@ -1928,6 +1951,7 @@ export const orbitalVelocity = {
 				if (update.type === 'escort') return escort(player.id, account, update);
 				if (update.type === 'crew') return crews.handle(player.id, update);
 				if (update.type === 'mail') return readLetter(player.id, account, update.read);
+				if (update.type === 'event') return answerEvent(player.id, account, update);
 				if (update.type === 'gift') return gift(player, account, update.from);
 				if (update.type === 'reset-standing') return resetStanding(player, account);
 				if (update.type === 'survey') return survey(player.id, account, update.object);

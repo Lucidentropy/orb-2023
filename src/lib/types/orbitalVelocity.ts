@@ -286,6 +286,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'survey'; object: string }
 	/** The pilot opened a letter at a post office. */
 	| { type: 'mail'; read: LetterId }
+	/** Picks a choice of the event that's waiting for the pilot, by its place in the list. */
+	| { type: 'event'; answer: StoryEventId; choice: number }
 	/** Asks who's playing and where they are. */
 	| { type: 'who' }
 	/** The pilot's ship sent out a radar ping. */
@@ -537,6 +539,7 @@ export type PilotHoldings = Pick<
 	| 'country'
 	| 'crew'
 	| 'mail'
+	| 'events'
 	| 'escorts'
 >;
 
@@ -2288,9 +2291,44 @@ export interface PilotSave {
 	crew: CrewBook;
 	/** The letters the pilot has had, oldest first. They can read them at a post office. */
 	mail: ReceivedLetter[];
+	/** What the pilot has yet to answer, the first one first. */
+	events: PendingEvent[];
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
 }
+
+/** Everything that can ask the pilot something. Each has an entry in `STORY_EVENTS`. */
+export type StoryEventId = 'sample-notice' | 'sample-choice' | 'sample-thanks';
+
+export interface StoryChoice {
+	label: string;
+	/** What comes of it, in a few words. */
+	note?: string;
+	/** What it changes, on the server, or why the pilot can't pick it. Left out, it only closes the dialog. */
+	does?: (save: PilotSave) => PilotSave | string;
+}
+
+/** Something that happens to the pilot, in a dialog they have to answer. */
+export interface StoryEvent {
+	title: string;
+	/** A short line over the title. */
+	kicker?: string;
+	/** Its paragraphs. `{word}` is filled in from the words it was sent with. */
+	text: string[];
+	/** What whoever is talking wears, if someone is. */
+	helmet?: PilotHelmet;
+	/** At least one has to work whatever the pilot has. */
+	choices: [StoryChoice, StoryChoice?, StoryChoice?];
+}
+
+/** An event the pilot hasn't answered yet, and the words for the gaps in its text. */
+export interface PendingEvent {
+	id: StoryEventId;
+	words?: Record<string, string>;
+}
+
+/** When a mission can have an event. `late` is when a timed delivery runs out of time. */
+export type MissionMoment = 'taken' | 'arrived' | 'late' | 'done' | 'failed';
 
 /** Every letter there is. Each has an entry in `LETTERS`. */
 export type LetterId = 'welcome' | 'alpha' | 'first-job' | 'first-loss' | 'relay' | 'pip';
@@ -2787,6 +2825,8 @@ export interface MissionOffer {
 	project?: ProjectId;
 	/** A letter the pilot gets once it's finished. */
 	letter?: LetterId;
+	/** What comes up in a dialog along the way. */
+	events?: Partial<Record<MissionMoment, StoryEventId>>;
 }
 
 /** A mission a pilot has taken on, and how far along it is. */
@@ -3811,7 +3851,8 @@ export type SandboxAction =
 	/** Has an anomaly happen next to the player's ship. */
 	| { do: 'anomaly'; what: AnomalyId }
 	/** Has one of `SPECIAL_PILOTS` jump in and go about their business, as in the game. */
-	| { do: 'visit'; pilot: string };
+	| { do: 'visit'; pilot: string }
+	| { do: 'event'; what: StoryEventId };
 
 /** What the Sandbox starts its pilot with. The rest is as for any new pilot. */
 export type SandboxPilot = Pick<
