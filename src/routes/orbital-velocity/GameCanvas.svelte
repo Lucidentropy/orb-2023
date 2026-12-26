@@ -3480,12 +3480,6 @@
 		return mission.ships.goal === 'destroy' || combat.leaderOf(id) === quest;
 	}
 
-	const isMissionPlace = ({ id }: SystemObject): boolean =>
-		jobPorts.has(id) ||
-		holdings.missions.some(
-			({ scan, scanDone }) => scan && !scanDone && scan.system === system.id && scan.object === id
-		);
-
 	/** Everything that can be targeted, for the list and the radar. */
 	function targetables(): TargetEntry[] {
 		const away = ({ x, y }: { x: number; y: number }) => ({
@@ -3522,7 +3516,7 @@
 		const places = system.objects
 			.filter(({ untargetable }) => !untargetable)
 			.map((object): TargetEntry => {
-				const job = isMissionPlace(object);
+				const job = jobPorts.has(object.id);
 				return {
 					key: object,
 					group: 'Places',
@@ -5618,10 +5612,12 @@
 	let trafficHere = new Set<string>();
 	/** What's in the Sandbox, as the server last said. */
 	let sandboxNow = $state.raw<ShownSandbox | null>(null);
-	/** The ports and sights here that a mission wants the pilot at next. */
+	/** The ports, sights and planets to survey here that a mission wants the pilot at next. */
 	let jobPorts = $derived(
 		new Set(
 			holdings.missions.flatMap((mission) => {
+				const { scan, scanDone } = mission;
+				if (scan && !scanDone) return scan.system === system.id ? [scan.object] : [];
 				const next = nextStep(mission);
 				const sights = sightsLeft(mission).filter((stop) => stop.system === system.id);
 				if (sights.length) return sights.map(({ object }) => object);
@@ -7218,7 +7214,8 @@
 					targeted: id === targetShip,
 					hostile: combat.isHostile(id),
 					disabled: !!combat.downOf(id),
-					name: id === targetShip || !traders.has(id) ? nameOf(id) : undefined,
+					job: isMissionShip(id),
+					name: id === targetShip || !traders.has(id) || isMissionShip(id) ? nameOf(id) : undefined,
 					read: pingRead.has(id) || !!combat.wingmateOf(id)
 				})),
 			ping: pings.waves.find(({ from }) => from === myId),
@@ -7288,7 +7285,8 @@
 			.map(([id, ship]) => {
 				const up = traders.has(id) ? palette.highlight : palette.radarPlayer;
 				const calm = combat.downOf(id) ? palette.disabled : up;
-				const color = combat.isHostile(id) ? palette.low : calm;
+				const mood = combat.isHostile(id) ? palette.low : calm;
+				const color = isMissionShip(id) ? palette.job : mood;
 				return markOf(ship, lengthOf(ship) / 2, id === targetShip, color);
 			});
 		if (target) {
@@ -7305,18 +7303,23 @@
 	/** The lines at the bottom of the view: the target, the course, and anything that just happened. */
 	function drawHints(
 		ctx: CanvasRenderingContext2D,
-		{ highlight, letters, outline }: HudPalette,
+		{ highlight, job, letters, outline }: HudPalette,
 		w: number,
 		h: number
 	): number {
 		const lines: string[] = [];
+		let wanted: string | null = null;
 		if (jump) {
 			const done = Math.floor((spare?.scene.progress ?? 0) * 100);
 			if (jump.waiting) lines.push(`Plotting the jump to ${jump.to.name} · ${done}%`);
 			else if (jump.hint) lines.push(jump.hint);
 		} else if (!port) {
 			if (casting) lines.push('Pick a spot to cast the line');
-			if (target) lines.push(targetHint(target, me, system.objects, reachFor(target)));
+			if (target) {
+				const hint = targetHint(target, me, system.objects, reachFor(target));
+				if (jobPorts.has(target.id)) wanted = hint;
+				lines.push(hint);
+			}
 			for (const { planet, cover } of probes?.underWay() ?? [])
 				lines.push(
 					`Surveying ${planet.name} · ${Math.floor(cover * 100)}% of ${SURVEY.cover * 100}% covered`
@@ -7331,13 +7334,13 @@
 			}
 		}
 		ctx.save();
-		ctx.fillStyle = highlight;
 		ctx.font = `18px ${letters}`;
 		ctx.strokeStyle = outline;
 		ctx.lineWidth = 4;
 		ctx.lineJoin = 'round';
 		lines.forEach((line, i) => {
 			const y = h - floorOf() - 10 - i * 24;
+			ctx.fillStyle = line === wanted ? job : highlight;
 			ctx.strokeText(line, w / 2, y, w - HUD_GAP * 2);
 			ctx.fillText(line, w / 2, y, w - HUD_GAP * 2);
 		});
@@ -7863,12 +7866,15 @@
 				const down = combat.downOf(id);
 				const player = !traders.has(id);
 				const calm = player ? palette.radarPlayer : palette.highlight;
-				const mood = down ? palette.disabled : hostile ? palette.low : calm;
+				const job = isMissionShip(id);
+				const state = down ? palette.disabled : hostile ? palette.low : calm;
+				const mood = job ? palette.job : state;
 				marks.fillStyle = mood;
 				if (
 					player ||
 					id === targetShip ||
 					id === hovered ||
+					job ||
 					hostile ||
 					down ||
 					combat.wingmateOf(id)

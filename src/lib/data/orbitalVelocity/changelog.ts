@@ -11,6 +11,7 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.68',
 		date: '2026-12-26',
 		changes: [
+			'Whatever a mission wants from you is yellow everywhere now. A planet to survey has a yellow name and brackets in space, on the radar and on the system map, like a port you’re sent to. Ships to destroy or board have yellow names, arrows at the edge of the screen and brackets on the radar.',
 			'The view size buttons on the title screen and in the menu have icons and match the rest of the game’s buttons.'
 		]
 	},

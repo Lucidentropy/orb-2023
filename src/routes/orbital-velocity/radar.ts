@@ -27,6 +27,8 @@ export interface RadarShip {
 	trader: boolean;
 	faction: FactionId | undefined;
 	targeted: boolean;
+	/** A mission is about it. */
+	job?: boolean;
 	/** It's shooting at the player, which shows whatever scanner is fitted. */
 	hostile?: boolean;
 	/** It has lost power. */
@@ -38,7 +40,7 @@ export interface RadarShip {
 export interface RadarView {
 	objects: SystemObject[];
 	target: SystemObject | null;
-	/** The ports that missions want the pilot at, by ID. */
+	/** The places that missions want the pilot at, by ID. */
 	jobPorts?: ReadonlySet<string>;
 	me: ShipState;
 	ships: RadarShip[];
@@ -283,7 +285,7 @@ export function drawRadar(
 		ctx.restore();
 	}
 	for (const contact of ships) {
-		const { ship, targeted, disabled } = contact;
+		const { ship, targeted, disabled, job } = contact;
 		const [x, y] = [ship.x * scale + wander(), ship.y * scale + wander()];
 		if (noise() < flicker * 0.5 && !targeted && contact.trader) continue;
 		const { color, half } = contactLook(contact, { scanMass, scanFaction }, palette);
@@ -293,9 +295,10 @@ export function drawRadar(
 			continue;
 		}
 		ctx.fillRect(x - half, y - half, half * 2, half * 2);
-		if (!targeted) continue;
-		ctx.strokeStyle = disabled ? palette.disabled : highlight;
-		drawBrackets(ctx, x, y, half + 4, 3);
+		if (!targeted && !job) continue;
+		const usual = disabled ? palette.disabled : highlight;
+		ctx.strokeStyle = job ? palette.job : usual;
+		drawBrackets(ctx, x, y, half + (targeted ? 4 : 2), targeted ? 3 : 2);
 	}
 	ctx.restore();
 	if (flicker > 0) {

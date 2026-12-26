@@ -265,14 +265,16 @@ export function drawLocalMap(
 		const dot = half * 1.3;
 		ctx.fillStyle = color;
 		ctx.fillRect(x - dot, y - dot, dot * 2, dot * 2);
-		if (contact.targeted) {
-			ctx.strokeStyle = contact.disabled ? palette.disabled : highlight;
-			drawBrackets(ctx, x, y, dot + 5, 3);
+		if (contact.targeted || contact.job) {
+			const usual = contact.disabled ? palette.disabled : highlight;
+			ctx.strokeStyle = contact.job ? palette.job : usual;
+			drawBrackets(ctx, x, y, dot + (contact.targeted ? 5 : 3), contact.targeted ? 3 : 2);
 		}
 		if (!contact.name) continue;
 		const width = ctx.measureText(contact.name).width;
 		const areas = SIDES.map((side) => nameArea(side, x, y, dot + 8, width));
-		drawName(ctx, contact.name, areas.find(fits) ?? areas[0], color, outline);
+		const letters = contact.job ? palette.job : color;
+		drawName(ctx, contact.name, areas.find(fits) ?? areas[0], letters, outline);
 	}
 	if (flicker > 0) {
 		ctx.fillStyle = muted;
