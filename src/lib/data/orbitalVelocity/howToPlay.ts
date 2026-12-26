@@ -178,11 +178,15 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		points: [
 			[
 				'On the board',
-				'Deliveries, passengers, repairs, planet surveys, bounties, and work for whichever faction runs the place.'
+				'Deliveries, passengers, sightseeing tours, repairs, planet surveys, bounties, and work for whichever faction runs the place.'
 			],
 			[
 				'Jobs with a catch',
 				'Some live cargo grows on the way and some ice melts, and you’re paid for what arrives. Volatile cargo pays well but blows up if your hull takes damage. Timed deliveries have a clock and pay less than half when it runs out. Scientists going to a survey pay more if nobody fights on the way.'
+			],
+			[
+				'Sightseeing',
+				'Tourists ride in your passenger seats, not your hold. Fly them close to each sight on their list, stay a few seconds, and bring them back. They tip well, but less if there’s a fight, your hull takes damage or the trip drags on.'
 			],
 			[
 				'Patrols',

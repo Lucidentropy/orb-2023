@@ -259,6 +259,10 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'mission'; blown: true }
 	/** There was fighting around passengers who pay more for a trip without any. */
 	| { type: 'mission'; fought: true }
+	/** The hull took damage with tourists aboard. */
+	| { type: 'mission'; bumped: true }
+	/** Tourists have had a good look at something in the system. */
+	| { type: 'mission'; sight: string }
 	/** Buys rounds in port to fill up one kind of ammunition, or every kind. */
 	| { type: 'rearm'; ammo?: string }
 	/** Hires a pilot from the bar of the port the pilot is landed at, for a contract or for good. */
@@ -2818,6 +2822,7 @@ export type MissionKind =
 	| 'capture'
 	| 'survey'
 	| 'patrol'
+	| 'tour'
 	| 'story'
 	| 'project';
 
@@ -2908,6 +2913,18 @@ export interface MissionPatrol {
 	searches: number;
 }
 
+/** Sights that passengers want to be flown past, in any order, before going back. */
+export interface MissionTour {
+	stops: MissionScan[];
+	/** Paid on top if nobody complains. */
+	tip: number;
+	/** Days before they want to be home. */
+	days: number;
+}
+
+/** What tourists complain about. Each has an entry in `COMPLAINTS`. */
+export type TourComplaint = 'fight' | 'hull' | 'late';
+
 /** Someone offering a mission in person: in a bar, over the radio or aboard a ship. */
 export interface MissionGiver {
 	name: string;
@@ -2944,6 +2961,7 @@ export interface MissionOffer {
 	hunter: MissionHunter | null;
 	scan: MissionScan | null;
 	patrol?: MissionPatrol;
+	tour?: MissionTour;
 	/** Paid at the end, in credits. */
 	pay: number;
 	/** Standing gained with a faction at the end. Failing or giving up loses half of it. */
@@ -2987,6 +3005,10 @@ export interface Mission extends MissionOffer {
 	/** The ships that have been searched for a patrol, by ID, and whether one had contraband. */
 	searched?: string[];
 	patrolDone?: boolean;
+	/** The sights a tour's passengers have been shown, by ID, what they've complained about, and the last day they're happy to be away. */
+	seen?: string[];
+	complaints?: TourComplaint[];
+	homeBy?: number;
 	/** Whether whoever was after the pilot has been dealt with for good. */
 	hunterDone: boolean;
 	/** Seconds left for the full pay. At 0 it's late. */

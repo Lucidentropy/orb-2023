@@ -45,6 +45,7 @@ const BOARDS = 200;
 const special = PORTS.slice(0, 30).flatMap(({ system, port }) =>
 	Array.from({ length: BOARDS }, (_, i) => specialOffersAt(system, port, i * MISSIONS.boardMs))
 		.flat()
+		.filter(({ tour }) => !tour)
 		.map((offer) => ({ system, offer }))
 );
 

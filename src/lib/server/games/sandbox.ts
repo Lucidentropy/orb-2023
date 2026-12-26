@@ -905,6 +905,9 @@ function offerIn(mission: Mission): MissionOffer {
 		'scanDone',
 		'searched',
 		'patrolDone',
+		'seen',
+		'complaints',
+		'homeBy',
 		'hunterDone',
 		'secondsLeft',
 		'disturbed'
@@ -962,7 +965,14 @@ function mission(scene: SandboxScene, command: Values): void {
 					derelict
 				})
 			: null);
-	const places = [offer.from.port, offer.to?.port, offer.back?.port, offer.scan?.object];
+	const sights = offer.tour?.stops ?? [];
+	const places = [
+		offer.from.port,
+		offer.to?.port,
+		offer.back?.port,
+		offer.scan?.object,
+		...sights.map(({ object }) => object)
+	];
 	for (const id of new Set(places)) {
 		if (!id || id in scene.objects) continue;
 		const real = realObject(id);
@@ -991,6 +1001,12 @@ function mission(scene: SandboxScene, command: Values): void {
 			back: here(offer.back),
 			scan: offer.scan && { ...offer.scan, system: SANDBOX_SYSTEM },
 			...(offer.patrol && { patrol: { ...offer.patrol, system: SANDBOX_SYSTEM } }),
+			...(offer.tour && {
+				tour: {
+					...offer.tour,
+					stops: sights.map(({ object }) => ({ system: SANDBOX_SYSTEM, object }))
+				}
+			}),
 			ships: offer.ships && { ...offer.ships, system: SANDBOX_SYSTEM },
 			hunter: squad ? { squad, name } : hunter === undefined ? offer.hunter : null,
 			days: days === undefined ? offer.days : days === null ? null : numberOf('days', days, 1, 100),

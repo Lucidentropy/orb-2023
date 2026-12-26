@@ -172,7 +172,7 @@ export const CREW: Record<CrewId, CrewMember> = {
 			colors: { shell: '#d2453a', trim: '#f4f1e8', visor: '#2b2f3a', suit: '#d2453a' }
 		},
 		bonus: { kind: 'speed', from: 0.03, to: 0.12 },
-		find: { in: 'missions', kinds: ['passengers'], chance: 0.1, sure: 10 },
+		find: { in: 'missions', kinds: ['passengers', 'tour'], chance: 0.1, sure: 10 },
 		hint: 'Travels as a passenger these days. Finish passenger missions until she likes how you fly.',
 		quote:
 			'That wasn’t bad. You brake too early. I think I’ll stay aboard until you stop doing that.'

@@ -16,6 +16,7 @@ export const RANDOM_MISSIONS = {
 	survey: 'Survey a planet',
 	patrol: 'Patrol for contraband',
 	scientists: 'Scientists to a survey',
+	tour: 'Sightseeing tour',
 	breeds: 'Cargo that grows',
 	melts: 'Cargo that melts',
 	volatile: 'Volatile cargo',

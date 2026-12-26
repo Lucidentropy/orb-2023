@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { endOf, planetAt, portAt } from '$lib/data/orbitalVelocity/missions';
 	import { findSystem } from '$lib/data/orbitalVelocity/systems';
+	import { sightAt } from '$lib/data/orbitalVelocity/tours';
 	import type { Mission, MissionOffer, MissionPlace } from '$lib/types/orbitalVelocity';
 
 	interface Props {
@@ -18,7 +19,7 @@
 
 	/** Everywhere the mission goes, in order, starting where it's taken. */
 	let stops = $derived.by(() => {
-		const { from, to, back, ships, scan, patrol, cargo } = mission;
+		const { from, to, back, ships, scan, patrol, tour, cargo } = mission;
 		const taken = 'deadline' in mission ? mission : null;
 		const list: Stop[] = [];
 		const add = (what: string, place: MissionPlace | null, done: boolean) => {
@@ -48,6 +49,13 @@
 				done: !!taken?.patrolDone
 			});
 		}
+		for (const stop of tour?.stops ?? [])
+			list.push({
+				what: 'See',
+				name: sightAt(stop)?.name ?? 'Unknown',
+				system: findSystem(stop.system)?.name ?? 'Unknown',
+				done: !!taken?.seen?.includes(stop.object)
+			});
 		add(
 			cargo?.pickup === 'travel'
 				? 'Pick up'
@@ -57,7 +65,7 @@
 			to,
 			!!taken?.visited
 		);
-		if (back) add('Get paid', endOf(mission), false);
+		if (back) add(tour ? 'Back to' : 'Get paid', endOf(mission), false);
 		return list;
 	});
 	let next = $derived('deadline' in mission ? stops.findIndex(({ done }) => !done) : -1);
@@ -74,7 +82,7 @@
 				<i class={['dot', done && 'done', i === next && 'next']}></i>
 				{#if i < stops.length - 1}
 					<span class="line"></span>
-					{#if i === 0}
+					{#if i === 0 && !mission.tour}
 						<span class="px-2 text-sm whitespace-nowrap text-orb-muted">{jumps}</span>
 						<span class="line"></span>
 					{/if}

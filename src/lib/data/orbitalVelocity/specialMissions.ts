@@ -1,6 +1,7 @@
 import { hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import type {
 	MissionOffer,
+	MissionScan,
 	SizeClassId,
 	StarSystem,
 	SystemObject
@@ -8,6 +9,7 @@ import type {
 import { CLASS_WORK } from './missionClasses';
 import {
 	boardTime,
+	faresFor,
 	fill,
 	huntingGrounds,
 	MISSIONS,
@@ -21,6 +23,9 @@ import {
 import { SIZE_CLASSES } from './sizeClasses';
 import { canSurvey, SURVEY, surveyPay } from './survey';
 import { hasClass } from './systemClasses';
+import { findSystem, pathBetween, systemsWithin } from './systems';
+import { regionOf } from './regions';
+import { appealOf, sightAt, TOURS } from './tours';
 
 /** Jobs with a catch, on boards next to the usual ones. */
 export const SPECIAL = {
@@ -218,6 +223,99 @@ function trip({ random, id, system, port }: Place): MissionOffer | null {
 	});
 }
 
+/** Who goes on tours, by how many of them there are at most. */
+const TOURISTS: { most: number; who: string[] }[] = [
+	{
+		most: 6,
+		who: ['a few honeymooners', 'a family on holiday', 'a photography club']
+	},
+	{ most: 30, who: ['a school class', 'a retired bowling team', 'a birdwatching society'] },
+	{ most: Infinity, who: ['a holiday cruise', 'an entire village on its day out', 'a travel club'] }
+];
+const OUTINGS = [
+	'{Who} would like to see {sights}, and then come back to {port}. Any order will do. Take them close to each one and stay for a few seconds.',
+	'{Who} saved up all year to see {sights}. Fly them close to each, in whatever order you like, give them a few seconds to look, and bring them back to {port}.'
+];
+const OUTING_ENDS =
+	'They tip up to {tip}, but not if they get shot at, thrown around or kept out too long.';
+const HOMECOMINGS = [
+	'Everybody gets off, and somebody goes back for a hat.',
+	'They file off, comparing pictures of the backs of each other’s heads.'
+];
+
+const jumpsBetween = (from: string, to: string): number =>
+	from === to ? 0 : (pathBetween(findSystem(from)!, findSystem(to)!)?.length ?? Infinity);
+
+/** Some sights within reach, each picked by its appeal, in an order that starts with the closest. */
+function sightsFrom({ random, system }: Place): MissionScan[] {
+	let open = systemsWithin(system, TOURS.reach).flatMap((to) =>
+		regionOf(to.id)?.hostile
+			? []
+			: to.objects.flatMap((object) => {
+					const appeal = appealOf(object);
+					return appeal ? [{ system: to.id, object: object.id, appeal }] : [];
+				})
+	);
+	const [least, most] = TOURS.sights;
+	const count = least + Math.floor(random() * (most - least + 1));
+	const picked: MissionScan[] = [];
+	while (picked.length < count && open.length) {
+		let roll = random() * open.reduce((sum, { appeal }) => sum + appeal, 0);
+		const { system, object } = open.find(({ appeal }) => (roll -= appeal) < 0) ?? open[0];
+		picked.push({ system, object });
+		open = open.filter((one) => one.object !== object);
+	}
+	const stops: MissionScan[] = [];
+	let at = system.id;
+	while (stops.length < picked.length) {
+		const [next] = picked
+			.filter((one) => !stops.includes(one))
+			.sort((a, b) => jumpsBetween(at, a.system) - jumpsBetween(at, b.system));
+		stops.push(next);
+		at = next.system;
+	}
+	return stops;
+}
+
+/** Passengers who want to be flown past a few sights and back. */
+function tour(place: Place, sizeClass: SizeClassId): MissionOffer | null {
+	const { random, id, system, port } = place;
+	const groups = TOURS.groups[sizeClass];
+	const stops = sightsFrom(place);
+	if (!groups || stops.length < TOURS.sights[0]) return null;
+	const route = [system.id, ...stops.map((stop) => stop.system), system.id];
+	const jumps = route.slice(1).reduce((sum, to, i) => sum + jumpsBetween(route[i], to), 0);
+	if (!jumps || jumps > TOURS.most) return null;
+	const [low, high] = pick(random, groups);
+	const count = low + Math.floor(random() * (high - low + 1));
+	const who = pick(random, TOURISTS.find(({ most }) => count <= most)!.who);
+	const work = CLASS_WORK[sizeClass];
+	const pay = rounded((work.fee + jumps * (work.perJump * 0.7 + faresFor(count))) * TOURS.fare);
+	const tip = rounded(pay * TOURS.tip);
+	const names = stops.map((stop) => sightAt(stop)!.name);
+	const words = {
+		who,
+		port: port.name,
+		sights: new Intl.ListFormat('en-GB').format(names),
+		tip: `${tip.toLocaleString('en-US')} cr`
+	};
+	return offerOf({
+		id,
+		sizeClass,
+		kind: 'tour',
+		title: `Sightseeing: ${names[0]} and ${names.length > 2 ? `${names.length - 1} more` : names[1]}`,
+		description: `${fill(pick(random, OUTINGS), words)} ${fill(OUTING_ENDS, words)}`,
+		arrived: `That was the last one. Take them back to ${port.name}.`,
+		done: pick(random, HOMECOMINGS),
+		from: placeAt({ system, port }),
+		back: placeAt({ system, port }),
+		tour: { stops, tip, days: jumps + TOURS.slack },
+		cargo: { kind: 'passengers', name: who, count, pickup: 'start' },
+		pay,
+		jumps
+	});
+}
+
 /** The jobs with a catch on a port's board, the same for everyone until the board changes. */
 export function specialOffersAt(
 	system: StarSystem,
@@ -235,9 +333,15 @@ export function specialOffersAt(
 		if (!hasClass(system, 'missions', id) || place.random() >= SPECIAL.share) return [];
 		return haul(place, places, id) ?? [];
 	});
+	const tours = SIZE_CLASSES.flatMap(({ id }) => {
+		const place = placeFor(`tour:${id}`);
+		if (!hasClass(system, 'missions', id) || place.random() >= TOURS.share) return [];
+		return tour(place, id) ?? [];
+	});
 	const scientists = placeFor('trip');
 	return [
 		...hauls,
+		...tours,
 		...(scientists.random() < SPECIAL.trips ? [trip(scientists)] : []).filter((offer) => !!offer)
 	];
 }

@@ -59,12 +59,14 @@ import {
 	isLate,
 	landWith,
 	lentShip,
+	pick,
 	roomFor,
 	MISSIONS,
 	shipsDealt,
 	shortWith,
 	spaceShort,
 	shipSearched,
+	sightSeen,
 	surveyed,
 	portAt,
 	taken,
@@ -77,6 +79,13 @@ import { projectOffersAt } from '$lib/data/orbitalVelocity/projectMissions';
 import { specialOffersAt } from '$lib/data/orbitalVelocity/specialMissions';
 import { dayAboard } from '$lib/data/orbitalVelocity/cargoAging';
 import { mixedAge } from '$lib/data/orbitalVelocity/cargoTraits';
+import {
+	complain,
+	COMPLAINTS,
+	minds,
+	remarksOn,
+	sightsLeft
+} from '$lib/data/orbitalVelocity/tours';
 import {
 	deliveriesTo,
 	isDerelict,
@@ -186,7 +195,8 @@ import type {
 	ShipState,
 	Spare,
 	StarSystem,
-	SystemObject
+	SystemObject,
+	TourComplaint
 } from '$lib/types/orbitalVelocity';
 
 const SLUG = 'orbital-velocity';
@@ -267,6 +277,8 @@ const MOST_REPORTED = 2000;
 const CAPTURE_GAP = 3000;
 /** The least time between two surveys, in ms. */
 const SURVEY_GAP = 1500;
+/** The least time between two sights shown to tourists, in ms. */
+const SIGHT_GAP = 1500;
 /** The least time between two ships searched on a patrol, in ms. */
 const SEARCH_GAP = 3000;
 /** The share of a ship's wait between pings that has to have passed, as messages don't arrive evenly. */
@@ -1056,6 +1068,42 @@ export const orbitalVelocity = {
 			);
 			keep(id, account, { ...save, missions });
 			const notes = ['Your passengers didn’t enjoy the fight. They won’t pay extra now.'];
+			tell(id, { done: [], failed: [], notes });
+		}
+
+		/** Something happened that tourists complain about, which makes their tip smaller. */
+		function annoyed(id: string, account: Account, what: TourComplaint): void {
+			const save = account.save!;
+			if (!save.missions.some((mission) => minds(mission, what))) return;
+			const missions = save.missions.map((mission) =>
+				minds(mission, what) ? complain(mission, what) : mission
+			);
+			keep(id, account, { ...save, missions });
+			const notes = [`${COMPLAINTS[what].said} The tip just got smaller.`];
+			tell(id, { done: [], failed: [], notes });
+		}
+
+		/** Tourists have had a good look at something, which the pilot's browser reports as it does surveys. */
+		function sighted(id: string, account: Account, objectId: unknown): void {
+			const save = account.save!;
+			const pilot = pilots.get(id);
+			const object = pilot?.system?.objects.find((object) => object.id === objectId);
+			if (!pilot?.system || pilot.ship.landed || !object) return;
+			const { system } = pilot;
+			const wants = (mission: Mission) =>
+				sightsLeft(mission).some((stop) => stop.system === system.id && stop.object === object.id);
+			if (!save.missions.some(wants) || !due(account, 'sight', SIGHT_GAP)) return;
+			const notes: string[] = [];
+			const missions = save.missions.map((mission) => {
+				if (!wants(mission)) return mission;
+				const after = sightSeen(mission, object.id);
+				const all = after.tour!.stops.length;
+				const count = all - sightsLeft(after).length;
+				notes.push(`${pick(Math.random, remarksOn(object))} ${count} of ${all} sights`);
+				if (!sightsLeft(after).length && after.arrived) notes.push(after.arrived);
+				return after;
+			});
+			keep(id, account, { ...save, missions });
 			tell(id, { done: [], failed: [], notes });
 		}
 
@@ -2188,7 +2236,12 @@ export const orbitalVelocity = {
 					if ('searched' in update) return searchedShip(id, account, update);
 					if ('hunter' in update) return hunterDone(id, account, update.hunter);
 					if ('blown' in update) return blown(id, account);
-					if ('fought' in update) return fought(id, account);
+					if ('fought' in update) {
+						fought(id, account);
+						return annoyed(id, account, 'fight');
+					}
+					if ('bumped' in update) return annoyed(id, account, 'hull');
+					if ('sight' in update) return sighted(id, account, update.sight);
 					return abandon(id, account, update.abandon);
 				}
 				const system = findSystem(update.system);

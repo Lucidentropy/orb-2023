@@ -141,6 +141,7 @@
 		FireMode,
 		LinearColor,
 		MarketPrice,
+		Mission,
 		MissionNews,
 		MissionOffer,
 		ObjectOrbit,
@@ -303,6 +304,7 @@
 		shortWith
 	} from '$lib/data/orbitalVelocity/missions';
 	import { VOLATILE_BLAST } from '$lib/data/orbitalVelocity/cargoTraits';
+	import { minds, sightsLeft, TOURS } from '$lib/data/orbitalVelocity/tours';
 	import { checkedPrices, formatCredits, GOOD_IDS, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { holdEvents } from '$lib/data/orbitalVelocity/systemEvents';
@@ -2682,34 +2684,60 @@
 		};
 	}
 
-	/** When the server was last told about a fight or a blast that missions go by, in ms. */
-	let toldOf = { fought: -Infinity, blown: -Infinity };
+	/** When the server was last told about a fight, a blast or a knock that missions go by, in ms. */
+	let toldOf = { fought: -Infinity, blown: -Infinity, bumped: -Infinity };
 
 	/** Tells the server about something that happened to the missions, no more than once a second. */
-	function tellMissions(what: 'fought' | 'blown') {
+	function tellMissions(what: keyof typeof toldOf) {
 		const now = performance.now();
 		if (now - toldOf[what] < 1000) return;
 		toldOf[what] = now;
-		sendToServer(
-			what === 'blown' ? { type: 'mission', blown: true } : { type: 'mission', fought: true }
-		);
+		if (what === 'blown') sendToServer({ type: 'mission', blown: true });
+		else if (what === 'bumped') sendToServer({ type: 'mission', bumped: true });
+		else sendToServer({ type: 'mission', fought: true });
 	}
 
 	/** There was a shot between the own ship and another, which some passengers mind. */
 	function sawFight() {
-		if (holdings.missions.some(({ loaded, calm, disturbed }) => loaded && calm && !disturbed))
-			tellMissions('fought');
+		const upset = (mission: Mission) =>
+			(mission.loaded && mission.calm && !mission.disturbed) || minds(mission, 'fight');
+		if (holdings.missions.some(upset)) tellMissions('fought');
 	}
 
 	/** The ship and its hull a moment ago, to notice damage by. */
 	let hullBefore = { shipClass: '', health: 0 };
 
-	/** Sets off volatile cargo once the hull takes damage, and takes a good part of the hull with it. */
+	/** The sight that tourists aboard are looking at, and for how many seconds. */
+	let viewing = { id: '', seconds: 0 };
+
+	/** Lets tourists look at a sight for as long as the ship is close to it, and tells the server once they have. */
+	function showSights(dt: number) {
+		const left = holdings.missions.flatMap(sightsLeft).filter((stop) => stop.system === system.id);
+		const sight =
+			!port &&
+			system.objects.find(
+				({ id, x, y, radius }) =>
+					left.some(({ object }) => object === id) &&
+					Math.hypot(x - me.x, y - me.y) < radius + TOURS.near
+			);
+		if (!sight) return void (viewing = { id: '', seconds: 0 });
+		if (viewing.id !== sight.id) {
+			viewing = { id: sight.id, seconds: 0 };
+			notify(`Your passengers are looking at ${sight.name}. Stay close for a few seconds`);
+		}
+		viewing.seconds += dt;
+		if (viewing.seconds < TOURS.seconds) return;
+		viewing.seconds -= 2;
+		sendToServer({ type: 'mission', sight: sight.id });
+	}
+
+	/** Sets off volatile cargo once the hull takes damage, and takes a good part of the hull with it. Tourists mind too. */
 	function checkCargo() {
 		const { shipClass } = ownShip;
 		const struck =
 			hullBefore.shipClass === shipClass && condition.health < hullBefore.health - 0.01;
 		if (struck && !port && !death) {
+			if (holdings.missions.some((mission) => minds(mission, 'hull'))) tellMissions('bumped');
 			const volatile = holdings.missions.some(
 				({ loaded, cargo }) => loaded && cargo?.kind === 'goods' && cargo.trait === 'volatile'
 			);
@@ -5478,11 +5506,13 @@
 	let trafficHere = new Set<string>();
 	/** What's in the Sandbox, as the server last said. */
 	let sandboxNow = $state.raw<ShownSandbox | null>(null);
-	/** The ports here that a mission wants the pilot at next. */
+	/** The ports and sights here that a mission wants the pilot at next. */
 	let jobPorts = $derived(
 		new Set(
 			holdings.missions.flatMap((mission) => {
 				const next = nextStep(mission);
+				const sights = sightsLeft(mission).filter((stop) => stop.system === system.id);
+				if (sights.length) return sights.map(({ object }) => object);
 				return next.system === system.id && next.port ? [next.port] : [];
 			})
 		)
@@ -6665,6 +6695,7 @@
 			return;
 		}
 		checkCargo();
+		if (!condition.derelict) showSights(dt);
 		checkOwnShip(time.now(), dt);
 		if (condition.derelict) {
 			// Nobody can fly it: it drifts and turns over.

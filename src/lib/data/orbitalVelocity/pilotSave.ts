@@ -10,6 +10,7 @@ import type {
 	MissionPatrol,
 	MissionShips,
 	MissionSource,
+	MissionTour,
 	PilotRecord,
 	PilotSave,
 	QuestFlight,
@@ -18,7 +19,8 @@ import type {
 	ShipClassId,
 	ShipStats,
 	Spare,
-	StoredShip
+	StoredShip,
+	TourComplaint
 } from '$lib/types/orbitalVelocity';
 import { NEW_CREW, readCrew } from './crew';
 import { FLEET, readShipName, withStored } from './hangar';
@@ -48,6 +50,7 @@ import { readSentence } from './prison';
 import { readEvents, readMissionEvents } from './storyEvents';
 import { readSpares, readStorage, storeRemoved } from './spares';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
+import { COMPLAINTS } from './tours';
 import { portNamed } from './tribute';
 import { surveyedPlanet } from './survey';
 import { findSystem, STARTING_SYSTEM } from './systems';
@@ -272,6 +275,13 @@ function readPatrol(value: unknown): MissionPatrol | null {
 	return searches ? { system: value.system, searches } : null;
 }
 
+function readTour(value: unknown): MissionTour | null {
+	if (!isObject(value) || !Array.isArray(value.stops)) return null;
+	const stops = value.stops.flatMap((stop) => readScan(stop) ?? []);
+	const days = wholeTons(value.days);
+	return stops.length && days ? { stops, tip: wholeTons(value.tip), days } : null;
+}
+
 function readFavor(value: unknown): Mission['favor'] {
 	if (!isObject(value) || typeof value.faction !== 'string') return null;
 	const amount = number(value.amount);
@@ -280,6 +290,7 @@ function readFavor(value: unknown): Mission['favor'] {
 		: null;
 }
 
+const COMPLAINT_IDS = Object.keys(COMPLAINTS) as TourComplaint[];
 const SOURCES: MissionSource[] = ['board', 'bar', 'ship', 'boarding', 'capture'];
 
 /**
@@ -316,6 +327,7 @@ export function readMissionParts(value: unknown): Mission[] {
 	const events = readMissionEvents(value.events);
 	const lends = readLent(value.lends);
 	const patrol = readPatrol(value.patrol);
+	const tour = readTour(value.tour);
 	const mission: Mission = {
 		id,
 		kind: Object.hasOwn(MISSION_KINDS, String(value.kind))
@@ -342,6 +354,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		hunter: readSquad(value.hunter),
 		scan: readScan(value.scan),
 		...(patrol ? { patrol } : {}),
+		...(tour ? { tour } : {}),
 		pay: Math.max(0, Math.round(pay)),
 		favor: readFavor(value.favor),
 		...(isLicense(value.license) ? { license: value.license } : {}),
@@ -360,6 +373,13 @@ export function readMissionParts(value: unknown): Mission[] {
 			? { searched: value.searched.filter((id): id is string => typeof id === 'string') }
 			: {}),
 		...(value.patrolDone === true ? { patrolDone: true } : {}),
+		...(tour && wholeTons(value.homeBy) ? { homeBy: wholeTons(value.homeBy) } : {}),
+		...(tour && Array.isArray(value.seen)
+			? { seen: value.seen.filter((id): id is string => typeof id === 'string') }
+			: {}),
+		...(tour && Array.isArray(value.complaints)
+			? { complaints: COMPLAINT_IDS.filter((id) => (value.complaints as unknown[]).includes(id)) }
+			: {}),
 		hunterDone: value.hunterDone === true,
 		...(wholeTons(value.seconds) ? { secondsLeft: wholeTons(value.secondsLeft) } : {}),
 		...(value.disturbed === true ? { disturbed: true } : {})

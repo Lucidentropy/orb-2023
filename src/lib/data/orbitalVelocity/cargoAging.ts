@@ -2,14 +2,29 @@ import type { GoodId, Mission, PilotSave } from '$lib/types/orbitalVelocity';
 import { mixedAge, tonsNextDay } from './cargoTraits';
 import { GOODS } from './goods';
 import { cargoText, roomFor } from './missions';
+import { complain, COMPLAINTS, minds } from './tours';
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
-/** What a day does to the hold: goods get older and may turn, and mission cargo grows or shrinks. */
+/** What a day does to what's aboard: goods get older and may turn, mission cargo grows or shrinks, and tourists get tired of waiting. */
 export function dayAboard(save: PilotSave): { save: PilotSave; notes: string[] } {
 	const goods = goodsAged(save);
 	const missions = missionsAged(goods.save);
-	return { save: missions.save, notes: [...goods.notes, ...missions.notes] };
+	const tours = toursAged(missions.save);
+	return { save: tours.save, notes: [...goods.notes, ...missions.notes, ...tours.notes] };
+}
+
+function toursAged(save: PilotSave): { save: PilotSave; notes: string[] } {
+	const late = (mission: Mission) =>
+		minds(mission, 'late') && save.day > (mission.homeBy ?? Infinity);
+	if (!save.missions.some(late)) return { save, notes: [] };
+	const missions = save.missions.map((mission) =>
+		late(mission) ? complain(mission, 'late') : mission
+	);
+	return {
+		save: { ...save, missions },
+		notes: [`${COMPLAINTS.late.said} The tip just got smaller.`]
+	};
 }
 
 function goodsAged(save: PilotSave): { save: PilotSave; notes: string[] } {

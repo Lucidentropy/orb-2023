@@ -93,6 +93,7 @@ const carries = (trait: CargoTrait) => (offer: MissionOffer) =>
 
 const SPECIAL_KINDS: Partial<Record<RandomMission, (offer: MissionOffer) => boolean>> = {
 	scientists: ({ calm }) => !!calm,
+	tour: ({ tour }) => !!tour,
 	breeds: carries('breeds'),
 	melts: carries('melts'),
 	volatile: carries('volatile'),

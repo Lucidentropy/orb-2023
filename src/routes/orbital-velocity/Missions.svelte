@@ -54,6 +54,7 @@
 		service: 'standing',
 		survey: 'survey',
 		patrol: 'contraband',
+		tour: 'passengers',
 		story: 'notes'
 	};
 	const KINDS = Object.keys(ICONS);
@@ -62,6 +63,7 @@
 		'Destroy',
 		'Board',
 		'Patrol',
+		'Sights',
 		'Pick up at',
 		'Goes to',
 		'Paid at',

@@ -35,6 +35,7 @@ import { canSurvey, PLANET_CLASSES, planetClassOf, SURVEY, surveyPay } from './s
 import { hasClass } from './systemClasses';
 import { findSystem, pathBetween, systemsWithin } from './systems';
 import { HOME_SYSTEM } from './systems/home';
+import { COMPLAINTS, sightAt, sightsLeft, tipOf } from './tours';
 
 /**
  * How missions work, after the `mïsn` resource in the EV Nova Bible: where one is offered, where it
@@ -79,6 +80,7 @@ export const MISSION_KINDS: Record<MissionKind, string> = {
 	capture: 'Capture',
 	survey: 'Survey',
 	patrol: 'Patrol',
+	tour: 'Sightseeing',
 	story: 'Story',
 	project: 'Community goal'
 };
@@ -315,7 +317,7 @@ function delivery({ random, id, system, port, places, sizeClass, work }: ClassBo
 }
 
 /** What a group of passengers adds to the pay for every jump. */
-const faresFor = (count: number) => MISSIONS.perPassenger * count ** MISSIONS.groupFare;
+export const faresFor = (count: number) => MISSIONS.perPassenger * count ** MISSIONS.groupFare;
 
 function passengers({ random, id, system, port, places, sizeClass, work }: ClassBoard): MissionOffer | null {
 	if (!places.length) return null;
@@ -580,6 +582,7 @@ export function stillThere(mission: MissionOffer): boolean {
 	if (mission.back && !portAt(mission.back)) return false;
 	if (mission.scan && !planetAt(mission.scan)) return false;
 	if (mission.patrol && !findSystem(mission.patrol.system)) return false;
+	if (mission.tour && !mission.tour.stops.every(sightAt)) return false;
 	return !mission.ships || !!findSystem(mission.ships.system);
 }
 
@@ -767,13 +770,14 @@ export const taken = (offer: MissionOffer, day: number): Mission => ({
 	shipsDone: false,
 	scanDone: false,
 	hunterDone: false,
-	...(offer.seconds ? { secondsLeft: offer.seconds } : {})
+	...(offer.seconds ? { secondsLeft: offer.seconds } : {}),
+	...(offer.tour ? { homeBy: day + offer.tour.days } : {})
 });
 
 /** The share of the pay that a timed delivery still gets when it's late. */
 export const LATE_PAY = 0.4;
 
-/** A finished mission with its pay as it turned out: less if its time ran out, more if its passengers had a quiet trip. */
+/** A finished mission with its pay as it turned out: less if its time ran out, more if its passengers had a quiet trip or left a tip. */
 function asPaid(mission: Mission): { mission: Mission; notes: string[] } {
 	if (mission.seconds && !mission.secondsLeft)
 		return {
@@ -785,6 +789,18 @@ function asPaid(mission: Mission): { mission: Mission; notes: string[] } {
 			mission: { ...mission, pay: mission.pay + mission.calm },
 			notes: [`Nobody got shot at, so they paid ${formatCredits(mission.calm)} more.`]
 		};
+	if (mission.tour) {
+		const tip = tipOf(mission);
+		const about = new Intl.ListFormat('en-GB').format(
+			(mission.complaints ?? []).map((what) => COMPLAINTS[what].name)
+		);
+		const note = !about
+			? `Not one complaint. They left a tip of ${formatCredits(tip)}.`
+			: tip
+				? `They’re still going on about ${about}, but they left a tip of ${formatCredits(tip)}.`
+				: `They complained about ${about}, and nobody left a tip.`;
+		return { mission: { ...mission, pay: mission.pay + tip }, notes: [note] };
+	}
 	return { mission, notes: [] };
 }
 
@@ -834,6 +850,7 @@ export function landWith(
 		(!next.ships || next.shipsDone) &&
 		(!next.scan || next.scanDone) &&
 		(!next.patrol || next.patrolDone) &&
+		!sightsLeft(next).length &&
 		(!cargo || cargo.pickup === 'start' || next.loaded);
 	if (!ready || !samePlace(end, at)) return { mission: next, done: false, notes };
 	const paid = asPaid(next);
@@ -870,6 +887,12 @@ export function shipSearched(
 	return { mission: next, done: found && !endOf(next) };
 }
 
+/** A tour once its passengers have had a good look at a sight. */
+export const sightSeen = (mission: Mission, object: string): Mission => ({
+	...mission,
+	seen: [...(mission.seen ?? []), object]
+});
+
 /** What a mission wants done next, and where. */
 export function nextStep(mission: Mission): { text: string; system: string | null; port: string | null } {
 	const { ships, cargo } = mission;
@@ -903,6 +926,13 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 			port: null
 		};
 	}
+	const [sight] = sightsLeft(mission);
+	if (sight)
+		return {
+			text: `Show your passengers ${sightAt(sight)?.name ?? 'the sights'} in the ${findSystem(sight.system)?.name ?? 'lost'} system`,
+			system: sight.system,
+			port: null
+		};
 	const going = mission.to && !mission.visited;
 	const place = going ? mission.to : endOf(mission);
 	const there = portAt(place);
@@ -925,9 +955,16 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 }
 
 /** The systems an offer would send the pilot to, for the map. */
-export const systemsOf = ({ to, back, ships, scan, patrol }: MissionOffer): string[] => [
+export const systemsOf = ({ to, back, ships, scan, patrol, tour }: MissionOffer): string[] => [
 	...new Set(
-		[ships?.system, scan?.system, patrol?.system, to?.system, back?.system].filter((id): id is string => !!id)
+		[
+			ships?.system,
+			scan?.system,
+			patrol?.system,
+			...(tour?.stops ?? []).map(({ system }) => system),
+			to?.system,
+			back?.system
+		].filter((id): id is string => !!id)
 	)
 ];
 
@@ -938,7 +975,7 @@ const whereOf = (place: MissionPlace | null) => {
 
 /** A mission's details as rows of a label and a value, for the windows that show one. */
 export function factsOf(mission: MissionOffer | Mission, day: number): [string, string][] {
-	const { to, back, cargo, ships, hunter, favor, project, patrol, lends } = mission;
+	const { to, back, cargo, ships, hunter, favor, project, patrol, tour, lends } = mission;
 	const facts: [string, string][] = [];
 	if (ships)
 		facts.push([
@@ -947,6 +984,8 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 		]);
 	if (patrol)
 		facts.push(['Patrol', `${findSystem(patrol.system)?.name ?? 'An unknown'} system`]);
+	if (tour)
+		facts.push(['Sights', tour.stops.map((stop) => sightAt(stop)?.name ?? 'Unknown').join(', ')]);
 	if (lends) facts.push(['You fly', `${SHIPS[lends.shipClass].name}, only for this`]);
 	if (to) facts.push([cargo?.pickup === 'travel' ? 'Pick up at' : 'Goes to', whereOf(to)]);
 	if (back) facts.push(['Paid at', whereOf(back)]);
@@ -968,6 +1007,14 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 				? 'There was a fight, so no extra'
 				: `+${formatCredits(mission.calm)}`
 		]);
+	if (tour) {
+		const taken = 'loaded' in mission ? mission : null;
+		const about = (taken?.complaints ?? []).map((what) => COMPLAINTS[what].name);
+		facts.push(['Tip', `${taken ? '' : 'Up to '}${formatCredits(tipOf(taken ?? { tour }))}`]);
+		if (taken) facts.push(['Complaints', about.length ? capital(about.join(', ')) : 'None so far']);
+		const left = taken?.homeBy === undefined ? tour.days : taken.homeBy - day;
+		facts.push(['Expected back', left < 0 ? 'Overdue' : left ? `In ${days(left)}` : 'Today']);
+	}
 	if (mission.seconds) {
 		const left = 'secondsLeft' in mission ? (mission.secondsLeft ?? 0) : mission.seconds;
 		facts.push(['Time', left ? `${clockText(left)}${'loaded' in mission ? ' left' : ''}` : 'Up']);
