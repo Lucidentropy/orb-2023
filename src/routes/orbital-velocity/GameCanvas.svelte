@@ -8613,7 +8613,8 @@
 									press(() => (panel = null));
 								},
 								cycling,
-								oncycle: setCycling
+								oncycle: setCycling,
+								specials: rights.admin
 							}}
 						/>
 					{/snippet}

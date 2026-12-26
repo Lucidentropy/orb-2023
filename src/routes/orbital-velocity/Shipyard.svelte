@@ -15,10 +15,16 @@
 		/** Whether Space fires every weapon in the game in turn, one each time it's held. */
 		cycling: boolean;
 		oncycle: (on: boolean) => void;
+		/** Whether they may show the special ships too. */
+		specials: boolean;
 	}
 
 	/** Which ships were shown last, kept while the window is closed. */
-	const last = $state<{ tests: boolean; kind: ShipPathId | 'all' }>({ tests: true, kind: 'all' });
+	const last = $state<{ tests: boolean; kind: ShipPathId | 'all'; specials: boolean }>({
+		tests: true,
+		kind: 'all',
+		specials: false
+	});
 </script>
 
 <script lang="ts">
@@ -132,9 +138,13 @@
 	/** The classes yards in this system build, unless that's all of them. */
 	let builds = $derived(port && classesNamed(systemOf(port), 'ships'));
 	let sold = $derived(
-		(port ? every.filter((ship) => sellsShip(port, ship, holdings.day)) : every).toSorted(
-			(a, b) => shipPrice(a.id) - shipPrice(b.id)
-		)
+		every
+			.filter((ship) =>
+				port
+					? sellsShip(port, ship, holdings.day)
+					: !ship.special || (tests?.specials && last.specials)
+			)
+			.toSorted((a, b) => shipPrice(a.id) - shipPrice(b.id))
 	);
 	let makers = $derived([...new Set(sold.map(({ maker }) => maker))]);
 
@@ -143,6 +153,11 @@
 	let classes = $derived(
 		tests && last.tests ? TEST_SHIPS.map(({ shipClass }) => shipClass) : sold.map(({ id }) => id)
 	);
+	function showSpecials(on: boolean) {
+		last.specials = on;
+		if (on) last.tests = false;
+		if (from && !makers.includes(from)) from = null;
+	}
 	/** The kinds of ship there are to pick from here. */
 	let kinds = $derived(
 		SHIP_PATHS.filter(({ id }) => classes.some((ship) => SHIP_KINDS[ship].includes(id)))
@@ -451,6 +466,14 @@
 							]}
 							value={kind}
 							onpick={(id) => (last.kind = id)}
+						/>
+					{/if}
+					{#if tests?.specials}
+						<Toggle
+							kind="switch"
+							label="Special ships"
+							checked={last.specials && !tested}
+							onchange={showSpecials}
 						/>
 					{/if}
 				</div>
