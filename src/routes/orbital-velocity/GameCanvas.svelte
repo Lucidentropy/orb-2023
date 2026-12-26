@@ -719,7 +719,6 @@
 		| 'how-to-play'
 		| 'options'
 		| 'changes'
-		| 'interface'
 		| 'server-status'
 		| 'codex'
 		| 'ships'
@@ -6594,7 +6593,6 @@
 				...(rights.play ? [{ label: 'Codex', ...pageItem('codex') }] : [])
 			]
 		},
-		...(rights.admin ? [{ label: 'Interface', ...pageItem('interface') }] : []),
 		...(rights.admin ? [{ label: 'Server status', ...pageItem('server-status') }] : []),
 		...(rights.admin && account && !started
 			? [{ label: 'New player start', action: ontrial }]
@@ -6615,7 +6613,6 @@
 
 	/** Whether this visitor may open a screen. The Codex would spoil the game for those who can't play yet. */
 	function mayOpen(screen: Screen): boolean {
-		if (screen === 'interface') return rights.admin;
 		if (screen === 'server-status') return rights.admin;
 		return rights.play || screen !== 'codex';
 	}
@@ -8437,12 +8434,6 @@
 			<Late load={SCREENS.changes} onclose={() => press(() => togglePanel('changes'))}>
 				{#snippet children(ChangeLog)}
 					<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
-				{/snippet}
-			</Late>
-		{:else if panel === 'interface'}
-			<Late load={TOOLS.interface} onclose={() => press(() => togglePanel('interface'))}>
-				{#snippet children(InterfaceGuide)}
-					<InterfaceGuide onclose={() => press(() => togglePanel('interface'))} />
 				{/snippet}
 			</Late>
 		{:else if panel === 'server-status'}

@@ -124,7 +124,6 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | The look of everything that opens over the game | `src/routes/orbital-velocity/gameUi.css` |
 | Server status screen (admins) and what it asks the server for | `src/routes/orbital-velocity/ServerStatus.svelte`, `src/lib/server/games/ovStatus.ts` |
 | Interface guidelines, and the components they describe | `docs/orbital-velocity-interface.md`, `src/routes/orbital-velocity/ui/` |
-| Interface screen: every part side by side, with the tokens adjustable (title screen, dev server only) | `src/routes/orbital-velocity/InterfaceGuide.svelte` |
 | Centered window for game menus | `src/routes/orbital-velocity/ui/GameWindow.svelte` |
 | Sidebar for the tuning tools | `src/routes/orbital-velocity/ui/TunePanel.svelte` |
 | How rocks break | `src/routes/orbital-velocity/rockPieces.ts`, `ROCK_BREAKUP` in `asteroids.ts` |

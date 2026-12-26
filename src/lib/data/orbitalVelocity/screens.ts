@@ -9,7 +9,6 @@ export const SCREENS = [
 	'helmets',
 	'codex',
 	'changes',
-	'interface',
 	'server-status'
 ] as const;
 

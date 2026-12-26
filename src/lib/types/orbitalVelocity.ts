@@ -2286,7 +2286,7 @@ export interface OvRights {
 	test: boolean;
 	/** Saving new content, such as star systems. */
 	create: boolean;
-	/** Admin views, such as each ship's purpose and the interface guide. */
+	/** Admin views, such as each ship's purpose. */
 	admin: boolean;
 	/** The editors, which write the game's source files, so only on the dev machine. */
 	edit: boolean;

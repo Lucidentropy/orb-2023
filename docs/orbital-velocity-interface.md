@@ -11,7 +11,6 @@ The code it describes:
 | Flight instruments | `src/routes/orbital-velocity/hud.ts`, `radar.ts` |
 | Event and comm boxes | `src/routes/orbital-velocity/messages.ts` |
 | Title screen | `src/routes/orbital-velocity/MainMenu.svelte` |
-| Every part side by side, with the tokens adjustable | `src/routes/orbital-velocity/InterfaceGuide.svelte`: Interface on the title screen, on the dev server |
 
 ## Identity
 
@@ -32,7 +31,7 @@ The name is written "Orbital Velocity", or "OV" in notes. In the wordmark, ORBIT
 
 The palette is the site's default blue, fixed, so the site's themes stop at the game's edge. All of it is set on `.game-ui`.
 
-Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-highlight`, and the window and instrument surfaces from `--orb-bg-deep`, so changing either one changes the whole game. The Interface screen changes any token live and lists what to copy into `gameUi.css`.
+Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-highlight`, and the window and instrument surfaces from `--orb-bg-deep`, so changing either one changes the whole game.
 
 | Role | Token | Value | Tailwind |
 | --- | --- | --- | --- |
@@ -273,6 +272,6 @@ The site's classes (`btn-*`, `tab`, `field-*`, `badge-*`, `orb-card`) and `Modal
 ## Adding to it
 
 1. Look for a component, then a class, before writing anything new.
-2. A new pattern goes in `gameUi.css` or `ui/`, built from the tokens, into the tables above and onto the Interface screen.
+2. A new pattern goes in `gameUi.css` or `ui/`, built from the tokens, and into the tables above.
 3. A new token needs a reason that the existing ones can't cover. Sizes and gaps stay on the 4px grid, and controls on the two heights.
 4. Something drawn on the canvas uses the same colors, font and box as the HUD (`hud.ts`), so the two layers look like one.
