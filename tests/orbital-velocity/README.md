@@ -55,6 +55,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `beacons.mjs`     | Message beacons: allowed text, limits, storage, who can remove one, who sees them and reading them out            |
 | `projects.mjs`    | Derelict stations, deliveries from different pilots adding up, what opens after the last one, and saving them      |
 | `questShip.mjs`   | Borrowed ships: what waits with the pilot’s own, getting it back, losing the borrowed one and leaving the game      |
+| `prison.mjs`      | The prison colony: who gets arrested, that everyone gets out, the ways to leave, and what’s closed to them meanwhile |
 | `events.mjs`      | Event dialogs: what each choice does, saving the ones still waiting, and missions that bring them up               |
 | `fishing.mjs`     | When a fishing line bites, clicks in time, early and late, how far it reaches, and space fish in the hold          |
 

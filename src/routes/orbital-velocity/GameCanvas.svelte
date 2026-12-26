@@ -588,7 +588,35 @@
 		crew: saved.crew,
 		mail: saved.mail,
 		events: saved.events,
+		sentence: saved.sentence,
 		escorts: saved.escorts ?? []
+	});
+	/** Their sentence as the prison colony shows it. Going in and coming out wait until the view is black. */
+	let locked = $state.raw(saved.sentence);
+	let blackout = $state(false);
+	/** Milliseconds it takes to go black, and to stay that way. */
+	const BLACKOUT = { fade: 1400, hold: 900 };
+
+	/** Goes black, moves the pilot, and clears again. */
+	async function moveInTheDark() {
+		const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+		blackout = true;
+		await wait(isCalm() ? 0 : BLACKOUT.fade);
+		panel = null;
+		mapOpen = false;
+		refused = '';
+		portView = 'port';
+		locked = holdings.sentence;
+		await wait(BLACKOUT.hold);
+		blackout = false;
+		focusGame();
+	}
+
+	$effect(() => {
+		const { sentence } = holdings;
+		if (blackout) return;
+		if (!sentence !== !locked) untrack(() => void moveInTheDark());
+		else locked = sentence;
 	});
 	/** The event the pilot is being asked about, until they've answered it. */
 	let eventOpen = $state<StoryEventId | null>(null);
@@ -3781,6 +3809,7 @@
 				crew,
 				mail,
 				events: waiting,
+				sentence,
 				escorts: carriers
 			} = data;
 			const had = holdings.deeds;
@@ -3813,6 +3842,7 @@
 				crew,
 				mail,
 				events: waiting,
+				sentence,
 				escorts: carriers
 			};
 		} else if (data.type === 'online') online = data.pilots;
@@ -5947,7 +5977,8 @@
 			!port &&
 			(combat.squadsOut > 0 ||
 				inReach().some(([id]) => combat.isHostile(id) && !combat.downOf(id)));
-		if (next && (intro || menuOpen || death || inHyperspace || talking || fighting)) return;
+		if (next && (intro || menuOpen || death || inHyperspace || talking || fighting || blackout))
+			return;
 		eventOpen = next;
 		eventRefused = '';
 	}
@@ -6060,6 +6091,7 @@
 		else if (casting) casting = false;
 		else if (localMapOpen) toggleLocalMap();
 		else if (!menuOpen && intro) openMenu();
+		else if (!menuOpen && locked) openMenu();
 		else if (!menuOpen && port && portView !== 'port') portView = 'port';
 		else if (!menuOpen && port) press(land);
 		else if (!menuOpen) openMenu();
@@ -6274,7 +6306,7 @@
 		};
 		if (!port) commands.tab = selectNext;
 		const action = commands[event.key.toLowerCase()];
-		if (!action) return false;
+		if (!action || (locked && !'ciuoh'.includes(event.key))) return false;
 		event.preventDefault();
 		if (!event.repeat) action();
 		return true;
@@ -8235,6 +8267,22 @@
 							{/snippet}
 						</Late>
 					{/if}
+				{:else if locked && !menuOpen}
+					{@const sentence = locked}
+					<Late load={SCREENS.prison}>
+						{#snippet children(PrisonScreen)}
+							<PrisonScreen
+								{sentence}
+								credits={holdings.credits}
+								star={system}
+								covered={!!panel || !!eventShown || blackout}
+								preview={drawPreview}
+								{refused}
+								onwork={(work) => ask({ type: 'prison', work })}
+								onleave={(leave) => ask({ type: 'prison', leave })}
+							/>
+						{/snippet}
+					</Late>
 				{:else if port && !menuOpen}
 					{@const here = port}
 					<Late load={SCREENS.port}>
@@ -8389,6 +8437,14 @@
 			</div>
 		{/key}
 	{/if}
+	<div
+		class={[
+			'pointer-events-none absolute inset-0 z-45 bg-black',
+			!isCalm() && 'transition-opacity duration-[1.4s]',
+			!blackout && 'opacity-0'
+		]}
+		aria-hidden="true"
+	></div>
 	{#if sandbox && !started}
 		<div class="absolute inset-0 z-10 flex items-center justify-center bg-black p-4">
 			{#if trouble}

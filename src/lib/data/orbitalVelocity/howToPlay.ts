@@ -128,7 +128,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Smuggling',
-				'Small arms and stimulants are worth the most and are illegal in most places. A patrol that scans you takes them, fines you and thinks less of you.'
+				'Small arms and stimulants are worth the most and are illegal in most places. A patrol that scans you takes them, fines you and thinks less of you. Once a faction thinks badly enough of you, its ports look through your hold when you land, and being caught there gets you locked up until you’ve worked it off or paid.'
 			],
 			[
 				'Goods that don’t keep',

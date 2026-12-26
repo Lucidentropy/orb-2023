@@ -102,6 +102,15 @@ import {
 	ownShipNote,
 	questOver
 } from '$lib/data/orbitalVelocity/questShip';
+import {
+	caughtWith,
+	escaped,
+	finePaid,
+	isHeld,
+	isPrisonJob,
+	PRISON,
+	PRISON_JOBS
+} from '$lib/data/orbitalVelocity/prison';
 import { changeSpares, readSpareChange, removedNote } from '$lib/data/orbitalVelocity/spares';
 import {
 	afterPaying,
@@ -124,7 +133,12 @@ import { cratesOf, bootyOf, PLUNDER, spillOf } from '$lib/data/orbitalVelocity/p
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
-import { answered, withEvent, withMissionEvents } from '$lib/data/orbitalVelocity/storyEvents';
+import {
+	afterShift,
+	answered,
+	withEvent,
+	withMissionEvents
+} from '$lib/data/orbitalVelocity/storyEvents';
 import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { isTrader, Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
@@ -631,6 +645,7 @@ export const orbitalVelocity = {
 			crew,
 			mail,
 			events,
+			sentence,
 			escorts
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
@@ -662,6 +677,7 @@ export const orbitalVelocity = {
 			crew,
 			mail,
 			events,
+			sentence,
 			escorts
 		});
 
@@ -972,7 +988,7 @@ export const orbitalVelocity = {
 			if (!passed) return;
 			account.clockedAt += passed * 1000;
 			const { save } = account;
-			if (!save?.missions.some(({ secondsLeft }) => secondsLeft)) return;
+			if (!save?.missions.some(({ secondsLeft }) => secondsLeft) || isHeld(save)) return;
 			if (!pilots.has(id) || !room.players.get(id)?.connected) return;
 			const late: Mission[] = [];
 			const missions = save.missions.map((mission) => {
@@ -1017,8 +1033,21 @@ export const orbitalVelocity = {
 			tell(id, { done: [], failed: [], notes });
 		}
 
+		/** A pilot's save once customs has been through their hold, which gets some arrested. */
+		function throughCustoms(save: PilotSave, pilot: Pilot): PilotSave {
+			const port = portOf(pilot);
+			const found = port ? caughtWith(save, port) : [];
+			if (!port || !found.length || isHeld(save)) return save;
+			const cargo = { ...save.cargo };
+			for (const good of found) delete cargo[good];
+			const goods = new Intl.ListFormat('en-GB').format(
+				found.map((good) => `${save.cargo[good]} t of ${GOODS[good].name.toLowerCase()}`)
+			);
+			return withEvent({ ...save, cargo }, 'arrested-contraband', { port: port.name, goods });
+		}
+
 		/** Moves on the missions that go to the port a pilot has landed at, and pays for the ones that end there. */
-		function arrive(id: string, account: Account, pilot: Pilot): void {
+		function arrive(id: string, account: Account, pilot: Pilot, flewIn: boolean): void {
 			const save = account.save!;
 			const at = { system: pilot.system?.id ?? '', port: pilot.ship.landed ?? '' };
 			const news: MissionNews = { done: [], failed: [], notes: [] };
@@ -1041,7 +1070,8 @@ export const orbitalVelocity = {
 					: missions.map((other) => (other.id === mission.id ? after.mission : other));
 			}
 			const there = withMissionEvents({ ...save, missions }, reached, 'arrived');
-			keep(id, account, settle(there, news, true));
+			const settled = settle(there, news, true);
+			keep(id, account, flewIn ? throughCustoms(settled, pilot) : settled);
 			for (const { project } of news.done)
 				if (project) news.notes.push(contribute(id, account, project));
 			tell(id, news);
@@ -1792,6 +1822,23 @@ export const orbitalVelocity = {
 			keep(id, account, after);
 		}
 
+		/** Counts a shift at the prison colony, or lets the pilot out if they can leave that way. */
+		function prison(id: string, account: Account, update: Record<string, unknown>): void {
+			const save = account.save!;
+			if (!save.sentence) return;
+			if ('work' in update) {
+				if (!isPrisonJob(update.work)) return;
+				const shift = PRISON_JOBS[update.work].seconds * 1000 * PRISON.slack;
+				if (!due(account, 'prison', shift)) return refuse(id, 'That shift isn’t over yet');
+				return keep(id, account, afterShift(save, update.work));
+			}
+			if (update.leave !== 'fine' && update.leave !== 'cart') return;
+			const paying = update.leave === 'fine';
+			const after = paying ? finePaid(save) : escaped(save);
+			if (typeof after === 'string') return refuse(id, after);
+			keep(id, account, withEvent(after, paying ? 'fine-paid' : 'escaped'));
+		}
+
 		function gift({ id, rights }: GamePlayer, account: Account, from: unknown): void {
 			if ((from !== 'admin' && from !== 'test') || !rights.includes(from)) return;
 			const save = account.save!;
@@ -2014,6 +2061,12 @@ export const orbitalVelocity = {
 				}
 				if (update.type === 'flag') return raiseFlag(player.id, account);
 				if (update.type === 'who') return room.send(player.id, online());
+				if (update.type === 'event') return answerEvent(player.id, account, update);
+				if (update.type === 'prison') return prison(player.id, account, update);
+				if (isHeld(account.save)) {
+					if (update.type !== 'ship') return refuse(player.id, 'Not while you’re locked up');
+					if ((update.landed ?? null) !== account.save.landed) return;
+				}
 				if (update.type === 'market') {
 					const pilot = pilots.get(player.id);
 					return pilot && sendPort(player.id, account, pilot);
@@ -2023,7 +2076,6 @@ export const orbitalVelocity = {
 				if (update.type === 'escort') return escort(player.id, account, update);
 				if (update.type === 'crew') return crews.handle(player.id, update);
 				if (update.type === 'mail') return readLetter(player.id, account, update.read);
-				if (update.type === 'event') return answerEvent(player.id, account, update);
 				if (update.type === 'gift') return gift(player, account, update.from);
 				if (update.type === 'reset-standing') return resetStanding(player, account);
 				if (update.type === 'survey') return survey(player.id, account, update.object);
@@ -2127,7 +2179,7 @@ export const orbitalVelocity = {
 						});
 				}
 				if (ship.landed && (ship.landed !== previous?.ship.landed || system !== previous.system))
-					arrive(player.id, account, pilot);
+					arrive(player.id, account, pilot, !!previous && !previous.ship.landed);
 			},
 			tick() {
 				moveTraffic();

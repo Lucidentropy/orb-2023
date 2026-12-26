@@ -178,6 +178,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | Screens that are downloaded when they're needed | `src/routes/orbital-velocity/screens.ts`, `ui/Late.svelte` |
 | Saved pilots | `src/lib/data/orbitalVelocity/pilotSave.ts`, `src/lib/server/games/saves.ts` |
 | Ships that pilots only have for a while, with their own set aside | `src/lib/data/orbitalVelocity/questShip.ts` |
+| The prison colony: what gets a pilot arrested, the work there and the ways out | `src/lib/data/orbitalVelocity/prison.ts`, shown by `src/routes/orbital-velocity/PrisonScreen.svelte` |
 | The ships a pilot owns besides the one they fly: how many, and what can go over to another | `src/lib/data/orbitalVelocity/hangar.ts` |
 | Goods, which ports trade what at which level, and price rules | `src/lib/data/orbitalVelocity/goods.ts` |
 | Shared projects: derelict stations that everyone rebuilds, and the deliveries for them | `src/lib/data/orbitalVelocity/projects.ts`, `projectMissions.ts` |
@@ -772,6 +773,18 @@ A mission, or anything else on the server, can put a pilot in a ship that isn't 
 - **Getting out:** the pilot is in their own ship where they are. What they picked up comes along as far as it fits, spares first.
 - **Losing it** costs no fee. The mission fails, and the pilot respawns in their own ship.
 - **Leaving the game** calls the mission off, at no cost in standing, and puts the pilot back in their own ship at the port they last landed at in it. The server can't tell a closed game from a reload or a lost connection, so this happens once they've been gone for `QUEST_SHIP.awayMs` (3 minutes). `seenAt` is written with each save, and `backInGame` checks it, for the page and the server alike.
+
+## The prison colony
+
+A pilot who's arrested on landing reads why, clicks OK, and wakes up at Long Sunday, a penal colony with no way to undock (`prison.ts`, `PrisonScreen.svelte`). It isn't on the map or in any system. As far as the server is concerned the pilot is still landed where they were arrested, so their ship, cargo, escorts and missions wait there, no days go by and the clocks of timed deliveries stop.
+
+- **What gets a pilot arrested:** an event in `ARRESTS`, whose OK calls `lockUp`. There are two. `arrested-contraband` comes up on landing with goods that are illegal there, at a port of a lawful faction whose standing with the pilot is `PRISON.wanted` (−10) or worse (`caughtWith`). The goods are taken. It's skipped for pilots who are hostile there, as they paid to land, at ports that pay them tribute, in a borrowed ship, and when a game is only loaded in port. `arrested-crate` belongs to the `sealed-crate` story, a job from a bar that still pays afterwards.
+- **From another mission:** give the offer `events: { arrived: 'arrested-crate' }`, or an arrest of its own that's added to `ARRESTS`.
+- **The sentence** (`PilotSave.sentence`) is `PRISON.days` long, and only working takes days off. Each job in `PRISON_JOBS` takes some seconds and at least one day off, and costs nothing, so nobody can be stuck there. After each shift one of the `INCIDENTS` in `storyEvents.ts` lets the pilot pick between another day off and a favor.
+- **Ways out:** work it all off, pay `PRISON.fine` for each day left, or leave in the laundry cart with `PRISON.favors` favors. Working or paying makes up for up to `PRISON.forgiven` of bad standing with whoever locked them up. Escaping costs `PRISON.escape`.
+- **Server:** the browser sends `{ type: 'prison', work }` at the end of a shift, or `leave`. While a pilot is held (`isHeld`, from the arrest on) the server takes nothing else from them that has to do with the port or the ship, so leaving the game doesn't help either.
+- **The fade:** `moveInTheDark` in `GameCanvas.svelte` goes black before it swaps the screens, both ways.
+- **Trying it:** the arrests under Event dialog on the Sandbox's Scene tab, while landed.
 
 ## Size classes, special ships and fittings
 

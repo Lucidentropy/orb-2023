@@ -288,6 +288,9 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'mail'; read: LetterId }
 	/** Picks a choice of the event that's waiting for the pilot, by its place in the list. */
 	| { type: 'event'; answer: StoryEventId; choice: number }
+	/** At the prison colony: a shift the pilot has worked, or a way they want to leave. */
+	| { type: 'prison'; work: PrisonJobId }
+	| { type: 'prison'; leave: PrisonExit }
 	/** Asks who's playing and where they are. */
 	| { type: 'who' }
 	/** The pilot's ship sent out a radar ping. */
@@ -541,6 +544,7 @@ export type PilotHoldings = Pick<
 	| 'crew'
 	| 'mail'
 	| 'events'
+	| 'sentence'
 	| 'escorts'
 >;
 
@@ -2301,12 +2305,53 @@ export interface PilotSave {
 	mail: ReceivedLetter[];
 	/** What the pilot has yet to answer, the first one first. */
 	events: PendingEvent[];
+	/** Set while the pilot is locked up at the prison colony. */
+	sentence: Sentence | null;
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
 }
 
 /** Everything that can ask the pilot something. Each has an entry in `STORY_EVENTS`. */
-export type StoryEventId = 'sample-notice' | 'sample-choice' | 'sample-thanks';
+export type StoryEventId =
+	| 'sample-notice'
+	| 'sample-choice'
+	| 'sample-thanks'
+	| 'arrested-crate'
+	| 'arrested-contraband'
+	| 'prison-wrench'
+	| 'prison-tray'
+	| 'prison-letter'
+	| 'freed'
+	| 'fine-paid'
+	| 'escaped';
+
+/** What a pilot at the prison colony still has to do to get out. */
+export interface Sentence {
+	/** Who locked them up. */
+	faction: FactionId | null;
+	/** Days left, and how many it was. They only pass by working. */
+	days: number;
+	of: number;
+	/** How many people there owe the pilot one. */
+	favors: number;
+	shifts: number;
+}
+
+export type PrisonJobId = 'quarry' | 'laundry' | 'kitchen';
+
+/** Paying the rest of the sentence off, or going out with the laundry. */
+export type PrisonExit = 'fine' | 'cart';
+
+export interface PrisonJob {
+	name: string;
+	about: string;
+	/** Shown while the shift lasts. */
+	busy: string;
+	seconds: number;
+	/** The days it takes off, and the favors it's good for. */
+	days: number;
+	favors: number;
+}
 
 export interface StoryChoice {
 	label: string;

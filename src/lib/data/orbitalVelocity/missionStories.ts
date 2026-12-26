@@ -1,5 +1,6 @@
 import type { Random } from '$lib/orbitalVelocity/random';
 import type { MissionOffer, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import { portFaction } from './law';
 import { MISSIONS, offerOf, pick, placeAt, type Reach } from './missions';
 
 /** Where a story step is being offered, and what's around it. */
@@ -275,6 +276,38 @@ export const STORY_STEPS: StoryStep[] = [
 				pay: 14000,
 				license: 'gutter-pass',
 				jumps: where.jumps
+			});
+		}
+	},
+
+	// A crate that gets whoever delivers it arrested.
+	{
+		id: 'sealed-crate',
+		needs: [],
+		source: 'bar',
+		chance: 0.12,
+		offer({ random, system, port, places }) {
+			const lawful = places.filter(({ port }) => (portFaction(port) ?? 'pirates') !== 'pirates');
+			if (!port || !lawful.length) return null;
+			const to = pick(random, far(lawful, 1));
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'A sealed crate',
+				description: `“One crate to ${to.port.name}. It’s sealed, so you don’t have to wonder what’s in it, and I’d rather you didn’t. Come back here after and I’ll pay you. Whatever happens. That’s just a thing I say.”`,
+				arrived: `Customs has the crate now. Someone on ${port.name} still owes you for it.`,
+				done: '“You came back,” he says, and he sounds surprised. He pays all of it, and adds a bit for the jumpsuit.',
+				giver: {
+					name: 'A man with no luggage',
+					look: 'He has picked the seat nearest the door, and he’s wearing a coat indoors.'
+				},
+				from: placeAt({ system, port }),
+				to: placeAt(to),
+				back: placeAt({ system, port }),
+				cargo: { kind: 'goods', name: 'a sealed crate', tons: 1, pickup: 'start' },
+				events: { arrived: 'arrested-crate' },
+				pay: 15000 + to.jumps * MISSIONS.perJump,
+				jumps: to.jumps
 			});
 		}
 	}

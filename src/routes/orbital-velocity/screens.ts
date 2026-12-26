@@ -10,6 +10,7 @@ export const SCREENS = {
 	outfitter: () => import('./Outfitter.svelte'),
 	outfitting: () => import('./OutfitGuide.svelte'),
 	port: () => import('./PortScreen.svelte'),
+	prison: () => import('./PrisonScreen.svelte'),
 	ships: () => import('./ShipLineup.svelte'),
 	shipyard: () => import('./Shipyard.svelte'),
 	status: () => import('./ShipStatus.svelte')

@@ -3,12 +3,14 @@ import type {
 	MissionMoment,
 	PendingEvent,
 	PilotSave,
+	PrisonJobId,
 	StoryEvent,
 	StoryEventId
 } from '$lib/types/orbitalVelocity';
 import { formatCredits } from './goods';
 import { isObject } from './lookTuning';
 import { cargoText } from './missions';
+import { daysOff, lockUp, shiftWorked, withFavors } from './prison';
 
 const LOAN = 500;
 
@@ -51,8 +53,111 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 		kicker: 'Sample event',
 		text: ['They count it twice, nod, and go to settle up.'],
 		choices: [{ label: 'OK' }]
+	},
+	'arrested-crate': {
+		title: 'You’re under arrest',
+		kicker: 'Customs',
+		text: [
+			'Customs is waiting on the pad, and they open the sealed crate before you’ve shut the engines down. There’s another sealed crate inside. They don’t like that at all.',
+			'“Anything you’d like to say?” You say it isn’t yours. Everyone laughs, and somebody writes it on the wall under the others.'
+		],
+		choices: [{ label: 'OK', does: lockUp }]
+	},
+	'arrested-contraband': {
+		title: 'You’re under arrest',
+		kicker: 'Customs',
+		text: [
+			'The people who run {port} already had their eye on you, so customs looks through your hold as soon as you’re down. They find {goods}, and take it away.',
+			'You tell them it’s for personal use. They write that down very slowly.'
+		],
+		choices: [{ label: 'OK', does: lockUp }]
+	},
+	'prison-wrench': {
+		title: 'There’s a wrench in your bucket',
+		kicker: 'Long Sunday',
+		text: [
+			'It wasn’t there this morning. Two people are looking at you and whistling different tunes.'
+		],
+		choices: [
+			{ label: 'Hand it in', note: 'A day off', does: (save) => lessTime(save) },
+			{ label: 'Leave it where it is', note: 'Someone owes you a favor', does: owed }
+		]
+	},
+	'prison-tray': {
+		title: 'Somebody threw a tray',
+		kicker: 'Long Sunday',
+		text: [
+			'It hit the warden’s portrait square on the nose. The guard would like to know who has an arm like that. You saw the whole thing.'
+		],
+		choices: [
+			{ label: 'Say who it was', note: 'A day off', does: (save) => lessTime(save) },
+			{ label: 'Say it was the wind', note: 'Someone owes you a favor', does: owed }
+		]
+	},
+	'prison-letter': {
+		title: 'A guard needs help with a letter',
+		kicker: 'Long Sunday',
+		text: [
+			'It’s to someone in the kitchen at another colony. So far it says “Dear”, and he’s been at it since spring.'
+		],
+		choices: [
+			{ label: 'Write him a good one', note: 'A day off', does: (save) => lessTime(save) },
+			{
+				label: 'Write one and read it to the whole block',
+				note: 'Someone owes you a favor',
+				does: owed
+			}
+		]
+	},
+	freed: {
+		title: 'You’ve done your time',
+		kicker: 'Released',
+		text: [
+			'They give you back your boots, and a pair that isn’t yours. A transport drops you off beside your ship.',
+			'Whoever locked you up thinks a little better of you now.'
+		],
+		choices: [{ label: 'OK' }]
+	},
+	'fine-paid': {
+		title: 'All paid up',
+		kicker: 'Released',
+		text: [
+			'The clerk counts it, stamps a form and stops calling you by a number. A transport drops you off beside your ship.'
+		],
+		choices: [{ label: 'OK' }]
+	},
+	escaped: {
+		title: 'Out with the laundry',
+		kicker: 'Escaped',
+		text: [
+			'Nobody looks twice at a cart of jumpsuits, even one that sneezes. You climb out a few hours later, folded, on the same dock as your ship.',
+			'Whoever locked you up has noticed, and thinks less of you for it.'
+		],
+		choices: [{ label: 'OK' }]
 	}
 };
+
+const INCIDENTS: StoryEventId[] = ['prison-wrench', 'prison-tray', 'prison-letter'];
+
+function owed(save: PilotSave): PilotSave {
+	return withFavors(save, 1);
+}
+
+/** A pilot's save with a day off their sentence, and what they're told if that was the last one. */
+function lessTime(save: PilotSave): PilotSave {
+	const after = daysOff(save, 1);
+	return save.sentence && !after.sentence ? withEvent(after, 'freed') : after;
+}
+
+/** A pilot's save after a shift at the prison colony, where something always happens unless they're let go. */
+export function afterShift(save: PilotSave, job: PrisonJobId): PilotSave {
+	if (!save.sentence) return save;
+	const after = shiftWorked(save, job);
+	return withEvent(
+		after,
+		after.sentence ? INCIDENTS[save.sentence.shifts % INCIDENTS.length] : 'freed'
+	);
+}
 
 export const isStoryEvent = (value: unknown): value is StoryEventId =>
 	typeof value === 'string' && Object.hasOwn(STORY_EVENTS, value);

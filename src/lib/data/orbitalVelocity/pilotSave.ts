@@ -43,6 +43,7 @@ import { readTalk } from './barLife';
 import { readLanguages } from './languages';
 import { readNotes } from './notes';
 import { readInternals, readShipLoss } from './shipLoss';
+import { readSentence } from './prison';
 import { readEvents, readMissionEvents } from './storyEvents';
 import { readSpares, readStorage, storeRemoved } from './spares';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
@@ -94,6 +95,7 @@ export const NEW_PILOT: PilotSave = {
 	crew: NEW_CREW,
 	mail: [],
 	events: [],
+	sentence: null,
 	introduced: false
 };
 
@@ -156,6 +158,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		crew: readCrew(value.crew),
 		mail: readMail(value.mail),
 		events: readEvents(value.events),
+		sentence: readSentence(value.sentence),
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
 	});
