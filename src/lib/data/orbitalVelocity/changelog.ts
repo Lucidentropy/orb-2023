@@ -13,6 +13,7 @@ export const CHANGELOG: Release[] = [
 		changes: [
 			'You can right-click anything in the target list (K) to hail it, board it, land there or fly there. Land and Dock are in the right-click menu without a nav computer too, for when you’re close enough.',
 			'The FPS button at the top right shows your current FPS.',
+			'When you land, news about your missions shows in the middle of the view, over the planet or station, and fades out after a while.',
 			'The Puffin is a fishing boat now, with outriggers and a net on a drum. It’s built for space fish instead of water and chemicals, so 5 t of them takes 1 t of space, and up to 200 t fits: 2,000 fish.',
 			'What your ship is built for always takes less space now, even with other things in the hold. On most ships 3 t of it takes 1 t. A full hold of it is as big as before, and hold extensions count too. Escorts have ordinary holds, so it goes in your own ship first. The market, the shipyard and your Cargo page show how it adds up.',
 			'Missions that every pilot works on together, like rebuilding Tidewrack Depot, are called community goals now. They’re at the top of the board in green, with a bar that shows how many deliveries have come in.',

@@ -52,6 +52,7 @@
 	} from '$lib/types/orbitalVelocity';
 	import type { LanguageId } from '$lib/types/ovLanguages';
 	import type { ComponentProps } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import Ammunition from './Ammunition.svelte';
 	import Arena from './Arena.svelte';
 	import Bar from './Bar.svelte';
@@ -80,6 +81,9 @@
 		arena: 'Arena',
 		office: 'Port authority'
 	};
+
+	/** How long news stays up, in ms: this long, and more for each message. */
+	const READING = { base: 10_000, each: 5000 };
 
 	interface Props {
 		port: SystemObject;
@@ -367,6 +371,23 @@
 			.filter(({ stops }) => stops.length);
 	});
 
+	/** The news that has been on screen long enough to read. */
+	let read = $state.raw<MissionNews | null>(null);
+	let messages = $derived.by(() => {
+		if (!news) return null;
+		const done = news.done.filter((mission) => !read?.done.includes(mission));
+		const failed = news.failed.filter((mission) => !read?.failed.includes(mission));
+		const notes = news.notes.filter((note) => !read?.notes.includes(note));
+		const count = done.length + failed.length + notes.length;
+		return count ? { done, failed, notes, count } : null;
+	});
+
+	$effect(() => {
+		if (!messages || !outside || covered || !ready) return;
+		const timer = setTimeout(() => (read = news), READING.base + READING.each * messages.count);
+		return () => clearTimeout(timer);
+	});
+
 	/** The number of a place goes there. */
 	function onKey(event: KeyboardEvent) {
 		if (!outside || covered || event.repeat) return;
@@ -482,38 +503,45 @@
 		{/if}
 		<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 sm:px-5">
 			<p class="about m-0 max-w-md text-lg text-white">{port.description}</p>
-			{#if news && (news.done.length || news.failed.length || news.notes.length)}
-				<ul
-					class="m-0 flex max-w-xl list-none flex-col gap-1.5 p-0 *:bg-bg-deep/90"
-					aria-label="Missions"
-				>
-					{#each news.done as mission (mission.id)}
-						<li class="game-item game-item-on m-0">
-							<span class="game-text block text-lg text-white">
-								{mission.title} · {formatCredits(mission.pay)}
-							</span>
-							<span class="text-orb-highlight">{mission.done}</span>
-							{#if mission.license}
-								<span class="block text-white">
-									You now hold the {LICENSES[mission.license].name}.
-								</span>
-							{/if}
-						</li>
-					{/each}
-					{#each news.notes as note (note)}
-						<li class="game-item m-0 text-orb-highlight">{note}</li>
-					{/each}
-					{#each news.failed as mission (mission.id)}
-						<li class="game-error m-0">
-							Too late for “{mission.title}”. {mission.failed ?? 'Nobody pays for this one.'}
-						</li>
-					{/each}
-				</ul>
-			{/if}
+			<div class="relative min-h-28 flex-1">
+				{#if messages}
+					<div
+						class="pointer-events-none absolute -inset-x-4 -inset-y-12 flex flex-col overflow-y-auto px-4 py-8"
+						out:fade={{ duration: 1000 }}
+					>
+						<ul
+							class="pointer-events-auto m-auto flex w-full max-w-xl list-none flex-col gap-1.5 p-0 *:bg-bg-deep/90 *:shadow-[0_0.5rem_1.75rem_0.375rem_rgb(0_0_0/0.9)]"
+							aria-label="Missions"
+						>
+							{#each messages.done as mission (mission.id)}
+								<li class="game-item game-item-on m-0">
+									<span class="game-text block text-lg text-white">
+										{mission.title} · {formatCredits(mission.pay)}
+									</span>
+									<span class="text-orb-highlight">{mission.done}</span>
+									{#if mission.license}
+										<span class="block text-white">
+											You now hold the {LICENSES[mission.license].name}.
+										</span>
+									{/if}
+								</li>
+							{/each}
+							{#each messages.notes as note (note)}
+								<li class="game-item m-0 text-orb-highlight">{note}</li>
+							{/each}
+							{#each messages.failed as mission (mission.id)}
+								<li class="game-error m-0">
+									Too late for “{mission.title}”. {mission.failed ?? 'Nobody pays for this one.'}
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
+			</div>
 			{#if rebuilding}
 				{@const { needs, reach } = PROJECTS[rebuilding]}
 				{@const count = deliveriesTo(rebuilding)}
-				<section class="mt-auto flex max-w-xl flex-col gap-1.5">
+				<section class="flex max-w-xl flex-col gap-1.5">
 					<h3 class="game-heading mb-1">Rebuilding</h3>
 					<p class="m-0 text-white tabular-nums">{count} of {needs} deliveries</p>
 					<Meter value={count} most={needs} />
@@ -523,7 +551,7 @@
 					</p>
 				</section>
 			{:else}
-				<nav class="mt-auto grid gap-x-5 gap-y-4 pt-32 md:grid-cols-3" aria-label="Places to go">
+				<nav class="grid gap-x-5 gap-y-4 md:grid-cols-3" aria-label="Places to go">
 					{#each districts as { name, stops } (name)}
 						<section class="flex flex-col gap-1.5">
 							<h3 class="game-heading mb-1">{name}</h3>
