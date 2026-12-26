@@ -216,13 +216,15 @@ export interface Reach {
 	jumps: number;
 }
 
-/** Every other port within reach, the closest first. */
+/** Every other port within reach that lets any pilot land, the closest first. */
 export function portsWithin(system: StarSystem, from: SystemObject | null, reach: number): Reach[] {
 	return systemsWithin(system, reach)
 		.flatMap((to) => {
 			const jumps = to === system ? 0 : (pathBetween(system, to)?.length ?? -1);
 			if (jumps < 0 || regionOf(to.id)?.hostile) return [];
-			return portsOf(to).flatMap((port) => (port === from ? [] : [{ system: to, port, jumps }]));
+			return portsOf(to).flatMap((port) =>
+				port === from || port.standing !== undefined ? [] : [{ system: to, port, jumps }]
+			);
 		})
 		.sort((a, b) => a.jumps - b.jumps);
 }

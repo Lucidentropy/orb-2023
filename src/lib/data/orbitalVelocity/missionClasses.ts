@@ -109,7 +109,7 @@ export const CLASS_WORK: Record<SizeClassId, ClassWork> = {
 		offers: [1, 2],
 		fee: 35000,
 		perJump: 30000,
-		tons: [300, 1100],
+		tons: [300, 700],
 		parties: [{ share: 1, size: [90, 250] }],
 		crew: [40, 90],
 		squads: [

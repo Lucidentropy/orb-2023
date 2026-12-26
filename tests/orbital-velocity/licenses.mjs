@@ -15,7 +15,8 @@ const {
 	techOf
 } = await data('prices');
 const { landingRefused, portFaction } = await data('law');
-const { offerOf } = await data('missions');
+const { barOffersAt } = await data('missionEncounters');
+const { offerOf, portsOf } = await data('missions');
 const { STORY_STEPS } = await data('missionStories');
 const { NEW_PILOT, readPilotSave } = await data('pilotSave');
 const { SHIPS } = await data('ships');
@@ -40,7 +41,11 @@ function opening(opens, check) {
 async function join(save) {
 	storage.reset();
 	storage.pilots.set(pilot.id, { ...structuredClone(NEW_PILOT), introduced: true, ...save });
-	const room = orbitalVelocity.createRoom({ send() {}, sendAll() {} });
+	const sent = [];
+	const room = orbitalVelocity.createRoom({
+		send: (_, message) => sent.push(message),
+		sendAll() {}
+	});
 	room.join(pilot);
 	await setImmediate();
 	const update = (system, changes) =>
@@ -50,7 +55,7 @@ async function join(save) {
 		room.leave(pilot);
 		return readPilotSave(storage.pilots.get(pilot.id));
 	};
-	return { room, update, saved };
+	return { room, update, saved, sent };
 }
 
 describe('Licenses', () => {
@@ -198,6 +203,36 @@ describe('Licenses', () => {
 		back.update('home', { landed: port.id });
 		const save = back.saved();
 		assert.deepEqual([save.licenses, save.bits], [['mail-corps'], ['mail-2']]);
+	});
+
+	test('a story job that was given up or turned down is offered again on the next landing', async (t) => {
+		t.mock.timers.enable({ apis: ['Date'], now: 1.8e12 });
+		const [at, bar, story] = SYSTEMS.flatMap((system) =>
+			portsOf(system).flatMap((port) =>
+				barOffersAt(system, port, Date.now(), NEW_PILOT)
+					.filter(({ story, canAbort }) => story && canAbort)
+					.map(({ id }) => [system.id, port.id, id])
+			)
+		)[0];
+		const { room, update, sent } = await join({ system: at, landed: bar });
+		const offered = () =>
+			sent.findLast(({ type }) => type === 'port').bar.some(({ id }) => id === story);
+		const landAgain = () => {
+			update(at, { landed: null });
+			update(at, { landed: bar });
+		};
+		update(at, { landed: bar });
+		assert.ok(offered());
+		room.message(pilot, { type: 'mission', refuse: story });
+		assert.ok(!offered());
+		landAgain();
+		assert.ok(offered());
+		room.message(pilot, { type: 'mission', accept: story });
+		landAgain();
+		assert.ok(!offered());
+		room.message(pilot, { type: 'mission', abandon: story });
+		landAgain();
+		assert.ok(offered());
 	});
 
 	test('a license that is only earned cannot be bought, and others can', async () => {

@@ -18,7 +18,10 @@ export const CHANGELOG: Release[] = [
 			'The Shuttle is the same size and flies the same, but it has a lot more on it: a cab you can see into, a roof rack, a sliding door, back doors, working lights and jets that fire when it turns.',
 			'The Shuttle doesn’t have a gun anymore. If yours had one fitted, it’s in storage at Orb Station. The easiest bounties and the first arena waves are other ships now.',
 			'The loading bar is an orbit now. A white glow comes out from behind the game’s name, goes around the front of it and is done at the right end.',
-			'The Here Kitty helmet is one of a kind now, so you can’t wear it anymore. If you had it on, you can pick another on the Pilot page of your status (C).'
+			'The Here Kitty helmet is one of a kind now, so you can’t wear it anymore. If you had it on, you can pick another on the Pilot page of your status (C).',
+			'If you fail a story mission, give it up or turn it down, it can come up again from your next landing. It used to be gone until you reloaded.',
+			'Missions don’t send you to Bastion Relay anymore, as it only lets some pilots land.',
+			'Cargo jobs for capital ships are never more than 700 t now, so there’s a ship that can carry them.'
 		]
 	},
 	{

@@ -20,6 +20,7 @@ const {
 	MISSIONS,
 	offerOf,
 	portsOf,
+	portsWithin,
 	roomFor,
 	shortWith,
 	spaceShort,
@@ -32,6 +33,7 @@ const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { SPECIAL, specialOffersAt } = await data('specialMissions');
 const { effectsOf } = await data('outfits');
 const { SHIPS } = await data('ships');
+const { sizeClassOf } = await data('sizeClasses');
 const { SYSTEMS, findSystem } = await data('systems/index');
 const { orbitalVelocity } = await server('orbitalVelocity');
 
@@ -166,6 +168,19 @@ describe('The jobs on the board', () => {
 	test('the usual board is as it was, with these next to it', () => {
 		const usual = boardAt(home, start, 5e9).map(({ id }) => id);
 		assert.ok(specialOffersAt(home, start, 5e9).every(({ id }) => !usual.includes(id)));
+	});
+	test('no load is too big for every ship of its class', () => {
+		for (const [id, { tons }] of Object.entries(CLASS_WORK)) {
+			const holds = Object.values(SHIPS)
+				.filter((ship) => !ship.special && !ship.notSold && sizeClassOf(ship).id === id)
+				.map(({ specs }) => specs.cargo);
+			assert.ok(tons[1] <= Math.max(...holds), `${id}: ${tons[1]} t, ${Math.max(...holds)} t`);
+		}
+	});
+	test('nothing is sent to a port that only lets some pilots land', () => {
+		for (const { system, port } of PORTS)
+			for (const to of portsWithin(system, port, MISSIONS.reach))
+				assert.equal(to.port.standing, undefined, to.port.id);
 	});
 	test('scientists fit in a ship with probes', () => {
 		const { offer } = special.find(({ offer }) => offer.calm);

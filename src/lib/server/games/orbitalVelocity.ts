@@ -72,6 +72,7 @@ import {
 	taken,
 	withoutRoom
 } from '$lib/data/orbitalVelocity/missions';
+import { STORY_STEPS } from '$lib/data/orbitalVelocity/missionStories';
 import { contrabandFound, isSuspect } from '$lib/data/orbitalVelocity/patrols';
 import { bountyFor } from '$lib/data/orbitalVelocity/elites';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
@@ -1269,6 +1270,8 @@ export const orbitalVelocity = {
 				if (project) news.notes.push(contribute(id, account, project));
 			news.notes = [...new Set(news.notes)];
 			tell(id, news);
+			for (const { id: step } of STORY_STEPS)
+				if (!settled.bits.includes(step)) account.taken.delete(`story:${step}`);
 			sendPort(id, account, pilot);
 			sendHires(id, account, pilot);
 		}
