@@ -103,7 +103,7 @@ function startingIn(window: number): SystemEvent[] {
 	if (known) return known;
 	const events = drawUp(window);
 	drawnUp.set(window, events);
-	for (const old of drawnUp.keys()) if (old < window - 4) drawnUp.delete(old);
+	for (const old of drawnUp.keys()) if (old < window - 8) drawnUp.delete(old);
 	return events;
 }
 
@@ -139,22 +139,34 @@ function drawUp(window: number): SystemEvent[] {
 	return events;
 }
 
-/** Every event going on at a time, in milliseconds since 1970. */
-export function eventsAt(now: number): SystemEvent[] {
-	const window = Math.floor(now / WINDOW);
-	return [window - 2, window - 1, window]
-		.flatMap(startingIn)
-		.filter(({ start, end }) => start <= now && now < end);
+/** Admins' own events, and the clock's that they changed. */
+let changed: SystemEvent[] = [];
+
+export function setEvents(events: SystemEvent[]): void {
+	changed = events;
 }
 
-const setEvents = new Map<string, SystemEventId[]>();
+/** Every event going on at some point between two times, in milliseconds since 1970. */
+export function eventsBetween(from: number, to: number): SystemEvent[] {
+	const first = Math.floor(from / WINDOW) - 2;
+	const windows = Array.from({ length: Math.floor(to / WINDOW) - first + 1 }, (_, i) => first + i);
+	return [
+		...windows.flatMap(startingIn).filter(({ id }) => !changed.some((event) => event.id === id)),
+		...changed
+	].filter(({ start, end }) => start < end && start <= to && from < end);
+}
+
+/** Every event going on at a time, in milliseconds since 1970. */
+export const eventsAt = (now: number): SystemEvent[] => eventsBetween(now, now);
+
+const heldEvents = new Map<string, SystemEventId[]>();
 
 export function holdEvents(systemId: string, kinds: SystemEventId[]): void {
-	setEvents.set(systemId, kinds);
+	heldEvents.set(systemId, kinds);
 }
 
 export function eventsIn(systemId: string, now: number): SystemEvent[] {
-	const held = (setEvents.get(systemId) ?? []).map((kind) => ({
+	const held = (heldEvents.get(systemId) ?? []).map((kind) => ({
 		id: `held-${kind}`,
 		kind,
 		system: systemId,

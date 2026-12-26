@@ -1040,7 +1040,7 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 				? ['Passengers', cargo.count === 1 ? cargo.name : `${cargo.count}, ${cargo.name}`]
 				: ['Cargo', cargoText(cargo)]
 		);
-	if (project)
+	if (project && PROJECTS[project])
 		facts.push(['Deliveries so far', `${deliveriesTo(project)} of ${PROJECTS[project].needs}`]);
 	if (cargo?.kind === 'goods' && cargo.trait)
 		facts.push([CARGO_TRAITS[cargo.trait].label, CARGO_TRAITS[cargo.trait].about]);

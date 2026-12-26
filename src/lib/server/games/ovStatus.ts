@@ -2,15 +2,20 @@ import { BEACON_MS } from '$lib/data/orbitalVelocity/beacons';
 import { eliteOf, travellersAt, type ElitesAway } from '$lib/data/orbitalVelocity/elites';
 import { priceShift } from '$lib/data/orbitalVelocity/conditions';
 import { easedPressure, isGood, marketOf, priceOf } from '$lib/data/orbitalVelocity/goods';
-import { deliveriesTo, PROJECT_IDS, PROJECTS } from '$lib/data/orbitalVelocity/projects';
+import { readCountry } from '$lib/data/orbitalVelocity/flags';
+import { readHelmet } from '$lib/data/orbitalVelocity/helmets';
+import { OWN_PROJECTS } from '$lib/data/orbitalVelocity/projects';
 import { ROAMERS } from '$lib/data/orbitalVelocity/roamers';
-import { eventsAt } from '$lib/data/orbitalVelocity/systemEvents';
+import { eventsBetween } from '$lib/data/orbitalVelocity/systemEvents';
 import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 import { VERSION } from '$lib/data/orbitalVelocity/version';
 import { sql } from '$lib/server/db';
 import { liveRooms, pilotsOnline } from '$lib/server/games/orbitalVelocity';
+import { countToward } from '$lib/server/games/ovProjects';
+import { keptProjects, loadWorld, worldChanges } from '$lib/server/games/ovWorld';
 import type {
 	BeaconStatus,
+	EventStatus,
 	GoalStatus,
 	MovedPrice,
 	SavedPlayer,
@@ -20,11 +25,16 @@ import type {
 
 const MOST_PLAYERS = 500;
 const LEAST_MOVED = 0.01;
+/** How far ahead the events that the clock brings are shown, in ms. */
+const AHEAD_MS = 6 * 3600_000;
+/** What the IDs of admins' own events start with. */
+export const ADDED_EVENT = 'added-';
 
 async function readPlayers(): Promise<{ players: SavedPlayer[]; playerCount: number }> {
 	const rows = await sql<(Omit<SavedPlayer, 'savedAt'> & { savedAt: Date; total: number })[]>`
 		SELECT s.user_id AS id, u.display_name AS name, s.updated_at AS "savedAt",
-			s.save->>'title' AS title, s.save->'ship'->>'shipClass' AS ship,
+			s.save->>'title' AS title, s.save->'helmet' AS helmet, s.save->>'country' AS country,
+			s.save->'ship'->>'shipClass' AS ship,
 			s.save->>'system' AS system, s.save->>'landed' AS landed,
 			(s.save->>'credits')::float8 AS credits,
 			(s.save->'record'->>'minutesPlayed')::float8 AS minutes,
@@ -37,35 +47,40 @@ async function readPlayers(): Promise<{ players: SavedPlayer[]; playerCount: num
 		LIMIT ${MOST_PLAYERS}
 	`;
 	return {
-		players: rows.map((row) => ({ ...row, savedAt: row.savedAt.getTime() })),
+		players: rows.map((row) => ({
+			...row,
+			helmet: readHelmet(row.helmet),
+			country: readCountry(row.country),
+			savedAt: row.savedAt.getTime()
+		})),
 		playerCount: rows[0]?.total ?? 0
 	};
 }
 
 async function readGoals(): Promise<GoalStatus[]> {
-	const rows = await sql<
-		{ project: string; name: string | null; deliveries: number; last: Date }[]
-	>`
-		SELECT d.project, u.display_name AS name, count(*)::int AS deliveries,
-			max(d.delivered_at) AS last
+	const rows = await sql<{ project: string; name: string | null; delivered_at: Date }[]>`
+		SELECT d.project, u.display_name AS name, d.delivered_at
 		FROM ov_project_deliveries d
 		LEFT JOIN users u ON u.id = d.pilot
-		GROUP BY d.project, d.pilot, u.display_name
-		ORDER BY deliveries DESC, last DESC
+		ORDER BY d.delivered_at
 	`;
-	return PROJECT_IDS.map((id) => {
-		const made = rows.filter(({ project }) => project === id);
-		const saved = made.reduce((sum, { deliveries }) => sum + deliveries, 0);
-		const { needs } = PROJECTS[id];
+	return Object.entries(keptProjects()).map(([id, { ended = false, ...project }]) => {
+		const made = rows.filter((row) => row.project === id);
+		const pilots = new Map<string | null, GoalStatus['pilots'][number]>();
+		for (const { name, delivered_at } of made)
+			if (delivered_at.getTime() >= (project.since ?? 0))
+				pilots.set(name, {
+					name,
+					deliveries: (pilots.get(name)?.deliveries ?? 0) + 1,
+					lastAt: delivered_at.getTime()
+				});
 		return {
 			id,
-			needs,
-			delivered: Math.min(needs, Math.max(saved, deliveriesTo(id))),
-			pilots: made.map(({ name, deliveries, last }) => ({
-				name,
-				deliveries,
-				lastAt: last.getTime()
-			}))
+			ended,
+			added: !Object.hasOwn(OWN_PROJECTS, id),
+			project,
+			delivered: Math.min(project.needs, countToward(id, project, made)),
+			pilots: [...pilots.values()].toSorted((a, b) => b.deliveries - a.deliveries)
 		};
 	});
 }
@@ -101,10 +116,22 @@ async function readPrices(now: number): Promise<MovedPrice[]> {
 		.sort((a, b) => Math.abs(b.moved) - Math.abs(a.moved));
 }
 
+/** Events going on, ones about to start, and any that admins planned further ahead. */
+export function eventsKnown(now: number): EventStatus[] {
+	const soon = eventsBetween(now, now + AHEAD_MS);
+	const later = worldChanges(now).events.filter(
+		({ start, end }) => start > now + AHEAD_MS && start < end
+	);
+	return [...soon, ...later]
+		.map((event) => ({ ...event, added: event.id.startsWith(ADDED_EVENT) }))
+		.toSorted((a, b) => a.start - b.start);
+}
+
 function travellers(now: number, away: ElitesAway): TravellerStatus[] {
 	const places = new Map(
 		travellersAt(now, away, true).map((place) => [place.roamer.pilot.id, place])
 	);
+	const { roamers } = worldChanges(now);
 	return ROAMERS.map(({ pilot: { id, name } }) => {
 		const place = places.get(id);
 		const known = away[id];
@@ -116,12 +143,14 @@ function travellers(now: number, away: ElitesAway): TravellerStatus[] {
 			next: place?.next?.id ?? null,
 			jumping: place?.phase === 'jumping',
 			fighting: !!place?.fighting,
-			backAt: !place && known && 'until' in known ? known.until : null
+			backAt: !place && known && 'until' in known ? known.until : null,
+			away: !!roamers[id] && !roamers[id].system
 		};
 	});
 }
 
 export async function serverStatus(now = Date.now()): Promise<ServerStatus> {
+	await loadWorld();
 	const [saved, goals, beacons, prices] = await Promise.all([
 		readPlayers(),
 		readGoals(),
@@ -139,7 +168,7 @@ export async function serverStatus(now = Date.now()): Promise<ServerStatus> {
 		systems: rooms.flatMap(({ systems }) => systems),
 		...saved,
 		goals,
-		events: eventsAt(now),
+		events: eventsKnown(now),
 		travellers: travellers(now, away),
 		beacons,
 		prices

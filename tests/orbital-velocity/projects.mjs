@@ -9,7 +9,7 @@ const { barOffersAt } = await data('missionEncounters');
 const { boardAt, cantTake, factsOf, portsOf, taken } = await data('missions');
 const { NEW_PILOT, readPilotSave } = await data('pilotSave');
 const { projectOffersAt } = await data('projectMissions');
-const { deliveriesTo, isDerelict, isFinished, PROJECT_IDS, projectPort, PROJECTS, setDeliveries } =
+const { deliveriesTo, isDerelict, isFinished, projectIds, projectPort, PROJECTS, setDeliveries } =
 	await data('projects');
 const { findSystem, pathBetween, SYSTEMS } = await data('systems/index');
 const { orbitalVelocity } = await server('orbitalVelocity');
@@ -63,7 +63,7 @@ async function openRoom(names, changes = {}) {
 
 describe('Shared projects', () => {
 	test('each one rebuilds a station that’s in the game, from supplies a new pilot can carry', () => {
-		for (const each of PROJECT_IDS) {
+		for (const each of projectIds()) {
 			assert.equal(projectPort(each)?.port.kind, 'station', each);
 			const offers = SYSTEMS.flatMap((from) =>
 				portsOf(from).flatMap((at) => projectOffersAt(from, at))
@@ -75,7 +75,7 @@ describe('Shared projects', () => {
 	});
 
 	test('only ports the right number of jumps away have deliveries', () => {
-		for (const each of PROJECT_IDS) {
+		for (const each of projectIds()) {
 			const { nearest, reach } = PROJECTS[each];
 			const to = projectPort(each).system;
 			assert.ok(nearest >= 1 && nearest <= reach);

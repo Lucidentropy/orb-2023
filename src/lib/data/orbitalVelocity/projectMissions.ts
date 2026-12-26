@@ -5,7 +5,7 @@ import {
 	deliveriesTo,
 	isDerelict,
 	isFinished,
-	PROJECT_IDS,
+	projectIds,
 	projectPort,
 	PROJECTS
 } from './projects';
@@ -17,21 +17,22 @@ import { pathBetween } from './systems';
  */
 export function projectOffersAt(system: StarSystem, port: SystemObject): MissionOffer[] {
 	if (isDerelict(port)) return [];
-	return PROJECT_IDS.flatMap((id) => {
+	return projectIds().flatMap((id) => {
 		const to = projectPort(id);
 		if (!to || isFinished(id)) return [];
-		const { needs, nearest, reach, supplies, tons, bonus } = PROJECTS[id];
+		const { title, about, closes, needs, nearest, reach, supplies, tons, bonus, since } =
+			PROJECTS[id];
 		const jumps = to.system === system ? 0 : (pathBetween(system, to.system)?.length ?? Infinity);
 		if (jumps < nearest || jumps > reach) return [];
 		const count = deliveriesTo(id);
 		const name = supplies[(hashText(port.id) + count) % supplies.length];
 		return offerOf({
-			id: `project:${id}:${port.id}:${count}`,
+			id: `project:${id}:${port.id}:${count}${since ? `:${since}` : ''}`,
 			kind: 'project',
 			project: id,
-			title: `Help rebuild ${to.port.name}`,
-			description: `${to.port.name} in the ${to.system.name} system is a wreck, and a crew out there is putting it back together. It takes ${needs} deliveries of supplies, and every pilot’s deliveries count. This one is ${tons} t of ${name}.`,
-			done: `The repair crew carries the ${name} off before you’ve finished signing for it.`,
+			title,
+			description: `${about} It takes ${needs} deliveries of supplies, and every pilot’s deliveries count. This one is ${tons} t of ${name}.`,
+			done: `${closes ? 'The repair crew' : 'The dock crew'} carries the ${name} off before you’ve finished signing for it.`,
 			from: placeAt({ system, port }),
 			to: placeAt(to),
 			cargo: { kind: 'goods', name, tons, pickup: 'start' },

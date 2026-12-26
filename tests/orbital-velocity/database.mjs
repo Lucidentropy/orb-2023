@@ -20,6 +20,8 @@ export function sql(strings, ...values) {
 	return Promise.resolve([]);
 }
 
+sql.json = (value) => value;
+
 export async function runMigrations() {
 	if (database.down) throw new Error('The database is down');
 }

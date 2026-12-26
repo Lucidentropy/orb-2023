@@ -411,7 +411,14 @@ export class Traffic {
 	 */
 	private followRoamers(now: number): boolean {
 		let changed = false;
-		for (const { roamer, system, previous, phase, since, next } of roamersAt(now)) {
+		const places = roamersAt(now);
+		for (const trader of this.traders) {
+			const { pilot, leader, invited, waits = 0 } = trader;
+			if (!pilot || leader || invited || !isRoamer(pilot) || now < waits) continue;
+			if (!places.some(({ roamer }) => roamer.pilot.id === pilot))
+				changed = this.depart(trader, null) || changed;
+		}
+		for (const { roamer, system, previous, phase, since, next } of places) {
 			const { pilot } = roamer;
 			const ship = this.traders.find(
 				(trader) => trader.pilot === pilot.id && !trader.leader && !trader.invited

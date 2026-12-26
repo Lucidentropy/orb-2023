@@ -312,7 +312,7 @@
 	import { minds, sightsLeft, TOURS } from '$lib/data/orbitalVelocity/tours';
 	import { checkedPrices, formatCredits, GOOD_IDS, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
-	import { holdEvents } from '$lib/data/orbitalVelocity/systemEvents';
+	import { holdEvents, setEvents } from '$lib/data/orbitalVelocity/systemEvents';
 	import { effectsIn, interferenceIn } from '$lib/data/orbitalVelocity/conditions';
 	import { ANOMALIES, ECHO_DELAY } from '$lib/data/orbitalVelocity/anomalies';
 	import { isUp, whaleAt, whaleIn } from '$lib/data/orbitalVelocity/whale';
@@ -332,10 +332,11 @@
 	import { bootyOf, cargoLine, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
 	import { GIFTS, hasTruce, LICENSES, licenseMissing, techOf } from '$lib/data/orbitalVelocity/prices';
 	import {
-		PROJECT_IDS,
-		projectAt,
+		PROJECTS,
+		projectIds,
 		projectPort,
-		setDeliveries
+		setDeliveries,
+		setProjects
 	} from '$lib/data/orbitalVelocity/projects';
 	import { temperamentOf } from '$lib/data/orbitalVelocity/temperaments';
 	import {
@@ -363,6 +364,7 @@
 	import { browserTrouble } from './browserCheck';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
 	import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
+	import { setRoamers } from '$lib/data/orbitalVelocity/roamers';
 	import { ImpactFlares, showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
 	import GameControls from './GameControls.svelte';
@@ -719,7 +721,7 @@
 		| 'how-to-play'
 		| 'options'
 		| 'changes'
-		| 'server-status'
+		| 'server'
 		| 'codex'
 		| 'ships'
 		| 'objects'
@@ -4196,13 +4198,21 @@
 		} else if (data.type === 'missions') {
 			if (port) missionNews = data;
 			else notify(newsLines(data).join(' · '));
+		} else if (data.type === 'world') {
+			changePort(() => setProjects(data.world.projects));
+			setEvents(data.world.events);
+			setRoamers(data.world.roamers);
+			if (data.news) notify(data.news);
 		} else if (data.type === 'projects') {
-			for (const id of PROJECT_IDS) setDeliveries(id, data.delivered[id] ?? 0);
-			if (port && projectAt(port)) edits++;
+			changePort(() => {
+				for (const id of projectIds()) setDeliveries(id, data.delivered[id] ?? 0);
+			});
 			const rebuilt = data.finished && projectPort(data.finished);
 			if (rebuilt)
 				notify(
-					`${rebuilt.port.name} in the ${rebuilt.system.name} system has been rebuilt and is open again`
+					PROJECTS[data.finished!].closes
+						? `${rebuilt.port.name} in the ${rebuilt.system.name} system has been rebuilt and is open again`
+						: `${rebuilt.port.name} in the ${rebuilt.system.name} system has every delivery it asked for`
 				);
 		} else if (data.type === 'offer') {
 			if (panel === 'hail' && hail?.id === data.ship) hail = { ...hail, offer: data.offer };
@@ -5211,6 +5221,13 @@
 
 	function ask(message: OrbitalVelocityClientMessage) {
 		refused = sendToServer(message) ? '' : 'Not connected to the server';
+	}
+
+	/** Changes stations, and shows the one the pilot is docked at again if it's one of them. */
+	function changePort(change: () => void) {
+		const before = JSON.stringify(port);
+		change();
+		if (JSON.stringify(port) !== before) edits++;
 	}
 
 	/** Tells the pilot something in the box at the top of the view. */
@@ -6594,7 +6611,7 @@
 			]
 		},
 		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
-		...(rights.admin ? [{ label: 'Server status', ...pageItem('server-status') }] : []),
+		...(rights.admin ? [{ label: 'Server', ...pageItem('server') }] : []),
 		...(rights.admin && account && !started
 			? [{ label: 'New player start', action: ontrial }]
 			: []),
@@ -6614,7 +6631,7 @@
 
 	/** Whether this visitor may open a screen. The Codex would spoil the game for those who can't play yet. */
 	function mayOpen(screen: Screen): boolean {
-		if (screen === 'server-status') return rights.admin;
+		if (screen === 'server') return rights.admin;
 		return rights.play || screen !== 'codex';
 	}
 
@@ -8453,10 +8470,10 @@
 					<ChangeLog onclose={() => press(() => togglePanel('changes'))} />
 				{/snippet}
 			</Late>
-		{:else if panel === 'server-status'}
-			<Late load={TOOLS['server-status']} onclose={() => press(() => togglePanel('server-status'))}>
+		{:else if panel === 'server'}
+			<Late load={TOOLS.server} onclose={() => press(() => togglePanel('server'))}>
 				{#snippet children(ServerStatus)}
-					<ServerStatus onclose={() => press(() => togglePanel('server-status'))} />
+					<ServerStatus onclose={() => press(() => togglePanel('server'))} />
 				{/snippet}
 			</Late>
 		{:else if panel === 'status' && shipNow}

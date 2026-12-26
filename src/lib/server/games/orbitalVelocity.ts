@@ -153,6 +153,7 @@ import {
 	withEvent,
 	withMissionEvents
 } from '$lib/data/orbitalVelocity/storyEvents';
+import { EVENT_KINDS } from '$lib/data/orbitalVelocity/systemEvents';
 import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { readTitle } from '$lib/data/orbitalVelocity/titles';
 import { isTrader, Traffic } from '$lib/server/games/orbitalVelocityTraffic';
@@ -203,6 +204,7 @@ import type {
 	SystemObject,
 	TourComplaint
 } from '$lib/types/orbitalVelocity';
+import { onWorldChange, retryWorld, worldChanges } from '$lib/server/games/ovWorld';
 import type { LiveRoom } from '$lib/types/ovServerStatus';
 
 const SLUG = 'orbital-velocity';
@@ -432,9 +434,20 @@ export function pilotsOnline(): OnlinePilot[] {
 	return [...playing, ...away.filter(({ id }) => !playing.some((one) => one.id === id))];
 }
 
-const rooms = new Set<() => LiveRoom>();
+/** What an admin can see and do in a room of the game while it's open. */
+interface RoomControls {
+	live(): LiveRoom;
+	fighting(pilot: string): boolean;
+	/** Lets an elite that was brought down come again right away. */
+	revive(pilot: string): void;
+	/** Takes a beacon away. Returns whether it was there. */
+	removeBeacon(id: string, by: string | null): Promise<boolean>;
+}
 
-export const liveRooms = (): LiveRoom[] => [...rooms].map((live) => live());
+const rooms = new Set<RoomControls>();
+
+export const openRooms = (): RoomControls[] => [...rooms];
+export const liveRooms = (): LiveRoom[] => openRooms().map((room) => room.live());
 
 /** Everyone flies in one shared room, and sees only the ships in their own system. */
 export const orbitalVelocity = {
@@ -636,7 +649,8 @@ export const orbitalVelocity = {
 								saves: keeps,
 								arena: arena.fighting(id),
 								credits: save?.credits ?? null,
-								missions: save?.missions.length ?? null
+								missions: save?.missions.length ?? null,
+								country: save?.country ?? null
 							}
 						];
 					})
@@ -650,9 +664,22 @@ export const orbitalVelocity = {
 				away: elites.away
 			};
 		};
+		const controls: RoomControls = {
+			live,
+			fighting: (pilot) => elites.fighting(pilot),
+			revive(pilot) {
+				elites.back(pilot);
+				tellElites();
+			},
+			async removeBeacon(id, by) {
+				const system = await beacons.remove(id, by, true);
+				if (system) sendBeacons(system);
+				return !!system;
+			}
+		};
 		if (!sandbox) {
 			games.add(playing);
-			rooms.add(live);
+			rooms.add(controls);
 		}
 		if (sandbox && session === null) sandboxes.add(testing);
 
@@ -794,6 +821,35 @@ export const orbitalVelocity = {
 			}
 		}
 
+		const worldNews = (news?: string): OrbitalVelocityServerMessage => ({
+			type: 'world',
+			world: worldChanges(),
+			...(news ? { news } : {})
+		});
+
+		/** Events that everyone is told about once they begin. */
+		let heardAt = Date.now();
+		function tellEvents(now: number): void {
+			if (now - heardAt < 1000) return;
+			for (const { announce, start, end, kind, system } of worldChanges(now).events) {
+				if (!announce || start <= heardAt || start > now || end <= now) continue;
+				const { name, description } = EVENT_KINDS[kind];
+				room.sendAll(
+					[...accounts.keys()],
+					worldNews(`${name} in the ${findSystem(system)?.name} system. ${description}`)
+				);
+			}
+			heardAt = now;
+		}
+
+		const stopWorld = projects
+			? onWorldChange((news) => {
+					const finished = projects.recount();
+					room.sendAll([...accounts.keys()], worldNews(news));
+					sendProjects(finished);
+				})
+			: null;
+
 		const projectNews = (finished?: ProjectId): OrbitalVelocityServerMessage => ({
 			type: 'projects',
 			delivered: projects?.delivered ?? {},
@@ -813,15 +869,18 @@ export const orbitalVelocity = {
 
 		/** Counts a pilot's delivery to a shared project, and says what came of it. */
 		function contribute(id: string, account: Account, project: ProjectId): string {
+			const goal = PROJECTS[project];
+			if (!goal) return 'That community goal is over, but they took the supplies anyway.';
 			const name = projectPort(project)?.port.name ?? 'The station';
 			if (!account.keeps || !projects)
-				return `This pilot isn’t saved, so the delivery doesn’t count toward rebuilding ${name}.`;
+				return `This pilot isn’t saved, so the delivery doesn’t count toward ${goal.closes ? 'rebuilding ' : 'the goal at '}${name}.`;
 			const result = projects.deliver(project, id);
-			if (result === 'late') return `${name} was already rebuilt, but they can always use spares.`;
+			if (result === 'late')
+				return `${name} ${goal.closes ? 'was already rebuilt' : 'already had all it needed'}, but they can always use spares.`;
 			sendProjects(result === 'finished' ? project : undefined);
 			return result === 'finished'
-				? `That was the last delivery it needed. ${name} is open again.`
-				: `${name} has had ${deliveriesTo(project)} of the ${PROJECTS[project].needs} deliveries it needs.`;
+				? `That was the last delivery it needed. ${goal.closes ? `${name} is open again.` : ''}`.trim()
+				: `${name} has had ${deliveriesTo(project)} of the ${goal.needs} deliveries it needs.`;
 		}
 
 		/** `destroyed` is the class of a ship the pilot just destroyed. */
@@ -1970,7 +2029,10 @@ export const orbitalVelocity = {
 			}
 			account.save = save;
 			if (accounts.get(player.id) !== account) return;
-			if (projects) room.send(player.id, projectNews());
+			if (projects) {
+				room.send(player.id, worldNews());
+				room.send(player.id, projectNews());
+			}
 			room.send(player.id, holdings(save));
 			room.send(player.id, { type: 'escorts', escorts: save.escorts });
 			if (removed.length) tell(player.id, { done: [], failed: [], notes: [removedNote(removed)] });
@@ -2211,7 +2273,10 @@ export const orbitalVelocity = {
 				sandbox?.show(player.id);
 				// A game that has just connected starts from the save, with no change of ship to hear of.
 				if (account) Object.assign(account, { swaps: 0, reconnected: true });
-				if (projects) room.send(player.id, projectNews());
+				if (projects) {
+					room.send(player.id, worldNews());
+					room.send(player.id, projectNews());
+				}
 				room.send(player.id, eliteNews());
 				if (pilot?.system) {
 					const { system } = pilot;
@@ -2438,10 +2503,12 @@ export const orbitalVelocity = {
 					if (Date.now() - account.savedAt > SAVE_MS) store(id, account);
 				}
 				const now = Date.now();
+				if (projects) tellEvents(now);
 				if (now - marketSavedAt > MARKET_SAVE_MS) {
 					marketSavedAt = now;
 					void markets.retry();
 					void markets.save();
+					if (projects) retryWorld();
 					void projects?.sync();
 					void beacons.retry();
 				}
@@ -2464,7 +2531,8 @@ export const orbitalVelocity = {
 				sandbox?.stop();
 				sandboxes.delete(testing);
 				games.delete(playing);
-				rooms.delete(live);
+				rooms.delete(controls);
+				stopWorld?.();
 			}
 		};
 		return sandbox ? sandbox.enclose(handlers) : handlers;

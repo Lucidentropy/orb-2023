@@ -631,6 +631,8 @@ export type OrbitalVelocityServerMessage =
 	/** `now` is the server's time in ms. */
 	| ({ type: 'pilot'; now: number } & PilotHoldings)
 	| ({ type: 'missions' } & MissionNews)
+	/** What admins have changed about the world, and any news of it. */
+	| { type: 'world'; world: WorldChanges; news?: string }
 	/** How many deliveries each shared project has had, and the one that was just finished, if any. */
 	| { type: 'projects'; delivered: Partial<Record<ProjectId, number>>; finished?: ProjectId }
 	/** A mission offered by a ship that was hailed or boarded. */
@@ -2898,8 +2900,8 @@ export type MissionKind =
 	| 'story'
 	| 'project';
 
-/** Every shared project. Each has an entry in `PROJECTS`. */
-export type ProjectId = 'tidewrack-depot';
+/** A shared project: one of the game's own, or one an admin added. */
+export type ProjectId = string;
 
 /** What a project changes about its station. */
 export type ProjectStage = Pick<
@@ -2907,8 +2909,11 @@ export type ProjectStage = Pick<
 	'description' | 'outfitter' | 'powered' | 'litWindows' | 'damage' | 'wear'
 >;
 
-/** A derelict station that all players rebuild together. */
+/** Deliveries to a station that all players make together, such as to rebuild it. */
 export interface SharedProject {
+	/** What a delivery is called on a mission board, and what it's for. */
+	title: string;
+	about: string;
 	/** The station's ID. */
 	port: string;
 	/** How many deliveries it takes, from anyone. */
@@ -2921,8 +2926,14 @@ export interface SharedProject {
 	supplies: string[];
 	/** Paid for a delivery on top of what any ship gets for the trip. */
 	bonus: number;
-	derelict: ProjectStage;
-	rebuilt: ProjectStage;
+	/** The station is a wreck with nothing open until it's finished. */
+	closes: boolean;
+	/** The station's own wreck, and what it's like after. Any other goes back to how it was. */
+	derelict?: ProjectStage;
+	rebuilt?: ProjectStage;
+	/** When an admin last set how far along it is, in ms, and to what. Only deliveries after that add to it. */
+	since?: number;
+	base?: number;
 }
 
 /** Where a mission is offered, like the Bible's `AvailLoc`. */
@@ -4373,6 +4384,24 @@ export interface SystemEvent {
 	system: string;
 	start: number;
 	end: number;
+	/** Everyone who's playing is told when it begins. */
+	announce?: boolean;
+}
+
+/** Where an admin sent a travelling pilot, and when. Without a system, they're gone until they're brought back. */
+export interface RoamerMove {
+	system: string | null;
+	at: number;
+}
+
+/** What admins have changed about the world that everyone shares. */
+export interface WorldChanges {
+	/** Every shared project there is. */
+	projects: Record<ProjectId, SharedProject>;
+	/** Events of their own, and ones the clock brings that they changed, which have the same ID. */
+	events: SystemEvent[];
+	/** By the pilot's ID. */
+	roamers: Record<string, RoamerMove>;
 }
 
 export interface StarLayer {

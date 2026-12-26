@@ -11,6 +11,16 @@ interface Standing extends Beacon {
 /** How long it waits before reading the beacons again after that failed, in ms. */
 const RETRY_MS = 30_000;
 
+/** Marks a beacon as removed. Returns whether it was still out. */
+export async function writeRemoved(id: string, by: string | null): Promise<boolean> {
+	const rows = await sql`
+		UPDATE ov_beacons
+		SET removed_at = now(), removed_by = (SELECT id FROM users WHERE id = ${by})
+		WHERE id = ${id} AND removed_at IS NULL
+	`;
+	return rows.count > 0;
+}
+
 /**
  * Every message beacon that's out, in all systems. Kept in memory, with each change written to
  * `ov_beacons` first. Rows of removed ones stay, with who removed them.
@@ -112,7 +122,7 @@ export class Beacons {
 	}
 
 	/** Takes a beacon away for the pilot who left it, or for an admin. Returns its system, or null if it stays. */
-	async remove(id: unknown, by: string, admin: boolean): Promise<string | null> {
+	async remove(id: unknown, by: string | null, admin: boolean): Promise<string | null> {
 		const beacon = typeof id === 'string' ? this.standing.get(id) : undefined;
 		if (!beacon || (beacon.by !== by && !admin)) return null;
 		try {
@@ -124,9 +134,8 @@ export class Beacons {
 		}
 	}
 
-	private async take(id: string, by: string): Promise<void> {
-		if (!this.apart)
-			await sql`UPDATE ov_beacons SET removed_at = now(), removed_by = (SELECT id FROM users WHERE id = ${by}) WHERE id = ${id}`;
+	private async take(id: string, by: string | null): Promise<void> {
+		if (!this.apart) await writeRemoved(id, by);
 		this.standing.delete(id);
 	}
 }

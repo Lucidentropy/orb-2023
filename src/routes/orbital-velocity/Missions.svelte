@@ -315,7 +315,7 @@
 							<h3 class="game-text text-2xl leading-tight text-white">{picked.title}</h3>
 						</div>
 					</header>
-					{#if picked.project}
+					{#if picked.project && PROJECTS[picked.project]}
 						{@const { needs } = PROJECTS[picked.project]}
 						{@const count = deliveriesTo(picked.project)}
 						<div class="community-bar flex flex-col gap-1.5 p-4">

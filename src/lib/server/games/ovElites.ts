@@ -101,6 +101,11 @@ export class Elites {
 		this.gone.delete(pilot);
 	}
 
+	/** Whether someone is fighting one just now. */
+	fighting(pilot: string): boolean {
+		return !!this.fightOf(pilot);
+	}
+
 	step(): void {
 		for (const [id, { heardAt }] of this.fights)
 			if (Date.now() - heardAt > NEW_FIGHT_MS) this.fights.delete(id);

@@ -1,5 +1,5 @@
 import { between, hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
-import type { StarSystem } from '$lib/types/orbitalVelocity';
+import type { RoamerMove, StarSystem } from '$lib/types/orbitalVelocity';
 import { regionOf } from './regions';
 import { SPECIAL_PILOTS, type SpecialPilot } from './specialPilots';
 import { findSystem, SYSTEMS } from './systems';
@@ -65,12 +65,21 @@ const allowed = ({ regions }: Roamer, { id, traffic }: StarSystem) =>
 	!!traffic && (!regions || regions.includes(regionOf(id)?.id ?? ''));
 
 /** Each roamer's stays so far today, so any time can be looked up without walking from the start again. */
-const walks = new Map<string, { day: number; random: Random; legs: Leg[] }>();
+const walks = new Map<string, { from: number; random: Random; legs: Leg[] }>();
+
+/** Where admins have sent them, by pilot. */
+let moves: Record<string, RoamerMove> = {};
+
+export function setRoamers(changed: Record<string, RoamerMove>): void {
+	moves = changed;
+}
 
 function onward(roamer: Roamer, random: Random, from: StarSystem, previous: StarSystem | null) {
-	const options = from.links
-		.flatMap((id) => findSystem(id) ?? [])
-		.filter((to) => allowed(roamer, to));
+	const links = from.links.flatMap((id) => findSystem(id) ?? []);
+	const kept = links.filter((to) => allowed(roamer, to));
+	// Someone who was sent outside their regions wanders until they're back in them.
+	const options =
+		kept.length || allowed(roamer, from) ? kept : links.filter(({ traffic }) => !!traffic);
 	// Going straight back is less likely, so they wander rather than pace.
 	const fresh = options.filter((to) => to !== previous);
 	const choices = fresh.length && random() < 0.85 ? fresh : options;
@@ -102,14 +111,31 @@ function firstLeg(roamer: Roamer, day: number): { random: Random; leg: Leg } | n
 	};
 }
 
-/** Where a roamer is at a time. Everyone works out the same place from the clock alone. */
+/** The first stay after an admin sent a roamer somewhere. */
+function movedLeg(roamer: Roamer, system: StarSystem, start: number): { random: Random; leg: Leg } {
+	const random = seededRandom(hashText(`${roamer.pilot.id}:${start}`));
+	const leaves = start + between(random, ROAMER_STAY) * 1000;
+	return {
+		random,
+		leg: { system, previous: null, start, leaves, next: onward(roamer, random, system, null) }
+	};
+}
+
+/**
+ * Where a roamer is at a time. Everyone works out the same place from the clock alone, or for the
+ * day after an admin sent them somewhere, from that.
+ */
 export function roamerAt(roamer: Roamer, now: number): RoamerPlace | null {
+	const move = moves[roamer.pilot.id];
+	if (move && !move.system) return null;
+	const sent = move && now >= move.at && now < move.at + DAY ? findSystem(move.system) : null;
 	const day = Math.floor(now / DAY);
+	const from = sent ? move.at : day * DAY;
 	let walk = walks.get(roamer.pilot.id);
-	if (!walk || walk.day !== day) {
-		const first = firstLeg(roamer, day);
+	if (!walk || walk.from !== from) {
+		const first = sent ? movedLeg(roamer, sent, from) : firstLeg(roamer, day);
 		if (!first) return null;
-		walk = { day, random: first.random, legs: [first.leg] };
+		walk = { from, random: first.random, legs: [first.leg] };
 		walks.set(roamer.pilot.id, walk);
 	}
 	const { legs, random } = walk;

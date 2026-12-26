@@ -76,9 +76,11 @@ describe('The editors’ addresses', () => {
 				assert.equal((await ask('reports', method, role)).status, 404);
 		assert.equal((await ask('reports', 'PATCH', 'owner')).status, 400);
 	});
-	test('only admins see the server’s status', async () => {
+	test('only admins see the server’s status and change the world', async () => {
 		for (const role of [undefined, 'member'])
-			assert.equal((await ask('server-status', 'GET', role)).status, 404);
+			for (const method of ['GET', 'POST'])
+				assert.equal((await ask('server-status', method, role)).status, 404);
+		assert.equal((await ask('server-status', 'POST', 'owner')).status, 400);
 	});
 });
 
