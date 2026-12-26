@@ -97,6 +97,7 @@ import { BEACONS, beaconSpot, readBeaconText } from '$lib/data/orbitalVelocity/b
 import { ANOMALIES, anomalyNear, rollAnomaly } from '$lib/data/orbitalVelocity/anomalies';
 import { whaleBeside } from '$lib/data/orbitalVelocity/whale';
 import { pingOf } from '$lib/data/orbitalVelocity/ping';
+import { SIGNALS, signalsFor, withSignal } from '$lib/data/orbitalVelocity/signals';
 import {
 	AFTERBURNER,
 	effectsOf,
@@ -193,6 +194,8 @@ import type {
 	PilotSave,
 	ProjectId,
 	SavedShip,
+	Signal,
+	SignalKind,
 	ShipClassId,
 	ShipState,
 	Spare,
@@ -267,6 +270,8 @@ interface Account {
 	 * describe the ship they had, and nothing about the ship is taken from them.
 	 */
 	swaps: number;
+	/** The hidden signals there are for them in the system they're in. */
+	signals: Signal[];
 }
 
 /** The least time between two fight reports of a kind, in ms. */
@@ -285,6 +290,8 @@ const SIGHT_GAP = 1500;
 const SEARCH_GAP = 3000;
 /** The share of a ship's wait between pings that has to have passed, as messages don't arrive evenly. */
 const PING_SLACK = 0.9;
+/** How much further off than it has to be a ship may be when it picks something up, in pixels, as its place lags behind. */
+const SIGNAL_SLACK = 600;
 /** The least time between two flags from one pilot, in ms. */
 const FLAG_GAP = FLAG_SECONDS * 1000 * PING_SLACK;
 const MINUTE = 60_000;
@@ -648,6 +655,7 @@ export const orbitalVelocity = {
 			record,
 			day,
 			surveys,
+			artifacts,
 			licenses,
 			dominated,
 			hangar,
@@ -681,6 +689,7 @@ export const orbitalVelocity = {
 			record,
 			day,
 			surveys,
+			artifacts,
 			licenses,
 			dominated,
 			hangar,
@@ -1508,6 +1517,38 @@ export const orbitalVelocity = {
 			tell(id, news);
 		}
 
+		/** Works out which hidden signals there are for a pilot in a system, and tells their game. */
+		function sendSignals(id: string, account: Account, system: StarSystem): void {
+			account.signals = signalsFor(account.save!, system, Date.now());
+			room.send(id, { type: 'signals', system: system.id, signals: account.signals });
+		}
+
+		/** A pilot has flown up to what a hidden signal came from. */
+		function foundSignal(id: string, account: Account, found: unknown): void {
+			const { system, ship } = pilots.get(id) ?? {};
+			const signal = account.signals.find((one) => one.id === found);
+			if (!system || !ship || ship.landed || ship.jumping || !signal) return;
+			const reach = statsOf(account.save!.ship).length / 2 + SIGNALS.takes + SIGNAL_SLACK;
+			if (Math.hypot(signal.x - ship.x, signal.y - ship.y) > reach) return;
+			account.signals = account.signals.filter((one) => one !== signal);
+			const { save, note } = withSignal(account.save!, signal, system);
+			keep(id, account, save);
+			room.send(id, { type: 'signals', system: system.id, signals: account.signals });
+			if (note) tell(id, { done: [], failed: [], notes: [note] });
+		}
+
+		/** Hides a signal around a pilot's ship, for the Sandbox. */
+		function hideSignal(id: string, account: Account, kind: SignalKind): void {
+			const { system, ship } = pilots.get(id) ?? {};
+			if (!system || !ship) return;
+			const side = Math.random() * Math.PI * 2;
+			const [x, y] = [ship.x + Math.cos(side) * 2500, ship.y + Math.sin(side) * 2500];
+			const inside = Math.min(1, SIGNALS.out[1] / Math.hypot(x, y));
+			const signal = { id: `called:${Date.now()}`, kind, x: x * inside, y: y * inside };
+			account.signals = [...account.signals, signal];
+			room.send(id, { type: 'signals', system: system.id, signals: account.signals });
+		}
+
 		/** Shows a pilot's radar ping to everyone else in their system. */
 		function ping(id: string, account: Account): void {
 			const pilot = pilots.get(id);
@@ -1835,6 +1876,10 @@ export const orbitalVelocity = {
 				}
 				for (const step of steps) {
 					if (step.do === 'anomaly' || step.do === 'visit' || step.do === 'reset') continue;
+					if (step.do === 'signal') {
+						hideSignal(id, account, step.what);
+						continue;
+					}
 					if (step.do === 'event') {
 						keep(id, account, withEvent(account.save, step.what));
 						continue;
@@ -2106,7 +2151,8 @@ export const orbitalVelocity = {
 					playedAt: Date.now(),
 					clockedAt: Date.now(),
 					trial: false,
-					swaps: 0
+					swaps: 0,
+					signals: []
 				};
 				accounts.set(player.id, account);
 				account.opened = open(player, account);
@@ -2138,6 +2184,7 @@ export const orbitalVelocity = {
 				if (pilot?.system) sendCrates(player.id, pilot.system);
 				if (account?.save) room.send(player.id, holdings(account.save));
 				if (account?.save) room.send(player.id, { type: 'escorts', escorts: account.save.escorts });
+				if (account?.save && pilot?.system) sendSignals(player.id, account, pilot.system);
 				if (account && pilot) sendPort(player.id, account, pilot);
 				if (account && pilot) sendHires(player.id, account, pilot);
 			},
@@ -2209,6 +2256,7 @@ export const orbitalVelocity = {
 				if (update.type === 'reset-standing') return resetStanding(player, account);
 				if (update.type === 'survey') return survey(player.id, account, update.object);
 				if (update.type === 'ping') return ping(player.id, account);
+				if (update.type === 'signal') return foundSignal(player.id, account, update.found);
 				if (update.type === 'beacon') return void beacon(player, account, update);
 				if (update.type === 'hangar') return hangar(player.id, account, update);
 				if (update.type === 'spares') return spares(player.id, account, update);
@@ -2294,6 +2342,8 @@ export const orbitalVelocity = {
 					sendBeacons(system.id, player.id);
 					sendCrates(player.id, system);
 				}
+				if (system && (system !== previous?.system || (previous.ship.landed && !ship.landed)))
+					sendSignals(player.id, account, system);
 				remember(account, pilot, own);
 				// A jump takes a day, which may be one more than a mission had.
 				if (system && previous && !previous.system && previous.from && previous.from !== system) {

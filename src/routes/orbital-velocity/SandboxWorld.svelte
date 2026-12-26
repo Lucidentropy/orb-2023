@@ -24,6 +24,7 @@
 	import { ANOMALIES } from '$lib/data/orbitalVelocity/anomalies';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { SANDBOX_TESTS } from '$lib/data/orbitalVelocity/sandbox';
+	import { SIGNAL_KINDS } from '$lib/data/orbitalVelocity/signals';
 	import { STORY_EVENTS } from '$lib/data/orbitalVelocity/storyEvents';
 	import { EVENT_KINDS } from '$lib/data/orbitalVelocity/systemEvents';
 	import type { ShownSandbox, SystemEventId } from '$lib/types/orbitalVelocity';
@@ -144,6 +145,17 @@
 			class="game-btn-secondary game-btn-small px-1"
 			title={what}
 			onclick={() => onsend({ do: 'event', what })}>{title}</button
+		>
+	{/each}
+</div>
+
+<h3 class="game-heading mt-1 mb-0">Hidden signals</h3>
+<div class="grid grid-cols-3 gap-2">
+	{#each Object.entries(SIGNAL_KINDS) as [what, { name }] (what)}
+		<button
+			class="game-btn-secondary game-btn-small px-1"
+			title="Hides one around your ship, to track down with pings"
+			onclick={() => onsend({ do: 'signal', what })}>{name}</button
 		>
 	{/each}
 </div>

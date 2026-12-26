@@ -5,6 +5,7 @@ import type {
 	ShotModel,
 	ShotModelId
 } from '$lib/types/orbitalVelocity';
+import { FIND_MODELS } from './findModels';
 
 type Vec3 = [number, number, number];
 
@@ -125,6 +126,7 @@ const FRAME: ShotBox[] = [0, 1, 2].flatMap((axis) =>
 );
 
 export const SHOT_MODELS: Record<ShotModelId, ShotModel> = {
+	...FIND_MODELS,
 	crate: {
 		centered: true,
 		reach: 0.88,

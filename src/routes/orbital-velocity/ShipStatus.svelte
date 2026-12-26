@@ -28,6 +28,7 @@
 
 <script lang="ts">
 	import type { AmmoId } from '$lib/data/orbitalVelocity/ammo';
+	import { ARTIFACT_IDS } from '$lib/data/orbitalVelocity/artifacts';
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { aboard, seatsOn } from '$lib/data/orbitalVelocity/crew';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
@@ -52,6 +53,7 @@
 		StarSystem
 	} from '$lib/types/orbitalVelocity';
 	import AchievementsTab from './AchievementsTab.svelte';
+	import ArtifactsTab from './ArtifactsTab.svelte';
 	import CareerTab from './CareerTab.svelte';
 	import CargoTab from './CargoTab.svelte';
 	import CrewTab from './CrewTab.svelte';
@@ -155,6 +157,7 @@
 		career: 'Career',
 		skills: 'Skills',
 		achievements: 'Achievements',
+		artifacts: 'Artifacts',
 		weapons: 'Weapons',
 		cargo: 'Cargo',
 		crew: 'Crew',
@@ -173,6 +176,9 @@
 				: TITLES[tab]
 	);
 	let counts = $derived({
+		artifacts: holdings.artifacts.length
+			? `${holdings.artifacts.length}/${ARTIFACT_IDS.length}`
+			: '',
 		crew: `${aboard(holdings.crew, ship.shipClass).length}/${seatsOn(ship.shipClass)}`,
 		escorts: escorts.length ? String(escorts.length) : '',
 		missions: holdings.missions.length ? `${holdings.missions.length}/${MISSIONS.most}` : '',
@@ -214,6 +220,8 @@
 					<SkillsTab {holdings} />
 				{:else if tab === 'achievements'}
 					<AchievementsTab {pilot} {holdings} />
+				{:else if tab === 'artifacts'}
+					<ArtifactsTab {holdings} />
 				{:else if tab === 'ship'}
 					<ShipTab {ship} {holdings} {now} {preview} />
 				{:else if tab === 'weapons'}

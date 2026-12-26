@@ -13,6 +13,7 @@ import {
 	type RadarView
 } from './radar';
 import { PING_SQUASH } from './pings';
+import { drawEchoes, drawSignalMark } from './signals';
 import { drawBrackets } from './targeting';
 
 /** Between the edge of the map and the edge of the system. */
@@ -177,6 +178,16 @@ export function drawLocalMap(
 		ctx.lineTo(x * scale, y * scale + 4);
 		ctx.stroke();
 	}
+
+	ctx.save();
+	ctx.beginPath();
+	ctx.arc(0, 0, radius, 0, Math.PI * 2);
+	ctx.clip();
+	drawEchoes(ctx, view.echoes ?? [], scale, highlight);
+	ctx.restore();
+	ctx.lineWidth = 2;
+	for (const { x, y } of view.signals ?? []) drawSignalMark(ctx, x * scale, y * scale, 7);
+	ctx.lineWidth = 1;
 
 	const places = objects.map((object) => {
 		const wanted = !!jobPorts?.has(object.id);

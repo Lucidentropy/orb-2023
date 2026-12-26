@@ -61,6 +61,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `tours.mjs`       | Sightseeing tours: which sights and groups come up, showing them, complaints, the tip, and saves                    |
 | `prison.mjs`      | The prison colony: who gets arrested, that everyone gets out, the ways to leave, and what’s closed to them meanwhile |
 | `events.mjs`      | Event dialogs: what each choice does, saving the ones still waiting, and missions that bring them up               |
+| `signals.mjs`     | Hidden signals: where they are, what’s in them, finding each once, and artifacts by region and in saves            |
 | `fishing.mjs`     | When a fishing line bites, clicks in time, early and late, how far it reaches, and space fish in the hold          |
 
 Node's built-in test runner reports results. The project's existing Vite and Svelte dependencies load the source files in memory, including JSON and Svelte components. `game.mjs` supplies the loader and shared fixtures. `storage.mjs` stands in for reading and writing pilots, and `database.mjs` for the rest of the database, so a run opens no connections to one. The tests use production game rules with developer overrides disabled. They require no running site, database, account, browser, GPU or extra test framework.

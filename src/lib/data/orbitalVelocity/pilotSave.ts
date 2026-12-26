@@ -26,6 +26,7 @@ import type {
 import { NEW_CREW, readCrew } from './crew';
 import { FLEET, readShipName, withStored } from './hangar';
 import { readRounds } from './ammo';
+import { readArtifacts } from './artifacts';
 import { readCountry } from './flags';
 import { readDeeds } from './deeds';
 import { readEarned, readHelmet } from './helmets';
@@ -53,6 +54,7 @@ import { readSpares, readStorage, storeRemoved } from './spares';
 import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
 import { COMPLAINTS } from './tours';
 import { portNamed } from './tribute';
+import { readSignals } from './signals';
 import { surveyedPlanet } from './survey';
 import { findSystem, STARTING_SYSTEM } from './systems';
 import { readTitle } from './titles';
@@ -84,6 +86,8 @@ export const NEW_PILOT: PilotSave = {
 	bits: [],
 	escorts: [],
 	surveys: [],
+	artifacts: [],
+	signals: [],
 	licenses: [],
 	dominated: [],
 	hangar: [],
@@ -142,6 +146,8 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		surveys: Array.isArray(value.surveys)
 			? [...new Set(value.surveys.filter((id): id is string => !!surveyedPlanet(id)))]
 			: [],
+		artifacts: readArtifacts(value.artifacts),
+		signals: readSignals(value.signals),
 		licenses: Array.isArray(value.licenses) ? [...new Set(value.licenses.filter(isLicense))] : [],
 		dominated: Array.isArray(value.dominated)
 			? [

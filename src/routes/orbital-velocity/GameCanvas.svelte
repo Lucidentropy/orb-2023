@@ -262,6 +262,7 @@
 	import { Shots, type ShotHit } from './shots';
 	import { Fishing } from './fishing';
 	import { BeaconField } from './beacons';
+	import { SignalTracker } from './signals';
 	import { Flags } from './flags';
 	import BeaconWindow from './BeaconWindow.svelte';
 	import { Probes } from './probes';
@@ -583,6 +584,7 @@
 		record: saved.record,
 		day: saved.day,
 		surveys: saved.surveys,
+		artifacts: saved.artifacts,
 		licenses: saved.licenses,
 		dominated: saved.dominated,
 		hangar: saved.hangar,
@@ -843,6 +845,7 @@
 	/** How close to the bobber a click has to be, in pixels on screen. */
 	const BOBBER_REACH = 28;
 	const beacons = new BeaconField();
+	const signals = new SignalTracker();
 	const flags = new Flags();
 	/** How close to a message beacon a click has to be, in pixels on screen. */
 	const BEACON_REACH = 24;
@@ -1909,6 +1912,7 @@
 		stepProbes(dt);
 		stepCrates(dt);
 		stepPings(dt);
+		stepSignals(dt);
 		const others = around.filter(([id]) => !traders.has(id));
 		combat.players = new Map(
 			others.flatMap(([id, ship]): [string, Foe][] =>
@@ -3030,6 +3034,15 @@
 		if (beacon) notify(`Message from ${beacon.name}: “${beacon.text}”`);
 	}
 
+	/** Listens for echoes from hidden signals, and picks up what the ship flies over. */
+	function stepSignals(dt: number) {
+		if (port || inHyperspace || death) return;
+		for (const news of signals.step(dt, me)) notify(news);
+		if (condition.derelict || jump) return;
+		const signal = signals.inReach(me, lengthOf(me) / 2);
+		if (signal) sendToServer({ type: 'signal', found: signal.id });
+	}
+
 	function stepFishing(dt: number) {
 		if (!fishing.busy) return;
 		if (port || jump || condition.derelict) return fishing.clear();
@@ -4045,6 +4058,7 @@
 				record,
 				day,
 				surveys,
+				artifacts,
 				licenses,
 				dominated,
 				hangar,
@@ -4079,6 +4093,7 @@
 				record,
 				day,
 				surveys,
+				artifacts,
 				licenses,
 				dominated,
 				hangar,
@@ -4112,7 +4127,9 @@
 			if (!inHyperspace) flags.raise(data.id, data.country);
 		} else if (data.type === 'anomaly') startAnomaly(data.anomaly);
 		else if (data.type === 'sandbox') sandboxSent = data.scene;
-		else if (data.type === 'beacons') {
+		else if (data.type === 'signals') {
+			if (data.system === system.id) signals.receive(data.signals);
+		} else if (data.type === 'beacons') {
 			if (data.system === system.id) beacons.receive(data.beacons);
 		} else if (data.type === 'crates') {
 			if (data.system === system.id && !inHyperspace) crates.receive(data.crates, !!data.all, myId);
@@ -4939,6 +4956,7 @@
 		const stats = pingOf(ownShip);
 		pingRest = stats.rest;
 		pings.send(myId, me, stats);
+		signals.ping(me, stats);
 		sendToServer({ type: 'ping' });
 		if (cloak.on || fade.drop()) {
 			cloak.drop();
@@ -5367,6 +5385,7 @@
 		probes?.clear();
 		fishing.clear();
 		beacons.clear();
+		signals.clear();
 		flags.clear();
 		combat.clear();
 		otherShots.clear();
@@ -5784,6 +5803,7 @@
 			notify(action.count === 1 ? 'A day goes by' : `${action.count} days go by`);
 		// The server changes the pilot, and sends what they have now. It starts anomalies too.
 		else if (action.do === 'pilot' || action.do === 'anomaly' || action.do === 'event') return;
+		else if (action.do === 'signal') return;
 		else spawnShips([action]);
 	}
 
@@ -6447,6 +6467,7 @@
 			ship: { ...ownShip, fuel: Math.round(condition.fuel), rounds },
 			...holdings,
 			bits: saved.bits,
+			signals: saved.signals,
 			escorts,
 			introduced: !intro
 		};
@@ -7139,6 +7160,8 @@
 			crates: crates.crates,
 			crate: targetCrate,
 			beacons: beacons.all,
+			echoes: signals.rings,
+			signals: signals.found,
 			scanMass: scanned && effectsOf(ownShip).scanMass,
 			scanFaction: scanned && effectsOf(ownShip).scanFaction,
 			next: course?.name,
@@ -7206,6 +7229,7 @@
 			const mark = markOf(target, target.radius, true, color);
 			places.push({ ...mark, distance: distanceTo(target, me) });
 		} else if (targetCrate) places.push(markOf(targetCrate, 0, true, palette.highlight));
+		for (const signal of signals.found) places.push(markOf(signal, 0, false, palette.highlight));
 		if (!places.length) return;
 		const boxes = [...covers, events.area, radio.area].filter((box) => box !== null);
 		drawEdgeMarkers(ctx, places, view, boxes, palette);
@@ -7859,6 +7883,7 @@
 					probes?.addLights(stage, cx, cy, now / 1000);
 					fishing.draw(stage, cx, cy, me, near, isCalm());
 					if (!inHyperspace) beacons.draw(stage, cx, cy, near, time.now() / 1000, isCalm());
+					if (!inHyperspace) signals.draw(stage, cx, cy, near, time.now() / 1000, isCalm());
 					stage.translate(cx + me.x, cy + me.y);
 					shots.addFlashes(
 						stage,
@@ -7892,6 +7917,7 @@
 			if (lodes.length) drawLodes(marks, lodes, onScreen, near, palette.fuel);
 			if (!covered && !inHyperspace && !port)
 				beacons.drawNames(marks, onScreen, near, myId, palette);
+			if (!covered && !inHyperspace && !port) signals.drawNames(marks, onScreen, near, palette);
 			flags.step(dt);
 			if (!covered && !inHyperspace && !port)
 				flags.draw(marks, (id) => cockpitAt(id, onScreen), near, isCalm());

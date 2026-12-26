@@ -71,6 +71,7 @@ import {
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { readShipLook } from '$lib/data/orbitalVelocity/shipTuning';
 import { SIZE_CLASSES } from '$lib/data/orbitalVelocity/sizeClasses';
+import { SIGNAL_KINDS } from '$lib/data/orbitalVelocity/signals';
 import { STORY_EVENTS } from '$lib/data/orbitalVelocity/storyEvents';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { objectLine } from '$lib/data/orbitalVelocity/spaceObjects';
@@ -108,6 +109,7 @@ import type {
 	ShipFit,
 	SizeClassId,
 	StationClassId,
+	SignalKind,
 	StoryEventId,
 	SystemEventId,
 	SystemObject
@@ -1270,6 +1272,8 @@ const COMMANDS: Record<string, (scene: SandboxScene, command: Values) => void> =
 		act(scene, { do: 'anomaly', what: oneOf('"what"', what, ANOMALIES) as AnomalyId }),
 	event: (scene, { what }) =>
 		act(scene, { do: 'event', what: oneOf('"what"', what, STORY_EVENTS) as StoryEventId }),
+	signal: (scene, { what }) =>
+		act(scene, { do: 'signal', what: oneOf('"what"', what, SIGNAL_KINDS) as SignalKind }),
 	visit: (scene, { pilot }) =>
 		act(scene, {
 			do: 'visit',

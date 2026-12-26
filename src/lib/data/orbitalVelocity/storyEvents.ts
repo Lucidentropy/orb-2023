@@ -134,6 +134,19 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 			'Whoever locked you up has noticed, and thinks less of you for it.'
 		],
 		choices: [{ label: 'OK' }]
+	},
+	'artifact-found': {
+		title: '{name}',
+		kicker: 'Artifact',
+		artifact: true,
+		text: ['{about}', '{count}'],
+		choices: [{ label: 'Keep it' }]
+	},
+	'recorder-found': {
+		title: 'The last thing on the recorder',
+		kicker: 'Flight recorder',
+		text: ['{words}', 'Someone who collects these paid {pay} for it.'],
+		choices: [{ label: 'OK' }]
 	}
 };
 

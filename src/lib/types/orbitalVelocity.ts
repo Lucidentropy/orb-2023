@@ -307,6 +307,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'who' }
 	/** The pilot's ship sent out a radar ping. */
 	| { type: 'ping' }
+	/** The ship is close enough to what a hidden signal came from to pick it up. */
+	| { type: 'signal'; found: string }
 	/** A new pilot has been through the introduction, and whether they took the job in it. */
 	| { type: 'introduced'; job: boolean }
 	/** The pilot put on another helmet, or changed its colors. */
@@ -577,6 +579,7 @@ export type PilotHoldings = Pick<
 	| 'record'
 	| 'day'
 	| 'surveys'
+	| 'artifacts'
 	| 'licenses'
 	| 'dominated'
 	| 'hangar'
@@ -662,6 +665,8 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'arena'; scores: ArenaScore[] }
 	/** Everyone playing, in every system. */
 	| { type: 'online'; pilots: OnlinePilot[] }
+	/** Every hidden signal there is for the pilot in the system they're in, sent on arriving and when one changes. */
+	| { type: 'signals'; system: string; signals: Signal[] }
 	/** Another pilot in the same system sent out a radar ping. */
 	| { type: 'pinged'; id: string; ping: PingStats }
 	/** A pilot in the same system raised their flag. The only time anyone is told another pilot's country. */
@@ -720,6 +725,34 @@ export interface Beacon {
 	/** When it was left, in ms. */
 	at: number;
 }
+
+export type SignalKind = 'artifact' | 'strongbox' | 'recorder';
+
+/** Something adrift that only shows once the pilot has tracked it down with pings. */
+export interface Signal {
+	id: string;
+	kind: SignalKind;
+	x: number;
+	y: number;
+}
+
+/** Whoever made some of the artifacts. */
+export type ArtifactMakerId = 'lamplighters' | 'quiet' | 'countkeepers';
+
+/** Things left behind by those who were here before. Each has an entry in `ARTIFACTS`. */
+export type ArtifactId =
+	| 'cold-lantern'
+	| 'wick-spool'
+	| 'caged-star'
+	| 'snuffer'
+	| 'still-bell'
+	| 'listening-horn'
+	| 'soft-fork'
+	| 'sealed-drum'
+	| 'nothing-weight'
+	| 'day-ring'
+	| 'plumb-bob'
+	| 'counting-rods';
 
 /** What a ship's radar ping can do. */
 export interface PingStats {
@@ -1436,7 +1469,10 @@ export type ShotLook =
 export type MissileBody = 'standard' | 'micro' | 'dart' | 'cruise' | 'sprint' | 'warhead';
 
 /** Every model a shot can be drawn with: the missile bodies, and those of torpedoes, mines, bombs, drones, the bobber on a fishing line and message beacons. */
-export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb' | 'drone' | 'sputnik' | 'beacon' | 'crate';
+export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb' | 'drone' | 'sputnik' | 'beacon' | 'crate' | FindModelId;
+
+/** Those of what hidden signals come from, and of each artifact. */
+export type FindModelId = ArtifactId | 'relic' | 'strongbox' | 'recorder';
 
 /**
  * What a part of a shot's model is painted with. `warhead` is the weapon's own color, `lamp` a light
@@ -2330,6 +2366,10 @@ export interface PilotSave {
 	bits: string[];
 	/** The IDs of the planets the pilot has surveyed. */
 	surveys: string[];
+	/** The artifacts the pilot has found, oldest first. */
+	artifacts: ArtifactId[];
+	/** The IDs of the hidden signals the pilot has already found, the latest ones. */
+	signals: string[];
 	/** The licenses the pilot holds. */
 	licenses: LicenseId[];
 	/** The IDs of the ports that pay the pilot tribute. */
@@ -2385,7 +2425,9 @@ export type StoryEventId =
 	| 'prison-letter'
 	| 'freed'
 	| 'fine-paid'
-	| 'escaped';
+	| 'escaped'
+	| 'artifact-found'
+	| 'recorder-found';
 
 /** What a pilot at the prison colony still has to do to get out. */
 export interface Sentence {
@@ -2432,6 +2474,8 @@ export interface StoryEvent {
 	text: string[];
 	/** What whoever is talking wears, if someone is. */
 	helmet?: PilotHelmet;
+	/** Shows the artifact that the word `artifact` names. */
+	artifact?: boolean;
 	/** At least one has to work whatever the pilot has. */
 	choices: [StoryChoice, StoryChoice?, StoryChoice?];
 }
@@ -4053,7 +4097,9 @@ export type SandboxAction =
 	| { do: 'anomaly'; what: AnomalyId }
 	/** Has one of `SPECIAL_PILOTS` jump in and go about their business, as in the game. */
 	| { do: 'visit'; pilot: string }
-	| { do: 'event'; what: StoryEventId };
+	| { do: 'event'; what: StoryEventId }
+	/** Hides a signal somewhere around each pilot's ship. */
+	| { do: 'signal'; what: SignalKind };
 
 /** What the Sandbox starts its pilot with. The rest is as for any new pilot. */
 export type SandboxPilot = Pick<

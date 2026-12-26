@@ -166,6 +166,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			[
 				'Looking around',
 				'R sends out a radar ping that shows what’s near you. There are neutron stars, black holes and comets to find, and a few rare things that we’ll leave for you to run into.'
+			],
+			[
+				'Hidden signals',
+				'If your radar picks up a faint signal, ping to get an echo. It draws a ring on your radar, and the signal is somewhere on it. Ping from two more spots to pin it down, then fly over it. You might find credits, a flight recorder or an artifact to keep.'
 			]
 		]
 	},

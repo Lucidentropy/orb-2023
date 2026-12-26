@@ -6,6 +6,7 @@ import type { FactionId, ShipState, SystemObject } from '$lib/types/orbitalVeloc
 import { toHex } from '$lib/orbitalVelocity/colors';
 import { drawBox, type HudPalette } from './hud';
 import { PING_SQUASH } from './pings';
+import { drawEchoes, drawSignalMark, type EchoRing } from './signals';
 import { drawBrackets } from './targeting';
 
 /** Half the size of a ship's square, and the least and most with a mass scanner. */
@@ -57,6 +58,9 @@ export interface RadarView {
 	crate?: { x: number; y: number } | null;
 	/** Message beacons. */
 	beacons?: { x: number; y: number }[];
+	/** Where a hidden signal could be, going by its echoes, and those whose place is known. */
+	echoes?: EchoRing[];
+	signals?: { x: number; y: number }[];
 	/** The whale, and how much of it is in our space, 0 to 1. */
 	whale?: { x: number; y: number; heading: number; shown: number } | null;
 	/** Static from the system itself, 0 to 1: contacts jitter and drop out, and snow lies over them. */
@@ -178,6 +182,8 @@ export function drawRadar(
 		crates = [],
 		crate,
 		beacons = [],
+		echoes = [],
+		signals = [],
 		whale,
 		interference = 0
 	}: RadarView
@@ -246,6 +252,8 @@ export function drawRadar(
 		ctx.lineTo(x * scale, y * scale + 2.5);
 		ctx.stroke();
 	}
+	drawEchoes(ctx, echoes, scale, highlight);
+	for (const { x, y } of signals) drawSignalMark(ctx, x * scale, y * scale, 4);
 	const flicker = calm ? 0 : interference;
 	const noise = staticNoise();
 	const wander = () => (noise() * 2 - 1) * flicker * WANDER;

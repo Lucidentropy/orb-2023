@@ -2,6 +2,8 @@
 	import { fill } from '$lib/data/orbitalVelocity/missions';
 	import { STORY_EVENTS } from '$lib/data/orbitalVelocity/storyEvents';
 	import type { PendingEvent } from '$lib/types/orbitalVelocity';
+	import { isArtifact } from '$lib/data/orbitalVelocity/artifacts';
+	import ArtifactView from './ui/ArtifactView.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import PilotShot from './ui/PilotShot.svelte';
 
@@ -65,6 +67,9 @@
 		<div class="flex flex-wrap items-start gap-3 sm:flex-nowrap sm:gap-4">
 			{#if asked.helmet}
 				<PilotShot helmet={asked.helmet} class="w-32 shrink-0 sm:w-36" />
+			{/if}
+			{#if asked.artifact && isArtifact(words.artifact)}
+				<ArtifactView id={words.artifact} class="size-32 sm:size-40" />
 			{/if}
 			<div class="flex min-w-0 basis-full flex-col gap-3 sm:flex-1 sm:basis-0">
 				{#each asked.text as paragraph, at (at)}
