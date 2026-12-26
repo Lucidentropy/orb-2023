@@ -1,6 +1,7 @@
 import type {
 	FactionId,
 	GoodId,
+	LentShip,
 	Mission,
 	MissionCargo,
 	MissionHunter,
@@ -10,6 +11,7 @@ import type {
 	MissionSource,
 	PilotRecord,
 	PilotSave,
+	QuestFlight,
 	RecordId,
 	SavedShip,
 	ShipClassId,
@@ -35,7 +37,7 @@ import { isMissionSquad } from './missionShips';
 import { isStoryStep } from './missionStories';
 import { isProject } from './projects';
 import { SIZE_CLASSES } from './sizeClasses';
-import { effectsOf, fuelCapacityOf, salvageFit, stockFit } from './outfits';
+import { effectsOf, fuelCapacityOf, readFit, salvageFit, stockFit } from './outfits';
 import { isLicense } from './prices';
 import { readTalk } from './barLife';
 import { readLanguages } from './languages';
@@ -63,6 +65,7 @@ export const NEW_PILOT: PilotSave = {
 	loss: null,
 	internals: 1,
 	ship: { ...newShip(STARTING_SHIP), outfits: ['nav-computer', 'area-map'] },
+	quest: null,
 	credits: MARKET.startingCredits,
 	cargo: {},
 	ages: {},
@@ -104,13 +107,16 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 	const system = findSystem(value.system) ?? STARTING_SYSTEM;
 	const port = system.objects.find(({ id, landable }) => landable && id === value.landed);
 	const { credits } = value;
+	const quest = readQuest(value.quest, removed);
 	const save = readDeeds(value, {
 		system: system.id,
 		landed: port?.id ?? null,
 		lastPort: port ? { system: system.id, port: port.id } : readLastPort(value.lastPort),
 		loss: port ? null : readShipLoss(value.loss),
 		internals: port ? 1 : readInternals(value.internals),
-		ship: readShip(value.ship, removed),
+		// What no longer fits a quest ship was never the pilot's.
+		ship: readShip(value.ship, quest ? [] : removed),
+		quest,
 		credits:
 			typeof credits === 'number' && Number.isFinite(credits)
 				? Math.max(0, Math.round(credits))
@@ -298,6 +304,7 @@ export function readMissionParts(value: unknown): Mission[] {
 			? { name: value.giver.name, look: text(value.giver.look) ?? '' }
 			: null;
 	const events = readMissionEvents(value.events);
+	const lends = readLent(value.lends);
 	const mission: Mission = {
 		id,
 		kind: Object.hasOwn(MISSION_KINDS, String(value.kind))
@@ -314,6 +321,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		...(isStoryStep(value.story) ? { story: value.story } : {}),
 		...(isProject(value.project) ? { project: value.project } : {}),
 		...(isLetter(value.letter) ? { letter: value.letter } : {}),
+		...(lends ? { lends } : {}),
 		...(events ? { events } : {}),
 		from,
 		to: readPlace(value.to),
@@ -363,6 +371,37 @@ function readShip(value: unknown, removed: Spare[]): SavedShip {
 	const rounds = left.length ? undefined : readRounds(ship, value.rounds);
 	if (rounds) ship.rounds = rounds;
 	return ship;
+}
+
+function readQuest(value: unknown, removed: Spare[]): QuestFlight | null {
+	if (!isObject(value) || !isObject(value.kept)) return null;
+	const { mission, seenAt, kept } = value;
+	return {
+		mission: text(mission),
+		seenAt: number(seenAt) ?? 0,
+		kept: {
+			ship: readShip(kept.ship, removed),
+			cargo: readCargo(kept.cargo),
+			ages: readAges(kept.ages),
+			fish: wholeTons(kept.fish),
+			spares: readSpares(kept.spares),
+			escorts: readEscorts(kept.escorts),
+			missions: Array.isArray(kept.missions) ? kept.missions.flatMap(readMission) : [],
+			internals: readInternals(kept.internals),
+			day: number(kept.day) ?? 1,
+			lastPort: readLastPort(kept.lastPort)
+		}
+	};
+}
+
+function readLent(value: unknown): LentShip | null {
+	if (!isObject(value) || !isShipClass(value.shipClass)) return null;
+	const name = readShipName(value.name);
+	return {
+		shipClass: value.shipClass,
+		...(name ? { name } : {}),
+		...readFit(value.shipClass, value)
+	};
 }
 
 /** A ship whose port is no longer in the game waits where new pilots start. */

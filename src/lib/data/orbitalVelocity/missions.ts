@@ -2,6 +2,7 @@ import { hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random
 import type {
 	FactionId,
 	GoodId,
+	LentShip,
 	Mission,
 	MissionCargo,
 	MissionKind,
@@ -23,7 +24,7 @@ import { fishTons } from './fishing';
 import { formatCredits, GOOD_IDS, GOODS, TRADE_GOODS } from './goods';
 import { CLASS_WORK, type BoardKind, type ClassWork } from './missionClasses';
 import { isMissionSquad, MISSION_SQUADS, OUTLAW_NAMES, squadStrength } from './missionShips';
-import { effectsOf, passengerRoomOf, spareMass } from './outfits';
+import { effectsOf, passengerRoomOf, readFit, spareMass, stockFit } from './outfits';
 import { LICENSES } from './prices';
 import { deliveriesTo, isDerelict, PROJECTS } from './projects';
 import { factionOf, regionOf } from './regions';
@@ -562,7 +563,7 @@ export const passengersAboard = ({ missions }: Pick<PilotSave, 'missions'>) =>
 	);
 
 type Load = Pick<PilotSave, 'ship' | 'cargo' | 'missions' | 'spares' | 'escorts'> &
-	Partial<Pick<PilotSave, 'fish'>>;
+	Partial<Pick<PilotSave, 'fish' | 'quest'>>;
 
 /** Tons the ships flying with a pilot hold for them. */
 export const escortSpaceOf = (escorts: Pick<SavedEscort, 'shipClass'>[]): number =>
@@ -692,11 +693,21 @@ function shortOf(cargo: MissionCargo, load: Load): string | null {
 	return over > 0 ? `room for ${over} more ${over === 1 ? 'passenger' : 'passengers'}` : null;
 }
 
-/** Why a pilot can't take a mission, or null if they can. */
+/** The ship a mission lends, ready to fly. */
+export function lentShip({ shipClass, name, ...fit }: LentShip): SavedShip {
+	const ship = { shipClass, stats: {}, ...(readFit(shipClass, fit) ?? stockFit(shipClass)) };
+	return name ? { ...ship, name } : ship;
+}
+
+/** Why a pilot can't take a mission, or null if they can. One that lends a ship has to fit in that one. */
 export function cantTake(
-	save: Load,
+	pilot: Load,
 	offer: MissionOffer
 ): string | null {
+	if (pilot.quest) return 'You can’t take other work while you’re flying a borrowed ship';
+	const save: Load = offer.lends
+		? { ship: lentShip(offer.lends), cargo: {}, missions: [], spares: [], escorts: [] }
+		: pilot;
 	if (save.missions.some(({ id }) => id === offer.id)) return 'You already have this one';
 	if (save.missions.length >= MISSIONS.most) return `You can only take ${MISSIONS.most} at a time`;
 	const ship = SHIPS[save.ship.shipClass];

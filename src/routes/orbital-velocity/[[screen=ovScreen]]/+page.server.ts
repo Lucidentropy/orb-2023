@@ -6,6 +6,7 @@ import {
 	VIEW_COOKIE
 } from '$lib/data/orbitalVelocity/viewSize';
 import { NEW_PILOT, readPilotSave } from '$lib/data/orbitalVelocity/pilotSave';
+import { backInGame } from '$lib/data/orbitalVelocity/questShip';
 import { SESSION_RULE, sessionIn } from '$lib/data/orbitalVelocity/sandbox';
 import { SANDBOX_SCREEN } from '$lib/data/orbitalVelocity/screens';
 import { isLocalhostRequest } from '$lib/server/adminAccess';
@@ -32,7 +33,8 @@ async function loadAccount({ id, displayName, flags }: User) {
 		})
 	]);
 	// Null until they've started a pilot, so the game can show them how to begin.
-	return { id, name: displayName, guest: false, options, pilot: readPilotSave(pilot), player: flags.OV_PLAYER ?? null };
+	const { save } = backInGame(readPilotSave(pilot), Date.now());
+	return { id, name: displayName, guest: false, options, pilot: save, player: flags.OV_PLAYER ?? null };
 }
 
 /** On the dev machine a guest can start the game too, with nothing saved, so it can be tried without logging in. */

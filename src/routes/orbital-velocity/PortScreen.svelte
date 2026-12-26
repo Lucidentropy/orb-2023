@@ -265,11 +265,12 @@
 		const kept = holdings.hangar.filter(
 			(stored) => stored.port === port.id && stored.system === star.id
 		).length;
+		const own = !holdings.quest;
 		const rearming = magazinesOf(ship).length && rearmOf(ship).cost;
 		open.push([
 			'Your ship',
 			[
-				port.shipyard && {
+				own && port.shipyard && {
 					place: 'shipyard',
 					label: 'Shipyard',
 					note: !kept
@@ -278,7 +279,7 @@
 							? `${kept} of your ships are kept here`
 							: 'One of your ships is kept here'
 				},
-				port.outfitter && {
+				own && port.outfitter && {
 					place: 'outfitter',
 					label: 'Outfitter',
 					note: 'Weapons and equipment'

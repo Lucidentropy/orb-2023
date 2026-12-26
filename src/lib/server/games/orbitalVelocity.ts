@@ -28,7 +28,8 @@ import {
 	FLEET,
 	fleetFull,
 	readShipName,
-	renamed
+	renamed,
+	shipNameOf
 } from '$lib/data/orbitalVelocity/hangar';
 import { FLAG_SECONDS, readCountry } from '$lib/data/orbitalVelocity/flags';
 import {
@@ -57,6 +58,7 @@ import {
 	cargoText,
 	isLate,
 	landWith,
+	lentShip,
 	roomFor,
 	MISSIONS,
 	shipsDealt,
@@ -92,6 +94,14 @@ import {
 	spareMass
 } from '$lib/data/orbitalVelocity/outfits';
 import { NEW_PILOT, newShip, readPilot, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+import {
+	backInGame,
+	boardQuestShip,
+	leaveQuestShip,
+	NOT_YOURS,
+	ownShipNote,
+	questOver
+} from '$lib/data/orbitalVelocity/questShip';
 import { changeSpares, readSpareChange, removedNote } from '$lib/data/orbitalVelocity/spares';
 import {
 	afterPaying,
@@ -606,6 +616,7 @@ export const orbitalVelocity = {
 			licenses,
 			dominated,
 			hangar,
+			quest,
 			spares,
 			storage,
 			languages,
@@ -636,6 +647,7 @@ export const orbitalVelocity = {
 			licenses,
 			dominated,
 			hangar,
+			quest,
 			spares,
 			storage,
 			languages,
@@ -721,7 +733,9 @@ export const orbitalVelocity = {
 		/** `destroyed` is the class of a ship the pilot just destroyed. */
 		function keep(id: string, account: Account, next: PilotSave, destroyed?: ShipClassId): void {
 			const before = account.save ?? next;
-			const save = withMail(withFound(before, withDeeds(before, next, destroyed)));
+			const reached = withMail(withFound(before, withDeeds(before, next, destroyed)));
+			const over = questOver(reached);
+			const save = over ? leaveQuestShip(reached) : reached;
 			account.save = save;
 			account.changed = account.keeps;
 			room.send(id, holdings(save));
@@ -731,6 +745,32 @@ export const orbitalVelocity = {
 				const letters = newMail(before, save);
 				if (letters.length) room.send(id, { type: 'mail', letters });
 			});
+			if (over) changeShips(id, account, ownShipNote(save));
+		}
+
+		/** Tells a pilot's game that they're in another ship, with other escorts, and why. */
+		function changeShips(id: string, account: Account, note: string): void {
+			const { ship, escorts } = account.save!;
+			const swap = ++account.swaps;
+			queueMicrotask(() => {
+				room.send(id, { type: 'yours', ship, swap, note });
+				room.send(id, { type: 'escorts', escorts });
+			});
+		}
+
+		/** Gives a pilot their own ship back, and calls off the mission that lent them the other. */
+		function endQuest(id: string, account: Account): void {
+			const save = account.save!;
+			const mission = save.missions.find((mission) => mission.id === save.quest?.mission);
+			const news = { done: [], failed: mission ? [mission] : [], notes: [] };
+			const missions = save.missions.filter((other) => other !== mission);
+			const settled = settle({ ...save, missions }, news);
+			if (save.quest?.mission) keep(id, account, settled);
+			else {
+				keep(id, account, leaveQuestShip(settled));
+				changeShips(id, account, ownShipNote(account.save!));
+			}
+			tell(id, news);
 		}
 
 		const refuse = (id: string, text: string) => room.send(id, { type: 'refused', text });
@@ -825,6 +865,7 @@ export const orbitalVelocity = {
 				const spilled = spill(id, after.spilled);
 				return room.send(id, { type: 'escorts', escorts, ...(spilled ? { spilled } : {}) });
 			}
+			if (save.quest) return refuse(id, NOT_YOURS);
 			const full = save.escorts.length >= ESCORTS.most;
 			if ('capture' in update) {
 				const now = Date.now();
@@ -1168,8 +1209,16 @@ export const orbitalVelocity = {
 			account.taken.add(offer.id);
 			account.offered.delete(offer.id);
 			const mission = taken(offer, save.day);
-			const next = { ...save, missions: [...save.missions, mission] };
+			const { lends } = offer;
+			const aboard = lends ? boardQuestShip(save, lentShip(lends), offer.id, Date.now()) : save;
+			const next = { ...aboard, missions: [...aboard.missions, mission] };
 			keep(id, account, withMissionEvents(next, [mission], 'taken'));
+			if (lends)
+				changeShips(
+					id,
+					account,
+					`You’re flying the ${shipNameOf(aboard.ship)} for this one. Your own ship waits for you. Leaving the game calls the mission off.`
+				);
 			const { cargo } = mission;
 			if (cargo && mission.loaded && offer.source !== 'board') {
 				const name = cargo.name[0].toUpperCase() + cargo.name.slice(1);
@@ -1517,6 +1566,7 @@ export const orbitalVelocity = {
 			const pilot = pilots.get(id);
 			const port = pilot && portOf(pilot);
 			if (!pilot?.system || !port?.shipyard) return refuse(id, 'There’s no shipyard here');
+			if (save.quest) return refuse(id, NOT_YOURS);
 			const at = { system: pilot.system.id, port: port.id };
 			if ('rename' in update) {
 				const name = readShipName(update.name);
@@ -1587,6 +1637,7 @@ export const orbitalVelocity = {
 			const next = changeSpares(save, change, { system: pilot.system.id, port: port.id });
 			if (typeof next === 'string') return refuse(id, next);
 			const refitted = next.ship !== save.ship;
+			if (refitted && save.quest) return refuse(id, NOT_YOURS);
 			if (refitted) account.swaps++;
 			keep(id, account, next);
 			if (refitted) room.send(id, { type: 'yours', ship: next.ship, swap: account.swaps });
@@ -1630,6 +1681,7 @@ export const orbitalVelocity = {
 			for (const [id, account] of accounts) {
 				if (!account.save) continue;
 				if (restarted) {
+					if (account.save.quest) endQuest(id, account);
 					account.taken.clear();
 					account.offered.clear();
 					dealings.forget(id);
@@ -1658,13 +1710,15 @@ export const orbitalVelocity = {
 			if (sandbox) return keepEscorts(player.id, account, sandbox.pilot);
 			let save = NEW_PILOT;
 			let removed: Spare[] = [];
+			let left = false;
 			try {
 				if (!player.guest) {
 					while (writing.has(player.id)) await writing.get(player.id);
 					const saved = await getGameSave(player.id, SLUG);
 					({ save, removed } = readPilot(saved));
+					({ save, left } = backInGame(save, Date.now()));
 					account.keeps = true;
-					account.changed = removed.length > 0;
+					account.changed = left || removed.length > 0;
 					if (saved === null) await startPilot(player.id, save);
 				}
 			} catch (err) {
@@ -1674,6 +1728,7 @@ export const orbitalVelocity = {
 				save = NEW_PILOT;
 				account.keeps = account.changed = false;
 				removed = [];
+				left = false;
 			}
 			account.save = save;
 			if (accounts.get(player.id) !== account) return;
@@ -1681,6 +1736,14 @@ export const orbitalVelocity = {
 			room.send(player.id, holdings(save));
 			room.send(player.id, { type: 'escorts', escorts: save.escorts });
 			if (removed.length) tell(player.id, { done: [], failed: [], notes: [removedNote(removed)] });
+			if (!left) return;
+			// Not a count that a game which lost its connection may still be sending.
+			account.swaps = Date.now();
+			changeShips(
+				player.id,
+				account,
+				`You left the game in a borrowed ship, so that mission is off. ${ownShipNote(save)}`
+			);
 		}
 
 		/** Tells a pilot whether the server can save them. Guests and trials have nothing to save. */
@@ -1760,6 +1823,8 @@ export const orbitalVelocity = {
 			if (!account.changed || !account.save || writing.has(id)) return;
 			account.changed = false;
 			account.savedAt = Date.now();
+			const { quest } = account.save;
+			if (quest) account.save = { ...account.save, quest: { ...quest, seenAt: account.savedAt } };
 			const write = writeGameSave(id, SLUG, account.save)
 				.catch((err) => console.error('[orbital-velocity] saving a pilot failed:', err))
 				.finally(() => writing.delete(id));
@@ -1827,7 +1892,13 @@ export const orbitalVelocity = {
 			const old = save.ship;
 			const fitOf = ({ shipClass, mounts, outfits, editions }: SavedShip) =>
 				JSON.stringify([shipClass, mounts, outfits, editions ?? []]);
-			if (!previous || fitOf(next) === fitOf(old)) return next;
+			if (fitOf(next) === fitOf(old)) return next;
+			if (save.quest) {
+				refuse(id, NOT_YOURS);
+				room.send(id, { type: 'yours', ship: old });
+				return old;
+			}
+			if (!previous) return next;
 			if (gratis && account.tests) return next;
 			const bill = billFor(save, next, portOf(previous));
 			const refused =
@@ -1915,6 +1986,7 @@ export const orbitalVelocity = {
 				dealings.forget(player.id);
 				crews.forget(player.id);
 				if (!account) return;
+				if (account.save?.quest) account.changed = account.keeps;
 				const last = writing.get(player.id);
 				if (last) void last.then(() => store(player.id, account));
 				else store(player.id, account);
@@ -1979,7 +2051,9 @@ export const orbitalVelocity = {
 				}
 				if (update.type === 'respawned') {
 					tellOthers(player.id, { type: 'fallen', id: player.id, back: true });
-					return keep(player.id, account, { ...account.save, loss: null });
+					const { save } = account;
+					account.save = { ...save, loss: null };
+					return save.quest ? endQuest(player.id, account) : keep(player.id, account, account.save);
 				}
 				if (isDealing(update.type)) return dealings.handle(player.id, update);
 				if (update.type === 'mission') {

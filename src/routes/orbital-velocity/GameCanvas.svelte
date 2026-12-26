@@ -571,6 +571,7 @@
 		licenses: saved.licenses,
 		dominated: saved.dominated,
 		hangar: saved.hangar,
+		quest: saved.quest,
 		spares: saved.spares,
 		storage: saved.storage,
 		languages: saved.languages,
@@ -3742,6 +3743,7 @@
 				licenses,
 				dominated,
 				hangar,
+				quest,
 				spares,
 				storage,
 				languages,
@@ -3773,6 +3775,7 @@
 				licenses,
 				dominated,
 				hangar,
+				quest,
 				spares,
 				storage,
 				languages,
@@ -3844,11 +3847,7 @@
 		} else if (data.type === 'hires') hires = data;
 		else if (data.type === 'joined') welcome(data.crew);
 		else if (data.type === 'mail') {
-			const note = mailNote(data.letters);
-			if (port) {
-				const { done = [], failed = [], notes = [] } = missionNews ?? {};
-				missionNews = { done, failed, notes: [...notes, note] };
-			} else notify(note);
+			addNews(mailNote(data.letters));
 		} else if (data.type === 'escorts') {
 			escorts = data.escorts;
 			const left = data.left ?? [];
@@ -3876,8 +3875,16 @@
 		} else if (data.type === 'yours') {
 			takeBack(data.ship);
 			if (data.swap) boardShip(data.swap);
+			if (data.note) addNews(data.note);
 		} else if (data.type === 'named') ownShip = renamed(ownShip, data.name);
 		else outcome(data);
+	}
+
+	/** Says something along with the news in port, or on its own in space. */
+	function addNews(note: string) {
+		if (!port) return notify(note);
+		const { done = [], failed = [], notes = [] } = missionNews ?? {};
+		missionNews = { done, failed, notes: [...notes, note] };
 	}
 
 	/** The server wouldn't sell what the pilot tried to buy, so the ship goes back to what it was. */

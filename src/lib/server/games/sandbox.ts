@@ -845,6 +845,7 @@ const OFFER_FIELDS = [
 	'favor',
 	'license',
 	'letter',
+	'lends',
 	'events',
 	'sizeClass',
 	'days',

@@ -177,6 +177,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | The loading screen | `src/routes/orbital-velocity/loadingScreen.svelte.ts`, `ui/LoadingScreen.svelte`, `ui/LoadingBar.svelte` |
 | Screens that are downloaded when they're needed | `src/routes/orbital-velocity/screens.ts`, `ui/Late.svelte` |
 | Saved pilots | `src/lib/data/orbitalVelocity/pilotSave.ts`, `src/lib/server/games/saves.ts` |
+| Ships that pilots only have for a while, with their own set aside | `src/lib/data/orbitalVelocity/questShip.ts` |
 | The ships a pilot owns besides the one they fly: how many, and what can go over to another | `src/lib/data/orbitalVelocity/hangar.ts` |
 | Goods, which ports trade what at which level, and price rules | `src/lib/data/orbitalVelocity/goods.ts` |
 | Shared projects: derelict stations that everyone rebuilds, and the deliveries for them | `src/lib/data/orbitalVelocity/projects.ts`, `projectMissions.ts` |
@@ -759,6 +760,18 @@ A pilot can own up to five ships (`FLEET.most` in `hangar.ts`, counting the one 
 - **Screen:** `Shipyard.svelte` has a For sale / Your ships switch. Your ships lists every ship with where it is, and offers Fly and Sell for the ones kept at this yard. For sale has a second button that buys and keeps, and trading in asks first. It opens on the cheapest ship that costs at least what the pilot's own does. The port screen's Shipyard tile says how many are kept there.
 - **Names:** clicking the name of one of the pilot's ships in the shipyard renames it (`{ type: 'hangar', rename: 'flown' | id, name }`), and an empty name goes back to the class. `readShipName` cleans it up and keeps 24 characters. It's `SavedShip.name`, which only the server sets, and the answer for the ship being flown is `{ type: 'named' }`. Players' ships carry it as `shipName` in the `ships` message (`name` there means nobody is playing the ship), and the target box shows it over the pilot's name.
 - **Not done:** nothing outside a shipyard lists where the ships are (the status window and the map could), there's no fee for keeping one and no way to have one brought over, and escorts and what's fitted can't move between ships.
+
+## The quest ship slot
+
+A mission, or anything else on the server, can put a pilot in a ship that isn't theirs. Their own is set aside until it's over, so nothing has to be traded or stored (`questShip.ts`). No mission in the game uses it yet.
+
+- **Save:** `PilotSave.ship` is always the ship being flown. `PilotSave.quest` (`QuestFlight`) is null, or has what waits in `kept`: the pilot's ship, cargo, spares, fish, escorts and other missions. It has no place in the hangar and doesn't count toward `FLEET.most`.
+- **From a mission:** give the offer `lends`, with a `shipClass` and, if wanted, a `name`, `mounts` and `outfits`. Taking it calls `boardQuestShip`, and `keep` gives the own ship back as soon as the mission is no longer among the pilot's, however it ended. `cantTake` goes by the lent ship's class and room. In the Sandbox, `lends` works in an `offer`.
+- **From anything else,** such as an arena: call `boardQuestShip` with null for the mission, then `changeShips`, and `endQuest` when it's over.
+- **While it lasts:** crew come along. The ship can't be sold, swapped or refitted, by testers either, the shipyard and outfitter aren't shown in port, no escorts join, and no other mission can be taken. Days go by, but missions that wait get theirs back.
+- **Getting out:** the pilot is in their own ship where they are. What they picked up comes along as far as it fits, spares first.
+- **Losing it** costs no fee. The mission fails, and the pilot respawns in their own ship.
+- **Leaving the game** calls the mission off, at no cost in standing, and puts the pilot back in their own ship at the port they last landed at in it. The server can't tell a closed game from a reload or a lost connection, so this happens once they've been gone for `QUEST_SHIP.awayMs` (3 minutes). `seenAt` is written with each save, and `backInGame` checks it, for the page and the server alike.
 
 ## Size classes, special ships and fittings
 

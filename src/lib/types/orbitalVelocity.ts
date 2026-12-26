@@ -526,6 +526,7 @@ export type PilotHoldings = Pick<
 	| 'licenses'
 	| 'dominated'
 	| 'hangar'
+	| 'quest'
 	| 'spares'
 	| 'storage'
 	| 'languages'
@@ -593,10 +594,10 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'hires'; port: string; pilots: EscortOffer[] }
 	/**
 	 * The pilot's ship as the server has it, after a purchase it didn't allow, or with a `swap` after
-	 * they changed ships at a yard. The server takes no change of ship or fit from the game until its
-	 * updates carry that `swap`.
+	 * they changed ships at a yard or got into or out of a quest ship, which `note` tells them of. The
+	 * server takes no change of ship or fit from the game until its updates carry that `swap`.
 	 */
-	| { type: 'yours'; ship: SavedShip; swap?: number }
+	| { type: 'yours'; ship: SavedShip; swap?: number; note?: string }
 	/** The ship the pilot flies has a new name, or none. */
 	| { type: 'named'; name?: string }
 	/** Everyone playing, in every system. */
@@ -2238,6 +2239,8 @@ export interface PilotSave {
 	/** How well the ship's internals work, 0 to 1, after it lost power or was destroyed. Landing mends them. */
 	internals: number;
 	ship: SavedShip;
+	/** Set while `ship` is one the pilot only has for a while, with their own waiting. */
+	quest: QuestFlight | null;
 	credits: number;
 	/** Tons of each good in the hold, not counting mission cargo. */
 	cargo: Partial<Record<GoodId, number>>;
@@ -2329,6 +2332,34 @@ export interface PendingEvent {
 
 /** When a mission can have an event. `late` is when a timed delivery runs out of time. */
 export type MissionMoment = 'taken' | 'arrived' | 'late' | 'done' | 'failed';
+
+/** A flight in a ship that isn't the pilot's, and what waits for them until it's over. */
+export interface QuestFlight {
+	/** The mission it's for, which gives the pilot their own ship back when it ends. Null if something else does. */
+	mission: string | null;
+	/** When the pilot was last in the game, in ms. */
+	seenAt: number;
+	/** What the pilot left behind, on which day, and the port they last landed at in their own ship. */
+	kept: Pick<
+		PilotSave,
+		| 'ship'
+		| 'cargo'
+		| 'ages'
+		| 'fish'
+		| 'spares'
+		| 'escorts'
+		| 'missions'
+		| 'internals'
+		| 'day'
+		| 'lastPort'
+	>;
+}
+
+/** A ship that comes with a mission. Without `mounts` and `outfits` it's as the shipyard fits it. */
+export interface LentShip extends Partial<ShipFit> {
+	shipClass: ShipClassId;
+	name?: string;
+}
 
 /** Every letter there is. Each has an entry in `LETTERS`. */
 export type LetterId = 'welcome' | 'alpha' | 'first-job' | 'first-loss' | 'relay' | 'pip';
@@ -2825,6 +2856,8 @@ export interface MissionOffer {
 	project?: ProjectId;
 	/** A letter the pilot gets once it's finished. */
 	letter?: LetterId;
+	/** The ship the pilot flies until the mission is over, while their own waits. */
+	lends?: LentShip;
 	/** What comes up in a dialog along the way. */
 	events?: Partial<Record<MissionMoment, StoryEventId>>;
 }

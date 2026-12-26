@@ -54,6 +54,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `radial.mjs`      | The radial menu: which place is pointed at, and what goes under More when a ring is full                             |
 | `beacons.mjs`     | Message beacons: allowed text, limits, storage, who can remove one, who sees them and reading them out            |
 | `projects.mjs`    | Derelict stations, deliveries from different pilots adding up, what opens after the last one, and saving them      |
+| `questShip.mjs`   | Borrowed ships: what waits with the pilot’s own, getting it back, losing the borrowed one and leaving the game      |
 | `events.mjs`      | Event dialogs: what each choice does, saving the ones still waiting, and missions that bring them up               |
 | `fishing.mjs`     | When a fishing line bites, clicks in time, early and late, how far it reaches, and space fish in the hold          |
 
