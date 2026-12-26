@@ -97,7 +97,8 @@ export function bootyOf(shipId: string, shipClass: ShipClassId, faction?: Factio
 
 /** Equipment that can turn up in a locker. */
 const LOOSE = Object.values(OUTFITS).filter(
-	({ mount, onlyOn, needs, price }) => mount !== 'heavy' && !onlyOn && !needs && price > 0
+	({ mount, onlyOn, needs, notSold, price }) =>
+		mount !== 'heavy' && !onlyOn && !needs && !notSold && price > 0
 );
 
 /**

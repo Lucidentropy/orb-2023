@@ -242,7 +242,9 @@ function shipUnsold(port: SystemObject, ship: ShipClass, day: number): string | 
 }
 
 const outfitUnsold = (port: SystemObject, outfit: Outfit, day: number) =>
-	unsold(port, outfit.id, 'outfits', outfitClass(outfit), outfitTech(outfit), day);
+	outfit.notSold
+		? 'Not for sale'
+		: unsold(port, outfit.id, 'outfits', outfitClass(outfit), outfitTech(outfit), day);
 
 /** Whether a port has a ship for sale on a day, to anyone with the license for it. */
 export const sellsShip = (port: SystemObject, ship: ShipClass, day: number): boolean =>

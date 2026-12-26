@@ -32,6 +32,9 @@ const {
 	fuelCapacityOf,
 	toughnessOf
 } = await data('outfits');
+const { gearOf } = await data('plunder');
+const { contrabandIn, npcScanner } = await data('scanners');
+const { TargetScan } = await page('targetScan.ts');
 const { Condition } = await page('shipCondition.ts');
 const { atRest, buildShipMesh, DETAIL_LEVELS, SHIP_FLOATS } = await page('modelMesh.ts');
 
@@ -451,6 +454,44 @@ describe('Classes a system deals in', () => {
 			assert.ok(cantBuyShip(port, SHIPS.dinghy, licenses, 1));
 		}
 		assert.ok(ports.some(({ port }) => sellsShip(port, SHIPS.onesie, 1)));
+	});
+	test('no port sells the contraband scanner, but a ship can carry one', () => {
+		const scanner = OUTFITS['contraband-scanner'];
+		for (const { port } of ports) {
+			assert.equal(sellsOutfit(port, scanner, 1), false);
+			assert.equal(cantBuyOutfit(port, scanner, licenses, 1), 'Not for sale');
+		}
+		assert.ok(ports.some(({ port }) => sellsOutfit(port, OUTFITS['cargo-scanner'], 1)));
+		const ship = newShip('corvette');
+		const fit = readFit('corvette', { mounts: ship.mounts, outfits: [scanner.id] });
+		assert.ok(effectsOf(fit).scanContraband);
+		for (let i = 0; i < 500; i++)
+			assert.ok(gearOf(`npc-${i}`, 'corvette', 'blue').every(({ id }) => id !== scanner.id));
+	});
+	test('patrols carry contraband scanners, and pirates cargo scanners', () => {
+		const ids = Array.from({ length: 200 }, (_, i) => `npc-${i}`);
+		const on = (shipClass, faction) => new Set(ids.map((id) => npcScanner(id, shipClass, faction)));
+		assert.deepEqual(on('corvette', 'blue'), new Set([null, 'contraband-scanner']));
+		assert.deepEqual(on('corvette', 'pirates'), new Set([null, 'cargo-scanner']));
+		assert.deepEqual(on('corvette', null), new Set([null]));
+		const arms = { good: 'arms', tons: 4 };
+		assert.equal(contrabandIn(arms, 'blue'), arms);
+		assert.equal(contrabandIn(arms, null), arms);
+		assert.equal(contrabandIn({ good: 'food', tons: 4 }, 'blue'), null);
+		assert.equal(contrabandIn(null, 'blue'), null);
+	});
+	test('a contraband scan takes a few seconds close by, and is remembered', () => {
+		const scan = new TargetScan();
+		assert.equal(scan.step(3, 'a', 100), false);
+		assert.equal(scan.progress('a'), 0.75);
+		scan.step(0.1, 'a', 1000);
+		assert.equal(scan.progress('a'), 0);
+		scan.step(3, 'a', 100);
+		assert.equal(scan.step(1, 'a', 100), true);
+		assert.equal(scan.step(1, 'a', 100), false);
+		scan.step(1, 'b', 100);
+		assert.equal(scan.progress('a'), 1);
+		assert.equal(scan.progress('b'), 0.25);
 	});
 	test('scanners and maps have no class, and weapons all do', () => {
 		for (const id of ['mass-scanner', 'faction-scanner', 'area-map', 'survey-probes'])

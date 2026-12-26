@@ -30,6 +30,7 @@ export const CHANGELOG: Release[] = [
 			'What your ship is built for always takes less space now, even with other things in the hold. On most ships 3 t of it takes 1 t. A full hold of it is as big as before, and hold extensions count too. Escorts have ordinary holds, so it goes in your own ship first. The market, the shipyard and your Cargo page show how it adds up.',
 			'Listening in at a bar looks different. You take a seat in the corner, what you overhear comes in speech bubbles from around the room, and what you write down goes in a notebook beside it.',
 			'The Mission center shows the jobs for your class of ship first, and the other classes are behind a button. Each job has its route drawn out, and passengers are on the same board as the rest.',
+			'Some patrols carry a contraband scanner, which isn’t for sale, and some pirates carry a cargo scanner. Those pirates leave you alone while your hold is empty, except in pirate space. With a faction scanner, the target readout shows which ships have one.',
 			'When you hail or board a ship, everything you can ask for or take has a picture, says what comes of it and has a number key.',
 			'You can only write down an answer to a hail if some of it is in a language you don’t know. Small talk you understood stays out of your notes.',
 			'If a ship is changed and can’t hold everything you’d fitted, what doesn’t fit goes into your storage instead of disappearing. You get a message about it the next time you play.',

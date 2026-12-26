@@ -100,6 +100,7 @@ const EFFECTS: {
 	clearsInterference: (share) => ['Radar static', more(-share)],
 	boarding: (share) => ['Capturing ships', `+${Math.round(share * 100)} points`],
 	scanCargo: () => ['Shows', 'What a targeted ship carries'],
+	scanContraband: () => ['Shows', 'Whether a targeted ship close by carries anything illegal'],
 	jam: (jam) => [
 		'Jams',
 		LOCK_KINDS.filter((kind) => jam[kind])
@@ -160,9 +161,9 @@ function entryOf(outfit: Outfit): GuideEntry {
 	if (weapon?.homing) facts.push(['Guided by', LOCK_NAMES[lockOf(weapon)]]);
 	if (ammo) facts.push(['Ammunition', `${AMMO[ammo.ammo].name}, ${AMMO[ammo.ammo].price} cr each`]);
 	facts.push(
-		['Price', `${price.toLocaleString('en-US')} cr`],
+		...(outfit.notSold ? [] : [['Price', `${price.toLocaleString('en-US')} cr`] as Fact]),
 		['Space', mass ? `${mass} t` : 'None'],
-		['Sold from', `Tech level ${outfitTech(outfit)}`]
+		['Sold from', outfit.notSold ? 'Nowhere' : `Tech level ${outfitTech(outfit)}`]
 	);
 	if (onlyOn) facts.push(['Fits', `Only the ${listed(onlyOn.map((id) => SHIPS[id].name))}`]);
 	else if (needs) facts.push(['Fits', NEEDS[needs] ?? 'Ships built for it']);

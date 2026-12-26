@@ -335,6 +335,8 @@
 	import { jammingText, npcJamming } from '$lib/data/orbitalVelocity/jamming';
 	import { type Crate, crateName, Crates } from './crates';
 	import { PatrolScans } from './patrolScans';
+	import { contrabandIn, npcScanner } from '$lib/data/orbitalVelocity/scanners';
+	import { TargetScan } from './targetScan';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
 	import { crewHelmet, HELMETS } from '$lib/data/orbitalVelocity/helmets';
@@ -996,6 +998,7 @@
 	/** How far off the next crate can be to be targeted once one is aboard, in pixels. */
 	const NEXT_CRATE = 900;
 	const scans = new PatrolScans();
+	const targetScan = new TargetScan();
 	const LAWFUL = (Object.keys(FACTIONS) as FactionId[]).filter((id) => id !== 'pirates');
 	/** The ports that took money to let the pilot land, and the day they did. */
 	const cleared = new Map<string, number>();
@@ -1894,6 +1897,7 @@
 		if (hostile && foe && !inHyperspace && !atTruce('pirates'))
 			combat.ambush(fighting, { ...foe, shipClass: me.shipClass }, 'pirates', hostile.ambush * dt);
 		stepLaw(dt, fighting, foe);
+		scanTarget(dt);
 		combat.carry(
 			foe && !condition.derelict && !combat.spectated
 				? { id: myId, ship: me, name: nameOf(myId), target: targetShip }
@@ -4404,9 +4408,15 @@
 					true
 				);
 		const friend = (holdings.standing.pirates ?? 0) >= LAW.pirateFriend;
+		const empty =
+			!GOOD_IDS.some((good) => holdings.cargo[good]) &&
+			!holdings.missions.some(({ loaded, cargo }) => loaded && cargo?.kind === 'goods');
+		const tempted = empty
+			? fighting.filter(([id, ship]) => !npcScanner(id, ship.shipClass, factions.get(id)))
+			: fighting;
 		if (!regionOf(system.id)?.hostile && !friend && !atTruce('pirates'))
 			combat.ambush(
-				fighting,
+				tempted,
 				{ ...foe, shipClass: me.shipClass },
 				'pirates',
 				(going.raid ? LAW.raid : LAW.piracy) * dt
@@ -4449,6 +4459,31 @@
 		pursuit = null;
 		addLocalShips();
 		for (const [id, ship] of arrived) dressNpc(id, ship.shipClass);
+	}
+
+	const contrabandOn = (id: string, ship: ShipState) =>
+		contrabandIn(bootyOf(id, ship.shipClass, factions.get(id)).cargo, factionOf(system));
+
+	/** Whether the pilot can go through a ship's hold with a contraband scanner. */
+	const canSearch = (id: string) =>
+		effectsOf(ownShip).scanContraband && traders.has(id) && !combat.wingmateOf(id);
+
+	function scanTarget(dt: number) {
+		const id = targetShip && canSearch(targetShip) ? targetShip : null;
+		const ship = id ? shown.find(([other]) => other === id)?.[1] : null;
+		const distance = ship && !inHyperspace ? Math.hypot(ship.x - me.x, ship.y - me.y) : Infinity;
+		if (!targetScan.step(dt, id, distance) || !id || !ship) return;
+		const found = contrabandOn(id, ship);
+		if (found) notify(`${nameOf(id)} is carrying contraband: ${cargoLine(found)}`);
+	}
+
+	/** What the pilot's contraband scanner says about a ship, for the target readout. */
+	function searchText(id: string, ship: ShipState): string {
+		if (!canSearch(id)) return '';
+		const progress = targetScan.progress(id);
+		if (!progress) return 'Get closer to scan its hold';
+		if (progress < 1) return `Scanning its hold: ${Math.floor(progress * 100)}%`;
+		return contrabandOn(id, ship) ? 'Contraband aboard' : 'Nothing illegal aboard';
 	}
 
 	/** Leaves some of a ship's cargo drifting where it blew up, whoever destroyed it. */
@@ -5014,6 +5049,7 @@
 		lostElsewhere.clear();
 		fallen.clear();
 		scans.clear();
+		targetScan.clear();
 		npcCloaks.clear();
 		pings.clear();
 		pingRead.clear();
@@ -6628,6 +6664,10 @@
 			targetShip && ship && traders.has(targetShip) && effectsOf(ownShip).scanFaction
 				? jammingText(npcJamming(targetShip, ship.shipClass, factions.get(targetShip)))
 				: '';
+		const scanner =
+			targetShip && ship && traders.has(targetShip) && effectsOf(ownShip).scanFaction
+				? npcScanner(targetShip, ship.shipClass, factions.get(targetShip))
+				: null;
 		if (targetShip && ship) {
 			const faction = factions.get(targetShip);
 			const shipName = shipNames.get(targetShip);
@@ -6640,12 +6680,15 @@
 						: traders.has(targetShip)
 							? 'Independent'
 							: 'Player',
-				detail:
-					`${SHIPS[ship.shipClass].name} · ${sizeClassOf(SHIPS[ship.shipClass]).name}` +
-					(effectsOf(ownShip).scanCargo && traders.has(targetShip) && !combat.wingmateOf(targetShip)
-						? ` · ${cargoLine(bootyOf(targetShip, ship.shipClass, factions.get(targetShip)).cargo)}`
-						: '') +
-					(jams && ` · ${jams}`),
+				detail: `${SHIPS[ship.shipClass].name} · ${sizeClassOf(SHIPS[ship.shipClass]).name}`,
+				scans: [
+					effectsOf(ownShip).scanCargo && traders.has(targetShip) && !combat.wingmateOf(targetShip)
+						? cargoLine(bootyOf(targetShip, ship.shipClass, factions.get(targetShip)).cargo)
+						: '',
+					searchText(targetShip, ship),
+					jams,
+					scanner ? `Has a ${OUTFITS[scanner].name.toLowerCase()}` : ''
+				].filter(Boolean),
 				distance: Math.hypot(ship.x - me.x, ship.y - me.y),
 				wire: wires.ship(ship.shipClass, ships.lookOf(targetShip, ship.shipClass)),
 				condition: combat.conditionOf(targetShip),

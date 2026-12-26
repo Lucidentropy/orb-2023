@@ -366,7 +366,7 @@ export function codexSections(admin = false): CodexSection[] {
 							facts: [
 								['Kind', OUTFIT_GROUPS[group]],
 								['Class', classTag(outfitClass(OUTFITS[id]))],
-								['Price', credits(price)],
+								['Price', OUTFITS[id].notSold ? 'Not for sale' : credits(price)],
 								['Space', `${mass} t`],
 								['Fits', mount ? `${MOUNTS[mount]} hardpoint` : 'Inside'],
 								...(needs ? [['Only on', 'Ships built for it'] as [string, string]] : []),

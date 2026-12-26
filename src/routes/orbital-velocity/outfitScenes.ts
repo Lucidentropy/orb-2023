@@ -453,6 +453,17 @@ const SCENES: Record<keyof OutfitEffects, Scene> = {
 			label(s, contact.cargo, x, y + 32, 'white');
 		}
 	}),
+	scanContraband: sketch((s) => {
+		const turn = Math.floor(s.t / 1.8);
+		const at = CONTACTS[turn % CONTACTS.length];
+		for (const contact of CONTACTS) {
+			const [x, y] = [s.w / 2 + contact.x * s.w, s.h / 2 + contact.y * s.h];
+			dot(s, x, y, 6, s.ink, contact === at ? 1 : 0.4);
+			if (contact !== at) continue;
+			brackets(s, x, y, 15, 'white');
+			label(s, turn % 2 ? 'Contraband' : 'Nothing illegal', x, y + 32, 'white');
+		}
+	}),
 	seesCloaked: sketch((s) =>
 		ping(s, (_, x, y, alpha, index) => {
 			dot(s, x, y, 5, s.ink, alpha * (index % 2 ? 1 : 0.25));

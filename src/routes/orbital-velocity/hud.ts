@@ -115,6 +115,8 @@ export interface HudTarget {
 	hostile?: boolean;
 	/** What's wrong with a ship that has lost power, which turns it gray. */
 	disabled?: string;
+	/** What the scanners found out about it, a line each. */
+	scans?: string[];
 }
 
 /** Where the ship is headed. */
@@ -292,6 +294,8 @@ export function drawCourse(
 const SUBJECT_HEIGHT = COURSE_ROW + 76;
 /** The line in the target's box for who it belongs to. */
 const OWNER_ROW = 16;
+/** The height of a line from the scanners, over the picture of the target. */
+const SCAN_ROW = 16;
 /** The smallest a wireframe is worth drawing. */
 const LEAST_PICTURE = 44;
 /** The own ship is seen from its side, so it can do with less. */
@@ -436,19 +440,29 @@ export function drawTarget(
 	picture: number
 ): number {
 	if (target) {
-		const { distance, detail, hostile, disabled, wire, tone } = target;
+		const { distance, detail, hostile, disabled, wire, tone, scans = [] } = target;
 		const state = disabled ?? (hostile ? 'Hostile' : null);
+		const told = picture ? [detail] : [detail, ...scans];
+		const listed = picture ? scans.length * SCAN_ROW : 0;
 		return drawSubject(
 			ctx,
 			'Target',
 			Math.round(distance).toLocaleString('en-US'),
-			{ ...target, detail: state ? `${detail} · ${state}` : detail },
+			{ ...target, detail: [...told, ...(state ? [state] : [])].join(' · ') },
 			place,
 			palette,
 			picture,
 			(x, y) => {
 				ctx.strokeStyle = disabled ? palette.disabled : (tone ?? palette.highlight);
-				if (wire) drawWire(ctx, wire, x, y, picture / 2 - 6, seconds);
+				const size = (picture - listed) / 2 - (listed ? 2 : 6);
+				if (wire && size > 10) drawWire(ctx, wire, x, y + listed / 2, size, seconds);
+				if (!listed) return;
+				ctx.textAlign = 'center';
+				ctx.fillStyle = palette.ink;
+				ctx.font = `14px ${palette.letters}`;
+				scans.forEach((line, row) =>
+					ctx.fillText(line, x, y - picture / 2 + 10 + row * SCAN_ROW, place.width - PAD * 2)
+				);
 			}
 		);
 	}

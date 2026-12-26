@@ -1,5 +1,5 @@
-import { hashText } from '$lib/orbitalVelocity/random';
 import { LAW } from '$lib/data/orbitalVelocity/law';
+import { scannerLuck } from '$lib/data/orbitalVelocity/scanners';
 import type { FactionId, ShipState } from '$lib/types/orbitalVelocity';
 
 interface Patrol {
@@ -31,7 +31,7 @@ export class PatrolScans {
 		for (const patrol of patrols) {
 			const { id, ship } = patrol;
 			if (this.done.has(id)) continue;
-			if ((hashText(`scan:${id}`) % 100) / 100 >= odds) continue;
+			if (scannerLuck(id) >= odds) continue;
 			if (Math.hypot(ship.x - me.x, ship.y - me.y) > LAW.scanReach) {
 				this.watching.delete(id);
 				continue;

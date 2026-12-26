@@ -904,7 +904,14 @@ The rules are data in `src/lib/data/orbitalVelocity/`, the server side is `Deali
 ### Contraband and scans
 
 - **Goods**: arms and stims (`illegal` in `goods.ts`) are sold only at a few kinds of port and are illegal in most lawful space (`contrabandFor`). Some outfits are illegal to some factions too (the cloaking devices).
-- **Scans** (`patrolScans.ts`): a patrol of a faction that minds picks a pilot (30% of patrols, all of them under a blockade), stays within 420 px for 4 s, and if the hold or fit has something illegal the pilot is fined 1.5 times its worth (at least 2,000 cr) and loses 6 standing. The contraband is taken; illegal outfits are only fined, not removed. A cargo scanner shows what a targeted ship carries.
+- **Scans** (`patrolScans.ts`): a patrol of a faction that minds picks a pilot (30% of patrols, all of them under a blockade), stays within 420 px for 4 s, and if the hold or fit has something illegal the pilot is fined 1.5 times its worth (at least 2,000 cr) and loses 6 standing. The contraband is taken; illegal outfits are only fined, not removed.
+
+### Scanners
+
+- **For sale:** the mass and faction scanners read ships a ping has passed, the cloak scanner shows cloaked ones, and the cargo scanner puts what a targeted ship carries on the target readout.
+- **Contraband scanner** (`scanContraband`): only patrols get it. An outfit with `notSold` is never sold at a port or found in a boarded ship's lockers, but any ship can carry one. On the pilot's ship it works as a patrol's does (`targetScan.ts`): within `LAW.scanReach` of the target for `LAW.scanSeconds`, and then the target readout says whether anything aboard is illegal, by the law of whoever runs the system, or of any lawful faction where nobody lawful does (`contrabandIn`). It remembers each ship until the pilot leaves the system.
+- **On other ships** (`npcScanner` in `scanners.ts`): the 30% of patrols that scan pilots carry a contraband scanner, and 35% of pirates a cargo scanner. Those pirates don't come for a pilot whose hold is empty, except in pirate space. A faction scanner shows a ship's scanner on the target readout, as it does a jammer.
+- **Target readout:** what scanners find is on lines of its own over the target's picture (`scans` in `HudTarget`), which gets smaller to make room. With no room for a picture they follow the ship's class instead.
 
 ### Hailing
 

@@ -1829,6 +1829,7 @@ export type OutfitId =
 	| 'charts-green'
 	| 'charts-rose'
 	| 'cargo-scanner'
+	| 'contraband-scanner'
 	| 'flare-launcher'
 	| 'radar-jammer'
 	| 'wake-masker'
@@ -1912,6 +1913,8 @@ export interface OutfitEffects {
 	boarding?: number;
 	/** The target readout shows what a ship is carrying. */
 	scanCargo?: boolean;
+	/** Staying close to a targeted ship shows whether it carries anything illegal. */
+	scanContraband?: boolean;
 	/** Shakes off missiles that are after the ship, by what they follow. */
 	jam?: Jamming;
 	/** The share of each kind of damage that the ship shrugs off, where 0.25 is a quarter less. */
@@ -1973,6 +1976,8 @@ export interface Outfit {
 	sizeClass?: SizeClassId;
 	/** Factions whose patrols fine a pilot they find carrying it. */
 	illegal?: FactionId[];
+	/** Never sold at an outfitter or found aboard a ship. */
+	notSold?: boolean;
 	effects: OutfitEffects;
 }
 

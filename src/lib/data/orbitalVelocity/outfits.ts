@@ -1503,6 +1503,19 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { scanCargo: true }
 	},
+	'contraband-scanner': {
+		id: 'contraband-scanner',
+		group: 'electronics',
+		name: 'Contraband scanner',
+		description:
+			'What patrols look through holds with. Stay close to the ship you’ve targeted for a few seconds, and it tells you whether there’s anything illegal aboard. Only patrols get them.',
+		mass: 2,
+		price: 40000,
+		mount: null,
+		weapon: null,
+		notSold: true,
+		effects: { scanContraband: true }
+	},
 	'flare-launcher': {
 		id: 'flare-launcher',
 		group: 'defense',
@@ -1956,6 +1969,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		clearsInterference: 0,
 		boarding: 0,
 		scanCargo: false,
+		scanContraband: false,
 		jam: {} as Jamming,
 		inertialess: false,
 		runningJump: false,
@@ -2003,6 +2017,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.clearsInterference = Math.max(all.clearsInterference, effects.clearsInterference ?? 0);
 		all.boarding += effects.boarding ?? 0;
 		all.scanCargo ||= effects.scanCargo ?? false;
+		all.scanContraband ||= effects.scanContraband ?? false;
 		if (effects.jam) all.jam = jamTogether(all.jam, effects.jam);
 		all.inertialess ||= effects.inertialess ?? false;
 		all.runningJump ||= effects.runningJump ?? false;
