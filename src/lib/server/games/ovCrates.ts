@@ -30,6 +30,15 @@ export class AdriftCargo {
 		return this.out(system, now).map((crate) => this.shown(crate, now));
 	}
 
+	counts(now = Date.now()): Map<string, number> {
+		return new Map(
+			[...this.systems.keys()].flatMap((system) => {
+				const { length } = this.out(system, now);
+				return length ? [[system, length] as const] : [];
+			})
+		);
+	}
+
 	/** Sets crates adrift. `by` is the pilot who put them out of their own hold. */
 	add(system: string, loads: LooseCrate[], by?: string, now = Date.now()): AdriftCrate[] {
 		const added = loads.map((load) => ({

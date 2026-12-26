@@ -9,7 +9,8 @@ export const SCREENS = [
 	'helmets',
 	'codex',
 	'changes',
-	'interface'
+	'interface',
+	'server-status'
 ] as const;
 
 /** The dev-only Sandbox's own address, /orbital-velocity/test, which opens straight into it. */

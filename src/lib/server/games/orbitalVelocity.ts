@@ -203,6 +203,7 @@ import type {
 	SystemObject,
 	TourComplaint
 } from '$lib/types/orbitalVelocity';
+import type { LiveRoom } from '$lib/types/ovServerStatus';
 
 const SLUG = 'orbital-velocity';
 /** How often a system may get an anomaly, in ms. */
@@ -431,6 +432,10 @@ export function pilotsOnline(): OnlinePilot[] {
 	return [...playing, ...away.filter(({ id }) => !playing.some((one) => one.id === id))];
 }
 
+const rooms = new Set<() => LiveRoom>();
+
+export const liveRooms = (): LiveRoom[] => [...rooms].map((live) => live());
+
 /** Everyone flies in one shared room, and sees only the ships in their own system. */
 export const orbitalVelocity = {
 	slug: SLUG,
@@ -615,8 +620,41 @@ export const orbitalVelocity = {
 
 		const testing = (): OnlinePilot[] =>
 			playing().flatMap((one) => (sandbox!.isPerson(one.id) ? [{ ...one, sandbox: true }] : []));
-		if (!sandbox) games.add(playing);
-		else if (session === null) sandboxes.add(testing);
+
+		const live = (): LiveRoom => {
+			const crates = adrift.counts();
+			const flownIn = [...pilots.values()].flatMap(({ system }) => (system ? [system.id] : []));
+			return {
+				pilots: Object.fromEntries(
+					[...room.players.values()].map(({ id, guest, connected }) => {
+						const { keeps = false, save } = accounts.get(id) ?? {};
+						return [
+							id,
+							{
+								guest,
+								connected,
+								saves: keeps,
+								arena: arena.fighting(id),
+								credits: save?.credits ?? null,
+								missions: save?.missions.length ?? null
+							}
+						];
+					})
+				),
+				systems: [...new Set([...flownIn, ...crates.keys()])].map((id) => ({
+					id,
+					pilots: flownIn.filter((system) => system === id).length,
+					ships: tradersIn(findSystem(id)!).length,
+					crates: crates.get(id) ?? 0
+				})),
+				away: elites.away
+			};
+		};
+		if (!sandbox) {
+			games.add(playing);
+			rooms.add(live);
+		}
+		if (sandbox && session === null) sandboxes.add(testing);
 
 		/** Someone with both the game and the Sandbox open is only listed in the game. */
 		const online = (): OrbitalVelocityServerMessage => {
@@ -2426,6 +2464,7 @@ export const orbitalVelocity = {
 				sandbox?.stop();
 				sandboxes.delete(testing);
 				games.delete(playing);
+				rooms.delete(live);
 			}
 		};
 		return sandbox ? sandbox.enclose(handlers) : handlers;

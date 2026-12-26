@@ -59,7 +59,7 @@ describe('The editors’ addresses', () => {
 	};
 
 	test('the ones that change the game’s files don’t exist on the live site', async () => {
-		const open = ['online', 'options', 'reports'];
+		const open = ['online', 'options', 'reports', 'server-status'];
 		const names = (await readdir(new URL('../../src/routes/api/orbital-velocity', import.meta.url)))
 			.filter((name) => !open.includes(name))
 			.sort();
@@ -75,6 +75,10 @@ describe('The editors’ addresses', () => {
 			for (const method of ['GET', 'PATCH'])
 				assert.equal((await ask('reports', method, role)).status, 404);
 		assert.equal((await ask('reports', 'PATCH', 'owner')).status, 400);
+	});
+	test('only admins see the server’s status', async () => {
+		for (const role of [undefined, 'member'])
+			assert.equal((await ask('server-status', 'GET', role)).status, 404);
 	});
 });
 

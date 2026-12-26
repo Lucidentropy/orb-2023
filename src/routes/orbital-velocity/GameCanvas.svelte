@@ -720,6 +720,7 @@
 		| 'options'
 		| 'changes'
 		| 'interface'
+		| 'server-status'
 		| 'codex'
 		| 'ships'
 		| 'objects'
@@ -6594,6 +6595,7 @@
 			]
 		},
 		...(rights.admin ? [{ label: 'Interface', ...pageItem('interface') }] : []),
+		...(rights.admin ? [{ label: 'Server status', ...pageItem('server-status') }] : []),
 		...(rights.admin && account && !started
 			? [{ label: 'New player start', action: ontrial }]
 			: []),
@@ -6614,6 +6616,7 @@
 	/** Whether this visitor may open a screen. The Codex would spoil the game for those who can't play yet. */
 	function mayOpen(screen: Screen): boolean {
 		if (screen === 'interface') return rights.admin;
+		if (screen === 'server-status') return rights.admin;
 		return rights.play || screen !== 'codex';
 	}
 
@@ -8440,6 +8443,12 @@
 			<Late load={TOOLS.interface} onclose={() => press(() => togglePanel('interface'))}>
 				{#snippet children(InterfaceGuide)}
 					<InterfaceGuide onclose={() => press(() => togglePanel('interface'))} />
+				{/snippet}
+			</Late>
+		{:else if panel === 'server-status'}
+			<Late load={TOOLS['server-status']} onclose={() => press(() => togglePanel('server-status'))}>
+				{#snippet children(ServerStatus)}
+					<ServerStatus onclose={() => press(() => togglePanel('server-status'))} />
 				{/snippet}
 			</Late>
 		{:else if panel === 'status' && shipNow}
