@@ -3772,6 +3772,8 @@ export interface StarSystem {
 	/** Planets, stations and so on, usually 0 to 6, drawn in this order. Ships start near the first they can land on. */
 	objects: SystemObject[];
 	light: SystemLight;
+	/** How hard large objects pull on the player's ship, 0 to 4. None if left out. */
+	gravity?: number;
 	/** Null for a system that only players visit. */
 	traffic: SystemTraffic | null;
 	classes: SystemClasses;
@@ -3971,6 +3973,7 @@ export interface SandboxScene {
 	/** Rocks scattered about, which only show without any in `rocks`. */
 	asteroids: AsteroidField | null;
 	light: SystemLight;
+	gravity: number;
 	sky: SystemSky;
 	view: SandboxView | null;
 	/** Leaves the player's own ship out of the picture. */

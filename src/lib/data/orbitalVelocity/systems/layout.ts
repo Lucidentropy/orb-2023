@@ -1,3 +1,4 @@
+import { savedGravity } from '$lib/orbitalVelocity/gravity';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
 import type { AsteroidAmount } from '../asteroids';
 import { generateSystem, type SystemRecipe } from './generate';
@@ -33,6 +34,7 @@ export function laidOut(systems: StarSystem[]): StarSystem[] {
 	const ids = new Set(all.map(({ id }) => id));
 	for (const system of all) {
 		Object.assign(system, edits[system.id]);
+		system.gravity = savedGravity(FILES[`./${system.id}.json`] ?? {});
 		system.links = system.links.filter((link) => ids.has(link));
 	}
 	return all;

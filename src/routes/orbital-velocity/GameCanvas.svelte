@@ -5270,6 +5270,7 @@
 		system.faction = next.faction ?? undefined;
 		holdEvents(system.id, next.events);
 		if (differs('light')) Object.assign(system.light, next.light);
+		system.gravity = next.gravity;
 		if (differs('sky')) {
 			Object.assign(system.sky, next.sky);
 			void scene.remakeSky(sceneWidth()).catch(remakeFailed);
@@ -6455,7 +6456,8 @@
 		if (coasting && inertiaDampeners) {
 			brake(me, acceleration * INERTIA_DAMPENING, dt);
 		}
-		if (!autopilot && !shuttle && !fishing.busy) pullShip(me, system.objects, acceleration, dt);
+		if (!autopilot && !shuttle && !fishing.busy)
+			pullShip(me, system.objects, system.gravity ?? 0, acceleration, dt);
 		const push = me.boost ? AFTERBURNER : { acceleration: 1, speed: 1 };
 		fly(me, acceleration * push.acceleration, maxSpeed * push.speed, dt);
 		const speed = Math.hypot(me.vx, me.vy);

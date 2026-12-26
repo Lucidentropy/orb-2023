@@ -3,6 +3,7 @@
 	import type { RockSettings, StarSystem, SystemLight } from '$lib/types/orbitalVelocity';
 
 	type Rocks = Required<RockSettings>;
+	type Settings = { light: SystemLight; gravity: number; rocks: Rocks | null };
 	const rocksOf = ({ asteroids }: StarSystem): Rocks | null =>
 		asteroids && {
 			counts: { ...asteroids.counts },
@@ -11,9 +12,12 @@
 		};
 
 	/** What's in the files, as the systems themselves change while editing. */
-	const saved = $state<Record<string, { light: SystemLight; rocks: Rocks | null }>>(
+	const saved = $state<Record<string, Settings>>(
 		Object.fromEntries(
-			SYSTEMS.map((system) => [system.id, { light: system.light, rocks: rocksOf(system) }])
+			SYSTEMS.map((system) => [
+				system.id,
+				{ light: system.light, gravity: system.gravity ?? 0, rocks: rocksOf(system) }
+			])
 		)
 	);
 </script>
@@ -25,6 +29,7 @@
 	import type { NumberControl } from '$lib/data/orbitalVelocity/tuning';
 	import { isSun } from '$lib/data/orbitalVelocity/phenomena';
 	import { LIGHT_NUMBERS } from '$lib/data/orbitalVelocity/lighting';
+	import { GRAVITY } from '$lib/orbitalVelocity/gravity';
 	import { saveTuning } from './saveTuning';
 	import TuneColor from './ui/TuneColor.svelte';
 	import TunePanel from './ui/TunePanel.svelte';
@@ -43,10 +48,13 @@
 	let { system, onrelease, onasteroids, inline = false }: Props = $props();
 
 	let light = $derived(system.light);
+	let gravity = $derived(system.gravity ?? 0);
 	let rocks = $derived(rocksOf(system));
 	let setup = $derived(rocks && setupOf(rocks));
 	let starless = $derived(!system.objects.some(isSun));
-	let changed = $derived(JSON.stringify({ light, rocks }) !== JSON.stringify(saved[system.id]));
+	let changed = $derived(
+		JSON.stringify({ light, gravity, rocks }) !== JSON.stringify(saved[system.id])
+	);
 	const sliders: { part: 'counts' | 'layers'; id: string; control: NumberControl }[] = [
 		...Object.entries(ASTEROID_COUNTS).map(([id, control]) => ({
 			part: 'counts' as const,
@@ -63,12 +71,13 @@
 		(from[part] as Record<string, number>)[id];
 
 	/** Earlier settings, for Undo, newest last. A slider's whole drag counts as one step. */
-	let history = $state.raw<{ light: SystemLight; rocks: Rocks | null }[]>([]);
+	let history = $state.raw<Settings[]>([]);
 	let lastStep = 0;
 
 	function remember() {
 		const now = performance.now();
-		if (now - lastStep > 600) history = [...history.slice(-49), $state.snapshot({ light, rocks })];
+		if (now - lastStep > 600)
+			history = [...history.slice(-49), $state.snapshot({ light, gravity, rocks })];
 		lastStep = now;
 	}
 
@@ -78,6 +87,7 @@
 		history = history.slice(0, -1);
 		lastStep = 0;
 		change(last.light, false);
+		pull(last.gravity, false);
 		scatter(last.rocks, false);
 		onrelease();
 	}
@@ -87,6 +97,12 @@
 		if (undoable) remember();
 		light = { ...light, ...changes };
 		system.light = light;
+	}
+
+	function pull(next: number, undoable = true) {
+		if (undoable) remember();
+		gravity = next;
+		system.gravity = next;
 	}
 
 	/** Only scattered again once the slider is let go, as that takes a moment. */
@@ -102,22 +118,23 @@
 
 	async function save() {
 		const { id } = system;
-		const sent = { light, rocks };
-		await saveTuning('lighting', { id, light, asteroids: rocks });
+		const sent = { light, gravity, rocks };
+		await saveTuning('lighting', { id, light, gravity, asteroids: rocks });
 		saved[id] = sent;
 	}
 
 	function reset() {
-		const { light, rocks } = $state.snapshot(saved[system.id]) as (typeof saved)[string];
+		const { light, gravity, rocks } = $state.snapshot(saved[system.id]) as Settings;
 		remember();
 		lastStep = 0;
 		change(light, false);
+		pull(gravity, false);
 		scatter(rocks, false);
 	}
 </script>
 
 <TunePanel
-	title="Light and rocks"
+	title="Light, gravity and rocks"
 	noun="system"
 	{inline}
 	options={[system]}
@@ -172,6 +189,14 @@
 		control={LIGHT_NUMBERS.strength}
 		value={light.strength}
 		onchange={(strength) => change({ strength })}
+		{onrelease}
+	/>
+	<TuneSlider
+		id="system-gravity"
+		control={GRAVITY}
+		value={gravity}
+		note="Black holes always pull"
+		onchange={(next) => pull(next)}
 		{onrelease}
 	/>
 	{#if rocks}

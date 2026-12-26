@@ -27,7 +27,9 @@
 	import { STORY_EVENTS } from '$lib/data/orbitalVelocity/storyEvents';
 	import { EVENT_KINDS } from '$lib/data/orbitalVelocity/systemEvents';
 	import type { ShownSandbox, SystemEventId } from '$lib/types/orbitalVelocity';
+	import { GRAVITY } from '$lib/orbitalVelocity/gravity';
 	import Toggle from './ui/Toggle.svelte';
+	import TuneSlider from './ui/TuneSlider.svelte';
 
 	interface Props {
 		scene: ShownSandbox | null;
@@ -38,6 +40,7 @@
 	let { scene, onsend }: Props = $props();
 
 	let saved = $derived(scene?.saved ?? []);
+	let gravity = $derived(scene?.gravity ?? 0);
 	let name = $derived(setup.name.trim());
 
 	function hold(id: SystemEventId, on: boolean) {
@@ -101,6 +104,15 @@
 		/>
 	{/each}
 </div>
+
+<TuneSlider
+	id="sandbox-gravity"
+	control={GRAVITY}
+	value={gravity}
+	note="Black holes always pull"
+	onchange={(next) => (gravity = next)}
+	onrelease={() => onsend({ do: 'setting', gravity })}
+/>
 
 <h3 class="game-heading mt-1 mb-0">Rules</h3>
 <div class="grid grid-cols-2 gap-x-5 gap-y-2">

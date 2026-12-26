@@ -19,6 +19,7 @@ import { ASTEROID_SETUPS, rocksFrom } from '$lib/data/orbitalVelocity/asteroidSe
 import { readDefenses } from '$lib/data/orbitalVelocity/defenses';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { readSystemLight } from '$lib/data/orbitalVelocity/lighting';
+import { GRAVITY } from '$lib/orbitalVelocity/gravity';
 import { ESCORTS, readCapture } from '$lib/data/orbitalVelocity/hiredEscorts';
 import { isKit, KIT_IDS } from '$lib/data/orbitalVelocity/loadouts';
 import {
@@ -645,6 +646,7 @@ function setting(scene: SandboxScene, command: Values): void {
 	onlyKeys(command, [
 		'do',
 		'light',
+		'gravity',
 		'sky',
 		'asteroids',
 		'hidePlayer',
@@ -655,11 +657,13 @@ function setting(scene: SandboxScene, command: Values): void {
 		'faction',
 		'events'
 	]);
-	const { light, sky, asteroids, hidePlayer, traffic, raid, law, rules, faction, events } = command;
+	const { light, gravity, sky, asteroids, hidePlayer, traffic } = command;
+	const { raid, law, rules, faction, events } = command;
 	if (light !== undefined)
 		scene.light =
 			readSystemLight(merged(scene.light, light)) ??
 			refuse('That light isn’t allowed. It has "global", "color", "strength" and "angle"');
+	if (gravity !== undefined) scene.gravity = numberOf('gravity', gravity, GRAVITY.min, GRAVITY.max);
 	if (sky !== undefined) scene.sky = readSky(merged(scene.sky, sky, emptySandbox().sky));
 	if (asteroids === null) scene.asteroids = null;
 	else if (isObject(asteroids)) {

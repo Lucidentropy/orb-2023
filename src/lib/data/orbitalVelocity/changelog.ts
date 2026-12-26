@@ -86,7 +86,7 @@ export const CHANGELOG: Release[] = [
 			'Some jobs on the mission board have a catch now. Live cargo grows on the way and ice melts, and you’re paid for what arrives. Volatile cargo blows up if your hull takes damage. Timed deliveries have a clock on screen and pay less than half when it runs out. Scientists going to a survey pay extra if there’s no fighting.',
 			'Fresh fruit and young wine are new on the market. Fruit spoils after five days in the hold. Wine is worth nearly twice as much after eight, and is vinegar ten days later.',
 			'You can’t land at a station or planet while it’s behind something bigger, like Orb Station on the far side of Orb Prime. Wait for it to come back around. With a nav computer the ship waits and lands by itself. Other ships line up beside the planet until they can land.',
-			'Stars, big planets, neutron stars and black holes pull on your ship a little when you fly close to them. Any ship can fly away again, and the nav computer handles it for you.',
+			'Black holes pull on your ship a little when you fly close to them. Any ship can fly away again. Stars and planets no longer do.',
 			'The windows for hailing, boarding and losing your ship are smaller. What you can say or ask is a list with the prices on the right, and everything you can take off a boarded ship is in one list.',
 			'Windows come in three sizes now. Hails and other short ones are small, ports, Options and your status are medium, and the shipyard, outfitter, map and Codex take up the whole view.',
 			'Stations are up to twice the size they were, with a lot more to see up close. They have moving parts too: trams, cranes, dishes, robot arms and small craft on their rounds.',
