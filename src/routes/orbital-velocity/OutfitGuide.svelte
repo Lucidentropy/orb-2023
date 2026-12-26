@@ -73,6 +73,8 @@
 	let pinned = $state(false);
 	let search = $state('');
 	let trouble = $state('');
+	/** Whether there's no WebGL to show things at work with. */
+	let blind = $state(false);
 	let ready = $state(false);
 	/** How far along loading is, from 0 to 1. */
 	let progress = $state(0);
@@ -287,6 +289,7 @@
 			if (gone) return;
 			stage = Stage.create(screen);
 			if (!stage) {
+				blind = true;
 				trouble =
 					"Showing things at work needs WebGL 2, which this browser has turned off or doesn't have.";
 				return;
@@ -344,7 +347,7 @@
 	>
 		{#snippet tools()}
 			<input
-				class="game-field w-32! sm:w-52!"
+				class="game-field w-24! sm:w-52!"
 				type="search"
 				placeholder="Search"
 				aria-label="Search the items"
@@ -366,10 +369,13 @@
 
 	<div
 		class={[
-			'absolute inset-x-3 top-28 bottom-3 grid gap-3',
+			'absolute inset-x-3 bottom-3 grid gap-3',
+			blind ? 'top-36' : 'top-28',
 			wide
 				? 'grid-cols-[minmax(0,1fr)_clamp(24rem,33vw,48rem)]'
-				: 'grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)]'
+				: blind
+					? 'grid-rows-[minmax(0,1fr)_minmax(0,1fr)]'
+					: 'grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)]'
 		]}
 	>
 		<div
@@ -437,7 +443,11 @@
 			<div
 				bind:clientWidth={viewWidth}
 				bind:clientHeight={viewHeight}
-				class={['game-well relative shrink-0 overflow-hidden', wide ? 'h-[58%]' : 'h-1/2']}
+				class={[
+					'game-well relative shrink-0 overflow-hidden',
+					wide ? 'h-[58%]' : 'h-1/2',
+					blind && 'hidden'
+				]}
 				role="img"
 				aria-label="{entry.outfit.name} at work"
 			>

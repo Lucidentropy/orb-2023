@@ -128,7 +128,9 @@ export const CHANGELOG: Release[] = [
 			'The status window (C) has a new look. You and your ship are down the left side, with everything else grouped under them. The Pilot page is where you pick your helmet, colors and flag, and it shows you up close.',
 			'Your ship turns on a stand in the status window, with its damage and numbers around it. Weapons are numbered on a picture of the ship, and cargo has a page of its own.',
 			'Career has your combat rating, what you’ve earned and spent, and what you’ve done. Licenses and languages are on the Skills page.',
-			'Options is easier to read. The settings are in groups, with graphics on the left and everything else on the right, and you can see every choice without opening a list.'
+			'Options is easier to read. The settings are in groups, with graphics on the left and everything else on the right, and you can see every choice without opening a list.',
+			'The star guides are easier to use on a phone. Ships and Space objects zoom with two fingers, and what they say about something no longer covers it up.',
+			'You can zoom in much closer on the Ships page, close enough to see the smallest ones.'
 		]
 	},
 	{

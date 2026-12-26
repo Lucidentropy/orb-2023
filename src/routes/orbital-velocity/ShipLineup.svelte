@@ -6,6 +6,7 @@
 	import ScreenHeader from './ui/ScreenHeader.svelte';
 	import { dev } from '$app/environment';
 	import { onMount, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fade, fly } from 'svelte/transition';
 	import { codexSections } from '$lib/data/orbitalVelocity/codex';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
@@ -18,6 +19,7 @@
 	import type { ShipClassId, ShipState } from '$lib/types/orbitalVelocity';
 	import { isCalm } from './graphics';
 	import type { Cover } from './loadingScreen.svelte';
+	import { Pinch } from './pinch';
 	import PrevNext from './ui/PrevNext.svelte';
 	import { saveCodexEdit } from './saveTuning';
 	import { SHEET_POSE } from './shipPoses';
@@ -52,7 +54,9 @@
 	/** How much further than it opened the sheet is enlarged by the time its edges can reach the middle. */
 	const LOOSENS = 0.2;
 	/** The most the sheet is enlarged. */
-	const LARGEST = 1.5;
+	const LARGEST = 12;
+	/** Text stops growing with the sheet once it's enlarged this much. */
+	const LARGEST_TEXT = 1.5;
 	/** Pixels an arrow key moves the sheet. */
 	const NUDGE = 160;
 	/** Pixels the pointer moves before a click becomes a drag. */
@@ -283,8 +287,10 @@
 			: []
 	);
 
-	/** Text on the sheet grows as the sheet shrinks, so it stays readable. */
-	const textScale = $derived(Math.max(1, 0.86 / view.zoom));
+	/** Text on the sheet grows as the sheet shrinks, and shrinks once it's far enlarged, so it stays readable. */
+	const textScale = $derived(
+		view.zoom > LARGEST_TEXT ? LARGEST_TEXT / view.zoom : Math.max(1, 0.86 / view.zoom)
+	);
 	/** Where the sheet's top left corner is, in pixels from the view's. */
 	const corner = $derived([
 		width / 2 + view.shift - view.x * view.zoom,
@@ -339,7 +345,7 @@
 	function zoomFor({ ship: { stats } }: Slot): number {
 		const across = wide ? width - DETAILS : width;
 		const fits = Math.min(across * 0.9, height * 1.15) / (stats.length * 1.05);
-		const room = Math.min(across * 0.55, height * (wide ? 0.8 : 0.35));
+		const room = Math.min(across * 0.55, height * (wide ? 0.8 : 0.38));
 		return Math.min(CLOSEST, fits, Math.max(1.25, room / stats.length));
 	}
 
@@ -414,24 +420,37 @@
 		event.preventDefault();
 	}
 
-	function onwheel(event: WheelEvent & { currentTarget: HTMLElement }) {
+	function onwheel(event: WheelEvent) {
 		event.preventDefault();
 		const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 32 : 1;
-		const by = Math.exp(-event.deltaY * unit * 0.0015);
+		zoomAt(Math.exp(-event.deltaY * unit * 0.0015), event.clientX, event.clientY);
+	}
+
+	/** Zooms the picked ship, or the sheet around a point on the page. */
+	function zoomAt(by: number, x: number, y: number) {
 		if (picked !== null) {
 			const opened = zoomFor(slots[picked]);
 			const [least, most] = WHEEL_ZOOM.map((share) => share * opened);
 			goal.zoom = Math.max(least, Math.min(most, goal.zoom * by));
 			return;
 		}
-		const { left, top } = event.currentTarget.getBoundingClientRect();
-		zoomSheet(by, event.clientX - left - width / 2, event.clientY - top - height / 2);
+		const { left, top } = root.getBoundingClientRect();
+		zoomSheet(by, x - left - width / 2, y - top - height / 2);
 	}
+
+	const pinch = new Pinch();
+	const touch = new MediaQuery('pointer: coarse');
 
 	let drag: { id: number; from: [number, number]; last: [number, number]; at: number } | null =
 		null;
 
 	function onpointerdown(event: PointerEvent) {
+		if (pinch.down(event)) {
+			drag = null;
+			dragging = true;
+			speed = [0, 0];
+			return;
+		}
 		if (event.button || drag) return;
 		const at: [number, number] = [event.clientX, event.clientY];
 		drag = { id: event.pointerId, from: at, last: at, at: event.timeStamp };
@@ -439,6 +458,10 @@
 	}
 
 	function onpointermove(event: PointerEvent & { currentTarget: HTMLElement }) {
+		if (pinch.on) {
+			const { by, x, y } = pinch.move(event);
+			return zoomAt(by, x, y);
+		}
 		if (drag?.id !== event.pointerId) return;
 		if (!event.buttons) return endDrag(event);
 		if (!dragging) {
@@ -467,6 +490,8 @@
 	}
 
 	function endDrag(event: PointerEvent) {
+		pinch.up(event);
+		if (!drag && !pinch.on) dragging = false;
 		if (drag?.id !== event.pointerId) return;
 		if (!dragging || isCalm() || event.timeStamp - drag.at > 80) speed = [0, 0];
 		const fastest = FASTEST / goal.zoom;
@@ -501,7 +526,7 @@
 			const goals = {
 				...goal,
 				shift: open && wide ? -DETAILS / 2 : 0,
-				rise: open && !wide ? -height * 0.2 : 0
+				rise: open && !wide ? 20 - height * 0.2 : 0
 			};
 			const share = isCalm() ? 1 : 1 - Math.exp(-dt * 9);
 			for (const key of ['x', 'y', 'zoom', 'shift', 'rise'] as const) {
@@ -906,7 +931,7 @@
 								ship.special ? 'text-warning' : 'text-white',
 								(picked !== null || tiny) && 'opacity-0'
 							]}
-							style:top="{top + bottom + 10}px"
+							style:top="calc({top + bottom}px + 10px * min(1, var(--text-scale)))"
 							aria-hidden="true"
 						>
 							{entry.name}
@@ -939,8 +964,8 @@
 				: picked !== null
 					? solid !== picked && !drawable
 						? 'Loading…'
-						: 'Drag to turn the ship, scroll to zoom.'
-					: 'Every ship at the size it flies at, where big ones are shrunk the most. Drag to move, scroll to zoom.')}
+						: `Drag to turn the ship, ${touch.current ? 'pinch' : 'scroll'} to zoom.`
+					: `Every ship at the size it flies at, where big ones are shrunk the most. Drag to move, ${touch.current ? 'pinch' : 'scroll'} to zoom.`)}
 		alert={!!trouble}
 		{onclose}
 	>
@@ -958,7 +983,7 @@
 				>
 			{/if}
 			<button
-				class="game-btn-secondary"
+				class="game-btn-secondary max-sm:hidden"
 				disabled={!drawable || !skyReady || printing}
 				onclick={openPoster}>{printing ? 'Drawing poster…' : 'Generate poster'}</button
 			>
@@ -968,8 +993,10 @@
 	{#if slot && picked !== null}
 		<aside
 			class={[
-				'game-frame absolute! z-10 p-4',
-				wide ? 'top-18 right-4 bottom-16 w-96' : 'inset-x-3 bottom-16 max-h-1/2'
+				'z-10',
+				wide
+					? 'game-frame absolute! top-18 right-4 bottom-16 w-96 p-4'
+					: 'absolute inset-x-4 bottom-16 flex max-h-2/5 flex-col [text-shadow:0_0_4px_black,0_0_10px_black]'
 			]}
 			aria-label="About the {slot.entry.name}"
 			transition:fly={{ x: wide ? 40 : 0, y: wide ? 0 : 40, duration: isCalm() ? 0 : 200 }}

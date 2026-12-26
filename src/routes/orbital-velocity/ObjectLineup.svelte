@@ -2,6 +2,7 @@
 	import EntryDetails from './ui/EntryDetails.svelte';
 	import ScreenHeader from './ui/ScreenHeader.svelte';
 	import { onMount, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fade, fly } from 'svelte/transition';
 	import {
 		OBJECT_GROUPS,
@@ -16,6 +17,7 @@
 	import LookEditor from './LookEditor.svelte';
 	import type { Cover } from './loadingScreen.svelte';
 	import { nextFrame } from './pause';
+	import { Pinch } from './pinch';
 	import PrevNext from './ui/PrevNext.svelte';
 	import { drawObjectPoster } from './objectPoster';
 	import { randomProps } from './randomize';
@@ -170,7 +172,7 @@
 	/** Fits an object in the room beside or above the details. */
 	function zoomFor(slot: Slot): number {
 		const across = (wide ? width - DETAILS : width) * 0.85;
-		const down = height * (wide ? 0.75 : 0.4);
+		const down = height * (wide ? 0.75 : 0.34);
 		return Math.min(CLOSEST, across / slot.width, down / slot.height);
 	}
 
@@ -222,20 +224,31 @@
 		event.preventDefault();
 		const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 32 : 1;
 		if (picked !== null) {
-			const opened = zoomFor(slots[picked]);
-			const [least, most] = WHEEL_ZOOM.map((share) => share * opened);
-			const zoom = goal.zoom * Math.exp(-event.deltaY * unit * 0.0015);
-			goal.zoom = Math.max(least, Math.min(most, zoom));
+			zoomPicked(slots[picked], Math.exp(-event.deltaY * unit * 0.0015));
 			return;
 		}
 		speed = 0;
 		goal.x = within(goal.x + ((event.deltaX || event.deltaY) * unit) / view.zoom);
 	}
 
+	function zoomPicked(slot: Slot, by: number) {
+		const [least, most] = WHEEL_ZOOM.map((share) => share * zoomFor(slot));
+		goal.zoom = Math.max(least, Math.min(most, goal.zoom * by));
+	}
+
+	const pinch = new Pinch();
+	const touch = new MediaQuery('pointer: coarse');
+
 	let drag: { id: number; from: [number, number]; last: [number, number]; at: number } | null =
 		null;
 
 	function onpointerdown(event: PointerEvent) {
+		if (pinch.down(event)) {
+			drag = null;
+			dragging = true;
+			speed = 0;
+			return;
+		}
 		if (event.button || drag) return;
 		const at: [number, number] = [event.clientX, event.clientY];
 		drag = { id: event.pointerId, from: at, last: at, at: event.timeStamp };
@@ -243,6 +256,11 @@
 	}
 
 	function onpointermove(event: PointerEvent & { currentTarget: HTMLElement }) {
+		if (pinch.on) {
+			const { by } = pinch.move(event);
+			if (picked !== null) zoomPicked(slots[picked], by);
+			return;
+		}
 		if (drag?.id !== event.pointerId) return;
 		if (!event.buttons) return endDrag(event);
 		if (!dragging) {
@@ -271,6 +289,8 @@
 	}
 
 	function endDrag(event: PointerEvent) {
+		pinch.up(event);
+		if (!drag && !pinch.on) dragging = false;
 		if (drag?.id !== event.pointerId) return;
 		if (!dragging || isCalm() || event.timeStamp - drag.at > 80) speed = 0;
 		speed = Math.max(-FASTEST, Math.min(FASTEST, speed));
@@ -298,7 +318,7 @@
 		const goals = {
 			...goal,
 			shift: open && wide ? -DETAILS / 2 : 0,
-			rise: open && !wide ? -height * 0.2 : 0
+			rise: open && !wide ? 30 - height * 0.2 : 0
 		};
 		const share = isCalm() ? 1 : 1 - Math.exp(-dt * 9);
 		for (const key of ['x', 'zoom', 'shift', 'rise'] as const) {
@@ -480,14 +500,14 @@
 			(progress < 1
 				? 'Loading…'
 				: picked !== null
-					? 'Drag to turn it, scroll to zoom.'
-					: 'One of every kind of thing out there. Drag or scroll to see the rest.')}
+					? `Drag to turn it, ${touch.current ? 'pinch' : 'scroll'} to zoom.`
+					: `One of every kind of thing out there. Drag ${touch.current ? '' : 'or scroll '}to see the rest.`)}
 		alert={!!trouble}
 		{onclose}
 	>
 		{#snippet tools()}
 			<button
-				class="game-btn-secondary"
+				class="game-btn-secondary max-sm:hidden"
 				disabled={progress < 1 || printing !== null}
 				onclick={makePoster}
 				>{printing !== null
@@ -507,8 +527,10 @@
 	{#if slot && picked !== null}
 		<aside
 			class={[
-				'game-frame absolute! z-10 p-4',
-				wide ? 'top-18 right-4 w-96' : 'inset-x-3 bottom-16 max-h-1/2',
+				'z-10',
+				wide
+					? 'game-frame absolute! top-18 right-4 w-96 p-4'
+					: 'absolute inset-x-0 bottom-0 flex max-h-1/2 flex-col bg-linear-to-t from-black/90 from-60% to-transparent px-4 pt-6 pb-16 [text-shadow:0_0_4px_black,0_0_10px_black]',
 				wide && now && 'bottom-16'
 			]}
 			aria-label="About the {slot.name}"
@@ -551,7 +573,14 @@
 				{/if}
 			</div>
 			{#if now && start}
-				<div class="game-window-foot -mx-4 mt-3 -mb-4 justify-end! px-4 py-3">
+				<div
+					class={[
+						'game-window-foot mt-3',
+						wide
+							? '-mx-4 -mb-4 justify-end! px-4 py-3'
+							: 'border-0! bg-none! bg-transparent! p-0! pb-2!'
+					]}
+				>
 					<button class="game-btn-secondary game-btn-small" onclick={randomize}
 						>Randomize all</button
 					>

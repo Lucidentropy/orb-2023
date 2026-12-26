@@ -2,7 +2,7 @@
 	"ships": {
 		"shuttle": {
 			"key": "1x6s419",
-			"version": "1p6ttkj",
+			"version": "x92qx6",
 			"reach": {
 				"left": 18.7775,
 				"right": 13.630000000000003,
@@ -17,7 +17,7 @@
 		},
 		"petrel": {
 			"key": "uziyp7",
-			"version": "ojcsb3",
+			"version": "1vmvvbc",
 			"reach": {
 				"left": 119.34,
 				"right": 85.68,
@@ -47,7 +47,7 @@
 		},
 		"onesie": {
 			"key": "kqrl2a",
-			"version": "c1tymz",
+			"version": "2yyy4l",
 			"reach": {
 				"left": 2.8499999999999996,
 				"right": 2.9000000000000004,
@@ -62,7 +62,7 @@
 		},
 		"scout": {
 			"key": "1osus5p",
-			"version": "3io4aj",
+			"version": "orj82q",
 			"reach": {
 				"left": 20.585,
 				"right": 19.090000000000003,
@@ -77,7 +77,7 @@
 		},
 		"courier": {
 			"key": "gygzbn",
-			"version": "cakn8v",
+			"version": "4vyigb",
 			"reach": {
 				"left": 29.05,
 				"right": 28.52499999999999,
@@ -92,7 +92,7 @@
 		},
 		"fighter": {
 			"key": "g8yvkw",
-			"version": "ntwv7d",
+			"version": "fpflkm",
 			"reach": {
 				"left": 23,
 				"right": 20.375,
@@ -107,7 +107,7 @@
 		},
 		"heavy-fighter": {
 			"key": "1yd2xzv",
-			"version": "i4r4i",
+			"version": "1mzjgg5",
 			"reach": {
 				"left": 33.9,
 				"right": 33.599999999999994,
@@ -122,7 +122,7 @@
 		},
 		"gunboat": {
 			"key": "1tnu69y",
-			"version": "1js66s7",
+			"version": "y17y49",
 			"reach": {
 				"left": 33.28,
 				"right": 30.560000000000002,
@@ -137,7 +137,7 @@
 		},
 		"miner": {
 			"key": "1aj92ch",
-			"version": "1fh17v4",
+			"version": "1lm5dnr",
 			"reach": {
 				"left": 46.8,
 				"right": 45.599999999999994,
@@ -152,7 +152,7 @@
 		},
 		"light-freighter": {
 			"key": "1b4a7zt",
-			"version": "1x4b4y9",
+			"version": "1182es0",
 			"reach": {
 				"left": 67.275,
 				"right": 53.1875,
@@ -167,7 +167,7 @@
 		},
 		"kestrel": {
 			"key": "2t4izg",
-			"version": "1mpnshj",
+			"version": "4tpq2p",
 			"reach": {
 				"left": 38.8,
 				"right": 33.2,
@@ -182,7 +182,7 @@
 		},
 		"lighter": {
 			"key": "my4v2a",
-			"version": "dmhx2c",
+			"version": "9dpydr",
 			"reach": {
 				"left": 44.64,
 				"right": 39.292500000000004,
@@ -197,7 +197,7 @@
 		},
 		"moth": {
 			"key": "1kuy6g6",
-			"version": "1daydrq",
+			"version": "7zptrr",
 			"reach": {
 				"left": 91.69,
 				"right": 91.2575,
@@ -227,7 +227,7 @@
 		},
 		"clipper": {
 			"key": "1g06cxr",
-			"version": "xyakdf",
+			"version": "ojfwlb",
 			"reach": {
 				"left": 65.785,
 				"right": 48.379999999999995,
@@ -242,7 +242,7 @@
 		},
 		"blockade-runner": {
 			"key": "11z9opu",
-			"version": "wgcon4",
+			"version": "1bcn55x",
 			"reach": {
 				"left": 57.42,
 				"right": 47.27000000000001,
@@ -257,7 +257,7 @@
 		},
 		"corvette": {
 			"key": "ttflie",
-			"version": "1b37bz0",
+			"version": "q3qytn",
 			"reach": {
 				"left": 63.745000000000005,
 				"right": 63.745000000000005,
@@ -272,7 +272,7 @@
 		},
 		"lancet": {
 			"key": "1v8p4v4",
-			"version": "zpzbjm",
+			"version": "11mu95z",
 			"reach": {
 				"left": 89.65,
 				"right": 69.275,
@@ -287,7 +287,7 @@
 		},
 		"nacre": {
 			"key": "1gf7rue",
-			"version": "14zw3ak",
+			"version": "h7udyp",
 			"reach": {
 				"left": 70.195,
 				"right": 59.07500000000002,
@@ -302,7 +302,7 @@
 		},
 		"tanker": {
 			"key": "hfwlyd",
-			"version": "1cwjgoj",
+			"version": "123g92t",
 			"reach": {
 				"left": 113.85,
 				"right": 96.25,
@@ -317,7 +317,7 @@
 		},
 		"heavy-freighter": {
 			"key": "18vnky4",
-			"version": "55aje9",
+			"version": "tkcm8l",
 			"reach": {
 				"left": 129.6,
 				"right": 106.19999999999999,
@@ -332,7 +332,7 @@
 		},
 		"grizzly": {
 			"key": "6gyvv3",
-			"version": "w3cgek",
+			"version": "kwwse9",
 			"reach": {
 				"left": 106.425,
 				"right": 112.875,
@@ -347,7 +347,7 @@
 		},
 		"pathfinder": {
 			"key": "1g375ei",
-			"version": "ws9d8d",
+			"version": "16qd5u0",
 			"reach": {
 				"left": 108.9,
 				"right": 96.25,
@@ -362,7 +362,7 @@
 		},
 		"destroyer": {
 			"key": "z99qc2",
-			"version": "1nqa93g",
+			"version": "iq087b",
 			"reach": {
 				"left": 125.4,
 				"right": 106.69999999999999,
@@ -572,7 +572,7 @@
 		},
 		"dinghy": {
 			"key": "159walu",
-			"version": "3ssjkq",
+			"version": "12z02i8",
 			"reach": {
 				"left": 9,
 				"right": 9,
@@ -587,7 +587,7 @@
 		},
 		"jitney": {
 			"key": "kn65vh",
-			"version": "992gav",
+			"version": "4jueua",
 			"reach": {
 				"left": 29.54,
 				"right": 23.659999999999997,
@@ -602,7 +602,7 @@
 		},
 		"handcart": {
 			"key": "1xnn3bm",
-			"version": "1lkq4hy",
+			"version": "1qnhs86",
 			"reach": {
 				"left": 38.480000000000004,
 				"right": 33.67,
@@ -617,7 +617,7 @@
 		},
 		"doorstop": {
 			"key": "edzgeu",
-			"version": "1sy2zxy",
+			"version": "1wou6b8",
 			"reach": {
 				"left": 20,
 				"right": 16.700000000000003,
@@ -632,7 +632,7 @@
 		},
 		"azimuth": {
 			"key": "13i2tb5",
-			"version": "vm042c",
+			"version": "k16bib",
 			"reach": {
 				"left": 22.655,
 				"right": 18.975,
@@ -647,7 +647,7 @@
 		},
 		"zenith": {
 			"key": "bw3irz",
-			"version": "xxn5sk",
+			"version": "15992tc",
 			"reach": {
 				"left": 31.65,
 				"right": 24.599999999999994,
@@ -662,7 +662,7 @@
 		},
 		"picket": {
 			"key": "1cfd9j3",
-			"version": "t1vl6v",
+			"version": "r2t8dp",
 			"reach": {
 				"left": 19.634999999999998,
 				"right": 17.22,
@@ -677,7 +677,7 @@
 		},
 		"sledge": {
 			"key": "1w96pzo",
-			"version": "1rieng7",
+			"version": "15uspzz",
 			"reach": {
 				"left": 47.74,
 				"right": 36.739999999999995,
@@ -692,7 +692,7 @@
 		},
 		"bailiff": {
 			"key": "n9hxar",
-			"version": "oalctx",
+			"version": "1h5h3x1",
 			"reach": {
 				"left": 55.44,
 				"right": 46.47999999999999,
@@ -707,7 +707,7 @@
 		},
 		"transit": {
 			"key": "72p4ze",
-			"version": "13ao09l",
+			"version": "g5ukhe",
 			"reach": {
 				"left": 65.72,
 				"right": 51.46000000000001,
@@ -722,7 +722,7 @@
 		},
 		"sextant": {
 			"key": "h7701q",
-			"version": "8bjjhg",
+			"version": "11szwpw",
 			"reach": {
 				"left": 77.69999999999999,
 				"right": 65.12,
@@ -737,7 +737,7 @@
 		},
 		"chandler": {
 			"key": "fkdj2l",
-			"version": "h9clv5",
+			"version": "1oxobsj",
 			"reach": {
 				"left": 109.675,
 				"right": 89.17500000000001,
@@ -752,7 +752,7 @@
 		},
 		"warden": {
 			"key": "11m8q2c",
-			"version": "1bbkwn",
+			"version": "1gcug7k",
 			"reach": {
 				"left": 135.8125,
 				"right": 109.97499999999997,
@@ -842,7 +842,7 @@
 		},
 		"truncheon": {
 			"key": "1n8twb",
-			"version": "103n8ap",
+			"version": "15m9tzh",
 			"reach": {
 				"left": 54.86,
 				"right": 42.64,
@@ -887,7 +887,7 @@
 		},
 		"late-show": {
 			"key": "1y1r0ka",
-			"version": "1y7x5uy",
+			"version": "4juexf",
 			"reach": {
 				"left": 115.9,
 				"right": 117.73000000000002,
@@ -902,7 +902,7 @@
 		},
 		"freelancer": {
 			"key": "sujcl",
-			"version": "15rs4z6",
+			"version": "1h1xjjs",
 			"reach": {
 				"left": 17.29,
 				"right": 11.244999999999997,
@@ -917,7 +917,7 @@
 		},
 		"night-dial": {
 			"key": "1g108zr",
-			"version": "4uizyx",
+			"version": "ihu87l",
 			"reach": {
 				"left": 124.63,
 				"right": 124.63,
@@ -947,7 +947,7 @@
 		},
 		"switchback": {
 			"key": "1i6zvwa",
-			"version": "1mqne5f",
+			"version": "17ctsqt",
 			"reach": {
 				"left": 56.12,
 				"right": 52.46000000000001,
@@ -977,7 +977,7 @@
 		},
 		"red-kite": {
 			"key": "c18y1o",
-			"version": "1l4xteh",
+			"version": "10am3nk",
 			"reach": {
 				"left": 31.52,
 				"right": 27.040000000000006,
@@ -992,7 +992,7 @@
 		},
 		"iron-squall": {
 			"key": "lod2l2",
-			"version": "16n1xj8",
+			"version": "57ot5c",
 			"reach": {
 				"left": 53.53,
 				"right": 45.197500000000005,
@@ -1007,7 +1007,7 @@
 		},
 		"piggyback": {
 			"key": "b65pyr",
-			"version": "tgt4ua",
+			"version": "tq18c4",
 			"reach": {
 				"left": 68.4575,
 				"right": 57.337500000000006,
@@ -1037,7 +1037,7 @@
 		},
 		"rose-arc": {
 			"key": "1d6ssfk",
-			"version": "1ee3jfk",
+			"version": "iooy5q",
 			"reach": {
 				"left": 53.760000000000005,
 				"right": 47.03999999999999,
@@ -1067,7 +1067,7 @@
 		},
 		"sun-streak": {
 			"key": "lq277p",
-			"version": "2xfk28",
+			"version": "fc78if",
 			"reach": {
 				"left": 59.690000000000005,
 				"right": 52.704999999999984,
@@ -1082,7 +1082,7 @@
 		},
 		"last-watch": {
 			"key": "1tuy09w",
-			"version": "khkura",
+			"version": "1ozaebp",
 			"reach": {
 				"left": 39.405,
 				"right": 30.352500000000006,
@@ -1097,7 +1097,7 @@
 		},
 		"skylark": {
 			"key": "qgzoaa",
-			"version": "fxxql4",
+			"version": "rd1olq",
 			"reach": {
 				"left": 37.4325,
 				"right": 30.015,
@@ -1142,7 +1142,7 @@
 		},
 		"driftwood": {
 			"key": "zv2ezp",
-			"version": "dqelcs",
+			"version": "12mnpfe",
 			"reach": {
 				"left": 74.52,
 				"right": 65.88,
@@ -1172,7 +1172,7 @@
 		},
 		"hall-pass": {
 			"key": "1cabndj",
-			"version": "1ux4zbt",
+			"version": "1jelu6b",
 			"reach": {
 				"left": 55.59,
 				"right": 45.64500000000001,
@@ -1217,7 +1217,7 @@
 		},
 		"turnstone": {
 			"key": "6bpd3n",
-			"version": "1fsrjfh",
+			"version": "1wf0anx",
 			"reach": {
 				"left": 107.64,
 				"right": 97.11000000000001,
@@ -1232,7 +1232,7 @@
 		},
 		"brass-tacks": {
 			"key": "bnxdok",
-			"version": "6dwvop",
+			"version": "1amq48h",
 			"reach": {
 				"left": 86.36749999999999,
 				"right": 80.57750000000001,
@@ -1247,7 +1247,7 @@
 		},
 		"snowline": {
 			"key": "1v2pboz",
-			"version": "1fnz172",
+			"version": "dxcljo",
 			"reach": {
 				"left": 97.2875,
 				"right": 89.225,
@@ -1262,7 +1262,7 @@
 		},
 		"lockbox": {
 			"key": "1chrifj",
-			"version": "14ygdgk",
+			"version": "1sjf5fs",
 			"reach": {
 				"left": 89.69999999999999,
 				"right": 85.10000000000002,
@@ -1277,7 +1277,7 @@
 		},
 		"offcut": {
 			"key": "i11w58",
-			"version": "o5bhxy",
+			"version": "yx2hne",
 			"reach": {
 				"left": 54.905,
 				"right": 76.63,
@@ -1307,7 +1307,7 @@
 		},
 		"long-weekend": {
 			"key": "1m2ow6l",
-			"version": "10iz7ni",
+			"version": "ksnlcl",
 			"reach": {
 				"left": 59.85,
 				"right": 52.60500000000002,
@@ -1337,7 +1337,7 @@
 		},
 		"paperweight": {
 			"key": "nf7gaf",
-			"version": "1ypox9m",
+			"version": "1gkaive",
 			"reach": {
 				"left": 47.53,
 				"right": 39.69,
@@ -1397,7 +1397,7 @@
 		},
 		"high-water": {
 			"key": "ci1gwe",
-			"version": "15gs0kh",
+			"version": "1q5krfb",
 			"reach": {
 				"left": 58.46,
 				"right": 61.420000000000016,
@@ -1427,7 +1427,7 @@
 		},
 		"wren": {
 			"key": "1jqzyk6",
-			"version": "14x1g1a",
+			"version": "eek4w4",
 			"reach": {
 				"left": 50.050000000000004,
 				"right": 53.625,
@@ -1442,7 +1442,7 @@
 		},
 		"parcel": {
 			"key": "lu5amh",
-			"version": "1rpje4a",
+			"version": "m136ad",
 			"reach": {
 				"left": 57.75,
 				"right": 58.44999999999999,
@@ -1457,7 +1457,7 @@
 		},
 		"pigeon": {
 			"key": "hqrvsw",
-			"version": "id37al",
+			"version": "1yieh0d",
 			"reach": {
 				"left": 72.52,
 				"right": 68.45000000000002,
@@ -1487,7 +1487,7 @@
 		},
 		"milk-run": {
 			"key": "1rpp3yp",
-			"version": "18cysur",
+			"version": "13uada6",
 			"reach": {
 				"left": 55.2,
 				"right": 41.519999999999996,
@@ -1502,7 +1502,7 @@
 		},
 		"night-mail": {
 			"key": "il6o7x",
-			"version": "ddd8gx",
+			"version": "lyuekp",
 			"reach": {
 				"left": 103.5,
 				"right": 74.25,
@@ -1532,7 +1532,7 @@
 		},
 		"kingfisher": {
 			"key": "6n4qel",
-			"version": "1i189gd",
+			"version": "1o2hdk2",
 			"reach": {
 				"left": 68.15,
 				"right": 59.8125,
@@ -1562,7 +1562,7 @@
 		},
 		"camper": {
 			"key": "i2c3kr",
-			"version": "nniifd",
+			"version": "1l106fa",
 			"reach": {
 				"left": 18.525,
 				"right": 17.86,
@@ -1592,7 +1592,7 @@
 		},
 		"knucklebone": {
 			"key": "te00vp",
-			"version": "13padns",
+			"version": "1pbwiig",
 			"reach": {
 				"left": 52.519999999999996,
 				"right": 42.64,
@@ -1607,7 +1607,7 @@
 		},
 		"wishbone": {
 			"key": "6vddks",
-			"version": "10rqeku",
+			"version": "by0voi",
 			"reach": {
 				"left": 46.56,
 				"right": 41.519999999999996,
@@ -1622,7 +1622,7 @@
 		},
 		"hambone": {
 			"key": "irsemn",
-			"version": "r1snlt",
+			"version": "1kdds64",
 			"reach": {
 				"left": 66.465,
 				"right": 55.754999999999995,
@@ -1637,7 +1637,7 @@
 		},
 		"fairwind": {
 			"key": "1jiuejd",
-			"version": "lsxanh",
+			"version": "rtuhwo",
 			"reach": {
 				"left": 38.5,
 				"right": 36.3,
@@ -1712,7 +1712,7 @@
 		},
 		"extra-wing": {
 			"key": "fwcovl",
-			"version": "1urh1b7",
+			"version": "1ina6lz",
 			"reach": {
 				"left": 32.4,
 				"right": 22.275,
@@ -1727,7 +1727,7 @@
 		},
 		"toe-stubber": {
 			"key": "1aseo8b",
-			"version": "b24dc9",
+			"version": "1s0iqtp",
 			"reach": {
 				"left": 25.1,
 				"right": 25.1,
@@ -1742,7 +1742,7 @@
 		},
 		"toe-fighter": {
 			"key": "o3q2zt",
-			"version": "ntkg50",
+			"version": "w97kc0",
 			"reach": {
 				"left": 18.6,
 				"right": 18.6,
@@ -1757,7 +1757,7 @@
 		},
 		"toe-biter": {
 			"key": "1w8vlqq",
-			"version": "1t48fu",
+			"version": "h8nild",
 			"reach": {
 				"left": 18.615000000000002,
 				"right": 19.549999999999997,
@@ -1817,7 +1817,7 @@
 		},
 		"brick": {
 			"key": "1yzlc5t",
-			"version": "1pckpni",
+			"version": "mhcj1s",
 			"reach": {
 				"left": 40.26,
 				"right": 36.3,
@@ -1832,7 +1832,7 @@
 		},
 		"defense-platform": {
 			"key": "26fwi7",
-			"version": "1vin4ks",
+			"version": "1yhekv1",
 			"reach": {
 				"left": 32.025000000000006,
 				"right": 32.02499999999999,
@@ -1847,7 +1847,7 @@
 		},
 		"drone": {
 			"key": "1nakyzj",
-			"version": "1rwpr3o",
+			"version": "6rmc2v",
 			"reach": {
 				"left": 9.36,
 				"right": 7.559999999999999,
@@ -1862,7 +1862,7 @@
 		},
 		"fender-drone": {
 			"key": "1qh330s",
-			"version": "o4p2tl",
+			"version": "1jgb8d",
 			"reach": {
 				"left": 9,
 				"right": 9,
@@ -1877,7 +1877,7 @@
 		},
 		"spar-drone": {
 			"key": "1u76aer",
-			"version": "a15pbe",
+			"version": "prz174",
 			"reach": {
 				"left": 13.5,
 				"right": 9.839999999999996,
@@ -1892,7 +1892,7 @@
 		},
 		"mole-drone": {
 			"key": "1aulgy1",
-			"version": "16yihzw",
+			"version": "9kxn97",
 			"reach": {
 				"left": 10.945,
 				"right": 9.679999999999996,

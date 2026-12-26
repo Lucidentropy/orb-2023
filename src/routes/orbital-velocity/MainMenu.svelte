@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
 	import { MENU_SEEDS } from '$lib/data/orbitalVelocity/menuSeeds';
 	import { STAR_COLORS } from '$lib/data/orbitalVelocity/space';
@@ -213,8 +214,10 @@
 	let zoomed = $state(false);
 	let showPlanet: (seed: number) => void = () => {};
 
+	const phone = new MediaQuery('pointer: coarse');
+
 	function planet(canvas: HTMLCanvasElement) {
-		const first = newMenuSeed();
+		const first = untrack(() => seed) ?? newMenuSeed();
 		seed = first;
 		planetShown = false;
 		const area = canvas.closest('section')!;
@@ -348,7 +351,9 @@
 			class={['absolute inset-0 transition-opacity duration-200', behind && 'opacity-25']}
 			aria-hidden="true"
 		>
-			<canvas class="planet-view h-full w-full" {@attach planet}></canvas>
+			{#if !(behind && phone.current)}
+				<canvas class="planet-view h-full w-full" {@attach planet}></canvas>
+			{/if}
 		</div>
 	{/if}
 	<div

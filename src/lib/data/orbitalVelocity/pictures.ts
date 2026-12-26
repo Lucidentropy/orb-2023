@@ -14,8 +14,12 @@ export type PictureKind = (typeof PICTURE_KINDS)[number];
 export const PICTURE_SIZES = ['tile', 'sheet', 'large'] as const;
 export type PictureSize = (typeof PICTURE_SIZES)[number];
 
-/** Pixels for each unit of a ship's length. The large ones are for a sheet zoomed in all the way. */
+/** Pixels for each unit of a ship's length. The large ones are for a sheet zoomed in. */
 export const SHEET_SCALES = { sheet: 1.25, large: 3 };
+
+/** Pixels to a unit in a large picture, which small ships get more of so they stay sharp up close. */
+export const largeScale = (length: number) =>
+	Math.max(SHEET_SCALES.large, Math.min(24, 800 / length));
 
 export const PICTURE_FOLDER = '/images/orbital-velocity/pictures';
 

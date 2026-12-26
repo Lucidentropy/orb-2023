@@ -5,6 +5,7 @@ import { HELMETS } from '$lib/data/orbitalVelocity/helmets';
 import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
 import {
 	helmetOnShow,
+	largeScale,
 	PICTURES,
 	SHEET_SCALES,
 	type PictureKind,
@@ -202,12 +203,13 @@ function drawShip(stage: Stage, ships: ShipRenderer, id: ShipClassId) {
 
 	const reach = measure(SHEET_POSE);
 	const side = measure(SIDE_POSE);
-	const wide = (reach.left + reach.right) * SHEET_SCALES.large;
-	const tall = (reach.top + reach.bottom) * SHEET_SCALES.large;
+	const largest = largeScale(length);
+	const wide = (reach.left + reach.right) * largest;
+	const tall = (reach.top + reach.bottom) * largest;
 	const finer = Math.max(wide, tall) * FINER > LARGEST ? 1 : FINER;
-	const drawn = print(SHEET_POSE, reach, SHEET_SCALES.large * finer);
+	const drawn = print(SHEET_POSE, reach, largest * finer);
 	const large = finer > 1 ? shrunk(drawn, wide, tall) : drawn;
-	const share = SHEET_SCALES.sheet / SHEET_SCALES.large;
+	const share = SHEET_SCALES.sheet / largest;
 
 	const fit = measure(TILE_POSE);
 	const across = Math.max(fit.left + fit.right, fit.top + fit.bottom);

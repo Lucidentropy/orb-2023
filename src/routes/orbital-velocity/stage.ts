@@ -110,7 +110,7 @@ export class Stage {
 	private clip: [number, number, number, number] | null = null;
 	private behind: { texture: WebGLTexture; width: number; height: number } | null = null;
 
-	/** Returns null where there's no WebGL 2. */
+	/** Returns null where there's no WebGL 2. The canvas is hidden then or once it's lost, as some browsers paint a white one. */
 	static create(canvas: HTMLCanvasElement, alpha = false): Stage | null {
 		const gl = canvas.getContext('webgl2', {
 			alpha,
@@ -118,7 +118,11 @@ export class Stage {
 			depth: false,
 			powerPreference: 'high-performance'
 		});
-		return gl && new Stage(canvas, gl);
+		const hide = () => (canvas.style.visibility = 'hidden');
+		canvas.addEventListener('webglcontextlost', hide);
+		if (gl) return new Stage(canvas, gl);
+		hide();
+		return null;
 	}
 
 	private constructor(
