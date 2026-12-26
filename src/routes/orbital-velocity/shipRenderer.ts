@@ -1056,7 +1056,7 @@ export class ShipRenderer {
 				filled += group.length;
 				return filled / SHIP_FLOATS;
 			});
-			return { mesh: uploadShip(this.gl, data), ends };
+			return { mesh: uploadModel(this.gl, data), ends };
 		})());
 	}
 
