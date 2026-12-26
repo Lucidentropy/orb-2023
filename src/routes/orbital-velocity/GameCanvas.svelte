@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { browser, dev } from '$app/environment';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
+	import { page, updated } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
 	import {
 		isScreen,
@@ -205,6 +205,7 @@
 	import GameWindow from './ui/GameWindow.svelte';
 	import Late from './ui/Late.svelte';
 	import LoadingScreen from './ui/LoadingScreen.svelte';
+	import UpdateNotice from './ui/UpdateNotice.svelte';
 	import { loadingScreen, type Cover } from './loadingScreen.svelte';
 	import { gentle, nextFrame } from './pause';
 	import { PlayerOptions } from './playerOptions.svelte';
@@ -1120,6 +1121,8 @@
 	const SERVER_WAIT_MS = 15_000;
 	let serverWait: ReturnType<typeof setTimeout> | undefined;
 	let reconnect = () => {};
+	/** The site has a newer version of the game than this page, and the pilot hasn't put it off. */
+	let outdated = $state(false);
 	/** How much of the bottom of the view the buttons take up. */
 	let barHeight = $state(0);
 	/** Pixels from the right of the view to the left edge of the radar and what's under it. */
@@ -7106,6 +7109,8 @@
 				welcome: (you) => {
 					myId = you.id;
 					combat.me = you.id;
+					// A deploy restarts the server, so this is when there can be a new version.
+					void updated.check().then((newer) => (outdated ||= newer));
 					// Every time, as the server forgets it when the connection drops.
 					if (trial) socket.send({ type: 'trial' });
 					if (!sandbox) socket.send({ type: 'check' });
@@ -8562,6 +8567,14 @@
 			activity={activity.line}
 			entered={activity.entered}
 			aside={panel === 'sandbox'}
+		/>
+	{/if}
+	{#if outdated}
+		<UpdateNotice
+			onlater={() => {
+				outdated = false;
+				focusGame();
+			}}
 		/>
 	{/if}
 	<LoadingScreen />
