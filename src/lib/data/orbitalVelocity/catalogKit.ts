@@ -82,7 +82,7 @@ export function design(
 	};
 }
 
-/** A pair of fins leaning outward with a marked tip and a fairing, the mark of a Meridian ship. */
+/** A pair of fins leaning outward with a marked tip and a fairing, the mark of a Burch ship. */
 export const twinFins = (
 	x: number,
 	front: number,

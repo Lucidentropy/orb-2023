@@ -39,7 +39,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		id: 'start',
 		title: 'Your first few minutes',
 		text: [
-			`You start docked at Orb Station with a used Shuttle and ${formatCredits(MARKET.startingCredits)}. The Shuttle holds ${cargo} tons and ${passengers} passengers, and has a nav computer and an area map, but no guns.`
+			`You start docked at Orb Station with a used Shuttlecraft and ${formatCredits(MARKET.startingCredits)}. The Shuttlecraft holds ${cargo} tons and ${passengers} passengers, and has a nav computer and an area map, but no guns.`
 		],
 		steps: true,
 		points: [
@@ -229,7 +229,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		points: [
 			[
 				'Ships and outfits',
-				`Shipyards sell everything from shuttles to capital ships, and you can own ${FLEET.most} at once. Outfitters sell weapons, shields, tanks, scanners and so on, as long as they fit. Not every port sells the same things, and the biggest ones need a license.`
+				`Shipyards sell everything from the Shuttlecraft to capital ships, and you can own ${FLEET.most} at once. Outfitters sell weapons, shields, tanks, scanners and so on, as long as they fit. Not every port sells the same things, and the biggest ones need a license.`
 			],
 			[
 				'Escorts',
@@ -312,7 +312,7 @@ export const ESCAPE_VELOCITY: { intro: string[]; groups: Comparison[] } = {
 				],
 				[
 					'The loop',
-					'Start in a shuttle, land, check the board, the market and the bar, and trade up. A jump takes a day and 100 fuel.'
+					'Start in a Shuttlecraft, land, check the board, the market and the bar, and trade up. A jump takes a day and 100 fuel.'
 				],
 				[
 					'Prices and shops',

@@ -456,8 +456,8 @@ function sidePod(x: number, z: number, s: number, fins: number): ModelPart[] {
 
 export const SHUTTLE: ShipDesign = {
 	id: 'shuttle',
-	name: 'Shuttle',
-	maker: 'hallam',
+	name: 'Shuttlecraft',
+	maker: 'meridian',
 	tier: 1,
 	description: 'A boxy little short-hop craft. Everyone starts in one.',
 	model: {

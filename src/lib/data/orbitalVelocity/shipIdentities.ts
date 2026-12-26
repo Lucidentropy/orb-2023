@@ -90,9 +90,9 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	doorstop:
 		'A thick, flat wedge of armor plate with a single seat buried in it and no wings, heavy and stubborn.',
 	azimuth:
-		'A small, rounded starter fighter in the Meridian style: smooth hull, swept wings with marked tips and a pair of fins leaning outward.',
+		'A small, rounded starter fighter in the Burch style: smooth hull, swept wings with marked tips and a pair of fins leaning outward.',
 	zenith:
-		'A Meridian interceptor that is mostly intake and drive: a big gaping air scoop, a slim cockpit and the catalog’s swept wings and outward-leaning fins.',
+		'A Burch interceptor that is mostly intake and drive: a big gaping air scoop, a slim cockpit and the catalog’s swept wings and outward-leaning fins.',
 	picket:
 		'A small carrier fighter with folding wings and a stubby body, made to hang on a launch rack, no room for anything but the pilot and the guns.',
 	sledge:
@@ -100,9 +100,9 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	bailiff:
 		'A crisp patrol cutter in navy colors, with a forward cabin, side lights and a gun mount, official-looking and slightly smug.',
 	transit:
-		'The middle Meridian ship: a rounded, balanced all-rounder with a modest cargo bay and the catalog’s swept wings and outward-leaning fins.',
+		'The middle Burch ship: a rounded, balanced all-rounder with a modest cargo bay and the catalog’s swept wings and outward-leaning fins.',
 	sextant:
-		'The top of the Meridian catalog: the same rounded lines with a long gun boom along each side of the bow, a bounty hunter’s gunship.',
+		'The top of the Burch catalog: the same rounded lines with a long gun boom along each side of the bow, a bounty hunter’s gunship.',
 	chandler:
 		'A sturdy, boxy merchantman with a gun tub on each corner, bolted plates and a hold that looks well used.',
 	warden:

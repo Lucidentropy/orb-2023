@@ -20,7 +20,7 @@ import type { Point } from './solidParts';
 export const CLIPPER: ShipDesign = {
 	id: 'clipper',
 	name: 'Clipper',
-	maker: 'vey',
+	maker: 'nightjar',
 	tier: 4,
 	description: 'A long, slim trader that outruns most of what it can’t fight.',
 	model: {
@@ -202,7 +202,7 @@ export const BLOCKADE_RUNNER: ShipDesign = {
 		build: ({ engine, wings, belly, barrels }) => {
 			const thick = 0.85 + 0.15 * belly;
 			const tip = 0.56 * wings;
-			// Nightjar turns its hulls on a lathe, so this is all smooth curves.
+			// Ambrosia Tech turns its hulls on a lathe, so this is all smooth curves.
 			const slice = ([y, r]: number[]) => [y, r * thick, r * 0.9, 0, -r * 0.9, 0.96];
 			const hull = form(
 				[
@@ -375,7 +375,7 @@ export const BLOCKADE_RUNNER: ShipDesign = {
 export const LINER: ShipDesign = {
 	id: 'liner',
 	name: 'Liner',
-	maker: 'vey',
+	maker: 'nightjar',
 	tier: 4,
 	description: 'Three decks, a pool, and a glass roof over the good seats. Fly it gently.',
 	model: {

@@ -28,35 +28,35 @@ export const SHIP_MAKERS: Record<ShipMakerId, ShipMaker> = {
 		seat: 'Low Ember, in the Inner Run',
 		slogan: 'Already on its way.',
 		background:
-			'Orla Vey built racing skiffs, and when she retired her four daughters split the ship between them: hull, drives, cabin and books. They have been arguing about weight ever since. The daughters in charge now are the fourth set, and two of them are sons. Every part is weighed, door handles included, and one that can’t explain itself is left off. The Liner came of a bet between two sisters over whether a light ship could have a pool. It can, but the yard asks you not to fill it to the top.',
+			'Orla Vey built racing skiffs, and when she retired her four daughters split the ship between them: hull, drives, cabin and books. They have been arguing about weight ever since. The daughters in charge now are the fourth set, and two of them are sons. Every part is weighed, door handles included, and one that can’t explain itself is left off. The Drover came of a bet between two sisters over whether a big freighter could be a light ship. It can, but the yard asks you not to fill it to the top.',
 		drive: { name: 'Sky blue', color: [0.22, 0.6, 1] }
 	},
 	corran: {
-		name: 'Corran Fleetworks',
+		name: 'Cartwright Fleetworks',
 		description: 'Builds for navies first and sells the leftovers to anyone with the money.',
 		seat: 'Quartermaster, in the Cordon',
 		slogan: 'Built to specification.',
 		background:
-			'For three generations the navy drew what it wanted, Corran built it, and the Crown Registry paid. When the Registry stopped paying, Corran had a dock full of half-finished warships, and sold them to whoever turned up with the money. It never quite stopped. Bastion is still the best customer and gets the flagships. Most of the rest is for sale to anyone with a license, which is how smugglers came to fly the same Truncheons that chase them. Every year somebody asks Corran for a list of its buyers, and every year it’s being looked for.',
+			'Cartwright began with a few school friends, a borrowed Burch frame and a notebook full of warships. They only meant to change a few things. By the time they were done it was a different ship with a much bigger war to fly it in, and the navy wanted all of them. The drawings are still stamped Override, for when the yard thinks it knows better than the order. When the Crown Registry stopped paying, the dock was full of half-finished warships, and those went to whoever turned up with the money. Bastion is still the best customer and gets the flagships. Most of the rest is for sale to anyone with a license, which is how smugglers came to fly the same Truncheons that chase them. Every year somebody asks for a list of buyers, and every year it’s being looked for.',
 		drive: { name: 'Red', color: [1, 0.22, 0.1] }
 	},
 	tessaly: {
-		name: 'Tessaly Orbital',
+		name: 'Atmos Orbital',
 		description: 'Spins its hulls into rings, and has opinions about everyone who doesn’t.',
 		seat: 'Hollow Crown, in the Inner Run',
 		slogan: 'What goes around.',
 		background:
-			'Tessaly was a university department, set up to find out why crews on long trips stopped talking to each other. Its answer was that people need weight under their feet and somewhere to go for a walk, so it began building ships that turn. The yard plans for years out rather than weeks. A Pathfinder gets home from further away than anything else on sale, and a Hercules has street signs. Tessaly thinks flat decks are a fashion that will pass, and says so in the manuals. It will fit guns if you ask, with a sigh.',
+			'Atmos was three students on an island a long way south of everything, making a refit kit for Cartwright ships. The kit kept growing until there was more of it than ship, so they threw out the ship and called what was left Nova. They had also worked out what goes wrong on long trips. People need weight under their feet and somewhere to go for a walk, so everything Atmos builds turns. A Pathfinder gets home from further away than anything else on sale, and a Hercules has street signs. Atmos thinks flat decks are a fashion that will pass, and says so in the manuals. It will fit guns if you ask, with a sigh.',
 		drive: { name: 'Green', color: [0.3, 1, 0.45] }
 	},
 	nightjar: {
-		name: 'Nightjar Atelier',
+		name: 'Ambrosia Tech',
 		description:
-			'A small shop that turns its hulls on a lathe instead of plating them. Few ships, all smooth, all fast.',
+			'A small shop that turns its hulls on a lathe instead of plating them. Few ships, all smooth, all fast, and one with a pool.',
 		seat: 'It would rather not say',
 		slogan: 'By appointment.',
 		background:
-			'Nightjar is eleven people and three lathes. Each hull is turned in one piece, so there are no seams to leak or rattle. It takes six weeks and can’t be hurried. The shop sells the Blockade runner as a fast freighter, rated for cargo, and has never asked why a freighter would need to leave so early. Customs has inspected the place twice and found everything in order, coffee included. There are no brochures and no sign on the door. People who need a Nightjar seem to find it, usually at night and usually in a hurry.',
+			'Ambrosia is eleven people, three lathes and a parrot. Each hull is turned in one piece, so there are no seams to leak or rattle, and it can’t be hurried. Every ship goes out on a thirty-day trial, on your honor, and the parrot keeps track of who hasn’t paid. The Liner came of a bet in the workshop over whether a fast ship could have a pool. The Blockade runner is sold as a freighter, and nobody there has ever asked why a freighter would need to leave so early. Customs has inspected the place twice and found everything in order, coffee included. The card of whoever’s in charge says President and Thaumaturgist.',
 		drive: { name: 'Violet', color: [0.65, 0.35, 1] }
 	},
 	marlow: {
@@ -70,13 +70,13 @@ export const SHIP_MAKERS: Record<ShipMakerId, ShipMaker> = {
 		drive: { name: 'Yellow', color: [1, 0.8, 0.22] }
 	},
 	meridian: {
-		name: 'Meridian Standard',
+		name: 'Burch Industries',
 		description:
-			'Sells one catalog of four armed ships in every port, all cut from the same lines: a rounded hull, swept wings with marked tips and a pair of fins leaning outward.',
+			'Builds the ships most pilots start in, and four armed ones to trade up to. Those are cut from the same lines: a rounded hull, swept wings with marked tips and a pair of fins leaning outward.',
 		seat: 'Sol, in the Inner Run',
 		slogan: 'The same in every port.',
 		background:
-			'Meridian sold spare parts by mail, until a customer noticed that the catalog had one of everything and ordered a whole ship. It flew, more or less, so the yard drew a proper one the year after. It has sold the same four for a long time now, and only changes one when it can change them all, so a door off an Azimuth fits a Sextant. There’s a dealer in every port and a polite letter for every complaint. Militias, bounty hunters and people on their first armed ship all pay the same price, and none of them are asked what it’s for.',
+			'The first Burch was a little ship for shooting rocks out of the way, marked Merc on the test papers. That was meant to be all it did. Then somebody asked if it could carry cargo, and somebody else asked how far it could go, and the yard never really found the place to stop. The Shuttlecraft came out of that, and half the pilots flying today learned in one. The armed ships only change when all four can, so a door off an Azimuth fits a Sextant. What’s under the floor is good enough that other yards borrow it: Cartwright started with it, and so did Atmos.',
 		drive: { name: 'Rose', color: [1, 0.3, 0.6] }
 	},
 	harrow: {

@@ -5,7 +5,7 @@ import { belly } from './kitParts';
 import { prismHull, stationAt, type Station } from './prismHull';
 import { block, MIRROR } from './shipParts';
 
-/** A wide lifting body: a sharp Meridian nose that spreads into a flat-topped hold. */
+/** A wide lifting body: a sharp Burch nose that spreads into a flat-topped hold. */
 const BODY: Station[] = [
 	[0.98, 0.03, 0.02, -0.03, 0.45],
 	[0.9, 0.11, 0.055, -0.06, 0.4],
@@ -32,7 +32,7 @@ export const transit = design(
 	'meridian',
 	4,
 	'Bells',
-	'The middle of the Meridian catalog and its best seller. It hauls a fair load, holds its own in a fight and does neither well enough to annoy a specialist.',
+	'The middle of the Burch catalog and its best seller. It hauls a fair load, holds its own in a fight and does neither well enough to annoy a specialist.',
 	(k, e, length) => {
 		const { parts, box, link, battery, station, finish } = k;
 		const body = prismHull(BODY);

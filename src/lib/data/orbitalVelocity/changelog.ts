@@ -15,13 +15,15 @@ export const CHANGELOG: Release[] = [
 			'The game does less work while you’re landed. The stars behind the landing screen hold still, so your graphics card gets a break there.',
 			'The strip with your name and the Status and Menu buttons is as dark as the rest of the view when a window is open. It used to have a visible edge across it.',
 			'In the Small view, the bar at the bottom of the landing screen and other windows is its normal height again, so the places to visit fit.',
-			'The Shuttle is the same size and flies the same, but it has a lot more on it: a cab you can see into, a roof rack, a sliding door, back doors, working lights and jets that fire when it turns.',
-			'The Shuttle doesn’t have a gun anymore. If yours had one fitted, it’s in storage at Orb Station. The easiest bounties and the first arena waves are other ships now.',
+			'The Shuttle is called the Shuttlecraft now. It’s the same size and flies the same, but it has a lot more on it: a cab you can see into, a roof rack, a sliding door, back doors, working lights and jets that fire when it turns.',
+			'The Shuttlecraft doesn’t have a gun anymore. If yours had one fitted, it’s in storage at Orb Station. The easiest bounties and the first arena waves are other ships now.',
 			'The loading bar is an orbit now. A white glow comes out from behind the game’s name, goes around the front of it and is done at the right end.',
 			'The Here Kitty helmet is one of a kind now, so you can’t wear it anymore. If you had it on, you can pick another on the Pilot page of your status (C).',
 			'If you fail a story mission, give it up or turn it down, it can come up again from your next landing. It used to be gone until you reloaded.',
 			'Missions don’t send you to Bastion Relay anymore, as it only lets some pilots land.',
-			'Cargo jobs for capital ships are never more than 700 t now, so there’s a ship that can carry them.'
+			'Cargo jobs for capital ships are never more than 700 t now, so there’s a ship that can carry them.',
+			'Four shipmakers have new names, after the people behind the Escape Velocity games. Meridian Standard is Burch Industries, Corran Fleetworks is Cartwright Fleetworks, Tessaly Orbital is Atmos Orbital, and Nightjar Atelier is Ambrosia Tech, with a new logo.',
+			'Burch Industries makes the Shuttlecraft, Scout, Courier and Light freighter now, and Ambrosia Tech makes the Clipper and Liner. Their engines burn in their new maker’s color. All four makers have new stories in the Codex.'
 		]
 	},
 	{

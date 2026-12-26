@@ -270,7 +270,7 @@ export const ACHIEVEMENTS = (
 		{
 			id: 'shuttle-pay',
 			name: 'It Still Runs',
-			how: 'Earn 100,000 cr from missions while flying a Shuttle',
+			how: 'Earn 100,000 cr from missions while flying a Shuttlecraft',
 			count: 100_000,
 			by: { run: 'shuttle-pay' }
 		},

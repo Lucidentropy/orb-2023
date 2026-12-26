@@ -30,7 +30,7 @@ export { MINER } from './miner';
 export const LIGHT_FREIGHTER: ShipDesign = {
 	id: 'light-freighter',
 	name: 'Light freighter',
-	maker: 'hallam',
+	maker: 'meridian',
 	tier: 3,
 	description: 'A compact hauler with detachable cargo pods locked to a central keel.',
 	model: {

@@ -29,7 +29,7 @@ export const azimuth = design(
 	'meridian',
 	3,
 	'Bells',
-	'The smallest ship in the Meridian catalog, and the first armed ship most pilots own. Parts for it are sold in every port.',
+	'The smallest fighter in the Burch catalog, and the first armed ship most pilots own. Parts for it are sold in every port.',
 	(k, e, length) => {
 		const { parts, box, battery, finish } = k;
 		const body = prismHull(BODY);

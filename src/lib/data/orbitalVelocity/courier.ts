@@ -19,7 +19,7 @@ const POD_X = 0.215;
 export const COURIER: ShipDesign = {
 	id: 'courier',
 	name: 'Courier',
-	maker: 'vey',
+	maker: 'meridian',
 	tier: 2,
 	description:
 		'A long-bodied runner with a cargo pod on each side, for small things that are wanted somewhere else in a hurry.',
