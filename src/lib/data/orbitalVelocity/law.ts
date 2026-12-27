@@ -78,11 +78,12 @@ export const factionName = (faction: FactionId) =>
 const standingOf = (standing: Standing, faction: FactionId | null | undefined) =>
 	(faction && standing[faction]) || 0;
 
-/** Who runs a port: whoever runs its system. Nobody runs a planet without cities or a derelict station. */
+/** Who runs a port: whoever runs its system, unless it's somebody else's post. Nobody runs a planet without cities or a derelict station. */
 export function portFaction(
 	port: SystemObject,
 	system = systemOf(port) ?? apartWith(port)
 ): FactionId | null {
+	if (port.faction) return port.faction;
 	if ((port.kind === 'planet' && !port.cities) || isDerelict(port)) return null;
 	return system ? factionOf(system) : null;
 }
@@ -110,7 +111,7 @@ export function landingRefused(
 		return `${port.name} won’t let you land. ${FACTIONS[faction!].name} has you down as hostile`;
 	if (!faction || port.standing === undefined || standingOf(standing, faction) >= port.standing)
 		return null;
-	return `${port.name} only lets in pilots ${FACTIONS[faction].name} knows better`;
+	return `${port.name} only lets in pilots with a better standing with ${FACTIONS[faction].name}`;
 }
 
 /** What a port asks to look the other way and let a pilot land. */

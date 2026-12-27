@@ -6,6 +6,7 @@ import type {
 	LicenseId,
 	Outfit,
 	OutfitId,
+	PilotSave,
 	RegionKind,
 	SavedShip,
 	ShipClass,
@@ -22,6 +23,7 @@ import { OUTFITS, stockFit } from './outfits';
 import { factionOf, regionOf } from './regions';
 import { SHIPS } from './ships';
 import { sizeClassOf } from './sizeClasses';
+import { endsOf } from './systems/gates';
 import { hasClass, outfitClass } from './systemClasses';
 import { WEAPON_EDITIONS } from './weapons';
 
@@ -40,9 +42,9 @@ export const SHOP = {
 export const GIFTS = { admin: 100_000, test: 10_000 };
 
 const STATION_TECH: Partial<Record<StationClassId, number>> = {
-	starbase: 7,
+	starbase: 8,
 	shipyard: 6,
-	drydock: 6,
+	drydock: 8,
 	fortress: 6,
 	spaceport: 5,
 	market: 4,
@@ -63,7 +65,11 @@ const REGION_TECH: Record<RegionKind, number> = {
 	maker: 1,
 	military: 1,
 	frontier: -1,
-	lawless: -1
+	lawless: -1,
+	science: 1,
+	farm: -1,
+	free: 0,
+	border: -1
 };
 
 const techCache = new Map<string, number>();
@@ -84,7 +90,7 @@ export function techOf(port: SystemObject): number {
 	const system = systemOf(port);
 	const region = system ? REGION_TECH[regionOf(system.id)?.kind ?? 'lawless'] : 0;
 	const luck = Math.floor(seededRandom(hashText(`tech:${port.id}`))() * 3) - 1;
-	const tech = Math.max(1, Math.min(SHOP.levels, base + region + luck));
+	const tech = Math.max(port.shipyard ? 3 : 1, Math.min(SHOP.levels, base + region + luck));
 	techCache.set(port.id, tech);
 	return tech;
 }
@@ -135,8 +141,31 @@ export const LICENSES: Record<LicenseId, License> = {
 	'gutter-pass': {
 		name: 'Gutter pass',
 		price: null,
-		about: 'Pirates leave you alone, unless you shoot first or somebody has paid them to find you.',
-		opens: { truce: ['pirates'] }
+		about:
+			'Pirates leave you alone, unless you shoot first or somebody has paid them to find you. Their tunnels let you through too.',
+		opens: { truce: ['pirates'], gates: endsOf('pirate') }
+	},
+	'freight-license': {
+		name: 'Freight license',
+		price: 80_000,
+		about:
+			'For flying through Tally Mercantile’s own gates, which cut most of the long hauls short.',
+		from: { faction: 'gold', standing: 30 },
+		opens: { gates: endsOf('freight') }
+	},
+	'navy-commission': {
+		name: 'Navy commission',
+		price: 100_000,
+		about: 'For flying through Bastion’s gates, out to its posts at the far ends of the map.',
+		from: { faction: 'blue', standing: 40 },
+		opens: { gates: endsOf('navy') }
+	},
+	'research-pass': {
+		name: 'Research pass',
+		price: 60_000,
+		about: 'For flying through Farcall’s survey gates, from Vega straight out to the border.',
+		from: { faction: 'rose', standing: 30 },
+		opens: { gates: endsOf('science') }
 	}
 };
 
@@ -241,10 +270,17 @@ function shipUnsold(port: SystemObject, ship: ShipClass, day: number): string | 
 	return unsold(port, ship.id, 'ships', sizeClassOf(ship).id, tech, day);
 }
 
-const outfitUnsold = (port: SystemObject, outfit: Outfit, day: number) =>
-	outfit.notSold
-		? 'Not for sale'
-		: unsold(port, outfit.id, 'outfits', outfitClass(outfit), outfitTech(outfit), day);
+function outfitUnsold(port: SystemObject, outfit: Outfit, day: number): string | null {
+	const { id, notSold, soldBy } = outfit;
+	if (notSold) return 'Not for sale';
+	if (!soldBy) return unsold(port, id, 'outfits', outfitClass(outfit), outfitTech(outfit), day);
+	const system = systemOf(port);
+	const here =
+		system &&
+		(!soldBy.region || regionOf(system.id)?.id === soldBy.region) &&
+		(!soldBy.faction || factionOf(system) === soldBy.faction);
+	return here ? null : 'Not sold in this system';
+}
 
 /** Whether a port has a ship for sale on a day, to anyone with the license for it. */
 export const sellsShip = (port: SystemObject, ship: ShipClass, day: number): boolean =>
@@ -259,8 +295,12 @@ export function cantBuyOutfit(
 	port: SystemObject,
 	outfit: Outfit,
 	licenses: LicenseId[],
-	day: number
+	day: number,
+	levels: PilotSave['standing'] = {}
 ): string | null {
+	const { faction, standing = 0 } = outfit.soldBy ?? {};
+	if (faction && (levels[faction] ?? 0) < standing)
+		return `Takes a standing of +${standing} with ${FACTIONS[faction].name}`;
 	const license = outfitLicense(outfit);
 	if (license && !licenses.includes(license))
 		return `Needs the ${LICENSES[license].name.toLowerCase()}`;

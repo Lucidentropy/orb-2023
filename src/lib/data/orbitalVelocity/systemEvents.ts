@@ -16,7 +16,7 @@ export const EVENT_KINDS: Record<SystemEventId, SystemEventKind> = {
 		tone: 'danger',
 		groups: { 'military-patrols': 3, 'attack-raiders': 1.5 },
 		busy: 1.4,
-		regions: ['core', 'maker', 'military'],
+		regions: ['core', 'maker', 'military', 'free'],
 		hours: [3, 6],
 		weight: 1
 	},
@@ -25,7 +25,7 @@ export const EVENT_KINDS: Record<SystemEventId, SystemEventKind> = {
 		description: 'A gang has come in from the Gutter to see what isn’t bolted down.',
 		tone: 'danger',
 		groups: { 'attack-raiders': 4 },
-		regions: ['core', 'maker', 'frontier'],
+		regions: ['core', 'maker', 'frontier', 'farm', 'free', 'science'],
 		hours: [1, 3],
 		weight: 2
 	},
@@ -45,7 +45,7 @@ export const EVENT_KINDS: Record<SystemEventId, SystemEventKind> = {
 		tone: 'calm',
 		groups: { miners: 4, 'traders-light': 1 },
 		busy: 1.3,
-		regions: ['core', 'frontier'],
+		regions: ['core', 'frontier', 'maker', 'free'],
 		hours: [2, 6],
 		weight: 1.5
 	},
@@ -56,7 +56,7 @@ export const EVENT_KINDS: Record<SystemEventId, SystemEventKind> = {
 		tone: 'calm',
 		groups: { passengers: 4 },
 		busy: 1.3,
-		regions: ['core', 'maker'],
+		regions: ['core', 'maker', 'farm', 'free'],
 		hours: [2, 4],
 		weight: 1
 	},
@@ -67,7 +67,7 @@ export const EVENT_KINDS: Record<SystemEventId, SystemEventKind> = {
 		tone: 'warning',
 		groups: { 'military-patrols': 1.5 },
 		busy: 0.6,
-		regions: ['core', 'maker', 'frontier'],
+		regions: ['core', 'maker', 'frontier', 'farm'],
 		hours: [2, 5],
 		weight: 0.7
 	},
@@ -77,7 +77,7 @@ export const EVENT_KINDS: Record<SystemEventId, SystemEventKind> = {
 		tone: 'warning',
 		groups: {},
 		busy: 0.4,
-		regions: ['lawless', 'frontier', 'military'],
+		regions: ['lawless', 'frontier', 'military', 'science'],
 		hours: [1, 4],
 		weight: 1
 	}
@@ -86,7 +86,7 @@ export const EVENT_KINDS: Record<SystemEventId, SystemEventKind> = {
 /** Events are drawn up for each of these, and none lasts longer than two of them. */
 const WINDOW = 3 * 3600_000;
 /** How many start in each window. */
-const PER_WINDOW: [number, number] = [2, 5];
+const PER_WINDOW: [number, number] = [5, 10];
 
 const pickByWeight = <T>(random: Random, options: [T, number][]): T | undefined => {
 	let roll = random() * options.reduce((sum, [, weight]) => sum + weight, 0);

@@ -118,10 +118,21 @@
 			.sort((a, b) => a.ship.meters - b.ship.meters)
 	);
 	type Slot = (typeof slots)[number];
-	/** What each ship is for, by its ID. */
-	const purposes = $state<Record<string, string>>(
-		Object.fromEntries(slots.map(({ entry }) => [entry.id, String(entry.values?.purpose ?? '')]))
+	const NOTES = [
+		{ id: 'purpose', label: 'Intended purpose' },
+		{ id: 'reference', label: 'Reference' }
+	] as const;
+	type Notes = Record<(typeof NOTES)[number]['id'], string>;
+	/** What each ship is for and what inspired it, by its ID. */
+	const notes = $state<Record<string, Notes>>(
+		Object.fromEntries(
+			slots.map(({ entry: { id, values } }) => [
+				id,
+				{ purpose: String(values?.purpose ?? ''), reference: String(values?.reference ?? '') }
+			])
+		)
 	);
+	const captionOf = (id: string) => notes[id].purpose || notes[id].reference;
 	const under = untrack(() => NAMES + (admin ? PURPOSES : 0));
 
 	/** The escorts of each ship that has any on the sheet, which lie under it rather than in a group. */
@@ -353,8 +364,8 @@
 		if (!sheet) return;
 		if (picked === null) sheetZoom = goal.zoom;
 		picked = index;
-		purpose = purposes[slots[index].ship.id];
-		purposeProblem = '';
+		draft = { ...notes[slots[index].ship.id] };
+		noteProblem = '';
 		speed = [0, 0];
 		const { x, y } = sheet.places[index];
 		goal = { x, y, zoom: zoomFor(slots[index]) };
@@ -368,18 +379,25 @@
 		if (!gone && picked === index) solid = index;
 	}
 
-	/** What's in the field for the picked ship's purpose. */
-	let purpose = $state('');
-	let purposeProblem = $state('');
+	/** What's in the fields for the picked ship's notes. */
+	let draft = $state<Notes>({ purpose: '', reference: '' });
+	let noteProblem = $state('');
 
-	async function savePurpose({ entry }: Slot) {
-		const text = purpose.trim();
-		purposeProblem = '';
+	const changedNotes = ({ ship }: Slot): Partial<Notes> =>
+		Object.fromEntries(
+			NOTES.map(({ id }) => [id, draft[id].trim()]).filter(
+				([id, text]) => text && text !== notes[ship.id][id as keyof Notes]
+			)
+		);
+
+	async function saveNotes(slot: Slot) {
+		const changed = changedNotes(slot);
+		noteProblem = '';
 		try {
-			await saveCodexEdit(entry, { purpose: text });
-			purposes[entry.id] = text;
+			await saveCodexEdit(slot.entry, changed);
+			Object.assign(notes[slot.ship.id], changed);
 		} catch (err) {
-			purposeProblem = `Couldn't save: ${err instanceof Error ? err.message : err}`;
+			noteProblem = `Couldn't save: ${err instanceof Error ? err.message : err}`;
 		}
 	}
 
@@ -761,7 +779,7 @@
 				ships: slots.map(({ ship, entry }, i) => ({
 					ship,
 					name: entry.name,
-					purpose: ship.purpose ?? '',
+					purpose: ship.purpose ?? ship.reference ?? '',
 					lead: escorting.has(i) && ship.escortOf ? SHIPS[ship.escortOf].name : '',
 					reach: reaches[i],
 					x: laid.places[i].x,
@@ -938,10 +956,10 @@
 							{#if lead}
 								<span class="block text-sm font-normal text-orb-muted">{lead} escort</span>
 							{/if}
-							{#if purposes[ship.id]}
+							{#if captionOf(ship.id)}
 								<span
 									class="absolute top-full left-1/2 w-32 -translate-x-1/2 text-center text-xs font-normal whitespace-normal text-orb-muted"
-									>{purposes[ship.id]}</span
+									>{captionOf(ship.id)}</span
 								>
 							{/if}
 						</span>
@@ -1015,25 +1033,27 @@
 						.description}"
 					{facts}
 				/>
-				{#if admin && !slot.ship.special}
+				{#if admin}
 					<form
 						class="flex flex-col gap-2"
 						onsubmit={(event) => {
 							event.preventDefault();
-							void savePurpose(slot);
+							void saveNotes(slot);
 						}}
 					>
-						<label class="game-labelled">
-							<span class="game-label">Intended purpose</span>
-							<input class="game-field" maxlength="60" bind:value={purpose} />
-						</label>
-						{#if purposeProblem}
-							<p class="game-error m-0">{purposeProblem}</p>
+						{#each NOTES as { id, label } (id)}
+							<label class="game-labelled">
+								<span class="game-label">{label}</span>
+								<input class="game-field" maxlength="60" bind:value={draft[id]} />
+							</label>
+						{/each}
+						{#if noteProblem}
+							<p class="game-error m-0">{noteProblem}</p>
 						{/if}
 						<button
 							class="game-btn-secondary game-btn-small self-start"
 							type="submit"
-							disabled={!purpose.trim() || purpose.trim() === purposes[slot.ship.id]}>Save</button
+							disabled={!Object.keys(changedNotes(slot)).length}>Save</button
 						>
 					</form>
 				{/if}

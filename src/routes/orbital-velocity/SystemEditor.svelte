@@ -327,7 +327,7 @@
 							class="game-field"
 							rows="3"
 							maxlength={field.maxLength}
-							value={String(values[key])}
+							value={String(values[key] ?? '')}
 							oninput={(e) => apply({ [key]: e.currentTarget.value })}
 						></textarea>
 					{:else}
@@ -339,6 +339,19 @@
 							oninput={(e) => apply({ [key]: e.currentTarget.value })}
 						/>
 					{/if}
+				</label>
+			{:else if field.kind === 'choice'}
+				<label class="game-labelled">
+					{field.label}
+					<select
+						class="game-field"
+						value={String(values[key] ?? field.usual)}
+						onchange={(e) => apply({ [key]: e.currentTarget.value })}
+					>
+						{#each Object.entries(field.options) as [value, label] (value)}
+							<option {value}>{label}</option>
+						{/each}
+					</select>
 				</label>
 			{:else if field.kind === 'flag'}
 				<label class="game-check">

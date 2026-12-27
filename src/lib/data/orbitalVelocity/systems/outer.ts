@@ -1,13 +1,13 @@
 import type { StarSystem, SystemTraffic } from '$lib/types/orbitalVelocity';
 import { placePhenomenon } from '../phenomena';
 import { placeStation } from '../stations';
-import { hypergate } from './gates';
+import { hypergate, onMap } from './gates';
 import { generateSystem, type SystemRecipe } from './generate';
 
 /** Each system's file, which only has what was edited in the game. */
 const FILES = import.meta.glob<object>('./*.json', { eager: true, import: 'default' });
 
-const HALLAM: Partial<SystemTraffic> = {
+export const HALLAM: Partial<SystemTraffic> = {
 	most: 10,
 	every: [3, 9],
 	fleets: 0.15,
@@ -15,7 +15,7 @@ const HALLAM: Partial<SystemTraffic> = {
 	groups: { 'traders-heavy': 1.5, 'traders-light': 1, 'port-services': 0.5, miners: 0.5 }
 };
 
-const CORDON: Partial<SystemTraffic> = {
+export const CORDON: Partial<SystemTraffic> = {
 	most: 12,
 	every: [3, 8],
 	fleets: 0.5,
@@ -24,7 +24,7 @@ const CORDON: Partial<SystemTraffic> = {
 	groups: { 'military-patrols': 4, 'capital-fleets': 0.8 }
 };
 
-const GUTTER: Partial<SystemTraffic> = {
+export const GUTTER: Partial<SystemTraffic> = {
 	most: 8,
 	every: [5, 14],
 	fleets: 0.35,
@@ -40,7 +40,7 @@ const STRATA: Partial<SystemTraffic> = {
 	groups: { miners: 2, 'traders-heavy': 1.5, 'traders-light': 0.5, 'capital-fleets': 0.3 }
 };
 
-const SHOALS: Partial<SystemTraffic> = {
+export const SHOALS: Partial<SystemTraffic> = {
 	most: 4,
 	every: [10, 30],
 	fleets: 0.08,
@@ -50,9 +50,9 @@ const SHOALS: Partial<SystemTraffic> = {
 /** Makes a region's systems, with its traffic unless a system has its own, in the colors of the nebula each one is in. */
 const made =
 	(traffic: Partial<SystemTraffic>, extra: Partial<SystemRecipe> = {}) =>
-	(recipe: SystemRecipe) =>
+	(recipe: Parameters<typeof onMap>[0]) =>
 		generateSystem(
-			{ traffic, ...extra, ...recipe, skyFromMap: true },
+			onMap({ traffic, ...extra, ...recipe, skyFromMap: true }),
 			FILES[`./${recipe.id}.json`] ?? {}
 		);
 
@@ -86,13 +86,9 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	// Hallam Reach, to the west.
 	hallam({
 		id: 'hallamgate',
-		name: 'Hallamgate',
-		map: { x: -420, y: -40 },
-		links: ['rivet', 'slagheap', 'boltwell', 'foundry', 'tally'],
 		seed: 101,
 		planets: [4, 5],
 		stations: [3, 4],
-		asteroids: 'some',
 		rocks: 'iron',
 		extras: [
 			placeStation('gate', {
@@ -102,19 +98,15 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 					'The gate the Reach is named for. Hallam built it to get its freighters to market, and charges nobody for using it.',
 				x: -3400,
 				y: 2300,
-				...hypergate('hallamgate-gate')
+				...hypergate('hallamgate')
 			})
 		]
 	}),
 	hallam({
 		id: 'rivet',
-		name: 'Rivet',
-		map: { x: -320, y: 30 },
-		links: ['quillon', 'hallamgate', 'washer', 'slagheap'],
 		seed: 102,
 		planets: [2, 3],
 		stations: [1, 2],
-		asteroids: 'few',
 		rocks: 'rubble',
 		extras: [
 			mailWormhole(
@@ -128,63 +120,40 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	}),
 	hallam({
 		id: 'slagheap',
-		faction: 'teal',
 		traffic: STRATA,
-		name: 'Slagheap',
-		map: { x: -360, y: -150 },
-		links: ['rivet', 'hallamgate', 'boltwell', 'muster'],
 		seed: 103,
 		planets: [1, 3],
 		stations: [1, 2],
-		asteroids: 'many',
 		rocks: 'iron'
 	}),
 	hallam({
 		id: 'boltwell',
-		faction: 'teal',
 		traffic: STRATA,
-		name: 'Boltwell',
-		map: { x: -530, y: -125 },
-		links: ['hallamgate', 'slagheap', 'foundry'],
 		seed: 104,
 		planets: [2, 4],
 		stations: [1, 2],
-		asteroids: 'some',
 		rocks: 'stony'
 	}),
 	hallam({
 		id: 'foundry',
-		faction: 'teal',
 		traffic: STRATA,
-		name: 'Foundry Row',
-		map: { x: -560, y: 25 },
-		links: ['hallamgate', 'boltwell', 'tally'],
 		seed: 105,
 		planets: [2, 3],
 		stations: [2, 3],
-		asteroids: 'dense',
 		rocks: 'copper'
 	}),
 	hallam({
 		id: 'tally',
-		name: 'Tally',
-		map: { x: -480, y: 125 },
-		links: ['hallamgate', 'foundry', 'washer'],
 		seed: 106,
 		planets: [1, 3],
 		stations: [1, 1],
-		asteroids: 'few',
 		rocks: 'distant'
 	}),
 	hallam({
 		id: 'washer',
-		name: 'Washer',
-		map: { x: -345, y: 145 },
-		links: ['rivet', 'tally', 'sol'],
 		seed: 107,
 		planets: [2, 3],
 		stations: [1, 2],
-		asteroids: 'some',
 		rocks: 'icy',
 		extras: [
 			placePhenomenon('washer-wormhole', {
@@ -204,13 +173,9 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	// The Cordon, to the north.
 	cordon({
 		id: 'gatehouse',
-		name: 'Gatehouse',
-		map: { x: 120, y: -235 },
-		links: ['ashfall', 'bastion', 'sentry'],
 		seed: 111,
 		planets: [1, 2],
 		stations: [2, 2],
-		asteroids: 'none',
 		rocks: 'stony',
 		extras: [
 			placeStation('gate', {
@@ -220,19 +185,15 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 					'The navy’s way in and out of the Cordon. Everything that comes through it does so in front of a lot of guns.',
 				x: 3100,
 				y: -2600,
-				...hypergate('gatehouse-gate')
+				...hypergate('gatehouse')
 			})
 		]
 	}),
 	cordon({
 		id: 'bastion',
-		name: 'Bastion',
-		map: { x: 0, y: -335 },
-		links: ['gatehouse', 'muster', 'redoubt', 'parade', 'quartermaster'],
 		seed: 112,
 		planets: [3, 5],
 		stations: [3, 4],
-		asteroids: 'few',
 		rocks: 'distant',
 		// Fleet headquarters, which only lets in pilots the navy is on good terms with.
 		guarded: 10,
@@ -240,13 +201,9 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	}),
 	cordon({
 		id: 'muster',
-		name: 'Muster',
-		map: { x: -115, y: -255 },
-		links: ['bastion', 'redoubt', 'slagheap'],
 		seed: 113,
 		planets: [2, 3],
 		stations: [1, 2],
-		asteroids: 'some',
 		rocks: 'boulders',
 		extras: [
 			mailWormhole(
@@ -260,13 +217,9 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	}),
 	cordon({
 		id: 'redoubt',
-		name: 'Redoubt',
-		map: { x: -165, y: -390 },
-		links: ['muster', 'bastion', 'quartermaster'],
 		seed: 114,
 		planets: [1, 3],
 		stations: [1, 2],
-		asteroids: 'few',
 		rocks: 'iron',
 		middle: placePhenomenon('redoubt-star', {
 			name: 'Redoubt',
@@ -281,104 +234,68 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	}),
 	cordon({
 		id: 'parade',
-		name: 'Parade Ground',
-		map: { x: 115, y: -425 },
-		links: ['bastion', 'sentry', 'quartermaster'],
 		seed: 115,
 		planets: [2, 3],
 		stations: [1, 2],
-		asteroids: 'none',
 		rocks: 'stony'
 	}),
 	cordon({
 		id: 'sentry',
-		name: 'Sentry',
-		map: { x: 245, y: -320 },
-		links: ['gatehouse', 'parade', 'crown'],
 		seed: 116,
 		planets: [1, 2],
 		stations: [1, 1],
-		asteroids: 'some',
 		rocks: 'passing'
 	}),
 	cordon({
 		id: 'quartermaster',
-		name: 'Quartermaster',
-		map: { x: -10, y: -495 },
-		links: ['bastion', 'redoubt', 'parade'],
 		seed: 117,
 		planets: [2, 4],
 		stations: [2, 3],
-		asteroids: 'few',
 		rocks: 'stony'
 	}),
 
 	// The Gutter, to the east. Nowhere to land.
 	gutter({
 		id: 'skint',
-		name: 'Skint',
-		map: { x: 385, y: -40 },
-		links: ['lantern', 'gutter', 'knuckle'],
 		seed: 121,
 		planets: [1, 2],
 		stations: [0, 0],
-		asteroids: 'many',
 		rocks: 'rubble'
 	}),
 	gutter({
 		id: 'gutter',
-		name: 'The Gutter',
-		map: { x: 490, y: 65 },
-		links: ['skint', 'knuckle', 'sorrow', 'redeye', 'blackwater'],
 		seed: 122,
 		planets: [2, 3],
 		stations: [0, 1],
-		asteroids: 'dense',
 		rocks: 'thick',
 		traffic: { ...GUTTER, most: 11 }
 	}),
 	gutter({
 		id: 'knuckle',
-		name: 'Knuckle',
-		map: { x: 610, y: -45 },
-		links: ['skint', 'gutter', 'blackwater'],
 		seed: 123,
 		planets: [1, 2],
 		stations: [0, 0],
-		asteroids: 'many',
 		rocks: 'boulders'
 	}),
 	gutter({
 		id: 'sorrow',
-		name: 'Small Sorrow',
-		map: { x: 565, y: 180 },
-		links: ['gutter', 'redeye', 'blackwater', 'lastcall'],
 		seed: 124,
 		planets: [1, 3],
 		stations: [0, 0],
-		asteroids: 'some',
 		rocks: 'coal'
 	}),
 	gutter({
 		id: 'redeye',
-		name: 'Redeye',
-		map: { x: 415, y: 205 },
-		links: ['gutter', 'sorrow', 'tidewrack', 'lowtide'],
 		seed: 125,
 		planets: [1, 2],
 		stations: [0, 1],
-		asteroids: 'some',
 		rocks: 'coal'
 	}),
 	gutter({
 		id: 'blackwater',
-		name: 'Blackwater',
-		map: { x: 700, y: 95 },
-		links: ['knuckle', 'gutter', 'sorrow', 'lastcall'],
 		seed: 126,
 		planets: [0, 1],
 		stations: [0, 0],
-		asteroids: 'many',
 		rocks: 'icy',
 		middle: placePhenomenon('blackwater-hole', {
 			name: 'Blackwater',
@@ -393,13 +310,9 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	}),
 	gutter({
 		id: 'lastcall',
-		name: 'Last Call',
-		map: { x: 670, y: 270 },
-		links: ['sorrow', 'blackwater'],
 		seed: 127,
 		planets: [1, 2],
 		stations: [0, 0],
-		asteroids: 'dense',
 		rocks: 'rubble',
 		extras: [
 			placePhenomenon('lastcall-wormhole', {
@@ -419,13 +332,9 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	// The Far Shoals, to the south.
 	shoals({
 		id: 'shoal',
-		name: 'Shoal',
-		map: { x: -60, y: 280 },
-		links: ['ember', 'driftwood', 'saltmarsh', 'longquiet'],
 		seed: 131,
 		planets: [2, 3],
 		stations: [1, 1],
-		asteroids: 'many',
 		rocks: 'mixed',
 		extras: [
 			mailWormhole(
@@ -439,90 +348,58 @@ export const OUTER_SYSTEMS: StarSystem[] = [
 	}),
 	shoals({
 		id: 'driftwood',
-		name: 'Driftwood',
-		map: { x: 80, y: 305 },
-		links: ['shoal', 'lowtide'],
 		seed: 132,
 		planets: [1, 3],
 		stations: [0, 1],
-		asteroids: 'dense',
 		rocks: 'thick'
 	}),
 	shoals({
 		id: 'saltmarsh',
-		name: 'Saltmarsh',
-		map: { x: -200, y: 300 },
-		links: ['sol', 'shoal', 'cinderlight'],
 		seed: 133,
 		planets: [2, 4],
 		stations: [1, 1],
-		asteroids: 'some',
 		rocks: 'crystal'
 	}),
 	shoals({
 		id: 'lowtide',
-		name: 'Low Tide',
-		map: { x: 200, y: 385 },
-		links: ['driftwood', 'redeye', 'gull'],
 		seed: 134,
 		planets: [1, 2],
 		stations: [0, 1],
-		asteroids: 'many',
 		rocks: 'copper'
 	}),
 	shoals({
 		id: 'longquiet',
-		name: 'Long Quiet',
-		map: { x: -30, y: 410 },
-		links: ['shoal', 'gull', 'farthing'],
 		seed: 135,
 		planets: [0, 1],
 		stations: [0, 0],
-		asteroids: 'few',
 		rocks: 'icy'
 	}),
 	shoals({
 		id: 'cinderlight',
-		name: 'Cinderlight',
-		map: { x: -290, y: 430 },
-		links: ['saltmarsh', 'farthing'],
 		seed: 136,
 		planets: [2, 3],
 		stations: [0, 1],
-		asteroids: 'some',
 		rocks: 'coal'
 	}),
 	shoals({
 		id: 'gull',
-		name: 'Gull',
-		map: { x: 115, y: 505 },
-		links: ['lowtide', 'longquiet', 'edge'],
 		seed: 137,
 		planets: [1, 3],
 		stations: [0, 1],
-		asteroids: 'dense',
 		rocks: 'crystal'
 	}),
 	shoals({
 		id: 'farthing',
-		name: 'Farthing',
-		map: { x: -150, y: 525 },
-		links: ['longquiet', 'cinderlight', 'edge'],
 		seed: 138,
 		planets: [1, 2],
 		stations: [0, 1],
-		asteroids: 'many',
 		rocks: 'boulders'
 	}),
 	shoals({
 		id: 'edge',
-		name: 'Edge of the Map',
-		map: { x: 10, y: 615 },
-		links: ['gull', 'farthing'],
 		seed: 139,
 		planets: [0, 2],
 		stations: [0, 0],
-		asteroids: 'some',
 		rocks: 'icy',
 		middle: placePhenomenon('edge-star', {
 			name: 'Edge of the Map',

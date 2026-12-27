@@ -1,5 +1,7 @@
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+import { REGIONS } from '$lib/data/orbitalVelocity/regions';
 import { toHex } from '$lib/orbitalVelocity/colors';
+import { ZONE_MAP_REACH } from '$lib/data/orbitalVelocity/outfits';
 import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
 import type { Outfit, OutfitEffects } from '$lib/types/orbitalVelocity';
 
@@ -491,10 +493,10 @@ const SCENES: Record<keyof OutfitEffects, Scene> = {
 	fishing: sketch(angle),
 	probes: sketch((s) => probes(s, s.outfit.effects.probes ?? 1), false),
 	charts: sketch((s) => map(s, s.ink, s.outfit.effects.charts ?? 1), false),
-	chartsOf: sketch(
-		(s) => map(s, toHex(FACTIONS[s.outfit.effects.chartsOf![0]].color), null),
-		false
-	),
+	zoneMaps: sketch((s) => {
+		const region = REGIONS.find(({ id }) => s.outfit.effects.zoneMaps?.includes(id));
+		map(s, region ? toHex(region.color) : s.ink, ZONE_MAP_REACH);
+	}, false),
 	passengers: sketch((s) => people(s, s.outfit.effects.passengers ?? 0), false),
 	cargo: sketch((s) => crates(s, Math.round(s.outfit.effects.cargo ?? 0)), false),
 	space: sketch((s) => crates(s, Math.round((s.outfit.effects.space ?? 0) * 20)), false),

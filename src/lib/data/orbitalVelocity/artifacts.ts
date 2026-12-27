@@ -22,7 +22,7 @@ export const ARTIFACT_MAKERS: Record<ArtifactMakerId, ArtifactMaker> = {
 		about: 'They lit things and left. Every lamp of theirs that has turned up is still on.',
 		whole:
 			'The lantern dims when the snuffer is near it, and the end of the wick drifts toward a patch of sky with nothing in it. There used to be a star there. They didn’t only light them.',
-		regions: ['core', 'maker'],
+		regions: ['core', 'maker', 'farm', 'science'],
 		color: [1, 0.68, 0.22]
 	},
 	quiet: {
@@ -31,7 +31,7 @@ export const ARTIFACT_MAKERS: Record<ArtifactMakerId, ArtifactMaker> = {
 			'Nobody knows what they called themselves. Everything they left behind ought to make a sound, and doesn’t.',
 		whole:
 			'Put all four in one room and you can’t hear your own engines. Whoever they were, they weren’t quiet by nature. They were hiding from something that listens.',
-		regions: ['frontier'],
+		regions: ['frontier', 'border', 'science'],
 		color: [0.35, 0.8, 0.86]
 	},
 	countkeepers: {
@@ -40,7 +40,7 @@ export const ARTIFACT_MAKERS: Record<ArtifactMakerId, ArtifactMaker> = {
 			'They counted everything and wrote none of it down. What’s left is what they counted with.',
 		whole:
 			'The bob swings toward the ring, the ring turns a notch, and the rods rattle into a new number. It’s lower than the last one. They weren’t adding up. They were counting down.',
-		regions: ['military', 'lawless'],
+		regions: ['military', 'lawless', 'free', 'science'],
 		color: [0.86, 0.36, 0.5]
 	}
 };

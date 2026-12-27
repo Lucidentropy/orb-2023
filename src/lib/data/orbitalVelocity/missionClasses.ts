@@ -1,4 +1,4 @@
-import type { SizeClassId } from '$lib/types/orbitalVelocity';
+import type { RegionKind, SizeClassId } from '$lib/types/orbitalVelocity';
 import type { MissionSquadId } from './missionShips';
 
 export type BoardKind = 'delivery' | 'passengers' | 'repair' | 'bounty' | 'service';
@@ -30,6 +30,25 @@ export interface ClassWork {
 	/** How often each kind turns up. Work for a faction is the only kind that pays in standing. */
 	kinds: Record<BoardKind, number>;
 }
+
+/** What a region's boards have more or less of than usual, in times, and surveys on top. */
+export const REGION_WORK: Record<
+	RegionKind,
+	{ kinds?: Partial<Record<BoardKind, number>>; surveys?: number }
+> = {
+	core: { kinds: { passengers: 1.5, bounty: 0.6 } },
+	maker: { kinds: { delivery: 1.5, repair: 1.5, passengers: 0.6 } },
+	military: { kinds: { service: 2.5, bounty: 1.5, passengers: 0.5, delivery: 0.7 } },
+	frontier: { kinds: { repair: 2, bounty: 1.2 } },
+	lawless: { kinds: { bounty: 2 } },
+	science: { kinds: { service: 1.3, bounty: 0.5 }, surveys: 2 },
+	farm: { kinds: { delivery: 2, passengers: 0.7, bounty: 0.7 } },
+	free: { kinds: { bounty: 1.5, passengers: 1.2 } },
+	border: { kinds: { repair: 1.5, bounty: 1.7, passengers: 0.7 }, surveys: 1 }
+};
+
+/** Farcall's survey offices, whose boards always have surveys, some of them a long way off. */
+export const SURVEY_OFFICES = ['longlisten-observatory', 'secondharvest-observatory'];
 
 /** Sized to the holds, cabins and guns that ships of each class have. */
 export const CLASS_WORK: Record<SizeClassId, ClassWork> = {

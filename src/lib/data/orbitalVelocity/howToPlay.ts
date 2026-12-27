@@ -62,7 +62,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Make a jump',
-				'Press M and pick a system on the map, fly away from the middle of the system you’re in, and press J.'
+				'Press M, click a system on the map and choose Set course here. Fly away from the middle of the system you’re in, and press J.'
 			]
 		],
 		after:
@@ -120,7 +120,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Remembering prices',
-				'The map keeps the last prices you saw at each port. In a bar, the Talk tab often mentions a good trade run nearby.'
+				'The map keeps the last prices you saw at each port. Click a system and switch on Market prices to see them. In a bar, the Talk tab often mentions a good trade run nearby.'
 			],
 			[
 				'Prices move',
@@ -144,7 +144,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		id: 'exploring',
 		title: 'Exploring',
 		text: [
-			`There are ${SYSTEMS.length} systems in ${REGIONS.length} regions. The map only shows the ones you’ve been to and the ones next to them, so it fills in as you travel.`
+			`There are ${SYSTEMS.length} systems in ${REGIONS.length} regions. The map only shows the ones you’ve been to and the ones next to them, so it fills in as you travel. The farther out you go, the more of them are empty, and the stranger the things you find there.`
 		],
 		points: [
 			[
@@ -153,7 +153,15 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'The regions',
-				'The Inner Run is where you start and has a bit of everything. Hallam Reach builds ships, the Cordon belongs to the navy, the Far Shoals are quiet and full of rocks, and the Gutter is pirates with nowhere to land.'
+				'The Inner Run is where you start and has a bit of everything. Hallam Reach builds ships, the Cordon belongs to the navy, the Far Shoals are quiet and full of rocks, Farcall Space is where the scientists are, and Ostrander Farms grows the food. The Independents run themselves. The Gutter is pirates, and its few ports only take people they know, or who pay. Past all of that is the Border, which is mostly empty.'
+			],
+			[
+				'The map',
+				'Click a system to see who runs it, what its ports have and how far away it is. Nothing happens until you choose Set course here. The search finds systems and places by name, and typing something like shipyard lists the closest ones you know of. Key says what the colors and lines mean.'
+			],
+			[
+				'Maps you can buy',
+				'An area map fits in a slot and shows you everything within 2 jumps, wherever you are. Zone maps show 3, but only in their own part of space. They’re sold there, and some only to people that place thinks well of.'
 			],
 			[
 				'Surveying planets',
@@ -161,7 +169,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Gateways and wormholes',
-				'These take you a long way in one go. Some wormholes don’t come out in the same place twice.'
+				'These take you a long way in one go, and the map draws them as dotted lines. Hypergates are open to everyone. Freight, fleet and survey gates each need a license, which you can get at the Port authority once you’re known well enough. Some wormholes don’t come out in the same place twice.'
 			],
 			[
 				'Looking around',

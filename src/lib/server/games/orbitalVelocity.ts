@@ -801,7 +801,7 @@ export const orbitalVelocity = {
 
 		function postedAt(system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] {
 			if (sandbox) return sandbox.offersAt(port, 'board');
-			if (isDerelict(port)) return [];
+			if (isDerelict(port) || port.quiet) return [];
 			return [
 				...projectOffersAt(system, port),
 				...specialOffersAt(system, port, Date.now()),

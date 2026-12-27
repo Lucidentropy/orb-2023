@@ -1,8 +1,9 @@
 <script lang="ts">
 	import TuneTabs from './ui/TuneTabs.svelte';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { codexSections, type CodexEntry } from '$lib/data/orbitalVelocity/codex';
 	import type { CodexEdit } from '$lib/data/orbitalVelocity/codexEdits';
+	import type { DateBook } from '$lib/data/orbitalVelocity/dates';
 	import { weaponPicture as savedPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 	import type {
@@ -13,6 +14,7 @@
 		Weapon
 	} from '$lib/types/orbitalVelocity';
 	import CodexBrowser from './CodexBrowser.svelte';
+	import CodexDates from './CodexDates.svelte';
 	import CodexMap from './CodexMap.svelte';
 	import CodexShips from './CodexShips.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
@@ -25,6 +27,7 @@
 
 	/** How fast weapons turn in their pictures, in radians a second. */
 	const SPIN = 0.6;
+	const DATES = 'dates';
 
 	interface Props {
 		/** Shows the controls for changing entries. */
@@ -62,7 +65,11 @@
 	let changed = $state(0);
 	const sections = $derived.by(() => {
 		void changed;
-		return codexSections(admin);
+		return codexSections(admin, dates);
+	});
+	let dates = $state.raw<DateBook | null>(null);
+	onMount(async () => {
+		if (admin) dates = (await import('$lib/data/orbitalVelocity/dates.json')).default as DateBook;
 	});
 	let shown = $state(untrack(() => start?.tab) ?? 'ships');
 	let search = $state('');
@@ -177,6 +184,16 @@
 
 <GameWindow title="Codex" size="full" {onclose}>
 	{#snippet tools()}
+		{#if dates}
+			<button
+				class="game-btn-secondary max-sm:hidden"
+				aria-pressed={shown === DATES && !search.trim()}
+				onclick={() => {
+					shown = shown === DATES ? 'ships' : DATES;
+					search = '';
+				}}>Added and changed</button
+			>
+		{/if}
 		<input
 			class="game-field w-36 sm:w-56"
 			type="search"
@@ -206,6 +223,8 @@
 				mark={makerMark}
 			/>
 		{/key}
+	{:else if shown === DATES && dates}
+		<CodexDates {dates} />
 	{:else if shown === 'ships'}
 		<CodexShips
 			entries={section.entries}

@@ -11,6 +11,8 @@ import { SYSTEMS } from './systems';
 export const SIGNALS = {
 	/** The share of systems that have one, and how long one stays, in ms. */
 	share: 0.4,
+	/** Systems with something old that never leaves, however often it's found. */
+	sites: ['edge57', 'edge84', 'edge124', 'edge127'],
 	lasts: 4 * 3600_000,
 	/** How far from the middle of a system they are, and the least they keep from anything in it, in pixels. */
 	out: [1200, SYSTEM_RADIUS - 700] as [number, number],
@@ -82,9 +84,10 @@ export function signalIn(system: StarSystem, now: number): Signal | null {
 
 function drawUp(id: string, system: StarSystem): Signal | null {
 	const random = seededRandom(hashText(id));
-	if (random() >= SIGNALS.share) return null;
+	const site = SIGNALS.sites.includes(system.id);
+	if (random() >= SIGNALS.share && !site) return null;
 	let roll = random();
-	const [kind] = KINDS.find(([, share]) => (roll -= share) < 0) ?? KINDS[0];
+	const [kind] = site ? KINDS[0] : (KINDS.find(([, share]) => (roll -= share) < 0) ?? KINDS[0]);
 	for (let tries = 0; tries < 12; tries++) {
 		const away = between(random, SIGNALS.out);
 		const side = random() * Math.PI * 2;

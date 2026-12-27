@@ -23,12 +23,14 @@ import { NO_FEATURES, PLANET_LOOKS, RARE_LOOKS, placePlanet } from '../planets';
 import { SYSTEM_RADIUS } from '../space';
 import { placeStation, STATIONS, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
+import { offering, type PortOffer } from './galaxy';
 import { skyAt } from '../regions';
 import { savedClasses } from '../systemClasses';
 import { DEFAULT_TRAFFIC, savedTraffic } from '../traffic';
 
 /** What to make a system out of. The same recipe always gives the same system. */
-export interface SystemRecipe extends Pick<StarSystem, 'id' | 'name' | 'map' | 'links' | 'faction'> {
+export interface SystemRecipe
+	extends Pick<StarSystem, 'id' | 'name' | 'map' | 'links' | 'faction' | 'reference'> {
 	seed: number;
 	/** How many of each, [min, max]. */
 	planets: [number, number];
@@ -51,6 +53,8 @@ export interface SystemRecipe extends Pick<StarSystem, 'id' | 'name' | 'map' | '
 	guarded?: number;
 	/** Traffic to start from, before the system's file. */
 	traffic?: Partial<SystemTraffic>;
+	/** What each port offers, by its ID, in place of what it would get by chance. */
+	ports?: Record<string, PortOffer[]>;
 }
 
 type LookName = keyof typeof PLANET_LOOKS;
@@ -74,7 +78,7 @@ const RADII: Record<LookName, [number, number]> = {
 	star: [220, 400]
 };
 
-const DESCRIPTIONS: Record<LookName, string[]> = {
+export const DESCRIPTIONS: Record<LookName, string[]> = {
 	earthlike: [
 		'Air, water and weather. Property prices to match.',
 		'Bring a raincoat, and sunscreen.'
@@ -93,7 +97,7 @@ const DESCRIPTIONS: Record<LookName, string[]> = {
 };
 
 /** Hottest, main and darker colors, and the light it gives. */
-const STARS: [LinearColor, LinearColor, LinearColor, LinearColor][] = [
+export const STARS: [LinearColor, LinearColor, LinearColor, LinearColor][] = [
 	[
 		[1, 0.6, 0.25],
 		[0.9, 0.14, 0.02],
@@ -140,15 +144,15 @@ const STATION_KINDS: StationClassId[] = [
 	'ring'
 ];
 
-const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
-const FULL_TURN = Math.PI * 2;
+export const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+export const FULL_TURN = Math.PI * 2;
 /** Radians per second of a planet this many pixels out. Those further out are slower. */
-const PACE = { speed: 0.0035, distance: 1500 };
+export const PACE = { speed: 0.0035, distance: 1500 };
 /** Gap between a planet's orbit and the next, on each side. */
-const ROOM = 170;
+export const ROOM = 170;
 /** The space between a planet and a station around it. */
-const STATION_GAP = 60;
-const CLEAR_OF_MIDDLE = 750;
+export const STATION_GAP = 60;
+export const CLEAR_OF_MIDDLE = 750;
 
 const pick = <T>(random: Random, list: readonly T[]): T => list[Math.floor(random() * list.length)];
 const whole = (random: Random, [min, max]: [number, number]) =>
@@ -221,7 +225,7 @@ function planetLookFor(random: Random, kind: LookName): PlanetLook {
 }
 
 /** A special feature for about one planet in eight, of a kind that suits its ground. */
-function featuresFor(random: Random, { surface }: PlanetLook): PlanetFeatures | null {
+export function featuresFor(random: Random, { surface }: PlanetLook): PlanetFeatures | null {
 	if (random() > 0.13) return null;
 	const lights = { aurora: 1, lightning: 0.6 };
 	const choices: Partial<PlanetFeatures>[] =
@@ -254,7 +258,7 @@ function companions(look: PlanetLook, random: Random, radius: number): number {
 	return 1 + Math.floor(random() * (radius > 150 ? 3 : 2));
 }
 
-function suit(look: PlanetLook, random: Random, far: number, radius: number): void {
+export function suit(look: PlanetLook, random: Random, far: number, radius: number): void {
 	const age = random();
 	const { surface } = look;
 	if (surface.type === 'gas') {
@@ -363,7 +367,7 @@ const GIANT_ROCK_SIZE: [number, number] = [1.2, 2.4];
  * Rocks around one planet in five, or wreckage around a few of those. Rocks are a size of their own
  * and not a share of the planet's, so a big planet has small ones and more of them.
  */
-function moonletsFor(random: Random, radius: number, type: string): PlanetMoonlets | null {
+export function moonletsFor(random: Random, radius: number, type: string): PlanetMoonlets | null {
 	const giant = type === 'gas';
 	// Mostly small, rocky planets: a gas giant or a living world rarely has any.
 	const odds = giant ? 0.03 : (type === 'terran' ? 0.07 : 0.16) * rockOdds(radius);
@@ -550,11 +554,15 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		map,
 		links,
 		...(recipe.faction ? { faction: recipe.faction } : {}),
+		...(recipe.reference ? { reference: recipe.reference } : {}),
 		// Only now, so that an edit doesn't move anything else.
 		objects: withAdded(
 			saved,
 			[...objects, ...extras]
 				.map((object) => (recipe.noLanding ? closed(object) : object))
+				.map((object) =>
+					recipe.ports?.[object.id] ? offering(object, recipe.ports[object.id]) : object
+				)
 				.map((object) => reread(object, entries[object.id]))
 		),
 		light: savedLight(saved),
@@ -569,7 +577,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 }
 
 /** An object that nobody can land on or dock with. */
-function closed(object: SystemObject): SystemObject {
+export function closed(object: SystemObject): SystemObject {
 	if (!('landable' in object)) return object;
 	return {
 		...object,
@@ -581,14 +589,17 @@ function closed(object: SystemObject): SystemObject {
 }
 
 /** An object as it was last saved, if it was. */
-function reread(object: SystemObject, entry: unknown): SystemObject {
+export function reread(object: SystemObject, entry: unknown): SystemObject {
 	if (!entry) return object;
-	const { id, gateway, gates, adrift } = object;
-	if (object.kind === 'planet') return placePlanet(id, entry);
+	const { id, gateway, gates, adrift, sells, faction, standing } = object;
+	if (object.kind === 'planet') return { ...placePlanet(id, entry), sells };
 	if (object.kind === 'phenomenon') return { ...placePhenomenon(id, entry), gateway, adrift };
 	return {
 		...placeStation(object.stationClass, { id, ...(entry as StationPlace) }),
 		gateway,
-		gates
+		gates,
+		sells,
+		faction,
+		standing
 	};
 }

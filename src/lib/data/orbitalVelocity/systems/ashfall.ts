@@ -6,14 +6,12 @@ import { placePlanet } from '../planets';
 import { withAdded } from '../addedObjects';
 import { savedClasses } from '../systemClasses';
 import { savedTraffic } from '../traffic';
+import { placeOf } from './galaxy';
 import { starFor } from './generate';
 import ashfall from './ashfall.json';
 
 export const ASHFALL_SYSTEM: StarSystem = {
-	id: 'ashfall',
-	name: 'Ashfall',
-	map: { x: 130, y: -75 },
-	links: ['home', 'tidewrack', 'lantern', 'crown', 'gatehouse'],
+	...placeOf('ashfall'),
 	objects: withAdded(ashfall, [
 		'ashfall-star' in ashfall
 			? placePlanet('ashfall-star', ashfall['ashfall-star'])

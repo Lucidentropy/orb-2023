@@ -146,7 +146,7 @@ export function billFor(
 	const refused = port
 		? (boughtIn(old, next)
 				.map((id) => {
-					const why = cantBuyOutfit(port, OUTFITS[id], save.licenses, save.day);
+					const why = cantBuyOutfit(port, OUTFITS[id], save.licenses, save.day, save.standing);
 					return why && `${OUTFITS[id].name}: ${why.toLowerCase()}`;
 				})
 				.find(Boolean) ?? null)

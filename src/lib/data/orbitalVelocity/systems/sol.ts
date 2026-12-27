@@ -6,15 +6,13 @@ import { placeStation, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
 import { savedClasses } from '../systemClasses';
 import { savedTraffic } from '../traffic';
+import { placeOf } from './galaxy';
 import { hypergate } from './gates';
 import sol from './sol.json';
 
 /** Sizes and distances are in the right order, but nowhere near to scale. */
 export const SOL_SYSTEM: StarSystem = {
-	id: 'sol',
-	name: 'Sol',
-	map: { x: -240, y: 150 },
-	links: ['quillon', 'washer', 'saltmarsh'],
+	...placeOf('sol'),
 	objects: withAdded(sol, [
 		placePlanet('sol-sun', sol['sol-sun']),
 		placePlanet('sol-mercury', sol['sol-mercury']),
@@ -32,7 +30,7 @@ export const SOL_SYSTEM: StarSystem = {
 		}),
 		placeStation('gate', {
 			id: 'sol-gate',
-			...hypergate('sol-gate'),
+			...hypergate('sol'),
 			...(sol['sol-gate'] as StationPlace)
 		})
 	]),

@@ -1,58 +1,58 @@
 {
 	"ship": {
 		"freelancer": {
-			"purpose": "Starliner from Freelancer"
+			"reference": "Starliner from Freelancer"
 		},
 		"night-dial": {
-			"purpose": "Orion from Raumpatrouille"
+			"reference": "Orion from Raumpatrouille"
 		},
 		"rock-auger": {
-			"purpose": "Gohten from The War in Space"
+			"reference": "Gohten from The War in Space"
 		},
 		"switchback": {
-			"purpose": "Swift from Space: 1999"
+			"reference": "Swift from Space: 1999"
 		},
 		"afterlight": {
-			"purpose": "Altares from The Day After Tomorrow"
+			"reference": "Altares from The Day After Tomorrow"
 		},
 		"red-kite": {
-			"purpose": "Starwolf from Starcom"
+			"reference": "Starwolf from Starcom"
 		},
 		"iron-squall": {
-			"purpose": "Tornado Gunship from Starcom"
+			"reference": "Tornado Gunship from Starcom"
 		},
 		"piggyback": {
-			"purpose": "Orbital Transport from Estes"
+			"reference": "Orbital Transport from Estes"
 		},
 		"blue-sound": {
-			"purpose": "Blue Noah from Space Carrier Blue Noah"
+			"reference": "Blue Noah from Space Carrier Blue Noah"
 		},
 		"rose-arc": {
-			"purpose": "Lovely Angel from Dirty Pair"
+			"reference": "Lovely Angel from Dirty Pair"
 		},
 		"reprieve": {
-			"purpose": "Liberator from Blake’s 7"
+			"reference": "Liberator from Blake’s 7"
 		},
 		"sun-streak": {
-			"purpose": "Fireball XL5 from Fireball XL5"
+			"reference": "Fireball XL5 from Fireball XL5"
 		},
 		"last-watch": {
-			"purpose": "Gunstar from The Last Starfighter"
+			"reference": "Gunstar from The Last Starfighter"
 		},
 		"skylark": {
-			"purpose": "Star Bird from Milton Bradley"
+			"reference": "Star Bird from Milton Bradley"
 		},
 		"long-exposure": {
-			"purpose": "Pilgrim Observer from MPC"
+			"reference": "Pilgrim Observer from MPC"
 		},
 		"cleft": {
-			"purpose": "Nadesico from Martian Successor Nadesico"
+			"reference": "Nadesico from Martian Successor Nadesico"
 		},
 		"driftwood": {
-			"purpose": "USS Palomino from The Black Hole"
+			"reference": "USS Palomino from The Black Hole"
 		},
 		"dawn-wheel": {
-			"purpose": "Zarya from Moscow-Cassiopeia"
+			"reference": "Zarya from Moscow-Cassiopeia"
 		},
 		"spearhead": {
 			"name": "Spearhead",
@@ -240,13 +240,16 @@
 			"purpose": "Armored cruiser"
 		},
 		"nutcracker": {
-			"purpose": "Close-range battleship"
+			"purpose": "Close-range battleship",
+			"reference": "Megathron from EVE Online"
 		},
 		"truncheon": {
-			"purpose": "Fast patrol gunship"
+			"purpose": "Fast patrol gunship",
+			"reference": "Federation Navy Comet from EVE Online"
 		},
 		"bellwether": {
 			"purpose": "Fleet command ship",
+			"reference": "Damnation from EVE Online",
 			"name": "Bellwether",
 			"description": "A command ship with more radios than guns. Fleets follow it around, partly for the orders and partly because it has the good kitchen. The snoot went droop, the snoop is drooped you would say.",
 			"tier": 6,
@@ -257,130 +260,130 @@
 			"description": "An old mid-bulk transport that has been patched more times than it has been paid. Nine crew, one working stove and a very loyal pilot. \n\nnote : do not update this ship ever.",
 			"tier": 3,
 			"maker": "hallam",
-			"purpose": "Serenity from Firefly"
+			"reference": "Serenity from Firefly"
 		},
 		"hall-pass": {
-			"purpose": "Seeker from Space Academy"
+			"reference": "Seeker from Space Academy"
 		},
 		"long-weekend": {
-			"purpose": "Dark Star from Dark Star"
+			"reference": "Dark Star from Dark Star"
 		},
 		"far-shore": {
-			"purpose": "Leif Ericson from the AMT model kit"
+			"reference": "Leif Ericson from the AMT model kit"
 		},
 		"paperweight": {
-			"purpose": "Comet from Captain Future"
+			"reference": "Comet from Captain Future"
 		},
 		"long-way-home": {
-			"purpose": "Odyssey from Ulysses 31"
+			"reference": "Odyssey from Ulysses 31"
 		},
 		"allotment": {
-			"purpose": "Valley Forge from Silent Running"
+			"reference": "Valley Forge from Silent Running"
 		},
 		"lost-property": {
-			"purpose": "Earthship Ark from The Starlost"
+			"reference": "Earthship Ark from The Starlost"
 		},
 		"high-water": {
-			"purpose": "Phoenix from Doppelgänger"
+			"reference": "Phoenix from Doppelgänger"
 		},
 		"hazard-pay": {
-			"purpose": "Striped hulls from Chris Foss paintings"
+			"reference": "Striped hulls from Chris Foss paintings"
 		},
 		"double-lift": {
-			"purpose": "Zero-X from Thunderbirds Are Go"
+			"reference": "Zero-X from Thunderbirds Are Go"
 		},
 		"crossjack": {
-			"purpose": "X-Bomber from Star Fleet"
+			"reference": "X-Bomber from Star Fleet"
 		},
 		"turnstone": {
-			"purpose": "Valkyrie from Titan A.E."
+			"reference": "Valkyrie from Titan A.E."
 		},
 		"brass-tacks": {
-			"purpose": "Scorpio from Blake’s 7"
+			"reference": "Scorpio from Blake’s 7"
 		},
 		"snowline": {
-			"purpose": "Minerva from Crusher Joe"
+			"reference": "Minerva from Crusher Joe"
 		},
 		"lockbox": {
-			"purpose": "Turtle from Space Cobra"
+			"reference": "Turtle from Space Cobra"
 		},
 		"offcut": {
-			"purpose": "Toy Box from Planetes"
+			"reference": "Toy Box from Planetes"
 		},
 		"quill": {
-			"purpose": "Britannia II from Lensman"
+			"reference": "Britannia II from Lensman"
 		},
 		"late-show": {
-			"purpose": "Satellite of Love from MST3K"
+			"reference": "Satellite of Love from MST3K"
 		},
 		"parcel": {
-			"purpose": "Planet Express from Futurama"
+			"reference": "Planet Express from Futurama"
 		},
 		"pigeon": {
-			"purpose": "Millennium Falcon from Star Wars"
+			"reference": "Millennium Falcon from Star Wars"
 		},
 		"field-trip": {
-			"purpose": "USS Protostar from Star Trek: Prodigy"
+			"reference": "USS Protostar from Star Trek: Prodigy"
 		},
 		"kingfisher": {
-			"purpose": "LEGO spaceship"
+			"reference": "LEGO spaceship"
 		},
 		"bulwark": {
-			"purpose": "Battlestars from Battlestar Galactica"
+			"reference": "Battlestars from Battlestar Galactica"
 		},
 		"evensong": {
-			"purpose": "Imperial capital ships from Warhammer 40,000"
+			"reference": "Imperial capital ships from Warhammer 40,000"
 		},
 		"fairwind": {
-			"purpose": "RLS Legacy from Treasure Planet"
+			"reference": "RLS Legacy from Treasure Planet"
 		},
 		"threshold": {
-			"purpose": "Event Horizon from Event Horizon"
+			"reference": "Event Horizon from Event Horizon"
 		},
 		"camper": {
-			"purpose": "Eagle 5 from Spaceballs"
+			"reference": "Eagle 5 from Spaceballs"
 		},
 		"blargh-cube": {
-			"purpose": "Borg cube from Star Trek"
+			"reference": "Borg cube from Star Trek"
 		},
 		"the-orb": {
-			"purpose": "Death Star from Star Wars"
+			"reference": "Death Star from Star Wars"
 		},
 		"chaperone": {
-			"purpose": "V-GINY from Futurama"
+			"reference": "V-GINY from Futurama"
 		},
 		"extra-wing": {
-			"purpose": "X-wing from Star Wars"
+			"reference": "X-wing from Star Wars"
 		},
 		"toe-stubber": {
-			"purpose": "TIE bomber from Star Wars"
+			"reference": "TIE bomber from Star Wars"
 		},
 		"toe-fighter": {
-			"purpose": "TIE fighter from Star Wars"
+			"reference": "TIE fighter from Star Wars"
 		},
 		"toe-biter": {
-			"purpose": "TIE interceptor from Star Wars"
+			"reference": "TIE interceptor from Star Wars"
 		},
 		"spring-clean": {
-			"purpose": "Mega Maid from Spaceballs"
+			"reference": "Mega Maid from Spaceballs"
 		},
 		"maiden-voyage": {
-			"purpose": "Titanic from Futurama"
+			"reference": "Titanic from Futurama"
 		},
 		"space-robot": {
-			"purpose": "Giant robots from mecha anime"
+			"reference": "Giant robots from mecha anime"
 		},
 		"brick": {
-			"purpose": "A clay brick"
+			"reference": "A clay brick"
 		},
 		"milk-run": {
-			"purpose": "Saucer freighters from films"
+			"reference": "Saucer freighters from films"
 		},
 		"night-mail": {
-			"purpose": "Saucer freighters from films"
+			"reference": "Saucer freighters from films"
 		},
 		"slow-goods": {
-			"purpose": "Saucer freighters from films"
+			"reference": "Saucer freighters from films"
 		}
 	},
 	"pilot": {

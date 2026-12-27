@@ -231,6 +231,15 @@
 	let rival = $derived(cards.table?.view && OPPONENTS[cards.table.view.opponent].name);
 	/** The shared project that's still rebuilding this station. */
 	let rebuilding = $derived(isDerelict(port) ? projectAt(port) : null);
+	/** Somewhere to land, and nothing else. */
+	let bare = $derived(
+		!rebuilding &&
+			!!port.quiet &&
+			!port.shipyard &&
+			!port.outfitter &&
+			!port.postOffice &&
+			!Object.keys(marketOf(port)).length
+	);
 	/** These fill the window, and buying is what they're for. */
 	let showroom = $derived(view === 'shipyard' || view === 'outfitter');
 	/** The main page has a picture of the place all over it. */
@@ -334,7 +343,7 @@
 		open.push([
 			'Work and trade',
 			[
-				{
+				!port.quiet && {
 					place: 'missions',
 					label: TITLES.missions,
 					note: suited
@@ -356,7 +365,7 @@
 		open.push([
 			port.kind === 'station' ? 'On board' : 'In town',
 			[
-				{
+				!port.quiet && {
 					place: 'bar',
 					label: 'Bar',
 					note: rival
@@ -482,7 +491,7 @@
 				? bar.name
 				: TITLES[view]}
 	kicker={view === 'port'
-		? `${system} system · ${rebuilding ? 'Derelict' : `Tech ${techOf(port)}`}`
+		? `${system} system · ${rebuilding ? 'Derelict' : bare ? 'No port' : `Tech ${techOf(port)}`}`
 		: battling
 			? bar.name
 			: port.name}
@@ -572,6 +581,11 @@
 		{/if}
 		<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 sm:px-5">
 			<p class="about m-0 max-w-md text-lg text-white">{port.description}</p>
+			{#if bare}
+				<p class="about m-0 max-w-md text-orb-muted">
+					There’s no port here, only somewhere flat enough to set down.
+				</p>
+			{/if}
 			<div class="relative min-h-28 flex-1">
 				{#if messages}
 					<div

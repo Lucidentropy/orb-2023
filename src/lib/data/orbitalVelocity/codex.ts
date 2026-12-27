@@ -22,6 +22,7 @@ import { SHIP_MAKERS } from './makers';
 import { classLabel, classRange, classTag, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { outfitClass } from './systemClasses';
 import { CARGO_GROUPS, specialtyTons } from './cargoGroups';
+import { dateText, type DateBook, type DatedKind } from './dates';
 import { OUTFIT_GROUPS, WEAPON_GROUPS, MOUNTS, OUTFITS } from './outfits';
 import { relicOf } from './relics';
 import { PHENOMENA } from './phenomena';
@@ -224,8 +225,24 @@ function company(id: ShipClassId): [string, string][] {
 	];
 }
 
-/** Everything in the game, read from its data each time, so new things show up on their own. `admin` adds special ships, their pilots and relics. */
-export function codexSections(admin = false): CodexSection[] {
+/**
+ * Everything in the game, read from its data each time, so new things show up on their own. `admin`
+ * adds special ships, their pilots and relics, and what things are named after, and `dates` when they
+ * were added and changed.
+ */
+export function codexSections(admin = false, dates: DateBook | null = null): CodexSection[] {
+	const notesOn = (kind: DatedKind, id: string, reference?: string): [string, string][] => {
+		const known = dates?.[kind][id];
+		return [
+			...(admin && reference ? [['Reference', reference] as [string, string]] : []),
+			...(known
+				? ([
+						['Added', dateText(known.added)],
+						['Modified', dateText(known.modified)]
+					] as [string, string][])
+				: [])
+		];
+	};
 	const ships = Object.values(SHIPS)
 		.filter(({ special }) => admin || !special)
 		.sort((a, b) => a.tier - b.tier || a.specs.price - b.specs.price);
@@ -239,12 +256,31 @@ export function codexSections(admin = false): CodexSection[] {
 			id: 'ships',
 			title: 'Ships',
 			entries: ships.map(
-				({ id, name, description, purpose, maker, tier, meters, specs, stats, flags }) => ({
+				({
+					id,
+					name,
+					description,
+					purpose,
+					reference,
+					maker,
+					tier,
+					meters,
+					specs,
+					stats,
+					flags
+				}) => ({
 					id,
 					name,
 					description,
 					edit: 'ship',
-					values: { name, description, tier, maker, ...(admin && purpose ? { purpose } : {}) },
+					values: {
+						name,
+						description,
+						tier,
+						maker,
+						...(admin && purpose ? { purpose } : {}),
+						...(admin && reference ? { reference } : {})
+					},
 					facts: [
 						['Class', classLabel(sizeClassOf({ meters }))],
 						['Maker', SHIP_MAKERS[maker].name],
@@ -273,7 +309,8 @@ export function codexSections(admin = false): CodexSection[] {
 							'Retro thrusters',
 							flags.hasRetroThrusters ? 'Built in' : flags.canUseRetroThrusters ? 'Can fit' : 'No'
 						],
-						['Inertia dampeners', flags.hasInertiaDampeners ? 'Built in' : 'Can fit']
+						['Inertia dampeners', flags.hasInertiaDampeners ? 'Built in' : 'Can fit'],
+						...notesOn('ships', id, reference)
 					]
 				})
 			)
@@ -383,7 +420,7 @@ export function codexSections(admin = false): CodexSection[] {
 		{
 			id: 'systems',
 			title: 'Systems',
-			entries: SYSTEMS.map(({ id, name, links, objects, traffic, asteroids }) => ({
+			entries: SYSTEMS.map(({ id, name, links, objects, traffic, asteroids, reference }) => ({
 				id,
 				name,
 				facts: [
@@ -402,7 +439,8 @@ export function codexSections(admin = false): CodexSection[] {
 						)
 					],
 					['Traffic', traffic ? `Up to ${traffic.most} ships` : 'None'],
-					['Asteroids', asteroids ? 'Yes' : 'No']
+					['Asteroids', asteroids ? 'Yes' : 'No'],
+					...notesOn('systems', id, reference)
 				]
 			}))
 		},
@@ -420,7 +458,8 @@ export function codexSections(admin = false): CodexSection[] {
 					['Landing', object.landable ? (object.shipyard ? 'Yes, with a shipyard' : 'Yes') : 'No'],
 					...(object.kind === 'station' && object.defenses?.length
 						? [['Defenses', `${object.defenses.length} gun platforms`] as [string, string]]
-						: [])
+						: []),
+					...notesOn('places', object.id, object.reference)
 				]
 			}))
 		},

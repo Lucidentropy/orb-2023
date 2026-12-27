@@ -94,6 +94,21 @@ const TRADED: Record<TradeGoodId, Good> = {
 		description:
 			'Keeps a shift crew awake for three days. Banned nearly everywhere, wanted nearly everywhere.',
 		illegal: ['blue', 'white', 'gold', 'red']
+	},
+	seed: {
+		id: 'seed',
+		name: 'Copied seed',
+		base: 1250,
+		description:
+			'Ostrander’s best wheat, grown from a packet nobody paid for. It comes up just the same.',
+		illegal: ['green', 'gold', 'white']
+	},
+	relics: {
+		id: 'relics',
+		name: 'Stolen artifacts',
+		base: 1900,
+		description: 'Old things with the museum tag cut off. Collectors don’t ask, and Farcall does.',
+		illegal: ['rose', 'blue', 'white']
 	}
 };
 
@@ -243,15 +258,42 @@ const STATION_GOODS: Partial<Record<StationClassId, Levels>> = {
 		luxuries: 'medium',
 		stims: 'high'
 	},
-	market: { textiles: 'low', luxuries: 'low', electronics: 'medium', food: 'medium' },
+	market: {
+		textiles: 'low',
+		luxuries: 'low',
+		electronics: 'medium',
+		food: 'medium',
+		relics: 'high'
+	},
 	observatory: { electronics: 'high', food: 'high', medical: 'medium' },
 	fortress: { food: 'high', medical: 'high', machinery: 'medium' },
-	depot: { water: 'low', food: 'low', ore: 'medium', chemicals: 'medium', arms: 'high' },
-	outpost: { water: 'high', food: 'high', medical: 'high', stims: 'low', arms: 'medium' },
+	depot: {
+		water: 'low',
+		food: 'low',
+		ore: 'medium',
+		chemicals: 'medium',
+		arms: 'high',
+		seed: 'high'
+	},
+	outpost: {
+		water: 'high',
+		food: 'high',
+		medical: 'high',
+		stims: 'low',
+		arms: 'medium',
+		seed: 'high'
+	},
 	ring: { food: 'high', water: 'high', textiles: 'medium', electronics: 'medium' },
 	spaceport: { food: 'medium', metals: 'medium', machinery: 'medium', luxuries: 'medium' },
 	hulk: { metals: 'low', food: 'high', machinery: 'high', arms: 'low', stims: 'low' },
-	wheel: { food: 'high', water: 'medium', textiles: 'medium', luxuries: 'high', stims: 'high' },
+	wheel: {
+		food: 'high',
+		water: 'medium',
+		textiles: 'medium',
+		luxuries: 'high',
+		stims: 'high',
+		relics: 'high'
+	},
 	relay: { electronics: 'high', food: 'high', water: 'medium' },
 	starbase: { food: 'high', metals: 'medium', machinery: 'high', medical: 'medium' }
 };
@@ -306,7 +348,11 @@ const REGION_GOODS: Record<RegionKind, Levels> = {
 	maker: { machinery: 'low', metals: 'low', electronics: 'high', chemicals: 'high' },
 	military: { chemicals: 'low', textiles: 'low', medical: 'high', luxuries: 'high' },
 	frontier: { ore: 'low', water: 'low', machinery: 'high', medical: 'high' },
-	lawless: {}
+	lawless: {},
+	science: { medical: 'low', chemicals: 'low', luxuries: 'high', food: 'high' },
+	farm: { food: 'low', textiles: 'low', machinery: 'high', chemicals: 'high' },
+	free: { luxuries: 'low', textiles: 'medium', medical: 'high', electronics: 'high' },
+	border: { ore: 'low', food: 'high', medical: 'high', machinery: 'high' }
 };
 
 /** How likely a port is to deal in a good its system, its region or nobody in particular trades. */
@@ -347,10 +393,11 @@ function agingAt(port: SystemObject): Levels {
 
 /**
  * Which goods a port trades and at what level. Its kind decides first, then its system, then its
- * region, so the dearer runs are between systems. Anything else it trades is at the usual price.
+ * region, so the dearer runs are between systems. Anything else it trades is at the usual price,
+ * and only a big market has any of that.
  */
 export function marketOf(port: SystemObject): Levels {
-	if (!port.landable || port.gateway || isDerelict(port)) return {};
+	if (!port.landable || port.gateway || port.market === 'none' || isDerelict(port)) return {};
 	const random = seededRandom(hashText(`market:${port.id}`));
 	const fixed =
 		port.kind === 'station'
@@ -370,10 +417,15 @@ export function marketOf(port: SystemObject): Levels {
 		else if (local[id]) {
 			if (pick < SHARE.system) market[id] = local[id];
 		} else if (regional[id]) {
-			if (pick < SHARE.region) market[id] = regional[id];
-		} else if (pick < SHARE.other && !GOODS[id].illegal) market[id] = 'medium';
+			if (pick < (port.market === 'small' ? SHARE.other : SHARE.region)) market[id] = regional[id];
+		} else if (pick < SHARE.other && !GOODS[id].illegal && port.market !== 'small')
+			market[id] = 'medium';
 	}
-	return { ...market, ...mineralsAt(port), ...agingAt(port) };
+	for (const id of port.sells ?? []) market[id] = 'low';
+	const aging = Object.entries(agingAt(port)).filter(
+		() => port.market !== 'small' || random() < SHARE.region
+	);
+	return { ...market, ...mineralsAt(port), ...Object.fromEntries(aging) };
 }
 
 /** Pressure that's had time to ease back toward nothing. */

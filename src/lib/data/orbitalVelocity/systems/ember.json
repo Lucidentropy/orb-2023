@@ -2,8 +2,10 @@
 	"ember-1": {
 		"name": "Low Ember I",
 		"description": "Quiet. No air, so really quiet.",
-		"shipyard": true,
-		"outfitter": true,
+		"shipyard": false,
+		"outfitter": false,
+		"postOffice": false,
+		"market": "none",
 		"x": 1420,
 		"y": 0,
 		"radius": 62,

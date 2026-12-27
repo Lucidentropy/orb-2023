@@ -3,7 +3,6 @@ import { applyCodexEdits } from './codexEdits';
 import type {
 	CloakEffect,
 	DamageType,
-	FactionId,
 	Jamming,
 	Hardpoint,
 	MountKind,
@@ -20,28 +19,46 @@ import type {
 	Weapon,
 	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
-import { FACTIONS } from './factions';
 import { jamTogether } from './jamming';
 import { isObject } from './lookTuning';
 import { SHIPS } from './ships';
 import { JUMP_DISTANCE } from './space';
+import { regionOf } from './regions';
 import { SHIP_ARMS } from './shipArms';
 import { armedCount, tierArms } from './tierArms';
 import { WEAPON_EDITIONS, WEAPONS, withEdition } from './weapons';
 
-/** Charts of everything one faction runs, like the maps of a government's space in EV Nova. */
-function factionCharts(id: OutfitId, faction: FactionId, place: string, price = 30000): Outfit {
+/** A map of one region, sold only there. */
+function zoneMap(
+	id: OutfitId,
+	region: string,
+	name: string,
+	place: string,
+	price: number,
+	soldBy: Outfit['soldBy']
+): Outfit {
 	return {
 		id,
 		group: 'electronics',
-		name: `${FACTIONS[faction].name} charts`,
-		description: `Fills in every system ${FACTIONS[faction].name} runs on your map: ${place}, whether you’ve been there or not.`,
+		name,
+		description: `Fills in the map three jumps out from wherever you are, as long as you’re in ${place}. It’s no use anywhere else.`,
 		mass: 1,
 		price,
 		mount: null,
 		weapon: null,
-		effects: { chartsOf: [faction] }
+		soldBy,
+		effects: { zoneMaps: [region] }
 	};
+}
+
+/** How many jumps out a map of a region shows while its ship is there. */
+export const ZONE_MAP_REACH = 3;
+
+/** How many jumps out a ship's maps show from a system. */
+export function mapReach(ship: SavedShip, systemId: string): number {
+	const { charts, zoneMaps } = effectsOf(ship);
+	const region = regionOf(systemId)?.id;
+	return region && zoneMaps.includes(region) ? Math.max(ZONE_MAP_REACH, charts) : charts;
 }
 
 /** Everything a ship can be fitted with, in the order the outfitter lists it. */
@@ -1280,20 +1297,55 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'electronics',
 		name: 'Area map',
 		description:
-			'Fills in the map one jump out from wherever you are. What it has shown stays on your map.',
+			'Fills in the map two jumps out from wherever you are. What it has shown stays on your map.',
 		mass: 1,
 		price: 4000,
 		mount: null,
 		weapon: null,
-		effects: { charts: 1 }
+		effects: { charts: 2 }
 	},
-	'charts-white': factionCharts('charts-white', 'white', 'the settled core'),
-	'charts-blue': factionCharts('charts-blue', 'blue', 'the navy’s space'),
-	'charts-gold': factionCharts('charts-gold', 'gold', 'the trade lanes'),
-	'charts-red': factionCharts('charts-red', 'red', 'the frontier'),
-	'charts-teal': factionCharts('charts-teal', 'teal', 'the ore fields of the Reach', 16000),
-	'charts-green': factionCharts('charts-green', 'green', 'the farm systems', 12000),
-	'charts-rose': factionCharts('charts-rose', 'rose', 'the relay systems', 12000),
+	'map-inner': zoneMap('map-inner', 'inner', 'Inner Run map', 'the Inner Run', 6000, {
+		region: 'inner'
+	}),
+	'map-hallam-reach': zoneMap(
+		'map-hallam-reach',
+		'hallam-reach',
+		'Hallam Reach map',
+		'Hallam Reach',
+		10000,
+		{ region: 'hallam-reach', faction: 'gold', standing: 10 }
+	),
+	'map-cordon': zoneMap('map-cordon', 'cordon', 'Cordon map', 'the Cordon', 10000, {
+		region: 'cordon',
+		faction: 'blue',
+		standing: 15
+	}),
+	'map-array': zoneMap('map-array', 'array', 'Farcall map', 'Farcall Space', 12000, {
+		region: 'array',
+		faction: 'rose',
+		standing: 10
+	}),
+	'map-orchard': zoneMap('map-orchard', 'orchard', 'Farm map', 'Ostrander Farms', 10000, {
+		region: 'orchard',
+		faction: 'green',
+		standing: 10
+	}),
+	'map-shoals': zoneMap('map-shoals', 'shoals', 'Shoals map', 'the Far Shoals', 10000, {
+		region: 'shoals',
+		faction: 'red',
+		standing: 10
+	}),
+	'map-free': zoneMap('map-free', 'free', 'Independents’ map', 'the Independent Systems', 14000, {
+		region: 'free'
+	}),
+	'map-gutter': zoneMap('map-gutter', 'gutter', 'Gutter map', 'the Gutter', 18000, {
+		region: 'gutter',
+		faction: 'pirates',
+		standing: 10
+	}),
+	'map-border': zoneMap('map-border', 'border', 'Border map', 'the Border', 20000, {
+		region: 'border'
+	}),
 	'survey-probes': {
 		id: 'survey-probes',
 		group: 'electronics',
@@ -1975,7 +2027,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		runningJump: false,
 		jumpTime: 1,
 		charts: 0,
-		chartsOf: [] as FactionId[],
+		zoneMaps: [] as string[],
 		space: 0,
 		cargo: 0,
 		cloakEscorts: false,
@@ -2023,7 +2075,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.runningJump ||= effects.runningJump ?? false;
 		all.jumpTime *= effects.jumpTime ?? 1;
 		all.charts = Math.max(all.charts, effects.charts ?? 0);
-		all.chartsOf.push(...(effects.chartsOf ?? []));
+		all.zoneMaps.push(...(effects.zoneMaps ?? []));
 		all.space += effects.space ?? 0;
 		all.cargo += effects.cargo ?? 0;
 		all.cloakEscorts ||= effects.cloakEscorts ?? false;

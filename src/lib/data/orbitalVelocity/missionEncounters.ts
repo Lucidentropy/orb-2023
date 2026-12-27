@@ -215,6 +215,7 @@ export function barOffersAt(
 	now: number,
 	pilot: Pilot & Pick<PilotSave, 'ship'>
 ): MissionOffer[] {
+	if (port.quiet) return [];
 	const time = boardTime(now);
 	const sizeClass = sizeClassOf(SHIPS[pilot.ship.shipClass]).id;
 	const from: Reach = { system, port, jumps: 0 };

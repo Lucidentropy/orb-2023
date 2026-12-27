@@ -23,7 +23,13 @@ import { CARGO_TRAITS, clockText } from './cargoTraits';
 import { FACTIONS } from './factions';
 import { fishTons } from './fishing';
 import { formatCredits, GOOD_IDS, GOODS, TRADE_GOODS } from './goods';
-import { CLASS_WORK, type BoardKind, type ClassWork } from './missionClasses';
+import {
+	CLASS_WORK,
+	REGION_WORK,
+	SURVEY_OFFICES,
+	type BoardKind,
+	type ClassWork
+} from './missionClasses';
 import { isMissionSquad, MISSION_SQUADS, OUTLAW_NAMES, squadStrength } from './missionShips';
 import { effectsOf, passengerRoomOf, readFit, spareMass, stockFit } from './outfits';
 import { bannedBy, PATROL_WORK } from './patrols';
@@ -50,6 +56,9 @@ export const MISSIONS = {
 	offers: [0, 2] as [number, number],
 	/** How many jumps away a mission can go. */
 	reach: 4,
+	/** How far long contracts go, and the share of deliveries and trips that are one. */
+	farReach: 9,
+	farShare: 0.15,
 	/** How many missions a pilot can have at once. */
 	most: 10,
 	/** Pay for jobs any ship can do: a fee, then so much per jump. Cargo adds a share of its worth. */
@@ -100,7 +109,9 @@ const CLIENTS: Record<TradeGoodId, string[]> = {
 	medical: ['a clinic', 'the hospital', 'a field medic', 'a relief group'],
 	luxuries: ['a collector', 'a hotel', 'a retiring captain', 'a wedding party'],
 	arms: ['a mining camp', 'a private guard', 'a militia nobody has heard of'],
-	stims: ['a night shift', 'a ship’s doctor', 'someone who would rather not say']
+	stims: ['a night shift', 'a ship’s doctor', 'someone who would rather not say'],
+	seed: ['a small farm', 'a seed library', 'a grower with no license'],
+	relics: ['a private museum', 'a collector', 'someone with a very large safe']
 };
 
 const OPENINGS = [
@@ -203,9 +214,11 @@ const days = (count: number) => (count === 1 ? '1 day' : `${count} days`);
 
 const rounded = (pay: number) => Math.max(50, Math.round(pay / 50) * 50);
 
-/** Ports that missions can go to: anywhere landable apart from gateways and derelict stations. */
+/** Ports that missions can go to: anywhere landable with people there. */
 export const portsOf = (system: StarSystem) =>
-	system.objects.filter((object) => object.landable && !object.gateway && !isDerelict(object));
+	system.objects.filter(
+		(object) => object.landable && !object.quiet && !object.gateway && !isDerelict(object)
+	);
 
 export const boardTime = (now: number) => Math.floor(now / MISSIONS.boardMs);
 
@@ -292,6 +305,15 @@ interface Board {
 interface ClassBoard extends Board {
 	sizeClass: SizeClassId;
 	work: ClassWork;
+	/** Ports that are only close enough for a long contract. */
+	far: Reach[];
+}
+
+/** Where a delivery or a trip goes, which now and then is a long way off. */
+function destination({ random, places, far }: ClassBoard): Reach | null {
+	const long = far.length > 0 && random() < MISSIONS.farShare;
+	const from = long ? far : places;
+	return from.length ? pick(random, from) : null;
 }
 
 /** How many tons a delivery for a class has, to the nearest ten once it's over a hundred. */
@@ -300,9 +322,10 @@ export function tonsFor(random: Random, { tons: [low, high] }: ClassWork): numbe
 	return tons > 100 ? Math.round(tons / 10) * 10 : Math.round(tons);
 }
 
-function delivery({ random, id, system, port, places, sizeClass, work }: ClassBoard): MissionOffer | null {
-	if (!places.length) return null;
-	const to = pick(random, places);
+function delivery(board: ClassBoard): MissionOffer | null {
+	const { random, id, system, port, sizeClass, work } = board;
+	const to = destination(board);
+	if (!to) return null;
 	const good = pick(random, TRADE_GOODS);
 	const rush = random() < MISSIONS.rushShare;
 	const tons = tonsFor(random, work);
@@ -331,9 +354,10 @@ function delivery({ random, id, system, port, places, sizeClass, work }: ClassBo
 /** What a group of passengers adds to the pay for every jump. */
 export const faresFor = (count: number) => MISSIONS.perPassenger * count ** MISSIONS.groupFare;
 
-function passengers({ random, id, system, port, places, sizeClass, work }: ClassBoard): MissionOffer | null {
-	if (!places.length) return null;
-	const to = pick(random, places);
+function passengers(board: ClassBoard): MissionOffer | null {
+	const { random, id, system, port, sizeClass, work } = board;
+	const to = destination(board);
+	if (!to) return null;
 	let roll = random();
 	const party =
 		work.parties.find(({ share }) => (roll -= share) < 0) ?? work.parties[0];
@@ -467,7 +491,9 @@ function service(board: ClassBoard, faction: FactionId): MissionOffer | null {
 
 /** A planet or moon somewhere within reach to survey with probes, and come back from. */
 function survey({ random, id, system, port }: Board): MissionOffer | null {
-	const near = huntingGrounds(system).flatMap((where) =>
+	const near = systemsNear(system, SURVEY_OFFICES.includes(port.id) ? 6 : 3)
+		.filter((to) => isSafeTrip(system, to.system))
+		.flatMap((where) =>
 		where.system.objects.flatMap((object) =>
 			canSurvey(object) && object !== port ? [{ ...where, planet: object }] : []
 		)
@@ -533,7 +559,11 @@ export function boardAt(
 ): MissionOffer[] {
 	const time = boardTime(now);
 	const random = seededRandom(hashText(`board:${port.id}:${time}`));
-	const places = portsWithin(system, port, MISSIONS.reach);
+	if (port.quiet) return [];
+	const reachable = portsWithin(system, port, MISSIONS.farReach);
+	const places = reachable.filter(({ jumps }) => jumps <= MISSIONS.reach);
+	const far = reachable.filter(({ jumps }) => jumps > MISSIONS.reach);
+	const suits = REGION_WORK[regionOf(system.id)?.kind ?? 'core'];
 	const ruler = factionOf(system);
 	const faction = ruler && ruler !== 'pirates' ? ruler : null;
 	const offers: MissionOffer[] = [];
@@ -548,15 +578,15 @@ export function boardAt(
 	});
 	for (const { id: sizeClass, letter } of SIZE_CLASSES) {
 		const work = CLASS_WORK[sizeClass];
-		const kinds = (Object.entries(work.kinds) as [BoardKind, number][]).filter(
-			([kind]) => kind !== 'service' || faction
-		);
+		const kinds = (Object.entries(work.kinds) as [BoardKind, number][])
+			.filter(([kind]) => kind !== 'service' || faction)
+			.map(([kind, weight]) => [kind, weight * (suits.kinds?.[kind] ?? 1)] as const);
 		const total = kinds.reduce((sum, [, weight]) => sum + weight, 0);
 		const count = whole(random, work.offers);
 		for (let i = 0; i < count; i++) {
 			let roll = random() * total;
 			const [kind] = kinds.find(([, weight]) => (roll -= weight) < 0) ?? kinds[0];
-			const board: ClassBoard = { ...boardFor(`${letter}${i}`), sizeClass, work };
+			const board: ClassBoard = { ...boardFor(`${letter}${i}`), sizeClass, work, far };
 			if (kind === 'delivery') add(delivery(board));
 			else if (kind === 'passengers') add(passengers(board));
 			else if (kind === 'repair') add(repair(board));
@@ -564,7 +594,10 @@ export function boardAt(
 			else add(service(board, faction!));
 		}
 	}
-	const surveys = whole(random, MISSIONS.offers);
+	const surveys =
+		whole(random, MISSIONS.offers) +
+		(suits.surveys ?? 0) +
+		(SURVEY_OFFICES.includes(port.id) ? 3 : 0);
 	for (let i = 0; i < surveys; i++) add(survey(boardFor(`any${i}`)));
 	if (faction && bannedBy(faction).length && random() < PATROL_WORK.offered)
 		add(patrol(boardFor('patrol'), faction));

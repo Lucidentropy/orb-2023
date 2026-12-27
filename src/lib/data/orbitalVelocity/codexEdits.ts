@@ -23,7 +23,8 @@ export const EDITABLE = {
 		description: 'long',
 		tier: 'number',
 		maker: 'maker',
-		purpose: 'text'
+		purpose: 'text',
+		reference: 'text'
 	},
 	outfit: { name: 'text', description: 'long', mass: 'number', price: 'number' },
 	maker: { name: 'text', description: 'long', background: 'long' },

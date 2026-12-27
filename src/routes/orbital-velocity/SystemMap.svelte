@@ -1,11 +1,18 @@
+<script lang="ts" module>
+	const SPREAD_AGAIN_AFTER = 3 * 60_000;
+	let lastSpread = -Infinity;
+</script>
+
 <script lang="ts">
 	import GameWindow from './ui/GameWindow.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import Toggle from './ui/Toggle.svelte';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
-	import { onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
+	import { isCalm } from './graphics';
 	import { afterPaint } from '$lib/client/afterPaint';
 	import { exitsOf, pathBetween, SYSTEMS } from '$lib/data/orbitalVelocity/systems';
+	import { GALAXY, type NetworkId } from '$lib/data/orbitalVelocity/systems/galaxy';
 	import { factionOf, MAP_NEBULAE, regionOf, REGIONS } from '$lib/data/orbitalVelocity/regions';
 	import { relicOf } from '$lib/data/orbitalVelocity/relics';
 	import { EVENT_KINDS, eventsAt } from '$lib/data/orbitalVelocity/systemEvents';
@@ -15,18 +22,19 @@
 	import { formatCredits, GOODS, marketOf } from '$lib/data/orbitalVelocity/goods';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { nextStep, timeLeft } from '$lib/data/orbitalVelocity/missions';
-	import { hasBlackHole, isSun } from '$lib/data/orbitalVelocity/phenomena';
+	import { hasBlackHole, isCloud, isSun } from '$lib/data/orbitalVelocity/phenomena';
 	import { placesIn, textOf } from '$lib/data/orbitalVelocity/notes';
 	import { licenseMissing } from '$lib/data/orbitalVelocity/prices';
 	import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 	import { tributeOf } from '$lib/data/orbitalVelocity/tribute';
-	import { seededRandom } from '$lib/orbitalVelocity/random';
 	import type {
 		BarNote,
 		FactionId,
+		LicenseId,
 		MapRegion,
 		Mission,
 		OnlinePilot,
+		PhenomenonId,
 		PilotHoldings,
 		StarSystem,
 		SystemEvent,
@@ -34,8 +42,19 @@
 	} from '$lib/types/orbitalVelocity';
 	import type { SeenMarket } from './knownPrices';
 	import { toHex } from '$lib/orbitalVelocity/colors';
-	import { skyTint } from './hyperspace';
-	import { paintNebulae, type MapBounds } from './mapNebulae';
+	import { browserStorage } from './browserStorage';
+	import { nebulaPicture, type NebulaPicture } from './mapNebulae';
+	import {
+		cornerOf,
+		MapPainter,
+		PORT_NAMES_FROM,
+		type MapDot,
+		type MapLane,
+		type MapMark,
+		type MapView
+	} from './mapPaint';
+	import HoverTip from './ui/HoverTip.svelte';
+	import PlaceIcon, { type Place } from './ui/PlaceIcon.svelte';
 
 	interface Props {
 		/** Where the ship is. */
@@ -57,6 +76,8 @@
 		/** What the pilot wrote down in bars, shown at the systems it's about. */
 		notes?: BarNote[];
 		languages?: PilotHoldings['languages'];
+		/** The licenses the pilot has, which open some of the gates. */
+		licenses?: LicenseId[];
 		/** IDs of the stations that pay the pilot tribute, whose systems get a color of their own. */
 		dominated?: string[];
 		/** The date, which their deadlines count from. */
@@ -69,6 +90,8 @@
 		onskip?: () => void;
 		/** Opens a system's Codex entry. */
 		oncodex?: (system: StarSystem) => void;
+		/** The map moved on screen. */
+		onmove?: () => void;
 		onclose: () => void;
 	}
 
@@ -83,6 +106,7 @@
 		missions = [],
 		notes = [],
 		languages = {},
+		licenses = [],
 		dominated = [],
 		day = 1,
 		pilots = [],
@@ -90,42 +114,43 @@
 		onjump,
 		onskip,
 		oncodex,
+		onmove,
 		onclose
 	}: Props = $props();
 
-	type Mode = 'plain' | 'regions' | 'factions' | 'explored';
+	type Mode = 'plain' | 'factions' | 'explored';
 	const MODES: { id: Mode; label: string }[] = [
 		{ id: 'plain', label: 'Map' },
-		{ id: 'regions', label: 'Regions' },
 		{ id: 'factions', label: 'Factions' },
 		{ id: 'explored', label: 'Explored' }
 	];
 	/** Screen pixels to a map unit. */
-	const ZOOM = { least: 0.3, most: 3, start: 1.15, step: 1.25 };
-	/** Below this zoom only the names that matter are shown. */
-	const NAMES_FROM = 0.6;
-	/** Room kept around everything, in map units. */
-	const MARGIN = 220;
+	const ZOOM = { least: 0.2, most: 3, start: 0.95, step: 1.25 };
 	/** Milliseconds between updates of the live view, unless a pilot is moving between systems. */
 	const LIVE_EVERY = 1000;
+	const SPREAD = { wait: 150, jump: 170, speedUp: 600, longestFrame: 40 };
 
 	const KIND_NAMES: Record<MapRegion['kind'], string> = {
 		core: 'Core systems',
 		maker: 'Shipbuilders’ home',
 		military: 'Military space',
 		lawless: 'Lawless',
-		frontier: 'Frontier'
+		frontier: 'Frontier',
+		science: 'Science colony',
+		farm: 'Farmland',
+		free: 'Nobody’s space',
+		border: 'Unsettled'
 	};
 
 	let width = $state(0);
 	let height = $state(0);
 	let zoom = $state(ZOOM.start);
+	let spread = $state(Infinity);
 	let middle = $state({ x: 0, y: 0 });
 	let mode = $state<Mode>('plain');
 	let showLive = $state(true);
 	/** Shows every system, explored or not. Admins only. */
 	let showWhole = $state(false);
-	let picked = $derived<StarSystem>(route.at(-1) ?? current);
 	/** What each mission wants done next, which is where it's marked. */
 	let stops = $derived(missions.map((mission) => ({ mission, step: nextStep(mission) })));
 	let noted = $derived(
@@ -137,31 +162,34 @@
 	);
 	const notesOn = (system: StarSystem) => noted.filter(({ places }) => places.includes(system));
 	const missionsAt = (system: StarSystem) => stops.filter(({ step }) => step.system === system.id);
-	/** The system whose details are shown, if not the one picked. */
+	/** The system that was clicked last, whose details are shown. */
 	let selected = $state.raw<StarSystem | null>(null);
 	let detailsOpen = $state(matchMedia('(min-width: 640px)').matches);
-	let shown = $derived(selected ?? picked);
+	let shown = $derived(selected ?? route.at(-1) ?? current);
 	let menu = $state<{ x: number; y: number; title: string; items: SpaceMenuItem[] } | null>(null);
 	let now = $state(Date.now());
-	let nebulaCanvas = $state<HTMLCanvasElement>();
-	let nebulaReady = $state(false);
+	let canvas = $state<HTMLCanvasElement>();
+	let nebulae = $state.raw<NebulaPicture[]>([]);
+	let theme = $state({ course: '', roamer: '', tribute: '', font: 'sans-serif' });
+	let keyOpen = $state(false);
+
+	const PRICES_KEY = 'orbital-velocity:map-prices';
+	/** Whether each port lists what it buys and sells, which only traders want to read. */
+	let showPrices = $state(false);
+	onMount(() => {
+		showPrices = browserStorage().getItem(PRICES_KEY) === 'true';
+	});
+
+	function setPrices(on: boolean) {
+		showPrices = on;
+		try {
+			browserStorage().setItem(PRICES_KEY, String(on));
+		} catch {
+			// It only has to be switched on again next time.
+		}
+	}
 
 	untrack(() => (middle = { ...current.map }));
-
-	const xs = [
-		...SYSTEMS.map(({ map }) => map.x),
-		...MAP_NEBULAE.flatMap(({ x, radius }) => [x - radius, x + radius])
-	];
-	const ys = [
-		...SYSTEMS.map(({ map }) => map.y),
-		...MAP_NEBULAE.flatMap(({ y, radius }) => [y - radius, y + radius])
-	];
-	const bounds: MapBounds = {
-		left: Math.min(...xs) - MARGIN,
-		top: Math.min(...ys) - MARGIN,
-		width: Math.max(...xs) - Math.min(...xs) + MARGIN * 2,
-		height: Math.max(...ys) - Math.min(...ys) + MARGIN * 2
-	};
 
 	/** Each pair once, though both ends list the link. */
 	const links = SYSTEMS.flatMap((from, i) =>
@@ -170,16 +198,33 @@
 			.map((to) => ({ from, to }))
 	);
 
-	/** Pairs of systems with a gateway between them. Wormholes that are adrift lead nowhere in particular. */
-	const gates = SYSTEMS.flatMap((from, i) =>
-		SYSTEMS.slice(i + 1)
-			.filter(({ id }) =>
-				from.objects.some(
-					(object) => !object.adrift && exitsOf(object).some((exit) => exit.system === id)
-				)
-			)
-			.map((to) => ({ from, to }))
+	const NETWORKS: Record<NetworkId, { name: string; color: string }> = {
+		gate: { name: 'Hypergates', color: '#8fe3ff' },
+		freight: { name: 'Freight gates', color: '#ffc44d' },
+		navy: { name: 'Fleet gates', color: '#8f9dff' },
+		science: { name: 'Survey gates', color: '#ff7fbb' },
+		mail: { name: 'Mail wormholes', color: '#ffffff' },
+		pirate: { name: 'Smugglers’ tunnels', color: '#ff4d5c' },
+		wormhole: { name: 'Open wormhole', color: '#c79bff' },
+		adrift: { name: 'Drifting wormholes', color: '#9a6bff' }
+	};
+
+	const byId = new Map(SYSTEMS.map((system) => [system.id, system]));
+
+	/** Pairs of systems with a gate or wormhole between them, and one end of each. */
+	const gates = (Object.keys(NETWORKS) as NetworkId[]).flatMap((network) =>
+		GALAXY.networks[network].flatMap(([a, b]) => {
+			const [from, to] = [byId.get(a), byId.get(b)];
+			const end = from?.objects.find(
+				(object) =>
+					!!object.adrift === (network === 'adrift') &&
+					exitsOf(object).some((exit) => exit.system === b)
+			);
+			return from && to && end ? [{ network, from, to, end }] : [];
+		})
 	);
+	const passFor = (object: SystemObject) => licenseMissing('gates', object.id, []);
+	const opens = (object: SystemObject) => !licenseMissing('gates', object.id, licenses);
 
 	/** Where a gateway comes out, in words. */
 	function leadsTo(object: SystemObject): string {
@@ -192,37 +237,40 @@
 			: 'somewhere else';
 	}
 
-	/** Faint stars behind everything, a little slower than the map so they seem further away. */
-	const STARS = (() => {
-		const random = seededRandom(2000);
-		return Array.from({ length: 420 }, () => ({
-			x: bounds.left + random() * bounds.width,
-			y: bounds.top + random() * bounds.height,
-			r: 0.4 + random() ** 3 * 1.2,
-			alpha: 0.15 + random() * 0.5
-		}));
-	})();
-	const STAR_DEPTH = 0.75;
-
-	const regionCenters = REGIONS.map((region) => {
-		const members = SYSTEMS.filter(({ id }) => region.systems.includes(id));
-		const sum = members.reduce((at, { map }) => ({ x: at.x + map.x, y: at.y + map.y }), {
-			x: 0,
-			y: 0
-		});
-		return { region, members, x: sum.x / (members.length || 1), y: sum.y / (members.length || 1) };
-	}).filter(({ members }) => members.length);
-
-	const place = ({ x, y }: { x: number; y: number }, depth = 1) => ({
-		x: width / 2 + (x - middle.x) * zoom * depth,
-		y: height / 2 + (y - middle.y) * zoom * depth
+	/** Every system has a place in one of these, apart from those out on the border. */
+	const NAMED_REGIONS = REGIONS.filter(({ kind }) => kind !== 'border');
+	const membersOf = (region: MapRegion) =>
+		visible.filter((system) => region.systems.includes(system.id));
+	const centerOf = (systems: StarSystem[]) => ({
+		x: systems.reduce((sum, { map }) => sum + map.x, 0) / systems.length,
+		y: systems.reduce((sum, { map }) => sum + map.y, 0) / systems.length
 	});
+
+	$effect(() => {
+		void [zoom, middle];
+		untrack(() => onmove?.());
+	});
+
+	const place = ({ x, y }: { x: number; y: number }) => ({
+		x: width / 2 + (x - middle.x) * zoom,
+		y: height / 2 + (y - middle.y) * zoom
+	});
+	const sharpness = () => Math.min(2, globalThis.devicePixelRatio || 1);
+	let corner = $derived(cornerOf({ width, height, zoom, ...middle }, sharpness()));
+	const NODES_REACH = 300;
+	let nodesFrom = $derived(Math.floor(corner.left / NODES_REACH) * NODES_REACH);
+	let nodesUnder = $derived(Math.floor(corner.top / NODES_REACH) * NODES_REACH);
+	const drawn = ({ map }: StarSystem) => {
+		const [x, y] = [map.x * zoom - nodesFrom, map.y * zoom - nodesUnder];
+		return x > -60 && y > -40 && x < width + NODES_REACH + 160 && y < height + NODES_REACH + 40;
+	};
 	const mapAt = (x: number, y: number) => ({
 		x: middle.x + (x - width / 2) / zoom,
 		y: middle.y + (y - height / 2) / zoom
 	});
 
-	const known = (system: StarSystem) => explored.includes(system.id);
+	const known = (system: StarSystem) =>
+		explored.includes(system.id) || (live && showWhole && mode !== 'explored');
 	const seen = (system: StarSystem) => known(system) || charted.includes(system.id);
 
 	/**
@@ -230,8 +278,8 @@
 	 * gateway away from somewhere they've been, wherever a course, a mission or a note leads, and
 	 * where an elite ship is being fought.
 	 */
-	let visible = $derived.by(() => {
-		if (live && showWhole) return SYSTEMS;
+	let visibleIds = $derived.by(() => {
+		if (live && showWhole) return SYSTEMS.map(({ id }) => id).join();
 		const ids = new Set<string>();
 		for (const system of SYSTEMS) {
 			const here = system === current;
@@ -249,9 +297,11 @@
 			for (const object of system.objects)
 				if (!object.adrift) for (const exit of exitsOf(object)) ids.add(exit.system);
 		}
-		return SYSTEMS.filter(({ id }) => ids.has(id));
+		return SYSTEMS.flatMap(({ id }) => (ids.has(id) ? [id] : [])).join();
 	});
-	const onMap = (system: StarSystem) => visible.includes(system);
+	let visible = $derived(visibleIds.split(',').map((id) => byId.get(id)!));
+	let visibleSet = $derived(new Set(visible));
+	const onMap = (system: StarSystem) => visibleSet.has(system);
 
 	let events = $derived(live && showLive ? eventsAt(now) : []);
 	let roamers = $derived(travellersAt(now, elitesAway, live && showLive));
@@ -263,13 +313,17 @@
 	const roamersOf = (system: StarSystem) =>
 		roamers.filter((one) => one.system === system && one.phase !== 'jumping');
 	/** Whether a pilot has picked the jump from one of these systems to the other, or is making it. */
+	let roaming = $derived(
+		roamers.flatMap(({ system, next }) => (next ? [`${system.id}:${next.id}`] : [])).join()
+	);
+	let roamingLanes = $derived(new Set(roaming.split(',')));
 	const roamingBetween = (a: StarSystem, b: StarSystem) =>
-		roamers.some(
-			({ system, next }) => next && ((system === a && next === b) || (system === b && next === a))
-		);
+		roamingLanes.has(`${a.id}:${b.id}`) || roamingLanes.has(`${b.id}:${a.id}`);
+	let fights = $derived(roamers.filter(({ fighting }) => fighting));
 	let jumping = $derived(
 		roamers.filter(
-			({ phase, system, next }) => phase === 'jumping' && next && onMap(system) && onMap(next)
+			({ phase, system, next }) =>
+				phase === 'jumping' && next && [system, next].every((one) => onMap(one) && arrived(one.id))
 		)
 	);
 	/** Other players in a system. One in hyperspace is in none. */
@@ -284,10 +338,10 @@
 	function inFlight({ system, next, progress }: RoamerPlace) {
 		const t = progress * progress * (3 - 2 * progress);
 		const to = next ?? system;
-		return place({
-			x: system.map.x + (to.map.x - system.map.x) * t,
-			y: system.map.y + (to.map.y - system.map.y) * t
-		});
+		return {
+			x: (system.map.x + (to.map.x - system.map.x) * t) * zoom,
+			y: (system.map.y + (to.map.y - system.map.y) * t) * zoom
+		};
 	}
 	const TONES = {
 		danger: 'var(--orb-danger)',
@@ -299,6 +353,19 @@
 	onMount(() => {
 		let frame = 0;
 		let last = 0;
+		let closed = false;
+		const styles = getComputedStyle(canvas!);
+		const color = (name: string) => styles.getPropertyValue(name).trim();
+		const readTheme = () =>
+			(theme = {
+				course: color('--game-course'),
+				roamer: color('--game-roamer'),
+				tribute: color('--game-tribute'),
+				font: styles.fontFamily
+			});
+		readTheme();
+		// Again once the font is there, as what's already drawn has another one.
+		void document.fonts.ready.then(() => !closed && readTheme());
 		// Every frame while a pilot is between systems, so they glide along the line.
 		const tick = (time: number) => {
 			frame = requestAnimationFrame(tick);
@@ -308,32 +375,223 @@
 		};
 		frame = requestAnimationFrame(tick);
 		void (async () => {
-			await afterPaint();
-			const painting = paintNebulae(MAP_NEBULAE, bounds);
-			if (!nebulaCanvas) return;
-			[nebulaCanvas.width, nebulaCanvas.height] = [painting.width, painting.height];
-			nebulaCanvas.getContext('2d')?.drawImage(painting, 0, 0);
-			nebulaReady = true;
+			for (const nebula of MAP_NEBULAE) {
+				await afterPaint();
+				if (closed) return;
+				nebulae = [...nebulae, nebulaPicture(nebula)];
+			}
 		})();
-		return () => cancelAnimationFrame(frame);
+		return () => {
+			closed = true;
+			cancelAnimationFrame(frame);
+		};
 	});
 
-	const factionColor = (id: FactionId | null) =>
-		id ? toHex(FACTIONS[id].color) : 'var(--orb-muted)';
-	/** Systems with nowhere to land or dock, which the map shows as plain white dots once it knows them. */
+	const factionColor = (id: FactionId | null) => (id ? toHex(FACTIONS[id].color) : '#aab7c4');
+	/** Systems with nowhere to land or dock, which the map shows as small dots in the color of their star once it knows them. */
 	const PORTLESS = new Set(
 		SYSTEMS.filter(({ objects }) => !objects.some((one) => one.landable && !one.gateway))
 	);
 	const portless = (system: StarSystem) => seen(system) && PORTLESS.has(system);
 	const payersIn = (system: StarSystem) =>
 		system.objects.filter(({ id }) => dominated.includes(id));
+	const DARK_COLOR = '#667385';
+	const PIRATE_COLOR = NETWORKS.pirate.color;
+	const looks = new Map(
+		SYSTEMS.map((system) => {
+			const sun = system.objects.find(isSun);
+			const star =
+				sun?.kind === 'planet' && sun.surface.type === 'star' ? sun.surface.colors.light : null;
+			const phenomena = system.objects.flatMap((object) =>
+				object.kind === 'phenomenon' ? [object.phenomenon] : []
+			);
+			const marks: MapMark[] = [];
+			if (hasBlackHole(system)) marks.push('black-hole');
+			if (phenomena.includes('neutron-star')) marks.push('neutron-star');
+			if (phenomena.includes('remnant')) marks.push('remnant');
+			else if (system.objects.some(isCloud)) marks.push('cloud');
+			if (phenomena.includes('comet')) marks.push('comet');
+			const rings = gates
+				.filter(({ from, to }) => from === system || to === system)
+				.map(({ network }) => NETWORKS[network].color);
+			const color = star ? toHex(star) : sun ? '#bfe9ff' : DARK_COLOR;
+			return [system, { color, marks, rings: [...new Set(rings)] }] as const;
+		})
+	);
 	const colorOf = (system: StarSystem) => {
-		if (mode === 'factions') return factionColor(factionOf(system));
-		if (payersIn(system).length) return 'var(--game-tribute)';
-		if (portless(system)) return 'white';
+		const faction = factionOf(system);
+		if (mode === 'factions') return factionColor(faction);
+		if (payersIn(system).length) return theme.tribute;
+		if (faction === 'pirates') return PIRATE_COLOR;
+		if (portless(system)) return looks.get(system)!.color;
 		const region = regionOf(system.id);
-		return region ? toHex(region.color) : 'var(--orb-highlight)';
+		return region?.kind === 'border' || !region ? '#d5dbe2' : toHex(region.color);
 	};
+	function groundOf(system: StarSystem): MapDot['ground'] {
+		if (mode === 'factions') {
+			const faction = factionOf(system);
+			return faction && { id: faction, color: factionColor(faction) };
+		}
+		const region = regionOf(system.id);
+		return region && region.kind !== 'border'
+			? { id: region.id, color: toHex(region.color) }
+			: null;
+	}
+	let busyIds = $derived(
+		visible
+			.filter(
+				(system) =>
+					system === current ||
+					missionsAt(system).length ||
+					notesOn(system).length ||
+					eventsOf(system).length ||
+					roamersOf(system).length ||
+					pilotsOf(system).length
+			)
+			.map(({ id }) => id)
+			.join()
+	);
+	let busy = $derived(new Set(busyIds.split(',')));
+	function rankOf(system: StarSystem): number {
+		if (system === shown) return 0;
+		if (busy.has(system.id)) return 1;
+		if (route.includes(system)) return 2;
+		if (!portless(system)) return seen(system) ? 3 : 4;
+		return looks.get(system)!.marks.length ? 5 : 6;
+	}
+
+	let dots = $derived(
+		new Map(
+			visible.map((system): [string, MapDot] => {
+				const there = seen(system);
+				const { marks, rings } = looks.get(system)!;
+				return [
+					system.id,
+					{
+						id: system.id,
+						name: system.name,
+						...system.map,
+						color: colorOf(system),
+						empty: portless(system),
+						seen: there,
+						marks: there ? [...marks] : [],
+						rings: there ? [...rings] : [],
+						ground: groundOf(system),
+						rank: rankOf(system),
+						fogged: mode === 'explored' && !there
+					}
+				];
+			})
+		)
+	);
+	let lanes = $derived.by(() => {
+		const found: MapLane[] = [];
+		for (const { from, to } of links) {
+			const [a, b] = [dots.get(from.id), dots.get(to.id)];
+			if (!a || !b) continue;
+			const [course, roaming] = [isRoute(from, to), roamingBetween(from, to)];
+			found.push({ from: a, to: b, course, roaming });
+		}
+		for (const { network, from, to, end } of gates) {
+			const [a, b] = [dots.get(from.id), dots.get(to.id)];
+			if (!a || !b || !(network === 'adrift' ? seen(from) && seen(to) : seen(from) || seen(to)))
+				continue;
+			const dim = network === 'adrift' || !opens(end);
+			found.push({ from: a, to: b, gate: NETWORKS[network].color, dim });
+		}
+		// What's on the course goes on top.
+		return found.sort((a, b) => Number(!!a.course) - Number(!!b.course));
+	});
+	/** The gates and wormholes that are on the map, for its key. */
+	let networksShown = $derived(
+		(Object.keys(NETWORKS) as NetworkId[]).flatMap((id) => {
+			const one = gates.find(({ network, from, to }) => network === id && onMap(from) && onMap(to));
+			return one ? [{ id, ...NETWORKS[id], end: one.end }] : [];
+		})
+	);
+	let regionLabels = $derived(
+		mode === 'factions' || spread < Infinity
+			? []
+			: NAMED_REGIONS.flatMap((region) => {
+					const members = membersOf(region);
+					return members.length && region.kind !== 'free'
+						? [{ text: region.name, color: toHex(region.color), ...centerOf(members) }]
+						: [];
+				})
+	);
+
+	let jumpsOut = new Map<string, number>();
+	const arrived = (id: string) => (jumpsOut.get(id) ?? 0) <= spread;
+
+	onMount(() => {
+		if (isCalm() || Date.now() - lastSpread < SPREAD_AGAIN_AFTER) return;
+		lastSpread = Date.now();
+		const furthest = Math.max(...[...jumpsTo.values()].filter(Number.isFinite));
+		jumpsOut = new Map([...jumpsTo].map(([{ id }, jumps]) => [id, Math.min(jumps, furthest + 1)]));
+		spread = 0;
+		let spent = -SPREAD.wait;
+		let last = performance.now();
+		let frame = requestAnimationFrame(function grow(time) {
+			spent += Math.min(SPREAD.longestFrame, Math.max(0, time - last));
+			last = time;
+			if (spent > 0) spread = spent / SPREAD.jump + (spent / SPREAD.speedUp) ** 2;
+			if (spread > furthest + 1) spread = Infinity;
+			else frame = requestAnimationFrame(grow);
+		});
+		return () => cancelAnimationFrame(frame);
+	});
+
+	let shownDots = $derived([...dots.values()].filter(({ id }) => arrived(id)));
+	let shownLanes = $derived.by(() => {
+		if (spread === Infinity) return lanes;
+		return lanes.flatMap((lane): MapLane[] => {
+			const [a, b] = [lane.from, lane.to].map(({ id }) => jumpsOut.get(id) ?? 0);
+			if (lane.gate) return Math.max(a, b) <= spread ? [lane] : [];
+			const grown = Math.min(1, spread - Math.min(a, b));
+			if (grown <= 0) return [];
+			return [a <= b ? { ...lane, grown } : { ...lane, from: lane.to, to: lane.from, grown }];
+		});
+	});
+
+	let picture = $derived.by(() => {
+		const { font, ...colors } = theme;
+		return {
+			dots: shownDots,
+			lanes: shownLanes,
+			regions: regionLabels,
+			nebulae,
+			fog: mode === 'explored',
+			colors,
+			font
+		};
+	});
+	const painter = new MapPainter();
+	let changed = false;
+	let painting: number | null = null;
+	function paint() {
+		painting = null;
+		const view: MapView = { width, height, zoom, ...middle };
+		if (changed) {
+			changed = false;
+			const sharp = sharpness();
+			const [across, down] = [Math.round(width * sharp), Math.round(height * sharp)];
+			if (canvas!.width !== across || canvas!.height !== down)
+				[canvas!.width, canvas!.height] = [across, down];
+			painter.draw(canvas!.getContext('2d')!, view, picture, sharp);
+			painting = requestAnimationFrame(paint);
+		} else if (painter.prepare(view)) painting = requestAnimationFrame(paint);
+	}
+	$effect(() => {
+		if (!canvas || !width || !height) return;
+		void [picture, zoom, middle];
+		changed = true;
+		// One picture a frame, however often the pointer moves in it.
+		painting ??= requestAnimationFrame(paint);
+	});
+	onDestroy(() => {
+		if (painting) cancelAnimationFrame(painting);
+	});
+
 	/** The factions that run any system, for the Factions view's key. */
 	const RULERS = [...new Set(SYSTEMS.map(factionOf))].sort((a, b) =>
 		a === null ? 1 : b === null ? -1 : FACTIONS[a].name.localeCompare(FACTIONS[b].name)
@@ -347,7 +605,7 @@
 
 	function zoomBy(times: number, at = { x: width / 2, y: height / 2 }) {
 		const before = mapAt(at.x, at.y);
-		zoom = Math.min(ZOOM.most, Math.max(ZOOM.least, zoom * times));
+		zoom = Math.min(ZOOM.most, Math.max(leastZoom, zoom * times));
 		const after = mapAt(at.x, at.y);
 		middle = { x: middle.x + before.x - after.x, y: middle.y + before.y - after.y };
 	}
@@ -356,25 +614,30 @@
 		middle = { ...system.map };
 	}
 
-	function showAll() {
-		const [xs, ys] = [visible.map(({ map }) => map.x), visible.map(({ map }) => map.y)];
+	/** The middle of some systems, and the zoom that fits them all in. */
+	function around(systems: StarSystem[]) {
+		const [xs, ys] = [systems.map(({ map }) => map.x), systems.map(({ map }) => map.y)];
 		const [left, right] = [Math.min(...xs), Math.max(...xs)];
 		const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
 		const fit = Math.min(
 			(width - 120) / Math.max(1, right - left),
 			(height - 90) / Math.max(1, bottom - top)
 		);
-		zoom = Math.min(ZOOM.most, Math.max(ZOOM.least, fit));
-		middle = { x: (left + right) / 2, y: (top + bottom) / 2 };
+		return { fit, x: (left + right) / 2, y: (top + bottom) / 2 };
 	}
 
-	/** Adds a system to the end of the route, with any others on the way. One that's already on it becomes the end, or comes off if it was. */
-	function pick(system: StarSystem) {
-		const at = route.indexOf(system);
-		if (at >= 0) return onroute(route.slice(0, at === route.length - 1 ? at : at + 1));
-		const path = system === current ? null : pathBetween(route.at(-1) ?? current, system);
+	/** Small screens can zoom out further, to fit the map in. */
+	let leastZoom = $derived(Math.min(ZOOM.least, Math.max(0.05, around(visible).fit)));
+
+	function show(systems: StarSystem[], closest: number = ZOOM.most) {
+		const { fit, x, y } = around(systems);
+		zoom = Math.min(closest, Math.max(leastZoom, fit));
+		middle = { x, y };
+	}
+
+	function addToCourse(system: StarSystem) {
+		const path = pathBetween(route.at(-1) ?? current, system);
 		if (path) onroute([...route, ...path]);
-		else picked = system;
 	}
 
 	function courseTo(system: StarSystem) {
@@ -382,10 +645,12 @@
 		if (path) onroute(path);
 	}
 
+	const inJumps = (count: number) => `${count} ${count === 1 ? 'jump' : 'jumps'}`;
+
 	function note(system: StarSystem): string {
-		const jumps = route.indexOf(system) + 1;
-		if (jumps) return `${jumps} ${jumps === 1 ? 'jump' : 'jumps'} away`;
-		return system === current ? 'You are here' : 'No way there from here';
+		if (system === current) return 'You are here';
+		const jumps = route.indexOf(system) + 1 || pathBetween(current, system)?.length;
+		return jumps ? `${inJumps(jumps)} away` : 'No way there from here';
 	}
 
 	function minutesLeft(until: number): string {
@@ -405,33 +670,66 @@
 
 	const listedIn = ({ objects }: StarSystem) => objects.filter((object) => !relicOf(object));
 
-	function kindOf(object: SystemObject): string {
+	function kindOf(object: SystemObject, { objects }: StarSystem): string {
 		if (isSun(object)) return 'Star';
-		if (object.gateway) return 'Gateway';
-		return { planet: 'Planet', station: 'Station', phenomenon: 'Phenomenon' }[object.kind];
+		if (object.gateway) return object.kind === 'station' ? 'Gate' : 'Wormhole';
+		if (object.kind === 'phenomenon') return SPECIAL_KINDS[object.phenomenon] ?? 'Phenomenon';
+		if (object.kind === 'station') return 'Station';
+		const around = objects.find(({ id }) => id === object.orbit?.parent);
+		return around && !isSun(around) ? 'Moon' : 'Planet';
 	}
 
-	/** What a pilot who's been there knows a place has. */
-	function servicesOf(object: SystemObject): string[] {
-		if (!object.landable || object.gateway) return [];
-		if (isDerelict(object)) return ['Landing'];
-		return [
-			'Landing',
-			...(object.shipyard ? ['Shipyard'] : []),
-			...(object.outfitter ? ['Outfitter'] : []),
-			...(Object.keys(marketOf(object)).length ? ['Trade'] : []),
-			'Missions',
-			'Bar',
-			...(object.postOffice ? ['Mail'] : [])
-		];
-	}
+	const SPECIAL_KINDS: Partial<Record<PhenomenonId, string>> = {
+		comet: 'Comet',
+		remnant: 'Remnant'
+	};
 
-	const LEVELS = { low: 'Low', medium: 'Medium', high: 'High' };
+	/** What ports can have, in the order they're always shown. */
+	const SERVICES: { place: Place; label: string; at: (port: SystemObject) => boolean }[] = [
+		{ place: 'shipyard', label: 'Shipyard', at: ({ shipyard }) => !!shipyard },
+		{ place: 'outfitter', label: 'Outfitter', at: ({ outfitter }) => !!outfitter },
+		{ place: 'trade', label: 'Market', at: (port) => !!Object.keys(marketOf(port)).length },
+		{ place: 'missions', label: 'Missions', at: ({ quiet }) => !quiet },
+		{ place: 'bar', label: 'Bar', at: ({ quiet }) => !quiet },
+		{ place: 'office', label: 'Mail', at: ({ postOffice }) => !!postOffice }
+	];
+
+	const listed = (names: string[]) =>
+		names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0];
+	const isPort = (object: SystemObject) => object.landable && !object.gateway;
+
+	const nobodyAt = (port: SystemObject) => !isDerelict(port) && !servicesOf(port).length;
+
+	/** What a pilot who's been there knows a port has. */
+	const servicesOf = (port: SystemObject) =>
+		isDerelict(port) ? [] : SERVICES.filter(({ at }) => at(port));
+
+	const LEVELS = {
+		low: { mark: '▼', name: 'Cheap', tone: 'text-(--game-course)' },
+		medium: { mark: '', name: 'Usual price', tone: 'text-orb-highlight' },
+		high: { mark: '▲', name: 'Pays well', tone: 'text-(--orb-warning)' }
+	};
 
 	function showDetails(system: StarSystem) {
 		selected = system;
 		detailsOpen = true;
+		uncover(system);
 	}
+
+	/** Moves the map over if the details cover a system, where there's room left beside them. */
+	function uncover(system: StarSystem) {
+		const { x, y } = place(system.map);
+		const edge = width - detailsWidth - DETAILS_MARGIN;
+		if (edge > DETAILS_MARGIN * 2 && x > edge && y < height)
+			middle = { ...middle, x: middle.x + (x - edge) / zoom };
+	}
+
+	let placed = false;
+	$effect(() => {
+		if (placed || !width || (detailsOpen && !detailsWidth)) return;
+		placed = true;
+		if (detailsOpen) untrack(() => uncover(shown));
+	});
 
 	function systemMenu(system: StarSystem): SpaceMenuItem[] {
 		const onRoute = route.includes(system);
@@ -441,7 +739,7 @@
 				? [{ label: 'Set course here', action: () => courseTo(system) }]
 				: []),
 			...(reachable && !onRoute && route.length
-				? [{ label: 'Add to course', action: () => pick(system) }]
+				? [{ label: 'Add to course', action: () => addToCourse(system) }]
 				: []),
 			...(onRoute
 				? [
@@ -473,7 +771,7 @@
 	function spaceMenu(): SpaceMenuItem[] {
 		return [
 			{ label: `Center on ${current.name}`, action: () => centerOn(current) },
-			{ label: 'Show all', action: showAll },
+			{ label: 'Show all', action: () => show(visible) },
 			...(route.length ? [{ label: 'Clear course', action: () => onroute([]) }] : []),
 			...MODES.filter(({ id }) => id !== mode).map(({ id, label }) => ({
 				label: id === 'plain' ? 'Show plain map' : `Show ${label.toLowerCase()}`,
@@ -509,7 +807,7 @@
 	const pointers = new Map<number, { x: number; y: number }>();
 
 	function onpointerdown(event: PointerEvent & { currentTarget: HTMLElement }) {
-		if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
+		if (event.button !== 0 || (event.target as HTMLElement).closest('button, .map-over')) return;
 		event.currentTarget.setPointerCapture(event.pointerId);
 		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 	}
@@ -539,12 +837,103 @@
 	}
 
 	function onwheel(event: WheelEvent & { currentTarget: HTMLElement }) {
+		if ((event.target as HTMLElement).closest('.map-over')) return;
 		event.preventDefault();
 		const room = event.currentTarget.getBoundingClientRect();
 		zoomBy(Math.exp(-event.deltaY * 0.0015), {
 			x: event.clientX - room.left,
 			y: event.clientY - room.top
 		});
+	}
+
+	interface Match {
+		system: StarSystem;
+		name: string;
+		about: string;
+	}
+
+	const MOST_MATCHES = 30;
+	let search = $state('');
+	let searchField = $state<HTMLInputElement>();
+	let searchList = $state<HTMLElement>();
+	let picking = $state(0);
+
+	const jumpsTo = $derived(
+		new Map(
+			visible.map((system) => [
+				system,
+				system === current ? 0 : (pathBetween(current, system)?.length ?? Infinity)
+			])
+		)
+	);
+	const plain = (text: string) =>
+		text
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f’']/g, '')
+			.toLowerCase();
+
+	const matches = $derived.by((): Match[] => {
+		const wanted = plain(search).trim();
+		if (!wanted) return [];
+		const found: (Match & { rank: number })[] = [];
+		const add = (name: string, rank: number, system: StarSystem, about: string) =>
+			found.push({ system, name, about, rank });
+		const rankOfName = (name: string) => {
+			const text = plain(name);
+			if (text.startsWith(wanted)) return 0;
+			if (text.includes(` ${wanted}`)) return 1;
+			return text.includes(wanted) ? 2 : null;
+		};
+		const service =
+			wanted.length > 2
+				? SERVICES.filter(({ label }) => plain(label).startsWith(wanted.replace(/s$/, '')))
+				: [];
+		for (const system of visible) {
+			const rank = rankOfName(system.name);
+			if (rank !== null) add(system.name, rank, system, 'System');
+			const objects = seen(system) ? listedIn(system) : [];
+			for (const object of objects) {
+				const itsRank = object.name === system.name ? null : rankOfName(object.name);
+				if (itsRank !== null)
+					add(object.name, itsRank, system, `${kindOf(object, system)} in ${system.name}`);
+			}
+			if (!known(system)) continue;
+			for (const { label, at } of service) {
+				const ports = objects.filter((port) => isPort(port) && !isDerelict(port) && at(port));
+				for (const port of ports) add(port.name, 3, system, `${label} in ${system.name}`);
+			}
+		}
+		return found
+			.sort(
+				(a, b) =>
+					a.rank - b.rank ||
+					jumpsTo.get(a.system)! - jumpsTo.get(b.system)! ||
+					a.name.localeCompare(b.name)
+			)
+			.slice(0, MOST_MATCHES);
+	});
+
+	function goTo(system: StarSystem) {
+		search = '';
+		searchField?.blur();
+		zoom = Math.max(zoom, ZOOM.start);
+		centerOn(system);
+		showDetails(system);
+	}
+
+	function onSearchKey(event: KeyboardEvent) {
+		if (event.key === 'Escape' && !search) return;
+		event.stopPropagation();
+		const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+		if (step && matches.length) {
+			event.preventDefault();
+			picking = (picking + step + matches.length) % matches.length;
+			searchList?.children[picking]?.scrollIntoView({ block: 'nearest' });
+		} else if (event.key === 'Enter' && matches[picking]) goTo(matches[picking].system);
+		else if (event.key === 'Escape') {
+			event.preventDefault();
+			search = '';
+		}
 	}
 
 	function onkeydown(event: KeyboardEvent) {
@@ -557,8 +946,9 @@
 			'+': () => zoomBy(ZOOM.step),
 			'=': () => zoomBy(ZOOM.step),
 			'-': () => zoomBy(1 / ZOOM.step),
-			'0': showAll,
+			'0': () => show(visible),
 			c: () => centerOn(current),
+			'/': () => searchField?.focus(),
 			ArrowLeft: () => (middle = { ...middle, x: middle.x - pan }),
 			ArrowRight: () => (middle = { ...middle, x: middle.x + pan }),
 			ArrowUp: () => (middle = { ...middle, y: middle.y - pan }),
@@ -571,9 +961,28 @@
 		move();
 	}
 
-	let corner = $derived(place({ x: bounds.left, y: bounds.top }));
-	let blur = $derived(Math.max(4, 16 * zoom));
-	let pickedRegion = $derived(regionOf(picked.id));
+	/** Pixels kept between the details and the system they're about. */
+	const DETAILS_MARGIN = 60;
+	let detailsWidth = $state(0);
+	const DOT_KEY = [
+		{ swatch: 'width:11px;height:11px;background:#66ccff', text: 'Has somewhere to land' },
+		{
+			swatch: 'width:6px;height:6px;background:#ffcf8a',
+			text: 'Nowhere to land, in its star’s color'
+		},
+		{ swatch: 'width:10px;height:10px;border:1.5px solid #8fa3b5', text: 'You haven’t been there' },
+		{
+			swatch: 'width:11px;height:11px;background:black;border:2px solid #ffb96b',
+			text: 'Black hole'
+		},
+		{ swatch: 'width:2px;height:16px;rotate:45deg;background:#bfe9ff', text: 'Neutron star' },
+		{
+			swatch: 'width:13px;height:13px;border:1.5px dashed #e58bb8',
+			text: 'What’s left of a supernova'
+		},
+		{ swatch: 'width:13px;height:13px;border:2px solid #7fe3c4', text: 'Cloud you can fly through' }
+	];
+	let reachable = $derived(shown !== current && !!pathBetween(current, shown));
 </script>
 
 {#snippet details(system: StarSystem)}
@@ -582,16 +991,20 @@
 	{@const happening = eventsOf(system)}
 	{@const visiting = roamersOf(system)}
 	{@const playing = pilotsOf(system)}
+	{@const ports = listedIn(system).filter(isPort)}
+	{@const ways = listedIn(system).filter(({ gateway }) => gateway)}
+	{@const others = listedIn(system).filter((object) => !isPort(object) && !object.gateway)}
 	<div
-		class="game-frame absolute! top-2 right-2 z-10 max-h-[calc(100%-4rem)] w-80 max-w-[calc(100%-1rem)] text-sm"
+		class="map-over game-frame absolute! top-2 right-2 z-10 max-h-[calc(100%-4rem)] w-96 max-w-[calc(100%-1rem)] text-sm"
 		role="region"
 		aria-label="{system.name} details"
+		bind:offsetWidth={detailsWidth}
 	>
-		<div class="flex min-h-0 flex-col gap-2 overflow-x-hidden overflow-y-auto p-3">
+		<div class="flex shrink-0 flex-col gap-2 p-3 pb-2">
 			<div class="flex items-start gap-2">
 				<div class="min-w-0 flex-1">
-					<p class="m-0 text-lg leading-tight text-white">{system.name}</p>
-					<p class="m-0 text-orb-subtle">{note(system)}</p>
+					<p class="m-0 text-xl leading-tight text-white">{system.name}</p>
+					<p class="m-0 text-orb-muted">{note(system)}</p>
 				</div>
 				<button
 					class="game-btn-secondary game-btn-small game-btn-icon"
@@ -600,7 +1013,7 @@
 				>
 			</div>
 			{#if region || ruler}
-				<p class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-orb-muted">
+				<p class="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-orb-muted">
 					{#if region}
 						<span class="inline-flex items-center gap-2">
 							<span class="inline-block h-2.5 w-2.5" style:background={toHex(region.color)}></span>
@@ -618,8 +1031,32 @@
 					{/if}
 				</p>
 			{/if}
+			{#if reachable}
+				<div class="flex flex-wrap gap-2">
+					{#if route.at(-1) === system}
+						<button class="game-btn-secondary flex-1" onclick={() => onroute([])}>
+							Clear course
+						</button>
+					{:else}
+						<button class="game-btn-primary flex-1" onclick={() => courseTo(system)}>
+							Set course here
+						</button>
+						{#if route.length && !route.includes(system)}
+							<button
+								class="game-btn-secondary"
+								title="Go here after {route.at(-1)?.name}"
+								onclick={() => addToCourse(system)}>Add stop</button
+							>
+						{/if}
+					{/if}
+				</div>
+			{/if}
+		</div>
+		<div
+			class="flex min-h-0 flex-col gap-2 overflow-x-hidden overflow-y-auto border-t border-border-faint p-3"
+		>
 			{#if region?.hostile}
-				<p class="m-0 text-(--orb-danger)">Nowhere to land, and pirates attack on sight.</p>
+				<p class="m-0 text-(--orb-danger)">Pirates attack on sight here.</p>
 			{/if}
 			{#if hasBlackHole(system) && seen(system)}
 				<p class="m-0 text-(--orb-warning)">
@@ -675,73 +1112,164 @@
 			{#if !seen(system)}
 				<p class="m-0 text-orb-muted">Not explored yet.</p>
 			{:else if !known(system)}
-				<p class="m-0 text-orb-muted">Not visited yet. Your area map shows:</p>
-				<ul class="m-0 flex list-none flex-col gap-1 p-0">
-					{#each listedIn(system) as object (object.id)}
-						<li class="flex gap-2">
-							<span class="flex-1 text-orb-highlight">{object.name}</span>
-							<span class="text-orb-subtle">{kindOf(object)}</span>
-						</li>
-					{:else}
-						<li class="text-orb-muted">Empty space</li>
-					{/each}
-				</ul>
-				{#if portless(system)}
-					<p class="m-0 text-orb-muted">Nowhere to land there.</p>
-				{/if}
+				<p class="m-0 text-orb-muted">
+					Not visited yet, so all you have is what your map shows. {ports.length
+						? ''
+						: 'There’s nowhere to land.'}
+				</p>
+				{@render contents(system, listedIn(system))}
 			{:else}
-				{#if portless(system)}
+				{#if ports.length}
+					{@render services(ports)}
+					<div class="flex items-center justify-between gap-2 border-t border-border-faint pt-2">
+						<p class="game-label m-0">Places to land</p>
+						{#if ports.some((port) => Object.keys(marketOf(port)).length)}
+							<Toggle
+								label="Market prices"
+								kind="switch"
+								checked={showPrices}
+								onchange={setPrices}
+							/>
+						{/if}
+					</div>
+					{#each ports.filter((port) => !nobodyAt(port)) as port (port.id)}
+						{@render landing(system, port)}
+					{/each}
+					{@const lonely = ports.filter(nobodyAt)}
+					{#if lonely.length}
+						<p class="m-0 text-orb-muted">
+							You can also set down on {listed(lonely.map(({ name }) => name))}, but there’s no
+							port.
+						</p>
+					{/if}
+				{:else}
 					<p class="m-0 text-orb-muted">Nowhere to land here.</p>
 				{/if}
-				{#each listedIn(system) as object (object.id)}
-					{@const services = servicesOf(object)}
-					{@const market = prices[object.id]}
-					<section class="flex flex-col gap-1.5 border-t border-border-faint pt-2">
-						<p class="m-0 flex gap-2">
-							<span class="flex-1 text-white">{object.name}</span>
-							<span class="text-orb-subtle">{kindOf(object)}</span>
-						</p>
-						{#if object.gateway}
-							{@const pass = licenseMissing('gates', object.id, [])}
-							<p class="m-0 text-orb-muted">
-								Leads to {leadsTo(object)}.{pass ? ` Takes the ${pass.name}.` : ''}
-							</p>
-						{/if}
-						{#if services.length}
-							<p class="m-0 flex flex-wrap gap-1">
-								{#each services as service (service)}
-									<span class="game-tag">{service}</span>
-								{/each}
-							</p>
-							<p class="m-0 text-orb-subtle">Bar: {barAt(object).name}</p>
-						{/if}
-						{#if services.includes('Trade')}
-							{#if market}
-								<table class="w-full border-collapse">
-									<tbody>
-										{#each market.prices as { good, level, price } (good)}
-											<tr>
-												<td class="py-0.5 text-orb-highlight">{GOODS[good].name}</td>
-												<td class="py-0.5 text-orb-subtle">{LEVELS[level]}</td>
-												<td class="py-0.5 text-right text-orb-highlight tabular-nums">
-													{formatCredits(price)}
-												</td>
-											</tr>
-										{/each}
-									</tbody>
-								</table>
-								<p class="m-0 text-orb-subtle">Prices seen {ago(market.at)}.</p>
-							{:else}
-								<p class="m-0 text-orb-muted">Land here to see its prices.</p>
+				{#if ways.length}
+					<p class="game-label m-0 border-t border-border-faint pt-2">Gates and wormholes</p>
+					{#each ways as way (way.id)}
+						{@const pass = passFor(way)}
+						<div>
+							<p class="m-0 text-white">{way.name}</p>
+							<p class="m-0 text-orb-muted">Leads to {leadsTo(way)}.</p>
+							{#if pass}
+								<p class={['m-0', opens(way) ? 'text-(--game-course)' : 'text-(--orb-warning)']}>
+									{opens(way) ? `Open to you with the ${pass.name}.` : `Takes the ${pass.name}.`}
+								</p>
 							{/if}
-						{/if}
-					</section>
-				{:else}
-					<p class="m-0 text-orb-muted">Empty space</p>
-				{/each}
+						</div>
+					{/each}
+				{/if}
+				{#if others.length}
+					<p class="game-label m-0 border-t border-border-faint pt-2">
+						{ports.length || ways.length ? 'Also here' : 'What’s here'}
+					</p>
+					{@render contents(system, others)}
+				{:else if !ports.length && !ways.length}
+					<p class="m-0 text-orb-muted">Empty space.</p>
+				{/if}
+			{/if}
+			{#if oncodex && (known(system) || live)}
+				<button class="game-btn-secondary game-btn-small self-start" onclick={() => oncodex(system)}
+					>Open in Codex</button
+				>
+			{/if}
+			{#if live && system.reference}
+				<p class="m-0 border-t border-border-faint pt-2 text-orb-subtle">
+					Named after {system.reference}. Only admins see this.
+				</p>
 			{/if}
 		</div>
 	</div>
+{/snippet}
+
+{#snippet contents(system: StarSystem, objects: SystemObject[])}
+	<ul class="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-1.5 p-0">
+		{#each objects as object (object.id)}
+			<li class="min-w-0 leading-tight">
+				<span class="block truncate text-orb-highlight" title={object.name}>{object.name}</span>
+				<span class="text-orb-subtle">{kindOf(object, system)}</span>
+			</li>
+		{:else}
+			<li class="text-orb-muted">Empty space</li>
+		{/each}
+	</ul>
+{/snippet}
+
+{#snippet services(ports: SystemObject[])}
+	<ul class="m-0 grid list-none grid-cols-6 p-0" aria-label="In this system">
+		{#each SERVICES as { place, label } (place)}
+			{@const having = ports.filter((port) => servicesOf(port).some((one) => one.place === place))}
+			<li>
+				<HoverTip
+					class={[
+						'flex flex-col items-center gap-1 text-center leading-tight',
+						having.length ? 'text-white' : 'text-orb-subtle opacity-35'
+					]}
+				>
+					<PlaceIcon {place} class="size-6" />
+					<span
+						>{label}{#if !having.length}<span class="sr-only">, none here</span>{/if}</span
+					>
+					{#snippet tip()}
+						<span class="map-tip">
+							{having.length
+								? having.map(({ name }) => name).join(', ')
+								: `No ${label.toLowerCase()} in this system`}
+						</span>
+					{/snippet}
+				</HoverTip>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
+{#snippet landing(system: StarSystem, port: SystemObject)}
+	{@const offered = servicesOf(port)}
+	{@const market = prices[port.id]}
+	<section class="flex flex-col gap-1.5 pb-1">
+		<div class="flex items-center gap-3">
+			<p class="m-0 min-w-0 flex-1 leading-tight">
+				<span class="block truncate text-white" title={port.name}>{port.name}</span>
+				<span class="text-orb-subtle">
+					{kindOf(port, system)}{isDerelict(port) ? ', being rebuilt' : ''}
+				</span>
+			</p>
+			<span class="flex shrink-0 gap-2 text-orb-highlight">
+				{#each offered as { place, label } (place)}
+					<HoverTip class="flex">
+						<PlaceIcon {place} class="size-4.5" />
+						<span class="sr-only">{label}</span>
+						{#snippet tip()}
+							<span class="map-tip">
+								{label}{place === 'bar' ? `: ${barAt(port).name}` : ''}
+							</span>
+						{/snippet}
+					</HoverTip>
+				{/each}
+			</span>
+		</div>
+		{#if showPrices && offered.some(({ place }) => place === 'trade')}
+			{#if market}
+				<table class="w-full border-collapse bg-black/40">
+					<tbody>
+						{#each market.prices as { good, level, price } (good)}
+							<tr class={LEVELS[level].tone}>
+								<td class="py-0.5 pl-2">{GOODS[good].name}</td>
+								<td class="w-6 py-0.5 text-center text-xs" title={LEVELS[level].name}>
+									{LEVELS[level].mark}<span class="sr-only">{LEVELS[level].name}</span>
+								</td>
+								<td class="py-0.5 pr-2 text-right tabular-nums">{formatCredits(price)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+				<p class="m-0 text-orb-subtle">Prices seen {ago(market.at)}.</p>
+			{:else}
+				<p class="m-0 text-orb-muted">Land here to see its prices.</p>
+			{/if}
+		{/if}
+	</section>
 {/snippet}
 
 {#if live && showLive}
@@ -755,7 +1283,7 @@
 				{@const system = SYSTEMS.find(({ id }) => id === event.system)}
 				{#if system}
 					<button
-						class="game-menu-item flex h-auto! w-full items-center gap-2 py-1! leading-snug"
+						class="game-menu-item flex h-auto! w-full shrink-0 items-center gap-2 py-1! leading-snug"
 						onclick={() => {
 							centerOn(system);
 							showDetails(system);
@@ -772,7 +1300,7 @@
 			<p class="game-label m-0 mt-3 mb-1">Travelling pilots</p>
 			{#each roamers as { roamer, system, next, phase, until, fighting } (roamer.pilot.id)}
 				<button
-					class="game-menu-item flex h-auto! w-full flex-col items-start! py-1! leading-snug"
+					class="game-menu-item flex h-auto! w-full shrink-0 flex-col items-start! py-1! leading-snug"
 					onclick={() => {
 						centerOn(system);
 						showDetails(phase === 'jumping' && next ? next : system);
@@ -795,7 +1323,7 @@
 				{#each pilots as pilot (pilot.id)}
 					{@const system = SYSTEMS.find(({ id }) => id === pilot.at?.system)}
 					<button
-						class="game-menu-item flex h-auto! w-full flex-col items-start! py-1! leading-snug"
+						class="game-menu-item flex h-auto! w-full shrink-0 flex-col items-start! py-1! leading-snug"
 						disabled={!system}
 						onclick={() => {
 							if (!system) return;
@@ -851,267 +1379,67 @@
 		{onwheel}
 		{onkeydown}
 		oncontextmenu={(event) => {
-			if (!(event.target as HTMLElement).closest('button')) openMenu(event, null);
+			if (!(event.target as HTMLElement).closest('button, .map-over')) openMenu(event, null);
 		}}
 	>
 		<canvas
-			bind:this={nebulaCanvas}
-			class={[
-				'pointer-events-none absolute max-w-none transition-opacity duration-700 motion-reduce:transition-none',
-				nebulaReady ? 'opacity-100' : 'opacity-0'
-			]}
-			style:left="{corner.x}px"
-			style:top="{corner.y}px"
-			style:width="{bounds.width * zoom}px"
-			style:height="{bounds.height * zoom}px"
+			bind:this={canvas}
+			class="pointer-events-none absolute inset-0 h-full w-full"
 			aria-hidden="true"
 		></canvas>
 
-		<svg class="pointer-events-none absolute inset-0 block" {width} {height} aria-hidden="true">
-			<defs>
-				{#each SYSTEMS as system (system.id)}
-					<radialGradient id="sky-{system.id}">
-						<stop offset="0" stop-color={toHex(skyTint(system))} stop-opacity="0.3" />
-						<stop offset="1" stop-color={toHex(skyTint(system))} stop-opacity="0" />
-					</radialGradient>
-				{/each}
-				<radialGradient id="map-hole">
-					<stop offset="0.35" stop-color="black" stop-opacity="1" />
-					<stop offset="1" stop-color="black" stop-opacity="0" />
-				</radialGradient>
-				{#each Object.entries(TONES) as [tone, color] (tone)}
-					<radialGradient id="map-event-{tone}">
-						<stop offset="0" style:stop-color={color} stop-opacity="0.8" />
-						<stop offset="0.45" style:stop-color={color} stop-opacity="0.3" />
-						<stop offset="1" style:stop-color={color} stop-opacity="0" />
-					</radialGradient>
-				{/each}
-				<filter id="map-territory" x="-20%" y="-20%" width="140%" height="140%">
-					<feGaussianBlur in="SourceGraphic" stdDeviation={blur} result="soft" />
-					<feColorMatrix
-						in="soft"
-						mode="matrix"
-						values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"
-						result="shape"
-					/>
-					<feComponentTransfer in="shape" result="fill">
-						<feFuncA type="linear" slope="0.14" />
-					</feComponentTransfer>
-					<feMorphology in="shape" operator="erode" radius="1.2" result="inside" />
-					<feComposite in="shape" in2="inside" operator="out" result="edge" />
-					<feComponentTransfer in="edge" result="line">
-						<feFuncA type="linear" slope="0.65" />
-					</feComponentTransfer>
-					<feMerge>
-						<feMergeNode in="fill" />
-						<feMergeNode in="line" />
-					</feMerge>
-				</filter>
-				<mask id="map-fog">
-					<rect {width} {height} fill="white" />
-					{#each SYSTEMS.filter(seen) as system (system.id)}
-						{@const { x, y } = place(system.map)}
-						<circle cx={x} cy={y} r={(known(system) ? 95 : 60) * zoom} fill="url(#map-hole)" />
-					{/each}
-				</mask>
-			</defs>
-
-			{#each STARS as star, i (i)}
-				{@const { x, y } = place(star, STAR_DEPTH)}
-				{#if x > -2 && y > -2 && x < width + 2 && y < height + 2}
-					<circle cx={x} cy={y} r={star.r} fill="white" opacity={star.alpha} />
-				{/if}
-			{/each}
-
-			{#each visible as system (system.id)}
-				{@const { x, y } = place(system.map)}
-				<circle cx={x} cy={y} r={70 * zoom} fill="url(#sky-{system.id})" />
-			{/each}
-
-			{#if mode === 'regions'}
-				{#each regionCenters as { region, members: all } (region.id)}
-					{@const members = all.filter(onMap)}
-					<g filter="url(#map-territory)" fill={toHex(region.color)}>
-						{#each members as system (system.id)}
-							{@const { x, y } = place(system.map)}
-							<circle cx={x} cy={y} r={62 * zoom} />
-						{/each}
-						{#each links.filter(({ from, to }) => members.includes(from) && members.includes(to)) as { from, to } (from.id + to.id)}
-							{@const [a, b] = [place(from.map), place(to.map)]}
-							<line
-								x1={a.x}
-								y1={a.y}
-								x2={b.x}
-								y2={b.y}
-								stroke={toHex(region.color)}
-								stroke-width={50 * zoom}
-							/>
-						{/each}
-					</g>
-				{/each}
-			{/if}
-
-			{#each gates.filter(({ from, to }) => onMap(from) && onMap(to)) as { from, to } (from.id + to.id)}
-				{@const [a, b] = [place(from.map), place(to.map)]}
-				<line
-					x1={a.x}
-					y1={a.y}
-					x2={b.x}
-					y2={b.y}
-					class="stroke-orb-highlight/60"
-					stroke-width="1.5"
-					stroke-dasharray="3 7"
-				/>
-			{/each}
-			{#each links.filter(({ from, to }) => onMap(from) && onMap(to)) as { from, to } (from.id + to.id)}
-				{@const [a, b] = [place(from.map), place(to.map)]}
-				{@const on = isRoute(from, to)}
-				{@const roaming = roamingBetween(from, to)}
-				{#if roaming}
-					<line
-						x1={a.x}
-						y1={a.y}
-						x2={b.x}
-						y2={b.y}
-						class="stroke-(--game-roamer)"
-						stroke-width="8"
-						opacity="0.22"
-					/>
-				{/if}
-				{#if on}
-					<line
-						x1={a.x}
-						y1={a.y}
-						x2={b.x}
-						y2={b.y}
-						class="stroke-(--game-course)"
-						stroke-width="7"
-						opacity="0.18"
-					/>
-				{/if}
-				<line
-					x1={a.x}
-					y1={a.y}
-					x2={b.x}
-					y2={b.y}
-					class={on
-						? 'stroke-(--game-course)'
-						: roaming
-							? 'stroke-(--game-roamer)'
-							: seen(from) || seen(to)
-								? 'stroke-border-strong'
-								: 'stroke-border-faint'}
-					stroke-width={on || roaming ? 2.5 : 1.25}
-				/>
-			{/each}
-
-			{#if mode === 'explored'}
-				<rect {width} {height} fill="black" opacity="0.72" mask="url(#map-fog)" />
-			{/if}
-
-			{#each events as event (event.id)}
-				{@const system = SYSTEMS.find(({ id }) => id === event.system)}
-				{#if system && onMap(system)}
-					{@const { x, y } = place(system.map)}
-					<circle
-						class="map-pulse"
-						cx={x}
-						cy={y}
-						r={Math.max(26, 46 * zoom)}
-						fill="url(#map-event-{EVENT_KINDS[event.kind].tone})"
-					/>
-				{/if}
-			{/each}
-		</svg>
-
-		{#if zoom < 1}
-			{#each MAP_NEBULAE as nebula (nebula.id)}
-				{@const { x, y } = place({ x: nebula.x, y: nebula.y + nebula.radius * 0.75 })}
-				<span
-					class="pointer-events-none absolute -translate-x-1/2 text-sm tracking-[0.3em] whitespace-nowrap text-orb-subtle uppercase"
-					style:left="{x}px"
-					style:top="{y}px">{nebula.name}</span
-				>
-			{/each}
-		{/if}
-		{#if mode === 'regions'}
-			{#each regionCenters.filter( ({ members }) => members.some(onMap) ) as { region, x: rx, y: ry } (region.id)}
-				{@const { x, y } = place({ x: rx, y: ry })}
-				<span
-					class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-lg tracking-[0.25em] whitespace-nowrap uppercase opacity-70"
-					style:left="{x}px"
-					style:top="{y - 34}px"
-					style:color={toHex(region.color)}>{region.name}</span
-				>
-			{/each}
-		{/if}
-
-		{#each visible as system (system.id)}
-			{@const { x, y } = place(system.map)}
-			{@const onRoute = route.includes(system)}
-			{@const color = colorOf(system)}
-			{@const happening = eventsOf(system)}
-			{@const visiting = roamersOf(system)}
-			{@const playing = pilotsOf(system)}
-			{@const fought = foughtIn(system)}
-			{@const mark = visiting.length
-				? fought
-					? 'var(--orb-danger)'
-					: 'var(--game-roamer)'
-				: playing.length
-					? 'var(--game-pilot)'
-					: null}
-			{@const wanted = missionsAt(system)}
-			{@const noteCount = notesOn(system).length}
-			{@const fogged = mode === 'explored' && !seen(system)}
-			{#if x > -60 && y > -40 && x < width + 160 && y < height + 40}
+		<div
+			class="absolute top-0 left-0 will-change-transform"
+			style:transform="translate({-corner.left}px, {-corner.top}px)"
+		>
+			{#each visible.filter((system) => arrived(system.id) && drawn(system)) as system (system.id)}
+				{@const onRoute = route.includes(system)}
+				{@const happening = eventsOf(system)}
+				{@const visiting = roamersOf(system)}
+				{@const playing = pilotsOf(system)}
+				{@const fought = foughtIn(system)}
+				{@const mark = visiting.length
+					? fought
+						? 'var(--orb-danger)'
+						: 'var(--game-roamer)'
+					: playing.length
+						? 'var(--game-pilot)'
+						: null}
+				{@const wanted = missionsAt(system)}
+				{@const hasNote = notesOn(system).length > 0}
+				{@const close = zoom >= PORT_NAMES_FROM}
 				<button
 					class="map-node absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent p-0 shadow-none"
-					style:left="{x}px"
-					style:top="{y}px"
-					aria-pressed={onRoute}
-					aria-label="{system.name}{system === current ? ', you are here' : ''}{payersIn(system)
-						.length
-						? ', pays you tribute'
+					style:left="{system.map.x * zoom}px"
+					style:top="{system.map.y * zoom}px"
+					aria-pressed={system === shown}
+					aria-label="{system.name}{system === current ? ', you are here' : ''}{onRoute
+						? ', on your course'
+						: ''}{payersIn(system).length ? ', pays you tribute' : ''}{hasNote
+						? ', in your notes'
 						: ''}"
-					onclick={() => {
-						showDetails(system);
-						pick(system);
-					}}
+					onclick={() => showDetails(system)}
 					oncontextmenu={(event) => openMenu(event, system)}
 				>
-					<span
-						class={[
-							'block rounded-full border-2',
-							system === current ? 'h-4 w-4' : 'h-3 w-3',
-							fought ? 'map-fight' : fogged && 'opacity-40'
-						]}
-						style:border-color={mark
-							? mark
-							: onRoute
-								? 'var(--game-course)'
-								: seen(system)
-									? color
-									: 'var(--orb-muted)'}
-						style:background={mark
-							? mark
-							: onRoute
-								? 'var(--game-course)'
-								: known(system)
-									? color
-									: seen(system)
-										? `color-mix(in srgb, ${color} 35%, transparent)`
-										: 'transparent'}
-						style:box-shadow={mark
-							? `0 0 12px ${mark}`
-							: known(system) && color !== 'white'
-								? `0 0 10px ${color}`
-								: 'none'}
-					></span>
+					{#each happening as event (event.id)}
+						<span
+							class="map-event map-pulse absolute rounded-full"
+							style:color={toneOf(event)}
+							style:width="{Math.max(52, 92 * zoom)}px"
+							style:height="{Math.max(52, 92 * zoom)}px"
+						></span>
+					{/each}
+					{#if mark}
+						<span
+							class={['block h-3 w-3 rounded-full', fought && 'map-fight']}
+							style:background={mark}
+							style:box-shadow="0 0 12px {mark}"
+						></span>
+					{/if}
 					{#if system === current}
 						<span class="absolute h-7 w-7 rounded-full border border-white/80"></span>
 					{/if}
-					{#if system === picked}
+					{#if system === shown}
 						<span class="map-brackets absolute inset-0" aria-hidden="true"></span>
 					{/if}
 					{#if wanted.length}
@@ -1122,88 +1450,125 @@
 					{/if}
 					{#if route.length > 1 && onRoute}
 						<span
-							class="absolute -top-1.5 -right-1 text-sm text-(--game-course) tabular-nums"
+							class="absolute -right-1 -bottom-1.5 text-sm text-(--game-course) tabular-nums"
 							aria-hidden="true"
 						>
 							{route.indexOf(system) + 1}
 						</span>
 					{/if}
-					{#if zoom >= NAMES_FROM || system === current || system === picked || onRoute || happening.length || visiting.length || playing.length || wanted.length || noteCount}
+					{#if fought || hasNote || (close && (happening.length || visiting.length || playing.length || wanted.length))}
 						<span
-							class={[
-								'absolute top-1/2 left-full -ml-1 flex -translate-y-1/2 flex-col items-start text-left text-sm leading-tight tracking-wider whitespace-nowrap',
-								fogged && !fought && 'opacity-40'
-							]}
+							class="map-beside absolute top-1/2 left-full -ml-1 flex -translate-y-1/2 flex-col items-start text-left text-sm leading-tight tracking-wider whitespace-nowrap"
 						>
-							<span
-								class={[
-									'uppercase',
-									system === picked
-										? 'text-white'
-										: seen(system)
-											? 'text-orb-highlight'
-											: 'text-orb-muted'
-								]}
-							>
-								{system.name}
-							</span>
-							{#each happening as event (event.id)}
-								<span style:color={toneOf(event)}>{EVENT_KINDS[event.kind].name}</span>
-							{/each}
-							{#each visiting as { roamer, fighting } (roamer.pilot.id)}
+							{#if close}
+								{#each happening as event (event.id)}
+									<span style:color={toneOf(event)}>{EVENT_KINDS[event.kind].name}</span>
+								{/each}
+							{/if}
+							{#each visiting.filter(({ fighting }) => fighting || close) as { roamer, fighting } (roamer.pilot.id)}
 								<span class={fighting ? 'map-fight' : 'text-(--game-roamer)'}
 									>★ {roamer.pilot.name}{fighting ? ', in a fight' : ''}</span
 								>
 							{/each}
-							{#each playing as pilot (pilot.id)}
-								<span class="text-(--game-pilot)">★ {pilot.name}</span>
-							{/each}
-							{#each wanted as { mission } (mission.id)}
-								<span class="text-(--game-mission)">{mission.title}</span>
-							{/each}
-							{#if noteCount}
-								<span class="text-white">✎ {noteCount === 1 ? '1 note' : `${noteCount} notes`}</span
-								>
+							{#if close}
+								{#each playing as pilot (pilot.id)}
+									<span class="text-(--game-pilot)">★ {pilot.name}</span>
+								{/each}
+								{#each wanted as { mission } (mission.id)}
+									<span class="text-(--game-mission)">{mission.title}</span>
+								{/each}
+							{/if}
+							{#if hasNote}
+								<span class="text-white">✎</span>
 							{/if}
 						</span>
 					{/if}
 				</button>
+			{/each}
+
+			{#each jumping as one (one.roamer.pilot.id)}
+				{@const at = inFlight(one)}
+				<span
+					class="pointer-events-none absolute flex -translate-x-1.5 -translate-y-1/2 items-center gap-2 text-sm tracking-wider whitespace-nowrap text-(--game-roamer)"
+					style:left="{at.x}px"
+					style:top="{at.y}px"
+					aria-hidden="true"
+				>
+					<span class="map-flyer block h-3 w-3 rounded-full bg-(--game-roamer)"></span>
+					★ {one.roamer.pilot.name}
+				</span>
+			{/each}
+		</div>
+
+		<div class="map-over absolute top-2 left-2 z-10 w-64 max-w-[calc(100%-1rem)] text-sm">
+			<input
+				bind:this={searchField}
+				bind:value={search}
+				class="game-field w-full"
+				type="search"
+				placeholder="Search the map"
+				aria-label="Search the map for a system, a place or a service"
+				aria-controls="map-matches"
+				autocomplete="off"
+				spellcheck="false"
+				oninput={() => (picking = 0)}
+				onkeydown={onSearchKey}
+			/>
+			{#if matches.length}
+				<div
+					bind:this={searchList}
+					id="map-matches"
+					class="flex max-h-80 flex-col overflow-y-auto border border-t-0 border-border-faint"
+				>
+					{#each matches as match, i (i)}
+						{@const jumps = jumpsTo.get(match.system)!}
+						<button
+							class={[
+								'game-menu-item flex h-auto! w-full shrink-0 items-center gap-2 py-1! leading-snug',
+								i === picking && 'map-picking'
+							]}
+							onpointermove={() => (picking = i)}
+							onclick={() => goTo(match.system)}
+						>
+							<span class="min-w-0 flex-1 text-sm">
+								<span class="block truncate">{match.name}</span>
+								<span class="block truncate text-orb-subtle">{match.about}</span>
+							</span>
+							<span class="text-sm text-orb-subtle">
+								{jumps === 0 ? 'Here' : Number.isFinite(jumps) ? inJumps(jumps) : 'No way there'}
+							</span>
+						</button>
+					{/each}
+				</div>
+			{:else if search.trim()}
+				<p id="map-matches" class="m-0 px-3 py-2 text-orb-muted">Nothing like that on your map.</p>
 			{/if}
-		{/each}
+		</div>
 
-		{#each jumping as one (one.roamer.pilot.id)}
-			{@const at = inFlight(one)}
-			<span
-				class="pointer-events-none absolute flex -translate-x-1.5 -translate-y-1/2 items-center gap-2 text-sm tracking-wider whitespace-nowrap text-(--game-roamer)"
-				style:left="{at.x}px"
-				style:top="{at.y}px"
-				aria-hidden="true"
+		{#if fights.length}
+			<div
+				class="absolute bottom-12 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 sm:bottom-2"
 			>
-				<span class="map-flyer block h-3 w-3 rounded-full bg-(--game-roamer)"></span>
-				★ {one.roamer.pilot.name}
-			</span>
-		{/each}
+				{#each fights as { roamer, system } (roamer.pilot.id)}
+					<button
+						class="map-over game-btn-secondary game-btn-small whitespace-nowrap normal-case!"
+						onclick={() => goTo(system)}
+					>
+						<span class="map-fight">★</span>
+						<span class="text-(--orb-danger)">
+							{roamer.pilot.name} is under attack in {system.name}
+						</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
 
-		{#if mode === 'regions' || mode === 'factions'}
-			<div class="game-frame absolute! bottom-2 left-2 z-10 max-h-[45%] w-72 text-sm">
+		{#if keyOpen}
+			<div
+				class="map-over game-frame absolute! bottom-12 left-2 z-10 max-h-[calc(100%-6.5rem)] w-72 text-sm"
+			>
 				<div class="flex min-h-0 flex-col overflow-x-hidden overflow-y-auto p-3">
-					{#if mode === 'regions'}
-						<p class="game-label m-0 mb-1 shrink-0">Regions</p>
-						{#each REGIONS as region (region.id)}
-							{@const home = regionCenters.find((one) => one.region === region)}
-							<button
-								class="game-menu-item flex h-auto! w-full shrink-0 items-center gap-2 py-1! leading-snug"
-								onclick={() => home && (middle = { x: home.x, y: home.y })}
-							>
-								<span
-									class="inline-block h-2.5 w-2.5 shrink-0"
-									style:background={toHex(region.color)}
-								></span>
-								<span class="flex-1">{region.name}</span>
-								<span class="text-orb-subtle">{KIND_NAMES[region.kind]}</span>
-							</button>
-						{/each}
-					{:else}
+					{#if mode === 'factions'}
 						<p class="game-label m-0 mb-1 shrink-0">Factions</p>
 						{#each RULERS as ruler (ruler ?? 'none')}
 							<p class="m-0 flex shrink-0 items-center gap-2 py-1 leading-snug">
@@ -1212,15 +1577,72 @@
 									style:background={factionColor(ruler)}
 								></span>
 								<span class="flex-1">{ruler ? FACTIONS[ruler].name : 'Independent'}</span>
-								<span class="text-orb-subtle tabular-nums"
-									>{SYSTEMS.filter((system) => factionOf(system) === ruler).length}</span
-								>
+							</p>
+						{/each}
+					{:else}
+						<p class="game-label m-0 mb-1 shrink-0">Regions</p>
+						{#each NAMED_REGIONS as region (region.id)}
+							{@const members = membersOf(region)}
+							<button
+								class="game-menu-item flex h-auto! w-full shrink-0 items-center gap-2 px-0! py-1! leading-snug"
+								disabled={!members.length}
+								title={members.length ? region.description : 'Not on your map yet'}
+								onclick={() => show(members, ZOOM.start)}
+							>
+								<span
+									class="inline-block h-2.5 w-2.5 shrink-0"
+									style:background={toHex(region.color)}
+								></span>
+								<span class="flex-1 text-sm">
+									{region.name}
+									<span class="block text-orb-subtle">{KIND_NAMES[region.kind]}</span>
+								</span>
+							</button>
+						{/each}
+					{/if}
+					{#if networksShown.length}
+						<p class="game-label m-0 mt-3 mb-1 shrink-0">Gates and wormholes</p>
+						{#each networksShown as { id, name, color, end } (id)}
+							{@const pass = passFor(end)}
+							<p class="m-0 flex shrink-0 items-center gap-2 py-1 leading-snug">
+								<span
+									class="w-8 shrink-0 border-t-3 border-dotted"
+									style:border-color={color}
+									style:opacity={opens(end) ? 1 : 0.5}
+								></span>
+								<span class="flex-1">
+									{name}
+									<span class="block text-orb-subtle">
+										{id === 'adrift'
+											? 'Come out somewhere else every time'
+											: !pass
+												? 'Open to everyone'
+												: opens(end)
+													? `You have the ${pass.name}`
+													: `Need the ${pass.name}`}
+									</span>
+								</span>
 							</p>
 						{/each}
 					{/if}
+					<p class="game-label m-0 mt-3 mb-1 shrink-0">Systems</p>
+					{#each DOT_KEY as { swatch, text } (text)}
+						<p class="m-0 flex shrink-0 items-center gap-2 py-1 leading-snug">
+							<span class="flex w-8 shrink-0 justify-center"
+								><span class="block rounded-full" style={swatch}></span></span
+							>
+							{text}
+						</p>
+					{/each}
 				</div>
 			</div>
 		{/if}
+
+		<button
+			class="game-btn-secondary game-btn-small absolute! bottom-2 left-2 z-10"
+			aria-expanded={keyOpen}
+			onclick={() => (keyOpen = !keyOpen)}>{keyOpen ? 'Close key' : 'Key'}</button
+		>
 
 		{#if detailsOpen}
 			{@render details(shown)}
@@ -1241,7 +1663,7 @@
 				class="game-btn-secondary game-btn-small game-btn-icon"
 				aria-label="Show all"
 				title="Show all"
-				onclick={showAll}>⤢</button
+				onclick={() => show(visible)}>⤢</button
 			>
 			<button
 				class="game-btn-secondary game-btn-small game-btn-icon"
@@ -1257,20 +1679,16 @@
 	</div>
 
 	{#snippet status()}
-		<p class="m-0 flex flex-wrap items-center gap-x-2 text-lg text-white">
-			{picked.name}
-			<span class="text-orb-subtle">· {note(picked)}</span>
-			{#if pickedRegion}
-				<span class="inline-flex items-center gap-2 text-base text-orb-muted">
-					<span class="inline-block h-2.5 w-2.5" style:background={toHex(pickedRegion.color)}
-					></span>
-					{pickedRegion.name}
-				</span>
+		<p class="m-0 text-lg text-white">
+			{#if route.length}
+				Course to {route.at(-1)?.name}
+				<span class="text-orb-muted">· {inJumps(route.length)}</span>
+			{:else}
+				<span class="text-orb-muted">No course set</span>
 			{/if}
 		</p>
 		<p class="m-0 hidden text-orb-subtle sm:block">
-			Click systems to plot a course. Drag, scroll and right-click for more. Dotted lines are
-			gateways.
+			Click a system to see what’s there. Drag to move, scroll to zoom, right-click for more.
 		</p>
 	{/snippet}
 	{#snippet actions()}
@@ -1300,6 +1718,39 @@
 			linear-gradient(white, white) bottom left / 2px var(--size) no-repeat,
 			linear-gradient(white, white) bottom right / var(--size) 2px no-repeat,
 			linear-gradient(white, white) bottom right / 2px var(--size) no-repeat;
+	}
+
+	/* The names on the map are too bright to read through. */
+	.map-over {
+		background: rgb(2 7 14 / 0.97);
+	}
+
+	.map-picking {
+		background: var(--game-lit-strong);
+		color: white;
+	}
+
+	.map-event {
+		background: radial-gradient(
+			closest-side,
+			color-mix(in srgb, currentcolor 80%, transparent),
+			color-mix(in srgb, currentcolor 30%, transparent) 45%,
+			transparent
+		);
+	}
+
+	.map-beside {
+		text-shadow:
+			0 0 4px black,
+			0 0 4px black;
+	}
+
+	.map-tip {
+		display: block;
+		border: 1px solid var(--orb-border);
+		background: rgb(2 7 14 / 0.96);
+		padding: 0.25rem 0.625rem;
+		font-size: 0.875rem;
 	}
 
 	.map-flyer {

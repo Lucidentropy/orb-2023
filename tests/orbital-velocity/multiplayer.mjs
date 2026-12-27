@@ -495,7 +495,7 @@ describe('Orbital Velocity room', () => {
 		update(guest, { system: null, jumping: true, x: 3000 });
 		assert.equal(snapshot(guest), undefined);
 		update(guest, { system: null, jumping: true, x: 3000 });
-		update(guest, { system: 'ember' });
+		update(guest, { system: 'crown' });
 		assert.equal(snapshot(guest), undefined);
 		update(guest, { system: null, jumping: true, x: 3000 });
 		update(guest, { system: 'ashfall' });

@@ -2005,13 +2005,15 @@ export type OutfitId =
 	| 'boarding-crew'
 	| 'hold-extension'
 	| 'cloak-relay'
-	| 'charts-white'
-	| 'charts-blue'
-	| 'charts-gold'
-	| 'charts-red'
-	| 'charts-teal'
-	| 'charts-green'
-	| 'charts-rose'
+	| 'map-inner'
+	| 'map-hallam-reach'
+	| 'map-cordon'
+	| 'map-array'
+	| 'map-orchard'
+	| 'map-shoals'
+	| 'map-free'
+	| 'map-gutter'
+	| 'map-border'
 	| 'cargo-scanner'
 	| 'contraband-scanner'
 	| 'flare-launcher'
@@ -2051,8 +2053,8 @@ export interface OutfitEffects {
 	jumpTime?: number;
 	/** How many jumps away the map fills systems in without the player having been there. */
 	charts?: number;
-	/** The factions whose whole space the map fills in. */
-	chartsOf?: FactionId[];
+	/** The regions it has a map of, which shows more than an area map does, but only there. */
+	zoneMaps?: string[];
 	/** Share added to the ship's upgrade space, where 0.1 is 10% more. */
 	space?: number;
 	/** Tons added to the hold. */
@@ -2160,6 +2162,8 @@ export interface Outfit {
 	sizeClass?: SizeClassId;
 	/** Factions whose patrols fine a pilot they find carrying it. */
 	illegal?: FactionId[];
+	/** The only places that sell it, by region or by who runs them, and the standing it takes. Always in stock there. */
+	soldBy?: { region?: string; faction?: FactionId; standing?: number };
 	/** Never sold at an outfitter or found aboard a ship. */
 	notSold?: boolean;
 	effects: OutfitEffects;
@@ -2173,7 +2177,10 @@ export type LicenseId =
 	| 'capital-ships'
 	| 'caravan'
 	| 'mail-corps'
-	| 'gutter-pass';
+	| 'gutter-pass'
+	| 'freight-license'
+	| 'navy-commission'
+	| 'research-pass';
 
 export interface License {
 	name: string;
@@ -2904,7 +2911,9 @@ export type TradeGoodId =
 	| 'medical'
 	| 'luxuries'
 	| 'arms'
-	| 'stims';
+	| 'stims'
+	| 'seed'
+	| 'relics';
 
 /** Goods that need the same kind of hold. */
 export type CargoGroupId =
@@ -3249,11 +3258,10 @@ export interface ShipClass {
 	/** Where it sits on the way up from the starting ship, which is 1. */
 	tier: number;
 	description: string;
-	/**
-	 * The role it's designed for, in a few words, or for special ships what inspired them. Only admins
-	 * see it in the game, but it's on the Ships poster.
-	 */
+	/** The role it's designed for, in a few words. Only admins see it in the game, but it's on the Ships poster. */
 	purpose?: string;
+	/** What inspired it, such as “Planet Express from Futurama”. Like `purpose`, only admins see it. */
+	reference?: string;
 	/** How long it really is, in meters, from `shipMeters.ts`. `stats.length` is how big it's drawn. */
 	meters: number;
 	stats: ShipStats;
@@ -3750,6 +3758,8 @@ export interface ObjectOrbit {
 	angle: number;
 }
 
+export type MarketSize = 'big' | 'small' | 'none';
+
 /** What every object in a system has, whatever its kind. */
 interface SystemObjectBase {
 	/** Unique across all systems, so saved data can refer to it. Don't change it once it's in use. */
@@ -3764,6 +3774,16 @@ interface SystemObjectBase {
 	outfitter: boolean;
 	/** Players who land here can read their mail. */
 	postOffice: boolean;
+	/** Nobody's around, so there's no bar and no mission board. */
+	quiet?: boolean;
+	/** How much it trades: many goods, a few that suit the kind of place it is, or none. Many if left out. */
+	market?: MarketSize;
+	/** Contraband this port has for sale on top of what its kind of place sells. */
+	sells?: TradeGoodId[];
+	/** Who runs it, where that isn't whoever runs the system. */
+	faction?: FactionId;
+	/** What its name comes from, such as “Caladan from Dune”. Only admins see it. */
+	reference?: string;
 	/**
 	 * The standing a pilot needs with whoever runs it to land, like the MinStatus of EV's `spöb`.
 	 * Left out, it only turns away pilots that faction has down as hostile.
@@ -3804,7 +3824,15 @@ export interface Gateway {
 /** The properties every kind of object shares, which can be edited in the game. */
 export type ObjectProps = Omit<
 	SystemObjectBase,
-	'id' | 'orbit' | 'gateway' | 'gates' | 'adrift' | 'standing' | 'turn'
+	| 'id'
+	| 'orbit'
+	| 'gateway'
+	| 'gates'
+	| 'adrift'
+	| 'standing'
+	| 'turn'
+	| 'sells'
+	| 'faction'
 >;
 
 export interface Planet extends SystemObjectBase, PlanetLook {
@@ -4104,6 +4132,8 @@ export interface StarSystem {
 	links: string[];
 	/** Who runs it, which the map's Factions view shows. Its region's if left out, and nobody's if that has none. */
 	faction?: FactionId;
+	/** What its name comes from, such as “Hoth from Star Wars”. Only admins see it. */
+	reference?: string;
 	/** Planets, stations and so on, usually 0 to 6, drawn in this order. Ships start near the first they can land on. */
 	objects: SystemObject[];
 	light: SystemLight;
@@ -4410,7 +4440,16 @@ export interface WhalePose {
 }
 
 /** What sort of place a region is, which decides its usual traffic. */
-export type RegionKind = 'core' | 'maker' | 'military' | 'lawless' | 'frontier';
+export type RegionKind =
+	| 'core'
+	| 'maker'
+	| 'military'
+	| 'lawless'
+	| 'frontier'
+	| 'science'
+	| 'farm'
+	| 'free'
+	| 'border';
 
 /** A stretch of the map with its own owners and traffic, like a government's space in EV Nova. */
 export interface MapRegion {
@@ -4450,6 +4489,12 @@ export interface MapNebula {
 	/** Brightest at 1. */
 	color: LinearColor;
 	accent: LinearColor;
+}
+
+/** A stretch of the map with one kind of rock. Systems inside it have that kind unless they set their own. */
+export interface RockZone extends Pick<MapNebula, 'id' | 'name' | 'x' | 'y' | 'radius' | 'stretch' | 'angle'> {
+	rocks: AsteroidSetupId;
+	color: LinearColor;
 }
 
 export type SystemEventId =

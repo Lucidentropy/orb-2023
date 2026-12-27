@@ -1,5 +1,6 @@
 import type { Gateway, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { ASHFALL_SYSTEM } from './ashfall';
+import { CHARTED_SYSTEMS } from './newSystems';
 import { HOME_SYSTEM } from './home';
 import { laidOut } from './layout';
 import { OUTER_SYSTEMS } from './outer';
@@ -12,8 +13,11 @@ export const SYSTEMS: StarSystem[] = laidOut([
 	ASHFALL_SYSTEM,
 	SOL_SYSTEM,
 	...RANDOM_SYSTEMS,
-	...OUTER_SYSTEMS
+	...OUTER_SYSTEMS,
+	...CHARTED_SYSTEMS
 ]);
+
+const byId = new Map(SYSTEMS.map((system) => [system.id, system]));
 
 export const STARTING_SYSTEM = HOME_SYSTEM;
 
@@ -44,7 +48,7 @@ export const apartWith = (port: SystemObject): StarSystem | null =>
 	apart?.objects.some(({ id }) => id === port.id) ? apart : null;
 
 export function findSystem(id: unknown): StarSystem | null {
-	return SYSTEMS.find((system) => system.id === id) ?? (apart?.id === id ? apart : null);
+	return byId.get(id as string) ?? (apart?.id === id ? apart : null);
 }
 
 /** The systems to jump through to get from one to another, with the fewest jumps. Null if there's no way. */

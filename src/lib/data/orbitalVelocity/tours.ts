@@ -87,6 +87,9 @@ const REMARKS: Record<SightKind, string[]> = {
 	world: ['“That’s nice. We have one of those at home.”', '“Look, clouds!”']
 };
 
+/** Sights people travel for by name. */
+const FAMOUS: Record<string, number> = { 'edge6-1': 12 };
+
 /** What kind of sight something is, or null if nobody would pay to see it. */
 export function sightKind(object: SystemObject | null | undefined): SightKind | null {
 	if (!object || object.untargetable) return null;
@@ -100,7 +103,7 @@ export function sightKind(object: SystemObject | null | undefined): SightKind | 
 
 export const appealOf = (object: SystemObject): number => {
 	const kind = sightKind(object);
-	return kind ? APPEAL[kind] : 0;
+	return kind ? (FAMOUS[object.id] ?? APPEAL[kind]) : 0;
 };
 
 /** What passengers might say about a sight. */

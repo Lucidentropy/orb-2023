@@ -4,6 +4,7 @@ import { placeStation } from '../stations';
 import crown from './crown.json';
 import ember from './ember.json';
 import { generateSystem } from './generate';
+import { onMap } from './gates';
 import lantern from './lantern.json';
 import quillon from './quillon.json';
 import tidewrack from './tidewrack.json';
@@ -11,33 +12,23 @@ import tidewrack from './tidewrack.json';
 /** Systems that are mostly made up from a seed. Their files only have what was edited in the game. */
 export const RANDOM_SYSTEMS: StarSystem[] = [
 	generateSystem(
-		{
+		onMap({
 			id: 'tidewrack',
-			faction: 'rose',
 			traffic: { factions: { rose: 2, white: 1, gold: 1 } },
-			name: 'Tidewrack',
-			map: { x: 100, y: 80 },
-			links: ['home', 'ashfall', 'lantern', 'redeye'],
 			seed: 12,
 			planets: [3, 5],
 			stations: [1, 2],
-			asteroids: 'dense',
 			rocks: 'thick'
-		},
+		}),
 		tidewrack
 	),
 	generateSystem(
-		{
+		onMap({
 			id: 'quillon',
-			faction: 'green',
 			traffic: { factions: { green: 3, gold: 1, white: 1 } },
-			name: 'Quillon',
-			map: { x: -105, y: 85 },
-			links: ['home', 'sol', 'ember', 'rivet'],
 			seed: 31,
 			planets: [2, 4],
 			stations: [1, 3],
-			asteroids: 'few',
 			rocks: 'distant',
 			extras: [
 				placePhenomenon('quillon-wormhole', {
@@ -50,21 +41,16 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 					look: { phenomenon: 'wormhole' }
 				})
 			]
-		},
+		}),
 		quillon
 	),
 	generateSystem(
-		{
+		onMap({
 			id: 'ember',
-			faction: 'green',
 			traffic: { factions: { green: 3, gold: 1, white: 1 } },
-			name: 'Low Ember',
-			map: { x: -20, y: 170 },
-			links: ['quillon', 'shoal'],
 			seed: 8,
 			planets: [1, 3],
 			stations: [1, 1],
-			asteroids: 'some',
 			rocks: 'coal',
 			extras: [
 				placePhenomenon('ember-comet', {
@@ -77,21 +63,16 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 					look: { phenomenon: 'comet' }
 				})
 			]
-		},
+		}),
 		ember
 	),
 	generateSystem(
-		{
+		onMap({
 			id: 'lantern',
-			faction: 'rose',
 			traffic: { factions: { rose: 2, white: 1, gold: 1 } },
-			name: 'Lantern',
-			map: { x: 235, y: 15 },
-			links: ['tidewrack', 'ashfall', 'skint'],
 			seed: 5,
 			planets: [2, 3],
 			stations: [1, 1],
-			asteroids: 'some',
 			rocks: 'passing',
 			middle: placePhenomenon('lantern-star', {
 				name: 'Lantern',
@@ -112,11 +93,11 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 					look: { phenomenon: 'remnant' }
 				})
 			]
-		},
+		}),
 		lantern
 	),
 	generateSystem(
-		{
+		onMap({
 			id: 'crown',
 			traffic: {
 				most: 12,
@@ -125,13 +106,9 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 				factions: { blue: 3, white: 2 },
 				groups: { 'military-patrols': 5, explorers: 0.5 }
 			},
-			name: 'Hollow Crown',
-			map: { x: 245, y: -150 },
-			links: ['ashfall', 'sentry'],
 			seed: 17,
 			planets: [1, 2],
 			stations: [0, 0],
-			asteroids: 'many',
 			rocks: 'distant',
 			middle: placePhenomenon('crown-hole', {
 				name: 'Hollow Crown',
@@ -169,7 +146,7 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 					look: { phenomenon: 'wormhole' }
 				})
 			]
-		},
+		}),
 		crown
 	)
 ];

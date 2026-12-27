@@ -1,13 +1,17 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { CodexEntry } from '$lib/data/orbitalVelocity/codex';
+	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { REGIONS } from '$lib/data/orbitalVelocity/regions';
 	import { findSystem, STARTING_SYSTEM, SYSTEMS } from '$lib/data/orbitalVelocity/systems';
+	import { charted, type SystemEdit } from '$lib/data/orbitalVelocity/systems/galaxy';
 	import {
 		ASTEROID_AMOUNTS,
 		SYSTEM_LAYOUT,
 		type AddedSystem,
 		type SystemLayout
 	} from '$lib/data/orbitalVelocity/systems/layout';
+	import { toHex } from '$lib/orbitalVelocity/colors';
 	import type { StarSystem } from '$lib/types/orbitalVelocity';
 	import LightEditor from './LightEditor.svelte';
 	import TrafficEditor from './TrafficEditor.svelte';
@@ -15,6 +19,10 @@
 
 	/** Map units kept around the systems, with room for their names. */
 	const PADDING = 45;
+	/** Above this many map units across, only the picked system and those it links to are named. */
+	const NAMES_FROM = 1800;
+	/** How many systems it isn't linked to are listed with a system, the nearest first. */
+	const NEARBY = 14;
 
 	interface Props {
 		/** Shows every system, with the controls for changing the map. */
@@ -30,20 +38,16 @@
 
 	let { admin, current, explored, start, entries, onrelease }: Props = $props();
 
-	interface Node {
-		id: string;
-		name: string;
-		map: { x: number; y: number };
-		links: string[];
-	}
+	type Node = Required<Pick<SystemEdit, 'name' | 'map' | 'links'>> &
+		Pick<SystemEdit, 'region' | 'faction' | 'reference' | 'rocks'> & { id: string };
 
-	const copy = ({ id, name, map, links }: Node): Node => ({
-		id,
-		name,
-		map: { ...map },
-		links: [...links]
-	});
-	let nodes = $state(SYSTEMS.map(copy));
+	const nodeOf = ({ id, name, map, links, faction, reference }: StarSystem): Node => {
+		const recipe = SYSTEM_LAYOUT.added.find((one) => one.id === id);
+		const region = (charted(id) ?? recipe)?.region;
+		const rocks = charted(id)?.rocks;
+		return { id, name, map: { ...map }, links: [...links], region, faction, reference, rocks };
+	};
+	let nodes = $state(SYSTEMS.map(nodeOf));
 	let recipes = $state<Record<string, AddedSystem>>(
 		Object.fromEntries(SYSTEM_LAYOUT.added.map((recipe) => [recipe.id, structuredClone(recipe)]))
 	);
@@ -76,6 +80,24 @@
 	const node = $derived(shown[index]);
 	const entry = $derived(entries.find(({ id }) => id === node?.id));
 	const byId = $derived(new Map(nodes.map((one) => [one.id, one])));
+	/** The systems it's linked to, then the nearest others. */
+	const neighbors = $derived.by(() => {
+		if (!node) return [];
+		const far = ({ map }: Node) => Math.hypot(map.x - node.map.x, map.y - node.map.y);
+		const others = nodes.filter(({ id }) => id !== node.id).sort((a, b) => far(a) - far(b));
+		const linked = others.filter(({ id }) => node.links.includes(id));
+		return [...linked, ...others.filter((one) => !linked.includes(one)).slice(0, NEARBY)];
+	});
+	const colorOf = ({ region }: Node) => {
+		const known = REGIONS.find(({ id }) => id === region);
+		return known && toHex(known.color);
+	};
+	/** Where the names of a system's planets and stations come from. */
+	const sources = $derived(
+		(charted(node?.id ?? '')?.worlds ?? []).flatMap(({ name, reference }) =>
+			reference ? [{ name, reference }] : []
+		)
+	);
 	/** Each pair once, though both ends list the link. */
 	const lines = $derived(
 		shown.flatMap((from, i) =>
@@ -208,7 +230,7 @@
 		const map = { x: Math.round(frame.x + frame.w / 2), y: Math.round(frame.y + frame.h / 2) };
 		const links = node ? [node.id] : [];
 		if (node) node.links = [...node.links, id];
-		nodes.push({ id, name: `New system ${count}`, map, links: [...links] });
+		nodes.push({ id, name: `New system ${count}`, map, links: [...links], region: node?.region });
 		recipes[id] = {
 			id,
 			name: `New system ${count}`,
@@ -231,24 +253,30 @@
 		pick(current.id);
 	}
 
+	const textOf = ({ links, reference, ...node }: Node) =>
+		JSON.stringify([
+			...[node.id, node.name, node.map.x, node.map.y, node.region, node.faction, node.rocks],
+			[...links].sort(),
+			reference || undefined
+		]);
+
 	/** What changed from the systems as they're defined in code, kept alongside the earlier changes. */
 	function layout(): SystemLayout {
 		const edits = { ...SYSTEM_LAYOUT.edits };
 		for (const id of removed) delete edits[id];
-		for (const { id, name, map, links } of nodes) {
+		for (const { id, ...edit } of nodes) {
 			if (recipes[id]) continue;
 			const was = findSystem(id);
-			const same =
-				was &&
-				was.name === name &&
-				was.map.x === map.x &&
-				was.map.y === map.y &&
-				[...was.links].sort().join() === [...links].sort().join();
-			if (!same) edits[id] = { name, map, links };
+			const same = was && textOf(nodeOf(was)) === textOf({ id, ...edit });
+			if (!same) edits[id] = { ...edit, reference: edit.reference?.trim() || undefined };
 		}
 		const added = Object.values(recipes).map((recipe) => {
-			const { name, map, links } = byId.get(recipe.id)!;
-			return { ...recipe, name, map, links };
+			const { name, map, links, region, faction, reference } = byId.get(recipe.id)!;
+			return {
+				...recipe,
+				...{ name, map, links, region, faction },
+				reference: reference?.trim() || undefined
+			};
 		});
 		return { edits, added, removed };
 	}
@@ -331,6 +359,7 @@
 						cy={one.map.y}
 						r={unit * (one.id === picked ? 7 : 5)}
 						class={one.id === picked ? 'fill-white' : 'fill-orb-highlight'}
+						style:fill={one.id === picked ? null : colorOf(one)}
 					/>
 					{#if one.id === current.id}
 						<circle
@@ -341,13 +370,15 @@
 							stroke-width={unit}
 						/>
 					{/if}
-					<text
-						x={one.map.x}
-						y={one.map.y + unit * 22}
-						text-anchor="middle"
-						font-size={unit * 13}
-						class={one.id === picked ? 'fill-white' : 'fill-orb-highlight'}>{one.name}</text
-					>
+					{#if frame.w < NAMES_FROM || one.id === picked || node?.links.includes(one.id)}
+						<text
+							x={one.map.x}
+							y={one.map.y + unit * 22}
+							text-anchor="middle"
+							font-size={unit * 13}
+							class={one.id === picked ? 'fill-white' : 'fill-orb-highlight'}>{one.name}</text
+						>
+					{/if}
 				</g>
 			{/each}
 		</svg>
@@ -383,6 +414,51 @@
 					<span class="game-label">Name</span>
 					<input class="game-field" bind:value={node.name} onfocus={remember} />
 				</label>
+				<div class="grid grid-cols-2 gap-2">
+					<label class="game-labelled">
+						<span class="game-label">Region</span>
+						<select class="game-field" bind:value={node.region} onfocus={remember}>
+							{#each REGIONS as region (region.id)}
+								<option value={region.id}>{region.name}</option>
+							{/each}
+						</select>
+					</label>
+					<label class="game-labelled">
+						<span class="game-label">Run by</span>
+						<select class="game-field" bind:value={node.faction} onfocus={remember}>
+							<option value={undefined}>Whoever runs the region</option>
+							{#each Object.values(FACTIONS) as { id, name } (id)}
+								<option value={id}>{name}</option>
+							{/each}
+						</select>
+					</label>
+					{#if !recipes[node.id]}
+						<label class="game-labelled">
+							<span class="game-label">Asteroids</span>
+							<select class="game-field" bind:value={node.rocks} onfocus={remember}>
+								{#each ASTEROID_AMOUNTS as amount (amount)}
+									<option value={amount}>{amount}</option>
+								{/each}
+							</select>
+						</label>
+					{/if}
+				</div>
+				<label class="game-labelled">
+					<span class="game-label">Name comes from (only admins see it)</span>
+					<input
+						class="game-field"
+						maxlength="120"
+						bind:value={node.reference}
+						onfocus={remember}
+					/>
+				</label>
+				{#if sources.length}
+					<ul class="m-0 flex list-none flex-col p-0 text-orb-muted">
+						{#each sources as { name, reference } (name)}
+							<li>{name}: {reference}</li>
+						{/each}
+					</ul>
+				{/if}
 				{#if recipes[node.id]}
 					{@const recipe = recipes[node.id]}
 					<p class="m-0 text-orb-muted">
@@ -431,7 +507,7 @@
 				<fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
 					<legend class="game-label mb-1">Jumps to</legend>
 					<div class="grid grid-cols-2 gap-x-4 gap-y-1">
-						{#each nodes.filter(({ id }) => id !== node.id) as other (other.id)}
+						{#each neighbors as other (other.id)}
 							<label class="game-check">
 								<input
 									class="game-check-box"
@@ -467,9 +543,9 @@
 					<p class="m-0 text-orb-muted">You're here.</p>
 				{/if}
 			{/if}
-			{#if entry && !admin}
+			{#if entry}
 				<dl class="game-facts">
-					{#each entry.facts as [label, value] (label)}
+					{#each entry.facts.filter(([label]) => !admin || ['Added', 'Modified'].includes(label)) as [label, value] (label)}
 						<dt>{label}</dt>
 						<dd>{value}</dd>
 					{/each}

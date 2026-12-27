@@ -3,7 +3,7 @@ import type { WhalePose, WhaleVisit } from '$lib/types/orbitalVelocity';
 import { SYSTEMS } from './systems';
 
 /** One surfaces somewhere in each of these, in milliseconds. */
-export const WHALE_WINDOW = 20 * 60_000;
+export const WHALE_WINDOW = 10 * 60_000;
 export const WHALE = {
 	/** Pixels from its nose to its flukes. */
 	length: 1000,

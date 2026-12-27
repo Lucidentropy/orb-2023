@@ -1,18 +1,29 @@
 import { savedGravity } from '$lib/orbitalVelocity/gravity';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
 import type { AsteroidAmount } from '../asteroids';
+import { rocksAt } from '../regions';
+import type { SystemEdit } from './galaxy';
 import { generateSystem, type SystemRecipe } from './generate';
 import saved from './systemMap.json';
 
 /** A system added on the map in the Codex, made up from its recipe like the other random ones. */
 export type AddedSystem = Pick<
 	SystemRecipe,
-	'id' | 'name' | 'map' | 'links' | 'seed' | 'planets' | 'stations' | 'asteroids'
->;
+	| 'id'
+	| 'name'
+	| 'map'
+	| 'links'
+	| 'faction'
+	| 'reference'
+	| 'seed'
+	| 'planets'
+	| 'stations'
+	| 'asteroids'
+> & { region?: string };
 
-/** What the map in the Codex changes: where systems are and what they link to, and systems added or taken away. */
+/** What the map in the Codex changes: where systems are, whose they are, and systems added or taken away. */
 export interface SystemLayout {
-	edits: Record<string, Partial<Pick<StarSystem, 'name' | 'map' | 'links'>>>;
+	edits: Record<string, SystemEdit>;
 	added: AddedSystem[];
 	removed: string[];
 }
@@ -26,14 +37,22 @@ const FILES = import.meta.glob<object>('./*.json', { eager: true, import: 'defau
 
 /** Lays the map's changes over the systems that are defined in code. */
 export function laidOut(systems: StarSystem[]): StarSystem[] {
-	const { edits, added, removed } = SYSTEM_LAYOUT;
+	const { added, removed } = SYSTEM_LAYOUT;
 	const all = [
 		...systems,
-		...added.map((recipe) => generateSystem(recipe, FILES[`./${recipe.id}.json`] ?? {}))
+		...added.map((recipe) =>
+			generateSystem(
+				{
+					...recipe,
+					rocks: rocksAt(recipe.map.x, recipe.map.y) ?? undefined,
+					skyFromMap: true
+				},
+				FILES[`./${recipe.id}.json`] ?? {}
+			)
+		)
 	].filter(({ id }) => !removed.includes(id));
 	const ids = new Set(all.map(({ id }) => id));
 	for (const system of all) {
-		Object.assign(system, edits[system.id]);
 		system.gravity = savedGravity(FILES[`./${system.id}.json`] ?? {});
 		system.links = system.links.filter((link) => ids.has(link));
 	}

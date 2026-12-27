@@ -264,7 +264,7 @@ const NAMED: Player[] = [
 		level: 4,
 		shark: true,
 		ace: 'shields',
-		port: 'driftwood-1',
+		port: 'edge68-outpost',
 		hull: 5700,
 		reactor: 18,
 		deck: {
@@ -382,7 +382,7 @@ const NAMED: Player[] = [
 		level: 4,
 		shark: true,
 		ace: 'plates',
-		port: 'lowtide-station-1',
+		port: 'edge125-outpost',
 		hull: 4450,
 		reactor: 14,
 		deck: {
@@ -526,7 +526,7 @@ const NAMED: Player[] = [
 		level: 5,
 		shark: true,
 		ace: 'thief',
-		port: 'farthing-station-1',
+		port: 'edge115-drydock',
 		hull: 4500,
 		reactor: 15,
 		deck: {

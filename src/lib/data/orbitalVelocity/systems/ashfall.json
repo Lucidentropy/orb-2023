@@ -9,6 +9,10 @@
 		"radius": 230,
 		"spin": 0.016,
 		"axis": [-0.28, 0.9, 0.33],
+		"outfitter": false,
+		"postOffice": false,
+		"quiet": true,
+		"market": "none",
 		"look": {
 			"surface": {
 				"type": "lava",

@@ -16,6 +16,7 @@
 
 	/** How fast the large picture turns, in radians a second. */
 	const SPIN = 0.45;
+	const SHOWN = ['Tier', 'Price', 'Retro thrusters', 'Reference', 'Added', 'Modified'];
 
 	interface Props {
 		entries: CodexEntry[];
@@ -161,12 +162,14 @@
 						</select>
 					</label>
 				</div>
-				{#if !ship.special}
-					<label class="game-labelled">
-						<span class="game-label">Intended purpose</span>
-						<input class="game-field" bind:value={naming.purpose} />
-					</label>
-				{/if}
+				<label class="game-labelled">
+					<span class="game-label">Intended purpose</span>
+					<input class="game-field" bind:value={naming.purpose} />
+				</label>
+				<label class="game-labelled">
+					<span class="game-label">Reference</span>
+					<input class="game-field" bind:value={naming.reference} />
+				</label>
 				<label class="game-labelled">
 					<span class="game-label">Description</span>
 					<textarea class="game-field" rows="3" bind:value={naming.description}></textarea>
@@ -197,7 +200,7 @@
 			</EntryDetails>
 		{/if}
 		<dl class="game-facts">
-			{#each entry.facts.filter( ([label]) => ['Tier', 'Price', 'Retro thrusters'].includes(label) ) as [label, value] (label)}
+			{#each entry.facts.filter(([label]) => SHOWN.includes(label)) as [label, value] (label)}
 				<dt>{label}</dt>
 				<dd>{value}</dd>
 			{/each}
@@ -234,7 +237,11 @@
 			thumb={shipThumb}
 			subtitle={({ id, values }) => {
 				const shown = SHIPS[id as ShipClassId];
-				const facts = [sizeClassOf(shown).name, `Tier ${shown.tier}`, values?.purpose];
+				const facts = [
+					sizeClassOf(shown).name,
+					`Tier ${shown.tier}`,
+					values?.purpose ?? values?.reference
+				];
 				return facts.filter(Boolean).join(' · ');
 			}}
 		/>

@@ -6,7 +6,8 @@ import { STATIONS } from './stations';
 import { isAllowed, type NumberControl } from './tuning';
 
 export type ObjectField =
-	| { kind: 'text'; label: string; maxLength: number; long?: boolean }
+	| { kind: 'text'; label: string; maxLength: number; long?: boolean; optional?: boolean }
+	| { kind: 'choice'; label: string; options: Record<string, string>; usual: string }
 	| { kind: 'flag'; label: string; optional?: boolean }
 	| ({ kind: 'number' } & NumberControl)
 	| { kind: 'direction'; labels: [string, string, string] };
@@ -19,6 +20,14 @@ const FIELDS: Record<keyof ObjectProps, ObjectField> = {
 	shipyard: { kind: 'flag', label: 'Shipyard' },
 	outfitter: { kind: 'flag', label: 'Outfitter' },
 	postOffice: { kind: 'flag', label: 'Mail' },
+	quiet: { kind: 'flag', label: 'No bar or mission board', optional: true },
+	market: {
+		kind: 'choice',
+		label: 'Market',
+		options: { big: 'Big', small: 'Small', none: 'None' },
+		usual: 'big'
+	},
+	reference: { kind: 'text', label: 'Reference (admins only)', maxLength: 80, optional: true },
 	untargetable: { kind: 'flag', label: 'Can’t be targeted', optional: true },
 	x: { kind: 'number', label: 'Across', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },
 	y: { kind: 'number', label: 'Down', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },
@@ -45,7 +54,7 @@ export function objectProps(object: SystemObject): ObjectProps {
 export function savedProps(object: SystemObject): Partial<ObjectProps> {
 	const props: Partial<ObjectProps> = objectProps(object);
 	for (const [key, field] of OBJECT_FIELDS)
-		if (field.kind === 'flag' && field.optional && !props[key]) delete props[key];
+		if ('optional' in field && field.optional && !props[key]) delete props[key];
 	if (object.kind === 'planet' && props.landable === landableLook(object)) delete props.landable;
 	if (object.kind === 'planet' && props.radius !== undefined)
 		props.radius = Number((props.radius / sizeOf(object)).toFixed(2));
@@ -61,7 +70,10 @@ export function savedProps(object: SystemObject): Partial<ObjectProps> {
 function isValid(field: ObjectField, value: unknown): boolean {
 	switch (field.kind) {
 		case 'text':
+			if (field.optional && !value) return value === undefined || value === '';
 			return typeof value === 'string' && !!value.trim() && value.length <= field.maxLength;
+		case 'choice':
+			return value === undefined || Object.hasOwn(field.options, String(value));
 		case 'flag':
 			return typeof value === 'boolean' || (!!field.optional && value === undefined);
 		case 'number':

@@ -10,7 +10,8 @@ import { AMMO, WEAPON_AMMO } from './ammo';
 import { weaponFacts } from './codex';
 import { FACTIONS } from './factions';
 import { LOCK_KINDS, LOCK_NAMES, lockOf } from './jamming';
-import { AFTERBURNER, JUMP_FUEL, MOUNTS, OUTFIT_GROUPS, OUTFITS } from './outfits';
+import { REGIONS } from './regions';
+import { AFTERBURNER, JUMP_FUEL, MOUNTS, OUTFIT_GROUPS, OUTFITS, ZONE_MAP_REACH } from './outfits';
 import { LICENSES, outfitLicense, outfitTech } from './prices';
 import { SHIPS } from './ships';
 import { classTag } from './sizeClasses';
@@ -63,7 +64,10 @@ const EFFECTS: {
 	runningJump: () => ['Jumping', 'At any speed'],
 	jumpTime: (share) => ['Time to jump', more(share - 1)],
 	charts: (jumps) => ['Map', `Fills in ${jumps} ${jumps === 1 ? 'jump' : 'jumps'} out`],
-	chartsOf: (ids) => ['Map', `Fills in ${listed(ids.map((id) => FACTIONS[id].name))} space`],
+	zoneMaps: (ids) => [
+		'Map',
+		`Fills in ${ZONE_MAP_REACH} jumps out, in ${listed(ids.map((id) => REGIONS.find((region) => region.id === id)!.name.replace(/^The /, 'the ')))}`
+	],
 	space: (share) => ['Upgrade space', more(share)],
 	cargo: (tons) => ['Hold', `+${tons} t`],
 	cloakEscorts: () => ['Cloak covers', 'Your escorts too'],

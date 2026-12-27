@@ -287,7 +287,8 @@
 
 	/** Why an outfit can't go on this ship, or null if it can. */
 	function problem(outfit: Outfit): string | null {
-		const unsold = port && cantBuyOutfit(port, outfit, holdings.licenses, holdings.day);
+		const unsold =
+			port && cantBuyOutfit(port, outfit, holdings.licenses, holdings.day, holdings.standing);
 		if (unsold) return unsold;
 		if (!canCarry(ship.shipClass, outfit)) return 'Doesn’t fit this ship';
 		let freed = 0;

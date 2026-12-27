@@ -7,15 +7,13 @@ import { placeStation, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
 import { savedClasses } from '../systemClasses';
 import { DEFAULT_TRAFFIC, savedTraffic } from '../traffic';
+import { placeOf } from './galaxy';
 import { hypergate } from './gates';
 import { starFor } from './generate';
 import home from './home.json';
 
 export const HOME_SYSTEM: StarSystem = {
-	id: 'home',
-	name: 'Home',
-	map: { x: 0, y: 0 },
-	links: ['ashfall', 'tidewrack', 'quillon'],
+	...placeOf('home'),
 	objects: withAdded(home, [
 		'home-star' in home
 			? placePlanet('home-star', home['home-star'])
@@ -27,7 +25,7 @@ export const HOME_SYSTEM: StarSystem = {
 		}),
 		placeStation('gate', {
 			id: 'orb-gate',
-			...hypergate('orb-gate'),
+			...hypergate('home'),
 			...(home['orb-gate'] as StationPlace)
 		})
 	]),

@@ -1,5 +1,7 @@
 import { access, writeFile } from 'node:fs/promises';
 import { json } from '@sveltejs/kit';
+import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+import { REGIONS } from '$lib/data/orbitalVelocity/regions';
 import {
 	ASTEROID_AMOUNTS,
 	type AddedSystem,
@@ -28,11 +30,21 @@ const isRange = (value: unknown): value is [number, number] =>
 	value.every((n) => Number.isInteger(n) && n >= 0 && n <= 12) &&
 	value[0] <= value[1];
 
+/** Whether the parts of a system that are often left out are all right. */
+function isDressed({ region, faction, reference }: Record<string, unknown>): boolean {
+	return (
+		(region === undefined || REGIONS.some(({ id }) => id === region)) &&
+		(faction === undefined || Object.keys(FACTIONS).includes(faction as string)) &&
+		(reference === undefined || (typeof reference === 'string' && reference.length <= 120))
+	);
+}
+
 function readAdded(value: unknown): AddedSystem | null {
 	if (!isObject(value)) return null;
 	const { id, name, map, links, seed, planets, stations, asteroids } = value;
 	if (typeof id !== 'string' || !ID.test(id) || !isName(name) || !isPlace(map) || !isIds(links))
 		return null;
+	if (!isDressed(value)) return null;
 	if (!Number.isInteger(seed) || !isRange(planets) || !isRange(stations)) return null;
 	if (!ASTEROID_AMOUNTS.includes(asteroids as AddedSystem['asteroids'])) return null;
 	return value as unknown as AddedSystem;
@@ -46,8 +58,9 @@ function readLayout(value: Record<string, unknown>): SystemLayout | null {
 	if (systems.some((system) => !system)) return null;
 	for (const [id, edit] of Object.entries(edits)) {
 		if (!ID.test(id) || !isObject(edit)) return null;
-		const { name, map, links, ...rest } = edit;
-		if (Object.keys(rest).length) return null;
+		const { name, map, links, region, faction, reference, rocks, ...rest } = edit;
+		if (Object.keys(rest).length || !isDressed({ region, faction, reference })) return null;
+		if (rocks !== undefined && !(ASTEROID_AMOUNTS as unknown[]).includes(rocks)) return null;
 		if ((name !== undefined && !isName(name)) || (map !== undefined && !isPlace(map))) return null;
 		if (links !== undefined && !isIds(links)) return null;
 	}

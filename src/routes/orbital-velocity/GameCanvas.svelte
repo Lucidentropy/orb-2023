@@ -71,6 +71,7 @@
 		fuelCapacityOf,
 		jumpDistanceOf,
 		JUMP_FUEL,
+		mapReach,
 		massOf,
 		mountName,
 		OUTFITS,
@@ -97,7 +98,6 @@
 		pathBetween,
 		setApart,
 		STARTING_SYSTEM,
-		SYSTEMS,
 		systemsWithin
 	} from '$lib/data/orbitalVelocity/systems';
 	import {
@@ -448,6 +448,8 @@
 	const HUD_SEAM = 4;
 	/** How often messages and the metrics are drawn behind a landing screen, which hides the rest. */
 	const LANDED_HUD_MS = 100;
+	/** How long after the map last moved the game behind it holds still, in milliseconds. */
+	const MAP_REST_MS = 250;
 	const HUD_WIDTH = 150;
 	/** The least width of the view, in pixels, for each time the instruments' drawn size. */
 	const HUD_ROOM = 480;
@@ -584,6 +586,7 @@
 	/** How many ships are in this system, the own one included. */
 	let pilots = $state(1);
 	let mapOpen = $state(false);
+	let mapMovedAt = -Infinity;
 	/** The page opens on the menu, which hides the game until it's started. */
 	let menuOpen = $state(true);
 	let started = $state(false);
@@ -5437,14 +5440,9 @@
 
 	/** Adds what the ship's area map shows from here to the player's own map. */
 	function chart() {
-		const { charts, chartsOf } = effectsOf(ownShip);
-		if (!charts && !chartsOf.length) return;
-		const found = [
-			...(charts ? systemsWithin(system, charts) : []),
-			...SYSTEMS.filter((one) => chartsOf.includes(factionOf(one)!))
-		].filter(
-			({ id }, i, all) => !charted.includes(id) && all.findIndex((one) => one.id === id) === i
-		);
+		const reach = mapReach(ownShip, system.id);
+		if (!reach) return;
+		const found = systemsWithin(system, reach).filter(({ id }) => !charted.includes(id));
 		if (!found.length) return;
 		charted.push(...found.map(({ id }) => id));
 		if (trial || sandbox) return;
@@ -5576,6 +5574,12 @@
 		const down = shipScale <= 0.01 || sendsShuttle(SHIPS[shipClass]);
 		const editing = panel === 'system' || panel === 'ship';
 		return !!port && down && !editing && loading === null && !snapWanted;
+	}
+
+	/** Whether the map is being moved over the view, which leaves the graphics card to the map. */
+	function holdsBehindMap(now: number): boolean {
+		const idle = !port && !jump && !inHyperspace && !death && !anomaly && loading === null;
+		return mapOpen && idle && now - mapMovedAt < MAP_REST_MS;
 	}
 
 	/** Forgets everything in a system as the own ship leaves it. */
@@ -7878,15 +7882,18 @@
 			const w = canvas.clientWidth;
 			const h = canvas.clientHeight;
 			const [columns, rows] = [Math.round(w * dpr), Math.round(h * dpr)];
-			if (canvas.width !== columns || canvas.height !== rows) {
+			const resized = canvas.width !== columns || canvas.height !== rows;
+			if (resized) {
 				canvas.width = columns;
 				canvas.height = rows;
 			}
-			const inPort = coversSpace();
-			const still = inPort && scene.skyShown;
+			const landed = coversSpace();
+			const held = !landed && !resized && holdsBehindMap(now);
+			const inPort = landed || held;
+			const still = landed && scene.skyShown;
 			const sky = still ? JSON.stringify([system.id, columns, rows, graphics]) : '';
 			const kept = still && sky === keptSky;
-			const unchanged = kept && onlySky && !showroom.now;
+			const unchanged = held || (kept && onlySky && !showroom.now);
 			keptSky = sky;
 			onlySky = still && !showroom.now;
 			if (!unchanged) stage.begin(dpr);
@@ -7897,7 +7904,7 @@
 				overlay.height = down;
 				marksDue = 0;
 			}
-			const resting = unchanged && now < marksDue;
+			const resting = held || (unchanged && now < marksDue);
 			if (!resting) {
 				marksDue = now + LANDED_HUD_MS;
 				marks.setTransform(sharp, 0, 0, sharp, 0, 0);
@@ -7909,7 +7916,7 @@
 			let rocks = inHyperspace || inPort ? 0 : scene.draw(viewX, viewY, w, h, rush, near);
 			if (!inPort) stage.forget();
 			else if (kept && !unchanged) stage.putBack();
-			else if (!kept) {
+			else if (!kept && !held) {
 				scene.drawSky(viewX, viewY, w, h);
 				if (still) stage.keep();
 			}
@@ -8167,7 +8174,7 @@
 			if (shuttle && !inPort) drawShuttle(myId, shuttle, me, ownPaint(), cx, cy, zoomed);
 			if (death?.pod && !inPort) drawPod(death.pod, cx, cy, zoomed);
 			// Over the ship, so that they can be seen leaving the barrels.
-			if (!covered && !port)
+			if (!covered && !port && !held)
 				zoomed(() => {
 					shots.addShots(stage, cx, cy);
 					combat.addShots(stage, cx, cy);
@@ -8232,11 +8239,11 @@
 				}
 			lodes = inHyperspace || inPort ? [] : lodesFound();
 			if (lodes.length) drawLodes(marks, lodes, onScreen, near, palette.fuel);
-			if (!covered && !inHyperspace && !port)
+			if (!covered && !inHyperspace && !port && !held)
 				beacons.drawNames(marks, onScreen, near, myId, palette);
-			if (!covered && !inHyperspace && !port) signals.drawNames(marks, onScreen, near, palette);
+			if (!covered && !inHyperspace && !port && !held) signals.drawNames(marks, onScreen, near, palette);
 			flags.step(dt);
-			if (!covered && !inHyperspace && !port)
+			if (!covered && !inHyperspace && !port && !held)
 				flags.draw(marks, (id) => cockpitAt(id, onScreen), near, isCalm());
 			const detail = () =>
 				`${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles\n` +
@@ -8943,6 +8950,7 @@
 							missions={missionsNow}
 							notes={holdings.notes}
 							languages={holdings.languages}
+							licenses={holdings.licenses}
 							dominated={holdings.dominated}
 							day={holdings.day}
 							pilots={online?.filter(({ id }) => id !== myId)}
@@ -8951,6 +8959,7 @@
 								toggleMap();
 								openCodex({ tab: 'systems', id: picked.id });
 							}}
+							onmove={() => (mapMovedAt = performance.now())}
 							onclose={toggleMap}
 						/>
 					{/snippet}

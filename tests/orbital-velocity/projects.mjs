@@ -19,11 +19,11 @@ const { needs } = PROJECTS[id];
 const { system, port } = projectPort(id);
 const home = findSystem('home');
 const orbStation = home.objects.find((object) => object.id === 'orb-station');
-const quillon = findSystem('quillon');
-const supplier = quillon.objects.find((object) => object.id === 'quillon-station-1');
+const lantern = findSystem('lantern');
+const supplier = lantern.objects.find((object) => object.id === 'lantern-station-1');
 
 const pilotNamed = (name) => ({ id: name, name, connected: true, guest: false, rights: [] });
-const carrying = () => ({ ...taken(projectOffersAt(quillon, supplier)[0], 1) });
+const carrying = () => ({ ...taken(projectOffersAt(lantern, supplier)[0], 1) });
 const rows = (count) => Array.from({ length: count }, () => ({ project: id, pilot: 'someone' }));
 
 function start(t, delivered = 0) {
@@ -92,8 +92,8 @@ describe('Shared projects', () => {
 	});
 
 	test('a pilot can carry one delivery at a time', () => {
-		const other = quillon.objects.find((object) => object.id === 'quillon-station-2');
-		const [offer] = projectOffersAt(quillon, other);
+		const other = lantern.objects.find((object) => object.id === 'lantern-2');
+		const [offer] = projectOffersAt(lantern, other);
 		assert.equal(cantTake(NEW_PILOT, offer), null);
 		assert.match(cantTake({ ...NEW_PILOT, missions: [carrying()] }, offer), /one community goal/);
 	});
@@ -123,7 +123,7 @@ describe('Shared projects', () => {
 		assert.ok(Object.keys(marketOf(port)).length);
 		assert.equal(portFaction(port), system.faction);
 		assert.ok(places() > 0);
-		assert.deepEqual(projectOffersAt(quillon, supplier), []);
+		assert.deepEqual(projectOffersAt(lantern, supplier), []);
 	});
 
 	test('a delivery under way is kept in the save and says how far along the project is', (t) => {

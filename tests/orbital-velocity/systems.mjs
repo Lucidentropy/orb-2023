@@ -80,7 +80,7 @@ describe('System map and generation', () => {
 		assert.deepEqual(pathBetween(home, home), []);
 		assert.deepEqual(
 			pathBetween(home, sol).map((s) => s.id),
-			['quillon', 'sol']
+			['ember', 'marigold', 'sol']
 		);
 		assert.equal(pathBetween({ links: [] }, sol), null);
 	});
@@ -380,7 +380,7 @@ describe('The whale', () => {
 			assert.equal(whaleIn(visit.system, visit.start + visit.seconds * 1000), null);
 			assert.equal(whaleIn('nowhere', visit.start + 1000), null);
 		}
-		assert.ok(systems.size > SYSTEMS.length * 0.8, 'it gets around');
+		assert.ok(systems.size > SYSTEMS.length * 0.65, 'it gets around');
 	});
 	test('it swims smoothly, stays within reach, and starts and ends outside our space', () => {
 		for (const window of windows.slice(0, 40)) {

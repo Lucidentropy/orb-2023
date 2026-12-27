@@ -2,12 +2,13 @@ import { toHex } from '$lib/orbitalVelocity/colors';
 import { seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import type { LinearColor, MapNebula } from '$lib/types/orbitalVelocity';
 
-/** The part of the map a painting covers, in map units. */
-export interface MapBounds {
+/** A cloud on a canvas of its own, and the part of the map it covers, in map units. */
+export interface NebulaPicture {
+	canvas: HTMLCanvasElement;
 	left: number;
 	top: number;
-	width: number;
-	height: number;
+	/** Its width and its height. */
+	size: number;
 }
 
 /** Canvas pixels to a map unit. The clouds are soft, so they stay sharp enough zoomed in. */
@@ -15,7 +16,7 @@ const RESOLUTION = 0.7;
 /** Cells across the noise that breaks the clouds up into wisps. */
 const NOISE_SIZE = 96;
 
-let painted: { key: string; canvas: HTMLCanvasElement } | null = null;
+const painted = new Map<string, NebulaPicture>();
 
 const mix = (a: LinearColor, b: LinearColor, t: number): LinearColor =>
 	a.map((part, i) => part + (b[i] - part) * t) as LinearColor;
@@ -58,21 +59,19 @@ function noiseCanvas(random: Random): HTMLCanvasElement {
 	return canvas;
 }
 
-function paintNebula(
-	nebula: MapNebula,
-	bounds: MapBounds,
-	size: [number, number]
-): HTMLCanvasElement {
+function paintNebula(nebula: MapNebula): NebulaPicture {
 	const random = seededRandom(nebula.seed * 4421);
+	const size = nebula.radius * nebula.stretch * 2.9;
+	const [cornerX, cornerY] = [nebula.x - size / 2, nebula.y - size / 2];
 	const canvas = document.createElement('canvas');
-	[canvas.width, canvas.height] = size;
+	canvas.width = canvas.height = Math.ceil(size * RESOLUTION);
 	const ctx = canvas.getContext('2d')!;
 	ctx.globalCompositeOperation = 'lighter';
 	const [cos, sin] = [Math.cos(nebula.angle), Math.sin(nebula.angle)];
 	const toCanvas = (along: number, across: number) => {
 		const x = nebula.x + along * cos - across * sin;
 		const y = nebula.y + along * sin + across * cos;
-		return [(x - bounds.left) * RESOLUTION, (y - bounds.top) * RESOLUTION];
+		return [(x - cornerX) * RESOLUTION, (y - cornerY) * RESOLUTION];
 	};
 	const blob = (x: number, y: number, radius: number, color: LinearColor, alpha: number) => {
 		const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
@@ -125,22 +124,14 @@ function paintNebula(
 	const span = nebula.radius * RESOLUTION * 2.6;
 	ctx.drawImage(noise, 0, 0, span * nebula.stretch, span);
 	ctx.restore();
-	return canvas;
+	return { canvas, left: cornerX, top: cornerY, size };
 }
 
-/** Every nebula on one canvas, made once and kept while the bounds stay the same. */
-export function paintNebulae(nebulae: MapNebula[], bounds: MapBounds): HTMLCanvasElement {
-	const key = JSON.stringify([nebulae, bounds]);
-	if (painted?.key === key) return painted.canvas;
-	const size: [number, number] = [
-		Math.ceil(bounds.width * RESOLUTION),
-		Math.ceil(bounds.height * RESOLUTION)
-	];
-	const canvas = document.createElement('canvas');
-	[canvas.width, canvas.height] = size;
-	const ctx = canvas.getContext('2d')!;
-	ctx.globalCompositeOperation = 'lighter';
-	for (const nebula of nebulae) ctx.drawImage(paintNebula(nebula, bounds, size), 0, 0);
-	painted = { key, canvas };
-	return canvas;
+/** A nebula's picture, made once and kept. */
+export function nebulaPicture(nebula: MapNebula): NebulaPicture {
+	const known = painted.get(nebula.id);
+	if (known) return known;
+	const picture = paintNebula(nebula);
+	painted.set(nebula.id, picture);
+	return picture;
 }
