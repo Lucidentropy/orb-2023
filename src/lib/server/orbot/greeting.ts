@@ -28,8 +28,12 @@ function tooLong(message: string): string | null {
 		: null;
 }
 
-function closedToMessages(err: unknown): boolean {
-	return (err as { code?: unknown })?.code === RESTJSONErrorCodes.CannotSendMessagesToThisUser;
+export function closedToMessages(err: unknown): boolean {
+	const code = (err as { code?: unknown })?.code;
+	return (
+		code === RESTJSONErrorCodes.CannotSendMessagesToThisUser ||
+		code === RESTJSONErrorCodes.CannotSendMessagesToThisUserDueToHavingNoMutualGuilds
+	);
 }
 
 async function save({ on, message }: OrbotGreeting) {
