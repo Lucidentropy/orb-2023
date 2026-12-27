@@ -27,8 +27,11 @@ const PORTRAIT = 52;
 /** The width boxes have where there's room for it. */
 const EVENTS_WIDTH = 560;
 const RADIO_WIDTH = 360;
-/** Room for the button that answers a hail, and the narrowest box that has it beside the text. */
-const ANSWER = { width: 136, height: 36, beside: 340 };
+/**
+ * Room for the buttons that answer and ignore a hail, stacked beside the text or in a row under it,
+ * and the narrowest box that has them beside it.
+ */
+const ANSWER = { width: 136, stack: 60, row: 36, beside: 440 };
 
 interface EventPlace {
 	left: number;
@@ -76,6 +79,8 @@ export interface RadioCall {
 	helmet?: Head;
 }
 
+type TimedCall = RadioCall & { until: number };
+
 /** The helmet of someone who's talking: undefined until it's ready, and null if it can't be drawn. */
 export type Head = () => HTMLCanvasElement | null | undefined;
 
@@ -103,9 +108,6 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
 export class EventLog {
 	/** Where the box was last drawn, if it was. */
 	area: Box | null = null;
-	/** The right end and the middle of where the button that answers a hail goes, while there is one. */
-	answer: { x: number; y: number } | null = null;
-	private hailing: (GameEvent & { speaker: string; helmet?: Head }) | null = null;
 	private events: GameEvent[] = [];
 	private places: SpokenPlace[] = [];
 
@@ -126,10 +128,65 @@ export class EventLog {
 		}
 	}
 
-	/** Says that a ship is hailing, under everything else, until it's answered or `ms` have gone by. */
-	hail(text: string, speaker: string, ms: number, helmet?: Head): void {
-		const from = performance.now();
-		this.hailing = { text, speaker, helmet, weight: 'normal', from, until: from + ms };
+	/** Draws the last `most` events between `left` and `right`, in the `middle` if the box fits there. */
+	draw(
+		ctx: CanvasRenderingContext2D,
+		{ left, right, top, middle, most = MOST_EVENTS }: EventPlace,
+		palette: HudPalette,
+		calm: boolean
+	): void {
+		const now = performance.now();
+		this.events = this.events.filter(({ until }) => until > now);
+		this.places = [];
+		this.area = null;
+		const width = Math.min(EVENTS_WIDTH, right - left);
+		if (!this.events.length || width < 120) return;
+		const x = Math.max(left, Math.min(middle - width / 2, right - width));
+		ctx.save();
+		ctx.font = `17px ${palette.letters}`;
+		ctx.textAlign = 'left';
+		const rows = this.events.slice(-most).flatMap(({ text, speaker, weight, until }) => {
+			const alpha = shows(until, now, LASTS[weight].fade, calm);
+			return wrap(ctx, text, width - PAD * 2).map((line) => ({ line, speaker, weight, alpha }));
+		});
+		ctx.globalAlpha = Math.max(...rows.map(({ alpha }) => alpha));
+		this.area = { x, y: top, width, height: rows.length * ROW + 20 };
+		drawBox(ctx, this.area, this.area.height, palette);
+		const colors = { quick: palette.highlight, normal: palette.ink, alert: palette.low };
+		rows.forEach(({ line, speaker, weight, alpha }, row) => {
+			const y = top + 10 + row * ROW;
+			if (speaker) this.places.push({ speaker, x, y, width, height: ROW });
+			ctx.globalAlpha = alpha;
+			ctx.fillStyle = colors[weight];
+			if (weight === 'alert') ctx.fillRect(x + 6, y + 3, 2, ROW - 5);
+			ctx.fillText(line, x + PAD, y + 17);
+		});
+		ctx.restore();
+	}
+}
+
+/** What ships say over the radio, for the box at the bottom of the view. */
+export class Radio {
+	/** Where the box was last drawn, if it was. */
+	area: Box | null = null;
+	/** The right end and the middle of where the buttons for a hail go, while there is one. */
+	answer: { x: number; y: number; beside: boolean } | null = null;
+	private calls: TimedCall[] = [];
+	private hailing: TimedCall | null = null;
+	private places: SpokenPlace[] = [];
+
+	speakerAt(x: number, y: number): string | null {
+		return speakerAt(this.places, x, y);
+	}
+
+	add(call: RadioCall): void {
+		const until = performance.now() + Math.max(RADIO.ms, readingTime(call.text));
+		this.calls = [...this.calls.slice(1 - MOST_CALLS), { ...call, until }];
+	}
+
+	/** Has a ship hail the pilot, under everything else, until it's answered or `ms` have gone by. */
+	hail(call: RadioCall, ms: number): void {
+		this.hailing = { ...call, until: performance.now() + ms };
 	}
 
 	/** The ship that's waiting for an answer. */
@@ -142,88 +199,9 @@ export class EventLog {
 		this.hailing = null;
 	}
 
-	/** Draws the last `most` events between `left` and `right`, in the `middle` if the box fits there. */
-	draw(
-		ctx: CanvasRenderingContext2D,
-		{ left, right, top, middle, most = MOST_EVENTS }: EventPlace,
-		palette: HudPalette,
-		calm: boolean
-	): void {
-		const now = performance.now();
-		this.events = this.events.filter(({ until }) => until > now);
-		this.places = [];
-		this.area = null;
-		this.answer = null;
-		if (!this.caller) this.hailing = null;
-		const { hailing } = this;
-		const width = Math.min(EVENTS_WIDTH, right - left);
-		if ((!this.events.length && !hailing) || width < 120) return;
-		const x = Math.max(left, Math.min(middle - width / 2, right - width));
-		ctx.save();
-		ctx.font = `17px ${palette.letters}`;
-		ctx.textAlign = 'left';
-		const rows = this.events.slice(-most).flatMap(({ text, speaker, weight, until }) => {
-			const alpha = shows(until, now, LASTS[weight].fade, calm);
-			return wrap(ctx, text, width - PAD * 2).map((line) => ({ line, speaker, weight, alpha }));
-		});
-		const beside = width >= ANSWER.beside;
-		const face = hailing?.helmet?.();
-		const indent = hailing?.helmet && face !== null ? PORTRAIT + 10 : 0;
-		const asks = hailing
-			? wrap(ctx, hailing.text, width - PAD * 2 - indent - (beside ? ANSWER.width : 0))
-			: [];
-		const said = Math.max(asks.length * ROW, indent && PORTRAIT);
-		let asking = 0;
-		if (hailing) asking = beside ? Math.max(said, ANSWER.height) : said + ANSWER.height + 6;
-		const hailAlpha = hailing ? shows(hailing.until, now, LASTS.normal.fade, calm) : 0;
-		ctx.globalAlpha = Math.max(hailAlpha, ...rows.map(({ alpha }) => alpha));
-		this.area = { x, y: top, width, height: rows.length * ROW + asking + 20 };
-		drawBox(ctx, this.area, this.area.height, palette);
-		const colors = { quick: palette.highlight, normal: palette.ink, alert: palette.low };
-		rows.forEach(({ line, speaker, weight, alpha }, row) => {
-			const y = top + 10 + row * ROW;
-			if (speaker) this.places.push({ speaker, x, y, width, height: ROW });
-			ctx.globalAlpha = alpha;
-			ctx.fillStyle = colors[weight];
-			if (weight === 'alert') ctx.fillRect(x + 6, y + 3, 2, ROW - 5);
-			ctx.fillText(line, x + PAD, y + 17);
-		});
-		if (hailing) {
-			const y = top + 10 + rows.length * ROW;
-			const middleOf = y + (beside ? asking : said) / 2;
-			const first = middleOf - (asks.length * ROW) / 2;
-			this.places.push({ speaker: hailing.speaker, x, y, width, height: asking });
-			ctx.globalAlpha = hailAlpha;
-			if (face) ctx.drawImage(face, x + PAD, middleOf - PORTRAIT / 2, PORTRAIT, PORTRAIT);
-			ctx.fillStyle = palette.ink;
-			asks.forEach((line, row) => ctx.fillText(line, x + PAD + indent, first + row * ROW + 17));
-			this.answer = {
-				x: Math.round(x + width - 10),
-				y: Math.round(beside ? y + asking / 2 : y + asking - ANSWER.height / 2)
-			};
-		}
-		ctx.restore();
-	}
-}
-
-/** What ships say over the radio, for the box at the bottom center of the view. */
-export class Radio {
-	/** Where the box was last drawn, if it was. */
-	area: Box | null = null;
-	private calls: (RadioCall & { until: number })[] = [];
-	private places: SpokenPlace[] = [];
-
-	speakerAt(x: number, y: number): string | null {
-		return speakerAt(this.places, x, y);
-	}
-
-	add(call: RadioCall): void {
-		const until = performance.now() + Math.max(RADIO.ms, readingTime(call.text));
-		this.calls = [...this.calls.slice(1 - MOST_CALLS), { ...call, until }];
-	}
-
 	clear(): void {
 		this.calls = [];
+		this.hailing = null;
 		this.places = [];
 	}
 
@@ -243,17 +221,27 @@ export class Radio {
 		this.calls = this.calls.filter(({ until }) => until > now);
 		this.places = [];
 		this.area = null;
-		if (!this.calls.length) return;
-		const width = Math.min(RADIO_WIDTH, right - left);
+		this.answer = null;
+		if (!this.caller) this.hailing = null;
+		const { hailing } = this;
+		const calls = hailing ? [...this.calls.slice(1 - MOST_CALLS), hailing] : this.calls;
+		if (!calls.length) return;
+		const width = Math.min(RADIO_WIDTH + (hailing ? ANSWER.width : 0), right - left);
+		const beside = width >= ANSWER.beside;
 		const x = Math.max(left, Math.min(middle - width / 2, right - width));
 		ctx.save();
 		ctx.font = `17px ${palette.letters}`;
 		ctx.textAlign = 'left';
-		const blocks = this.calls.map((call) => {
+		const blocks = calls.map((call) => {
+			const hails = call === hailing;
 			const indent = call.portrait || call.helmet ? PORTRAIT + 10 : 0;
-			const lines = wrap(ctx, call.text, width - PAD * 2 - indent);
-			const height = Math.max((lines.length + 1) * ROW, indent && PORTRAIT);
-			return { ...call, indent, lines, height, alpha: shows(call.until, now, RADIO.fade, calm) };
+			const room = width - PAD * 2 - indent - (hails && beside ? ANSWER.width : 0);
+			const lines = wrap(ctx, call.text, room);
+			const under = hails && !beside ? ANSWER.row + 6 : 0;
+			const stack = hails && beside ? ANSWER.stack : 0;
+			const height = Math.max((lines.length + 1) * ROW, indent && PORTRAIT, stack) + under;
+			const alpha = shows(call.until, now, RADIO.fade, calm);
+			return { ...call, hails, indent, room, lines, height, alpha };
 		});
 		const gap = 6;
 		const height = blocks.reduce((sum, block) => sum + block.height + gap, 14);
@@ -263,7 +251,8 @@ export class Radio {
 		drawBox(ctx, this.area, height, palette);
 		y += 10;
 		for (const block of blocks) {
-			const { speaker, name, portrait, helmet, indent, lines, height, alpha } = block;
+			const { speaker, portrait, helmet, hails, indent, room, lines, height, alpha } = block;
+			const name = hails ? `${block.name} is hailing you` : block.name;
 			// With the edges of the box, so a click there doesn't go through to space.
 			this.places.push({ speaker, x, y: y - 10, width, height: height + gap + 14 });
 			const color = block.hostile ? palette.low : (block.color ?? palette.highlight);
@@ -274,9 +263,15 @@ export class Radio {
 			ctx.strokeStyle = color;
 			if (wire) drawWire(ctx, wire, x + PAD + PORTRAIT / 2, y + PORTRAIT / 2, PORTRAIT / 2, 0);
 			ctx.fillStyle = color;
-			ctx.fillText(name, x + PAD + indent, y + 17, width - PAD * 2 - indent);
+			ctx.fillText(name, x + PAD + indent, y + 17, room);
 			ctx.fillStyle = palette.ink;
 			lines.forEach((line, row) => ctx.fillText(line, x + PAD + indent, y + 17 + (row + 1) * ROW));
+			if (hails)
+				this.answer = {
+					x: Math.round(x + width - 10),
+					y: Math.round(beside ? y + height / 2 : y + height - ANSWER.row / 2),
+					beside
+				};
 			y += height + gap;
 		}
 		ctx.restore();

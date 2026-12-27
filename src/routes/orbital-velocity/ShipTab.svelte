@@ -31,6 +31,9 @@
 		ship: SavedShip;
 		holdings: PilotHoldings;
 		now: ShipNow;
+		/** Whether ships that nobody is playing may hail the pilot. */
+		comms: boolean;
+		oncomms: (on: boolean) => void;
 		/** Draws a ship as the shipyard does, or straight onto the game's canvas without one. */
 		preview: (
 			ctx: CanvasRenderingContext2D | null,
@@ -42,7 +45,7 @@
 		) => boolean;
 	}
 
-	let { ship, holdings, now, preview }: Props = $props();
+	let { ship, holdings, now, comms, oncomms, preview }: Props = $props();
 
 	/** A part under this share is failing rather than only damaged. */
 	const FAILING = 0.4;
@@ -196,6 +199,24 @@
 		<section class="m-0 flex flex-col gap-3">
 			<h3 class="game-heading m-0">Condition</h3>
 			<Gauges gauges={condition} />
+		</section>
+		<section class="m-0 flex flex-col gap-3">
+			<h3 class="game-heading m-0">Comms</h3>
+			<label class="game-readout flex-row! cursor-pointer items-center justify-between gap-3">
+				<span class="text-white">
+					Let ships hail you
+					<span id="comms-note" class="block text-sm text-orb-subtle">You can still hail them</span>
+				</span>
+				<input
+					type="checkbox"
+					role="switch"
+					class="game-switch shrink-0"
+					aria-label="Let ships hail you"
+					aria-describedby="comms-note"
+					checked={comms}
+					onchange={(e) => oncomms(e.currentTarget.checked)}
+				/>
+			</label>
 		</section>
 		<section class="m-0 flex flex-col gap-3">
 			<h3 class="game-heading m-0">Handling</h3>

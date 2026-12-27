@@ -132,7 +132,7 @@
 				{
 					keys: ['Y'],
 					action:
-						'Hail the ship, planet or station you have targeted. Answer hail beside a message opens the channel to a ship that’s calling you.'
+						'Hail the ship, planet or station you have targeted. Answer hail beside a message opens the channel to a ship that’s calling you, and Ignore hides it.'
 				},
 				{
 					keys: ['B'],

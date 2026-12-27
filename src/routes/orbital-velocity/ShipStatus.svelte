@@ -98,6 +98,9 @@
 		escorts: SavedEscort[];
 		order: EscortOrder;
 		onorder: (order: EscortOrder) => void;
+		/** Whether ships that nobody is playing may hail the pilot. */
+		comms: boolean;
+		oncomms: (on: boolean) => void;
 		ondismiss: (id: string) => void;
 		/** Puts every ton of a good out of the hold. */
 		onjettison: (good: GoodId) => void;
@@ -143,6 +146,8 @@
 		escorts,
 		order,
 		onorder,
+		comms,
+		oncomms,
 		ondismiss,
 		onjettison,
 		onrelease,
@@ -230,7 +235,7 @@
 				{:else if tab === 'cards'}
 					<CardsTab {holdings} />
 				{:else if tab === 'ship'}
-					<ShipTab {ship} {holdings} {now} {preview} />
+					<ShipTab {ship} {holdings} {now} {comms} {oncomms} {preview} />
 				{:else if tab === 'weapons'}
 					<WeaponsTab
 						{ship}

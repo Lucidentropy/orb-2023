@@ -319,7 +319,7 @@
 		hectorCall,
 		TRIAL_DAYS
 	} from '$lib/data/orbitalVelocity/hector';
-	import { EventLog, Radio, type EventWeight } from './messages';
+	import { EventLog, Radio, type EventWeight, type RadioCall } from './messages';
 	import { GRAPH_WIDTH } from './frameGraph';
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
 	import { beaconSpot } from '$lib/data/orbitalVelocity/beacons';
@@ -456,6 +456,10 @@
 	const HUD_WIDTH = 150;
 	/** The least width of the view, in pixels, for each time the instruments' drawn size. */
 	const HUD_ROOM = 480;
+	/** From this width of the view on, what ships say shows in the corner, clear of the slots and hints. */
+	const RADIO_CORNER = 1200;
+	/** Kept clear for the slots on each side of the middle of the view, in pixels. */
+	const SLOTS_ROOM = 222;
 	/** What the Normal size in the options is, against the size the instruments are drawn at. */
 	const HUD_NORMAL = 1.5;
 	/** How far outside a ship a click still counts, in pixels. */
@@ -1261,8 +1265,8 @@
 	});
 	/** How wide the row of buttons beside the instruments is. */
 	let buttonsWidth = $state(0);
-	/** Where the button that answers a hail goes, while a ship is waiting for an answer. */
-	let answerAt = $state.raw<EventLog['answer']>(null);
+	/** Where the buttons for a hail go, while a ship is waiting for an answer. */
+	let answerAt = $state.raw<Radio['answer']>(null);
 	/** In the small view the buttons are under the game instead of on top of it. */
 	let boxed = $derived(small && !full);
 	/** How much of the bottom of the view the buttons and the secondaries take up. */
@@ -2316,7 +2320,7 @@
 
 	/** One of the few ships with a job says so over the radio, once a visit. */
 	function callWithJob(around: [string, ShipState][]) {
-		if (jobCalled || events.caller || visitTime < JOB_CALL_WAIT) return;
+		if (!options.current.comms || jobCalled || radio.caller || visitTime < JOB_CALL_WAIT) return;
 		const local = new Set(combat.locals().map(([id]) => id));
 		const caller = around.find(
 			([id, ship]) =>
@@ -2331,23 +2335,24 @@
 		if (!caller) return;
 		jobCalled = true;
 		const line = JOB_CALLS[Math.floor(Math.random() * JOB_CALLS.length)];
-		events.hail(
-			`You are being hailed by ${nameOf(caller[0])}`,
-			caller[0],
-			ENCOUNTERS.call * 1000,
-			headOf(caller[0])
-		);
 		sendToServer({ type: 'mission', calling: caller[0] });
-		say(caller[0], nameOf(caller[0]), fill(line, { ship: SHIPS[shipClass].name }));
+		const words = fill(line, { ship: SHIPS[shipClass].name });
+		say(caller[0], nameOf(caller[0]), words, ENCOUNTERS.call);
 	}
 
 	/** Whether the ship that's hailing the pilot has left, or is in no state to talk. */
 	const callerGone = (id: string) =>
 		inHyperspace || !traders.has(id) || !!combat.downOf(id) || combat.isHostile(id);
 
+	/** Switches whether ships that nobody is playing may hail the pilot or say hello. */
+	function setComms(comms: boolean) {
+		options.change({ comms }, false);
+		if (!comms) radio.endHail();
+	}
+
 	/** Targets the ship that's hailing the pilot and opens the channel to it. */
 	function answerHail() {
-		const { caller } = events;
+		const { caller } = radio;
 		if (!caller) return;
 		aimAtSpeaker(caller);
 		if (targetShip === caller) hailTarget();
@@ -2355,6 +2360,7 @@
 
 	/** A named pilot nearby says hello, unless there's fighting going on. */
 	function greetPlayer(around: [string, ShipState][]) {
+		if (!options.current.comms) return;
 		if (visitTime < nextGreeting || around.some(([id]) => combat.isHostile(id))) return;
 		for (const [id, ship] of around) {
 			const pilot = SPECIAL_PILOTS.find((one) => one.id === traders.get(id)?.pilot);
@@ -2379,12 +2385,13 @@
 
 	/** Cap'n Hector finds the pilot, calls them about registering, and leaves. */
 	function stepHector(dt: number, around: [string, ShipState][], out: boolean) {
+		const { comms } = options.current;
 		const id = hector.ship;
 		const ship = shown.find(([other]) => other === id)?.[1];
 		const quiet =
-			!combat.hunting && !events.caller && !around.some(([other]) => combat.isHostile(other));
+			!combat.hunting && !radio.caller && !around.some(([other]) => combat.isHostile(other));
 		const cue = hector.step(dt, {
-			free: out && !condition.derelict && quiet && (!panel || panel === 'sandbox'),
+			free: comms && out && !condition.derelict && quiet && (!panel || panel === 'sandbox'),
 			distance: ship ? howFar(ship) : null,
 			talking: panel === 'hail' && !!id && hail?.id === id
 		});
@@ -2400,12 +2407,11 @@
 		}
 		if (!id) return;
 		if (cue === 'call') {
-			events.hail(`You are being hailed by ${nameOf(id)}`, id, HECTOR_CALL * 1000, headOf(id));
-			say(id, nameOf(id), hectorSays(hectorCall(hector.day())));
+			if (comms) say(id, nameOf(id), hectorSays(hectorCall(hector.day())), HECTOR_CALL);
 			return;
 		}
-		if (cue !== 'answered') say(id, nameOf(id), hectorSays(HECTOR_SAYS[cue]));
-		if (events.caller === id) events.endHail();
+		if (comms && cue !== 'answered') say(id, nameOf(id), hectorSays(HECTOR_SAYS[cue]));
+		if (radio.caller === id) radio.endHail();
 		combat.dismiss(id);
 	}
 
@@ -2448,15 +2454,18 @@
 			sendToServer({ type: 'mission', ships: mission.id, lost: true });
 	}
 
-	/** Puts what a ship says over the radio in the comm box, with their helmet. */
-	function say(id: string, name: string, text: string) {
+	/**
+	 * Puts what a ship says over the radio in the comm box, with their helmet. With `hails` the ship
+	 * is hailing the pilot, and waits that many seconds for an answer.
+	 */
+	function say(id: string, name: string, text: string, hails = 0) {
 		time.hear(`${name}: ${text}`);
 		const ship = shown.find(([other]) => other === id)?.[1];
 		const faction = factions.get(id);
 		const scanned = effectsOf(ownShip).scanFaction && !malfunctions.down('scanners');
 		const voice = traders.has(id) ? voiceFor(id) : null;
 		if (voice && voice.common !== 'fluent') meetLanguage(voice.language);
-		radio.add({
+		const call: RadioCall = {
 			speaker: id,
 			name,
 			text: heardText(text, voice, voice ? (holdings.languages[voice.language] ?? 0) : 0),
@@ -2464,7 +2473,9 @@
 			hostile: combat.isHostile(id),
 			portrait: ship && (() => wires.ship(ship.shipClass, ships.lookOf(id, ship.shipClass))),
 			helmet: headOf(id)
-		});
+		};
+		if (hails) radio.hail(call, hails * 1000);
+		else radio.add(call);
 	}
 
 	/** What whoever flies a ship wears, if there's anyone aboard. */
@@ -3413,7 +3424,7 @@
 		const escort = escortFor(targetShip);
 		const { name } = SHIPS[ship.shipClass];
 		const angry = combat.answer(targetShip);
-		if (events.caller === targetShip) events.endHail();
+		if (radio.caller === targetShip) radio.endHail();
 		if (targetShip === hector.ship) hector.answered();
 		hail = {
 			id: targetShip,
@@ -8374,7 +8385,7 @@
 			);
 			if (!inHyperspace) announceArrivals();
 			if (!inHyperspace) passBeacons();
-			if (events.caller && callerGone(events.caller)) events.endHail();
+			if (radio.caller && callerGone(radio.caller)) radio.endHail();
 			events.draw(
 				marks,
 				{
@@ -8387,20 +8398,21 @@
 				palette,
 				isCalm()
 			);
-			const { answer } = events;
-			if (answer?.x !== answerAt?.x || answer?.y !== answerAt?.y) answerAt = answer;
+			const corner = w >= RADIO_CORNER;
 			radio.draw(
 				marks,
 				{
 					left: HUD_GAP,
 					// On a phone the instruments end well above the box.
-					right: w - (w < 640 ? 0 : right) - HUD_GAP,
-					middle: w / 2,
-					bottom: h - floorOf() - HUD_GAP - hints
+					right: corner ? w / 2 - SLOTS_ROOM : w - (w < 640 ? 0 : right) - HUD_GAP,
+					middle: corner ? 0 : w / 2,
+					bottom: h - (corner ? (boxed ? 8 : barHeight) : floorOf() + hints) - HUD_GAP
 				},
 				palette,
 				isCalm()
 			);
+			const { answer } = radio;
+			if (JSON.stringify(answer) !== JSON.stringify(answerAt)) answerAt = answer;
 			if (!covered && !inHyperspace && !port)
 				pointOutOfView(
 					marks,
@@ -8600,12 +8612,22 @@
 		></canvas>
 		<HudButtons boxes={hudBoxes} titles={hudTitles} onpress={pressInstrument} onwheel={onWheel} />
 		{#if answerAt && !port && !inHyperspace && panel !== 'hail'}
-			<button
-				class="game-btn-primary game-btn-small absolute inline-flex -translate-x-full -translate-y-1/2"
+			<div
+				class={[
+					'absolute flex -translate-x-full -translate-y-1/2 gap-1',
+					answerAt.beside ? 'flex-col' : 'flex-row-reverse'
+				]}
 				style:left="{answerAt.x}px"
 				style:top="{answerAt.y}px"
-				onclick={() => press(answerHail)}>Answer hail</button
 			>
+				<button class="game-btn-primary game-btn-small" onclick={() => press(answerHail)}
+					>Answer hail</button
+				>
+				<button
+					class="game-btn-secondary game-btn-small"
+					onclick={() => press(() => radio.endHail())}>Ignore</button
+				>
+			</div>
 		{/if}
 		{#if slotsShown}
 			<div
@@ -8808,6 +8830,8 @@
 							{escorts}
 							order={escortOrder}
 							onorder={setEscortOrder}
+							comms={options.current.comms}
+							oncomms={setComms}
 							ondismiss={dismissEscort}
 							onjettison={jettison}
 							onrelease={(id) => ask({ type: 'tribute', port: id, step: 'release' })}

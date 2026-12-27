@@ -3335,6 +3335,8 @@ export interface GameOptions {
 	music: number;
 	/** How loud the people in bars are, 0 to 100. */
 	crowd: number;
+	/** Whether ships that nobody is playing may hail the pilot or say hello. */
+	comms: boolean;
 }
 
 /** The options that a quality preset decides. */
@@ -3351,6 +3353,7 @@ export type GraphicsQuality = Omit<
 	| 'flightMusic'
 	| 'music'
 	| 'crowd'
+	| 'comms'
 >;
 
 /** What the space behind a system looks like. The same settings always give the same sky. */

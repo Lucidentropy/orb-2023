@@ -67,7 +67,8 @@ export const DEFAULT_OPTIONS: GameOptions = {
 	reducedMotion: null,
 	flightMusic: 40,
 	music: 50,
-	crowd: 50
+	crowd: 50,
+	comms: true
 };
 
 const percent = (label: string, min: number, max: number): NumberControl => ({
@@ -149,7 +150,8 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	hudSize: oneOf(HUD_SIZES),
 	ownRing: flag,
 	autoLoad: flag,
-	reducedMotion: (value) => value === null || flag(value)
+	reducedMotion: (value) => value === null || flag(value),
+	comms: flag
 };
 
 /**
