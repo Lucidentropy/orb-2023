@@ -3322,6 +3322,7 @@ export interface GameOptions {
 	autoLoad: boolean;
 	/** Null follows the device. */
 	reducedMotion: boolean | null;
+	flightMusic: number;
 	/** How loud the music in bars is, 0 to 100. */
 	music: number;
 	/** How loud the people in bars are, 0 to 100. */
@@ -3339,6 +3340,7 @@ export type GraphicsQuality = Omit<
 	| 'ownRing'
 	| 'autoLoad'
 	| 'reducedMotion'
+	| 'flightMusic'
 	| 'music'
 	| 'crowd'
 >;

@@ -142,7 +142,7 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 - **Event dialog** (`EventDialog`): the one window without a ✕, as it's for what the pilot has to acknowledge or decide. It opens over whatever is open, which stays there and waits. One choice is a main button in the footer, which Enter and Esc press too. Two or three are tiles in the body with number keys, and Esc does nothing. News that needs no answer goes in the events box at the top center instead.
 - **Footer:** status on the left (what's picked, whether it saved), buttons on the right with the main one last and the only `game-btn-primary` in the window. A window with nothing to do has no footer.
 - **The pilot's credits** are always shown with `ui/Credits.svelte`, or `drawCredits` on the canvas. Both read the one `CreditCounter` that `GameCanvas` keeps (`creditCounter.svelte.ts`), so every change rolls to the new amount in green or red. With reduced motion the number jumps there and only the color shows. Prices and pay use `formatCredits`.
-- **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕. Every screen of a port has `PortStats` in the footer: credits, the ship, and how full its hold, seats and magazines are.
+- **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕. Every screen of a port has `PortStats` in the footer: credits, the ship, and how full its hold, seats and magazines are. The note to the right of Passengers (Cargo if the ship has no seats) opens the same music player as in flight. It sits over the port window, which stays in place and waits until the player closes.
 - **Sizes:** there are three, set with `size`, and `GameWindow` gives each its width and height. Don't add others or override them.
   - `small` (42rem wide) is only as high as what's inside, for something short that comes up while playing: a hail, a boarded ship, the ship being destroyed, a message beacon, who's online, reporting an issue, an event dialog.
   - `medium` (64rem wide, 53rem high) is what a window is if nothing is set: ports, the bar, the status window, Options, How to Play. The height doesn't change with what's inside, so nothing jumps between tabs, and longer content scrolls.
@@ -169,13 +169,15 @@ Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so th
    3D view                                    ├ hyperspace ┤
                                               ├ target     ┤
                                               ├ your ship  ┤
+                                              ├ music      ┤
                                               └ credits    ┘
 [radio]       hint lines, centered
               [1][2][3][4][5]
  pilot · system status                    [commands] [Menu]
 ```
 
-- **The instrument column** is hidden while landed. Otherwise it's top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and rounds if fitted, afterburner if fitted), hyperspace, target, your ship, credits. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
+- **The instrument column** is hidden while landed. Otherwise it's top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and rounds if fitted, afterburner if fitted), hyperspace, target, your ship, music, credits. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
+- **Music** is the same height as Credits. It shows the player's state or the time elapsed, with progress along the bottom. Click it or press Shift+M to open `MusicPlayer`. The time, track and credits sit above the seek bar. Previous, Play or Pause, Next and volume go together just below it. The playlist scrolls separately. On short screens the controls scroll too if pinning them would cover the list.
 - **Every instrument can be clicked** (`HudButtons`, a see-through `game-instrument` button over each one): the system's name opens the Codex, the radar a map of the system (or with the right button a menu for that spot), hyperspace the map, target the list of targets, credits the Pilot tab, and the bars and your ship the status window. A new instrument needs something to open too, and its button's title says what, with the key.
 - Each instrument has a caption in small capitals at its top left and its main number at the top right. Bars are cut into 20 blocks, so a glance gives a rough count.
 - The target box is always there on a wide view, at the same height, and says how to pick a target when there is none, so the column doesn't jump.

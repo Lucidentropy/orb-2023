@@ -8,6 +8,14 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.71',
+		date: '2026-12-26',
+		changes: [
+			'There’s music for the flight now. Click Music above Credits, click the note beside Passengers in port or press Shift+M. The 22 game tracks from Webamp come first, starting with Corneria from Starfox. Pick a playlist or shuffle all 59 tracks.',
+			'Your music pauses when you go into a bar and picks up where you left off when you come out. You can set its volume separately from the bar in Options.'
+		]
+	},
+	{
 		version: 'v0.004.70',
 		date: '2026-12-26',
 		changes: [

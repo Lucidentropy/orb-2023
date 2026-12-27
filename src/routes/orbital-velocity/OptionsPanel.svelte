@@ -179,6 +179,7 @@
 			</section>
 			<section class="group">
 				<h3 class="game-heading">Sound</h3>
+				{@render level('flightMusic')}
 				{@render level('music')}
 				{@render level('crowd')}
 			</section>

@@ -10,20 +10,21 @@
 	interface Props {
 		ship: SavedShip;
 		holdings: PilotHoldings;
+		onmusic: () => void;
 	}
 
-	let { ship, holdings }: Props = $props();
+	let { ship, holdings, onmusic }: Props = $props();
 
 	const BLOCKS = 12;
 	const tenths = (tons: number) => Math.round(tons * 10) / 10;
 
 	let pilot = $derived({ ship, ...holdings });
+	const seats = $derived(passengerRoomOf(ship));
 
 	/** What the ship has aboard, against how much it has room for. */
 	let gauges = $derived.by(() => {
 		const space = cargoSpaceOf(pilot);
 		const held = spaceTaken(pilot);
-		const seats = passengerRoomOf(ship);
 		const aboard = passengersAboard(pilot);
 		const supplies = suppliesOf(ship);
 		const ammo = supplies.reduce((sum, { left, most }) => sum + left / most, 0) / supplies.length;
@@ -52,12 +53,28 @@
 		<dd class="m-0 text-lg leading-tight text-white">{SHIPS[ship.shipClass].name}</dd>
 	</div>
 	{#each gauges as { label, text, share } (label)}
-		<div class="flex min-w-24 flex-1 flex-col gap-1.5 max-sm:basis-full sm:max-w-44">
-			<div class="flex items-baseline justify-between gap-2">
-				<dt class="game-label">{label}</dt>
-				<dd class="m-0 text-sm leading-tight whitespace-nowrap text-white tabular-nums">{text}</dd>
+		<div class="flex w-full items-end gap-x-6 sm:contents">
+			<div class="flex min-w-24 flex-1 flex-col gap-1.5 sm:max-w-44">
+				<div class="flex items-baseline justify-between gap-2">
+					<dt class="game-label">{label}</dt>
+					<dd class="m-0 text-sm leading-tight whitespace-nowrap text-white tabular-nums">
+						{text}
+					</dd>
+				</div>
+				<Blocks lit={lit(share)} of={BLOCKS} />
 			</div>
-			<Blocks lit={lit(share)} of={BLOCKS} />
+			{#if label === (seats ? 'Passengers' : 'Cargo')}
+				<button
+					class="game-btn-secondary game-btn-icon"
+					aria-label="Flight music"
+					title="Flight music (Shift+M)"
+					onclick={onmusic}
+				>
+					<svg class="size-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+						<path d="M7 4 18 2v12a3.5 2.75 0 1 1-2-2.5V6L9 7.3V16a3.5 2.75 0 1 1-2-2.5z" />
+					</svg>
+				</button>
+			{/if}
 		</div>
 	{/each}
 </dl>

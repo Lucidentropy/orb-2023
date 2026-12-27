@@ -153,6 +153,7 @@
 				{ keys: ['I'], action: 'Your missions.' },
 				{ keys: ['U'], action: 'Who’s online. Clicking the pilot count does the same.' },
 				{ keys: ['O'], action: 'Options.' },
+				{ keys: ['Shift+M'], action: 'Open the music player, or click Music above Credits.' },
 				{ keys: ['H'], action: 'These controls.' },
 				{ input: '1 to 9', action: 'In port, go to the place with that number.' },
 				{

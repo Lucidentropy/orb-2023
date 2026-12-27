@@ -225,6 +225,7 @@
 	import MainMenu from './MainMenu.svelte';
 	import OnlinePilots from './OnlinePilots.svelte';
 	import OptionsPanel from './OptionsPanel.svelte';
+	import { FlightMusic } from './flightMusic.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Late from './ui/Late.svelte';
 	import LoadingScreen from './ui/LoadingScreen.svelte';
@@ -238,6 +239,7 @@
 		drawBars,
 		drawCourse,
 		drawCredits,
+		drawMusic,
 		drawOwnShip,
 		drawSystemName,
 		drawTarget,
@@ -595,6 +597,13 @@
 	let craftName = $derived(wingOf(ownShip.shipClass).fighters ? 'Fighters' : 'Drones');
 	let shipClass = $derived(ownShip.shipClass);
 	let portView = $state<PortView>('port');
+	const music = new FlightMusic();
+	$effect.pre(() => {
+		const inside = !!port && portView === 'bar';
+		untrack(() => music.setBar(inside));
+	});
+	$effect(() => music.setVolume(options.current.flightMusic));
+	onDestroy(() => music.dispose());
 	let portSpot = $state<PortSpot | null>(null);
 	/** Credits, cargo, missions, standing and lifetime counts, as the server last said. */
 	let holdings = $state.raw<PilotHoldings>({
@@ -741,6 +750,7 @@
 		| 'controls'
 		| 'how-to-play'
 		| 'options'
+		| 'music'
 		| 'changes'
 		| 'server'
 		| 'codex'
@@ -1221,6 +1231,7 @@
 		if (inHyperspace || intro) return {};
 		return {
 			bars: 'How your ship is doing (C)',
+			music: `Flight music · ${music.track.title} by ${music.track.artist} (Shift+M)`,
 			credits: 'Your pilot',
 			own: 'How your ship is doing (C)',
 			...(sandbox
@@ -3681,6 +3692,7 @@
 		press(() => {
 			if (part === 'system' && !inArena) openCodex({ tab: 'systems', id: system.id });
 			else if (part === 'course') toggleMap();
+			else if (part === 'music') togglePanel('music');
 			else toggleStatus(part === 'credits' ? 'pilot' : 'ship');
 		});
 	}
@@ -6701,6 +6713,7 @@
 				]
 			: []),
 		{ label: 'Options', key: 'O', ...screenItem('options') },
+		...(started ? [{ label: 'Music', key: 'Shift+M', action: () => showPanel('music') }] : []),
 		{
 			label: 'Star guides',
 			items: [
@@ -6808,10 +6821,16 @@
 		focusGame();
 	}
 
-	/** Tab, L, M, J, Y, B, F, G, E, R, T, P, X, V, Q, N, K, C, I, U, O and H. Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
+	/** Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (intro) return false;
-		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
+		if (event.ctrlKey || event.altKey || event.metaKey) return false;
+		if (event.shiftKey) {
+			if (event.key.toLowerCase() !== 'm') return false;
+			event.preventDefault();
+			if (!event.repeat) togglePanel('music');
+			return true;
+		}
 		const commands: Record<string, () => void> = {
 			// Taking off is only for the port's main page, so it can't happen by accident in the others.
 			l: () => portView === 'port' && land(),
@@ -7191,6 +7210,7 @@
 		const aimed = describeTarget();
 		if (aimed || w >= 640) add('target', drawTarget(ctx, aimed, place, palette, seconds, picture));
 		if (own) add('own', drawOwnShip(ctx, describeOwnShip(), place, palette, ownPicture));
+		add('music', drawMusic(ctx, music, place, palette));
 		add('credits', drawCredits(ctx, counter, place, palette));
 		place.y += HUD_GAP - HUD_SEAM;
 		return { left: place.x, bottom: place.y, boxes };
@@ -8701,6 +8721,17 @@
 					/>
 				{/snippet}
 			</Late>
+		{:else if panel === 'music'}
+			<Late load={SCREENS.music} onclose={() => press(() => (panel = null))}>
+				{#snippet children(MusicPlayer)}
+					<MusicPlayer
+						{music}
+						volume={options.current.flightMusic}
+						onvolume={(flightMusic) => options.change({ flightMusic })}
+						onclose={() => press(() => (panel = null))}
+					/>
+				{/snippet}
+			</Late>
 		{:else if panel === 'options'}
 			<OptionsPanel
 				{options}
@@ -8880,6 +8911,7 @@
 				'pointer-events-none! absolute inset-0 z-25',
 				(mapOpen || panel === 'status' || panel === 'codex') && 'invisible'
 			]}
+			inert={panel === 'music'}
 			aria-live="polite"
 		>
 			{#key edits}{#if port && intro}
@@ -8945,6 +8977,7 @@
 								onlanguage={meetLanguage}
 								onnote={(turn, line) => ask({ type: 'note', turn, line })}
 								onheard={(turn) => ask({ type: 'heard', turn })}
+								onmusic={() => press(() => togglePanel('music'))}
 								volume={options.current.music}
 								onvolume={(music) => options.change({ music })}
 								crowd={options.current.crowd}

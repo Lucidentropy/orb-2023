@@ -106,7 +106,7 @@ function PortInGame(renderer, props) {
 	Port(renderer, props);
 }
 
-function screen(view, services = {}) {
+function screen(view, services = {}, ship = newShip('shuttle')) {
 	return render(PortInGame, {
 		context: new Map(),
 		props: {
@@ -114,13 +114,14 @@ function screen(view, services = {}) {
 			system: star.name,
 			star,
 			port: { ...yard, shipyard: false, outfitter: false, ...services },
-			ship: newShip('shuttle'),
+			ship,
 			holdings: NEW_PILOT,
 			market: null,
 			news: null,
 			hires: null,
 			dice: null,
 			cards: { table: null, onask() {}, ondone() {} },
+			onmusic() {},
 			escorts: [],
 			refused: '',
 			preview() {},
@@ -147,6 +148,16 @@ describe('Port components', () => {
 		for (const view of ['trade', 'missions', 'bar', 'office']) {
 			assert.doesNotMatch(screen(view), /Take off/);
 			assert.match(screen(view), /Back to port/);
+		}
+	});
+	test('one music button follows the passenger gauge, or cargo on a ship without seats', () => {
+		const shuttle = screen('port');
+		const fighter = screen('port', {}, newShip('fighter'));
+		assert.match(shuttle, /Passengers[\s\S]*aria-label="Flight music"/);
+		assert.doesNotMatch(fighter, /Passengers/);
+		assert.match(fighter, /Cargo[\s\S]*aria-label="Flight music"/);
+		for (const html of [shuttle, fighter]) {
+			assert.equal(html.match(/aria-label="Flight music"/g)?.length, 1);
 		}
 	});
 	test('shipyard lists the ships it sells that day, with one of them picked', (t) => {

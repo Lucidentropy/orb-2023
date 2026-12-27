@@ -133,7 +133,15 @@ export interface HudCourse {
 }
 
 /** The instruments, from top to bottom. */
-export type HudPart = 'system' | 'radar' | 'bars' | 'course' | 'target' | 'own' | 'credits';
+export type HudPart =
+	| 'system'
+	| 'radar'
+	| 'bars'
+	| 'course'
+	| 'target'
+	| 'own'
+	| 'music'
+	| 'credits';
 
 /** Where an instrument was drawn. */
 export interface HudBox {
@@ -228,7 +236,30 @@ export function drawBars(
 	return height;
 }
 
-const CREDITS_HEIGHT = 25;
+const SHORT_HEIGHT = 25;
+
+export function drawMusic(
+	ctx: CanvasRenderingContext2D,
+	{ status, elapsed, duration }: { status: string; elapsed: number; duration: number },
+	place: Place,
+	palette: HudPalette
+): number {
+	const { x, y, width } = place;
+	ctx.save();
+	drawBox(ctx, place, SHORT_HEIGHT, palette);
+	caption(ctx, 'Music', x + PAD, y + 17, palette);
+	ctx.textAlign = 'right';
+	ctx.font = `14px ${palette.letters}`;
+	ctx.fillStyle = palette.ink;
+	const clock = `${Math.floor(elapsed / 60)}:${String(Math.floor(elapsed % 60)).padStart(2, '0')}`;
+	ctx.fillText(status === 'Playing' ? `▶ ${clock}` : status, x + width - PAD, y + 17, width - 68);
+	if (duration) {
+		ctx.fillStyle = palette.highlight;
+		ctx.fillRect(x + 1, y + SHORT_HEIGHT - 3, (width - 2) * (elapsed / duration), 2);
+	}
+	ctx.restore();
+	return SHORT_HEIGHT;
+}
 
 /** What the pilot has to spend. Returns how tall it is. */
 export function drawCredits(
@@ -239,7 +270,7 @@ export function drawCredits(
 ): number {
 	const { x, y, width } = place;
 	ctx.save();
-	drawBox(ctx, place, CREDITS_HEIGHT, palette);
+	drawBox(ctx, place, SHORT_HEIGHT, palette);
 	caption(ctx, 'Credits', x + PAD, y + 17, palette);
 	ctx.textAlign = 'right';
 	ctx.font = `14px ${palette.letters}`;
@@ -258,7 +289,7 @@ export function drawCredits(
 		write(gained ? palette.gain : palette.low);
 	}
 	ctx.restore();
-	return CREDITS_HEIGHT;
+	return SHORT_HEIGHT;
 }
 
 const COURSE_ROW = 17;
@@ -354,13 +385,14 @@ export function layoutHud(
 	{ gap, seam, own }: { gap: number; seam: number; own: boolean }
 ): HudLayout {
 	const instruments =
-		HUD_NAME_HEIGHT + radar + bars * ROW + 9 + CREDITS_HEIGHT + COURSE_ROW * 4 + 12;
-	const above = gap * 2 + instruments + seam * 5;
+		HUD_NAME_HEIGHT + radar + bars * ROW + 9 + SHORT_HEIGHT * 2 + COURSE_ROW * 4 + 12;
+	const above = gap * 2 + instruments + seam * 6;
 	const boxes = own ? 2 : 1;
 	const fixed = above + boxes * SUBJECT_HEIGHT + OWNER_ROW + (boxes - 1) * seam;
 	const scale = Math.max(1, Math.min(wanted, room / (fixed + boxes * LEAST_PICTURE)));
 	const spare = room / scale - fixed;
 	if (own && spare < 0) return layoutHud(wanted, room, radar, bars, { gap, seam, own: false });
+	if (spare < 0) return { scale: Math.max(1, room) / fixed, picture: 0, ownPicture: 0, own };
 	const picture = Math.min(PICTURE, spare / boxes);
 	if (picture >= LEAST_PICTURE - 0.5) return { scale, picture, ownPicture: picture, own };
 	const ownPicture = own && spare >= LEAST_OWN_PICTURE ? Math.min(PICTURE, spare) : 0;

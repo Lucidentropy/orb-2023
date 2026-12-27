@@ -106,6 +106,7 @@
 		/** Writes down one of the things said in this turn of the talk in the bar. */
 		onnote: (turn: number, line: number) => void;
 		onheard: (turn: number) => void;
+		onmusic: () => void;
 		/** How loud the music in the bar is, 0 to 100. */
 		volume: number;
 		onvolume: (volume: number) => void;
@@ -180,6 +181,7 @@
 		onlanguage,
 		onnote,
 		onheard,
+		onmusic,
 		volume,
 		onvolume,
 		crowd,
@@ -456,7 +458,7 @@
 			Leaving now gives up your card game with {rival}
 		</p>
 	{/if}
-	<PortStats {ship} {holdings} />
+	<PortStats {ship} {holdings} {onmusic} />
 {/snippet}
 {#snippet actions()}
 	{#if view === 'bar' && sorting}
