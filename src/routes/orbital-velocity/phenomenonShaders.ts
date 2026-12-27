@@ -148,12 +148,131 @@ void main() {
 	}
 }`;
 
-const BLACK_HOLE = `${COMMON}
+const JETS = `
+uniform float uJets;
+uniform float uJetWidth;
+uniform float uCorkscrew;
+uniform float uDonor;
+uniform float uDonorFar;
+uniform vec3 uCore;
+uniform vec3 uFade;
+
+/** Clouds of gas thrown out along the poles, one after another, and the haze where they run into the gas outside. The poles wander in a circle, so the clouds follow a spiral. */
+vec3 jetsAt(vec2 p) {
+	vec3 lit = vec3(0.0);
+	float lean = max(length(uBasis[1].xy), 0.15);
+	vec2 dir = length(uBasis[1].xy) > 0.001 ? normalize(uBasis[1].xy) : vec2(0.0, 1.0);
+	for (float way = -1.0; way < 2.0; way += 2.0) {
+		float along = dot(p, dir * way);
+		float across = dir.x * p.y - dir.y * p.x;
+		float share = along / (uJets * lean);
+		if (share <= 0.0) continue;
+		vec2 end = vec2((share - 0.93) * (share > 0.93 ? 6.5 : 3.0), across / (uJets * 0.2));
+		float bow = dot(end, end);
+		if (bow < 2.4) {
+			float torn = fbm(vec3(p * 9.0 / uJets, uSeed + way * 5.0 + uTime * 0.02));
+			lit += mix(uCore, uCore * uCore, 0.55) * exp(-bow * (5.0 - 5.6 * torn)) * smoothstep(2.4, 0.3, bow) * smoothstep(0.2, 0.8, torn) * 0.34;
+		}
+		if (share >= 1.0) continue;
+		float run = along / lean;
+		float turning = run * 0.42 - uTime * uTurn * 0.4;
+		float off = across - sin(turning) * tan(uCorkscrew) * run;
+		float wide = uJetWidth * (0.22 + run * 0.045);
+		if (abs(off) > wide * 3.2) continue;
+		float fade = pow(1.0 - share, 0.8) * smoothstep(0.7, 2.4, run) * (1.0 + 0.3 * cos(turning));
+		vec3 hue = mix(uCore, uCore * uCore, smoothstep(0.25, 1.0, share));
+		float gas = noise(vec3(p * 1.6 / wide, uSeed + way * 7.0));
+		lit += hue * exp(-off * off / (wide * wide * 1.6)) * (0.03 + 0.14 * gas * gas) * fade;
+		float spot = sqrt(run) * 1.5 - uTime * uTurn * 0.35;
+		for (float i = -1.0; i < 2.0; i++) {
+			float cell = floor(spot) + i;
+			float own = hash(vec3(cell, way, uSeed));
+			float ahead = (spot - cell - 0.5 - 0.5 * (own - 0.5)) * sqrt(run) / 0.75 / (wide * (0.9 + own));
+			float aside = off / (wide * (0.55 + 0.5 * fract(own * 7.0)));
+			float puff = exp(-(ahead * ahead * (ahead > 0.0 ? 2.6 : 0.7) + aside * aside) * (0.7 + 1.1 * gas));
+			lit += (hue * 1.3 + uCore * uCore * 0.8 * (1.0 - share)) * puff * (0.15 + 0.95 * own) * (0.4 + gas) * fade;
+		}
+	}
+	return lit;
+}
+
+/** Gas that peels off the companion, falls toward the hole and wraps around the disk, in the disk's plane. */
+vec3 streamAt(vec2 p, vec2 orbit) {
+	const float WINDS = 4.2;
+	vec3 up = uBasis[1];
+	float tilt = abs(up.z) < 0.12 ? (up.z < 0.0 ? -0.12 : 0.12) : up.z;
+	vec3 at = vec3(p, -dot(up.xy, p) / tilt);
+	vec2 place = vec2(dot(at, uBasis[0]), dot(at, uBasis[2]));
+	float away = length(place);
+	float start = uDonorFar - uDonor * 0.35;
+	float fall = max(start - uDisk * 0.62, 0.1);
+	float gone = (start - away) / fall;
+	if (gone <= 0.0 || gone >= 1.0) return vec3(0.0);
+	float angle = atan(orbit.x * place.y - orbit.y * place.x, dot(orbit, place));
+	float tip = uDonor * 0.85 / fall;
+	float past = max(gone - tip, 0.0) / (1.0 - tip);
+	float aim = WINDS * pow(past, 1.6);
+	float slope = away * WINDS * 1.6 * pow(past, 0.6) / (fall * (1.0 - tip));
+	float off = mod(angle - aim + 3.14159, 6.28318) - 3.14159;
+	float same = smoothstep(1.2, 0.5, abs(off));
+	off *= away / sqrt(1.0 + slope * slope);
+	float wide = mix(uDonor * 0.6, 0.55, smoothstep(tip * 0.4, tip * 1.7, gone)) + 0.15 * smoothstep(0.5, 1.0, gone);
+	if (same <= 0.0 || abs(off) > wide * 3.0) return vec3(0.0);
+	float e = off / wide;
+	float run = gone * 9.0 - uTime * 0.9;
+	float bent = noise(vec3(run * 0.6, e * 1.2, uSeed)) - 0.5;
+	float threads = noise(vec3(run * 0.5, (e + bent) * 4.5, uSeed + 5.0)) * 0.6 + noise(vec3(run * 1.1, (e + bent) * 10.0, uSeed + 9.0)) * 0.4;
+	float clumps = 0.55 + 0.9 * noise(vec3(run * 1.4, e * 0.7, uSeed + 13.0));
+	float body = exp(-e * e * 1.6) * (0.2 + 1.5 * threads * threads) + 0.4 * exp(-(e + bent) * (e + bent) * 7.0);
+	float haze = 0.1 * exp(-e * e * 0.5);
+	vec3 hue = mix(uFade, uPrimary, smoothstep(0.3, 0.85, gone));
+	float hit = (away - uDisk * 0.95) / 0.7;
+	float shine = 0.72 + 0.3 * exp(-hit * hit);
+	return hue * (body * clumps + haze) * shine * same * smoothstep(tip * 0.5, tip * 1.4, gone) * smoothstep(1.0, 0.72, gone);
+}
+
+/** The star that feeds the hole, pulled into a teardrop. The last part is how much of it covers what's behind. */
+vec4 donorAt(vec2 p, vec3 middle) {
+	vec2 q = p - middle.xy;
+	float flat_ = length(middle.xy);
+	vec2 way = -middle.xy / max(flat_, 0.001);
+	float along = dot(q, way);
+	float across = way.x * q.y - way.y * q.x;
+	float tip = max(along, 0.0) / uDonor * flat_ / uDonorFar;
+	along /= 1.0 + 0.55 * flat_ / uDonorFar * step(0.0, along);
+	across *= 1.0 + 0.5 * tip * tip;
+	vec2 ball = vec2(along, across) / uDonor;
+	float d = length(ball);
+	if (d > 4.0) return vec4(0.0);
+	float body = 1.0 - smoothstep(1.0 - 1.5 / (uUnit * uDonor), 1.0, d);
+	vec3 round = vec3(ball.x * way + ball.y * vec2(-way.y, way.x), sqrt(max(1.0 - d * d, 0.0)));
+	vec3 spot = uBasis * round * 4.0 + uSeed;
+	float cells = 0.5;
+	if (body > 0.0) {
+		vec3 bent = vec3(noise(spot + uTime * 0.05), noise(spot + 17.0), noise(spot + 41.0 - uTime * 0.04)) - 0.5;
+		vec3 at = spot * 0.8 + bent * 2.4;
+		cells = 0.45 * noise(at) + 0.27 * noise(at * 2.3 + bent) + 0.16 * noise(at * 5.1 + 3.0) + 0.12 * noise(spot * 11.0);
+	}
+	float facing = max(dot(round, -normalize(middle)), 0.0);
+	float heat = cells * 1.1 + 0.25 * round.z + facing * facing * 0.3;
+	vec3 face = mix(uFade * uFade * 0.35, uFade, smoothstep(0.35, 0.95, heat));
+	face = mix(face, mix(uFade, vec3(1.0, 0.9, 0.7), 0.55), smoothstep(0.7, 1.25, heat));
+	face *= 0.6 + 0.4 * sqrt(round.z);
+	face += uFade * 0.5 * pow(1.0 - round.z, 3.0);
+	float past = max(d - 1.0, 0.0);
+	float flames = past < 1.0 ? noise(vec3(normalize(ball) * 5.0, uSeed + past * 3.0 - uTime * 0.12)) : 0.5;
+	vec3 halo = uFade * (0.75 * exp(-past * (6.0 + 10.0 * flames)) + 0.1 * exp(-past * 2.2)) * smoothstep(3.0, 1.0, past);
+	return vec4(mix(halo, face, body), body);
+}
+`;
+
+const blackHole = (jets: boolean) => `${COMMON}
 ${BEHIND}
 uniform float uDisk;
 uniform float uHeat;
 uniform float uTurn;
 uniform float uBend;
+${jets ? JETS : ''}
 /** Its shadow is this many times as wide as the hole itself, which is what distances are measured in here. */
 const float SHADOW = 2.6;
 const float INNER = 2.7;
@@ -177,6 +296,27 @@ void main() {
 	vec2 p = vPoint;
 	float b = length(p);
 	if (b > uReach) discard;
+	float far = ${jets ? 'max(uDisk * 1.15, uBend * 3.2)' : 'uReach'};
+	${
+		jets
+			? `vec3 jets = jetsAt(p);
+	float orbiting = uTime * uTurn * 0.06 + uSeed * 1.3;
+	vec2 orbit = vec2(cos(orbiting), sin(orbiting));
+	vec3 middle = (uBasis[0] * orbit.x + uBasis[2] * orbit.y) * uDonorFar;
+	vec4 donor = vec4(0.0);
+	vec3 stream = vec3(0.0);
+	if (uDonor > 0.0) {
+		donor = donorAt(p, middle);
+		stream = streamAt(p, orbit) * (middle.z > 0.0 ? 1.0 - donor.a : 1.0);
+	}
+	if (b > far) {
+		vec4 thrown = glowing(jets * (middle.z > 0.0 ? 1.0 - donor.a : 1.0) + donor.rgb + stream);
+		color = vec4(thrown.rgb, max(thrown.a, donor.a));
+		if (thrown.r + thrown.g + thrown.b < 0.02) discard;
+		return;
+	}`
+			: ''
+	}
 	float outer = uDisk * SHADOW;
 	vec3 lit = vec3(0.0);
 	float left = 1.0;
@@ -211,10 +351,10 @@ void main() {
 					cover *= 0.4 + gas * 0.85;
 					// The side that comes toward the viewer is brighter.
 					float toward = dot(normalize(cross(hit, up)), normalize(dir));
-					float beam = pow(1.0 / (1.0 + 0.5 * toward * sqrt(INNER / radius)), 3.0);
+					float beam = pow(1.0 / (1.0 + ${jets ? '0.28' : '0.5'} * toward * sqrt(INNER / radius)), 3.0);
 					float hot = pow(INNER / radius, 1.3) * (0.5 + gas);
 					vec3 gasColor = mix(uSecondary, uPrimary, smoothstep(0.15, 0.6, hot));
-					gasColor = mix(gasColor, vec3(1.0, 0.95, 0.88), smoothstep(0.6, 1.25, hot * sqrt(beam)));
+					gasColor = mix(gasColor, ${jets ? 'mix(uPrimary, vec3(1.0), 0.3)' : 'vec3(1.0, 0.95, 0.88)'}, smoothstep(0.6, 1.25, hot * sqrt(beam)));
 					lit += left * cover * gasColor * (0.25 + 1.5 * hot) * beam * uHeat;
 					left *= 1.0 - min(cover, 0.95);
 				}
@@ -225,10 +365,18 @@ void main() {
 		}
 	}
 
-	float fade = 1.0 - smoothstep(uReach * 0.55, uReach, b);
+	float fade = 1.0 - smoothstep(far * 0.55, far, b);
 	vec3 space = swallowed ? vec3(0.0) : behind(p * (1.0 - uBend * uBend / (b * b) * fade), p);
 	float edge = smoothstep(1.0, 1.0 + 3.0 / uUnit, b);
 	color = vec4(min(space * edge * left + shown(lit), 1.0), 1.0);
+	${
+		jets
+			? `float shows = middle.z > 0.0 ? 1.0 : left * smoothstep(1.0, 1.4, b);
+	float hides = middle.z > 0.0 ? 1.0 - donor.a : 1.0;
+	vec4 thrown = glowing(jets * left * smoothstep(0.9, 1.5, b) * hides + donor.rgb * shows + stream * smoothstep(1.0, 1.5, b));
+	color.rgb = min(color.rgb * (1.0 - max(thrown.a, donor.a * shows)) + thrown.rgb, 1.0);`
+			: ''
+	}
 }`;
 
 const WORMHOLE = `${COMMON}
@@ -388,10 +536,244 @@ void main() {
 	}
 }`;
 
+const WISPS = `
+/** Gas with fine threads in it, 0 to 1. It's bent by itself, so that it never looks like lumps. */
+float wisps(vec3 p) {
+	vec3 bent = vec3(noise(p), noise(p + 17.0), noise(p + 41.0)) - 0.5;
+	p += bent * 0.7;
+	float thread = 1.0 - abs(noise(p * 1.9 + bent + 5.0) * 2.0 - 1.0);
+	float fine = 1.0 - abs(noise(p * 4.7 + bent) * 2.0 - 1.0);
+	return 0.4 * noise(p * 0.9) + 0.18 * thread * thread + 0.16 * fine * fine + 0.16 * noise(p * 9.0) + 0.1 * noise(p * 19.0);
+}
+
+/** Hides the steps between shades that a faint, wide glow would show. */
+float dither() {
+	return (hash(vec3(gl_FragCoord.xy, 3.0)) - 0.5) / 160.0;
+}
+`;
+
+/** A small star in a cloud. It's drawn at a low resolution, so it's never less than a few pixels wide. */
+const STARLET = `
+vec3 starlet(float away, float size, vec3 tint) {
+	float ball = max(size, 1.5 / uUnit);
+	float past = max(away - ball * 0.5, 0.0) / ball;
+	return mix(tint, vec3(1.0), 0.6) * exp(-past * past * 3.0) * 1.4 + tint * 0.22 / (1.0 + past * past * 0.6);
+}
+`;
+
+const PLANETARY_NEBULA = `${COMMON}
+${WISPS}
+${STARLET}
+uniform float uStretch;
+uniform float uOpen;
+uniform float uKnots;
+uniform float uHalo;
+uniform float uGlow;
+uniform float uStar;
+uniform vec3 uCore;
+
+/** How bright a hollow shell of gas looks this far from its middle: most at the edge, and fading off softly outside. */
+float shell(float b, float size, float wide) {
+	float off = (b - size) / wide;
+	return off > 0.0 ? exp(-off * off * 0.8) : 0.12 + 0.88 * exp(-off * off * 0.4);
+}
+
+void main() {
+	vec2 p = vPoint;
+	float r = length(p);
+	if (r > uReach) discard;
+	vec3 up = uBasis[1];
+	float squeeze = 1.0 / uStretch - 1.0;
+	vec3 from = vec3(p, 0.0) + up * dot(p, up.xy) * squeeze;
+	vec3 way = vec3(0.0, 0.0, 1.0) + up * up.z * squeeze;
+	float pace = dot(way, way);
+	vec3 closest = from - way * dot(from, way) / pace;
+	float b = length(closest);
+	vec2 around = p / max(r, 0.001);
+	vec3 lit = vec3(0.0);
+	if (b < 1.7) {
+		float ragged = fbm(vec3(p * 1.7, uSeed)) - 0.5;
+		float at = sqrt(max(0.42 - b * b, 0.03) / pace);
+		vec3 near = closest + way * at;
+		vec3 far = closest - way * at;
+		vec2 polar = vec2(dot(near, up), dot(far, up));
+		polar *= polar / max(vec2(dot(near, near), dot(far, far)), 0.001);
+		vec2 gas = exp(-polar * uOpen * 3.5);
+		float front = wisps(uBasis * near * 2.6 + uSeed * 2.7);
+		float back = wisps(uBasis * far * 2.6 + uSeed * 2.7 + 31.0);
+		float seen = dot(gas, 0.25 + 1.9 * vec2(front * front, back * back) * 1.8) * 0.5;
+		float edge = b + ragged * 0.34 + (front - 0.4) * 0.22;
+		float inner = shell(edge, 0.47, 0.15);
+		float outer = shell(edge, 0.7, 0.19);
+		float fringe = exp(-pow((edge - 0.95) / 0.33, 2.0));
+		lit += uSecondary * inner * seen * 1.0;
+		lit += uPrimary * outer * (0.12 + seen) * smoothstep(0.25, 0.65, edge) * 0.8;
+		lit += uPrimary * fringe * (0.3 + back) * 0.16;
+		lit += mix(uSecondary, uLight, 0.35) * exp(-b * b * 5.0) * (0.05 + 0.2 * back);
+		if (uKnots > 0.0) {
+			float strand = noise(vec3(around * 23.0, uSeed + r * 5.0)) * noise(vec3(around * 53.0, uSeed + 8.0 + r * 9.0));
+			strand *= 0.3 + 1.4 * smoothstep(0.3, 0.7, noise(vec3(around * 3.0, uSeed + 2.0 + r * 2.0)));
+			strand *= smoothstep(0.4, 0.75, edge) * smoothstep(1.35, 0.75, edge);
+			lit *= 1.0 + uKnots * (strand * 2.6 - 0.35 * smoothstep(0.4, 0.75, edge));
+		}
+	}
+	if (uHalo > 0.0) {
+		float haze = fbm(vec3(p * 1.3, uSeed + 20.0)) + 0.4 * noise(vec3(around * 7.0, uSeed + r));
+		float old = b + (haze - 0.7) * 0.25;
+		float arcs = exp(-pow((old - 1.35) / 0.1, 2.0)) + 0.6 * exp(-pow((old - 1.75) / 0.13, 2.0));
+		lit += uPrimary * uHalo * haze * (0.2 / (1.0 + pow(r * 0.95, 3.0)) + 0.05 * exp(-r * 0.7) + 0.02 * arcs);
+		lit += uSecondary * uHalo * 0.17 * exp(-r * 1.5);
+	}
+	lit += uLight * (0.34 * exp(-r * 8.0) + 0.12 * exp(-r * 2.6));
+	lit *= uGlow * smoothstep(uReach, uReach * 0.55, r);
+	if (uStar > 0.0) lit += starlet(r, uStar, uCore) * smoothstep(uReach * 0.6, 0.0, r);
+	color = glowing(lit);
+	color.rgb = max(color.rgb + dither(), 0.0);
+}`;
+
+const LOBED_NEBULA = `${COMMON}
+${WISPS}
+${STARLET}
+uniform float uHalo;
+uniform float uWide;
+uniform float uBillows;
+uniform float uSkirt;
+uniform float uGlow;
+uniform float uStar;
+uniform vec3 uCore;
+
+/** One lobe on the side pole points to: its color, and how much of what's behind it that hides. */
+vec4 lobe(vec2 p, vec3 pole) {
+	const float LONG = 0.5;
+	vec3 at = vec3(p, 0.0) - pole * LONG;
+	float along = dot(at, pole);
+	float narrow = 1.0 / uWide;
+	vec3 from = at * narrow + pole * along * (1.0 - narrow);
+	vec3 way = vec3(0.0, 0.0, narrow) + pole * pole.z * (1.0 - narrow);
+	float pace = dot(way, way);
+	float middle = -dot(from, way) / pace;
+	float b = length(from + way * middle) / LONG;
+	if (b > 1.5) return vec4(0.0);
+	float deep = sqrt(max(1.0 - b * b, 0.0));
+	vec3 hit = vec3(p, middle + deep * LONG / sqrt(pace));
+	vec3 grain = uBasis * vec3(p, middle + deep * 0.6 * LONG) * 5.0 + pole * uSeed * 1.9;
+	vec3 bent = vec3(noise(grain), noise(grain + 11.0), noise(grain + 23.0)) - 0.5;
+	grain += bent * 1.3;
+	float large = noise(grain);
+	float puffs = 0.42 * large + 0.28 * noise(grain * 2.2 + 7.0) + 0.17 * noise(grain * 4.9) + 0.13 * noise(grain * 10.5 + 3.0);
+	float edge = b + (0.5 - puffs) * 0.55 * uBillows;
+	float cover = smoothstep(1.12, 0.72, edge);
+	if (cover <= 0.0) return vec4(0.0);
+	float crease = mix(0.75, smoothstep(0.15, 0.85, puffs) * 1.3, uBillows);
+	float away = length(hit);
+	float shine = 0.22 + 1.25 * exp(-away * 2.6);
+	float wall = 0.75 + 0.35 * b * b;
+	vec3 hue = mix(uPrimary, uSecondary, smoothstep(0.15, 1.0, away + (large - 0.5) * 0.6));
+	vec3 lit = hue * (0.12 + crease * crease) * shine * wall * 1.7;
+	lit += uLight * exp(-away * 4.5) * (0.3 + crease) * 0.35;
+	return vec4(lit, cover * (0.5 + 0.4 * min(crease, 1.0)));
+}
+
+vec4 over(vec4 front, vec4 back) {
+	return vec4(front.rgb * front.a + back.rgb * back.a * (1.0 - front.a), front.a + back.a * (1.0 - front.a));
+}
+
+void main() {
+	vec2 p = vPoint;
+	float r = length(p);
+	if (r > uReach) discard;
+	vec3 up = uBasis[1];
+	float side = up.z < 0.0 ? -1.0 : 1.0;
+	vec4 near = lobe(p, up * side);
+	vec4 far = lobe(p, up * -side);
+	vec4 disc = vec4(0.0);
+	if (uSkirt > 0.0) {
+		float tilt = up.z * side < 0.08 ? 0.08 * side : up.z;
+		vec3 at = vec3(p, -dot(up.xy, p) / tilt);
+		float out_ = length(at);
+		if (out_ < 0.8) {
+			vec3 spoke = uBasis * (at / max(out_, 0.001));
+			float torn = noise(spoke * 7.0 + uSeed) * 0.6 + noise(spoke * 17.0 + vec3(0.0, 0.0, out_ * 3.0)) * 0.4;
+			float sheet = smoothstep(0.32, 0.7, torn + (0.4 - out_) * 0.6) * smoothstep(0.8, 0.35, out_);
+			disc = vec4(mix(uSecondary, uLight, 0.25) * (0.3 + torn) * exp(-out_ * 1.5), sheet * uSkirt * 0.5);
+		}
+	}
+	vec4 all = over(near, over(disc, far));
+	float torn = wisps(vec3(p * 1.9, uSeed + 4.0));
+	float dust = fbm(vec3(p * 1.4, uSeed + 13.0));
+	vec2 beside = vec2(length(p - up.xy * 0.5), length(p + up.xy * 0.5));
+	float hugging = exp(-pow(min(beside.x, beside.y) * 1.5, 2.0));
+	float old = r * (1.0 + 0.35 * abs(dot(p, up.xy)) / max(r, 0.001)) + (dust - 0.5) * 0.9;
+	float shell = exp(-pow((old - 1.15) / 0.42, 2.0));
+	vec3 around = uSecondary * uHalo * (shell * smoothstep(0.25, 0.75, torn) * 0.07 + dust * 0.16 * exp(-r * 1.1));
+	around += mix(uSecondary, uPrimary, 0.4) * uHalo * hugging * (0.08 + 0.2 * torn);
+	around += uLight * uHalo * (0.1 * exp(-r * 2.4) + 0.4 * exp(-r * 7.0));
+	vec3 lit = (all.rgb + around * (1.0 - all.a * 0.6)) * uGlow;
+	if (uStar > 0.0) lit += starlet(r, uStar, uCore) * smoothstep(uReach * 0.6, 0.0, r);
+	vec3 c = shown(lit * smoothstep(uReach, uReach * 0.55, r));
+	color = vec4(max(c + dither(), 0.0), max(all.a * 0.85, max(c.r, max(c.g, c.b)) * 0.35));
+}`;
+
+const PINWHEEL = `${COMMON}
+${STARLET}
+uniform float uTurns;
+uniform float uArms;
+uniform float uWidth;
+uniform float uTurn;
+uniform float uRagged;
+uniform float uGlow;
+uniform float uStar;
+uniform vec3 uCore;
+
+void main() {
+	vec2 p = vPoint;
+	float r = length(p);
+	if (r > uReach) discard;
+	vec3 up = uBasis[1];
+	float tilt = abs(up.z) < 0.12 ? (up.z < 0.0 ? -0.12 : 0.12) : up.z;
+	vec3 at = vec3(p, -dot(up.xy, p) / tilt);
+	vec2 flat_ = vec2(dot(at, uBasis[0]), dot(at, uBasis[2]));
+	float far = length(flat_);
+	vec3 lit = vec3(0.0);
+	float cover = 0.0;
+	float spin = uTime * uTurn * 0.6;
+	if (far < 1.05) {
+		float puffs = fbm(vec3(flat_ * 4.5, uSeed + uTime * uTurn * 0.02));
+		float drift = (puffs - 0.5) * uRagged * 0.5;
+		float angle = atan(flat_.y, flat_.x);
+		float coil = fract(far * uTurns + (angle + spin) * uArms / 6.28318 + drift);
+		float wide = uWidth * (0.55 + 0.6 * far);
+		float behind = 1.0 - coil;
+		float edge = smoothstep(0.0, 0.05 + 0.04 * uRagged, behind);
+		float arm = edge * exp(-behind / wide * 1.6);
+		float crest = edge * exp(-behind / wide * 7.0);
+		float clumpy = mix(1.0, smoothstep(0.2, 0.75, puffs) * 1.5, 0.35 + 0.65 * uRagged);
+		float fade = smoothstep(0.02, 0.1, far) * smoothstep(1.05, 0.55, far) / (1.0 + far * 1.4);
+		float hot = exp(-far * 3.2);
+		vec3 hue = mix(uSecondary, uPrimary, clamp(hot * 1.3 + crest * 0.35, 0.0, 1.0));
+		lit += hue * (arm * 0.75 + crest * 0.6) * clumpy * fade * 1.7;
+		lit += uSecondary * 0.05 * smoothstep(1.05, 0.2, far) * (0.4 + puffs);
+		cover = arm * clumpy * fade * 0.5;
+	}
+	lit *= uGlow;
+	lit += uLight * 0.16 * exp(-r * 9.0) * uGlow;
+	if (uStar > 0.0) {
+		vec3 way = uBasis[0] * cos(spin) - uBasis[2] * sin(spin);
+		vec2 one = way.xy * uStar * 1.5;
+		lit += starlet(length(p - one), uStar, uCore) + starlet(length(p + one * 1.4), uStar * 0.7, uLight);
+	}
+	vec3 c = shown(lit * smoothstep(uReach, uReach * 0.9, r));
+	color = vec4(c, max(cover, max(c.r, max(c.g, c.b)) * 0.35));
+}`;
+
 export const PHENOMENON_FRAGMENTS: Record<PhenomenonId, string> = {
 	'neutron-star': NEUTRON_STAR,
-	'black-hole': BLACK_HOLE,
+	'black-hole': blackHole(false),
+	microquasar: blackHole(true),
 	wormhole: WORMHOLE,
 	remnant: REMNANT,
-	comet: COMET
+	comet: COMET,
+	'planetary-nebula': PLANETARY_NEBULA,
+	'lobed-nebula': LOBED_NEBULA,
+	pinwheel: PINWHEEL
 };

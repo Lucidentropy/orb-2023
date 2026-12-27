@@ -5,7 +5,7 @@ import { readCreationSeed } from '$lib/orbitalVelocity/creationSeed';
 import type { Phenomenon } from '$lib/types/orbitalVelocity';
 import { creationOf, phenomenonFor, tunedPlanet } from './creatorRandom';
 import { STARTING_LIGHT, systemOf } from './creatorView';
-import { MENU_PLANET_ROOM } from './menuPlanet';
+import { planetRoom } from './menuPlanet';
 import { nextFrame } from './pause';
 import { PlanetRenderer } from './planetRenderer';
 import { Stage } from './stage';
@@ -70,7 +70,7 @@ export async function drawPlanets(pictures: Picture[], signal: AbortSignal): Pro
 				await renderer.start(nextFrame);
 				await new Promise((resolve) => setTimeout(resolve, FADE));
 				if (signal.aborted) return;
-				const view = planet.radius * 2 * MENU_PLANET_ROOM;
+				const view = planet.radius * 2 * planetRoom(planet);
 				stage.print(fitted(canvas, view), () => renderer.draw(planet, 0, 0, view, view));
 				canvas.style.opacity = '1';
 			} finally {

@@ -37,6 +37,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import table1 from '$lib/data/orbitalVelocity/seedTable1.json';
 import table2 from '$lib/data/orbitalVelocity/seedTable2.json';
+import table3 from '$lib/data/orbitalVelocity/seedTable3.json';
 import { fromHex, toHex } from './colors';
 import { hashText } from './random';
 
@@ -287,10 +288,11 @@ interface SeedTable {
 	scenery: Slot[];
 }
 
-const VERSION = 2;
+const VERSION = 3;
 const TABLES: Record<number, SeedTable> = {
 	1: table1 as unknown as SeedTable,
-	2: table2 as unknown as SeedTable
+	2: table2 as unknown as SeedTable,
+	3: table3 as unknown as SeedTable
 };
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const FINER = 4;
@@ -374,14 +376,15 @@ function squeeze(slots: Slot[], parts: Map<string, object>, start: object, now: 
 }
 
 function unsqueeze<T extends object>(
-	tableOf: (table: SeedTable) => Slot[],
+	tableOf: (table: SeedTable) => Slot[] | undefined,
 	parts: Map<string, object>,
 	start: T,
 	code: string
 ): T | null {
 	const [version, ...letters] = [...code].map((letter) => ALPHABET.indexOf(letter));
 	const table = TABLES[version];
-	if (!table || letters.includes(-1)) return null;
+	const slots = table && tableOf(table);
+	if (!slots || letters.includes(-1)) return null;
 	let packed = letters.reduceRight((sum, letter) => sum * 64n + BigInt(letter), 0n);
 	const take = (base: number) => {
 		const value = Number(packed % BigInt(base));
@@ -391,7 +394,7 @@ function unsqueeze<T extends object>(
 	const check = take(256);
 	const values: number[] = [];
 	const next = structuredClone(start);
-	for (const slot of tableOf(table)) {
+	for (const slot of slots) {
 		const path = slot[0].split('.');
 		const key = path.at(-1)!;
 		const holder = holderOf(next, path);

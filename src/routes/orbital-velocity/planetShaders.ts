@@ -1072,9 +1072,41 @@ uniform vec2 uDisc;
 /** Where its companion star is, and the companion's radius. */
 uniform vec4 uCompanion;
 uniform float uStream;
+/** The companion's color. The last part is 0 for one that's too small to need any. */
+uniform vec4 uCompanionColor;
+/** The wide disc of dust: how thick it is, how far out it reaches, how many gaps it has and its seed. */
+uniform vec4 uDust;
+uniform vec3 uStarlight;
+/** How bright a nova is, how far out its shell has got, and how much of the shell is left. */
+uniform vec3 uNova;
+/** Where dust is as it crosses the star, how much light it keeps off, and its shape. */
+uniform vec3 uDip;
 out vec4 color;
 ${VIEW}
 ${DETAIL}
+/** The dust at a point of the disc: how much there is, and how lit up it is. */
+vec2 dustAt(vec3 at, float far) {
+	const float NEAREST = 1.7;
+	float along = (far - NEAREST) / (uDust.y - NEAREST);
+	if (along <= 0.0 || along >= 1.0) return vec2(0.0);
+	vec3 way = at / far * uBasis;
+	float blur = clamp(uPixel * 30.0, 0.0, 1.0);
+	float bands = 0.5 + 0.5 * sin(far * 9.0 + sin(far * 3.7 + uDust.w) * 2.5);
+	bands = mix(bands, 0.5 + 0.5 * sin(far * 31.0 + sin(far * 7.0) * 2.0), 0.35 * (1.0 - blur));
+	float cover = (0.55 + 0.45 * bands) * smoothstep(0.0, 0.12, along) * pow(1.0 - along, 0.8);
+	for (float i = 0.0; i < uDust.z; i++) {
+		float own = fract(sin(uDust.w * 3.1 + i * 17.7) * 437.58);
+		float place = (i + 0.75 + 0.35 * own) / (uDust.z + 0.9);
+		float wide = 0.025 + 0.055 * fract(own * 7.3);
+		float off = abs(along - place) / wide;
+		cover *= mix(0.06, 1.0, smoothstep(0.35, 1.3, off)) * (1.0 + 0.35 * exp(-pow((off - 1.5) * 2.5, 2.0)));
+	}
+	float mottle = texture(uColorMap, turn(way, uTurns.x * 0.3 + far * 0.02)).g;
+	cover *= 0.55 + 0.9 * mottle;
+	float onward = 0.75 + 0.55 * at.z / far;
+	return vec2(cover * uDust.x, onward / (0.55 + far * far * 0.05));
+}
+
 float flames(vec2 around, float height, float phase) {
 	vec3 d = normalize(vec3(around, height * 1.1 - phase * 0.55));
 	vec4 plasma = texture(uColorMap, turn(d, uTurns.z));
@@ -1122,11 +1154,13 @@ void main() {
 		height *= mix(1.0, uCorona / ((1.0 + uCorona) / (1.0 - uOblate) - 1.0), polar);
 	}
 	vec2 around = p / max(r, 0.001);
-	float flame = mix(
-		flames(around, height, uFlowPhase.y),
-		flames(around, height, uFlowPhase.x),
-		1.0 - abs(uFlowPhase.x * 2.0 - 1.0)
-	);
+	float flame = 0.0;
+	if (height < uCorona)
+		flame = mix(
+			flames(around, height, uFlowPhase.y),
+			flames(around, height, uFlowPhase.x),
+			1.0 - abs(uFlowPhase.x * 2.0 - 1.0)
+		);
 	float outward = clamp(height / uCorona, 0.0, 1.0);
 	float fade = (1.0 - outward) * (1.0 - outward);
 	float tongues = smoothstep(0.1 + outward * 1.1, 0.75 + outward * 1.1, flame);
@@ -1134,6 +1168,18 @@ void main() {
 	vec3 halo = mix(uSecondary * 1.6, uPrimary * 1.3, exp(-height * 7.0)) * glow;
 	lit = mix(halo, lit, inside);
 	float solid = inside;
+	if (uDust.x > 0.0) {
+		float lean = abs(up.z) < 0.05 ? 0.05 : up.z;
+		vec3 at = vec3(raw, -dot(up.xy, raw) / lean);
+		float far = length(at);
+		if (at.z > 0.0 || inside < 0.5) {
+			vec2 dust = dustAt(at, far);
+			vec3 tan_ = uStarlight * mix(vec3(1.0, 0.7, 0.42), vec3(0.62, 0.36, 0.25), clamp(far / uDust.y, 0.0, 1.0));
+			float cover = min(dust.x, 0.95);
+			lit = lit * (1.0 - cover * 0.75) + tan_ * dust.y * cover;
+			solid = max(solid, cover * 0.6);
+		}
+	}
 	if (uDisc.x > 0.0) {
 		float tilt = abs(up.z) < 0.06 ? 0.06 : up.z;
 		vec3 at = vec3(raw, -dot(up.xy, raw) / tilt);
@@ -1165,10 +1211,52 @@ void main() {
 		float d = length(raw - middle) / uCompanion.w;
 		float edge = uPixel / uCompanion.w;
 		float body = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d);
-		vec3 small = mix(uHot, vec3(1.0), 0.6);
-		lit += small * 0.6 * exp(-max(d - 1.0, 0.0) * 2.5) * (1.0 - body);
-		lit = mix(lit, small * (1.25 - 0.3 * d * d), body);
+		if (uCompanionColor.a > 0.0) {
+			vec3 tint = uCompanionColor.rgb;
+			vec2 q = (raw - middle) / uCompanion.w;
+			vec3 round = vec3(q, sqrt(max(1.0 - d * d, 0.0)));
+			vec3 spot = normalize(round + vec3(0.0, 0.0, 0.001)) * uBasis;
+			vec4 under = texture(uColorMap, turn(spot, uTurns.x + 2.0));
+			vec4 over = texture(uColorMap, turn(normalize(spot + (under.rgb - 0.5) * 0.16), uTurns.y + 1.0));
+			float rim = pow(1.0 - round.z, 2.2);
+			float heat = 0.3 * under.r + 0.3 * over.r + 0.5 * max(under.g, over.g) + rim * 0.28;
+			vec3 ball = mix(tint * tint * 0.35, tint, smoothstep(0.1, 0.5, heat));
+			ball = mix(ball, mix(tint, vec3(1.0), 0.6), smoothstep(0.46, 1.0, heat));
+			ball *= 0.5 + 0.75 * heat;
+			float past = max(d - 1.0, 0.0);
+			lit += tint * (0.4 * exp(-past * 9.0) + 0.14 * exp(-past * 3.0) * smoothstep(1.0, 0.5, past)) * (1.0 - body);
+			lit = mix(lit, ball, body);
+		} else {
+			vec3 small = mix(uHot, vec3(1.0), 0.6);
+			lit += small * 0.6 * exp(-max(d - 1.0, 0.0) * 2.5) * (1.0 - body);
+			lit = mix(lit, small * (1.25 - 0.3 * d * d), body);
+		}
 		solid = max(solid, body);
+	}
+	if (uNova.z > 0.0) {
+		vec2 off = raw - uCompanion.xy;
+		float away = length(off);
+		vec2 way = off / max(away, 0.001);
+		float torn = texture(uColorMap, normalize(vec3(way, 0.35))).r;
+		float turned = atan(way.y, way.x);
+		float uneven = sin(turned * 2.0 + 1.0) + 0.5 * sin(turned * 5.0 + 4.0);
+		float shell = uNova.y * (1.0 + 0.035 * uneven);
+		float past = (away - shell) / (0.06 + shell * 0.13);
+		float front = exp(-past * past) + 0.35 * smoothstep(shell, 0.0, away) * smoothstep(0.0, 0.3, away / max(shell, 0.01));
+		vec3 cooled = mix(vec3(1.0, 0.8, 0.55), vec3(0.7, 0.16, 0.09), smoothstep(0.0, 0.5, 1.0 - uNova.z));
+		lit += cooled * front * (0.6 + 0.5 * torn) * uNova.z * uNova.z * smoothstep(0.0, 0.5, shell) * 0.55;
+		lit += vec3(1.0, 0.92, 0.8) * uNova.x * (exp(-away * 2.2) + 2.0 * exp(-away * 9.0));
+	}
+	if (uDip.y > 0.0) {
+		vec2 pole = length(up.xy) > 0.001 ? normalize(up.xy) : vec2(0.0, 1.0);
+		vec2 at = vec2(dot(raw, vec2(pole.y, -pole.x)) - uDip.x, dot(raw, pole));
+		vec2 shaped = at * vec2(at.x > 0.0 ? 2.2 : 0.75, 1.25);
+		vec3 way = normalize(vec3(at * 0.9, 1.0));
+		float rough = texture(uColorMap, turn(way, uDip.z)).r * 0.6;
+		rough += texture(uColorMap, turn(normalize(vec3(at * 2.4, 1.0)), uDip.z + 2.0)).g * 0.4;
+		float dust = smoothstep(1.05, 0.25, length(shaped) + (0.5 - rough) * 1.3) * uDip.y;
+		lit *= exp(-dust * vec3(2.2, 3.3, 4.4));
+		solid = max(solid, dust * 0.5 * smoothstep(1.6, 1.0, r));
 	}
 	vec3 shown = pow(clamp(lit, 0.0, 1.0), vec3(1.0 / 2.2));
 	color = vec4(shown, mix(max(shown.r, max(shown.g, shown.b)), 1.0, solid));

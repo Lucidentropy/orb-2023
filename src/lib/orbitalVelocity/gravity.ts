@@ -1,4 +1,4 @@
-import { isSun } from '$lib/data/orbitalVelocity/phenomena';
+import { isBlackHole, isSun } from '$lib/data/orbitalVelocity/phenomena';
 import type { NumberControl } from '$lib/data/orbitalVelocity/tuning';
 import type { ShipState, SystemObject } from '$lib/types/orbitalVelocity';
 
@@ -30,8 +30,7 @@ export const savedGravity = (file: object): number =>
 function gravityOf(object: SystemObject): { strength: number; reach: number } | null {
 	const { radius } = object;
 	if (object.kind === 'phenomenon') {
-		const { phenomenon } = object;
-		if (phenomenon !== 'black-hole' && phenomenon !== 'neutron-star') return null;
+		if (!isBlackHole(object) && object.phenomenon !== 'neutron-star') return null;
 		return { strength: DENSE.strength, reach: Math.max(DENSE.reach, radius * REACH) };
 	}
 	if (object.kind !== 'planet' || (radius < LARGE && !isSun(object))) return null;
@@ -53,8 +52,7 @@ export function pullShip(
 ): void {
 	let [ax, ay, most] = [0, 0, 0];
 	for (const object of objects) {
-		const blackHole = object.kind === 'phenomenon' && object.phenomenon === 'black-hole';
-		const level = blackHole ? Math.max(BLACK_HOLE, systemGravity) : systemGravity;
+		const level = isBlackHole(object) ? Math.max(BLACK_HOLE, systemGravity) : systemGravity;
 		const gravity = level ? gravityOf(object) : null;
 		if (!gravity) continue;
 		const [dx, dy] = [object.x - ship.x, object.y - ship.y];

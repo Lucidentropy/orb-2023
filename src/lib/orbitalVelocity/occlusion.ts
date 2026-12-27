@@ -1,12 +1,12 @@
 import { motionOf, placeAt, type Place } from '$lib/data/orbitalVelocity/orbits';
+import { isBlackHole } from '$lib/data/orbitalVelocity/phenomena';
 import type { SystemObject } from '$lib/types/orbitalVelocity';
 
 /** How far ahead to look for a port to come back into view, in seconds. */
 const LONGEST = 900;
 
 /** Whether nothing shows through an object. Stations are too open to hide much. */
-const isSolid = (object: SystemObject): boolean =>
-	object.kind === 'planet' || (object.kind === 'phenomenon' && object.phenomenon === 'black-hole');
+const isSolid = (object: SystemObject): boolean => object.kind === 'planet' || isBlackHole(object);
 
 const placeOf = (object: SystemObject): Place => ({
 	x: object.x,

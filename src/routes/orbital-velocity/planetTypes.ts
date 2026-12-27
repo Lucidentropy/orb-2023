@@ -15,6 +15,7 @@ import {
 	TERRAN_HEIGHT
 } from './planetBakes';
 import { seededRandom, type Random } from '$lib/orbitalVelocity/random';
+import { heatColor } from '$lib/orbitalVelocity/starChanges';
 import type { DetailKind } from './planetDetail';
 
 export type UniformValue = number | readonly number[];
@@ -254,6 +255,9 @@ export function planetRecipe(surface: PlanetSurface): PlanetRecipe {
 					uOblate: surface.oblate,
 					uDisc: [surface.disc, surface.discSize],
 					uStream: surface.stream,
+					uCompanionColor: [...heatColor(surface.companionHeat), surface.companionHeat ? 1 : 0],
+					uDust: [surface.dust, surface.dustSize, surface.dustGaps, surface.seed],
+					uStarlight: surface.colors.light,
 					uHot: surface.colors.hot,
 					uPrimary: surface.colors.primary,
 					uSecondary: surface.colors.secondary

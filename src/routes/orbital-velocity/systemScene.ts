@@ -1,13 +1,14 @@
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
-import { isSun, lightSourceOf } from '$lib/data/orbitalVelocity/phenomena';
-import type { Planet, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import { isCloud, isSun, lightSourceOf, shiningRadius } from '$lib/data/orbitalVelocity/phenomena';
+import { heatColor, novaNow } from '$lib/orbitalVelocity/starChanges';
+import type { LinearColor, Planet, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { AsteroidRenderer } from './asteroidRenderer';
 import type { SkyGlow } from './fog';
 import { Glare } from './glare';
 import { sunlightAt } from './lighting';
 import { gentle, nextFrame, type Pause } from './pause';
 import { PhenomenonRenderer } from './phenomenonRenderer';
-import { PlanetRenderer } from './planetRenderer';
+import { companionPlace, PlanetRenderer } from './planetRenderer';
 import { raySeed } from './rays';
 import { SpaceBackdrop } from './spaceBackdrop';
 import type { Stage } from './stage';
@@ -15,6 +16,8 @@ import { StationRenderer } from './stationRenderer';
 
 /** Pixels past a star's edge at which its light on the sky is down to a quarter. */
 const GLOW_REACH = 1300;
+
+const NOVA_COLOR: LinearColor = [1, 0.88, 0.7];
 
 /** Everything that's drawn for one system: its sky, asteroids, planets and stations. */
 export class SystemScene {
@@ -116,11 +119,20 @@ export class SystemScene {
 		for (const object of this.system.objects) {
 			const at = [w / 2 + object.x - x, h / 2 + object.y - y] as const;
 			if (object.kind === 'planet' && object.surface.type === 'star') {
-				const { light, colors, oblate } = object.surface;
+				const { colors, oblate, companion, companionHeat } = object.surface;
+				const light = lightSourceOf(object)!.light;
 				const [ax, ay] = object.axis.map((part) => part / Math.hypot(...object.axis));
 				const own = raySeed(object.id);
 				const squash: [number, number, number] = [ax, ay, oblate];
 				glare.draw(...at, object.radius * 1.05, colors.light, light * 0.55, own, squash);
+				const seconds = Date.now() / 1000;
+				const nova = novaNow(object.surface, seconds)?.flare ?? 0;
+				const strength = nova * 2.5 + (companionHeat ? companion * 0.5 : 0);
+				if (!strength) continue;
+				const [cx, cy] = companionPlace(object, seconds);
+				const color = companionHeat ? heatColor(companionHeat) : NOVA_COLOR;
+				const size = object.radius * Math.max(companion * 1.05, 0.08);
+				glare.draw(at[0] + cx, at[1] + cy, size, color, strength, own + 17);
 			}
 		}
 	}
@@ -135,7 +147,7 @@ export class SystemScene {
 		for (const object of this.system.objects) {
 			const source = isSun(object) && lightSourceOf(object);
 			if (!source) continue;
-			const reach = object.radius + GLOW_REACH;
+			const reach = shiningRadius(object) + GLOW_REACH;
 			const away = Math.hypot(object.x - x, object.y - y) / reach;
 			const seen = source.light / (1 + away * away) ** 2;
 			if (seen <= most) {
@@ -256,7 +268,7 @@ export class SystemScene {
 	/** Objects on leaning orbits pass behind and in front of others. At the same depth, stations are on top. */
 	private backToFront(): SystemObject[] {
 		const layer = (object: SystemObject) => {
-			if (object.kind === 'phenomenon') return object.phenomenon === 'remnant' ? -2 : -1;
+			if (object.kind === 'phenomenon') return isCloud(object) ? -2 : -1;
 			return object.kind === 'planet' ? 0 : 1;
 		};
 		return this.system.objects.toSorted(

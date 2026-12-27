@@ -4,6 +4,7 @@ import { describe } from 'node:test';
 describe('Orbital Velocity', async () => {
 	await import('./orbital-velocity/flight.mjs');
 	await import('./orbital-velocity/gravity.mjs');
+	await import('./orbital-velocity/stars.mjs');
 	await import('./orbital-velocity/ships.mjs');
 	await import('./orbital-velocity/systems.mjs');
 	await import('./orbital-velocity/combat.mjs');

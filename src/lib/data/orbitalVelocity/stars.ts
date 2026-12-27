@@ -1,5 +1,5 @@
 import type { LinearColor, SystemObject } from '$lib/types/orbitalVelocity';
-import { isSun, lightSourceOf, PHENOMENA } from './phenomena';
+import { isSun, lightSourceOf, PHENOMENA, shiningRadius } from './phenomena';
 
 /** How stars feed the scoops and collectors of ships that fly close to them. */
 export const STARLIGHT = {
@@ -53,7 +53,8 @@ export function sunshineAt(objects: SystemObject[], x: number, y: number): numbe
 	for (const object of objects) {
 		const source = isSun(object) && lightSourceOf(object);
 		if (!source) continue;
-		const past = Math.max(0, Math.hypot(object.x - x, object.y - y) / object.radius - 1);
+		const away = Math.hypot(object.x - x, object.y - y) - shiningRadius(object);
+		const past = Math.max(0, away / object.radius);
 		total += richnessOf(object) * Math.max(0, 1 - past / Math.max(source.lightReach, 0.01)) ** 2;
 	}
 	return Math.min(STARLIGHT.richness[1], total);

@@ -1,3 +1,4 @@
+import { isCloud } from '$lib/data/orbitalVelocity/phenomena';
 import { approach, distanceTo } from '$lib/orbitalVelocity/flight';
 import { occluderOf } from '$lib/orbitalVelocity/occlusion';
 import type { ShipState, SystemObject } from '$lib/types/orbitalVelocity';
@@ -18,9 +19,8 @@ export function closestLandable(objects: SystemObject[], ship: ShipState): Syste
 	return closest;
 }
 
-/** The furthest from its middle that a click counts. Remnants are mostly empty space. */
-const solidRadius = (object: SystemObject): number =>
-	object.kind === 'phenomenon' && object.phenomenon === 'remnant' ? 60 : object.radius * 1.1;
+/** The furthest from its middle that a click counts. Clouds are mostly empty space. */
+const solidRadius = (object: SystemObject): number => (isCloud(object) ? 60 : object.radius * 1.1);
 
 /** The object drawn at a point in the system, the topmost if several are. */
 export function objectAt(objects: SystemObject[], x: number, y: number): SystemObject | null {

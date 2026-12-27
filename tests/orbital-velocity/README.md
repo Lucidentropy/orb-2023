@@ -30,6 +30,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | ----------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `flight.mjs`      | Flight, docking against moving targets, hidden ports, target selection, autopilot convergence, jumps and gateways |
 | `gravity.mjs`     | What pulls on ships in a system with gravity, how it fades, and that any ship can get away from it                |
+| `stars.mjs`       | Novas and dimming stars, which go by the clock                                                                    |
 | `ships.mjs`       | Pilot saves, options, ship tuning, hardpoints, outfit limits, damage, fuel, repair and afterburner                |
 | `systems.mjs`     | Map references, pathfinding, generated systems, orbits, object editing, asteroid placement and mesh integrity     |
 | `combat.mjs`      | Collisions, breakup, weapon tuning, turret state, reloads, hit ordering, beams, bombs and homing                  |

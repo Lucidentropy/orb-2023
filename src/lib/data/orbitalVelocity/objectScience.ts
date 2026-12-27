@@ -75,6 +75,22 @@ export const OBJECT_SCIENCE: Partial<Record<ObjectGroup, Record<string, Science>
 				'Surface: about 5,500 °C',
 				'Core: about 15 million °C'
 			]
+		},
+		dustyStar: {
+			text: 'Young stars keep a disc of dust from comets and rocks grinding each other down. Planets clear lanes in it as they go around, which is one of the ways to find them.',
+			numbers: ['Beta Pictoris: disc photographed in 1984', 'PDS 70: two planets seen in the gap']
+		},
+		twinStars: {
+			text: 'About half of all stars like the Sun have at least one companion. Bigger stars burn hotter and bluer, so a pair can have two colors at once.',
+			numbers: ['Albireo: one gold and one blue', 'Alpha Centauri A and B: 80 years an orbit']
+		},
+		novaStar: {
+			text: 'A white dwarf pulls hydrogen off a red giant until the layer on its surface explodes. The star survives, and the whole thing starts over.',
+			numbers: ['T Coronae Borealis: seen in 1866 and 1946', 'It goes off about every 80 years']
+		},
+		dimmingStar: {
+			text: 'KIC 8462852, or Tabby’s Star, dims at odd times and by odd amounts. The light loses more blue than red, which points to fine dust and not to anything built.',
+			numbers: ['Deepest dip: about 22%', 'Discovered in 2015 by volunteers']
 		}
 	},
 	phenomena: {
@@ -106,6 +122,28 @@ export const OBJECT_SCIENCE: Partial<Record<ObjectGroup, Record<string, Science>
 				'Sagittarius A*, in the middle of our galaxy: about 4 million Suns',
 				'First photographed in 2019 (M87*)'
 			]
+		},
+		microquasar: {
+			text: 'A black hole pulling gas off a companion star faster than it can take it in. Magnetic fields fling some of it out along the poles close to the speed of light. If the poles wobble, the jets wind up like a corkscrew.',
+			numbers: ['SS 433: jets at 26% of the speed of light', 'Its corkscrew turns once in 162 days']
+		},
+		'planetary-nebula': {
+			text: 'When a star like the Sun runs out of fuel, it puffs off its outer layers and leaves a white dwarf, whose ultraviolet light makes the gas glow. Early telescopes showed them as round and greenish, like planets, so the name stuck.',
+			numbers: [
+				'The Ring Nebula: about 2,600 light-years away',
+				'They fade after some 20,000 years'
+			]
+		},
+		'lobed-nebula': {
+			text: 'Some stars are so massive that they can barely hold themselves together, and now and then they throw off whole Suns’ worth of gas. A second star or a fast spin sends it out in two lobes.',
+			numbers: [
+				'Eta Carinae: the second brightest star in the sky in 1843',
+				'Its lobes grow at about 650 km/s'
+			]
+		},
+		pinwheel: {
+			text: 'Two hot stars with fierce winds orbit each other. Dust forms where the winds collide, and is blown straight out while the stars keep turning, the way a garden sprinkler draws a spiral.',
+			numbers: ['WR 104: one turn in about 241 days', 'Apep: named after an Egyptian serpent']
 		}
 	},
 	asteroids: {

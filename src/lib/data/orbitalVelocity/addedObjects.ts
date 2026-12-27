@@ -40,7 +40,11 @@ export const PLANET_STYLES: Record<PlanetStyle, string> = {
 	youngStar: 'Young star',
 	flattenedStar: 'Flattened star',
 	feedingPair: 'Feeding pair',
-	whiteDwarf: 'White dwarf'
+	whiteDwarf: 'White dwarf',
+	dustyStar: 'Dusty star',
+	twinStars: 'Twin stars',
+	novaStar: 'Nova star',
+	dimmingStar: 'Dimming star'
 };
 
 /** What kind of object to add, and the style it starts with. */

@@ -3503,6 +3503,16 @@ export interface StarSurface extends SurfaceBase {
 	companionFar: number;
 	/** How much gas the small star pulls off it, 0 to 1. */
 	stream: number;
+	/** The companion's color, from red at just over 0 to blue at 1. At 0 it's plain white-hot, for a tiny one. */
+	companionHeat: number;
+	/** How thick the wide disc of dust around it is, 0 to 1, how far out that reaches, in its radii, and how many gaps it has. */
+	dust: number;
+	dustSize: number;
+	dustGaps: number;
+	/** Minutes from one nova to the next. 0 is never. */
+	nova: number;
+	/** How much of its light passing clouds of dust keep off, 0 to 1. */
+	dips: number;
 	colors: Record<'hot' | 'primary' | 'secondary' | 'light', LinearColor>;
 }
 
@@ -3983,7 +3993,16 @@ export interface DefenseTurret {
 }
 
 /** Things in space that aren't solid. Each has an entry in `PHENOMENA`. */
-export type PhenomenonId = 'neutron-star' | 'black-hole' | 'wormhole' | 'remnant' | 'comet';
+export type PhenomenonId =
+	| 'neutron-star'
+	| 'black-hole'
+	| 'microquasar'
+	| 'wormhole'
+	| 'remnant'
+	| 'planetary-nebula'
+	| 'lobed-nebula'
+	| 'pinwheel'
+	| 'comet';
 
 /** `fade` and `core` are only used by the kinds that have them. */
 export type PhenomenonColors = Record<'primary' | 'secondary' | 'light', LinearColor> & {

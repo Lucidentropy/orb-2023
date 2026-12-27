@@ -51,8 +51,12 @@ type SightKind = PhenomenonId | 'rings' | 'gas' | 'lava' | 'world';
 /** How likely each kind of sight is to be picked, next to the others. */
 const APPEAL: Record<SightKind, number> = {
 	'black-hole': 5,
+	microquasar: 5,
 	'neutron-star': 5,
 	remnant: 5,
+	'planetary-nebula': 5,
+	'lobed-nebula': 5,
+	pinwheel: 5,
 	wormhole: 4,
 	comet: 4,
 	rings: 4,
@@ -63,8 +67,15 @@ const APPEAL: Record<SightKind, number> = {
 
 const REMARKS: Record<SightKind, string[]> = {
 	'black-hole': ['“So where does it all go?”', '“I think it’s looking at us.”'],
+	microquasar: ['“Is it meant to be leaking?”', '“Which end is the front?”'],
 	'neutron-star': ['“It’s smaller than on the poster.”', '“Should it be flashing like that?”'],
 	remnant: ['“And that used to be a star?”', '“It looks like my aunt’s curtains.”'],
+	'planetary-nebula': [
+		'“So where’s the planet?”',
+		'“It’s looking right at me. Is it looking at you?”'
+	],
+	'lobed-nebula': ['“It’s a peanut. We came all this way.”', '“And it hasn’t gone off yet?”'],
+	pinwheel: ['“I had one of those on a stick.”', '“Don’t look at the middle, you’ll feel sick.”'],
 	wormhole: ['“Has anyone dropped something in it?”', '“I can see my hotel from here. I think.”'],
 	comet: [
 		'“Quick, get one with me in front of it.”',

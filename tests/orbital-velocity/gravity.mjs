@@ -60,9 +60,14 @@ describe('Gravity', () => {
 
 	test('moons, stations and wormholes do not pull, black holes and neutron stars do', () => {
 		const phenomenon = (id) => ({ kind: 'phenomenon', phenomenon: id, radius: 25, x: 0, y: 0 });
-		const still = [planet(60), planet(275, { kind: 'station' }), phenomenon('wormhole')];
+		const still = [
+			planet(60),
+			planet(275, { kind: 'station' }),
+			phenomenon('wormhole'),
+			phenomenon('pinwheel')
+		];
 		for (const object of still) assert.equal(pulled([object], { x: 70 }).vx, 0);
-		for (const id of ['black-hole', 'neutron-star'])
+		for (const id of ['black-hole', 'microquasar', 'neutron-star'])
 			assert.ok(pulled([phenomenon(id)], { x: 200 }).vx < 0);
 	});
 

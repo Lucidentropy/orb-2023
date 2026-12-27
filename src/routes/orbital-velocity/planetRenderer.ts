@@ -1,6 +1,7 @@
 import { afterPaint } from '$lib/client/afterPaint';
 import { NO_FEATURES } from '$lib/data/orbitalVelocity/planets';
 import { seededRandom } from '$lib/orbitalVelocity/random';
+import { dipNow, NOVA_REACH, novaNow } from '$lib/orbitalVelocity/starChanges';
 import type {
 	Planet,
 	PlanetAtmosphere,
@@ -131,13 +132,20 @@ function cloudSettings({ atmosphere }: Planet): string | null {
 const citySettings = ({ cities }: Planet): string | null =>
 	cities && JSON.stringify([cities.seed, cities.cover, cities.scale]);
 
+/** How far a star's discs, its companion and a nova's shell are drawn from its middle, in its radii, or 0 without any. */
+function surroundingsOf(surface: StarSurface): number {
+	const { disc, discSize, dust, dustSize, companion, companionFar, nova } = surface;
+	const span = Math.max(disc ? discSize : 0, dust ? dustSize : 0) + 0.05;
+	const pair = companion ? companionFar + companion * (surface.companionHeat ? 2 : 3) : 0;
+	const shell = nova && novaNow(surface, Date.now() / 1000) ? companionFar + NOVA_REACH : 0;
+	return Math.max(span > 0.05 ? span : 0, pair, shell);
+}
+
 /** How far a planet and everything around it reaches from its middle, in planet radii. */
 function reachOf(planet: Planet): number {
 	const { surface, atmosphere, rings } = planet;
 	if (surface.type === 'star') {
-		const disc = surface.disc ? surface.discSize + 0.05 : 0;
-		const pair = surface.companion ? surface.companionFar + surface.companion * 3 : 0;
-		return Math.max(1.03 + surface.corona, flareReach(surface), disc, pair);
+		return Math.max(1.03 + surface.corona, flareReach(surface), surroundingsOf(surface));
 	}
 	const edge = Math.max(atmosphere?.thickness ?? 0, atmosphere?.shell?.height ?? 0);
 	return Math.max(1.03 + edge, rings ? rings.outer + 0.03 : 0, thrownOf(planet));
@@ -155,6 +163,23 @@ function companionOf(surface: StarSurface, basis: number[], seconds: number): nu
 		(part, i) => (part * Math.cos(turn) + other[i] * Math.sin(turn)) * surface.companionFar
 	);
 	return [...at, surface.companion];
+}
+
+/** Where a star's companion is on the screen from the star's middle, in pixels. */
+export function companionPlace({ surface, axis, turn, radius }: Planet, seconds: number) {
+	if (surface.type !== 'star') return [0, 0];
+	const [x, y] = companionOf(surface, axisBasis(axis, turn), seconds);
+	return [x * radius, -y * radius];
+}
+
+/** The nova and the passing dust of a star, as they are now. */
+function changesOf(surface: StarSurface, seconds: number): Uniforms {
+	const nova = novaNow(surface, seconds);
+	const dip = dipNow(surface, seconds);
+	return {
+		uNova: nova ? [nova.flare, nova.age * NOVA_REACH, 1 - nova.age] : [0, 0, 0],
+		uDip: dip ? [dip.at, dip.depth, dip.shape] : [0, 0, 0]
+	};
 }
 
 /** How far out the nearest small moon circles, and each one after it, in planet radii. */
@@ -635,12 +660,12 @@ export class PlanetRenderer {
 
 		gl.disable(gl.BLEND);
 		if (surface.type === 'star') {
-			const far = Math.max(surface.disc ? surface.discSize : 0, surface.companionFar);
-			const wide = surface.disc || surface.companion ? far + surface.companion * 3 + 0.05 : 0;
-			clipCrop(gl, tall, crop, Math.max(1.03 + surface.corona, wide) / reach);
+			const wide = Math.max(1.03 + surface.corona, surroundingsOf(surface));
+			clipCrop(gl, tall, crop, wide / reach);
 			this.use(this.star, {
 				...view,
 				...baked.lighting,
+				...changesOf(surface, seconds),
 				uCompanion: companionOf(surface, view.uBasis, seconds),
 				uColorMap: 0,
 				uTurns: [turned(planet.spin), turned(-planet.spin * 1.7), turned(0.02)],

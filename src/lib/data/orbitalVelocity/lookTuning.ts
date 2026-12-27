@@ -162,9 +162,15 @@ const SURFACES: SurfaceControls = {
 			oblate: later({ label: 'Flattened by spin', min: 0, max: 0.4, step: 0.01 }),
 			disc: later(share('Disc')),
 			discSize: later({ label: 'Disc size', min: 1.5, max: 4, step: 0.1 }),
-			companion: later({ label: 'Companion star', min: 0, max: 0.4, step: 0.01 }),
+			companion: later({ label: 'Companion star', min: 0, max: 1, step: 0.01 }),
 			companionFar: later({ label: 'Companion distance', min: 1.4, max: 4, step: 0.1 }),
-			stream: later(share('Gas stream'))
+			stream: later(share('Gas stream')),
+			companionHeat: later(share('Companion color, red to blue')),
+			dust: later(share('Wide dust disc')),
+			dustSize: later({ label: 'Dust disc size', min: 3, max: 14, step: 0.1 }),
+			dustGaps: later({ label: 'Gaps in the dust', min: 0, max: 5, step: 1 }),
+			nova: later({ label: 'Minutes between novas', min: 0, max: 720, step: 1 }),
+			dips: later(share('Dimming by dust'))
 		},
 		colors: {
 			hot: 'Hottest',

@@ -11,6 +11,8 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.72',
 		date: '2026-12-26',
 		changes: [
+			'There are eight new things on the Space objects page: a planetary nebula, a two-lobed nebula, a dust pinwheel, a microquasar (a black hole with jets), a dusty star, twin stars, a nova star and a dimming star. They aren’t in any system yet.',
+			'You can make your own versions of them in the Planet Creator. Its Star tab has a list of types now, and new sliders for dust, a second star, novas and dimming.',
 			'There’s a new kind of planet, the shattered planet, with a piece torn out of it and the rubble still floating around. It’s on the Space objects page and in the Planet Creator, where Special features can take a piece out of any planet.'
 		]
 	},

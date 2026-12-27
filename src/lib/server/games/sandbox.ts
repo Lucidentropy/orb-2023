@@ -84,6 +84,7 @@ import { readTraffic, TRADER_NAMES } from '$lib/data/orbitalVelocity/traffic';
 import { SHIP_PARTS } from '$lib/orbitalVelocity/combat';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
+import { spanOf } from '$lib/orbitalVelocity/starChanges';
 import type {
 	AnomalyId,
 	Asteroid,
@@ -370,9 +371,7 @@ function roomOf(object: SystemObject): { width: number; height: number } {
 	}
 	const { surface, rings, moonlets } = object;
 	if (surface.type === 'star') {
-		const disc = surface.disc ? surface.discSize : 0;
-		const pair = surface.companion ? surface.companionFar + surface.companion : 0;
-		const reach = Math.max(1.3, disc, pair) * radius;
+		const reach = Math.max(1.3, spanOf(surface)) * radius;
 		return { width: reach * 2, height: reach * 2 };
 	}
 	const reach = Math.max(1.05, rings?.outer ?? 0, moonlets?.outer ?? 0) * radius;

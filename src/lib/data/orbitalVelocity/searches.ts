@@ -117,8 +117,12 @@ const STATIONS: Partial<Record<StationClassId, string>> = {
 const SIGHTS: Record<PhenomenonId, string> = {
 	'neutron-star': 'a neutron star nearby',
 	'black-hole': 'a black hole nearby',
+	microquasar: 'a black hole with jets nearby',
 	wormhole: 'a wormhole nearby',
 	remnant: 'what’s left of a supernova nearby',
+	'planetary-nebula': 'the glowing shell of a dead star nearby',
+	'lobed-nebula': 'a cloud with two lobes nearby',
+	pinwheel: 'a spiral of dust around two stars nearby',
 	comet: 'a comet nearby'
 };
 

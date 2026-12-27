@@ -16,6 +16,7 @@ import { PlanetRenderer } from './planetRenderer';
 import { planetRecipe } from './planetTypes';
 import { between, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
+import { spanOf } from '$lib/orbitalVelocity/starChanges';
 import { randomProps } from './randomize';
 import { Stage } from './stage';
 import { viewScale } from './view';
@@ -25,6 +26,13 @@ import { easeZoom, wheelFactor } from './zoom';
 const RADIUS = 200;
 /** How much wider the planet's place in the menu is than the planet, to fit its rings and the glow around it. */
 export const MENU_PLANET_ROOM = 1.55;
+/** The same for a planet of any look. Stars can have discs or a companion that reach much further. */
+export const planetRoom = ({ surface }: Planet): number =>
+	Math.max(
+		MENU_PLANET_ROOM,
+		surface.type === 'star' ? spanOf(surface) * (surface.dust ? 0.8 : 1.05) : 0
+	);
+
 /** How many times the size of its place in the menu the planet is drawn before any zooming. */
 export const START_SIZE = 2.5;
 /** How far from the middle rings, flames and flares may reach, in planet radii. */

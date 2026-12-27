@@ -113,7 +113,12 @@
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 	import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
-	import { hasBlackHole, isSun, PHENOMENA } from '$lib/data/orbitalVelocity/phenomena';
+	import {
+		hasBlackHole,
+		isSun,
+		PHENOMENA,
+		shiningRadius
+	} from '$lib/data/orbitalVelocity/phenomena';
 	import {
 		alignMomentum,
 		INERTIA_DAMPENING,
@@ -6141,7 +6146,8 @@
 	function stepHazards(dt: number) {
 		if (condition.derelict) return;
 		const over = system.objects.some(
-			(object) => isSun(object) && Math.hypot(object.x - me.x, object.y - me.y) < object.radius
+			(object) =>
+				isSun(object) && Math.hypot(object.x - me.x, object.y - me.y) < shiningRadius(object)
 		);
 		if (over) warm(condition.heat, condition.heat.base * HAZARDS.star.heat * dt);
 		if (!effectsIn(system.id, Date.now()).interference) {

@@ -1,4 +1,4 @@
-import { lightSourceOf } from '$lib/data/orbitalVelocity/phenomena';
+import { lightSourceOf, shiningRadius } from '$lib/data/orbitalVelocity/phenomena';
 import type { LinearColor, SystemObject } from '$lib/types/orbitalVelocity';
 
 /** How far the light leans toward the viewer, so the side of a ship that shows is never all dark. */
@@ -22,11 +22,12 @@ export function starLightAt(objects: SystemObject[], x: number, y: number): Star
 		const { light, lightReach } = source;
 		const [dx, dy] = [object.x - x, object.y - y];
 		const distance = Math.hypot(dx, dy);
-		const past = Math.max(0, distance / object.radius - 1);
+		const shining = shiningRadius(object);
+		const past = Math.max(0, (distance - shining) / object.radius);
 		const strength = light * Math.max(0, 1 - past / lightReach) ** 2;
 		if (!strength) continue;
 		// Right over the star, the light comes from no side in particular.
-		const along = Math.max(distance, object.radius);
+		const along = Math.max(distance, shining);
 		from[0] += (dx / along) * strength;
 		from[1] -= (dy / along) * strength;
 		total += strength;

@@ -5,6 +5,7 @@ import {
 	objectLine,
 	type ObjectGroup
 } from '$lib/data/orbitalVelocity/spaceObjects';
+import { isBlackHole } from '$lib/data/orbitalVelocity/phenomena';
 import { randomSky } from '$lib/data/orbitalVelocity/systems/generate';
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
 import type { Planet, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
@@ -111,7 +112,7 @@ const settle = (n: number) => (Math.sin(n * 91.7 + 3.1) * 43758.5453) % 1;
  */
 function blending(object: Piece['object']): 'glow' | 'dark' | null {
 	if (!('kind' in object)) return null;
-	if (object.kind === 'phenomenon') return object.phenomenon === 'black-hole' ? 'dark' : 'glow';
+	if (object.kind === 'phenomenon') return isBlackHole(object) ? 'dark' : 'glow';
 	return object.kind === 'station' && object.gateway ? 'glow' : null;
 }
 

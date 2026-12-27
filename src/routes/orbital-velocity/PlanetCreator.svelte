@@ -3,13 +3,12 @@
 	import { onMount } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { afterPaint } from '$lib/client/afterPaint';
-	import { PLANET_STYLES } from '$lib/data/orbitalVelocity/addedObjects';
+	import { PLANET_STYLES, type PlanetStyle } from '$lib/data/orbitalVelocity/addedObjects';
 	import { SURFACE_TYPES, type SurfaceType } from '$lib/data/orbitalVelocity/lookTuning';
 	import { AXIS_CONTROL, OBJECT_FIELDS } from '$lib/data/orbitalVelocity/objectTuning';
 	import { PHENOMENA, startingPhenomenon } from '$lib/data/orbitalVelocity/phenomena';
-	import { EVERY_LOOK } from '$lib/data/orbitalVelocity/planets';
 	import { STARTING_SKY } from '$lib/data/orbitalVelocity/skyTuning';
-	import { PHENOMENON_SIZES } from '$lib/data/orbitalVelocity/spaceObjects';
+	import { PHENOMENON_SIZES, shownLook } from '$lib/data/orbitalVelocity/spaceObjects';
 	import { randomSky } from '$lib/data/orbitalVelocity/systems/generate';
 	import { readCreationSeed, readSystemSeed } from '$lib/orbitalVelocity/creationSeed';
 	import { randomColors } from '$lib/orbitalVelocity/randomLook';
@@ -24,6 +23,7 @@
 		PhenomenonId,
 		PhenomenonLook,
 		Planet,
+		PlanetLook,
 		SystemLight,
 		SystemSky
 	} from '$lib/types/orbitalVelocity';
@@ -51,7 +51,7 @@
 	import { CreatorView, STARTING_LIGHT, type Creation } from './creatorView';
 	import { graphics, isCalm } from './graphics';
 	import LookEditor from './LookEditor.svelte';
-	import { MENU_PLANET_ROOM, newMenuSeed } from './menuPlanet';
+	import { newMenuSeed, planetRoom } from './menuPlanet';
 	import PhenomenonEditor from './PhenomenonEditor.svelte';
 	import { Pinch } from './pinch';
 	import { PlayerOptions } from './playerOptions.svelte';
@@ -106,6 +106,10 @@
 		PhenomenonId,
 		(typeof PHENOMENA)[PhenomenonId]
 	][];
+	const RANDOM_STAR = 'star';
+	const STAR_STYLES = (Object.keys(PLANET_STYLES) as PlanetStyle[]).filter(
+		(style) => style !== RANDOM_STAR && shownLook(style).surface.type === 'star'
+	);
 	const BROKEN_STYLE = 'shatteredWorld';
 	const isPhenomenon = (type: string): type is PhenomenonId => Object.hasOwn(PHENOMENA, type);
 
@@ -132,13 +136,19 @@
 	const types = $derived<[string, string][]>(
 		kind === 'phenomenon'
 			? PHENOMENON_TYPES.map(([id, { name }]) => [id, name])
-			: [
-					...PLANET_TYPES.map(({ type, name }): [string, string] => [type, name]),
-					[BROKEN_STYLE, PLANET_STYLES[BROKEN_STYLE]]
-				]
+			: kind === 'star'
+				? [
+						[RANDOM_STAR, 'Random star'],
+						...STAR_STYLES.map((style): [string, string] => [style, PLANET_STYLES[style]])
+					]
+				: [
+						...PLANET_TYPES.map(({ type, name }): [string, string] => [type, name]),
+						[BROKEN_STYLE, PLANET_STYLES[BROKEN_STYLE]]
+					]
 	);
 	const pickedType = $derived(
-		kind === 'planet' && now?.look.features?.broken ? BROKEN_STYLE : type
+		(kind === 'star' && STAR_STYLES.find((style) => now && sameStar(style, now.look))) ||
+			(kind === 'planet' && now?.look.features?.broken ? BROKEN_STYLE : type)
 	);
 	const lastSeeds: Partial<Record<Kind, string>> = {};
 	const firstPhenomenon = $derived(
@@ -281,13 +291,31 @@
 		});
 	}
 
+	/** Whether a star has a ready-made one's settings, whatever its seed and colors. */
+	function sameStar(style: PlanetStyle, { surface }: PlanetLook): boolean {
+		const settings = Object.entries(shownLook(style).surface);
+		return settings.every(
+			([key, value]) =>
+				key === 'seed' || key === 'colors' || surface[key as keyof typeof surface] === value
+		);
+	}
+
+	function showStar(style: PlanetStyle) {
+		const seed = newSeedOf('star');
+		showPlanet(seed, { ...settingsOf(planetFor(seed)), look: shownLook(style) });
+	}
+
 	function showBroken() {
-		const seed = seedOf(EVERY_LOOK[BROKEN_STYLE].surface.type);
+		const { surface } = shownLook(BROKEN_STYLE);
+		const seed = seedOf(surface.type);
 		showPlanet(seed, { ...settingsOf(planetFor(seed)), look: randomBroken() });
 	}
 
 	function pickType(wanted: string) {
 		if (isPhenomenon(wanted)) return showPhenomenon(startingPhenomenon(wanted));
+		if (wanted === RANDOM_STAR) return showPlanet(newSeedOf('star'));
+		const style = STAR_STYLES.find((style) => style === wanted);
+		if (style) return showStar(style);
 		keepType = true;
 		if (wanted === BROKEN_STYLE) return showBroken();
 		showPlanet(seedOf(wanted as SurfaceType));
@@ -461,8 +489,8 @@
 		const size =
 			object.kind === 'planet'
 				? {
-						width: object.radius * 2 * MENU_PLANET_ROOM,
-						height: object.radius * 2 * MENU_PLANET_ROOM
+						width: object.radius * 2 * planetRoom(object),
+						height: object.radius * 2 * planetRoom(object)
 					}
 				: PHENOMENON_SIZES[object.phenomenon];
 		return Math.min((width * 0.9) / size.width, (height * 0.9) / size.height);
@@ -657,36 +685,34 @@
 					onrocks={(next) => edit(() => setRocks(next))}
 				/>
 			{:else}
-				{#if kind !== 'star'}
-					<label class="game-label" for="creator-type">Type</label>
-					<div class="flex items-center gap-2">
-						<button
-							class="game-btn-secondary game-btn-icon"
-							aria-label="Previous type"
-							title="Previous type"
-							onclick={() => stepType(-1)}>◀</button
-						>
-						<select
-							id="creator-type"
-							class="game-field min-w-0 flex-1"
-							value={pickedType}
-							onchange={(e) => {
-								const { value } = e.currentTarget;
-								once(() => pickType(value));
-							}}
-						>
-							{#each types as [id, name] (id)}
-								<option value={id}>{name}</option>
-							{/each}
-						</select>
-						<button
-							class="game-btn-secondary game-btn-icon"
-							aria-label="Next type"
-							title="Next type"
-							onclick={() => stepType(1)}>▶</button
-						>
-					</div>
-				{/if}
+				<label class="game-label" for="creator-type">Type</label>
+				<div class="flex items-center gap-2">
+					<button
+						class="game-btn-secondary game-btn-icon"
+						aria-label="Previous type"
+						title="Previous type"
+						onclick={() => stepType(-1)}>◀</button
+					>
+					<select
+						id="creator-type"
+						class="game-field min-w-0 flex-1"
+						value={pickedType}
+						onchange={(e) => {
+							const { value } = e.currentTarget;
+							once(() => pickType(value));
+						}}
+					>
+						{#each types as [id, name] (id)}
+							<option value={id}>{name}</option>
+						{/each}
+					</select>
+					<button
+						class="game-btn-secondary game-btn-icon"
+						aria-label="Next type"
+						title="Next type"
+						onclick={() => stepType(1)}>▶</button
+					>
+				</div>
 				{#if phenomenon}
 					<PhenomenonEditor
 						look={phenomenon}

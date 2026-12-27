@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { data, logic, page } from './game.mjs';
-import seedTable2 from '../../src/lib/data/orbitalVelocity/seedTable2.json' with { type: 'json' };
+import { close, data, logic, page } from './game.mjs';
+import seedTable3 from '../../src/lib/data/orbitalVelocity/seedTable3.json' with { type: 'json' };
 
 const {
 	changedPhenomenon,
@@ -110,10 +110,19 @@ describe('Planet Creator codes', () => {
 
 	test('packed seeds go by a table that matches the sliders', () => {
 		assert.deepEqual(
-			seedTable2,
+			seedTable3,
 			JSON.parse(JSON.stringify(currentSeedTable())),
-			'Keep the seed tables there are as they are, so old seeds still open. Add seedTable3.json from `node scripts/planet-seed.mjs --table` and make it the current VERSION in lookCode.ts.'
+			'Keep the seed tables there are as they are, so old seeds still open. Add seedTable4.json from `node scripts/planet-seed.mjs --table` and make it the current VERSION in lookCode.ts.'
 		);
+	});
+
+	test('a packed seed from before the sliders changed still opens', () => {
+		const start = settingsOf(25);
+		const { surface } = unpackPlanet(start, 'BnCARl5F').look;
+		close(surface.companion, 0.3);
+		close(surface.spots, 0.4);
+		assert.equal(surface.nova, 0);
+		assert.equal(unpackPhenomenon(startingPhenomenon('pinwheel'), 'BrC'), null);
 	});
 
 	test('no changes need no code, and a broken code is turned down', () => {

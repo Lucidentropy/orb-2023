@@ -10,6 +10,7 @@ interface Distorting {
 const HOLE_REACH = 3;
 const PHENOMENA: Partial<Record<PhenomenonId, (radius: number) => Distorting>> = {
 	'black-hole': (radius) => ({ strength: 1, reach: radius * HOLE_REACH }),
+	microquasar: (radius) => ({ strength: 1, reach: radius * HOLE_REACH }),
 	'neutron-star': () => ({ strength: 0.75, reach: 900 })
 };
 /** How much faster than evenly it grows on the way in, so that it's only bad up close. */

@@ -1,5 +1,5 @@
 import { DEFAULT_LIGHT } from '$lib/data/orbitalVelocity/lighting';
-import { isSun, lightSourceOf } from '$lib/data/orbitalVelocity/phenomena';
+import { isSun, lightSourceOf, shiningRadius } from '$lib/data/orbitalVelocity/phenomena';
 import type {
 	LinearColor,
 	Planet,
@@ -68,7 +68,7 @@ function nearestStar(objects: SystemObject[], { x, y }: Place): SystemObject | n
 	let size = 0;
 	for (const object of objects) {
 		if (!isSun(object)) continue;
-		const looks = object.radius / Math.max(1, Math.hypot(object.x - x, object.y - y));
+		const looks = shiningRadius(object) / Math.max(1, Math.hypot(object.x - x, object.y - y));
 		if (looks > size) [best, size] = [object, looks];
 	}
 	return best;
@@ -109,7 +109,7 @@ export function sunlightAt({ light, objects, sky }: StarSystem, place: Place): S
 		if (star && source) {
 			away = Math.hypot(star.x - place.x, star.y - place.y);
 			// Right over the star, the light comes from no side in particular.
-			const reach = Math.max(away, star.radius);
+			const reach = Math.max(away, shiningRadius(star));
 			[x, y] = [(star.x - place.x) / reach, (place.y - star.y) / reach];
 			color = source.color;
 		} else color = [0, 0, 0];

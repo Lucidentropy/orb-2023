@@ -4,10 +4,12 @@ import type {
 	PhenomenonId,
 	PhenomenonLook,
 	Planet,
+	PlanetLook,
 	StarSystem,
 	StationClassId,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
+import { spanOf } from '$lib/orbitalVelocity/starChanges';
 import { PLANET_STYLES, type PlanetStyle } from './addedObjects';
 import { ASTEROID_MATERIALS } from './asteroids';
 import { DEFAULT_LIGHT } from './lighting';
@@ -204,6 +206,25 @@ const PLANETS: Record<PlanetStyle, { description: string; radius: number }> = {
 		description:
 			'Something tore a piece out of it long ago. The rubble never went far, and it is still warm inside.',
 		radius: 135
+	},
+	dustyStar: {
+		description:
+			'It sits in a wide, flat disc of dust. Something is sweeping gaps in it, most likely planets.',
+		radius: 60
+	},
+	twinStars: {
+		description: 'Two full-sized stars going around each other, each a different color.',
+		radius: 110
+	},
+	novaStar: {
+		description:
+			'A dead star steals gas from its swollen neighbor. Every so often enough piles up to go off.',
+		radius: 100
+	},
+	dimmingStar: {
+		description:
+			'It dims for no obvious reason, never twice the same. Probably dust. People have other ideas.',
+		radius: 170
 	}
 };
 
@@ -231,6 +252,13 @@ const STATION_NAMES: Record<StationClassId, string> = {
 	orbiter: RELICS.orbiter.name
 };
 
+/** A ready-made look the way it's shown on its own. A nova star doesn't keep anyone waiting for hours there. */
+export function shownLook(style: PlanetStyle): PlanetLook {
+	const look: PlanetLook = structuredClone(EVERY_LOOK[style]);
+	if (look.surface.type === 'star' && look.surface.nova) look.surface.nova = 1;
+	return look;
+}
+
 /** Sizes that show each one well. Jets and tails are shorter than in the game, or they'd go far out of view. */
 export const PHENOMENON_SIZES: Record<
 	PhenomenonId,
@@ -240,7 +268,11 @@ export const PHENOMENON_SIZES: Record<
 	'neutron-star': { radius: 9, width: 340, height: 600, settings: { jets: 60 } },
 	wormhole: { radius: 95, width: 300, height: 300 },
 	remnant: { radius: 190, width: 460, height: 460 },
-	'black-hole': { radius: 75, width: 680, height: 480 }
+	'black-hole': { radius: 75, width: 680, height: 480 },
+	microquasar: { radius: 32, width: 640, height: 640, settings: { jets: 12 } },
+	'planetary-nebula': { radius: 235, width: 700, height: 640 },
+	'lobed-nebula': { radius: 270, width: 640, height: 640 },
+	pinwheel: { radius: 230, width: 500, height: 480 }
 };
 
 const ASTEROIDS: Record<AsteroidMaterial, { name: string; description: string; radius: number }> = {
@@ -311,7 +343,7 @@ const yesNo = (yes: boolean) => (yes ? 'Yes' : 'No');
 function planets(): SpaceObject[] {
 	return (Object.keys(EVERY_LOOK) as PlanetStyle[]).map((style) => {
 		const { description, radius } = PLANETS[style];
-		const look = structuredClone(EVERY_LOOK[style]);
+		const look = shownLook(style);
 		const shown = placePlanet(`shown-${style}`, {
 			name: PLANET_STYLES[style],
 			description,
@@ -326,7 +358,8 @@ function planets(): SpaceObject[] {
 			look
 		});
 		const { surface, rings } = shown;
-		const across = rings?.outer ?? (surface.type === 'star' ? 1.3 : 1.05);
+		const across =
+			rings?.outer ?? (surface.type === 'star' ? Math.max(1.3, spanOf(surface)) : 1.05);
 		return {
 			id: style,
 			group: 'planets',
