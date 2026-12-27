@@ -8,7 +8,8 @@ const { boardAt, cantTake, landWith, MISSIONS, portsOf, systemsOf, taken } = awa
 const { regionOf } = await data('regions');
 const { barOffersAt } = await data('missionEncounters');
 const { SIZE_CLASSES, sizeClassOf } = await data('sizeClasses');
-const { SYSTEMS } = await data('systems/index');
+const { findSystem, pathBetween, SYSTEMS } = await data('systems/index');
+const { searchOffersAt } = await data('searches');
 const { outfitClass, readClasses } = await data('systemClasses');
 const { cantBuyOutfit, cantBuyShip, LICENSES, sellsOutfit, sellsShip, shipPrice } =
 	await data('prices');
@@ -533,17 +534,28 @@ describe('Mission classes', () => {
 		.filter(({ flags }) => !flags.stationary)
 		.sort((a, b) => a.stats.length - b.stats.length);
 
-	test('nothing on the boards and in the bars of the starting region leads into pirate space', () => {
+	test('nothing on the boards and in the bars of the starting region leads into or through pirate space', () => {
 		const start = regionOf('home');
+		const through = (from, to) =>
+			(pathBetween(findSystem(from), findSystem(to)) ?? []).map(({ id }) => id);
 		for (const { system, port } of ports.filter(({ system }) => regionOf(system.id) === start)) {
 			const pilot = { ...NEW_PILOT, bits: [] };
 			for (let time = 0; time < 12; time++) {
 				const now = time * MISSIONS.boardMs;
 				for (const offer of [
 					...boardAt(system, port, now),
+					...searchOffersAt(system, port, now),
 					...barOffersAt(system, port, now, pilot)
-				])
-					assert.ok(!systemsOf(offer).some((id) => regionOf(id)?.hostile), offer.title);
+				]) {
+					const trail = offer.search?.trail.map((stop) => stop.system) ?? [];
+					const route = [system.id, ...trail].flatMap((from, i) => through(from, trail[i] ?? from));
+					const trips = systemsOf(offer).flatMap((to) => [
+						to,
+						...through(system.id, to),
+						...through(to, system.id)
+					]);
+					assert.ok(![...route, ...trips].some((id) => regionOf(id)?.hostile), offer.title);
+				}
 			}
 		}
 	});

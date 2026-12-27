@@ -6,8 +6,11 @@ const { NpcCombat } = await page('npcCombat.ts');
 const { Traffic } = await server('orbitalVelocityTraffic');
 const { Fights } = await server('ovFights');
 const { SYSTEMS } = await data('systems/index');
-const { factionOf } = await data('regions');
+const { factionOf, isRaided, regionOf } = await data('regions');
+const { eventsBetween } = await data('systemEvents');
 const { atOdds, RELATIONS } = await data('law');
+const { SHIPS } = await data('ships');
+const { temperamentOf } = await data('temperaments');
 const { WEAPONS } = await data('weapons');
 
 const covers = (_, x, y) => Math.hypot(x, y) < 40;
@@ -119,7 +122,7 @@ describe('Factions that are at odds', () => {
 			[[['bob'], ['feud']]]
 		);
 	});
-	test('raids bring rivals to systems whose owner has any, but not to the first one', (t) => {
+	test('raids bring rivals to systems whose owner has any, but only to one where pilots start', (t) => {
 		const now = Date.UTC(2026, 0, 2, 12);
 		t.mock.method(Date, 'now', () => now);
 		const raided = (id) => {
@@ -133,8 +136,42 @@ describe('Factions that are at odds', () => {
 			assert.equal(came, enemies.length > 1, id);
 			return came;
 		};
-		for (const id of ['foundry', 'gutter', 'saltmarsh']) assert.ok(raided(id), id);
-		assert.ok(!raided('home'));
+		for (const id of ['foundry', 'gutter', 'saltmarsh', 'crown']) assert.ok(raided(id), id);
+		for (const id of regionOf('home').systems.filter((id) => id !== 'crown'))
+			assert.ok(!raided(id), id);
+	});
+	test('where pilots start, pirates only turn up in Hollow Crown, among many more warships', (t) => {
+		let now = Date.UTC(2026, 0, 2, 12);
+		t.mock.method(Date, 'now', () => now);
+		for (const id of regionOf('home').systems) {
+			const traffic = new Traffic(
+				SYSTEMS.find((one) => one.id === id),
+				now
+			);
+			const seen = new Map();
+			for (let i = 0; i < 20 * 60; i++) {
+				traffic.step((now += 1000), 1);
+				for (const { id, faction, ship } of traffic.traders)
+					seen.set(id, { faction, ...temperamentOf(SHIPS[ship.shipClass], faction) });
+			}
+			const ships = [...seen.values()];
+			const pirates = ships.filter(({ faction }) => faction === 'pirates').length;
+			if (id !== 'crown') assert.equal(pirates, 0, id);
+			else {
+				const guards = ships.filter(
+					({ faction, id }) => id === 'warship' && atOdds(faction, 'pirates')
+				);
+				assert.ok(pirates > 0 && guards.length > pirates * 2, `${guards.length} to ${pirates}`);
+			}
+		}
+	});
+	test('pirate raid events stay away from where pilots start', () => {
+		const from = Date.UTC(2026, 0, 1);
+		const raids = eventsBetween(from, from + 90 * 86400_000).filter(
+			({ kind }) => kind === 'pirate-raid'
+		);
+		assert.ok(raids.length > 50);
+		assert.ok(raids.every(({ system }) => isRaided(system)));
 	});
 	test('one comes by itself within six minutes of the first player', (t) => {
 		let now = Date.UTC(2026, 0, 2, 12);

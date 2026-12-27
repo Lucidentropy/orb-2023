@@ -5,7 +5,7 @@ import type {
 	SystemEventKind,
 	SystemTraffic
 } from '$lib/types/orbitalVelocity';
-import { regionOf } from './regions';
+import { isRaided, regionOf } from './regions';
 import { SYSTEMS } from './systems';
 
 export const EVENT_KINDS: Record<SystemEventId, SystemEventKind> = {
@@ -122,6 +122,7 @@ function drawUp(window: number): SystemEvent[] {
 			({ id, traffic }) =>
 				!!traffic &&
 				EVENT_KINDS[kind].regions.includes(regionOf(id)?.kind ?? 'core') &&
+				(kind !== 'pirate-raid' || isRaided(id)) &&
 				!events.some(({ system }) => system === id)
 		);
 		const system = places[Math.floor(random() * places.length)];

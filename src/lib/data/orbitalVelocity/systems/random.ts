@@ -118,6 +118,13 @@ export const RANDOM_SYSTEMS: StarSystem[] = [
 	generateSystem(
 		{
 			id: 'crown',
+			traffic: {
+				most: 12,
+				every: [3, 9],
+				fleets: 0.35,
+				factions: { blue: 3, white: 2 },
+				groups: { 'military-patrols': 5, explorers: 0.5 }
+			},
 			name: 'Hollow Crown',
 			map: { x: 245, y: -150 },
 			links: ['ashfall', 'sentry'],

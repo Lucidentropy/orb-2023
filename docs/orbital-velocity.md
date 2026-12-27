@@ -932,7 +932,7 @@ A pilot who's arrested on landing reads why, clicks OK, and wakes up at Long Sun
 ## Regions, events and travelling pilots
 
 - **Regions** (`REGIONS` in `regions.ts`) are like EV Nova's governments' space: a name, a kind, a color for the map, and the systems in it. A system is in one at most (`regionOf`).
-  - **The Inner Run** (core): the systems from before the regions.
+  - **The Inner Run** (core): the systems from before the regions. New pilots start here, so pirates only come to the systems in its `raided` list, which is Hollow Crown, full of military patrols (`isRaided`). That covers raids, enemy fleets that turn up by chance, and pirate raid events. Hunters that a mission sends still come anywhere. Work offered here never sends a pilot along a route through pirate space (`isSafeTrip` in `missions.ts`).
   - **Hallam Reach** (maker, west): Hallam Yards' home. `maker: { id: 'hallam', share: 0.9 }` makes nine in ten traffic ships Hallam's (`classOdds` takes the maker and scales its ships up to their share), and fleets led by other makers' ships are rarer to match. The traffic editor shows the odds with it.
   - **The Cordon** (military, north): mostly military patrols and capital fleets flying for Blue, with Bastion the busiest.
   - **The Gutter** (lawless, east): nowhere to land (`noLanding`), pirates only, mostly raiders. `hostile` makes it dangerous: each second, every pirate within 2200 px has a 6% chance (`ambush`) of coming for the player unprovoked, with an `ambush` line on the radio, and its friends nearby join in (`ambush` in `npcCombat.ts`). Hunter squads come too, as if the player were hunted (`Hunted.step` with `lawless`).
@@ -1047,11 +1047,11 @@ The rules are data in `src/lib/data/orbitalVelocity/`, the server side is `Deali
 
 ### Living galaxy
 
-- Pirates come for a pilot anywhere now and then (`LAW.piracy`), much more often under a raid, unless the pilot is on good terms with them.
+- Pirates come for a pilot wherever there are any (`LAW.piracy`), much more often under a raid, unless the pilot is on good terms with them.
 - A pilot who fights a faction's ships in its space gets reinforcements jumping in (`PURSUIT` in `GameCanvas.svelte`).
 - N targets the nearest ship that's attacking.
 - **Factions fight each other** (`stepFeuds` in `npcCombat.ts`): armed ships of factions at odds (`atOdds` in `law.ts`) go for each other when they're within 1,500 px of each other and 4,500 px of a player, up to 12 ships at a time. They leave players alone, and forgive stray hits up to a point. Navies also take on pirates who are after a player. Like every fight it runs in one player's browser and everyone sees it. Off in the Sandbox unless Law is on.
-- **Raids** (`Traffic.raid`): rivals seldom cross paths by themselves, so an enemy fleet comes for a system's owner 1 to 6 minutes after the first player arrives and every 5 to 12 minutes after that, and a patrol meets it if fewer than three of the owner's warships are around. Never in the starting system.
+- **Raids** (`Traffic.raid`): rivals seldom cross paths by themselves, so an enemy fleet comes for a system's owner 1 to 6 minutes after the first player arrives and every 5 to 12 minutes after that, and a patrol meets it if fewer than three of the owner's warships are around. In the Inner Run they only come to Hollow Crown, and a patrol always meets them there.
 
 ### System conditions
 

@@ -4,10 +4,10 @@ import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { landingRoom, sendsShuttle, SHUTTLE_SECONDS } from '$lib/data/orbitalVelocity/sizeClasses';
-import { bearingTo, findSystem, STARTING_SYSTEM } from '$lib/data/orbitalVelocity/systems';
+import { bearingTo, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { RARITIES } from '$lib/data/orbitalVelocity/rarities';
 import { RELATIONS } from '$lib/data/orbitalVelocity/law';
-import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
+import { factionOf, isRaided, regionOf } from '$lib/data/orbitalVelocity/regions';
 import { isRoamer, roamersAt } from '$lib/data/orbitalVelocity/roamers';
 import { ENCOUNTERS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 import { trafficDuring } from '$lib/data/orbitalVelocity/systemEvents';
@@ -279,14 +279,14 @@ export class Traffic {
 
 	/**
 	 * Brings in a fleet from a faction the system's owner is at odds with, and a patrol of theirs to
-	 * meet it unless enough of their warships are around. The fighting is up to the players' browsers.
-	 * Never where new pilots start.
+	 * meet it unless enough of their warships are around. In a region where raids only come to some
+	 * systems, a patrol always does. The fighting is up to the players' browsers.
 	 */
 	private raid(now: number): boolean {
 		const owner = factionOf(this.system);
 		const raiders = FLEETS.find(({ visits }) => visits === 'enemy');
 		const faction = raiders && pick(this.visitors(raiders));
-		if (!owner || !faction || this.system === STARTING_SYSTEM) return false;
+		if (!owner || !faction) return false;
 		const out = between(PATROL_REACH);
 		const angle = Math.random() * Math.PI * 2;
 		const spot = { x: Math.sin(angle) * out, y: -Math.cos(angle) * out };
@@ -296,7 +296,7 @@ export class Traffic {
 		);
 		const patrol = FLEETS.find(({ lead, patrols }) => patrols && lead === 'corvette');
 		this.send(now, raiders, faction, spot);
-		if (patrol && guards.length < DEFENDERS)
+		if (patrol && (regionOf(this.system.id)?.raided || guards.length < DEFENDERS))
 			this.send(now, patrol, owner, { x: spot.x + MEETING_ROOM, y: spot.y });
 		return true;
 	}
@@ -387,7 +387,7 @@ export class Traffic {
 	/** The factions a fleet that only visits some systems can come here for. */
 	private visitors(fleet: Fleet): FactionId[] {
 		const owner = factionOf(this.system);
-		if (!owner) return [];
+		if (!owner || (fleet.visits === 'enemy' && !isRaided(this.system.id))) return [];
 		const related =
 			fleet.visits === 'own'
 				? [owner]

@@ -105,7 +105,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			]
 		],
 		after:
-			'You can stay out of most fights. Pirates turn up anywhere now and then, but they’re only common in the Gutter, where nobody is in charge. They stop picking fights with you while Sam the ex-pirate has a seat in your crew, if you can find him.'
+			'You can stay out of most fights. Around where you start, pirates only come to Hollow Crown, and the navy patrols there. Farther out they turn up now and then, and they’re all over the Gutter, where nobody is in charge. They stop picking fights with you while Sam the ex-pirate has a seat in your crew, if you can find him.'
 	},
 	{
 		id: 'trading',

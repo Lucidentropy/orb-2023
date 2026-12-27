@@ -9,7 +9,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { barAt } from './bars';
 import { FACTIONS } from './factions';
-import { boardTime, offerOf, pick, placeAt, portsOf } from './missions';
+import { boardTime, isSafeTrip, offerOf, pick, placeAt, portsOf } from './missions';
 import { factionOf, regionOf } from './regions';
 import { planetClassOf, type PlanetClassId } from './survey';
 import { pathBetween, SYSTEMS } from './systems';
@@ -250,7 +250,10 @@ export function searchOffersAt(
 		const last = been.at(-1)!;
 		const near = PORTS.flatMap((place) => {
 			const away = pathBetween(last, place.system)?.length ?? 0;
-			return !been.includes(place.system) && away >= SEARCH.apart[0] && away <= SEARCH.apart[1]
+			return !been.includes(place.system) &&
+				away >= SEARCH.apart[0] &&
+				away <= SEARCH.apart[1] &&
+				isSafeTrip(last, place.system, system)
 				? [{ ...place, away }]
 				: [];
 		});

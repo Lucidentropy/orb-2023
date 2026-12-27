@@ -19,6 +19,8 @@ export const CHANGELOG: Release[] = [
 			'If you lose the connection during a card game, it waits half an hour for you.',
 			'The card game has a milestone and three achievements. Win 25 games for the Full Hand helmet, or ten in a row for the Broadside. Beating every card shark and finding every captain’s card each earn you a title.',
 			'The list of who’s online (U) says what everyone’s up to in port, like browsing the shipyard or eavesdropping at the bar.',
+			'Pirates leave the systems around where you start alone now. The only one they still come to is Hollow Crown, and it’s full of navy patrols that go after them. Hunters that a mission warns you about can still turn up anywhere.',
+			'Jobs from the systems around where you start don’t send you through the Gutter anymore.',
 			'The Planet Creator has buttons on each side of the type to go to the previous or next one.',
 			'The game does less work while you’re landed. The stars behind the landing screen hold still, so your graphics card gets a break there.',
 			'The radar and the rest of the column on the right are hidden while you’re landed.',

@@ -17,6 +17,7 @@ export const REGIONS: MapRegion[] = [
 		kind: 'core',
 		color: [0.16, 0.6, 1],
 		faction: 'white',
+		raided: ['crown'],
 		systems: [
 			'home',
 			'ashfall',
@@ -137,6 +138,10 @@ export const MAP_NEBULAE: MapNebula[] = [
 export function regionOf(systemId: string): MapRegion | null {
 	return REGIONS.find(({ systems }) => systems.includes(systemId)) ?? null;
 }
+
+/** Whether pirates come to a system. In the region where new pilots start, few do. */
+export const isRaided = (systemId: string): boolean =>
+	regionOf(systemId)?.raided?.includes(systemId) ?? true;
 
 /** Who runs a system: its own faction, or else its region's. */
 export const factionOf = (system: StarSystem): FactionId | null =>

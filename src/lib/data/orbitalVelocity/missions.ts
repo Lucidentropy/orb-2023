@@ -216,12 +216,23 @@ export interface Reach {
 	jumps: number;
 }
 
+/**
+ * Whether work can send a pilot from one system to another. If it's `offered` in the region that new
+ * pilots start in, the way there and back has to stay out of pirate space.
+ */
+export function isSafeTrip(from: StarSystem, to: StarSystem, offered = from): boolean {
+	if (regionOf(offered.id) !== regionOf(HOME_SYSTEM.id)) return true;
+	return [pathBetween(from, to), pathBetween(to, from)].every(
+		(path) => !path?.some(({ id }) => regionOf(id)?.hostile)
+	);
+}
+
 /** Every other port within reach that lets any pilot land, the closest first. */
 export function portsWithin(system: StarSystem, from: SystemObject | null, reach: number): Reach[] {
 	return systemsWithin(system, reach)
 		.flatMap((to) => {
 			const jumps = to === system ? 0 : (pathBetween(system, to)?.length ?? -1);
-			if (jumps < 0 || regionOf(to.id)?.hostile) return [];
+			if (jumps < 0 || regionOf(to.id)?.hostile || !isSafeTrip(system, to)) return [];
 			return portsOf(to).flatMap((port) =>
 				port === from || port.standing !== undefined ? [] : [{ system: to, port, jumps }]
 			);
@@ -238,12 +249,9 @@ export function systemsNear(system: StarSystem, reach: number): { system: StarSy
 	});
 }
 
-/** Systems to send pilots to from here, which from the region that new pilots start in leaves out pirate space. */
-export function huntingGrounds(system: StarSystem): ReturnType<typeof systemsNear> {
-	const near = systemsNear(system, 3);
-	if (regionOf(system.id) !== regionOf(HOME_SYSTEM.id)) return near;
-	return near.filter((to) => !regionOf(to.system.id)?.hostile);
-}
+/** Systems to send pilots to from here. */
+export const huntingGrounds = (system: StarSystem): ReturnType<typeof systemsNear> =>
+	systemsNear(system, 3).filter((to) => isSafeTrip(system, to.system));
 
 type Draft = Pick<MissionOffer, 'id' | 'kind' | 'title' | 'description' | 'done' | 'from'> &
 	Partial<MissionOffer>;

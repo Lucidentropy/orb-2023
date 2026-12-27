@@ -12,6 +12,7 @@ import {
 	faresFor,
 	fill,
 	huntingGrounds,
+	isSafeTrip,
 	MISSIONS,
 	offerOf,
 	pick,
@@ -249,7 +250,7 @@ const jumpsBetween = (from: string, to: string): number =>
 /** Some sights within reach, each picked by its appeal, in an order that starts with the closest. */
 function sightsFrom({ random, system }: Place): MissionScan[] {
 	let open = systemsWithin(system, TOURS.reach).flatMap((to) =>
-		regionOf(to.id)?.hostile
+		regionOf(to.id)?.hostile || !isSafeTrip(system, to)
 			? []
 			: to.objects.flatMap((object) => {
 					const appeal = appealOf(object);

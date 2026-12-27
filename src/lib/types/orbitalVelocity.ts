@@ -4396,6 +4396,8 @@ export interface MapRegion {
 		/** The chance each second that a pirate within reach comes for the player. */
 		ambush: number;
 	};
+	/** IDs of the only systems here that pirates come to. Anywhere, if left out. */
+	raided?: string[];
 	/** IDs of its systems. */
 	systems: string[];
 }
