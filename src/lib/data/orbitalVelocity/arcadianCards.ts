@@ -553,7 +553,7 @@ export const CARDS: Record<CardId, ArcadianCard> = {
 		rarity: 'uncommon',
 		cost: 1,
 		effects: [{ kind: 'train', skill: 'care', by: 0.4 }],
-		text: 'Repairs, shields, armor and braces from whoever plays this do 40% more for the rest of the battle.'
+		text: 'Repairs, shields, armor, mirrors, braces and charge cards from whoever plays this do 40% more for the rest of the battle.'
 	},
 	shortcuts: {
 		name: 'Shortcuts',
@@ -682,7 +682,7 @@ export const CARDS: Record<CardId, ArcadianCard> = {
 		name: 'Grandmother Ash',
 		kind: 'crew',
 		rarity: 'legendary',
-		cost: 4,
+		cost: 6,
 		effects: [{ kind: 'twist', twist: 'kind', rounds: 3 }],
 		captain: true,
 		pilot: 'grandmother-ash',

@@ -69,11 +69,11 @@
 		if (instead === id) return;
 		if (inDeck(id) >= owned[id])
 			return void (hint =
-				owned[id] === 1 ? 'It’s in your deck already' : 'All of yours are in your deck already');
+				owned[id] === 1 ? 'It’s in your deck already.' : 'All of yours are in your deck already.');
 		if (deck.length < DECK_SIZE) return change({ ...counts, [id]: inDeck(id) + 1 });
 		if (!instead)
 			return void (hint =
-				'Your deck is full. Drop it on a card to swap them, or take one out first');
+				'Your deck is full. Drop it on a card to swap them, or take one out first.');
 		change({ ...counts, [instead]: inDeck(instead) - 1, [id]: inDeck(id) + 1 });
 	}
 
@@ -197,8 +197,8 @@
 		<p class={['m-0 min-h-10 leading-tight', hint || problem ? 'text-(--orb-warning)' : '']}>
 			{hint ||
 				(problem
-					? `${problem}. Until then you play your last full deck`
-					: 'Drag cards in and out, or right-click to take one out')}
+					? `${problem}. Until then you play your last full deck.`
+					: 'Drag cards in and out, or right-click to take one out.')}
 		</p>
 		<div class="flex flex-wrap gap-2">
 			<button class="game-btn-secondary game-btn-small" onclick={reset}>Starter deck</button>

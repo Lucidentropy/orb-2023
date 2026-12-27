@@ -112,9 +112,10 @@
 		<div class="max-w-prose flex-1 basis-96">
 			<h4 class="game-title game-title-small">{CARD_GAME}</h4>
 			<p class="m-0 mt-2 text-orb-highlight">
-				Two captains, two ships and a lot of guns. Everybody starts with {DECK_SIZE} cards. The rest
-				are out there: in wrecks, in with your pay and at tables like this one. A few captains have a
-				card that’s all their own, and the strongest ones belong to card sharks.
+				A turn-based game of actions and reactions, with two captains, two ships and a lot of guns.
+				Everybody starts with {DECK_SIZE} cards. The rest are out there: in wrecks, in with your pay
+				and at tables like this one. A few captains have a card that’s all their own, and the strongest
+				ones belong to card sharks.
 			</p>
 		</div>
 		<div class="flex items-center gap-4">
@@ -203,9 +204,19 @@
 		<h4 class="game-heading">How it goes</h4>
 		<ul class="m-0 grid list-none gap-x-6 gap-y-2 p-0 md:grid-cols-2">
 			<li class="m-0">
-				You and your three crew each get one order a turn, each in a round of its own. Drag a card
-				or an action to a square, or click both. Then both ships carry theirs out at once. Anyone
-				without an order charges.
+				<span class="text-white">To win,</span> take their hull down to nothing. If both ships are
+				still flying after {BATTLE.turns} turns, whoever has the larger share of their hull left wins.
+			</li>
+			<li class="m-0">
+				<span class="text-white">Everyone gets one order a turn,</span> you and your three crew, each
+				in a round of its own. Drag a card or an action to a square, or click both. When you end the
+				turn, both ships carry out their orders at once, round by round.
+			</li>
+			<li class="m-0">
+				<span class="text-white">Orders cost charge.</span> You start with {BATTLE.charge.start},
+				get {BATTLE.charge.turn} each turn, and can hold {BATTLE.charge.most}. Anyone without an
+				order charges {BATTLE.charge.order} more, which can be spent from the next round on. If the other
+				ship drains it before then, the order comes to nothing.
 			</li>
 			<li class="m-0">
 				<span class="text-white">Who does it matters.</span> Shots from the captain and the gunner do
@@ -214,14 +225,14 @@
 				at. Some cards make one of them better for the rest of the battle.
 			</li>
 			<li class="m-0">
-				Everyone can always charge, brace, repair, or fire the lasers, autocannons and torpedoes.
-				Those never run out.
+				<span class="text-white">Some orders are always there.</span> Everyone can charge, brace, repair,
+				or fire the lasers, autocannons and torpedoes. Those never run out.
 			</li>
 			<li class="m-0">
-				Your hand is up to {BATTLE.hand} cards from your own deck of {DECK_SIZE}, which do much
-				more. You draw one a turn while you have fewer than that, and used ones don’t come back.
-				Once your deck runs out, you’re down to the usual orders. You can only play one of the same
-				card a turn.
+				<span class="text-white">Your hand</span> is up to {BATTLE.hand} cards from your own deck of
+				{DECK_SIZE}, which do much more. You draw one a turn while you have fewer than that, and
+				used ones don’t come back until the next game. You can only play one of the same card a
+				turn. Right-click a card to discard it when the turn ends, which makes room to draw another.
 			</li>
 			<li class="m-0">
 				<span class="text-white">Captain cards</span> have a helmet on them. Each belongs to one pilot
@@ -229,23 +240,21 @@
 				when it counts.
 			</li>
 			<li class="m-0">
-				Right-click cards you don’t want to discard them. They go when the turn ends, which makes
-				room to draw others.
-			</li>
-			<li class="m-0">
-				Orders cost charge, and what you charge in one round can be spent in the next. If the other
-				ship drains it before then, the order comes to nothing.
-			</li>
-			<li class="m-0">
-				The color of a square is how much fire is coming at you in that round:
+				<span class="text-white">The color of a square</span> is how much fire is coming at you in
+				that round:
 				<span class="strip" style:--tone="var(--orb-success)">green</span> is hardly any,
 				<span class="strip" style:--tone="var(--orb-warning)">yellow</span> is some and
 				<span class="strip" style:--tone="var(--orb-danger)">red</span> is a lot. Bracing halves what
 				hits you. Point at a square to see all it means.
 			</li>
 			<li class="m-0">
-				<span class="text-white">EMP missiles</span> do little damage, but a hit knocks out their shield,
-				and in the round after it they can’t do anything. What’s already on its way still lands.
+				<span class="text-white">A dashed white border</span> is a target lock. Whatever you land then
+				always hits, and does half as much again. Torpedoes take a while, so you can fire one now to
+				land in a lock later.
+			</li>
+			<li class="m-0">
+				<span class="text-white">An orange corner</span> is a round for big guns, the only kind in which
+				cards like the Naval battery can fire. They’re expensive, and they never miss.
 			</li>
 			<li class="m-0">
 				<span class="text-white">Everything has an answer.</span> Guns miss a ship that’s hard to hit,
@@ -254,19 +263,27 @@
 				to see what gets around it.
 			</li>
 			<li class="m-0">
-				A dashed white border is a <span class="text-white">target lock</span>. Whatever lands then
-				always hits and does half as much again. Torpedoes take a while, so you can fire one now to
-				land in a lock later.
+				<span class="text-white">Electronic weapons</span> take a shield down when they hit. An EMP also
+				stops their orders in the round after it, though what’s already on its way still lands.
 			</li>
 			<li class="m-0">
-				An <span class="strip" style:--tone="var(--game-afterburner)">orange</span> corner is a round
-				for big guns, the only ones in which cards like the Naval battery can fire. They’re expensive,
-				and they never miss.
+				<span class="text-white">Every third turn you pick a maneuver.</span> Close in and all damage
+				goes up, theirs and yours. Pull away and it all goes down. Getting behind them gives you target
+				locks, but watch what they’re doing first, as they lock on to you if it fails.
 			</li>
 			<li class="m-0">
-				Every third turn you pick a <span class="text-white">maneuver</span>. Close in and all
-				damage goes up, theirs and yours. Pull away and it all goes down. Getting behind them gives
-				you target locks, but watch what they’re doing first, as they lock on to you if it fails.
+				<span class="text-white">Winning can get you a card.</span> The better they are, the likelier
+				it is. A captain with a card of their own hands it over half of the time, and always by the third
+				time you beat them. Card sharks do it the first time, but they play that card themselves and
+				have an ace that lasts all game.
+			</li>
+			<li class="m-0">
+				<span class="text-white">Your game waits</span> if you go back to the bar. Taking off or forfeiting
+				is a loss, unless nobody has had a turn yet.
+			</li>
+			<li class="m-0">
+				<span class="text-white">You can ask people to play.</span> Hail a captain who plays, and they’ll
+				meet you at a bar in the same system.
 			</li>
 		</ul>
 	</section>

@@ -35,6 +35,8 @@ export const BATTLE = {
 	charge: { start: 10, most: 30, turn: 8, order: 4 },
 	/** The share of a hit that a brace stops. */
 	brace: 0.5,
+	/** The largest share that armor, a brace and a mirror get to with a trained engineer. */
+	most: { guard: 0.8, brace: 0.9, mirror: 1 },
 	/** What a post adds to the damage, the repairs and cover, and takes off the cost. */
 	posts: { power: 0.15, care: 0.25, thrift: 1 },
 	/** For the captains' own rules. */
@@ -465,7 +467,7 @@ export function maneuver(battle: Battle, choice: ManeuverId, random: Random): bo
 		const shut = rounds.filter((round) => !battle.openings.includes(round));
 		battle.openings = [...battle.openings, ...shut.slice(0, 2)];
 		if (!battle.guns.some((round) => round >= first && round < first + BATTLE.rounds))
-			battle.guns = [...battle.guns, shut[0]];
+			battle.guns = [...battle.guns, shut[0] ?? rounds[0]];
 		battle.said = 'You’re right behind them.';
 	} else {
 		const danger = forecastOf(battle);
@@ -700,7 +702,10 @@ export function playTurn(
 				case 'mirror':
 					own.lasting.push({
 						kind: effect.kind,
-						by: effect.kind === 'mend' ? Math.round(effect.by * care) : effect.by * care,
+						by:
+							effect.kind === 'mend'
+								? Math.round(effect.by * care)
+								: Math.min(BATTLE.most[effect.kind], effect.by * care),
 						from: round,
 						until: round + effect.rounds - 1
 					});
@@ -730,6 +735,8 @@ export function playTurn(
 						[rival.shots, BATTLE.twist.now.theirs]
 					] as const)
 						for (const shot of shots) Object.assign(shot, { lands: round, force });
+					own.busy = {};
+					rival.busy = {};
 					break;
 				case 'burn':
 				case 'leak':
@@ -768,7 +775,7 @@ export function playTurn(
 			return note(round, side, 'charge', { row: order?.row });
 		}
 		if (order.card === 'brace') {
-			bracing[side] = Math.min(0.9, BATTLE.brace * careBy(side, order.row));
+			bracing[side] = Math.min(BATTLE.most.brace, BATTLE.brace * careBy(side, order.row));
 			return note(round, side, 'brace', { row: order.row });
 		}
 		const { card: id, row, rounds, lands } = order;
@@ -839,7 +846,7 @@ export function playTurn(
 		const braced = !!bracing[other(side)] && !card.pierces;
 		if (braced) amount *= 1 - bracing[other(side)];
 		amount *= 1 + holds(rival.lasting, 'crack', round);
-		if (!card.pierces) amount *= 1 - Math.min(0.8, holds(rival.lasting, 'guard', round));
+		if (!card.pierces) amount *= 1 - holds(rival.lasting, 'guard', round);
 		if (twisted(own.lasting, 'coin', round) && random() < 0.5) amount *= 2;
 		amount *= shot.force ?? 1;
 		if (twisted(rival.lasting, 'certain', round)) amount *= BATTLE.twist.certain;

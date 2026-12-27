@@ -911,7 +911,9 @@ export type HelmetId =
 	| 'crate'
 	| 'gramophone'
 	| 'twoface'
-	| 'piggy';
+	| 'piggy'
+	| 'cards'
+	| 'turret';
 
 /** Milestones add up while playing. */
 export type MilestoneId =
@@ -937,6 +939,7 @@ export type MilestoneId =
 	| 'catch-fish'
 	| 'rob-ships'
 	| 'combat-rating'
+	| 'win-cards'
 	| `standing-${FactionId}`;
 
 /** Achievements that are counted as they go, most of which start over when something goes wrong. */
@@ -953,10 +956,11 @@ export type RunId =
 	| 'shuttle-pay'
 	| 'escorts-home'
 	| 'solo-tribute'
-	| 'big-sale';
+	| 'big-sale'
+	| 'card-streak';
 
 /** Achievements are hard to pull off, however long someone plays. */
-export type AchievementId = RunId | 'polyglot' | 'both-sides';
+export type AchievementId = RunId | 'polyglot' | 'both-sides' | 'card-sharks' | 'captain-cards';
 
 export type DeedId = MilestoneId | AchievementId;
 
@@ -974,7 +978,11 @@ export interface Deed {
 		| { record: RecordId }
 		| { standing: FactionId }
 		| { run: RunId }
-		| { state: (pilot: Pick<PilotSave, 'standing' | 'languages' | 'visited'>) => number };
+		| {
+				state: (
+					pilot: Pick<PilotSave, 'standing' | 'languages' | 'visited' | 'cards' | 'crew'>
+				) => number;
+		  };
 	/** The helmet that comes with it. */
 	helmet?: HelmetId;
 }

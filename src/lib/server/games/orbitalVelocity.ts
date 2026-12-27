@@ -161,7 +161,7 @@ import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { readTitle } from '$lib/data/orbitalVelocity/titles';
 import { isTrader, Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
-import { CardTables } from '$lib/server/games/ovArcadian';
+import { CardTables, keptGames } from '$lib/server/games/ovArcadian';
 import { Arena } from '$lib/server/games/ovArena';
 import { Beacons } from '$lib/server/games/ovBeacons';
 import { AdriftCargo } from '$lib/server/games/ovCrates';
@@ -452,6 +452,8 @@ interface RoomControls {
 }
 
 const rooms = new Set<RoomControls>();
+/** Card games go on when the room closes behind the last pilot to leave. */
+const cardGames = keptGames();
 
 export const openRooms = (): RoomControls[] => [...rooms];
 export const liveRooms = (): LiveRoom[] => openRooms().map((room) => room.live());
@@ -994,6 +996,7 @@ export const orbitalVelocity = {
 		});
 
 		const tables = new CardTables({
+			kept: sandbox ? keptGames() : cardGames,
 			saveOf: (id) => accounts.get(id)?.save ?? null,
 			placeOf(id) {
 				const pilot = pilots.get(id);
@@ -2362,7 +2365,7 @@ export const orbitalVelocity = {
 				accounts.delete(player.id);
 				dealings.forget(player.id);
 				crews.forget(player.id);
-				tables.forget(player.id);
+				tables.dropped(player.id);
 				if (!account) return;
 				if (account.save) account.save = arena.dropped(player.id, account.save);
 				if (account.save?.quest) account.changed = account.keeps;
@@ -2519,7 +2522,9 @@ export const orbitalVelocity = {
 				}
 				if (system && (system !== previous?.system || (previous.ship.landed && !ship.landed)))
 					sendSignals(player.id, account, system);
-				if (previous?.ship.landed && ship.landed !== previous.ship.landed) tables.left(player.id);
+				if (!previous) tables.back(player.id);
+				else if (previous.ship.landed && ship.landed !== previous.ship.landed)
+					tables.left(player.id);
 				remember(account, pilot, own);
 				// A jump takes a day, which may be one more than a mission had.
 				if (system && previous && !previous.system && previous.from && previous.from !== system) {

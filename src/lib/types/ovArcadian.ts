@@ -168,7 +168,6 @@ export interface BattleEvent {
 	amount?: number;
 	opening?: boolean;
 	braced?: boolean;
-	/** Both sides after it. */
 	/** What's on each ship after it, with rounds from the start of this turn. */
 	lasting: Record<BattleSide, Lasting[]>;
 	hull: Record<BattleSide, number>;

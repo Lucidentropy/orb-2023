@@ -61,7 +61,7 @@ const { seededRandom } = await logic('random');
 const { moveObjects } = await data('orbits');
 const { orbitalVelocity } = await server('orbitalVelocity');
 const { Traffic } = await server('orbitalVelocityTraffic');
-const { CardTables } = await server('ovArcadian');
+const { CardTables, keptGames } = await server('ovArcadian');
 
 const NAMED_PLAYERS = ['quickstep', 'old-marrow', 'doorstep-dot', 'lucky-gus', 'captain-vesper'];
 
@@ -745,6 +745,24 @@ describe('Arcadian Galaxy', () => {
 		);
 	});
 
+	test('boarding a ship and finding an artifact can turn up a card, and the pilot hears of it', async (t) => {
+		t.mock.method(Math, 'random', () => 0.9999);
+		const flight = await sit();
+		flight.leave();
+		flight.message({ type: 'record', event: 'boarded', faction: null });
+		await setImmediate();
+		const { cards } = flight.last('found');
+		assert.equal(cards.length, 1);
+		assert.equal(flight.last('pilot').cards.found[cards[0]], 1);
+		const found = { ...NEW_PILOT, artifacts: ['snuffer'] };
+		const has = (roll) =>
+			newCards(
+				NEW_PILOT,
+				withStrays(NEW_PILOT, found, () => roll)
+			).length;
+		assert.deepEqual([has(0.51), has(0.49)], [1, 0]);
+	});
+
 	test('people in the crew are in the deck box too', () => {
 		const joined = {
 			...NEW_PILOT,
@@ -792,7 +810,9 @@ describe('Arcadian Galaxy', () => {
 			...change
 		});
 		const sent = [];
-		const room = orbitalVelocity.createRoom({ send: (_, one) => sent.push(one), sendAll() {} });
+		const open = () =>
+			orbitalVelocity.createRoom({ send: (_, one) => sent.push(one), sendAll() {} });
+		let room = open();
 		room.join(player);
 		await setImmediate();
 		const move = (landed) =>
@@ -801,6 +821,15 @@ describe('Arcadian Galaxy', () => {
 		return {
 			sent,
 			leave: () => move(null),
+			async reconnect(landed) {
+				room.leave(player);
+				room.dispose?.();
+				room = open();
+				sent.length = 0;
+				room.join(player);
+				await setImmediate();
+				move(landed);
+			},
 			message: (message) => room.message(player, message),
 			send: (message) => room.message(player, { type: 'cards', ...message }),
 			last: (kind) => sent.findLast(({ type }) => type === kind)
@@ -832,6 +861,7 @@ describe('Arcadian Galaxy', () => {
 		}
 		const { over } = table.last('battle');
 		assert.equal(over.opponent, who.id);
+		assert.ok(over.turns > 0 && over.turns <= BATTLE.turns);
 		const { record } = table.last('pilot');
 		assert.equal((record.duelsWon ?? 0) + (record.duelsLost ?? 0), 1);
 	});
@@ -887,6 +917,7 @@ describe('Arcadian Galaxy', () => {
 		);
 		let flier = absent;
 		const tables = new CardTables({
+			kept: keptGames(),
 			saveOf: () => save,
 			placeOf: () => ({ system, port }),
 			flierOf: () => flier,
@@ -935,6 +966,20 @@ describe('Arcadian Galaxy', () => {
 			assert.equal(!!quit.last('battle').off, !turns);
 			assert.equal(losses(quit), turns);
 		}
+	});
+
+	test('a game waits for a pilot who loses the connection', async (t) => {
+		t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 1, 12) });
+		const [who] = seatedAt(system, port, Date.now());
+		const table = await sit();
+		table.send({ play: who.id });
+		table.send({ orders: [] });
+		const { view } = table.last('battle');
+		await table.reconnect(port.id);
+		assert.deepEqual(table.last('battle'), { type: 'battle', view });
+		await table.reconnect(null);
+		assert.equal(table.last('battle'), undefined);
+		assert.equal(table.last('pilot').record.duelsLost, 1);
 	});
 
 	test('only card sharks play a captain’s card, their own, and once', () => {

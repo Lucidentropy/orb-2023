@@ -999,3 +999,127 @@ export function piggy(shape: Shape): void {
 		)
 		.add('light', facing([0.03, 1.2, 0.02], [1, 0, 0], HUB, 0.5), { both: true });
 }
+
+/** A hand of cards, held up over the visor. */
+export function cards(shape: Shape): void {
+	const shell = cut(block(1, 1, 1.04, 2.3), [0, -1, 0], 0.88);
+	shape.add('suit', whole(shell));
+	visor(shape, shell, outline([0, 0.02], 0.74, 0.27, { square: 2.8, droop: 0.05 }), 0.06, 0.055);
+	mouth(shape, shell, [-0.5, -0.61], 0.22);
+	ears(shape, 0.97, -0.02, 0.9);
+	const fan = [-2, -1, 0, 1, 2].map((place) => {
+		const lean = place * 0.33;
+		return (grids: Grid[]): Grid[] =>
+			grids.map((grid) =>
+				grid.map((row) =>
+					row.map(([x, y, z]): Point => {
+						const up = y + 1.2;
+						return [
+							x * Math.cos(lean) + up * Math.sin(lean),
+							up * Math.cos(lean) - x * Math.sin(lean),
+							z + 0.2 - place * 0.055
+						];
+					})
+				)
+			);
+	});
+	const diamond = (size: number): Grid[] => [
+		[
+			[0, 1, 2, 3, 4].map(() => [0, 0, 0.034]),
+			[
+				[0, size * 1.35, 0.034],
+				[size, 0, 0.034],
+				[0, -size * 1.35, 0.034],
+				[-size, 0, 0.034],
+				[0, size * 1.35, 0.034]
+			]
+		]
+	];
+	for (const put of fan) {
+		shape
+			.add('shell', put(box(0.32, 0.47, 0.028, 5)))
+			.add('trim', put(diamond(0.14)))
+			.add('trim', put(moved([-0.2, 0.33, 0], diamond(0.05))))
+			.add('trim', put(moved([0.2, -0.33, 0], diamond(0.05))));
+	}
+	shape.add(
+		'rubber',
+		trimOn(shell, line([-0.9, 0.86], [0.9, 0.86], 30), 0.07, 0.05, { closed: false })
+	);
+}
+
+/** A battleship's gun turret. */
+export function turret(shape: Shape): void {
+	const shell = cut(cut(block(1.06, 1, 1.1, 3), [0, -1, 0], 0.88), [0, 1, 0.12], 0.7);
+	shape.add('shell', whole(shell, 88, 60));
+	visor(shape, shell, outline([0, -0.04], 0.72, 0.17, { square: 4 }), 0.05, 0.055);
+	mouth(shape, shell, [-0.47, -0.58], 0.24);
+	ears(shape, 1.03, -0.08, 0.9);
+	const house = cut(cut(block(0.84, 0.5, 0.92, 4.5), [0, 0.45, 1], 0.62), [0, 1, 0], 0.4);
+	shape
+		.add(
+			'metal',
+			moved(
+				[0, 0.72, -0.08],
+				turned(
+					[
+						[0.8, -0.12],
+						[0.8, 0.1],
+						[0.74, 0.14]
+					],
+					56
+				)
+			)
+		)
+		.add('shell', moved([0, 1.16, -0.12], whole(house, 72, 48)))
+		.add(
+			'trim',
+			moved(
+				[0, 1.16, -0.12],
+				trimOn(house, line([-2.4, 0.02], [-0.9, 0.02], 24), 0.04, 0.02, { closed: false })
+			),
+			{ both: true }
+		);
+	for (const across of [-0.44, 0, 0.44]) {
+		const from: Point = [across, 1.18, 0.42];
+		const way: Point = [across * 0.12, 0.16, 1];
+		shape
+			.add('rubber', moved(from, ball(0.19)))
+			.add(
+				'metal',
+				facing(
+					from,
+					way,
+					turned(
+						[
+							[0.13, 0],
+							[0.13, 0.34],
+							[0.095, 0.4],
+							[0.08, 0.86],
+							[0.105, 0.88],
+							[0.105, 0.98],
+							[0.06, 0.98],
+							[0.06, 0.8]
+						],
+						24
+					)
+				)
+			)
+			.add(
+				'trim',
+				facing(
+					from,
+					way,
+					turned(
+						[
+							[0.135, 0.2],
+							[0.145, 0.21],
+							[0.145, 0.29],
+							[0.135, 0.3]
+						],
+						24
+					)
+				)
+			);
+	}
+}

@@ -98,7 +98,7 @@
 			case 'trade':
 				return 'Swap charge';
 			case 'snatch':
-				return 'Steal a card';
+				return `Steal ${effect.by} cards`;
 			case 'now':
 				return 'Lands it all now';
 		}

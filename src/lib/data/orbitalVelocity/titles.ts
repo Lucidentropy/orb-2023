@@ -32,6 +32,7 @@ export const TITLES: Record<DeedId, string> = {
 	'catch-fish': '<Pilot> the Angler',
 	'rob-ships': '<Pilot> the Robber',
 	'combat-rating': '<Pilot> the Feared',
+	'win-cards': '<Pilot> the Card Player',
 	'days-alive': '<Pilot> the Survivor',
 	'pirates-in-a-row': '<Pilot> the Pirate Hunter',
 	'never-dark': '<Pilot> the Unblinking',
@@ -46,7 +47,10 @@ export const TITLES: Record<DeedId, string> = {
 	'big-sale': '<Pilot> the Tycoon',
 	'hot-hand': '<Pilot> the High Roller',
 	polyglot: '<Pilot> the Interpreter',
-	'both-sides': '<Pilot> the Diplomat'
+	'both-sides': '<Pilot> the Diplomat',
+	'card-streak': '<Pilot> the Undefeated',
+	'card-sharks': '<Pilot> the Shark Hunter',
+	'captain-cards': '<Pilot> the Collector'
 };
 
 /** A pilot's name with the title they go by, if they have one. */

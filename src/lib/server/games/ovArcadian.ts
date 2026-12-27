@@ -17,6 +17,7 @@ import { HECTOR } from '$lib/data/orbitalVelocity/hector';
 import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { counted } from '$lib/data/orbitalVelocity/record';
 import {
+	BATTLE,
 	isManeuver,
 	maneuver,
 	playTurn,
@@ -33,7 +34,20 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import type { BattleEvent, BattleOrder, CardInvite } from '$lib/types/ovArcadian';
 
+/** What outlasts a connection, by pilot. */
+export const keptGames = () => ({
+	battles: new Map<string, { battle: Battle; port: string }>(),
+	/** Who each pilot has beaten, so that nobody can be played for cards over and over. */
+	beaten: new Map<string, Set<string>>(),
+	/** Who each pilot asked to a bar. */
+	invites: new Map<string, CardInvite[]>(),
+	/** When each pilot who isn't connected left. */
+	away: new Map<string, number>(),
+	dealt: 0
+});
+
 interface Hooks {
+	kept: ReturnType<typeof keptGames>;
 	saveOf(id: string): PilotSave | null;
 	placeOf(id: string): { system: { id: string }; port: SystemObject } | null;
 	/** The named pilot who flies a ship in a pilot's system. */
@@ -45,28 +59,41 @@ interface Hooks {
 	send(id: string, message: OrbitalVelocityServerMessage): void;
 }
 
+/** How long a pilot who lost the connection has to come back to their game, in ms. */
+const KEPT_MS = 30 * 60_000;
+
 /** The card games going on in bars. A game is lost when its pilot leaves the port. */
 export class CardTables {
-	private battles = new Map<string, { battle: Battle; port: string }>();
-	/** Who each pilot has beaten, so that nobody can be played for cards over and over. */
-	private beaten = new Map<string, Set<string>>();
-	/** Who each pilot asked to a bar. */
-	private invites = new Map<string, CardInvite[]>();
-	private dealt = 0;
-
 	constructor(private hooks: Hooks) {}
 
-	forget(id: string): void {
-		this.battles.delete(id);
-		this.beaten.delete(id);
-		this.invites.delete(id);
+	private get kept() {
+		return this.hooks.kept;
+	}
+
+	/** Keeps a pilot's game for a while, in case they only lost the connection. */
+	dropped(id: string): void {
+		const { away, battles, beaten, invites } = this.kept;
+		const now = Date.now();
+		away.set(id, now);
+		for (const [gone, since] of away)
+			if (now - since > KEPT_MS)
+				for (const map of [away, battles, beaten, invites]) map.delete(gone);
+	}
+
+	/** Deals a pilot who has come back into the game they were in, or ends it if they're elsewhere. */
+	back(id: string): void {
+		this.kept.away.delete(id);
+		const table = this.kept.battles.get(id);
+		if (!table) return;
+		if (table.port !== this.hooks.placeOf(id)?.port.id) return this.left(id);
+		this.hooks.send(id, { type: 'battle', view: viewOf(table.battle) });
 	}
 
 	/** Leaving the port in the middle of a game is giving up, unless nothing has been played yet. */
 	left(id: string): void {
 		const save = this.hooks.saveOf(id);
-		const turn = this.battles.get(id)?.battle.turn;
-		this.battles.delete(id);
+		const turn = this.kept.battles.get(id)?.battle.turn;
+		this.kept.battles.delete(id);
 		if (turn && save)
 			this.hooks.keep(id, { ...save, record: counted(save.record, { duelsLost: 1 }) });
 	}
@@ -79,15 +106,15 @@ export class CardTables {
 		if ('meet' in update) return this.meet(id, update.meet);
 		if ('play' in update) return this.play(id, save, update.play);
 		const place = this.hooks.placeOf(id);
-		const table = this.battles.get(id);
+		const table = this.kept.battles.get(id);
 		if (!table || table.port !== place?.port.id) {
-			this.battles.delete(id);
+			this.kept.battles.delete(id);
 			this.hooks.send(id, { type: 'battle', off: true });
 			return this.hooks.refuse(id, 'That game is over');
 		}
 		const { battle } = table;
 		if (update.concede === true && !battle.turn) {
-			this.battles.delete(id);
+			this.kept.battles.delete(id);
 			return this.hooks.send(id, { type: 'battle', off: true });
 		}
 		if (update.concede === true) return this.finish(id, save, battle, false, []);
@@ -122,17 +149,18 @@ export class CardTables {
 	}
 
 	private meet(id: string, ship: unknown): void {
-		const opponent = typeof ship === 'string' && playerOf(this.hooks.flierOf(id, ship))?.id;
-		if (!opponent) return this.hooks.refuse(id, 'They don’t play');
+		const flier = typeof ship === 'string' ? this.hooks.flierOf(id, ship) : undefined;
+		const opponent = playerOf(flier)?.id;
+		if (!opponent) return this.hooks.refuse(id, flier ? 'They don’t play' : 'They’ve already left');
 		const now = Date.now();
 		const until = now + INVITE_MS;
 		const port = this.hooks.meetAt(id, ship as string, until)?.id;
 		const invite = port ? { opponent, port, until } : null;
 		if (invite) {
-			const others = this.invites
+			const others = this.kept.invites
 				.get(id)
 				?.filter((one) => one.opponent !== opponent && one.until > now);
-			this.invites.set(id, [...(others ?? []), invite]);
+			this.kept.invites.set(id, [...(others ?? []), invite]);
 		}
 		this.hooks.send(id, { type: 'meet', ship: ship as string, invite });
 	}
@@ -141,7 +169,7 @@ export class CardTables {
 		const place = this.hooks.placeOf(id);
 		if (typeof who !== 'string' || !Object.hasOwn(OPPONENTS, who)) return;
 		const opponent = OPPONENTS[who];
-		const table = this.battles.get(id);
+		const table = this.kept.battles.get(id);
 		if (table && table.port === place?.port.id) {
 			this.hooks.send(id, { type: 'battle', view: viewOf(table.battle) });
 			return this.hooks.refuse(id, 'Finish or forfeit the game you’re in first');
@@ -154,14 +182,14 @@ export class CardTables {
 				place.system,
 				place.port,
 				now,
-				askedTo(this.invites.get(id) ?? [], place.port.id, now)
+				askedTo(this.kept.invites.get(id) ?? [], place.port.id, now)
 			).includes(opponent)
 		)
 			return this.hooks.refuse(id, `${opponent.name} isn’t here`);
-		if (this.beaten.get(id)?.has(gameOf(place.port, who, now)))
+		if (this.kept.beaten.get(id)?.has(gameOf(place.port, who, now)))
 			return this.hooks.refuse(id, `${opponent.name} has had enough for now`);
-		const battle = startBattle(++this.dealt, opponent, deckOf(save), Math.random);
-		this.battles.set(id, { battle, port: place.port.id });
+		const battle = startBattle(++this.kept.dealt, opponent, deckOf(save), Math.random);
+		this.kept.battles.set(id, { battle, port: place.port.id });
 		this.hooks.send(id, { type: 'battle', view: viewOf(battle) });
 	}
 
@@ -173,16 +201,21 @@ export class CardTables {
 		events: BattleEvent[]
 	): void {
 		const { opponent, turn } = battle;
-		const port = this.battles.get(id)!.port;
-		this.battles.delete(id);
+		const port = this.kept.battles.get(id)!.port;
+		this.kept.battles.delete(id);
 		const prize = won ? prizeFor(save, opponent) : { save, card: null };
 		if (won) {
-			const beaten = this.beaten.get(id) ?? new Set();
-			this.beaten.set(id, beaten.add(gameOf({ id: port }, opponent.id, Date.now())));
+			const beaten = this.kept.beaten.get(id) ?? new Set();
+			this.kept.beaten.set(id, beaten.add(gameOf({ id: port }, opponent.id, Date.now())));
 		}
 		this.hooks.send(id, {
 			type: 'battle',
-			over: { opponent: opponent.id, won, turns: turn + 1, card: prize.card },
+			over: {
+				opponent: opponent.id,
+				won,
+				turns: Math.min(turn + 1, BATTLE.turns),
+				card: prize.card
+			},
 			events
 		});
 		const record = counted(save.record, won ? { duelsWon: 1 } : { duelsLost: 1 });

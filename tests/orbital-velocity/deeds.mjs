@@ -4,6 +4,7 @@ import { setImmediate } from 'node:timers/promises';
 import { data, server, ship, storage } from './game.mjs';
 
 const { ACHIEVEMENTS, DEEDS, isDone, MILESTONES, progressOf, withDeeds } = await data('deeds');
+const { CAPTAIN_CARD_IDS, SHARKS } = await data('arcadian');
 const { EARNED_HELMETS, HELMETS } = await data('helmets');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { readTitle, titled, TITLES } = await data('titles');
@@ -65,7 +66,8 @@ describe('Milestones and achievements', () => {
 			['on-time', { add: { missionsDone: 1 } }, { missions: [] }],
 			['no-harm', { add: { missionsDone: 1 } }, { add: { shipsDisabled: 1 } }],
 			['no-stops', { add: { jumps: 1 }, days: 1 }, { add: { landings: 1 } }],
-			['hot-hand', { add: { gamesPlayed: 1, gambleWon: 100 } }, { add: { gambleLost: 100 } }]
+			['hot-hand', { add: { gamesPlayed: 1, gambleWon: 100 } }, { add: { gambleLost: 100 } }],
+			['card-streak', { add: { duelsWon: 1 } }, { add: { duelsLost: 1 } }]
 		]) {
 			const { count, helmet } = DEEDS[id];
 			const pilot = { ...start, missions };
@@ -125,6 +127,15 @@ describe('Milestones and achievements', () => {
 		assert.ok(done(after(start, { languages: { ...languages, ledger: 50 } }), 'polyglot'));
 		assert.ok(!done(after(start, { standing: { blue: 90, pirates: 40 } }), 'both-sides'));
 		assert.ok(done(after(start, { standing: { blue: 50, pirates: 50 } }), 'both-sides'));
+	});
+	test('card sharks and captains count once each', () => {
+		const beaten = Object.fromEntries(SHARKS.map(({ id }) => [id, 1]));
+		const book = (more) => ({ cards: { ...start.cards, ...more } });
+		assert.ok(!done(after(start, book({ beaten: { ...beaten, [SHARKS[0].id]: 0, nils: 3 } })), 'card-sharks'));
+		assert.ok(done(after(start, book({ beaten })), 'card-sharks'));
+		const found = Object.fromEntries(CAPTAIN_CARD_IDS.map((id) => [id, 1]));
+		assert.ok(done(after(start, book({ found })), 'captain-cards'));
+		assert.ok(!done(after(start, book({ found: { ...found, 'player-jim': 0 } })), 'captain-cards'));
 	});
 	test('systems count once each', () => {
 		const systems = SYSTEMS.slice(0, 30).map(({ id }) => ({ system: id }));

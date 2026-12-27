@@ -9,6 +9,8 @@ import type {
 	RunId,
 	ShipClassId
 } from '$lib/types/orbitalVelocity';
+import { CAPTAIN_CARD_IDS, cardsOf, SHARKS } from './arcadian';
+import { CARD_GAME } from './arcadianCards';
 import { GOOD_IDS, GOODS } from './goods';
 import { EARNED_HELMETS, HELMETS } from './helmets';
 import { RATINGS } from './law';
@@ -205,6 +207,12 @@ export const MILESTONES = (
 			how: `Get your combat rating to ${DEADLY.name}`,
 			count: DEADLY.from,
 			by: { record: 'killPoints' }
+		},
+		{
+			id: 'win-cards',
+			how: `Win 25 games of ${CARD_GAME}`,
+			count: 25,
+			by: { record: 'duelsWon' }
 		}
 	] satisfies (Omit<Deed, 'kind' | 'helmet'> & { id: MilestoneId })[]
 ).map((deed): Deed => ({ ...deed, ...given(deed.id), kind: 'milestone' }));
@@ -317,6 +325,32 @@ export const ACHIEVEMENTS = (
 			how: 'Be Allied with Bastion Fleet Services and the pirates at the same time',
 			count: ALLIED,
 			by: { state: ({ standing }) => Math.min(standing.blue ?? 0, standing.pirates ?? 0) }
+		},
+		{
+			id: 'card-streak',
+			name: 'Undefeated',
+			how: `Win 10 games of ${CARD_GAME} in a row`,
+			count: 10,
+			by: { run: 'card-streak' }
+		},
+		{
+			id: 'card-sharks',
+			name: 'Bigger Fish',
+			how: 'Beat every card shark',
+			count: SHARKS.length,
+			by: { state: ({ cards }) => SHARKS.filter(({ id }) => cards.beaten[id]).length }
+		},
+		{
+			id: 'captain-cards',
+			name: 'All Hands on Deck',
+			how: 'Find every captain’s card',
+			count: CAPTAIN_CARD_IDS.length,
+			by: {
+				state: (pilot) => {
+					const owned = cardsOf(pilot);
+					return CAPTAIN_CARD_IDS.filter((id) => owned[id]).length;
+				}
+			}
 		}
 	] satisfies (Omit<Deed, 'kind' | 'helmet'> & { id: AchievementId })[]
 ).map((deed): Deed => ({ ...deed, ...given(deed.id), kind: 'achievement' }));
@@ -329,7 +363,7 @@ const ALL_DEEDS = Object.values(DEEDS);
 
 type Doer = Pick<
 	PilotSave,
-	'record' | 'standing' | 'languages' | 'visited' | 'helmets' | 'deeds' | 'runs'
+	'record' | 'standing' | 'languages' | 'visited' | 'helmets' | 'deeds' | 'runs' | 'cards' | 'crew'
 >;
 
 /** Whether a pilot has done something. A helmet they have says so too, however they came by it. */
@@ -421,6 +455,10 @@ const RUNS: Record<
 	'hot-hand': {
 		adds: ({ grew }) => (grew('gambleWon') ? 1 : 0),
 		ends: ({ grew }) => grew('gambleLost') > 0
+	},
+	'card-streak': {
+		adds: ({ grew }) => grew('duelsWon'),
+		ends: ({ grew }) => grew('duelsLost') > 0
 	}
 };
 

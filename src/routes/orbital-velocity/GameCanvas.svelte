@@ -4304,7 +4304,7 @@
 			if (panel === 'hail' && hail && gift && CARDS[gift].pilot)
 				hail = {
 					...hail,
-					note: `${hail.name} gave you their ${CARD_GAME} card. That’s ${captains} of ${CAPTAIN_CARD_IDS.length} captains`
+					note: `${hail.name} gave you their ${CARD_GAME} card. That’s ${captains} of ${CAPTAIN_CARD_IDS.length} captains.`
 				};
 			else if (found.length) addNews(cardNote(found));
 		} else if (data.type === 'escorts') {

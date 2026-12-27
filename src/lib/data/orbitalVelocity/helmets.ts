@@ -307,6 +307,16 @@ export const HELMETS: Record<HelmetId, HelmetType> = {
 		about: 'There’s a slot in the top. Shaking you for change is considered rude.',
 		unlock: 'shuttle-pay'
 	},
+	cards: {
+		name: 'Full Hand',
+		about: 'Five cards, held up where everyone can see them. It’s a bold way to play.',
+		unlock: 'win-cards'
+	},
+	turret: {
+		name: 'Broadside',
+		about: 'Three big guns that only fire when it’s your turn. Mind your head in doorways.',
+		unlock: 'card-streak'
+	},
 	admiral: {
 		name: 'Flag Officer',
 		about: 'Finely crafted for a special someone. It’s out there somewhere.',

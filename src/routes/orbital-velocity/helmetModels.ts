@@ -47,6 +47,7 @@ import {
 	drill
 } from './helmetModelsFactions';
 import {
+	cards,
 	clock,
 	crate,
 	eightball,
@@ -57,6 +58,7 @@ import {
 	skull,
 	snail,
 	teapot,
+	turret,
 	twoface,
 	underdog
 } from './helmetModelsFeats';
@@ -1057,7 +1059,9 @@ const DESIGNS: Record<HelmetId, (shape: Shape) => void> = {
 	crate,
 	gramophone,
 	twoface,
-	piggy
+	piggy,
+	cards,
+	turret
 };
 
 export function helmetShape(id: HelmetId): Model {

@@ -43,7 +43,7 @@ describe('Helmets', () => {
 	test('some helmets have to be earned, and some are never for players', () => {
 		assert.deepEqual(
 			[OPEN_HELMETS, EARNED_HELMETS, RESERVED_HELMETS].map(({ length }) => length),
-			[18, 42, 6]
+			[18, 44, 6]
 		);
 		for (const id of OPEN_HELMETS) assert.ok(mayWear(id, []));
 		for (const id of EARNED_HELMETS) {

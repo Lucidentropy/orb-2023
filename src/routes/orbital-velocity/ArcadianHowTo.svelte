@@ -11,18 +11,18 @@
 	const { power, care, thrift } = BATTLE.posts;
 
 	const CREW = [
-		['Captain', `${share(power)} more damage. Captains, crew and tricks cost ${thrift} less`],
-		['Gunner', `${share(power)} more damage`],
-		['Engineer', `${share(care)} more from repairs, shields and braces`],
-		['Comms', `Electronics cost ${thrift} less`]
+		['Captain', `${share(power)} more damage. Captains, crew and tricks cost ${thrift} less.`],
+		['Gunner', `${share(power)} more damage.`],
+		['Engineer', `${share(care)} more from repairs, shields and braces.`],
+		['Comms', `Electronics cost ${thrift} less.`]
 	];
 
 	const SQUARES = [
-		['quiet', 'Hardly any fire is coming at you'],
-		['medium', 'Some fire is coming at you'],
-		['heavy', 'Heavy fire. A good time to brace'],
-		['quiet lock', 'Target lock: your shots that land here always hit, for half as much again'],
-		['quiet gun', 'Big guns can fire here']
+		['quiet', 'Hardly any fire is coming at you.'],
+		['medium', 'Some fire is coming at you.'],
+		['heavy', 'Heavy fire. A good time to brace.'],
+		['quiet lock', 'Target lock: your shots that land here always hit, for half as much again.'],
+		['quiet gun', 'Big guns can fire here.']
 	];
 </script>
 
@@ -38,16 +38,17 @@
 >
 	<div class="inside">
 		<h4 id="arcadian-how" class="game-title game-title-small">How to play</h4>
+		<p class="m-0">A turn-based game of actions and reactions, for two ships.</p>
 		<dl>
 			<dt class="game-label">To win</dt>
 			<dd>
-				Take their hull down to nothing. After {BATTLE.turns} turns, whoever has more of theirs left
+				Take their hull down to nothing. After {BATTLE.turns} turns, whoever has the larger share left
 				wins.
 			</dd>
 			<dt class="game-label">Your turn</dt>
 			<dd>
 				Drag cards and actions onto the board. Each row is one of your crew, and each column is a
-				round. There’s room for one order in each row and column. Then End turn, and both ships go
+				round. There’s room for one order in each row and column. Press End turn, and both ships go
 				at once.
 			</dd>
 			<dt class="game-label">Charge</dt>

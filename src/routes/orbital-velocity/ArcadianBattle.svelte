@@ -155,6 +155,8 @@
 		});
 	});
 
+	/** Puts a period at the end of a sentence that has nothing there yet. */
+	const ended = (text: string) => (/[^.?!]$/.test(text) ? `${text}.` : text);
 	const share = (by: number) => `${Math.round(by * 100)}%`;
 
 	/** What each row is called, and what it's better at. */
@@ -449,9 +451,9 @@
 		active = nextGunner(orders, row);
 	}
 
-	/** Cards in the hand go once. Everything else can be given to several gunners. */
 	/** Cards that will be thrown away, by their place in the hand. */
 	let tossed = $state<number[]>([]);
+	/** Cards in the hand go once. Everything else can be given to several gunners. */
 	let used = $derived(new Set(orders.map(({ card }) => card)));
 
 	/** Marks a card to go when the turn ends, or keeps it after all. */
@@ -581,14 +583,14 @@
 		const range = view?.stance ? MANEUVERS[view.stance].range : 0;
 		if (!range) return '';
 		const much = `${Math.round(Math.abs(range) * 100)}% ${range > 0 ? 'more' : 'less'}`;
-		return `${range > 0 ? 'Up close' : 'Far off'}: all damage is ${much} this turn`;
+		return `${range > 0 ? 'Up close' : 'Far off'}: all damage is ${much} this turn.`;
 	});
 
 	const HOW: Record<ManeuverId, string> = {
-		close: 'Every shot that lands this turn does more, yours and theirs',
-		away: 'Every shot that lands this turn does less, yours and theirs',
+		close: 'Every shot that lands this turn does more, yours and theirs.',
+		away: 'Every shot that lands this turn does less, yours and theirs.',
 		behind:
-			'If it works, you get two target locks and a round for big guns. If it doesn’t, they lock on to you twice. What they’re doing is a hint'
+			'If it works, you get two target locks and a round for big guns. If it doesn’t, they lock on to you twice. What they’re doing is a hint.'
 	};
 
 	const PICTURES = { close: 'weapons', away: 'engines', behind: 'steering' } as const;
@@ -690,12 +692,12 @@
 	});
 
 	const DANGER = {
-		quiet: { tone: 'var(--orb-success)', says: 'Hardly any fire is coming at you' },
-		medium: { tone: 'var(--orb-warning)', says: 'Some fire is coming at you' },
-		heavy: { tone: 'var(--orb-danger)', says: 'Heavy fire is coming at you' }
+		quiet: { tone: 'var(--orb-success)', says: 'Hardly any fire is coming at you.' },
+		medium: { tone: 'var(--orb-warning)', says: 'Some fire is coming at you.' },
+		heavy: { tone: 'var(--orb-danger)', says: 'Heavy fire is coming at you.' }
 	};
-	const LOCK = 'Target lock: your shots that land now always hit, for half as much again';
-	const GUN = 'Your big guns can fire';
+	const LOCK = 'Target lock: your shots that land now always hit, for half as much again.';
+	const GUN = 'Your big guns can fire.';
 
 	const roundName = (at: number) =>
 		at < BATTLE.rounds ? `Round ${at + 1}` : `Round ${at - BATTLE.rounds + 1} of the next turn`;
@@ -705,10 +707,10 @@
 			DANGER[danger].says,
 			opening && LOCK,
 			gun && GUN,
-			incoming[at].length && 'A torpedo reaches you'
+			incoming[at].length && 'A torpedo reaches you.'
 		]
 			.filter(Boolean)
-			.join('. ');
+			.join(' ');
 
 	/** The square that the pointer or the keyboard is on, and where its explanation goes. */
 	let tip = $state<{ row: number; at: number; x: number; y: number; over: boolean } | null>(null);
@@ -995,17 +997,15 @@
 		<p class="game-text m-0 truncate pb-0.5 text-lg leading-tight text-white" title={name}>
 			{name}
 		</p>
-		<div class="relative">
-			{#if side === 'foe' && opponent.prize && chance}
-				<div class="to-win">
-					<span class="text-(--orb-warning) tabular-nums" aria-hidden="true">
-						{Math.round(chance * 100)}%
-					</span>
-					<PrizeChance id={opponent.prize} {chance} />
-				</div>
-			{/if}
-			<HullBar value={hull[side]} most={view!.most[side]} calm={isCalm()} />
-		</div>
+		<HullBar value={hull[side]} most={view!.most[side]} calm={isCalm()} />
+		{#if side === 'foe' && opponent.prize && chance}
+			<div class="to-win">
+				<span class="text-(--orb-warning) tabular-nums" aria-hidden="true">
+					{Math.round(chance * 100)}%
+				</span>
+				<PrizeChance id={opponent.prize} {chance} />
+			</div>
+		{/if}
 		<p class="m-0 leading-tight text-white tabular-nums" title="Hull left">
 			{hull[side]}
 			{#if shield[side]}<span class="text-(--game-shield)">+{shield[side]}</span>{/if}
@@ -1029,19 +1029,26 @@
 			</HoverTip>
 		{/if}
 		{#each lastingOf(side) as { one, left }, at (at)}
-			<span
-				class={['lasts', HURTS.includes(one.kind) && 'bad', one.kind === 'twist' && 'twist']}
-				title="{aboutOf(one)} {left} more round{left > 1 ? 's' : ''}"
-			>
-				{#if one.kind === 'twist'}
-					<CardPicture id={one.card!} class="size-6" />
-					{CARDS[one.card!].name}
-				{:else}
-					<StatusIcon icon={LASTING[one.kind].icon} class="size-4" />
-					{LASTING[one.kind].text}
-				{/if}
-				<span class="tabular-nums">{left}</span>
-			</span>
+			{@const name = one.kind === 'twist' ? CARDS[one.card!].name : LASTING[one.kind].text}
+			<HoverTip class="inline-flex">
+				<span class={['lasts', HURTS.includes(one.kind) && 'bad', one.kind === 'twist' && 'twist']}>
+					{#if one.kind === 'twist'}
+						<CardPicture id={one.card!} class="size-6" />
+					{:else}
+						<StatusIcon icon={LASTING[one.kind].icon} class="size-4" />
+					{/if}
+					{name}
+					<span class="tabular-nums">{left}</span>
+					<span class="sr-only">{aboutOf(one)}</span>
+				</span>
+				{#snippet tip()}
+					<span class="note">
+						<span class="block text-white">{name}: {left} more {left > 1 ? 'rounds' : 'round'}</span
+						>
+						<span class="block">{aboutOf(one)}</span>
+					</span>
+				{/snippet}
+			</HoverTip>
 		{/each}
 	</div>
 {/snippet}
@@ -1102,7 +1109,7 @@
 						{#each { length: BATTLE.rounds }, at (at)}
 							<span class={['column', round === at && 'text-white']}>
 								{at + 1}
-								{#if incoming[at].length}<span class="coming" title="A torpedo reaches you">▼</span
+								{#if incoming[at].length}<span class="coming" title="A torpedo reaches you.">▼</span
 									>{/if}
 							</span>
 						{/each}
@@ -1162,7 +1169,7 @@
 						>
 							<span>Next turn</span>
 							{#if incoming.slice(BATTLE.rounds).some((shots) => shots.length)}
-								<span class="coming" title="A torpedo reaches you next turn">▼</span>
+								<span class="coming" title="A torpedo reaches you next turn.">▼</span>
 							{/if}
 						</button>
 						{#if (ahead || peeking) && !playing}
@@ -1194,16 +1201,16 @@
 							style:bottom={over ? `${y}px` : null}
 						>
 							<p class="m-0 text-white">{roundName(at)}</p>
-							{#if noted}<p class="m-0 text-white">{noted}</p>{/if}
+							{#if noted}<p class="m-0 text-white">{ended(noted)}</p>{/if}
 							<p class="key-line"><i class={danger}></i>{DANGER[danger].says}</p>
 							{#if incoming[at].length}
-								<p class="key-line"><i class="coming">▼</i>A torpedo reaches you</p>
+								<p class="key-line"><i class="coming">▼</i>A torpedo reaches you.</p>
 							{/if}
 							{#if opening}<p class="key-line"><i class="lock"></i>{LOCK}</p>{/if}
 							{#if gun}<p class="key-line"><i class="gun"></i>{GUN}</p>{/if}
 							{#if distance && at < BATTLE.rounds}<p class="m-0">{distance}</p>{/if}
 							{#if at < BATTLE.rounds && after}
-								<p class="key-line">{@render bolt()}{after[at]} charge left after it</p>
+								<p class="key-line">{@render bolt()}{after[at]} charge left after it.</p>
 							{/if}
 						</div>
 					{/if}
@@ -1211,13 +1218,13 @@
 			</div>
 			<p class="told">
 				<span class="game-label">Turn {view.turn + 1} of {BATTLE.turns}</span>
-				<span role="status">{told}</span>
+				<span role="status">{ended(told)}</span>
 				{#if distance}<span class="text-(--orb-warning)">{distance}</span>{/if}
 			</p>
 			<div class="lower" inert={choosing}>
 				<div
 					class={['deck', busy && 'opacity-50', !view.pile && 'empty']}
-					title="{view.pile} cards left to draw, one a turn. Used ones don’t come back"
+					title="{view.pile} cards left to draw, one a turn. Used ones don’t come back."
 				>
 					<span class="sr-only">Cards in your deck:</span>
 					<span>{view.pile}</span>
@@ -1348,7 +1355,7 @@
 						<button class="game-btn-secondary game-btn-small" onclick={() => (learning = true)}
 							>How to play</button
 						>
-						<button class="game-btn-secondary" title="Your game waits for you" onclick={onleave}
+						<button class="game-btn-secondary" title="Your game waits for you." onclick={onleave}
 							>Back to bar</button
 						>
 					{/if}
@@ -1685,12 +1692,12 @@
 		font-size: 0.9375rem;
 		line-height: 1.3;
 		white-space: nowrap;
+		cursor: help;
 	}
 
 	.lasts.ace {
 		border-width: 2px;
 		color: var(--orb-warning);
-		cursor: help;
 	}
 
 	.played {
@@ -1725,12 +1732,12 @@
 
 	.to-win {
 		position: absolute;
-		top: 50%;
-		right: calc(100% + 0.5rem);
+		right: 0;
+		bottom: 0;
 		display: flex;
 		align-items: center;
 		gap: 0.375rem;
-		transform: translateY(-50%);
+		transform: translateY(50%);
 	}
 
 	.told {

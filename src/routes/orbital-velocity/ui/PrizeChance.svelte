@@ -20,7 +20,7 @@
 	let { id, chance, helmet, class: extra }: Props = $props();
 
 	let says = $derived(
-		`${Math.round(chance * 100)}% chance to win the ${CARDS[id].name} card if you beat them`
+		`${Math.round(chance * 100)}% chance to win ${CARDS[id].name}’s card if you beat them.`
 	);
 </script>
 
