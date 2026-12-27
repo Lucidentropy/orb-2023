@@ -4,6 +4,7 @@ import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { starColor } from '$lib/data/orbitalVelocity/stars';
 import type { FactionId, ShipState, SystemObject } from '$lib/types/orbitalVelocity';
 import { toHex } from '$lib/orbitalVelocity/colors';
+import type { JumpBlocker } from '$lib/orbitalVelocity/jump';
 import { drawBox, type HudPalette } from './hud';
 import { PING_SQUASH } from './pings';
 import { drawEchoes, drawSignalMark, type EchoRing } from './signals';
@@ -47,8 +48,12 @@ export interface RadarView {
 	/** What the ship's scanners show. */
 	scanMass: boolean;
 	scanFaction: boolean;
-	/** The way to the next system in radians, and how far out ships can jump. */
-	course: { bearing: number; jumpDistance: number } | null;
+	/** The way to the next system in radians. */
+	course: {
+		bearing: number;
+		/** What it has to get clear of to jump. */
+		blockers: JumpBlocker[];
+	} | null;
 	/** Knocked out by damage, so it shows static, or a still message with `calm`, and no contacts. */
 	jammed?: boolean;
 	calm?: boolean;
@@ -156,6 +161,37 @@ export function contactLook(
 	return { color: known ? toHex(FACTIONS[faction].color) : palette.radarShip, half };
 }
 
+/** Dashes around everywhere ships can't jump from, leaving out those inside another part of it. */
+export function drawJumpEdge(
+	ctx: CanvasRenderingContext2D,
+	blockers: JumpBlocker[],
+	scale: number,
+	dash: number,
+	gap: number
+): void {
+	ctx.beginPath();
+	for (const blocker of blockers) {
+		const reach = blocker.reach * scale;
+		const near = blockers.filter(
+			(other) =>
+				other !== blocker &&
+				Math.hypot(other.x - blocker.x, other.y - blocker.y) < other.reach + blocker.reach
+		);
+		const count = Math.max(6, Math.round((reach * Math.PI * 2) / (dash + gap)));
+		const step = (Math.PI * 2) / count;
+		for (let i = 0; i < count; i++) {
+			const angle = i * step;
+			const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+			const [x, y] = [blocker.x + dx * blocker.reach, blocker.y + dy * blocker.reach];
+			if (near.some((other) => Math.hypot(other.x - x, other.y - y) < other.reach)) continue;
+			ctx.moveTo(x * scale, y * scale);
+			const end = angle + (step * dash) / (dash + gap);
+			ctx.arc(blocker.x * scale, blocker.y * scale, reach, angle, end);
+		}
+	}
+	ctx.stroke();
+}
+
 /**
  * Draws the radar around (`rx`, `ry`), with the ship in the middle and as far around it as the
  * system's edge is from the system's middle. Other players always have their own color, and an
@@ -225,11 +261,7 @@ export function drawRadar(
 	ctx.translate(-me.x * scale, -me.y * scale);
 	if (course) {
 		ctx.strokeStyle = highlight;
-		ctx.setLineDash([2, 3]);
-		ctx.beginPath();
-		ctx.arc(0, 0, course.jumpDistance * scale, 0, Math.PI * 2);
-		ctx.stroke();
-		ctx.setLineDash([]);
+		drawJumpEdge(ctx, course.blockers, scale, 2, 3);
 	}
 	if (ping) {
 		ctx.strokeStyle = highlight;

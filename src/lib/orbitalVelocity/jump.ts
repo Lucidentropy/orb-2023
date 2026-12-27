@@ -1,3 +1,4 @@
+import { isBlackHole, isSun, shiningRadius } from '$lib/data/orbitalVelocity/phenomena';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 import { bearingTo } from '$lib/data/orbitalVelocity/systems';
@@ -39,9 +40,81 @@ export type JumpPhase =
 
 const BEFORE_LAUNCH: JumpPhase[] = ['reverse', 'brake', 'turn', 'charge'];
 
+interface Place {
+	x: number;
+	y: number;
+}
+
+export interface JumpBlocker extends Place {
+	/** How large the solid part is, which in a cloud is only its star, or 0 for a ship. */
+	radius: number;
+	/** How far from its middle ships can't jump. */
+	reach: number;
+	star: boolean;
+}
+
+/** How far the size of a planet or big ship, and the jump distance, count toward how far it blocks. */
+const NEAR_BLOCKS = { radius: 1.2, jumpDistance: 0.3 };
+
+/** What ships have to get clear of to jump: every star, and planets and the biggest ships up close. */
+export function jumpBlockers(
+	system: StarSystem | null,
+	jumpDistance: number,
+	ships: ShipState[] = []
+): JumpBlocker[] {
+	const near = (radius: number) =>
+		radius * NEAR_BLOCKS.radius + jumpDistance * NEAR_BLOCKS.jumpDistance;
+	const places = (system?.objects ?? []).flatMap((object) => {
+		const { x, y } = object;
+		const radius = shiningRadius(object);
+		const star = isSun(object) || isBlackHole(object);
+		if (!star && object.kind !== 'planet') return [];
+		return [{ x, y, radius, star, reach: star ? jumpDistance : near(radius) }];
+	});
+	const heavy = ships
+		.filter(({ shipClass }) => sizeClassOf(SHIPS[shipClass]).jump.blocksOthers)
+		.map(({ x, y, shipClass }) => {
+			const reach = near(SHIPS[shipClass].stats.length / 2);
+			return { x, y, radius: 0, star: false, reach };
+		});
+	return [...places, ...heavy];
+}
+
 /** How much further out a ship has to go before it can jump. */
-export function distanceToJumpRange(ship: ShipState, jumpDistance: number): number {
-	return Math.max(0, jumpDistance - Math.hypot(ship.x, ship.y));
+export function distanceToJumpRange(
+	system: StarSystem | null,
+	ship: Place,
+	jumpDistance: number,
+	ships?: ShipState[]
+): number {
+	const short = jumpBlockers(system, jumpDistance, ships).map(
+		({ x, y, reach }) => reach - Math.hypot(ship.x - x, ship.y - y)
+	);
+	return Math.max(0, ...short);
+}
+
+/** The first place along a bearing that's clear of everything that blocks a jump, with some room to spare. */
+export function clearPlace(
+	system: StarSystem,
+	from: Place,
+	bearing: number,
+	jumpDistance: number,
+	room = 0,
+	ships?: ShipState[]
+): Place {
+	const [dx, dy] = [Math.sin(bearing), -Math.cos(bearing)];
+	const blocked = jumpBlockers(system, jumpDistance, ships)
+		.map(({ x, y, reach }) => {
+			const [left, up] = [x - from.x, y - from.y];
+			const ahead = left * dx + up * dy;
+			const beside = left * dy - up * dx;
+			const half = Math.sqrt(Math.max(0, (reach + room) ** 2 - beside ** 2));
+			return { start: ahead - half, end: ahead + half };
+		})
+		.toSorted((one, other) => one.start - other.start);
+	let along = 0;
+	for (const { start, end } of blocked) if (start <= along) along = Math.max(along, end);
+	return { x: from.x + dx * along, y: from.y + dy * along };
 }
 
 interface GatePlace {
@@ -50,8 +123,14 @@ interface GatePlace {
 	radius: number;
 }
 
-export function jumpHint(to: StarSystem, ship: ShipState, jumpDistance: number): string {
-	const distance = Math.ceil(distanceToJumpRange(ship, jumpDistance));
+export function jumpHint(
+	from: StarSystem,
+	to: StarSystem,
+	ship: ShipState,
+	jumpDistance: number,
+	ships?: ShipState[]
+): string {
+	const distance = Math.ceil(distanceToJumpRange(from, ship, jumpDistance, ships));
 	return distance
 		? `Course set for ${to.name} · ${distance} to jump range`
 		: `Ready to jump to ${to.name} (J)`;

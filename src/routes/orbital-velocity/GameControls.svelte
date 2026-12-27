@@ -58,8 +58,7 @@
 				},
 				{
 					keys: ['J'],
-					action:
-						'Jump to the next system you picked, once you’re well away from the middle of this one.'
+					action: 'Jump to the next system you picked, once you’re well clear of stars and planets.'
 				}
 			]
 		},

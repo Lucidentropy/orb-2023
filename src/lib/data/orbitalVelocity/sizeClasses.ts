@@ -17,7 +17,12 @@ export interface SizeClass {
 	landingReach: number;
 	/** About how many thrusters a design of this size should have pointing to each side. */
 	sideThrusters: number;
-	jump: { chargeSeconds: number; ripplesAhead: boolean };
+	jump: {
+		chargeSeconds: number;
+		ripplesAhead: boolean;
+		/** Whether its ships are heavy enough to keep others close to them from jumping. */
+		blocksOthers: boolean;
+	};
 	/** What the class is for, for the Codex. */
 	description: string;
 }
@@ -31,7 +36,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 		lands: 'itself',
 		landingReach: 0,
 		sideThrusters: 0,
-		jump: { chargeSeconds: 1.4, ripplesAhead: false },
+		jump: { chargeSeconds: 1.4, ripplesAhead: false, blocksOthers: false },
 		description:
 			'Shuttles, scouts and fighters. One or two people, quick to turn, and gone in a hit or two.'
 	},
@@ -43,7 +48,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 		lands: 'itself',
 		landingReach: 0,
 		sideThrusters: 0,
-		jump: { chargeSeconds: 1.4, ripplesAhead: false },
+		jump: { chargeSeconds: 1.4, ripplesAhead: false, blocksOthers: false },
 		description: 'Small crewed ships: light freighters, corvettes and fast couriers.'
 	},
 	{
@@ -54,7 +59,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 		lands: 'itself',
 		landingReach: 0,
 		sideThrusters: 1,
-		jump: { chargeSeconds: 1.8, ripplesAhead: false },
+		jump: { chargeSeconds: 1.8, ripplesAhead: false, blocksOthers: false },
 		description:
 			'Freighters, frigates, destroyers and cruisers. Crews of dozens, with retro thrusters.'
 	},
@@ -66,7 +71,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 		lands: 'shuttle',
 		landingReach: 1,
 		sideThrusters: 2,
-		jump: { chargeSeconds: 2.4, ripplesAhead: true },
+		jump: { chargeSeconds: 2.4, ripplesAhead: true, blocksOthers: false },
 		description:
 			'Cruise liners, bulk haulers and battlecruisers: slow to turn, and too big for docks, so they send a shuttle down.'
 	},
@@ -78,7 +83,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 		lands: 'shuttle',
 		landingReach: 1,
 		sideThrusters: 4,
-		jump: { chargeSeconds: 3.6, ripplesAhead: true },
+		jump: { chargeSeconds: 3.6, ripplesAhead: true, blocksOthers: true },
 		description:
 			'The centerpiece of a fleet. Too big for docks, so it stays out and sends a shuttle down.'
 	},
@@ -90,7 +95,7 @@ export const SIZE_CLASSES: SizeClass[] = [
 		lands: 'shuttle',
 		landingReach: 1,
 		sideThrusters: 6,
-		jump: { chargeSeconds: 5, ripplesAhead: true },
+		jump: { chargeSeconds: 5, ripplesAhead: true, blocksOthers: true },
 		description: 'Rare flagships the size of small stations. Most systems only ever see one pass.'
 	}
 ];

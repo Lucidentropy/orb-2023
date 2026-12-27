@@ -24,7 +24,7 @@ import {
 } from '$lib/data/orbitalVelocity/traffic';
 import { Autopilot } from '$lib/orbitalVelocity/autopilot';
 import { brake, fly, shortestTurn } from '$lib/orbitalVelocity/flight';
-import { Jump } from '$lib/orbitalVelocity/jump';
+import { clearPlace, Jump } from '$lib/orbitalVelocity/jump';
 import { occluderOf, wayOut } from '$lib/orbitalVelocity/occlusion';
 import type {
 	FactionId,
@@ -847,9 +847,11 @@ export class Traffic {
 	private leave(trader: Trader, toward?: StarSystem): boolean {
 		const to = toward ?? pick(this.neighbors);
 		if (!to) return false;
-		const distance = jumpDistanceOf(newShip(trader.ship.shipClass)) + JUMP_ROOM;
+		const distance = jumpDistanceOf(newShip(trader.ship.shipClass));
 		const bearing = bearingTo(this.system, to);
-		const place = { x: Math.sin(bearing) * distance, y: -Math.cos(bearing) * distance };
+		const out = distance + JUMP_ROOM;
+		const from = { x: Math.sin(bearing) * out, y: -Math.cos(bearing) * out };
+		const place = clearPlace(this.system, from, bearing, distance, JUMP_ROOM);
 		trader.plan = { kind: 'leave', to, pilot: new Autopilot(place) };
 		return true;
 	}

@@ -48,7 +48,8 @@ export interface PlaytestGame {
 	takeOff(): void;
 	/** Sets a course and returns the systems on the way. */
 	course(system: string): string[];
-	jumpDistance(): number;
+	/** The closest place straight out from the middle where the ship can jump, or null if it already can. */
+	jumpPlace(room: number): { x: number; y: number } | null;
 	jump(): void;
 	jumping(): boolean;
 	aim(id: string): void;
@@ -175,16 +176,11 @@ export function playtest(game: PlaytestGame) {
 			await takeOff();
 			let last: RunResult | undefined;
 			for (const next of game.course(system)) {
-				const { me } = game;
-				const range = game.jumpDistance();
-				const out = Math.hypot(me.x, me.y);
-				if (out < range) {
-					const [x, y] = out ? [me.x / out, me.y / out] : [0, -1];
-					const far = range + PAST_RANGE;
-					game.steer({ x: x * far, y: y * far }, false);
+				const place = game.jumpPlace(PAST_RANGE);
+				if (place) {
+					game.steer(place, false);
 					last = await run({
-						until: ({ player }) =>
-							player.state !== 'fine' || Math.hypot(me.x, me.y) >= range || !game.underWay()
+						until: ({ player }) => player.state !== 'fine' || !game.jumpPlace(0) || !game.underWay()
 					});
 				}
 				game.jump();

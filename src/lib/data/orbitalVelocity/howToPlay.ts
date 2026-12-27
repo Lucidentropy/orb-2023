@@ -62,7 +62,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Make a jump',
-				'Press M, click a system on the map and choose Set course here. Fly away from the middle of the system you’re in, and press J.'
+				'Press M, click a system on the map and choose Set course here. Fly well clear of any stars and planets, and press J.'
 			]
 		],
 		after:
@@ -320,7 +320,7 @@ export const ESCAPE_VELOCITY: { intro: string[]; groups: Comparison[] } = {
 			points: [
 				[
 					'Flying',
-					'Top-down, with momentum. Down turns you against the way you’re drifting, and you have to get clear of the middle of a system to jump.'
+					'Top-down, with momentum. Down turns you against the way you’re drifting, and you have to get clear of stars, planets and the very biggest ships to jump.'
 				],
 				[
 					'The loop',

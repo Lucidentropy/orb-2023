@@ -1,5 +1,6 @@
 import { type LooseCrate, putAstern, scatter } from '$lib/orbitalVelocity/drift';
 import { approach } from '$lib/orbitalVelocity/flight';
+import { distanceToJumpRange } from '$lib/orbitalVelocity/jump';
 import { readFight } from '$lib/orbitalVelocity/sharedFights';
 import { packMove, rosterOf } from '$lib/orbitalVelocity/shipMoves';
 import { AMMO, isAmmo, keptRounds, rearmOf, spendRounds } from '$lib/data/orbitalVelocity/ammo';
@@ -372,7 +373,7 @@ function readShip(
 		data.jumping === true &&
 		(jumpsAnywhere ||
 			previous?.jumping ||
-			distance >= jumpDistanceOf(own) - JUMP_SLACK ||
+			distanceToJumpRange(system, { x, y }, jumpDistanceOf(own)) <= JUMP_SLACK ||
 			(!!system && !!previous && gatesBy(system, previous).length > 0));
 	const edge = jumping ? SYSTEM_RADIUS * 2 : SYSTEM_RADIUS;
 	if (distance > edge) [x, y] = [(x / distance) * edge, (y / distance) * edge];

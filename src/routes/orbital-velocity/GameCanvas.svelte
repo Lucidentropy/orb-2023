@@ -132,7 +132,13 @@
 	} from '$lib/orbitalVelocity/flight';
 	import { distortionNear, distortionOf } from '$lib/orbitalVelocity/distortion';
 	import { pullShip } from '$lib/orbitalVelocity/gravity';
-	import { distanceToJumpRange, Jump, jumpHint } from '$lib/orbitalVelocity/jump';
+	import {
+		clearPlace,
+		distanceToJumpRange,
+		Jump,
+		jumpBlockers,
+		jumpHint
+	} from '$lib/orbitalVelocity/jump';
 	import type { GamePlayer } from '$lib/types/games';
 	import type {
 		SpawnCommand,
@@ -295,6 +301,7 @@
 	import { Probes } from './probes';
 	import { LODE_COLORS, lodeOf, MINING_SHIPS } from '$lib/data/orbitalVelocity/mining';
 	import { npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
+	import { GravityGrid } from './gravityGrid';
 	import { PingRings } from './pingRings';
 	import { Found, passes, Pings, type Ping } from './pings';
 	import { canSurvey, SURVEY, surveyText } from '$lib/data/orbitalVelocity/survey';
@@ -915,6 +922,7 @@
 	/** The beacon that's open, or null for a new one at a place. */
 	let beaconOpen = $state.raw<{ beacon: Beacon | null; x: number; y: number } | null>(null);
 	let pingRings: PingRings | null = null;
+	let gravityGrid: GravityGrid | null = null;
 	let whales: WhaleRenderer | null = null;
 	/** The whale that's in the system, one that was called up in the Sandbox, and where it is now. */
 	let whale: WhaleVisit | null = null;
@@ -1909,6 +1917,13 @@
 		);
 	}
 
+	/** Ships that could keep the pilot from jumping. Counting a cloaked one would give it away. */
+	function heavyAround(): ShipState[] {
+		return inReach()
+			.filter(([id]) => !combat.wingmateOf(id) && !combat.isEscort(id) && !unseen(id))
+			.map(([, ship]) => ship);
+	}
+
 	/** Whether a ship's shield is up. Other players' ships say so themselves. */
 	function shieldUp(id: string, ship: ShipState): boolean {
 		return traders.has(id) ? combat.shielded(id) : !ship.unshielded;
@@ -2710,7 +2725,12 @@
 					courseTo(id);
 					return route.map((next) => next.id);
 				},
-				jumpDistance: () => jumpDistanceOf(ownShip),
+				jumpPlace(room) {
+					const range = jumpDistanceOf(ownShip);
+					const heavy = heavyAround();
+					if (!distanceToJumpRange(system, me, range, heavy)) return null;
+					return clearPlace(system, me, Math.atan2(me.x, -me.y), range, room, heavy);
+				},
 				jump: startJump,
 				jumping: () => !!jump || !!gateAhead,
 				aim: aimAtShip,
@@ -5557,7 +5577,10 @@
 		if (!course) return reply('Pick a system on the map first (M)');
 		if (port) return reply(`Course set for ${course.name}. Take off to jump`);
 		if (!condition.canJump) return reply(NO_JUMP_FUEL);
-		if (distanceToJumpRange(me, jumpDistanceOf(ownShip))) return;
+		if (distanceToJumpRange(system, me, jumpDistanceOf(ownShip), heavyAround())) {
+			gravityGrid?.sweep();
+			return;
+		}
 		beginJump(course);
 	}
 
@@ -5591,6 +5614,7 @@
 	/** The ship stops and turns while the next system loads, so that it can't drift out of jump range. */
 	function beginJump(course: StarSystem) {
 		if (course !== system) prepare(course);
+		gravityGrid?.sweep();
 		const { runningJump, jumpTime } = malfunctions.down('jump')
 			? { runningJump: false, jumpTime: 1 }
 			: effectsOf(ownShip);
@@ -5671,6 +5695,7 @@
 		effects.clear();
 		jumpOuts.clear();
 		jumpRipples.clear();
+		gravityGrid?.clear();
 		shots.clear();
 		probes?.clear();
 		fishing.clear();
@@ -7370,7 +7395,7 @@
 	function describeCourse(): HudCourse | null {
 		const end = route.at(-1);
 		if (!course || !end) return null;
-		const away = distanceToJumpRange(me, jumpDistanceOf(ownShip));
+		const away = distanceToJumpRange(system, me, jumpDistanceOf(ownShip), heavyAround());
 		return {
 			destination: end.name,
 			jumps: route.length,
@@ -7542,7 +7567,7 @@
 			next: course?.name,
 			course: course && {
 				bearing: bearingTo(system, course),
-				jumpDistance: jumpDistanceOf(ownShip)
+				blockers: jumpBlockers(system, jumpDistanceOf(ownShip), heavyAround())
 			}
 		};
 	}
@@ -7640,7 +7665,7 @@
 				lines.push(`Opening the way to ${beyond.name} · ${done}%`);
 			} else if (course) {
 				const later = route.length > 1 ? ` · ${route.length - 1} more after that` : '';
-				lines.push(jumpHint(course, me, jumpDistanceOf(ownShip)) + later);
+				lines.push(jumpHint(system, course, me, jumpDistanceOf(ownShip), heavyAround()) + later);
 			}
 		}
 		ctx.save();
@@ -7670,6 +7695,7 @@
 		fetchScreens();
 		probes = new Probes(made);
 		pingRings = new PingRings(made);
+		gravityGrid = new GravityGrid(made);
 		whales = new WhaleRenderer(made);
 		anomalies = new AnomalyRenderer(made);
 		const onLost = () => {
@@ -7698,6 +7724,9 @@
 		const hyperspace = new HyperspaceRenderer(stage);
 		hyperspace.start().catch((err) => console.error('[orbital-velocity] hyperspace failed:', err));
 		pingRings.start().catch((err) => console.error('[orbital-velocity] pings failed:', err));
+		gravityGrid
+			.start()
+			.catch((err) => console.error('[orbital-velocity] gravity grid failed:', err));
 		ships = new ShipRenderer(stage, SHIPS);
 		const showing = new ShowroomScene(stage);
 		ships.shadows = true;
@@ -8037,6 +8066,18 @@
 					stage.zoom(near);
 					draw();
 				});
+			if (!inHyperspace && !inPort)
+				zoomed(() =>
+					gravityGrid?.draw({
+						ship: me,
+						blockers: jumpBlockers(system, jumpDistanceOf(ownShip), heavyAround()),
+						cx,
+						cy,
+						w: wide,
+						h: tall,
+						down: [0, 1]
+					})
+				);
 			if (whaleNow && !inHyperspace && !inPort) {
 				const pose = whaleNow;
 				const { sun } = shipLightAt(system, pose.x, pose.y);
@@ -8100,6 +8141,7 @@
 				if (npcCloaks.shown(id, false) > 0.5) ships.exhaust(effects, id, ship);
 			for (const [id, ship] of shown) showJumpOut(id, ship);
 			jumpRipples.step(dt);
+			gravityGrid?.step(dt, jump && (jump.preparing ? 'preparing' : 'left'));
 			for (const [id, ship] of shown)
 				if (npcCloaks.shown(id, false) > 0.5) jumpRipples.follow(id, ship, dt);
 			if (jump?.preparing && !cloak.on) jumpRipples.follow(myId, me, dt, jump.charge);

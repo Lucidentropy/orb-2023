@@ -4,13 +4,15 @@ import { close, data, logic, page, ship } from './game.mjs';
 
 const { fly, brake, coast, approach, shortestTurn, distanceTo } = await logic('flight');
 const { Autopilot, lead } = await logic('autopilot');
-const { Jump, distanceToJumpRange } = await logic('jump');
+const { Jump, clearPlace, distanceToJumpRange } = await logic('jump');
 const { moveObjects, motionOf } = await data('orbits');
 const { occluderOf, wayOut } = await logic('occlusion');
 const { clicksThrough, closestLandable, isOccluded, objectAt, OCCLUDED, targetHint } =
 	await page('targeting.ts');
 const { Zoom } = await page('zoom.ts');
 const { SHIPS } = await data('ships');
+const { sizeClassOf } = await data('sizeClasses');
+const { placePhenomenon } = await data('phenomena');
 const stats = { acceleration: 200, maxSpeed: 400, length: 34, turnRate: 3 };
 const clear = () => null;
 
@@ -267,9 +269,54 @@ function advance(jump, phase) {
 }
 
 describe('Hyperspace', () => {
+	const hole = (x, y) =>
+		placePhenomenon(`hole-${x}`, { x, y, radius: 100, look: { phenomenon: 'black-hole' } });
+
 	test('distance remaining is radial and never negative', () => {
-		assert.equal(distanceToJumpRange(ship({ x: 300, y: 400 }), 700), 200);
-		assert.equal(distanceToJumpRange(ship({ x: -800 }), 700), 0);
+		const middle = { objects: [hole(0, 0)] };
+		assert.equal(distanceToJumpRange(middle, ship({ x: 300, y: 400 }), 700), 200);
+		assert.equal(distanceToJumpRange(middle, ship({ x: -800 }), 700), 0);
+	});
+
+	test('every star keeps ships from jumping, and an empty system never does', () => {
+		const two = { objects: [hole(0, 0), hole(2000, 0)] };
+		assert.equal(distanceToJumpRange(two, ship({ x: 1500 }), 700), 200);
+		assert.equal(distanceToJumpRange(two, ship({ x: 1000 }), 700), 0);
+		const aside = { objects: [hole(2000, 0)] };
+		assert.equal(distanceToJumpRange(aside, ship(), 700), 0);
+		assert.equal(distanceToJumpRange({ objects: [] }, ship(), 700), 0);
+		assert.equal(distanceToJumpRange({ objects: [] }, ship({ x: 300 }), 700), 0);
+	});
+
+	test('planets keep ships from jumping too, but only from much closer than stars', () => {
+		const planet = { kind: 'planet', x: 0, y: 0, radius: 100, surface: { type: 'terran' } };
+		const system = { objects: [planet] };
+		close(distanceToJumpRange(system, ship(), 700), 330);
+		assert.equal(distanceToJumpRange(system, ship({ x: 331 }), 700), 0);
+		close(clearPlace(system, { x: 0, y: 0 }, Math.PI / 2, 700, 50).x, 380);
+	});
+
+	test('only the biggest ships keep others from jumping, wherever they are', () => {
+		const empty = { objects: [] };
+		const huge = Object.values(SHIPS).find((one) => sizeClassOf(one).letter === 'F');
+		const heavy = [ship({ shipClass: huge.id, x: 5000 })];
+		const reach = (huge.stats.length / 2) * 1.2 + 700 * 0.3;
+		close(distanceToJumpRange(empty, ship({ x: 5000 }), 700, heavy), reach);
+		assert.equal(distanceToJumpRange(empty, ship({ x: 5001 + reach }), 700, heavy), 0);
+		close(clearPlace(empty, { x: 5000, y: 0 }, Math.PI / 2, 700, 50, heavy).x, 5050 + reach);
+		assert.equal(distanceToJumpRange(empty, ship(), 700, [ship()]), 0);
+		assert.equal(distanceToJumpRange(empty, ship({ x: 5000 }), 700), 0);
+	});
+
+	test('the way out goes past every star that is too close to it', () => {
+		const from = { x: 0, y: 0 };
+		const east = Math.PI / 2;
+		const out = (...objects) => clearPlace({ objects }, from, east, 700).x;
+		close(out(hole(0, 0)), 700);
+		close(out(hole(0, 0), hole(1000, 0)), 1700);
+		close(out(hole(1000, 0), hole(0, 0)), 1700);
+		close(out(hole(0, 0), hole(2000, 0)), 700);
+		close(out(hole(0, 0), hole(500, 900)), 700);
 	});
 	test('charging can be cancelled after the engines have stopped', () => {
 		const s = ship({ vx: 120, vy: 80, boost: true, retro: true });

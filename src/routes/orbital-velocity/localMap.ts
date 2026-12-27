@@ -5,6 +5,7 @@ import type { HudPalette } from './hud';
 import { distort } from './hudDistortion';
 import {
 	contactLook,
+	drawJumpEdge,
 	drawSnow,
 	drawStar,
 	drawStatic,
@@ -131,11 +132,7 @@ export function drawLocalMap(
 
 	if (course) {
 		ctx.strokeStyle = highlight;
-		ctx.setLineDash([3, 5]);
-		ctx.beginPath();
-		ctx.arc(0, 0, course.jumpDistance * scale, 0, Math.PI * 2);
-		ctx.stroke();
-		ctx.setLineDash([]);
+		drawJumpEdge(ctx, course.blockers, scale, 3, 5);
 		ctx.save();
 		ctx.rotate(course.bearing);
 		ctx.fillStyle = highlight;
