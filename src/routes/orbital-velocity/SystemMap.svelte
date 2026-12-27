@@ -645,6 +645,11 @@
 		if (path) onroute(path);
 	}
 
+	function testerJump(system: StarSystem) {
+		courseTo(system);
+		onskip?.();
+	}
+
 	const inJumps = (count: number) => `${count} ${count === 1 ? 'jump' : 'jumps'}`;
 
 	function note(system: StarSystem): string {
@@ -755,15 +760,7 @@
 				? [{ label: 'Open in Codex', action: () => oncodex(system) }]
 				: []),
 			...(onskip && reachable
-				? [
-						{
-							label: 'Jump straight here',
-							action: () => {
-								courseTo(system);
-								onskip();
-							}
-						}
-					]
+				? [{ label: 'Tester Jump', action: () => testerJump(system) }]
 				: [])
 		];
 	}
@@ -808,6 +805,7 @@
 
 	function onpointerdown(event: PointerEvent & { currentTarget: HTMLElement }) {
 		if (event.button !== 0 || (event.target as HTMLElement).closest('button, .map-over')) return;
+		menu = null;
 		event.currentTarget.setPointerCapture(event.pointerId);
 		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 	}
@@ -1048,6 +1046,11 @@
 								onclick={() => addToCourse(system)}>Add stop</button
 							>
 						{/if}
+					{/if}
+					{#if onskip}
+						<button class="game-btn-secondary w-full" onclick={() => testerJump(system)}>
+							Tester Jump
+						</button>
 					{/if}
 				</div>
 			{/if}
@@ -1694,11 +1697,6 @@
 	{#snippet actions()}
 		{#if route.length}
 			<button class="game-btn-secondary" onclick={() => onroute([])}>Clear course</button>
-		{/if}
-		{#if onskip}
-			<button class="game-btn-secondary" disabled={!route.length} onclick={onskip}
-				>Jump to the end</button
-			>
 		{/if}
 		<button class="game-btn-primary" disabled={!route.length} onclick={onjump}>
 			Jump <kbd class="game-key">J</kbd>
