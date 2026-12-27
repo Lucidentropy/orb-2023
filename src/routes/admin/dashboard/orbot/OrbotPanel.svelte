@@ -30,6 +30,11 @@
 		ORBOT_TABS,
 		type OrbotTab
 	} from '$lib/data/admin/orbot';
+	import {
+		FLAG_MESSAGE_COOLDOWN_HOURS,
+		FLAG_MESSAGE_DELAY_SECONDS,
+		FLAG_MESSAGES
+	} from '$lib/data/admin/orbotFlagMessages';
 	import { openDiscordModal } from '$lib/stores/discord.svelte';
 	import type {
 		OrbotActivityReport,
@@ -43,6 +48,7 @@
 	} from '$lib/types/orbot';
 	import type { LfgSummary } from '$lib/types/orbotLfg';
 	import type { RelaySummary } from '$lib/types/orbotRelay';
+	import { FLAG_NAMES, FLAGS } from '$lib/types/auth';
 	import { canManageAdmin } from '$lib/admin';
 	import LfgPanel from './LfgPanel.svelte';
 	import RelayPanel from './RelayPanel.svelte';
@@ -667,6 +673,34 @@
 					</div>
 				{:else}
 					<p class="m-0 text-sm text-orb-muted">Couldn't load the greeting.</p>
+				{/if}
+			</section>
+			<section class="admin-section">
+				<AdminSectionTitle
+					icon={envelopeO}
+					title="Access messages"
+					about="Orbot sends these as a direct message when an admin turns the flag on, {FLAG_MESSAGE_DELAY_SECONDS} seconds later and only if it's still on. Nobody gets the same one twice within {FLAG_MESSAGE_COOLDOWN_HOURS} hours."
+				/>
+				<ul class="m-0 flex list-none flex-col gap-5 p-0">
+					{#each FLAG_NAMES.filter((name) => FLAG_MESSAGES[name]) as flag (flag)}
+						<li class="flex flex-wrap items-center justify-between gap-3">
+							<div class="min-w-0 flex-1">
+								<p class="m-0 text-sm text-white">
+									{FLAGS[flag].label} <span class="text-xs text-orb-subtle">{flag}</span>
+								</p>
+								<p class="m-0 text-sm text-orb-muted">{FLAG_MESSAGES[flag]}</p>
+							</div>
+							<form method="POST" action="?/flagMessageTest" use:enhance>
+								<input type="hidden" name="flag" value={flag} />
+								<button class="btn-ghost btn-lg" disabled={readOnly || status.state !== 'online'}
+									>Send test to Lucid</button
+								>
+							</form>
+						</li>
+					{/each}
+				</ul>
+				{#if status.state !== 'online'}
+					<p class="field-hint">Orbot has to be online here to send a test.</p>
 				{/if}
 			</section>
 		{:else if data.tab === 'lfg'}

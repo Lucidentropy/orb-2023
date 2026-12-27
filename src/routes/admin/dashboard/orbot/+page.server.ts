@@ -14,12 +14,7 @@ import {
 } from '$lib/server/orbot/client';
 import { activityReport, scanHistory, topReactions } from '$lib/server/orbot/activity';
 import { orbotGuildSummary, orbotMembers } from '$lib/server/orbot/guild';
-import {
-	greeting,
-	setGreetingMessage,
-	switchGreeting,
-	testGreeting
-} from '$lib/server/orbot/greeting';
+import { greeting, sendTest, setGreetingMessage, switchGreeting } from '$lib/server/orbot/greeting';
 import { lfgSummary, setLfgChannel } from '$lib/server/orbot/lfg';
 import { otherHolder } from '$lib/server/orbot/lease';
 import {
@@ -32,6 +27,8 @@ import {
 import { setReactivate } from '$lib/server/orbot/reactivate';
 import { addRoomWord, removeRoomWord, roomWords, setRoomsHub } from '$lib/server/orbot/rooms';
 import { ORBOT_TABS, type OrbotTab } from '$lib/data/admin/orbot';
+import { FLAG_MESSAGES } from '$lib/data/admin/orbotFlagMessages';
+import { isFlag } from '$lib/types/auth';
 
 const PAGE_SIZE = 25;
 
@@ -272,10 +269,27 @@ export const actions = {
 		const ctx = orbotContext();
 		if (!ctx) return fail(409, { message: "Orbot isn't online here." });
 		const text = String((await event.request.formData()).get('message') ?? '');
-		const refused = await testGreeting(text, ctx);
+		const refused = await sendTest(text, ctx);
 		if (refused) return fail(400, { message: refused });
 		await audit(event, { action: 'admin_orbot_greeting_test', target: null });
 		return { done: 'Sent the test message to Lucid. Nothing was saved.' };
+	},
+
+	flagMessageTest: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const flag = (await event.request.formData()).get('flag');
+		const message = isFlag(flag) ? FLAG_MESSAGES[flag] : null;
+		if (!message) return fail(400, { message: 'That flag has no message.' });
+		const ctx = orbotContext();
+		if (!ctx) return fail(409, { message: "Orbot isn't online here." });
+		const refused = await sendTest(message, ctx);
+		if (refused) return fail(400, { message: refused });
+		await audit(event, {
+			action: 'admin_orbot_flag_message_test',
+			target: null,
+			details: { flag }
+		});
+		return { done: 'Sent the message to Lucid.' };
 	},
 
 	scanHistory: async (event) => {

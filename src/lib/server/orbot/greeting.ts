@@ -5,7 +5,7 @@ import type { OrbotContext } from '$lib/server/orbot/context';
 import { holdsLease } from '$lib/server/orbot/lease';
 import type { OrbotGreeting } from '$lib/types/orbot';
 
-// Lucid's Discord user ID, the only person test greetings go to.
+// Lucid's Discord user ID, the only person test messages go to.
 const TEST_USER_ID = '155609596935798784';
 
 /** The message new members get, and whether it's on. Off until an admin sets it. */
@@ -62,8 +62,8 @@ export async function setGreetingMessage(text: string): Promise<string | null> {
 	return null;
 }
 
-/** Sends a greeting to Lucid only, without saving it. Returns why not when it couldn't. */
-export async function testGreeting(text: string, ctx: OrbotContext): Promise<string | null> {
+/** Sends a message to Lucid only, exactly as members would get it, without saving it. Returns why not when it couldn't. */
+export async function sendTest(text: string, ctx: OrbotContext): Promise<string | null> {
 	const message = cleanMessage(text);
 	if (!message) return 'Write a message first.';
 	const refused = tooLong(message);
@@ -74,11 +74,11 @@ export async function testGreeting(text: string, ctx: OrbotContext): Promise<str
 		if (closedToMessages(err)) return "Lucid's Discord account doesn't accept messages from Orbot.";
 		ctx.log(
 			'warn',
-			`Couldn't send the test greeting: ${err instanceof Error ? err.message : String(err)}`
+			`Couldn't send the test message: ${err instanceof Error ? err.message : String(err)}`
 		);
 		return "Couldn't send the test message. The Activity tab has the reason.";
 	}
-	ctx.log('info', 'Sent Lucid a test greeting');
+	ctx.log('info', 'Sent Lucid a test message');
 	return null;
 }
 

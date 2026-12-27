@@ -5,7 +5,7 @@ import { revokeOwnedSession, invalidateUserSessions } from '$lib/server/auth/ses
 import { disableTwoFactor } from '$lib/server/auth/twoFactor';
 import { deleteUser, getUserById, setUserFlag, setUserRole, unlinkBattleNet, unlinkProvider } from '$lib/server/auth/users';
 import { saveProfileSettings } from '$lib/server/members/profiles';
-import { sendFlagMessage } from '$lib/server/orbot/flagMessages';
+import { cancelFlagMessage, queueFlagMessage } from '$lib/server/orbot/flagMessages';
 import { ASSIGNABLE_ROLES, FLAGS, isFlag, type Role } from '$lib/types/auth';
 import { audit, listAudit } from '$lib/server/audit';
 import { maskAuditEntry, maskEmail, maskIp, seesPersonalData } from '$lib/server/admin/personalData';
@@ -118,9 +118,10 @@ export const actions = {
 		const to = value === 'unset' ? null : value === 'on';
 		if (!(await setUserFlag(params.id, flag, to))) return fail(403, { message: "The owner's flags can't be changed." });
 		await audit(event, { action: 'admin_flag_changed', target: await who(params.id), details: { flag, value: [before?.flags[flag] ?? null, to] } });
-		const given = to === true && before?.flags[flag] !== true && before?.flags.OV_PLAYER !== false;
-		const messaged = given ? await sendFlagMessage(params.id, flag) : null;
-		return { done: [`${FLAGS[flag].label} saved.`, messaged].filter(Boolean).join(' ') };
+		let note: string | null = null;
+		if (to !== true) note = cancelFlagMessage(params.id, flag) ? "Orbot won't message them." : null;
+		else if (before?.flags[flag] !== true) note = await queueFlagMessage(params.id, flag);
+		return { done: [`${FLAGS[flag].label} saved.`, note].filter(Boolean).join(' ') };
 	},
 
 	resetTwoFactor: async (event) => {

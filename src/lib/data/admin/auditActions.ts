@@ -46,6 +46,7 @@ export const AUDIT_ACTIONS = {
 	admin_orbot_greeting: 'Changed the Discord greeting',
 	admin_orbot_greeting_switch: 'Turned the Discord greeting on or off',
 	admin_orbot_greeting_test: 'Sent a test Discord greeting',
+	admin_orbot_flag_message_test: 'Sent a test access message',
 	admin_orbot_lfg_channel: 'Changed the LFG channel',
 	admin_orbot_relay_channel: 'Changed the Claude channel',
 	admin_orbot_relay_message: 'Posted on Discord as Orbot',
