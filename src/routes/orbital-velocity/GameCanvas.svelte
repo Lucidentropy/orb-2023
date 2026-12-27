@@ -62,6 +62,7 @@
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
 	import { crewOf, SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { matchingPreset, PRESETS } from '$lib/data/orbitalVelocity/options';
 	import { motionOf, moveObjects, orbitThrough, setOrbit } from '$lib/data/orbitalVelocity/orbits';
 	import {
 		AFTERBURNER,
@@ -6780,6 +6781,15 @@
 		}))
 	);
 
+	let graphicsChoices = $derived.by(() => {
+		const on = matchingPreset(options.current);
+		return PRESETS.map((preset) => ({
+			label: preset.name,
+			on: preset === on,
+			pick: () => options.change(preset.quality)
+		}));
+	});
+
 	const screenOf = (shown: typeof panel) => (isScreen(shown) ? shown : null);
 
 	/** Whether this visitor may open a screen. The Codex would spoil the game for those who can't play yet. */
@@ -9179,6 +9189,7 @@
 		<MainMenu
 			items={menuItems}
 			view={viewChoices}
+			graphics={graphicsChoices}
 			header={full ? null : header}
 			changes={pageItem('changes')}
 			{started}

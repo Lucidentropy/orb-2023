@@ -209,6 +209,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `LocalMap` | The square map of the system beside the instruments. Flying goes on while it's open, so it isn't a `GameWindow` |
 | `RadialMenu` | The ring of less common actions, opened with Q around the pointer |
 | `Segmented` | Two to four choices where one is always on (quality, view angle) |
+| `IconFlyout` | Two to four choices behind one icon, which shows the one that's on. Clicking it lists them below, and picking one closes the list (view size and graphics quality in the menu's corner) |
 | `Toggle` | A switch (applies at once) or a box (saved with the rest), with its label |
 | `TuneSlider` | A number: label, slider, exact value and unit in one row |
 | `TuneColor` | A color with its hex value |

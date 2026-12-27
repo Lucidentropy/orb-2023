@@ -8,6 +8,7 @@
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import type { OnlinePilot } from '$lib/types/orbitalVelocity';
 	import { MENU_PLANET_ROOM, START_SIZE, menuPlanet, newMenuSeed } from './menuPlanet';
+	import IconFlyout from './ui/IconFlyout.svelte';
 	import LikePlanet from './ui/LikePlanet.svelte';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 
@@ -53,6 +54,8 @@
 		calm: boolean;
 		/** How big the game is shown, in the top right corner. */
 		view: Choice[];
+		/** The graphics presets, next to it. None is on when the player's options match none of them. */
+		graphics: Choice[];
 		/** The site's header above the game, or null where it can't be hidden. */
 		header: { hidden: boolean; toggle: () => void } | null;
 		/** Opens the change log, from the corner of the menu. */
@@ -70,6 +73,7 @@
 		ononline,
 		calm,
 		view,
+		graphics,
 		header,
 		changes
 	}: Props = $props();
@@ -436,18 +440,25 @@
 			zoomed && 'pointer-events-none opacity-0'
 		]}
 	>
-		<div class="game-segmented font-display" role="group" aria-label="View size">
-			{#each view as { label, on, pick } (label)}
-				{@const { title, outline, game } = VIEW_LOOKS[label]}
-				<button class="game-btn-filter" aria-label={label} aria-pressed={on} {title} onclick={pick}>
-					<svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-						<path d={outline} stroke="currentColor" />
-						<path d={game} fill="currentColor" />
-					</svg>
-					<span class="view-label">{label}</span>
-				</button>
-			{/each}
-		</div>
+		<IconFlyout label="View size" options={view} title={({ label }) => VIEW_LOOKS[label].title}>
+			{#snippet icon(size)}
+				{@const { outline, game } = VIEW_LOOKS[size?.label ?? 'Screen']}
+				<svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+					<path d={outline} stroke="currentColor" />
+					<path d={game} fill="currentColor" />
+				</svg>
+			{/snippet}
+		</IconFlyout>
+		<IconFlyout label="Graphics quality" options={graphics}>
+			{#snippet icon(quality)}
+				{@const lit = quality ? graphics.indexOf(quality) + 1 : 0}
+				<svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+					{#each ['M1.5 10.5h3v3h-3z', 'M6.5 6.5h3v7h-3z', 'M11.5 2.5h3v11h-3z'] as bar, at (bar)}
+						<path d={bar} stroke="currentColor" fill={at < lit ? 'currentColor' : 'none'} />
+					{/each}
+				</svg>
+			{/snippet}
+		</IconFlyout>
 		{#if header}
 			{@const label = header.hidden ? 'Show header' : 'Hide header'}
 			<button
@@ -758,10 +769,6 @@
 		color: white;
 	}
 
-	.view-label {
-		display: none;
-	}
-
 	.calm .outer {
 		animation: none;
 	}
@@ -774,12 +781,6 @@
 	@keyframes circle {
 		to {
 			transform: rotate(1turn);
-		}
-	}
-
-	@container (width >= 40rem) {
-		.view-label {
-			display: inline;
 		}
 	}
 

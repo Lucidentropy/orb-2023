@@ -49,6 +49,12 @@ export const PRESETS: { name: string; quality: GraphicsQuality }[] = [
 	{ name: 'High', quality: HIGH }
 ];
 
+/** The preset the options are the same as, or null when they're a mix. */
+export const matchingPreset = (options: GameOptions) =>
+	PRESETS.find(({ quality }) =>
+		Object.entries(quality).every(([key, value]) => options[key as keyof GameOptions] === value)
+	) ?? null;
+
 export const DEFAULT_OPTIONS: GameOptions = {
 	...HIGH,
 	pixelated: false,

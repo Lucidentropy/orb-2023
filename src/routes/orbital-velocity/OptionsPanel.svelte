@@ -7,6 +7,7 @@
 		PLANET_DETAIL,
 		PRESETS,
 		SHIP_DETAIL,
+		matchingPreset,
 		type LevelKey
 	} from '$lib/data/orbitalVelocity/options';
 	import type { GameOptions } from '$lib/types/orbitalVelocity';
@@ -39,7 +40,7 @@
 		High: 'How the game is meant to look'
 	};
 
-	let preset = $derived(PRESETS.find(({ quality }) => isSet(quality))?.name ?? null);
+	let preset = $derived(matchingPreset(current)?.name ?? null);
 </script>
 
 {#snippet level(key: LevelKey)}
