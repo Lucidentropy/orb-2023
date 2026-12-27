@@ -2,7 +2,7 @@ import type { MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
-import { fly, shortestTurn } from '$lib/orbitalVelocity/flight';
+import { fly, keepInSystem, shortestTurn } from '$lib/orbitalVelocity/flight';
 import type { ShipClass, ShipState, ShipStats } from '$lib/types/orbitalVelocity';
 import { useOf } from './npcWeapons';
 
@@ -97,6 +97,8 @@ export interface Quarry {
 const headingOf = (x: number, y: number) => Math.atan2(x, -y);
 /** How far off its heading a ship may be and still burn, in radians. */
 const BURN_AIM = 0.4;
+/** How far from the edge of the system a ship that's backing off starts to turn back in, in pixels. */
+const EDGE_ROOM = 1500;
 
 /** Turns a ship toward a heading as fast as it can. Returns how far off it still is. */
 function turnTo(ship: ShipState, heading: number, { turnRate }: ShipStats, dt: number): number {
@@ -194,6 +196,21 @@ export class NpcPilot {
 		}
 	}
 
+	/** Turns a speed that would take the ship out of the system along the edge and back in, more the closer it is. */
+	private inward(ship: ShipState, vx: number, vy: number): [number, number] {
+		const out = Math.hypot(ship.x, ship.y);
+		const near = Math.min(1, (out - SYSTEM_RADIUS + EDGE_ROOM) / EDGE_ROOM);
+		const [nx, ny] = [ship.x / (out || 1), ship.y / (out || 1)];
+		const outward = vx * nx + vy * ny;
+		if (near <= 0 || outward <= 0) return [vx, vy];
+		const speed = Math.hypot(vx, vy);
+		const across = vy * nx - vx * ny;
+		const side = Math.abs(across) > speed * 0.1 ? Math.sign(across) : this.side;
+		const radial = outward * (1 - near * 1.5);
+		const along = side * Math.sqrt(Math.max(0, speed ** 2 - radial ** 2));
+		return [nx * radial - ny * along, ny * radial + nx * along];
+	}
+
 	/** Goes after a target the way its tactic says, aiming a little ahead of it. */
 	fight(ship: ShipState, quarry: Quarry, dt: number, time: number): void {
 		const [dx, dy] = [quarry.x - ship.x, quarry.y - ship.y];
@@ -218,6 +235,7 @@ export class NpcPilot {
 			const sway = Math.sin(time * 0.9 + this.seed) * this.stats.maxSpeed * 0.3;
 			[vx, vy] = [vx - uy * sway, vy + ux * sway];
 		}
+		if (gap < 0) [vx, vy] = this.inward(ship, vx, vy);
 		const broadside =
 			this.tactic === 'circle' && (!this.armament.guns || firesBroadside(SHIPS[ship.shipClass]));
 		this.seek(ship, vx, vy, broadside ? null : aim, dt);
@@ -267,7 +285,8 @@ export class NpcPilot {
 		const away =
 			headingOf(ship.x - from.x, ship.y - from.y) + Math.sin(time * 1.1 + this.seed) * 0.45;
 		const { maxSpeed } = this.stats;
-		this.seek(ship, Math.sin(away) * maxSpeed, -Math.cos(away) * maxSpeed, null, dt);
+		const [vx, vy] = this.inward(ship, Math.sin(away) * maxSpeed, -Math.cos(away) * maxSpeed);
+		this.seek(ship, vx, vy, null, dt);
 	}
 
 	/** Flies up to a ship and stays `gap` pixels off its side, turned toward it, braking in good time. */
@@ -306,13 +325,6 @@ export class NpcPilot {
 			ship.vy *= kept;
 		}
 		fly(ship, acceleration, maxSpeed, dt);
-		const out = Math.hypot(ship.x, ship.y);
-		if (out > SYSTEM_RADIUS) {
-			const [nx, ny] = [ship.x / out, ship.y / out];
-			const along = ship.vx * nx + ship.vy * ny;
-			ship.x = nx * SYSTEM_RADIUS;
-			ship.y = ny * SYSTEM_RADIUS;
-			if (along > 0) [ship.vx, ship.vy] = [ship.vx - nx * along, ship.vy - ny * along];
-		}
+		keepInSystem(ship);
 	}
 }

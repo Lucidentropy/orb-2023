@@ -7,7 +7,7 @@ import {
 	ROCK_KINDS,
 	VEINS
 } from '$lib/data/orbitalVelocity/asteroids';
-import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+import { WORLDS_RADIUS } from '$lib/data/orbitalVelocity/space';
 import type {
 	Asteroid,
 	AsteroidClass,
@@ -296,7 +296,7 @@ export function scatterAsteroids(
 ): Asteroid[] {
 	if (field.placed) return field.placed;
 	const random = seededRandom(field.seed);
-	const [inner, outer] = field.belt ?? [0, SYSTEM_RADIUS];
+	const [inner, outer] = field.belt ?? [0, WORLDS_RADIUS];
 	const asteroids: Asteroid[] = [];
 	const layers = layersOf(field);
 	const total = totalOf(layers);

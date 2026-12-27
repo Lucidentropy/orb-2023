@@ -21,7 +21,7 @@ import { placePhenomenon, shiningRadius } from '../phenomena';
 import { EVERY_LOOK, NO_FEATURES, placePlanet, RARE_LOOKS } from '../planets';
 import { rocksAt, skyAt } from '../regions';
 import { fillRings, RING_STYLES } from '../ringLooks';
-import { SYSTEM_RADIUS } from '../space';
+import { WORLDS_RADIUS } from '../space';
 import { placeStation, STATIONS } from '../stations';
 import { savedClasses } from '../systemClasses';
 import { DEFAULT_TRAFFIC, savedTraffic } from '../traffic';
@@ -424,7 +424,7 @@ export function chartedSystem(
 						? 8
 						: 1.4)
 				: 0;
-	const step = (SYSTEM_RADIUS - 500 - reach) / Math.max(worlds.length, 1);
+	const step = (WORLDS_RADIUS - 500 - reach) / Math.max(worlds.length, 1);
 	worlds.forEach((world, i) => {
 		const own = seededRandom(hashText(`${id}-${i}`));
 		const alone = !center && i === 0;

@@ -20,7 +20,7 @@ import { savedLight } from '../lighting';
 import { STARTING_CITIES, STARTING_MOONLETS } from '../lookTuning';
 import { isSun, placePhenomenon } from '../phenomena';
 import { NO_FEATURES, PLANET_LOOKS, RARE_LOOKS, placePlanet } from '../planets';
-import { SYSTEM_RADIUS } from '../space';
+import { WORLDS_RADIUS } from '../space';
 import { placeStation, STATIONS, type StationPlace } from '../stations';
 import { withAdded } from '../addedObjects';
 import { offering, type PortOffer } from './galaxy';
@@ -418,7 +418,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 
 	const count = whole(random, recipe.planets);
 	const reach = center.kind === 'phenomenon' ? CLEAR_OF_MIDDLE + 350 : center.radius * 1.4;
-	const step = (SYSTEM_RADIUS - 500 - reach) / Math.max(count, 1);
+	const step = (WORLDS_RADIUS - 500 - reach) / Math.max(count, 1);
 	for (let i = 0; i < count; i++) {
 		const zone = ZONES[Math.min(ZONES.length - 1, Math.floor((i / count) * ZONES.length))];
 		const kind = pick(random, zone);

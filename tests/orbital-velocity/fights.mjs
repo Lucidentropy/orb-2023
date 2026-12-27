@@ -7,6 +7,7 @@ const { Magazine } = await page('npcWeapons.ts');
 const { Shots } = await page('shots.ts');
 const { SHIPS } = await data('ships');
 const { WEAPONS } = await data('weapons');
+const { SYSTEM_RADIUS } = await data('space');
 
 const renderer = { covers: () => false, muzzle: () => [0, 0] };
 const rocks = { strike: () => null, hit: () => null, within: () => [] };
@@ -35,6 +36,46 @@ function run(combat, seconds, target = foe) {
 	for (let i = 0; i < seconds * 30; i++)
 		combat.step(1 / 30, flown(combat), target, [], rocks, renderer);
 }
+
+describe('The edge of the system', () => {
+	const outOf = ({ x, y }) => Math.hypot(x, y);
+
+	test('stops ships that lose their power there', () => {
+		const combat = new NpcCombat();
+		const [[id]] = combat.hunt(squad, player.ship, 3000);
+		const fighter = combat.fighters.get(id);
+		Object.assign(fighter.flown, { x: SYSTEM_RADIUS - 5, y: 0, vx: 440, vy: 0 });
+		Object.assign(fighter, { mood: 'derelict', pilot: null });
+		run(combat, 5);
+		assert.ok(outOf(fighter.flown) <= SYSTEM_RADIUS + 0.01, String(outOf(fighter.flown)));
+	});
+
+	test('turns ships back in that run from someone or keep their distance', () => {
+		const inner = { ...foe, x: 0, y: 2500 - SYSTEM_RADIUS };
+		for (const kind of ['corvette', 'scout', 'destroyer'])
+			for (const tactic of ['run', 'standoff', 'joust']) {
+				const combat = new NpcCombat();
+				const [[id]] = combat.hunt(
+					{ ...squad, leader: { ship: kind, name: 'Leader' }, wings: [] },
+					{ ...player.ship, x: inner.x, y: inner.y },
+					1000
+				);
+				const { flown: state, pilot } = combat.fighters.get(id);
+				Object.assign(state, { x: 0, y: 1000 - SYSTEM_RADIUS, vx: 0, vy: 0 });
+				Object.assign(pilot, { tactic });
+				let [pinned, steps] = [0, 0];
+				for (let i = 0; i < 60 * 30; i++) {
+					state.thrust = false;
+					if (tactic === 'run') pilot.flee(state, inner, 1 / 30, i / 30);
+					else pilot.fight(state, inner, 1 / 30, i / 30);
+					pilot.move(state, 1 / 30);
+					assert.ok(outOf(state) <= SYSTEM_RADIUS + 0.01);
+					if (i > 300 && ++steps && outOf(state) > SYSTEM_RADIUS - 5) pinned++;
+				}
+				assert.ok(pinned / steps < 0.05, `${kind} ${tactic}: ${pinned / steps}`);
+			}
+	});
+});
 
 describe('Ships that burn', () => {
 	test('go down when the fire takes the last of the hull, and only once', () => {

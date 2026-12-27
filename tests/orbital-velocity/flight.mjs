@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { close, data, logic, page, ship } from './game.mjs';
 
-const { fly, brake, coast, approach, shortestTurn, distanceTo } = await logic('flight');
+const { fly, brake, coast, keepInSystem, approach, shortestTurn, distanceTo } =
+	await logic('flight');
 const { Autopilot, lead } = await logic('autopilot');
 const { Jump, clearPlace, distanceToJumpRange } = await logic('jump');
 const { moveObjects, motionOf } = await data('orbits');
@@ -10,7 +11,9 @@ const { occluderOf, wayOut } = await logic('occlusion');
 const { clicksThrough, closestLandable, isOccluded, objectAt, OCCLUDED, targetHint } =
 	await page('targeting.ts');
 const { Zoom } = await page('zoom.ts');
+const { EdgeGrid } = await page('edgeGrid.ts');
 const { SHIPS } = await data('ships');
+const { SYSTEM_RADIUS } = await data('space');
 const { sizeClassOf } = await data('sizeClasses');
 const { placePhenomenon } = await data('phenomena');
 const stats = { acceleration: 200, maxSpeed: 400, length: 34, turnRate: 3 };
@@ -35,6 +38,38 @@ describe('Flight and docking', () => {
 			assert.deepEqual([s.vx, s.vy, s.y], [0, 0, 0]);
 			assert.ok(s.x > 0 && s.x < 2300, `${speed}: ${s.x}`);
 		}
+	});
+
+	test('the edge of the system stops a ship going out, but not one going along it or back in', () => {
+		const out = ship({ x: SYSTEM_RADIUS + 50, vx: 100, vy: 30 });
+		keepInSystem(out);
+		assert.deepEqual([out.x, out.y, out.vx, out.vy], [SYSTEM_RADIUS, 0, 0, 30]);
+		const back = ship({ x: SYSTEM_RADIUS + 50, vx: -100 });
+		keepInSystem(back);
+		assert.deepEqual([back.x, back.vx], [SYSTEM_RADIUS, -100]);
+		const inside = ship({ x: SYSTEM_RADIUS - 1, vx: 100 });
+		keepInSystem(inside);
+		assert.deepEqual([inside.x, inside.vx], [SYSTEM_RADIUS - 1, 100]);
+	});
+
+	test('the net at the edge shows for ships that touch it, and fades once they leave', () => {
+		const net = new EdgeGrid(null);
+		const at = (x, more) => ship({ x, ...more });
+		net.follow('inside', at(SYSTEM_RADIUS - 50));
+		net.follow('jumping', at(SYSTEM_RADIUS + 50, { jumping: true }));
+		net.follow('touching', at(SYSTEM_RADIUS));
+		assert.deepEqual([...net.shown.keys()], ['touching']);
+		const strongest = [];
+		for (let i = 0; i < 90; i++) {
+			net.step(1 / 30);
+			net.follow('touching', at(SYSTEM_RADIUS));
+			strongest.push(net.shown.get('touching'));
+		}
+		assert.ok(Math.max(...strongest) > strongest.at(-1) && strongest.at(-1) > 0);
+		net.step(0.5);
+		assert.ok(net.shown.get('touching') < strongest.at(-1));
+		net.step(1);
+		assert.equal(net.shown.size, 0);
 	});
 
 	test('speed is capped on the vector, preserving overspeed from an earlier boost', () => {

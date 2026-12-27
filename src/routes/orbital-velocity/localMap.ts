@@ -1,4 +1,4 @@
-import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+import { RADAR_REACH, SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { starColor } from '$lib/data/orbitalVelocity/stars';
 import { toHex } from '$lib/orbitalVelocity/colors';
 import type { HudPalette } from './hud';
@@ -98,7 +98,7 @@ export function drawLocalMap(
 	const flicker = view.calm ? 0 : (view.interference ?? 0);
 	const noise = staticNoise();
 	const inReach = ({ x, y }: { x: number; y: number }) =>
-		Math.hypot(x - me.x, y - me.y) <= SYSTEM_RADIUS;
+		Math.hypot(x - me.x, y - me.y) <= RADAR_REACH;
 
 	ctx.clearRect(0, 0, size, size);
 	ctx.save();

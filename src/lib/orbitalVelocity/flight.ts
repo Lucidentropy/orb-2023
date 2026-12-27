@@ -1,4 +1,5 @@
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
+import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import type { ShipState, ShipStats, SystemObject } from '$lib/types/orbitalVelocity';
 
 /** How far past an object's edge a ship can still land, in pixels. */
@@ -47,6 +48,18 @@ export function coast(ship: ShipState, dt: number): void {
 	brake(ship, Math.hypot(ship.vx, ship.vy) * POWERLESS.drag + POWERLESS.settle, dt);
 	ship.x += ship.vx * dt;
 	ship.y += ship.vy * dt;
+}
+
+/** Stops a ship at the edge of the system. It can still slide along it. */
+export function keepInSystem(ship: Pick<ShipState, 'x' | 'y' | 'vx' | 'vy'>): void {
+	const distance = Math.hypot(ship.x, ship.y);
+	if (distance <= SYSTEM_RADIUS) return;
+	const [nx, ny] = [ship.x / distance, ship.y / distance];
+	ship.x = nx * SYSTEM_RADIUS;
+	ship.y = ny * SYSTEM_RADIUS;
+	const outward = Math.max(0, ship.vx * nx + ship.vy * ny);
+	ship.vx -= outward * nx;
+	ship.vy -= outward * ny;
 }
 
 /** How many times faster than its ship an inertialess drive turns the way it moves. */

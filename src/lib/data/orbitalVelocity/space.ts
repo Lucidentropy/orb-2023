@@ -35,7 +35,16 @@ export const STAR_COLORS = [
 export const PLANET_SIZE = 1;
 
 /** Ships stay within this distance of the middle of a system. */
-export const SYSTEM_RADIUS = 5000;
+export const SYSTEM_RADIUS = 7500;
+
+/** Generated planets, asteroids and hidden signals are placed within this distance of the middle. */
+export const WORLDS_RADIUS = 5000;
+
+/** How far from the ship the radar shows things. */
+export const RADAR_REACH = 5000;
+
+/** From this far out, an arrow at the edge of the view points back to the middle of the system. */
+export const CENTER_ARROW_FROM = 4000;
 
 /** Ships can only jump from at least this far from the middle of a system, as in EV Nova. */
 export const JUMP_DISTANCE = 1000;

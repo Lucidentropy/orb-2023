@@ -3,7 +3,7 @@ import type { PilotSave, Signal, SignalKind, StarSystem } from '$lib/types/orbit
 import { ARTIFACT_MAKERS, ARTIFACTS, artifactsLeft, madeBy } from './artifacts';
 import { formatCredits } from './goods';
 import { regionOf } from './regions';
-import { SYSTEM_RADIUS } from './space';
+import { WORLDS_RADIUS } from './space';
 import { withEvent } from './storyEvents';
 import { SYSTEMS } from './systems';
 
@@ -15,7 +15,7 @@ export const SIGNALS = {
 	sites: ['edge57', 'edge84', 'edge124', 'edge127'],
 	lasts: 4 * 3600_000,
 	/** How far from the middle of a system they are, and the least they keep from anything in it, in pixels. */
-	out: [1200, SYSTEM_RADIUS - 700] as [number, number],
+	out: [1200, WORLDS_RADIUS - 700] as [number, number],
 	clear: 400,
 	/** How far off a ping gets an echo from one, in times the ping's own reach, and the least that is. */
 	hears: 3,

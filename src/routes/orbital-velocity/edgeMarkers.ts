@@ -29,6 +29,8 @@ export interface EdgeMark {
 	distance: number;
 	targeted: boolean;
 	color: string;
+	/** Written before its distance. */
+	label?: string;
 }
 
 /** How far along a line from `from` toward (`dx`, `dy`) a box begins, if the line is inside it at `at`. */
@@ -69,7 +71,7 @@ export function drawEdgeMarkers(
 				x + reach < 0 || x - reach > view.width || y + reach < 0 || y - reach > view.height
 		)
 		.toSorted((one, other) => one.distance - other.distance)
-		.map(({ x, y, distance, targeted, color }) => {
+		.map(({ x, y, distance, targeted, color, label }) => {
 			const away = Math.hypot(x - middle.x, y - middle.y);
 			const [dx, dy] = [(x - middle.x) / away, (y - middle.y) / away];
 			const tall = dy > 0 ? Math.max(LEAST_UNDER, view.bottom - middle.y) : middle.y;
@@ -87,7 +89,8 @@ export function drawEdgeMarkers(
 				size,
 				distance,
 				targeted,
-				color
+				color,
+				label
 			};
 		});
 
@@ -116,7 +119,7 @@ export function drawEdgeMarkers(
 	ctx.textBaseline = 'middle';
 	const written: { x: number; y: number; half: number }[] = [];
 	const inOrder = placed.toSorted((one, other) => Number(other.targeted) - Number(one.targeted));
-	for (const { x, y, dx, dy, size, distance, targeted, color } of inOrder) {
+	for (const { x, y, dx, dy, size, distance, targeted, color, label } of inOrder) {
 		ctx.fillStyle = color;
 		if (targeted) {
 			ctx.strokeStyle = color;
@@ -125,7 +128,8 @@ export function drawEdgeMarkers(
 			ctx.strokeStyle = palette.outline;
 			ctx.lineWidth = 3;
 		}
-		const text = Math.round(distance).toLocaleString();
+		const far = Math.round(distance).toLocaleString();
+		const text = label ? `${label} ${far}` : far;
 		const half = ctx.measureText(text).width / 2;
 		const inward = size + (targeted ? 12 : 6) + Math.abs(dx) * half + Math.abs(dy) * 7;
 		const [tx, ty] = [x - dx * inward, y - dy * inward];

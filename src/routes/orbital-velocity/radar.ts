@@ -1,6 +1,6 @@
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
-import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+import { RADAR_REACH } from '$lib/data/orbitalVelocity/space';
 import { starColor } from '$lib/data/orbitalVelocity/stars';
 import type { FactionId, ShipState, SystemObject } from '$lib/types/orbitalVelocity';
 import { toHex } from '$lib/orbitalVelocity/colors';
@@ -76,7 +76,7 @@ export interface RadarView {
 
 export const radarSize = (viewWidth: number) => (viewWidth < 640 ? 110 : 150);
 
-const radarScale = (size: number) => (size / 2 - EDGE) / SYSTEM_RADIUS;
+const radarScale = (size: number) => (size / 2 - EDGE) / RADAR_REACH;
 
 /**
  * What a point of the radar stands for, as pixels from its middle: the place in the system, and how
@@ -193,8 +193,8 @@ export function drawJumpEdge(
 }
 
 /**
- * Draws the radar around (`rx`, `ry`), with the ship in the middle and as far around it as the
- * system's edge is from the system's middle. Other players always have their own color, and an
+ * Draws the radar around (`rx`, `ry`), with the ship in the middle and everything within
+ * `RADAR_REACH` around it. Other players always have their own color, and an
  * arrow at the edge when they're out of its reach. Every other ship is the same square until a ping has
  * read it and a scanner can tell what it is.
  */

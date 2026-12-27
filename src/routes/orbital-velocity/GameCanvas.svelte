@@ -89,7 +89,7 @@
 		sandboxSystem
 	} from '$lib/data/orbitalVelocity/sandbox';
 	import { shipFor } from '$lib/data/orbitalVelocity/sandboxMissions';
-	import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+	import { CENTER_ARROW_FROM, SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 	import { specialLook } from '$lib/data/orbitalVelocity/specialPilots';
 	import {
 		bearingTo,
@@ -128,6 +128,7 @@
 		coast,
 		distanceTo,
 		fly,
+		keepInSystem,
 		shortestTurn
 	} from '$lib/orbitalVelocity/flight';
 	import { distortionNear, distortionOf } from '$lib/orbitalVelocity/distortion';
@@ -416,7 +417,8 @@
 	import { showroom, ShowroomScene } from './showroom';
 	import { Stage } from './stage';
 	import { SystemScene } from './systemScene';
-	import { drawEdgeMarkers, type Box } from './edgeMarkers';
+	import { EdgeGrid } from './edgeGrid';
+	import { drawEdgeMarkers, type Box, type EdgeMark } from './edgeMarkers';
 	import { drawRadar, placeOnRadar, radarSize } from './radar';
 	import {
 		clicksThrough,
@@ -923,6 +925,7 @@
 	let beaconOpen = $state.raw<{ beacon: Beacon | null; x: number; y: number } | null>(null);
 	let pingRings: PingRings | null = null;
 	let gravityGrid: GravityGrid | null = null;
+	let edgeGrid: EdgeGrid | null = null;
 	let whales: WhaleRenderer | null = null;
 	/** The whale that's in the system, one that was called up in the Sandbox, and where it is now. */
 	let whale: WhaleVisit | null = null;
@@ -7222,19 +7225,6 @@
 		keepInSystem(me);
 	}
 
-	/** The edge of the system stops the own ship, and its escape pod. */
-	function keepInSystem(me: ShipState) {
-		const distance = Math.hypot(me.x, me.y);
-		if (distance <= SYSTEM_RADIUS) return;
-		const nx = me.x / distance;
-		const ny = me.y / distance;
-		me.x = nx * SYSTEM_RADIUS;
-		me.y = ny * SYSTEM_RADIUS;
-		const outward = me.vx * nx + me.vy * ny;
-		me.vx -= outward * nx;
-		me.vy -= outward * ny;
-	}
-
 	/** Where the autopilot is headed, if that's just a spot in space. */
 	function drawDestination(
 		ctx: CanvasRenderingContext2D,
@@ -7591,7 +7581,7 @@
 		ctx.restore();
 	}
 
-	/** Arrows at the edges of the view toward every hostile ship and player out of it, and the target. */
+	/** Arrows at the edges of the view toward hostile ships, players and the target, and to the middle of the system from far out. */
 	function pointOutOfView(
 		ctx: CanvasRenderingContext2D,
 		palette: HudPalette,
@@ -7604,7 +7594,7 @@
 			radius: number,
 			targeted: boolean,
 			color: string
-		) => {
+		): EdgeMark => {
 			const [x, y] = onScreen(place);
 			const distance = Math.hypot(place.x - me.x, place.y - me.y);
 			return { x, y, reach: radius * zoom.now, distance, targeted, color };
@@ -7628,6 +7618,9 @@
 			places.push({ ...mark, distance: distanceTo(target, me) });
 		} else if (targetCrate) places.push(markOf(targetCrate, 0, true, palette.highlight));
 		for (const signal of signals.found) places.push(markOf(signal, 0, false, palette.highlight));
+		const targetsMiddle = target && Math.hypot(target.x, target.y) < target.radius;
+		if (Math.hypot(me.x, me.y) > CENTER_ARROW_FROM && !targetsMiddle)
+			places.push({ ...markOf({ x: 0, y: 0 }, 0, false, palette.ink), label: 'Center' });
 		if (!places.length) return;
 		const boxes = [...covers, events.area, radio.area].filter((box) => box !== null);
 		drawEdgeMarkers(ctx, places, view, boxes, palette);
@@ -7696,6 +7689,7 @@
 		probes = new Probes(made);
 		pingRings = new PingRings(made);
 		gravityGrid = new GravityGrid(made);
+		edgeGrid = new EdgeGrid(made);
 		whales = new WhaleRenderer(made);
 		anomalies = new AnomalyRenderer(made);
 		const onLost = () => {
@@ -7727,6 +7721,7 @@
 		gravityGrid
 			.start()
 			.catch((err) => console.error('[orbital-velocity] gravity grid failed:', err));
+		edgeGrid.start().catch((err) => console.error('[orbital-velocity] edge grid failed:', err));
 		ships = new ShipRenderer(stage, SHIPS);
 		const showing = new ShowroomScene(stage);
 		ships.shadows = true;
@@ -8078,6 +8073,8 @@
 						down: [0, 1]
 					})
 				);
+			if (!inHyperspace && !inPort)
+				zoomed(() => edgeGrid?.draw({ cx, cy, w: wide, h: tall }));
 			if (whaleNow && !inHyperspace && !inPort) {
 				const pose = whaleNow;
 				const { sun } = shipLightAt(system, pose.x, pose.y);
@@ -8142,8 +8139,13 @@
 			for (const [id, ship] of shown) showJumpOut(id, ship);
 			jumpRipples.step(dt);
 			gravityGrid?.step(dt, jump && (jump.preparing ? 'preparing' : 'left'));
-			for (const [id, ship] of shown)
-				if (npcCloaks.shown(id, false) > 0.5) jumpRipples.follow(id, ship, dt);
+			edgeGrid?.step(dt);
+			for (const [id, ship] of shown) {
+				if (npcCloaks.shown(id, false) <= 0.5) continue;
+				jumpRipples.follow(id, ship, dt);
+				edgeGrid?.follow(id, ship);
+			}
+			if (!jump && !inPort && !death?.gone) edgeGrid?.follow(myId, me);
 			if (jump?.preparing && !cloak.on) jumpRipples.follow(myId, me, dt, jump.charge);
 			const mine = showBurning && !port ? { ...me, thrust: true } : me;
 			if (shipScale > 0.01 && fade.shown > 0.5 && !cloak.on && !hidePlayer)

@@ -27,7 +27,7 @@ import {
 	type Toughness
 } from '$lib/orbitalVelocity/combat';
 import { coldHeat, heatEffects, heatShare, warmByFiring } from '$lib/orbitalVelocity/heat';
-import { coast, shortestTurn } from '$lib/orbitalVelocity/flight';
+import { coast, keepInSystem, shortestTurn } from '$lib/orbitalVelocity/flight';
 import { hasFlag, MOST_HITS, MOST_SHARED, packFlags } from '$lib/orbitalVelocity/sharedFights';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import type {
@@ -1865,6 +1865,7 @@ export class NpcCombat {
 			// Nobody is flying it, so it only slows to a stop and turns over.
 			fighter.since += dt;
 			coast(ship, dt);
+			keepInSystem(ship);
 			ship.angle += fighter.tumble * dt;
 			this.meltDown(fighter);
 			const restarts = fighter.wingmate && fighter.mood === 'derelict';
@@ -2240,6 +2241,7 @@ export class NpcCombat {
 				landed: null,
 				jumping: false
 			};
+			keepInSystem(state);
 			const fighter = this.fighter(id, ship, faction, kit ?? 'hunters');
 			fighter.info = { name: name || `${squad.callsign} ${i + 1}`, faction };
 			fighter.squad = `${squad.id}:${n}`;
@@ -2287,6 +2289,7 @@ export class NpcCombat {
 			landed: null,
 			jumping: false
 		};
+		keepInSystem(flown);
 		Object.assign(fighter, {
 			info: { name, pilot },
 			shrugs,
