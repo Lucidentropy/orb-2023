@@ -175,6 +175,25 @@
 		missions: 'Missions',
 		notes: 'Notes'
 	};
+	/** What each page is for, for someone who has never seen it. */
+	const ABOUT: Record<StatusTab, string> = {
+		pilot: 'How you look to other pilots, and the title you go by.',
+		career: 'What you’ve done so far. Winning fights raises your combat rating.',
+		skills:
+			'Licenses let you buy and use restricted things. Languages let you talk to more people.',
+		achievements:
+			'Things to aim for as you play. Each one earns you a title, and most a helmet too.',
+		artifacts: 'Strange old things hidden around the galaxy. The ones you find are yours to keep.',
+		cards: `Your cards for ${CARD_GAME}, the card game played in every bar.`,
+		ship: 'The shape your ship is in, how it flies and what’s fitted to it.',
+		weapons: 'The weapons on your ship, and whether each one fires by itself or when you do.',
+		cargo: 'What you’re carrying, and how much room you have left.',
+		crew: 'People you meet on your travels who can join you for good. Each is good at one thing.',
+		escorts: 'Other ships that fly with you. They fight on your side and carry some of your cargo.',
+		standing: 'What each faction thinks of you, which decides how its ships and ports treat you.',
+		missions: 'Jobs you’ve taken on, and what to do next for each.',
+		notes: 'Things you’ve heard or read and wrote down for later.'
+	};
 
 	let toughness = $derived(toughnessOf(ship));
 	let title = $derived(
@@ -197,15 +216,20 @@
 </script>
 
 <GameWindow {title} kicker="Status" flush {onclose}>
+	{#snippet tools()}
+		<span class="mr-2 text-sm text-orb-muted" title="Every jump takes a day">
+			{dateOf(holdings.day)}, day {holdings.day}
+		</span>
+	{/snippet}
 	{#snippet status()}
 		{#if (tab === 'missions' || tab === 'crew') && refused}
 			<span class="text-(--orb-warning)">{refused}</span>
 		{:else}
-			<span class="flex flex-wrap items-baseline justify-between gap-x-6">
+			<span class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
 				<span class="game-text text-xl leading-none text-white tabular-nums">
 					<Credits />
 				</span>
-				<span title="Every jump takes a day">{dateOf(holdings.day)}, day {holdings.day}</span>
+				<span class="text-orb-highlight">{ABOUT[tab]}</span>
 			</span>
 		{/if}
 	{/snippet}

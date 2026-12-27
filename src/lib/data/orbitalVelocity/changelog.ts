@@ -25,6 +25,7 @@ export const CHANGELOG: Release[] = [
 			'If your ship is destroyed and the port you’d go back to has turned hostile, you’re asked whether to go there anyway or to the nearest friendly port instead.',
 			'When you get your ship back, your escorts go back into formation. Before, any you had sent after a ship kept at it, and its friends came for you all over again.',
 			'The music player has a Bar playlist now, with the eight songs that play in bars. They’re in All tracks too.',
+			'Every page of your status (C) says what it’s for, in a line at the bottom. The date is at the top now, next to the X.',
 			'The right-click menu on the map closes when you click somewhere else or drag the map.'
 		]
 	},

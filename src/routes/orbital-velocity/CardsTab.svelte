@@ -1,12 +1,6 @@
 <script lang="ts">
 	import { CAPTAIN_CARD_IDS, cardsOf } from '$lib/data/orbitalVelocity/arcadian';
-	import {
-		CARD_GAME,
-		CARD_IDS,
-		CARDS,
-		isPerson,
-		mostOf
-	} from '$lib/data/orbitalVelocity/arcadianCards';
+	import { CARD_IDS, CARDS, isPerson, mostOf } from '$lib/data/orbitalVelocity/arcadianCards';
 	import type { PilotHoldings } from '$lib/types/orbitalVelocity';
 	import GalaxyCard from './ui/GalaxyCard.svelte';
 	import MissingCard from './ui/MissingCard.svelte';
@@ -44,8 +38,7 @@
 <div class="flex flex-col gap-6">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<p class="m-0 max-w-prose flex-1 basis-72 text-orb-highlight">
-			Cards from the {CARD_GAME} card game, which is played in every bar. Once you find a card, it’s
-			yours for good. Point at one you’re missing to see where to look.
+			Once you find a card, it’s yours for good. Point at one you’re missing to see where to look.
 		</p>
 		<Segmented
 			label="Cards to show"
