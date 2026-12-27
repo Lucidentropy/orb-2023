@@ -56,6 +56,8 @@ export default defineConfig({
 		allowedHosts: ['stage.clanorb.com'],
 	},
 	build: {
+		// The largest chunk is a 3D bundle of about 1240 kB.
+		chunkSizeWarningLimit: 1500,
 		rollupOptions: {
 			onwarn(warning, handler) {
 				if (warning.code === 'PLUGIN_WARNING') return;
