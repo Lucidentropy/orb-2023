@@ -918,7 +918,8 @@ export const orbitalVelocity = {
 		function keep(id: string, account: Account, next: PilotSave, destroyed?: ShipClassId): void {
 			const before = account.save ?? next;
 			const reached = withMail(
-				withStrays(before, withFound(before, withDeeds(before, next, destroyed)))
+				withStrays(before, withFound(before, withDeeds(before, next, destroyed))),
+				account.tests
 			);
 			const over = questOver(reached);
 			const save = over ? leaveQuestShip(reached) : reached;

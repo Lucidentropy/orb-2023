@@ -2610,7 +2610,14 @@ export interface LentShip extends Partial<ShipFit> {
 }
 
 /** Every letter there is. Each has an entry in `LETTERS`. */
-export type LetterId = 'welcome' | 'alpha' | 'first-job' | 'first-loss' | 'relay' | 'pip';
+export type LetterId =
+	| 'welcome'
+	| 'alpha'
+	| 'tester'
+	| 'first-job'
+	| 'first-loss'
+	| 'relay'
+	| 'pip';
 
 export interface Letter {
 	from: string;
@@ -2621,8 +2628,8 @@ export interface Letter {
 	text: string[];
 	/** Money in with it, which the pilot gets when they first open it. */
 	credits?: number;
-	/** Whether this pilot should have it by now. Left out, only a mission sends it. */
-	when?: (save: PilotSave) => boolean;
+	/** Whether this pilot, who may be a tester, should have it by now. Left out, only a mission sends it. */
+	when?: (save: PilotSave, tester: boolean) => boolean;
 }
 
 /** A letter in a pilot's mailbox, and the day it was sent. */

@@ -32,6 +32,19 @@ export const LETTERS: Record<LetterId, Letter> = {
 		credits: 10_000,
 		when: ({ introduced, day }) => introduced && day === 1
 	},
+	tester: {
+		from: 'Clan Orb',
+		role: 'the people making this',
+		subject: 'You’re a tester now',
+		text: [
+			'Your account has the tester flag, so you have a few things other pilots don’t. Thank you for your time!',
+			'Press Q while you’re flying and select Tester. Change ship puts you in any of ten ready-made ships, and this replaces your current ship. These ships generally represent basic prototypes of gameplay styles with expected outfitting, or are for specific tests. Avoid this menu if you want a vanilla experience.',
+			'Give credits gives you 10,000 credits. Give cards gets you half of Arcadian Galaxy so you can test mid-game card battles. Reset factions makes everyone forget what you did, and Return to home system initiates a hyperspace jump back to the origin system.',
+			'As a tester, you have the ability to jump to any destination on the map by right-clicking it or pressing the Tester Jump button. Avoid this feature if you want a vanilla experience.',
+			'The Report issue button is on your bottom right. Please abuse this for any trivial or serious issue you have. I can react to these quickly, they give me all the info I need to make polished improvements from your feedback, and nothing gets missed.'
+		],
+		when: ({ introduced }, tester) => introduced && tester
+	},
 	'first-job': {
 		...WILMA,
 		subject: 'Coffee',
@@ -47,7 +60,7 @@ export const LETTERS: Record<LetterId, Letter> = {
 		text: [
 			'News gets back here fast, mostly because I ask. I’m glad you’re in one piece, even if the ship wasn’t.',
 			'Everyone loses one. Next time it goes badly, turn around and leave while the engines still work. Nobody out there is keeping score, and if they are, they’re no fun at parties.',
-			'An outfitter can sell you an escape pod. I’d look into it.'
+			'Some outfitters sell escape pods. I’d look into it.'
 		],
 		when: ({ record }) => !!record.timesDestroyed
 	},
@@ -85,8 +98,8 @@ export const withLetter = (mail: ReceivedLetter[], id: LetterId, day: number): R
 	mail.some((had) => had.id === id) ? mail : [...mail, { id, day, read: false }];
 
 /** A pilot's save with every letter they're due by now. */
-export function withMail(save: PilotSave): PilotSave {
-	const due = LETTER_IDS.filter((id) => LETTERS[id].when?.(save));
+export function withMail(save: PilotSave, tester = false): PilotSave {
+	const due = LETTER_IDS.filter((id) => LETTERS[id].when?.(save, tester));
 	const mail = due.reduce((mail, id) => withLetter(mail, id, save.day), save.mail);
 	return mail === save.mail ? save : { ...save, mail };
 }

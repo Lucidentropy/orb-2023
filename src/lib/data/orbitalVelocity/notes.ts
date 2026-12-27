@@ -15,7 +15,7 @@ import { LETTERS } from './mail';
 import { SYSTEMS } from './systems';
 
 /** How many notes a pilot can keep, how long one can be, and how many a crew translates. */
-export const NOTES = { most: 100, longest: 1000, atOnce: 3 };
+export const NOTES = { most: 100, longest: 1200, atOnce: 3 };
 
 export const NOTE_KINDS: Record<NoteKind, string> = {
 	run: 'Trade run',
