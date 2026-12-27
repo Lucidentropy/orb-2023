@@ -183,7 +183,9 @@
 						<StatusIcon icon={part} class="size-5" />
 						<span class="game-text text-lg leading-none tabular-nums">{percent(health)}</span>
 					</span>
-					<span class="text-sm leading-tight text-white">{PART_NAMES[part]}</span>
+					<span class="text-sm leading-tight text-white">
+						{part === 'generator' ? 'Shield' : PART_NAMES[part]}
+					</span>
 					{#if effect}<span class="text-sm leading-tight">{effect}</span>{/if}
 				</li>
 			{/each}
