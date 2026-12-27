@@ -42,8 +42,10 @@
 		OrbotStatus
 	} from '$lib/types/orbot';
 	import type { LfgSummary } from '$lib/types/orbotLfg';
+	import type { RelaySummary } from '$lib/types/orbotRelay';
 	import { canManageAdmin } from '$lib/admin';
 	import LfgPanel from './LfgPanel.svelte';
+	import RelayPanel from './RelayPanel.svelte';
 
 	let {
 		data,
@@ -65,8 +67,9 @@
 			words: string[];
 			greeting: OrbotGreeting | null;
 			lfg: LfgSummary | null;
+			relay: RelaySummary | null;
 		};
-		form: { message?: string; done?: string } | null;
+		form: { message?: string; done?: string; relayKey?: string } | null;
 	} = $props();
 
 	const PRESENCE: Record<NonNullable<OrbotMember['status']>, { label: string; tone: string }> = {
@@ -668,6 +671,8 @@
 			</section>
 		{:else if data.tab === 'lfg'}
 			<LfgPanel lfg={data.lfg} />
+		{:else if data.tab === 'claude'}
+			<RelayPanel relay={data.relay} newKey={form?.relayKey} />
 		{:else if !guild}
 			<p class="m-0 text-sm text-orb-muted">
 				{running ? 'Waiting for the server data from Discord.' : 'Start Orbot to see the server.'}

@@ -73,6 +73,7 @@ By default, use git only to read (`status`, `diff`, `log`, `show`, `blame`).
         +server.ts              M
       +page.svelte              M
   ```
+- **Change notes on Discord:** after a push that raises Orbital Velocity's `VERSION`, post its shortened change notes to the Discord channel, as described in `.claude/skills/ov-chat/SKILL.md`.
 - **Everything else is off limits** unless the maintainer explicitly asks: no `push`, `checkout`, `restore`, `stash`, `reset`, `merge`, `rebase` or other commands that change the repository, the working tree or a remote.
 
 ## Comments and text
@@ -169,7 +170,7 @@ clanorb.com is self-hosted. **"The laptop"** always means the server in the main
 - **Public traffic:** a Cloudflare Tunnel sends `clanorb.com` and `www.clanorb.com` straight to `http://localhost:3000` and answers 404 for anything else. No ports are open on the home network. The tunnel is still named `staging`, a leftover from the Heroku days; the name means nothing now. `cloudflared` runs by hand as user `lucid` (`cloudflared tunnel run --credentials-file /home/lucid/.cloudflared/<id>.json staging`), with no systemd unit.
 - **Restarts:** deploys restart the site through PM2, and the tunnel reconnects on its own after an internet outage. A full reboot of the laptop is untested since the switch to production: the tunnel has no service and the PM2 startup unit (`pm2---hp.service`) shows as failed, so after a reboot check both and, if needed, start the tunnel and run `sudo -u clanorb pm2 resurrect`.
 - **Caddy is not in the path.** The live Caddy (systemd `caddy`, config `/etc/caddy/Caddyfile`) only serves `:2025` → `localhost:3000`, and nothing is known to use that port. The repo's `Caddyfile` is not what the laptop runs, and visitors never pass through Caddy.
-- **Orbot**, the Discord bot, runs inside the site's process (see `audits/003-orbot-discord-bot.md`). Apart from the site and Orbot, the laptop does nothing else of note.
+- **Orbot**, the Discord bot, runs inside the site's process (see `audits/003-orbot-discord-bot.md`). Its Claude tab picks the one channel Claude Code can read and post in, through `/api/orbot/relay` and the key in `ORBOT_RELAY_KEY` (only in the `.env` of machines Claude runs on, not the laptop's). Apart from the site and Orbot, the laptop does nothing else of note.
 - **No staging.** `staging.clanorb.com` no longer exists. It used to point at the laptop while Heroku served the main site. Now the laptop is production, and any `staging` reference is a leftover.
 - **Heroku is gone.** The site no longer uses Heroku in any way. Treat any mention of it in code, docs, comments or history as outdated, and don't suggest it, Procfiles or Heroku config.
 

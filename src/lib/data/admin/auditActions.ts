@@ -46,7 +46,10 @@ export const AUDIT_ACTIONS = {
 	admin_orbot_greeting: 'Changed the Discord greeting',
 	admin_orbot_greeting_switch: 'Turned the Discord greeting on or off',
 	admin_orbot_greeting_test: 'Sent a test Discord greeting',
-	admin_orbot_lfg_channel: 'Changed the LFG channel'
+	admin_orbot_lfg_channel: 'Changed the LFG channel',
+	admin_orbot_relay_channel: 'Changed the Claude channel',
+	admin_orbot_relay_key: 'Made a new Claude key',
+	admin_orbot_relay_key_removed: 'Removed the Claude key'
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

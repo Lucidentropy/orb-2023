@@ -22,6 +22,12 @@ import {
 } from '$lib/server/orbot/greeting';
 import { lfgSummary, setLfgChannel } from '$lib/server/orbot/lfg';
 import { otherHolder } from '$lib/server/orbot/lease';
+import {
+	newRelayKey,
+	relaySummary,
+	removeRelayKey,
+	setRelayChannel
+} from '$lib/server/orbot/relay';
 import { setReactivate } from '$lib/server/orbot/reactivate';
 import { addRoomWord, removeRoomWord, roomWords, setRoomsHub } from '$lib/server/orbot/rooms';
 import { ORBOT_TABS, type OrbotTab } from '$lib/data/admin/orbot';
@@ -55,6 +61,7 @@ export const load = async ({ url, depends }) => {
 	const words = tab === 'custom-vc' ? await roomWords().catch(() => []) : [];
 	const greetingSettings = tab === 'greeting' ? await greeting().catch(() => null) : null;
 	const lfg = tab === 'lfg' ? await lfgSummary(discord).catch(() => null) : null;
+	const relay = tab === 'claude' ? await relaySummary(discord).catch(() => null) : null;
 	const emoji = tab === 'server' && guild ? await topReactions(30).catch(() => []) : [];
 	return {
 		tab,
@@ -63,6 +70,7 @@ export const load = async ({ url, depends }) => {
 		words,
 		greeting: greetingSettings,
 		lfg,
+		relay,
 		status: orbotStatus(),
 		elsewhere: await otherHolder().catch(() => null),
 		guild,
@@ -193,6 +201,36 @@ export const actions = {
 			details: { channel: name, id: id || null }
 		});
 		return { done: name ? `LFG is on in #${name}.` : 'LFG is off.' };
+	},
+
+	relayChannel: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const id = String((await event.request.formData()).get('channel') ?? '');
+		const guild = orbotGuild();
+		if (!guild) return fail(409, { message: "Orbot isn't online here." });
+		const refused = await setRelayChannel(id || null, guild);
+		if (refused) return fail(400, { message: refused });
+		const name = id ? (guild.channels.cache.get(id)?.name ?? null) : null;
+		await audit(event, {
+			action: 'admin_orbot_relay_channel',
+			target: null,
+			details: { channel: name, id: id || null }
+		});
+		return { done: name ? `Claude can use #${name}.` : "Claude can't read or post any more." };
+	},
+
+	relayKey: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const relayKey = await newRelayKey();
+		await audit(event, { action: 'admin_orbot_relay_key', target: null });
+		return { done: 'Made a new key.', relayKey };
+	},
+
+	relayKeyRemove: async (event) => {
+		requirePermission(event, 'admin.manage');
+		await removeRelayKey();
+		await audit(event, { action: 'admin_orbot_relay_key_removed', target: null });
+		return { done: 'Removed the key.' };
 	},
 
 	greetingSwitch: async (event) => {

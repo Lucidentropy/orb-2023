@@ -1,0 +1,320 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+	ApplicationFlags,
+	ChannelType,
+	PermissionFlagsBits,
+	RESTJSONErrorCodes,
+	Routes,
+	type APIMessage,
+	type APIThreadChannel,
+	type AnyThreadChannel,
+	type Client,
+	type Guild,
+	type TextChannel
+} from 'discord.js';
+import { VERSION } from '$lib/data/orbitalVelocity/version';
+import { sql } from '$lib/server/db';
+import type { OrbotContext } from '$lib/server/orbot/context';
+import { holdsLease } from '$lib/server/orbot/lease';
+import type { RelayHistory, RelayMessage, RelayRefusal, RelaySummary } from '$lib/types/orbotRelay';
+
+const KEY = /^orbot_[\w-]{43}$/;
+const MESSAGE_LIMIT = 2000;
+const PAGE = 100;
+const QUOTE_LENGTH = 120;
+const NEEDS = [
+	['View Channel', PermissionFlagsBits.ViewChannel],
+	['Read Message History', PermissionFlagsBits.ReadMessageHistory],
+	['Send Messages', PermissionFlagsBits.SendMessages]
+] as const;
+const CONTENT_FLAGS =
+	ApplicationFlags.GatewayMessageContent | ApplicationFlags.GatewayMessageContentLimited;
+
+interface Settings {
+	channelId: string | null;
+	keyHash: string | null;
+	keyMadeAt: string | null;
+}
+
+type Target = TextChannel | AnyThreadChannel;
+
+export interface HistoryQuery {
+	/** The oldest time to go back to, in ms. */
+	since: number;
+	limit: number;
+	/** Only messages older than this one. */
+	before: string | null;
+	thread: string | null;
+}
+
+/** The game's version on this copy of the site, without the word at the end. */
+export const liveVersion = VERSION.split(' ')[0];
+
+async function setting<T>(key: string): Promise<Partial<T>> {
+	const [row] = await sql<{ value: string }[]>`
+		SELECT value FROM orbot_settings WHERE key = ${key}
+	`;
+	return row ? JSON.parse(row.value) : {};
+}
+
+async function save(key: string, value: unknown) {
+	await sql`
+		INSERT INTO orbot_settings (key, value) VALUES (${key}, ${JSON.stringify(value)})
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+	`;
+}
+
+async function settings(): Promise<Settings> {
+	const saved = await setting<Settings>('relay');
+	return {
+		channelId: saved.channelId ?? null,
+		keyHash: saved.keyHash ?? null,
+		keyMadeAt: saved.keyMadeAt ?? null
+	};
+}
+
+function hash(key: string): string {
+	return createHash('sha256').update(key).digest('hex');
+}
+
+function errorText(err: unknown): string {
+	return err instanceof Error ? err.message : String(err);
+}
+
+function relayChannel(guild: Guild, id: string | null): TextChannel | null {
+	const channel = id ? guild.channels.cache.get(id) : null;
+	return channel?.type === ChannelType.GuildText ? channel : null;
+}
+
+function missingIn(guild: Guild, channel: TextChannel): string[] {
+	const me = guild.members.me;
+	const has = me && channel.permissionsFor(me);
+	return NEEDS.filter(([, flag]) => !has?.has(flag)).map(([name]) => name);
+}
+
+/** Discord blanks the text and pictures of other people's messages without the Message Content intent. */
+async function canReadText(client: Client): Promise<boolean> {
+	const allowed = () => !!((client.application?.flags?.bitfield ?? 0) & CONTENT_FLAGS);
+	if (!allowed()) await client.application?.fetch().catch(() => {});
+	return allowed();
+}
+
+/** Sets the channel Claude can use, or turns the relay off with null. Returns why not when refused. */
+export async function setRelayChannel(id: string | null, guild: Guild): Promise<string | null> {
+	if (id) {
+		const channel = relayChannel(guild, id);
+		if (!channel) return "That isn't a text channel Orbot can use.";
+		const lacks = missingIn(guild, channel);
+		if (lacks.length) return `Orbot needs ${lacks.join(', ')} in #${channel.name}.`;
+	}
+	await save('relay', { ...(await settings()), channelId: id });
+	return null;
+}
+
+/** Makes a new key, which replaces the old one. Only its hash is kept, so this is the one time it can be shown. */
+export async function newRelayKey(): Promise<string> {
+	const key = `orbot_${randomBytes(32).toString('base64url')}`;
+	const keyMadeAt = new Date().toISOString();
+	await save('relay', { ...(await settings()), keyHash: hash(key), keyMadeAt });
+	return key;
+}
+
+export async function removeRelayKey() {
+	await save('relay', { ...(await settings()), keyHash: null, keyMadeAt: null });
+}
+
+/** Whether a request's Authorization header carries the current key. */
+export async function relayKeyValid(authorization: string | null): Promise<boolean> {
+	const key = authorization?.match(/^Bearer (\S+)$/)?.[1] ?? '';
+	if (!KEY.test(key)) return false;
+	const { keyHash } = await settings();
+	return !!keyHash && timingSafeEqual(Buffer.from(hash(key)), Buffer.from(keyHash));
+}
+
+export async function relaySummary(guild: Guild | null): Promise<RelaySummary> {
+	const [{ channelId, keyMadeAt }, notes] = await Promise.all([
+		settings(),
+		setting<{ version: string; at: string }>('relay_notes')
+	]);
+	const channel = guild && relayChannel(guild, channelId);
+	return {
+		channelId,
+		channels: guild
+			? [...guild.channels.cache.values()]
+					.filter((c): c is TextChannel => c.type === ChannelType.GuildText)
+					.sort((a, b) => a.position - b.position)
+					.map((c) => ({ id: c.id, name: c.name }))
+			: null,
+		keyMadeAt,
+		canReadText: guild ? await canReadText(guild.client) : null,
+		missing: guild && channel ? missingIn(guild, channel) : [],
+		notes: notes.version && notes.at ? { version: notes.version, at: notes.at } : null
+	};
+}
+
+/** The relay's channel, or a thread in it. Nothing else on the server can be reached. */
+async function target(ctx: OrbotContext, thread: string | null): Promise<Target | RelayRefusal> {
+	const { channelId } = await settings();
+	if (!channelId)
+		return { refused: 'The relay is off. Pick a channel on the Claude tab.', status: 409 };
+	const channel = relayChannel(ctx.guild, channelId);
+	if (!channel) return { refused: "The relay's channel is gone.", status: 409 };
+	if (!thread) return channel;
+	const found = await ctx.guild.channels.fetch(thread).catch(() => null);
+	return found?.isThread() && found.parentId === channel.id
+		? found
+		: { refused: `No such thread in #${channel.name}.`, status: 404 };
+}
+
+function memberName(
+	guild: Guild,
+	user: { id: string; username: string; global_name?: string | null }
+) {
+	return guild.members.cache.get(user.id)?.displayName ?? user.global_name ?? user.username;
+}
+
+/** Turns Discord's codes for people, channels, roles and custom emoji into their names. */
+function readable(text: string, message: Pick<APIMessage, 'mentions'>, guild: Guild): string {
+	const people = new Map(message.mentions?.map((user) => [user.id, memberName(guild, user)]));
+	return text
+		.replace(
+			/<@!?(\d+)>/g,
+			(_, id) => `@${people.get(id) ?? guild.members.cache.get(id)?.displayName ?? 'someone'}`
+		)
+		.replace(/<@&(\d+)>/g, (_, id) => `@${guild.roles.cache.get(id)?.name ?? 'role'}`)
+		.replace(/<#(\d+)>/g, (_, id) => `#${guild.channels.cache.get(id)?.name ?? 'channel'}`)
+		.replace(/<a?:(\w+):\d+>/g, ':$1:');
+}
+
+function toRelayMessage(raw: APIMessage, guild: Guild): RelayMessage {
+	// A forwarded message has no text of its own; what was forwarded is in its snapshots.
+	const forwarded = (raw.message_snapshots ?? []).map((snapshot) => snapshot.message);
+	const parts = [raw, ...forwarded];
+	const answered = raw.referenced_message;
+	const thread = raw.thread as APIThreadChannel | undefined;
+	return {
+		id: raw.id,
+		at: raw.timestamp,
+		edited: !!raw.edited_timestamp,
+		author: {
+			id: raw.author.id,
+			name: memberName(guild, raw.author),
+			bot: !!raw.author.bot
+		},
+		text: parts
+			.map((part) => readable(part.content, part, guild))
+			.filter(Boolean)
+			.join('\n'),
+		replyTo: answered
+			? {
+					id: answered.id,
+					author: memberName(guild, answered.author),
+					text: readable(answered.content, answered, guild).slice(0, QUOTE_LENGTH)
+				}
+			: null,
+		attachments: parts
+			.flatMap((part) => part.attachments)
+			.map((a) => ({ name: a.filename, type: a.content_type ?? null, size: a.size, url: a.url })),
+		embeds: parts
+			.flatMap((part) => part.embeds)
+			.map((e) => ({ title: e.title ?? null, text: e.description ?? null, url: e.url ?? null })),
+		reactions: (raw.reactions ?? []).map((r) => ({ emoji: r.emoji.name ?? '?', count: r.count })),
+		thread: thread
+			? { id: thread.id, name: thread.name ?? '', messages: thread.message_count ?? 0 }
+			: null,
+		link: `https://discord.com/channels/${guild.id}/${raw.channel_id}/${raw.id}`
+	};
+}
+
+/** Reads the relay's channel back to a time, newest messages first if there are more than the limit. */
+export async function relayHistory(
+	ctx: OrbotContext,
+	{ since, limit, before, thread }: HistoryQuery
+): Promise<RelayHistory | RelayRefusal> {
+	const channel = await target(ctx, thread);
+	if ('refused' in channel) return channel;
+	const found: APIMessage[] = [];
+	let cursor = before;
+	let more = false;
+	try {
+		while (true) {
+			const query = new URLSearchParams({ limit: String(PAGE) });
+			if (cursor) query.set('before', cursor);
+			const page = (await ctx.guild.client.rest.get(Routes.channelMessages(channel.id), {
+				query
+			})) as APIMessage[];
+			const recent = page.filter((message) => Date.parse(message.timestamp) >= since);
+			found.push(...recent);
+			more = found.length > limit;
+			if (more || recent.length < PAGE) break;
+			cursor = page.at(-1)!.id;
+		}
+	} catch (err) {
+		ctx.log('warn', `Couldn't read #${channel.name} for Claude: ${errorText(err)}`);
+		return { refused: `Discord wouldn't give the messages: ${errorText(err)}`, status: 502 };
+	}
+	const messages = found
+		.slice(0, limit)
+		.reverse()
+		.map((message) => toRelayMessage(message, ctx.guild));
+	ctx.log('info', `Claude read ${messages.length} messages in #${channel.name}`);
+	return {
+		channel: channel.name,
+		messages,
+		more,
+		canReadText: await canReadText(ctx.guild.client)
+	};
+}
+
+/** Posts in the relay's channel as Orbot. Mentions in the text never ping anyone. */
+export async function relayPost(
+	ctx: OrbotContext,
+	{ text, replyTo, thread }: { text: string; replyTo: string | null; thread: string | null }
+): Promise<{ id: string; link: string } | RelayRefusal> {
+	const content = text.replace(/\r\n?/g, '\n').trim();
+	if (!content) return { refused: 'The message is empty.', status: 400 };
+	if (content.length > MESSAGE_LIMIT)
+		return {
+			refused: `Discord messages can be ${MESSAGE_LIMIT} characters at most; this is ${content.length}.`,
+			status: 400
+		};
+	const channel = await target(ctx, thread);
+	if ('refused' in channel) return channel;
+	// Another copy of the site may still be connected for a few seconds after taking over.
+	if (!(await holdsLease()) || !ctx.live())
+		return { refused: 'Orbot is moving to another copy of the site. Try again.', status: 503 };
+	try {
+		const sent = await channel.send({
+			content,
+			allowedMentions: { parse: [], repliedUser: false },
+			...(replyTo ? { reply: { messageReference: replyTo, failIfNotExists: true } } : {})
+		});
+		ctx.log('info', `Claude posted in #${channel.name}`);
+		return { id: sent.id, link: sent.url };
+	} catch (err) {
+		if (
+			replyTo &&
+			(err as { code?: unknown }).code === RESTJSONErrorCodes.InvalidFormBodyOrContentType
+		)
+			return { refused: "The message to reply to isn't there.", status: 404 };
+		ctx.log('warn', `Couldn't post in #${channel.name} for Claude: ${errorText(err)}`);
+		return { refused: `Discord wouldn't take the message: ${errorText(err)}`, status: 502 };
+	}
+}
+
+/** Posts a version's change notes, once, and only when this copy of the site runs that version. */
+export async function relayNotes(ctx: OrbotContext, version: string, text: string) {
+	if (version !== liveVersion)
+		return { refused: `The site is running v${liveVersion}, not v${version}.`, status: 409 };
+	if (!text.trim()) return { refused: 'The notes are empty.', status: 400 };
+	const last = await setting<{ version: string }>('relay_notes');
+	if (last.version === version)
+		return { refused: `The notes for v${version} are already posted.`, status: 409 };
+	const posted = await relayPost(ctx, {
+		text: `**Orbital Velocity v${version}**\n${text.trim()}`,
+		replyTo: null,
+		thread: null
+	});
+	if (!('refused' in posted)) await save('relay_notes', { version, at: new Date().toISOString() });
+	return posted;
+}
