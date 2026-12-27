@@ -24,6 +24,7 @@ import { lfgSummary, setLfgChannel } from '$lib/server/orbot/lfg';
 import { otherHolder } from '$lib/server/orbot/lease';
 import {
 	newRelayKey,
+	relayPost,
 	relaySummary,
 	removeRelayKey,
 	setRelayChannel
@@ -217,6 +218,21 @@ export const actions = {
 			details: { channel: name, id: id || null }
 		});
 		return { done: name ? `Claude can use #${name}.` : "Claude can't read or post any more." };
+	},
+
+	relayMessage: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const ctx = orbotContext();
+		if (!ctx) return fail(409, { message: "Orbot isn't online here." });
+		const text = String((await event.request.formData()).get('message') ?? '');
+		const posted = await relayPost(ctx, { text, replyTo: null, thread: null }, 'An admin');
+		if ('refused' in posted) return fail(400, { message: posted.refused });
+		await audit(event, {
+			action: 'admin_orbot_relay_message',
+			target: null,
+			details: { link: posted.link }
+		});
+		return { done: 'Posted the message.' };
 	},
 
 	relayKey: async (event) => {

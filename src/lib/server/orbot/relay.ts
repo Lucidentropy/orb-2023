@@ -12,6 +12,7 @@ import {
 	type Guild,
 	type TextChannel
 } from 'discord.js';
+import { MESSAGE_LIMIT } from '$lib/data/admin/orbotRelay';
 import { VERSION } from '$lib/data/orbitalVelocity/version';
 import { sql } from '$lib/server/db';
 import type { OrbotContext } from '$lib/server/orbot/context';
@@ -19,7 +20,6 @@ import { holdsLease } from '$lib/server/orbot/lease';
 import type { RelayHistory, RelayMessage, RelayRefusal, RelaySummary } from '$lib/types/orbotRelay';
 
 const KEY = /^orbot_[\w-]{43}$/;
-const MESSAGE_LIMIT = 2000;
 const PAGE = 100;
 const QUOTE_LENGTH = 120;
 const NEEDS = [
@@ -269,7 +269,8 @@ export async function relayHistory(
 /** Posts in the relay's channel as Orbot. Mentions in the text never ping anyone. */
 export async function relayPost(
 	ctx: OrbotContext,
-	{ text, replyTo, thread }: { text: string; replyTo: string | null; thread: string | null }
+	{ text, replyTo, thread }: { text: string; replyTo: string | null; thread: string | null },
+	poster = 'Claude'
 ): Promise<{ id: string; link: string } | RelayRefusal> {
 	const content = text.replace(/\r\n?/g, '\n').trim();
 	if (!content) return { refused: 'The message is empty.', status: 400 };
@@ -289,7 +290,7 @@ export async function relayPost(
 			allowedMentions: { parse: [], repliedUser: false },
 			...(replyTo ? { reply: { messageReference: replyTo, failIfNotExists: true } } : {})
 		});
-		ctx.log('info', `Claude posted in #${channel.name}`);
+		ctx.log('info', `${poster} posted in #${channel.name}`);
 		return { id: sent.id, link: sent.url };
 	} catch (err) {
 		if (
@@ -297,7 +298,7 @@ export async function relayPost(
 			(err as { code?: unknown }).code === RESTJSONErrorCodes.InvalidFormBodyOrContentType
 		)
 			return { refused: "The message to reply to isn't there.", status: 404 };
-		ctx.log('warn', `Couldn't post in #${channel.name} for Claude: ${errorText(err)}`);
+		ctx.log('warn', `Couldn't post in #${channel.name}: ${errorText(err)}`);
 		return { refused: `Discord wouldn't take the message: ${errorText(err)}`, status: 502 };
 	}
 }

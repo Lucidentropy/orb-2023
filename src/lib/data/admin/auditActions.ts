@@ -48,6 +48,7 @@ export const AUDIT_ACTIONS = {
 	admin_orbot_greeting_test: 'Sent a test Discord greeting',
 	admin_orbot_lfg_channel: 'Changed the LFG channel',
 	admin_orbot_relay_channel: 'Changed the Claude channel',
+	admin_orbot_relay_message: 'Posted on Discord as Orbot',
 	admin_orbot_relay_key: 'Made a new Claude key',
 	admin_orbot_relay_key_removed: 'Removed the Claude key'
 } as const;
