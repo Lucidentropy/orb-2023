@@ -124,6 +124,7 @@
 		) => boolean;
 		/** Draws the ship from above in a square canvas, and returns where its hardpoints are, in the same order. */
 		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
+		ongift: () => void;
 		onclose: () => void;
 	}
 
@@ -158,6 +159,7 @@
 		onrest,
 		preview,
 		diagram,
+		ongift,
 		onclose
 	}: Props = $props();
 
@@ -226,7 +228,11 @@
 			<span class="text-(--orb-warning)">{refused}</span>
 		{:else}
 			<span class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-				<span class="game-text text-xl leading-none text-white tabular-nums">
+				<span
+					class="game-text text-xl leading-none text-white tabular-nums"
+					role="presentation"
+					ondblclick={ongift}
+				>
 					<Credits />
 				</span>
 				<span class="text-orb-highlight">{ABOUT[tab]}</span>

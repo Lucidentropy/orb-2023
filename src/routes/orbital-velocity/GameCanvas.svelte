@@ -3952,6 +3952,11 @@
 			)
 	});
 
+	function giftCredits(): void {
+		if (rights.admin) sendToServer({ type: 'gift', from: 'admin' });
+		else if (rights.test) sendToServer({ type: 'gift', from: 'test' });
+	}
+
 	const cardsItem = (from: keyof typeof GIFTS): RadialItem => ({
 		label: 'Give cards',
 		icon: RADIAL_ICONS.cards,
@@ -8886,6 +8891,7 @@
 							onrest={(id) => ask({ type: 'crew', rest: id })}
 							preview={drawPreview}
 							diagram={drawDiagram}
+							ongift={giftCredits}
 							onclose={() => press(() => (panel = null))}
 						/>
 					{/snippet}
@@ -9195,6 +9201,7 @@
 								onnote={(turn, line) => ask({ type: 'note', turn, line })}
 								onheard={(turn) => ask({ type: 'heard', turn })}
 								onmusic={() => press(() => togglePanel('music'))}
+								ongift={giftCredits}
 								volume={options.current.music}
 								onvolume={(music) => options.change({ music })}
 								crowd={options.current.crowd}

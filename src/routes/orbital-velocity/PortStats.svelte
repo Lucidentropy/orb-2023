@@ -11,9 +11,10 @@
 		ship: SavedShip;
 		holdings: PilotHoldings;
 		onmusic: () => void;
+		ongift: () => void;
 	}
 
-	let { ship, holdings, onmusic }: Props = $props();
+	let { ship, holdings, onmusic, ongift }: Props = $props();
 
 	const BLOCKS = 12;
 	const tenths = (tons: number) => Math.round(tons * 10) / 10;
@@ -46,7 +47,7 @@
 <dl class="m-0 flex flex-wrap items-end gap-x-6 gap-y-2">
 	<div>
 		<dt class="game-label">Credits</dt>
-		<dd class="m-0 text-lg leading-tight text-white"><Credits /></dd>
+		<dd class="m-0 text-lg leading-tight text-white" ondblclick={ongift}><Credits /></dd>
 	</div>
 	<div class="max-md:hidden">
 		<dt class="game-label">Your ship</dt>
