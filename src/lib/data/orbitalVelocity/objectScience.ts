@@ -61,6 +61,13 @@ export const OBJECT_SCIENCE: Partial<Record<ObjectGroup, Record<string, Science>
 			text: 'A giant planet with rings of ice and rock, most pieces between pebble and house sized, kept in a thin, flat disc by the planet’s gravity.',
 			numbers: ['Saturn’s main rings: about 280,000 km across', 'Often only about 10 m thick']
 		},
+		shatteredWorld: {
+			text: 'Planets get hit hard, mostly while they are young. A big enough hit throws rock into orbit, where it spreads out, falls back or gathers into a moon. A real planet this size would slowly sag back into a ball.',
+			numbers: [
+				'The Moon: probably from a hit about 4.5 billion years ago',
+				'Rheasilvia on Vesta: a crater 505 km wide on a 525 km world'
+			]
+		},
 		star: {
 			text: 'A ball of hot gas held together by its own gravity, turning hydrogen into helium in its core. Loops and flares on the surface follow its magnetic field.',
 			numbers: [

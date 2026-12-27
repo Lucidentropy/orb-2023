@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.72',
+		date: '2026-12-26',
+		changes: [
+			'There’s a new kind of planet, the shattered planet, with a piece torn out of it and the rubble still floating around. It’s on the Space objects page and in the Planet Creator, where Special features can take a piece out of any planet.'
+		]
+	},
+	{
 		version: 'v0.004.71',
 		date: '2026-12-26',
 		changes: [

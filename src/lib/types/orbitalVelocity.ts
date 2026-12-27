@@ -3610,6 +3610,12 @@ export interface PlanetFeatures {
 	impacts: number;
 	/** How wide the largest of them is, in planet radii. */
 	impactSize: number;
+	/** How large a piece of the planet has been torn off, 0 to 1. */
+	broken: number;
+	/** How much of that piece still floats around the gap, 0 to 1. */
+	debris: number;
+	/** How much the rock deep inside the gap still glows, 0 to 1. */
+	embers: number;
 	colors: Record<
 		| 'caps'
 		| 'sunSide'
@@ -3621,7 +3627,9 @@ export interface PlanetFeatures {
 		| 'nightGlow'
 		| 'airglow'
 		| 'escape'
-		| 'moons',
+		| 'moons'
+		| 'inside'
+		| 'embers',
 		LinearColor
 	>;
 }

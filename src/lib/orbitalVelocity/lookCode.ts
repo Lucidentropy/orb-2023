@@ -36,6 +36,7 @@ import type {
 	SystemSky
 } from '$lib/types/orbitalVelocity';
 import table1 from '$lib/data/orbitalVelocity/seedTable1.json';
+import table2 from '$lib/data/orbitalVelocity/seedTable2.json';
 import { fromHex, toHex } from './colors';
 import { hashText } from './random';
 
@@ -286,8 +287,11 @@ interface SeedTable {
 	scenery: Slot[];
 }
 
-const VERSION = 1;
-const TABLES: Record<number, SeedTable> = { 1: table1 as unknown as SeedTable };
+const VERSION = 2;
+const TABLES: Record<number, SeedTable> = {
+	1: table1 as unknown as SeedTable,
+	2: table2 as unknown as SeedTable
+};
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const FINER = 4;
 const DEGREES = 180 / Math.PI;

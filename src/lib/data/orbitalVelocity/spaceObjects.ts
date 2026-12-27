@@ -199,6 +199,11 @@ const PLANETS: Record<PlanetStyle, { description: string; radius: number }> = {
 		description:
 			'What is left of a star once it has burned out: small, very hot and slowly cooling.',
 		radius: 90
+	},
+	shatteredWorld: {
+		description:
+			'Something tore a piece out of it long ago. The rubble never went far, and it is still warm inside.',
+		radius: 135
 	}
 };
 
@@ -306,6 +311,7 @@ const yesNo = (yes: boolean) => (yes ? 'Yes' : 'No');
 function planets(): SpaceObject[] {
 	return (Object.keys(EVERY_LOOK) as PlanetStyle[]).map((style) => {
 		const { description, radius } = PLANETS[style];
+		const look = structuredClone(EVERY_LOOK[style]);
 		const shown = placePlanet(`shown-${style}`, {
 			name: PLANET_STYLES[style],
 			description,
@@ -314,9 +320,10 @@ function planets(): SpaceObject[] {
 			x: 0,
 			y: 0,
 			radius,
-			spin: 0.05,
+			// A broken one holds still, or its gap would be out of sight half of the time.
+			spin: look.features?.broken ? 0 : 0.05,
 			axis: [0.2, 0.9, 0.35],
-			look: structuredClone(EVERY_LOOK[style])
+			look
 		});
 		const { surface, rings } = shown;
 		const across = rings?.outer ?? (surface.type === 'star' ? 1.3 : 1.05);

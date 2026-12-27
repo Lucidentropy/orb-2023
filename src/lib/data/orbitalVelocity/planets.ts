@@ -30,6 +30,9 @@ export const NO_FEATURES: PlanetFeatures = {
 	moonSize: 0.05,
 	impacts: 0,
 	impactSize: 0.3,
+	broken: 0,
+	debris: 0.6,
+	embers: 0.4,
 	colors: {
 		caps: [0.78, 0.84, 0.9],
 		sunSide: [0.4, 0.07, 0.02],
@@ -41,7 +44,9 @@ export const NO_FEATURES: PlanetFeatures = {
 		nightGlow: [0.05, 0.75, 0.65],
 		airglow: [0.2, 0.9, 0.4],
 		escape: [0.5, 0.7, 1],
-		moons: [0.6, 0.57, 0.52]
+		moons: [0.6, 0.57, 0.52],
+		inside: [0.11, 0.088, 0.072],
+		embers: [1, 0.16, 0.025]
 	}
 };
 
@@ -1063,6 +1068,42 @@ export const RARE_LOOKS = {
 		cities: null,
 		moonlets: null,
 		features: null
+	},
+	shatteredWorld: {
+		surface: {
+			type: 'cratered',
+			seed: 24,
+			scale: 1.3,
+			craters: 340,
+			largest: 0.16,
+			fresh: 0,
+			roughness: 1.5,
+			smooth: 0.35,
+			metal: 0,
+			basin: 0,
+			colors: {
+				primary: [0.29, 0.25, 0.21],
+				secondary: [0.12, 0.11, 0.105],
+				dust: [0.42, 0.38, 0.33]
+			}
+		},
+		atmosphere: null,
+		rings: null,
+		cities: null,
+		moonlets: {
+			seed: 12,
+			count: 70,
+			inner: 1.25,
+			outer: 2.1,
+			size: 0.022,
+			spread: 0.12,
+			speed: 0.03,
+			scrap: 0,
+			tilt: 0,
+			angle: 0,
+			colors: { rock: [0.2, 0.17, 0.145], scrap: [0.32, 0.34, 0.38] }
+		},
+		features: { ...NO_FEATURES, seed: 313, broken: 0.58, debris: 0.85, embers: 0.25 }
 	},
 	redGiant: {
 		surface: {

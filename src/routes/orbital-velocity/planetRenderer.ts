@@ -11,6 +11,7 @@ import type {
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
+import { woundOf } from './brokenPlanet';
 import { compileInBackground } from './compileProgram';
 import { setUniforms, type Program } from './planetBakery';
 import { bakeMaps, warmPlanetShaders } from './planetMaps';
@@ -31,7 +32,7 @@ import { PLAIN_SUNLIGHT, sunUniforms, type Sunlight } from './lighting';
 import { gentle, nextFrame, type Pause } from './pause';
 import { FLARE_FRAGMENT, FLARE_VERTEX, flareReach, plumesAt } from './solarFlares';
 import { axisBasis, circlingAxis, leanedAxis } from './view';
-import { MoonletRenderer } from './moonlets';
+import { hasRocks, MoonletRenderer } from './moonlets';
 import { finishGpu, startGpu } from './gpuMeter';
 import type { Stage } from './stage';
 
@@ -272,6 +273,8 @@ function featureUniforms(features: PlanetFeatures | null, seconds: number): Unif
 		uAurora: colors.aurora.map((part) => part * aurora),
 		uHeat: colors.heat.map((part) => part * heat),
 		uLightning: isCalm() ? 0 : lightning,
+		uInside: colors.inside,
+		uEmbers: colors.embers.map((part) => part * more.embers),
 		uTime: seconds % 3600
 	};
 }
@@ -391,7 +394,7 @@ export class PlanetRenderer {
 			]);
 		await this.loadDetail('grain');
 		if (this.disposed) return;
-		if (planets.some((planet) => planet.moonlets)) await this.moonlets.start(this.pause);
+		if (planets.some(hasRocks)) await this.moonlets.start(this.pause);
 	}
 
 	/** Makes finer maps, if needed, for planets whose radius is this many pixels on screen. The old ones are shown until then. */
@@ -570,7 +573,7 @@ export class PlanetRenderer {
 		const [cx, cy] = [w / 2 + planet.x - x, h / 2 + planet.y - y];
 		const crop = cropToView(cx, cy, size, w, h, (stage.width / w) * graphics.planetDetail);
 		// Stars have nothing circling them.
-		const circled = planet.surface.type !== 'star' && !!planet.moonlets;
+		const circled = planet.surface.type !== 'star' && hasRocks(planet);
 		const baked = this.baked[i];
 		if (!baked || (!crop && !circled)) return;
 		startGpu(stage.gl, 'planets');
@@ -695,6 +698,7 @@ export class PlanetRenderer {
 			uSunset: air?.sunset ?? 0,
 			uMoons: moons,
 			uImpacts: impactsOf(planet),
+			uWound: woundOf(planet),
 			uTurn: turned(planet.spin),
 			uColorMap: 0,
 			uNormalMap: 1,
@@ -714,6 +718,8 @@ export class PlanetRenderer {
 			this.use(this.atmosphere, {
 				...view,
 				...sky,
+				uWound: woundOf(planet),
+				uTurn: turned(planet.spin),
 				uThickness: air.thickness,
 				uHaze: air.haze,
 				uSunset: air.sunset,

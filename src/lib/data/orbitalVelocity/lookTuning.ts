@@ -328,7 +328,10 @@ const FEATURES: ControlsFor<PlanetFeatures, PlanetFeatures['colors']> = {
 		moons: { label: 'Small moons', min: 0, max: 3, step: 1 },
 		moonSize: { label: 'Moon size', min: 0.02, max: 0.12, step: 0.005 },
 		impacts: { label: 'Old impact craters', min: 0, max: 3, step: 1 },
-		impactSize: { label: 'Impact size', min: 0.08, max: 0.7, step: 0.01 }
+		impactSize: { label: 'Impact size', min: 0.08, max: 0.7, step: 0.01 },
+		broken: share('Missing chunk'),
+		debris: share('Debris from the chunk'),
+		embers: share('Heat inside the gap')
 	},
 	colors: {
 		caps: 'Polar caps',
@@ -341,7 +344,9 @@ const FEATURES: ControlsFor<PlanetFeatures, PlanetFeatures['colors']> = {
 		nightGlow: 'Night glow',
 		airglow: 'Airglow',
 		escape: 'Gas tail',
-		moons: 'Small moons'
+		moons: 'Small moons',
+		inside: 'Rock inside the gap',
+		embers: 'Heat inside the gap'
 	}
 };
 

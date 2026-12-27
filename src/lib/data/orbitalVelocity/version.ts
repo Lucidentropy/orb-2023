@@ -1,2 +1,2 @@
 /** Shown at the bottom of the game. Goes up once per push. */
-export const VERSION = '0.004.71 alpha';
+export const VERSION = '0.004.72 alpha';

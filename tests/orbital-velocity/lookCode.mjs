@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { data, logic, page } from './game.mjs';
-import seedTable1 from '../../src/lib/data/orbitalVelocity/seedTable1.json' with { type: 'json' };
+import seedTable2 from '../../src/lib/data/orbitalVelocity/seedTable2.json' with { type: 'json' };
 
 const {
 	changedPhenomenon,
@@ -110,9 +110,9 @@ describe('Planet Creator codes', () => {
 
 	test('packed seeds go by a table that matches the sliders', () => {
 		assert.deepEqual(
-			seedTable1,
+			seedTable2,
 			JSON.parse(JSON.stringify(currentSeedTable())),
-			'Keep seedTable1.json as it is, so old seeds still open. Add seedTable2.json from `node scripts/planet-seed.mjs --table` and make it the current VERSION in lookCode.ts.'
+			'Keep the seed tables there are as they are, so old seeds still open. Add seedTable3.json from `node scripts/planet-seed.mjs --table` and make it the current VERSION in lookCode.ts.'
 		);
 	});
 

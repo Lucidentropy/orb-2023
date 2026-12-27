@@ -5,6 +5,7 @@ import {
 	placePhenomenon,
 	startingPhenomenon
 } from '$lib/data/orbitalVelocity/phenomena';
+import { RARE_LOOKS } from '$lib/data/orbitalVelocity/planets';
 import { STARTING_SKY } from '$lib/data/orbitalVelocity/skyTuning';
 import { PHENOMENON_SIZES } from '$lib/data/orbitalVelocity/spaceObjects';
 import { randomSky } from '$lib/data/orbitalVelocity/systems/generate';
@@ -24,7 +25,7 @@ import {
 	type TunedPlanet
 } from '$lib/orbitalVelocity/lookCode';
 import { seededRandom } from '$lib/orbitalVelocity/random';
-import { randomNumbers, range } from '$lib/orbitalVelocity/randomLook';
+import { randomLook, randomNumbers, range } from '$lib/orbitalVelocity/randomLook';
 import type {
 	AsteroidField,
 	AsteroidSetupId,
@@ -114,13 +115,52 @@ export function randomSurface(look: PlanetLook): PlanetLook {
 	return { ...look, surface: { ...surface, colors: look.surface.colors } } as PlanetLook;
 }
 
+/** A planet with a piece torn off, never the same twice. */
+export function randomBroken(): PlanetLook {
+	const { shatteredWorld } = RARE_LOOKS;
+	const look = randomLook(shatteredWorld, Math.random, 25);
+	const { features } = shatteredWorld;
+	const { colors } = features;
+	const surface = {
+		...look.surface,
+		smooth: Number(range(0, 0.7).toFixed(2)),
+		metal: Math.random() < 0.3 ? Number(range(0.4, 1).toFixed(2)) : 0,
+		basin: Math.random() < 0.3 ? Number(range(0.3, 1).toFixed(2)) : 0
+	};
+	return {
+		...look,
+		surface: surface as PlanetLook['surface'],
+		features: {
+			...features,
+			seed: Math.floor(range(SEED.min, SEED.max + 1)),
+			broken: Number(range(0.2, 0.9).toFixed(2)),
+			debris: Number(range(0.1, 1).toFixed(2)),
+			embers: Number(range(0, 0.9).toFixed(2)),
+			colors: {
+				...colors,
+				inside: shiftColor(colors.inside, {
+					hue: range(-30, 30),
+					saturation: range(-0.1, 0.12),
+					lightness: range(0.7, 1.6)
+				}),
+				embers: shiftColor(colors.embers, {
+					hue: range(-20, 25),
+					saturation: 0,
+					lightness: range(0.8, 1.05)
+				})
+			}
+		}
+	};
+}
+
 export function randomEffects(look: PlanetLook): PlanetLook {
 	const { atmosphere, rings, cities, moonlets, features } = planetFor(
 		seedOf(look.surface.type, (planet) =>
 			[planet.atmosphere, planet.rings, planet.moonlets, planet.features].some(Boolean)
 		)
 	);
-	return { ...look, atmosphere, rings, cities, moonlets, features };
+	if (!look.features?.broken) return { ...look, atmosphere, rings, cities, moonlets, features };
+	return { ...look, atmosphere, rings, cities, features: randomBroken().features };
 }
 
 export function randomPhenomenonColors(look: PhenomenonLook): PhenomenonLook {

@@ -33,6 +33,7 @@ export const PLANET_STYLES: Record<PlanetStyle, string> = {
 	iceGiant: 'Ice giant',
 	paleGiant: 'Pale giant',
 	volcanic: 'Volcanic moon',
+	shatteredWorld: 'Shattered planet',
 	redGiant: 'Red giant',
 	blueGiant: 'Blue giant',
 	redDwarf: 'Red dwarf',

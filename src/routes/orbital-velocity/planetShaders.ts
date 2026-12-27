@@ -149,6 +149,30 @@ vec4 detailAt(vec3 spot) {
 }
 `;
 
+/** The gap where a piece of the planet is missing. Needs the grain from \`DETAIL\`. */
+const WOUND = `
+/** The gap's middle on the planet and how far it reaches from there, 0 for a whole planet. */
+uniform vec4 uWound;
+/** The width of the grain's block, as in \`planetDetail.ts\`. */
+const float GRAIN_SIZE = 64.0;
+
+/** Roughly how far a place on or in the planet is from the gap, below 0 inside it. */
+float woundAt(vec3 q) {
+	vec3 off = q - uWound.xyz;
+	float far = length(off) - uWound.w;
+	if (abs(far) > uWound.w * 0.75) return far * 0.6;
+	vec3 at = q + uWound.zxy * 3.7;
+	float torn = (textureLod(uGrainMap, at * 0.31, 0.0).a - 0.5) * 0.6;
+	torn += (textureLod(uGrainMap, at.yzx * 1.1, 0.0).a - 0.5) * 0.3;
+	return far + torn * uWound.w;
+}
+
+/** The grain at a place, this many times as fine. The size to read is given, as only some pixels get here. */
+vec4 grainOf(vec3 at, float finer) {
+	return textureLod(uGrainMap, at * finer, max(log2(uPixel * finer * GRAIN_SIZE), 0.0));
+}
+`;
+
 const CLOUDS = `
 uniform samplerCube uCloudMap;
 /** Turn of the cloud shapes, then of their detail when no wind carries them. */
@@ -418,9 +442,13 @@ uniform vec3 uAurora;
 uniform vec3 uHeat;
 uniform float uLightning;
 uniform float uTime;
+/** The rock inside the gap, and the glow deep in it, as colors. */
+uniform vec3 uInside;
+uniform vec3 uEmbers;
 out vec4 color;
 ${VIEW}
 ${DETAIL}
+${WOUND}
 ${CLOUDS}
 ${RINGS}
 /** Two copies slide apart and fade in turn, so the motion never has to rewind in sight. */
@@ -458,6 +486,68 @@ float pastMoon(vec3 at, vec4 moon) {
 	return mix(0.1, 1.0, smoothstep(moon.w * 0.7, moon.w * 1.6, length(to - uSun * along)));
 }
 
+/** How much sunlight gets into the gap, to a place in it. */
+float sunInGap(vec3 at, vec3 sun) {
+	float open = 1.0;
+	float along = 0.03;
+	for (int i = 0; i < 14; i++) {
+		vec3 q = at + sun * along;
+		if (dot(q, q) > 1.0) break;
+		float gap = -woundAt(q);
+		open = min(open, gap * 7.0 / along + 0.4);
+		if (open <= 0.0) return 0.0;
+		along += clamp(gap, 0.03, 0.2);
+	}
+	return smoothstep(0.0, 1.0, open);
+}
+
+/** What shows through the gap from \`from\`, where the viewer's line of sight enters the planet. */
+vec4 throughGap(vec3 from, float deepest) {
+	vec3 ray = turn(vec3(0.0, 0.0, -1.0) * uBasis, uTurn);
+	float along = 0.0;
+	float nearest = 1.0;
+	float closest = 0.0;
+	for (int i = 0; i < 36; i++) {
+		float gap = -woundAt(from + ray * along);
+		if (gap < nearest) {
+			nearest = gap;
+			closest = along;
+		}
+		if (gap < 0.002 || along > deepest) break;
+		along += max(gap * 0.6, 0.008);
+	}
+	float cover = 1.0 - smoothstep(0.002, 0.002 + uPixel * 1.5, nearest);
+	if (cover <= 0.0) return vec4(0.0);
+	vec3 at = from + ray * min(closest, deepest);
+
+	const vec2 E = vec2(0.012, 0.0);
+	float here = woundAt(at);
+	vec3 slope = here - vec3(woundAt(at + E.xyy), woundAt(at + E.yxy), woundAt(at + E.yyx));
+	vec3 rough = grainOf(at, 2.3).xyz + grainOf(at.zxy, 7.0).xyz - 1.0;
+	rough += (grainOf(at.yzx, 23.0).xyz - 0.5) * 1.4;
+	vec3 normal = normalize(normalize(slope) + rough * 1.3);
+	vec3 sun = turn(uSun * uBasis, uTurn);
+	float depth = length(at);
+
+	float grain = grainOf(at, 3.1).a * 0.6 + grainOf(at.yzx, 17.0).a * 0.4;
+	float layer = depth + (grainOf(at, 0.7).a - 0.5) * 0.1;
+	float bands = 0.5 + 0.5 * sin(layer * 58.0 + 2.0 * sin(layer * 23.0));
+	vec3 rock = uInside * (0.2 + 1.5 * grain) * mix(0.6, 1.15, bands);
+	rock *= mix(vec3(1.1, 0.8, 0.68), vec3(1.0), smoothstep(0.45, 0.85, layer));
+	rock = mix(rock, uInside * 0.5, smoothstep(0.93, 0.97, layer));
+
+	float lit = max(dot(normal, sun), 0.0);
+	if (lit > 0.0) lit *= sunInGap(at + normalize(slope) * 0.02, sun);
+	lit *= outOfShade(uBasis * turn(at, -uTurn));
+	vec3 shown = rock * (vec3(2.1, 1.98, 1.82) * uSunColor * lit + vec3(0.02, 0.022, 0.028));
+
+	float hot = smoothstep(0.85, 0.3, depth);
+	float pocket = grainOf(at + 0.23, 0.9).a * 0.75 + grainOf(at, 4.3).a * 0.25;
+	float ember = smoothstep(0.78 - 0.45 * hot, 1.0 - 0.3 * hot, pocket) * hot;
+	shown += uEmbers * (ember * (0.08 + 0.45 * ember) * (0.1 + 1.6 * grain * grain) + hot * 0.015);
+	return vec4(pow(min(shown, 1.0), vec3(1.0 / 2.2)), 1.0) * cover;
+}
+
 void main() {
 	vec2 p = vPoint * uReach;
 	float r = length(p);
@@ -465,6 +555,7 @@ void main() {
 	if (inside <= 0.0) discard;
 	vec3 round = vec3(p, sqrt(max(1.0 - r * r, 0.0)));
 	vec3 spot = turn(round * uBasis, uTurn);
+	float gap = uWound.w > 0.0 ? smoothstep(uPixel * 0.7, -uPixel * 0.7, woundAt(spot)) : 0.0;
 	vec4 ground = uFlow > 0.0 ? flowing(spot) : texture(uColorMap, spot);
 	vec4 fine = uFlow > 0.0 ? vec4(0.0) : detailAt(spot) * (1.0 - ground.a * uDetail.w);
 	ground.rgb *= 1.0 + fine.w * uDetail.z;
@@ -496,6 +587,23 @@ void main() {
 		dent *= 1.0 - ground.a * uGlint;
 		normal = normalize(normal + dent.xyz);
 		ground.rgb *= 1.0 + dent.w;
+	}
+	float ember = 0.0;
+	vec3 off = spot - uWound.xyz;
+	if (uWound.w > 0.0 && length(off) < uWound.w * 2.0) {
+		// The ground around the gap is scorched and cracked, less so further away.
+		float close = min(2.0 - length(off) / uWound.w, 1.0);
+		vec3 side = normalize(cross(uWound.xyz, vec3(0.0, 1.0, 0.0)));
+		float wander = (grainOf(spot, 0.45).a - 0.5) * 0.8 + (grainOf(spot, 2.6).a - 0.5) * 0.12;
+		float around = (atan(dot(off, cross(normalize(uWound.xyz), side)), dot(off, side)) / 6.2831853 + 0.5) * 11.0;
+		float which = floor(around + wander);
+		float long_ = fract(sin(mod(which, 11.0) * 12.99 + uWound.x * 78.2) * 43758.5);
+		float beside = abs(fract(around + wander) - 0.5) * length(off) * 0.57;
+		float wide = 0.02 * (close - 0.85 + 0.75 * long_);
+		float crack = wide > 0.0 ? 1.0 - smoothstep(wide * 0.4, wide + uPixel, beside) : 0.0;
+		ground.rgb *= (1.0 - 0.35 * close * close) * (1.0 - 0.7 * crack);
+		ground.a *= 1.0 - crack;
+		ember = crack * smoothstep(0.85, 1.0, close) * 0.12;
 	}
 	normal = uBasis * turn(normal, -uTurn);
 	// A patch that doesn't glow is open water: flat, and it shines.
@@ -550,6 +658,7 @@ void main() {
 		lit += uGlow * texture(uColorMap, spot, 5.0).a * 0.3 * (1.0 - ground.a);
 	}
 	lit += uPatchColor * locked * uPatches.w * 1.5;
+	lit += uEmbers * ember;
 	lit += uHeat * (0.04 + 5.0 * pow(dot(ground.rgb * ground.rgb, vec3(0.33)), 1.5)) * (0.45 + 0.55 * round.z);
 	float day = sun * shadow * max(uSunColor.r, max(uSunColor.g, uSunColor.b));
 	float night = 1.0 - smoothstep(0.02, 0.3, day);
@@ -597,7 +706,9 @@ void main() {
 		tint = mix(vec3(0.7, 0.78, 1.0), tint / max(max(tint.r, max(tint.g, tint.b)), 0.02), 0.75);
 		lit += tint * step(1.0 - 0.004 * uLightning, strike) * exp(-dot(off, off) * 16.0) * night;
 	}
-	color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0) * inside;
+	color = vec4(pow(min(lit, 1.0), vec3(1.0 / 2.2)), 1.0);
+	if (gap > 0.0) color = mix(color, throughGap(spot, round.z * 2.0), gap);
+	color *= inside;
 }`;
 
 /** Plumes thrown up from vents on the ground, which show best where they rise past the planet's edge. */
@@ -709,8 +820,10 @@ uniform float uSunset;
 uniform vec3 uAurora;
 uniform float uTime;
 out vec4 color;
+uniform float uTurn;
 ${VIEW}
 ${DETAIL}
+${WOUND}
 ${CLOUDS}
 const float CLOUD_HEIGHT = 1.012;
 
@@ -725,6 +838,7 @@ void main() {
 		float low = cloudsAt(top);
 		float high = highCloudAt(top);
 		float density = 1.0 - (1.0 - low) * (1.0 - high);
+		if (uWound.w > 0.0) density *= smoothstep(-0.02, 0.12, woundAt(turn(top * uBasis, uTurn)));
 		// Thicker cloud on the sunward side throws shade, which gives the tops some depth.
 		float ahead = cloudsAt(normalize(top + uSun * 0.035));
 		float facing = dot(top, uSun);
@@ -756,6 +870,7 @@ void main() {
 	float depth = r < 1.0 ? 0.07 + 0.93 * pow(1.0 - z, 2.4) : pow(max(1.0 - above, 0.0), 2.6);
 	float day = smoothstep(-0.3, 0.55, facing) * light;
 	float alpha = clamp(uHaze * depth * day, 0.0, 1.0);
+	if (uWound.w > 0.0) alpha *= smoothstep(-0.25, 0.1, woundAt(turn(normal * uBasis, uTurn)));
 	vec3 air = mix(vec3(0.75, 0.3, 0.14), uAir, smoothstep(-0.25, 0.3 + 0.5 * uSunset, facing)) * tint;
 	color = vec4(pow(air, vec3(1.0 / 2.2)), 1.0) * alpha + color * (1.0 - alpha);
 	if (r < 1.0 && uAurora.r + uAurora.g + uAurora.b > 0.0) {

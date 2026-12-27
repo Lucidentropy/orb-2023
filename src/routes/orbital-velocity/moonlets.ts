@@ -3,6 +3,7 @@ import { seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import type { LinearColor, Planet } from '$lib/types/orbitalVelocity';
 import { ROCK_FRAGMENT, ROCK_UNIFORMS, ROCK_VERTEX, setRotation } from './asteroidRenderer';
 import { asteroidSteps, type AsteroidMesh } from './asteroids';
+import { fragmentsOf, spun, type Fragment } from './brokenPlanet';
 import { compileInBackground } from './compileProgram';
 import { patchesFor } from './crop';
 import { colorLeft, type Sunlight } from './lighting';
@@ -24,15 +25,8 @@ interface Shape {
 	count: number;
 }
 
-/** One rock or piece of wreckage. Distances are in planet radii. */
-interface Moonlet {
-	distance: number;
-	/** Where on its path it is when the clock is at 0, and how fast it goes around. */
-	start: number;
-	speed: number;
-	/** How far its path leans out of the plane, and around which direction in it. */
-	lean: number;
-	node: number;
+/** One rock or piece of wreckage. Sizes are in planet radii. */
+interface Tumbling {
 	radius: number;
 	shape: number;
 	axis: Vec3;
@@ -40,6 +34,30 @@ interface Moonlet {
 	phase: number;
 	color: LinearColor;
 }
+
+/** One that circles the planet. */
+interface Moonlet extends Tumbling {
+	distance: number;
+	/** Where on its path it is when the clock is at 0, and how fast it goes around. */
+	start: number;
+	speed: number;
+	/** How far its path leans out of the plane, and around which direction in it. */
+	lean: number;
+	node: number;
+}
+
+/** One that floats by the gap in a broken planet and turns with it. */
+type Floating = Tumbling & Fragment;
+
+interface Made {
+	moonlets: Planet['moonlets'];
+	features: Planet['features'];
+	circling: Moonlet[];
+	floating: Floating[];
+}
+
+export const hasRocks = ({ moonlets, features }: Planet): boolean =>
+	!!moonlets || !!(features?.broken && features.debris);
 
 function direction(random: Random): Vec3 {
 	const z = random() * 2 - 1;
@@ -131,6 +149,17 @@ function scatter({ moonlets }: Planet): Moonlet[] {
 	});
 }
 
+function floatingBy(planet: Planet): Floating[] {
+	const random = seededRandom((planet.features?.seed ?? 0) * 3331 + 7);
+	return fragmentsOf(planet).map((fragment) => ({
+		...fragment,
+		shape: Math.floor(random() * ROCK_SHAPES),
+		axis: direction(random),
+		spin: (0.04 + random() * 0.25) * (random() < 0.5 ? -1 : 1),
+		phase: random() * FULL_TURN
+	}));
+}
+
 function smoothstep(from: number, to: number, value: number): number {
 	const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
 	return t * t * (3 - 2 * t);
@@ -142,7 +171,7 @@ export class MoonletRenderer {
 	private uniforms = {} as Record<(typeof ROCK_UNIFORMS)[number], WebGLUniformLocation | null>;
 	private shapes: Shape[] = [];
 	private rotation = new Float32Array(9);
-	private made = new WeakMap<Planet, { settings: Planet['moonlets']; list: Moonlet[] }>();
+	private made = new WeakMap<Planet, Made>();
 	private started = false;
 	private ready = false;
 	private disposed = false;
@@ -191,12 +220,13 @@ export class MoonletRenderer {
 		this.ready = true;
 	}
 
-	private listFor(planet: Planet): Moonlet[] {
+	private rocksOf(planet: Planet): Made {
+		const { moonlets, features } = planet;
 		const made = this.made.get(planet);
-		if (made?.settings === planet.moonlets) return made.list;
-		const list = scatter(planet);
-		this.made.set(planet, { settings: planet.moonlets, list });
-		return list;
+		if (made && made.moonlets === moonlets && made.features === features) return made;
+		const next = { moonlets, features, circling: scatter(planet), floating: floatingBy(planet) };
+		this.made.set(planet, next);
+		return next;
 	}
 
 	/**
@@ -213,12 +243,12 @@ export class MoonletRenderer {
 		front: boolean,
 		pause: Pause
 	): void {
-		const { moonlets } = planet;
-		if (!moonlets) return;
+		if (!hasRocks(planet)) return;
 		if (!this.ready) return void this.start(pause);
 		const { stage, uniforms } = this;
 		const { gl } = stage;
-		const axis = circlingAxis(planet, axisBasis(planet.axis, planet.turn));
+		const basis = axisBasis(planet.axis, planet.turn);
+		const axis = circlingAxis(planet, basis);
 		const across = Math.hypot(axis[0], axis[1]);
 		const side = across > 0.001 ? [axis[1] / across, -axis[0] / across, 0] : [1, 0, 0];
 		const other = [
@@ -232,11 +262,26 @@ export class MoonletRenderer {
 		const scale = stage.width / w;
 		const [cx, cy] = [planet.x - x, y - planet.y];
 
-		const shown: { one: Moonlet; at: Vec3; radius: number; lit: number }[] = [];
+		const shown: { one: Tumbling; at: Vec3; radius: number; lit: number }[] = [];
 		const circles: [number, number, number][] = [];
-		for (const one of this.listFor(planet)) {
+		let farthest = 1;
+		const add = (one: Tumbling, at: Vec3) => {
 			const radius = one.radius * planet.radius;
-			if (radius * scale * 2 < SMALLEST) continue;
+			if (at[2] >= 0 !== front || radius * scale * 2 < SMALLEST) return;
+			// Wholly behind the planet, unless it has a gap to see through.
+			const hidden = !planet.features?.broken && Math.hypot(at[0], at[1]) + one.radius < 1;
+			if (!front && hidden) return;
+			const [px, py] = [cx + at[0] * planet.radius, cy + at[1] * planet.radius];
+			if (Math.abs(px) > w / 2 + radius || Math.abs(py) > h / 2 + radius) return;
+			// The planet's own shadow, as on its rings.
+			const along = at[0] * sun.from[0] + at[1] * sun.from[1] + at[2] * sun.from[2];
+			const off = Math.hypot(...at.map((part, i) => part - sun.from[i] * along));
+			farthest = Math.max(farthest, Math.abs(at[2]));
+			shown.push({ one, at, radius, lit: along < 0 ? smoothstep(0.96, 1.03, off) : 1 });
+			circles.push([(px + w / 2) * scale, (h / 2 - py) * scale, radius * scale]);
+		};
+		const { circling, floating } = this.rocksOf(planet);
+		for (const one of circling) {
 			const angle = (one.start + one.speed * seconds) % FULL_TURN;
 			const [c, s] = [Math.cos(angle), Math.sin(angle) * Math.cos(one.lean)];
 			const [nc, ns] = [Math.cos(one.node), Math.sin(one.node)];
@@ -244,17 +289,12 @@ export class MoonletRenderer {
 			const at = [0, 1, 2].map(
 				(i) => (side[i] * flat[0] + other[i] * flat[1] + axis[i] * flat[2]) * one.distance
 			) as Vec3;
-			if (at[2] >= 0 !== front) continue;
-			const reach = one.radius;
-			// Wholly behind the planet.
-			if (!front && Math.hypot(at[0], at[1]) + reach < 1) continue;
-			const [px, py] = [cx + at[0] * planet.radius, cy + at[1] * planet.radius];
-			if (Math.abs(px) > w / 2 + radius || Math.abs(py) > h / 2 + radius) continue;
-			// The planet's own shadow, as on its rings.
-			const along = at[0] * sun.from[0] + at[1] * sun.from[1] + at[2] * sun.from[2];
-			const off = Math.hypot(...at.map((part, i) => part - sun.from[i] * along));
-			shown.push({ one, at, radius, lit: along < 0 ? smoothstep(0.96, 1.03, off) : 1 });
-			circles.push([(px + w / 2) * scale, (h / 2 - py) * scale, radius * scale]);
+			add(one, at);
+		}
+		for (const one of floating) {
+			const swayed = one.sway * Math.sin((seconds * one.spin) / 4 + one.phase);
+			const [px, py, pz] = spun(one.place, ((planet.spin * seconds) % FULL_TURN) + swayed);
+			add(one, [0, 1, 2].map((i) => basis[i] * px + basis[3 + i] * py + basis[6 + i] * pz) as Vec3);
 		}
 		if (!shown.length) return;
 
@@ -275,7 +315,7 @@ export class MoonletRenderer {
 				gl.uniform2f(uniforms.uCenter, cx + at[0] * planet.radius, cy + at[1] * planet.radius);
 				gl.uniform1f(uniforms.uRadius, radius);
 				// Nearer ones cover those further away.
-				gl.uniform1f(uniforms.uLayer, (-at[2] / moonlets.outer) * 0.6);
+				gl.uniform1f(uniforms.uLayer, (-at[2] / farthest) * 0.6);
 				gl.uniform3fv(uniforms.uColor, one.color);
 				gl.uniform3f(uniforms.uSunColor, light[0] * lit, light[1] * lit, light[2] * lit);
 				gl.bindVertexArray(shape.vao);

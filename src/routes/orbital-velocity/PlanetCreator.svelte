@@ -3,9 +3,11 @@
 	import { onMount } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { afterPaint } from '$lib/client/afterPaint';
+	import { PLANET_STYLES } from '$lib/data/orbitalVelocity/addedObjects';
 	import { SURFACE_TYPES, type SurfaceType } from '$lib/data/orbitalVelocity/lookTuning';
 	import { AXIS_CONTROL, OBJECT_FIELDS } from '$lib/data/orbitalVelocity/objectTuning';
 	import { PHENOMENA, startingPhenomenon } from '$lib/data/orbitalVelocity/phenomena';
+	import { EVERY_LOOK } from '$lib/data/orbitalVelocity/planets';
 	import { STARTING_SKY } from '$lib/data/orbitalVelocity/skyTuning';
 	import { PHENOMENON_SIZES } from '$lib/data/orbitalVelocity/spaceObjects';
 	import { randomSky } from '$lib/data/orbitalVelocity/systems/generate';
@@ -25,11 +27,13 @@
 		SystemLight,
 		SystemSky
 	} from '$lib/types/orbitalVelocity';
+	import { gapTurn } from './brokenPlanet';
 	import {
 		creationOf,
 		newPhenomenonSeed,
 		phenomenonFor,
 		planetFor,
+		randomBroken,
 		randomEffects,
 		randomLight,
 		randomPhenomenonColors,
@@ -102,6 +106,7 @@
 		PhenomenonId,
 		(typeof PHENOMENA)[PhenomenonId]
 	][];
+	const BROKEN_STYLE = 'shatteredWorld';
 	const isPhenomenon = (type: string): type is PhenomenonId => Object.hasOwn(PHENOMENA, type);
 
 	let object: Creation;
@@ -127,7 +132,13 @@
 	const types = $derived<[string, string][]>(
 		kind === 'phenomenon'
 			? PHENOMENON_TYPES.map(([id, { name }]) => [id, name])
-			: PLANET_TYPES.map(({ type, name }) => [type, name])
+			: [
+					...PLANET_TYPES.map(({ type, name }): [string, string] => [type, name]),
+					[BROKEN_STYLE, PLANET_STYLES[BROKEN_STYLE]]
+				]
+	);
+	const pickedType = $derived(
+		kind === 'planet' && now?.look.features?.broken ? BROKEN_STYLE : type
 	);
 	const lastSeeds: Partial<Record<Kind, string>> = {};
 	const firstPhenomenon = $derived(
@@ -228,6 +239,7 @@
 		clearTimeout(seedTimer);
 		object = next;
 		pose = restingPose(next.axis);
+		if (next.kind === 'planet') pose.turn = gapTurn(next, Date.now() / 1000);
 		touchedAt = performance.now();
 		if (tab !== 'system') tab = kind;
 		view?.show(next);
@@ -269,19 +281,26 @@
 		});
 	}
 
+	function showBroken() {
+		const seed = seedOf(EVERY_LOOK[BROKEN_STYLE].surface.type);
+		showPlanet(seed, { ...settingsOf(planetFor(seed)), look: randomBroken() });
+	}
+
 	function pickType(wanted: string) {
 		if (isPhenomenon(wanted)) return showPhenomenon(startingPhenomenon(wanted));
 		keepType = true;
+		if (wanted === BROKEN_STYLE) return showBroken();
 		showPlanet(seedOf(wanted as SurfaceType));
 	}
 
 	function stepType(by: number) {
-		const at = types.findIndex(([id]) => id === type);
+		const at = types.findIndex(([id]) => id === pickedType);
 		once(() => pickType(types[(at + by + types.length) % types.length][0]));
 	}
 
 	function newSeed() {
 		if (kind === 'phenomenon') seedPhenomenon(newPhenomenonSeed());
+		else if (keepType && pickedType === BROKEN_STYLE) showBroken();
 		else
 			showPlanet(
 				keepType && now && kind === 'planet' ? seedOf(now.look.surface.type) : newSeedOf(kind)
@@ -297,6 +316,7 @@
 			tunePhenomenon(
 				withSeed(randomPhenomenonColors(randomPhenomenonEffects(phenomenon)), newPhenomenonSeed())
 			);
+		else if (pickedType === BROKEN_STYLE) showBroken();
 		else if (now) showPlanet(seedOf(now.look.surface.type));
 	}
 
@@ -649,7 +669,7 @@
 						<select
 							id="creator-type"
 							class="game-field min-w-0 flex-1"
-							value={type}
+							value={pickedType}
 							onchange={(e) => {
 								const { value } = e.currentTarget;
 								once(() => pickType(value));
