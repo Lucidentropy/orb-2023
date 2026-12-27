@@ -20,7 +20,7 @@ function readRequest(event: Pick<RequestEvent, 'locals' | 'url'>) {
 export const load = (event) => {
 	event.setHeaders({
 		'cache-control': 'no-store',
-		'referrer-policy': 'no-referrer',
+		'referrer-policy': 'same-origin',
 		'x-frame-options': 'DENY',
 		'content-security-policy': "frame-ancestors 'none'"
 	});
