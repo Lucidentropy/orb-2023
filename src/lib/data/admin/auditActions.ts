@@ -13,6 +13,7 @@ export const AUDIT_ACTIONS = {
 	recovery_codes_new: 'Made new recovery codes',
 	provider_linked: 'Linked a sign-in',
 	provider_unlinked: 'Unlinked a sign-in',
+	claude_connected: 'Connected Claude',
 	account_deleted: 'Deleted their account',
 	admin_role_changed: 'Changed role',
 	admin_flag_changed: 'Changed a flag',

@@ -11,6 +11,8 @@ const config = {
 	preprocess: vitePreprocess(),
 	kit: {
 		adapter: adapter(),
+		// isCrossSiteForm in src/lib/server/crossSite.ts checks this instead.
+		csrf: { trustedOrigins: ['*'] },
 		// Pages are matched on the server, so the browser's code doesn't list hidden ones.
 		router: { resolution: 'server' },
 		alias: {

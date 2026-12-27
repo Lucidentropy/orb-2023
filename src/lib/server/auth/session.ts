@@ -103,6 +103,7 @@ export async function listUserSessions(userId: string): Promise<Session[]> {
 
 export async function deleteExpiredSessions(): Promise<{ sessions: number; emailTokens: number }> {
 	await sql`DELETE FROM auth_flows WHERE expires_at <= now()`;
+	await sql`DELETE FROM connector_grants WHERE expires_at <= now()`;
 	const sessions = await sql`DELETE FROM sessions WHERE expires_at <= now()`;
 	const emailTokens = await sql`DELETE FROM email_tokens WHERE expires_at <= now()`;
 	return { sessions: sessions.count, emailTokens: emailTokens.count };

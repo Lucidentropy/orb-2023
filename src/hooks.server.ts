@@ -10,6 +10,7 @@ import { startCachePurgeSchedule } from '$lib/server/cacheHandler';
 import { isAdminPath, isLocalOnlyPath, isLocalRequest, isLocalhostRequest, isOwner, isOwnerPath, pathPermission } from '$lib/server/adminAccess';
 import { SANDBOX_PATH } from '$lib/data/orbitalVelocity/screens';
 import { UUID } from '$lib/server/inputs';
+import { isCrossSiteForm } from '$lib/server/crossSite';
 import { notFound } from '$lib/server/notFound';
 import { can } from '$lib/types/auth';
 import { runMigrations } from '$lib/server/migrate';
@@ -43,6 +44,7 @@ export const init: ServerInit = async () => {
 };
 
 export const handle: Handle = async ({ event, resolve }) => {
+    if (isCrossSiteForm(event.request, event.url)) return new Response('Cross-site form submissions are forbidden', { status: 403 });
     // Old PHP-era links: /about.php -> /about, /index.php -> /, query string kept.
     const { pathname, search } = event.url;
     if (pathname.endsWith('.php') && !/^\/forums(?:\/|$)/.test(pathname)) {
