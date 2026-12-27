@@ -3,7 +3,8 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { profileGames } from '$lib/data/members/games';
-	import { ASSIGNABLE_ROLES, FLAG_NAMES, FLAGS, type Flag } from '$lib/types/auth';
+	import { ASSIGNABLE_ROLES, FLAG_NAMES, FLAGS } from '$lib/types/auth';
+	import UserFlagInput from '$lib/components/admin/UserFlagInput.svelte';
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import AuditTable from '$lib/components/admin/AuditTable.svelte';
 	import type { AdminUserDetail, AuditEntry } from '$lib/types/admin';
@@ -42,12 +43,6 @@
 
 	const readOnly = $derived(!canManageAdmin());
 
-	function flagValue(flag: Flag): 'on' | 'off' | 'unset' {
-		const value = account.flags[flag];
-		return value === undefined ? 'unset' : value ? 'on' : 'off';
-	}
-
-	const submit = (event: Event) => (event.currentTarget as HTMLInputElement).form?.requestSubmit();
 </script>
 
 
@@ -167,26 +162,11 @@
 								{@const info = FLAGS[flag]}
 								<li>
 									<form method="POST" action="?/flag" use:enhance={keep} class="flex flex-wrap items-center justify-between gap-3">
-										<input type="hidden" name="flag" value={flag} />
 										<div class="min-w-0 flex-1">
 											<p class="m-0 text-sm text-white">{info.label} <span class="text-xs text-orb-subtle">{flag}</span></p>
 											<p class="m-0 text-sm text-orb-muted">{info.description}</p>
 										</div>
-										<fieldset disabled={readOnly} class="contents">
-											{#if 'states' in info}
-												<select name="value" class="field-input w-44" aria-label={info.label} value={flagValue(flag)} onchange={submit}>
-													<option value="unset">{info.states.unset}</option>
-													<option value="on">{info.states.on}</option>
-													<option value="off">{info.states.off}</option>
-												</select>
-											{:else}
-												<input type="hidden" name="value" value={flagValue(flag) === 'on' ? 'unset' : 'on'} />
-												<label class="check">
-													<input type="checkbox" role="switch" class="switch-input" aria-label={info.label} checked={flagValue(flag) === 'on'} onchange={submit} />
-													{flagValue(flag) === 'on' ? 'On' : 'Off'}
-												</label>
-											{/if}
-										</fieldset>
+										<UserFlagInput {flag} value={account.flags[flag]} />
 									</form>
 								</li>
 							{/each}

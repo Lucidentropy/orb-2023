@@ -1,6 +1,6 @@
 <PageMeta
 	title="Orbital Velocity"
-	description="Issue reports sent in from Orbital Velocity."
+	description="Manage Orbital Velocity access and review issue reports from the game."
 	noindex
 />
 
@@ -10,6 +10,7 @@
 	import { bug, caretDown, check } from 'svelte-awesome/icons';
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
+	import ActivateUsers from './ActivateUsers.svelte';
 	import {
 		ISSUE_AREAS,
 		ISSUE_HAPPENS,
@@ -111,7 +112,9 @@
 	<p class="m-0 text-xs break-words text-orb-subtle">{contextOf(report)}</p>
 {/snippet}
 
-<div class="flex flex-col gap-6">
+<ActivateUsers {data} />
+
+<div class="admin-section-wide">
 	<AdminSectionTitle
 		icon={bug}
 		title="Issue reports"
