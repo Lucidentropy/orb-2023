@@ -14,6 +14,7 @@ import { DEFAULT_LIGHT } from './lighting';
 import { PHENOMENA, placePhenomenon } from './phenomena';
 import { EVERY_LOOK, placePlanet } from './planets';
 import { placeStation, STATIONS } from './stations';
+import { relicOf, RELICS } from './relics';
 import { savedClasses } from './systemClasses';
 import { SYSTEMS } from './systems';
 import { HOME_SYSTEM } from './systems/home';
@@ -218,7 +219,11 @@ const STATION_NAMES: Record<StationClassId, string> = {
 	refinery: 'Refinery',
 	starbase: 'Starbase',
 	drydock: 'Drydock',
-	gate: 'Gate'
+	gate: 'Gate',
+	'voyager-1': RELICS['voyager-1'].name,
+	'voyager-2': RELICS['voyager-2'].name,
+	'voyager-3': RELICS['voyager-3'].name,
+	orbiter: RELICS.orbiter.name
 };
 
 /** Sizes that show each one well. Jets and tails are shorter than in the game, or they'd go far out of view. */
@@ -403,10 +408,14 @@ function asteroids(): SpaceObject[] {
 
 /**
  * One of everything there is in space, side by side from small to large within each group, in a system
- * made only to show them. The line goes from 0 to `length`, and `middle` is where each object is on it.
+ * made only to show them. Relics are left out unless asked for, as players find those on their own. The
+ * line goes from 0 to `length`, and `middle` is where each object is on it.
  */
-export function objectLine(withAsteroids: boolean) {
-	const groups = [planets(), stations(), phenomena(), withAsteroids ? asteroids() : []];
+export function objectLine(withAsteroids: boolean, withRelics = false) {
+	const known = stations().filter(
+		({ shown }) => withRelics || !('kind' in shown && relicOf(shown))
+	);
+	const groups = [planets(), known, phenomena(), withAsteroids ? asteroids() : []];
 	let length = GAP;
 	const slots = groups
 		.flatMap((group) => group.sort((a, b) => a.width - b.width))

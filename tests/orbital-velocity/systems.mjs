@@ -18,13 +18,37 @@ const { randomLook } = await logic('randomLook');
 const { seededRandom } = await logic('random');
 const { randomPlanet } = await page('menuPlanet.ts');
 const { buildShipMesh, SHIP_FLOATS, DETAIL_LEVELS } = await page('modelMesh.ts');
-const { STATIONS, startingStationLook } = await data('stations');
+const { STATIONS, placeStation, startingStationLook } = await data('stations');
 const { buildStationMesh, meshReach, STATION_LAYOUT, STATION_PIXELS } =
 	await page('stationMesh.ts');
+const { isNoticed, RELIC_NOTICED, relicOf, RELICS } = await data('relics');
+const { objectLine } = await data('spaceObjects');
+const { codexSections } = await data('codex');
 const { WHALE, WHALE_WINDOW, visitIn, whaleIn, whaleAt } = await data('whale');
 const { ANOMALIES, ANOMALY_HOURS, rollAnomaly, anomalyNear } = await data('anomalies');
 
 describe('System map and generation', () => {
+	test('relics only show up from close by, and never in what players can look up', () => {
+		for (const id of Object.keys(RELICS)) {
+			const relic = placeStation(id, { id: `test-${id}`, name: RELICS[id].name, x: 5000, y: 0 });
+			assert.equal(relicOf(relic), RELICS[id]);
+			assert.ok(!relic.landable && RELICS[id].asks.length);
+			assert.ok(!isNoticed(relic, { x: 5000 - RELIC_NOTICED - 1, y: 0 }));
+			assert.ok(isNoticed(relic, { x: 5000 - RELIC_NOTICED + 1, y: 0 }));
+			assert.ok(!objectLine(false).slots.some((slot) => slot.id === id));
+			assert.ok(objectLine(false, true).slots.some((slot) => slot.id === id));
+			const home = findSystem('home');
+			home.objects.push(relic);
+			try {
+				const named = (admin) => JSON.stringify(codexSections(admin)).includes(relic.name);
+				assert.ok(!named(false) && named(true), id);
+			} finally {
+				home.objects.pop();
+			}
+		}
+		assert.ok(isNoticed(findSystem('home').objects[0], { x: 1e6, y: 0 }));
+	});
+
 	test('system IDs and local object IDs are unique, and links, gates and orbit parents resolve', () => {
 		assert.equal(new Set(SYSTEMS.map((s) => s.id)).size, SYSTEMS.length);
 		for (const system of SYSTEMS) {

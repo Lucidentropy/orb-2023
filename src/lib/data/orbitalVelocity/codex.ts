@@ -23,6 +23,7 @@ import { classLabel, classRange, classTag, SIZE_CLASSES, sizeClassOf } from './s
 import { outfitClass } from './systemClasses';
 import { CARGO_GROUPS, specialtyTons } from './cargoGroups';
 import { OUTFIT_GROUPS, WEAPON_GROUPS, MOUNTS, OUTFITS } from './outfits';
+import { relicOf } from './relics';
 import { PHENOMENA } from './phenomena';
 import { escortsOf, SHIPS } from './ships';
 import { RARITIES, type RarityId } from './rarities';
@@ -223,12 +224,16 @@ function company(id: ShipClassId): [string, string][] {
 	];
 }
 
-/** Everything in the game, read from its data each time, so new things show up on their own. `admin` adds special ships and their pilots. */
+/** Everything in the game, read from its data each time, so new things show up on their own. `admin` adds special ships, their pilots and relics. */
 export function codexSections(admin = false): CodexSection[] {
 	const ships = Object.values(SHIPS)
 		.filter(({ special }) => admin || !special)
 		.sort((a, b) => a.tier - b.tier || a.specs.price - b.specs.price);
-	const places = SYSTEMS.flatMap((system) => system.objects.map((object) => ({ system, object })));
+	const listedIn = (objects: SystemObject[]) =>
+		objects.filter((object) => admin || !relicOf(object));
+	const places = SYSTEMS.flatMap((system) =>
+		listedIn(system.objects).map((object) => ({ system, object }))
+	);
 	return [
 		{
 			id: 'ships',
@@ -385,7 +390,7 @@ export function codexSections(admin = false): CodexSection[] {
 					[
 						'Places',
 						listed(
-							objects.map((object) => object.name),
+							listedIn(objects).map((object) => object.name),
 							'None'
 						)
 					],

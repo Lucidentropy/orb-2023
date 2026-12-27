@@ -3842,6 +3842,403 @@ const GATE = model({
 	]
 });
 
+const DRIFTING: StationMove = { kind: 'turn', at: MIDDLE, axis: [0.3, 1, 0.45], speed: 0.07 };
+
+const BLACK_FOIL: LinearColor = [0.1, 0.1, 0.105];
+const GOLD: LinearColor = [0.85, 0.5, 0.09];
+const SILVER: LinearColor = [0.62, 0.63, 0.64];
+const BRASS: LinearColor = [0.44, 0.33, 0.12];
+
+const toward = (from: Vec3, to: Vec3): Vec3 => {
+	const [dx, dy, dz] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+	return [Math.atan2(Math.hypot(dx, dz), dy), Math.atan2(dx, dz), 0];
+};
+
+const voyager = (extra: StationPart[] = []) =>
+	model({
+		colors: { ...colors([0.85, 0.5, 0.09], WARM_WINDOWS), hull: [0.66, 0.66, 0.63] },
+		wear: 0.35,
+		detail: 40,
+		counts: {},
+		parts: () => {
+			const mast: [Vec3, Vec3] = [
+				[0.06, -0.08, 0.08],
+				[0.34, -0.72, 0.62]
+			];
+			const along = (share: number): Vec3 =>
+				mast[0].map((from, i) => from + (mast[1][i] - from) * share) as Vec3;
+			const lying: Vec3 = [0, 0, QUARTER];
+			return moving(
+				[
+					lathe(
+						[
+							[0, 0],
+							[0.13, 0.012],
+							[0.26, 0.052],
+							[0.38, 0.12],
+							[0.374, 0.128],
+							[0.255, 0.064],
+							[0.13, 0.024],
+							[0, 0.012]
+						],
+						{ color: HULL, smooth: true, skin: 'bare', at: [0, 0.08, 0] }
+					),
+					lathe(hoop(0.384, 0.012, 0.012, 0.203, 0.002), { color: SILVER, skin: 'bare' }),
+					lathe(
+						[
+							[0.055, 0.08],
+							[0.045, 0.15],
+							[0.028, 0.22],
+							[0, 0.22]
+						],
+						{ color: SILVER, skin: 'bare' }
+					),
+					lathe(tube(0.055, 0.315, 0.335, 0.006), { color: HULL, skin: 'bare' }),
+					...[0.1, 0.433, 0.767].map((share) =>
+						pipe(
+							around(share * TAU, 0.27, 0.14),
+							around(share * TAU, 0.045, 0.325),
+							0.014,
+							SILVER,
+							{ skin: 'bare' }
+						)
+					),
+					lathe(tube(0.185, -0.055, 0.06, 0.012), {
+						color: BLACK_FOIL,
+						sides: 10,
+						skin: 'blanket'
+					}),
+					block([0.178, 0.002, 0], [0.012, 0.07, 0.07], {
+						color: SILVER,
+						around: 5,
+						skin: 'ribbed'
+					}),
+					lathe(ball(0.085, -0.075), { color: SILVER, smooth: true, skin: 'bare' }),
+					lathe(hoop(0.13, 0.016, 0.02, -0.15, 0.004), { color: PANEL, skin: 'bare' }),
+					...[0, 0.25, 0.5, 0.75].map((share) =>
+						pipe(around(share * TAU, 0.15, -0.05), around(share * TAU, 0.12, -0.15), 0.014, SILVER)
+					),
+					lathe(tube(0.075, 0, 0.012, 0.003), {
+						color: GOLD,
+						gloss: 0.3,
+						skin: 'bare',
+						at: around(TAU * 0.75, 0.178, 0.003),
+						turn: outward(TAU * 0.75)
+					}),
+					lathe(tube(0.024, 0.01, 0.017, 0.002), {
+						color: [0.55, 0.3, 0.05],
+						skin: 'bare',
+						at: around(TAU * 0.75, 0.178, 0.003),
+						turn: outward(TAU * 0.75)
+					}),
+					pipe([-0.16, 0, 0], [-0.46, -0.03, 0], 0.024, SILVER, { skin: 'bare' }),
+					pipe([-0.14, -0.05, 0.05], [-0.42, -0.035, 0.01], 0.014, SILVER),
+					...[0, 1, 2].flatMap((i): StationPart[] => {
+						const x = -0.5 - i * 0.15;
+						return [
+							lathe(tube(0.042, -0.064, 0.064, 0.01), {
+								color: [0.2, 0.2, 0.21],
+								skin: 'ribbed',
+								at: [x, -0.03, 0],
+								turn: lying
+							}),
+							...[-0.05, 0, 0.05].map((y) =>
+								lathe(hoop(0.056, 0.02, 0.01, y, 0.002), {
+									color: SILVER,
+									skin: 'bare',
+									at: [x, -0.03, 0],
+									turn: lying
+								})
+							)
+						];
+					}),
+					truss([0.4, 0, 0], [0.48, 0.05, 8], SILVER, lying),
+					block([0.42, 0.045, 0], [0.09, 0.05, 0.07], { color: BLACK_FOIL, skin: 'blanket' }),
+					block([0.53, 0.04, 0.01], [0.06, 0.045, 0.05], { color: GOLD, skin: 'blanket' }),
+					block([0.69, 0, 0], [0.13, 0.1, 0.1], { color: BLACK_FOIL, skin: 'blanket' }),
+					lathe(tube(0.034, -0.02, 0.2, 0.006), { color: HULL, skin: 'bare', at: [0.72, 0, 0.06] }),
+					lathe(tube(0.022, 0.198, 0.204, 0.001), { color: DARK, gloss: 0.8, at: [0.72, 0, 0.06] }),
+					lathe(tube(0.024, 0, 0.13, 0.005), { color: HULL, skin: 'bare', at: [0.65, 0, 0.055] }),
+					lathe(scaled(BOWL, 0.055), { color: GOLD, skin: 'bare', at: [0.7, 0.05, -0.04] }),
+					block([0.8, 0.0, 0], [0.07, 0.06, 0.06], { color: SILVER, skin: 'bare' }),
+					truss(along(0.5), [Math.hypot(0.28, 0.64, 0.54), 0.034, 18], BRASS, toward(...mast)),
+					block(along(0.55), [0.05, 0.05, 0.05], { color: BLACK_FOIL, skin: 'blanket' }),
+					block(along(1), [0.05, 0.05, 0.05], { color: HULL, skin: 'bare' }),
+					pipe([-0.05, -0.05, -0.1], [-0.5, -0.5, -0.58], 0.013, SILVER, { skin: 'bare' }),
+					pipe([0.05, -0.05, -0.1], [0.42, -0.62, -0.5], 0.013, SILVER, { skin: 'bare' }),
+					block([0, -0.19, -0.12], [0.16, 0.006, 0.11], { color: HULL, skin: 'bare' }),
+					...extra
+				],
+				DRIFTING
+			);
+		}
+	});
+
+const VOYAGER = voyager();
+
+const VOYAGER_3 = voyager([
+	block([0.21, 0.155, 0.12], [0.17, 0.012, 0.13], {
+		color: [0.5, 0.13, 0.04],
+		skin: 'plates',
+		turn: [0.12, 0, 0.32]
+	}),
+	block([-0.19, 0.15, -0.14], [0.1, 0.012, 0.1], {
+		color: [0.05, 0.24, 0.3],
+		skin: 'plates',
+		turn: [-0.14, 0.3, -0.3]
+	}),
+	lathe(hoop(0.05, 0.012, 0.05, 0, 0.002), {
+		color: YELLOW,
+		skin: 'bare',
+		at: [-0.35, -0.02, 0],
+		turn: [0, 0, QUARTER]
+	}),
+	block([0, -0.02, -0.21], [0.07, 0.05, 0.05], { color: YELLOW, skin: 'bare' }),
+	beacon([0, -0.02, -0.25])
+]);
+
+const LETTERS: Record<string, [number, number, number, number][]> = {
+	U: [
+		[0, 0, 0, 4],
+		[0, 0, 2, 0],
+		[2, 0, 2, 4]
+	],
+	S: [
+		[0, 0, 2, 0],
+		[2, 0, 2, 2],
+		[0, 2, 2, 2],
+		[0, 2, 0, 4],
+		[0, 4, 2, 4]
+	],
+	A: [
+		[0, 0, 0, 4],
+		[0, 4, 2, 4],
+		[2, 0, 2, 4],
+		[0, 2, 2, 2]
+	]
+};
+
+const lettering = (text: string, [x, y, z]: Vec3, size: number): StationPart[] =>
+	[...text].flatMap((letter, i) =>
+		LETTERS[letter].map(([x0, y0, x1, y1]) =>
+			block(
+				[x + (i * 3.1 + (x0 + x1) / 2) * size, y + ((y0 + y1) / 2) * size, z],
+				[(Math.abs(x1 - x0) + 0.55) * size, (Math.abs(y1 - y0) + 0.55) * size, 0.004],
+				{ color: DARK, skin: 'bare' }
+			)
+		)
+	);
+
+const STRIPES: LinearColor[] = [
+	[0.5, 0.03, 0.04],
+	[0.7, 0.7, 0.68]
+];
+
+const flag = ([x, y, z]: Vec3, wide: number): StationPart[] => {
+	const tall = wide * 0.56;
+	return [
+		...Array.from({ length: 7 }, (_, i) =>
+			block([x, y + tall * (0.5 - (i + 0.5) / 7), z], [wide, tall / 7, 0.004], {
+				color: STRIPES[i % 2],
+				skin: 'bare'
+			})
+		),
+		block([x - wide * 0.3, y + tall * 0.214, z + 0.002], [wide * 0.4, tall * 0.571, 0.004], {
+			color: [0.02, 0.04, 0.2],
+			skin: 'bare'
+		})
+	];
+};
+
+const TILES: LinearColor = [0.055, 0.057, 0.063];
+
+const ORBITER = model({
+	colors: { ...colors([0.02, 0.04, 0.2], WARM_WINDOWS), hull: [0.64, 0.64, 0.62] },
+	wear: 0.5,
+	detail: 80,
+	counts: {},
+	parts: () => {
+		const bell = (at: Vec3): StationPart =>
+			lathe(
+				[
+					[0, -0.8],
+					[0.05, -0.85],
+					[0.07, -0.885],
+					[0.078, -0.885],
+					[0.055, -0.8],
+					[0.03, -0.72],
+					[0, -0.72]
+				],
+				{ color: [0.24, 0.22, 0.21], smooth: true, skin: 'bare', at }
+			);
+		const nose = (r: number): Profile => [
+			[r, 0.4],
+			[r, 0.52],
+			[r * 0.93, 0.64],
+			[r * 0.74, 0.76],
+			[r * 0.46, 0.86],
+			[r * 0.2, 0.91],
+			[0, 0.925]
+		];
+		const window = (angle: number, y: number, r: number, size: [number, number], lean: number) =>
+			block([Math.sin(angle) * r, y, Math.cos(angle) * r], [...size, 0.012], {
+				color: [0.015, 0.02, 0.03],
+				gloss: 0.9,
+				turn: [-lean, angle, 0]
+			});
+		return moving(
+			[
+				lathe(hoop(0.15, 0.016, 0.92, -0.04, 0.003), {
+					color: HULL,
+					skin: 'bare',
+					arc: [0.25, 0.75]
+				}),
+				lathe(hoop(0.156, 0.008, 1.2, -0.12, 0.002), {
+					color: TILES,
+					skin: 'plates',
+					arc: [0.36, 0.64]
+				}),
+				lathe(nose(0.15), { color: HULL, smooth: true, skin: 'bare' }),
+				lathe(nose(0.155), { color: TILES, smooth: true, skin: 'plates', arc: [0.33, 0.67] }),
+				lathe(
+					[
+						[0.078, 0.855],
+						[0.036, 0.913],
+						[0, 0.932]
+					],
+					{ color: [0.13, 0.13, 0.135], smooth: true, skin: 'bare' }
+				),
+				lathe(tube(0.152, 0.4, 0.43, 0.004), { color: HULL, skin: 'bare' }),
+				lathe(tube(0.156, -0.76, -0.49, 0.012), { color: HULL, skin: 'bare' }),
+				...[-0.62, -0.21, 0.21, 0.62].map((angle) =>
+					window(angle, 0.665, 0.134, [0.046, 0.055], 0.42)
+				),
+				...[-0.26, 0.26].map((angle) => window(angle, 0.57, 0.148, [0.045, 0.045], 0)),
+				block([0.146, 0.53, -0.02], [0.012, 0.07, 0.07], { color: SILVER, skin: 'bare' }),
+				...[-0.04, 0, 0.04].map((x) =>
+					block([x, 0.785, 0.103], [0.018, 0.026, 0.014], {
+						color: DARK,
+						skin: 'bare',
+						turn: [-0.75, 0, 0]
+					})
+				),
+				lathe(hoop(0.15, 0.008, 0.88, -0.04, 0.002), {
+					color: HULL,
+					skin: 'bare',
+					arc: [0.389, 0.639],
+					at: [0.265, 0, 0.096],
+					mirror: true
+				}),
+				lathe(hoop(0.143, 0.004, 0.82, -0.04, 0.001), {
+					color: SILVER,
+					gloss: 0.3,
+					skin: 'bare',
+					arc: [0.4, 0.625],
+					at: [0.265, 0, 0.096],
+					mirror: true
+				}),
+				block([0, -0.04, -0.075], [0.23, 0.9, 0.02], { color: [0.4, 0.41, 0.4], skin: 'blanket' }),
+				...spread(7, 0.13).map((y) =>
+					lathe(hoop(0.135, 0.014, 0.014, y - 0.04, 0.003), {
+						color: PANEL,
+						skin: 'bare',
+						arc: [0.27, 0.73]
+					})
+				),
+				lathe(tube(0.075, 0.24, 0.41, 0.012), { color: [0.5, 0.5, 0.46], skin: 'blanket' }),
+				lathe(tube(0.045, 0.22, 0.25, 0.006), { color: PANEL, skin: 'bare' }),
+				lathe(tube(0.085, -0.4, -0.16, 0.02), {
+					color: GOLD,
+					skin: 'blanket',
+					at: [0, 0, -0.005]
+				}),
+				lathe(hoop(0.092, 0.012, 0.018, -0.28, 0.003), { color: SILVER, skin: 'bare' }),
+				block([0.05, 0.03, -0.04], [0.07, 0.09, 0.05], { color: WHITE, skin: 'bare' }),
+				block([-0.04, -0.02, -0.045], [0.06, 0.06, 0.04], { color: PANEL, skin: 'bare' }),
+				pipe([-0.135, 0.34, 0.03], [-0.16, 0.02, 0.22], 0.019, HULL, { skin: 'bare' }),
+				pipe([-0.16, 0.02, 0.22], [-0.33, -0.27, 0.3], 0.017, HULL, { skin: 'bare' }),
+				lathe(ball(0.017), { color: DARK, skin: 'bare', at: [-0.135, 0.34, 0.03] }),
+				lathe(ball(0.017), { color: DARK, skin: 'bare', at: [-0.16, 0.02, 0.22] }),
+				lathe(tube(0.016, -0.04, 0.02, 0.003), {
+					color: DARK,
+					skin: 'bare',
+					at: [-0.33, -0.27, 0.3],
+					turn: toward([-0.16, 0.02, 0.22], [-0.33, -0.27, 0.3])
+				}),
+				...(
+					[
+						{ z: -0.108, color: HULL, skin: 'bare' },
+						{ z: -0.127, color: TILES, skin: 'plates' }
+					] as const
+				).flatMap(({ z, color, skin }): StationPart[] => [
+					block([0, -0.38, z], [1.27, 0.56, 0.02], { color, skin, front: [0.34, 1] }),
+					block([0, -0.695, z], [1.27, 0.07, 0.02], { color, skin }),
+					block([0, 0.16, z], [0.432, 0.52, 0.02], { color, skin, front: [0.62, 1] })
+				]),
+				...[-1, 1].flatMap((side): StationPart[] => [
+					pipe(
+						[side * 0.216, -0.1, -0.117],
+						[side * 0.635, -0.66, -0.117],
+						0.036,
+						[0.2, 0.2, 0.21],
+						{
+							skin: 'bare'
+						}
+					),
+					pipe([side * 0.134, 0.42, -0.117], [side * 0.216, -0.1, -0.117], 0.034, TILES, {
+						skin: 'bare'
+					})
+				]),
+				block([0, -0.655, -0.096], [1.24, 0.008, 0.004], { color: DARK, skin: 'bare' }),
+				block([0.4, -0.695, -0.096], [0.008, 0.07, 0.004], {
+					color: DARK,
+					skin: 'bare',
+					mirror: true
+				}),
+				block([0, -0.81, -0.115], [0.27, 0.1, 0.018], { color: TILES, skin: 'plates' }),
+				...flag([-0.38, -0.55, -0.096], 0.15),
+				...lettering('USA', [0.3, -0.59, -0.096], 0.021),
+				block([0, -0.7, 0.32], [0.032, 0.4, 0.32], {
+					color: HULL,
+					skin: 'bare',
+					front: [0.7, 0.55],
+					turn: [QUARTER + 0.3, 0, 0]
+				}),
+				block([0, -0.63, 0.13], [0.04, 0.3, 0.08], {
+					color: HULL,
+					skin: 'bare',
+					front: [0.5, 1]
+				}),
+				lathe(
+					[
+						[0, -0.8],
+						[0.05, -0.79],
+						[0.068, -0.7],
+						[0.06, -0.55],
+						[0.03, -0.44],
+						[0, -0.41]
+					],
+					{ color: HULL, smooth: true, skin: 'bare', at: [0.095, 0, 0.1], mirror: true }
+				),
+				lathe(
+					[
+						[0, -0.83],
+						[0.034, -0.85],
+						[0.038, -0.85],
+						[0.018, -0.78],
+						[0, -0.78]
+					],
+					{ color: [0.24, 0.22, 0.21], skin: 'bare', at: [0.095, 0, 0.1], mirror: true }
+				),
+				bell([0, 0, 0.055]),
+				bell([0.075, 0, -0.05]),
+				bell([-0.075, 0, -0.05])
+			],
+			DRIFTING
+		);
+	}
+});
+
 export const STATION_MODELS: Record<StationClassId, StationModel> = {
 	ring: RING,
 	outpost: OUTPOST,
@@ -3859,5 +4256,9 @@ export const STATION_MODELS: Record<StationClassId, StationModel> = {
 	refinery: REFINERY,
 	starbase: STARBASE,
 	drydock: DRYDOCK,
-	gate: GATE
+	gate: GATE,
+	'voyager-1': VOYAGER,
+	'voyager-2': VOYAGER,
+	'voyager-3': VOYAGER_3,
+	orbiter: ORBITER
 };

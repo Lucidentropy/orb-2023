@@ -786,6 +786,15 @@ Some systems have something adrift that nothing shows until the pilot tracks it 
 - **Server:** `sendSignals` sends the pilot's list as `{ type: 'signals', system, signals }` when they arrive, take off or reconnect. The browser knows the places from the start, so someone could read them from there. Other things to track down, such as beacons, can add to that list and be dealt with in `foundSignal`.
 - **Trying them:** the buttons under Hidden signals on the Sandbox's Scene tab, or `{"do": "signal", "what": "artifact"}`, also `strongbox` or `recorder`. It's put 2500 px from the ship, or closer to the middle at the system's edge. The Sandbox has none otherwise.
 
+## Relics
+
+Four things from old Earth that drift in space for pilots to stumble on: Voyager 1 and 2, a made-up Voyager 3, and the space shuttle Resolute, also made up. They're station classes (`voyager-1`, `voyager-2`, `voyager-3` and `orbiter`), so they're placed, edited and drawn like any station, with models at the end of `stationModels.ts` that roll over slowly. What they say is in `RELICS` (`relics.ts`).
+
+- **Where:** none are in a system yet. Place one with `placeStation`, or with Edit system. They're meant to stay in one place each.
+- **Finding one:** nothing gives them away. A relic is on the radar, the local map, Tab and the target list only while the ship is within `RELIC_NOTICED` px (`isNoticed`), or while it's targeted. The galaxy map and the Space objects screen leave them out, and so does the Codex for anyone but admins. Don't put them in the change log, How to Play or anything else players read.
+- **Hailing one:** Y works as on a port, and brings up a recording with three things to ask about. What's said about the real probes, the space shuttles and HMS Resolute is true, so check it when changing it. Voyager 3 and the Resolute are fiction.
+- **Trying them:** `{"do": "add", "things": [{"kind": "station", "type": "voyager-1"}]}` in the Sandbox, or the station list when adding an object there.
+
 ## The player's escorts
 
 Hired and captured ships that fly with the player. Rules and numbers are in `hiredEscorts.ts` (`ESCORTS`); `escorts.ts` beside it is ship designs and has nothing to do with this.

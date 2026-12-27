@@ -364,7 +364,7 @@ function roomOf(object: SystemObject): { width: number; height: number } {
 	const { radius } = object;
 	if (object.kind === 'station') return { width: radius * 2, height: radius * 2 };
 	if (object.kind === 'phenomenon') {
-		const slot = objectLine(false).slots.find(({ id }) => id === object.phenomenon)!;
+		const slot = objectLine(false, true).slots.find(({ id }) => id === object.phenomenon)!;
 		const scale = radius / slot.shown.radius;
 		return { width: slot.width * scale, height: slot.height * scale };
 	}
@@ -481,7 +481,7 @@ function addOne(scene: SandboxScene, { kind: given, random, ...thing }: Values):
 	}
 	const { type, ...change } = thing;
 	const choice = choiceOf(kind, type);
-	const name = objectLine(false).slots.find((slot) => slot.id === type)!.name;
+	const name = objectLine(false, true).slots.find((slot) => slot.id === type)!.name;
 	let entry: object = newObjectEntry(choice, name, 0, 0);
 	if (random !== undefined) {
 		const planet = placeAdded(id, entry);
@@ -627,7 +627,7 @@ const WRECK: Values = {
 /** Shows one of each kind of planet, station or phenomenon, in place of whatever was there. */
 function test(scene: SandboxScene, what: SandboxTest): void {
 	clear(scene);
-	const { slots } = objectLine(false);
+	const { slots } = objectLine(false, true);
 	const things = slots.flatMap(({ id, group, shown }) =>
 		group !== what || !('kind' in shown)
 			? []

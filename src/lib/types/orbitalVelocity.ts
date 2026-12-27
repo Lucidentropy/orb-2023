@@ -3866,6 +3866,7 @@ export interface StationModel {
 	colors: StationColors;
 	/** Index into `FINISHES`. 0 if left out. */
 	finish?: number;
+	wear?: number;
 	/** Windows per unit of length. Bigger stations need more to look their size. */
 	detail: number;
 	/** Parts that a station can have more or fewer of. */
@@ -3927,7 +3928,10 @@ export type StationClassId =
 	| 'refinery'
 	| 'starbase'
 	| 'drydock'
-	| 'gate';
+	| 'gate'
+	| RelicId;
+
+export type RelicId = 'voyager-1' | 'voyager-2' | 'voyager-3' | 'orbiter';
 
 /** A kind of station, with the settings each one starts from. */
 export interface StationClass

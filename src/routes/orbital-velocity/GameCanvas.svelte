@@ -379,6 +379,7 @@
 	import { browserTrouble } from './browserCheck';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
 	import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
+	import { isNoticed, relicOf } from '$lib/data/orbitalVelocity/relics';
 	import { setRoamers } from '$lib/data/orbitalVelocity/roamers';
 	import { ImpactFlares, showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
@@ -1371,6 +1372,9 @@
 	/** The ships Tab has been through since it last started over. */
 	const tabbed = new Set<string>();
 
+	const noticed = () =>
+		system.objects.filter((object) => object === target || isNoticed(object, eye()));
+
 	/** Goes through the ships from the closest on, then the closest crate, the system's objects, then no target. */
 	function selectNext() {
 		if (port || inHyperspace) return;
@@ -1386,7 +1390,7 @@
 			if (crate) return aimAtCrate(crate);
 		}
 		targetCrate = null;
-		const objects = system.objects.filter(({ untargetable }) => !untargetable);
+		const objects = noticed().filter(({ untargetable }) => !untargetable);
 		aimAt(objects[target ? objects.indexOf(target) + 1 : 0] ?? null);
 	}
 
@@ -3323,6 +3327,10 @@
 			if (condition.derelict) return reply(NO_POWER);
 			return hailPort(target);
 		}
+		if (!targetShip && target && relicOf(target)) {
+			if (condition.derelict) return reply(NO_POWER);
+			return hailRelic(target);
+		}
 		const ship = shown.find(([id]) => id === targetShip)?.[1];
 		if (!targetShip || !ship) return reply('Target a ship first to hail it (Tab)');
 		if (condition.derelict) return reply(NO_POWER);
@@ -3429,12 +3437,12 @@
 		const items: SpaceMenuItem[] = [];
 		if (!port) {
 			items.push({ label: 'Target', action: () => aimAt(object) });
-			if (object.landable && !object.gateway && portFaction(object, system))
+			if (answers(object))
 				items.push({
 					label: 'Hail',
 					action: () => {
 						aimAt(object);
-						hailPort(object);
+						hailTarget();
 					}
 				});
 			if (fliesByClick()) items.push({ label: 'Fly there', action: () => flyTo(object) });
@@ -3555,7 +3563,7 @@
 					pick: () => aimAtShip(id)
 				};
 			});
-		const places = system.objects
+		const places = noticed()
 			.filter(({ untargetable }) => !untargetable)
 			.map((object): TargetEntry => {
 				const job = jobPorts.has(object.id);
@@ -3812,7 +3820,7 @@
 					: { label: 'Hail', icon: RADIAL_ICONS.hail, action: hailTarget }
 			);
 		else if (object) {
-			if (object.landable && !object.gateway && portFaction(object, system))
+			if (answers(object))
 				items.push({ label: 'Hail', icon: RADIAL_ICONS.hail, action: hailTarget });
 			if (object.landable || object.gateway)
 				items.push({
@@ -4637,6 +4645,29 @@
 	function hailPort(place: SystemObject) {
 		if (!portFaction(place, system)) return reply(`Nobody answers from ${place.name}`);
 		hail = portHail(place);
+		releaseKeys();
+		panel = 'hail';
+	}
+
+	const answers = (place: SystemObject) =>
+		!!relicOf(place) || (place.landable && !place.gateway && !!portFaction(place, system));
+
+	function hailRelic(place: SystemObject) {
+		const relic = relicOf(place);
+		if (!relic) return;
+		hail = {
+			id: `relic:${place.id}`,
+			port: place,
+			name: place.name,
+			detail: relic.detail,
+			text: relic.says,
+			options: relic.asks.map(({ label, answer }) => ({
+				label,
+				action: () => {
+					if (hail?.port === place) hail = { ...hail, note: answer };
+				}
+			}))
+		};
 		releaseKeys();
 		panel = 'hail';
 	}
@@ -7218,6 +7249,8 @@
 
 	function kindOf(object: SystemObject): string {
 		if (object.kind === 'phenomenon') return PHENOMENA[object.phenomenon].name;
+		const relic = relicOf(object);
+		if (relic) return relic.kind;
 		if (object.kind === 'station') return object.gateway ? 'Gateway' : 'Station';
 		return object.surface.type === 'star' ? 'Star' : 'Planet';
 	}
@@ -7360,7 +7393,7 @@
 		return {
 			jammed: malfunctions.down('radar'),
 			calm: isCalm(),
-			objects: system.objects,
+			objects: noticed(),
 			target,
 			jobPorts,
 			me: eye(),
@@ -7479,7 +7512,9 @@
 		} else if (!port) {
 			if (casting) lines.push('Pick a spot to cast the line');
 			if (target) {
-				const hint = targetHint(target, me, system.objects, reachFor(target));
+				const hint = relicOf(target)
+					? `${target.name} · Hail it (Y)`
+					: targetHint(target, me, system.objects, reachFor(target));
 				if (jobPorts.has(target.id)) wanted = hint;
 				lines.push(hint);
 			}

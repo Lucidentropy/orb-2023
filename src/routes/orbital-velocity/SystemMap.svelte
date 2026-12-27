@@ -7,6 +7,7 @@
 	import { afterPaint } from '$lib/client/afterPaint';
 	import { exitsOf, pathBetween, SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 	import { factionOf, MAP_NEBULAE, regionOf, REGIONS } from '$lib/data/orbitalVelocity/regions';
+	import { relicOf } from '$lib/data/orbitalVelocity/relics';
 	import { EVENT_KINDS, eventsAt } from '$lib/data/orbitalVelocity/systemEvents';
 	import { eliteOf, travellersAt, type ElitesAway } from '$lib/data/orbitalVelocity/elites';
 	import type { RoamerPlace } from '$lib/data/orbitalVelocity/roamers';
@@ -402,6 +403,8 @@
 		return hours < 36 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
 	}
 
+	const listedIn = ({ objects }: StarSystem) => objects.filter((object) => !relicOf(object));
+
 	function kindOf(object: SystemObject): string {
 		if (isSun(object)) return 'Star';
 		if (object.gateway) return 'Gateway';
@@ -674,7 +677,7 @@
 			{:else if !known(system)}
 				<p class="m-0 text-orb-muted">Not visited yet. Your area map shows:</p>
 				<ul class="m-0 flex list-none flex-col gap-1 p-0">
-					{#each system.objects as object (object.id)}
+					{#each listedIn(system) as object (object.id)}
 						<li class="flex gap-2">
 							<span class="flex-1 text-orb-highlight">{object.name}</span>
 							<span class="text-orb-subtle">{kindOf(object)}</span>
@@ -690,7 +693,7 @@
 				{#if portless(system)}
 					<p class="m-0 text-orb-muted">Nowhere to land here.</p>
 				{/if}
-				{#each system.objects as object (object.id)}
+				{#each listedIn(system) as object (object.id)}
 					{@const services = servicesOf(object)}
 					{@const market = prices[object.id]}
 					<section class="flex flex-col gap-1.5 border-t border-border-faint pt-2">

@@ -197,6 +197,51 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		axis: [0.16, 0.3, 0.94],
 		spin: 0,
 		model: STATION_MODELS.gate
+	},
+	'voyager-1': {
+		description: 'A probe from old Earth, still pointing its dish at home.',
+		landable: false,
+		shipyard: false,
+		outfitter: false,
+		postOffice: false,
+		radius: 75,
+		axis: [0.3, 0.6, 0.74],
+		spin: 0,
+		model: STATION_MODELS['voyager-1']
+	},
+	'voyager-2': {
+		description: 'A probe from old Earth. It left first and got the longer route.',
+		landable: false,
+		shipyard: false,
+		outfitter: false,
+		postOffice: false,
+		radius: 75,
+		axis: [-0.4, 0.55, 0.73],
+		spin: 0,
+		model: STATION_MODELS['voyager-2']
+	},
+	'voyager-3': {
+		description:
+			'A probe from old Earth, going by the look of it. Nobody there remembers sending it.',
+		landable: false,
+		shipyard: false,
+		outfitter: false,
+		postOffice: false,
+		radius: 75,
+		axis: [0.5, 0.45, 0.74],
+		spin: 0,
+		model: STATION_MODELS['voyager-3']
+	},
+	orbiter: {
+		description: 'A space shuttle from old Earth, with its doors open and nobody aboard.',
+		landable: false,
+		shipyard: false,
+		outfitter: false,
+		postOffice: false,
+		radius: 90,
+		axis: [0.25, 0.85, 0.46],
+		spin: 0,
+		model: STATION_MODELS.orbiter
 	}
 };
 
@@ -213,14 +258,14 @@ export type SavedStationLook = Partial<Omit<StationLook, 'colors' | 'counts'>> &
 
 /** A fresh copy of the look a station has unless it's changed. */
 export function startingStationLook(stationClass: StationClassId): StationLook {
-	const { colors, counts, finish = 0 } = STATIONS[stationClass].model;
+	const { colors, counts, finish = 0, wear = 0 } = STATIONS[stationClass].model;
 	return {
 		powered: true,
 		litWindows: 1,
 		damage: 0,
 		finish,
 		texture: 1,
-		wear: 0,
+		wear,
 		seed: 1,
 		colors: structuredClone(colors),
 		counts: Object.fromEntries(Object.entries(counts).map(([key, { start }]) => [key, start]))
