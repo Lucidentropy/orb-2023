@@ -53,17 +53,24 @@ test('the flight playlist credits the recordings and loads nothing before play',
 	const webamp = PLAYLISTS.find((list) => list.name === 'Webamp').tracks;
 	assert.equal(webamp[0].title, 'Corneria');
 	assert.deepEqual(FLIGHT_MUSIC.slice(0, webamp.length), webamp);
-	for (const song of webamp) {
+	const bar = PLAYLISTS.find((list) => list.name === 'Bar').tracks;
+	assert.equal(bar.length, 8);
+	for (const song of [...webamp, ...bar]) {
 		assert.ok(song.src.startsWith('/audio/'));
 		assert.ok(existsSync(new URL(`../../static${song.src}`, import.meta.url)), song.src);
 	}
-	assert.doesNotMatch(body, /Wikimedia Commons|CC0/);
+	assert.doesNotMatch(body, /Wikimedia Commons|CC0 1\.0/);
 	music.choosePlaylist(PLAYLISTS.findIndex((list) => list.name === 'Electronic'));
 	const commons = render(MusicPlayer, {
 		props: { music, volume: 40, onvolume() {}, onclose() {} }
 	}).body;
 	assert.ok(commons.includes(music.track.href));
 	assert.ok(commons.includes(music.track.license.href));
+	music.choosePlaylist(PLAYLISTS.findIndex((list) => list.name === 'Bar'));
+	const credit = render(MusicPlayer, {
+		props: { music, volume: 40, onvolume() {}, onclose() {} }
+	}).body;
+	assert.match(credit, /Ursa Minor[\s\S]*Bandcamp[\s\S]*CC BY 4\.0/);
 	assert.equal(players.length, 0);
 	assert.equal(readOptions({ music: 5 }).flightMusic, DEFAULT_OPTIONS.flightMusic);
 	assert.equal(readOptions({ flightMusic: 75, music: 5 }).flightMusic, 75);

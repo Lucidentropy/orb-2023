@@ -1365,11 +1365,13 @@ Rough and unordered; move items up into Status when they're done.
 
 ## Background music
 
-Click Music above Credits, the note beside Passengers in port, or Music in the menu. Shift+M opens and closes the same window. The player starts off. Choosing a track or pressing Play starts streaming. Closing the window leaves the music going. Pick Webamp, Electronic, Chiptune, Piano or Orchestral, or play all 59 tracks. Shuffle and repeat apply to the chosen list.
+Click Music above Credits, the note beside Passengers in port, or Music in the menu. Shift+M opens and closes the same window. The player starts off. Choosing a track or pressing Play starts streaming. Closing the window leaves the music going. Pick Webamp, Bar, Electronic, Chiptune, Piano or Orchestral, or play all 67 tracks. Shuffle and repeat apply to the chosen list.
 
 `GameCanvas` keeps one `FlightMusic` player (`flightMusic.svelte.ts`) across visits to `MusicPlayer.svelte`. Going into the bar pauses the track before the bar starts its own music (see The bar). Coming out resumes it at the same spot if the pilot still wants it playing. Only the volume is saved, as `flightMusic` in Options, separately from the bar's `music` and `crowd`.
 
 `src/lib/data/orbitalVelocity/flightMusic.ts` lists the recordings. The first 22 in All tracks are also the Webamp playlist, with Corneria from Starfox first in both. They reuse the local MP3 paths from `src/lib/components/Webamp.svelte`, leaving out its remote intro. The player shows the game and credits from the file tags where available. Webamp is the source label. The component and the game keep separate lists.
+
+The next eight are the Bar playlist, built from `BAR_MUSIC` in `barMusic.ts`, so the bar and the player share one list. They play from `static/audio/night-sky-lofi/` and link to the album on Bandcamp and its license.
 
 The other 37 stream from Wikimedia Commons. The player credits the artist and links to the source and license for each. These recordings use [CC0](https://creativecommons.org/publicdomain/zero/1.0/) apart from the [public domain recording of The Planets](https://commons.wikimedia.org/wiki/File:Holst_-_The_Planets_(Columbia_1922-23).flac). Commons [allows hotlinking](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia/technical#Hotlinking), though files can change or disappear. A failed stream stops and the pilot can retry or pick another.
 

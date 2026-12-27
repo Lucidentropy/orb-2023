@@ -1,3 +1,5 @@
+import { BAR_MUSIC } from './barMusic';
+
 const CC0 = {
 	label: 'CC0 1.0',
 	href: 'https://creativecommons.org/publicdomain/zero/1.0/'
@@ -23,6 +25,7 @@ function track(
 		license,
 		detail,
 		length,
+		source: 'Wikimedia Commons',
 		href: `https://commons.wikimedia.org/wiki/File:${file}`,
 		src: `https://upload.wikimedia.org/wikipedia/commons/transcoded/${path}/${file}.mp3`
 	};
@@ -225,7 +228,7 @@ function webampTrack(
 	src: string,
 	detail = 'Game soundtrack'
 ) {
-	return { title, artist, length, src, detail, href: null, license: null };
+	return { title, artist, length, src, detail, source: 'Webamp', href: null, license: null };
 }
 
 const webamp = [
@@ -355,11 +358,31 @@ const webamp = [
 	)
 ];
 
-export const FLIGHT_MUSIC = [...webamp, ...electronic, ...chiptune, ...piano, ...orchestral];
+const bar = BAR_MUSIC.tracks.map((song) => ({
+	...song,
+	artist: BAR_MUSIC.artist,
+	license: {
+		label: BAR_MUSIC.license,
+		href: 'https://creativecommons.org/licenses/by/4.0/'
+	},
+	detail: BAR_MUSIC.album,
+	source: 'Bandcamp',
+	href: BAR_MUSIC.href
+}));
+
+export const FLIGHT_MUSIC = [
+	...webamp,
+	...bar,
+	...electronic,
+	...chiptune,
+	...piano,
+	...orchestral
+];
 
 export const PLAYLISTS: { name: string; tracks: typeof FLIGHT_MUSIC }[] = [
 	{ name: 'All tracks', tracks: FLIGHT_MUSIC },
 	{ name: 'Webamp', tracks: webamp },
+	{ name: 'Bar', tracks: bar },
 	{ name: 'Electronic', tracks: electronic },
 	{ name: 'Chiptune', tracks: chiptune },
 	{ name: 'Piano', tracks: piano },

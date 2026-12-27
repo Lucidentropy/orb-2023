@@ -16,7 +16,8 @@ export const CHANGELOG: Release[] = [
 			'If you’d rather not be hailed at all, switch it off under Comms on the Ship page of your status (C). You can still hail other ships.',
 			'The planet on the title screen shows up sooner the first time you open the game, mostly on Windows.',
 			'If your ship is destroyed and the port you’d go back to has turned hostile, you’re asked whether to go there anyway or to the nearest friendly port instead.',
-			'When you get your ship back, your escorts go back into formation. Before, any you had sent after a ship kept at it, and its friends came for you all over again.'
+			'When you get your ship back, your escorts go back into formation. Before, any you had sent after a ship kept at it, and its friends came for you all over again.',
+			'The music player has a Bar playlist now, with the eight songs that play in bars. They’re in All tracks too.'
 		]
 	},
 	{

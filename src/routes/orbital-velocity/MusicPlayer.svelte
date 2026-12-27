@@ -93,12 +93,12 @@
 			</div>
 			<div class="col-span-full flex gap-x-3 text-sm sm:col-auto sm:flex-col sm:items-end">
 				{#if track.license}
-					<a href={track.href} target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>
+					<a href={track.href} target="_blank" rel="noopener noreferrer">{track.source}</a>
 					<a href={track.license.href} target="_blank" rel="noopener noreferrer">
 						{track.license.label}
 					</a>
 				{:else}
-					<span class="game-label">Webamp</span>
+					<span class="game-label">{track.source}</span>
 				{/if}
 			</div>
 		</div>

@@ -8,16 +8,17 @@ export const BAR_MUSIC = {
 	license: 'CC BY 4.0',
 	href: 'https://holiznacc0.bandcamp.com/album/night-sky-lofi',
 	tracks: [
-		'Ursa Minor',
-		'Ursa Major',
-		'Perseus',
-		'Orion',
-		'Lyra',
-		'Centaurus',
-		'Aquila',
-		'Andromeda'
-	].map((title) => ({
+		['Ursa Minor', '2:54'],
+		['Ursa Major', '3:12'],
+		['Perseus', '3:06'],
+		['Orion', '3:18'],
+		['Lyra', '5:02'],
+		['Centaurus', '3:09'],
+		['Aquila', '2:33'],
+		['Andromeda', '4:19']
+	].map(([title, length]) => ({
 		title,
+		length,
 		src: `/audio/night-sky-lofi/${title.toLowerCase().replace(' ', '-')}.mp3`
 	}))
 };
