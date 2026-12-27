@@ -354,8 +354,8 @@ float ringPattern(vec3 spot, float blur) {
 		float ripple = sin(behind * 250.0) * exp(-behind * 7.0) * gap * 0.45 * step(0.001, uRingShepherd);
 		density *= mix(0.06, 1.0, smoothstep(gap, gap + soft * 2.0, abs(at - uRingGap + ripple)));
 	}
-	for (float i = 0.0; i < 8.0; i++) {
-		if (i >= uRingGaps) break;
+	float gaps = min(uRingGaps, 8.0);
+	for (float i = 0.0; i < gaps; i++) {
 		float middle = (i + 0.5 + (ringHash(i + 500.0) - 0.5) * 0.8) / uRingGaps;
 		float wide = mix(0.003, 0.014, ringHash(i + 520.0));
 		float shown = 0.9 * clamp(wide * 3.0 / max(blur, 0.0001), 0.0, 1.0);
@@ -1007,17 +1007,19 @@ void main() {
 	vec3 spot = vec3(p, -dot(axis.xy, p) / tilt);
 	float radius = length(spot);
 	float blur = fwidth(radius) / (uRing.y - uRing.x);
-	float pattern = ringPattern(spot, blur);
 	// Seen nearly from the side, a pixel covers much of the rings, so it takes the average.
 	float slant = smoothstep(0.03, 0.12, blur);
-	if (slant > 0.0) {
-		float sum = 0.0;
-		for (float i = 0.0; i < 8.0; i++) {
-			float off = ((i + 0.5) / 8.0 - 0.5) * blur * (uRing.y - uRing.x);
-			sum += ringPattern(spot * (1.0 + off / radius), blur / 8.0);
-		}
-		pattern = mix(pattern, sum / 8.0, slant);
+	int samples = slant > 0.0 ? 9 : 1;
+	float pattern = 0.0;
+	float sum = 0.0;
+	for (int i = 0; i < samples; i++) {
+		float off = ((float(i) - 0.5) / 8.0 - 0.5) * blur * (uRing.y - uRing.x);
+		vec3 at = i == 0 ? spot : spot * (1.0 + off / radius);
+		float found = ringPattern(at, i == 0 ? blur : blur / 8.0);
+		if (i == 0) pattern = found;
+		else sum += found;
 	}
+	pattern = mix(pattern, sum / 8.0, slant);
 	if (spot.z < 0.0) pattern *= smoothstep(1.0 - uPixel, 1.0 + uPixel, length(p));
 
 	float shade = ringShade(spot);
@@ -1033,8 +1035,11 @@ void main() {
 
 	float around = ringAround(spot);
 	if (uRingRocks > 0.0) {
-		color = ringRocks(color, p, radius, around, uRingRockSize * 0.45, 11.0, blur);
-		color = ringRocks(color, p, radius, around, uRingRockSize, 0.0, blur);
+		int layers = uRingRocks > 0.0 ? 2 : 0;
+		for (int i = 0; i < layers; i++) {
+			float size = uRingRockSize * (i == 0 ? 0.45 : 1.0);
+			color = ringRocks(color, p, radius, around, size, i == 0 ? 11.0 : 0.0, blur);
+		}
 	}
 	if (uRingShepherd > 0.0 && uRingGapWidth > 0.0) {
 		float turn = 6.2831853 * fract(uRingHour * SHEPHERD_LAPS);

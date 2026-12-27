@@ -1420,7 +1420,7 @@ Later:
 
 ## Gotchas
 
-- **Shaders that repeat noise compile very slowly on Windows.** The planet's ground shader froze the page for 8 to 10 seconds when it worked out the height four times in one pass. Bake a value once and read it back instead, and use `compileInBackground` for anything heavy. The browser caches compiled shaders, so only the first load shows the problem.
+- **Shaders that repeat noise compile very slowly on Windows.** The planet's ground shader froze the page for 8 to 10 seconds when it worked out the height four times in one pass. Bake a value once and read it back instead, and use `compileInBackground` for anything heavy. The browser caches compiled shaders, so only the first load shows the problem. Loops with a fixed length are copied out once per turn there, along with everything they call, so give a loop around a large function a length that comes from a uniform. The ring shader (`RING_FRAGMENT`) took 3 to 10 seconds that way, and every planet waited for it, rings or not. The browser keeps compiled shaders between visits, but only until their text changes.
 
 - **localhost and IPv6:** browsers may try `::1` first for `localhost`. The dev server uses `host: true` so both IPv4 and IPv6 work; with `0.0.0.0`, page loads worked but every WebSocket failed.
 - **Stuck on Connecting…:** the game still flies without its socket, but there are no traders, no other players and no saves. NoScript blocks WebSockets on sites it doesn't trust, even while the page itself works, and Vite's own socket fails in the console too. Trusting the site in NoScript fixes it.
