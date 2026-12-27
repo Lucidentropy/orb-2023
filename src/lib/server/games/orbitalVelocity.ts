@@ -46,7 +46,12 @@ import { DEEDS, isDone, withDeeds } from '$lib/data/orbitalVelocity/deeds';
 import { isLetter, LETTERS, newMail, withLetter, withMail } from '$lib/data/orbitalVelocity/mail';
 import { mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
-import { landingRefused, portFaction, shipDiscountAt } from '$lib/data/orbitalVelocity/law';
+import {
+	isFriendlyPort,
+	landingRefused,
+	portFaction,
+	shipDiscountAt
+} from '$lib/data/orbitalVelocity/law';
 import {
 	barOffersAt,
 	boardingOfferFor,
@@ -197,6 +202,7 @@ import type {
 	OrbitalVelocityServerMessage,
 	OvShipsMessage,
 	PilotSave,
+	PortPlace,
 	PortSpot,
 	ProjectId,
 	SavedShip,
@@ -284,6 +290,8 @@ interface Account {
 	reconnected: boolean;
 	/** What their game says they're up to in port. */
 	spot: PortSpot | null;
+	/** The system of the friendly port they've picked to come back at, until they're there. */
+	refuge: string | null;
 }
 
 /** The least time between two fight reports of a kind, in ms. */
@@ -422,6 +430,14 @@ function canMove(
 			exitsOf(object).some((exit) => exit.system === to?.id)
 	);
 	return !to || !from || to === from || gates || from.links.includes(to.id);
+}
+
+/** The system of a port a pilot asks to come back at, or null if it isn't one that's friendly to them. */
+function refugeFor(save: PilotSave, at: unknown): string | null {
+	const { system: id, port: portId } = (at ?? {}) as Partial<PortPlace>;
+	const system = findSystem(id);
+	const port = system?.objects.find((object) => object.id === portId);
+	return system && port && isFriendlyPort(port, system, save) ? system.id : null;
 }
 
 /** The port a pilot is landed at, if they're landed. */
@@ -2317,7 +2333,8 @@ export const orbitalVelocity = {
 					swaps: 0,
 					signals: [],
 					reconnected: false,
-					spot: null
+					spot: null,
+					refuge: null
 				};
 				accounts.set(player.id, account);
 				account.opened = open(player, account);
@@ -2455,6 +2472,7 @@ export const orbitalVelocity = {
 				if (update.type === 'respawned') {
 					tellOthers(player.id, { type: 'fallen', id: player.id, back: true });
 					const { save } = account;
+					account.refuge = save.loss && refugeFor(save, update.at);
 					account.save = { ...save, loss: null };
 					return save.quest ? endQuest(player.id, account) : keep(player.id, account, account.save);
 				}
@@ -2484,7 +2502,10 @@ export const orbitalVelocity = {
 				const system = findSystem(update.system);
 				if (!system && update.system !== null) return;
 				const previous = pilots.get(player.id);
-				const returned = update.returned === true && system?.id === account.save.lastPort.system;
+				const returned =
+					update.returned === true &&
+					!!system &&
+					[account.save.lastPort.system, account.refuge].includes(system.id);
 				if (
 					previous &&
 					!returned &&
@@ -2495,6 +2516,7 @@ export const orbitalVelocity = {
 					return;
 				}
 				account.reconnected = false;
+				if (returned) account.refuge = null;
 				const own = bought(
 					player.id,
 					account,

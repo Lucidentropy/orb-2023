@@ -11,7 +11,9 @@ const { SHIPS } = await data('ships');
 const { SPECIAL_PILOTS } = await data('specialPilots');
 const { SYSTEM_RADIUS } = await data('space');
 const { findSystem, SYSTEMS } = await data('systems/index');
+const { isFriendlyPort } = await data('law');
 const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
+const { factionOf } = await data('regions');
 const { readShipName, renamed } = await data('hangar');
 const { cantBuyShip, shipPrice } = await data('prices');
 const { costOfLoss } = await data('shipLoss');
@@ -520,6 +522,63 @@ describe('Orbital Velocity room', () => {
 		const { save } = storage.writes.at(-1);
 		assert.deepEqual([save.system, save.landed, save.day], ['home', null, NEW_PILOT.day]);
 		assert.deepEqual(save.lastPort, lastPort);
+	});
+	describe('a pilot who lost their ship and picks a friendly port', () => {
+		const lastPort = { system: 'home', port: 'orb-station' };
+		const [system, port] = SYSTEMS.filter(
+			(one) => !['home', 'ember'].includes(one.id) && !['pirates', null].includes(factionOf(one))
+		).flatMap((one) =>
+			one.objects
+				.filter((object) => isFriendlyPort(object, one, NEW_PILOT))
+				.map((object) => [one, object])
+		)[0];
+		const at = { system: system.id, port: port.id };
+		const comeBack = async ({ lost = true, standing = NEW_PILOT.standing, message = { at } }) => {
+			const { room, update, snapshot } = createRoom();
+			storage.pilots.set(pilot.id, {
+				...NEW_PILOT,
+				system: 'ember',
+				landed: null,
+				lastPort,
+				standing
+			});
+			room.join(pilot);
+			await setImmediate();
+			update(pilot, { system: 'ember' });
+			if (lost) room.message(pilot, { type: 'record', event: 'lost' });
+			room.message(pilot, { type: 'respawned', ...message });
+			update(pilot, { system: system.id, returned: true });
+			return { update, now: () => snapshot(pilot)?.system };
+		};
+
+		test('comes back there once, and can still fly on from it', async () => {
+			const { update, now } = await comeBack({});
+			assert.equal(now(), system.id);
+			update(pilot, { system: system.id, returned: true });
+			update(pilot, { system: null, jumping: true });
+			update(pilot, { system: 'home', returned: true });
+			update(pilot, { system: system.id, returned: true });
+			assert.notEqual(now(), system.id);
+		});
+		test('stays put if nothing was lost, or the port is hostile, unknown or left out', async () => {
+			const hostile = { ...NEW_PILOT.standing, [factionOf(system)]: -1000 };
+			for (const refused of [
+				{ lost: false },
+				{ standing: hostile },
+				{ message: {} },
+				{ message: { at: 5 } },
+				{ message: { at: { ...at, port: 'nowhere' } } },
+				{ message: { at: { system: 'home', port: port.id } } }
+			]) {
+				const { now } = await comeBack(refused);
+				assert.equal(now(), 'ember', JSON.stringify(refused));
+			}
+		});
+		test('can still go to the last port instead', async () => {
+			const { update, now } = await comeBack({ message: {} });
+			update(pilot, { system: 'home', returned: true });
+			assert.equal(now(), 'home');
+		});
 	});
 	test('a lost ship and its damage outlast a reload, until the pilot respawns and lands', async () => {
 		const killer = {

@@ -97,7 +97,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Losing',
-				'If your ship is destroyed, you get it back at the last port you landed at. Its insides work badly until you land. Getting it back costs a tenth of what a ship like it sells for, or whatever you have if that’s less, and any goods you had bought to trade are gone. You keep your equipment and your missions.'
+				'If your ship is destroyed, you get it back at the last port you landed at. If that port has turned hostile, you can pick the nearest friendly one instead. Its insides work badly until you land. Getting it back costs a tenth of what a ship like it sells for, or whatever you have if that’s less, and any goods you had bought to trade are gone. You keep your equipment and your missions.'
 			],
 			[
 				'Other people’s wars',

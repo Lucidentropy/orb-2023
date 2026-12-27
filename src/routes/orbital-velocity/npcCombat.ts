@@ -307,6 +307,20 @@ export type CombatEvent =
 	| { kind: 'quest'; quest: string; what: 'cleared' | 'leader' }
 	| { kind: 'escort'; out: boolean; fighters: boolean };
 
+/** Who the player's side is fighting, the player's own craft that are out, and who the escorts were sent after. */
+export interface FightNow {
+	sentAfter: string | null;
+	craft: Partial<Record<ShipClassId, number>>;
+	hostiles: {
+		id: string;
+		name?: string;
+		shipClass: ShipClassId;
+		faction?: FactionId;
+		mood: Mood;
+		target: string | null;
+	}[];
+}
+
 /** Whatever launches craft: a carrier nobody is playing, or the player's own. */
 interface Hangar {
 	id: string;
@@ -355,6 +369,8 @@ export interface EscortNow {
 	shield: number;
 	hull: number;
 	down: boolean;
+	/** The ship it's going for. */
+	target: string | null;
 }
 
 /** How many ships are flown here and what they're doing, and what has come and gone since arriving. */
@@ -881,10 +897,31 @@ export class NpcCombat {
 			now[one.wingmate!] = {
 				shield: shield ? Math.max(0, one.shield) / shield : 0,
 				hull: Math.max(0, one.health) / health,
-				down: isDown(one)
+				down: isDown(one),
+				target: one.target
 			};
 		}
 		return now;
+	}
+
+	/** Who's fighting the player's side or has just stopped, for a tester's report. */
+	fightNow(): FightNow {
+		const craft: FightNow['craft'] = {};
+		const hostiles: FightNow['hostiles'] = [];
+		for (const one of this.fighters.values()) {
+			const { id, shipClass, mood, target } = one;
+			if (one.friendly) {
+				if (one.carrier && one.flown && !isDown(one))
+					craft[shipClass] = (craft[shipClass] ?? 0) + 1;
+				continue;
+			}
+			const stopped = one.fought && (mood === 'returning' || mood === 'leaving');
+			const against = !one.spares || (!!target && this.isEscort(target));
+			if (!against || !(isAngry(one) || stopped)) continue;
+			const { name, faction } = this.infoOf(one) ?? {};
+			hostiles.push({ id, name, shipClass, faction, mood, target });
+		}
+		return { sentAfter: this.sentAfter, craft, hostiles };
 	}
 
 	/** Has the player's escorts jump out after them. */

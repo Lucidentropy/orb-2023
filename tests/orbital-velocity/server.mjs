@@ -10,6 +10,7 @@ import { api, data, database, server, ship as flying, storage } from './game.mjs
 const { attachGameHubOnListen } = await server('hub');
 const { Markets } = await server('ovMarkets');
 const { orbitalVelocity } = await server('orbitalVelocity');
+const { readIssueReport } = await data('issueReports');
 const { checkedPrices, marketOf } = await data('goods');
 const { canCarry, hardpointsOf, OUTFITS, readFit, salvageFit, spaceOf, spaceUsed } =
 	await data('outfits');
@@ -69,6 +70,17 @@ describe('The editors’ addresses', () => {
 				const { status } = await ask(name, method, 'owner');
 				assert.equal(status, 404, `${method} ${name}`);
 			}
+	});
+	test('a report is taken however much was going on in the fight', () => {
+		const report = { kind: 'bug', severity: 'minor', happens: 'once', areas: [], summary: 'x' };
+		const context = (count) => ({
+			system: 'home',
+			hostiles: Array(20).fill({ name: 'Zenith 2', mood: 'fighting', target: 'player' }),
+			escorts: Array(count).fill({ name: 'Mara Voss', ship: 'corvette', target: 'Zenith 2' })
+		});
+		const read = (count) => readIssueReport({ ...report, context: context(count) }).context;
+		assert.deepEqual(read(6), context(6));
+		assert.deepEqual(read(5000), { system: 'home' });
 	});
 	test('only admins read and settle issue reports', async () => {
 		for (const role of [undefined, 'member'])

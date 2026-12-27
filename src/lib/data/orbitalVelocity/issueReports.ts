@@ -50,7 +50,9 @@ export const ISSUE_STATUSES = ['open', 'fixed', 'wontfix', 'duplicate'] as const
 export const SUMMARY_LENGTH = 140;
 export const DETAILS_LENGTH = 3000;
 /** The most a report's game details can take up, as JSON. */
-const CONTEXT_BYTES = 6000;
+const CONTEXT_BYTES = 20_000;
+/** What's left out of them when they're over that, as the rest is still worth having. */
+const LONG_DETAILS = ['escorts', 'hostiles'];
 
 const ids = (list: readonly { id: string }[]) => list.map(({ id }) => id);
 const oneOf = <T extends string>(list: readonly { id: T }[], value: unknown): T | null =>
@@ -66,13 +68,18 @@ export function readIssueReport(value: Record<string, unknown>): IssueReport | n
 		: null;
 	const summary = typeof value.summary === 'string' ? value.summary.trim() : '';
 	const details = typeof value.details === 'string' ? value.details.trim() : '';
-	const context =
+	let context =
 		value.context && typeof value.context === 'object' && !Array.isArray(value.context)
 			? (value.context as Record<string, unknown>)
 			: {};
+	const tooLong = () => JSON.stringify(context).length > CONTEXT_BYTES;
+	if (tooLong())
+		context = Object.fromEntries(
+			Object.entries(context).filter(([key]) => !LONG_DETAILS.includes(key))
+		);
 	if (!kind || !severity || !happens || !areas || areas.includes(null)) return null;
 	if (!summary || summary.length > SUMMARY_LENGTH || details.length > DETAILS_LENGTH) return null;
-	if (JSON.stringify(context).length > CONTEXT_BYTES) return null;
+	if (tooLong()) return null;
 	return {
 		kind,
 		severity,

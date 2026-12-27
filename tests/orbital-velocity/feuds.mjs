@@ -57,6 +57,43 @@ function scene(ships, feuds = true) {
 const navy = { id: 'navy', shipClass: 'corvette', faction: 'blue' };
 const raider = { id: 'raider', shipClass: 'corvette', faction: 'pirates', x: 600 };
 
+describe('Escorts sent after a ship', () => {
+	const near = { covers, muzzle: () => [0, 0] };
+	/** Two escorts sent after a warship that turned on the player, and then broke off. */
+	const calledOff = () => {
+		const combat = new NpcCombat();
+		combat.who = (id) => (id === 'navy' ? { name: 'Navy', faction: 'blue' } : undefined);
+		const target = ship({ shipClass: 'destroyer', x: 900 });
+		const mates = ['a', 'b'].map((id) => ({ id, shipClass: 'corvette', name: id, look: id }));
+		combat.follow(mates, { ship: ship(), target: null }, 'space');
+		const hostile = () => combat.isHostile('navy');
+		const fight = (seconds) => {
+			for (let i = 0; i < seconds / DT && !hostile(); i++) {
+				const around = combat.place([['navy', target]]);
+				for (const hit of combat.step(DT, around, null, [], rocks, near)) {
+					const at = around.find(([id]) => id === hit.ship)?.[1];
+					if (at) combat.struck(hit.ship, at, hit.weapon, hit.share, around);
+				}
+			}
+			return hostile();
+		};
+		assert.ok(combat.sendAfter('navy', target, 'blue'));
+		assert.ok(fight(60));
+		const { sentAfter, hostiles } = combat.fightNow();
+		assert.deepEqual([sentAfter, hostiles.map(({ id }) => id)], ['navy', ['navy']]);
+		combat.callOff();
+		assert.ok(!hostile());
+		return { combat, fight };
+	};
+	test('keep the fight going after it breaks off, unless they’re called back to formation', () => {
+		assert.equal(calledOff().fight(20), true);
+		const { combat, fight } = calledOff();
+		combat.order = 'form';
+		assert.equal(combat.fightNow().sentAfter, null);
+		assert.equal(fight(20), false);
+	});
+});
+
 describe('Factions that are at odds', () => {
 	test('being at odds goes both ways', () => {
 		for (const one of Object.keys(RELATIONS))

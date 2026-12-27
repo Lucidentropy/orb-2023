@@ -1,7 +1,9 @@
+import { isFriendlyPort, portFaction } from '$lib/data/orbitalVelocity/law';
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { internalsAfter } from '$lib/data/orbitalVelocity/shipLoss';
-import type { ShipState, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import { findSystem } from '$lib/data/orbitalVelocity/systems';
+import type { PilotSave, ShipState, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { launchPod, POD, stepPod } from './escapePod';
 import { closestLandable } from './targeting';
 
@@ -73,6 +75,40 @@ export function portToReturnTo(
 export interface ReturnPlace {
 	system: StarSystem;
 	port: SystemObject;
+	/** It's the last port they landed at, rather than the closest. */
+	last?: boolean;
+}
+
+export interface FriendlyPlace extends ReturnPlace {
+	jumps: number;
+}
+
+/**
+ * The friendly port the fewest jumps from a system, that system included, or null if there's none.
+ * Gates don't count, as some take a license. No port with an owner takes anyone in while its system
+ * is `closed`.
+ */
+export function nearestFriendly(
+	from: StarSystem,
+	ship: ShipState,
+	pilot: Pick<PilotSave, 'standing' | 'dominated' | 'licenses'>,
+	closed: (system: StarSystem) => boolean
+): FriendlyPlace | null {
+	const jumpsTo = new Map([[from, 0]]);
+	for (const [system, jumps] of jumpsTo) {
+		const port = portToReturnTo(
+			system.objects,
+			system === from ? ship : { ...ship, x: 0, y: 0 },
+			(place) =>
+				isFriendlyPort(place, system, pilot) && !(portFaction(place, system) && closed(system))
+		);
+		if (port) return { system, port, jumps };
+		for (const id of system.links) {
+			const next = findSystem(id);
+			if (next && !jumpsTo.has(next)) jumpsTo.set(next, jumps + 1);
+		}
+	}
+	return null;
 }
 
 /**

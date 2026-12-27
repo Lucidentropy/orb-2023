@@ -130,7 +130,8 @@
 				></textarea>
 			</label>
 			<p class="m-0 text-sm text-orb-subtle">
-				Your ship, system, place and screen size are sent with it, as they were when this opened.
+				Your ship, system, place, screen size, standing, escorts and any ships you’re fighting are
+				sent with it, as they were when this opened.
 			</p>
 		</div>
 	{/if}

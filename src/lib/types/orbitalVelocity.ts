@@ -300,8 +300,8 @@ export type OrbitalVelocityClientMessage =
 			/** What destroyed the pilot's own ship, when it's `lost`. */
 			report?: DeathReport;
 	  }
-	/** The pilot has their ship back after losing it. */
-	| { type: 'respawned' }
+	/** The pilot has their ship back after losing it, at a friendly port they picked if there's an `at`. */
+	| { type: 'respawned'; at?: PortPlace }
 	/** Leaves a message beacon near the ship, or takes one away. */
 	| { type: 'beacon'; leave: string; x: number; y: number }
 	| { type: 'beacon'; remove: string }
@@ -510,7 +510,7 @@ export type OvShipMessage = {
 	spent?: number[];
 	/** A tester's change of ship that isn't a purchase. */
 	gratis?: boolean;
-	/** The pilot lost their ship and has come back at their last port, maybe from another system. */
+	/** The pilot lost their ship and has come back at a port, maybe from another system. */
 	returned?: boolean;
 	/** The last change of ships at a yard that the game has heard of, from the server's `yours`. */
 	swap?: number;

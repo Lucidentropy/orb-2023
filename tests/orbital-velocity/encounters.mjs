@@ -11,7 +11,7 @@ const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { hardpointsOf, JUMP_FUEL, OUTFITS, spareMass } = await data('outfits');
 const { FACTIONS } = await data('factions');
 const { SHIPS } = await data('ships');
-const { SYSTEMS } = await data('systems/index');
+const { findSystem, pathBetween, SYSTEMS } = await data('systems/index');
 const languages = await data('languages');
 const { turnAt } = await data('barLife');
 const { AILMENTS } = await data('ailments');
@@ -21,7 +21,10 @@ const { ActiveEffects } = await page('activeEffects.ts');
 const { Condition } = await page('shipCondition.ts');
 const { DamageLog } = await page('damageLog.ts');
 const { launchPod, POD, stepPod } = await page('escapePod.ts');
-const { OwnDeath, placeToReturnTo, portToReturnTo, putBeside } = await page('ownDeath.ts');
+const { nearestFriendly, OwnDeath, placeToReturnTo, portToReturnTo, putBeside } =
+	await page('ownDeath.ts');
+const { isFriendlyPort, isHostileAt } = await data('law');
+const { factionOf, regionOf } = await data('regions');
 const { POD_INTERNALS, WRECKED_INTERNALS } = await data('shipLoss');
 const { breakupSeconds, Wrecks } = await page('wrecks.ts');
 const { effectsOf } = await data('outfits');
@@ -454,6 +457,48 @@ describe('Losing the ship', () => {
 		const off = Math.hypot(own.x - back.x, own.y - back.y);
 		assert.ok(own.x < back.x && off > back.radius && off < back.radius + 200);
 		assert.deepEqual([own.vx, own.vy], [0, 0]);
+	});
+	describe('the nearest friendly port', () => {
+		const open = () => false;
+		const from = SYSTEMS.find(
+			(system) =>
+				factionOf(system) &&
+				factionOf(system) !== 'pirates' &&
+				nearestFriendly(system, ship(), NEW_PILOT, open)?.jumps === 0
+		);
+		const hated = { ...NEW_PILOT, standing: { ...NEW_PILOT.standing, [factionOf(from)]: -1000 } };
+
+		test('is the closest one in the system the ship was lost in, if that has any', () => {
+			const { system, port, jumps } = nearestFriendly(from, ship(), NEW_PILOT, open);
+			assert.deepEqual([system, jumps], [from, 0]);
+			const friendly = (object) => isFriendlyPort(object, from, NEW_PILOT);
+			assert.equal(port, portToReturnTo(from.objects, ship(), friendly));
+		});
+		test('is the fewest jumps away otherwise, and never with anyone hostile', () => {
+			const { system, port, jumps } = nearestFriendly(from, ship(), hated, open);
+			assert.ok(jumps > 0);
+			assert.equal(pathBetween(from, system).length, jumps);
+			assert.ok(!isHostileAt(hated.standing, port, system) && !regionOf(system.id)?.hostile);
+			for (const other of SYSTEMS) {
+				const away = pathBetween(from, other)?.length ?? Infinity;
+				if (away >= jumps) continue;
+				assert.ok(!other.objects.some((object) => isFriendlyPort(object, other, hated)), other.id);
+			}
+		});
+		test('is somewhere else while the system is under quarantine', () => {
+			const place = nearestFriendly(from, ship(), NEW_PILOT, (system) => system === from);
+			assert.notEqual(place.port, nearestFriendly(from, ship(), NEW_PILOT, open).port);
+		});
+		test('is never in the Gutter, or one that takes a license to land at', () => {
+			for (const system of SYSTEMS.filter(({ id }) => regionOf(id)?.hostile))
+				for (const object of system.objects)
+					assert.ok(!isFriendlyPort(object, system, NEW_PILOT), object.id);
+		});
+		test('is nowhere when everyone is hostile and nobody else has a port', () => {
+			const standing = Object.fromEntries(Object.keys(FACTIONS).map((id) => [id, -1000]));
+			const alone = { ...findSystem(from.id), links: [] };
+			assert.equal(nearestFriendly(alone, ship(), { ...NEW_PILOT, standing }, open), null);
+		});
 	});
 	test('only a ship fitted with a pod has one', () => {
 		const own = newShip('shuttle');

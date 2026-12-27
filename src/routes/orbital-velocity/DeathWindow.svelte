@@ -21,9 +21,17 @@
 		port: string | null;
 		/** The system that port is in, if it's another one. */
 		away: string | null;
+		/** It's the last port they landed at, rather than the closest. */
+		last: boolean;
+		/** It's the friendly port they picked over a hostile one. */
+		rerouted: boolean;
+		/** The closest friendly port, while the pilot is asked whether to go back to a hostile one. */
+		friendly: { port: string; system: string; jumps: number } | null;
 		/** Respawn has been pressed, and that system is still loading. */
 		returning: boolean;
 		onrespawn: () => void;
+		/** Answers that question. */
+		onpick: (friendly: boolean) => void;
 		/** Brings the ship back where it was destroyed instead, for admins. */
 		onhere?: () => void;
 	}
@@ -38,8 +46,12 @@
 		aside,
 		port,
 		away,
+		last,
+		rerouted,
+		friendly,
 		returning,
 		onrespawn,
+		onpick,
 		onhere
 	}: Props = $props();
 
@@ -64,7 +76,7 @@
 	function onkeydown(event: KeyboardEvent) {
 		if (event.key !== 'Enter' || event.repeat || event.target !== event.currentTarget) return;
 		event.preventDefault();
-		onrespawn();
+		if (!friendly) onrespawn();
 	}
 </script>
 
@@ -78,6 +90,19 @@
 	{@attach (node) => node.focus({ preventScroll: true })}
 >
 	<GameWindow title="Your ship was destroyed" kicker={ship} size="small" {aside}>
+		{#if friendly}
+			<p class="m-0 text-white">
+				The {last ? 'last port you landed at' : 'nearest port'}, {port}{away
+					? ` in the ${away} system`
+					: ''}, is now hostile. Would you like to return there anyway?
+			</p>
+			<p class="m-0 text-orb-highlight">
+				The nearest friendly port is {friendly.port}
+				{friendly.jumps
+					? `in the ${friendly.system} system, ${friendly.jumps} ${friendly.jumps === 1 ? 'jump' : 'jumps'} away`
+					: 'in this system'}.
+			</p>
+		{/if}
 		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
 			{#if report.killer}
 				<div class="min-w-0">
@@ -124,11 +149,15 @@
 		{/if}
 		<p class="m-0 text-orb-highlight">
 			{#if pod}You got out in the escape pod.{/if}
-			{port
-				? `Your ship will be waiting at ${port}${away ? ` in the ${away} system` : ''}, ${pod && !away ? 'the closest port' : 'the last port you landed at'}`
-				: `There’s no port to go to, so your ship comes back ${pod ? 'where the pod is' : 'right here'}`},
+			{#if friendly}
+				Your ship comes back
+			{:else}
+				{port
+					? `Your ship will be waiting at ${port}${away ? ` in the ${away} system` : ''}, ${rerouted ? 'the nearest friendly port' : pod && !away ? 'the closest port' : 'the last port you landed at'}`
+					: `There’s no port to go to, so your ship comes back ${pod ? 'where the pod is' : 'right here'}`},
+			{/if}
 			with its internals at {percent(internals)}{pod ? ` instead of ${percent(without)}` : ''}.
-			{port ? 'Land there to mend them.' : 'Landing at a port mends them.'}
+			{port && !friendly ? 'Land there to mend them.' : 'Landing at a port mends them.'}
 		</p>
 		{#if cost.fee || cost.tons}
 			<p class="m-0 text-(--orb-warning)">
@@ -144,9 +173,14 @@
 					onclick={onhere}>Respawn here</button
 				>
 			{/if}
-			<button class="game-btn-primary" disabled={returning} onclick={onrespawn}
-				>{returning ? 'On the way…' : 'Respawn'}</button
-			>
+			{#if friendly}
+				<button class="game-btn-secondary" onclick={() => onpick(false)}>Yes</button>
+				<button class="game-btn-primary" onclick={() => onpick(true)}>Nearest friendly</button>
+			{:else}
+				<button class="game-btn-primary" disabled={returning} onclick={onrespawn}
+					>{returning ? 'On the way…' : 'Respawn'}</button
+				>
+			{/if}
 		{/snippet}
 	</GameWindow>
 </div>

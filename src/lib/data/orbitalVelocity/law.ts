@@ -12,7 +12,7 @@ import { GOODS, isContraband, systemOf } from './goods';
 import { OUTFITS } from './outfits';
 import { licenseMissing, techOf } from './prices';
 import { isDerelict } from './projects';
-import { factionOf } from './regions';
+import { factionOf, regionOf } from './regions';
 import { SHIPS, strengthOf } from './ships';
 import { apartWith } from './systems';
 
@@ -113,6 +113,22 @@ export function landingRefused(
 		return null;
 	return `${port.name} only lets in pilots with a better standing with ${FACTIONS[faction].name}`;
 }
+
+/** Whether whoever runs a port, or the system around it, treats a pilot as an enemy. */
+export const isHostileAt = (standing: Standing, port: SystemObject, system: StarSystem) =>
+	isHostileTo(standing, portFaction(port, system)) || isHostileTo(standing, factionOf(system));
+
+/** Whether a pilot who lost their ship can have it back at a port without anyone there coming for them. */
+export const isFriendlyPort = (
+	port: SystemObject,
+	system: StarSystem,
+	pilot: Pick<PilotSave, 'standing' | 'dominated' | 'licenses'>
+): boolean =>
+	!!port.landable &&
+	!port.gateway &&
+	!landingRefused(port, pilot) &&
+	!isHostileAt(pilot.standing, port, system) &&
+	!regionOf(system.id)?.hostile;
 
 /** What a port asks to look the other way and let a pilot land. */
 export function portBribe(port: SystemObject, shipClass: ShipClassId): number {

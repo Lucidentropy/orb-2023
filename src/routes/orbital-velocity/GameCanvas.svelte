@@ -269,10 +269,12 @@
 	import DeathWindow from './DeathWindow.svelte';
 	import EventDialog from './EventDialog.svelte';
 	import {
+		nearestFriendly,
 		OwnDeath,
 		placeToReturnTo,
 		portToReturnTo,
 		putBeside,
+		type FriendlyPlace,
 		type ReturnPlace
 	} from './ownDeath';
 	import {
@@ -339,6 +341,7 @@
 	import { isUp, whaleAt, whaleIn } from '$lib/data/orbitalVelocity/whale';
 	import {
 		carriesContraband,
+		isHostileAt,
 		isHostileTo,
 		isHuntedBy,
 		landingRefused,
@@ -831,6 +834,10 @@
 				pod: boolean;
 				internals: number;
 				place: ReturnPlace | null;
+				/** Where they could go instead, while they're asked about a port that's hostile. */
+				friendly: FriendlyPlace | null;
+				/** They were asked, and picked the friendly one. */
+				rerouted?: boolean;
 				cost: LossCost;
 		  })
 		| null
@@ -848,6 +855,8 @@
 	let wasDerelict = false;
 	/** When the own ship was last hit while derelict, and how fast it tumbles. */
 	let derelictHit = 0;
+	/** When the pilot last respawned this visit, and the port they came back at. */
+	let lastRespawn: { at: number; port: string | null } | null = null;
 	/** When others can go for the own ship again after it came back. */
 	let leftAloneUntil = 0;
 	const flares = new ImpactFlares();
@@ -1446,10 +1455,63 @@
 		}, 'image/png');
 	}
 
+	/** The most ships fighting the pilot that a tester's report lists, the closest first. */
+	const MOST_REPORTED = 20;
+
+	/** The pilot's escorts and whoever they're fighting, for a tester's report. */
+	function fightContext(): Record<string, unknown> {
+		const { sentAfter, craft, hostiles } = combat.fightNow();
+		const now = combat.escortsNow();
+		const called = (id: string | null) => (id === myId ? 'player' : id && (nameOf(id) || id));
+		const farOff = (id: string) => {
+			const ship = shown.find(([other]) => other === id)?.[1];
+			return ship ? Math.round(Math.hypot(ship.x - me.x, ship.y - me.y)) : null;
+		};
+		return {
+			escortOrder,
+			sentAfter: called(sentAfter),
+			escorts: escorts.map(({ id, name, shipClass, faction, kind, jumps }) => {
+				const { shield = null, hull = null, down = false, target = null } = now[id] ?? {};
+				const percent = (share: number | null) => share && Math.round(share * 100);
+				return {
+					name,
+					ship: shipClass,
+					faction: faction ?? null,
+					kind,
+					jumps,
+					here: id in now,
+					shield: percent(shield),
+					hull: percent(hull),
+					down,
+					target: called(target)
+				};
+			}),
+			craft,
+			hostiles: hostiles
+				.map(({ id, name, shipClass, faction, mood, target }) => ({
+					name: name ?? id,
+					ship: shipClass,
+					faction: faction ?? null,
+					mood,
+					target: called(target),
+					distance: farOff(id)
+				}))
+				.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity))
+				.slice(0, MOST_REPORTED),
+			standing: holdings.standing,
+			systemHostile: isHostileTo(holdings.standing, factionOf(system)),
+			respawned: lastRespawn && {
+				secondsAgo: Math.round((time.now() - lastRespawn.at) / 1000),
+				port: lastRespawn.port
+			}
+		};
+	}
+
 	/** What a tester's report is sent with, so the problem can be found again. */
 	function reportContext(): Record<string, unknown> {
 		const round = (n: number) => Math.round(n);
 		return {
+			...fightContext(),
 			version: VERSION,
 			system: system.id,
 			landed: port?.id ?? null,
@@ -6237,10 +6299,14 @@
 		damageLog.clear();
 	}
 
-	/** Gets the own ship going again with damaged internals, and whoever was after it leaves. */
+	/**
+	 * Gets the own ship going again with damaged internals, and whoever was after it leaves. Its
+	 * escorts go back to formation, or they'd start the fight again.
+	 */
 	function comeBack(now: number, internals = WRECKED_INTERNALS) {
 		repair(magazine.left, internals);
 		combat.callOff();
+		if (escorts.length) setEscortOrder('form');
 		for (const { id, ships: wanted, shipsDone } of holdings.missions)
 			if (wanted && !shipsDone && questsHere.has(`target:${id}`))
 				notify(
@@ -6303,9 +6369,13 @@
 	function showLoss(death: OwnDeath, report: DeathReport) {
 		const place = whereToReturn(!!death.pod);
 		const { internals } = death;
-		deathReport = { ...report, pod: !!death.pod, internals, place, cost: lossCost };
+		const friendly =
+			place && isHostileAt(holdings.standing, place.port, place.system)
+				? nearestFriendly(system, eye(), holdings, ({ id }) => !!effectsIn(id, Date.now()).closed)
+				: null;
+		deathReport = { ...report, pod: !!death.pod, internals, place, friendly, cost: lossCost };
 		// It loads while the pilot reads the window.
-		if (place) prepareReturn(place);
+		if (place) prepareReturn(friendly ?? place);
 	}
 
 	/** Goes back to the window about a ship that was lost before the game was last closed. */
@@ -6325,7 +6395,7 @@
 		return placeToReturnTo(
 			hasPod,
 			closest && { system, port: closest },
-			there && last ? { system: there, port: last } : null
+			there && last ? { system: there, port: last, last: true } : null
 		);
 	}
 
@@ -6334,6 +6404,14 @@
 		if (next === system) return true;
 		prepare(next);
 		return !!spare?.scene.ready;
+	}
+
+	/** Has the pilot come back at the port they picked, after being asked about a hostile one. */
+	function returnTo(friendly: FriendlyPlace | null) {
+		if (!deathReport) return;
+		const place = friendly ?? deathReport.place;
+		deathReport = { ...deathReport, place, friendly: null, rerouted: !!friendly };
+		respawn();
 	}
 
 	/**
@@ -6346,8 +6424,11 @@
 		returning = !!place && !prepareReturn(place);
 		if (returning) return;
 		const { x, y, angle } = eye();
+		const at =
+			place && deathReport.rerouted ? { system: place.system.id, port: place.port.id } : undefined;
 		comeBack(time.now(), death.internals);
-		sendToServer({ type: 'respawned' });
+		lastRespawn = { at: time.now(), port: place?.port.id ?? null };
+		sendToServer({ type: 'respawned', ...(at && { at }) });
 		Object.assign(me, { x, y, angle, vx: 0, vy: 0 });
 		if (place) {
 			if (place.system !== system) {
@@ -8591,8 +8672,16 @@
 				away={deathReport.place && deathReport.place.system !== system
 					? deathReport.place.system.name
 					: null}
+				last={!!deathReport.place?.last}
+				rerouted={!!deathReport.rerouted}
+				friendly={deathReport.friendly && {
+					port: deathReport.friendly.port.name,
+					system: deathReport.friendly.system.name,
+					jumps: deathReport.friendly.jumps
+				}}
 				{returning}
 				onrespawn={() => respawn()}
+				onpick={(friendly) => returnTo(friendly ? (deathReport?.friendly ?? null) : null)}
 				onhere={rights.admin && deathReport.place ? () => respawn(true) : undefined}
 			/>
 		{/if}
