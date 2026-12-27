@@ -466,7 +466,7 @@ function readLent(value: unknown): LentShip | null {
 	};
 }
 
-/** A ship whose port is no longer in the game waits where new pilots start. */
+/** A ship whose shipyard is no longer in the game waits where new pilots start. */
 function readHangar(value: unknown, removed: Spare[]): StoredShip[] {
 	let hangar: StoredShip[] = [];
 	if (!Array.isArray(value)) return hangar;
@@ -474,7 +474,7 @@ function readHangar(value: unknown, removed: Spare[]): StoredShip[] {
 		if (!isObject(stored) || !isObject(stored.ship) || !isShipClass(stored.ship.shipClass))
 			continue;
 		const system = findSystem(stored.system);
-		const port = system?.objects.find(({ id, landable }) => landable && id === stored.port);
+		const port = system?.objects.find(({ id, shipyard }) => shipyard && id === stored.port);
 		hangar = withStored(hangar, readShip(stored.ship, removed), {
 			system: system && port ? system.id : NEW_PILOT.system,
 			port: port?.id ?? NEW_PILOT.landed!
