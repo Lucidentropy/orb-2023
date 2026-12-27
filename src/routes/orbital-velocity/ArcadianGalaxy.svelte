@@ -131,7 +131,7 @@
 		</div>
 	</div>
 	{#if !players.length}
-		<p class="m-0 text-orb-muted">There’s nobody here to play with.</p>
+		<p class="game-empty">There’s nobody here to play with.</p>
 	{:else}
 		<ul class="m-0 grid list-none gap-3 p-0 md:grid-cols-2" aria-label="People to play with">
 			{#each players as player (player.id)}

@@ -258,7 +258,7 @@
 			<p class="m-0 max-w-prose text-orb-highlight">{description}</p>
 		{/if}
 		{#if !offers}
-			<p class="m-0 text-orb-muted">Looking around the room.</p>
+			<p class="game-empty">Looking around the room.</p>
 		{:else if recruiting}
 			{@const { name, role, about, helmet, quote, find, bonus } = CREW[recruiting]}
 			<article class="person game-well flex flex-col">
@@ -295,7 +295,7 @@
 				</footer>
 			</article>
 		{:else if !offers.length && !recruits.length}
-			<p class="m-0 text-orb-muted">Nobody here is looking for a pilot right now.</p>
+			<p class="game-empty">Nobody here is looking for a pilot right now.</p>
 		{:else if patron}
 			<article class="person game-well flex flex-col">
 				{@render personHead(

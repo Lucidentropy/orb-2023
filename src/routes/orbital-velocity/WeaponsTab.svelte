@@ -144,7 +144,7 @@
 {/snippet}
 
 {#if !hardpoints.length}
-	<p class="m-0 text-orb-muted">This ship has nowhere to put a weapon.</p>
+	<p class="game-empty min-h-full">This ship has nowhere to put a weapon.</p>
 {:else}
 	<div class="grid gap-5 lg:h-full lg:grid-cols-[19rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
 		<div class="flex flex-col gap-4 lg:overflow-y-auto">

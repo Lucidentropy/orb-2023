@@ -633,6 +633,22 @@
 		color: var(--orb-danger-muted);
 	}
 
+	.game-empty {
+		display: flex;
+		flex: 1 0 auto;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: var(--game-gap-xs);
+		margin: 0;
+		padding: var(--game-gap-xl) max(var(--game-gap-lg), (100% - 36rem) / 2);
+		color: var(--orb-muted);
+		font-size: 1.25rem;
+		line-height: 1.4;
+		text-align: center;
+		text-wrap: balance;
+	}
+
 	/* Where a picture goes: a ship, a port, a map. */
 	.game-well {
 		border: 1px solid var(--orb-border-faint);

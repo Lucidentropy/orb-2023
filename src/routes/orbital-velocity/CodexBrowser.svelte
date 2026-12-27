@@ -119,7 +119,7 @@
 {/snippet}
 
 {#if !entry}
-	<p class="m-0 text-orb-muted">Nothing matches that.</p>
+	<p class="game-empty">Nothing matches that.</p>
 {:else if few}
 	<ul
 		class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(22rem,1fr))] gap-3 p-0"

@@ -90,9 +90,9 @@
 </script>
 
 {#if !kinds.length}
-	<p class="m-0 text-orb-muted">
-		Nothing on this ship needs ammunition. Its weapons fire on power, or carry more than a fight
-		uses.
+	<p class="game-empty">
+		<span>Nothing on this ship needs ammunition.</span>
+		<span>Its weapons fire on power, or carry more than a fight uses.</span>
 	</p>
 {:else}
 	<div class="grid flex-1 gap-5 md:grid-cols-[17rem_minmax(0,1fr)]">

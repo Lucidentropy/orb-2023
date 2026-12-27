@@ -158,14 +158,15 @@
 {/snippet}
 
 {#if offline}
-	<p class="game-error m-0" role="status">
-		The market is offline. The server isn’t sending prices, so you can’t buy or sell for now. It
-		opens again by itself once they’re back.
+	<p class="game-empty text-(--orb-danger-muted)" role="status">
+		<span>The market is offline.</span>
+		<span>The server isn’t sending prices, so you can’t buy or sell for now.</span>
+		<span>It opens again by itself once they’re back.</span>
 	</p>
 {:else if !prices}
-	<p class="m-0 text-orb-muted">Waiting for the market's prices.</p>
+	<p class="game-empty">Waiting for the market's prices.</p>
 {:else if !picked}
-	<p class="m-0 text-orb-muted">Nobody here buys or sells anything.</p>
+	<p class="game-empty">Nobody here buys or sells anything.</p>
 {:else}
 	<dl class="m-0 grid gap-2 max-md:hidden md:grid-cols-3">
 		{@render headline('Cheapest to buy', headlines.low, 'Nothing under the usual')}

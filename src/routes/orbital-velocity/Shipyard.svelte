@@ -438,10 +438,11 @@
 {/snippet}
 
 {#if !ship}
-	<div class="flex flex-col gap-3 px-4 sm:px-5">
+	<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 sm:px-5">
 		{@render modes()}
-		<p class="m-0 text-orb-muted">
-			The yard has no ships for sale today. What it has changes from day to day.
+		<p class="game-empty">
+			<span>The yard has no ships for sale today.</span>
+			<span>What it has changes from day to day.</span>
 		</p>
 	</div>
 {:else}

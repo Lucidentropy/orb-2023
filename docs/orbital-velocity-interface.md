@@ -246,6 +246,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `game-check`, `game-check-box`, `game-switch` | What `Toggle` is made of |
 | `game-tag`, `game-tag-warning` | A short fact about an entry: its class, "Special" |
 | `game-well` | The dark box behind any picture or map |
+| `game-empty` | The line on a page with nothing else to show, in the middle of a flex column. Add `min-h-full` where the parent isn't one |
 | `game-facts` | Names and values in two columns |
 | `game-readout` | One number in a box with its `game-label` over it, for a few amounts side by side |
 | `game-heading`, `game-rule` | Starting a section, and a plain line between two parts |
@@ -263,7 +264,7 @@ The site's classes (`btn-*`, `tab`, `field-*`, `badge-*`, `orb-card`) and `Modal
 - **Selected, pressed and focused** each look the same everywhere: selected is a lit fill with a bright edge, hover is the same but fainter with white text, focus is a 1px bright outline. State is never shown by color alone, since the edge or fill changes too.
 - **Settings apply as they change.** Player options have no Save button, only Reset. Tools that write game data do have Save, and say "Not saved" until it's pressed.
 - **Disabled** controls are 45% see-through and say why nearby, in muted text ("Needs 12 t of space").
-- **Empty states** are one plain line in muted text where the content would be.
+- **Empty states** are one plain line in muted text where the content would be. When that leaves a whole page or a large panel with nothing else in it, the line is a `game-empty`, which is larger and in the middle of the room that's left. Each sentence is a `<span>` that starts on its own line, so none leaves a last word behind. Waiting for the server looks the same, so nothing jumps.
 - **Loading** anything slow enough to make the picture stutter happens behind the loading screen (`loadingScreen`). Don't make another one. Something small that's only waiting for a download shows a `LoadingBar`.
 - **Damage is the one exception to steady instruments.** While the ship's internals are damaged, HUD text (but not the event and comm boxes) and the status window's text scramble for a moment and settle back, the instrument column tears sideways, and the radar can show static with NO SIGNAL (`malfunctions.ts`, `scrambleText.ts`, `game-glitch`). It's meant to look broken, and it's the only place the interface flickers. All of it stops under reduced motion, apart from the still radar message.
 - **Touch:** anything pressable is at least 28px high, and 36px where it's a main control. The flight buttons at the bottom of a phone screen are full height.

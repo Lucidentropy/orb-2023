@@ -55,12 +55,17 @@
 </script>
 
 {#if !picked}
-	<div class="flex flex-col items-center gap-4 py-16 text-center">
+	<div class="game-empty min-h-full gap-4">
 		<StatusIcon icon="notes" class="size-20 text-orb-subtle opacity-50" />
-		<p class="m-0 max-w-prose text-orb-muted">
-			No notes. When someone in a bar says something you could use, or something you can’t
-			understand, click it to write it down. The same goes for letters, and for answers to a hail in
-			another language.
+		<p class="m-0">
+			<span class="block">No notes.</span>
+			<span class="block">
+				When someone in a bar says something you could use, or something you can’t understand, click
+				it to write it down.
+			</span>
+			<span class="block">
+				The same goes for letters, and for answers to a hail in another language.
+			</span>
 		</p>
 	</div>
 {:else}

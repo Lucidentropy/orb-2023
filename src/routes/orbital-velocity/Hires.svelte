@@ -72,13 +72,13 @@
 	const jumps = (count: number) => (count === 1 ? '1 jump' : `${count} jumps`);
 </script>
 
-<div class="flex flex-col gap-4">
+<div class="flex flex-1 flex-col gap-4">
 	{#if !pilots}
-		<p class="m-0 text-orb-muted">Seeing who is around.</p>
+		<p class="game-empty">Seeing who is around.</p>
 	{:else if !pilots.length}
-		<p class="m-0 text-orb-muted">
-			Nobody here is looking for escort work right now. The crowd changes every
-			{Math.round(ESCORTS.crowdMs / 60_000)} minutes.
+		<p class="game-empty">
+			<span>Nobody here is looking for escort work right now.</span>
+			<span>The crowd changes every {Math.round(ESCORTS.crowdMs / 60_000)} minutes.</span>
 		</p>
 	{:else}
 		<div class="grid gap-6 lg:grid-cols-[18rem_1fr]">

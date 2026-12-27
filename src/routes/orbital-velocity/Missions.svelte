@@ -252,33 +252,51 @@
 	</section>
 {/snippet}
 
-<div class="flex flex-col gap-4">
+{#snippet nothing()}
+	<span class="block">Nothing for a class {own.letter} ship right now.</span>
+	<span class="block">
+		The board changes every {boardMinutes} minutes, and the bar may have work too.
+	</span>
+{/snippet}
+
+{#snippet otherClasses()}
+	<button
+		class="game-btn-secondary game-btn-small self-start"
+		aria-expanded={everything}
+		onclick={() => (everything = !everything)}
+	>
+		{everything ? 'Hide other classes' : 'Other classes of ship'}
+		<span class="game-tab-count">{countOf(others)}</span>
+	</button>
+{/snippet}
+
+<div class="flex flex-1 flex-col gap-4">
 	<PlaceTabs {tabs} bind:tab label="Missions" icon={tabIcon} />
 	{#if tab === 'board' && !offers}
-		<p class="m-0 text-orb-muted">Waiting for the mission board.</p>
+		<p class="game-empty">Waiting for the mission board.</p>
+	{:else if !list.length}
+		<div class="game-empty gap-4">
+			{#if tab === 'taken'}
+				<StatusIcon icon="missions" class="size-20 text-orb-subtle opacity-50" />
+				<p class="m-0">You haven't taken any missions.</p>
+			{:else}
+				<p class="m-0">{@render nothing()}</p>
+				{#if others.length}<div>{@render otherClasses()}</div>{/if}
+			{/if}
+		</div>
 	{:else}
 		<div class="grid items-start gap-5 md:grid-cols-[22rem_1fr]">
 			<div class="flex min-w-0 flex-col gap-4 max-md:order-last">
 				{#if tab === 'taken'}
-					{#if pilot.missions.length}{@render jobs(shown[0])}{/if}
+					{@render jobs(shown[0])}
 				{:else}
 					{#each fitting as group (group.name)}
 						{@render jobs(group)}
 					{:else}
-						<p class="m-0 text-orb-muted">
-							Nothing for a class {own.letter} ship right now. The board changes every {boardMinutes}
-							minutes, and the bar may have work too.
-						</p>
+						<p class="m-0 text-orb-muted">{@render nothing()}</p>
 					{/each}
 					{#if others.length}
-						<button
-							class="game-btn-secondary game-btn-small self-start"
-							aria-expanded={everything}
-							onclick={() => (everything = !everything)}
-						>
-							{everything ? 'Hide other classes' : 'Other classes of ship'}
-							<span class="game-tab-count">{countOf(others)}</span>
-						</button>
+						{@render otherClasses()}
 					{/if}
 					{#if everything}
 						{#each others as group (group.name)}
@@ -384,11 +402,6 @@
 						{/if}
 					</footer>
 				</article>
-			{:else if tab === 'taken'}
-				<div class="col-span-full flex flex-col items-center gap-4 py-16 text-center">
-					<StatusIcon icon="missions" class="size-20 text-orb-subtle opacity-50" />
-					<p class="m-0 text-orb-muted">You haven't taken any missions.</p>
-				</div>
 			{/if}
 		</div>
 	{/if}

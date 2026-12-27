@@ -609,8 +609,9 @@
 		{/if}
 	</div>
 	{#if !item}
-		<p class="m-0 text-orb-muted">
-			Nothing is for sale here today. What’s in stock changes from day to day.
+		<p class="game-empty xl:col-span-2">
+			<span>Nothing is for sale here today.</span>
+			<span>What’s in stock changes from day to day.</span>
 		</p>
 	{:else}
 		<div class="flex min-w-0 flex-col gap-3 xl:min-h-0">

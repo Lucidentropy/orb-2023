@@ -41,11 +41,14 @@
 </script>
 
 {#if !sorted.length}
-	<div class="flex flex-col items-center gap-4 py-16 text-center">
+	<div class="game-empty min-h-full gap-4">
 		<StatusIcon icon="missions" class="size-20 text-orb-subtle opacity-50" />
-		<p class="m-0 max-w-prose text-orb-muted">
-			No missions. Ports have a mission board, people in bars sometimes have work, and now and then
-			a ship has a job for whoever hails it.
+		<p class="m-0">
+			<span class="block">No missions.</span>
+			<span class="block">
+				Ports have a mission board, people in bars sometimes have work, and now and then a ship has
+				a job for whoever hails it.
+			</span>
 		</p>
 	</div>
 {:else}
