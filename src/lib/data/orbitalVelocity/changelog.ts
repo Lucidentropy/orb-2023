@@ -20,6 +20,7 @@ export const CHANGELOG: Release[] = [
 			'Systems are half again as wide, so there’s more room before you reach the edge. Planets and stations are where they were.',
 			'When a ship runs into the edge of a system, yours or anyone else’s, a faint grid lights up there.',
 			'Ships that lose power stop at the edge of the system instead of floating past it, and ships that run from you or keep their distance turn back before they get there.',
+			'Enemies come closer to big ships now. Fighters used to turn away from a Dreadnought before most of its turrets, or even their own guns, could reach.',
 			'When you’re far out, an arrow at the edge of the screen points back to the center of the system and says how far it is.',
 			'The planet on the title screen shows up sooner the first time you open the game, mostly on Windows.',
 			'If your ship is destroyed and the port you’d go back to has turned hostile, you’re asked whether to go there anyway or to the nearest friendly port instead.',

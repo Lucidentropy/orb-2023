@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { close, data, page, ship } from './game.mjs';
+import { close, data, logic, page, ship } from './game.mjs';
 
 const { collide } = await page('collisions.ts');
 const { breakRock, movePiece } = await page('rockPieces.ts');
@@ -10,6 +10,9 @@ const { weaponSettings, readWeaponSettings, tuneWeapon } = await data('weaponTun
 const { newTurret, turretWeapon, readDefenses } = await data('defenses');
 const { DefenseTurrets } = await page('defenseTurrets.ts');
 const { Shots } = await page('shots.ts');
+const { NpcPilot } = await page('npcPilot.ts');
+const { SHIPS } = await data('ships');
+const { shortestTurn } = await logic('flight');
 
 describe('Collisions and debris', () => {
 	const body = (x, vx, mass = 1) => ({ x, y: 0, vx, vy: 5, mass, radius: 10 });
@@ -52,6 +55,29 @@ describe('Collisions and debris', () => {
 			assert.equal(movePiece(p, ROCK_BREAKUP.crumbleSeconds[1] + 1), false);
 			assert.equal(p.radius, 0);
 		}
+	});
+});
+
+describe('How close other ships come', () => {
+	test('fighters get their guns on a Dreadnought between passes', () => {
+		const gunRange = rangeOf(WEAPONS['pulse-laser']);
+		const size = SHIPS.dreadnought.stats.length;
+		const target = { x: 0, y: 0, vx: 0, vy: 0, size };
+		let lined = 0;
+		let steps = 0;
+		for (let run = 0; run < 8; run++) {
+			const pilot = new NpcPilot('fighter', 'dogfight', { guns: 4, gunRange });
+			const fighter = ship({ shipClass: 'fighter', x: 2000 });
+			for (let i = 0; i < 60 * 30; i++) {
+				pilot.fight(fighter, target, 1 / 30, i / 30);
+				pilot.move(fighter, 1 / 30);
+				const away = Math.hypot(fighter.x, fighter.y);
+				const off = shortestTurn(fighter.angle, Math.atan2(-fighter.x, fighter.y));
+				if (away - size / 2 < gunRange * 0.85 && Math.abs(off) < 0.2) lined++;
+				steps++;
+			}
+		}
+		assert.ok(lined / steps > 0.08, `${lined / steps}`);
 	});
 });
 

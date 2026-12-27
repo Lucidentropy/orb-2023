@@ -66,6 +66,8 @@ const TETHER_LENGTH = 160;
 /** How far along its tractor beam a ship that's holding on keeps its target. */
 const TETHER_AT = 0.6;
 const DRONE_LENGTH = 25;
+/** The most of a target's length that adds to how far from its edge a ship ends a pass, in pixels. */
+const PASS_ROOM = 100;
 /** Ships from this length up, with places for this many turrets to a gun, don't turn to aim the guns. */
 const BROADSIDE_LENGTH = 300;
 const TURRETS_PER_GUN = 3;
@@ -156,7 +158,7 @@ export class NpcPilot {
 					: this.tactic === 'standoff'
 						? launcherRange * 0.6
 						: gunRange * 0.5;
-		return Math.max(want, this.stats.length / 2 + quarry.size / 2 + 60);
+		return Math.max(want, this.stats.length / 2 + 60);
 	}
 
 	/**
@@ -266,7 +268,8 @@ export class NpcPilot {
 			const [ax, ay] = [ux * cos - uy * sin, ux * sin + uy * cos];
 			this.seek(ship, quarry.vx + ax * closing, quarry.vy + ay * closing, aim, dt);
 			const off = Math.abs(shortestTurn(ship.angle, aim));
-			const near = swarm ? length * 2 + quarry.size * 0.6 + 30 : length * 1.2 + quarry.size + 40;
+			const room = Math.min(quarry.size, PASS_ROOM);
+			const near = swarm ? length * 2 + room * 0.6 + 30 : length * 1.2 + room + 40;
 			const passed = edge < near || (off > 1.8 && edge < (swarm ? 160 : 260));
 			if (passed) {
 				this.phase = 'break';
