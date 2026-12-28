@@ -46,6 +46,7 @@ function open(player = {}) {
 		tell: (message) => (room.message(pilot, message), settle()),
 		land: (landed) =>
 			room.message(pilot, { type: 'ship', system: 'home', ...ship({ landed }) }) ?? settle(),
+		saving: () => sent.filter(({ type }) => type === 'saving').map(({ saving }) => saving),
 		ready: () => sent.findLast(({ type }) => type === 'ready')?.saves
 	};
 }
@@ -212,6 +213,55 @@ describe('Saving a pilot', () => {
 		await one.tick();
 		assert.deepEqual(saved().mail, [letter(true)]);
 		assert.deepEqual(one.dropped, []);
+	});
+	test('tells a pilot in flight once it has failed for a while, and when it works again', async (t) => {
+		let now = Date.now();
+		t.mock.method(Date, 'now', () => now);
+		t.mock.method(console, 'error', () => {});
+		storage.reset();
+		storage.pilots.set(ID, start);
+		const one = open();
+		const after = async (ms) => {
+			now += ms;
+			await one.tick();
+		};
+		await one.join();
+		await one.land(null);
+		await after(2000);
+		storage.down = true;
+		await after(61_000);
+		await after(3000);
+		assert.deepEqual(one.saving(), []);
+		await after(3000);
+		await after(3000);
+		assert.deepEqual(one.saving(), ['stuck']);
+		await one.reconnect();
+		await after(2000);
+		assert.deepEqual(one.saving(), ['stuck', 'stuck']);
+		storage.down = false;
+		await after(2000);
+		await after(2000);
+		assert.deepEqual(one.saving(), ['stuck', 'stuck', 'works']);
+		assert.equal(saved().record.minutesPlayed, 1);
+	});
+	test('tells a pilot who couldn’t be read, but not guests or trials', async (t) => {
+		let now = Date.now();
+		t.mock.method(Date, 'now', () => now);
+		t.mock.method(console, 'error', () => {});
+		storage.reset();
+		storage.pilots.set(ID, start);
+		storage.down = true;
+		const [member, guest, trial] = [open(), open({ guest: true }), open({ rights: ['admin'] })];
+		for (const one of [member, guest, trial]) await one.join();
+		await trial.tell({ type: 'trial' });
+		now += 6000;
+		for (const one of [member, guest, trial]) await one.tick();
+		assert.deepEqual(member.saving(), ['unread']);
+		assert.deepEqual(guest.saving(), []);
+		assert.deepEqual(trial.saving(), []);
+		storage.down = false;
+		await member.leave();
+		assert.deepEqual(storage.pilots.get(ID), start);
 	});
 	test('works for a new pilot, and for one who reconnects to the same server', async () => {
 		storage.reset();

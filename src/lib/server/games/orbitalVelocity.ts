@@ -223,6 +223,7 @@ import type {
 	PortSpot,
 	ProjectId,
 	SavedShip,
+	SavingState,
 	Signal,
 	SignalKind,
 	ShipClassId,
@@ -240,6 +241,8 @@ const SLUG = 'orbital-velocity';
 const ANOMALY_ROLL_MS = 1000;
 /** The least time between two saves of the same pilot. */
 const SAVE_MS = 1000;
+/** How long a pilot can go unsaved, or unread as they join, before they're told, in ms. */
+const SAVE_PATIENCE_MS = 5000;
 /** How often a pilot's save is looked at for keeping a copy, and sent to a landed pilot's browser, in ms. */
 const COPY_MS = 10 * 60_000;
 const TAU = Math.PI * 2;
@@ -288,6 +291,10 @@ interface Account {
 	claim: string;
 	changed: boolean;
 	savedAt: number;
+	/** When saving or reading the pilot was first tried without success so far, or null if nothing is waiting. */
+	unsavedSince: number | null;
+	/** What the game was last told about it. */
+	saving: SavingState;
 	copiedAt: number;
 	sealedAt: number;
 	/** Has the testing bypasses: ships and jumps from anywhere, and special ships. */
@@ -2215,6 +2222,7 @@ export const orbitalVelocity = {
 					inArena = save.quest?.mission === null;
 					({ save, left } = backInGame(save, Date.now()));
 					account.keeps = true;
+					account.unsavedSince = null;
 					account.changed = left || removed.length > 0;
 					if (saved === null) await startPilot(player.id, account, save);
 					else keepCopy(player.id, account);
@@ -2380,11 +2388,13 @@ export const orbitalVelocity = {
 			if (!account.changed || !account.save || writing.has(id)) return;
 			account.changed = false;
 			account.savedAt = Date.now();
+			account.unsavedSince ??= account.savedAt;
 			const { quest } = account.save;
 			if (quest) account.save = { ...account.save, quest: { ...quest, seenAt: account.savedAt } };
 			const write = writeGameSave(id, SLUG, account.save, account.claim)
 				.then((held) => {
 					if (!held) return lostClaim(id, account);
+					account.unsavedSince = null;
 					keepCopy(id, account);
 					sendCopy(id, account);
 				})
@@ -2394,6 +2404,16 @@ export const orbitalVelocity = {
 				})
 				.finally(() => writing.delete(id));
 			writing.set(id, write);
+		}
+
+		/** Tells a pilot when saving them stops working, and when it's back. */
+		function checkSaving(id: string, account: Account): void {
+			const { unsavedSince, trial, keeps } = account;
+			const late = unsavedSince !== null && Date.now() - unsavedSince >= SAVE_PATIENCE_MS;
+			const saving = trial || !late ? 'works' : keeps ? 'stuck' : 'unread';
+			if (saving === account.saving) return;
+			account.saving = saving;
+			room.send(id, { type: 'saving', saving });
 		}
 
 		/** Notes what's worth saving. In hyperspace that's still the system they left. */
@@ -2500,6 +2520,8 @@ export const orbitalVelocity = {
 					claim: randomUUID(),
 					changed: false,
 					savedAt: 0,
+					unsavedSince: player.guest || inSandbox ? null : Date.now(),
+					saving: 'works',
 					copiedAt: 0,
 					sealedAt: 0,
 					tests: inSandbox || player.rights.includes('test'),
@@ -2525,7 +2547,7 @@ export const orbitalVelocity = {
 				if (!player.connected) return;
 				sandbox?.show(player.id);
 				// A game that has just connected starts from the save, with no change of ship to hear of.
-				if (account) Object.assign(account, { swaps: 0, reconnected: true });
+				if (account) Object.assign(account, { swaps: 0, reconnected: true, saving: 'works' });
 				if (projects) {
 					room.send(player.id, worldNews());
 					room.send(player.id, projectNews());
@@ -2776,6 +2798,7 @@ export const orbitalVelocity = {
 						if (account.save !== next) room.send(id, holdings(account.save));
 					}
 					if (Date.now() - account.savedAt > SAVE_MS) store(id, account);
+					checkSaving(id, account);
 				}
 				const now = Date.now();
 				if (projects) tellEvents(now);

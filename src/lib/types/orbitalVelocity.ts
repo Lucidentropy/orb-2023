@@ -640,6 +640,9 @@ export type PilotHoldings = Pick<
 	| 'escorts'
 >;
 
+/** `stuck` is tried again until it works. `unread` pilots aren't saved until the game reconnects. */
+export type SavingState = 'works' | 'stuck' | 'unread';
+
 export type OrbitalVelocityServerMessage =
 	| OvShipsMessage
 	| OvMovesMessage
@@ -664,6 +667,8 @@ export type OrbitalVelocityServerMessage =
 	  }
 	/** The answer to `check`. `saves` is false if the pilot's progress would be lost. */
 	| { type: 'ready'; saves: boolean }
+	/** Whether the pilot is being saved, whenever that changes. */
+	| { type: 'saving'; saving: SavingState }
 	/** A sealed copy of the pilot's save, made at `at`, for the browser to keep. */
 	| { type: 'copy'; at: number; copy: string }
 	/** `now` is the server's time in ms. */

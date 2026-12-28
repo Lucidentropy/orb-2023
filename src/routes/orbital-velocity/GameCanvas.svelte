@@ -202,6 +202,7 @@
 		PilotSave,
 		PortSpot,
 		SavedShip,
+		SavingState,
 		ShipLoss,
 		DamageSource,
 		DeathReport,
@@ -270,6 +271,7 @@
 	import Late from './ui/Late.svelte';
 	import LoadingScreen from './ui/LoadingScreen.svelte';
 	import ConnectionNotice from './ui/ConnectionNotice.svelte';
+	import SavingNotice from './ui/SavingNotice.svelte';
 	import UpdateNotice from './ui/UpdateNotice.svelte';
 	import { loadingScreen, type Cover } from './loadingScreen.svelte';
 	import { gentle, nextFrame } from './pause';
@@ -1359,6 +1361,7 @@
 		foundAt = now;
 		reconnect();
 	}
+	let saving = $state<SavingState>('works');
 	/** The site has a newer version of the game than this page, and the pilot hasn't put it off. */
 	let outdated = $state(false);
 	/** How much of the bottom of the view the buttons take up. */
@@ -5065,7 +5068,8 @@
 				refuseStart(
 					'The server is online but can’t save your progress right now. Try again in a few minutes.'
 				);
-		} else if (data.type === 'copy') {
+		} else if (data.type === 'saving') saving = data.saving;
+		else if (data.type === 'copy') {
 			if (account && !trial && !sandbox) storeCopySoon(account.id, account.name, data);
 		} else if (data.type === 'missions') {
 			if (port) missionNews = data;
@@ -8747,6 +8751,7 @@
 					status = s;
 					statusReason = reason ?? '';
 					if (s !== 'open') ready = astray = false;
+					if (s !== 'open') saving = 'works';
 					if (s !== 'open') connection = null;
 					if (s !== 'open' && bout) {
 						bout = null;
@@ -9708,6 +9713,18 @@
 	onkeyup={onTouched}
 />
 
+{#snippet savingNotice(docked: boolean)}
+	<SavingNotice
+		unread={saving === 'unread'}
+		foot={barHeight + (slotsShown ? slotsHeight : 0)}
+		{docked}
+		onreconnect={() => {
+			reconnect();
+			focusGame();
+		}}
+	/>
+{/snippet}
+
 <div
 	bind:this={view}
 	onfullscreenchange={() => (full = document.fullscreenElement === view)}
@@ -10502,6 +10519,9 @@
 			boxed ? 'pt-2' : 'bg-linear-to-t from-black/80 to-transparent px-3 pt-4 pb-2'
 		]}
 	>
+		{#if port && !menuOpen && started && saving !== 'works' && !cutOff && !astray}
+			{@render savingNotice(true)}
+		{/if}
 		<div class="game-text text-base text-orb-subtle">
 			{#if account}
 				<div class="truncate text-white">
@@ -10657,6 +10677,8 @@
 				focusGame();
 			}}
 		/>
+	{:else if started && saving !== 'works'}
+		{#if !port || menuOpen}{@render savingNotice(false)}{/if}
 	{:else if outdated}
 		<UpdateNotice
 			onlater={() => {
