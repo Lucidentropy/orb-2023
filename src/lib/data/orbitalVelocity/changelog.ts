@@ -70,7 +70,8 @@ export const CHANGELOG: Release[] = [
 			'Testers get a letter about the tools they have. Any Port authority that takes mail has it.',
 			'Missiles and torpedoes each turn at their own speed now, and the harder one hits, the wider it turns. Fighters get away from the hard-hitting ones more often, and big ships are hit about as often as before. Stilettos turn as hard as ever, snares a little harder, and hornets and swarms are still good against small ships.',
 			'FPS and latency are in a row above your credits now, instead of a button at the top. Click it for more numbers, on your connection too. They’re also next to the Options window (O), so you can see what a setting does.',
-			'Star systems aren’t all the same size anymore. The bigger the star, the farther out you can fly. Where there’s no star at all, space goes on more than twice as far as it used to.'
+			'Star systems aren’t all the same size anymore. The bigger the star, the farther out you can fly. Where there’s no star at all, space goes on more than twice as far as it used to.',
+			'If the game runs slowly the first time you play and Medium graphics don’t help, it tries Low as well before it goes back to High.'
 		]
 	},
 	{

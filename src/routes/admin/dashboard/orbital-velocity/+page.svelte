@@ -53,10 +53,16 @@
 			.filter(Boolean)
 			.join(' · ');
 
+	function cardOf(report: Report): string[] {
+		const card = report.context.graphicsCard as { renderer?: string } | null | undefined;
+		return card?.renderer ? [`Graphics card: ${card.renderer}`] : [];
+	}
+
 	const contextOf = (report: Report) =>
 		Object.entries(CONTEXT_LABELS)
 			.filter(([key]) => (report.context[key] ?? '') !== '')
 			.map(([key, label]) => `${label}: ${String(report.context[key])}`)
+			.concat(cardOf(report))
 			.join(' · ');
 
 	const when = (date: string) =>
@@ -110,6 +116,10 @@
 		#{report.id} · {report.reporter} · {when(report.createdAt)}
 	</p>
 	<p class="m-0 text-xs break-words text-orb-subtle">{contextOf(report)}</p>
+	<details class="text-xs text-orb-subtle">
+		<summary class="cursor-pointer">Everything that was sent</summary>
+		<pre class="m-0 mt-2 max-h-96 overflow-auto">{JSON.stringify(report.context, null, 2)}</pre>
+	</details>
 {/snippet}
 
 <ActivateUsers {data} />

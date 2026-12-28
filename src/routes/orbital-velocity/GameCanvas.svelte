@@ -250,6 +250,13 @@
 	import { Effects } from './effects/effects';
 	import { FrameStats } from './frameStats';
 	import { QualityWatch, type QualityChange } from './qualityWatch';
+	import {
+		computer,
+		graphicsCard,
+		graphicsOptions,
+		performanceNow,
+		SessionLog
+	} from './reportDetails';
 	import { deviceWantsCalm, graphics, isCalm } from './graphics';
 	import { hazeOver } from './haze';
 	import { colorLeft, shipLightAt } from './lighting';
@@ -1062,6 +1069,7 @@
 		} else if (!panel && !sandboxOff && loading === null && !menuOpen) panel = 'sandbox';
 	});
 	let frameStats = $state.raw<FrameStats | null>(null);
+	let sessionLog: SessionLog | null = null;
 	let fps = $state(0);
 	let connection = $state.raw<ConnectionReport | null>(null);
 	let latency = $derived(connection && Math.min(999, Math.round(connection.latency)));
@@ -1591,7 +1599,16 @@
 			zoom: Math.round(zoom.now * 100) / 100,
 			view: [canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1],
 			pilots,
-			browser: navigator.userAgent
+			...computer(),
+			jump: jump && { to: jump.to.id, phase: jump.phase },
+			connection: status,
+			trouble: trouble || null,
+			openFor: Math.round(performance.now() / 1000),
+			graphicsCard: stage ? graphicsCard(stage.gl) : null,
+			options: graphicsOptions(options.untouched),
+			performance: performanceNow(frameStats),
+			errors: sessionLog?.errors ?? [],
+			unfinishedVisit: sessionLog?.unfinished ?? null
 		};
 	}
 
@@ -8154,11 +8171,13 @@
 
 	/** Generates the first system, connects and starts drawing. Returns what undoes all of it. */
 	function load(): () => void {
+		const log = new SessionLog(!sandbox && !trial);
+		sessionLog = log;
 		const made = Stage.create(canvas);
 		if (!made) {
 			trouble = "This game needs WebGL 2, which this browser has turned off or doesn't have.";
 			refuseStart(trouble);
-			return () => {};
+			return () => log.close();
 		}
 		stage = made;
 		fetchScreens();
@@ -8169,6 +8188,7 @@
 		whales = new WhaleRenderer(made);
 		anomalies = new AnomalyRenderer(made);
 		const onLost = () => {
+			log.add('The graphics card stopped drawing');
 			trouble = 'The graphics card stopped drawing. Reload the page to go on.';
 			refuseStart(trouble);
 		};
@@ -8431,6 +8451,13 @@
 			}
 			due = now - due > gap ? now + gap : due + gap;
 			stats.begin();
+			log.mark(now, jump?.phase ?? null, () => ({
+				system: system.id,
+				landed: port?.id ?? null,
+				menu: menuOpen,
+				jump: jump && { to: jump.to.id, phase: jump.phase },
+				performance: performanceNow(stats)
+			}));
 			if (options.untouched && !session && loading === null && document.hasFocus())
 				fitGraphics(quality.frame(now, now - last));
 			const real = Math.min(0.05, (now - last) / 1000);
@@ -9148,6 +9175,7 @@
 		});
 		return () => {
 			cancelAnimationFrame(frame);
+			log.close();
 			canvas?.removeEventListener('webglcontextlost', onLost);
 			socket.close();
 			scene.dispose();

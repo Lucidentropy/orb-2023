@@ -130,8 +130,11 @@
 				></textarea>
 			</label>
 			<p class="m-0 text-sm text-orb-subtle">
-				Your ship, system, place, screen size, standing, escorts and any ships you’re fighting are
-				sent with it, as they were when this opened.
+				Your ship, system, place, standing, escorts and any ships you’re fighting are sent with it,
+				as they were when this opened. So are your browser, graphics card, screen, options, how fast
+				the game was running, recent errors and where you were if the game closed by itself last
+				time. If it happened in another browser, please send it from that one if you can, or say
+				which it was.
 			</p>
 		</div>
 	{/if}

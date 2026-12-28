@@ -24,14 +24,14 @@ export interface QualityChange {
 
 /**
  * Finds the graphics preset a computer can run, for a player who hasn't chosen any. While frames
- * come slowly it tries the next preset down. One that doesn't help is taken back and nothing more is
- * tried, as then something else is holding the frames up, such as a screen that shows 30 a second.
+ * come slowly it tries the next preset down, and the one below that if it doesn't help. When none do,
+ * it goes back, as something else is holding the frames up, such as a screen that shows 30 a second.
  */
 export class QualityWatch {
 	private gaps: number[] = [];
 	private since = 0;
 	private waitUntil = 0;
-	/** The preset that was left for the one being tried, and how far apart its frames were. */
+	/** The preset to go back to if none below it help, and how far apart its frames were. */
 	private tried: { preset: number; gap: number } | null = null;
 	private lowered = false;
 	private done = false;
@@ -54,11 +54,15 @@ export class QualityWatch {
 		if (preset < 0) return null;
 
 		const { tried } = this;
-		this.tried = null;
 		if (tried && typical > tried.gap * (1 - GAIN)) {
+			if (preset > 0) {
+				this.waitUntil = now + SETTLE_MS;
+				return { ...PRESETS[preset - 1], tell: false };
+			}
 			this.done = true;
 			return { ...PRESETS[tried.preset], tell: this.lowered };
 		}
+		this.tried = null;
 		if (tried) this.lowered = true;
 		if (typical > SLOW_MS && preset > 0) {
 			this.tried = { preset, gap: typical };

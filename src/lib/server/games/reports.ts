@@ -40,6 +40,16 @@ export async function listReports(
 	`;
 }
 
+export async function getReport(game: string, id: number): Promise<StoredReport | null> {
+	const [row] = await sql<StoredReport[]>`
+		SELECT id, reporter, kind, areas, severity, happens, summary, details, context, status,
+			created_at AS "createdAt"
+		FROM game_reports
+		WHERE game = ${game} AND id = ${id}
+	`;
+	return row ?? null;
+}
+
 export async function setReportStatus(game: string, id: number, status: string): Promise<boolean> {
 	const rows = await sql`
 		UPDATE game_reports SET status = ${status}, updated_at = now()
