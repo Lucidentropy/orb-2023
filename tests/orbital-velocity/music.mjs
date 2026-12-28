@@ -144,6 +144,20 @@ test('bar visits suspend the same track and respect a manual pause', (t) => {
 	assert.ok(players[1].muted);
 });
 
+test('other music holds the track, which goes on afterwards only if it was playing', (t) => {
+	const { music, players } = setup(t);
+	music.toggle();
+	music.seek(42);
+	music.hush(true);
+	assert.deepEqual([players[0].paused, music.status], [true, 'Paused']);
+	music.hush(false);
+	assert.deepEqual([players[0].paused, players[0].currentTime], [false, 42]);
+	music.toggle();
+	music.hush(true);
+	music.hush(false);
+	assert.ok(players[0].paused);
+});
+
 test('shuffle visits each track once, previous goes back and repeat respects the end', (t) => {
 	const { music, players } = setup(t);
 	music.toggle();

@@ -50,6 +50,8 @@
 		 * and under it. With it, everything fills the same share of the stage and stands on the floor.
 		 */
 		reach?: { around: number; above: number; below: number };
+		/** How far the camera leans back from overhead at first, in radians. */
+		lean?: number;
 		/** Draws it in the middle of a square `size` CSS pixels wide. */
 		draw: (ctx: CanvasRenderingContext2D, size: number, angle: number, tilt: number) => void;
 		/**
@@ -57,6 +59,8 @@
 		 * is then a hole in its window, with the pad and the wall drawn by the game too.
 		 */
 		live?: Showing['draw'] | null;
+		/** Shows it out in space instead of on a pad. */
+		space?: boolean;
 		/** Stops drawing while something covers it. */
 		paused?: boolean;
 		class?: string;
@@ -72,15 +76,17 @@
 		length,
 		meters,
 		reach,
+		lean = LEAN.start,
 		draw,
 		live = null,
+		space = false,
 		paused = false,
 		class: extra,
 		children
 	}: Props = $props();
 
 	let angle = FACING;
-	let tilt = LEAN.start;
+	let tilt: number = LEAN.start;
 	let arriving = 0;
 	let heldUntil = 0;
 	let grabbed = false;
@@ -93,7 +99,7 @@
 	$effect(() => {
 		void id;
 		angle = FACING;
-		tilt = LEAN.start;
+		tilt = lean;
 		heldUntil = 0;
 		arriving = isCalm() ? 0 : ARRIVAL.turn;
 	});
@@ -278,7 +284,7 @@
 			let pad = size;
 			if (length && reach) {
 				const { around, above, below } = reach;
-				const tall = 2 * around * Math.cos(LEAN.start) + (above + below) * Math.sin(LEAN.start);
+				const tall = 2 * around * Math.cos(lean) + (above + below) * Math.sin(lean);
 				const unit = Math.min((w * WIDE) / (2 * around), (h * TALL) / tall);
 				size = (unit * length) / FILLS;
 				pad = (unit * 2 * around) / FILLS;
@@ -317,7 +323,8 @@
 					floor,
 					angle,
 					tilt,
-					ground,
+					ground: space ? 'black' : ground,
+					space,
 					light: light ?? ink,
 					ink,
 					square: side * meter,
@@ -338,7 +345,8 @@
 			const dpr = window.devicePixelRatio || 1;
 			const base = sized(under, w, h, dpr);
 			base.setTransform(dpr, 0, 0, dpr, 0, 0);
-			drawPad(base, w, h, pad, floor, side * meter, light ?? ink, ink);
+			if (space) base.clearRect(0, 0, w, h);
+			else drawPad(base, w, h, pad, floor, side * meter, light ?? ink, ink);
 
 			const fine = Math.min(dpr, FINEST / w);
 			const ctx = sized(picture, w, h, fine);

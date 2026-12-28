@@ -1,4 +1,5 @@
 import type {
+	Attacker,
 	DamageEntry,
 	DeathReport,
 	GameRules,
@@ -7,6 +8,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { isObject } from './lookTuning';
 import { shipPrice } from './prices';
+import { isShipClass } from './ships';
 
 /** How well the internals work once a ship that lost power or was destroyed is back, 0 to 1. Only a port mends them. */
 export const WRECKED_INTERNALS = 0.2;
@@ -36,6 +38,8 @@ export function costOfLoss(
 
 /** The most sources of damage kept with a lost ship, and the longest any of their names can be. */
 export const MOST_SOURCES = 12;
+/** The most ships kept with it. */
+export const MOST_SHIPS = 40;
 const NAME_LENGTH = 80;
 
 const amount = (value: unknown) =>
@@ -44,11 +48,12 @@ const text = (value: unknown) => (typeof value === 'string' ? value.slice(0, NAM
 
 function readEntry(value: unknown): DamageEntry[] {
 	if (!isObject(value) || !text(value.name)) return [];
-	const { name, detail, weapon, shield, hull } = value;
+	const { name, detail, shipClass, weapon, shield, hull } = value;
 	return [
 		{
 			name: text(name),
 			detail: text(detail),
+			...(isShipClass(shipClass) && { shipClass }),
 			weapon: text(weapon),
 			shield: amount(shield),
 			hull: amount(hull)
@@ -56,14 +61,22 @@ function readEntry(value: unknown): DamageEntry[] {
 	];
 }
 
+function readAttacker(value: unknown): Attacker[] {
+	if (!isObject(value) || !isShipClass(value.shipClass)) return [];
+	return [{ shipClass: value.shipClass, damage: amount(value.damage) }];
+}
+
 /** Reads what a pilot's game says destroyed their ship, which only they get to see. */
 export function readDeathReport(value: unknown): DeathReport {
-	const { killer, shield, hull, entries } = isObject(value) ? value : {};
+	const { killer, shield, hull, overkill, entries, dealt, ships } = isObject(value) ? value : {};
 	return {
 		killer: readEntry(killer)[0] ?? null,
 		shield: amount(shield),
 		hull: amount(hull),
-		entries: Array.isArray(entries) ? entries.slice(0, MOST_SOURCES).flatMap(readEntry) : []
+		overkill: amount(overkill),
+		entries: Array.isArray(entries) ? entries.slice(0, MOST_SOURCES).flatMap(readEntry) : [],
+		dealt: amount(dealt),
+		ships: Array.isArray(ships) ? ships.slice(0, MOST_SHIPS).flatMap(readAttacker) : []
 	};
 }
 

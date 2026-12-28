@@ -45,6 +45,8 @@ export class Condition implements Toughness {
 	health = 0;
 	hull = 0;
 	breach = 0;
+	/** Hull damage past what it took to break the ship up, from the last hit and any that land while it does. */
+	overkill = 0;
 	parts: PartHealth = wholeParts();
 	strain: ShieldStrain = freshStrain(0);
 	fuel = 0;
@@ -68,7 +70,7 @@ export class Condition implements Toughness {
 	/** Puts everything back as new, apart from the `internals`, which only a port mends. */
 	restore(ship: SavedShip, internals = 1): void {
 		const { shield, health } = toughnessOf(ship);
-		Object.assign(this, { shield, health, hull: health, stalled: 0, breach: 0 });
+		Object.assign(this, { shield, health, hull: health, stalled: 0, breach: 0, overkill: 0 });
 		Object.assign(this, { ailments: {}, burning: { left: 0, rate: 0 }, mass: massOf(ship) });
 		this.parts = { ...wholeParts(), internals };
 		this.strain = freshStrain(shield);
@@ -166,8 +168,15 @@ export class Condition implements Toughness {
 
 	/** Takes a weapon's hit, less whatever the ship's outfits shrug off. Returns whether the shield or the hull took it. */
 	hit(weapon: Weapon, share: number, ship: SavedShip, zone?: number): 'shield' | 'hull' {
-		if (this.breaking) return 'hull';
-		return takeHit(this, weapon, share * (1 - this.crew.armor), effectsOf(ship).resist, zone);
+		const { resist } = effectsOf(ship);
+		const felt = share * (1 - this.crew.armor);
+		if (this.breaking) {
+			this.overkill += weapon.damage.hull * felt * (1 - (resist[weapon.type] ?? 0));
+			return 'hull';
+		}
+		const on = takeHit(this, weapon, felt, resist, zone);
+		if (this.breaking) this.overkill = this.breach - this.hull * WRECK_RESERVE;
+		return on;
 	}
 
 	/** Takes one hit of a repair beam, `share` of it. */

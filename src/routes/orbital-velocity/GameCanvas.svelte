@@ -290,6 +290,7 @@
 	} from './ownDeath';
 	import {
 		costOfLoss,
+		MOST_SHIPS,
 		MOST_SOURCES,
 		WRECKED_INTERNALS,
 		type LossCost
@@ -2902,7 +2903,8 @@
 			name: nameOf(id) || 'Someone unknown',
 			detail: [ship && SHIPS[ship.shipClass].name, faction && FACTIONS[faction].name]
 				.filter(Boolean)
-				.join(' · ')
+				.join(' · '),
+			...(ship && { shipClass: ship.shipClass })
 		};
 	}
 
@@ -3054,7 +3056,8 @@
 					sourceOf(hit.by),
 					weaponName(weapon.id),
 					shield - condition.shield,
-					health - condition.health + condition.breach - breach
+					health - condition.health + condition.breach - breach,
+					hit.by
 				);
 				if (!quiet && cloak.on && effectsOf(ownShip).cloak?.breaksOnHit)
 					dropCloak('The hit knocks the cloak off');
@@ -5484,9 +5487,17 @@
 
 	/** What did the most to a lost ship, which is all of the log that's saved. */
 	function keptReport(): DeathReport {
-		const report = deathReport ?? damageLog.report();
-		const { killer, shield, hull } = report;
-		return { killer, shield, hull, entries: report.entries.slice(0, MOST_SOURCES) };
+		const report = deathReport ?? damageLog.report(condition.overkill);
+		const { killer, shield, hull, overkill, dealt } = report;
+		return {
+			killer,
+			shield,
+			hull,
+			overkill,
+			entries: report.entries.slice(0, MOST_SOURCES),
+			dealt,
+			ships: report.ships.slice(0, MOST_SHIPS)
+		};
 	}
 
 	/** Sends a trade or a mission to the server, which answers with what the pilot has afterwards. */
@@ -6455,7 +6466,7 @@
 		death.step(dt);
 		if (death.pod) keepInSystem(death.pod);
 		if (deathReport || !death.ready) return;
-		showLoss(death, damageLog.report());
+		showLoss(death, damageLog.report(condition.overkill));
 		if (panel !== 'sandbox') panel = null;
 		mapOpen = false;
 		closeSpaceMenu();
@@ -6618,7 +6629,8 @@
 		size: number,
 		angle = 0.6,
 		id = 'preview',
-		tilt = VIEW_TILT
+		tilt = VIEW_TILT,
+		at: [number, number] = [size / 2, size / 2]
 	): boolean {
 		if (!stage || !ships?.ready) return false;
 		if (id === 'measured') ships.ensure(ship.id);
@@ -6631,7 +6643,7 @@
 		const state: ShipState = { ...me, shipClass: ship.id, angle, thrust: false, boost: false };
 		const zoom = (size * 0.8) / ship.stats.length;
 		printed(ctx, () => {
-			stage.translate(size / 2, size / 2);
+			stage.translate(...at);
 			stage.zoom(zoom);
 			alone(() => ships.draw(id, state, 0, 0, ownPaint(ship.id)));
 		});
@@ -8428,7 +8440,7 @@
 			}
 			if (showroom.now)
 				try {
-					showing.draw(showroom.now);
+					showing.draw(showroom.now, () => scene.drawSky(viewX, viewY, w, h));
 				} catch (error) {
 					// A showroom that can't be drawn mustn't stop the game with it.
 					showroom.now = null;
@@ -8715,7 +8727,14 @@
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 h-full w-full"
 		></canvas>
-		<HudButtons boxes={hudBoxes} titles={hudTitles} onpress={pressInstrument} onwheel={onWheel} />
+		{#if !deathReport}
+			<HudButtons
+				boxes={hudBoxes}
+				titles={hudTitles}
+				onpress={pressInstrument}
+				onwheel={onWheel}
+			/>
+		{/if}
 		{#if answerAt && !port && !inHyperspace && panel !== 'hail'}
 			<div
 				class={[
@@ -8790,11 +8809,13 @@
 			<DeathWindow
 				ship={shipNameOf(ownShip)}
 				report={deathReport}
+				preview={drawPreview}
 				pod={deathReport.pod}
 				internals={deathReport.internals}
 				without={WRECKED_INTERNALS}
 				cost={deathReport.cost}
 				aside={panel === 'sandbox'}
+				covered={mapOpen || (!!panel && panel !== 'sandbox')}
 				port={deathReport.place?.port.name ?? null}
 				away={deathReport.place && deathReport.place.system !== system
 					? deathReport.place.system.name
@@ -8807,6 +8828,9 @@
 					jumps: deathReport.friendly.jumps
 				}}
 				{returning}
+				volume={options.current.flightMusic}
+				muted={music.muted}
+				onmusic={(playing) => music.hush(playing)}
 				onrespawn={() => respawn()}
 				onpick={(friendly) => returnTo(friendly ? (deathReport?.friendly ?? null) : null)}
 				onhere={rights.admin && deathReport.place ? () => respawn(true) : undefined}

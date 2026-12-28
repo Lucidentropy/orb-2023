@@ -2387,6 +2387,7 @@ export interface DamageSource {
 	name: string;
 	/** Its class and who it flies for. */
 	detail: string;
+	shipClass?: ShipClassId;
 }
 
 /** What one weapon of one ship has taken off the own ship. */
@@ -2396,14 +2397,26 @@ export interface DamageEntry extends DamageSource {
 	hull: number;
 }
 
+/** A ship that hurt the own one, and how much damage it did in all. */
+export interface Attacker {
+	shipClass: ShipClassId;
+	damage: number;
+}
+
 /** How the own ship was lost, for the window that says so. */
 export interface DeathReport {
 	/** What did the last of the damage, if anything is known to have. */
 	killer: DamageEntry | null;
 	shield: number;
 	hull: number;
+	/** Hull damage past what it took to destroy the ship. */
+	overkill: number;
 	/** Everything that did damage, the worst first. */
 	entries: DamageEntry[];
+	/** The damage that the ship that destroyed it did in all, 0 if it wasn't a ship. */
+	dealt: number;
+	/** The other ships that did damage, the worst first. */
+	ships: Attacker[];
 }
 
 /** A ship that was destroyed, until its pilot respawns. */

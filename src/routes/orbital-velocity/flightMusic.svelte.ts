@@ -6,6 +6,8 @@ export class FlightMusic {
 	playing = $state(false);
 	waiting = $state(false);
 	inBar = $state(false);
+	/** Something else is playing over it for now. */
+	private hushed = $state(false);
 	muted = $state(false);
 	shuffled = $state(false);
 	repeat = $state<'all' | 'one' | 'off'>('all');
@@ -28,6 +30,7 @@ export class FlightMusic {
 		if (this.problem) return 'Stopped';
 		if (this.inBar) return 'In bar';
 		if (!this.playing) return this.player ? 'Paused' : 'Off';
+		if (this.hushed) return 'Paused';
 		if (this.waiting) return 'Loading';
 		return this.muted || !this.volume ? 'Muted' : 'Playing';
 	}
@@ -47,6 +50,14 @@ export class FlightMusic {
 		if (this.inBar === inside) return;
 		this.inBar = inside;
 		if (inside) this.player?.pause();
+		else if (this.playing) this.resume();
+	}
+
+	/** Holds it for other music, and lets it go on afterwards if the pilot still wants it. */
+	hush(on: boolean) {
+		if (this.hushed === on) return;
+		this.hushed = on;
+		if (on) this.player?.pause();
 		else if (this.playing) this.resume();
 	}
 
@@ -119,7 +130,7 @@ export class FlightMusic {
 
 	private resume() {
 		this.problem = '';
-		if (this.inBar) return;
+		if (this.inBar || this.hushed) return;
 		if (!this.player) {
 			const audio = new Audio();
 			this.player = audio;

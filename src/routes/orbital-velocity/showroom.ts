@@ -39,6 +39,8 @@ export interface Showing {
 	tilt: number;
 	/** CSS colors of the stage itself, the pad's lights and the squares on the floor. */
 	ground: string;
+	/** It's out in space, with the sky behind it and no pad. */
+	space: boolean;
 	light: string;
 	ink: string;
 	/** How far apart the lines of the squares are, or 0 without any. */
@@ -163,7 +165,8 @@ export class ShowroomScene {
 		this.floor = compileProgram(stage.gl, VERTEX, FRAGMENT);
 	}
 
-	draw(showing: Showing): void {
+	/** `sky` draws the sky over the whole canvas, for something out in space. */
+	draw(showing: Showing, sky: () => void): void {
 		const { stage } = this;
 		const { box, shown, size, middle } = showing;
 		if (stage.lost || shown.width <= 0 || shown.height <= 0) return;
@@ -176,8 +179,9 @@ export class ShowroomScene {
 			shown.height,
 			() => {
 				stage.fill(colorOf(showing.ground), 1);
+				if (showing.space) sky();
 				if (showing.wall) this.drawWall(showing.wall, canvas);
-				this.drawFloor(showing, left + box.width / 2, top + showing.floor);
+				if (!showing.space) this.drawFloor(showing, left + box.width / 2, top + showing.floor);
 				stage.translate(left + (box.width - size) / 2, top + middle - size / 2);
 				showing.draw(size, showing.angle, showing.tilt);
 			}

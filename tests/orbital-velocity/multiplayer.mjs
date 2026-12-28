@@ -588,7 +588,18 @@ describe('Orbital Velocity room', () => {
 			shield: 5,
 			hull: 40
 		};
-		const report = { killer, shield: 5, hull: 40, entries: [killer] };
+		const report = {
+			killer,
+			shield: 5,
+			hull: 40,
+			overkill: 12,
+			entries: [killer],
+			dealt: 45,
+			ships: [
+				{ shipClass: 'scout', damage: 30 },
+				{ shipClass: 'shuttle', damage: 4 }
+			]
+		};
 		const { ship } = NEW_PILOT;
 		for (const [outfits, internals] of [
 			[ship.outfits, 0.2],

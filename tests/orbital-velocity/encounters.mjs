@@ -15,7 +15,8 @@ const { findSystem, pathBetween, SYSTEMS } = await data('systems/index');
 const languages = await data('languages');
 const { turnAt } = await data('barLife');
 const { AILMENTS } = await data('ailments');
-const { afflict, ailing, mend, recover, takeHit, wholeParts } = await logic('combat');
+const { afflict, ailing, mend, recover, takeHit, wholeParts, WRECK_RESERVE } =
+	await logic('combat');
 const { coldHeat, flushHeat, heatEffects, heatSpecs, warm } = await logic('heat');
 const { ActiveEffects } = await page('activeEffects.ts');
 const { Condition } = await page('shipCondition.ts');
@@ -306,7 +307,7 @@ describe('Losing the ship', () => {
 		log.hit(raider, 'Laser', 10, 25);
 		log.accident('Asteroids', 5, 0);
 		log.hit({ name: 'Other', detail: '' }, 'Cannon', 8, 0);
-		const report = log.report();
+		const report = log.report(0);
 		assert.deepEqual([report.shield, report.hull], [53, 25]);
 		assert.deepEqual(
 			report.entries.map(({ name }) => name),
@@ -314,16 +315,59 @@ describe('Losing the ship', () => {
 		);
 		assert.deepEqual([report.killer.name, report.killer.weapon], ['Raider', 'Laser']);
 		log.clear();
-		assert.deepEqual(log.report(), { killer: null, shield: 0, hull: 0, entries: [] });
+		assert.deepEqual(log.report(0), {
+			killer: null,
+			shield: 0,
+			hull: 0,
+			overkill: 0,
+			entries: [],
+			dealt: 0,
+			ships: []
+		});
+	});
+	test('the other ships that did damage are listed, the worst first, without the killer', () => {
+		const log = new DamageLog();
+		const flying = (shipClass) => ({ name: 'Raider', detail: '', shipClass });
+		log.hit(flying('scout'), 'Laser', 5, 0, 'a');
+		log.hit(flying('shuttle'), 'Laser', 20, 0, 'b');
+		log.hit(flying('shuttle'), 'Laser', 0, 9, 'c');
+		const first = log.report(0);
+		assert.equal(first.dealt, 9);
+		assert.deepEqual(first.ships, [
+			{ shipClass: 'shuttle', damage: 20 },
+			{ shipClass: 'scout', damage: 5 }
+		]);
+		log.accident('Asteroids', 0, 5);
+		const second = log.report(0);
+		assert.equal(second.dealt, 0);
+		assert.deepEqual(second.ships, [
+			{ shipClass: 'shuttle', damage: 20 },
+			{ shipClass: 'shuttle', damage: 9 },
+			{ shipClass: 'scout', damage: 5 }
+		]);
+	});
+	test('overkill is what a hit does past breaking the ship up, and what lands after it', () => {
+		const own = newShip('shuttle');
+		const condition = new Condition(own);
+		condition.shield = 0;
+		const enough = condition.hull * (1 + WRECK_RESERVE);
+		const [some] = Object.values(WEAPONS);
+		const weapon = (hull) => ({ ...some, damage: { shield: 0, hull } });
+		condition.hit(weapon(enough / 2), 1, own);
+		assert.equal(condition.overkill, 0);
+		condition.hit(weapon(enough / 2 + 25), 1, own);
+		close(condition.overkill, 25, 1e-6);
+		condition.hit(weapon(10), 1, own);
+		close(condition.overkill, 35, 1e-6);
 	});
 	test('a fire is put down to whoever hit the ship last, and mending counts for nothing', () => {
 		const log = new DamageLog();
 		log.hit(raider, 'Napalm', 0, 1);
 		log.lingering('Fire', 0.1);
-		assert.equal(log.report().killer.weapon, 'Napalm');
+		assert.equal(log.report(0).killer.weapon, 'Napalm');
 		log.lingering('Fire', 5.9);
 		log.lingering('Fire', -4);
-		const { killer, hull } = log.report();
+		const { killer, hull } = log.report(0);
 		assert.deepEqual([killer.name, killer.weapon, hull], ['Raider', 'Fire', 7]);
 	});
 	test('a destroyed ship breaks up, and is whole again but for its internals', () => {

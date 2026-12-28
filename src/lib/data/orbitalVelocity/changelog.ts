@@ -39,6 +39,7 @@ export const CHANGELOG: Release[] = [
 			'Landing on a planet no longer freezes Firefox on Windows. You see the planet from space there instead of the landing field. In other browsers on Windows, the landing field shows up sooner the first time.',
 			'The glow on the loading screen keeps moving while the game loads, instead of stopping and starting, and its trail no longer flickers.',
 			'The title screen has a few lines on what the game is and, if you don’t have access yet, where to ask for it.',
+			'The window about your ship being destroyed has a new look. It shows the ship that got you, turning in space with the others that hit you behind it. The more damage a ship did, the bigger it is. There are also bars for how much each attacker took off your shield and hull. If the last hit did more than it had to, it says by how much, as overkill. And there’s a button for sad music.',
 			'If your ship is destroyed and the port you’d go back to has turned hostile, you’re asked whether to go there anyway or to the nearest friendly port instead.',
 			'When you get your ship back, your escorts go back into formation. Before, any you had sent after a ship kept at it, and its friends came for you all over again.',
 			'The music player has a Bar playlist now, with the eight songs that play in bars. They’re in All tracks too.',
